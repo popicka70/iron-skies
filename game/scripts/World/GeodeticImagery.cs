@@ -8,7 +8,7 @@ using Key = IronSkies.Game.World.GeodeticTerrain.Key;
 
 namespace IronSkies.Game.World;
 
-internal sealed class GeodeticImagery(GeodeticTerrain terrain, ShaderMaterial material) : IDisposable
+internal sealed class GeodeticImagery(GeodeticTerrain terrain, ShaderMaterial material, ShaderMaterial? lowlandMaterial = null) : IDisposable
 {
     private sealed record Layer(Image Image, Vector4 Rect, int PageCount) : IDisposable
     {
@@ -261,10 +261,10 @@ internal sealed class GeodeticImagery(GeodeticTerrain terrain, ShaderMaterial ma
         _widePages = atlas.Wide.PageCount;
         _nearPages = atlas.Near.PageCount;
         _textureBytes = atlas.Wide.Image.GetDataSize() + atlas.Near.Image.GetDataSize();
-        material.SetShaderParameter("geo_wide_tex", _wideTexture);
-        material.SetShaderParameter("geo_near_tex", _nearTexture);
-        material.SetShaderParameter("geo_wide_rect", atlas.Wide.Rect);
-        material.SetShaderParameter("geo_near_rect", atlas.Near.Rect);
+        SetShaderParam("geo_wide_tex", _wideTexture);
+        SetShaderParam("geo_near_tex", _nearTexture);
+        SetShaderParam("geo_wide_rect", atlas.Wide.Rect);
+        SetShaderParam("geo_near_rect", atlas.Near.Rect);
         if (atlas.Detail is { } detail)
             ApplyDetail(detail, log: false);
         GD.Print($"[geodetic] {atlas.Center.West},{atlas.Center.South} {Residency}; {terrain.Residency}");
@@ -277,8 +277,8 @@ internal sealed class GeodeticImagery(GeodeticTerrain terrain, ShaderMaterial ma
         if (detail.Image is null || detail.Mask == 0)
         {
             _detailTextureBytes = 0;
-            material.SetShaderParameter("geo_detail_enabled", false);
-            material.SetShaderParameter("geo_detail_mask", 0);
+            SetShaderParam("geo_detail_enabled", false);
+            SetShaderParam("geo_detail_mask", 0);
             if (log)
                 GD.Print($"[geodetic] detail off at {detail.Corner.EastHalfDeg * 0.5:0.0},{detail.Corner.NorthHalfDeg * 0.5:0.0}");
             return;
@@ -286,12 +286,18 @@ internal sealed class GeodeticImagery(GeodeticTerrain terrain, ShaderMaterial ma
 
         _detailTexture = Upload(_detailTexture, detail.Image);
         _detailTextureBytes = detail.Image.GetDataSize();
-        material.SetShaderParameter("geo_detail_tex", _detailTexture);
-        material.SetShaderParameter("geo_detail_rect", detail.Rect);
-        material.SetShaderParameter("geo_detail_mask", detail.Mask);
-        material.SetShaderParameter("geo_detail_enabled", true);
+        SetShaderParam("geo_detail_tex", _detailTexture);
+        SetShaderParam("geo_detail_rect", detail.Rect);
+        SetShaderParam("geo_detail_mask", detail.Mask);
+        SetShaderParam("geo_detail_enabled", true);
         if (log)
             GD.Print($"[geodetic] detail {detail.Corner.EastHalfDeg * 0.5:0.0},{detail.Corner.NorthHalfDeg * 0.5:0.0} {Residency}");
+    }
+
+    private void SetShaderParam(StringName name, Variant value)
+    {
+        material.SetShaderParameter(name, value);
+        lowlandMaterial?.SetShaderParameter(name, value);
     }
 
     private static ImageTexture Upload(ImageTexture? texture, Image image)

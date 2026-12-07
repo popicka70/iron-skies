@@ -1,0 +1,985 @@
+uniform sampler2D ortho_tex : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D landcover_tex : filter_linear_mipmap, repeat_disable;
+uniform bool geo_photo = false;
+uniform sampler2D geo_wide_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D geo_near_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform vec4 geo_wide_rect = vec4(0.0, 0.0, 1.0, 1.0);
+uniform vec4 geo_near_rect = vec4(0.0, 0.0, 1.0, 1.0);
+// Optional 0.5° geodetic detail ortho tier (3,600 px/deg, ~31 m N-S, absent = off).
+uniform bool geo_detail_enabled = false;
+uniform sampler2D geo_detail_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform vec4 geo_detail_rect = vec4(0.0, 0.0, 1.0, 1.0);
+uniform int geo_detail_mask = 0;
+// Forest canopy (spec 0017), additive: R = coverage, G = canopy height,
+// B = conifer share. Sampled through the same map_rect as the landcover, so the
+// far-field/LOD ring code is untouched. Height fades in past 4 km.
+uniform sampler2D canopy_tex : filter_linear_mipmap, repeat_disable;
+uniform float canopy_enabled = 0.0;
+uniform float canopy_height_m = 16.0;
+// Optional east canopy page for regions beyond +2,000 km east (globe only, absent = off).
+uniform sampler2D canopy_east_tex : filter_linear_mipmap, repeat_disable;
+uniform vec4 canopy_east_rect = vec4(2000000.0, -2000000.0, 2000000.0, 4000000.0);
+uniform float canopy_east_enabled = 0.0;
+// Detailed forest pages: R = coverage, G = coverage times needleleaf share.
+uniform sampler2DArray forest_pages : filter_linear_mipmap, repeat_disable;
+uniform vec2 forest_page_origin;
+uniform vec2 forest_page_center;
+uniform int forest_page_visible = 0;
+uniform float forest_page_strength = 0.0;
+uniform float forest_understory_strength = 0.0;
+// Sea/water correction mask (spec 0010): R = land below sea level,
+// G = 1944 water override. Nearest filtering keeps classes from blending.
+uniform sampler2D mask_tex : filter_nearest_mipmap, repeat_disable;
+uniform vec4 mask_rect = vec4(-100000.0, -600000.0, 1.0, 1.0);
+uniform float mask_enabled = 0.0;
+uniform sampler2D inland_tex : filter_nearest, repeat_disable;
+uniform vec4 inland_rect = vec4(0.0, 0.0, 1.0, 1.0);
+uniform bool inland_enabled = false;
+uniform sampler2DArray river_mask_pages : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D river_mask_lookup : filter_nearest, repeat_disable;
+uniform vec2 river_mask_first_page;
+uniform vec2 river_mask_origin;
+uniform bool river_mask_enabled = false;
+#include "river_light.gdshaderinc"
+// x, z origin then width, height (Godot world space).
+uniform vec4 map_rect = vec4(-20000.0, -20000.0, 40000.0, 40000.0);
+// Optional insets layered over the base: a 400 km regional field and the
+// 40 km Normandy sample. rect is x, z origin then width, height.
+uniform sampler2D mid_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform vec4 mid_rect = vec4(-200000.0, -200000.0, 400000.0, 400000.0);
+uniform float mid_enabled = 0.0;
+// Streamed Sentinel-2 tile (64 km at 30 m), applied between the regional and
+// local insets so the 10 m airfield still wins.
+uniform sampler2D detail_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform vec4 detail_rect = vec4(-32000.0, -32000.0, 64000.0, 64000.0);
+uniform float detail_enabled = 0.0;
+uniform int ortho_tile_coverage = 0;
+uniform int ortho_coarse_tiles = 0;
+uniform sampler2D local_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform vec4 local_rect = vec4(-20000.0, -20000.0, 40000.0, 40000.0);
+uniform float local_enabled = 0.0;
+uniform float water_wave_strength = 0.14;
+
+// Coarse far-field base mesh only: discard within this horizontal radius of the
+// camera, where the 1 km near chunks always exist. On the continental map the base
+// grid is 20 km and its chords ride above valley floors, hiding the near terrain
+// and everything draped on it. 0 disables (near chunks).
+instance uniform float near_cutout = 0.0;
+// Earth curvature for the camera-centred far mesh (spec 0015). 0 keeps the near
+// chunks flat; 1 applies drop = d^2 / 2R relative to the camera. The ramp keeps the
+// un-curved 10 km near field from sinking below the far mesh.
+instance uniform float curvature = 0.0;
+// xy: source grid origin relative to the render cell; z: use source grid UV.
+instance uniform vec3 globe_grid = vec3(0.0);
+instance uniform vec3 lod_tint = vec3(1.0, 0.0, 1.0);
+#ifdef TERRAIN_ROCK_SURFACE
+// Set to 0.0 on flat lowland chunks (< 250 m MSL and < 17 deg slope everywhere)
+// so Normandy/lowland pixels skip the rock/scree shader branch completely.
+instance uniform float rock_chunk_enable = 1.0;
+#endif
+uniform int lod_debug = 0;
+// Render-space XZ focus position (east - originEast, -(north - originNorth)) driving
+// continuous CDLOD vertex + normal geomorphing across near chunks and far clipmap rings.
+uniform vec2 terrain_focus = vec2(0.0);
+#ifdef TERRAIN_ROCK_SURFACE
+// Render-origin wrapped modulo 4096 m (computed in double on CPU) so world-locked rock
+// UVs stay stationary across floating-origin rebases with sub-mm precision.
+uniform vec2 rock_origin_wrap = vec2(0.0);
+// Procedural seamless alpine rock & scree linear maps (game/assets/terrain/rock/).
+uniform sampler2D rock_cliff_detail_tex : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rock_cliff_normal_tex : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rock_scree_detail_tex : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rock_scree_normal_tex : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float rock_textures_enabled = 0.0;
+#endif
+const float EARTH_RADIUS = 6371000.0;
+varying vec3 world_pos;
+varying vec2 source_pos;
+varying vec2 geographic_pos;
+varying vec3 world_normal;
+#ifdef TERRAIN_ROCK_SURFACE
+varying float elev_m;
+#endif
+
+float hash12(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
+
+float value_noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    float a = hash12(i);
+    float b = hash12(i + vec2(1.0, 0.0));
+    float c = hash12(i + vec2(0.0, 1.0));
+    float d = hash12(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+// Value and analytic slope of the same crown-height field.
+vec3 crown_noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    vec2 du = 6.0 * f * (1.0 - f);
+    float a = hash12(i);
+    float b = hash12(i + vec2(1.0, 0.0));
+    float c = hash12(i + vec2(0.0, 1.0));
+    float d = hash12(i + vec2(1.0, 1.0));
+    return vec3(mix(mix(a, b, u.x), mix(c, d, u.x), u.y),
+        du.x * mix(b - a, d - c, u.y), du.y * mix(c - a, d - b, u.x));
+}
+
+float inset_weight(vec2 uv, float feather) {
+    vec2 edge = min(uv, 1.0 - uv);
+    vec2 weight = smoothstep(vec2(0.0), vec2(feather), edge);
+    return weight.x * weight.y;
+}
+
+bool geo_detail_in_mask(ivec2 cell, int mask) {
+    if (any(lessThan(cell, ivec2(0))) || any(greaterThan(cell, ivec2(1))))
+        return false;
+    return (mask & (1 << (cell.y * 2 + cell.x))) != 0;
+}
+
+float geo_detail_tile_weight(vec2 uv) {
+    if (any(lessThan(uv, vec2(0.0))) || any(greaterThanEqual(uv, vec2(1.0))))
+        return 0.0;
+    vec2 grid = uv * 2.0;
+    ivec2 cell = ivec2(floor(grid));
+    if (!geo_detail_in_mask(cell, geo_detail_mask))
+        return 0.0;
+    vec2 inner = fract(grid);
+    ivec2 side = ivec2(inner.x < 0.5 ? -1 : 1, inner.y < 0.5 ? -1 : 1);
+    vec2 edge = min(inner, 1.0 - inner);
+    vec2 feather = smoothstep(vec2(0.0), vec2(0.09), edge);
+    float x = geo_detail_in_mask(cell + ivec2(side.x, 0), geo_detail_mask) ? 1.0 : feather.x;
+    float y = geo_detail_in_mask(cell + ivec2(0, side.y), geo_detail_mask) ? 1.0 : feather.y;
+    float corner = geo_detail_in_mask(cell + side, geo_detail_mask) ? 1.0 : max(feather.x, feather.y);
+    return min(min(x, y), corner);
+}
+
+bool detail_in_mask(ivec2 cell, int mask) {
+    if (any(lessThan(cell, ivec2(0))) || any(greaterThan(cell, ivec2(2))))
+        return false;
+    return (mask & (1 << (cell.y * 3 + cell.x))) != 0;
+}
+
+float detail_tile_weight(vec2 uv) {
+    vec2 grid = uv * 3.0;
+    ivec2 cell = ivec2(floor(grid));
+    if (!detail_in_mask(cell, ortho_tile_coverage))
+        return 0.0;
+    vec2 inner = fract(grid);
+    ivec2 side = ivec2(inner.x < 0.5 ? -1 : 1, inner.y < 0.5 ? -1 : 1);
+    vec2 edge = min(inner, 1.0 - inner);
+    vec2 feather = smoothstep(vec2(0.0), vec2(0.09), edge);
+    float x = detail_in_mask(cell + ivec2(side.x, 0), ortho_tile_coverage) ? 1.0 : feather.x;
+    float y = detail_in_mask(cell + ivec2(0, side.y), ortho_tile_coverage) ? 1.0 : feather.y;
+    float corner = detail_in_mask(cell + side, ortho_tile_coverage) ? 1.0 : max(feather.x, feather.y);
+    return min(min(x, y), corner);
+}
+
+float detail_coarse_edge(vec2 uv) {
+    vec2 grid = uv * 3.0;
+    vec2 inner = fract(grid);
+    vec2 edge = min(inner, 1.0 - inner);
+    if (min(edge.x, edge.y) >= 0.09)
+        return 0.0;
+    ivec2 cell = ivec2(floor(grid));
+    if (detail_in_mask(cell, ortho_coarse_tiles))
+        return 0.0;
+    ivec2 side = ivec2(inner.x < 0.5 ? -1 : 1, inner.y < 0.5 ? -1 : 1);
+    vec2 feather = 1.0 - smoothstep(vec2(0.0), vec2(0.09), edge);
+    float x = detail_in_mask(cell + ivec2(side.x, 0), ortho_coarse_tiles) ? feather.x : 0.0;
+    float y = detail_in_mask(cell + ivec2(0, side.y), ortho_coarse_tiles) ? feather.y : 0.0;
+    float corner = detail_in_mask(cell + side, ortho_coarse_tiles) ? min(feather.x, feather.y) : 0.0;
+    return max(max(x, y), corner);
+}
+
+vec4 sample_canopy_lod(vec2 pos) {
+    vec2 uv_main = (pos - map_rect.xy) / map_rect.zw;
+    if (canopy_east_enabled <= 0.5) {
+        return textureLod(canopy_tex, clamp(uv_main, vec2(0.0), vec2(1.0)), 0.0);
+    }
+    if (all(greaterThanEqual(uv_main, vec2(0.0))) && all(lessThanEqual(uv_main, vec2(1.0)))) {
+        return textureLod(canopy_tex, uv_main, 0.0);
+    }
+    vec2 uv_east = (pos - canopy_east_rect.xy) / canopy_east_rect.zw;
+    if (all(greaterThanEqual(uv_east, vec2(0.0))) && all(lessThanEqual(uv_east, vec2(1.0)))) {
+        return textureLod(canopy_east_tex, uv_east, 0.0);
+    }
+    return vec4(0.0);
+}
+
+vec4 sample_canopy_grad(vec2 pos, vec2 dpx, vec2 dpy) {
+    vec2 uv_main = (pos - map_rect.xy) / map_rect.zw;
+    if (all(greaterThanEqual(uv_main, vec2(0.0))) && all(lessThanEqual(uv_main, vec2(1.0)))) {
+        return textureGrad(canopy_tex, uv_main, dpx / map_rect.zw, dpy / map_rect.zw);
+    }
+    vec2 uv_east = (pos - canopy_east_rect.xy) / canopy_east_rect.zw;
+    if (all(greaterThanEqual(uv_east, vec2(0.0))) && all(lessThanEqual(uv_east, vec2(1.0)))) {
+        return textureGrad(canopy_east_tex, uv_east, dpx / canopy_east_rect.zw, dpy / canopy_east_rect.zw);
+    }
+    return vec4(0.0);
+}
+
+#ifdef TERRAIN_ROCK_SURFACE
+// Combined world-space triplanar detail + Whiteout normal perturbation per scale
+// (shares axis UV/gradient registers and skips negligible axes < 0.02).
+void sample_triplanar_rock(
+    sampler2D det_tex, sampler2D nrm_tex, vec3 pos, vec3 dpx, vec3 dpy, vec3 w,
+    vec3 n_base, float scale, out vec4 det_out, out vec3 pert_out
+) {
+    det_out = vec4(0.0);
+    pert_out = vec3(0.0);
+    if (w.x > 0.02) {
+        vec2 uvx = pos.zy * scale;
+        vec2 dux = dpx.zy * scale;
+        vec2 dvx = dpy.zy * scale;
+        det_out += textureGrad(det_tex, uvx, dux, dvx) * w.x;
+        vec2 t = textureGrad(nrm_tex, uvx, dux, dvx).rg * 2.0 - 1.0;
+        pert_out += vec3(0.0, t.y, t.x * (n_base.x >= 0.0 ? 1.0 : -1.0)) * w.x;
+    }
+    if (w.y > 0.02) {
+        vec2 uvy = pos.xz * scale;
+        vec2 duy = dpx.xz * scale;
+        vec2 dvy = dpy.xz * scale;
+        det_out += textureGrad(det_tex, uvy, duy, dvy) * w.y;
+        vec2 t = textureGrad(nrm_tex, uvy, duy, dvy).rg * 2.0 - 1.0;
+        pert_out += vec3(t.x, 0.0, t.y) * w.y;
+    }
+    if (w.z > 0.02) {
+        vec2 uvz = pos.xy * scale;
+        vec2 duz = dpx.xy * scale;
+        vec2 dvz = dpy.xy * scale;
+        det_out += textureGrad(det_tex, uvz, duz, dvz) * w.z;
+        vec2 t = textureGrad(nrm_tex, uvz, duz, dvz).rg * 2.0 - 1.0;
+        pert_out += vec3(t.x * (n_base.z >= 0.0 ? 1.0 : -1.0), t.y, 0.0) * w.z;
+    }
+}
+
+vec3 sample_triplanar_normal_pert(
+    sampler2D tex, vec3 pos, vec3 dpx, vec3 dpy, vec3 w, vec3 n_base, float scale
+) {
+    vec3 pert = vec3(0.0);
+    if (w.x > 0.02) {
+        vec2 t = textureGrad(tex, pos.zy * scale, dpx.zy * scale, dpy.zy * scale).rg * 2.0 - 1.0;
+        pert += vec3(0.0, t.y, t.x * (n_base.x >= 0.0 ? 1.0 : -1.0)) * w.x;
+    }
+    if (w.y > 0.02) {
+        vec2 t = textureGrad(tex, pos.xz * scale, dpx.xz * scale, dpy.xz * scale).rg * 2.0 - 1.0;
+        pert += vec3(t.x, 0.0, t.y) * w.y;
+    }
+    if (w.z > 0.02) {
+        vec2 t = textureGrad(tex, pos.xy * scale, dpx.xy * scale, dpy.xy * scale).rg * 2.0 - 1.0;
+        pert += vec3(t.x * (n_base.z >= 0.0 ? 1.0 : -1.0), t.y, 0.0) * w.z;
+    }
+    return pert;
+}
+
+#endif
+void vertex() {
+    vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+    source_pos = globe_grid.z > 0.5 ? UV + globe_grid.xy : world.xz;
+    // Continuous CDLOD geomorphing (CUSTOM0 = (dPos, ±morphStart), CUSTOM1 = (dNrm, morphEnd)).
+    // Negative CUSTOM0.w selects Chebyshev box distance (far clipmap rings); positive selects
+    // Euclidean distance (circular near chunks). Zero/unset defaults skip morphing cleanly.
+    float morph_start = abs(CUSTOM0.w);
+    float morph_end = CUSTOM1.w;
+    if (morph_end > morph_start) {
+        vec2 df = source_pos - terrain_focus;
+        float metric = CUSTOM0.w < 0.0 ? max(abs(df.x), abs(df.y)) : length(df);
+        float m = smoothstep(morph_start, morph_end, metric);
+        VERTEX += CUSTOM0.xyz * m;
+        NORMAL = normalize(NORMAL + CUSTOM1.xyz * m);
+        world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+    }
+#ifdef TERRAIN_ROCK_SURFACE
+    // Orthometric elevation MSL before visual curvature drop (flat and --globe invariant).
+    elev_m = globe_grid.z > 0.5
+        ? world.y + dot(world, world) / (2.0 * EARTH_RADIUS)
+        : world.y;
+#endif
+    if (curvature > 0.0) {
+        vec2 delta = world.xz - CAMERA_POSITION_WORLD.xz;
+        float distance = length(delta);
+        float ramp = smoothstep(10500.0, 18500.0, distance);
+        float drop = dot(delta, delta) / (2.0 * EARTH_RADIUS) * ramp * curvature;
+        VERTEX.y -= drop;
+        world.y -= drop;
+    }
+    world_pos = world;
+    geographic_pos = UV2;
+    world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+    if (canopy_enabled > 0.5) {
+        // Keep the shader-only vertex lift outside the range of CPU-grounded
+        // 3D geometry: L1/L2 structures draw to 21 km (StructureStreamer
+        // FarFadeEnd) and WaterwayStreamer water tiles cover ±16-24 km under
+        // --globe (where FarWaterMask is off). Lifting vertices inside that
+        // radius raises the coarse 976 m canopy above river surfaces and
+        // merged city blocks and buries them. Inside 24 km, canopy tint and
+        // the 16 m forest_pages crown relief carry the forest without moving
+        // terrain heights.
+        float horizontal = length(world_pos.xz - CAMERA_POSITION_WORLD.xz);
+        if (horizontal > 24000.0) {
+            vec4 canopy = sample_canopy_lod(source_pos);
+            float canopy_fade = smoothstep(24000.0, 29000.0, horizontal);
+            VERTEX.y += canopy.r * (0.55 + 0.45 * canopy.g)
+                * canopy_height_m * canopy_fade;
+        }
+    }
+}
+
+void fragment() {
+    if (near_cutout > 0.0 && length(world_pos.xz - CAMERA_POSITION_WORLD.xz) < near_cutout) {
+        discard;
+    }
+    vec2 uv = clamp((source_pos - map_rect.xy) / map_rect.zw, vec2(0.0), vec2(1.0));
+
+    // Blend the regional (400 km) and local (40 km) insets over the base, with
+    // feathered edges so the transitions are invisible in flight.
+    vec2 mid_uv = (source_pos - mid_rect.xy) / mid_rect.zw;
+    vec2 detail_uv = (source_pos - detail_rect.xy) / detail_rect.zw;
+    vec2 local_uv = (source_pos - local_rect.xy) / local_rect.zw;
+    float mid_weight = mid_enabled * inset_weight(mid_uv, 0.06);
+    float detail_weight = detail_enabled * inset_weight(detail_uv, 0.03);
+    float local_weight = local_enabled * inset_weight(local_uv, 0.06);
+    if (ortho_tile_coverage != 511 && detail_weight > 0.0)
+        detail_weight *= detail_tile_weight(detail_uv);
+
+    vec2 dx = dFdx(source_pos);
+    vec2 dy = dFdy(source_pos);
+    vec3 albedo = vec3(0.0);
+    if (geo_photo) {
+        vec2 gdx = dFdx(geographic_pos);
+        vec2 gdy = dFdy(geographic_pos);
+        vec2 wide_uv = (geographic_pos - geo_wide_rect.xy) / geo_wide_rect.zw;
+        vec2 near_uv = (geographic_pos - geo_near_rect.xy) / geo_near_rect.zw;
+        vec4 wide = textureGrad(geo_wide_tex, wide_uv, gdx / geo_wide_rect.zw, gdy / geo_wide_rect.zw);
+        vec4 near_photo = textureGrad(geo_near_tex, near_uv, gdx / geo_near_rect.zw, gdy / geo_near_rect.zw);
+        albedo = mix(vec3(0.12, 0.14, 0.08), wide.rgb, wide.a * inset_weight(wide_uv, 0.025));
+        albedo = mix(albedo, near_photo.rgb, near_photo.a * inset_weight(near_uv, 0.15));
+        if (geo_detail_enabled && geo_detail_mask != 0) {
+            vec2 gdetail_uv = (geographic_pos - geo_detail_rect.xy) / geo_detail_rect.zw;
+            float gdetail_w = geo_detail_tile_weight(gdetail_uv);
+            if (gdetail_w > 0.0) {
+                vec3 gdetail = textureGrad(geo_detail_tex, gdetail_uv,
+                    gdx / geo_detail_rect.zw, gdy / geo_detail_rect.zw).rgb;
+                albedo = mix(albedo, gdetail, gdetail_w);
+            }
+        }
+    } else if (max(max(mid_weight, detail_weight), local_weight) < 1.0) {
+        albedo = textureGrad(ortho_tex, uv, dx / map_rect.zw, dy / map_rect.zw).rgb;
+    }
+    if (local_weight < 1.0 && detail_weight < 1.0 && mid_weight > 0.0) {
+        vec3 mid = textureGrad(mid_tex, mid_uv, dx / mid_rect.zw, dy / mid_rect.zw).rgb;
+        albedo = mix(albedo, mid, mid_weight);
+    }
+    if (local_weight < 1.0 && detail_weight > 0.0) {
+        vec2 detail_dx = dx / detail_rect.zw;
+        vec2 detail_dy = dy / detail_rect.zw;
+        // The native 120 m neighbour already has lower bandwidth. Fade the
+        // 30 m side to that bandwidth without adding a second texture sample.
+        if (ortho_coarse_tiles != 0) {
+            float feather = detail_coarse_edge(detail_uv);
+            if (feather > 0.0) {
+                float footprint = sqrt(max(dot(dx, dx), dot(dy, dy)));
+                float bias = mix(1.0, max(1.0, 120.0 / max(footprint, 1.0)), feather);
+                detail_dx *= bias;
+                detail_dy *= bias;
+            }
+        }
+        vec3 detail = textureGrad(detail_tex, detail_uv, detail_dx, detail_dy).rgb;
+        albedo = mix(albedo, detail, detail_weight);
+    }
+    if (local_weight > 0.0) {
+        vec3 local = textureGrad(local_tex, local_uv, dx / local_rect.zw, dy / local_rect.zw).rgb;
+        albedo = mix(albedo, local, local_weight);
+    }
+    vec3 photo = albedo;
+
+    vec4 landcover = geo_photo ? vec4(0.0) : texture(landcover_tex, uv);
+
+    // Forest canopy (spec 0017): darken the ground under woodland and give the
+    // edge a soft falloff. The height offset is applied in vertex().
+    float canopy_edge = 0.0;
+    vec2 crown_slope = vec2(0.0);
+    float crown_grain = 0.0;
+    vec2 forest_map = vec2(0.0);
+    vec2 forest_dx = vec2(0.0);
+    vec2 forest_dy = vec2(0.0);
+    bool forest_detail = forest_page_visible != 0
+        && (forest_page_strength > 0.0 || forest_understory_strength > 0.0);
+    float forest_blend = 0.0;
+    float forest_dist2 = 0.0;
+    if (forest_detail) {
+        forest_map = (source_pos + forest_page_origin) * vec2(1.0, -1.0) / 16000.0;
+        forest_dx = dFdx(forest_map);
+        forest_dy = dFdy(forest_map);
+        vec2 delta = world_pos.xz - CAMERA_POSITION_WORLD.xz;
+        forest_dist2 = dot(delta, delta);
+        forest_blend = forest_page_strength
+            * (1.0 - smoothstep(72250000.0, 210250000.0, forest_dist2));
+    }
+    // Below ~450 m the near/mid trees and the ortho carry the forest; skipping
+    // the canopy shading there keeps the low-level frame budget.
+    float canopy_camera_agl = max(0.0,
+        CAMERA_POSITION_WORLD.y - world_pos.y);
+    if (canopy_enabled > 0.5 && canopy_camera_agl > 450.0) {
+        float forest_weight = 0.0;
+        float detail_coverage = 0.0;
+        vec3 detailed = albedo;
+        if (forest_blend > 0.0) {
+            vec2 page = floor(forest_map);
+            vec2 slot = mod(page, vec2(3.0));
+            int layer = int(slot.x + slot.y * 3.0);
+            if (all(lessThanEqual(abs(page - forest_page_center), vec2(1.0)))
+                    && (forest_page_visible & (1 << layer)) != 0) {
+                vec2 forest = textureGrad(forest_pages, vec3(fract(forest_map), float(layer)),
+                    forest_dx, forest_dy).rg;
+                float coverage = smoothstep(0.15, 0.85, forest.r);
+                forest_weight = forest_blend;
+                detail_coverage = coverage;
+                if (coverage > 0.0) {
+                    float needles = clamp(forest.g / forest.r, 0.0, 1.0);
+                    vec3 tint = mix(vec3(0.55, 0.71, 0.43), vec3(0.36, 0.54, 0.37), needles);
+                    // Keep the underlying photograph's colour and higher-resolution detail.
+                    detailed = mix(albedo, albedo * tint, coverage);
+                    float footprint2 = max(dot(forest_dx, forest_dx), dot(forest_dy, forest_dy))
+                        * (16000.0 * 16000.0 / (14.0 * 14.0));
+                    float crown_weight = coverage * (1.0 - smoothstep(0.20, 2.10, footprint2));
+                    if (crown_weight > 0.0) {
+                        vec3 crown = crown_noise((source_pos + forest_page_origin) / 14.0);
+                        detailed *= 1.0 + (crown.x - 0.5) * 0.44 * crown_weight;
+                        crown_slope = crown.yz * (-0.55 * forest_blend * crown_weight);
+                    }
+                    crown_grain = smoothstep(0.35, 0.90, coverage * forest_blend);
+                }
+            }
+        }
+        // A fully weighted page also describes its clearings. Only sample the
+        // coarse mask in the distance/altitude blend or where pages are absent.
+        if (forest_weight < 1.0) {
+            vec4 canopy;
+            if (canopy_east_enabled > 0.5) {
+                canopy = sample_canopy_grad(source_pos, dx, dy);
+            } else if (forest_detail) {
+                vec2 scale = vec2(16000.0, -16000.0) / map_rect.zw;
+                canopy = textureGrad(canopy_tex, uv, forest_dx * scale, forest_dy * scale);
+            } else {
+                canopy = texture(canopy_tex, uv);
+            }
+            // Near trees carry the tint at low altitude. Above ~2 km AGL the
+            // tree tiers disappear, so allow coarse tint under the camera too.
+            float high = smoothstep(400.0, 1500.0, canopy_camera_agl);
+            float altitude = smoothstep(1800.0, 2400.0, canopy_camera_agl);
+            float fade_start = mix(mix(3000.0, 4000.0, high), 0.0, altitude);
+            float fade_end = mix(mix(7000.0, 9000.0, high), 2200.0, altitude);
+            canopy_edge = smoothstep(0.03, 0.60, canopy.r)
+                * smoothstep(fade_start, fade_end, distance(world_pos, CAMERA_POSITION_WORLD));
+            vec3 tint = mix(vec3(0.50, 0.64, 0.40), vec3(0.30, 0.44, 0.30), canopy.b);
+            albedo = mix(albedo, albedo * tint, canopy_edge * 0.90);
+        }
+        albedo = mix(albedo, detailed, forest_weight);
+        canopy_edge = mix(canopy_edge, detail_coverage, forest_weight);
+    }
+    // Low-altitude under-canopy forest floor darkening under closed-canopy upland wood
+    // (forest.r >= 0.75 targets natural=wood/landuse=forest while leaving open wetland=swamp
+    // at 0.50 and clearings at 0.0 untouched). Active out to 5.5 km so both near->impostor
+    // (380-520 m) and impostor->mid (1800-2000 m) handovers sit over the same shaded floor.
+    if (forest_understory_strength > 0.001 && forest_page_visible != 0 && forest_dist2 < 30250000.0) {
+        vec2 page_u = floor(forest_map);
+        vec2 slot_u = mod(page_u, vec2(3.0));
+        int layer_u = int(slot_u.x + slot_u.y * 3.0);
+        if (all(lessThanEqual(abs(page_u - forest_page_center), vec2(1.0)))
+                && (forest_page_visible & (1 << layer_u)) != 0) {
+            vec2 f_under = textureGrad(forest_pages, vec3(fract(forest_map), float(layer_u)),
+                forest_dx, forest_dy).rg;
+            float closed_wood = smoothstep(0.62, 0.92, f_under.r);
+            if (closed_wood > 0.001) {
+                float needles = clamp(f_under.g / max(f_under.r, 0.001), 0.0, 1.0);
+                float under_fade = forest_understory_strength
+                    * (1.0 - smoothstep(12250000.0, 30250000.0, forest_dist2));
+                float dapple = 0.78 + 0.44 * value_noise((source_pos + forest_page_origin) / 11.0);
+                vec3 floor_tint = mix(vec3(0.36, 0.47, 0.28), vec3(0.24, 0.36, 0.24), needles);
+                float under_w = closed_wood * under_fade * 0.85;
+                albedo = mix(albedo, albedo * floor_tint * dapple, under_w);
+                canopy_edge = max(canopy_edge, under_w);
+            }
+        }
+    }
+
+    // Crown detail replaces ground grain inside resolved stands. When the pixel
+    // spans several noise cells, use the noise's mean instead of aliasing it.
+    if (crown_grain < 1.0) {
+        float ground_footprint2 = max(dot(dx, dx), dot(dy, dy));
+        float macro_weight = 1.0 - smoothstep(1.0, 16.0, ground_footprint2);
+        float fine_weight = 1.0 - smoothstep(0.025, 0.35, ground_footprint2);
+        float grain = 0.0;
+        if (macro_weight > 0.0)
+            grain += (value_noise(world_pos.xz * 0.25) - 0.5) * 0.10 * macro_weight;
+        if (fine_weight > 0.0)
+            grain += (value_noise(world_pos.xz * 1.7) - 0.5) * 0.04 * fine_weight;
+        albedo *= 1.0 + grain * (1.0 - crown_grain);
+    }
+
+    // The height-derived landcover marks a -5 m polder as water. The mask
+    // restores dry land and forces the 1944 IJsselmeer back to water.
+    float mask_land = 0.0;
+    float mask_water = 0.0;
+    if (mask_enabled > 0.5) {
+        vec2 mask_uv = (source_pos - mask_rect.xy) / mask_rect.zw;
+        float mask_inside = step(0.0, mask_uv.x) * step(mask_uv.x, 1.0)
+            * step(0.0, mask_uv.y) * step(mask_uv.y, 1.0);
+        vec3 mask = texture(mask_tex, clamp(mask_uv, vec2(0.0), vec2(1.0))).rgb
+            * mask_inside;
+        mask_land = step(0.5, mask.r);
+        mask_water = step(0.5, mask.g);
+    }
+
+    // Inland water and sea: cool tint, animated normal, low roughness.
+    float water = smoothstep(0.20, 0.75, landcover.r);
+    if (inland_enabled) {
+        vec2 uv_inland = (source_pos - inland_rect.xy) / inland_rect.zw;
+        if (all(greaterThanEqual(uv_inland, vec2(0.0))) && all(lessThan(uv_inland, vec2(1.0)))) {
+            mask_land = max(mask_land, texture(inland_tex, uv_inland).r);
+        }
+    }
+    water = max(water * (1.0 - mask_land), mask_water);
+    albedo = mix(albedo, albedo * vec3(0.30, 0.55, 0.75), water * 0.75);
+    if (water <= 0.01 && dot(crown_slope, crown_slope) > 0.0) {
+        vec3 slope = (VIEW_MATRIX * vec4(crown_slope.x, 0.0, crown_slope.y, 0.0)).xyz;
+        NORMAL = normalize(NORMAL + slope);
+    }
+    if (water > 0.01) {
+        vec2 p = world_pos.xz;
+        float h1 = value_noise(p * 0.015 + vec2(TIME * 0.020, 0.0));
+        float h2 = value_noise(p * 0.037 - vec2(0.0, TIME * 0.017));
+        vec2 grad = vec2(h1 - h2, h2 - h1) * water_wave_strength;
+        vec3 water_normal = normalize(world_normal + vec3(grad.x, 0.0, grad.y));
+        NORMAL = normalize((VIEW_MATRIX * vec4(water_normal, 0.0)).xyz);
+        ROUGHNESS = mix(ROUGHNESS, 0.06, water);
+        SPECULAR = mix(SPECULAR, 0.65, water);
+    }
+
+    float fresnel = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(-VERTEX)), 0.0, 1.0), 4.0);
+    albedo = mix(albedo, vec3(0.48, 0.60, 0.70), fresnel * water * 0.55);
+
+
+    // Vegetation: gentle green push.
+    albedo = mix(albedo, albedo * vec3(0.93, 1.07, 0.88), landcover.g * 0.30);
+    // Bare soil / urban: slightly desaturate.
+    float grey = dot(albedo, vec3(0.299, 0.587, 0.114));
+    albedo = mix(albedo, vec3(grey), landcover.b * 0.22);
+
+    // Sample the pack's bank footprint on the actual terrain surface, so it
+    // cannot float over, or be buried by, the coarser curved far mesh.
+    if (river_mask_enabled) {
+        vec2 map_pos = (world_pos.xz + river_mask_origin) * vec2(1.0, -1.0) / 32000.0;
+        vec2 grad_x = dFdx(map_pos) * (512.0 / 520.0);
+        vec2 grad_y = dFdy(map_pos) * (512.0 / 520.0);
+        vec2 page = floor(map_pos);
+        vec2 page_offset = page - river_mask_first_page;
+        if (all(greaterThanEqual(page_offset, vec2(0.0))) && all(lessThan(page_offset, vec2(14.0)))) {
+            ivec2 slot = ivec2(mod(page, vec2(14.0)));
+            if (texelFetch(river_mask_lookup, slot, 0).r > 0.5) {
+                vec2 page_uv = (fract(map_pos) * 512.0 + 4.0) / 520.0;
+                vec3 bank_uv = vec3(page_uv, float(slot.x + slot.y * 14));
+                float channel = textureGrad(river_mask_pages, bank_uv, grad_x, grad_y).r;
+                vec3 to_camera = CAMERA_POSITION_WORLD - world_pos;
+                float horizontal = length(to_camera.xz);
+                float far_blend = smoothstep(4000.0, 7800.0, horizontal);
+                if (horizontal > 12000.0 && channel > 0.0 && channel < 0.64) {
+                    // A roughly one-pixel footprint along the foreshortened
+                    // axis, capped at 125 m on either bank. The shared apron
+                    // covers both taps even at a page edge.
+                    vec2 major = dot(grad_x, grad_x) > dot(grad_y, grad_y) ? grad_x : grad_y;
+                    vec2 spread = major * min(0.55, (125.0 / 32500.0) / max(length(major), 0.000001));
+                    float side_a = textureGrad(river_mask_pages, bank_uv + vec3(spread, 0.0), grad_x, grad_y).r;
+                    float side_b = textureGrad(river_mask_pages, bank_uv - vec3(spread, 0.0), grad_x, grad_y).r;
+                    channel = max(channel, max(side_a, side_b) * 0.58
+                        * smoothstep(12000.0, 24000.0, horizontal));
+                }
+                if (channel > 0.0) {
+                    // The near underlay shades only dark, non-green-dominant
+                    // photo pixels near a mapped bank, not the adjacent fields.
+                    float photo_luma = dot(photo, vec3(0.299, 0.587, 0.114));
+                    float photo_water = (1.0 - smoothstep(0.045, 0.11, photo_luma))
+                        * (1.0 - smoothstep(0.012, 0.044, photo.g - photo.b));
+                    if (far_blend < 1.0) {
+                        albedo = mix(albedo, vec3(grey) * vec3(0.63, 0.76, 0.80),
+                            photo_water * smoothstep(0.02, 0.35, channel) * 0.45 * (1.0 - far_blend));
+                    }
+                    float floor_weight = smoothstep(22000.0, 36000.0, horizontal);
+                    // Pale, warm imagery (exposed sediment, fields) can sit at
+                    // the same brightness as the fogged sheen. Keep a cooler
+                    // hue and a little more partial coverage there, without
+                    // expanding into texels with no mapped water.
+                    float pale = smoothstep(0.035, 0.13, photo_luma)
+                        * smoothstep(0.005, 0.048, photo.r - photo.b) * floor_weight;
+                    float pixel_coverage = max(sqrt(channel),
+                        (0.50 * floor_weight + 0.14 * pale) * smoothstep(0.01, 0.07, channel));
+                    float amount = far_blend * pixel_coverage;
+                    vec3 view_dir = normalize(to_camera);
+                    vec3 up = normalize(vec3(-to_camera.x * curvature / EARTH_RADIUS,
+                        1.0, -to_camera.z * curvature / EARTH_RADIUS));
+                    float reflectance = river_fresnel(dot(up, view_dir));
+                    vec3 reflected = reflect(-view_dir, up);
+                    // Integrate unresolved ripples into a broad glint rather than
+                    // aliasing the near normal maps across subpixel channels.
+                    vec3 half_vector = normalize(view_dir + sun_direction);
+                    float glint = pow(max(dot(up, half_vector), 0.0), 32.0) * 0.26;
+                    vec3 body = vec3(0.018, 0.042, 0.049) + vec3(photo_luma * 0.06);
+                    albedo = mix(albedo, body * (1.0 - reflectance), amount);
+                    vec3 sky = river_sky(reflected) * (1.0 + 0.10 * floor_weight)
+                        * mix(vec3(1.0), vec3(0.82, 1.03, 1.20), pale);
+                    EMISSION = amount * (sky * reflectance * 0.85
+                        + sun_color * glint * sun_energy);
+                    ROUGHNESS = mix(ROUGHNESS, 0.45, amount);
+                }
+            }
+        }
+    }
+
+#ifdef TERRAIN_ROCK_SURFACE
+    // Step 1 & 2: Per-pixel rock / scree / snow-ledge mask and layered triplanar rock material.
+    // Lowland chunks (rock_chunk_enable == 0) and flat low pixels early-out at ~0 cost.
+    float rock_mask = 0.0;
+    float scree_mask = 0.0;
+    float snow_mask = 0.0;
+    float rock_veg_green = 0.0;
+    float rock_forest_mask = canopy_edge;
+    float rock_roughness = ROUGHNESS;
+    float rock_rough_w = 0.0;
+    if (rock_chunk_enable > 0.5) {
+        vec3 n_w = normalize(world_normal);
+        vec3 up_w = globe_grid.z > 0.5
+            ? normalize(vec3(world_pos.x / EARTH_RADIUS, 1.0, world_pos.z / EARTH_RADIUS))
+            : vec3(0.0, 1.0, 0.0);
+        float slope_cos = clamp(dot(n_w, up_w), 0.0, 1.0);
+        // Compute screen-space curvature & 3D rock gradients in uniform chunk-level control flow.
+        vec3 dndx = dFdx(n_w);
+        vec3 dndy = dFdy(n_w);
+        vec2 rock_xz = source_pos + rock_origin_wrap;
+        vec3 rock_pos = vec3(rock_xz.x, elev_m, rock_xz.y);
+        vec3 rpx = dFdx(rock_pos);
+        vec3 rpy = dFdy(rock_pos);
+        // Fast scalar early-out for gentle lowlands (< 12.8 deg slope and < 1,200 m MSL) or water.
+        if (water < 0.5 && (slope_cos < 0.975 || elev_m > 1200.0)) {
+            float sin_slope = sqrt(max(0.0, 1.0 - slope_cos * slope_cos));
+            float cam_dist = length(world_pos - CAMERA_POSITION_WORLD);
+
+            // Approximate perceptual sRGB from linear Sentinel-2 ortho for chroma/luma thresholds.
+            vec3 p_srgb = sqrt(max(photo, vec3(0.0)));
+            float p_luma = dot(p_srgb, vec3(0.299, 0.587, 0.114));
+            float p_max = max(p_srgb.r, max(p_srgb.g, p_srgb.b));
+            float p_min = min(p_srgb.r, min(p_srgb.g, p_srgb.b));
+            float p_sat = (p_max - p_min) / max(p_max, 0.001);
+
+            // True vegetation greenness: g - max(r, b) distinguishes green & olive alpine meadows
+            // from bare granite/limestone (where r >= g).
+            float true_green = p_srgb.g - max(p_srgb.r, p_srgb.b);
+            rock_veg_green = smoothstep(0.006, 0.032, true_green);
+
+            // Query OSM forest canopy if not already populated (e.g. below 450 m AGL).
+            if (canopy_enabled > 0.5 && rock_forest_mask < 0.7) {
+                if (forest_page_visible != 0) {
+                    vec2 fm = forest_detail
+                        ? forest_map
+                        : (source_pos + forest_page_origin) * vec2(1.0, -1.0) / 16000.0;
+                    vec2 pg = floor(fm);
+                    if (all(lessThanEqual(abs(pg - forest_page_center), vec2(1.0)))) {
+                        vec2 sl = mod(pg, vec2(3.0));
+                        int ly = int(sl.x + sl.y * 3.0);
+                        if ((forest_page_visible & (1 << ly)) != 0) {
+                            float f_cov = textureLod(forest_pages, vec3(fract(fm), float(ly)), 0.0).r;
+                            rock_forest_mask = max(rock_forest_mask, smoothstep(0.20, 0.75, f_cov));
+                        }
+                    }
+                }
+                if (rock_forest_mask < 0.25) {
+                    vec4 c_far = sample_canopy_lod(source_pos);
+                    rock_forest_mask = max(rock_forest_mask, smoothstep(0.08, 0.55, c_far.r));
+                }
+            }
+
+            // Snow/glacier detected from bright neutral Sentinel-2 ortho above alpine snowline;
+            // snow sits on gentle-to-moderate slopes (< 30 deg), breaks up on 30-48 deg ledges,
+            // and sheds off vertical cliff faces (> 48 deg) to expose dark fractured bedrock.
+            float snow_photo = smoothstep(0.62, 0.78, p_luma)
+                * (1.0 - smoothstep(0.14, 0.26, p_sat))
+                * smoothstep(1100.0, 1850.0, elev_m);
+            float snow_slope_keep = 1.0 - smoothstep(0.50, 0.74, sin_slope); // 30..48 deg
+            snow_mask = snow_photo * snow_slope_keep;
+            float snow_shed_rock = snow_photo * (1.0 - snow_slope_keep);
+
+            // Bare / grey-buff alpine ortho: non-green and low-to-moderate saturation.
+            // Below 950 m, tight saturation (< 0.32) keeps warm heather/soil intact;
+            // above 1,000 m (including northern summits like Ben Nevis 1,100-1,341 m),
+            // admits weathered brown-grey granite/rhyolite scree and rock.
+            float sat_cap = mix(0.32, 0.44, smoothstep(950.0, 2100.0, elev_m));
+            float ortho_bare = (1.0 - rock_veg_green)
+                * (1.0 - smoothstep(sat_cap - 0.14, sat_cap, p_sat))
+                * (1.0 - snow_photo * 0.95);
+            float alt_alpine = smoothstep(850.0, 2100.0, elev_m);
+
+            // Screen-space geometric mean curvature: +convex ridge, -concave gully/footslope.
+            // Fade out across 4.5..13 km so triangle-scale normal morphing does not jitter masks.
+            float curv_raw = dot(dndx, rpx) / max(dot(rpx, rpx), 1e-3)
+                + dot(dndy, rpy) / max(dot(rpy, rpy), 1e-3);
+            float curv = clamp(curv_raw * 80.0, -1.0, 1.0)
+                * (1.0 - smoothstep(4500.0, 13000.0, cam_dist));
+
+            // Bedrock / cliff mask:
+            float steep_rock = smoothstep(0.52, 0.72, sin_slope) * (0.08 + 0.92 * ortho_bare);
+            float sheer_cliff = smoothstep(0.66, 0.81, sin_slope);
+            float bare_rock = smoothstep(0.39, 0.58, sin_slope + max(curv, 0.0) * 0.06)
+                * ortho_bare * (0.35 + 0.65 * alt_alpine);
+            float high_ridge_rock = smoothstep(2100.0, 2900.0, elev_m) * ortho_bare
+                * smoothstep(0.24, 0.44, sin_slope + max(curv, 0.0) * 0.10);
+
+            float water_suppress = 1.0 - smoothstep(0.05, 0.35, water);
+            float forest_keep = mix(1.0 - rock_forest_mask * 0.94, 1.0, sheer_cliff);
+            float non_snow_rock = max(max(steep_rock, bare_rock), max(high_ridge_rock, sheer_cliff));
+            float raw_rock = max(non_snow_rock * (1.0 - snow_mask), snow_shed_rock);
+            rock_mask = clamp(raw_rock * forest_keep * water_suppress, 0.0, 1.0);
+
+            // Scree / talus & alpine boulder-field mask: slope feet below cliffs (13..33 deg),
+            // extending onto gentler bare non-green summit boulder fields above 1,050 m.
+            float scree_lo = mix(0.22, 0.12, smoothstep(1050.0, 1350.0, elev_m));
+            float scree_slope = smoothstep(scree_lo, scree_lo + 0.12, sin_slope)
+                * (1.0 - smoothstep(0.46, 0.60, sin_slope));
+            float scree_conc = 0.72 + 0.28 * smoothstep(0.35, -0.45, curv);
+            scree_mask = clamp(scree_slope * scree_conc * ortho_bare
+                * smoothstep(700.0, 1450.0, elev_m)
+                * (1.0 - rock_forest_mask) * (1.0 - snow_mask)
+                * (1.0 - rock_mask) * water_suppress, 0.0, 1.0);
+
+            // Step 2 & 3: Layered triplanar rock, dipping strata, gullies, weathering, scree,
+            // snow ledges, and multi-scale detail normals (preserving geomorphed normals).
+            float rock_fp = sqrt(max(dot(rpx, rpx), dot(rpy, rpy)));
+            float macro_fade = (1.0 - smoothstep(24.0, 130.0, rock_fp))
+                * (1.0 - smoothstep(28000.0, 62000.0, cam_dist));
+            // Mega-scale detail normal band (1,150 m tile) masks coarse 800..1,600 m far-ring
+            // triangle normals over 10..65 km without shifting on ring boundaries.
+            float mega_nrm_fade = smoothstep(7000.0, 16000.0, cam_dist)
+                * (1.0 - smoothstep(46000.0, 74000.0, cam_dist))
+                * (1.0 - smoothstep(75.0, 320.0, rock_fp));
+            float any_rock_mat = max(max(rock_mask, scree_mask), snow_photo * smoothstep(0.32, 0.55, sin_slope));
+
+            if (rock_textures_enabled > 0.5 && max(macro_fade, mega_nrm_fade) > 0.005 && any_rock_mat > 0.005) {
+                float near_fade = (1.0 - smoothstep(2.0, 13.0, rock_fp))
+                    * (1.0 - smoothstep(5000.0, 13000.0, cam_dist));
+                vec3 tri_w = pow(max(abs(n_w) - 0.18, vec3(0.0)), vec3(4.0));
+                tri_w /= max(tri_w.x + tri_w.y + tri_w.z, 0.0001);
+
+                // Dipping, folded geological strata (tilted ~15 deg + 130 m tectonic fold so beds
+                // cut organically across faces instead of horizontal contour stripes).
+                float v_fp = max(abs(rpx.y), abs(rpy.y));
+                float fold_a = value_noise(rock_xz * 0.0009);
+                float fold_b = value_noise(rock_xz * 0.0031 + vec2(17.3, 41.7));
+                float strata_warp = 0.26 * rock_xz.x - 0.18 * rock_xz.y
+                    + 130.0 * (fold_a - 0.5) + 42.0 * (fold_b - 0.5);
+                float sy = elev_m + strata_warp;
+                float strata_vis = (0.35 + 0.65 * fold_b) * (1.0 - smoothstep(14000.0, 34000.0, cam_dist));
+                float sb1 = sin(sy * (6.283185 / 88.0)) * (1.0 - smoothstep(12.0, 48.0, v_fp));
+                float sb2 = sin(sy * (6.283185 / 26.0) + 1.3) * (1.0 - smoothstep(3.0, 13.0, v_fp));
+                float sb3 = sin(sy * (6.283185 / 7.5) + 2.7) * (1.0 - smoothstep(0.9, 4.0, v_fp));
+                float strata_shelf = 0.5 + 0.5 * (0.60 * sb1 + 0.40 * sb2);
+                float strata_tone = 1.0 + (0.065 * sb1 + 0.05 * sb2 + 0.03 * sb3) * strata_vis;
+                vec3 strata_tint = mix(vec3(0.96, 0.98, 1.02), vec3(1.04, 1.01, 0.96),
+                    clamp(0.5 + 0.5 * sb1 * strata_vis, 0.0, 1.0));
+
+                // Triplanar bedrock detail + normal at two non-harmonic scales (280 m macro + 52 m near),
+                // fusing detail & normal taps per axis to minimize register pressure.
+                const float S_MACRO = 1.0 / 280.0;
+                const float S_NEAR = 1.0 / 52.0;
+                const float S_MEGA = 1.0 / 1150.0;
+                vec4 det;
+                vec3 n_pert_macro;
+                sample_triplanar_rock(rock_cliff_detail_tex, rock_cliff_normal_tex,
+                    rock_pos, rpx, rpy, tri_w, n_w, S_MACRO, det, n_pert_macro);
+                vec3 n_pert_near = vec3(0.0);
+                if (near_fade > 0.01) {
+                    vec4 det_n;
+                    sample_triplanar_rock(rock_cliff_detail_tex, rock_cliff_normal_tex,
+                        rock_pos + vec3(137.0, 29.0, 83.0), rpx, rpy, tri_w, n_w, S_NEAR,
+                        det_n, n_pert_near);
+                    det = mix(det, 0.46 * det + 0.54 * det_n, near_fade);
+                }
+                float macro_patch = 0.84 + 0.32 * value_noise(rock_xz * 0.0018 + vec2(elev_m * 0.0012, 5.1));
+
+                // Refine snow-rock boundary using fractured crag height + couloir pockets + subtle dipping
+                // ledges so snow catches in gullies & irregular shelves rather than horizontal rings.
+                // Keep gentle snowfields (< 28 deg) intact and temper snow-rock edge contrast across
+                // the 0.8..12 km LOD morph bands so geomorphing normals do not pop snowline boundaries.
+                float snow_morph_soft = smoothstep(600.0, 9500.0, cam_dist);
+                if (snow_photo > 0.01) {
+                    float couloir = value_noise(rock_xz * 0.0042 + vec2(3.7, 11.2)) - 0.5;
+                    float ledge_detail = 0.55 + 0.45 * near_fade;
+                    float ledge_raw = (det.g - 0.48) * 0.30 * ledge_detail + couloir * 0.22
+                        + (strata_shelf - 0.5) * 0.06 + clamp(-curv, -0.20, 0.30) * 0.06;
+                    float ledge_bonus = clamp(ledge_raw, -0.10, 0.28) * smoothstep(0.36, 0.54, sin_slope);
+                    float snow_lo = mix(0.45, 0.53, snow_morph_soft);
+                    float snow_hi = mix(0.80, 0.89, snow_morph_soft);
+                    float snow_ledge = 1.0 - smoothstep(snow_lo, snow_hi, sin_slope - ledge_bonus * macro_fade);
+                    snow_mask = snow_photo * snow_ledge;
+                    snow_shed_rock = snow_photo * (1.0 - snow_ledge);
+                    float raw_r2 = max(non_snow_rock * (1.0 - snow_mask), snow_shed_rock);
+                    rock_mask = clamp(raw_r2 * forest_keep * water_suppress, 0.0, 1.0);
+                    scree_mask = clamp(scree_mask * (1.0 - snow_mask) * (1.0 - rock_mask), 0.0, 1.0);
+                }
+
+                // Organic rock-edge breakup along heightfield so rock/meadow/scree borders look jagged.
+                float edge_jitter = (det.g - 0.5) * 0.24 * macro_fade;
+                float rock_w = smoothstep(0.02, 0.96, rock_mask + edge_jitter * smoothstep(0.0, 0.35, rock_mask));
+                float scree_w = smoothstep(0.06, 0.88, scree_mask - edge_jitter * 0.7 * smoothstep(0.0, 0.35, scree_mask));
+                scree_w *= (1.0 - rock_w);
+
+                vec3 rock_nrm_pert = vec3(0.0);
+
+                // 1) Bedrock / cliff colour & multi-scale triplanar detail normals.
+                if (rock_w > 0.005) {
+                    float p_lin_luma = dot(photo, vec3(0.299, 0.587, 0.114));
+                    vec3 rock_base = mix(photo, vec3(p_lin_luma), steep_rock * rock_veg_green * 0.55);
+                    vec3 alpine_cliff_tint = mix(vec3(0.090, 0.095, 0.105), vec3(0.145, 0.142, 0.136), fold_b);
+                    // Wherever exposed bedrock punches through a bright upscaled snow texel,
+                    // replace the white snow albedo consistently (using snow_photo, not partial shed).
+                    // Keep strong dark bedrock on close sheer cliffs while tempering transition edges
+                    // across LOD morph bands.
+                    float snow_bleed = snow_photo * smoothstep(0.18, 0.42, p_lin_luma);
+                    float cliff_bleed = mix(0.55, 0.92, max(sheer_cliff, smoothstep(0.45, 0.95, rock_w)));
+                    float bleed_strength = mix(cliff_bleed, 0.40, snow_morph_soft);
+                    rock_base = mix(rock_base, alpine_cliff_tint, snow_bleed * bleed_strength);
+
+                    float dist_soft = 1.0 - smoothstep(10000.0, 32000.0, cam_dist);
+                    float detail_str = macro_fade * (0.45 + 0.25 * dist_soft + 0.30 * near_fade);
+                    float ao_floor = mix(0.34, 0.52, snow_morph_soft * snow_photo);
+                    float alb_mod = mix(1.0, clamp(det.r * 1.92 * macro_patch, mix(0.22, 0.38, snow_morph_soft * snow_photo), 1.72), detail_str);
+                    float gully_ao = mix(1.0, ao_floor + (1.0 - ao_floor) * det.b, detail_str)
+                        * (1.0 - 0.22 * smoothstep(0.10, -0.55, curv) * macro_fade);
+                    vec3 gully_tint = mix(vec3(0.80, 0.88, 1.04), vec3(1.0), mix(1.0, det.b, detail_str));
+                    float weather = smoothstep(0.54, 0.90, det.g)
+                        * (0.50 + 0.50 * smoothstep(-0.15, 0.45, curv)) * detail_str;
+
+                    vec3 cliff_col = rock_base * alb_mod * strata_tone * strata_tint * gully_ao * gully_tint;
+                    cliff_col = mix(cliff_col, cliff_col * vec3(1.26, 1.23, 1.17) + vec3(0.011), weather * 0.52);
+
+                    albedo = mix(albedo, cliff_col, rock_w * macro_fade);
+                    rock_roughness = mix(rock_roughness, det.a, rock_w * macro_fade);
+                    rock_rough_w = max(rock_rough_w, rock_w * macro_fade);
+
+                    // Step 3: Multi-scale triplanar detail normals on bedrock/cliffs:
+                    //   - Macro (280 m): crags/buttresses at 0..45 km
+                    //   - Near (52 m): crisp fractured rock facets & joints at 0..12 km
+                    //   - Mega (1,150 m): masks coarse 800..1,600 m far-ring triangle normals at 10..65 km
+                    vec3 n_pert = n_pert_macro * (0.86 * macro_fade) + n_pert_near * (0.94 * near_fade);
+                    if (mega_nrm_fade > 0.01) {
+                        n_pert += sample_triplanar_normal_pert(
+                            rock_cliff_normal_tex, rock_pos + vec3(419.0, 173.0, 293.0),
+                            rpx, rpy, tri_w, n_w, S_MEGA) * (0.62 * mega_nrm_fade);
+                    }
+                    // Subtle dipping strata ledge normal bevel (vertical Y catch-light on ledges).
+                    float strata_bevel = (cos(sy * (6.283185 / 26.0) + 1.3) * (1.0 - smoothstep(3.0, 13.0, v_fp))
+                        + 0.55 * cos(sy * (6.283185 / 7.5) + 2.7) * (1.0 - smoothstep(0.9, 4.0, v_fp)))
+                        * (0.18 * strata_vis);
+                    n_pert.y += strata_bevel * sin_slope;
+                    rock_nrm_pert += n_pert * rock_w;
+                }
+
+                // 2) Scree / talus aprons on concave slope feet below cliffs (albedo + rubble normals).
+                if (scree_w > 0.005 && macro_fade > 0.01) {
+                    const float SC_MACRO = 1.0 / 165.0;
+                    const float SC_NEAR = 1.0 / 32.0;
+                    float sc_near_fade = (1.0 - smoothstep(1.2, 8.5, rock_fp))
+                        * (1.0 - smoothstep(3500.0, 9500.0, cam_dist));
+                    vec4 sc = textureGrad(rock_scree_detail_tex, rock_xz * SC_MACRO,
+                        rpx.xz * SC_MACRO, rpy.xz * SC_MACRO);
+                    vec2 sc_nrm = textureGrad(rock_scree_normal_tex, rock_xz * SC_MACRO,
+                        rpx.xz * SC_MACRO, rpy.xz * SC_MACRO).rg * 2.0 - 1.0;
+                    sc_nrm *= 0.55 * macro_fade;
+                    if (sc_near_fade > 0.01) {
+                        vec2 uv_scn = (rock_xz + vec2(71.0, 113.0)) * SC_NEAR;
+                        vec4 sc_n = textureGrad(rock_scree_detail_tex, uv_scn,
+                            rpx.xz * SC_NEAR, rpy.xz * SC_NEAR);
+                        sc = mix(sc, 0.50 * sc + 0.50 * sc_n, sc_near_fade);
+                        vec2 sc_nn = textureGrad(rock_scree_normal_tex, uv_scn,
+                            rpx.xz * SC_NEAR, rpy.xz * SC_NEAR).rg * 2.0 - 1.0;
+                        sc_nrm += sc_nn * (0.68 * sc_near_fade);
+                    }
+                    float sc_str = macro_fade * (0.62 + 0.38 * sc_near_fade);
+                    float p_lin_luma = dot(photo, vec3(0.299, 0.587, 0.114));
+                    vec3 sc_base = mix(photo, vec3(p_lin_luma) * vec3(1.03, 1.00, 0.95), 0.25);
+                    float sc_mod = mix(1.0, clamp(sc.r * 1.92, 0.32, 1.55), sc_str);
+                    float sc_ao = mix(1.0, 0.52 + 0.48 * sc.b, sc_str)
+                        * (1.0 - 0.18 * smoothstep(0.0, -0.50, curv) * macro_fade);
+                    vec3 scree_col = sc_base * sc_mod * sc_ao;
+
+                    albedo = mix(albedo, scree_col, scree_w * macro_fade);
+                    rock_roughness = mix(rock_roughness, sc.a, scree_w * macro_fade);
+                    rock_rough_w = max(rock_rough_w, scree_w * macro_fade);
+                    rock_nrm_pert += vec3(sc_nrm.x, 0.0, sc_nrm.y) * scree_w;
+                }
+
+                // 3) Subtle crisp snow texture & micro-relief on retained snow ledges/glaciers.
+                if (snow_mask > 0.05 && near_fade > 0.01) {
+                    float s_grain = (det.g - 0.5) * 0.08 * near_fade * snow_mask;
+                    albedo *= 1.0 + s_grain;
+                    rock_roughness = mix(rock_roughness, 0.62, snow_mask * near_fade * 0.7);
+                    rock_rough_w = max(rock_rough_w, snow_mask * near_fade * 0.7);
+                }
+
+                // Project perturbation strictly orthogonal to the geomorphed world normal n_w
+                // and apply in view space so geomorphed normals and crown_slope stay intact.
+                if (dot(rock_nrm_pert, rock_nrm_pert) > 0.00001) {
+                    rock_nrm_pert -= n_w * dot(rock_nrm_pert, n_w);
+                    vec3 view_pert = (VIEW_MATRIX * vec4(rock_nrm_pert, 0.0)).xyz;
+                    NORMAL = normalize(NORMAL + view_pert);
+                }
+            }
+        }
+    }
+
+#endif
+    ALBEDO = albedo;
+#ifdef TERRAIN_ROCK_SURFACE
+    ROUGHNESS = mix(ROUGHNESS, rock_roughness, rock_rough_w);
+#endif
+    ROUGHNESS = mix(ROUGHNESS, 0.25, water);
+    ROUGHNESS = mix(ROUGHNESS, 0.96, canopy_edge);
+    SPECULAR = mix(SPECULAR, 0.15, water);
+    if (lod_debug != 0) {
+        vec3 debug_color = lod_tint;
+        if (lod_debug == 2) {
+            debug_color = mix(vec3(0.9, 0.1, 0.1), vec3(0.9, 0.7, 0.1), mid_weight);
+            debug_color = mix(debug_color, vec3(0.1, 0.8, 0.25), detail_weight);
+            debug_color = mix(debug_color, vec3(0.15, 0.35, 0.9), local_weight);
+        } else if (lod_debug == 3) {
+            debug_color = mix(vec3(0.25), vec3(0.05, 0.9, 0.1), canopy_edge);
+        } else if (lod_debug == 4) {
+            debug_color = photo;
+        } else if (lod_debug == 5) {
+#ifdef TERRAIN_ROCK_SURFACE
+            // Rock surface mask debug:
+            //   Red-orange = exposed bedrock/cliff (rock_mask)
+            //   Yellow     = scree/talus (scree_mask)
+            //   Cyan-white = snow on ledges/gentle slopes (snow_mask)
+            //   Green      = preserved meadows & forests
+            vec3 base_d = photo * 0.45;
+            float veg_vis = max(rock_forest_mask, rock_veg_green * (1.0 - rock_mask));
+            debug_color = mix(base_d, vec3(0.08, 0.55, 0.12), veg_vis * 0.65);
+            debug_color = mix(debug_color, vec3(0.95, 0.82, 0.12), scree_mask);
+            debug_color = mix(debug_color, vec3(0.96, 0.22, 0.08), rock_mask);
+            debug_color = mix(debug_color, vec3(0.55, 0.92, 1.00), snow_mask);
+#else
+            debug_color = mix(photo * 0.45, vec3(0.08, 0.55, 0.12), canopy_edge * 0.65);
+#endif
+        }
+        ALBEDO = vec3(0.0);
+        EMISSION = debug_color;
+        SPECULAR = 0.0;
+    }
+}
