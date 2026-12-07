@@ -6391,7 +6391,7 @@ public partial class Main : Node3D
         // OSM cone scatter stays for theatres without one.
         _forests = new ForestStreamer { Name = "Forests", Globe = _renderOrigin.Globe };
         if (!HasUserFlag("--no-forest-detail"))
-            _forests.SetCanopyMaterial(_terrain.ForestCanopyMaterial);
+            _forests.SetCanopyMaterial(_terrain.ForestCanopyMaterial, _terrain.ForestCanopyLowlandMaterial);
         LoadingScreen.Step("Planting forests");
         _forests.Build(_heightmap, directory, !HasUserFlag("--no-forests"));
         _worldRoot.AddChild(_forests);

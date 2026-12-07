@@ -245,16 +245,22 @@ class ForestTileTests(unittest.TestCase):
     def test_terrain_shader_canopy_vertex_lift_clears_structure_and_water_range(self) -> None:
         import re
 
-        shader = (ROOT / "game" / "assets" / "shaders" / "terrain.gdshader").read_text(
-            encoding="utf-8")
-        m = re.search(
-            r"if\s*\(\s*canopy_enabled\s*>\s*0\.5\s*\)\s*\{.*?if\s*\(\s*horizontal\s*>\s*([0-9.]+)\s*\)",
-            shader, re.S)
-        self.assertIsNotNone(m, "expected horizontal distance gate on canopy vertex lift")
-        gate_m = float(m.group(1))
-        # Must stay outside StructureStreamer.FarFadeEnd (21 km) and globe WaterwayStreamer
-        # tiles (~20-24 km) so coarse canopy height cannot bury buildings or rivers.
-        self.assertGreaterEqual(gate_m, 21000.0)
+        shader_dir = ROOT / "game" / "assets" / "shaders"
+        for name in ("terrain.gdshader", "terrain_lowland.gdshader"):
+            shader = (shader_dir / name).read_text(encoding="utf-8")
+            shader = re.sub(
+                r'#include\s+"([^"]+)"',
+                lambda match: (shader_dir / match.group(1)).read_text(encoding="utf-8"),
+                shader,
+            )
+            m = re.search(
+                r"if\s*\(\s*canopy_enabled\s*>\s*0\.5\s*\)\s*\{.*?if\s*\(\s*horizontal\s*>\s*([0-9.]+)\s*\)",
+                shader, re.S)
+            self.assertIsNotNone(m, f"{name}: expected horizontal distance gate on canopy vertex lift")
+            gate_m = float(m.group(1))
+            # Must stay outside StructureStreamer.FarFadeEnd (21 km) and globe WaterwayStreamer
+            # tiles (~20-24 km) so coarse canopy height cannot bury buildings or rivers.
+            self.assertGreaterEqual(gate_m, 21000.0)
 
     def test_swamp_tag_filter_includes_swamp_and_excludes_treeless_wetlands(self) -> None:
         # Included: upland woodland and wooded swamps.
