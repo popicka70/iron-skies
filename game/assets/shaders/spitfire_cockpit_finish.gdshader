@@ -90,16 +90,19 @@ void fragment() {
 		cloth = wx * weave * cov;
 	}
 
-	// Physically plausible edge & boot-scuff wear: crisp fine micro-scratches only on
-	// truly exposed corners/edges and footboard heel tracks (no blotchy cow-spots on flat panels!)
-	float exposed = smoothstep(0.87, 0.995, ao);
+	// Physically plausible edge & boot-scuff wear: crisp fine micro-scratches on
+	// exposed AO corners, bevelled stamped-metal edges (normal curvature), and footboard heel tracks.
+	float exposed = smoothstep(0.84, 0.99, ao);
+	float geom_edge = smoothstep(0.045, 0.24, length(fwidth(NORMAL)));
+	float painted_metal = smoothstep(0.16, 0.24, metalness) * (1.0 - smoothstep(0.45, 0.60, metalness));
 	float heel_track = footwell_zone * smoothstep(0.08, 0.13, abs(local_pos.x)) * (1.0 - smoothstep(0.22, 0.27, abs(local_pos.x)));
 	float scuff_fine = vnoise(local_pos * 105.0) * 0.52 + vnoise(local_pos * 270.0) * 0.48;
-	float scuff_patch = smoothstep(0.46, 0.78, vnoise(local_pos * 22.0 + vec3(3.1, 1.7, 5.4)));
-	float edge_thresh = mix(0.75, 0.64, max(heel_track, brushed * 0.65));
+	float scuff_patch = smoothstep(0.44, 0.76, vnoise(local_pos * 22.0 + vec3(3.1, 1.7, 5.4)));
+	float edge_thresh = mix(0.74, 0.58, max(max(heel_track, brushed * 0.65), geom_edge * painted_metal * 0.90));
+	float edge_mask = max(exposed, geom_edge * (0.55 + 0.45 * painted_metal));
 	float edge_rub = clamp(
-		smoothstep(edge_thresh, edge_thresh + 0.15, scuff_fine) * (0.35 + 0.65 * scuff_patch) * exposed * wear_amount
-		* (1.0 + 0.55 * heel_track + 0.20 * console_zone),
+		smoothstep(edge_thresh, edge_thresh + 0.15, scuff_fine) * (0.35 + 0.65 * scuff_patch) * edge_mask * wear_amount
+		* (1.0 + 0.55 * heel_track + 0.20 * console_zone + 0.45 * geom_edge * painted_metal),
 		0.0, 1.0
 	);
 
@@ -118,8 +121,10 @@ void fragment() {
 
 	ALBEDO = mix(base_col, wear, edge_rub * 0.70);
 
-	// Rich roughness breakup: matte dusty grime vs satin paint vs polished boot/hand-rubbed metal!
+	// Rich roughness breakup: matte dusty grime vs satin painted metal vs polished rubbed edges
+	float sheen_breakup = (vnoise(local_pos * 19.0 + vec3(2.3, 5.1, 8.7)) - 0.5) * 0.18 * painted_metal;
 	float rough_var = roughness
+		+ sheen_breakup
 		+ 0.14 * wrinkle * pebble * cov
 		+ 0.13 * (macro - 0.5)
 		+ 0.16 * brush_g
@@ -130,8 +135,8 @@ void fragment() {
 
 	// Bare metal stays metallic on scuffed high points, drops metallic where covered by mud/dust!
 	float met_base = metalness * (1.0 - dirt_mask * 0.72);
-	METALLIC = clamp(mix(met_base, max(metalness, 0.82), edge_rub * 0.80), 0.0, 0.92);
-	SPECULAR = 0.56;
+	METALLIC = clamp(mix(met_base, max(metalness, 0.84), edge_rub * 0.82), 0.0, 0.92);
+	SPECULAR = mix(0.56, 0.64, painted_metal);
 
 	// Subtle view-space micro-bump from pebble enamel, cloth weave & brushed machining
 	float relief = (0.00018 * wrinkle * pebble + 0.00014 * cloth + 0.00009 * brush_g) * cov;

@@ -227,7 +227,8 @@ internal sealed class SpitfireCockpit : IHeroCockpit
                 // so midday blue sky IBL lands in true sage-grey (H ~ 95-108 deg, R > B, S ~ 13-17%)
                 // instead of pastel mint.
                 "CockpitPaint" => (new Color("#6d715c"), new Color("#b8bcb4"), 0.54f, 0.12f, 0.16f, 420.0f, 0.36f, 0.48f, 0.0f, 0.0f),
-                "CockpitFrame" => (new Color("#626754"), new Color("#bcc0b8"), 0.42f, 0.22f, 0.14f, 440.0f, 0.48f, 0.50f, 0.0f, 0.0f),
+                "CockpitFrame" => (new Color("#626754"), new Color("#c6cac2"), 0.36f, 0.26f, 0.10f, 440.0f, 0.58f, 0.44f, 0.0f, 0.0f),
+                "CockpitFrameFlange" => (new Color("#43483b"), new Color("#bcc0b8"), 0.34f, 0.30f, 0.10f, 460.0f, 0.56f, 0.54f, 0.0f, 0.0f),
                 "CockpitBakelite" => (new Color("#282420"), new Color("#584c40"), 0.36f, 0.02f, 0.14f, 520.0f, 0.22f, 0.38f, 0.0f, 0.0f),
                 "CockpitBakeliteBrown" => (new Color("#783724"), new Color("#ab6448"), 0.34f, 0.03f, 0.12f, 520.0f, 0.20f, 0.30f, 0.0f, 0.0f),
                 "CockpitAlloy" => (new Color("#a4aaa2"), new Color("#d4d8d2"), 0.36f, 0.78f, 0.08f, 440.0f, 0.52f, 0.44f, 0.0f, 0.82f),
