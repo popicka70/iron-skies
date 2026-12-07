@@ -52,3 +52,15 @@ keep_m = 11.7 # Main Reading/Lending Hall & Book Stack volume (~11.55 m parapet,
 replace_generic = false
 model = "vyborg-library"
 model_heading_deg = 8.4212 # +X NNE toward park (8.4212 deg), +Y WNW, -Y ESE toward Suvorov Ave.
+
+[[landmark]]
+id = "korela-fortress"
+name = "Korela Fortress (Kakisalmi / Priozersk)"
+kind = "castle"
+source = "osm"
+osm = "relation/1738744"
+height_m = 4.4 # Bastion earth ramparts (~3.85 m) and Old/New Arsenals (~4.4-4.7 m eaves, ~9.2 m ridge).
+keep_m = 21.5 # Round (Pugachevskaya) Gate Tower conical standing-seam roof, timber lantern cupola, and finial (~21.5 m apex).
+replace_generic = false
+model = "korela-fortress"
+model_heading_deg = 39.5136 # +X NE along the oriented envelope (39.5136 deg), +Y NW.
