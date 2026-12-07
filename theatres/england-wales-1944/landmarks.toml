@@ -41,3 +41,27 @@ replace_generic = true
 model = "royal-liver-building"
 model_heading_deg = 0.0 # +X runs NNW along the Mersey waterfront (329.912 deg); +Y faces the Mersey.
 
+[[landmark]]
+id = "liverpool-cathedral"
+name = "Liverpool Cathedral"
+kind = "cathedral"
+source = "osm"
+# `building=cathedral`, name "Liverpool Cathedral" (Anglican Cathedral Church of
+# Christ), wikidata Q1866506 (8,713.9 m2 modern footprint). Sir Giles Gilbert
+# Scott's Woolton-sandstone cathedral aligned N-S on St James's Mount. Mid-1944
+# construction state: Lady Chapel (1910), Choir, Chapter House, Eastern Transepts
+# (1924), Under-Tower Central Space, Western Transepts and 101 m Vestey Tower
+# (completed 1941-42) stand complete; the northern Nave was frozen by WWII until
+# 1948, closed off by a temporary wartime brick bulkhead wall above low foundation
+# footings.
+osm = "way/263988289"
+height_m = 46.0 # Choir & central-space verdigris-copper roof ridge.
+west_towers_m = 0.0
+crossing_m = 101.0 # Central Vestey Tower (331 ft / 101 m, masonry finished 1942).
+crossing_spire = false
+style = "gothic"
+replace_generic = true
+model = "liverpool-cathedral"
+model_heading_deg = 0.0 # +X runs north (358.9427 deg) toward the unbuilt 1948 nave end.
+
+
