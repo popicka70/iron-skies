@@ -56,3 +56,21 @@ replace_generic = false
 model = "chisinau-nativity-cathedral"
 model_heading_deg = 200.0 # +X WSW toward the belfry; OSM envelope edge.
 
+[[landmark]]
+id = "chisinau-nativity-belfry"
+name = "Nativity Cathedral Belfry, Chișinău"
+kind = "belfry"
+source = "osm"
+# `way/549387560` (building=yes, historic=bell_tower, height=20 m), the
+# original detached bell tower built with the cathedral in 1830-36: a square
+# gate tower with an arched passage, three tiers and a small dome and cross.
+# It stood until the Soviets demolished it in 1962; the present tower is the
+# 1997 reconstruction. 15.252 x 15.114 m ring, bearing 20.5235 deg; 20 m apex.
+osm = "way/549387560"
+height_m = 20.0
+shaft_m = 15.8
+top = "lantern"
+replace_generic = false
+model = "chisinau-nativity-belfry"
+model_heading_deg = 20.5 # +X NNE; OSM envelope long edge.
+
