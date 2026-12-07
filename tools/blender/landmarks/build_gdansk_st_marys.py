@@ -39,11 +39,11 @@ BASE = -12.0
 
 def make_materials():
     return {
-        # Deep Baltic Hanseatic red brick (low G/B linear -> rich dark red, never pink)
-        "brick": material("GdanskMaryBrick", (0.21, 0.072, 0.048), 0.92),
-        "brick_dk": material("GdanskMaryBrickDark", (0.14, 0.048, 0.032), 0.94),
-        "stone": material("GdanskMaryNichePlaster", (0.42, 0.40, 0.36), 0.90),
-        "tile": material("GdanskMaryClayTile", (0.31, 0.095, 0.048), 0.84),
+        # Deep Baltic Hanseatic red brick (calibrated on Godot midday capture)
+        "brick": material("GdanskMaryBrick", (0.17, 0.056, 0.036), 0.92),
+        "brick_dk": material("GdanskMaryBrickDark", (0.115, 0.038, 0.025), 0.94),
+        "stone": material("GdanskMaryNichePlaster", (0.40, 0.38, 0.34), 0.90),
+        "tile": material("GdanskMaryClayTile", (0.22, 0.065, 0.030), 0.84),
         "copper": material("GdanskMaryPatinaCopper", (0.09, 0.27, 0.20), 0.48, metallic=0.38),
         "gold": material("GdanskMaryFinialGold", (0.74, 0.56, 0.16), 0.28, metallic=0.82),
         "dark": material("GdanskMaryWindow", (0.025, 0.028, 0.036), 0.74),

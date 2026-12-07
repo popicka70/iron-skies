@@ -43,14 +43,14 @@ BASE = -10.0
 
 def make_materials():
     return {
-        # Rich Silesian red brick (linear RGB calibrated to avoid pink in Godot sun)
-        "brick": material("WroclawRatuszBrick", (0.23, 0.082, 0.052), 0.90),
-        "brick_dk": material("WroclawRatuszBrickDark", (0.15, 0.054, 0.036), 0.92),
+        # Rich Silesian red brick (calibrated on Godot midday capture)
+        "brick": material("WroclawRatuszBrick", (0.18, 0.062, 0.040), 0.90),
+        "brick_dk": material("WroclawRatuszBrickDark", (0.12, 0.042, 0.028), 0.92),
         # Warm golden-ochre Renaissance/Gothic gable plaster & carved sandstone trim
-        "ochre": material("WroclawRatuszOchreGable", (0.46, 0.34, 0.19), 0.88),
-        "stone": material("WroclawRatuszSandstone", (0.44, 0.39, 0.31), 0.88),
-        # Warm red clay-tile roofs
-        "tile": material("WroclawRatuszClayTile", (0.32, 0.105, 0.052), 0.84),
+        "ochre": material("WroclawRatuszOchreGable", (0.44, 0.32, 0.18), 0.88),
+        "stone": material("WroclawRatuszSandstone", (0.42, 0.37, 0.30), 0.88),
+        # Deep Silesian red clay-tile roofs
+        "tile": material("WroclawRatuszClayTile", (0.22, 0.065, 0.030), 0.84),
         # Patinated green-copper tower helmet and bay-window spires
         "copper": material("WroclawRatuszCopper", (0.10, 0.29, 0.21), 0.46, metallic=0.38),
         "gold": material("WroclawRatuszClockGold", (0.76, 0.56, 0.14), 0.25, metallic=0.86),

@@ -52,8 +52,8 @@ def make_materials():
         "stucco_alt": material("WawelWarmCream", (0.48, 0.40, 0.29), 0.90),
         "stone": material("WawelLimestone", (0.36, 0.34, 0.29), 0.92),
         "stone_dark": material("WawelWeatheredStone", (0.24, 0.22, 0.19), 0.94),
-        "brick": material("WawelRedBrick", (0.24, 0.085, 0.055), 0.92),
-        "tile": material("WawelClayTile", (0.30, 0.095, 0.050), 0.85),
+        "brick": material("WawelRedBrick", (0.17, 0.056, 0.036), 0.92),
+        "tile": material("WawelClayTile", (0.22, 0.065, 0.032), 0.85),
         "slate": material("WawelDarkSlate", (0.11, 0.12, 0.13), 0.78),
         "copper": material("WawelPatinaCopper", (0.09, 0.26, 0.20), 0.50, metallic=0.35),
         "gold": material("WawelFinialGold", (0.72, 0.54, 0.16), 0.30, metallic=0.82),
@@ -178,18 +178,19 @@ def build(m, lod):
     dark = mats["dark"]
 
     # --- 1. Hill Retaining-Wall Skirt & Paved Courtyard Datum ---
-    # Extrude the real exterior ring from BASE (-26 m) to +0.08 m as vertical brick/stone
-    # retaining walls + paved courtyard surface (zero poke-through into corner towers).
+    # Extrude the exterior ring slightly flared outward (1.018 at grade -> 1.038 at BASE)
+    # so battered limestone/brick hill retaining walls completely enclose BuildLandmarkSkirt
+    # without any dark earth curtain poking through on the downhill south flank.
     n_r = len(OUTER_RING)
-    bot_v = [(x, y, BASE) for x, y in OUTER_RING]
-    mid_v = [(x, y, -3.5) for x, y in OUTER_RING]
-    top_v = [(x, y, 0.08) for x, y in OUTER_RING]
+    bot_v = [(x * 1.038, y * 1.038, BASE) for x, y in OUTER_RING]
+    mid_v = [(x * 1.022, y * 1.022, -3.5) for x, y in OUTER_RING]
+    top_v = [(x * 1.018, y * 1.018, 0.12) for x, y in OUTER_RING]
     m.add(bot_v + mid_v, [
         (i, (i + 1) % n_r, n_r + (i + 1) % n_r, n_r + i) for i in range(n_r)
     ] + [tuple(reversed(range(n_r)))], brick)
     m.add(mid_v + top_v, [
         (i, (i + 1) % n_r, n_r + (i + 1) % n_r, n_r + i) for i in range(n_r)
-    ], stone_dk)
+    ], stone)
     # Courtyard stone paving slab covering Dziedziniec Arkadowy (-22..+39, -33..+45)
     m.block(9.5, 6.5, -1.2, 66.0, 82.0, 1.30, paving)
 

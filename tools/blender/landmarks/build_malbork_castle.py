@@ -60,11 +60,11 @@ OUTER_RING = [
 
 def make_materials():
     return {
-        # Authentic deep Baltic Teutonic red brick (low G/B linear -> never pink!)
-        "brick": material("MalborkBrick", (0.22, 0.075, 0.048), 0.92),
-        "brick_dk": material("MalborkBrickDark", (0.15, 0.052, 0.035), 0.94),
-        "brick_lt": material("MalborkBrickWarm", (0.27, 0.105, 0.062), 0.90),
-        "tile": material("MalborkClayTile", (0.31, 0.095, 0.048), 0.85),
+        # Authentic deep Baltic Teutonic red brick (calibrated on Godot midday capture!)
+        "brick": material("MalborkBrick", (0.145, 0.046, 0.030), 0.92),
+        "brick_dk": material("MalborkBrickDark", (0.095, 0.030, 0.020), 0.94),
+        "brick_lt": material("MalborkBrickWarm", (0.18, 0.060, 0.038), 0.90),
+        "tile": material("MalborkClayTile", (0.20, 0.058, 0.028), 0.85),
         "timber": material("MalborkTimberWall", (0.09, 0.065, 0.045), 0.92),
         "stone": material("MalborkStoneTrim", (0.34, 0.32, 0.28), 0.91),
         "copper": material("MalborkPatinaCopper", (0.09, 0.25, 0.19), 0.50, metallic=0.35),

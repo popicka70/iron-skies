@@ -33,9 +33,9 @@ BASE = -6.0
 
 def make_materials():
     return {
-        "brick": material("ZurawBrick", (0.23, 0.082, 0.052), 0.92),
-        "brick_dk": material("ZurawBrickDark", (0.15, 0.055, 0.036), 0.94),
-        "tile": material("ZurawClayTile", (0.31, 0.095, 0.048), 0.84),
+        "brick": material("ZurawBrick", (0.18, 0.060, 0.038), 0.92),
+        "brick_dk": material("ZurawBrickDark", (0.12, 0.042, 0.028), 0.94),
+        "tile": material("ZurawClayTile", (0.22, 0.065, 0.030), 0.84),
         # Iconic dark tarred-oak crane housing (reads rich dark charcoal-brown, not black void)
         "timber": material("ZurawTarredTimber", (0.048, 0.036, 0.026), 0.90),
         "timber_lt": material("ZurawTimberTrim", (0.085, 0.062, 0.042), 0.88),
