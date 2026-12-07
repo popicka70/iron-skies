@@ -58,9 +58,9 @@ def _quad(m, pts, z0, z1, mat):
 
 
 def build(m, lod):
-    stone = material("Grey limestone", (0.40, 0.38, 0.33), 0.93)
-    stone_dark = material("Weathered limestone", (0.31, 0.29, 0.25), 0.95)
-    rubble = material("Rubble core", (0.27, 0.25, 0.21), 0.96)
+    stone = material("Grey limestone", (0.31, 0.29, 0.25), 0.93)
+    stone_dark = material("Weathered limestone", (0.24, 0.22, 0.19), 0.95)
+    rubble = material("Rubble core", (0.21, 0.19, 0.16), 0.96)
     tile = material("Red tile roof", (0.20, 0.075, 0.05), 0.86)
     void = material("Gate / window void", (0.05, 0.05, 0.048), 0.96)
     z_base = -30.0

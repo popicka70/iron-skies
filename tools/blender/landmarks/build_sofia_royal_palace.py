@@ -55,9 +55,9 @@ def _window_row(m, x0, x1, y, z0, z1, n, sgn, void, trim):
 
 def build(m, lod):
     # Cream/pale Second Empire stucco, pale stone trim, dark slate mansards.
-    wall = material("Cream palace stucco", (0.60, 0.56, 0.48), 0.86)
-    wall_dark = material("Weathered stucco", (0.50, 0.47, 0.41), 0.90)
-    trim = material("Pale stone trim", (0.71, 0.67, 0.59), 0.80)
+    wall = material("Cream palace stucco", (0.46, 0.42, 0.34), 0.86)
+    wall_dark = material("Weathered stucco", (0.38, 0.35, 0.29), 0.90)
+    trim = material("Pale stone trim", (0.58, 0.54, 0.46), 0.80)
     roof = material("Dark slate mansard", (0.14, 0.15, 0.16), 0.72)
     roof_dark = material("Dark metal roof", (0.11, 0.12, 0.12), 0.70, 0.15)
     void = material("Window void", (0.055, 0.055, 0.055), 0.95)

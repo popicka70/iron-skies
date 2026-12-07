@@ -76,10 +76,10 @@ def _dome(m, cx, cy, r, z0, height, segs, rings, mat):
 
 
 def build(m, lod):
-    stone = material("Banded limestone", (0.55, 0.51, 0.44), 0.88)
-    brick = material("Red-brown brick band", (0.30, 0.13, 0.085), 0.86)
-    tile = material("Red tile roof", (0.28, 0.10, 0.06), 0.82)
-    plaster = material("Pale plaster", (0.64, 0.61, 0.55), 0.86)
+    stone = material("Banded limestone", (0.43, 0.39, 0.33), 0.88)
+    brick = material("Red-brown brick band", (0.22, 0.09, 0.06), 0.86)
+    tile = material("Red tile roof", (0.22, 0.08, 0.05), 0.82)
+    plaster = material("Pale plaster", (0.51, 0.48, 0.43), 0.86)
     void = material("Window void", (0.05, 0.05, 0.048), 0.95)
     door = material("Timber door", (0.20, 0.11, 0.06), 0.80)
 

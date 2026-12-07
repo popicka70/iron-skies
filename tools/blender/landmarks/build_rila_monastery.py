@@ -122,11 +122,11 @@ def _dome(m, cx, cy, r, z0, height, segs, rings, mat):
 
 
 def build(m, lod):
-    stone = material("Warm monastery stone", (0.33, 0.30, 0.25), 0.92)
-    whitewash = material("Whitewashed plaster", (0.66, 0.64, 0.58), 0.86)
-    brick = material("Red-brown brick band", (0.21, 0.075, 0.048), 0.88)
-    tile = material("Deep red tile roof", (0.19, 0.065, 0.042), 0.84)
-    copper = material("Weathered copper dome", (0.15, 0.35, 0.27), 0.72)
+    stone = material("Warm monastery stone", (0.26, 0.24, 0.20), 0.92)
+    whitewash = material("Whitewashed plaster", (0.52, 0.50, 0.45), 0.86)
+    brick = material("Red-brown brick band", (0.17, 0.06, 0.04), 0.88)
+    tile = material("Deep red tile roof", (0.16, 0.055, 0.036), 0.84)
+    copper = material("Weathered copper dome", (0.11, 0.27, 0.20), 0.72)
     roof_dark = material("Dark roof", (0.12, 0.12, 0.11), 0.80)
     timber = material("Dark timber gallery", (0.20, 0.12, 0.07), 0.86)
     void = material("Window void", (0.04, 0.04, 0.038), 0.95)

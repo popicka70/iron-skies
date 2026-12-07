@@ -86,10 +86,10 @@ def _cross(m, x, y, z, height, mat, thick=0.35):
 
 def build(m, lod):
     # Warm grey North-Macedonian travertine, pale bands, dark roof, copper domes.
-    stone = material("Warm grey travertine", (0.47, 0.44, 0.38), 0.86)
-    stone_dark = material("Weathered travertine", (0.38, 0.35, 0.30), 0.90)
-    trim = material("Pale stone band", (0.60, 0.57, 0.50), 0.82)
-    copper = material("Weathered copper dome", (0.18, 0.40, 0.32), 0.70)
+    stone = material("Warm grey travertine", (0.36, 0.33, 0.28), 0.86)
+    stone_dark = material("Weathered travertine", (0.29, 0.27, 0.23), 0.90)
+    trim = material("Pale stone band", (0.49, 0.46, 0.40), 0.82)
+    copper = material("Weathered copper dome", (0.13, 0.30, 0.23), 0.70)
     roof = material("Dark lead roof", (0.16, 0.17, 0.16), 0.80)
     void = material("Window void", (0.05, 0.05, 0.048), 0.95)
     door = material("Bronze door", (0.22, 0.10, 0.06), 0.70, 0.15)

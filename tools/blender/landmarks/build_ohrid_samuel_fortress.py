@@ -53,9 +53,9 @@ def _quad(m, pts, z0, z1, mat):
 
 
 def build(m, lod):
-    stone = material("Weathered grey-brown stone", (0.34, 0.31, 0.26), 0.94)
-    stone_dark = material("Shadowed stone", (0.24, 0.22, 0.19), 0.96)
-    rubble = material("Rubble core", (0.28, 0.25, 0.21), 0.96)
+    stone = material("Weathered grey-brown stone", (0.27, 0.24, 0.20), 0.94)
+    stone_dark = material("Shadowed stone", (0.19, 0.17, 0.14), 0.96)
+    rubble = material("Rubble core", (0.22, 0.20, 0.16), 0.96)
     void = material("Gate void", (0.05, 0.05, 0.048), 0.96)
     z_base = -25.0
 

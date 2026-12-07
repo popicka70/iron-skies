@@ -106,12 +106,12 @@ def _arcade(m, x0, x1, y, z0, z1, n, mat_wall, mat_void, depth=0.35):
 def build(m, lod):
     # Neo-Byzantine palette: warm cream limestone, pale carved trim, gilded main
     # and belfry domes, weathered copper-green roofs and semi-domes, dark voids.
-    stone = material("Cream limestone", (0.54, 0.50, 0.42), 0.86)
-    stone_dark = material("Weathered limestone", (0.44, 0.41, 0.35), 0.90)
-    trim = material("Pale carved stone trim", (0.66, 0.63, 0.56), 0.80)
+    stone = material("Cream limestone", (0.42, 0.38, 0.30), 0.86)
+    stone_dark = material("Weathered limestone", (0.34, 0.31, 0.25), 0.90)
+    trim = material("Pale carved stone trim", (0.54, 0.50, 0.43), 0.80)
     gold = material("Gilded dome", (0.86, 0.63, 0.16), 0.34, 0.85)
-    copper = material("Weathered copper roof", (0.19, 0.42, 0.33), 0.72)
-    copper_dark = material("Dark copper roof", (0.13, 0.30, 0.25), 0.78)
+    copper = material("Weathered copper roof", (0.14, 0.31, 0.24), 0.72)
+    copper_dark = material("Dark copper roof", (0.10, 0.23, 0.19), 0.78)
     void = material("Window void", (0.045, 0.045, 0.043), 0.95)
     door = material("Red-brown bronze door", (0.20, 0.09, 0.055), 0.70, 0.15)
 
