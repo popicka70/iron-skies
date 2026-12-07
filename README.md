@@ -11,7 +11,7 @@ Iron Skies pairs a deterministic, zero-allocation 240 Hz 6-DOF flight model with
 openly licensed geodata: Copernicus elevation, Sentinel-2 imagery, era-filtered 1944
 OpenStreetMap settlements, authored European landmarks, multi-species forests and wooded
 swamps, bank-bounded rivers, hero 3D cockpits, physics-driven procedural engine sound,
-and authoritative multiplayer for up to 64 players.
+and authoritative multiplayer load-tested with 64 clients.
 
 ![Spitfire LF Mk IX over the Normandy coast](docs/media/showcase/06-three-quarter-closeup.jpg)
 
