@@ -51,3 +51,13 @@ keep_m = 48.5 # Surviving north half of the 189 x 156 m four-storey outer traver
 model = "colosseum"
 model_heading_deg = 72 # MRR long edge bears 72.28 deg; true 189x156 m ellipse major axis is rotated -27.76 deg inside the MRR (~100 deg ESE).
 ground_fit = "max_skirt" # 7.85 m Colle Oppio slope on apennines-north-1944 (23.9..31.8 m MSL); keeps ground Doric arcade unburied with -10 m footings.
+
+[[landmark]]
+id = "altare-della-patria"
+name = "Altare della Patria (Vittoriano)"
+kind = "chateau"
+source = "osm"
+osm = "relation/1849830"
+height_m = 81.0 # Sacconi white Botticino marble monument (1885-1935): 135 m wide, 60.4 m curved 16-column Sommoportico, 66.5 m twin Propilei attics, 81.0 m bronze Quadrigas; plain mid-1944 state without flags or the 2007 glass elevator.
+model = "altare-della-patria"
+model_heading_deg = 68 # +X ENE across facade width, +Y NNW toward Piazza Venezia front steps (MRR edge bears 67.67 deg; monument symmetry +5.5 deg inside MRR).
