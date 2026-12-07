@@ -883,3 +883,15 @@ come from the sun, and the dials do not emit light.
   bezel shadows and AP 1565J redlines, added Mk IX crash-pad/floodlight/dimmer/jettison
   hardware, and added dedicated `spitfire_cockpit_finish.gdshader` in `SpitfireCockpit.cs`
   without affecting other aircraft. `cockpit_smoke_test.sh` PASS.
+- 2026-12-07 — `aa044963`, `361ffd3f` — Spitfire LF Mk IX showcase round 2 cockpit polish:
+  dedicated `spitfire_canopy_glass.gdshader` wired via `SetSpitfireShowcaseGlass` (shared
+  `SetGlass` untouched) eliminating the Mk II sight combiner's visible alpha box against bright
+  clouds and adding subtle world-space Schlick Fresnel reflections on interior Perspex/windscreen;
+  smoothed faceted controls in `build_spitfire_cockpit.py` (36×17 pleated rubber bellows boot,
+  64×20 toroidal cord-wrapped spade grip, sculpted Bakelite knobs with locknut collars, 48-seg
+  throttle quadrant cheeks, smooth pedal stirrups and gear gate); expanded `spitfire_dial_atlas.py`
+  to 6×6 (2048×2048) with 9 operational side-console/footwell stencils; extended
+  `spitfire_cockpit_finish.gdshader` across steel/fasteners/brass/rubber/red hardware for
+  localized footwell grime, console grease and brushed wear. Cockpit GLB 13.71 MB (262,655 tris),
+  `check_cockpit_parts.py` OK, `check_cockpit_fit.py` OK, `check_cockpit_geometry.py` 0 defects,
+  `cockpit_smoke_test.sh spitfire-mk9` PASS.
