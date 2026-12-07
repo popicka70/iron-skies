@@ -184,7 +184,7 @@ continuous streaming.
       rock, strata, cracks, scree at slope feet, snow/rock boundary), blended with the ortho colour at range; not
       photo-accurate, but rocky. **Order (orchestrator):** (1) first — rock detail on a shape-shifting surface would make the
       change more visible; (2) after (1) merges. (1) starts when an agy slot frees after the airfield round 2 merge
-      (2026-12-07); nothing else touches terrain code then.
+      (2026-12-07); nothing else touches terrain code then. *Step (1) done 2026-12-07: CDLOD clipmap + crest-preserving far levels + geomorphing — far pops 31/32 → 0/32, peak error 4–14× smaller (`tools/check_terrain_lod.py`).*
 - [ ] **Destructible buildings with online sync** (owner, 2026-12-07): any building destructible, a few damaged
       states per building type, per-area limits, server-authoritative state synced online with delay tolerated —
       prioritise nearby aircraft, sync only players in the vicinity, catch up on the next area load; single-player
