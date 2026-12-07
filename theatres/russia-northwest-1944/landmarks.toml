@@ -118,3 +118,38 @@ height_m = 38.0
 replace_generic = false
 model = "novgorod-st-sophia"
 model_heading_deg = 6.0060 # +X towards the east apses; OSM envelope heading.
+
+[[landmark]]
+id = "pskov-krom"
+name = "Pskov Krom (Pskov Kremlin)"
+kind = "castle"
+source = "osm"
+# `relation/4060616` (historic=castle, Q258016), the wall ring on the Velikaya/
+# Pskova promontory. Pskov was occupied 8-9 July 1941 and liberated 23 July
+# 1944; parts of the defensive walls were destroyed (Big Russian Encyclopaedia;
+# Pskov regional library). The model is the curtain wall with a river-side
+# breach; the mapped towers and the Trinity Cathedral/belfry stay their own
+# records (the cathedral is a separate authored entry). 417.651 x 120.571 m
+# envelope, long edge bearing 314.7577 deg.
+osm = "relation/4060616"
+height_m = 9.0
+replace_generic = false
+model = "pskov-krom"
+model_heading_deg = 314.7577 # +X along the long river wall; OSM envelope heading.
+
+[[landmark]]
+id = "pskov-trinity-cathedral"
+name = "Trinity Cathedral, Pskov"
+kind = "cathedral"
+source = "osm"
+# `way/39012954` (building=cathedral, Q2256084). The five-domed cathedral of
+# 1699-c.1700, about 72 m to the central cross. The 1945 damage act records
+# damage mainly to windows, roof and cupola coverings; the building stood and
+# was restored 1944-46 (Pskov eparchy; Pskov regional library). The central
+# cupola's post-1987 gilding is not modelled as new gold. 59.727 x 40.355 m
+# envelope, long edge bearing 53.0520 deg.
+osm = "way/39012954"
+height_m = 72.0
+replace_generic = false
+model = "pskov-trinity-cathedral"
+model_heading_deg = 53.0520 # +X towards the east apses; OSM envelope heading.
