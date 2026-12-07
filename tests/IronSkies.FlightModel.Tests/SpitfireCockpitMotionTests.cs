@@ -66,4 +66,83 @@ public class SpitfireCockpitMotionTests
         Assert.True(float.IsFinite(sink));
         Assert.Equal(0, allocated);
     }
+
+    [Fact]
+    public void RudderPedals_ParallelLinkOpposingTravel()
+    {
+        var neutral = SpitfireCockpitMotionModel.ComputeRudderPedalOffsetsM(0.0);
+        Assert.Equal(0.0f, neutral.LeftDeltaZ);
+        Assert.Equal(0.0f, neutral.RightDeltaZ);
+
+        // Right rudder (+1): right pedal moves forward (-Z), left pedal moves aft (+Z)
+        var right = SpitfireCockpitMotionModel.ComputeRudderPedalOffsetsM(1.0);
+        Assert.Equal(SpitfireCockpitMotionModel.RudderPedalTravelM, right.LeftDeltaZ, precision: 5);
+        Assert.Equal(-SpitfireCockpitMotionModel.RudderPedalTravelM, right.RightDeltaZ, precision: 5);
+
+        // Left rudder (-1): left pedal moves forward (-Z), right pedal moves aft (+Z)
+        var left = SpitfireCockpitMotionModel.ComputeRudderPedalOffsetsM(-1.0);
+        Assert.Equal(-SpitfireCockpitMotionModel.RudderPedalTravelM, left.LeftDeltaZ, precision: 5);
+        Assert.Equal(SpitfireCockpitMotionModel.RudderPedalTravelM, left.RightDeltaZ, precision: 5);
+    }
+
+    [Fact]
+    public void EngineLevers_SweepForwardForOpenAndAftForShut()
+    {
+        var shut = SpitfireCockpitMotionModel.ComputeEngineLeversDeg(0.0, 700.0, 700.0, 3000.0, 0.0);
+        Assert.Equal(SpitfireCockpitMotionModel.ThrottleHalfArcDeg, shut.ThrottlePitchDeg, precision: 4);
+        Assert.Equal(SpitfireCockpitMotionModel.PropHalfArcDeg, shut.PropPitchDeg, precision: 4);
+        Assert.Equal(SpitfireCockpitMotionModel.MixtureHalfArcDeg, shut.MixturePitchDeg, precision: 4);
+
+        var open = SpitfireCockpitMotionModel.ComputeEngineLeversDeg(1.0, 3000.0, 700.0, 3000.0, 1.0);
+        Assert.Equal(-SpitfireCockpitMotionModel.ThrottleHalfArcDeg, open.ThrottlePitchDeg, precision: 4);
+        Assert.Equal(-SpitfireCockpitMotionModel.PropHalfArcDeg, open.PropPitchDeg, precision: 4);
+        Assert.Equal(-SpitfireCockpitMotionModel.MixtureHalfArcDeg, open.MixturePitchDeg, precision: 4);
+
+        var mid = SpitfireCockpitMotionModel.ComputeEngineLeversDeg(0.5, 1850.0, 700.0, 3000.0, 0.5);
+        Assert.Equal(0.0f, mid.ThrottlePitchDeg, precision: 4);
+        Assert.Equal(0.0f, mid.PropPitchDeg, precision: 4);
+        Assert.Equal(0.0f, mid.MixturePitchDeg, precision: 4);
+    }
+
+    [Fact]
+    public void TrimWheelsAndIndicator_FollowAp1565jDirectionsAndTurns()
+    {
+        var neutral = SpitfireCockpitMotionModel.ComputeTrimAnglesDeg(0.0, 0.0);
+        Assert.Equal(0.0f, neutral.ElevatorWheelDeg);
+        Assert.Equal(0.0f, neutral.RudderWheelDeg);
+        Assert.Equal(0.0f, neutral.ElevatorIndicatorDeg);
+
+        // Nose up (+1): wheel rolls aft (+720 deg = 2 turns), panel pointer swings up (+50 deg)
+        // Starboard rudder trim (+1): wheel rotates clockwise looking at port wall (-180 deg = 0.5 turn)
+        var max = SpitfireCockpitMotionModel.ComputeTrimAnglesDeg(1.0, 1.0);
+        Assert.Equal(720.0f, max.ElevatorWheelDeg, precision: 3);
+        Assert.Equal(-180.0f, max.RudderWheelDeg, precision: 3);
+        Assert.Equal(50.0f, max.ElevatorIndicatorDeg, precision: 3);
+    }
+
+    [Fact]
+    public void PedalsLeversTrim_DoNotAllocate()
+    {
+        for (int i = 0; i < 1_000; i++)
+        {
+            _ = SpitfireCockpitMotionModel.ComputeRudderPedalOffsetsM(0.3);
+            _ = SpitfireCockpitMotionModel.ComputeEngineLeversDeg(0.7, 2400, 700, 3000, 0.85);
+            _ = SpitfireCockpitMotionModel.ComputeTrimAnglesDeg(-0.2, 0.4);
+        }
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        float sink = 0.0f;
+        for (int i = 0; i < 10_000; i++)
+        {
+            var p = SpitfireCockpitMotionModel.ComputeRudderPedalOffsetsM((i % 11 - 5) * 0.2);
+            var l = SpitfireCockpitMotionModel.ComputeEngineLeversDeg(0.6, 1800 + (i % 1000), 700, 3000, 0.85);
+            var t = SpitfireCockpitMotionModel.ComputeTrimAnglesDeg((i % 7 - 3) * 0.3, (i % 5 - 2) * 0.4);
+            sink += p.LeftDeltaZ + p.RightDeltaZ + l.ThrottlePitchDeg + l.PropPitchDeg + l.MixturePitchDeg
+                + t.ElevatorWheelDeg + t.RudderWheelDeg + t.ElevatorIndicatorDeg;
+        }
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.True(float.IsFinite(sink));
+        Assert.Equal(0, allocated);
+    }
 }

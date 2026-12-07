@@ -21,13 +21,31 @@ internal sealed class SpitfireCockpit : IHeroCockpit
     private readonly Vector3 _slipCenter;
     private readonly Node3D? _controlColumn;
     private readonly Node3D? _spadeGrip;
+    private readonly Node3D? _pedalLeft;
+    private readonly Node3D? _pedalRight;
+    private readonly Vector3 _pedalLeftRest;
+    private readonly Vector3 _pedalRightRest;
+    private readonly Node3D? _throttleLever;
+    private readonly Node3D? _propLever;
+    private readonly Node3D? _mixtureLever;
+    private readonly Node3D? _elevatorTrimWheel;
+    private readonly Node3D? _rudderTrimWheel;
+    private readonly Node3D? _needleElevTrim;
 
     private SpitfireCockpit(
         Node3D root,
         Dictionary<string, Node3D> moving,
         ShaderMaterial horizon,
         Node3D? controlColumn,
-        Node3D? spadeGrip)
+        Node3D? spadeGrip,
+        Node3D? pedalLeft,
+        Node3D? pedalRight,
+        Node3D? throttleLever,
+        Node3D? propLever,
+        Node3D? mixtureLever,
+        Node3D? elevatorTrimWheel,
+        Node3D? rudderTrimWheel,
+        Node3D? needleElevTrim)
     {
         Root = root;
         _moving = moving;
@@ -35,6 +53,16 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         _slipCenter = moving["SlipBall"].Position;
         _controlColumn = controlColumn;
         _spadeGrip = spadeGrip;
+        _pedalLeft = pedalLeft;
+        _pedalRight = pedalRight;
+        _pedalLeftRest = pedalLeft?.Position ?? Vector3.Zero;
+        _pedalRightRest = pedalRight?.Position ?? Vector3.Zero;
+        _throttleLever = throttleLever;
+        _propLever = propLever;
+        _mixtureLever = mixtureLever;
+        _elevatorTrimWheel = elevatorTrimWheel;
+        _rudderTrimWheel = rudderTrimWheel;
+        _needleElevTrim = needleElevTrim;
     }
 
     public Node3D Root { get; }
@@ -99,11 +127,28 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         SetSpitfireShowcaseFinishes(structure);
         Node3D? controlColumn = BindAnimatedControl(root, "ControlColumn");
         Node3D? spadeGrip = BindAnimatedControl(root, "SpadeGrip");
+        Node3D? pedalLeft = BindAnimatedControl(root, "RudderPedalLeft");
+        Node3D? pedalRight = BindAnimatedControl(root, "RudderPedalRight");
+        Node3D? throttleLever = BindAnimatedControl(root, "ThrottleLever");
+        Node3D? propLever = BindAnimatedControl(root, "PropLever");
+        Node3D? mixtureLever = BindAnimatedControl(root, "MixtureLever");
+        Node3D? elevatorTrimWheel = BindAnimatedControl(root, "ElevatorTrimWheel");
+        Node3D? rudderTrimWheel = BindAnimatedControl(root, "RudderTrimWheel");
+        Node3D? needleElevTrim = root.FindChild("NeedleElevTrim", true, false) as Node3D;
+        if (needleElevTrim is GeometryInstance3D trimNeedleGeom)
+        {
+            trimNeedleGeom.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        }
         AddSpitfireSkyBounce(root, hood, armour, reflector);
         root.Name = "CockpitInteriorHero";
         parent.AddChild(root);
         GD.Print("[cockpit] Spitfire LF IX 3D panel active");
-        return new SpitfireCockpit(root, moving, horizon, controlColumn, spadeGrip);
+        return new SpitfireCockpit(
+            root, moving, horizon,
+            controlColumn, spadeGrip,
+            pedalLeft, pedalRight,
+            throttleLever, propLever, mixtureLever,
+            elevatorTrimWheel, rudderTrimWheel, needleElevTrim);
     }
 
     private static Node3D? BindAnimatedControl(Node3D root, string name)
@@ -369,6 +414,53 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         if (_spadeGrip is not null)
         {
             _spadeGrip.RotationDegrees = new Vector3(0.0f, 0.0f, stick.SpadeRollDeg);
+        }
+
+        // Parallel-link rudder pedals.
+        SpitfireCockpitMotionModel.RudderPedalOffsets pedals =
+            SpitfireCockpitMotionModel.ComputeRudderPedalOffsetsM(controls.Rudder);
+        if (_pedalLeft is not null)
+        {
+            _pedalLeft.Position = _pedalLeftRest + new Vector3(0.0f, 0.0f, pedals.LeftDeltaZ);
+        }
+        if (_pedalRight is not null)
+        {
+            _pedalRight.Position = _pedalRightRest + new Vector3(0.0f, 0.0f, pedals.RightDeltaZ);
+        }
+
+        // Port quadrant levers (throttle, governed airscrew RPM, idle cut-off / mixture).
+        SpitfireCockpitMotionModel.EngineLeverAngles levers =
+            SpitfireCockpitMotionModel.ComputeEngineLeversDeg(
+                controls.Throttle, sim.EngineRpm,
+                sim.Definition.IdleRpm, sim.Definition.MaxRpm,
+                controls.Mixture);
+        if (_throttleLever is not null)
+        {
+            _throttleLever.RotationDegrees = new Vector3(levers.ThrottlePitchDeg, 0.0f, 0.0f);
+        }
+        if (_propLever is not null)
+        {
+            _propLever.RotationDegrees = new Vector3(levers.PropPitchDeg, 0.0f, 0.0f);
+        }
+        if (_mixtureLever is not null)
+        {
+            _mixtureLever.RotationDegrees = new Vector3(levers.MixturePitchDeg, 0.0f, 0.0f);
+        }
+
+        // Port trim wheels (#30 elevator, #27 rudder bias) and panel elevator trim indicator (#24).
+        SpitfireCockpitMotionModel.TrimAngles trim =
+            SpitfireCockpitMotionModel.ComputeTrimAnglesDeg(controls.TrimElevator, controls.TrimRudder);
+        if (_elevatorTrimWheel is not null)
+        {
+            _elevatorTrimWheel.RotationDegrees = new Vector3(trim.ElevatorWheelDeg, 0.0f, 0.0f);
+        }
+        if (_rudderTrimWheel is not null)
+        {
+            _rudderTrimWheel.RotationDegrees = new Vector3(trim.RudderWheelDeg, 0.0f, 0.0f);
+        }
+        if (_needleElevTrim is not null)
+        {
+            _needleElevTrim.RotationDegrees = new Vector3(0.0f, 0.0f, trim.ElevatorIndicatorDeg);
         }
     }
 
