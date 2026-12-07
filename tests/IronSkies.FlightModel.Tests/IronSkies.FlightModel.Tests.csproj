@@ -63,6 +63,7 @@
     <Compile Include="..\..\game\scripts\World\CloudLightingModel.cs" Link="CloudLightingModel.cs" />
     <Compile Include="..\..\game\scripts\World\WheelContactShadowModel.cs" Link="WheelContactShadowModel.cs" />
     <Compile Include="..\..\game\scripts\SpitfireCockpitMotionModel.cs" Link="SpitfireCockpitMotionModel.cs" />
+    <Compile Include="..\..\game\scripts\SpitfireExteriorMotionModel.cs" Link="SpitfireExteriorMotionModel.cs" />
   </ItemGroup>
 
   <ItemGroup>
