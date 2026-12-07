@@ -38,3 +38,16 @@ height_m = 17.6 # Bombed ruin left by the 7 April 1942 Luftwaffe Stuka raid (IWM
 model = "royal-opera-house-valletta"
 model_heading_deg = 133 # +X SE toward South Street rear stage house, -X NW Republic Street portico (long edge bears 133.08 deg).
 ground_fit = "max_skirt" # 5.9 m Republic St / Ordnance St slope (48.91..54.83 m MSL); rusticated podium descends to -10 m.
+
+[[landmark]]
+id = "st-johns-co-cathedral"
+name = "St John's Co-Cathedral (Valletta)"
+kind = "cathedral"
+source = "osm"
+osm = "way/23352829"
+height_m = 22.0 # Girolamo Cassar (1573-78) fortress-like Mannerist barrel-vaulted nave (no dome); survived 1941-42 raids with minor blast damage to portico, belfries and SE German Chapel.
+west_towers_m = 39.2 # Twin square three-stage bell towers with octagonal spires (36.8 m) and crosses (39.2 m); SE tower carries the three-dial clock and roof bell-cot.
+west_spire = true
+model = "st-johns-co-cathedral"
+model_heading_deg = 42 # +X NE toward choir/apse, -X SW main facade facing Misrah San Gwann (long edge bears 41.68 deg).
+ground_fit = "max_skirt" # 3.35 m urban slope (51.07..54.41 m MSL on europe-30m-tiles-1944); -8 m footings.
