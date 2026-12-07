@@ -1534,6 +1534,29 @@ public partial class Main : Node3D
         {
             CaptureInGameMenu(menuShot, HasUserFlag("--menu-confirm"));
         }
+
+        if (ReadUserOption("--terrain-lod-capture") is { } terrainLodPlan)
+        {
+            SetPhysicsProcess(false);
+            SetProcess(false);
+            _aircraft.Visible = false;
+            _hud.Visible = false;
+            _message.Visible = false;
+            _crosshair.Visible = false;
+            _cockpitPanel.Visible = false;
+            TerrainLodCapture.Run(
+                this, terrainLodPlan, _terrain, _heightmap, _renderOrigin, _worldRoot, _camera,
+                (east, north) =>
+                {
+                    if (_renderOrigin.Update(east, north))
+                    {
+                        if (_worldRoot is not null)
+                            _worldRoot.Position = _renderOrigin.WorldNodePosition;
+                        _renderOrigin.Globe?.Rebase(_renderOrigin.East, _renderOrigin.North);
+                        _terrain.SetRenderOrigin(_renderOrigin);
+                    }
+                });
+        }
     }
 
     private void RunTrimProbe()

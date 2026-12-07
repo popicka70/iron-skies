@@ -130,9 +130,12 @@ internal sealed class GeodeticTerrain : ITerrainSource
     internal static Key PageAt(Geodetic p) =>
         new((int)Math.Floor(p.Longitude / Degrees), (int)Math.Floor(p.Latitude / Degrees));
 
-    public double HeightAt(double east, double north) => HeightAt(east, north, Fine);
+    public double HeightAt(double east, double north) => HeightAt(east, north, Fine, includeInset30: true);
 
-    internal double HeightAt(double east, double north, int density)
+    internal double HeightAt(double east, double north, int density) =>
+        HeightAt(east, north, density, includeInset30: density == Fine);
+
+    internal double HeightAt(double east, double north, int density, bool includeInset30)
     {
         double inset = _normandy.HalfExtent - Math.Max(Math.Abs(east), Math.Abs(north));
         const double feather = 2_000;
@@ -142,7 +145,7 @@ internal sealed class GeodeticTerrain : ITerrainSource
         double lon = p.Longitude / Degrees, lat = p.Latitude / Degrees;
         if (lon < _extent.West || lon > _extent.East || lat < _extent.South || lat > _extent.North)
             return -10;
-        var (detail, weight) = density == Fine && _inset30 is not null
+        var (detail, weight) = includeInset30 && density == Fine && _inset30 is not null
             ? _inset30.SampleGlobeInset(east, north) : default;
         if (weight == 1 && inset <= 0)
             return detail;
