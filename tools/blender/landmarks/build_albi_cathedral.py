@@ -86,9 +86,9 @@ def panel(m, cx, cy, ux, uy, nx, ny, z, w, h, mat, depth=0.10):
 
 
 def build(mesh, lod):
-    brick = material("Albi brick", (.38, .20, .13), .92)
-    stone = material("Albi stone", (.66, .58, .47), .92)
-    roof = material("Albi roof", (.21, .215, .23), .85)
+    brick = material("Albi brick", (.12, .05, .025), .92)
+    stone = material("Albi stone", (.58, .52, .43), .92)
+    roof = material("Albi roof", (.20, .205, .22), .85)
     dark = material("Albi glazing", (.045, .045, .05), .98,
                     double_sided=True)
     yard = material("Albi yard", (.31, .28, .24), .97)

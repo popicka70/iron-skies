@@ -71,10 +71,10 @@ def arch_panel(m, cx, cy, ux, uy, nx, ny, z, w, h, mat, depth=0.10, n=5):
 
 
 def build(mesh, lod):
-    brick = material("Capitole brick", (.42, .225, .16), .92)
-    stone = material("Capitole stone", (.76, .71, .60), .90)
-    dress = material("Capitole dressings", (.84, .80, .70), .88)
-    roof = material("Capitole roof", (.28, .23, .20), .86)
+    brick = material("Capitole brick", (.16, .07, .04), .92)
+    stone = material("Capitole stone", (.68, .63, .53), .90)
+    dress = material("Capitole dressings", (.76, .71, .61), .88)
+    roof = material("Capitole roof", (.26, .22, .19), .86)
     void = material("Capitole glazing", (.05, .055, .06), .98,
                     double_sided=True)
     yard = material("Capitole yard", (.32, .30, .26), .97)

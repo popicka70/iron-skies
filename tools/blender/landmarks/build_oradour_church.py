@@ -71,11 +71,11 @@ def pointed_panel(m, cx, cy, ux, uy, nx, ny, z, w, h, mat, depth=0.08):
 
 
 def build(mesh, lod):
-    stone = material("Oradour scorched stone", (.36, .33, .29), .96)
-    soot = material("Oradour soot", (.20, .18, .16), .97)
+    stone = material("Oradour scorched stone", (.32, .30, .27), .96)
+    soot = material("Oradour soot", (.16, .145, .13), .97)
     void = material("Oradour window voids", (.035, .035, .04), .98,
                     double_sided=True)
-    earth = material("Oradour earth floor", (.28, .25, .21), .98)
+    earth = material("Oradour earth floor", (.25, .22, .18), .98)
     m = mesh
 
     ring = orient(RING)

@@ -265,10 +265,10 @@ def cone(m, cx, cy, z, r, h, mat, sides=8, phase=0.0):
 
 
 def build(mesh, lod):
-    stone = material("Carcassonne stone", (.55, .52, .46), .94,
+    stone = material("Carcassonne stone", (.42, .39, .35), .94,
                      double_sided=True)
-    trim = material("Carcassonne dressings", (.44, .42, .38), .93)
-    slate = material("Carcassonne slate", (.25, .27, .30), .84)
+    trim = material("Carcassonne dressings", (.34, .32, .29), .93)
+    slate = material("Carcassonne slate", (.24, .26, .29), .84)
     yard = material("Carcassonne yard", (.29, .27, .23), .97,
                     double_sided=True)
     m = mesh
@@ -329,4 +329,4 @@ def build(mesh, lod):
 
 
 if __name__ == "__main__":
-    export("carcassonne-cite", SIZE, build)
+    export("carcassonne-cite", SIZE, build, grade=(-72.84, 72.84))

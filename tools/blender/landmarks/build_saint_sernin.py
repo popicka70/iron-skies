@@ -117,9 +117,9 @@ def round_arch_panel(m, cx, cy, ux, uy, nx, ny, z, w, h, mat, depth=0.10,
 
 
 def build(mesh, lod):
-    brick = material("Toulouse brick", (.40, .21, .14), .92)
-    stone = material("Saint-Sernin stone", (.66, .59, .49), .92)
-    roof = material("Saint-Sernin roof", (.20, .205, .22), .85)
+    brick = material("Toulouse brick", (.12, .05, .025), .92)
+    stone = material("Saint-Sernin stone", (.58, .52, .44), .92)
+    roof = material("Saint-Sernin roof", (.18, .185, .20), .85)
     dark = material("Saint-Sernin voids", (.045, .045, .05), .98,
                     double_sided=True)
     yard = material("Saint-Sernin yard", (.30, .27, .23), .97)

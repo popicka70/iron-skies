@@ -58,9 +58,9 @@ def panel(m, cx, cy, ux, uy, nx, ny, z, w, h, mat, depth=0.10):
 
 
 def build(mesh, lod):
-    stone = material("Pey-Berland limestone", (.68, .64, .55), .92)
-    dress = material("Pey-Berland dressings", (.78, .74, .65), .90)
-    slate = material("Pey-Berland spire", (.30, .31, .34), .82)
+    stone = material("Pey-Berland limestone", (.60, .56, .48), .92)
+    dress = material("Pey-Berland dressings", (.70, .66, .57), .90)
+    slate = material("Pey-Berland spire", (.28, .29, .32), .82)
     void = material("Pey-Berland louvres", (.055, .06, .065), .98,
                     double_sided=True)
     m = mesh

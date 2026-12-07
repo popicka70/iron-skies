@@ -164,11 +164,11 @@ def buttress(m, x, y, s, z0, z1, depth, mat, *, flyer=False, lod=0):
 
 
 def build(mesh, lod):
-    stone = material("Bordeaux limestone", (.66, .62, .53), .92)
-    dress = material("Cream dressings", (.76, .72, .63), .90)
-    roof = material("Dark slate", (.19, .20, .23), .86)
+    stone = material("Bordeaux limestone", (.58, .54, .46), .92)
+    dress = material("Cream dressings", (.68, .64, .55), .90)
+    roof = material("Dark slate", (.18, .19, .21), .86)
     void = material("Glazing", (.055, .06, .065), .98, double_sided=True)
-    lead = material("Lead roof", (.28, .30, .33), .75)
+    lead = material("Lead roof", (.26, .28, .31), .75)
     m = mesh
 
     # A dark yard/floor slab fills the mapped ring below grade.  It is hidden
