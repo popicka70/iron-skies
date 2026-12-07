@@ -56,3 +56,14 @@ osm = "way/444333266"
 height_m = 17.6 # 1566 Mimar Hayruddin humpback tenelija limestone arch (intact in mid-1944; destroyed 1993) with Kula Halebija (W) and Kula Tara (E, 32 m).
 model = "stari-most-mostar"
 model_heading_deg = 66 # +X ENE across the Neretva gorge toward Kula Tara (long edge bears 66.42 deg).
+
+[[landmark]]
+id = "split-st-domnius-cathedral"
+name = "Cathedral of Saint Domnius (Diocletian's Mausoleum), Split"
+kind = "cathedral"
+source = "osm"
+osm = "way/272588434"
+height_m = 26.2 # 305 AD octagonal Roman Mausoleum of Diocletian with 24-column Corinthian peristyle and 17th-c. east choir.
+west_towers_m = 57.0 # 13th-16th c. Romanesque-Gothic Bell Tower of St Domnius (reconstructed 1890-1908, intact in mid-1944).
+model = "split-st-domnius-cathedral"
+model_heading_deg = 100 # +X ESE toward the 17th-c. east choir (long edge bears 99.76 deg).
