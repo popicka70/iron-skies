@@ -64,3 +64,23 @@ height_m = 50.0 # Rastrelli 1747-54 Baroque five-domed church atop its two-store
 model = "kyiv-st-andrew-church"
 model_heading_deg = 24 # +X ENE prow overlooking the Podil (heading 24.00 deg, envelope 51.45 x 39.00 m).
 ground_fit = "max_skirt" # 7.4 m hillside slope (168.5..175.9 m MSL); seats terrace entrance at uphill street grade while stylobate walls plunge -14 m down the bluff.
+
+[[landmark]]
+id = "lviv-rynok-town-hall"
+name = "Lviv Town Hall (Ratusha) and Rynok Square"
+kind = "chateau"
+source = "osm"
+osm = "relation/3578153" # Town Hall quadrangle (82.09 x 67.67 m); includes the 65 m clock tower (way/683613329) and the four perimeter rows of 44 individual Galician burgher houses (suppressed via precincts.tres).
+height_m = 65.0 # 1827-35 Viennese Classicist Town Hall & 1851-rebuilt 65 m clock tower surrounded by Rynok Square's 16th-19th c. burgher houses; Lviv old town survived WWII intact.
+model = "lviv-rynok-town-hall"
+model_heading_deg = 50 # +X ENE along Town Hall long axis (heading 49.79 deg).
+
+[[landmark]]
+id = "lviv-latin-cathedral"
+name = "Latin Cathedral of the Assumption, Lviv"
+kind = "cathedral"
+source = "osm"
+osm = "way/40793095"
+height_m = 67.0 # 1360-1493 Gothic hall church, polygonal apse, 16th-18th c. domed side chapels and single completed 67 m NW tower with 1778 Baroque copper helmet; intact in mid-1944.
+model = "lviv-latin-cathedral"
+model_heading_deg = 25 # Envelope 70.59 x 53.62 m (heading 25.45 deg); nave axis rotated -20.5 deg inside MRR.
