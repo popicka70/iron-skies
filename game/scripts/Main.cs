@@ -562,6 +562,8 @@ public partial class Main : Node3D
     private SpitfireExteriorMotionModel.CanopyOverrideMode _canopyOverrideMode =
         SpitfireExteriorMotionModel.CanopyOverrideMode.Auto;
     private float _canopyOverrideFraction;
+    private double _humidityOverride = -1.0;
+    private (double StructuralLoss, double Engine, double Fuel, double Fire)? _demoDamage;
     private readonly AircraftState _wingmanTrailTarget = new();
     private double _hudTimer;
     private int _tick;
@@ -1168,6 +1170,27 @@ public partial class Main : Node3D
                 TrimRudder: ParsePart(7, 0.0),
                 Mixture: 0.85).Clamped();
         }
+        if (ReadUserOption("--humidity") is { } humOpt
+            && double.TryParse(humOpt, System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out double humVal)
+            && double.IsFinite(humVal))
+        {
+            _humidityOverride = System.Math.Clamp(humVal, 0.0, 1.0);
+        }
+        if (ReadUserOption("--demo-damage") is { } dmgOpt)
+        {
+            string[] parts = dmgOpt.Split(',');
+            double ParseDmg(int index, double fallback) =>
+                index < parts.Length && double.TryParse(
+                    parts[index], System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out double v) && double.IsFinite(v)
+                    ? System.Math.Clamp(v, 0.0, 1.0) : fallback;
+            _demoDamage = (
+                StructuralLoss: ParseDmg(0, 0.35),
+                Engine: ParseDmg(1, 0.45),
+                Fuel: ParseDmg(2, 0.0),
+                Fire: ParseDmg(3, 0.0));
+        }
 
         if (float.TryParse(ReadUserOption("--look-yaw"), out float lookYaw))
         {
@@ -1579,7 +1602,7 @@ public partial class Main : Node3D
 
         if (_demoControls is { } demoControls && !_structuresTest)
         {
-            playerControls = demoControls;
+            playerControls = demoControls with { Fire = _autoFire || demoControls.Fire };
         }
         else if (_autopilot && !_structuresTest)
         {
@@ -1978,14 +2001,25 @@ public partial class Main : Node3D
             _sim.State.Orientation, _sim.State.Position, _renderOrigin);
         if (PerfTrace.GlobeStages)
             PerfTrace.AddPose(Stopwatch.GetElapsedTime(poseStart).TotalMilliseconds);
+        double relHumidity = SpitfireCombatFxModel.EstimateHumidityFromWeather(
+            _weatherPreset?.VisibilityKm, _weatherPreset?.Name);
         _aircraft.UpdateFrom(_sim, delta, playerControls,
-            _globeFlight is { } navigationFlight ? navigationFlight.TrueHeading / GlobeGeodesy.Degrees : null);
+            _globeFlight is { } navigationFlight ? navigationFlight.TrueHeading / GlobeGeodesy.Degrees : null,
+            _playerTarget,
+            relHumidity);
         _aircraft.UpdateGroundContact(_ground, _renderOrigin, _sim.State.Position, _sim.GearPosition);
         UpdateStrikeTrucks();
         _storeVisual.Update(
             _sim, _aircraft.GlobalTransform, _renderOrigin, delta,
             _storeHud.StationRemaining);
-        _playerSmoke.Update(_sim.Damage.Smoke, _sim.Damage.Fire);
+        if (AircraftVisual.UsesShowcaseCombatFx(_definition.Id))
+        {
+            _playerSmoke.Update(0.0, 0.0);
+        }
+        else
+        {
+            _playerSmoke.Update(_sim.Damage.Smoke, _sim.Damage.Fire);
+        }
         foreach (Enemy enemy in _enemies)
         {
             enemy.Smoke.Update(enemy.Sim.Damage.Smoke, enemy.Sim.Damage.Fire);
@@ -4489,6 +4523,7 @@ public partial class Main : Node3D
     private void ResetFlight()
     {
         _structureCrashLogged = false;
+        _aircraft?.ResetCombatFx();
         if (_replaying && _replayData is not null)
         {
             AircraftState initial = _replayData.InitialState.Clone();
@@ -5709,6 +5744,24 @@ public partial class Main : Node3D
         {
             _playerTarget.Health = _definition.StructuralHealth * 0.25;
         }
+        if (_demoDamage is { } demoDmg)
+        {
+            _playerTarget.Health = _definition.StructuralHealth * (1.0 - demoDmg.StructuralLoss);
+            _playerTarget.EngineDamage = demoDmg.Engine;
+            _playerTarget.FuelDamage = demoDmg.Fuel;
+            _sim.Health = _playerTarget.Health;
+            _sim.Damage.SetComponents(demoDmg.Engine, 0.0, demoDmg.Fuel);
+            _sim.Damage.SetFire(demoDmg.Fire);
+            _sim.Damage.Update(_sim.Health, _definition.StructuralHealth);
+            // Seed representative ballistic hit points (starboard engine cowl, radiator wing root,
+            // mid fuselage, and starboard wing) so hit decals sit at recorded ballistic impacts.
+            _playerTarget.RecordHitPointBody(new Vec3(2.85, 0.42, -0.32));
+            _playerTarget.RecordHitPointBody(new Vec3(2.40, 0.40, -0.18));
+            _playerTarget.RecordHitPointBody(new Vec3(1.15, 1.35, -0.05));
+            _playerTarget.RecordHitPointBody(new Vec3(1.35, 2.35, -0.10));
+            _playerTarget.RecordHitPointBody(new Vec3(0.25, 0.42, -0.36));
+            _playerTarget.RecordHitPointBody(new Vec3(-1.85, 0.34, -0.44));
+        }
 
         bool closeSpawn = _duel || _huntStart;
         double baseNorth = playerNorth + (closeSpawn ? 400.0 : 1500.0);
@@ -6428,6 +6481,7 @@ public partial class Main : Node3D
             ? new Color(0.42f, 0.44f, 0.42f)
             : new Color(0.20f, 0.27f, 0.17f));
         _aircraft.SetCanopyOverride(_canopyOverrideMode, _canopyOverrideFraction);
+        _aircraft.SetHumidityOverride(_humidityOverride);
         AddChild(_aircraft);
 
         // Warm fill light for the enclosed cockpit, visible only in cockpit view.

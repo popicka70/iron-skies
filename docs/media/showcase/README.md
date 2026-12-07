@@ -24,6 +24,10 @@ alongside other GPU tasks).
 | 8b | [`08-exterior-live-2.jpg`](08-exterior-live-2.jpg) | Living Spitfire exterior in take-off climb over the Normandy coast with main undercarriage mid-retraction: legs, chrome oleo pistons, painted leg fairings, and Dunlop tyres swinging outward-up into the recessed RAF Interior Grey-Green circular wheel bays, with the fixed Mk IX tailwheel visible aft and closed canopy |
 | 8c | [`08-exterior-live-3.jpg`](08-exterior-live-3.jpg) | Living Spitfire exterior rolling right over the Normandy coast: Frise differential ailerons deflected (+26° up starboard / −18° down port max) cleanly about the swept+dihedral trailing-edge hinge lines, elevators pitched up, rudder deflected right, main gear stowed flush inside the wings, and fixed tailwheel visible |
 | 8d | [`08-exterior-live-4.jpg`](08-exterior-live-4.jpg) | Living Spitfire exterior on sunlit landing approach over a Normandy coastal village: 85° split flaps deployed showing RAF Interior Grey-Green interior backing, six pressed chordwise ribs, and recessed wing flap bay, full extended main gear and fixed tailwheel, open radiator exit flaps, and canopy slid open with seated pilot |
+| 9a | [`09-combat-fx-1-firing.jpg`](09-combat-fx-1-firing.jpg) | Combat FX firing burst from a rear-quarter chase angle over the Normandy coast: multi-petal daylight muzzle flashes on both wings (20 mm Hispano Mk II inboard barrels + outboard C-wing Browning ports), 1944 RAF tracer streaks (1-in-4 yellow-white 20 mm, 1-in-5 orange-crimson Browning) following the authoritative ballistic rounds, pale cordite gun-bay wisps, and glinting brass cartridge cases & dark steel links tumbling beneath the wings |
+| 9b | [`09-combat-fx-2-damage-glycol.jpg`](09-combat-fx-2-damage-glycol.jpg) | Battle-damaged Spitfire LF Mk IX (`--demo-damage 0.42,0.52,0,0`) in sunlit starboard chase: bullet-hole decals at recorded ballistic hit points on the fuselage and forward cowling, continuous billowing sunlit white pressurized Merlin 66 ethylene-glycol steam streaming from the open starboard underwing radiator bath, and dark cowling oil-smoke stream curling aft above the tailplane |
+| 9c | [`09-combat-fx-3-highg-vortices.jpg`](09-combat-fx-3-highg-vortices.jpg) | High-g banked turn over the Normandy coast (`--humidity 0.90`): delicate translucent silky white wingtip vortex condensation filaments streaming cleanly off both elliptical wingtips (strictly off below g/humidity thresholds) |
+| 9d | [`09-combat-fx-4-contrails.jpg`](09-combat-fx-4-contrails.jpg) | High-altitude patrol at 9,000 m (~29,500 ft, ISA −43.5°C, `europe-1944` over the English Channel): seamless billowing sunlit white Schmidt–Appleman exhaust contrail streaming far behind the Spitfire tail with England and Normandy visible across the Channel below |
 
 ## Regeneration commands
 
@@ -133,4 +137,35 @@ godot --path game --resolution 1280x720 scenes/Main.tscn -- --no-fullscreen \
   --sun-elevation 26 --camera chase --chase-yaw -78 --chase-pitch -14 --chase-distance 8.8 \
   --demo-controls 0.20,-0.15,0.12,0.45,1.0,1.0,0.25,0.0,0.9 --seed-gear-flaps --canopy open \
   --no-hud --screenshot "$OUT/08-exterior-live-4.png" --screenshot-delay 1
+
+# 9a. Combat FX: firing burst from rear-quarter chase (muzzle flashes + 1944 RAF tracers + falling brass cases & links)
+godot --path game --resolution 1280x720 scenes/Main.tscn -- --no-fullscreen \
+  --theatre normandy-1944 --aircraft spitfire-mk9 --air-start --spawn-east 1200 --spawn-north 10400 --altitude 480 --heading 275 \
+  --sun-elevation 22 --bandits 0 --wingmen 0 --autofire \
+  --demo-controls 0.04,0.14,0.0,0.92,0.0,0.0,0.0,0.0,0.4 --seed-gear-flaps --canopy closed \
+  --camera chase --chase-yaw -18 --chase-pitch 9 --chase-distance 10.6 \
+  --no-hud --screenshot "$OUT/09-combat-fx-1-firing.png" --screenshot-delay 2
+
+# 9b. Combat FX: battle-damaged Spitfire streaming pressurized white radiator glycol & dark cowling oil smoke
+godot --path game --resolution 1280x720 scenes/Main.tscn -- --no-fullscreen \
+  --theatre normandy-1944 --aircraft spitfire-mk9 --air-start --spawn-east 1200 --spawn-north 10400 --altitude 480 --heading 110 \
+  --sun-elevation 26 --bandits 0 --wingmen 0 --demo-damage 0.42,0.52,0.0,0.0 \
+  --demo-controls 0.05,-0.16,0.0,0.75,0.0,0.0,0.0,0.0,0.85 --seed-gear-flaps --canopy closed \
+  --camera chase --chase-yaw 48 --chase-pitch 8 --chase-distance 9.6 \
+  --no-hud --screenshot "$OUT/09-combat-fx-2-damage-glycol.png" --screenshot-delay 2
+
+# 9c. Combat FX: high-g banked turn with silky white wingtip vortex condensation trails
+godot --path game --resolution 1280x720 scenes/Main.tscn -- --no-fullscreen \
+  --theatre normandy-1944 --aircraft spitfire-mk9 --air-start --spawn-east 1200 --spawn-north 10200 --altitude 750 --heading 125 \
+  --sun-elevation 26 --bandits 0 --wingmen 0 --humidity 0.90 \
+  --demo-controls 0.72,0.42,0.06,1.0,0.0,0.0,0.0,0.0,0.4 --seed-gear-flaps --canopy closed \
+  --camera chase --chase-yaw 22 --chase-pitch 20 --chase-distance 13.5 \
+  --no-hud --screenshot "$OUT/09-combat-fx-3-highg-vortices.png" --screenshot-delay 1
+
+# 9d. Combat FX: high-altitude flight at 9,000 m (~29,500 ft, ISA -43.5 C) with Schmidt-Appleman exhaust contrail
+godot --path game --resolution 1280x720 scenes/Main.tscn -- --no-fullscreen \
+  --theatre europe-1944 --aircraft spitfire-mk9 --air-start --spawn-east -40000 --spawn-north 110000 --altitude 9000 --heading 125 \
+  --sun-elevation 26 --bandits 0 --wingmen 0 --autopilot \
+  --camera chase --chase-yaw 36 --chase-pitch 12 --chase-distance 16.0 \
+  --no-hud --screenshot "$OUT/09-combat-fx-4-contrails.png" --screenshot-delay 4
 ```

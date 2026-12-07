@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using Godot;
 using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Combat;
 using IronSkies.Game.World;
 
 namespace IronSkies.Game;
@@ -83,6 +84,18 @@ public sealed partial class AircraftVisual : Node3D
     public static bool UsesShowcaseExterior(string aircraftId) =>
         ShowcaseExteriorAircraft.Contains(aircraftId);
 
+    // Per-aircraft opt-in for Spitfire showcase combat, battle-damage, and atmospheric
+    // condensation effects (wing gun flashes, 1944 RAF tracer belting, falling brass cases,
+    // gun-bay smoke, hit-point decals/sparks, radiator glycol/oil/fire plumes, wingtip
+    // vortices, contrails, humid prop-tip vapour). Leaves all other aircraft unchanged.
+    private static readonly HashSet<string> ShowcaseCombatFxAircraft = new(StringComparer.Ordinal)
+    {
+        "spitfire-mk9",
+    };
+
+    public static bool UsesShowcaseCombatFx(string aircraftId) =>
+        ShowcaseCombatFxAircraft.Contains(aircraftId);
+
     private static Vector3 ToGodotAxis(SpitfireExteriorMotionModel.Axis3 a) =>
         new Vector3(a.X, a.Y, a.Z).Normalized();
 
@@ -96,6 +109,15 @@ public sealed partial class AircraftVisual : Node3D
     private static readonly Vector3 SpitfireRadiatorFlapAxis = ToGodotAxis(SpitfireExteriorMotionModel.RadiatorFlapAxis);
     private static readonly Vector3 SpitfireGearLeftAxis = ToGodotAxis(SpitfireExteriorMotionModel.MainGearLeftAxis);
     private static readonly Vector3 SpitfireGearRightAxis = ToGodotAxis(SpitfireExteriorMotionModel.MainGearRightAxis);
+    private static readonly Vector3 SpitfireOleoLeftUpAxis = ToGodotAxis(SpitfireExteriorMotionModel.OleoLeftUpAxis);
+    private static readonly Vector3 SpitfireOleoRightUpAxis = ToGodotAxis(SpitfireExteriorMotionModel.OleoRightUpAxis);
+    private static readonly Vector3[] SpitfirePropBladeAxes =
+    {
+        Vector3.Right,
+        Vector3.Up,
+        Vector3.Left,
+        Vector3.Down,
+    };
 
     private static readonly StringName ExhaustPowerNorm = "power_norm";
     private static readonly StringName ExhaustDuskFactor = "dusk_factor";
@@ -118,6 +140,7 @@ public sealed partial class AircraftVisual : Node3D
     private static readonly StringName PropBlurRpmNorm = "rpm_norm";
     private static readonly StringName PropBlurSpinPhase = "spin_phase";
     private static readonly StringName PropBlurCockpitView = "cockpit_view";
+    private static readonly StringName PropBlurTipVapour = "tip_vapour";
     private readonly List<ShaderMaterial> _propBlurMaterials = new();
     private readonly List<float> _propBlurPhases = new();
     private Node3D? _flapLeft;
@@ -142,8 +165,13 @@ public sealed partial class AircraftVisual : Node3D
     private Node3D? _pilotLod1;
     private bool _useShowcaseExhaust;
     private bool _useShowcaseExterior;
+    private bool _useShowcaseCombatFx;
+    private SpitfireCombatFx? _spitfireCombatFx;
     private readonly List<SpitfireExteriorRig> _spitfireExteriorRigs = new();
     private SpitfireExteriorMotionModel.CanopyState _canopyState;
+    private SpitfireExteriorMotionModel.WheelSpinState _wheelLeftSpin;
+    private SpitfireExteriorMotionModel.WheelSpinState _wheelRightSpin;
+    private SpitfireExteriorMotionModel.WheelSpinState _wheelTailSpin;
     private SpitfireExteriorMotionModel.CanopyOverrideMode _canopyOverrideMode =
         SpitfireExteriorMotionModel.CanopyOverrideMode.Auto;
     private float _canopyOverrideFraction;
@@ -183,6 +211,7 @@ public sealed partial class AircraftVisual : Node3D
         _useShowcasePropBlur = UsesShowcasePropBlur(aircraftId);
         _useShowcaseExhaust = UsesShowcaseExhaust(aircraftId);
         _useShowcaseExterior = UsesShowcaseExterior(aircraftId);
+        _useShowcaseCombatFx = UsesShowcaseCombatFx(aircraftId);
         string path = $"res://assets/aircraft/{aircraftId}/model/{aircraftId}_lod0.glb";
         if (ResourceLoader.Exists(path))
         {
@@ -212,6 +241,12 @@ public sealed partial class AircraftVisual : Node3D
                 ConfigureMaterials();
                 BuildPropDisc();
                 BuildShowcaseExhaust();
+                if (_useShowcaseCombatFx)
+                {
+                    _spitfireCombatFx = new SpitfireCombatFx();
+                    AddChild(_spitfireCombatFx);
+                    _spitfireCombatFx.Build();
+                }
                 _damageDecals = new DamageDecals();
                 _damageDecals.Build(aircraftId);
                 AddChild(_damageDecals);
@@ -251,9 +286,12 @@ public sealed partial class AircraftVisual : Node3D
         new(StringComparer.Ordinal)
         {
             "Propeller", "PropellerL", "PropellerR", "PropellerL1", "PropellerR1",
-            "PropellerL2", "PropellerR2", "FlapL", "FlapR", "AileronL", "AileronR",
+            "PropellerL2", "PropellerR2", "PropBlade0", "PropBlade1", "PropBlade2", "PropBlade3",
+            "FlapL", "FlapR", "AileronL", "AileronR",
             "ElevatorL", "ElevatorR", "Rudder", "RudderL", "RudderR", "GearMainL",
-            "GearMainR", "GearTail", "Canopy", "CanopyFrameLegacy", "CanopyHood",
+            "GearMainR", "GearTail", "GearOleoL", "GearOleoR", "GearOleoPistonL", "GearOleoPistonR",
+            "GearWheelL", "GearWheelR", "GearWheelTail", "GearTyreHubL", "GearTyreHubR", "GearTyreHubTail",
+            "Canopy", "CanopyFrameLegacy", "CanopyHood",
             "CanopyHoodGlass", "CanopyHoodFrame", "RadiatorFlapL", "RadiatorFlapR",
             "FuselageCenter",
             "CockpitInterior", "NeedleAirspeed", "NeedleAltimeter", "NeedleRpm",
@@ -1299,15 +1337,20 @@ public sealed partial class AircraftVisual : Node3D
         FindChild("DamageSmokeAnchor", true, false) as Node3D ?? this;
 
     public void UpdateFrom(AircraftSimulator sim, double delta, Controls controls = default,
-        double? trueHeadingDegrees = null)
+        double? trueHeadingDegrees = null, DamageTarget? damageTarget = null, double relativeHumidity = 0.55)
     {
         double rpm0 = sim.EngineRpmAt(0);
         double rpm1 = sim.EngineCount > 1 ? sim.EngineRpmAt(1) : rpm0;
         double rpm2 = sim.EngineCount > 2 ? sim.EngineRpmAt(2) : rpm1;
         double rpm3 = sim.EngineCount > 3 ? sim.EngineRpmAt(3) : rpm2;
+        if (_spitfireCombatFx is not null)
+        {
+            _spitfireCombatFx.UpdateFrom(sim, GlobalTransform, delta, damageTarget, relativeHumidity);
+        }
         UpdateEngines(rpm0, rpm1, rpm2, rpm3, sim.FlapPosition, sim.GearPosition, delta);
         if (_useShowcaseExterior)
         {
+            double fwdSpeed = sim.State.Orientation.InverseRotate(sim.State.VelocityEnu).X;
             UpdateShowcaseExterior(
                 sim.LastElevatorDeflection,
                 sim.LastAileronDeflection,
@@ -1317,8 +1360,16 @@ public sealed partial class AircraftVisual : Node3D
                 sim.CoolantC,
                 sim.Telemetry.OnGround,
                 sim.Telemetry.SpeedMs,
+                fwdSpeed,
                 rpm0,
+                sim.EngineFeatheredAt(0),
                 controls.Radiator,
+                controls.Brake,
+                sim.LastGearCompressionAt(0),
+                sim.LastGearNormalLoadAt(0),
+                sim.LastGearCompressionAt(1),
+                sim.LastGearNormalLoadAt(1),
+                sim.LastGearNormalLoadAt(2),
                 delta);
         }
         if (_heroCockpit is SpitfireCockpit spitfireCockpit)
@@ -1341,7 +1392,7 @@ public sealed partial class AircraftVisual : Node3D
         {
             UpdateNeedles(sim);
         }
-        _damageDecals?.Update(sim.Damage);
+        _damageDecals?.Update(sim.Damage, damageTarget);
     }
 
     /// <summary>
@@ -1394,10 +1445,34 @@ public sealed partial class AircraftVisual : Node3D
                 coolantC: 70.0,
                 onGround: false,
                 speedMs: 100.0,
+                forwardSpeedMs: 0.0,
                 engineRpm: rpm,
+                feathered: false,
                 manualRadiator: 0.5,
+                brake: 0.0,
+                gearLeftCompM: SpitfireExteriorMotionModel.OleoStaticReferenceM,
+                gearLeftLoadN: SpitfireExteriorMotionModel.OleoStaticReferenceLoadN,
+                gearRightCompM: SpitfireExteriorMotionModel.OleoStaticReferenceM,
+                gearRightLoadN: SpitfireExteriorMotionModel.OleoStaticReferenceLoadN,
+                gearTailLoadN: 0.0,
                 delta: delta);
         }
+    }
+
+    public void SetHumidityOverride(double relativeHumidity)
+    {
+        if (_spitfireCombatFx is not null)
+        {
+            _spitfireCombatFx.HumidityOverride = relativeHumidity;
+        }
+    }
+
+    public void ResetCombatFx()
+    {
+        _spitfireCombatFx?.ResetState();
+        _wheelLeftSpin.Reset();
+        _wheelRightSpin.Reset();
+        _wheelTailSpin.Reset();
     }
 
     public void SetCanopyOverride(
@@ -1474,6 +1549,7 @@ public sealed partial class AircraftVisual : Node3D
                         mat.SetShaderParameter(PropBlurRpmNorm, rpmNorm);
                         mat.SetShaderParameter(PropBlurSpinPhase, phase);
                         mat.SetShaderParameter(PropBlurCockpitView, _cockpitView ? 1.0f : 0.0f);
+                        mat.SetShaderParameter(PropBlurTipVapour, _spitfireCombatFx?.LastPropTipVapour ?? 0.0f);
                     }
                 }
                 else
@@ -1558,6 +1634,17 @@ public sealed partial class AircraftVisual : Node3D
         Node3D? GearMainL,
         Node3D? GearMainR,
         Node3D? GearTail,
+        Node3D? GearOleoL,
+        Vector3 GearOleoLRest,
+        Node3D? GearOleoR,
+        Vector3 GearOleoRRest,
+        Node3D? GearWheelL,
+        Node3D? GearWheelR,
+        Node3D? GearWheelTail,
+        Node3D? PropBlade0,
+        Node3D? PropBlade1,
+        Node3D? PropBlade2,
+        Node3D? PropBlade3,
         Node3D? CanopyHood,
         Vector3 CanopyHoodRest,
         Node3D? RadiatorFlapL,
@@ -1566,6 +1653,8 @@ public sealed partial class AircraftVisual : Node3D
     private void BindSpitfireExterior(Node3D model)
     {
         var canopyHood = model.FindChild("CanopyHood", true, false) as Node3D;
+        var gearOleoL = model.FindChild("GearOleoL", true, false) as Node3D;
+        var gearOleoR = model.FindChild("GearOleoR", true, false) as Node3D;
         _spitfireExteriorRigs.Add(new SpitfireExteriorRig(
             AileronL: model.FindChild("AileronL", true, false) as Node3D,
             AileronR: model.FindChild("AileronR", true, false) as Node3D,
@@ -1577,6 +1666,17 @@ public sealed partial class AircraftVisual : Node3D
             GearMainL: model.FindChild("GearMainL", true, false) as Node3D,
             GearMainR: model.FindChild("GearMainR", true, false) as Node3D,
             GearTail: model.FindChild("GearTail", true, false) as Node3D,
+            GearOleoL: gearOleoL,
+            GearOleoLRest: gearOleoL?.Position ?? Vector3.Zero,
+            GearOleoR: gearOleoR,
+            GearOleoRRest: gearOleoR?.Position ?? Vector3.Zero,
+            GearWheelL: model.FindChild("GearWheelL", true, false) as Node3D,
+            GearWheelR: model.FindChild("GearWheelR", true, false) as Node3D,
+            GearWheelTail: model.FindChild("GearWheelTail", true, false) as Node3D,
+            PropBlade0: model.FindChild("PropBlade0", true, false) as Node3D,
+            PropBlade1: model.FindChild("PropBlade1", true, false) as Node3D,
+            PropBlade2: model.FindChild("PropBlade2", true, false) as Node3D,
+            PropBlade3: model.FindChild("PropBlade3", true, false) as Node3D,
             CanopyHood: canopyHood,
             CanopyHoodRest: canopyHood?.Position ?? Vector3.Zero,
             RadiatorFlapL: model.FindChild("RadiatorFlapL", true, false) as Node3D,
@@ -1592,8 +1692,16 @@ public sealed partial class AircraftVisual : Node3D
         double coolantC,
         bool onGround,
         double speedMs,
+        double forwardSpeedMs,
         double engineRpm,
+        bool feathered,
         double manualRadiator,
+        double brake,
+        double gearLeftCompM,
+        double gearLeftLoadN,
+        double gearRightCompM,
+        double gearRightLoadN,
+        double gearTailLoadN,
         double delta)
     {
         SpitfireExteriorMotionModel.ControlSurfaceAngles cs =
@@ -1608,6 +1716,21 @@ public sealed partial class AircraftVisual : Node3D
         float radDeg = SpitfireExteriorMotionModel.ComputeRadiatorFlapDeg(
             coolantC, onGround, speedMs, manualRadiator);
 
+        // Ground detail (r8): Vickers oleo compression, Dunlop tyre spin, and visual Rotol blade pitch.
+        float oleoLeftM = SpitfireExteriorMotionModel.ComputeOleoOffsetM(gearLeftCompM, gearLeftLoadN, gearPosition);
+        float oleoRightM = SpitfireExteriorMotionModel.ComputeOleoOffsetM(gearRightCompM, gearRightLoadN, gearPosition);
+        float spinLeftRad = SpitfireExteriorMotionModel.StepWheelSpinRad(
+            ref _wheelLeftSpin, delta, forwardSpeedMs, gearLeftLoadN > 100.0, brake, gearPosition,
+            SpitfireExteriorMotionModel.MainTyreRadiusM);
+        float spinRightRad = SpitfireExteriorMotionModel.StepWheelSpinRad(
+            ref _wheelRightSpin, delta, forwardSpeedMs, gearRightLoadN > 100.0, brake, gearPosition,
+            SpitfireExteriorMotionModel.MainTyreRadiusM);
+        float spinTailRad = SpitfireExteriorMotionModel.StepWheelSpinRad(
+            ref _wheelTailSpin, delta, forwardSpeedMs, gearTailLoadN > 50.0, 0.0, 1.0,
+            SpitfireExteriorMotionModel.TailTyreRadiusM);
+        float propPitchRad = Mathf.DegToRad(
+            SpitfireExteriorMotionModel.ComputePropBladePitchDeltaDeg(speedMs, engineRpm, feathered));
+
         Basis aileronLBasis = new(SpitfireAileronLeftAxis, Mathf.DegToRad(cs.AileronLeftDeg));
         Basis aileronRBasis = new(SpitfireAileronRightAxis, Mathf.DegToRad(cs.AileronRightDeg));
         Basis elevatorLBasis = new(SpitfireElevatorLeftAxis, Mathf.DegToRad(cs.ElevatorLeftDeg));
@@ -1618,6 +1741,15 @@ public sealed partial class AircraftVisual : Node3D
         Basis gearLBasis = new(SpitfireGearLeftAxis, Mathf.DegToRad(gear.LeftDeg));
         Basis gearRBasis = new(SpitfireGearRightAxis, Mathf.DegToRad(gear.RightDeg));
         Basis radBasis = new(SpitfireRadiatorFlapAxis, Mathf.DegToRad(radDeg));
+        Vector3 oleoLOffset = SpitfireOleoLeftUpAxis * oleoLeftM;
+        Vector3 oleoROffset = SpitfireOleoRightUpAxis * oleoRightM;
+        Basis wheelLBasis = new(Vector3.Right, spinLeftRad);
+        Basis wheelRBasis = new(Vector3.Right, spinRightRad);
+        Basis wheelTailBasis = new(Vector3.Right, spinTailRad);
+        Basis blade0Basis = new(SpitfirePropBladeAxes[0], propPitchRad);
+        Basis blade1Basis = new(SpitfirePropBladeAxes[1], propPitchRad);
+        Basis blade2Basis = new(SpitfirePropBladeAxes[2], propPitchRad);
+        Basis blade3Basis = new(SpitfirePropBladeAxes[3], propPitchRad);
 
         for (int i = 0; i < _spitfireExteriorRigs.Count; i++)
         {
@@ -1639,6 +1771,15 @@ public sealed partial class AircraftVisual : Node3D
                 rig.GearMainR.Visible = true;
                 rig.GearMainR.Basis = gearRBasis;
             }
+            if (rig.GearOleoL is not null) rig.GearOleoL.Position = rig.GearOleoLRest + oleoLOffset;
+            if (rig.GearOleoR is not null) rig.GearOleoR.Position = rig.GearOleoRRest + oleoROffset;
+            if (rig.GearWheelL is not null) rig.GearWheelL.Basis = wheelLBasis;
+            if (rig.GearWheelR is not null) rig.GearWheelR.Basis = wheelRBasis;
+            if (rig.GearWheelTail is not null) rig.GearWheelTail.Basis = wheelTailBasis;
+            if (rig.PropBlade0 is not null) rig.PropBlade0.Basis = blade0Basis;
+            if (rig.PropBlade1 is not null) rig.PropBlade1.Basis = blade1Basis;
+            if (rig.PropBlade2 is not null) rig.PropBlade2.Basis = blade2Basis;
+            if (rig.PropBlade3 is not null) rig.PropBlade3.Basis = blade3Basis;
             if (rig.GearTail is not null)
             {
                 rig.GearTail.Visible = gear.TailWheelVisible;
@@ -1829,6 +1970,7 @@ public sealed partial class AircraftVisual : Node3D
         {
             _damageDecals.Visible = !active;
         }
+        _spitfireCombatFx?.SetCockpitView(active);
         if (_pilotLod0 is not null)
         {
             _pilotLod0.Visible = !active;
