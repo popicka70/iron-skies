@@ -73,3 +73,14 @@ osm = "way/8756754"
 height_m = 28.4 # Imperial Baroque palace central Great Gallery attic pavilion (28.4 m; main wings 24.4 m) in Schoenbrunner Gelb; intact in mid-1944 (bombed 19 Feb 1945).
 model = "vienna-schoenbrunn"
 model_heading_deg = 95 # +X E along the 184.5 m imperial palace facade (long edge bears 95.20 deg).
+
+[[landmark]]
+id = "salzburg-hohensalzburg"
+name = "Hohensalzburg Fortress, Salzburg"
+kind = "castle"
+source = "osm"
+osm = "way/58379993"
+height_m = 32.5 # Limewashed Hoher Stock citadel (32.5 m above summit) stepped across three Festungsberg bastion terraces; intact in mid-1944 (first Salzburg raid Oct 1944).
+keep_m = 36.8 # Trompeterturm green-copper cupola (36.8 m) and Reckturm (34.5 m) above summit grade.
+model = "salzburg-hohensalzburg"
+model_heading_deg = 52 # +X NE along the Festungsberg ridge toward the Nonnberg/Feuerbastei approach (long edge bears 51.92 deg).
