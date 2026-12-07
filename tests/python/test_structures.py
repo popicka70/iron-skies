@@ -3232,6 +3232,8 @@ class LandmarkSchemaTests(unittest.TestCase):
                    ("italy-central-south-1944", "castel-nuovo"),
                    ("poland-west-1944", "wawel-castle"),
                    ("poland-west-1944", "wawel-cathedral"),
+                   ("yugoslavia-nw-1944", "ljubljana-castle"),
+                   ("yugoslavia-nw-1944", "bled-castle"),
                    ("denmark-norway-1944", "kronborg-castle"),
                    ("denmark-norway-1944", "akershus-fortress"),
                    ("denmark-norway-1944", "bergen-hakonshallen"),

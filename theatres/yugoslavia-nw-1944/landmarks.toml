@@ -1,0 +1,102 @@
+# R25 (spec 0010, yugoslavia-nw-1944). Geometry anchors are from the pinned
+# Yugoslavia north-west extracts (slovenia-261204.osm.pbf, croatia-261204.osm.pbf,
+# bosnia-herzegovina-261204.osm.pbf). See docs/art/landmark-references.md for
+# period (mid-1944) and dimensional references.
+
+[[landmark]]
+id = "zagreb-cathedral"
+name = "Zagreb Cathedral"
+kind = "cathedral"
+source = "osm"
+osm = "way/101182644"
+height_m = 43.4 # Three-aisled Gothic hall nave ridge with Hermann Bollé's 1884-1961 polychromatic glazed-tile roof (replaced by copper in 1961).
+west_towers_m = 108.4 # Twin neo-Gothic openwork limestone spires (Bollé 1880-1906), both standing intact in mid-1944.
+model = "zagreb-cathedral"
+model_heading_deg = 84 # +X ENE toward the triple polygonal east apses (long edge bears 84.23 deg).
+
+[[landmark]]
+id = "zagreb-st-marks"
+name = "St Mark's Church, Zagreb"
+kind = "church"
+source = "osm"
+osm = "way/734790615"
+height_m = 23.6 # Late-Gothic hall church ridge with Schmidt/Bollé's 1876-82 polychromatic glazed-tile roof (pattern only, no regime emblems).
+west_towers_m = 44.5 # NE Baroque bell tower (1725) with 1841 dark patinated copper onion-and-lantern spire.
+model = "zagreb-st-marks"
+model_heading_deg = 82 # +X ENE toward the polygonal east choir apse (long edge bears 81.86 deg).
+
+[[landmark]]
+id = "ljubljana-castle"
+name = "Ljubljana Castle"
+kind = "castle"
+source = "osm"
+osm = "way/5821190"
+height_m = 20.4 # 15th-c. hilltop courtyard fortress ranges (Palatium, Estates Hall, St George's Chapel 21 m); 2006 funicular omitted for mid-1944 state.
+keep_m = 31.0 # 1848 Observation/Clock Tower (Razgledni stolp, ~31 m pre-1982 height; plain parapet, no flags).
+model = "ljubljana-castle"
+model_heading_deg = 16 # +X NNE along Castle Hill ridge (long edge bears 16.10 deg).
+ground_fit = "max_skirt" # Steep 376 m Castle Hill crest (6.3 m ring relief); flared battered stone retaining walls cover the earth skirt.
+
+[[landmark]]
+id = "ljubljana-triple-bridge"
+name = "Triple Bridge (Tromostovje), Ljubljana"
+kind = "bridge_bascule"
+source = "osm"
+osm = "relation/6583849"
+height_m = 5.2 # Central 1842 twin-arch stone bridge + Plečnik's 1929-32 flanking pedestrian bridges, balustrades and lamp columns.
+model = "ljubljana-triple-bridge"
+model_heading_deg = 323 # +X NW toward Prešeren Square along the central 1842 bridge (long edge bears 322.67 deg).
+
+[[landmark]]
+id = "stari-most-mostar"
+name = "Stari Most (Old Bridge), Mostar"
+kind = "bridge_bascule"
+source = "osm"
+osm = "way/444333266"
+height_m = 17.6 # 1566 Mimar Hayruddin humpback tenelija limestone arch (intact in mid-1944; destroyed 1993) with Kula Halebija (W) and Kula Tara (E, 32 m).
+model = "stari-most-mostar"
+model_heading_deg = 66 # +X ENE across the Neretva gorge toward Kula Tara (long edge bears 66.42 deg).
+
+[[landmark]]
+id = "split-st-domnius-cathedral"
+name = "Cathedral of Saint Domnius (Diocletian's Mausoleum), Split"
+kind = "cathedral"
+source = "osm"
+osm = "way/272588434"
+height_m = 26.2 # 305 AD octagonal Roman Mausoleum of Diocletian with 24-column Corinthian peristyle and 17th-c. east choir.
+west_towers_m = 57.0 # 13th-16th c. Romanesque-Gothic Bell Tower of St Domnius (reconstructed 1890-1908, intact in mid-1944).
+model = "split-st-domnius-cathedral"
+model_heading_deg = 100 # +X ESE toward the 17th-c. east choir (long edge bears 99.76 deg).
+
+[[landmark]]
+id = "diocletians-palace-split"
+name = "Diocletian's Palace Walls, Split"
+kind = "castle"
+source = "osm"
+osm = "way/124199075"
+height_m = 21.5 # 305 AD Roman limestone perimeter walls (Golden Gate, Silver Gate, South Riva arcaded sea wall), 3 surviving corner towers (25.5 m) and Vestibule rotunda.
+replace_generic = false # Preserves Split's medieval old-town houses built inside Diocletian's Palace.
+model = "diocletians-palace-split"
+model_heading_deg = 189 # +X SSW toward the Riva waterfront sea wall (long edge bears 188.91 deg).
+
+[[landmark]]
+id = "dubrovnik-walls"
+name = "Dubrovnik City Walls, Minčeta Tower and Fort Lovrijenac"
+kind = "castle"
+source = "osm"
+osm = "way/172454061" # Minčeta Tower (35.184 x 34.943 m, H0 = 36.16 m on dinarides-1944); mesh traces the full ~1.94 km OSM relation/2294262 double landward + seaward curtain walls, Forts Bokar, Sv. Ivan, Revelin, Sv. Margarita, Kaše breakwater, and Fort Lovrijenac on its karst sea cliff.
+height_m = 27.0 # Minčeta Tower upper machicolated crown and bartizan above H0 (63 m MSL); curtain walls 12-18 m.
+replace_generic = false # Preserves Dubrovnik's terracotta-roofed old-town interior inside the walls.
+model = "dubrovnik-walls"
+model_heading_deg = 87 # +X E along Minčeta Tower OBB axis (long edge bears 87.22 deg).
+
+[[landmark]]
+id = "bled-castle"
+name = "Bled Castle (Blejski grad)"
+kind = "castle"
+source = "osm"
+osm = "relation/18012745" # Blejski grad (83.395 x 56.141 m, H0 = 557.53 m on europe-30m-tiles-1944); two-level Alpine medieval cliff fortress (11th-17th c., intact in mid-1944; post-war 1988 outbuilding omitted).
+height_m = 20.6 # Upper Courtyard Residential Palas ridge above H0; flanked by cliff-edge Chapel pavilion (17.8 m), Entrance Gatehouse (17.2 m), and NE round watchtower (17.2 m).
+ground_fit = "max_skirt" # Steep lakefront cliff crest above Lake Bled; flared -26 m karst rock pedestal encloses the runtime earth skirt.
+model = "bled-castle"
+model_heading_deg = 290 # +X WNW along the Upper-to-Lower Courtyard axis (long edge bears 289.94 deg).
