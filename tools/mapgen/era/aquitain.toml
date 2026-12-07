@@ -1,0 +1,539 @@
+# Era rules for south-west France, June 1944 (spec 0010 region R33).
+# Read by tools/mapgen/build_structures.py. See docs/architecture/structures.md
+# ("Era model"). Rules are applied in order: keep → drop → GHSL mask → density.
+# Values are heuristics for a *plausible* period look, not an archival record.
+# Derived from era/provencal.toml (R14) and era/loire.toml (R08b); neither file
+# is edited. The key structure is identical (TOML 1.0: inline tables stay on
+# one line) and every deviation is commented below.
+#
+# Playbook §6 and the R33 brief. South-west France is a meeting of four
+# traditions: the Bordeaux/Aquitaine limestone town with grey slate or Roman
+# tile; the Toulouse red-brick country ("ville rose") with Roman tile; the
+# Périgord/Quercy golden stone with steep brown tile or lauze; the Basque
+# whitewashed half-timbered house with red or green timbers; the Landes
+# pine-forest farmstead; Limousin granite and slate; and Roussillon
+# ochre/pink stucco with Roman tile. The single palette blends them by seeded
+# variant, exactly like R18's four islands.
+#
+# 1944 context: the whole region was occupied from November 1942. The Atlantic
+# Wall (Royan, Arcachon), the Bordeaux U-boat base (built 1941-43) and the
+# Luftwaffe airfields are period fabric. Bordeaux, Toulouse, Royan and the port
+# towns were bombed and rebuilt; their cores stay as stand-ins, like Caen, with
+# no general ruin rule. Oradour-sur-Glane was destroyed on 10 June 1944; the
+# preserved ruin is kept by `[keep] tags`/`building=ruins`, and the post-war new
+# village beside it is dropped by the estate circle (see below).
+
+region = "aquitain"          # era key (year-less), spec 0010 region id is france-southwest-1944
+year = 1944
+palette = "aquitain"         # game/assets/structures/palettes/aquitain.json
+
+[keep]
+# Any of these tags keeps a building regardless of the later rules. The
+# Bordeaux U-boat base, the Gironde estuary forts, the Atlantic Wall bunkers,
+# the abbeys and the 1944 works are targets. A pen is tagged as a bunker one of
+# three ways (`building=bunker`, `man_made=bunker`, `military=bunker`); all
+# three are kept, because the huge concrete block is an industrial-looking hall
+# in a port zone that the modern-hall rule would otherwise drop. Oradour's
+# ruined village carries `ruins`/`historic` tags and is kept the same way.
+tags = [
+  "historic", "heritage", "ruins", "castle_type",
+]
+building = [
+  "church", "chapel", "cathedral", "castle", "farm", "barn",
+  "farm_auxiliary", "stable", "cowshed", "ruins", "monastery", "presbytery",
+  "train_station", "windmill", "bunker",
+]
+amenity = ["place_of_worship", "monastery"]
+man_made = [
+  "lighthouse", "water_tower", "windmill", "chimney", "works", "bunker",
+  "crane", "mineshaft", "headframe", "blast_furnace", "gasometer",
+]
+military = ["bunker"]
+max_start_date = 1944        # start_date / building:start_date ≤ this year
+
+[drop]
+min_start_date = 1945        # start_date > 1944 → dropped
+# Building types that are modern when larger than area_m2.
+large_modern = [
+  { building = "retail", area_m2 = 400 },
+  { building = "supermarket", area_m2 = 0 },
+  { building = "commercial", area_m2 = 1500 },
+  { building = "warehouse", area_m2 = 2500 },
+  { building = "industrial", area_m2 = 6000 },
+  { building = "office", area_m2 = 2000 },
+  { building = "apartments", area_m2 = 1800 },
+  { building = "school", area_m2 = 4000 },
+  { building = "hospital", area_m2 = 6000 },
+  { building = "sports_hall", area_m2 = 0 },
+  { building = "parking", area_m2 = 0 },
+  { building = "service", area_m2 = 0 },
+  { building = "construction", area_m2 = 0 },
+  { building = "static_caravan", area_m2 = 0 },
+  { building = "greenhouse", area_m2 = 0 },
+  { building = "carport", area_m2 = 0 },
+  { building = "garage", area_m2 = 0 },
+  { building = "garages", area_m2 = 0 },
+  { building = "roof", area_m2 = 0 },
+]
+min_area_m2 = 25             # sheds and kiosks below this are noise from the air
+# Playbook §5.2 dense old towns (France): 6 storeys. The 3-5 storey Bordeaux
+# échoppes and Toulouse brick blocks are below it; post-war towers go.
+max_levels = 6
+landuse = ["retail", "commercial"]   # buildings inside these polygons are dropped
+# Industrial landuse is deliberately *not* in this list: the 1944 port, railway,
+# aerospace and river works sit in it. Modern halls there are handled by
+# `modern_halls`.
+
+[drop.modern_slabs]
+# Post-war slab and tower blocks (spec 0009 remaining work 5, playbook §5.3).
+# The region's named problems are Mériadeck and Le Lac at Bordeaux, Le Mirail at
+# Toulouse, Mourenx and the Lacq complex; the circles below remove the estates
+# whose low-rise streets the generic rules cannot see. This table removes the
+# bars and towers outside the historic cores.
+building = ["apartments", "residential", "yes", "office", "tower"]
+min_length_m = 60            # shortest diagnosed post-war bar
+min_levels = 5               # 5 storeys: the lowest post-war slab mapped
+level_implied = ["apartments"]   # a 60 m apartment bar is a slab without levels
+length_any_levels_m = 90     # 90 m `building=yes` block without levels
+min_height_m = 30            # a mapped 30 m height outside the core is a tower
+# City 2,500 m = the playbook radius and covers the 1950s-70s rebuild rings of
+# Bordeaux, Toulouse, Limoges and Bayonne; town 300 m keeps the old core of the
+# small Gascon and Périgord towns because a post-war commune's place=town node
+# sits inside its estate. Mériadeck lies inside Bordeaux's 2.5 km ring and is
+# removed by its own circle below.
+core_radius_m = { city = 2500, town = 300 }
+keep_tags = ["aeroway", "railway"]
+keep_name_contains = ["Hangar", "Arsenal", "Chantier", "Dock", "Gare", "Entrepôt"]
+
+[drop.modern_halls]
+# Large single-storey industrial/commercial halls (playbook §5.3, 2,500 m²).
+# The 1944 port, railway and aerospace works carry `man_made=works`, `railway`,
+# a port landuse or a period name and are protected. The post-war Airbus halls
+# at Blagnac and the Lacq/Golfech/Blayais plant buildings are deliberately not
+# in the name list and fall to this rule or their circles.
+landuse = ["industrial", "commercial", "retail"]
+building = ["industrial", "warehouse", "commercial", "retail"]
+min_area_m2 = 2500
+keep_tags = ["railway", "aeroway"]
+keep_landuse = ["railway", "port", "harbour"]
+keep_man_made = ["works"]
+keep_name_contains = ["Arsenal", "Chantier", "Dock", "Gare", "Moulin", "Entrepôt", "Silo", "Tuilerie", "Savonnerie", "Huilerie", "Cimenterie", "Fonderie", "Verrerie", "Dewoitine", "SNCASE", "Latécoère", "Latecoere", "Manufacture"]
+
+[drop.post_war_estates]
+# Post-war development with no old core inside it (R04's circle rule, absent
+# table = off). Coordinates are WGS84, verified against the OSM objects in the
+# pinned `europe/france` extract (the node/way centre and the mapped extent were
+# read from OSM, not guessed from the brief); the diagnosis prints the 2 km box
+# result for each.
+# * Bordeaux Mériadeck (44.83625 N, -0.58687 E, OSM node 267245087): the
+#   1960s-70s administrative quarter immediately west of the old town, inside
+#   the 2.5 km city core. Saint-Seurin and the adjoining period streets are
+#   protected by `[keep]` (heritage/church), so only the concrete quarter drops.
+# * Bordeaux Le Lac (44.8863 N, -0.5770 E, the lake at OSM way 22780238; the
+#   district node 267245592 is 44.89065, -0.55723): the 1960s-70s lake quarter
+#   north of the city, built on the former marsh. Bruges and Blanquefort old
+#   villages are outside the 1.3 km circle.
+# * Toulouse Le Mirail (43.57615 N, 1.39941 E, OSM node 247302092): the 1960s
+#   ZUP west of the centre; the old Saint-Simon core is west and outside.
+# * Toulouse Empalot (43.57986 N, 1.43972 E, OSM node 9413584928): the 1950s-60s
+#   estate on the left bank, south of the Garonne and west of the old
+#   Saint-Michel quarter.
+# * Lacq gas complex (43.4110 N, -0.6400 E): the 1957-60 industrial plant
+#   (ARKEMA, SOBEGI, Induslacq at 43.405-43.419, -0.635); the old Lacq village
+#   at 43.4127, -0.6200 stays 1.4 km east.
+# * Mourenx new town (43.37089 N, -0.62943 E, OSM node 1826542396): the 1957-60
+#   ZUP; the old Mourenx bourg at 43.3774, -0.6099 is 1.7 km north-east and
+#   outside the 1.6 km circle.
+# * Golfech nuclear plant (44.10754 N, 0.84696 E, OSM way 42013419, start_date
+#   1990) and Blayais nuclear plant (45.25532 N, -0.68842 E, OSM way 235360042,
+#   start_date 1981): the reactor and turbine halls.
+# * Seignosse Le Penon (43.7010 N, -1.4310 E): the post-war Landes coastal
+#   resort between the Le Penon village node (43.69349, -1.43293) and
+#   Seignosse-Océan (43.70806, -1.42962); the old Seignosse bourg is inland at
+#   1.377 E, 4.4 km east and outside the circle.
+# * Moliets-Plage (43.8530 N, -1.3934 E): the post-war beach resort; the old
+#   Moliets-et-Maa village is inland at 1.359 E, 3.2 km east.
+# * Oradour-sur-Glane new village (45.93124 N, 1.03241 E, the 1947-53 Mairie):
+#   the reconstruction beside the preserved ruin at 45.9295 N, 1.0386 E (the
+#   "Le Village Martyr" battlefield, OSM way 41826131, `historic=battlefield`
+#   + `ruins=yes`; the individual ruined houses carry `historic=ruins` and
+#   `ruins=building`). The circle is 450 m, not 600 m: at 600 m it reached the
+#   ruin centre 583 m away and dropped its untagged outbuildings and the
+#   eastern new-village edge. 450 m covers the Mairie, the church, the school
+#   and the Salle Lapuelle while leaving the ruin clear; the tagged ruins are
+#   kept by `[keep]` anyway. The C20 Église Saint-Martin is in
+#   `[keep] building=church` and survives as a stand-in (the same choice as the
+#   bombed city cores; there is no ruin rule except the preserved village).
+[[drop.post_war_estates.site]]
+name = "Bordeaux Mériadeck"
+lat = 44.83625
+lon = -0.58687
+radius_m = 800
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Bordeaux Le Lac"
+lat = 44.8863
+lon = -0.5770
+radius_m = 1300
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Toulouse Le Mirail"
+lat = 43.57615
+lon = 1.39941
+radius_m = 1600
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Toulouse Empalot"
+lat = 43.57986
+lon = 1.43972
+radius_m = 600
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Lacq gas complex"
+lat = 43.4110
+lon = -0.6400
+radius_m = 1400
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Mourenx new town"
+lat = 43.37089
+lon = -0.62943
+radius_m = 1600
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Golfech nuclear plant"
+lat = 44.10754
+lon = 0.84696
+radius_m = 900
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Blayais nuclear plant"
+lat = 45.25532
+lon = -0.68842
+radius_m = 1000
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Seignosse Le Penon"
+lat = 43.7010
+lon = -1.4310
+radius_m = 1800
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Moliets-Plage"
+lat = 43.8530
+lon = -1.3934
+radius_m = 1200
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Oradour-sur-Glane new village"
+lat = 45.93124
+lon = 1.03241
+radius_m = 450
+keep_core_m = 0
+
+# The preserved ruined village is a keep-only site. The new-village circle's
+# eastern edge overlaps the ruin, and several ruined outbuildings and garden
+# walls carry only `building=yes` with no `historic`/`ruins` tag, so `[keep]`
+# cannot protect them. With radius = keep_core_m every footprint and street in
+# the old village survives; `fill = false` keeps the fill pass out of it. The
+# distance to the new-village circle is 583 m, so the two cores do not
+# contradict each other.
+[[drop.post_war_estates.site]]
+name = "Oradour-sur-Glane ruined village (keep)"
+lat = 45.9294963
+lon = 1.0385935
+radius_m = 300
+keep_core_m = 300
+fill = false
+
+[drop.post_war_airports]
+# Airports whose post-war terminal/hangar tags are modern (R04's mechanism).
+# The fields existed in 1944: Bordeaux-Mérignac was a 1930s airfield, Toulouse-
+# Blagnac opened in 1937, Toulouse-Francazal was a 1920s military field, and
+# Pau, Biarritz and Perpignan were pre-war fields. The circles drop only
+# `aeroway=terminal|hangar` and `building=hangar`; the field, the wartime
+# buildings and the villages inside survive. Coordinates are the OSM aerodrome
+# way centres, read from the pinned extract (Mérignac 44.8293, -0.7126;
+# Blagnac 43.6300, 1.3636; Francazal 43.5450, 1.3666; Pau 43.3791, -0.4164;
+# Biarritz 43.4692, -1.5231; Perpignan 42.7428, 2.8695; Carcassonne 43.2160,
+# 2.3064).
+aeroway = ["terminal", "hangar"]
+keep_name_contains = []
+[[drop.post_war_airports.site]]
+name = "Bordeaux-Mérignac"
+lat = 44.8293
+lon = -0.7126
+radius_m = 2000
+keep_core_m = 0
+
+[[drop.post_war_airports.site]]
+name = "Toulouse-Blagnac"
+lat = 43.6300
+lon = 1.3636
+radius_m = 1500
+keep_core_m = 0
+
+# The Airbus final-assembly halls south of the 1937 field (A300/A320/A380
+# buildings, 1969 onward) are mapped `aeroway=hangar` + `building=hangar` at
+# 43.615-43.620 N, 1.359-1.364 E, below the Blagnac circle's southern edge. A
+# second circle drops them; the 1930s field, runways and the terminal area are
+# north of it and stay. The Saint-Martin works (43.607 N, 1.359 E) are mapped
+# as `man_made=works` land, not hangar footprints, and survive as the period
+# stand-in.
+[[drop.post_war_airports.site]]
+name = "Toulouse-Blagnac Airbus assembly halls"
+lat = 43.6175
+lon = 1.3620
+radius_m = 700
+keep_core_m = 0
+
+[[drop.post_war_airports.site]]
+name = "Toulouse-Francazal"
+lat = 43.5450
+lon = 1.3666
+radius_m = 1500
+keep_core_m = 0
+
+[[drop.post_war_airports.site]]
+name = "Pau-Pyrénées"
+lat = 43.3791
+lon = -0.4164
+radius_m = 1500
+keep_core_m = 0
+
+[[drop.post_war_airports.site]]
+name = "Biarritz"
+lat = 43.4692
+lon = -1.5231
+radius_m = 1200
+keep_core_m = 0
+
+[[drop.post_war_airports.site]]
+name = "Perpignan-Rivesaltes"
+lat = 42.7428
+lon = 2.8695
+radius_m = 1200
+keep_core_m = 0
+
+[[drop.post_war_airports.site]]
+name = "Carcassonne"
+lat = 43.2160
+lon = 2.3064
+radius_m = 1000
+keep_core_m = 0
+
+[roads]
+# Classification lives in tools/mapgen/network.py (trunk → primary look, etc.).
+drop = ["motorway", "motorway_link", "construction", "proposed"]
+drop_oneway_trunk = true        # the 1944 dual carriageways were short urban stretches
+track_types = ["grade1", "grade2"]   # only metalled/gravel farm lanes
+
+[railways]
+# Disused and abandoned lines were mostly open in 1944. Bordeaux, Toulouse,
+# Limoges, Pau and Bayonne still ran trams in 1944 (playbook §5.3); the modern
+# networks are a stand-in over the old streets. Modern metros are `subway` and
+# stay out of `keep`.
+keep = ["rail", "narrow_gauge", "disused", "abandoned", "preserved", "tram"]
+drop_tags = { highspeed = "yes" }
+
+[bridges]
+# See era/normandy.toml [bridges]: no cable-stayed road bridge existed in 1944.
+# The Garonne crossing at Bordeaux keeps the Pont de pierre (1822) and the
+# period rail/road decks; the 1967 Pont d'Aquitaine, 2013 Pont Chaban-Delmas,
+# 1991 Pont François-Mitterrand and the later Simone Veil crossing are modern
+# and drop by date, structure or the explicit deck ids from the pinned extract.
+# Toulouse keeps the Pont Neuf (1631); the post-war decks and the motorway
+# viaducts drop by class. The Gironde estuary had no fixed crossing in 1944 and
+# has none today; the Dordogne, Lot and Tarn crossings are period or undated
+# and stay.
+drop_structures = ["cable-stayed", "extradosed"]
+drop = []
+
+[ghsl]
+# GHS-BUILT-S R2023A epoch 1975, 100 m. A footprint outside the 1975 built-up
+# mask is kept only inside a settlement radius or a farmstead cluster.
+epoch = 1975
+built_fraction = 0.15        # cell counts as built-up at ≥ this fraction
+# Playbook §5.2 dense-old-town radii. Bordeaux and Toulouse are the two
+# metropolises (3,500 m by name); the regional cities get their 19th-century
+# belts; the rank radius stays 2,500 m so the Gascon, Périgord and Landes
+# villages do not swallow their farmland and pine forest.
+settlement_radius_m = { hamlet = 250, village = 500, town = 900, city = 2500 }
+settlement_radius_names = { Bordeaux = 3500, Toulouse = 3500, Limoges = 2500, "Pau" = 2000, Bayonne = 2000, "Biarritz" = 1500, Perpignan = 2000, Montauban = 2000, Agen = 2000, "Périgueux" = 2000, "Angoulême" = 2000, Cognac = 1500, Carcassonne = 1500, Albi = 1500, Brive-la-Gaillarde = 1500, Bergerac = 1500, Dax = 1500, Royan = 1500, Arcachon = 1500 }
+farmstead_cluster = { radius_m = 60, min_buildings = 2, max_buildings = 12 }
+# Opt-in settlement class from the 1975 built-up density around a footprint
+# (R04's mechanism). Without this the outer suburbs of Bordeaux, Toulouse and
+# Limoges classify as rural and render as farmhouse/barn even though the 1975
+# mask keeps them. Thresholds are R04's clean separation (0.30 town / 0.50 city);
+# it only raises the class, never lowers it.
+[ghsl.built_density]
+radius_m = 400
+step_m = 400
+town_fraction = 0.30
+city_fraction = 0.50
+
+[density]
+# Playbook §5.2 dense-old-town caps: 60/40/25/8 per hectare.
+max_per_ha = { city = 60, town = 40, village = 25, rural = 8 }
+
+# Per-archetype defaults (spec 0010 P1): eave height, roof mix and pitch range.
+# Every archetype in structures_common.ARCHETYPES needs a table here. A footprint
+# without a usable roof:shape tag draws its roof from `roofs` with the same seeded
+# pick, so the list is ordered and repeating an entry changes the frequencies.
+# `pitch` is the inclusive range in degrees, picked with a second seeded draw.
+
+[archetypes.house]
+# The Aquitaine/Basque house: limestone, brick or whitewash, grey slate or Roman
+# tile; 2 storeys, 30-45 degrees (slate in Bordeaux and Limousin, shallower tile
+# in Toulouse and Roussillon, so the single mix is a compromise).
+eave_m = 5.0
+roofs = ["gable", "gable", "hip", "gable"]
+pitch = [30, 45]
+
+[archetypes.townhouse]
+# The échoppe and the 3-4 storey Bordeaux/Toulouse block: 8-9 m to the eaves,
+# slate or Roman tile, tall town windows (palette style 2).
+eave_m = 9.0
+roofs = ["gable", "hip", "gable"]
+pitch = [30, 42]
+
+[archetypes.apartment]
+# 1930s urban block and the 1950s reconstruction block: 4-6 storeys, mansard,
+# hip or flat roof.
+eave_m = 12.5
+roofs = ["mansard", "hip", "flat"]
+pitch = [30, 42]
+
+[archetypes.farmhouse]
+# The Landes/Périgord farmhouse: long, low, stone or rendered, steep brown tile
+# or lauze in Périgord, low tile in the Landes.
+eave_m = 4.5
+roofs = ["gable", "half_hip", "gable"]
+pitch = [30, 48]
+
+[archetypes.barn]
+eave_m = 5.0
+roofs = ["gable", "gable", "half_hip"]
+pitch = [32, 50]
+
+[archetypes.shed]
+eave_m = 3.0
+roofs = ["shed", "gable", "flat"]
+pitch = [12, 25]
+
+[archetypes.church]
+# Limousin granite and Périgord stone churches; slate or low tile nave roof.
+eave_m = 11.5
+roofs = ["gable", "hip"]
+pitch = [40, 52]
+
+[archetypes.chapel]
+eave_m = 6.8
+roofs = ["gable", "hip"]
+pitch = [40, 52]
+
+[archetypes.church_tower]
+# The Limousin/Périgord square tower with a pyramidal cap or slate spire; the
+# Toulouse and Roussillon campaniles are flatter and use the same kit.
+eave_m = 23.0
+roofs = ["pyramid", "spire", "flat"]
+pitch = [35, 55]
+
+[archetypes.cathedral]
+eave_m = 23.0
+roofs = ["gable", "hip"]
+pitch = [40, 52]
+
+[archetypes.abbey]
+eave_m = 15.0
+roofs = ["gable", "hip"]
+pitch = [38, 50]
+
+[archetypes.castle]
+# The Gironde estuary forts and the old city walls: stone with flat or low roofs.
+eave_m = 10.0
+roofs = ["flat", "hip"]
+pitch = [20, 35]
+
+[archetypes.chateau]
+# The Aquitaine château/bastide: limestone, steep slate or tile.
+eave_m = 11.0
+roofs = ["hip", "mansard", "gable"]
+pitch = [35, 50]
+
+[archetypes.manor]
+# The manor/bastide: country house with a hip roof and deep eaves.
+eave_m = 7.8
+roofs = ["hip", "gable"]
+pitch = [30, 45]
+
+[archetypes.fort]
+eave_m = 6.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[archetypes.industrial]
+# The Bordeaux port works, the Toulouse aerospace factories and the mills: long
+# brick/stone sheds, sawtooth, gable or flat.
+eave_m = 8.5
+roofs = ["sawtooth", "gable", "flat"]
+pitch = [15, 28]
+
+[archetypes.hangar]
+eave_m = 9.5
+roofs = ["barrel", "gable"]
+pitch = [15, 25]
+
+[archetypes.station]
+eave_m = 8.0
+roofs = ["hip", "gable"]
+pitch = [25, 40]
+
+[archetypes.lighthouse]
+eave_m = 28.0
+roofs = ["pyramid", "flat"]
+pitch = [30, 40]
+
+[archetypes.water_tower]
+eave_m = 16.0
+roofs = ["flat", "pyramid"]
+pitch = [20, 30]
+
+[archetypes.windmill]
+# The Aquitaine and Landes moulin: stone or timber tower with a conical cap.
+eave_m = 9.5
+roofs = ["pyramid", "flat"]
+pitch = [35, 50]
+
+[archetypes.chimney]
+eave_m = 32.0
+roofs = ["flat"]
+pitch = [0, 0]
+
+[roof_tags]
+# OSM `roof:shape` → roof enum, global for every archetype (spec 0010 P1). Values
+# must be names in structures_common.ROOFS; a tag not listed here falls through to
+# the archetype's `roofs` mix instead.
+gabled = "gable"
+hipped = "hip"
+"half-hipped" = "half_hip"
+mansard = "mansard"
+flat = "flat"
+pyramidal = "pyramid"
+skillion = "shed"
+round = "barrel"
+gambrel = "mansard"
+saltbox = "gable"
+dome = "pyramid"
+onion = "spire"
+cone = "spire"

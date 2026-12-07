@@ -1,20 +1,20 @@
 Iron Skies aircraft models and textures
 ======================================
 
-The glTF models, Blender source scenes and camouflage textures under this
-directory are original work by the Iron Skies contributors.
+The glTF models, Blender source scenes, cockpits and textures under this
+directory are original work for Iron Skies.
 
-Licence: Creative Commons Attribution 4.0 International (CC BY 4.0)
-https://creativecommons.org/licenses/by/4.0/
+Copyright (c) 2026 Pavel Opička (GitHub: popicka70). All rights reserved.
+Licence: LICENSE-ASSETS.md in the repository root (ADR-0015).
 
-Attribution: "Iron Skies contributors, CC BY 4.0."
-
-Exception: the Bf 109 G-6 (bf109-g6/) is CC BY-SA 4.0 because its outlines
-are traced from a CC BY-SA 2.0 de drawing; see bf109-g6/LICENSE.
+Exceptions — CC BY-SA 4.0, because their outlines were traced from share-alike
+drawings (see each folder's LICENSE): bf109-g6/, bf109-k4/, me262-a1a/,
+ar234-b2/ and fw190-d9/ (exterior and cockpit).
 
 No third-party aircraft geometry, game-ripped models or scanned assets are
 included. Reference photographs used while modelling are recorded in
-docs/art/aircraft-references.md and are not shipped.
+docs/art/aircraft-references.md and are not shipped. Third-party reference
+models live in art/reference-models/ under their own licences.
 
-The procedural texture generators in tools/textures/ are MIT-licensed source
-code; the images they produce are covered by the CC BY 4.0 notice above.
+The texture generators in tools/textures/ that produce these images are covered
+by tools/textures/LICENSE.

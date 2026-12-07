@@ -1200,3 +1200,97 @@ Shape/colour photographs consulted (per-file list below):
 
 Excluded by licence (licence checked in Commons metadata, not downloaded or
 used): the Commons file `Fara vitauta.jpg` (CC BY-SA 4.0).
+
+### Eastern batch (Odessa, Crimea, Smolensk, Kursk)
+
+Six authored mid-1944 landmarks across R30a `ukraine-south-1944` (Odessa Opera
+and Ballet Theatre, Potemkin Stairs & Duc de Richelieu Monument, Vorontsov
+Palace Alupka, Swallow's Nest Gaspra) and R32 `russia-west-1944` (Smolensk
+Kremlin Wall and Towers, Znamensky Cathedral Kursk) — both regions are **globe
+only** (`--globe`) with geodetic GLO-90 elevations. Each builder lives at
+`tools/blender/landmarks/build_<id>.py` and emits three colour-only PBR LODs
+(zero embedded textures, ≤ 35k LOD0 tris, ≤ 2.5 MB) with a `Grade` contact
+marker and a matching precinct polygon and far-distance silhouette in
+`game/assets/landmarks/precincts.tres`.
+
+All reference photographs consulted for shape, colour and 1944 state are strictly
+CC0, CC BY or public domain (per-file list below; none embedded). Consulted in
+Wikimedia Commons search results and **excluded by licence** (not used):
+CC BY-SA 2.0/3.0/4.0 files across all six sites, including `Building of the
+Odessa Opera Theatre*.jpg`, `Odesa Opera winter.jpg`, `Potemkin Stairs,
+Odessa.jpg`, `Odessa Treppe.JPG`, `Alupka - palace and Ai-Petri.jpg`, `Alupka
+Palace 02/04.JPG`, `Crimea. Swallow's Nest P9120677 2600.jpg`, `Jaskółcze
+Gniazdo widziane ze statku 02/08.JPG`, `Russia 3760 - Kremlin Walls.jpg`,
+`Smolensk Kremlin (8511894355).jpg`, `Знаменский Собор Курск.jpg`, and
+`Знаменский собор в Курске.jpg`.
+
+| Site | Plan, period, dimensions and 1944-state evidence |
+| --- | --- |
+| Odessa Opera and Ballet Theatre (`ukraine-south-1944`) | Pinned OSM ring `way/28850133` (5,518.8 m², oriented envelope 95.053 × 91.063 m, long edge bearing 161.48°; `start_date=1887`) plus mapped 3D parts (`way/423035491` flytower 37 m, `423035492` ventilator 40.5 m, `423035493` auditorium dome 25 m, `423035494` lantern 31 m, `1249731443` portico 24 m, `541735443` NE annex 5 m). Designed by Ferdinand Fellner & Hermann Helmer (1884–87) in Viennese Baroque with a curved horseshoe auditorium, arched loggia, pedimental chariot/muse sculpture groups and zinc roofs. **1944 state:** standing intact (Odessa was liberated 10 April 1944; Soviet partisans prevented the planned demolition). |
+| Potemkin Stairs & Duc de Richelieu Monument (`ukraine-south-1944`) | `source = "manual"` box (`lat=46.4885181, lon=30.7418989, heading_deg=26.41, length_m=166.0, width_m=21.8, height_m=24.6`) derived directly from the 10 pinned OSM flight ways (`way/715780224..way/715780242`, 139.23 m, bearing 26.41°) and Richelieu statue (`way/837004076`, 19.32 m up-axis). Built 1837–41 by Francesco Boffo (192 steps, 10 flights/landings, forced perspective tapering from 21.7 m at the port base to 12.5 m at Primorsky Boulevard, granite-faced in 1933). **1944 state:** intact, conforming directly to the GLO-90 bluff slope (37.8 m at Richelieu → 34.6 m top step → 25.0 m midpoint → 10.5 m bottom step) with stepped cheek parapets, vaulted substructure arches, lamp posts and the bronze Duc de Richelieu statue on its pink granite pedestal. |
+| Vorontsov Palace, Alupka (`ukraine-south-1944`) | Anchored on central Main Building `way/270068138` (894.3 m², `height=14`, 35.369 × 29.378 m, bearing 32.76°; -Y faces the Black Sea). Following the Bruges/Matthias ensemble pattern, the model also places Edward Blore's connected 1828–48 dark greenish-grey diabase wings in their exact OSM positions (Winter Garden `way/270064791`, Dining Hall `270126849`, Clock Tower & arcade `270117661..665`/`270120099`, Wardrobe/Library `270068140`/`103623194`/`270126856`) plus the terraced south gardens and Lion Terrace with six white Carrara marble lions, stepping down the GLO-90 coastal slope (+4.7 m Clock Tower down to -9.5 m lower terrace); adjacent generic OSM footprints and courtyard trees are excluded via `precincts.tres`. **1944 state:** standing intact (housed Churchill's delegation at Yalta in Feb 1945). |
+| Swallow's Nest, Gaspra (`ukraine-south-1944`) | Pinned OSM ring `way/103635688` (137.0 m², `height=12`, oriented envelope 22.461 × 8.017 m, bearing 42.20°; +X ENE seaward). Leonid Sherwood's 1911–12 neo-Gothic folly (20 × 10 × 12 m) perched on Aurora Cliff (Cape Ai-Todor). Because GLO-90 averages the narrow 40 m spire with the sea down to 6.89 m MSL, the model includes a sculpted dark weathered limestone Aurora Cliff crag (base -10 m, cliff top +16 m → ~23 m MSL, castle apex +31 m). **1944 state:** the September 1927 Crimean earthquake cracked Aurora Cliff diagonally and sheared off the outer seaward observation terrace; the castle stood closed and unrestored until 1968–71. Therefore the **1968–71 cantilevered reinforced-concrete slab** and restored outer balcony balustrade are **omitted**, replaced by a raw undercut cliff face with an indented dark diagonal rock cleft directly beneath the overhanging round tower. |
+| Smolensk Kremlin Wall and Towers (`russia-west-1944`) | Anchored on Gromovaya (Thunder) Tower `way/98345083` (14.954 × 14.931 m, bearing 36.23°, H0 = 251.42 m MSL) so `LandmarkObstacles` does not place a 1.7 km box across downtown Smolensk, while modelling all **31 verified surviving OSM wall stretches** (`historic=citywalls` matching `Прясла стены`, 2,705 m total) and **18 standing towers** (all 17 surviving Fyodor Kon 1595–1602 towers — Gromovaya/Thunder, Oryol/Eagle, Veselukha, Kopytenskaya, Bubleyka, Donets, Makhovaya, Nikolskaya, Zimbulka, Dolgochevskaya, Voronina, Zaaltarnaya, Avraamievskie, Pozdnyakova, Krasnaya, Volkova, Pyatnitskaya — plus the standing 18th-c. Dneprovskie Gate) at their exact local GLO-90 ridge elevations (177–256 m MSL). A thin non-self-intersecting ribbon precinct in `precincts.tres` suppresses all 44 overlapping OSM `building=yes` wall/tower polygons while touching 0 city houses. **1944 state:** Smolensk was liberated 25 September 1943 with ~93 % of buildings destroyed while Kon's 13–19 m brick walls stood; per pre-1917 PD postcards and 1943–45 restoration records, curtain walls are modelled open/roofless (no post-war timber wall roofs), Gromovaya/Oryol/Veselukha and ten other towers as hollow roofless brick shells, Kopytenskaya/Donets/Nikolskaya/Avraamievskie with low pre-war iron hipped caps (not post-war tall tents), and Dneprovskie Gate standing with its Baroque ochre/green dome. |
+| Znamensky Cathedral, Kursk (`russia-west-1944`) | Pinned OSM ring `way/240478077` (2,954.0 m², oriented envelope 86.687 × 45.190 m, bearing 50.81°; +X ENE to the semicircular apse, +Y NNW to Red Square) cross-checked against its OSM 3D `building:part` survey (`way/240478078..240854097`). Built 1816–26 in Russian Classicism (77 × 32 m core, 20 m central dome, ~42 m with lantern) with 6-column Tuscan N/S porticoes and colonnaded refectory wing. **1944 state:** closed in 1932 and converted to Cinema "Oktyabr" in 1935–37, when **both western needle-spired bell towers and all four small corner cupolas were demolished**; during the February 1943 German retreat from Kursk the building was burned and explosions stripped the outer sheet-metal dome cladding and timber framework, leaving the **massive bare ribbed brick inner dome core** (38.8 m to stripped oculus collar, no cross or post-war parabolic re-cladding), scorched 12-window cylindrical drum, gaping burned window voids, and weathered ochre-buff Classicist stucco standing unrestored through 1944. |
+
+Measured assets (official `tools/blender/landmarks/check_fit.py` output on built `landmarks.json`):
+
+| Model | LOD0 / LOD1 / LOD2 tris | GLB bytes | Textures | `plan_iou` | Centroid Δ (m) | Base–apex (m) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `odessa-opera` | 32,662 / 13,426 / 2,838 | 2,483,704 | 0 | 0.9580 | (−0.221, +0.042) | −5.0 to +40.8 |
+| `potemkin-stairs` | 3,104 / 2,260 / 1,868 | 381,800 | 0 | 0.8688 | (+2.282, +4.594) | −22.2 to +21.7 |
+| `vorontsov-palace` | 16,723 / 6,021 / 2,449 | 1,353,188 | 0 | 0.2148\* | (+10.235, +3.980) | −15.1 to +27.7 |
+| `swallows-nest` | 4,181 / 1,959 / 1,010 | 402,964 | 0 | 0.8550 | (+0.394, +0.288) | −10.0 to +31.0 |
+| `smolensk-kremlin` | 26,868 / 11,608 / 4,116 | 2,292,780 | 0 | 0.0084\* | (+412.6, +884.8) | −82.7 to +23.2 |
+| `znamensky-cathedral` | 8,395 / 6,131 / 1,441 | 789,660 | 0 | 0.9260 | (+1.108, +0.089) | −3.2 to +38.8 |
+
+\* `vorontsov-palace` (0.2148) and `smolensk-kremlin` (0.0084) intentionally anchor
+on a single primary OSM ring (`way/270068138` Main Building; `way/98345083`
+Gromovaya/Thunder Tower) while modelling connected wings/terraces or the
+verified surviving fortress circuit, suppressing adjacent overlapping OSM
+footprints via `precincts.tres` without placing a giant collision hull over
+surrounding streets. `znamensky-cathedral` achieves 0.9260 while intentionally
+omitting the post-1992 rebuilt NW bell tower protrusion in `way/240478077`.
+
+Per-file list of consulted reference photographs (Wikimedia Commons; strictly
+CC0, CC BY or Public Domain; none embedded):
+
+| File | Site | Licence |
+| --- | --- | --- |
+| `Front view of Odessa opera theater.jpg` | Odessa Opera | PD |
+| `Odessa Opera Theatre 2016 G1.jpg`, `G2.jpg` | Odessa Opera | PD |
+| `Odesa National opera Theatre.jpg` | Odessa Opera | PD |
+| `Odesa Opera 2006.JPG` | Odessa Opera | PD |
+| `Odessa, Ukraine 04.jpg`, `Odessa 90s 18.jpg`, `Odessa opera area.jpg` | Odessa Opera | CC BY 2.0 |
+| `Sculpture of the Odessa Opera House.jpg` | Odessa Opera | CC BY 4.0 |
+| `Odessa-L'escalier Richelieu LCCN91705299.jpg` (c. 1890) | Potemkin Stairs | PD |
+| `Flickr - …trialsanderrors - Richelieu Stairs, Odessa, Ukraine, Russian Empire, ca. 1895.jpg` | Potemkin Stairs | CC BY 2.0 |
+| `Odessa 90s 17.jpg`, `Odessa Potemkin Stairs.jpg` | Potemkin Stairs | CC BY 2.0 |
+| `Alupka-Vorontsov Palace-02/04/06/08/10/12/14/16-2017-gje.jpg` | Vorontsov Palace | CC BY 4.0 |
+| `Swallow's Nest, Gaspra, Crimea.jpg` | Swallow's Nest | CC BY 4.0 |
+| `Swallow's Nest (2754550856).jpg` | Swallow's Nest | CC BY 2.0 |
+| `Swallow's Nest in Crimea (1)/(10)/(11)/(12)/(13).jpg` | Swallow's Nest | CC BY 4.0 |
+| `"Ласточкино гнездо" 2009 - panoramio.jpg` | Swallow's Nest | CC BY 3.0 |
+| `Greeting from Smolensk by Dresden Stationery Store - Fortress Wall / Kopytenskaya Tower / Smolensk fortress.jpg` | Smolensk Kremlin | PD |
+| `Greeting from Smolensk by Dresden Store & Granberg - Fortress wall.jpg` | Smolensk Kremlin | PD |
+| `Smolensk Kremlin (2013-11-08) 01/03/04/05/08/09.JPG` | Smolensk Kremlin | CC0 |
+| `Знаменский собор (Курск). Дореволюционная открытка.jpg` (1898) | Znamensky Cathedral | PD |
+| `Конверт Кинотеатр Октябрь (Курск).jpg` (pre-1991 Soviet envelope) | Znamensky Cathedral | PD |
+| `Знаменский собор в Курске ночью.jpg` | Znamensky Cathedral | PD |
+| `ZnamSobor 001.jpg` | Znamensky Cathedral | CC BY 3.0 |
+
+#### In-engine review (Eastern batch)
+
+Six 1280×720 JPEG captures (`quality 83`, `--globe --theatre europe-1944
+--weather calm --air-start --autopilot --no-hud --bandits 0`, fixed camera aimed
+via `--screenshot-target`, GPU lock per run) alongside real-scale v0 model
+renders (`<id>-model.jpg`):
+
+| Site | In-game review (~160–270 m) |
+| --- | --- |
+| Odessa Opera | [From the SSW at 270 m](../media/structures/odessa-opera.jpg) ([model](../media/structures/odessa-opera-model.jpg)): the curved Viennese Baroque front, grey zinc auditorium dome + lantern, and tall flytower anchor the block cleanly against the surrounding terracotta-roofed Odessa grid and Black Sea harbour; zero floating, burial or overlapping generic buildings. Honest flaw: under noon sun the warm cream limestone reads quite bright white (similar to the neighbouring generic Odessa facades), muting the finer sculptural relief at 270 m. |
+| Potemkin Stairs | [From the ENE at 270 m](../media/structures/potemkin-stairs.jpg) ([model](../media/structures/potemkin-stairs-model.jpg)): all 10 high-contrast granite landings, ribbed dark-riser flights, stepped cheek parapets, forced-perspective taper, and the Duc de Richelieu monument at Primorsky Boulevard read immediately from the air and hug the GLO-90 coastal bluff cleanly between the town and port rail sidings. Honest flaw: the granite landings read slightly pale against the bare coastal slope, and the surrounding Primorsky Boulevard park lacks authored trees in this bare globe tile. |
+| Vorontsov Palace | [From the SSE over the Black Sea at 220 m](../media/structures/vorontsov-palace.jpg) ([model](../media/structures/vorontsov-palace-model.jpg)): Blore's dark greenish-grey diabase Main Building, recessed Moorish horseshoe portal, terraced south gardens with six white marble lions, Winter Garden/Dining Hall and Library wing sit solidly on the steep slope beneath Ai-Petri with zero burial or floating; closing the SW notch in `precincts.tres` removed two intruding forest trees caught in the first capture. Honest flaw: the separate curved Shuvalov wing to the west remains a pale generic OSM building next to our dark diabase stonework. |
+| Swallow's Nest | [From the ESE over the Black Sea at 160 m](../media/structures/swallows-nest.jpg) ([model](../media/structures/swallows-nest-model.jpg)): the white neo-Gothic castle with dark lancet voids, bartizan turrets, crenellations and overhanging seaward round tower sits atop the darkened 16 m limestone Aurora Cliff crag with the 1927 diagonal rock cleft visible beneath the tower and no post-war concrete plate or outer terrace. Honest flaw: because the 90 m globe coastline smooths Cape Ai-Todor into a gentle grey shore slope, the cliff base meets a flat shoreline rather than a sheer sea cliff, and a small generic OSM shore house sits just landward of the rock. |
+| Smolensk Kremlin | [From the SE at 220 m](../media/structures/smolensk-kremlin.jpg) ([model](../media/structures/smolensk-kremlin-model.jpg)): after deepening the brick albedo against in-game noon light, Gromovaya (Thunder) Tower and the flanking crenellated walls read as rich 16th-century weathered red-brown brick over toned limestone plinths, stretching west past Bubleyka and Kopytenskaya over the ravine with Uspensky Cathedral across the valley; the ribbon precinct suppresses all 44 overlapping OSM wall/tower footprints with zero colliding houses. Honest flaw: because the 2.7 km multi-stretch mesh places its AABB centre ~640 m NE of Thunder Tower, spawning cold right inside Godot's 950–1,050 m `VisibilityRange` hysteresis band around that AABB centre can leave LOD0/LOD1 inactive until the camera moves out of the 50 m margin (normal flyovers cross cleanly). |
+| Znamensky Cathedral | [From the WNW over Red Square at 260 m](../media/structures/znamensky-cathedral.jpg) ([model](../media/structures/znamensky-cathedral-model.jpg)): the huge ribbed bare-brick hemispherical dome (Feb 1943 fire state), scorched 12-window cylindrical drum, 6-column Tuscan porticoes, colonnaded west refectory wing (without the 1935-demolished bell towers or corner cupolas) and semicircular east apse sit cleanly on Red Square with zero floating, burial or colliding fabric; the bare brick dome reads warm weathered brick with no pink cast. Honest flaw: the weathered ochre-buff stucco reads slightly cool pale-grey in direct noon sun compared with the warmer EEVEE render. |

@@ -27,6 +27,15 @@ if ! command -v godot >/dev/null 2>&1; then
   exit 1
 fi
 
+
+# Licence files ship next to every build (ADR-0015).
+ship_licences() {
+  for d in "$@"; do
+    cp "$root/LICENSE" "$root/LICENSE-ASSETS.md" "$d/"
+    [ -f "$root/THIRD_PARTY_NOTICES.txt" ] && cp "$root/THIRD_PARTY_NOTICES.txt" "$d/"
+  done
+}
+
 mode="${1:-full}"
 if [ "$mode" = "--minimal" ]; then
   mkdir -p build/minimal/linux build/minimal/windows
@@ -39,6 +48,7 @@ if [ "$mode" = "--minimal" ]; then
   godot --headless --path game --export-release "Windows Minimal" \
     "$root/build/minimal/windows/iron-skies.exe"
 
+  ship_licences build/minimal/linux build/minimal/windows
   echo
   ls -lh build/minimal/linux build/minimal/windows
   echo
@@ -57,5 +67,6 @@ godot --headless --path game --export-release "Windows" "$root/build/windows/iro
 echo "==> Linux dedicated server"
 godot --headless --path game --export-release "Linux Server" "$root/build/server/iron-skies-server.x86_64"
 
+ship_licences build/linux build/windows build/server
 echo
 ls -lh build/linux build/windows build/server

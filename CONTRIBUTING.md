@@ -57,7 +57,18 @@ required branch/commit workflow for AI sessions. Humans should follow the same s
   `godot --headless --path game --import` — a plain run loads cached GLBs
   (`docs/adr/0009-aircraft-visual-review-loop.md`).
 - Do not commit build output, `.godot/`, generated theatres or `world/`.
-- Sign off that you have the right to contribute the code (MIT) and assets (CC BY 4.0).
+- Sign off that you have the right to contribute the code (MIT) and any assets (see below).
+
+## Licences of contributions (ADR-0015)
+
+- **Code** is contributed under the MIT licence (`LICENSE`): inbound = outbound.
+- **Assets** (models, textures, sounds, UI art, and scripts that generate one specific asset) are
+  protected project assets (`LICENSE-ASSETS.md`, rights holder Pavel Opička, GitHub `popicka70`). By
+  contributing an asset you confirm it is your own work (or third-party material registered as below)
+  and you grant the rights holder a perpetual, worldwide, royalty-free, irrevocable licence to use,
+  modify, distribute and **relicense** it — including releasing it later under an open licence. You keep
+  your copyright and the credit.
+- **Documentation text** is contributed under CC BY 4.0.
 
 ## Assets
 

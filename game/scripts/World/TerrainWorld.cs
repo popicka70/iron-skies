@@ -83,6 +83,7 @@ public sealed partial class TerrainWorld : Node3D
     private double _windSpeedMs = 2.5;
     private double _windFromDegrees = 225.0;
     private (ImageTexture Texture, Vector4 Rect)? _inlandMask;
+    private ForestCanopyRect? _canopyEastRect;
     private string _textureDirectory = "";
     private Vector3 _focus;
     private double _updateTimer;
@@ -1033,6 +1034,8 @@ public sealed partial class TerrainWorld : Node3D
 
         // Far forest canopy (spec 0017): the forest bundle writes a mask over the
         // same map rect as the landcover. Absent bundle = canopy stays disabled.
+        // Under --globe, an optional east canopy page extends coverage beyond +2,000 km
+        // without changing the flat bundle or flat VRAM budget (absent = off).
         Texture2D? canopy = EnableForestCanopy
             ? LoadTexture($"{directory}/forests/canopy.png.bin") : null;
         if (canopy is not null)
@@ -1041,6 +1044,27 @@ public sealed partial class TerrainWorld : Node3D
             material.SetShaderParameter("canopy_enabled", 1.0f);
             material.SetShaderParameter("canopy_height_m", 22.0f);
             GD.Print($"Terrain: forest canopy loaded from {directory}/forests");
+
+            string manifestPath = $"{directory}/forests/manifest.json";
+            if (Globe is not null && FileAccess.FileExists(manifestPath))
+            {
+                ForestCanopyManifest canopyManifest = ForestCanopyManifest.Parse(
+                    FileAccess.GetFileAsString(manifestPath));
+                if (canopyManifest.ShouldLoadEast(isGlobe: true)
+                    && canopyManifest.CanopyEastRect is { } eastRect)
+                {
+                    Texture2D? canopyEast = LoadTexture(
+                        $"{directory}/forests/{canopyManifest.CanopyEastFile}");
+                    if (canopyEast is not null)
+                    {
+                        _canopyEastRect = eastRect;
+                        material.SetShaderParameter("canopy_east_tex", canopyEast);
+                        material.SetShaderParameter("canopy_east_enabled", 1.0f);
+                        ApplyCanopyEastRect(material);
+                        GD.Print($"Terrain: east forest canopy loaded from {directory}/forests/{canopyManifest.CanopyEastFile}");
+                    }
+                }
+            }
         }
 
         material.SetShaderParameter("map_rect", MapRect());
@@ -1182,6 +1206,7 @@ public sealed partial class TerrainWorld : Node3D
         }
 
         _material.SetShaderParameter("map_rect", MapRect());
+        ApplyCanopyEastRect(_material);
         _material.SetShaderParameter("forest_page_origin",
             new Vector2((float)origin.East, (float)-origin.North));
         ApplyWaterMask(_material);
@@ -1207,6 +1232,18 @@ public sealed partial class TerrainWorld : Node3D
         float ox = (float)(_renderOrigin?.East ?? 0.0);
         float oz = (float)(_renderOrigin?.North ?? 0.0);
         return new Vector4(-half - ox, -half + oz, 2.0f * half, 2.0f * half);
+    }
+
+    private void ApplyCanopyEastRect(ShaderMaterial material)
+    {
+        if (_canopyEastRect is not { } eastRect)
+        {
+            return;
+        }
+
+        (float x, float y, float z, float w) = eastRect.ToShaderRect(
+            _renderOrigin?.East ?? 0.0, _renderOrigin?.North ?? 0.0);
+        material.SetShaderParameter("canopy_east_rect", new Vector4(x, y, z, w));
     }
 
     private void ConfigureInsets()

@@ -29,8 +29,8 @@ public sealed partial class StructureStreamer : Node3D
     private static float NearFadeEnd => LodReference ? 10500.0f : 6000.0f;
     private const float FarFadeStart = 14000.0f;
     private const float FarFadeEnd = 21000.0f;
-    private const float NetworkNearFadeStart = 4500.0f;
-    private const float NetworkNearFadeEnd = 5000.0f;
+    private const float NetworkNearFadeStart = 4000.0f;
+    private const float NetworkNearFadeEnd = 5500.0f;
     private const float NetworkFarFadeStart = 19000.0f;
     private static double CellLoadRadius => LodReference ? 10700.0 : 6200.0;
 
@@ -50,7 +50,7 @@ public sealed partial class StructureStreamer : Node3D
     private const float LandmarkNearFadeEnd = 3000.0f;
     private const float LandmarkFarFadeStart = 35000.0f;
     private const float LandmarkFarFadeEnd = 40000.0f;
-    private const float LandmarkNearRange = 3200.0f;
+    private const float LandmarkNearRange = 7500.0f;
     private const float LandmarkFarRange = 42000.0f;
     private const float SilhouetteMinHeightPixels = 4.5f;
     private const float SilhouetteMinFeaturePixels = 1.25f;
@@ -1465,7 +1465,7 @@ public sealed partial class StructureStreamer : Node3D
         landmark.Coarse = MakeLandmarkMesh(node, "Far", coarse, landmark.Palette.BakedMaterial,
             new Vector4(LandmarkNearFadeStart, LandmarkNearFadeEnd,
                 LandmarkFarFadeStart, LandmarkFarFadeEnd),
-            2400.0f, LandmarkFarRange, false);
+            0.0f, LandmarkFarRange, false);
         // Bascule decks are road surfaces: network shader, same as StructureNetwork.
         landmark.NearDeck = MakeLandmarkMesh(node, "NearDeck", nearDeck,
             _networkMaterial,
@@ -1475,7 +1475,7 @@ public sealed partial class StructureStreamer : Node3D
             _networkMaterial,
             new Vector4(LandmarkNearFadeStart, LandmarkNearFadeEnd,
                 LandmarkFarFadeStart, LandmarkFarFadeEnd),
-            2400.0f, LandmarkFarRange, false);
+            0.0f, LandmarkFarRange, false);
 
         landmark.GeometryInstances = (landmark.Near is null ? 0 : 1)
             + (landmark.Coarse is null ? 0 : 1)
@@ -2353,11 +2353,10 @@ public sealed partial class StructureStreamer : Node3D
         float bodyTop = (float)(maxGround - baseY + mesh.Eave);
         float topY = baseY + bodyTop;
         PaletteSet palette = PaletteOf(job.Decoded.Request);
-        Color colour = kind == Kind.Block
-            ? new Color(palette.Data.Blocks.Wall / 15.0f,
-                palette.Data.Blocks.Roof / 15.0f, 0.0f,
-                (mesh.Id & 255) / 255.0f)
-            : PaletteColour(palette, mesh.Archetype, mesh.Variant, mesh.Id);
+        // Merged L2 prisms carry their dominant member's archetype and variant (spec 0009
+        // / build_structures.py dominant_palette_key), so they use the same wall/roof
+        // palette lookup as instanced and extruded buildings rather than one flat block row.
+        Color colour = PaletteColour(palette, mesh.Archetype, mesh.Variant, mesh.Id);
         if (kind == Kind.Cell)
         {
             // Extruded footprints carry a flat top until hipped skeleton roofs
@@ -2442,7 +2441,9 @@ public sealed partial class StructureStreamer : Node3D
             ? new Vector4(-2.0f, -1.0f, NetworkFarFadeStart, FarFadeEnd)
             : new Vector4(-2.0f, -1.0f, NetworkNearFadeStart, NetworkNearFadeEnd);
         float size = (float)(block ? _blockSize : _cellSize);
-        float rangeEnd = (block ? FarFadeEnd : NearFadeEnd) + size * 0.75f;
+        // Extra 3D headroom so high-altitude flight (vertical distance compressed in the
+        // shader) never hits Godot's 3D visibility_range_end before the shader fade finishes.
+        float rangeEnd = (block ? FarFadeEnd : NearFadeEnd) + size * 0.75f + 4500.0f;
 
         for (int roof = 0; roof < StructureCell.RoofCount; roof++)
         {
