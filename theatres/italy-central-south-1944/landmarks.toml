@@ -39,3 +39,15 @@ height_m = 22.8 # Bernini's 1656-67 twin four-row Tuscan travertine colonnade he
 replace_generic = false # Piazza San Pietro is an open square; precincts.tres suppresses the generic records on the two colonnade arms (way/149958437 & relation/12043628) without rebuilding tiles.
 model = "st-peters-colonnade"
 model_heading_deg = 79 # +X ENE toward Via della Conciliazione, -X WSW toward St Peter's facade (long edge bears 78.64 deg).
+
+[[landmark]]
+id = "colosseum"
+name = "Colosseum (Flavian Amphitheatre)"
+kind = "castle"
+source = "osm"
+osm = "relation/1834818"
+height_m = 33.5 # Surviving 360-degree three-storey inner concentric travertine/brick ring (165.8 x 132.0 m); open 1944 brick hypogeum labyrinth (no modern 2000 wood stage).
+keep_m = 48.5 # Surviving north half of the 189 x 156 m four-storey outer travertine shell braced by the Stern (1807) and Valadier (1826) brick buttresses.
+model = "colosseum"
+model_heading_deg = 72 # MRR long edge bears 72.28 deg; true 189x156 m ellipse major axis is rotated -27.76 deg inside the MRR (~100 deg ESE).
+ground_fit = "max_skirt" # 7.85 m Colle Oppio slope on apennines-north-1944 (23.9..31.8 m MSL); keeps ground Doric arcade unburied with -10 m footings.
