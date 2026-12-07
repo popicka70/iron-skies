@@ -36,3 +36,15 @@ west_towers_m = 62.0 # Twin Karlsturm & Glockenturm west towers (OSM building:pa
 crossing_m = 56.0 # Slender terracotta-red choir ridge fleche (Dachreiter way/237489851, OSM height=56).
 model = "grossmunster"
 model_heading_deg = 117 # +X ESE from twin west front toward east choir (oriented envelope long edge bears 117.08 deg).
+
+[[landmark]]
+id = "fraumunster"
+name = "Zürich Fraumünster"
+kind = "church"
+source = "osm"
+osm = "way/89967877" # Three-aisled Gothic basilica with Romanesque choir and 85 m north tower green copper spire; intact mid-1944.
+height_m = 29.8 # Gothic nave and choir roof ridge (OSM height=30).
+crossing_m = 85.0 # Slender patinated green copper spire on north choir/transept tower (way/1181160880, 1732 clock gables).
+crossing_spire = true
+model = "fraumunster"
+model_heading_deg = 87 # +X East from west entrance toward Limmat east choir (oriented envelope long edge bears 86.65 deg).
