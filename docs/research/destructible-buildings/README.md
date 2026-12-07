@@ -381,7 +381,7 @@ Because `build_blocks()` merges 7–10 neighbouring buildings into a single buff
 
 ## 5. Open Questions for the Owner
 
-Before promoting [`spec-draft.md`](spec-draft.md) into `docs/specs/`, four product decisions need the owner's call:
+Answered by the owner on 2026-12-07 (recorded in [spec 0022](../../specs/0022-destructible-buildings.md)): 1,024 per cell, bridges later, session-only, bombs and rockets only. The original questions:
 
 1. **Razed-sector granularity at the per-cell cap:** We recommend **512 individual buildings per 2 km cell** + **125 m sub-sector razed-block promotion** (`16×16` = 32 B/cell). Would you prefer tighter **62.5 m sub-sectors** (`32×32` = 128 B/cell — half a street block, still tiny on wire) or a higher individual cap (e.g. **1,024/cell**)?
 2. **Bridges & dams in v1 vs v2:** Should **Phase 1–6** focus strictly on buildings + landmarks (with bridges and dams taking damage/scorch, or deferred to a dedicated follow-on spec because collapsing a bridge span / breaching a dam has special visual and mission/water physics)? Our draft spec scopes v1 to **buildings + landmarks** and leaves bridge-span collapse and dam breaches as an explicit Phase 7 / follow-on.
