@@ -1,6 +1,9 @@
 # Destructible Buildings with Online Sync — Research & Design
 
-**Status:** research complete (awaiting owner & orchestrator review)
+**Status:** research complete; **passed orchestrator review 2026-12-07** — filed in `docs/ROADMAP.md` (M5); spec stays a draft here until the owner answers §5.
+**Orchestrator review notes:** the recommendation (Option A) and the measured numbers stand. The prior-art row on IL-2 / DCS / War Thunder
+is **unsourced** (the cited Valve wiki says nothing about those games) — treat it as an assumption, not evidence. Phase 4 must benchmark
+`MultiMesh.SetInstanceTransform` vs buffer upload on a dense London cell before committing to either path (the report says so too).
 **Updated:** 2026-12-07
 **Branch:** `research/destructible-buildings`
 **Draft spec:** [`spec-draft.md`](spec-draft.md)
