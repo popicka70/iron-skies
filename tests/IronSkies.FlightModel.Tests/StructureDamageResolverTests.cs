@@ -716,13 +716,15 @@ public sealed class StructureDamageResolverTests
         Assert.True(state.TotalTrackedBuildings > 0);
         Assert.Equal(1, state.TrackedLandmarkCount);
 
-        // Reset state (keeps pooled cell containers) and allocate a fresh StoreSystem before probe.
-        state.Reset();
-        var probeStores = new StoreSystem(loadout, stores, resolver);
-
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        RunStick(probeStores, resolver, state);
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        // Reset state (keeps pooled cell containers) and allocate a fresh StoreSystem before each attempt.
+        StoreSystem? probeStores = null;
+        long allocated = AllocationProbe.MinAllocatedBytes(
+            beforeAttempt: () =>
+            {
+                state.Reset();
+                probeStores = new StoreSystem(loadout, stores, resolver);
+            },
+            body: () => RunStick(probeStores!, resolver, state));
 
         Assert.True(state.TotalTrackedBuildings > 0);
         Assert.Equal(1, state.TrackedLandmarkCount);

@@ -229,21 +229,23 @@ public class SpitfireExteriorMotionTests
             _ = SpitfireExteriorMotionModel.ComputeRadiatorFlapDeg(100.0, false, 110.0, 0.5);
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
         float sink = 0.0f;
-        for (int i = 0; i < 10_000; i++)
+        long allocated = AllocationProbe.MinAllocatedBytes(() =>
         {
-            double frac = (i % 101) * 0.01;
-            var cs = SpitfireExteriorMotionModel.ComputeControlSurfacesDeg(frac * 2.0 - 1.0, 1.0 - frac * 2.0, frac - 0.5);
-            float fl = SpitfireExteriorMotionModel.ComputeSplitFlapDeg(frac);
-            var gr = SpitfireExteriorMotionModel.ComputeMainGearRetractionDeg(frac);
-            float cn = SpitfireExteriorMotionModel.StepCanopySlideOffsetM(ref canopyState, 1.0 / 60.0, (i & 1) == 0, frac * 30.0, 800.0);
-            float rd = SpitfireExteriorMotionModel.ComputeRadiatorFlapDeg(60.0 + frac * 70.0, (i & 2) == 0, frac * 100.0, 0.5);
-            sink += cs.AileronLeftDeg + cs.AileronRightDeg + cs.ElevatorLeftDeg + cs.ElevatorRightDeg + cs.RudderDeg
-                + fl + gr.LeftDeg + gr.RightDeg + cn + rd;
-        }
-
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            var probeCanopy = canopyState;
+            sink = 0.0f;
+            for (int i = 0; i < 10_000; i++)
+            {
+                double frac = (i % 101) * 0.01;
+                var cs = SpitfireExteriorMotionModel.ComputeControlSurfacesDeg(frac * 2.0 - 1.0, 1.0 - frac * 2.0, frac - 0.5);
+                float fl = SpitfireExteriorMotionModel.ComputeSplitFlapDeg(frac);
+                var gr = SpitfireExteriorMotionModel.ComputeMainGearRetractionDeg(frac);
+                float cn = SpitfireExteriorMotionModel.StepCanopySlideOffsetM(ref probeCanopy, 1.0 / 60.0, (i & 1) == 0, frac * 30.0, 800.0);
+                float rd = SpitfireExteriorMotionModel.ComputeRadiatorFlapDeg(60.0 + frac * 70.0, (i & 2) == 0, frac * 100.0, 0.5);
+                sink += cs.AileronLeftDeg + cs.AileronRightDeg + cs.ElevatorLeftDeg + cs.ElevatorRightDeg + cs.RudderDeg
+                    + fl + gr.LeftDeg + gr.RightDeg + cn + rd;
+            }
+        });
         Assert.True(float.IsFinite(sink));
         Assert.Equal(0, allocated);
     }

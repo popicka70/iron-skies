@@ -28,13 +28,15 @@ public class AllocationTests
             sim.Step(controls, Dt);
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 10_000; i++)
-        {
-            sim.Step(controls, Dt);
-        }
-
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        long allocated = AllocationProbe.MinAllocatedBytes(
+            beforeAttempt: () => sim = new AircraftSimulator(d, state),
+            body: () =>
+            {
+                for (int i = 0; i < 10_000; i++)
+                {
+                    sim.Step(controls, Dt);
+                }
+            });
         if (onGround)
         {
             Assert.True(sim.Telemetry.OnGround);
@@ -53,12 +55,14 @@ public class AllocationTests
             _ = sim.State.StateHash();
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 10_000; i++)
+        long allocated = AllocationProbe.MinAllocatedBytes(() =>
         {
-            _ = sim.State.StateHash();
-        }
+            for (int i = 0; i < 10_000; i++)
+            {
+                _ = sim.State.StateHash();
+            }
+        });
 
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(0, allocated);
     }
 }

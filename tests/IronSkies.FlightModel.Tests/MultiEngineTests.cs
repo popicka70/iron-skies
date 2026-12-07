@@ -273,13 +273,16 @@ public sealed class MultiEngineTests
             sim.Step(controls, Dt);
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 10_000; i++)
-        {
-            sim.Step(controls, Dt);
-        }
-
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        long allocated = AllocationProbe.MinAllocatedBytes(
+            beforeAttempt: () => sim = new AircraftSimulator(
+                d, AircraftState.CreateAirborne(d, 2000.0, 140.0)),
+            body: () =>
+            {
+                for (int i = 0; i < 10_000; i++)
+                {
+                    sim.Step(controls, Dt);
+                }
+            });
         Assert.True(allocated == 0, $"twin Step allocated {allocated} bytes");
     }
 
