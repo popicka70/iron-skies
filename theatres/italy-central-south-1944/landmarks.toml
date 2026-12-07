@@ -14,3 +14,28 @@ west_towers_m = 0
 model = "monte-cassino-abbey"
 model_heading_deg = 59 # +X ENE toward shattered Basilica & east bastion (long edge bears 58.86 deg).
 ground_fit = "max_skirt" # 49.6 m summit relief on runtime 50 m apennines-south-1944 (470.4..520.0 m MSL); seats z=0 at summit with -54 m cliff retaining walls.
+
+[[landmark]]
+id = "st-peters-basilica"
+name = "St Peter's Basilica"
+kind = "cathedral"
+source = "osm"
+osm = "way/244159210"
+height_m = 45.5 # Maderno east facade attic (45.5 m; 53 m clock gables) and 54 m nave gable ridge; standing intact in neutral Vatican City (Rome open city, liberated 4 June 1944).
+west_towers_m = 0
+crossing_m = 136.6 # Michelangelo / Della Porta 16-ribbed lead dome, coupled-column drum, lantern, bronze orb and cross.
+crossing_dome = true
+model = "st-peters-basilica"
+model_heading_deg = 79 # +X ENE toward Maderno's east facade and Piazza San Pietro (long edge bears 78.99 deg).
+ground_fit = "max_skirt" # 6.2 m Vatican Hill slope on apennines-north-1944 (32.0..38.2 m MSL); seats basilica level at crest with -12 m travertine footings.
+
+[[landmark]]
+id = "st-peters-colonnade"
+name = "Bernini's Colonnade (Piazza San Pietro)"
+kind = "chateau"
+source = "osm"
+osm = "relation/10044166"
+height_m = 22.8 # Bernini's 1656-67 twin four-row Tuscan travertine colonnade hemicycles (19.6 m balustrade, 22.8 m saint statues), Bracci wings, twin fountains and 41 m Vatican Obelisk.
+replace_generic = false # Piazza San Pietro is an open square; precincts.tres suppresses the generic records on the two colonnade arms (way/149958437 & relation/12043628) without rebuilding tiles.
+model = "st-peters-colonnade"
+model_heading_deg = 79 # +X ENE toward Via della Conciliazione, -X WSW toward St Peter's facade (long edge bears 78.64 deg).
