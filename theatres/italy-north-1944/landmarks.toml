@@ -60,3 +60,38 @@ crossing_dome = true
 model = "basilica-di-superga"
 model_heading_deg = 64 # +X ENE into the rear monastery cloister (long edge bears 63.73 deg).
 ground_fit = "max_skirt" # 17.6 m hilltop slope (666..684 m MSL); avoids monastery burial while skirt + deep retaining walls prevent floating.
+
+[[landmark]]
+id = "st-marks-basilica"
+name = "St Mark's Basilica"
+kind = "cathedral"
+source = "osm"
+osm = "way/138800932"
+height_m = 24.0 # Italo-Byzantine Greek-cross roof ridges; five lead domes (40-45 m) with lanterns and crosses.
+west_towers_m = 0
+crossing_m = 45.0 # Central bulbous lead dome, onion lantern and cross.
+crossing_dome = true
+model = "st-marks-basilica"
+model_heading_deg = 62 # +X ENE toward east apse (-X west Piazza San Marco facade; long edge bears 62.20 deg).
+
+[[landmark]]
+id = "st-marks-campanile"
+name = "St Mark's Campanile"
+kind = "belfry"
+source = "osm"
+osm = "way/252637693"
+height_m = 98.6 # Rebuilt 1912 ('com'era, dov'era') brick shaft, marble belfry, copper pyramid and Archangel Gabriel.
+shaft_m = 72.0 # Top of brick attic below the copper pyramid.
+top = "pyramid"
+model = "st-marks-campanile"
+model_heading_deg = 59 # +X ENE (Loggetta facing St Mark's Basilica; long edge bears 59.16 deg).
+
+[[landmark]]
+id = "doges-palace"
+name = "Doge's Palace"
+kind = "chateau"
+source = "osm"
+osm = "way/138803915"
+height_m = 30.0 # Venetian Gothic Molo and Piazzetta wings (24 m Verona marble wall, 30 m lead roof) and Renaissance canal wing.
+model = "doges-palace"
+model_heading_deg = 335 # -X SSE Molo waterfront, +Y WSW Piazzetta (long edge bears 335.35 deg).
