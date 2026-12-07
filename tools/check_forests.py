@@ -58,7 +58,9 @@ def check(manifest_path: Path, digest: bool) -> int:
     if not tiles:
         problems.append("no tiles")
     polygons = 0
+    swamp_polygons = 0
     forest_cells = 0
+    swamp_cells_total = 0
     for entry in tiles:
         path = directory / "tiles" / entry["file"]
         if not path.exists():
@@ -82,6 +84,8 @@ def check(manifest_path: Path, digest: bool) -> int:
             problems.append(f"{entry['file']}: mask {mask_w}x{mask_h}")
         for piece in pieces:
             polygons += 1
+            if piece.get("swamp"):
+                swamp_polygons += 1
             if piece["leaf"] not in (0, 1, 2):
                 problems.append(f"{entry['file']}: bad leaf {piece['leaf']}")
             if not any(piece["weights"]):
@@ -103,6 +107,12 @@ def check(manifest_path: Path, digest: bool) -> int:
                         f"({ring[:, 0].max()}, {ring[:, 1].max()})")
         if data.get("coverage") is not None:
             forest_cells += int(data["coverage"].sum())
+        if data.get("swamp_cells") is not None:
+            sc = data["swamp_cells"]
+            if sc.shape != (mask_w, mask_h):
+                problems.append(f"{entry['file']}: swamp mask {sc.shape} != {(mask_w, mask_h)}")
+            else:
+                swamp_cells_total += int(sc.sum())
 
     canopy = directory / manifest.get("canopyFile", "canopy.png.bin")
     if not canopy.exists():
@@ -147,8 +157,11 @@ def check(manifest_path: Path, digest: bool) -> int:
         return 1
 
     print(f"OK {manifest_path}")
+    swamp_note = (f", swamp {swamp_polygons} polygons / "
+                  f"{swamp_cells_total / 1_000_000.0:.2f}M cells"
+                  if swamp_polygons or swamp_cells_total else "")
     print(f"  tiles {len(tiles)}, polygons {polygons}, "
-          f"forest cells {forest_cells / 1_000_000.0:.2f}M, "
+          f"forest cells {forest_cells / 1_000_000.0:.2f}M{swamp_note}, "
           f"canopy {manifest.get('canopyResolution')} px")
     if digest:
         print(f"  digest {digest_bundle(directory, manifest)}")

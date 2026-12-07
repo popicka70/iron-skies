@@ -50,12 +50,20 @@ from structures_common import (  # noqa: E402
     load_registry, load_theatre, pbf_paths, sha256_file,
 )
 
-TOOL_VERSION = 1
+TOOL_VERSION = 2
 TILE_M = 16000
 MASK_CELL_M = 16
 SPECIES = ("beech", "oak", "spruce", "pine", "fir", "birch")
 SPECIES_INDEX = {name: index for index, name in enumerate(SPECIES)}
 LEAF = {"broadleaved": 0, "needleleaved": 1, "mixed": 2}
+DEFAULT_SWAMP_MIX = {
+    "broadleaved": [["birch", 0.70], ["oak", 0.30]],
+    "mixed": [["birch", 0.50], ["oak", 0.15], ["pine", 0.25], ["spruce", 0.10]],
+    "needleleaved": [["pine", 0.65], ["spruce", 0.35]],
+}
+SWAMP_CANOPY_DENSITY = 0.5
+SWAMP_CANOPY_HEIGHT = 105.0
+SWAMP_HEIGHT_SCALE = 0.65
 MAJOR_ROADS = {"motorway", "trunk", "primary", "secondary", "tertiary"}
 WATER_KINDS = {"river", "stream", "canal"}
 RUNWAY_KINDS = {"runway", "taxiway", "apron"}
@@ -84,6 +92,7 @@ LOCATION_INDEX_THRESHOLD_BYTES = 512 << 20   # disk index for large extracts
 # --------------------------------------------------------------------------
 
 MAGIC = b"ISF1"
+SWAMP_MAGIC = b"SWP1"
 
 
 @dataclass
@@ -95,10 +104,12 @@ class Piece:
     weights: tuple[int, ...]
     rings: list[np.ndarray]          # outer first, then holes; Nx2 metres
     height: int = 170                # 0..255 canopy height for the shader
+    swamp: bool = False              # True for wetland=swamp (lower, open stand)
 
 
 def encode_tile(pieces: list[Piece], mask_cells: int = TILE_M // MASK_CELL_M) -> bytes:
-    """Encode one 16 km tile: polygons, coverage bits and 2-bit leaf grid."""
+    """Encode one 16 km tile: polygons, coverage bits, 2-bit leaf grid, and
+    an optional trailing SWP1 block when any piece is a wooded swamp."""
     out = bytearray()
     out += MAGIC
     out += struct.pack("<I", len(pieces))
@@ -113,15 +124,24 @@ def encode_tile(pieces: list[Piece], mask_cells: int = TILE_M // MASK_CELL_M) ->
 
     coverage = np.zeros((mask_cells, mask_cells), dtype=np.uint8)
     leaf = np.full((mask_cells, mask_cells), 3, dtype=np.uint8)
+    has_swamp = any(piece.swamp for piece in pieces)
+    swamp_grid = np.zeros((mask_cells, mask_cells), dtype=np.uint8) if has_swamp else None
     # Rasterise the net pieces (outer minus holes) into the coarse grids.
+    # Draw swamp pieces first, then upland wood so upland takes precedence on
+    # any shared boundary cell.
     from PIL import Image, ImageDraw
 
     coverage_image = Image.fromarray(coverage, mode="L")
     leaf_image = Image.fromarray(leaf, mode="L")
     draw = ImageDraw.Draw(coverage_image)
     leaf_draw = ImageDraw.Draw(leaf_image)
-    scale = (mask_cells * MASK_CELL_M) / TILE_M
-    for piece in pieces:
+    swamp_image = Image.fromarray(swamp_grid, mode="L") if swamp_grid is not None else None
+    swamp_draw = ImageDraw.Draw(swamp_image) if swamp_image is not None else None
+    ordered_for_raster = (
+        [p for p in pieces if p.swamp] + [p for p in pieces if not p.swamp]
+        if has_swamp else pieces
+    )
+    for piece in ordered_for_raster:
         for ring_index, ring in enumerate(piece.rings):
             points = [(float(x) * mask_cells / TILE_M, float(y) * mask_cells / TILE_M)
                       for x, y in ring]
@@ -130,9 +150,13 @@ def encode_tile(pieces: list[Piece], mask_cells: int = TILE_M // MASK_CELL_M) ->
             if ring_index == 0:
                 draw.polygon(points, fill=1)
                 leaf_draw.polygon(points, fill=piece.leaf)
+                if swamp_draw is not None:
+                    swamp_draw.polygon(points, fill=1 if piece.swamp else 0)
             else:
                 draw.polygon(points, fill=0)
                 leaf_draw.polygon(points, fill=3)
+                if swamp_draw is not None:
+                    swamp_draw.polygon(points, fill=0)
 
     coverage = np.asarray(coverage_image, dtype=np.uint8).reshape(-1)
     leaf = np.asarray(leaf_image, dtype=np.uint8).reshape(-1)
@@ -141,6 +165,16 @@ def encode_tile(pieces: list[Piece], mask_cells: int = TILE_M // MASK_CELL_M) ->
     out += struct.pack("<II", mask_cells, mask_cells)
     out += struct.pack("<I", len(packed_coverage)) + packed_coverage
     out += struct.pack("<I", len(packed_leaf)) + packed_leaf
+    if has_swamp and swamp_image is not None:
+        poly_flags = np.packbits(
+            np.fromiter((1 if p.swamp else 0 for p in pieces),
+                        dtype=np.uint8, count=len(pieces))
+        ).tobytes()
+        swamp_flat = np.asarray(swamp_image, dtype=np.uint8).reshape(-1)
+        packed_swamp_cells = np.packbits(swamp_flat).tobytes()
+        out += SWAMP_MAGIC
+        out += struct.pack("<I", len(poly_flags)) + poly_flags
+        out += struct.pack("<I", len(packed_swamp_cells)) + packed_swamp_cells
     return gzip.compress(bytes(out), 6, mtime=0)
 
 
@@ -171,7 +205,7 @@ def decode_tile(blob: bytes) -> dict:
             offset += points * 4
             rings.append(ring.reshape(-1, 2))
         pieces.append({"osm_id": osm_id, "leaf": leaf, "weights": weights,
-                       "rings": rings})
+                       "rings": rings, "swamp": False})
     mask_w, mask_h = struct.unpack_from("<II", data, offset)
     offset += 8
     (size,) = struct.unpack_from("<I", data, offset)
@@ -188,9 +222,26 @@ def decode_tile(blob: bytes) -> dict:
     leaf[1::4] = (packed_leaf >> 4) & 3
     leaf[2::4] = (packed_leaf >> 2) & 3
     leaf[3::4] = packed_leaf & 3
+    swamp_cells = None
+    if offset + 4 <= len(data) and data[offset:offset + 4] == SWAMP_MAGIC:
+        offset += 4
+        (poly_flags_size,) = struct.unpack_from("<I", data, offset)
+        offset += 4
+        poly_flags = np.unpackbits(np.frombuffer(
+            data, dtype=np.uint8, count=poly_flags_size, offset=offset))
+        offset += poly_flags_size
+        for index, piece in enumerate(pieces):
+            if index < poly_flags.size:
+                piece["swamp"] = bool(poly_flags[index])
+        (swamp_cell_size,) = struct.unpack_from("<I", data, offset)
+        offset += 4
+        swamp_bits = np.unpackbits(np.frombuffer(
+            data, dtype=np.uint8, count=swamp_cell_size, offset=offset))
+        swamp_cells = swamp_bits[:mask_w * mask_h].reshape(mask_w, mask_h)
     return {"pieces": pieces, "mask": (mask_w, mask_h),
-            "coverage": coverage.reshape(mask_w, mask_h),
-            "leaf_cells": leaf.reshape(mask_w, mask_h)}
+            "coverage": coverage[:mask_w * mask_h].reshape(mask_w, mask_h),
+            "leaf_cells": leaf[:mask_w * mask_h].reshape(mask_w, mask_h),
+            "swamp_cells": swamp_cells}
 
 
 # --------------------------------------------------------------------------
@@ -202,6 +253,8 @@ class RegionSpec:
     theatre: Theatre
     climate: dict
     species_names: dict
+    climate_name: str = "atlantic_lowland"
+    swamp_mix: dict = field(default_factory=lambda: dict(DEFAULT_SWAMP_MIX))
 
 
 def load_config() -> dict:
@@ -213,8 +266,32 @@ def region_spec(theatre_id: str, config: dict) -> RegionSpec:
     if climate_name is None:
         climate_name = "atlantic_lowland"
     climate = config["climate"][climate_name]
+    swamp_mix = config.get("swamp", DEFAULT_SWAMP_MIX)
     return RegionSpec(load_theatre(theatre_id), climate,
-                      config.get("species_names", {}))
+                      config.get("species_names", {}),
+                      climate_name=climate_name,
+                      swamp_mix=swamp_mix)
+
+
+def classify_forest_tags(tags: dict) -> tuple[bool, bool]:
+    """Return ``(include, is_swamp)`` for an OSM area's tags (spec 0017).
+
+    Includes upland woodland (``natural=wood`` / ``landuse=forest``) and wooded
+    swamps (``wetland=swamp``, typically paired with ``natural=wetland``).
+    Excludes treeless wetlands (``bog``, ``marsh``, ``reedbed``, ``wet_meadow``,
+    ``fen``, ``saltmarsh``, untagged ``natural=wetland``) and ``wetland=mangrove``.
+
+    When an object carries both wood/forest and ``wetland=swamp`` tags, it is
+    counted once as upland woodland (``is_swamp=False``) so mapped upland woods
+    are neither downgraded nor double-counted.
+    """
+    is_wood = tags.get("natural") == "wood" or tags.get("landuse") == "forest"
+    if is_wood:
+        return True, False
+    wetland_kind = (tags.get("wetland") or "").strip().lower()
+    if wetland_kind == "swamp":
+        return True, True
+    return False, False
 
 
 class HeightGrid:
@@ -306,7 +383,8 @@ def explicit_species(tags: dict, names: dict) -> str | None:
     return None
 
 
-def leaf_from(tags: dict, spec: RegionSpec, elevation: float) -> int:
+def leaf_from(tags: dict, spec: RegionSpec, elevation: float,
+              is_swamp: bool = False) -> int:
     value = (tags.get("leaf_type") or tags.get("wood") or "").lower()
     if value in ("deciduous", "broadleaved", "broadleaf"):
         leaf = 0
@@ -314,6 +392,10 @@ def leaf_from(tags: dict, spec: RegionSpec, elevation: float) -> int:
         leaf = 1
     elif value == "mixed":
         leaf = 2
+    elif is_swamp:
+        # Wooded swamps default to broadleaf/mixed (alder, birch, willow);
+        # pure conifer swamp is selected only when leaf_type explicitly says so.
+        leaf = 2 if (spec.climate_name == "boreal" or elevation > 450.0) else 0
     else:
         # Untagged: lowland woods in the Atlantic/continental belt are mixed;
         # upland woods are more often conifer. The regional preset supplies the
@@ -324,11 +406,15 @@ def leaf_from(tags: dict, spec: RegionSpec, elevation: float) -> int:
     return leaf
 
 
-def species_weights(tags: dict, spec: RegionSpec, elevation: float) -> tuple[int, ...]:
-    leaf = leaf_from(tags, spec, elevation)
+def species_weights(tags: dict, spec: RegionSpec, elevation: float,
+                    is_swamp: bool = False) -> tuple[int, ...]:
+    leaf = leaf_from(tags, spec, elevation, is_swamp=is_swamp)
     explicit = explicit_species(tags, spec.species_names)
     if explicit is not None:
         return weights_from([(explicit, 1.0)])
+    if is_swamp:
+        mix = spec.swamp_mix[("broadleaved", "needleleaved", "mixed")[leaf]]
+        return weights_from(mix)
     mix = spec.climate[("broadleaved", "needleleaved", "mixed")[leaf]]
     weights = list(weights_from(mix))
     # Elevation shift: broadleaf gives way to spruce/fir above 600 m; pine
@@ -350,12 +436,16 @@ def _normalise(weights: list[int]) -> list[int]:
     return [max(0, min(255, int(round(value * 255.0 / total)))) for value in weights]
 
 
-def height_for(weights: tuple[int, ...]) -> int:
+def height_for(weights: tuple[int, ...], is_swamp: bool = False) -> int:
     # Species canopy heights (m): beech 28, oak 25, spruce 34, pine 26, fir 33,
-    # birch 18. Normalise to the shader's 20 m scale and keep a 0.55 floor.
+    # birch 18. Normalise to the shader's 20 m scale and keep a 0.55 floor
+    # (swamps are stunted at ~0.65x upland height, floor 0.35).
     heights = (28, 25, 34, 26, 33, 18)
     total = sum(weights) or 1
     metres = sum(h * w for h, w in zip(heights, weights)) / total
+    if is_swamp:
+        metres *= SWAMP_HEIGHT_SCALE
+        return int(round(min(1.0, max(0.35, metres / 34.0)) * 255.0))
     return int(round(min(1.0, max(0.55, metres / 34.0)) * 255.0))
 
 
@@ -431,17 +521,16 @@ def read_pbfs(region_ids: list[str], config: dict, workers: int = 1) -> dict[str
                 osmium.FileProcessor(str(pbf))
                 .with_locations(storage=storage)
                 .with_areas(osmium.filter.KeyFilter(
-                    "landuse", "natural", "aeroway"))
+                    "landuse", "natural", "aeroway", "wetland"))
                 .with_filter(osmium.filter.KeyFilter(
-                    "landuse", "natural", "aeroway", "highway", "waterway"))
+                    "landuse", "natural", "aeroway", "wetland", "highway", "waterway"))
             )
             for obj in processor:
                 if obj.is_area():
                     tags = dict(obj.tags)
-                    is_wood = (tags.get("natural") == "wood"
-                               or tags.get("landuse") == "forest")
+                    is_forest, _is_swamp = classify_forest_tags(tags)
                     is_runway = tags.get("aeroway") in RUNWAY_KINDS
-                    if not is_wood and not is_runway:
+                    if not is_forest and not is_runway:
                         continue
                     try:
                         outer = obj.outer_rings()
@@ -523,6 +612,20 @@ def project(spec: RegionSpec, lonlat: list[tuple[float, float]]) -> np.ndarray:
                             np.asarray(ys) - spec.theatre.origin_n))
 
 
+def subtract_wood_overlap(swamp_geom, upland_geoms: list, upland_tree):
+    """Remove upland wood/forest footprints from a wooded swamp polygon so
+    overlapping areas are counted once with zero double density."""
+    if upland_tree is None or swamp_geom.is_empty:
+        return swamp_geom
+    from shapely.ops import unary_union
+
+    hits = upland_tree.query(swamp_geom)
+    if not len(hits):
+        return swamp_geom
+    cut = unary_union([upland_geoms[int(i)] for i in hits])
+    return swamp_geom.difference(cut)
+
+
 def build_region(raw: RawRegion, height: HeightGrid, out: Path,
                  canopy_rect: tuple[float, float, float, float] | None,
                  canopy_px: int, force: bool = False) -> dict:
@@ -579,30 +682,51 @@ def build_region(raw: RawRegion, height: HeightGrid, out: Path,
             runway_coords.append(Polygon(coords).buffer(RUNWAY_BUFFER_M))
     exclusion = exclusion_lines + runway_coords
     tree = STRtree(exclusion) if exclusion else None
+    clip = box(west, south, east, north)
+
+    # Split upland woodland and wooded swamps so upland geometries can be
+    # indexed and subtracted from overlapping swamps (count once, no double density).
+    upland_items = []
+    swamp_items = []
+    for item, rings in zip(raw.areas, projected):
+        _osm_id, tags, _outer, _inners = item
+        included, is_swamp = classify_forest_tags(tags)
+        if not included:
+            continue
+        if is_swamp:
+            swamp_items.append((item, rings))
+        else:
+            upland_items.append((item, rings))
 
     tiles: dict[tuple[int, int], list[Piece]] = {}
+    upland_geoms: list = []
     kept = 0
+    swamp_kept = 0
+    swamp_area_m2 = 0.0
     dropped = 0
-    for (osm_id, tags, _outer, _inners), rings in zip(raw.areas, projected):
+
+    def _emit_item(item, rings, is_swamp: bool, upland_tree) -> None:
+        nonlocal kept, swamp_kept, swamp_area_m2, dropped
+        osm_id, tags, _outer, _inners = item
         outer = rings[0]
         inners = rings[1:]
         if len(outer) < 3:
-            continue
+            return
         try:
             geom = Polygon(outer, inners)
             if not geom.is_valid:
                 geom = geom.buffer(0)
             if geom.is_empty:
-                continue
+                return
             centroid = geom.representative_point()
             elevation = height.height_at(centroid.x, centroid.y)
-            leaf = leaf_from(tags, spec, elevation)
-            weights = species_weights(tags, spec, elevation)
-            canopy_height = height_for(weights)
+            leaf = leaf_from(tags, spec, elevation, is_swamp=is_swamp)
+            weights = species_weights(tags, spec, elevation, is_swamp=is_swamp)
+            canopy_height = height_for(weights, is_swamp=is_swamp)
             geom = geom.simplify(2.5, preserve_topology=True)
             if geom.area < MIN_POLYGON_M2:
                 dropped += 1
-                continue
+                return
             if tree is not None:
                 hits = tree.query(geom)
                 if len(hits):
@@ -610,11 +734,15 @@ def build_region(raw: RawRegion, height: HeightGrid, out: Path,
                     geom = geom.difference(cut)
                     if geom.is_empty:
                         dropped += 1
-                        continue
-            clip = box(west, south, east, north)
+                        return
             geom = geom.intersection(clip)
             if geom.is_empty:
-                continue
+                return
+            if is_swamp and upland_tree is not None:
+                geom = subtract_wood_overlap(geom, upland_geoms, upland_tree)
+                if geom.is_empty:
+                    dropped += 1
+                    return
             if geom.geom_type == "Polygon":
                 polygons = [geom]
             elif geom.geom_type in ("MultiPolygon", "GeometryCollection"):
@@ -622,13 +750,14 @@ def build_region(raw: RawRegion, height: HeightGrid, out: Path,
                             if part.geom_type == "Polygon"]
             else:
                 dropped += 1
-                continue
+                return
             for polygon in polygons:
                 if polygon.is_empty or polygon.area < MIN_POLYGON_M2:
                     continue
-                polygon_rings = [np.asarray(polygon.exterior.coords)[:-1]]
-                polygon_rings += [np.asarray(ring.coords)[:-1]
-                                  for ring in polygon.interiors]
+                if not is_swamp:
+                    upland_geoms.append(polygon)
+                else:
+                    swamp_area_m2 += polygon.area
                 min_x, min_y, max_x, max_y = polygon.bounds
                 tx0 = math.floor(min_x / TILE_M)
                 tx1 = math.floor(max_x / TILE_M)
@@ -664,12 +793,21 @@ def build_region(raw: RawRegion, height: HeightGrid, out: Path,
                                 continue
                             tiles.setdefault((tx, ty), []).append(Piece(
                                 osm_id=osm_id, leaf=leaf, weights=weights,
-                                rings=part_rings, height=canopy_height))
+                                rings=part_rings, height=canopy_height,
+                                swamp=is_swamp))
                             kept += 1
+                            if is_swamp:
+                                swamp_kept += 1
         except Exception as error:  # noqa: BLE001 - a bad source ring must not stop the build
             dropped += 1
             if dropped < 5:
                 print(f"    skip area {osm_id}: {error}", file=sys.stderr)
+
+    for item, rings in upland_items:
+        _emit_item(item, rings, is_swamp=False, upland_tree=None)
+    upland_tree = STRtree(upland_geoms) if (swamp_items and upland_geoms) else None
+    for item, rings in swamp_items:
+        _emit_item(item, rings, is_swamp=True, upland_tree=upland_tree)
 
     # Write the tile files deterministically.
     tiles_dir = out / "tiles"
@@ -677,6 +815,7 @@ def build_region(raw: RawRegion, height: HeightGrid, out: Path,
     entries = []
     for (tx, ty) in sorted(tiles):
         pieces = sorted(tiles[(tx, ty)], key=lambda piece: (piece.osm_id,
+                                                            1 if piece.swamp else 0,
                                                             piece.rings[0][0][0]))
         name = f"t_{tx}_{ty}.bin.gz"
         path = tiles_dir / name
@@ -694,7 +833,13 @@ def build_region(raw: RawRegion, height: HeightGrid, out: Path,
         "species": list(SPECIES),
         "canopyFile": "canopy.png.bin",
         "tiles": entries,
-        "counts": {"tiles": len(entries), "polygons": kept, "dropped": dropped},
+        "counts": {
+            "tiles": len(entries),
+            "polygons": kept,
+            "swampPolygons": swamp_kept,
+            "swampKm2": round(swamp_area_m2 / 1_000_000.0, 2),
+            "dropped": dropped,
+        },
     }
     if canopy_rect is not None:
         write_canopy(out / "canopy.png.bin", canopy_rect, canopy_px,
@@ -762,7 +907,8 @@ def staging_digest(spec: RegionSpec, height: HeightGrid) -> str:
     digest = hashlib.sha256()
     digest.update(f"{TOOL_VERSION}|{spec.theatre.id}|{spec.theatre.bounds_m}|".encode())
     digest.update(json.dumps(
-        {"climate": spec.climate, "species_names": spec.species_names},
+        {"climate": spec.climate, "climate_name": spec.climate_name,
+         "species_names": spec.species_names, "swamp_mix": spec.swamp_mix},
         sort_keys=True).encode())
     for pbf in osm_paths(spec.theatre):
         path = Path(pbf)
@@ -899,8 +1045,9 @@ def _accumulate_canopy_tile(
     cov_acc: np.ndarray, h_acc: np.ndarray, c_acc: np.ndarray,
     tx: int, ty: int, coverage: np.ndarray, leaf_cells: np.ndarray,
     west: float, north: float, span_w: float, span_h: float,
+    swamp_cells: np.ndarray | None = None,
 ) -> None:
-    """Area-average a tile's 16 m coverage/leaf mask into a coarse canopy grid."""
+    """Area-average a tile's 16 m coverage/leaf/swamp mask into a coarse canopy grid."""
     h_px, w_px = cov_acc.shape
     mh, mw = coverage.shape
     cell_m = TILE_M / mw
@@ -918,7 +1065,12 @@ def _accumulate_canopy_tile(
     v0, v1 = int(vy_v.min()), int(vy_v.max()) + 1
     cov_sub = coverage[np.ix_(r_valid, c_valid)].astype(np.float32)
     leaf_sub = leaf_cells[np.ix_(r_valid, c_valid)] & 3
-    h_sub = CANOPY_LEAF_HEIGHT[leaf_sub] * cov_sub
+    leaf_h = CANOPY_LEAF_HEIGHT[leaf_sub]
+    if swamp_cells is not None:
+        swamp_sub = swamp_cells[np.ix_(r_valid, c_valid)] > 0
+        cov_sub = np.where(swamp_sub, cov_sub * SWAMP_CANOPY_DENSITY, cov_sub)
+        leaf_h = np.where(swamp_sub, SWAMP_CANOPY_HEIGHT, leaf_h)
+    h_sub = leaf_h * cov_sub
     c_sub = CANOPY_LEAF_CONIFER[leaf_sub] * cov_sub
     nv, nu = v1 - v0, u1 - u0
     vr = vy_v - v0
@@ -1005,10 +1157,13 @@ def merge_europe_streaming(regions: list[str], height: HeightGrid, output: Path,
                 seen.add(key)
                 rings = [np.asarray(ring, dtype=np.float64)
                          for ring in piece["rings"]]
+                is_swamp = bool(piece.get("swamp", False))
                 pieces.append(Piece(piece["osm_id"], piece["leaf"],
                                     tuple(piece["weights"]), rings,
-                                    height_for(tuple(piece["weights"]))))
-        pieces.sort(key=lambda piece: (piece.osm_id, piece.rings[0][0][0]))
+                                    height_for(tuple(piece["weights"]), is_swamp=is_swamp),
+                                    swamp=is_swamp))
+        pieces.sort(key=lambda piece: (piece.osm_id, 1 if piece.swamp else 0,
+                                       piece.rings[0][0][0]))
         name = f"t_{tx}_{ty}.bin.gz"
         if raw_single_blob is not None and len(pieces) == raw_single_count:
             blob = raw_single_blob
@@ -1025,16 +1180,19 @@ def merge_europe_streaming(regions: list[str], height: HeightGrid, output: Path,
         assert tile_data is not None
         cov = tile_data["coverage"]
         leaf = tile_data["leaf_cells"]
+        swamp_cells = tile_data.get("swamp_cells")
         if in_main:
             _accumulate_canopy_tile(
                 cov_main, h_main, c_main, tx, ty, cov, leaf,
                 -EUROPE_HALF_M, EUROPE_HALF_M,
-                2.0 * EUROPE_HALF_M, 2.0 * EUROPE_HALF_M)
+                2.0 * EUROPE_HALF_M, 2.0 * EUROPE_HALF_M,
+                swamp_cells=swamp_cells)
         if in_east:
             assert cov_east is not None and h_east is not None and c_east is not None
             _accumulate_canopy_tile(
                 cov_east, h_east, c_east, tx, ty, cov, leaf,
-                east_west, east_north, east_span_w, east_span_h)
+                east_west, east_north, east_span_w, east_span_h,
+                swamp_cells=swamp_cells)
 
     canopy_img = _finalize_canopy_image(
         cov_main, h_main, c_main, 2.0 * EUROPE_HALF_M, 2.0 * EUROPE_HALF_M)
@@ -1077,6 +1235,8 @@ def main(argv: list[str]) -> int:
                         help="limit --regions to these region ids (repeatable)")
     parser.add_argument("--out", type=Path, default=None,
                         help="override output directory (default game/assets/terrain/<theatre>/forests)")
+    parser.add_argument("--cache-dir", type=Path, default=None,
+                        help="override region cache directory (default ~/.cache/iron-skies/forests/regions)")
     parser.add_argument("--cache-only", action="store_true",
                         help="only build region caches under ~/.cache/iron-skies/forests/regions/")
     parser.add_argument("--merge-only", action="store_true",
@@ -1086,6 +1246,10 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--no-canopy", action="store_true")
     args = parser.parse_args(argv)
+
+    global REGION_CACHE
+    if args.cache_dir is not None:
+        REGION_CACHE = args.cache_dir.expanduser()
 
     config = load_config()
     height = HeightGrid()
