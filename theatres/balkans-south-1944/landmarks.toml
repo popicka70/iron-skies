@@ -94,3 +94,39 @@ height_m = 30.0
 replace_generic = false
 model = "rila-monastery"
 model_heading_deg = 215.3028 # +X along the long OSM wall edge; envelope heading.
+
+[[landmark]]
+id = "ohrid-st-john-kaneo"
+name = "Church of St John at Kaneo, Ohrid"
+kind = "church"
+source = "osm"
+# `way/233274330` (building=church, amenity=place_of_worship, wikidata Q164664).
+# The 13th-century Byzantine church on the cliff above Lake Ohrid: about 11.4 m
+# long, 7.7-8.5 m wide, a cross-in-square plan with a single octagonal dome, a
+# three-sided east apse and stepped red-tile roofs (Wikipedia;
+# northmacedonia-timeless.com). The OSM envelope is 11.36 x 8.45 m. Mid-1944:
+# standing and in parish use. Plain exterior, no insignia.
+osm = "way/233274330"
+height_m = 11.0
+replace_generic = false
+model = "ohrid-st-john-kaneo"
+model_heading_deg = 74.8289 # +X toward the east apse (opposite the OSM long edge).
+
+[[landmark]]
+id = "ohrid-samuel-fortress"
+name = "Samuel's Fortress, Ohrid"
+kind = "castle"
+source = "osm"
+# `way/34093752` (historic=castle, castle_type=fortress, wikidata Q1283801), the
+# citadel on the Ohrid hill. Oriented OSM envelope 169.90 x 129.63 m. The
+# preserved walls were recorded at 10-18 m with 18 defence towers and four
+# gates (Ohrid UNESCO volume; muzejohrid.mk). The 2000-2003 campaign restored
+# the walls and added entirely new battlements where none had survived
+# (muzejohrid.mk; Wikipedia), so the mid-1944 state is the pre-restoration ruin:
+# broken uneven wall heads, open tower stumps, two breaches, no reconstructed
+# crenellations. Plain ruin, no flags.
+osm = "way/34093752"
+height_m = 16.0
+replace_generic = false
+model = "ohrid-samuel-fortress"
+model_heading_deg = 353.8936 # +X along the OSM long wall edge; envelope heading.
