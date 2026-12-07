@@ -1,6 +1,6 @@
 # 0022 — Destructible buildings with online sync
 
-**Status:** accepted — owner decisions recorded 2026-12-07 (below); implementation not started
+**Status:** active — Phase 1 (`D1.1` + `D1.2`) implemented on `feature/0022-destruction-phase1` (owner decisions recorded 2026-12-07 below)
 **Updated:** 2026-12-07
 **Area:** world, flight-model, net, rendering, tools
 
@@ -58,8 +58,8 @@ Wire single-player (`Main.cs`), multiplayer (`MultiplayerMain.cs`), `--globe` EC
 
 | ID | Phase | Task (1 commit / lane) | Files Owned | Dependencies | Model Tier | Verification Gate |
 | --- | :---: | --- | --- | --- | :---: | --- |
-| **D1.1** | 1 | `StructureIdentity` canonical ID helper + `BuildingDamageFlags` 1-byte bitfield + `destruction.json` schema & loader | `src/IronSkies.FlightModel/World/StructureIdentity.cs`, `BuildingDamage.cs`, `game/assets/structures/destruction.json`, `tests/.../BuildingDamageTests.cs` | none | Small / Fast | `dotnet test` (ID invariants: OSM multipart collapse, tower `\|7`, procedural bit-63, JSON validation) |
-| **D1.2** | 1 | `WorldDestructionState`: sparse per-2km-cell state map, monotonic cell revisions, 64-entry delta ring, 1,024/cell cap + 16×16 razed-sector promotion, separate landmark map, deterministic fire burn-down | `src/IronSkies.FlightModel/World/WorldDestructionState.cs`, `tests/.../WorldDestructionStateTests.cs` | D1.1 | Medium | `dotnet test` (cap saturation, razed promotion, zero repair on saturation, fire timer determinism, state hash) |
+| **D1.1** | 1 | `StructureIdentity` canonical ID helper + `BuildingDamageFlags` 1-byte bitfield + `destruction.json` schema & loader *(done)* | `src/IronSkies.FlightModel/World/StructureIdentity.cs`, `BuildingDamage.cs`, `game/assets/structures/destruction.json`, `tests/.../BuildingDamageTests.cs`, `tests/python/test_structure_identity.py` | none | Small / Fast | `dotnet test` (ID invariants: OSM multipart collapse, tower `\|7`, procedural bit-63, JSON validation) |
+| **D1.2** | 1 | `WorldDestructionState`: sparse per-2km-cell state map, monotonic cell revisions, 64-entry delta ring, 1,024/cell cap + 16×16 razed-sector promotion, separate landmark map, deterministic fire burn-down *(done)* | `src/IronSkies.FlightModel/World/WorldDestructionState.cs`, `tests/.../WorldDestructionStateTests.cs` | D1.1 | Medium | `dotnet test` (cap saturation, razed promotion, zero repair on saturation, fire timer determinism, state hash) |
 | **D2.1** | 2 | Extend `ObstacleBox` (`BuildingId`, `EaveZ`, `Archetype`) & `ObstacleIndex` (`MaxTopZ`, radius/OBB query, `IBuildingDamageReader` height reduction for `Gutted`/`Rubble`); raise server LRU option | `src/IronSkies.FlightModel/World/StructureObstacles.cs`, `StructureObstacleField.cs`, `LandmarkObstacles.cs`, `tests/.../StructureObstaclesTests.cs` | D1.1 | Medium | `dotnet test` + `check_takeoffs.py` (null reader = bit-identical; ruined spire passes swept flight segment) |
 | **D2.2** | 2 | `StructureDamageResolver`: OBB shortest-distance blast falloff + direct bomb/rocket hits wired as optional hook in `StoreSystem` (zero-alloc in `Step`; no gun damage) | `src/IronSkies.FlightModel/Combat/StructureDamageResolver.cs`, `StoreSystem.cs`, `tests/.../StructureDamageResolverTests.cs` | D1.2, D2.1 | Medium | `dotnet test` + `--strike-test` (unchanged when resolver null; deterministic bomb/rocket transitions + GC alloc = 0) |
 | **D3.1** | 3 | `DestructionNetProtocol`: types `18..23` (`CellDelta`, `CellFull` chunked, `BlockSummary`, `Landmarks`, `Ack`, `Detonation`) with sorted delta-varint codec & MTU ≤ 1,100 B guard | `src/IronSkies.FlightModel/Net/DestructionNetProtocol.cs`, `tests/.../DestructionNetProtocolTests.cs` | D1.2 | Small / Fast | `dotnet test` (round-trip, chunk reassembly, MTU cap, legacy types `1..17` byte-identical, fuzz malformed packets) |
@@ -116,13 +116,16 @@ python3 tools/check_lod_continuity.py capture --out ~/.cache/iron-skies/destruct
 - **Risk — Godot 4 `MultiMesh` partial update performance:** Benchmark `MultiMesh.SetInstanceTransform` vs dirty-cell `Buffer` upload on a 12,000-instance London cell in D4.2 before committing to one mutation path.
 - **Risk — `StructureObstacleField` LRU size on 64-player servers:** Raise server LRU from 48 to 256+ cells in D2.1 and guard against high-altitude cell loads via `MaxTopZ`.
 - **Owner decisions (2026-12-07):** (1) **1,024** individually tracked buildings per 2 km cell, 125 m razed sub-sectors; (2) **bridges and dams later** (Phase 7); (3) **session-only** state in v1 — in memory, reset on mission/server restart, no SQLite journal; (4) **bombs and rockets only** damage buildings — no gun or cannon damage, so `WeaponSystem` and the gunner gate are untouched and strafing causes no destruction traffic.
+- **Phase 1 implementation notes (`D1.1` + `D1.2`):** (a) `destruction.json` uses a JSON array of entries with `JsonUnmappedMemberHandling.Disallow`, catching duplicate IDs and forbidding gun/cannon fields; entries for `bridge_arch`, `bridge_bascule`, and `dam` are included so all 13 `LANDMARK_KINDS` validate uniformly even though span/breach geometry waits for Phase 7. (b) Sub-threshold HP scratches (`> 90%` HP, `Intact` stage) accumulate server-side without bumping cell revision or delta ring, are evicted first before `Light`-only entries, and never trigger razed-sector promotion on an already ruin-saturated cell. (c) `WorldDestructionState` exposes `IBuildingDamageReader` and `Prewarm`/`Reset` pooling so Phase 2/3/4 consume it with 0 B/step allocations.
 
 ## Remaining work
 
-1. Start Phase 1 (`D1.1`, then `D1.2`) and `D4.1` in parallel; an ADR for Option A when Phase 3 starts.
+1. Next: Phase 2 (`D2.1`, then `D2.2`), Phase 3 (`D3.1` + ADR for Option A), and `D4.1` in parallel.
 2. Revisit the per-cell cap with real raid captures after Phase 6.
 
 ## Changelog
 
 - 2026-12-07 — `research/destructible-buildings` — Initial research report and draft spec created (no game code).
 - 2026-12-07 — main — owner decisions recorded (1,024/cell, bridges later, session-only, bombs and rockets only); promoted to spec 0022.
+- 2026-12-07 — `feature/0022-destruction-phase1` — D1.1: `StructureIdentity`, 1-byte `BuildingDamageFlags`, blast-only `destruction.json` + loader (29 archetypes/landmark kinds, unmapped fields disallowed), 12 C# + 2 Python tests; real-bundle ID verification passed with 0 collisions across 22 cells (53,256 records, 578 meshes) and 296 landmarks.
+- 2026-12-07 — `feature/0022-destruction-phase1` — D1.2: `WorldDestructionState` (sparse 2 km cells, monotonic revisions, 64-entry delta ring, 1,024/cell cap + 16×16 32 B `RazedSectorMask` promotion, 65,536 server-wide soft cap, uncapped landmark table, integer-tick fire burn-down, order-independent `StateHash`, `IBuildingDamageReader`, session-only `Reset` + `Prewarm`), 15 C# tests including 0 B allocation probe.
