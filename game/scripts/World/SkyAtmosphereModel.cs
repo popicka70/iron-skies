@@ -48,6 +48,46 @@ public static class SkyAtmosphereModel
 {
     public const float DefaultMiddayElevationDeg = 42.0f;
     public const float LowSunStartElevationDeg = 24.0f;
+    public const double EarthRadiusMeters = 6_371_000.0;
+    public const float SeaHazeStartFraction = 0.55f;
+    public const float SeaHazeEndFraction = 0.96f;
+
+    /// <summary>
+    /// Distance to the geometric curved-Earth tangent horizon for an observer at
+    /// <paramref name="heightMeters"/> above sea level (clamped to &gt;= 1 m).
+    /// </summary>
+    public static double HorizonTangentDistanceMeters(double heightMeters)
+    {
+        double h = Math.Max(heightMeters, 1.0);
+        return Math.Sqrt(h * (2.0 * EarthRadiusMeters + h));
+    }
+
+    /// <summary>
+    /// Smooth sea-horizon atmospheric haze blend factor in [0, 1] matching
+    /// <c>water_plane.gdshader</c> for both flat curved-sea and <c>--globe</c> modes.
+    /// Reaches 1.0 just inside the curved tangent or outer mesh edge so the sea melts
+    /// into the azimuthal sky horizon without a skirt band.
+    /// </summary>
+    public static float SeaHorizonHazeFactor(
+        double distanceMeters, double cameraHeightMeters, double outerMeshMeters)
+    {
+        double tangent = HorizonTangentDistanceMeters(cameraHeightMeters - 0.3);
+        double horizon = Math.Min(tangent, Math.Max(outerMeshMeters, 1.0));
+        double start = SeaHazeStartFraction * horizon;
+        double end = SeaHazeEndFraction * horizon;
+        if (distanceMeters <= start)
+        {
+            return 0.0f;
+        }
+
+        if (distanceMeters >= end)
+        {
+            return 1.0f;
+        }
+
+        double t = (distanceMeters - start) / Math.Max(end - start, 1e-6);
+        return (float)(t * t * (3.0 - 2.0 * t));
+    }
 
     // Exact baseline midday (42 deg) palette — preserved verbatim for elevation >= 24 deg.
     public static readonly Rgb MiddayLightColor = new(1.00f, 1.00f, 1.00f);

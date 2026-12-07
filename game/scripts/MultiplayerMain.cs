@@ -1049,7 +1049,12 @@ public sealed partial class MultiplayerMain : Node3D
                 _sun.GlobalTransform.Basis.Z.Normalized(),
                 SkyAtmosphereApplier.ToColor(atmosphere.SunDiscColor),
                 atmosphere.DirectionalLightEnergy,
-                skyTop, skyHorizon);
+                skyTop, skyHorizon,
+                SkyAtmosphereApplier.ToColor(atmosphere.SkySolarHorizonColor),
+                SkyAtmosphereApplier.ToColor(atmosphere.SkyAntiSolarHorizonColor),
+                SkyAtmosphereApplier.ToColor(atmosphere.FogLightColor),
+                atmosphere.LowSunFactor,
+                environment.FogSkyAffect);
         }
         _worldRoot.AddChild(_terrain);
         _osm = new OsmDetail { Globe = _renderOrigin.Globe };
