@@ -78,3 +78,14 @@ height_m = 21.5 # 305 AD Roman limestone perimeter walls (Golden Gate, Silver Ga
 replace_generic = false # Preserves Split's medieval old-town houses built inside Diocletian's Palace.
 model = "diocletians-palace-split"
 model_heading_deg = 189 # +X SSW toward the Riva waterfront sea wall (long edge bears 188.91 deg).
+
+[[landmark]]
+id = "dubrovnik-walls"
+name = "Dubrovnik City Walls, Minčeta Tower and Fort Lovrijenac"
+kind = "castle"
+source = "osm"
+osm = "way/172454061" # Minčeta Tower (35.184 x 34.943 m, H0 = 36.16 m on dinarides-1944); mesh traces the full ~1.94 km OSM relation/2294262 double landward + seaward curtain walls, Forts Bokar, Sv. Ivan, Revelin, Sv. Margarita, Kaše breakwater, and Fort Lovrijenac on its karst sea cliff.
+height_m = 27.0 # Minčeta Tower upper machicolated crown and bartizan above H0 (63 m MSL); curtain walls 12-18 m.
+replace_generic = false # Preserves Dubrovnik's terracotta-roofed old-town interior inside the walls.
+model = "dubrovnik-walls"
+model_heading_deg = 87 # +X E along Minčeta Tower OBB axis (long edge bears 87.22 deg).
