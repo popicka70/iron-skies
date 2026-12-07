@@ -1,0 +1,18 @@
+# R20a (spec 0010, baltics-1944). Geometry anchors are from the pinned Baltic
+# extracts (lithuania-261204.osm.pbf, latvia-261204.osm.pbf,
+# estonia-261204.osm.pbf). Region is globe-only (--globe); game height source
+# at all landmark sites is europe-30m-tiles-1944 (sampled via GeodeticTerrain
+# inset). See docs/art/landmark-references.md for period (mid-1944) state,
+# dimensional citations, and open-licence visual references.
+
+[[landmark]]
+id = "tallinn-toompea-castle"
+name = "Toompea Castle"
+kind = "castle"
+source = "osm"
+osm = "relation/3502552"
+height_m = 20.0 # Baroque Governor's Palace & Expressionist Riigikogu roofs (~20 m) over 14-16 m limestone escarpment walls; intact in mid-1944.
+keep_m = 45.6 # Tall Hermann (Pikk Hermann) cylindrical limestone tower (45.6 m structural, ~95 m MSL); Landskrone (28 m) and Pilsticker (32 m above cliff foot). Plain, no flags.
+model = "tallinn-toompea-castle"
+model_heading_deg = 329 # +X NNW along the long axis (long edge bears 329.07 deg; +Y WSW cliff escarpment, -Y ENE Lossi plats).
+ground_fit = "max_skirt" # 22.7 m cliff drop across footprint (51.83 m MSL at Lossi plats down to 29.12 m below west escarpment).
