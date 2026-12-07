@@ -170,12 +170,13 @@ continuous streaming.
       `.ico` in `game/assets/ui/icon/`, `config/icon` & `config/windows_native_icon` in `project.godot`,
       Windows export `.ico` in `export_presets.cfg`, ADR-0015 registered); paste `Icon=` into local Linux
       `.desktop` entries to close.*
-- [ ] **Redo `README.md` and every image on it** (owner, 2026-12-06): the page and its screenshots (M0 terrain,
-      launcher, cockpit, the old aircraft art-pass shots) are obsolete. Rewrite it for the current game
-      (Europe-wide theatre and globe, structures and landmarks, forests, water, multiplayer, cockpits) with
-      fresh captures from the current build. **Do not showcase exterior aircraft yet**: they are malformed;
-      at most the Spitfire, B-24 and Bf 109 G could appear, and even those read cartoonish, not photoreal —
-      use world/landscape/cockpit shots until the aircraft art pass below lands.
+- [x] **Redo `README.md` and every image on it** (owner, 2026-12-06): rewritten for the current
+      game (icon at top, Spitfire LF Mk IX showcase hero, nine fresh 1280×720 captures in
+      `docs/media/readme/` with regeneration index covering Paris landmarks, Rhine valley,
+      Siebengebirge forest, Pripyat swamp, WGS84 globe view, Alps, hero Spitfire cockpit,
+      formation patrol and golden-hour Normandy coast; current build/content instructions,
+      honest status, spec-driven workflow, and ADR-0015 / ODbL / Copernicus / GHSL credits;
+      obsolete `m0-*` and old exterior aircraft references removed).
 - [ ] **Photorealistic exterior aircraft** (owner, 2026-12-06): the exterior models are malformed (best today:
       Spitfire, B-24, Bf 109 G — still cartoonish). Re-audit every type against its blueprints (spec 0006/0011
       geometry gates), fix the shapes, then a texture-led photoreal pass (PBR materials, panel lines, rivets,
