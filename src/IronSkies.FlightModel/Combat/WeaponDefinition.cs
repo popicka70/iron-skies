@@ -63,6 +63,8 @@ public sealed class Projectile
     public Vec3 Velocity;
     public double Age;
     public double Damage;
+    public int SlotIndex;
+    public int RoundIndex;
     public bool Alive = true;
 }
 
@@ -109,12 +111,40 @@ public sealed class DamageTarget
         }
     }
 
+    public const int MaxRecordedHitPoints = 16;
+    private readonly Vec3[] _hitPointsBody = new Vec3[MaxRecordedHitPoints];
+    private int _hitPointCount;
+    private int _hitPointTotal;
+
+    /// <summary>Number of unique local-body hit points retained in the ring buffer (up to <see cref="MaxRecordedHitPoints"/>).</summary>
+    public int HitPointCount => _hitPointCount;
+
+    /// <summary>Total monotonic count of recorded local-body hit points (presentation only).</summary>
+    public int HitPointTotal => _hitPointTotal;
+
+    /// <summary>Recorded hit point in target body coordinates (+X forward, +Y right, +Z down).</summary>
+    public Vec3 HitPointBody(int index) =>
+        (uint)index < (uint)_hitPointCount ? _hitPointsBody[index] : Vec3.Zero;
+
+    /// <summary>Records one local-body impact point into the fixed ring buffer (allocation-free).</summary>
+    public void RecordHitPointBody(Vec3 localBody)
+    {
+        _hitPointsBody[_hitPointTotal % MaxRecordedHitPoints] = localBody;
+        _hitPointTotal++;
+        if (_hitPointCount < MaxRecordedHitPoints)
+        {
+            _hitPointCount++;
+        }
+    }
+
     public void Reset()
     {
         Health = MaxHealth;
         EngineDamage = 0.0;
         ControlDamage = 0.0;
         FuelDamage = 0.0;
+        _hitPointCount = 0;
+        _hitPointTotal = 0;
         for (int i = 0; i < EngineDamageByEngine.Length; i++)
         {
             EngineDamageByEngine[i] = 0.0;
