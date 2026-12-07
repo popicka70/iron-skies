@@ -50,3 +50,16 @@ osm = "relation/147095"
 height_m = 85.0 # 85 m Neo-Gothic Rathausturm (Glockenspiel tower) over 31 m slate courtyard roofs; intact in mid-1944 with minor Apr 1944 north-wing roof patch.
 model = "munich-neues-rathaus"
 model_heading_deg = 97 # +X ESE along the 100 m Marienplatz south facade (long edge bears 97.14 deg).
+
+[[landmark]]
+id = "vienna-stephansdom"
+name = "St. Stephen's Cathedral (Stephansdom), Vienna"
+kind = "cathedral"
+source = "osm"
+osm = "way/212496461"
+height_m = 60.0 # Colossal 60 m steep zigzag glazed-tile Gothic nave roof; completely intact in mid-1944 (burnt 11-12 April 1945).
+west_towers_m = 65.0 # Twin Romanesque Heidentuerme on the west facade (65 m).
+crossing_m = 136.7 # Iconic 136.7 m Gothic South Tower ('Steffl') opposite the unfinished 68.3 m copper-domed North Tower.
+crossing_spire = true
+model = "vienna-stephansdom"
+model_heading_deg = 110 # +X ESE toward the Albertine east choir (long edge bears 110.37 deg).
