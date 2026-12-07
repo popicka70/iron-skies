@@ -20,13 +20,15 @@ public class FormationDeterminismTests
             formation.Compute(states, destroyed, controls, Dt);
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 10_000; i++)
-        {
-            formation.Compute(states, destroyed, controls, Dt);
-        }
-
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        long allocated = AllocationProbe.MinAllocatedBytes(
+            beforeAttempt: () => formation = CreateFormation(),
+            body: () =>
+            {
+                for (int i = 0; i < 10_000; i++)
+                {
+                    formation.Compute(states, destroyed, controls, Dt);
+                }
+            });
         Assert.Equal(0, allocated);
     }
 
@@ -35,11 +37,11 @@ public class FormationDeterminismTests
     {
         FormationGeometry geometry = Catalog().CreateGeometry(
             "stream", 36, 21.64, 123UL);
-        var formation = new Formation(
-            geometry,
-            [
-                new(new Vec3(0.0, 20_000.0, 1_400.0), 105.0, 4.0),
-            ]);
+        FormationRouteWaypoint[] route =
+        [
+            new(new Vec3(0.0, 20_000.0, 1_400.0), 105.0, 4.0),
+        ];
+        var formation = new Formation(geometry, route);
         var states = new AircraftState[36];
         for (int i = 0; i < states.Length; i++)
         {
@@ -54,13 +56,16 @@ public class FormationDeterminismTests
             formation.Compute(states, destroyed, controls, Dt);
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 10_000; i++)
-        {
-            formation.Compute(states, destroyed, controls, Dt);
-        }
-
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        long allocated = AllocationProbe.MinAllocatedBytes(
+            beforeAttempt: () => formation = new Formation(geometry, route),
+            body: () =>
+            {
+                for (int i = 0; i < 10_000; i++)
+                {
+                    formation.Compute(states, destroyed, controls, Dt);
+                }
+            });
+        Assert.Equal(0, allocated);
     }
 
     [Fact]

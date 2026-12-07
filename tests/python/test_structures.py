@@ -3232,6 +3232,8 @@ class LandmarkSchemaTests(unittest.TestCase):
                    ("italy-central-south-1944", "castel-nuovo"),
                    ("poland-west-1944", "wawel-castle"),
                    ("poland-west-1944", "wawel-cathedral"),
+                   ("yugoslavia-nw-1944", "ljubljana-castle"),
+                   ("yugoslavia-nw-1944", "bled-castle"),
                    ("denmark-norway-1944", "kronborg-castle"),
                    ("denmark-norway-1944", "akershus-fortress"),
                    ("denmark-norway-1944", "bergen-hakonshallen"),
@@ -3239,7 +3241,8 @@ class LandmarkSchemaTests(unittest.TestCase):
                    ("denmark-norway-1944", "bergen-bryggen"),
                    ("baltics-1944", "tallinn-toompea-castle"),
                    ("baltics-1944", "vilnius-gediminas-tower"),
-                   ("baltics-1944", "narva-hermann-castle")}
+                   ("baltics-1944", "narva-hermann-castle"),
+                   ("balkans-south-1944", "gjirokaster-castle")}
         ring = ((0., 0.), (20., 0.), (20., 10.), (0., 10.))
         for path in sorted(lm.THEATRES.glob("*/landmarks.toml")):
             theatre = path.parent.name

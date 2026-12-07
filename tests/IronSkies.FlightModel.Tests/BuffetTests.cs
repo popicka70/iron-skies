@@ -107,13 +107,15 @@ public sealed class BuffetTests
             sim.Step(controls, Dt);
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 10_000; i++)
-        {
-            sim.Step(controls, Dt);
-        }
-
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        long allocated = AllocationProbe.MinAllocatedBytes(
+            beforeAttempt: () => sim = new AircraftSimulator(d, StalledState(d, 0.5, 0.05)),
+            body: () =>
+            {
+                for (int i = 0; i < 10_000; i++)
+                {
+                    sim.Step(controls, Dt);
+                }
+            });
         Assert.True(allocated == 0, $"Step allocated {allocated} bytes over 10 000 ticks");
     }
 

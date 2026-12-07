@@ -1,0 +1,158 @@
+# R28 balkans-south-1944 (spec 0010, globe only). Landmark geometry anchors are
+# from the pinned Geofabrik extracts (bulgaria/serbia/macedonia/albania/
+# montenegro/kosovo-261204.osm.pbf). Period state, dimensions and licences are
+# recorded in docs/art/landmark-references.md; the measured-asset table there
+# lists tris/bytes/fit for every model.
+#
+# OSM objects: © OpenStreetMap contributors (ODbL 1.0). Ids were found by name
+# and tag with pyosmium over the pinned extracts, not on the website. Heights
+# are metres above the landmark's ground. The region is authored for the globe
+# (`--globe`, `height_source = "geodetic"`, GLO-90). Bulgaria was an Axis ally
+# until 8-9 September 1944 and Sofia was bombed by the Allies from November 1943
+# to March 1944; Serbia is German-occupied (Belgrade is R17's, north of this
+# region's 43.5 N clip and not modelled here); North Macedonia and Albania are
+# occupied. These entries model the summer 1944 state with plain architectural
+# exteriors, no regime flags, banners or insignia.
+
+[[landmark]]
+id = "alexander-nevsky-sofia"
+name = "Alexander Nevsky Cathedral, Sofia"
+kind = "cathedral"
+source = "osm"
+# `way/155447771` (building=church, amenity=place_of_worship, wikidata Q43282),
+# Pomerantsev's Neo-Byzantine memorial cathedral, built 1904-1912, consecrated
+# 1924: 73.5 x 52.2 m, 3,170 m2, gold-plated main dome 45 m (46.3 m with the
+# cross), west bell tower 53 m (Wikipedia; sofia.bg; cathedral.bg). The oriented
+# OSM envelope is 75.97 x 58.90 m at a long-edge bearing of 81.51 deg. The
+# Anglo-American raids (worst on 10 January 1944, then 30 March) pierced the
+# copper roof and NW gallery and destroyed the mosaic tympana, but the cathedral
+# stood; the model keeps the gilded cathedral with weathered copper roofs and
+# the wartime-dulled stone (bg.wikipedia "Списък на бомбардирани сгради в
+# София"; BTA). The surrounding square, burnt out in 1944, stays generic.
+osm = "way/155447771"
+height_m = 53.0
+# The generic OSM church record is removed at runtime by the tight precinct
+# polygon in game/assets/landmarks/precincts.tres, so the cells stay untouched.
+replace_generic = false
+model = "alexander-nevsky-sofia"
+model_heading_deg = 81.5104 # +X toward the east apses; OSM envelope heading.
+
+[[landmark]]
+id = "st-nedelya-sofia"
+name = "St Nedelya Church, Sofia"
+kind = "cathedral"
+source = "osm"
+# `way/162789700` (building=cathedral, amenity=place_of_worship, wikidata
+# Q520753). Byzantine Revival cathedral rebuilt 1927-1933 by Vasilyov and Tsolov
+# after the 16 April 1925 bomb: 30 m naos length, 15.5 m naos width, 31 m to the
+# dome apex (Wikipedia; sofia.bg; Structurae). The OSM way encloses the whole
+# church with its ambulatory and east apse, an oriented envelope of 48.16 x
+# 27.42 m at a long-edge bearing of 77.77 deg. The January-April 1944 raids
+# broke the roof and outer vestibule roof; the rebuilt church stood (bg.wikipedia
+# bombing list). Plain exterior, no insignia.
+osm = "way/162789700"
+height_m = 31.0
+replace_generic = false
+model = "st-nedelya-sofia"
+model_heading_deg = 77.7673 # +X toward the east apse; OSM envelope heading.
+
+[[landmark]]
+id = "sofia-royal-palace"
+name = "Former Royal Palace, Sofia"
+kind = "castle"
+source = "osm"
+# `way/157740218` (building=yes, historic=castle, castle_type=palace, wikidata
+# Q6057793), the Prince's/Tsar's Palace: Rumpelmayer's 1880-1882 rebuilding of
+# the konak plus Grunanger's 1894-1896 north-east wing; 5,742.3 m2, 80 rooms,
+# Second Empire with mansard roofs (National Gallery; Wikipedia "Royal Palace
+# (Sofia)"). Oriented OSM envelope 107.60 x 52.65 m at a long-edge bearing of
+# 109.44 deg, with the courtyard notch between the ranges. In mid-1944 it was
+# still the royal residence; after 9 September 1944 it became the Council of
+# Ministers. Plain architectural exterior, no royal monograms, flags or regime
+# insignia.
+osm = "way/157740218"
+height_m = 25.0
+replace_generic = false
+model = "sofia-royal-palace"
+model_heading_deg = 109.44 # +X along the long south range; OSM envelope heading.
+
+[[landmark]]
+id = "rila-monastery"
+name = "Rila Monastery"
+kind = "abbey"
+source = "osm"
+# `way/432365600` (amenity=monastery, historic=yes, wikidata Q207945), the walled
+# complex in the Rila mountains at ~1,147 m: an irregular pentagon of 22-24 m
+# stone walls enclosing 8,800 m2 with a 3,200 m2 courtyard, the four-storey
+# residential ranges, the five-domed Church of the Nativity (Pavel Ioanov,
+# 1834-1837) and the 23 m Hrelyo tower (1334-35) with its 1844 belfry (UNESCO;
+# bulgariamonasteries.com; visitbulgaria.com). Oriented OSM envelope 167.53 x
+# 131.42 m at a long-edge bearing of 215.30 deg. The monastery stood intact and
+# active through 1944. The mapped ring includes the hillside behind the close
+# (GLO-90 samples 1,147-1,214 m across it), so the rigid model keeps 50 m wall
+# footings: the valley-side walls stand on the floor and the uphill walls meet
+# the slope, with no floating and no above-grade apron. Plain monastic exterior,
+# no regime insignia.
+osm = "way/432365600"
+height_m = 30.0
+replace_generic = false
+model = "rila-monastery"
+model_heading_deg = 215.3028 # +X along the long OSM wall edge; envelope heading.
+
+[[landmark]]
+id = "ohrid-st-john-kaneo"
+name = "Church of St John at Kaneo, Ohrid"
+kind = "church"
+source = "osm"
+# `way/233274330` (building=church, amenity=place_of_worship, wikidata Q164664).
+# The 13th-century Byzantine church on the cliff above Lake Ohrid: about 11.4 m
+# long, 7.7-8.5 m wide, a cross-in-square plan with a single octagonal dome, a
+# three-sided east apse and stepped red-tile roofs (Wikipedia;
+# northmacedonia-timeless.com). The OSM envelope is 11.36 x 8.45 m. Mid-1944:
+# standing and in parish use. Plain exterior, no insignia.
+osm = "way/233274330"
+height_m = 11.0
+replace_generic = false
+model = "ohrid-st-john-kaneo"
+model_heading_deg = 74.8289 # +X toward the east apse (opposite the OSM long edge).
+
+[[landmark]]
+id = "ohrid-samuel-fortress"
+name = "Samuel's Fortress, Ohrid"
+kind = "castle"
+source = "osm"
+# `way/34093752` (historic=castle, castle_type=fortress, wikidata Q1283801), the
+# citadel on the Ohrid hill. Oriented OSM envelope 169.90 x 129.63 m. The
+# preserved walls were recorded at 10-18 m with 18 defence towers and four
+# gates (Ohrid UNESCO volume; muzejohrid.mk). The 2000-2003 campaign restored
+# the walls and added entirely new battlements where none had survived
+# (muzejohrid.mk; Wikipedia), so the mid-1944 state is the pre-restoration ruin:
+# broken uneven wall heads, open tower stumps, two breaches, no reconstructed
+# crenellations. Plain ruin, no flags.
+osm = "way/34093752"
+height_m = 16.0
+replace_generic = false
+model = "ohrid-samuel-fortress"
+model_heading_deg = 353.8936 # +X along the OSM long wall edge; envelope heading.
+
+[[landmark]]
+id = "gjirokaster-castle"
+name = "Gjirokaster Castle"
+kind = "castle"
+source = "osm"
+# `way/468404999` (historic=castle, wikidata Q636638), Ali Pasha's castle on the
+# long ridge: about 500 m long and 75 m wide, walls up to 15-20 m with five large
+# towers/bastions, the 1811-12 clock tower on the eastern prow, and King Zog's
+# 1932 prison in the northern wing (used by the Italian and German occupiers in
+# 1944) (Wikipedia "Gjirokaster Fortress"; iett.al; Komata 1988;
+# castlesofalbania.com). Oriented OSM envelope 527.15 x 86.15 m. The 1971
+# National Arms Museum and the 1983 festival stage inside the walls are not
+# modelled. The GLO-90 ridge drops 305-357 m across the ring, so the model opts
+# into `max_skirt` to seat the wall line without floating. Plain exterior, no
+# flags.
+osm = "way/468404999"
+height_m = 23.0
+replace_generic = false
+ground_fit = "max_skirt"
+model = "gjirokaster-castle"
+model_heading_deg = 27.933 # +X along the ridge; OSM envelope heading.
