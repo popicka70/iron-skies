@@ -161,12 +161,12 @@ def _chimney(m, cx, cy, z0, height, r_base, r_top, mats, lod):
 def build(m, lod):
     # Calibrated dark wartime German aircraft-factory palette (non-glaring from 3-6 km)
     mats = {
-        "wall": material("MesserschmittConcrete", (0.24, 0.23, 0.21), 0.92),
-        "brick": material("MesserschmittBrick", (0.24, 0.12, 0.09), 0.92),
-        "brick_dark": material("MesserschmittDarkBrick", (0.16, 0.09, 0.07), 0.94),
-        "roof": material("MesserschmittCamoRoof", (0.14, 0.15, 0.13), 0.90),
-        "roof_alt": material("MesserschmittTarRoof", (0.12, 0.12, 0.13), 0.90),
-        "glass": material("MesserschmittSkylight", (0.14, 0.18, 0.20), 0.45, metallic=0.25),
+        "wall": material("MesserschmittConcrete", (0.18, 0.17, 0.16), 0.92),
+        "brick": material("MesserschmittBrick", (0.22, 0.075, 0.03), 0.92),
+        "brick_dark": material("MesserschmittDarkBrick", (0.14, 0.055, 0.025), 0.94),
+        "roof": material("MesserschmittCamoRoof", (0.09, 0.10, 0.09), 0.90),
+        "roof_alt": material("MesserschmittTarRoof", (0.075, 0.075, 0.082), 0.90),
+        "glass": material("MesserschmittSkylight", (0.09, 0.12, 0.14), 0.45, metallic=0.25),
         "door": material("MesserschmittHangarDoor", (0.08, 0.09, 0.09), 0.85),
         "soot": material("MesserschmittBombChar", (0.06, 0.06, 0.06), 0.96),
         "rubble": material("MesserschmittRubble", (0.18, 0.16, 0.14), 0.96),
@@ -186,8 +186,8 @@ def build(m, lod):
     _sawtooth_shop(m, -145.0, 15.0, 32.0, 104.0, -4.5, 10.5, 5.0, 8, mats, lod, bombed_bay=4)
     # Middle central assembly & press hall (140 x 58 m, dH = +1.0 m)
     _hangar_bowstring_x(m, -140.0, 0.0, -38.0, 20.0, 1.0, 11.8, 5.4, mats, lod, bombed=False)
-    # South central tooling & sub-assembly shop (130 x 52 m, seated on the local +7.0 m DSM rise!)
-    _sawtooth_shop(m, -130.0, 0.0, -122.0, -70.0, 7.0, 10.2, 4.6, 6, mats, lod, bombed_bay=2)
+    # South central tooling & sub-assembly shop (130 x 48 m, seated at z0=+12.6 m to clear the local +12.7 m GLO-30 rise!)
+    _sawtooth_shop(m, -130.0, 0.0, -114.0, -66.0, 12.6, 10.2, 4.6, 6, mats, lod, bombed_bay=2)
 
     # --- 3. East Main Assembly, Boiler House & Twin Smokestacks (local dH = -6.0 to -2.0 m) ---
     # Giant East Final-Assembly Hangar (175 x 64 m, dH = -6.0 m) — primary target hall in ref_2.jpg

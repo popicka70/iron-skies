@@ -129,12 +129,12 @@ def build(m, lod):
     # contrasting against darker grey-brown weathered Alpine stone on lower bastions & Zeughaus,
     # and dark grey-charcoal Alpine shingle/slate roofs!
     mats = {
-        "whitewash": material("HohensalzburgLimewash", (0.48, 0.46, 0.42), 0.91),
-        "white_shadow": material("HohensalzburgPlasterDark", (0.38, 0.37, 0.33), 0.93),
-        "bastion": material("HohensalzburgGreyStone", (0.25, 0.24, 0.21), 0.94),
-        "bastion_dark": material("HohensalzburgCliffWall", (0.19, 0.18, 0.16), 0.96),
-        "slate": material("HohensalzburgShingleRoof", (0.16, 0.16, 0.18), 0.86),
-        "tile": material("HohensalzburgAccentTile", (0.31, 0.14, 0.10), 0.86),
+        "whitewash": material("HohensalzburgLimewash", (0.39, 0.37, 0.34), 0.91),
+        "white_shadow": material("HohensalzburgPlasterDark", (0.31, 0.30, 0.27), 0.93),
+        "bastion": material("HohensalzburgGreyStone", (0.21, 0.20, 0.18), 0.94),
+        "bastion_dark": material("HohensalzburgCliffWall", (0.16, 0.15, 0.14), 0.96),
+        "slate": material("HohensalzburgShingleRoof", (0.075, 0.075, 0.085), 0.86),
+        "tile": material("HohensalzburgAccentTile", (0.30, 0.08, 0.025), 0.86),
         "copper": material("HohensalzburgCopperCupola", (0.12, 0.29, 0.22), 0.50, metallic=0.38),
         "court": material("HohensalzburgCobble", (0.23, 0.22, 0.19), 0.95),
         "void": material("HohensalzburgWindow", (0.04, 0.04, 0.05), 0.85),
@@ -147,14 +147,14 @@ def build(m, lod):
     void = mats["void"]
 
     # --- 1. Stepped Festungsberg Bastion Terraces tracing way/58379993 ---
-    # A. West Outer Bastion (Kuenburgbastei / Katze, x = -126..-64, terrace z = -22.0 m)
+    # A. West Outer Bastion (Kuenburgbastei / Katze, x = -126..-64, terrace z = -4.5 m to clear Festungsberg summit ridge!)
     west_bastion = [
         (-127.0, 58.0), (-125.0, 28.0), (-121.0, -9.0), (-123.5, -18.5),
         (-109.0, -26.5), (-88.0, -37.0), (-90.5, -49.0), (-78.0, -59.5),
         (-62.0, -50.0), (-62.0, 56.0), (-92.0, 55.5),
     ]
-    _poly_terrace(m, west_bastion, -22.0, s_dark, mats["court"])
-    _curtain_ring(m, west_bastion + [west_bastion[0]], -17.5, 2.8, stone)
+    _poly_terrace(m, west_bastion, -4.5, s_dark, mats["court"])
+    _curtain_ring(m, west_bastion + [west_bastion[0]], 1.0, 2.8, stone)
 
     # B. Central Summit Plateau (Hoher Stock & Inner Ward, x = -68..+24, terrace z = -4.0 m)
     summit_plateau = [
@@ -243,9 +243,9 @@ def build(m, lod):
     section(m, 72.0, 2.0, [(-46.0, 12.5), (-4.0, 12.0)], stone, n_c)
     section(m, 72.0, 2.0, [(-4.2, 12.4), (3.5, 0.5)], slate, n_c)
 
-    # West Bastion Guardhouse & Battery Range (x = -112..-78, y = -8..+32, on -22 m terrace)
-    _box(m, -112.0, -82.0, -6.0, 14.0, -32.0, -12.0, stone)
-    _gable_x(m, -112.4, -81.6, -6.4, 14.4, -12.0, -6.5, slate, stone, hip=2.0)
+    # West Bastion Guardhouse & Battery Range (x = -112..-78, y = -8..+32, on -4.5 m terrace)
+    _box(m, -112.0, -82.0, -6.0, 14.0, -14.0, 5.5, stone)
+    _gable_x(m, -112.4, -81.6, -6.4, 14.4, 5.5, 11.0, slate, stone, hip=2.0)
 
     # Far-East Lower Gatehouse & Approach Bastion Casemates (x = +88..+122, on -40 m terrace)
     _box(m, 88.0, 118.0, -18.0, 4.0, -52.0, -31.5, stone)

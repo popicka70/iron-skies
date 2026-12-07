@@ -206,10 +206,10 @@ def _build_tower(m, cx, cy, apex_m, mats, lod):
 def build(m, lod):
     # Calibrated deep weathered Bavarian red-brown Gothic brick (never pink at noon)
     mats = {
-        "brick": material("FrauenkircheBrick", (0.24, 0.10, 0.065), 0.91),
-        "brick_dark": material("FrauenkircheBrickDark", (0.16, 0.068, 0.045), 0.94),
-        "trim": material("FrauenkircheStoneTrim", (0.38, 0.34, 0.28), 0.89),
-        "tile": material("FrauenkircheRoofTile", (0.26, 0.09, 0.055), 0.87),
+        "brick": material("FrauenkircheBrick", (0.24, 0.075, 0.028), 0.91),
+        "brick_dark": material("FrauenkircheBrickDark", (0.16, 0.05, 0.02), 0.94),
+        "trim": material("FrauenkircheStoneTrim", (0.36, 0.32, 0.26), 0.89),
+        "tile": material("FrauenkircheRoofTile", (0.30, 0.075, 0.022), 0.87),
         "patch": material("FrauenkirchePatch1944", (0.11, 0.095, 0.08), 0.94),
         "copper": material("FrauenkircheCopperDome", (0.10, 0.27, 0.20), 0.50, metallic=0.38),
         "copper_rib": material("FrauenkircheCopperRib", (0.07, 0.19, 0.14), 0.56, metallic=0.35),

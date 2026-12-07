@@ -214,7 +214,7 @@ def build(m, lod):
         "stone": material("LorenzSandstone", (0.27, 0.21, 0.15), 0.90),
         "stone_dark": material("LorenzDarkStone", (0.19, 0.14, 0.10), 0.93),
         "trim": material("LorenzTrimStone", (0.33, 0.26, 0.19), 0.88),
-        "tile": material("LorenzClayTile", (0.30, 0.11, 0.07), 0.86),
+        "tile": material("LorenzClayTile", (0.34, 0.085, 0.024), 0.86),
         "patch": material("LorenzTarPatch1944", (0.11, 0.10, 0.09), 0.94),
         "patch_wood": material("LorenzPatchTimber", (0.18, 0.13, 0.09), 0.92),
         "spire_south": material("LorenzCopperSouth", (0.14, 0.34, 0.25), 0.54, metallic=0.32),

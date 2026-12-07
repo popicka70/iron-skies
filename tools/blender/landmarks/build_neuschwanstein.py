@@ -198,11 +198,11 @@ def _dormer(m, cx, cy, z_eave, w, d, h, wall_mat, roof_mat, *, ang=0.0):
 def build(m, lod):
     # Calibrated Bavarian alpine limestone palette (noon-safe off-white, never glaring!)
     mats = {
-        "stone": material("NeuschwansteinLimestone", (0.58, 0.56, 0.51), 0.88),
-        "stone_warm": material("NeuschwansteinSandstone", (0.48, 0.44, 0.37), 0.90),
-        "crag": material("NeuschwansteinCliffWall", (0.28, 0.27, 0.24), 0.96),
-        "crag_dark": material("NeuschwansteinCliffShadow", (0.20, 0.20, 0.18), 0.96),
-        "brick": material("NeuschwansteinTorbauBrick", (0.37, 0.13, 0.09), 0.88),
+        "stone": material("NeuschwansteinLimestone", (0.46, 0.44, 0.40), 0.88),
+        "stone_warm": material("NeuschwansteinSandstone", (0.38, 0.35, 0.29), 0.90),
+        "crag": material("NeuschwansteinCliffWall", (0.24, 0.23, 0.21), 0.96),
+        "crag_dark": material("NeuschwansteinCliffShadow", (0.17, 0.17, 0.15), 0.96),
+        "brick": material("NeuschwansteinTorbauBrick", (0.30, 0.08, 0.028), 0.88),
         "slate": material("NeuschwansteinBlueSlate", (0.09, 0.11, 0.14), 0.78),
         "spire": material("NeuschwansteinSpireCopper", (0.13, 0.20, 0.18), 0.72),
         "win": material("NeuschwansteinWindow", (0.06, 0.07, 0.09), 0.55),

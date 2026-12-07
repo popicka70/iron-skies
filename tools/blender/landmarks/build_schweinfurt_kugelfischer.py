@@ -90,12 +90,12 @@ def build(m, lod):
     # Calibrated dark industrial palette (soot-stained Bavarian red brick, weathered
     # industrial concrete, dark tar-felt sawtooth roofs, dusty skylights, charred bomb scars)
     mats = {
-        "brick": material("SchweinfurtFactoryBrick", (0.24, 0.11, 0.08), 0.92),
-        "brick_dark": material("SchweinfurtSootBrick", (0.15, 0.08, 0.06), 0.95),
-        "concrete": material("SchweinfurtConcrete", (0.21, 0.20, 0.18), 0.93),
-        "roof": material("SchweinfurtTarRoof", (0.13, 0.13, 0.14), 0.90),
-        "roof_patch": material("SchweinfurtPatchRoof", (0.19, 0.16, 0.13), 0.92),
-        "glass": material("SchweinfurtSkylight", (0.14, 0.18, 0.21), 0.45, metallic=0.25),
+        "brick": material("SchweinfurtFactoryBrick", (0.22, 0.075, 0.028), 0.92),
+        "brick_dark": material("SchweinfurtSootBrick", (0.14, 0.05, 0.022), 0.95),
+        "concrete": material("SchweinfurtConcrete", (0.18, 0.17, 0.16), 0.93),
+        "roof": material("SchweinfurtTarRoof", (0.085, 0.085, 0.092), 0.90),
+        "roof_patch": material("SchweinfurtPatchRoof", (0.16, 0.13, 0.10), 0.92),
+        "glass": material("SchweinfurtSkylight", (0.09, 0.12, 0.14), 0.45, metallic=0.25),
         "soot": material("SchweinfurtCharSoot", (0.06, 0.06, 0.06), 0.96),
         "rubble": material("SchweinfurtRubble", (0.17, 0.15, 0.13), 0.96),
         "steel": material("SchweinfurtSteelTruss", (0.11, 0.11, 0.12), 0.65, metallic=0.60),
@@ -118,6 +118,13 @@ def build(m, lod):
                     (bx - 4.8, yw + 0.09 * ny, 4.5), (bx + 4.8, yw + 0.09 * ny, 4.5),
                     (bx + 4.8, yw + 0.09 * ny, 10.0), (bx - 4.8, yw + 0.09 * ny, 10.0),
                 ], [(0, 1, 2, 3) if ny < 0 else (1, 0, 3, 2)], glass)
+        # End-wall industrial clerestory window strips on SW (-124.2) & NE (+124.4) facades
+        for xw, nx in ((-124.2, -1), (124.4, 1)):
+            for by in (-18.0, -4.0, 10.0, 24.0):
+                m.add([
+                    (xw + 0.09 * nx, by - 5.2, 4.2), (xw + 0.09 * nx, by + 5.2, 4.2),
+                    (xw + 0.09 * nx, by + 5.2, 10.0), (xw + 0.09 * nx, by - 5.2, 10.0),
+                ], [(0, 1, 2, 3) if nx > 0 else (1, 0, 3, 2)], glass)
 
     # 12 Sawtooth (Sheddach) Production Bays spanning the 249 m main hall!
     # Bays 3 and 8 are heavily bomb-damaged (1943/44 raids): collapsed roof exposing scorched interior,
