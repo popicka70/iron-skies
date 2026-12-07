@@ -1,0 +1,192 @@
+# R14 provence-1944 landmarks (spec 0010). Geometry anchors are from the pinned
+# PACA and Languedoc-Roussillon extracts (provence-alpes-cote-d-azur-261203 and
+# languedoc-roussillon-261203). Period state, dimensions and licences are
+# recorded in docs/art/landmark-references.md; the measured-asset table there
+# lists tris/bytes/fit for every model.
+#
+# OSM objects: © OpenStreetMap contributors (ODbL 1.0). Ids were found by name
+# and tag with pyosmium over the pinned extracts, not on the website. Heights
+# are metres above the landmark's ground. "Mid-1944" here means June-early
+# August 1944, before the 17 July Arles raid and the 22-25 August battle and
+# German demolitions in Marseille; every monument is modelled standing unless
+# the entry says otherwise. The models and precinct polygons are protected
+# project assets (ADR-0015).
+
+[[landmark]]
+id = "notre-dame-de-la-garde"
+name = "Basilica of Notre-Dame de la Garde, Marseille"
+kind = "church"
+source = "osm"
+# `way/69137913` (amenity=place_of_worship, building=church, height=13 m,
+# Q975925), a 52.20 x 17.53 m oriented envelope at 305.3932 deg, plus the
+# 8.9 x 9.1 m entrance/porch bay of the same OSM ring at the NW end. The
+# basilica stands on the 149 m limestone hill, raised 13 m by the walls and
+# substructures of Francois I's fort (terrace 162 m MSL). The square bell
+# tower is 41 m above the terrace, the cylindrical campanile 12.5 m and the
+# gilded copper Virgin 11.2 m (fr.wikipedia "Basilique Notre-Dame-de-la-Garde";
+# en.wikipedia "Notre-Dame de la Garde"). The game's 30 m tile set samples
+# 147.4 m at the centre and 143.2-148.1 m over the footprint, so the model
+# carries a 14.5 m fort/terrace substructure and reaches 79.2 m above the
+# sampled ground = 226.6 m MSL (the real summit is 226.7 m). June 1944: the
+# basilica stood; the Liberation bullet damage and the 2001-08 restoration are
+# later. The generic record is removed by the precinct polygon, so
+# replace_generic stays false and the cells are untouched.
+osm = "way/69137913"
+height_m = 79.2
+replace_generic = false
+model = "notre-dame-de-la-garde"
+model_heading_deg = 305.3932 # +X along the nave towards the NW entrance tower.
+
+[[landmark]]
+id = "pont-transbordeur"
+name = "Pont Transbordeur, Vieux-Port de Marseille"
+kind = "bridge_bascule"
+source = "manual"
+# Demolished by the Germans on 22 August 1944 and absent from modern OSM, so
+# this is a manual rectangle (the Grodno/Brest pattern): 251 x 9 m, heading
+# 180 deg (the 239 m deck between the pylon centres plus the two 6 m pylon
+# half-bases; the 12 m-wide pylon bases overhang the deck ring, which the
+# check explains). The north pylon is at the brief's point (43.2950, 5.3627) on the
+# Quai du Port; the south pylon is on the Quai de Rive Neuve; the centre
+# 43.293850, 5.362543 is the midpoint of the harbour mouth. The 1905 Ferdinand
+# Arnodin bridge had two 86.60 m steel pylons (240 t each), a 239 m deck 52 m
+# above the sea and a 120 m2 / 20 t nacelle (fr.wikipedia "Pont transbordeur de
+# Marseille"; en.wikipedia). June-early August 1944: standing intact before the
+# 22 August demolition. The pinned 30 m tile set samples 6-10 m on the quays and
+# 0.8-3 m in the basin; the model is seated on the north quay (grade point), so
+# the deck is at 52 m MSL and the pylon tops at 92.6 m MSL. There is no generic
+# bridge to suppress.
+lat = 43.293850
+lon = 5.362543
+heading_deg = 180.0
+length_m = 251.0
+width_m = 9.0
+height_m = 86.8
+replace_generic = false
+model = "pont-transbordeur"
+model_heading_deg = 180.0 # +X south (north pylon -> south pylon).
+
+[[landmark]]
+id = "palais-des-papes"
+name = "Palais des Papes, Avignon"
+kind = "castle"
+source = "osm"
+# `relation/1253164` (historic=castle, castle_type=palace, Q143463), a
+# 176.69 x 112.11 m oriented envelope at 196.8492 deg. The 14th-century Gothic
+# fortress-palace: the Palais Vieux of Benoit XII and the Palais Neuf of
+# Clement VI around the Cour d'honneur, twelve towers, the Grand Tinel
+# (48 x 10.25 m), the Grande Audience (52 x 16.8 x 11 m) and the 1,800 m2
+# cloister (fr.wikipedia "Palais des papes d'Avignon"). The tallest tower was
+# 60 m originally and is 52.30 m today; the wings are 28-32 m. June 1944: the
+# palace stood (Avignon was bombed from 27 May to 15 August 1944, but the
+# palace itself is not recorded as hit; it had been a barracks/prison since the
+# Revolution). The 30 m tile set samples 29.5-48.9 m over the footprint; the
+# Grade point is the west portal (Place du Palais), so the east wings are cut
+# into the Rocher des Doms. The outer ring is filled for the plan check by a
+# slab 30 m below grade (Carcassonne precedent), never visible.
+osm = "relation/1253164"
+height_m = 52.3
+replace_generic = false
+model = "palais-des-papes"
+model_heading_deg = 196.8492 # +X SSW along the palace; +Y WNW (west front).
+
+[[landmark]]
+id = "pont-saint-benezet"
+name = "Pont Saint-Benezet (Pont d'Avignon)"
+kind = "bridge_bascule"
+source = "osm"
+# `way/1480626122` (historic=bridge, man_made=bridge, ruins=bridge, Q284444),
+# a 165.79 x 20.25 m oriented envelope at 139.1059 deg. The medieval stone
+# bridge rebuilt from 1234 had 22 arches, was about 900 m long and 4.9 m wide
+# including the parapets; only four arches and the Avignon gatehouse survive,
+# with the Chapel of Saint Nicholas on the second pier and the largest span
+# 35.8 m (en.wikipedia "Pont Saint-Benezet"). By 1944 it was already this
+# four-arch ruin; the 1944 bombing damaged the nearby 19th-century Nouveau Pont,
+# not this bridge. The model is the four arches, five supports, the deck and the
+# chapel; the deck is 15 m above the sampled water (12.1 m MSL), meeting the
+# Avignon bank at 27.1 m MSL, and the chapel roof is 27 m above the water. The
+# closed bridge area suppresses any generic bridge way inside it; the authored
+# model replaces the recipe.
+osm = "way/1480626122"
+height_m = 27.0
+replace_generic = false
+model = "pont-saint-benezet"
+model_heading_deg = 139.1059 # +X towards the Avignon bank; +Y upstream.
+
+[[landmark]]
+id = "arenes-de-nimes"
+name = "Arenes de Nimes"
+kind = "castle"
+source = "osm"
+# `way/157160090` (historic=amphitheatre, leisure=stadium, Q179656), a
+# 134.66 x 103.94 m oriented envelope at 235.9809 deg (the real ellipse is
+# 133 x 101 m). The Roman amphitheatre of Nemausus, built c. 70 AD: two arcaded
+# storeys, about 60 arches per level, 21 m high, seating 24,000. Cleared and
+# restored in the 19th century; a bullring in 1944; intact. The 30 m tile set
+# samples 45.6-51.1 m over the footprint (46.3 m at the centre); the arena floor
+# is 3.5 m below the model base.
+osm = "way/157160090"
+height_m = 21.8
+replace_generic = false
+model = "arenes-de-nimes"
+model_heading_deg = 235.9809 # +X along the ellipse long axis.
+
+[[landmark]]
+id = "pont-du-gard"
+name = "Pont du Gard"
+kind = "bridge_bascule"
+source = "osm"
+# `way/143771287` (bridge=aqueduct, building=bridge, height=48,
+# historic=bridge, Q189764), a 265.59 x 7.32 m oriented envelope at 306.5538
+# deg. The Roman aqueduct bridge over the Gardon: 48.8 m high, 275 m long on the
+# upper tier (35 arches), 242 m on the middle (11 arches), 142 m on the lower
+# (6 arches); 9 m wide at the bottom to 3 m at the top; the water conduit is
+# 1.8 m high and 1.2 m wide (en.wikipedia "Pont du Gard"). It was intact in
+# 1944. The 30 m tile set samples 20.7 m at the river centre, 33-38 m at
+# +/-66 m and 54-67 m at +/-132 m; the model is seated on the river (grade
+# point), so the top tier is at 69.5 m MSL, 2.5 m above the sampled north rim,
+# and the tier ends run into the canyon walls. The closed bridge area
+# suppresses generic bridge ways; the authored model replaces the recipe.
+osm = "way/143771287"
+height_m = 48.8
+replace_generic = false
+model = "pont-du-gard"
+model_heading_deg = 306.5538 # +X along the aqueduct axis.
+
+[[landmark]]
+id = "arenes-arles"
+name = "Arenes d'Arles (amphitheatre)"
+kind = "castle"
+source = "osm"
+# `relation/3371341` (building=yes, historic=archaeological_site, Q181189), a
+# 138.15 x 109.86 m oriented envelope at 349.6560 deg (the real ellipse is
+# 136 x 107 m). The Roman amphitheatre of Arelate, built c. 90 AD: two arcaded
+# storeys, about 120 arches (60 per level), 21 m high, seating 20,000; restored
+# in the 19th century and a bullring in 1944. State: June-early July 1944,
+# before the 17 July 1944 air raid that damaged the galleries (the 1944
+# clearance and 1945 restoration are recorded by the Arles heritage service).
+# The 30 m tile set samples 18.3-28.0 m over the footprint (18.5 m at centre);
+# the arena floor is 3.5 m below the model base.
+osm = "relation/3371341"
+height_m = 22.7
+replace_generic = false
+model = "arenes-arles"
+model_heading_deg = 349.6560 # +X along the ellipse long axis.
+
+[[landmark]]
+id = "theatre-antique-arles"
+name = "Theatre antique d'Arles"
+kind = "castle"
+source = "osm"
+# `way/155036483` (amenity=theatre, building=yes, historic=archaeological_site,
+# ruins=yes, Q972128), a 105.32 x 56.71 m oriented envelope at 182.8580 deg.
+# The Roman theatre of Arelate: a cavea about 100 m across and a stage wall;
+# only the lower seating, the orchestra and two columns of the stage wall
+# survive. It was already this ruin in 1944. The 30 m tile set samples 22.2-30.5
+# m over the footprint (24.5 m at the centre). A hidden slab 3 m below grade
+# fills the OSM ring for the plan check (Carcassonne precedent).
+osm = "way/155036483"
+height_m = 13.5
+replace_generic = false
+model = "theatre-antique-arles"
+model_heading_deg = 182.8580 # +X towards the stage wall.
