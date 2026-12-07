@@ -36,3 +36,13 @@ keep_m = 31.0 # 1848 Observation/Clock Tower (Razgledni stolp, ~31 m pre-1982 he
 model = "ljubljana-castle"
 model_heading_deg = 16 # +X NNE along Castle Hill ridge (long edge bears 16.10 deg).
 ground_fit = "max_skirt" # Steep 376 m Castle Hill crest (6.3 m ring relief); flared battered stone retaining walls cover the earth skirt.
+
+[[landmark]]
+id = "ljubljana-triple-bridge"
+name = "Triple Bridge (Tromostovje), Ljubljana"
+kind = "bridge_bascule"
+source = "osm"
+osm = "relation/6583849"
+height_m = 5.2 # Central 1842 twin-arch stone bridge + Plečnik's 1929-32 flanking pedestrian bridges, balustrades and lamp columns.
+model = "ljubljana-triple-bridge"
+model_heading_deg = 323 # +X NW toward Prešeren Square along the central 1842 bridge (long edge bears 322.67 deg).
