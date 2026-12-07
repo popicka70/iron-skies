@@ -84,3 +84,14 @@ osm = "way/40793095"
 height_m = 67.0 # 1360-1493 Gothic hall church, polygonal apse, 16th-18th c. domed side chapels and single completed 67 m NW tower with 1778 Baroque copper helmet; intact in mid-1944.
 model = "lviv-latin-cathedral"
 model_heading_deg = 25 # Envelope 70.59 x 53.62 m (heading 25.45 deg); nave axis rotated -20.5 deg inside MRR.
+
+[[landmark]]
+id = "lviv-st-george-cathedral"
+name = "Saint George's Cathedral (Sobor Sviatoho Yura), Lviv"
+kind = "cathedral"
+source = "osm"
+osm = "way/165546187"
+height_m = 46.0 # Meretyn & Pinsel 1744-60 Baroque-Rococo Greek-cross cathedral atop St George's Hill: yellow-ochre walls, tall chamfered drum, ribbed dark dome with gilded lantern/cross, Rococo stone urns and equestrian St George facade sculpture; intact in mid-1944.
+model = "lviv-st-george-cathedral"
+model_heading_deg = 74 # +X ENE out the main Rococo entrance facade toward the Metropolitan Palace (heading 73.78 deg, envelope 43.69 x 24.99 m).
+ground_fit = "max_skirt" # 2.13 m hilltop relief (317.7..319.9 m MSL); seats cleanly on St George's Hill with -5.5 m plinth footings.
