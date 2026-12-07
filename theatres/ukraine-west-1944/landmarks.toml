@@ -53,3 +53,14 @@ osm = "way/27830522"
 height_m = 76.0 # 1699-1706 / 1744-48 (Schaedel) / 1851-52 (Sparro) four-tier turquoise-and-white Ukrainian Baroque bell tower with gilded pear dome (76.0 m to cross); intact in mid-1944.
 model = "kyiv-st-sophia-bell-tower"
 model_heading_deg = 122 # +X SE along 22.8 m front facade (heading 122.34 deg), +Y NE facing Sofiivska Square.
+
+[[landmark]]
+id = "kyiv-st-andrew-church"
+name = "Saint Andrew's Church, Kyiv"
+kind = "church"
+source = "osm"
+osm = "way/533494431" # Stylobate & viewing terrace enclosing church way/63112440 (suppresses both overlapping generic footprints).
+height_m = 50.0 # Rastrelli 1747-54 Baroque five-domed church atop its two-storey stylobate terrace on St Andrew's Hill (~50 m above street grade; ~57 m above downhill Podil); intact in mid-1944.
+model = "kyiv-st-andrew-church"
+model_heading_deg = 24 # +X ENE prow overlooking the Podil (heading 24.00 deg, envelope 51.45 x 39.00 m).
+ground_fit = "max_skirt" # 7.4 m hillside slope (168.5..175.9 m MSL); seats terrace entrance at uphill street grade while stylobate walls plunge -14 m down the bluff.
