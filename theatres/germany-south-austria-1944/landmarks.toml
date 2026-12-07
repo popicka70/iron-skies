@@ -108,3 +108,14 @@ chimneys = 2
 chimney_m = 52.0 # Twin tapered brick smokestacks (52 m, 45 m) flanking the boiler house.
 model = "regensburg-messerschmitt"
 model_heading_deg = 68 # +X ENE along the factory compound axis (long edge bears 68.49 deg).
+
+[[landmark]]
+id = "neuschwanstein"
+name = "Neuschwanstein Castle"
+kind = "castle"
+source = "osm"
+osm = "way/221601969"
+height_m = 44.5 # Romanesque Revival alpine palace Palas steep blue-slate ridge (44.5 m), Ritterhaus, Kemenate, 46 m Viereckturm and red-brick Torbau; completely intact in mid-1944 (unbombed in WWII).
+keep_m = 65.0 # 65 m North Stair Tower (Treppenturm) and 52.5 m South Round Tower conical spires above the upper courtyard.
+model = "neuschwanstein"
+model_heading_deg = 58 # +X ENE from the Palas toward the red-brick Torbau gatehouse (long edge bears 57.99 deg).
