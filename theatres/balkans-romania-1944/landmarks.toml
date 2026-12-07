@@ -1,0 +1,205 @@
+# R17 balkans-romania-1944 landmarks (spec 0010). Geometry anchors are from the
+# pinned Romania extract (romania-261204.osm.pbf); Serbia and Bulgaria are also
+# extract members but none of these sites is in them. Period state, dimensions
+# and licences are recorded in docs/art/landmark-references.md; the measured
+# asset table there lists tris/bytes/fit for every model.
+#
+# OSM objects: © OpenStreetMap contributors (ODbL 1.0). Ids were found by name
+# and tag with pyosmium over the pinned extract, not on the website. Heights are
+# metres above the landmark's ground. This region is beyond the flat ±2,000 km
+# square (globe only) and samples the europe-geodetic-1944 GLO-90 catalog.
+#
+# "Mid-1944" here means **June 1944**: Romania was an Axis ally until 23 August
+# 1944; Ploiești was bombed by the USAAF in Operation Tidal Wave (1 August 1943)
+# and through the 15th Air Force oil campaign of April-August 1944, Bucharest in
+# April-August 1944. Each entry states the damage state modelled and why. The
+# models and precinct polygons are protected project assets (ADR-0015).
+
+[[landmark]]
+id = "astra-romana"
+name = "Astra Română refinery, Ploiești"
+kind = "works"
+source = "osm"
+# `way/222683251` (industrial=oil, landuse=industrial, name "Rafinăria Astra
+# Română", Q12721121), the historic refinery site: 897,155 m2, oriented
+# envelope 1,441.93 x 942.74 m at 51.1217 deg.  The brief's approximate point
+# 44.9370,26.0390 is 1.5 km NE of the mapped landuse; the ring centre is
+# 44.91892,26.02465 (the R17 region survey had already corrected this to
+# 44.9154,26.0267, inside the ring's south-west).  Astra Română was founded in
+# 1880, belonged to Royal Dutch Shell 1911-1947 and processed over 1.6 million
+# tonnes of crude a year by the late 1930s (ro.wikipedia "Astra Română").
+# Target White IV of Tidal Wave (1 Aug 1943): 47 B-24s of the 98th Bomb Group,
+# the mission's most important target group with "10 key installations"
+# (American Air Museum / IWM mission archive); the 5 Aug 1943 damage report
+# counted nine storage tanks and at least nine process tanks destroyed, and the
+# plant was repaired within weeks (American Air Museum; Enemy Oil Committee).
+# June 1944 state: operational with five burnt tank shells in the south farms -
+# no source gives a June 1944 damage map, the 5 April/May 1944 raids damaged the
+# Astra group and the plant was repeatedly repaired (Oil campaign chronology of
+# World War II; 17 Aug 1944 lists Astra again).
+# Round 2 modelled ensemble: six closed earth-bunded tank farms (2.8 m banks)
+# with 71 large tanks of 26-40 m diameter over dark oil-soaked yards (about
+# 22 % of the mapped site), a dark soot works ground over the whole landuse
+# ring, three distillation batteries, cracking/cat-cracker vessels, ten brick
+# stacks, dense pipe racks, boiler/pump houses, a spray-cooling pond, rail
+# loading racks with tank cars and warehouses; all tanks are near-black
+# oil-stained steel. The landuse ring is a site boundary, so a terrain-
+# coloured plan slab buried 20 m below grade makes the check_fit plan
+# comparison honest (it never renders). The game samples 143.8-154.0 m over
+# the ring (150.0 m at the model centre, `europe-geodetic-1944/h1200`); the
+# model carries a baked bilinear height grid of that field and follows it, so
+# no tank is buried at the high end or floating at the low end. The fallback
+# `works` recipe supplies the collision plot grid plus the eight 41 m stacks.
+osm = "way/222683251"
+height_m = 14.0
+chimneys = 8
+chimney_m = 41.0
+replace_generic = true
+model = "astra-romana"
+model_heading_deg = 51.1217 # +X along the site's long axis; OSM envelope heading.
+
+[[landmark]]
+id = "concordia-vega"
+name = "Concordia Vega refinery, Ploiești"
+kind = "works"
+source = "osm"
+# `way/560990911` (industrial=refinery, landuse=industrial, name "Rafinăria
+# Rompetrol Vega Ploiești"), the successor works on the Concordia Vega site:
+# 737,475 m2, oriented envelope 1,237.82 x 920.37 m at 328.8876 deg. The
+# Concordia company absorbed Vega and Creditul Petrolifer in 1922; the merged
+# works passed to Petrofina and is today Rompetrol Vega (en.wikipedia "Vega
+# Refinery"; financialintelligence.ro). Target White II of Tidal Wave (1 Aug
+# 1943), the second most important target, attacked by the 93rd Bomb Group
+# (American Air Museum / IWM); Rompetrol's own history says the raid affected
+# 40-60 % of the plant. June 1944 state: operational with five burnt tank shells
+# and one roofless shed as the visible residue of 1943 and the April-May 1944
+# oil-campaign raids; no source gives a June 1944 damage map. Round 2 modelled
+# ensemble: seven closed earth-bunded tank farms with 67 large tanks of 26-40 m
+# diameter over dark oil-soaked yards, a dark soot works ground over the whole
+# ring, two distillation batteries, a cracking unit and cat cracker, five brick
+# stacks, dense pipe racks, boiler houses, a spray-cooling pond, rail racks and
+# warehouses; tanks are near-black oil-stained steel. The modern works' 335
+# generic building records inside the ring are removed by replace_generic; the
+# landuse ring is a site boundary, so a terrain-coloured plan slab buried 20 m
+# below grade makes the fit comparison honest. The game samples 166.8-170.8 m
+# over the ring (`europe-geodetic-1944/h1200`, 170.3 m at the model centre);
+# the model carries a baked bilinear height grid of that field and follows it,
+# so nothing is buried or floating.
+osm = "way/560990911"
+height_m = 12.0
+chimneys = 5
+chimney_m = 37.0
+replace_generic = true
+model = "concordia-vega"
+model_heading_deg = 328.8876 # +X along the long site axis; OSM envelope heading.
+
+[[landmark]]
+id = "romanian-athenaeum"
+name = "Romanian Athenaeum (Ateneul Român), Bucharest"
+kind = "chateau"
+source = "osm"
+# `way/16291602` (amenity=theatre, building=civic, height=41, Q755457), the
+# concert hall plus its front steps, 3,279 m2, oriented envelope 71.71 x 53.59 m
+# at 33.9943 deg. Albert Galleron's Neoclassical Athenaeum opened in 1888 (work
+# to 1897) on the foundations of a riding school, hence the circular hall: the
+# auditorium is 30 m across with 794 seats, the dome 29.16 m, the total height
+# 41 m, and the front is a six-column Ionic portico with a pediment (George
+# Enescu Philharmonic official history; en.wikipedia; dimension summaries).
+# June 1944: standing and in use; the official history records the wartime
+# cultural role and no structural damage, and the 1992 restoration addressed
+# decades of neglect rather than bomb damage. Plain exterior: the five mosaic
+# medallions and the inscription are simplified away (no regime insignia in any
+# case). GLO-90 samples 83.9-93.2 m over a +/-60 m grid (90.6 m at the centre),
+# so the model carries 3 m of footings and no podium; the stylobate steps are
+# the real 2.2 m. The `chateau` fallback is the closest civic-hall silhouette
+# for collision when the GLB is missing.
+osm = "way/16291602"
+height_m = 41.0
+replace_generic = false
+model = "romanian-athenaeum"
+model_heading_deg = 33.9943 # +X away from the portico, which faces -X onto the garden.
+
+[[landmark]]
+id = "arcul-de-triumf"
+name = "Arcul de Triumf, Bucharest"
+kind = "chateau"
+source = "osm"
+# `way/217851530` (building=triumphal_arch, historic=monument, Q12721075), 263
+# m2, oriented envelope 26.61 x 9.89 m at 48.481 deg. Petre Antonescu's stone
+# arch replaced the 1922 concrete-and-plaster arch and was inaugurated on
+# 1 December 1936; it is 27 m high on a 25 x 11.5 m foundation, with sculptural
+# groups by Ion Jalea and Dimitrie Paciurea (en.wikipedia "Arcul de Triumf";
+# 1936/27 m also in the R17 region row). The 1941 Staatsarchiv Freiburg
+# photograph shows the warm grey stone, the great arch, the panelled pylons and
+# the attic. June 1944: standing plain stone; the 2014-16 restoration is later.
+# Modelled without the royal crown relief, flags or any other insignia (the
+# brief's rule) and with the sculpture groups as shallow plain panels. GLO-90
+# samples 87.6-90.6 m over the site (89.1 m at the centre); the 1 m plinth is
+# the real foundation. The `chateau` fallback is a conservative collision block.
+osm = "way/217851530"
+height_m = 27.0
+replace_generic = false
+model = "arcul-de-triumf"
+model_heading_deg = 48.481 # +X along the 25 m façade; the road passes along Y.
+
+[[landmark]]
+id = "royal-palace"
+name = "Royal Palace (Palatul Regal), Bucharest"
+kind = "chateau"
+source = "osm"
+# `way/232472401` (building=civic, historic=castle, castle_type=palace, height=
+# 12, Q3361220), the whole palace/museum complex: 11,566 m2, oriented envelope
+# 267.73 x 91.01 m at 131.406 deg, with 31 building:part outlines inside whose
+# roof heights are 15.7, 16, 17.5 and 18 m plus 4-5.7 m terraces. The 1936-37
+# palace by Nicolae Nenciulescu fronts Calea Victoriei with a main façade about
+# 150 m long and several wings around an interior courtyard (en.wikipedia "Royal
+# Palace of Bucharest"; MNAR history). The MNAR timeline is explicit for the
+# period: "1944 - During massive air raids in April and August, about 80 heavy
+# bombs hit the palace; the Știrbei wing is partly destroyed." June 1944: the
+# April raid had already hit the complex, so the north (Știrbei) wing is modelled
+# partly ruined - standing walls, jagged broken top, no roof - while the Calea
+# Victoriei front and the west/east ranges stand roofed and intact. The 24
+# August German retaliation bombing is later and is not modelled. Plain
+# exterior, no crown or regime insignia.
+# Model: a 14 m deep perimeter range follows a 3 m-simplified copy of the ring;
+# the front range is 18 m with a rusticated base, giant pilasters, window bays,
+# cornice and parapet; the intact ranges are 16 m with low dark roofs; the north
+# range is the 11-12 m ruin; the courtyard stays open. A terrain-coloured slab
+# buried 5 m below grade covers the mapped ring so the plan comparison is honest
+# (it never renders). GLO-90 samples 81.2-84.3 m over the footprint (82.9 m at
+# the centre).
+osm = "way/232472401"
+height_m = 18.0
+replace_generic = false
+model = "royal-palace"
+model_heading_deg = 131.406 # +X along the long complex axis; OSM envelope heading.
+
+[[landmark]]
+id = "peles-castle"
+name = "Peleș Castle, Sinaia"
+kind = "chateau"
+source = "osm"
+# `way/1454368027` (building=yes, historic=castle, castle_type=palace, Q917702),
+# 2,780 m2, oriented envelope 113.11 x 60.75 m at 74.8241 deg, with 25
+# building:part outlines inside (podium 8.2 m, terraces 4-5.5 m, ranges 16-20 m,
+# tower base 21 m). Johannes Schultz, Carol Benesch and Karel Liman built the
+# Neo-Renaissance castle 1873-1914 for King Carol I; the main central tower is
+# 66 m high and the floor plan is 3,200 m2 over 170 rooms (en.wikipedia "Peleș
+# Castle"; the 66 m tower is also in the R17 region row). June 1944: standing
+# and intact; the 1947 nationalisation and the 1975-90 closure are later and no
+# source records war damage to the building.
+# The terrace mass is the authoring compromise for a 90 m DEM that cannot cut a
+# terrace: GLO-90 samples 904-955 m around the castle (922.6 m at the OSM
+# centre), a 45 m fall from the hill behind (-X) to the valley in front (+X).
+# The model carries a 12 m stepped terrace/basement so the east retaining wall
+# reaches the valley ground while the west side is cut into the hill; the
+# castle floor sits 8 m above the model's grade datum. From the valley the
+# castle reads on its retaining terraces; the uphill side is buried as the real
+# building is. Ranges follow the mapped building:part rectangles; the great
+# tower rises over its 12.6 x 11.8 m base to the 66 m apex; the long east
+# terrace (the mapped strip at y -14..-10) runs to the balustrade.
+osm = "way/1454368027"
+height_m = 66.0
+replace_generic = false
+model = "peles-castle"
+model_heading_deg = 74.8241 # +X downhill, out of the main façade; OSM envelope heading.

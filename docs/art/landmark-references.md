@@ -2001,6 +2001,103 @@ Round-1 captures caught three real in-game issues, all fixed and re-verified in 
 | Pantheon (Rome) | [From the NNW over Piazza della Rotonda at 200 m](../media/structures/pantheon-rome.jpg) ([model](../media/structures/pantheon-rome-model.jpg)): all 16 grey-granite portico columns stand unburied (`base 33.3 m MSL`), leading cleanly into the warm travertine pediment, Avancorpo ghost pediment, brick rotunda, seven stepped `gradoni` and smooth 43.3 m dark-lead saucer dome with its open 9 m oculus, with Altare della Patria gleaming on the horizon. Honest flaw: on the pre-full-rebuild local cells, one small dark-red generic OSM building footprint at the SW corner of Piazza della Rotonda still clips the right edge of the portico flank (will be suppressed on the orchestrator's full region rebuild with `replace_generic = true`). |
 | Castel Nuovo (Maschio Angioino) & Vesuvius | [From the WSW at 255 m](../media/structures/castel-nuovo.jpg) ([model](../media/structures/castel-nuovo-model.jpg)): four dark charcoal volcanic piperno towers, contrasting golden-buff Neapolitan tufa Torre del Beverello (SE) and palace ranges, non-blooming white Carrara marble Triumphal Arch wedged cleanly between the west gatehouse towers, and the crenellated Sala dei Baroni keep with its pale octagonal vault cupola sit cleanly on the harbourfront (`base 14.7 m MSL`), with Naples Harbour and Mount Vesuvius's double-peaked Monte Somma / Gran Cono terrain silhouette rising across the bay. Honest flaw: a small dark triangular sliver of `BuildLandmarkSkirt` shows at the base of Torre del Beverello's circular scarp, and the flat port quay pavement is uniform grey terrain. |
 
+### Romania: R17 (1944)
+
+`balkans-romania-1944` entries, all authored GLBs. The OSM ids were found by
+name/tag with pyosmium in the pinned Romania extract (`romania-261204.osm.pbf`);
+every site was checked against `theatres/structures-regions.toml` with the
+region's own ownership geometry (`ownership = "extracts"` + clip
+`[20.0,43.5,27.0,46.5]`) and is owned by R17. The region is beyond the flat
+±2,000 km square, so all captures use `--globe` and the heights come from the
+`europe-geodetic-1944` GLO-90 catalog that the game samples there.
+
+"Mid-1944" is **June 1944**, before the 23 August 1944 coup and before the
+German retaliation bombing of 24 August. Romania was an Axis ally until then;
+Ploiești was attacked by the USAAF on 1 August 1943 (Tidal Wave) and through the
+15th Air Force oil campaign of April-August 1944, Bucharest in April-August 1944.
+Each row states the damage state modelled and why.
+
+| Site | Plan, period, dimensions and mid-1944 state |
+| --- | --- |
+| Astra Română refinery, Ploiești | Pinned OSM `way/222683251` (industrial=oil, landuse=industrial, name "Rafinăria Astra Română", Q12721121): 897,155 m2, oriented envelope 1,441.93 x 942.74 m at 51.1217 deg. The brief's approximate point 44.9370,26.0390 is 1.5 km NE of the mapped site; the ring centre is 44.91892,26.02465, matching the R17 survey's corrected 44.9154,26.0267. Founded 1880, Shell 1911-1947, over 1.6 Mt crude/year by the late 1930s (ro.wikipedia "Astra Română"). Target White IV of Tidal Wave (1 Aug 1943, 47 B-24s of the 98th BG, "the most important target", 10 key installations; American Air Museum / IWM); the 5 Aug 1943 report counted 9 storage and at least 9 process tanks destroyed, and the plant was repaired within weeks (American Air Museum; Enemy Oil Committee). June 1944: operational, with five burnt tank shells in the south farms, because no source gives a June 1944 damage map and the plant was repeatedly repaired between the April-May raids (Oil campaign chronology; 17 Aug 1944 lists Astra again). **Round 2** rebuilt the site as a bombing target rather than a scattering of columns: six closed earth-bunded tank farms (2.8 m banks, 3.4 m crests) with **71 large tanks of 26-40 m diameter** over dark oil-soaked yards - about 22 % of the mapped site, far closer to the 1943 oblique's dense tank groups - a continuous near-black soot works ground clipped to the OSM ring, three distillation batteries, cracking and cat-cracker vessels, ten brick stacks, ten pipe racks, boiler and pump houses, a spray-cooling pond, rail loading racks with tank cars and warehouses. Tank shells are near-black oil-stained steel (~0.06 linear albedo; in-game sides measure 0.24-0.33 sRGB) instead of the round-1 pale grey. The site falls ~6 m across the ring (the game samples 143.8-154.0 m, 150.0 m at the model centre through `europe-geodetic-1944/h1200`); the GLB carries a baked bilinear grid of that exact field, so every yard, bund, tank, hall and rack follows its local ground (round 1 left the north farms ~4 m buried and the south farms ~5 m in the air). The layout remains a documented reconstruction, not a surveyed 1944 works plan. The landuse ring is a site boundary, so a terrain-coloured slab buried 20 m below grade keeps the plan comparison honest. |
+| Concordia Vega refinery, Ploiești | Pinned OSM `way/560990911` (industrial=refinery, landuse=industrial, name "Rafinăria Rompetrol Vega Ploiești"): 737,475 m2, oriented envelope 1,237.82 x 920.37 m at 328.8876 deg, the successor works on the Concordia Vega site (Concordia absorbed Vega and Creditul Petrolifer in 1922, passed to Petrofina; en.wikipedia "Vega Refinery"). Target White II of Tidal Wave (1 Aug 1943), the second most important target, attacked by the 93rd BG (American Air Museum / IWM); Rompetrol's history says 40-60 % of the plant was affected. June 1944: operational, with five burnt tank shells and one roofless shed as the visible residue of 1943 and the April-May 1944 raids; no source gives a June 1944 damage map. **Round 2** rebuilt it on the same principle: seven closed earth-bunded farms with **67 tanks of 26-40 m diameter** over dark yards, a continuous soot works ground clipped to the ring, two distillation batteries, a cracking unit and cat cracker, seven brick stacks, eight pipe racks, boiler houses, a spray-cooling pond, rail racks and warehouses. Tanks and ground use the same near-black oil-stained palette, and the GLB carries the baked `europe-geodetic-1944/h1200` height grid (166.8-170.8 m over the ring, 170.3 m at the model centre) so the yards follow the 7 m fall instead of burying the south farms. The modern works' 335 generic records inside the ring are removed by `replace_generic`; the buried 20 m plan slab makes the site-plan comparison honest. |
+| Romanian Athenaeum, Bucharest | Pinned OSM `way/16291602` (amenity=theatre, building=civic, height=41, Q755457): 3,279 m2, oriented envelope 71.71 x 53.59 m at 33.9943 deg, the hall plus its front steps. Albert Galleron's Neoclassical Athenaeum opened in 1888 (work to 1897) on the foundations of a riding school, hence the circular hall: auditorium 30 m across with 794 seats, dome 29.16 m, total height 41 m, six-column Ionic portico and pediment (George Enescu Philharmonic official history; en.wikipedia; dimension summaries). June 1944: standing and in use; the official history records the wartime cultural role and no structural damage, and the 1992 restoration addressed decades of neglect rather than bomb damage. The model is the 1944 exterior with the portico, drum, ribbed dome, lantern and finial, side wings with the X-pattern grilles and the mapped rear annex; the mosaic medallions and inscription are simplified away. GLO-90 samples 83.9-93.2 m over a +/-60 m grid (90.6 m at the centre); 3 m footings, no podium, the real 2.2 m stylobate steps. |
+| Arcul de Triumf, Bucharest | Pinned OSM `way/217851530` (building=triumphal_arch, historic=monument, Q12721075): 263 m2, oriented envelope 26.61 x 9.89 m at 48.481 deg. Petre Antonescu's stone arch replaced the 1922 concrete-and-plaster arch and was inaugurated on 1 December 1936; 27 m high on a 25 x 11.5 m foundation, with sculptural groups by Ion Jalea and Dimitrie Paciurea (en.wikipedia "Arcul de Triumf"). The 1941 Staatsarchiv Freiburg photograph shows the warm grey stone, great arch, panelled pylons and attic. June 1944: standing plain stone; the 2014-16 restoration is later. The model has no crown relief, flags or other insignia (the brief's rule); the sculpture groups are shallow plain panels. GLO-90 samples 87.6-90.6 m (89.1 m at the centre); 1 m plinth = the real foundation. |
+| Royal Palace, Bucharest | Pinned OSM `way/232472401` (building=civic, historic=castle, castle_type=palace, height=12, Q3361220): 11,566 m2, oriented envelope 267.73 x 91.01 m at 131.406 deg, with 31 `building:part` outlines (roof heights 15.7, 16, 17.5 and 18 m plus 4-5.7 m terraces). The 1936-37 palace by Nicolae Nenciulescu fronts Calea Victoriei with a main façade about 150 m long and several wings around an interior courtyard (en.wikipedia; MNAR history). The MNAR timeline is explicit: "1944 - During massive air raids in April and August, about 80 heavy bombs hit the palace; the Știrbei wing is partly destroyed." June 1944: the April raid had already hit the complex, so the north (Știrbei) wing is the 11-12 m roofless ruin with a jagged broken top, while the front and west/east ranges stand roofed at 16-18 m; the 24 August German retaliation bombing is later and is not modelled. Model: a 14 m deep perimeter range on a 3 m-simplified copy of the ring, an 18 m front range with rusticated base, giant pilasters, two window storeys, cornice and parapet, the central projecting bay, open courtyard, and a terrain-coloured plan slab buried 5 m below grade. GLO-90 samples 81.2-84.3 m (82.9 m at the centre). |
+| Peleș Castle, Sinaia | Pinned OSM `way/1454368027` (building=yes, historic=castle, castle_type=palace, Q917702): 2,780 m2, oriented envelope 113.11 x 60.75 m at 74.8241 deg, with 25 `building:part` outlines (podium 8.2 m, terraces 4-5.5 m, ranges 16-20 m, tower base 21 m). Johannes Schultz, Carol Benesch and Karel Liman built the Neo-Renaissance castle 1873-1914 for King Carol I; the main central tower is 66 m and the floor plan 3,200 m2 over 170 rooms (en.wikipedia "Peleș Castle"). June 1944: standing and intact; the 1947 nationalisation and 1975-90 closure are later and no source records war damage. The model follows the mapped building:part rectangles (16-20 m ranges with steep dark slate roofs and dormers, half-timber bands, east arcade), the great tower over its 12.6 x 11.8 m base to the 66 m apex with four corner pinnacles, the two secondary spires, the east terrace strip, and a 12 m stepped terrace/basement. GLO-90 samples 904-955 m around the castle (922.6 m at the OSM centre): the terrace wall reaches the valley ground on the east while the uphill side is cut into the hill, the authoring compromise for a 90 m DEM that cannot cut a terrace. |
+
+Measured assets (official `tools/blender/landmarks/check_fit.py` output against
+a resolved `balkans-romania-1944` `landmarks.json`; LOD0/LOD1/LOD2 triangles,
+GLB bytes, plan IoU):
+
+| Model | LOD0 / LOD1 / LOD2 tris | GLB bytes | `plan_iou` |
+| --- | ---: | ---: | ---: |
+| `astra-romana` | 29,572 / 11,950 / 8,216 | 2,466,872 | 0.9686 |
+| `concordia-vega` | 21,566 / 8,246 / 6,062 | 1,798,748 | 0.9772 |
+| `romanian-athenaeum` | 14,823 / 7,009 / 4,191 | 1,383,180 | 0.8805 |
+| `arcul-de-triumf` | 1,744 / 780 / 468 | 167,300 | 0.9740 |
+| `royal-palace` | 3,654 / 978 / 648 | 288,040 | 0.9312 |
+| `peles-castle` | 3,240 / 1,818 / 1,002 | 302,456 | 0.9633 |
+
+The refinery plan IoUs are measured against the OSM landuse rings with the
+buried 20 m plan slab included, as the Provence and Carcassonne precedent does;
+the slab never renders above the terrain. Round 2's ring-clipped works ground
+reaches the ring edge, which costs a little plan IoU (Astra 0.9826 -> 0.9686,
+Vega 0.9934 -> 0.9772) and buys the continuous dark site footprint. Centroid
+deltas are (-3.613, -5.159) m and (2.325, 4.640) m.
+
+Per-file list of consulted reference photographs (Wikimedia Commons / Library of
+Congress; strictly PD, CC0 or CC BY; none embedded):
+
+| File | Site | Licence |
+| --- | --- | --- |
+| `How the Consolidated B-24 Liberator flew in bombing the Ploesti Field, Romania, 1943 (27703595676).jpg` (National Museum of the U.S. Navy / Library of Congress Lot-11620-6) | Astra Română | Public domain (U.S. Navy, PD Mark 1.0) |
+| `20260519 195612 May 2026 in Bucharest.jpg` | Romanian Athenaeum | CC0 |
+| `Ateneul Roman (37527673750).jpg` | Romanian Athenaeum | CC BY 2.0 |
+| `Bukarest- Fassade des Schlosses, Vordergrund Säulen des Atheneum - LABW - Staatsarchiv Freiburg W 134 Nr. 031719 -2.jpg` | Romanian Athenaeum / Royal Palace (1941) | CC BY 4.0 |
+| `Triumphal Arch, Bucharest, Romania.jpg` (Cost3l), `Bucuresti Arcul de triumph.jpg` (George M. Groutas) | Arcul de Triumf | CC BY 2.0 |
+| `Bukarest- Einzug der rumänischen Truppen von Odessa, Schwere Artillerie, von unten, mit Triumphbogen - LABW - Staatsarchiv Freiburg W 134 Nr. 032122.jpeg` | Arcul de Triumf (1941) | CC BY 4.0 |
+| `20260524 104554 May 2026 in Bucharest.jpg` | Royal Palace | CC0 |
+| `Bukarest- Platz vor dem Schloss, Aufziehen der Wache, links Schloss - LABW - Staatsarchiv Freiburg W 134 Nr. 030226a.jpeg` | Royal Palace (1941) | CC BY 4.0 |
+| `Castello di Peleș.jpg` | Peleș Castle | CC BY 4.0 |
+| `Castelul Peles1933.jpg` (1933 postcard) | Peleș Castle | Public domain |
+
+#### In-engine review (`balkans-romania-1944`)
+
+Eight 1280×720 JPEG captures (`quality 82`, `--globe --theatre europe-1944
+--air-start --autopilot --no-hud --bandits 0`, fixed camera via
+`--spawn-lat/--spawn-lon` + `--screenshot-target`, GPU lock per run, isolated
+`XDG_DATA_HOME`): a ~300 m close pass and a 2.5 km stand-off at 1,700 m MSL
+(the bombing view, `<id>-bombing.jpg`) for each refinery, plus the four
+monuments, alongside real-scale Blender model renders (`<id>-model.jpg`). The bundle rebuild ran into
+a fresh scratch directory (99 tiles: 1 landmark tile + code/registry rebuilds,
+2 workers, 2,353 s), then replaced the worktree copy; `check_structures.py` 0
+issues, digest `49f807c1…` (33,944 files), 30,771 cells, 2,796,173 records, 6
+landmarks. `--landmarks-only` refused because the two refineries add
+`replace_generic` footprints. The precinct dictionary had a pre-existing
+malformed missing comma on the entry that used to be last; the parse error was
+fixed, all entries now carry commas except the final one, and the six R17
+precincts were added without touching the others.
+
+Colour calibration: the first in-game pass read the pale stone as near-white
+(the Amiens lesson). The Athenaeum, Arcul, Palace and Peleș stone/trim albedos
+were lowered to warm light-grey/cream (Athenaeum stone 0.235/0.205/0.155,
+Arcul 0.26/0.235/0.185, Palace 0.27/0.24/0.19, Peleș 0.31/0.285/0.23; the
+refinery steel/tanks/brick/earth were darkened by ~40 %). The Athenaeum pediment
+was rebuilt as an explicit prism because `masonry.pediment`'s front triangle
+faced into the building and was culled (no pediment in the first capture).
+`panel()`'s frame takes local bay coordinates: the Athenaeum bays had all been
+drawn at the building centre until each frame baked its bay centre in.
+
+| Site | In-game review and honest flaws |
+| --- | --- |
+| Astra Română | [From the SW at 300 m](../media/structures/astra-romana.jpg) and [the 2.5 km bombing view from 1,700 m](../media/structures/astra-romana-bombing.jpg) ([model](../media/structures/astra-romana-model.jpg)): **round 2** the site reads as one near-black industrial block - the whole OSM ring is a continuous soot works ground with six tank farms (rows of 26-40 m tanks inside earth bundles, five of them burnt shells), three column batteries, boiler houses, stacks, dense pipe racks, a cooling pond and rail racks. The tank shells measure 0.24-0.33 sRGB in the capture (target 0.25-0.35), the bunds and roads 0.30-0.38, and the works ground 0.20-0.29; from 2.5 km/1,700 m the site is a dark irregular compound with readable tank rows against the pale town, not a scattering of columns on a field. The works ground follows the game's `h1200` height field (the sheet is lifted 1.6 m so the rendered terrain, which interpolates the same posts on a 90 m lattice, never cuts through it); the ring edge is snapped to the OSM boundary. Flaws: the 1.6 m lift leaves a low dark lip at the site edge, the process core has open yard between the battery rows, and the layout is a documented reconstruction, not a surveyed 1944 plan; individual tank heights and the exact bund shapes are period-typical, not site-specific. |
+| Concordia Vega | [From the SW at 300 m](../media/structures/concordia-vega.jpg) and [the 2.5 km bombing view from 1,700 m](../media/structures/concordia-vega-bombing.jpg) ([model](../media/structures/concordia-vega-model.jpg)): **round 2** the same treatment on the smaller works - seven bunded farms of 67 large tanks, a continuous soot ground clipped to the ring, two batteries, a cracking unit, seven stacks, pipe racks, boiler houses, a cooling pond, rail racks and warehouses. The dark mass is continuous and the tank rows read from 2.5 km; the near farm's tanks dominate the 300 m pass while the core sits at the far edge. Flaws: the site is narrower than Astra so the continuous ground reads as more uniform; the 1943 raid's 40-60 % damage is represented only by five burnt shells and one roofless shed, not a damage map; the same 1.6 m edge lip applies. |
+| Romanian Athenaeum | [From the SW at 95 m](../media/structures/romanian-athenaeum.jpg) ([model](../media/structures/romanian-athenaeum-model.jpg)): after the second darkening the six-column Ionic portico, pediment, inscription band, drum with its window bays, ribbed grey-green dome, lantern and side wings read cleanly against the city; no generic building overlaps the precinct. Flaws: the stone still reads light grey rather than the photograph's warm cream; the mosaic medallions, the X-grille detail and the rear annex roof are simplified; the dome is slightly taller/exposed than the photograph's (the drum emerges ~10 m above the roof). |
+| Arcul de Triumf | [From the SE at 75 m](../media/structures/arcul-de-triumf.jpg) ([model](../media/structures/arcul-de-triumf-model.jpg)): the 27 m arch, 11 m opening, panelled pylons, frieze, attic panels and cornice read as the 1936 Antonescu arch; no crown, flags or other insignia. Flaws: the stone is a light grey rather than the photograph's warm weathered grey; the sculpture groups are plain shallow panels; the roundabout around it is empty open ground in 1944 terms. |
+| Royal Palace | [From the SW at 160 m](../media/structures/royal-palace.jpg) ([model](../media/structures/royal-palace-model.jpg)): the long Calea Victoriei front range (18 m, rusticated base, giant pilasters, two window storeys, central projecting bay and parapet) and the west/east ranges read; the Știrbei (north) wing is the roofless 11-12 m ruin. Flaws: the palace precinct had to be extended south over the 1960 Sala Palatului/Casa Nouă site, whose post-war generic hall otherwise filled the frame (the era rules keep it; flagged for the region owner); the roof is low and largely hidden behind the parapet; the north ruin is not visible from the street side. |
+| Peleș Castle | [From the ESE at 120 m](../media/structures/peles-castle.jpg) ([model](../media/structures/peles-castle-model.jpg)): the 66 m central tower with its four corner pinnacles, the secondary spires, the steep dark roofs, the cream walls, the east terrace balustrade and the forested Carpathian slope read as Peleș. Flaws: the 20 m terrace/basement wall is a large smooth mass (the 90 m DEM cannot cut the terrace; the real wall is ~8-10 m and terraced), and the immediate foreground is bare grass in the capture because the local forest tiles are thin at the terrace edge. |
+
 ### Mediterranean islands: R18 (`med-islands-1944`)
 
 Six Mediterranean island sites (= nine authored colour-only PBR GLBs: three for Valletta Grand Harbour front + Royal Opera House ruin, one for St John's Co-Cathedral, two for Mdina walled hill city + St Paul's Cathedral, one for Palermo Cathedral, one for Monreale Cathedral, and one for Bastione di Saint Remy in Cagliari) for R18 `med-islands-1944` (Sicily, Sardinia, Corsica and Malta). All six sites were verified owned by `med-islands-1944` via `theatres/structures-regions.toml` (`ownership = "extracts"`, pinned `malta-261204.osm.pbf` and `isole-261204.osm.pbf`) and lie inside the flat `europe-1944` square (no `--globe` required). Each builder lives at `tools/blender/landmarks/build_<id>.py` and emits three colour-only PBR LODs (`meshes/generate_lods=false`, zero embedded textures, LOD0 ≤ 11.4k tris, ≤ 1.05 MB) with a matching precinct polygon and skyline profile in `game/assets/landmarks/precincts.tres`.
