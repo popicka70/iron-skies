@@ -101,6 +101,7 @@ public sealed partial class FarTerrainLod : Node3D
         public required double SampleMilliseconds { get; init; }
         public required double BuildMilliseconds { get; init; }
         public required BuiltRingLayout[] Layouts { get; init; }
+        public required bool HasRockPotential { get; init; }
     }
 
     private sealed record GlobeProjection(
@@ -541,6 +542,7 @@ public sealed partial class FarTerrainLod : Node3D
     private void Apply(Result result)
     {
         _node.Mesh = result.Mesh;
+        _node.SetInstanceShaderParameter("rock_chunk_enable", result.HasRockPotential ? 1.0f : 0.0f);
         Globe?.Place(_node, result.East, result.North, gridUv: true, exactMesh: true);
         if (GlobeSea is not null)
         {
@@ -714,6 +716,7 @@ public sealed partial class FarTerrainLod : Node3D
 
         int half = TerrainLodMath.ClipmapHalfCells;
         int idxCursor = 0;
+        bool hasRockPotential = false;
 
         for (int k = 0; k < ringCount; k++)
         {
@@ -742,6 +745,8 @@ public sealed partial class FarTerrainLod : Node3D
                     // Far Ring 0 needs zero downward bias (zero cliff at 10 km, zero poke-through).
                     float fh = data.Heights[gIdx];
                     Vector3 fn = data.Normals[gIdx];
+                    if (!hasRockPotential && (fh >= 350.0f || fn.Y <= 0.945f))
+                        hasRockPotential = true;
                     float ch = fh;
                     Vector3 cn = fn;
 
@@ -882,6 +887,7 @@ public sealed partial class FarTerrainLod : Node3D
             SampleMilliseconds = job.SampleMilliseconds,
             BuildMilliseconds = buildMs,
             Layouts = layouts,
+            HasRockPotential = hasRockPotential,
         };
     }
 

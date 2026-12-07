@@ -99,7 +99,6 @@ varying vec2 source_pos;
 varying vec2 geographic_pos;
 varying vec3 world_normal;
 varying float elev_m;
-varying vec3 local_up;
 
 float hash12(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -226,32 +225,47 @@ vec4 sample_canopy_grad(vec2 pos, vec2 dpx, vec2 dpy) {
     return vec4(0.0);
 }
 
-// World-space triplanar texture sample using precomputed uniform-flow 3D gradients
-// (zero cliff stretching, exact hardware mip selection, skips negligible axes).
-vec4 sample_triplanar_grad(sampler2D tex, vec3 pos, vec3 dpx, vec3 dpy, vec3 w, float scale) {
-    vec4 acc = vec4(0.0);
+// Combined world-space triplanar detail + Whiteout normal perturbation per scale
+// (shares axis UV/gradient registers and skips negligible axes < 0.02).
+void sample_triplanar_rock(
+    sampler2D det_tex, sampler2D nrm_tex, vec3 pos, vec3 dpx, vec3 dpy, vec3 w,
+    vec3 n_base, float scale, out vec4 det_out, out vec3 pert_out
+) {
+    det_out = vec4(0.0);
+    pert_out = vec3(0.0);
     if (w.x > 0.02) {
-        acc += textureGrad(tex, pos.zy * scale, dpx.zy * scale, dpy.zy * scale) * w.x;
+        vec2 uvx = pos.zy * scale;
+        vec2 dux = dpx.zy * scale;
+        vec2 dvx = dpy.zy * scale;
+        det_out += textureGrad(det_tex, uvx, dux, dvx) * w.x;
+        vec2 t = textureGrad(nrm_tex, uvx, dux, dvx).rg * 2.0 - 1.0;
+        pert_out += vec3(0.0, t.y, t.x * (n_base.x >= 0.0 ? 1.0 : -1.0)) * w.x;
     }
     if (w.y > 0.02) {
-        acc += textureGrad(tex, pos.xz * scale, dpx.xz * scale, dpy.xz * scale) * w.y;
+        vec2 uvy = pos.xz * scale;
+        vec2 duy = dpx.xz * scale;
+        vec2 dvy = dpy.xz * scale;
+        det_out += textureGrad(det_tex, uvy, duy, dvy) * w.y;
+        vec2 t = textureGrad(nrm_tex, uvy, duy, dvy).rg * 2.0 - 1.0;
+        pert_out += vec3(t.x, 0.0, t.y) * w.y;
     }
     if (w.z > 0.02) {
-        acc += textureGrad(tex, pos.xy * scale, dpx.xy * scale, dpy.xy * scale) * w.z;
+        vec2 uvz = pos.xy * scale;
+        vec2 duz = dpx.xy * scale;
+        vec2 dvz = dpy.xy * scale;
+        det_out += textureGrad(det_tex, uvz, duz, dvz) * w.z;
+        vec2 t = textureGrad(nrm_tex, uvz, duz, dvz).rg * 2.0 - 1.0;
+        pert_out += vec3(t.x * (n_base.z >= 0.0 ? 1.0 : -1.0), t.y, 0.0) * w.z;
     }
-    return acc;
 }
 
-// World-space triplanar tangent-plane normal perturbation (Whiteout-style, preserving
-// the geomorphed base normal n_base and consistent vertical lighting across all cliff faces).
 vec3 sample_triplanar_normal_pert(
     sampler2D tex, vec3 pos, vec3 dpx, vec3 dpy, vec3 w, vec3 n_base, float scale
 ) {
     vec3 pert = vec3(0.0);
     if (w.x > 0.02) {
         vec2 t = textureGrad(tex, pos.zy * scale, dpx.zy * scale, dpy.zy * scale).rg * 2.0 - 1.0;
-        float sx = n_base.x >= 0.0 ? 1.0 : -1.0;
-        pert += vec3(0.0, t.y, t.x * sx) * w.x;
+        pert += vec3(0.0, t.y, t.x * (n_base.x >= 0.0 ? 1.0 : -1.0)) * w.x;
     }
     if (w.y > 0.02) {
         vec2 t = textureGrad(tex, pos.xz * scale, dpx.xz * scale, dpy.xz * scale).rg * 2.0 - 1.0;
@@ -259,8 +273,7 @@ vec3 sample_triplanar_normal_pert(
     }
     if (w.z > 0.02) {
         vec2 t = textureGrad(tex, pos.xy * scale, dpx.xy * scale, dpy.xy * scale).rg * 2.0 - 1.0;
-        float sz = n_base.z >= 0.0 ? 1.0 : -1.0;
-        pert += vec3(t.x * sz, t.y, 0.0) * w.z;
+        pert += vec3(t.x * (n_base.z >= 0.0 ? 1.0 : -1.0), t.y, 0.0) * w.z;
     }
     return pert;
 }
@@ -281,15 +294,10 @@ void vertex() {
         NORMAL = normalize(NORMAL + CUSTOM1.xyz * m);
         world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
     }
-    // Orthometric elevation MSL and local vertical before visual curvature drop
-    // (works identically in flat and --globe modes).
-    if (globe_grid.z > 0.5) {
-        elev_m = world.y + dot(world, world) / (2.0 * EARTH_RADIUS);
-        local_up = normalize(vec3(world.x / EARTH_RADIUS, 1.0, world.z / EARTH_RADIUS));
-    } else {
-        elev_m = world.y;
-        local_up = vec3(0.0, 1.0, 0.0);
-    }
+    // Orthometric elevation MSL before visual curvature drop (flat and --globe invariant).
+    elev_m = globe_grid.z > 0.5
+        ? world.y + dot(world, world) / (2.0 * EARTH_RADIUS)
+        : world.y;
     if (curvature > 0.0) {
         vec2 delta = world.xz - CAMERA_POSITION_WORLD.xz;
         float distance = length(delta);
@@ -642,13 +650,13 @@ void fragment() {
     float rock_rough_w = 0.0;
     if (rock_chunk_enable > 0.5) {
         vec3 n_w = normalize(world_normal);
-        vec3 up_w = normalize(local_up);
+        vec3 up_w = globe_grid.z > 0.5
+            ? normalize(vec3(world_pos.x / EARTH_RADIUS, 1.0, world_pos.z / EARTH_RADIUS))
+            : vec3(0.0, 1.0, 0.0);
         float slope_cos = clamp(dot(n_w, up_w), 0.0, 1.0);
         // Compute screen-space curvature & 3D rock gradients in uniform chunk-level control flow.
         vec3 dndx = dFdx(n_w);
         vec3 dndy = dFdy(n_w);
-        vec3 dpdx = dFdx(world_pos);
-        vec3 dpdy = dFdy(world_pos);
         vec2 rock_xz = source_pos + rock_origin_wrap;
         vec3 rock_pos = vec3(rock_xz.x, elev_m, rock_xz.y);
         vec3 rpx = dFdx(rock_pos);
@@ -713,8 +721,8 @@ void fragment() {
             float alt_alpine = smoothstep(850.0, 2100.0, elev_m);
 
             // Screen-space geometric mean curvature: +convex ridge, -concave gully/footslope.
-            float curv_raw = dot(dndx, dpdx) / max(dot(dpdx, dpdx), 1e-3)
-                + dot(dndy, dpdy) / max(dot(dpdy, dpdy), 1e-3);
+            float curv_raw = dot(dndx, rpx) / max(dot(rpx, rpx), 1e-3)
+                + dot(dndy, rpy) / max(dot(rpy, rpy), 1e-3);
             float curv = clamp(curv_raw * 80.0, -1.0, 1.0)
                 * (1.0 - smoothstep(7000.0, 22000.0, cam_dist));
 
@@ -779,15 +787,21 @@ void fragment() {
                 vec3 strata_tint = mix(vec3(0.96, 0.98, 1.02), vec3(1.04, 1.01, 0.96),
                     clamp(0.5 + 0.5 * sb1 * strata_vis, 0.0, 1.0));
 
-                // Triplanar bedrock detail at two non-harmonic geological scales (280 m macro + 52 m near),
-                // plus low-frequency macro face-tone variation to eliminate tiling across distant ridges.
+                // Triplanar bedrock detail + normal at two non-harmonic scales (280 m macro + 52 m near),
+                // fusing detail & normal taps per axis to minimize register pressure.
                 const float S_MACRO = 1.0 / 280.0;
                 const float S_NEAR = 1.0 / 52.0;
                 const float S_MEGA = 1.0 / 1150.0;
-                vec4 det = sample_triplanar_grad(rock_cliff_detail_tex, rock_pos, rpx, rpy, tri_w, S_MACRO);
+                vec4 det;
+                vec3 n_pert_macro;
+                sample_triplanar_rock(rock_cliff_detail_tex, rock_cliff_normal_tex,
+                    rock_pos, rpx, rpy, tri_w, n_w, S_MACRO, det, n_pert_macro);
+                vec3 n_pert_near = vec3(0.0);
                 if (near_fade > 0.01) {
-                    vec4 det_n = sample_triplanar_grad(rock_cliff_detail_tex,
-                        rock_pos + vec3(137.0, 29.0, 83.0), rpx, rpy, tri_w, S_NEAR);
+                    vec4 det_n;
+                    sample_triplanar_rock(rock_cliff_detail_tex, rock_cliff_normal_tex,
+                        rock_pos + vec3(137.0, 29.0, 83.0), rpx, rpy, tri_w, n_w, S_NEAR,
+                        det_n, n_pert_near);
                     det = mix(det, 0.46 * det + 0.54 * det_n, near_fade);
                 }
                 float macro_patch = 0.84 + 0.32 * value_noise(rock_xz * 0.0018 + vec2(elev_m * 0.0012, 5.1));
@@ -845,17 +859,7 @@ void fragment() {
                     //   - Macro (280 m): crags/buttresses at 0..45 km
                     //   - Near (52 m): crisp fractured rock facets & joints at 0..12 km
                     //   - Mega (1,150 m): masks coarse 800..1,600 m far-ring triangle normals at 10..65 km
-                    vec3 n_pert = vec3(0.0);
-                    if (macro_fade > 0.01) {
-                        n_pert += sample_triplanar_normal_pert(
-                            rock_cliff_normal_tex, rock_pos, rpx, rpy, tri_w, n_w, S_MACRO)
-                            * (0.86 * macro_fade);
-                    }
-                    if (near_fade > 0.01) {
-                        n_pert += sample_triplanar_normal_pert(
-                            rock_cliff_normal_tex, rock_pos + vec3(137.0, 29.0, 83.0),
-                            rpx, rpy, tri_w, n_w, S_NEAR) * (0.94 * near_fade);
-                    }
+                    vec3 n_pert = n_pert_macro * (0.86 * macro_fade) + n_pert_near * (0.94 * near_fade);
                     if (mega_nrm_fade > 0.01) {
                         n_pert += sample_triplanar_normal_pert(
                             rock_cliff_normal_tex, rock_pos + vec3(419.0, 173.0, 293.0),
