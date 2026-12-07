@@ -252,6 +252,132 @@ public sealed partial class TerrainWorld : Node3D
         _farTerrain?.Prewarm(focus.X, -focus.Z, _outerViewMeters);
     }
 
+    /// <summary>
+    /// Drops out-of-range near chunks, synchronously builds every desired near chunk at its
+    /// exact LOD, and optionally rebuilds the far terrain mesh. Used by TerrainLodCapture.
+    /// </summary>
+    internal void RefreshAndPrewarm(Vector3 focus, bool rebuildFar = true)
+    {
+        if (!_ready)
+            return;
+
+        SetFocus(focus, immediatePatches: true);
+        RefreshChunks();
+        while (_nextPendingChunk < _pendingChunks.Count)
+        {
+            Vector2I key = _pendingChunks[_nextPendingChunk++];
+            ApplyChunk(key, _desired[key]);
+        }
+
+        if (rebuildFar)
+            _farTerrain?.Prewarm(focus.X, -focus.Z, _outerViewMeters);
+    }
+
+    /// <summary>Toggles terrain LOD debug mode on the live material and every resident mesh.</summary>
+    internal void SetLodDebugOverride(int mode)
+    {
+        _lodDebug = mode;
+        _material?.SetShaderParameter("lod_debug", mode);
+        if (mode == 1)
+        {
+            foreach (Chunk chunk in _chunks.Values)
+                SetChunkLodTint(chunk.Node, chunk.Lod);
+            _farTerrain?.SetLodTint();
+        }
+    }
+
+    /// <summary>
+    /// Samples the rendered terrain surface (near chunk if resident, else far mesh) at
+    /// absolute ENU (east, north), returning orthometric height and ENU normal.
+    /// </summary>
+    internal bool SampleRenderedSurface(
+        double east, double north, out double height, out Vector3 normal, out string sourceLabel)
+    {
+        Vector2I key = ChunkCenter(new Vector3((float)east, 0.0f, (float)-north));
+        if (_chunks.TryGetValue(key, out Chunk? chunk) && chunk.Node.Mesh is ArrayMesh mesh)
+        {
+            if (SampleChunkMesh(key, mesh, east, north, out height, out normal))
+            {
+                sourceLabel = $"near_lod{chunk.Lod}_{25 << chunk.Lod}m";
+                return true;
+            }
+        }
+
+        if (_farTerrain is not null && _farTerrain.SampleRenderedSurface(east, north, out height, out normal))
+        {
+            sourceLabel = "far_polar";
+            return true;
+        }
+
+        height = 0.0;
+        normal = Vector3.Up;
+        sourceLabel = "none";
+        return false;
+    }
+
+    private bool SampleChunkMesh(
+        Vector2I key, ArrayMesh mesh, double east, double north, out double height, out Vector3 normal)
+    {
+        height = 0.0;
+        normal = Vector3.Up;
+        using var arrays = mesh.SurfaceGetArrays(0);
+        var vertices = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+        var normals = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
+        var indices = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+        if (Globe is { } globe)
+        {
+            var uvs = arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
+            double half = ChunkSizeMeters / 2.0;
+            double cEast = -_mapHalfMeters + key.X * ChunkSizeMeters + half;
+            double cNorth = -_mapHalfMeters + key.Y * ChunkSizeMeters + half;
+            var p = new Vector2((float)(east - cEast), (float)(cNorth - north));
+            for (int i = 0; i < indices.Length; i += 3)
+            {
+                int a = indices[i], b = indices[i + 1], c = indices[i + 2];
+                Vector2 ab = uvs[b] - uvs[a], ac = uvs[c] - uvs[a], ap = p - uvs[a];
+                float denom = ab.Cross(ac);
+                if (Math.Abs(denom) < 1e-8f) continue;
+                float wB = ap.Cross(ac) / denom, wC = ab.Cross(ap) / denom, wA = 1.0f - wB - wC;
+                if (wA >= -1e-3f && wB >= -1e-3f && wC >= -1e-3f)
+                {
+                    Vector3 v = vertices[a] * wA + vertices[b] * wB + vertices[c] * wC;
+                    Vector3 n = (normals[a] * wA + normals[b] * wB + normals[c] * wC).Normalized();
+                    var anchor = globe.UnitAt(cEast, cNorth).Basis;
+                    var surface = globe.SurfaceAt(east, north);
+                    var ecefPos = anchor.Origin + anchor.ToEcefVector(SimBridge.ToSim(v));
+                    height = (ecefPos - surface.Origin).Dot(surface.Up) - ChunkLiftMeters;
+                    var ecefN = anchor.ToEcefVector(SimBridge.ToSim(n));
+                    normal = new Vector3(
+                        (float)ecefN.Dot(surface.East),
+                        (float)ecefN.Dot(surface.Up),
+                        (float)-ecefN.Dot(surface.North)).Normalized();
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        var pf = new Vector2((float)east, (float)-north);
+        for (int i = 0; i < indices.Length; i += 3)
+        {
+            int a = indices[i], b = indices[i + 1], c = indices[i + 2];
+            Vector2 va = new(vertices[a].X, vertices[a].Z);
+            Vector2 vb = new(vertices[b].X, vertices[b].Z);
+            Vector2 vc = new(vertices[c].X, vertices[c].Z);
+            Vector2 ab = vb - va, ac = vc - va, ap = pf - va;
+            float denom = ab.Cross(ac);
+            if (Math.Abs(denom) < 1e-8f) continue;
+            float wB = ap.Cross(ac) / denom, wC = ab.Cross(ap) / denom, wA = 1.0f - wB - wC;
+            if (wA >= -1e-3f && wB >= -1e-3f && wC >= -1e-3f)
+            {
+                height = (vertices[a] * wA + vertices[b] * wB + vertices[c] * wC).Y;
+                normal = (normals[a] * wA + normals[b] * wB + normals[c] * wC).Normalized();
+                return true;
+            }
+        }
+        return false;
+    }
+
     public int ResidentChunks => _chunks.Count;
 
     public void SetFocus(Vector3 focus, bool immediatePatches = false)

@@ -76,6 +76,7 @@ public sealed partial class FarTerrainLod : Node3D
         public required double East { get; init; }
         public required double North { get; init; }
         public required double Outer { get; init; }
+        public required double[] Radii { get; init; }
         public required int Vertices { get; init; }
         public required int Triangles { get; init; }
         public required double SampleMilliseconds { get; init; }
@@ -110,6 +111,7 @@ public sealed partial class FarTerrainLod : Node3D
     private double _builtEast;
     private double _builtNorth;
     private double _builtOuter = double.NaN;
+    private double[]? _builtRadii;
     private bool _hasMesh;
     private bool _workerBusy;
     private bool _ready;
@@ -421,6 +423,7 @@ public sealed partial class FarTerrainLod : Node3D
         _builtEast = result.East;
         _builtNorth = result.North;
         _builtOuter = result.Outer;
+        _builtRadii = result.Radii;
         _hasMesh = true;
         _vertexCount = result.Vertices;
         _triangleCount = result.Triangles;
@@ -663,6 +666,7 @@ public sealed partial class FarTerrainLod : Node3D
             East = job.East,
             North = job.North,
             Outer = job.Outer,
+            Radii = job.Radii,
             Vertices = vertexCount,
             Triangles = indexCount / 3,
             SampleMilliseconds = job.SampleMilliseconds,
@@ -773,6 +777,106 @@ public sealed partial class FarTerrainLod : Node3D
 
     private static double ElapsedMilliseconds(long startTimestamp) =>
         (Stopwatch.GetTimestamp() - startTimestamp) * 1000.0 / Stopwatch.Frequency;
+
+    /// <summary>
+    /// Samples the rendered polar mesh triangle at absolute ENU (east, north), returning
+    /// orthometric height and ENU normal (Godot Y-up). Used only by TerrainLodCapture.
+    /// </summary>
+    internal bool SampleRenderedSurface(double east, double north, out double height, out Vector3 normal)
+    {
+        height = 0.0;
+        normal = Vector3.Up;
+        if (_node?.Mesh is not ArrayMesh mesh || _builtRadii is not { Length: >= 2 } radii)
+            return false;
+
+        double de = east - _builtEast;
+        double dn = north - _builtNorth;
+        double r = Math.Sqrt(de * de + dn * dn);
+        if (r < radii[0] || r > radii[^1])
+            return false;
+
+        int row = Array.BinarySearch(radii, r);
+        if (row < 0)
+            row = Math.Clamp(~row - 1, 0, radii.Length - 2);
+        else
+            row = Math.Min(row, radii.Length - 2);
+
+        double angle = Math.Atan2(dn, de);
+        if (angle < 0.0) angle += 2.0 * Math.PI;
+        int col = (int)Math.Floor(angle / (2.0 * Math.PI) * AngularSegments) % AngularSegments;
+        int nextCol = (col + 1) % AngularSegments;
+
+        using var arrays = mesh.SurfaceGetArrays(0);
+        var vertices = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+        var normals = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
+        Vector2[]? uvs = Globe is not null ? arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array() : null;
+
+        int inner = (row + 1) * AngularSegments;
+        int outer = (row + 2) * AngularSegments;
+        int a = inner + col;
+        int b = inner + nextCol;
+        int c = outer + col;
+        int d = outer + nextCol;
+
+        Vector2 p = Globe is not null
+            ? new Vector2((float)de, (float)-dn)
+            : new Vector2((float)east, (float)-north);
+
+        Vector2 Pos2D(int idx) => uvs is not null ? uvs[idx] : new Vector2(vertices[idx].X, vertices[idx].Z);
+
+        if (!TryBarycentric(Pos2D(a), Pos2D(b), Pos2D(c), p, out float wA, out float wB, out float wC))
+        {
+            if (!TryBarycentric(Pos2D(b), Pos2D(d), Pos2D(c), p, out float wb, out float wd, out float wc))
+                return false;
+            return ExtractSample(east, north,
+                vertices[b] * wb + vertices[d] * wd + vertices[c] * wc,
+                (normals[b] * wb + normals[d] * wd + normals[c] * wc).Normalized(),
+                out height, out normal);
+        }
+
+        return ExtractSample(east, north,
+            vertices[a] * wA + vertices[b] * wB + vertices[c] * wC,
+            (normals[a] * wA + normals[b] * wB + normals[c] * wC).Normalized(),
+            out height, out normal);
+    }
+
+    private bool ExtractSample(
+        double east, double north, Vector3 v, Vector3 n, out double height, out Vector3 normal)
+    {
+        if (Globe is { } globe)
+        {
+            var anchor = globe.UnitAt(_builtEast, _builtNorth).Basis;
+            var surface = globe.SurfaceAt(east, north);
+            var ecefPos = anchor.Origin + anchor.ToEcefVector(SimBridge.ToSim(v));
+            height = (ecefPos - surface.Origin).Dot(surface.Up);
+            var ecefN = anchor.ToEcefVector(SimBridge.ToSim(n));
+            normal = new Vector3(
+                (float)ecefN.Dot(surface.East),
+                (float)ecefN.Dot(surface.Up),
+                (float)-ecefN.Dot(surface.North)).Normalized();
+            return true;
+        }
+
+        height = v.Y;
+        normal = n.Normalized();
+        return true;
+    }
+
+    private static bool TryBarycentric(
+        Vector2 a, Vector2 b, Vector2 c, Vector2 p, out float wA, out float wB, out float wC)
+    {
+        Vector2 ab = b - a, ac = c - a, ap = p - a;
+        float denom = ab.Cross(ac);
+        if (Math.Abs(denom) < 1e-8f)
+        {
+            wA = wB = wC = 0f;
+            return false;
+        }
+        wB = ap.Cross(ac) / denom;
+        wC = ab.Cross(ap) / denom;
+        wA = 1.0f - wB - wC;
+        return wA >= -1e-3f && wB >= -1e-3f && wC >= -1e-3f;
+    }
 
     public void Shutdown()
     {
