@@ -23,3 +23,21 @@ style = "gothic"
 replace_generic = true
 model = "coventry-cathedral"
 model_heading_deg = 90.0 # Oriented envelope +X bears 100.641 deg (+6.00 deg tilt to medieval nave axis).
+
+[[landmark]]
+id = "royal-liver-building"
+name = "Royal Liver Building"
+kind = "chateau"
+source = "osm"
+# `building=yes`, name "Royal Liver Building", start_date 1911, wikidata Q1469988
+# (4,570.1 m2 at Pier Head). Walter Aubrey Thomas's 1911 Edwardian Baroque
+# skyscraper: 50.9 m main roof, four 65 m corner domed pavilions, twin 98.2 m
+# clock towers (three 7.6 m dials facing Mersey/N/S on west tower, one inland on
+# east tower; unlit under wartime blackout) crowned by 5.5 m verdigris Liver Birds.
+osm = "way/24611033"
+height_m = 98.2 # Twin clock towers and 5.5 m copper Liver Birds (322 ft / 98.2 m).
+style = "classical"
+replace_generic = true
+model = "royal-liver-building"
+model_heading_deg = 0.0 # +X runs NNW along the Mersey waterfront (329.912 deg); +Y faces the Mersey.
+
