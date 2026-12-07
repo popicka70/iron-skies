@@ -96,3 +96,15 @@ keep_m = 23.2 # Standing NW/SE medieval stone gables above open gutted walls.
 model = "bergen-hakonshallen"
 model_heading_deg = 313 # +X NW along main hall axis, +Y SW facing Vaagen harbour (long edge bears 313.20 deg).
 ground_fit = "max_skirt" # scandes-south-1944 spans 5.50..7.65 m MSL (centre 7.28 m); -10 m flared stone plinth hides skirt cleanly.
+
+[[landmark]]
+id = "bergen-rosenkrantz-tower"
+name = "Rosenkrantz Tower (Bergenhus)"
+kind = "castle"
+source = "osm"
+osm = "way/487618640"
+height_m = 23.6 # Medieval 1270s royal keep enlarged 1560s by Erik Rosenkrantz at Bergenhus Fortress. Mid-1944 state: massive weathered rubble-and-soapstone rectangular keep with blast-gutted roofless battlemented top after the 20 April 1944 ST Voorbode explosion.
+keep_m = 23.6 # Battlemented soapstone parapet above gutted open top deck.
+model = "bergen-rosenkrantz-tower"
+model_heading_deg = 209 # +X SSW facing Vaagen harbourfront, +Y ESE toward Bryggen (long edge bears 208.85 deg).
+ground_fit = "max_skirt" # scandes-south-1944 spans 1.88..3.66 m MSL (centre 2.67 m); -10 m stone harbour footings hide skirt cleanly.

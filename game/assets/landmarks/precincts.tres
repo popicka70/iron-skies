@@ -164,7 +164,8 @@ Polygons = Dictionary[String, PackedVector2Array]({
 "kronborg-castle": PackedVector2Array(-0.68, -0.66, 0.68, -0.66, 0.68, 0.66, -0.68, 0.66),
 "akershus-fortress": PackedVector2Array(-0.51, -0.22, -0.10, -0.52, 0.34, -0.48, 0.52, 0.48, -0.28, 0.52, -0.51, 0.10),
 "oslo-city-hall": PackedVector2Array(-0.51, -0.51, 0.51, -0.51, 0.51, -0.24, 0.25, -0.24, 0.25, 0.24, 0.51, 0.24, 0.51, 0.51, -0.51, 0.51),
-"bergen-hakonshallen": PackedVector2Array(-0.37, -0.10, -0.29, -0.51, -0.14, -0.51, -0.14, -0.10, 0.51, -0.10, 0.51, 0.51, -0.37, 0.51, -0.37, 0.45, -0.51, 0.42, -0.51, 0.20, -0.37, 0.19)
+"bergen-hakonshallen": PackedVector2Array(-0.37, -0.10, -0.29, -0.51, -0.14, -0.51, -0.14, -0.10, 0.51, -0.10, 0.51, 0.51, -0.37, 0.51, -0.37, 0.45, -0.51, 0.42, -0.51, 0.20, -0.37, 0.19),
+"bergen-rosenkrantz-tower": PackedVector2Array(-0.51, -0.25, -0.06, -0.51, 0.51, -0.51, 0.51, 0.51, -0.51, 0.51)
 })
 Silhouettes = Dictionary[String, Vector2]({
 "amiens-cathedral": Vector2(12, 3.2),
@@ -327,5 +328,6 @@ Silhouettes = Dictionary[String, Vector2]({
 "kronborg-castle": Vector2(84, 2.0),
 "akershus-fortress": Vector2(70, 1.8),
 "oslo-city-hall": Vector2(48, 2.2),
-"bergen-hakonshallen": Vector2(28, 1.8)
+"bergen-hakonshallen": Vector2(28, 1.8),
+"bergen-rosenkrantz-tower": Vector2(16, 2.2)
 })
