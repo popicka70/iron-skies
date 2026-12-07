@@ -230,7 +230,9 @@ internal sealed class SpitfireCockpit : IHeroCockpit
                 "CockpitFrame" => (new Color("#626754"), new Color("#c6cac2"), 0.36f, 0.26f, 0.10f, 440.0f, 0.58f, 0.44f, 0.0f, 0.0f),
                 "CockpitFrameFlange" => (new Color("#43483b"), new Color("#bcc0b8"), 0.34f, 0.30f, 0.10f, 460.0f, 0.56f, 0.54f, 0.0f, 0.0f),
                 "CockpitBakelite" => (new Color("#282420"), new Color("#584c40"), 0.36f, 0.02f, 0.14f, 520.0f, 0.22f, 0.38f, 0.0f, 0.0f),
-                "CockpitBakeliteBrown" => (new Color("#783724"), new Color("#ab6448"), 0.34f, 0.03f, 0.12f, 520.0f, 0.20f, 0.30f, 0.0f, 0.0f),
+                // Wartime dark walnut-brown phenolic Bakelite (2.25-in small-case gauges & levers;
+                // calibrated against FOF Mk XVI & Kbely Mk IX — muted dark brown, never bright red).
+                "CockpitBakeliteBrown" => (new Color("#462c1e"), new Color("#6e503d"), 0.38f, 0.03f, 0.12f, 520.0f, 0.18f, 0.34f, 0.0f, 0.0f),
                 "CockpitAlloy" => (new Color("#a4aaa2"), new Color("#d4d8d2"), 0.36f, 0.78f, 0.08f, 440.0f, 0.52f, 0.44f, 0.0f, 0.82f),
                 "CockpitResin" => (new Color("#623422"), new Color("#926a50"), 0.44f, 0.03f, 0.22f, 380.0f, 0.24f, 0.38f, 0.0f, 0.0f),
                 "CockpitLeather" => (new Color("#2d221a"), new Color("#564334"), 0.60f, 0.00f, 0.38f, 540.0f, 0.24f, 0.36f, 0.0f, 0.0f),

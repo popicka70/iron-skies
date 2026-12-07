@@ -129,7 +129,7 @@ def build(atlas: str, output: Path, exterior: Path):
     rail = material("CockpitFrame", (.118, .128, .088), .36, .26)
     flange = material("CockpitFrameFlange", (.056, .063, .044), .34, .30)
     black = material("CockpitBakelite", (.034, .030, .027), .38)
-    bakelite_brown = material("CockpitBakeliteBrown", (.185, .052, .028), .36)
+    bakelite_brown = material("CockpitBakeliteBrown", (.062, .030, .017), .38)
     alloy = material("CockpitAlloy", (.42, .44, .41), .32, .76)
     steel = material("CockpitSteel", (.32, .34, .31), .34, .74)
     silver = material("CockpitFasteners", (.28, .29, .26), .40, .62)
@@ -278,14 +278,22 @@ def build(atlas: str, output: Path, exterior: Path):
         return (((slot % COLS) * CELL + 2 + tile * u) / SIZE,
                 1 - ((slot // COLS) * CELL + 2 + tile * (1 - v)) / SIZE)
 
-    def rim(name, x, y, z, r, bezel_mat=None):
-        """Deep machined instrument bezel with outer mounting collar, bevelled barrel,
-        and inner recess (zero floating dials)."""
+    def rim(name, x, y, z, r, bezel_mat=None, slim=False):
+        """Machined/moulded instrument bezel with outer mounting collar, bevelled barrel,
+        and inner recess (zero floating dials). Small 2.25-in wartime engine gauges
+        (Boost, Oil Temp, Coolant Temp per AP 1565J Fig. 1 / FOF / Kbely) use a slim,
+        low-profile phenolic Bakelite bezel instead of the deep 3.25-in flight case."""
         bmat = bezel_mat or black
-        profile = [
-            (1.11, .014), (1.11, .001), (1.065, -.004), (1.035, -.011),
-            (.995, -.0135), (.925, -.012), (.885, -.0075), (.865, .003),
-        ]
+        if slim:
+            profile = [
+                (1.055, .006), (1.055, .000), (1.045, -.0025), (1.022, -.0070),
+                (.988, -.0082), (.946, -.0078), (.912, -.0050), (.898, .001),
+            ]
+        else:
+            profile = [
+                (1.11, .014), (1.11, .001), (1.065, -.004), (1.035, -.011),
+                (.995, -.0135), (.925, -.012), (.885, -.0075), (.865, .003),
+            ]
         n = 40
         verts = [(x + vx, yy, z + vz) for rr, off in profile for vx, yy, vz in circular(rr * r, y + off, n)]
         obj = mesh(name, verts,
@@ -509,10 +517,17 @@ def build(atlas: str, output: Path, exterior: Path):
     glazing = []
     for name, x, z, r in gauges:
         y = .553 if abs(x) < .196 else .576
-        bmat = bakelite_brown if name in bakelite_brown_gauges else black
-        rim("Bezel", x, y, z, r, bezel_mat=bmat)
-        face("Dial", x, y - .0035, z, .91 * r, SLOTS[name])
-        circle = circular(.870 * r, y - .010, 40)
+        is_small_bakelite = name in bakelite_brown_gauges
+        bmat = bakelite_brown if is_small_bakelite else black
+        rim("Bezel", x, y, z, r, bezel_mat=bmat, slim=is_small_bakelite)
+        dial_y = y - (.0022 if is_small_bakelite else .0035)
+        glass_y = y - (.0068 if is_small_bakelite else .010)
+        needle_y = y - (.0042 if is_small_bakelite else .0065)
+        boss_y = y - (.0058 if is_small_bakelite else .0085)
+        dial_r = (.93 if is_small_bakelite else .91) * r
+        glass_r = (.910 if is_small_bakelite else .870) * r
+        face("Dial", x, dial_y, z, dial_r, SLOTS[name])
+        circle = circular(glass_r, glass_y, 40)
         glazing.append(mesh("Gauge cover", [(x + vx, yy, z + vz) for vx, yy, vz in circle],
                             [tuple(range(len(circle)))], gauge_glass))
         # Authentic 4-corner instrument mounting screws (not 2!)
@@ -520,13 +535,13 @@ def build(atlas: str, output: Path, exterior: Path):
             for dz in (-.78, .78):
                 screw(x + dx * r, y - .004, z + dz * r, .0024)
         if name == "Horizon":
-            live.append(face("HorizonBall", x, y - .0065, z, .70 * r))
+            live.append(face("HorizonBall", x, needle_y, z, .70 * r))
         elif name == "Direction":
-            live.append(face("DirectionCard", x, y - .0065, z, .72 * r, SLOTS["Compass"]))
+            live.append(face("DirectionCard", x, needle_y, z, .72 * r, SLOTS["Compass"]))
             block("Lubber line", (x, y - .009, z + r * .54), (.002, .002, .013), ink, .0005)
         elif name not in {"Oxygen", "ElevTrimGauge"}:
-            obj = needle("Needle" + name, x, y - .0065, z, .86 * r)
-            disk("Needle boss", x, y - .0085, z, .0045, .003, ink, 12)
+            obj = needle("Needle" + name, x, needle_y, z, .86 * r)
+            disk("Needle boss", x, boss_y, z, .0045, .003, ink, 12)
             if name == "Brakes":
                 obj.rotation_euler.y = math.radians(-135)
                 live.remove(obj)
