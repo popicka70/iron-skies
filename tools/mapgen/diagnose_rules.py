@@ -74,6 +74,8 @@ OPT_IN_KEYS = (
     "drop.post_war_estates",
     "drop.post_war_airports",
     "drop.post_war_heritage",
+    "drop.osm_ways",
+    "drop.osm_relations",
     "drop.levels_core",
     "drop.water_1944",
     "drop.reclaimed_land",
@@ -108,6 +110,8 @@ OPT_IN_HELP = {
     "drop.post_war_estates": "overspill estates and their street grid",
     "drop.post_war_airports": "airports that did not exist in 1944",
     "drop.post_war_heritage": "modern listed buildings inside a circle",
+    "drop.osm_ways": "specific diagnosed post-war buildings listed by OSM way id",
+    "drop.osm_relations": "specific diagnosed post-war buildings listed by OSM relation id",
     "drop.levels_core": "a higher storey cap in one city's core",
     "drop.water_1944": "land that was water in June 1944",
     "drop.reclaimed_land": "post-war reclaimed land (circles)",
@@ -571,8 +575,10 @@ def detail_rows(changed: list, limit: int) -> list[dict]:
         tags = fp.tags
         levels = bs.parse_metres(tags.get("building:levels"))
         height = bs.parse_metres(tags.get("height"))
+        kind, osm_id = bs.footprint_osm_source(fp.id)
         rows.append({
             "osmArea": fp.id >> 3,
+            "osmSource": f"{kind}/{osm_id}",
             "ring": fp.id & 7,
             "footprintId": fp.id,
             "areaM2": round(fp.polygon.area, 1),
@@ -1101,7 +1107,8 @@ def print_report(report: dict, *, colour: bool | None = None) -> None:
             where = (f"  core {core['name'] or core['kind'] or '—'}"
                      f" {core['distanceM']} m" if core["distanceM"] is not None
                      else "")
-            print(f"  osm area {row['osmArea']} ring {row['ring']}  "
+            source = f" ({row['osmSource']})" if row.get("osmSource") else ""
+            print(f"  osm area {row['osmArea']}{source} ring {row['ring']}  "
                   f"{row['areaM2']:,.0f} m²  "
                   f"{obb['lengthM']:.1f} × {obb['widthM']:.1f} m "
                   f"yaw {obb['yawDeg']:.0f}°{levels}{height}")

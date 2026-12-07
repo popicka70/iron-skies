@@ -614,7 +614,8 @@ python3 tools/mapgen/diagnose_rules.py --theatre rhine-ruhr-1944 \
   are read-only for a diagnosis; only a stale cache is written.
 - **Baseline** (default) is the region's era with the opt-in `[drop.*]`/`[bridges]`
   tables removed: `drop.new_towns`, `drop.post_war_estates`,
-  `drop.post_war_airports`, `drop.post_war_heritage`, `drop.levels_core`,
+  `drop.post_war_airports`, `drop.post_war_heritage`, `drop.osm_ways`,
+  `drop.osm_relations`, `drop.levels_core`,
   `drop.water_1944`, `drop.reclaimed_land`, `bridges.keep`, `bridges.drop`,
   `bridges.drop_structures`. That is what the region kept before it added those
   tables. `drop.modern_slabs`, `drop.modern_halls`, `keep.military`,
@@ -776,6 +777,31 @@ church/farm inside the circle. It drops the high-rise without touching the
 2–3 storey Gronau villas or the 1949 provisional parliament. Absent table =
 off (R01–R06 byte-identical). Cite the diagnosis circle in a TOML comment and
 do not use it for a whole city core.
+
+**`[drop] osm_ways` / `osm_relations` — specific diagnosed post-war buildings.**
+Opt-in lists under `[drop]` (`osm_ways = [...]`, `osm_relations = [...]`);
+absent or empty = off, so regions without the keys stay byte-identical. Use
+real, human-checkable OSM way and relation ids (`openstreetmap.org/way/<id>` or
+`/relation/<id>`), not libosmium's shifted area ids: `build_structures` decodes
+`footprint_id = (area_id << 3) | ring_index` via `area_id = footprint_id >> 3`,
+where `(area_id & 1) == 0` is a closed way (`way_id = area_id >> 1`) and
+`(area_id & 1) == 1` is a multipolygon relation (`relation_id = area_id >> 1`),
+matching every outer ring of the object (`diagnose_rules.py --detail` prints
+both `osmArea` and `way/<id>`/`relation/<id>`). The rule runs **before**
+`[keep]` (and before `[drop.post_war_heritage]`, after `tiny` and
+`water_1944`/`reclaimed_land`), with drop reasons `osm_way` and `osm_relation`,
+so it removes rebuilt churches (`amenity=place_of_worship`), modern memorials
+(`historic=memorial`) and mis-dated replicas that `[keep]` would otherwise
+protect. **Last resort only:** use it for individual diagnosed post-war or
+demolished-and-rebuilt buildings that no generic tag, date or site circle can
+reach without collateral damage (e.g. Kyiv's 1997–99 rebuild of St Michael's
+Cathedral beside its surviving 1713 Refectory Church, or Brest Fortress's 1971
+104.5 m Bayonet obelisk); always cite dates, historical sources and pinned PBF
+verification in a TOML comment. **Repin caveat:** verify every listed id against
+the pinned PBF, and re-check the list with `diagnose_rules.py` after any
+`--repin` — OSM contributors occasionally split, merge or convert a closed way
+into a multipolygon relation (or vice versa), which changes the id or moves it
+between `osm_ways` and `osm_relations`.
 
 **`[drop.new_towns]` — post-war new towns (R04).** The Mark I/II new towns are the one
 mass that the other rules cannot separate: they are low-rise, inside the 1975 GHSL mask,

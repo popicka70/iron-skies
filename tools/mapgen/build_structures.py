@@ -645,6 +645,19 @@ class Footprint:
     order_key: tuple = (0, 0)        # (100 m cell first source index, position)
 
 
+def footprint_osm_source(footprint_id: int) -> tuple[str, int]:
+    """Decode ``footprint_id`` back to ``("way" | "relation", osm_id)``.
+
+    ``read_osm`` and ``_bucket_stream`` pack ``footprint_id = (area_id << 3) |
+    ring_index`` (up to ``MAX_OUTER_RINGS = 8`` outer rings), and libosmium
+    encodes ``Area.id`` as ``(way_id << 1) | 0`` for a closed way
+    (``area.from_way() == True``) and ``(relation_id << 1) | 1`` for a
+    multipolygon relation (``area.from_way() == False``).
+    """
+    area_id = footprint_id >> 3
+    return ("relation" if (area_id & 1) else "way", area_id >> 1)
+
+
 def keep_reason(tags: dict, era: dict, footprint_id: int | None = None) -> str | None:
     keep = era["keep"]
     # R19: a few genuine 1944 hangars/technical buildings have no `building`
@@ -853,6 +866,31 @@ def post_war_site_reason(fp: Footprint, era: dict) -> str | None:
     return None
 
 
+def osm_drop_reason(fp: Footprint, era: dict) -> str | None:
+    """Drop specific diagnosed post-war buildings by real OSM way/relation id.
+
+    Opt-in ``[drop] osm_ways = [...]`` and ``[drop] osm_relations = [...]``
+    (absent or empty = off, so regions without the keys stay byte-identical).
+    Uses human-checkable OSM way/relation ids (openstreetmap.org/way/<id> or
+    /relation/<id>), not libosmium's shifted area ids, and matches every outer
+    ring of the object. Runs before ``[keep]`` so a rebuilt church
+    (``amenity=place_of_worship``) or post-war memorial (``historic=memorial``)
+    can be removed without widening a heuristic rule.
+    """
+    drop = era["drop"]
+    ways = drop.get("osm_ways")
+    relations = drop.get("osm_relations")
+    if not ways and not relations:
+        return None
+    kind, osm_id = footprint_osm_source(fp.id)
+    if kind == "way":
+        if ways and osm_id in ways:
+            return "osm_way"
+    elif relations and osm_id in relations:
+        return "osm_relation"
+    return None
+
+
 def post_war_heritage_reason(fp: Footprint, era: dict) -> str | None:
     """Why a modern heritage-listed building is still post-war (opt-in).
 
@@ -1024,6 +1062,12 @@ def drop_reason(fp: Footprint, era: dict) -> str | None:
     # `building=farm` must not survive through the farm protection.
     if fp.water_reason:
         return fp.water_reason
+    # Explicit per-id post-war overrides run before [keep] (and before the
+    # heuristic heritage circle): a demolished-and-rebuilt church or a post-war
+    # memorial tagged `historic=memorial` would otherwise survive via [keep].
+    osm_drop = osm_drop_reason(fp, era)
+    if osm_drop:
+        return osm_drop
     # A modern heritage-listed tower also runs before [keep] (opt-in, R07):
     # without this, `heritage` protects Bonn's 1969 Langer Eugen forever.
     heritage = post_war_heritage_reason(fp, era)
