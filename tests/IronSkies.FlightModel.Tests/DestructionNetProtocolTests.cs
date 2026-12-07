@@ -565,4 +565,93 @@ public class DestructionNetProtocolTests
         Assert.Equal(rev, blockRev);
         Assert.Contains(grid, b => b > 0);
     }
+
+    [Fact]
+    public void SourcePinFingerprint_MatchesAcrossDifferentBinaryCellsAndChangesWhenPinChanges()
+    {
+        string tempRootA = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"is-fp-a-{Guid.NewGuid():N}");
+        string tempRootB = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"is-fp-b-{Guid.NewGuid():N}");
+        string tempRootC = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"is-fp-c-{Guid.NewGuid():N}");
+
+        try
+        {
+            WriteSyntheticBundle(tempRootA, osmSha: "98fb87f001cc", cellRecordCount: 10, landmarkKey: 0xF000_0000_0000_0001UL);
+            // Bundle B has the EXACT SAME source pins + landmark keys, but different cell list/counts (simulating pop9 vs local).
+            WriteSyntheticBundle(tempRootB, osmSha: "98fb87f001cc", cellRecordCount: 99, landmarkKey: 0xF000_0000_0000_0001UL);
+            // Bundle C has a DIFFERENT OSM PBF SHA-256 pin.
+            WriteSyntheticBundle(tempRootC, osmSha: "deadbeefcafe", cellRecordCount: 10, landmarkKey: 0xF000_0000_0000_0001UL);
+
+            var flatGround = new FlatGround();
+            StructureObstacleField fieldA = StructureObstacleField.Discover(tempRootA, flatGround)!;
+            StructureObstacleField fieldB = StructureObstacleField.Discover(tempRootB, flatGround)!;
+            StructureObstacleField fieldC = StructureObstacleField.Discover(tempRootC, flatGround)!;
+
+            Assert.NotNull(fieldA);
+            Assert.NotNull(fieldB);
+            Assert.NotNull(fieldC);
+            Assert.NotEqual(0UL, fieldA.SourcePinFingerprint);
+            Assert.Equal(fieldA.SourcePinFingerprint, fieldB.SourcePinFingerprint);
+            Assert.NotEqual(fieldA.SourcePinFingerprint, fieldC.SourcePinFingerprint);
+            Assert.True(fieldA.LandmarkPositions.ContainsKey(0xF000_0000_0000_0001UL));
+        }
+        finally
+        {
+            if (System.IO.Directory.Exists(tempRootA)) System.IO.Directory.Delete(tempRootA, true);
+            if (System.IO.Directory.Exists(tempRootB)) System.IO.Directory.Delete(tempRootB, true);
+            if (System.IO.Directory.Exists(tempRootC)) System.IO.Directory.Delete(tempRootC, true);
+        }
+    }
+
+    private sealed class FlatGround : IGroundSurface
+    {
+        public double HeightAt(double east, double north) => 0.0;
+    }
+
+    private static void WriteSyntheticBundle(string root, string osmSha, int cellRecordCount, ulong landmarkKey)
+    {
+        string structDir = System.IO.Path.Combine(root, "test-region-1944", "structures");
+        System.IO.Directory.CreateDirectory(structDir);
+
+        string manifest = $$"""
+            {
+              "version": 2,
+              "cellSizeMeters": 2000.0,
+              "era": "normandy",
+              "year": 1944,
+              "registry": ["test-region-1944"],
+              "sources": {
+                "osm": [
+                  { "region": "europe/france/basse-normandie", "sha256": "{{osmSha}}" }
+                ],
+                "ghsl": {
+                  "product": "GHS_BUILT_S_E1975",
+                  "version": "V1-0",
+                  "sha256": { "R4_C18": "aaa111", "R4_C19": "bbb222" }
+                }
+              },
+              "cells": [
+                { "x": 0, "y": 0, "file": "cells/c_0_0.bin", "records": {{cellRecordCount}} }
+              ]
+            }
+            """;
+        System.IO.File.WriteAllText(System.IO.Path.Combine(structDir, "manifest.json"), manifest);
+
+        string landmarks = $$"""
+            {
+              "version": 1,
+              "landmarks": [
+                {
+                  "key": {{landmarkKey}},
+                  "id": "test-abbey",
+                  "kind": "abbey",
+                  "style": "romanesque",
+                  "height_m": 20.0,
+                  "centre": [1000.0, -5000.0],
+                  "ring": [[990.0, -5010.0], [1010.0, -5010.0], [1010.0, -4990.0], [990.0, -4990.0]]
+                }
+              ]
+            }
+            """;
+        System.IO.File.WriteAllText(System.IO.Path.Combine(structDir, "landmarks.json"), landmarks);
+    }
 }

@@ -21,6 +21,12 @@ public sealed partial class NetworkClient : Node
     /// <summary>Server-owned defensive-gun fire event (spec 0011 S2b goal 4), for the tracer/flash.</summary>
     public event Action<NetGunnerFire>? GunnerFireReceived;
 
+    /// <summary>Destruction protocol version & source-pin compatibility handshake (spec 0022 D3.3).</summary>
+    public event Action<NetStructureCompat>? StructureCompatReceived;
+
+    /// <summary>Raw Channel 2 destruction packet (types 18..21, 23; spec 0022 D3.3).</summary>
+    public event Action<byte[]>? DestructionPacketReceived;
+
     public bool Connected { get; private set; }
     public bool Failed { get; private set; }
     public bool Joined { get; private set; }
@@ -95,6 +101,30 @@ public sealed partial class NetworkClient : Node
         _multiplayer.SendBytes(data, 1, MultiplayerPeer.TransferModeEnum.Unreliable, 1);
     }
 
+    /// <summary>Sends the client's destruction compatibility handshake on Channel 0 reliable.</summary>
+    public void SendStructureCompat(byte[] data)
+    {
+        if (!Connected || _multiplayer is null)
+        {
+            return;
+        }
+
+        _multiplayer.SendBytes(data, 1, MultiplayerPeer.TransferModeEnum.Reliable, 0);
+    }
+
+    /// <summary>Sends a client destruction revision ack on Channel 2 unreliable.</summary>
+    public void SendStructureAck(byte[] data)
+    {
+        if (!Connected || !Joined || _multiplayer is null)
+        {
+            return;
+        }
+
+        _multiplayer.SendBytes(
+            data, 1, MultiplayerPeer.TransferModeEnum.Unreliable,
+            DestructionNetProtocol.DestructionChannel);
+    }
+
     private void OnConnected()
     {
         Connected = true;
@@ -157,6 +187,7 @@ public sealed partial class NetworkClient : Node
                     GlobeNetProtocol.RequiresGlobe => "World frame mismatch: server requires --globe.",
                     GlobeNetProtocol.RequiresFlat => "World frame mismatch: connect without --globe.",
                     GlobeNetProtocol.WrongVersion => "Incompatible globe protocol version.",
+                    DestructionNetProtocol.IncompatibleVersionReason => "Incompatible destruction protocol version.",
                     _ => $"Authentication failed ({reason})",
                 };
                 GD.PushError(message);
@@ -192,6 +223,19 @@ public sealed partial class NetworkClient : Node
             case NetProtocol.TypeSnapshotDeltaMulti:
             case GlobeNetProtocol.TypeSnapshot:
                 SnapshotPacketReceived?.Invoke(packet);
+                break;
+
+            case DestructionNetProtocol.TypeStructCompat when DestructionNetProtocol.TryDecodeCompat(
+                packet, out NetStructureCompat compat):
+                StructureCompatReceived?.Invoke(compat);
+                break;
+
+            case DestructionNetProtocol.TypeStructCellDelta:
+            case DestructionNetProtocol.TypeStructCellFull:
+            case DestructionNetProtocol.TypeStructBlockSummary:
+            case DestructionNetProtocol.TypeStructLandmarks:
+            case DestructionNetProtocol.TypeStructDetonation:
+                DestructionPacketReceived?.Invoke(packet);
                 break;
         }
     }

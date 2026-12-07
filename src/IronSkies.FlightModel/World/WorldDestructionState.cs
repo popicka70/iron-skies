@@ -371,7 +371,8 @@ public sealed class WorldDestructionState : IBuildingDamageReader
     /// </summary>
     public void Prewarm(int cellCount, int entriesPerCell = 64, int landmarkCount = 32)
     {
-        int clampedEntries = System.Math.Clamp(entriesPerCell, 16, _maxTrackedPerCell);
+        int minEntries = System.Math.Min(16, _maxTrackedPerCell);
+        int clampedEntries = System.Math.Clamp(entriesPerCell, minEntries, _maxTrackedPerCell);
         if (cellCount > _cells.Length)
         {
             Array.Resize(ref _cells, cellCount);
