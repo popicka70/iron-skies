@@ -77,15 +77,23 @@ instance uniform float curvature = 0.0;
 // xy: source grid origin relative to the render cell; z: use source grid UV.
 instance uniform vec3 globe_grid = vec3(0.0);
 instance uniform vec3 lod_tint = vec3(1.0, 0.0, 1.0);
+// Set to 0.0 on flat lowland chunks (< 250 m MSL and < 17 deg slope everywhere)
+// so Normandy/lowland pixels skip the rock/scree shader branch completely.
+instance uniform float rock_chunk_enable = 1.0;
 uniform int lod_debug = 0;
 // Render-space XZ focus position (east - originEast, -(north - originNorth)) driving
 // continuous CDLOD vertex + normal geomorphing across near chunks and far clipmap rings.
 uniform vec2 terrain_focus = vec2(0.0);
+// Render-origin wrapped modulo 4096 m (computed in double on CPU) so world-locked rock
+// UVs stay stationary across floating-origin rebases with sub-mm precision.
+uniform vec2 rock_origin_wrap = vec2(0.0);
 const float EARTH_RADIUS = 6371000.0;
 varying vec3 world_pos;
 varying vec2 source_pos;
 varying vec2 geographic_pos;
 varying vec3 world_normal;
+varying float elev_m;
+varying vec3 local_up;
 
 float hash12(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -227,6 +235,15 @@ void vertex() {
         VERTEX += CUSTOM0.xyz * m;
         NORMAL = normalize(NORMAL + CUSTOM1.xyz * m);
         world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+    }
+    // Orthometric elevation MSL and local vertical before visual curvature drop
+    // (works identically in flat and --globe modes).
+    if (globe_grid.z > 0.5) {
+        elev_m = world.y + dot(world, world) / (2.0 * EARTH_RADIUS);
+        local_up = normalize(vec3(world.x / EARTH_RADIUS, 1.0, world.z / EARTH_RADIUS));
+    } else {
+        elev_m = world.y;
+        local_up = vec3(0.0, 1.0, 0.0);
     }
     if (curvature > 0.0) {
         vec2 delta = world.xz - CAMERA_POSITION_WORLD.xz;
@@ -569,6 +586,117 @@ void fragment() {
         }
     }
 
+    // Step 1: Per-pixel rock / scree / snow-ledge mask (slope + curvature + altitude
+    // + Sentinel-2 ortho colour + OSM forest canopy/water suppression).
+    // Lowland chunks (rock_chunk_enable == 0) and flat low pixels early-out at ~0 cost.
+    float rock_mask = 0.0;
+    float scree_mask = 0.0;
+    float snow_mask = 0.0;
+    float rock_veg_green = 0.0;
+    float rock_forest_mask = canopy_edge;
+    if (rock_chunk_enable > 0.5) {
+        vec3 n_w = normalize(world_normal);
+        vec3 up_w = normalize(local_up);
+        float slope_cos = clamp(dot(n_w, up_w), 0.0, 1.0);
+        // Compute screen-space curvature in uniform chunk-level control flow (zero quad-edge artefacts).
+        vec3 dndx = dFdx(n_w);
+        vec3 dndy = dFdy(n_w);
+        vec3 dpdx = dFdx(world_pos);
+        vec3 dpdy = dFdy(world_pos);
+        // Fast scalar early-out for gentle lowlands (< 12.8 deg slope and < 1,200 m MSL) or water.
+        if (water < 0.5 && (slope_cos < 0.975 || elev_m > 1200.0)) {
+            float sin_slope = sqrt(max(0.0, 1.0 - slope_cos * slope_cos));
+            float cam_dist = length(world_pos - CAMERA_POSITION_WORLD);
+
+            // Approximate perceptual sRGB from linear Sentinel-2 ortho for chroma/luma thresholds.
+            vec3 p_srgb = sqrt(max(photo, vec3(0.0)));
+            float p_luma = dot(p_srgb, vec3(0.299, 0.587, 0.114));
+            float p_max = max(p_srgb.r, max(p_srgb.g, p_srgb.b));
+            float p_min = min(p_srgb.r, min(p_srgb.g, p_srgb.b));
+            float p_sat = (p_max - p_min) / max(p_max, 0.001);
+
+            // True vegetation greenness: g - max(r, b) distinguishes green & olive alpine meadows
+            // from bare granite/limestone (where r >= g).
+            float true_green = p_srgb.g - max(p_srgb.r, p_srgb.b);
+            rock_veg_green = smoothstep(0.006, 0.032, true_green);
+
+            // Query OSM forest canopy if not already populated (e.g. below 450 m AGL).
+            if (canopy_enabled > 0.5 && rock_forest_mask < 0.7) {
+                if (forest_page_visible != 0) {
+                    vec2 fm = forest_detail
+                        ? forest_map
+                        : (source_pos + forest_page_origin) * vec2(1.0, -1.0) / 16000.0;
+                    vec2 pg = floor(fm);
+                    if (all(lessThanEqual(abs(pg - forest_page_center), vec2(1.0)))) {
+                        vec2 sl = mod(pg, vec2(3.0));
+                        int ly = int(sl.x + sl.y * 3.0);
+                        if ((forest_page_visible & (1 << ly)) != 0) {
+                            float f_cov = textureLod(forest_pages, vec3(fract(fm), float(ly)), 0.0).r;
+                            rock_forest_mask = max(rock_forest_mask, smoothstep(0.20, 0.75, f_cov));
+                        }
+                    }
+                }
+                if (rock_forest_mask < 0.25) {
+                    vec4 c_far = sample_canopy_lod(source_pos);
+                    rock_forest_mask = max(rock_forest_mask, smoothstep(0.08, 0.55, c_far.r));
+                }
+            }
+
+            // Snow/glacier detected from bright neutral Sentinel-2 ortho above alpine snowline;
+            // snow sits on gentle-to-moderate slopes (< 30 deg), breaks up on 30-48 deg ledges,
+            // and sheds off vertical cliff faces (> 48 deg) to expose dark fractured bedrock.
+            float snow_photo = smoothstep(0.56, 0.74, p_luma)
+                * (1.0 - smoothstep(0.14, 0.28, p_sat))
+                * smoothstep(900.0, 1700.0, elev_m);
+            float snow_slope_keep = 1.0 - smoothstep(0.50, 0.74, sin_slope); // 30..48 deg
+            snow_mask = snow_photo * snow_slope_keep;
+            float snow_shed_rock = snow_photo * (1.0 - snow_slope_keep);
+
+            // Bare / grey-buff alpine ortho: non-green and low saturation.
+            // Below 1,800 m (e.g. Scottish Highlands), tight saturation (< 0.30) keeps warm
+            // brown heather/peat moorland intact; high alpine (> 2,400 m) admits warm granite.
+            float sat_cap = mix(0.30, 0.42, smoothstep(1500.0, 2500.0, elev_m));
+            float ortho_bare = (1.0 - rock_veg_green)
+                * (1.0 - smoothstep(sat_cap - 0.14, sat_cap, p_sat))
+                * (1.0 - snow_photo * 0.85);
+            float alt_alpine = smoothstep(900.0, 2200.0, elev_m);
+
+            // Screen-space geometric mean curvature: +convex ridge, -concave gully/footslope.
+            float curv_raw = dot(dndx, dpdx) / max(dot(dpdx, dpdx), 1e-3)
+                + dot(dndy, dpdy) / max(dot(dpdy, dpdy), 1e-3);
+            float curv = clamp(curv_raw * 110.0, -1.0, 1.0)
+                * (1.0 - smoothstep(8000.0, 25000.0, cam_dist));
+
+            // Bedrock / cliff mask:
+            //   - steep_rock: 30..44 deg (sin 0.50..0.70), strongly suppressed on green/heather slopes
+            //   - sheer_cliff: 39..52 deg (sin 0.63..0.79), always exposed cliff rock
+            //   - bare_rock: 24..37 deg (sin 0.41..0.60) where ortho is bare + alpine/convex
+            //   - high_ridge_rock: > 2100 m bare convex crests even where coarse DEM softens slope
+            float steep_rock = smoothstep(0.50, 0.70, sin_slope) * (0.20 + 0.80 * ortho_bare);
+            float sheer_cliff = smoothstep(0.63, 0.79, sin_slope);
+            float bare_rock = smoothstep(0.41, 0.60, sin_slope + max(curv, 0.0) * 0.10)
+                * ortho_bare * (0.35 + 0.65 * alt_alpine);
+            float high_ridge_rock = smoothstep(2100.0, 2900.0, elev_m) * ortho_bare
+                * smoothstep(0.24, 0.44, sin_slope + max(curv, 0.0) * 0.18);
+
+            float raw_rock = max(max(steep_rock, bare_rock), max(high_ridge_rock, snow_shed_rock));
+            raw_rock = max(raw_rock, sheer_cliff);
+
+            float water_suppress = 1.0 - smoothstep(0.05, 0.35, water);
+            float forest_keep = mix(1.0 - rock_forest_mask * 0.92, 1.0, sheer_cliff);
+            rock_mask = clamp(raw_rock * forest_keep * (1.0 - snow_mask) * water_suppress, 0.0, 1.0);
+
+            // Scree / talus mask: slope feet & alpine debris aprons below cliffs (13..33 deg,
+            // concave footslopes + bare alpine ortho, suppressed where bedrock/snow/meadow/forest win).
+            float scree_slope = smoothstep(0.22, 0.34, sin_slope) * (1.0 - smoothstep(0.46, 0.60, sin_slope));
+            float scree_conc = 0.35 + 0.65 * smoothstep(0.20, -0.30, curv);
+            scree_mask = clamp(scree_slope * scree_conc * ortho_bare
+                * smoothstep(700.0, 1600.0, elev_m)
+                * (1.0 - rock_forest_mask) * (1.0 - snow_mask)
+                * (1.0 - rock_mask) * water_suppress, 0.0, 1.0);
+        }
+    }
+
     ALBEDO = albedo;
     ROUGHNESS = mix(ROUGHNESS, 0.25, water);
     ROUGHNESS = mix(ROUGHNESS, 0.96, canopy_edge);
@@ -583,6 +711,18 @@ void fragment() {
             debug_color = mix(vec3(0.25), vec3(0.05, 0.9, 0.1), canopy_edge);
         } else if (lod_debug == 4) {
             debug_color = photo;
+        } else if (lod_debug == 5) {
+            // Rock surface mask debug:
+            //   Red-orange = exposed bedrock/cliff (rock_mask)
+            //   Yellow     = scree/talus (scree_mask)
+            //   Cyan-white = snow on ledges/gentle slopes (snow_mask)
+            //   Green      = preserved meadows & forests
+            vec3 base_d = photo * 0.45;
+            float veg_vis = max(rock_forest_mask, rock_veg_green * (1.0 - rock_mask));
+            debug_color = mix(base_d, vec3(0.08, 0.55, 0.12), veg_vis * 0.65);
+            debug_color = mix(debug_color, vec3(0.95, 0.82, 0.12), scree_mask);
+            debug_color = mix(debug_color, vec3(0.96, 0.22, 0.08), rock_mask);
+            debug_color = mix(debug_color, vec3(0.55, 0.92, 1.00), snow_mask);
         }
         ALBEDO = vec3(0.0);
         EMISSION = debug_color;

@@ -126,7 +126,8 @@ public sealed partial class TerrainWorld : Node3D
         _waterMask = waterMask;
         _legacyFar = legacyFar;
         string[] args = OS.GetCmdlineUserArgs();
-        _lodDebug = Array.IndexOf(args, "--lod-debug-ortho") >= 0 ? 2
+        _lodDebug = Array.IndexOf(args, "--lod-debug-rock") >= 0 ? 5
+            : Array.IndexOf(args, "--lod-debug-ortho") >= 0 ? 2
             : Array.IndexOf(args, "--lod-debug-canopy") >= 0 ? 3
             : Array.IndexOf(args, "--lod-debug-photo") >= 0 ? 4
             : Array.IndexOf(args, "--lod-debug") >= 0 ? 1 : 0;
@@ -787,12 +788,14 @@ public sealed partial class TerrainWorld : Node3D
         ArrayMesh mesh = BuildGridMesh(
             east, north,
             ChunkSizeMeters,
-            25 << lod);
+            25 << lod,
+            out bool hasRockPotential);
 
         if (_chunks.TryGetValue(key, out Chunk? chunk))
         {
             chunk.Node.Mesh = mesh;
             chunk.Lod = lod;
+            chunk.Node.SetInstanceShaderParameter("rock_chunk_enable", hasRockPotential ? 1.0f : 0.0f);
             if (_lodDebug == 1)
                 SetChunkLodTint(chunk.Node, lod);
             chunk.Node.CastShadow = lod <= 1
@@ -812,6 +815,7 @@ public sealed partial class TerrainWorld : Node3D
                 : GeometryInstance3D.ShadowCastingSetting.Off,
             Position = new Vector3(0.0f, ChunkLiftMeters, 0.0f),
         };
+        node.SetInstanceShaderParameter("rock_chunk_enable", hasRockPotential ? 1.0f : 0.0f);
         AddChild(node);
         Globe?.Place(node, east + ChunkSizeMeters / 2.0, north + ChunkSizeMeters / 2.0,
             gridUv: true, exactMesh: true);
@@ -1031,11 +1035,19 @@ public sealed partial class TerrainWorld : Node3D
         return new ParentLevelGrid(minE, minN, parentStep, cols, rows, heights, normals, gPos, gNrm);
     }
 
+    private const double RockChunkMinHeightMeters = 250.0;
+    private const float RockChunkMaxFlatNormalY = 0.955f; // ~17.2 deg slope threshold
+
     private ArrayMesh BuildGridMesh(
         double originEast, double originNorth, int sizeMeters, int stepMeters)
+        => BuildGridMesh(originEast, originNorth, sizeMeters, stepMeters, out _);
+
+    private ArrayMesh BuildGridMesh(
+        double originEast, double originNorth, int sizeMeters, int stepMeters,
+        out bool hasRockPotential)
     {
         if (Globe is { } globe)
-            return BuildGlobeGrid(globe, originEast, originNorth, sizeMeters, stepMeters);
+            return BuildGlobeGrid(globe, originEast, originNorth, sizeMeters, stepMeters, out hasRockPotential);
 
         int quads = sizeMeters / stepMeters;
         int side = quads + 1;
@@ -1044,6 +1056,7 @@ public sealed partial class TerrainWorld : Node3D
         var normals = new Vector3[vertexCount];
         var indices = new int[quads * quads * 6];
         bool isNearChunk = sizeMeters == ChunkSizeMeters && stepMeters <= 200;
+        hasRockPotential = !isNearChunk;
 
         if (!isNearChunk)
         {
@@ -1090,6 +1103,8 @@ public sealed partial class TerrainWorld : Node3D
                     int vIdx = row + i;
                     vertices[vIdx] = new Vector3((float)east, (float)fineH, (float)-north);
                     normals[vIdx] = fineN;
+                    if (!hasRockPotential && (fineH >= RockChunkMinHeightMeters || fineN.Y <= RockChunkMaxFlatNormalY))
+                        hasRockPotential = true;
 
                     int c4 = vIdx * 4;
                     custom0![c4] = 0.0f;
@@ -1148,9 +1163,13 @@ public sealed partial class TerrainWorld : Node3D
     private (double Height, double Raw, bool Valid)[]? _globeHeightSamples;
 
     private ArrayMesh BuildGlobeGrid(GlobeRender globe, double east, double north, int size, int step)
+        => BuildGlobeGrid(globe, east, north, size, step, out _);
+
+    private ArrayMesh BuildGlobeGrid(GlobeRender globe, double east, double north, int size, int step, out bool hasRockPotential)
     {
         int quads = size / step, side = quads + 1;
         double half = size / 2.0;
+        bool chunkRockPotential = size != ChunkSizeMeters;
         var anchor = globe.UnitAt(east + half, north + half).Basis;
         var vertices = new List<Vector3>(side * side + 4 * size / GlobeEdgeStep);
         var normals = new List<Vector3>(vertices.Capacity);
@@ -1217,6 +1236,8 @@ public sealed partial class TerrainWorld : Node3D
 
             Vector3 finePos = GlobeRender.MeshPosition(anchor, surface, height);
             Vector3 fineNrm = GlobeRender.MeshNormal(anchor, surface, normal);
+            if (!chunkRockPotential && (height >= RockChunkMinHeightMeters || normal.Y <= RockChunkMaxFlatNormalY))
+                chunkRockPotential = true;
             Vector3 dPos = Vector3.Zero;
             Vector3 dNrm = Vector3.Zero;
             float vStart = 0.0f;
@@ -1303,6 +1324,7 @@ public sealed partial class TerrainWorld : Node3D
         arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, flags: MorphVertexFormat);
+        hasRockPotential = chunkRockPotential;
         return mesh;
     }
 
@@ -1518,8 +1540,19 @@ public sealed partial class TerrainWorld : Node3D
         }
 
         material.SetShaderParameter("map_rect", MapRect());
+        ApplyRockOriginWrap(material);
         ApplyWaterMask(material);
         return material;
+    }
+
+    private void ApplyRockOriginWrap(ShaderMaterial material)
+    {
+        const double period = 4096.0;
+        double oe = _renderOrigin?.East ?? 0.0;
+        double on = -(_renderOrigin?.North ?? 0.0);
+        double we = oe - Math.Floor(oe / period) * period;
+        double wn = on - Math.Floor(on / period) * period;
+        material.SetShaderParameter("rock_origin_wrap", new Vector2((float)we, (float)wn));
     }
 
     /// <summary>Water material shared by the pack surfaces and the legacy ribbons.</summary>
@@ -1713,6 +1746,7 @@ public sealed partial class TerrainWorld : Node3D
         }
 
         _material.SetShaderParameter("map_rect", MapRect());
+        ApplyRockOriginWrap(_material);
         ApplyTerrainFocus();
         ApplyCanopyEastRect(_material);
         _material.SetShaderParameter("forest_page_origin",
