@@ -16,3 +16,26 @@
 # the orchestrator; it belongs to the ukraine-west lane or needs an ownership
 # rule change.
 
+[[landmark]]
+id = "bender-fortress"
+name = "Bender (Tighina) Fortress"
+kind = "castle"
+source = "osm"
+# `relation/7612783` (building=yes, historic=castle, wikidata Q1968281), the
+# citadel of the Ottoman fortress rebuilt 1538-41 on the Dniester, traditionally
+# to Sinan's design. Quadrangle about 80 x 53 m, four corner towers (three
+# round, one octagonal) and four square mid-side towers, walls almost 3 m
+# thick and towers 10-12 m plus 2 m parapets (EU-CBM/UNDP report). The lower
+# fortress (1584) and the 1617 bastioned outer enceinte (way/83052164, about
+# 1.8 km, 14-15 m thick wall/rampart) are authored in the same frame. The
+# 1944 aerial shows the towers open and roofless, barracks inside and no
+# post-2008 restoration. The anchor ring is the citadel so the collision hull
+# does not become a 1 km box; the precinct (the outer ring) removes the citadel
+# and interior generic buildings at runtime, so the cells stay untouched and
+# the guarded --landmarks-only path remains valid.
+osm = "relation/7612783"
+height_m = 13.0
+replace_generic = false
+model = "bender-fortress"
+model_heading_deg = 145.0 # +X SSE; OSM envelope long edge 144.5809 deg.
+
