@@ -166,7 +166,8 @@ Polygons = Dictionary[String, PackedVector2Array]({
 "vilnius-gediminas-tower": PackedVector2Array(0.18, -0.53, 0.53, -0.21, 0.53, 0.23, 0.20, 0.53, -0.24, 0.52, -0.53, 0.24, -0.53, -0.24, -0.20, -0.53),
 "vilnius-cathedral": PackedVector2Array(-0.52, -0.29, -0.39, -0.29, -0.39, -0.45, 0.27, -0.45, 0.27, -0.52, 0.52, -0.52, 0.52, 0.52, 0.27, 0.52, 0.27, 0.45, -0.39, 0.45, -0.39, 0.29, -0.52, 0.29),
 "vilnius-cathedral-belfry": PackedVector2Array(0.52, 0.00, 0.37, 0.37, 0.00, 0.52, -0.37, 0.37, -0.52, 0.00, -0.37, -0.37, 0.00, -0.52, 0.37, -0.37),
-"trakai-island-castle": PackedVector2Array(-0.31, 0.17, -0.31, 0.52, 0.52, 0.52, 0.52, -0.52, -0.27, -0.52, -0.27, -0.15, -0.52, -0.15, -0.52, 0.17)
+"trakai-island-castle": PackedVector2Array(-0.31, 0.17, -0.31, 0.52, 0.52, 0.52, 0.52, -0.52, -0.27, -0.52, -0.27, -0.15, -0.52, -0.15, -0.52, 0.17),
+"trakai-forecourt-ruin": PackedVector2Array(0.39, 0.52, 0.52, 0.46, 0.48, 0.30, 0.45, 0.31, 0.48, -0.09, 0.44, -0.31, 0.49, -0.32, 0.48, -0.50, -0.24, -0.44, -0.24, -0.52, -0.35, -0.51, -0.35, -0.40, -0.47, -0.36, -0.52, -0.23, -0.14, 0.08, 0.05, 0.52, 0.36, 0.36)
 })
 Silhouettes = Dictionary[String, Vector2]({
 "amiens-cathedral": Vector2(12, 3.2),
@@ -331,5 +332,6 @@ Silhouettes = Dictionary[String, Vector2]({
 "vilnius-gediminas-tower": Vector2(14, 2.0),
 "vilnius-cathedral": Vector2(64, 1.8),
 "vilnius-cathedral-belfry": Vector2(14, 2.6),
-"trakai-island-castle": Vector2(38, 1.5)
+"trakai-island-castle": Vector2(38, 1.5),
+"trakai-forecourt-ruin": Vector2(115, 1.3)
 })

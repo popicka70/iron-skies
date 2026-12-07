@@ -117,3 +117,13 @@ osm = "relation/3111261"
 height_m = 24.5 # Mid-1944 state: roofless Brick Gothic and fieldstone ruin (devastated 1655-61; post-war reconstruction began 1951-62). Broken ~24 m square donjon stump and jagged roofless north/south ducal palace shells with interior collapse rubble.
 model = "trakai-island-castle"
 model_heading_deg = 40 # +X NE toward east palace wall (-X SW donjon facing forecourt; bearing 40.39 deg).
+
+[[landmark]]
+id = "trakai-forecourt-ruin"
+name = "Trakai Island Castle Forecourt (1944 ruin)"
+kind = "keep"
+source = "osm"
+osm = "relation/3111262"
+height_m = 14.5 # Mid-1944 state: roofless trapezoidal outer curtain wall, three broken cylindrical corner bastion towers (SE ~14.5 m stabilized 1935-41, SW ~11.5 m, NW ~11 m), ruined casemates, and south gatehouse stump; post-war roofs date from 1951-62.
+model = "trakai-forecourt-ruin"
+model_heading_deg = 166.82 # +X SSE toward south gatehouse (+Y ENE toward SE bastion; bearing 166.82 deg).
