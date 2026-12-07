@@ -1483,3 +1483,63 @@ Nine 1280×720 JPEG captures (`quality 83`, `--theatre europe-1944 --weather cal
 | Doge's Palace & Venice shoreline | [From the SSW over Bacino di San Marco at 293 m](../media/structures/doges-palace.jpg) ([model](../media/structures/doges-palace-model.jpg)): the two-tier white Istrian marble Gothic arcades, rose-white Verona marble lozenge upper walls and roofline merlons read cleanly along the Molo quay alongside the Campanile and St Mark's domes. **Shoreline overrun check:** all three Piazza San Marco landmarks sit completely dry and cleanly grounded on the quay (`base 2.7 / 3.9 / 12.6 m MSL`); however, the known Venice shoreline overrun in the terrain/water mask visibly submerges several generic palazzi along the Riva degli Schiavoni immediately east (right) of Doge's Palace. |
 | Arena di Verona | [From the SSW over Piazza Bra at 286 m](../media/structures/arena-di-verona.jpg) ([model](../media/structures/arena-di-verona-model.jpg)): the non-folding elliptical limestone amphitheatre, concentric stepped cavea seating, bare 1944 gravel arena floor, 72-bay two-tier arched ring and surviving four-bay 30.6 m "Ala" fragment read immediately from the air with zero burial, floating or colliding fabric. Honest flaw: the warm Verona limestone reads slightly bright white in noon sun. |
 | Bergamo Città Alta Venetian Walls | [From the SSE at 297 m](../media/structures/bergamo-citta-alta-walls.jpg) ([model](../media/structures/bergamo-citta-alta-walls-model.jpg)): after resampling all 10 OSM wall chains and 4 gates from `alps-1944` (`H0 = 313.56 m`, resolving a −24.8 m offset vs `europe-30m` that buried the western stretch in round 1), the continuous 5.46 km battered Venetian sandstone scarp wall, angular baluardi bastions, pale Zandobbio marble Porta San Giacomo (paired columns, pediment, twin obelisks, descending stone viaduct) and upper western ramparts climbing to Porta Sant'Alessandro wrap cleanly around the Città Alta ridge with zero burial or floating. Honest flaw: because `alps-1944` (50 m) governs flat mode while `--globe` uses `europe-30m`, `--globe` height deltas on the steepest western ridge slope will differ slightly from flat mode. |
+
+### North-west Russia: R31 (2026-12-07)
+
+The nine GLBs are original geometry and colour-only PBR, protected under
+ADR-0015. Geometry anchors are the pinned north-western federal district
+extract (2026-12-04, ODbL 1.0); no image, scan or texture is embedded. The
+period state is **summer 1944** after the siege of Leningrad was lifted on
+27 January 1944, with Novgorod liberated on 20 January and Pskov on 23 July
+1944. Sources below are used for facts (dimensions, dates, damage, camouflage);
+the only image consulted for shape and colour is the public-domain Detroit
+Publishing photochrome of the Peter and Paul Cathedral (Library of Congress,
+1896-97, no known restrictions).
+
+| Landmark | Reference and facts | 1944 state |
+| --- | --- | --- |
+| Peter and Paul Cathedral | [St Petersburg Encyclopaedia](https://www.encspb.ru/object/2804010248?lc=en) gives the 1712-33 Trezzini cathedral and the 122.5 m belfry; spbmuzei.ru and Structurae give 61 x 27.5 m, 15 m to the cornice and the 1857-58 Ton/Zhuravsky metal spire. [Detroit Publishing photochrome, 1896-97](https://commons.wikimedia.org/wiki/File:SPB_St._Peter_and_Paul_Cathedral,_photochrome_1896-1897_(LoC).jpg), public domain, shape/colour only. | The [St Petersburg Encyclopaedia's restoration article](https://www.encspb.ru/object/2804002881?lc=en) records the camouflage/protective paint cleaned off the spire in 1944 and the new gilding in 1957; stroy-formula.ru adds that the gilding losses were toned with golden ochre. The spire is therefore weathered gold, not fresh gold. |
+| Peter and Paul Fortress | [Big Russian Encyclopaedia](https://bigenc.ru/c/petropavlovskaia-krepost-cacb6e) and the [St Petersburg Museum of History](https://spbmuseum.ru/themuseum/museum_complex/peterpaul_fortress/ppk.php?lang_ui=en): six bastions, curtains 12 m high and up to 20 m thick. Pinned OSM ring `relation/227969`, 583.221 x 457.431 m envelope. | The 1941-44 shelling damaged roofs and interior buildings but the trace stood; the walls are modelled with the GLO-90-baked wall walk and the mint, commandant's house and barracks ranges. |
+| The Admiralty | [ru.wikipedia](https://ru.wikipedia.org/wiki/Главное_адмиралтейство), encspb.ru and culture.ru: Zakharov 1806-23, 407 m main front, 163 m wings, 72.5 m tower and spire with the ship. Pinned OSM `relation/2612859`. | The gold-leaf spire was covered by a half-tonne canvas sheath from autumn 1941; it was only uncovered on 30 April 1945 (ru.wikipedia; culture.ru; spb.aif.ru). The summer 1944 model is matte grey, including the covered ship. |
+| St Isaac's Cathedral | [cathedral.ru](https://cathedral.ru/ru/isaac/architecture) and the [St Petersburg Encyclopaedia](https://www.encspb.ru/object/2804010089?lc=ru): 101.5 m, 111.3 x 97.6 m with the porticoes, four 8-column porticoes, 25.8 m outer dome. Pinned OSM `relation/3229838`. | The gilded dome and cross were painted warship grey in July 1941 and the paint was washed off in 1946 (spb.aif.ru; news.ru; the 1946 RIA photograph). The 1944 dome is grey. |
+| Novgorod Kremlin | [culture.ru](https://www.culture.ru/institutes/12256/novgorodskii-kreml), Novgorod museum and ru.wikipedia: 1,487 m of walls 8-15 m high and 3.6-6.5 m thick, 12.1 ha, nine surviving towers, the tallest (Kukui) 41 m. Pinned OSM `way/26333895`. | Occupied 15/19 August 1941, liberated 20 January 1944. The 1944 survey and the Kukryniksy account record a huge hole in the wall, the Spasskaya tower half-ruined and the interior deserted and in ruins; the model has a breach, two open-topped towers and a cleared interior. |
+| St Sophia Cathedral, Novgorod | Novgorod museum ("Купола, опалённые войной") and the 1944 city commission: central cupola destroyed and its gilding stripped, a second cupola wrecked, the gilded roof stolen, the cross taken to Spain; restoration to the pre-war form by 1947 (ru.wikipedia). Pinned OSM `way/27275126`. | The central drum is open to the sky, one side dome is a stump, three cupolas remain in weathered lead, and the north aisle roof is broken. No 1987-style regilding. |
+| Pskov Krom | [Big Russian Encyclopaedia](https://bigenc.ru/c/pskov-b4b4b3) and the Pskov regional library: the promontory citadel at the Velikaya/Pskova confluence, walls of the 12th-15th centuries. Pinned OSM `relation/4060616`. | Occupied 8-9 July 1941, liberated 23 July 1944 after heavy bombardment; parts of the defensive walls were destroyed. A river-side breach is modelled; the mapped towers stay their own records. |
+| Trinity Cathedral, Pskov | [Pskov eparchy](https://pskov-eparhia.ru/archives/11655) and the Pskov regional library: the 1699-c.1700 five-domed cathedral, about 72 m to the central cross; the 1945 damage act records damage mainly to windows, roof and cupola coverings, and the building stood; restored 1944-46. Pinned OSM `way/39012954`. | Standing white body, weathered copper-green side domes, one damaged side cupola, a patched roof and a dull ochre-toned central cupola. The post-1987 bright gilding is not modelled. |
+| Oreshek (Shlisselburg) | [ru.wikipedia](https://ru.wikipedia.org/wiki/Орешек_(крепость)), spbvedomosti and Kirpichnikov & Savkov, *Krepost Oreshek*: a 340-man garrison held the island for almost 500 days (September 1941 - January 1943) under more than 2,000 strikes and up to 50,000 shells/mines. Pinned OSM `relation/1732012`. | The fortress came out "wounded and half-ruined": the main wall mass and towers stood, roofs and upper stages were lost, and the 1831 John the Baptist cathedral was wrecked and left as a roofless shell. The island samples 4.0-8.5 m above the lake in GLO-90, so the fortress stands on land inside the water pack; footings reach below lake level. |
+
+| Asset | LOD0 / LOD1 / LOD2 triangles | GLB bytes | Plan IoU / mesh centroid delta E,N (m) |
+| --- | ---: | ---: | --- |
+| Peter and Paul Cathedral | 2,345 / 1,469 / 1,373 | 278,092 | 0.9409 / −0.67, −0.22 |
+| Peter and Paul Fortress | 10,338 / 10,322 / 1,742 | 1,138,476 | 0.9843 / +0.07, −0.55 |
+| The Admiralty | 2,852 / 1,892 / 740 | 281,440 | 0.9776 / −2.18, +0.99 |
+| St Isaac's Cathedral | 10,524 / 3,436 / 940 | 760,680 | 0.9402 / −0.38, +0.22 |
+| Novgorod Kremlin | 6,616 / 6,580 / 1,096 | 730,708 | 0.9959 / −0.14, −0.01 |
+| St Sophia Cathedral | 1,396 / 844 / 532 | 142,464 | 0.8829 / +0.08, +0.93 |
+| Pskov Krom | 4,702 / 2,470 / 874 | 421,744 | 0.9942 / +0.21, −0.13 |
+| Trinity Cathedral, Pskov | 1,718 / 1,058 / 650 | 181,388 | 0.9575 / +0.77, +0.54 |
+| Oreshek Fortress | 4,468 / 2,260 / 724 | 397,684 | 0.9915 / +0.16, +0.07 |
+
+The precinct walled sites (fortress, kremlin, Krom, Oreshek) carry a hidden
+yard slab below the lowest sampled terrain; it is not an above-grade apron and
+only keeps the plan comparison honest (the Carcassonne precedent). The
+cathedral, Admiralty and St Sophia precincts are their own mapped rings. The
+Krom's towers and the Novgorod interior are not authored, so no tower is
+invented where OSM has none.
+
+In-engine review (1280x720, Vulkan Forward+, Radeon RX 9060 XT, globe mode):
+the cathedral's gold needle and the fortress brick read from the SE; the
+cathedral's body is pale grey-green, the fortress brick dark red-brown after
+the first pass read salmon. The Admiralty is seen from the Neva because the
+garden side is screened by generic city blocks, and its sheathed spire is a
+grey needle. St Isaac's grey dome reads against the white neoclassical body.
+The Novgorod kremlin is a low brick circuit on a green hill with the cleared
+interior and St Sophia alone; the walls are only 10-15 m and do not dominate
+the skyline as at Novgorod's river bend. Pskov's Krom is a dark brick band
+along the Velikaya with the gold dome and green side cupolas behind; the 55 m
+generic bell tower stands next to it. Oreshek is an island of low walls and
+rooftop-less towers in the Ladoga water, with the ruined cathedral shell in
+the centre; the island's dark shore rim is the hidden slab edge and reads as a
+rocky bank. Not reconstructed: the Novgorod belfry and palace (cleared by the
+kremlin precinct), the Pskov bell tower (generic), and the detailed 1944 roof
+damage of the Admiralty and St Isaac's.
