@@ -106,5 +106,6 @@ Ordered next steps for the next session. Keep this honest; it is the resume poin
 | [0020 — Engine sound](0020-engine-sound.md) | **done** | audio, aircraft data, tools | Physics-driven player engine audio, offline rendering and reference comparison. |
 
 | [0021 — Round-Earth world](0021-round-earth-world.md) | **active** | world, terrain, simulation boundary | WGS84 migration and opt-in Normandy/northern Italy prototype. |
+| [0022 — Destructible buildings](0022-destructible-buildings.md) | **accepted** | world, combat, net, rendering | Any building destructible by bombs and rockets; sparse per-cell state, interest-paced online sync, session-only (owner decisions 2026-12-07). |
 
 Next number: `0022`.
