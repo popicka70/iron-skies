@@ -2673,3 +2673,146 @@ Six 1280×720 noon `--globe` JPEG captures (quality 82, `--theatre europe-1944 -
 | Korela Fortress | [From the SSE at 230 m](../media/structures/korela-fortress.jpg) ([model](../media/structures/korela-fortress-model.jpg)): olive-turf star-fort ramparts blend naturally with the Vuoksi island grass, with granite retaining revetment, Round Gate Tower, Old Arsenal, and whitewashed New Arsenal reading clearly. Flaws: a tiny orange-roofed generic toilet shed (`way/825049139`) outside the SE bastion wall sits slightly close to the berm; individual fieldstone courses are solid PBR tones. |
 | Alexander-Svirsky Monastery | [From the SW at 385 m](../media/structures/alexander-svirsky-monastery.jpg) ([model](../media/structures/alexander-svirsky-monastery-model.jpg)): both cloisters sit grounded on the Roshchinskoye ridge — Transfiguration Cathedral, 1903 Bell Tower, and Holy Gate in foreground; five-domed Trinity Cathedral and Three-Tented Belfry on the uphill knoll behind. Flaws: the distant Trinity Cloister still reads bright pale cream in full noon sun, and the central orchard slope between cloisters is smooth grass without individual fruit trees. |
 
+### Eastern Ukraine and Moldova batch (R30b Kharkiv, R30c Bender and Chișinău)
+
+Six authored mid-1944 GLBs across R30b `ukraine-east-1944` (Derzhprom,
+Annunciation Cathedral, Dormition Cathedral and the Alexander Bell Tower) and
+R30c `moldova-1944` (Bender Fortress, the Nativity Cathedral and its detached
+belfry). Both regions are **globe only** (`--globe`, `height_source =
+"geodetic"`, GLO-90). Each builder lives at
+`tools/blender/landmarks/build_<id>.py` and emits three colour-only PBR LODs
+(zero embedded textures, ≤ 35k LOD0 tris, ≤ 2.5 MB) with a `Grade` contact
+marker and a matching precinct polygon (and far-distance silhouette) in
+`game/assets/landmarks/precincts.tres`.
+
+OSM anchors are pinned objects in the stored extracts, not the live web map:
+Kharkiv `relation/1558382`, `way/1341861572`, `way/181581985` in
+`ukraine-261204.osm.pbf`; Bender `relation/7612783` (the citadel, with the
+outer `way/83052164` circuit authored in the same frame), Chișinău
+`way/25764333` and `way/549387560` in `moldova-261205.osm.pbf`. Two briefed
+sites were **skipped after the ownership check**: the Poltava Round Square and
+Holy Cross Monastery (both at 34.55-34.58 E) lie inside
+`ukraine-west-1944`'s `ownership_clip_deg` [23.2, 47.5, 35.0, 56.2], and
+Soroca Fortress (48.1617 N, 28.3056 E) falls inside the Geofabrik Ukraine
+border buffer, which precedes `moldova-1944` in
+`theatres/structures-regions.toml`; the builder would drop all three
+landmarks. They are recorded here rather than forced into a region that does
+not own them.
+
+All reference photographs consulted for shape, colour and 1944 state are
+strictly CC0, CC BY or public domain (per-file list below; none embedded).
+Consulted in Wikimedia Commons search results and **excluded by licence** (not
+downloaded or used): CC BY-SA 2.0/3.0/4.0 files across the sites, including
+`Derzhprom-Kharkiv-March-2021.jpg`, `Будинок держпромисловості (ДЕРЖПРОМ).jpg`,
+`Bundesarchiv Bild 183-B26472, Charkow, Soldat rasiert sich auf dem "Roten
+Platz".jpg`, `Gosprom1943.JPG`, `Annunciation Cathedral, Kharkiv - November
+2017.jpg`, `The Annunciation Cathedral in Kharkiv.jpg`,
+`Благовіщенський кафедральний собор (вул. Різдвяна, Харків).jpg`,
+`Uspensky sobor clergy house.jpg`, `LopanStrelkaKharkov.jpg`,
+`Courtyard and towers of Bender Fortress (April 2026).jpg`,
+`Catedrala Nasterea Domnului.jpg` and `Nativity Cathedral and Belfry in
+Chișinău.jpg`.
+
+| Site | Plan, period, dimensions and 1944-state evidence |
+| --- | --- |
+| Derzhprom, Kharkiv (`ukraine-east-1944`) | `relation/1558382` (building=public, Q1975624): Serafimov, Kravets and Felger's 1925-28 monolithic reinforced-concrete complex, 322.002 × 127.117 m outer multipolygon at 17,555 m² with four internal courtyards, long-edge bearing 359.8855°. UNESCO's Tentative List describes three groups of H-shaped blocks, 6-11 storeys, central blocks about 63 m high, and skybridges over the radial passages at the 3rd, 5th and 6th floors. **1944 state:** on the German retreat in August 1943 it was mined, set on fire and bombed; glazing, floors, doors and window frames burned, the sixth section's facade was partly destroyed, but the reinforced-concrete frame survived and restoration ran to 1947 (Living the War; Copernico; moniacs.kh.ua). The model follows the surveyed outer ring as a 16 m slab band round the open courts, with dark empty window bands, a collapsed north-east bay, soot on the upper walls and no 1955 television mast. |
+| Annunciation Cathedral, Kharkiv (`ukraine-east-1944`) | `way/1341861572` (Q578671): Lovtsov's Neo-Byzantine cathedral 1888-1901, 71 m long, 34 m facade, 59 m to the base of the central cross; five domes, red-brick and pale-plaster striped facades and a tiered 80 m bell tower (Wikipedia; ukraine-kiev-tour; Structurae). OSM ring 77.734 × 39.098 m at 2,562.5 m², long-edge bearing 52.1215°. **1944 state:** closed in 1930 and used as a stable and oil store, reopened for worship under the occupation in 1943 and left open; it stood weathered, with the wartime bells gone. The model carries the cathedral, the apse and the 80 m belfry at the west end inside the ring. |
+| Dormition Cathedral and Alexander Bell Tower, Kharkiv (`ukraine-east-1944`) | `way/181581985` (Q2381859): the 1771-77 baroque cathedral, 27.5 × 25 m in plan, and the 1821-44 Alexander Bell Tower, 89.5 m to the cross (68 m of masonry, 3.5 million bricks). OSM ring 59.249 × 34.475 m at 1,828.1 m², long-edge bearing 55.323°. **1944 state:** closed in 1924 and the city radio station from 1924 to 1941; in 1929 all five domes were demolished, the bells removed, the interior split by a new floor and the facade decoration damaged (ru.wikipedia). The cathedral survived the war while the surrounding blocks were destroyed. The model shows the stripped two-storey body with a low roof (the five copper domes are the 1970s-80s restoration), the two low yard ranges and the standing tower with no bells and no 1959 gilding. |
+| Bender (Tighina) Fortress (`moldova-1944`) | `relation/7612783` (the citadel, Q1968281) with the outer `way/83052164` circuit authored in the same frame. The Ottoman rebuilding of 1538-41, traditionally to Sinan's design: citadel quadrangle about 80 × 53 m with four corner towers (three round, one octagonal) and four square mid-side towers, walls almost 3 m thick, towers 10-12 m plus 2 m parapets; the lower fortress (1584) and outer bastioned enceinte (1617) over about 1.8 km, wall and rampart 14-15 m thick at the base (EU-CBM/UNDP report; MoldSU; Tighina Fortress). **1944 state:** a military base; the 1944 aerial photographs show the citadel and outer enceinte standing with the towers open and roofless, barracks inside and no post-2008 restoration. The model keeps weathered limestone, open tower tops and long barracks ranges, with no flags or insignia. |
+| Nativity Cathedral, Chișinău (`moldova-1944`) | `way/25764333` (Q5813126): Melnikov's Neoclassical Cathedral of Christ's Nativity, 1830-36, a Greek cross of four six-column Doric porticoes round a domed core. OSM Greek-cross ring 41.173 × 41.176 m at 1,293.9 m², long-edge bearing 19.9593°. **1944 state:** closed and turned into an exhibition hall in 1940, bombed in the war; the 1997 zinc dome and cross are not modelled, and the roof shows patched, uneven 1941 damage. |
+| Nativity Cathedral Belfry, Chișinău (`moldova-1944`) | `way/549387560` (historic=bell_tower, height=20 m): the original detached tower built with the cathedral in 1830-36, a square gate tower with an arched passage, three tiers and a small dome and cross. OSM 15.252 × 15.114 m ring (a 12.2 m core with four 1.5 m projections), bearing 20.5235°. **1944 state:** standing, weathered and ungilded; it was demolished by the Soviet authorities in 1962 and the present tower is the 1997 reconstruction. |
+
+Measured assets (official `tools/blender/landmarks/check_fit.py` output on
+built `landmarks.json`; `plan_iou` against the pinned OSM ring):
+
+| Model | LOD0 / LOD1 / LOD2 tris | GLB bytes | Textures | `plan_iou` | Centroid Δ (m) | Base–apex (m) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `derzhprom` | 4,136 / 3,482 / 1,214 | 463,900 | 0 | 0.6528\* | (+4.801, +1.621) | −6.0 to +63.0 |
+| `annunciation-cathedral-kharkiv` | 7,663 / 5,051 / 2,228 | 565,828 | 0 | 0.8564 | (+2.585, +1.545) | −5.0 to +78.9 |
+| `dormition-cathedral-kharkiv` | 5,120 / 4,348 / 668 | 494,812 | 0 | 0.8611 | (+1.350, +0.918) | −5.0 to +89.5 |
+| `bender-fortress` | 11,436 / 4,404 / 4,332 | 1,084,012 | 0 | 0.0153\* | (−91.253, −114.298) | −4.0 to +15.0 |
+| `chisinau-nativity-cathedral` | 3,696 / 2,444 / 2,300 | 268,932 | 0 | 0.8787 | (−0.075, +0.017) | −4.0 to +29.2 |
+| `chisinau-nativity-belfry` | 860 / 768 / 324 | 85,316 | 0 | 0.9262 | (+0.023, −0.036) | −4.0 to +19.9 |
+
+* Both low scores measure the enclosure, not a misplacement. The Derzhprom
+ring is the outer boundary of a thin H-plan building with four internal light
+wells (4,125 m², 23.5 % of the 17,555 m² ring). The authored 16 m slab band
+follows that outer boundary; its plan union is 14,164 m², of which 11,446 m²
+lies on the built footprint (the ring minus the wells, 13,430 m²) and 2,718 m²
+projects outside the surveyed wall line. `check_fit.py` compares against the
+filled outer ring (hence 0.6528); against the built footprint the masonry-only
+IoU is 0.7088. The open courts and the simplified inner edges of the wider
+bars are the difference, not a position error (centroid Δ +4.8, +1.6 m).
+Bender is anchored
+on the citadel (10,615 m²) while the authored model also carries the 1.8 km
+outer bastioned enceinte and barracks inside the same frame, exactly the
+Smolensk circuit case: the citadel walls and towers are in place, and the
+extra ring/enceinte area dominates the union. The collision hull stays on the
+citadel; a precinct polygon (the outer ring, normalised) removes the interior
+generic buildings.
+
+Per-file list of consulted reference photographs (Wikimedia Commons; strictly
+CC0, CC BY or Public Domain; none embedded):
+
+| File | Site | Licence |
+| --- | --- | --- |
+| `Kharkov Dzerzhinsky Square (1943).jpg` (TASS photochronicle) | Derzhprom | PD |
+| `Palace of industry.jpg` (1930s courtyard/skybridge view) | Derzhprom | PD |
+| `Автомобілі біля Держпрому (1930-ті роки), Харків.PNG` | Derzhprom | PD |
+| `Charkow (Ukraine)- Industriepalast - LABW - Staatsarchiv Freiburg W 134 Nr. 038074.jpeg` | Derzhprom | CC BY 4.0 |
+| `Derzhprom Kharkiv 2025 - 01.jpg` | Derzhprom | CC BY 4.0 |
+| `Kupechesky spusk.jpg` (early-20th-century postcard) | Annunciation Cathedral | PD |
+| `Old Kharkiv Annunciation Cathedral.jpg` (1846 church, context only) | Annunciation Cathedral | PD |
+| `Uspenskiy Cathedral in Kharkov circa 1900.jpg` | Dormition Cathedral | PD |
+| `Uspensky sobor s Moskovskoy.jpg` | Dormition Cathedral | PD |
+| `Buildings at Nikolaevskaya Square in Kharkov circa 1900.jpg` | Dormition Cathedral (context) | PD |
+| `BenderFortressAerial1944.jpg` (1944 aerial) | Bender Fortress | PD |
+| `Бендерская крепость 1944.jpg` (1944 aerial) | Bender Fortress | PD |
+| `Catedrala Nasterea Domnului (2471303147).jpg` | Nativity Cathedral | CC BY 2.0 |
+| `The Bell Tower (2472094886).jpg` | Nativity Belfry | CC BY 2.0 |
+
+#### In-engine review (Eastern Ukraine and Moldova batch)
+
+The captures are 1280×720 JPEGs (quality 84) from the Europe theatre on the
+globe (`--globe --theatre europe-1944 --weather calm --air-start --autopilot
+--no-hud --bandits 0`, fixed camera via `--screenshot-target`, GPU lock per
+run, isolated `XDG_DATA_HOME`). The model images are real-scale Blender
+renders of the final GLBs. Every log loads the two local bundles
+(`ukraine-east-1944 (21658 cells, 2572 blocks)`, `moldova-1944 (5912, 674)`)
+and three landmarks each, with 211 authored precincts.
+
+| Site | In-game review (~90-330 m) |
+| --- | --- |
+| Derzhprom | [From the NE at 330 m](../media/structures/derzhprom.jpg) ([model](../media/structures/derzhprom-model.jpg)): the 322 m three-group stepped complex with its dark horizontal window bands reads against Freedom Square; the 6/8/10-storey steps and the three front towers are present, and the missing glazing is visible as black bands. Honest flaws: from this angle the central 63 m tower does not stand clearly above the 54 m central band, so the stepped pyramid is subtler than in period photographs; the burnt roof and the collapsed north-east bay read only as darker patches at this range; the generic neighbours' large dark roofs dominate the foreground; the concrete reads light warm grey in noon sun (the first in-game pass was near-white and the albedo was lowered ~28 %). |
+| Annunciation Cathedral | [From the SE at 240 m](../media/structures/annunciation-cathedral-kharkiv.jpg) ([model](../media/structures/annunciation-cathedral-kharkiv-model.jpg)): the red-brown and pale striped body, the five green domes and the 80 m striped belfry read clearly on the edge of the open river/square; the brick is red-brown, not pink. Honest flaws: the foreground is generic city fabric and the river; the 1944 weathered state and the empty belfry are not legible at this distance; the west view is blocked by the tower, so the body is shown from the SE. |
+| Dormition Cathedral and Alexander Bell Tower | [From the NE at 150 m](../media/structures/dormition-cathedral-kharkiv.jpg) ([model](../media/structures/dormition-cathedral-kharkiv-model.jpg)): the 89.5 m octagonal-belfry tower is unmistakable and the stripped cathedral body with its low roof sits beside it; the two low yard ranges widen the historic block. Honest flaws: the dome-less 1944 body reads as a plain pale hall and is hard to separate from the generic neighbours; the tower's dome reads more like a spire; the interior of the belfry is dark and empty (no bells, correct for 1944); the 1970s-80s domes are correctly absent, which makes the model less photogenic than the modern site. |
+| Bender (Tighina) Fortress | [From the SE at 230 m over the citadel](../media/structures/bender-fortress.jpg) ([model](../media/structures/bender-fortress-model.jpg)): the citadel quadrangle with its eight roofless towers (round corners, square mid-side towers), the gate passage and the outer enceinte wall on the right read on the Dniester bank; the 1944 open tower tops are modelled. Honest flaws: the interior is the bright open terrain field (the six authored barracks ranges are small and far from the citadel), the outer bastion relief is subtle at this angle, and the ramparts read pale limestone/earth rather than the darker weathered wall of the photographs. |
+| Nativity Cathedral | [From the SE at 150 m](../media/structures/chisinau-nativity-cathedral.jpg) ([model](../media/structures/chisinau-nativity-cathedral-model.jpg)): the Greek cross with four six-column Doric porticoes, pediments, the green dome and the detached belfry at the left read in the cathedral square; the 19th-century dome shape (no 1997 zinc) is kept. Honest flaws: the square is a large empty green field with generic blocks at its edge; the 1941 patched roof is not visible from this angle; the portico columns are simple cylinders. |
+| Nativity Belfry | [From the SSE at 90 m](../media/structures/chisinau-nativity-belfry.jpg) ([model](../media/structures/chisinau-nativity-belfry-model.jpg)): the cross-shaped gate base with its passage, three diminishing tiers, octagonal drum and small dome read as the original detached tower. Honest flaws: at 20 m over a 15 m cross base the tower is squat compared with the pre-1962 photographs, whose exact height is uncertain; the belfry openings are shallow dark panels; the reconstructed 1997 tower behind is not modelled. |
+### Switzerland (`switzerland-1944`)
+
+Eight intact **mid-1944** neutral-state architectural landmarks authored for R27 `switzerland-1944` (`--theatre europe-1944` flat square, colour-only PBR GLBs, `meshes/generate_lods = false`, 0 textures, zero flags/banners/insignia). Built from the pinned `switzerland-261204.osm.pbf` (`27dea6e4…`) rings/building parts and regional height sources (`europe-30m-tiles-1944`, `alps-1944`, `massif-central-1944`), with local `--landmarks-only` bundle rebuild (`9,090` cells, `2,593,721` records, `20,795` meshes, `82.5 MiB`, `8` landmarks, `0` skipped, `check_structures.py` `0` issues, digest `051c84bff87d5c2e079d0548ed1ebcd27d33e53a88b292164c310583a5de7c0e`, `9,822` files) and regenerated `game/assets/starts/start_locations_landmarks.json` (`378` starts, `8` Switzerland).
+
+| Landmark | OSM anchor & height source | Kind & state (mid-1944) | LOD0/1/2 tris & GLB | Plan IoU & notes | Consulted PD / CC0 / CC BY photos (excluded CC BY-SA/FAL) |
+| --- | --- | --- | --- | --- | --- |
+| Bern Münster (`bern-munster`) | `way/7996249` (`europe-30m-tiles-1944`, `545.38 m`) | `cathedral`, intact Gothic hall + 100.6 m openwork sandstone spire | `4,638 / 2,562 / 1,001` (`438,464 B`) | `0.9712`, `[-8.0, 100.6] m` | Consulted: `File:Berner-Muenster-TipTom-P1040188.jpg`, `File:Bern Muenster 12.jpg`, `File:Berne (3679547722).jpg`, `File:Berner Altstadt 005.jpg` (PD/CC BY only) |
+| Bundeshaus (`bundeshaus`) | `way/254958900` (`europe-30m-tiles-1944`, `552.66 m`, grade `554.54 m`) | `chateau`, intact 312 m 3-wing complex + 64 m ribbed copper dome + Bundesterrasse masonry | `6,012 / 5,108 / 1,948` (`704,320 B`) | Anchor `0.3602` / 3-way union `0.94`, `[-22.5, 64.0] m` (wings `27132721`, `219338374` suppressed) | Consulted: `File:Bundeshaus, Bern, Switzerland.jpg` (CC BY 2.0), `File:ArCJ - BE-Berne, Palais fédéral - 137 J 2300 a.tif` (PD), `File:Bundeshaus Bern 2009, Flooffy.jpg` (CC BY 2.0), `File:Bundeshaus Bern während COVID-19 Bundesterrasse.jpg` (CC0). Excluded: `Bundeshaus, Bern, Switzerland -south facade-10April2009.jpg` (CC BY-SA 2.0), `Bundeshaus Bern - Federal palace of Switzerland.jpg` (CC BY-SA 4.0), `Bundeshaus 1128.jpg` (CC BY-SA 3.0), `2023-07-01 Offene Bundesmeile Drumherum BE 001.jpg` (CC BY-SA 4.0) |
+| Grossmünster (`grossmunster`) | `way/36916418` (`alps-1944`, `425.65 m`) | `cathedral`, intact twin 62.0 m Haggenmacher-crowned Romanesque towers + flèche | `2,164 / 1,912 / 888` (`262,848 B`) | `0.9716`, `[-15.5, 62.0] m` | Consulted: `File:Cathedral Of Zurich (19993823).jpeg` (CC BY 3.0), `File:Gezicht op Zürich met links de Grossmünster, RP-F-AA3187-AT.jpg` (CC0), `File:Grossmünster (3865919700).jpg` (CC BY 2.0), `File:Evang.-ref. Kirchgemeinde Grossmünster - panoramio.jpg` (CC BY 3.0). Excluded: `2009 Zurich Grossmünster 02.jpg`, `Curych, 2017 (23).jpg` (CC BY-SA 4.0), `7472 - Zürich - Grossmünster.JPG` (CC BY-SA 2.5) |
+| Fraumünster (`fraumunster`) | `way/89967877` (`alps-1944`, `417.25 m`) | `cathedral`, intact Gothic nave + transepts + 85.0 m green copper needle spire | `1,104 / 888 / 336` (`132,688 B`) | `0.9206`, `[-9.0, 85.0] m` | Consulted: `File:CH Zürich, Fraumünster 039.jpg`, `File:CH Zürich, Fraumünster 041.jpg`, `File:CH Zürich, Stadthausquai 009.jpg`, `File:Fraumunster-Church-Zurich.jpg` (all CC BY 4.0). Excluded: `7193-7194 - Zürich - Fraumünster.jpg` (CC BY-SA 2.5), `Esterno Fraumünster, Zurigo 01.jpg`, `Church Frauenmunster.jpg` (CC BY-SA 4.0) |
+| Chillon Castle (`chillon-castle`) | `relation/6501627` / keep `way/134933836` (`europe-30m-tiles-1944`, `380.31 m`) | `castle`, intact 23-wing Lake Geneva fortress + covered bridge (`way/636353874`) | `2,312 / 2,192 / 1,716` (`305,532 B`) | Anchor `0.0424` / 23-way union `0.714`, `[-16.0, 32.0] m` (all 22 flanking parts suppressed) | Consulted: `File:Zentralbibliothek Zürich - Aussenansicht des Schlosses Chillon in Veytaux, von Süden aus gesehen - 991066256019705501.jpg`, `File:Zentralbibliothek Zürich - Chillon - 991023077849705501.jpg`, `File:Zentralbibliothek Zürich - Chillon - 991082561779705501.jpg`, `File:Zentralbibliothek Zürich - Chillon - 991050060329705501.jpg`, `File:Zentralbibliothek Zürich - Schloss Chillon, Grundriss - 991064842279705501.jpg` (PD), `File:Bridge of Chillon Castle by Robbie Conceptuel.jpg` (CC0). Excluded: `Chateau Chillon.jpg` (CC BY-SA 4.0), `Chillon in water (46818448391).jpg` (CC BY-SA 2.0), `Château de Chillon - Veytaux 01.jpg` (CC BY-SA 3.0) |
+| Kapellbrücke (`kapellbrucke`) | `way/396669328` (`alps-1944`, `433.45 m`) | `bridge_bascule`, intact pre-1993-fire diagonal wooden covered bridge + octagonal Wasserturm (`way/35862663`, `35.2 m`) | `2,076 / 1,452 / 444` (`217,640 B`) | Anchor `0.6795` / 2-way union `0.8394`, `[-6.0, 35.2] m` | Consulted: `File:Aerial view of Luzern from lake (1).jpg`, `File:Aerial view of Luzern Altstadt rechts (1).jpg`, `File:20240906.Ansichten von Luzern.-016.1.jpg`, `File:20240906.Ansichten von Luzern.-017.1.jpg` (CC BY 4.0), `File:Kapellbrücke and Wasserturm, Lucerne, Switzerland-LCCN2001703123.jpg` (PD). Excluded: `1982 Schweiz Kanton Luzern Stadt Luzern Kapellbrücke.jpg`, `Chapel Bridge (Kapellbrücke), Lucerne, Switzerland 02.jpg` (CC BY-SA 4.0), `6223-6226 - Luzern - Rathausquai viewed from Kapellbrücke.jpg` (CC BY-SA 2.5) |
+| Basel Münster (`basel-munster`) | `way/137472252` (`europe-30m-tiles-1944`, `276.45 m`) | `cathedral`, intact red sandstone twin spires (`64.2 m`) + green/ochre chevron tile roof + cloister | `2,280 / 1,768 / 604` (`248,528 B`) | `0.9535`, `[-11.0, 64.2] m` | Consulted: `File:Les deux tours - Cathédrale de Bâle -- Die zwei Türme - Basler Münster.jpg` (CC0), `File:Basel 2012-09-28 Mattes (196).JPG` (CC BY 2.0 de), `File:CH-NB Photoglob-Wehrli EAD-WEHR-2739-B.tif` (PD), `File:Gruss aus Basel - Alte Rheinbrücke, Pfalz und Münster (AK 4064 Gebr. Metz).png` (PD). Excluded: `00 6115 Basler Münster (Schweiz).jpg`, `Basel Münster-20120505-RM-152603.jpg` (CC BY-SA 4.0), `Basel - Basler Münster - Westfassade.jpg` (FAL) |
+| Cathédrale Saint-Pierre (`st-pierre-geneva`) | `way/397737238` (`massif-central-1944`, `411.51 m`) | `cathedral`, intact Neoclassical portico + twin towers + 71.0 m green copper flèche + Macchabées chapel | `1,736 / 1,416 / 756` (`207,888 B`) | `0.8690`, `[-8.5, 71.0] m` | Consulted: `File:St Pierre Cathedral, Geneva (46423376854).jpg`, `File:Saint-Pierre Cathedral @ Geneva (15235611049).jpg` (CC BY 2.0), `File:Gezicht op de kathedraal van Genève Cathedrale de Saint Pierre a Geneve (titel op object), RP-F-F20347.jpg` (CC0), `File:Geneva, Cathedral of St. Pierre LCCN2014708689.jpg` (PD). Excluded: `Façade de la cathédrale Saint-Pierre de Genève 2009-07-11.jpg` (CC BY-SA 4.0), `Cathédrale Saint-Pierre de Genève - panoramio.jpg` (CC BY-SA 3.0) |
+
+In-game 1280×720 noon Forward+ captures (`--theatre europe-1944 --weather calm`, GPU-locked, `XDG_DATA_HOME` isolated) and studio renders:
+
+| Landmark | In-game review and honest flaws |
+| --- | --- |
+| Bern Münster | [From the NW at 195 m](../media/structures/bern-munster.jpg) ([model](../media/structures/bern-munster-model.jpg)): the 100.6 m openwork spire, flying buttresses, choir apse and terracotta roof stand cleanly above the Aare bluff (`base 545.9 m MSL`) with Kirchenfeldbrücke and Bundeshaus visible left. Flaws: the Münsterplattform terrace south of the nave reads as flat olive-grey terrain, and the lowest southern buttress course shows a dark foundation band on the bluff slope. |
+| Bundeshaus | [From the SW at 275 m](../media/structures/bundeshaus.jpg) ([model](../media/structures/bundeshaus-model.jpg)): after expanding `"bundeshaus"` across the north U-courtyard notches in `precincts.tres` (eliminating the round-1 `Bundeshaus West` generic overlap), all three Neo-Renaissance wings, the 64 m ribbed copper dome and the Nationalrat Halbrund apse sit cleanly on the Bundesterrasse bluff (`base 554.6 m MSL`). Flaws: the lower retaining masonry walls on the south wings lack ground-floor windows, two generic Marzili houses sit on the steep lawn directly below the terrace, and the Bernese sandstone walls read cool-grey in shadow. |
+| Grossmünster | [From the WSW at 195 m](../media/structures/grossmunster.jpg) ([model](../media/structures/grossmunster-model.jpg)): after lowering stone/zinc albedos and widening the sightline (`brg=62°`), both twin Karlsturm and Glockenturm towers with their octagonal Haggenmacher crowns, nave aisles and red choir flèche separate cleanly over the Limmat (`base 424.8 m MSL`). Flaws: the stone still sits slightly cool compared to Zurich's warmer terracotta roofs, and the generic Wasserkirche/Helmhaus block stands prominently in the foreground quay. |
+| Fraumünster | [From the NW at 185 m](../media/structures/fraumunster.jpg) ([model](../media/structures/fraumunster-model.jpg)): after calibrating the Molasse sandstone albedo, the 85.0 m green copper needle spire, clock gables, transepts and Romanesque east lancets read crisply beside Münsterbrücke (`base 414.0 m MSL`). Flaws: two generic Kreuzgang houses abut the south nave/transept closely, and an anomalously tall white generic tower block stands immediately north-east behind the spire in the old town. |
+| Chillon Castle | [From the SW at 195 m](../media/structures/chillon-castle.jpg) ([model](../media/structures/chillon-castle-model.jpg)): after darkening the Lake Geneva limestone and clay-tile roofs, the 23-part fortified island castle (keep, three semi-cylindrical Savoyard towers, lakeward Palas ranges and covered wooden entrance bridge) sits solidly in the lake with all 22 flanking OSM parts suppressed (`base 380.3 m MSL`). Flaws: the lower water reflection reveals the boxy submerged masonry plinth beneath the water surface, and the steep Veytaux lakeside slope shows coarse ortho/tree spacing behind the castle. |
+| Kapellbrücke | [From the ENE at 210 m](../media/structures/kapellbrucke.jpg) ([model](../media/structures/kapellbrucke-model.jpg)): shooting over the Reuss outlet (`brg=240°`) cleanly shows the full kinked pre-1993 wooden covered bridge and octagonal Wasserturm spanning between Rathausquai and Bahnhofstrasse with Pilatus behind (`base 435.5 m MSL`). Flaws: a faint water-surface seam/Seebrücke bridge deck line crosses the foreground basin, and the southern end of Kapellbrücke meets the Bahnhofstrasse embankment tightly above the shallow bank shadow. |
+| Basel Münster | [From the NW at 195 m](../media/structures/basel-munster.jpg) ([model](../media/structures/basel-munster-model.jpg)): the warm red Rhenish sandstone twin spires (`64.2 m`), green-and-ochre chevron tile roof pattern and open green cloister garth read clearly beside the Rhine and Wettsteinbrücke. Flaws: the east cloister wing abuts generic white Rittergasse blocks closely, and the chevron pattern is painted as simplified banded roof strips. |
+| Cathédrale Saint-Pierre | [From the SW at 185 m](../media/structures/st-pierre-geneva.jpg) ([model](../media/structures/st-pierre-geneva-model.jpg)): the Neoclassical Corinthian west portico, twin stone towers, 71.0 m green copper flèche and Chapelle des Macchabées read clearly above Geneva Old Town with Lake Geneva and the Salève behind (`base 409.4 m MSL`). Flaws: the sunlit limestone reads slightly bright cool-white against the warmer cream old-town roofs, and a generic steeple (`Auditoire` site) sits immediately behind the south tower. |
