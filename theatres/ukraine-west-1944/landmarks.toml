@@ -1,0 +1,117 @@
+# R20b-south ukraine-west-1944 (spec 0010, globe only, height_source = "geodetic").
+# Geometry anchors come from the pinned Ukraine extract (ukraine-261204.osm.pbf).
+# Every model represents the verified mid-1944 state (Kyiv liberated 6 Nov 1943;
+# Lviv occupied until 27 Jul 1944). See docs/art/landmark-references.md for
+# period state, dimensions, and open-licence photo references.
+
+[[landmark]]
+id = "kyiv-lavra-bell-tower"
+name = "Great Lavra Bell Tower, Kyiv"
+kind = "belfry"
+source = "osm"
+osm = "way/81247740"
+height_m = 96.5 # J. G. Schaedel's 1731-1745 four-tier octagonal Baroque bell tower (96.5 m to gilded cross); intact in mid-1944.
+model = "kyiv-lavra-bell-tower"
+model_heading_deg = 129 # +X SE along ring orientation (envelope 31.93 x 32.10 m, heading 129.31 deg).
+
+[[landmark]]
+id = "kyiv-lavra-dormition-ruin"
+name = "Dormition Cathedral Ruins, Kyiv Pechersk Lavra (1944)"
+kind = "cathedral"
+source = "osm"
+osm = "relation/9395269"
+height_m = 38.5 # Blown up on 3 Nov 1941 (rebuilt only 1998-2000): mid-1944 rubble field + jagged crossing pier shard (~21 m) + surviving SE chapel of St John the Theologian with gilded Baroque pear dome (~38.5 m).
+model = "kyiv-lavra-dormition-ruin"
+model_heading_deg = 124 # +X SSE (heading 135.84 deg), +Y ENE toward the five eastern apses; surviving SE chapel at (+X, +Y).
+
+[[landmark]]
+id = "kyiv-lavra-trinity-gate"
+name = "Holy Gate and Trinity Gate Church, Kyiv Pechersk Lavra"
+kind = "church"
+source = "osm"
+osm = "way/81247718"
+height_m = 30.5 # 1106-1108 gatehouse church with 1720s-30s Ukrainian Baroque exterior, scrolled gables and gilded pear dome (~30.5 m); intact in mid-1944.
+model = "kyiv-lavra-trinity-gate"
+model_heading_deg = 125 # +X SE along monastery wall (heading 124.50 deg), +Y NE inward through the Holy Gate toward the Bell Tower.
+
+[[landmark]]
+id = "kyiv-st-sophia-cathedral"
+name = "Saint Sophia Cathedral, Kyiv"
+kind = "cathedral"
+source = "osm"
+osm = "way/27830282"
+height_m = 34.1 # 11th-c. Rus core under 1685-1707 Ukrainian Baroque exterior: white walls, 5 eastern apses, stepped green iron roofs, 13 green-and-gold pear domes (central gilded dome ~29 m, cross ~34.1 m); intact in mid-1944.
+model = "kyiv-st-sophia-cathedral"
+model_heading_deg = 29 # +X east toward the five apses (heading 28.88 deg, envelope 47.24 x 68.31 m).
+
+[[landmark]]
+id = "kyiv-st-sophia-bell-tower"
+name = "Saint Sophia Cathedral Bell Tower, Kyiv"
+kind = "belfry"
+source = "osm"
+osm = "way/27830522"
+height_m = 76.0 # 1699-1706 / 1744-48 (Schaedel) / 1851-52 (Sparro) four-tier turquoise-and-white Ukrainian Baroque bell tower with gilded pear dome (76.0 m to cross); intact in mid-1944.
+model = "kyiv-st-sophia-bell-tower"
+model_heading_deg = 122 # +X SE along 22.8 m front facade (heading 122.34 deg), +Y NE facing Sofiivska Square.
+
+[[landmark]]
+id = "kyiv-st-andrew-church"
+name = "Saint Andrew's Church, Kyiv"
+kind = "church"
+source = "osm"
+osm = "way/533494431" # Stylobate & viewing terrace enclosing church way/63112440 (suppresses both overlapping generic footprints).
+height_m = 50.0 # Rastrelli 1747-54 Baroque five-domed church atop its two-storey stylobate terrace on St Andrew's Hill (~50 m above street grade; ~57 m above downhill Podil); intact in mid-1944.
+model = "kyiv-st-andrew-church"
+model_heading_deg = 24 # +X ENE prow overlooking the Podil (heading 24.00 deg, envelope 51.45 x 39.00 m).
+ground_fit = "max_skirt" # 7.4 m hillside slope (168.5..175.9 m MSL); seats terrace entrance at uphill street grade while stylobate walls plunge -14 m down the bluff.
+
+[[landmark]]
+id = "lviv-rynok-town-hall"
+name = "Lviv Town Hall (Ratusha) and Rynok Square"
+kind = "chateau"
+source = "osm"
+osm = "relation/3578153" # Town Hall quadrangle (82.09 x 67.67 m); includes the 65 m clock tower (way/683613329) and the four perimeter rows of 44 individual Galician burgher houses (suppressed via precincts.tres).
+height_m = 65.0 # 1827-35 Viennese Classicist Town Hall & 1851-rebuilt 65 m clock tower surrounded by Rynok Square's 16th-19th c. burgher houses; Lviv old town survived WWII intact.
+model = "lviv-rynok-town-hall"
+model_heading_deg = 50 # +X ENE along Town Hall long axis (heading 49.79 deg).
+
+[[landmark]]
+id = "lviv-latin-cathedral"
+name = "Latin Cathedral of the Assumption, Lviv"
+kind = "cathedral"
+source = "osm"
+osm = "way/40793095"
+height_m = 67.0 # 1360-1493 Gothic hall church, polygonal apse, 16th-18th c. domed side chapels and single completed 67 m NW tower with 1778 Baroque copper helmet; intact in mid-1944.
+model = "lviv-latin-cathedral"
+model_heading_deg = 25 # Envelope 70.59 x 53.62 m (heading 25.45 deg); nave axis rotated -20.5 deg inside MRR.
+
+[[landmark]]
+id = "lviv-st-george-cathedral"
+name = "Saint George's Cathedral (Sobor Sviatoho Yura), Lviv"
+kind = "cathedral"
+source = "osm"
+osm = "way/165546187"
+height_m = 46.0 # Meretyn & Pinsel 1744-60 Baroque-Rococo Greek-cross cathedral atop St George's Hill: yellow-ochre walls, tall chamfered drum, ribbed dark dome with gilded lantern/cross, Rococo stone urns and equestrian St George facade sculpture; intact in mid-1944.
+model = "lviv-st-george-cathedral"
+model_heading_deg = 74 # +X ENE out the main Rococo entrance facade toward the Metropolitan Palace (heading 73.78 deg, envelope 43.69 x 24.99 m).
+ground_fit = "max_skirt" # 2.13 m hilltop relief (317.7..319.9 m MSL); seats cleanly on St George's Hill with -5.5 m plinth footings.
+
+[[landmark]]
+id = "kamianets-podilskyi-castle"
+name = "Kamianets-Podilskyi Old Castle & Zamkovyi Bridge"
+kind = "castle"
+source = "osm"
+osm = "way/274749273"
+height_m = 39.2 # 14th-17th c. Podolian fortress on the Smotrych canyon rock: 11 towers (incl. Rozhanka, Lanckoronska, Tenchynska with red-brick machicolation crowns and conical spires, Papska, Kovpak, Lyatska, Denna, Nova Zakhidna, Komendantska, Nova Skhidna, and north-cliff Water Tower), terraced curtain walls, courtyard barracks, and fortified Zamkovyi Bridge; survived intact into mid-1944.
+model = "kamianets-podilskyi-castle"
+model_heading_deg = 90 # +X ENE along the castle-to-bridge axis (heading 84.07 deg, envelope 303.17 x 162.08 m); per-feature GLO-90 offsets (dz relative to H_env_c = 176.65 m MSL) and -14..-42 m canyon footings fit the 28.7 m Smotrych gorge relief without max_skirt.
+
+[[landmark]]
+id = "khotyn-fortress"
+name = "Khotyn Fortress (Dniester Citadel)"
+kind = "castle"
+source = "osm"
+osm = "way/199498120"
+height_m = 50.0 # 14th-16th c. Moldavian-Ruthenian citadel on the Dniester bank: soaring 30-40 m warm buff-limestone walls with Moldavian red-brick geometric ornament bands and battlements, 5 steep dark-shingle towers (Northern Keep, Western/Commandant's, SW, South Entrance Gate with wooden moat bridge, Eastern Dniester Tower), plus Commandant's Palace, Castle Church and Barracks; survived intact into mid-1944.
+model = "khotyn-fortress"
+model_heading_deg = 180 # Anchored on Northern Keep way/199498120 (heading 135.07 deg, envelope 25.48 x 24.47 m, +X SE along citadel toward South Gate); H_env_c = 126.69 m MSL with -15 m Dniester bluff footings covering the 20 m river-to-moat slope.
