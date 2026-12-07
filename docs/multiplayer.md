@@ -56,6 +56,7 @@ Smoke tests:
 ```bash
 ./tools/net_smoke_test.sh        # 2 clients, runs in CI
 ./tools/net_auth_test.sh         # correct + wrong password, runs in CI
+./tools/net_destruction_test.sh  # live bomb sync + late-join full cell + compat checks
 ./tools/net_load_test.sh 16      # 16 lightweight clients, manual
 ```
 
@@ -179,6 +180,47 @@ and whenever the acked baseline has expired, so clients always recover.
 Remote aircraft disappear from the client five seconds after they last appeared in a
 snapshot, which avoids flicker at the radius boundary. Deltas are computed per client
 after distance filtering, so interest changes are handled by the field masks.
+
+### Destructible buildings sync (spec 0022, [ADR-0016](adr/0016-destructible-buildings-sync.md))
+
+World-structure destruction is server-authoritative (bombs and rockets only; guns do not
+damage buildings) and decoupled from the 30 Hz flight snapshot stream. Legacy message
+types `1..17` remain byte-identical; `DestructionNetProtocol` (version `1`) allocates
+types `18..24`, with every packet capped at **≤ 1,100 bytes** (MTU-safe):
+
+- `TypeStructCompat` (**24**, bidirectional, Channel 0 reliable): sent immediately after
+  `Welcome`/`Weather`. Carries the 1-byte wire protocol version (hard check — mismatch
+  rejects with `AuthFailed` reason `5`) and a 64-bit **source-pin fingerprint** computed
+  from installed regions' `manifest.json` source pins (`era`, `year`, OSM PBF / GHSL
+  SHA-256s) and sorted landmark keys (not binary cell digests, so pop9 and local builds
+  match). A fingerprint mismatch logs a warning and continues; unknown IDs are ignored.
+- `TypeStructCellDelta` (**18**, server → client, Channel 2 unreliable): incremental
+  2 km cell revision delta (`fromRev → toRev`) with optional 32-byte `16 × 16` razed
+  sub-sector bitmap and sorted OSM delta-varint building IDs + 1-byte `BuildingDamageFlags`
+  (procedural-fill IDs in a separate sorted section).
+- `TypeStructCellFull` (**19**, server → client, Channel 2 unreliable): chunked full 2 km
+  cell snapshot sent on area entry, late join, or delta-ring wraparound.
+- `TypeStructBlockSummary` (**20**, server → client, Channel 2 unreliable): 8 km L2 block
+  damage intensity grid (`16 × 16` default or `8 × 8`) plus destroyed church tower IDs.
+- `TypeStructLandmarks` (**21**, server → client, Channel 2 unreliable): chunked damaged
+  named landmarks within 42 km.
+- `TypeStructAck` (**22**, client → server, Channel 2 unreliable): applied cell, block,
+  and landmark revisions (validated against the peer's interest radius and rate-limited
+  to 20/s per peer).
+- `TypeStructDetonation` (**23**, server → client, Channel 2 unreliable): 35-byte
+  frame-tagged cosmetic detonation event within 15 km (VFX/SFX only; never mutates state).
+
+**Interest rings & pacing (`DestructionInterestScheduler`, 10 Hz):**
+- `0–3 km` immediate (10 Hz, boosted ahead of nose and below 1,500 m AGL),
+  `3–8 km` L0/L1 prefetch (5 Hz, halved above 3,000 m AGL),
+  `8–24 km` L2 block summaries (2 Hz), `0–42 km` landmarks (5 Hz), `> 42 km` 0 B/s.
+- Hard per-peer token bucket: **4 KB/s nominal, 8 KB/s burst**, with cross-peer packet
+  caching across peers sharing the same cell/block revision pair.
+- Cells outside `10 km` (`8 km + 2 km` hysteresis) and blocks outside `27 km` are evicted
+  and any in-flight chunks cancelled immediately; re-entry triggers a fresh `CellFull` sync.
+- In `--globe` mode, `GlobeStructureImpactAdapter` maps ECEF store segments/detonations
+  once into theatre-local UTM/orthometric metres via `GlobeGeodesy`/`GlobeDatum`; wire
+  messages remain coordinate-frame agnostic.
 
 ## Prediction and correction
 

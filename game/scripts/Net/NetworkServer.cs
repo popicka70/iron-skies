@@ -20,6 +20,8 @@ public sealed partial class NetworkServer : Node
 {
     private const double NetworkTick = 1.0 / 30.0;
     private const int SimStepsPerTick = 8; // 240 Hz / 30 Hz
+    private const int ServerObstacleLruCells = 256;
+    private const int DestructionTickInterval = 3; // 30 Hz / 3 = 10 Hz
     public const int MaxPlayers = 64;
     private const double RelevanceMeters = 15_000.0;
 
@@ -42,6 +44,10 @@ public sealed partial class NetworkServer : Node
         public GlobeNetworkGround? GlobeGround;
         public long SnapshotBytes;
         public long SnapshotPackets;
+        public long DestructionBytes;
+        public long DestructionPackets;
+        public long DestructionBytesThisSecond;
+        public long PeakDestructionBytesPerSecond;
         public readonly Dictionary<byte, DamageTarget> Targets = new();
         public Controls Controls = new(GearDown: 0.0, Throttle: 0.6, Mixture: 0.9);
         public uint LastSequence;
@@ -69,6 +75,14 @@ public sealed partial class NetworkServer : Node
     private byte[]? _passwordHash;
     private IGroundSurface _map = null!;
     private IObstacleField _obstacles = NoObstacles.Instance;
+    private StructureObstacleField? _structureObstacles;
+    private WorldDestructionState _destructionState = null!;
+    private StructureDamageResolver? _damageResolver;
+    private IStructureImpactHandler? _impactHandler;
+    private readonly DestructionInterestScheduler _destructionScheduler = new();
+    private ulong _sourcePinFingerprint;
+    private ushort _structureRegionCount;
+    private long _destructionBytesThisSecond;
     private AircraftDefinition[] _definitions = null!;
     private WeatherPreset _weather = null!;
     private ulong _weatherSeed = WeatherSeed.DefaultSessionSeed;
@@ -95,6 +109,9 @@ public sealed partial class NetworkServer : Node
     internal bool GlobeCombatTest { get; init; }
     internal bool GlobeTelemetry { get; init; }
     internal bool MeasureSnapshots { get; init; }
+    internal bool DestructionNetTest { get; init; }
+    internal int DestructionMaxTrackedPerCell { get; init; } = WorldDestructionState.DefaultMaxTrackedPerCell;
+    internal byte? DestructionCompatVersionOverride { get; init; }
     private bool IsGlobe => GlobeGroundFactory is not null;
 
     public void Start(
@@ -102,10 +119,33 @@ public sealed partial class NetworkServer : Node
         string name = "Iron Skies Server", int discoveryPort = DiscoveryProtocol.DefaultPort,
         string? password = null, IObstacleField? obstacles = null,
         WeatherPreset? weather = null, ulong weatherSeed = WeatherSeed.DefaultSessionSeed,
-        string? loadoutName = null)
+        string? loadoutName = null, StructureObstacleField? structureObstacles = null,
+        DestructionConfig? destructionConfig = null)
     {
         _map = map;
         _obstacles = obstacles ?? NoObstacles.Instance;
+        _structureObstacles = structureObstacles ?? (obstacles as StructureObstacleField);
+        _destructionState = new WorldDestructionState(
+            destructionConfig,
+            maxTrackedPerCell: DestructionMaxTrackedPerCell);
+        _destructionState.Prewarm(
+            cellCount: 64,
+            entriesPerCell: System.Math.Min(128, DestructionMaxTrackedPerCell),
+            landmarkCount: 32);
+
+        if (_structureObstacles is not null)
+        {
+            _structureObstacles.SetMaxLoadedCells(ServerObstacleLruCells);
+            _structureObstacles.DamageReader = _destructionState;
+            _sourcePinFingerprint = _structureObstacles.SourcePinFingerprint;
+            _structureRegionCount = (ushort)System.Math.Min(_structureObstacles.RegionCount, ushort.MaxValue);
+            _damageResolver = new StructureDamageResolver(_structureObstacles, _destructionState);
+            _impactHandler = IsGlobe
+                ? new GlobeStructureImpactAdapter(_damageResolver, GlobeOrigin!)
+                : _damageResolver;
+            _destructionScheduler.RegisterLandmarkPositions(_structureObstacles.LandmarkPositions);
+        }
+
         _loadoutName = loadoutName ?? "";
         _definitions = definitions.Length > 0 ? definitions : throw new ArgumentException(
             "At least one aircraft definition is required.", nameof(definitions));
@@ -230,12 +270,25 @@ public sealed partial class NetworkServer : Node
                      $"outKBps={_bytesThisSecond / 1024.0:F1} avgTick={averageTick:F2}ms " +
                      $"full={_fullSent} delta={_deltaSent} lag={lagTicks:F1}t");
             _bytesThisSecond = 0.0;
+            _destructionBytesThisSecond = 0L;
             foreach (ServerPlayer player in _players.Values)
             {
                 player.InputsThisSecond = 0;
+                if (player.DestructionBytesThisSecond > player.PeakDestructionBytesPerSecond)
+                {
+                    player.PeakDestructionBytesPerSecond = player.DestructionBytesThisSecond;
+                }
+
                 if (MeasureSnapshots)
                     GD.Print(FormattableString.Invariant(
                         $"[net-wire] player={player.Id} tick={_tick} packets={player.SnapshotPackets} bytes={player.SnapshotBytes}"));
+                if (DestructionNetTest)
+                {
+                    GD.Print(FormattableString.Invariant(
+                        $"[destruction-wire] player={player.Id} tick={_tick} packets={player.DestructionPackets} bytes={player.DestructionBytes} rateBps={player.DestructionBytesThisSecond} peakBps={player.PeakDestructionBytesPerSecond}"));
+                }
+
+                player.DestructionBytesThisSecond = 0L;
                 if (player.Globe is { } flight)
                 {
                     if (GlobeTest)
@@ -395,6 +448,7 @@ public sealed partial class NetworkServer : Node
         var sim = new AircraftSimulator(
             definition, spawn, flight ?? _map, aircraftSeed, _obstacles,
             loadout: loadout, storeCatalogue: StoreCatalog.Catalogue);
+        sim.Stores.StructureImpactHandler = _impactHandler;
         var player = new ServerPlayer
         {
             Id = playerId,
@@ -423,6 +477,7 @@ public sealed partial class NetworkServer : Node
 
         _players[peerId] = player;
         _playersById[playerId] = player;
+        _destructionScheduler.AddPeer(peerId);
 
         NetPlayerState state = PlayerState(player);
         byte[] weather = NetProtocol.EncodeWeather(_weather, _weatherSeed);
@@ -437,6 +492,17 @@ public sealed partial class NetworkServer : Node
         // initialise prediction with the session's aircraft seed at welcome.
         if (!IsGlobe)
             _multiplayer.SendBytes(weather, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
+
+        // Spec 0022 D3.3: send destruction compatibility handshake on Channel 0 reliable right
+        // after Welcome/Weather. Legacy types 1..17 remain byte-identical.
+        byte[] compat = DestructionNetProtocol.EncodeCompat(new NetStructureCompat
+        {
+            ProtocolVersion = DestructionCompatVersionOverride ?? DestructionNetProtocol.ProtocolVersion,
+            SourcePinFingerprint = _sourcePinFingerprint,
+            RegionCount = _structureRegionCount,
+            MaxTrackedPerCell = (ushort)_destructionState.MaxTrackedPerCell,
+        });
+        _multiplayer.SendBytes(compat, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
 
         GD.Print($"Player {playerId} joined (peer {peerId}, {definition.DisplayName}); " +
                  $"{_players.Count} online");
@@ -454,6 +520,7 @@ public sealed partial class NetworkServer : Node
         }
 
         _playersById.Remove(player.Id);
+        _destructionScheduler.RemovePeer(peerId);
 
         foreach (ServerPlayer other in _players.Values)
         {
@@ -541,6 +608,60 @@ public sealed partial class NetworkServer : Node
             return;
         }
 
+        if (packet.Length > 0 && packet[0] == DestructionNetProtocol.TypeStructCompat)
+        {
+            if (!DestructionNetProtocol.TryDecodeCompat(packet, out NetStructureCompat compat))
+            {
+                return;
+            }
+
+            if (!compat.IsVersionCompatible)
+            {
+                _players.Remove(peerId);
+                _playersById.Remove(player.Id);
+                _destructionScheduler.RemovePeer(peerId);
+                foreach (ServerPlayer other in _players.Values)
+                {
+                    if (other.Targets.TryGetValue(player.Id, out DamageTarget? target))
+                    {
+                        target.Health = 0.0;
+                    }
+                }
+
+                GD.PushError($"[destruction] rejecting peer {peerId}: incompatible destruction protocol version " +
+                             $"(client={compat.ProtocolVersion}, server={DestructionNetProtocol.ProtocolVersion})");
+                _multiplayer.SendBytes(
+                    NetProtocol.EncodeAuthFailed(DestructionNetProtocol.IncompatibleVersionReason),
+                    (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
+                _disconnectAt[peerId] = Time.GetTicksMsec() / 1000.0 + 0.3;
+                return;
+            }
+
+            if (compat.SourcePinFingerprint != _sourcePinFingerprint)
+            {
+                GD.PushWarning($"[destruction] peer {peerId} source pin fingerprint mismatch " +
+                               $"(client=0x{compat.SourcePinFingerprint:X16} server=0x{_sourcePinFingerprint:X16}); " +
+                               "continuing with canonical IDs (unknown IDs ignored)");
+            }
+            else if (DestructionNetTest)
+            {
+                GD.Print($"[destruction-compat] peer {peerId} matched v{compat.ProtocolVersion} " +
+                         $"fp=0x{compat.SourcePinFingerprint:X16} regions={compat.RegionCount}");
+            }
+
+            return;
+        }
+
+        if (packet.Length > 0 && packet[0] == DestructionNetProtocol.TypeStructAck)
+        {
+            if (DestructionNetProtocol.TryDecodeAck(packet, out NetStructureAck ack))
+            {
+                _destructionScheduler.OnPeerAck(peerId, _simStep / 240.0, in ack, _destructionState);
+            }
+
+            return;
+        }
+
         if (!NetProtocol.TryDecodeInputTrim(packet, out NetControlFrame frame))
         {
             return;
@@ -618,7 +739,7 @@ public sealed partial class NetworkServer : Node
             victim.Sim.Damage.SetEngineComponents(engineByEngine);
         }
 
-        if (_obstacles is StructureObstacleField obstacleField)
+        if (_structureObstacles is { } obstacleField)
         {
             foreach (ServerPlayer player in _players.Values)
             {
@@ -630,6 +751,13 @@ public sealed partial class NetworkServer : Node
         for (int step = 0; step < SimStepsPerTick; step++)
         {
             long index = _simStep;
+            if (_damageResolver is not null)
+            {
+                _damageResolver.CurrentTick = (uint)_simStep;
+            }
+
+            _destructionState.StepFire((uint)_simStep);
+
             foreach (ServerPlayer player in _players.Values)
             {
                 player.Poses.Add(index, Position(player));
@@ -660,6 +788,14 @@ public sealed partial class NetworkServer : Node
                     flight.Step(player.Sim, player.Controls, 1.0 / 240.0);
                 else
                     player.Sim.Step(player.Controls, 1.0 / 240.0);
+
+                StoreSystem stores = player.Sim.Stores;
+                int detCount = stores.DetonationCount;
+                for (int d = 0; d < detCount; d++)
+                {
+                    DetonationEvent det = stores.DetonationAt(d);
+                    BroadcastCosmeticDetonation(player, det);
+                }
 
                 // Defensive gunner (spec 0011 S2b): server-owned, stepped with the sim. The
                 // rounds damage the enemy targets' health (read by the damage pass below); the
@@ -720,6 +856,11 @@ public sealed partial class NetworkServer : Node
 
         _tick++;
         Broadcast();
+        if (_tick % DestructionTickInterval == 0)
+        {
+            TickDestructionSync();
+        }
+
         _tickTimer.Stop();
         _tickMsAccum += _tickTimer.Elapsed.TotalMilliseconds;
         _tickSamples++;
@@ -737,6 +878,7 @@ public sealed partial class NetworkServer : Node
             player.Definition, spawn, player.Globe ?? ground,
             WeatherSeed.DeriveAircraftSeed(_weatherSeed, player.Id), _obstacles,
             loadout: loadout, storeCatalogue: StoreCatalog.Catalogue);
+        newSim.Stores.StructureImpactHandler = _impactHandler;
         // Keep this player's damage against other aircraft; only the respawned
         // aircraft's own hitbox is reset below.
         foreach (DamageTarget target in player.Targets.Values)
@@ -819,6 +961,45 @@ public sealed partial class NetworkServer : Node
             heading = angle + DeterministicMath.Pi;
         }
 
+        if (DestructionNetTest)
+        {
+            // Deterministic Caen bombing range over cell (0, -3) (5,080 buildings, centre (1000, -5000)),
+            // keyed by aircraft id so startup timing never races player roles:
+            //   spitfire-mk14 (bomber): low run-in south of Caen releasing bomb squarely into (0, -3);
+            //   bf109-g6 (observer): nearby inside Tier 0 (0-3 km);
+            //   spitfire-mk9 (late joiner): starts outside 8 km L0/L1 ring (inside L2 8-24 km) flying North into (0, -3).
+            double dEast;
+            double dNorth;
+            double dHeading = 0.0;
+            double dAgl;
+            double dSpeed;
+            if (definition.Id == "spitfire-mk14")
+            {
+                dEast = 370.0;
+                dNorth = -4900.0;
+                dAgl = 150.0;
+                dSpeed = 120.0;
+            }
+            else if (definition.Id == "bf109-g6")
+            {
+                dEast = 1400.0;
+                dNorth = -5000.0;
+                dAgl = 600.0;
+                dSpeed = 100.0;
+            }
+            else
+            {
+                dEast = 1000.0;
+                dNorth = -14800.0;
+                dAgl = 600.0;
+                dSpeed = 150.0;
+            }
+
+            double dGround = terrain.HeightAt(dEast, dNorth);
+            return AircraftState.CreateAirborne(
+                definition, dGround + dAgl, dSpeed, dHeading, dEast, dNorth);
+        }
+
         double ground;
         if (GlobeCombatTest && playerId <= 2)
         {
@@ -881,6 +1062,83 @@ public sealed partial class NetworkServer : Node
                         Add(player, NetGlobeEntityKind.Round, position, velocity);
         }
         return entities.ToArray();
+    }
+
+    private void SendDestructionPacket(long peerId, byte[] packet)
+    {
+        _multiplayer.SendBytes(
+            packet, (int)peerId, MultiplayerPeer.TransferModeEnum.Unreliable,
+            DestructionNetProtocol.DestructionChannel);
+        _bytesThisSecond += packet.Length;
+        _destructionBytesThisSecond += packet.Length;
+        if (_players.TryGetValue(peerId, out ServerPlayer? player))
+        {
+            player.DestructionBytes += packet.Length;
+            player.DestructionPackets++;
+            player.DestructionBytesThisSecond += packet.Length;
+        }
+    }
+
+    private void BroadcastCosmeticDetonation(ServerPlayer owner, DetonationEvent det)
+    {
+        double localE = det.Position.X;
+        double localN = det.Position.Y;
+        if (IsGlobe)
+        {
+            if (!GlobeStructureImpactAdapter.TryEcefToTheatreLocal(
+                    det.Position, GlobeOrigin!, GlobeRender.Datum, out Vec3 local))
+            {
+                return;
+            }
+
+            localE = local.X;
+            localN = local.Y;
+        }
+
+        var wire = new NetStructureDetonation
+        {
+            Position = det.Position,
+            DamageRadiusM = (float)det.Radius,
+            ExplosiveMassKg = (float)det.ExplosiveKg,
+            IsEcef = IsGlobe,
+        };
+        _destructionScheduler.BroadcastDetonation(in wire, localE, localN, SendDestructionPacket);
+
+        if (DestructionNetTest)
+        {
+            int cx = (int)System.Math.Floor(localE / WorldDestructionState.CellSizeMeters);
+            int cy = (int)System.Math.Floor(localN / WorldDestructionState.CellSizeMeters);
+            uint rev = _destructionState.GetCellRevision(cx, cy);
+            int tracked = _destructionState.GetCellTrackedCount(cx, cy);
+            int razedBits = _destructionState.GetRazedMask(cx, cy).PopCount();
+            ulong cellHash = _destructionState.CellWireStateHash(cx, cy);
+            ulong wireHash = _destructionState.WireStateHash();
+            GD.Print(FormattableString.Invariant(
+                $"[destruction-server] detonation player={owner.Id} cell=({cx},{cy}) rev={rev} tracked={tracked} razed={razedBits} cellHash={cellHash:X16} wireHash={wireHash:X16} ms={DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}"));
+        }
+    }
+
+    private void TickDestructionSync()
+    {
+        if (_players.Count == 0)
+        {
+            return;
+        }
+
+        foreach ((long peerId, ServerPlayer player) in _players)
+        {
+            Vec3 pos = player.Sim.State.Position;
+            Vec3 vel = player.Sim.State.VelocityEnu;
+            IGroundSurface surface = player.GlobeGround?.Surface ?? _map;
+            double agl = System.Math.Max(0.0, pos.Z - surface.HeightAt(pos.X, pos.Y));
+            _destructionScheduler.UpdatePeerPose(peerId, pos.X, pos.Y, agl, vel.X, vel.Y);
+        }
+
+        _destructionScheduler.Tick(
+            _simStep / 240.0,
+            NetworkTick * DestructionTickInterval,
+            _destructionState,
+            SendDestructionPacket);
     }
 
     private void Broadcast()

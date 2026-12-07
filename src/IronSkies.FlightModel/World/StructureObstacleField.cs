@@ -30,6 +30,8 @@ public sealed class StructureObstacleField : IDestructibleObstacleField
     private readonly IStructureBuildingFilter? _buildingFilter;
     private readonly ObstacleIndex _landmarks;
     private readonly List<string> _regionOrder;
+    private readonly Dictionary<ulong, (double East, double North)> _landmarkPositions = new();
+    private readonly ulong _sourcePinFingerprint;
     private readonly int _landmarkCount;
     private int _maxLoadedCells;
 
@@ -53,8 +55,47 @@ public sealed class StructureObstacleField : IDestructibleObstacleField
         [JsonPropertyName("registry")]
         public List<string> Registry { get; set; } = new();
 
+        [JsonPropertyName("era")]
+        public string? Era { get; set; }
+
+        [JsonPropertyName("year")]
+        public int Year { get; set; }
+
+        [JsonPropertyName("sources")]
+        public ManifestSources? Sources { get; set; }
+
         [JsonPropertyName("cells")]
         public List<ManifestCell> Cells { get; set; } = new();
+    }
+
+    private sealed class ManifestSources
+    {
+        [JsonPropertyName("osm")]
+        public List<ManifestOsmSource>? Osm { get; set; }
+
+        [JsonPropertyName("ghsl")]
+        public ManifestGhslSource? Ghsl { get; set; }
+    }
+
+    private sealed class ManifestOsmSource
+    {
+        [JsonPropertyName("region")]
+        public string? Region { get; set; }
+
+        [JsonPropertyName("sha256")]
+        public string? Sha256 { get; set; }
+    }
+
+    private sealed class ManifestGhslSource
+    {
+        [JsonPropertyName("product")]
+        public string? Product { get; set; }
+
+        [JsonPropertyName("version")]
+        public string? Version { get; set; }
+
+        [JsonPropertyName("sha256")]
+        public Dictionary<string, string>? Sha256 { get; set; }
     }
 
     private sealed class ManifestCell
@@ -191,21 +232,29 @@ public sealed class StructureObstacleField : IDestructibleObstacleField
 
         var landmarkBoxes = new List<ObstacleBox>();
         var seen = new HashSet<ulong>();
+        var regionLandmarkKeys = new Dictionary<string, List<ulong>>(StringComparer.Ordinal);
         foreach (string id in order)
         {
+            var keys = new List<ulong>();
             foreach (LandmarkDefinition landmark in LoadLandmarks(regions[id]))
             {
+                keys.Add(landmark.Key);
                 if (!seen.Add(landmark.Key))
                 {
                     continue;
                 }
 
                 landmarkBoxes.AddRange(LandmarkObstacles.Build(landmark, ground));
+                _landmarkPositions[landmark.Key] = (landmark.CentreEast, landmark.CentreNorth);
                 _landmarkCount++;
             }
+
+            keys.Sort();
+            regionLandmarkKeys[id] = keys;
         }
 
         _landmarks = new ObstacleIndex(landmarkBoxes, 256.0);
+        _sourcePinFingerprint = ComputeSourcePinFingerprint(regions, regionLandmarkKeys);
     }
 
     public double CellSize { get; }
@@ -221,6 +270,16 @@ public sealed class StructureObstacleField : IDestructibleObstacleField
     public int MaxLoadedCells => _maxLoadedCells;
 
     public int LandmarkCount => _landmarkCount;
+
+    /// <summary>
+    /// Pop9-tolerant 64-bit FNV-1a fingerprint computed exclusively from installed regions'
+    /// source pins (<c>era</c>, <c>year</c>, OSM PBF / GHSL SHA-256s) and sorted landmark
+    /// keys — never from binary cell/block files (spec 0022 D3.3, ADR-0016).
+    /// </summary>
+    public ulong SourcePinFingerprint => _sourcePinFingerprint;
+
+    /// <summary>Loaded landmark centres in theatre-local metres, keyed by <c>landmarks.json</c> key.</summary>
+    public IReadOnlyDictionary<ulong, (double East, double North)> LandmarkPositions => _landmarkPositions;
 
     /// <summary>Highest intact landmark obstacle top elevation (<see cref="double.NegativeInfinity"/> when none).</summary>
     public double LandmarkMaxTopZ => _landmarks.MaxTopZ;
@@ -785,5 +844,113 @@ public sealed class StructureObstacleField : IDestructibleObstacleField
         }
 
         return ordered;
+    }
+
+    private static ulong ComputeSourcePinFingerprint(
+        Dictionary<string, Region> regions,
+        Dictionary<string, List<ulong>> regionLandmarkKeys)
+    {
+        const ulong fnvOffset = 1469598103934665603UL;
+        const ulong fnvPrime = 1099511628211UL;
+
+        static ulong MixU64(ulong h, ulong v) => (h ^ v) * fnvPrime;
+        static ulong MixStr(ulong h, string? s)
+        {
+            h = MixU64(h, 0xFFUL);
+            if (string.IsNullOrEmpty(s))
+            {
+                return h;
+            }
+
+            for (int i = 0; i < s.Length; i++)
+            {
+                h = (h ^ s[i]) * fnvPrime;
+            }
+
+            return h;
+        }
+
+        var ids = new List<string>(regions.Keys);
+        ids.Sort(StringComparer.Ordinal);
+
+        ulong hash = fnvOffset;
+        hash = MixU64(hash, (ulong)ids.Count);
+
+        for (int i = 0; i < ids.Count; i++)
+        {
+            string id = ids[i];
+            Region region = regions[id];
+            Manifest m = region.Manifest;
+
+            hash = MixStr(hash, id);
+            hash = MixStr(hash, m.Era);
+            hash = MixU64(hash, (ulong)(uint)m.Year);
+
+            if (m.Sources?.Osm is { Count: > 0 } osmList)
+            {
+                var osmPairs = new List<(string Region, string Sha)>(osmList.Count);
+                for (int j = 0; j < osmList.Count; j++)
+                {
+                    osmPairs.Add((osmList[j].Region ?? "", osmList[j].Sha256 ?? ""));
+                }
+
+                osmPairs.Sort(static (a, b) =>
+                {
+                    int cmp = StringComparer.Ordinal.Compare(a.Region, b.Region);
+                    return cmp != 0 ? cmp : StringComparer.Ordinal.Compare(a.Sha, b.Sha);
+                });
+
+                hash = MixU64(hash, (ulong)osmPairs.Count);
+                for (int j = 0; j < osmPairs.Count; j++)
+                {
+                    hash = MixStr(hash, osmPairs[j].Region);
+                    hash = MixStr(hash, osmPairs[j].Sha);
+                }
+            }
+            else
+            {
+                hash = MixU64(hash, 0UL);
+            }
+
+            if (m.Sources?.Ghsl is { } ghsl)
+            {
+                hash = MixStr(hash, ghsl.Product);
+                hash = MixStr(hash, ghsl.Version);
+                if (ghsl.Sha256 is { Count: > 0 } tiles)
+                {
+                    var tileKeys = new List<string>(tiles.Keys);
+                    tileKeys.Sort(StringComparer.Ordinal);
+                    hash = MixU64(hash, (ulong)tileKeys.Count);
+                    for (int j = 0; j < tileKeys.Count; j++)
+                    {
+                        hash = MixStr(hash, tileKeys[j]);
+                        hash = MixStr(hash, tiles[tileKeys[j]]);
+                    }
+                }
+                else
+                {
+                    hash = MixU64(hash, 0UL);
+                }
+            }
+            else
+            {
+                hash = MixU64(hash, 0UL);
+            }
+
+            if (regionLandmarkKeys.TryGetValue(id, out List<ulong>? lmKeys))
+            {
+                hash = MixU64(hash, (ulong)lmKeys.Count);
+                for (int j = 0; j < lmKeys.Count; j++)
+                {
+                    hash = MixU64(hash, lmKeys[j]);
+                }
+            }
+            else
+            {
+                hash = MixU64(hash, 0UL);
+            }
+        }
+
+        return hash;
     }
 }
