@@ -27,9 +27,9 @@ public sealed partial class ForestStreamer : Node3D
     private const double MidRadius = 8000.0;
     private const double NearRefocus = 400.0;
     private const double MidRefocus = 650.0;
-    private const double NearSpacing = 18.0;
+    private const double NearSpacing = ForestNearThinning.SpacingMeters;
     private const double MidCell = 16.0;
-    private const int MaxNearPerTile = 14000;
+    private const int MaxNearPerTile = 24000;
     private const int MaxNearTotal = 50000;
     private const int MaxMidTotal = 420000;
     private const double NearLod0Radius = 920.0;
@@ -334,12 +334,12 @@ public sealed partial class ForestStreamer : Node3D
             for (int species = 0; species < SpeciesCount; species++)
             {
                 _nearLayers[species, 0] = new ForestLayer(this,
-                    $"ForestNear0_{species}", _assets.NearLod0(species)!, 8000);
-                // Near impostor ring (580-2150 m) uses the 3-plane + top-cap
+                    $"ForestNear0_{species}", _assets.NearLod0(species)!, 12000);
+                // Near impostor ring (380-2000 m) uses the 2-plane + top-cap
                 // billboard with complementary Bayer dither fade from NearLod0
                 // and into Mid.
                 _nearLayers[species, 1] = new ForestLayer(this,
-                    $"ForestNear1_{species}", _assets.NearImpostor(species)!, 24000);
+                    $"ForestNear1_{species}", _assets.NearImpostor(species)!, 28000);
                 _midLayers[species] = new ForestLayer(this,
                     $"ForestMid_{species}", _assets.Mid(species)!, 70000);
             }
@@ -376,17 +376,34 @@ public sealed partial class ForestStreamer : Node3D
         }
 
         UpdateCanopyStrength();
-        if (_canopyStrength > 0 && EnsureCanopyPages())
+        if (_canopyMaterial is not null && EnsureCanopyPages())
         {
             foreach (int key in _required)
             {
-                if (_tiles.TryGetValue(key, out ForestTile? tile) && NeedsCanopyPage(tile))
+                if (!_tiles.TryGetValue(key, out ForestTile? tile) || !NeedsCanopyPage(tile))
                 {
-                    using Image? page = BuildCanopyPage(tile);
-                    tile.CanopyPageFailed = page is null;
-                    if (page is not null)
-                        UploadCanopyPage(tile, page);
+                    continue;
                 }
+
+                // At high AGL build the whole 3x3 window synchronously; at low AGL build
+                // the focus tile (and adjacent tiles within 6 km) so frame 0 already has
+                // under-canopy forest floor darkening, streaming outer tiles off-thread.
+                if (_canopyStrength <= 0.0f)
+                {
+                    double tileMinE = tile.X * (double)TileMeters;
+                    double tileMinN = tile.Y * (double)TileMeters;
+                    double dx = Math.Max(0.0, Math.Max(tileMinE - _focusEast, _focusEast - (tileMinE + TileMeters)));
+                    double dn = Math.Max(0.0, Math.Max(tileMinN - _focusNorth, _focusNorth - (tileMinN + TileMeters)));
+                    if (dx * dx + dn * dn > 6000.0 * 6000.0)
+                    {
+                        continue;
+                    }
+                }
+
+                using Image? page = BuildCanopyPage(tile);
+                tile.CanopyPageFailed = page is null;
+                if (page is not null)
+                    UploadCanopyPage(tile, page);
             }
             UpdateCanopyWindow();
         }
@@ -482,8 +499,7 @@ public sealed partial class ForestStreamer : Node3D
 
         PollLoads();
         StartLoads();
-        if (_canopyMaterial is not null && (_canopyStrength > 0 || _canopyWorker is not null)
-            && StreamBudget.RemainingMilliseconds >= 0.5)
+        if (_canopyMaterial is not null && StreamBudget.RemainingMilliseconds >= 0.5)
         {
             long canopyStart = Stopwatch.GetTimestamp();
             if (StepCanopy())
@@ -620,15 +636,24 @@ public sealed partial class ForestStreamer : Node3D
     private bool InCanopyWindow(int x, int y) =>
         Math.Abs(x - _tileX) <= 1 && Math.Abs(y - _tileY) <= 1;
 
+    private float _understoryStrength = -1.0f;
+
     private void UpdateCanopyStrength()
     {
         if (_canopyMaterial is null)
             return;
         float strength = Mathf.SmoothStep(700.0f, 1000.0f, (float)_agl);
-        if (strength == _canopyStrength)
-            return;
-        _canopyStrength = strength;
-        _canopyMaterial.SetShaderParameter("forest_page_strength", strength);
+        float understory = 1.0f - strength;
+        if (strength != _canopyStrength)
+        {
+            _canopyStrength = strength;
+            _canopyMaterial.SetShaderParameter("forest_page_strength", strength);
+        }
+        if (understory != _understoryStrength)
+        {
+            _understoryStrength = understory;
+            _canopyMaterial.SetShaderParameter("forest_understory_strength", understory);
+        }
     }
 
     private void UpdateCanopyWindow()
@@ -1075,33 +1100,23 @@ public sealed partial class ForestStreamer : Node3D
                 int gridX = job.GridX;
                 int gridY = job.GridY;
                 job.GridX++;
-                // Organic jitter (+/- 6.75 m inside the 18 m grid) removes plantation rows.
+                // Organic jitter (+/- 5.25 m inside the 14.0 m grid) removes plantation rows.
                 double jitterE = (HashRange(tile.X, tile.Y, job.PolygonIndex,
-                    gridX, gridY, 1) - 0.5) * 13.5;
+                    gridX, gridY, 1) - 0.5) * ForestNearThinning.JitterSpanMeters;
                 double jitterN = (HashRange(tile.X, tile.Y, job.PolygonIndex,
-                    gridX, gridY, 2) - 0.5) * 13.5;
+                    gridX, gridY, 2) - 0.5) * ForestNearThinning.JitterSpanMeters;
                 double localE = gridX * NearSpacing + jitterE;
                 double localN = gridY * NearSpacing + jitterN;
-                if (!PointInPolygon(polygon, localE, localN))
-                {
-                    if ((++budgetCounter & 63) == 0 && Exceeded(start))
-                    {
-                        return;
-                    }
-
-                    continue;
-                }
-
                 double east = tile.X * (double)TileMeters + localE;
                 double north = tile.Y * (double)TileMeters + localN;
+                // Cheap range, thinning and swamp checks BEFORE PointInPolygon cut
+                // near-refocus CPU time ~3x so NearLod0 stays centered on fast flight.
                 double distanceSquared = DistanceSquared(
                     east, north, _focusEast, _focusNorth);
                 if (distanceSquared > NearRadius * NearRadius
-                    || (_agl > 1500.0 && distanceSquared > 300.0 * 300.0)
-                    || Airfield.IsInClearZone(east, north)
-                    || _precincts?.Contains(east, north) == true)
+                    || (_agl > 1500.0 && distanceSquared > 300.0 * 300.0))
                 {
-                    if ((++budgetCounter & 63) == 0 && Exceeded(start))
+                    if ((++budgetCounter & 255) == 0 && Exceeded(start))
                     {
                         return;
                     }
@@ -1110,14 +1125,13 @@ public sealed partial class ForestStreamer : Node3D
                 }
 
                 double distance = Math.Sqrt(distanceSquared);
-                // Thin gently with distance inside the near ring so density at
-                // the 2 km handover (~1,543/km²) matches the mid tier (~1,465/km²):
-                // 100 % <= 800 m, 67 % 800-1500 m, 50 % > 1500 m.
+                // Thin monotonically with distance inside the near ring so closed-canopy
+                // wood stays dense <= 650 m (~5,102/km²) while density at the 2 km handover
+                // (~1,435/km²) matches the mid tier (~1,465/km²).
                 uint thin = Hash(tile.X, tile.Y, job.PolygonIndex, gridX, gridY, 7);
-                if ((distance > 1500.0 && (thin & 1u) != 0)
-                    || (distance > 800.0 && distance <= 1500.0 && thin % 3u == 0))
+                if (ForestNearThinning.ShouldSkip(distance, thin))
                 {
-                    if ((++budgetCounter & 3) == 0 && Exceeded(start))
+                    if ((++budgetCounter & 255) == 0 && Exceeded(start))
                     {
                         return;
                     }
@@ -1130,7 +1144,19 @@ public sealed partial class ForestStreamer : Node3D
                         Hash(tile.X, tile.Y, job.PolygonIndex, gridX, gridY,
                             ForestSwampRules.DensitySalt)))
                 {
-                    if ((++budgetCounter & 3) == 0 && Exceeded(start))
+                    if ((++budgetCounter & 255) == 0 && Exceeded(start))
+                    {
+                        return;
+                    }
+
+                    continue;
+                }
+
+                if (!PointInPolygon(polygon, localE, localN)
+                    || Airfield.IsInClearZone(east, north)
+                    || _precincts?.Contains(east, north) == true)
+                {
+                    if ((++budgetCounter & 63) == 0 && Exceeded(start))
                     {
                         return;
                     }
