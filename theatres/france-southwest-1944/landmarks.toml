@@ -1,0 +1,177 @@
+# R33 (spec 0010). South-west France: seven authored 1944-state landmarks.
+# Period and dimensional references, licences and the footprint-source notes
+# are in docs/art/landmark-references.md; the measured-asset table there lists
+# tris/bytes/fit per model.
+#
+# OSM objects: © OpenStreetMap contributors (ODbL 1.0). Ids were found by name
+# and tag with pyosmium over the pinned 2026-11-27 France extract, not on the
+# website. Heights are metres above the landmark's ground. All the buildings
+# below stood in June 1944; the Oradour church is the exception and is the
+# roofless ruin left by the 10 June 1944 massacre.
+
+[[landmark]]
+id = "bordeaux-uboat-base"
+name = "Base sous-marine de Bordeaux"
+kind = "pen"
+source = "manual"
+# The OSM `way/27589401` (building=yes, historic=submarine_pen, name "Base
+# Sous-Marine de Bordeaux", OSM height=20, wikidata Q3631797) is a single ring
+# over the pen block plus the adjacent 28 x 73 m building, 312 x 188 m in all.
+# The brief and the sources give the pen block itself as 245 x 162 m, so the
+# landmark is a measured manual box on the main pen block (the OSM ring's
+# 238 x 159 m long rectangle; the 3 m difference is OSM simplification). Built
+# September 1941 - summer 1943; 11 pens, eight dry docks; roof 5.6 m over the
+# pens and 3.6 m over the rear servicing area (uboat.net; BETASOM;
+# battlefieldsww2.com). Height 19 m is the published mass; the recipe's
+# stepped roof band is set to the 5.6 m burster layer. The adjacent building
+# stays a generic record and is not part of this landmark.
+lat = 44.870079
+lon = -0.558353
+heading_deg = 315.303 # long axis NW-SE along the Bassin a flot (OSM envelope).
+length_m = 245.0
+width_m = 162.0
+height_m = 19.0
+roof_m = 5.6
+bays = 11
+# The pen mouths open south-west onto the Bassin a flot; +X bears 315 deg, so
+# the water face is -Y (225 deg compass).
+water_deg = 225.0
+replace_generic = true
+
+[[landmark]]
+id = "bordeaux-cathedral"
+name = "Cathedrale Saint-Andre de Bordeaux"
+kind = "cathedral"
+source = "osm"
+# `way/80181137` (building=cathedral, amenity=place_of_worship, wikidata
+# Q656738), the Gothic cathedral on Place Pey-Berland. 124 m long, 18 m wide
+# at the transept, two west spires to 81 m; the 29 m vault is the interior
+# height and the exterior ridge is lower. The 13th-16th century Gothic
+# rebuild stood in 1944; the 19th-century spires are part of that standing
+# form. The detached Tour Pey-Berland is a separate entry, per the playbook.
+osm = "way/80181137"
+height_m = 36.0 # nave ridge above the 29 m vault, estimated from the buttress bays.
+west_towers_m = 81.0 # the two 19th-century west spires (aquitaineonline; info-bordeaux).
+model = "bordeaux-cathedral"
+model_heading_deg = 77.0374 # +X towards the east (apse); OSM envelope heading.
+
+[[landmark]]
+id = "tour-pey-berland"
+name = "Tour Pey-Berland"
+kind = "belfry"
+source = "manual"
+# `way/79978925` (building=yes, monument=yes, name "Tour Pey Berland",
+# OSM height=66, wikidata Q954262) is the detached Flamboyant Gothic bell
+# tower south-east of the cathedral, but its mapped ring is the four corner
+# buttresses' cross (a 112.8 m2 plus plan), not the square tower. The tower's
+# full plan is the 13.28 x 13.33 m envelope; the landmark therefore uses a
+# measured manual square on that envelope (centre 44.837604, -0.576614,
+# heading 351.243 deg) so the square shaft and its plinth are placed and
+# suppressed coherently. Built 1440-c.1500; 66 m to the 1863 statue of
+# Notre-Dame d'Aquitaine.
+lat = 44.837604
+lon = -0.576614
+heading_deg = 351.2431
+length_m = 13.282
+width_m = 13.326
+height_m = 66.0 # apex including the 1863 statue (aquitaineonline; vieux-bordeaux.fr).
+shaft_m = 50.0 # top of the square belfry stage / lower terrace.
+top = "spire"
+model = "tour-pey-berland"
+model_heading_deg = 351.2431 # +X towards the north; OSM envelope heading.
+
+[[landmark]]
+id = "saint-sernin"
+name = "Basilique Saint-Sernin de Toulouse"
+kind = "church"
+source = "osm"
+# `way/260584755` (building=church, amenity=place_of_worship, name "Basilique
+# Saint-Sernin", wikidata Q1010268), the Romanesque brick basilica. 115 m long,
+# 64 m across the transept, 21 m under the nave vault; the octagonal five-tier
+# crossing tower is 65 m (basilique-saint-sernin.fr; Wikipedia). Built
+# 1070-1300; the 1944 exterior is the standing Romanesque/Gothic form.
+osm = "way/260584755"
+height_m = 28.0 # exterior nave ridge above the 21 m vault, estimated.
+crossing_m = 65.0 # octagonal crossing tower apex (basilique-saint-sernin.fr).
+model = "saint-sernin"
+model_heading_deg = 55.7192 # +X towards the east (apse); OSM envelope heading.
+
+[[landmark]]
+id = "capitole"
+name = "Capitole de Toulouse"
+kind = "chateau"
+source = "manual"
+# `relation/367073` (building=yes, amenity=public, name "Capitole", OSM
+# height=25, wikidata Q2351013) is the city hall block on the east side of the
+# Place du Capitole, but its minimum rectangle is 108.37 x 56.51 m: the mapped
+# ring covers the central block, not the two end pavilions. The 135 m
+# pink-brick-and-stone Neoclassical facade by Guillaume Cammas dates 1750-60,
+# with eight Caunes-Minervois marble columns; the 1873 Viollet-le-Duc belfry
+# is on the courtyard side and is not modelled. The landmark is a measured
+# manual box 135.0 x 56.5 m on the same centre and heading (43.604473,
+# 1.444252; 347.907 deg) so the full facade is placed and suppressed. The
+# 1944 exterior is the standing facade.
+lat = 43.604473
+lon = 1.444252
+heading_deg = 347.9069
+length_m = 135.0
+width_m = 56.5
+height_m = 25.0 # central pediment apex (OSM height 25; the main cornice is 20 m).
+model = "capitole"
+model_heading_deg = 347.9069 # +X along the facade; OSM envelope heading.
+
+[[landmark]]
+id = "carcassonne-cite"
+name = "Cite de Carcassonne"
+kind = "castle"
+source = "osm"
+# `relation/20188714` (historic=citywalls, barrier=city_wall) is the mapped
+# double enceinte (outer way 27665005, inner way 792926329). The site relation
+# `2734040` is not an area and cannot be a landmark footprint; it supplies the
+# tower members. The tower ways (Tour Pinte, Tour de l'Eveque, ...) give the
+# circuit positions. The double walls are about 3 km with 52 towers; the inner
+# wall is 9-12 m and the towers 15-20 m; the Chateau Comtal has nine towers and
+# the Pinte is the highest. Viollet-le-Duc's 1853-on restoration, including the
+# slate conical roofs, is the 1944 state. `replace_generic = false` keeps the
+# houses inside the Cité; the château's generic record is removed by the
+# precinct polygon in game/assets/landmarks/precincts.tres.
+osm = "relation/20188714"
+height_m = 10.0 # inner curtain wall walk (9-12 m; Carcassonne guides).
+keep_m = 36.5 # Tour Pinte roof apex, the highest tower (estimated from the photographs).
+model = "carcassonne-cite"
+model_heading_deg = 7.2626 # +X towards the north; OSM city-walls envelope heading.
+replace_generic = false
+
+[[landmark]]
+id = "albi-cathedral"
+name = "Cathedrale Sainte-Cecile d'Albi"
+kind = "cathedral"
+source = "osm"
+# `way/260816263` (building=cathedral, amenity=place_of_worship, OSM height=78,
+# wikidata Q94744), the fortress-like brick Gothic cathedral. 113.5 m long,
+# 35 m wide, 40 m wall height, 30 m vault, 2.5 m walls at the base; the
+# bell-tower donjon is 78 m and was completed in 1480 (albi-tourisme.fr;
+# fr.wikipedia). Built 1282-1480; the 1944 exterior is the standing form.
+osm = "way/260816263"
+height_m = 40.0 # wall head; the roof ridge is hidden behind the parapet.
+west_towers_m = 78.0 # the west bell-tower donjon.
+model = "albi-cathedral"
+model_heading_deg = 69.7294 # +X towards the east (apse); OSM envelope heading.
+
+[[landmark]]
+id = "oradour-church"
+name = "Eglise Saint-Martin d'Oradour-sur-Glane (ruin)"
+kind = "church"
+source = "osm"
+# `way/176596588` (building=church, name "Eglise Saint-Martin", wikidata
+# Q53864877), the old village church in the martyr village. The 10 June 1944
+# massacre and fire left the nave roofless and the 16th-century fortified bell
+# tower a stump; the vault partly collapsed in the following weeks. The model
+# is the ruin from late June 1944 onward: standing scorched walls, open nave,
+# window voids, broken wall heads and the tower stump. The post-war new
+# village church (`way/109157180`, 1953) is not this building.
+osm = "way/176596588"
+height_m = 9.0 # highest surviving nave wall head (walls vary 3-9 m; ruin photographs).
+west_towers_m = 19.4 # tower stump apex including the broken coping, estimated from the photographs.
+model = "oradour-church"
+model_heading_deg = 19.5609 # +X along the nave axis; OSM envelope heading.
