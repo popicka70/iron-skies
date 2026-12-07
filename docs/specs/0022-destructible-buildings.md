@@ -1,0 +1,128 @@
+# 0022 — Destructible buildings with online sync
+
+**Status:** accepted — owner decisions recorded 2026-12-07 (below); implementation not started
+**Updated:** 2026-12-07
+**Area:** world, flight-model, net, rendering, tools
+
+> **Research rationale & measurements:** [`docs/research/destructible-buildings/README.md`](../research/destructible-buildings/README.md).
+> **Related ADRs & docs:** [ADR-0003](../adr/0003-maps-and-persistence.md), [ADR-0004](../adr/0004-networking.md), [ADR-0011](../adr/0011-world-structures.md), [ADR-0014](../adr/0014-round-earth-world.md), [`docs/architecture/structures.md`](../architecture/structures.md), [`docs/architecture/networking.md`](../architecture/networking.md).
+
+## Goal
+
+Make any generic building or named landmark across the European theatre destructible by bombs and rockets (guns do not damage buildings — owner decision), with deterministic single-player and authoritative online multiplayer sync. Non-default building states (light damage, gutted roofless shells, rubble mounds, fires/smoke, and razed city blocks) replicate with interest-prioritised pacing and area-load catch-up while keeping the existing 30 Hz flight protocol untouched and holding 60 FPS on a GTX 1060.
+
+## Current state
+
+- **Structures (specs 0009/0010, ADR-0011):** 44 installed European bundles hold 919,571 2 km cells (`171.7 M` instanced records, `1.70 M` extruded meshes), 76,546 8 km L2 merged blocks (`28.5 M` prisms, `244 k` church towers), and 264 landmarks. Records already set `FLAG_DESTRUCTIBLE` and carry stable 64-bit IDs (`structures_common.py`, `StructureCell.cs`), but nothing mutates them at runtime.
+- **Obstacles (`src/IronSkies.FlightModel/World/`):** `StructureObstacleField` lazily indexes 2 km cells into a 48-cell LRU of 32 m uniform grids (`ObstacleIndex`), plus a 256 m landmark grid. `ObstacleBox` does not store `BuildingId`, `EaveZ`, or `Archetype`, and structure obstacles are not yet wired into `--globe` MP.
+- **Combat (`src/IronSkies.FlightModel/Combat/`):** `StoreSystem` simulates falling bombs/rockets (`stores.json`, 25–1,360 kg HE, 3–42 m blast radii) and tests ground contact only (`DamageTarget` list); `WeaponSystem` tests spherical targets only.
+- **Rendering (`game/scripts/World/StructureStreamer.cs`, `StructureKit.cs`, `structure.gdshader`):** Instanced buildings use `MultiMesh` with 20 floats/instance (`INSTANCE_CUSTOM.yzw` currently unused); baked extruded/L2 surfaces allocate one surface per ≤ 48,000 vertices and patch via `MeshSurfaceUpdateVertexRegion`/`AttributeRegion` (`UV2.y` currently unused).
+- **Multiplayer (`game/scripts/Net/NetworkServer.cs`, `NetProtocol.cs`, `GlobeNetProtocol.cs`):** Authoritative ENet over `SceneMultiplayer` (Channel 0 reliable, Channel 1 unreliable), 240 Hz sim, 30 Hz snapshots, message types `1..17`, 64 max players (~25 KB/s/client measured, 32 KB/s budget).
+
+## Requirements and constraints
+
+- **Engine-free simulation core:** `WorldDestructionState`, canonical ID mapping, blast/cannon damage resolver, wire codec, and collision-height filtering live in `src/IronSkies.FlightModel/` with zero Godot dependencies.
+- **Determinism:** Pure `double` / integer HP and `DeterministicMath` only; zero per-step heap allocations in `StoreSystem.Step` and `WeaponSystem.Step`; existing take-off goldens (`check_takeoffs.py`), `--strike-test`, `--formation-test`, and `--gunner-test` stay bit-identical when no building is hit.
+- **Zero offline bundle rebuild:** Works with existing v2 `c_X_Y.bin`, `b_X_Y.bin`, and `landmarks.json` bundles (no `FORMAT_VERSION` bump required). Must tolerate pop9 vs local build differences (~1 in 300k fit variations) cleanly via canonical whole-building IDs.
+- **Backward-compatible wire protocol:** Existing message types `1..17` stay byte-identical. New messages use types `18..23` on ENet Channel 2, MTU-safe ≤ 1,100 bytes/packet.
+- **Per-area caps:** Max **1,024** individually tracked non-default buildings per 2 km cell (owner decision; 16×16 = 32 B razed-sector bitmap of 125 m sub-sectors absorbs saturation; a full capped cell is ~2.2–2.8 KB, 2–3 packets), max 65,536 server-wide, max 24 active smoke emitters per 2 km cell, all 264 landmarks exempt from caps.
+- **Budgets:**
+  - Network: destruction sync paced ≤ **4 KB/s nominal** (8 KB/s burst) per client; total 64-client downstream stays ≤ **32 KB/s per client**.
+  - Server CPU: blast/cannon resolution + sync scheduling adds ≤ **1.0 ms** to the 64-client 30 Hz tick.
+  - Client rendering (GTX 1060, 1080p): streaming/mutation stays inside existing **≤ 1.5 ms avg** (gate ≤ 1.8 ms), **≤ 4 ms worst**, **0 hitches > 50 ms**, **≤ 400 draw calls**, **≤ 200 MB RAM**, **≤ 256 MB VRAM**, and L2 handover `band_dE ≤ 2.2` on intact scenes.
+- **Licences & ADR-0015:** New damaged kit meshes/shaders/configs are project-original (protected assets under `LICENSE-ASSETS.md`, MIT code); no third-party assets required.
+
+## Plan
+
+Work is organised into **6 phases** (plus an optional Phase 7 follow-on for persistence and bridges/dams). Each sub-task is sized for a single feature branch / worker lane with explicit file ownership and unit/gate verification.
+
+### Phase 1 — Engine-free Identity, State Store & Caps (`IronSkies.FlightModel`)
+Establish canonical IDs, sparse per-cell state storage, razed-sector saturation, and deterministic archetype hardness data — testable without Godot.
+
+### Phase 2 — Deterministic Damage Resolution & Ruin Collision (`IronSkies.FlightModel`)
+Attach `BuildingId`/`EaveZ`/`Archetype` to `ObstacleBox`, wire bomb/rocket impact + OBB blast resolution into `StoreSystem` (`WeaponSystem` is not touched — guns do not damage buildings), and lower collision bounds for `Gutted`/`Rubble` buildings.
+
+### Phase 3 — Wire Protocol, Compatibility Handshake & Interest Scheduler (`IronSkies.FlightModel.Net` + `game/scripts/Net`)
+Implement delta-varint cell codecs (types `18..23`), pop9-tolerant source-pin handshake, Channel 2 revision-acked sync scheduler with 4 KB/s pacing, and server/client integration (flat + `--globe`).
+
+### Phase 4 — L0/L1 Damaged Kit Meshes, Shader Scorching & Cell Overlay (`game/scripts/World` + shaders)
+Add `GuttedShell`, `RubbleMound`, and `RuinedTower` to `StructureKit.cs`, `INSTANCE_CUSTOM.y` scorching in `structure.gdshader`, resident cell ID→slot lookup, extruded mesh vertex-slice hiding, and budgeted `DamageOverlay` commits in `StructureStreamer.cs`.
+
+### Phase 5 — L2 Merged Block Mask, Landmarks & WWII Smoke/Fire FX (`game/scripts/World` + VFX)
+Add lazy per-8km-block `256×256 R8` damage masks in `structure.gdshader`, L2 church-tower hiding, procedural `LandmarkKit` damaged states (+ optional `<id>_ruin.glb` override), and pooled/coalesced smoke/fire plumes.
+
+### Phase 6 — Integration, Single-Player Wiring, Headless Gates & Stress Soak
+Wire single-player (`Main.cs`), multiplayer (`MultiplayerMain.cs`), `--globe` ECEF→UTM impact bridge, automated `--destruction-test` / `--net-destruction-test` gates, LOD handover check, and 64-client carpet-bomb load benchmark.
+
+### Worker Sub-Task Table
+
+| ID | Phase | Task (1 commit / lane) | Files Owned | Dependencies | Model Tier | Verification Gate |
+| --- | :---: | --- | --- | --- | :---: | --- |
+| **D1.1** | 1 | `StructureIdentity` canonical ID helper + `BuildingDamageFlags` 1-byte bitfield + `destruction.json` schema & loader | `src/IronSkies.FlightModel/World/StructureIdentity.cs`, `BuildingDamage.cs`, `game/assets/structures/destruction.json`, `tests/.../BuildingDamageTests.cs` | none | Small / Fast | `dotnet test` (ID invariants: OSM multipart collapse, tower `\|7`, procedural bit-63, JSON validation) |
+| **D1.2** | 1 | `WorldDestructionState`: sparse per-2km-cell state map, monotonic cell revisions, 64-entry delta ring, 1,024/cell cap + 16×16 razed-sector promotion, separate landmark map, deterministic fire burn-down | `src/IronSkies.FlightModel/World/WorldDestructionState.cs`, `tests/.../WorldDestructionStateTests.cs` | D1.1 | Medium | `dotnet test` (cap saturation, razed promotion, zero repair on saturation, fire timer determinism, state hash) |
+| **D2.1** | 2 | Extend `ObstacleBox` (`BuildingId`, `EaveZ`, `Archetype`) & `ObstacleIndex` (`MaxTopZ`, radius/OBB query, `IBuildingDamageReader` height reduction for `Gutted`/`Rubble`); raise server LRU option | `src/IronSkies.FlightModel/World/StructureObstacles.cs`, `StructureObstacleField.cs`, `LandmarkObstacles.cs`, `tests/.../StructureObstaclesTests.cs` | D1.1 | Medium | `dotnet test` + `check_takeoffs.py` (null reader = bit-identical; ruined spire passes swept flight segment) |
+| **D2.2** | 2 | `StructureDamageResolver`: OBB shortest-distance blast falloff + direct bomb/rocket hits wired as optional hook in `StoreSystem` (zero-alloc in `Step`; no gun damage) | `src/IronSkies.FlightModel/Combat/StructureDamageResolver.cs`, `StoreSystem.cs`, `tests/.../StructureDamageResolverTests.cs` | D1.2, D2.1 | Medium | `dotnet test` + `--strike-test` (unchanged when resolver null; deterministic bomb/rocket transitions + GC alloc = 0) |
+| **D3.1** | 3 | `DestructionNetProtocol`: types `18..23` (`CellDelta`, `CellFull` chunked, `BlockSummary`, `Landmarks`, `Ack`, `Detonation`) with sorted delta-varint codec & MTU ≤ 1,100 B guard | `src/IronSkies.FlightModel/Net/DestructionNetProtocol.cs`, `tests/.../DestructionNetProtocolTests.cs` | D1.2 | Small / Fast | `dotnet test` (round-trip, chunk reassembly, MTU cap, legacy types `1..17` byte-identical, fuzz malformed packets) |
+| **D3.2** | 3 | `DestructionInterestScheduler` (engine-free): per-peer ack map, 0–3 / 3–8 / 8–24 / 0–42 km rings, velocity lookahead, altitude weighting, 4 KB/s token bucket, cell eviction & delta caching | `src/IronSkies.FlightModel/Net/DestructionInterestScheduler.cs`, `tests/.../DestructionInterestSchedulerTests.cs` | D3.1 | Medium | `dotnet test` (priority ordering, 4 KB/s cap enforcement, exited-cell cancellation, 64-peer 1,000 bldgs/s synthetic bench) |
+| **D3.3** | 3 | Server & client ENet Channel 2 wiring + pop9-tolerant source-pin compat check + `--globe` ECEF→UTM impact bridge | `game/scripts/Net/NetworkServer.cs`, `NetworkClient.cs`, `game/scripts/MultiplayerMain.cs` | D2.2, D3.2 | Medium | `./tools/net_smoke_test.sh 7801`, `tools/net_globe_smoke_test.sh` |
+| **D4.1** | 4 | Procedural damaged kit meshes (`GuttedShell`, `RubbleMound`, `RuinedTower`) in `StructureKit.cs` + `INSTANCE_CUSTOM.y` `Light` scorching/broken-window pass in `structure.gdshader` | `game/scripts/World/StructureKit.cs`, `game/assets/shaders/structure.gdshader` | D1.1 | Medium | Visual gallery/pose review + `check_lod_continuity.py` (intact scene `band_dE` unchanged) |
+| **D4.2** | 4 | `StructureStreamer` L0/L1 mutation path: compact resident `(CanonicalId → Roof, Slot)` sorted index, extruded mesh vertex-slice hiding, lazy per-cell `DamageOverlay` MultiMesh, budgeted mutation queue | `game/scripts/World/StructureStreamer.cs` | D1.2, D4.1 | Large / Senior | `--structures-test` budget gate (≤ 1.8 ms avg, ≤ 4 ms worst, 0 hitches, ≤ 200 MB RAM) + visual capture |
+| **D5.1** | 5 | L2 8 km merged block `256×256 R8` damage mask texture + shader lowering/clip + L2 church-tower hiding | `game/scripts/World/StructureStreamer.cs`, `game/assets/shaders/structure.gdshader` | D4.2 | Medium | `check_lod_continuity.py` low + high sets (intact unchanged; bombed city L0/L1 ↔ L2 continuity verified) |
+| **D5.2** | 5 | Procedural `LandmarkKit` damaged states (`Light`/`Gutted`/`Rubble`) + optional `<id>_ruin.glb` override loader + pooled/coalesced smoke & fire plumes | `game/scripts/World/LandmarkKit.cs`, `StructureStreamer.cs`, `game/scripts/World/StructureDamageFx.cs` | D4.2 | Medium | Landmark damage visual captures (Caen castle/abbey + 1 authored GLB) + particle/draw-call budget check |
+| **D6.1** | 6 | Single-player `Main.cs` wiring + `--destruction-test` headless gate (bomb Caen, verify state hash, ruin fly-through collision, replay parity) | `game/scripts/Main.cs`, `tools/run_gates.sh` | D2.2, D4.2, D5.2 | Medium | `--destruction-test` PASS (deterministic hash) + full `tools/run_gates.sh` |
+| **D6.2** | 6 | Multiplayer destruction smoke + 64-client stress load test (`tools/net_destruction_test.sh`: live bombing, late-joiner sync, area-load catch-up, bandwidth ≤ 32 KB/s/client) | `tools/net_destruction_test.sh`, `docs/multiplayer.md`, `docs/architecture/structures.md` | D3.3, D6.1 | Medium | 2-client live + late-join PASS; 64-client raid outbound & tick budgets PASS |
+
+### Phase 7 — Follow-Ons (separate spec after v1 ships; owner: bridges later, persistence session-only for v1)
+- **P7.1 — SQLite WAL persistence (ADR-0003):** Append-only `destruction_journal` + compacted cell checkpoints for 24/7 campaign servers.
+- **P7.2 — Destructible bridges & dams:** Span-collapse geometry in `StructureNetwork` / `LandmarkKit`, severed bridge collision gaps, and mission-target integration.
+- **P7.3 — Authored hero landmark ruins:** Optional `<id>_ruin.glb` assets for key mission targets.
+
+## Acceptance and verification
+
+Every PR runs the standard gates (`tools/run_gates.sh`), plus new phase gates:
+
+```bash
+# Core engine-free unit tests (Phases 1-3)
+dotnet test
+dotnet build game/IronSkies.Game.csproj
+python3 tools/check_licenses.py
+
+# Existing regression goldens must stay bit-identical
+python3 tools/check_takeoffs.py
+godot --headless --path game scenes/Main.tscn -- --strike-test
+./tools/net_smoke_test.sh 7801
+
+# New destruction gates (Phase 6)
+godot --headless --path game scenes/Main.tscn -- --destruction-test
+# Expected: deterministic destruction state hash, 1+ building Light/Gutted/Rubble transitions,
+#           swept fly-through above 2.2 m rubble passes without crash, impact below 2.2 m crashes.
+
+./tools/net_destruction_test.sh 7805
+# Expected: client A bombs target cell -> client B (nearby) receives matching cell rev within 500 ms;
+#           client C joins late & flies into bombed cell -> receives matching full-cell state + razed mask;
+#           0 legacy protocol regressions; per-client destruction rate <= 8 KB/s burst / 4 KB/s sustained.
+
+# Visual & streaming performance gates (Phases 4-5, GTX 1060 budgets)
+python3 tools/structures_flight_paths.py --theatre normandy-1944 > /tmp/paths.json
+godot --headless --path game scenes/Main.tscn -- --structures-test /tmp/paths.json > /tmp/struct.log 2>&1
+python3 tools/check_telemetry.py /tmp/struct.log --budget structures --agl 150
+python3 tools/check_lod_continuity.py capture --out ~/.cache/iron-skies/destruct-lod/low --set low --analyse --reference
+```
+
+## Risks and decisions
+
+- **Decision (recommended, pending ADR):** Cell-versioned sparse state sync with razed-sector saturation (Option A in [`README.md`](README.md)) over deterministic detonation replay (Option B) or 30 Hz snapshot piggybacking (Option C).
+- **Decision:** Whole-building canonical IDs (`record.Id & ~7UL`, church towers `| 7UL`, procedural fill bit-63 intact, landmarks separate) to guarantee 100% compatibility across pop9 and local bundle builds (~1 in 300k fit differences).
+- **Risk — Godot 4 `MultiMesh` partial update performance:** Benchmark `MultiMesh.SetInstanceTransform` vs dirty-cell `Buffer` upload on a 12,000-instance London cell in D4.2 before committing to one mutation path.
+- **Risk — `StructureObstacleField` LRU size on 64-player servers:** Raise server LRU from 48 to 256+ cells in D2.1 and guard against high-altitude cell loads via `MaxTopZ`.
+- **Owner decisions (2026-12-07):** (1) **1,024** individually tracked buildings per 2 km cell, 125 m razed sub-sectors; (2) **bridges and dams later** (Phase 7); (3) **session-only** state in v1 — in memory, reset on mission/server restart, no SQLite journal; (4) **bombs and rockets only** damage buildings — no gun or cannon damage, so `WeaponSystem` and the gunner gate are untouched and strafing causes no destruction traffic.
+
+## Remaining work
+
+1. Start Phase 1 (`D1.1`, then `D1.2`) and `D4.1` in parallel; an ADR for Option A when Phase 3 starts.
+2. Revisit the per-cell cap with real raid captures after Phase 6.
+
+## Changelog
+
+- 2026-12-07 — `research/destructible-buildings` — Initial research report and draft spec created (no game code).
+- 2026-12-07 — main — owner decisions recorded (1,024/cell, bridges later, session-only, bombs and rockets only); promoted to spec 0022.
