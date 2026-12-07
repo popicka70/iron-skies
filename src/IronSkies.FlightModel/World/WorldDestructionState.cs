@@ -222,6 +222,15 @@ public readonly struct BuildingWireEntry : IEquatable<BuildingWireEntry>
     public static bool operator !=(BuildingWireEntry left, BuildingWireEntry right) => !left.Equals(right);
 }
 
+/// <summary>Lightweight summary of one active 2 km cell in <see cref="WorldDestructionState"/>.</summary>
+public readonly record struct ActiveCellSnapshotInfo(
+    int CellX,
+    int CellY,
+    long CellKey,
+    uint Revision,
+    int TrackedCount,
+    bool HasRazedSectors);
+
 /// <summary>
 /// Engine-free, deterministic, session-only authoritative store of destructible building and
 /// landmark state across the European theatre (spec 0022 D1.2, research §3.2).
@@ -327,6 +336,34 @@ public sealed class WorldDestructionState : IBuildingDamageReader
     public int TrackedLandmarkCount => _landmarkCount;
     public int ActiveFireCount => _activeFireCount;
     public uint LandmarkRevision { get; private set; }
+
+    /// <summary>
+    /// Optional notification invoked when a 2 km cell's wire-visible revision advances
+    /// (server blast/fire or client wire apply). Null by default (0 overhead).
+    /// </summary>
+    public event Action<int, int, uint>? CellUpdated;
+
+    /// <summary>
+    /// Optional notification invoked when <see cref="LandmarkRevision"/> advances.
+    /// Null by default (0 overhead).
+    /// </summary>
+    public event Action<uint>? LandmarksUpdated;
+
+    /// <summary>
+    /// Returns metadata for the <paramref name="index"/>-th active cell (<c>0 &lt;= index &lt; ActiveCellCount</c>),
+    /// allocation-free for the Phase 3 interest scheduler.
+    /// </summary>
+    public ActiveCellSnapshotInfo GetActiveCellInfo(int index)
+    {
+        CellState cell = _cells[index];
+        return new ActiveCellSnapshotInfo(
+            cell.CellX,
+            cell.CellY,
+            cell.CellKey,
+            cell.Revision,
+            cell.Count,
+            !cell.RazedMask.IsEmpty);
+    }
 
     /// <summary>
     /// Pre-allocates cell pool entries and hash scratch arrays so subsequent apply/fire/hash
@@ -1079,6 +1116,549 @@ public sealed class WorldDestructionState : IBuildingDamageReader
         }
 
         return written;
+    }
+
+    // ------------------------------------------------------------------ Phase 3 wire-sync apply & block summaries
+
+    /// <summary>
+    /// Applies an authoritative <c>TypeStructCellDelta</c> received on the client.
+    /// Ignores stale revisions (<c>toRev &lt;= localRev</c>) and gaps (<c>fromRev &gt; localRev</c>).
+    /// </summary>
+    public bool ApplyWireCellDelta(
+        int cellX,
+        int cellY,
+        uint fromRev,
+        uint toRev,
+        bool hasRazedMask,
+        in RazedSectorMask razedMask,
+        ReadOnlySpan<BuildingWireEntry> entries)
+    {
+        if (toRev == 0 || fromRev > toRev)
+        {
+            return false;
+        }
+
+        long cellKey = StructureIdentity.PackCellKey(cellX, cellY);
+        uint currentRev = GetCellRevision(cellX, cellY);
+        if (toRev <= currentRev || fromRev > currentRev)
+        {
+            return false;
+        }
+
+        CellState cell = GetOrCreateCell(cellKey, cellX, cellY);
+        if (hasRazedMask)
+        {
+            cell.RazedMask = razedMask;
+        }
+
+        ulong seq = ++_touchCounter;
+        cell.LastTouchedSeq = seq;
+
+        for (int i = 0; i < entries.Length; i++)
+        {
+            BuildingWireEntry item = entries[i];
+            int existingIdx = cell.FindEntryIndex(item.Id);
+            if (item.Flags.Raw == 0)
+            {
+                if (existingIdx >= 0)
+                {
+                    RemoveBuildingFromCell(cell, existingIdx, recordDelta: false);
+                }
+
+                continue;
+            }
+
+            if (existingIdx >= 0)
+            {
+                ref BuildingEntry e = ref cell.EntryRef(existingIdx);
+                UpdateFireCounts(cell, e.Flags.Fire, item.Flags.Fire);
+                e.Flags = item.Flags;
+                e.LastChangedRev = toRev;
+                e.TouchedSeq = seq;
+            }
+            else if (cell.Count < _maxTrackedPerCell)
+            {
+                if (item.Flags.Fire is FireState.ActiveFire or FireState.Smouldering)
+                {
+                    cell.ActiveFireCount++;
+                    _activeFireCount++;
+                }
+
+                cell.InsertNew(new BuildingEntry
+                {
+                    CanonicalId = item.Id,
+                    Hp = 0,
+                    MaxHp = 0,
+                    Flags = item.Flags,
+                    SubSector = 0,
+                    LastChangedRev = toRev,
+                    FireStartTick = 0,
+                    TouchedSeq = seq,
+                });
+                _totalTrackedBuildings++;
+            }
+        }
+
+        cell.Revision = toRev;
+        CellUpdated?.Invoke(cellX, cellY, toRev);
+        return true;
+    }
+
+    /// <summary>
+    /// Applies an authoritative full cell snapshot (<c>TypeStructCellFull</c>) received on the client,
+    /// replacing all tracked entries and the razed-sector bitmap for the cell.
+    /// Ignores stale revisions (<c>toRev &lt;= localRev</c>).
+    /// </summary>
+    public bool ApplyWireCellFull(
+        int cellX,
+        int cellY,
+        uint toRev,
+        in RazedSectorMask razedMask,
+        ReadOnlySpan<BuildingWireEntry> entries)
+    {
+        if (toRev == 0)
+        {
+            return false;
+        }
+
+        long cellKey = StructureIdentity.PackCellKey(cellX, cellY);
+        uint currentRev = GetCellRevision(cellX, cellY);
+        if (toRev <= currentRev)
+        {
+            return false;
+        }
+
+        CellState cell = GetOrCreateCell(cellKey, cellX, cellY);
+        _totalTrackedBuildings -= cell.Count;
+        _activeFireCount -= cell.ActiveFireCount;
+        cell.Clear();
+        cell.Initialize(cellKey, cellX, cellY);
+        cell.RazedMask = razedMask;
+        cell.Revision = toRev;
+
+        ulong seq = ++_touchCounter;
+        cell.LastTouchedSeq = seq;
+
+        for (int i = 0; i < entries.Length; i++)
+        {
+            BuildingWireEntry item = entries[i];
+            if (item.Flags.Raw == 0)
+            {
+                continue;
+            }
+
+            int existingIdx = cell.FindEntryIndex(item.Id);
+            if (existingIdx >= 0)
+            {
+                ref BuildingEntry e = ref cell.EntryRef(existingIdx);
+                UpdateFireCounts(cell, e.Flags.Fire, item.Flags.Fire);
+                e.Flags = item.Flags;
+                e.LastChangedRev = toRev;
+                e.TouchedSeq = seq;
+            }
+            else if (cell.Count < _maxTrackedPerCell)
+            {
+                if (item.Flags.Fire is FireState.ActiveFire or FireState.Smouldering)
+                {
+                    cell.ActiveFireCount++;
+                    _activeFireCount++;
+                }
+
+                cell.InsertNew(new BuildingEntry
+                {
+                    CanonicalId = item.Id,
+                    Hp = 0,
+                    MaxHp = 0,
+                    Flags = item.Flags,
+                    SubSector = 0,
+                    LastChangedRev = toRev,
+                    FireStartTick = 0,
+                    TouchedSeq = seq,
+                });
+                _totalTrackedBuildings++;
+            }
+        }
+
+        CellUpdated?.Invoke(cellX, cellY, toRev);
+        return true;
+    }
+
+    /// <summary>
+    /// Applies an authoritative landmark update (<c>TypeStructLandmarks</c>) received on the client.
+    /// Ignores stale revisions (<c>landmarkRev &lt;= LandmarkRevision</c>).
+    /// </summary>
+    public bool ApplyWireLandmarks(
+        uint landmarkRev,
+        bool isFullSnapshot,
+        ReadOnlySpan<BuildingWireEntry> entries)
+    {
+        if (landmarkRev == 0 || landmarkRev <= LandmarkRevision)
+        {
+            return false;
+        }
+
+        if (isFullSnapshot)
+        {
+            _activeFireCount -= _landmarkActiveFireCount;
+            _landmarkActiveFireCount = 0;
+            _landmarkMap.Clear();
+            _landmarkCount = 0;
+        }
+
+        for (int i = 0; i < entries.Length; i++)
+        {
+            BuildingWireEntry item = entries[i];
+            if (_landmarkMap.TryGetValue(item.Id, out int idx))
+            {
+                ref LandmarkEntry existing = ref _landmarks[idx];
+                UpdateLandmarkFireCounts(existing.Flags.Fire, item.Flags.Fire);
+                existing.Flags = item.Flags;
+            }
+            else if (item.Flags.Raw != 0)
+            {
+                if (_landmarkCount == _landmarks.Length)
+                {
+                    Array.Resize(ref _landmarks, _landmarks.Length * 2);
+                }
+
+                if (item.Flags.Fire is FireState.ActiveFire or FireState.Smouldering)
+                {
+                    _landmarkActiveFireCount++;
+                    _activeFireCount++;
+                }
+
+                int newIndex = _landmarkCount++;
+                _landmarks[newIndex] = new LandmarkEntry
+                {
+                    Key = item.Id,
+                    Hp = 0,
+                    MaxHp = 0,
+                    Flags = item.Flags,
+                    FireStartTick = 0,
+                };
+                _landmarkMap.Add(item.Id, newIndex);
+            }
+        }
+
+        LandmarkRevision = landmarkRev;
+        LandmarksUpdated?.Invoke(landmarkRev);
+        return true;
+    }
+
+    /// <summary>
+    /// Removes a 2 km cell from local tracking and returns its storage to the pool
+    /// (used by clients evicting cells outside the 10 km hysteresis radius so re-entry
+    /// cleanly accepts a fresh full-cell sync).
+    /// </summary>
+    public bool EvictCell(int cellX, int cellY)
+    {
+        long cellKey = StructureIdentity.PackCellKey(cellX, cellY);
+        if (!_cellMap.TryGetValue(cellKey, out int idx))
+        {
+            return false;
+        }
+
+        CellState removed = _cells[idx];
+        _totalTrackedBuildings -= removed.Count;
+        _activeFireCount -= removed.ActiveFireCount;
+        removed.Clear();
+        _cellPool.Push(removed);
+
+        int lastIdx = _cellCount - 1;
+        if (idx != lastIdx)
+        {
+            CellState moved = _cells[lastIdx];
+            _cells[idx] = moved;
+            _cellMap[moved.CellKey] = idx;
+        }
+
+        _cells[lastIdx] = null!;
+        _cellCount = lastIdx;
+        _cellMap.Remove(cellKey);
+        return true;
+    }
+
+    /// <summary>
+    /// Computes the 8 km L2 block damage summary (grid of <paramref name="gridSize"/>×<paramref name="gridSize"/>
+    /// bytes in <c>0..255</c> + destroyed church towers) across the 4×4 constituent 2 km cells
+    /// <c>[blockX*4 .. blockX*4+3] × [blockY*4 .. blockY*4+3]</c>.
+    /// Returns false when all 16 constituent cells are intact (<c>blockRev == 0</c>).
+    /// </summary>
+    public bool TryComputeBlockSummary(
+        int blockX,
+        int blockY,
+        int gridSize,
+        Span<byte> damageGrid,
+        Span<BuildingWireEntry> destroyedTowers,
+        out int towerCount,
+        out uint blockRev)
+    {
+        if (gridSize != 8 && gridSize != 16)
+        {
+            throw new ArgumentOutOfRangeException(nameof(gridSize), "GridSize must be 8 or 16.");
+        }
+
+        int texels = gridSize * gridSize;
+        if (damageGrid.Length < texels)
+        {
+            throw new ArgumentException($"damageGrid must be at least {texels} bytes.", nameof(damageGrid));
+        }
+
+        damageGrid[..texels].Clear();
+        towerCount = 0;
+        blockRev = 0;
+
+        // 4 cells * 16 sub-sectors = 64 sub-sectors across one 8 km block.
+        int subSectorShift = gridSize == 16 ? 2 : 3; // 64/16 = 4 (shift 2); 64/8 = 8 (shift 3)
+        int subSectorsPerTexel = 1 << (subSectorShift * 2); // 16 or 64
+
+        int baseCellX = blockX * 4;
+        int baseCellY = blockY * 4;
+
+        Span<int> accum = stackalloc int[texels];
+        accum.Clear();
+
+        for (int ly = 0; ly < 4; ly++)
+        {
+            for (int lx = 0; lx < 4; lx++)
+            {
+                long key = StructureIdentity.PackCellKey(baseCellX + lx, baseCellY + ly);
+                if (!_cellMap.TryGetValue(key, out int cellIdx))
+                {
+                    continue;
+                }
+
+                CellState cell = _cells[cellIdx];
+                if (cell.Revision == 0)
+                {
+                    continue;
+                }
+
+                blockRev = unchecked(blockRev + cell.Revision);
+
+                if (!cell.RazedMask.IsEmpty)
+                {
+                    int razedWeight = 255 / subSectorsPerTexel + 1;
+                    for (int sy = 0; sy < RazedSectorMask.GridSize; sy++)
+                    {
+                        for (int sx = 0; sx < RazedSectorMask.GridSize; sx++)
+                        {
+                            if (!cell.RazedMask.IsSet(sx, sy))
+                            {
+                                continue;
+                            }
+
+                            int gx = ((lx << 4) | sx) >> subSectorShift;
+                            int gy = ((ly << 4) | sy) >> subSectorShift;
+                            accum[gy * gridSize + gx] += razedWeight;
+                        }
+                    }
+                }
+
+                int count = cell.Count;
+                for (int i = 0; i < count; i++)
+                {
+                    ref BuildingEntry e = ref cell.EntryRef(i);
+                    DamageStage stage = e.Flags.Stage;
+                    if (stage == DamageStage.Intact)
+                    {
+                        continue;
+                    }
+
+                    int sx = e.SubSector & 0x0F;
+                    int sy = (e.SubSector >> 4) & 0x0F;
+                    int gx = ((lx << 4) | sx) >> subSectorShift;
+                    int gy = ((ly << 4) | sy) >> subSectorShift;
+                    int weight = stage switch
+                    {
+                        DamageStage.Light => 6,
+                        DamageStage.Gutted => 16,
+                        DamageStage.Rubble => 28,
+                        _ => 0,
+                    };
+                    accum[gy * gridSize + gx] += weight;
+
+                    if (stage >= DamageStage.Gutted
+                        && StructureIdentity.IsChurchTower(e.CanonicalId)
+                        && towerCount < destroyedTowers.Length)
+                    {
+                        destroyedTowers[towerCount++] = new BuildingWireEntry(e.CanonicalId, e.Flags);
+                    }
+                }
+            }
+        }
+
+        if (blockRev == 0)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < texels; i++)
+        {
+            int v = accum[i];
+            damageGrid[i] = v >= 255 ? (byte)255 : (byte)v;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Computes an order-independent 64-bit FNV-1a hash of the wire-visible state of one 2 km cell
+    /// (revision, razed mask, and sorted non-default <c>(CanonicalId, Flags)</c> entries).
+    /// Matches bit-identically between server and synced client.
+    /// </summary>
+    public ulong CellWireStateHash(int cellX, int cellY)
+    {
+        ulong hash = FnvOffsetBasis;
+        long cellKey = StructureIdentity.PackCellKey(cellX, cellY);
+        hash = MixU64(hash, (ulong)cellKey);
+
+        if (!_cellMap.TryGetValue(cellKey, out int idx))
+        {
+            return hash;
+        }
+
+        CellState cell = _cells[idx];
+        hash = MixU32(hash, cell.Revision);
+        hash = MixU64(hash, cell.RazedMask.Word0);
+        hash = MixU64(hash, cell.RazedMask.Word1);
+        hash = MixU64(hash, cell.RazedMask.Word2);
+        hash = MixU64(hash, cell.RazedMask.Word3);
+
+        int count = cell.Count;
+        int wireCount = 0;
+        if (count > 0)
+        {
+            EnsureSortItemCapacity(count);
+            for (int i = 0; i < count; i++)
+            {
+                ref BuildingEntry e = ref cell.EntryRef(i);
+                if (e.Flags.Raw != 0)
+                {
+                    _sortItemIds[wireCount] = e.CanonicalId;
+                    _sortItemIndices[wireCount] = i;
+                    wireCount++;
+                }
+            }
+
+            if (wireCount > 1)
+            {
+                HeapsortUnsigned(_sortItemIds, _sortItemIndices, wireCount);
+            }
+        }
+
+        hash = MixU32(hash, (uint)wireCount);
+        for (int i = 0; i < wireCount; i++)
+        {
+            ref BuildingEntry e = ref cell.EntryRef(_sortItemIndices[i]);
+            hash = MixU64(hash, e.CanonicalId);
+            hash = MixU32(hash, e.Flags.Raw);
+        }
+
+        return hash;
+    }
+
+    /// <summary>
+    /// Computes an order-independent 64-bit FNV-1a hash of the wire-visible state across all
+    /// synced cells (with <c>Revision &gt; 0</c>) and landmarks. Matches bit-identically between
+    /// server and a fully synced client (excluding server-only HP and fire-start ticks).
+    /// </summary>
+    public ulong WireStateHash()
+    {
+        ulong hash = FnvOffsetBasis;
+        if (_cellCount > 0)
+        {
+            EnsureSortCellCapacity(_cellCount);
+            int active = 0;
+            for (int i = 0; i < _cellCount; i++)
+            {
+                if (_cells[i].Revision > 0)
+                {
+                    _sortCellKeys[active] = _cells[i].CellKey;
+                    _sortCellIndices[active] = i;
+                    active++;
+                }
+            }
+
+            if (active > 1)
+            {
+                HeapsortSigned(_sortCellKeys, _sortCellIndices, active);
+            }
+
+            hash = MixU32(hash, (uint)active);
+            for (int c = 0; c < active; c++)
+            {
+                CellState cell = _cells[_sortCellIndices[c]];
+                hash = MixU64(hash, CellWireStateHash(cell.CellX, cell.CellY));
+            }
+        }
+        else
+        {
+            hash = MixU32(hash, 0U);
+        }
+
+        hash = MixU32(hash, LandmarkRevision);
+        int wireLm = 0;
+        if (_landmarkCount > 0)
+        {
+            EnsureSortItemCapacity(_landmarkCount);
+            for (int i = 0; i < _landmarkCount; i++)
+            {
+                if (_landmarks[i].Flags.Raw != 0)
+                {
+                    _sortItemIds[wireLm] = _landmarks[i].Key;
+                    _sortItemIndices[wireLm] = i;
+                    wireLm++;
+                }
+            }
+
+            if (wireLm > 1)
+            {
+                HeapsortUnsigned(_sortItemIds, _sortItemIndices, wireLm);
+            }
+        }
+
+        hash = MixU32(hash, (uint)wireLm);
+        for (int i = 0; i < wireLm; i++)
+        {
+            ref LandmarkEntry e = ref _landmarks[_sortItemIndices[i]];
+            hash = MixU64(hash, e.Key);
+            hash = MixU32(hash, e.Flags.Raw);
+        }
+
+        return hash;
+    }
+
+    private void UpdateFireCounts(CellState cell, FireState prev, FireState next)
+    {
+        bool wasActive = prev is FireState.ActiveFire or FireState.Smouldering;
+        bool isActive = next is FireState.ActiveFire or FireState.Smouldering;
+        if (wasActive && !isActive)
+        {
+            cell.ActiveFireCount--;
+            _activeFireCount--;
+        }
+        else if (!wasActive && isActive)
+        {
+            cell.ActiveFireCount++;
+            _activeFireCount++;
+        }
+    }
+
+    private void UpdateLandmarkFireCounts(FireState prev, FireState next)
+    {
+        bool wasActive = prev is FireState.ActiveFire or FireState.Smouldering;
+        bool isActive = next is FireState.ActiveFire or FireState.Smouldering;
+        if (wasActive && !isActive)
+        {
+            _landmarkActiveFireCount--;
+            _activeFireCount--;
+        }
+        else if (!wasActive && isActive)
+        {
+            _landmarkActiveFireCount++;
+            _activeFireCount++;
+        }
     }
 
     // ------------------------------------------------------------------ stable deterministic StateHash
