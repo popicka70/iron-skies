@@ -155,6 +155,28 @@ coverage 77 % (was 9 % with overlapping islands).
 
 ## Changelog
 
+- 2026-12-07 — `fb07fdc5`, `16a0f9c8`, `8502e687`, `9cced71a` — Spitfire LF Mk IXc showcase
+  round 3 (pilot, local canopy reflections, clean `--no-hud`, Merlin 66 exhaust, README showcase):
+  (1) Seated 1944 RAF fighter pilot (`tools/blender/build_spitfire_pilot.py`, Protected ADR-0015)
+  as an opt-in node (`spitfire-mk9_pilot.glb` 6,340 tris / 324 KB, 0–160 m;
+  `spitfire-mk9_pilot_lod1.glb` 2,218 tris / 178 KB, 140–520 m; dropped at LOD2; hidden in
+  cockpit view; LOD0 airframe stays 59,100 tris / 14 MB): Type C leather helmet + black ear cups,
+  Mk VIII goggles, Type G oxygen mask + corrugated hose, 1941 Mae West over RAF battledress,
+  silk scarf, leather gloves, and 4-point Sutton harness; clearances `canopy_clear=99.1 mm`,
+  `crown_gap=100.7 mm`, `headrest_gap=10.1 mm`, `hero_glazing_clear=71.9 mm`.
+  (2) Aircraft-local canopy reflections (`tools/blender/build_spitfire_canopy_refl.py`, two
+  512×256 RGBA equirectangular maps sampled in `spitfire_canopy_glass.gdshader`): exterior
+  reflects cowling/wings/roundels + live world sky; interior reflects hero panel/coaming/wings
+  (+0.150 ms cockpit / -0.017 ms chase at 1280×720 on RX 9060 XT RADV, ≤ +0.3 ms cap).
+  (3) General `--no-hud` fix (`HudMessagePolicy.cs` + `Main.cs` + 4 unit tests) hiding the
+  take-off tutorial prompt and centre-screen banners for every aircraft.
+  (4) Opt-in Merlin 66 exhaust (`spitfire_exhaust.gdshader` + `spitfire_exhaust_smoke.gdshader`,
+  cached `StringName` uniforms): subtle refractive heat shimmer, faint blue-violet dusk/night
+  flame tongues at all 12 measured stubs, and wispy 3.5 s start-up oil smoke puff (1.722 ms
+  cockpit / 1.430 ms chase at 1280×720).
+  (5) Six-frame 1280×720 JPEG README showcase set with regeneration index in `docs/media/showcase/`
+  plus refreshed Spitfire gallery snapshots.
+
 - 2026-12-07 — `c5173073`, `0a34e847`, `b6bdfb34`, `aa044963`, `c56875f2` — Spitfire LF Mk IXc
   showcase round 2 (closing "still CG" items):
   (1) Operational May 1944 weathering in `build_spitfire_skin.py` + cached Cycles AO:
