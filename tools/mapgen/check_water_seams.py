@@ -19,14 +19,18 @@ RIVERS = {"seine": "Seine", "rhine": "Rhine", "thames": "Thames",
 
 def discover(terrain):
     tiles = {}
+    priorities = {}
     manifests = {}
     for path in sorted(terrain.glob("water-*/water/manifest.json")):
         manifest = json.loads(path.read_text())
         manifests[path.parent.parent.name] = manifest.get("connectivity", {})
+        owned = {tuple(coord) for coord in manifest.get("ownedTiles", ())}
         for x, y in manifest["tiles"]:
             tile = path.parent / f"{x}_{y}.water"
-            if tile.is_file():
-                tiles.setdefault((x, y), tile)
+            prio = 1 if (x, y) in owned else 0
+            if prio > priorities.get((x, y), -1) and tile.is_file():
+                tiles[(x, y)] = tile
+                priorities[(x, y)] = prio
     return tiles, manifests
 
 

@@ -255,9 +255,11 @@ class HeightSource:
     """Callable ``(east, north) -> metres`` over every installed height set."""
 
     def __init__(self, region_id: str, root: Path = TERRAIN_ROOT,
-                 water_mask_path: Path | str | None = None, *, include_region: bool = True):
+                 water_mask_path: Path | str | None = None, *,
+                 include_region: bool = True, sea_level_floor: bool = False):
         self.sources: list[_RegionLayer | _Layer | _TileSet | _GeodeticSet] = []
         self.found: list[str] = []
+        self.sea_level_floor = sea_level_floor
         if water_mask_path is None:
             candidate = ROOT / "game" / "assets" / "water" / "polder-mask.json"
             water_mask_path = candidate if candidate.exists() else None
@@ -322,6 +324,8 @@ class HeightSource:
                 # water is 0 m. Unknown cells fall back to the height rule.
                 return 0.0 if self.mask.is_water(x, y, height) else height
             if height <= 0.0 and not source.allow_negative:
+                if self.sea_level_floor:
+                    return 0.0
                 continue
             return height
         return 0.0
