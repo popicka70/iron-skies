@@ -12,7 +12,7 @@ alongside other GPU tasks).
 | 1 | [`01-normandy-coast-low-pass.jpg`](01-normandy-coast-low-pass.jpg) | Low pass (110 m) along the Normandy coast, coastal village, beach, and English Channel |
 | 2 | [`02-golden-hour-banking-climb.jpg`](02-golden-hour-banking-climb.jpg) | Banking turn at golden hour (`--sun-elevation 7.5`) with warm twilight/golden-hour sky, golden wing glint, and faint blue-violet Merlin 66 exhaust flames |
 | 3 | [`03-formation-pair.jpg`](03-formation-pair.jpg) | Two Spitfire LF Mk IX fighters (`--wingmen 1`) patrolling east along the sunlit Normandy coast |
-| 4 | [`04-airfield-ground.jpg`](04-airfield-ground.jpg) | Three-point ground stance on the 1944 Normandy ALG (Sommerfeld/PSP steel matting, blended shoulders, real-time & tyre contact shadows, clean `--no-hud`, seated pilot, motion-blur prop) |
+| 4 | [`04-airfield-ground.jpg`](04-airfield-ground.jpg) | Three-point ground stance on the 1944 Normandy ALG (Sommerfeld/PSP steel matting, blended shoulders, real-time & tyre contact shadows, clean `--no-hud`, seated pilot, motion-blur prop) with the period 2nd TAF ALG equipment across the strip (guyed windsock, black-and-white chequered flying-control caravan, bell & ridge tents, fuel bowser, dispersal hut, supply stacks, and camouflaged sandbagged blast pen) |
 | 5 | [`05-cockpit-dawn.jpg`](05-cockpit-dawn.jpg) | Hero Spitfire LF Mk IX cockpit at dawn (`--sun-elevation 4.5`) overlooking the warm backlit dawn clouds and Normandy bay: AP 1565J arched blind-flying sub-panel, slim dark walnut phenolic Bakelite engine-gauge bezels, stepped painted-metal armoured windscreen and canopy hoop flanges, Mk II* reflector sight with collimated tungsten-amber reticle, and warm-tinted Perspex reflections |
 | 5b | [`05b-cockpit-noon.jpg`](05b-cockpit-noon.jpg) | Hero Spitfire LF Mk IX cockpit at midday (`--sun-elevation 42`) in matched framing showing calibrated RAF Interior Grey-Green (BS381C No. 283) painted-metal frames and darker inner flanges, C-channel sliding hood rails, streamlined rear-view mirror, Mk II* sight drums & coiled lead, and full AP 1565J panel detail |
 | 6 | [`06-three-quarter-closeup.jpg`](06-three-quarter-closeup.jpg) | Tight 8 m in-game three-quarter close-up showing the seated 1944 RAF pilot, weathered MK392 JE-J paint & rivets, canopy reflections, and Rotol prop blur |
@@ -28,6 +28,9 @@ alongside other GPU tasks).
 | 9b | [`09-combat-fx-2-damage-glycol.jpg`](09-combat-fx-2-damage-glycol.jpg) | Battle-damaged Spitfire LF Mk IX (`--demo-damage 0.42,0.52,0,0`) in sunlit starboard chase: bullet-hole decals at recorded ballistic hit points on the fuselage and forward cowling, continuous billowing sunlit white pressurized Merlin 66 ethylene-glycol steam streaming from the open starboard underwing radiator bath, and dark cowling oil-smoke stream curling aft above the tailplane |
 | 9c | [`09-combat-fx-3-highg-vortices.jpg`](09-combat-fx-3-highg-vortices.jpg) | High-g banked turn over the Normandy coast (`--humidity 0.90`): delicate translucent silky white wingtip vortex condensation filaments streaming cleanly off both elliptical wingtips (strictly off below g/humidity thresholds) |
 | 9d | [`09-combat-fx-4-contrails.jpg`](09-combat-fx-4-contrails.jpg) | High-altitude patrol at 9,000 m (~29,500 ft, ISA −43.5°C, `europe-1944` over the English Channel): seamless billowing sunlit white Schmidt–Appleman exhaust contrail streaming far behind the Spitfire tail with England and Normandy visible across the Channel below |
+| 10a | [`10-airfield-alg-lowpass.jpg`](10-airfield-alg-lowpass.jpg) | Low pass (95 m MSL) over the 1944 Normandy ALG (`normandy-alg`): Spitfire banking past twin Extra-Over Blister hangars (69×45 ft corrugated steel arches with external ribs, concrete buttresses, and open sliding doors), six 16×36 ft Nissen huts, continuous west perimeter dispersal track, and sandbagged perimeter blast pens |
+| 10b | [`10-airfield-alg-pen.jpg`](10-airfield-alg-pen.jpg) | Spitfire LF Mk IX parked nose-out inside a coursed sandbagged fighter blast pen beneath mottled overhead camouflage netting, attended by a Bedford QLC fuel bowser, David Brown VIG1 airfield towing tractor, and 44-gal aviation spirit drum / 20 mm ammo crate stack |
+| 10c | [`10-airfield-alg-overview.jpg`](10-airfield-alg-overview.jpg) | 300 m overview of the 1944 Normandy ALG layout: 1,200 m Sommerfeld/PSP strip, south marshalling bay, west perimeter dispersal track linking seven dispersed blast pens (three camo-netted) and twin Blister hangars / Nissen camp, plus the south-east flying-control caravan, 40×40 ft white-bordered signals square with Landing "T", windsock, and tented dispersal camp |
 
 ## Regeneration commands
 
@@ -168,6 +171,26 @@ godot --path game --resolution 1280x720 scenes/Main.tscn -- --no-fullscreen \
   --sun-elevation 26 --bandits 0 --wingmen 0 --autopilot \
   --camera chase --chase-yaw 36 --chase-pitch 12 --chase-distance 16.0 \
   --no-hud --screenshot "$OUT/09-combat-fx-4-contrails.png" --screenshot-delay 4
+
+# 10a. Normandy ALG: low pass over twin Extra-Over Blister hangars, Nissen huts, and west perimeter blast pens
+godot --path game --resolution 1280x720 scenes/Main.tscn -- --no-fullscreen \
+  --theatre normandy-1944 --aircraft spitfire-mk9 --air-start --spawn-east 705 --spawn-north 5680 --altitude 95 --heading 350 \
+  --sun-elevation 24 --bandits 0 --wingmen 0 --autopilot \
+  --camera chase --chase-yaw 32 --chase-pitch 16 --chase-distance 13.5 \
+  --no-hud --screenshot "$OUT/10-airfield-alg-lowpass.png" --screenshot-delay 1
+
+# 10b. Normandy ALG: Spitfire parked inside camouflaged sandbagged blast pen with fuel bowser, tractor & supply stack
+godot --path game --resolution 1280x720 scenes/Main.tscn -- --no-fullscreen \
+  --theatre normandy-1944 --aircraft spitfire-mk9 --spawn-east 766 --spawn-north 5328 \
+  --sun-elevation 24 --canopy open --no-hud \
+  --camera chase --chase-yaw 136 --chase-pitch 19 --chase-distance 22.0 \
+  --screenshot "$OUT/10-airfield-alg-pen.png" --screenshot-delay 4
+
+# 10c. Normandy ALG: 300 m overview of full 1944 ALG layout, perimeter track, dispersals, and south-east control camp
+godot --path game --resolution 1280x720 scenes/Main.tscn -- --no-fullscreen \
+  --theatre normandy-1944 --aircraft spitfire-mk9 --air-start --spawn-east 485 --spawn-north 5240 --altitude 315 --heading 24 \
+  --sun-elevation 26 --bandits 0 --wingmen 0 --autopilot --no-hud \
+  --screenshot-target 685,5650,56 --screenshot "$OUT/10-airfield-alg-overview.png" --screenshot-delay 3
 ```
 
 ## Audio showcase (round 9)

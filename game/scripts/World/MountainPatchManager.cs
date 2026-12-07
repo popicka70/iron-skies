@@ -104,9 +104,8 @@ public sealed class MountainPatchManager : ITerrainSource
     public static MountainPatchManager CreateForEurope(ITerrainSource baseTerrain)
     {
         var patches = new List<MountainPatch>();
-        foreach (TheatreCatalog.StartLocation start in TheatreCatalog.MountainPatches)
+        foreach (string id in TheatreCatalog.MountainPatchLayerIds)
         {
-            string id = start.LayerId;
             if (id.Length == 0 || !TheatreCatalog.IsInstalled(id))
             {
                 continue;
