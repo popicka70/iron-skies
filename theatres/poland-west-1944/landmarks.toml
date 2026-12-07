@@ -104,3 +104,13 @@ height_m = 35.2 # Steep patinated verdigris-copper Gothic nave and choir roof ri
 west_towers_m = 98.0 # Twin 98 m neo-Gothic west spires (north 1912 Hartung, south 1926 Ebers, intact in mid-1944); twin east choir towers 42.7 m.
 model = "wroclaw-cathedral"
 model_heading_deg = 60 # +X ENE toward east choir and Baroque domed chapels (-X WSW twin 98 m west spires; long edge bears 59.74 deg).
+
+[[landmark]]
+id = "poznan-town-hall"
+name = "Poznań Old Town Hall"
+kind = "chateau"
+source = "osm"
+osm = "way/30611684" # Ratusz w Poznaniu / Posener Rathaus (1550-60 Giovanni Battista di Quadro Italian Renaissance three-tier loggia & attic + 1784 61 m classical clock tower on Stary Rynek; intact mid-1944, tower collapsed Jan-Feb 1945).
+height_m = 21.5 # Sculpted Renaissance attic parapet over the main hall (three facade turrets 30-34 m; central clock tower rises to 61.0 m).
+model = "poznan-town-hall"
+model_heading_deg = 91 # +X East toward the iconic three-tier Renaissance loggia facade (long edge bears 91.47 deg).
