@@ -22,6 +22,8 @@ namespace IronSkies.Game.World;
 public sealed partial class TerrainWorld : Node3D
 {
     private const int ChunkSizeMeters = 1_000;
+    /// <summary>Visual layer bit reserved for ground-only decals (e.g. airfield blast-pen gravel pads).</summary>
+    public const uint TerrainDecalLayer = 1u << 1;
     private const int NearRadiusMeters = 10_000;
     private const float NearCutoutMeters = 7_500.0f;
     private const double DetailInvalidateRadiusMeters = 20_000.0;
@@ -628,6 +630,7 @@ public sealed partial class TerrainWorld : Node3D
             Name = $"Chunk_{key.X}_{key.Y}",
             Mesh = mesh,
             MaterialOverride = _material,
+            Layers = 1u | TerrainDecalLayer,
             CastShadow = lod <= 1
                 ? GeometryInstance3D.ShadowCastingSetting.On
                 : GeometryInstance3D.ShadowCastingSetting.Off,
