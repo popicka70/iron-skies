@@ -1,0 +1,14 @@
+# R15 (spec 0010, denmark-norway-1944). Geometry anchors are from the pinned
+# Denmark and Norway extracts (denmark-261204.osm.pbf and
+# norway-261204.osm.pbf). See docs/art/landmark-references.md for period
+# (mid-1944) and dimensional references.
+
+[[landmark]]
+id = "christiansborg-palace"
+name = "Christiansborg Palace"
+kind = "chateau"
+source = "osm"
+osm = "way/25992657"
+height_m = 106.0 # Third Christiansborg Palace (Thorvald Jorgensen, 1907-28; 106 m central copper spire with three stacked crowns, 1937 copper roofs; intact mid-1944) plus surviving 1740s Rococo Ridebaneanlaegget wings and Marble Bridge gate pavilions.
+model = "christiansborg-palace"
+model_heading_deg = 44 # +X NE toward Christiansborg Slotsplads (long edge bears 44.41 deg).
