@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
 """Generate the procedural forest textures (spec 0017).
 
-The near tree meshes (game/scripts/World/ForestAssets.cs) use one alpha-tested
-leaf-card atlas; the mid cross billboards use a two-view impostor atlas baked
-from the same species parameters. Both are drawn here, deterministically, from
-``game/assets/forest/species.json``. No third-party image is used.
+The near volumetric tree meshes (game/scripts/World/ForestAssets.cs) use a
+4x4 per-species foliage-cluster atlas (2 dedicated cells per species, cells
+0..11, plus 4 canopy-core variants); the mid 3-plane + top-cap billboards use
+a colour-matched 3-view impostor atlas (2 side projections + 1 top-down crown
+view per species) built by compositing the exact same foliage clusters so near
+and mid tiers share identical per-species hue, saturation and foliage grain.
 
     python3 tools/textures/gen_forest_textures.py
     python3 tools/textures/gen_forest_textures.py --preview out.png
 
-Outputs (CC BY 4.0, in-house procedural):
+Outputs (in-house procedural, LICENSE-ASSETS.md):
     game/assets/forest/textures/leaf_atlas.png       1024x1024 RGBA, 4x4 cells
-    game/assets/forest/textures/impostor_atlas.png   1536x1024 RGBA, 6x2 cells
+    game/assets/forest/textures/impostor_atlas.png   1536x1280 RGBA, 6 cols x (512+512+256)
 """
 
 from __future__ import annotations
@@ -28,136 +30,402 @@ ROOT = Path(__file__).resolve().parents[2]
 ASSET = ROOT / "game" / "assets" / "forest"
 SPECIES_PATH = ASSET / "species.json"
 
-# Leaf atlas cells: 0-3 broadleaf, 4-7 needle, 8-11 birch. Cell 12-15 spare.
 ATLAS_CELL = 256
-IMPOSTOR_CELL_W, IMPOSTOR_CELL_H = 256, 512
+IMPOSTOR_CELL_W = 256
+IMPOSTOR_SIDE_H = 512
+IMPOSTOR_TOP_H = 256
 
 
-def leaf_cell(draw: ImageDraw.ImageDraw, x: int, y: int, kind: str,
-              palette: tuple[int, int, int], seed: int) -> None:
+def _clamp_rgb(r: float, g: float, b: float) -> tuple[int, int, int]:
+    return (
+        max(0, min(255, int(round(r)))),
+        max(0, min(255, int(round(g)))),
+        max(0, min(255, int(round(b)))),
+    )
+
+
+def _vary_colour(palette: tuple[int, int, int], shade: float,
+                 rng: random.Random, alpha: int) -> tuple[int, int, int, int]:
+    # Natural chlorophyll hue micro-variation: warmer highlights, cooler shadows.
+    warm = (shade - 0.92) * 14.0
+    r = palette[0] * shade + warm + rng.uniform(-5.0, 5.0)
+    g = palette[1] * shade + warm * 0.4 + rng.uniform(-5.0, 5.0)
+    b = palette[2] * shade - warm * 0.3 + rng.uniform(-4.0, 4.0)
+    return _clamp_rgb(r, g, b) + (alpha,)
+
+
+def _rotated_leaf_poly(cx: float, cy: float, length: float, width: float,
+                       angle: float) -> list[tuple[float, float]]:
+    ca, sa = math.cos(angle), math.sin(angle)
+    pts = [
+        (-length * 0.50, 0.0),
+        (-length * 0.16, -width * 0.48),
+        (length * 0.22, -width * 0.40),
+        (length * 0.54, 0.0),
+        (length * 0.22, width * 0.40),
+        (-length * 0.16, width * 0.48),
+    ]
+    return [(cx + px * ca - py * sa, cy + px * sa + py * ca) for px, py in pts]
+
+
+def render_leaf_cell(kind: str, palette: tuple[int, int, int],
+                     seed: int, dense_core: bool = False) -> Image.Image:
+    """Render one isolated 256x256 organic foliage cluster with guaranteed margin."""
     rng = random.Random(seed)
     size = ATLAS_CELL
+    half = size * 0.5
+    max_r = size * 0.425   # >= 19 px transparent border on every side
+    cell = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(cell)
+
+    bark = (74, 58, 42, 220) if kind != "birch" else (168, 162, 150, 210)
+    # 1. Subtle interior woody twigs radiating from centre.
+    twig_count = 9 if kind != "needle" else 12
+    for i in range(twig_count):
+        ang = (i + rng.uniform(-0.3, 0.3)) / twig_count * math.tau
+        length = max_r * rng.uniform(0.45, 0.80)
+        ex = half + math.cos(ang) * length
+        ey = half + math.sin(ang) * length
+        draw.line((half, half, ex, ey), fill=bark, width=rng.randint(2, 4))
+        # Secondary fork
+        fork_t = rng.uniform(0.4, 0.72)
+        fx = half + math.cos(ang) * length * fork_t
+        fy = half + math.sin(ang) * length * fork_t
+        ang2 = ang + rng.choice((-1, 1)) * rng.uniform(0.4, 0.85)
+        fl = length * rng.uniform(0.28, 0.46)
+        draw.line((fx, fy, fx + math.cos(ang2) * fl, fy + math.sin(ang2) * fl),
+                  fill=bark, width=2)
+
     if kind == "broadleaf":
-        for _ in range(78):
-            cx = x + rng.uniform(28, size - 28)
-            cy = y + rng.uniform(28, size - 28)
-            rx = rng.uniform(12, 26)
-            ry = rx * rng.uniform(0.55, 0.9)
-            shade = rng.uniform(0.82, 1.12)
-            colour = tuple(min(255, int(c * shade)) for c in palette) + (rng.randint(210, 255),)
-            draw.ellipse((cx - rx, cy - ry, cx + rx, cy + ry), fill=colour)
-        # A darker centre vein network to read at 2 km.
-        for _ in range(10):
-            cx = x + rng.uniform(40, size - 40)
-            cy = y + rng.uniform(40, size - 40)
-            draw.line((cx, cy, cx + rng.uniform(-30, 30), cy + rng.uniform(-24, 24)),
-                      fill=(*[int(c * 0.55) for c in palette], 170),
-                      width=rng.randint(2, 4))
+        # Back-to-front layered organic leaves: dark interior core, lighter rim.
+        total = 340 if dense_core else 270
+        leaves = []
+        for _ in range(total):
+            # Bias density toward the core so silhouette breaks up organically at rim.
+            u = rng.random()
+            r = max_r * (u ** 0.62)
+            ang = rng.uniform(0.0, math.tau)
+            cx = half + math.cos(ang) * r
+            cy = half + math.sin(ang) * r
+            leaf_len = rng.uniform(18.0, 34.0) * (1.0 - 0.20 * (r / max_r))
+            leaf_w = leaf_len * rng.uniform(0.55, 0.78)
+            orient = ang + rng.uniform(-1.1, 1.1)
+            # Soft spherical-like radial AO: inner slightly darker, outer brighter.
+            radial_t = r / max_r
+            shade = (0.76 + 0.30 * radial_t) * rng.uniform(0.86, 1.12)
+            # Small directional light cue inside cluster for crisp micro-relief.
+            shade *= 1.0 + (-math.sin(ang) * 0.06)
+            alpha = 255 if r < max_r * 0.82 else rng.randint(225, 255)
+            leaves.append((radial_t + rng.uniform(-0.15, 0.15), cx, cy,
+                           leaf_len, leaf_w, orient, shade, alpha))
+        leaves.sort(key=lambda item: item[0])
+        for _, cx, cy, l_len, l_w, orient, shade, alpha in leaves:
+            poly = _rotated_leaf_poly(cx, cy, l_len, l_w, orient)
+            draw.polygon(poly, fill=_vary_colour(palette, shade, rng, alpha))
+
     elif kind == "needle":
-        for _ in range(520):
-            cx = x + rng.uniform(18, size - 18)
-            cy = y + rng.uniform(18, size - 18)
-            length = rng.uniform(14, 32)
-            angle = rng.uniform(0, math.tau)
-            shade = rng.uniform(0.72, 1.05)
-            colour = tuple(min(255, int(c * shade)) for c in palette) + (rng.randint(200, 245),)
-            draw.line((cx, cy, cx + math.cos(angle) * length,
-                       cy + math.sin(angle) * length), fill=colour,
-                      width=rng.randint(2, 3))
-    else:  # birch: small light leaves on thin twigs
-        for _ in range(150):
-            cx = x + rng.uniform(20, size - 20)
-            cy = y + rng.uniform(20, size - 20)
-            draw.line((cx, cy, cx + rng.uniform(-18, 18), cy + rng.uniform(-18, 18)),
-                      fill=(90, 74, 52, 150), width=1)
-        for _ in range(110):
-            cx = x + rng.uniform(24, size - 24)
-            cy = y + rng.uniform(24, size - 24)
-            rx = rng.uniform(8, 15)
-            shade = rng.uniform(0.85, 1.1)
-            colour = tuple(min(255, int(c * shade)) for c in palette) + (rng.randint(200, 250),)
-            draw.ellipse((cx - rx, cy - rx * 0.7, cx + rx, cy + rx * 0.7), fill=colour)
+        # Radiating conifer bough sprays: dense herringbone needles along boughs.
+        boughs = 14 if dense_core else 11
+        for b in range(boughs):
+            base_ang = (b + rng.uniform(-0.35, 0.35)) / boughs * math.tau
+            b_len = max_r * rng.uniform(0.62, 0.96)
+            steps = 22
+            for s in range(steps):
+                t = (s + 0.3) / steps
+                bx = half + math.cos(base_ang) * b_len * t
+                by = half + math.sin(base_ang) * b_len * t
+                fan_len = (16.0 + 18.0 * (1.0 - 0.45 * t)) * rng.uniform(0.85, 1.15)
+                # Dense dark-green needle core + fanned herringbone needles.
+                for side in (-1.0, 1.0):
+                    for k in range(4):
+                        na = base_ang + side * rng.uniform(0.35, 1.22)
+                        nl = fan_len * rng.uniform(0.65, 1.05)
+                        shade = (0.72 + 0.34 * t) * rng.uniform(0.84, 1.14)
+                        col = _vary_colour(palette, shade, rng, rng.randint(230, 255))
+                        draw.line((bx, by,
+                                   bx + math.cos(na) * nl,
+                                   by + math.sin(na) * nl),
+                                  fill=col, width=rng.randint(3, 5))
+        # Extra soft core tufts so there are no empty pinholes at the bough hub.
+        for _ in range(120):
+            r = max_r * (rng.random() ** 0.72) * 0.78
+            ang = rng.uniform(0.0, math.tau)
+            cx = half + math.cos(ang) * r
+            cy = half + math.sin(ang) * r
+            nl = rng.uniform(14.0, 26.0)
+            na = ang + rng.uniform(-0.8, 0.8)
+            shade = (0.78 + 0.28 * (r / max_r)) * rng.uniform(0.85, 1.12)
+            draw.line((cx, cy, cx + math.cos(na) * nl, cy + math.sin(na) * nl),
+                      fill=_vary_colour(palette, shade, rng, 250), width=4)
+
+    else:  # birch: airy clusters of small pointed birch leaves on fine pale twigs
+        total = 420 if dense_core else 340
+        leaves = []
+        for _ in range(total):
+            r = max_r * (rng.random() ** 0.65)
+            ang = rng.uniform(0.0, math.tau)
+            cx = half + math.cos(ang) * r
+            cy = half + math.sin(ang) * r
+            leaf_len = rng.uniform(12.0, 22.0)
+            leaf_w = leaf_len * rng.uniform(0.60, 0.80)
+            orient = ang + rng.uniform(-1.3, 1.3)
+            radial_t = r / max_r
+            shade = (0.78 + 0.28 * radial_t) * rng.uniform(0.86, 1.12)
+            alpha = 255 if r < max_r * 0.80 else rng.randint(220, 255)
+            leaves.append((radial_t + rng.uniform(-0.15, 0.15), cx, cy,
+                           leaf_len, leaf_w, orient, shade, alpha))
+        leaves.sort(key=lambda item: item[0])
+        for _, cx, cy, l_len, l_w, orient, shade, alpha in leaves:
+            poly = _rotated_leaf_poly(cx, cy, l_len, l_w, orient)
+            draw.polygon(poly, fill=_vary_colour(palette, shade, rng, alpha))
+
+    # Slight alpha softening for clean alpha-tested / A2C silhouettes.
+    alpha_ch = cell.getchannel("A").filter(ImageFilter.GaussianBlur(0.6))
+    cell.putalpha(alpha_ch)
+    return cell
 
 
-def build_leaf_atlas(species: list[dict]) -> Image.Image:
-    image = Image.new("RGBA", (ATLAS_CELL * 4, ATLAS_CELL * 4), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(image)
-    palettes = {
-        "broadleaf": [(64, 110, 42), (84, 126, 48), (48, 92, 36), (104, 138, 58)],
-        "needle": [(38, 76, 44), (52, 94, 52), (30, 62, 38), (62, 104, 58)],
-        "birch": [(126, 158, 70), (148, 172, 82), (108, 146, 62), (166, 184, 92)],
-    }
-    cells = species and [s["leaf"] for s in species] or ["broadleaf"]
-    cell_index = 0
-    for row in range(4):
-        for column in range(4):
-            if cell_index < 12:
-                kind = ["broadleaf"] * 4 + ["needle"] * 4 + ["birch"] * 4
-                palette = palettes[kind[cell_index]][cell_index % 4]
-                leaf_kind = kind[cell_index]
-            else:
-                kind = cells[(cell_index) % len(cells)]
-                palette = palettes[kind][0]
-                leaf_kind = kind
-            leaf_cell(draw, column * ATLAS_CELL, row * ATLAS_CELL,
-                      leaf_kind, palette, seed=1700 + cell_index)
-            cell_index += 1
-    # Soften the alpha edge by a pixel and force a transparent border.
-    alpha = image.getchannel("A").filter(ImageFilter.GaussianBlur(0.7))
-    image.putalpha(alpha)
-    return image
+def build_leaf_atlas(species: list[dict]) -> tuple[Image.Image, list[list[Image.Image]]]:
+    """Build 1024x1024 4x4 leaf atlas (2 dedicated cells per species + 4 core fills).
+
+    Returns both the atlas image and per-species cluster images so the impostor
+    atlas composites the exact same foliage brushwork and albedo.
+    """
+    atlas = Image.new("RGBA", (ATLAS_CELL * 4, ATLAS_CELL * 4), (0, 0, 0, 0))
+    clusters_by_species: list[list[Image.Image]] = []
+    for idx, item in enumerate(species):
+        kind = item["leaf"]
+        palette = tuple(int(c) for c in item["palette"])
+        pair: list[Image.Image] = []
+        for variant in range(2):
+            cell_idx = idx * 2 + variant
+            col = cell_idx % 4
+            row = cell_idx // 4
+            cell = render_leaf_cell(kind, palette, seed=1700 + idx * 31 + variant * 7,
+                                    dense_core=(variant == 0))
+            atlas.paste(cell, (col * ATLAS_CELL, row * ATLAS_CELL))
+            pair.append(cell)
+        clusters_by_species.append(pair)
+
+    # Cells 12..15: extra dense core variants (broadleaf, oak, needle, birch).
+    extras = [
+        ("broadleaf", tuple(int(c) for c in species[0]["palette"]), 1901),
+        ("broadleaf", tuple(int(c) for c in species[1]["palette"]), 1902),
+        ("needle", tuple(int(c) for c in species[2]["palette"]), 1903),
+        ("birch", tuple(int(c) for c in species[5]["palette"]), 1904),
+    ]
+    for offset, (kind, palette, seed) in enumerate(extras):
+        cell_idx = 12 + offset
+        cell = render_leaf_cell(kind, palette, seed=seed, dense_core=True)
+        atlas.paste(cell, ((cell_idx % 4) * ATLAS_CELL, (cell_idx // 4) * ATLAS_CELL))
+    return atlas, clusters_by_species
 
 
-def build_impostor_atlas(species: list[dict]) -> Image.Image:
-    """A front and a side projection of each species' crown/trunk mass."""
+def _tint_cluster(cluster: Image.Image, brightness: float) -> Image.Image:
+    if abs(brightness - 1.0) < 1e-3:
+        return cluster
+    r, g, b, a = cluster.split()
+    lut = [max(0, min(255, int(round(i * brightness)))) for i in range(256)]
+    return Image.merge("RGBA", (r.point(lut), g.point(lut), b.point(lut), a))
+
+
+def _stamp_cluster(canvas: Image.Image, cluster: Image.Image,
+                   cx: float, cy: float, diameter: float,
+                   angle_deg: float, brightness: float) -> None:
+    d = max(14, int(round(diameter)))
+    # Keep every stamp strictly inside the cell with >= 4 px margin so there are
+    # never straight rectangular clip edges.
+    w, h = canvas.size
+    cx = max(d * 0.45 + 3.0, min(w - d * 0.45 - 3.0, cx))
+    cy = max(d * 0.45 + 3.0, min(h - d * 0.45 - 3.0, cy))
+    stamp = _tint_cluster(cluster, brightness)
+    stamp = stamp.rotate(angle_deg, resample=Image.Resampling.BILINEAR)
+    stamp = stamp.resize((d, d), Image.Resampling.LANCZOS)
+    canvas.alpha_composite(stamp, (int(round(cx - d * 0.5)), int(round(cy - d * 0.5))))
+
+
+def _trunk_colour(species_id: str) -> tuple[int, int, int]:
+    if species_id == "birch":
+        return (176, 170, 158)
+    if species_id == "pine":
+        return (112, 74, 48)
+    if species_id in ("spruce", "fir"):
+        return (72, 54, 40)
+    return (80, 64, 48)
+
+
+def _render_impostor_side(item: dict, clusters: list[Image.Image],
+                          species_idx: int, view: int) -> Image.Image:
+    """Render one isolated 256x512 side projection matched to the near 3D tree."""
+    w, h = IMPOSTOR_CELL_W, IMPOSTOR_SIDE_H
+    canvas = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(canvas)
+    rng = random.Random(3100 + species_idx * 97 + view * 29)
+
+    tree_h = float(item["height"])
+    crown_w_m = float(item["crownWidth"])
+    # Match BuildMid width formula so horizontal/vertical proportions match 1:1.
+    quad_w_m = max(crown_w_m * 1.15, tree_h * 0.46)
+    px_per_m_y = (h - 14.0) / tree_h
+    px_per_m_x = (w - 14.0) / quad_w_m
+    base_y = h - 4.0
+    trunk_h_m = tree_h * float(item["trunkFraction"])
+    crown_h_m = tree_h - trunk_h_m
+
+    # Tapered trunk + primary limbs entering the lower crown.
+    trunk_col = _trunk_colour(item["id"])
+    r0 = max(2.2, float(item["trunkRadius"]) * px_per_m_x * 1.15)
+    r1 = max(1.2, r0 * 0.45)
+    trunk_top_y = base_y - (trunk_h_m + crown_h_m * 0.35) * px_per_m_y
+    cx_mid = w * 0.5
+    draw.polygon([
+        (cx_mid - r0, base_y),
+        (cx_mid + r0, base_y),
+        (cx_mid + r1, trunk_top_y),
+        (cx_mid - r1, trunk_top_y),
+    ], fill=trunk_col + (255,))
+    # Subtle dark shadow edge on one side of trunk.
+    dark_trunk = tuple(int(c * 0.72) for c in trunk_col) + (255,)
+    draw.polygon([
+        (cx_mid, base_y),
+        (cx_mid + r0, base_y),
+        (cx_mid + r1, trunk_top_y),
+        (cx_mid, trunk_top_y),
+    ], fill=dark_trunk)
+    if item["id"] == "birch":
+        # Dark horizontal birch bark dashes.
+        for b in range(10):
+            by = base_y - (b + 0.5) / 10.0 * (trunk_h_m * px_per_m_y)
+            draw.line((cx_mid - r0 * 0.7, by, cx_mid + r0 * 0.7, by),
+                      fill=(55, 48, 42, 230), width=2)
+
+    # Crown foliage: composite the exact species leaf clusters bottom-to-top.
+    kind = item["leaf"]
+    if kind == "needle" and item["id"] in ("spruce", "fir"):
+        # Continuous tapering evergreen spire (zero gaps all the way to the apex).
+        layers = 28
+        for layer in range(layers):
+            t = layer / (layers - 1)   # 0 = bottom skirt, 1 = apex tip
+            y = base_y - (trunk_h_m + crown_h_m * (0.04 + 0.94 * t)) * px_per_m_y
+            half_span = crown_w_m * 0.52 * px_per_m_x * ((1.0 - 0.90 * t) ** 0.92)
+            stamps = 1 if t > 0.72 else max(2, int(round(2 + 4 * (1.0 - t))))
+            for s in range(stamps):
+                u = 0.0 if stamps == 1 else (s / (stamps - 1) * 2.0 - 1.0)
+                sx = cx_mid + u * half_span * 0.78 + rng.uniform(-2.5, 2.5)
+                sy = y + abs(u) * 6.0 * (1.0 - t) + rng.uniform(-2.0, 2.0)
+                diam = max(24.0, half_span * 0.96 + 28.0 * (1.0 - 0.55 * t))
+                bright = (0.78 + 0.28 * t) * rng.uniform(0.92, 1.06)
+                _stamp_cluster(canvas, clusters[rng.randrange(len(clusters))],
+                               sx, sy, diam, rng.uniform(0.0, 360.0), bright)
+    elif item["id"] == "pine":
+        # Scots pine: gnarled spreading umbrella crown atop tall reddish trunk.
+        for b in range(3):
+            by = base_y - (trunk_h_m + crown_h_m * 0.12) * px_per_m_y
+            side = -1 if b == 0 else (1 if b == 1 else 0)
+            draw.line((cx_mid, by + 22, cx_mid + side * crown_w_m * 0.28 * px_per_m_x, by - 16),
+                      fill=trunk_col + (255,), width=max(2, int(r1 * 1.5)))
+        # Asymmetric umbrella sub-lobes rather than a uniform sphere.
+        lobes = [
+            (-0.34, 0.26, 0.46, 0.84),
+            (0.32, 0.30, 0.46, 0.86),
+            (0.00, 0.38, 0.50, 0.88),
+            (-0.18, 0.54, 0.52, 0.94),
+            (0.20, 0.58, 0.50, 0.96),
+            (0.02, 0.78, 0.48, 1.04),
+            (-0.26, 0.72, 0.40, 1.00),
+            (0.24, 0.74, 0.38, 1.02),
+        ]
+        for lx, lt, lrad, lshade in lobes:
+            flip = -1.0 if view == 1 else 1.0
+            cx_l = cx_mid + flip * lx * crown_w_m * px_per_m_x + rng.uniform(-5.0, 5.0)
+            cy_l = base_y - (trunk_h_m + crown_h_m * lt) * px_per_m_y + rng.uniform(-5.0, 5.0)
+            diam = max(42.0, crown_w_m * lrad * px_per_m_x)
+            for _ in range(3):
+                _stamp_cluster(canvas, clusters[rng.randrange(len(clusters))],
+                               cx_l + rng.uniform(-10, 10), cy_l + rng.uniform(-8, 8),
+                               diam * rng.uniform(0.84, 1.08),
+                               rng.uniform(0.0, 360.0), lshade * rng.uniform(0.92, 1.06))
+    else:
+        # Broadleaf (beech, oak, birch): irregular organic multi-lobe crown.
+        for side in (-1, 1):
+            by = base_y - trunk_h_m * px_per_m_y
+            draw.line((cx_mid, by + 16,
+                       cx_mid + side * crown_w_m * 0.24 * px_per_m_x,
+                       by - crown_h_m * 0.24 * px_per_m_y),
+                      fill=trunk_col + (255,), width=max(2, int(r1 * 1.5)))
+        flip = -1.0 if view == 1 else 1.0
+        # Multi-lobe billowing structure: wider irregular lower/mid boughs + rounded crest.
+        lobes = [
+            (-0.34, 0.20, 0.46, 0.78),
+            (0.32, 0.22, 0.48, 0.80),
+            (0.00, 0.28, 0.50, 0.82),
+            (-0.36, 0.46, 0.50, 0.88),
+            (0.36, 0.44, 0.48, 0.90),
+            (-0.12, 0.54, 0.54, 0.94),
+            (0.16, 0.56, 0.52, 0.96),
+            (-0.22, 0.74, 0.44, 1.02),
+            (0.20, 0.76, 0.42, 1.02),
+            (-0.02, 0.86, 0.44, 1.06),
+        ]
+        for lx, lt, lrad, lshade in lobes:
+            w_scale = 0.88 if item["id"] == "birch" else 1.0
+            cx_l = cx_mid + flip * lx * crown_w_m * w_scale * px_per_m_x + rng.uniform(-6.0, 6.0)
+            cy_l = base_y - (trunk_h_m + crown_h_m * lt) * px_per_m_y + rng.uniform(-6.0, 6.0)
+            diam = max(40.0, crown_w_m * w_scale * lrad * px_per_m_x)
+            for _ in range(3):
+                _stamp_cluster(canvas, clusters[rng.randrange(len(clusters))],
+                               cx_l + rng.uniform(-11, 11), cy_l + rng.uniform(-9, 9),
+                               diam * rng.uniform(0.84, 1.08),
+                               rng.uniform(0.0, 360.0), lshade * rng.uniform(0.92, 1.06))
+
+    return canvas
+
+
+def _render_impostor_top(item: dict, clusters: list[Image.Image],
+                         species_idx: int) -> Image.Image:
+    """Render one isolated 256x256 top-down crown view for steep viewing angles."""
+    size = IMPOSTOR_TOP_H
+    canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    rng = random.Random(5100 + species_idx * 71)
+    half = size * 0.5
+    max_r = size * 0.34
+    # Outer ring first (slightly darker), inner apex second (slightly brighter).
+    outer_n = 7 if item["leaf"] != "needle" else 8
+    for i in range(outer_n):
+        ang = (i + rng.uniform(-0.25, 0.25)) / outer_n * math.tau
+        rad = max_r * rng.uniform(0.58, 0.82)
+        sx = half + math.cos(ang) * rad
+        sy = half + math.sin(ang) * rad
+        diam = size * rng.uniform(0.42, 0.54)
+        _stamp_cluster(canvas, clusters[rng.randrange(len(clusters))],
+                       sx, sy, diam, rng.uniform(0.0, 360.0), rng.uniform(0.84, 0.96))
+    for i in range(4):
+        ang = (i + rng.uniform(-0.3, 0.3)) / 4.0 * math.tau
+        rad = max_r * rng.uniform(0.12, 0.34)
+        sx = half + math.cos(ang) * rad
+        sy = half + math.sin(ang) * rad
+        diam = size * rng.uniform(0.44, 0.56)
+        _stamp_cluster(canvas, clusters[rng.randrange(len(clusters))],
+                       sx, sy, diam, rng.uniform(0.0, 360.0), rng.uniform(0.96, 1.08))
+    return canvas
+
+
+def build_impostor_atlas(species: list[dict],
+                         clusters_by_species: list[list[Image.Image]]) -> Image.Image:
+    """Build 1536x1280 RGBA impostor atlas: 2 side views (512 px each) + top crown (256 px)."""
     width = IMPOSTOR_CELL_W * len(species)
-    height = IMPOSTOR_CELL_H * 2
-    image = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(image)
-    for index, item in enumerate(species):
-        for view in (0, 1):
-            ox = index * IMPOSTOR_CELL_W
-            oy = view * IMPOSTOR_CELL_H
-            trunk_w = item["trunkRadius"] * 2.0 * 6.0
-            # Ground line at the bottom of the cell; 1 m = cell height / height.
-            metres_to_px = (IMPOSTOR_CELL_H - 10) / item["height"]
-            base_y = oy + IMPOSTOR_CELL_H - 6
-            trunk_h = item["height"] * item.get("trunkFraction", 0.45)
-            draw.rectangle((ox + IMPOSTOR_CELL_W / 2 - trunk_w / 2,
-                            base_y - trunk_h * metres_to_px,
-                            ox + IMPOSTOR_CELL_W / 2 + trunk_w / 2, base_y),
-                           fill=(70, 54, 38, 255))
-            # Branches and crown lobes from the same tier count as the mesh.
-            tiers = item.get("tiers", 5)
-            crown_h = item["height"] - trunk_h
-            crown_w = item["crownWidth"] * metres_to_px * (0.72 if view else 1.0)
-            palette = item.get("palette", [64, 110, 42])
-            for tier in range(tiers):
-                t = (tier + 0.6) / tiers
-                y = base_y - trunk_h * metres_to_px - crown_h * t * metres_to_px
-                radius = crown_w * (0.5 + 0.55 * (1.0 - t))
-                if item["leaf"] == "needle":
-                    radius *= 0.7
-                y += math.sin(tier * 1.7 + index) * 5
-                for lobe in range(5):
-                    angle = lobe / 5 * math.tau + tier * 0.9
-                    dx = math.cos(angle) * radius * 0.42
-                    dy = math.sin(angle) * radius * 0.22
-                    rx = radius * (0.42 + 0.12 * math.sin(lobe))
-                    ry = rx * (0.75 if item["leaf"] != "needle" else 0.55)
-                    shade = 0.82 + 0.18 * ((lobe + tier) % 3)
-                    colour = tuple(min(255, int(c * shade)) for c in palette) + (245,)
-                    draw.ellipse((ox + IMPOSTOR_CELL_W / 2 + dx - rx,
-                                  y + dy - ry,
-                                  ox + IMPOSTOR_CELL_W / 2 + dx + rx,
-                                  y + dy + ry), fill=colour)
-            # A few transparent holes so the billboard reads as foliage.
-            for hole in range(20):
-                hx = ox + IMPOSTOR_CELL_W / 2 + math.sin(hole * 2.4 + index) * crown_w * 0.35
-                hy = base_y - trunk_h * metres_to_px - crown_h * metres_to_px * (0.35 + 0.05 * hole)
-                r = 2.0 + (hole % 3)
-                draw.ellipse((hx - r, hy - r, hx + r, hy + r), fill=(0, 0, 0, 0))
-    return image
+    height = IMPOSTOR_SIDE_H * 2 + IMPOSTOR_TOP_H
+    atlas = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    for idx, item in enumerate(species):
+        ox = idx * IMPOSTOR_CELL_W
+        clusters = clusters_by_species[idx]
+        side0 = _render_impostor_side(item, clusters, idx, view=0)
+        side1 = _render_impostor_side(item, clusters, idx, view=1)
+        top = _render_impostor_top(item, clusters, idx)
+        atlas.paste(side0, (ox, 0))
+        atlas.paste(side1, (ox, IMPOSTOR_SIDE_H))
+        atlas.paste(top, (ox, IMPOSTOR_SIDE_H * 2))
+    return atlas
 
 
 def main(argv: list[str]) -> int:
@@ -167,15 +435,15 @@ def main(argv: list[str]) -> int:
     species = json.loads(SPECIES_PATH.read_text(encoding="utf-8"))["species"]
     textures = ASSET / "textures"
     textures.mkdir(parents=True, exist_ok=True)
-    leaf = build_leaf_atlas(species)
-    impostor = build_impostor_atlas(species)
+    leaf, clusters = build_leaf_atlas(species)
+    impostor = build_impostor_atlas(species, clusters)
     leaf.save(textures / "leaf_atlas.png", optimize=True)
     impostor.save(textures / "impostor_atlas.png", optimize=True)
     print(f"leaf_atlas.png {leaf.size}, impostor_atlas.png {impostor.size}")
     if args.preview is not None:
         preview = Image.new("RGB", (1400, 900), (24, 26, 28))
-        preview.paste(leaf.convert("RGB").resize((700, 700), Image.LANCZOS), (0, 100))
-        preview.paste(impostor.convert("RGB").resize((700, 467), Image.LANCZOS), (700, 100))
+        preview.paste(leaf.convert("RGB").resize((700, 700), Image.Resampling.LANCZOS), (0, 100))
+        preview.paste(impostor.convert("RGB").resize((700, 583), Image.Resampling.LANCZOS), (700, 100))
         preview.save(args.preview, quality=88)
     return 0
 

@@ -1,5 +1,5 @@
 {
-  "note": "Procedural forest species (spec 0017). Used by ForestAssets.cs for the near meshes and by tools/textures/gen_forest_textures.py for the leaf/impostor atlases. Original in-house work, CC BY 4.0.",
+  "note": "Procedural forest species (spec 0017). Used by ForestAssets.cs for the near meshes and by tools/textures/gen_forest_textures.py for the leaf/impostor atlases. Original in-house work (LICENSE-ASSETS.md).",
   "species": [
     {
       "id": "beech",
@@ -7,94 +7,94 @@
       "height": 28.0,
       "crownWidth": 14.0,
       "trunkRadius": 0.42,
-      "trunkFraction": 0.42,
+      "trunkFraction": 0.40,
       "tiers": 4,
       "cards": 10,
       "atlasCell": 0,
       "palette": [
-        82,
-        124,
-        52
+        74,
+        112,
+        46
       ]
     },
     {
       "id": "oak",
       "leaf": "broadleaf",
       "height": 24.0,
-      "crownWidth": 16.0,
+      "crownWidth": 15.5,
       "trunkRadius": 0.55,
-      "trunkFraction": 0.36,
+      "trunkFraction": 0.34,
       "tiers": 4,
       "cards": 11,
-      "atlasCell": 1,
+      "atlasCell": 2,
       "palette": [
-        72,
-        108,
-        44
+        64,
+        98,
+        40
       ]
     },
     {
       "id": "spruce",
       "leaf": "needle",
       "height": 33.0,
-      "crownWidth": 8.0,
+      "crownWidth": 9.0,
       "trunkRadius": 0.34,
-      "trunkFraction": 0.22,
-      "tiers": 7,
+      "trunkFraction": 0.16,
+      "tiers": 6,
       "cards": 8,
       "atlasCell": 4,
       "palette": [
-        42,
-        82,
-        46
+        40,
+        74,
+        42
       ]
     },
     {
       "id": "pine",
       "leaf": "needle",
       "height": 26.0,
-      "crownWidth": 10.0,
+      "crownWidth": 11.0,
       "trunkRadius": 0.38,
-      "trunkFraction": 0.55,
+      "trunkFraction": 0.52,
       "tiers": 4,
       "cards": 9,
-      "atlasCell": 5,
+      "atlasCell": 6,
       "palette": [
-        50,
-        92,
-        50
+        48,
+        84,
+        46
       ]
     },
     {
       "id": "fir",
       "leaf": "needle",
       "height": 34.0,
-      "crownWidth": 7.5,
+      "crownWidth": 8.5,
       "trunkRadius": 0.32,
-      "trunkFraction": 0.18,
-      "tiers": 8,
+      "trunkFraction": 0.14,
+      "tiers": 7,
       "cards": 7,
-      "atlasCell": 6,
+      "atlasCell": 8,
       "palette": [
         34,
-        70,
-        40
+        66,
+        38
       ]
     },
     {
       "id": "birch",
       "leaf": "birch",
-      "height": 18.0,
-      "crownWidth": 7.0,
+      "height": 19.0,
+      "crownWidth": 8.5,
       "trunkRadius": 0.22,
-      "trunkFraction": 0.48,
+      "trunkFraction": 0.44,
       "tiers": 4,
       "cards": 8,
-      "atlasCell": 8,
+      "atlasCell": 10,
       "palette": [
-        136,
-        164,
-        78
+        104,
+        134,
+        58
       ]
     }
   ]

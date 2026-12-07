@@ -2477,7 +2477,9 @@ public partial class Main : Node3D
         {
             _screenshotStarted = true;
             if (HasUserFlag("--lod-pair"))
-                CaptureLodPair(_screenshotPath);
+                CaptureLodPair(_screenshotPath, forest: false);
+            else if (HasUserFlag("--forest-lod-pair"))
+                CaptureLodPair(_screenshotPath, forest: true);
             else
                 CaptureScreenshot(_screenshotPath);
         }
@@ -2642,12 +2644,15 @@ public partial class Main : Node3D
     /// debug tint (<c>&lt;name&gt;-lod.png</c>), for tools/check_lod_continuity.py. The tree is
     /// paused between the two so camera and dither are pixel-identical.
     /// </summary>
-    private async void CaptureLodPair(string path)
+    private async void CaptureLodPair(string path, bool forest = false)
     {
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         Image normal = GetViewport().GetTexture().GetImage();
         GetTree().Paused = true;
-        _structures.SetLodDebug(true);
+        if (forest)
+            _forests.SetLodDebug(true);
+        else
+            _structures.SetLodDebug(true);
         for (int i = 0; i < 3; i++)
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         Image tinted = GetViewport().GetTexture().GetImage();
