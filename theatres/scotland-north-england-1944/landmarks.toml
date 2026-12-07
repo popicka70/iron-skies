@@ -1,0 +1,22 @@
+# Named landmarks for scotland-north-england-1944 (spec 0010 R19, playbook §4.9).
+# Geometry anchors come from the pinned England and Scotland extracts
+# (england-261201.osm.pbf and scotland-261201.osm.pbf, ODbL 1.0 © OpenStreetMap
+# contributors). See docs/art/landmark-references.md for period (mid-1944) and
+# dimensional citations.
+
+[[landmark]]
+id = "forth-bridge"
+name = "Forth Bridge"
+kind = "bridge_bascule"
+source = "osm"
+# `man_made=bridge`, `bridge=cantilever`, name "Forth Bridge", start_date 1890,
+# wikidata Q275, length 2,467 m, height 110 m. Using `kind = "bridge_bascule"`
+# with `replace_generic = true` on the closed `man_made=bridge` multipolygon
+# suppresses the generic railway bridge deck ways (way/4074164, way/312411250)
+# in the offline network builder per playbook §4.9 (Tower Bridge pattern).
+# Intact in mid-1944; survived the 16 Oct 1939 Firth of Forth air raid.
+osm = "relation/10070597"
+height_m = 110.0 # Three red-oxide double cantilever towers 110 m (361 ft) above high water; rail deck at 46 m.
+replace_generic = true
+model = "forth-bridge"
+model_heading_deg = 10.0 # +X runs NNW toward Fife (oriented envelope bears 345.2661 deg).
