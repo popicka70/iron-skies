@@ -71,7 +71,7 @@ def arch_panel(m, cx, cy, ux, uy, nx, ny, z, w, h, mat, depth=0.10, n=5):
 
 
 def build(mesh, lod):
-    brick = material("Capitole brick", (.16, .07, .04), .92)
+    brick = material("Capitole brick", (.20, .095, .065), .92)
     stone = material("Capitole stone", (.68, .63, .53), .90)
     dress = material("Capitole dressings", (.76, .71, .61), .88)
     roof = material("Capitole roof", (.26, .22, .19), .86)
@@ -197,6 +197,21 @@ def build(mesh, lod):
             x += 2.2
         box(m, -LENGTH / 2, FRONT - .2, LENGTH / 2, FRONT + .3,
             BALUSTRADE - .25, BALUSTRADE, dress)
+    # Rusticated ground-floor banding: alternating stone courses on the
+    # 5.2 m base, the strong horizontal note of the photographs.
+    if lod == 0:
+        for z in (0.75, 1.75, 2.75, 3.75, 4.65):
+            box(m, -LENGTH / 2, FRONT - .10, LENGTH / 2, FRONT + .10,
+                z, z + .38, dress)
+    # Stone pilaster bays between the window axes: the white vertical rhythm
+    # that makes the 135 m front read as one palace (round-2 review).
+    if lod < 2:
+        for i in range(19):
+            x = -LENGTH / 2 + 7.0 + (i - .5) * 7.0
+            if abs(x) < PAV_HALF + 1.0 or abs(x) > LENGTH / 2 - END_HALF - 1.0:
+                continue
+            box(m, x - .35, FRONT - .02, x + .35, FRONT + .18, 5.8, 18.0,
+                dress)
     # Rear range: plain brick with a few windows.
     if lod == 0:
         for i in range(10):
