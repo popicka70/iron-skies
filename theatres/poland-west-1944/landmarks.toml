@@ -1,0 +1,116 @@
+# R16b (spec 0010, poland-west-1944). Geometry anchors are from the pinned
+# western Poland voivodeship extracts (malopolskie-261201, pomorskie-261201,
+# dolnoslaskie-261201, wielkopolskie-261201). Mid-1944 states, plain
+# architectural exteriors (no regime flags, banners or insignia).
+# See docs/art/landmark-references.md for period and dimensional references.
+
+[[landmark]]
+id = "wawel-castle"
+name = "Wawel Royal Castle"
+kind = "castle"
+source = "osm"
+osm = "relation/2270819" # Zamek Krolewski na Wawelu (Renaissance arcaded courtyard ranges, 1504-36; intact mid-1944).
+height_m = 26.5 # Renaissance palace roof ridges over the three-storey arcaded courtyard ranges.
+keep_m = 39.2 # Baszta Senatorska (Senators' Tower, abutting way/85151348, suppressed via precincts.tres).
+model = "wawel-castle"
+model_heading_deg = 74 # +X ENE along north range (oriented envelope long edge bears 73.95 deg).
+ground_fit = "max_skirt" # 19.4 m Wawel hill slope in carpathians-west-1944 (212.9..232.3 m MSL); avoids wing burial while -26 m retaining walls anchor downhill.
+
+[[landmark]]
+id = "wawel-cathedral"
+name = "Wawel Cathedral"
+kind = "cathedral"
+source = "osm"
+osm = "way/85151350" # Bazylika archikatedralna Swietych Stanislawa i Waclawa (1320-64 Gothic cathedral + 1519-33 gilded Sigismund Chapel; intact mid-1944).
+height_m = 28.8 # Gothic nave and choir roof ridge.
+west_towers_m = 65.5 # Clock Tower (Wieza Zegarowa, NW corner, tallest tower on Wawel); SW Silver Bells' Tower ~39 m; N Sigismund Tower (way/396000369) ~50.5 m.
+model = "wawel-cathedral"
+model_heading_deg = 57 # +X ENE from west entrance toward east choir/castle (long edge bears 56.89 deg).
+ground_fit = "max_skirt" # 4.1 m Wawel hill crest slope in carpathians-west-1944 (228.9..233.0 m MSL); seats cleanly level with Wawel Castle.
+
+[[landmark]]
+id = "krakow-st-marys"
+name = "St Mary's Basilica, Kraków"
+kind = "cathedral"
+source = "osm"
+osm = "way/26195267" # Bazylika Wniebowziecia Najswietszej Maryi Panny (14th-c. Brick Gothic basilica on Rynek Glowny; intact mid-1944).
+height_m = 35.0 # Steep dark-lead Gothic nave and polygonal choir roof ridge.
+west_towers_m = 81.0 # Taller North Watchtower (Hejnalica, 81 m with 1478 multi-spired helmet & 1666 gilded crown); South Bell Tower 69 m with 1592 Renaissance helmet.
+model = "krakow-st-marys"
+model_heading_deg = 74 # +X ENE toward polygonal choir apse (-X WSW facing Rynek Glowny; long edge bears 73.97 deg).
+
+[[landmark]]
+id = "krakow-cloth-hall"
+name = "Kraków Cloth Hall (Sukiennice)"
+kind = "chateau"
+source = "osm"
+osm = "way/23256528" # Sukiennice (1555-59 Renaissance hall + 1875-79 Prylinski Neo-Gothic arcades on Rynek Glowny; intact mid-1944).
+height_m = 20.0 # Central cross-hall stepped Renaissance gables (20 m); main attic parapet 15.6 m, corner copper-domed turrets 16 m.
+model = "krakow-cloth-hall"
+model_heading_deg = 10 # +X NNE along the main market hall axis (long edge bears 9.57 deg).
+
+[[landmark]]
+id = "malbork-castle"
+name = "Malbork Castle (Marienburg)"
+kind = "castle"
+source = "osm"
+osm = "relation/6436433" # Zamek w Malborku (13th-15th c. Teutonic Brick Gothic High/Middle Castle & Grand Master's Palace on the Nogat; intact mid-1944 prior to Jan-Mar 1945 siege).
+height_m = 35.0 # High Castle, Church of St Mary and Grand Master's Palace steep terracotta roofs.
+keep_m = 52.0 # High Castle Main Keep Tower (Wieza Glowna) above the castle terrace.
+model = "malbork-castle"
+model_heading_deg = 23 # +X NNE along the Nogat riverfront (+Y WNW toward the Nogat; long edge bears 22.69 deg).
+
+[[landmark]]
+id = "gdansk-crane"
+name = "Gdańsk Crane (Żuraw)"
+kind = "belfry"
+source = "osm"
+osm = "way/96702317" # Brama Zuraw / Krantor (1442-44 medieval Brick Gothic water gate & tarred-oak port crane on the Motlawa; intact mid-1944, burned March 1945).
+height_m = 30.2 # Overhanging timber crane housing saddle roof ridge (~30 m; finial 32 m).
+shaft_m = 24.8 # Top of timber crane housing below the red clay-tile roof.
+top = "pyramid"
+model = "gdansk-crane"
+model_heading_deg = 94 # +X East directly over the Motlawa waterfront (long edge bears 93.54 deg).
+
+[[landmark]]
+id = "gdansk-st-marys"
+name = "St Mary's Church, Gdańsk"
+kind = "church"
+source = "osm"
+osm = "way/46426385" # Bazylika Konkatedralna Wniebowziecia Najswietszej Maryi Panny / Marienkirche (1343-1502 monumental Brick Gothic hall church; intact mid-1944, roofs burned March 1945).
+height_m = 44.5 # Steep red clay-tile hall nave, transept and choir ridges over 29 m brick walls.
+west_towers_m = 82.0 # Colossal blunt twin-gabled Brick Gothic west tower (78-82 m) + seven 60 m green-copper corner turret spires and 66.8 m crossing fleche.
+west_spire = false
+model = "gdansk-st-marys"
+model_heading_deg = 83 # +X East toward flat-ended choir (-X West tower; long edge bears 83.43 deg).
+
+[[landmark]]
+id = "wroclaw-town-hall"
+name = "Wrocław Old Town Hall"
+kind = "chateau"
+source = "osm"
+osm = "way/859819576" # Ratusz we Wroclawiu / Breslauer Rathaus (13th-16th c. Late Gothic / Renaissance civic hall on the Rynek; intact mid-1944).
+height_m = 28.5 # Main hall clay-tile roof ridge behind the ornate 1580 astronomical-clock east gable; NW clock tower rises to 66.0 m.
+model = "wroclaw-town-hall"
+model_heading_deg = 98 # +X East toward the ornate astronomical-clock east gable (-Y South facing the Rynek; long edge bears 97.83 deg).
+
+[[landmark]]
+id = "wroclaw-cathedral"
+name = "Wrocław Cathedral"
+kind = "cathedral"
+source = "osm"
+osm = "way/483710219" # Archikatedra sw. Jana Chrzciciela / Breslauer Dom (13th-14th c. Brick Gothic cathedral on Ostrow Tumski; twin 98 m neo-Gothic west spires completed 1912/1926 standing intact in mid-1944 prior to April 1945 siege).
+height_m = 35.2 # Steep patinated verdigris-copper Gothic nave and choir roof ridge.
+west_towers_m = 98.0 # Twin 98 m neo-Gothic west spires (north 1912 Hartung, south 1926 Ebers, intact in mid-1944); twin east choir towers 42.7 m.
+model = "wroclaw-cathedral"
+model_heading_deg = 60 # +X ENE toward east choir and Baroque domed chapels (-X WSW twin 98 m west spires; long edge bears 59.74 deg).
+
+[[landmark]]
+id = "poznan-town-hall"
+name = "Poznań Old Town Hall"
+kind = "chateau"
+source = "osm"
+osm = "way/30611684" # Ratusz w Poznaniu / Posener Rathaus (1550-60 Giovanni Battista di Quadro Italian Renaissance three-tier loggia & attic + 1784 61 m classical clock tower on Stary Rynek; intact mid-1944, tower collapsed Jan-Feb 1945).
+height_m = 21.5 # Sculpted Renaissance attic parapet over the main hall (three facade turrets 30-34 m; central clock tower rises to 61.0 m).
+model = "poznan-town-hall"
+model_heading_deg = 91 # +X East toward the iconic three-tier Renaissance loggia facade (long edge bears 91.47 deg).

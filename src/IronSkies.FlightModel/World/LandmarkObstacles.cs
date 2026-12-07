@@ -141,7 +141,20 @@ public static class LandmarkObstacles
                 break;
         }
 
-        return boxes.ToArray();
+        byte archetype = DestructionConfig.ArchetypeIndexForName(landmark.Kind);
+        ObstacleBoxFlags baseFlags = DestructionConfig.IsDeferredStructureKind(landmark.Kind)
+            ? ObstacleBoxFlags.Landmark | ObstacleBoxFlags.DeferredBridgeOrDam
+            : ObstacleBoxFlags.Landmark | ObstacleBoxFlags.Destructible;
+        var result = new ObstacleBox[boxes.Count];
+        for (int i = 0; i < boxes.Count; i++)
+        {
+            ObstacleBox b = boxes[i];
+            result[i] = new ObstacleBox(
+                b.CentreEast, b.CentreNorth, b.Yaw, b.HalfLength, b.HalfWidth,
+                b.BaseZ, b.TopZ, landmark.Key, b.EaveZ, archetype, baseFlags | b.Flags);
+        }
+
+        return result;
     }
 
     // ------------------------------------------------------------------ castle
@@ -198,7 +211,7 @@ public static class LandmarkObstacles
                 var centre = new Vector2D((p0.X + p1.X + q0.X + q1.X) * 0.25,
                     (p0.Y + p1.Y + q0.Y + q1.Y) * 0.25);
                 AddBox(boxes, centre, direction, Distance(p0, p1) * 0.5, thickness * 0.5,
-                    bottom, top);
+                    bottom, top, top - 1.5);
             }
         }
 
@@ -243,7 +256,7 @@ public static class LandmarkObstacles
             var drum = Circle(vertex, towerRadius, 16);
             (double drumMin, double drumMax) = SampleGround(drum, vertex, ground);
             AddBox(boxes, vertex, new Vector2D(1.0, 0.0), towerRadius, towerRadius,
-                drumMin - ElementFooting, drumMax + towerHeight + 1.5);
+                drumMin - ElementFooting, drumMax + towerHeight + 1.5, drumMax + towerHeight);
         }
 
         double keepSide = System.Math.Max(0.18 * System.Math.Min(obb.Length, obb.Width), 5.0);
@@ -254,7 +267,7 @@ public static class LandmarkObstacles
         var keep = BoxRing(keepCentre, obb.U, obb.V, keepSide * 0.5, keepSide * 0.5);
         (double keepMin, double keepMax) = SampleGround(keep, keepCentre, ground);
         AddBox(boxes, keepCentre, obb.U, keepSide * 0.5, keepSide * 0.5,
-            keepMin - ElementFooting, keepMax + keepHeight + 1.5);
+            keepMin - ElementFooting, keepMax + keepHeight + 1.5, keepMax + keepHeight);
     }
 
     // ----------------------------------------------------------------- chateau
@@ -267,7 +280,7 @@ public static class LandmarkObstacles
         double halfL = obb.Length * 0.43;
         double halfW = System.Math.Max(obb.Width * 0.28, 5.0);
         double logisRise = System.Math.Min(halfW, (eave - baseY) * 0.6);
-        AddBox(boxes, obb.Centre, obb.U, halfL, halfW, baseY, eave + logisRise + 0.5);
+        AddBox(boxes, obb.Centre, obb.U, halfL, halfW, baseY, eave + logisRise + 0.5, eave);
 
         double pavilion = System.Math.Clamp(halfW * 0.75, 4.5, 9.0);
         double pavilionTop = eave * 1.12;
@@ -280,7 +293,7 @@ public static class LandmarkObstacles
                     + obb.U * (sx * (halfL - pavilion * 0.15))
                     + obb.V * (sz * (halfW + pavilion * 0.15));
                 AddBox(boxes, centre, obb.U, pavilion * 0.55, pavilion * 0.55,
-                    baseY, pavilionTop + roofRise + 0.5);
+                    baseY, pavilionTop + roofRise + 0.5, pavilionTop);
             }
         }
     }
@@ -302,7 +315,7 @@ public static class LandmarkObstacles
         Vector2D eastEnd = obb.Centre - obb.U * (westSign * obb.Length * 0.5);
         Vector2D naveCentre = (westEnd + eastEnd) * 0.5
             + obb.U * (westSign * towerSide * 0.35);
-        AddBox(boxes, naveCentre, obb.U, naveLength * 0.5, width * 0.5, baseY, ridge);
+        AddBox(boxes, naveCentre, obb.U, naveLength * 0.5, width * 0.5, baseY, ridge, eave);
 
         double? west = landmark.WestTowersMeters;
         if (west is null || west.Value > 0.0)
@@ -343,7 +356,8 @@ public static class LandmarkObstacles
             double radius = landmark.CrossingDome
                 ? System.Math.Clamp(width * 0.5, 4.0, 16.0)
                 : System.Math.Clamp(width * 0.9, 6.0, 16.0) * 0.5;
-            AddBox(boxes, centre, obb.U, radius, radius, baseY, groundMax + crossing);
+            AddBox(boxes, centre, obb.U, radius, radius, baseY, groundMax + crossing,
+                System.Math.Min(groundMax + crossing, eave));
         }
     }
 
@@ -374,17 +388,17 @@ public static class LandmarkObstacles
 
         Vector2D naveCentre = (westEnd + East(naveLength)) * 0.5;
         AddBox(boxes, naveCentre, obb.U, naveLength * 0.5, naveHalf, baseY,
-            groundMax + ridge);
+            groundMax + ridge, eave);
 
         if (transept)
         {
             double acrossHalf = System.Math.Min(obb.Width * 0.5, 26.0);
             AddBox(boxes, East(transeptS), obb.V, acrossHalf, transeptHalfDepth, baseY,
-                groundMax + ridge);
+                groundMax + ridge, eave);
         }
 
         AddBox(boxes, East(naveLength), obb.U, apseRadius, apseRadius, baseY,
-            groundMax + ridge);
+            groundMax + ridge, eave);
 
         double? west = landmark.WestTowersMeters;
         if (west is null || west.Value > 0.0)
@@ -400,6 +414,7 @@ public static class LandmarkObstacles
             }
 
             double across = naveHalf - towerSide * 0.5;
+            double towerEave = System.Math.Min(total, groundMax + ridge);
             for (int side = -1; side <= 1; side += 2)
             {
                 if (!TowerOnSide(landmark.WestTowerSide, obb.V, side))
@@ -409,25 +424,27 @@ public static class LandmarkObstacles
 
                 Vector2D centre = westEnd + obb.V * (across * side);
                 AddBox(boxes, centre, obb.U, towerSide * 0.5, towerSide * 0.5, baseY,
-                    total);
+                    total, towerEave);
             }
         }
 
         if (landmark.CrossingMeters is double crossing && crossing > 0.0)
         {
             Vector2D centre = East(length * 0.60);
+            double crossingEave = System.Math.Min(groundMax + crossing, eave);
             if (landmark.CrossingDome)
             {
                 // Cylinder bound (a box is conservative) for drum, dome and
                 // lantern to the apex (spec 0010 R03).
                 double radius = System.Math.Clamp(width * 0.5, 4.0, 16.0);
-                AddBox(boxes, centre, obb.U, radius, radius, baseY, groundMax + crossing);
+                AddBox(boxes, centre, obb.U, radius, radius, baseY, groundMax + crossing,
+                    crossingEave);
             }
             else
             {
                 double side = System.Math.Clamp(width * 0.9, 6.0, 16.0);
                 AddBox(boxes, centre, obb.U, side * 0.5, side * 0.5, baseY,
-                    groundMax + crossing);
+                    groundMax + crossing, crossingEave);
             }
         }
     }
@@ -441,7 +458,7 @@ public static class LandmarkObstacles
         double focal = System.Math.Max(height, 6.0);
         double radius = System.Math.Clamp(System.Math.Min(obb.Length, obb.Width) * 0.36, 2.2, 7.0);
         AddBox(boxes, centre, new Vector2D(1.0, 0.0), radius, radius,
-            groundMin - ElementFooting, groundMax + focal);
+            groundMin - ElementFooting, groundMax + focal, groundMax + focal * 0.85);
     }
 
     // ------------------------------------------------------------------- works
@@ -458,7 +475,7 @@ public static class LandmarkObstacles
                 obb.Length * 0.5, obb.Width * 0.5);
             (double hallMin, double hallMax) = SampleGround(hall, obb.Centre, ground);
             AddBox(boxes, obb.Centre, obb.U, obb.Length * 0.5, obb.Width * 0.5,
-                hallMin - ElementFooting, hallMax + nominalHeight + 0.5);
+                hallMin - ElementFooting, hallMax + nominalHeight + 0.5, hallMax + nominalHeight);
             if (landmark.ChimneyMeters is double chimneyMeters)
             {
                 int count = System.Math.Clamp(landmark.Chimneys, 1, 4);
@@ -570,7 +587,7 @@ public static class LandmarkObstacles
                 double eave = plotMax + eaveHeight;
                 double rise = System.Math.Clamp(width * (store ? 0.045 : 0.07), 2.0, 5.0);
                 AddBox(boxes, centre, obb.U, halfLength, halfWidth,
-                    plotMin - ElementFooting, eave + System.Math.Max(0.5, rise));
+                    plotMin - ElementFooting, eave + System.Math.Max(0.5, rise), eave);
             }
         }
 
@@ -678,9 +695,12 @@ public static class LandmarkObstacles
         double width = landmark.WidthMeters ?? System.Math.Min(obb.Length, obb.Width);
         width = System.Math.Clamp(width, 6.0, 20.0);
         Vector2D centre = PolygonCentroid(ring);
+        double totalHeight = System.Math.Max(landmark.HeightMeters, 8.0);
+        double shaftEave = groundMax + (landmark.ShaftMeters ?? totalHeight * 0.75);
         AddBox(boxes, centre, obb.U, width * 0.5, width * 0.5,
             groundMin - ElementFooting,
-            groundMax + System.Math.Max(landmark.HeightMeters, 8.0));
+            groundMax + totalHeight,
+            System.Math.Min(shaftEave, groundMax + totalHeight));
     }
 
     // ------------------------------------------------------------------- tower
@@ -733,7 +753,7 @@ public static class LandmarkObstacles
                     double half = System.Math.Max(LegWidth(y0), LegWidth(y1)) * 0.5
                         + Distance(a, b) * 0.5;
                     AddBox(boxes, (a + b) * 0.5, obb.U, half, half, baseZ,
-                        groundMax + y1 + 1.5);
+                        groundMax + y1 + 1.5, groundMax + y1);
                 }
             }
         }
@@ -749,15 +769,17 @@ public static class LandmarkObstacles
                 * (y1 - level2) / System.Math.Max(level3 - level2, 0.01);
             AddBox(boxes, centre, obb.U, System.Math.Max(half0, half1) + 0.05,
                 System.Math.Max(half0, half1) + 0.05, groundMax + y0 - 1.0,
-                groundMax + y1 + 1.5);
+                groundMax + y1 + 1.5, groundMax + y0 - 1.0, upperPart: true);
         }
 
         // Lantern to the structure top, then the thin mast to the apex.
         AddBox(boxes, centre, obb.U, platform3Half, platform3Half,
-            groundMax + level3 - 1.0, groundMax + structure);
+            groundMax + level3 - 1.0, groundMax + structure,
+            groundMax + level3 - 1.0, upperPart: true);
         AddBox(boxes, centre, obb.U, System.Math.Max(platform3Half * 0.42, 0.7) + 0.8,
             System.Math.Max(platform3Half * 0.42, 0.7) + 0.8,
-            groundMax + structure - 0.5, groundMax + total + 1.5);
+            groundMax + structure - 0.5, groundMax + total + 1.5,
+            groundMax + structure - 0.5, upperPart: true);
     }
 
     // --------------------------------------------------------------------- dam
@@ -1119,7 +1141,8 @@ public static class LandmarkObstacles
     }
 
     private static void AddBox(List<ObstacleBox> boxes, Vector2D centre, Vector2D u,
-        double halfU, double halfV, double baseZ, double topZ)
+        double halfU, double halfV, double baseZ, double topZ,
+        double? eaveZ = null, bool upperPart = false)
     {
         if (!(topZ > baseZ))
         {
@@ -1127,7 +1150,9 @@ public static class LandmarkObstacles
         }
 
         double yaw = DeterministicMath.Atan2(u.Y, u.X);
-        boxes.Add(new ObstacleBox(centre.X, centre.Y, yaw, halfU, halfV, baseZ, topZ));
+        ObstacleBoxFlags flags = upperPart ? ObstacleBoxFlags.UpperPart : ObstacleBoxFlags.None;
+        boxes.Add(new ObstacleBox(centre.X, centre.Y, yaw, halfU, halfV, baseZ, topZ,
+            0UL, eaveZ ?? topZ, DestructionConfig.UnknownArchetypeIndex, flags));
     }
 
     /// <summary>
@@ -1148,7 +1173,7 @@ public static class LandmarkObstacles
             double z0 = baseZ + step * i;
             double z1 = i == segments - 1 ? apexZ : z0 + step;
             double r = System.Math.Max(radius * (1.0 - (double)i / segments), 0.15);
-            AddBox(boxes, centre, u, r, r, z0, z1);
+            AddBox(boxes, centre, u, r, r, z0, z1, z0, upperPart: true);
         }
     }
 
