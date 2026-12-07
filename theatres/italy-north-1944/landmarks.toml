@@ -25,3 +25,14 @@ osm = "way/166623705"
 height_m = 47.0 # Central wrought-iron octagon dome (47 m; finial 51 m) over 32 m cross vaults; August 1943 bombing blew out glass roof/dome glazing.
 model = "galleria-vittorio-emanuele-ii"
 model_heading_deg = 21 # OBB long edge bears 21.50 deg (cross arms sit +30.06 deg inside the OBB).
+
+[[landmark]]
+id = "castello-sforzesco"
+name = "Castello Sforzesco"
+kind = "castle"
+source = "osm"
+osm = "relation/1918"
+height_m = 18.0 # Brick curtain walls (16-18 m) and corner Torrioni (31 m); Rocchetta and Sala della Balla wings roofless after Aug 1943 raids.
+keep_m = 70.0 # Rebuilt 1905 Torre del Filarete gatehouse tower (70 m).
+model = "castello-sforzesco"
+model_heading_deg = 39 # +X NE along the SE main front wall (long edge bears 38.60 deg).
