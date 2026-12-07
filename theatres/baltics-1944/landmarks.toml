@@ -84,3 +84,14 @@ top = "flat"
 model = "vilnius-gediminas-tower"
 model_heading_deg = 125 # Octagon axis bearing 124.56 deg.
 ground_fit = "max_skirt" # 4.9 m hilltop slope across Castle Hill crown (124.78..129.70 m MSL).
+
+[[landmark]]
+id = "vilnius-cathedral"
+name = "Vilnius Cathedral"
+kind = "cathedral"
+source = "osm"
+osm = "way/4870323"
+height_m = 24.8 # Gucevicius (1783-1801) Neoclassical six-column Doric temple portico and side loggias with three rooftop pediment statues (standing in 1944; removed 1950) and twin domed Baroque eastern chapels (St Casimir & Sacristy, 35.6 m).
+west_towers_m = 0 # Detached belfry is its own landmark entry (vilnius-cathedral-belfry).
+model = "vilnius-cathedral"
+model_heading_deg = 66 # +X ENE toward eastern domed chapels (-X WSW west Doric portico; bearing 66.24 deg).
