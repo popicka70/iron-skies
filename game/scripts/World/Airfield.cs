@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using IronSkies.FlightModel.Atmosphere;
+using IronSkies.FlightModel.Math;
 
 namespace IronSkies.Game.World;
 
@@ -39,6 +41,32 @@ public sealed partial class Airfield : Node3D
     private static ShaderMaterial? _sandbagMaterial;
     private static ShaderMaterial? _sodMaterial;
     private static ShaderMaterial? _earthMaterial;
+    private static ArrayMesh? _windsockConeMesh;
+
+    // Pre-cached StringName uniform keys so live windsock updates allocate 0 bytes per frame.
+    private static readonly StringName ParamWindFill = "wind_fill";
+    private static readonly StringName ParamWindSpeedMs = "wind_speed_ms";
+    private static readonly StringName ParamWindTurbulence = "wind_turbulence";
+    private static readonly StringName ParamWindTime = "wind_time";
+
+    private readonly struct WindsockSwivel
+    {
+        public readonly Node3D Pivot;
+        public readonly Vector3 Origin;
+        public readonly float DefaultYawRad;
+
+        public WindsockSwivel(Node3D pivot, Vector3 origin, float defaultYawRad)
+        {
+            Pivot = pivot;
+            Origin = origin;
+            DefaultYawRad = defaultYawRad;
+        }
+    }
+
+    private readonly List<WindsockSwivel> _windsockSwivels = new(2);
+    private ShaderMaterial? _windsockMaterial;
+    private Func<WeatherPreset?>? _weatherProvider;
+    private double _windsockTime;
 
     // West-side dispersal apron bays (exact multiples of the 10 m runway longitudinal grid
     // so the Runway and Apron meshes share a watertight, zero-overlap seam at x = -22 m).
@@ -117,14 +145,79 @@ public sealed partial class Airfield : Node3D
     public void Build(
         ITerrainSource map,
         AirfieldSurfaceProfile? profile = null,
-        (Texture2D? Texture, Vector4 Rect)? terrainOrtho = null)
+        (Texture2D? Texture, Vector4 Rect)? terrainOrtho = null,
+        Func<WeatherPreset?>? weatherProvider = null)
     {
+        _weatherProvider = weatherProvider;
         AirfieldSurfaceProfile active = profile ?? AirfieldSurfaceProfile.NormandyAlg;
         ApronBay[] bays = ApronBaysFor(active);
         BuildStrip(map, active, bays, terrainOrtho);
         BuildAprons(map, active, bays, terrainOrtho);
         BuildPerimeterTrack(map, active, bays, terrainOrtho);
         BuildStructures(map, active, bays);
+        SetProcess(_windsockSwivels.Count > 0);
+        UpdateWindsocks(0.0);
+    }
+
+    /// <summary>Binds or updates the live weather source driving the animated airfield windsock(s).</summary>
+    public void SetWeatherProvider(Func<WeatherPreset?>? weatherProvider)
+    {
+        _weatherProvider = weatherProvider;
+        UpdateWindsocks(0.0);
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_windsockSwivels.Count == 0)
+        {
+            return;
+        }
+
+        UpdateWindsocks(delta);
+    }
+
+    private void UpdateWindsocks(double delta)
+    {
+        if (_windsockSwivels.Count == 0 || _windsockMaterial is null)
+        {
+            return;
+        }
+
+        _windsockTime += delta;
+        WeatherPreset? preset = _weatherProvider?.Invoke();
+        Vec3 wind = preset is not null
+            ? preset.WindAt(AirfieldWindsockModel.MastHeightMeters)
+            : Vec3.Zero;
+        double turbulence = preset is not null
+            ? preset.TurbulenceAt(AirfieldWindsockModel.MastHeightMeters)
+            : 0.0;
+
+        float lastFill = 0.0f;
+        float lastSpeed = 0.0f;
+        float lastTurb = 0.0f;
+        for (int i = 0; i < _windsockSwivels.Count; i++)
+        {
+            WindsockSwivel swivel = _windsockSwivels[i];
+            AirfieldWindsockState state = AirfieldWindsockModel.Evaluate(
+                wind.X, wind.Y, turbulence, _windsockTime, swivel.DefaultYawRad);
+            float yaw = (float)state.YawRad;
+            float c = MathF.Cos(yaw);
+            float s = MathF.Sin(yaw);
+            // Local +X rotated by +yaw around +Y maps to (cos, 0, -sin) = downwind direction.
+            var basis = new Basis(
+                new Vector3(c, 0.0f, -s),
+                Vector3.Up,
+                new Vector3(s, 0.0f, c));
+            swivel.Pivot.Transform = new Transform3D(basis, swivel.Origin);
+            lastFill = (float)state.Fill;
+            lastSpeed = (float)state.SpeedMs;
+            lastTurb = (float)state.Turbulence;
+        }
+
+        _windsockMaterial.SetShaderParameter(ParamWindFill, lastFill);
+        _windsockMaterial.SetShaderParameter(ParamWindSpeedMs, lastSpeed);
+        _windsockMaterial.SetShaderParameter(ParamWindTurbulence, lastTurb);
+        _windsockMaterial.SetShaderParameter(ParamWindTime, (float)_windsockTime);
     }
 
     internal void ProjectRunway(GlobeRender globe)
@@ -612,6 +705,11 @@ public sealed partial class Airfield : Node3D
             if (spec.ContactShadowOpacity > 0.0f)
             {
                 shadowDecals += AddContactShadows(p, spec, xform);
+            }
+
+            if (string.Equals(p.ModelId, "raf-windsock", StringComparison.OrdinalIgnoreCase))
+            {
+                AddAnimatedWindsock(p, xform, spec.VisibilityRangeEndMeters);
             }
         }
 
@@ -1107,6 +1205,149 @@ public sealed partial class Airfield : Node3D
         _dispersalAlbedo = ImageTexture.CreateFromImage(albedoImg);
         _dispersalNormal = ImageTexture.CreateFromImage(normalImg);
         _dispersalOrm = ImageTexture.CreateFromImage(ormImg);
+    }
+
+    private void AddAnimatedWindsock(AirfieldPlacement placement, Transform3D mastTransform, float visibilityRangeEnd)
+    {
+        EnsureWindsockConeMesh();
+        _windsockMaterial ??= new ShaderMaterial
+        {
+            Shader = GD.Load<Shader>("res://assets/shaders/airfield_windsock.gdshader"),
+        };
+
+        Vector3 pivotOrigin = mastTransform.Origin + new Vector3(0.0f, (float)AirfieldWindsockModel.MastHeightMeters, 0.0f);
+        float defaultYawRad = Mathf.DegToRad((float)placement.YawDeg);
+        var pivot = new Node3D
+        {
+            Name = $"Airfield_{placement.Tag}_Swivel",
+            Transform = new Transform3D(Basis.Identity, pivotOrigin),
+        };
+        pivot.AddChild(new MeshInstance3D
+        {
+            Name = "SockCone",
+            Mesh = _windsockConeMesh,
+            MaterialOverride = _windsockMaterial,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
+            VisibilityRangeEnd = visibilityRangeEnd,
+        });
+        AddChild(pivot);
+        _windsockSwivels.Add(new WindsockSwivel(pivot, pivotOrigin, defaultYawRad));
+    }
+
+    private static void EnsureWindsockConeMesh()
+    {
+        if (_windsockConeMesh is not null)
+        {
+            return;
+        }
+
+        // Straight tapered cone along +X from mouth hoop (x = 0.36 m, r = 0.40 m) to open tail
+        // (x = 2.96 m, r = 0.14 m), plus rigid steel swivel arm & hoop (COLOR.r = 1.0).
+        const float mouthX = 0.36f;
+        const float sockLen = 2.60f;
+        const float rMouth = 0.40f;
+        const float rTail = 0.14f;
+        const int rings = 14;
+        const int sides = 12;
+
+        var tool = new SurfaceTool();
+        tool.Begin(Mesh.PrimitiveType.Triangles);
+
+        // 1. Rigid steel swivel arm from mast (x = 0) to mouth hoop (x = 0.36) + mouth ring
+        var metalCol = new Color(1.0f, 0.0f, 0.0f, 1.0f);
+        AddTubeSegment(tool, Vector3.Zero, new Vector3(mouthX, 0.0f, 0.0f), 0.022f, 6, metalCol);
+        for (int i = 0; i < sides; i++)
+        {
+            float a0 = MathF.Tau * i / sides;
+            float a1 = MathF.Tau * (i + 1) / sides;
+            var p0 = new Vector3(mouthX, rMouth * MathF.Sin(a0), rMouth * MathF.Cos(a0));
+            var p1 = new Vector3(mouthX, rMouth * MathF.Sin(a1), rMouth * MathF.Cos(a1));
+            AddTubeSegment(tool, p0, p1, 0.014f, 4, metalCol);
+        }
+        // Two angled mouth-ring support struts from swivel collar (x = 0.06) to top/bottom of hoop
+        AddTubeSegment(tool, new Vector3(0.06f, 0.0f, 0.0f), new Vector3(mouthX, rMouth, 0.0f), 0.012f, 4, metalCol);
+        AddTubeSegment(tool, new Vector3(0.06f, 0.0f, 0.0f), new Vector3(mouthX, -rMouth, 0.0f), 0.012f, 4, metalCol);
+
+        // 2. Tapered fabric cone (14 longitudinal segments x 12 radial sides, smooth normals, UV.x = s)
+        var fabricCol = new Color(0.0f, 0.0f, 0.0f, 1.0f);
+        for (int r = 0; r < rings; r++)
+        {
+            float s0 = (float)r / rings;
+            float s1 = (float)(r + 1) / rings;
+            float x0 = mouthX + sockLen * s0;
+            float x1 = mouthX + sockLen * s1;
+            float rad0 = rMouth + (rTail - rMouth) * s0;
+            float rad1 = rMouth + (rTail - rMouth) * s1;
+
+            for (int i = 0; i < sides; i++)
+            {
+                float v0 = (float)i / sides;
+                float v1 = (float)(i + 1) / sides;
+                float a0 = MathF.Tau * v0;
+                float a1 = MathF.Tau * v1;
+                float c0 = MathF.Cos(a0), sn0 = MathF.Sin(a0);
+                float c1 = MathF.Cos(a1), sn1 = MathF.Sin(a1);
+
+                var n0 = new Vector3(0.10f, sn0, c0).Normalized();
+                var n1 = new Vector3(0.10f, sn1, c1).Normalized();
+                var p00 = new Vector3(x0, rad0 * sn0, rad0 * c0);
+                var p10 = new Vector3(x1, rad1 * sn0, rad1 * c0);
+                var p11 = new Vector3(x1, rad1 * sn1, rad1 * c1);
+                var p01 = new Vector3(x0, rad0 * sn1, rad0 * c1);
+
+                EmitSockVertex(tool, p00, n0, new Vector2(s0, v0), fabricCol);
+                EmitSockVertex(tool, p10, n0, new Vector2(s1, v0), fabricCol);
+                EmitSockVertex(tool, p11, n1, new Vector2(s1, v1), fabricCol);
+
+                EmitSockVertex(tool, p00, n0, new Vector2(s0, v0), fabricCol);
+                EmitSockVertex(tool, p11, n1, new Vector2(s1, v1), fabricCol);
+                EmitSockVertex(tool, p01, n1, new Vector2(s0, v1), fabricCol);
+            }
+        }
+
+        _windsockConeMesh = tool.Commit();
+    }
+
+    private static void EmitSockVertex(SurfaceTool tool, Vector3 pos, Vector3 normal, Vector2 uv, Color color)
+    {
+        tool.SetNormal(normal);
+        tool.SetUV(uv);
+        tool.SetColor(color);
+        tool.AddVertex(pos);
+    }
+
+    private static void AddTubeSegment(
+        SurfaceTool tool, Vector3 a, Vector3 b, float radius, int sides, Color color)
+    {
+        Vector3 diff = b - a;
+        if (diff.LengthSquared() < 1e-8f)
+        {
+            return;
+        }
+
+        Vector3 axis = diff.Normalized();
+        Vector3 u = MathF.Abs(axis.Y) < 0.9f
+            ? axis.Cross(Vector3.Up).Normalized()
+            : axis.Cross(Vector3.Right).Normalized();
+        Vector3 v = axis.Cross(u).Normalized();
+
+        for (int i = 0; i < sides; i++)
+        {
+            float a0 = MathF.Tau * i / sides;
+            float a1 = MathF.Tau * (i + 1) / sides;
+            Vector3 d0 = u * MathF.Cos(a0) + v * MathF.Sin(a0);
+            Vector3 d1 = u * MathF.Cos(a1) + v * MathF.Sin(a1);
+            Vector3 p00 = a + d0 * radius;
+            Vector3 p01 = a + d1 * radius;
+            Vector3 p10 = b + d0 * radius;
+            Vector3 p11 = b + d1 * radius;
+            EmitSockVertex(tool, p00, d0, Vector2.Zero, color);
+            EmitSockVertex(tool, p10, d0, Vector2.Zero, color);
+            EmitSockVertex(tool, p11, d1, Vector2.Zero, color);
+            EmitSockVertex(tool, p00, d0, Vector2.Zero, color);
+            EmitSockVertex(tool, p11, d1, Vector2.Zero, color);
+            EmitSockVertex(tool, p01, d1, Vector2.Zero, color);
+        }
     }
 
     private void AddMesh(SurfaceTool tool, string name, Material material)

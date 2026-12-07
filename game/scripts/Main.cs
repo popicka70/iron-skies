@@ -6337,7 +6337,7 @@ public partial class Main : Node3D
             ReadUserOption("--airfield-surface"));
         GD.Print($"Airfield: {airfieldProfile.Id} ({airfieldProfile.Surface})");
         var airfield = new Airfield();
-        airfield.Build(airfieldTerrain, airfieldProfile, _terrain.GetAirfieldOrtho());
+        airfield.Build(airfieldTerrain, airfieldProfile, _terrain.GetAirfieldOrtho(), () => _weatherPreset);
         _worldRoot.AddChild(airfield);
         if (_renderOrigin.Globe is { } globe)
         {

@@ -100,7 +100,7 @@ public static class AirfieldStructureLayout
             ["raf-tractor"] = new("raf-tractor", 1.0, 2.0, 0.0, AirfieldSeatingMode.FollowTerrainSlope, 520, 3, 2200f, true, 0.52f),
             ["raf-blast-pen"] = new("raf-blast-pen", 10.6, 9.3, 0.35, AirfieldSeatingMode.FollowTerrainSlope, 416, 4, 5500f, true, 0.42f, WallOnlyContactShadow: true),
             ["raf-blast-pen-camo"] = new("raf-blast-pen-camo", 10.6, 9.3, 0.35, AirfieldSeatingMode.FollowTerrainSlope, 1400, 6, 5500f, true, 0.42f, WallOnlyContactShadow: true),
-            ["raf-windsock"] = new("raf-windsock", 2.2, 2.2, 0.60, AirfieldSeatingMode.PlumbWithFootings, 196, 4, 2600f, true, 0.28f),
+            ["raf-windsock"] = new("raf-windsock", 2.2, 2.2, 0.60, AirfieldSeatingMode.PlumbWithFootings, 220, 2, 2600f, true, 0.28f),
             ["raf-dispersal-hut"] = new("raf-dispersal-hut", 4.1, 2.7, 0.85, AirfieldSeatingMode.PlumbWithFootings, 278, 4, 3800f, true, 0.50f),
             ["raf-supply-stack"] = new("raf-supply-stack", 2.2, 1.6, 0.05, AirfieldSeatingMode.FollowTerrainSlope, 672, 4, 1800f, true, 0.48f),
 
@@ -443,5 +443,63 @@ public static class AirfieldStructureLayout
             totalTris,
             batchedDraws,
             shadows);
+    }
+}
+
+/// <summary>
+/// Instantaneous live-wind kinematics for an airfield windsock swivel &amp; fabric cone.
+/// Pure value type (zero allocations per frame).
+/// </summary>
+public readonly record struct AirfieldWindsockState(
+    double YawRad,
+    double Fill,
+    double SpeedMs,
+    double Turbulence);
+
+/// <summary>
+/// Pure engine-free windsock aerodynamics model: converts ENU wind velocity (m/s)
+/// from <c>WeatherPreset.WindAt(WindsockMastHeightMeters)</c> into downwind swivel yaw
+/// (Godot +Y CCW from +X East) and fabric inflation fill (0 = calm limp hang, 1 = taut).
+/// </summary>
+public static class AirfieldWindsockModel
+{
+    /// <summary>Height of the windsock swivel bearing above ground (m AGL).</summary>
+    public const double MastHeightMeters = 6.55;
+
+    private const double MinDirectionSpeedMs = 0.15;
+    private const double ReferenceFillSpeedMs = 5.4;
+
+    /// <summary>
+    /// Evaluates downwind swivel yaw and fabric inflation from live ENU wind components.
+    /// Zero heap allocations; safe to call every frame.
+    /// </summary>
+    public static AirfieldWindsockState Evaluate(
+        double windEastMs,
+        double windNorthMs,
+        double turbulence,
+        double timeSeconds,
+        double defaultYawRad)
+    {
+        double speed = Math.Sqrt(windEastMs * windEastMs + windNorthMs * windNorthMs);
+        double clampedTurb = Math.Clamp(turbulence, 0.0, 1.0);
+
+        if (speed < MinDirectionSpeedMs)
+        {
+            return new AirfieldWindsockState(defaultYawRad, 0.0, speed, 0.0);
+        }
+
+        // Standard 15-knot (~7.7 m/s) aviation windsock inflation curve:
+        // 0 m/s -> 0.00, 5 m/s -> 0.59, 7.7 m/s -> 0.82, 9 m/s -> 0.89, 16 m/s -> 0.995.
+        double fill = 1.0 - Math.Exp(-Math.Pow(speed / ReferenceFillSpeedMs, 1.55));
+        fill = Math.Clamp(fill, 0.0, 1.0);
+
+        // Downwind heading in Godot ENU (+X East, -Z North):
+        // local +X rotated by +yaw around +Y maps to (cos(yaw), 0, -sin(yaw)),
+        // matching downwind vector (windEast, 0, -windNorth) when yaw = atan2(windNorth, windEast).
+        double downwindYaw = Math.Atan2(windNorthMs, windEastMs);
+        double wander = clampedTurb * (0.12 * Math.Sin(timeSeconds * 1.15)
+            + 0.05 * Math.Sin(timeSeconds * 2.7 + 1.3));
+
+        return new AirfieldWindsockState(downwindYaw + wander, fill, speed, clampedTurb);
     }
 }

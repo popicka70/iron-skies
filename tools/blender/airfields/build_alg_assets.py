@@ -860,41 +860,24 @@ def build_blast_pen_camo(m: MeshBuilder) -> None:
 
 
 def build_windsock(m: MeshBuilder) -> None:
-    """1944 RAF Airfield Windsock: 6.8 m mast with guy wires & 2.6 m striped sock."""
+    """1944 RAF Airfield Windsock Mast: 6.8 m guyed mast & swivel bearing (sock animated live in Airfield.cs)."""
     mast = material("WindsockMast", (0.62, 0.61, 0.57), 0.72, 0.20)
-    steel = material("WindsockSteel", (0.20, 0.21, 0.20), 0.55, 0.50)
-    orange = material("WindsockOrange", (0.76, 0.30, 0.12), 0.88, 0.0, double_sided=True)
-    cream = material("WindsockCream", (0.75, 0.73, 0.67), 0.88, 0.0, double_sided=True)
+    steel = material("WindsockSteel", (0.22, 0.23, 0.22), 0.55, 0.50)
 
     # Concrete footing plinth (-0.60..+0.25 m)
     m.box(0.0, 0.0, -0.60, 0.68, 0.68, 0.85, mast, top_sx=0.52, top_sy=0.52)
     # Tapered painted steel mast
-    m.cylinder(0.0, 0.0, 0.22, 6.80, 0.085, 0.045, 8, mast)
-    # 3 steel guy wires from z = 4.6 m to ground stakes at r = 2.2 m
+    m.cylinder(0.0, 0.0, 0.22, 6.80, 0.085, 0.045, 10, mast)
+    # Guy-wire attachment collar at z = 4.60 m and top swivel bearing sleeve at z = 6.55 m
+    m.cylinder(0.0, 0.0, 4.52, 4.68, 0.080, 0.080, 10, steel)
+    m.cylinder(0.0, 0.0, 6.45, 6.66, 0.072, 0.072, 10, steel)
+    m.cylinder(0.0, 0.0, 6.76, 6.88, 0.060, 0.030, 8, steel)
+    # 3 steel guy wires from z = 4.60 m to ground anchor stakes at r = 2.2 m
     for k in range(3):
         ang = math.tau * k / 3.0 + 0.4
         gx, gy = 2.2 * math.cos(ang), 2.2 * math.sin(ang)
-        m.beam((0.0, 0.0, 4.60), (gx, gy, -0.10), 0.014, steel, sides=4)
-
-    # Swivel bracket & mouth hoop at z = 6.55 m extending toward +X
-    m.beam((0.0, 0.0, 6.55), (0.36, 0.0, 6.55), 0.025, steel, sides=6)
-    # 5-segment gently drooping tapered fabric cone (attached cleanly to hoop at x = 0.36)
-    segs = [
-        (0.36, 6.55, 0.40),
-        (0.88, 6.46, 0.35),
-        (1.40, 6.32, 0.29),
-        (1.92, 6.13, 0.23),
-        (2.44, 5.90, 0.18),
-        (2.92, 5.64, 0.14),
-    ]
-    sides = 10
-    for s in range(len(segs) - 1):
-        x0, z0, r0 = segs[s]
-        x1, z1, r1 = segs[s + 1]
-        ring0 = [(x0, r0 * math.cos(math.tau * i / sides), z0 + r0 * math.sin(math.tau * i / sides)) for i in range(sides)]
-        ring1 = [(x1, r1 * math.cos(math.tau * i / sides), z1 + r1 * math.sin(math.tau * i / sides)) for i in range(sides)]
-        smat = orange if s % 2 == 0 else cream
-        m.prism(ring0, ring1, smat, cap_bottom=False, cap_top=False, smooth_sides=True)
+        m.beam((0.0, 0.0, 4.60), (gx, gy, -0.10), 0.015, steel, sides=4)
+        m.box(gx, gy, -0.15, 0.12, 0.12, 0.34, steel)
 
 
 def build_dispersal_hut(m: MeshBuilder) -> None:
