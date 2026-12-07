@@ -12,3 +12,15 @@ osm = "way/25992657"
 height_m = 106.0 # Third Christiansborg Palace (Thorvald Jorgensen, 1907-28; 106 m central copper spire with three stacked crowns, 1937 copper roofs; intact mid-1944) plus surviving 1740s Rococo Ridebaneanlaegget wings and Marble Bridge gate pavilions.
 model = "christiansborg-palace"
 model_heading_deg = 44 # +X NE toward Christiansborg Slotsplads (long edge bears 44.41 deg).
+
+[[landmark]]
+id = "copenhagen-city-hall"
+name = "Copenhagen City Hall"
+kind = "belfry"
+source = "osm"
+osm = "relation/52142"
+height_m = 105.6 # Martin Nyrop (1892-1905) red-brick National Romantic town hall with 105.6 m NE clock tower, glass-roofed Raadhushallen and open Raadhushaven courtyard; intact mid-1944.
+shaft_m = 69.8 # Top of brick clock stage below flared green-copper spire.
+top = "spire"
+model = "copenhagen-city-hall"
+model_heading_deg = 119 # +X ESE rear wing (-X WNW facing Raadhuspladsen; long edge bears 118.61 deg).
