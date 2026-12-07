@@ -73,4 +73,3 @@ top = "lantern"
 replace_generic = false
 model = "chisinau-nativity-belfry"
 model_heading_deg = 20.5 # +X NNE; OSM envelope long edge.
-
