@@ -46,3 +46,17 @@ osm = "way/83111423"
 height_m = 167.5 # Antonelli's 1889 square-domed brick tower with the original pre-1953 masonry spire and 1906 12-pointed star.
 model = "mole-antonelliana"
 model_heading_deg = 200 # Long edge bears 200.09 deg (-Y entrance portico on Via Montebello).
+
+[[landmark]]
+id = "basilica-di-superga"
+name = "Basilica di Superga"
+kind = "cathedral"
+source = "osm"
+osm = "relation/13136043"
+height_m = 30.0 # Juvarra (1731) royal basilica and monastery on the 672 m Superga hill.
+west_towers_m = 60.0 # Twin Borrominesque bell towers flanking the rotunda.
+crossing_m = 75.0 # Ribbed double-shell dome and lantern.
+crossing_dome = true
+model = "basilica-di-superga"
+model_heading_deg = 64 # +X ENE into the rear monastery cloister (long edge bears 63.73 deg).
+ground_fit = "max_skirt" # 17.6 m hilltop slope (666..684 m MSL); avoids monastery burial while skirt + deep retaining walls prevent floating.

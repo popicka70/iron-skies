@@ -7,6 +7,7 @@ script = ExtResource("1")
 Polygons = Dictionary[String, PackedVector2Array]({
 "abbaye-aux-hommes": PackedVector2Array(-0.51, -3.00, 0.16, -3.00, 0.16, -0.50, 0.53, -0.50, 0.53, 0.54, -0.51, 0.54),
 "amiens-cathedral": PackedVector2Array(-0.50, -0.29, -0.18, -0.29, -0.18, -0.52, 0.14, -0.52, 0.49, -0.32, 0.49, 0.32, 0.14, 0.52, -0.18, 0.52, -0.18, 0.29, -0.50, 0.29),
+"basilica-di-superga": PackedVector2Array(-0.52, -0.15, -0.37, -0.15, -0.28, -0.52, 0.45, -0.52, 0.52, -0.24, 0.52, 0.24, 0.45, 0.52, -0.28, 0.52, -0.37, 0.15, -0.52, 0.15),
 "bayeux-cathedral": PackedVector2Array(-0.66, -0.53, 0.28, -0.53, 0.56, -0.27, 0.55, 0.20, 0.09, 0.29, 0.09, 0.54, -0.48, 0.54, -0.64, 0.23),
 "beauvais-cathedral": PackedVector2Array(-0.73, -0.18, -0.32, -0.18, -0.32, -0.51, 0.15, -0.51, 0.51, -0.31, 0.51, 0.31, 0.15, 0.51, -0.32, 0.51, -0.32, 0.18, -0.73, 0.18),
 "brno-petrov": PackedVector2Array(-0.62, -0.38, -0.53, -0.89, -0.12, -0.74, 0.39, -0.60, 0.60, -0.35, 0.53, 0.20, 0.24, 0.47, -0.16, 0.53, -0.55, 0.39),
@@ -74,6 +75,7 @@ Polygons = Dictionary[String, PackedVector2Array]({
 Silhouettes = Dictionary[String, Vector2]({
 "amiens-cathedral": Vector2(12, 3.2),
 "antwerp-cathedral": Vector2(12, 3.2),
+"basilica-di-superga": Vector2(66, 2.2),
 "bayeux-cathedral": Vector2(9, 2.2),
 "brno-petrov": Vector2(8.5, 2.45),
 "chambord": Vector2(19, 2.8),
