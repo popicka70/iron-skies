@@ -29,8 +29,8 @@ public sealed partial class StructureStreamer : Node3D
     private static float NearFadeEnd => LodReference ? 10500.0f : 6000.0f;
     private const float FarFadeStart = 14000.0f;
     private const float FarFadeEnd = 21000.0f;
-    private const float NetworkNearFadeStart = 4500.0f;
-    private const float NetworkNearFadeEnd = 5000.0f;
+    private const float NetworkNearFadeStart = 4000.0f;
+    private const float NetworkNearFadeEnd = 5500.0f;
     private const float NetworkFarFadeStart = 19000.0f;
     private static double CellLoadRadius => LodReference ? 10700.0 : 6200.0;
 
@@ -50,7 +50,7 @@ public sealed partial class StructureStreamer : Node3D
     private const float LandmarkNearFadeEnd = 3000.0f;
     private const float LandmarkFarFadeStart = 35000.0f;
     private const float LandmarkFarFadeEnd = 40000.0f;
-    private const float LandmarkNearRange = 3200.0f;
+    private const float LandmarkNearRange = 7500.0f;
     private const float LandmarkFarRange = 42000.0f;
     private const float SilhouetteMinHeightPixels = 4.5f;
     private const float SilhouetteMinFeaturePixels = 1.25f;
@@ -181,6 +181,10 @@ public sealed partial class StructureStreamer : Node3D
         [JsonPropertyName("model")]
         public LandmarkModel? Model { get; set; }
 
+        /// <summary>Authored-model ground fitting opt-in (spec 0010 Belarus round 3).</summary>
+        [JsonPropertyName("ground_fit")]
+        public string? GroundFit { get; set; }
+
         [JsonPropertyName("style")]
         public string Style { get; set; } = "";
 
@@ -280,6 +284,8 @@ public sealed partial class StructureStreamer : Node3D
         public string Id { get; init; } = "";
         public string Kind { get; init; } = "";
         public LandmarkModel? Model { get; init; }
+        /// <summary>"" (single-contact placement) or "max_skirt" (spec 0010 Belarus round 3).</summary>
+        public string GroundFit { get; init; } = "";
         public double BuildRadius => Model is null ? LandmarkBuildRadius : LandmarkFarRange;
         public string Style { get; init; } = "";
         public float Height { get; init; }
@@ -1289,6 +1295,7 @@ public sealed partial class StructureStreamer : Node3D
                 Id = entry.Id,
                 Kind = entry.Kind,
                 Model = entry.Model,
+                GroundFit = entry.GroundFit ?? "",
                 Style = entry.Style,
                 Height = entry.HeightMeters,
                 WestTowersMeters = entry.WestTowersMeters,
@@ -1458,7 +1465,7 @@ public sealed partial class StructureStreamer : Node3D
         landmark.Coarse = MakeLandmarkMesh(node, "Far", coarse, landmark.Palette.BakedMaterial,
             new Vector4(LandmarkNearFadeStart, LandmarkNearFadeEnd,
                 LandmarkFarFadeStart, LandmarkFarFadeEnd),
-            2400.0f, LandmarkFarRange, false);
+            0.0f, LandmarkFarRange, false);
         // Bascule decks are road surfaces: network shader, same as StructureNetwork.
         landmark.NearDeck = MakeLandmarkMesh(node, "NearDeck", nearDeck,
             _networkMaterial,
@@ -1468,7 +1475,7 @@ public sealed partial class StructureStreamer : Node3D
             _networkMaterial,
             new Vector4(LandmarkNearFadeStart, LandmarkNearFadeEnd,
                 LandmarkFarFadeStart, LandmarkFarFadeEnd),
-            2400.0f, LandmarkFarRange, false);
+            0.0f, LandmarkFarRange, false);
 
         landmark.GeometryInstances = (landmark.Near is null ? 0 : 1)
             + (landmark.Coarse is null ? 0 : 1)
@@ -1526,10 +1533,38 @@ public sealed partial class StructureStreamer : Node3D
         root.RotationDegrees = new Vector3(0, 90 - model.Heading, 0);
         root.Scale = new Vector3(model.Size[0], 1, model.Size[1]);
         // A rigid model should meet the terrain at its main entrance or foot,
-        // not at an unrelated terrain extremum elsewhere in the ring.
+        // not at an unrelated terrain extremum elsewhere in the ring. The
+        // `max_skirt` opt-in (spec 0010 Belarus round 3) instead seats the
+        // grade plane at the highest terrain under the footprint ring and
+        // hangs an earth skirt down to the terrain, so relief cannot bury a
+        // long fortress ring (Brest) or float one end over a pond shore
+        // (Nesvizh).
         Vector3 contact = root.Transform * (grade?.Position ?? Vector3.Zero);
         float groundY = (float)_map.HeightAt(contact.X, -contact.Z);
+        if (landmark.GroundFit == "max_skirt")
+        {
+            float maxGround = float.MinValue;
+            for (int i = 0; i < landmark.Ring.Length; i++)
+            {
+                Vector2 a = landmark.Ring[i];
+                Vector2 b = landmark.Ring[(i + 1) % landmark.Ring.Length];
+                int steps = Math.Max(1, Mathf.CeilToInt(a.DistanceTo(b) / 5.0f));
+                for (int k = 0; k < steps; k++)
+                {
+                    Vector2 point = a.Lerp(b, k / (float)steps);
+                    maxGround = Math.Max(maxGround, (float)_map.HeightAt(
+                        landmark.Centre.X + point.X, landmark.Centre.Y + point.Y));
+                }
+            }
+
+            if (maxGround > float.MinValue)
+                groundY = maxGround;
+        }
+
         root.Position += Vector3.Up * (groundY - contact.Y);
+        // The skirt is built in the model's pre-globe local space so it
+        // follows the floating-origin rebase with its parent.
+        Transform3D modelFrame = root.Transform;
 
         const float midBegin = 1000.0f;
         ConfigureModelLod(near, 0, midBegin);
@@ -1564,10 +1599,119 @@ public sealed partial class StructureStreamer : Node3D
                 landmark.Bytes += vertices * 32L + Math.Max(0, indices) * 4L;
             }
         }
+        if (landmark.GroundFit == "max_skirt")
+            BuildLandmarkSkirt(landmark, root, modelFrame, groundY);
         RecordLandmarkBuild(landmark);
         GD.Print($"Landmark {landmark.Id} (authored {model.Id}): {landmark.Triangles} resident tris, "
                  + $"base {groundY:0.0} m MSL");
         return true;
+    }
+
+    /// <summary>
+    /// Earth curtain for <c>ground_fit = "max_skirt"</c> landmarks (spec 0010
+    /// Belarus round 3). The grade plane is seated at the highest terrain under
+    /// the footprint ring; this hangs a vertical skirt from that plane down to
+    /// the terrain (minus a burying margin) around the whole ring, so no
+    /// stretch of relief opens a gap under the model. Vertices are expressed in
+    /// the model's pre-globe local space, so the skirt follows the
+    /// floating-origin rebase with its parent. No shadows; a few hundred
+    /// triangles at most.
+    /// </summary>
+    private void BuildLandmarkSkirt(Landmark landmark, Node3D root,
+        Transform3D frame, float gradeY)
+    {
+        const float buryMargin = 0.25f;
+        int count = landmark.Ring.Length;
+        if (count < 3)
+            return;
+
+        // Ring samples every ~5 m in the pre-globe world frame.
+        var top = new List<Vector3>(count * 4);
+        var bottom = new List<Vector3>(count * 4);
+        for (int i = 0; i < count; i++)
+        {
+            Vector2 a = landmark.Ring[i];
+            Vector2 b = landmark.Ring[(i + 1) % count];
+            int steps = Math.Max(1, Mathf.CeilToInt(a.DistanceTo(b) / 5.0f));
+            for (int k = 0; k < steps; k++)
+            {
+                Vector2 point = a.Lerp(b, k / (float)steps);
+                float east = landmark.Centre.X + point.X;
+                float north = landmark.Centre.Y + point.Y;
+                float ground = (float)_map.HeightAt(east, north) - buryMargin;
+                top.Add(frame.AffineInverse() * new Vector3(east, gradeY, -north));
+                bottom.Add(frame.AffineInverse() * new Vector3(east, ground, -north));
+            }
+        }
+
+        // Vertical curtain with outward horizontal normals (average of the
+        // adjacent edge normals, flipped away from the local centroid).
+        Vector2 centroid = Vector2.Zero;
+        foreach (Vector3 vertex in top)
+            centroid += new Vector2(vertex.X, vertex.Z);
+        centroid /= top.Count;
+        var edgeNormals = new Vector3[top.Count];
+        for (int i = 0; i < top.Count; i++)
+        {
+            Vector3 d = top[(i + 1) % top.Count] - top[i];
+            Vector3 n = new(d.Z, 0, -d.X);
+            Vector3 radial = new(top[i].X - centroid.X, 0, top[i].Z - centroid.Y);
+            if (n.LengthSquared() < 1e-8f)
+                n = radial;
+            if (n.Dot(radial) < 0)
+                n = -n;
+            edgeNormals[i] = n.LengthSquared() > 1e-8f ? n.Normalized() : new Vector3(1, 0, 0);
+        }
+        var vertexNormals = new Vector3[top.Count];
+        for (int i = 0; i < top.Count; i++)
+            vertexNormals[i] = (edgeNormals[(i + top.Count - 1) % top.Count]
+                + edgeNormals[i]).Normalized();
+
+        var vertices = new List<Vector3>(top.Count * 2);
+        var normals = new List<Vector3>(top.Count * 2);
+        var indices = new List<int>(top.Count * 6);
+        for (int i = 0; i < top.Count; i++)
+        {
+            int j = (i + 1) % top.Count;
+            int b0 = vertices.Count;
+            vertices.Add(top[i]);
+            normals.Add(vertexNormals[i]);
+            vertices.Add(top[j]);
+            normals.Add(vertexNormals[j]);
+            vertices.Add(bottom[j]);
+            normals.Add(vertexNormals[j]);
+            vertices.Add(bottom[i]);
+            normals.Add(vertexNormals[i]);
+            indices.AddRange(new[] { b0, b0 + 1, b0 + 2, b0, b0 + 2, b0 + 3 });
+        }
+
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray();
+        arrays[(int)Mesh.ArrayType.Normal] = normals.ToArray();
+        arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
+        var arrayMesh = new ArrayMesh();
+        arrayMesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        var instance = new MeshInstance3D
+        {
+            Name = "Skirt",
+            Mesh = arrayMesh,
+            // Dark earth; the game sun lifts it, so the albedo stays low like
+            // the sunk aprons it hides.
+            MaterialOverride = new StandardMaterial3D
+            {
+                AlbedoColor = new Color(0.10f, 0.08f, 0.055f),
+                Roughness = 1.0f,
+                CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+            },
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            VisibilityRangeEnd = LandmarkFarRange,
+            VisibilityRangeEndMargin = 200.0f,
+        };
+        root.AddChild(instance);
+        landmark.GeometryInstances++;
+        landmark.Triangles += top.Count * 2;
+        landmark.Bytes += vertices.Count * 36L + indices.Count * 4L;
     }
 
     private void UpdateSilhouettes()
@@ -2209,11 +2353,10 @@ public sealed partial class StructureStreamer : Node3D
         float bodyTop = (float)(maxGround - baseY + mesh.Eave);
         float topY = baseY + bodyTop;
         PaletteSet palette = PaletteOf(job.Decoded.Request);
-        Color colour = kind == Kind.Block
-            ? new Color(palette.Data.Blocks.Wall / 15.0f,
-                palette.Data.Blocks.Roof / 15.0f, 0.0f,
-                (mesh.Id & 255) / 255.0f)
-            : PaletteColour(palette, mesh.Archetype, mesh.Variant, mesh.Id);
+        // Merged L2 prisms carry their dominant member's archetype and variant (spec 0009
+        // / build_structures.py dominant_palette_key), so they use the same wall/roof
+        // palette lookup as instanced and extruded buildings rather than one flat block row.
+        Color colour = PaletteColour(palette, mesh.Archetype, mesh.Variant, mesh.Id);
         if (kind == Kind.Cell)
         {
             // Extruded footprints carry a flat top until hipped skeleton roofs
@@ -2298,7 +2441,9 @@ public sealed partial class StructureStreamer : Node3D
             ? new Vector4(-2.0f, -1.0f, NetworkFarFadeStart, FarFadeEnd)
             : new Vector4(-2.0f, -1.0f, NetworkNearFadeStart, NetworkNearFadeEnd);
         float size = (float)(block ? _blockSize : _cellSize);
-        float rangeEnd = (block ? FarFadeEnd : NearFadeEnd) + size * 0.75f;
+        // Extra 3D headroom so high-altitude flight (vertical distance compressed in the
+        // shader) never hits Godot's 3D visibility_range_end before the shader fade finishes.
+        float rangeEnd = (block ? FarFadeEnd : NearFadeEnd) + size * 0.75f + 4500.0f;
 
         for (int roof = 0; roof < StructureCell.RoofCount; roof++)
         {

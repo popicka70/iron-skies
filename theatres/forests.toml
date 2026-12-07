@@ -102,3 +102,13 @@ spruce = ["spruce", "fichte", "épicéa", "epicea", "picea"]
 pine = ["pine", "kiefer", "pin ", "pinus"]
 fir = ["fir", "tanne", "sapin", "abies"]
 birch = ["birch", "birke", "bouleau", "betula"]
+
+# Wooded swamps (`natural=wetland` + `wetland=swamp`, spec 0017).
+# European wooded swamps (EUNIS G1.4/G1.5, Natura 2000 91D0/91E0) are lower,
+# more open alder/birch/willow stands (mapped to birch + wet-site oak; beech
+# and silver fir are waterlogging-intolerant). Conifer swamp (pine/spruce) is
+# only selected when `leaf_type`/`wood` explicitly specifies needleleaved.
+[swamp]
+broadleaved = [["birch", 0.70], ["oak", 0.30]]
+mixed = [["birch", 0.50], ["oak", 0.15], ["pine", 0.25], ["spruce", 0.10]]
+needleleaved = [["pine", 0.65], ["spruce", 0.35]]

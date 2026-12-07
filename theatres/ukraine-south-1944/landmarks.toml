@@ -1,0 +1,49 @@
+# R30a ukraine-south-1944 (spec 0010, globe only). Geometry anchors are from
+# the pinned Ukraine extract (ukraine-261204.osm.pbf). See
+# docs/art/landmark-references.md for period state, dimensions and licences.
+
+[[landmark]]
+id = "odessa-opera"
+name = "Odessa Opera and Ballet Theatre"
+kind = "chateau"
+source = "osm"
+osm = "way/28850133"
+height_m = 17.5 # Main cornice of Fellner & Helmer's 1884-87 Viennese Baroque theatre; flytower reaches 37 m (ventilator 40.5 m).
+model = "odessa-opera"
+model_heading_deg = 161 # +X SSE out the main front portico (ring long edge bears 161.5 deg).
+
+[[landmark]]
+id = "potemkin-stairs"
+name = "Potemkin Stairs and Duc de Richelieu Monument"
+kind = "castle"
+source = "manual"
+# Derived from the 10 pinned OSM flight ways (way/715780224..way/715780242, 139.2 m,
+# grid bearing 26.41 deg) plus the Richelieu statue (way/837004076, 19.3 m up-axis).
+lat = 46.4885181
+lon = 30.7418989
+heading_deg = 26.41
+length_m = 166.0
+width_m = 21.8
+height_m = 24.6 # Published ~24-27 m bluff rise across 10 flights / 192 steps (1837-41, Boffo).
+model = "potemkin-stairs"
+model_heading_deg = 26.41 # +X downhill toward the port.
+
+[[landmark]]
+id = "vorontsov-palace"
+name = "Vorontsov Palace, Alupka"
+kind = "chateau"
+source = "osm"
+osm = "way/270068138" # Central Main Building (Glavnyy korpus); attached wings/terraces suppressed via precincts.tres.
+height_m = 14.0 # OSM height=14 m for Blore's 1828-48 diabase Main Building (minarets/onion-dome tower reach ~24 m).
+model = "vorontsov-palace"
+model_heading_deg = 33 # +X ENE toward Library wing (ring long edge bears 32.8 deg; -Y faces Black Sea).
+
+[[landmark]]
+id = "swallows-nest"
+name = "Swallow's Nest, Gaspra"
+kind = "castle"
+source = "osm"
+osm = "way/103635688"
+height_m = 12.0 # Sherwood's 1912 neo-Gothic folly (20 x 10 x 12 m) perched atop the sculpted 25 m Aurora Cliff crag (unrestored 1944 post-1927 earthquake state, no 1968-71 concrete plate).
+model = "swallows-nest"
+model_heading_deg = 42 # +X ENE seaward to the round tower tip (ring long edge bears 42.2 deg).

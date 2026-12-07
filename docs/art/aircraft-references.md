@@ -119,6 +119,69 @@ licences, as recorded in `reference-photos/spitfire-mk9/manifest.json`:
 | `IWM_Duxford_..._PV_202_-_geograph.org.uk_-_7102761.jpg` | Wikimedia Commons (geograph) | CC BY-SA 2.0 | Michael Garlick | taxi/gear/stance reference |
 | `A_ground_crewman_helps_a_pilot_..._CNA2829.jpg` | Wikimedia Commons (RAF official photograph) | Public domain | RAF official photographer (Flt Lt Woodbine) | period 1944 Mk IX (titled Mk VIII in the source title; airframe is a Mk IX-type) cockpit/fuselage reference |
 
+### Showcase rebuild (2026-12-06)
+
+Approved by owner decision (2026-12-06) as the showcase photoreal aircraft. Rebuilt from the
+CC0 1.0 Spitfire LF Mk IXc MH434 base mesh (`art/reference-models/spitfire-mk9-mh434-mgg8/`,
+`mgg8` / Sketchfab `c6ff47dfb3b245c69edf68850a95133d`) via `tools/blender/build_spitfire.py`
+and newly painted at 4K PBR via `tools/blender/build_spitfire_skin.py` (Protected, ADR-0015).
+
+- **Audit vs authoritative dimensions (`aircraft.json`):** span **11.2296 m** vs 11.23 m
+  (−0.004%), length **9.4656 m** vs 9.47 m (−0.046%), 3-point height **3.8945 m** vs 3.86 m
+  (+0.89%), prop diameter **3.28 m** vs 3.27 m (+0.31%), wing dihedral 5.77° vs 6.0°, root
+  thickness 13.5% → tip 9.9%.
+- **Silhouette vs CC0 Mk Vb drawing (`tools/blueprint_score.py`):** top IoU **0.938** (p95
+  46.5 cm, down from 109.0 cm), side IoU **0.909** (at 10.95° thrust datum; 0.924 at 10.0° —
+  delta is the Mk IX's forward Aero-Vee chin intake and shallower twin underwing radiators).
+- **Variant & markings choice:** LF Mk IXc C-wing (inboard 20 mm Hispano Mk II + teardrop
+  blister, outboard stub plug, 4×.303 ports), full-span elliptical tips (matching `aircraft.json`
+  11.23 m), Merlin 66 with 6 tubular ejector stubs/side, long Aero-Vee chin intake, symmetric
+  twin underwing radiators, framed sliding hood. **Rudder verification (2026-12-06 r2):**
+  Retained MH434's **standard rounded rudder** after verifying MK392's Form 78 Movement Card
+  (`http://www.airhistory.org.uk/spitfire/p070.html` / `https://www.allspitfirepilots.org/aircraft/MK392`):
+  MK392 (CBAF Contract B981687/39, LF Mk IX, Merlin 66) was completed in early February 1944,
+  delivered to 8 MU on **12 February 1944** and issued to 441 Sqn RCAF on **13 March 1944**,
+  with no MU return prior to 27 July 1944. Surviving wartime photographs of MK392 (IWM `CL 604`
+  and colour transparency `TR 2145`, Bazenville, 31 July 1944) show only the forward fuselage
+  and wing; no primary photograph establishes a pointed broad-chord rudder on MK392 in May 1944,
+  and its early-February 1944 CBAF production date precedes general factory rollout of the
+  pointed rudder on late-1944 Mk IXs (consistent with Spitfire historian consensus and standard
+  rounded-rudder fit). Painted as **MK392 `JE-J`** (W/C J.E. Johnson, 144 RCAF Wing, 83 Group,
+  2nd TAF) in **late May 1944 (pre-D-Day)** RAF Temperate Day Fighter Scheme (Ocean Grey / Dark
+  Green over Medium Sea Grey, Sky spinner and 18-in fuselage band, yellow outer leading edge,
+  Type C1 fuselage / Type B upper-wing / Type C underwing roundels, Type C fin flash, solid
+  squared RAF `JE-J` / `MK392` codes). **No invasion stripes:** SHAEF/AEAF Operation Overlord
+  identification stripes took effect overnight 5/6 June 1944.
+- **Additional scratch-only visual cross-checks (never committed/shipped):**
+  - RAF official photograph `CL604` & colour transparency `TR2145` (Wikimedia Commons, Public
+    Domain): W/C J.E. Johnson's MK392 `JE-J` in July 1944 — leading-edge/fastener wear, wheel-well
+    plumbing/ribs, cowling satin sheen, and RAF Day Fighter colours cross-check.
+  - RAF official photographs `CL1451` (412 Sqn RCAF, Oct 1944), `CL723` (2nd TAF Normandy 1944),
+    `CL186` (403 Sqn RCAF, Normandy, 19 June 1944), and `CL88` (Wikimedia Commons, Public Domain)
+    — operational 1944 2nd TAF weathering, Merlin 66 exhaust plumes, weathered markings, spinning
+    propeller blur, and undercarriage leg/brake-line/tyre cross-checks.
+  - Wikimedia Commons CC BY 4.0 walkaround photos of Spitfire LF Mk IXc MH434 (Duxford 2024)
+    and Spitfire Mk IX MJ755 — surface gloss, panel seam subtlety, exhaust staining and cowling
+    fastener cross-checks.
+- **Phase 2 cockpit:** `art/reference-models/spitfire-cockpit-alexios/` was inspected and
+  **excluded** due to War Thunder Dagor Engine node naming (`vehicle#cockpit`, `blister1`,
+  `uk_gauge_*`). Iron Skies' 100% original `build_spitfire_cockpit.py` was refitted directly
+  to MH434's exterior `Canopy` BVH (`glazing_fit` 0.11 mm, `frames_hug_glass` 5.25 mm,
+  `pilot_clearance_view` 244.19 mm, 0 defects) and upgraded with AP 1565J dial redlines,
+  padded leather crash pad, hooded floodlight lamps, sight dimmer/spare bulb boxes, compass
+  deviation card, canopy jettison ball, and dedicated `spitfire_cockpit_finish.gdshader`.
+- **Round-3 seated 1944 RAF fighter pilot (`build_spitfire_pilot.py`, Protected ADR-0015):**
+  100% original procedural Blender geometry exported as its own node (`spitfire-mk9_pilot.glb`
+  at LOD0: 6,340 tris / 324 KB, range 0–160 m; `spitfire-mk9_pilot_lod1.glb` at LOD1: 2,218
+  tris / 178 KB, range 140–520 m; dropped at LOD2 > 520 m; hidden in cockpit view). Seated in
+  the exterior cockpit tub with verified clearances (`canopy_clear=99.1 mm`,
+  `crown_gap=100.7 mm`, `headrest_gap=10.1 mm`, `hero_glazing_clear=71.9 mm`, `outside=0`).
+  Kit cross-checked against scratch-only open-licence photographs (never committed/shipped):
+  - RAF official photograph IWM `CNA 1979` (Wikimedia Commons `File:Squadron_Leader_L_C_Wade,_commanding_No._145_Squadron,_sitting_in_the_cockpit_of_his_Supermarine_Spitfire_HF_Mk_VIII_at_Triolo_landing_ground,_south_of_San_Severo_in_Italy,_12_November_1943._CNA1979.jpg`, Public Domain — Crown copyright expired): Type C helmet ear cups, Mk VIII goggles, Type G oxygen mask + corrugated hose, Mae West over battledress, seated Spitfire cockpit height.
+  - RAF official colour transparency IWM `TR 1539` (Wikimedia Commons `File:Supermarine_Spitfires_of_the_Royal_Air_Force_in_Italy,_January_1944_TR1539.jpg`, Public Domain — Crown copyright expired): 1941-pattern Mae West faded mustard-buff canvas hue, RAF blue-grey wool serge battledress, aviator scarf, leather gloves, Type G oxygen mask hose.
+  - RAF official photographs IWM `CL 784` (No. 602 Sqn Spitfire cockpit, Public Domain), `CL 552` (2nd TAF Spitfire cockpit seating/oxygen hose, Public Domain), and `CNA 2829` (No. 601 Sqn Mk IX, May 1944, Public Domain): seated head/shoulder relation to Spitfire canopy sill and headrest.
+  - Auckland War Memorial Museum `AM 2013.50.1-1` (Wikimedia Commons `File:Helmet,_flying_(AM_2013.50.1-1).jpg`, **CC BY 4.0**): colour & hardware cross-check for Type C brown leather helmet, pale chamois lining, RAF blue-grey painted brass Mk VIII goggles with chrome bezels, and olive-sage Type G rubber oxygen mask + Type 48 mic housing.
+
 What was measured or taken from these photos (and only this):
 
 - Spinner: long, gently convex taper to a near-pointed tip (PH-OUQ_04/05/08/13/14);

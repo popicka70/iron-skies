@@ -394,3 +394,8 @@ Telemetry carries `viewOuterKm`, `farPlaneKm`, `farVerts`, `farTris`,
 - 2026-12-05 — round 2 acceptance — review 24 matched altitude/camera pairs,
   four water-area spot checks and six river replays. Worst steady frame-time
   delta at 2,400 m: +2.44%; takeoff, mission and multiplayer gates pass.
+- 2026-12-07 — `e31b07b2` — low-sun atmospheric sky and fog coupling (`SkyAtmosphereModel`
+  + `sky_atmosphere.gdshader`): Kasten–Young optical air-mass curve drives warm golden/dawn
+  Rayleigh–Mie horizon, solar disc/corona, directional light colour/energy, depth-fog tint,
+  water/cloud reflections and IBL below 24° solar elevation while keeping midday (≥ 24°)
+  bit-identical (`ProceduralSkyMaterial`, 42° sky-band CIE76 ΔE mean 0.18, p95 0.73 ≤ 2.0).

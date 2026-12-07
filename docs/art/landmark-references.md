@@ -1001,3 +1001,398 @@ the real-scale v0 views at `<id>-model.jpg`.
 | Cité de Carcassonne | [From the S](../media/structures/carcassonne.jpg), ~450 m, 230 m MSL: the double walls, the towers with slate cones, the Château Comtal and the dense generic houses inside the enceinte. Flaws: the east wall is nearly edge-on and partly hidden by the hill, so its towers read as a row of pale silos; the 30 m DEM leaves the Cité on a flat plain rather than a promontory. |
 | Cathédrale Sainte-Cécile d'Albi | [From the W](../media/structures/albi.jpg), ~350 m, 330 m MSL: the dark brick fortress block, the round buttress turrets, the tall west tower, the Tarn and the brick bridge. The brick now reads warm brown-red. Flaws: the tower is a flat-topped block with a small lantern rather than the photograph's crown, the buttress caps read as pale pinnacles, and the cathedral is less dominant over the town than in the photograph. |
 | Oradour-sur-Glane church | [From the S](../media/structures/oradour.jpg), ~150 m, 320 m MSL: the small dark roofless shell and tower stump in open green field, with the new village only as distant roofs. Flaws: at this range the ruin reads as a small intact building; the broken wall heads and window voids are only a few pixels, and the ruined village is not modelled. The post-war new church is not this asset. |
+
+### Belarus: R30 (1944)
+
+Four authored landmarks of the Belarus batch (R30), on the same pipeline as
+the Czech, Hungary/Slovakia and Finland batches. Three are placed by
+`belarus-1944` (Mir, Nesvizh, Grodno); Brest Fortress moves to
+`poland-east-1944` in round 2 because its centre falls in the Polish
+ownership area (see its subsection). The batch has no single
+OSM object per landmark, so the placement rectangles are authored in the
+toml (`source = "manual"`): the pinned Belarus extract
+(`belarus-261204.osm.pbf`) supplies tower ways and building rings where
+they exist, and the builders author the 1944 fabric around them. 1944
+state per landmark is documented below with its evidence chain; all shape
+and colour checks use CC0, CC BY or public-domain photographs (per-file
+lists at the end of each subsection), none embedded.
+
+Round 3 (2026-12-06/07) fixed the review blockers: the salmon/pale linear
+albedos (Mir and Brest brick, the Nesvizh apron and roofs, the Brest apron
+and courtyard) are darkened to weathered earth/brick tones verified against
+in-game captures, and the two long footprints whose single-contact placement
+let terrain relief bury or float them (Nesvizh ~15 m, Brest ~5 m) opt into
+the new `ground_fit = "max_skirt"` key in `landmarks.toml`: the streamer
+seats the model grade plane at the highest terrain sample under the
+footprint ring and hangs an earth-coloured no-shadow skirt curtain from that
+plane down to the terrain around the ring (`StructureStreamer.cs`; absent
+key keeps the single-contact placement and the old bundle bytes). Mir keeps
+the single-contact placement (3 m relief, colour-only fix). The `belarus-1944`
+and `poland-east-1944` bundles were rebuilt for the emitted key; the
+Grodno Fara is unchanged.
+
+#### Mir Castle (partially roofless, 1944)
+
+Footprint source: no OSM object covers the whole castle. A 200 m tag scan
+of the pinned PBF found only fragmented `landuse=grass` park patches, the
+five tower ways (`way/229530949`–`229530952`, `229530955`) and
+`way/229530954`, which traces the *inner court wall lines*, not the palace
+building (verified against the tower ring positions — it joins their inner
+faces). The toml therefore carries a manual rectangle fitted to the model
+plan (53.451202, 26.472922; heading 100.86°; 83.213 × 75.818 m, the
+oriented bbox of the tower-centre pentagon with the NW→NE north wall at
+100.6° and SW→SE south wall at 101.1°). The five OSM tower ways give the
+centres and radii the model is built from (shapely circle fits about the
+way centroids: r 5.75–6.46 m).
+
+1944 state: the masonry stands complete but the castle was long neglected.
+Evidence chain: (a) the PD IS PAN photographs of 1901–39 (table below) show
+the towers as **stepped** masses — a square lower storey carrying blind
+arcade bands, an octagonal upper tier with blind arches and slit openings,
+crowned by a **low** polygonal cap (the tall 19th-century-style helmets were
+gone by the pre-war years while the low caps stood: `Mirski zamak
+(1919-39).jpg` left tower, `Mir, Miranka (1901-39).jpg` left tower); (b) the
+same photographs show the palace ranges as empty window grids with jagged
+wall tops — the north range roofless (`Mirski zamak (1919-39).jpg` centre) —
+while one range still carries a standing roof (`Mir, Miranka (1901-39).jpg`
+right wing), matching Michał Świętopełk-Mirski's 1922–38 restoration of the
+east palace wing (mirzamak.by); (c) after July 1944 the few returned
+residents occupied only the rooms fit for habitation, until the last family
+left in 1962; (d) the 1971 conservation covered the walls only and the 1978
+restoration decision implies the palace roofs had to be reconstructed from
+archival images — i.e. they were gone. Chosen state (round 2, after the
+orchestrator review of the round-1 white-rectangle model): brick curtain
+walls and five stepped towers with low caps; the palace wings **inside** the
+north and east curtain walls, three storeys with their tops above the 11.5 m
+wall walk, the north range fully roofless (narrow brick wall tops over a
+dark interior, not a flat lid) and the east range half-roofed per the
+Miranka view. Colour: dark brownish-red brick (the Uspenski-fix value
+(.36, .15, .11)) with white plaster window surrounds, the frieze under the
+wall walk and the tower transition bands — the brick-and-plaster reading of
+the PD photographs; window voids dark. Crenellation or machicolation: none
+of the consulted photographs shows crenellated or machicolated wall tops, so
+none is modelled.
+
+Measurements (`check_fit.py` against the manual rectangle): LOD0/1/2
+3,036 / 2,556 / 475 triangles, 325,964 bytes, no textures, plan IoU
+0.9052 (the low corner quadrants of the rectangle are filled by the
+ground-coloured rampart berm at grade, historically the 16th-century
+earthworks with corner bastions), mesh centroid delta (+0.294, −0.376) m.
+
+Round-3 colour fix: the walls rendered salmon-pink in game — the round-2
+linear albedo (.36,.15,.11) is ~sRGB .63/.42/.37 under the game sun. The
+brick is now (.12,.05,.035) (~sRGB .38/.24/.21 pre-light), a weathered
+brown-red, confirmed in the round-3 capture (`mir-castle.jpg`: 450 m south
+of the ring centroid, bearing 5°, camera 290 m MSL, calm weather).
+Geometry, footprint and fit unchanged.
+
+Shape/colour photographs consulted (all Public domain, IS PAN, Wikimedia
+Commons; per-file list below):
+
+| File | Licence |
+| --- | --- |
+| `Mirski zamak, Brama (1939).jpg` (IS PAN) | Public domain |
+| `Mirski zamak (1919-39).jpg` (IS PAN) | Public domain |
+| `Mir, Miranka (1901-39).jpg` (IS PAN) | Public domain |
+
+Consulted and excluded by licence: the majority of recent Mir photographs
+on Wikimedia Commons (multiple CC BY-SA 4.0 sets and a CC BY-SA 3.0 PL
+set) — consulted for orientation checks only, no shape or colour copied
+from them; the modern restoration photographs are also post-2010 roofs and
+would not represent the 1944 state.
+
+#### Nesvizh Castle (intact, 1944)
+
+Footprint source: the pinned extract stores the 16th-century rampart
+circuit as the *open* way `way/1093132949` (a 787 m line of 47 nodes, not
+an area) and the palace ensemble is not mapped as a building at all — a
+200 m tag scan found only untagged ring, inner-yard and embankment ways
+(`way/864300133/134/135/139/140/148`). The toml therefore carries a manual
+rectangle: the axis-aligned bbox of the circuit itself (266.080 × 257.500
+m), centred on the circuit bbox centre (53.222798, 26.691765; heading 90°,
+gate west / palace east). Round 1 buffered the circuit by the rampart width
+before taking the bbox, which double-counted the rampart and made the
+footprint read oversized; round 2 treats the circuit line as the rampart's
+outer edge. The model's grass rampart band traces the OSM circuit inside
+that rectangle.
+
+1944 state: intact and roofed. Evidence chain: (a) ru.wikipedia records a
+German military hospital inside the castle 1941–44, which a roofless shell
+cannot house; (b) the post-war "Несвиж" sanatorium was refitted in the
+1950s inside the standing roofs; (c) the famous castle fire was 25 Dec
+2002 (>700 m² of roofing during the 2004–12 restoration), i.e. post-period
+and not the source of any 1944 ruin; what the war took was the interiors
+(collections shipped to Germany), invisible at shell scale. Chosen state:
+the complete ensemble — west gate range with its octagonal helm-roofed
+tower tunnelled through the rampart, two-storey gallery wings with arcaded
+court faces, three-storey palace block with four octagonal corner turrets
+and the dome-crowned chapel tower — inside the rampart circuit. Colour:
+pale ochre walls, white-grey dressings, deep brick-red tile roofs (the CC
+BY photographs of 2026-07/10 show red-orange tiles; round 1's salmon read
+too bright, round 2 deepens the value), dark helms, and low grass ramparts
+at grade — the brick revetments of the photographs sit below the sampled
+grade so the terrain hides them (round 2, Krumlov earthwork rule). Round 2
+also raises the gate tower to a ~34 m apex (tall drum, dark helm, lantern)
+and lifts the corner turrets a storey; the island apron and the court
+paving are sunk below the sampled grade so they fill the plan but never
+read as a slab from the air.
+
+Measurements (`check_fit.py` against the manual rectangle): LOD0/1/2
+3,993 / 3,397 / 633 triangles, 427,004 bytes, no textures, plan IoU
+0.9911 (the model's sunk island apron fills the rectangle; the rampart
+berm's outer skirt falls just outside it), mesh centroid delta
+(+0.254, −0.254) m; base-to-apex −3.0 → 34.2 m (gate-tower lantern apex,
+round 2).
+
+Round-3 colour and placement fix: the island apron and rampart berm read as
+a bright pale slab floating over the terrain — the single-contact placement
+(grade at one `HeightAt` point) floated the rectangle over the low pond
+shore where the circuit spans ~15 m of relief, and the grass albedo
+(.36,.43,.24) read bright under the sun. The toml now opts into
+`ground_fit = "max_skirt"`: the grade plane is seated at the highest terrain
+sample under the footprint ring (195.3 m MSL here, vs 187.8 at the centre)
+and an earth-coloured no-shadow skirt curtain hangs from that plane down to
+the terrain around the ring, so relief can neither bury nor float the
+ensemble. The apron/berm use a dark grass-earth (.08,.085,.05), the court
+paving (.42,.40,.36) → (.14,.13,.11), and the roofs — which showed the same
+salmon lift as the Mir brick — (.33,.14,.10) → (.15,.06,.045). Round-3
+capture (`nesvizh-castle.jpg`: 650 m WSW, bearing 75°, 318 m MSL): the
+ensemble sits on a dark berm, no floating slab, no salmon roofs. Fit
+unchanged.
+
+Shape/colour photographs consulted (all CC BY 4.0, Wikimedia Commons;
+per-file list below):
+
+| File | Licence |
+| --- | --- |
+| `20260916 Niasviž Castle Complex 02/05/07/09/10.jpg` | CC BY 4.0 |
+| `042-305 Нясвіж, снято 29 студзеня 2005.jpg` (IS PAN) | CC BY 4.0 |
+
+Consulted and excluded by licence: the `2024.06.02 Niasvizh Castle Complex
+of Radzivill …` Commons set (CC BY-SA 4.0) — consulted for orientation
+checks only, no shape or colour copied from it.
+
+#### Brest Fortress — Kholm Gate and barracks ring (1944 ruin)
+
+Footprint source: the pinned extract maps the citadel fabric as individual
+ways, not one area: the Kholm Gate house (`way/363159726`,
+`building=gatehouse`, height 12, material brick), the ring-barracks sectors
+(`way/321923924/321923925/321924214`, two storeys, brick) and the ruined
+sectors (`way/540236004`, `112995907`, `102027451`, `102027480`,
+`barrier=wall` + `building=ruins`). The brief scopes the model to the gate
+plus the ring segment around it, so the toml rectangle is the min-area rect
+of the union of the gate ring, the east arm of the south sector, the ruined
+south sector and the south-east sector buffered by the 12 m barracks depth:
+475.831 × 110.668 m, heading 76.26°, centred (52.081709, 23.657377). The
+model traces those OSM polylines as roofless shells; the ground-coloured
+apron and the courtyard slab are the citadel-island ground (parade ground
+inside the segment, earth escarpment slopes outside), sunk below the
+sampled grade in round 2 so they fill the plan but never read as slabs from
+the air. Ownership: the centre falls inside the poland-east-1944 Geofabrik
+outline and outside the belarus-1944 one, so under the extracts rule
+`write_landmarks` emits the entry from `theatres/poland-east-1944/
+landmarks.toml` (verified with `region_entries`/`owns_point`; round 2 moved
+it out of the belarus toml, where it was silently skipped).
+
+1944 state: a ruin. Evidence chain: (a) the June 1941 siege burned and
+gutted the garrison quarters and damaged the Kholm Gate (the fortress was
+never rebuilt; the shells were preserved as the memorial they are today,
+which is what the site photographs below show); (b) the OSM ruin ways
+(`building=ruins`) are the same sectors, still roofless; (c) the CC0 2011
+barracks photograph shows the gutted two-storey brick wing with open window
+rows and a broken parapet, and the CC BY 3.0 2015 photograph the bare red
+brick ruin walls with grey stone plinths and jagged tops; (d) the PD 2023
+Belarusian stamp shows the Kholm Gate massing — red brick, arched passage
+with a pale surround, crenellated parapet and two round crenellated corner
+turrets — which the model keeps with the north-east turret and part of the
+parapet shot away, per the brief's 1944 damage state. Round 2 darkens the
+shell brick from the pale round-1 value to the Uspenski-fix dark
+brownish-red (.36, .15, .11) — the CC BY 3.0 2015 photograph's bare red
+brick — keeps the two-storey window voids and strengthens the gate-turret
+crenellations to 1.2 m merlons.
+
+Measurements (`check_fit.py` against the manual rectangle): LOD0/1/2
+1,962 / 738 / 658 triangles, 190,756 bytes, no textures, plan IoU 1.0 (the
+sunk citadel-ground apron fills the rectangle), mesh centroid delta
+(0.000, −0.001) m; base-to-apex −3.0 → 14.0 m (turret crenellation).
+
+Round-3 colour and placement fix: the brick showed the same salmon lift as
+Mir and is now (.12,.05,.035); the citadel-ground apron (.38,.43,.25) is a
+dark grass-earth (.08,.085,.05); the courtyard slab shared the pale plinth
+stone and read as a second slab once the apron darkened, so it gets its own
+earth material (.16,.15,.13). The 476 m ring spans ~5 m of relief and the
+single-contact placement at the rect centre buried the far barracks ring;
+the toml opts into `ground_fit = "max_skirt"`, seating the grade at the
+highest ring sample (139.0 m MSL, vs 136.3 at the centre) and hanging the
+earth skirt around the ring. Round-3 captures: `brest-fortress.jpg` (550 m
+SW, bearing 50°, 336 m MSL) and the whole-ring `brest-fortress-ring-nw.jpg`
+(300 m NW, bearing 135°, 248 m MSL) — no pale slab, no salmon, the ring
+stands above the terrain. Fit unchanged.
+
+Shape/colour photographs consulted (per-file list below):
+
+| File | Licence |
+| --- | --- |
+| `Barracks.jpg` (2011-04-24, gutted barracks wing) | CC0 |
+| `Brest Fortress, Brest, Belarus - ... - panoramio.jpg` (2015-05-28, ruin walls) | CC BY 3.0 |
+| `Belarus 2023 Stamp Brest Fortress Kholm Gate BY 1514.jpg` | Public domain |
+
+Excluded by licence (licence checked in Commons metadata, not downloaded or
+used): the Commons Kholm Gate / citadel ruin sets `BF Kholm in/out`
+(CC BY-SA 3.0), `Brest Fortress Chełm Gate 2023-02-18 …` and
+`Brest Brest Fortress Kholm Gate … 2150` (CC BY-SA 3.0/4.0), the
+`2026.08.08 …` memorial series (CC BY-SA 4.0), `BrestFortress5.JPG` and
+`Br fom.jpg` (CC BY-SA 3.0).
+
+#### Grodno Fara Vitauta — Church of the Blessed Virgin Mary (1944 standing)
+
+Footprint source: none — the church was blown up on the night of 28-29
+November 1961 (ru.wikipedia «Фара Витовта»; en.wikipedia «St. Mary's
+Church, Grodno») and the pinned Belarus extract carries no trace of it, so
+the toml entry is manual per structures-playbook §4.9 rule 4. Position: the
+Wikipedia coordinates 53°40′43″N 23°49′43″E (53.678610, 23.828610). The
+surrounding block confirms the spot: the scan of the pinned extract around
+that point finds the Textile Workers' Palace (`way/29125028`) to the
+south-west and the Trades Unions House (`way/29125004`) to the north-east,
+the two buildings harodnia.com's postwar-Grodno article says the church
+stood between; heading 21° follows that block axis, tower at the
+south-west market-square end. Plan and heights are cited (round 2): the
+1803 plan reproduced on harodnia.com and the radzima.org/Patlis description
+give the length as 58.6-59.6 m and Asnareuski c. 1800 ~58 × 24 m, so the
+rectangle is 58.6 × 23 m; Asnareuski also records the tower above 40 m
+(before its later dome) in the early 19th century, and the 1937 photograph's
+tower-to-ridge proportions match a 40 m apex against the 20 m nave ridge —
+round 1's reasoned 36 × 18 m / 34 m estimate was too small and is replaced.
+The massing: a 9 m square west tower with a tall octagonal spire, the
+~42 m hall range with steep gable and crossing gable, a five-facet east
+apse.
+
+1944 state: standing and roofed. The 1923-35 Neo-Gothic rebuild (1923 by
+W. Genabergh; the Gothic-revival project of the later phase by Oskar
+Sosnowski — en.wikipedia, be.wikipedia, hrodna.life; the form after the
+1892 fire) was the last change before the war, and the church stood until
+1961, so the 1937 photograph shows the
+1944 state: whitewashed walls, steep multi-gabled slate roofs, lancet
+windows between pilaster buttresses, polygonal apse, single tall west
+tower with a pointed spire and finial cross. The 1891 postcard shows the
+earlier Baroque form (domed tower, curved façade) and is used only to
+confirm what the rebuild changed; the 1795 engraving is a ruin view
+(ivied bell-tower, "Vüe de l'Eglise Cté de Grodno") and is context only.
+The batch brief described the church as "Baroque form with twin front
+towers"; no open-licence source consulted shows twin front towers (the
+1891 postcard has a single domed tower, the 1937 photograph a single
+spired one), so the photographs govern the 1944 state and the discrepancy
+is flagged in the round-2 report. Round 2 also corrects the scale (58.6 ×
+23 m, apex 40 m, above) and sinks the paved-square apron below the sampled
+grade so the plot fills the plan but never reads as a slab.
+
+Measurements (`check_fit.py` against the manual rectangle): LOD0/1/2
+635 / 275 / 115 triangles, 65,292 bytes, no textures, plan IoU 0.9662 (the
+sunk paved-square apron fills the rectangle; the church plan itself stops
+short of the rectangle's east edge), mesh centroid delta
+(−0.011, −0.028) m; base-to-apex −3.0 → 40.0 m (finial cross).
+
+Shape/colour photographs consulted (per-file list below):
+
+| File | Licence |
+| --- | --- |
+| `Horadnia, Stary Rynak, Fara Vitaŭta … (H. Poddębski, 1937).jpg` | Public domain |
+| `Horadnia, Stary Rynak, Fara Vitaŭta … (1891).jpg` | Public domain |
+| `Horadnia, Fara Vitaŭta … (H. Tyškevič, 1795).jpg` | Public domain |
+
+Excluded by licence (licence checked in Commons metadata, not downloaded or
+used): the Commons file `Fara vitauta.jpg` (CC BY-SA 4.0).
+
+### Eastern batch (Odessa, Crimea, Smolensk, Kursk)
+
+Six authored mid-1944 landmarks across R30a `ukraine-south-1944` (Odessa Opera
+and Ballet Theatre, Potemkin Stairs & Duc de Richelieu Monument, Vorontsov
+Palace Alupka, Swallow's Nest Gaspra) and R32 `russia-west-1944` (Smolensk
+Kremlin Wall and Towers, Znamensky Cathedral Kursk) — both regions are **globe
+only** (`--globe`) with geodetic GLO-90 elevations. Each builder lives at
+`tools/blender/landmarks/build_<id>.py` and emits three colour-only PBR LODs
+(zero embedded textures, ≤ 35k LOD0 tris, ≤ 2.5 MB) with a `Grade` contact
+marker and a matching precinct polygon and far-distance silhouette in
+`game/assets/landmarks/precincts.tres`.
+
+All reference photographs consulted for shape, colour and 1944 state are strictly
+CC0, CC BY or public domain (per-file list below; none embedded). Consulted in
+Wikimedia Commons search results and **excluded by licence** (not used):
+CC BY-SA 2.0/3.0/4.0 files across all six sites, including `Building of the
+Odessa Opera Theatre*.jpg`, `Odesa Opera winter.jpg`, `Potemkin Stairs,
+Odessa.jpg`, `Odessa Treppe.JPG`, `Alupka - palace and Ai-Petri.jpg`, `Alupka
+Palace 02/04.JPG`, `Crimea. Swallow's Nest P9120677 2600.jpg`, `Jaskółcze
+Gniazdo widziane ze statku 02/08.JPG`, `Russia 3760 - Kremlin Walls.jpg`,
+`Smolensk Kremlin (8511894355).jpg`, `Знаменский Собор Курск.jpg`, and
+`Знаменский собор в Курске.jpg`.
+
+| Site | Plan, period, dimensions and 1944-state evidence |
+| --- | --- |
+| Odessa Opera and Ballet Theatre (`ukraine-south-1944`) | Pinned OSM ring `way/28850133` (5,518.8 m², oriented envelope 95.053 × 91.063 m, long edge bearing 161.48°; `start_date=1887`) plus mapped 3D parts (`way/423035491` flytower 37 m, `423035492` ventilator 40.5 m, `423035493` auditorium dome 25 m, `423035494` lantern 31 m, `1249731443` portico 24 m, `541735443` NE annex 5 m). Designed by Ferdinand Fellner & Hermann Helmer (1884–87) in Viennese Baroque with a curved horseshoe auditorium, arched loggia, pedimental chariot/muse sculpture groups and zinc roofs. **1944 state:** standing intact (Odessa was liberated 10 April 1944; Soviet partisans prevented the planned demolition). |
+| Potemkin Stairs & Duc de Richelieu Monument (`ukraine-south-1944`) | `source = "manual"` box (`lat=46.4885181, lon=30.7418989, heading_deg=26.41, length_m=166.0, width_m=21.8, height_m=24.6`) derived directly from the 10 pinned OSM flight ways (`way/715780224..way/715780242`, 139.23 m, bearing 26.41°) and Richelieu statue (`way/837004076`, 19.32 m up-axis). Built 1837–41 by Francesco Boffo (192 steps, 10 flights/landings, forced perspective tapering from 21.7 m at the port base to 12.5 m at Primorsky Boulevard, granite-faced in 1933). **1944 state:** intact, conforming directly to the GLO-90 bluff slope (37.8 m at Richelieu → 34.6 m top step → 25.0 m midpoint → 10.5 m bottom step) with stepped cheek parapets, vaulted substructure arches, lamp posts and the bronze Duc de Richelieu statue on its pink granite pedestal. |
+| Vorontsov Palace, Alupka (`ukraine-south-1944`) | Anchored on central Main Building `way/270068138` (894.3 m², `height=14`, 35.369 × 29.378 m, bearing 32.76°; -Y faces the Black Sea). Following the Bruges/Matthias ensemble pattern, the model also places Edward Blore's connected 1828–48 dark greenish-grey diabase wings in their exact OSM positions (Winter Garden `way/270064791`, Dining Hall `270126849`, Clock Tower & arcade `270117661..665`/`270120099`, Wardrobe/Library `270068140`/`103623194`/`270126856`) plus the terraced south gardens and Lion Terrace with six white Carrara marble lions, stepping down the GLO-90 coastal slope (+4.7 m Clock Tower down to -9.5 m lower terrace); adjacent generic OSM footprints and courtyard trees are excluded via `precincts.tres`. **1944 state:** standing intact (housed Churchill's delegation at Yalta in Feb 1945). |
+| Swallow's Nest, Gaspra (`ukraine-south-1944`) | Pinned OSM ring `way/103635688` (137.0 m², `height=12`, oriented envelope 22.461 × 8.017 m, bearing 42.20°; +X ENE seaward). Leonid Sherwood's 1911–12 neo-Gothic folly (20 × 10 × 12 m) perched on Aurora Cliff (Cape Ai-Todor). Because GLO-90 averages the narrow 40 m spire with the sea down to 6.89 m MSL, the model includes a sculpted dark weathered limestone Aurora Cliff crag (base -10 m, cliff top +16 m → ~23 m MSL, castle apex +31 m). **1944 state:** the September 1927 Crimean earthquake cracked Aurora Cliff diagonally and sheared off the outer seaward observation terrace; the castle stood closed and unrestored until 1968–71. Therefore the **1968–71 cantilevered reinforced-concrete slab** and restored outer balcony balustrade are **omitted**, replaced by a raw undercut cliff face with an indented dark diagonal rock cleft directly beneath the overhanging round tower. |
+| Smolensk Kremlin Wall and Towers (`russia-west-1944`) | Anchored on Gromovaya (Thunder) Tower `way/98345083` (14.954 × 14.931 m, bearing 36.23°, H0 = 251.42 m MSL) so `LandmarkObstacles` does not place a 1.7 km box across downtown Smolensk, while modelling all **31 verified surviving OSM wall stretches** (`historic=citywalls` matching `Прясла стены`, 2,705 m total) and **18 standing towers** (all 17 surviving Fyodor Kon 1595–1602 towers — Gromovaya/Thunder, Oryol/Eagle, Veselukha, Kopytenskaya, Bubleyka, Donets, Makhovaya, Nikolskaya, Zimbulka, Dolgochevskaya, Voronina, Zaaltarnaya, Avraamievskie, Pozdnyakova, Krasnaya, Volkova, Pyatnitskaya — plus the standing 18th-c. Dneprovskie Gate) at their exact local GLO-90 ridge elevations (177–256 m MSL). A thin non-self-intersecting ribbon precinct in `precincts.tres` suppresses all 44 overlapping OSM `building=yes` wall/tower polygons while touching 0 city houses. **1944 state:** Smolensk was liberated 25 September 1943 with ~93 % of buildings destroyed while Kon's 13–19 m brick walls stood; per pre-1917 PD postcards and 1943–45 restoration records, curtain walls are modelled open/roofless (no post-war timber wall roofs), Gromovaya/Oryol/Veselukha and ten other towers as hollow roofless brick shells, Kopytenskaya/Donets/Nikolskaya/Avraamievskie with low pre-war iron hipped caps (not post-war tall tents), and Dneprovskie Gate standing with its Baroque ochre/green dome. |
+| Znamensky Cathedral, Kursk (`russia-west-1944`) | Pinned OSM ring `way/240478077` (2,954.0 m², oriented envelope 86.687 × 45.190 m, bearing 50.81°; +X ENE to the semicircular apse, +Y NNW to Red Square) cross-checked against its OSM 3D `building:part` survey (`way/240478078..240854097`). Built 1816–26 in Russian Classicism (77 × 32 m core, 20 m central dome, ~42 m with lantern) with 6-column Tuscan N/S porticoes and colonnaded refectory wing. **1944 state:** closed in 1932 and converted to Cinema "Oktyabr" in 1935–37, when **both western needle-spired bell towers and all four small corner cupolas were demolished**; during the February 1943 German retreat from Kursk the building was burned and explosions stripped the outer sheet-metal dome cladding and timber framework, leaving the **massive bare ribbed brick inner dome core** (38.8 m to stripped oculus collar, no cross or post-war parabolic re-cladding), scorched 12-window cylindrical drum, gaping burned window voids, and weathered ochre-buff Classicist stucco standing unrestored through 1944. |
+
+Measured assets (official `tools/blender/landmarks/check_fit.py` output on built `landmarks.json`):
+
+| Model | LOD0 / LOD1 / LOD2 tris | GLB bytes | Textures | `plan_iou` | Centroid Δ (m) | Base–apex (m) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `odessa-opera` | 32,662 / 13,426 / 2,838 | 2,483,704 | 0 | 0.9580 | (−0.221, +0.042) | −5.0 to +40.8 |
+| `potemkin-stairs` | 3,104 / 2,260 / 1,868 | 381,800 | 0 | 0.8688 | (+2.282, +4.594) | −22.2 to +21.7 |
+| `vorontsov-palace` | 16,723 / 6,021 / 2,449 | 1,353,188 | 0 | 0.2148\* | (+10.235, +3.980) | −15.1 to +27.7 |
+| `swallows-nest` | 4,181 / 1,959 / 1,010 | 402,964 | 0 | 0.8550 | (+0.394, +0.288) | −10.0 to +31.0 |
+| `smolensk-kremlin` | 26,868 / 11,608 / 4,116 | 2,292,780 | 0 | 0.0084\* | (+412.6, +884.8) | −82.7 to +23.2 |
+| `znamensky-cathedral` | 8,395 / 6,131 / 1,441 | 789,660 | 0 | 0.9260 | (+1.108, +0.089) | −3.2 to +38.8 |
+
+\* `vorontsov-palace` (0.2148) and `smolensk-kremlin` (0.0084) intentionally anchor
+on a single primary OSM ring (`way/270068138` Main Building; `way/98345083`
+Gromovaya/Thunder Tower) while modelling connected wings/terraces or the
+verified surviving fortress circuit, suppressing adjacent overlapping OSM
+footprints via `precincts.tres` without placing a giant collision hull over
+surrounding streets. `znamensky-cathedral` achieves 0.9260 while intentionally
+omitting the post-1992 rebuilt NW bell tower protrusion in `way/240478077`.
+
+Per-file list of consulted reference photographs (Wikimedia Commons; strictly
+CC0, CC BY or Public Domain; none embedded):
+
+| File | Site | Licence |
+| --- | --- | --- |
+| `Front view of Odessa opera theater.jpg` | Odessa Opera | PD |
+| `Odessa Opera Theatre 2016 G1.jpg`, `G2.jpg` | Odessa Opera | PD |
+| `Odesa National opera Theatre.jpg` | Odessa Opera | PD |
+| `Odesa Opera 2006.JPG` | Odessa Opera | PD |
+| `Odessa, Ukraine 04.jpg`, `Odessa 90s 18.jpg`, `Odessa opera area.jpg` | Odessa Opera | CC BY 2.0 |
+| `Sculpture of the Odessa Opera House.jpg` | Odessa Opera | CC BY 4.0 |
+| `Odessa-L'escalier Richelieu LCCN91705299.jpg` (c. 1890) | Potemkin Stairs | PD |
+| `Flickr - …trialsanderrors - Richelieu Stairs, Odessa, Ukraine, Russian Empire, ca. 1895.jpg` | Potemkin Stairs | CC BY 2.0 |
+| `Odessa 90s 17.jpg`, `Odessa Potemkin Stairs.jpg` | Potemkin Stairs | CC BY 2.0 |
+| `Alupka-Vorontsov Palace-02/04/06/08/10/12/14/16-2017-gje.jpg` | Vorontsov Palace | CC BY 4.0 |
+| `Swallow's Nest, Gaspra, Crimea.jpg` | Swallow's Nest | CC BY 4.0 |
+| `Swallow's Nest (2754550856).jpg` | Swallow's Nest | CC BY 2.0 |
+| `Swallow's Nest in Crimea (1)/(10)/(11)/(12)/(13).jpg` | Swallow's Nest | CC BY 4.0 |
+| `"Ласточкино гнездо" 2009 - panoramio.jpg` | Swallow's Nest | CC BY 3.0 |
+| `Greeting from Smolensk by Dresden Stationery Store - Fortress Wall / Kopytenskaya Tower / Smolensk fortress.jpg` | Smolensk Kremlin | PD |
+| `Greeting from Smolensk by Dresden Store & Granberg - Fortress wall.jpg` | Smolensk Kremlin | PD |
+| `Smolensk Kremlin (2013-11-08) 01/03/04/05/08/09.JPG` | Smolensk Kremlin | CC0 |
+| `Знаменский собор (Курск). Дореволюционная открытка.jpg` (1898) | Znamensky Cathedral | PD |
+| `Конверт Кинотеатр Октябрь (Курск).jpg` (pre-1991 Soviet envelope) | Znamensky Cathedral | PD |
+| `Знаменский собор в Курске ночью.jpg` | Znamensky Cathedral | PD |
+| `ZnamSobor 001.jpg` | Znamensky Cathedral | CC BY 3.0 |
+
+#### In-engine review (Eastern batch)
+
+Six 1280×720 JPEG captures (`quality 83`, `--globe --theatre europe-1944
+--weather calm --air-start --autopilot --no-hud --bandits 0`, fixed camera aimed
+via `--screenshot-target`, GPU lock per run) alongside real-scale v0 model
+renders (`<id>-model.jpg`):
+
+| Site | In-game review (~160–270 m) |
+| --- | --- |
+| Odessa Opera | [From the SSW at 270 m](../media/structures/odessa-opera.jpg) ([model](../media/structures/odessa-opera-model.jpg)): the curved Viennese Baroque front, grey zinc auditorium dome + lantern, and tall flytower anchor the block cleanly against the surrounding terracotta-roofed Odessa grid and Black Sea harbour; zero floating, burial or overlapping generic buildings. Honest flaw: under noon sun the warm cream limestone reads quite bright white (similar to the neighbouring generic Odessa facades), muting the finer sculptural relief at 270 m. |
+| Potemkin Stairs | [From the ENE at 270 m](../media/structures/potemkin-stairs.jpg) ([model](../media/structures/potemkin-stairs-model.jpg)): all 10 high-contrast granite landings, ribbed dark-riser flights, stepped cheek parapets, forced-perspective taper, and the Duc de Richelieu monument at Primorsky Boulevard read immediately from the air and hug the GLO-90 coastal bluff cleanly between the town and port rail sidings. Honest flaw: the granite landings read slightly pale against the bare coastal slope, and the surrounding Primorsky Boulevard park lacks authored trees in this bare globe tile. |
+| Vorontsov Palace | [From the SSE over the Black Sea at 220 m](../media/structures/vorontsov-palace.jpg) ([model](../media/structures/vorontsov-palace-model.jpg)): Blore's dark greenish-grey diabase Main Building, recessed Moorish horseshoe portal, terraced south gardens with six white marble lions, Winter Garden/Dining Hall and Library wing sit solidly on the steep slope beneath Ai-Petri with zero burial or floating; closing the SW notch in `precincts.tres` removed two intruding forest trees caught in the first capture. Honest flaw: the separate curved Shuvalov wing to the west remains a pale generic OSM building next to our dark diabase stonework. |
+| Swallow's Nest | [From the ESE over the Black Sea at 160 m](../media/structures/swallows-nest.jpg) ([model](../media/structures/swallows-nest-model.jpg)): the white neo-Gothic castle with dark lancet voids, bartizan turrets, crenellations and overhanging seaward round tower sits atop the darkened 16 m limestone Aurora Cliff crag with the 1927 diagonal rock cleft visible beneath the tower and no post-war concrete plate or outer terrace. Honest flaw: because the 90 m globe coastline smooths Cape Ai-Todor into a gentle grey shore slope, the cliff base meets a flat shoreline rather than a sheer sea cliff, and a small generic OSM shore house sits just landward of the rock. |
+| Smolensk Kremlin | [From the SE at 220 m](../media/structures/smolensk-kremlin.jpg) ([model](../media/structures/smolensk-kremlin-model.jpg)): after deepening the brick albedo against in-game noon light, Gromovaya (Thunder) Tower and the flanking crenellated walls read as rich 16th-century weathered red-brown brick over toned limestone plinths, stretching west past Bubleyka and Kopytenskaya over the ravine with Uspensky Cathedral across the valley; the ribbon precinct suppresses all 44 overlapping OSM wall/tower footprints with zero colliding houses. Honest flaw: because the 2.7 km multi-stretch mesh places its AABB centre ~640 m NE of Thunder Tower, spawning cold right inside Godot's 950–1,050 m `VisibilityRange` hysteresis band around that AABB centre can leave LOD0/LOD1 inactive until the camera moves out of the 50 m margin (normal flyovers cross cleanly). |
+| Znamensky Cathedral | [From the WNW over Red Square at 260 m](../media/structures/znamensky-cathedral.jpg) ([model](../media/structures/znamensky-cathedral-model.jpg)): the huge ribbed bare-brick hemispherical dome (Feb 1943 fire state), scorched 12-window cylindrical drum, 6-column Tuscan porticoes, colonnaded west refectory wing (without the 1935-demolished bell towers or corner cupolas) and semicircular east apse sit cleanly on Red Square with zero floating, burial or colliding fabric; the bare brick dome reads warm weathered brick with no pink cast. Honest flaw: the weathered ochre-buff stucco reads slightly cool pale-grey in direct noon sun compared with the warmer EEVEE render. |

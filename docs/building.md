@@ -205,8 +205,9 @@ python3 tools/check_telemetry.py /tmp/telemetry.log
 
 ## Notes
 
-- Windows export from Linux works with the standard templates; resource editing is
-  disabled so no Wine/rcedit is required.
+- Windows export from Linux works with the standard templates; Godot 4.7 writes PE
+  resources (including `game/assets/ui/icon/iron-skies.ico`) natively without Wine or
+  `rcedit`.
 - The Linux package was verified locally: it starts headless, loads terrain/aircraft/OSM,
   and renders at ~159 FPS. The Windows package builds but has not been runtime-tested on
   Windows from this Linux environment.

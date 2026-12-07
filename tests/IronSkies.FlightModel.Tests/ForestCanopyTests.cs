@@ -152,13 +152,13 @@ public sealed class ForestCanopyTests
         const int tileX = 114;
         const int tileY = 112; // Karelian Isthmus
 
-        // Band 0: <= 2.5 km low level keeps 100 %.
+        // Band 0: <= 2.7 km low level keeps 37.5 % (~1,465/km², matching near at 2 km).
         int keptNear = 0;
-        // Band 1: 2.5-3.0 km keeps 25 % (within +-2 % relative).
+        // Band 1: 2.7-3.8 km keeps 25 % (within +-2 % relative).
         int keptMid = 0;
-        // Band 2: > 3.0 km keeps 12.5 % (within +-2 % relative).
+        // Band 2: > 3.8 km keeps 12.5 % (within +-2 % relative).
         int keptFar = 0;
-        // High AGL (> 1.5 km): keeps 12.5 % even at <= 2.5 km.
+        // High AGL (> 1.5 km): keeps 12.5 % even at <= 2.7 km.
         int keptHighAgl = 0;
 
         int[] diagSumBuckets = new int[8];
@@ -170,16 +170,21 @@ public sealed class ForestCanopyTests
             for (int cx = 0; cx < side; cx++)
             {
                 bool skipNear = ForestMidThinning.ShouldSkip(tileX, tileY, cx, cy, 2200.0, 500.0);
-                bool skipMid = ForestMidThinning.ShouldSkip(tileX, tileY, cx, cy, 2800.0, 500.0);
+                bool skipMid = ForestMidThinning.ShouldSkip(tileX, tileY, cx, cy, 3200.0, 500.0);
                 bool skipFar = ForestMidThinning.ShouldSkip(tileX, tileY, cx, cy, 4500.0, 500.0);
                 bool skipHigh = ForestMidThinning.ShouldSkip(tileX, tileY, cx, cy, 2200.0, 1600.0);
 
                 // Determinism check on every cell.
                 Assert.Equal(skipFar, ForestMidThinning.ShouldSkip(tileX, tileY, cx, cy, 4500.0, 500.0));
-                // Monotonic nesting: anything kept in far (1/8) is also kept in mid (1/4).
+                // Monotonic nesting: far (1/8) subset of mid (2/8) subset of near (3/8).
                 if (!skipFar)
                 {
                     Assert.False(skipMid);
+                }
+
+                if (!skipMid)
+                {
+                    Assert.False(skipNear);
                 }
 
                 if (!skipNear) keptNear++;
@@ -195,10 +200,11 @@ public sealed class ForestCanopyTests
             }
         }
 
-        Assert.Equal(total, keptNear);
+        double nearDensity = (double)keptNear / total;
         double midDensity = (double)keptMid / total;
         double farDensity = (double)keptFar / total;
         double highDensity = (double)keptHighAgl / total;
+        Assert.InRange(nearDensity, 0.375 * 0.98, 0.375 * 1.02);
         Assert.InRange(midDensity, 0.25 * 0.98, 0.25 * 1.02);
         Assert.InRange(farDensity, 0.125 * 0.98, 0.125 * 1.02);
         Assert.InRange(highDensity, 0.125 * 0.98, 0.125 * 1.02);
@@ -248,5 +254,50 @@ public sealed class ForestCanopyTests
             Assert.InRange(rAnti, -0.03, 0.03);
             Assert.InRange(rMain, -0.03, 0.03);
         }
+    }
+
+    [Fact]
+    public void SwampExtensionAbsentStaysOffAndPresentDecodesFlagsAndCells()
+    {
+        // Legacy tile buffer with no trailing SWP1 bytes: absent = off.
+        byte[] legacy = new byte[] { 1, 2, 3, 4 };
+        Assert.False(ForestSwampRules.TryReadSwampExtension(
+            legacy, offset: 4, polygonCount: 3, expectedCellBytes: 2,
+            out bool[] legacyFlags, out byte[] legacyCells));
+        Assert.Empty(legacyFlags);
+        Assert.Empty(legacyCells);
+
+        // Buffer with valid trailing SWP1 block: 3 polygons (false, true, true) and 2 cell bytes.
+        using var ms = new System.IO.MemoryStream();
+        ms.Write(new byte[] { 0xAA, 0xBB }); // prefix simulating end of LeafCells
+        int extOffset = (int)ms.Length;
+        ms.Write("SWP1"u8);
+        ms.Write(BitConverter.GetBytes(1));          // polyFlagsLen = 1
+        ms.WriteByte(0b0110_0000);                   // poly 0=false, 1=true, 2=true
+        ms.Write(BitConverter.GetBytes(2));          // cellLen = 2
+        ms.Write(new byte[] { 0b1000_0001, 0b0010_0000 });
+        byte[] buf = ms.ToArray();
+
+        Assert.True(ForestSwampRules.TryReadSwampExtension(
+            buf, extOffset, polygonCount: 3, expectedCellBytes: 2,
+            out bool[] flags, out byte[] cells));
+        Assert.Equal(new[] { false, true, true }, flags);
+        Assert.Equal(new byte[] { 0b1000_0001, 0b0010_0000 }, cells);
+
+        // Density thinning keeps ~50 % and mid swamp broadleaf omits beech/fir.
+        int kept = 0;
+        for (int i = 0; i < 4096; i++)
+        {
+            uint h = ForestMidThinning.CellHash(130, 50, i & 63, i >> 6, ForestSwampRules.DensitySalt);
+            if (!ForestSwampRules.ShouldSkipForSwampDensity(h))
+            {
+                kept++;
+            }
+
+            int sp = ForestSwampRules.MidSwampSpecies(0, h);
+            Assert.True(sp == 5 || sp == 1, $"broadleaf swamp should be birch(5) or oak(1), got {sp}");
+        }
+
+        Assert.InRange(kept / 4096.0, 0.46, 0.54);
     }
 }
