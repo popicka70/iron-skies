@@ -71,6 +71,32 @@ public sealed partial class AircraftVisual : Node3D
     public static bool UsesShowcaseExhaust(string aircraftId) =>
         ShowcaseExhaustAircraft.Contains(aircraftId);
 
+    // Per-aircraft opt-in for Spitfire showcase living exterior (hinge-accurate control
+    // surfaces, 85 deg split flaps, outward-up hydraulic main gear with fixed Mk IX tailwheel,
+    // sliding canopy hood, and automatic/ground twin radiator flaps across LOD0/1/2).
+    // Leaves all other aircraft completely unchanged.
+    private static readonly HashSet<string> ShowcaseExteriorAircraft = new(StringComparer.Ordinal)
+    {
+        "spitfire-mk9",
+    };
+
+    public static bool UsesShowcaseExterior(string aircraftId) =>
+        ShowcaseExteriorAircraft.Contains(aircraftId);
+
+    private static Vector3 ToGodotAxis(SpitfireExteriorMotionModel.Axis3 a) =>
+        new Vector3(a.X, a.Y, a.Z).Normalized();
+
+    private static readonly Vector3 SpitfireAileronLeftAxis = ToGodotAxis(SpitfireExteriorMotionModel.AileronLeftAxis);
+    private static readonly Vector3 SpitfireAileronRightAxis = ToGodotAxis(SpitfireExteriorMotionModel.AileronRightAxis);
+    private static readonly Vector3 SpitfireFlapLeftAxis = ToGodotAxis(SpitfireExteriorMotionModel.FlapLeftAxis);
+    private static readonly Vector3 SpitfireFlapRightAxis = ToGodotAxis(SpitfireExteriorMotionModel.FlapRightAxis);
+    private static readonly Vector3 SpitfireElevatorLeftAxis = ToGodotAxis(SpitfireExteriorMotionModel.ElevatorLeftAxis);
+    private static readonly Vector3 SpitfireElevatorRightAxis = ToGodotAxis(SpitfireExteriorMotionModel.ElevatorRightAxis);
+    private static readonly Vector3 SpitfireRudderAxis = ToGodotAxis(SpitfireExteriorMotionModel.RudderAxis);
+    private static readonly Vector3 SpitfireRadiatorFlapAxis = ToGodotAxis(SpitfireExteriorMotionModel.RadiatorFlapAxis);
+    private static readonly Vector3 SpitfireGearLeftAxis = ToGodotAxis(SpitfireExteriorMotionModel.MainGearLeftAxis);
+    private static readonly Vector3 SpitfireGearRightAxis = ToGodotAxis(SpitfireExteriorMotionModel.MainGearRightAxis);
+
     private static readonly StringName ExhaustPowerNorm = "power_norm";
     private static readonly StringName ExhaustDuskFactor = "dusk_factor";
     private static readonly StringName ExhaustTimeParam = "exhaust_time";
@@ -115,6 +141,13 @@ public sealed partial class AircraftVisual : Node3D
     private Node3D? _pilotLod0;
     private Node3D? _pilotLod1;
     private bool _useShowcaseExhaust;
+    private bool _useShowcaseExterior;
+    private readonly List<SpitfireExteriorRig> _spitfireExteriorRigs = new();
+    private SpitfireExteriorMotionModel.CanopyState _canopyState;
+    private SpitfireExteriorMotionModel.CanopyOverrideMode _canopyOverrideMode =
+        SpitfireExteriorMotionModel.CanopyOverrideMode.Auto;
+    private float _canopyOverrideFraction;
+    private float _lastCanopyOffsetM;
     private MeshInstance3D? _exhaustPlumes;
     private ShaderMaterial? _exhaustPlumeMaterial;
     private MeshInstance3D? _exhaustSmoke;
@@ -149,6 +182,7 @@ public sealed partial class AircraftVisual : Node3D
         _isJet = JetAircraft.Contains(aircraftId);
         _useShowcasePropBlur = UsesShowcasePropBlur(aircraftId);
         _useShowcaseExhaust = UsesShowcaseExhaust(aircraftId);
+        _useShowcaseExterior = UsesShowcaseExterior(aircraftId);
         string path = $"res://assets/aircraft/{aircraftId}/model/{aircraftId}_lod0.glb";
         if (ResourceLoader.Exists(path))
         {
@@ -169,6 +203,10 @@ public sealed partial class AircraftVisual : Node3D
                 else if (_aircraftId == "me262-a1a")
                 {
                     BindMe262Gear(_model);
+                }
+                else if (_useShowcaseExterior)
+                {
+                    BindSpitfireExterior(_model);
                 }
 
                 ConfigureMaterials();
@@ -215,7 +253,9 @@ public sealed partial class AircraftVisual : Node3D
             "Propeller", "PropellerL", "PropellerR", "PropellerL1", "PropellerR1",
             "PropellerL2", "PropellerR2", "FlapL", "FlapR", "AileronL", "AileronR",
             "ElevatorL", "ElevatorR", "Rudder", "RudderL", "RudderR", "GearMainL",
-            "GearMainR", "GearTail", "Canopy", "CanopyFrameLegacy", "FuselageCenter",
+            "GearMainR", "GearTail", "Canopy", "CanopyFrameLegacy", "CanopyHood",
+            "CanopyHoodGlass", "CanopyHoodFrame", "RadiatorFlapL", "RadiatorFlapR",
+            "FuselageCenter",
             "CockpitInterior", "NeedleAirspeed", "NeedleAltimeter", "NeedleRpm",
             "NeedleManifold", "NeedleCoolant", "NeedleFuel", "NeedleOil",
             "BallTurretLift", "DamageSmokeAnchor",
@@ -688,6 +728,10 @@ public sealed partial class AircraftVisual : Node3D
             else if (_aircraftId == "me262-a1a")
             {
                 BindMe262Gear(lod);
+            }
+            else if (_useShowcaseExterior)
+            {
+                BindSpitfireExterior(lod);
             }
 
             float begin = level == 1 ? 140.0f : 500.0f;
@@ -1262,9 +1306,28 @@ public sealed partial class AircraftVisual : Node3D
         double rpm2 = sim.EngineCount > 2 ? sim.EngineRpmAt(2) : rpm1;
         double rpm3 = sim.EngineCount > 3 ? sim.EngineRpmAt(3) : rpm2;
         UpdateEngines(rpm0, rpm1, rpm2, rpm3, sim.FlapPosition, sim.GearPosition, delta);
-        if (_heroCockpit is SpitfireCockpit spitfireCockpit && spitfireCockpit.Root.Visible)
+        if (_useShowcaseExterior)
         {
-            spitfireCockpit.UpdateFrom(sim, delta, controls, trueHeadingDegrees);
+            UpdateShowcaseExterior(
+                sim.LastElevatorDeflection,
+                sim.LastAileronDeflection,
+                sim.LastRudderDeflection,
+                sim.FlapPosition,
+                sim.GearPosition,
+                sim.CoolantC,
+                sim.Telemetry.OnGround,
+                sim.Telemetry.SpeedMs,
+                rpm0,
+                controls.Radiator,
+                delta);
+        }
+        if (_heroCockpit is SpitfireCockpit spitfireCockpit)
+        {
+            spitfireCockpit.SetCanopySlideOffset(_lastCanopyOffsetM);
+            if (spitfireCockpit.Root.Visible)
+            {
+                spitfireCockpit.UpdateFrom(sim, delta, controls, trueHeadingDegrees);
+            }
         }
         else if (_heroCockpit is { Root.Visible: true } heroCockpit)
         {
@@ -1314,8 +1377,37 @@ public sealed partial class AircraftVisual : Node3D
             0.0f, 0.0f, Mathf.DegToRad(startDegrees + fraction * sweepDegrees));
     }
 
-    public void UpdateExternal(double rpm, double flapPosition, double gearPosition, double delta) =>
+    public void UpdateExternal(double rpm, double flapPosition, double gearPosition, double delta)
+    {
         UpdateEngines(rpm, rpm, rpm, rpm, flapPosition, gearPosition, delta);
+        if (_useShowcaseExterior)
+        {
+            // External callers (Gallery apron, multiplayer remote players): apply true
+            // 85 deg split flaps, outward-up hydraulic main gear, and fixed Mk IX tailwheel;
+            // keep canopy closed unless explicitly overridden so Gallery views stay consistent.
+            UpdateShowcaseExterior(
+                elevator: 0.0,
+                aileron: 0.0,
+                rudder: 0.0,
+                flapPosition: flapPosition,
+                gearPosition: gearPosition,
+                coolantC: 70.0,
+                onGround: false,
+                speedMs: 100.0,
+                engineRpm: rpm,
+                manualRadiator: 0.5,
+                delta: delta);
+        }
+    }
+
+    public void SetCanopyOverride(
+        SpitfireExteriorMotionModel.CanopyOverrideMode mode,
+        float fraction = 0.0f)
+    {
+        _canopyOverrideMode = mode;
+        _canopyOverrideFraction = fraction;
+        _canopyState.Initialized = false;
+    }
 
     /// <summary>Updates per-wheel ground contact shadows against the terrain/airfield surface.</summary>
     public void UpdateGroundContact(
@@ -1394,6 +1486,11 @@ public sealed partial class AircraftVisual : Node3D
 
         UpdateShowcaseExhaust(rpm0, gearPosition, delta);
 
+        if (_useShowcaseExterior)
+        {
+            return;
+        }
+
         float flap = (float)flapPosition * 0.7f;
         if (_flapLeft is not null)
         {
@@ -1450,6 +1547,111 @@ public sealed partial class AircraftVisual : Node3D
     private readonly record struct LiberatorMechanisms(
         Node3D? Left, Node3D? Right, Node3D? Nose, Node3D? Ball, float BallRestY);
     private readonly record struct AftFoldingGear(Node3D? Left, Node3D? Right, Node3D? Tail);
+    private readonly record struct SpitfireExteriorRig(
+        Node3D? AileronL,
+        Node3D? AileronR,
+        Node3D? ElevatorL,
+        Node3D? ElevatorR,
+        Node3D? Rudder,
+        Node3D? FlapL,
+        Node3D? FlapR,
+        Node3D? GearMainL,
+        Node3D? GearMainR,
+        Node3D? GearTail,
+        Node3D? CanopyHood,
+        Vector3 CanopyHoodRest,
+        Node3D? RadiatorFlapL,
+        Node3D? RadiatorFlapR);
+
+    private void BindSpitfireExterior(Node3D model)
+    {
+        var canopyHood = model.FindChild("CanopyHood", true, false) as Node3D;
+        _spitfireExteriorRigs.Add(new SpitfireExteriorRig(
+            AileronL: model.FindChild("AileronL", true, false) as Node3D,
+            AileronR: model.FindChild("AileronR", true, false) as Node3D,
+            ElevatorL: model.FindChild("ElevatorL", true, false) as Node3D,
+            ElevatorR: model.FindChild("ElevatorR", true, false) as Node3D,
+            Rudder: model.FindChild("Rudder", true, false) as Node3D,
+            FlapL: model.FindChild("FlapL", true, false) as Node3D,
+            FlapR: model.FindChild("FlapR", true, false) as Node3D,
+            GearMainL: model.FindChild("GearMainL", true, false) as Node3D,
+            GearMainR: model.FindChild("GearMainR", true, false) as Node3D,
+            GearTail: model.FindChild("GearTail", true, false) as Node3D,
+            CanopyHood: canopyHood,
+            CanopyHoodRest: canopyHood?.Position ?? Vector3.Zero,
+            RadiatorFlapL: model.FindChild("RadiatorFlapL", true, false) as Node3D,
+            RadiatorFlapR: model.FindChild("RadiatorFlapR", true, false) as Node3D));
+    }
+
+    private void UpdateShowcaseExterior(
+        double elevator,
+        double aileron,
+        double rudder,
+        double flapPosition,
+        double gearPosition,
+        double coolantC,
+        bool onGround,
+        double speedMs,
+        double engineRpm,
+        double manualRadiator,
+        double delta)
+    {
+        SpitfireExteriorMotionModel.ControlSurfaceAngles cs =
+            SpitfireExteriorMotionModel.ComputeControlSurfacesDeg(elevator, aileron, rudder);
+        float flapDeg = SpitfireExteriorMotionModel.ComputeSplitFlapDeg(flapPosition);
+        SpitfireExteriorMotionModel.MainGearAngles gear =
+            SpitfireExteriorMotionModel.ComputeMainGearRetractionDeg(gearPosition);
+        float canopyOffsetM = SpitfireExteriorMotionModel.StepCanopySlideOffsetM(
+            ref _canopyState, delta, onGround, speedMs, engineRpm,
+            _canopyOverrideMode, _canopyOverrideFraction);
+        _lastCanopyOffsetM = canopyOffsetM;
+        float radDeg = SpitfireExteriorMotionModel.ComputeRadiatorFlapDeg(
+            coolantC, onGround, speedMs, manualRadiator);
+
+        Basis aileronLBasis = new(SpitfireAileronLeftAxis, Mathf.DegToRad(cs.AileronLeftDeg));
+        Basis aileronRBasis = new(SpitfireAileronRightAxis, Mathf.DegToRad(cs.AileronRightDeg));
+        Basis elevatorLBasis = new(SpitfireElevatorLeftAxis, Mathf.DegToRad(cs.ElevatorLeftDeg));
+        Basis elevatorRBasis = new(SpitfireElevatorRightAxis, Mathf.DegToRad(cs.ElevatorRightDeg));
+        Basis rudderBasis = new(SpitfireRudderAxis, Mathf.DegToRad(cs.RudderDeg));
+        Basis flapLBasis = new(SpitfireFlapLeftAxis, Mathf.DegToRad(flapDeg));
+        Basis flapRBasis = new(SpitfireFlapRightAxis, Mathf.DegToRad(flapDeg));
+        Basis gearLBasis = new(SpitfireGearLeftAxis, Mathf.DegToRad(gear.LeftDeg));
+        Basis gearRBasis = new(SpitfireGearRightAxis, Mathf.DegToRad(gear.RightDeg));
+        Basis radBasis = new(SpitfireRadiatorFlapAxis, Mathf.DegToRad(radDeg));
+
+        for (int i = 0; i < _spitfireExteriorRigs.Count; i++)
+        {
+            SpitfireExteriorRig rig = _spitfireExteriorRigs[i];
+            if (rig.AileronL is not null) rig.AileronL.Basis = aileronLBasis;
+            if (rig.AileronR is not null) rig.AileronR.Basis = aileronRBasis;
+            if (rig.ElevatorL is not null) rig.ElevatorL.Basis = elevatorLBasis;
+            if (rig.ElevatorR is not null) rig.ElevatorR.Basis = elevatorRBasis;
+            if (rig.Rudder is not null) rig.Rudder.Basis = rudderBasis;
+            if (rig.FlapL is not null) rig.FlapL.Basis = flapLBasis;
+            if (rig.FlapR is not null) rig.FlapR.Basis = flapRBasis;
+            if (rig.GearMainL is not null)
+            {
+                rig.GearMainL.Visible = true;
+                rig.GearMainL.Basis = gearLBasis;
+            }
+            if (rig.GearMainR is not null)
+            {
+                rig.GearMainR.Visible = true;
+                rig.GearMainR.Basis = gearRBasis;
+            }
+            if (rig.GearTail is not null)
+            {
+                rig.GearTail.Visible = gear.TailWheelVisible;
+                rig.GearTail.Scale = Vector3.One;
+            }
+            if (rig.CanopyHood is not null)
+            {
+                rig.CanopyHood.Position = rig.CanopyHoodRest + new Vector3(0.0f, 0.0f, canopyOffsetM);
+            }
+            if (rig.RadiatorFlapL is not null) rig.RadiatorFlapL.Basis = radBasis;
+            if (rig.RadiatorFlapR is not null) rig.RadiatorFlapR.Basis = radBasis;
+        }
+    }
 
     private void BindAftFoldingGear(Node3D model) => _aftFoldingGear.Add(new AftFoldingGear(
         model.FindChild("GearMainL", true, false) as Node3D,
@@ -1557,6 +1759,10 @@ public sealed partial class AircraftVisual : Node3D
         if (_canopy is not null)
         {
             _canopy.Visible = !active || _aircraftId == "mosquito-fb6";
+        }
+        if (_useShowcaseExterior && _spitfireExteriorRigs.Count > 0 && _spitfireExteriorRigs[0].CanopyHood is { } lod0Hood)
+        {
+            lod0Hood.Visible = !active;
         }
         if (active && useHeroCockpit && !_heroCockpitTried)
         {

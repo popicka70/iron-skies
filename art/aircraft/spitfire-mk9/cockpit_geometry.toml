@@ -1,8 +1,8 @@
 aircraft = "spitfire-mk9"
 
 [exterior]
-canopy_objects = ["Canopy"]
-hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Canopy"]
+canopy_objects = ["Canopy", "CanopyHoodGlass"]
+hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Canopy", "CanopyHoodGlass"]
 
 [glazing]
 objects = ["HoodPane", "ArmourPane", "Perspex quarter*"]

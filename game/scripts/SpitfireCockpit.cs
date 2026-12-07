@@ -26,6 +26,10 @@ internal sealed class SpitfireCockpit : IHeroCockpit
     private readonly Dictionary<string, Node3D> _moving;
     private readonly ShaderMaterial _horizon;
     private readonly Vector3 _slipCenter;
+    private readonly MeshInstance3D _hoodPane;
+    private readonly Vector3 _hoodPaneRest;
+    private readonly Node3D? _hoodFrame;
+    private readonly Vector3 _hoodFrameRest;
     private readonly Node3D? _controlColumn;
     private readonly Node3D? _spadeGrip;
     private readonly Node3D? _pedalLeft;
@@ -53,6 +57,8 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         Node3D root,
         Dictionary<string, Node3D> moving,
         ShaderMaterial horizon,
+        MeshInstance3D hoodPane,
+        Node3D? hoodFrame,
         Node3D? controlColumn,
         Node3D? spadeGrip,
         Node3D? pedalLeft,
@@ -74,6 +80,10 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         _moving = moving;
         _horizon = horizon;
         _slipCenter = moving["SlipBall"].Position;
+        _hoodPane = hoodPane;
+        _hoodPaneRest = hoodPane.Position;
+        _hoodFrame = hoodFrame;
+        _hoodFrameRest = hoodFrame?.Position ?? Vector3.Zero;
         _controlColumn = controlColumn;
         _spadeGrip = spadeGrip;
         _pedalLeft = pedalLeft;
@@ -154,6 +164,7 @@ internal sealed class SpitfireCockpit : IHeroCockpit
             SetSpitfireShowcaseGlass(gauges, baseOpacity: 0.012f, fresnelGain: 0.24f, envRefl: 0.34f, roughness: 0.025f, edgeStrength: 0.0f, grimeStrength: 0.005f, reflector: false, priority: 1, localRefl: localRefl, localReflStrength: 0.40f);
         }
         SetSpitfireShowcaseFinishes(structure);
+        Node3D? hoodFrame = BindAnimatedControl(root, "CockpitHoodFrame");
         Node3D? controlColumn = BindAnimatedControl(root, "ControlColumn");
         Node3D? spadeGrip = BindAnimatedControl(root, "SpadeGrip");
         Node3D? pedalLeft = BindAnimatedControl(root, "RudderPedalLeft");
@@ -179,6 +190,7 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         GD.Print("[cockpit] Spitfire LF IX 3D panel active");
         return new SpitfireCockpit(
             root, moving, horizon,
+            hood, hoodFrame,
             controlColumn, spadeGrip,
             pedalLeft, pedalRight,
             throttleLever, propLever, mixtureLever,
@@ -253,6 +265,15 @@ internal sealed class SpitfireCockpit : IHeroCockpit
     public void SetPanelOffset(Vector3 offset)
     {
         Root.Position = _cockpitActive && Root.Visible ? offset : Vector3.Zero;
+    }
+
+    public void SetCanopySlideOffset(float aftMeters)
+    {
+        _hoodPane.Position = _hoodPaneRest + new Vector3(0.0f, 0.0f, aftMeters);
+        if (_hoodFrame is not null)
+        {
+            _hoodFrame.Position = _hoodFrameRest + new Vector3(0.0f, 0.0f, aftMeters);
+        }
     }
 
     private static StandardMaterial3D? BindGearLamp(Node3D root, string name, Color emissionColor, float energy)
