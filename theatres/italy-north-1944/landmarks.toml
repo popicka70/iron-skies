@@ -15,3 +15,13 @@ crossing_m = 108.5 # Octagonal tiburio (70 m), Gran Guglia spire and 4.16 m Mado
 crossing_spire = true
 model = "duomo-di-milano"
 model_heading_deg = 82 # +X ENE toward the octagonal east apse (long edge bears 81.72 deg).
+
+[[landmark]]
+id = "galleria-vittorio-emanuele-ii"
+name = "Galleria Vittorio Emanuele II"
+kind = "chateau"
+source = "osm"
+osm = "way/166623705"
+height_m = 47.0 # Central wrought-iron octagon dome (47 m; finial 51 m) over 32 m cross vaults; August 1943 bombing blew out glass roof/dome glazing.
+model = "galleria-vittorio-emanuele-ii"
+model_heading_deg = 21 # OBB long edge bears 21.50 deg (cross arms sit +30.06 deg inside the OBB).
