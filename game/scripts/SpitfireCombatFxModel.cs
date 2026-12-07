@@ -42,7 +42,7 @@ public static class SpitfireCombatFxModel
     public static readonly Vec3F EngineCowlSmokeOrigin = new(0.0f, 0.240f, -2.650f);
     public static readonly Vec3F EngineFirePortOrigin = new(-0.410f, 0.340f, -2.750f);
     public static readonly Vec3F EngineFireStbdOrigin = new(0.410f, 0.340f, -2.750f);
-    public static readonly Vec3F ContrailOrigin = new(0.0f, 0.320f, 5.450f);
+    public static readonly Vec3F ContrailOrigin = new(0.0f, 0.280f, 4.750f);
 
     // 1944 RAF belting ratios:
     // - 20 mm Hispano Mk II: standard fighter tactical mix 2x HE/I + 2x SAPI (or AP-T/HEI-T
@@ -84,8 +84,8 @@ public static class SpitfireCombatFxModel
             // Warm bright incandescent yellow-white 20 mm tracer streak.
             return new TracerStyle(
                 TracerKind.Hispano20mm,
-                ThicknessM: 0.085f,
-                TailSeconds: 0.028f,
+                ThicknessM: 0.095f,
+                TailSeconds: 0.042f,
                 CoreR: 1.00f,
                 CoreG: 0.88f,
                 CoreB: 0.48f);
@@ -98,8 +98,8 @@ public static class SpitfireCombatFxModel
         // Crisp orange-crimson 4:1 RAF machine-gun tracer streak.
         return new TracerStyle(
             TracerKind.BrowningMg,
-            ThicknessM: 0.055f,
-            TailSeconds: 0.022f,
+            ThicknessM: 0.068f,
+            TailSeconds: 0.032f,
             CoreR: 1.00f,
             CoreG: 0.44f,
             CoreB: 0.14f);

@@ -8,6 +8,7 @@ render_mode blend_mix, depth_draw_never, cull_disabled;
 uniform float rpm_norm : hint_range(0.0, 1.0) = 0.85;
 uniform float spin_phase = 0.0;
 uniform float cockpit_view : hint_range(0.0, 1.0) = 0.0;
+uniform float tip_vapour : hint_range(0.0, 1.0) = 0.0;
 
 varying float v_slice;
 varying vec3 v_right_view;
@@ -78,6 +79,15 @@ void fragment() {
 
     // From inside the cockpit, the pilot focuses past the prop at infinity: keep it subtle and clean.
     alpha *= mix(1.0, 0.28, cockpit_view);
+
+    // Optional humid-air propeller-tip vapour condensation ring (strictly 0 in dry/calm air).
+    if (tip_vapour > 0.002) {
+        float vap_ring = smoothstep(0.905, 0.955, r) * (1.0 - smoothstep(0.972, 1.000, r));
+        float vap_swirl = 0.72 + 0.28 * sin(angle * 4.0 + spin_phase * 1.4 + v_slice * 2.1);
+        float vap_alpha = vap_ring * vap_swirl * tip_vapour * 0.26 * mix(1.0, 0.22, cockpit_view);
+        albedo = mix(albedo, vec3(0.92, 0.94, 0.97), clamp(vap_alpha * 2.5, 0.0, 0.85));
+        alpha = clamp(alpha + vap_alpha, 0.0, 0.78);
+    }
 
     ALBEDO = albedo;
     ROUGHNESS = mix(0.54, 0.44, tip_band);
