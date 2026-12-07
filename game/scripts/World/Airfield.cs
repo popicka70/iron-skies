@@ -31,6 +31,7 @@ public sealed partial class Airfield : Node3D
     private const int ShadowTexSize = 64;
     private static ImageTexture? _shadowAlbedo;
     private static ImageTexture? _shadowOrm;
+    private static ShaderMaterial? _camoNetMaterial;
 
     // West-side dispersal apron bays (exact multiples of the 10 m runway longitudinal grid
     // so the Runway and Apron meshes share a watertight, zero-overlap seam at x = -22 m).
@@ -701,9 +702,56 @@ public sealed partial class Airfield : Node3D
         if (found is null)
         {
             GD.PushWarning($"Airfield: no MeshInstance3D inside {path}");
+            return null;
         }
 
-        return found;
+        return ApplyAuthoredSurfaceShaders(found);
+    }
+
+    private static Mesh ApplyAuthoredSurfaceShaders(Mesh source)
+    {
+        int surfaceCount = source.GetSurfaceCount();
+        bool needsOverride = false;
+        for (int s = 0; s < surfaceCount; s++)
+        {
+            string? matName = source.SurfaceGetMaterial(s)?.ResourceName;
+            if (IsCustomShaderSurface(matName))
+            {
+                needsOverride = true;
+                break;
+            }
+        }
+
+        if (!needsOverride)
+        {
+            return source;
+        }
+
+        var copy = (Mesh)source.Duplicate();
+        for (int s = 0; s < surfaceCount; s++)
+        {
+            string? matName = copy.SurfaceGetMaterial(s)?.ResourceName;
+            if (matName is not null && matName.StartsWith("CamoNetting", StringComparison.OrdinalIgnoreCase))
+            {
+                _camoNetMaterial ??= new ShaderMaterial
+                {
+                    Shader = GD.Load<Shader>("res://assets/shaders/airfield_camo_net.gdshader"),
+                };
+                copy.SurfaceSetMaterial(s, _camoNetMaterial);
+            }
+        }
+
+        return copy;
+    }
+
+    private static bool IsCustomShaderSurface(string? matName)
+    {
+        if (string.IsNullOrEmpty(matName))
+        {
+            return false;
+        }
+
+        return matName.StartsWith("CamoNetting", StringComparison.OrdinalIgnoreCase);
     }
 
     private static Mesh? FindFirstMesh(Node node)

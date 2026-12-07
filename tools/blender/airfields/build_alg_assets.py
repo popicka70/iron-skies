@@ -521,77 +521,175 @@ def build_blast_pen(m: MeshBuilder) -> None:
 
 
 def build_blast_pen_camo(m: MeshBuilder) -> None:
-    """Sandbagged Blast Pen with Overhead Camouflage Netting (4.2-4.8 m clearance)."""
+    """Sandbagged Blast Pen with Overhead Alpha-Scissor Camouflage Netting (4.1-5.2 m)."""
     earth = material("PenEarth", (0.24, 0.26, 0.17), 0.95, 0.0)
     sandbag = material("PenSandbag", (0.45, 0.40, 0.30), 0.93, 0.0)
     sandbag_alt = material("PenSandbagAlt", (0.39, 0.34, 0.25), 0.94, 0.0)
     timber = material("PenTimber", (0.22, 0.18, 0.14), 0.88, 0.0)
-    scrim_green = material("CamoScrimGreen", (0.21, 0.26, 0.15), 0.94, 0.0, double_sided=True)
-    scrim_brown = material("CamoScrimBrown", (0.31, 0.24, 0.16), 0.94, 0.0, double_sided=True)
+    # Fallback PBR colour used only when not overridden by airfield_camo_net.gdshader.
+    netting = material("CamoNetting", (0.25, 0.28, 0.17), 0.94, 0.0, double_sided=True)
+    rope = material("PenRope", (0.44, 0.38, 0.26), 0.92, 0.0)
 
     _add_blast_pen_body(m, earth, sandbag, sandbag_alt, timber)
 
-    # 7 stout timber net-support poles rising cleanly from the parapet crest
+    # 7 stout timber net-support poles with spreader crosses rising cleanly from the parapet crest
     poles = [
-        (-8.8, -7.2, 4.70), (0.0, -7.4, 4.88), (8.8, -7.2, 4.70),
-        (-8.8, -1.8, 4.62), (8.8, -1.8, 4.62),
-        (-8.8, 3.2, 4.52), (8.8, 3.2, 4.52),
+        (-8.70, -7.20, 4.92), (0.0, -7.30, 5.18), (8.70, -7.20, 4.92),
+        (-8.70, -1.60, 4.86), (8.70, -1.60, 4.86),
+        (-8.70,  3.30, 4.76), (8.70,  3.30, 4.76),
     ]
     for px, py, pz in poles:
-        m.cylinder(px, py, 2.30, pz, 0.11, 0.09, 6, timber)
-        m.box(px, py, pz - 0.06, 0.92, 0.14, 0.10, timber)
-        m.box(px, py, pz - 0.06, 0.14, 0.92, 0.10, timber)
+        m.cylinder(px, py, 2.25, pz, 0.11, 0.085, 6, timber)
+        m.box(px, py, pz - 0.07, 0.96, 0.13, 0.09, timber)
+        m.box(px, py, pz - 0.07, 0.13, 0.96, 0.09, timber)
 
-    # Draped mottled camouflage netting grid over rear 2/3 of pen (y = -7.4..+3.4)
-    nx, ny = 6, 4
-    xs = [-8.85 + i * (17.7 / nx) for i in range(nx + 1)]
-    ys = [-7.35 + j * (10.75 / ny) for j in range(ny + 1)]
+    # Diagonal rope guy-lines anchoring the outer poles to stakes on the outer earth berm
+    guy_lines = [
+        ((-8.70, -7.20, 4.82), (-10.55, -8.85, 0.15)),
+        (( 8.70, -7.20, 4.82), ( 10.55, -8.85, 0.15)),
+        ((-8.70, -1.60, 4.76), (-10.65, -1.60, 0.15)),
+        (( 8.70, -1.60, 4.76), ( 10.65, -1.60, 0.15)),
+        ((-8.70,  3.30, 4.66), (-10.60,  4.50, 0.15)),
+        (( 8.70,  3.30, 4.66), ( 10.60,  4.50, 0.15)),
+    ]
+    for a, b in guy_lines:
+        m.beam(a, b, 0.016, rope, sides=4)
 
-    def net_z(x: float, y: float) -> float:
-        edge_drop = 0.22 * (abs(x) / 8.85) ** 2
-        sag = 0.26 * math.sin(math.pi * (x + 8.85) / 17.7) * math.cos(math.pi * (y + 2.0) / 10.75)
-        ripple = 0.09 * math.sin(x * 0.75) * math.cos(y * 0.65)
-        return 4.66 - sag - edge_drop * 0.2 + ripple
+    # High-resolution catenary-draped overhead camouflage net (16 x 10 grid, continuous metric UVs)
+    nx, ny = 16, 10
+    x_min, x_max = -8.80, 8.80
+    y_min, y_max = -7.35, 3.35
 
+    def net_point(u_frac: float, v_frac: float) -> tuple[float, float, float, float, float]:
+        x = x_min + (x_max - x_min) * u_frac
+        # Scalloped catenary pull-in along the open front lip (v_frac -> 1)
+        ax_norm = min(1.0, abs(x) / 8.70)
+        bay_x = math.sin(math.pi * ax_norm)
+        scallop_y = (0.58 * bay_x + 0.22 * (1.0 - ax_norm * ax_norm)) * (v_frac ** 2.2)
+        y = y_min + (y_max - y_min) * v_frac - scallop_y
+
+        # Smooth base plane sloping slightly from rear ridge down toward the front opening
+        z = 4.92 - 0.18 * v_frac + 0.18 * (1.0 - ax_norm) * (1.0 - 0.45 * v_frac)
+
+        # Deep two-bay catenary sag across X (between side poles and central ridge cable)
+        z -= 0.50 * (bay_x ** 1.25)
+
+        # Longitudinal catenary sag between rear (-7.2), mid (-1.6), and front (+3.3) pole rows
+        if y < -1.60:
+            t_lon = max(0.0, min(1.0, (y - (-7.20)) / 5.60))
+        else:
+            t_lon = max(0.0, min(1.0, (y - (-1.60)) / 4.90))
+        z -= 0.22 * math.sin(math.pi * t_lon) * (0.45 + 0.55 * bay_x)
+
+        # Soft tent-peak lifts directly over each pole spreader cross
+        for px, py, pz in poles:
+            d2 = (x - px) ** 2 + (y - py) ** 2
+            peak = math.exp(-d2 / 2.2)
+            z += (pz - z) * 0.72 * peak
+
+        # Subtle organic cloth ripple
+        z += 0.045 * math.sin(x * 0.95 + y * 0.40) * math.cos(y * 0.85 - x * 0.30)
+        # Metric UVs (u_m = x, v_m = y + scallop_y so the net weave follows the fabric sheet)
+        u_m = x
+        v_m = y_min + (y_max - y_min) * v_frac
+        return (x, y, z, u_m, v_m)
+
+    grid = [
+        [net_point(i / nx, j / ny) for j in range(ny + 1)]
+        for i in range(nx + 1)
+    ]
+
+    # Follow the exact scalloped front hem and centre ridge with tensioned hemp support cables
+    for i in range(nx):
+        m.beam(grid[i][ny][:3], grid[i + 1][ny][:3], 0.016, rope, sides=4)
+    for j in range(ny):
+        m.beam(grid[nx // 2][j][:3], grid[nx // 2][j + 1][:3], 0.016, rope, sides=4)
     for i in range(nx):
         for j in range(ny):
-            if j == ny - 1 and (i == 0 or i == nx - 1):
-                continue
-            v00 = (xs[i], ys[j], net_z(xs[i], ys[j]))
-            v10 = (xs[i + 1], ys[j], net_z(xs[i + 1], ys[j]))
-            v11 = (xs[i + 1], ys[j + 1], net_z(xs[i + 1], ys[j + 1]))
-            v01 = (xs[i], ys[j + 1], net_z(xs[i], ys[j + 1]))
-            mat = scrim_green if (i * 3 + j * 5) % 3 != 0 else scrim_brown
-            m.quad(v00, v10, v11, v01, mat, smooth=True)
+            p00 = grid[i][j]
+            p10 = grid[i + 1][j]
+            p11 = grid[i + 1][j + 1]
+            p01 = grid[i][j + 1]
+            m.quad(
+                p00[:3], p10[:3], p11[:3], p01[:3],
+                netting,
+                smooth=True,
+                uv=[(p00[3], p00[4]), (p10[3], p10[4]), (p11[3], p11[4]), (p01[3], p01[4])],
+            )
 
-    # Draped side netting skirts anchored neatly onto the parapet crest (never hanging out in mid-air!)
-    for j in range(ny - 1):
-        mat = scrim_brown if j % 2 == 0 else scrim_green
-        # Left skirt anchored at x = -9.05, z = 2.68 (top of earth parapet)
-        m.quad(
-            (-8.85, ys[j], net_z(-8.85, ys[j])),
-            (-8.85, ys[j + 1], net_z(-8.85, ys[j + 1])),
-            (-9.05, ys[j + 1], 2.66),
-            (-9.05, ys[j], 2.66),
-            mat,
-        )
-        # Right skirt anchored at x = +9.05, z = 2.68
-        m.quad(
-            (8.85, ys[j + 1], net_z(8.85, ys[j + 1])),
-            (8.85, ys[j], net_z(8.85, ys[j])),
-            (9.05, ys[j], 2.66),
-            (9.05, ys[j + 1], 2.66),
-            mat,
-        )
+    # 3-tier sagging side & rear netting skirts curving gracefully onto the parapet crest
+    skirt_tiers = 3
+    # Left (i=0) and Right (i=nx) skirts along j = 0..ny-1 (stop 1 bay short of front corner for open mouth)
+    for side_sign, i_edge in ((-1.0, 0), (1.0, nx)):
+        for j in range(ny - 1):
+            top0 = grid[i_edge][j]
+            top1 = grid[i_edge][j + 1]
+            # Anchor cleanly along parapet crest at x = side_sign * 9.20, z = 2.68
+            bot0_xyz = (side_sign * 9.20, top0[1], 2.68)
+            bot1_xyz = (side_sign * 9.20, top1[1], 2.68)
+            drop0 = math.dist(top0[:3], bot0_xyz)
+            drop1 = math.dist(top1[:3], bot1_xyz)
+
+            def skirt_pt(top, bot_xyz, drop_len, t_frac):
+                # Gentle inward catenary drape as the netting hangs from eaves to parapet
+                bow = -0.18 * side_sign * math.sin(math.pi * t_frac)
+                sx = top[0] + (bot_xyz[0] - top[0]) * t_frac + bow
+                sy = top[1] + (bot_xyz[1] - top[1]) * t_frac
+                sz = top[2] + (bot_xyz[2] - top[2]) * t_frac - 0.06 * math.sin(math.pi * t_frac)
+                su = top[3] + side_sign * drop_len * t_frac
+                sv = top[4]
+                return (sx, sy, sz, su, sv)
+
+            for k in range(skirt_tiers):
+                t0 = k / skirt_tiers
+                t1 = (k + 1) / skirt_tiers
+                a0 = skirt_pt(top0, bot0_xyz, drop0, t0)
+                a1 = skirt_pt(top1, bot1_xyz, drop1, t0)
+                b1 = skirt_pt(top1, bot1_xyz, drop1, t1)
+                b0 = skirt_pt(top0, bot0_xyz, drop0, t1)
+                if side_sign < 0:
+                    m.quad(
+                        a0[:3], a1[:3], b1[:3], b0[:3],
+                        netting, smooth=True,
+                        uv=[(a0[3], a0[4]), (a1[3], a1[4]), (b1[3], b1[4]), (b0[3], b0[4])],
+                    )
+                else:
+                    m.quad(
+                        a1[:3], a0[:3], b0[:3], b1[:3],
+                        netting, smooth=True,
+                        uv=[(a1[3], a1[4]), (a0[3], a0[4]), (b0[3], b0[4]), (b1[3], b1[4])],
+                    )
+
+    # Rear skirt (j=0) along i = 0..nx-1 anchored onto rear parapet at y = -7.95, z = 2.68
     for i in range(nx):
-        mat = scrim_green if i % 2 == 0 else scrim_brown
-        m.quad(
-            (xs[i + 1], ys[0], net_z(xs[i + 1], ys[0])),
-            (xs[i], ys[0], net_z(xs[i], ys[0])),
-            (xs[i], -7.85, 2.66),
-            (xs[i + 1], -7.85, 2.66),
-            mat,
-        )
+        top0 = grid[i][0]
+        top1 = grid[i + 1][0]
+        bot0_xyz = (top0[0], -7.95, 2.68)
+        bot1_xyz = (top1[0], -7.95, 2.68)
+        drop0 = math.dist(top0[:3], bot0_xyz)
+        drop1 = math.dist(top1[:3], bot1_xyz)
+
+        def rear_pt(top, bot_xyz, drop_len, t_frac):
+            bow_y = 0.30 * math.sin(math.pi * t_frac)
+            sx = top[0] + (bot_xyz[0] - top[0]) * t_frac
+            sy = top[1] + (bot_xyz[1] - top[1]) * t_frac + bow_y
+            sz = top[2] + (bot_xyz[2] - top[2]) * t_frac - 0.10 * math.sin(math.pi * t_frac)
+            su = top[3]
+            sv = top[4] - drop_len * t_frac
+            return (sx, sy, sz, su, sv)
+
+        for k in range(skirt_tiers):
+            t0 = k / skirt_tiers
+            t1 = (k + 1) / skirt_tiers
+            a0 = rear_pt(top0, bot0_xyz, drop0, t0)
+            a1 = rear_pt(top1, bot1_xyz, drop1, t0)
+            b1 = rear_pt(top1, bot1_xyz, drop1, t1)
+            b0 = rear_pt(top0, bot0_xyz, drop0, t1)
+            m.quad(
+                a1[:3], a0[:3], b0[:3], b1[:3],
+                netting, smooth=True,
+                uv=[(a1[3], a1[4]), (a0[3], a0[4]), (b0[3], b0[4]), (b1[3], b1[4])],
+            )
 
 
 def build_windsock(m: MeshBuilder) -> None:

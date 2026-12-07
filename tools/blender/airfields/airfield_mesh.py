@@ -53,19 +53,30 @@ class MeshBuilder:
         self.materials: dict[object, int] = {}
         self.slots: list[int] = []
         self.smooth_faces: set[int] = set()
+        self.face_uvs: list[tuple[tuple[float, float], ...] | None] = []
 
-    def add(self, verts, faces, mat, *, smooth: bool = False) -> None:
+    def add(self, verts, faces, mat, *, smooth: bool = False, uvs=None) -> None:
         start = len(self.verts)
         self.verts.extend(tuple(float(c) for c in v) for v in verts)
         slot = self.materials.setdefault(mat, len(self.materials))
-        for face in faces:
+        for idx, face in enumerate(faces):
             if smooth:
                 self.smooth_faces.add(len(self.faces))
             self.faces.append(tuple(start + i for i in face))
             self.slots.append(slot)
+            if uvs is not None:
+                self.face_uvs.append(tuple((float(u), float(v)) for u, v in uvs[idx]))
+            else:
+                self.face_uvs.append(None)
 
-    def quad(self, v0, v1, v2, v3, mat, *, smooth: bool = False) -> None:
-        self.add([v0, v1, v2, v3], [(0, 1, 2, 3)], mat, smooth=smooth)
+    def quad(self, v0, v1, v2, v3, mat, *, smooth: bool = False, uv=None) -> None:
+        self.add(
+            [v0, v1, v2, v3],
+            [(0, 1, 2, 3)],
+            mat,
+            smooth=smooth,
+            uvs=[uv] if uv is not None else None,
+        )
 
     def prism(self, lower, upper, mat, *, cap_bottom: bool = True, cap_top: bool = True,
               smooth_sides: bool = False) -> None:
@@ -77,15 +88,18 @@ class MeshBuilder:
         if cap_bottom:
             self.faces.append(tuple(start + i for i in reversed(range(n))))
             self.slots.append(slot)
+            self.face_uvs.append(None)
         if cap_top:
             self.faces.append(tuple(start + n + i for i in range(n)))
             self.slots.append(slot)
+            self.face_uvs.append(None)
         for i in range(n):
             j = (i + 1) % n
             if smooth_sides:
                 self.smooth_faces.add(len(self.faces))
             self.faces.append((start + i, start + j, start + n + j, start + n + i))
             self.slots.append(slot)
+            self.face_uvs.append(None)
 
     def box(
         self,
@@ -317,6 +331,15 @@ class MeshBuilder:
         for face, slot in zip(mesh.polygons, self.slots):
             face.material_index = slot
             face.use_smooth = face.index in self.smooth_faces
+        if any(uv is not None for uv in self.face_uvs):
+            uv_layer = mesh.uv_layers.new(name="UVMap")
+            for face, fuv in zip(mesh.polygons, self.face_uvs):
+                if fuv is None:
+                    for loop_idx in face.loop_indices:
+                        uv_layer.data[loop_idx].uv = (0.0, 0.0)
+                else:
+                    for loop_idx, uv in zip(face.loop_indices, fuv):
+                        uv_layer.data[loop_idx].uv = uv
         if mesh.validate(verbose=True):
             raise ValueError(f"{name}: invalid authored mesh")
         mesh.update()
@@ -337,6 +360,7 @@ def export_model(out_path: Path, build_fn) -> tuple[int, int, int]:
     bpy.ops.export_scene.gltf(
         filepath=str(out_path),
         export_format="GLB",
+        export_texcoords=True,
         export_animations=False,
         export_cameras=False,
         export_lights=False,
