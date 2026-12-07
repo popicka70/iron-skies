@@ -1,0 +1,19 @@
+# R22 (spec 0010, germany-central-1944). Geometry anchors are from the pinned
+# Saxony extract (sachsen-261201.osm.pbf). Dresden stood largely intact until
+# the 13-15 February 1945 air raids, so all four Dresden monuments are modelled
+# in their intact mid-1944 state with pre-war soot-darkened Elbe sandstone. See
+# docs/art/landmark-references.md for period and dimensional references. Plain
+# architectural exteriors only — no flags, banners or regime decorations.
+
+[[landmark]]
+id = "frauenkirche-dresden"
+name = "Frauenkirche Dresden"
+kind = "cathedral"
+source = "osm"
+osm = "way/23040893"
+height_m = 27.8 # George Baehr 1743 Lutheran Baroque sandstone church cornice (26.5 m) and gables (~33 m).
+west_towers_m = 51.8 # Four Baroque corner stair towers with ogee copper hoods.
+crossing_m = 91.23 # Iconic 26.15 m 'Steinerne Glocke' stone bell dome, open lantern and gilded cross (intact in 1944; collapsed 15 Feb 1945).
+crossing_dome = true
+model = "frauenkirche-dresden"
+model_heading_deg = 90 # +X east out the semicircular choir apse (long edge bears 90.05 deg; -X west toward Neumarkt).
