@@ -96,3 +96,15 @@ chimneys = 3
 chimney_m = 62.0 # Three tapered red-brick industrial smokestacks (62 m, 56 m, 46 m) readable from 3-6 km.
 model = "schweinfurt-kugelfischer"
 model_heading_deg = 45 # +X NE along the main production spine (long edge bears 45.17 deg).
+
+[[landmark]]
+id = "regensburg-messerschmitt"
+name = "Messerschmitt Aircraft Works, Regensburg"
+kind = "works"
+source = "osm"
+osm = "way/220638074"
+height_m = 17.6 # Parallel Bf 109 bowstring assembly hangars (17.6 m), sawtooth fabrication shops and boiler house on the historic Regensburg-Pruefening compound (verified against 17 Aug 1943 USAAF recon); mid-1944 damaged state after 17 Aug 1943 and Feb 1944 'Big Week' raids.
+chimneys = 2
+chimney_m = 52.0 # Twin tapered brick smokestacks (52 m, 45 m) flanking the boiler house.
+model = "regensburg-messerschmitt"
+model_heading_deg = 68 # +X ENE along the factory compound axis (long edge bears 68.49 deg).
