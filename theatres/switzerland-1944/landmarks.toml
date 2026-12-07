@@ -1,0 +1,16 @@
+# R27 (spec 0010, switzerland-1944). Geometry anchors are from the pinned
+# Switzerland extract (switzerland-261204.osm.pbf). Switzerland was neutral in
+# mid-1944; all landmarks depict intact mid-1944 architectural exteriors only
+# (no flags, banners, or insignia). See docs/art/landmark-references.md for
+# period and dimensional citations.
+
+[[landmark]]
+id = "bern-munster"
+name = "Bern Münster"
+kind = "cathedral"
+source = "osm"
+osm = "way/7996249"
+height_m = 35.6 # Late-Gothic three-aisled hall/basilica nave ridge (1421-1575), intact in mid-1944.
+west_towers_m = 100.6 # Central western openwork spire completed 1889-1893 by August Beyer (tallest church tower in Switzerland).
+model = "bern-munster"
+model_heading_deg = 78 # +X ENE toward the 5/8 polygonal east apse (long edge bears 77.81 deg).
