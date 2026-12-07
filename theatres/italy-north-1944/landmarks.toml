@@ -106,3 +106,13 @@ height_m = 18.5 # 1st-c. AD Roman amphitheatre inner arched ring (139.6 x 110.4 
 keep_m = 30.6 # Surviving four-bay, three-storey 'Ala' fragment of the original 152 x 123 m outer ring.
 model = "arena-di-verona"
 model_heading_deg = 134 # +X along the NW-SE major axis (long edge bears 133.95 deg).
+
+[[landmark]]
+id = "bergamo-citta-alta-walls"
+name = "Bergamo Città Alta Venetian Walls (Mura Venete)"
+kind = "castle"
+source = "osm"
+osm = "way/30964149" # Porta San Giacomo (9.13 x 19.05 m) anchor; model traces all 10 verified Città Alta ridge OSM historic=citywalls stretches (5.46 km: 1561-88 Venetian circuit, Rocca & San Vigilio) and 4 Venetian gates at local GLO-30 ridge heights.
+height_m = 16.3 # Porta San Giacomo triumphal-arch pediment (1592); battered Venetian sandstone scarp walls rise ~12-18 m on the downhill slopes with -22 m footings.
+model = "bergamo-citta-alta-walls"
+model_heading_deg = 131 # Porta San Giacomo anchor ring long edge bears 130.64 deg (+X downhill SE).
