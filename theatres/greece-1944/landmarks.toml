@@ -1,0 +1,100 @@
+# R26 (spec 0010, greece-1944). Geometry anchors are from the pinned Greece
+# extract (greece-261204.osm.pbf). Beyond the flat square: globe-only (--globe)
+# using europe-geodetic-1944 (Copernicus DEM GLO-90). See
+# docs/art/landmark-references.md for mid-1944 state, dimensions and licences.
+
+[[landmark]]
+id = "acropolis-parthenon"
+name = "Parthenon (Acropolis of Athens)"
+kind = "castle"
+source = "osm"
+osm = "way/910010406"
+height_m = 18.8 # Classical Pentelic marble Doric temple (stylobate 69.51 x 30.86 m; columns 10.43 m; cornice 15.2 m; west pediment 18.8 m above crepidoma); 1944 state post-1687 south breach and Balanos 1922-33 north colonnade restoration.
+model = "acropolis-parthenon"
+model_heading_deg = 60 # +X ENE east front (long edge bears 59.84 deg; -X west front facing Propylaia). Uses Grade marker at uphill crest (154.86 m MSL) + -20 m limestone stereobate.
+
+[[landmark]]
+id = "acropolis-erechtheion"
+name = "Erechtheion (Acropolis of Athens)"
+kind = "castle"
+source = "osm"
+osm = "way/910010334"
+height_m = 9.5 # Ionic temple (421-406 BC, restored 1902-09 by Balanos) with North Porch, East hexastyle portico and South Porch of the Caryatids.
+model = "acropolis-erechtheion"
+model_heading_deg = 69 # +X ENE east portico (long edge bears 68.60 deg; +Y North Porch, -Y Caryatid Porch). Uses Grade marker at uphill SE corner (143.33 m MSL) + -14 m limestone footings.
+
+[[landmark]]
+id = "acropolis-propylaia"
+name = "Propylaia (Acropolis of Athens)"
+kind = "castle"
+source = "osm"
+osm = "relation/12352555"
+height_m = 14.0 # Mnesikles 437-432 BC monumental marble gateway (Pinakotheke NW wing, hexastyle Doric porticos, Balanos 1909-17 central Ionic hall beams).
+model = "acropolis-propylaia"
+model_heading_deg = 150 # +X SSE toward Athena Nike (long edge bears 150.20 deg; +Y ENE into Acropolis). Uses Grade marker at uphill east portico (140.01 m MSL) + -20 m retaining foundation.
+
+[[landmark]]
+id = "acropolis-athena-nike"
+name = "Temple of Athena Nike (Acropolis of Athens)"
+kind = "castle"
+source = "osm"
+osm = "relation/12352554"
+height_m = 19.9 # Callicrates c.424 BC Ionic tetrastyle temple (restored 1935-40 by Balanos & Orlandos) perched atop its battered Pyrgos limestone bastion (+13.8 m above local GLO-90 slope -> 143.8 m MSL terrace).
+model = "acropolis-athena-nike"
+model_heading_deg = 258 # +X WSW overlooking ramp (long edge bears 257.61 deg). Uses Grade marker at uphill east vertex (129.99 m MSL).
+
+[[landmark]]
+id = "acropolis-walls"
+name = "Acropolis Fortification Walls"
+kind = "castle"
+source = "osm"
+osm = "relation/4423249"
+height_m = 14.0 # Kimonian south/east and Themistoclean north battered limestone retaining circuit (~760 m perimeter, sampled per vertex at local GLO-90 cliff heights; hollow interior).
+model = "acropolis-walls"
+model_heading_deg = 78 # +X ENE Belvedere end (long edge bears 77.74 deg; -Y south Kimonian cliff wall).
+replace_generic = false # Visual precinct suppresses ruined generic townhouses inside the plateau without disturbing the four separately placed temples.
+
+[[landmark]]
+id = "temple-of-hephaestus"
+name = "Temple of Hephaestus"
+kind = "castle"
+source = "osm"
+osm = "way/27917370"
+height_m = 11.0 # Classical 6 x 13 hexastyle peripteral Doric temple (c. 449-415 BC; stylobate 31.78 x 13.71 m, columns 5.71 m, intact pediments & surviving Byzantine stone barrel vault over naos); standing intact in mid-1944.
+model = "temple-of-hephaestus"
+model_heading_deg = 263 # +X west along temple axis (long edge bears 263.40 deg).
+
+[[landmark]]
+id = "panathenaic-stadium"
+name = "Panathenaic Stadium (Kallimarmaro)"
+kind = "castle"
+source = "osm"
+osm = "relation/19023844"
+height_m = 24.1 # Anastasios Metaxas 1895-96 Pentelic marble reconstruction of the ancient horseshoe stadium (279 x 139 m, 50 marble seating tiers, central diazoma, dark cinder track); intact in mid-1944.
+model = "panathenaic-stadium"
+model_heading_deg = 131 # +X SE toward the curved sphendone end (long edge bears 131.41 deg; -X open NW entrance).
+
+[[landmark]]
+id = "lycabettus-st-george"
+name = "Chapel of St George (Mount Lycabettus)"
+kind = "church"
+source = "osm"
+osm = "way/391814751"
+height_m = 10.5 # 19th-c. limewashed Greek Orthodox summit chapel with twin domes and banded stone bell tower (kampanario) crowning the 277 m Lycabettus peak; intact in mid-1944.
+west_towers_m = 14.1 # Banded stone bell tower with white dome and cross.
+model = "lycabettus-st-george"
+model_heading_deg = 236 # Long edge bears 236.10 deg. Uses Grade marker at summit peak (252.91 m MSL) + -12 m rugged limestone bastion.
+
+[[landmark]]
+id = "white-tower-thessaloniki"
+name = "White Tower of Thessaloniki"
+kind = "castle"
+source = "osm"
+osm = "way/730026417"
+height_m = 33.9 # c. 1535 Ottoman cylindrical coastal tower (22.7 m drum diameter, 29.3 m crenellated machicolation parapet, 33.9 m upper lookout turret; outer chemise demolished 1917, intact in mid-1944).
+model = "white-tower-thessaloniki"
+model_heading_deg = 244 # Circular footprint (long edge bears 244.34 deg).
+
+
+
+

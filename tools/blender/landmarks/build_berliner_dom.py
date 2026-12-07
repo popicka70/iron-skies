@@ -5,13 +5,25 @@ sandstone and patinated copper). Originally 114-116 m to the cross of the tall
 1905 baroque lantern and four ornate domed corner bell towers (post-war
 reconstruction lowered the dome to 98 m and simplified the four corner towers).
 
-1944-state decision: depicts the iconic 1905 pre-war skyline (114.0 m tall main
-dome + open lantern + spire cross and four full-height baroque corner towers)
-matching spring 1944 before the 24 May 1944 Allied incendiary bomb collapsed the
-dome lantern into the Predigtkirche (per brief: "the 1905 cathedral with the
-114 m-ish main dome and four corner towers"). The north Denkmalskirche annex
-(demolished 1975) is omitted so the mesh fits the pinned OSM ring cleanly.
-Plain architectural exterior only — no flags, banners or regime decorations.
+Mid-1944 state (after 24 May 1944 Allied air raid):
+  - On 24 May 1944 a liquid-incendiary bomb struck the main dome lantern
+    (Berliner Dom history, berlinerdom.de). The peat-insulated timber boarding
+    beneath the outer copper shell burned completely; the heavy lantern
+    collapsed straight down through the inner masonry dome into the
+    Predigtkirche and Hohenzollern crypt.
+  - Verified against the CC0 Alsos Mission photograph taken 1 August 1945
+    (`File:Berlin Cathedral (Berliner Dom).jpg`, AIP Emilio Segre Visual
+    Archives, Alsos H42): the main lantern (z = 86..114 m) is completely gone,
+    leaving an open circular oculus at z ~ 84.5 m; the outer copper cladding of
+    the main dome burned away, exposing the curved dark steel/iron structural
+    rib-and-purlin skeleton over a scorched open interior void, with only
+    ragged soot-blackened remnants near the lower attic springing.
+  - Of the four 1905 corner bell towers, the NW Lustgarten tower (+X, +Y) has
+    lost its cupola and lantern (standing as an open burnt stone belfry shell
+    visible on the right of Alsos H42), while the NE Spree tower (left of Alsos
+    H42) and the southern pair retain their 1905 baroque copper cupolas and
+    lanterns with soot-weathered stonework.
+  - Plain architectural exterior only — no flags, banners or regime decorations.
 
 OSM anchor: way/313670734 in the pinned Berlin extract (berlin-261201.osm.pbf),
 5,271.9 m2 footprint, oriented envelope 89.167 x 76.331 m with long edge
@@ -36,15 +48,17 @@ BASE = -10.0
 
 def make_materials():
     return {
-        "stone": material("DomSandstone", (0.26, 0.24, 0.19), 0.89),
-        "stone_dark": material("DomWeathered", (0.18, 0.17, 0.14), 0.92),
-        "trim": material("DomTrim", (0.32, 0.29, 0.23), 0.87),
-        "plinth": material("DomPlinth", (0.14, 0.13, 0.12), 0.95),
-        "copper": material("DomCopper", (0.10, 0.24, 0.18), 0.55, metallic=0.34),
-        "copper_dark": material("DomCopperRib", (0.07, 0.17, 0.13), 0.50, metallic=0.42),
-        "roof": material("DomSlate", (0.12, 0.13, 0.14), 0.80),
-        "gold": material("DomGilt", (0.64, 0.50, 0.18), 0.34, metallic=0.78),
-        "dark": material("DomWindow", (0.05, 0.05, 0.06), 0.80),
+        "stone": material("DomSandstone", (0.22, 0.20, 0.16), 0.90),
+        "stone_dark": material("DomWeathered", (0.15, 0.14, 0.115), 0.93),
+        "soot": material("DomFireSoot", (0.065, 0.06, 0.055), 0.96),
+        "trim": material("DomTrim", (0.27, 0.245, 0.195), 0.88),
+        "plinth": material("DomPlinth", (0.12, 0.115, 0.105), 0.95),
+        "copper": material("DomCopper", (0.095, 0.22, 0.165), 0.58, metallic=0.32),
+        "copper_dark": material("DomCopperRib", (0.065, 0.15, 0.115), 0.54, metallic=0.40),
+        "iron": material("DomBurntIron", (0.06, 0.055, 0.055), 0.62, metallic=0.62),
+        "roof": material("DomSlate", (0.10, 0.105, 0.115), 0.84),
+        "gold": material("DomGilt", (0.58, 0.45, 0.16), 0.36, metallic=0.76),
+        "dark": material("DomWindow", (0.035, 0.035, 0.042), 0.85),
     }
 
 
@@ -86,14 +100,164 @@ def add_ribbed_dome(m, cx, cy, z0, r, h, mat, rib_mat, lod, *,
             m.beam(p, q, max(0.18, r * 0.022), rib_mat, depth=max(0.16, r * 0.018), sides=4)
 
 
-def add_corner_tower(m, cx, cy, size, h_total, mats, lod):
-    """1905 Raschdorff corner bell tower with arched belfry, copper cupola, lantern & finial."""
+def _hollow_ring(m, cx, cy, z0, z1, r_out0, r_out1, r_in0, r_in1, mat, segs):
+    """Open annular ring (no solid top/bottom cap) so the gutted inner dome stays open."""
+    lo_o = [(cx + r_out0 * math.cos(math.tau * i / segs),
+             cy + r_out0 * math.sin(math.tau * i / segs), z0) for i in range(segs)]
+    hi_o = [(cx + r_out1 * math.cos(math.tau * i / segs),
+             cy + r_out1 * math.sin(math.tau * i / segs), z1) for i in range(segs)]
+    lo_i = [(cx + r_in0 * math.cos(math.tau * i / segs),
+             cy + r_in0 * math.sin(math.tau * i / segs), z0) for i in range(segs)]
+    hi_i = [(cx + r_in1 * math.cos(math.tau * i / segs),
+             cy + r_in1 * math.sin(math.tau * i / segs), z1) for i in range(segs)]
+    verts = lo_o + hi_o + lo_i + hi_i
+    faces = []
+    for i in range(segs):
+        j = (i + 1) % segs
+        # outer wall
+        faces.append((i, j, segs + j, segs + i))
+        # top rim
+        faces.append((segs + i, segs + j, 3 * segs + j, 3 * segs + i))
+        # inner wall (facing inward)
+        faces.append((2 * segs + j, 2 * segs + i, 3 * segs + i, 3 * segs + j))
+        # bottom rim
+        faces.append((j, i, 2 * segs + i, 2 * segs + j))
+    start = len(m.verts)
+    m.verts.extend(verts)
+    m.add_faces(start, faces, mat)
+
+
+def add_burnt_dome_skeleton(m, cx, cy, z0, r, h, iron_mat, soot_mat, dark_st, dark_void,
+                            copper_dark, lod, *, ribs=16, power=0.76, top_r=0.25):
+    """Exposed burnt-out steel dome skeleton after 24 May 1944 lantern collapse.
+
+    Matches CC0 Alsos H42 (1 Aug 1945): outer copper & peat-insulated timber
+    sheathing burned completely away, leaving the curved 16-rib structural iron
+    cage, horizontal purlin rings, open top compression oculus (where the
+    lantern plunged through the inner stone dome into the Predigtkirche), and
+    a jagged broken masonry inner-dome collar opening into the dark nave void.
+    """
+    rings = (10, 7, 4)[lod]
+    levels = []
+    for k in range(rings + 1):
+        t = (math.pi / 2.0) * (k / rings)
+        zz = z0 + h * math.sin(t)
+        rr = max(r * top_r, r * (math.cos(t) ** power))
+        levels.append((zz, rr))
+
+    # Broken inner stone dome collar (sloping up slightly from the drum interior,
+    # punched through in the middle with a ~20 m irregular breach into the dark void)
+    n_well = (24, 16, 10)[lod]
+    # Dark interior abyss floor deep inside the gutted drum (z = 38 m)
+    abyss_pts = [(cx + (r * 0.88) * math.cos(math.tau * i / n_well),
+                  cy + (r * 0.88) * math.sin(math.tau * i / n_well), 38.0) for i in range(n_well)]
+    start_ab = len(m.verts)
+    m.verts.extend(abyss_pts)
+    m.add_faces(start_ab, [tuple(range(n_well))], dark_void)
+
+    # Sloped shattered inner-dome masonry shell around the ~19-21 m breach hole
+    # Outer edge attaches at (z = 53.5, r = 18.6), inner ragged edge rises to z = 58..60.5 at r ~ 9.5..11.2
+    out_lo, out_hi, in_lo, in_hi = [], [], [], []
+    for i in range(n_well):
+        a = math.tau * i / n_well
+        ca, sa = math.cos(a), math.sin(a)
+        jag = math.sin(a * 3.0 + 0.5) * 0.9 + math.cos(a * 5.0) * 0.55
+        r_hole = 10.2 + jag * 0.75
+        z_hole = 58.6 + jag * 0.70
+        out_lo.append((cx + (r * 0.98) * ca, cy + (r * 0.98) * sa, 53.5))
+        out_hi.append((cx + (r * 0.98) * ca, cy + (r * 0.98) * sa, 56.2))
+        in_lo.append((cx + r_hole * ca, cy + r_hole * sa, z_hole - 1.3))
+        in_hi.append((cx + r_hole * ca, cy + r_hole * sa, z_hole))
+    verts = out_lo + out_hi + in_lo + in_hi
+    f_top, f_soot = [], []
+    for i in range(n_well):
+        j = (i + 1) % n_well
+        # Upper sloped masonry collar
+        f_top.append((n_well + i, n_well + j, 3 * n_well + j, 3 * n_well + i))
+        # Broken jagged vertical lip of the 20 m breach
+        f_soot.append((2 * n_well + i, 2 * n_well + j, 3 * n_well + j, 3 * n_well + i))
+        # Underside
+        f_soot.append((j, i, 2 * n_well + i, 2 * n_well + j))
+    st = len(m.verts)
+    m.verts.extend(verts)
+    m.add_faces(st, f_top, dark_st)
+    m.add_faces(st, f_soot, soot_mat)
+
+    # 16 main curved structural steel dome ribs (always visible across LODs)
+    n_ribs = ribs if lod < 2 else ribs // 2
+    rib_w = (0.48, 0.56, 0.72)[lod]
+    rib_d = (0.58, 0.64, 0.75)[lod]
+    for j in range(n_ribs):
+        a = math.tau * j / n_ribs
+        ca, sa = math.cos(a), math.sin(a)
+        pts = [(cx + rr * ca, cy + rr * sa, zz) for zz, rr in levels]
+        for p, q in zip(pts, pts[1:]):
+            m.beam(p, q, rib_w, iron_mat, depth=rib_d, sides=4)
+
+    # Horizontal structural purlin rings + heavy open top compression oculus ring
+    if lod == 0:
+        ring_indices = (1, 3, 5, 7, 9, rings)
+    elif lod == 1:
+        ring_indices = (2, 4, 6, rings)
+    else:
+        ring_indices = (2, rings)
+
+    n_seg = (24, 16, 10)[lod]
+    for idx in ring_indices:
+        zz, rr = levels[idx]
+        is_top = (idx == rings)
+        pw = 0.78 if is_top else (0.34 if lod == 0 else 0.42)
+        pd = 0.72 if is_top else (0.30 if lod == 0 else 0.36)
+        rpts = [(cx + rr * math.cos(math.tau * i / n_seg),
+                 cy + rr * math.sin(math.tau * i / n_seg), zz) for i in range(n_seg)]
+        for i in range(n_seg):
+            m.beam(rpts[i], rpts[(i + 1) % n_seg], pw, iron_mat, depth=pd, sides=4)
+
+    # Twisted / broken stub braces jutting inward/upward at the shattered lantern ring (LOD0/1)
+    if lod < 2:
+        z_top, r_top = levels[-1]
+        for k in range(8):
+            a = math.tau * k / 8.0 + 0.18
+            ca, sa = math.cos(a), math.sin(a)
+            stub_h = 1.2 + (k % 3) * 0.65
+            inward = 0.35 + (k % 2) * 0.45
+            p0 = (cx + r_top * ca, cy + r_top * sa, z_top - 0.2)
+            p1 = (cx + (r_top - inward) * ca, cy + (r_top - inward) * sa, z_top + stub_h)
+            m.beam(p0, p1, 0.28, iron_mat, depth=0.28, sides=4)
+
+    # Subtle fire-charred lower cladding skirt clinging to a few base bays (LOD0 only)
+    if lod == 0:
+        z0_l, r0_l = levels[0]
+        z1_l, r1_l = levels[1]
+        for bay in (0, 1, 5, 8, 9, 13):
+            a0 = math.tau * bay / ribs
+            a1 = math.tau * (bay + 1) / ribs
+            zm_a = z0_l + (z1_l - z0_l) * (0.75 if bay % 2 == 0 else 0.45)
+            zm_b = z0_l + (z1_l - z0_l) * (0.40 if bay % 2 == 0 else 0.80)
+            rm_a = r0_l + (r1_l - r0_l) * (0.75 if bay % 2 == 0 else 0.45)
+            rm_b = r0_l + (r1_l - r0_l) * (0.40 if bay % 2 == 0 else 0.80)
+            p00 = (cx + r0_l * math.cos(a0), cy + r0_l * math.sin(a0), z0_l)
+            p01 = (cx + r0_l * math.cos(a1), cy + r0_l * math.sin(a1), z0_l)
+            p11 = (cx + rm_b * math.cos(a1), cy + rm_b * math.sin(a1), zm_b)
+            p10 = (cx + rm_a * math.cos(a0), cy + rm_a * math.sin(a0), zm_a)
+            q00 = (cx + (r0_l - 0.25) * math.cos(a0), cy + (r0_l - 0.25) * math.sin(a0), z0_l)
+            q01 = (cx + (r0_l - 0.25) * math.cos(a1), cy + (r0_l - 0.25) * math.sin(a1), z0_l)
+            q11 = (cx + (rm_b - 0.25) * math.cos(a1), cy + (rm_b - 0.25) * math.sin(a1), zm_b)
+            q10 = (cx + (rm_a - 0.25) * math.cos(a0), cy + (rm_a - 0.25) * math.sin(a0), zm_a)
+            m.prism([p00, p01, q01, q00], [p10, p11, q11, q10],
+                    copper_dark if bay % 2 == 0 else soot_mat)
+
+
+def add_corner_tower(m, cx, cy, size, h_total, mats, lod, *, cupola_destroyed=False):
+    """1905 Raschdorff corner bell tower (intact cupola or burnt-out 1944 open belfry)."""
     stone = mats["stone"]
     dark_st = mats["stone_dark"]
+    soot = mats["soot"]
     trim = mats["trim"]
     plinth = mats["plinth"]
     copper = mats["copper"]
     rib = mats["copper_dark"]
+    iron = mats["iron"]
     gold = mats["gold"]
     dark = mats["dark"]
 
@@ -122,9 +286,33 @@ def add_corner_tower(m, cx, cy, size, h_total, mats, lod):
             for py in (-1, 1):
                 m.block(cx + px * s2 * 0.45, cy + py * s2 * 0.45,
                         38.6, s2 * 0.22, s2 * 0.22, h_bell, dark_st)
-    # Belfry entablature cornice + 4 corner pediments/urns
+    # Belfry entablature cornice
     m.block(cx, cy, z_bell, s2 + 1.2, s2 + 1.2, 1.2, trim)
     z_drum = z_bell + 1.2
+
+    if cupola_destroyed:
+        # NW Lustgarten tower in Alsos H42 (1 Aug 1945): cupola & lantern gone,
+        # leaving a fire-blackened parapet rim, dark hollow belfry well and
+        # short twisted iron roof ribs on the open top.
+        par_t = 1.1
+        par_h = 1.6
+        half = s2 * 0.50
+        m.block(cx, cy - half + par_t / 2, z_drum, s2, par_t, par_h, dark_st)
+        m.block(cx, cy + half - par_t / 2, z_drum, s2, par_t, par_h * 0.75, soot)
+        m.block(cx - half + par_t / 2, cy, z_drum, par_t, s2 - 2 * par_t, par_h * 0.85, dark_st)
+        m.block(cx + half - par_t / 2, cy, z_drum, par_t, s2 - 2 * par_t, par_h * 0.55, soot)
+        # Scorched recessed interior deck
+        m.block(cx, cy, z_drum - 0.6, s2 - 2 * par_t, s2 - 2 * par_t, 0.8, soot)
+        if lod < 2:
+            # Bent iron ribs sticking up ~2-3 m from the burnt cupola base
+            r_cup = s2 * 0.42
+            for k in range(6):
+                a = math.tau * k / 6.0 + 0.2
+                ca, sa = math.cos(a), math.sin(a)
+                p0 = (cx + r_cup * ca, cy + r_cup * sa, z_drum + 0.4)
+                p1 = (cx + r_cup * 0.55 * ca, cy + r_cup * 0.55 * sa, z_drum + 2.0 + (k % 3) * 0.8)
+                m.beam(p0, p1, 0.22, iron, sides=4)
+        return
 
     # Octagonal/circular copper cupola (1905 tall baroque profile)
     r_cup = s2 * 0.48
@@ -160,12 +348,13 @@ def build(m, lod):
     mats = make_materials()
     stone = mats["stone"]
     dark_st = mats["stone_dark"]
+    soot = mats["soot"]
     trim = mats["trim"]
     plinth = mats["plinth"]
     copper = mats["copper"]
     rib = mats["copper_dark"]
+    iron = mats["iron"]
     roof = mats["roof"]
-    gold = mats["gold"]
     dark = mats["dark"]
 
     # --- 1. Main Cathedral Body (Neo-Renaissance sandstone hall, ~74 x 64 m) ---
@@ -176,7 +365,7 @@ def build(m, lod):
     # Main entablature cornice + parapet balustrade (z = 27.5 .. 30.2)
     m.block(-1.0, 0.0, 27.5, 74.5, 65.0, 1.5, trim)
     m.block(-1.0, 0.0, 29.0, 73.2, 63.8, 1.2, dark_st)
-    # Dark roof deck over main body surrounding the central drum
+    # Dark soot-damaged roof deck over main body surrounding the central drum
     m.block(-1.0, 0.0, 29.8, 70.0, 60.0, 0.7, roof)
 
     # Recessed tall arched facade windows along NW (+X) and SE (-X) flanks
@@ -186,7 +375,6 @@ def build(m, lod):
             m.block(fx, wy, 7.5, 0.30, 3.2, 13.5, dark)
 
     # --- 2. Grand SW Lustgarten Main Portico (+Y, y = +31.5 .. +37.8) ---
-    # Projecting colonnade loggia spanning x in [-37, +43] (matches OSM pt[18]=(44.4,32.9) .. pt[60]=(-37.8,34.9))
     m.block(+1.5, 34.4, BASE, 76.0, 6.8, -BASE + 4.2, plinth)
     # Flanking SW corner pavilions/risalits (x = +33..+44 and x = -40..-26, y = +20..+36)
     m.block(+38.5, 28.0, BASE, 11.5, 16.5, -BASE + 27.8, stone)
@@ -205,11 +393,10 @@ def build(m, lod):
     def sw_ped(u, z, p=0.0):
         return (u, 37.5 + p, z)
     pediment(m, sw_ped, 18.8, 29.2, 7.6, stone, trim, depth=1.1)
-    # Pitched roof behind the SW pediment
-    m.block(0.0, 31.8, 29.2, 34.5, 10.5, 6.8, copper, top=(33.0, 1.2))
+    # Pitched roof behind the SW pediment (fire-darkened copper/slate)
+    m.block(0.0, 31.8, 29.2, 34.5, 10.5, 6.8, rib, top=(33.0, 1.2))
 
     # --- 3. NE Spree Riverfront + Semicircular Altar Apse (-Y, y = -31.5 .. -38.1) ---
-    # Semicircular eastern apse centered at (+3.5, -30.5), r = 8.6 m -> reaches y = -38.1!
     n_apse = (20, 12, 8)[lod]
     apse_cx, apse_cy, apse_r = 3.0, -29.8, 8.3
     section(m, apse_cx, apse_cy, [(BASE, apse_r + 0.4), (4.2, apse_r + 0.4)], plinth, n_apse)
@@ -241,79 +428,55 @@ def build(m, lod):
     m.block(-40.2, -2.5, 22.5, 8.9, 26.8, 1.2, trim)
     m.block(-40.2, -2.5, 23.7, 7.8, 25.4, 3.6, copper, top=(2.0, 21.0))
 
-    # --- 5. Four 1905 Corner Bell Towers ---
-    # Two grander SW Lustgarten front towers (~74 m) and two NE Spree rear towers (~66 m)
-    add_corner_tower(m, +28.5, +25.0, 12.6, 74.5, mats, lod)   # W/NW Lustgarten tower
-    add_corner_tower(m, -29.5, +25.0, 12.6, 74.5, mats, lod)   # S/SW Lustgarten tower
-    add_corner_tower(m, +26.5, -24.0, 11.4, 66.5, mats, lod)   # N/NE Spree tower
-    add_corner_tower(m, -27.5, -24.0, 11.4, 66.5, mats, lod)   # E/SE Spree tower
+    # --- 5. Four 1905 Corner Bell Towers (summer 1944 state) ---
+    # NW Lustgarten tower (+28.5, +25.0) lost its cupola/lantern (Alsos H42, 1 Aug 1945);
+    # NE Spree tower (+26.5, -24.0) and southern pair retain their 1905 cupolas/lanterns.
+    add_corner_tower(m, +28.5, +25.0, 12.6, 74.5, mats, lod, cupola_destroyed=True)
+    add_corner_tower(m, -29.5, +25.0, 12.6, 74.5, mats, lod, cupola_destroyed=False)
+    add_corner_tower(m, +26.5, -24.0, 11.4, 66.5, mats, lod, cupola_destroyed=False)
+    add_corner_tower(m, -27.5, -24.0, 11.4, 66.5, mats, lod, cupola_destroyed=False)
 
-    # --- 6. Central Monumental Drum, 1905 114 m Dome, Lantern & Cross ---
+    # --- 6. Central Monumental Drum & Post-24-May-1944 Burnt-Out Dome Skeleton ---
     dcx, dcy = 0.0, 0.0
     # Heavy octagonal-to-circular square tambour base (z = 29.5 .. 37.0)
     section(m, dcx, dcy, [(29.5, 22.8), (36.8, 22.4)], stone, (24, 16, 12)[lod])
     section(m, dcx, dcy, [(36.8, 23.4), (38.0, 23.4)], trim, (24, 16, 12)[lod])
 
-    # Colonnaded main drum (z = 38.0 .. 54.0, r = 19.6 m, 16 paired Corinthian bays)
+    # Colonnaded main drum (hollow ring z = 38.0 .. 54.0, r = 19.4 m, 16 paired Corinthian bays)
     drum_r = 19.4
-    section(m, dcx, dcy, [(38.0, drum_r), (53.6, drum_r)], stone, (32, 20, 12)[lod])
-    # Dark recessed drum windows + paired engaged Corinthian columns around the drum
+    drum_segs = (32, 20, 12)[lod]
+    _hollow_ring(m, dcx, dcy, 38.0, 53.6, drum_r, drum_r, drum_r - 2.0, drum_r - 2.0, stone, drum_segs)
+    # Dark recessed blown-out drum windows + paired engaged Corinthian columns around the drum
     n_bays = 16 if lod < 2 else 8
     for k in range(n_bays):
         ang = math.tau * k / n_bays
-        # Recessed tall window centered at angle `ang`
         wa = ang + math.pi / n_bays
         wx, wy = dcx + (drum_r + 0.12) * math.cos(wa), dcy + (drum_r + 0.12) * math.sin(wa)
         m.beam((wx, wy, 40.2), (wx, wy, 51.4), 2.8, dark, depth=0.35, sides=4)
-        # Paired engaged pier/columns at angle `ang`
         if lod < 2:
             for d_ang in (-0.045, 0.045):
                 ca, sa = math.cos(ang + d_ang), math.sin(ang + d_ang)
                 column(m, dcx + (drum_r + 0.55) * ca, dcy + (drum_r + 0.55) * sa,
                        38.0, 15.6, 0.62, stone, trim, lod, ornate=False)
-    # Heavy drum entablature cornice + attic gallery ring (z = 53.6 .. 57.5)
-    section(m, dcx, dcy, [(53.6, drum_r + 1.8), (55.2, drum_r + 1.8)], trim, (32, 20, 12)[lod])
-    section(m, dcx, dcy, [(55.2, drum_r + 0.5), (57.4, drum_r + 0.3)], dark_st, (32, 20, 12)[lod])
+    # Heavy drum entablature cornice + fire-darkened hollow attic gallery ring (z = 53.6 .. 57.4)
+    _hollow_ring(m, dcx, dcy, 53.6, 55.2, drum_r + 1.8, drum_r + 1.8, drum_r - 1.8, drum_r - 1.8, trim, drum_segs)
+    _hollow_ring(m, dcx, dcy, 55.2, 57.4, drum_r + 0.5, drum_r + 0.3, drum_r - 1.5, drum_r - 1.5, soot, drum_segs)
 
-    # Eight radial attic dormer frames around the dome springing (visible in 1905 photo!)
+    # Eight radial attic dormer frames around the dome springing (surviving stone frames in Alsos H42)
     if lod < 2:
         for k in range(8):
             a = math.tau * k / 8
             ca, sa = math.cos(a), math.sin(a)
             px = dcx + (drum_r - 0.5) * ca
             py = dcy + (drum_r - 0.5) * sa
-            m.beam((px, py, 55.2), (px, py, 60.2), 3.4, trim, depth=2.6, sides=4)
+            m.beam((px, py, 55.2), (px, py, 60.2), 3.4, dark_st, depth=2.6, sides=4)
             wx = dcx + (drum_r + 0.85) * ca
             wy = dcy + (drum_r + 0.85) * sa
             m.beam((wx, wy, 56.0), (wx, wy, 59.3), 1.8, dark, depth=0.35, sides=4)
 
-    # High steep 1905 Baroque ribbed copper outer dome (z = 57.0 .. 84.5 m!)
-    add_ribbed_dome(m, dcx, dcy, 57.0, 18.6, 27.5, copper, rib, lod,
-                    ribs=16, power=0.76, top_r=0.25)
-
-    # Crowning upper gallery ring at dome apex (z = 83.8 .. 86.2)
-    section(m, dcx, dcy, [(83.5, 5.6), (85.0, 5.8), (86.2, 5.2)], trim, (20, 14, 10)[lod])
-
-    # Tall 1905 open colonnaded Baroque lantern (z = 86.2 .. 97.5 m)
-    lan_r = 4.4
-    section(m, dcx, dcy, [(86.2, lan_r * 0.72), (96.8, lan_r * 0.72)], dark, (16, 12, 8)[lod])
-    n_lcols = 8 if lod < 2 else 6
-    for k in range(n_lcols):
-        a = math.tau * k / n_lcols
-        cx_l, cy_l = dcx + lan_r * 0.94 * math.cos(a), dcy + lan_r * 0.94 * math.sin(a)
-        m.beam((cx_l, cy_l, 86.2), (cx_l, cy_l, 96.8), 0.75, trim, sides=6)
-    section(m, dcx, dcy, [(96.6, lan_r * 1.18), (97.8, lan_r * 1.18)], trim, (16, 12, 8)[lod])
-
-    # Steep 1905 lantern cupola (z = 97.8 .. 104.8 m)
-    add_ribbed_dome(m, dcx, dcy, 97.8, lan_r * 0.98, 7.0, copper, rib, lod,
-                    ribs=8, power=0.72, top_r=0.20)
-
-    # Slender 1905 crowning spire, gilded orb and cross reaching 114.0 m!
-    section(m, dcx, dcy, [
-        (104.5, 1.15), (106.5, 0.70), (109.5, 0.35), (110.2, 0.85), (111.2, 0.30), (114.0, 0.14),
-    ], gold, (12, 8, 6)[lod])
-    # Crossbar at z = 112.7 m
-    m.block(dcx, dcy, 112.5, 2.4, 0.32, 0.36, gold)
+    # Exposed curved steel/iron dome skeleton (z = 57.0 .. 84.5 m; lantern completely collapsed)
+    add_burnt_dome_skeleton(m, dcx, dcy, 57.0, 18.6, 27.5, iron, soot, dark_st, dark, rib, lod,
+                            ribs=16, power=0.76, top_r=0.25)
 
 
 if __name__ == "__main__":

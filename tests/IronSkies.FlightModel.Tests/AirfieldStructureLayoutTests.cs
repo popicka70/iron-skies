@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using IronSkies.FlightModel.Atmosphere;
+using IronSkies.FlightModel.Math;
 using IronSkies.Game.World;
 using Xunit;
 
@@ -179,5 +181,48 @@ public sealed class AirfieldStructureLayoutTests
             steepSlope, east: 0.0, north: 0.0, yawDeg: 0.0, bowser);
         double tiltDeg = System.Math.Acos(System.Math.Clamp(clamped.NormalY, -1.0, 1.0)) * (180.0 / System.Math.PI);
         Assert.InRange(tiltDeg, 7.5, 8.1);
+    }
+
+    [Fact]
+    public void WindsockFollowsLiveWindDirectionAndFillsWithSpeed()
+    {
+        // Calm wind -> hangs limp (fill = 0) at default rest azimuth.
+        var calm = new WeatherPreset("calm", 0.0, 0.0, 0.142857, 200.0, 0.0, 100.0, 0.0);
+        Vec3 calmWind = calm.WindAt(AirfieldWindsockModel.MastHeightMeters);
+        AirfieldWindsockState calmState = AirfieldWindsockModel.Evaluate(
+            calmWind.X, calmWind.Y, calm.TurbulenceAt(AirfieldWindsockModel.MastHeightMeters), 3.0, defaultYawRad: 0.44);
+        Assert.Equal(0.0, calmState.Fill, 6);
+        Assert.Equal(0.44, calmState.YawRad, 6);
+
+        // Cardinal meteorological FROM directions -> sock points exact DOWNWIND (+X East = 0, -Z North = +pi/2).
+        (double fromDeg, double expectedYawRad)[] cardinals =
+        {
+            (270.0, 0.0),                         // FROM West -> blows East (+X)
+            (180.0, System.Math.PI * 0.5),        // FROM South -> blows North (-Z)
+            (90.0,  System.Math.PI),              // FROM East -> blows West (-X)
+            (0.0,   -System.Math.PI * 0.5),       // FROM North -> blows South (+Z)
+        };
+        foreach ((double fromDeg, double expectedYaw) in cardinals)
+        {
+            var preset = new WeatherPreset("test", 8.0, fromDeg, 0.142857, 300.0, 0.0, 150.0, 0.0);
+            Vec3 w = preset.WindAt(AirfieldWindsockModel.MastHeightMeters);
+            AirfieldWindsockState st = AirfieldWindsockModel.Evaluate(w.X, w.Y, 0.0, 1.0, 0.0);
+            double delta = System.Math.Atan2(
+                System.Math.Sin(st.YawRad - expectedYaw), System.Math.Cos(st.YawRad - expectedYaw));
+            Assert.True(System.Math.Abs(delta) < 1e-4, $"FROM {fromDeg} deg: expected yaw {expectedYaw:F3}, got {st.YawRad:F3}");
+        }
+
+        // Fill rises monotonically across breezy (5 m/s) -> gusty (9 m/s) -> stormy (16 m/s).
+        double[] speeds = { 0.0, 2.5, 5.0, 9.0, 16.0 };
+        double prevFill = -1.0;
+        foreach (double sp in speeds)
+        {
+            var preset = new WeatherPreset("s", sp, 240.0, 0.142857, 300.0, 0.0, 150.0, 0.0);
+            Vec3 w = preset.WindAt(AirfieldWindsockModel.MastHeightMeters);
+            AirfieldWindsockState st = AirfieldWindsockModel.Evaluate(w.X, w.Y, 0.0, 0.0, 0.0);
+            Assert.True(st.Fill > prevFill, $"Expected monotonic fill at {sp} m/s: {st.Fill} <= {prevFill}");
+            prevFill = st.Fill;
+        }
+        Assert.InRange(prevFill, 0.96, 1.0);
     }
 }

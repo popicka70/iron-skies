@@ -177,6 +177,14 @@ continuous streaming.
       formation patrol and golden-hour Normandy coast; current build/content instructions,
       honest status, spec-driven workflow, and ADR-0015 / ODbL / Copernicus / GHSL credits;
       obsolete `m0-*` and old exterior aircraft references removed).
+- [ ] **Mountain ranges: stable shape and rocky surface** (owner, 2026-12-07): (1) terrain LOD must not visibly change a
+      mountain's shape on approach — measure the silhouette/height change per LOD transition, keep coarse levels faithful to
+      peaks and ridges (no resampling that drops summits), and morph between levels over distance instead of switching;
+      (2) rocky terrain must read as rock, not murky upscaled grey hills — slope/altitude-driven rock material (triplanar
+      rock, strata, cracks, scree at slope feet, snow/rock boundary), blended with the ortho colour at range; not
+      photo-accurate, but rocky. **Order (orchestrator):** (1) first — rock detail on a shape-shifting surface would make the
+      change more visible; (2) after (1) merges. (1) starts when an agy slot frees after the airfield round 2 merge
+      (2026-12-07); nothing else touches terrain code then.
 - [ ] **Destructible buildings with online sync** (owner, 2026-12-07): any building destructible, a few damaged
       states per building type, per-area limits, server-authoritative state synced online with delay tolerated —
       prioritise nearby aircraft, sync only players in the vicinity, catch up on the next area load; single-player
