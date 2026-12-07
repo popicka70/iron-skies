@@ -559,6 +559,9 @@ public partial class Main : Node3D
     private Controls? _demoControls;
     private bool _seedGearFlaps;
     private bool _wingmenTrail;
+    private SpitfireExteriorMotionModel.CanopyOverrideMode _canopyOverrideMode =
+        SpitfireExteriorMotionModel.CanopyOverrideMode.Auto;
+    private float _canopyOverrideFraction;
     private readonly AircraftState _wingmanTrailTarget = new();
     private double _hudTimer;
     private int _tick;
@@ -1124,6 +1127,25 @@ public partial class Main : Node3D
         _cockpitLifeOptOut = HasUserFlag("--no-cockpit-life");
         _wingmenTrail = HasUserFlag("--wingmen-trail");
         _seedGearFlaps = HasUserFlag("--seed-gear-flaps");
+        if (ReadUserOption("--canopy") is { } canopyOpt)
+        {
+            if (string.Equals(canopyOpt, "open", StringComparison.OrdinalIgnoreCase))
+            {
+                _canopyOverrideMode = SpitfireExteriorMotionModel.CanopyOverrideMode.ForceOpen;
+            }
+            else if (string.Equals(canopyOpt, "closed", StringComparison.OrdinalIgnoreCase))
+            {
+                _canopyOverrideMode = SpitfireExteriorMotionModel.CanopyOverrideMode.ForceClosed;
+            }
+            else if (float.TryParse(
+                         canopyOpt, System.Globalization.NumberStyles.Float,
+                         System.Globalization.CultureInfo.InvariantCulture, out float frac)
+                     && float.IsFinite(frac))
+            {
+                _canopyOverrideMode = SpitfireExteriorMotionModel.CanopyOverrideMode.FixedFraction;
+                _canopyOverrideFraction = Mathf.Clamp(frac, 0.0f, 1.0f);
+            }
+        }
         if (ReadUserOption("--demo-controls") is { } demoSpec)
         {
             string[] parts = demoSpec.Split(',');
@@ -1139,7 +1161,7 @@ public partial class Main : Node3D
                 Throttle: ParsePart(3, 0.85),
                 Flaps: ParsePart(4, 0.0),
                 GearDown: ParsePart(5, 0.0),
-                Radiator: 0.5,
+                Radiator: ParsePart(8, 0.5),
                 Brake: 0.0,
                 TrimElevator: ParsePart(6, 0.0),
                 TrimAileron: 0.0,
@@ -4648,16 +4670,13 @@ public partial class Main : Node3D
             obstacles: _globeFlight is null ? playerObstacles : null,
             loadout: _loadout, storeCatalogue: StoreCatalog.Catalogue);
         _takeoffPilot = _takeoffTest ? new TakeoffPilot(_definition) : null;
-        if (airborne)
+        if (_seedGearFlaps && _demoControls is { } seeded)
         {
-            if (_seedGearFlaps && _demoControls is { } seeded)
-            {
-                _sim.SetGearAndFlaps(seeded.GearDown, seeded.Flaps);
-            }
-            else
-            {
-                _sim.SetGearAndFlaps(0.0, 0.0);
-            }
+            _sim.SetGearAndFlaps(seeded.GearDown, seeded.Flaps);
+        }
+        else if (airborne)
+        {
+            _sim.SetGearAndFlaps(0.0, 0.0);
         }
 
         // The strike test holds the release altitude for the whole level pass.
@@ -6408,6 +6427,7 @@ public partial class Main : Node3D
         _aircraft.Build(_definition.Id, _definition.Id is "bf109-g6" or "bf109-k4"
             ? new Color(0.42f, 0.44f, 0.42f)
             : new Color(0.20f, 0.27f, 0.17f));
+        _aircraft.SetCanopyOverride(_canopyOverrideMode, _canopyOverrideFraction);
         AddChild(_aircraft);
 
         // Warm fill light for the enclosed cockpit, visible only in cockpit view.
