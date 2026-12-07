@@ -49,3 +49,14 @@ west_towers_m = 51.6 # Hollow scorched octagonal brick belfry stump without spir
 west_spire = false
 model = "riga-st-peters"
 model_heading_deg = 61 # +X ENE toward polygonal east chevet (long edge bears 61.24 deg).
+
+[[landmark]]
+id = "riga-cathedral"
+name = "Riga Cathedral (Dom)"
+kind = "cathedral"
+source = "osm"
+osm = "way/45105364"
+height_m = 35.2 # Baltic Brick Gothic three-aisled basilica nave ridge (dark slate/copper nave roof, clay-tile side aisles) and Romanesque east choir; intact in mid-1944.
+west_towers_m = 90.0 # Single red-brick west tower with 1776 Baroque dark-copper double cupola, open belfry lantern, clock dials and gilded weathercock (90 m).
+model = "riga-cathedral"
+model_heading_deg = 78 # +X ENE toward east semicircular apse (long edge bears 77.83 deg).

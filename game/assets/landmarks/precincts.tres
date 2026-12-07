@@ -160,7 +160,8 @@ Polygons = Dictionary[String, PackedVector2Array]({
 "tallinn-toompea-castle": PackedVector2Array(-0.47, -0.48, -0.48, 0.34, -0.52, 0.42, -0.45, 0.48, -0.01, 0.49, 0.19, 0.52, 0.52, 0.20, 0.48, -0.42, 0.45, -0.52, -0.22, -0.52),
 "tallinn-town-walls": PackedVector2Array(-0.54, -0.54, 0.54, -0.54, 0.54, 0.54, -0.54, 0.54),
 "tallinn-st-olafs": PackedVector2Array(-0.52, -0.10, -0.46, -0.34, -0.15, -0.34, -0.07, -0.52, 0.02, -0.34, 0.12, -0.46, 0.39, -0.46, 0.42, -0.16, 0.52, 0.08, 0.36, 0.52, -0.46, 0.52, -0.52, 0.28),
-"riga-st-peters": PackedVector2Array(-0.52, -0.51, 0.31, -0.50, 0.49, -0.38, 0.51, -0.05, 0.38, 0.28, 0.16, 0.38, 0.12, 0.52, -0.18, 0.52, -0.22, 0.38, -0.51, 0.38)
+"riga-st-peters": PackedVector2Array(-0.52, -0.51, 0.31, -0.50, 0.49, -0.38, 0.51, -0.05, 0.38, 0.28, 0.16, 0.38, 0.12, 0.52, -0.18, 0.52, -0.22, 0.38, -0.51, 0.38),
+"riga-cathedral": PackedVector2Array(-0.52, -0.45, -0.33, -0.44, -0.23, -0.51, 0.31, -0.47, 0.33, -0.27, 0.46, -0.25, 0.52, 0.01, 0.48, 0.12, 0.33, 0.19, 0.31, 0.39, 0.13, 0.47, -0.35, 0.46, -0.52, 0.19)
 })
 Silhouettes = Dictionary[String, Vector2]({
 "amiens-cathedral": Vector2(12, 3.2),
@@ -319,5 +320,6 @@ Silhouettes = Dictionary[String, Vector2]({
 "tallinn-toompea-castle": Vector2(115, 1.8),
 "tallinn-town-walls": Vector2(22, 1.8),
 "tallinn-st-olafs": Vector2(14, 3.0),
-"riga-st-peters": Vector2(18, 2.2)
+"riga-st-peters": Vector2(18, 2.2),
+"riga-cathedral": Vector2(16, 2.8)
 })
