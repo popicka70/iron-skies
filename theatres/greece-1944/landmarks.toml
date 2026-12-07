@@ -68,3 +68,14 @@ height_m = 11.0 # Classical 6 x 13 hexastyle peripteral Doric temple (c. 449-415
 model = "temple-of-hephaestus"
 model_heading_deg = 263 # +X west along temple axis (long edge bears 263.40 deg).
 
+[[landmark]]
+id = "panathenaic-stadium"
+name = "Panathenaic Stadium (Kallimarmaro)"
+kind = "castle"
+source = "osm"
+osm = "relation/19023844"
+height_m = 24.8 # Anastasios Metaxas 1895-96 Pentelic marble reconstruction of the ancient horseshoe stadium (279 x 139 m, 50 marble seating tiers, central diazoma, dark cinder track); intact in mid-1944.
+model = "panathenaic-stadium"
+model_heading_deg = 131 # +X SE toward the curved sphendone end (long edge bears 131.41 deg; -X open NW entrance).
+
+
