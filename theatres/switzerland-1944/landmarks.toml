@@ -24,3 +24,15 @@ osm = "way/254958900" # Bundeshaus - Parlamentsgebaeude (1894-1902, Hans Wilhelm
 height_m = 64.0 # Ribbed patinated copper central dome & octagonal cupola lantern (OSM height=64).
 model = "bundeshaus"
 model_heading_deg = 75 # +X ENE along Bundesplatz north facade (oriented envelope long edge bears 75.33 deg); full 3-wing complex with West (way/27132721) and East (way/219338374) wings suppressed via precincts.tres.
+
+[[landmark]]
+id = "grossmunster"
+name = "Zürich Grossmünster"
+kind = "cathedral"
+source = "osm"
+osm = "way/36916418" # Romanesque twin-tower former collegiate church (1100-1220) with 1787 Haggenmacher domed octagonal crowns and 1849 choir fleche; intact mid-1944.
+height_m = 35.0 # Romanesque basilica nave roof ridge (Schiff Grossmunster way/237488763).
+west_towers_m = 62.0 # Twin Karlsturm & Glockenturm west towers (OSM building:part height=62).
+crossing_m = 56.0 # Slender terracotta-red choir ridge fleche (Dachreiter way/237489851, OSM height=56).
+model = "grossmunster"
+model_heading_deg = 117 # +X ESE from twin west front toward east choir (oriented envelope long edge bears 117.08 deg).
