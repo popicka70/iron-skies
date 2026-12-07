@@ -34,6 +34,13 @@ internal static class CheckVisualPrecincts
             || !Convert.FromHexString("00000000000000008899AABBCCDDEEFF").AsSpan().SequenceEqual(RenderInstances()))
             throw new Exception("Precinct failed to suppress only the contained footprint and tree centres.");
 
+        if (!precincts.Add(new[] { (0d, 0d), (2500d, 0d), (2500d, 45d), (0d, 45d) })
+            || !precincts.Contains(1250d, 22d))
+            throw new Exception("Multi-kilometre bridge precinct was rejected or missed.");
+
+        if (precincts.Add(new[] { (0d, 0d), (25000d, 0d), (25000d, 100d), (0d, 100d) }))
+            throw new Exception("Oversized precinct was accepted.");
+
         CheckObstacleParity(args[0]);
     }
 
