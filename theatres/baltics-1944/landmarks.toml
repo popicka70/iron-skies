@@ -95,3 +95,15 @@ height_m = 24.8 # Gucevicius (1783-1801) Neoclassical six-column Doric temple po
 west_towers_m = 0 # Detached belfry is its own landmark entry (vilnius-cathedral-belfry).
 model = "vilnius-cathedral"
 model_heading_deg = 66 # +X ENE toward eastern domed chapels (-X WSW west Doric portico; bearing 66.24 deg).
+
+[[landmark]]
+id = "vilnius-cathedral-belfry"
+name = "Vilnius Cathedral Belfry"
+kind = "belfry"
+source = "osm"
+osm = "way/81304730"
+height_m = 57.0 # Detached 57 m bell tower on Cathedral Square (battered 14th-c. cylindrical fortress base, three stepped octagonal belfry/clock stages, dark-copper Baroque cupola, spire and gilded cross); intact in mid-1944.
+shaft_m = 43.0
+top = "spire"
+model = "vilnius-cathedral-belfry"
+model_heading_deg = 65 # Tower axis bearing 64.74 deg.
