@@ -59,3 +59,27 @@ height_m = 35.0 # High Castle, Church of St Mary and Grand Master's Palace steep
 keep_m = 52.0 # High Castle Main Keep Tower (Wieza Glowna) above the castle terrace.
 model = "malbork-castle"
 model_heading_deg = 23 # +X NNE along the Nogat riverfront (+Y WNW toward the Nogat; long edge bears 22.69 deg).
+
+[[landmark]]
+id = "gdansk-crane"
+name = "Gdańsk Crane (Żuraw)"
+kind = "belfry"
+source = "osm"
+osm = "way/96702317" # Brama Zuraw / Krantor (1442-44 medieval Brick Gothic water gate & tarred-oak port crane on the Motlawa; intact mid-1944, burned March 1945).
+height_m = 30.2 # Overhanging timber crane housing saddle roof ridge (~30 m; finial 32 m).
+shaft_m = 24.8 # Top of timber crane housing below the red clay-tile roof.
+top = "pyramid"
+model = "gdansk-crane"
+model_heading_deg = 94 # +X East directly over the Motlawa waterfront (long edge bears 93.54 deg).
+
+[[landmark]]
+id = "gdansk-st-marys"
+name = "St Mary's Church, Gdańsk"
+kind = "church"
+source = "osm"
+osm = "way/46426385" # Bazylika Konkatedralna Wniebowziecia Najswietszej Maryi Panny / Marienkirche (1343-1502 monumental Brick Gothic hall church; intact mid-1944, roofs burned March 1945).
+height_m = 44.5 # Steep red clay-tile hall nave, transept and choir ridges over 29 m brick walls.
+west_towers_m = 82.0 # Colossal blunt twin-gabled Brick Gothic west tower (78-82 m) + seven 60 m green-copper corner turret spires and 66.8 m crossing fleche.
+west_spire = false
+model = "gdansk-st-marys"
+model_heading_deg = 83 # +X East toward flat-ended choir (-X West tower; long edge bears 83.43 deg).
