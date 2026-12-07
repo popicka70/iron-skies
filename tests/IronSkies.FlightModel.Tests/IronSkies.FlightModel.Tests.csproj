@@ -34,6 +34,9 @@
     <Content Include="../../game/assets/airfields/airfields.json"
              Link="airfields/airfields.json"
              CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../game/assets/starts/**/*"
+             Link="starts/%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
@@ -48,9 +51,11 @@
     <Compile Include="..\..\game\scripts\FixedStepClock.cs" Link="FixedStepClock.cs" />
     <Compile Include="..\..\game\scripts\EngineSoundData.cs" Link="EngineSoundData.cs" />
     <Compile Include="..\..\game\scripts\EngineSynth.cs" Link="EngineSynth.cs" />
+    <Compile Include="..\..\game\scripts\AircraftCatalog.cs" Link="AircraftCatalog.cs" />
     <Compile Include="..\..\game\scripts\LauncherCommandLine.cs" Link="LauncherCommandLine.cs" />
     <Compile Include="..\..\game\scripts\LauncherNavigation.cs" Link="LauncherNavigation.cs" />
     <Compile Include="..\..\game\scripts\StartLocationResolver.cs" Link="StartLocationResolver.cs" />
+    <Compile Include="..\..\game\scripts\World\StartLocationCatalog.cs" Link="StartLocationCatalog.cs" />
     <Compile Include="..\..\game\scripts\World\LegacyRibbonClip.cs" Link="LegacyRibbonClip.cs" />
     <Compile Include="..\..\game\scripts\World\GlobeGeodesy.cs" Link="GlobeGeodesy.cs" />
     <Compile Include="..\..\game\scripts\World\GlobeGeodesic.cs" Link="GlobeGeodesic.cs" />

@@ -23,6 +23,19 @@ public sealed partial class Launcher : Control
     private Control _missionsOverlay = null!;
     private Control _singleOverlay = null!;
     private Label _singleStatus = null!;
+    private OptionButton _singleAircraftOption = null!;
+    private OptionButton _singleLoadoutOption = null!;
+    private LineEdit _singleSearch = null!;
+    private Button _singleSearchClear = null!;
+    private Control _singleCountryPane = null!;
+    private ItemList _countryList = null!;
+    private Label _locationHeader = null!;
+    private ItemList _locationList = null!;
+    private Label _locationDetail = null!;
+    private Button _singleFlyButton = null!;
+    private string _selectedCountry = "";
+    private string _selectedStartId = "airfield";
+    private bool _syncingAircraftPickers;
     private HSlider _volumeSlider = null!;
     private CheckButton _fullscreenCheck = null!;
     private OptionButton _aircraftOption = null!;
@@ -47,7 +60,6 @@ public sealed partial class Launcher : Control
     private readonly Dictionary<HotasAxis, CheckButton> _hotasInvertChecks = new();
     private readonly Dictionary<HotasAxis, Button> _hotasCalibrateButtons = new();
     private readonly Dictionary<HotasButton, Button> _hotasButtonButtons = new();
-    private readonly Dictionary<string, Button> _startButtons = new();
     private readonly LauncherNavigation _navigation = new();
     private HotasAxis? _awaitingHotasAxis;
     private HotasButton? _awaitingHotasButton;
@@ -131,6 +143,16 @@ public sealed partial class Launcher : Control
         else if (HasFlag("--open-singleplayer"))
         {
             ShowSinglePlayer();
+            if (ReadOption("--single-country") is { } reviewCountry)
+            {
+                SelectCountryByName(reviewCountry);
+            }
+
+            if (ReadOption("--single-search") is { } reviewSearch)
+            {
+                _singleSearch.Text = reviewSearch;
+                OnSingleSearchChanged(reviewSearch);
+            }
         }
 
         // --loading-shot <png>: capture the loading screen as a region load shows it (review).
@@ -324,19 +346,179 @@ public sealed partial class Launcher : Control
     {
         _singleOverlay = BuildOverlay();
         var panel = (PanelContainer)_singleOverlay.GetChild(1);
-        panel.OffsetLeft = -290.0f;
-        panel.OffsetRight = 290.0f;
-        panel.OffsetTop = -300.0f;
-        panel.OffsetBottom = 300.0f;
+        panel.OffsetLeft = -470.0f;
+        panel.OffsetRight = 470.0f;
+        panel.OffsetTop = -335.0f;
+        panel.OffsetBottom = 335.0f;
         var content = (VBoxContainer)panel.GetChild(0);
+        content.AddThemeConstantOverride("separation", 8);
 
         var title = new Label
         {
             Text = "SINGLE PLAYER",
             HorizontalAlignment = HorizontalAlignment.Center,
         };
-        title.AddThemeFontSizeOverride("font_size", 24);
+        title.AddThemeFontSizeOverride("font_size", 22);
         content.AddChild(title);
+
+        // Aircraft + loadout pickers (same source & persistence path as Settings).
+        var aircraftRow = new HBoxContainer();
+        aircraftRow.AddThemeConstantOverride("separation", 12);
+        content.AddChild(aircraftRow);
+
+        var aircraftBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        aircraftBox.AddThemeConstantOverride("separation", 2);
+        aircraftRow.AddChild(aircraftBox);
+        var aircraftLabel = new Label { Text = "Aircraft" };
+        aircraftLabel.AddThemeFontSizeOverride("font_size", 12);
+        aircraftLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
+        aircraftBox.AddChild(aircraftLabel);
+        _singleAircraftOption = new OptionButton
+        {
+            CustomMinimumSize = new Vector2(0.0f, 30.0f),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        PopulateAircraftOption(_singleAircraftOption);
+        _singleAircraftOption.ItemSelected += index =>
+        {
+            if (_syncingAircraftPickers)
+            {
+                return;
+            }
+
+            SelectPlayerAircraft(_singleAircraftOption.GetItemMetadata((int)index).AsString());
+        };
+        aircraftBox.AddChild(_singleAircraftOption);
+
+        var loadoutBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        loadoutBox.AddThemeConstantOverride("separation", 2);
+        aircraftRow.AddChild(loadoutBox);
+        var loadoutLabel = new Label { Text = "Loadout" };
+        loadoutLabel.AddThemeFontSizeOverride("font_size", 12);
+        loadoutLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
+        loadoutBox.AddChild(loadoutLabel);
+        _singleLoadoutOption = new OptionButton
+        {
+            CustomMinimumSize = new Vector2(0.0f, 30.0f),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        _singleLoadoutOption.ItemSelected += index =>
+        {
+            if (_syncingAircraftPickers)
+            {
+                return;
+            }
+
+            string loadout = index == 0
+                ? ""
+                : _singleLoadoutOption.GetItemMetadata((int)index).AsString();
+            SelectPlayerLoadout(loadout);
+        };
+        loadoutBox.AddChild(_singleLoadoutOption);
+
+        // Cross-country search bar.
+        var searchRow = new HBoxContainer();
+        searchRow.AddThemeConstantOverride("separation", 6);
+        content.AddChild(searchRow);
+        _singleSearch = new LineEdit
+        {
+            PlaceholderText = "Search all countries, cities, landmarks, mountains...",
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            CustomMinimumSize = new Vector2(0.0f, 30.0f),
+        };
+        _singleSearch.TextChanged += OnSingleSearchChanged;
+        searchRow.AddChild(_singleSearch);
+        _singleSearchClear = new Button
+        {
+            Text = "Clear",
+            CustomMinimumSize = new Vector2(68.0f, 30.0f),
+            Visible = false,
+        };
+        _singleSearchClear.Pressed += () =>
+        {
+            _singleSearch.Text = "";
+            OnSingleSearchChanged("");
+            _countryList.GrabFocus();
+        };
+        searchRow.AddChild(_singleSearchClear);
+
+        // Two-level picker: Level 1 = Countries, Level 2 = Locations grouped by kind.
+        var split = new HBoxContainer
+        {
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+            CustomMinimumSize = new Vector2(0.0f, 360.0f),
+        };
+        split.AddThemeConstantOverride("separation", 10);
+        content.AddChild(split);
+
+        var countryPane = new VBoxContainer
+        {
+            CustomMinimumSize = new Vector2(235.0f, 0.0f),
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+        };
+        countryPane.AddThemeConstantOverride("separation", 4);
+        split.AddChild(countryPane);
+        _singleCountryPane = countryPane;
+
+        var countryHeader = new Label { Text = "COUNTRIES" };
+        countryHeader.AddThemeFontSizeOverride("font_size", 12);
+        countryHeader.AddThemeColorOverride("font_color", new Color(0.65f, 0.76f, 0.68f));
+        countryPane.AddChild(countryHeader);
+
+        _countryList = new ItemList
+        {
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            AllowRmbSelect = false,
+        };
+        _countryList.AddThemeFontSizeOverride("font_size", 14);
+        _countryList.ItemSelected += OnCountrySelected;
+        _countryList.ItemActivated += _ => FocusFirstSelectableLocation();
+        countryPane.AddChild(_countryList);
+
+        var locationPane = new VBoxContainer
+        {
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+        };
+        locationPane.AddThemeConstantOverride("separation", 4);
+        split.AddChild(locationPane);
+
+        _locationHeader = new Label { Text = "LOCATIONS" };
+        _locationHeader.AddThemeFontSizeOverride("font_size", 12);
+        _locationHeader.AddThemeColorOverride("font_color", new Color(0.65f, 0.76f, 0.68f));
+        locationPane.AddChild(_locationHeader);
+
+        _locationList = new ItemList
+        {
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+            AllowRmbSelect = false,
+        };
+        _locationList.AddThemeFontSizeOverride("font_size", 14);
+        _locationList.ItemSelected += OnLocationSelected;
+        _locationList.ItemActivated += index =>
+        {
+            string id = _locationList.GetItemMetadata((int)index).AsString();
+            if (!string.IsNullOrEmpty(id))
+            {
+                StartSinglePlayer(id);
+            }
+        };
+        locationPane.AddChild(_locationList);
+
+        _countryList.FocusNeighborRight = _locationList.GetPath();
+        _locationList.FocusNeighborLeft = _countryList.GetPath();
+
+        _locationDetail = new Label
+        {
+            Text = "",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            CustomMinimumSize = new Vector2(0.0f, 20.0f),
+        };
+        _locationDetail.AddThemeFontSizeOverride("font_size", 12);
+        _locationDetail.AddThemeColorOverride("font_color", new Color(0.75f, 0.84f, 0.76f));
+        content.AddChild(_locationDetail);
 
         _singleStatus = new Label
         {
@@ -348,77 +530,353 @@ public sealed partial class Launcher : Control
         _singleStatus.AddThemeColorOverride("font_color", new Color(0.62f, 0.72f, 0.64f));
         content.AddChild(_singleStatus);
 
-        var scroll = new ScrollContainer
-        {
-            CustomMinimumSize = new Vector2(0.0f, 320.0f),
-            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
-        };
-        content.AddChild(scroll);
-        var startList = new VBoxContainer();
-        startList.AddThemeConstantOverride("separation", 4);
-        scroll.AddChild(startList);
-
-        foreach (TheatreCatalog.StartLocation start in TheatreCatalog.StartLocations)
-        {
-            bool installed = start.LayerId.Length == 0
-                || TheatreCatalog.IsInstalled(start.LayerId);
-            var button = new Button
-            {
-                Text = installed ? start.Label : $"{start.Label} (not installed)",
-                Disabled = !installed,
-                CustomMinimumSize = new Vector2(0.0f, 38.0f),
-            };
-            string id = start.Id;
-            button.Pressed += () => StartSinglePlayer(id);
-            startList.AddChild(button);
-            _startButtons[id] = button;
-        }
-
-        var note = new Label
-        {
-            Text = "Capital and mountain starts switch to the Europe theatre. "
-                + "The theatre itself is chosen in Settings.",
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-        };
-        note.AddThemeFontSizeOverride("font_size", 12);
-        note.AddThemeColorOverride("font_color", new Color(0.72f, 0.76f, 0.70f));
-        content.AddChild(note);
-
-        var configure = new Button
-        {
-            Text = "Aircraft / loadout / theatre",
-            CustomMinimumSize = new Vector2(0.0f, 34.0f),
-        };
-        configure.Pressed += ShowSettings;
-        content.AddChild(configure);
+        var actions = new HBoxContainer();
+        actions.AddThemeConstantOverride("separation", 8);
+        content.AddChild(actions);
 
         var back = new Button
         {
             Text = "Back",
-            CustomMinimumSize = new Vector2(0.0f, 34.0f),
+            CustomMinimumSize = new Vector2(120.0f, 36.0f),
         };
         back.Pressed += Back;
-        content.AddChild(back);
+        actions.AddChild(back);
+
+        var configure = new Button
+        {
+            Text = "Settings / theatre",
+            CustomMinimumSize = new Vector2(180.0f, 36.0f),
+        };
+        configure.Pressed += ShowSettings;
+        actions.AddChild(configure);
+
+        _singleFlyButton = new Button
+        {
+            Text = "Fly",
+            CustomMinimumSize = new Vector2(0.0f, 36.0f),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        _singleFlyButton.AddThemeFontSizeOverride("font_size", 16);
+        _singleFlyButton.Pressed += () => StartSinglePlayer(_selectedStartId);
+        actions.AddChild(_singleFlyButton);
+
+        SyncAircraftPickers();
+    }
+
+    private void PopulateCountryList()
+    {
+        _countryList.Clear();
+        IReadOnlyList<StartLocationEntry> all = TheatreCatalog.StartLocations;
+        string[] countries = StartLocationCatalog.Countries(all);
+        var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        for (int i = 0; i < all.Count; i++)
+        {
+            string c = all[i].Country;
+            counts[c] = counts.TryGetValue(c, out int n) ? n + 1 : 1;
+        }
+
+        int selectedIdx = 0;
+        for (int i = 0; i < countries.Length; i++)
+        {
+            string country = countries[i];
+            int idx = _countryList.AddItem($"{country} ({counts[country]})");
+            _countryList.SetItemMetadata(idx, country);
+            if (string.Equals(country, _selectedCountry, StringComparison.OrdinalIgnoreCase))
+            {
+                selectedIdx = idx;
+            }
+        }
+
+        if (_countryList.ItemCount > 0)
+        {
+            _countryList.Select(selectedIdx);
+            _countryList.EnsureCurrentIsVisible();
+            _selectedCountry = _countryList.GetItemMetadata(selectedIdx).AsString();
+        }
+    }
+
+    private void SelectCountryByName(string country)
+    {
+        for (int i = 0; i < _countryList.ItemCount; i++)
+        {
+            string name = _countryList.GetItemMetadata(i).AsString();
+            if (string.Equals(name, country, StringComparison.OrdinalIgnoreCase))
+            {
+                _countryList.Select(i);
+                _countryList.EnsureCurrentIsVisible();
+                OnCountrySelected(i);
+                return;
+            }
+        }
+    }
+
+    private void OnCountrySelected(long index)
+    {
+        if (index < 0 || index >= _countryList.ItemCount)
+        {
+            return;
+        }
+
+        _selectedCountry = _countryList.GetItemMetadata((int)index).AsString();
+        PopulateLocationsForCountry(_selectedCountry);
+    }
+
+    private void OnSingleSearchChanged(string query)
+    {
+        bool searching = !string.IsNullOrWhiteSpace(query);
+        _singleSearchClear.Visible = searching;
+        _singleCountryPane.Visible = !searching;
+        if (searching)
+        {
+            PopulateSearchResults(query);
+        }
+        else
+        {
+            PopulateLocationsForCountry(_selectedCountry);
+        }
+    }
+
+    private void PopulateLocationsForCountry(string country)
+    {
+        _locationList.Clear();
+        StartLocationEntry[] entries = StartLocationCatalog.ForCountry(
+            TheatreCatalog.StartLocations, country);
+        _locationHeader.Text = $"{country.ToUpperInvariant()}  ({entries.Length} starts)";
+
+        var counts = new Dictionary<StartLocationKind, int>();
+        foreach (StartLocationEntry entry in entries)
+        {
+            counts[entry.Kind] = counts.TryGetValue(entry.Kind, out int n) ? n + 1 : 1;
+        }
+
+        StartLocationKind? currentKind = null;
+        int rememberIdx = -1;
+        int firstSelectableIdx = -1;
+        string rememberedId = LaunchConfig.CurrentStartLocation;
+
+        foreach (StartLocationEntry entry in entries)
+        {
+            if (currentKind != entry.Kind)
+            {
+                currentKind = entry.Kind;
+                string header =
+                    $"── {StartLocationCatalog.KindGroupLabel(entry.Kind).ToUpperInvariant()} " +
+                    $"({counts[entry.Kind]}) ──";
+                int headerIdx = _locationList.AddItem(header, selectable: false);
+                _locationList.SetItemCustomFgColor(headerIdx, new Color(0.62f, 0.78f, 0.68f));
+                _locationList.SetItemMetadata(headerIdx, "");
+            }
+
+            int idx = AddLocationListItem(entry, includeCountry: false, rememberedId);
+            if (entry.Id == _selectedStartId || (rememberIdx < 0 && entry.Id == rememberedId))
+            {
+                rememberIdx = idx;
+            }
+
+            if (firstSelectableIdx < 0 && !_locationList.IsItemDisabled(idx))
+            {
+                firstSelectableIdx = idx;
+            }
+        }
+
+        SelectLocationIndex(rememberIdx >= 0 ? rememberIdx : firstSelectableIdx);
+    }
+
+    private void PopulateSearchResults(string query)
+    {
+        _locationList.Clear();
+        StartLocationEntry[] matches = StartLocationCatalog.Search(
+            TheatreCatalog.StartLocations, query);
+        _locationHeader.Text = $"SEARCH RESULTS  ({matches.Length} matching \"{query.Trim()}\")";
+
+        if (matches.Length == 0)
+        {
+            int emptyIdx = _locationList.AddItem("No matching start locations.", selectable: false);
+            _locationList.SetItemCustomFgColor(emptyIdx, new Color(0.65f, 0.68f, 0.66f));
+            _locationList.SetItemMetadata(emptyIdx, "");
+            UpdateLocationDetail(null);
+            return;
+        }
+
+        int rememberIdx = -1;
+        int firstSelectableIdx = -1;
+        string rememberedId = LaunchConfig.CurrentStartLocation;
+        foreach (StartLocationEntry entry in matches)
+        {
+            int idx = AddLocationListItem(entry, includeCountry: true, rememberedId);
+            if (entry.Id == _selectedStartId)
+            {
+                rememberIdx = idx;
+            }
+
+            if (firstSelectableIdx < 0 && !_locationList.IsItemDisabled(idx))
+            {
+                firstSelectableIdx = idx;
+            }
+        }
+
+        SelectLocationIndex(rememberIdx >= 0 ? rememberIdx : firstSelectableIdx);
+    }
+
+    private int AddLocationListItem(
+        StartLocationEntry entry, bool includeCountry, string rememberedId)
+    {
+        StartLocationAvailability availability = TheatreCatalog.CheckStartAvailability(entry);
+        string text = includeCountry
+            ? $"{entry.Label}  ·  {entry.Country} ({StartLocationCatalog.KindSingularLabel(entry.Kind)})"
+            : entry.Label;
+        if (entry.GlobeOnly)
+        {
+            text += "  [Globe]";
+        }
+
+        if (entry.Id == rememberedId)
+        {
+            text += "  [current]";
+        }
+
+        if (!availability.Available)
+        {
+            text += $"  — {availability.DisabledReason}";
+        }
+
+        int idx = _locationList.AddItem(text);
+        _locationList.SetItemMetadata(idx, entry.Id);
+        if (!availability.Available)
+        {
+            _locationList.SetItemDisabled(idx, true);
+            _locationList.SetItemCustomFgColor(idx, new Color(0.52f, 0.56f, 0.54f));
+        }
+        else if (entry.Id == rememberedId)
+        {
+            _locationList.SetItemCustomFgColor(idx, new Color(0.84f, 0.96f, 0.78f));
+        }
+        else if (entry.GlobeOnly)
+        {
+            _locationList.SetItemCustomFgColor(idx, new Color(0.76f, 0.88f, 0.96f));
+        }
+
+        return idx;
+    }
+
+    private void SelectLocationIndex(int index)
+    {
+        if (index < 0 || index >= _locationList.ItemCount)
+        {
+            UpdateLocationDetail(null);
+            return;
+        }
+
+        _locationList.Select(index);
+        _locationList.EnsureCurrentIsVisible();
+        OnLocationSelected(index);
+    }
+
+    private void FocusFirstSelectableLocation()
+    {
+        if (_locationList.ItemCount == 0)
+        {
+            return;
+        }
+
+        int[] selected = _locationList.GetSelectedItems();
+        if (selected.Length == 0)
+        {
+            for (int i = 0; i < _locationList.ItemCount; i++)
+            {
+                if (_locationList.IsItemSelectable(i) && !_locationList.IsItemDisabled(i))
+                {
+                    SelectLocationIndex(i);
+                    break;
+                }
+            }
+        }
+
+        _locationList.GrabFocus();
+    }
+
+    private void OnLocationSelected(long index)
+    {
+        if (index < 0 || index >= _locationList.ItemCount)
+        {
+            UpdateLocationDetail(null);
+            return;
+        }
+
+        string id = _locationList.GetItemMetadata((int)index).AsString();
+        StartLocationEntry? entry = TheatreCatalog.FindStartLocation(id);
+        if (entry is not null)
+        {
+            _selectedStartId = entry.Id;
+        }
+
+        UpdateLocationDetail(entry);
+    }
+
+    private void UpdateLocationDetail(StartLocationEntry? entry)
+    {
+        if (entry is null)
+        {
+            _locationDetail.Text = "Select a start location to fly.";
+            _locationDetail.AddThemeColorOverride("font_color", new Color(0.70f, 0.75f, 0.72f));
+            _singleFlyButton.Disabled = true;
+            _singleFlyButton.Text = "Fly";
+            return;
+        }
+
+        StartLocationAvailability availability = TheatreCatalog.CheckStartAvailability(entry);
+        string latDir = entry.Latitude >= 0 ? "N" : "S";
+        string lonDir = entry.Longitude >= 0 ? "E" : "W";
+        string altText = entry.Airborne
+            ? $"{entry.AltitudeMeters:0} m AGL · hdg {entry.HeadingDegrees:000}°T"
+            : "runway start";
+        string modeText = entry.GlobeOnly
+            ? "Round-Earth (--globe) enabled automatically"
+            : entry.RequiresEurope
+                ? "Europe theatre"
+                : TheatreCatalog.Name(GameSettings.Theatre);
+
+        if (!availability.Available)
+        {
+            _locationDetail.Text =
+                $"{entry.Label} ({entry.Country}) — Unavailable: {availability.DisabledReason}";
+            _locationDetail.AddThemeColorOverride("font_color", new Color(0.92f, 0.72f, 0.45f));
+            _singleFlyButton.Disabled = true;
+            _singleFlyButton.Text = "Unavailable";
+            return;
+        }
+
+        _locationDetail.Text =
+            $"{entry.Label} · {entry.Country} · {Math.Abs(entry.Latitude):F2}°{latDir}, " +
+            $"{Math.Abs(entry.Longitude):F2}°{lonDir} · {altText} · {modeText}";
+        _locationDetail.AddThemeColorOverride(
+            "font_color",
+            entry.GlobeOnly
+                ? new Color(0.74f, 0.88f, 0.96f)
+                : new Color(0.74f, 0.85f, 0.76f));
+        _singleFlyButton.Disabled = false;
+        _singleFlyButton.Text = entry.GlobeOnly
+            ? $"Fly from {entry.Label} (Globe)"
+            : $"Fly from {entry.Label}";
     }
 
     private void StartSinglePlayer(string locationId)
     {
-        TheatreCatalog.StartLocation? location =
-            TheatreCatalog.FindStartLocation(locationId);
+        StartLocationEntry? location = TheatreCatalog.FindStartLocation(locationId);
         if (location is null)
         {
             return;
         }
 
-        if (location.LayerId.Length > 0)
+        StartLocationAvailability availability = TheatreCatalog.CheckStartAvailability(location);
+        if (!availability.Available)
         {
-            if (!TheatreCatalog.IsInstalled(TheatreCatalog.EuropeId)
-                || !TheatreCatalog.IsInstalled(location.LayerId))
-            {
-                _singleStatus.Text = $"The {location.Label} layer is not installed.";
-                return;
-            }
+            _singleStatus.Text = $"{location.Label}: {availability.DisabledReason}.";
+            return;
+        }
 
+        if (location.RequiresEurope)
+        {
             GameSettings.Theatre = TheatreCatalog.EuropeId;
         }
 
@@ -426,35 +884,49 @@ public sealed partial class Launcher : Control
         GameSettings.Save();
         LaunchConfig.Reset();
         LaunchConfig.StartLocation = location.Id;
+        LaunchConfig.Globe = location.GlobeOnly;
         HideSinglePlayer();
         LoadingScreen.Go("res://scenes/Main.tscn", location.Label, SinglePlayerDetail);
     }
 
-    private void ShowSinglePlayer()
+    private void RefreshSinglePlayerSummary()
     {
-        TheatreCatalog.StartLocation? start =
-            TheatreCatalog.FindStartLocation(LaunchConfig.CurrentStartLocation);
-        _singleStatus.Text =
-            $"Aircraft: {GameSettings.PlayerAircraft}  ·  " +
-            $"Loadout: {(string.IsNullOrEmpty(GameSettings.PlayerLoadout) ? "None" : GameSettings.PlayerLoadout)}\n" +
-            $"Weather: {LaunchConfig.Weather}  ·  " +
-            $"Theatre: {TheatreCatalog.Name(GameSettings.Theatre)}  ·  " +
-            $"Start: {start?.Label ?? LaunchConfig.CurrentStartLocation}";
-        foreach ((string id, Button button) in _startButtons)
+        if (_singleStatus is null)
         {
-            button.Text = TheatreCatalog.FindStartLocation(id) is { } location
-                ? $"{location.Label}" +
-                  (button.Disabled ? " (not installed)" : "") +
-                  (id == LaunchConfig.CurrentStartLocation ? "  [current]" : "")
-                : id;
-            button.AddThemeColorOverride(
-                "font_color",
-                id == LaunchConfig.CurrentStartLocation
-                    ? new Color(0.85f, 0.93f, 0.78f)
-                    : new Color(0.92f, 0.94f, 0.88f));
+            return;
         }
 
+        SyncAircraftPickers();
+        string aircraftName = AircraftRegistry.DisplayNameFor(GameSettings.PlayerAircraft);
+        string loadout = string.IsNullOrEmpty(GameSettings.PlayerLoadout)
+            ? "None"
+            : GameSettings.PlayerLoadout;
+        _singleStatus.Text =
+            $"{aircraftName}  ·  Loadout: {loadout}  ·  " +
+            $"Weather: {LaunchConfig.Weather}  ·  Theatre: {TheatreCatalog.Name(GameSettings.Theatre)}";
+    }
+
+    private void ShowSinglePlayer()
+    {
+        string currentId = LaunchConfig.CurrentStartLocation;
+        StartLocationEntry? current = TheatreCatalog.FindStartLocation(currentId)
+            ?? TheatreCatalog.FindStartLocation("airfield");
+        _selectedStartId = current?.Id ?? "airfield";
+        _selectedCountry = current?.Country ?? "France";
+
+        _singleSearch.Text = "";
+        _singleSearchClear.Visible = false;
+        _singleCountryPane.Visible = true;
+
+        PopulateCountryList();
+        PopulateLocationsForCountry(_selectedCountry);
+        RefreshSinglePlayerSummary();
+
         NavigateTo(LauncherScreen.SinglePlayer);
+        if (ReadOption("--launcher-shot") is null)
+        {
+            _countryList.GrabFocus();
+        }
     }
 
     private void HideSinglePlayer() => _singleOverlay.Visible = false;
@@ -939,6 +1411,27 @@ public sealed partial class Launcher : Control
             return;
         }
 
+        if (_navigation.Current == LauncherScreen.SinglePlayer
+            && _singleSearch is not null
+            && _singleSearch.HasFocus()
+            && @event is InputEventKey searchEsc && searchEsc.Pressed && !searchEsc.Echo
+            && (searchEsc.Keycode == Key.Escape || searchEsc.PhysicalKeycode == Key.Escape))
+        {
+            if (!string.IsNullOrEmpty(_singleSearch.Text))
+            {
+                _singleSearch.Text = "";
+                OnSingleSearchChanged("");
+                _countryList.GrabFocus();
+            }
+            else
+            {
+                Back();
+            }
+
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
         if (_rebindAction is null || @event is not InputEventKey key || !key.Pressed
             || key.Echo)
         {
@@ -982,6 +1475,17 @@ public sealed partial class Launcher : Control
             && button.ButtonIndex == JoyButton.Back;
         if (!back || _navigation.Current == LauncherScreen.MainMenu)
         {
+            return;
+        }
+
+        if (_navigation.Current == LauncherScreen.SinglePlayer
+            && _singleSearch is not null
+            && !string.IsNullOrEmpty(_singleSearch.Text))
+        {
+            _singleSearch.Text = "";
+            OnSingleSearchChanged("");
+            _countryList.GrabFocus();
+            GetViewport().SetInputAsHandled();
             return;
         }
 
@@ -1207,43 +1711,15 @@ public sealed partial class Launcher : Control
 
         content.AddChild(new Label { Text = "Player aircraft" });
         _aircraftOption = new OptionButton();
-        _aircraftOption.AddItem("Supermarine Spitfire LF Mk IX");
-        _aircraftOption.SetItemMetadata(0, "spitfire-mk9");
-        _aircraftOption.AddItem("Messerschmitt Bf 109 G-6");
-        _aircraftOption.SetItemMetadata(1, "bf109-g6");
-        _aircraftOption.AddItem("North American P-51D-25 Mustang");
-        _aircraftOption.SetItemMetadata(2, "p51d-25");
-        _aircraftOption.AddItem("Focke-Wulf Fw 190 A-8");
-        _aircraftOption.SetItemMetadata(3, "fw190-a8");
-        _aircraftOption.AddItem("Republic P-47D-25 Thunderbolt");
-        _aircraftOption.SetItemMetadata(4, "p47d-25");
-        _aircraftOption.AddItem("Hawker Typhoon Mk Ib");
-        _aircraftOption.SetItemMetadata(5, "typhoon-1b");
-        _aircraftOption.AddItem("Hawker Tempest V");
-        _aircraftOption.SetItemMetadata(6, "tempest-v");
-        _aircraftOption.AddItem("Supermarine Spitfire F Mk XIVe");
-        _aircraftOption.SetItemMetadata(7, "spitfire-mk14");
-        _aircraftOption.AddItem("Focke-Wulf Fw 190 D-9");
-        _aircraftOption.SetItemMetadata(8, "fw190-d9");
-        _aircraftOption.AddItem("Messerschmitt Bf 109 K-4");
-        _aircraftOption.SetItemMetadata(9, "bf109-k4");
-        _aircraftOption.AddItem("Messerschmitt Bf 110 G-4");
-        _aircraftOption.SetItemMetadata(10, "bf110-g4");
-        _aircraftOption.AddItem("Arado Ar 234 B-2 Blitz");
-        _aircraftOption.SetItemMetadata(11, "ar234-b2");
-        _aircraftOption.AddItem("Messerschmitt Me 262 A-1a");
-        _aircraftOption.SetItemMetadata(12, "me262-a1a");
-        _aircraftOption.AddItem("de Havilland Mosquito FB Mk VI");
-        _aircraftOption.SetItemMetadata(13, "mosquito-fb6");
-        _aircraftOption.AddItem("P-38J-25 Lightning");
-        _aircraftOption.SetItemMetadata(14, "p38j");
-        _aircraftOption.Selected = AircraftIndex(GameSettings.PlayerAircraft);
+        PopulateAircraftOption(_aircraftOption);
         _aircraftOption.ItemSelected += index =>
         {
-            GameSettings.PlayerAircraft =
-                _aircraftOption.GetItemMetadata((int)index).AsString();
-            RefreshLoadoutOptions(GameSettings.PlayerAircraft);
-            GameSettings.Save();
+            if (_syncingAircraftPickers)
+            {
+                return;
+            }
+
+            SelectPlayerAircraft(_aircraftOption.GetItemMetadata((int)index).AsString());
         };
         content.AddChild(_aircraftOption);
 
@@ -1251,14 +1727,19 @@ public sealed partial class Launcher : Control
         _loadoutOption = new OptionButton();
         _loadoutOption.ItemSelected += index =>
         {
+            if (_syncingAircraftPickers)
+            {
+                return;
+            }
+
             // Index 0 is "None"; the rest map to the aircraft's loadout names.
-            GameSettings.PlayerLoadout = index == 0
+            string loadout = index == 0
                 ? ""
                 : _loadoutOption.GetItemMetadata((int)index).AsString();
-            GameSettings.Save();
+            SelectPlayerLoadout(loadout);
         };
         content.AddChild(_loadoutOption);
-        RefreshLoadoutOptions(GameSettings.PlayerAircraft);
+        SyncAircraftPickers();
 
         content.AddChild(new Label { Text = "Theatre" });
         _theatreOption = new OptionButton();
@@ -1342,61 +1823,108 @@ public sealed partial class Launcher : Control
         content.AddChild(close);
     }
 
-    private static int AircraftIndex(string id) => id switch
+    private static void PopulateAircraftOption(OptionButton option)
     {
-        "bf109-g6" => 1,
-        "p51d-25" => 2,
-        "fw190-a8" => 3,
-        "fw190-d9" => 8,
-        "bf110-g4" => 10,
-        "p47d-25" => 4,
-        "typhoon-1b" => 5,
-        "tempest-v" => 6,
-        "spitfire-mk14" => 7,
-        "bf109-k4" => 9,
-        "ar234-b2" => 11,
-        "me262-a1a" => 12,
-        "mosquito-fb6" => 13,
-        "p38j" => 14,
-        _ => 0,
-    };
+        option.Clear();
+        IReadOnlyList<AircraftCatalogEntry> all = AircraftRegistry.All;
+        for (int i = 0; i < all.Count; i++)
+        {
+            option.AddItem(all[i].DisplayName);
+            option.SetItemMetadata(i, all[i].Id);
+        }
+    }
+
+    private void SelectPlayerAircraft(string aircraftId)
+    {
+        if (string.IsNullOrEmpty(aircraftId))
+        {
+            return;
+        }
+
+        GameSettings.PlayerAircraft = aircraftId;
+        SyncAircraftPickers();
+        GameSettings.Save();
+        RefreshSinglePlayerSummary();
+    }
+
+    private void SelectPlayerLoadout(string loadoutName)
+    {
+        GameSettings.PlayerLoadout = loadoutName ?? "";
+        SyncAircraftPickers();
+        GameSettings.Save();
+        RefreshSinglePlayerSummary();
+    }
 
     /// <summary>
-    /// Rebuilds the loadout picker for the selected aircraft: "None" plus that
-    /// aircraft's loadout names (spec 0011 S5b goal 1). A saved loadout the new
-    /// aircraft does not have falls back to None, so switching type never carries a
-    /// stale store fit.
+    /// Synchronises the aircraft and loadout pickers in both Settings and Single Player
+    /// from <see cref="GameSettings"/> (one code path). A saved loadout the selected
+    /// aircraft does not carry falls back to None so switching type never keeps a stale fit.
     /// </summary>
-    private void RefreshLoadoutOptions(string aircraftId)
+    private void SyncAircraftPickers()
     {
-        _loadoutOption.Clear();
-        _loadoutOption.AddItem("None");
-        int selected = 0;
-        LoadoutDefinition[] loadouts = StoreCatalog.LoadFor(aircraftId);
+        _syncingAircraftPickers = true;
+        try
+        {
+            int aircraftIdx = AircraftRegistry.IndexOf(GameSettings.PlayerAircraft);
+            if (_aircraftOption is not null && aircraftIdx >= 0)
+            {
+                _aircraftOption.Selected = aircraftIdx;
+            }
+
+            if (_singleAircraftOption is not null && aircraftIdx >= 0)
+            {
+                _singleAircraftOption.Selected = aircraftIdx;
+            }
+
+            LoadoutDefinition[] loadouts = StoreCatalog.LoadFor(GameSettings.PlayerAircraft);
+            int selectedLoadout = 0;
+            for (int i = 0; i < loadouts.Length; i++)
+            {
+                if (loadouts[i].Name == GameSettings.PlayerLoadout)
+                {
+                    selectedLoadout = i + 1;
+                    break;
+                }
+            }
+
+            if (selectedLoadout == 0 && !string.IsNullOrEmpty(GameSettings.PlayerLoadout))
+            {
+                GameSettings.PlayerLoadout = "";
+            }
+
+            PopulateLoadoutOption(_loadoutOption, loadouts, selectedLoadout);
+            PopulateLoadoutOption(_singleLoadoutOption, loadouts, selectedLoadout);
+        }
+        finally
+        {
+            _syncingAircraftPickers = false;
+        }
+    }
+
+    private static void PopulateLoadoutOption(
+        OptionButton? option, LoadoutDefinition[] loadouts, int selectedIndex)
+    {
+        if (option is null)
+        {
+            return;
+        }
+
+        option.Clear();
+        option.AddItem("None");
         for (int i = 0; i < loadouts.Length; i++)
         {
-            _loadoutOption.AddItem(loadouts[i].Name);
-            _loadoutOption.SetItemMetadata(i + 1, loadouts[i].Name);
-            if (loadouts[i].Name == GameSettings.PlayerLoadout)
-            {
-                selected = i + 1;
-            }
+            option.AddItem(loadouts[i].Name);
+            option.SetItemMetadata(i + 1, loadouts[i].Name);
         }
 
-        if (selected == 0 && !string.IsNullOrEmpty(GameSettings.PlayerLoadout))
-        {
-            // The saved loadout does not exist for this aircraft.
-            GameSettings.PlayerLoadout = "";
-        }
-
-        _loadoutOption.Selected = selected;
+        option.Selected = selectedIndex;
     }
 
     private void ShowSettings()
     {
         _volumeSlider.Value = GameSettings.MasterVolume;
         _fullscreenCheck.ButtonPressed = GameSettings.Fullscreen;
-        _aircraftOption.Selected = AircraftIndex(GameSettings.PlayerAircraft);
+        SyncAircraftPickers();
         _hudScaleSlider.Value = GameSettings.HudScale;
         _invertPitchCheck.ButtonPressed = GameSettings.InvertPitch;
         for (int i = 0; i < _theatreOption.ItemCount; i++)
@@ -1439,6 +1967,7 @@ public sealed partial class Launcher : Control
         switch (_navigation.Current)
         {
             case LauncherScreen.SinglePlayer:
+                RefreshSinglePlayerSummary();
                 _singleOverlay.Visible = true;
                 break;
             case LauncherScreen.Missions:
