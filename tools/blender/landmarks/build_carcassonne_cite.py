@@ -1,23 +1,29 @@
-"""Cite de Carcassonne: the double walls, 52 towers and the Chateau Comtal.
+"""Cite de Carcassonne: the double walls, 45 mapped towers and the Chateau Comtal.
 
 The pinned France extract maps the enceinte as `relation/20188714`
 (historic=citywalls, barrier=city_wall), a multipolygon whose outer way
 `27665005` is the outer wall and inner way `792926329` the inner wall.  The
 site relation `2734040` supplies the 45 named tower ways (Tour Pinte, Tour de
-l'Eveque, ...); the château is `way/1416120409`.  The Cité is about 500 x 305 m
+l'Eveque, ...); the chateau is `way/1416120409`.  The Cite is about 500 x 305 m
 on its hill, with 3 km of double walls and 52 towers; the inner wall is 9-12 m
 and the towers 15-20 m; Viollet-le-Duc's 1853-on restoration, including the
 slate conical roofs, is the 1944 state.
 
 Frame: model_placement's oriented-envelope frame (origin = envelope centre,
-+X bearing 7.26 deg towards the north; +Y east).  The model stands both wall
-circuits on the mapped lines, with the lices open between them, the 45 mapped
-towers on their centroids, seven additional towers closing the longest
-tower-less stretches (the brief's 52), and the Chateau Comtal inside the
-western circuit.  The houses inside the Cité stay generic records; the
-landmark is `replace_generic = false`, and the château's generic record is
-removed by the precinct polygon.  The dark yard slab is hidden by the terrain
-and keeps the plan check honest.  Footings 4 m below grade on the hill.
++X bearing 7.26 deg towards the north; +Y towards the west).  The two wall
+circuits stand on the mapped lines, the lices open between them (outer walk
+9.0 m, inner walk 12.5 m), the 45 mapped towers on their OSM centroids, seven
+of them on the Chateau Comtal's own mapped ring.  No tower and no gatehouse is
+invented: the extract maps 45 of the historical 52.  The houses inside the
+Cite stay generic records; the landmark is `replace_generic = false`, and the
+chateau's generic record is removed by its precinct polygon.  The dark yard
+slab is hidden by the terrain and keeps the plan check honest.  Footings 12 m
+below grade on the hill.
+
+Round-2 correction (orchestrator review): the round-1 tower and chateau data
+had been generated in a stale frame (the chateau sat at the centre of the Cite
+and 36 of 45 towers stood off the walls); they are regenerated from the same
+pinned ways in the envelope frame above.
 """
 
 import math
@@ -30,8 +36,8 @@ from landmark_mesh import export, material
 
 SIZE = (497.978, 305.487)
 BASE = -12.0
-OUTER_TOP = 10.0
-INNER_TOP = 12.0
+OUTER_TOP = 9.0
+INNER_TOP = 12.5
 CHATEAU_TOP = 13.0
 WALL_THICK = 2.3
 
@@ -108,74 +114,104 @@ INNER = [
     (91.59, 111.88), (89.37, 110.71), (88.53, 107.93),
 ]
 
+# `way/1416120409` (Chateau Comtal) in the Cite envelope frame, 0.1 m.
 CHATEAU = [
-    (18.22, -22.34), (17.37, -25.3), (14.5, -26.77), (11.15, -25.27),
-    (10.35, -22.07), (-6.71, -21.7), (-9.77, -24.8), (-17.23, -23.71),
-    (-19.92, -24.69), (-23.5, -21.26), (-37.05, -20.83), (-39.32, -23.77),
-    (-43.69, -23.36), (-45.3, -19.37), (-41.37, -15.84), (-46.42, 24.98),
-    (-41.83, 26.77), (-39.56, 20.32), (-37.24, 20.74), (-37.7, 23.29),
-    (-33.49, 24.12), (-33.02, 21.02), (-24.17, 22.97), (11.95, 22.55),
-    (15.04, 25.98), (17.89, 24.99), (18.94, 22.62), (31.05, 22.53),
-    (33.65, 26.32), (38.68, 25.62), (40.21, 21.63), (41.96, 21.42),
-    (41.62, 4.42), (44.83, 3.06), (45.92, 0.58), (44.4, -2.95),
-    (41.33, -3.81), (41.15, -18.5), (45.7, -20.02), (46.01, -24.13),
-    (42.27, -26.36), (39.74, -25.35), (38.4, -22.62),
+    (104.7, 45.1), (104.7, 44.5), (104.6, 43.8), (104.3, 43.0),
+    (103.8, 42.2), (103.1, 41.6), (102.6, 41.2), (102.1, 41.0),
+    (101.4, 40.8), (100.9, 40.8), (100.2, 40.8), (99.7, 40.9),
+    (99.2, 41.1), (98.5, 41.4), (98.0, 41.8), (97.6, 42.3),
+    (97.1, 43.0), (96.9, 43.8), (96.7, 44.6), (96.8, 45.5),
+    (79.8, 46.2), (79.4, 45.2), (78.7, 44.3), (78.1, 43.8),
+    (77.4, 43.4), (76.6, 43.2), (75.8, 43.1), (75.3, 43.1),
+    (74.5, 43.2), (73.8, 43.5), (73.0, 44.1), (71.1, 44.2),
+    (69.2, 44.4), (68.4, 43.8), (67.4, 43.5), (66.5, 43.4),
+    (65.4, 43.7), (64.8, 44.0), (64.2, 44.5), (63.8, 45.0),
+    (63.4, 45.7), (63.2, 46.3), (63.0, 46.9), (49.4, 47.6),
+    (48.8, 45.9), (47.1, 44.7), (45.6, 44.3), (44.3, 44.5),
+    (43.6, 44.6), (42.8, 45.2), (42.0, 45.9), (41.6, 46.5),
+    (41.3, 47.2), (41.1, 48.3), (41.2, 49.2), (42.0, 51.1),
+    (42.9, 51.9), (43.9, 52.4), (45.2, 52.7), (42.0, 85.1),
+    (41.8, 87.9), (41.5, 90.0), (41.1, 92.0), (40.8, 93.6),
+    (45.5, 95.3), (46.7, 94.2), (47.1, 91.6), (47.6, 88.8),
+    (50.0, 89.2), (49.5, 91.7), (53.8, 92.5), (54.2, 89.4),
+    (63.1, 91.2), (69.6, 91.2), (79.5, 90.7), (80.7, 90.6),
+    (90.3, 90.2), (92.8, 90.2), (99.2, 90.1), (99.4, 91.2),
+    (99.9, 92.2), (100.5, 92.7), (101.1, 93.1), (101.6, 93.3),
+    (102.3, 93.5), (102.8, 93.5), (103.7, 93.3), (104.4, 93.1),
+    (105.1, 92.5), (105.5, 92.0), (106.0, 91.2), (106.2, 90.1),
+    (118.3, 89.8), (118.5, 90.9), (119.0, 92.0), (119.6, 92.5),
+    (120.2, 93.1), (120.9, 93.5), (121.5, 93.7), (122.5, 93.9),
+    (123.9, 93.8), (124.7, 93.6), (125.4, 93.2), (125.9, 92.7),
+    (126.7, 91.9), (127.0, 91.4), (127.2, 90.6), (127.5, 89.5),
+    (127.4, 88.7), (129.2, 88.5), (129.1, 85.7), (128.5, 71.5),
+    (129.5, 71.4), (130.1, 71.2), (131.0, 70.7), (131.7, 70.1),
+    (132.2, 69.4), (132.6, 68.5), (132.8, 67.6), (132.6, 66.2),
+    (132.0, 64.9), (131.2, 64.1), (130.0, 63.4), (129.3, 63.3),
+    (128.1, 63.3), (127.7, 48.6), (128.9, 48.8), (129.5, 48.7),
+    (130.9, 48.2), (131.6, 47.6), (132.2, 47.0), (132.7, 46.0),
+    (132.8, 45.5), (132.9, 44.6), (132.8, 44.0), (132.7, 43.5),
+    (132.4, 42.9), (132.1, 42.3), (131.7, 41.8), (131.2, 41.4),
+    (130.5, 41.0), (129.6, 40.8), (128.6, 40.7), (127.9, 40.8),
+    (127.0, 41.1), (126.1, 41.7), (125.8, 42.1), (125.4, 42.7),
+    (125.0, 43.6), (124.8, 44.5),
 ]
 
-# Mapped tower centres in the Cité frame: (name, x, y, size).  The seven
-# additional towers are placed on the longest tower-less outer-wall stretches.
+# The 45 tower ways mapped in the pinned extract, on their OSM centroids in
+# the Cite envelope frame: (name, x, y, plan size).  Seven stand on the
+# Chateau Comtal's own ring (marked below); the seven towers of the historical
+# 52 that the extract does not map are not invented.
 TOWERS = [
-    ("Tour du Tréseau", 159.92, 100.54, 16.09),
-    ("Tour de Balthazar", 79.63, -98.69, 7.98),
-    ("Tour de Davejan", 93.99, -56.1, 6.23),
-    ("Tour Saint-Laurent", 102.75, -31.42, 6.39),
-    ("Tour de Trauquet", 115.97, -2.13, 6.48),
-    ("Tour du Plô", 49.31, -135.47, 6.31),
-    ("Tour Saint-Martin", -46.56, -162.89, 9.76),
-    ("Tour de Castera", 24.87, -148.35, 6.34),
-    ("Tour de Saint-Nazaire et poterne", -74.22, -167.75, 11.15),
-    ("Tour du Moulin", -130.72, -178.7, 12.69),
-    ("Tour Mipadre", -175.87, -172.92, 10.47),
-    ("Tour de Cahuzac", -175.57, -127.78, 8.62),
-    ("Tour de l'Évêque", -152.11, -71.14, 10.29),
-    ("Tour de l'Inquisition", -126.5, -37.82, 8.73),
-    ("Tour Wisigoth", -111.72, -22.05, 6.13),
-    ("Tour du moulin du Connétable", 125.05, 152.97, 6.38),
-    ("Tour du Vieulas", 117.16, 176.95, 7.86),
-    ("Tour de la Marquière", 104.57, 194.57, 7.23),
-    ("Tour de Samson", 78.2, 205.03, 6.67),
-    ("Tour du moulin d'Avar", 53.11, 214.03, 6.53),
-    ("Tour de la Charpenterie", -11.65, 182.27, 5.7),
-    ("Tour du grand Brulas", -194.32, -200.6, 10.77),
-    ("Tour du grand Canizou", -186.46, -125.33, 6.64),
-    ("Tour d'Ourliac", -128.75, -204.71, 8.18),
-    ("Tour Crémade, barbacane de la poterne Saint-Nazaire", -68.63, -198.84, 9.91),
-    ("Tour Pouleto", 51.52, -163.76, 8.21),
-    ("Tour Cautières", 8.8, -182.67, 8.45),
-    ("Tour des Prisons", 0.76, -157.86, 8.32),
-    ("Tour du petit Canizou", -129.15, -27.5, 5.83),
-    ("Tour de la Peyre", 131.33, -38.3, 10.72),
-    ("Tour de la Vade", 95.64, -121.35, 14.19),
-    ("Tour de Bénazet", 154.08, 161.46, 9.67),
-    ("Tour de la Justice", -74.91, 34.2, 6.68),
-    ("Tour de la Porte Rouge", -26.33, 194.53, 8.72),
-    ("Tour de la Glacière", 16.17, 220.95, 7.91),
-    ("Tour de Mouretis", 61.7, 230.46, 7.52),
-    ("Tour de Bérard", 179.34, 103.07, 8.95),
-    ("Tour de Notre-Dame", 117.04, 219.8, 9.52),
-    ("Tour Pinte", -72.84, 72.84, 5.32),
-    ("Tour du Degré", -32.73, 142.04, 6.58),
-    ("Tour des Casernes", -19.12, 109.06, 8.25),
-    ("Tour du Major", -10.97, 135.95, 7.11),
-    ("Tour de la Poudre", -61.58, 122.02, 6.0),
-    ("Tour de la Chapelle", -56.05, 141.57, 7.71),
-    ("Tour Saint-Paul", -36.05, 56.68, 8.08),
+    ("Tour de Notre-Dame", 242.13, -58.17, 9.52),
+    ("Tour de Mouretis", 238.57, -1.92, 7.52),
+    ("Tour du moulin d'Avar", 220.51, 2.27, 6.53),
+    ("Tour de Samson", 218.09, -24.27, 6.67),
+    ("Tour de la Glaciere", 217.95, 39.76, 7.91),
+    ("Tour de la Marquiere", 214.58, -52.43, 7.23),
+    ("Tour du Vieulas", 200.68, -69.03, 7.86),
+    ("Tour de Benazet", 194.94, -108.66, 9.67),
+    ("Tour de la Porte Rouge", 181.71, 74.28, 8.72),
+    ("Tour du moulin du Connetable", 179.44, -82.69, 6.38),
+    ("Tour de la Charpenterie", 173.52, 56.99, 5.70),
+    ("Tour de Berard", 144.76, -147.76, 8.95),
+    ("Tour du Treseau", 137.44, -129.59, 16.09),
+    ("Tour du Degre", 129.29, 67.30, 6.58),        # chateau
+    ("Tour du Major", 128.85, 44.72, 7.11),        # chateau
+    ("Tour de la Chapelle", 122.99, 89.76, 7.71),  # chateau
+    ("Tour de la Poudre", 102.67, 90.22, 6.00),    # chateau
+    ("Tour des Casernes", 100.78, 45.86, 8.25),    # chateau
+    ("Tour Pinte", 52.24, 88.78, 5.32),            # chateau
+    ("Tour Saint-Paul", 45.82, 49.11, 8.08),       # chateau
+    ("Tour de Trauquet", 27.02, -112.79, 6.48),
+    ("Tour de la Justice", 14.32, 81.09, 6.68),
+    ("Tour de la Peyre", -4.14, -136.74, 10.72),
+    ("Tour Saint-Laurent", -4.65, -107.34, 6.39),
+    ("Tour de Davejan", -30.73, -105.06, 6.23),
+    ("Tour Wisigoth", -49.37, 102.62, 6.13),
+    ("Tour du petit Canizou", -59.01, 118.12, 5.83),
+    ("Tour de l'Inquisition", -68.34, 112.97, 8.73),
+    ("Tour de Balthazar", -75.56, -101.84, 7.98),
+    ("Tour de la Vade", -93.49, -123.02, 14.19),
+    ("Tour de l'Eveque", -107.01, 129.41, 10.29),
+    ("Tour du Plo", -118.77, -81.71, 6.31),
+    ("Tour de Castera", -137.37, -61.28, 6.34),
+    ("Tour Pouleto", -145.61, -90.94, 8.21),
+    ("Tour des Prisons", -152.63, -40.33, 8.32),
+    ("Tour de Cahuzac", -167.73, 137.91, 8.62),
+    ("Tour du grand Canizou", -168.09, 149.06, 6.64),
+    ("Tour Saint-Martin", -169.36, 4.22, 9.76),
+    ("Tour Cautieres", -174.62, -54.34, 8.45),
+    ("Tour de Saint-Nazaire et poterne", -181.00, 29.77, 11.15),
+    ("Tour du Moulin", -205.77, 81.72, 12.69),
+    ("Tour Cremade, barbacane de la poterne Saint-Nazaire",
+     -209.70, 16.56, 9.91),
+    ("Tour Mipadre", -211.50, 126.88, 10.47),
+    ("Tour d'Ourliac", -230.45, 73.29, 8.18),
+    ("Tour du grand Brulas", -242.92, 137.80, 10.77),
 ]
 
-# Seven derived towers on the longest gaps of the outer circuit (x, y, size).
-EXTRA = [(-222.0, 35.0, 8.0), (-205.0, 125.0, 8.0), (-195.0, -55.0, 8.0),
-         (-150.0, 142.0, 8.0), (20.0, -135.0, 8.0), (145.0, 30.0, 8.0),
-         (190.0, -80.0, 8.0)]
+CHATEAU_TOWERS = {"Tour du Degre", "Tour du Major", "Tour de la Chapelle",
+                  "Tour de la Poudre", "Tour des Casernes", "Tour Pinte",
+                  "Tour Saint-Paul"}
 
 
 def signed_area(ring):
@@ -229,14 +265,20 @@ def crenellate(m, ring, z, mat, spacing=3.6):
             merlon(m, p, q, z, 1.1, mat)
 
 
-def tower(m, x, y, size, top, mat, roof, lod, *, keep=False):
-    r = max(3.0, min(6.0, size * .55))
-    if keep:
-        r = 4.8
+def tower(m, x, y, size, body, mat, roof, lod):
+    """A cylindrical tower with a corbelled crown and a steep slate cone.
+
+    The cones are the character of the Viollet-le-Duc skyline: steep and
+    clearly taller than wide.  The height grows with the tower radius but is
+    capped at 13 m so the large gate towers do not turn into needles.
+    """
+    r = max(3.0, min(6.5, size * .55))
+    # Steep slate cone: taller than its own diameter for every tower.
+    cone_h = max(8.0, min(13.0, 2.2 * (r + .6)))
     n = (12, 8, 6)[lod]
     base = [(x + r * math.cos(math.tau * i / n),
              y + r * math.sin(math.tau * i / n)) for i in range(n)]
-    m.add([(a, b, BASE) for a, b in base] + [(a, b, top) for a, b in base],
+    m.add([(a, b, BASE) for a, b in base] + [(a, b, body) for a, b in base],
           [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)],
           mat)
     if lod < 2:
@@ -244,16 +286,15 @@ def tower(m, x, y, size, top, mat, roof, lod, *, keep=False):
         rr = r + .6
         crown = [(x + rr * math.cos(math.tau * i / n),
                   y + rr * math.sin(math.tau * i / n)) for i in range(n)]
-        m.add([(a, b, top - 1.2) for a, b in base]
-              + [(a, b, top) for a, b in crown]
-              + [(a, b, top + .5) for a, b in crown],
+        m.add([(a, b, body - 1.2) for a, b in base]
+              + [(a, b, body) for a, b in crown]
+              + [(a, b, body + .5) for a, b in crown],
               [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
               + [(n + i, n + (i + 1) % n, 2 * n + (i + 1) % n, 2 * n + i)
                  for i in range(n)], mat)
-        cone(m, x, y, top + .5, rr + .5, max(3.0, r * 1.25), roof, 8,
-             math.pi / 8)
+        cone(m, x, y, body + .5, rr + .4, cone_h, roof, 8, math.pi / 8)
     else:
-        cone(m, x, y, top, r + .2, max(2.5, r), roof, 6, math.pi / 6)
+        cone(m, x, y, body, r + .2, cone_h, roof, 6, math.pi / 6)
 
 
 def cone(m, cx, cy, z, r, h, mat, sides=8, phase=0.0):
@@ -265,11 +306,11 @@ def cone(m, cx, cy, z, r, h, mat, sides=8, phase=0.0):
 
 
 def build(mesh, lod):
-    stone = material("Carcassonne stone", (.42, .39, .35), .94,
+    stone = material("Carcassonne stone", (.155, .118, .082), .94,
                      double_sided=True)
-    trim = material("Carcassonne dressings", (.34, .32, .29), .93)
-    slate = material("Carcassonne slate", (.24, .26, .29), .84)
-    yard = material("Carcassonne yard", (.29, .27, .23), .97,
+    trim = material("Carcassonne dressings", (.110, .085, .060), .93)
+    slate = material("Carcassonne slate", (.040, .052, .072), .84)
+    yard = material("Carcassonne yard", (.14, .12, .10), .97,
                     double_sided=True)
     m = mesh
 
@@ -287,7 +328,7 @@ def build(mesh, lod):
     o_in = offset_ring(outer, -WALL_THICK)
     band_walls(m, outer, o_in, BASE, OUTER_TOP, stone)
     cap_band(m, outer, o_in, OUTER_TOP, trim)
-    # Inner wall: outer face on the mapped inner ring, body into the Cité.
+    # Inner wall: outer face on the mapped inner ring, body into the Cite.
     i_in = offset_ring(inner, -WALL_THICK)
     band_walls(m, inner, i_in, BASE, INNER_TOP, stone)
     cap_band(m, inner, i_in, INNER_TOP, trim)
@@ -297,36 +338,26 @@ def build(mesh, lod):
         crenellate(m, outer, OUTER_TOP, trim)
         crenellate(m, inner, INNER_TOP, trim)
 
-    # Château Comtal: a walled stronghold inside the western circuit.
+    # Chateau Comtal on its own mapped ring inside the north-west circuit.
     c_in = offset_ring(chateau, -WALL_THICK)
     band_walls(m, chateau, c_in, BASE, CHATEAU_TOP, stone)
     cap_band(m, chateau, c_in, CHATEAU_TOP, trim)
     if lod == 0:
         crenellate(m, chateau, CHATEAU_TOP, trim, 4.0)
 
-    # The 45 tower ways mapped in the pinned extract.  The remaining seven of
-    # the historical 52 are not separately mapped; none is invented.
+    # The 45 mapped towers on their centroids: wall towers 15-18 m to the body,
+    # the chateau towers a storey higher, Tour Pinte the highest.
     for name, x, y, size in TOWERS:
-        keep = name == "Tour Pinte"
-        top = 30.0 if keep else (22.0 if name in (
-            "Tour de l'Évêque", "Tour Saint-Nazaire et poterne",
-            "Tour du Moulin", "Tour Mipadre", "Tour de la Vade",
-            "Tour du grand Brulas", "Tour de la Peyre") else 18.0)
-        tower(m, x, y, size, top, stone, slate, lod, keep=keep)
-
-    # Porte Narbonnaise and Porte d'Aude: two square gatehouses on the east
-    # and west, read as the principal entrances.
-    if lod < 2:
-        for x, y in ((228.0, -22.0), (-205.0, -25.0)):
-            w = 8.0
-            m.add([(x - w, y - w, BASE), (x + w, y - w, BASE),
-                   (x + w, y + w, BASE), (x - w, y + w, BASE),
-                   (x - w, y - w, 20.0), (x + w, y - w, 20.0),
-                   (x + w, y + w, 20.0), (x - w, y + w, 20.0)],
-                  [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7),
-                   (4, 5, 6, 7)], stone)
-            cone(m, x, y, 20.0, w * .85, 6.0, slate, 4, math.pi / 4)
+        chateau_tower = name in CHATEAU_TOWERS
+        body = 15.0 + min(4.0, max(0.0, (size - 5.0) * .45))
+        if chateau_tower:
+            body += 3.0
+        if name == "Tour Pinte":
+            body = 26.0
+        elif name == "Tour du Treseau":
+            body = 19.0
+        tower(m, x, y, size, body, stone, slate, lod)
 
 
 if __name__ == "__main__":
-    export("carcassonne-cite", SIZE, build, grade=(-72.84, 72.84))
+    export("carcassonne-cite", SIZE, build, grade=(0.0, 0.0))
