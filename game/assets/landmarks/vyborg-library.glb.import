@@ -3,12 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-path="res://.godot/imported/vyborg-library.glb"
+uid="uid://byhwyu2g0camq"
+path="res://.godot/imported/vyborg-library.glb-0b961ad426bbe366f2a4dd71eb314c66.scn"
 
 [deps]
 
 source_file="res://assets/landmarks/vyborg-library.glb"
-dest_files=["res://.godot/imported/vyborg-library.glb"]
+dest_files=["res://.godot/imported/vyborg-library.glb-0b961ad426bbe366f2a4dd71eb314c66.scn"]
 
 [params]
 

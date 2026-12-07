@@ -211,10 +211,10 @@ def _hidden_fit_slab(mesh, mat):
 
 def build(mesh, lod):
     # Materials (1941-44 weathered exterior palette, linear PBR)
-    wall_white = material("monastery_limewash", (0.67, 0.64, 0.58), 0.88)
-    plinth_weathered = material("weathered_plaster_brick", (0.50, 0.44, 0.39), 0.90)
-    roof_verdigris = material("roof_slate_verdigris", (0.18, 0.25, 0.21), 0.68, metallic=0.18)
-    dome_weathered = material("dome_oxidized_iron", (0.21, 0.27, 0.24), 0.56, metallic=0.28)
+    wall_white = material("monastery_limewash", (0.50, 0.47, 0.42), 0.88)
+    plinth_weathered = material("weathered_plaster_brick", (0.38, 0.34, 0.30), 0.90)
+    roof_verdigris = material("roof_slate_verdigris", (0.12, 0.19, 0.16), 0.68, metallic=0.18)
+    dome_weathered = material("dome_oxidized_iron", (0.15, 0.21, 0.18), 0.56, metallic=0.28)
     roof_dark_iron = material("roof_dark_sheet", (0.18, 0.19, 0.18), 0.72, metallic=0.22)
     finial_dark = material("finial_wrought_iron", (0.13, 0.13, 0.13), 0.45, metallic=0.70)
     window_dark = material("window_recess", (0.04, 0.04, 0.05), 0.28, metallic=0.10)

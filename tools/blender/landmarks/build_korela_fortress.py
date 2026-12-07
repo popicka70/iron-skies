@@ -182,8 +182,8 @@ def _oriented_hall(mesh, cx, cy, length, width, angle_deg, z0, eaves_z, ridge_z,
 def build(mesh, lod):
     # Materials (linear PBR)
     granite_wall = material("korela_granite_boulder", (0.31, 0.28, 0.25), 0.92)
-    earth_turf = material("rampart_turf", (0.20, 0.28, 0.13), 0.94)
-    court_turf = material("courtyard_grass", (0.22, 0.30, 0.14), 0.94)
+    earth_turf = material("rampart_turf", (0.095, 0.145, 0.058), 0.94)
+    court_turf = material("courtyard_grass", (0.105, 0.158, 0.065), 0.94)
     roof_iron_red = material("roof_iron_red", (0.22, 0.06, 0.045), 0.62, metallic=0.16)
     roof_seam = material("roof_seam_dark", (0.16, 0.045, 0.035), 0.60, metallic=0.22)
     cupola_timber = material("cupola_weathered_timber", (0.24, 0.19, 0.15), 0.86)

@@ -3,12 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-path="res://.godot/imported/vyborg-clock-tower.glb"
+uid="uid://ckg6qkxq4glfw"
+path="res://.godot/imported/vyborg-clock-tower.glb-58a10c93873b04b33a6c93a3c76daf65.scn"
 
 [deps]
 
 source_file="res://assets/landmarks/vyborg-clock-tower.glb"
-dest_files=["res://.godot/imported/vyborg-clock-tower.glb"]
+dest_files=["res://.godot/imported/vyborg-clock-tower.glb-58a10c93873b04b33a6c93a3c76daf65.scn"]
 
 [params]
 

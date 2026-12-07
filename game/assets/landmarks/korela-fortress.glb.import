@@ -3,12 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-path="res://.godot/imported/korela-fortress.glb"
+uid="uid://c84akcyl65utu"
+path="res://.godot/imported/korela-fortress.glb-155c0d7ecdb5b3f2581e9b43e9081376.scn"
 
 [deps]
 
 source_file="res://assets/landmarks/korela-fortress.glb"
-dest_files=["res://.godot/imported/korela-fortress.glb"]
+dest_files=["res://.godot/imported/korela-fortress.glb-155c0d7ecdb5b3f2581e9b43e9081376.scn"]
 
 [params]
 

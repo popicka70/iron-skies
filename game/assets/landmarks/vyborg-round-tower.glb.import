@@ -3,12 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-path="res://.godot/imported/vyborg-round-tower.glb"
+uid="uid://djo7p6qyfyuty"
+path="res://.godot/imported/vyborg-round-tower.glb-63c1c24874e6b5d4248257fa5d4cbac8.scn"
 
 [deps]
 
 source_file="res://assets/landmarks/vyborg-round-tower.glb"
-dest_files=["res://.godot/imported/vyborg-round-tower.glb"]
+dest_files=["res://.godot/imported/vyborg-round-tower.glb-63c1c24874e6b5d4248257fa5d4cbac8.scn"]
 
 [params]
 

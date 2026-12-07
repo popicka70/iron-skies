@@ -4611,6 +4611,34 @@
       "globe_only": true
     },
     {
+      "id": "landmark-alexander-svirsky-monastery",
+      "label": "Alexander-Svirsky Monastery",
+      "country": "Russia",
+      "kind": "landmark",
+      "lat": 60.756661,
+      "lon": 33.313023,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "russia-svir-1944",
+      "globe_only": false
+    },
+    {
+      "id": "landmark-korela-fortress",
+      "label": "Korela Fortress (Kakisalmi / Priozersk)",
+      "country": "Russia",
+      "kind": "landmark",
+      "lat": 61.007429,
+      "lon": 30.12249,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "karelia-isthmus-1944",
+      "globe_only": false
+    },
+    {
       "id": "landmark-novgorod-kremlin",
       "label": "Novgorod Kremlin (Detinets)",
       "country": "Russia",
@@ -4681,6 +4709,20 @@
       "globe_only": false
     },
     {
+      "id": "landmark-vyborg-round-tower",
+      "label": "Round Tower (Pyorea torni), Vyborg",
+      "country": "Russia",
+      "kind": "landmark",
+      "lat": 60.690495,
+      "lon": 28.73736,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "karelia-isthmus-1944",
+      "globe_only": false
+    },
+    {
       "id": "landmark-smolensk-kremlin",
       "label": "Smolensk Kremlin Wall and Towers",
       "country": "Russia",
@@ -4748,6 +4790,48 @@
       "airborne": true,
       "layer_id": "europe-1944",
       "region_id": "russia-northwest-1944",
+      "globe_only": false
+    },
+    {
+      "id": "landmark-vyborg-castle",
+      "label": "Vyborg (Viipuri) Castle & St. Olaf's Tower",
+      "country": "Russia",
+      "kind": "landmark",
+      "lat": 60.693296,
+      "lon": 28.728847,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "karelia-isthmus-1944",
+      "globe_only": false
+    },
+    {
+      "id": "landmark-vyborg-clock-tower",
+      "label": "Vyborg Clock Tower (Kellotorni)",
+      "country": "Russia",
+      "kind": "landmark",
+      "lat": 60.690481,
+      "lon": 28.731882,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "karelia-isthmus-1944",
+      "globe_only": false
+    },
+    {
+      "id": "landmark-vyborg-library",
+      "label": "Vyborg Library (Alvar Aalto)",
+      "country": "Russia",
+      "kind": "landmark",
+      "lat": 60.686574,
+      "lon": 28.747305,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "karelia-isthmus-1944",
       "globe_only": false
     },
     {

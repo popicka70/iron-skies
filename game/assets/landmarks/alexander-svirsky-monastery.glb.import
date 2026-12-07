@@ -3,12 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-path="res://.godot/imported/alexander-svirsky-monastery.glb"
+uid="uid://csqrwlxew54tp"
+path="res://.godot/imported/alexander-svirsky-monastery.glb-5426505ccaad1fb301856e9692a5225d.scn"
 
 [deps]
 
 source_file="res://assets/landmarks/alexander-svirsky-monastery.glb"
-dest_files=["res://.godot/imported/alexander-svirsky-monastery.glb"]
+dest_files=["res://.godot/imported/alexander-svirsky-monastery.glb-5426505ccaad1fb301856e9692a5225d.scn"]
 
 [params]
 

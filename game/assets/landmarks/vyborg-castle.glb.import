@@ -3,12 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-path="res://.godot/imported/vyborg-castle.glb"
+uid="uid://bi62v066hm3ms"
+path="res://.godot/imported/vyborg-castle.glb-943a323d4ddc84f03067a60b14928dbb.scn"
 
 [deps]
 
 source_file="res://assets/landmarks/vyborg-castle.glb"
-dest_files=["res://.godot/imported/vyborg-castle.glb"]
+dest_files=["res://.godot/imported/vyborg-castle.glb-943a323d4ddc84f03067a60b14928dbb.scn"]
 
 [params]
 
