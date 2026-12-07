@@ -71,3 +71,16 @@ keep_m = 41.5 # Blaataarn (Blue Tower, 41.5 m lead-copper lantern spire) and Rom
 model = "akershus-fortress"
 model_heading_deg = 331 # +X NNW toward Pipervika, +Y WSW overlooking Oslofjord (long edge bears 330.73 deg).
 ground_fit = "max_skirt" # scandes-south-1944 spans 8.99..17.34 m MSL across castle ring; -20 m battered granite cliff footings hide skirt cleanly.
+
+[[landmark]]
+id = "oslo-city-hall"
+name = "Oslo City Hall"
+kind = "belfry"
+source = "osm"
+osm = "way/24900009"
+height_m = 66.0 # Arneberg & Poulsson (1931-50); concrete shell & twin dark-red munkesten brick towers (East 66 m, West 63 m) standing by 1936-40 before occupation halted work. Mid-1944 state omits post-war 1950 clock, St Hallvard relief and courtyard fountain.
+shaft_m = 66.0 # Twin flat-roofed monumental brick office towers.
+top = "flat"
+model = "oslo-city-hall"
+model_heading_deg = 13 # +X NNE North Courtyard (Borggaarden), -X SSW Pipervika harbourfront (long edge bears 13.00 deg).
+ground_fit = "max_skirt" # scandes-south-1944 spans 6.32..19.73 m MSL (13.4 m slope to Pipervika); -20 m flared granite foundation hides skirt cleanly.
