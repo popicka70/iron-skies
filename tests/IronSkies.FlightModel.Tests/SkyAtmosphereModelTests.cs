@@ -86,4 +86,29 @@ public sealed class SkyAtmosphereModelTests
         Assert.True(float.IsFinite(veryLow.DirectionalLightEnergy) && veryLow.DirectionalLightEnergy > 0.0f);
         Assert.Equal(0.0f, veryHigh.LowSunFactor);
     }
+
+    [Fact]
+    public void SeaHorizonHazeRampsSmoothlyToOneBeforeTangentOrOuterEdge()
+    {
+        // At 550 m altitude, geometric tangent horizon is ~83.7 km (< 100 km outer cap).
+        double tangent550 = SkyAtmosphereModel.HorizonTangentDistanceMeters(550.0);
+        Assert.InRange(tangent550, 83_000.0, 84_500.0);
+
+        Assert.Equal(0.0f, SkyAtmosphereModel.SeaHorizonHazeFactor(10_000.0, 550.0, 100_000.0));
+        float mid = SkyAtmosphereModel.SeaHorizonHazeFactor(65_000.0, 550.0, 100_000.0);
+        Assert.InRange(mid, 0.35f, 0.75f);
+        Assert.Equal(1.0f, SkyAtmosphereModel.SeaHorizonHazeFactor(tangent550, 550.0, 100_000.0));
+
+        // When weather outer range (30 km) is shorter than tangent (~83.7 km), haze finishes by outer.
+        Assert.Equal(1.0f, SkyAtmosphereModel.SeaHorizonHazeFactor(29_500.0, 550.0, 30_000.0));
+
+        // Monotonic with distance.
+        float prev = 0.0f;
+        for (double d = 0.0; d <= 90_000.0; d += 2_500.0)
+        {
+            float h = SkyAtmosphereModel.SeaHorizonHazeFactor(d, 550.0, 100_000.0);
+            Assert.True(h >= prev - 1e-6f && h <= 1.0f);
+            prev = h;
+        }
+    }
 }

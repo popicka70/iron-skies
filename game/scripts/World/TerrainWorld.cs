@@ -80,6 +80,11 @@ public sealed partial class TerrainWorld : Node3D
     private float _sunEnergy = 1.4f;
     private Color _skyTop = new(0.15f, 0.32f, 0.62f);
     private Color _skyHorizon = new(0.68f, 0.76f, 0.84f);
+    private Color _skySolarHorizon = new(0.68f, 0.76f, 0.84f);
+    private Color _skyAntiSolarHorizon = new(0.68f, 0.76f, 0.84f);
+    private Color _fogLightColor = new(0.65f, 0.72f, 0.80f);
+    private float _fogSkyAffect = 0.30f;
+    private float _lowSunWeight;
     private double _windSpeedMs = 2.5;
     private double _windFromDegrees = 225.0;
     private (ImageTexture Texture, Vector4 Rect)? _inlandMask;
@@ -307,6 +312,7 @@ public sealed partial class TerrainWorld : Node3D
         {
             _seaNode.Mesh = BuildSeaMesh();
         }
+        _seaMaterial?.SetShaderParameter("globe_outer_m", (float)_outerViewMeters);
     }
 
     public double OuterViewMeters => _outerViewMeters;
@@ -1174,13 +1180,20 @@ public sealed partial class TerrainWorld : Node3D
     /// </summary>
     public void SetSkyAndSun(
         Vector3 sunDirection, Color sunColour, float sunEnergy,
-        Color skyTop, Color skyHorizon)
+        Color skyTop, Color skyHorizon,
+        Color? skySolarHorizon = null, Color? skyAntiSolarHorizon = null,
+        Color? fogLightColor = null, float lowSunWeight = 0.0f, float fogSkyAffect = 0.30f)
     {
         _sunDirection = sunDirection.Normalized();
         _sunColour = sunColour;
         _sunEnergy = sunEnergy;
         _skyTop = skyTop;
         _skyHorizon = skyHorizon;
+        _skySolarHorizon = skySolarHorizon ?? skyHorizon;
+        _skyAntiSolarHorizon = skyAntiSolarHorizon ?? skyHorizon;
+        _fogLightColor = fogLightColor ?? skyHorizon;
+        _lowSunWeight = lowSunWeight;
+        _fogSkyAffect = Globe?.ShowHorizon == true ? 0.0f : fogSkyAffect;
         if (_riverMaterial is not null)
             ApplyWaterEnvironment(_riverMaterial);
         if (_farWater is not null)
@@ -1196,6 +1209,15 @@ public sealed partial class TerrainWorld : Node3D
         material.SetShaderParameter("sun_energy", _sunEnergy);
         material.SetShaderParameter("sky_top", _skyTop);
         material.SetShaderParameter("sky_horizon", _skyHorizon);
+        if (material == _seaMaterial)
+        {
+            material.SetShaderParameter("sky_solar_horizon", _skySolarHorizon);
+            material.SetShaderParameter("sky_antisolar_horizon", _skyAntiSolarHorizon);
+            material.SetShaderParameter("fog_light_color", _fogLightColor);
+            material.SetShaderParameter("fog_sky_affect", _fogSkyAffect);
+            material.SetShaderParameter("low_sun_weight", _lowSunWeight);
+            material.SetShaderParameter("globe_outer_m", (float)_outerViewMeters);
+        }
     }
 
     /// <summary>Surface wind for wind-driven lake and sea ripples (visual only).</summary>
@@ -1516,6 +1538,7 @@ public sealed partial class TerrainWorld : Node3D
         {
             Shader = GD.Load<Shader>("res://assets/shaders/water_plane.gdshader"),
         };
+        _seaMaterial = shaderMaterial;
         ApplyWaterNormals(shaderMaterial);
         ApplyWaterMask(shaderMaterial);
         ApplyWaterEnvironment(shaderMaterial);
@@ -1524,7 +1547,6 @@ public sealed partial class TerrainWorld : Node3D
         // diagnostic keeps the old flat sea so before/after captures differ
         // only by this workstream.
         shaderMaterial.SetShaderParameter("curvature", _legacyFar || Globe is not null ? 0.0f : 1.0f);
-        _seaMaterial = shaderMaterial;
 
         _seaNode = new MeshInstance3D
         {

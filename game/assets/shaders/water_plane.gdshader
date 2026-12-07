@@ -39,6 +39,11 @@ uniform vec3 sun_color : source_color = vec3(1.0, 0.94, 0.82);
 uniform float sun_energy = 1.4;
 uniform vec3 sky_top : source_color = vec3(0.16, 0.34, 0.66);
 uniform vec3 sky_horizon : source_color = vec3(0.68, 0.76, 0.84);
+uniform vec3 sky_solar_horizon : source_color = vec3(0.68, 0.76, 0.84);
+uniform vec3 sky_antisolar_horizon : source_color = vec3(0.68, 0.76, 0.84);
+uniform vec3 fog_light_color : source_color = vec3(0.65, 0.72, 0.80);
+uniform float fog_sky_affect = 0.30;
+uniform float low_sun_weight = 0.0;
 
 uniform vec2 wind_dir = vec2(-0.707, 0.707);
 uniform float wind_speed = 2.5;
@@ -51,9 +56,38 @@ uniform float shore_fade_depth = 1.4;
 varying vec3 world_pos;
 varying vec2 source_pos;
 
+// Exact azimuthal horizon colour + low-sun Mie glow matching sky_atmosphere.gdshader
+// at EYEDIR.y = 0, so grazing reflections and the curved-horizon fade blend seamlessly
+// into the sky on both the solar and antisolar sides.
+vec3 azimuthal_horizon(vec3 ray_dir) {
+    vec3 horizon_col = sky_horizon;
+    if (low_sun_weight > 0.001) {
+        vec2 ray_h = ray_dir.xz;
+        vec2 sun_h = sun_direction.xz;
+        float ray_len = length(ray_h);
+        float sun_len = length(sun_h);
+        float cos_az = (ray_len > 1e-4 && sun_len > 1e-4)
+            ? dot(ray_h / ray_len, sun_h / sun_len)
+            : 0.0;
+        float solar_w = smoothstep(-0.35, 0.92, cos_az);
+        float anti_w = smoothstep(0.10, -0.85, cos_az);
+        horizon_col = mix(sky_horizon, sky_solar_horizon, solar_w * 0.85);
+        horizon_col = mix(horizon_col, sky_antisolar_horizon, anti_w * 0.80);
+
+        vec3 h_dir = ray_len > 1e-4 ? vec3(ray_h.x / ray_len, 0.0, ray_h.y / ray_len) : vec3(0.0, 0.0, 1.0);
+        float sun_dot_h = clamp(dot(normalize(sun_direction), h_dir), 0.0, 1.0);
+        float mie_broad = pow(sun_dot_h, 3.0) * 0.38 + pow(sun_dot_h, 14.0) * 0.60;
+        float mie_corona = pow(sun_dot_h, 110.0) * 1.45;
+        horizon_col += sky_solar_horizon * mie_broad * low_sun_weight * 0.80;
+        horizon_col += sun_color * mie_corona * low_sun_weight * 1.10;
+    }
+    return horizon_col;
+}
+
 vec3 sky_reflection(vec3 reflected) {
     float h = clamp(reflected.y, 0.0, 1.0);
-    vec3 colour = mix(sky_horizon, sky_top, pow(h, 0.45));
+    vec3 hor = azimuthal_horizon(reflected);
+    vec3 colour = mix(hor, sky_top, pow(h, 0.45));
     float sun = max(dot(reflected, normalize(sun_direction)), 0.0);
     colour += sun_color * (pow(sun, 1400.0) * 26.0 + pow(sun, 36.0) * 0.22);
     return colour;
@@ -153,7 +187,9 @@ void fragment() {
                 vec2(0.0), vec2(1.0));
             vec3 photo = texture(ortho_tex, uv).rgb;
             body = mix(body, photo * vec3(0.82, 0.96, 1.04), fade);
-            reflection *= 1.0 - fade * 0.9;
+            // Preserve grazing Fresnel sky reflection at distance so the far sea never
+            // collapses into a dark band before reaching the curved horizon.
+            reflection *= 1.0 - fade * 0.55 * (1.0 - fresnel);
             glint_colour *= 1.0 - fade;
         }
     }
@@ -165,18 +201,26 @@ void fragment() {
     METALLIC = 0.0;
     SPECULAR = 0.0;
     EMISSION = reflection + glint_colour;
-    if (globe_grid.z > 0.5) {
-        // The sea can end at either its tangent or the weather-limited mesh edge.
+
+    float shore = smoothstep(0.02, shore_fade_depth, water_depth);
+    float alpha = clamp(surface_alpha * mix(0.08, 1.0, shore), 0.0, 1.0);
+
+    if (globe_grid.z > 0.5 || curvature > 0.5) {
+        // The curved sea ends at either its geometric tangent or the outer view cap.
+        // Fade smoothly into the exact azimuthal horizon sky (including FogSkyAffect)
+        // in both flat curved-sea and --globe modes so no horizon skirt band forms.
         float height = max(CAMERA_POSITION_WORLD.y - 0.3, 1.0);
         float tangent = sqrt(height * (2.0 * EARTH_RADIUS + height));
         float horizon = min(tangent, globe_outer_m);
-        float haze = smoothstep(0.72 * horizon, 0.99 * horizon, camera_distance);
+        float haze = smoothstep(0.55 * horizon, 0.96 * horizon, camera_distance);
+        vec3 view_ray = normalize(world_pos - CAMERA_POSITION_WORLD);
+        vec3 horizon_sky = mix(azimuthal_horizon(view_ray), fog_light_color, fog_sky_affect);
         ALBEDO *= 1.0 - haze;
-        EMISSION = mix(EMISSION, sky_horizon, haze);
+        EMISSION = mix(EMISSION, horizon_sky, haze);
+        alpha = mix(alpha, 1.0, haze);
     }
 
-    float shore = smoothstep(0.02, shore_fade_depth, water_depth);
-    ALPHA = clamp(surface_alpha * mix(0.08, 1.0, shore), 0.0, 1.0);
+    ALPHA = alpha;
     if (lod_debug) {
         ALBEDO = vec3(0.0);
         EMISSION = vec3(0.02, 0.85, 0.95);

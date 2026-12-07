@@ -136,7 +136,7 @@ public sealed class ForestAssets
             _nearImpostorMaterial.SetShaderParameter("fade_in_end", NearFadeEnd);
             _nearImpostorMaterial.SetShaderParameter("fade_out_start", MidHandoverStart);
             _nearImpostorMaterial.SetShaderParameter("fade_out_end", MidHandoverEnd);
-            _nearImpostorMaterial.SetShaderParameter("colour_gain", 0.84f);
+            _nearImpostorMaterial.SetShaderParameter("colour_gain", 0.71f);
             _nearImpostorMaterial.SetShaderParameter("alpha_scissor", 0.38f);
             _nearImpostorMaterial.SetShaderParameter("lod_debug_color", new Vector3(1.0f, 0.0f, 0.85f));
 
@@ -149,7 +149,7 @@ public sealed class ForestAssets
             _midImpostorMaterial.SetShaderParameter("fade_in_end", MidHandoverEnd);
             _midImpostorMaterial.SetShaderParameter("fade_out_start", 5400.0f);
             _midImpostorMaterial.SetShaderParameter("fade_out_end", 6000.0f);
-            _midImpostorMaterial.SetShaderParameter("colour_gain", 0.98f);
+            _midImpostorMaterial.SetShaderParameter("colour_gain", 0.80f);
             _midImpostorMaterial.SetShaderParameter("alpha_scissor", 0.28f);
             _midImpostorMaterial.SetShaderParameter("lod_debug_color", new Vector3(1.0f, 0.62f, 0.0f));
 
@@ -233,6 +233,14 @@ public sealed class ForestAssets
         return 0.78f + 0.24f * hNorm + 0.06f * Mathf.Clamp(radialFrac, 0.0f, 1.0f);
     }
 
+    /// <summary>
+    /// Horizontal crown-spread fullness multiplier shared across NearLod0, NearImpostor
+    /// and Mid so closed-canopy stands interlock from straight above without breaking
+    /// silhouette/coverage continuity across the 380–520 m or 1,800–2,000 m handovers.
+    /// </summary>
+    private static float CrownSpreadScale(ForestSpecies species) =>
+        species.Id is "spruce" or "fir" ? 1.48f : 1.38f;
+
     private static ArrayMesh BuildNear(ForestSpecies species, int speciesIndex)
     {
         var trunk = new SurfaceTool();
@@ -242,7 +250,7 @@ public sealed class ForestAssets
 
         var random = new Rng(0x9E3779B9u * (uint)(speciesIndex + 1) ^ 0x85EBCA6Bu);
         float height = species.Height;
-        float crownWidth = species.CrownWidth;
+        float crownWidth = species.CrownWidth * CrownSpreadScale(species);
         float trunkHeight = height * species.TrunkFraction;
         float crownHeight = height - trunkHeight;
         float trunkRadius = species.TrunkRadius;
@@ -261,20 +269,20 @@ public sealed class ForestAssets
 
         if (species.Id is "spruce" or "fir")
         {
-            BuildConiferSpireCrown(leaves, species, crownCenter, trunkHeight,
+            BuildConiferSpireCrown(leaves, species, crownWidth, crownCenter, trunkHeight,
                 crownHeight, baseCell, ref random);
         }
         else if (species.Id == "pine")
         {
             AddPrimaryLimbs(trunk, trunkHeight, crownWidth, trunkRadius, 3, bark, ref random);
-            BuildBroadleafVolumetricCrown(leaves, species, crownCenter, trunkHeight,
+            BuildBroadleafVolumetricCrown(leaves, species, crownWidth, crownCenter, trunkHeight,
                 crownHeight, baseCell, lobeCount: 3, frondCount: 6,
                 lobeSquash: 0.78f, ref random);
         }
         else
         {
             AddPrimaryLimbs(trunk, trunkHeight, crownWidth, trunkRadius, 3, bark, ref random);
-            BuildBroadleafVolumetricCrown(leaves, species, crownCenter, trunkHeight,
+            BuildBroadleafVolumetricCrown(leaves, species, crownWidth, crownCenter, trunkHeight,
                 crownHeight, baseCell, lobeCount: 3, frondCount: 8,
                 lobeSquash: 0.92f, ref random);
         }
@@ -305,12 +313,12 @@ public sealed class ForestAssets
     }
 
     private static void BuildBroadleafVolumetricCrown(
-        SurfaceTool leaves, ForestSpecies species, Vector3 crownCenter,
+        SurfaceTool leaves, ForestSpecies species, float crownWidth, Vector3 crownCenter,
         float trunkHeight, float crownHeight, int baseCell,
         int lobeCount, int frondCount, float lobeSquash, ref Rng random)
     {
-        float halfW = species.CrownWidth * 0.5f;
-        // 1. Overlapping volumetric 3D crown lobes (6-sided deformed bipyramids)
+        float halfW = crownWidth * 0.5f;
+        // 1. Overlapping volumetric 3D crown lobes (5-sided deformed bipyramids)
         // sampling the opaque leafy core of the species atlas cell. Provides solid
         // 3D mass from above, side, and below with zero visible card edges.
         for (int lobe = 0; lobe < lobeCount; lobe++)
@@ -324,9 +332,9 @@ public sealed class ForestAssets
                     (random.NextFloat() - 0.5f) * halfW * 0.18f,
                     trunkHeight + crownHeight * 0.70f,
                     (random.NextFloat() - 0.5f) * halfW * 0.18f);
-                rx = halfW * 0.62f;
+                rx = halfW * 0.70f;
                 ry = crownHeight * 0.34f * lobeSquash;
-                rz = halfW * 0.60f;
+                rz = halfW * 0.68f;
             }
             else
             {
@@ -338,9 +346,9 @@ public sealed class ForestAssets
                     Mathf.Cos(ang) * dist,
                     trunkHeight + crownHeight * hFrac,
                     Mathf.Sin(ang) * dist);
-                rx = halfW * (0.64f + 0.14f * random.NextFloat());
+                rx = halfW * (0.70f + 0.14f * random.NextFloat());
                 ry = crownHeight * (0.34f + 0.08f * random.NextFloat()) * lobeSquash;
-                rz = halfW * (0.62f + 0.14f * random.NextFloat());
+                rz = halfW * (0.68f + 0.14f * random.NextFloat());
             }
 
             int cell = baseCell + (lobe & 1);
@@ -367,7 +375,7 @@ public sealed class ForestAssets
             Vector3 cardNormal = (outDir * 0.72f + Vector3.Up * 0.55f
                 + new Vector3(random.NextFloat() - 0.5f, 0.0f, random.NextFloat() - 0.5f) * 0.35f)
                 .Normalized();
-            float cardSize = species.CrownWidth * (0.42f + 0.14f * random.NextFloat());
+            float cardSize = crownWidth * (0.42f + 0.14f * random.NextFloat());
             int cell = baseCell + random.NextInt(0, 2);
             AddCrownTuftCard(leaves, pos, cardNormal, cardSize, cardSize * 0.92f,
                 crownCenter, trunkHeight, species.Height, halfW, cell,
@@ -376,10 +384,10 @@ public sealed class ForestAssets
     }
 
     private static void BuildConiferSpireCrown(
-        SurfaceTool leaves, ForestSpecies species, Vector3 crownCenter,
+        SurfaceTool leaves, ForestSpecies species, float crownWidth, Vector3 crownCenter,
         float trunkHeight, float crownHeight, int baseCell, ref Rng random)
     {
-        float halfW = species.CrownWidth * 0.5f;
+        float halfW = crownWidth * 0.5f;
         int tiers = 5;
         // 1. Stacked drooping 5-sided evergreen bough-skirt cones (25 tris total).
         for (int tier = 0; tier < tiers; tier++)
@@ -387,7 +395,7 @@ public sealed class ForestAssets
             float t = tier / (float)tiers;
             float yBase = trunkHeight + crownHeight * (0.04f + 0.84f * t);
             float yPeak = trunkHeight + crownHeight * MathF.Min(1.0f, 0.28f + 0.78f * t);
-            float skirtRadius = halfW * (1.08f - 0.78f * t);
+            float skirtRadius = halfW * (1.12f - 0.78f * t);
             float twist = tier * 0.62f + random.NextFloat() * 0.2f;
             int cell = baseCell + (tier & 1);
             AddConiferSkirtCone(leaves, yBase, yPeak, skirtRadius, twist,
@@ -405,7 +413,7 @@ public sealed class ForestAssets
             var pos = new Vector3(Mathf.Cos(ang) * rad, y, Mathf.Sin(ang) * rad);
             Vector3 cardNormal = new Vector3(
                 Mathf.Cos(ang) * 0.60f, 0.78f, Mathf.Sin(ang) * 0.60f).Normalized();
-            float size = species.CrownWidth * (0.46f - 0.22f * t) * (0.90f + 0.20f * random.NextFloat());
+            float size = crownWidth * (0.46f - 0.22f * t) * (0.90f + 0.20f * random.NextFloat());
             int cell = baseCell + random.NextInt(0, 2);
             AddCrownTuftCard(leaves, pos, cardNormal, size, size * 0.88f,
                 crownCenter, trunkHeight, species.Height, halfW, cell,
@@ -553,10 +561,13 @@ public sealed class ForestAssets
         var tool = new SurfaceTool();
         tool.Begin(Mesh.PrimitiveType.Triangles);
         float height = species.Height;
+        float spread = CrownSpreadScale(species);
+        float effectiveCrown = species.CrownWidth * spread;
         float trunkHeight = height * species.TrunkFraction;
         float crownHeight = height - trunkHeight;
-        // Matches gen_forest_textures.py quad_w_m = max(crownWidth * 1.15, height * 0.46)
-        float width = Mathf.Max(species.CrownWidth * 1.15f, height * 0.46f);
+        // Matches gen_forest_textures.py quad_w_m = max(crownWidth * 1.15, height * 0.46),
+        // scaled horizontally by the same CrownSpreadScale as BuildNear.
+        float width = Mathf.Max(species.CrownWidth * 1.15f, height * 0.46f) * spread;
         var crownCenter = new Vector3(0, trunkHeight + crownHeight * 0.45f, 0);
 
         for (int p = 0; p < sidePlanes; p++)
@@ -569,9 +580,9 @@ public sealed class ForestAssets
 
         if (topCap)
         {
-            // Top-down horizontal crown cap (eliminates X-cross look from above).
+            // Top-down horizontal crown cap (eliminates X-cross look and matches fuller 3D crowns).
             float capY = trunkHeight + crownHeight * (species.Id is "spruce" or "fir" ? 0.42f : 0.56f);
-            float capSize = species.CrownWidth * (species.Id is "spruce" or "fir" ? 0.92f : 1.04f);
+            float capSize = effectiveCrown * (species.Id is "spruce" or "fir" ? 1.12f : 1.22f);
             AddImpostorTopCap(tool, capY, capSize, crownCenter, crownHeight, speciesIndex);
         }
 
@@ -635,7 +646,7 @@ public sealed class ForestAssets
         Vector3 nB = CrownNormal(b, crownCenter, crownHeight);
         Vector3 nC = CrownNormal(c, crownCenter, crownHeight);
         Vector3 nD = CrownNormal(d, crownCenter, crownHeight);
-        var col = new Color(0.98f, 0.98f, 0.98f);
+        var col = new Color(0.80f, 0.80f, 0.80f);
 
         AddVertex(tool, a, nA, new Vector2(u0, v0), col);
         AddVertex(tool, b, nB, new Vector2(u1, v0), col);

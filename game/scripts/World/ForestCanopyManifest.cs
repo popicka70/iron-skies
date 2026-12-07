@@ -177,6 +177,47 @@ public static class ForestTileAddressing
 }
 
 /// <summary>
+/// Deterministic near-ring stem spacing and distance thinning (spec 0017). Uses
+/// 17.0 m near spacing (3,460 stems/km² &le; 650 m) paired with fuller interlocking
+/// crowns and low-AGL forest-floor darkening so top-down views at &le; 600 m AGL read
+/// as closed canopy well inside the GPU budget, while monotonically thinning in 32-bucket
+/// steps down to 43.75 % (~1,514 stems/km²) past 1.55 km to match
+/// <see cref="ForestMidThinning"/> (~1,465/km²) across the 1.8–2.0 km handover.
+/// </summary>
+public static class ForestNearThinning
+{
+    public const double SpacingMeters = 17.0;
+    public const double JitterSpanMeters = 12.75; // +/- 6.375 m (0.75 * spacing)
+
+    /// <summary>Number of buckets out of 32 kept at <paramref name="distance"/> metres.</summary>
+    public static uint KeepBuckets(double distance)
+    {
+        if (distance <= 650.0)
+        {
+            return 32u; // 100 % (~3,460/km²)
+        }
+
+        if (distance <= 1100.0)
+        {
+            return 24u; // 75.0 % (~2,595/km²)
+        }
+
+        if (distance <= 1550.0)
+        {
+            return 18u; // 56.25 % (~1,946/km²)
+        }
+
+        return 14u; // 43.75 % (~1,514/km², matches Mid ~1,465/km²)
+    }
+
+    public static bool ShouldSkip(double distance, uint hash) =>
+        (hash & 31u) >= KeepBuckets(distance);
+
+    public static double StemsPerSquareKm(double distance) =>
+        (1_000_000.0 / (SpacingMeters * SpacingMeters)) * (KeepBuckets(distance) / 32.0);
+}
+
+/// <summary>
 /// Deterministic per-cell mid-billboard thinning (spec 0017). Uses an avalanched
 /// per-cell hash (mod 8 buckets {0}, {0,1}, {0,1,2} for monotonic nesting and
 /// zero diagonal period) matched to the near tier's ~1,500 trees/km² density at

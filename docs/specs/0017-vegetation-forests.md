@@ -505,3 +505,16 @@ and 423136,130018 (Ardennes), all `--altitude 3000 --air-start --bandits 0 --win
   impostor) and 5.49 (near impostor → mid). Before/after captures in
   `docs/media/forests/round3/`. `tools/run_gates.sh --only build,unittest,python,licenses`:
   4/4 PASS (842 .NET, 568 Python, all assets registered).
+- 2026-12-07 — `1bd78fd3` — visual polish (top-down forest canopy density, runtime/shader
+  only): added `ForestNearThinning` (17.0 m near spacing ≈ 3,460 stems/km² ≤ 650 m,
+  monotonically thinned in 32-bucket steps to ≈ 1,514/km² past 1.55 km to match Mid
+  ≈ 1,465/km²), fast range/thinning pre-filter before `PointInPolygon` in `StepNear`,
+  shared horizontal crown-spread fullness (`1.38×` broadleaf/pine, `1.48×` spruce/fir,
+  fuller top caps) with recalibrated `NearImpostor`/`Mid` colour gain (`0.71`/`0.80`),
+  and low-AGL `forest_pages` under-canopy forest-floor darkening in `terrain.gdshader`
+  gated by `smoothstep(0.62, 0.92, forest.r)` (closed upland wood only; open `wetland=swamp`
+  at `0.50` and clearings untouched). Ardennes top-down crown cover 17.1–23.2 % → 42.5–45.8 %
+  (300 m AGL) and 22.9 % → 40.6 % (600 m AGL); `--forest-lod-pair` ΔE76: 3D → near-impostor
+  5.44 → 5.24, near-impostor → mid 4.10 → 1.67 / 1.76 → 1.78; uncapped Ardennes 1280×720
+  3-run median perf: `render-gpu p50` 1.232 → 1.290 ms (+0.058 ms), `frame p50` 1.424 →
+  1.520 ms (+0.096 ms, PASS ≤ +0.30 ms).

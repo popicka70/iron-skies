@@ -18,11 +18,14 @@ public static class SkyAtmosphereApplier
         Color skyTop = ToColor(state.SkyTopColor);
         Color skyHorizon = ToColor(state.SkyHorizonColor);
         Color groundBottom = globe ? skyHorizon : ToColor(state.GroundBottomColor);
-        Color groundHorizon = globe ? skyHorizon : ToColor(state.GroundHorizonColor);
+        // Match the sky horizon colour at EYEDIR.y = 0 in both flat and globe modes so the
+        // curved-Earth horizon dip (-0.3..-3 deg) never exposes a grey ground-hemisphere skirt
+        // or darkens FogAerialPerspective along grazing sea rays.
+        Color groundHorizon = skyHorizon;
 
-        // At midday (lowSun == 0), keep ProceduralSkyMaterial untouched so midday renders
-        // are bit-identical (Delta-E = 0.00). Below 24 deg, switch to sky_atmosphere.gdshader
-        // for azimuthal golden-hour/dawn Rayleigh-Mie scattering and warm solar aureole.
+        // At midday (lowSun == 0), keep ProceduralSkyMaterial for the upper sky (EYEDIR.y >= 0
+        // is bit-identical, Delta-E = 0.00) with a gentle ground curve so the curved-horizon
+        // dip stays seamless while retaining natural underside IBL bounce toward nadir.
         if (state.LowSunFactor <= 0.001f)
         {
             return new ProceduralSkyMaterial
@@ -31,6 +34,7 @@ public static class SkyAtmosphereApplier
                 SkyHorizonColor = skyHorizon,
                 GroundBottomColor = groundBottom,
                 GroundHorizonColor = groundHorizon,
+                GroundCurve = 0.65f,
                 SunAngleMax = 30.0f,
                 SunCurve = 0.12f,
             };

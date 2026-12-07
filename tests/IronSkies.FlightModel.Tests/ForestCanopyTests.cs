@@ -300,4 +300,29 @@ public sealed class ForestCanopyTests
 
         Assert.InRange(kept / 4096.0, 0.46, 0.54);
     }
+
+    [Fact]
+    public void NearThinningClosesTopDownCanopyAndMatchesMidAtTwoKmHandover()
+    {
+        // Close range (<= 650 m): 100 % kept (~3,460 stems/km² for closed canopy from above).
+        Assert.Equal(32u, ForestNearThinning.KeepBuckets(300.0));
+        Assert.InRange(ForestNearThinning.StemsPerSquareKm(300.0), 3400.0, 3520.0);
+
+        // Monotonic nesting: every outer ring is a strict subset of inner rings.
+        for (uint h = 0; h < 32u; h++)
+        {
+            bool skipNear = ForestNearThinning.ShouldSkip(400.0, h);
+            bool skipBand1 = ForestNearThinning.ShouldSkip(900.0, h);
+            bool skipBand2 = ForestNearThinning.ShouldSkip(1300.0, h);
+            bool skipHandover = ForestNearThinning.ShouldSkip(1900.0, h);
+            Assert.False(skipNear);
+            if (!skipHandover) Assert.False(skipBand2);
+            if (!skipBand2) Assert.False(skipBand1);
+        }
+
+        // At 1.8-2.0 km handover, near stem density (~1,514/km²) matches mid (~1,465/km²) within 4 %.
+        double nearAt2Km = ForestNearThinning.StemsPerSquareKm(1900.0);
+        double midAt2Km = (1_000_000.0 / (16.0 * 16.0)) * (ForestMidThinning.KeepBuckets(1900.0, 400.0) / 8.0);
+        Assert.InRange(nearAt2Km / midAt2Km, 0.96, 1.04);
+    }
 }
