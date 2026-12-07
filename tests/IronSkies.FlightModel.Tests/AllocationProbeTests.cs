@@ -33,4 +33,36 @@ public class AllocationProbeTests
         Assert.Equal(0, allocated);
         Assert.True(sum > 0.0);
     }
+
+    [Fact]
+    public void BeforeAttemptSetup_IsExcludedFromMeasuredAllocations()
+    {
+        int setups = 0;
+        int runs = 0;
+        double sum = 0.0;
+        long allocated = AllocationProbe.MinAllocatedBytes(
+            beforeAttempt: () =>
+            {
+                setups++;
+                _sink = new byte[4096];
+            },
+            body: () =>
+            {
+                runs++;
+                if (runs == 1)
+                {
+                    _sink = new byte[128];
+                }
+
+                for (int i = 0; i < 1_000; i++)
+                {
+                    sum += System.Math.Sqrt(i);
+                }
+            });
+
+        Assert.Equal(2, setups);
+        Assert.Equal(2, runs);
+        Assert.Equal(0, allocated);
+        Assert.True(sum > 0.0);
+    }
 }

@@ -57,6 +57,7 @@ public sealed partial class LoadingScreen : CanvasLayer
 
     public override void _Ready()
     {
+        UiInputSanitizer.SanitizeInputMap();
         ProcessMode = ProcessModeEnum.Always;
         Layer = 128; // above the in-game menu (100) and every HUD layer
         Build();

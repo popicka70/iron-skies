@@ -1,0 +1,121 @@
+# R10 (spec 0010, germany-south-austria-1944). Geometry anchors are from the
+# pinned Southern Germany and Austria extracts (bayern-261201.osm.pbf and
+# austria-261201.osm.pbf). See docs/art/landmark-references.md for period
+# (mid-1944) and dimensional references. Plain architectural exteriors only;
+# no regime flags, banners or reliefs.
+
+[[landmark]]
+id = "nuremberg-kaiserburg"
+name = "Imperial Castle (Kaiserburg), Nuremberg"
+kind = "castle"
+source = "manual"
+lat = 49.457909
+lon = 11.076648
+heading_deg = 71.58 # +X ENE along the Burgberg sandstone crag unifying all 15 surveyed OSM castle buildings.
+length_m = 262.0
+width_m = 98.0
+height_m = 23.6 # Kaiserstallung steep ridge (23.6 m) and Palas/Kemenate imperial core; intact in mid-1944 prior to autumn 1944 / 2 Jan 1945 raids.
+keep_m = 41.0 # Cylindrical 13th-c. Sinwellturm keep (41 m above bastion), plus Heidenturm (35 m), Fuenfeckturm and Luginsland.
+model = "nuremberg-kaiserburg"
+model_heading_deg = 72
+
+[[landmark]]
+id = "nuremberg-st-lorenz"
+name = "St. Lorenz, Nuremberg"
+kind = "cathedral"
+source = "osm"
+osm = "way/144721691"
+height_m = 44.8 # Late-Gothic Hallenchor steep clay-tile ridge (44.8 m; basilican nave 38.6 m); mid-1944 state with 1943 roof patch prior to 2 Jan 1945 destruction.
+west_towers_m = 81.0 # Twin Gothic west spires (North 81.0 m, South 80.5 m) flanking the 9 m rose window and tracery gable.
+model = "nuremberg-st-lorenz"
+model_heading_deg = 73 # +X ENE toward the polygonal Hallenchor east apse (long edge bears 72.57 deg).
+
+[[landmark]]
+id = "munich-frauenkirche"
+name = "Frauenkirche, Munich"
+kind = "cathedral"
+source = "osm"
+osm = "way/225698612"
+height_m = 57.5 # Late-Gothic red-brick hall church steep clay-tile ridge (57.5 m; 37 m interior vaults); standing in mid-1944 prior to the Nov/Dec 1944 roof collapse.
+west_towers_m = 98.57 # Twin onion-domed towers (Welsche Hauben: North 98.57 m, South 98.45 m).
+model = "munich-frauenkirche"
+model_heading_deg = 78 # +X ENE toward the polygonal east choir apse (long edge bears 77.88 deg).
+
+[[landmark]]
+id = "munich-neues-rathaus"
+name = "Neues Rathaus, Munich"
+kind = "chateau"
+source = "osm"
+osm = "relation/147095"
+height_m = 85.0 # 85 m Neo-Gothic Rathausturm (Glockenspiel tower) over 31 m slate courtyard roofs; intact in mid-1944 with minor Apr 1944 north-wing roof patch.
+model = "munich-neues-rathaus"
+model_heading_deg = 97 # +X ESE along the 100 m Marienplatz south facade (long edge bears 97.14 deg).
+
+[[landmark]]
+id = "vienna-stephansdom"
+name = "St. Stephen's Cathedral (Stephansdom), Vienna"
+kind = "cathedral"
+source = "osm"
+osm = "way/212496461"
+height_m = 60.0 # Colossal 60 m steep zigzag glazed-tile Gothic nave roof; completely intact in mid-1944 (burnt 11-12 April 1945).
+west_towers_m = 65.0 # Twin Romanesque Heidentuerme on the west facade (65 m).
+crossing_m = 136.7 # Iconic 136.7 m Gothic South Tower ('Steffl') opposite the unfinished 68.3 m copper-domed North Tower.
+crossing_spire = true
+model = "vienna-stephansdom"
+model_heading_deg = 110 # +X ESE toward the Albertine east choir (long edge bears 110.37 deg).
+
+[[landmark]]
+id = "vienna-schoenbrunn"
+name = "Schönbrunn Palace, Vienna"
+kind = "chateau"
+source = "osm"
+osm = "way/8756754"
+height_m = 28.4 # Imperial Baroque palace central Great Gallery attic pavilion (28.4 m; main wings 24.4 m) in Schoenbrunner Gelb; intact in mid-1944 (bombed 19 Feb 1945).
+model = "vienna-schoenbrunn"
+model_heading_deg = 95 # +X E along the 184.5 m imperial palace facade (long edge bears 95.20 deg).
+
+[[landmark]]
+id = "salzburg-hohensalzburg"
+name = "Hohensalzburg Fortress, Salzburg"
+kind = "castle"
+source = "osm"
+osm = "way/58379993"
+height_m = 32.5 # Limewashed Hoher Stock citadel (32.5 m above summit) stepped across three Festungsberg bastion terraces; intact in mid-1944 (first Salzburg raid Oct 1944).
+keep_m = 36.8 # Trompeterturm green-copper cupola (36.8 m) and Reckturm (34.5 m) above summit grade.
+model = "salzburg-hohensalzburg"
+model_heading_deg = 52 # +X NE along the Festungsberg ridge toward the Nonnberg/Feuerbastei approach (long edge bears 51.92 deg).
+
+[[landmark]]
+id = "schweinfurt-kugelfischer"
+name = "Schweinfurt Ball-Bearing Works (Kugelfischer)"
+kind = "works"
+source = "osm"
+osm = "way/31133512"
+height_m = 18.6 # 249 x 103 m FAG Kugelfischer main sawtooth production hall (verified against 14 Oct 1943 USAAF recon); bombed Aug/Oct 1943 & Feb/Apr 1944 with breached bays and soot-stained brickwork.
+chimneys = 3
+chimney_m = 62.0 # Three tapered red-brick industrial smokestacks (62 m, 56 m, 46 m) readable from 3-6 km.
+model = "schweinfurt-kugelfischer"
+model_heading_deg = 45 # +X NE along the main production spine (long edge bears 45.17 deg).
+
+[[landmark]]
+id = "regensburg-messerschmitt"
+name = "Messerschmitt Aircraft Works, Regensburg"
+kind = "works"
+source = "osm"
+osm = "way/220638074"
+height_m = 17.6 # Parallel Bf 109 bowstring assembly hangars (17.6 m), sawtooth fabrication shops and boiler house on the historic Regensburg-Pruefening compound (verified against 17 Aug 1943 USAAF recon); mid-1944 damaged state after 17 Aug 1943 and Feb 1944 'Big Week' raids.
+chimneys = 2
+chimney_m = 52.0 # Twin tapered brick smokestacks (52 m, 45 m) flanking the boiler house.
+model = "regensburg-messerschmitt"
+model_heading_deg = 68 # +X ENE along the factory compound axis (long edge bears 68.49 deg).
+
+[[landmark]]
+id = "neuschwanstein"
+name = "Neuschwanstein Castle"
+kind = "castle"
+source = "osm"
+osm = "way/221601969"
+height_m = 44.5 # Romanesque Revival alpine palace Palas steep blue-slate ridge (44.5 m), Ritterhaus, Kemenate, 46 m Viereckturm and red-brick Torbau; completely intact in mid-1944 (unbombed in WWII).
+keep_m = 65.0 # 65 m North Stair Tower (Treppenturm) and 52.5 m South Round Tower conical spires above the upper courtyard.
+model = "neuschwanstein"
+model_heading_deg = 58 # +X ENE from the Palas toward the red-brick Torbau gatehouse (long edge bears 57.99 deg).
