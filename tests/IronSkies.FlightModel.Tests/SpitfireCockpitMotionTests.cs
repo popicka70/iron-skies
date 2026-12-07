@@ -244,4 +244,86 @@ public class SpitfireCockpitMotionTests
         Assert.False(SpitfireCockpitMotionModel.ShouldUpdateMirror(ref acc, 0.5, interval, false, ref force));
         Assert.Equal(0.0, acc);
     }
+
+    [Fact]
+    public void PilotLife_ZeroWhenDisabledOrEngineOffAt1G()
+    {
+        var state = default(SpitfireCockpitMotionModel.PilotLifeState);
+
+        // Disabled -> strictly zero even at high RPM and high G
+        var off = SpitfireCockpitMotionModel.StepPilotLife(ref state, 1.0 / 60.0, 2800.0, 4.5, 0.1, enabled: false);
+        Assert.Equal(SpitfireCockpitMotionModel.PilotLifeOffsets.Zero, off);
+
+        // Engine off (0 RPM) at 1.0 G level -> strictly zero vibration and zero G-offset
+        for (int i = 0; i < 60; i++)
+        {
+            var idle = SpitfireCockpitMotionModel.StepPilotLife(ref state, 1.0 / 60.0, 0.0, 1.0, 0.0, enabled: true);
+            Assert.Equal(0.0f, idle.EyeOffsetX);
+            Assert.Equal(0.0f, idle.EyeOffsetY);
+            Assert.Equal(0.0f, idle.EyeOffsetZ);
+            Assert.Equal(0.0f, idle.PanelOffsetX);
+            Assert.Equal(0.0f, idle.PanelOffsetY);
+            Assert.Equal(0.0f, idle.PanelOffsetZ);
+        }
+    }
+
+    [Fact]
+    public void PilotLife_EngineRpmVibratesEyeAndPanelAndHighGSinksHead()
+    {
+        var state = default(SpitfireCockpitMotionModel.PilotLifeState);
+        float maxPanelY = 0.0f;
+        float maxEyeVibY = 0.0f;
+        for (int i = 0; i < 120; i++)
+        {
+            var o = SpitfireCockpitMotionModel.StepPilotLife(ref state, 1.0 / 120.0, 2600.0, 1.0, 0.0, enabled: true);
+            maxPanelY = System.Math.Max(maxPanelY, System.Math.Abs(o.PanelOffsetY));
+            maxEyeVibY = System.Math.Max(maxEyeVibY, System.Math.Abs(o.EyeOffsetY));
+        }
+
+        // Subtle, realistic sub-2mm vibration at 2600 RPM
+        Assert.InRange(maxPanelY, 0.0002f, 0.0020f);
+        Assert.InRange(maxEyeVibY, 0.0001f, 0.0015f);
+
+        // Pull 4.5 G manoeuvre with engine off to isolate G-induced head sink cleanly
+        state.Reset();
+        SpitfireCockpitMotionModel.PilotLifeOffsets last = default;
+        for (int i = 0; i < 120; i++)
+        {
+            last = SpitfireCockpitMotionModel.StepPilotLife(ref state, 1.0 / 60.0, 0.0, 4.5, 0.0, enabled: true);
+        }
+        Assert.InRange(last.EyeOffsetY, -SpitfireCockpitMotionModel.MaxPositiveGSinkM, -0.020f);
+        Assert.True(last.EyeOffsetZ > 0.004f);
+
+        // Negative -1.5 G pushover lifts head within canopy crown clearance
+        state.Reset();
+        for (int i = 0; i < 120; i++)
+        {
+            last = SpitfireCockpitMotionModel.StepPilotLife(ref state, 1.0 / 60.0, 0.0, -1.5, 0.0, enabled: true);
+        }
+        Assert.InRange(last.EyeOffsetY, 0.012f, SpitfireCockpitMotionModel.MaxNegativeGLiftM);
+    }
+
+    [Fact]
+    public void PilotLife_DoesNotAllocate()
+    {
+        var state = default(SpitfireCockpitMotionModel.PilotLifeState);
+        for (int i = 0; i < 1_000; i++)
+        {
+            _ = SpitfireCockpitMotionModel.StepPilotLife(ref state, 1.0 / 120.0, 2400.0, 2.2, 0.03, enabled: true);
+        }
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        float sink = 0.0f;
+        for (int i = 0; i < 10_000; i++)
+        {
+            var o = SpitfireCockpitMotionModel.StepPilotLife(
+                ref state, 1.0 / 120.0, 1800.0 + (i % 1200), 1.0 + (i % 5) * 0.5, 0.02, enabled: true);
+            sink += o.EyeOffsetX + o.EyeOffsetY + o.EyeOffsetZ + o.EyePitchRad + o.EyeRollRad
+                + o.PanelOffsetX + o.PanelOffsetY + o.PanelOffsetZ;
+        }
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.True(float.IsFinite(sink));
+        Assert.Equal(0, allocated);
+    }
 }

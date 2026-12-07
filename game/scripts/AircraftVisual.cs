@@ -58,6 +58,16 @@ public sealed partial class AircraftVisual : Node3D
         "spitfire-mk9",
     };
 
+    // Per-aircraft opt-in for Spitfire showcase pilot-eye life (engine-RPM vibration
+    // of the eye point & panel + G-induced head offset). Leaves all other aircraft unchanged.
+    private static readonly HashSet<string> ShowcaseCockpitLifeAircraft = new(StringComparer.Ordinal)
+    {
+        "spitfire-mk9",
+    };
+
+    public static bool UsesShowcaseCockpitLife(string aircraftId) =>
+        ShowcaseCockpitLifeAircraft.Contains(aircraftId);
+
     public static bool UsesShowcaseExhaust(string aircraftId) =>
         ShowcaseExhaustAircraft.Contains(aircraftId);
 
@@ -1502,6 +1512,14 @@ public sealed partial class AircraftVisual : Node3D
 
         leg.Visible = down;
         leg.Scale = new Vector3(1.0f, scale, 1.0f);
+    }
+
+    public void SetCockpitPanelOffset(Vector3 offset)
+    {
+        if (_heroCockpit is SpitfireCockpit spitfireCockpit)
+        {
+            spitfireCockpit.SetPanelOffset(offset);
+        }
     }
 
     public void SetExternalTransform(FlightModel.Math.Vec3 position, FlightModel.Math.Quat orientation) =>

@@ -551,6 +551,10 @@ public partial class Main : Node3D
     private bool _hudVisible = true;
     private bool _forceCockpitOverlay;
     private bool _useHeroCockpit = true;
+    // Spitfire pilot-eye life (engine-RPM vibration + G-induced head offset):
+    // opt-out via --no-cockpit-life, and automatically off in fixed-camera capture/gate runs.
+    private bool _cockpitLifeOptOut;
+    private SpitfireCockpitMotionModel.PilotLifeState _cockpitLifeState;
     private double _hudTimer;
     private int _tick;
 
@@ -1112,6 +1116,7 @@ public partial class Main : Node3D
         _forceCockpitOverlay = HasUserFlag("--cockpit-overlay");
         _useHeroCockpit = !HasUserFlag("--legacy-cockpit");
         _lockCockpitLook = HasUserFlag("--lock-cockpit-look");
+        _cockpitLifeOptOut = HasUserFlag("--no-cockpit-life");
 
         if (float.TryParse(ReadUserOption("--look-yaw"), out float lookYaw))
         {
@@ -1989,7 +1994,7 @@ public partial class Main : Node3D
         }
 
         poseStart = PerfTrace.GlobeStages ? Stopwatch.GetTimestamp() : 0;
-        UpdateCamera();
+        UpdateCamera(delta);
         if (PerfTrace.GlobeStages)
             PerfTrace.AddPose(Stopwatch.GetElapsedTime(poseStart).TotalMilliseconds);
 
@@ -6924,7 +6929,7 @@ public partial class Main : Node3D
         _terrain?.SetRenderOrigin(_renderOrigin);
     }
 
-    private void UpdateCamera()
+    private void UpdateCamera(double delta = 0.0)
     {
         _camera.Near = _cameraMode == CameraMode.Cockpit ? 0.05f : 1.0f;
         bool cockpit = _cameraMode == CameraMode.Cockpit;
@@ -7036,11 +7041,43 @@ public partial class Main : Node3D
             {
                 eye += cockpitBasis.X * (heroCockpit ? FighterCockpit.MosquitoEye.X : -0.24f);
             }
+
+            bool cockpitLifeActive = heroCockpit
+                && AircraftVisual.UsesShowcaseCockpitLife(_definition.Id)
+                && !_cockpitLifeOptOut
+                && !_lockCockpitLook
+                && !_takeoffTest && !_missionTest && !_strikeTest && !_gunnerTest
+                && !_formationTest && !_structuresTest && !_perfBox;
+            SpitfireCockpitMotionModel.PilotLifeOffsets life = SpitfireCockpitMotionModel.StepPilotLife(
+                ref _cockpitLifeState,
+                delta,
+                _sim.EngineRpm,
+                _sim.Telemetry.LoadFactorG,
+                _sim.Telemetry.BetaRad,
+                cockpitLifeActive);
+            if (cockpitLifeActive)
+            {
+                eye += cockpitBasis.X * life.EyeOffsetX
+                    + cockpitBasis.Y * life.EyeOffsetY
+                    + cockpitBasis.Z * life.EyeOffsetZ;
+                _aircraft.SetCockpitPanelOffset(new Vector3(life.PanelOffsetX, life.PanelOffsetY, life.PanelOffsetZ));
+            }
+            else
+            {
+                _aircraft.SetCockpitPanelOffset(Vector3.Zero);
+            }
+
             Basis look = cockpitBasis.Rotated(Vector3.Up, _lookYaw);
-            look = look.Rotated(look.X, _lookPitch);
+            look = look.Rotated(look.X, _lookPitch + life.EyePitchRad);
+            if (cockpitLifeActive && life.EyeRollRad != 0.0f)
+            {
+                look = look.Rotated(look.Z, life.EyeRollRad);
+            }
             _camera.GlobalTransform = new Transform3D(look, eye);
             return;
         }
+
+        _aircraft.SetCockpitPanelOffset(Vector3.Zero);
 
         Vector3 position = SimBridge.ToGodot(_sim.State.Position, _renderOrigin);
         var basis = SimBridge.ToGodot(_sim.State.Orientation);

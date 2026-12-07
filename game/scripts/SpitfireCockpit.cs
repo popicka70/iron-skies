@@ -237,6 +237,7 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         _cockpitActive = active;
         if (!active)
         {
+            Root.Position = Vector3.Zero;
             _mirrorAccumulatorSec = 0.0;
             if (_mirrorViewport is not null)
             {
@@ -247,6 +248,11 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         {
             _mirrorForceImmediate = true;
         }
+    }
+
+    public void SetPanelOffset(Vector3 offset)
+    {
+        Root.Position = _cockpitActive && Root.Visible ? offset : Vector3.Zero;
     }
 
     private static StandardMaterial3D? BindGearLamp(Node3D root, string name, Color emissionColor, float energy)
