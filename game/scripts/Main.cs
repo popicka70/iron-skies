@@ -343,6 +343,7 @@ public partial class Main : Node3D
     // Strike-test screenshot sequence (spec 0011 S5b rework goal 2): four framed captures
     // (release / falling / detonation / aftermath) at scripted ticks with scripted cameras.
     private string? _strikeShotsDir;
+    private bool _strikeSmokeShots;
     private readonly List<StrikeShot> _strikeShots = new();
     private int _strikeDetonationTick = -1;
     private int _strikeReportTick = -1;
@@ -447,7 +448,7 @@ public partial class Main : Node3D
         public bool Captured;
     }
 
-    private enum StrikeShotKind { Release, Falling, Detonation, Aftermath }
+    private enum StrikeShotKind { Release, Falling, Detonation, Aftermath, Closeup, Fading }
 
     private sealed class StrikeShot
     {
@@ -759,6 +760,7 @@ public partial class Main : Node3D
         _telemetryEnabled = HasUserFlag("--telemetry");
         _missionTest = HasUserFlag("--mission-test") || HasUserFlag("--hunt-test");
         _strikeShotsDir = ReadUserOption("--strike-shots");
+        _strikeSmokeShots = HasUserFlag("--strike-smoke-shots");
         if (_strikeShotsDir is not null)
         {
             string shotsDir = ProjectSettings.GlobalizePath(_strikeShotsDir);
@@ -2032,9 +2034,20 @@ public partial class Main : Node3D
                         ScheduleStrikeShot(StrikeShotKind.Detonation, _strikeDetonationTick + 24);
                         int aftermath = _strikeDetonationTick + 1200;
                         ScheduleStrikeShot(StrikeShotKind.Aftermath, aftermath);
-                        if (aftermath + 60 > _strikeReportTick)
+                        int lastShot = aftermath;
+                        if (_strikeSmokeShots)
                         {
-                            _strikeReportTick = aftermath + 60;
+                            // closeup.jpg 4.5 s after impact (~58 m from cluster); fading.jpg 11.5 s
+                            // after impact once emission has ended and the column is dissipating.
+                            int closeup = _strikeDetonationTick + 1080;
+                            int fading = _strikeDetonationTick + 2760;
+                            ScheduleStrikeShot(StrikeShotKind.Closeup, closeup);
+                            ScheduleStrikeShot(StrikeShotKind.Fading, fading);
+                            lastShot = fading;
+                        }
+                        if (lastShot + 60 > _strikeReportTick)
+                        {
+                            _strikeReportTick = lastShot + 60;
                         }
                     }
                 }
@@ -3398,6 +3411,8 @@ public partial class Main : Node3D
             StrikeShotKind.Release => "release.jpg",
             StrikeShotKind.Falling => "falling.jpg",
             StrikeShotKind.Detonation => "detonation.jpg",
+            StrikeShotKind.Closeup => "closeup.jpg",
+            StrikeShotKind.Fading => "fading.jpg",
             _ => "aftermath.jpg",
         };
         _strikeShots.Add(new StrikeShot { Kind = kind, File = file, Tick = tick });
@@ -3445,6 +3460,9 @@ public partial class Main : Node3D
                 break;
             case StrikeShotKind.Falling:
                 ComputeFallingCamera();
+                break;
+            case StrikeShotKind.Closeup:
+                ComputeCloseupCamera();
                 break;
             default:
                 ComputeGroundCamera();
@@ -3499,6 +3517,16 @@ public partial class Main : Node3D
         _camPosOverride = clusterG + new Vector3(70.0f, 40.0f, 140.0f);
         _camTargetOverride = clusterG + new Vector3(0.0f, 6.0f, 0.0f);
         _camFovOverride = 42.0f;
+    }
+
+    private void ComputeCloseupCamera()
+    {
+        Vector3 clusterG = SimBridge.ToGodot(ClusterCenter(), _renderOrigin);
+        // ~60 m from the cluster, 22 m up, aimed at the lower-mid smoke column so both the
+        // ground blast/dust base and the rising billowing plume fill the frame.
+        _camPosOverride = clusterG + new Vector3(26.0f, 22.0f, 52.0f);
+        _camTargetOverride = clusterG + new Vector3(0.0f, 18.0f, 0.0f);
+        _camFovOverride = 46.0f;
     }
 
     private Vec3 ClusterCenter()
@@ -3723,13 +3751,13 @@ public partial class Main : Node3D
     /// </summary>
     private void UpdateGunnerShotCamera()
     {
-        _camPosOverride = null;
-        _camTargetOverride = null;
-        _camFovOverride = null;
         if (_gunnerShotsDir is null || _gunnerShots.Count == 0)
         {
             return;
         }
+        _camPosOverride = null;
+        _camTargetOverride = null;
+        _camFovOverride = null;
 
         GunnerShot? next = null;
         for (int i = 0; i < _gunnerShots.Count; i++)
