@@ -78,3 +78,18 @@ replace_generic = false # Perimeter fortification ring only; preserves Mdina's i
 model = "mdina-walls"
 model_heading_deg = 109 # +X ESE (long edge bears 109.37 deg).
 ground_fit = "max_skirt" # 19.79 m hill-crest relief (177.84..197.63 m MSL); all 63 vertices follow local europe-30m-tiles-1944 heights with -24 m battered skirts.
+
+[[landmark]]
+id = "palermo-cathedral"
+name = "Palermo Cathedral"
+kind = "cathedral"
+source = "osm"
+osm = "way/49750033"
+height_m = 25.8 # 1185 Arab-Norman crenellated nave/transept with 1453 Catalan-Gothic South Porch and majolica side-chapel cupolas; survived 1943 raids structurally intact.
+west_towers_m = 42.8 # Four slender Arab-Norman / Gothic corner towers with spirelets and octagonal spires.
+west_spire = true
+crossing_m = 57.6 # Ferdinando Fuga's 1781-1801 Neoclassical pilastered drum, ribbed lead cupola and lantern.
+crossing_dome = true
+model = "palermo-cathedral"
+model_heading_deg = 45 # +X ENE east apses, -X WSW west front, -Y SSE Piano della Cattedrale / South Porch (long edge bears 45.35 deg).
+ground_fit = "max_skirt" # 6.66 m slope (33.61..40.27 m MSL on europe-30m-tiles-1944); -10 m footings.
