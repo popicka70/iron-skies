@@ -1484,6 +1484,80 @@ Nine 1280×720 JPEG captures (`quality 83`, `--theatre europe-1944 --weather cal
 | Arena di Verona | [From the SSW over Piazza Bra at 286 m](../media/structures/arena-di-verona.jpg) ([model](../media/structures/arena-di-verona-model.jpg)): the non-folding elliptical limestone amphitheatre, concentric stepped cavea seating, bare 1944 gravel arena floor, 72-bay two-tier arched ring and surviving four-bay 30.6 m "Ala" fragment read immediately from the air with zero burial, floating or colliding fabric. Honest flaw: the warm Verona limestone reads slightly bright white in noon sun. |
 | Bergamo Città Alta Venetian Walls | [From the SSE at 297 m](../media/structures/bergamo-citta-alta-walls.jpg) ([model](../media/structures/bergamo-citta-alta-walls-model.jpg)): after resampling all 10 OSM wall chains and 4 gates from `alps-1944` (`H0 = 313.56 m`, resolving a −24.8 m offset vs `europe-30m` that buried the western stretch in round 1), the continuous 5.46 km battered Venetian sandstone scarp wall, angular baluardi bastions, pale Zandobbio marble Porta San Giacomo (paired columns, pediment, twin obelisks, descending stone viaduct) and upper western ramparts climbing to Porta Sant'Alessandro wrap cleanly around the Città Alta ridge with zero burial or floating. Honest flaw: because `alps-1944` (50 m) governs flat mode while `--globe` uses `europe-30m`, `--globe` height deltas on the steepest western ridge slope will differ slightly from flat mode. |
 
+### North-west Russia: R31 (2026-12-07)
+
+The nine GLBs are original geometry and colour-only PBR, protected under
+ADR-0015. Geometry anchors are the pinned north-western federal district
+extract (2026-12-04, ODbL 1.0); no image, scan or texture is embedded. The
+period state is **summer 1944** after the siege of Leningrad was lifted on
+27 January 1944, with Novgorod liberated on 20 January and Pskov on 23 July
+1944. Sources below are used for facts (dimensions, dates, damage, camouflage);
+the only image consulted for shape and colour is the public-domain Detroit
+Publishing photochrome of the Peter and Paul Cathedral (Library of Congress,
+1896-97, no known restrictions).
+
+| Landmark | Reference and facts | 1944 state |
+| --- | --- | --- |
+| Peter and Paul Cathedral | [St Petersburg Encyclopaedia](https://www.encspb.ru/object/2804010248?lc=en) gives the 1712-33 Trezzini cathedral and the 122.5 m belfry; spbmuzei.ru and Structurae give 61 x 27.5 m, 15 m to the cornice and the 1857-58 Ton/Zhuravsky metal spire. [Detroit Publishing photochrome, 1896-97](https://commons.wikimedia.org/wiki/File:SPB_St._Peter_and_Paul_Cathedral,_photochrome_1896-1897_(LoC).jpg), public domain, shape/colour only. | The [St Petersburg Encyclopaedia's restoration article](https://www.encspb.ru/object/2804002881?lc=en) records the camouflage/protective paint cleaned off the spire in 1944 and the new gilding in 1957; stroy-formula.ru adds that the gilding losses were toned with golden ochre. The spire is therefore weathered gold, not fresh gold. |
+| Peter and Paul Fortress | [Big Russian Encyclopaedia](https://bigenc.ru/c/petropavlovskaia-krepost-cacb6e) and the [St Petersburg Museum of History](https://spbmuseum.ru/themuseum/museum_complex/peterpaul_fortress/ppk.php?lang_ui=en): six bastions, curtains 12 m high and up to 20 m thick. Pinned OSM ring `relation/227969`, 583.221 x 457.431 m envelope. | The 1941-44 shelling damaged roofs and interior buildings but the trace stood. **Round 2:** the wall walk is the cited 12 m and the ring heights are baked from the game's 30 m tile set (H0 5.935 m, not the 6.392 m GLO-90), so the curtains stand 12 m over the sampled ground; the fit-check slab is sunk to −25 m and terrain-coloured (it was 7 m down; a `--no-structures` capture shows the pale interior is the 120 m S2GM ortho of the paved island, identical with structures off, not the slab). The interior generic records are the real 1944 ranges or are suppressed by the precinct; the authored masses are the Mint, commandant's house, boathouse, artillery store and barracks ranges. |
+| The Admiralty | [ru.wikipedia](https://ru.wikipedia.org/wiki/Главное_адмиралтейство), [encspb.ru](https://www.encspb.ru/object/2855702662), culture.ru and Lavrov & Petrov, *Arkhitektura Admiralteystva*: Zakharov 1806-23, 407 m main front, 163 m wings, 72.5 m tower and spire with the ship; two nested П ranges separated by a 14 m canal (filled in the mid-19th century); the walls were raised from 9.92 m to a 16.51 m cornice. Pinned OSM `relation/2612859`. | The gold-leaf spire was covered by a half-tonne canvas sheath from autumn 1941; it was only uncovered on 30 April 1945 (ru.wikipedia; culture.ru; spb.aif.ru). The summer 1944 model is matte grey, including the covered ship. **Round 2:** the single OSM ring is the merged two-range П (37-43 m deep), so the depth was already in the ring; the tower was 120 m off, in the courtyard, and is moved onto the garden front; cornice and window bands are added; the post-1844 tenement infill that filled the yard is suppressed by a filled precinct. |
+| St Isaac's Cathedral | [cathedral.ru](https://cathedral.ru/ru/isaac/architecture) and the [St Petersburg Encyclopaedia](https://www.encspb.ru/object/2804010089?lc=ru): 101.5 m, 111.3 x 97.6 m with the porticoes, four 8-column porticoes, 25.8 m outer dome. Pinned OSM `relation/3229838`. | The gilded dome and cross were painted warship grey in July 1941 and the paint was washed off in 1946 (spb.aif.ru; news.ru; the 1946 RIA photograph). The 1944 dome is grey. |
+| Novgorod Kremlin | [culture.ru](https://www.culture.ru/institutes/12256/novgorodskii-kreml), Novgorod museum and ru.wikipedia: 1,487 m of walls 8-15 m high and 3.6-6.5 m thick, 12.1 ha, nine surviving towers, the tallest (Kukui) 41 m. Pinned OSM `way/26333895`. | Occupied 15/19 August 1941, liberated 20 January 1944. The 1944 survey and the Kukryniksy account record a huge hole in the wall, the Spasskaya tower half-ruined and the interior deserted and in ruins; the model has a breach, two open-topped towers and a cleared interior. |
+| St Sophia Cathedral, Novgorod | Novgorod museum ("Купола, опалённые войной") and the 1944 city commission: central cupola destroyed and its gilding stripped, a second cupola wrecked, the gilded roof stolen, the cross taken to Spain; restoration to the pre-war form by 1947 (ru.wikipedia). Pinned OSM `way/27275126`. | The central drum is open to the sky, one side dome is a stump, three cupolas remain in weathered lead, and the north aisle roof is broken. No 1987-style regilding. |
+| Pskov Krom | [Big Russian Encyclopaedia](https://bigenc.ru/c/pskov-b4b4b3), the Pskov regional library, [ru.wikipedia](https://ru.wikipedia.org/wiki/Псковский_Кром) and [pleskov60.ru](https://www.pleskov60.ru/krom-bashnia-kutekroma.html): the promontory citadel at the Velikaya/Pskova confluence, walls 6-8 m high and 2.5-6 m thick, the Persi 17 m over the moat outside, the 3 ha yard. The Trinity belfry (relation/4060614): 1803-06, 13.3 x 13.2 m, 55 m to the cross ([pleskov60.ru](https://pleskov60.ru/krom-kolokolnia.html); blagopskov.ru). Pinned OSM `relation/4060616`. | Occupied 8-9 July 1941, liberated 23 July 1944 after heavy bombardment; parts of the defensive walls were destroyed. A river-side breach is modelled. **Round 2:** the round-1 wall read as the generic castle record (a windowed red block), now suppressed by `replace_generic = true`; the walls are the cited 6-8 m with a level walk; the 55 m belfry is authored in the same frame; the Krom's own towers are not mapped as separate footprints, so none is invented, and the Kutekroma was backfilled under Peter I and only re-exposed in 1961, so the 1944 state has no 30 m tower. |
+| Trinity Cathedral, Pskov | [Pskov eparchy](https://pskov-eparhia.ru/archives/11655) and the Pskov regional library: the 1699-c.1700 five-domed cathedral, about 72 m to the central cross; the 1945 damage act records damage mainly to windows, roof and cupola coverings, and the building stood; restored 1944-46. Pinned OSM `way/39012954`. | Standing white body, weathered copper-green side domes, one damaged side cupola, a patched roof and a dull ochre-toned central cupola. The post-1987 bright gilding is not modelled. |
+| Oreshek (Shlisselburg) | [ru.wikipedia](https://ru.wikipedia.org/wiki/Орешек_(крепость)), spbvedomosti and Kirpichnikov & Savkov, *Krepost Oreshek*: a 340-man garrison held the island for almost 500 days (September 1941 - January 1943) under more than 2,000 strikes and up to 50,000 shells/mines; walls 12 m high and 4.5 m thick, towers 14-16 m and 16 m in diameter (three round, the Gosudareva rectangular), 740 m of circuit. Pinned OSM `relation/1732012`. | The fortress came out "wounded and half-ruined": the main wall mass and towers stood, roofs and upper stages were lost, and the 1831 John the Baptist cathedral was wrecked and left as a roofless shell. The island samples 4.0-8.5 m above the lake, so the fortress stands on land inside the water pack; footings reach below lake level. **Round 2:** the walls are the cited 12 m with the towers built from the mapped footprints (three round, one rectangular), and the fit-check slab/footings are at −25 m so no edge shows at the shore (round 1's slab top was at lake level and read as a dark rim). |
+
+| Asset | LOD0 / LOD1 / LOD2 triangles | GLB bytes | Plan IoU / mesh centroid delta E,N (m) |
+| --- | ---: | ---: | --- |
+| Peter and Paul Cathedral | 2,345 / 1,469 / 1,373 | 278,092 | 0.9409 / −0.67, −0.22 |
+| Peter and Paul Fortress | 10,338 / 10,322 / 1,742 | 1,138,476 | 0.9843 / +0.07, −0.55 |
+| The Admiralty | 9,596 / 3,392 / 740 | 726,816 | 0.9949 / +0.24, −0.09 |
+| St Isaac's Cathedral | 10,524 / 3,436 / 940 | 760,680 | 0.9402 / −0.38, +0.22 |
+| Novgorod Kremlin | 6,616 / 6,580 / 1,096 | 730,708 | 0.9959 / −0.14, −0.01 |
+| St Sophia Cathedral | 1,396 / 844 / 532 | 142,464 | 0.8829 / +0.08, +0.93 |
+| Pskov Krom (with the Trinity belfry) | 5,106 / 2,874 / 886 | 469,044 | 0.9942 / +0.21, −0.13 |
+| Trinity Cathedral, Pskov | 1,718 / 1,058 / 650 | 181,388 | 0.9575 / +0.77, +0.54 |
+| Oreshek Fortress | 4,720 / 2,512 / 904 | 424,596 | 0.9931 / +0.05, +0.01 |
+
+The precinct walled sites (fortress, kremlin, Krom, Oreshek) carry a fit-check
+slab far below the sampled terrain; it is not an above-grade apron and only
+keeps the plan comparison honest (the Carcassonne precedent). Round 2 sank the
+fortress slab to −25 m and the Oreshek/Krom slabs to −25/−30 m after the review
+read the Oreshek slab edge as a shore rim; the fortress interior pink in the
+captures is the 120 m S2GM ortho of the paved island, identical in a
+`--no-structures` run. The Admiralty precinct is the filled outer rectangle, so
+the post-1844 infill in the U is suppressed; the Pskov precinct is the Krom ring
+buffered 12 m, which also catches the belfry's generic record (its centroid lies
+just outside the castle relation). The Krom's towers and the Novgorod interior
+are not authored, so no tower is invented where OSM has none.
+
+In-engine review (1280x720, Vulkan Forward+, Radeon RX 9060 XT, globe mode):
+the cathedral's gold needle and the fortress brick read from the SE; the
+cathedral's body is pale grey-green, the fortress brick dark red-brown after
+the first pass read salmon. St Isaac's grey dome reads against the white
+neoclassical body.
+
+**Round 2 (review fixes).** The Pskov Krom is now the grey wall itself, not the
+generic windowed castle record, with the 55 m Trinity belfry authored in the
+wall and the yard clear of generic boxes (the clergy house and the ruin are
+suppressed; the town across the Pskova still has its generic blocks, which are
+outside the Krom). The Admiralty is a continuous 407 m yellow range with its
+window rows, cornice and roof; the tower now stands on the garden front instead
+of 120 m out in the yard, and the yard infill is suppressed, so the U reads
+unobstructed from the Neva. The fortress curtains stand 12 m over the sampled
+30 m ground; the interior pink is the 120 m S2GM island ortho (a
+`--no-structures` run is pixel-identical there), and the fit-check slab is 25 m
+under. Oreshek's walls are 12 m with three round and one rectangular roofless
+tower, and the former slab-edge rim at the shore is gone. Still wrong: the
+Admiralty courtyard is a bare terrain plate (the 1944 infill is suppressed, not
+authored), the Admiralty roofs are flat rather than ridged, the Pskov wall still
+reads light grey in full sun (the real plitnyak is dirtier), and the Novgorod
+kremlin is a low brick circuit on a green hill with the cleared interior and
+St Sophia alone; its walls do not dominate the skyline as at Novgorod's river
+bend. Not reconstructed: the Novgorod belfry and palace (cleared by the
+kremlin precinct), the Krom's buried Kutekroma, and the detailed 1944 roof
+damage of the Admiralty and St Isaac's.
 ### Germany — Berlin (`germany-north-1944`, R09) and Dresden (`germany-central-1944`, R22)
 
 Ten authored GLBs (six in Berlin across five sites, four in Dresden across two sites) covering the mid-1944 state of both cities. Region ownership was verified via `structures_common.owner_of_point` against `theatres/structures-regions.toml` (all five Berlin sites belong to `germany-north-1944`; all four Dresden sites belong to `germany-central-1944`; both regions lie inside the flat `europe-1944` square and `--globe`). Neither Berlin nor Dresden falls under any mountain patch, so both flat mode and `--globe` sample `europe-30m-tiles-1944` (Copernicus DEM GLO-30; urban DSM local relief spans 6–15 m across building footprints, so every model carries −10 to −14 m masonry footings with no bright outer aprons). All models depict plain architectural exteriors only — no swastikas, flags, banners, inscriptions or 1944 regime decorations.

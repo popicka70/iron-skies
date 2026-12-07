@@ -169,3 +169,49 @@ godot --path game --resolution 1280x720 scenes/Main.tscn -- --no-fullscreen \
   --camera chase --chase-yaw 36 --chase-pitch 12 --chase-distance 16.0 \
   --no-hud --screenshot "$OUT/09-combat-fx-4-contrails.png" --screenshot-delay 4
 ```
+
+## Audio showcase (round 9)
+
+Four 44.1 kHz stereo Vorbis OGG clips (`≤ 120 KiB` each, 100% procedural DSP synthesis via `SpitfireSoundscapeSynth` + `EngineSynth`, zero third-party samples) and their `1100 × 620 px` spectrogram/RMS plots under [`audio/`](audio/). Every clip is recorded directly from `scenes/Main.tscn` with `--record-audio` (independent of OS audio settings; master bus layout in [`game/default_bus_layout.tres`](../../../game/default_bus_layout.tres): `Master` [`AudioEffectLimiter` −0.5 dB] ← `Engine`, `Weapons`, `Airframe`, `Ambience`; zero clipped samples across all clips and full-sortie stress mix).
+
+| # | Recording | Spectrogram | Peak / RMS (dBFS) | Description |
+| --- | --- | --- | --- | --- |
+| A1 | [`01-spitfire-startup.ogg`](audio/01-spitfire-startup.ogg) (7.5 s, 111 KiB) | [`spectrogram`](audio/01-spitfire-startup-spectrogram.png) | −5.60 / −21.40 | Open-canopy cockpit Merlin 66 24 V electric start-up (A.P. 1565J-P.N., not Coffman): solenoid click, 312 Hz booster-coil buzz, ascending Rotax 24 V starter whine (410 → 620 Hz) + compression chugs, coughing catch flare (~1,180 RPM), settling to 700 RPM idle |
+| A2 | [`02-spitfire-firing-cockpit.ogg`](audio/02-spitfire-firing-cockpit.ogg) (5.2 s, 87 KiB) | [`spectrogram`](audio/02-spitfire-firing-cockpit-spectrogram.png) | −0.67 / −15.53 | Closed-cockpit patrol with two real-weapon bursts (2× 20 mm Hispano Mk II @ 600 rpm + 2× .50 M2 @ 800 rpm, synced 1:1 to `WeaponSystem.SlotFiredCount`): muffled breech/wing-spar percussion + panel rattle + subtle spent-case tinkle over Merlin cruise |
+| A3 | [`03-spitfire-flyby-doppler.ogg`](audio/03-spitfire-flyby-doppler.ogg) (6.8 s, 109 KiB) | [`spectrogram`](audio/03-spitfire-flyby-doppler-spectrogram.png) | −15.96 / −35.74 | Stationary exterior observer 16 m abeam flight track: textbook Doppler S-curve drop across CPA (~120 → ~71 Hz blade-pass, ~360 → ~215 Hz firing), inverse-distance swell, atmospheric air-absorption opening at CPA, and clean Left-to-Right stereo sweep (`R−L` −2.7 → +14.8 dB) |
+| A4 | [`04-spitfire-approach-gear-flaps.ogg`](audio/04-spitfire-approach-gear-flaps.ogg) (8.5 s, 120 KiB) | [`spectrogram`](audio/04-spitfire-approach-gear-flaps-spectrogram.png) | −5.48 / −18.68 | Cockpit landing approach: closed-hood baseline → canopy slides open along rails (2–8 kHz turbulent airflow jumps 3.1% → 17.3%) → hydraulic gear pump whine (335 Hz + harmonics) → pneumatic split-flap valve pop & 2–6.5 kHz air hiss (27.2%) → staggered port/starboard gear lock clunk-thunk (~85 ms apart) |
+
+### Audio regeneration commands
+
+```bash
+export XDG_DATA_HOME=~/.cache/iron-skies/agy-cockpit/xdg
+RAW=~/.cache/iron-skies/agy-cockpit/audio-raw
+mkdir -p "$XDG_DATA_HOME" "$RAW"
+
+# A1. Merlin 66 24V electric start-up (open canopy cockpit on Normandy airfield)
+flock /tmp/iron-skies-gpu.lock godot --path game --resolution 1280x720 scenes/Main.tscn -- --no-fullscreen \
+  --theatre normandy-1944 --aircraft spitfire-mk9 --start-location airfield \
+  --camera cockpit --canopy open --bandits 0 --wingmen 0 --no-hud \
+  --demo-audio-sequence startup --record-audio "$RAW/01-spitfire-startup.wav" --record-audio-seconds 7.5
+
+# A2. Closed-cockpit firing bursts (2x 20 mm Hispano + 2x .50 M2 synced to WeaponSystem)
+flock /tmp/iron-skies-gpu.lock godot --path game --resolution 1280x720 scenes/Main.tscn -- --no-fullscreen \
+  --theatre normandy-1944 --aircraft spitfire-mk9 --air-start --altitude 500 \
+  --camera cockpit --canopy closed --bandits 0 --wingmen 0 --autopilot --no-hud \
+  --demo-audio-sequence firing --record-audio "$RAW/02-spitfire-firing-cockpit.wav" --record-audio-seconds 5.2
+
+# A3. Exterior high-speed flyby with classical Doppler, distance rolloff & stereo pan
+flock /tmp/iron-skies-gpu.lock godot --path game --resolution 1280x720 scenes/Main.tscn -- --no-fullscreen \
+  --theatre normandy-1944 --aircraft spitfire-mk9 --air-start --altitude 130 \
+  --camera chase --canopy closed --bandits 0 --wingmen 0 --autopilot --no-hud \
+  --demo-audio-sequence flyby --record-audio "$RAW/03-spitfire-flyby-doppler.wav" --record-audio-seconds 6.8
+
+# A4. Cockpit landing approach: canopy slide open, hydraulic gear whine + staggered lock, pneumatic flaps
+flock /tmp/iron-skies-gpu.lock godot --path game --resolution 1280x720 scenes/Main.tscn -- --no-fullscreen \
+  --theatre normandy-1944 --aircraft spitfire-mk9 --air-start --altitude 320 \
+  --camera cockpit --canopy closed --bandits 0 --wingmen 0 --autopilot --no-hud \
+  --demo-audio-sequence approach --record-audio "$RAW/04-spitfire-approach-gear-flaps.wav" --record-audio-seconds 8.5
+
+# Encode Vorbis OGGs and generate spectrogram PNGs + quantitative acoustic summary
+python3 tools/audio/analyze_showcase_audio.py "$RAW" docs/media/showcase/audio
+```
