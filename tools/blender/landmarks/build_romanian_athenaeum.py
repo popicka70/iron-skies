@@ -53,6 +53,12 @@ def build(m, lod):
         """Front-facade frame: u along +Y, p towards -X (out of the building)."""
         return (-26.2 - p, u, z)
 
+    def bay(centre_u):
+        """Panel frame with the bay centre baked in (panel's u is local)."""
+        def frame(u, z, p=0.0):
+            return (-26.2 - p, centre_u + u, z)
+        return frame
+
     # ---- footings and main block -----------------------------------------
     m.block(0.0, 0.0, BASE, 63.0, 53.6, -BASE, stone)
     # main block body, cornice band and parapet
@@ -107,23 +113,23 @@ def build(m, lod):
     # ---- front wall behind the portico -----------------------------------
     # three tall door bays in the recessed centre
     for u in (-4.0, 0.0, 4.0):
-        panel(m, front, 2.4, 2.7, 8.2, shadow, trim, lod, arched=True)
+        panel(m, bay(u), 2.4, 2.7, 8.2, shadow, trim, lod, arched=True)
         m.block(-26.35, u, 2.7, 0.3, 2.7, 5.4, glass)
     for u in (-10.0, 10.0):
-        panel(m, front, 2.2, 2.7, 8.0, shadow, trim, lod, arched=True)
+        panel(m, bay(u), 2.2, 2.7, 8.0, shadow, trim, lod, arched=True)
     # upper storey windows across the recessed centre and wings
     for u in (-12.0, -8.0, -4.0, 0.0, 4.0, 8.0, 12.0):
-        panel(m, front, 1.7, 10.4, 14.3, shadow, trim, lod, arched=False)
+        panel(m, bay(u), 1.7, 10.4, 14.3, shadow, trim, lod, arched=False)
         m.block(-26.35, u, 10.4, 0.3, 1.9, 3.9, glass)
     # side wings' outer bays: the X-pattern grilles from the facade
     for side in (-1.0, 1.0):
         for u in (side * 17.0, side * 21.0):
-            panel(m, front, 1.9, 3.2, 7.6, shadow, trim, lod, arched=True)
+            panel(m, bay(u), 1.9, 3.2, 7.6, shadow, trim, lod, arched=True)
             m.block(-26.35, u, 3.2, 0.3, 2.1, 4.4, glass)
-            panel(m, front, 1.9, 9.8, 13.6, shadow, trim, lod, arched=False)
+            panel(m, bay(u), 1.9, 9.8, 13.6, shadow, trim, lod, arched=False)
             m.block(-26.35, u, 9.8, 0.3, 2.1, 3.8, glass)
         for u in (side * 24.4,):
-            panel(m, front, 2.4, 9.6, 14.0, shadow, trim, lod, arched=False)
+            panel(m, bay(u), 2.4, 9.6, 14.0, shadow, trim, lod, arched=False)
             for sgn in (-1.0, 1.0):
                 m.beam((-26.35, u - 1.0, 10.0), (-26.35, u + 1.0, 13.6),
                        0.14, trim, sides=4)
