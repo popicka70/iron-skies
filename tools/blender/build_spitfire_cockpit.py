@@ -373,6 +373,48 @@ def build(atlas: str, output: Path, exterior: Path):
         obj.rotation_quaternion = (b - a).to_track_quat("Y", "Z")
         return obj
 
+    def swept_section(name, points, profile_2d, inward_fn, mat, split_deg=32.0):
+        """Sweep a crisp flat-faced/chamfered 2D structural profile along a 3D polyline.
+
+        profile_2d: list of (u, v) where u is lateral flange width and +v points
+        inward toward the cockpit interior (so the extrusion hugs the inside of
+        the canopy glass cleanly with flat structural faces, never round tubes).
+        """
+        pts = [Vector(p) for p in points]
+        n_pts = len(pts)
+        n_prof = len(profile_2d)
+        verts = []
+        prev_v = None
+        for i, p in enumerate(pts):
+            if i == 0:
+                t = (pts[1] - pts[0]).normalized()
+            elif i == n_pts - 1:
+                t = (pts[-1] - pts[-2]).normalized()
+            else:
+                t = (pts[i + 1] - pts[i - 1]).normalized()
+            raw_v = Vector(inward_fn(p)).normalized()
+            v = raw_v - t * raw_v.dot(t)
+            if v.length_squared < 1e-8:
+                v = prev_v if prev_v is not None else Vector((0.0, 0.0, -1.0))
+            else:
+                v.normalize()
+            if prev_v is not None and v.dot(prev_v) < 0.0:
+                v = -v
+            prev_v = v
+            u = t.cross(v).normalized()
+            v = u.cross(t).normalized()
+            for pu, pv in profile_2d:
+                verts.append(tuple(p + u * pu + v * pv))
+        faces = [
+            (i * n_prof + j, i * n_prof + (j + 1) % n_prof,
+             (i + 1) * n_prof + (j + 1) % n_prof, (i + 1) * n_prof + j)
+            for i in range(n_pts - 1) for j in range(n_prof)
+        ]
+        faces.append(tuple(range(n_prof - 1, -1, -1)))
+        base_last = (n_pts - 1) * n_prof
+        faces.append(tuple(base_last + j for j in range(n_prof)))
+        return mesh_object(name, verts, faces, collection, mat, smooth=True, split_angle_deg=split_deg)
+
     # -----------------------------------------------------------------------
     # Sidewall contour fitted cleanly inside MH434 FuselageCenter & Canopy sill
     # Keeps lower/mid bay generous (<0.358 inside intrusion_box) so all 15
@@ -913,9 +955,8 @@ def build(atlas: str, output: Path, exterior: Path):
                            (.054, .536, .762), (-.054, .536, .762)])
 
     # -----------------------------------------------------------------------
-    # HoodPane, ArmourPane, QuarterPanes & frames snapped directly to MH434 Canopy
-    # y_bow=0.285 sits cleanly on the smooth sliding-hood front arch (just aft
-    # of MH434's 0.296 windscreen step) so the alloy bow is razor-smooth.
+    # HoodPane, ArmourPane, QuarterPanes & true flat-section structural frames
+    # snapped directly to MH434 Canopy BVH (zero round macaroni tubes!)
     # -----------------------------------------------------------------------
     y_rear = -0.262
     y_bow = 0.285
@@ -931,31 +972,121 @@ def build(atlas: str, output: Path, exterior: Path):
     c_tl = Vector((-abs(c_tl.x), c_tl.y, c_tl.z))
     corners = [tuple(c_fl), tuple(c_fr), tuple(c_tr), tuple(c_tl)]
 
-    offset = Vector((0, .004, .004))
-    inner = [Vector(v) - offset for v in corners]
-    armour_edge = material("CockpitArmourEdge", (.072, .17, .13), .18, alpha=.39, double_sided=True)
-    mesh("Armour polished edges", [*corners, *inner],
-         [(i, (i + 1) % 4, (i + 1) % 4 + 4, i + 4) for i in range(4)], armour_edge)
+    # Thick laminated bulletproof front glass edge (visible bottle-green optical bevel!)
+    pane_n = (c_fr - c_fl).cross(c_tl - c_fl).normalized()
+    if pane_n.y > 0:
+        pane_n = -pane_n  # inward toward pilot (-Y, -Z)
+    armour_thick = 0.022  # visible 22 mm inner laminated optical glass bevel
+    inner_glass = [Vector(v) + pane_n * armour_thick for v in corners]
+    # Shrink inner face slightly by 4 mm toward pane centre to form a crisp polished chamfer
+    g_center = sum(inner_glass, Vector((0, 0, 0))) / 4.0
+    inner_chamfer = [p + (g_center - p).normalized() * 0.004 for p in inner_glass]
+    armour_edge = material("CockpitArmourEdge", (.085, .28, .19), .14, alpha=.56, double_sided=True)
+    mesh("Armour polished edges", [*corners, *inner_chamfer],
+         [(i, (i + 1) % 4, (i + 1) % 4 + 4, i + 4) for i in range(4)], armour_edge, smooth=False)
+
+    # Structural cast/extruded alloy armoured-windscreen frame (flat chamfered box-channel,
+    # NOT round tubes — matches FOF windscreen close-up!)
+    frame_prof = [
+        (-0.013, 0.000), (0.013, 0.000),
+        (0.015, 0.004), (0.015, 0.020),
+        (0.011, 0.024), (-0.011, 0.024),
+        (-0.015, 0.020), (-0.015, 0.004),
+    ]
+    gasket_prof = [
+        (-0.006, 0.001), (0.006, 0.001),
+        (0.007, 0.009), (0.004, 0.012),
+        (-0.004, 0.012), (-0.007, 0.009),
+    ]
+    ws_center = Vector((0.0, 0.55, 0.78))
     for i in range(4):
-        strip("Windscreen armour extrusion", [inner[i], inner[(i + 1) % 4]], .021, .018, rail)
-        strip("Windscreen sealing strip", [corners[i], corners[(i + 1) % 4]], .011, .009, rubber)
-        a, b = corners[i], corners[(i + 1) % 4]
-        for f in (.13, .36, .64, .87):
-            sx, sy, sz = (p + f * (q - p) for p, q in zip(a, b))
-            screw(sx, sy - .007, sz, .0025)
+        a = Vector(corners[i])
+        b = Vector(corners[(i + 1) % 4])
+        # Build multi-point rail so the top bar arches subtly upward like the cast Mk IX brow
+        pts_edge = []
+        pts_seal = []
+        n_seg = 12 if i == 2 else 6
+        for k in range(n_seg + 1):
+            t = k / n_seg
+            p = a.lerp(b, t)
+            if i == 2:  # top armoured brow arch: hug canopy surface subtly upward at centre
+                arch_lift = Vector((0.0, -0.005 * math.sin(math.pi * t), 0.011 * math.sin(math.pi * t)))
+                p = snap_to_bvh(p + arch_lift, canopy_bvh)
+            pts_edge.append(p)
+            # Rubber glazing gasket sits slightly inward toward the glass aperture
+            to_c = (ws_center - p)
+            to_c_plane = (to_c - pane_n * to_c.dot(pane_n)).normalized()
+            pts_seal.append(p + to_c_plane * 0.012 + pane_n * 0.004)
+        swept_section("Windscreen armour extrusion", pts_edge, frame_prof, lambda _p: pane_n, rail, split_deg=30.0)
+        swept_section("Windscreen sealing strip", pts_seal, gasket_prof, lambda _p: pane_n, rubber, split_deg=35.0)
+        # Prominent machined hex socket bolts along the cast armoured windscreen frame (FOF photo)
+        bolt_fracs = (.12, .30, .50, .70, .88) if i in (1, 3) else (.16, .50, .84)
+        for f in bolt_fracs:
+            idx = int(round(f * n_seg))
+            bp = pts_edge[idx] + pane_n * 0.024
+            disk("Windscreen hex bolt", bp.x, bp.y, bp.z, .0038, .0045, alloy, 6)
+
+    # Compact bolted corner splice gussets hugging the top-left & top-right windscreen frame junctions
+    for s in (-1, 1):
+        ct = c_tr if s > 0 else c_tl
+        g_pts = [
+            ct + pane_n * 0.016 + Vector((s * 0.008, -0.004, 0.006)),
+            ct + pane_n * 0.016 + Vector((s * 0.006, -0.002, -0.024)),
+            ct + pane_n * 0.016 + Vector((-s * 0.016, 0.010, -0.028)),
+            ct + pane_n * 0.016 + Vector((-s * 0.026, 0.004, 0.004)),
+        ]
+        g_back = [p - pane_n * 0.006 for p in g_pts]
+        mesh("Windscreen corner gusset", [*g_pts, *g_back],
+             [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)],
+             rail, smooth=False)
+        for gp in (g_pts[0], g_pts[2], g_pts[3]):
+            disk("Gusset hex bolt", gp.x, gp.y - .002, gp.z, .0028, .0038, alloy, 6)
+
+    # Lower armoured windscreen mounting bolts on left & right foot pads
     for sx in (-abs(c_fl.x) + .007, abs(c_fl.x) - .007):
         for ss in (-1, 1):
             rod("Armour mount bolt", (sx, c_fl.y - .012, c_fl.z + .004 + ss * .007),
-                (sx, c_fl.y - .025, c_fl.z + .004 + ss * .007), .0038, silver, 10)
+                (sx, c_fl.y - .025, c_fl.z + .004 + ss * .007), .0036, silver, 8)
 
-    # Rear-view mirror fairing atop MH434 windscreen bow (connected to top extrusion)
-    mirror_z_base = c_tr.z + .002
-    rod("Mirror mounting stem", (0, c_tr.y - .006, mirror_z_base - .008),
-        (0, c_tr.y + .008, mirror_z_base + .056), .0075, steel, 24)
-    block("Mirror casting", (0, c_tr.y + .002, mirror_z_base + .046), (.115, .032, .046), black, .015)
-    reflector_metal = material("CockpitMirror", (.38, .42, .42), .10, .95)
-    block("Mirror silvered face", (0, c_tr.y - .015, mirror_z_base + .048), (.100, .009, .034),
-          reflector_metal, .010)
+    # Compact streamlined Spitfire external/top-bow rear-view mirror (FOF / wartime Mk IX)
+    # Aerodynamic painted teardrop shell tapering forward + slim flat twin-bolt stem
+    mirror_z_base = c_tr.z + .008
+    # Slim flat alloy mounting bracket straddling the top arch (not a fat cylinder!)
+    block("Mirror mounting stem", (0.0, c_tr.y - .004, mirror_z_base + .014),
+          (.014, .010, .034), rail, .002, (math.radians(-12), 0, 0))
+    for mx in (-.010, .010):
+        disk("Mirror mount bolt", mx, c_tr.y - .009, mirror_z_base + .001, .0026, .004, alloy, 6)
+    # Sculpted streamlined aerodynamic mirror housing (width 88 mm x height 26 mm x length 42 mm)
+    mir_cy = c_tr.y - .006
+    mir_cz = mirror_z_base + .032
+    mir_rings = []
+    n_mir = 24
+    # Rear bezel -> mid bulge -> forward streamlined teardrop nose
+    for dy, rx, rz in (
+        (-.012, .042, .013), (-.008, .044, .014), (.002, .042, .014),
+        (.014, .034, .012), (.024, .021, .008), (.031, .007, .003),
+    ):
+        ring_m = []
+        for j in range(n_mir):
+            a = math.tau * j / n_mir
+            ca, sa = math.cos(a), math.sin(a)
+            # Soft superellipse cross-section (rectangular-oval Spitfire mirror housing)
+            ex = math.copysign(abs(ca) ** 0.72, ca) * rx
+            ez = math.copysign(abs(sa) ** 0.72, sa) * rz
+            ring_m.append((ex, mir_cy + dy, mir_cz + ez))
+        mir_rings.append(ring_m)
+    m_verts = [p for r in mir_rings for p in r]
+    m_faces = [
+        (i * n_mir + j, i * n_mir + (j + 1) % n_mir, (i + 1) * n_mir + (j + 1) % n_mir, (i + 1) * n_mir + j)
+        for i in range(len(mir_rings) - 1) for j in range(n_mir)
+    ]
+    m_faces.append(tuple(range(n_mir - 1, -1, -1)))
+    m_faces.append(tuple((len(mir_rings) - 1) * n_mir + j for j in range(n_mir)))
+    mesh("Mirror casting", m_verts, m_faces, rail, smooth=True)
+    # Thin chamfered black bezel rim & crisp recessed silvered glass angled -6 deg toward pilot eye
+    reflector_metal = material("CockpitMirror", (.56, .60, .60), .06, .96)
+    block("Mirror silvered face", (0.0, mir_cy - .0125, mir_cz), (.076, .004, .021),
+          reflector_metal, .0025, (math.radians(-6), 0, 0))
 
     def skin(name, ring_list):
         n = len(ring_list[0])
@@ -975,14 +1106,47 @@ def build(atlas: str, output: Path, exterior: Path):
     live.append(armour)
     live.append(skin("HoodPane", rings))
 
+    # Flat-faced stamped alloy U-channel sliding-hood arch bows (NO round macaroni pipes!)
+    bow_prof = [
+        (-0.011, 0.000), (0.011, 0.000),
+        (0.012, 0.003), (0.012, 0.012),
+        (0.009, 0.014), (-0.009, 0.014),
+        (-0.012, 0.012), (-0.012, 0.003),
+    ]
+    seal_prof = [
+        (-0.0045, 0.000), (0.0045, 0.000),
+        (0.0045, 0.007), (-0.0045, 0.007),
+    ]
     for section in (rings[0], rings[-1]):
-        pipe("Hood slim alloy bow", section, .0080, rail, 3)
-        pipe("Hood seal", [(xx * .994, yy - .006, zz - .004) for xx, yy, zz in section], .0040, rubber, 2)
-        for i in range(3, len(section) - 3, 7):
-            rx, ry, rz = section[i]
-            rivet("Hood bow fastening", (rx, ry - .007, rz), (0, -1, 0), .0024, silver)
+        sec_y = section[len(section) // 2][1]
+        arch_center = Vector((0.0, sec_y, 0.50))
+        swept_section("Hood slim alloy bow", section, bow_prof,
+                      lambda p, c=arch_center: (c - p).normalized(), rail, split_deg=30.0)
+        seal_pts = [Vector(p) + (arch_center - Vector(p)).normalized() * 0.011 + Vector((0, -0.006, 0))
+                    for p in section]
+        swept_section("Hood seal", seal_pts, seal_prof,
+                      lambda p, c=arch_center: (c - p).normalized(), rubber, split_deg=35.0)
+        for i in range(4, len(section) - 4, 6):
+            p = Vector(section[i])
+            in_n = (arch_center - p).normalized()
+            rp = p + in_n * 0.0145
+            rivet("Hood bow fastening", tuple(rp), tuple(in_n), .0026, alloy)
 
     quarters = []
+    # Flat-section bevelled quarter-light mullion/sill extrusion & C-channel hood slide track
+    quarter_prof = [
+        (-0.010, 0.000), (0.010, 0.000),
+        (0.011, 0.004), (0.011, 0.013),
+        (0.008, 0.015), (-0.008, 0.015),
+        (-0.011, 0.013), (-0.011, 0.004),
+    ]
+    # True machined C-channel sliding hood guide rail (upper lip, slide groove, lower flange)
+    track_prof = [
+        (-0.009, 0.000), (0.009, 0.000),
+        (0.009, 0.015), (0.005, 0.015),
+        (0.005, 0.006), (-0.005, 0.006),
+        (-0.005, 0.015), (-0.009, 0.015),
+    ]
     for s in (-1, 1):
         top = Vector(corners[2 if s > 0 else 3])
         foot = Vector(corners[1 if s > 0 else 0])
@@ -1006,9 +1170,22 @@ def build(atlas: str, output: Path, exterior: Path):
                 row.append(tuple(snapped))
             ribs.append(row)
         quarters.append(skin("Perspex quarter", ribs))
-        for edge in ([row[0] for row in ribs], [row[-1] for row in ribs]):
-            pipe("Windscreen quarter extrusion", edge, .0085, rail, 3)
-        pipe("Canopy slide track", [ring[0 if s > 0 else -1] for ring in rings], .0075, rail, 3)
+        for edge_idx, edge in enumerate(([row[0] for row in ribs], [row[-1] for row in ribs])):
+            swept_section("Windscreen quarter extrusion", edge, quarter_prof,
+                          lambda p, sg=s: Vector((-sg * 0.85, -0.15, -0.50)).normalized(), rail, split_deg=30.0)
+            # Rivets/bolts along quarter-light header and sill frames (FOF windscreen photo)
+            for ri in range(3, len(edge) - 3, 5):
+                ep = Vector(edge[ri])
+                in_n = Vector((-s * 0.85, -0.15, -0.50)).normalized()
+                rivet("Quarter frame bolt", tuple(ep + in_n * 0.0155), tuple(in_n), .0025, alloy)
+        track_pts = [ring[0 if s > 0 else -1] for ring in rings]
+        swept_section("Canopy slide track", track_pts, track_prof,
+                      lambda _p, sg=s: Vector((-sg, 0.0, 0.0)), alloy, split_deg=28.0)
+        # Machined hood runner shoes riding inside the C-channel guide rail
+        for ty in (-.22, .02, .24):
+            tp = min(track_pts, key=lambda pt: abs(pt[1] - ty))
+            block("Hood runner shoe", (tp[0] - s * .009, tp[1], tp[2] + .003),
+                  (.012, .036, .011), steel, .002)
         base = [Vector(row[0]) for row in ribs]
         wall_top = [(s * wall_x(p.y, .490), min(p.y, .66), .490) for p in base]
         skin_thickness(mesh("Windscreen sill fairing", [tuple(p) for p in base] + wall_top,
