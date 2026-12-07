@@ -39,3 +39,26 @@ replace_generic = true
 model = "edinburgh-castle"
 model_heading_deg = 90.0 # +X runs ESE toward the Esplanade (oriented envelope bears 103.8333 deg).
 
+[[landmark]]
+id = "durham-cathedral"
+name = "Durham Cathedral"
+kind = "cathedral"
+source = "osm"
+# `building=cathedral`, `historic=heritage`, name "Durham Cathedral", wikidata
+# Q746207 (9,891.4 m2 outer ring with open Cloister Garth inner court).
+# 1093-1133 Norman sandstone cathedral crowning the River Wear peninsula: 66 m
+# two-stage central crossing tower, twin 44 m battlemented west towers, Galilee
+# Chapel on the west bluff, Chapel of the Nine Altars at east, and monastic
+# Cloister, Dormitory, Refectory, Prior's Kitchen and Chapter House. Intact 1944.
+osm = "relation/3584722"
+height_m = 30.2 # Norman nave/choir/transept lead roof ridges.
+west_towers_m = 44.5 # Twin battlemented western towers (144.5 ft / 44 m).
+west_spire = false
+crossing_m = 66.2 # Square two-stage central crossing tower (218 ft / 66 m).
+crossing_spire = false
+style = "romanesque"
+replace_generic = true
+model = "durham-cathedral"
+model_heading_deg = 90.0 # Oriented envelope +X bears 88.5696 deg (-8.14 deg tilt to church axis).
+
+
