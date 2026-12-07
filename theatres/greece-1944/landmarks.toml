@@ -90,5 +90,16 @@ model = "lycabettus-st-george"
 model_heading_deg = 236 # Long edge bears 236.10 deg.
 ground_fit = "max_skirt" # 2.88 m GLO-90 hilltop relief (250.03..252.91 m MSL); -12 m rugged limestone summit bastion.
 
+[[landmark]]
+id = "white-tower-thessaloniki"
+name = "White Tower of Thessaloniki"
+kind = "castle"
+source = "osm"
+osm = "way/730026417"
+height_m = 33.9 # c. 1535 Ottoman cylindrical coastal tower (22.7 m drum diameter, 29.3 m crenellated machicolation parapet, 33.9 m upper lookout turret; outer chemise demolished 1917, intact in mid-1944).
+model = "white-tower-thessaloniki"
+model_heading_deg = 244 # Circular footprint (long edge bears 244.34 deg).
+
+
 
 

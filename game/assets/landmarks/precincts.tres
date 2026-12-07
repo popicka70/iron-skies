@@ -122,6 +122,7 @@ Polygons = Dictionary[String, PackedVector2Array]({
 "temple-of-hephaestus": PackedVector2Array(-0.54, -0.54, 0.54, -0.54, 0.54, 0.54, -0.54, 0.54),
 "panathenaic-stadium": PackedVector2Array(-0.51, -0.51, 0.25, -0.51, 0.42, -0.40, 0.51, -0.18, 0.51, 0.18, 0.42, 0.40, 0.25, 0.51, -0.51, 0.51),
 "lycabettus-st-george": PackedVector2Array(-3.20, -3.20, 3.20, -3.20, 3.20, 3.20, -3.20, 3.20),
+"white-tower-thessaloniki": PackedVector2Array(-0.56, -0.24, -0.24, -0.56, 0.24, -0.56, 0.56, -0.24, 0.56, 0.24, 0.24, 0.56, -0.24, 0.56, -0.56, 0.24),
 })
 Silhouettes = Dictionary[String, Vector2]({
 "amiens-cathedral": Vector2(12, 3.2),
@@ -242,4 +243,5 @@ Silhouettes = Dictionary[String, Vector2]({
 "temple-of-hephaestus": Vector2(24, 1.5),
 "panathenaic-stadium": Vector2(180, 1.4),
 "lycabettus-st-george": Vector2(16, 2.2),
+"white-tower-thessaloniki": Vector2(24, 2.0),
 })
