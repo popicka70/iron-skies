@@ -46,3 +46,13 @@ osm = "relation/6583849"
 height_m = 5.2 # Central 1842 twin-arch stone bridge + Plečnik's 1929-32 flanking pedestrian bridges, balustrades and lamp columns.
 model = "ljubljana-triple-bridge"
 model_heading_deg = 323 # +X NW toward Prešeren Square along the central 1842 bridge (long edge bears 322.67 deg).
+
+[[landmark]]
+id = "stari-most-mostar"
+name = "Stari Most (Old Bridge), Mostar"
+kind = "bridge_bascule"
+source = "osm"
+osm = "way/444333266"
+height_m = 17.6 # 1566 Mimar Hayruddin humpback tenelija limestone arch (intact in mid-1944; destroyed 1993) with Kula Halebija (W) and Kula Tara (E, 32 m).
+model = "stari-most-mostar"
+model_heading_deg = 66 # +X ENE across the Neretva gorge toward Kula Tara (long edge bears 66.42 deg).
