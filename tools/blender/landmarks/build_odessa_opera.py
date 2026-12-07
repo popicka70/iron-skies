@@ -497,10 +497,11 @@ def build_stagehouse_and_rear(m, lod, wall, rustic, trim, roof, seam, glass, dar
 
 
 def build(mesh, lod):
-    # Warm Odessa limestone & patinated zinc palette tuned for sunlit in-game rendering
-    rustic = material("Odessa rusticated stone", (0.46, 0.40, 0.32), 0.93)
-    wall = material("Odessa Baroque limestone", (0.66, 0.58, 0.45), 0.88)
-    trim = material("Carved cream limestone", (0.78, 0.73, 0.63), 0.82)
+    # Warm Odessa limestone & patinated zinc palette tuned for Godot Forward+ noon sun
+    # (PD Odessa Opera Theatre 2016 G1.jpg: warm ochre-cream walls, paler ivory trim).
+    rustic = material("Odessa rusticated stone", (0.26, 0.215, 0.155), 0.93)
+    wall = material("Odessa Baroque limestone", (0.35, 0.290, 0.200), 0.89)
+    trim = material("Carved cream limestone", (0.44, 0.385, 0.300), 0.84)
     dome_mat = material("Patinated zinc dome", (0.24, 0.30, 0.30), 0.56, 0.24)
     seam = material("Zinc standing seams", (0.34, 0.40, 0.39), 0.60, 0.22)
     roof = material("Weathered zinc roof", (0.21, 0.24, 0.26), 0.72, 0.16)
