@@ -57,3 +57,14 @@ height_m = 14.0 # Kimonian south/east and Themistoclean north battered limestone
 model = "acropolis-walls"
 model_heading_deg = 78 # +X ENE Belvedere end (long edge bears 77.74 deg; -Y south Kimonian cliff wall).
 replace_generic = false # Visual precinct suppresses ruined generic townhouses inside the plateau without disturbing the four separately placed temples.
+
+[[landmark]]
+id = "temple-of-hephaestus"
+name = "Temple of Hephaestus"
+kind = "castle"
+source = "osm"
+osm = "way/27917370"
+height_m = 11.0 # Classical 6 x 13 hexastyle peripteral Doric temple (c. 449-415 BC; stylobate 31.78 x 13.71 m, columns 5.71 m, intact pediments & surviving Byzantine stone barrel vault over naos); standing intact in mid-1944.
+model = "temple-of-hephaestus"
+model_heading_deg = 263 # +X west along temple axis (long edge bears 263.40 deg).
+
