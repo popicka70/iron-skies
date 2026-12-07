@@ -72,16 +72,18 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         var horizon = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/cockpit_horizon.gdshader") };
         horizonMesh.MaterialOverride = horizon;
         horizonMesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-        SetSpitfireShowcaseGlass(hood, baseOpacity: 0.010f, fresnelGain: 0.32f, envRefl: 0.42f, roughness: 0.036f, edgeStrength: 0.0f, grimeStrength: 0.014f, reflector: false, priority: 0);
-        SetSpitfireShowcaseGlass(armour, baseOpacity: 0.014f, fresnelGain: 0.34f, envRefl: 0.36f, roughness: 0.028f, edgeStrength: 0.32f, grimeStrength: 0.010f, reflector: false, priority: 1);
-        SetSpitfireShowcaseGlass(reflector, baseOpacity: 0.004f, fresnelGain: 0.055f, envRefl: 0.14f, roughness: 0.020f, edgeStrength: 0.36f, grimeStrength: 0.0f, reflector: true, priority: 2);
+        Texture2D? localRefl = ResourceLoader.Load<Texture2D>(
+            "res://assets/aircraft/spitfire-mk9/model/textures/spitfire_canopy_refl_int.png");
+        SetSpitfireShowcaseGlass(hood, baseOpacity: 0.010f, fresnelGain: 0.32f, envRefl: 0.48f, roughness: 0.036f, edgeStrength: 0.0f, grimeStrength: 0.014f, reflector: false, priority: 0, localRefl: localRefl, localReflStrength: 0.90f);
+        SetSpitfireShowcaseGlass(armour, baseOpacity: 0.014f, fresnelGain: 0.34f, envRefl: 0.40f, roughness: 0.028f, edgeStrength: 0.32f, grimeStrength: 0.010f, reflector: false, priority: 1, localRefl: localRefl, localReflStrength: 0.55f);
+        SetSpitfireShowcaseGlass(reflector, baseOpacity: 0.004f, fresnelGain: 0.055f, envRefl: 0.14f, roughness: 0.020f, edgeStrength: 0.36f, grimeStrength: 0.0f, reflector: true, priority: 2, localRefl: null, localReflStrength: 0.0f);
         if (root.FindChild("QuarterPanes", true, false) is MeshInstance3D quarter)
         {
-            SetSpitfireShowcaseGlass(quarter, baseOpacity: 0.012f, fresnelGain: 0.34f, envRefl: 0.44f, roughness: 0.040f, edgeStrength: 0.0f, grimeStrength: 0.018f, reflector: false, priority: 0);
+            SetSpitfireShowcaseGlass(quarter, baseOpacity: 0.012f, fresnelGain: 0.34f, envRefl: 0.52f, roughness: 0.040f, edgeStrength: 0.0f, grimeStrength: 0.018f, reflector: false, priority: 0, localRefl: localRefl, localReflStrength: 0.92f);
         }
         if (root.FindChild("GaugeGlazing", true, false) is MeshInstance3D gauges)
         {
-            SetSpitfireShowcaseGlass(gauges, baseOpacity: 0.012f, fresnelGain: 0.24f, envRefl: 0.32f, roughness: 0.025f, edgeStrength: 0.0f, grimeStrength: 0.005f, reflector: false, priority: 1);
+            SetSpitfireShowcaseGlass(gauges, baseOpacity: 0.012f, fresnelGain: 0.24f, envRefl: 0.34f, roughness: 0.025f, edgeStrength: 0.0f, grimeStrength: 0.005f, reflector: false, priority: 1, localRefl: localRefl, localReflStrength: 0.40f);
         }
         SetSpitfireShowcaseFinishes(structure);
         AddSkyBounce(root, hood, armour, reflector);
@@ -125,7 +127,9 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         float edgeStrength,
         float grimeStrength,
         bool reflector,
-        int priority)
+        int priority,
+        Texture2D? localRefl,
+        float localReflStrength)
     {
         var material = new ShaderMaterial
         {
@@ -141,6 +145,11 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         material.SetShaderParameter("grime_strength", grimeStrength);
         material.SetShaderParameter("reflector", reflector);
         material.SetShaderParameter("exterior_mode", false);
+        if (localRefl is not null && localReflStrength > 0.0f)
+        {
+            material.SetShaderParameter("local_refl_tex", localRefl);
+            material.SetShaderParameter("local_refl_strength", localReflStrength);
+        }
         mesh.MaterialOverride = material;
         mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
     }

@@ -895,3 +895,12 @@ come from the sun, and the dials do not emit light.
   localized footwell grime, console grease and brushed wear. Cockpit GLB 13.71 MB (262,655 tris),
   `check_cockpit_parts.py` OK, `check_cockpit_fit.py` OK, `check_cockpit_geometry.py` 0 defects,
   `cockpit_smoke_test.sh spitfire-mk9` PASS.
+- 2026-12-07 — `fb07fdc5`, `16a0f9c8`, `8502e687`, `9cced71a` — Spitfire LF Mk IX showcase
+  round 3 cockpit & canopy updates: added aircraft-local 512×256 equirectangular canopy
+  reflection map (`spitfire_canopy_refl_int.png`) wired into `SetSpitfireShowcaseGlass` so
+  curved Perspex hood/quarter panes reflect the hero instrument panel, coaming, and wings
+  (+0.150 ms at 1280×720 on RX 9060 XT RADV, 0 extra draw calls, +1.0 MB texture VRAM);
+  verified seated exterior pilot (`spitfire-mk9_pilot.glb`) hides cleanly in cockpit view
+  (`hero_glazing_clear=71.9 mm`, 0 geometry defects); hid take-off prompt under `--no-hud`
+  across all aircraft (`HudMessagePolicy.cs` + 4 tests); captured dawn cockpit frame in
+  `docs/media/showcase/05-cockpit-dawn.jpg`.

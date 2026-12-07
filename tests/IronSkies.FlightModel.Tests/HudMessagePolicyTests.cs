@@ -1,0 +1,63 @@
+using IronSkies.Game;
+
+namespace IronSkies.FlightModel.Tests;
+
+public sealed class HudMessagePolicyTests
+{
+    [Fact]
+    public void TakeoffPromptHiddenWhenNoHud()
+    {
+        Assert.False(HudMessagePolicy.ShouldShowTakeoffPrompt(
+            hudVisible: false, replaying: false, onGround: true, tick: 240));
+        Assert.False(HudMessagePolicy.ShouldShowBanner(
+            hudVisible: false,
+            playerDown: false,
+            allBanditsDown: false,
+            allBombersDown: false,
+            missionOver: false,
+            replaying: false,
+            onGround: true,
+            tick: 240));
+    }
+
+    [Fact]
+    public void AllBannersHiddenWhenNoHud()
+    {
+        Assert.False(HudMessagePolicy.ShouldShowBanner(
+            hudVisible: false,
+            playerDown: true,
+            allBanditsDown: true,
+            allBombersDown: true,
+            missionOver: true,
+            replaying: false,
+            onGround: true,
+            tick: 240));
+    }
+
+    [Fact]
+    public void TakeoffPromptShownWhenHudVisibleOnGroundAfterWarmup()
+    {
+        Assert.False(HudMessagePolicy.ShouldShowTakeoffPrompt(
+            hudVisible: true, replaying: false, onGround: true, tick: 30));
+        Assert.True(HudMessagePolicy.ShouldShowTakeoffPrompt(
+            hudVisible: true, replaying: false, onGround: true, tick: 31));
+        Assert.True(HudMessagePolicy.ShouldShowBanner(
+            hudVisible: true,
+            playerDown: false,
+            allBanditsDown: false,
+            allBombersDown: false,
+            missionOver: false,
+            replaying: false,
+            onGround: true,
+            tick: 240));
+    }
+
+    [Fact]
+    public void TakeoffPromptHiddenInAirOrDuringReplay()
+    {
+        Assert.False(HudMessagePolicy.ShouldShowTakeoffPrompt(
+            hudVisible: true, replaying: true, onGround: true, tick: 240));
+        Assert.False(HudMessagePolicy.ShouldShowTakeoffPrompt(
+            hudVisible: true, replaying: false, onGround: false, tick: 240));
+    }
+}
