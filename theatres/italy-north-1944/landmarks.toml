@@ -36,3 +36,13 @@ height_m = 18.0 # Brick curtain walls (16-18 m) and corner Torrioni (31 m); Rocc
 keep_m = 70.0 # Rebuilt 1905 Torre del Filarete gatehouse tower (70 m).
 model = "castello-sforzesco"
 model_heading_deg = 39 # +X NE along the SE main front wall (long edge bears 38.60 deg).
+
+[[landmark]]
+id = "mole-antonelliana"
+name = "Mole Antonelliana"
+kind = "tower"
+source = "osm"
+osm = "way/83111423"
+height_m = 167.5 # Antonelli's 1889 square-domed brick tower with the original pre-1953 masonry spire and 1906 12-pointed star.
+model = "mole-antonelliana"
+model_heading_deg = 200 # Long edge bears 200.09 deg (-Y entrance portico on Via Montebello).
