@@ -57,3 +57,24 @@ replace_generic = false
 model = "annunciation-cathedral-kharkiv"
 model_heading_deg = 52.1 # +X NE toward the apse; OSM envelope long edge.
 
+[[landmark]]
+id = "dormition-cathedral-kharkiv"
+name = "Dormition Cathedral and Alexander Bell Tower, Kharkiv"
+kind = "cathedral"
+source = "osm"
+# `way/181581985` (building=church, wikidata Q2381859): the 1771-77 baroque
+# cathedral (27.5 x 25 m, five domes) with the 1821-44 Alexander Bell Tower,
+# 89.5 m to the cross (68 m of masonry), in one surveyed ring 59.249 x 34.475 m
+# at 1,828 m2, long-edge bearing 55.323 deg. In 1924 the cathedral closed, from
+# 1924 to 1941 it housed the city radio station, and in 1929 all five domes
+# were demolished, the bells removed and the interior split by a new floor;
+# the facade decoration was damaged (ru.wikipedia). The building survived the
+# war; the five domes are the 1970s-80s restoration. The model shows the
+# stripped two-storey body and the standing tower with no bells and no 1959
+# gilding. height_m is the 89.5 m tower apex.
+osm = "way/181581985"
+height_m = 89.5
+replace_generic = false
+model = "dormition-cathedral-kharkiv"
+model_heading_deg = 55.323 # +X NE along the axis; OSM envelope long edge.
+
