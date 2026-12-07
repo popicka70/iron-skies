@@ -302,3 +302,34 @@ XDG_DATA_HOME="$cache/xdg" godot --headless --path game --max-fps 60 scenes/Main
   --theatre normandy-1944 --aircraft lancaster-b1 --start-location airfield \
   --profile-engine-audio --quit-after 15
 ```
+
+## Bus layout and Spitfire LF Mk IX soundscape
+
+`game/default_bus_layout.tres` defines the project bus topology:
+
+```text
+Engine   ─┐
+Weapons  ─┼─► Master (AudioEffectLimiter: threshold −1.5 dB, ceiling −0.5 dB, soft clip 2.0 dB)
+Airframe ─┤
+Ambience ─┘
+```
+
+For `spitfire-mk9` (opt-in via `EngineAudio.UsesShowcaseSoundscape`, bypassable with
+`--no-showcase-soundscape` or `--legacy-engine-audio`), `SpitfireSoundscapeSynth`
+(`game/scripts/SpitfireSoundscapeSynth.cs`, pure math in `game/scripts/SpitfireAudioMath.cs`)
+wraps `EngineSynth` inside a phase-locked, zero-allocation four-stem mixer mirroring the
+buses above (`BusEngineGain = 0.86`, `BusWeaponsGain = 0.78`, `BusAirframeGain = 0.72`,
+`BusAmbienceGain = 0.55`, hyperbolic soft peak limiter knee `0.78` / ceiling `0.95`). It
+adds weapon bursts synced to `WeaponSystem.SlotFiredCount`, canopy-aware wind/buffet/g-stress/dive-whistle,
+hydraulic gear + pneumatic flap + sliding canopy mechanisms, A.P. 1565J-P.N. 24 V electric
+start-up and shut-down, airframe hit clangs and glycol/rough-running damage audio, subtle
+cockpit VHF radio/oxygen ambience, and exterior classical Doppler + distance/air-absorption
+propagation for both the player flyby and up to four nearest AI aircraft. Headless runs stay
+silent unless `--profile-engine-audio` or `--record-audio` is explicitly requested.
+
+Benchmark the full soundscape DSP (all layers + guns + hits + 4 remote aircraft, asserting
+0 B managed allocation) with:
+
+```sh
+dotnet run -c Release --project tools/audio -- bench-soundscape
+```

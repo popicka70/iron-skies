@@ -116,6 +116,7 @@ public static class SpitfireExteriorMotionModel
         ForceOpen = 1,
         ForceClosed = 2,
         FixedFraction = 3,
+        SmoothTarget = 4,
     }
 
     public readonly record struct ControlSurfaceAngles(
@@ -261,6 +262,7 @@ public static class SpitfireExteriorMotionModel
             case CanopyOverrideMode.ForceClosed:
                 return 0.0f;
             case CanopyOverrideMode.FixedFraction:
+            case CanopyOverrideMode.SmoothTarget:
                 return (float)SanitizeClamp(overrideFraction, 0.0, 1.0);
         }
 
@@ -306,7 +308,7 @@ public static class SpitfireExteriorMotionModel
             onGround, speedMs, engineRpm, state.OpenFraction, overrideMode, overrideFraction);
 
         if (!state.Initialized || !double.IsFinite(deltaSec) || deltaSec <= 0.0
-            || overrideMode != CanopyOverrideMode.Auto)
+            || (overrideMode != CanopyOverrideMode.Auto && overrideMode != CanopyOverrideMode.SmoothTarget))
         {
             state.Reset(target);
         }

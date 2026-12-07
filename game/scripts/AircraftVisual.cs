@@ -1475,13 +1475,18 @@ public sealed partial class AircraftVisual : Node3D
         _wheelTailSpin.Reset();
     }
 
+    public float CanopyOpenFraction => _canopyState.OpenFraction;
+
     public void SetCanopyOverride(
         SpitfireExteriorMotionModel.CanopyOverrideMode mode,
         float fraction = 0.0f)
     {
         _canopyOverrideMode = mode;
         _canopyOverrideFraction = fraction;
-        _canopyState.Initialized = false;
+        if (mode != SpitfireExteriorMotionModel.CanopyOverrideMode.SmoothTarget)
+        {
+            _canopyState.Initialized = false;
+        }
     }
 
     /// <summary>Updates per-wheel ground contact shadows against the terrain/airfield surface.</summary>
