@@ -48,3 +48,14 @@ crossing_m = 85.0 # Slender patinated green copper spire on north choir/transept
 crossing_spire = true
 model = "fraumunster"
 model_heading_deg = 87 # +X East from west entrance toward Limmat east choir (oriented envelope long edge bears 86.65 deg).
+
+[[landmark]]
+id = "chillon-castle"
+name = "Château de Chillon"
+kind = "castle"
+source = "osm"
+osm = "relation/6501627" # Lake Geneva island fortress (12th-13th c. Savoyard water castle); intact mid-1944.
+height_m = 21.8 # Lakeward Grand Hall / Palas roof ridges over the rock islet.
+keep_m = 32.0 # Central Donjon rectangular keep (way/134933836) + 25 m Savoyard curtain towers + covered wooden entry bridge (way/636353874), with all 22 flanking castle OSM records suppressed via precincts.tres.
+model = "chillon-castle"
+model_heading_deg = 61 # +X ENE across central Donjon toward shore (oriented envelope long edge bears 61.25 deg).
