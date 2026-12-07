@@ -502,6 +502,7 @@ public partial class Main : Node3D
     private GlobeGeodesy.Geodetic? _geodeticSpawn;
     private double _spawnAltitude = -1.0;
     private double _spawnHeadingRad;
+    private bool _spawnHeadingSet;
     private bool _legacyFar;
     private bool _globe;
     private GlobeFlight? _globeFlight;
@@ -934,6 +935,7 @@ public partial class Main : Node3D
         if (double.TryParse(ReadUserOption("--heading"), out double headingDegrees))
         {
             _spawnHeadingRad = Mathf.DegToRad(headingDegrees);
+            _spawnHeadingSet = true;
         }
 
         _autopilot = HasUserFlag("--autopilot");
@@ -1307,22 +1309,48 @@ public partial class Main : Node3D
             LaunchConfig.StartLocation,
             GameSettings.StartLocation,
             "airfield").Id;
-        if (TheatreCatalog.FindStartLocation(_startLocationId) is null)
+        StartLocationEntry? resolvedStart = TheatreCatalog.FindStartLocation(_startLocationId);
+        if (resolvedStart is null)
         {
             GD.PushWarning(
                 $"[start] unknown start location '{_startLocationId}'; "
                 + "spawning at the airfield");
         }
 
+        bool startLocationEligible = !_spawnSet && _geodeticSpawn is null
+            && _missionKind == MissionKind.None
+            && !_takeoffTest && !_missionTest && !_damageTest
+            && !_structuresTest && !_forestsTest
+            && !_formationTest && !_gunnerTest && !_warmupTest
+            && !_strikeStart && !_huntStart && !_bomberStart && !_duel
+            && !_milanRoute && _replayData is null;
+
         string? requestedTheatre = ReadUserOption("--theatre");
         StartLocationResolver.TheatreSelection theatreSelection =
             StartLocationResolver.SelectTheatre(
                 requestedTheatre,
-                _globe ? TheatreCatalog.EuropeId : LaunchConfig.CurrentTheatre,
-                TheatreCatalog.FindStartLocation(_startLocationId)
-                    is { LayerId.Length: > 0 },
+                (_globe || (startLocationEligible && LaunchConfig.Globe))
+                    ? TheatreCatalog.EuropeId
+                    : LaunchConfig.CurrentTheatre,
+                startLocationEligible && resolvedStart is { RequiresEurope: true },
                 TheatreCatalog.EuropeId);
         _theatreRequest = theatreSelection.Theatre;
+
+        StartLocationResolver.GlobeSelection globeSelection =
+            StartLocationResolver.SelectGlobeMode(
+                HasUserFlag("--globe"),
+                startLocationEligible && LaunchConfig.Globe,
+                _replayData?.Globe is not null,
+                startLocationEligible && resolvedStart is { GlobeOnly: true },
+                theatreSelection.StartDropped);
+        if (globeSelection.Globe && !_globe)
+        {
+            _globe = true;
+        }
+        if (globeSelection.Note is { } globeNote)
+        {
+            GD.Print($"[start] {_startLocationId}: {globeNote}");
+        }
         if (_globe && (_legacyFar || _theatreRequest != TheatreCatalog.EuropeId
             || !TheatreCatalog.IsInstalled(TheatreCatalog.EuropeId)
             || _structuresTest))
@@ -4608,60 +4636,84 @@ public partial class Main : Node3D
 
         // _startLocationId was resolved in _Ready: --start-location > launcher
         // selection > saved default (StartLocationResolver.SelectStartId).
-        TheatreCatalog.StartLocation? startLocation =
+        StartLocationEntry? startLocation =
             TheatreCatalog.FindStartLocation(_startLocationId);
-        MountainPatch? startPatch = null;
-        bool mountainStart = startLocation is not null
-            && startLocation.LayerId.Length > 0
-            && !_spawnSet
+        bool normalStartEligible = !_spawnSet && _geodeticSpawn is null
             && _missionKind == MissionKind.None
             && !_takeoffTest && !_missionTest && !_damageTest
-            && !_structuresTest
+            && !_structuresTest && !_forestsTest
+            && !_formationTest && !_gunnerTest && !_warmupTest
             && !_strikeStart && !_huntStart && !_bomberStart && !_duel
-            && _patchManager is not null
-            && _patchManager.TryGetPatch(startLocation.LayerId, out startPatch);
-        // Capital starts (launcher single player): a fixed point in the Europe theatre,
-        // 6 km south of the city centre heading north so the city is ahead. Only when the
-        // Europe theatre is loaded (it owns the patch manager) and no test/mission or
-        // explicit spawn overrides the start.
-        bool capitalStart = startLocation is { East: not null, North: not null }
-            && !_spawnSet
-            && _missionKind == MissionKind.None
-            && !_takeoffTest && !_missionTest && !_damageTest
-            && !_structuresTest
-            && !_strikeStart && !_huntStart && !_bomberStart && !_duel
-            && _patchManager is not null;
-        // A capital/mountain start requested for a normal sortie but not applicable
-        // (conflicting explicit --theatre, or a missing bundle) must never spawn
-        // silently at the airfield.
-        bool startRequested = startLocation is { LayerId.Length: > 0 };
-        if (startRequested
-            && !capitalStart && !mountainStart
-            && !_spawnSet
-            && _missionKind == MissionKind.None
-            && !_takeoffTest && !_missionTest && !_damageTest
-            && !_structuresTest
-            && !_strikeStart && !_huntStart && !_bomberStart && !_duel)
+            && !_milanRoute;
+
+        bool dataStartApplied = false;
+        double startEast = 0.0;
+        double startNorth = 0.0;
+        double startHeadingRad = _spawnHeadingRad;
+        double startAltitudeAgl = 0.0;
+        bool startAirborne = false;
+        string? startSkipReason = null;
+
+        if (startLocation is { RequiresEurope: true } && normalStartEligible)
         {
-            string reason = _patchManager is null
-                ? $"requires the {TheatreCatalog.EuropeId} theatre"
-                : $"terrain layer '{startLocation!.LayerId}' is not installed";
-            GD.PushWarning(
-                $"[start] {startLocation!.Id} ignored: {reason}; spawning at the airfield");
+            bool europeLoaded = _theatreRequest == TheatreCatalog.EuropeId
+                && (_patchManager is not null || _globe);
+            bool patchOk = startLocation.LayerId.Length == 0
+                || startLocation.LayerId == TheatreCatalog.EuropeId
+                || _globe
+                || (_patchManager is not null && _patchManager.TryGetPatch(startLocation.LayerId, out _));
+            if (!europeLoaded)
+            {
+                startSkipReason = $"requires the {TheatreCatalog.EuropeId} theatre";
+            }
+            else if (startLocation.GlobeOnly && !_globe)
+            {
+                startSkipReason = "requires round-Earth (--globe) mode";
+            }
+            else if (!patchOk)
+            {
+                startSkipReason = $"terrain layer '{startLocation.LayerId}' is not installed";
+            }
+            else
+            {
+                var startGeodetic = GlobeGeodesy.Geodetic.FromDegrees(
+                    startLocation.Latitude, startLocation.Longitude);
+                Vec3 grid = new GlobeNavigation(_heightmap.Meta.Origin).ToGrid(startGeodetic);
+                if (Math.Abs(grid.X) <= _heightmap.HalfExtent && Math.Abs(grid.Y) <= _heightmap.HalfExtent)
+                {
+                    dataStartApplied = true;
+                    startEast = grid.X;
+                    startNorth = grid.Y;
+                    startAirborne = startLocation.Airborne;
+                    startAltitudeAgl = startLocation.AltitudeMeters;
+                    if (!_spawnHeadingSet)
+                    {
+                        startHeadingRad = GlobeNavigation.TrueToGrid(
+                            Mathf.DegToRad(startLocation.HeadingDegrees), startGeodetic);
+                        _spawnHeadingRad = startHeadingRad;
+                    }
+                }
+                else
+                {
+                    startSkipReason = "lies outside the loaded terrain extent";
+                }
+            }
         }
 
-        const double CapitalApproachMeters = 6000.0;
-        // Precedence: --spawn-* > an applicable capital/mountain start > the sortie
+        if (startLocation is { RequiresEurope: true } && normalStartEligible && !dataStartApplied)
+        {
+            GD.PushWarning(
+                $"[start] {startLocation.Id} ignored: {startSkipReason ?? "unavailable"}; spawning at the airfield");
+        }
+
+        // Precedence: --spawn-* > an applicable data start > the sortie
         // fallback (StartLocationResolver.SelectCoordinates).
         StartLocationResolver.CoordinateSelection spawn =
             StartLocationResolver.SelectCoordinates(
                 _spawnSet, _spawnEast, _spawnNorth,
-                capitalStart || mountainStart,
-                capitalStart ? startLocation!.East!.Value
-                    : mountainStart ? startPatch!.OffsetEast : 0.0,
-                capitalStart
-                    ? startLocation!.North!.Value - CapitalApproachMeters
-                    : mountainStart ? startPatch!.OffsetNorth : 0.0,
+                dataStartApplied,
+                startEast,
+                startNorth,
                 _strikeTest ? StrikeEast : _strikeStart ? 900.0 : Airfield.East,
                 _strikeTest ? StrikeStartNorth
                     : _strikeStart ? 7000.0 : Airfield.SouthThreshold + 120.0);
@@ -4701,7 +4753,7 @@ public partial class Main : Node3D
         }
 
         double ground = _ground.HeightAt(east, north);
-        bool airborne = _airStart || mountainStart || capitalStart || structuresStart
+        bool airborne = _airStart || (dataStartApplied && startAirborne) || structuresStart
             || _strikeStart || _huntStart || _bomberStart || _duel;
         double structuresHeading = structuresStart
             ? _structuresPaths[0].Sample(0.0).Heading : 0.0;
@@ -4712,17 +4764,18 @@ public partial class Main : Node3D
                     ? _spawnAltitude
                     : _milanRoute ? GlobeNavigation.Milan.Height - 500
                     : ground + (structuresStart ? _structuresAgl
-                        : mountainStart ? 2500.0
-                        : capitalStart ? 600.0
+                        : dataStartApplied ? startAltitudeAgl
                         : _strikeStart ? 250.0
                         : _huntStart || _bomberStart || _duel ? 1500.0
                         : 2000.0),
                 speedMs: structuresStart ? _structuresSpeed
                     : _strikeStart ? 90.0 : 120.0,
-                headingRad: structuresStart ? structuresHeading : _spawnHeadingRad,
+                headingRad: structuresStart ? structuresHeading
+                    : dataStartApplied ? startHeadingRad : _spawnHeadingRad,
                 eastMeters: east, northMeters: north)
             : AircraftState.CreateOnGround(
-                _definition, ground, headingRad: _geodeticSpawn is null ? 0 : _spawnHeadingRad,
+                _definition, ground,
+                headingRad: _geodeticSpawn is null && !dataStartApplied ? 0 : startHeadingRad,
                 eastMeters: east, northMeters: north);
         IObstacleField playerObstacles = _obstacles;
         if (_takeoffTrace)
@@ -4793,15 +4846,15 @@ public partial class Main : Node3D
         UpdateRenderOrigin(force: true);
 
         // Report the location actually applied, not the requested id: a dropped
-        // capital/mountain start spawns at the airfield (with a warning above).
-        string appliedStartId = capitalStart || mountainStart
+        // start spawns at the airfield (with a warning above).
+        string appliedStartId = dataStartApplied
             ? startLocation!.Id
             : spawn.Source == StartLocationResolver.CoordinateSource.Spawn
                 ? "spawn"
                 : "airfield";
         GD.Print($"[start] {appliedStartId} east={east:0} north={north:0} "
                  + $"airborne={airborne} gear={_sim.GearPosition:0.00}");
-        if (_geodeticSpawn is not null && _globeFlight is { } geodeticFlight)
+        if ((_geodeticSpawn is not null || dataStartApplied) && _globeFlight is { } geodeticFlight)
         {
             var p = geodeticFlight.PositionMsl;
             GD.Print(FormattableString.Invariant(
