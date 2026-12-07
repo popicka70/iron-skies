@@ -81,6 +81,35 @@ public static class SpitfireExteriorMotionModel
     public static readonly Axis3 MainGearLeftAxis = new(-0.05923f, 0.14808f, -0.98720f);
     public static readonly Axis3 MainGearRightAxis = new(0.05923f, 0.14808f, -0.98720f);
 
+    // Vickers oleo-pneumatic strut compression unit axes in Godot local space (pointing UP
+    // into the upper leg cylinder from wheel axle toward trunnion, measured from build_spitfire.py).
+    public static readonly Axis3 OleoLeftUpAxis = new(0.1382f, 0.9215f, 0.3629f);
+    public static readonly Axis3 OleoRightUpAxis = new(-0.1382f, 0.9215f, 0.3629f);
+
+    // Measured Dunlop tyre outer radii (m) on spitfire-mk9_lod0.glb (7.50x10 main, tailwheel).
+    public const float MainTyreRadiusM = 0.3143f;
+    public const float TailTyreRadiusM = 0.1298f;
+    public const double WheelAirborneSpinDecaySec = 3.5;
+    public const double WheelBrakeArrestRatePerSec = 14.0;
+
+    // Vickers main oleo stroke calibration (aircraft.json spring=70,000 N/m, static ~15,000 N
+    // / ~0.214 m penetration at 3,357 kg; static mesh sits at 0.0 m offset for runway/gallery
+    // parity; airborne droops -0.075 m, hard landing compresses up to +0.115 m -> 0.19 m total).
+    public const double OleoStaticReferenceM = 0.214;
+    public const double OleoStaticReferenceLoadN = 15_000.0;
+    public const float OleoAirborneDroopM = -0.075f;
+    public const float OleoMaxCompressUpM = 0.115f;
+    public const double OleoRetractFadeMinGear = 0.85;
+
+    // Rotol R12/4F5/4 constant-speed 4-blade propeller (A.P. 1565J Part I §20):
+    // 35 deg operational pitch range (fine ~23 deg at 0.7R -> coarse ~58 deg at high J);
+    // feathered pitch delta +55 deg if EngineModel.Feathered is set.
+    public const float PropFinePitchDeg = 23.0f;
+    public const float PropMaxCoarseDeltaDeg = 35.0f;
+    public const float PropFeatheredDeltaDeg = 55.0f;
+    public const double PropReductionRatio = 0.477;
+    public const double PropDiameterM = 3.27;
+
     public enum CanopyOverrideMode
     {
         Auto = 0,
@@ -110,6 +139,18 @@ public static class SpitfireExteriorMotionModel
         {
             OpenFraction = (float)SanitizeClamp(initialOpen, 0.0, 1.0);
             Initialized = true;
+        }
+    }
+
+    public struct WheelSpinState
+    {
+        public float AngleRad;
+        public float AngularVelocityRadPerSec;
+
+        public void Reset()
+        {
+            AngleRad = 0.0f;
+            AngularVelocityRadPerSec = 0.0f;
         }
     }
 
@@ -309,6 +350,136 @@ public static class SpitfireExteriorMotionModel
 
         double opening = Math.Max(thermoOpen, Math.Max(groundOpen, manualOpen));
         return (float)(Math.Clamp(opening, 0.0, 1.0) * RadiatorFlapMaxDeg);
+    }
+
+    /// <summary>
+    /// Computes Vickers main oleo sliding offset (m along <see cref="OleoLeftUpAxis"/> /
+    /// <see cref="OleoRightUpAxis"/>) from read-only simulator gear compression and contact load.
+    /// Zero at static runway equilibrium (preserving static ground/Gallery wheel stance),
+    /// negative when unloaded/airborne (droop), positive under extra compression, and smoothly
+    /// zeroed as the leg retracts into the circular wheel bay so the tyre stays flush in the well.
+    /// </summary>
+    public static float ComputeOleoOffsetM(
+        double compressionM,
+        double normalLoadN,
+        double gearPosition)
+    {
+        double gear = SanitizeClamp(gearPosition, 0.0, 1.0);
+        if (gear <= OleoRetractFadeMinGear)
+        {
+            return 0.0f;
+        }
+
+        double retractScale = (gear - OleoRetractFadeMinGear) / (1.0 - OleoRetractFadeMinGear);
+        double comp = double.IsFinite(compressionM) ? Math.Max(0.0, compressionM) : 0.0;
+        double load = double.IsFinite(normalLoadN) ? Math.Max(0.0, normalLoadN) : 0.0;
+
+        // Combine compression depth and normalised spring load so dynamic bounce/landing spikes
+        // read smoothly while static equilibrium (~0.214 m, ~15 kN) evaluates to 0.0 m.
+        double equivComp = load > 0.0
+            ? Math.Max(comp, (load / OleoStaticReferenceLoadN) * OleoStaticReferenceM)
+            : 0.0;
+
+        double rawOffset;
+        if (equivComp <= 1e-4)
+        {
+            rawOffset = OleoAirborneDroopM;
+        }
+        else if (equivComp < OleoStaticReferenceM)
+        {
+            double t = equivComp / OleoStaticReferenceM;
+            rawOffset = OleoAirborneDroopM * (1.0 - t);
+        }
+        else
+        {
+            double extra = equivComp - OleoStaticReferenceM;
+            // Scale over remaining 0.186 m travel to max visual compression.
+            double t = Math.Clamp(extra / 0.186, 0.0, 1.0);
+            rawOffset = t * OleoMaxCompressUpM;
+        }
+
+        return (float)(rawOffset * retractScale);
+    }
+
+    /// <summary>
+    /// Advances rolling tyre angle (radians about local +X axle; negative = rolling forward
+    /// in Godot -Z) from forward ground speed while in contact, with brake arrest and smooth
+    /// airborne spin-down once wheels leave the runway or retract.
+    /// </summary>
+    public static float StepWheelSpinRad(
+        ref WheelSpinState state,
+        double deltaSec,
+        double forwardSpeedMs,
+        bool wheelInContact,
+        double brake,
+        double gearPosition,
+        float tyreRadiusM)
+    {
+        if (!double.IsFinite(deltaSec) || deltaSec <= 0.0 || tyreRadiusM <= 0.01f)
+        {
+            return state.AngleRad;
+        }
+
+        double dt = Math.Min(deltaSec, 0.25);
+        double v = double.IsFinite(forwardSpeedMs) ? forwardSpeedMs : 0.0;
+        double brk = SanitizeClamp(brake, 0.0, 1.0);
+        double gear = SanitizeClamp(gearPosition, 0.0, 1.0);
+
+        if (wheelInContact && gear >= 0.95)
+        {
+            // Rolling without slip (reduced under hard wheel braking lock-up feel).
+            double targetOmega = -(v / tyreRadiusM) * (1.0 - 0.35 * brk);
+            state.AngularVelocityRadPerSec = (float)targetOmega;
+        }
+        else
+        {
+            // Airborne bearing/drag spin-down, accelerated when brakes are tapped or gear retracts.
+            double decayRate = (1.0 / WheelAirborneSpinDecaySec)
+                + brk * WheelBrakeArrestRatePerSec
+                + (gear < 0.98 ? 4.0 : 0.0);
+            double factor = Math.Exp(-decayRate * dt);
+            state.AngularVelocityRadPerSec = (float)(state.AngularVelocityRadPerSec * factor);
+            if (Math.Abs(state.AngularVelocityRadPerSec) < 0.02f)
+            {
+                state.AngularVelocityRadPerSec = 0.0f;
+            }
+        }
+
+        const float twoPi = (float)(2.0 * Math.PI);
+        state.AngleRad = (state.AngleRad + state.AngularVelocityRadPerSec * (float)dt) % twoPi;
+        return state.AngleRad;
+    }
+
+    /// <summary>
+    /// Computes visual Rotol R12/4F5/4 propeller blade pitch delta (degrees from static fine
+    /// pitch) from airspeed, RPM, and feathered state. Note: <c>EngineModel</c> does not model
+    /// a separate CSU governor state; this is a kinematic advance-ratio estimate visible when
+    /// the 3D blades are shown (idle, start-up, stopped, windmilling, or feathered).
+    /// </summary>
+    public static float ComputePropBladePitchDeltaDeg(
+        double airspeedMs,
+        double engineRpm,
+        bool feathered)
+    {
+        if (feathered)
+        {
+            return PropFeatheredDeltaDeg;
+        }
+
+        double speed = double.IsFinite(airspeedMs) ? Math.Max(0.0, airspeedMs) : 0.0;
+        double rpm = double.IsFinite(engineRpm) ? Math.Max(0.0, engineRpm) : 0.0;
+        if (speed < 5.0 || rpm < 120.0)
+        {
+            return 0.0f;
+        }
+
+        double propRevPerSec = Math.Max(rpm * PropReductionRatio / 60.0, 1.0);
+        double advanceRatio = speed / (propRevPerSec * PropDiameterM);
+        // Geometric blade angle at 0.7R: atan(J / (0.7 * pi)) + 3 deg nominal blade AoA.
+        double pitchRad = Math.Atan(advanceRatio / (0.7 * Math.PI));
+        double pitchDeg = pitchRad * (180.0 / Math.PI) + 3.0;
+        double delta = Math.Clamp(pitchDeg - PropFinePitchDeg, 0.0, PropMaxCoarseDeltaDeg);
+        return (float)delta;
     }
 
     private static double SmoothStep(double t)
