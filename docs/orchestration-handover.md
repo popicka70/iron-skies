@@ -6,6 +6,9 @@ Update or delete it once everything below is resumed.
 
 ## 1. Before the reboot (checklist)
 
+**Status 2026-12-07 ~20:15:** safe to reboot now. Nothing that would break runs on this PC (no local builds or checks); the two pop9 builds are
+detached. Lanes that will be cut and need a resume relaunch afterwards: `r34` (agy) and `landmarks-france-sw` (Ollama DeepSeek, southern Balkans).
+
 1. **Launch nothing new** (no lanes, no builds, no registry checks).
 2. **(done 19:31)** ~~Wait for the pop9 build to finish:~~ `denmark-norway-1944` runs in pop9's `~/github/iron-skies-b` **through an SSH session from this
    PC** — a reboot drops the session and kills the build. Check: `ssh pavel@pop9 "ps -eo etime,args | grep 'python.*build_structures' | grep -v grep"`
@@ -21,8 +24,9 @@ Update or delete it once everything below is resumed.
 | `agy-aircraft-research` | — | `feature/0022-destruction-phase3` | **done**: merged 2026-12-07 19:47 | — |
 | `r34` | Antigravity Gemini | `feature/0010-r34-france-southeast` | handover from a stalled DeepSeek lane; 4 commits + 3 dirty | `briefs/r34.md` (+ original `briefs/r34-deepseek-launched.md`) |
 | `agy-landmarks-east` | — | `feature/terrain-rock-surface` | **done**: merged 2026-12-07 19:27 | — |
-| `agy-forests` | — | `feature/0010-landmarks-germany-south` | **done** (report in; waiting for the pop9 bundle, section 2) | — |
-| `agy-icon` | Antigravity Gemini | `feature/0010-landmarks-yugoslavia` | 7 commits, clean | `briefs/agy-icon.md` |
+| `agy-forests` | — | `feature/0010-landmarks-yugoslavia` | `agy-icon` | `yugoslavia-nw-1944` | reviewed + accepted, main merged in (`c6401768`); **detached** build on pop9 `~/github/iron-skies-c`, log `pop9:~/build-yugoslavia-nw-1944.log` — survives the reboot; then install, regenerate landmark starts, gate, merge |
+| `feature/0010-landmarks-germany-south` | **done** (report in; waiting for the pop9 bundle, section 2) | — |
+| `agy-icon` | — | `feature/0010-landmarks-yugoslavia` | **done** (report in; waiting for the pop9 bundle, section 2) | — |
 | `landmarks-france-sw` | Ollama DeepSeek (opencode) | `feature/0010-landmarks-balkans-south` | just started | `briefs/landmarks-balkans-south.md` |
 
    Briefs live in `~/.cache/iron-skies/orchestration/briefs/`, logs in `~/.cache/iron-skies/orchestration/logs/<lane>.log` (agy: the last JSON
