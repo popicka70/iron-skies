@@ -85,3 +85,36 @@ height_m = 101.5
 replace_generic = false
 model = "st-isaacs-cathedral"
 model_heading_deg = 23.9069 # +X along the long portico axis; OSM envelope heading.
+
+[[landmark]]
+id = "novgorod-kremlin"
+name = "Novgorod Kremlin (Detinets)"
+kind = "castle"
+source = "osm"
+# `way/26333895` (historic=castle, Q1277545), the wall circuit. 1,487 m of
+# walls 8-15 m high and 3.6-6.5 m thick, 12.1 ha, nine surviving towers, the
+# tallest (Kukui) 41 m (culture.ru; Novgorod museum). Liberated 20 January
+# 1944; the 1944 survey records a huge hole in the wall and the Spasskaya
+# tower half-ruined, so the model leaves a breach and two open-topped towers.
+# 588.779 x 286.983 m oriented envelope, long edge bearing 348.9786 deg.
+osm = "way/26333895"
+height_m = 12.0
+replace_generic = false
+model = "novgorod-kremlin"
+model_heading_deg = 348.9786 # +X along the long west wall; OSM envelope heading.
+
+[[landmark]]
+id = "novgorod-st-sophia"
+name = "St Sophia Cathedral, Novgorod"
+kind = "cathedral"
+source = "osm"
+# `way/27275126` (building=cathedral, Q303756). 1045-50; the five-domed
+# cathedral. In January 1944 the central cupola was destroyed and its gilding
+# stripped, another cupola wrecked and the roof broken; conservation began in
+# 1944 and the pre-war form returned by 1947 (Novgorod museum; ru.wikipedia).
+# 42.194 x 35.570 m oriented envelope, long edge bearing 6.0060 deg.
+osm = "way/27275126"
+height_m = 38.0
+replace_generic = false
+model = "novgorod-st-sophia"
+model_heading_deg = 6.0060 # +X towards the east apses; OSM envelope heading.
