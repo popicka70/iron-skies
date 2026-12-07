@@ -120,6 +120,13 @@ ODbL 1.0 and carries the OSM attribution.
 See [landmark references](art/landmark-references.md) for plate, plan, chronology
 and placement citations. No external image or texture ships with the models.
 
+### Authored 1944 airfield buildings and equipment
+
+| Path | Source | Licence | Ships |
+| --- | --- | --- | --- |
+| `game/assets/airfields/models/raf-blister-hangar.glb`, `game/assets/airfields/models/raf-nissen-hut.glb`, `game/assets/airfields/models/raf-bell-tent.glb`, `game/assets/airfields/models/raf-ridge-tent.glb`, `game/assets/airfields/models/raf-control-caravan.glb`, `game/assets/airfields/models/raf-signals-square.glb`, `game/assets/airfields/models/raf-fuel-bowser.glb`, `game/assets/airfields/models/raf-service-truck.glb`, `game/assets/airfields/models/raf-tractor.glb`, `game/assets/airfields/models/raf-blast-pen.glb`, `game/assets/airfields/models/raf-blast-pen-camo.glb`, `game/assets/airfields/models/raf-windsock.glb`, `game/assets/airfields/models/raf-dispersal-hut.glb`, `game/assets/airfields/models/raf-supply-stack.glb` | Original low-poly Blender geometry and colour-only PBR (`tools/blender/airfields/build_alg_assets.py`); factual 1944 RAF / 2nd TAF Normandy ALG dimensions and public-domain IWM / USAAF period photographs (`CL 95`, `CL 162`, `CL 175`, `CL 310`, `CL 600`, `TR 513`–`516`, `CH 1357`, `CH 5840`, `CNA 2883`) as shape and colour references only (see [airfield references](art/airfield-references.md)). No third-party models, textures, or photographs are embedded or shipped. | Protected (ADR-0015) | yes |
+| `game/assets/airfields/models/raf-t2-hangar.glb`, `game/assets/airfields/models/raf-watch-office-12779.glb`, `game/assets/airfields/models/lw-hangar.glb`, `game/assets/airfields/models/lw-flak-position.glb`, `game/assets/airfields/models/lw-control-building.glb` | Original low-poly Blender geometry and colour-only PBR (`tools/blender/airfields/build_base_assets.py`); factual Air Ministry T2 hangar and Drawing 12779/41 Watch Office dimensions, PD IWM Bomber Command photographs (`CH 12153`, `CH 14222`, `CH 18743`, `HU 93064`), and generic 1944 *Fliegerhorst* hangar / *Flugleitung* / 2 cm Flak 38 emplacement dimensions (strictly generic architecture/ordnance, zero swastikas or regime insignia; see [airfield references](art/airfield-references.md)). No third-party models, textures, or photographs ship. | Protected (ADR-0015) | yes |
+
 ### Aircraft asset bundles
 
 The aircraft art bundles are original in-house work. Each ships a glTF model and
