@@ -59,3 +59,13 @@ height_m = 21.8 # Lakeward Grand Hall / Palas roof ridges over the rock islet.
 keep_m = 32.0 # Central Donjon rectangular keep (way/134933836) + 25 m Savoyard curtain towers + covered wooden entry bridge (way/636353874), with all 22 flanking castle OSM records suppressed via precincts.tres.
 model = "chillon-castle"
 model_heading_deg = 61 # +X ENE across central Donjon toward shore (oriented envelope long edge bears 61.25 deg).
+
+[[landmark]]
+id = "kapellbrucke"
+name = "Kapellbrücke & Wasserturm"
+kind = "bridge_bascule"
+source = "osm"
+osm = "way/396669328" # Covered wooden diagonal footbridge across the Reuss (1333, 204.7 m post-1835 embankment alignment, intact mid-1944 prior to 1993 fire) + octagonal stone Wasserturm (way/35862663, 34.5 m, generic townhouse suppressed via precincts.tres).
+height_m = 35.2 # Octagonal stone Wasserturm pinnacle; covered bridge deck at +2.6 m (ridge +7.1 m) on timber pile bents.
+model = "kapellbrucke"
+model_heading_deg = 32 # +X NNE across the Reuss toward Rathausquai/Kapellplatz (oriented envelope long edge bears 31.52 deg).
