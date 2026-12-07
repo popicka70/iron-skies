@@ -921,27 +921,72 @@ def build(atlas: str, output: Path, exterior: Path):
         (-.047, grip_y - .022, .295), .0045, steel, 16)
 
     # -----------------------------------------------------------------------
-    # Mk II reflector sight, dimmer rheostat, spare bulb box, armoured windscreen
+    # Authentic RAF Mk II* Reflector Gunsight (Stores Ref 8B/2361, May 1944)
+    # Mounted on the horizontal crossbar beneath the green windscreen arch:
+    # pebbled-leather forehead crash pad, contoured alloy glass-clamp ears,
+    # thick 45-deg combiner glass with green polished edge, bolted trunnion
+    # yoke, twin scalloped range/wingspan drums, and coiled power lead.
     # -----------------------------------------------------------------------
-    block("Sight deck", (0, .592, .622), (.172, .095, .026), rail, .006)
-    rod("Sight mounting pedestal", (0, .572, .626), (0, .534, .654), .026, steel)
-    block("Reflector casting", (0, .504, .654), (.109, .136, .060), black, .014)
-    block("Reflector casting seam", (0, .503, .673), (.113, .137, .010), rail, .004)
-    placard("Sight", 0, .435, .650, .065, .028)
-    cylinder("Projector lens barrel", (0, .471, .691), .034, .022, collection, black, vertices=40)
-    cylinder("Projector lens", (0, .471, .704), .027, .005, collection, glass, vertices=40)
-    for xx in (-.052, .052):
-        rod("Reflector bracket", (xx, .517, .670), (xx, .529, .760), .0055, steel)
-        disk("Reflector adjustment", xx, .507, .690, .011, .014, black)
-        rod("Sight rib", (xx, .488, .650), (xx, .514, .659), .0045, steel)
-    for i in range(24):
-        a = i * math.tau / 24
-        xx, yy = .034 * math.cos(a), .471 + .034 * math.sin(a)
-        rod("Sight focus knurl", (xx, yy, .686), (xx, yy, .700), .0014, black, 8)
-    # Spare sight bulb holder & dimmer rheostat on starboard sight deck
-    block("Sight dimmer box", (.076, .576, .640), (.036, .042, .026), black, .004)
-    disk("Sight dimmer knob", .076, .553, .642, .011, .012, brass, 16)
-    block("Spare bulb box", (-.074, .578, .638), (.032, .036, .022), rail, .004)
+    block("Sight deck", (0, .592, .622), (.172, .095, .024), rail, .005)
+    # Connecting trunnion bridge tying sight body solidly to horizontal crossbar & sight deck
+    block("Sight mounting yoke", (0, .534, .614), (.112, .078, .028), black, .005)
+    for sx in (-.046, .046):
+        disk("Sight yoke hex bolt", sx, .493, .614, .0075, .009, alloy, 6)
+        disk("Sight yoke washer", sx, .497, .614, .0105, .003, steel, 14)
+
+    # Lower cylindrical optical column + twin scalloped range/wingspan drums (FOF photo)
+    cylinder("Sight optical upper collar", (0, .504, .640), .042, .028, collection, black, vertices=32)
+    placard("Sight", 0, .460, .640, .062, .022)
+    # Upper Range drum (z = 0.588) & Lower Wingspan drum (z = 0.568) with scalloped finger teeth
+    for dz, rad, n_teeth, mat_d in ((.588, .042, 20, black), (.568, .045, 22, black)):
+        cylinder("Sight adjustment drum", (0, .506, dz), rad, .014, collection, mat_d, vertices=36)
+        for k in range(n_teeth):
+            a = k * math.tau / n_teeth
+            tx, ty = (rad + .0015) * math.cos(a), .506 + (rad + .0015) * math.sin(a)
+            rod("Sight drum tooth", (tx, ty, dz - .0065), (tx, ty, dz + .0065), .0026, mat_d, 6)
+    # Red range index marker & bottom lamp housing cap sitting just above blind-flying arch
+    block("Sight range index", (0, .461, .596), (.0035, .003, .010), red, .0006)
+    cylinder("Sight lamp housing", (0, .506, .544), .031, .034, collection, black, vertices=28)
+    cylinder("Sight lamp base cap", (0, .506, .526), .024, .008, collection, steel, vertices=24)
+
+    # Twin-loop organic braided cloth power lead on starboard side of sight body (FOF photo)
+    coil_pts = []
+    for k in range(37):
+        a = k * math.tau * 1.5 / 36
+        rad_c = .026 + .003 * math.sin(a * 1.7)
+        coil_pts.append((.074 + rad_c * math.cos(a), .552 + .004 * (k / 36.0) + .002 * math.sin(a * 2),
+                         .554 + rad_c * 1.08 * math.sin(a)))
+    smooth_pipe("Sight power coil", coil_pts, .0030, brass, resolution=2)
+    disk("Sight power socket", .074, .572, .576, .012, .014, black, 16)
+    rod("Sight power lead feed", (.034, .528, .554), (.050, .548, .556), .0032, brass, 10)
+
+    # Upper optical head casting, recessed condenser lens, & iconic pebbled leather forehead crash pad
+    block("Reflector casting", (0, .504, .668), (.106, .092, .036), black, .008)
+    smooth_block("Sight forehead crash pad", (0, .450, .670), (.112, .024, .036), pad, .007, segments=4)
+    cylinder("Projector lens barrel", (0, .492, .687), .035, .012, collection, black, vertices=32)
+    cylinder("Projector lens", (0, .492, .692), .028, .004, collection, glass, vertices=32)
+
+    # Contoured tapered vertical cast-alloy cheek-ears cradling the tilted combiner glass
+    for s in (-1, 1):
+        xx = s * .053
+        ear_pts = [
+            (xx, .462, .668), (xx, .534, .668), (xx, .536, .712),
+            (xx, .520, .748), (xx, .506, .750), (xx, .474, .700),
+        ]
+        # Extrude each contoured cheek ear 7 mm thick in X
+        hw = .0038
+        ev = [(p[0] - hw, p[1], p[2]) for p in ear_pts] + [(p[0] + hw, p[1], p[2]) for p in ear_pts]
+        ne = len(ear_pts)
+        ef = [tuple(range(ne)), tuple(range(2 * ne - 1, ne - 1, -1))] + [
+            (i, (i + 1) % ne, ne + (i + 1) % ne, ne + i) for i in range(ne)
+        ]
+        mesh("Reflector bracket", ev, ef, black, smooth=False)
+        disk("Reflector adjustment", xx + s * .005, .502, .696, .009, .008, steel, 14)
+
+    # Spare sight bulb holder & dimmer rheostat tucked on glare deck behind sight
+    block("Sight dimmer box", (.076, .588, .636), (.034, .038, .024), black, .004)
+    disk("Sight dimmer knob", .076, .567, .638, .010, .010, brass, 14)
+    block("Spare bulb box", (-.074, .588, .636), (.030, .034, .020), rail, .004)
 
     def pane(name, corners):
         obj = mesh(name, corners, [(0, 1, 2, 3)], glass)
@@ -951,8 +996,18 @@ def build(atlas: str, output: Path, exterior: Path):
         live.append(obj)
         return obj
 
-    pane("ReflectorPane", [(-.054, .459, .694), (.054, .459, .694),
-                           (.054, .536, .762), (-.054, .536, .762)])
+    refl_corners = [(-.054, .460, .696), (.054, .460, .696),
+                    (.054, .534, .766), (-.054, .534, .766)]
+    pane("ReflectorPane", refl_corners)
+    # Visible polished green optical glass edge thickness along top & upper sides of combiner (FOF photo)
+    rn = (Vector(refl_corners[1]) - Vector(refl_corners[0])).cross(
+        Vector(refl_corners[3]) - Vector(refl_corners[0])).normalized()
+    if rn.y > 0:
+        rn = -rn
+    refl_back = [tuple(Vector(p) - rn * 0.0045) for p in refl_corners]
+    refl_edge_mat = material("CockpitReflectorEdge", (.12, .34, .24), .10, alpha=.52, double_sided=True)
+    mesh("Reflector glass edge", [*refl_corners, *refl_back],
+         [(1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], refl_edge_mat, smooth=False)
 
     # -----------------------------------------------------------------------
     # HoodPane, ArmourPane, QuarterPanes & true flat-section structural frames
