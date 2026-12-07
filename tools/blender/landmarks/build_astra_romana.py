@@ -14,15 +14,33 @@ repaired within weeks and the 15th Air Force bombed it again through the April-
 August 1944 oil campaign; the 17 August 1944 mission still lists it as a target
 (Oil campaign chronology of World War II).
 
-State modelled: **June 1944, operational**, with two burnt tank shells in the
-south tank farm.  No source gives a June 1944 damage map; the raids of 5 April
-and May 1944 damaged the Astra group and the plant was repeatedly repaired, so
-an operating plant with local burnt tanks is the defensible default (the brief's
+State modelled: **June 1944, operational**, with six burnt tank shells in the
+south farms.  No source gives a June 1944 damage map; the raids of 5 April and
+May 1944 damaged the Astra group and the plant was repeatedly repaired, so an
+operating plant with local burnt tanks is the defensible default (the brief's
 own instruction).
 
+Round 2 (orchestrator review): the site is laid out to read as a bombing target
+from 3-4 km.  Six closed earth-bunded tank farms (2.8 m banks, 3.4 m crests)
+hold 71 large storage tanks (26-40 m diameter, the normal 1940s Ploiești size)
+over dark oil-soaked yards - about 22 % of the mapped site; the process core
+stands on a dark soot plate with dense pipe racks, boiler/pump houses and a
+spray-cooling pond.  Tanks are near-black oil-stained steel (~0.06 linear),
+not pale grey.  The layout remains a documented reconstruction, not a surveyed
+1944 works plan.
+
+The site falls ~6 m from north-east to south-west (the game samples 143.8-154.0
+m over the ring), while it seats a landmark GLB on one contact point.
+`ASTRA_DZ` is therefore a baked bilinear grid of `europe-geodetic-1944/h1200`
+(the ~90 m Copernicus GLO-90 density the game's GeodeticTerrain.HeightAt
+samples) in the model frame, relative to the model centre (150.0 m, the game's
+own base here): every yard, bund, tank, hall, stack and rack is lifted to its
+own local ground, so nothing is buried at the high end or floating at the low
+end.
+
 The refinery is a dispersed ensemble, so the OSM landuse ring is a site
-boundary, not a building outline.  The model therefore carries a terrain-
-coloured plan slab buried 5 m below grade over the mapped site (the
+boundary, not a building outline.  The model therefore carries a
+terrain-coloured plan slab buried 20 m below grade over the mapped site (the
 Carcassonne/Pont du Gard precedent): it is invisible in game and lets
 check_fit.py measure the site plan honestly.
 
@@ -41,11 +59,48 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from landmark_mesh import export, material
-from refinery import (chimney, column_stack, cylinder, disc, dyke, gable, hall,
-                      pipe_rack, tank)
+from refinery import (Terrain, chimney, column_stack, cooling_pond, cylinder,
+                      disc, gable, hall, pipe_rack, site_sheet, tank,
+                      tank_farm)
 
 SIZE = (1441.932, 942.735)
-BASE = -5.0
+BASE = -20.0
+
+# Baked terrain from `europe-geodetic-1944/h1200` (the density the game's
+# GeodeticTerrain.HeightAt samples: ~90 m Copernicus GLO-90 posts), model
+# frame, relative to the model centre (150.0 m).  Bilinear; x from -720 to
+# 720 m step 80, y from -480 to 480 m step 80.
+ASTRA_XS = [-720, -640, -560, -480, -400, -320, -240, -160, -80, 0, 80, 160,
+            240, 320, 400, 480, 560, 640, 720]
+ASTRA_YS = [-480, -400, -320, -240, -160, -80, 0, 80, 160, 240, 320, 400, 480]
+ASTRA_DZ = [
+    [-1.94, -1.99, -1.02, -1.03, -2.52, -2.30, -2.00, -2.47, -1.15, -0.24,
+     -1.90, -3.21, -2.97, -2.46, -3.33, -4.18, -4.33, -2.53, -4.73],
+    [-1.92, -1.22, -2.00, -2.00, -2.13, -2.15, -2.00, -2.00, -0.11, 2.00,
+     0.52, -1.38, -2.06, -2.02, -2.21, -3.06, -4.17, -6.08, -6.22],
+    [-1.39, -1.15, -1.75, -1.94, -1.98, -1.99, -1.31, -1.98, -0.81, 1.17,
+     0.75, 0.44, -0.65, -1.38, -1.27, -1.94, -3.01, -5.67, -5.03],
+    [-0.91, -0.77, -0.94, -0.77, -1.48, -1.38, -0.98, -1.17, -1.00, 0.57,
+     1.18, 2.00, -0.30, -0.90, -0.50, -0.83, -2.33, -3.81, -3.60],
+    [-0.02, 0.00, -0.23, 0.94, -0.20, -0.03, -0.47, -0.43, -0.68, 0.97, 1.33,
+     1.31, 0.02, -0.92, -0.28, -0.87, -2.92, -4.00, -3.63],
+    [0.45, 0.00, 0.63, 1.44, 0.13, 0.00, -0.83, -0.06, -0.54, -0.28, -0.56,
+     0.00, 0.00, -0.14, -0.81, -1.00, -2.95, -4.05, -4.67],
+    [0.88, 0.46, 0.04, 0.76, 1.00, 0.63, 0.14, 0.22, -0.19, -0.01, -0.90,
+     0.06, -0.34, -0.58, -0.90, -1.04, -2.58, -3.88, -4.16],
+    [1.14, 1.00, 1.35, 1.96, 2.47, 1.28, 0.86, 1.33, 1.50, 0.72, -0.13, 0.71,
+     -0.76, -0.64, 0.06, -1.17, -2.53, -3.47, -3.43],
+    [1.48, 1.20, 2.14, 2.15, 2.06, 2.00, 1.04, 2.29, 1.98, 1.99, 1.39, 1.14,
+     0.34, -0.05, 0.40, -0.80, -1.95, -2.03, -2.70],
+    [1.95, 1.98, 2.64, 2.56, 2.00, 2.00, 1.29, 1.89, 2.57, 3.84, 3.08, 1.49,
+     0.92, 0.30, -0.28, 0.06, -1.35, -2.00, -2.09],
+    [2.00, 2.69, 3.98, 2.93, 2.39, 2.00, 1.63, 1.12, 1.59, 2.23, 3.44, 1.64,
+     1.43, 1.00, 0.92, 1.38, -0.31, -1.15, -2.39],
+    [2.29, 2.27, 2.38, 2.74, 2.96, 2.53, 1.99, 1.88, 1.05, 1.49, 1.77, 2.02,
+     1.79, 1.19, 1.00, 0.27, -0.18, -0.86, -1.43],
+    [3.79, 2.76, 2.19, 1.62, 2.53, 2.67, 1.63, 1.24, 0.99, 1.22, 0.03, -0.02,
+     1.02, 0.55, 0.06, -0.56, -0.96, -1.07, -0.92],
+]
 
 # OSM way/222683251 in the envelope frame (plan slab and fence line only).
 RING = [
@@ -75,183 +130,215 @@ RING = [
 
 
 def build(m, lod):
-    brick = material("brick", (0.13, 0.06, 0.045), 0.92)
-    brick_dark = material("brick_dark", (0.15, 0.075, 0.06), 0.95)
-    steel = material("steel", (0.19, 0.20, 0.21), 0.62, 0.25)
-    steel_dark = material("steel_dark", (0.08, 0.085, 0.09), 0.72, 0.2)
-    tank_grey = material("tank_grey", (0.13, 0.14, 0.135), 0.74, 0.1)
-    tank_pale = material("tank_pale", (0.18, 0.19, 0.175), 0.72, 0.1)
-    tank_green = material("tank_green", (0.08, 0.11, 0.09), 0.8, 0.05)
-    concrete = material("concrete", (0.22, 0.215, 0.20), 0.95)
-    earth = material("earth", (0.17, 0.145, 0.11), 1.0)
-    tar = material("tar_roof", (0.075, 0.075, 0.08), 0.9)
-    burnt = material("burnt", (0.045, 0.04, 0.036), 1.0)
-    ground = material("site_ground", (0.26, 0.25, 0.20), 1.0)
-    road = material("site_road", (0.17, 0.16, 0.14), 1.0)
+    tz = Terrain(ASTRA_XS, ASTRA_YS, ASTRA_DZ)
 
-    # Hidden plan slab over the mapped landuse ring (5 m below grade).
+    # Linear albedos calibrated for the game's noon sun.  The tank shells sit
+    # near 0.06 linear (~0.27 sRGB) to read the oil-stained steel of the 1943
+    # photographs; everything else is likewise two to three times darker than
+    # the near-white round-1 palette.
+    brick = material("brick", (0.085, 0.038, 0.028), 0.92)
+    brick_dark = material("brick_dark", (0.05, 0.025, 0.018), 0.95)
+    steel = material("steel", (0.075, 0.078, 0.082), 0.62, 0.25)
+    steel_dark = material("steel_dark", (0.038, 0.040, 0.043), 0.72, 0.2)
+    tank_oil = material("tank_oil", (0.052, 0.054, 0.053), 0.74, 0.15)
+    tank_oil2 = material("tank_oil2", (0.075, 0.070, 0.062), 0.72, 0.15)
+    concrete = material("concrete", (0.105, 0.100, 0.092), 0.95)
+    earth = material("dyke_earth", (0.075, 0.065, 0.050), 1.0)
+    soot = material("soot_yard", (0.034, 0.032, 0.029), 1.0)
+    tar = material("tar_roof", (0.030, 0.030, 0.031), 0.9)
+    burnt = material("burnt", (0.018, 0.016, 0.014), 1.0)
+    ground = material("site_ground", (0.14, 0.135, 0.110), 1.0)
+    road = material("site_road", (0.075, 0.072, 0.064), 1.0)
+    water = material("cooling_water", (0.020, 0.034, 0.040), 0.45, 0.0)
+
+    # Hidden plan slab over the mapped landuse ring (20 m below grade).
     lo = [(x, y, BASE) for x, y in RING]
-    hi = [(x, y, -1.2) for x, y in RING]
+    hi = [(x, y, BASE + 6.0) for x, y in RING]
     m.prism(lo, hi, ground)
 
-    # ---- internal roads (thin, at grade; no bright apron) -----------------
-    for a, b in (((-640.0, -170.0), (620.0, -140.0)),
-                 ((-470.0, 190.0), (300.0, 170.0)),
-                 ((-60.0, -400.0), (-40.0, 430.0)),
-                 ((300.0, -250.0), (330.0, 400.0))):
-        length = math.hypot(b[0] - a[0], b[1] - a[1])
-        mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
-        m.beam((a[0], a[1], 0.06), (b[0], b[1], 0.06), 7.0, road,
-               depth=0.12)
+    # ---- dark works ground over the whole site ----------------------------
+    site_sheet(m, RING, tz, soot, lod=lod)
 
-    # ---- process core: distillation batteries -----------------------------
-    for bx, by in ((-150.0, -38.0), (30.0, -38.0)):
+    # ---- internal roads (thin, dark, following the ground) ----------------
+    for a, b in (((-440.0, 210.0), (470.0, 210.0)),
+                 ((-120.0, -180.0), (560.0, -180.0)),
+                 ((-40.0, -420.0), (-20.0, 430.0)),
+                 ((330.0, -420.0), (350.0, 420.0)),
+                 ((-400.0, -90.0), (480.0, -110.0))):
+        m.beam((a[0], a[1], 0.14 + tz(*a)), (b[0], b[1], 0.14 + tz(*b)),
+               7.0, road, depth=0.1)
+
+    # ---- process core: three distillation batteries -----------------------
+    for bx, by in ((-170.0, -60.0), (10.0, -60.0), (-120.0, 130.0)):
         for i in range(5):
             x = bx + i * 30.0
-            m.block(x, by, 0.0, 27.0, 16.0, 4.5, steel_dark)
-            m.block(x, by, 4.5, 24.0, 13.0, 0.5, steel)
-            column_stack(m, x - 8.0, by, 5.5, 2.5, 26.0, steel,
+            z = tz(x, by)
+            m.block(x, by, z, 27.0, 16.0, 4.5, steel_dark)
+            m.block(x, by, z + 4.5, 24.0, 13.0, 0.5, steel)
+            column_stack(m, x - 8.0, by, z + 5.0, 2.5, 26.0, steel,
                          steel_dark, lod)
-            column_stack(m, x + 4.0, by, 5.5, 1.9, 22.0, tank_grey,
+            column_stack(m, x + 4.0, by, z + 5.0, 1.9, 22.0, tank_oil2,
                          steel_dark, lod)
             if lod == 0:
-                m.beam((x - 14.0, by - 5.0, 11.0), (x + 12.0, by - 5.0, 11.0),
+                m.beam((x - 14.0, by - 5.0, z + 11.0),
+                       (x + 12.0, by - 5.0, z + 11.0),
                        3.2, steel, sides=8)
-                m.beam((x - 14.0, by + 5.0, 8.0), (x + 12.0, by + 5.0, 8.0),
+                m.beam((x - 14.0, by + 5.0, z + 8.0),
+                       (x + 12.0, by + 5.0, z + 8.0),
                        2.4, steel_dark, sides=8)
-    # Pipe racks linking the batteries to the cracking unit and tank farms.
-    pipe_rack(m, -190.0, 60.0, 210.0, 60.0, 5.2, steel, steel_dark, lod)
-    pipe_rack(m, -190.0, 82.0, 210.0, 82.0, 4.6, steel, steel_dark, lod)
-    pipe_rack(m, -250.0, -110.0, -250.0, 250.0, 5.0, steel, steel_dark, lod)
-    pipe_rack(m, 250.0, -90.0, 250.0, 230.0, 5.0, steel, steel_dark, lod)
 
-    # Cracking unit: tall vessels, a reactor drum and a bridge.
+    # Pipe racks linking the batteries, cracking unit and tank farms.
+    for px0, py0, px1, py1, pz in (
+            (-200.0, 62.0, 260.0, 62.0, 5.2),
+            (-200.0, 84.0, 260.0, 84.0, 4.6),
+            (-230.0, 104.0, 120.0, 104.0, 4.8),
+            (-260.0, -120.0, -260.0, 190.0, 5.0),
+            (-260.0, -120.0, 300.0, -120.0, 4.2),
+            (300.0, -100.0, 300.0, 240.0, 5.0),
+            (120.0, 62.0, 120.0, 240.0, 4.6),
+            (-40.0, 240.0, 400.0, 240.0, 5.4),
+            (60.0, -120.0, 60.0, -220.0, 4.4),
+            (300.0, -120.0, 520.0, -120.0, 4.8)):
+        pipe_rack(m, px0, py0, px1, py1, pz, steel, steel_dark, lod, tz,
+                  pipes=3 if lod < 2 else 2)
+
+    # Cracking unit: tall vessels, a reactor drum and transfer lines.
     for cx, cy, r, h in ((252.0, 4.0, 3.6, 34.0), (282.0, 4.0, 3.2, 29.0),
                          (308.0, 4.0, 2.6, 24.0)):
-        cylinder(m, cx, cy, 0.0, r * 1.25, 3.0, concrete, 12)
-        cylinder(m, cx, cy, 3.0, r, h, steel, (14, 10, 8)[lod])
+        z = tz(cx, cy)
+        cylinder(m, cx, cy, z, r * 1.25, 3.0, concrete, 12)
+        cylinder(m, cx, cy, z + 3.0, r, h, steel, (14, 10, 8)[lod])
         for f in (0.42, 0.68):
-            disc(m, cx, cy, 3.0 + h * f, r + 0.7, steel_dark, 12)
+            disc(m, cx, cy, z + 3.0 + h * f, r + 0.7, steel_dark, 12)
         if lod == 0:
-            m.beam((cx, cy, 3.0 + h * 0.55), (cx, cy + 24.0, 3.0 + h * 0.55),
+            m.beam((cx, cy, z + 3.0 + h * 0.55),
+                   (cx, cy + 24.0, z + 3.0 + h * 0.55),
                    0.55, steel_dark, sides=6)
-            m.beam((cx, cy + 26.0, 3.0 + h * 0.55),
-                   (cx, cy + 26.0, 3.0 + h * 0.2), 0.5, steel_dark, sides=6)
-    cylinder(m, 230.0, -32.0, 0.0, 7.0, 20.0, tank_grey, (16, 10, 8)[lod])
-    disc(m, 230.0, -32.0, 20.0, 7.3, steel_dark, 16)
+            m.beam((cx, cy + 26.0, z + 3.0 + h * 0.55),
+                   (cx, cy + 26.0, z + 3.0 + h * 0.2), 0.5, steel_dark,
+                   sides=6)
+    z = tz(230.0, -32.0)
+    cylinder(m, 230.0, -32.0, z, 7.0, 20.0, tank_oil2, (16, 10, 8)[lod])
+    disc(m, 230.0, -32.0, z + 20.0, 7.3, steel_dark, 16)
     # Cat cracker tower with a side riser and a second regenerator.
-    cylinder(m, 352.0, -12.0, 0.0, 5.2, 38.0, tank_pale, (16, 10, 8)[lod])
-    cylinder(m, 352.0, -12.0, 0.0, 1.4, 30.0, steel_dark, 8)
-    cylinder(m, 372.0, 8.0, 0.0, 3.2, 26.0, tank_grey, (16, 10, 8)[lod])
-    gable(m, 352.0, 30.0, 0.0, 20.0, 28.0, 12.0, 3.0, brick, tar, hip=3.0)
-    # A second, older cracking battery in the west core.
-    for i, (cx, cy) in enumerate(((-300.0, 60.0), (-300.0, 90.0))):
-        cylinder(m, cx, cy, 0.0, 2.4, 26.0 - i * 3.0, steel, (14, 10, 8)[lod])
-        disc(m, cx, cy, 26.0 - i * 3.0, 3.0, steel_dark, 10)
+    z = tz(352.0, -12.0)
+    cylinder(m, 352.0, -12.0, z, 5.2, 38.0, tank_oil2, (16, 10, 8)[lod])
+    cylinder(m, 352.0, -12.0, z, 1.4, 30.0, steel_dark, 8)
+    cylinder(m, 372.0, 8.0, tz(372.0, 8.0), 3.2, 26.0, tank_oil,
+             (16, 10, 8)[lod])
+    gable(m, 352.0, 34.0, tz(352.0, 34.0), 20.0, 28.0, 12.0, 3.0, brick, tar,
+          hip=3.0)
+    # Older cracking battery in the west core.
+    for i, (cx, cy) in enumerate(((-300.0, 120.0), (-300.0, 148.0))):
+        z = tz(cx, cy)
+        cylinder(m, cx, cy, z, 2.4, 26.0 - i * 3.0, steel, (14, 10, 8)[lod])
+        disc(m, cx, cy, z + 26.0 - i * 3.0, 3.0, steel_dark, 10)
 
-    # Third distillation battery and two gas holders.
-    for i in range(5):
-        x = -110.0 + i * 30.0
-        m.block(x, 110.0, 0.0, 27.0, 16.0, 4.5, steel_dark)
-        m.block(x, 110.0, 4.5, 24.0, 13.0, 0.5, steel)
-        column_stack(m, x - 8.0, 110.0, 5.5, 2.4, 27.0, steel,
-                     steel_dark, lod)
-        column_stack(m, x + 4.0, 110.0, 5.5, 1.8, 23.0, tank_grey,
-                     steel_dark, lod)
-        if lod == 0:
-            m.beam((x - 14.0, 105.0, 11.0), (x + 12.0, 105.0, 11.0),
-                   3.0, steel, sides=8)
-    for gx in (150.0,):
-        cylinder(m, gx, 250.0, 0.0, 2.2, 12.0, steel_dark, (10, 8, 6)[lod])
-        cylinder(m, gx, 250.0, 12.0, 10.0, 12.0, tank_grey, (16, 10, 8)[lod])
-        cylinder(m, gx, 250.0, 24.0, 3.0, 2.0, steel_dark, (10, 8, 6)[lod])
+    # Gas holder and a gasometer drum beside the core.
+    z = tz(150.0, 210.0)
+    cylinder(m, 150.0, 210.0, z, 2.2, 12.0, steel_dark, (10, 8, 6)[lod])
+    cylinder(m, 150.0, 210.0, z + 12.0, 10.0, 12.0, tank_oil2,
+             (16, 10, 8)[lod])
+    cylinder(m, 150.0, 210.0, z + 24.0, 3.0, 2.0, steel_dark, (10, 8, 6)[lod])
 
-    # ---- boiler houses, chimneys, workshops -------------------------------
-    hall(m, -18.0, 158.0, 0.0, 34.0, 56.0, 12.0, 4.5, brick, tar, lod,
-         hip=4.0)
-    hall(m, 120.0, 150.0, 0.0, 26.0, 44.0, 10.0, 3.5, brick, tar, lod,
-         hip=3.0)
-    hall(m, -120.0, 250.0, 0.0, 60.0, 34.0, 17.0, 4.0, brick, tar, lod,
-         hip=4.0)
+    # ---- boiler houses, pump houses, chimneys -----------------------------
+    for hx, hy, hw, hl, hh, hr, wall, hip in (
+            (-18.0, 178.0, 34.0, 56.0, 12.0, 4.5, brick, 4.0),
+            (120.0, 170.0, 26.0, 44.0, 10.0, 3.5, brick, 3.0),
+            (-140.0, 260.0, 60.0, 34.0, 17.0, 4.0, brick_dark, 4.0),
+            (40.0, 300.0, 40.0, 30.0, 12.0, 3.6, brick, 3.6)):
+        hall(m, hx, hy, tz(hx, hy), hw, hl, hh, hr, wall, tar, lod, hip=hip)
     # Pump-house row along the main west-east road.
-    for i in range(6):
-        m.block(-520.0 + i * 44.0, -150.0, 0.0, 12.0, 8.0, 5.5, brick)
-        m.block(-520.0 + i * 44.0, -150.0, 5.5, 12.6, 8.6, 0.3, tar)
-    for i, (cx, cy, h) in enumerate(((-46.0, 136.0, 31.0),
-                                     (-46.0, 176.0, 35.0),
-                                     (-2.0, 196.0, 40.0),
-                                     (54.0, 160.0, 33.0),
-                                     (96.0, 128.0, 29.0),
-                                     (150.0, 176.0, 34.0),
-                                     (-120.0, 120.0, 27.0),
-                                     (210.0, 210.0, 30.0))):
-        chimney(m, cx, cy, 0.0, 2.2 if i < 5 else 1.9, h, brick, brick_dark,
-                lod)
+    for i in range(8):
+        px = -430.0 + i * 40.0
+        z = tz(px, -150.0)
+        m.block(px, -150.0, z, 14.0, 10.0, 6.0, brick)
+        m.block(px, -150.0, z + 6.0, 14.6, 10.6, 0.3, tar)
+    for i, (cx, cy, h) in enumerate(((-46.0, 156.0, 31.0),
+                                     (-46.0, 196.0, 35.0),
+                                     (-2.0, 216.0, 40.0),
+                                     (54.0, 180.0, 33.0),
+                                     (96.0, 148.0, 29.0),
+                                     (150.0, 196.0, 34.0),
+                                     (-140.0, 140.0, 27.0),
+                                     (230.0, 230.0, 30.0),
+                                     (-330.0, 210.0, 26.0),
+                                     (400.0, 180.0, 28.0))):
+        chimney(m, cx, cy, tz(cx, cy), 2.2 if i < 5 else 1.9, h, brick,
+                brick_dark, lod)
 
-    # ---- warehouses along the north-east edge -----------------------------
+    # Spray-cooling pond on the east side of the core.
+    cooling_pond(m, 330.0, 130.0, 110.0, 60.0, tz, water, concrete, soot, lod)
+
+    # ---- warehouses and workshops ------------------------------------------
     for i in range(4):
-        hall(m, 190.0 + i * 52.0, 330.0, 0.0, 24.0, 50.0, 9.0, 3.2,
-             brick, tar, lod, hip=3.0)
+        hx, hy = 190.0 + i * 52.0, 350.0
+        hall(m, hx, hy, tz(hx, hy), 24.0, 50.0, 9.0, 3.2, brick, tar, lod,
+             hip=3.0)
     for i in range(2):
-        hall(m, 250.0 + i * 60.0, 400.0, 0.0, 22.0, 48.0, 8.0, 3.0,
-             brick, tar, lod, hip=3.0)
+        hx, hy = 250.0 + i * 60.0, 410.0
+        hall(m, hx, hy, tz(hx, hy), 22.0, 48.0, 8.0, 3.0, brick, tar, lod,
+             hip=3.0)
     for i in range(3):
-        hall(m, -280.0 + i * 58.0, -350.0, 0.0, 24.0, 50.0, 8.0, 3.0,
-             brick, tar, lod, hip=3.0)
-    # Office/administration block and workshop row on the east side.
-    hall(m, 510.0, 60.0, 0.0, 16.0, 60.0, 11.0, 2.6, brick, tar, lod,
-         hip=2.6)
+        hx, hy = -300.0 + i * 58.0, -400.0
+        hall(m, hx, hy, tz(hx, hy), 24.0, 50.0, 8.0, 3.0, brick, tar, lod,
+             hip=3.0)
+    hall(m, 520.0, 60.0, tz(520.0, 60.0), 16.0, 60.0, 11.0, 2.6, brick, tar,
+         lod, hip=2.6)
     for i in range(3):
-        hall(m, 500.0 + i * 44.0, -40.0, 0.0, 20.0, 38.0, 8.0, 2.8,
-             brick, tar, lod, hip=2.8)
+        hx, hy = 500.0 + i * 44.0, -40.0
+        hall(m, hx, hy, tz(hx, hy), 20.0, 38.0, 8.0, 2.8, brick, tar, lod,
+             hip=2.8)
 
-    # ---- tank farms ------------------------------------------------------
-    def farm(x0, y0, nx, ny, dx, dy, r, h, mat, burnt_cells=()):
-        dyke(m, x0 - 30.0, y0 - 30.0, x0 + (nx - 1) * dx + 30.0,
-             y0 + (ny - 1) * dy + 30.0, earth)
-        for i in range(nx):
-            for j in range(ny):
-                is_burnt = (i, j) in burnt_cells
-                tank(m, x0 + i * dx, y0 + j * dy, 0.0, r, h,
-                     mat, burnt if is_burnt else steel_dark, concrete, lod,
-                     burnt=is_burnt)
+    # ---- tank farms -------------------------------------------------------
+    # Six closed bunched farms; 71 tanks of 26-40 m diameter over dark yards.
+    tank_farm(m, -400.0, 270.0, 5, 4, 52.0, 56.0, 19.0, 14.0, tank_oil, lod,
+              tz, dark=steel_dark, concrete=concrete, earth=earth, soot=soot, sheet=False,
+              steel2=tank_oil2)
+    tank_farm(m, -110.0, 270.0, 4, 3, 56.0, 60.0, 20.0, 14.5, tank_oil, lod,
+              tz, dark=steel_dark, concrete=concrete, earth=earth, soot=soot, sheet=False)
+    tank_farm(m, 185.0, 275.0, 3, 3, 50.0, 54.0, 17.0, 13.0, tank_oil2, lod,
+              tz, dark=steel_dark, concrete=concrete, earth=earth, soot=soot, sheet=False)
+    tank_farm(m, -60.0, -390.0, 4, 3, 50.0, 54.0, 16.0, 12.0, tank_oil, lod,
+              tz, dark=steel_dark, concrete=concrete, earth=earth, soot=soot, sheet=False,
+              burnt=((1, 1), (2, 1)))
+    tank_farm(m, 240.0, -390.0, 4, 3, 54.0, 58.0, 18.0, 13.0, tank_oil2,
+              lod, tz, dark=steel_dark, concrete=concrete, earth=earth,
+              soot=soot, sheet=False, burnt=((0, 2), (3, 0)))
+    tank_farm(m, 520.0, -390.0, 2, 3, 50.0, 56.0, 15.0, 11.5, tank_oil, lod,
+              tz, dark=steel_dark, concrete=concrete, earth=earth, soot=soot, sheet=False,
+              burnt=((1, 1),))
 
-    # North crude farm (5 x 4 large tanks).
-    farm(-390.0, 250.0, 5, 4, 52.0, 58.0, 17.0, 13.5, tank_grey)
-    # South farm (5 x 4 medium tanks; two burnt after the 1944 raids).
-    farm(-400.0, -400.0, 4, 4, 60.0, 60.0, 13.0, 10.5, tank_green,
-         burnt_cells=((2, 2), (3, 2)))
-    # East farm (4 x 4 very large crude tanks).
-    farm(380.0, -260.0, 4, 3, 68.0, 74.0, 22.0, 15.0, tank_pale)
-    # South-east farm (4 x 3).
-    farm(180.0, -400.0, 3, 3, 60.0, 62.0, 15.0, 11.5, tank_grey)
-    # Small additive/process tanks near the core.
-    for tx, ty, tr in ((200.0, -66.0, 6.0), (218.0, -66.0, 6.0),
-                       (200.0, -48.0, 6.0), (218.0, -48.0, 6.0),
+    # Small additive/process tanks near the core (gone at LOD2: sub-pixel).
+    for tx, ty, tr in (() if lod == 2 else ((200.0, -90.0, 6.0), (218.0, -90.0, 6.0),
+                       (200.0, -72.0, 6.0), (218.0, -72.0, 6.0),
                        (-330.0, -60.0, 8.0), (-330.0, -40.0, 8.0),
-                       (-330.0, -20.0, 8.0), (-330.0, 0.0, 8.0)):
-        tank(m, tx, ty, 0.0, tr, 8.0, tank_grey, steel_dark, concrete, lod)
-
-    # Small process-tank cluster beside the core.
-    for tx, ty in ((150.0, -150.0), (168.0, -150.0), (186.0, -150.0),
-                   (150.0, -132.0), (168.0, -132.0)):
-        tank(m, tx, ty, 0.0, 7.0, 8.5, tank_grey, steel_dark, concrete, lod)
+                       (-330.0, -20.0, 8.0), (-330.0, 0.0, 8.0),
+                       (150.0, -150.0, 7.0), (168.0, -150.0, 7.0),
+                       (186.0, -150.0, 7.0), (150.0, -132.0, 7.0),
+                       (168.0, -132.0, 7.0), (-250.0, 250.0, 7.5),
+                       (-250.0, 268.0, 7.5), (430.0, -60.0, 7.0))):
+        tank(m, tx, ty, tz(tx, ty), tr, 8.5, tank_oil, steel_dark, concrete,
+             lod)
 
     # ---- rail loading racks on the west side -----------------------------
     for yy in (-150.0, -100.0, -50.0):
-        m.block(-470.0, yy, 0.0, 240.0, 3.0, 4.2, steel_dark)
-        m.block(-470.0, yy, 4.2, 244.0, 7.0, 0.35, tar)
+        m.beam((-590.0, yy, 4.2 + tz(-590.0, yy)),
+               (350.0, yy, 4.2 + tz(350.0, yy)), 3.0, steel_dark, depth=3.0)
+        m.beam((-592.0, yy, 4.4 + tz(-592.0, yy)),
+               (352.0, yy, 4.4 + tz(352.0, yy)), 7.0, tar, depth=0.35)
         for k in range(13):
-            m.block(-580.0 + k * 17.0, yy, 0.0, 0.6, 0.6, 8.0, steel)
+            px = -580.0 + k * 17.0
+            m.block(px, yy, tz(px, yy), 0.6, 0.6, 8.0, steel)
     # Tank cars standing on the loading tracks (silhouette only).
-    for row, yy in enumerate((-150.0, -100.0, -50.0)):
-        for k in range(4):
-            if lod == 2 and k % 2:
-                continue
-            cx = -560.0 + k * 19.0
-            cylinder(m, cx, yy, 1.0, 1.5, 8.0, tank_grey, (10, 8, 6)[lod])
+    for row, yy in enumerate(() if lod == 2 else (-150.0, -100.0, -50.0)):
+        for k in range(6):
+            cx = -560.0 + k * 16.0
+            cylinder(m, cx, yy, tz(cx, yy) + 1.0, 1.5, 8.0, tank_oil,
+                     (10, 8, 6)[lod])
     # Loading gantry and pump house.
-    gable(m, -380.0, 30.0, 0.0, 16.0, 40.0, 7.0, 2.5, brick, tar, hip=2.5)
+    gable(m, -380.0, 30.0, tz(-380.0, 30.0), 16.0, 40.0, 7.0, 2.5, brick,
+          tar, hip=2.5)
 
 
 if __name__ == "__main__":
