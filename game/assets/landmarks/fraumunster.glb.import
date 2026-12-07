@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://hhvvlh3yq6of"
+path="res://.godot/imported/fraumunster.glb-2f3a62028d0d8c6c792e52f2ba5ba157.scn"
 
 [deps]
 
 source_file="res://assets/landmarks/fraumunster.glb"
+dest_files=["res://.godot/imported/fraumunster.glb-2f3a62028d0d8c6c792e52f2ba5ba157.scn"]
 
 [params]
 

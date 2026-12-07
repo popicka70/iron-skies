@@ -163,11 +163,11 @@ def _build_entry_bridge(mesh: lm.Mesh, mats: dict, lod: int) -> None:
 
 def build(mesh: lm.Mesh, lod: int) -> None:
     mats = {
-        "stone": lm.material("ChillonLimestone", (0.42, 0.40, 0.35), 0.90),
-        "trim": lm.material("ChillonCorbelStone", (0.46, 0.44, 0.38), 0.87),
-        "plinth": lm.material("ChillonMoatStone", (0.30, 0.29, 0.26), 0.93),
-        "wood": lm.material("ChillonTimber", (0.18, 0.13, 0.09), 0.86),
-        "roof": lm.material("ChillonClayRoof", (0.24, 0.125, 0.09), 0.82),
+        "stone": lm.material("ChillonLimestone", (0.30, 0.285, 0.245), 0.90),
+        "trim": lm.material("ChillonCorbelStone", (0.34, 0.32, 0.275), 0.87),
+        "plinth": lm.material("ChillonMoatStone", (0.23, 0.22, 0.195), 0.93),
+        "wood": lm.material("ChillonTimber", (0.16, 0.11, 0.075), 0.86),
+        "roof": lm.material("ChillonClayRoof", (0.175, 0.075, 0.05), 0.82),
         "dark": lm.material("ArrowLoopDark", (0.045, 0.045, 0.05), 0.95),
     }
 

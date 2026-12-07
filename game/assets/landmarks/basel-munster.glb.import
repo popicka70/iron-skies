@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://badem1j45jx07"
+path="res://.godot/imported/basel-munster.glb-f6076a66a77e7cbe96ee92984c9bded8.scn"
 
 [deps]
 
 source_file="res://assets/landmarks/basel-munster.glb"
+dest_files=["res://.godot/imported/basel-munster.glb-f6076a66a77e7cbe96ee92984c9bded8.scn"]
 
 [params]
 

@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://wxxguaj7e0uj"
+path="res://.godot/imported/st-pierre-geneva.glb-f857707efdf0bab49f9a543212372a5a.scn"
 
 [deps]
 
 source_file="res://assets/landmarks/st-pierre-geneva.glb"
+dest_files=["res://.godot/imported/st-pierre-geneva.glb-f857707efdf0bab49f9a543212372a5a.scn"]
 
 [params]
 

@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://g4r2qwr7x2cn"
+path="res://.godot/imported/bundeshaus.glb-1a5f183d5c39d8bedc17c89fa5d07efc.scn"
 
 [deps]
 
 source_file="res://assets/landmarks/bundeshaus.glb"
+dest_files=["res://.godot/imported/bundeshaus.glb-1a5f183d5c39d8bedc17c89fa5d07efc.scn"]
 
 [params]
 

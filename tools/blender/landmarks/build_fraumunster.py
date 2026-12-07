@@ -90,9 +90,9 @@ def _add_clock_disc(mesh: lm.Mesh, cx: float, cy: float, r: float, zc: float,
 
 
 def build(mesh: lm.Mesh, lod: int) -> None:
-    stone = lm.material("FraumunsterSandstone", (0.41, 0.39, 0.34), 0.88)
-    trim = lm.material("FraumunsterTrim", (0.48, 0.45, 0.39), 0.85)
-    plinth = lm.material("FraumunsterPlinth", (0.31, 0.30, 0.26), 0.92)
+    stone = lm.material("FraumunsterSandstone", (0.31, 0.29, 0.245), 0.88)
+    trim = lm.material("FraumunsterTrim", (0.36, 0.335, 0.285), 0.85)
+    plinth = lm.material("FraumunsterPlinth", (0.24, 0.23, 0.20), 0.92)
     tile = lm.material("WeatheredTileRoof", (0.17, 0.11, 0.085), 0.82)
     copper = lm.material("FraumunsterCopper", (0.12, 0.34, 0.26), 0.56, metallic=0.18)
     gold = lm.material("ClockAndFinialGold", (0.54, 0.42, 0.14), 0.36, metallic=0.75)

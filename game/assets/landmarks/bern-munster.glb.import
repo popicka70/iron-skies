@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://dswnn8kwkvmko"
+path="res://.godot/imported/bern-munster.glb-a744f706ff7bbbec6d3f6e8cf5e1559b.scn"
 
 [deps]
 
 source_file="res://assets/landmarks/bern-munster.glb"
+dest_files=["res://.godot/imported/bern-munster.glb-a744f706ff7bbbec6d3f6e8cf5e1559b.scn"]
 
 [params]
 

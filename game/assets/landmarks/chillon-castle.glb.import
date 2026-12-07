@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://dvl8t6ikucbmx"
+path="res://.godot/imported/chillon-castle.glb-ef1922c0584468728ca95a6c0710d196.scn"
 
 [deps]
 
 source_file="res://assets/landmarks/chillon-castle.glb"
+dest_files=["res://.godot/imported/chillon-castle.glb-ef1922c0584468728ca95a6c0710d196.scn"]
 
 [params]
 

@@ -113,12 +113,12 @@ def _build_tower(mesh: lm.Mesh, mats: dict, x0: float, x1: float,
 
 def build(mesh: lm.Mesh, lod: int) -> None:
     mats = {
-        "stone": lm.material("RorschachSandstone", (0.44, 0.40, 0.32), 0.88),
-        "trim": lm.material("SandstoneTrim", (0.50, 0.46, 0.37), 0.85),
-        "plinth": lm.material("ZurichPlinth", (0.32, 0.30, 0.25), 0.92),
-        "tile": lm.material("TerracottaRoof", (0.26, 0.105, 0.075), 0.80),
-        "spire": lm.material("FlecheCopperRed", (0.32, 0.115, 0.08), 0.62, metallic=0.10),
-        "zinc": lm.material("CupolaZincGrey", (0.25, 0.27, 0.28), 0.52, metallic=0.30),
+        "stone": lm.material("RorschachSandstone", (0.32, 0.285, 0.225), 0.88),
+        "trim": lm.material("SandstoneTrim", (0.37, 0.33, 0.265), 0.85),
+        "plinth": lm.material("ZurichPlinth", (0.25, 0.23, 0.19), 0.92),
+        "tile": lm.material("TerracottaRoof", (0.20, 0.08, 0.055), 0.80),
+        "spire": lm.material("FlecheCopperRed", (0.26, 0.095, 0.065), 0.62, metallic=0.10),
+        "zinc": lm.material("CupolaZincGrey", (0.17, 0.19, 0.20), 0.52, metallic=0.30),
         "gold": lm.material("FinialGold", (0.52, 0.40, 0.14), 0.38, metallic=0.75),
         "dark": lm.material("WindowRecess", (0.045, 0.045, 0.05), 0.95),
     }

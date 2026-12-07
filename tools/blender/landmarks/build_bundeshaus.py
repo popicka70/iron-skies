@@ -463,9 +463,9 @@ def _build_flanking_wing(mesh: lm.Mesh, mats: dict, side: int, lod: int) -> None
 
 def build(mesh: lm.Mesh, lod: int) -> None:
     mats = {
-        "stone": lm.material("BernSandstone", (0.40, 0.38, 0.32), 0.88),
-        "rustic": lm.material("BernRusticStone", (0.30, 0.29, 0.25), 0.92),
-        "trim": lm.material("BernStoneTrim", (0.46, 0.44, 0.37), 0.84),
+        "stone": lm.material("BernSandstone", (0.31, 0.30, 0.25), 0.88),
+        "rustic": lm.material("BernRusticStone", (0.24, 0.23, 0.20), 0.92),
+        "trim": lm.material("BernStoneTrim", (0.36, 0.345, 0.29), 0.84),
         "copper": lm.material("BundeshausCopper", (0.14, 0.33, 0.25), 0.58, metallic=0.15),
         "brass": lm.material("DomeRibsGold", (0.48, 0.38, 0.16), 0.42, metallic=0.65),
         "slate": lm.material("BernSlateRoof", (0.12, 0.125, 0.135), 0.78),

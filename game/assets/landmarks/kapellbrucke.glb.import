@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://c6xrjl4j1v56k"
+path="res://.godot/imported/kapellbrucke.glb-f0f8e82564dba52d38eeb6346ded9592.scn"
 
 [deps]
 
 source_file="res://assets/landmarks/kapellbrucke.glb"
+dest_files=["res://.godot/imported/kapellbrucke.glb-f0f8e82564dba52d38eeb6346ded9592.scn"]
 
 [params]
 
