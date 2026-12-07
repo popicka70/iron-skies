@@ -1121,6 +1121,47 @@ public sealed partial class TerrainWorld : Node3D
         material.SetShaderParameter("ortho_enabled", 1.0f);
     }
 
+    /// <summary>
+    /// Returns the finest ortho texture covering the home airfield together with its static
+    /// theatre ENU rect (east, -north, width, height) so <c>airfield.gdshader</c> can match
+    /// the surrounding terrain pixels across the graded 22 m shoulder independently of
+    /// floating-origin rebases.
+    /// </summary>
+    internal (Texture2D? Texture, Vector4 Rect)? GetAirfieldOrtho()
+    {
+        Inset? best = null;
+        foreach (Inset inset in _insets)
+        {
+            TerrainLayer layer = inset.Layer;
+            double half = layer.Map.HalfExtent;
+            if (Math.Abs(Airfield.East - layer.OffsetEast) <= half
+                && Math.Abs(Airfield.North - layer.OffsetNorth) <= half
+                && (best is null || half < best.Layer.Map.HalfExtent))
+            {
+                best = inset;
+            }
+        }
+
+        if (best is not null)
+        {
+            TerrainLayer layer = best.Layer;
+            float half = (float)layer.Map.HalfExtent;
+            return (best.Texture, new Vector4(
+                (float)layer.OffsetEast - half,
+                -(float)layer.OffsetNorth - half,
+                2.0f * half,
+                2.0f * half));
+        }
+
+        if (_orthoTexture is not null)
+        {
+            float half = (float)(GeographicTerrain is null ? _mapHalfMeters : _map.Meta.HalfExtentMeters);
+            return (_orthoTexture, new Vector4(-half, -half, 2.0f * half, 2.0f * half));
+        }
+
+        return null;
+    }
+
     private void ApplyRiverOrigin(ShaderMaterial material)
     {
         material.SetShaderParameter("river_render_origin", new Vector2(

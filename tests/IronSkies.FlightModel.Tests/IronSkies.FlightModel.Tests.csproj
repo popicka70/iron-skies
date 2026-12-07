@@ -31,6 +31,9 @@
     <Content Include="../../game/assets/ai/formations.json"
              Link="ai/formations.json"
              CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../game/assets/airfields/airfields.json"
+             Link="airfields/airfields.json"
+             CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
@@ -55,6 +58,9 @@
     <Compile Include="..\..\game\scripts\World\GlobeContactSurface.cs" Link="GlobeContactSurface.cs" />
     <Compile Include="..\..\game\scripts\World\ForestCanopyManifest.cs" Link="ForestCanopyManifest.cs" />
     <Compile Include="..\..\game\scripts\World\GeodeticDetailGrid.cs" Link="GeodeticDetailGrid.cs" />
+    <Compile Include="..\..\game\scripts\World\AirfieldSurfaceProfile.cs" Link="AirfieldSurfaceProfile.cs" />
+    <Compile Include="..\..\game\scripts\World\SkyAtmosphereModel.cs" Link="SkyAtmosphereModel.cs" />
+    <Compile Include="..\..\game\scripts\World\WheelContactShadowModel.cs" Link="WheelContactShadowModel.cs" />
   </ItemGroup>
 
   <ItemGroup>

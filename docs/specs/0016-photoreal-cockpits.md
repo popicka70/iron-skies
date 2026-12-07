@@ -904,3 +904,9 @@ come from the sun, and the dials do not emit light.
   (`hero_glazing_clear=71.9 mm`, 0 geometry defects); hid take-off prompt under `--no-hud`
   across all aircraft (`HudMessagePolicy.cs` + 4 tests); captured dawn cockpit frame in
   `docs/media/showcase/05-cockpit-dawn.jpg`.
+- 2026-12-07 — `17047d97`, `e31b07b2`, `7f7fcd80` — showcase environment pass: wired live
+  scene low-sun sky/horizon/sun uniforms (`SkyAtmosphereApplier`) into
+  `spitfire_canopy_glass.gdshader` (interior and exterior) so curved Perspex reflections
+  pick up dawn/golden-hour warmth while staying bit-identical at midday; upgraded 1944
+  airfields/aprons and per-wheel ground contact AO; regenerated all six showcase frames in
+  `docs/media/showcase/` (+0.072 ms cockpit dawn, −0.173 ms ground mean at 1280×720).

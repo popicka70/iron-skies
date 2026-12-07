@@ -10,10 +10,10 @@ alongside other GPU tasks).
 | # | Frame | Description |
 | --- | --- | --- |
 | 1 | [`01-normandy-coast-low-pass.jpg`](01-normandy-coast-low-pass.jpg) | Low pass (110 m) along the Normandy coast, coastal village, beach, and English Channel |
-| 2 | [`02-golden-hour-banking-climb.jpg`](02-golden-hour-banking-climb.jpg) | Banking turn at golden hour (`--sun-elevation 7.5`) with low-sun wing glint and faint blue-violet Merlin 66 exhaust flames |
+| 2 | [`02-golden-hour-banking-climb.jpg`](02-golden-hour-banking-climb.jpg) | Banking turn at golden hour (`--sun-elevation 7.5`) with warm twilight/golden-hour sky, golden wing glint, and faint blue-violet Merlin 66 exhaust flames |
 | 3 | [`03-formation-pair.jpg`](03-formation-pair.jpg) | Two Spitfire LF Mk IX fighters (`--wingmen 1`) patrolling east along the sunlit Normandy coast |
-| 4 | [`04-airfield-ground.jpg`](04-airfield-ground.jpg) | Three-point ground stance on the Normandy airfield (clean `--no-hud`, seated pilot, detailed undercarriage & wheel wells, motion-blur prop) |
-| 5 | [`05-cockpit-dawn.jpg`](05-cockpit-dawn.jpg) | Hero Spitfire LF Mk IX cockpit at dawn (`--sun-elevation 4.5`) overlooking the sweeping Normandy bay, Mk II reflector sight, and curved Perspex reflections |
+| 4 | [`04-airfield-ground.jpg`](04-airfield-ground.jpg) | Three-point ground stance on the 1944 Normandy ALG (Sommerfeld/PSP steel matting, blended shoulders, real-time & tyre contact shadows, clean `--no-hud`, seated pilot, motion-blur prop) |
+| 5 | [`05-cockpit-dawn.jpg`](05-cockpit-dawn.jpg) | Hero Spitfire LF Mk IX cockpit at dawn (`--sun-elevation 4.5`) overlooking the warm dawn-lit Normandy bay, Mk II reflector sight, and warm-tinted curved Perspex reflections |
 | 6 | [`06-three-quarter-closeup.jpg`](06-three-quarter-closeup.jpg) | Tight 8 m in-game three-quarter close-up showing the seated 1944 RAF pilot, weathered MK392 JE-J paint & rivets, canopy reflections, and Rotol prop blur |
 
 ## Regeneration commands

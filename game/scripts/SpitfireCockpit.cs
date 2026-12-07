@@ -145,6 +145,7 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         material.SetShaderParameter("grime_strength", grimeStrength);
         material.SetShaderParameter("reflector", reflector);
         material.SetShaderParameter("exterior_mode", false);
+        World.SkyAtmosphereApplier.ApplyToCanopyMaterial(material);
         if (localRefl is not null && localReflStrength > 0.0f)
         {
             material.SetShaderParameter("local_refl_tex", localRefl);
