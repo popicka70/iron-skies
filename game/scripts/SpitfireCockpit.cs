@@ -88,11 +88,48 @@ internal sealed class SpitfireCockpit : IHeroCockpit
             SetSpitfireShowcaseGlass(gauges, baseOpacity: 0.012f, fresnelGain: 0.24f, envRefl: 0.34f, roughness: 0.025f, edgeStrength: 0.0f, grimeStrength: 0.005f, reflector: false, priority: 1, localRefl: localRefl, localReflStrength: 0.40f);
         }
         SetSpitfireShowcaseFinishes(structure);
-        AddSkyBounce(root, hood, armour, reflector);
+        AddSpitfireSkyBounce(root, hood, armour, reflector);
         root.Name = "CockpitInteriorHero";
         parent.AddChild(root);
         GD.Print("[cockpit] Spitfire LF IX 3D panel active");
         return new SpitfireCockpit(root, moving, horizon);
+    }
+
+    /// <summary>Spitfire-only canopy-opening diffuse sky bounce coupled to scene solar
+    /// elevation so both midday and dawn read with true interior depth without emissive cheats
+    /// or black crush. Leaves shared <see cref="AddSkyBounce"/> untouched for all other types.</summary>
+    private static void AddSpitfireSkyBounce(Node3D root, MeshInstance3D hood, MeshInstance3D armour, MeshInstance3D reflector)
+    {
+        foreach (Node node in root.FindChildren("*", "MeshInstance3D", true, false))
+        {
+            if (node is MeshInstance3D mesh && mesh != hood && mesh != armour && mesh != reflector)
+            {
+                mesh.Layers |= CockpitBounceLayer;
+            }
+        }
+
+        World.SkyAtmosphereState atm = World.SkyAtmosphereModel.Current;
+        float lowSun = atm.LowSunFactor;
+        // Blend cool midday sky bounce with soft twilight rose-lavender canopy dome sky at dawn.
+        Color middayTint = new("#dce7fc");
+        Color dawnTint = new(
+            Mathf.Lerp(atm.SkyAntiSolarHorizonColor.R, atm.SkyHorizonColor.R, 0.52f) * 1.15f,
+            Mathf.Lerp(atm.SkyAntiSolarHorizonColor.G, atm.SkyHorizonColor.G, 0.48f) * 1.12f,
+            Mathf.Lerp(atm.SkyAntiSolarHorizonColor.B, atm.SkyHorizonColor.B, 0.35f) * 1.18f);
+        Color skyTint = middayTint.Lerp(dawnTint, lowSun);
+
+        // Positioned inside the forward glazed canopy dome so indirect sky light grazes the
+        // vertical instrument panel, bevels, and sidewalls naturally (no emissive cheat).
+        root.AddChild(new OmniLight3D
+        {
+            Position = new Vector3(0.0f, 0.78f, -0.18f),
+            LightColor = skyTint,
+            LightEnergy = Mathf.Lerp(0.28f, 0.44f, lowSun),
+            LightSpecular = 0.28f,
+            LightCullMask = CockpitBounceLayer,
+            OmniRange = 1.65f,
+            OmniAttenuation = 1.15f,
+        });
     }
 
     internal static void AddSkyBounce(Node3D root, MeshInstance3D hood, MeshInstance3D armour, MeshInstance3D reflector)

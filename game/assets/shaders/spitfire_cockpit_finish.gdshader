@@ -49,9 +49,11 @@ void vertex() {
 }
 
 void fragment() {
-	float ao = clamp(UV2.x, 0.22, 1.0);
-	float grime = 1.0 - smoothstep(0.40, 0.90, ao);
+	// Balanced contact AO: recesses read cleanly without crushing dark enamel panels at dawn.
+	float ao = mix(0.42, 1.0, smoothstep(0.24, 0.98, UV2.x));
+	float grime = 1.0 - smoothstep(0.42, 0.90, UV2.x);
 	AO = ao;
+	AO_LIGHT_AFFECT = 0.24;
 
 	// Godot cockpit local frame: X = starboard (+right), Y = up, Z = aft (-Z forward).
 	// Spatially authentic operational wear zones:
@@ -110,11 +112,11 @@ void fragment() {
 	vec3 dust_col = vec3(0.22, 0.19, 0.14);    // dried grass/mud airfield boot dust
 	vec3 grease_col = vec3(0.05, 0.045, 0.038); // dark hydraulic oil & grease in console crevices
 
-	vec3 base_col = paint * (1.0 + tonal * 0.75 + brush_g * 0.26 - 0.34 * grime + (wrinkle * pebble * 0.40 + cloth * 0.16) * cov);
+	vec3 base_col = paint * (1.0 + tonal * 0.72 + brush_g * 0.24 - 0.18 * grime + (wrinkle * pebble * 0.36 + cloth * 0.16) * cov);
 	vec3 grime_tint = mix(grease_col, dust_col, footwell_zone * 0.70);
-	base_col = mix(base_col, grime_tint, dirt_mask * 0.60);
+	base_col = mix(base_col, grime_tint, dirt_mask * 0.34);
 
-	ALBEDO = mix(base_col, wear, edge_rub * 0.68);
+	ALBEDO = mix(base_col, wear, edge_rub * 0.70);
 
 	// Rich roughness breakup: matte dusty grime vs satin paint vs polished boot/hand-rubbed metal!
 	float rough_var = roughness
@@ -129,7 +131,7 @@ void fragment() {
 	// Bare metal stays metallic on scuffed high points, drops metallic where covered by mud/dust!
 	float met_base = metalness * (1.0 - dirt_mask * 0.72);
 	METALLIC = clamp(mix(met_base, max(metalness, 0.82), edge_rub * 0.80), 0.0, 0.92);
-	SPECULAR = 0.50;
+	SPECULAR = 0.56;
 
 	// Subtle view-space micro-bump from pebble enamel, cloth weave & brushed machining
 	float relief = (0.00018 * wrinkle * pebble + 0.00014 * cloth + 0.00009 * brush_g) * cov;

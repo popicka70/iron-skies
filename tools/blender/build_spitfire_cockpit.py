@@ -724,112 +724,170 @@ def build(atlas: str, output: Path, exterior: Path):
         for i in range(15):
             yy = -.07 + i * .036
             rivet("Footboard fastener", (s * .249, yy, -.066), (0, 0, 1), .0032, silver)
-        rod("Rudder linkage", (s * .178, .25, -.052), (s * .178, .55, -.024), .013, steel, 24)
-        smooth_block("Pedal tread", (s * .178, .565, -.010), (.145, .026, .057), silver, .007, segments=5)
-        # Smooth rounded Spitfire heel stirrup loop (interpolated corners, high-res smooth tube!)
+        rod("Rudder linkage", (s * .178, .25, -.052), (s * .178, .55, -.024), .013, steel, 20)
+        # Authentic brushed light-alloy ribbed Spitfire rudder footplates (FOF starboard photo)
+        smooth_block("Pedal tread", (s * .178, .565, -.010), (.145, .024, .058), alloy, .006, segments=4)
+        for i in range(5):
+            block("Pedal grip ridge", (s * .178, .551, -.030 + i * .010), (.132, .005, .0045), alloy, .001)
         stirrup_pts = [
             (s * .238, .546, -.030), (s * .236, .544, .016), (s * .232, .542, .052),
             (s * .224, .540, .066), (s * .206, .538, .074), (s * .178, .538, .075),
             (s * .150, .538, .074), (s * .132, .540, .066), (s * .124, .542, .052),
             (s * .121, .544, .016), (s * .119, .546, -.030),
         ]
-        smooth_pipe("Pedal stirrup", stirrup_pts, .009, steel, resolution=5)
-        for i in range(7):
-            block("Pedal knurl", (s * .178 - .057 + i * .019, .548, -.009), (.005, .006, .040), rubber, .001)
+        smooth_pipe("Pedal stirrup", stirrup_pts, .0085, alloy, resolution=4)
         for i in range(5):
-            disk("Pedal fastener", s * .178 + (i - 2) * .025, .549, -.025, .003, .006, steel)
-        block("Rudder crossbar bracket", (s * .178, .568, -.031), (.068, .046, .038), steel, .003)
+            disk("Pedal fastener", s * .178 + (i - 2) * .025, .549, -.026, .0028, .005, steel, 10)
+        block("Rudder crossbar bracket", (s * .178, .568, -.031), (.068, .046, .038), alloy, .003)
         placard_floor("FootRest", s * .173, .315, -.066, .090, .034)
     block("Rudder crossbar mount", (0, .580, -.074), (.160, .048, .092), rail, .005)
-    rod("Rudder pedal crossbar", (-.254, .580, -.034), (.254, .580, -.034), .018, steel, 36)
+    rod("Rudder pedal crossbar", (-.254, .580, -.034), (.254, .580, -.034), .018, steel, 28)
 
     # -----------------------------------------------------------------------
-    # Port throttle/propeller quadrant, trim wheels, door & crowbar
-    # Positioned relative to wall_x() so every mount seats flush on the skin
+    # Port throttle/propeller quadrant, deeply scalloped Bakelite trim wheels,
+    # lightening-hole structural rail, map case, & port access door + crowbar
     # -----------------------------------------------------------------------
     qw = wall_x(.289, .288)
-    for idx, dx in enumerate((.028, .052, .076)):
+    for idx, dx in enumerate((.026, .050, .072)):
         qx = -(qw - dx)
         qy, qz = .289, .288
-        outline = [(qy + .096 * math.cos(a), qz + .084 * math.sin(a))
-                   for a in (math.pi * i / 48 for i in range(49))] + [(qy - .096, qz - .028), (qy + .096, qz - .028)]
+        outline = [(qy + .094 * math.cos(a), qz + .082 * math.sin(a))
+                   for a in (math.pi * i / 36 for i in range(37))] + [(qy - .094, qz - .026), (qy + .094, qz - .026)]
         obj = mesh("Throttle quadrant cheek", [(qx, yy, zz) for yy, zz in outline],
-                   [tuple(range(len(outline)))], rail)
+                   [tuple(range(len(outline)))], black if idx == 1 else rail)
         mod = obj.modifiers.new("Plate thickness", "SOLIDIFY")
-        mod.thickness = .0045
-        y_tip = .336 - idx * .037
-        z_tip = .411 - idx * .014
-        rod("Engine control lever", (qx, qy, qz), (qx, y_tip, z_tip - .011), .006, steel, 24)
-        rod("Engine control collar", (qx, y_tip, z_tip - .014), (qx, y_tip, z_tip - .008), .008, silver, 20)
-        # Smooth sculpted Bakelite/enamel knobs seated solidly over the locknut collar!
-        grip_mat = black if idx == 0 else (red if idx == 2 else silver)
+        mod.thickness = .0042
+        y_tip = .336 - idx * .036
+        z_tip = .406 - idx * .014
+        rod("Engine control lever", (qx, qy, qz), (qx, y_tip, z_tip - .010), .0055, steel, 18)
+        rod("Engine control collar", (qx, y_tip, z_tip - .013), (qx, y_tip, z_tip - .007), .0075, alloy, 16)
+        # Authentic RAF contoured grips (no oversized candy jelly-beans!)
         if idx == 0:
-            build_smooth_knob("Engine control grip", qx + .004, y_tip, z_tip, .016, .024, .013, grip_mat)
-        elif idx == 2:
-            build_smooth_knob("Engine control grip", qx, y_tip, z_tip, .012, .022, .0125, grip_mat)
+            # Horizontal oval black Bakelite throttle grip
+            build_smooth_knob("Engine control grip", qx + .008, y_tip, z_tip, .019, .016, .011, black)
+        elif idx == 1:
+            # Compact turned dark-Bakelite / alloy propeller speed knob
+            build_smooth_knob("Engine control grip", qx + .002, y_tip, z_tip, .011, .014, .011, black)
         else:
-            build_smooth_knob("Engine control grip", qx, y_tip, z_tip, .0115, .021, .012, grip_mat)
-    # Authentic stencils on port throttle quadrant inner cheek & above trim wheels
-    placard_side("ThrottleStencil", -(qw - .080), .292, .332, .092, .026, normal_x=1.0)
-    placard_side("PropPitch", -(qw - .080), .292, .300, .092, .024, normal_x=1.0)
-    # Mounting bracket tying quadrant cheeks solidly to port sidewall
-    block("Throttle quadrant mount", (-(qw - .015), .289, .275), (.034, .185, .042), rail, .004)
-    rod("Quadrant friction spindle", (-(qw - .016), .286, .275), (-(qw - .102), .286, .275), .008, steel, 28)
-    smooth_shade(bevel(rod("Knurled quadrant friction knob", (-(qw - .089), .286, .275), (-(qw - .111), .286, .275),
-                           .021, black, 48), .0025, 3))
-    for i in range(32):
-        a = i * math.tau / 32
-        yy, zz = .286 + .019 * math.cos(a), .275 + .019 * math.sin(a)
-        rod("Friction knob knurl", (-(qw - .090), yy, zz), (-(qw - .110), yy, zz), .0024, black, 10)
+            # Slender dark reddish-brown Bakelite mixture/cut-out knob
+            build_smooth_knob("Engine control grip", qx, y_tip, z_tip, .0095, .015, .0095, bakelite_brown)
+    placard_side("ThrottleStencil", -(qw - .076), .292, .332, .090, .025, normal_x=1.0)
+    placard_side("PropPitch", -(qw - .076), .292, .300, .090, .023, normal_x=1.0)
+    block("Throttle quadrant mount", (-(qw - .014), .289, .275), (.032, .185, .042), rail, .004)
+    rod("Quadrant friction spindle", (-(qw - .016), .286, .275), (-(qw - .096), .286, .275), .0075, steel, 20)
+    smooth_shade(bevel(rod("Knurled quadrant friction knob", (-(qw - .084), .286, .275), (-(qw - .104), .286, .275),
+                           .019, black, 32), .0022, 2))
+    for i in range(18):
+        a = i * math.tau / 18
+        yy, zz = .286 + .018 * math.cos(a), .275 + .018 * math.sin(a)
+        rod("Friction knob knurl", (-(qw - .085), yy, zz), (-(qw - .103), yy, zz), .0022, black, 6)
 
-    for ty, tz, r in ((.083, .251, .064), (-.071, .212, .037)):
+    # Iconic deeply scalloped solid Bakelite Elevator Trim Wheel (#30) & Rudder Bias Knob (#27, FOF port photo)
+    for ty, tz, r, thick, n_flutes in ((.083, .251, .064, .022, 16), (-.071, .212, .033, .018, 10)):
         tw = wall_x(ty, tz)
-        tx = -(tw - .044)
-        smooth_pipe("Trim wheel", [(tx, ty + a, tz + b) for a, _, b in circular(r, 0)] + [(tx, ty + r, tz)], .008, black, resolution=5)
-        rod("Trim axle", (-(tw - .002), ty, tz), (tx + .014, ty, tz), .016, rail, 24)
-        for i in range(4):
-            a = math.tau * i / 4
-            rod("Trim wheel spoke", (tx, ty, tz), (tx, ty + r * math.cos(a), tz + r * math.sin(a)), .0047, steel, 14)
-        for i in range(24):
-            a = math.tau * i / 24
-            rod("Trim wheel serration", (tx - .007, ty + r * math.cos(a), tz + r * math.sin(a)),
-                (tx + .008, ty + r * math.cos(a), tz + r * math.sin(a)), .003, black, 8)
+        tx = -(tw - .040)
+        rod("Trim axle", (-(tw - .002), ty, tz), (tx + .014, ty, tz), .015, rail, 18)
+        # Solid deeply scalloped Bakelite wheel disc (authentic FOF port sidewall silhouette)
+        n_ring = n_flutes * 4
+        disc_rings = []
+        for dx_w, r_scale in ((-thick * 0.5, 0.94), (-thick * 0.35, 1.0), (thick * 0.35, 1.0), (thick * 0.5, 0.94)):
+            ring_t = []
+            for j in range(n_ring):
+                a = math.tau * j / n_ring
+                scallop = 1.0 + 0.085 * math.cos(a * n_flutes)
+                rr = r * r_scale * scallop
+                ring_t.append((tx + dx_w, ty + rr * math.cos(a), tz + rr * math.sin(a)))
+            disc_rings.append(ring_t)
+        d_verts = [p for rg in disc_rings for p in rg]
+        d_faces = [
+            (i * n_ring + j, i * n_ring + (j + 1) % n_ring,
+             (i + 1) * n_ring + (j + 1) % n_ring, (i + 1) * n_ring + j)
+            for i in range(len(disc_rings) - 1) for j in range(n_ring)
+        ]
+        d_faces.append(tuple(range(n_ring - 1, -1, -1)))
+        d_faces.append(tuple((len(disc_rings) - 1) * n_ring + j for j in range(n_ring)))
+        mesh("Trim wheel", d_verts, d_faces, black, smooth=True)
+        rod("Trim hub nut", (tx + thick * 0.45, ty, tz), (tx + thick * 0.65, ty, tz), .008, alloy, 6)
     placard_side("ElevTrim", -(wall_x(.083, .342) - .007), .083, .342, .094, .026, normal_x=1.0)
     placard_side("RudderTrim", -(wall_x(-.071, .272) - .007), -.071, .272, .078, .024, normal_x=1.0)
 
+    # Port sidewall structural lightening-hole stiffener bar, test switch bank, & green map case (AP 1565J #41-#44)
+    pw_bar = wall_x(-.02, .148)
+    block("Port lightening frame bar", (-(pw_bar - .012), -.02, .148), (.014, .42, .042), paint, .003)
+    for hy in (-.18, -.12, -.06, .00, .06, .12):
+        rod("Lightening hole ring", (-(pw_bar - .018), hy, .148), (-(pw_bar - .021), hy, .148), .012, rubber, 12)
+    # Green sheet-metal Map Case (#44, AP 1565J Fig. 2 & FOF port photo)
+    mpw = wall_x(-.230, .200)
+    block("Port map case", (-(mpw - .028), -.230, .200), (.050, .145, .132), paint, .007)
+    block("Port map case lid", (-(mpw - .030), -.230, .268), (.054, .148, .012), rail, .003)
+    # Electrical test switch box (Radiator / Supercharger / Oil Dilution) below trim wheel
+    swp = wall_x(-.01, .092)
+    block("Port test switch box", (-(swp - .022), -.01, .092), (.038, .120, .048), black, .004)
+    for sy in (-.042, -.010, .022):
+        block("Test switch cover", (-(swp - .042), sy, .092), (.008, .024, .030), black, .002)
+        rod("Test switch pin", (-(swp - .046), sy, .092), (-(swp - .051), sy, .092), .004, alloy, 8)
+
+    # Port cockpit access door with curved inner stiffener ribs, two-position catch, & wartime crowbar (#26/#29)
     dw = wall_x(-.171, .416)
     block("Door latch housing", (-(dw - .014), -.171, .416), (.028, .172, .037), paint)
-    rod("Door release handle", (-(dw - .032), -.231, .420), (-(dw - .034), -.089, .432), .010, steel)
+    rod("Door release handle", (-(dw - .032), -.231, .420), (-(dw - .034), -.089, .432), .009, alloy, 14)
     dpw = wall_x(-.176, .352)
     block("Port access door pressing", (-(dpw - .010), -.176, .352), (.016, .348, .179), paint, .008)
+    for dz_rib in (.308, .358):
+        block("Port door stiffener rib", (-(dpw - .020), -.176, dz_rib), (.010, .326, .014), rail, .003)
     cbw = wall_x(-.180, .390)
-    pipe("Crowbar", [(-(cbw - .022), -.341, .361), (-(cbw - .022), -.323, .382),
-                     (-(cbw - .022), -.279, .390), (-(cbw - .022), -.074, .391),
-                     (-(cbw - .026), -.041, .407)], .007, black, 2)
+    pipe("Crowbar", [(-(cbw - .024), -.341, .361), (-(cbw - .024), -.323, .382),
+                     (-(cbw - .024), -.279, .390), (-(cbw - .024), -.074, .391),
+                     (-(cbw - .028), -.041, .407)], .007, steel, 2)
     for yy in (-.284, -.085):
         block("Crowbar retaining clip", (-(cbw - .018), yy, .390), (.025, .021, .022), rail, .004)
 
     # -----------------------------------------------------------------------
-    # Starboard gear gate, map case, oxygen regulator, TR radio, hand pump,
-    # and canopy lock / red emergency jettison ball
+    # Starboard circular "CHASSIS UP/DOWN" selector drum (#52), emergency
+    # lowering lever, copper/brass hydraulic lines, corrugated oxygen hose,
+    # TR.1143 radio controller, hand pump, & red canopy jettison ball
     # -----------------------------------------------------------------------
-    gw = wall_x(.387, .255)
-    smooth_block("Gear control gate", (gw - .030, .387, .255), (.065, .184, .128), black, .015, segments=6)
-    block("Gear gate inset", (gw - .064, .387, .255), (.007, .130, .077), rail)
-    placard_side("GearGate", gw - .070, .387, .255, .098, .036, normal_x=-1.0)
-    rod("Gear lever", (gw - .064, .401, .262), (gw - .094, .438, .311), .007, silver, 24)
-    rod("Gear lever collar", (gw - .092, .435, .308), (gw - .097, .441, .316), .0095, steel, 20)
-    build_smooth_knob("Gear lever knob", gw - .102, .447, .323, .016, .016, .016, black)
+    gw = wall_x(.360, .248)
+    # Bright machined light-alloy structural mounting bracket tying drum to starboard sidewall (FOF photo)
+    block("Gear drum alloy bracket", (gw - .032, .358, .198), (.062, .072, .054), alloy, .004)
+    # Iconic circular satin-black cylindrical rotary selector drum (axis along X!)
+    smooth_shade(bevel(rod("Gear control gate", (gw - .016, .360, .258), (gw - .082, .360, .258),
+                           .056, black, 36), .004, 2))
+    # Central machined alloy hub & locknut on inboard face of drum
+    rod("Gear drum axle boss", (gw - .080, .360, .258), (gw - .094, .360, .258), .016, alloy, 20)
+    rod("Gear drum nut", (gw - .094, .360, .258), (gw - .101, .360, .258), .009, steel, 6)
+    placard_side("GearGate", gw - .085, .360, .288, .084, .024, normal_x=-1.0)
+    # Hydraulic selector arm & turned reddish-brown Bakelite teardrop handle (FOF starboard photo)
+    rod("Gear lever", (gw - .044, .366, .268), (gw - .078, .426, .322), .0065, steel, 18)
+    rod("Gear lever collar", (gw - .076, .422, .319), (gw - .081, .430, .327), .009, alloy, 14)
+    build_smooth_knob("Gear lever knob", gw - .086, .438, .334, .013, .018, .013, bakelite_brown)
+    # Emergency CO2 undercarriage lowering lever (#56) directly below the drum
+    block("Emergency gear box", (gw - .022, .300, .135), (.038, .062, .048), black, .004)
+    rod("Emergency gear lever", (gw - .040, .300, .140), (gw - .068, .316, .178), .005, steel, 12)
+    build_smooth_knob("Emergency gear knob", gw - .072, .320, .184, .010, .012, .010, bakelite_brown)
+    # Twin curved copper/brass hydraulic lines sweeping cleanly from selector drum into footwell (FOF photo)
+    for dy_p in (-.026, .016):
+        smooth_pipe("Gear hydraulic copper line", [
+            (gw - .042, .352 + dy_p, .206), (gw - .046, .392 + dy_p, .165),
+            (gw - .036, .448 + dy_p, .148), (gw - .024, .512 + dy_p, .162),
+            (gw - .014, .568, .192),
+        ], .0045, brass, resolution=3)
 
     mw = wall_x(-.248, .200)
     block("Map pocket back", (mw - .016, -.248, .200), (.025, .236, .145), paint, .011)
     block("Map pocket rim", (mw - .030, -.248, .271), (.034, .245, .023), rail, .006)
 
     ow = wall_x(.052, .245)
-    smooth_block("Oxygen regulator case", (ow - .032, .052, .245), (.060, .112, .119), rail, .010, segments=5)
+    smooth_block("Oxygen regulator case", (ow - .032, .052, .245), (.060, .112, .119), rail, .010, segments=4)
     placard_side("OxygenValve", ow - .065, .052, .245, .082, .032, normal_x=-1.0)
+    # Iconic corrugated rubber oxygen breathing hose curving cleanly along starboard wall (Kbely photo)
+    oxy_pts = [
+        (ow - .052, .052, .195), (ow - .062, .022, .148), (ow - .058, -.035, .136),
+        (ow - .052, -.110, .165), (ow - .046, -.165, .238), (ow - .036, -.190, .305),
+    ]
+    smooth_pipe("Oxygen corrugated hose", oxy_pts, .011, bakelite_brown, resolution=3)
     smooth_pipe("Oxygen line", [(ow - .055, .08, .28), (ow - .065, .128, .26),
-                                (ow - .058, .14, .12), (ow - .042, .04, .05)], .006, brass, resolution=4)
+                                (ow - .058, .14, .12), (ow - .042, .04, .05)], .0055, brass, resolution=3)
 
     rw = wall_x(-.115, .353)
     smooth_block("TR radio control box", (rw - .040, -.115, .353), (.082, .126, .112), black, .012, segments=5)
@@ -905,20 +963,32 @@ def build(atlas: str, output: Path, exterior: Path):
                     rivet("Harness stitch", p, (0, 1, 0), .00115, webbing)
         block("Sutton buckle", (w + s * .014, -.470, .202), (.046, .012, .027), steel)
 
-    rod("Control column", (0, .266, -.054), (0, .217, .254), .024, steel, 36)
-    # Sculpted pleated rubber bellows gaiter (replaces faceted beveled box!)
+    rod("Control column", (0, .266, -.054), (0, .217, .254), .022, alloy, 28)
+    # Sculpted pleated rubber bellows gaiter
     build_pleated_boot("Column boot", 0.0, .266, -.080, .018, .068, .029, rubber)
     smooth_block("Column boot mounting flange", (0, .266, -.092), (.164, .150, .031), rail, .005, segments=4)
+    # Twin flexible braided pneumatic hoses + alloy ferrules running down the control column (Kbely photo)
+    for sx in (-.018, .018):
+        smooth_pipe("Column pneumatic hose", [
+            (sx, .202, .258), (sx * 1.15, .196, .205),
+            (sx * 1.25, .218, .120), (sx * 1.10, .246, .030), (sx * 0.90, .260, -.018),
+        ], .0055, rubber, resolution=3)
+        rod("Column hose ferrule", (sx, .202, .246), (sx, .202, .262), .0075, alloy, 12)
     grip_y, grip_z = .204, .319
     # High-res smooth sculpted Spitfire spade grip torus (64x20, subtle cord-wrapped grip swells)
     build_spade_ring("Spade grip casting", grip_y, grip_z, .069, .0125, black)
-    rod("Spade grip web", (0, grip_y, .253), (0, grip_y, .349), .011, rail, 24)
-    smooth_disk("Spade grip centre", 0, grip_y - .013, .346, .023, .017, black, n=44, edge=.003)
-    smooth_disk("Grip button guard", 0, grip_y - .025, .346, .014, .012, steel, n=36, edge=.0018)
-    build_smooth_knob("Grip button", 0, grip_y - .034, .346, .0095, .007, .0095, red)
-    rod("Brake hand lever", (-.047, grip_y - .022, .295), (.031, grip_y - .031, .316), .006, silver, 24)
+    rod("Spade grip web", (0, grip_y, .253), (0, grip_y, .349), .011, alloy, 20)
+    # Iconic large brushed light-alloy SAFE/FIRE gun-firing button housing at 11 o'clock (FOF photo!)
+    smooth_block("Gun firing housing", (-.026, grip_y - .010, grip_z + .064), (.028, .034, .054),
+                 alloy, .0045, segments=4, rotation=(0, math.radians(-16), 0))
+    smooth_block("Gun firing slide", (-.026, grip_y - .025, grip_z + .064), (.016, .010, .022),
+                 steel, .0015, segments=2, rotation=(0, math.radians(-16), 0))
+    smooth_disk("Spade grip centre", 0, grip_y - .013, .340, .020, .016, black, n=32, edge=.0025)
+    smooth_disk("Grip button guard", 0, grip_y - .023, .340, .012, .010, alloy, n=24, edge=.0015)
+    build_smooth_knob("Grip button", 0, grip_y - .030, .340, .008, .006, .008, black)
+    rod("Brake hand lever", (-.047, grip_y - .022, .295), (.031, grip_y - .031, .316), .0058, alloy, 20)
     rod("Brake lever pivot arm", (0, grip_y - .010, .300),
-        (-.047, grip_y - .022, .295), .0045, steel, 16)
+        (-.047, grip_y - .022, .295), .0045, steel, 14)
 
     # -----------------------------------------------------------------------
     # Authentic RAF Mk II* Reflector Gunsight (Stores Ref 8B/2361, May 1944)
