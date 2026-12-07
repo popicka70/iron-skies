@@ -28,3 +28,15 @@ keep_m = 26.0 # Steep domed standing-seam roof, lantern cupola, and slender spir
 replace_generic = false
 model = "vyborg-round-tower"
 model_heading_deg = 41.1704 # +X NE along the oriented envelope (41.1704 deg), -Y SE toward Market Square.
+
+[[landmark]]
+id = "vyborg-clock-tower"
+name = "Vyborg Clock Tower (Kellotorni)"
+kind = "tower"
+source = "osm"
+osm = "relation/2729305"
+height_m = 20.4 # Square granite base + chamfered octagonal limewashed shaft up to the gallery cornice (~20.4 m).
+keep_m = 34.8 # Octagonal clock drum, open neoclassical columned belfry, oxidized copper bell-dome, orb, and finial (~34.8 m apex).
+replace_generic = false
+model = "vyborg-clock-tower"
+model_heading_deg = 330.1715 # +X NNW along the oriented envelope (330.1715 deg), +Y WSW.
