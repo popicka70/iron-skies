@@ -50,3 +50,40 @@ west_towers_m = 71.0 # Fractured main west spire ("der hohle Zahn", broken from 
 west_spire = false
 model = "kaiser-wilhelm-gedaechtniskirche"
 model_heading_deg = 86 # +X east along the gutted nave/choir axis (anchor edge bears 85.66 deg; -X west entrance front).
+
+[[landmark]]
+id = "flakturm-zoo-g"
+name = "Flakturm Zoo (G-Tower)"
+kind = "castle"
+source = "manual"
+# Demolished 1947-48 by British Royal Engineers (absent from modern OSM).
+# Historical location on the northern edge of Zoo Berlin (present-day Hippo House
+# site, south of the Landwehrkanal): Friedrich Tamms Gen-1 combat tower, 70.5 x
+# 70.5 m square footprint, 39 m reinforced-concrete roof deck + twin 12.8 cm FlaK
+# 40 Zwilling mounts on the four corner bastions.
+lat = 52.509550
+lon = 13.336700
+heading_deg = 355.0
+length_m = 70.5
+width_m = 70.5
+height_m = 39.1 # Top of concrete heavy gun bastions (flak barrels reach ~45.5 m).
+model = "flakturm-zoo-g"
+model_heading_deg = 355.0
+
+[[landmark]]
+id = "flakturm-zoo-l"
+name = "Flakturm Zoo (L-Tower)"
+kind = "castle"
+source = "manual"
+# Demolished 1947-48 (absent from modern OSM). Historical location in Tiergarten
+# ~195 m north of the G-Tower across the Landwehrkanal: Friedrich Tamms Gen-1
+# fire-control / radar tower (Leitturm), 50 x 23 m footprint, 39 m concrete deck
+# crowned by a FuMG 65 Wuerzburg-Riese 7.4 m parabolic radar dish (~47.5 m apex).
+lat = 52.511300
+lon = 13.336400
+heading_deg = 85.0
+length_m = 50.0
+width_m = 23.0
+height_m = 39.8 # Top of central command blockhouse (radar dish apex ~47.5 m).
+model = "flakturm-zoo-l"
+model_heading_deg = 85.0
