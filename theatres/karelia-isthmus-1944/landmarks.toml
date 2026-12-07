@@ -1,0 +1,18 @@
+# R29 companion (spec 0010, karelia-isthmus-1944). Geometry anchors are from
+# the pinned north-western federal district extract
+# (northwestern-fed-district-261204.osm.pbf). Region is globe-only (--globe);
+# game height source is europe-geodetic-1944 (GLO-90). Period state is
+# mid-June 1944 (just before Vyborg fell on 20 June 1944). Plain architectural
+# exteriors only (no flags, banners, or regime insignia).
+
+[[landmark]]
+id = "vyborg-castle"
+name = "Vyborg (Viipuri) Castle & St. Olaf's Tower"
+kind = "castle"
+source = "osm"
+osm = "relation/19317626"
+height_m = 14.2 # Main & East 4-storey fieldstone castle ranges (~14.2 m eaves, ~19.6 m ridge) inside the island seawall.
+keep_m = 48.6 # St. Olaf's Tower (48.6 m to the cupola finial; square shaft, octagonal upper drum, dark weathered Baroque cupola intact in mid-June 1944).
+replace_generic = false
+model = "vyborg-castle"
+model_heading_deg = 0.4264 # +X north along the oriented envelope (long edge bears 0.4264 deg, +Y west).
