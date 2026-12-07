@@ -63,3 +63,13 @@ crossing_m = 136.7 # Iconic 136.7 m Gothic South Tower ('Steffl') opposite the u
 crossing_spire = true
 model = "vienna-stephansdom"
 model_heading_deg = 110 # +X ESE toward the Albertine east choir (long edge bears 110.37 deg).
+
+[[landmark]]
+id = "vienna-schoenbrunn"
+name = "Schönbrunn Palace, Vienna"
+kind = "chateau"
+source = "osm"
+osm = "way/8756754"
+height_m = 28.4 # Imperial Baroque palace central Great Gallery attic pavilion (28.4 m; main wings 24.4 m) in Schoenbrunner Gelb; intact in mid-1944 (bombed 19 Feb 1945).
+model = "vienna-schoenbrunn"
+model_heading_deg = 95 # +X E along the 184.5 m imperial palace facade (long edge bears 95.20 deg).
