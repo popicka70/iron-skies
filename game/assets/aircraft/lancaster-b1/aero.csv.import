@@ -1,19 +1,7 @@
 [remap]
 
-importer="csv_translation"
-type="Translation"
-uid="uid://ddyq0fdp7sqb0"
+importer="keep"
 
 [deps]
 
-files=["res://assets/aircraft/lancaster-b1/aero.cl.translation", "res://assets/aircraft/lancaster-b1/aero.cd.translation", "res://assets/aircraft/lancaster-b1/aero.cm.translation"]
-
 source_file="res://assets/aircraft/lancaster-b1/aero.csv"
-dest_files=["res://assets/aircraft/lancaster-b1/aero.cl.translation", "res://assets/aircraft/lancaster-b1/aero.cd.translation", "res://assets/aircraft/lancaster-b1/aero.cm.translation"]
-
-[params]
-
-compress=1
-delimiter=0
-unescape_keys=false
-unescape_translations=true
