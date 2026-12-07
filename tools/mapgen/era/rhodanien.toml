@@ -94,6 +94,9 @@ large_modern = [
   { building = "garage", area_m2 = 0 },
   { building = "garages", area_m2 = 0 },
   { building = "roof", area_m2 = 0 },
+  { building = "ship", area_m2 = 0 },
+  { building = "boat", area_m2 = 0 },
+  { building = "houseboat", area_m2 = 0 },
 ]
 min_area_m2 = 25             # sheds and kiosks below this are noise from the air
 # Playbook §5.2 dense old towns (France): 6 storeys. The 3-4 storey Burgundian
@@ -141,7 +144,7 @@ keep_name_contains = ["Hangar", "Arsenal", "Chantier", "Dock", "Gare", "Entrepô
 landuse = ["industrial", "commercial", "retail"]
 building = ["industrial", "warehouse", "commercial", "retail"]
 min_area_m2 = 2500
-keep_tags = ["railway"]
+keep_tags = ["railway", "aeroway"]
 keep_landuse = ["railway", "port", "harbour"]
 keep_man_made = ["works"]
 keep_name_contains = ["Usine", "Forges", "Aciérie", "Haut-fourneau", "Mine", "Gare", "Moulin", "Brasserie", "Entrepôt", "Silo", "Filature", "Tuilerie", "Manufacture", "Arsenal", "Chantier", "Dock", "Papeterie", "Cimenterie", "Fonderie", "Verrerie", "Soierie", "Tissage", "Scierie", "Cartonnerie"]
@@ -151,15 +154,16 @@ keep_name_contains = ["Usine", "Forges", "Aciérie", "Haut-fourneau", "Mine", "G
 # table = off). Diagnosed 2 km boxes; each centre is checked against the pinned
 # PBF with a place-node/building scan.
 #
-# Lyon: Part-Dieu (the 1970s business district east of the Presqu'île), La
+# Lyon: Part-Dieu (the 1970s business district east of the Presqu'île,
+# tightened to 750 m so the 1890s Mairie du 6e and Brotteaux stay whole), La
 # Duchère (the 1960s plateau estate north-west) and Vénissieux Les Minguettes
 # (the 1960s-70s ZUP south-east). The old cores (Presqu'île, Croix-Rousse,
 # Fourvière, Vieux Lyon, Bron village) lie outside these circles.
 [[drop.post_war_estates.site]]
 name = "Lyon Part-Dieu"
-lat = 45.7610
-lon = 4.8570
-radius_m = 1100
+lat = 45.7605
+lon = 4.8565
+radius_m = 750
 keep_core_m = 0
 
 [[drop.post_war_estates.site]]
@@ -176,26 +180,27 @@ lon = 4.8800
 radius_m = 1200
 keep_core_m = 0
 
-# Grenoble: Villeneuve (the 1960s-70s south-west expansion) and the 1968
-# Olympic village/buildings in the south-east. The old centre and the
-# Bastille are outside.
+# Grenoble: Villeneuve + 1968 Village Olympique (the 1960s-70s south expansion)
+# and the 1968 Olympic venues in Parc Paul Mistral (Stade des Alpes, Palais des
+# Sports, Halle Clémenceau, 1967 Hôtel de Ville — tight 380 m circle so central
+# Grenoble, Place Chavant and the Préfecture stay untouched).
 [[drop.post_war_estates.site]]
 name = "Grenoble Villeneuve"
-lat = 45.1600
-lon = 5.7300
-radius_m = 1000
+lat = 45.1610
+lon = 5.7330
+radius_m = 1200
 keep_core_m = 0
 
 [[drop.post_war_estates.site]]
 name = "Grenoble Olympic quarter"
-lat = 45.1870
-lon = 5.7360
-radius_m = 700
+lat = 45.1855
+lon = 5.7395
+radius_m = 380
 keep_core_m = 0
 
 # Montpellier: La Paillade (the 1960s-70s ZUP west) and Antigone (the 1970s-80s
-# neoclassical quarter east of the Écusson). The Écusson and the 19th-century
-# belt are outside.
+# neoclassical quarter east of the Écusson, centred at 3.8915 E / 480 m so it
+# stops east of Place de la Comédie and leaves the Écusson untouched).
 [[drop.post_war_estates.site]]
 name = "Montpellier La Paillade"
 lat = 43.6300
@@ -205,35 +210,38 @@ keep_core_m = 0
 
 [[drop.post_war_estates.site]]
 name = "Montpellier Antigone"
-lat = 43.6080
-lon = 3.8880
-radius_m = 700
+lat = 43.6085
+lon = 3.8915
+radius_m = 480
 keep_core_m = 0
 
-# Dijon Grésilles (the 1950s-60s estate north-east of the centre) and Besançon
-# Planoise (the 1960s-70s plateau west of the city). Both old cores are outside
-# and keep their fabric.
+# Dijon Grésilles (the 1950s-60s estate north-east of the centre, verified on
+# Piscine/MJC des Grésilles at 47.334, 5.069) and Besançon Planoise (the
+# 1960s-70s plateau south-west of the city, verified at 47.221, 5.968; Fort de
+# Planoise at 47.208, 5.983 is 1.8 km SE and historic=fort). Both old cores are
+# outside and keep their fabric.
 [[drop.post_war_estates.site]]
 name = "Dijon Grésilles"
-lat = 47.3230
-lon = 5.0620
-radius_m = 1000
+lat = 47.3340
+lon = 5.0690
+radius_m = 900
 keep_core_m = 0
 
 [[drop.post_war_estates.site]]
 name = "Besançon Planoise"
-lat = 47.2330
-lon = 6.0000
-radius_m = 1200
+lat = 47.2210
+lon = 5.9680
+radius_m = 1300
 keep_core_m = 0
 
-# La Grande-Motte: the 1960s-70s seaside resort built on the Languedoc dunes;
-# there was no pre-war village on the site.
+# La Grande-Motte: the 1960s-70s seaside resort built on the Languedoc dunes
+# (spans 4.056-4.111 E; 2,200 m covers the whole resort while Carnon is 6 km W
+# and Le Grau-du-Roi 5 km SE; there was no pre-war village on the site).
 [[drop.post_war_estates.site]]
 name = "La Grande-Motte"
-lat = 43.5600
-lon = 4.0800
-radius_m = 1200
+lat = 43.5610
+lon = 4.0830
+radius_m = 2200
 keep_core_m = 0
 
 # The Rhône nuclear plants (all post-war): Bugey (1960s-70s), Saint-Alban
@@ -294,9 +302,9 @@ keep_core_m = 0
 
 [[drop.post_war_estates.site]]
 name = "Chamrousse 1750"
-lat = 45.1200
-lon = 5.8800
-radius_m = 800
+lat = 45.1150
+lon = 5.8770
+radius_m = 1100
 keep_core_m = 0
 
 [drop.post_war_airports]
@@ -325,9 +333,9 @@ keep_core_m = 0
 
 [[drop.post_war_airports.site]]
 name = "Montpellier-Méditerranée"
-lat = 43.5760
-lon = 3.7770
-radius_m = 2200
+lat = 43.5820
+lon = 3.9600
+radius_m = 2000
 keep_core_m = 0
 
 [[drop.post_war_airports.site]]

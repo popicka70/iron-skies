@@ -1519,7 +1519,12 @@ class EraDefaultsTests(unittest.TestCase):
         for name in ("Usine", "Forges", "Manufacture", "Gare"):
             self.assertIn(name, era["drop"]["modern_halls"]["keep_name_contains"])
         self.assertIn("aeroway", era["drop"]["modern_slabs"]["keep_tags"])
+        self.assertIn("aeroway", era["drop"]["modern_halls"]["keep_tags"])
         self.assertIn("railway", era["drop"]["modern_halls"]["keep_tags"])
+        large_modern = {e["building"]: e["area_m2"]
+                        for e in era["drop"]["large_modern"]}
+        for vessel in ("ship", "boat", "houseboat"):
+            self.assertEqual(large_modern.get(vessel), 0)
         # The motorway class and the 1944-less cable-stayed decks drop.
         self.assertIn("motorway", era["roads"]["drop"])
         self.assertEqual(sorted(era["bridges"]["drop_structures"]),
