@@ -106,3 +106,14 @@ west_spire = false
 model = "monreale-cathedral"
 model_heading_deg = 62 # +X ENE triple inlaid east apses, -X WSW twin-tower west facade facing Piazza Guglielmo II (long edge bears 61.56 deg).
 ground_fit = "max_skirt" # 6.08 m hilltop slope (303.63..309.71 m MSL on europe-30m-tiles-1944); -12 m footings.
+
+[[landmark]]
+id = "bastione-saint-remy"
+name = "Bastione di Saint Remy (Cagliari)"
+kind = "castle"
+source = "osm"
+osm = "relation/14402172"
+height_m = 24.0 # 1896-1902 Pietra Forte neoclassical bastion & Terrazza Umberto I (~24 m above Piazza Costituzione); grand staircase & Triumphal Arch half-destroyed in the 17 February 1943 bombing (rebuilt 1955-58).
+model = "bastione-saint-remy"
+model_heading_deg = 37 # +X NE toward Castello / Viale Regina Margherita, -Y/-X SE/S downhill facing Piazza Costituzione (long edge bears 37.07 deg).
+ground_fit = "max_skirt" # 20.00 m hillside slope (47.74..67.74 m MSL on europe-30m-tiles-1944); -28 m limestone footings descend below Piazza Costituzione.
