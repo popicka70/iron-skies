@@ -22,7 +22,8 @@ from network import parse_year
 from river_geometry import (channel_width, merge_ways, network_profile,
                             segment_height, smooth_line, smooth_profile)
 from structures_common import (CACHE, CRS, ORIGIN_EASTING, ORIGIN_NORTHING,
-                               load_theatre, sha256_file)
+                               RegionBounds, load_registry, load_theatre,
+                               owner_of_point, ownership_geometry, sha256_file)
 
 TILE = 8000
 LAKES = {"lake", "reservoir", "pond", "oxbow", "lagoon"}
@@ -225,13 +226,16 @@ def build_profiles(nodes, ways, lakes, sample):
     heights, edges, shared, chains = [], [], {}, []
     lake_index = STRtree(lakes)
     lake_members = defaultdict(list)
+    raw_chains = []
     for ids, name, width in merge_ways(ways):
         points = smooth_line([nodes[node] for node in ids], width)
         if not points:
             continue
-        h = smooth_profile([max(0.32, sample(*p) + 0.12) for p in points])
+        raw_samples = [max(0.32, sample(*p) + 0.12) for p in points]
+        h = smooth_profile(raw_samples)
         indices = []
         linked_lakes = set()
+        point_lakes = []
         for i, (p, value) in enumerate(zip(points, h)):
             end = ids[0] if i == 0 else ids[-1] if i == len(points) - 1 else None
             j = shared.get(end) if end is not None else None
@@ -243,23 +247,40 @@ def build_profiles(nodes, ways, lakes, sample):
             else:
                 heights[j] = max(heights[j], value)
             indices.append(j)
-            for k in lake_index.query(Point(p), predicate="intersects"):
+            hits = [int(k) for k in lake_index.query(Point(p), predicate="intersects")]
+            point_lakes.append(hits)
+            for k in hits:
                 lake_members[k].append(j)
-                linked_lakes.add(int(k))
+                linked_lakes.add(k)
         edges.extend(zip(indices, indices[1:]))
         chains.append((name, width, ids[0], ids[-1], points, indices, linked_lakes))
+        raw_chains.append((raw_samples, indices, point_lakes))
     lake_stations = []
+    lake_dem_levels = []
     for k, lake in enumerate(lakes):
-        members = lake_members[k]
+        p = lake.representative_point()
+        lake_dem = max(0.32, sample(p.x, p.y) + 0.12)
         station = len(heights)
-        if members:
-            heights.append(min(heights[i] for i in members))
-            edges.extend((a, b) for i in members for a, b in ((station, i), (i, station)))
-        else:
-            p = lake.representative_point()
-            heights.append(max(0.32, sample(p.x, p.y) + 0.12))
+        heights.append(lake_dem)
         lake_stations.append(station)
+        lake_dem_levels.append(lake_dem)
+        for i in lake_members[k]:
+            # Only direct inlets into the lake station so uphill shoreline
+            # ditches cannot drag large lake basins above their DEM level.
+            edges.append((i, station))
+    for raw_samples, indices, point_lakes in raw_chains:
+        if raw_samples[-1] > raw_samples[0]:
+            continue
+        for pos in range(len(indices) - 1):
+            nxt = indices[pos + 1]
+            for k in point_lakes[pos]:
+                if k not in point_lakes[pos + 1] and heights[nxt] <= lake_dem_levels[k] + 1.0:
+                    edges.append((lake_stations[k], nxt))
     network_profile(heights, edges)
+    for k, members in lake_members.items():
+        level = heights[lake_stations[k]]
+        for i in members:
+            heights[i] = min(heights[i], level)
     return chains, heights, [heights[i] for i in lake_stations]
 
 
@@ -363,7 +384,7 @@ def triangulate(geometry):
 
 
 def write_tiles(output, extent, banks, lakes, lake_heights, chains, heights, sample,
-                *, docks=(), engineered=(), cities=(), bars=()):
+                *, docks=(), engineered=(), cities=(), bars=(), ownership=None):
     bank_index = STRtree(banks)
     lake_index = STRtree(lakes)
     segments, lines, ribbons = [], [], []
@@ -388,7 +409,10 @@ def write_tiles(output, extent, banks, lakes, lake_heights, chains, heights, sam
     for y in range(math.floor(s / TILE), math.ceil(n / TILE)):
         for x in range(math.floor(w / TILE), math.ceil(e / TILE)):
             ox, oy = x * TILE, y * TILE
-            tile = extent.intersection(box(ox, oy, ox + TILE, oy + TILE))
+            tile_box = box(ox, oy, ox + TILE, oy + TILE)
+            if ownership is not None and not ownership.intersects(tile_box):
+                continue
+            tile = extent.intersection(tile_box)
             candidates = sorted(surface_index.query(tile, predicate="intersects"))
             if not candidates or tile.area == 0:
                 continue
@@ -481,8 +505,12 @@ def dem_source(regions):
     """
     for region in regions:
         if region.config.get("region", {}).get("height_source") == "geodetic":
-            return HeightSource(region.id)
-    return HeightSource("europe-1944", include_region=False)
+            dem = HeightSource(region.id)
+            dem.sea_level_floor = True
+            return dem
+    dem = HeightSource("europe-1944", include_region=False)
+    dem.sea_level_floor = True
+    return dem
 
 
 def main():
@@ -499,6 +527,10 @@ def main():
     parser.add_argument("--scratch", type=Path, help="directory for temporary OSM node indexes")
     parser.add_argument("--coast-buffer-m", type=int, default=TILE,
                         help="coastline uncertainty margin before marking a tile inland (default: 8000)")
+    parser.add_argument("--clip-to-ownership", action="store_true",
+                        help="emit only tiles intersecting the regions' ownership areas")
+    parser.add_argument("--owned-tiles", action="store_true",
+                        help="record ownedTiles in manifest.json using the region ownership registry")
     args = parser.parse_args()
     if not 0 <= args.coast_buffer_m <= TILE:
         parser.error("--coast-buffer-m must be in [0, 8000]")
@@ -556,9 +588,14 @@ def main():
         (args.output / "connectivity.json").write_text(json.dumps(topology, indent=2) + "\n")
         print(json.dumps(topology))
         return
+    ownership = None
+    if args.clip_to_ownership:
+        ownership = union_all([ownership_geometry(region) if region.ownership == "extracts"
+                               else box(*region.bounds_m) for region in regions])
+        prepare(ownership)
     tiles, size = write_tiles(args.output, extent, banks, lakes, lake_heights, chains, heights,
                               dem, docks=docks, engineered=[*engineered, *ports], cities=cities,
-                              bars=bars)
+                              bars=bars, ownership=ownership)
     manifest = {
         "version": 1, "crs": CRS, "origin": [ORIGIN_EASTING, ORIGIN_NORTHING],
         "tileSize": TILE, "tiles": tiles,
@@ -566,6 +603,18 @@ def main():
         "sources": list(entries.values()),
         "connectivity": topology,
     }
+    if args.owned_tiles:
+        registry_regions = []
+        for region_id in load_registry():
+            theatre = load_theatre(region_id)
+            geom = ownership_geometry(theatre) if theatre.ownership == "extracts" else None
+            registry_regions.append(
+                RegionBounds(theatre.id, theatre.bounds_m, theatre.ownership, geom))
+        region_ids = {region.id for region in regions}
+        manifest["ownedTiles"] = [
+            [x, y] for x, y in tiles
+            if owner_of_point(x * TILE + TILE / 2, y * TILE + TILE / 2, registry_regions) in region_ids
+        ]
     (args.output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     (args.output / "LICENSE-DATA.txt").write_text(
         "Contains information from OpenStreetMap, which is made available under the "
