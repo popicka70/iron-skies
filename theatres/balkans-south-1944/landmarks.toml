@@ -88,7 +88,11 @@ source = "osm"
 # 1834-1837) and the 23 m Hrelyo tower (1334-35) with its 1844 belfry (UNESCO;
 # bulgariamonasteries.com; visitbulgaria.com). Oriented OSM envelope 167.53 x
 # 131.42 m at a long-edge bearing of 215.30 deg. The monastery stood intact and
-# active through 1944. Plain monastic exterior, no regime insignia.
+# active through 1944. The mapped ring includes the hillside behind the close
+# (GLO-90 samples 1,147-1,214 m across it), so the rigid model keeps 50 m wall
+# footings: the valley-side walls stand on the floor and the uphill walls meet
+# the slope, with no floating and no above-grade apron. Plain monastic exterior,
+# no regime insignia.
 osm = "way/432365600"
 height_m = 30.0
 replace_generic = false
@@ -130,3 +134,25 @@ height_m = 16.0
 replace_generic = false
 model = "ohrid-samuel-fortress"
 model_heading_deg = 353.8936 # +X along the OSM long wall edge; envelope heading.
+
+[[landmark]]
+id = "gjirokaster-castle"
+name = "Gjirokaster Castle"
+kind = "castle"
+source = "osm"
+# `way/468404999` (historic=castle, wikidata Q636638), Ali Pasha's castle on the
+# long ridge: about 500 m long and 75 m wide, walls up to 15-20 m with five large
+# towers/bastions, the 1811-12 clock tower on the eastern prow, and King Zog's
+# 1932 prison in the northern wing (used by the Italian and German occupiers in
+# 1944) (Wikipedia "Gjirokaster Fortress"; iett.al; Komata 1988;
+# castlesofalbania.com). Oriented OSM envelope 527.15 x 86.15 m. The 1971
+# National Arms Museum and the 1983 festival stage inside the walls are not
+# modelled. The GLO-90 ridge drops 305-357 m across the ring, so the model opts
+# into `max_skirt` to seat the wall line without floating. Plain exterior, no
+# flags.
+osm = "way/468404999"
+height_m = 23.0
+replace_generic = false
+ground_fit = "max_skirt"
+model = "gjirokaster-castle"
+model_heading_deg = 27.933 # +X along the ridge; OSM envelope heading.

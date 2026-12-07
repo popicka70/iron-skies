@@ -132,11 +132,12 @@ def build(m, lod):
     void = material("Window void", (0.04, 0.04, 0.038), 0.95)
 
     z_base = -8.0
+    z_wall = -50.0   # the walled close is rigid on the valley slope
     # Hidden fit fill (buried in the valley floor; not a visible apron).
     start = len(m.verts)
     for tri in FILL:
         base = len(m.verts)
-        m.verts.extend([(x, y, -10.0) for x, y in tri])
+        m.verts.extend([(x, y, -30.0) for x, y in tri])
         m.add_faces(base, [(0, 1, 2)], stone)
 
     # ---- 1. Perimeter wall/ranges: one thick wall segment per ring edge ----
@@ -155,7 +156,7 @@ def build(m, lod):
         quad = [(x0, y0), (x1, y1),
                 (x1 + nx * depth, y1 + ny * depth),
                 (x0 + nx * depth, y0 + ny * depth)]
-        _quad(m, quad, z_base, 19.5, stone)
+        _quad(m, quad, z_wall, 19.5, stone)
         # pitched red-tile roof, rising inward from the wall head
         _quad_z(m, [(x0, y0, 19.5), (x1, y1, 19.5),
                     (x1 + nx * (depth - 1.5), y1 + ny * (depth - 1.5), 22.0),
@@ -245,7 +246,7 @@ def build(m, lod):
           4 if lod == 0 else 3, copper)
 
     # ---- 5. Gate porches on the main south-west and north walls ----
-    _box(m, -8.0, 4.0, 61.0, 66.0, z_base, 18.0, stone)
+    _box(m, -8.0, 4.0, 61.0, 66.0, -50.0, 18.0, stone)
     _box(m, -8.4, 4.4, 60.7, 66.3, 17.4, 18.4, whitewash)
     _box(m, -4.0, 0.0, 65.9, 66.2, 0.0, 8.0, timber)
 
