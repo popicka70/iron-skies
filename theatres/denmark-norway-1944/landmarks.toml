@@ -108,3 +108,14 @@ keep_m = 23.6 # Battlemented soapstone parapet above gutted open top deck.
 model = "bergen-rosenkrantz-tower"
 model_heading_deg = 209 # +X SSW facing Vaagen harbourfront, +Y ESE toward Bryggen (long edge bears 208.85 deg).
 ground_fit = "max_skirt" # scandes-south-1944 spans 1.88..3.66 m MSL (centre 2.67 m); -10 m stone harbour footings hide skirt cleanly.
+
+[[landmark]]
+id = "bergen-bryggen"
+name = "Bryggen (Hanseatic Wharf)"
+kind = "chateau"
+source = "osm"
+osm = "relation/7176196"
+height_m = 15.2 # Historic post-1702 Hanseatic gabled timber wharf rows along Vaagen harbour in Falu red, ochre yellow, burnt rust and cream. Mid-1944 state predates the July 1955 fire (full wharf stands) with April 1944 Vaagen explosion roof scarring on the NW end nearest Bergenhus.
+model = "bergen-bryggen"
+model_heading_deg = 305 # +X NW along Vaagen toward Bergenhus, +Y SW facing Vaagen harbourfront quay (long edge bears 304.93 deg).
+ground_fit = "max_skirt" # scandes-south-1944 spans 0.00..2.91 m MSL (centre 0.50 m); -6 m stone quay footings hide skirt cleanly.
