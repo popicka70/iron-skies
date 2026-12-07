@@ -596,6 +596,21 @@ def build(atlas: str, output: Path, exterior: Path):
     # AP 1565J #2: Iconic vertical Undercarriage Indicator box (UP red / DOWN green / CHASSIS)
     block("Undercarriage indicator housing", (-.268, .574, .342), (.046, .020, .068), black, .0025)
     rect_face("Undercarriage indicator face", -.268, .563, .342, .040, .062, SLOTS["ChassisIndicator"])
+    # Separate live illuminated UP (red) and DOWN (green) semi-transparent windows per AP 1565J §14(a)
+    for lamp_name, u0, u1, v0, v1 in (
+        ("GearLampUp", 78 / 512, 434 / 512, 1 - 186 / 512, 1 - 60 / 512),
+        ("GearLampDown", 78 / 512, 434 / 512, 1 - 402 / 512, 1 - 276 / 512),
+    ):
+        x0 = -.268 + (u0 - 0.5) * .040
+        x1 = -.268 + (u1 - 0.5) * .040
+        z0 = .342 + (v0 - 0.5) * .062
+        z1 = .342 + (v1 - 0.5) * .062
+        lamp_obj = mesh(lamp_name, [(x0, .5624, z0), (x1, .5624, z0),
+                                    (x1, .5624, z1), (x0, .5624, z1)], [(0, 1, 2, 3)], dial)
+        lamp_uv = lamp_obj.data.uv_layers.new().data
+        for i, (uu, vv) in enumerate(((u0, v0), (u1, v0), (u1, v1), (u0, v1))):
+            lamp_uv[i].uv = atlas_uv(SLOTS["ChassisIndicator"], uu, vv)
+        live.append(lamp_obj)
     # Raised sliding night-shutter bar across middle + 6-lobed dimmer/shutter knob above
     block("Undercarriage shutter bar", (-.268, .560, .344), (.040, .005, .006), steel, .001)
     disk("Undercarriage dimmer base", -.268, .572, .386, .012, .012, black, 16)
@@ -604,12 +619,16 @@ def build(atlas: str, output: Path, exterior: Path):
         disk("Undercarriage dimmer lobe", -.268 + .011 * math.cos(a), .564, .386 + .011 * math.sin(a), .0045, .009, black, 10)
     disk("Undercarriage dimmer nut", -.268, .559, .386, .004, .004, alloy, 10)
 
-    # AP 1565J #5: Iconic brushed-alloy Flap Selector Gate & stamped "UP" paddle lever
+    # AP 1565J #5: Iconic brushed-alloy Flap Selector Gate & live "UP/DOWN" finger paddle lever
     block("Flap selector plate", (-.238, .578, .486), (.038, .010, .042), alloy, .002)
     block("Flap selector slot", (-.238, .572, .486), (.012, .006, .030), black, .001)
     disk("Flap lever boss", -.238, .566, .480, .008, .012, alloy, 14)
-    rod("Flap lever", (-.238, .562, .480), (-.238, .550, .506), .0045, alloy, 14)
-    block("Flap paddle", (-.238, .548, .510), (.020, .006, .018), alloy, .002)
+    flap_pivot = (-.238, .566, .480)
+    flap_parts = [
+        rod("Flap lever", (-.238, .562, .480), (-.238, .550, .506), .0045, alloy, 14),
+        block("Flap paddle", (-.238, .548, .510), (.020, .006, .018), alloy, .002),
+    ]
+    animated_specs.append(("FlapLever", flap_parts, flap_pivot, None))
     for dx in (-.014, .014):
         for dz in (-.016, .016):
             screw(-.238 + dx, .572, .486 + dz, .0022)
@@ -938,10 +957,16 @@ def build(atlas: str, output: Path, exterior: Path):
     rod("Gear drum axle boss", (gw - .080, .360, .258), (gw - .094, .360, .258), .016, alloy, 20)
     rod("Gear drum nut", (gw - .094, .360, .258), (gw - .101, .360, .258), .009, steel, 6)
     placard_side("GearGate", gw - .085, .360, .288, .084, .024, normal_x=-1.0)
-    # Hydraulic selector arm & turned reddish-brown Bakelite teardrop handle (FOF starboard photo)
-    rod("Gear lever", (gw - .044, .366, .268), (gw - .078, .426, .322), .0065, steel, 18)
-    rod("Gear lever collar", (gw - .076, .422, .319), (gw - .081, .430, .327), .009, alloy, 14)
-    build_smooth_knob("Gear lever knob", gw - .086, .438, .334, .013, .018, .013, bakelite_brown)
+    # Live rotary hydraulic chassis selector arm & turned reddish-brown Bakelite teardrop handle (FOF starboard photo)
+    # Built vertical in neutral (0 deg) about the drum axle (gw - .055, .360, .258) so runtime rotates
+    # -48 deg forward (UP gate) through +118 deg aft/lower (DOWN gate).
+    chassis_pivot = (gw - .055, .360, .258)
+    chassis_parts = [
+        rod("Gear lever", (gw - .044, .360, .258), (gw - .078, .360, .344), .0065, steel, 18),
+        rod("Gear lever collar", (gw - .076, .360, .339), (gw - .081, .360, .349), .009, alloy, 14),
+        build_smooth_knob("Gear lever knob", gw - .086, .360, .360, .013, .013, .018, bakelite_brown),
+    ]
+    animated_specs.append(("ChassisSelector", chassis_parts, chassis_pivot, None))
     # Emergency CO2 undercarriage lowering lever (#56) directly below the drum
     block("Emergency gear box", (gw - .022, .300, .135), (.038, .062, .048), black, .004)
     rod("Emergency gear lever", (gw - .040, .300, .140), (gw - .068, .316, .178), .005, steel, 12)

@@ -31,6 +31,11 @@ internal sealed class SpitfireCockpit : IHeroCockpit
     private readonly Node3D? _elevatorTrimWheel;
     private readonly Node3D? _rudderTrimWheel;
     private readonly Node3D? _needleElevTrim;
+    private readonly Node3D? _chassisSelector;
+    private readonly Node3D? _flapLever;
+    private readonly StandardMaterial3D? _gearUpLampMat;
+    private readonly StandardMaterial3D? _gearDownLampMat;
+    private int _lastGearLampState = -1;
 
     private SpitfireCockpit(
         Node3D root,
@@ -45,7 +50,11 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         Node3D? mixtureLever,
         Node3D? elevatorTrimWheel,
         Node3D? rudderTrimWheel,
-        Node3D? needleElevTrim)
+        Node3D? needleElevTrim,
+        Node3D? chassisSelector,
+        Node3D? flapLever,
+        StandardMaterial3D? gearUpLampMat,
+        StandardMaterial3D? gearDownLampMat)
     {
         Root = root;
         _moving = moving;
@@ -63,6 +72,10 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         _elevatorTrimWheel = elevatorTrimWheel;
         _rudderTrimWheel = rudderTrimWheel;
         _needleElevTrim = needleElevTrim;
+        _chassisSelector = chassisSelector;
+        _flapLever = flapLever;
+        _gearUpLampMat = gearUpLampMat;
+        _gearDownLampMat = gearDownLampMat;
     }
 
     public Node3D Root { get; }
@@ -139,6 +152,10 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         {
             trimNeedleGeom.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         }
+        Node3D? chassisSelector = BindAnimatedControl(root, "ChassisSelector");
+        Node3D? flapLever = BindAnimatedControl(root, "FlapLever");
+        StandardMaterial3D? gearUpLampMat = BindGearLamp(root, "GearLampUp", new Color(1.0f, 0.22f, 0.14f), 1.45f);
+        StandardMaterial3D? gearDownLampMat = BindGearLamp(root, "GearLampDown", new Color(0.18f, 0.95f, 0.30f), 1.35f);
         AddSpitfireSkyBounce(root, hood, armour, reflector);
         root.Name = "CockpitInteriorHero";
         parent.AddChild(root);
@@ -148,7 +165,32 @@ internal sealed class SpitfireCockpit : IHeroCockpit
             controlColumn, spadeGrip,
             pedalLeft, pedalRight,
             throttleLever, propLever, mixtureLever,
-            elevatorTrimWheel, rudderTrimWheel, needleElevTrim);
+            elevatorTrimWheel, rudderTrimWheel, needleElevTrim,
+            chassisSelector, flapLever,
+            gearUpLampMat, gearDownLampMat);
+    }
+
+    private static StandardMaterial3D? BindGearLamp(Node3D root, string name, Color emissionColor, float energy)
+    {
+        if (root.FindChild(name, true, false) is not MeshInstance3D mesh || mesh.Mesh is null)
+        {
+            return null;
+        }
+        Texture2D? atlasTex = (mesh.Mesh.SurfaceGetMaterial(0) as BaseMaterial3D)?.AlbedoTexture;
+        var mat = new StandardMaterial3D
+        {
+            AlbedoTexture = atlasTex,
+            AlbedoColor = new Color(0.24f, 0.24f, 0.24f),
+            Roughness = 0.28f,
+            EmissionEnabled = false,
+            Emission = emissionColor,
+            EmissionTexture = atlasTex,
+            EmissionOperator = BaseMaterial3D.EmissionOperatorEnum.Multiply,
+            EmissionEnergyMultiplier = energy,
+        };
+        mesh.MaterialOverride = mat;
+        mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        return mat;
     }
 
     private static Node3D? BindAnimatedControl(Node3D root, string name)
@@ -461,6 +503,40 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         if (_needleElevTrim is not null)
         {
             _needleElevTrim.RotationDegrees = new Vector3(0.0f, 0.0f, trim.ElevatorIndicatorDeg);
+        }
+
+        // Undercarriage indicator (#2 UP/DOWN windows) and starboard rotary chassis selector (#52).
+        SpitfireCockpitMotionModel.UndercarriageState gear =
+            SpitfireCockpitMotionModel.ComputeUndercarriageState(sim.GearPosition);
+        if (_chassisSelector is not null)
+        {
+            _chassisSelector.RotationDegrees = new Vector3(gear.SelectorPitchDeg, 0.0f, 0.0f);
+        }
+        int lampStateCode = (int)gear.LampState;
+        if (lampStateCode != _lastGearLampState)
+        {
+            _lastGearLampState = lampStateCode;
+            if (_gearUpLampMat is not null)
+            {
+                _gearUpLampMat.EmissionEnabled = gear.UpLit;
+                _gearUpLampMat.AlbedoColor = gear.UpLit
+                    ? new Color(1.0f, 0.92f, 0.90f)
+                    : new Color(0.24f, 0.20f, 0.20f);
+            }
+            if (_gearDownLampMat is not null)
+            {
+                _gearDownLampMat.EmissionEnabled = gear.DownLit;
+                _gearDownLampMat.AlbedoColor = gear.DownLit
+                    ? new Color(0.90f, 1.0f, 0.92f)
+                    : new Color(0.20f, 0.24f, 0.20f);
+            }
+        }
+
+        // Panel pneumatic split-flap finger lever (#5).
+        if (_flapLever is not null)
+        {
+            _flapLever.RotationDegrees = new Vector3(
+                SpitfireCockpitMotionModel.ComputeFlapLeverDeg(sim.FlapPosition), 0.0f, 0.0f);
         }
     }
 

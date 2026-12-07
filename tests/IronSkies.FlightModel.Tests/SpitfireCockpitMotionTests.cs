@@ -145,4 +145,64 @@ public class SpitfireCockpitMotionTests
         Assert.True(float.IsFinite(sink));
         Assert.Equal(0, allocated);
     }
+
+    [Fact]
+    public void UndercarriageState_ReflectsUpTransitDownAndSelectorTravel()
+    {
+        var up = SpitfireCockpitMotionModel.ComputeUndercarriageState(0.0);
+        Assert.Equal(SpitfireCockpitMotionModel.GearLampState.Up, up.LampState);
+        Assert.True(up.UpLit);
+        Assert.False(up.DownLit);
+        Assert.Equal(SpitfireCockpitMotionModel.ChassisSelectorUpDeg, up.SelectorPitchDeg, precision: 4);
+
+        var transit = SpitfireCockpitMotionModel.ComputeUndercarriageState(0.5);
+        Assert.Equal(SpitfireCockpitMotionModel.GearLampState.Transit, transit.LampState);
+        Assert.False(transit.UpLit);
+        Assert.False(transit.DownLit);
+        Assert.Equal(
+            0.5f * (SpitfireCockpitMotionModel.ChassisSelectorUpDeg + SpitfireCockpitMotionModel.ChassisSelectorDownDeg),
+            transit.SelectorPitchDeg,
+            precision: 4);
+
+        var down = SpitfireCockpitMotionModel.ComputeUndercarriageState(1.0);
+        Assert.Equal(SpitfireCockpitMotionModel.GearLampState.Down, down.LampState);
+        Assert.False(down.UpLit);
+        Assert.True(down.DownLit);
+        Assert.Equal(SpitfireCockpitMotionModel.ChassisSelectorDownDeg, down.SelectorPitchDeg, precision: 4);
+    }
+
+    [Fact]
+    public void FlapLever_MapsUpAndDownPositions()
+    {
+        Assert.Equal(SpitfireCockpitMotionModel.FlapLeverUpDeg, SpitfireCockpitMotionModel.ComputeFlapLeverDeg(0.0), precision: 4);
+        Assert.Equal(SpitfireCockpitMotionModel.FlapLeverDownDeg, SpitfireCockpitMotionModel.ComputeFlapLeverDeg(1.0), precision: 4);
+        Assert.Equal(
+            0.5f * (SpitfireCockpitMotionModel.FlapLeverUpDeg + SpitfireCockpitMotionModel.FlapLeverDownDeg),
+            SpitfireCockpitMotionModel.ComputeFlapLeverDeg(0.5),
+            precision: 4);
+    }
+
+    [Fact]
+    public void GearAndFlaps_DoNotAllocate()
+    {
+        for (int i = 0; i < 1_000; i++)
+        {
+            _ = SpitfireCockpitMotionModel.ComputeUndercarriageState(0.5);
+            _ = SpitfireCockpitMotionModel.ComputeFlapLeverDeg(0.5);
+        }
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        float sink = 0.0f;
+        for (int i = 0; i < 10_000; i++)
+        {
+            double frac = (i % 101) * 0.01;
+            var g = SpitfireCockpitMotionModel.ComputeUndercarriageState(frac);
+            sink += g.SelectorPitchDeg + (g.UpLit ? 1f : 0f) + (g.DownLit ? 2f : 0f);
+            sink += SpitfireCockpitMotionModel.ComputeFlapLeverDeg(frac);
+        }
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.True(float.IsFinite(sink));
+        Assert.Equal(0, allocated);
+    }
 }

@@ -40,10 +40,31 @@ public static class SpitfireCockpitMotionModel
     public const float RudderTrimWheelMaxDeg = 180.0f;
     public const float ElevatorTrimIndicatorMaxDeg = 50.0f;
 
+    // Undercarriage indicator (#2) & starboard rotary chassis selector (#52, A.P. 1565J §§13-14):
+    // UP window (red) lit when locked UP (<= 0.01); DOWN window (green) lit when locked DOWN (>= 0.99);
+    // both unlit in transit. Chassis selector swings from -48 deg (forward UP gate) to +118 deg (lower DOWN gate).
+    public const double GearLockedUpThreshold = 0.01;
+    public const double GearLockedDownThreshold = 0.99;
+    public const float ChassisSelectorUpDeg = -48.0f;
+    public const float ChassisSelectorDownDeg = 118.0f;
+
+    // Panel pneumatic split-flap selector finger lever (#5, A.P. 1565J §16):
+    // 0 deg flipped UP (retracted) to +115 deg flipped DOWN (extended).
+    public const float FlapLeverUpDeg = 0.0f;
+    public const float FlapLeverDownDeg = 115.0f;
+
+    public enum GearLampState
+    {
+        Up = 0,
+        Transit = 1,
+        Down = 2,
+    }
+
     public readonly record struct StickAngles(float ColumnPitchDeg, float SpadeRollDeg);
     public readonly record struct RudderPedalOffsets(float LeftDeltaZ, float RightDeltaZ);
     public readonly record struct EngineLeverAngles(float ThrottlePitchDeg, float PropPitchDeg, float MixturePitchDeg);
     public readonly record struct TrimAngles(float ElevatorWheelDeg, float RudderWheelDeg, float ElevatorIndicatorDeg);
+    public readonly record struct UndercarriageState(GearLampState LampState, bool UpLit, bool DownLit, float SelectorPitchDeg);
 
     /// <summary>
     /// Maps normalised pilot pitch/roll inputs (-1..+1) to Godot local Euler angles:
@@ -113,6 +134,35 @@ public static class SpitfireCockpitMotionModel
             ElevatorWheelDeg: (float)(te * ElevatorTrimWheelMaxDeg),
             RudderWheelDeg: (float)(-tr * RudderTrimWheelMaxDeg),
             ElevatorIndicatorDeg: (float)(te * ElevatorTrimIndicatorMaxDeg));
+    }
+
+    /// <summary>
+    /// Computes the A.P. 1565J §14(a) UP/DOWN indicator lamp state and starboard rotary
+    /// chassis selector angle (#52) from actual undercarriage extension (0 = UP, 1 = DOWN).
+    /// </summary>
+    public static UndercarriageState ComputeUndercarriageState(double gearPosition)
+    {
+        double g = SanitizeClamp(gearPosition, 0.0, 1.0);
+        GearLampState lamp = g <= GearLockedUpThreshold
+            ? GearLampState.Up
+            : g >= GearLockedDownThreshold
+                ? GearLampState.Down
+                : GearLampState.Transit;
+        float selector = (float)(ChassisSelectorUpDeg + (ChassisSelectorDownDeg - ChassisSelectorUpDeg) * g);
+        return new UndercarriageState(
+            LampState: lamp,
+            UpLit: lamp == GearLampState.Up,
+            DownLit: lamp == GearLampState.Down,
+            SelectorPitchDeg: selector);
+    }
+
+    /// <summary>
+    /// Computes the panel pneumatic flap finger-lever (#5) X rotation from flap extension (0 = UP, 1 = DOWN).
+    /// </summary>
+    public static float ComputeFlapLeverDeg(double flapPosition)
+    {
+        double f = SanitizeClamp(flapPosition, 0.0, 1.0);
+        return (float)(FlapLeverUpDeg + (FlapLeverDownDeg - FlapLeverUpDeg) * f);
     }
 
     private static double SanitizeClamp(double value, double min, double max)
