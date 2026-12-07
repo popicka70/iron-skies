@@ -32,11 +32,10 @@ model_heading_deg = 41.1704 # +X NE along the oriented envelope (41.1704 deg), -
 [[landmark]]
 id = "vyborg-clock-tower"
 name = "Vyborg Clock Tower (Kellotorni)"
-kind = "tower"
+kind = "belfry"
 source = "osm"
 osm = "relation/2729305"
-height_m = 20.4 # Square granite base + chamfered octagonal limewashed shaft up to the gallery cornice (~20.4 m).
-keep_m = 34.8 # Octagonal clock drum, open neoclassical columned belfry, oxidized copper bell-dome, orb, and finial (~34.8 m apex).
+height_m = 34.8 # Square granite base, chamfered octagonal shaft (~20.4 m), octagonal clock drum, open columned belfry, oxidized copper dome, orb, and finial (~34.8 m apex).
 replace_generic = false
 model = "vyborg-clock-tower"
 model_heading_deg = 330.1715 # +X NNW along the oriented envelope (330.1715 deg), +Y WSW.
@@ -44,11 +43,10 @@ model_heading_deg = 330.1715 # +X NNW along the oriented envelope (330.1715 deg)
 [[landmark]]
 id = "vyborg-library"
 name = "Vyborg Library (Alvar Aalto)"
-kind = "civic"
+kind = "chateau"
 source = "osm"
 osm = "relation/2144530"
-height_m = 7.1 # Lower Lecture Hall wing (+Y NW, ~7.1 m parapet) with panoramic curtain glazing and clerestory strip.
-keep_m = 11.7 # Main Reading/Lending Hall & Book Stack volume (~11.55 m parapet, 21 conical roof skylights with wartime patches).
+height_m = 11.7 # Offset white Functionalist volumes: lower Lecture Hall wing (~7.1 m) and Reading/Lending Hall (~11.55 m parapet, 21 conical roof skylights with wartime patches).
 replace_generic = false
 model = "vyborg-library"
 model_heading_deg = 8.4212 # +X NNE toward park (8.4212 deg), +Y WNW, -Y ESE toward Suvorov Ave.
