@@ -1071,7 +1071,10 @@ public sealed partial class MultiplayerMain : Node3D
         if (_renderOrigin.Globe is { } globe)
             airfield.ProjectRunway(globe);
         var clouds = new Cloudscape();
-        clouds.Build(tint: SkyAtmosphereApplier.ToColor(atmosphere.CloudTint, 0.90f));
+        clouds.Build(
+            tint: SkyAtmosphereApplier.ToColor(atmosphere.CloudTint, 0.90f),
+            atmosphere: atmosphere,
+            sunDirection: _sun?.GlobalTransform.Basis.Z.Normalized());
         _worldRoot.AddChild(clouds);
 
         var rivers = new RiverNetwork { Globe = _renderOrigin.Globe };
