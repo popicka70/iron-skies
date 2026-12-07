@@ -23,6 +23,7 @@ internal sealed partial class FarWaterMask : Node
     private readonly CancellationTokenSource _stop = new();
     private WaterwayData _data = null!;
     private ShaderMaterial _material = null!;
+    private ShaderMaterial? _lowlandMaterial;
     private Texture2DArray? _pages;
     private ImageTexture? _lookup;
     private RenderOrigin? _origin;
@@ -33,17 +34,24 @@ internal sealed partial class FarWaterMask : Node
     private double _range = TerrainWorld.DefaultViewRangeMeters;
     private bool _lookupDirty;
 
-    internal void Build(WaterwayData data, ShaderMaterial material)
+    internal void Build(WaterwayData data, ShaderMaterial material, ShaderMaterial? lowlandMaterial = null)
     {
         _data = data;
         _material = material;
+        _lowlandMaterial = lowlandMaterial;
         SetProcess(false);
+    }
+
+    private void SetShaderParam(StringName name, Variant value)
+    {
+        _material.SetShaderParameter(name, value);
+        _lowlandMaterial?.SetShaderParameter(name, value);
     }
 
     internal void SetRenderOrigin(RenderOrigin origin)
     {
         _origin = origin;
-        _material.SetShaderParameter("river_mask_origin",
+        SetShaderParam("river_mask_origin",
             new Vector2((float)origin.East, (float)-origin.North));
     }
 
@@ -173,11 +181,11 @@ internal sealed partial class FarWaterMask : Node
         }
         _pages = pages;
         _lookup = ImageTexture.CreateFromImage(Image.CreateEmpty(Side, Side, false, Image.Format.R8));
-        _material.SetShaderParameter("river_mask_pages", _pages);
-        _material.SetShaderParameter("river_mask_lookup", _lookup);
+        SetShaderParam("river_mask_pages", _pages);
+        SetShaderParam("river_mask_lookup", _lookup);
         if (_origin is { } origin)
             SetRenderOrigin(origin);
-        _material.SetShaderParameter("river_mask_enabled", true);
+        SetShaderParam("river_mask_enabled", true);
         return true;
     }
 
@@ -191,7 +199,7 @@ internal sealed partial class FarWaterMask : Node
                 visible[i] = _visible[i];
         using var image = Image.CreateFromData(Side, Side, false, Image.Format.R8, visible.ToArray());
         _lookup!.Update(image);
-        _material.SetShaderParameter("river_mask_first_page", (Vector2)first);
+        SetShaderParam("river_mask_first_page", (Vector2)first);
         _lookupDirty = false;
     }
 

@@ -125,6 +125,8 @@ public sealed partial class FarTerrainLod : Node3D
     internal MeshInstance3D? GlobeSea { get; set; }
 
     private MeshInstance3D _node = null!;
+    private ShaderMaterial _rockMaterial = null!;
+    private ShaderMaterial _lowlandMaterial = null!;
     private Thread? _worker;
     private volatile bool _stopping;
 
@@ -166,15 +168,18 @@ public sealed partial class FarTerrainLod : Node3D
 
     public void Build(
         ShaderMaterial material, double mapHalfExtent,
-        Func<double, double, double> meshHeightAt)
+        Func<double, double, double> meshHeightAt,
+        ShaderMaterial? lowlandMaterial = null)
     {
+        _rockMaterial = material;
+        _lowlandMaterial = lowlandMaterial ?? material;
         _mapHalfExtent = mapHalfExtent;
         _heightAt = meshHeightAt;
 
         _node = new MeshInstance3D
         {
             Name = "FarTerrain",
-            MaterialOverride = material,
+            MaterialOverride = _rockMaterial,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             ExtraCullMargin = 2_048.0f,
         };
@@ -542,7 +547,9 @@ public sealed partial class FarTerrainLod : Node3D
     private void Apply(Result result)
     {
         _node.Mesh = result.Mesh;
-        _node.SetInstanceShaderParameter("rock_chunk_enable", result.HasRockPotential ? 1.0f : 0.0f);
+        _node.MaterialOverride = result.HasRockPotential ? _rockMaterial : _lowlandMaterial;
+        if (result.HasRockPotential)
+            _node.SetInstanceShaderParameter("rock_chunk_enable", 1.0f);
         Globe?.Place(_node, result.East, result.North, gridUv: true, exactMesh: true);
         if (GlobeSea is not null)
         {

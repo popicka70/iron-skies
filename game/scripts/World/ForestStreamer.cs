@@ -244,6 +244,7 @@ public sealed partial class ForestStreamer : Node3D
     private long _workFrameCount;
     private string? _lastError;
     private ShaderMaterial? _canopyMaterial;
+    private ShaderMaterial? _canopyLowlandMaterial;
     private Texture2DArray? _canopyPages;
     private readonly Vector2I?[] _canopyResidents = new Vector2I?[CanopySide * CanopySide];
     private Task<Image?>? _canopyWorker;
@@ -251,7 +252,17 @@ public sealed partial class ForestStreamer : Node3D
     private float _canopyStrength;
     private int _canopyVisible;
 
-    internal void SetCanopyMaterial(ShaderMaterial? material) => _canopyMaterial = material;
+    internal void SetCanopyMaterial(ShaderMaterial? material, ShaderMaterial? lowlandMaterial = null)
+    {
+        _canopyMaterial = material;
+        _canopyLowlandMaterial = lowlandMaterial;
+    }
+
+    private void SetCanopyParam(StringName name, Variant value)
+    {
+        _canopyMaterial?.SetShaderParameter(name, value);
+        _canopyLowlandMaterial?.SetShaderParameter(name, value);
+    }
 
     /// <summary>Toggles LOD debug tinting (cyan = near 3D, magenta = near impostor, amber = mid) for --forest-lod-pair.</summary>
     public void SetLodDebug(bool enabled) => _assets?.SetLodDebug(enabled);
@@ -647,12 +658,12 @@ public sealed partial class ForestStreamer : Node3D
         if (strength != _canopyStrength)
         {
             _canopyStrength = strength;
-            _canopyMaterial.SetShaderParameter("forest_page_strength", strength);
+            SetCanopyParam("forest_page_strength", strength);
         }
         if (understory != _understoryStrength)
         {
             _understoryStrength = understory;
-            _canopyMaterial.SetShaderParameter("forest_understory_strength", understory);
+            SetCanopyParam("forest_understory_strength", understory);
         }
     }
 
@@ -666,11 +677,11 @@ public sealed partial class ForestStreamer : Node3D
             if (_canopyResidents[i] is { } tile && InCanopyWindow(tile.X, tile.Y))
                 visible |= 1 << i;
         }
-        _canopyMaterial.SetShaderParameter("forest_page_center", new Vector2(_tileX, _tileY));
+        SetCanopyParam("forest_page_center", new Vector2(_tileX, _tileY));
         if (visible != _canopyVisible)
         {
             _canopyVisible = visible;
-            _canopyMaterial.SetShaderParameter("forest_page_visible", visible);
+            SetCanopyParam("forest_page_visible", visible);
         }
     }
 
@@ -689,10 +700,11 @@ public sealed partial class ForestStreamer : Node3D
             GD.PushError($"Forests: cannot allocate canopy pages: {error}");
             pages.Dispose();
             _canopyMaterial = null;
+            _canopyLowlandMaterial = null;
             return false;
         }
         _canopyPages = pages;
-        _canopyMaterial!.SetShaderParameter("forest_pages", pages);
+        SetCanopyParam("forest_pages", pages);
         return true;
     }
 

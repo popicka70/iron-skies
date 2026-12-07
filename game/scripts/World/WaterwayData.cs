@@ -108,6 +108,7 @@ internal sealed class WaterwayData
         const string root = "res://assets/terrain";
         string[] directories = DirAccess.GetDirectoriesAt(root);
         Array.Sort(directories, StringComparer.Ordinal);
+        var priorities = new Dictionary<Vector2I, int>();
         foreach (string id in directories)
         {
             if (!id.StartsWith("water-", StringComparison.Ordinal))
@@ -151,13 +152,28 @@ internal sealed class WaterwayData
                 if (manifest.TryGetProperty("inlandTiles", out JsonElement noSea))
                     foreach (JsonElement tile in noSea.EnumerateArray())
                         inland.Add(new Vector2I(tile[0].GetInt32(), tile[1].GetInt32()));
+                var owned = new HashSet<Vector2I>();
+                if (manifest.TryGetProperty("ownedTiles", out JsonElement ownedTiles))
+                    foreach (JsonElement tile in ownedTiles.EnumerateArray())
+                        owned.Add(new Vector2I(tile[0].GetInt32(), tile[1].GetInt32()));
                 foreach (Vector2I key in tiles)
                 {
                     string tilePath = $"{directory}/{key.X}_{key.Y}.water";
                     if (!FileAccess.FileExists(tilePath))
+                    {
                         GD.PushError($"Water: missing tile {tilePath}");
-                    else if (result._paths.TryAdd(key, tilePath) && inland.Contains(key))
-                        result._inland.Add(key);
+                        continue;
+                    }
+                    int priority = owned.Contains(key) ? 1 : 0;
+                    if (!priorities.TryGetValue(key, out int current) || priority > current)
+                    {
+                        priorities[key] = priority;
+                        result._paths[key] = tilePath;
+                        if (inland.Contains(key))
+                            result._inland.Add(key);
+                        else
+                            result._inland.Remove(key);
+                    }
                 }
             }
             catch (Exception error) when (error is JsonException or InvalidOperationException

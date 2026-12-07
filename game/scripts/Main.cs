@@ -157,49 +157,6 @@ public partial class Main : Node3D
         }
     }
 
-    /// <summary>
-    /// One scripted structures-test path (spec 0010 P12): a polyline in local
-    /// east/north metres flown at a fixed height above ground.
-    /// </summary>
-    private sealed class StructuresPath
-    {
-        public const double AltitudeTauSeconds = 1.0;
-
-        public required string Name { get; init; }
-        public required List<(double East, double North)> Points { get; init; }
-        public required double[] Cumulative { get; init; }
-
-        public double Length => Cumulative[^1];
-
-        public (double East, double North, double Heading) Sample(double distance)
-        {
-            (double East, double North) first = Points[0];
-            if (Points.Count == 1)
-            {
-                return (first.East, first.North, 0.0);
-            }
-
-            double clamped = System.Math.Clamp(distance, 0.0, Length);
-            int segment = 0;
-            while (segment < Points.Count - 2
-                && clamped > Cumulative[segment + 1])
-            {
-                segment++;
-            }
-
-            (double East, double North) from = Points[segment];
-            (double East, double North) to = Points[segment + 1];
-            double segmentLength = Cumulative[segment + 1] - Cumulative[segment];
-            double t = segmentLength > 1e-9
-                ? (clamped - Cumulative[segment]) / segmentLength
-                : 0.0;
-            double dx = to.East - from.East;
-            double dy = to.North - from.North;
-            double heading = System.Math.Atan2(dx, dy);
-            return (from.East + dx * t, from.North + dy * t, heading);
-        }
-    }
-
     private readonly StringBuilder _hudText = new(512);
     private readonly List<Enemy> _enemies = new();
     private readonly List<Bomber> _bombers = new();
@@ -497,7 +454,7 @@ public partial class Main : Node3D
     private double _structuresAltitude;
     private bool _structuresFinished;
     private double _structuresDrainSeconds;
-    private readonly List<StructuresPath> _structuresPaths = new();
+    private readonly List<StructuresFlightPath> _structuresPaths = new();
     private bool _spawnSet;
     private double _spawnEast;
     private double _spawnNorth;
@@ -1355,10 +1312,9 @@ public partial class Main : Node3D
             GD.Print($"[start] {_startLocationId}: {globeNote}");
         }
         if (_globe && (_legacyFar || _theatreRequest != TheatreCatalog.EuropeId
-            || !TheatreCatalog.IsInstalled(TheatreCatalog.EuropeId)
-            || _structuresTest))
+            || !TheatreCatalog.IsInstalled(TheatreCatalog.EuropeId)))
         {
-            GD.PushError("--globe requires a European solo sortie without legacy terrain or structure tests.");
+            GD.PushError("--globe requires a European solo sortie without legacy terrain.");
             _quitAfterInit = true;
             GetTree().Quit(2);
             return;
@@ -2781,7 +2737,7 @@ public partial class Main : Node3D
                 return false;
             }
 
-            var paths = new List<StructuresPath>();
+            var paths = new List<StructuresFlightPath>();
             foreach (JsonElement entry in root.GetProperty("paths").EnumerateArray())
             {
                 string name = entry.GetProperty("name").GetString() ?? "path";
@@ -2797,32 +2753,15 @@ public partial class Main : Node3D
                     points.Add((point[0].GetDouble(), point[1].GetDouble()));
                 }
 
-                if (points.Count < 2)
+                try
                 {
-                    error = $"{name}: needs at least two points";
+                    paths.Add(StructuresFlightPath.Create(name, points));
+                }
+                catch (ArgumentException argumentError)
+                {
+                    error = argumentError.Message;
                     return false;
                 }
-
-                var cumulative = new double[points.Count];
-                for (int i = 1; i < points.Count; i++)
-                {
-                    double dx = points[i].East - points[i - 1].East;
-                    double dy = points[i].North - points[i - 1].North;
-                    cumulative[i] = cumulative[i - 1] + System.Math.Sqrt(dx * dx + dy * dy);
-                }
-
-                if (cumulative[^1] < 100.0)
-                {
-                    error = $"{name}: path shorter than 100 m";
-                    return false;
-                }
-
-                paths.Add(new StructuresPath
-                {
-                    Name = name,
-                    Points = points,
-                    Cumulative = cumulative,
-                });
             }
 
             if (paths.Count == 0)
@@ -4471,7 +4410,9 @@ public partial class Main : Node3D
         if (_structuresFinished)
         {
             _structuresDrainSeconds += dt;
-            if ((_structures.PendingCount == 0 && _structuresDrainSeconds >= 1.25)
+            if ((_structures.PendingCount == 0
+                && (!_forestsTest || _forests.PendingCount == 0)
+                && _structuresDrainSeconds >= 1.25)
                 || _structuresDrainSeconds >= 5.0)
             {
                 GD.Print("[structures-test] complete");
@@ -4482,38 +4423,51 @@ public partial class Main : Node3D
             return;
         }
 
-        StructuresPath path = _structuresPaths[_structuresPathIndex];
-        _sim.Step(new Controls(
+        StructuresFlightPath path = _structuresPaths[_structuresPathIndex];
+        Controls levelControls = new Controls(
             Throttle: 1.0,
             GearDown: 0.0,
             Flaps: 0.0,
             Radiator: 0.5,
-            Mixture: 0.9), dt);
+            Mixture: 0.9);
+        if (_globeFlight is { } globeFlight)
+        {
+            globeFlight.Step(_sim, levelControls, dt);
+        }
+        else
+        {
+            _sim.Step(levelControls, dt);
+        }
 
-        _structuresPathDistance += _structuresSpeed * dt;
-        bool finished = _structuresPathDistance >= path.Length;
-        double distance = System.Math.Min(_structuresPathDistance, path.Length);
-        (double east, double north, double heading) = path.Sample(distance);
+        double gridScale = 1.0;
+        if (_globeFlight is not null)
+        {
+            StructuresFlightPath.SamplePoint current = path.Sample(_structuresPathDistance);
+            GlobeGeodesy.Geodetic geo = GlobeGeodesy.Unproject(
+                _heightmap.Meta.Origin.Easting + current.East,
+                _heightmap.Meta.Origin.Northing + current.North);
+            gridScale = GlobeGeodesy.Project(geo).Scale;
+        }
 
-        // Follow the ground with a short exponential lag: the aircraft stays at the
-        // requested AGL on gentle terrain and pitches smoothly instead of snapping
-        // to every height sample.
-        double target = _ground.HeightAt(east, north) + _structuresAgl;
-        double previous = _structuresAltitude;
-        double blend = 1.0 - System.Math.Exp(-dt / StructuresPath.AltitudeTauSeconds);
-        _structuresAltitude += (target - _structuresAltitude) * blend;
-        double climbRate = (_structuresAltitude - previous) / dt;
-        double pitch = System.Math.Clamp(
-            System.Math.Atan2(climbRate, _structuresSpeed), -0.14, 0.14);
-        Quat orientation = (Quat.FromHeading(heading)
-            * Quat.FromAxisAngle(Vec3.UnitY, pitch)).Normalized();
+        StructuresFlightPath.FixedAglStep step = StructuresFlightPath.StepFixedAgl(
+            path,
+            _structuresPathDistance,
+            _structuresAltitude,
+            _structuresSpeed,
+            _structuresAgl,
+            dt,
+            gridScale,
+            _ground.HeightAt);
 
-        _sim.State.Position = new Vec3(east, north, _structuresAltitude);
-        _sim.State.VelocityEnu = orientation.Rotate(new Vec3(_structuresSpeed, 0.0, 0.0));
-        _sim.State.Orientation = orientation;
+        _structuresPathDistance = step.Distance;
+        _structuresAltitude = step.Altitude;
+        _sim.State.Position = new Vec3(step.East, step.North, step.Altitude);
+        _sim.State.VelocityEnu = step.VelocityEnu;
+        _sim.State.Orientation = step.Orientation;
         _sim.State.AngularVelocityBody = Vec3.Zero;
+        _globeFlight?.ResetPoseFromGrid(_sim.State);
 
-        if (!finished)
+        if (!step.Finished)
         {
             return;
         }
@@ -4533,18 +4487,20 @@ public partial class Main : Node3D
     /// <summary>Teleports the scripted flight to the start of the next path.</summary>
     private void BeginStructuresPath(int index)
     {
-        StructuresPath path = _structuresPaths[index];
-        (double east, double north, double heading) = path.Sample(0.0);
+        StructuresFlightPath path = _structuresPaths[index];
         _structuresPathIndex = index;
         _structuresPathDistance = 0.0;
         _structuresFinished = false;
         _structuresDrainSeconds = 0.0;
-        _structuresAltitude = _ground.HeightAt(east, north) + _structuresAgl;
-        Quat orientation = Quat.FromHeading(heading);
-        _sim.State.Position = new Vec3(east, north, _structuresAltitude);
-        _sim.State.VelocityEnu = orientation.Rotate(new Vec3(_structuresSpeed, 0.0, 0.0));
-        _sim.State.Orientation = orientation;
+        double ground = _ground.HeightAt(path.Points[0].East, path.Points[0].North);
+        StructuresFlightPath.FixedAglPose start = StructuresFlightPath.StartFixedAgl(
+            path, _structuresSpeed, _structuresAgl, ground);
+        _structuresAltitude = start.Altitude;
+        _sim.State.Position = new Vec3(start.East, start.North, start.Altitude);
+        _sim.State.VelocityEnu = start.VelocityEnu;
+        _sim.State.Orientation = start.Orientation;
         _sim.State.AngularVelocityBody = Vec3.Zero;
+        _globeFlight?.ResetPoseFromGrid(_sim.State);
         GD.Print($"[structures-test] path {path.Name} start length={path.Length:F0} m");
     }
 
@@ -4827,7 +4783,7 @@ public partial class Main : Node3D
         bool airborne = _airStart || (dataStartApplied && startAirborne) || structuresStart
             || _strikeStart || _huntStart || _bomberStart || _duel;
         double structuresHeading = structuresStart
-            ? _structuresPaths[0].Sample(0.0).Heading : 0.0;
+            ? _structuresPaths[0].Sample(0.0).HeadingRad : 0.0;
         AircraftState state = airborne
             ? AircraftState.CreateAirborne(
                 _definition,
@@ -6447,7 +6403,7 @@ public partial class Main : Node3D
         // OSM cone scatter stays for theatres without one.
         _forests = new ForestStreamer { Name = "Forests", Globe = _renderOrigin.Globe };
         if (!HasUserFlag("--no-forest-detail"))
-            _forests.SetCanopyMaterial(_terrain.ForestCanopyMaterial);
+            _forests.SetCanopyMaterial(_terrain.ForestCanopyMaterial, _terrain.ForestCanopyLowlandMaterial);
         LoadingScreen.Step("Planting forests");
         _forests.Build(_heightmap, directory, !HasUserFlag("--no-forests"));
         _worldRoot.AddChild(_forests);
