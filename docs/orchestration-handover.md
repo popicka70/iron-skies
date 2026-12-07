@@ -29,7 +29,7 @@ ribbon floats ~50 m above the valley at Mostar (water/terrain follow-up), Ljublj
 | Lane (worktree) | Model | Branch | State | Brief(s) in `~/.cache/iron-skies/orchestration/briefs/` |
 |---|---|---|---|---|
 | `r34` | Antigravity Gemini (`launch_agy.sh r34 …`) | `feature/0010-r34-france-southeast` | handover from a stalled DeepSeek lane; merged main at `465afb58`; had started a **local** full build of `france-southeast-1944` at ~20:10 (killed by the reboot — redo it; the tile cache `~/.cache/iron-skies/tiles/france-southeast-1944` may shorten it); scratch `~/.cache/iron-skies/r34/` | `r34.md` (handover brief) + `r34-deepseek-launched.md` (original task) |
-| `landmarks-france-sw` | Ollama DeepSeek (opencode, title `landmarks-balkans-south`) | `feature/0010-landmarks-balkans-south` | started ~19:15; Sofia/Belgrade/Rila/Ohrid landmarks | `landmarks-balkans-south.md` |
+| `landmarks-france-sw` | Ollama DeepSeek (opencode, title `landmarks-balkans-south`) | `feature/0010-landmarks-balkans-south` | **done**: installed and merged 2026-12-07 | `landmarks-balkans-south.md` |
 
 Logs: `~/.cache/iron-skies/orchestration/logs/<title or lane>.log` (agy: the last JSON line holds `result.response` when finished).
 
