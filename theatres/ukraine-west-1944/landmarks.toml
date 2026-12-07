@@ -95,3 +95,13 @@ height_m = 46.0 # Meretyn & Pinsel 1744-60 Baroque-Rococo Greek-cross cathedral 
 model = "lviv-st-george-cathedral"
 model_heading_deg = 74 # +X ENE out the main Rococo entrance facade toward the Metropolitan Palace (heading 73.78 deg, envelope 43.69 x 24.99 m).
 ground_fit = "max_skirt" # 2.13 m hilltop relief (317.7..319.9 m MSL); seats cleanly on St George's Hill with -5.5 m plinth footings.
+
+[[landmark]]
+id = "kamianets-podilskyi-castle"
+name = "Kamianets-Podilskyi Old Castle & Zamkovyi Bridge"
+kind = "castle"
+source = "osm"
+osm = "way/274749273"
+height_m = 39.2 # 14th-17th c. Podolian fortress on the Smotrych canyon rock: 11 towers (incl. Rozhanka, Lanckoronska, Tenchynska with red-brick machicolation crowns and conical spires, Papska, Kovpak, Lyatska, Denna, Nova Zakhidna, Komendantska, Nova Skhidna, and north-cliff Water Tower), terraced curtain walls, courtyard barracks, and fortified Zamkovyi Bridge; survived intact into mid-1944.
+model = "kamianets-podilskyi-castle"
+model_heading_deg = 90 # +X ENE along the castle-to-bridge axis (heading 84.07 deg, envelope 303.17 x 162.08 m); per-feature GLO-90 offsets (dz relative to H_env_c = 176.65 m MSL) and -14..-42 m canyon footings fit the 28.7 m Smotrych gorge relief without max_skirt.
