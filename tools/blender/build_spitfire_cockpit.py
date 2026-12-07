@@ -605,8 +605,8 @@ def build(atlas: str, output: Path, exterior: Path):
         x1 = -.268 + (u1 - 0.5) * .040
         z0 = .342 + (v0 - 0.5) * .062
         z1 = .342 + (v1 - 0.5) * .062
-        lamp_obj = mesh(lamp_name, [(x0, .5624, z0), (x1, .5624, z0),
-                                    (x1, .5624, z1), (x0, .5624, z1)], [(0, 1, 2, 3)], dial)
+        lamp_obj = mesh(lamp_name, [(x0, .5618, z0), (x1, .5618, z0),
+                                    (x1, .5618, z1), (x0, .5618, z1)], [(0, 1, 2, 3)], dial)
         lamp_uv = lamp_obj.data.uv_layers.new().data
         for i, (uu, vv) in enumerate(((u0, v0), (u1, v0), (u1, v1), (u0, v1))):
             lamp_uv[i].uv = atlas_uv(SLOTS["ChassisIndicator"], uu, vv)
@@ -1337,10 +1337,27 @@ def build(atlas: str, output: Path, exterior: Path):
     m_faces.append(tuple(range(n_mir - 1, -1, -1)))
     m_faces.append(tuple((len(mir_rings) - 1) * n_mir + j for j in range(n_mir)))
     mesh("Mirror casting", m_verts, m_faces, rail, smooth=True)
-    # Thin chamfered black bezel rim & crisp recessed silvered glass angled -6 deg toward pilot eye
-    reflector_metal = material("CockpitMirror", (.56, .60, .60), .06, .96)
-    block("Mirror silvered face", (0.0, mir_cy - .0125, mir_cz), (.076, .004, .021),
-          reflector_metal, .0025, (math.radians(-6), 0, 0))
+    # Thin chamfered black bezel backing & dedicated live UV-mapped MirrorPane angled -6 deg toward pilot eye
+    reflector_metal = material("CockpitMirror", (.14, .15, .15), .32, .40)
+    block("Mirror silvered face", (0.0, mir_cy - .0095, mir_cz), (.078, .003, .023),
+          reflector_metal, .0015, (math.radians(-6), 0, 0))
+    tilt = math.radians(-6.0)
+    ct, st = math.cos(tilt), math.sin(tilt)
+    hw_m, hh_m = .0375, .0102
+    my_c = mir_cy - .0142
+    # Apply exact X rotation by -6 deg: (x, y_local, z_local) -> (x, -z_local*st, z_local*ct)
+    # so the top edge tilts forward (+Y) and the pane faces cleanly downward toward the pilot eye.
+    mir_corners = [
+        (-hw_m, my_c + hh_m * st, mir_cz - hh_m * ct),
+        (hw_m, my_c + hh_m * st, mir_cz - hh_m * ct),
+        (hw_m, my_c - hh_m * st, mir_cz + hh_m * ct),
+        (-hw_m, my_c - hh_m * st, mir_cz + hh_m * ct),
+    ]
+    mirror_pane = mesh("MirrorPane", mir_corners, [(0, 1, 2, 3)], reflector_metal)
+    mir_uv = mirror_pane.data.uv_layers.new().data
+    for i, coord in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
+        mir_uv[i].uv = coord
+    live.append(mirror_pane)
 
     def skin(name, ring_list):
         n = len(ring_list[0])

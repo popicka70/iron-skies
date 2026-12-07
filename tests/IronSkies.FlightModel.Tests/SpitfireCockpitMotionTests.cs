@@ -205,4 +205,43 @@ public class SpitfireCockpitMotionTests
         Assert.True(float.IsFinite(sink));
         Assert.Equal(0, allocated);
     }
+
+    [Fact]
+    public void MirrorScheduler_UpdatesImmediatelyThenThrottlesAndDisablesOutsideCockpit()
+    {
+        double acc = 0.0;
+        bool force = true;
+        double interval = SpitfireCockpitMotionModel.MirrorUpdateIntervalSec;
+
+        // First active frame fires immediately (so screenshots never see a blank mirror)
+        Assert.True(SpitfireCockpitMotionModel.ShouldUpdateMirror(ref acc, 1.0 / 600.0, interval, true, ref force));
+        Assert.False(force);
+
+        // Next 30 frames at 600 Hz (~0.05 s < 0.0667 s) do not trigger
+        int updates = 0;
+        for (int i = 0; i < 30; i++)
+        {
+            if (SpitfireCockpitMotionModel.ShouldUpdateMirror(ref acc, 1.0 / 600.0, interval, true, ref force))
+            {
+                updates++;
+            }
+        }
+        Assert.Equal(0, updates);
+
+        // Over 1 full second at 600 Hz, roughly 15 updates fire
+        acc = 0.0;
+        for (int i = 0; i < 600; i++)
+        {
+            if (SpitfireCockpitMotionModel.ShouldUpdateMirror(ref acc, 1.0 / 600.0, interval, true, ref force))
+            {
+                updates++;
+            }
+        }
+        Assert.InRange(updates, 14, 15);
+
+        // Outside cockpit view: never fires and resets accumulator
+        force = true;
+        Assert.False(SpitfireCockpitMotionModel.ShouldUpdateMirror(ref acc, 0.5, interval, false, ref force));
+        Assert.Equal(0.0, acc);
+    }
 }

@@ -1566,7 +1566,12 @@ public sealed partial class AircraftVisual : Node3D
         }
         if (_heroCockpit is not null)
         {
-            _heroCockpit.Root.Visible = active && useHeroCockpit;
+            bool heroVisible = active && useHeroCockpit;
+            _heroCockpit.Root.Visible = heroVisible;
+            if (_heroCockpit is SpitfireCockpit spitfireCockpit)
+            {
+                spitfireCockpit.SetActive(heroVisible);
+            }
         }
         if (_fighterCockpit is not null)
         {

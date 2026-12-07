@@ -156,6 +156,10 @@ public static class SpitfireCockpitMotionModel
             SelectorPitchDeg: selector);
     }
 
+    // Live rear-view mirror SubViewport cadence (15 Hz update while in cockpit view;
+    // disabled outside cockpit view for 0 ms overhead).
+    public const double MirrorUpdateIntervalSec = 1.0 / 15.0;
+
     /// <summary>
     /// Computes the panel pneumatic flap finger-lever (#5) X rotation from flap extension (0 = UP, 1 = DOWN).
     /// </summary>
@@ -163,6 +167,43 @@ public static class SpitfireCockpitMotionModel
     {
         double f = SanitizeClamp(flapPosition, 0.0, 1.0);
         return (float)(FlapLeverUpDeg + (FlapLeverDownDeg - FlapLeverUpDeg) * f);
+    }
+
+    /// <summary>
+    /// Pure update-rate scheduler for the low-res rear-view mirror SubViewport.
+    /// Returns true on the first active frame (<paramref name="forceImmediate"/>) and
+    /// at most once per <paramref name="intervalSec"/> while <paramref name="cockpitActive"/> is true;
+    /// always returns false outside cockpit view.
+    /// </summary>
+    public static bool ShouldUpdateMirror(
+        ref double accumulatorSec,
+        double deltaSec,
+        double intervalSec,
+        bool cockpitActive,
+        ref bool forceImmediate)
+    {
+        if (!cockpitActive)
+        {
+            accumulatorSec = 0.0;
+            return false;
+        }
+        if (forceImmediate)
+        {
+            forceImmediate = false;
+            accumulatorSec = 0.0;
+            return true;
+        }
+        if (double.IsFinite(deltaSec) && deltaSec > 0.0)
+        {
+            accumulatorSec += deltaSec;
+        }
+        double interval = intervalSec > 1e-6 ? intervalSec : MirrorUpdateIntervalSec;
+        if (accumulatorSec >= interval)
+        {
+            accumulatorSec %= interval;
+            return true;
+        }
+        return false;
     }
 
     private static double SanitizeClamp(double value, double min, double max)
