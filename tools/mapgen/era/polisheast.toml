@@ -153,6 +153,19 @@ max_levels = 6
 # Only retail zones drop outright: the rebuilt Warsaw/Kraków cores are mapped
 # `landuse=commercial` in places and the period offices are targets, not clutter.
 landuse = ["retail"]
+# Opt-in per-object post-war drops by real OSM way/relation id (absent or
+# empty = off; runs before `[keep]`, re-check on a PBF repin).
+osm_ways = [
+  # Brest Fortress, "Bayonet" memorial obelisk (Штык-абеліск / Штык-обелиск,
+  # wikidata Q115430196): part of the Brest Hero-Fortress Memorial Complex
+  # unveiled 25 September 1971 (en/ru/be Wikipedia "Brest Fortress"); did not
+  # exist in June 1944. Owned by poland-east-1944 under the Geofabrik Poland
+  # `.poly` outline and verified in pinned poland-261204.osm.pbf (`building=yes`,
+  # `historic=memorial`, `man_made=obelisk`, `height=104.5`, undated, 26.9 m²):
+  # `[keep]` protects its `historic` tag and renders it as a 103 m generic red
+  # tower inside the fortress precinct.
+  996636721,
+]
 
 [drop.modern_slabs]
 # Post-war slab and tower blocks (playbook §5.3). The Polish panel estates are

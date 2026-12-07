@@ -576,6 +576,136 @@ class PostWarHeritageTests(unittest.TestCase):
                        "building:levels": "30"}), ERA))
 
 
+class DropOsmIdTests(unittest.TestCase):
+    """Opt-in `[drop] osm_ways` and `[drop] osm_relations` (spec 0010)."""
+
+    @staticmethod
+    def way_fp(way_id: int, tags=None, *, ring: int = 0, area_side: float = 20.0,
+               **kwargs):
+        kwargs.setdefault("ghsl", 1.0)
+        fp = footprint(rect(0, 0, area_side, area_side), tags or {"building": "yes"},
+                       **kwargs)
+        fp.id = ((way_id << 1) << 3) | ring
+        return fp
+
+    @staticmethod
+    def rel_fp(rel_id: int, tags=None, *, ring: int = 0, area_side: float = 20.0,
+               **kwargs):
+        kwargs.setdefault("ghsl", 1.0)
+        fp = footprint(rect(0, 0, area_side, area_side), tags or {"building": "yes"},
+                       **kwargs)
+        fp.id = (((rel_id << 1) | 1) << 3) | ring
+        return fp
+
+    def test_footprint_osm_source_decodes_way_and_relation_ids_across_rings(self):
+        for ring in range(8):
+            way_fp_id = ((27830307 << 1) << 3) | ring
+            rel_fp_id = (((27830307 << 1) | 1) << 3) | ring
+            self.assertEqual(bs.footprint_osm_source(way_fp_id), ("way", 27830307))
+            self.assertEqual(bs.footprint_osm_source(rel_fp_id), ("relation", 27830307))
+
+    def test_osm_way_drops_matching_way_only(self):
+        era = copy.deepcopy(ERA)
+        era["drop"]["osm_ways"] = [123456]
+        for ring in (0, 3):
+            self.assertEqual(
+                bs.drop_reason(self.way_fp(123456, ring=ring), era), "osm_way")
+        # Same numeric id as a relation must not match osm_ways.
+        self.assertIsNone(bs.drop_reason(self.rel_fp(123456), era))
+        # Unlisted way is unaffected.
+        self.assertIsNone(bs.drop_reason(self.way_fp(654321), era))
+
+    def test_osm_relation_drops_matching_relation_only(self):
+        era = copy.deepcopy(ERA)
+        era["drop"]["osm_relations"] = [98765]
+        for ring in (0, 2):
+            self.assertEqual(
+                bs.drop_reason(self.rel_fp(98765, ring=ring), era), "osm_relation")
+        # Same numeric id as a closed way must not match osm_relations.
+        self.assertIsNone(bs.drop_reason(self.way_fp(98765), era))
+        self.assertIsNone(bs.drop_reason(self.rel_fp(56789), era))
+
+    def test_absent_or_empty_lists_are_off(self):
+        fp_way = self.way_fp(27830307, {"building": "yes", "amenity": "place_of_worship"})
+        fp_rel = self.rel_fp(3000, {"building": "yes"})
+        self.assertNotIn("osm_ways", ERA["drop"])
+        self.assertNotIn("osm_relations", ERA["drop"])
+        self.assertIsNone(bs.drop_reason(fp_way, ERA))
+        self.assertIsNone(bs.drop_reason(fp_rel, ERA))
+        empty = copy.deepcopy(ERA)
+        empty["drop"]["osm_ways"] = []
+        empty["drop"]["osm_relations"] = []
+        self.assertIsNone(bs.drop_reason(fp_way, empty))
+        self.assertIsNone(bs.drop_reason(fp_rel, empty))
+
+    def test_beats_keep_rules_and_keep_osm_ids(self):
+        era = copy.deepcopy(ERA)
+        era["drop"]["osm_ways"] = [424242]
+        era["drop"]["osm_relations"] = [535353]
+        # Even if the exact area id is also in [keep] osm_ids, [drop] wins.
+        era["keep"]["osm_ids"] = [424242 << 1, (535353 << 1) | 1]
+        for tags in (
+            {"building": "yes", "amenity": "place_of_worship"},
+            {"building": "church"},
+            {"building": "yes", "historic": "memorial"},
+            {"building": "yes", "heritage": "yes"},
+            {"building": "yes", "start_date": "1108"},
+            {"building": "yes"},
+        ):
+            with self.subTest(tags=tags):
+                self.assertEqual(bs.drop_reason(self.way_fp(424242, tags), era), "osm_way")
+                self.assertEqual(
+                    bs.drop_reason(self.rel_fp(535353, tags), era), "osm_relation")
+
+    def test_order_relative_to_tiny_water_and_post_war_heritage(self):
+        era = copy.deepcopy(ERA)
+        era["drop"]["osm_ways"] = [77777]
+        era["drop"]["post_war_heritage"] = {
+            "min_levels": 5, "min_height_m": 30,
+            "building": ["yes"], "keep_building": [],
+            "site": [{"name": "test", "east_m": 0.0, "north_m": 0.0, "radius_m": 500.0}],
+        }
+        # Explicit osm_way beats post_war_heritage so diagnostics name the override.
+        tall = self.way_fp(77777, {"building": "yes", "historic": "memorial", "height": "104.5"})
+        self.assertEqual(bs.drop_reason(tall, era), "osm_way")
+        # Tiny and 1944 water still run first.
+        tiny = self.way_fp(77777, {"building": "yes"}, area_side=4.0)
+        self.assertEqual(bs.drop_reason(tiny, era), "tiny")
+        wet = self.way_fp(77777, {"building": "yes"}, water_reason="water_1944")
+        self.assertEqual(bs.drop_reason(wet, era), "water_1944")
+
+    def test_kyiv_st_michaels_dropped_and_refectory_kept_in_ruthenian(self):
+        era = sc.load_era("ruthenian")
+        cathedral = self.way_fp(27830307, {
+            "building": "yes", "amenity": "place_of_worship",
+            "name": "Михайлівський собор",
+        })
+        bell_tower = self.way_fp(514344711, {
+            "building": "yes", "name": "Дзвінниця Михайлівського собору",
+        })
+        refectory = self.way_fp(53264541, {
+            "building": "yes", "amenity": "place_of_worship",
+            "name": "Трапезний храм Іоана Богослова",
+        })
+        self.assertEqual(bs.drop_reason(cathedral, era), "osm_way")
+        self.assertEqual(bs.drop_reason(bell_tower, era), "osm_way")
+        self.assertIsNone(bs.drop_reason(refectory, era))
+
+    def test_brest_bayonet_obelisk_dropped_in_polisheast(self):
+        era = copy.deepcopy(sc.load_era("polisheast"))
+        theatre = sc.load_theatre("poland-east-1944")
+        bs.prepare_era_sites(era, theatre)
+        obelisk = self.way_fp(996636721, {
+            "building": "yes", "historic": "memorial", "man_made": "obelisk",
+            "height": "104.5", "name": "Штык-абеліск",
+        }, area_side=5.2, ghsl=0.0, settlement="rural")
+        self.assertEqual(bs.drop_reason(obelisk, era), "osm_way")
+        without = copy.deepcopy(era)
+        without["drop"].pop("osm_ways", None)
+        # Without osm_ways, `historic=memorial` keeps it via [keep].
+        self.assertIsNone(bs.drop_reason(obelisk, without))
+
+
 class CoreDistanceTests(unittest.TestCase):
     """The historic-core test uses the nearest city/town node (spec 0009 item 5)."""
 
