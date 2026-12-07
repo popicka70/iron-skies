@@ -3229,7 +3229,9 @@ class LandmarkSchemaTests(unittest.TestCase):
                    ("italy-central-south-1944", "colosseum"),
                    ("italy-central-south-1944", "castel-sant-angelo"),
                    ("italy-central-south-1944", "pantheon-rome"),
-                   ("italy-central-south-1944", "castel-nuovo")}
+                   ("italy-central-south-1944", "castel-nuovo"),
+                   ("poland-west-1944", "wawel-castle"),
+                   ("poland-west-1944", "wawel-cathedral")}
         ring = ((0., 0.), (20., 0.), (20., 10.), (0., 10.))
         for path in sorted(lm.THEATRES.glob("*/landmarks.toml")):
             theatre = path.parent.name
