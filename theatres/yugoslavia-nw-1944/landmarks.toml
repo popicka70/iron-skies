@@ -67,3 +67,14 @@ height_m = 26.2 # 305 AD octagonal Roman Mausoleum of Diocletian with 24-column 
 west_towers_m = 57.0 # 13th-16th c. Romanesque-Gothic Bell Tower of St Domnius (reconstructed 1890-1908, intact in mid-1944).
 model = "split-st-domnius-cathedral"
 model_heading_deg = 100 # +X ESE toward the 17th-c. east choir (long edge bears 99.76 deg).
+
+[[landmark]]
+id = "diocletians-palace-split"
+name = "Diocletian's Palace Walls, Split"
+kind = "castle"
+source = "osm"
+osm = "way/124199075"
+height_m = 21.5 # 305 AD Roman limestone perimeter walls (Golden Gate, Silver Gate, South Riva arcaded sea wall), 3 surviving corner towers (25.5 m) and Vestibule rotunda.
+replace_generic = false # Preserves Split's medieval old-town houses built inside Diocletian's Palace.
+model = "diocletians-palace-split"
+model_heading_deg = 189 # +X SSW toward the Riva waterfront sea wall (long edge bears 188.91 deg).
