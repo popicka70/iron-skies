@@ -86,12 +86,17 @@ def sample_canopy_ring(y: float, bvh: BVHTree, count: int = 97, base_z: float = 
     return sym
 
 
-def bake_contact_ao(obj):
+def bake_contact_ao(obj, occluder_bvh=None):
     """Pack short-range hemisphere visibility in UV2.x, independent of atlas UVs."""
     data = obj.data
     data.calc_loop_triangles()
-    bvh = BVHTree.FromPolygons([v.co for v in data.vertices],
-                               [t.vertices for t in data.loop_triangles], all_triangles=True)
+    mw = obj.matrix_world
+    rot = mw.to_3x3().normalized()
+    if occluder_bvh is None:
+        bvh = BVHTree.FromPolygons([mw @ v.co for v in data.vertices],
+                                   [t.vertices for t in data.loop_triangles], all_triangles=True)
+    else:
+        bvh = occluder_bvh
     samples = []
     for i in range(16):
         z = math.sqrt((i + .5) / 16)
@@ -100,13 +105,14 @@ def bake_contact_ao(obj):
         samples.append((r * math.cos(phi), r * math.sin(phi), z))
     values = []
     for v in data.vertices:
-        normal = v.normal
+        normal = (rot @ v.normal)
         if normal.length_squared < 1e-8:
             values.append(1.0)
             continue
+        normal.normalize()
         tangent = normal.cross(Vector((0, 0, 1) if abs(normal.z) < .8 else (0, 1, 0))).normalized()
         bitangent = normal.cross(tangent)
-        origin = v.co + normal * .0015
+        origin = (mw @ v.co) + normal * .0015
         obscured = 0.0
         for x, y, z in samples:
             _, _, _, distance = bvh.ray_cast(origin, x * tangent + y * bitangent + z * normal, .115)
@@ -990,32 +996,51 @@ def build(atlas: str, output: Path, exterior: Path):
                     rivet("Harness stitch", p, (0, 1, 0), .00115, webbing)
         block("Sutton buckle", (w + s * .014, -.470, .202), (.046, .012, .027), steel)
 
-    rod("Control column", (0, .266, -.054), (0, .217, .254), .022, alloy, 28)
-    # Sculpted pleated rubber bellows gaiter
+    # Sculpted pleated rubber bellows gaiter (stays fixed to floor flange)
     build_pleated_boot("Column boot", 0.0, .266, -.080, .018, .068, .029, rubber)
     smooth_block("Column boot mounting flange", (0, .266, -.092), (.164, .150, .031), rail, .005, segments=4)
+
+    # Articulated Spitfire control column (pitch fore/aft about floor pivot)
+    # and column-top hinged spade grip (roll left/right about top pivot pin).
+    col_pivot = (0.0, .266, -.054)
+    spade_pivot = (0.0, .217, .254)
+    column_parts = [
+        rod("Control column", col_pivot, spade_pivot, .022, alloy, 28),
+        # Machined roll-hinge clevis & fore-aft pivot pin at column top (AP 1565J / FOF / Kbely)
+        disk("Column roll hinge boss", 0.0, .212, .254, .018, .028, steel, 20),
+        disk("Column roll hinge bolt", 0.0, .196, .254, .007, .008, alloy, 6),
+    ]
     # Twin flexible braided pneumatic hoses + alloy ferrules running down the control column (Kbely photo)
     for sx in (-.018, .018):
-        smooth_pipe("Column pneumatic hose", [
+        column_parts.append(smooth_pipe("Column pneumatic hose", [
             (sx, .202, .258), (sx * 1.15, .196, .205),
             (sx * 1.25, .218, .120), (sx * 1.10, .246, .030), (sx * 0.90, .260, -.018),
-        ], .0055, rubber, resolution=3)
-        rod("Column hose ferrule", (sx, .202, .246), (sx, .202, .262), .0075, alloy, 12)
+        ], .0055, rubber, resolution=3))
+        column_parts.append(rod("Column hose ferrule", (sx, .202, .246), (sx, .202, .262), .0075, alloy, 12))
+
     grip_y, grip_z = .204, .319
-    # High-res smooth sculpted Spitfire spade grip torus (64x20, subtle cord-wrapped grip swells)
-    build_spade_ring("Spade grip casting", grip_y, grip_z, .069, .0125, black)
-    rod("Spade grip web", (0, grip_y, .253), (0, grip_y, .349), .011, alloy, 20)
-    # Iconic large brushed light-alloy SAFE/FIRE gun-firing button housing at 11 o'clock (FOF photo!)
-    smooth_block("Gun firing housing", (-.026, grip_y - .010, grip_z + .064), (.028, .034, .054),
-                 alloy, .0045, segments=4, rotation=(0, math.radians(-16), 0))
-    smooth_block("Gun firing slide", (-.026, grip_y - .025, grip_z + .064), (.016, .010, .022),
-                 steel, .0015, segments=2, rotation=(0, math.radians(-16), 0))
-    smooth_disk("Spade grip centre", 0, grip_y - .013, .340, .020, .016, black, n=32, edge=.0025)
-    smooth_disk("Grip button guard", 0, grip_y - .023, .340, .012, .010, alloy, n=24, edge=.0015)
-    build_smooth_knob("Grip button", 0, grip_y - .030, .340, .008, .006, .008, black)
-    rod("Brake hand lever", (-.047, grip_y - .022, .295), (.031, grip_y - .031, .316), .0058, alloy, 20)
-    rod("Brake lever pivot arm", (0, grip_y - .010, .300),
-        (-.047, grip_y - .022, .295), .0045, steel, 14)
+    spade_parts = [
+        # High-res smooth sculpted Spitfire spade grip torus (64x20, subtle cord-wrapped grip swells)
+        build_spade_ring("Spade grip casting", grip_y, grip_z, .069, .0125, black),
+        # Articulated spade-grip yoke straddling the column-top roll hinge
+        disk("Spade grip hinge collar", 0.0, grip_y, .254, .016, .018, black, 20),
+        rod("Spade grip web", (0, grip_y, .253), (0, grip_y, .349), .011, alloy, 20),
+        # Iconic large brushed light-alloy SAFE/FIRE gun-firing button housing at 11 o'clock (FOF photo!)
+        smooth_block("Gun firing housing", (-.026, grip_y - .010, grip_z + .064), (.028, .034, .054),
+                     alloy, .0045, segments=4, rotation=(0, math.radians(-16), 0)),
+        smooth_block("Gun firing slide", (-.026, grip_y - .025, grip_z + .064), (.016, .010, .022),
+                     steel, .0015, segments=2, rotation=(0, math.radians(-16), 0)),
+        smooth_disk("Spade grip centre", 0, grip_y - .013, .340, .020, .016, black, n=32, edge=.0025),
+        smooth_disk("Grip button guard", 0, grip_y - .023, .340, .012, .010, alloy, n=24, edge=.0015),
+        build_smooth_knob("Grip button", 0, grip_y - .030, .340, .008, .006, .008, black),
+        rod("Brake hand lever", (-.047, grip_y - .022, .295), (.031, grip_y - .031, .316), .0058, alloy, 20),
+        rod("Brake lever pivot arm", (0, grip_y - .010, .300),
+            (-.047, grip_y - .022, .295), .0045, steel, 14),
+    ]
+    animated_specs = [
+        ("ControlColumn", column_parts, col_pivot, None),
+        ("SpadeGrip", spade_parts, spade_pivot, "ControlColumn"),
+    ]
 
     # -----------------------------------------------------------------------
     # Authentic RAF Mk II* Reflector Gunsight (Stores Ref 8B/2361, May 1944)
@@ -1360,9 +1385,56 @@ def build(atlas: str, output: Path, exterior: Path):
         bpy.context.view_layer.objects.active = obj
         for mod in list(obj.modifiers):
             bpy.ops.object.modifier_apply(modifier=mod.name)
-    static = [obj for obj in collection.objects if obj not in live]
+
+    animated_part_set = {p for _, parts, _, _ in animated_specs for p in parts}
+    animated_nodes: dict[str, bpy.types.Object] = {}
+    animated_pivots: dict[str, Vector] = {}
+    for node_name, parts, pivot, parent_name in animated_specs:
+        pivot_vec = Vector(pivot)
+        joined = join_cockpit_meshes(node_name, parts, collection)
+        # Apply EdgeSplit modifier added by join_cockpit_meshes before shifting pivot
+        bpy.context.view_layer.objects.active = joined
+        for mod in list(joined.modifiers):
+            bpy.ops.object.modifier_apply(modifier=mod.name)
+        # Convert world-space vertices into local pivot space
+        mw = joined.matrix_world.copy()
+        for v in joined.data.vertices:
+            v.co = (mw @ v.co) - pivot_vec
+        joined.matrix_world.identity()
+        if parent_name is not None:
+            parent_obj = animated_nodes[parent_name]
+            joined.parent = parent_obj
+            joined.location = pivot_vec - animated_pivots[parent_name]
+        else:
+            joined.location = pivot_vec
+        animated_nodes[node_name] = joined
+        animated_pivots[node_name] = pivot_vec
+        live.append(joined)
+
+    static = [obj for obj in collection.objects if obj not in live and obj not in animated_part_set]
     structure = join_cockpit_meshes("CockpitStructure", static, collection)
-    bake_contact_ao(structure)
+    bpy.context.view_layer.objects.active = structure
+    for mod in list(structure.modifiers):
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+    bpy.context.view_layer.update()
+
+    # Build a combined world-space BVH (static structure + neutral animated controls)
+    # so ContactAO UV2 is accurate across both static and animated assemblies.
+    ao_targets = [structure, *animated_nodes.values()]
+    bvh_verts = []
+    bvh_tris = []
+    vert_offset = 0
+    for ao_obj in ao_targets:
+        ao_data = ao_obj.data
+        ao_data.calc_loop_triangles()
+        mw = ao_obj.matrix_world
+        bvh_verts.extend(mw @ v.co for v in ao_data.vertices)
+        bvh_tris.extend(tuple(idx + vert_offset for idx in t.vertices) for t in ao_data.loop_triangles)
+        vert_offset += len(ao_data.vertices)
+    combined_bvh = BVHTree.FromPolygons(bvh_verts, bvh_tris, all_triangles=True)
+    for ao_obj in ao_targets:
+        bake_contact_ao(ao_obj, combined_bvh)
+
     output.parent.mkdir(parents=True, exist_ok=True)
     export_glb(str(output), list(collection.objects))
 

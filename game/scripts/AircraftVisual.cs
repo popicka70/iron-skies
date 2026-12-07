@@ -1252,7 +1252,11 @@ public sealed partial class AircraftVisual : Node3D
         double rpm2 = sim.EngineCount > 2 ? sim.EngineRpmAt(2) : rpm1;
         double rpm3 = sim.EngineCount > 3 ? sim.EngineRpmAt(3) : rpm2;
         UpdateEngines(rpm0, rpm1, rpm2, rpm3, sim.FlapPosition, sim.GearPosition, delta);
-        if (_heroCockpit is { Root.Visible: true } heroCockpit)
+        if (_heroCockpit is SpitfireCockpit spitfireCockpit && spitfireCockpit.Root.Visible)
+        {
+            spitfireCockpit.UpdateFrom(sim, delta, controls, trueHeadingDegrees);
+        }
+        else if (_heroCockpit is { Root.Visible: true } heroCockpit)
         {
             heroCockpit.UpdateFrom(sim, trueHeadingDegrees);
         }

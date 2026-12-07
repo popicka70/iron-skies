@@ -19,13 +19,22 @@ internal sealed class SpitfireCockpit : IHeroCockpit
     private readonly Dictionary<string, Node3D> _moving;
     private readonly ShaderMaterial _horizon;
     private readonly Vector3 _slipCenter;
+    private readonly Node3D? _controlColumn;
+    private readonly Node3D? _spadeGrip;
 
-    private SpitfireCockpit(Node3D root, Dictionary<string, Node3D> moving, ShaderMaterial horizon)
+    private SpitfireCockpit(
+        Node3D root,
+        Dictionary<string, Node3D> moving,
+        ShaderMaterial horizon,
+        Node3D? controlColumn,
+        Node3D? spadeGrip)
     {
         Root = root;
         _moving = moving;
         _horizon = horizon;
         _slipCenter = moving["SlipBall"].Position;
+        _controlColumn = controlColumn;
+        _spadeGrip = spadeGrip;
     }
 
     public Node3D Root { get; }
@@ -88,11 +97,26 @@ internal sealed class SpitfireCockpit : IHeroCockpit
             SetSpitfireShowcaseGlass(gauges, baseOpacity: 0.012f, fresnelGain: 0.24f, envRefl: 0.34f, roughness: 0.025f, edgeStrength: 0.0f, grimeStrength: 0.005f, reflector: false, priority: 1, localRefl: localRefl, localReflStrength: 0.40f);
         }
         SetSpitfireShowcaseFinishes(structure);
+        Node3D? controlColumn = BindAnimatedControl(root, "ControlColumn");
+        Node3D? spadeGrip = BindAnimatedControl(root, "SpadeGrip");
         AddSpitfireSkyBounce(root, hood, armour, reflector);
         root.Name = "CockpitInteriorHero";
         parent.AddChild(root);
         GD.Print("[cockpit] Spitfire LF IX 3D panel active");
-        return new SpitfireCockpit(root, moving, horizon);
+        return new SpitfireCockpit(root, moving, horizon, controlColumn, spadeGrip);
+    }
+
+    private static Node3D? BindAnimatedControl(Node3D root, string name)
+    {
+        if (root.FindChild(name, true, false) is not Node3D node)
+        {
+            return null;
+        }
+        if (node is MeshInstance3D mesh)
+        {
+            SetSpitfireShowcaseFinishes(mesh);
+        }
+        return node;
     }
 
     /// <summary>Spitfire-only canopy-opening diffuse sky bounce coupled to scene solar
@@ -296,7 +320,10 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         }
     }
 
-    public void UpdateFrom(AircraftSimulator sim, double? trueHeadingDegrees)
+    public void UpdateFrom(AircraftSimulator sim, double? trueHeadingDegrees) =>
+        UpdateFrom(sim, 0.0, Controls.Neutral, trueHeadingDegrees);
+
+    public void UpdateFrom(AircraftSimulator sim, double delta, Controls controls, double? trueHeadingDegrees)
     {
         // Use dynamic pressure rather than true airspeed; no pitot compressibility or instrument error.
         SetAngle("NeedleAirspeed", AirspeedAngle(
@@ -331,6 +358,18 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         // 85-gal installation, assuming gravity feed from the upper tank.
         double fraction = sim.State.FuelKg / sim.Definition.FuelMassKg;
         SetAngle("NeedleFuel", Linear(Math.Clamp(85 * fraction, 0, 37), 0, 40));
+
+        // Live control column (floor-pivot pitch) and column-top hinged spade grip (roll).
+        SpitfireCockpitMotionModel.StickAngles stick =
+            SpitfireCockpitMotionModel.ComputeStickAnglesDeg(controls.Elevator, controls.Aileron);
+        if (_controlColumn is not null)
+        {
+            _controlColumn.RotationDegrees = new Vector3(stick.ColumnPitchDeg, 0.0f, 0.0f);
+        }
+        if (_spadeGrip is not null)
+        {
+            _spadeGrip.RotationDegrees = new Vector3(0.0f, 0.0f, stick.SpadeRollDeg);
+        }
     }
 
     private void SetAngle(string name, float clockwiseDegrees) =>
