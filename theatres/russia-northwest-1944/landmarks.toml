@@ -153,3 +153,24 @@ height_m = 72.0
 replace_generic = false
 model = "pskov-trinity-cathedral"
 model_heading_deg = 53.0520 # +X towards the east apses; OSM envelope heading.
+
+[[landmark]]
+id = "oreshek-fortress"
+name = "Oreshek (Shlisselburg) Fortress"
+kind = "castle"
+source = "osm"
+# `relation/1732012` (historic=castle), the island citadel. The 340-man
+# garrison held it for almost 500 days (September 1941 - January 1943) under
+# more than 2,000 air and artillery strikes; the fortress came out of the war
+# "wounded and half-ruined", its roofs and upper stages gone and the 1831
+# John the Baptist cathedral wrecked (ru.wikipedia; spbvedomosti; Kirpichnikov
+# & Savkov). The four mapped towers are roofless, the south curtain breached
+# and the cathedral a roofless shell. 342.049 x 163.916 m envelope, long edge
+# bearing 25.4779 deg. The island samples 4.0-8.5 m above lake level in the
+# GLO-90 stack, so the fortress stands on land inside the water pack; the
+# footings reach below lake level.
+osm = "relation/1732012"
+height_m = 12.0
+replace_generic = false
+model = "oreshek-fortress"
+model_heading_deg = 25.4779 # +X along the long island axis; OSM envelope heading.
