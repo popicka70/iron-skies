@@ -394,3 +394,21 @@ Telemetry carries `viewOuterKm`, `farPlaneKm`, `farVerts`, `farTris`,
 - 2026-12-05 — round 2 acceptance — review 24 matched altitude/camera pairs,
   four water-area spot checks and six river replays. Worst steady frame-time
   delta at 2,400 m: +2.44%; takeoff, mission and multiplayer gates pass.
+- 2026-12-07 — `e31b07b2` — low-sun atmospheric sky and fog coupling (`SkyAtmosphereModel`
+  + `sky_atmosphere.gdshader`): Kasten–Young optical air-mass curve drives warm golden/dawn
+  Rayleigh–Mie horizon, solar disc/corona, directional light colour/energy, depth-fog tint,
+  water/cloud reflections and IBL below 24° solar elevation while keeping midday (≥ 24°)
+  bit-identical (`ProceduralSkyMaterial`, 42° sky-band CIE76 ΔE mean 0.18, p95 0.73 ≤ 2.0).
+- 2026-12-07 — `5ec21071`, `b063b681`, `f20ab3d0` — visual polish pass 1:
+  (1) Held the exact azimuthal horizon sky (+ low-sun Mie glow) across the Earth-curvature
+  dip in `sky_atmosphere.gdshader` (`EYEDIR.y` 0..−0.06) and matched `ProceduralSkyMaterial`
+  `GroundHorizonColor` to `skyHorizon` (`GroundCurve = 0.65`, upper sky unchanged), removing
+  the curved sea-horizon grey skirt in flat and `--globe` modes at noon and low sun;
+  (2) Replaced `Cloudscape` `Sprite3D` with a shared `QuadMesh` + `cloud_billboard.gdshader`
+  and `CloudLightingModel` adding dual-lobe Henyey–Greenstein forward scattering, thin-edge
+  silver lining, and azimuthal low-sun sky ambient (dawn/dusk backlit cloud floor 117.1 →
+  138.5 / peak 210.6 → 245.5; midday fixed-pose cloud-pixel mean ΔE = 1.56 ≤ 2.0; Normandy
+  dawn frame p50 −0.220 ms);
+  (3) Added axis-aligned mip + distance fading and large-scale ALG wear lanes / repair bays
+  to `airfield.gdshader` (`AirfieldPspFadeModel`; 50 m waffle row-diff 3.33 → 0.41, −88%;
+  16 px macro variation 4.53 → 7.06, +56%; airfield ground frame p50 +0.036 ms).

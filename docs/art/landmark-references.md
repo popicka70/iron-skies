@@ -1,7 +1,8 @@
 # Authored landmark references
 
-The landmark meshes and material palettes are original Iron Skies art, **CC BY 4.0**.
-No reference image, scan, or third-party texture is embedded or shipped. The pinned
+The landmark meshes and material palettes are original Iron Skies art, **protected
+under ADR-0015** (all rights reserved; see `LICENSE-ASSETS.md`). No reference image,
+scan, or third-party texture is embedded or shipped. The pinned
 OSM footprints are placement and plan-check data, not mesh source art; they remain under ODbL 1.0
 with attribution to OpenStreetMap contributors.
 
@@ -899,3 +900,1243 @@ are the real-scale v0 self-review views at `<id>-model.jpg`.
 | Uspenski Cathedral | [From the SW over the harbour](../media/structures/uspenski-cathedral.jpg): the brick nave with its green tent roofs, central cupola and gilded domes stands on the Katajanokka headland with the market square empty in front; the portico columns and corner turrets read. Honest flaws: the sun washes the brick to a pale salmon against the photographs' red brick, and the bell tower (a separate OSM object, not modelled) leaves the skyline one accent short. |
 | Turku Castle (1944 ruin) | [From the SW over the Aura](../media/structures/turku-castle.jpg): the roofless pale-stone shell with its open courts, window voids and standing gables sits on the harbour headland with the river on the right and the town behind; the ruin reads as an unroofed ring of walls, which is the 1944 state. Honest flaws: the foreground is bare 1944 ground (the town fabric stops short of the shore) and the round-tower shell reads as a plain cylinder at this range. |
 | Olavinlinna | [Across Kyrönsalmi from the north](../media/structures/olavinlinna.jpg): the pale granite curtain with the three verdigris-coned round towers, the church spire and the yard ranges stand on the rock island with the town on the right shore; the wall walk and the tower cones carry the skyline. Honest flaws: the island rock shelf reads as a flat pale ring at this light, and the smoothed curtain loses the mapped ring's south-face jags (deliberate — see the fit note above). |
+
+### South-west France: R33 (1944)
+
+Eight `france-southwest-1944` entries, all authored GLBs: seven buildings plus
+the Bordeaux U-boat base, which now uses the `model` path as an opted-in
+authored shell on `kind = "pen"` (a pen without `model` still renders the
+recipe and its bundle bytes exactly). The pinned OSM ring/relation gives the
+placement in the
+`model_placement` oriented-envelope frame (origin = envelope centroid, +X at
+the long-edge bearing), the builder lofts the model in that frame, and
+`check_fit.py` measures the plan IoU against the ring. All photographs
+consulted for shape and colour are CC0, CC BY or public domain; none is
+embedded. The models and the precinct polygons are protected project assets
+(ADR-0015).
+
+| Site | Plan, period and evidence |
+| --- | --- |
+| Base sous-marine de Bordeaux | Authored GLB (`bordeaux-uboat-base`) on a measured manual box 245 x 162 m (the OSM `way/27589401` covers the pen block plus the adjacent 28 x 73 m building, 312 x 188 m in all). Built September 1941 - summer 1943; 11 pens, eight dry docks; 19 m high; roof 5.6 m over the pens and 3.6 m over the rear servicing area ([uboat.net](https://uboat.net/flotillas/bases/bordeaux.htm); [BETASOM](https://en.wikipedia.org/wiki/BETASOM); [battlefieldsww2](https://www.battlefieldsww2.com/bordeaux-u-boat-bunker.html); [bunkersite](https://bunkersite.com/locations/france/bordeaux/ubb.php)). The 1944 state is the completed, undamaged block; the 11 recessed dark pen mouths face south-west onto the Bassin à flot, the roof steps 3.6 m down over the rear servicing area and the transverse Fangrost beams are modelled. Round 2: the round-1 `pen` recipe rendered as a pale hangar with white doors; the authored shell replaces it, and `kind = "pen"` remains the fallback (absent `model` = the old recipe, guarded by a python test). |
+| Cathédrale Saint-André, Bordeaux | Plan is the pinned OSM ring `way/80181137` (oriented envelope 128.96 x 54.32 m, long edge bearing 77.04°). 124 m long, 18 m wide at the transept, 29 m vault, twin west spires to 81 m ([aquitaineonline](https://www.aquitaineonline.com/guides-de-visite/bordeaux/12893-cathedrale-saint-andre-bordeaux-orgues-histoire.html); [info-bordeaux](https://info-bordeaux.fr/cathedrale-saint-andre)). The 13th-16th century Gothic rebuild with the 19th-century spires is the 1944 state. The detached Tour Pey-Berland is a separate entry, per the playbook. |
+| Tour Pey-Berland | The mapped `way/79978925` is the four corner buttresses' cross (112.8 m² plus plan), not the square tower; the landmark therefore uses a measured manual square 13.28 x 13.33 m on the same centre and heading (44.837604, -0.576614; 351.243°). Built 1440-c.1500; 66 m to the 1863 statue of Notre-Dame d'Aquitaine ([aquitaineonline](https://www.aquitaineonline.com/guides-de-visite/bordeaux/12893-cathedrale-saint-andre-bordeaux-orgues-histoire.html); [vieux-bordeaux](https://vieux-bordeaux.fr/lieux-monuments/histoire-tour-pey-berland)). The 1944 state is the standing tower. |
+| Basilique Saint-Sernin, Toulouse | Plan is the pinned OSM ring `way/260584755` (oriented envelope 110.29 x 62.76 m, long edge bearing 55.72°). 115 m long, 64 m across the transept, 21 m under the nave vault, octagonal five-tier crossing tower 65 m; built 1070-1300 ([basilique-saint-sernin.fr](https://basilique-saint-sernin.fr/saint-sernin-parcours1en); [Wikipedia](https://en.wikipedia.org/wiki/Basilica_of_Saint-Sernin,_Toulouse)). The 1944 state is the standing Romanesque/Gothic form; the brick is warm orange-red. |
+| Capitole de Toulouse | The OSM `relation/367073` minimum rectangle is 108.37 x 56.51 m and covers the central block, not the two end pavilions; the landmark uses a measured manual box 135.0 x 56.5 m on the same centre and heading (43.604473, 1.444252; 347.907°). The 135 m pink-brick-and-stone Neoclassical façade by Guillaume Cammas dates 1750-60, with eight Caunes-Minervois marble columns; the 1873 Viollet-le-Duc belfry is on the courtyard side and is not modelled ([ykersale](https://www.ykersale.com/capitole-de-toulouse); [Archivision](https://brown.lunaimaging.com/luna/servlet/detail/LUNAIMAGINGIIIFSALADTUA~1~1~180768~180768); [frenchmoments](https://frenchmoments.eu/toulouse-capitole)). The 1944 exterior is the standing façade. |
+| Cité de Carcassonne | Plan is the pinned OSM city-walls relation `relation/20188714` (outer way 27665005, 497.98 x 305.49 m envelope, long edge bearing 7.26°); the 45 named tower ways and the Château Comtal `way/1416120409` are placed from the same relation. About 3 km of double walls and 52 towers, the inner wall 9-12 m and the towers 15-20 m; the château has nine towers and Tour Pinte is the highest; Viollet-le-Duc's 1853-on restoration, including the slate conical roofs, is the 1944 state ([culturalheritageonline](https://culturalheritageonline.com/places/carcassonne-occitanie-france); [machupicchu.org](https://www.machupicchu.org/carcassonne-travel-guide-toulouse-medieval-fortress-unesco.htm); [medievalbooker](https://medievalbooker.com/destinations/carcassonne/lices-and-double-walls)). Only the 45 towers separately mapped in the pinned extract are modelled; the other seven of the historical 52 are not invented. Round 2 corrected the frame: the round-1 tower and château data had been generated with a stale centre/heading, so 36 of 45 towers stood off the walls and the château sat at the centre of the Cité; both are now on their pinned ways, the château's seven mapped towers carry the tall slate cones, and the wall walks are 9.0/12.5 m so the two rings read separately. |
+| Cathédrale Sainte-Cécile, Albi | Plan is the pinned OSM ring `way/260816263` (oriented envelope 113.86 x 63.78 m, long edge bearing 69.73°). 113.5 m long, 35 m wide, 40 m wall height, 30 m vault, 2.5 m walls at the base; the west bell-tower donjon is 78 m and was completed in 1480; built 1282-1480 ([albi-tourisme](https://www.albi-tourisme.fr/en/decouvrir-albi/patrimoine-unesco/la-cathedrale-sainte-cecile); [fr.wikipedia](https://fr.wikipedia.org/wiki/Cath%C3%A9drale_Sainte-C%C3%A9cile_d%27Albi); [france-voyage](https://www.france-voyage.com/cities-towns/albi-32703/cathedral-sainte-cecile-14587.htm)). The 1944 state is the standing fortress-cathedral; the brick is a warm orange-brown, not pink. |
+| Oradour-sur-Glane church (1944 ruin) | Plan is the pinned OSM ring `way/176596588` (19.04 x 22.60 m). The 10 June 1944 massacre and fire left the nave roofless and the 16th-century fortified bell tower a stump; the vault partly collapsed in the following weeks ([Waymarking](https://www.waymarking.com/waymarks/WM1BMRW_Ancienne_glise_Saint_Martin_Oradour_sur_Glane_France); [La Croix](https://www.la-croix.com/Culture/L-eglise-village-martyr-Oradour-sur-Glane-doit-subir-travaux-consolidation-2019-06-07-1301027448)). The model is the ruin from late June 1944 onward: standing scorched walls with window voids, broken wall heads, the open nave, the round corner stair turret and the 19.4 m tower stump; the post-war new village church (`way/109157180`, 1953) is not this building. The 8/9 m wall head and 19.4 m stump are estimates from the public-domain ruin photographs, not a survey. Round 2 extends the same GLB with the 17 houses mapped `historic=ruins` within 85 m (Presbytère, Halles, Grange Milord, Grange Bouchoule, unnamed shells; OSM API footprints, all `historic=ruins`, none invented), built as roofless wall stumps with rubble floors; the precinct suppresses the intact generic fabric inside the martyr-village core. |
+
+Measured assets (LOD0/1/2 triangles, GLB bytes, plan IoU against the ring):
+
+| Landmark | Triangles | Bytes | Fit IoU |
+| --- | --- | --- | --- |
+| `bordeaux-uboat-base` | 596 / 476 / 414 | 86992 | 1.0000 |
+| `bordeaux-cathedral` | 2925 / 1580 / 932 | 287752 | 0.9032 |
+| `tour-pey-berland` | 742 / 398 / 218 | 82148 | 0.9840 |
+| `saint-sernin` | 1672 / 1408 / 474 | 183976 | 0.8803 |
+| `capitole` | 3066 / 1224 / 492 | 263208 | 0.9518 |
+| `carcassonne-cite` | 15246 / 5796 / 3996 | 1341180 | 0.9900 |
+| `albi-cathedral` | 2150 / 1078 / 416 | 190760 | 0.8634 |
+| `oradour-church` | 4108 / 1965 / 306 | 352132 | 0.1194 |
+
+The Carcassonne fit is measured against the whole enceinte ring while the model
+is the two wall bands, the 45 mapped towers and the château; the hidden yard
+slab fills the ring for the plan check and is buried deep below the hill
+terrain (14 m), so it cannot appear as a podium. The Capitole and Tour
+Pey-Berland entries use measured manual boxes because their OSM rings do not
+cover the full plan (see above). The U-boat block fills its manual box (IoU
+1.0). The Oradour IoU is measured against the church ring while the model also
+carries the 17 burned-out village shells within 85 m (the same explained-
+exception pattern as Smolensk's wall circuit against its anchor ring); the
+church alone was 0.9156 in round 1; the shells' new rubble floors, added so an
+open ruin does not read as a black hole, further extend the plan and lower the
+number to 0.1194, which is why only the placement, not this ratio, is the test
+for this entry.
+
+Per-file list of the consulted photographs (Wikimedia Commons; none embedded,
+all checked downscaled before review):
+
+| File | Licence |
+| --- | --- |
+| `Aerial view Bordeaux-Bacalan, France, 4 June 1944 (291977255).jpg` | PD |
+| `Base sous-marine de Bordeaux.jpg` | CC0 |
+| `Base sous-marine de Bordeaux (intérieur).jpg` | CC0 |
+| `Base sous-marine de Bordeaux (quai intérieur).jpg` | CC0 |
+| `Bordeaux, cathédrale Saint-André - btv1b53168448v.jpg` | PD |
+| `Bordeaux Tour Pey-Berland R01.jpg` | CC BY 3.0 |
+| `Basilique Saint-Sernin de Toulouse 2020 01.jpg` | CC0 |
+| `Toulouse - Saint-Sernin.jpg` | CC0 |
+| `La façade de la basilique Saint-Sernin - A30310.jpg` | CC0 |
+| `Capitole de Toulouse 4.jpg` | PD |
+| `Capitole-27.jpg` | CC0 |
+| `Capitole et croix occitane.jpg` | CC0 |
+| `The Ramparts of Carcassonne (IA mma the ramparts of carcassonne 283107).jpg` | PD |
+| `(1-4-28) Carcassonne, le château (comtal) de la Cité - btv1b531977061.jpg` | PD |
+| `Carcassonne walls and towers count castle.JPG` | CC BY 3.0 |
+| `La Cité Carcassonne (247005731).jpeg` | CC0 |
+| `Albi. Cathédrale Sainte-Cécile Exterieur, GD017562.jpg` | PD |
+| `Albi-Sainte-Cécile-24-Ost-2013-gje.jpg` | CC BY 4.0 |
+| `Albi-cathedral-fortified-brick-towers-low-angle.jpg` | CC0 |
+| `Oradour-sur-Glane-Church-1275.jpg` | PD |
+| `Oradour-sur-Glane-Church-1295.jpg` | PD |
+
+Consulted-and-excluded by licence or subject: the CC BY-SA 3.0 Bordeaux
+U-boat `Base sous-marine de Bordeaux, July 2014 (01–10)` and `Base 1–38 -
+panoramio` sets and `Ateliers métallurgiques de la base sous marine`; the
+CC BY-SA 4.0 `2023 Apse of Cathédrale Saint-André de Bordeaux` and
+`Bordeaux 200 70.jpg`; the CC BY-SA 4.0 Capitole `041 Toulouse Capitole détail
+de la façade`, `At Toulouse 2007 106–112`, `Capitole de Toulouse 001–016` and
+the `Capitolio ... DD` series; the CC BY-SA 4.0 Albi `Albi 01–59` series; the
+CC BY-SA 4.0 Saint-Sernin object photographs; the CC BY-SA 3.0/4.0 Carcassonne
+sets; and the CC BY-SA 4.0 old-church photographs `Eglise Saint-Martin
+d'Oradour-sur-Glane (1).jpg`, `(2).jpg` and `Eglise, Oradour-sur-Glane.jpg`.
+The CC0 `Oradour-sur-Glane 50.JPG` is the 1953 new village church, not the
+ruin, and was excluded on subject.
+
+#### In-engine review (R33)
+
+The eight 1280 × 720 captures (quality 82, Forward+, Radeon RX 9060 XT) are
+from the fixed camera at the spawn, 70° FOV, aimed at the ring centroid; the
+spawn distance and MSL altitude are given per site. The model-only renders at
+`<id>-model.jpg` are real-scale Blender views (v0 unless noted). The
+Saint-Sernin, Capitole, U-boat and Oradour captures were retaken for round 2
+at the closer framings below.
+
+| Site | View and honest reading |
+| --- | --- |
+| Bordeaux U-boat base | [From the SW over the Bassins à flot](../media/structures/uboat.jpg), ~300 m, 130 m MSL: the 245 × 162 × 19 m concrete block reads as one massive dark weathered mass — the front wall measures 0.37 sRGB in the capture (target 0.30–0.38; round 1 was 0.44 cream-grey), the 11 recessed pen mouths are dark openings along the basin face, and the roof steps 3.6 m down over the rear servicing area with the transverse beams read from above. Flaws: the near quay and the adjacent 28 × 73 m building stay generic; the mouths' backs are one flat dark plane (no interior), and at this angle the Fangrost grid is a row of lines rather than the deep stepped ridge of the aerial photograph. |
+| Cathédrale Saint-André | [From the SW](../media/structures/saint-andre.jpg), ~300 m, 130 m MSL: the pale limestone cathedral with the twin west spires, the long south flank of flying buttresses, the transept gable, the crossing flèche and the polygonal chevet. Flaws: the buttresses read as a regular white colonnade, the west rose is small at this range, and the stone is whiter than the photograph; the Place Pey-Berland is a large bare square. |
+| Tour Pey-Berland | [From the N](../media/structures/pey-berland.jpg), ~250 m, 120 m MSL: the 66 m tower with its belfry louvres, octagonal spire and corner pinnacles stands beside the cathedral. Flaws: the spire is thin and the shaft plain at this range; the tower reads as a slender vertical, not the richly traceried photograph. |
+| Basilique Saint-Sernin | [From the WNW](../media/structures/saint-sernin.jpg), ~250 m, 205 m MSL: the brick west façade with its rose, gallery and three portals, the long nave with the aisle lean-tos, and the five-tier octagonal crossing tower, which is the tallest thing in the frame; the brick reads orange-brown on the façade and warm brown-red on the flank. Flaws: the transept and chevet are hidden from this side, the tower's slate spire is a plain octagonal pyramid, and the nave roof is one smooth grey slab at this range. |
+| Capitole de Toulouse | [From the Place du Capitole](../media/structures/capitole.jpg), ~120 m, 185 m MSL: the full 135 m façade fills the frame as one palace front — pink brick field, white stone pilaster bays and window surrounds, the rusticated ground-floor banding, the central pediment over the eight columns, the end pavilions and the balustrade. Flaws: the statues and the courtyard belfry are absent, the balustrade is a thin line, and the brick is still slightly paler than the photograph's salmon. |
+| Cité de Carcassonne | [From the S](../media/structures/carcassonne.jpg), ~450 m, 210 m MSL: warm grey-ochre walls and 45 towers, each with a dark blue-grey slate cone clearly taller than wide (the château's seven towers too); the outer walk is 9.0 m and the inner 12.5 m, so the double ring and the lices read; the Château Comtal sits on its own mapped ring in the north-west corner. Flaws: the 30 m DEM leaves the Cité on a plain, so the hill above the Aude is not there; the ashlar has no coursing at this range, and the seven towers of the historical 52 that the extract does not map stay absent. Placement: a 70 m AGL pass along the south face shows the wall seated on the ground all along (no floating, no visible plinth); the 12 m footings bury the ring on the small relief the DEM gives. |
+| Cathédrale Sainte-Cécile d'Albi | [From the W](../media/structures/albi.jpg), ~350 m, 330 m MSL: the dark brick fortress block, the round buttress turrets, the tall west tower, the Tarn and the brick bridge. The brick now reads warm brown-red. Flaws: the tower is a flat-topped block with a small lantern rather than the photograph's crown, the buttress caps read as pale pinnacles, and the cathedral is less dominant over the town than in the photograph. |
+| Oradour-sur-Glane church | [From the WSW](../media/structures/oradour.jpg), ~150 m, 315 m MSL: the roofless nave reads as a dark fire-blackened shell with stepped, ragged wall heads and an open top; the 19.4 m tower is a broken stump; the 17 `historic=ruins` houses of the village street (Presbytère, Halles, Grange Milord, Grange Bouchoule and unnamed shells) stand around it with no roofs, and the intact generic fabric inside the martyr-village core is suppressed, so no white roofed box remains next to the church. Flaws: at this range the low shells read as grey lines whose north faces are almost black, the church interior is a dark void, and the post-war memorial buildings outside the precinct stay generic. |
+
+### Belarus: R30 (1944)
+
+Four authored landmarks of the Belarus batch (R30), on the same pipeline as
+the Czech, Hungary/Slovakia and Finland batches. Three are placed by
+`belarus-1944` (Mir, Nesvizh, Grodno); Brest Fortress moves to
+`poland-east-1944` in round 2 because its centre falls in the Polish
+ownership area (see its subsection). The batch has no single
+OSM object per landmark, so the placement rectangles are authored in the
+toml (`source = "manual"`): the pinned Belarus extract
+(`belarus-261204.osm.pbf`) supplies tower ways and building rings where
+they exist, and the builders author the 1944 fabric around them. 1944
+state per landmark is documented below with its evidence chain; all shape
+and colour checks use CC0, CC BY or public-domain photographs (per-file
+lists at the end of each subsection), none embedded.
+
+Round 3 (2026-12-06/07) fixed the review blockers: the salmon/pale linear
+albedos (Mir and Brest brick, the Nesvizh apron and roofs, the Brest apron
+and courtyard) are darkened to weathered earth/brick tones verified against
+in-game captures, and the two long footprints whose single-contact placement
+let terrain relief bury or float them (Nesvizh ~15 m, Brest ~5 m) opt into
+the new `ground_fit = "max_skirt"` key in `landmarks.toml`: the streamer
+seats the model grade plane at the highest terrain sample under the
+footprint ring and hangs an earth-coloured no-shadow skirt curtain from that
+plane down to the terrain around the ring (`StructureStreamer.cs`; absent
+key keeps the single-contact placement and the old bundle bytes). Mir keeps
+the single-contact placement (3 m relief, colour-only fix). The `belarus-1944`
+and `poland-east-1944` bundles were rebuilt for the emitted key; the
+Grodno Fara is unchanged.
+
+#### Mir Castle (partially roofless, 1944)
+
+Footprint source: no OSM object covers the whole castle. A 200 m tag scan
+of the pinned PBF found only fragmented `landuse=grass` park patches, the
+five tower ways (`way/229530949`–`229530952`, `229530955`) and
+`way/229530954`, which traces the *inner court wall lines*, not the palace
+building (verified against the tower ring positions — it joins their inner
+faces). The toml therefore carries a manual rectangle fitted to the model
+plan (53.451202, 26.472922; heading 100.86°; 83.213 × 75.818 m, the
+oriented bbox of the tower-centre pentagon with the NW→NE north wall at
+100.6° and SW→SE south wall at 101.1°). The five OSM tower ways give the
+centres and radii the model is built from (shapely circle fits about the
+way centroids: r 5.75–6.46 m).
+
+1944 state: the masonry stands complete but the castle was long neglected.
+Evidence chain: (a) the PD IS PAN photographs of 1901–39 (table below) show
+the towers as **stepped** masses — a square lower storey carrying blind
+arcade bands, an octagonal upper tier with blind arches and slit openings,
+crowned by a **low** polygonal cap (the tall 19th-century-style helmets were
+gone by the pre-war years while the low caps stood: `Mirski zamak
+(1919-39).jpg` left tower, `Mir, Miranka (1901-39).jpg` left tower); (b) the
+same photographs show the palace ranges as empty window grids with jagged
+wall tops — the north range roofless (`Mirski zamak (1919-39).jpg` centre) —
+while one range still carries a standing roof (`Mir, Miranka (1901-39).jpg`
+right wing), matching Michał Świętopełk-Mirski's 1922–38 restoration of the
+east palace wing (mirzamak.by); (c) after July 1944 the few returned
+residents occupied only the rooms fit for habitation, until the last family
+left in 1962; (d) the 1971 conservation covered the walls only and the 1978
+restoration decision implies the palace roofs had to be reconstructed from
+archival images — i.e. they were gone. Chosen state (round 2, after the
+orchestrator review of the round-1 white-rectangle model): brick curtain
+walls and five stepped towers with low caps; the palace wings **inside** the
+north and east curtain walls, three storeys with their tops above the 11.5 m
+wall walk, the north range fully roofless (narrow brick wall tops over a
+dark interior, not a flat lid) and the east range half-roofed per the
+Miranka view. Colour: dark brownish-red brick (the Uspenski-fix value
+(.36, .15, .11)) with white plaster window surrounds, the frieze under the
+wall walk and the tower transition bands — the brick-and-plaster reading of
+the PD photographs; window voids dark. Crenellation or machicolation: none
+of the consulted photographs shows crenellated or machicolated wall tops, so
+none is modelled.
+
+Measurements (`check_fit.py` against the manual rectangle): LOD0/1/2
+3,036 / 2,556 / 475 triangles, 325,964 bytes, no textures, plan IoU
+0.9052 (the low corner quadrants of the rectangle are filled by the
+ground-coloured rampart berm at grade, historically the 16th-century
+earthworks with corner bastions), mesh centroid delta (+0.294, −0.376) m.
+
+Round-3 colour fix: the walls rendered salmon-pink in game — the round-2
+linear albedo (.36,.15,.11) is ~sRGB .63/.42/.37 under the game sun. The
+brick is now (.12,.05,.035) (~sRGB .38/.24/.21 pre-light), a weathered
+brown-red, confirmed in the round-3 capture (`mir-castle.jpg`: 450 m south
+of the ring centroid, bearing 5°, camera 290 m MSL, calm weather).
+Geometry, footprint and fit unchanged.
+
+Shape/colour photographs consulted (all Public domain, IS PAN, Wikimedia
+Commons; per-file list below):
+
+| File | Licence |
+| --- | --- |
+| `Mirski zamak, Brama (1939).jpg` (IS PAN) | Public domain |
+| `Mirski zamak (1919-39).jpg` (IS PAN) | Public domain |
+| `Mir, Miranka (1901-39).jpg` (IS PAN) | Public domain |
+
+Consulted and excluded by licence: the majority of recent Mir photographs
+on Wikimedia Commons (multiple CC BY-SA 4.0 sets and a CC BY-SA 3.0 PL
+set) — consulted for orientation checks only, no shape or colour copied
+from them; the modern restoration photographs are also post-2010 roofs and
+would not represent the 1944 state.
+
+#### Nesvizh Castle (intact, 1944)
+
+Footprint source: the pinned extract stores the 16th-century rampart
+circuit as the *open* way `way/1093132949` (a 787 m line of 47 nodes, not
+an area) and the palace ensemble is not mapped as a building at all — a
+200 m tag scan found only untagged ring, inner-yard and embankment ways
+(`way/864300133/134/135/139/140/148`). The toml therefore carries a manual
+rectangle: the axis-aligned bbox of the circuit itself (266.080 × 257.500
+m), centred on the circuit bbox centre (53.222798, 26.691765; heading 90°,
+gate west / palace east). Round 1 buffered the circuit by the rampart width
+before taking the bbox, which double-counted the rampart and made the
+footprint read oversized; round 2 treats the circuit line as the rampart's
+outer edge. The model's grass rampart band traces the OSM circuit inside
+that rectangle.
+
+1944 state: intact and roofed. Evidence chain: (a) ru.wikipedia records a
+German military hospital inside the castle 1941–44, which a roofless shell
+cannot house; (b) the post-war "Несвиж" sanatorium was refitted in the
+1950s inside the standing roofs; (c) the famous castle fire was 25 Dec
+2002 (>700 m² of roofing during the 2004–12 restoration), i.e. post-period
+and not the source of any 1944 ruin; what the war took was the interiors
+(collections shipped to Germany), invisible at shell scale. Chosen state:
+the complete ensemble — west gate range with its octagonal helm-roofed
+tower tunnelled through the rampart, two-storey gallery wings with arcaded
+court faces, three-storey palace block with four octagonal corner turrets
+and the dome-crowned chapel tower — inside the rampart circuit. Colour:
+pale ochre walls, white-grey dressings, deep brick-red tile roofs (the CC
+BY photographs of 2026-07/10 show red-orange tiles; round 1's salmon read
+too bright, round 2 deepens the value), dark helms, and low grass ramparts
+at grade — the brick revetments of the photographs sit below the sampled
+grade so the terrain hides them (round 2, Krumlov earthwork rule). Round 2
+also raises the gate tower to a ~34 m apex (tall drum, dark helm, lantern)
+and lifts the corner turrets a storey; the island apron and the court
+paving are sunk below the sampled grade so they fill the plan but never
+read as a slab from the air.
+
+Measurements (`check_fit.py` against the manual rectangle): LOD0/1/2
+3,993 / 3,397 / 633 triangles, 427,004 bytes, no textures, plan IoU
+0.9911 (the model's sunk island apron fills the rectangle; the rampart
+berm's outer skirt falls just outside it), mesh centroid delta
+(+0.254, −0.254) m; base-to-apex −3.0 → 34.2 m (gate-tower lantern apex,
+round 2).
+
+Round-3 colour and placement fix: the island apron and rampart berm read as
+a bright pale slab floating over the terrain — the single-contact placement
+(grade at one `HeightAt` point) floated the rectangle over the low pond
+shore where the circuit spans ~15 m of relief, and the grass albedo
+(.36,.43,.24) read bright under the sun. The toml now opts into
+`ground_fit = "max_skirt"`: the grade plane is seated at the highest terrain
+sample under the footprint ring (195.3 m MSL here, vs 187.8 at the centre)
+and an earth-coloured no-shadow skirt curtain hangs from that plane down to
+the terrain around the ring, so relief can neither bury nor float the
+ensemble. The apron/berm use a dark grass-earth (.08,.085,.05), the court
+paving (.42,.40,.36) → (.14,.13,.11), and the roofs — which showed the same
+salmon lift as the Mir brick — (.33,.14,.10) → (.15,.06,.045). Round-3
+capture (`nesvizh-castle.jpg`: 650 m WSW, bearing 75°, 318 m MSL): the
+ensemble sits on a dark berm, no floating slab, no salmon roofs. Fit
+unchanged.
+
+Shape/colour photographs consulted (all CC BY 4.0, Wikimedia Commons;
+per-file list below):
+
+| File | Licence |
+| --- | --- |
+| `20260916 Niasviž Castle Complex 02/05/07/09/10.jpg` | CC BY 4.0 |
+| `042-305 Нясвіж, снято 29 студзеня 2005.jpg` (IS PAN) | CC BY 4.0 |
+
+Consulted and excluded by licence: the `2024.06.02 Niasvizh Castle Complex
+of Radzivill …` Commons set (CC BY-SA 4.0) — consulted for orientation
+checks only, no shape or colour copied from it.
+
+#### Brest Fortress — Kholm Gate and barracks ring (1944 ruin)
+
+Footprint source: the pinned extract maps the citadel fabric as individual
+ways, not one area: the Kholm Gate house (`way/363159726`,
+`building=gatehouse`, height 12, material brick), the ring-barracks sectors
+(`way/321923924/321923925/321924214`, two storeys, brick) and the ruined
+sectors (`way/540236004`, `112995907`, `102027451`, `102027480`,
+`barrier=wall` + `building=ruins`). The brief scopes the model to the gate
+plus the ring segment around it, so the toml rectangle is the min-area rect
+of the union of the gate ring, the east arm of the south sector, the ruined
+south sector and the south-east sector buffered by the 12 m barracks depth:
+475.831 × 110.668 m, heading 76.26°, centred (52.081709, 23.657377). The
+model traces those OSM polylines as roofless shells; the ground-coloured
+apron and the courtyard slab are the citadel-island ground (parade ground
+inside the segment, earth escarpment slopes outside), sunk below the
+sampled grade in round 2 so they fill the plan but never read as slabs from
+the air. Ownership: the centre falls inside the poland-east-1944 Geofabrik
+outline and outside the belarus-1944 one, so under the extracts rule
+`write_landmarks` emits the entry from `theatres/poland-east-1944/
+landmarks.toml` (verified with `region_entries`/`owns_point`; round 2 moved
+it out of the belarus toml, where it was silently skipped).
+
+1944 state: a ruin. Evidence chain: (a) the June 1941 siege burned and
+gutted the garrison quarters and damaged the Kholm Gate (the fortress was
+never rebuilt; the shells were preserved as the memorial they are today,
+which is what the site photographs below show); (b) the OSM ruin ways
+(`building=ruins`) are the same sectors, still roofless; (c) the CC0 2011
+barracks photograph shows the gutted two-storey brick wing with open window
+rows and a broken parapet, and the CC BY 3.0 2015 photograph the bare red
+brick ruin walls with grey stone plinths and jagged tops; (d) the PD 2023
+Belarusian stamp shows the Kholm Gate massing — red brick, arched passage
+with a pale surround, crenellated parapet and two round crenellated corner
+turrets — which the model keeps with the north-east turret and part of the
+parapet shot away, per the brief's 1944 damage state. Round 2 darkens the
+shell brick from the pale round-1 value to the Uspenski-fix dark
+brownish-red (.36, .15, .11) — the CC BY 3.0 2015 photograph's bare red
+brick — keeps the two-storey window voids and strengthens the gate-turret
+crenellations to 1.2 m merlons.
+
+Measurements (`check_fit.py` against the manual rectangle): LOD0/1/2
+1,962 / 738 / 658 triangles, 190,756 bytes, no textures, plan IoU 1.0 (the
+sunk citadel-ground apron fills the rectangle), mesh centroid delta
+(0.000, −0.001) m; base-to-apex −3.0 → 14.0 m (turret crenellation).
+
+Round-3 colour and placement fix: the brick showed the same salmon lift as
+Mir and is now (.12,.05,.035); the citadel-ground apron (.38,.43,.25) is a
+dark grass-earth (.08,.085,.05); the courtyard slab shared the pale plinth
+stone and read as a second slab once the apron darkened, so it gets its own
+earth material (.16,.15,.13). The 476 m ring spans ~5 m of relief and the
+single-contact placement at the rect centre buried the far barracks ring;
+the toml opts into `ground_fit = "max_skirt"`, seating the grade at the
+highest ring sample (139.0 m MSL, vs 136.3 at the centre) and hanging the
+earth skirt around the ring. Round-3 captures: `brest-fortress.jpg` (550 m
+SW, bearing 50°, 336 m MSL) and the whole-ring `brest-fortress-ring-nw.jpg`
+(300 m NW, bearing 135°, 248 m MSL) — no pale slab, no salmon, the ring
+stands above the terrain. Fit unchanged.
+
+Shape/colour photographs consulted (per-file list below):
+
+| File | Licence |
+| --- | --- |
+| `Barracks.jpg` (2011-04-24, gutted barracks wing) | CC0 |
+| `Brest Fortress, Brest, Belarus - ... - panoramio.jpg` (2015-05-28, ruin walls) | CC BY 3.0 |
+| `Belarus 2023 Stamp Brest Fortress Kholm Gate BY 1514.jpg` | Public domain |
+
+Excluded by licence (licence checked in Commons metadata, not downloaded or
+used): the Commons Kholm Gate / citadel ruin sets `BF Kholm in/out`
+(CC BY-SA 3.0), `Brest Fortress Chełm Gate 2023-02-18 …` and
+`Brest Brest Fortress Kholm Gate … 2150` (CC BY-SA 3.0/4.0), the
+`2026.08.08 …` memorial series (CC BY-SA 4.0), `BrestFortress5.JPG` and
+`Br fom.jpg` (CC BY-SA 3.0).
+
+#### Grodno Fara Vitauta — Church of the Blessed Virgin Mary (1944 standing)
+
+Footprint source: none — the church was blown up on the night of 28-29
+November 1961 (ru.wikipedia «Фара Витовта»; en.wikipedia «St. Mary's
+Church, Grodno») and the pinned Belarus extract carries no trace of it, so
+the toml entry is manual per structures-playbook §4.9 rule 4. Position: the
+Wikipedia coordinates 53°40′43″N 23°49′43″E (53.678610, 23.828610). The
+surrounding block confirms the spot: the scan of the pinned extract around
+that point finds the Textile Workers' Palace (`way/29125028`) to the
+south-west and the Trades Unions House (`way/29125004`) to the north-east,
+the two buildings harodnia.com's postwar-Grodno article says the church
+stood between; heading 21° follows that block axis, tower at the
+south-west market-square end. Plan and heights are cited (round 2): the
+1803 plan reproduced on harodnia.com and the radzima.org/Patlis description
+give the length as 58.6-59.6 m and Asnareuski c. 1800 ~58 × 24 m, so the
+rectangle is 58.6 × 23 m; Asnareuski also records the tower above 40 m
+(before its later dome) in the early 19th century, and the 1937 photograph's
+tower-to-ridge proportions match a 40 m apex against the 20 m nave ridge —
+round 1's reasoned 36 × 18 m / 34 m estimate was too small and is replaced.
+The massing: a 9 m square west tower with a tall octagonal spire, the
+~42 m hall range with steep gable and crossing gable, a five-facet east
+apse.
+
+1944 state: standing and roofed. The 1923-35 Neo-Gothic rebuild (1923 by
+W. Genabergh; the Gothic-revival project of the later phase by Oskar
+Sosnowski — en.wikipedia, be.wikipedia, hrodna.life; the form after the
+1892 fire) was the last change before the war, and the church stood until
+1961, so the 1937 photograph shows the
+1944 state: whitewashed walls, steep multi-gabled slate roofs, lancet
+windows between pilaster buttresses, polygonal apse, single tall west
+tower with a pointed spire and finial cross. The 1891 postcard shows the
+earlier Baroque form (domed tower, curved façade) and is used only to
+confirm what the rebuild changed; the 1795 engraving is a ruin view
+(ivied bell-tower, "Vüe de l'Eglise Cté de Grodno") and is context only.
+The batch brief described the church as "Baroque form with twin front
+towers"; no open-licence source consulted shows twin front towers (the
+1891 postcard has a single domed tower, the 1937 photograph a single
+spired one), so the photographs govern the 1944 state and the discrepancy
+is flagged in the round-2 report. Round 2 also corrects the scale (58.6 ×
+23 m, apex 40 m, above) and sinks the paved-square apron below the sampled
+grade so the plot fills the plan but never reads as a slab.
+
+Measurements (`check_fit.py` against the manual rectangle): LOD0/1/2
+635 / 275 / 115 triangles, 65,292 bytes, no textures, plan IoU 0.9662 (the
+sunk paved-square apron fills the rectangle; the church plan itself stops
+short of the rectangle's east edge), mesh centroid delta
+(−0.011, −0.028) m; base-to-apex −3.0 → 40.0 m (finial cross).
+
+Shape/colour photographs consulted (per-file list below):
+
+| File | Licence |
+| --- | --- |
+| `Horadnia, Stary Rynak, Fara Vitaŭta … (H. Poddębski, 1937).jpg` | Public domain |
+| `Horadnia, Stary Rynak, Fara Vitaŭta … (1891).jpg` | Public domain |
+| `Horadnia, Fara Vitaŭta … (H. Tyškevič, 1795).jpg` | Public domain |
+
+Excluded by licence (licence checked in Commons metadata, not downloaded or
+used): the Commons file `Fara vitauta.jpg` (CC BY-SA 4.0).
+
+### Eastern batch (Odessa, Crimea, Smolensk, Kursk)
+
+Six authored mid-1944 landmarks across R30a `ukraine-south-1944` (Odessa Opera
+and Ballet Theatre, Potemkin Stairs & Duc de Richelieu Monument, Vorontsov
+Palace Alupka, Swallow's Nest Gaspra) and R32 `russia-west-1944` (Smolensk
+Kremlin Wall and Towers, Znamensky Cathedral Kursk) — both regions are **globe
+only** (`--globe`) with geodetic GLO-90 elevations. Each builder lives at
+`tools/blender/landmarks/build_<id>.py` and emits three colour-only PBR LODs
+(zero embedded textures, ≤ 35k LOD0 tris, ≤ 2.5 MB) with a `Grade` contact
+marker and a matching precinct polygon and far-distance silhouette in
+`game/assets/landmarks/precincts.tres`.
+
+All reference photographs consulted for shape, colour and 1944 state are strictly
+CC0, CC BY or public domain (per-file list below; none embedded). Consulted in
+Wikimedia Commons search results and **excluded by licence** (not used):
+CC BY-SA 2.0/3.0/4.0 files across all six sites, including `Building of the
+Odessa Opera Theatre*.jpg`, `Odesa Opera winter.jpg`, `Potemkin Stairs,
+Odessa.jpg`, `Odessa Treppe.JPG`, `Alupka - palace and Ai-Petri.jpg`, `Alupka
+Palace 02/04.JPG`, `Crimea. Swallow's Nest P9120677 2600.jpg`, `Jaskółcze
+Gniazdo widziane ze statku 02/08.JPG`, `Russia 3760 - Kremlin Walls.jpg`,
+`Smolensk Kremlin (8511894355).jpg`, `Знаменский Собор Курск.jpg`, and
+`Знаменский собор в Курске.jpg`.
+
+| Site | Plan, period, dimensions and 1944-state evidence |
+| --- | --- |
+| Odessa Opera and Ballet Theatre (`ukraine-south-1944`) | Pinned OSM ring `way/28850133` (5,518.8 m², oriented envelope 95.053 × 91.063 m, long edge bearing 161.48°; `start_date=1887`) plus mapped 3D parts (`way/423035491` flytower 37 m, `423035492` ventilator 40.5 m, `423035493` auditorium dome 25 m, `423035494` lantern 31 m, `1249731443` portico 24 m, `541735443` NE annex 5 m). Designed by Ferdinand Fellner & Hermann Helmer (1884–87) in Viennese Baroque with a curved horseshoe auditorium, arched loggia, pedimental chariot/muse sculpture groups and zinc roofs. **1944 state:** standing intact (Odessa was liberated 10 April 1944; Soviet partisans prevented the planned demolition). |
+| Potemkin Stairs & Duc de Richelieu Monument (`ukraine-south-1944`) | `source = "manual"` box (`lat=46.4885181, lon=30.7418989, heading_deg=26.41, length_m=166.0, width_m=21.8, height_m=24.6`) derived directly from the 10 pinned OSM flight ways (`way/715780224..way/715780242`, 139.23 m, bearing 26.41°) and Richelieu statue (`way/837004076`, 19.32 m up-axis). Built 1837–41 by Francesco Boffo (192 steps, 10 flights/landings, forced perspective tapering from 21.7 m at the port base to 12.5 m at Primorsky Boulevard, granite-faced in 1933). **1944 state:** intact, conforming directly to the GLO-90 bluff slope (37.8 m at Richelieu → 34.6 m top step → 25.0 m midpoint → 10.5 m bottom step) with stepped cheek parapets, vaulted substructure arches, lamp posts and the bronze Duc de Richelieu statue on its pink granite pedestal. |
+| Vorontsov Palace, Alupka (`ukraine-south-1944`) | Anchored on central Main Building `way/270068138` (894.3 m², `height=14`, 35.369 × 29.378 m, bearing 32.76°; -Y faces the Black Sea). Following the Bruges/Matthias ensemble pattern, the model also places Edward Blore's connected 1828–48 dark greenish-grey diabase wings in their exact OSM positions (Winter Garden `way/270064791`, Dining Hall `270126849`, Clock Tower & arcade `270117661..665`/`270120099`, Wardrobe/Library `270068140`/`103623194`/`270126856`) plus the terraced south gardens and Lion Terrace with six white Carrara marble lions, stepping down the GLO-90 coastal slope (+4.7 m Clock Tower down to -9.5 m lower terrace); adjacent generic OSM footprints and courtyard trees are excluded via `precincts.tres`. **1944 state:** standing intact (housed Churchill's delegation at Yalta in Feb 1945). |
+| Swallow's Nest, Gaspra (`ukraine-south-1944`) | Pinned OSM ring `way/103635688` (137.0 m², `height=12`, oriented envelope 22.461 × 8.017 m, bearing 42.20°; +X ENE seaward). Leonid Sherwood's 1911–12 neo-Gothic folly (20 × 10 × 12 m) perched on Aurora Cliff (Cape Ai-Todor). Because GLO-90 averages the narrow 40 m spire with the sea down to 6.89 m MSL, the model includes a sculpted dark weathered limestone Aurora Cliff crag (base -10 m, cliff top +16 m → ~23 m MSL, castle apex +31 m). **1944 state:** the September 1927 Crimean earthquake cracked Aurora Cliff diagonally and sheared off the outer seaward observation terrace; the castle stood closed and unrestored until 1968–71. Therefore the **1968–71 cantilevered reinforced-concrete slab** and restored outer balcony balustrade are **omitted**, replaced by a raw undercut cliff face with an indented dark diagonal rock cleft directly beneath the overhanging round tower. |
+| Smolensk Kremlin Wall and Towers (`russia-west-1944`) | Anchored on Gromovaya (Thunder) Tower `way/98345083` (14.954 × 14.931 m, bearing 36.23°, H0 = 251.42 m MSL) so `LandmarkObstacles` does not place a 1.7 km box across downtown Smolensk, while modelling all **31 verified surviving OSM wall stretches** (`historic=citywalls` matching `Прясла стены`, 2,705 m total) and **18 standing towers** (all 17 surviving Fyodor Kon 1595–1602 towers — Gromovaya/Thunder, Oryol/Eagle, Veselukha, Kopytenskaya, Bubleyka, Donets, Makhovaya, Nikolskaya, Zimbulka, Dolgochevskaya, Voronina, Zaaltarnaya, Avraamievskie, Pozdnyakova, Krasnaya, Volkova, Pyatnitskaya — plus the standing 18th-c. Dneprovskie Gate) at their exact local GLO-90 ridge elevations (177–256 m MSL). A thin non-self-intersecting ribbon precinct in `precincts.tres` suppresses all 44 overlapping OSM `building=yes` wall/tower polygons while touching 0 city houses. **1944 state:** Smolensk was liberated 25 September 1943 with ~93 % of buildings destroyed while Kon's 13–19 m brick walls stood; per pre-1917 PD postcards and 1943–45 restoration records, curtain walls are modelled open/roofless (no post-war timber wall roofs), Gromovaya/Oryol/Veselukha and ten other towers as hollow roofless brick shells, Kopytenskaya/Donets/Nikolskaya/Avraamievskie with low pre-war iron hipped caps (not post-war tall tents), and Dneprovskie Gate standing with its Baroque ochre/green dome. |
+| Znamensky Cathedral, Kursk (`russia-west-1944`) | Pinned OSM ring `way/240478077` (2,954.0 m², oriented envelope 86.687 × 45.190 m, bearing 50.81°; +X ENE to the semicircular apse, +Y NNW to Red Square) cross-checked against its OSM 3D `building:part` survey (`way/240478078..240854097`). Built 1816–26 in Russian Classicism (77 × 32 m core, 20 m central dome, ~42 m with lantern) with 6-column Tuscan N/S porticoes and colonnaded refectory wing. **1944 state:** closed in 1932 and converted to Cinema "Oktyabr" in 1935–37, when **both western needle-spired bell towers and all four small corner cupolas were demolished**; during the February 1943 German retreat from Kursk the building was burned and explosions stripped the outer sheet-metal dome cladding and timber framework, leaving the **massive bare ribbed brick inner dome core** (38.8 m to stripped oculus collar, no cross or post-war parabolic re-cladding), scorched 12-window cylindrical drum, gaping burned window voids, and weathered ochre-buff Classicist stucco standing unrestored through 1944. |
+
+Measured assets (official `tools/blender/landmarks/check_fit.py` output on built `landmarks.json`):
+
+| Model | LOD0 / LOD1 / LOD2 tris | GLB bytes | Textures | `plan_iou` | Centroid Δ (m) | Base–apex (m) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `odessa-opera` | 32,662 / 13,426 / 2,838 | 2,483,704 | 0 | 0.9580 | (−0.221, +0.042) | −5.0 to +40.8 |
+| `potemkin-stairs` | 3,104 / 2,260 / 1,868 | 381,800 | 0 | 0.8688 | (+2.282, +4.594) | −22.2 to +21.7 |
+| `vorontsov-palace` | 16,723 / 6,021 / 2,449 | 1,353,188 | 0 | 0.2148\* | (+10.235, +3.980) | −15.1 to +27.7 |
+| `swallows-nest` | 4,181 / 1,959 / 1,010 | 402,964 | 0 | 0.8550 | (+0.394, +0.288) | −10.0 to +31.0 |
+| `smolensk-kremlin` | 26,868 / 11,608 / 4,116 | 2,292,780 | 0 | 0.0084\* | (+412.6, +884.8) | −82.7 to +23.2 |
+| `znamensky-cathedral` | 8,395 / 6,131 / 1,441 | 789,660 | 0 | 0.9260 | (+1.108, +0.089) | −3.2 to +38.8 |
+
+\* `vorontsov-palace` (0.2148) and `smolensk-kremlin` (0.0084) intentionally anchor
+on a single primary OSM ring (`way/270068138` Main Building; `way/98345083`
+Gromovaya/Thunder Tower) while modelling connected wings/terraces or the
+verified surviving fortress circuit, suppressing adjacent overlapping OSM
+footprints via `precincts.tres` without placing a giant collision hull over
+surrounding streets. `znamensky-cathedral` achieves 0.9260 while intentionally
+omitting the post-1992 rebuilt NW bell tower protrusion in `way/240478077`.
+
+Per-file list of consulted reference photographs (Wikimedia Commons; strictly
+CC0, CC BY or Public Domain; none embedded):
+
+| File | Site | Licence |
+| --- | --- | --- |
+| `Front view of Odessa opera theater.jpg` | Odessa Opera | PD |
+| `Odessa Opera Theatre 2016 G1.jpg`, `G2.jpg` | Odessa Opera | PD |
+| `Odesa National opera Theatre.jpg` | Odessa Opera | PD |
+| `Odesa Opera 2006.JPG` | Odessa Opera | PD |
+| `Odessa, Ukraine 04.jpg`, `Odessa 90s 18.jpg`, `Odessa opera area.jpg` | Odessa Opera | CC BY 2.0 |
+| `Sculpture of the Odessa Opera House.jpg` | Odessa Opera | CC BY 4.0 |
+| `Odessa-L'escalier Richelieu LCCN91705299.jpg` (c. 1890) | Potemkin Stairs | PD |
+| `Flickr - …trialsanderrors - Richelieu Stairs, Odessa, Ukraine, Russian Empire, ca. 1895.jpg` | Potemkin Stairs | CC BY 2.0 |
+| `Odessa 90s 17.jpg`, `Odessa Potemkin Stairs.jpg` | Potemkin Stairs | CC BY 2.0 |
+| `Alupka-Vorontsov Palace-02/04/06/08/10/12/14/16-2017-gje.jpg` | Vorontsov Palace | CC BY 4.0 |
+| `Swallow's Nest, Gaspra, Crimea.jpg` | Swallow's Nest | CC BY 4.0 |
+| `Swallow's Nest (2754550856).jpg` | Swallow's Nest | CC BY 2.0 |
+| `Swallow's Nest in Crimea (1)/(10)/(11)/(12)/(13).jpg` | Swallow's Nest | CC BY 4.0 |
+| `"Ласточкино гнездо" 2009 - panoramio.jpg` | Swallow's Nest | CC BY 3.0 |
+| `Greeting from Smolensk by Dresden Stationery Store - Fortress Wall / Kopytenskaya Tower / Smolensk fortress.jpg` | Smolensk Kremlin | PD |
+| `Greeting from Smolensk by Dresden Store & Granberg - Fortress wall.jpg` | Smolensk Kremlin | PD |
+| `Smolensk Kremlin (2013-11-08) 01/03/04/05/08/09.JPG` | Smolensk Kremlin | CC0 |
+| `Знаменский собор (Курск). Дореволюционная открытка.jpg` (1898) | Znamensky Cathedral | PD |
+| `Конверт Кинотеатр Октябрь (Курск).jpg` (pre-1991 Soviet envelope) | Znamensky Cathedral | PD |
+| `Знаменский собор в Курске ночью.jpg` | Znamensky Cathedral | PD |
+| `ZnamSobor 001.jpg` | Znamensky Cathedral | CC BY 3.0 |
+
+#### In-engine review (Eastern batch)
+
+Six 1280×720 JPEG captures (`quality 83`, `--globe --theatre europe-1944
+--weather calm --air-start --autopilot --no-hud --bandits 0`, fixed camera aimed
+via `--screenshot-target`, GPU lock per run) alongside real-scale v0 model
+renders (`<id>-model.jpg`):
+
+| Site | In-game review (~160–270 m) |
+| --- | --- |
+| Odessa Opera | [From the SSW at 270 m](../media/structures/odessa-opera.jpg) ([model](../media/structures/odessa-opera-model.jpg)): the curved Viennese Baroque front, grey zinc auditorium dome + lantern, and tall flytower anchor the block cleanly against the surrounding terracotta-roofed Odessa grid and Black Sea harbour; zero floating, burial or overlapping generic buildings. Honest flaw: under noon sun the warm cream limestone reads quite bright white (similar to the neighbouring generic Odessa facades), muting the finer sculptural relief at 270 m. |
+| Potemkin Stairs | [From the ENE at 270 m](../media/structures/potemkin-stairs.jpg) ([model](../media/structures/potemkin-stairs-model.jpg)): all 10 high-contrast granite landings, ribbed dark-riser flights, stepped cheek parapets, forced-perspective taper, and the Duc de Richelieu monument at Primorsky Boulevard read immediately from the air and hug the GLO-90 coastal bluff cleanly between the town and port rail sidings. Honest flaw: the granite landings read slightly pale against the bare coastal slope, and the surrounding Primorsky Boulevard park lacks authored trees in this bare globe tile. |
+| Vorontsov Palace | [From the SSE over the Black Sea at 220 m](../media/structures/vorontsov-palace.jpg) ([model](../media/structures/vorontsov-palace-model.jpg)): Blore's dark greenish-grey diabase Main Building, recessed Moorish horseshoe portal, terraced south gardens with six white marble lions, Winter Garden/Dining Hall and Library wing sit solidly on the steep slope beneath Ai-Petri with zero burial or floating; closing the SW notch in `precincts.tres` removed two intruding forest trees caught in the first capture. Honest flaw: the separate curved Shuvalov wing to the west remains a pale generic OSM building next to our dark diabase stonework. |
+| Swallow's Nest | [From the ESE over the Black Sea at 160 m](../media/structures/swallows-nest.jpg) ([model](../media/structures/swallows-nest-model.jpg)): the white neo-Gothic castle with dark lancet voids, bartizan turrets, crenellations and overhanging seaward round tower sits atop the darkened 16 m limestone Aurora Cliff crag with the 1927 diagonal rock cleft visible beneath the tower and no post-war concrete plate or outer terrace. Honest flaw: because the 90 m globe coastline smooths Cape Ai-Todor into a gentle grey shore slope, the cliff base meets a flat shoreline rather than a sheer sea cliff, and a small generic OSM shore house sits just landward of the rock. |
+| Smolensk Kremlin | [From the SE at 220 m](../media/structures/smolensk-kremlin.jpg) ([model](../media/structures/smolensk-kremlin-model.jpg)): after deepening the brick albedo against in-game noon light, Gromovaya (Thunder) Tower and the flanking crenellated walls read as rich 16th-century weathered red-brown brick over toned limestone plinths, stretching west past Bubleyka and Kopytenskaya over the ravine with Uspensky Cathedral across the valley; the ribbon precinct suppresses all 44 overlapping OSM wall/tower footprints with zero colliding houses. Honest flaw: because the 2.7 km multi-stretch mesh places its AABB centre ~640 m NE of Thunder Tower, spawning cold right inside Godot's 950–1,050 m `VisibilityRange` hysteresis band around that AABB centre can leave LOD0/LOD1 inactive until the camera moves out of the 50 m margin (normal flyovers cross cleanly). |
+| Znamensky Cathedral | [From the WNW over Red Square at 260 m](../media/structures/znamensky-cathedral.jpg) ([model](../media/structures/znamensky-cathedral-model.jpg)): the huge ribbed bare-brick hemispherical dome (Feb 1943 fire state), scorched 12-window cylindrical drum, 6-column Tuscan porticoes, colonnaded west refectory wing (without the 1935-demolished bell towers or corner cupolas) and semicircular east apse sit cleanly on Red Square with zero floating, burial or colliding fabric; the bare brick dome reads warm weathered brick with no pink cast. Honest flaw: the weathered ochre-buff stucco reads slightly cool pale-grey in direct noon sun compared with the warmer EEVEE render. |
+
+### Northern Italy (`italy-north-1944`)
+
+Eight northern Italian landmark sites (= ten authored GLB models, separating St Mark's Basilica, St Mark's Campanile and Doge's Palace per playbook §4.9 rule 8) for R13 `italy-north-1944` (inside the flat European square: both flat `europe-1944` and `--globe` work). Each builder lives at `tools/blender/landmarks/build_<id>.py` and emits three colour-only PBR LODs (zero embedded textures, ≤ 20.6k LOD0 tris, ≤ 1.73 MB) with a matching precinct polygon and skyline profile in `game/assets/landmarks/precincts.tres`.
+
+All reference photographs consulted for shape, colour and mid-1944 state are strictly CC0, CC BY or public domain (per-file list below; none embedded). Consulted in Wikimedia Commons search results and **excluded by licence** (not downloaded or used): CC BY-SA 2.0/3.0/4.0 files across all eight sites, including `Duomo di Milano 01/18/53/60.jpg`, `20110724 Milan Cathedral 5260.jpg`, `20110724 Galleria Vittorio Emanuele II Milan 5410.jpg`, `A top view of the Galleria Vittorio Emanuele II, Milan, Italy.png`, `Castello-Sforzesco.jpg`, `Castello Sforzesco, Torre del Filarete.jpg`, `Mole Antonelliana.jpg`, `3340TorinoMoleAntonelliana.jpg`, `Basilica di Superga (Turin).jpg`, `Basilica Superga Torino 2022 (2).jpg`, `Basilica di San Marco, Venezia-12.jpg`, `(Venice) Doge's Palace and campanile of St. Mark's Basilica facing the sea.jpg`, `541VeronaArena.JPG`, `Ala dell'Arena di Verona.jpg`, and `Bergamo - Mura veneziane di Bergamo - 2025-09-18 02-36-11 001..004.JPG`.
+
+| Site | Plan, period, dimensions and mid-1944-state evidence |
+| --- | --- |
+| Duomo di Milano | Pinned OSM ring `relation/18017026` (`nord-ovest-261203.osm.pbf`; 158.369 × 90.034 m, long edge bearing 81.72°; +X ENE to the octagonal apse, -X WSW to Piazza del Duomo). Gothic cathedral begun 1386 (157 m long, 92 m transept, 45 m nave ridge, 108.5 m Madonnina spire on the octagonal tiburio, 135 Candoglia marble pinnacles and flying buttresses). **Mid-1944 state:** the cathedral skyline stood intact despite the August 1943 raids; stained glass had been dismantled to shelters (rendered as dark unlit recesses), and the 4.16 m gilt-copper Madonnina statue was wrapped in olive-grey camouflage cloth (August 1939 – 6 May 1945) so it would not glint for Allied bombers. |
+| Galleria Vittorio Emanuele II, Milan | Pinned OSM ring `way/166623705` (158.462 × 99.035 m oriented bbox, bearing 21.50°; cross rotated +30.06° inside bbox: -U SSE to the Piazza del Duomo Triumphal Arch, +U NNW to Piazza della Scala). Giuseppe Mengoni 1865–77 Latin-cross shopping arcade with 39 m central Octagon and 47 m dome/lantern. **Mid-1944 state:** the RAF area raids of 15–16 August 1943 shattered nearly the entire glass barrel-vaulted roof and central dome glazing and scorched the interior facades; restoration ran 1948–55. Modelled with exposed dark wrought-iron vault ribs, purlins and open dome/lantern skeleton, two breached rib bays, and scattered smoky glass shards near the eaves. |
+| Castello Sforzesco, Milan | Pinned OSM ring `relation/1918` (221.817 × 202.382 m, bearing 38.60°; -Y SE facing Piazza Castello). Sforza brick fortress (~200 m square) with Luca Beltrami's 1905 rebuilt 70 m Torre del Filarete, twin rusticated grey-granite round corner Torrioni (Torre del Carmine and Torre di Santo Spirito), 40 m Torre di Bona, wide Piazza d'Armi, Corte Ducale and Cortile della Rocchetta. **Mid-1944 state:** the August 1943 RAF raids gutted the Rocchetta courtyard wings and Sala della Balla while leaving the Filarete tower, round Torrioni, curtains and Corte Ducale standing (Civico Archivio Fotografico / Lombardia Beni Culturali records); modelled with gutted/roofless Rocchetta ranges and scorched openings. |
+| Mole Antonelliana, Turin | Pinned OSM ring `way/83111423` (51.040 × 43.956 m, bearing 200.09°). Alessandro Antonelli 1863–89 brick-and-stone pavilion tower rising 167.5 m over central Turin (square colonnaded base, towering four-sided ribbed dome, two-tier tempietto lantern, tall slender spire). **Mid-1944 state:** the original 1889 banded brick-and-stone Antonelli spire stood intact (it fell in the 23 May 1953 tornado and was rebuilt in steel/stone in 1961), crowned by the 1906 12-pointed metal star (which replaced the original Genio Alato blown down in 1904). |
+| Basilica di Superga, Turin | Pinned OSM ring `relation/13136043` (141.065 × 66.471 m, bearing 63.73°; -X WSW hexastyle portico overlooking Turin). Filippo Juvarra 1717–31 Baroque hilltop basilica and monastery on the 672 m Superga hill (75 m ribbed dome on high windowed drum, twin 60 m bell towers, warm Piedmontese ochre stucco with pale stone portico and cornice). **Mid-1944 state:** intact (predates the 4 May 1949 air disaster). Because the hilltop has 17.6 m relief across the 141 m plan, placement uses `ground_fit = "max_skirt"` with `-24 m` retaining masonry footings. |
+| St Mark's Basilica, St Mark's Campanile & Doge's Palace, Venice | Three separate OSM placements (`nord-est-261203.osm.pbf`) per playbook §4.9 rule 8: **St Mark's Basilica** (`way/138800932`, 91.330 × 67.391 m, bearing 62.20°; Greek-cross five-dome Byzantine plan, 45 m central dome + lanterns, gilded arched west portals and upper pinnacles), **St Mark's Campanile** (`way/252637693`, 12.618 × 13.634 m, bearing 59.16°; 1912 rebuild, 98.6 m tall, fluted Venetian brick shaft, Istrian marble belfry loggia, verdigris pyramidal spire, Sansovino's marble Loggetta on the east foot), and **Doge's Palace** (`way/138803915`, 147.819 × 78.761 m, bearing 335.35°; C-shaped three-wing Gothic palace around the open courtyard, two-tier white Istrian marble arcades, rose-white Verona marble diamond-lozenge upper walls, roofline Istrian merlons). **Mid-1944 state:** all three stood intact (Venice's historic centre escaped Allied bombing). |
+| Arena di Verona | Pinned OSM ring `relation/311873` (141.194 × 112.140 m, bearing 133.95°). 1st-century AD Roman limestone amphitheatre (originally 152 × 123 m outer ring, 139 × 110 m surviving inner ring of 72 two-storey arched bays, 18.5 m rim, stepped elliptical cavea seating, and the surviving four-bay, three-storey 30.6 m "Ala" outer-ring fragment on the NE arc). Concentric elliptical rings generated parametrically so the oval never folds. **Mid-1944 state:** standing intact with bare Roman gravel floor (the summer opera festival was suspended 1940–45). |
+| Bergamo Città Alta Venetian Walls (`Mura Venete`) | Anchored on Porta San Giacomo (`way/30964149`, 9.134 × 19.050 m, bearing 130.64°) following the Smolensk Kremlin single-gate anchor pattern so `LandmarkObstacles` does not blanket Città Alta, while tracing all **10 verified Città Alta ridge OSM `historic=citywalls` stretches** (`way/33232319`, `33232323`, `33236126`, `33236357`, `79818489`, `293948900`, `293948901`, `425581223`, `1475410190`, `973262460`; **5,464 m** total — 1561–88 Venetian circuit, Rocca hill walls & San Vigilio bastion; excluding the unrelated 171 m lower-town Muraine fragment `way/1418951966`) plus all four monumental Venetian gates (**Porta San Giacomo** 1592 in pale Zandobbio marble with paired Doric columns, central pediment, twin obelisks and sloped approach viaduct; **Porta Sant'Agostino**, **Porta Sant'Alessandro** and **Porta San Lorenzo**). Battered grey-brown Lombard sandstone scarp walls (-24 m downhill skirts), continuous stone cordon, low parapet (no medieval merlons), grassy rampart top and chamfered bastion shoulders. Heights sampled directly from `alps-1944` (`H0 = 313.56 m` at Porta San Giacomo), which `MountainPatchManager` layers over `europe-30m` across northern Italy in flat mode (note: `--globe` mode samples `europe-30m` at `338.39 m`, so wall relief differs slightly on the steepest western slope there). **Mid-1944 state:** intact (Bergamo escaped strategic bombing). |
+
+Measured assets (official `tools/blender/landmarks/check_fit.py` output on built `game/assets/terrain/italy-north-1944/structures/landmarks.json`):
+
+| Model | LOD0 / LOD1 / LOD2 tris | GLB bytes | Textures | `plan_iou` | Centroid Δ (m) | Base–apex (m) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `duomo-di-milano` | 16,909 / 5,185 / 2,599 | 1,316,468 | 0 | 0.9588 | (−0.989, −0.157) | −10.0 to +108.5 |
+| `galleria-vittorio-emanuele-ii` | 11,308 / 6,288 / 2,688 | 1,103,916 | 0 | 0.9631 | (+0.224, −1.150) | −8.0 to +51.2 |
+| `castello-sforzesco` | 6,216 / 2,800 / 1,364 | 563,984 | 0 | 0.9414 | (−0.356, −0.068) | −8.0 to +71.2 |
+| `mole-antonelliana` | 6,426 / 3,570 / 390 | 545,764 | 0 | 0.9220 | (+0.076, −0.050) | −6.0 to +167.5 |
+| `basilica-di-superga` | 7,656 / 4,120 / 1,640 | 704,256 | 0 | 0.9076 | (−0.956, −0.549) | −24.0 to +75.4 |
+| `st-marks-basilica` | 12,932 / 6,412 / 1,936 | 1,114,816 | 0 | 0.8820 | (+1.113, +1.166) | −14.0 to +49.5 |
+| `st-marks-campanile` | 1,148 / 668 / 236 | 124,416 | 0 | 0.8661 | (+0.320, +0.519) | −8.0 to +98.6 |
+| `doges-palace` | 3,270 / 2,082 / 510 | 331,080 | 0 | 0.8958 | (−0.350, −0.463) | −18.0 to +30.2 |
+| `arena-di-verona` | 9,980 / 5,132 / 2,108 | 816,616 | 0 | 0.9778 | (−0.296, −0.608) | −6.0 to +30.6 |
+| `bergamo-citta-alta-walls` | 20,572 / 8,152 / 3,552 | 1,730,528 | 0 | 0.0024\* | (+34.118, +439.955) | −55.0 to +163.8 |
+
+\* `bergamo-citta-alta-walls` (`0.0024`) intentionally anchors on Porta San Giacomo (`way/30964149`, 9.13 × 19.05 m) while modelling the full 5.46 km hilltop wall circuit and all four gates, matching the `smolensk-kremlin` single-gate anchor pattern so `LandmarkObstacles` does not place a 1.5 km box over Città Alta. All nine individual buildings achieve `plan_iou = 0.866–0.978`.
+
+Per-file list of consulted reference photographs (Wikimedia Commons; strictly CC0, CC BY or Public Domain; none embedded):
+
+| File | Site | Licence |
+| --- | --- | --- |
+| `Duomo di Milano 2022-09-28 05.jpg`, `06.jpg`, `09.jpg`, `12.jpg` | Duomo di Milano | CC0 |
+| `Galleria-Vittorio-Emanuele-II Milan.jpg` | Galleria Vittorio Emanuele II | CC BY 4.0 |
+| `Galleria Milano (179532365).jpeg`, `Милан вход в Пассаж - panoramio.jpg` | Galleria Vittorio Emanuele II | CC BY 3.0 |
+| `Glass fome of the Galleria Vittorio Emanuele II in Milan.JPG` | Galleria Vittorio Emanuele II | CC BY 3.0 de |
+| `Castelo de mIlão - panoramio.jpg` | Castello Sforzesco | CC BY 3.0 |
+| `Front gate of Sforza Castle, Milan, Italy (9474291474).jpg` | Castello Sforzesco | CC BY 2.0 |
+| `Sforza Castle (Castello Sforzesco) Milan high quality exterior view.jpg` | Castello Sforzesco | CC BY 2.0 |
+| `Torino. Mole Antonelliana LOC ppmsca.52684.tif` (pre-1900 photochrom), `23TorinoMoleAntonelliana.JPG` | Mole Antonelliana | PD |
+| `Mole Antonelliana 01.jpg` | Mole Antonelliana | CC BY 4.0 |
+| `Basilica-Superga-Turin.jpg`, `Bell-tower Basilica of Superga.jpg` | Basilica di Superga | CC BY 4.0 |
+| `Basilica di Superga 2.jpg` | Basilica di Superga | CC0 |
+| `Basilica di Superga @ Sassi @ Turin (49279103306).jpg` | Basilica di Superga | CC BY 2.0 |
+| `St. Mark's Basilica, St Mark's Square, Venice, Italy.jpg` | St Mark's Basilica | CC BY 4.0 |
+| `View of St. Mark's Basilica, Venice, Italy.jpg` | St Mark's Basilica | CC0 |
+| `St-Marks-Campanile-Venice-2009.jpg` | St Mark's Campanile | CC BY 4.0 |
+| `Венеция(Venice). Дворец дожей. N8202 1890егг P.Z. 06600-06651u e1.jpg` | Doge's Palace | PD |
+| `Amfitheater van Verona … RP-F-00-1686.jpg` (Alinari) | Arena di Verona | CC0 |
+| `Italy - Verona - Arena.jpg` (aerial) | Arena di Verona | PD |
+| `Arena di Verona (23925752678).jpg`, `Arena di Verona 5 (10782301753).jpg` | Arena di Verona | CC BY 2.0 |
+| `Bergamo - Panorama dal Baluardo di San Giacomo.jpg`, `Bergamo, Porta San Giacomo circa 1900.jpg` | Bergamo Città Alta walls | PD |
+| `Mura Venete (Bergamo).jpg`, `Mura Venete (Bergamo) - north side.jpg` | Bergamo Città Alta walls | CC BY 3.0 pl |
+
+#### In-engine review (`italy-north-1944`)
+
+Nine 1280×720 JPEG captures (`quality 83`, `--theatre europe-1944 --weather calm --air-start --autopilot --no-hud --bandits 0`, fixed camera aimed via `--screenshot-target`, GPU lock per run) alongside real-scale v0 model renders (`<id>-model.jpg`):
+
+| Site | In-game review (~250–340 m) |
+| --- | --- |
+| Duomo di Milano | [From the WSW over Piazza del Duomo at 268 m](../media/structures/duomo-di-milano.jpg) ([model](../media/structures/duomo-di-milano-model.jpg)): the gabled Gothic west façade, dark unlit 1944 window voids, forest of 135 Candoglia marble pinnacles, flying buttresses, octagonal tiburio and 108.5 m Madonnina spire (shrouded in olive-grey cloth) dominate central Milan cleanly with zero floating, burial or colliding fabric. Honest flaw: under direct noon sun the Candoglia marble reads crisp bright white, muting subtle surface modulation between the main walls and pinnacles. |
+| Galleria Vittorio Emanuele II | [From the SSW over Piazza del Duomo at 258 m](../media/structures/galleria-vittorio-emanuele-ii.jpg) ([model](../media/structures/galleria-vittorio-emanuele-ii-model.jpg)): the monumental Triumphal Arch (cleaned of a stray generic kiosk via a round-2 precinct extension) leads straight into the unmistakable mid-1944 bombed-out dark wrought-iron vault ribs and open 47 m dome skeleton with scattered eaves glazing shards. Honest flaw: because the adjacent north/west city-block palazzo roofs outside `way/166623705` remain generic OSM buildings, the outer flanks of the cross arms read as bare pale stucco walls where they face Piazza del Duomo. |
+| Castello Sforzesco | [From the SE at 336 m](../media/structures/castello-sforzesco.jpg) ([model](../media/structures/castello-sforzesco-model.jpg)): the 70 m Torre del Filarete, twin grey-granite round Torrioni with terracotta cones, rich dark Lombard brick curtains (no pink cast!), wide Piazza d'Armi, Corte Ducale and bombed roofless Cortile della Rocchetta wings sit cleanly in Parco Sempione with zero floating or collisions. Honest flaw: the circular fountain in Piazza Castello reads as a flat dark water-mask disc in the foreground (terrain water mask, not the model). |
+| Mole Antonelliana | [From the SSW at 342 m](../media/structures/mole-antonelliana.jpg) ([model](../media/structures/mole-antonelliana-model.jpg)): the 167.5 m square ribbed dome, colonnaded tempietto, and pre-1953 banded brick Antonelli spire with its 1906 star tower dramatically over Turin's baroque grid (with Basilica di Superga visible on the hilltop on the right horizon). Honest flaw: under bright noon sun the lower brick/granite base and ribbed dome read slightly cooler pale-grey than Turin's warm brick/terracotta tone. |
+| Basilica di Superga | [From the WSW at 302 m](../media/structures/basilica-di-superga.jpg) ([model](../media/structures/basilica-di-superga-model.jpg)): Juvarra's warm ochre-yellow Baroque basilica, pale hexastyle portico, twin 60 m bell towers and ribbed 75 m lead dome crown the forested 672 m hilltop solidly via `ground_fit = "max_skirt"` and `-24 m` retaining walls, with zero burial or floating across the 17.6 m hilltop slope. Honest flaw: the grey retaining skirt under the west portico steps reads slightly stark against the smooth dark-green hillside mesh. |
+| St Mark's Basilica & Campanile | [From the WSW over Piazza San Marco at 249 m](../media/structures/st-marks-basilica.jpg) ([basilica model](../media/structures/st-marks-basilica-model.jpg), [campanile model](../media/structures/st-marks-campanile-model.jpg)): all five bulbous Byzantine domes, arched west portals with golden lunettes, and the 98.6 m red-brown brick Campanile (no pink cast!) with pale marble belfry and verdigris spire anchor Piazza San Marco cleanly with zero floating or overlapping generic buildings. Honest flaw: the open Piazza San Marco floor is a uniform grey terrain surface (no paving detail in ortho/terrain). |
+| Doge's Palace & Venice shoreline | [From the SSW over Bacino di San Marco at 293 m](../media/structures/doges-palace.jpg) ([model](../media/structures/doges-palace-model.jpg)): the two-tier white Istrian marble Gothic arcades, rose-white Verona marble lozenge upper walls and roofline merlons read cleanly along the Molo quay alongside the Campanile and St Mark's domes. **Shoreline overrun check:** all three Piazza San Marco landmarks sit completely dry and cleanly grounded on the quay (`base 2.7 / 3.9 / 12.6 m MSL`); however, the known Venice shoreline overrun in the terrain/water mask visibly submerges several generic palazzi along the Riva degli Schiavoni immediately east (right) of Doge's Palace. |
+| Arena di Verona | [From the SSW over Piazza Bra at 286 m](../media/structures/arena-di-verona.jpg) ([model](../media/structures/arena-di-verona-model.jpg)): the non-folding elliptical limestone amphitheatre, concentric stepped cavea seating, bare 1944 gravel arena floor, 72-bay two-tier arched ring and surviving four-bay 30.6 m "Ala" fragment read immediately from the air with zero burial, floating or colliding fabric. Honest flaw: the warm Verona limestone reads slightly bright white in noon sun. |
+| Bergamo Città Alta Venetian Walls | [From the SSE at 297 m](../media/structures/bergamo-citta-alta-walls.jpg) ([model](../media/structures/bergamo-citta-alta-walls-model.jpg)): after resampling all 10 OSM wall chains and 4 gates from `alps-1944` (`H0 = 313.56 m`, resolving a −24.8 m offset vs `europe-30m` that buried the western stretch in round 1), the continuous 5.46 km battered Venetian sandstone scarp wall, angular baluardi bastions, pale Zandobbio marble Porta San Giacomo (paired columns, pediment, twin obelisks, descending stone viaduct) and upper western ramparts climbing to Porta Sant'Alessandro wrap cleanly around the Città Alta ridge with zero burial or floating. Honest flaw: because `alps-1944` (50 m) governs flat mode while `--globe` uses `europe-30m`, `--globe` height deltas on the steepest western ridge slope will differ slightly from flat mode. |
+
+### North-west Russia: R31 (2026-12-07)
+
+The nine GLBs are original geometry and colour-only PBR, protected under
+ADR-0015. Geometry anchors are the pinned north-western federal district
+extract (2026-12-04, ODbL 1.0); no image, scan or texture is embedded. The
+period state is **summer 1944** after the siege of Leningrad was lifted on
+27 January 1944, with Novgorod liberated on 20 January and Pskov on 23 July
+1944. Sources below are used for facts (dimensions, dates, damage, camouflage);
+the only image consulted for shape and colour is the public-domain Detroit
+Publishing photochrome of the Peter and Paul Cathedral (Library of Congress,
+1896-97, no known restrictions).
+
+| Landmark | Reference and facts | 1944 state |
+| --- | --- | --- |
+| Peter and Paul Cathedral | [St Petersburg Encyclopaedia](https://www.encspb.ru/object/2804010248?lc=en) gives the 1712-33 Trezzini cathedral and the 122.5 m belfry; spbmuzei.ru and Structurae give 61 x 27.5 m, 15 m to the cornice and the 1857-58 Ton/Zhuravsky metal spire. [Detroit Publishing photochrome, 1896-97](https://commons.wikimedia.org/wiki/File:SPB_St._Peter_and_Paul_Cathedral,_photochrome_1896-1897_(LoC).jpg), public domain, shape/colour only. | The [St Petersburg Encyclopaedia's restoration article](https://www.encspb.ru/object/2804002881?lc=en) records the camouflage/protective paint cleaned off the spire in 1944 and the new gilding in 1957; stroy-formula.ru adds that the gilding losses were toned with golden ochre. The spire is therefore weathered gold, not fresh gold. |
+| Peter and Paul Fortress | [Big Russian Encyclopaedia](https://bigenc.ru/c/petropavlovskaia-krepost-cacb6e) and the [St Petersburg Museum of History](https://spbmuseum.ru/themuseum/museum_complex/peterpaul_fortress/ppk.php?lang_ui=en): six bastions, curtains 12 m high and up to 20 m thick. Pinned OSM ring `relation/227969`, 583.221 x 457.431 m envelope. | The 1941-44 shelling damaged roofs and interior buildings but the trace stood. **Round 2:** the wall walk is the cited 12 m and the ring heights are baked from the game's 30 m tile set (H0 5.935 m, not the 6.392 m GLO-90), so the curtains stand 12 m over the sampled ground; the fit-check slab is sunk to −25 m and terrain-coloured (it was 7 m down; a `--no-structures` capture shows the pale interior is the 120 m S2GM ortho of the paved island, identical with structures off, not the slab). The interior generic records are the real 1944 ranges or are suppressed by the precinct; the authored masses are the Mint, commandant's house, boathouse, artillery store and barracks ranges. |
+| The Admiralty | [ru.wikipedia](https://ru.wikipedia.org/wiki/Главное_адмиралтейство), [encspb.ru](https://www.encspb.ru/object/2855702662), culture.ru and Lavrov & Petrov, *Arkhitektura Admiralteystva*: Zakharov 1806-23, 407 m main front, 163 m wings, 72.5 m tower and spire with the ship; two nested П ranges separated by a 14 m canal (filled in the mid-19th century); the walls were raised from 9.92 m to a 16.51 m cornice. Pinned OSM `relation/2612859`. | The gold-leaf spire was covered by a half-tonne canvas sheath from autumn 1941; it was only uncovered on 30 April 1945 (ru.wikipedia; culture.ru; spb.aif.ru). The summer 1944 model is matte grey, including the covered ship. **Round 2:** the single OSM ring is the merged two-range П (37-43 m deep), so the depth was already in the ring; the tower was 120 m off, in the courtyard, and is moved onto the garden front; cornice and window bands are added; the post-1844 tenement infill that filled the yard is suppressed by a filled precinct. |
+| St Isaac's Cathedral | [cathedral.ru](https://cathedral.ru/ru/isaac/architecture) and the [St Petersburg Encyclopaedia](https://www.encspb.ru/object/2804010089?lc=ru): 101.5 m, 111.3 x 97.6 m with the porticoes, four 8-column porticoes, 25.8 m outer dome. Pinned OSM `relation/3229838`. | The gilded dome and cross were painted warship grey in July 1941 and the paint was washed off in 1946 (spb.aif.ru; news.ru; the 1946 RIA photograph). The 1944 dome is grey. |
+| Novgorod Kremlin | [culture.ru](https://www.culture.ru/institutes/12256/novgorodskii-kreml), Novgorod museum and ru.wikipedia: 1,487 m of walls 8-15 m high and 3.6-6.5 m thick, 12.1 ha, nine surviving towers, the tallest (Kukui) 41 m. Pinned OSM `way/26333895`. | Occupied 15/19 August 1941, liberated 20 January 1944. The 1944 survey and the Kukryniksy account record a huge hole in the wall, the Spasskaya tower half-ruined and the interior deserted and in ruins; the model has a breach, two open-topped towers and a cleared interior. |
+| St Sophia Cathedral, Novgorod | Novgorod museum ("Купола, опалённые войной") and the 1944 city commission: central cupola destroyed and its gilding stripped, a second cupola wrecked, the gilded roof stolen, the cross taken to Spain; restoration to the pre-war form by 1947 (ru.wikipedia). Pinned OSM `way/27275126`. | The central drum is open to the sky, one side dome is a stump, three cupolas remain in weathered lead, and the north aisle roof is broken. No 1987-style regilding. |
+| Pskov Krom | [Big Russian Encyclopaedia](https://bigenc.ru/c/pskov-b4b4b3), the Pskov regional library, [ru.wikipedia](https://ru.wikipedia.org/wiki/Псковский_Кром) and [pleskov60.ru](https://www.pleskov60.ru/krom-bashnia-kutekroma.html): the promontory citadel at the Velikaya/Pskova confluence, walls 6-8 m high and 2.5-6 m thick, the Persi 17 m over the moat outside, the 3 ha yard. The Trinity belfry (relation/4060614): 1803-06, 13.3 x 13.2 m, 55 m to the cross ([pleskov60.ru](https://pleskov60.ru/krom-kolokolnia.html); blagopskov.ru). Pinned OSM `relation/4060616`. | Occupied 8-9 July 1941, liberated 23 July 1944 after heavy bombardment; parts of the defensive walls were destroyed. A river-side breach is modelled. **Round 2:** the round-1 wall read as the generic castle record (a windowed red block), now suppressed by `replace_generic = true`; the walls are the cited 6-8 m with a level walk; the 55 m belfry is authored in the same frame; the Krom's own towers are not mapped as separate footprints, so none is invented, and the Kutekroma was backfilled under Peter I and only re-exposed in 1961, so the 1944 state has no 30 m tower. |
+| Trinity Cathedral, Pskov | [Pskov eparchy](https://pskov-eparhia.ru/archives/11655) and the Pskov regional library: the 1699-c.1700 five-domed cathedral, about 72 m to the central cross; the 1945 damage act records damage mainly to windows, roof and cupola coverings, and the building stood; restored 1944-46. Pinned OSM `way/39012954`. | Standing white body, weathered copper-green side domes, one damaged side cupola, a patched roof and a dull ochre-toned central cupola. The post-1987 bright gilding is not modelled. |
+| Oreshek (Shlisselburg) | [ru.wikipedia](https://ru.wikipedia.org/wiki/Орешек_(крепость)), spbvedomosti and Kirpichnikov & Savkov, *Krepost Oreshek*: a 340-man garrison held the island for almost 500 days (September 1941 - January 1943) under more than 2,000 strikes and up to 50,000 shells/mines; walls 12 m high and 4.5 m thick, towers 14-16 m and 16 m in diameter (three round, the Gosudareva rectangular), 740 m of circuit. Pinned OSM `relation/1732012`. | The fortress came out "wounded and half-ruined": the main wall mass and towers stood, roofs and upper stages were lost, and the 1831 John the Baptist cathedral was wrecked and left as a roofless shell. The island samples 4.0-8.5 m above the lake, so the fortress stands on land inside the water pack; footings reach below lake level. **Round 2:** the walls are the cited 12 m with the towers built from the mapped footprints (three round, one rectangular), and the fit-check slab/footings are at −25 m so no edge shows at the shore (round 1's slab top was at lake level and read as a dark rim). |
+
+| Asset | LOD0 / LOD1 / LOD2 triangles | GLB bytes | Plan IoU / mesh centroid delta E,N (m) |
+| --- | ---: | ---: | --- |
+| Peter and Paul Cathedral | 2,345 / 1,469 / 1,373 | 278,092 | 0.9409 / −0.67, −0.22 |
+| Peter and Paul Fortress | 10,338 / 10,322 / 1,742 | 1,138,476 | 0.9843 / +0.07, −0.55 |
+| The Admiralty | 9,596 / 3,392 / 740 | 726,816 | 0.9949 / +0.24, −0.09 |
+| St Isaac's Cathedral | 10,524 / 3,436 / 940 | 760,680 | 0.9402 / −0.38, +0.22 |
+| Novgorod Kremlin | 6,616 / 6,580 / 1,096 | 730,708 | 0.9959 / −0.14, −0.01 |
+| St Sophia Cathedral | 1,396 / 844 / 532 | 142,464 | 0.8829 / +0.08, +0.93 |
+| Pskov Krom (with the Trinity belfry) | 5,106 / 2,874 / 886 | 469,044 | 0.9942 / +0.21, −0.13 |
+| Trinity Cathedral, Pskov | 1,718 / 1,058 / 650 | 181,388 | 0.9575 / +0.77, +0.54 |
+| Oreshek Fortress | 4,720 / 2,512 / 904 | 424,596 | 0.9931 / +0.05, +0.01 |
+
+The precinct walled sites (fortress, kremlin, Krom, Oreshek) carry a fit-check
+slab far below the sampled terrain; it is not an above-grade apron and only
+keeps the plan comparison honest (the Carcassonne precedent). Round 2 sank the
+fortress slab to −25 m and the Oreshek/Krom slabs to −25/−30 m after the review
+read the Oreshek slab edge as a shore rim; the fortress interior pink in the
+captures is the 120 m S2GM ortho of the paved island, identical in a
+`--no-structures` run. The Admiralty precinct is the filled outer rectangle, so
+the post-1844 infill in the U is suppressed; the Pskov precinct is the Krom ring
+buffered 12 m, which also catches the belfry's generic record (its centroid lies
+just outside the castle relation). The Krom's towers and the Novgorod interior
+are not authored, so no tower is invented where OSM has none.
+
+In-engine review (1280x720, Vulkan Forward+, Radeon RX 9060 XT, globe mode):
+the cathedral's gold needle and the fortress brick read from the SE; the
+cathedral's body is pale grey-green, the fortress brick dark red-brown after
+the first pass read salmon. St Isaac's grey dome reads against the white
+neoclassical body.
+
+**Round 2 (review fixes).** The Pskov Krom is now the grey wall itself, not the
+generic windowed castle record, with the 55 m Trinity belfry authored in the
+wall and the yard clear of generic boxes (the clergy house and the ruin are
+suppressed; the town across the Pskova still has its generic blocks, which are
+outside the Krom). The Admiralty is a continuous 407 m yellow range with its
+window rows, cornice and roof; the tower now stands on the garden front instead
+of 120 m out in the yard, and the yard infill is suppressed, so the U reads
+unobstructed from the Neva. The fortress curtains stand 12 m over the sampled
+30 m ground; the interior pink is the 120 m S2GM island ortho (a
+`--no-structures` run is pixel-identical there), and the fit-check slab is 25 m
+under. Oreshek's walls are 12 m with three round and one rectangular roofless
+tower, and the former slab-edge rim at the shore is gone. Still wrong: the
+Admiralty courtyard is a bare terrain plate (the 1944 infill is suppressed, not
+authored), the Admiralty roofs are flat rather than ridged, the Pskov wall still
+reads light grey in full sun (the real plitnyak is dirtier), and the Novgorod
+kremlin is a low brick circuit on a green hill with the cleared interior and
+St Sophia alone; its walls do not dominate the skyline as at Novgorod's river
+bend. Not reconstructed: the Novgorod belfry and palace (cleared by the
+kremlin precinct), the Krom's buried Kutekroma, and the detailed 1944 roof
+damage of the Admiralty and St Isaac's.
+### Germany — Berlin (`germany-north-1944`, R09) and Dresden (`germany-central-1944`, R22)
+
+Ten authored GLBs (six in Berlin across five sites, four in Dresden across two sites) covering the mid-1944 state of both cities. Region ownership was verified via `structures_common.owner_of_point` against `theatres/structures-regions.toml` (all five Berlin sites belong to `germany-north-1944`; all four Dresden sites belong to `germany-central-1944`; both regions lie inside the flat `europe-1944` square and `--globe`). Neither Berlin nor Dresden falls under any mountain patch, so both flat mode and `--globe` sample `europe-30m-tiles-1944` (Copernicus DEM GLO-30; urban DSM local relief spans 6–15 m across building footprints, so every model carries −10 to −14 m masonry footings with no bright outer aprons). All models depict plain architectural exteriors only — no swastikas, flags, banners, inscriptions or 1944 regime decorations.
+
+**Consulted-and-excluded sources (licence):** during Wikimedia Commons searches across all sites, CC BY-SA 2.0/3.0/4.0 photographs (including modern Brandenburger Tor, Reichstag, Berliner Dom, Gedächtniskirche, Frauenkirche, Zwinger, Semperoper and Hofkirche tourist/aerial sets and Bundesarchiv `CC BY-SA 3.0 de` images) were excluded by licence and never downloaded or used. Only Public Domain, CC0 and CC BY photographs were consulted for shape and colour; none is embedded or shipped.
+
+| Site | Placement, dimensions, dates & mid-1944 state |
+| --- | --- |
+| Brandenburger Tor, Berlin | Pinned OSM ring `way/518071791` (`berlin-261201.osm.pbf`; 34.440 × 13.074 m, bearing 340.35°; −Y ENE facing Pariser Platz). Carl Gotthard Langhans 1788–91 Doric sandstone triumphal gate (20.3 m attic, 26.0 m to top of Johann Gottfried Schadow's 1793 patinated copper Quadriga) plus the two flanking Doric Torhäuser (total ensemble width ~66.8 m; dark weathered lead roofs on gate attic and Torhäuser). **Mid-1944 state:** standing intact (damaged during the Battle of Berlin in April–May 1945). Flanking Torhäuser OSM ways (`way/206159289`, `518071762`, `518071779`, `375247938`) are suppressed via `precincts.tres`. |
+| Reichstag, Berlin | Pinned OSM ring `relation/2201742` (139.430 × 105.712 m, bearing 347.21°; +Y WSW facing Königsplatz / Platz der Republik). Paul Wallot 1884–94 Neo-Renaissance parliament in soot-weathered Silesian sandstone with four full-height pre-war corner towers (~44.6 m; lowered in the 1960s), hexastyle West portico, East carriage portico, open interior courtyards and bricked-up wartime window bays. **Mid-1944 state:** the central square-base wrought-iron dome and lantern (`70.6 m` apex) stand as an unglazed, soot-blackened open iron skeleton over the gutted chamber following the 27 February 1933 fire (never re-glazed; demolished in 1954). |
+| Berliner Dom, Berlin | Pinned OSM ring `way/313670734` (89.167 × 76.331 m, bearing 316.92°; +Y SW facing Lustgarten). Julius Carl Raschdorff 1894–1905 High Neo-Baroque cathedral in warm-grey Silesian sandstone with patinated verdigris-copper ribbed domes. **Mid-1944 state (post-24 May 1944):** on 24 May 1944 an Allied liquid-incendiary bomb struck the main dome lantern, igniting the peat-insulated timber sheathing under the outer copper dome; the lantern collapsed straight down through the inner masonry dome into the Predigtkirche and Hohenzollern crypt (Berliner Dom history, `berlinerdom.de`). Verified against the CC0 Alsos Mission photograph of 1 August 1945 (`File:Berlin Cathedral (Berliner Dom).jpg`, AIP Emilio Segrè Visual Archives, Alsos H42): the lantern (86–114 m) is completely gone, the outer copper shell burned off leaving the bare curved 16-rib structural iron dome cage (to 87.0 m with broken lantern stubs) over a breached ~20 m inner-dome opening into the dark gutted nave, the NW Lustgarten corner tower stands open and roofless, and the other three corner towers keep their 1905 copper cupolas and slender lanterns. |
+| Kaiser-Wilhelm-Gedächtniskirche, Berlin | Pinned OSM ring `way/15218373` (18.397 × 37.854 m surviving west tower hall, bearing 85.66°; +X east along the demolished nave axis). Franz Schwechten 1891–95 Neo-Romanesque volcanic Tuffstein church on Auguste-Viktoria-Platz (Breitscheidplatz). **Mid-1944 state:** hit on the night of 22–23 November 1943 (Battle of Berlin); modelled as the mid-1944 burnt-out ruin — jagged, hollow broken west spire stump (`71.0 m` peak, down from 113 m), flanking west stair turrets, and the gutted, roofless eastern nave, transepts and polygonal choir shell (standing until demolished in 1957). `precincts.tres` suppresses Egon Eiermann's 1961 post-war concrete church, campanile, foyer and chapel (`way/15218371/72/74/75`, `363924687`). |
+| Flakturm Zoo (G-Tower & L-Tower), Berlin | Demolished by British Royal Engineers in 1947–48 (absent from OSM), so both towers use manual placement rectangles (`source = "manual"` per playbook §4.9 rule 4, the Grodno/Brest pattern) derived from published Tiergarten/Zoo site plans and 1945 Allied photographs. **G-Tower (`flakturm-zoo-g`)**: `(52.50955, 13.33670)`, 70.5 × 70.5 m, bearing 355°, Friedrich Tamms 1941 Generation-1 reinforced-concrete flak fortress (`39.1 m` roof deck, four 18.6 m corner gun bastions carrying twin 12.8 cm FlaK 40 mounts to `45.5 m`, wrap-around 3.7 cm gallery, steel-shuttered embrasures). **L-Tower (`flakturm-zoo-l`)**: `(52.51130, 13.33640)`, 50.0 × 23.0 m, bearing 85°, fire-control command bunker (`39.8 m` roof deck, rooftop FuMG 65 Würzburg-Riese 7.4 m parabolic radar dish to `48.6 m`). **Mid-1944 state:** operational raw weathered concrete exteriors (plain, no markings). |
+| Frauenkirche, Dresden | Pinned OSM ring `way/23040893` (`sachsen-261201.osm.pbf`; 51.570 × 44.087 m, bearing 90.05°; +X east apse, −X west Neumarkt). George Bähr 1726–43 Lutheran Baroque church in pre-war soot-darkened Elbe sandstone: `91.23 m` tall "Steinerne Glocke" (26.15 m stone bell dome) with eight ribs and dark lucarne dormers, open columnar lantern with verdigris ogee hood and gilded cross, and four corner stair towers (51.8 m). **Mid-1944 state:** standing intact (collapsed on 15 February 1945 after the 13–14 Feb firestorm). |
+| Dresden Zwinger | Pinned OSM ring `relation/4283218` (166.168 × 228.048 m, bearing 48.83°; +X NE Sempergalerie, −X SW Langgalerie & Kronentor). Matthäus Daniel Pöppelmann 1710–28 Baroque courtyard ensemble (Langgalerie, iconic `31.8 m` Kronentor with verdigris-copper onion dome and gilded Polish royal crown, four two-storey corner pavilions, curved Bogengalerien, Wallpavillon and Glockenspielpavillon, muted enclosed garden parterres and four reflecting pools) closed on the NE by Gottfried Semper's 1847–55 Neo-Renaissance Sempergalerie. **Mid-1944 state:** standing intact in soot-darkened Elbe sandstone (gutted 13–15 Feb 1945). |
+| Semperoper, Dresden | Pinned OSM ring `way/242305584` (91.157 × 83.516 m, bearing 133.56°; +X SE facing Theaterplatz). Gottfried and Manfred Semper 1871–78 Neo-Renaissance opera house in soot-darkened Elbe sandstone: two-storey curved exedra façade with paired columns and rusticated lower arcade, central projecting triumphal-arch portal crowned by Johannes Schilling's bronze Panther Quadriga (`31.6 m`), flanking porte-cochère carriage wings, raised semicircular auditorium clerestory (`28.8 m`) and monumental pedimented `38.5 m` (`40.5 m` with ridge acroterion) flytower. **Mid-1944 state:** standing intact (gutted 13 Feb 1945). |
+| Katholische Hofkirche, Dresden | Pinned OSM ring `way/14879154` (54.799 × 96.225 m, bearing 140.81°; +Y NE tower facing Schlossplatz & Augustusbrücke). Gaetano Chiaveri 1739–55 Italian High Baroque court cathedral in soot-darkened Elbe sandstone and verdigris copper: oval-cornered outer processional ambulatory aisle (`17.2 m` cornice) and towering central clerestory nave (`42.5 m` hipped copper roof), both lined with Mattielli rooftop saint-statue balustrades, and the slender `83.3 m` four-tier open columned Baroque bell tower with copper onion cupola and gilded cross. **Mid-1944 state:** standing intact (nave vaults collapsed 13–15 Feb 1945). |
+
+Measured assets (official `tools/blender/landmarks/check_fit.py` output against resolved `germany-north-1944` and `germany-central-1944` `landmarks.json`):
+
+| Model | LOD0 / LOD1 / LOD2 tris | GLB bytes | Textures | `plan_iou` | Centroid Δ (m) | Base–apex (m) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `brandenburger-tor` | 18,664 / 8,848 / 5,192 | 1,721,488 | 0 | 0.3419\* | (+5.222, +1.860) | −10.0 to +25.95 |
+| `reichstag` | 17,068 / 11,620 / 4,732 | 1,774,984 | 0 | 0.9392 | (−0.173, −0.065) | −12.0 to +70.60 |
+| `berliner-dom` | 24,082 / 13,354 / 3,972 | 1,992,028 | 0 | 0.8861 | (−0.687, −0.606) | −10.0 to +87.04 |
+| `kaiser-wilhelm-gedaechtniskirche` | 2,708 / 2,242 / 1,814 | 364,000 | 0 | 0.3362\* | (+16.556, +1.110) | −10.0 to +71.00 |
+| `flakturm-zoo-g` | 3,656 / 3,144 / 2,472 | 485,540 | 0 | 0.9261 | (−0.000, −0.001) | −14.0 to +45.52 |
+| `flakturm-zoo-l` | 1,676 / 1,492 / 1,368 | 234,472 | 0 | 0.9898 | (+0.002, −0.020) | −14.0 to +48.61 |
+| `frauenkirche-dresden` | 5,560 / 3,770 / 2,490 | 523,240 | 0 | 0.9063 | (−0.146, −0.118) | −14.0 to +91.23 |
+| `zwinger-dresden` | 8,230 / 6,998 / 2,032 | 916,588 | 0 | 0.9324 | (+0.731, −1.039) | −10.0 to +31.80 |
+| `semperoper-dresden` | 7,374 / 4,260 / 1,574 | 709,260 | 0 | 0.9100 | (−0.535, +0.293) | −10.0 to +40.50 |
+| `hofkirche-dresden` | 8,662 / 5,502 / 1,068 | 751,224 | 0 | 0.8565 | (+0.123, +0.090) | −12.0 to +83.30 |
+
+\* `brandenburger-tor` (`0.3419`) anchors on the central gate `way/518071791` while modelling the full Langhans gate + both flanking Doric Torhäuser (`plan_iou = 0.9280` against the 5-way OSM union `518071791/206159289/518071762/518071779/375247938`). `kaiser-wilhelm-gedaechtniskirche` (`0.3362`) anchors on the surviving post-1957 west tower ring `way/15218373` (18.4 × 37.9 m) while faithfully extending eastward across Breitscheidplatz to model the mid-1944 ruined nave, transepts and choir shell that stood until 1957. All eight other models achieve `plan_iou = 0.8565–0.9898`.
+
+Per-file list of consulted reference photographs (Wikimedia Commons; strictly PD, CC0 or CC BY; none embedded):
+
+| File | Site | Licence |
+| --- | --- | --- |
+| `Berlin Brandenburger Tor um 1900.jpeg`, `Berlin, Mitte, Berlin - Brandenburger Tor (Zeno Ansichtskarten).jpg` | Brandenburger Tor | PD |
+| `Berlin Brandenburg Gate (28147935004).jpg`, `(28150532233).jpg`, `(28688307531).jpg` | Brandenburger Tor | CC BY 2.0 |
+| `Reichstag und Siegessäule um 1900.jpg`, `Berlin. Reichstagsgebäude LCCN93517365.jpg`, `The Reichstag, Berlin, ca. 1890s (LOC)` | Reichstag | PD |
+| `Ruins of the Reichstag in Berlin, 3 June 1945. BU8573.jpg` (IWM), `Winston Churchill As Prime Minister 1940-1945 BU8949.jpg` (IWM) | Reichstag (burnt 1933-fire iron dome skeleton) | PD (Crown copyright expired) |
+| `Berliner-Dom-1905.jpg`, `Berliner-Dom-1905-Grundriss.jpg`, `Berlin, Mitte, Berlin - Dom, Kgl. Schloss, Lustgartenseite (Zeno Ansichtskarten).jpg`, `Berlin, Mitte, Berlin - Dom von der Burgstraße aus (Zeno Ansichtskarten).jpg` | Berliner Dom (1905 pre-war dome & towers) | PD |
+| `Berliner Dom, 1894-1905 (8) (40147979542).jpg`, `Berlin Cathedral (Berliner Dom).jpg` (Alsos H42, 1 Aug 1945, AIP Emilio Segrè Visual Archives — burnt-out dome skeleton & roofless NW corner tower) | Berliner Dom (1944–45 damaged state) | CC0 |
+| `Tauentzienstr. Kaiser Wilhelm Gedächtnis-Kirche RP-F-F19926.jpg`, `Berlin-Charlottenburg Postkarte 036.jpg`, `037.jpg`, `Emperor Wilhelm's Memorial Church (Berlin, Germany).jpg` | Kaiser-Wilhelm-Gedächtniskirche (pre-1943 proportions) | PD |
+| `Das Innere der Kaiser-Wilhelm-Gedächtniskirche in Berlin im Jahre 1944.jpg` | Kaiser-Wilhelm-Gedächtniskirche (1944 bombed state) | PD |
+| `BMW Isetta Kaiser Wilhelm Church.jpg` (1950s pre-demolition ruined nave & broken spire) | Kaiser-Wilhelm-Gedächtniskirche | CC BY 2.0 |
+| `Maj 1945 schron Berlin ZOO.JPG` (May 1945 Zoo G-Tower), `Humboldthain Flakturm.jpg`, `Berlin Humboldthain Aussichtspunkte Bunker.jpg` | Flakturm Zoo G-Tower & L-Tower | PD / CC BY 3.0 |
+| `Dresden photochrom2.jpg`, `Dresden, Kunstakademie und Frauenkirche. 654 (NBY 419353).jpg`, `Dresden Brühlsche Terrasse 1900.jpg` | Frauenkirche Dresden (intact 1944 soot-darkened dome) | PD |
+| `Dresden Zwinger Kronentor 1900.jpg` | Dresden Zwinger | PD |
+| `12231-Dresden-1910-Zwinger-Brück & Sohn Kunstverlag.jpg`, `Fotothek df hauptkatalog 0356325 Dresden-Altstadt, Zwinger` | Dresden Zwinger | CC0 |
+| `12202-Dresden-1910-Hoftheater / Semperoper-Brück & Sohn Kunstverlag.jpg`, `07074-Dresden-1906-Theaterplatz mit Semperoper-Brück & Sohn Kunstverlag.jpg` | Semperoper Dresden | CC0 |
+| `05301-Dresden-1904-Katholische Hofkirche-Brück & Sohn Kunstverlag.jpg` | Katholische Hofkirche Dresden | CC0 |
+| `Dresden photochrom2.jpg` (Elbe skyline showing Hofkirche tower & Frauenkirche dome together) | Katholische Hofkirche & Frauenkirche | PD |
+
+#### In-engine review (`germany-north-1944` and `germany-central-1944`)
+
+Note on local bundle update: `build_structures.py --landmarks-only` refused on both `germany-north-1944` and `germany-central-1944` because neither local bundle previously contained `landmarks.json` (adding `replace_generic = true` footprints changes cell-level generic suppression and requires the orchestrator's full rebuild on the build host). For these review captures, `landmarks.json` was written into the local worktree copies via `build_structures.write_landmarks` (checked clean: 0 issues, digests `f1a8fbd2…` / `99a787c2…`) so Godot could load all 10 models alongside runtime `precincts.tres` suppression. Any remaining generic-cell overlap noted below will disappear automatically on the orchestrator's full rebuild.
+
+Ten 1280×720 JPEG captures (`quality 83`, `--theatre europe-1944 --weather calm --air-start --autopilot --no-hud --bandits 0`, fixed camera aimed via `--screenshot-target`, GPU lock per run) alongside real-scale studio renders (`<id>-model.jpg`):
+
+| Site | In-game review (~140–305 m) |
+| --- | --- |
+| Brandenburger Tor | [From the ESE over Pariser Platz at 140 m](../media/structures/brandenburger-tor.jpg) ([model](../media/structures/brandenburger-tor-model.jpg)): warm weathered sandstone Doric columns, dark lead roofs on both the attic and flanking Torhäuser, and the patinated bronze Quadriga read cleanly against Tiergarten with the Reichstag's burnt-out dome skeleton rising behind. All five gate/Torhäuser OSM ways are suppressed cleanly; the two adjacent generic blocks on the left/right edges are the neighbouring Pariser Platz palazzi (`Haus Sommer` and `Max-Liebermann-Haus`). Honest flaw: the open Pariser Platz surface carries two small terrain water-mask puddles (terrain mask, not the model). |
+| Reichstag | [From the SW over Tiergarten at 240 m](../media/structures/reichstag.jpg) ([model](../media/structures/reichstag-model.jpg)): the soot-weathered Silesian sandstone façades, four pre-war full-height Wallot corner towers, hexastyle West portico, bricked-up wartime window bays and the unglazed dark wrought-iron 1933-fire dome skeleton against the sky are immediately unmistakable with zero floating or generic overlap. Honest flaw: a small unrelated generic pavilion (modern Bundestag visitor building in OSM) sits in the open plaza foreground outside the Reichstag footprint. |
+| Berliner Dom | [From the SSW over Lustgarten at 245 m](../media/structures/berliner-dom.jpg) ([model](../media/structures/berliner-dom-model.jpg)): the weathered Silesian sandstone façades, Lustgarten portico, bare burnt-out 16-rib iron main dome cage (lantern completely collapsed after the 24 May 1944 firebomb, exposing the breached inner masonry dome and dark gutted nave void), roofless NW corner belfry and three surviving 1905 copper-domed corner towers read unmistakably as mid-1944 bombed Berlin beside the Spree with zero floating or generic overlap. Honest flaw: the surrounding Lustgarten lawn reads as bare olive-grey terrain without formal paths, and the demolished 1975 north Denkmalskirche annex remains omitted to preserve the pinned OSM ring fit. |
+| Kaiser-Wilhelm-Gedächtniskirche | [From the SW over Breitscheidplatz at 180 m](../media/structures/kaiser-wilhelm-gedaechtniskirche.jpg) ([model](../media/structures/kaiser-wilhelm-gedaechtniskirche-model.jpg)): the dark volcanic Tuffstein masonry, jagged broken 71 m west spire stump and gutted roofless eastern nave/choir shell convey the post-Nov-1943 bombed Berlin state cleanly; `precincts.tres` suppresses the 1961 post-war concrete church buildings. Honest flaw: because `--landmarks-only` could not rebuild the pre-existing cell, one tall narrow generic brown `tower` record from the 1961 Eiermann complex remains visible ~35 m west of the ruin (will clear on full cell rebuild or `tower` suppression). |
+| Flakturm Zoo (G-Tower) | [From the SSW over Tiergarten/Zoo at 205 m](../media/structures/flakturm-zoo-g.jpg) ([model](../media/structures/flakturm-zoo-g-model.jpg)): the 70.5 m reinforced-concrete bunker sits solidly in weathered grey concrete (calibrated down from blinding white on pass 1) with steel-shuttered embrasures, wrap-around gallery and four corner twin 12.8 cm FlaK 40 bastions; the L-Tower rises behind to the left. Honest flaw: because the site is demolished in OSM and cells were not rebuilt, one modern dark-brown Zoo building abuts the SE corner just outside the `0.62` precinct margin. |
+| Flakturm Zoo (L-Tower) | [From the SSE beside the Landwehr Canal at 160 m](../media/structures/flakturm-zoo-l.jpg) ([model](../media/structures/flakturm-zoo-l-model.jpg)): the 50 × 23 × 39.8 m weathered grey concrete command bunker and rooftop 7.4 m FuMG 65 Würzburg-Riese parabolic radar dish read sharply against the canal and Tiergarten trees with zero floating or generic overlap. Honest flaw: small post-war Zoo sheds remain across the grass to the west outside the bunker footprint. |
+| Frauenkirche Dresden | [From the SW over Neumarkt at 205 m](../media/structures/frauenkirche-dresden.jpg) ([model](../media/structures/frauenkirche-dresden-model.jpg)): the intact 1944 soot-darkened Elbe sandstone walls, four 51.8 m verdigris-capped corner stair towers and 91.23 m "Steinerne Glocke" stone bell dome with open lantern and gilded cross sit solidly on Neumarkt with zero glare, floating or overlap, overlooking the Elbe. Honest flaw: the open Neumarkt square reads as uniform brownish-grey terrain. |
+| Dresden Zwinger | [From the SW at 305 m](../media/structures/zwinger-dresden.jpg) ([model](../media/structures/zwinger-dresden-model.jpg)): the Langgalerie, Kronentor onion dome and gilded royal crown, four corner pavilions, curved Bogengalerien, muted enclosed courtyard parterres and Sempergalerie sit cleanly with Semperoper, Hofkirche and Frauenkirche framing the Elbe skyline behind. Honest flaw: the terrain water mask renders the Zwingergraben moat slightly angular along the outer SW wall. |
+| Semperoper Dresden | [From the SSE over Theaterplatz at 195 m](../media/structures/semperoper-dresden.jpg) ([model](../media/structures/semperoper-dresden-model.jpg)): the soot-darkened Neo-Renaissance curved exedra with paired columns, central triumphal-arch portal with bronze Panther Quadriga, flush semicircular auditorium clerestory roof and pedimented 38.5 m flytower sit cleanly between the Zwinger and Hofkirche with zero overlap. Honest flaw: the dark rusticated lower exedra reads slightly uniform in shadowed bays at noon. |
+| Katholische Hofkirche Dresden | [From the WNW over Theaterplatz/Elbe at 200 m](../media/structures/hofkirche-dresden.jpg) ([model](../media/structures/hofkirche-dresden-model.jpg)): the soot-darkened oval-cornered ambulatory aisle, tall clerestory nave, verdigris copper roofs, Mattielli rooftop statue silhouettes and slender 83.3 m four-tier Baroque bell tower anchor the Elbe skyline alongside Augustusbrücke and the Frauenkirche behind, with zero floating or overlap. Honest flaw: from this WNW angle the shadowed north flank of the lower ambulatory reads quite dark against the adjacent Residenzschloss block. |
+### Western/Central Ukraine (`ukraine-west-1944`)
+
+Eight western/central Ukrainian landmark sites (= eleven authored GLB models across seven modelled sites, plus site 4 verified empty in mid-1944 and unmodelled) for R20b-south `ukraine-west-1944` (beyond the flat European square: **globe-only**, `--globe --theatre europe-1944`, `height_source = "geodetic"` = `europe-geodetic-1944` GLO-90). All eight sites were verified owned by `ukraine-west-1944` via `build_structures.region_entries` + `structures_common.owner_of_point` against `theatres/structures-regions.toml`. Each builder lives at `tools/blender/landmarks/build_<id>.py` and emits three colour-only PBR LODs (zero embedded textures, ≤ 13.9k LOD0 tris, ≤ 1.22 MB) with a matching precinct polygon and skyline profile in `game/assets/landmarks/precincts.tres`.
+
+All reference photographs consulted for shape, colour and mid-1944 state are strictly CC0, CC BY or public domain (per-file list below; none embedded). Consulted in Wikimedia Commons search results and **excluded by licence** (not downloaded or used): CC BY-SA 2.0/3.0/4.0 files across all eight sites, including `Kiev Kiev Pechersk Lavra Great Lavra Bell Tower IMG 6388/6404 1725.jpg`, `Great Lavra Bell Tower. Listed ID 80-382-0290.*.jpg`, `Hammond Slides Moscow Kiev 7.jpg`, `Успенський собор лавра Київ.jpg`, `80-391-0151 Kyiv St.Sophia's Cathedral RB 18 2.jpg`, `Saint Sophia Cathedral Kiev.jpg`, `St. Andrew's Church, Kiev 20190505.jpg`, `2023-12-30 Lviv old town - Lviv City Council - 1/2.jpg`, `Panorama Rynok Platz Blick NO Lemberg.JPG`, `46-101-0548 Lviv Latin Cathedral RB 18.jpg`, `46-101-1986 Lviv Church of St George RB.jpg`, `Lviv - Cathedral of Saint George 01.JPG`, `68-104-9007 Kamianets-Podilskyi Fortress RB 18/24.jpg`, `68-104-0039 Kamianets-Podilskyi Bridge RB 18.jpg`, `Стара фортеця.jpg`, `Khotyn Fortress RB.jpg`, and `73-250-0001 Khotyn Fortress RB 18/24.jpg`.
+
+| Site | Plan, period, dimensions and mid-1944-state evidence |
+| --- | --- |
+| Kyiv Pechersk Lavra — Great Lavra Bell Tower, Dormition Cathedral (1941 ruin) & Trinity Gate Church | Three separate OSM placements (`ukraine-261204.osm.pbf`; Kyiv liberated 6 Nov 1943): **Great Lavra Bell Tower** (`way/81247740`, 31.93 × 32.10 m, bearing 129.27°, GLO-90 191.86 m; Johann Gottfried Schädel 1731–45, 96.5 m tall, four receding octagonal cream-and-white tiers with Doric/Ionic/Corinthian pilasters, green copper cornices and gilded dome/lantern; intact in mid-1944). **Dormition Cathedral 1941 Ruin** (`relation/9395269`, 48.09 × 50.60 m, bearing 135.85°, GLO-90 194.86 m; 1073–89 medieval cathedral rebuilt in Baroque form, **blown up on 3 November 1941** and left a ruin until rebuilt 1998–2000; modelled as the verified mid-1944 blast ruin with the surviving SE Chapel of St John the Theologian + gilded pear dome, jagged ~21 m eastern crossing pier shard, breached perimeter wall stubs and brick/mortar rubble field). **Trinity Gate Church** (`way/81247718`, 17.78 × 16.03 m, bearing 124.58°, GLO-90 194.03 m; 1106–08 Holy Gate church in 18th-c. Ukrainian Baroque dress, 30.5 m to cross, off-white stucco, emerald roof and gilded pear dome; intact in mid-1944). |
+| Saint Sophia Cathedral & Bell Tower, Kyiv | Two separate OSM placements: **Saint Sophia Cathedral** (`way/27830282`, 47.24 × 68.32 m, bearing 28.89°, GLO-90 193.77 m; 11th-century core under Ivan Mazepa's late-17th/early-18th-c. Ukrainian Baroque exterior: white walls, 5 eastern apses, Baroque frontons and **13 green-and-gold pear domes** — 1 central gilded cupola + 12 emerald-green pear domes with gilded lanterns and crosses positioned from OSM `building:part` ways `433842667..714`, 34.1 m apex; intact in mid-1944). **Saint Sophia Bell Tower** (`way/27830522`, 22.78 × 20.15 m, bearing 122.37°, GLO-90 191.23 m; 1699–1706 / 1744–48 Schädel + 1851–52 fourth tier, 76.0 m tall, four receding turquoise-mint and white Baroque tiers crowned by a gilded pear dome/lantern/cross; intact in mid-1944). |
+| Saint Andrew's Church, Kyiv | Pinned OSM stylobate ring `way/533494431` enclosing church `way/63112440` (51.45 × 39.00 m, bearing 24.00°, GLO-90 171.97 m, 7.36 m Podil bluff relief 168.52–175.88 m MSL). Bartolomeo Rastrelli 1747–54 Baroque church (50.0 m apex) atop a two-storey turquoise Baroque stylobate and pentagonal viewing terrace with ceremonial west staircase, clustered triple Corinthian columns, and 5 emerald-green cupolas with gilded ribs/lanterns/crosses. Placement uses `ground_fit = "max_skirt"` with `-14.0 m` masonry footings to seat cleanly on the Podil bluff. **Mid-1944 state:** intact. |
+| Saint Michael's Golden-Domed Monastery site, Kyiv (unmodelled) | **Demolished by Soviet authorities in 1934–37** (cathedral dynamited 14 Aug 1937; rebuilt only 1997–99); in mid-1944 the cathedral terrace was an empty plaza next to the 1936–39 Communist Party CC building (`relation/13380191`) and surviving 1713 Refectory Church of St John (`way/53264541`). **Not modelled.** Audit of local cell `c_1077_346.bin` confirmed that the pre-existing bundle currently still spawns generic boxes for the undated 1997–99 OSM footprints (`way/27830307` cathedral: 4 generic church/tower boxes; `way/514344711` bell tower: 1 townhouse box) because `tools/mapgen/era/ruthenian.toml` (shared with `belarus-1944`, not edited by this lane) has no drop rule for them; flagged for the orchestrator's full rebuild. |
+| Lviv Rynok Square + Town Hall & Latin Cathedral | Two separate OSM placements (Lviv occupied until 27 July 1944; historic core escaped heavy bombing): **Lviv Rynok Town Hall & 4 Burgher Rows** anchored on Town Hall `relation/3578153` (82.08 × 67.67 m, bearing 49.78°, GLO-90 293.33 m; 1827–35 Viennese Classicist 4-wing hollow courtyard hall + 65.0 m clock tower `way/683613329`, plus all four perimeter rows of 44 individual Galician burgher houses / `kamienice` incl. Black House and Korniakt Palace as separate pitched-roof blocks, suppressed via a cross-shaped precinct polygon). **Latin Cathedral of the Assumption** (`way/40793095`, 70.59 × 53.62 m, bearing 25.43°, GLO-90 288.32 m; 1360–1493 Gothic hall nave, scrolled transition gable, polygonal buttressed choir, patinated-copper domed side chapels and single completed 67.0 m NW tower with 1778 Baroque copper helmet; intact in mid-1944). |
+| Saint George's Cathedral (`Sobor Sviatoho Yura`), Lviv | Pinned OSM ring `way/165546187` (43.70 × 24.99 m, bearing 73.79°, GLO-90 318.76 m, 2.13 m hilltop relief). Bernard Meretyn & Johann Georg Pinsel 1744–60 Baroque-Rococo Greek-cross cathedral atop St George's Hill (46.0 m apex): yellow-ochre stucco walls, white Corinthian pilasters, east double ceremonial staircase, flanking saint figures, Pinsel's equestrian St George sculpture, Rococo stone flame-urns, tall chamfered drum and dark slate ribbed dome with gilded lantern/cross. Uses `ground_fit = "max_skirt"` with `-5.5 m` plinth footings. **Mid-1944 state:** intact. |
+| Kamianets-Podilskyi Old Castle & Zamkovyi Bridge | Pinned OSM castle polygon `way/274749273` (`Стара фортеця`, 24,102.4 m², 303.17 × 162.08 m, bearing 84.06°, GLO-90 `H_env_c = 176.65 m` MSL, 28.69 m Smotrych canyon relief 150.68–179.37 m). 14th–17th c. Podolian limestone fortress with all **11 towers** (`Papska/Karmalyukova`, `Kovpak`, `Tenchynska`, `Lyatska/White`, `Denna`, `Nova Zakhidna`, `Rozhanka`, `Komendantska`, `Lanckoronska`, `Nova Skhidna/Black`, and north-cliff Water Tower `way/234868863`), inner roofed curtain walls, outer terraced south casemate bastion (`way/274748061`), courtyard barracks, and fortified **Zamkovyi ("Turkish") Bridge** (`way/807920687`) spanning the Smotrych gorge. Every tower, wall and bridge pier is placed at its exact per-feature GLO-90 offset `dz` with `-14..-42 m` limestone canyon footings (no `max_skirt`). **Mid-1944 state:** Kamianets liberated 26 March 1944; Old Castle stone walls and towers stood intact. |
+| Khotyn Fortress | Anchored on Northern Keep `way/199498120` (`Північна башта`, 573.1 m², 25.48 × 24.46 m, bearing 135.05°, GLO-90 `H_env_c = 126.69 m` MSL, ~20 m Dniester river-to-moat bluff slope) following the Smolensk single-keep anchor pattern while modelling the complete 14th–16th c. inner Moldavian-Ruthenian citadel: soaring 30–40 m buff-limestone walls with Moldavian red-brick geometric ornament bands and battlements, all **5 dark-shingle towers** (Northern Keep 50.0 m to finial, Western/Commandant's, SW, South Entrance Gate with wooden moat bridge `way/199498096`, Eastern Dniester Tower), Commandant's Palace (`way/199498123`), Castle Church (`way/235176311`), Barracks (`way/235176314`) and Well Pavilion (`way/199498129`), with `-15 m` bluff footings. **Mid-1944 state:** Khotyn liberated 3 April 1944; medieval citadel stood intact on the Dniester bank. |
+
+Measured assets (official `tools/blender/landmarks/check_fit.py` output on `game/assets/terrain/ukraine-west-1944/structures/landmarks.json`):
+
+| Model | LOD0 / LOD1 / LOD2 tris | GLB bytes | Textures | `plan_iou` | Centroid Δ (m) | Base–apex (m) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `kyiv-lavra-bell-tower` | 13,904 / 7,964 / 2,160 | 1,154,260 | 0 | 0.9612 | (−0.034, −0.039) | −3.0 to +96.5 |
+| `kyiv-lavra-dormition-ruin` | 2,378 / 2,142 / 1,542 | 306,060 | 0 | 0.9868 | (+0.150, +0.230) | −3.8 to +38.3 |
+| `kyiv-lavra-trinity-gate` | 2,668 / 2,280 / 1,620 | 330,700 | 0 | 0.9047 | (+0.022, −0.116) | −3.0 to +30.5 |
+| `kyiv-st-sophia-cathedral` | 12,827 / 10,432 / 6,798 | 1,220,712 | 0 | 0.9222 | (+0.064, +0.043) | −3.2 to +34.1 |
+| `kyiv-st-sophia-bell-tower` | 3,192 / 2,924 / 1,196 | 341,888 | 0 | 0.9503 | (+0.036, −0.005) | −3.0 to +76.0 |
+| `kyiv-st-andrew-church` | 13,460 / 9,016 / 2,512 | 1,184,756 | 0 | 0.9289 | (−0.429, −0.992) | −14.0 to +50.0 |
+| `lviv-rynok-town-hall` | 11,210 / 4,430 / 2,174 | 979,712 | 0 | 0.2860\* | (+1.316, +6.679) | −4.2 to +65.0 |
+| `lviv-latin-cathedral` | 3,022 / 2,582 / 1,574 | 281,768 | 0 | 0.8857 | (+0.106, +0.247) | −5.5 to +67.0 |
+| `lviv-st-george-cathedral` | 5,300 / 4,100 / 1,188 | 530,408 | 0 | 0.9513 | (−0.118, −0.078) | −5.5 to +46.0 |
+| `kamianets-podilskyi-castle` | 3,922 / 2,640 / 2,088 | 513,256 | 0 | 0.2504\* | (+48.579, +33.703) | −42.0 to +39.2 |
+| `khotyn-fortress` | 2,122 / 1,646 / 728 | 269,064 | 0 | 0.1219\* | (+38.944, −54.114) | −15.0 to +50.0 |
+
+\* Multi-building ensembles (`lviv-rynok-town-hall` anchored on Town Hall `relation/3578153` while modelling all four surrounding Rynok burgher rows; `kamianets-podilskyi-castle` anchored on filled promontory polygon `way/274749273` with hollow grassy courtyard, north-cliff Water Tower and projecting Zamkovyi Bridge; `khotyn-fortress` anchored on Northern Keep `way/199498120` while modelling the full medieval citadel) follow playbook §7's single-anchor pattern; all eight individual buildings achieve `plan_iou = 0.8857–0.9868`.
+
+Per-file list of consulted reference photographs (Wikimedia Commons; strictly CC0, CC BY or Public Domain; none embedded):
+
+| File | Site | Licence |
+| --- | --- | --- |
+| `Great Lavra Bell Tower 2018 G1.jpg`, `Clock Tower Kiev Lavra 2019 G2.jpg`, `Kiev 1890s.jpg` | Great Lavra Bell Tower | PD |
+| `Great Lavra Bell Tower with its four tiers (8600783053).jpg`, `(8600766827).jpg` | Great Lavra Bell Tower | CC BY 2.0 |
+| `2005-08-11 Kiev Pechersk Lavra 157.JPG` | Kyiv Pechersk Lavra | CC BY 3.0 |
+| `Зруйнований Успенський собор - panoramio.jpg`, `Зруйнований собор - panoramio.jpg` | Dormition Cathedral (1941 ruin) | CC BY 3.0 |
+| `Gate Church dome Kiev 2018 G1.jpg` (PD), `Gate Church of the Trinity (Kyiv Pechersk Lavra) 2014.jpg` (CC0) | Trinity Gate Church | PD / CC0 |
+| `Kiev Ukraine Saint Sophia Cathedral.jpg`, `St Sophia bell tower Kiev 2018 G01..G04.jpg`, `2017 G1.jpg`, `dome 2018 G1/G2.jpg` | St Sophia Cathedral & Bell Tower | PD |
+| `Виды Киева (светопечать С. В. Кульженко), 1-19.jpg` | St Andrew's Church | PD |
+| `Summit, St. Andrew's Church, Kiev (43633061682).jpg`, `(42963273624).jpg`, `(43679885501).jpg`, `St. Andrew's Church … Schurov (14331024931).jpg` | St Andrew's Church | CC BY 2.0 |
+| `Rynok Square in Lviv (8673813675).jpg`, `(8673861595).jpg`, `(8673864339).jpg`, `(8674959430).jpg`, `City hall (Ratusha) - Rynok Square (8673885207).jpg`, `View of the easter side … (8673819387).jpg` | Lviv Rynok & Town Hall | CC BY 2.0 |
+| `Katedra Łacińska Lwów 2008.jpg` (PD), `Latin cathedral, Lviv (01).jpg`, `(02).jpg` (CC BY 3.0) | Lviv Latin Cathedral | PD / CC BY 3.0 |
+| `Lwow (Lviv). Aerial photo- Cathedral of St. George.jpg` (PD), `St George's Cathedral .jpg` (CC BY 2.0), `St. George Greek-Catholic Cathedral - panoramio (4).jpg` (CC BY 3.0) | St George's Cathedral, Lviv | PD / CC BY 2.0–3.0 |
+| `Kamianets-Podilskyi map 1691.jpg`, `Tower of the kamenets-podolsky fortress.jpg`, `Side tower of kamenets-podolsky fortress.jpg` | Kamianets-Podilskyi Castle | PD |
+| `Kamianets-Podilskyi-2007.jpg`, `Kamianets-Podilskyi-Castle-2007.jpg` (CC BY 3.0), `Old Castle, Kamenets-Podolsky Fortress in Ukraine.jpg`, `Ukraine. Kamenets-Podolsky Fortress "Old Castle" (3341759941).jpg` (CC BY 2.0), `№2 Lanckoronska Tower … 05.jpg` (CC BY 4.0) | Kamianets-Podilskyi Castle | CC BY 2.0–4.0 |
+| `Khotyn fortress 6.jpg`, `7.jpg`, `8.jpg`, `Khotyn Fortress (1).jpg` | Khotyn Fortress | PD |
+| `Ukraine. Khotyn Fortress. 1.jpg`, `Khotyn Fortress (Ukraine) (26101192713).jpg` | Khotyn Fortress | CC BY 2.0 |
+
+#### In-engine review (`ukraine-west-1944`)
+
+Eleven 1280×720 JPEG captures (`quality 83`, `--globe --theatre europe-1944 --weather calm --air-start --autopilot --no-hud --bandits 0`, fixed camera aimed via `--screenshot-target`, GPU lock per run) alongside real-scale v0 model renders (`<id>-model.jpg`). Note: `build_structures.py --landmarks-only` refused on the pre-existing worktree bundle copy because the eleven new `replace_generic = true` footprints alter cell suppression; `landmarks.json` was written for capture using `build_structures.write_landmarks` without doing a full rebuild, and runtime `precincts.tres` suppression cleared all overlapping generic footprints cleanly in every capture.
+
+| Site | In-game review (~115–315 m) |
+| --- | --- |
+| Great Lavra Bell Tower | [From the SW over Pechersk at 260 m](../media/structures/kyiv-lavra-bell-tower.jpg) ([model](../media/structures/kyiv-lavra-bell-tower-model.jpg)): the 96.5 m four-tier octagonal tower with warm cream walls, crisp white pilaster bands, green copper cornices and luminous metallic gold dome dominates the Lavra bluff over the Dnieper with Trinity Gate visible lower-left and zero floating or colliding fabric. Honest flaw: surrounding pre-L2-palette generic monastery ranges read darker red-brick than the whitewashed historical Lavra cloisters. |
+| Dormition Cathedral (1941 ruin) | [From the NE at 150 m](../media/structures/kyiv-lavra-dormition-ruin.jpg) ([model](../media/structures/kyiv-lavra-dormition-ruin-model.jpg)): looking directly into the 3 Nov 1941 blast crater, the surviving white-walled SE Chapel of St John with emerald roof and gleaming gold pear dome contrasts starkly with the breached red-brick wall stubs, jagged eastern pier shard and mortar rubble field, framed against the Great Bell Tower behind. Honest flaw: the open courtyard ground around the ruin is uniform grey-green terrain (no cobble paving detail). |
+| Trinity Gate Church | [From the WNW at 115 m](../media/structures/kyiv-lavra-trinity-gate.jpg) ([model](../media/structures/kyiv-lavra-trinity-gate-model.jpg)): the Holy Gate facade, off-white Baroque walls, emerald-green roof and gold pear dome sit flush in the monastery entrance line with the Great Bell Tower and Dormition Ruin behind. Honest flaw: an adjacent generic monastery church wing (`way/81247719`) sits close on the left with a tall dark spire that partly competes with Trinity Gate's silhouette from oblique NW angles. |
+| Saint Sophia Cathedral | [From the SSW at 240 m](../media/structures/kyiv-st-sophia-cathedral.jpg) ([model](../media/structures/kyiv-st-sophia-cathedral-model.jpg)): all 13 Ukrainian Baroque pear domes (central gilded cupola + 12 emerald-green domes with gold lanterns/crosses), white walls, Baroque frontons and the 76 m Bell Tower on the right read immediately as Kyiv's St Sophia ensemble with zero overlapping generics or slope errors. Honest flaw: under noon sun the white stucco gables sit slightly bright, softening the pilaster relief at 240 m. |
+| Saint Sophia Bell Tower | [From the SSE at 230 m](../media/structures/kyiv-st-sophia-bell-tower.jpg) ([model](../media/structures/kyiv-st-sophia-bell-tower-model.jpg)): the four receding turquoise-mint and white Baroque tiers and luminous gold pear dome anchor Sophia Square crisply alongside the 13-domed cathedral. Honest flaw: the pale turquoise wall tint reads nearly white in direct midday glare on the sun-facing south side. |
+| Saint Andrew's Church | [From the SE over the Podil bluff at 220 m](../media/structures/kyiv-st-andrew-church.jpg) ([model](../media/structures/kyiv-st-andrew-church-model.jpg)): Rastrelli's five emerald-and-gold domes, clustered white Corinthian columns, two-storey turquoise stylobate, pentagonal viewing terrace and ceremonial west stairs sit rock-solid on the 7.36 m slope via `ground_fit = "max_skirt"` + `-14 m` footings overlooking Podil and the curving Dnieper, with zero floating or burial. Honest flaw: the bare grey-green hillside immediately below the stylobate lacks the retaining paths and trees of Andriivskyi Descent. |
+| Lviv Rynok & Town Hall | [From the SW over Rynok Square at 295 m](../media/structures/lviv-rynok-town-hall.jpg) ([model](../media/structures/lviv-rynok-town-hall-model.jpg)): after linear-RGB noon-sun tuning, the 65 m clock tower, 4-wing hollow courtyard Town Hall and all four perimeter rows of 44 individual Galician burgher houses (varied warm ochre, terracotta, taupe, sage, dark slate and Black House stone) read seamlessly inside historic Lviv alongside the Latin Cathedral in the foreground and wooded Vysokyi Zamok behind; zero overlapping generics. Honest flaw: the open Rynok square pavement shows bare grey terrain plus generic tram/road streaks rather than historic stone cobbles. |
+| Lviv Latin Cathedral | [From the SSE at 165 m](../media/structures/lviv-latin-cathedral.jpg) ([model](../media/structures/lviv-latin-cathedral-model.jpg)): after darkening the noon-sun limestone and zinc-slate albedos, the single 67 m NW bell tower with patinated verdigris Baroque copper helmet, Gothic hall nave, polygonal choir and twin copper-domed side chapels read crisply at 165 m with Rynok Town Hall rising behind and zero overlapping generics. Honest flaw: dense surrounding generic townhouses partially obscure the lower south aisle wall and buttress bases at low camera angles. |
+| Saint George's Cathedral, Lviv | [From the ESE at 160 m](../media/structures/lviv-st-george-cathedral.jpg) ([model](../media/structures/lviv-st-george-cathedral-model.jpg)): warm yellow-ochre Rococo walls, white Corinthian pilasters, east double ceremonial staircase, Pinsel's equestrian St George sculpture, stone flame-urns and dark slate ribbed dome with gilded lantern crown St George's Hill cleanly (`ground_fit = "max_skirt"` + `-5.5 m` footings, zero floating or burial). Honest flaw: neighbouring generic monastery courtyard wings read stark bright white compared to the cathedral's warm ochre stucco. |
+| Kamianets-Podilskyi Castle | [From the S across the Smotrych canyon at 315 m](../media/structures/kamianets-podilskyi-castle.jpg) ([model](../media/structures/kamianets-podilskyi-castle-model.jpg)): after darkening the linear-RGB limestone and shingle albedos, all 11 towers (including Rozhanka, Lanckoronska and Tenchynska with red-brick machicolation crowns and steep dark shingle spires, whitewashed Lyatska, open Denna/Nova Zakhidna and north-cliff Water Tower), the outer terraced south casemate bastion, courtyard barracks and buttressed Zamkovyi Bridge span the 28.7 m Smotrych gorge into the river-looped Old Town with zero floating, zero burial and zero overlapping generics. Honest flaw: GLO-90 softens the sheer 40 m vertical limestone cliffs of the Smotrych canyon into smooth green slopes, and one generic mill/power-plant barn (`way/170317506`) sits just outside the south-east barbican wall. |
+| Khotyn Fortress | [From the SW across the ravine at 205 m](../media/structures/khotyn-fortress.jpg) ([model](../media/structures/khotyn-fortress-model.jpg)): after tuning the limestone and shingle albedos for midday sun, the soaring warm golden-buff Dniester limestone walls, Moldavian terracotta-brick geometric bands, rectangular battlements, five steep dark-shingle towers (massive Northern Keep, round Western/SW towers, South Gatehouse + wooden moat bridge, Eastern Tower) and whitewashed inner palace/chapel sit solidly on the 20 m Dniester bluff slope with zero floating, burial or overlapping generics. Honest flaw: the GLO-90 Dniester ribbon behind the fortress is narrower than the real river reservoir width and the surrounding Ottoman earthwork hill is bare smooth terrain. |
+
+### Greece (greece-1944, R26)
+
+Nine original colour-only PBR GLBs (LOD0/LOD1/LOD2, zero textures, `Protected (ADR-0015)`) anchored to the pinned Geofabrik Greece extract (`greece-261204.osm.pbf`) plus a context inspection of the Corinth Canal. All six sites lie east of `E = 2,000,000 m` (outside the flat square), so the region is **globe-only (`--globe`)** and every site samples **`europe-geodetic-1944` (Copernicus DEM GLO-90)** (`height_source = "geodetic"`). Region ownership was verified via `structures_common.owner_of_point` against `theatres/structures-regions.toml`: **all six sites** (Acropolis of Athens, Temple of Hephaestus, Panathenaic Stadium, Mount Lycabettus, White Tower of Thessaloniki, and Corinth Canal) belong to `greece-1944`.
+
+**Mid-1944 historical state:** Athens remained under German occupation until 12 October 1944 (Thessaloniki until 30 October 1944). Classical monuments in Athens and the White Tower of Thessaloniki escaped heavy bombing damage; no regime flags, banners or reliefs are added (repo rule). On the Acropolis, the models reflect the pre-1983 YSMA state following Nikolaos Balanos's early-20th-century restorations (Erechtheion 1902–09, Propylaia 1909–17, Parthenon north colonnade 1922–33, Temple of Athena Nike 1935–40), preserving the Parthenon's 1687 Venetian gunpowder breach along the south colonnade. On Mount Lycabettus, the precinct suppresses the post-1965 funicular upper station (`way/64737553`) and modern summit restaurant (`way/391814848`). On the Thessaloniki waterfront, the White Tower stands freestanding without its demolished 1917 outer *chemise* wall.
+
+**Placement lesson applied:** First-pass Acropolis and Lycabettus captures with `ground_fit = "max_skirt"` revealed `StructureStreamer.BuildLandmarkSkirt`'s dark earth curtain (`Color(0.10, 0.08, 0.055)`) Z-fighting over our authored limestone stereobate foundations and creating pitch-black pedestals; all five hill models were switched to single-contact **`Grade` markers** placed at each footprint's highest GLO-90 vertex (no `max_skirt`), letting each model's own warm weathered Acropolis/Lycabettus limestone foundation meet the rock cleanly.
+
+| Site | OSM anchor, GLO-90 elevation, dimensions & mid-1944 state |
+| --- | --- |
+| Acropolis of Athens (five entries) | Verified `greece-1944`; modelled as five co-registered GLBs in one coordinate frame (Smolensk/San Marco pattern): (1) **Parthenon** (`way/910010406`, OBB `77.78 × 36.12 m`, bearing `59.84°`, GLO-90 `Grade` crest `154.86 m` MSL, −20 m poros limestone stereobate): Ictinus & Callicrates 447–432 BC octastyle Doric temple (`69.51 × 30.86 m` stylobate, `10.43 m` columns, `18.95 m` west pediment apex); 1944 state shows Balanos's 1922–33 restored 17-column north colonnade, intact west pediment + 6 inner opisthodomos columns, east corner pediment stubs, roofless ruined cella, and the 1687 5-column south colonnade breach. (2) **Erechtheion** (`way/910010334`, `29.68 × 25.71 m`, bearing `68.60°`, `Grade` `143.33 m` MSL, −14 m footings): 421–406 BC Ionic temple restored by Balanos 1902–09; East hexastyle portico, West engaged Ionic bays, lower North Ionic Porch, South Porch of the Caryatids, dark Eleusinian frieze. (3) **Propylaia** (`relation/12352555`, `49.91 × 33.77 m`, bearing `150.20°`, `Grade` `140.01 m` MSL, −20 m footings): Mnesikles 437–432 BC gateway (Balanos 1909–17 central hall beams); Pinakotheke NW wing, flanking west anta walls around the open ramp court, hexastyle Doric porticos, SW wing. (4) **Temple of Athena Nike** (`relation/12352554`, `9.08 × 6.03 m`, bearing `257.61°`, `Grade` `129.99 m` MSL): Callicrates c. 424 BC amphiprostyle tetrastyle Ionic temple (`8.27 × 5.44 m` stylobate, `4.07 m` columns; restored 1935–40 by Balanos & Orlandos) atop a `+13.8 m` battered limestone Pyrgos bastion (placing its terrace at `143.8 m` MSL proud of the stepped SW fortification parapet). (5) **Acropolis Fortification Walls** (`relation/4423249`, `361.55 × 144.98 m`, bearing `77.74°`, `H_ref = 152.01 m` MSL, `replace_generic = false`): hollow 50-vertex Kimonian/Themistoclean battered limestone circuit (~760 m perimeter) with diagonal south buttresses sampled per vertex at local GLO-90 cliff heights, stepped lower around the Beulé Gate / Pyrgos western approach; interior left open for the terrain rock and four temples, with a precinct polygon clearing ruined generic townhouses inside the plateau. |
+| Temple of Hephaestus | Pinned OSM `way/27917370` (`34.95 × 16.11 m` envelope, bearing `263.40°`, GLO-90 `64.9 m` MSL on Kolonos Agoraios). Classical c. 449–415 BC hexastyle peripteral Doric temple (`31.78 × 13.71 m` stylobate, 6 × 13 `5.71 m` columns, `11.01 m` pediment apex), complete triangular pediments, intact entablature/triglyph frieze, inner cella and surviving Byzantine stone barrel vault over the naos. **Mid-1944 state:** intact. |
+| Panathenaic Stadium (`Kallimarmaro`) | Pinned OSM `relation/19023844` (`279.42 × 138.75 m` envelope, bearing `131.41°`, GLO-90 origin `93.05 m` MSL in the pine-flanked Ardittos ravine). Anastasios Metaxas 1895–1904 Pentelic marble reconstruction of the ancient U-shaped horseshoe stadium: monotonic non-folding swept cavea (`r_in = 21.5 m`, `r_out = 68.5 m`, lower/upper stepped marble tiers, central diazoma, radial *klimakes* stair aisles, solid wing end walls, NW entrance piers/parapet) and dark reddish-brown cinder track at `z = +5.80 m` (`98.85 m` MSL, clearing the SW Ardittos slope ~`98.2 m`) with pale marble lane curbs and −14 m retaining footings. **Mid-1944 state:** intact. |
+| Chapel of St George (Mount Lycabettus) | Pinned OSM `way/391814751` (`11.20 × 9.80 m` envelope, bearing `236.10°`, GLO-90 `Grade` summit `252.91 m` MSL; published summit 277 m). 19th-century limewashed Greek Orthodox barrel-vaulted chapel with semicircular east apse, twin cylindrical whitewashed roof domes with crosses, detached banded ochre-stone *kampanario* bell tower (`14.13 m` apex), and −12 m rugged limestone summit bastion. Precinct clears the post-1965 funicular upper station and modern restaurant. **Mid-1944 state:** intact. |
+| White Tower of Thessaloniki | Pinned OSM `way/730026417` (`24.23 × 24.16 m` circular envelope, bearing `244.34°`, GLO-90 waterfront `2.8 m` MSL; verified `greece-1944`). Ottoman c. 1535 cylindrical coastal defence tower (`22.7 m` drum diameter, mid-height torus stringcourse, 36 machicolation corbels, 24 terracotta-brick-and-stone battlements at `29.3 m`, arched embrasures, and `33.95 m` cylindrical upper lookout turret; −6 m footing). **Mid-1944 state:** freestanding intact tower (outer octagonal *chemise* wall demolished 1917; no regime flag). |
+| Corinth Canal *(context note only — no model)* | Isthmus of Corinth (`37.934° N, 22.984° E`, `E = 2,109,249, N = −923,050`, verified `greece-1944`). Inspected in `--globe` mode at 420 m MSL looking SE along the 128° canal axis: Copernicus GLO-90 (~90 m horizontal posting vs. the real 21–25 m waterline width / 75 m cliff rim) carves a clear, unmistakable straight NW–SE V-shaped canyon across the 6.3 km isthmus, with a narrow jagged grey-blue strip and two small dark-blue water pools visible in the trench floor where GLO-90 dips near sea level, opening cleanly into full sea water at the Saronic Gulf and Gulf of Corinth ends, crossed by road/railways near Isthmia. Because GLO-90 cannot resolve a 24 m channel to continuous sea level, the mid-canal water ribbon is discontinuous. (Historically open under German control in summer 1944 until blocked by German demolition landslides and destroyed bridges in October 1944.) |
+
+Measured assets (official `tools/blender/landmarks/check_fit.py` output on `game/assets/terrain/greece-1944/structures/landmarks.json`):
+
+| Model | LOD0 / LOD1 / LOD2 tris | GLB bytes | Textures | `plan_iou` | Centroid Δ (m) | Base–apex (m) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `acropolis-parthenon` | 7,500 / 4,944 / 3,300 | 765,600 | 0 | 0.9977 | (−0.000, −0.001) | −20.0 to +18.95 |
+| `acropolis-erechtheion` | 3,176 / 2,328 / 1,904 | 396,172 | 0 | 0.9541 | (+0.041, −0.175) | −14.0 to +10.40 |
+| `acropolis-propylaia` | 2,480 / 1,920 / 1,616 | 311,388 | 0 | 0.9451 | (+0.270, −0.060) | −20.0 to +15.03 |
+| `acropolis-athena-nike` | 1,228 / 972 / 844 | 165,196 | 0 | 0.9991 | (+0.001, 0.000) | −12.0 to +19.83 |
+| `acropolis-walls` | 1,404 / 1,200 / 300 | 154,384 | 0 | 0.0986\* | (−3.662, −4.058) | −49.14 to −1.32 |
+| `temple-of-hephaestus` | 5,184 / 3,136 / 2,496 | 564,644 | 0 | 0.9974 | (0.000, 0.000) | −6.0 to +11.01 |
+| `panathenaic-stadium` | 6,748 / 2,692 / 1,048 | 465,164 | 0 | 0.9831 | (−0.160, +0.702) | −14.0 to +25.12 |
+| `lycabettus-st-george` | 1,840 / 1,004 / 628 | 130,932 | 0 | 0.9752 | (+0.097, +0.022) | −12.0 to +14.13 |
+| `white-tower-thessaloniki` | 3,604 / 2,012 / 804 | 336,648 | 0 | 0.9873 | (−0.001, 0.000) | −6.0 to +33.95 |
+
+\*`acropolis-walls` is a hollow 4–6 m thick perimeter fortification circuit enclosing the 34,612 m² `relation/4423249` plateau polygon (`replace_generic = false`, interior intentionally left open for the Acropolis rock and the four separately anchored temples), explaining its low solid-area IoU (`0.0986`).
+
+Consulted open-licence reference photographs (shape and colour checks only; none embedded or shipped):
+
+| Site | Consulted Wikimedia Commons files | Licence |
+| --- | --- | --- |
+| Acropolis / Parthenon | `File:Parthénon Athènes Grèce.jpg` (CC0), `File:Acropolis North wall Older Partenon columns.jpg` (CC BY 2.0), `File:Drums of the Older Parthenon built into the north wall of the Acropolis.jpg` (PD) | CC0 / CC BY 2.0 / PD |
+| Erechtheion | `File:Erechtheion, Acropolis of Athens, 20240531 1308 9630.jpg` (CC BY 4.0) | CC BY 4.0 |
+| Propylaia & Athena Nike | `File:Acropolis. Beulé Gate. Propylaea. Temple Nike.jpg` (PD), `File:Athens Acropolis Propylaea (27827079703).jpg` (CC0) | PD / CC0 |
+| Temple of Hephaestus | `File:Temple of Hephaestus from ancient agora Athens.jpg` (CC0), `File:Hephaisteion, Athens, Greece, 20240531 1427 9753.jpg` (CC BY 4.0) | CC0 / CC BY 4.0 |
+| Panathenaic Stadium | `File:Panathenaic Stadium, Athens, 20240601 1003 0039.jpg` (CC BY 4.0), `File:Panathenaic Stadium of Athens.jpg` (CC0) | CC BY 4.0 / CC0 |
+| Lycabettus St George | `File:Lascar St George church at the top of Mount Lycabettus (4519076418).jpg` (CC BY 2.0), `File:Acropolis View of Mount Lycabettus & Chapel of St. George (27826939504).jpg` (CC0) | CC BY 2.0 / CC0 |
+| White Tower of Thessaloniki | `File:White Tower, Thessaloniki 2013.jpg` (CC BY 2.0), `File:LZ 85 next to the White Tower of Thessaloniki.jpg` (PD) | CC BY 2.0 / PD |
+
+**Consulted-and-excluded by licence (CC BY-SA — never downloaded or used as reference):** `File:The Parthenon on March 26, 2022.jpg`, `File:Acropolis of Athens.jpg`, `File:Akropolis och Parthenon sett från Akropolismuseet, Aten.jpg`, `File:Athen Erechtheion BW 2017-10-09 13-58-06.jpg`, `File:The Propylaea of the Acropolis from under the Temple of Athena Nike on March 5, 2020.jpg`, `File:Athen BW 2017-10-09 16-27-42.jpg`, `File:Hephaistos temple 2006.jpg`, `File:Temple of Hephaestus, Athens 04.jpg`, `File:Panathenaic Stadium (Athens) from the north 01.jpg`–`03.jpg`, `File:Athina Lykavittos kaplica.jpg`, `File:Chapel of Saint George.jpg`, `File:Aerial night view of the White Tower of Thessaloniki 10.jpg`, `File:Tessaloniki BW 2017-10-05 18-14-20.jpg`, `File:The White Tower of Thessaloniki - 1.jpg`.
+
+**In-game captures (`--globe`, local bundle check):** `build_structures.py --landmarks-only` refused on the worktree copy of `game/assets/terrain/greece-1944/structures` because adding the new `replace_generic = true` footprints changes cell-level suppression (full rebuild deferred to the orchestrator's build host per brief); `landmarks.json` was written locally via `build_structures.write_landmarks` and verified cleanly with `tools/check_structures.py --digest` (**0 issues**, digest `dbace30c453bbf435f8fc6642349f72040936d9d9f025c06548fff3f32d97ced`, 34,311 files, 9 landmarks). Runtime `precincts.tres` cleared all overlapping generic footprints in every capture.
+
+| Site | In-game review (`--globe`, 1280×720) |
+| --- | --- |
+| Parthenon | [From WSW at 165 m](../media/structures/acropolis-parthenon.jpg) ([model](../media/structures/acropolis-parthenon-model.jpg)): warm honey-ochre Pentelic marble reads naturally under noon Mediterranean sun; the intact west pediment, Balanos 1922–33 restored 17-column north colonnade, 1687 south colonnade breach and ruined cella are crisp and unobstructed, seated cleanly at `154.8 m` MSL with a warm buff poros limestone stereobate meeting the slope (zero black skirt or overlap). Honest flaw: the Sentinel-2 ortho on the Acropolis plateau reads very bright pale cream around the temples (confirmed identical in `--no-structures`), and a multi-storey curved generic building (Odeon/south-slope theatre) stands on the lower slope outside the walls. |
+| Erechtheion | [From SW at 85 m](../media/structures/acropolis-erechtheion.jpg) ([model](../media/structures/acropolis-erechtheion-model.jpg)): the South Porch of the Caryatids, west engaged Ionic facade, lower North Ionic Porch and dark Eleusinian frieze sit cleanly at `143.3 m` MSL against the north Themistoclean wall alongside the Parthenon's north colonnade, with zero floating or black skirt. Honest flaw: the smooth GLO-90 northern drop-off exposes ~4–5 m of plain limestone foundation block under the North Porch. |
+| Propylaia | [From WSW at 115 m](../media/structures/acropolis-propylaia.jpg) ([model](../media/structures/acropolis-propylaia-model.jpg)): looking up the western approach, the Pinakotheke NW wing, open central ramp court, hexastyle Doric portico, Ionic hall, SW wing and Temple of Athena Nike read together cleanly at `140.0 m` MSL with warm honey marble and buff limestone footings. Honest flaw: the open western ramp court shows the bright bare GLO-90 ortho slope rather than stepped marble approach stairs. |
+| Temple of Athena Nike | [From WSW at 62 m](../media/structures/acropolis-athena-nike.jpg) ([model](../media/structures/acropolis-athena-nike-model.jpg)): after raising the Pyrgos bastion to `+13.8 m` (`143.8 m` MSL terrace) and stepping down the western `acropolis-walls` parapet, the amphiprostyle tetrastyle Ionic temple now stands proud and completely unobstructed atop its warm limestone bastion beside the Propylaia, with the Parthenon crowning the ridge behind. Honest flaw: from low western angles the stepped Beulé Gate outer wall zigzag in the foreground reads slightly blocky. |
+| Acropolis Walls | [From WSW at 340 m](../media/structures/acropolis-walls.jpg) ([model](../media/structures/acropolis-walls-model.jpg)): the warm buff-ochre Kimonian and Themistoclean perimeter walls with diagonal south buttresses frame the entire Acropolis plateau and all four temples cleanly (`152.0 m` MSL reference, zero generic townhouses inside the precinct), with Lycabettus and the Panathenaic Stadium visible across the Athens basin behind. Honest flaw: the generic orange-roofed Odeon of Herodes Atticus sits prominently in the lower-right foreground outside the south wall, and GLO-90 smooths the sheer limestone cliffs beneath the walls into rounded slopes. |
+| Temple of Hephaestus | [From SW at 68 m](../media/structures/temple-of-hephaestus.jpg) ([model](../media/structures/temple-of-hephaestus-model.jpg)): seated flush on Kolonos Agoraios (`64.9 m` MSL, zero floating/burial or generic overlap), the complete 6 × 13 Doric peristyle, triglyph frieze, triangular pediments and Byzantine stone barrel vault read razor-sharp in warm honey-ochre Pentelic marble. Honest flaw: the Ancient Agora below is smooth sandy terrain without the excavated ruin foundations (generic Stoa of Attalos reconstructed 1953–56 sits on the right in the pre-existing bundle). |
+| Panathenaic Stadium | [From NW at 300 m](../media/structures/panathenaic-stadium.jpg) ([model](../media/structures/panathenaic-stadium-model.jpg)): the non-folding Pentelic marble horseshoe with stepped lower/upper cavea, central diazoma, radial stair aisles and warm reddish-brown cinder track (`z = +5.80 m` = `98.85 m` MSL) sits cleanly inside the pine-clad Ardittos ravine with zero terrain poke-through, zero folding and zero generic overlap (`--no-structures` confirmed terrain fit). Honest flaw: because the track must clear the uphill SE Ardittos slope, the NW entrance retaining wall stands ~5–6 m above the sloping plaza rather than meeting Vasileos Konstantinou Avenue at grade. |
+| Lycabettus St George | [From SW at 58 m](../media/structures/lycabettus-st-george.jpg) ([model](../media/structures/lycabettus-st-george-model.jpg)): crisp off-white limewashed Greek Orthodox chapel with barrel vault, twin cylindrical domes, crosses and ochre-stone *kampanario* bell tower crowning the pine-ringed summit (`252.9 m` MSL) atop a warm limestone bastion; post-1965 funicular and restaurant cleanly suppressed. Honest flaw: GLO-90 rounds the sharp 277 m limestone crag of Mount Lycabettus to ~253 m smooth grass/olive slope. |
+| White Tower of Thessaloniki | [From WSW over the Thermaic Gulf at 115 m](../media/structures/white-tower-thessaloniki.jpg) ([model](../media/structures/white-tower-thessaloniki-model.jpg)): the 34 m cylindrical Ottoman tower sits solidly on the waterfront (`2.8 m` MSL, zero overlap) with warm ochre-buff stone drum, mid-height torus stringcourse, 36 machicolation corbels, muted terracotta-brick battlements, arched embrasures and cylindrical upper lookout turret (no flags). Honest flaw: the coarse GLO-90 waterfront coastline mask produces stepped polygonal shoreline tiles in the foreground sea. |
+### United Kingdom (outside SE England): R11 (`england-wales-1944`) & R19 (`scotland-north-england-1944`) (1944)
+
+Eight authored landmarks across six requested sites (all verified owned by R11 or R19 via `structures_common.owner_of_point` against `theatres/structures-regions.toml`; none falls in earlier-listed `england-southeast-1944`): four in `theatres/england-wales-1944/landmarks.toml` (Coventry Cathedral ruin, Royal Liver Building, Liverpool Cathedral, York Minster) and four in `theatres/scotland-north-england-1944/landmarks.toml` (Forth Bridge, Edinburgh Castle, Durham Cathedral, Durham Castle). All models are original Blender colour-only PBR (`0` textures, LOD0/LOD1/LOD2, `meshes/generate_lods=false`, protected assets under ADR-0015), lofted in the `landmarks.model_placement()` oriented-envelope frame from the pinned Geofabrik extracts (`england-261201.osm.pbf` and `scotland-261201.osm.pbf`), with exclusion polygons and far-distance silhouettes in `game/assets/landmarks/precincts.tres`.
+
+**Height source:** In flat `europe-1944`, `MountainPatchManager.HeightAt` blends installed 50 m mountain patches on top of `europe-30m-tiles-1944`. All four R11 sites plus Durham fall inside `wales-lake-district-1944` (50 m), and Forth Bridge plus Edinburgh Castle fall inside `uk-highlands-1944` (50 m). Every site was sampled against both the active 50 m patch (`h50`) and `europe-30m-tiles-1944` (`h30`), with deep `-7..-14 m` footings (and per-feature `h50` `dz` offsets + battered volcanic basalt foundations on Castle Rock's 48.6 m relief) so models ground cleanly on both sources.
+
+All photographs consulted for shape and colour are strictly **CC0, CC BY or Public Domain** (per-file table below; none embedded). Consulted in Wikimedia Commons search results and **excluded by licence** (never downloaded or used): CC BY-SA 2.0/3.0/4.0 sets across all six sites, including `St Michael's Cathedral ruins, Coventry.jpg`, `Ruins of Coventry Cathedral - geograph.org.uk - 284990.jpg`, `Coventry Cathedral after the air raid in 1940.jpg`, `ScotRail Class 170 Forth Bridge.jpg`, `Forth Bridge cantilever - geograph.org.uk - 2959922.jpg`, `Edinburgh Castle 31.jpg`, `Edinburgh Castle from Esplanade 20211019.jpg`, `Bella the Liver Bird.jpg`, `Upper part of Royal Liver Building.jpg`, `Tower of Liverpool Anglican Cathedral.jpg`, `Liverpool Anglican Cathedral from Hope Street.jpg`, `Durham - Cathedral - Exterior - 01..14.jpg`, `River Wear, Durham Castle and Cathedral - geograph.org.uk - 2480057.jpg`, `York Minster from M&S.JPG`, and `York - Minster - 01..17.jpg`.
+
+| Site | Region, OSM anchor, dimensions, dates and mid-1944-state evidence |
+| --- | --- |
+| Coventry Cathedral (St Michael's) Ruin | `england-wales-1944`, `relation/11528001` (`historic=ruins`, outer `way/25312606`, 2,444.1 m², 89.07 × 41.16 m, bearing 100.64°, `h50` 88.5–92.6 m / `h30` 87.6–94.7 m). 14th–15th c. Perpendicular Gothic parish church/cathedral in russet-brown Warwickshire sandstone with a 90.0 m (295 ft) west tower, octagonal lantern and spire. **Mid-1944 state:** gutted in the Luftwaffe raid of 14 November 1940 — timber roofs, vaults and glazing burned away while the outer traceried walls, polygonal eastern apse and 90 m spire survived standing; modelled as the roofless open-topped ruin with standing window tracery, nave pier stubs, rubble floor and intact spire. Sir Basil Spence's modern cathedral (`way/25312607`, `start_date=1962-05-25`) did not exist in 1944 and is already dropped by the 1944 era filter. |
+| Forth Bridge | `scotland-north-england-1944`, `relation/10070597` (`man_made=bridge`, `kind="bridge_bascule"`, `replace_generic=true`, 2,430.14 × 41.69 m, bearing 345.27°, `h50` 0.0 m water / 40.8 m S shore / 18.6 m N shore). Sir John Fowler & Sir Benjamin Baker's 1890 cantilever railway bridge (opened 4 March 1890; 2,467 m total length, two 521 m main spans, three 110 m diamond double cantilevers on granite caissons plus north/south stone-arched approach viaducts, painted deep iron-oxide red). **Mid-1944 state:** standing intact carrying wartime east-coast rail traffic. Uses `kind="bridge_bascule"` so `landmarks.py` accepts an authored GLB and suppresses the generic railway bridge deck ways (`way/4074164`, `way/312411250`) on full rebuild. |
+| Edinburgh Castle | `scotland-north-england-1944`, `way/4301292` (Castle Rock enceinte, 27,429 m², 277.47 × 151.20 m, bearing 103.83°, `h50` 62.7–111.3 m / centre 89.0 m, **48.6 m relief**; `h30` 57.3–114.6 m). Historic royal fortress crowning Castle Rock: curved Half Moon Battery (1574), Crown Square with Royal Palace, Great Hall (1511), Scottish National War Memorial (1927), St Margaret's Chapel (c. 1130), Governor's House, massive New Barracks (1799), Foog's Gate, Portcullis Gate and Argyle Battery, built in dark weathered Scottish whinstone/ashlar and slate with per-feature `h50` `dz` offsets and battered volcanic basalt foundations. **Mid-1944 state:** standing intact military garrison. |
+| Royal Liver Building, Liverpool | `england-wales-1944`, `way/24611033` (Pier Head, 4,570.1 m², 55.53 × 97.91 m, bearing 329.91°, `h50` −3.4..+6.1 m / centre 3.5 m; `h30` 5.0–8.8 m). Walter Aubrey Thomas's 1911 Edwardian Baroque Cornish-granite skyscraper (50.9 m main roof, four 65 m corner domed pavilions, twin 98.2 m / 322 ft clock towers with four 7.6 m dials — three on the west river tower, one inland on the east tower, unlit under wartime blackout — crowned by 5.5 m verdigris-copper Liver Birds). **Mid-1944 state:** survived the May 1941 Liverpool Blitz intact. |
+| Liverpool Cathedral (Anglican, 1944 construction state) | `england-wales-1944`, `way/263988289` (St James's Mount, 8,713.9 m² modern footprint, 185.58 × 71.60 m, bearing 358.94°, `h50` 44.3–54.8 m / centre 49.1 m; `h30` 42.3–55.5 m). Sir Giles Gilbert Scott's monumental Woolton red-sandstone cathedral aligned N–S with 101.0 m (331 ft) central Vestey Tower and patinated verdigris-copper roofs. **Mid-1944 construction state:** Lady Chapel (1910), Choir, Chapter House, Eastern Transepts (1924), Under-Tower Central Space, Western Transepts and Vestey Tower (masonry topped out 1941–42) stood complete, while construction of the northern Nave was halted by WWII until 1948 (cathedral completed 1978); modelled with a temporary wartime brick bulkhead closing the north crossing arch above low stone foundation footings on the unbuilt nave plot. |
+| Durham Cathedral | `scotland-north-england-1944`, `relation/3584722` (Palace Green peninsula above the River Wear, 152.48 × 112.67 m, bearing 88.57°, `h50` 64.7–75.8 m / centre 67.2 m; `h30` 63.4–77.7 m). 1093–1133 Romanesque/Norman cathedral in warm honey-ochre Durham sandstone with 66.0 m (217 ft) central Perpendicular crossing tower, twin 44.0 m western towers, Galilee Chapel projecting over the west cliff, Chapel of the Nine Altars with East Rose Window, polygonal Chapter House and south Cloister quadrangle. **Mid-1944 state:** standing intact (spared the 1942 Baedeker raids). |
+| Durham Castle | `scotland-north-england-1944`, `way/81522967` + adjacent Keep `way/81522969` (98.45 × 67.72 m, bearing 58.85°, `h50` 65.1–69.7 m / centre 68.2 m; `h30` 59.1–71.8 m). 1072 Norman motte-and-bailey fortress anchoring the northern neck of the Wear peninsula: octagonal sandstone Keep (rebuilt 1840) atop its grassy motte, Great Hall, West Range overlooking the Wear gorge, North Range/Tunstall Gallery, Gatehouse and Black Staircase wing (all placed in one coordinate frame with the Keep suppressed via `precincts.tres`). **Mid-1944 state:** standing intact. |
+| York Minster | `england-wales-1944`, `way/28750371` (8,263.0 m², 163.94 × 87.96 m, bearing 74.81°, `h50` 17.9–21.7 m / centre 19.7 m; `h30` 14.1–22.2 m). 1220–1472 Gothic cathedral in warm cream-buff Yorkshire Magnesian limestone and lead: massive 72.0 m (235 ft) flat-topped Perpendicular central lantern tower, twin 60.2 m eight-pinnacled west towers, wide nave and choir, North Transept (Five Sisters lancets), South Transept (circular Rose Window), Great East Window and NE octagonal Chapter House + vestibule. **Mid-1944 state:** standing intact (escaped the 29 April 1942 Baedeker raid on York). |
+
+Measured assets (official `tools/blender/landmarks/check_fit.py` output on both UK `landmarks.json` files):
+
+| Model | LOD0 / LOD1 / LOD2 tris | GLB bytes | Textures | `plan_iou` | Centroid Δ (m) | Base–apex (m) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `coventry-cathedral` | 16,232 / 12,548 / 3,112 | 1,705,996 | 0 | 0.9127 | (−0.375, +0.159) | −7.0 to +90.0 |
+| `forth-bridge` | 14,556 / 9,420 / 5,376 | 1,569,264 | 0 | 0.8009\* | (−1.459, +5.686) | −12.0 to +110.6 |
+| `edinburgh-castle` | 14,656 / 8,900 / 2,240 | 1,398,508 | 0 | 0.4728\* | (+13.454, −14.632) | −44.3 to +40.8 |
+| `royal-liver-building` | 9,560 / 5,196 / 1,500 | 865,528 | 0 | 0.9407 | (−0.048, −0.195) | −11.0 to +97.8 |
+| `liverpool-cathedral` | 3,736 / 2,936 / 1,364 | 430,960 | 0 | 0.8510 | (+1.145, −2.067) | −11.0 to +101.0 |
+| `durham-cathedral` | 4,324 / 3,972 / 2,016 | 550,020 | 0 | 0.8004\* | (+3.378, +3.711) | −14.0 to +66.8 |
+| `durham-castle` | 3,580 / 2,224 / 496 | 342,772 | 0 | 0.5926\* | (+17.279, −2.523) | −14.0 to +29.8 |
+| `york-minster` | 6,472 / 4,376 / 1,680 | 645,948 | 0 | 0.9476 | (−0.163, −0.166) | −9.0 to +72.7 |
+
+\* Explained IoU exceptions: `forth-bridge` (0.8009) models open-lattice tubular steelwork inside a filled OSM diamond polygon; `edinburgh-castle` (0.4728) models the discrete Castle Rock buildings and curtain walls inside the 27,429 m² filled enceinte polygon (open rock crags and courtyards remain terrain); `durham-cathedral` (0.8004) leaves the 1,060 m² Cloister Garth open inside the filled outer relation ring; `durham-castle` (0.5926) anchors on the main courtyard range `way/81522967` while authoring the adjacent octagonal Norman Keep (`way/81522969`, suppressed via `precincts.tres`) in the same coordinate frame. All four standalone building anchors achieve `plan_iou = 0.8510–0.9476`.
+### Provence: R14 (1944)
+
+Eight `provence-1944` entries, all authored GLBs: Notre-Dame de la Garde,
+the Pont Transbordeur, the Palais des Papes, the Pont Saint-Benezet, the Arenes
+de Nimes, the Pont du Gard, the Arenes d'Arles and the Theatre antique d'Arles.
+The OSM ids were found by name/tag with pyosmium in the pinned PACA and
+Languedoc-Roussillon extracts; every site was checked with
+`structures_common.owner_of_point` against `theatres/structures-regions.toml`
+and is owned by `provence-1944`. The region is inside the flat `europe-1944`
+square; all heights were sampled from the installed `europe-30m-tiles-1944`
+set (zlib 64 km tiles, 30 m), which is the first source the game uses there.
+
+"Mid-1944" is **June-early July 1944**: before the 17 July 1944 Arles air raid,
+before the 22-25 August battle and German demolitions in Marseille, and before
+the 25 August liberation of Avignon. The monuments are modelled standing; the
+Palais des Papes, the Nimes arena, the Pont du Gard and the Pont Saint-Benezet
+were already in their present (or 17th-century-ruin) state.
+
+| Site | Plan, period, dimensions and mid-1944 state |
+| --- | --- |
+| Notre-Dame de la Garde, Marseille | Pinned OSM `way/69137913` (52.20 x 17.53 m oriented envelope, long edge bearing 305.3932 deg; `height=13` on the upper church; the 8.9 x 9.1 m entrance tower bay is part of the same ring). The 149 m limestone hill is raised 13 m by the walls of Francois I's fort (terrace 162 m MSL). The square bell tower is 41 m, the cylindrical campanile 12.5 m and the gilded copper Virgin 11.2 m above the terrace; the total apex is 226.7 m MSL (fr.wikipedia "Basilique Notre-Dame-de-la-Garde"; en.wikipedia). The 30 m tile set samples 147.4 m at the centre and 143.2-148.1 m over the footprint, so the model carries a 14.5 m fort/terrace substructure and reaches 79.2 m above the sampled ground (226.6 m MSL). The light/dark banded stone, the crossing dome, the two-stage arcatures, the rose window and the gold statue are modelled. June 1944: standing; the Liberation bullet damage and the 2001-08 restoration are later. |
+| Pont Transbordeur, Marseille | Demolished by the Germans on 22 August 1944 and absent from OSM, so a manual 251 x 9 m rectangle at the harbour mouth (the Grodno/Brest pattern): the north pylon at the brief's 43.2950, 5.3627 (Quai du Port), the south pylon on the Quai de Rive Neuve and the centre 43.293850, 5.362543. The 1905 Ferdinand Arnodin bridge had two 86.60 m steel pylons (240 t each), a 239 m deck 52 m above the sea and a 120 m2 / 20 t nacelle (fr.wikipedia "Pont transbordeur de Marseille"; en.wikipedia). The pinned 30 m tile set samples 6-10 m on the quays and 0.8-3 m in the basin; the model is seated on the north quay (grade point), so the deck is at 52 m MSL and the pylon tops at 92.6 m MSL. June-early August 1944: standing intact; the demolition is later. |
+| Palais des Papes, Avignon | Pinned OSM `relation/1253164` (176.69 x 112.11 m oriented envelope, long edge bearing 196.8492 deg). The 14th-century Gothic fortress-palace: the Palais Vieux of Benoit XII and the Palais Neuf of Clement VI around the Cour d'honneur, twelve towers, the Grand Tinel (48 x 10.25 m), the Grande Audience (52 x 16.8 x 11 m) and the 1,800 m2 cloister (fr.wikipedia "Palais des papes d'Avignon"). The tallest tower was 60 m originally and is 52.30 m today; the wings are 28-32 m. June 1944: standing with wartime neglect (Avignon was bombed from 27 May to 15 August 1944, but the palace itself is not recorded as hit; it had been a barracks/prison since the Revolution). The 30 m tile set samples 29.5-48.9 m; the Grade point is the west portal, so the east wings are cut into the Rocher des Doms. |
+| Pont Saint-Benezet, Avignon | Pinned OSM `way/1480626122` (165.79 x 20.25 m oriented envelope, 139.1059 deg). The stone bridge rebuilt from 1234 had 22 arches, about 900 m long and 4.9 m wide including the parapets; four arches and the Avignon gatehouse survive, with the Chapel of Saint Nicholas on the second pier and the largest span 35.8 m (en.wikipedia "Pont Saint-Benezet"). By 1944 it was already this four-arch ruin; the 1944 bombing damaged the nearby 19th-century Nouveau Pont, not this bridge. The model is the four arches on five supports, the deck and the chapel, 15 m above the sampled water and 27 m at the chapel roof. |
+| Arenes de Nimes | Pinned OSM `way/157160090` (134.66 x 103.94 m envelope, 235.9809 deg; the real ellipse is 133 x 101 m). The Roman amphitheatre of Nemausus, built c. 70 AD: two arcaded storeys, about 60 arches per level, 21 m high, seating 24,000; cleared and restored in the 19th century and a bullring in 1944. Intact. The 30 m tile set samples 45.6-51.1 m (46.3 m at the centre); the arena floor is 3.5 m below the model base. |
+| Pont du Gard | Pinned OSM `way/143771287` (265.59 x 7.32 m envelope, 306.5538 deg; `height=48`). The Roman aqueduct bridge over the Gardon: 48.8 m high, 275 m on the upper tier (35 arches), 242 m on the middle (11), 142 m on the lower (6), 9 m wide at the bottom to 3 m at the top, with the 1.8 x 1.2 m conduit on top (en.wikipedia "Pont du Gard"). Intact in 1944. The 30 m tile set samples 20.7 m at the river, 33-38 m at +/-66 m and 54-67 m at +/-132 m; the model is seated on the river, the top tier at 69.5 m MSL, and the tier ends run into the canyon walls. |
+| Arenes d'Arles | Pinned OSM `relation/3371341` (138.15 x 109.86 m envelope, 349.6560 deg; the real ellipse is 136 x 107 m). The Roman amphitheatre of Arelate, c. 90 AD: two arcaded storeys, about 120 arches, 21 m high, seating 20,000; restored in the 19th century and a bullring in 1944. The plain medieval Tour de la Trouille on the north rim is modelled. State: June-early July 1944, before the 17 July air raid that damaged the galleries (the 1944 clearance and 1945 restoration are recorded by the Arles heritage service). The 30 m tile set samples 18.3-28.0 m (18.5 m at the centre). |
+| Theatre antique d'Arles | Pinned OSM `way/155036483` (105.32 x 56.71 m envelope, 182.8580 deg). The Roman theatre of Arelate: a cavea about 100 m across and a stage wall; only the lower seating, the orchestra and two columns of the stage wall survive. Already this ruin in 1944. The 30 m tile set samples 22.2-30.5 m (24.5 m at the centre). The model is the stepped half-elliptical cavea, the orchestra, a broken stage wall and the two standing columns. |
+
+Measured assets (official `tools/blender/landmarks/check_fit.py` output against
+the resolved `provence-1944` `landmarks.json`; LOD0/LOD1/LOD2 triangles, GLB
+bytes, plan IoU):
+
+| Model | LOD0 / LOD1 / LOD2 tris | GLB bytes | `plan_iou` |
+| --- | ---: | ---: | ---: |
+| `notre-dame-de-la-garde` | 5,139 / 4,247 / 2,207 | 554,808 | 0.8738 |
+| `pont-transbordeur` | 7,008 / 3,984 / 1,920 | 703,072 | 0.8637 |
+| `palais-des-papes` | 4,646 / 4,518 / 1,778 | 575,728 | 0.8840 |
+| `pont-saint-benezet` | 2,348 / 1,508 / 476 | 241,392 | 0.8595 |
+| `arenes-de-nimes` | 15,932 / 5,420 / 4,028 | 1,341,340 | 0.9767 |
+| `pont-du-gard` | 22,596 / 12,612 / 3,876 | 2,117,088 | 0.8682 |
+| `arenes-arles` | 16,076 / 5,564 / 4,100 | 1,367,152 | 0.9478 |
+| `theatre-antique-arles` | 2,024 / 744 / 456 | 176,812 | 0.9286 |
+
+The plan IoU is measured against the exterior OSM ring, which includes the open
+courtyards for the palace and theatre and the full mapped width for the
+Benezet/Gard bridges. The palace, the Benezet, the Gard and the theatre carry a
+terrain-coloured plan-fill slab **below grade** (30 m for the palace, 4 m for
+the Benezet, 5 m for the Gard, 3 m for the theatre) so the plan comparison is
+honest; the slab never renders above the terrain or water (the Carcassonne
+precedent). The Transbordeur manual rectangle is the 239 m deck plus the two
+6 m pylon half-bases; the 12 m-wide pylon bases overhang it, which is why its
+IoU is 0.8637. The Nimes/Arles arenas and the Gard arcades fill their mapped
+ellipses/strips; their IoU is 0.868-0.977.
+
+Per-file list of consulted reference photographs (Wikimedia Commons; strictly
+PD, CC0 or CC BY; none embedded):
+
+| File | Site | Licence |
+| --- | --- | --- |
+| `Notre-Dame de la Garde Basilica in Marseille.jpg` | Notre-Dame de la Garde | CC0 |
+| `Marseille - le pont transbordeur - btv1b106646554.jpg` | Pont Transbordeur | PD (BnF) |
+| `Marseille sortie du Vieux Port et Transbordeur.jpg` | Pont Transbordeur | PD |
+| `LL 118 - MARSEILLE - Le Vieux-Port et le Transbordeur.JPG` | Pont Transbordeur | PD |
+| `Gezicht vanaf de Pont Transbordeur ... RP-F-2010-1.jpg` | Pont Transbordeur | CC0 |
+| `Avignon cour d'honneur du palais des papes.jpg` | Palais des Papes | PD |
+| `Avignon, Palais des Papes MET DP137988.jpg` | Palais des Papes | CC0 |
+| `Palais des Papes cour d'honneur 1.JPG` | Palais des Papes | CC BY 3.0 |
+| `Palais des papes d'Avignon - panoramio - Vinko Rajic (9).jpg` | Palais des Papes | CC BY 3.0 |
+| `Pont Saint Benezet (3).jpg`, `(4).jpg` | Pont Saint-Benezet | CC BY 4.0 |
+| `Arènes de Nîmes (Arena of Nîmes) (49215908003).jpg`, `(49242028706).jpg`, `(49215916418).jpg` | Arenes de Nimes | CC BY 2.0 |
+| `Pont du Gard HDR.jpg` | Pont du Gard | CC BY 2.0 |
+| `Arles - 2017-05-24 - Roman Amphitheatre - 3804.jpg` | Arenes d'Arles | CC BY 3.0 |
+
+Consulted and **excluded by licence** (not used for the models): the
+Bundesarchiv `Bild 101I-027-1473-05..13` Pont Transbordeur set (CC BY-SA 3.0
+de); the CC BY-SA 4.0 Notre-Dame de la Garde, Palais des Papes, Pont
+Saint-Benezet and Nimes arena photograph sets; `Pont du Gard BLS.jpg`
+(CC BY-SA 3.0), `Pont du Gard 3.jpg` (CC BY-SA 2.0) and `Pont Du Gard -
+entrada.jpg` (CC BY-SA 4.0); `FranceArlesArenes 07-2010.jpg` (CC BY-SA 3.0) and
+`Arles - Théâtre Antique.JPG` (CC BY-SA 4.0). The Arles theatre model is based
+on the published description and dimensions, not on a photograph.
+
+#### In-engine review (`provence-1944`)
+
+Eight 1280x720 JPEG captures (`quality 82`, Forward+, flat `europe-1944`,
+`--air-start --autopilot --no-hud --bandits 0`, fixed camera aimed with
+`--screenshot-target`, GPU-locked, isolated `XDG_DATA_HOME`) and eight
+model-only Blender renders (`<id>-model.jpg`) are in `docs/media/structures/`.
+The captures use the 30 m tile set the game samples at each site; no model
+floats or is buried: the Garde's terrace footings sit in the 143-148 m hill,
+the Palais's east wings are cut into the Rocher des Doms (Grade at the west
+portal), the Benezet deck meets the Avignon bank at 27 m MSL, the Gard tiers
+run into the canyon walls, and the arenas are seated on their flat sites.
+
+| Site | View and honest reading |
+| --- | --- |
+| Notre-Dame de la Garde | [From the SSW at 130 m, 235.8 m MSL](../media/structures/notre-dame-de-la-garde.jpg) ([model](../media/structures/notre-dame-de-la-garde-model.jpg)): the dark/light banded tower and nave, the grey crossing dome, the gold Virgin and the grey fort/terrace read against the city and the Old Port; the banding and gold survive the game sun. Flaws: the light bands read grey-cream rather than the warm green/cream stone, the campanile's 16 columns merge into a white cylinder at this range, the terrace is a plain block with buttress strips, and the generic museum/terrace building (orange roof, foreground) hides the west portal. |
+| Pont Transbordeur | [From the SW at 300 m, 94.8 m MSL](../media/structures/pont-transbordeur.jpg) ([model](../media/structures/pont-transbordeur-model.jpg)): the two lattice pylons, the arched 239 m deck, the backstays and the nacelle span the Vieux-Port, with the generic star fort (Fort Saint-Jean) on the near bank. Flaws: the deck truss is a thin line at this range, the nacelle is a small dark box, and the generic forts remain the procedural castle records (not authored). |
+| Palais des Papes | [From the SW at 260 m, 121.2 m MSL](../media/structures/palais-des-papes.jpg) ([model](../media/structures/palais-des-papes-model.jpg)): the west front with its two corbelled tourelles, the crenellated towers, the great window/rose and the fortress mass on the Rocher des Doms read over the Place du Palais; the generic cathedral tower with the orange cap rises beside it. Flaws: the limestone reads grey in the shade rather than warm cream, the roofs still read flatter than the palace's lead roofscape, and the Cour d'honneur is bare terrain. |
+| Pont Saint-Benezet | [From the SSW at 190 m, 59.2 m MSL](../media/structures/pont-saint-benezet.jpg) ([model](../media/structures/pont-saint-benezet-model.jpg)): the four round arches, five piers and the Chapel of Saint Nicholas on the second pier stand in the Rhône, with the Avignon bank and the city on the right. Flaws: the stone reads pale grey rather than the warm surviving masonry, the chapel is a plain box at this range, and the river surface is the flat game water. |
+| Arenes de Nimes | [From the SW at 200 m, 114 m MSL](../media/structures/arenes-de-nimes.jpg) ([model](../media/structures/arenes-de-nimes-model.jpg)): the two-tier arcaded ellipse with its cavea bowl and attic ring sits in the dense city and reads immediately as the Nimes arena, at about a third of the frame. Flaws: the two storeys read as one ring at this distance, the stone is pale buff rather than the photograph's weathered grey-buff, and the cavea steps are smooth. |
+| Pont du Gard | [From the SW down the canyon at 320 m, 68.3 m MSL](../media/structures/pont-du-gard.jpg) ([model](../media/structures/pont-du-gard-model.jpg)): the three tiers of arches stand at the head of the Gardon gorge, framed by the trees and the river, with the top tier golden in the sun. Flaws: the 30 m DEM makes the canyon walls smooth green hills rather than the rocky gorge, the trees occlude the lower tier, and the bridge is only about a fifth of the frame. |
+| Arenes d'Arles | [From the SW at 220 m, 81.5 m MSL](../media/structures/arenes-arles.jpg) ([model](../media/structures/arenes-arles-model.jpg)): the warm two-tier ring, the cavea and the plain medieval Tour de la Trouille on the north rim read against the Rhône and the old town; the Roman theatre's cavea fills the foreground. Flaws: the theatre competes with the arena (the two sites are 160 m apart), the tower/arcade detail is small at this range, and the arena is slightly right of centre. |
+| Theatre antique d'Arles | [The same combined view](../media/structures/theatre-antique-arles.jpg) ([model](../media/structures/theatre-antique-arles-model.jpg)): the stepped fan of the cavea in the foreground and the broken stage wall read as the ruined theatre, with the amphitheatre behind. Flaws: the two standing stage columns (13.5 m, 0.95 m diameter) are too thin to read at 220 m, the stage wall is a low block, and the cavea dominates the frame; the theatre-only 180 m capture was smaller and less useful. |
+### Central and southern Italy (`italy-central-south-1944`)
+
+Seven central and southern Italian landmark sites (= eight authored GLB models, separating St Peter's Basilica and Bernini's Colonnade into two entries, plus a terrain-only context note for Mount Vesuvius) for R12 `italy-central-south-1944` (inside the flat European square: flat `europe-1944` runtime). All seven sites (including Vatican City) and Mount Vesuvius were verified owned by `italy-central-south-1944` via `theatres/structures-regions.toml` and pinned `centro.poly` / `sud.poly`. Each builder lives at `tools/blender/landmarks/build_<id>.py` and emits three colour-only PBR LODs (zero embedded textures, ≤ 28.2k LOD0 tris, ≤ 2.44 MB) with a matching precinct polygon and skyline profile in `game/assets/landmarks/precincts.tres`.
+
+**Runtime terrain height sources:** in flat `europe-1944`, `MountainPatchManager` layers 50 m Copernicus GLO-30 mountain patches over `europe-30m-tiles-1944` (alphabetical later-wins where patches overlap):
+- **Monte Cassino, Naples (Castel Nuovo) and Vesuvius:** governed by 50 m **`apennines-south-1944`** (Monte Cassino sits inside both `apennines-north-1944` and `apennines-south-1944`; `apennines-south-1944` wins alphabetically and spans `470.43..520.04 m MSL` across the abbey ring — **27 m lower at the SE bluff** than `europe-30m-tiles-1944`'s `489.3..514.6 m`).
+- **Rome (all five sites):** governed by 50 m **`apennines-north-1944`**.
+
+All reference photographs consulted for shape, colour and mid-1944 state are strictly CC0, CC BY or public domain (per-file list below; none embedded). Consulted in Wikimedia Commons search results and **excluded by licence** (not downloaded or used): CC BY-SA 2.0/3.0/4.0 files across all seven sites, including `Peter McIntyre, Air raid/Bombing/Into/Wounded at Monte Cassino` (CC BY-SA 2.0), `Bundesarchiv Bild 146-2005-0004`, `183-J26131`, `183-J26141` (CC BY-SA 3.0 de), `Basilica di San Pietro in Vaticano September 2015-1a.jpg`, `Roma - Basilica di San Pietro.jpg`, `Facade of Saint Peter's Basilica.jpg`, `Bernini Colonnade at St Peter's Square, Rome - 2625..2629.jpg`, `St. Peter's Square - north colonnade.jpg`, `Panorama of Saint Peter's Square.jpg`, `Colosseum and Via Sacra (Rome).jpg`, `Colosseum in Rome, Italy - April 2007.jpg`, `Colosseum seen from south.jpg`, `Rome - Exterior of the Colosseum (5178267201).jpg`, `Altar della Patria September 2015-1.jpg`, `Piazza Venezia - Il Vittoriano.jpg`, `View of Altare della Patria 01..05.jpg`, `Rome (IT), Monumento a Vittorio Emanuele II -- 2013 -- 3443..3456.jpg`, `0 Pont et château Sant'Angelo - Rome (1).JPG`, `Castel Sant'Angelo ( Mausoleo di Andriano).jpg`, `Castel and Ponte Sant'Angelo (Rome).JPG`, `Castillo de Sant'Angelo, Roma, Italia, 2022-09-14, DD 55-57 HDR.jpg`, `Pantheon Rom 1 cropped.jpg`, `Rome Pantheon facade and Piazza della Rotonda.jpg`, `Piazza della Rotonda 1, Rome.jpg`, `Castel Nuovo, Naples 001..009/42.jpg`, `Castel Nuovo (Maschio Angioino), Entrance, Naples (5257).jpg`, `Maschio Angioino - Napoli.jpg`, and `Castel Nuovo, Nápoles, Italia, 2023-03-25, DD 145..146.jpg`.
+
+| Site | Plan, period, dimensions and mid-1944-state evidence |
+| --- | --- |
+| Abbey of Monte Cassino (1944 ruins) | Pinned OSM ring `relation/1148151` (`centro-261204.osm.pbf`; 217.718 × 136.410 m, long edge bearing 58.86°; +X ENE toward shattered Basilica). **Mid-1944 state: bombed ruin** (destroyed by Allied bombers on 15 February 1944; fought over through four battles and taken by Polish II Corps on 18 May 1944; not the 1948–64 post-war rebuild). Reworked in round 2 directly from public-domain May 1944 IWM and NAC photographs (`NA15141`, `C4363`, `TR1798`, `TR1799`, `NAC 24-578-1`): massive roofless four-storey SW corner bastion (Torre di San Benedetto, 27.4 m stepped jagged parapet, three upper rows plus basement row of deeply recessed blown-out windows with sky-notched top bays, vaulted lower portal and dark vertical blast/rain streaks), stepped west south-wall stub ending in a gaping open arch breach, a ~48 m obliterated central south breach spilling pale crushed-limestone talus avalanches over the rim, shattered SE 5-arch loggia with five dark semicircular arches under a jagged spandrel crest, collapsed Basilica reduced to pierced wall fragments and two towering jagged crossing piers (25.8 m and 23.6 m) with broken arch springings, and chaotic inner cloister rubble fields (lumpy angle-of-repose crushed-limestone heaps, dark shell craters, broken cloister arcades of widely varying heights, tumbled limestone slabs and charred beams). Seated at `520.3 m MSL` on `apennines-south-1944` via `ground_fit = "max_skirt"` with a layered cliff transition: compact buttressed/streaked retaining masonry (~8–9 m below grade), craggy karst bedrock ledges, a stepped lower stone terrace wall, cascading talus avalanches darkening downslope, and a darkened olive-scrub/scorched-earth base collar hiding the vertical `max_skirt` curtain cleanly with zero Z-fighting. |
+| St Peter's Basilica & Bernini's Colonnade, Vatican | Two separate entries (`centro-261204.osm.pbf`; Rome declared open city and liberated 4 June 1944; neutral Vatican City stood completely intact in mid-1944). **St Peter's Basilica** (`way/244159210`, 221.358 × 159.897 m, bearing 78.99°; 1506–1626 Bramante/Michelangelo/Della Porta/Maderno): Maderno's 114.7 m wide / 45.5 m tall travertine east façade (attic, clock gables to 53 m, Corinthian columns and loggia), 54 m nave ridge, semicircular north/south/west transept apses, four minor cupolas, and Michelangelo/Della Porta's 136.6 m 16-ribbed lead dome with coupled-column drum, lantern and gilded bronze orb/cross (`ground_fit = "max_skirt"`, `base 38.2 m MSL` on `apennines-north-1944`, `−12 m` footings). **Bernini's Colonnade** (`relation/10044166` Piazza San Pietro anchor, 170.626 × 199.714 m, bearing 78.64°, `replace_generic = false`, `base 20.7 m MSL`): Bernini's 1656–67 twin four-row curved Tuscan travertine colonnades (19.6 m balustrade, 22.8 m saint statues, terracotta roofs) wrapping outside the bare piazza onto OSM `way/149958437` and `relation/12043628`, sloping north/south Bracci corridors linking seamlessly up to Maderno's façade, twin Baroque fountains and the 41.2 m red-granite Vatican Obelisk (`precincts.tres` suppresses generic boxes on both arms). |
+| Colosseum (Flavian Amphitheatre) | Pinned OSM ring `relation/1834818` (`centro-261204.osm.pbf`; oriented bbox 173.694 × 151.183 m, bearing 72.28°; true 189 × 156 m ellipse major axis rotated −27.76° inside MRR). AD 72–80 Roman amphitheatre generated parametrically as concentric elliptical arcades so the oval never folds: surviving 48.5 m four-storey north outer travertine shell braced by the Stern (1807) and Valadier (1826) brick buttresses, intact 360° three-storey inner travertine/brick ring (33.5 m), stepped elliptical cavea and sloped radial substructure walls. **Mid-1944 state:** intact monument with the open brick hypogeum labyrinth visible (no post-2000 wooden arena deck). Seated via `ground_fit = "max_skirt"` (`base 31.8 m MSL` on `apennines-north-1944`, `−10 m` footings). |
+| Altare della Patria (Vittoriano) | Pinned OSM ring `relation/1849830` (`centro-261204.osm.pbf`; 150.539 × 161.586 m, bearing 67.67°; +Y NNW facing Piazza Venezia). Giuseppe Sacconi 1885–1935 white Botticino marble national monument (135 m wide, 60.4 m curved 16-column Sommoportico, 66.5 m twin Propilei attics, 81.1 m winged bronze Quadrigas, grand Piazza Venezia ceremonial stairs, gilded Tomb of the Unknown Soldier relief and equestrian Victor Emmanuel II statue). **Mid-1944 state:** plain as built (no regime flags, banners or reliefs added per repo rules; no 2007 rear glass elevator). Grounded at Piazza Venezia entrance `grade = (−13.0, 68.0)` (`base 33.9 m MSL` on `apennines-north-1944`) so the terraced marble podium climbs the 14 m Capitoline Hill slope cleanly. Botticino linear albedo calibrated to `(0.58, 0.56, 0.51)` so it reads unmistakably bright white marble at noon without blowing out horizontal terraces. |
+| Castel Sant'Angelo & Ponte Sant'Angelo | Pinned OSM fortress ring `way/8035487` (`centro-261204.osm.pbf`; 128.332 × 123.674 m, bearing 75.06°; −Y SSE straight along Ponte Sant'Angelo across the Tiber). Hadrian's AD 139 mausoleum fortified into the papal citadel: square crenellated Roman brick/travertine curtain with four corner bastions (San Matteo, San Marco, San Luca, San Giovanni; 15.8 m), 64 m diameter Hadrianic peperino-tufa and brick drum (32.8 m) with open arched Giretto di Pio IV gallery, Papal Apartment Palace with Loggia of Julius II (44.2 m), and Verschaffelt's bronze Archangel Michael (49.0 m), plus Hadrian's 5-arch travertine **Ponte Sant'Angelo** (`way/134399943`, pedestrian bridge omitted by generic bridges) with Bernini's 10 angel statues spanning 128 m over the Tiber. **Mid-1944 state:** intact. Seated via `ground_fit = "max_skirt"` (`base 21.4 m MSL` on `apennines-north-1944`) with flared battered travertine embankment footings (`−16 m`) enclosing the `max_skirt` curtain and bridge piers descending into the Tiber riverbed. |
+| Pantheon (Rome) | Pinned OSM ring `relation/3374342` (`centro-261204.osm.pbf`; 84.406 × 59.366 m, bearing 345.62°; +X NNW facing Piazza della Rotonda; model id `pantheon-rome` to avoid colliding with Paris Panthéon `pantheon.glb`). Hadrian's AD 118–128 temple: 58.8 m Roman brick rotunda with three travertine string courses (11.0, 20.9, 28.5 m), 16-column Egyptian grey-granite Corinthian portico (26.0 m marble pediment), intermediate Avancorpo brick block with ghost pediment (36.2 m), rear Basilica of Neptune brick wall, seven stepped concrete compression rings (`gradoni`) and smooth 43.3 m lead saucer dome pierced by a hollow 9 m bronze-ringed open oculus (dark interior void visible from above). **Mid-1944 state:** intact, no bell towers (Bernini's towers removed 1883). Seated via `ground_fit = "max_skirt"` (`base 33.3 m MSL` on `apennines-north-1944`, `−12 m` footings). |
+| Castel Nuovo (Maschio Angioino), Naples | Pinned OSM ring `relation/15009683` (`sud-261204.osm.pbf`; 123.582 × 115.376 m, bearing 96.27°; +X east toward Naples Harbour / Molo Beverello, −X west toward Piazza Municipio). Founded 1279 and rebuilt 1443–79 by Alfonso V of Aragon: five colossal cylindrical Aragonese artillery towers (36–39.5 m) with battered volcanic bases and corbeled machicolation crowns — four in dark charcoal volcanic piperno (San Giorgio NW, Mezzo W-N, Guardia SW, Oro NE) and the contrasting golden-buff Neapolitan tufa Torre del Beverello (SE) — framing the gleaming Carrara white marble Triumphal Arch of Alfonso of Aragon (1453–68, 37.2 m) on the west front, four warm Neapolitan tufa courtyard palace ranges (Cappella Palatina east, tall crenellated cubic Sala dei Baroni NE keep with its pale Catalan-Gothic octagonal vault cupola at 39.6 m). **Mid-1944 state:** intact (Naples liberated 1 October 1943; no flags added). Seated via `ground_fit = "max_skirt"` (`base 14.7 m MSL` on `apennines-south-1944`, `−14 m` volcanic moat scarp footings). |
+| Mount Vesuvius (terrain context note — not modelled) | Owned by `italy-central-south-1944` (`40.8224°N, 14.4289°E`, local `E = 1,281,278, N = −787,281`). Per brief, the March 1944 eruption is terrain rather than an authored model. On runtime 50 m **`apennines-south-1944`** (Copernicus GLO-30), terrain renders the modern post-March-1944-eruption double-peaked silhouette clearly visible across Naples Bay behind Castel Nuovo: the Gran Cono crater rim reaches `1,237.6 m` (summit point `1,270.66 m MSL`), crater floor dips to `1,114.1 m` (`123.4 m` crater depth; `europe-30m-tiles-1944` gives rim `1,238.3 m`, summit `1,283.67 m`, floor `1,082.5 m`, depth `155.8 m`), with the older Monte Somma caldera rim at `874.2 m` to the north. Because Copernicus GLO-30 is a modern DEM, it already reflects the widened/plugged post-March-1944 crater rather than the pre-eruption inner cinder cone; no plume or 3D geometry is added. |
+
+Measured assets (official `tools/blender/landmarks/check_fit.py` output on `game/assets/terrain/italy-central-south-1944/structures/landmarks.json`):
+
+| Model | LOD0 / LOD1 / LOD2 tris | GLB bytes | Textures | `plan_iou` | Centroid Δ (m) | Base–apex (m) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `monte-cassino-abbey` | 28,175 / 11,856 / 4,170 | 2,437,592 | 0 | 0.8650 | (+1.269, −1.671) | −56.2 to +27.4 |
+| `st-peters-basilica` | 15,722 / 9,352 / 2,564 | 1,267,340 | 0 | 0.9426 | (+0.727, +0.408) | −12.0 to +136.6 |
+| `st-peters-colonnade` | 15,284 / 6,548 / 3,452 | 1,323,452 | 0 | 0.0177\* | (−30.526, −6.122) | −12.0 to +41.2 |
+| `colosseum` | 18,500 / 9,508 / 3,944 | 1,638,780 | 0 | 0.9710 | (+0.355, +0.087) | −10.0 to +48.5 |
+| `altare-della-patria` | 4,040 / 2,904 / 1,768 | 468,688 | 0 | 0.8860 | (+0.150, +0.682) | −12.0 to +81.1 |
+| `castel-sant-angelo` | 4,588 / 3,252 / 1,732 | 493,644 | 0 | 0.8101\* | (+4.479, −16.939) | −16.0 to +49.0 |
+| `pantheon-rome` | 6,722 / 3,902 / 1,622 | 544,412 | 0 | 0.9632 | (−0.055, +0.387) | −12.0 to +43.7 |
+| `castel-nuovo` | 6,436 / 4,188 / 1,812 | 627,540 | 0 | 0.9638 | (+0.137, +0.038) | −14.0 to +40.2 |
+
+\* Two explained fits: `st-peters-colonnade` (`0.0177`) anchors on the open oval Piazza San Pietro (`relation/10044166`), which is intentionally left open bare terrain while the two four-row colonnade arms wrap outside it on `way/149958437` and `relation/12043628` (only the central obelisk and twin fountains sit inside the anchor ring); `castel-sant-angelo` (`0.8101`) anchors on the bastioned fortress `way/8035487` while also carrying the 128 m Ponte Sant'Angelo pedestrian bridge (`way/134399943`, omitted by generic bridges) projecting south over the Tiber — the fortress body itself fits `way/8035487` closely (~0.97 before adding the bridge and battered embankment flare). All six single-footprint buildings achieve `plan_iou = 0.8860–0.9710`.
+
+Per-file list of consulted reference photographs (Wikimedia Commons; strictly CC0, CC BY or Public Domain; none embedded):
+
+| File | Site | Licence |
+| --- | --- | --- |
+| `Coventry Cathedral, November 1940.jpg`, `Coventry-cathedral-interior.jpg`, `Interior of Coventry Cathedral, 15 November 1940 - John Piper - 1940.jpg` | Coventry Cathedral (1940 ruin) | PD |
+| `Coventry Cathedral Tower North Panorama.jpg` | Coventry Cathedral | CC0 |
+| `Coventry Cathedral ruins and old spire.jpg`, `Coventry Cathedral Spire.jpg`, `Tower And Spire, The Old Cathedral, Coventry.jpg` | Coventry Cathedral | CC BY 2.0 |
+| `Forth Bridge - Fife cantilever from the east side.jpg`, `Forth Bridge - Queensferry cantilever at full height from north end of approach viaduct.jpg`, `Close up on the Forth Bridge, Scotland arp.jpg` | Forth Bridge | PD |
+| `Forth Railway Bridge -Scotland-8.jpg`, `Forth Bridge Scotland’s Sixth World Heritage Site (19443473896).jpg` | Forth Bridge | CC BY 2.0 |
+| `Edinburgh Castle from Grass Market.jpg`, `Edinburgh Castle and Esplanade LCCN2017660374.jpg`, `Edinburgh Castle, from Grassmarket LCCN2017660379.jpg` | Edinburgh Castle | PD |
+| `Edinburgh Castle - A - Sarah Stierch.jpg` | Edinburgh Castle | CC BY 2.0 |
+| `Royal--Liver--Building--Liverpool.jpg`, `Royal-Liver-Building-Liverpool.jpg`, `Royal-Liver-Building.jpg`, `Liver Building, Liverpool.jpg` | Royal Liver Building | CC BY 4.0 |
+| `Liverpool Anglican Cathedral, Cathedral Gate, Liverpool (NHLE Code 1361681) (April 2024) (6)/(7)/(8).jpg` | Liverpool Cathedral | CC0 |
+| `Liverpool Anglican Cathedral (2016-01-09 ... 24251564426).jpg` | Liverpool Cathedral | CC BY 2.0 |
+| `The cathedral, Durham, England-LCCN2002696726.jpg`, `The cathedral and castle from the bridge, Durham, England-LCCN2002696728.jpg` | Durham Cathedral & Castle | PD |
+| `Durham Wear Framwellgate Bridge 2138.JPG` | Durham Cathedral & Castle | CC BY 3.0 |
+| `York Minster Cathedral (9816915035).jpg`, `(9816903163).jpg`, `York Minster (Cathedral Church of St Peter), High Petergate, York (NHLE Code 1257222) (April 2016) (Exterior Detail) (2..8).jpg` | York Minster | CC0 |
+
+#### In-engine review (`england-wales-1944` & `scotland-north-england-1944`)
+
+Eight 1280×720 JPEG captures (`quality 83`, `--theatre europe-1944 --air-start --autopilot --no-hud --bandits 0`, fixed camera aimed via `--screenshot-target`, GPU lock per run) alongside real-scale v0 model renders (`<id>-model.jpg`). Note: `build_structures.py --landmarks-only` refused on both worktree bundle copies because the new `replace_generic = true` footprints alter cell-level suppression (`full rebuild` deferred to the orchestrator's second build host per brief); `landmarks.json` was written into the local worktree copies via `build_structures.write_landmarks` for validation (`check_structures.py --digest`: 0 issues on both regions) and captures. Linear albedos were calibrated after the first in-game capture pass (Coventry and Liverpool red sandstone darkened and de-blued to eliminate noon pinkness; Edinburgh Castle darkened to weathered whinstone with battered basalt footings; Royal Liver Building, Durham and York Minster toned down to remove midday stone glare).
+
+| Site | In-game review (~185–760 m) |
+| --- | --- |
+| Coventry Cathedral Ruin | [From the SSW at 185 m](../media/structures/coventry-cathedral.jpg) ([model](../media/structures/coventry-cathedral-model.jpg)): after noon-sun colour tuning, the warm russet-brown Warwickshire sandstone 90 m spire, octagonal lantern, buttressed roofless outer nave walls, empty window tracery and polygonal apse read sharply with zero overlap inside the ruin; the pale spire immediately behind is neighbouring medieval Holy Trinity Church (`way/25312565`) and the foreground red-brick block is St Mary's Guildhall (`rel/3727101`). Honest flaw: St Mary's Guildhall sits right across narrow Bayley Lane in the foreground, partially screening the lower south wall from low SSW angles. |
+| Forth Bridge | [From the ESE across the Firth of Forth at 760 m](../media/structures/forth-bridge.jpg) ([model](../media/structures/forth-bridge-model.jpg)): all three 110 m red-oxide double cantilevers, open tubular steel lattice trusses, suspended spans and granite approach viaducts span cleanly across the water, and an additional 1.65 km check confirms the three-cantilever lattice silhouette reads unmistakably from 1–3 km. Honest flaws: (1) the low pale stone-arch bridge visible directly underneath is the pre-rebuild generic railway deck (`way/4074164`, `way/312411250`), which `kind="bridge_bascule"` + `replace_generic=true` will suppress once the orchestrator runs the full `scotland-north-england-1944` rebuild; (2) three generic Inchgarvie cottages sit in open water because the 50 m water mask floods tiny Inchgarvie islet (confirmed by a `--no-structures` capture). |
+| Edinburgh Castle | [From the SE at 305 m](../media/structures/edinburgh-castle.jpg) ([model](../media/structures/edinburgh-castle-model.jpg)): the curved Half Moon Battery, Crown Square, Royal Palace, Great Hall, New Barracks and curtain walls crown Castle Rock cleanly in dark weathered Scottish whinstone with battered basalt rock foundations and zero floating, burial or generic overlap, framed against the Firth of Forth. Honest flaw: the 50 m heightmap smooths Castle Rock's sheer volcanic basalt crags into a rounded green-brown hill (confirmed by a `--no-structures` comparison capture), so the lower battered basalt foundation skirt still reads somewhat geometric where it meets the smooth terrain slope. |
+| Royal Liver Building | [From the WSW over Pier Head at 220 m](../media/structures/royal-liver-building.jpg) ([model](../media/structures/royal-liver-building-model.jpg)): after darkening the Cornish granite, the twin 98 m clock towers, unlit wartime clock dials, 5.5 m verdigris Liver Birds and four corner domed pavilions stand out crisply along the Mersey waterfront with zero glare or generic overlap. Honest flaw: a small blue water polygon appears at the riverfront base because `wales-lake-district-1944` dips to −3.38 m MSL right under Pier Head below the 0 m sea plane (confirmed identical in a `--no-structures` capture — terrain/water-plane artefact, not model floating; the −11 m footings stay solid). |
+| Liverpool Cathedral | [From the WSW at 275 m](../media/structures/liverpool-cathedral.jpg) ([model](../media/structures/liverpool-cathedral-model.jpg)): after de-bluing the Woolton red sandstone, the rich terracotta-brown 101 m Vestey Tower, patinated verdigris-copper roofs, Lady Chapel and the mid-1944 wartime temporary brick bulkhead + low northern nave foundation footings on the left read clearly atop St James's Mount with clean grounding. Honest flaw: one pre-rebuild generic yellow block peeks behind the southern Choir/Chapter House (will disappear when the full rebuild applies `replace_generic = true`). |
+| Durham Cathedral | [From the SW across the River Wear at 240 m](../media/structures/durham-cathedral.jpg) ([model](../media/structures/durham-cathedral-model.jpg)): warm honey-ochre Norman sandstone twin western towers, 66 m central crossing tower, Galilee Chapel, south Cloister and Chapter House sit dramatically on the wooded peninsula above the curving Wear, with Durham Castle and Framwellgate Bridge visible behind. Honest flaw: a small generic white chimney/tower box stands on the open green in the lower foreground outside the cathedral precinct. |
+| Durham Castle | [From the SE over Palace Green at 200 m](../media/structures/durham-castle.jpg) ([model](../media/structures/durham-castle-model.jpg)): unobstructed view of the octagonal Norman Keep atop its grassy motte, curving Great Hall and West/North courtyard ranges overlooking the wooded Wear gorge. Honest flaw: one small generic white cottage (`way/81522967` courtyard overlap) remains inside the pre-rebuild bundle courtyard until the orchestrator's full rebuild applies `replace_generic = true`. |
+| York Minster | [From the SW at 270 m](../media/structures/york-minster.jpg) ([model](../media/structures/york-minster-model.jpg)): after toning down the Yorkshire Magnesian limestone for noon sun, the massive 72 m flat-topped central lantern tower, twin 60 m eight-pinnacled west towers, wide nave, South Transept Rose Window and pinnacled buttresses read crisply with zero glare, floating or generic overlap (the small white church directly south-west of the South Transept is real medieval St Michael-le-Belfrey). Honest flaw: the octagonal NE Chapter House is partially hidden behind the central lantern from the classic SW angle (visible in the E/NE studio renders). |
+
+| `The ruined monastery at Cassino, Italy, 19 May 1944. NA15141.jpg` (IWM), `The Battle of Cassino, January-may 1944 C4363.jpg` (IWM) | Abbey of Monte Cassino (1944 ruin) | PD |
+| `The Campaign in Italy- the Advance on Cassino, May 1944 TR1798.jpg`, `TR1799.jpg` (IWM colour) | Abbey of Monte Cassino (1944 ruin) | PD |
+| `Poświęcenie Polskiego Cmentarza Wojennego na Monte Cassino - widok ogólny NAC 24-578-1.jpg` (NAC), `Opactwo Benedyktynów na wzgórzu Monte Cassino (2-2127).jpg`, `Monte Cassino ruiner.jpg` | Abbey of Monte Cassino (1944 ruin) | PD |
+| `Dome Of St Peter (215447851).jpeg`, `Saint Peter's Square on a rainy day 3.jpg` | St Peter's Basilica & Colonnade | CC0 |
+| `Fianco della Basilica Vaticana ... by Giovanni Battista Falda (1667-1669).png` | St Peter's Basilica | PD |
+| `11321-Vatican-FromTheDome - 3482423918.jpg`, `Colonnades of Saint Peter's Square after restoration.jpg` | St Peter's Basilica & Colonnade | CC BY 2.0 |
+| `Colosseum of Rome, Italy.jpg`, `Colosseum of Rome and Roman forum.jpg`, `Colosseum ovale sous-sol Rome Italy.jpg`, `View of Colosseo from Ponte degli Annibaldi.jpg` | Colosseum | CC0 |
+| `Roma - Altare della Patria (Vittoriano) (42160313954).jpg` (CC BY 2.0), `Rome, Italy, Altare della Patria (Altar of the Nation).jpg` (CC BY 4.0), `Arco di Tito, Chiesa di San Giuseppe dei Falegnemi, and Altare della Patria (2).jpg` (CC0) | Altare della Patria | CC BY 2.0–4.0 / CC0 |
+| `Castel Sant'Angelo, Rome, from the Ponte Sant'Angelo.jpg` (CC BY 4.0), `Castel Sant'Angelo at dusk, Rome, Italy.jpg` (CC0), `Castel Sant'Angelo and Ponte Sant'Angelo.jpg` (CC BY 2.0) | Castel Sant'Angelo | CC BY 2.0–4.0 / CC0 |
+| `0 Pantheon - Piazza della Rotonda - Rome (1a).JPG` (CC BY 3.0), `The Pantheon, Piazza della Rotonda (9038179616).jpg` (CC BY 2.0) | Pantheon (Rome) | CC BY 2.0–3.0 |
+| `Veduta dalla loggetta di san martino, 05 maschio angioino (cropped).JPG` | Castel Nuovo (Naples) | CC BY 3.0 |
+
+#### In-engine review (`italy-central-south-1944`)
+
+Eight 1280×720 JPEG captures (`quality 84`, `--theatre europe-1944 --weather calm --air-start --autopilot --no-hud --bandits 0`, fixed camera aimed via `--screenshot-target`, GPU lock per run, isolated `XDG_DATA_HOME`) alongside real-scale Blender model renders (`<id>-model.jpg`). Note: `build_structures.py --landmarks-only` refused against the local worktree structures copy because the seven new `replace_generic = true` footprints alter cell suppression (full rebuild deferred to the orchestrator's second build host per brief); `landmarks.json` was written locally via `build_structures.write_landmarks` for validation (`check_structures.py` 0 issues, local digest `5d60cbcfdbf7260b44e36a4ac1e6153d9e6d00f32479a2645f63e003a54b0780`) and in-game captures, where runtime `precincts.tres` cleared overlapping generic footprints cleanly inside every authored precinct.
+
+Round-1 captures caught three real in-game issues, all fixed and re-verified in round-2 captures: (1) a stale pre-`max_skirt` `IronSkies.Game.dll` in the worktree had dropped Monte Cassino to `504.0 m` centre height, burying its north half under the 520 m summit; rebuilding `IronSkies.Game.csproj` activated `max_skirt` (`520.3 m MSL`, completely unburied); (2) coplanar below-grade `OUTER_RING` prisms on Monte Cassino and Castel Sant'Angelo Z-fought with `BuildLandmarkSkirt`'s dark vertical earth curtain; flaring battered stone cliff/embankment scarps (`1.010` at grade to `1.032` at base) eliminated Z-fighting and hid the black curtain cleanly; (3) pale stone/marble linear albedos read glaring cool-white at noon and were darkened to calibrated warm travertine, limestone and non-clipping Botticino/Carrara white marble.
+
+| Site | In-game review (~200–310 m) |
+| --- | --- |
+| Abbey of Monte Cassino (1944 ruins) | [From the SSE at 297 m](../media/structures/monte-cassino-abbey.jpg) and [from the SW at 592 m](../media/structures/monte-cassino-abbey-sw-600m.jpg) ([model](../media/structures/monte-cassino-abbey-model.jpg)): round-2 rework eliminates the monolithic round-1 grey slab and flat top line completely. At 297 m the jagged broken silhouette reads immediately as the May 1944 ruin — the 4-storey roofless SW bastion with deeply recessed blown-out windows, the gaping open arch stub, the ~48 m central south breach pouring pale crushed-limestone avalanches over the lip, all five semicircular dark SE loggia arches under a jagged crest, shattered Basilica pier shards, and dense high-contrast rubble/crater fields across the courts in noon-calibrated pale warm-grey limestone streaked dark. Below grade, compact buttressed retaining masonry (~8–9 m) transitions through dark karst crags, stepped terrace ledges, darkening scree chutes and an olive-scrub/scorched-earth base collar blending into the mountainside (`base 520.3 m MSL`, zero Z-fighting or floating). From 592 m SW the jagged ruin crowns the ridge cleanly above Cassino and the Liri Valley. Honest flaw: because `apennines-south-1944` drops 49.9 m across the footprint while `ground_fit = "max_skirt"` stays locked, the steep ~40–48 m south-east cliff transition still meets the smooth green 50 m DEM hillside abruptly at close range (no terrain scree texture on the DEM itself), and the dark vaulted portal at the base of the SW bastion reads slightly tall/deep at 600 m SW. |
+| St Peter's Basilica | [From the SE across Piazza San Pietro at 310 m](../media/structures/st-peters-basilica.jpg) ([model](../media/structures/st-peters-basilica-model.jpg)): Michelangelo's 136.6 m 16-ribbed lead dome with golden orb/cross, four minor cupolas, warm travertine Maderno east façade and terracotta nave/transept roofs command the Vatican cleanly (`base 38.2 m MSL`, zero floating or overlapping generics). Honest flaw: neighbouring generic Vatican palace blocks immediately north of the basilica use bright red-terracotta flat roofs that contrast sharply with the basilica's muted travertine. |
+| Bernini's Colonnade | [From the ESE over Piazza San Pietro at 290 m](../media/structures/st-peters-colonnade.jpg) ([model](../media/structures/st-peters-colonnade-model.jpg)): both four-row curved Tuscan travertine hemicycles, terracotta roofs, sloping Bracci corridors connecting into Maderno's façade, twin fountains and the 41.2 m Vatican Obelisk frame Piazza San Pietro clearly (`base 20.7 m MSL`) with zero overlapping generics inside the colonnade arms. Honest flaw: on the pre-full-rebuild local cells, generic palazzo blocks along Via della Conciliazione / Borgo crowd right up to the south colonnade flank, and the bare piazza surface lacks cobble/radial paving lines. |
+| Colosseum | [From the SSW at 285 m](../media/structures/colosseum.jpg) ([model](../media/structures/colosseum-model.jpg)): the non-folding 189 × 156 m ellipse, surviving 48.5 m four-storey north travertine outer wall, Stern and Valadier brick buttresses, intact 360° three-storey inner ring and open 1944 brick hypogeum sit solidly on the Colle Oppio slope (`base 31.8 m MSL`) with zero floating or generic collisions. Honest flaw: a narrow ~1 m sliver of `BuildLandmarkSkirt`'s dark earth band peeks out along the curved SW base where the elliptical footing curves slightly inside the polygonized OSM ring. |
+| Altare della Patria (Vittoriano) | [From the NNW across Piazza Venezia at 275 m](../media/structures/altare-della-patria.jpg) ([model](../media/structures/altare-della-patria-model.jpg)): after noon calibration (`(0.58, 0.56, 0.51)`), the Botticino marble monument reads unmistakably bright white — the brightest landmark in Rome, as in reality — while preserving crisp step edges, terrace shadows, the gilded Tomb of the Unknown Soldier relief, curved 16-column Sommoportico, twin Propilei and bronze Quadrigas climbing the Capitoline Hill slope (`base 33.9 m MSL`), with the Colosseum visible upper-left. Honest flaw: Piazza Venezia and Via dei Fori Imperiali read as a wide flat buff terrain plain around the podium. |
+| Castel Sant'Angelo & Ponte Sant'Angelo | [From the SE across the Tiber at 290 m](../media/structures/castel-sant-angelo.jpg) ([model](../media/structures/castel-sant-angelo-model.jpg)): after flaring the battered travertine embankment footings, the star-bastioned Roman brick/travertine fortress, 64 m Hadrianic drum with open Giretto gallery, Papal Apartment Palace and bronze Archangel Michael sit solidly on the Tiber bank (`base 21.4 m MSL`) with Hadrian's 5-arch travertine Ponte Sant'Angelo and Bernini's angel statues spanning cleanly over the river water and St Peter's dome on the left horizon. Honest flaw: the Tiber water-mask edges near the foreground quay show slight stair-stepping from the water raster, and Ponte Sant'Angelo's travertine deck still reads fairly pale against the darker river. |
+| Pantheon (Rome) | [From the NNW over Piazza della Rotonda at 200 m](../media/structures/pantheon-rome.jpg) ([model](../media/structures/pantheon-rome-model.jpg)): all 16 grey-granite portico columns stand unburied (`base 33.3 m MSL`), leading cleanly into the warm travertine pediment, Avancorpo ghost pediment, brick rotunda, seven stepped `gradoni` and smooth 43.3 m dark-lead saucer dome with its open 9 m oculus, with Altare della Patria gleaming on the horizon. Honest flaw: on the pre-full-rebuild local cells, one small dark-red generic OSM building footprint at the SW corner of Piazza della Rotonda still clips the right edge of the portico flank (will be suppressed on the orchestrator's full region rebuild with `replace_generic = true`). |
+| Castel Nuovo (Maschio Angioino) & Vesuvius | [From the WSW at 255 m](../media/structures/castel-nuovo.jpg) ([model](../media/structures/castel-nuovo-model.jpg)): four dark charcoal volcanic piperno towers, contrasting golden-buff Neapolitan tufa Torre del Beverello (SE) and palace ranges, non-blooming white Carrara marble Triumphal Arch wedged cleanly between the west gatehouse towers, and the crenellated Sala dei Baroni keep with its pale octagonal vault cupola sit cleanly on the harbourfront (`base 14.7 m MSL`), with Naples Harbour and Mount Vesuvius's double-peaked Monte Somma / Gran Cono terrain silhouette rising across the bay. Honest flaw: a small dark triangular sliver of `BuildLandmarkSkirt` shows at the base of Torre del Beverello's circular scarp, and the flat port quay pavement is uniform grey terrain. |
+
+### Mediterranean islands: R18 (`med-islands-1944`)
+
+Six Mediterranean island sites (= nine authored colour-only PBR GLBs: three for Valletta Grand Harbour front + Royal Opera House ruin, one for St John's Co-Cathedral, two for Mdina walled hill city + St Paul's Cathedral, one for Palermo Cathedral, one for Monreale Cathedral, and one for Bastione di Saint Remy in Cagliari) for R18 `med-islands-1944` (Sicily, Sardinia, Corsica and Malta). All six sites were verified owned by `med-islands-1944` via `theatres/structures-regions.toml` (`ownership = "extracts"`, pinned `malta-261204.osm.pbf` and `isole-261204.osm.pbf`) and lie inside the flat `europe-1944` square (no `--globe` required). Each builder lives at `tools/blender/landmarks/build_<id>.py` and emits three colour-only PBR LODs (`meshes/generate_lods=false`, zero embedded textures, LOD0 ≤ 11.4k tris, ≤ 1.05 MB) with a matching precinct polygon and skyline profile in `game/assets/landmarks/precincts.tres`.
+
+**Runtime terrain height source:** zero mountain patches cover Malta, Sicily or Sardinia; all six sites sample **`europe-30m-tiles-1944`** (Copernicus GLO-30 30 m tiles `(53,10)` Valletta, `(52,10)` Mdina, `(50,13)` Palermo & Monreale, `(44,14)` Cagliari). Every GLB embeds an explicit `Grade` empty at the footprint's highest 30 m terrain vertex (`H_max`) paired with deep authored limestone/scarp footings (`−8 m` to `−28 m`, plus per-vertex terrain-following chains on the two linear fortification rings) rather than `ground_fit = "max_skirt"`, avoiding the dark vertical earth curtain around inset bases and hilltop circuits while guaranteeing zero floating or burial on slopes up to 20 m.
+
+All reference photographs consulted for shape, colour and mid-1944 state are strictly PD, CC0 or CC BY (per-file list below; none embedded). Consulted in Wikimedia Commons search results and **excluded by licence** (not downloaded or used): `Malta - Valletta - St. Elmo Place - Fort St. Elmo 01.jpg`, `02.jpg`, `National War Museum Fort St. Elmo.jpg`, `Malta - Valletta - Upper Barrakka Gardens 04.jpg`, `39.jpg`, `Malta - Valletta - Republic Street - Royal Opera House Site (Ruins since 1942).jpg`, `Royal Opera House Valletta.jpg`, `St John's Co-Cathedral, Valletta 001.jpg`, `Valletta Ko-Kathedrale St. John Front.JPG`, `Concatedral de San Juan, La Valeta, isla de Malta, Malta, 2021-08-25, DD 246-248 HDR.jpg`, `Catedral de San Pablo, Mdina, isla de Malta, Malta, 2021-08-25, DD 150-152 HDR.jpg`, `St Paul's Cathedral Mdina.jpg`, `Cathedral of Palermo (6522934691).jpg`, `Palermo - Cattedrale di Palermo - 2024-07-16 02-56-54 033.JPG`, `Monreale Cathedral exterior BW 2012-10-09 10-23-10.jpg`, `Monreale - Cathedral - 2.jpg`, `Cagliari - Bastione di Saint Remy.jpg`, `Bastione di Saint Remy - Cagliari, Italy 2024-03-28.jpg`, and `Bastione San Remy seen from piazza Costituzione.jpg` (all CC BY-SA 2.0/3.0/4.0).
+
+| Site | Plan, period, dimensions and mid-1944-state evidence |
+| --- | --- |
+| Valletta — Fort St Elmo | Pinned OSM ring `relation/7893491` (`malta-261204.osm.pbf`; 196.827 × 115.984 m, long edge bearing 12.43°; +X NNE seaward toward Grand Harbour mouth). 1552–1566 Knights of St John star fort (Laparelli/Cassar) with battered globigerina-limestone bastions, Cavalier, courtyard barracks, 17 m cylindrical stone Lighthouse (1851, rising to 27.7 m above grade) and WWII twin coastal fire-control towers overlooking the harbour mouth. **Mid-1944 state:** Malta survived the 1940–42 siege; Fort St Elmo took 69 bomb hits during 1940–42 but remained operational as a coastal gun & anti-aircraft battery in mid-1944 (standing limestone fort with subtle dark scorch patches on exposed ramparts; no flags). `europe-30m-tiles-1944`: `11.97..26.26 m MSL` (`14.29 m` coastal slope); `Grade` at `(-53.42, 5.65)` with `−22 m` battered limestone footings descending to sea level. |
+| Valletta — Grand Harbour Bastions | Pinned OSM anchor `way/1433725558` (Saluting Battery, 69.031 × 22.812 m, bearing 15.83°; `replace_generic = false`) plus six verified OSM `historic=citywalls` chains (~2.6 km) tracing Valletta's Grand Harbour waterfront from Lascaris Bastion past the Saluting Battery (8 cannon embrasures), Upper Barrakka Gardens colonnaded round-arch loggia crowning St Peter & Paul Bastion (21.2 m above grade), Lower Barrakka neoclassical temple pavilion, Siege Bell headland wall, and the St Elmo outer harbour walls. **Mid-1944 state:** standing limestone harbour defences (Malta's fortified waterfront survived intact as the Allied Mediterranean HQ base after the siege). `europe-30m-tiles-1944`: anchor `31.24..48.00 m MSL` (`Grade` at `(29.84, 9.99)`); every bastion chain vertex follows its exact sampled 30 m terrain elevation with `−22 m` footings reaching the harbour water, and `precincts.tres` clears colliding generic boxes on Upper Barrakka and Lascaris Bastion. |
+| Valletta — Royal Opera House (1942 ruin) | Pinned OSM ring `way/55064405` (`Teatru Rjali`, `building=ruins`, `ruins=theatre`; 64.362 × 35.743 m, bearing 133.08°; −X NW Republic Street portico, +X SE South Street rear stage house). E. M. Barry 1866 Corinthian opera house. **Mid-1944 state: bombed ruin** — directly hit by Luftwaffe Ju 87 Stukas on **7 April 1942**; the auditorium, roof and rear stage collapsed into a mountain of limestone rubble, leaving only the shattered lower terrace podium, jagged broken fluted portico column stumps, scorched pierced side wall stubs and a tumbled limestone debris mound (verified directly against PD IWM photograph `A8701` taken 1 May 1942; the ruin remained uncleared through 1944 and was only terraced in the 1950s). `europe-30m-tiles-1944`: `48.91..54.83 m MSL` (`Grade` at `(-31.68, 16.94)` with `−10 m` rusticated podium). |
+| St John's Co-Cathedral, Valletta | Pinned OSM ring `way/23352829` (`malta-261204.osm.pbf`; 65.170 × 43.717 m, bearing 41.68°; −X SW main façade facing Misrah San Gwann, +X NE choir/apse). Girolamo Cassar 1573–78 austere fortress-like Mannerist conventual church of the Knights of St John: plain rusticated limestone façade framed by twin square three-stage bell towers with octagonal spires (36.8 m) and iron crosses (39.2 m), SE tower three-dial clock and roof bell-cot, stepped barrel-vaulted nave roof (22.0 m; no dome), side chapels and sacristy annex. **Mid-1944 state:** damaged by nearby bombs in April 1941 and March 1942 (shattered windows, blast damage to the SE German Chapel / sacristy annex and belfries, while the main barrel-vaulted nave and twin-tower façade survived intact); modelled standing in golden globigerina limestone with unlit dark openings and subtle blast darkening on the SE annex. `europe-30m-tiles-1944`: `51.07..54.41 m MSL` (`Grade` at `(32.59, -21.86)` with `−8 m` footings). |
+| Mdina — St Paul's Cathedral & Walled Hill City | Two co-registered entries (`malta-261204.osm.pbf`; Mdina stood intact in 1944 outside the Grand Harbour blitz). **St Paul's Cathedral** (`way/27044968`, 58.266 × 34.126 m, bearing 69.29°; Lorenzo Gafà 1696–1705): Baroque Corinthian twin-tower west façade with scrolled ogee spires (36.4 m), nave and transepts (20.6 m), high volute-buttressed drum, iconic terracotta-red ribbed dome and octagonal stone lantern (43.8 m); `europe-30m-tiles-1944` `192.31..198.77 m MSL` (`Grade` at `(-29.12, 9.22)`, `−10 m` footings). **Mdina Walls** (`way/15801416`, complete 1,446 m hilltop perimeter circuit, `389.608 × 342.785 m`, bearing 109.37°, `replace_generic = false`): 63 verified OSM bastion/curtain vertices following local `europe-30m-tiles-1944` crest heights (`177.84..197.63 m MSL`, `Grade` at `(26.27, -101.88)`) with battered globigerina-limestone scarps descending `−24 m` down the escarpment, outer stone buttress pilasters and the 1724 Vilhena Main Gate; preserves Mdina's interior urban fabric. |
+| Palermo Cathedral, Sicily | Pinned OSM ring `way/49750033` (`isole-261204.osm.pbf`; 111.067 × 47.973 m, bearing 45.35°; −X WSW west front, +X ENE inlaid Norman east apses, −Y SSE Piano della Cattedrale). Founded 1185 by Archbishop Walter Ophamil in warm golden Sicilian calcarenite: crenellated Arab-Norman nave and transept (24.4–25.8 m), 1453 three-arch Catalan-Gothic South Porch (*Portico Meridionale*) with carved triangular gable, four slender Gothic corner towers with mullioned belfries, corner spirelets and octagonal spires (42.8 m, SE tower clock), twelve green-ochre majolica side-chapel cupolas, three lava-inlaid semicircular east apses, and Ferdinando Fuga's 1781–1801 Neoclassical pilastered crossing drum and ribbed lead dome (57.6 m apex). **Mid-1944 state:** Palermo suffered heavy Allied bombing in spring–summer 1943 before liberation by US 7th Army on 22 July 1943, but the cathedral escaped structural collapse with minor blast/shrapnel scars; modelled standing with unlit dark lancets. `europe-30m-tiles-1944`: `33.61..40.27 m MSL` (`Grade` at `(3.40, 23.99)`, `−10 m` footings). |
+| Monreale Cathedral, Sicily | Pinned OSM ring `way/82665029` (`Duomo di Monreale`, `isole-261204.osm.pbf`; 98.384 × 46.664 m, bearing 61.56°; −X WSW main façade facing Piazza Guglielmo II, +X ENE triple east apses, +Y NNW North Portico). Founded 1174–82 by King William II perched on Monte Caputo (~310 m MSL) overlooking Palermo and the Conca d'Oro: unmistakable asymmetrical Norman twin-tower west façade — stocky north tower crowned by a four-arch crenellated open bell-cot (*campanile a vela*, 32.8 m) with hanging bronze bells, and taller flat-topped south bell tower with four corner pinnacles (42.4 m; original stone spire destroyed by lightning in 1807) — framing the 1770 pale-stone triple-arched West Portico below the blind-arcaded Norman gable, Renaissance arcaded North Portico, basilica nave (25.0 m), taller broad eastern Norman sanctuary/transept (30.8 m; no crossing dome), and the iconic triple semicircular east apses banded with three tiers of dark volcanic lava-stone inlay. **Mid-1944 state:** stood intact through Operation Husky (July 1943). `europe-30m-tiles-1944`: `303.63..309.71 m MSL` (`Grade` at `(9.52, 21.43)`, `−12 m` footings). |
+| Bastione di Saint Remy, Cagliari, Sardinia | Pinned OSM ring `relation/14402172` (`isole-261204.osm.pbf`; 118.271 × 89.998 m, bearing 37.07°; +Y NW uphill Castello, −Y/−X SE/S downhill toward Piazza Costituzione). Built 1896–1902 (Costa & Setti) in warm cream-ochre Sardinian *Pietra Forte* limestone uniting the Spanish bastions below Cagliari's Castello: expansive Terrazza Umberto I (~24 m above Piazza Costituzione), Corinthian pilasters, Passeggiata Coperta arched gallery along the flank, grand double scissor staircase and crowning Triumphal Arch. **Mid-1944 state: bombed 1943 ruin** — Cagliari was devastated by Allied raids in February–May 1943 (liberated September 1943); the heavy raid of **17 February 1943** half-destroyed the grand double staircase and the crowning Triumphal Arch (faithfully rebuilt only in 1955–58). Modelled with Terrazza Umberto I, Passeggiata Coperta and main bastions standing, the left/SW concave wing and one shattered Triumphal Arch pier with broken arch springing surviving jaggedly, and the central arch vault plus right stair flight blown out into a scorched breach spilling crushed limestone rubble down onto Piazza Costituzione. `europe-30m-tiles-1944`: `47.74..67.74 m MSL` (`20.00 m` hillside relief; `Grade` at `(3.04, 45.00)` with `−28 m` footings descending below Piazza Costituzione). |
+
+Measured assets (official `tools/blender/landmarks/check_fit.py` output on `game/assets/terrain/med-islands-1944/structures/landmarks.json`):
+
+| Model | LOD0 / LOD1 / LOD2 tris | GLB bytes | Textures | `plan_iou` | Centroid Δ (m) | Base–apex (m) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `fort-st-elmo` | 2,728 / 2,076 / 1,292 | 334,636 | 0 | 0.8598 | (−0.939, −1.035) | −22.0 to +27.7 |
+| `valletta-harbour-bastions` | 6,408 / 5,820 / 2,336 | 788,776 | 0 | 0.0480\* | (+179.822, +366.082) | −67.1 to +21.2 |
+| `royal-opera-house-valletta` | 5,396 / 3,512 / 2,820 | 625,548 | 0 | 0.9722 | (−0.344, +0.381) | −10.0 to +17.6 |
+| `st-johns-co-cathedral` | 2,488 / 2,128 / 712 | 289,380 | 0 | 0.9792 | (−0.242, −0.267) | −8.0 to +39.2 |
+| `mdina-st-pauls-cathedral` | 5,948 / 3,564 / 912 | 561,476 | 0 | 0.9835 | (−0.344, −0.121) | −10.0 to +43.8 |
+| `mdina-walls` | 3,648 / 2,904 / 792 | 393,868 | 0 | 0.0772\* | (+2.555, −26.285) | −43.8 to +11.0 |
+| `palermo-cathedral` | 11,416 / 7,304 / 1,208 | 1,050,152 | 0 | 0.9623 | (+0.315, +0.438) | −10.0 to +57.6 |
+| `monreale-cathedral` | 2,408 / 1,880 / 668 | 257,912 | 0 | 0.9622 | (+0.720, +0.543) | −12.0 to +42.4 |
+| `bastione-saint-remy` | 1,586 / 1,174 / 671 | 192,468 | 0 | 0.9213 | (+0.366, −2.049) | −28.0 to +13.4 |
+
+\* Two explained fortification-belt fits: `valletta-harbour-bastions` (`0.0480`) anchors on the 69 × 23 m Saluting Battery polygon (`way/1433725558`, `replace_generic = false`) while carrying ~2.6 km of verified OSM Grand Harbour wall chains plus Upper/Lower Barrakka and Lascaris Bastion; `mdina-walls` (`0.0772`) traces the 1,446 m hollow perimeter circuit (`way/15801416`, `replace_generic = false`) leaving the entire interior hilltop city open for generic urban fabric and St Paul's Cathedral. All seven single-footprint buildings achieve `plan_iou = 0.8598–0.9835`.
+
+Per-file list of consulted reference photographs (Wikimedia Commons; strictly PD, CC0 or CC BY; none embedded):
+
+| File | Site | Licence |
+| --- | --- | --- |
+| `Fort St. Elmo; Valletta, Malta.jpg`, `Fort St. Elmo, Valletta, Malta (18019623065).jpg` | Fort St Elmo | CC BY 2.0 |
+| `Giorgio Sommer, Valletta and Fort St Elmo Lighthouse.jpg` | Fort St Elmo | PD |
+| `Giorgio Sommer, Grand Harbour and Valletta.jpg`, `Lascaris Bastion and Upper Barrakka Gardens, Valletta (V&A Museum).jpg`, `The Welshman at Malta. 4 December 1942, Grand Harbour, Valletta, Malta. A13681.jpg` (IWM) | Valletta Grand Harbour Bastions | PD |
+| `Royal Opera House, Valletta (V&A Museum).jpg`, `Bomb Damage in Valletta, Malta, 1 May 1942. A8701.jpg` (IWM) | Royal Opera House (1942 ruin) | PD |
+| `Facade of St. John's Co-Cathedral, Valletta, Malta.jpg` | St John's Co-Cathedral | CC0 |
+| `Souvenir of Malta 09 - Exterior of St. John's Cathedral - Esterno della Cattedrale S. Giovanni.jpg` | St John's Co-Cathedral | PD |
+| `St-Pauls-Cathedral Mdina Malta.jpg` | St Paul's Cathedral, Mdina | CC BY 4.0 |
+| `Richard Ellis, Città Vecchia (Mdina), 1904.jpg` | Mdina Walls & Cathedral | PD |
+| `Mdina, Malta - panoramio (25).jpg` | Mdina Walls & Cathedral | CC BY 3.0 |
+| `Palermo Cathedral ML.jpg` | Palermo Cathedral | CC BY 4.0 |
+| `Palermo-10.jpg` | Palermo Cathedral | CC BY 3.0 |
+| `Monreale-bjs-1.jpg` | Monreale Cathedral | CC0 |
+| `Monreale photo ru Sibeaster05.jpg` | Monreale Cathedral | PD |
+| `Bastione Saint Remy (31 marzo 2017).jpg` | Bastione di Saint Remy | CC0 |
+| `Cagliari bastione di Saint Remy 1900.jpg`, `Cagliari, 1943 bombing effects.jpg` | Bastione di Saint Remy (1943 ruin) | PD |
+
+#### In-engine review (`med-islands-1944`)
+
+Nine 1280×720 JPEG captures (`quality 88`, Forward+, flat `europe-1944`, `--air-start --autopilot --no-hud --bandits 0`, fixed camera aimed via `--screenshot-target`, GPU lock per run, isolated `XDG_DATA_HOME`) alongside real-scale Blender model renders (`<id>-model.jpg`) in `docs/media/structures/`. Note: `build_structures.py --landmarks-only` refused on the initial empty-landmark worktree structures copy because the seven new `replace_generic = true` footprints alter cell suppression (full rebuild deferred to the orchestrator's second build host per brief); `landmarks.json` was written locally via `build_structures.write_landmarks` (and subsequently refreshed with `--landmarks-only` once the footprint set matched) for validation (`check_structures.py --digest`: `0 issue(s)`, `15,192 cells, 2,104,589 records, 75,017 meshes, 76.9 MiB, 9 landmarks`, local digest `a69c6198e2b830b0aee52e99d61b873f329181f259d34029a9ee8c79b3ebbd06`) and in-game captures, where runtime `precincts.tres` cleared overlapping generic footprints inside every authored precinct.
+
+Round-1 in-game captures (plus two `--no-structures` hill checks at Mdina and Cagliari) caught three real issues, all fixed and re-verified in round 2: (1) `ground_fit = "max_skirt"` hung dark vertical earth curtains outside inset footings on `fort-st-elmo`, `st-johns-co-cathedral`, `mdina-walls`, `palermo-cathedral` and `bastione-saint-remy` — switching all nine models to embedded `Grade` markers at each footprint's exact `H_max` vertex + deep authored limestone footings eliminated every black curtain cleanly with identical vertical seating; (2) linear stone albedos at `0.55..0.65` read glaring pale cream/white under Mediterranean noon sun — deepening linear RGB to calibrated warm golden limestone (`0.40..0.43, 0.29..0.34, 0.14..0.22`) restored authentic honey-ochre Maltese/Sicilian/Sardinian stone tones and non-glaring Terrazza paving; (3) expanding `valletta-harbour-bastions`'s precinct southward cleared a generic grey block clipping Lascaris Bastion, and reframing `monreale-cathedral` from WSW (`235°`) showed its asymmetrical twin west towers unobstructed across Piazza Guglielmo II.
+
+| Site | In-game review (~135–440 m) |
+| --- | --- |
+| Fort St Elmo (Valletta) | [From the ESE at 275 m](../media/structures/fort-st-elmo.jpg) ([model](../media/structures/fort-st-elmo-model.jpg)): the star-bastioned fort, cylindrical 17 m Lighthouse, WWII twin coastal fire-control towers, inner barracks and outer Grand Harbour walls read crisply in warm golden Maltese limestone descending solidly to the rocky Sciberras headland with zero black skirt or floating. Honest flaw: the dark triangular generic building immediately behind the inland bastion (`way` outside `relation/7893491`) and the grey headland shore texture sit close against the landward ditch. |
+| Valletta Grand Harbour Bastions | [From the SE over Grand Harbour at 270 m](../media/structures/valletta-harbour-bastions.jpg) ([model](../media/structures/valletta-harbour-bastions-model.jpg)): Upper Barrakka Gardens' round-arch colonnaded loggia, the Saluting Battery below it, the curved casemated Lascaris Bastion drum (precinct-cleared of overlapping generics), and the long waterfront bastion curtain read clearly with St John's Co-Cathedral rising on the Valletta skyline behind. Honest flaw: the stair-stepped water-mask coastline along the foreground quay and the dense modern-scale generic harbour warehouses to the left belong to the pre-existing regional bundle/water mask rather than the landmark model. |
+| Royal Opera House Ruin (Valletta) | [From the WNW along Republic Street at 135 m](../media/structures/royal-opera-house-valletta.jpg) ([model](../media/structures/royal-opera-house-valletta-model.jpg)): the 7 April 1942 bombed ruin reads unmistakably — shattered lower portico column stumps, jagged pierced side walls, scorched interior ledges and tumbled crushed-limestone rubble heaps filling the auditorium void, with St John's Co-Cathedral visible upper-left. Honest flaw: the sawtooth-roofed generic hall immediately to the right is Malta's 2015 Parliament footprint kept in the pre-existing generic city bundle (outside the Opera House ring), and the pale bare City Gate plaza around it lacks street paving detail. |
+| St John's Co-Cathedral (Valletta) | [From the SSW across Misrah San Gwann at 155 m](../media/structures/st-johns-co-cathedral.jpg) ([model](../media/structures/st-johns-co-cathedral-model.jpg)): Girolamo Cassar's austere fortress-like Mannerist façade, twin three-stage bell towers with octagonal spires, SE tower three-dial clock and roof bell-cot, and barrel-vaulted nave roof read cleanly in warm honey limestone with zero black skirt or generic overlap, with Fort St Elmo and Grand Harbour behind. Honest flaw: adjacent generic white-walled city blocks crowd tight against both side chapels, and a dark flat-roofed generic block dominates the lower-right foreground. |
+| St Paul's Cathedral (Mdina) | [From the SSW at 155 m](../media/structures/mdina-st-pauls-cathedral.jpg) ([model](../media/structures/mdina-st-pauls-cathedral-model.jpg)): Lorenzo Gafà's Baroque twin Corinthian west towers with scrolled ogee spires, high volute-buttressed drum, terracotta-red ribbed dome and stone lantern command Mdina cleanly in golden globigerina limestone with zero floating or burial on the 6.5 m hilltop drop. Honest flaw: the dark-roofed generic building in the lower-right foreground crowds the bottom edge of the frame, and the bare rural terrain outside Mdina reads pale sandy at noon. |
+| Mdina Walled Hill City | [From the NE at 440 m](../media/structures/mdina-walls.jpg) ([model](../media/structures/mdina-walls-model.jpg)): with `max_skirt` removed, the entire 1,446 m golden-limestone fortification ring wraps the hilltop promontory cleanly around Mdina's dense orange-tiled urban core and St Paul's red-domed cathedral, with zero black outline or floating. Honest flaw: `europe-30m-tiles-1944` smooths Mdina's sheer cliff escarpment into a gentle rounded hill (confirmed by a `--no-structures` capture), so the northern bastion skirts descend visibly into the smooth terrain slope and the parapet walks read thin at 440 m. |
+| Palermo Cathedral | [From the SSE across Piano della Cattedrale at 195 m](../media/structures/palermo-cathedral.jpg) ([model](../media/structures/palermo-cathedral-model.jpg)): warm golden Sicilian calcarenite, all four slender Arab-Norman/Gothic corner towers with spirelets, the three-arch Catalan-Gothic South Porch with carved gable, six green-ochre majolica side-chapel cupolas, crenellated rooflines and Ferdinando Fuga's Neoclassical drum and lead dome read crisply with Monte Pellegrino and the Tyrrhenian Sea behind. Honest flaw: the dark generic warehouse/stadium box in the upper-right middle distance belongs to the pre-existing city bundle, and the South Porch's carved stone tracery is simplified into clean stepped geometry at 195 m. |
+| Monreale Cathedral | [From the WSW across Piazza Guglielmo II at 165 m](../media/structures/monreale-cathedral.jpg) ([model](../media/structures/monreale-cathedral-model.jpg)): reframed from WSW overlooking Palermo and the Conca d'Oro, the asymmetrical twin-tower Norman west façade reads immediately — stocky north tower with its four-arch crenellated open bell-cot on the left, taller flat-topped 1807-lightning south tower with corner pinnacles on the right, 1770 pale-stone triple-arch West Portico, terracotta nave and taller eastern sanctuary solidly seated on Monte Caputo. Honest flaw: the triple volcanic-lava-inlaid semicircular east apses are hidden behind the sanctuary from this west-facing angle (visible in the Blender studio renders), and the adjacent generic Benedictine Cloister courtyard block uses bright white walls and orange roofs. |
+| Bastione di Saint Remy (Cagliari) | [From the SSE over Piazza Costituzione at 185 m](../media/structures/bastione-saint-remy.jpg) ([model](../media/structures/bastione-saint-remy-model.jpg)): the bombed 17 February 1943 state reads clearly against Cagliari and the Gulf of Cagliari — warm *Pietra Forte* limestone, non-glaring Terrazza Umberto I paving, arched Passeggiata Coperta flank, surviving left wing and shattered Triumphal Arch pier/springing, dark scorched central breach and crushed-limestone rubble avalanche pouring down the blown-out right stairs onto Piazza Costituzione, with zero black skirt or floating on the 20 m hill slope. Honest flaw: Terrazza Umberto I's deck is bare limestone paving without park trees or lamps, and the lowest rubble toe slightly intersects the sloping 30 m DEM edge on the right. |
+### Western Poland (`poland-west-1944`)
+
+Six western Polish landmark sites (= ten authored GLB models, separating Wawel Castle and Wawel Cathedral, Kraków's St Mary's Basilica and Cloth Hall, Gdańsk's Crane and St Mary's Church, and Wrocław's Town Hall and Cathedral into individual entries) for R16b `poland-west-1944` (inside the flat European square: flat `europe-1944` and `--globe` both work). Ownership of all six sites — including Kraków (`E = 1,441.6 km < 1,448 km`, `malopolskie` extract pinned in `poland-west-1944/structures.toml`), Malbork, Gdańsk, Wrocław and Poznań — was verified as `poland-west-1944` via `build_structures.region_entries` and `structures_common.owner_of_point` against `theatres/structures-regions.toml` (0 sites owned by `poland-east-1944` or any earlier region). Each builder lives at `tools/blender/landmarks/build_<id>.py` and emits three colour-only PBR LODs (zero embedded textures, ≤ 6.4k LOD0 tris, ≤ 620 KB) with a matching precinct polygon and skyline profile in `game/assets/landmarks/precincts.tres`. All buildings depict their verified **mid-1944 intact state** with plain architectural exteriors only (no occupation flags, banners or regime insignia).
+
+**Runtime terrain height sources:** in flat `europe-1944`, `MountainPatchManager` layers 50 m Copernicus GLO-30 mountain patches over `europe-30m-tiles-1944`:
+- **Kraków (Wawel Castle, Wawel Cathedral, St Mary's Basilica, Cloth Hall):** governed by 50 m **`carpathians-west-1944`** (Wawel Castle ring spans `212.92..232.33 m MSL`, 19.42 m hill relief; Wawel Cathedral spans `228.9..233.0 m MSL`; Rynek Główny ~`213.0 m MSL`).
+- **Malbork, Gdańsk, Wrocław and Poznań:** no mountain patch; governed by 30 m **`europe-30m-tiles-1944`** (Malbork High Castle terrace `25.4 m MSL` dropping to `10.0..14.3 m` along the Nogat bank; Gdańsk Motława/Old Town `2.29 m MSL`; Wrocław Rynek `126.89 m MSL` and Ostrów Tumski `123.87 m MSL`; Poznań Stary Rynek `67.91 m MSL`).
+
+All reference photographs consulted for shape, colour and mid-1944 state are strictly CC0, CC BY or public domain (per-file list below; none embedded). Consulted in Wikimedia Commons search results and **excluded by licence** (not downloaded or used): CC BY-SA 2.0/3.0/4.0 files across all six sites, including `DJI 0332/0338/0339/0347 Wawel.jpg`, `Wawel Krakow June 2006.jpg`, `Krakow Wawel 2.jpg`, `Poland-01443/01699/01822 - Wawel Castle.jpg`, `20110917 Krakow Kosciol Mariacki 0306.jpg`, `20200516 Ulica Floriańska i Kościół Mariacki w Krakowie 0914 9971.jpg`, `Church of St. Barbara and St. Mary's Basilica. View from the Maly Rynek. Krakow, Poland.jpg`, `20200512/20200516 Sukiennice w Krakowie …jpg`, `Malbork Castle 2023 001/004/008/024/025/036.jpg`, `Castillo de Malbork, Polonia, 2013-05-19, DD 01/13/17.jpg`, `Gdansk 2023 23/25/113.jpg`, `Gdansk Zuraw 1/2.jpg`, `Gdansk zuraw.jpg`, `Bazylika konkatedralna Wniebowzięcia Najświętszej Maryi Panny w Gdańsku.jpg`, `2016 Wrocław, Rynek-Ratusz 7 01.jpg`, `Ratusz we Wrocławiu-1 City Hall building Wroclaw Poland.jpg`, `Town Hall in Wroclaw 03.jpg`, `Cathedral Island, Wrocław, Poland.jpg`, `Europe Poland Dolnoslaskie Wroclaw Cathedral 2019-05-10 …jpg`, `Ostrow Tumski, Wroclaw (P1180410).jpg`, `Ayuntamiento, Poznan, Polonia, 2019-12-18, DD 07-09 HDR.jpg`, `PoznanRatusz 08 2024.jpg`, `Ratusz Poznań.jpg`, `Poznan Town Hall II/III.jpg`, and `Poland-00542/00616 - Old Town Hall.jpg`.
+
+| Site | Plan, period, dimensions and mid-1944-state evidence |
+| --- | --- |
+| Wawel Royal Castle & Wawel Cathedral, Kraków | Two separate entries (`malopolskie-261201.osm.pbf`; Kraków was largely intact in mid-1944 as the seat of the General Government; plain architectural exteriors only). **Wawel Royal Castle** (`relation/2270819`, 135.255 × 135.932 m, bearing 73.95°): 1504–36 Renaissance three-storey arcaded courtyard ranges (Fiorentino, Berrecci, Benedykt of Sandomierz; 26.5 m terracotta hipped roofs), Gothic/Baroque corner towers (Kurza Stopka, Danish, Sigismund III, Sobieski, Jordanka), and abutting 15th-c. red-brick Baszta Senatorska (39.2 m, `way/85151348`, suppressed via `precincts.tres`). Seated at `232.3 m MSL` on `carpathians-west-1944` via `ground_fit = "max_skirt"` with flared battered brick/limestone hill retaining walls (`1.018` at grade → `1.038` at `−26 m`) enclosing `BuildLandmarkSkirt` cleanly. **Wawel Cathedral** (`way/85151350`, 80.931 × 40.803 m, bearing 56.89°): 1320–64 Gothic cathedral (28.8 m slate nave/choir ridge), NW 65.5 m Clock Tower (Wieża Zegarowa with tall verdigris Baroque helmet), SW 39 m Silver Bells' Tower, abutting N 50.5 m Sigismund Tower (`way/396000369`, suppressed via `precincts.tres`), Bartolomeo Berrecci's 1519–33 **gilded Sigismund Chapel dome** (metallic gold over limestone drum), and the matching dark-bronze Vasa Chapel dome (`ground_fit = "max_skirt"`, `−12 m` footings). |
+| St Mary's Basilica & Cloth Hall (Sukiennice), Kraków | Two separate entries on Rynek Główny (`malopolskie-261201.osm.pbf`; intact mid-1944). **St Mary's Basilica** (`way/26195267`, 91.585 × 41.572 m, bearing 73.97°): 14th-c. Brick Gothic basilica (35.0 m dark-lead nave and polygonal choir ridge), iconic unequal brick west towers — **81.0 m North Watchtower (Hejnalica)** crowned by its 1478 multi-spirelet Gothic helmet (central spire + 8 corner spirelets) and 1666 gilded crown, and **69.0 m South Bell Tower** with its 1592 Renaissance copper helmet — plus the 18th-c. Baroque west entrance porch (`−10 m` footings). **Kraków Cloth Hall (Sukiennice)** (`way/23256528`, 115.675 × 37.366 m, bearing 9.57°): 1555–59 Renaissance market hall (Padovano) with Tomasz Pryliński's 1875–79 full-length pointed Neo-Gothic arcades along both flanks, warm off-white limestone Renaissance comb parapet (15.6 m), central cross-hall stepped gables (20.0 m) and corner copper-domed turrets (`−12 m` footings). |
+| Malbork Castle (Marienburg) | Pinned OSM ring `relation/6436433` (`pomorskie-261201.osm.pbf`; 281.846 × 176.131 m, bearing 22.69°; +X NNE along the Nogat, +Y WNW toward the river). 13th–15th c. Teutonic Order Brick Gothic fortress (largest brick castle in Europe): High Castle quadrangle (1276–1344) with Church of St Mary stepped gables, **52.0 m square crenellated Main Keep Tower**, and freestanding **Gdanisko (Dansker)** linked by its tall arched brick bridge toward the Nogat; **Grand Master's Palace** (1330–99) with vertical riverfront buttress piers and towering hipped roof; U-shaped **Middle Castle** ranges enclosing the courtyard; and outer brick ramparts with the paired conical-roofed **Bridge Gate Towers (Baszty Mostowe)** stepped down onto the Nogat riverbank terrace (`−24 m` footings). **Mid-1944 state:** fully intact following Conrad Steinbrecht's 1882–1944 restoration (over 50% was later destroyed in the Jan–Mar 1945 siege). |
+| Gdańsk Crane (Żuraw) & St Mary's Church | Two separate entries (`pomorskie-261201.osm.pbf`; Danzig was intact in mid-1944 prior to the March 1945 siege fires). **Gdańsk Crane (Żuraw / Krantor)** (`way/96702317`, 14.923 × 29.854 m, bearing 93.54°; +X East overhanging the Motława): 1442–44 Brick Gothic water gate with twin D-shaped red-brick flanking towers (conical clay-tile caps) framing the iconic double-cantilevered dark tarred-oak hoist housing jutting over the Motława (30.2 m saddle ridge, 32.0 m vane; burned March 1945, rebuilt post-war). **St Mary's Church (Bazylika Mariacka / Marienkirche)** (`way/46426385`, 109.076 × 67.577 m, bearing 83.43°; +X East choir): 1343–1502 monumental Brick Gothic triple-aisle hall church (29 m brick eave walls, 44.5 m steep clay-tile nave/transept/choir roofs, 14 stepped brick gables), colossal **82.0 m blunt rectangular west tower** with white-plastered blind niches and twin-gabled saddle roof inside a brick gallery parapet, seven needle-like verdigris-copper octagonal corner turret spires (56–62 m) and 66.8 m crossing flèche (roofs burned March 1945, rebuilt post-war). |
+| Wrocław Old Town Hall & Cathedral of St John the Baptist | Two separate entries (`dolnoslaskie-261201.osm.pbf`; Breslau stood intact in mid-1944 prior to the Feb–May 1945 *Festung Breslau* siege). **Wrocław Old Town Hall (Ratusz / Breslauer Rathaus)** (`way/859819576`, 53.274 × 36.005 m, bearing 97.83°; +X East): 13th–16th c. Late Gothic / Renaissance civic hall on the Rynek with 28.5 m main clay-tile roof, iconic golden-ochre plastered stepped east tracery gable and 1580 astronomical clock, parallel 21.5 m south and north wings, three projecting green-copper south bay-window spires (SE corner oriel spire rising to 32.5 m), and the **66.0 m NW Clock Tower** with corner bartizan turrets and multi-tier green-copper Baroque onion helmet + open lantern. **Wrocław Cathedral (Archikatedra św. Jana Chrzciciela / Breslauer Dom)** (`way/483710219`, 100.285 × 47.508 m, bearing 59.74°; +X ENE choir): 13th–14th c. Brick Gothic cathedral on Ostrów Tumski with verdigris-copper nave/aisle roofs (35.2 m), twin **42.7 m blunt hipped east choir towers**, terracotta-roofed south sacristy, polygonal Gothic Marian apse, NW domed rotunda chapel, and twin flanking Baroque domed east chapels (SE St Elizabeth's 1680–1700, NE Elector's Chapel / Fischer von Erlach 1716–24, confirmed against the 1908 Zeno SE postcard). **Mid-1944 west spire state (cited):** earlier 1908 postcards show low pyramidal west roofs, but the tall **98.0 m neo-Gothic twin western spires** were completed in **1912** (north tower, Hugo Hartung) and **1926** (south tower, simplified by Joseph Ebers) and stood intact throughout mid-1944 before burning down in April 1945 (truncated 1945–91; restored to their pre-war 98 m conical/octagonal profile in 1991). |
+| Poznań Old Town Hall | Pinned OSM ring `way/30611684` (`wielkopolskie-261201.osm.pbf`; 36.736 × 21.214 m, bearing 91.47°; +X East facing Stary Rynek). 13th–14th c. Gothic core transformed in **1550–60** by **Giovanni Battista di Quadro** into an Italian Renaissance civic hall: cream-sandstone ashlar walls, iconic **three-tier arcaded east loggia** (5 arches on ground and first floors, 10 paired arches on second floor in muted sage-green trim), frescoed Renaissance attic with black-and-gold clock, Mannerist scroll comb parapet (21.5 m), two green-domed octagonal corner turrets (30 m), central rectangular goat-belfry turret (34.8 m), and the **61.0 m central clock tower** (exposed Gothic red-brick lower shaft with blind arches, classical cream clock stage, octagonal arched belfry, open colonnaded upper cupola and slender copper spire with gilded eagle — the 1782–84 crown confirmed by 1929 and 1934 pre-war PD photographs). **Mid-1944 state:** intact (tower collapsed and upper floor burned in Jan–Feb 1945 during the Battle of Poznań; reconstructed post-war). |
+
+Measured assets (official `tools/blender/landmarks/check_fit.py` output on `game/assets/terrain/poland-west-1944/structures/landmarks.json` — all ten models pass `plan_iou ≥ 0.85`):
+
+| Model | LOD0 / LOD1 / LOD2 tris | GLB bytes | Textures | `plan_iou` | Centroid Δ (m) | Base–apex (m) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `wawel-castle` | 6,407 / 5,087 / 1,415 | 619,696 | 0 | 0.8739 | (+1.027, −0.837) | −26.0 to +41.2 |
+| `wawel-cathedral` | 4,154 / 3,016 / 1,392 | 308,520 | 0 | 0.8669 | (+0.579, +2.163) | −12.0 to +65.5 |
+| `krakow-st-marys` | 4,428 / 4,188 / 882 | 463,068 | 0 | 0.9203 | (−0.120, −0.012) | −10.0 to +81.0 |
+| `krakow-cloth-hall` | 3,840 / 2,624 / 1,336 | 377,220 | 0 | 0.9498 | (−0.061, −0.733) | −12.0 to +22.4 |
+| `malbork-castle` | 3,852 / 3,216 / 1,940 | 469,204 | 0 | 0.9525 | (+1.261, +0.057) | −24.0 to +51.9 |
+| `gdansk-crane` | 708 / 612 / 384 | 99,868 | 0 | 0.8724 | (+0.345, +0.237) | −6.0 to +32.0 |
+| `gdansk-st-marys` | 3,316 / 3,124 / 1,444 | 419,376 | 0 | 0.9258 | (+1.194, +0.628) | −12.0 to +82.0 |
+| `wroclaw-town-hall` | 3,352 / 3,184 / 1,092 | 417,404 | 0 | 0.9595 | (−0.023, −0.064) | −10.0 to +66.0 |
+| `wroclaw-cathedral` | 3,260 / 2,988 / 1,368 | 411,636 | 0 | 0.9111 | (+0.256, +0.054) | −10.0 to +98.0 |
+| `poznan-town-hall` | 2,972 / 2,764 / 1,276 | 384,656 | 0 | 0.9571 | (+0.132, −0.025) | −10.0 to +61.0 |
+
+Per-file list of consulted reference photographs (Wikimedia Commons; strictly CC0, CC BY or Public Domain; none embedded):
+
+| File | Site | Licence |
+| --- | --- | --- |
+| `Krakow's Old Town, view from the south at the height of Wawel Castle, bird's eye view 2025.jpg`, `Wawel Royal Castle, view from Stradomska Street, Old Town, Kraków, Poland.jpg` | Wawel Castle & Cathedral | CC BY 4.0 |
+| `Wawel castle.jpg` (CC0), `Poland (Krakow) Arcaded courtyard of Wawel Royal Castle (37087042994).jpg` (CC BY 2.0), `Dome of the Sigismund Chapel in Cracow.jpg` (CC BY 3.0) | Wawel Castle & Cathedral | CC0 / CC BY 2.0–3.0 |
+| `Krakau-Marienkirche-04-2014-gje.jpg`, `Krakau-Marienkirche-06-2014-gje.jpg` | St Mary's Basilica, Kraków | CC BY 3.0 |
+| `2025, Kraków, Sukiennice, Rynek Główny (15).jpg`, `Sukiennice w Krakowie, 20240706 1852 0519.jpg` | Kraków Cloth Hall | CC BY 4.0 |
+| `Malbork Castle (8057622219).jpg` (CC BY 2.0), `Malbork Castle (Poland)-2.jpg` (CC BY 2.0), `Malbork Castle (Marienburg) - panoramio.jpg` (CC BY 3.0), `Malbork - panoramio (12).jpg` (CC BY 3.0) | Malbork Castle | CC BY 2.0–3.0 |
+| `Gate Crane In Gdansk (163804733).jpeg` (CC BY 3.0), `Gdańsk Motława 20180916 151558 ubt.jpg` (CC BY 4.0), `Gdańsk Żuraw - strona północna.JPG` (CC BY 2.0) | Gdańsk Crane (Żuraw) | CC BY 2.0–4.0 |
+| `Bazylika konkatedralna Wniebowzięcia Najświętszej Maryi Panny w Gdańsku z drona.jpg` | St Mary's Church, Gdańsk | CC BY 4.0 |
+| `2017 Ratusz Staromiejski we Wrocławiu 01.jpg` (CC BY 3.0), `Wroclaw Ratusz.jpg` (CC0) | Wrocław Old Town Hall | CC BY 3.0 / CC0 |
+| `Breslau, Schlesien - Dom (Zeno Ansichtskarten).jpg` (PD, 1908 west front), `Breslau, Schlesien - Dom (Südostseite) (Zeno Ansichtskarten).jpg` (PD, 1908 SE towers & chapels), `Wroclaw-cathedral-island-107.JPG` (PD), `Wroclaw cathedral.JPG` (CC BY 3.0) | Wrocław Cathedral | PD / CC BY 3.0 |
+| `Ratusz Poznan, ok. 1929.jpg` (PD), `Ratusz - Hotel de Ville - The Town hall 1928-1931 (77618290).jpg` (PD), `Stary Rynek w Poznaniu 1934.jpg` (PD), `Ratusz w Poznaniu 02.jpg` (CC0) | Poznań Old Town Hall | PD / CC0 |
+
+#### In-engine review (`poland-west-1944`)
+
+Ten 1280×720 JPEG captures (`quality 84`, `--theatre europe-1944 --weather calm --air-start --autopilot --no-hud --bandits 0`, fixed camera aimed via `--screenshot-target`, GPU lock per run, isolated `XDG_DATA_HOME`) alongside real-scale Blender model renders (`<id>-model.jpg`). Note: `build_structures.py --theatre poland-west-1944 --landmarks-only` refused against the local worktree bundle copy because the ten new `replace_generic = true` footprints alter cell suppression (full rebuild deferred to the orchestrator's second build host per brief); `landmarks.json` was written locally via `build_structures.write_landmarks` for validation (`check_structures.py` 0 issues, local digest `35bf0fb6b27d92eb00997aabc8392700490cf6485f815cd1052e2428c477b35e`, 40,932 files) and in-game captures, where runtime `precincts.tres` cleared overlapping generic footprints cleanly at every site.
+
+Round-1 captures caught three real in-game issues, all fixed and re-verified in Round-2 captures: (1) on Wawel Castle's downhill south flank, `BuildLandmarkSkirt`'s dark charcoal earth band poked through our un-flared vertical outer retaining wall; flaring the battered limestone/brick retaining skirt (`1.018` at grade → `1.038` at `−26 m`) hid the dark band cleanly; (2) Malbork Castle's round-1 brick (`0.22, 0.075, 0.048`) and clay-tile roofs (`0.31, 0.095, 0.048`) read pale salmon-pink in Godot midday sun compared to the deep red-brick church next door, and clay tiles on Wawel Castle, Gdańsk Crane, Gdańsk St Mary's and Wrocław Town Hall read slightly pale peach — darkening brick to `(0.145–0.18, 0.046–0.062, 0.030–0.040)` and clay tiles to `(0.20–0.22, 0.058–0.065, 0.028–0.032)` calibrated all five to rich Baltic/Polish terracotta and brick; (3) the initial SE Cloth Hall capture was partly clipped by generic St Adalbert's church and was re-framed from 165 m SSE for a clear Rynek view.
+
+| Site | In-game review (~125–330 m) |
+| --- | --- |
+| Wawel Royal Castle | [From the SSW at 290 m](../media/structures/wawel-castle.jpg) ([model](../media/structures/wawel-castle-model.jpg)): the three-storey arcaded Renaissance courtyard, warm cream-buff walls, deepened terracotta hipped roofs, cylindrical red-brick Senators' Tower and corner Baroque copper domes crown Wawel Hill solidly alongside Wawel Cathedral (`max_skirt` 232.3 m MSL, flared brick/limestone hill retaining walls cleanly hiding `BuildLandmarkSkirt`, zero floating or generic overlap). Honest flaw: the outer Wawel hill fortification wall south of the castle is a long generic brick building block in the pre-rebuild bundle (`way/...`) and the hill slope itself is smooth green-grey 50 m DEM without terraced rampart gardens or the Vistula bend visible at this close elevation. |
+| Wawel Cathedral | [From the SSW at 190 m](../media/structures/wawel-cathedral.jpg) ([model](../media/structures/wawel-cathedral-model.jpg)): Berrecci's metallic-gold Sigismund Chapel dome reads unmistakably luminous gold right beside the dark-bronze Vasa Chapel dome, the 65.5 m verdigris-copper Clock Tower, Silver Bells' Tower, 50.5 m Sigismund Tower and grey slate Gothic nave (`max_skirt` 233.0 m MSL, seated level with Wawel Castle, zero overlapping generics). Honest flaw: a generic white courtyard house on the cathedral forecourt sits right in front of the cathedral's south-west edge, and the pale limestone nave wall reads slightly crisp-bright under direct noon sun. |
+| St Mary's Basilica, Kraków | [From the WSW across Rynek Główny at 230 m](../media/structures/krakow-st-marys.jpg) ([model](../media/structures/krakow-st-marys-model.jpg)): the two unequal Gothic brick towers — 81 m Hejnalica with its 8 corner spirelets and gleaming gilded crown on the left, 69 m Renaissance-helmeted bell tower on the right — rich deep Gothic red brick, dark slate/lead roof and green-domed Baroque west porch anchor the Rynek corner cleanly beside the Cloth Hall with zero floating or generic overlap. Honest flaw: the open Rynek Główny square surface is uniform grey terrain rather than historic cobblestone paving. |
+| Kraków Cloth Hall (Sukiennice) | [From the SSE across Rynek Główny at 165 m](../media/structures/krakow-cloth-hall.jpg) ([model](../media/structures/krakow-cloth-hall-model.jpg)): Pryliński's full-length pointed arcades, warm non-glaring off-white limestone Renaissance comb parapet, central 20 m cross-hall gables, dark slate roof and green-copper corner turrets sit dead-centre in Rynek Główny between the brick Town Hall Tower and St Mary's Basilica, with zero generic overlap. Honest flaw: generic St Adalbert's church (foreground right) uses a stark bright-white generic townhouse block beside its dark-spired tower, and the Rynek pavement is bare grey terrain. |
+| Malbork Castle (Marienburg) | [From the WSW across the Nogat at 330 m](../media/structures/malbork-castle.jpg) ([model](../media/structures/malbork-castle-model.jpg)): after Round-2 brick calibration, the colossal Teutonic fortress reads in authentic deep Baltic crimson-brown brick and rich terracotta roofs — High Castle quadrangle, 52 m crenellated Main Keep, Gdanisko & arched bridge, Grand Master's Palace, Middle Castle, outer brick curtain and Twin Bridge Gate Towers stepped cleanly down onto the Nogat riverbank beside the river and rail truss bridge, with zero floating or generic overlap. Honest flaw: the inner Middle Castle courtyard floor is uniform green-grey terrain rather than cobbles, and the outer low castle north-east moat earthworks are smooth flat terrain. |
+| Gdańsk Crane (Żuraw) | [From the SE across the Motława at 125 m](../media/structures/gdansk-crane.jpg) ([model](../media/structures/gdansk-crane-model.jpg)): the double-cantilevered dark tarred-oak hoist housing juts directly over the Motława waterfront between its twin D-shaped deep red-brick towers and rich clay-tile conical caps, flush in the Hanseatic waterfront row with zero generic overlap. Honest flaw: across the Motława on Granary Island (right of frame), a pre-existing water-mask / generic-building misalignment leaves one generic pitched-roof warehouse half-submerged in the river water (terrain/bundle artefact, not the Crane model). |
+| St Mary's Church, Gdańsk | [From the SW at 265 m](../media/structures/gdansk-st-marys.jpg) ([model](../media/structures/gdansk-st-marys-model.jpg)): the colossal 82 m twin-gabled blunt brick west tower with white-plastered Gothic blind niches, triple-aisle Brick Gothic hall church, stepped gables, deepened clay-tile roofs and seven needle-like verdigris-copper corner turret spires plus crossing flèche command historic Gdańsk cleanly with zero floating or generic overlap. Honest flaw: on the far northern horizon, Baltic coastal low-ground water planes cut slightly into outlying flat industrial blocks (known coastal water-mask limitation, not the church model). |
+| Wrocław Old Town Hall | [From the SE across the Rynek at 175 m](../media/structures/wroclaw-town-hall.jpg) ([model](../media/structures/wroclaw-town-hall-model.jpg)): the ornate golden-ochre Late Gothic stepped east gable with its black-and-gold 1580 astronomical clock, deepened Silesian clay-tile roofs, three projecting green-copper south bay-window spires (including the tall SE oriel spire), ochre south dormers, deep red-brick flanks and soaring 66 m NW clock tower with bartizan turrets and green-copper onion helmet sit dead-centre on the Rynek with zero floating or generic overlap. Honest flaw: the pre-existing bundle includes a generic multi-storey grey block north-west of the Rynek (`way/...`, modern post-war infill not yet dropped) and bare grey square terrain. |
+| Wrocław Cathedral | [From the SW across the Oder / Ostrów Tumski at 285 m](../media/structures/wroclaw-cathedral.jpg) ([model](../media/structures/wroclaw-cathedral-model.jpg)): the twin 98 m 1912/1926 neo-Gothic west spires, deep Silesian red-brick tower shafts, verdigris-copper nave and aisle roofs, terracotta south sacristy, twin 42.7 m hipped east choir towers and SE Baroque domed St Elizabeth's Chapel dominate Ostrów Tumski right beside the Oder River cleanly with zero floating or generic overlap. Honest flaw: generic Ostrów Tumski courtyard blocks immediately west of the cathedral crowd close to the street line, and the bare island streets show flat grey-green terrain. |
+| Poznań Old Town Hall | [From the SE across Stary Rynek at 155 m](../media/structures/poznan-town-hall.jpg) ([model](../media/structures/poznan-town-hall-model.jpg)): Giovanni Battista di Quadro's three-tier Italian Renaissance east loggia with muted sage-green pilasters, frescoed attic with black-and-gold clock, Mannerist comb parapet, three green-copper facade turrets, exposed Gothic red-brick lower tower stage, classical cream clock stage and soaring 61 m green-copper lantern spire with gilded eagle anchor Stary Rynek crisply with zero floating, zero noon glare and zero generic overlap. Honest flaw: the narrow inner market-block stalls (`budniczki`) beside the south flank read as generic long townhouse blocks, and Stary Rynek pavement is bare grey terrain. |

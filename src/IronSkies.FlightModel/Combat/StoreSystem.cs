@@ -30,7 +30,7 @@ public sealed class StoreSystem
     private const int MaxEvents = 16;
 
     /// <summary>Blast damage at the centre per kg of explosive (game parameter).</summary>
-    private const double DamagePerKgExplosive = 12.0;
+    public const double DamagePerKgExplosive = 12.0;
 
     private sealed class Station
     {
@@ -210,8 +210,18 @@ public sealed class StoreSystem
     public Vec3 FallingVelocityAt(int index) => FallingAt(index)?.Velocity ?? Vec3.Zero;
     public double FallingAgeAt(int index) => FallingAt(index)?.Age ?? 0.0;
 
-    public StoreSystem(LoadoutDefinition? loadout, IReadOnlyDictionary<string, StoreDefinition>? catalogue)
+    /// <summary>
+    /// Optional hook for direct bomb/rocket hits on structures and blast resolution
+    /// (spec 0022 D2.2). When null (default), behaviour is bit-identical to pre-0022.
+    /// </summary>
+    public IStructureImpactHandler? StructureImpactHandler { get; set; }
+
+    public StoreSystem(
+        LoadoutDefinition? loadout,
+        IReadOnlyDictionary<string, StoreDefinition>? catalogue,
+        IStructureImpactHandler? structureImpactHandler = null)
     {
+        StructureImpactHandler = structureImpactHandler;
         _mode = loadout?.ReleaseMode ?? ReleaseMode.Single;
         for (int i = 0; i < MaxFallingStores; i++)
         {
@@ -337,12 +347,13 @@ public sealed class StoreSystem
             }
 
             store.Age += dt;
-            if (frame is not null && store.Armed)
+            IStructureImpactHandler? structureImpact = StructureImpactHandler;
+            if ((frame is not null || structureImpact is not null) && store.Armed)
             {
                 store.FuzeDelay -= dt;
                 if (store.FuzeDelay <= 0.0)
                 {
-                    Detonate(store);
+                    Detonate(store, store.Position);
                     store.Active = false;
                 }
                 continue;
@@ -392,18 +403,68 @@ public sealed class StoreSystem
                 store.Velocity *= factor;
             }
 
+            Vec3 prevPos = store.Position;
             store.Position += store.Velocity * dt;
 
             Vec3 contact;
             bool onGround;
+            double groundHeight = 0.0;
             if (frame is null)
             {
-                double height = ground.HeightAt(store.Position.X, store.Position.Y);
-                contact = new Vec3(store.Position.X, store.Position.Y, height);
-                onGround = store.Position.Z <= height;
+                groundHeight = ground.HeightAt(store.Position.X, store.Position.Y);
+                contact = new Vec3(store.Position.X, store.Position.Y, groundHeight);
+                onGround = store.Position.Z <= groundHeight;
             }
             else
                 onGround = frame.TryGroundContact(store.Position, out contact);
+
+            if (structureImpact is not null
+                && structureImpact.TrySegmentHit(prevPos, store.Position, out double hitT, out Vec3 structContact))
+            {
+                bool structureBeforeGround;
+                if (!onGround)
+                {
+                    structureBeforeGround = true;
+                }
+                else if (frame is null)
+                {
+                    double dz = prevPos.Z - store.Position.Z;
+                    double groundT = dz > 1e-12
+                        ? DeterministicMath.Clamp((prevPos.Z - groundHeight) / dz, 0.0, 1.0)
+                        : 0.0;
+                    structureBeforeGround = hitT <= groundT;
+                }
+                else
+                {
+                    structureBeforeGround = true;
+                }
+
+                if (structureBeforeGround)
+                {
+                    if (store.Inert)
+                    {
+                        store.Active = false;
+                        continue;
+                    }
+
+                    if (store.Store.FuzeDelaySeconds > 0.0 && !store.Armed)
+                    {
+                        store.Position = structContact;
+                        store.Velocity = Vec3.Zero;
+                        store.Armed = true;
+                        store.FuzeDelay = store.Store.FuzeDelaySeconds;
+                    }
+                    else
+                    {
+                        store.Position = structContact;
+                        Detonate(store, structContact);
+                        store.Active = false;
+                    }
+
+                    continue;
+                }
+            }
+
             if (onGround)
             {
                 if (store.Inert)
@@ -422,7 +483,7 @@ public sealed class StoreSystem
                 }
                 else
                 {
-                    Detonate(store);
+                    Detonate(store, contact);
                     store.Active = false;
                 }
 
@@ -434,7 +495,7 @@ public sealed class StoreSystem
                 store.FuzeDelay -= dt;
                 if (store.FuzeDelay <= 0.0)
                 {
-                    Detonate(store);
+                    Detonate(store, store.Position);
                     store.Active = false;
                 }
             }
@@ -519,7 +580,7 @@ public sealed class StoreSystem
         return null;
     }
 
-    private void Detonate(FallingStore store)
+    private void Detonate(FallingStore store, Vec3 structureBlastPosition)
     {
         double radius = store.Store.DamageRadiusM;
         double maxDamage = store.Store.ExplosiveMassKg * DamagePerKgExplosive;
@@ -554,5 +615,8 @@ public sealed class StoreSystem
             _events[_eventCount++] = new DetonationEvent(
                 store.Position, radius, store.Store.ExplosiveMassKg);
         }
+
+        StructureImpactHandler?.OnDetonation(
+            structureBlastPosition, radius, store.Store.ExplosiveMassKg);
     }
 }

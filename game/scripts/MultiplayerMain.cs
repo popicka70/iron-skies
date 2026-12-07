@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 using Godot;
 using IronSkies.FlightModel.Aircraft;
@@ -417,6 +418,7 @@ public sealed partial class MultiplayerMain : Node3D
         UpdateRenderOrigin();
         _playerVisual.GlobalTransform = LocalTransform();
         _playerVisual.UpdateFrom(_localSim, delta, controls);
+        _playerVisual.UpdateGroundContact(_ground, _renderOrigin, _localSim.State.Position, _localSim.GearPosition);
         _storeVisual?.Update(
             _localSim, _playerVisual.GlobalTransform, _renderOrigin, delta,
             _storeHud.StationRemaining);
@@ -960,6 +962,10 @@ public sealed partial class MultiplayerMain : Node3D
             visual.GlobalTransform = _renderOrigin.Globe?.EcefTransform(orientation, position)
                 ?? SimBridge.ToGodot(orientation, position, _renderOrigin);
             visual.UpdateExternal(rpm, flap, gear, delta);
+            if (_renderOrigin.Globe is null)
+            {
+                visual.UpdateGroundContact(_ground, _renderOrigin, position, gear);
+            }
 
             double healthFraction = remote.MaxHealth > 0.0
                 ? remote.Current.Health / remote.MaxHealth
@@ -975,29 +981,31 @@ public sealed partial class MultiplayerMain : Node3D
 
     private void BuildWorld()
     {
-        var sky = new ProceduralSkyMaterial
+        float sunElevation = SkyAtmosphereModel.DefaultMiddayElevationDeg;
+        if (ReadOption("--sun-elevation") is { } elevation
+            && float.TryParse(elevation, CultureInfo.InvariantCulture, out float degrees)
+            && degrees is > 0.0f and <= 90.0f)
         {
-            SkyTopColor = new Color(0.15f, 0.32f, 0.62f),
-            SkyHorizonColor = new Color(0.68f, 0.76f, 0.84f),
-            // Terrain bounce, consistent with the gallery apron (see Main.cs).
-            GroundBottomColor = new Color(0.34f, 0.34f, 0.33f),
-            GroundHorizonColor = new Color(0.50f, 0.53f, 0.56f),
-            SunAngleMax = 30.0f,
-            SunCurve = 0.12f,
-        };
+            sunElevation = degrees;
+        }
+
+        SkyAtmosphereState atmosphere = SkyAtmosphereModel.Evaluate(sunElevation);
+        Color skyTop = SkyAtmosphereApplier.ToColor(atmosphere.SkyTopColor);
+        Color skyHorizon = SkyAtmosphereApplier.ToColor(atmosphere.SkyHorizonColor);
+        Material skyMaterial = SkyAtmosphereApplier.CreateSkyMaterial(atmosphere, _globe);
 
         var environment = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Sky,
-            Sky = new Sky { SkyMaterial = sky },
+            Sky = new Sky { SkyMaterial = skyMaterial },
             AmbientLightSource = Godot.Environment.AmbientSource.Sky,
-            AmbientLightSkyContribution = 0.8f,
+            AmbientLightSkyContribution = atmosphere.AmbientSkyContribution,
             TonemapMode = Godot.Environment.ToneMapper.Aces,
             SsaoEnabled = true,
             GlowEnabled = true,
             GlowIntensity = 0.35f,
             FogEnabled = true,
-            FogLightColor = new Color(0.65f, 0.72f, 0.80f),
+            FogLightColor = SkyAtmosphereApplier.ToColor(atmosphere.FogLightColor),
             // Depth fog + aerial perspective (spec 0015), matching Main.BuildEnvironment:
             // clear near the aircraft, opaque at the altitude/weather outer range.
             // ViewRangeController moves the band once the weather message arrives.
@@ -1015,13 +1023,15 @@ public sealed partial class MultiplayerMain : Node3D
 
         var sun = new DirectionalLight3D
         {
-            RotationDegrees = new Vector3(-42.0f, -35.0f, 0.0f),
-            LightEnergy = 1.4f,
+            RotationDegrees = new Vector3(-sunElevation, -35.0f, 0.0f),
+            LightColor = SkyAtmosphereApplier.ToColor(atmosphere.DirectionalLightColor),
+            LightEnergy = atmosphere.DirectionalLightEnergy,
             ShadowEnabled = true,
             DirectionalShadowMaxDistance = 8000.0f,
         };
         _sun = sun;
         AddChild(sun);
+        SkyAtmosphereApplier.PublishCurrent(atmosphere, sun.Transform.Basis.Z.Normalized());
 
         _worldRoot = new Node3D { Name = "WorldRoot" };
         AddChild(_worldRoot);
@@ -1037,21 +1047,34 @@ public sealed partial class MultiplayerMain : Node3D
         {
             _terrain.SetSkyAndSun(
                 _sun.GlobalTransform.Basis.Z.Normalized(),
-                new Color(1.0f, 0.94f, 0.82f), 1.4f,
-                new Color(0.15f, 0.32f, 0.62f), new Color(0.68f, 0.76f, 0.84f));
+                SkyAtmosphereApplier.ToColor(atmosphere.SunDiscColor),
+                atmosphere.DirectionalLightEnergy,
+                skyTop, skyHorizon,
+                SkyAtmosphereApplier.ToColor(atmosphere.SkySolarHorizonColor),
+                SkyAtmosphereApplier.ToColor(atmosphere.SkyAntiSolarHorizonColor),
+                SkyAtmosphereApplier.ToColor(atmosphere.FogLightColor),
+                atmosphere.LowSunFactor,
+                environment.FogSkyAffect);
         }
         _worldRoot.AddChild(_terrain);
         _osm = new OsmDetail { Globe = _renderOrigin.Globe };
         LoadingScreen.Step("Laying roads and railways");
         _osm.Build(_map, _terrainOsmPath);
         _worldRoot.AddChild(_osm);
+        AirfieldSurfaceProfile airfieldProfile = Airfield.LoadProfileLibrary().Resolve(
+            _map.Meta.Id,
+            ReadOption("--airfield-profile"),
+            ReadOption("--airfield-surface"));
         var airfield = new Airfield();
-        airfield.Build(_geographicCollision ?? _map);
+        airfield.Build(_geographicCollision ?? _map, airfieldProfile, _terrain.GetAirfieldOrtho(), () => _weatherPreset);
         _worldRoot.AddChild(airfield);
         if (_renderOrigin.Globe is { } globe)
             airfield.ProjectRunway(globe);
         var clouds = new Cloudscape();
-        clouds.Build();
+        clouds.Build(
+            tint: SkyAtmosphereApplier.ToColor(atmosphere.CloudTint, 0.90f),
+            atmosphere: atmosphere,
+            sunDirection: _sun?.GlobalTransform.Basis.Z.Normalized());
         _worldRoot.AddChild(clouds);
 
         var rivers = new RiverNetwork { Globe = _renderOrigin.Globe };

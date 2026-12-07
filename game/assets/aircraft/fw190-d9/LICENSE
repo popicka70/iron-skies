@@ -1,0 +1,17 @@
+Iron Skies Fw 190 D-9 model, cockpit and textures
+==================================================
+
+The glTF models, textures and Blender source under game/assets/aircraft/fw190-d9/
+and art/aircraft/fw190-d9/ are an adaptation: their outlines are traced from
+
+  B. Huber, Fw 190 D-9 three-view, Wikimedia Commons File:FW190_D9_3Seiten_Wiki.JPG
+  (kept as docs/art/reference/fw190-d9/FW190_D9_3Seiten_Huber.jpg), licensed CC BY-SA 3.0.
+
+Licence: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Attribution: "Iron Skies (Pavel Opička and contributors), CC BY-SA 4.0; outlines
+after B. Huber, CC BY-SA 3.0."
+
+A recorded licence exception (spec 0011 W2): this folder is not covered by
+LICENSE-ASSETS.md (ADR-0015) because share-alike inputs require share-alike output.

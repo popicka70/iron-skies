@@ -1,0 +1,114 @@
+using IronSkies.Game.World;
+
+namespace IronSkies.FlightModel.Tests;
+
+public sealed class SkyAtmosphereModelTests
+{
+    [Theory]
+    [InlineData(24.0f)]
+    [InlineData(26.0f)]
+    [InlineData(42.0f)]
+    [InlineData(65.0f)]
+    [InlineData(90.0f)]
+    public void MiddayElevationsPreserveBaselineBitIdentically(float elevationDeg)
+    {
+        SkyAtmosphereState state = SkyAtmosphereModel.Evaluate(elevationDeg);
+        Assert.Equal(0.0f, state.LowSunFactor);
+        Assert.Equal(SkyAtmosphereModel.MiddayLightColor, state.DirectionalLightColor);
+        Assert.Equal(SkyAtmosphereModel.MiddayLightEnergy, state.DirectionalLightEnergy);
+        Assert.Equal(SkyAtmosphereModel.MiddaySunDisc, state.SunDiscColor);
+        Assert.Equal(SkyAtmosphereModel.MiddaySkyTop, state.SkyTopColor);
+        Assert.Equal(SkyAtmosphereModel.MiddaySkyHorizon, state.SkyHorizonColor);
+        Assert.Equal(SkyAtmosphereModel.MiddaySkyHorizon, state.SkySolarHorizonColor);
+        Assert.Equal(SkyAtmosphereModel.MiddaySkyHorizon, state.SkyAntiSolarHorizonColor);
+        Assert.Equal(SkyAtmosphereModel.MiddayGroundBottom, state.GroundBottomColor);
+        Assert.Equal(SkyAtmosphereModel.MiddayGroundHorizon, state.GroundHorizonColor);
+        Assert.Equal(SkyAtmosphereModel.MiddayFogColor, state.FogLightColor);
+        Assert.Equal(SkyAtmosphereModel.MiddayCloudTint, state.CloudTint);
+    }
+
+    [Fact]
+    public void OpticalAirMassIncreasesMonotonicallyTowardHorizon()
+    {
+        float[] elevations = { 90f, 60f, 42f, 24f, 15f, 10f, 7.5f, 4.5f, 2.0f, 0.5f };
+        float prev = 0.0f;
+        foreach (float deg in elevations)
+        {
+            float m = SkyAtmosphereModel.OpticalAirMass(deg);
+            Assert.True(m > prev, $"Air mass at {deg} deg ({m}) must exceed {prev}");
+            prev = m;
+        }
+
+        Assert.InRange(SkyAtmosphereModel.OpticalAirMass(90f), 0.99f, 1.01f);
+        Assert.InRange(SkyAtmosphereModel.OpticalAirMass(42f), 1.45f, 1.55f);
+        Assert.InRange(SkyAtmosphereModel.OpticalAirMass(4.5f), 10.5f, 12.5f);
+    }
+
+    [Fact]
+    public void LowSunWarmsHorizonSunAndLightMonotonicallyBelowTenDegrees()
+    {
+        SkyAtmosphereState midday = SkyAtmosphereModel.Evaluate(42.0f);
+        SkyAtmosphereState golden = SkyAtmosphereModel.Evaluate(7.5f);
+        SkyAtmosphereState dawn = SkyAtmosphereModel.Evaluate(4.5f);
+        SkyAtmosphereState horizon = SkyAtmosphereModel.Evaluate(1.0f);
+
+        // Low-sun blend ramps monotonically.
+        Assert.True(midday.LowSunFactor == 0.0f);
+        Assert.True(golden.LowSunFactor > 0.50f && golden.LowSunFactor < dawn.LowSunFactor);
+        Assert.True(dawn.LowSunFactor > 0.70f && dawn.LowSunFactor < horizon.LowSunFactor);
+
+        // Horizon and directional light shift warm (R > G > B) at golden hour and dawn.
+        foreach (SkyAtmosphereState low in new[] { golden, dawn, horizon })
+        {
+            Assert.True(low.DirectionalLightColor.R > low.DirectionalLightColor.G);
+            Assert.True(low.DirectionalLightColor.G > low.DirectionalLightColor.B);
+            Assert.True(low.SkyHorizonColor.R > low.SkyHorizonColor.G);
+            Assert.True(low.SkyHorizonColor.G > low.SkyHorizonColor.B);
+            Assert.True(low.SkySolarHorizonColor.R >= low.SkyHorizonColor.R);
+            Assert.True(low.SkySolarHorizonColor.B < low.SkyAntiSolarHorizonColor.B);
+        }
+
+        // Directional energy attenuates smoothly with longer atmospheric path.
+        Assert.True(midday.DirectionalLightEnergy > golden.DirectionalLightEnergy);
+        Assert.True(golden.DirectionalLightEnergy > dawn.DirectionalLightEnergy);
+        Assert.True(dawn.DirectionalLightEnergy > horizon.DirectionalLightEnergy);
+        Assert.True(horizon.DirectionalLightEnergy > 0.5f);
+
+        // Zenith deepens relative to midday.
+        Assert.True(dawn.SkyTopColor.B < midday.SkyTopColor.B);
+    }
+
+    [Fact]
+    public void OutOfRangeElevationsClampCleanlyWithoutNaN()
+    {
+        SkyAtmosphereState veryLow = SkyAtmosphereModel.Evaluate(-5.0f);
+        SkyAtmosphereState veryHigh = SkyAtmosphereModel.Evaluate(120.0f);
+        Assert.True(float.IsFinite(veryLow.DirectionalLightEnergy) && veryLow.DirectionalLightEnergy > 0.0f);
+        Assert.Equal(0.0f, veryHigh.LowSunFactor);
+    }
+
+    [Fact]
+    public void SeaHorizonHazeRampsSmoothlyToOneBeforeTangentOrOuterEdge()
+    {
+        // At 550 m altitude, geometric tangent horizon is ~83.7 km (< 100 km outer cap).
+        double tangent550 = SkyAtmosphereModel.HorizonTangentDistanceMeters(550.0);
+        Assert.InRange(tangent550, 83_000.0, 84_500.0);
+
+        Assert.Equal(0.0f, SkyAtmosphereModel.SeaHorizonHazeFactor(10_000.0, 550.0, 100_000.0));
+        float mid = SkyAtmosphereModel.SeaHorizonHazeFactor(65_000.0, 550.0, 100_000.0);
+        Assert.InRange(mid, 0.35f, 0.75f);
+        Assert.Equal(1.0f, SkyAtmosphereModel.SeaHorizonHazeFactor(tangent550, 550.0, 100_000.0));
+
+        // When weather outer range (30 km) is shorter than tangent (~83.7 km), haze finishes by outer.
+        Assert.Equal(1.0f, SkyAtmosphereModel.SeaHorizonHazeFactor(29_500.0, 550.0, 30_000.0));
+
+        // Monotonic with distance.
+        float prev = 0.0f;
+        for (double d = 0.0; d <= 90_000.0; d += 2_500.0)
+        {
+            float h = SkyAtmosphereModel.SeaHorizonHazeFactor(d, 550.0, 100_000.0);
+            Assert.True(h >= prev - 1e-6f && h <= 1.0f);
+            prev = h;
+        }
+    }
+}

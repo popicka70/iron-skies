@@ -41,3 +41,11 @@ docs/media/** -filter -diff -merge
 # Generated theatre bundles are small sample data; keep them in normal Git so a clone
 # runs the demo without Git LFS. Larger theatres ship as release artifacts.
 game/assets/terrain/** -filter -diff -merge
+
+# Third-party reference models (art/reference-models/): all binaries through LFS
+art/reference-models/**/*.png  filter=lfs diff=lfs merge=lfs -text
+art/reference-models/**/*.jpg  filter=lfs diff=lfs merge=lfs -text
+art/reference-models/**/*.jpeg filter=lfs diff=lfs merge=lfs -text
+art/reference-models/**/*.tga  filter=lfs diff=lfs merge=lfs -text
+art/reference-models/**/*.dae  filter=lfs diff=lfs merge=lfs -text
+art/reference-models/**/*.zip  filter=lfs diff=lfs merge=lfs -text

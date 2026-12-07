@@ -1,0 +1,88 @@
+# Named landmarks for england-wales-1944 (spec 0010 R11, playbook §4.9).
+# Geometry anchors come from the pinned England extract
+# (england-261201.osm.pbf, ODbL 1.0 © OpenStreetMap contributors).
+# See docs/art/landmark-references.md for period (mid-1944) and dimensional
+# citations.
+
+[[landmark]]
+id = "coventry-cathedral"
+name = "Coventry Cathedral (St Michael's) Ruin"
+kind = "cathedral"
+source = "osm"
+# `historic=ruins`, `building=yes`, name "The Ruined Cathedral Church of St Michael",
+# outer way/25312606 (2,444.1 m2), inner court way/25373733. Gutted in the Luftwaffe
+# raid of 14 November 1940: the timber roofs, vaults and glazing burned away while
+# the outer Perpendicular Gothic walls, eastern polygonal apse and 90 m west tower
+# and spire survived standing through mid-1944. Sir Basil Spence's modern cathedral
+# (way/25312607, start_date=1962-05-25) did not exist in 1944.
+osm = "relation/11528001"
+height_m = 15.2 # Standing roofless outer aisle/apse wall parapets (~13-15.2 m).
+west_towers_m = 90.0 # Surviving 14th-15th c. Perpendicular west tower, octagonal lantern and spire (295 ft / 90 m).
+west_spire = true
+style = "gothic"
+replace_generic = true
+model = "coventry-cathedral"
+model_heading_deg = 90.0 # Oriented envelope +X bears 100.641 deg (+6.00 deg tilt to medieval nave axis).
+
+[[landmark]]
+id = "royal-liver-building"
+name = "Royal Liver Building"
+kind = "chateau"
+source = "osm"
+# `building=yes`, name "Royal Liver Building", start_date 1911, wikidata Q1469988
+# (4,570.1 m2 at Pier Head). Walter Aubrey Thomas's 1911 Edwardian Baroque
+# skyscraper: 50.9 m main roof, four 65 m corner domed pavilions, twin 98.2 m
+# clock towers (three 7.6 m dials facing Mersey/N/S on west tower, one inland on
+# east tower; unlit under wartime blackout) crowned by 5.5 m verdigris Liver Birds.
+osm = "way/24611033"
+height_m = 98.2 # Twin clock towers and 5.5 m copper Liver Birds (322 ft / 98.2 m).
+style = "classical"
+replace_generic = true
+model = "royal-liver-building"
+model_heading_deg = 0.0 # +X runs NNW along the Mersey waterfront (329.912 deg); +Y faces the Mersey.
+
+[[landmark]]
+id = "liverpool-cathedral"
+name = "Liverpool Cathedral"
+kind = "cathedral"
+source = "osm"
+# `building=cathedral`, name "Liverpool Cathedral" (Anglican Cathedral Church of
+# Christ), wikidata Q1866506 (8,713.9 m2 modern footprint). Sir Giles Gilbert
+# Scott's Woolton-sandstone cathedral aligned N-S on St James's Mount. Mid-1944
+# construction state: Lady Chapel (1910), Choir, Chapter House, Eastern Transepts
+# (1924), Under-Tower Central Space, Western Transepts and 101 m Vestey Tower
+# (completed 1941-42) stand complete; the northern Nave was frozen by WWII until
+# 1948, closed off by a temporary wartime brick bulkhead wall above low foundation
+# footings.
+osm = "way/263988289"
+height_m = 46.0 # Choir & central-space verdigris-copper roof ridge.
+west_towers_m = 0.0
+crossing_m = 101.0 # Central Vestey Tower (331 ft / 101 m, masonry finished 1942).
+crossing_spire = false
+style = "gothic"
+replace_generic = true
+model = "liverpool-cathedral"
+model_heading_deg = 0.0 # +X runs north (358.9427 deg) toward the unbuilt 1948 nave end.
+
+[[landmark]]
+id = "york-minster"
+name = "York Minster"
+kind = "cathedral"
+source = "osm"
+# `building=cathedral`, `historic=cathedral`, name "York Minster", wikidata Q252575
+# (8,263.0 m2). 1220-1472 Gothic cathedral in Yorkshire Magnesian limestone: 72 m
+# flat-topped Perpendicular central lantern tower, twin 60 m eight-pinnacled west
+# towers, wide nave and choir, North/South Transepts (Five Sisters / Rose Window),
+# and NE octagonal Chapter House. Standing intact in mid-1944 (escaped the April
+# 1942 Baedeker raid on York).
+osm = "way/28750371"
+height_m = 34.8 # Main nave, transept and choir lead roof ridge.
+west_towers_m = 60.2 # Twin eight-pinnacled west towers (198 ft / 60 m).
+crossing_m = 72.0 # Massive flat-topped central lantern tower (235 ft / 72 m).
+crossing_spire = false
+style = "gothic"
+replace_generic = true
+model = "york-minster"
+model_heading_deg = 90.0 # Oriented envelope +X bears 74.8079 deg (-12.61 deg tilt to liturgical axis).
+
+

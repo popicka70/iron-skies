@@ -723,4 +723,546 @@ public class StructureObstacleTests
         Assert.True(sim.Telemetry.OnGround);
         Assert.True(sim.State.VelocityEnu.Length > 15.0);
     }
+
+    // --------------------------------------------------- spec 0022 D2.1 metadata, queries & ruin collision
+
+    [Fact]
+    public void FromCell_PopulatesCanonicalBuildingIdEaveArchetypeAndBridgeFlags()
+    {
+        const ulong fpId = 5000UL;
+        var part0 = new StructureCell.Record
+        {
+            Id = (fpId << 3) | 0UL,
+            East = 100.0f,
+            North = 100.0f,
+            Length = 20.0f,
+            Width = 10.0f,
+            Eave = 8.0f,
+            Roof = StructureCell.Roof.Gable,
+            Pitch = 45,
+            Archetype = 1, // townhouse
+            Flags = StructureCell.FlagDestructible | StructureCell.FlagMultipart,
+        };
+        var part1 = new StructureCell.Record
+        {
+            Id = (fpId << 3) | 2UL,
+            East = 115.0f,
+            North = 100.0f,
+            Length = 10.0f,
+            Width = 10.0f,
+            Eave = 8.0f,
+            Roof = StructureCell.Roof.Flat,
+            Pitch = 0,
+            Archetype = 1,
+            Flags = StructureCell.FlagDestructible | StructureCell.FlagMultipart,
+        };
+        var tower = new StructureCell.Record
+        {
+            Id = (fpId << 3) | 7UL,
+            East = 90.0f,
+            North = 100.0f,
+            Length = 8.0f,
+            Width = 8.0f,
+            Eave = 20.0f,
+            Roof = StructureCell.Roof.Spire,
+            Pitch = 60,
+            Archetype = 8, // church_tower
+            Flags = StructureCell.FlagDestructible | StructureCell.FlagLandmark,
+        };
+        ulong procId = StructureIdentity.ProceduralBit | 0x0ABC_DEF0_1234_5677UL;
+        var procedural = new StructureCell.Record
+        {
+            Id = procId,
+            East = 200.0f,
+            North = 200.0f,
+            Length = 12.0f,
+            Width = 8.0f,
+            Eave = 6.0f,
+            Roof = StructureCell.Roof.Hip,
+            Pitch = 30,
+            Archetype = 0, // house
+            Flags = StructureCell.FlagProcedural | StructureCell.FlagDestructible,
+        };
+        var mesh = new StructureCell.Mesh
+        {
+            Id = (9000UL << 3) | 1UL,
+            Archetype = 15, // industrial
+            Flags = StructureCell.FlagExtruded,
+            Eave = 14.0f,
+            RingSizes = new[] { 4 },
+            Points = new[] { 300.0f, 300.0f, 340.0f, 300.0f, 340.0f, 320.0f, 300.0f, 320.0f },
+        };
+        var bridge = new StructureCell.Line
+        {
+            Kind = StructureCell.LineKind.Primary,
+            Flags = StructureCell.LineBridge,
+            Bridge = StructureCell.Bridge.StoneArch,
+            Width = 8.0f,
+            Points = new[] { 500.0f, 500.0f, 540.0f, 500.0f },
+        };
+
+        ObstacleBox[] boxes = StructureObstacles.FromCell(
+            Cell(new[] { part0, part1, tower, procedural }, new[] { mesh }, new[] { bridge }),
+            0.0, 0.0, FlatGround.Instance);
+
+        // part0 & part1 share canonical ID (fpId << 3); part0 has gable roof apex above eave.
+        Assert.Equal(fpId << 3, boxes[0].BuildingId);
+        Assert.Equal(fpId << 3, boxes[1].BuildingId);
+        Assert.Equal(8.0, boxes[0].EaveZ, 6);
+        Assert.True(boxes[0].TopZ > boxes[0].EaveZ);
+        Assert.Equal((byte)1, boxes[0].Archetype);
+        Assert.True(boxes[0].IsDestructible);
+        Assert.False(boxes[0].IsLandmark);
+
+        // church_tower keeps | 7 distinct from nave and spire above eave.
+        Assert.Equal((fpId << 3) | 7UL, boxes[2].BuildingId);
+        Assert.Equal(20.0, boxes[2].EaveZ, 6);
+        Assert.True(boxes[2].TopZ > 35.0);
+        Assert.Equal((byte)8, boxes[2].Archetype);
+
+        // procedural preserves raw bit-63 ID unchanged even with low bits == 7.
+        Assert.Equal(procId, boxes[3].BuildingId);
+        Assert.Equal((byte)0, boxes[3].Archetype);
+
+        // extruded mesh canonicalizes to (9000 << 3) and marks destructible.
+        Assert.Equal(9000UL << 3, boxes[4].BuildingId);
+        Assert.Equal(14.0, boxes[4].EaveZ, 6);
+        Assert.Equal(14.0, boxes[4].TopZ, 6);
+        Assert.Equal((byte)15, boxes[4].Archetype);
+        Assert.True(boxes[4].IsDestructible);
+
+        // bridge line boxes are deferred (non-destructible, BuildingId == 0).
+        Assert.True(boxes.Length > 5);
+        for (int i = 5; i < boxes.Length; i++)
+        {
+            Assert.Equal(0UL, boxes[i].BuildingId);
+            Assert.True(boxes[i].IsDeferredBridgeOrDam);
+            Assert.False(boxes[i].IsDestructible);
+        }
+    }
+
+    [Fact]
+    public void LandmarkObstacles_PopulatesKeyArchetypeDeferredAndUpperPartFlags()
+    {
+        var pen = new LandmarkDefinition
+        {
+            Key = StructureIdentity.LandmarkKeyBase | 0x1111UL,
+            Id = "test-pen",
+            Kind = "pen",
+            HeightMeters = 20.0,
+            CentreEast = 0.0,
+            CentreNorth = 0.0,
+            Ring = new[] { -40.0, -20.0, 40.0, -20.0, 40.0, 20.0, -40.0, 20.0 },
+        };
+        ObstacleBox[] penBoxes = LandmarkObstacles.Build(pen, FlatGround.Instance);
+        Assert.Single(penBoxes);
+        Assert.Equal(pen.Key, penBoxes[0].BuildingId);
+        Assert.Equal(DestructionConfig.ArchetypeIndexForName("pen"), penBoxes[0].Archetype);
+        Assert.True(penBoxes[0].IsLandmark);
+        Assert.True(penBoxes[0].IsDestructible);
+        Assert.False(penBoxes[0].IsDeferredBridgeOrDam);
+
+        var church = new LandmarkDefinition
+        {
+            Key = StructureIdentity.LandmarkKeyBase | 0x2222UL,
+            Id = "test-church",
+            Kind = "church",
+            HeightMeters = 14.0,
+            WestTowersMeters = 50.0,
+            WestSpire = true,
+            CentreEast = 0.0,
+            CentreNorth = 0.0,
+            Ring = new[] { -20.0, -8.0, 20.0, -8.0, 20.0, 8.0, -20.0, 8.0 },
+        };
+        ObstacleBox[] churchBoxes = LandmarkObstacles.Build(church, FlatGround.Instance);
+        Assert.All(churchBoxes, b =>
+        {
+            Assert.Equal(church.Key, b.BuildingId);
+            Assert.True(b.IsLandmark);
+            Assert.True(b.IsDestructible);
+        });
+        Assert.Contains(churchBoxes, b => b.IsUpperPart);
+        Assert.Contains(churchBoxes, b => !b.IsUpperPart);
+
+        foreach (string deferredKind in new[] { "bridge_arch", "bridge_bascule", "dam" })
+        {
+            var deferred = new LandmarkDefinition
+            {
+                Key = StructureIdentity.LandmarkKeyBase | 0x3333UL,
+                Id = $"test-{deferredKind}",
+                Kind = deferredKind,
+                Style = "through",
+                HeightMeters = 25.0,
+                Spans = 2,
+                CentreEast = 0.0,
+                CentreNorth = 0.0,
+                Ring = new[] { -60.0, -6.0, 60.0, -6.0, 60.0, 6.0, -60.0, 6.0 },
+            };
+            ObstacleBox[] deferredBoxes = LandmarkObstacles.Build(deferred, FlatGround.Instance);
+            Assert.NotEmpty(deferredBoxes);
+            Assert.All(deferredBoxes, b =>
+            {
+                Assert.Equal(deferred.Key, b.BuildingId);
+                Assert.True(b.IsLandmark);
+                Assert.True(b.IsDeferredBridgeOrDam);
+                Assert.False(b.IsDestructible);
+            });
+        }
+    }
+
+    [Fact]
+    public void ObstacleBox_DistanceTo_ComputesExact3DObbDistanceForInsideEdgesAndCorners()
+    {
+        // Long industrial hall: 200 m x 20 m, height [0, 12], axis-aligned.
+        var hall = new ObstacleBox(0.0, 0.0, 0.0, 100.0, 10.0, 0.0, 12.0);
+        // Inside -> 0.
+        Assert.Equal(0.0, hall.DistanceTo(new Vec3(50.0, 5.0, 6.0)), 12);
+        // On wall face -> 0.
+        Assert.Equal(0.0, hall.DistanceTo(new Vec3(0.0, 10.0, 0.0)), 12);
+        // 5 m off the middle of the long wall -> 5 m (NOT 15 m to centre).
+        Assert.Equal(5.0, hall.DistanceTo(new Vec3(80.0, 15.0, 4.0)), 12);
+        // Off corner (103, 14, 0) -> sqrt(3^2 + 4^2) = 5 m.
+        Assert.Equal(5.0, hall.DistanceTo(new Vec3(103.0, 14.0, 0.0)), 12);
+        // 3D off corner above roof (103, 14, 24) -> sqrt(3^2 + 4^2 + 12^2) = 13 m.
+        Assert.Equal(13.0, hall.DistanceTo(new Vec3(103.0, 14.0, 24.0)), 12);
+
+        // 45-degree rotated box: halfLength = 10, halfWidth = 4, height [0, 10].
+        double yaw = DeterministicMath.QuarterPi;
+        var rotated = new ObstacleBox(100.0, 200.0, yaw, 10.0, 4.0, 0.0, 10.0);
+        double c = DeterministicMath.Cos(yaw), s = DeterministicMath.Sin(yaw);
+        // Point at local (13, 8, 5) -> dx = 3, dy = 4, dz = 0 -> dist = 5.
+        var cornerPt = new Vec3(
+            100.0 + 13.0 * c - 8.0 * s,
+            200.0 + 13.0 * s + 8.0 * c,
+            5.0);
+        Assert.Equal(5.0, rotated.DistanceTo(cornerPt), 9);
+
+        // Point at local (0, -7, 0) -> dx = 0, dy = 3, dz = 0 -> dist = 3.
+        var sidePt = new Vec3(
+            100.0 - (-7.0) * s,
+            200.0 + (-7.0) * c,
+            0.0);
+        Assert.Equal(3.0, rotated.DistanceTo(sidePt), 9);
+    }
+
+    [Fact]
+    public void ObstacleIndex_MaxTopZAndQueryRadius_FindsObbCandidatesWithZeroAllocations()
+    {
+        Assert.Equal(double.NegativeInfinity, ObstacleIndex.Empty.MaxTopZ);
+
+        // 200 m industrial hall at origin (centre 70 m from blast at (70, 15, 0), wall only 5 m away!)
+        // plus a far house at (200, 0) and a tall spire at (0, 0) reaching 60 m.
+        var hall = new ObstacleBox(0.0, 0.0, 0.0, 100.0, 10.0, 0.0, 12.0,
+            10UL << 3, 12.0, 15);
+        var spire = new ObstacleBox(0.0, 0.0, 0.0, 4.0, 4.0, 0.0, 60.0,
+            (10UL << 3) | 7UL, 20.0, 8);
+        var farHouse = new ObstacleBox(200.0, 0.0, 0.0, 6.0, 5.0, 0.0, 9.0,
+            20UL << 3, 6.0, 0);
+
+        var index = new ObstacleIndex(new[] { hall, spire, farHouse }, 32.0, 0, 0, 0.0, 0.0);
+        Assert.Equal(60.0, index.MaxTopZ);
+
+        Span<ObstacleRadiusHit> hits = stackalloc ObstacleRadiusHit[16];
+        int count = index.QueryRadius(new Vec3(70.0, 15.0, 0.0), 10.0, hits);
+        Assert.Equal(1, count);
+        Assert.Equal(hall.BuildingId, hits[0].Box.BuildingId);
+        Assert.Equal(5.0, hits[0].DistanceM, 9);
+        Assert.Equal(0, hits[0].CellX);
+        Assert.Equal(0, hits[0].CellY);
+
+        // High-altitude airburst above MaxTopZ + radius returns 0 immediately.
+        Assert.Equal(0, index.QueryRadius(new Vec3(0.0, 0.0, 100.0), 20.0, hits));
+
+        // Allocation probe: QueryRadius and SegmentHitsBox allocate 0 B.
+        var buf = new ObstacleRadiusHit[16];
+        index.QueryRadius(new Vec3(70.0, 15.0, 0.0), 10.0, buf);
+        index.SegmentHitsBox(new Vec3(0.0, -20.0, 30.0), new Vec3(0.0, 20.0, 30.0), out _, out _);
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 1000; i++)
+        {
+            index.QueryRadius(new Vec3(70.0, 15.0, 0.0), 10.0, buf);
+            index.SegmentHitsBox(new Vec3(0.0, -20.0, 30.0), new Vec3(0.0, 20.0, 30.0), out _, out _);
+        }
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal(0L, allocated);
+    }
+
+    [Fact]
+    public void RuinCollision_GuttedAndRubble_LowerEffectiveTopZ_AndLetAircraftFlyThroughFormerSpire()
+    {
+        // A 50 m church tower at (0, 100): BaseZ = -0.4, EaveZ = 20.0, TopZ = 50.0, archetype = church_tower (rubble = 2.5 m).
+        const ulong towerId = (42UL << 3) | 7UL;
+        const byte churchTowerArch = 8; // maxHp = 2400, rubbleHeightM = 2.5
+        var towerBox = new ObstacleBox(0.0, 100.0, 0.0, 10.0, 10.0, -0.4, 50.0,
+            towerId, 20.0, churchTowerArch, ObstacleBoxFlags.Destructible);
+
+        var destruction = new WorldDestructionState();
+        var index = new ObstacleIndex(new[] { towerBox }, 32.0, 0, 0, 0.0, 0.0);
+
+        // Null reader: intact full 50 m height.
+        Assert.True(index.SegmentHits(new Vec3(-30.0, 100.0, 35.0), new Vec3(30.0, 100.0, 35.0), out double intactT));
+
+        // Attach damage reader (still Intact -> bit-identical).
+        index.DamageReader = destruction;
+        Assert.True(index.SegmentHits(new Vec3(-30.0, 100.0, 35.0), new Vec3(30.0, 100.0, 35.0), out double attachedIntactT));
+        Assert.Equal(BitConverter.DoubleToInt64Bits(intactT), BitConverter.DoubleToInt64Bits(attachedIntactT));
+
+        // Light damage (600 dmg -> 1800/2400 = 75% -> Light): still full 50 m height.
+        destruction.ApplyBuildingDamage(new BuildingDamageRequest
+        {
+            CellX = 0, CellY = 0, CanonicalId = towerId, LocalEastM = 0.0, LocalNorthM = 100.0,
+            ArchetypeIndex = churchTowerArch, BlastDamage = 600.0,
+        });
+        Assert.True(index.SegmentHits(new Vec3(-30.0, 100.0, 35.0), new Vec3(30.0, 100.0, 35.0), out _));
+
+        // Gutted (another 600 dmg -> 1200/2400 = 50% -> Gutted):
+        // effectiveTopZ = -0.4 + (20.0 - (-0.4)) * 0.85 = 16.94 m. Spire cleared!
+        destruction.ApplyBuildingDamage(new BuildingDamageRequest
+        {
+            CellX = 0, CellY = 0, CanonicalId = towerId, LocalEastM = 0.0, LocalNorthM = 100.0,
+            ArchetypeIndex = churchTowerArch, BlastDamage = 600.0,
+        });
+        Assert.False(index.SegmentHits(new Vec3(-30.0, 100.0, 20.0), new Vec3(30.0, 100.0, 20.0), out _));
+        Assert.True(index.SegmentHits(new Vec3(-30.0, 100.0, 15.0), new Vec3(30.0, 100.0, 15.0), out _));
+
+        // Rubble (another 1200 dmg -> 0/2400 -> Rubble):
+        // effectiveTopZ = -0.4 + 2.5 = 2.1 m.
+        destruction.ApplyBuildingDamage(new BuildingDamageRequest
+        {
+            CellX = 0, CellY = 0, CanonicalId = towerId, LocalEastM = 0.0, LocalNorthM = 100.0,
+            ArchetypeIndex = churchTowerArch, BlastDamage = 1200.0,
+        });
+        Assert.False(index.SegmentHits(new Vec3(-30.0, 100.0, 5.0), new Vec3(30.0, 100.0, 5.0), out _));
+        Assert.True(index.SegmentHits(new Vec3(-30.0, 100.0, 1.5), new Vec3(30.0, 100.0, 1.5), out _));
+
+        // Full AircraftSimulator fly-through check: aircraft at 30 m flies cleanly over the rubble
+        // where the 50 m spire stood, whereas with null reader it crashes.
+        AircraftDefinition d = AircraftDefinition.TrainingAircraft;
+        var simOverRubble = new AircraftSimulator(d,
+            AircraftState.CreateAirborne(d, 30.0, 120.0, 0.0, 0.0, -250.0),
+            FlatGround.Instance, obstacles: index);
+        for (int i = 0; i < 4 * 240; i++)
+        {
+            simOverRubble.Step(new Controls(Throttle: 0.8, GearDown: 0.0), Dt);
+        }
+
+        Assert.False(simOverRubble.Crashed);
+        Assert.True(simOverRubble.State.Position.Y > 115.0);
+
+        index.DamageReader = null;
+        var simIntoIntact = new AircraftSimulator(d,
+            AircraftState.CreateAirborne(d, 30.0, 120.0, 0.0, 0.0, -250.0),
+            FlatGround.Instance, obstacles: index);
+        for (int i = 0; i < 4 * 240 && !simIntoIntact.Crashed; i++)
+        {
+            simIntoIntact.Step(new Controls(Throttle: 0.8, GearDown: 0.0), Dt);
+        }
+
+        Assert.True(simIntoIntact.Crashed);
+    }
+
+    [Fact]
+    public void RuinCollision_LandmarkTowerAndCathedral_ClearsUpperPartsWithoutFloatingBoxes()
+    {
+        var destruction = new WorldDestructionState();
+        var tower = new LandmarkDefinition
+        {
+            Key = StructureIdentity.LandmarkKeyBase | 0x0000_7001UL,
+            Id = "test-eiffel",
+            Kind = "tower",
+            HeightMeters = 330.0,
+            CentreEast = 0.0,
+            CentreNorth = 0.0,
+            Ring = new[] { -62.5, -62.5, 62.5, -62.5, 62.5, 62.5, -62.5, 62.5 },
+        };
+        var index = new ObstacleIndex(LandmarkObstacles.Build(tower, FlatGround.Instance), 64.0)
+        {
+            DamageReader = destruction,
+        };
+
+        // Intact: mast at 329 m and upper shaft at 200 m intersect.
+        Assert.True(index.Intersects(new Vec3(0.0, 0.0, 329.0)));
+        Assert.True(index.Intersects(new Vec3(0.0, 0.0, 200.0)));
+
+        // Gutted (1200 / 2400 HP): upper shaft & mast (UpperPart) vanish completely!
+        destruction.ApplyLandmarkDamage(tower.Key, "tower", 1200.0, 0, 1);
+        Assert.False(index.Intersects(new Vec3(0.0, 0.0, 329.0)));
+        Assert.False(index.Intersects(new Vec3(0.0, 0.0, 200.0)));
+
+        // Rubble (0 HP): even low legs above rubble height (BaseZ = -1.0, rubbleHeightM = 2.5 -> 1.5 m) are cleared,
+        // while rubble at 0.5 m at the leg base still intersects.
+        destruction.ApplyLandmarkDamage(tower.Key, "tower", 1500.0, 0, 2);
+        Assert.False(index.Intersects(new Vec3(56.0, 56.0, 5.0)));
+        Assert.True(index.Intersects(new Vec3(56.0, 56.0, 0.5)));
+    }
+
+    [Fact]
+    public void RuinCollision_RazedSubSector_LowersBuildingsInPromotedSectorOnly()
+    {
+        // Small cap (4 per cell) so we can trigger a deterministic razed-sector promotion in sub-sector (0, 0).
+        var destruction = new WorldDestructionState(maxTrackedPerCell: 4, maxTrackedGlobal: 16);
+        for (ulong i = 1; i <= 4; i++)
+        {
+            destruction.ApplyBuildingDamage(new BuildingDamageRequest
+            {
+                CellX = 0, CellY = 0, CanonicalId = i << 3,
+                LocalEastM = 50.0, LocalNorthM = 50.0,
+                ArchetypeIndex = 0, BlastDamage = 1000.0,
+            });
+        }
+
+        // 5th building in another sub-sector triggers promotion of sub-sector (0, 0) to Razed!
+        DamageApplyResult promo = destruction.ApplyBuildingDamage(new BuildingDamageRequest
+        {
+            CellX = 0, CellY = 0, CanonicalId = 5UL << 3,
+            LocalEastM = 500.0, LocalNorthM = 500.0,
+            ArchetypeIndex = 0, BlastDamage = 1000.0,
+        });
+        Assert.True(promo.SectorPromoted);
+        Assert.Equal(0, promo.PromotedSubSector);
+
+        // An un-hit 30 m building inside razed sub-sector (0, 0) and an identical intact building in (2, 2).
+        var inRazed = new ObstacleBox(60.0, 60.0, 0.0, 8.0, 8.0, 0.0, 30.0,
+            99UL << 3, 10.0, 0, ObstacleBoxFlags.Destructible);
+        var outsideRazed = new ObstacleBox(300.0, 300.0, 0.0, 8.0, 8.0, 0.0, 30.0,
+            100UL << 3, 10.0, 0, ObstacleBoxFlags.Destructible);
+
+        var index = new ObstacleIndex(new[] { inRazed, outsideRazed }, 32.0, 0, 0, 0.0, 0.0)
+        {
+            DamageReader = destruction,
+        };
+
+        // Inside razed sub-sector: stage is either Rubble (2.0 m) or Gutted (8.5 m) -> 12 m is always clear!
+        Assert.False(index.Intersects(new Vec3(60.0, 60.0, 12.0)));
+        // Ground-level rubble (1.0 m) still hits!
+        Assert.True(index.Intersects(new Vec3(60.0, 60.0, 1.0)));
+        // Outside razed sub-sector: intact 30 m building still hits at 25 m.
+        Assert.True(index.Intersects(new Vec3(300.0, 300.0, 25.0)));
+    }
+
+    [Fact]
+    public void StructureObstacleField_ConfigurableLru_NullReaderBitIdentical_AndRuinQuery()
+    {
+        string tempRoot = Path.Combine(
+            Path.GetTempPath(), $"iron-skies-d21-{Guid.NewGuid():N}");
+        string bundleDir = Path.Combine(tempRoot, "test-region", "structures");
+        Directory.CreateDirectory(bundleDir);
+        try
+        {
+            string fixtureBin = Path.Combine(
+                AppContext.BaseDirectory, "structures", "obstacle-fixture.bin");
+            File.Copy(fixtureBin, Path.Combine(bundleDir, "c_0_0.bin"));
+            File.Copy(fixtureBin, Path.Combine(bundleDir, "c_1_0.bin"));
+            File.Copy(fixtureBin, Path.Combine(bundleDir, "c_2_0.bin"));
+
+            File.WriteAllText(Path.Combine(bundleDir, "manifest.json"), """
+                {
+                  "version": 2,
+                  "cellSizeMeters": 2000.0,
+                  "registry": ["test-region"],
+                  "cells": [
+                    { "x": 0, "y": 0, "file": "c_0_0.bin" },
+                    { "x": 1, "y": 0, "file": "c_1_0.bin" },
+                    { "x": 2, "y": 0, "file": "c_2_0.bin" }
+                  ]
+                }
+                """);
+
+            ulong lmKey = StructureIdentity.LandmarkKeyBase | 0x0000_CAFEUL;
+            File.WriteAllText(Path.Combine(bundleDir, "landmarks.json"), $$"""
+                {
+                  "version": 1,
+                  "landmarks": [
+                    {
+                      "key": {{lmKey}},
+                      "id": "test-belfry-lm",
+                      "kind": "belfry",
+                      "style": "",
+                      "height_m": 60.0,
+                      "width_m": 10.0,
+                      "shaft_m": 40.0,
+                      "centre": [500.0, 500.0],
+                      "ring": [[495.0, 495.0], [505.0, 495.0], [505.0, 505.0], [495.0, 505.0]]
+                    }
+                  ]
+                }
+                """);
+
+            // Default LRU stays 48 (brief: do not change default yet).
+            StructureObstacleField? defaultField = StructureObstacleField.Discover(
+                tempRoot, FlatGround.Instance);
+            Assert.NotNull(defaultField);
+            Assert.Equal(StructureObstacleField.DefaultMaxCells, defaultField!.MaxLoadedCells);
+            Assert.Equal(48, defaultField.MaxLoadedCells);
+            Assert.Null(defaultField.DamageReader);
+
+            // Configurable LRU = 2 evicts oldest cell when 3 cells are touched.
+            StructureObstacleField? lruField = StructureObstacleField.Discover(
+                tempRoot, FlatGround.Instance, null, null, null, maxLoadedCells: 2);
+            Assert.NotNull(lruField);
+            Assert.Equal(2, lruField!.MaxLoadedCells);
+
+            // fixture record is at local (100, 200), height 8 + gable roof (5 m) = 13 m, id = 42 -> canonical 40 (5<<3).
+            Assert.True(lruField.Intersects(new Vec3(100.0, 200.0, 10.0)));
+            Assert.True(lruField.Intersects(new Vec3(2100.0, 200.0, 10.0)));
+            Assert.Equal(2, lruField.LoadedCells);
+            Assert.True(lruField.Intersects(new Vec3(4100.0, 200.0, 10.0)));
+            Assert.Equal(2, lruField.LoadedCells); // evicted oldest cell cleanly
+
+            lruField.SetMaxLoadedCells(1);
+            Assert.Equal(1, lruField.LoadedCells);
+
+            // Null reader vs fresh intact index: bit-identical segment hit parameter t.
+            var from = new Vec3(80.0, 200.0, 10.0);
+            var to = new Vec3(120.0, 200.0, 10.0);
+            Assert.True(defaultField.SegmentHits(from, to, out double tNull));
+            ObstacleBox[] decoded = StructureObstacles.FromCell(
+                StructureCell.Decode(File.ReadAllBytes(fixtureBin)), 0.0, 0.0, FlatGround.Instance);
+            var rawIndex = new ObstacleIndex(decoded, 32.0);
+            Assert.True(rawIndex.SegmentHits(from, to, out double tRaw));
+            Assert.Equal(BitConverter.DoubleToInt64Bits(tRaw), BitConverter.DoubleToInt64Bits(tNull));
+
+            // Attach WorldDestructionState: destroy both cell building (canonical 40) and landmark.
+            var destruction = new WorldDestructionState();
+            defaultField.DamageReader = destruction;
+
+            // Landmark intact at 55 m, then Rubble -> clear at 10 m, hits at 1 m.
+            Assert.True(defaultField.Intersects(new Vec3(500.0, 500.0, 55.0)));
+            destruction.ApplyLandmarkDamage(lmKey, "belfry", 3000.0, 0, 1);
+            Assert.False(defaultField.Intersects(new Vec3(500.0, 500.0, 10.0)));
+            Assert.True(defaultField.Intersects(new Vec3(500.0, 500.0, 1.0)));
+
+            // Cell building (id=42, flags=FlagLandmark -> canonical 40, archetype=6 church) -> Rubble.
+            Assert.True(defaultField.Intersects(new Vec3(100.0, 200.0, 10.0)));
+            destruction.ApplyBuildingDamage(new BuildingDamageRequest
+            {
+                CellX = 0, CellY = 0, CanonicalId = 40UL, LocalEastM = 100.0, LocalNorthM = 200.0,
+                ArchetypeIndex = 6, BlastDamage = 3000.0,
+            });
+            Assert.False(defaultField.Intersects(new Vec3(100.0, 200.0, 10.0)));
+            Assert.True(defaultField.Intersects(new Vec3(100.0, 200.0, 1.5)));
+
+            // QueryRadius across prewarmed cell + landmark allocates 0 B.
+            defaultField.Prewarm(100.0, 200.0, 600.0);
+            var hits = new ObstacleRadiusHit[64];
+            int hitCount = defaultField.QueryRadius(new Vec3(100.0, 200.0, 0.0), 500.0, hits);
+            Assert.True(hitCount >= 2);
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 500; i++)
+            {
+                defaultField.QueryRadius(new Vec3(100.0, 200.0, 0.0), 500.0, hits);
+            }
+
+            Assert.Equal(0L, GC.GetAllocatedBytesForCurrentThread() - before);
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot))
+            {
+                Directory.Delete(tempRoot, recursive: true);
+            }
+        }
+    }
 }

@@ -1,0 +1,12 @@
+Licences in tools/textures/
+==========================
+
+Per ADR-0015 (open code, protected assets):
+
+- Scripts that produce one specific asset — the texture and UI art generators `gen_*.py`
+  (including `gen_splash.py` and `gen_icon.py`) — are covered by
+  LICENSE-ASSETS.md (all rights reserved, Pavel Opička / GitHub popicka70),
+  except the builders of the recorded CC BY-SA 4.0 aircraft, which follow their
+  asset's licence (see game/assets/aircraft/<id>/LICENSE): gen_bf109_textures.py.
+- Every other file here (shared helpers, checkers, exporters, utilities) is MIT
+  licensed source code (see LICENSE in the repository root).

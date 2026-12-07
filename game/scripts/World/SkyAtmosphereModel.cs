@@ -1,0 +1,234 @@
+using System;
+
+namespace IronSkies.Game.World;
+
+/// <summary>Engine-free sRGB colour triple for pure atmospheric calculations.</summary>
+public readonly record struct Rgb(float R, float G, float B)
+{
+    public static Rgb Lerp(Rgb a, Rgb b, float t)
+    {
+        float u = Math.Clamp(t, 0.0f, 1.0f);
+        return new Rgb(
+            a.R + (b.R - a.R) * u,
+            a.G + (b.G - a.G) * u,
+            a.B + (b.B - a.B) * u);
+    }
+}
+
+/// <summary>
+/// Elevation-coupled sky, sun, fog, ground-bounce and cloud lighting parameters.
+/// For solar elevations &gt;= 24 deg (including default 42 deg midday), every value matches
+/// the pre-existing baseline bit-for-bit so midday captures remain unchanged.
+/// </summary>
+public readonly record struct SkyAtmosphereState(
+    float SunElevationDegrees,
+    float OpticalAirMass,
+    float LowSunFactor,
+    Rgb DirectionalLightColor,
+    float DirectionalLightEnergy,
+    Rgb SunDiscColor,
+    Rgb SkyTopColor,
+    Rgb SkyHorizonColor,
+    Rgb SkySolarHorizonColor,
+    Rgb SkyAntiSolarHorizonColor,
+    Rgb GroundBottomColor,
+    Rgb GroundHorizonColor,
+    Rgb FogLightColor,
+    Rgb CloudTint,
+    float AmbientSkyContribution,
+    float SunGlowStrength);
+
+/// <summary>
+/// Pure, deterministic atmospheric scattering curve coupling solar elevation to sky
+/// gradient, directional-light colour/energy, fog tint, cloud illumination and reflection
+/// colours. Uses the Kasten-Young (1989) optical air-mass model blended smoothly into
+/// the baseline midday palette so high-sun renders stay invariant (midday Delta-E &lt;= 2).
+/// </summary>
+public static class SkyAtmosphereModel
+{
+    public const float DefaultMiddayElevationDeg = 42.0f;
+    public const float LowSunStartElevationDeg = 24.0f;
+    public const double EarthRadiusMeters = 6_371_000.0;
+    public const float SeaHazeStartFraction = 0.55f;
+    public const float SeaHazeEndFraction = 0.96f;
+
+    /// <summary>
+    /// Distance to the geometric curved-Earth tangent horizon for an observer at
+    /// <paramref name="heightMeters"/> above sea level (clamped to &gt;= 1 m).
+    /// </summary>
+    public static double HorizonTangentDistanceMeters(double heightMeters)
+    {
+        double h = Math.Max(heightMeters, 1.0);
+        return Math.Sqrt(h * (2.0 * EarthRadiusMeters + h));
+    }
+
+    /// <summary>
+    /// Smooth sea-horizon atmospheric haze blend factor in [0, 1] matching
+    /// <c>water_plane.gdshader</c> for both flat curved-sea and <c>--globe</c> modes.
+    /// Reaches 1.0 just inside the curved tangent or outer mesh edge so the sea melts
+    /// into the azimuthal sky horizon without a skirt band.
+    /// </summary>
+    public static float SeaHorizonHazeFactor(
+        double distanceMeters, double cameraHeightMeters, double outerMeshMeters)
+    {
+        double tangent = HorizonTangentDistanceMeters(cameraHeightMeters - 0.3);
+        double horizon = Math.Min(tangent, Math.Max(outerMeshMeters, 1.0));
+        double start = SeaHazeStartFraction * horizon;
+        double end = SeaHazeEndFraction * horizon;
+        if (distanceMeters <= start)
+        {
+            return 0.0f;
+        }
+
+        if (distanceMeters >= end)
+        {
+            return 1.0f;
+        }
+
+        double t = (distanceMeters - start) / Math.Max(end - start, 1e-6);
+        return (float)(t * t * (3.0 - 2.0 * t));
+    }
+
+    // Exact baseline midday (42 deg) palette — preserved verbatim for elevation >= 24 deg.
+    public static readonly Rgb MiddayLightColor = new(1.00f, 1.00f, 1.00f);
+    public const float MiddayLightEnergy = 1.40f;
+    public static readonly Rgb MiddaySunDisc = new(1.00f, 0.94f, 0.82f);
+    public static readonly Rgb MiddaySkyTop = new(0.15f, 0.32f, 0.62f);
+    public static readonly Rgb MiddaySkyHorizon = new(0.68f, 0.76f, 0.84f);
+    public static readonly Rgb MiddayGroundBottom = new(0.34f, 0.34f, 0.33f);
+    public static readonly Rgb MiddayGroundHorizon = new(0.50f, 0.53f, 0.56f);
+    public static readonly Rgb MiddayFogColor = new(0.65f, 0.72f, 0.80f);
+    public static readonly Rgb MiddayCloudTint = new(0.97f, 0.98f, 1.00f);
+    public const float MiddayAmbientContribution = 0.80f;
+
+    // Horizon / dawn anchor (~1-2 deg solar elevation) driven by strong Rayleigh extinction
+    // of blue light along long optical paths (m ~ 20-30) and forward Mie scattering.
+    private static readonly Rgb HorizonLightColor = new(1.00f, 0.64f, 0.36f);
+    private const float HorizonLightEnergy = 0.84f;
+    private static readonly Rgb HorizonSunDisc = new(1.00f, 0.58f, 0.24f);
+    private static readonly Rgb HorizonSkyTop = new(0.065f, 0.165f, 0.44f);
+    private static readonly Rgb HorizonSkyHorizon = new(0.92f, 0.62f, 0.42f);
+    private static readonly Rgb HorizonSolarHorizon = new(1.00f, 0.62f, 0.26f);
+    private static readonly Rgb HorizonAntiSolarHorizon = new(0.42f, 0.46f, 0.64f);
+    private static readonly Rgb HorizonGroundBottom = new(0.24f, 0.22f, 0.20f);
+    private static readonly Rgb HorizonGroundHorizon = new(0.56f, 0.47f, 0.39f);
+    private static readonly Rgb HorizonFogColor = new(0.84f, 0.62f, 0.48f);
+    private static readonly Rgb HorizonCloudTint = new(1.00f, 0.82f, 0.64f);
+
+    /// <summary>
+    /// Active scene atmosphere state (updated by Main / MultiplayerMain / Gallery so
+    /// aircraft canopy shaders pick up the same sky without hardcoding cool midday blue).
+    /// </summary>
+    public static SkyAtmosphereState Current { get; set; } = Evaluate(DefaultMiddayElevationDeg);
+
+    /// <summary>Active scene sun direction (pointing toward the sun, unit length in Godot world space).</summary>
+    public static (float X, float Y, float Z) CurrentSunDirection { get; set; } = (-0.426f, 0.669f, 0.609f);
+
+    /// <summary>
+    /// Kasten &amp; Young (1989) relative optical air mass <c>m(theta)</c> for solar elevation
+    /// in degrees (clamped to [0.25, 90]). Equals 1.0 at zenith, ~1.49 at 42 deg, ~7.3 at
+    /// 7.5 deg, ~11.4 at 4.5 deg, and ~31.8 at 0.25 deg.
+    /// </summary>
+    public static float OpticalAirMass(float elevationDegrees)
+    {
+        double deg = Math.Clamp(elevationDegrees, 0.25, 90.0);
+        double rad = deg * (Math.PI / 180.0);
+        double denom = Math.Sin(rad) + 0.50572 * Math.Pow(deg + 6.07995, -1.6364);
+        return (float)(1.0 / Math.Max(denom, 1e-4));
+    }
+
+    /// <summary>
+    /// Smooth, monotonic low-sun blend factor in [0, 1]:
+    /// 0.0 for elevations &gt;= 24 deg (exact midday invariance), rising smoothly through
+    /// golden hour (~0.66 at 7.5 deg) and dawn (~0.84 at 4.5 deg) to 1.0 near the horizon.
+    /// </summary>
+    public static float LowSunFactor(float elevationDegrees)
+    {
+        float deg = Math.Clamp(elevationDegrees, 0.25f, 90.0f);
+        if (deg >= LowSunStartElevationDeg)
+        {
+            return 0.0f;
+        }
+
+        // Physical Beer-Lambert-inspired Rayleigh attenuation excess over the 24 deg threshold,
+        // multiplied by a smooth C1 gate so the curve departs gently at 24 deg.
+        float m = OpticalAirMass(deg);
+        float mStart = OpticalAirMass(LowSunStartElevationDeg);
+        float excess = Math.Max(0.0f, m - mStart);
+        float atten = 1.0f - MathF.Exp(-0.205f * excess);
+        float u = Math.Clamp((LowSunStartElevationDeg - deg) / 10.0f, 0.0f, 1.0f);
+        float gate = u * u * (3.0f - 2.0f * u);
+        return Math.Clamp(atten * gate, 0.0f, 1.0f);
+    }
+
+    /// <summary>Evaluates all coupled sky, sun, fog and reflection colours at <paramref name="elevationDegrees"/>.</summary>
+    public static SkyAtmosphereState Evaluate(float elevationDegrees)
+    {
+        float deg = Math.Clamp(elevationDegrees, 0.25f, 90.0f);
+        float airMass = OpticalAirMass(deg);
+        float lowSun = LowSunFactor(deg);
+
+        if (lowSun <= 0.0f)
+        {
+            return new SkyAtmosphereState(
+                SunElevationDegrees: deg,
+                OpticalAirMass: airMass,
+                LowSunFactor: 0.0f,
+                DirectionalLightColor: MiddayLightColor,
+                DirectionalLightEnergy: MiddayLightEnergy,
+                SunDiscColor: MiddaySunDisc,
+                SkyTopColor: MiddaySkyTop,
+                SkyHorizonColor: MiddaySkyHorizon,
+                SkySolarHorizonColor: MiddaySkyHorizon,
+                SkyAntiSolarHorizonColor: MiddaySkyHorizon,
+                GroundBottomColor: MiddayGroundBottom,
+                GroundHorizonColor: MiddayGroundHorizon,
+                FogLightColor: MiddayFogColor,
+                CloudTint: MiddayCloudTint,
+                AmbientSkyContribution: MiddayAmbientContribution,
+                SunGlowStrength: 0.0f);
+        }
+
+        // Subtle mid-golden intermediate colour (~8-12 deg) before deepening to burnt-orange
+        // right at the horizon (< 5 deg), avoiding muddy midtones.
+        float goldenStage = MathF.Pow(lowSun, 0.85f);
+        float deepStage = MathF.Pow(lowSun, 1.45f);
+
+        Rgb lightColor = Rgb.Lerp(MiddayLightColor, HorizonLightColor, goldenStage);
+        float lightEnergy = MiddayLightEnergy + (HorizonLightEnergy - MiddayLightEnergy) * deepStage;
+        Rgb sunDisc = Rgb.Lerp(MiddaySunDisc, HorizonSunDisc, goldenStage);
+
+        Rgb skyTop = Rgb.Lerp(MiddaySkyTop, HorizonSkyTop, goldenStage);
+        Rgb skyHorizon = Rgb.Lerp(MiddaySkyHorizon, HorizonSkyHorizon, goldenStage);
+        Rgb solarHorizon = Rgb.Lerp(MiddaySkyHorizon, HorizonSolarHorizon, MathF.Pow(lowSun, 0.78f));
+        Rgb antiSolarHorizon = Rgb.Lerp(MiddaySkyHorizon, HorizonAntiSolarHorizon, goldenStage);
+
+        Rgb groundBottom = Rgb.Lerp(MiddayGroundBottom, HorizonGroundBottom, goldenStage);
+        Rgb groundHorizon = Rgb.Lerp(MiddayGroundHorizon, HorizonGroundHorizon, goldenStage);
+        Rgb fogColor = Rgb.Lerp(MiddayFogColor, HorizonFogColor, goldenStage);
+        Rgb cloudTint = Rgb.Lerp(MiddayCloudTint, HorizonCloudTint, goldenStage);
+
+        // Keep ambient skylight softly balanced so shadow sides pick up the warm/cool sky
+        // dome without crushing dark cockpit/camo details.
+        float ambient = MiddayAmbientContribution + 0.12f * lowSun;
+        float glow = lowSun;
+
+        return new SkyAtmosphereState(
+            SunElevationDegrees: deg,
+            OpticalAirMass: airMass,
+            LowSunFactor: lowSun,
+            DirectionalLightColor: lightColor,
+            DirectionalLightEnergy: lightEnergy,
+            SunDiscColor: sunDisc,
+            SkyTopColor: skyTop,
+            SkyHorizonColor: skyHorizon,
+            SkySolarHorizonColor: solarHorizon,
+            SkyAntiSolarHorizonColor: antiSolarHorizon,
+            GroundBottomColor: groundBottom,
+            GroundHorizonColor: groundHorizon,
+            FogLightColor: fogColor,
+            CloudTint: cloudTint,
+            AmbientSkyContribution: ambient,
+            SunGlowStrength: glow);
+    }
+}

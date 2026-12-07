@@ -10,18 +10,28 @@ uniform sampler2D geo_wide_tex : source_color, filter_linear_mipmap_anisotropic,
 uniform sampler2D geo_near_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 geo_wide_rect = vec4(0.0, 0.0, 1.0, 1.0);
 uniform vec4 geo_near_rect = vec4(0.0, 0.0, 1.0, 1.0);
+// Optional 0.5° geodetic detail ortho tier (3,600 px/deg, ~31 m N-S, absent = off).
+uniform bool geo_detail_enabled = false;
+uniform sampler2D geo_detail_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform vec4 geo_detail_rect = vec4(0.0, 0.0, 1.0, 1.0);
+uniform int geo_detail_mask = 0;
 // Forest canopy (spec 0017), additive: R = coverage, G = canopy height,
 // B = conifer share. Sampled through the same map_rect as the landcover, so the
 // far-field/LOD ring code is untouched. Height fades in past 4 km.
 uniform sampler2D canopy_tex : filter_linear_mipmap, repeat_disable;
 uniform float canopy_enabled = 0.0;
 uniform float canopy_height_m = 16.0;
+// Optional east canopy page for regions beyond +2,000 km east (globe only, absent = off).
+uniform sampler2D canopy_east_tex : filter_linear_mipmap, repeat_disable;
+uniform vec4 canopy_east_rect = vec4(2000000.0, -2000000.0, 2000000.0, 4000000.0);
+uniform float canopy_east_enabled = 0.0;
 // Detailed forest pages: R = coverage, G = coverage times needleleaf share.
 uniform sampler2DArray forest_pages : filter_linear_mipmap, repeat_disable;
 uniform vec2 forest_page_origin;
 uniform vec2 forest_page_center;
 uniform int forest_page_visible = 0;
 uniform float forest_page_strength = 0.0;
+uniform float forest_understory_strength = 0.0;
 // Sea/water correction mask (spec 0010): R = land below sea level,
 // G = 1944 water override. Nearest filtering keeps classes from blending.
 uniform sampler2D mask_tex : filter_nearest_mipmap, repeat_disable;
@@ -68,6 +78,9 @@ instance uniform float curvature = 0.0;
 instance uniform vec3 globe_grid = vec3(0.0);
 instance uniform vec3 lod_tint = vec3(1.0, 0.0, 1.0);
 uniform int lod_debug = 0;
+// Render-space XZ focus position (east - originEast, -(north - originNorth)) driving
+// continuous CDLOD vertex + normal geomorphing across near chunks and far clipmap rings.
+uniform vec2 terrain_focus = vec2(0.0);
 const float EARTH_RADIUS = 6371000.0;
 varying vec3 world_pos;
 varying vec2 source_pos;
@@ -111,6 +124,29 @@ float inset_weight(vec2 uv, float feather) {
     return weight.x * weight.y;
 }
 
+bool geo_detail_in_mask(ivec2 cell, int mask) {
+    if (any(lessThan(cell, ivec2(0))) || any(greaterThan(cell, ivec2(1))))
+        return false;
+    return (mask & (1 << (cell.y * 2 + cell.x))) != 0;
+}
+
+float geo_detail_tile_weight(vec2 uv) {
+    if (any(lessThan(uv, vec2(0.0))) || any(greaterThanEqual(uv, vec2(1.0))))
+        return 0.0;
+    vec2 grid = uv * 2.0;
+    ivec2 cell = ivec2(floor(grid));
+    if (!geo_detail_in_mask(cell, geo_detail_mask))
+        return 0.0;
+    vec2 inner = fract(grid);
+    ivec2 side = ivec2(inner.x < 0.5 ? -1 : 1, inner.y < 0.5 ? -1 : 1);
+    vec2 edge = min(inner, 1.0 - inner);
+    vec2 feather = smoothstep(vec2(0.0), vec2(0.09), edge);
+    float x = geo_detail_in_mask(cell + ivec2(side.x, 0), geo_detail_mask) ? 1.0 : feather.x;
+    float y = geo_detail_in_mask(cell + ivec2(0, side.y), geo_detail_mask) ? 1.0 : feather.y;
+    float corner = geo_detail_in_mask(cell + side, geo_detail_mask) ? 1.0 : max(feather.x, feather.y);
+    return min(min(x, y), corner);
+}
+
 bool detail_in_mask(ivec2 cell, int mask) {
     if (any(lessThan(cell, ivec2(0))) || any(greaterThan(cell, ivec2(2))))
         return false;
@@ -149,42 +185,73 @@ float detail_coarse_edge(vec2 uv) {
     return max(max(x, y), corner);
 }
 
+vec4 sample_canopy_lod(vec2 pos) {
+    vec2 uv_main = (pos - map_rect.xy) / map_rect.zw;
+    if (canopy_east_enabled <= 0.5) {
+        return textureLod(canopy_tex, clamp(uv_main, vec2(0.0), vec2(1.0)), 0.0);
+    }
+    if (all(greaterThanEqual(uv_main, vec2(0.0))) && all(lessThanEqual(uv_main, vec2(1.0)))) {
+        return textureLod(canopy_tex, uv_main, 0.0);
+    }
+    vec2 uv_east = (pos - canopy_east_rect.xy) / canopy_east_rect.zw;
+    if (all(greaterThanEqual(uv_east, vec2(0.0))) && all(lessThanEqual(uv_east, vec2(1.0)))) {
+        return textureLod(canopy_east_tex, uv_east, 0.0);
+    }
+    return vec4(0.0);
+}
+
+vec4 sample_canopy_grad(vec2 pos, vec2 dpx, vec2 dpy) {
+    vec2 uv_main = (pos - map_rect.xy) / map_rect.zw;
+    if (all(greaterThanEqual(uv_main, vec2(0.0))) && all(lessThanEqual(uv_main, vec2(1.0)))) {
+        return textureGrad(canopy_tex, uv_main, dpx / map_rect.zw, dpy / map_rect.zw);
+    }
+    vec2 uv_east = (pos - canopy_east_rect.xy) / canopy_east_rect.zw;
+    if (all(greaterThanEqual(uv_east, vec2(0.0))) && all(lessThanEqual(uv_east, vec2(1.0)))) {
+        return textureGrad(canopy_east_tex, uv_east, dpx / canopy_east_rect.zw, dpy / canopy_east_rect.zw);
+    }
+    return vec4(0.0);
+}
+
 void vertex() {
     vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+    source_pos = globe_grid.z > 0.5 ? UV + globe_grid.xy : world.xz;
+    // Continuous CDLOD geomorphing (CUSTOM0 = (dPos, ±morphStart), CUSTOM1 = (dNrm, morphEnd)).
+    // Negative CUSTOM0.w selects Chebyshev box distance (far clipmap rings); positive selects
+    // Euclidean distance (circular near chunks). Zero/unset defaults skip morphing cleanly.
+    float morph_start = abs(CUSTOM0.w);
+    float morph_end = CUSTOM1.w;
+    if (morph_end > morph_start) {
+        vec2 df = source_pos - terrain_focus;
+        float metric = CUSTOM0.w < 0.0 ? max(abs(df.x), abs(df.y)) : length(df);
+        float m = smoothstep(morph_start, morph_end, metric);
+        VERTEX += CUSTOM0.xyz * m;
+        NORMAL = normalize(NORMAL + CUSTOM1.xyz * m);
+        world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+    }
     if (curvature > 0.0) {
         vec2 delta = world.xz - CAMERA_POSITION_WORLD.xz;
         float distance = length(delta);
-        float ramp = smoothstep(8000.0, 16000.0, distance);
+        float ramp = smoothstep(10500.0, 18500.0, distance);
         float drop = dot(delta, delta) / (2.0 * EARTH_RADIUS) * ramp * curvature;
         VERTEX.y -= drop;
         world.y -= drop;
     }
     world_pos = world;
-    source_pos = globe_grid.z > 0.5 ? UV + globe_grid.xy : world.xz;
     geographic_pos = UV2;
     world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
     if (canopy_enabled > 0.5) {
-        // The height offset stays outside the near/detail ring at every altitude.
-        // Inside it the ortho, the OSM-draped roads/streams/hedges and the
-        // structure bases all sit on the CPU terrain surface (`_map.HeightAt`),
-        // so a shader-only lift of up to 22 m would bury them under the canopy.
-        // Above ~2 km AGL the tree tiers are empty, but the canopy *tint* alone
-        // removes the pale disc (see fragment()); only the far canopy volume
-        // beyond 4 km needs the height cue.
+        // Keep the shader-only vertex lift outside the range of CPU-grounded
+        // 3D geometry: L1/L2 structures draw to 21 km (StructureStreamer
+        // FarFadeEnd) and WaterwayStreamer water tiles cover ±16-24 km under
+        // --globe (where FarWaterMask is off). Lifting vertices inside that
+        // radius raises the coarse 976 m canopy above river surfaces and
+        // merged city blocks and buries them. Inside 24 km, canopy tint and
+        // the 16 m forest_pages crown relief carry the forest without moving
+        // terrain heights.
         float horizontal = length(world_pos.xz - CAMERA_POSITION_WORLD.xz);
-        float camera_agl = max(0.0, CAMERA_POSITION_WORLD.y - world_pos.y);
-        float high = smoothstep(400.0, 1500.0, camera_agl);
-        if (horizontal > 4000.0) {
-            vec2 canopy_uv = clamp((source_pos - map_rect.xy) / map_rect.zw,
-                vec2(0.0), vec2(1.0));
-            vec4 canopy = textureLod(canopy_tex, canopy_uv, 0.0);
-            float distance_to_camera = distance(world_pos, CAMERA_POSITION_WORLD);
-            // At low level the height offset only fades in past 3.5 km so the
-            // surface under the aircraft stays flat; from altitude the canopy also
-            // applies below the camera (that is where its volume reads).
-            float fade_start = mix(3500.0, 0.0, high);
-            float fade_end = mix(8500.0, 2200.0, high);
-            float canopy_fade = smoothstep(fade_start, fade_end, distance_to_camera);
+        if (horizontal > 24000.0) {
+            vec4 canopy = sample_canopy_lod(source_pos);
+            float canopy_fade = smoothstep(24000.0, 29000.0, horizontal);
             VERTEX.y += canopy.r * (0.55 + 0.45 * canopy.g)
                 * canopy_height_m * canopy_fade;
         }
@@ -220,6 +287,15 @@ void fragment() {
         vec4 near_photo = textureGrad(geo_near_tex, near_uv, gdx / geo_near_rect.zw, gdy / geo_near_rect.zw);
         albedo = mix(vec3(0.12, 0.14, 0.08), wide.rgb, wide.a * inset_weight(wide_uv, 0.025));
         albedo = mix(albedo, near_photo.rgb, near_photo.a * inset_weight(near_uv, 0.15));
+        if (geo_detail_enabled && geo_detail_mask != 0) {
+            vec2 gdetail_uv = (geographic_pos - geo_detail_rect.xy) / geo_detail_rect.zw;
+            float gdetail_w = geo_detail_tile_weight(gdetail_uv);
+            if (gdetail_w > 0.0) {
+                vec3 gdetail = textureGrad(geo_detail_tex, gdetail_uv,
+                    gdx / geo_detail_rect.zw, gdy / geo_detail_rect.zw).rgb;
+                albedo = mix(albedo, gdetail, gdetail_w);
+            }
+        }
     } else if (max(max(mid_weight, detail_weight), local_weight) < 1.0) {
         albedo = textureGrad(ortho_tex, uv, dx / map_rect.zw, dy / map_rect.zw).rgb;
     }
@@ -260,15 +336,18 @@ void fragment() {
     vec2 forest_map = vec2(0.0);
     vec2 forest_dx = vec2(0.0);
     vec2 forest_dy = vec2(0.0);
-    bool forest_detail = forest_page_visible != 0 && forest_page_strength > 0.0;
+    bool forest_detail = forest_page_visible != 0
+        && (forest_page_strength > 0.0 || forest_understory_strength > 0.0);
     float forest_blend = 0.0;
+    float forest_dist2 = 0.0;
     if (forest_detail) {
-        forest_map = (world_pos.xz + forest_page_origin) * vec2(1.0, -1.0) / 16000.0;
+        forest_map = (source_pos + forest_page_origin) * vec2(1.0, -1.0) / 16000.0;
         forest_dx = dFdx(forest_map);
         forest_dy = dFdy(forest_map);
         vec2 delta = world_pos.xz - CAMERA_POSITION_WORLD.xz;
+        forest_dist2 = dot(delta, delta);
         forest_blend = forest_page_strength
-            * (1.0 - smoothstep(72250000.0, 210250000.0, dot(delta, delta)));
+            * (1.0 - smoothstep(72250000.0, 210250000.0, forest_dist2));
     }
     // Below ~450 m the near/mid trees and the ortho carry the forest; skipping
     // the canopy shading there keeps the low-level frame budget.
@@ -298,7 +377,7 @@ void fragment() {
                         * (16000.0 * 16000.0 / (14.0 * 14.0));
                     float crown_weight = coverage * (1.0 - smoothstep(0.20, 2.10, footprint2));
                     if (crown_weight > 0.0) {
-                        vec3 crown = crown_noise((world_pos.xz + forest_page_origin) / 14.0);
+                        vec3 crown = crown_noise((source_pos + forest_page_origin) / 14.0);
                         detailed *= 1.0 + (crown.x - 0.5) * 0.44 * crown_weight;
                         crown_slope = crown.yz * (-0.55 * forest_blend * crown_weight);
                     }
@@ -310,7 +389,9 @@ void fragment() {
         // coarse mask in the distance/altitude blend or where pages are absent.
         if (forest_weight < 1.0) {
             vec4 canopy;
-            if (forest_detail) {
+            if (canopy_east_enabled > 0.5) {
+                canopy = sample_canopy_grad(source_pos, dx, dy);
+            } else if (forest_detail) {
                 vec2 scale = vec2(16000.0, -16000.0) / map_rect.zw;
                 canopy = textureGrad(canopy_tex, uv, forest_dx * scale, forest_dy * scale);
             } else {
@@ -329,6 +410,31 @@ void fragment() {
         }
         albedo = mix(albedo, detailed, forest_weight);
         canopy_edge = mix(canopy_edge, detail_coverage, forest_weight);
+    }
+    // Low-altitude under-canopy forest floor darkening under closed-canopy upland wood
+    // (forest.r >= 0.75 targets natural=wood/landuse=forest while leaving open wetland=swamp
+    // at 0.50 and clearings at 0.0 untouched). Active out to 5.5 km so both near->impostor
+    // (380-520 m) and impostor->mid (1800-2000 m) handovers sit over the same shaded floor.
+    if (forest_understory_strength > 0.001 && forest_page_visible != 0 && forest_dist2 < 30250000.0) {
+        vec2 page_u = floor(forest_map);
+        vec2 slot_u = mod(page_u, vec2(3.0));
+        int layer_u = int(slot_u.x + slot_u.y * 3.0);
+        if (all(lessThanEqual(abs(page_u - forest_page_center), vec2(1.0)))
+                && (forest_page_visible & (1 << layer_u)) != 0) {
+            vec2 f_under = textureGrad(forest_pages, vec3(fract(forest_map), float(layer_u)),
+                forest_dx, forest_dy).rg;
+            float closed_wood = smoothstep(0.62, 0.92, f_under.r);
+            if (closed_wood > 0.001) {
+                float needles = clamp(f_under.g / max(f_under.r, 0.001), 0.0, 1.0);
+                float under_fade = forest_understory_strength
+                    * (1.0 - smoothstep(12250000.0, 30250000.0, forest_dist2));
+                float dapple = 0.78 + 0.44 * value_noise((source_pos + forest_page_origin) / 11.0);
+                vec3 floor_tint = mix(vec3(0.36, 0.47, 0.28), vec3(0.24, 0.36, 0.24), needles);
+                float under_w = closed_wood * under_fade * 0.85;
+                albedo = mix(albedo, albedo * floor_tint * dapple, under_w);
+                canopy_edge = max(canopy_edge, under_w);
+            }
+        }
     }
 
     // Crown detail replaces ground grain inside resolved stands. When the pixel

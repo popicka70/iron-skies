@@ -72,6 +72,8 @@ public sealed partial class CombatVisual : Node3D
     /// </summary>
     private MultiMesh _tracers = null!;
     private StandardMaterial3D _tracerMaterial = null!;
+    private MultiMesh? _spitfireTracers;
+    private MultiMeshInstance3D? _spitfireTracersNode;
     private int _tracerCount;
 
     /// <summary>Tracers drawn on the last frame (the <c>[perf]</c> log).</summary>
@@ -114,6 +116,34 @@ public sealed partial class CombatVisual : Node3D
             MaterialOverride = _tracerMaterial,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         });
+
+        Shader? spitfireTracerShader = ResourceLoader.Load<Shader>("res://assets/shaders/spitfire_tracer.gdshader");
+        if (spitfireTracerShader is not null)
+        {
+            var spitMat = new ShaderMaterial
+            {
+                Shader = spitfireTracerShader,
+                RenderPriority = 2,
+            };
+            _spitfireTracers = new MultiMesh
+            {
+                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+                UseCustomData = true,
+                InstanceCount = 512,
+                VisibleInstanceCount = 0,
+                Mesh = BuildSpitfireTracerMesh(),
+            };
+            _spitfireTracersNode = new MultiMeshInstance3D
+            {
+                Name = "SpitfireTracers",
+                Multimesh = _spitfireTracers,
+                MaterialOverride = spitMat,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                CustomAabb = new Aabb(new Vector3(-50_000f, -50_000f, -50_000f), new Vector3(100_000f, 100_000f, 100_000f)),
+                Visible = false,
+            };
+            AddChild(_spitfireTracersNode);
+        }
         if (Globe is not null)
         {
             _netStores = new MultiMesh
@@ -220,18 +250,64 @@ public sealed partial class CombatVisual : Node3D
         }
 
         int count = 0;
+        int spitfireCount = 0;
 
-        // Fixed-gun rounds (unchanged): every projectile is a head+tail streak.
+        // Fixed-gun rounds: Spitfire LF Mk IX uses opt-in 1944 RAF tracer belting
+        // (1-in-4 20 mm yellow-white, 1-in-5 Browning crimson-orange) with luminous crossed-quad
+        // streaks blended cleanly from the C-wing barrels onto the authoritative ballistic path.
+        // Every other aircraft keeps the original BoxMesh tracer path byte-for-byte unchanged.
         for (int s = 0; s < _sims.Count; s++)
         {
             AircraftSimulator sim = _sims[s];
+            bool spitfireFx = _spitfireTracers is not null
+                && AircraftVisual.UsesShowcaseCombatFx(sim.Definition.Id);
             for (int p = 0; p < sim.Weapons.Projectiles.Count; p++)
             {
                 Projectile projectile = sim.Weapons.Projectiles[p];
-                Vector3 head = CombatPosition(projectile.Position);
-                Vector3 tail = CombatPosition(
+                if (spitfireFx)
+                {
+                    var style = SpitfireCombatFxModel.ClassifyTracer(projectile.SlotIndex, projectile.RoundIndex);
+                    if (style.Kind == SpitfireCombatFxModel.TracerKind.None)
+                    {
+                        continue;
+                    }
+
+                    Vector3 head = CombatPosition(projectile.Position);
+                    // Never extend a brand-new tracer streak backward behind the gun muzzle.
+                    double tailSec = System.Math.Min(projectile.Age, style.TailSeconds);
+                    if (tailSec < 0.002)
+                    {
+                        continue;
+                    }
+                    Vector3 tail = CombatPosition(
+                        projectile.Position - projectile.Velocity * tailSec);
+                    float blend = SpitfireCombatFxModel.ComputeMuzzleBlendWeight(projectile.Age);
+                    if (blend > 0.001f && projectile.SlotIndex >= 0 && projectile.SlotIndex < sim.Weapons.SlotCount)
+                    {
+                        // Smoothly blend visual origin from C-wing barrel tip to authoritative ballistic path.
+                        var visMuzzle = SpitfireCombatFxModel.GetVisualMuzzleGodot(projectile.SlotIndex, projectile.RoundIndex);
+                        Vec3 visBody = new(-visMuzzle.Z, visMuzzle.X, -visMuzzle.Y);
+                        Vec3 simBody = sim.Weapons.SlotDefinition(projectile.SlotIndex).MuzzleOffsetBody;
+                        Vec3 deltaWorld = sim.State.Orientation.Rotate(visBody - simBody);
+                        Vector3 shift = (CombatPosition(sim.State.Position + deltaWorld)
+                            - CombatPosition(sim.State.Position)) * blend;
+                        head += shift;
+                        tail += shift;
+                    }
+                    AddSpitfireTracer(
+                        head,
+                        tail,
+                        style.ThicknessM,
+                        style.Kind == SpitfireCombatFxModel.TracerKind.BrowningMg ? 1.0f : 0.0f,
+                        (float)projectile.Age,
+                        ref spitfireCount);
+                    continue;
+                }
+
+                Vector3 gHead = CombatPosition(projectile.Position);
+                Vector3 gTail = CombatPosition(
                     projectile.Position - projectile.Velocity * 0.02);
-                AddTracer(head, tail, ref count);
+                AddTracer(gHead, gTail, ref count);
             }
         }
 
@@ -293,7 +369,75 @@ public sealed partial class CombatVisual : Node3D
             stores.VisibleInstanceCount = activeStores;
         }
         _tracers.VisibleInstanceCount = count;
-        _tracerCount = count;
+        if (_spitfireTracers is not null && _spitfireTracersNode is not null)
+        {
+            _spitfireTracers.VisibleInstanceCount = spitfireCount;
+            _spitfireTracersNode.Visible = spitfireCount > 0;
+        }
+        _tracerCount = count + spitfireCount;
+    }
+
+    private static ArrayMesh BuildSpitfireTracerMesh()
+    {
+        // Unit crossed-quad streak along +Z (-0.5 head -> +0.5 tail), width 1.0 across X/Y.
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+
+        void AddPlane(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 n)
+        {
+            void Emit(Vector3 v, Vector2 uv)
+            {
+                st.SetNormal(n);
+                st.SetUV(uv);
+                st.AddVertex(v);
+            }
+            Emit(a, new Vector2(0.0f, 0.0f));
+            Emit(b, new Vector2(0.0f, 1.0f));
+            Emit(c, new Vector2(1.0f, 1.0f));
+            Emit(a, new Vector2(0.0f, 0.0f));
+            Emit(c, new Vector2(1.0f, 1.0f));
+            Emit(d, new Vector2(1.0f, 0.0f));
+        }
+
+        AddPlane(
+            new Vector3(-0.5f, 0.0f, -0.5f),
+            new Vector3(0.5f, 0.0f, -0.5f),
+            new Vector3(0.5f, 0.0f, 0.5f),
+            new Vector3(-0.5f, 0.0f, 0.5f),
+            Vector3.Up);
+        AddPlane(
+            new Vector3(0.0f, -0.5f, -0.5f),
+            new Vector3(0.0f, 0.5f, -0.5f),
+            new Vector3(0.0f, 0.5f, 0.5f),
+            new Vector3(0.0f, -0.5f, 0.5f),
+            Vector3.Right);
+
+        return st.Commit();
+    }
+
+    private void AddSpitfireTracer(
+        Vector3 head, Vector3 tail, float thickness, float isMg, float age, ref int count)
+    {
+        if (_spitfireTracers is null || count >= _spitfireTracers.InstanceCount)
+        {
+            return;
+        }
+
+        Vector3 d = tail - head;
+        float len = d.Length();
+        if (len < 0.05f)
+        {
+            return;
+        }
+
+        Vector3 z = d / len;
+        Vector3 helper = Mathf.Abs(z.Y) < 0.9f ? Vector3.Up : Vector3.Right;
+        Vector3 x = z.Cross(helper).Normalized();
+        Vector3 y = z.Cross(x);
+        var basis = new Basis(x * thickness, y * thickness, z * len);
+        _spitfireTracers.SetInstanceTransform(count, new Transform3D(basis, (head + tail) * 0.5f));
+        _spitfireTracers.SetInstanceCustomData(count, new Color(isMg, age, 0.0f, 1.0f));
+        count++;
     }
 
     /// <summary>

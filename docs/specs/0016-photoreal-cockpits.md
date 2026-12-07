@@ -2,7 +2,7 @@
 
 **Status:** active
 
-**Updated:** 2026-12-05
+**Updated:** 2026-12-06
 
 **Area:** aircraft art, rendering, tools
 
@@ -33,7 +33,7 @@ and overlays.
 
 | Type | Detailed fit | Review |
 | --- | --- | --- |
-| Spitfire LF Mk IX | High-back, Mk II reflector | Round 2 look accepted; geometry fix 0 defects, owner-eye unchanged |
+| Spitfire LF Mk IX | High-back, Mk II reflector (showcase refit to MH434 exterior; 248,543 tris, 1,628 named parts, dedicated finish shader) | Geometry gate 0 defects (glazing 0.11 mm, frames 5.25 mm, clearance 244.19 mm); GPU before/after reviewed |
 | Spitfire F Mk XIVe | Low clear-view hood, Gyro Gunsight Mk II | Continuous swept bow; geometry fix 0 defects; owner-eye reviewed |
 | Bf 109 G-6 | Angular Erla Haube, clear rear armour, centreline Revi 16 B; 110,816 triangles, 42 GLB surfaces (4 shadow-only), one 2K atlas | Geometry look rework: 0 defects; owner-eye and gallery reviewed |
 | Bf 109 K-4 | Ring-fitted Erla Haube, K-4 MW 50 panel, centreline Revi 16 B; 120,371 triangles, 43 GLB surfaces, one 2K atlas | Geometry fix: 0 defects; visual proof reviewed |
@@ -875,3 +875,38 @@ come from the sun, and the dials do not emit light.
   panel from the pilot eye and close the geometry gate at zero defects.
 - 2026-12-05 — `14941d7` — fit the two-seat Mosquito FB VI cockpit and paired Merlin
   instruments to its unchanged exterior; geometry gate reports zero defects.
+- 2026-12-06 — `1caca8d6` — Spitfire LF Mk IX showcase Phase 2 cockpit: excluded
+  `spitfire-cockpit-alexios/` for War Thunder Dagor asset naming indicators; refitted
+  Iron Skies' 100% original `build_spitfire_cockpit.py` directly to the new MH434 exterior
+  `Canopy` BVH (`glazing_fit` 0.11 mm, `frames_hug_glass` 5.25 mm, `pilot_clearance_view`
+  244.19 mm, 0 defects, 248,543 tris, 1,628 parts), upgraded `spitfire_dial_atlas.py` with
+  bezel shadows and AP 1565J redlines, added Mk IX crash-pad/floodlight/dimmer/jettison
+  hardware, and added dedicated `spitfire_cockpit_finish.gdshader` in `SpitfireCockpit.cs`
+  without affecting other aircraft. `cockpit_smoke_test.sh` PASS.
+- 2026-12-07 — `aa044963`, `361ffd3f` — Spitfire LF Mk IX showcase round 2 cockpit polish:
+  dedicated `spitfire_canopy_glass.gdshader` wired via `SetSpitfireShowcaseGlass` (shared
+  `SetGlass` untouched) eliminating the Mk II sight combiner's visible alpha box against bright
+  clouds and adding subtle world-space Schlick Fresnel reflections on interior Perspex/windscreen;
+  smoothed faceted controls in `build_spitfire_cockpit.py` (36×17 pleated rubber bellows boot,
+  64×20 toroidal cord-wrapped spade grip, sculpted Bakelite knobs with locknut collars, 48-seg
+  throttle quadrant cheeks, smooth pedal stirrups and gear gate); expanded `spitfire_dial_atlas.py`
+  to 6×6 (2048×2048) with 9 operational side-console/footwell stencils; extended
+  `spitfire_cockpit_finish.gdshader` across steel/fasteners/brass/rubber/red hardware for
+  localized footwell grime, console grease and brushed wear. Cockpit GLB 13.71 MB (262,655 tris),
+  `check_cockpit_parts.py` OK, `check_cockpit_fit.py` OK, `check_cockpit_geometry.py` 0 defects,
+  `cockpit_smoke_test.sh spitfire-mk9` PASS.
+- 2026-12-07 — `fb07fdc5`, `16a0f9c8`, `8502e687`, `9cced71a` — Spitfire LF Mk IX showcase
+  round 3 cockpit & canopy updates: added aircraft-local 512×256 equirectangular canopy
+  reflection map (`spitfire_canopy_refl_int.png`) wired into `SetSpitfireShowcaseGlass` so
+  curved Perspex hood/quarter panes reflect the hero instrument panel, coaming, and wings
+  (+0.150 ms at 1280×720 on RX 9060 XT RADV, 0 extra draw calls, +1.0 MB texture VRAM);
+  verified seated exterior pilot (`spitfire-mk9_pilot.glb`) hides cleanly in cockpit view
+  (`hero_glazing_clear=71.9 mm`, 0 geometry defects); hid take-off prompt under `--no-hud`
+  across all aircraft (`HudMessagePolicy.cs` + 4 tests); captured dawn cockpit frame in
+  `docs/media/showcase/05-cockpit-dawn.jpg`.
+- 2026-12-07 — `17047d97`, `e31b07b2`, `7f7fcd80` — showcase environment pass: wired live
+  scene low-sun sky/horizon/sun uniforms (`SkyAtmosphereApplier`) into
+  `spitfire_canopy_glass.gdshader` (interior and exterior) so curved Perspex reflections
+  pick up dawn/golden-hour warmth while staying bit-identical at midday; upgraded 1944
+  airfields/aprons and per-wheel ground contact AO; regenerated all six showcase frames in
+  `docs/media/showcase/` (+0.072 ms cockpit dawn, −0.173 ms ground mean at 1280×720).

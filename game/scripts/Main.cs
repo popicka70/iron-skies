@@ -502,6 +502,7 @@ public partial class Main : Node3D
     private GlobeGeodesy.Geodetic? _geodeticSpawn;
     private double _spawnAltitude = -1.0;
     private double _spawnHeadingRad;
+    private bool _spawnHeadingSet;
     private bool _legacyFar;
     private bool _globe;
     private GlobeFlight? _globeFlight;
@@ -515,6 +516,7 @@ public partial class Main : Node3D
     private long _globeProfileTimestamp;
     private Godot.Environment _environment = null!;
     private DirectionalLight3D? _sun;
+    private SkyAtmosphereState _atmosphere = SkyAtmosphereModel.Evaluate(SkyAtmosphereModel.DefaultMiddayElevationDeg);
     private Color _skyTop = new(0.15f, 0.32f, 0.62f);
     private Color _skyHorizon = new(0.68f, 0.76f, 0.84f);
     private ViewRangeController _viewRange = null!;
@@ -550,6 +552,35 @@ public partial class Main : Node3D
     private bool _hudVisible = true;
     private bool _forceCockpitOverlay;
     private bool _useHeroCockpit = true;
+    // Spitfire pilot-eye life (engine-RPM vibration + G-induced head offset):
+    // opt-out via --no-cockpit-life, and automatically off in fixed-camera capture/gate runs.
+    private bool _cockpitLifeOptOut;
+    private SpitfireCockpitMotionModel.PilotLifeState _cockpitLifeState;
+    // Optional opt-in demo/capture flags (defaults-off; never affect normal flight or gates).
+    private Controls? _demoControls;
+    private bool _seedGearFlaps;
+    private bool _wingmenTrail;
+    private SpitfireExteriorMotionModel.CanopyOverrideMode _canopyOverrideMode =
+        SpitfireExteriorMotionModel.CanopyOverrideMode.Auto;
+    private float _canopyOverrideFraction;
+    private double _humidityOverride = -1.0;
+    private (double StructuralLoss, double Engine, double Fuel, double Fire)? _demoDamage;
+    private string? _recordAudioPath;
+    private double _recordAudioSeconds = 7.0;
+    private string? _demoAudioSequence;
+    private double _demoAudioElapsed;
+    private bool _demoAudioStarted;
+    private bool _demoAudioShutdownFired;
+    private int _demoAudioHitsTriggered;
+    private Vec3? _audioFlybyCamEnu;
+    private Vec3 _audioFlybyLookEnu;
+    private bool _hasPrevListenerPos;
+    private Vec3 _prevListenerPosEnu;
+    private readonly RemoteAircraftAudioState[] _remoteAudioScratch =
+        new RemoteAircraftAudioState[SpitfireSoundscapeSynth.MaxRemoteVoices];
+    private readonly double[] _remoteAudioDistSq =
+        new double[SpitfireSoundscapeSynth.MaxRemoteVoices];
+    private readonly AircraftState _wingmanTrailTarget = new();
     private double _hudTimer;
     private int _tick;
 
@@ -904,6 +935,7 @@ public partial class Main : Node3D
         if (double.TryParse(ReadUserOption("--heading"), out double headingDegrees))
         {
             _spawnHeadingRad = Mathf.DegToRad(headingDegrees);
+            _spawnHeadingSet = true;
         }
 
         _autopilot = HasUserFlag("--autopilot");
@@ -1111,6 +1143,80 @@ public partial class Main : Node3D
         _forceCockpitOverlay = HasUserFlag("--cockpit-overlay");
         _useHeroCockpit = !HasUserFlag("--legacy-cockpit");
         _lockCockpitLook = HasUserFlag("--lock-cockpit-look");
+        _cockpitLifeOptOut = HasUserFlag("--no-cockpit-life");
+        _wingmenTrail = HasUserFlag("--wingmen-trail");
+        _seedGearFlaps = HasUserFlag("--seed-gear-flaps");
+        if (ReadUserOption("--canopy") is { } canopyOpt)
+        {
+            if (string.Equals(canopyOpt, "open", StringComparison.OrdinalIgnoreCase))
+            {
+                _canopyOverrideMode = SpitfireExteriorMotionModel.CanopyOverrideMode.ForceOpen;
+            }
+            else if (string.Equals(canopyOpt, "closed", StringComparison.OrdinalIgnoreCase))
+            {
+                _canopyOverrideMode = SpitfireExteriorMotionModel.CanopyOverrideMode.ForceClosed;
+            }
+            else if (float.TryParse(
+                         canopyOpt, System.Globalization.NumberStyles.Float,
+                         System.Globalization.CultureInfo.InvariantCulture, out float frac)
+                     && float.IsFinite(frac))
+            {
+                _canopyOverrideMode = SpitfireExteriorMotionModel.CanopyOverrideMode.FixedFraction;
+                _canopyOverrideFraction = Mathf.Clamp(frac, 0.0f, 1.0f);
+            }
+        }
+        if (ReadUserOption("--demo-controls") is { } demoSpec)
+        {
+            string[] parts = demoSpec.Split(',');
+            double ParsePart(int index, double fallback) =>
+                index < parts.Length && double.TryParse(
+                    parts[index], System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out double v) && double.IsFinite(v)
+                    ? v : fallback;
+            _demoControls = new Controls(
+                Elevator: ParsePart(0, 0.0),
+                Aileron: ParsePart(1, 0.0),
+                Rudder: ParsePart(2, 0.0),
+                Throttle: ParsePart(3, 0.85),
+                Flaps: ParsePart(4, 0.0),
+                GearDown: ParsePart(5, 0.0),
+                Radiator: ParsePart(8, 0.5),
+                Brake: 0.0,
+                TrimElevator: ParsePart(6, 0.0),
+                TrimAileron: 0.0,
+                TrimRudder: ParsePart(7, 0.0),
+                Mixture: 0.85).Clamped();
+        }
+        if (ReadUserOption("--humidity") is { } humOpt
+            && double.TryParse(humOpt, System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out double humVal)
+            && double.IsFinite(humVal))
+        {
+            _humidityOverride = System.Math.Clamp(humVal, 0.0, 1.0);
+        }
+        if (ReadUserOption("--demo-damage") is { } dmgOpt)
+        {
+            string[] parts = dmgOpt.Split(',');
+            double ParseDmg(int index, double fallback) =>
+                index < parts.Length && double.TryParse(
+                    parts[index], System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out double v) && double.IsFinite(v)
+                    ? System.Math.Clamp(v, 0.0, 1.0) : fallback;
+            _demoDamage = (
+                StructuralLoss: ParseDmg(0, 0.35),
+                Engine: ParseDmg(1, 0.45),
+                Fuel: ParseDmg(2, 0.0),
+                Fire: ParseDmg(3, 0.0));
+        }
+        _recordAudioPath = ReadUserOption("--record-audio");
+        if (ReadUserOption("--record-audio-seconds") is { } recSecOpt
+            && double.TryParse(recSecOpt, System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out double recSec)
+            && double.IsFinite(recSec) && recSec > 0.1)
+        {
+            _recordAudioSeconds = System.Math.Clamp(recSec, 0.5, 30.0);
+        }
+        _demoAudioSequence = ReadUserOption("--demo-audio-sequence");
 
         if (float.TryParse(ReadUserOption("--look-yaw"), out float lookYaw))
         {
@@ -1203,22 +1309,48 @@ public partial class Main : Node3D
             LaunchConfig.StartLocation,
             GameSettings.StartLocation,
             "airfield").Id;
-        if (TheatreCatalog.FindStartLocation(_startLocationId) is null)
+        StartLocationEntry? resolvedStart = TheatreCatalog.FindStartLocation(_startLocationId);
+        if (resolvedStart is null)
         {
             GD.PushWarning(
                 $"[start] unknown start location '{_startLocationId}'; "
                 + "spawning at the airfield");
         }
 
+        bool startLocationEligible = !_spawnSet && _geodeticSpawn is null
+            && _missionKind == MissionKind.None
+            && !_takeoffTest && !_missionTest && !_damageTest
+            && !_structuresTest && !_forestsTest
+            && !_formationTest && !_gunnerTest && !_warmupTest
+            && !_strikeStart && !_huntStart && !_bomberStart && !_duel
+            && !_milanRoute && _replayData is null;
+
         string? requestedTheatre = ReadUserOption("--theatre");
         StartLocationResolver.TheatreSelection theatreSelection =
             StartLocationResolver.SelectTheatre(
                 requestedTheatre,
-                _globe ? TheatreCatalog.EuropeId : LaunchConfig.CurrentTheatre,
-                TheatreCatalog.FindStartLocation(_startLocationId)
-                    is { LayerId.Length: > 0 },
+                (_globe || (startLocationEligible && LaunchConfig.Globe))
+                    ? TheatreCatalog.EuropeId
+                    : LaunchConfig.CurrentTheatre,
+                startLocationEligible && resolvedStart is { RequiresEurope: true },
                 TheatreCatalog.EuropeId);
         _theatreRequest = theatreSelection.Theatre;
+
+        StartLocationResolver.GlobeSelection globeSelection =
+            StartLocationResolver.SelectGlobeMode(
+                HasUserFlag("--globe"),
+                startLocationEligible && LaunchConfig.Globe,
+                _replayData?.Globe is not null,
+                startLocationEligible && resolvedStart is { GlobeOnly: true },
+                theatreSelection.StartDropped);
+        if (globeSelection.Globe && !_globe)
+        {
+            _globe = true;
+        }
+        if (globeSelection.Note is { } globeNote)
+        {
+            GD.Print($"[start] {_startLocationId}: {globeNote}");
+        }
         if (_globe && (_legacyFar || _theatreRequest != TheatreCatalog.EuropeId
             || !TheatreCatalog.IsInstalled(TheatreCatalog.EuropeId)
             || _structuresTest))
@@ -1402,6 +1534,29 @@ public partial class Main : Node3D
         {
             CaptureInGameMenu(menuShot, HasUserFlag("--menu-confirm"));
         }
+
+        if (ReadUserOption("--terrain-lod-capture") is { } terrainLodPlan)
+        {
+            SetPhysicsProcess(false);
+            SetProcess(false);
+            _aircraft.Visible = false;
+            _hud.Visible = false;
+            _message.Visible = false;
+            _crosshair.Visible = false;
+            _cockpitPanel.Visible = false;
+            TerrainLodCapture.Run(
+                this, terrainLodPlan, _terrain, _heightmap, _renderOrigin, _worldRoot, _camera,
+                (east, north) =>
+                {
+                    if (_renderOrigin.Update(east, north))
+                    {
+                        if (_worldRoot is not null)
+                            _worldRoot.Position = _renderOrigin.WorldNodePosition;
+                        _renderOrigin.Globe?.Rebase(_renderOrigin.East, _renderOrigin.North);
+                        _terrain.SetRenderOrigin(_renderOrigin);
+                    }
+                });
+        }
     }
 
     private void RunTrimProbe()
@@ -1520,7 +1675,11 @@ public partial class Main : Node3D
                 Mixture: 0.9);
         }
 
-        if (_autopilot && !_structuresTest)
+        if (_demoControls is { } demoControls && !_structuresTest)
+        {
+            playerControls = demoControls with { Fire = _autoFire || demoControls.Fire };
+        }
+        else if (_autopilot && !_structuresTest)
         {
             // Hold the spawn heading and the altitude at the first autopilot tick with
             // the gentle bomber autopilot, so screenshots see a level aircraft.
@@ -1560,6 +1719,11 @@ public partial class Main : Node3D
                 Flaps = 0.0,
                 Fire = false,
             };
+        }
+
+        if (_demoAudioSequence is { } audioSeq && !_structuresTest)
+        {
+            playerControls = ApplyDemoAudioSequenceControls(audioSeq, playerControls, delta);
         }
 
         if (_obstacles is StructureObstacleField obstacleField)
@@ -1779,11 +1943,30 @@ public partial class Main : Node3D
 
             foreach (Wingman wingman in _wingmen)
             {
-                var (target, targetEcef) = NearestEnemyState(wingman);
-                Controls wingControls = wingman.Sim.Destroyed
-                    ? new Controls(GearDown: 0.0, Mixture: 0.9)
-                    : wingman.Pilot.Compute(wingman.Sim.State, target, PhysicsDt,
+                Controls wingControls;
+                if (wingman.Sim.Destroyed)
+                {
+                    wingControls = new Controls(GearDown: 0.0, Mixture: 0.9);
+                }
+                else if (_wingmenTrail && _enemies.Count == 0 && _bombers.Count == 0)
+                {
+                    Vec3 playerFwd = _sim.State.Orientation.Rotate(Vec3.UnitX);
+                    Vec3 playerRight = _sim.State.Orientation.Rotate(Vec3.UnitY);
+                    _wingmanTrailTarget.Position = _sim.State.Position
+                        - playerFwd * 24.0
+                        + playerRight * (wingman.Side * 6.5)
+                        + new Vec3(0.0, 0.0, 2.2);
+                    _wingmanTrailTarget.VelocityEnu = _sim.State.VelocityEnu;
+                    _wingmanTrailTarget.Orientation = _sim.State.Orientation;
+                    wingControls = wingman.Pilot.Compute(wingman.Sim.State, _wingmanTrailTarget, PhysicsDt);
+                    wingControls = wingControls with { Fire = false, GearDown = 0.0, Flaps = 0.0 };
+                }
+                else
+                {
+                    var (target, targetEcef) = NearestEnemyState(wingman);
+                    wingControls = wingman.Pilot.Compute(wingman.Sim.State, target, PhysicsDt,
                         wingman.Globe?.GridDirectionTo(targetEcef));
+                }
                 if (wingman.Globe is { } wingmanFlight)
                     wingmanFlight.Step(wingman.Sim, wingControls, PhysicsDt);
                 else
@@ -1898,13 +2081,25 @@ public partial class Main : Node3D
             _sim.State.Orientation, _sim.State.Position, _renderOrigin);
         if (PerfTrace.GlobeStages)
             PerfTrace.AddPose(Stopwatch.GetElapsedTime(poseStart).TotalMilliseconds);
+        double relHumidity = SpitfireCombatFxModel.EstimateHumidityFromWeather(
+            _weatherPreset?.VisibilityKm, _weatherPreset?.Name);
         _aircraft.UpdateFrom(_sim, delta, playerControls,
-            _globeFlight is { } navigationFlight ? navigationFlight.TrueHeading / GlobeGeodesy.Degrees : null);
+            _globeFlight is { } navigationFlight ? navigationFlight.TrueHeading / GlobeGeodesy.Degrees : null,
+            _playerTarget,
+            relHumidity);
+        _aircraft.UpdateGroundContact(_ground, _renderOrigin, _sim.State.Position, _sim.GearPosition);
         UpdateStrikeTrucks();
         _storeVisual.Update(
             _sim, _aircraft.GlobalTransform, _renderOrigin, delta,
             _storeHud.StationRemaining);
-        _playerSmoke.Update(_sim.Damage.Smoke, _sim.Damage.Fire);
+        if (AircraftVisual.UsesShowcaseCombatFx(_definition.Id))
+        {
+            _playerSmoke.Update(0.0, 0.0);
+        }
+        else
+        {
+            _playerSmoke.Update(_sim.Damage.Smoke, _sim.Damage.Fire);
+        }
         foreach (Enemy enemy in _enemies)
         {
             enemy.Smoke.Update(enemy.Sim.Damage.Smoke, enemy.Sim.Damage.Fire);
@@ -1915,6 +2110,8 @@ public partial class Main : Node3D
             enemy.Visual.Visible = !enemy.Sim.Destroyed
                 || enemy.Sim.State.Position.Z > _heightmap.HeightAt(
                     enemy.Sim.State.Position.X, enemy.Sim.State.Position.Y) + 2.0;
+            enemy.Visual.UpdateGroundContact(
+                _ground, _renderOrigin, enemy.Sim.State.Position, enemy.Sim.GearPosition);
             if (enemy.Sim.Destroyed)
             {
                 enemy.Down = true;
@@ -1931,6 +2128,8 @@ public partial class Main : Node3D
             bomber.Visual.Visible = !bomber.Sim.Destroyed
                 || bomber.Sim.State.Position.Z > _heightmap.HeightAt(
                     bomber.Sim.State.Position.X, bomber.Sim.State.Position.Y) + 2.0;
+            bomber.Visual.UpdateGroundContact(
+                _ground, _renderOrigin, bomber.Sim.State.Position, bomber.Sim.GearPosition);
             if (bomber.Sim.Destroyed)
             {
                 bomber.Down = true;
@@ -1947,6 +2146,8 @@ public partial class Main : Node3D
             wingman.Visual.Visible = !wingman.Sim.Destroyed
                 || wingman.Sim.State.Position.Z > _heightmap.HeightAt(
                     wingman.Sim.State.Position.X, wingman.Sim.State.Position.Y) + 2.0;
+            wingman.Visual.UpdateGroundContact(
+                _ground, _renderOrigin, wingman.Sim.State.Position, wingman.Sim.GearPosition);
         }
         if (_sim.Crashed && !_structureCrashLogged)
         {
@@ -1959,8 +2160,11 @@ public partial class Main : Node3D
                      + $"speed={_sim.Telemetry.SpeedMs:F1}");
         }
 
-        _audio.UpdateFrom(_sim, _throttle, _cameraMode == CameraMode.Cockpit);
         _hud.Visible = _hudVisible;
+        if (!_hudVisible)
+        {
+            _message.Visible = false;
+        }
         _viewRange.Tick(delta);
 
         _terrain.SetFocus(SimBridge.ToGodot(_sim.State.Position));
@@ -1977,9 +2181,16 @@ public partial class Main : Node3D
         }
 
         poseStart = PerfTrace.GlobeStages ? Stopwatch.GetTimestamp() : 0;
-        UpdateCamera();
+        UpdateCamera(delta);
         if (PerfTrace.GlobeStages)
             PerfTrace.AddPose(Stopwatch.GetElapsedTime(poseStart).TotalMilliseconds);
+
+        UpdateAudioFromScene(delta);
+        if (_audio.RecordingCompleted)
+        {
+            GetTree().Quit(0);
+            return;
+        }
 
         if (_takeoffTest)
         {
@@ -2431,9 +2642,11 @@ public partial class Main : Node3D
         bool allBanditsDown = EnemiesDown() == _enemies.Count && _enemies.Count > 0;
         bool allBombersDown = _bombers.Count > 0 && BombersDown() == _bombers.Count;
         bool missionOver = _mission is { Active: false };
-        bool takeoffPrompt = !_replaying && _sim.Telemetry.OnGround && _tick > 30;
-        _message.Visible = _playerDown || allBanditsDown || allBombersDown || missionOver
-            || takeoffPrompt;
+        bool takeoffPrompt = HudMessagePolicy.ShouldShowTakeoffPrompt(
+            _hudVisible, _replaying, _sim.Telemetry.OnGround, _tick);
+        _message.Visible = HudMessagePolicy.ShouldShowBanner(
+            _hudVisible, _playerDown, allBanditsDown, allBombersDown, missionOver,
+            _replaying, _sim.Telemetry.OnGround, _tick);
         if (_mission is { Failed: true })
         {
             _message.Text = "MISSION FAILED — R TO RETRY";
@@ -2471,7 +2684,9 @@ public partial class Main : Node3D
         {
             _screenshotStarted = true;
             if (HasUserFlag("--lod-pair"))
-                CaptureLodPair(_screenshotPath);
+                CaptureLodPair(_screenshotPath, forest: false);
+            else if (HasUserFlag("--forest-lod-pair"))
+                CaptureLodPair(_screenshotPath, forest: true);
             else
                 CaptureScreenshot(_screenshotPath);
         }
@@ -2636,12 +2851,15 @@ public partial class Main : Node3D
     /// debug tint (<c>&lt;name&gt;-lod.png</c>), for tools/check_lod_continuity.py. The tree is
     /// paused between the two so camera and dither are pixel-identical.
     /// </summary>
-    private async void CaptureLodPair(string path)
+    private async void CaptureLodPair(string path, bool forest = false)
     {
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         Image normal = GetViewport().GetTexture().GetImage();
         GetTree().Paused = true;
-        _structures.SetLodDebug(true);
+        if (forest)
+            _forests.SetLodDebug(true);
+        else
+            _structures.SetLodDebug(true);
         for (int i = 0; i < 3; i++)
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         Image tinted = GetViewport().GetTexture().GetImage();
@@ -4391,6 +4609,7 @@ public partial class Main : Node3D
     private void ResetFlight()
     {
         _structureCrashLogged = false;
+        _aircraft?.ResetCombatFx();
         if (_replaying && _replayData is not null)
         {
             AircraftState initial = _replayData.InitialState.Clone();
@@ -4440,60 +4659,84 @@ public partial class Main : Node3D
 
         // _startLocationId was resolved in _Ready: --start-location > launcher
         // selection > saved default (StartLocationResolver.SelectStartId).
-        TheatreCatalog.StartLocation? startLocation =
+        StartLocationEntry? startLocation =
             TheatreCatalog.FindStartLocation(_startLocationId);
-        MountainPatch? startPatch = null;
-        bool mountainStart = startLocation is not null
-            && startLocation.LayerId.Length > 0
-            && !_spawnSet
+        bool normalStartEligible = !_spawnSet && _geodeticSpawn is null
             && _missionKind == MissionKind.None
             && !_takeoffTest && !_missionTest && !_damageTest
-            && !_structuresTest
+            && !_structuresTest && !_forestsTest
+            && !_formationTest && !_gunnerTest && !_warmupTest
             && !_strikeStart && !_huntStart && !_bomberStart && !_duel
-            && _patchManager is not null
-            && _patchManager.TryGetPatch(startLocation.LayerId, out startPatch);
-        // Capital starts (launcher single player): a fixed point in the Europe theatre,
-        // 6 km south of the city centre heading north so the city is ahead. Only when the
-        // Europe theatre is loaded (it owns the patch manager) and no test/mission or
-        // explicit spawn overrides the start.
-        bool capitalStart = startLocation is { East: not null, North: not null }
-            && !_spawnSet
-            && _missionKind == MissionKind.None
-            && !_takeoffTest && !_missionTest && !_damageTest
-            && !_structuresTest
-            && !_strikeStart && !_huntStart && !_bomberStart && !_duel
-            && _patchManager is not null;
-        // A capital/mountain start requested for a normal sortie but not applicable
-        // (conflicting explicit --theatre, or a missing bundle) must never spawn
-        // silently at the airfield.
-        bool startRequested = startLocation is { LayerId.Length: > 0 };
-        if (startRequested
-            && !capitalStart && !mountainStart
-            && !_spawnSet
-            && _missionKind == MissionKind.None
-            && !_takeoffTest && !_missionTest && !_damageTest
-            && !_structuresTest
-            && !_strikeStart && !_huntStart && !_bomberStart && !_duel)
+            && !_milanRoute;
+
+        bool dataStartApplied = false;
+        double startEast = 0.0;
+        double startNorth = 0.0;
+        double startHeadingRad = _spawnHeadingRad;
+        double startAltitudeAgl = 0.0;
+        bool startAirborne = false;
+        string? startSkipReason = null;
+
+        if (startLocation is { RequiresEurope: true } && normalStartEligible)
         {
-            string reason = _patchManager is null
-                ? $"requires the {TheatreCatalog.EuropeId} theatre"
-                : $"terrain layer '{startLocation!.LayerId}' is not installed";
-            GD.PushWarning(
-                $"[start] {startLocation!.Id} ignored: {reason}; spawning at the airfield");
+            bool europeLoaded = _theatreRequest == TheatreCatalog.EuropeId
+                && (_patchManager is not null || _globe);
+            bool patchOk = startLocation.LayerId.Length == 0
+                || startLocation.LayerId == TheatreCatalog.EuropeId
+                || _globe
+                || (_patchManager is not null && _patchManager.TryGetPatch(startLocation.LayerId, out _));
+            if (!europeLoaded)
+            {
+                startSkipReason = $"requires the {TheatreCatalog.EuropeId} theatre";
+            }
+            else if (startLocation.GlobeOnly && !_globe)
+            {
+                startSkipReason = "requires round-Earth (--globe) mode";
+            }
+            else if (!patchOk)
+            {
+                startSkipReason = $"terrain layer '{startLocation.LayerId}' is not installed";
+            }
+            else
+            {
+                var startGeodetic = GlobeGeodesy.Geodetic.FromDegrees(
+                    startLocation.Latitude, startLocation.Longitude);
+                Vec3 grid = new GlobeNavigation(_heightmap.Meta.Origin).ToGrid(startGeodetic);
+                if (Math.Abs(grid.X) <= _heightmap.HalfExtent && Math.Abs(grid.Y) <= _heightmap.HalfExtent)
+                {
+                    dataStartApplied = true;
+                    startEast = grid.X;
+                    startNorth = grid.Y;
+                    startAirborne = startLocation.Airborne;
+                    startAltitudeAgl = startLocation.AltitudeMeters;
+                    if (!_spawnHeadingSet)
+                    {
+                        startHeadingRad = GlobeNavigation.TrueToGrid(
+                            Mathf.DegToRad(startLocation.HeadingDegrees), startGeodetic);
+                        _spawnHeadingRad = startHeadingRad;
+                    }
+                }
+                else
+                {
+                    startSkipReason = "lies outside the loaded terrain extent";
+                }
+            }
         }
 
-        const double CapitalApproachMeters = 6000.0;
-        // Precedence: --spawn-* > an applicable capital/mountain start > the sortie
+        if (startLocation is { RequiresEurope: true } && normalStartEligible && !dataStartApplied)
+        {
+            GD.PushWarning(
+                $"[start] {startLocation.Id} ignored: {startSkipReason ?? "unavailable"}; spawning at the airfield");
+        }
+
+        // Precedence: --spawn-* > an applicable data start > the sortie
         // fallback (StartLocationResolver.SelectCoordinates).
         StartLocationResolver.CoordinateSelection spawn =
             StartLocationResolver.SelectCoordinates(
                 _spawnSet, _spawnEast, _spawnNorth,
-                capitalStart || mountainStart,
-                capitalStart ? startLocation!.East!.Value
-                    : mountainStart ? startPatch!.OffsetEast : 0.0,
-                capitalStart
-                    ? startLocation!.North!.Value - CapitalApproachMeters
-                    : mountainStart ? startPatch!.OffsetNorth : 0.0,
+                dataStartApplied,
+                startEast,
+                startNorth,
                 _strikeTest ? StrikeEast : _strikeStart ? 900.0 : Airfield.East,
                 _strikeTest ? StrikeStartNorth
                     : _strikeStart ? 7000.0 : Airfield.SouthThreshold + 120.0);
@@ -4533,7 +4776,7 @@ public partial class Main : Node3D
         }
 
         double ground = _ground.HeightAt(east, north);
-        bool airborne = _airStart || mountainStart || capitalStart || structuresStart
+        bool airborne = _airStart || (dataStartApplied && startAirborne) || structuresStart
             || _strikeStart || _huntStart || _bomberStart || _duel;
         double structuresHeading = structuresStart
             ? _structuresPaths[0].Sample(0.0).Heading : 0.0;
@@ -4544,17 +4787,18 @@ public partial class Main : Node3D
                     ? _spawnAltitude
                     : _milanRoute ? GlobeNavigation.Milan.Height - 500
                     : ground + (structuresStart ? _structuresAgl
-                        : mountainStart ? 2500.0
-                        : capitalStart ? 600.0
+                        : dataStartApplied ? startAltitudeAgl
                         : _strikeStart ? 250.0
                         : _huntStart || _bomberStart || _duel ? 1500.0
                         : 2000.0),
                 speedMs: structuresStart ? _structuresSpeed
                     : _strikeStart ? 90.0 : 120.0,
-                headingRad: structuresStart ? structuresHeading : _spawnHeadingRad,
+                headingRad: structuresStart ? structuresHeading
+                    : dataStartApplied ? startHeadingRad : _spawnHeadingRad,
                 eastMeters: east, northMeters: north)
             : AircraftState.CreateOnGround(
-                _definition, ground, headingRad: _geodeticSpawn is null ? 0 : _spawnHeadingRad,
+                _definition, ground,
+                headingRad: _geodeticSpawn is null && !dataStartApplied ? 0 : startHeadingRad,
                 eastMeters: east, northMeters: north);
         IObstacleField playerObstacles = _obstacles;
         if (_takeoffTrace)
@@ -4572,10 +4816,26 @@ public partial class Main : Node3D
             obstacles: _globeFlight is null ? playerObstacles : null,
             loadout: _loadout, storeCatalogue: StoreCatalog.Catalogue);
         _takeoffPilot = _takeoffTest ? new TakeoffPilot(_definition) : null;
-        if (airborne)
+        if (_seedGearFlaps && _demoControls is { } seeded)
+        {
+            _sim.SetGearAndFlaps(seeded.GearDown, seeded.Flaps);
+        }
+        else if (string.Equals(_demoAudioSequence, "approach", StringComparison.OrdinalIgnoreCase))
+        {
+            // Seed mid-retract gear/flaps so the 8.5 s approach recording captures both
+            // hydraulic gear transit + staggered downlock clunk-thunk AND pneumatic flap hiss + stop.
+            _sim.SetGearAndFlaps(0.55, 0.55);
+        }
+        else if (airborne)
         {
             _sim.SetGearAndFlaps(0.0, 0.0);
         }
+        _demoAudioElapsed = 0.0;
+        _demoAudioStarted = false;
+        _demoAudioShutdownFired = false;
+        _demoAudioHitsTriggered = 0;
+        _audioFlybyCamEnu = null;
+        _hasPrevListenerPos = false;
 
         // The strike test holds the release altitude for the whole level pass.
         _strikeHoldAltitude = _strikeTest ? state.Position.Z : 0.0;
@@ -4609,15 +4869,15 @@ public partial class Main : Node3D
         UpdateRenderOrigin(force: true);
 
         // Report the location actually applied, not the requested id: a dropped
-        // capital/mountain start spawns at the airfield (with a warning above).
-        string appliedStartId = capitalStart || mountainStart
+        // start spawns at the airfield (with a warning above).
+        string appliedStartId = dataStartApplied
             ? startLocation!.Id
             : spawn.Source == StartLocationResolver.CoordinateSource.Spawn
                 ? "spawn"
                 : "airfield";
         GD.Print($"[start] {appliedStartId} east={east:0} north={north:0} "
                  + $"airborne={airborne} gear={_sim.GearPosition:0.00}");
-        if (_geodeticSpawn is not null && _globeFlight is { } geodeticFlight)
+        if ((_geodeticSpawn is not null || dataStartApplied) && _globeFlight is { } geodeticFlight)
         {
             var p = geodeticFlight.PositionMsl;
             GD.Print(FormattableString.Invariant(
@@ -5431,7 +5691,7 @@ public partial class Main : Node3D
         }
 
         _wingmen.Clear();
-        if (_wingmanCount <= 0 || (_enemies.Count == 0 && _bombers.Count == 0))
+        if (_wingmanCount <= 0 || (!_wingmenTrail && _enemies.Count == 0 && _bombers.Count == 0))
         {
             return;
         }
@@ -5444,12 +5704,13 @@ public partial class Main : Node3D
         for (int i = 0; i < _wingmanCount; i++)
         {
             int side = i % 2 == 0 ? -1 : 1;
-            double lateral = 120.0 + (i / 2) * 90.0;
-            double ahead = 80.0 + (i / 2) * 50.0;
+            double lateral = _wingmenTrail ? (5.8 + (i / 2) * 8.0) : (120.0 + (i / 2) * 90.0);
+            double ahead = _wingmenTrail ? (-26.0 - (i / 2) * 14.0) : (80.0 + (i / 2) * 50.0);
+            double altOffset = _wingmenTrail ? 2.4 : 40.0;
             Vec3 position = _sim.State.Position + forward * ahead + right * (side * lateral);
             AircraftState state = AircraftState.CreateAirborne(
                 _definition,
-                position.Z + 40.0,
+                position.Z + altOffset,
                 speed,
                 heading,
                 position.X, position.Y);
@@ -5458,6 +5719,10 @@ public partial class Main : Node3D
             var sim = new AircraftSimulator(
                 _definition, state, flight ?? _ground,
                 0x7E11C0DE12345678UL + (ulong)i * 0x9E3779B9UL, flight is null ? _obstacles : null);
+            if (_wingmenTrail)
+            {
+                sim.SetGearAndFlaps(0.0, 0.0);
+            }
             foreach (Enemy enemy in _enemies)
             {
                 sim.AddTarget(enemy.Target);
@@ -5601,6 +5866,24 @@ public partial class Main : Node3D
         if (_damageTest)
         {
             _playerTarget.Health = _definition.StructuralHealth * 0.25;
+        }
+        if (_demoDamage is { } demoDmg)
+        {
+            _playerTarget.Health = _definition.StructuralHealth * (1.0 - demoDmg.StructuralLoss);
+            _playerTarget.EngineDamage = demoDmg.Engine;
+            _playerTarget.FuelDamage = demoDmg.Fuel;
+            _sim.Health = _playerTarget.Health;
+            _sim.Damage.SetComponents(demoDmg.Engine, 0.0, demoDmg.Fuel);
+            _sim.Damage.SetFire(demoDmg.Fire);
+            _sim.Damage.Update(_sim.Health, _definition.StructuralHealth);
+            // Seed representative ballistic hit points (starboard engine cowl, radiator wing root,
+            // mid fuselage, and starboard wing) so hit decals sit at recorded ballistic impacts.
+            _playerTarget.RecordHitPointBody(new Vec3(2.85, 0.42, -0.32));
+            _playerTarget.RecordHitPointBody(new Vec3(2.40, 0.40, -0.18));
+            _playerTarget.RecordHitPointBody(new Vec3(1.15, 1.35, -0.05));
+            _playerTarget.RecordHitPointBody(new Vec3(1.35, 2.35, -0.10));
+            _playerTarget.RecordHitPointBody(new Vec3(0.25, 0.42, -0.36));
+            _playerTarget.RecordHitPointBody(new Vec3(-1.85, 0.34, -0.44));
         }
 
         bool closeSpawn = _duel || _huntStart;
@@ -5921,34 +6204,35 @@ public partial class Main : Node3D
 
     private void BuildEnvironment()
     {
-        var skyMaterial = new ProceduralSkyMaterial
+        float sunElevation = SkyAtmosphereModel.DefaultMiddayElevationDeg;
+        if (ReadUserOption("--sun-elevation") is { } elevation)
         {
-            SkyTopColor = _skyTop,
-            SkyHorizonColor = _skyHorizon,
-            // Terrain bounce, consistent with the gallery apron. The old
-            // near-black ground hemisphere left every underside in shadow and
-            // a wing seen edge-on from a low chase angle rendered black.
-            // The sea tangent is below the camera-local horizontal on a globe;
-            // the procedural sky's ground hemisphere is visible above that tangent.
-            GroundBottomColor = _globe ? _skyHorizon : new Color(0.34f, 0.34f, 0.33f),
-            GroundHorizonColor = _globe ? _skyHorizon : new Color(0.50f, 0.53f, 0.56f),
-            SunAngleMax = 30.0f,
-            SunCurve = 0.12f,
-        };
+            if (float.TryParse(elevation, CultureInfo.InvariantCulture, out float degrees)
+                && degrees is > 0.0f and <= 90.0f)
+                sunElevation = degrees;
+            else
+                GD.PushError("--sun-elevation requires degrees in (0, 90]");
+        }
+
+        _atmosphere = SkyAtmosphereModel.Evaluate(sunElevation);
+        _skyTop = SkyAtmosphereApplier.ToColor(_atmosphere.SkyTopColor);
+        _skyHorizon = SkyAtmosphereApplier.ToColor(_atmosphere.SkyHorizonColor);
+
+        Material skyMaterial = SkyAtmosphereApplier.CreateSkyMaterial(_atmosphere, _globe);
 
         var environment = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Sky,
             Sky = new Sky { SkyMaterial = skyMaterial },
             AmbientLightSource = Godot.Environment.AmbientSource.Sky,
-            AmbientLightSkyContribution = 0.8f,
+            AmbientLightSkyContribution = _atmosphere.AmbientSkyContribution,
             TonemapMode = Godot.Environment.ToneMapper.Aces,
             TonemapExposure = 1.0f,
             SsaoEnabled = true,
             GlowEnabled = true,
             GlowIntensity = 0.35f,
             FogEnabled = true,
-            FogLightColor = new Color(0.65f, 0.72f, 0.80f),
+            FogLightColor = SkyAtmosphereApplier.ToColor(_atmosphere.FogLightColor),
             FogSkyAffect = 0.4f,
         };
 
@@ -5977,24 +6261,17 @@ public partial class Main : Node3D
         _environment = environment;
         AddChild(new WorldEnvironment { Environment = environment });
 
-        float sunElevation = 42.0f;
-        if (ReadUserOption("--sun-elevation") is { } elevation)
-        {
-            if (float.TryParse(elevation, CultureInfo.InvariantCulture, out float degrees)
-                && degrees is > 0.0f and <= 90.0f)
-                sunElevation = degrees;
-            else
-                GD.PushError("--sun-elevation requires degrees in (0, 90]");
-        }
         var sun = new DirectionalLight3D
         {
             RotationDegrees = new Vector3(-sunElevation, -35.0f, 0.0f),
-            LightEnergy = 1.4f,
+            LightColor = SkyAtmosphereApplier.ToColor(_atmosphere.DirectionalLightColor),
+            LightEnergy = _atmosphere.DirectionalLightEnergy,
             ShadowEnabled = true,
             DirectionalShadowMaxDistance = 8000.0f,
         };
         _sun = sun;
         AddChild(sun);
+        SkyAtmosphereApplier.PublishCurrent(_atmosphere, sun.Transform.Basis.Z.Normalized());
     }
 
     private void BuildTerrain()
@@ -6065,7 +6342,14 @@ public partial class Main : Node3D
         {
             _terrain.SetSkyAndSun(
                 _sun.GlobalTransform.Basis.Z.Normalized(),
-                new Color(1.0f, 0.94f, 0.82f), 1.4f, _skyTop, _skyHorizon);
+                SkyAtmosphereApplier.ToColor(_atmosphere.SunDiscColor),
+                _atmosphere.DirectionalLightEnergy,
+                _skyTop, _skyHorizon,
+                SkyAtmosphereApplier.ToColor(_atmosphere.SkySolarHorizonColor),
+                SkyAtmosphereApplier.ToColor(_atmosphere.SkyAntiSolarHorizonColor),
+                SkyAtmosphereApplier.ToColor(_atmosphere.FogLightColor),
+                _atmosphere.LowSunFactor,
+                _environment?.FogSkyAffect ?? 0.30f);
         }
         _terrain.SetWind(
             _weatherPreset.SurfaceWindSpeedMs, _weatherPreset.SurfaceWindDirectionDeg);
@@ -6123,8 +6407,13 @@ public partial class Main : Node3D
         AddChild(frameTimer);
 
         LoadingScreen.Step("Preparing airfields and skies");
+        AirfieldSurfaceProfile airfieldProfile = Airfield.LoadProfileLibrary().Resolve(
+            theatreId,
+            ReadUserOption("--airfield-profile"),
+            ReadUserOption("--airfield-surface"));
+        GD.Print($"Airfield: {airfieldProfile.Id} ({airfieldProfile.Surface})");
         var airfield = new Airfield();
-        airfield.Build(airfieldTerrain);
+        airfield.Build(airfieldTerrain, airfieldProfile, _terrain.GetAirfieldOrtho(), () => _weatherPreset);
         _worldRoot.AddChild(airfield);
         if (_renderOrigin.Globe is { } globe)
         {
@@ -6134,7 +6423,10 @@ public partial class Main : Node3D
         if (!HasUserFlag("--no-clouds"))
         {
             var clouds = new Cloudscape();
-            clouds.Build();
+            clouds.Build(
+                tint: SkyAtmosphereApplier.ToColor(_atmosphere.CloudTint, 0.90f),
+                atmosphere: _atmosphere,
+                sunDirection: _sun?.GlobalTransform.Basis.Z.Normalized());
             _worldRoot.AddChild(clouds);
         }
 
@@ -6311,6 +6603,8 @@ public partial class Main : Node3D
         _aircraft.Build(_definition.Id, _definition.Id is "bf109-g6" or "bf109-k4"
             ? new Color(0.42f, 0.44f, 0.42f)
             : new Color(0.20f, 0.27f, 0.17f));
+        _aircraft.SetCanopyOverride(_canopyOverrideMode, _canopyOverrideFraction);
+        _aircraft.SetHumidityOverride(_humidityOverride);
         AddChild(_aircraft);
 
         // Warm fill light for the enclosed cockpit, visible only in cockpit view.
@@ -6337,8 +6631,242 @@ public partial class Main : Node3D
 
         _audio = new EngineAudio();
         AddChild(_audio);
-        _audio.Configure(_definition, HasUserFlag("--legacy-engine-audio"), HasUserFlag("--engine-roar-off"));
-        _audio.Build(HasUserFlag("--profile-engine-audio"));
+        _audio.Configure(_definition, HasUserFlag("--legacy-engine-audio"), HasUserFlag("--engine-roar-off"),
+            allowShowcaseSoundscape: !HasUserFlag("--no-showcase-soundscape"));
+        _audio.Build(HasUserFlag("--profile-engine-audio"), _recordAudioPath, _recordAudioSeconds);
+    }
+
+    private Controls ApplyDemoAudioSequenceControls(string sequence, Controls baseControls, double delta)
+    {
+        _demoAudioElapsed += delta;
+        double t = _demoAudioElapsed;
+        switch (sequence.ToLowerInvariant())
+        {
+            case "startup":
+                if (!_demoAudioStarted && t >= 0.25)
+                {
+                    _demoAudioStarted = true;
+                    _audio.BeginStartupSequence();
+                }
+                return baseControls with
+                {
+                    Throttle = 0.0,
+                    Brake = 1.0,
+                    GearDown = 1.0,
+                    Flaps = 0.0,
+                    Fire = false,
+                };
+
+            case "firing":
+                // Two crisp wing-gun bursts inside closed cockpit during level cruise.
+                bool burst = (t >= 1.05 && t <= 2.15) || (t >= 3.05 && t <= 4.00);
+                return baseControls with
+                {
+                    Throttle = 0.82,
+                    GearDown = 0.0,
+                    Flaps = 0.0,
+                    Fire = burst,
+                };
+
+            case "flyby":
+                // Stationary exterior observer standing 16 m abeam the CPA point ~390 m ahead of spawn,
+                // facing perpendicular toward the flight track so the Spitfire sweeps left -> center -> right
+                // across the stereo field with full classical Doppler pitch drop and distance swell.
+                if (_audioFlybyCamEnu is null)
+                {
+                    Vec3 fwd = _sim.State.Orientation.Rotate(Vec3.UnitX);
+                    Vec3 right = _sim.State.Orientation.Rotate(Vec3.UnitY);
+                    Vec3 horizFwd = new Vec3(fwd.X, fwd.Y, 0.0).NormalizedOrZero();
+                    Vec3 horizRight = new Vec3(right.X, right.Y, 0.0).NormalizedOrZero();
+                    Vec3 cpaPoint = _sim.State.Position + horizFwd * 390.0;
+                    _audioFlybyLookEnu = cpaPoint;
+                    _audioFlybyCamEnu = cpaPoint + horizRight * 16.0 + new Vec3(0.0, 0.0, -4.0);
+                }
+                return baseControls with
+                {
+                    Throttle = 1.0,
+                    GearDown = 0.0,
+                    Flaps = 0.0,
+                    Fire = false,
+                };
+
+            case "approach":
+                // Cockpit landing approach: ease throttle, smoothly slide canopy open (0.6 s),
+                // lower hydraulic gear (1.0 s -> locks ~6.4 s), deploy pneumatic split flaps (2.4 s -> stops ~6.0 s).
+                if (!_demoAudioStarted && t >= 0.60)
+                {
+                    _demoAudioStarted = true;
+                    _aircraft.SetCanopyOverride(
+                        SpitfireExteriorMotionModel.CanopyOverrideMode.SmoothTarget, 1.0f);
+                }
+                return baseControls with
+                {
+                    Throttle = 0.42,
+                    GearDown = t >= 1.0 ? 1.0 : 0.55,
+                    Flaps = t >= 2.4 ? 1.0 : 0.55,
+                    Fire = false,
+                };
+
+            case "sortie":
+                // Stress-test full mix: climb/cruise, high-g pull, firing burst, incoming hits + glycol damage, shutdown.
+                if (t >= 3.2 && _demoAudioHitsTriggered < 3 && t >= 3.2 + _demoAudioHitsTriggered * 0.22)
+                {
+                    _audio.TriggerAirframeHit((_demoAudioHitsTriggered - 1) * 1.1, strength: 1.0);
+                    _demoAudioHitsTriggered++;
+                }
+                if (t >= 5.8 && !_demoAudioShutdownFired)
+                {
+                    _demoAudioShutdownFired = true;
+                    _audio.BeginShutdownSequence(_sim.EngineRpm);
+                }
+                return baseControls with
+                {
+                    Elevator = (t >= 1.0 && t <= 2.4) ? 0.72 : 0.05,
+                    Aileron = (t >= 1.0 && t <= 2.4) ? 0.35 : 0.0,
+                    Throttle = t >= 5.8 ? 0.0 : 0.96,
+                    GearDown = t >= 4.2 ? 1.0 : 0.0,
+                    Flaps = t >= 4.5 ? 1.0 : 0.0,
+                    Fire = t >= 2.6 && t <= 3.8,
+                };
+
+            default:
+                return baseControls;
+        }
+    }
+
+    private void UpdateAudioFromScene(double delta)
+    {
+        bool cockpit = _cameraMode == CameraMode.Cockpit && _audioFlybyCamEnu is null;
+        if (!_audio.HasShowcaseSoundscape)
+        {
+            _audio.UpdateFrom(_sim, _throttle, cockpit);
+            return;
+        }
+
+        Vec3 listenerPosEnu;
+        Vec3 listenerVelEnu;
+        Vec3 listenerRightEnu;
+        if (cockpit)
+        {
+            listenerPosEnu = _sim.State.Position;
+            listenerVelEnu = _sim.State.VelocityEnu;
+            listenerRightEnu = _sim.State.Orientation.Rotate(Vec3.UnitY);
+            _hasPrevListenerPos = false;
+        }
+        else if (_audioFlybyCamEnu is { } flybyPos)
+        {
+            listenerPosEnu = flybyPos;
+            listenerVelEnu = Vec3.Zero;
+            listenerRightEnu = SimBridge.ToSim(_camera.GlobalTransform.Basis.X).NormalizedOrZero();
+            _hasPrevListenerPos = false;
+        }
+        else
+        {
+            listenerPosEnu = SimBridge.ToSim(_camera.GlobalPosition, _renderOrigin);
+            listenerRightEnu = SimBridge.ToSim(_camera.GlobalTransform.Basis.X).NormalizedOrZero();
+            if (_hasPrevListenerPos && delta > 1e-4)
+            {
+                Vec3 rawVel = (listenerPosEnu - _prevListenerPosEnu) / delta;
+                // Guard against floating-origin jumps or camera cuts.
+                listenerVelEnu = rawVel.LengthSquared < 600.0 * 600.0 ? rawVel : _sim.State.VelocityEnu;
+            }
+            else
+            {
+                listenerVelEnu = _sim.State.VelocityEnu;
+            }
+            _prevListenerPosEnu = listenerPosEnu;
+            _hasPrevListenerPos = true;
+        }
+
+        _audio.UpdateSoundscape(
+            _sim,
+            _throttle,
+            cockpit,
+            _aircraft.CanopyOpenFraction,
+            _playerTarget,
+            listenerPosEnu,
+            listenerVelEnu,
+            listenerRightEnu);
+
+        // Feed up to 4 nearest active AI aircraft into the exterior Doppler flyby pool (0 allocations).
+        int count = 0;
+        const double maxRangeSq = SpitfireAudioMath.ExteriorMaxAudibleDistanceM * SpitfireAudioMath.ExteriorMaxAudibleDistanceM;
+        ConsiderRemoteAi(_wingmen, listenerPosEnu, maxRangeSq, ref count);
+        ConsiderRemoteAi(_enemies, listenerPosEnu, maxRangeSq, ref count);
+        ConsiderRemoteAi(_bombers, listenerPosEnu, maxRangeSq, ref count);
+        for (int i = 0; i < count; i++)
+        {
+            _audio.UpdateRemoteAircraft(i, _remoteAudioScratch[i], delta);
+        }
+        _audio.ClearRemoteAircraftFrom(count);
+    }
+
+    private void ConsiderRemoteAi(List<Wingman> list, Vec3 listenerPos, double maxRangeSq, ref int count)
+    {
+        for (int i = 0; i < list.Count; i++)
+        {
+            AircraftSimulator sim = list[i].Sim;
+            if (!sim.Destroyed)
+                InsertNearestRemote(sim, listenerPos, maxRangeSq, ref count);
+        }
+    }
+
+    private void ConsiderRemoteAi(List<Enemy> list, Vec3 listenerPos, double maxRangeSq, ref int count)
+    {
+        for (int i = 0; i < list.Count; i++)
+        {
+            AircraftSimulator sim = list[i].Sim;
+            if (!sim.Destroyed)
+                InsertNearestRemote(sim, listenerPos, maxRangeSq, ref count);
+        }
+    }
+
+    private void ConsiderRemoteAi(List<Bomber> list, Vec3 listenerPos, double maxRangeSq, ref int count)
+    {
+        for (int i = 0; i < list.Count; i++)
+        {
+            AircraftSimulator sim = list[i].Sim;
+            if (!sim.Destroyed)
+                InsertNearestRemote(sim, listenerPos, maxRangeSq, ref count);
+        }
+    }
+
+    private void InsertNearestRemote(AircraftSimulator sim, Vec3 listenerPos, double maxRangeSq, ref int count)
+    {
+        double distSq = (sim.State.Position - listenerPos).LengthSquared;
+        if (distSq > maxRangeSq)
+            return;
+
+        int slot = count;
+        if (count >= SpitfireSoundscapeSynth.MaxRemoteVoices)
+        {
+            int worst = 0;
+            for (int j = 1; j < SpitfireSoundscapeSynth.MaxRemoteVoices; j++)
+            {
+                if (_remoteAudioDistSq[j] > _remoteAudioDistSq[worst])
+                    worst = j;
+            }
+            if (distSq >= _remoteAudioDistSq[worst])
+                return;
+            slot = worst;
+        }
+        else
+        {
+            count++;
+        }
+
+        _remoteAudioDistSq[slot] = distSq;
+        double rpm = sim.EngineRpmAt(0);
+        double maxRpm = Math.Max(1.0, sim.Definition.MaxRpm);
+        _remoteAudioScratch[slot] = new RemoteAircraftAudioState(
+            Active: true,
+            Rpm: rpm,
+            Load: Math.Clamp(rpm / maxRpm, 0.15, 1.0),
+            PropRatio: 0.477,
+            Blades: 4,
+            Cylinders: 12,
+            Position: sim.State.Position,
+            Velocity: sim.State.VelocityEnu);
     }
 
     /// <summary>
@@ -6896,7 +7424,7 @@ public partial class Main : Node3D
         _terrain?.SetRenderOrigin(_renderOrigin);
     }
 
-    private void UpdateCamera()
+    private void UpdateCamera(double delta = 0.0)
     {
         _camera.Near = _cameraMode == CameraMode.Cockpit ? 0.05f : 1.0f;
         bool cockpit = _cameraMode == CameraMode.Cockpit;
@@ -6927,6 +7455,13 @@ public partial class Main : Node3D
             _camera.GlobalPosition = SimBridge.ToGodot(
                 new Vec3(_spawnEast, _spawnNorth, _spawnAltitude), _renderOrigin);
             _camera.LookAt(SimBridge.ToGodot(fixedTarget, _renderOrigin), Vector3.Up);
+            return;
+        }
+        if (_audioFlybyCamEnu is { } flybyCamEnu)
+        {
+            _camera.Fov = 55.0f;
+            _camera.GlobalPosition = SimBridge.ToGodot(flybyCamEnu, _renderOrigin);
+            _camera.LookAt(SimBridge.ToGodot(_audioFlybyLookEnu, _renderOrigin), Vector3.Up);
             return;
         }
         if (_camPosOverride is not null && _camTargetOverride is not null)
@@ -7008,11 +7543,43 @@ public partial class Main : Node3D
             {
                 eye += cockpitBasis.X * (heroCockpit ? FighterCockpit.MosquitoEye.X : -0.24f);
             }
+
+            bool cockpitLifeActive = heroCockpit
+                && AircraftVisual.UsesShowcaseCockpitLife(_definition.Id)
+                && !_cockpitLifeOptOut
+                && !_lockCockpitLook
+                && !_takeoffTest && !_missionTest && !_strikeTest && !_gunnerTest
+                && !_formationTest && !_structuresTest && !_perfBox;
+            SpitfireCockpitMotionModel.PilotLifeOffsets life = SpitfireCockpitMotionModel.StepPilotLife(
+                ref _cockpitLifeState,
+                delta,
+                _sim.EngineRpm,
+                _sim.Telemetry.LoadFactorG,
+                _sim.Telemetry.BetaRad,
+                cockpitLifeActive);
+            if (cockpitLifeActive)
+            {
+                eye += cockpitBasis.X * life.EyeOffsetX
+                    + cockpitBasis.Y * life.EyeOffsetY
+                    + cockpitBasis.Z * life.EyeOffsetZ;
+                _aircraft.SetCockpitPanelOffset(new Vector3(life.PanelOffsetX, life.PanelOffsetY, life.PanelOffsetZ));
+            }
+            else
+            {
+                _aircraft.SetCockpitPanelOffset(Vector3.Zero);
+            }
+
             Basis look = cockpitBasis.Rotated(Vector3.Up, _lookYaw);
-            look = look.Rotated(look.X, _lookPitch);
+            look = look.Rotated(look.X, _lookPitch + life.EyePitchRad);
+            if (cockpitLifeActive && life.EyeRollRad != 0.0f)
+            {
+                look = look.Rotated(look.Z, life.EyeRollRad);
+            }
             _camera.GlobalTransform = new Transform3D(look, eye);
             return;
         }
+
+        _aircraft.SetCockpitPanelOffset(Vector3.Zero);
 
         Vector3 position = SimBridge.ToGodot(_sim.State.Position, _renderOrigin);
         var basis = SimBridge.ToGodot(_sim.State.Orientation);

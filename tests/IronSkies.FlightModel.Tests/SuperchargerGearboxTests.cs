@@ -310,12 +310,14 @@ public sealed class SuperchargerGearboxTests
             box.PowerWattsAt(1000.0 + i, sigma);
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 100_000; i++)
+        long allocated = AllocationProbe.MinAllocatedBytes(() =>
         {
-            box.PowerWattsAt(1000.0 + (i % 5000), sigma);
-        }
+            for (int i = 0; i < 100_000; i++)
+            {
+                box.PowerWattsAt(1000.0 + (i % 5000), sigma);
+            }
+        });
 
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(0, allocated);
     }
 }

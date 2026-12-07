@@ -4,20 +4,28 @@ using System.IO;
 using System.Text.Json;
 using Godot;
 using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Combat;
+using IronSkies.FlightModel.Math;
 using FileAccess = Godot.FileAccess;
 
 namespace IronSkies.Game;
 
 /// <summary>
-/// Player audio generator. Uses authored engine voices when available and retains the old
+/// Player audio generator. Uses authored engine voices when available, layers the full
+/// procedural Spitfire LF Mk IX soundscape for showcase opt-in aircraft, and retains the
 /// generic firing/propeller oscillator for aircraft without audio data.
 /// </summary>
 public sealed partial class EngineAudio : AudioStreamPlayer
 {
     private const double MixRate = EngineSynth.Rate;
 
+    /// <summary>Per-aircraft opt-in for the full showcase soundscape (guns, airflow, mechanisms, damage, Doppler).</summary>
+    public static bool UsesShowcaseSoundscape(string aircraftId) =>
+        string.Equals(aircraftId, "spitfire-mk9", StringComparison.Ordinal);
+
     private AudioStreamGeneratorPlayback? _playback;
     private EngineSynth? _synth;
+    private SpitfireSoundscapeSynth? _soundscape;
     private Vector2[]? _buffer;
     private EngineSoundInput[]? _inputs;
     private EngineSoundData?[]? _soundData;
@@ -32,6 +40,25 @@ public sealed partial class EngineAudio : AudioStreamPlayer
     private double _phaseProp;
     private double _phaseFiring;
     private double _noiseFiltered;
+
+    // Soundscape read-only edge trackers (preallocated, zero per-frame allocations).
+    private readonly int[] _lastSlotFired = new int[8];
+    private readonly SpitfireAudioMath.GunCalibre[] _slotCalibres = new SpitfireAudioMath.GunCalibre[8];
+    private bool _weaponTrackerInit;
+    private int _lastHitTotal;
+    private double _lastPlayerHealth = -1.0;
+    private SpitfireAudioFrameState _soundscapeState;
+    private bool _haveSoundscapeState;
+    private bool _headlessSilent;
+
+    // Optional deterministic WAV recorder (for --record-audio showcase captures; never touches OS audio).
+    private FileStream? _wavStream;
+    private BinaryWriter? _wavWriter;
+    private byte[]? _wavByteBuf;
+    private int _wavFramesWritten;
+    private int _wavTargetFrames;
+    private string? _wavPath;
+    private double _wavFrameRemainder;
 
     private double _rpmTarget;
     private double _rpmTarget2;
@@ -48,10 +75,19 @@ public sealed partial class EngineAudio : AudioStreamPlayer
 
     private uint _noiseState = 0x9E3779B9u;
 
-    public void Configure(AircraftDefinition aircraft, bool legacy, bool roarOff)
+    public bool HasShowcaseSoundscape => _soundscape is not null;
+    public bool IsRecording => _wavWriter is not null;
+    public bool RecordingCompleted => _wavTargetFrames > 0 && _wavFramesWritten >= _wavTargetFrames;
+
+    public void Configure(AircraftDefinition aircraft, bool legacy, bool roarOff, bool allowShowcaseSoundscape = true)
     {
         _synth = null;
+        _soundscape = null;
         _haveInputs = false;
+        _haveSoundscapeState = false;
+        _weaponTrackerInit = false;
+        _lastHitTotal = 0;
+        _lastPlayerHealth = -1.0;
         string path = $"res://assets/aircraft/{aircraft.Id}/aircraft.json";
         if (legacy || !FileAccess.FileExists(path))
             return;
@@ -82,7 +118,20 @@ public sealed partial class EngineAudio : AudioStreamPlayer
             _soundData = data;
             _shiftAltitudes = shifts;
             _buffer = new Vector2[4096];
-            _synth = new EngineSynth(data, diameters, pans, ratedRpms, roarEnabled: !roarOff);
+
+            if (allowShowcaseSoundscape && UsesShowcaseSoundscape(aircraft.Id) && engines.Length == 1)
+            {
+                _soundscape = new SpitfireSoundscapeSynth(data, diameters, pans, ratedRpms, roarEnabled: !roarOff);
+                int slotCount = Math.Min(aircraft.Weapons.Length, _slotCalibres.Length);
+                for (int s = 0; s < slotCount; s++)
+                {
+                    _slotCalibres[s] = SpitfireAudioMath.ClassifyGunCalibre(s, aircraft.Weapons[s].Name);
+                }
+            }
+            else
+            {
+                _synth = new EngineSynth(data, diameters, pans, ratedRpms, roarEnabled: !roarOff);
+            }
         }
         catch (Exception error) when (error is JsonException or InvalidDataException or InvalidOperationException)
         {
@@ -90,16 +139,52 @@ public sealed partial class EngineAudio : AudioStreamPlayer
         }
     }
 
-    public void Build(bool profile)
+    public void Build(bool profile, string? recordWavPath = null, double recordSeconds = 0.0)
     {
         if (profile)
             _profileMs = new double[120];
+
+        // Route onto documented bus layout (game/default_bus_layout.tres).
+        // Master carries the safety AudioEffectLimiter (-0.5 dB ceiling).
+        if (_soundscape is not null)
+        {
+            Bus = "Master";
+            VolumeDb = 0.0f;
+        }
+        else
+        {
+            Bus = AudioServer.GetBusIndex("Engine") >= 0 ? "Engine" : "Master";
+            VolumeDb = -5.0f;
+        }
+
+        if (!string.IsNullOrWhiteSpace(recordWavPath) && recordSeconds > 0.0)
+        {
+            OpenWavRecorder(recordWavPath, recordSeconds);
+        }
+
+        // Keep headless test/gate runs completely silent and zero-CPU unless explicitly
+        // profiling (--profile-engine-audio) or recording (--record-audio).
+        bool headless = string.Equals(DisplayServer.GetName(), "headless", StringComparison.OrdinalIgnoreCase);
+        if (headless && !profile && _wavWriter is null)
+        {
+            _headlessSilent = true;
+            _playback = null;
+            return;
+        }
+
+        _headlessSilent = false;
+        if (_wavWriter is not null && headless)
+        {
+            // Headless WAV recording steps directly into the WAV writer without needing a dummy playback buffer.
+            _playback = null;
+            return;
+        }
+
         Stream = new AudioStreamGenerator
         {
             MixRate = (float)MixRate,
             BufferLength = 0.15f,
         };
-        VolumeDb = -5.0f;
         Play();
         _playback = GetStreamPlayback() as AudioStreamGeneratorPlayback;
         if (_playback is null)
@@ -108,8 +193,169 @@ public sealed partial class EngineAudio : AudioStreamPlayer
         }
     }
 
+    public void BeginStartupSequence() => _soundscape?.BeginStartupSequence();
+    public void BeginShutdownSequence(double initialRpm = 700.0) => _soundscape?.BeginShutdownSequence(initialRpm);
+    public void TriggerAirframeHit(double bodyY, double strength = 1.0) => _soundscape?.TriggerAirframeHit(bodyY, strength);
+
+    public void UpdateRemoteAircraft(int slot, in RemoteAircraftAudioState remote, double delta)
+    {
+        if (_soundscape is not null && _haveSoundscapeState && !_headlessSilent)
+        {
+            _soundscape.SetRemoteAircraft(slot, remote, _soundscapeState, delta);
+        }
+    }
+
+    public void ClearRemoteAircraftFrom(int startSlot)
+    {
+        if (_soundscape is not null && !_headlessSilent)
+        {
+            _soundscape.ClearRemoteAircraftFrom(startSlot);
+        }
+    }
+
+    /// <summary>
+    /// Full showcase soundscape update (read-only on simulator, weapons, target, and camera).
+    /// Falls back to <see cref="UpdateFrom"/> automatically for aircraft without the showcase soundscape.
+    /// </summary>
+    public void UpdateSoundscape(
+        AircraftSimulator sim,
+        double throttle,
+        bool cockpit,
+        double canopyOpenFraction,
+        DamageTarget? playerTarget,
+        Vec3 listenerPosEnu,
+        Vec3 listenerVelEnu,
+        Vec3 listenerRightEnu)
+    {
+        if (_headlessSilent)
+            return;
+
+        if (_soundscape is null || _engines is null || _soundData is null || _shiftAltitudes is null)
+        {
+            UpdateFrom(sim, throttle, cockpit);
+            return;
+        }
+
+        // 1. Sync weapon shot audio 1:1 to authoritative round spawns (read-only).
+        WeaponSystem weapons = sim.Weapons;
+        int slots = Math.Min(weapons.SlotCount, _lastSlotFired.Length);
+        if (!_weaponTrackerInit)
+        {
+            for (int s = 0; s < slots; s++)
+            {
+                _lastSlotFired[s] = weapons.SlotFiredCount(s);
+            }
+            _weaponTrackerInit = true;
+        }
+        else
+        {
+            for (int s = 0; s < slots; s++)
+            {
+                int now = weapons.SlotFiredCount(s);
+                int deltaShots = now - _lastSlotFired[s];
+                if (deltaShots < 0)
+                {
+                    _lastSlotFired[s] = now;
+                    continue;
+                }
+                int emit = Math.Min(deltaShots, 2); // Cap catch-up on frame hitch to avoid burst stack
+                for (int k = 0; k < emit; k++)
+                {
+                    _soundscape.TriggerGunShot(_slotCalibres[s], SpitfireAudioMath.GunPanForSlot(s));
+                }
+                _lastSlotFired[s] = now;
+            }
+        }
+
+        // 2. Sync own-airframe impact clangs to recorded ballistic hit points (or health drop fallback).
+        if (playerTarget is not null)
+        {
+            int hitTotal = playerTarget.HitPointTotal;
+            if (hitTotal < _lastHitTotal)
+            {
+                _lastHitTotal = hitTotal;
+            }
+            else if (hitTotal > _lastHitTotal)
+            {
+                int newHits = Math.Min(hitTotal - _lastHitTotal, 4);
+                int count = playerTarget.HitPointCount;
+                for (int h = 0; h < newHits; h++)
+                {
+                    double bodyY = count > 0
+                        ? playerTarget.HitPointBody((hitTotal - 1 - h) % Math.Max(1, count)).Y
+                        : 0.0;
+                    _soundscape.TriggerAirframeHit(bodyY);
+                }
+                _lastHitTotal = hitTotal;
+            }
+        }
+        if (_lastPlayerHealth >= 0.0 && sim.Health < _lastPlayerHealth - 1.5
+            && (playerTarget is null || playerTarget.HitPointTotal == _lastHitTotal))
+        {
+            _soundscape.TriggerAirframeHit(0.0, strength: 0.85);
+        }
+        _lastPlayerHealth = sim.Health;
+
+        // 3. Snapshot read-only flight, mechanism, damage, and propagation state.
+        EngineDefinition engine = _engines[0];
+        double maxMap = Math.Max(engine.MaxManifoldPressureInHg, engine.TakeoffManifoldPressureInHg);
+        double manifold = sim.EngineManifoldPressureAt(0);
+        double load = maxMap > 12 && _soundData[0] is { IsJet: false }
+            ? Math.Clamp((manifold - 12) / (maxMap - 12), 0, 1)
+            : throttle;
+        bool burning = !sim.EngineFailedAt(0) && !sim.EngineFlamedOutAt(0)
+            && !sim.EngineWindmillingAt(0) && sim.State.FuelKg > 0;
+
+        FlightTelemetry tel = sim.Telemetry;
+        _soundscapeState = new SpitfireAudioFrameState(
+            Rpm: sim.EngineRpmAt(0),
+            Load: load,
+            ManifoldInHg: manifold,
+            SpeedMs: tel.SpeedMs,
+            AltitudeM: sim.State.Position.Z,
+            DensityKgM3: tel.DensityKgM3,
+            Mach: tel.Mach,
+            CriticalMach: sim.Definition.CriticalMach,
+            LoadFactorG: tel.LoadFactorG,
+            DynamicPressurePa: tel.DynamicPressurePa,
+            BuffetIntensity: tel.BuffetIntensity,
+            EngineDamage: sim.Damage.EngineDamageAt(0),
+            FireIntensity: sim.Damage.Fire,
+            CoolantC: sim.CoolantC,
+            Burning: burning,
+            Feathered: sim.EngineFeatheredAt(0),
+            EngineSeized: sim.Damage.EngineSeized,
+            OnGround: tel.OnGround,
+            CockpitView: cockpit,
+            CanopyOpenFraction: canopyOpenFraction,
+            GearPosition: sim.GearPosition,
+            FlapPosition: sim.FlapPosition,
+            ShiftAltitudeM: _shiftAltitudes[0],
+            AircraftPos: sim.State.Position,
+            AircraftVel: sim.State.VelocityEnu,
+            ListenerPos: listenerPosEnu,
+            ListenerVel: listenerVelEnu,
+            ListenerRight: listenerRightEnu);
+        _haveSoundscapeState = true;
+    }
+
     public void UpdateFrom(AircraftSimulator sim, double throttle, bool cockpit)
     {
+        if (_headlessSilent)
+            return;
+
+        if (_soundscape is not null)
+        {
+            UpdateSoundscape(
+                sim, throttle, cockpit,
+                canopyOpenFraction: cockpit ? 0.0 : 1.0,
+                playerTarget: null,
+                listenerPosEnu: sim.State.Position,
+                listenerVelEnu: sim.State.VelocityEnu,
+                listenerRightEnu: new Vec3(1.0, 0.0, 0.0));
+            return;
+        }
+
         _speedTarget = sim.Telemetry.SpeedMs;
         if (_inputs is { } inputs && _synth is not null)
         {
@@ -134,13 +380,7 @@ public sealed partial class EngineAudio : AudioStreamPlayer
 
         _rpmTarget = sim.EngineRpm;
         _throttleTarget = throttle;
-
-        // A flamed-out turbojet (spec 0011 S3) has no combustion: drop the firing tone so
-        // only the windmill/wind remains. Always false for a piston engine.
         _flamedOut = sim.EngineFlamedOutAt(0);
-
-        // Two voices cover a twin exactly; for three or four engines the second voice
-        // is the mean of the remaining engines (the generator mixes two oscillators).
         _hasSecondEngine = sim.EngineCount > 1;
         if (_hasSecondEngine)
         {
@@ -156,6 +396,73 @@ public sealed partial class EngineAudio : AudioStreamPlayer
 
     public override void _Process(double delta)
     {
+        if (_headlessSilent)
+        {
+            return;
+        }
+
+        // Showcase soundscape path (Spitfire LF Mk IX).
+        if (_soundscape is { } soundscape && _buffer is { } ssBuffer)
+        {
+            long started = _profileMs is null ? 0 : Stopwatch.GetTimestamp();
+            if (_haveSoundscapeState)
+            {
+                soundscape.SetState(_soundscapeState, delta);
+            }
+
+            // Deterministic WAV capture driven directly by simulation frame delta when --record-audio is active.
+            if (_wavWriter is not null && !RecordingCompleted)
+            {
+                double exactFrames = Math.Clamp(delta, 0.001, 0.05) * MixRate + _wavFrameRemainder;
+                int want = Math.Min((int)exactFrames, Math.Min(ssBuffer.Length, _wavTargetFrames - _wavFramesWritten));
+                _wavFrameRemainder = exactFrames - (int)exactFrames;
+                if (want > 0)
+                {
+                    for (int i = 0; i < want; i++)
+                    {
+                        soundscape.Next(out float l, out float r);
+                        ssBuffer[i] = new Vector2(l, r);
+                    }
+                    WriteWavFrames(ssBuffer, want);
+                    if (_playback is not null)
+                    {
+                        int pushCount = Math.Min(want, _playback.GetFramesAvailable());
+                        if (pushCount > 0)
+                        {
+                            _playback.PushBuffer(ssBuffer.AsSpan(0, pushCount));
+                        }
+                    }
+                    if (RecordingCompleted)
+                    {
+                        CloseWavRecorder();
+                    }
+                }
+                return;
+            }
+
+            if (_playback is null)
+            {
+                return;
+            }
+
+            int avail = Math.Min(_playback.GetFramesAvailable(), ssBuffer.Length);
+            for (int i = 0; i < avail; i++)
+            {
+                soundscape.Next(out float l, out float r);
+                ssBuffer[i] = new Vector2(l, r);
+            }
+            if (avail > 0)
+                _playback.PushBuffer(ssBuffer.AsSpan(0, avail));
+            if (avail > 0 && _profileMs is { } ssTimings)
+            {
+                ssTimings[_profileCount++] = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+                _profileFrames += avail;
+                if (_profileCount == ssTimings.Length)
+                    ReportProfile(ssTimings);
+            }
+            return;
+        }
+
         if (_playback is null)
         {
             return;
@@ -245,21 +552,94 @@ public sealed partial class EngineAudio : AudioStreamPlayer
 
             _playback.PushFrame(new Vector2((float)sample, (float)sample));
         }
-
     }
 
     public override void _ExitTree()
     {
         if (_profileMs is { } timings && _profileCount > 0)
             ReportProfile(timings);
+        CloseWavRecorder();
         Stop();
         _playback = null;
+    }
+
+    private void OpenWavRecorder(string path, double seconds)
+    {
+        string? dir = Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(dir))
+            Directory.CreateDirectory(dir);
+        _wavPath = path;
+        _wavTargetFrames = Math.Max(1, (int)Math.Round(seconds * MixRate));
+        _wavFramesWritten = 0;
+        _wavFrameRemainder = 0.0;
+        _wavByteBuf = new byte[4096 * 4];
+        _wavStream = File.Create(path);
+        _wavWriter = new BinaryWriter(_wavStream);
+        // Write placeholder RIFF/WAVE header (updated with exact frame count on close).
+        _wavWriter.Write("RIFF"u8);
+        _wavWriter.Write(36 + _wavTargetFrames * 4);
+        _wavWriter.Write("WAVEfmt "u8);
+        _wavWriter.Write(16);
+        _wavWriter.Write((short)1);
+        _wavWriter.Write((short)2);
+        _wavWriter.Write((int)MixRate);
+        _wavWriter.Write((int)MixRate * 4);
+        _wavWriter.Write((short)4);
+        _wavWriter.Write((short)16);
+        _wavWriter.Write("data"u8);
+        _wavWriter.Write(_wavTargetFrames * 4);
+        _soundscape?.ResetMeter();
+    }
+
+    private void WriteWavFrames(Vector2[] buf, int count)
+    {
+        if (_wavWriter is null || _wavByteBuf is null)
+            return;
+        int bytes = count * 4;
+        for (int i = 0; i < count; i++)
+        {
+            short l = (short)Math.Round(Math.Clamp(buf[i].X, -1.0f, 1.0f) * short.MaxValue);
+            short r = (short)Math.Round(Math.Clamp(buf[i].Y, -1.0f, 1.0f) * short.MaxValue);
+            int o = i * 4;
+            _wavByteBuf[o] = (byte)(l & 0xFF);
+            _wavByteBuf[o + 1] = (byte)((l >> 8) & 0xFF);
+            _wavByteBuf[o + 2] = (byte)(r & 0xFF);
+            _wavByteBuf[o + 3] = (byte)((r >> 8) & 0xFF);
+        }
+        _wavWriter.Write(_wavByteBuf, 0, bytes);
+        _wavFramesWritten += count;
+    }
+
+    private void CloseWavRecorder()
+    {
+        if (_wavWriter is null || _wavStream is null)
+            return;
+        int dataBytes = _wavFramesWritten * 4;
+        _wavWriter.Flush();
+        _wavStream.Seek(4, SeekOrigin.Begin);
+        _wavWriter.Write(36 + dataBytes);
+        _wavStream.Seek(40, SeekOrigin.Begin);
+        _wavWriter.Write(dataBytes);
+        _wavWriter.Dispose();
+        _wavStream.Dispose();
+        _wavWriter = null;
+        _wavStream = null;
+        if (_soundscape is { } ss)
+        {
+            AudioMixMeter m = ss.Meter;
+            GD.Print($"[audio-record] path={_wavPath} frames={_wavFramesWritten} "
+                + $"peak={m.MasterPeak:F4} ({m.MasterPeakDbfs:F2} dBFS) "
+                + $"rms={m.MasterRmsDbfs:F2} dBFS clipped={m.ClippedSamples} "
+                + $"stems(dBFS): eng={m.EngineRmsDbfs:F1} wep={m.WeaponsRmsDbfs:F1} "
+                + $"air={m.AirframeRmsDbfs:F1} amb={m.AmbienceRmsDbfs:F1}");
+        }
     }
 
     private void ReportProfile(double[] timings)
     {
         Array.Sort(timings, 0, _profileCount);
-        GD.Print($"[engine-audio] voices={_inputs?.Length} fills={_profileCount} "
+        string kind = _soundscape is not null ? "soundscape" : "engine";
+        GD.Print($"[engine-audio] kind={kind} voices={_inputs?.Length} fills={_profileCount} "
             + $"samples/fill={(double)_profileFrames / _profileCount:F0} "
             + $"p50-ms={timings[_profileCount / 2]:F3} p95-ms={timings[_profileCount * 95 / 100]:F3}");
         _profileMs = null;

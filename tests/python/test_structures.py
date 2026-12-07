@@ -576,6 +576,136 @@ class PostWarHeritageTests(unittest.TestCase):
                        "building:levels": "30"}), ERA))
 
 
+class DropOsmIdTests(unittest.TestCase):
+    """Opt-in `[drop] osm_ways` and `[drop] osm_relations` (spec 0010)."""
+
+    @staticmethod
+    def way_fp(way_id: int, tags=None, *, ring: int = 0, area_side: float = 20.0,
+               **kwargs):
+        kwargs.setdefault("ghsl", 1.0)
+        fp = footprint(rect(0, 0, area_side, area_side), tags or {"building": "yes"},
+                       **kwargs)
+        fp.id = ((way_id << 1) << 3) | ring
+        return fp
+
+    @staticmethod
+    def rel_fp(rel_id: int, tags=None, *, ring: int = 0, area_side: float = 20.0,
+               **kwargs):
+        kwargs.setdefault("ghsl", 1.0)
+        fp = footprint(rect(0, 0, area_side, area_side), tags or {"building": "yes"},
+                       **kwargs)
+        fp.id = (((rel_id << 1) | 1) << 3) | ring
+        return fp
+
+    def test_footprint_osm_source_decodes_way_and_relation_ids_across_rings(self):
+        for ring in range(8):
+            way_fp_id = ((27830307 << 1) << 3) | ring
+            rel_fp_id = (((27830307 << 1) | 1) << 3) | ring
+            self.assertEqual(bs.footprint_osm_source(way_fp_id), ("way", 27830307))
+            self.assertEqual(bs.footprint_osm_source(rel_fp_id), ("relation", 27830307))
+
+    def test_osm_way_drops_matching_way_only(self):
+        era = copy.deepcopy(ERA)
+        era["drop"]["osm_ways"] = [123456]
+        for ring in (0, 3):
+            self.assertEqual(
+                bs.drop_reason(self.way_fp(123456, ring=ring), era), "osm_way")
+        # Same numeric id as a relation must not match osm_ways.
+        self.assertIsNone(bs.drop_reason(self.rel_fp(123456), era))
+        # Unlisted way is unaffected.
+        self.assertIsNone(bs.drop_reason(self.way_fp(654321), era))
+
+    def test_osm_relation_drops_matching_relation_only(self):
+        era = copy.deepcopy(ERA)
+        era["drop"]["osm_relations"] = [98765]
+        for ring in (0, 2):
+            self.assertEqual(
+                bs.drop_reason(self.rel_fp(98765, ring=ring), era), "osm_relation")
+        # Same numeric id as a closed way must not match osm_relations.
+        self.assertIsNone(bs.drop_reason(self.way_fp(98765), era))
+        self.assertIsNone(bs.drop_reason(self.rel_fp(56789), era))
+
+    def test_absent_or_empty_lists_are_off(self):
+        fp_way = self.way_fp(27830307, {"building": "yes", "amenity": "place_of_worship"})
+        fp_rel = self.rel_fp(3000, {"building": "yes"})
+        self.assertNotIn("osm_ways", ERA["drop"])
+        self.assertNotIn("osm_relations", ERA["drop"])
+        self.assertIsNone(bs.drop_reason(fp_way, ERA))
+        self.assertIsNone(bs.drop_reason(fp_rel, ERA))
+        empty = copy.deepcopy(ERA)
+        empty["drop"]["osm_ways"] = []
+        empty["drop"]["osm_relations"] = []
+        self.assertIsNone(bs.drop_reason(fp_way, empty))
+        self.assertIsNone(bs.drop_reason(fp_rel, empty))
+
+    def test_beats_keep_rules_and_keep_osm_ids(self):
+        era = copy.deepcopy(ERA)
+        era["drop"]["osm_ways"] = [424242]
+        era["drop"]["osm_relations"] = [535353]
+        # Even if the exact area id is also in [keep] osm_ids, [drop] wins.
+        era["keep"]["osm_ids"] = [424242 << 1, (535353 << 1) | 1]
+        for tags in (
+            {"building": "yes", "amenity": "place_of_worship"},
+            {"building": "church"},
+            {"building": "yes", "historic": "memorial"},
+            {"building": "yes", "heritage": "yes"},
+            {"building": "yes", "start_date": "1108"},
+            {"building": "yes"},
+        ):
+            with self.subTest(tags=tags):
+                self.assertEqual(bs.drop_reason(self.way_fp(424242, tags), era), "osm_way")
+                self.assertEqual(
+                    bs.drop_reason(self.rel_fp(535353, tags), era), "osm_relation")
+
+    def test_order_relative_to_tiny_water_and_post_war_heritage(self):
+        era = copy.deepcopy(ERA)
+        era["drop"]["osm_ways"] = [77777]
+        era["drop"]["post_war_heritage"] = {
+            "min_levels": 5, "min_height_m": 30,
+            "building": ["yes"], "keep_building": [],
+            "site": [{"name": "test", "east_m": 0.0, "north_m": 0.0, "radius_m": 500.0}],
+        }
+        # Explicit osm_way beats post_war_heritage so diagnostics name the override.
+        tall = self.way_fp(77777, {"building": "yes", "historic": "memorial", "height": "104.5"})
+        self.assertEqual(bs.drop_reason(tall, era), "osm_way")
+        # Tiny and 1944 water still run first.
+        tiny = self.way_fp(77777, {"building": "yes"}, area_side=4.0)
+        self.assertEqual(bs.drop_reason(tiny, era), "tiny")
+        wet = self.way_fp(77777, {"building": "yes"}, water_reason="water_1944")
+        self.assertEqual(bs.drop_reason(wet, era), "water_1944")
+
+    def test_kyiv_st_michaels_dropped_and_refectory_kept_in_ruthenian(self):
+        era = sc.load_era("ruthenian")
+        cathedral = self.way_fp(27830307, {
+            "building": "yes", "amenity": "place_of_worship",
+            "name": "Михайлівський собор",
+        })
+        bell_tower = self.way_fp(514344711, {
+            "building": "yes", "name": "Дзвінниця Михайлівського собору",
+        })
+        refectory = self.way_fp(53264541, {
+            "building": "yes", "amenity": "place_of_worship",
+            "name": "Трапезний храм Іоана Богослова",
+        })
+        self.assertEqual(bs.drop_reason(cathedral, era), "osm_way")
+        self.assertEqual(bs.drop_reason(bell_tower, era), "osm_way")
+        self.assertIsNone(bs.drop_reason(refectory, era))
+
+    def test_brest_bayonet_obelisk_dropped_in_polisheast(self):
+        era = copy.deepcopy(sc.load_era("polisheast"))
+        theatre = sc.load_theatre("poland-east-1944")
+        bs.prepare_era_sites(era, theatre)
+        obelisk = self.way_fp(996636721, {
+            "building": "yes", "historic": "memorial", "man_made": "obelisk",
+            "height": "104.5", "name": "Штык-абеліск",
+        }, area_side=5.2, ghsl=0.0, settlement="rural")
+        self.assertEqual(bs.drop_reason(obelisk, era), "osm_way")
+        without = copy.deepcopy(era)
+        without["drop"].pop("osm_ways", None)
+        # Without osm_ways, `historic=memorial` keeps it via [keep].
+        self.assertIsNone(bs.drop_reason(obelisk, without))
+
+
 class CoreDistanceTests(unittest.TestCase):
     """The historic-core test uses the nearest city/town node (spec 0009 item 5)."""
 
@@ -3160,6 +3290,89 @@ class LandmarkSchemaTests(unittest.TestCase):
         self.assertEqual(spec.model, "a-bridge")
         self.assertEqual(spec.kind, "bridge_bascule")
 
+    def test_authored_model_supports_pen_shell(self):
+        # Round 2: a pen may opt into an authored shell; absent `model` is the
+        # procedural recipe and the old bundle bytes (other regions' pens).
+        ring = ((0., 0.), (20., 0.), (20., 10.), (0., 10.))
+        centre = (9., 4.)
+        base = self.PEN_ENTRY + 'roof_m = 5.6\nbays = 11\nwater_deg = 225.0\n'
+        plain = lm.load_landmarks(self.write_toml(base))[0]
+        shell = lm.load_landmarks(self.write_toml(
+            base + 'model = "model-pen"\nmodel_heading_deg = 315.3\n'))[0]
+        self.assertEqual(shell.model, "model-pen")
+        self.assertEqual(shell.kind, "pen")
+        with mock.patch.object(lm, "landmark_key", return_value=0xF000000000000001):
+            entry = lm.landmark_entry("fixture", lm.Landmark(plain, ring, centre), (0, 0))
+            with_model = lm.landmark_entry("fixture", lm.Landmark(shell, ring, centre), (0, 0))
+        self.assertNotIn("model", entry)
+        self.assertEqual(with_model["model"]["id"], "model-pen")
+        self.assertEqual(with_model.pop("model")["size_m"], [10.0, 20.0])
+        self.assertEqual(json.dumps(with_model), json.dumps(entry))
+
+    def test_authored_model_still_rejects_bridge_arch_and_dam(self):
+        for entry in (self.ARCH_ENTRY, self.DAM_ENTRY):
+            with self.subTest(kind=entry), self.assertRaisesRegex(SystemExit, "model"):
+                lm.load_landmarks(self.write_toml(
+                    entry + 'model = "a-model"\nmodel_heading_deg = 20\n'))
+
+
+        # Spec 0010 Belarus round 3: `ground_fit = "max_skirt"` is an opt-in
+        # key on an authored model; absent keeps the single-contact placement
+        # and the old bundle bytes.
+        ring = ((0., 0.), (20., 0.), (20., 10.), (0., 10.))
+        centre = (9., 4.)
+        base = self.OSM_ENTRY + 'model = "model-castle"\nmodel_heading_deg = 358\n'
+        plain = lm.load_landmarks(self.write_toml(base))[0]
+        skirt = lm.load_landmarks(self.write_toml(
+            base + 'ground_fit = "max_skirt"\n'))[0]
+        self.assertEqual(skirt.ground_fit, "max_skirt")
+        self.assertIsNone(plain.ground_fit)
+        with mock.patch.object(lm, "landmark_key", return_value=0xF000000000000001):
+            entry = lm.landmark_entry("fixture", lm.Landmark(plain, ring, centre), (0, 0))
+            fitted = lm.landmark_entry("fixture", lm.Landmark(skirt, ring, centre), (0, 0))
+        self.assertNotIn("ground_fit", entry)
+        self.assertEqual(fitted.pop("ground_fit"), "max_skirt")
+        self.assertEqual(json.dumps(fitted), json.dumps(entry))
+
+    def test_ground_fit_rejects_invalid_values(self):
+        base = self.OSM_ENTRY + 'model = "model-castle"\nmodel_heading_deg = 358\n'
+        for extra, reason in (('ground_fit = "flat"\n', "ground_fit"),
+                              ('ground_fit = 1\n', "ground_fit")):
+            with self.subTest(extra=extra), self.assertRaisesRegex(SystemExit, reason):
+                lm.load_landmarks(self.write_toml(base + extra))
+        with self.assertRaisesRegex(SystemExit, "ground_fit"):
+            lm.load_landmarks(self.write_toml(
+                self.OSM_ENTRY + 'ground_fit = "max_skirt"\n'))
+
+    def test_ground_fit_absent_in_every_shipped_landmarks_toml_except_opt_ins(self):
+        # Regression guard for bundle bytes: no shipped toml opts in except
+        # the round-3 Belarus/Poland-east fixes, and every entry without the
+        # key emits no "ground_fit" field.
+        opt_ins = {("belarus-1944", "nesvizh-castle"),
+                   ("poland-east-1944", "brest-fortress"),
+                   ("italy-north-1944", "basilica-di-superga"),
+                   ("ukraine-west-1944", "kyiv-st-andrew-church"),
+                   ("ukraine-west-1944", "lviv-st-george-cathedral"),
+                   ("italy-central-south-1944", "monte-cassino-abbey"),
+                   ("italy-central-south-1944", "st-peters-basilica"),
+                   ("italy-central-south-1944", "colosseum"),
+                   ("italy-central-south-1944", "castel-sant-angelo"),
+                   ("italy-central-south-1944", "pantheon-rome"),
+                   ("italy-central-south-1944", "castel-nuovo"),
+                   ("poland-west-1944", "wawel-castle"),
+                   ("poland-west-1944", "wawel-cathedral")}
+        ring = ((0., 0.), (20., 0.), (20., 10.), (0., 10.))
+        for path in sorted(lm.THEATRES.glob("*/landmarks.toml")):
+            theatre = path.parent.name
+            for spec in lm.load_landmarks(path):
+                entry = lm.landmark_entry(
+                    theatre, lm.Landmark(spec, ring, (0., 0.)), (0, 0))
+                if (theatre, spec.id) in opt_ins:
+                    self.assertEqual(entry.get("ground_fit"), "max_skirt")
+                else:
+                    self.assertNotIn("ground_fit", entry,
+                                     f"{theatre}/{spec.id} must not opt in")
+
     def test_tower_fields_parsed(self):
         text = (
             self.MANUAL_ENTRY +
@@ -5444,3 +5657,133 @@ class MergedBlockPaletteTests(unittest.TestCase):
         fp = self._fp(8, 10.0, "")
         archetype, _ = bs.dominant_palette_key([fp], [0])
         self.assertEqual(archetype, sc.ARCHETYPE_ID["house"])
+
+
+class CentralRussianR32Tests(unittest.TestCase):
+    """R32 russia-west-1944: centralrussian era/palette, circles and bridges."""
+
+    def theatre(self):
+        return sc.Theatre("russia-west-1944", sc.CRS, sc.ORIGIN_EASTING,
+                          sc.ORIGIN_NORTHING,
+                          (1888000.0, 632000.0, 2784000.0, 1536000.0), "A", {},
+                          Path("/tmp/does-not-exist.lock"))
+
+    def test_centralrussian_era_and_palette_cover_the_r32_region(self):
+        era = sc.load_era("centralrussian")
+        defaults, roof_tags = bs.archetype_defaults(era)
+        self.assertEqual(sorted(defaults), sorted(sc.ARCHETYPES))
+        self.assertTrue(roof_tags)
+        self.assertEqual(era["palette"], "centralrussian")
+        self.assertEqual(era["year"], 1944)
+        self.assertEqual(era["drop"]["max_levels"], 6)
+        self.assertEqual(era["drop"]["min_area_m2"], 20)
+        # Sparse central-Russian fill: outside the dense city cores the OSM
+        # fabric is villages, not continuous blocks.
+        self.assertEqual(era["fill"]["ghsl_fraction"], 0.20)
+        self.assertEqual(era["fill"]["osm_ratio"], 0.40)
+        self.assertEqual(era["fill"]["max_cell_records"], 1600)
+
+        palette = json.loads(
+            (ROOT / "game/assets/structures/palettes/centralrussian.json")
+            .read_text())
+        self.assertEqual(sorted(palette["archetypes"]), sorted(sc.ARCHETYPES))
+        self.assertEqual(len(palette["walls"]), 16)
+        self.assertEqual(len(palette["roofs"]), 8)
+        for archetype, entry in palette["archetypes"].items():
+            with self.subTest(archetype=archetype):
+                self.assertEqual(len(entry["walls"]), 8)
+                self.assertEqual(len(entry["roofs"]), 8)
+                self.assertTrue(all(0 <= i < len(palette["walls"])
+                                    for i in entry["walls"]))
+                self.assertTrue(all(0 <= i < len(palette["roofs"])
+                                    for i in entry["roofs"]))
+                self.assertIn(entry["style"], range(8))
+
+    def test_centralrussian_config_is_globe_only_with_a_geodetic_source(self):
+        theatre = sc.load_theatre("russia-west-1944")
+        self.assertEqual(theatre.bounds_m,
+                         (1888000.0, 632000.0, 2784000.0, 1536000.0))
+        config = theatre.config
+        self.assertEqual(config["era"], "centralrussian")
+        self.assertEqual(config["region"]["palette"], "centralrussian")
+        self.assertEqual(config["region"]["ownership"], "extracts")
+        self.assertEqual(config["osm"]["extracts"],
+                         ["russia/central-fed-district"])
+        # The clipped target 30.7-39.4 E / 49.9-55.4 N is inside the snapped
+        # rectangle; the clip removes the UTM convergence overreach.
+        self.assertEqual(config["region"]["ownership_clip_deg"],
+                         [30.7, 49.9, 39.4, 55.4])
+        self.assertEqual(config["region"]["height_source"], "geodetic")
+        self.assertIn("russia-west-1944", sc.load_registry())
+
+    def test_r32_circles_are_opt_in_and_protect_the_historic_cores(self):
+        era = sc.load_era("centralrussian")
+        bs.prepare_era_sites(era, self.theatre())
+        sites = {site["name"]: site
+                 for site in era["drop"]["post_war_estates"]["site"]}
+        left_bank = sites["Voronezh left bank"]
+        self.assertEqual(bs.drop_reason(
+            footprint(rect(left_bank["east_m"], left_bank["north_m"],
+                           12.0, 9.0), {"building": "house"}, ghsl=1.0), era),
+            "estate")
+        # The Voronezh historic-centre entry is a protected core of its full
+        # radius: its pre-war grid survives the post-war circle.
+        historic = sites["Voronezh historic centre (sparse)"]
+        self.assertIsNone(bs.drop_reason(
+            footprint(rect(historic["east_m"], historic["north_m"],
+                           12.0, 9.0), {"building": "house"}, ghsl=1.0), era))
+        airport = {site["name"]: site
+                   for site in era["drop"]["post_war_airports"]["site"]}
+        kursk = airport["Kursk Vostochny terminal"]
+        self.assertEqual(bs.drop_reason(
+            footprint(rect(kursk["east_m"], kursk["north_m"], 30.0, 20.0),
+                      {"building": "hangar", "aeroway": "hangar"}, ghsl=1.0),
+            era), "airport")
+        # Absent opt-in tables are off, so earlier regions are unchanged.
+        without = copy.deepcopy(era)
+        without["drop"].pop("post_war_estates", None)
+        without["drop"].pop("post_war_airports", None)
+        self.assertIsNone(bs.drop_reason(
+            footprint(rect(left_bank["east_m"], left_bank["north_m"],
+                           12.0, 9.0), {"building": "house"}, ghsl=1.0),
+            without))
+        self.assertIsNone(bs.drop_reason(
+            footprint(rect(kursk["east_m"], kursk["north_m"], 30.0, 20.0),
+                      {"building": "hangar", "aeroway": "hangar"}, ghsl=1.0),
+            without))
+
+    def test_r32_undated_post_war_decks_drop_and_the_stone_decks_stay(self):
+        era = sc.load_era("centralrussian")
+        drop = set(era["bridges"]["drop"])
+        self.assertEqual(len(drop), 36)
+        for way in (78353441, 1009869684, 27495701, 24674102, 9929269,
+                    97233907):
+            self.assertIn(way, drop)
+        # The old masonry decks are kept by omission, not pinned.
+        for way in (27402947, 36977721):
+            self.assertNotIn(way, drop)
+            kind, _flags, reason = net.classify_way(
+                {"bridge": "yes", "highway": "secondary"}, era, way)
+            self.assertIsNotNone(kind)
+            self.assertEqual(reason, "road")
+        kind, _flags, reason = net.classify_way(
+            {"bridge": "yes", "highway": "secondary"}, era, 78353441)
+        self.assertIsNone(kind)
+        self.assertEqual(reason, "bridge_drop")
+
+    def test_r32_water_pack_drops_the_post_war_reservoirs(self):
+        import build_waterways as bw
+        water = sc.load_theatre("russia-west-1944").config["water"]
+        self.assertTrue(water["drop_reservoirs"])
+        names = " ".join(water["exclude_names"])
+        for name in ("Voronezh", "Воронеж", "Tsimlyansk", "Novovoronezh"):
+            self.assertIn(name, names)
+        self.assertTrue(bw.water_excluded(
+            {"water": "reservoir", "name": "Воронежское водохранилище"}, water))
+        self.assertTrue(bw.water_excluded(
+            {"water": "reservoir"}, water))
+        self.assertTrue(bw.water_excluded(
+            {"water": "lake", "name": "Voronezh reservoir"}, water))
+        # Absent key = off: the same reservoir stays in an earlier pack.
+        self.assertFalse(bw.water_excluded(
+            {"water": "reservoir", "name": "Воронежское водохранилище"}, {}))

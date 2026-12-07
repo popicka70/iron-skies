@@ -1,0 +1,197 @@
+# R31 russia-northwest-1944 (spec 0010, globe only). Landmark geometry anchors
+# are from the pinned north-western federal district extract
+# (northwestern-fed-district-261204.osm.pbf). Period state, dimensions and
+# licences are recorded in docs/art/landmark-references.md; the measured-asset
+# table there lists tris/bytes/fit for every model.
+#
+# OSM objects: © OpenStreetMap contributors (ODbL 1.0). Ids were found by name
+# and tag with pyosmium over the pinned extract, not on the website. Heights
+# are metres above the landmark's ground. The siege of Leningrad was lifted on
+# 27 January 1944; these entries model the summer 1944 state, when the
+# camouflage was coming off the historic centre but the monuments still bore
+# their war damage.
+
+[[landmark]]
+id = "peter-and-paul-cathedral"
+name = "Peter and Paul Cathedral, Peter and Paul Fortress"
+kind = "cathedral"
+source = "osm"
+# `relation/2594681` (amenity=place_of_worship, building=yes, Q736587), the
+# Trezzini cathedral plus the Grand Ducal Burial Vault. 61 m long, 27.5 m wide,
+# 15 m to the cornice; the 1857-58 metal spire reaches 122.5 m to the angel's
+# cross (St Petersburg Encyclopaedia; spbmuzei.ru; Structurae). In 1944 the
+# spire's grey camouflage paint and the angel's burlap cover were removed and
+# the gilding losses toned with golden ochre; the new gilding dates to 1957
+# (St Petersburg Encyclopaedia, "Postwar Restoration of Architectural
+# Monuments"; stroy-formula.ru). The facades were restored by 1952.
+osm = "relation/2594681"
+height_m = 122.5
+# The generic OSM building record is removed by the authored precinct polygon
+# in game/assets/landmarks/precincts.tres, so the cells stay untouched.
+replace_generic = false
+model = "peter-and-paul-cathedral"
+model_heading_deg = 34.7055 # +X west -> east along the nave; OSM envelope heading.
+
+[[landmark]]
+id = "peter-and-paul-fortress"
+name = "Peter and Paul Fortress"
+kind = "castle"
+source = "osm"
+# `relation/227969` (building=castle, historic=castle, Q38646). The bastioned
+# trace on Hare Island: six bastions joined by curtains, walls 12 m high and
+# up to 20 m thick (Big Russian Encyclopaedia; St Petersburg Museum of
+# History). The 1941-44 shelling damaged roofs and interior buildings; the
+# trace stood. 583.221 x 457.431 m oriented envelope, long edge bearing
+# 45.7295 deg. Round 2: the wall walk is the cited 12 m and the fit-check slab
+# is sunk to -25 m (it had been 7 m down, and the review read the island ortho
+# as its apron; a --no-structures capture proves the pink is the 120 m S2GM
+# terrain, while the slab is buried). The generic records inside the ring are
+# the real 1944 ranges or are suppressed by the precinct; the authored ranges
+# are the Mint, the commandant's house, the boathouse, the artillery store and
+# the barracks ranges.
+osm = "relation/227969"
+height_m = 12.0
+replace_generic = false
+model = "peter-and-paul-fortress"
+model_heading_deg = 45.7295 # +X along the long wall edge; OSM envelope heading.
+
+[[landmark]]
+id = "admiralty"
+name = "The Admiralty"
+kind = "castle"
+source = "osm"
+# `relation/2612859` (building=yes, tourism=attraction, Q359185). Zakharov's
+# 1806-23 rebuilding: 407 m main front, 163 m side wings, 72.5 m tower and
+# spire with the ship (ru.wikipedia; encspb.ru). The gold-leaf spire was hidden
+# under a half-tonne canvas sheath from autumn 1941 and only uncovered on
+# 30 April 1945 (ru.wikipedia; culture.ru; spb.aif.ru), so the summer 1944
+# state is matte grey, not gold. 432.555 x 182.820 m oriented envelope, long
+# edge bearing 23.0003 deg.
+osm = "relation/2612859"
+height_m = 72.5
+# The single OSM ring is the merged two-range П (37-43 m deep, the 14 m canal
+# filled by the mid-19th century); round 2 adds the cornice/window bands and
+# moves the tower from the courtyard onto the garden front. The post-1844
+# tenement infill in the courtyard is suppressed by the filled precinct
+# polygon in precincts.tres, and this ring suppresses any generic record whose
+# centre lies in the building band.
+replace_generic = true
+model = "admiralty"
+model_heading_deg = 23.0003 # +X along the 407 m garden front; OSM envelope heading.
+
+[[landmark]]
+id = "st-isaacs-cathedral"
+name = "St Isaac's Cathedral"
+kind = "cathedral"
+source = "osm"
+# `relation/3229838` (building=cathedral, Q215423). Montferrand's 1818-58
+# cathedral: 101.5 m to the cross, 111.3 x 97.6 m with the porticoes, four
+# 8-column porticoes and the 25.8 m outer dome (cathedral.ru; St Petersburg
+# Encyclopaedia). The dome and cross were painted warship grey in July 1941 and
+# the paint was only washed off in 1946 (spb.aif.ru; news.ru), so the summer
+# 1944 state is a grey dome, not gold. 98.235 x 84.050 m oriented envelope,
+# long edge bearing 23.9069 deg.
+osm = "relation/3229838"
+height_m = 101.5
+replace_generic = false
+model = "st-isaacs-cathedral"
+model_heading_deg = 23.9069 # +X along the long portico axis; OSM envelope heading.
+
+[[landmark]]
+id = "novgorod-kremlin"
+name = "Novgorod Kremlin (Detinets)"
+kind = "castle"
+source = "osm"
+# `way/26333895` (historic=castle, Q1277545), the wall circuit. 1,487 m of
+# walls 8-15 m high and 3.6-6.5 m thick, 12.1 ha, nine surviving towers, the
+# tallest (Kukui) 41 m (culture.ru; Novgorod museum). Liberated 20 January
+# 1944; the 1944 survey records a huge hole in the wall and the Spasskaya
+# tower half-ruined, so the model leaves a breach and two open-topped towers.
+# 588.779 x 286.983 m oriented envelope, long edge bearing 348.9786 deg.
+osm = "way/26333895"
+height_m = 12.0
+replace_generic = false
+model = "novgorod-kremlin"
+model_heading_deg = 348.9786 # +X along the long west wall; OSM envelope heading.
+
+[[landmark]]
+id = "novgorod-st-sophia"
+name = "St Sophia Cathedral, Novgorod"
+kind = "cathedral"
+source = "osm"
+# `way/27275126` (building=cathedral, Q303756). 1045-50; the five-domed
+# cathedral. In January 1944 the central cupola was destroyed and its gilding
+# stripped, another cupola wrecked and the roof broken; conservation began in
+# 1944 and the pre-war form returned by 1947 (Novgorod museum; ru.wikipedia).
+# 42.194 x 35.570 m oriented envelope, long edge bearing 6.0060 deg.
+osm = "way/27275126"
+height_m = 38.0
+replace_generic = false
+model = "novgorod-st-sophia"
+model_heading_deg = 6.0060 # +X towards the east apses; OSM envelope heading.
+
+[[landmark]]
+id = "pskov-krom"
+name = "Pskov Krom (Pskov Kremlin)"
+kind = "castle"
+source = "osm"
+# `relation/4060616` (historic=castle, Q258016), the wall ring on the Velikaya/
+# Pskova promontory. Pskov was occupied 8-9 July 1941 and liberated 23 July
+# 1944; parts of the defensive walls were destroyed (Big Russian Encyclopaedia;
+# Pskov regional library). Round 2: the walls are the cited 6-8 m above the
+# citadel yard (the Persi is 17 m over the moat outside) and the walk is level;
+# the Krom's own towers are not mapped as separate footprints in the pinned
+# extract, so none is invented (the Kutekroma was backfilled under Peter I and
+# only re-exposed in 1961, so the 1944 state is the wall without the 30 m
+# reconstruction). The 55 m Trinity belfry (relation/4060614, 1803-06) is
+# authored in the same frame and its generic record is suppressed by the
+# precinct. This ring suppresses the generic castle record and the two interior
+# generic footprints (the clergy house and a ruin). 417.651 x 120.571 m
+# envelope, long edge bearing 314.7577 deg.
+osm = "relation/4060616"
+height_m = 8.0
+replace_generic = true
+model = "pskov-krom"
+model_heading_deg = 314.7577 # +X along the long river wall; OSM envelope heading.
+
+[[landmark]]
+id = "pskov-trinity-cathedral"
+name = "Trinity Cathedral, Pskov"
+kind = "cathedral"
+source = "osm"
+# `way/39012954` (building=cathedral, Q2256084). The five-domed cathedral of
+# 1699-c.1700, about 72 m to the central cross. The 1945 damage act records
+# damage mainly to windows, roof and cupola coverings; the building stood and
+# was restored 1944-46 (Pskov eparchy; Pskov regional library). The central
+# cupola's post-1987 gilding is not modelled as new gold. 59.727 x 40.355 m
+# envelope, long edge bearing 53.0520 deg.
+osm = "way/39012954"
+height_m = 72.0
+replace_generic = false
+model = "pskov-trinity-cathedral"
+model_heading_deg = 53.0520 # +X towards the east apses; OSM envelope heading.
+
+[[landmark]]
+id = "oreshek-fortress"
+name = "Oreshek (Shlisselburg) Fortress"
+kind = "castle"
+source = "osm"
+# `relation/1732012` (historic=castle), the island citadel. The 340-man
+# garrison held it for almost 500 days (September 1941 - January 1943) under
+# more than 2,000 air and artillery strikes; the fortress came out of the war
+# "wounded and half-ruined", its roofs and upper stages gone and the 1831
+# John the Baptist cathedral wrecked (ru.wikipedia; spbvedomosti; Kirpichnikov
+# & Savkov). Round 2: the walls are the cited 12 m (average from the foot,
+# 4.5 m thick; the 1816 lowering is not modelled because the 18th-century earth
+# bastions that bury the lower wall are not), three towers are round as mapped
+# (16 m diameter) with the rectangular Gosudareva gate tower, and the fit-check
+# slab/footings are sunk to -25 m so no edge shows at the shore (round 1 had
+# the slab top at lake level, which read as a dark rim). 342.049 x 163.916 m
+# envelope, long edge bearing 25.4779 deg. The island samples 4.0-8.5 m above
+# lake level in the GLO-90 stack, so the fortress stands on land inside the
+# water pack; the footings reach below lake level.
+osm = "relation/1732012"
+height_m = 12.0
+replace_generic = false
+model = "oreshek-fortress"
+model_heading_deg = 25.4779 # +X along the long island axis; OSM envelope heading.

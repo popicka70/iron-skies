@@ -28,8 +28,17 @@
     <Content Include="../../game/assets/stores/**/*"
              Link="stores/%(RecursiveDir)%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../game/assets/structures/destruction.json"
+             Link="structures/destruction.json"
+             CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../game/assets/ai/formations.json"
              Link="ai/formations.json"
+             CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../game/assets/airfields/airfields.json"
+             Link="airfields/airfields.json"
+             CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../game/assets/starts/**/*"
+             Link="starts/%(RecursiveDir)%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
@@ -41,17 +50,32 @@
     <!-- The HUD store counter is a pure managed class (no Godot dependency); link it in so
          the release/jettison mirror can be unit-tested against the real StoreSystem. -->
     <Compile Include="..\..\game\scripts\StoreHudState.cs" Link="StoreHudState.cs" />
+    <Compile Include="..\..\game\scripts\HudMessagePolicy.cs" Link="HudMessagePolicy.cs" />
     <Compile Include="..\..\game\scripts\FixedStepClock.cs" Link="FixedStepClock.cs" />
     <Compile Include="..\..\game\scripts\EngineSoundData.cs" Link="EngineSoundData.cs" />
     <Compile Include="..\..\game\scripts\EngineSynth.cs" Link="EngineSynth.cs" />
+    <Compile Include="..\..\game\scripts\AircraftCatalog.cs" Link="AircraftCatalog.cs" />
     <Compile Include="..\..\game\scripts\LauncherCommandLine.cs" Link="LauncherCommandLine.cs" />
     <Compile Include="..\..\game\scripts\LauncherNavigation.cs" Link="LauncherNavigation.cs" />
     <Compile Include="..\..\game\scripts\StartLocationResolver.cs" Link="StartLocationResolver.cs" />
+    <Compile Include="..\..\game\scripts\World\StartLocationCatalog.cs" Link="StartLocationCatalog.cs" />
     <Compile Include="..\..\game\scripts\World\LegacyRibbonClip.cs" Link="LegacyRibbonClip.cs" />
     <Compile Include="..\..\game\scripts\World\GlobeGeodesy.cs" Link="GlobeGeodesy.cs" />
     <Compile Include="..\..\game\scripts\World\GlobeGeodesic.cs" Link="GlobeGeodesic.cs" />
     <Compile Include="..\..\game\scripts\World\GlobeDatum.cs" Link="GlobeDatum.cs" />
     <Compile Include="..\..\game\scripts\World\GlobeContactSurface.cs" Link="GlobeContactSurface.cs" />
+    <Compile Include="..\..\game\scripts\World\ForestCanopyManifest.cs" Link="ForestCanopyManifest.cs" />
+    <Compile Include="..\..\game\scripts\World\GeodeticDetailGrid.cs" Link="GeodeticDetailGrid.cs" />
+    <Compile Include="..\..\game\scripts\World\AirfieldSurfaceProfile.cs" Link="AirfieldSurfaceProfile.cs" />
+    <Compile Include="..\..\game\scripts\World\AirfieldStructureLayout.cs" Link="AirfieldStructureLayout.cs" />
+    <Compile Include="..\..\game\scripts\World\SkyAtmosphereModel.cs" Link="SkyAtmosphereModel.cs" />
+    <Compile Include="..\..\game\scripts\World\CloudLightingModel.cs" Link="CloudLightingModel.cs" />
+    <Compile Include="..\..\game\scripts\World\WheelContactShadowModel.cs" Link="WheelContactShadowModel.cs" />
+    <Compile Include="..\..\game\scripts\SpitfireCockpitMotionModel.cs" Link="SpitfireCockpitMotionModel.cs" />
+    <Compile Include="..\..\game\scripts\SpitfireExteriorMotionModel.cs" Link="SpitfireExteriorMotionModel.cs" />
+    <Compile Include="..\..\game\scripts\SpitfireCombatFxModel.cs" Link="SpitfireCombatFxModel.cs" />
+    <Compile Include="..\..\game\scripts\SpitfireAudioMath.cs" Link="SpitfireAudioMath.cs" />
+    <Compile Include="..\..\game\scripts\SpitfireSoundscapeSynth.cs" Link="SpitfireSoundscapeSynth.cs" />
   </ItemGroup>
 
   <ItemGroup>

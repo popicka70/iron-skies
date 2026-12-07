@@ -1,0 +1,121 @@
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled;
+
+// Per-aircraft showcase motion-blur propeller disc for spitfire-mk9 (Rotol 4-blade).
+// Activated only when AircraftVisual.UsesShowcasePropBlur(aircraftId) is true;
+// other aircraft retain the original CylinderMesh + StandardMaterial3D path unchanged.
+
+uniform float rpm_norm : hint_range(0.0, 1.0) = 0.85;
+uniform float spin_phase = 0.0;
+uniform float cockpit_view : hint_range(0.0, 1.0) = 0.0;
+uniform float tip_vapour : hint_range(0.0, 1.0) = 0.0;
+
+varying float v_slice;
+varying vec3 v_right_view;
+varying vec3 v_up_view;
+
+void vertex() {
+    v_slice = COLOR.r;
+    // Disc local +X and +Y axes transformed into view space for radial anisotropy.
+    v_right_view = normalize((MODELVIEW_MATRIX * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
+    v_up_view = normalize((MODELVIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+}
+
+void fragment() {
+    vec2 p = UV * 2.0 - 1.0;
+    float r = length(p);
+    if (r > 1.0 || r < 0.115) {
+        discard;
+    }
+
+    float angle = atan(p.y, p.x);
+    float speed = clamp(rpm_norm, 0.0, 1.0);
+
+    // Inner spinner clearance (blade roots exit spinner at r ~ 0.122) and feathered tip.
+    float inner = smoothstep(0.122, 0.195, r);
+    float outer_start = mix(0.940, 0.900, cockpit_view);
+    float outer = 1.0 - smoothstep(outer_start, 1.000, r);
+
+    // Rotol paddle-blade chord envelope: widest across mid-span (r ~ 0.28..0.68), tapering at tips.
+    float chord = mix(0.68, 1.0, smoothstep(0.14, 0.34, r))
+                * mix(1.0, 0.46, smoothstep(0.65, 0.97, r));
+
+    // 4-blade swept motion blur with slight pitch-twist lag across axial slices & radius.
+    float slice_offset = (v_slice - 0.5) * 0.16;
+    float twist_angle = angle + spin_phase + slice_offset + r * 0.15;
+    float wave4 = 0.5 + 0.5 * cos(4.0 * twist_angle);
+    float wave4_trail = 0.5 + 0.5 * cos(4.0 * twist_angle - 0.48);
+
+    // At idle (~700 RPM), 4 distinct swept dark paddles; at cruise (2650+ RPM), smooth shutter blur.
+    float sharpness = mix(2.5, 1.15, smoothstep(0.05, 0.85, speed));
+    float blade_pulse = pow(wave4, sharpness);
+    float strobe = 0.68 * blade_pulse + 0.32 * pow(wave4_trail, max(1.0, sharpness * 0.72));
+
+    // Subtle concentric radial motion streaks from spinning blade paint & micro-wear.
+    float micro_ring = 0.93 + 0.07 * sin(r * 86.0 + 0.4) * cos(r * 39.0 - 0.9);
+
+    float base_fill = mix(0.065, 0.245, smoothstep(0.0, 0.75, speed));
+    float strobe_amp = mix(0.50, 0.175, smoothstep(0.05, 0.85, speed));
+    float density = (base_fill + strobe_amp * strobe) * chord * inner * outer * micro_ring;
+
+    // Authentic 4-inch RAF Trainer Yellow tip warning band (r ~ 0.915..0.985) — subtle painted tips,
+    // never an opaque neon ring; muted further from cockpit rear view.
+    float tip_band = smoothstep(0.910, 0.935, r) * (1.0 - smoothstep(0.968, 0.996, r));
+    vec3 blade_col = vec3(0.017, 0.019, 0.022);
+    float root_metal = (1.0 - smoothstep(0.16, 0.28, r)) * inner;
+    blade_col = mix(blade_col, vec3(0.055, 0.058, 0.062), root_metal * 0.38);
+
+    vec3 tip_col = vec3(0.46, 0.31, 0.042);
+    float tip_mix = tip_band * mix(0.72, 0.28, cockpit_view);
+    vec3 albedo = mix(blade_col, tip_col, tip_mix);
+
+    // Slight tip read at exterior cruise without creating a glowing halo.
+    density += tip_band * mix(0.015, 0.032, speed) * (0.55 + 0.45 * strobe) * outer * mix(1.0, 0.25, cockpit_view);
+
+    // Compensate for 3 stacked axial slices: soften face-on overlap, preserve edge-on presence.
+    float ndotv = abs(dot(normalize(NORMAL), normalize(VIEW)));
+    float slice_norm = mix(1.25, 2.65, smoothstep(0.08, 0.65, ndotv));
+    float alpha = density / slice_norm;
+
+    // From inside the cockpit, the pilot focuses past the prop at infinity: keep it subtle and clean.
+    alpha *= mix(1.0, 0.28, cockpit_view);
+
+    // Optional humid-air propeller-tip vapour condensation ring (strictly 0 in dry/calm air).
+    if (tip_vapour > 0.002) {
+        float vap_ring = smoothstep(0.905, 0.955, r) * (1.0 - smoothstep(0.972, 1.000, r));
+        float vap_swirl = 0.72 + 0.28 * sin(angle * 4.0 + spin_phase * 1.4 + v_slice * 2.1);
+        float vap_alpha = vap_ring * vap_swirl * tip_vapour * 0.26 * mix(1.0, 0.22, cockpit_view);
+        albedo = mix(albedo, vec3(0.92, 0.94, 0.97), clamp(vap_alpha * 2.5, 0.0, 0.85));
+        alpha = clamp(alpha + vap_alpha, 0.0, 0.78);
+    }
+
+    ALBEDO = albedo;
+    ROUGHNESS = mix(0.54, 0.44, tip_band);
+    METALLIC = 0.04;
+    ALPHA = clamp(alpha, 0.0, 0.72);
+}
+
+void light() {
+    vec2 p = UV * 2.0 - 1.0;
+    float r = max(length(p), 1e-4);
+    vec2 dir = p / r;
+
+    // Radial blade axis in view space: anisotropic satin sheen perpendicular to radial blade axis.
+    vec3 radial_v = normalize(dir.x * v_right_view + dir.y * v_up_view);
+    vec3 h = normalize(LIGHT + VIEW);
+    float bow_tie = pow(max(0.0, 1.0 - abs(dot(h, radial_v))), 9.0);
+    float inner_fade = smoothstep(0.16, 0.30, r);
+    float outer_fade = 1.0 - smoothstep(0.90, 0.990, r);
+    float tip_band = smoothstep(0.910, 0.935, r) * (1.0 - smoothstep(0.968, 0.996, r));
+
+    // Double-sided diffuse illumination.
+    float ndotl = abs(dot(NORMAL, LIGHT));
+    vec3 light_energy = LIGHT_COLOR * ATTENUATION;
+    DIFFUSE_LIGHT += ALBEDO * light_energy * (0.30 + 0.70 * ndotl);
+
+    // Subtle matte-satin sun glint — conservative per-slice energy so Godot's additive
+    // SPECULAR_LIGHT never blows out across the 3 stacked slices or produces a glowing smudge.
+    vec3 sheen_tint = mix(vec3(0.72, 0.75, 0.78), vec3(0.88, 0.68, 0.24), tip_band * 0.55);
+    float sheen_strength = 0.026 * inner_fade * outer_fade * mix(1.0, 0.22, cockpit_view);
+    SPECULAR_LIGHT += light_energy * sheen_tint * bow_tie * sheen_strength;
+}

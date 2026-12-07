@@ -171,4 +171,60 @@ public sealed class StartLocationResolverTests
         Assert.False(theatre.StartDropped);
         Assert.Null(theatre.Note);
     }
+
+    [Fact]
+    public void GlobeOnlyStartAutomaticallyEnablesGlobeMode()
+    {
+        StartLocationResolver.GlobeSelection globe =
+            StartLocationResolver.SelectGlobeMode(
+                commandLineGlobe: false,
+                launcherGlobe: false,
+                replayHasGlobe: false,
+                startIsGlobeOnly: true,
+                startDropped: false);
+
+        Assert.True(globe.Globe);
+        Assert.True(globe.AutoEnabled);
+        Assert.NotNull(globe.Note);
+    }
+
+    [Fact]
+    public void DroppedGlobeOnlyStartDoesNotEnableGlobeMode()
+    {
+        StartLocationResolver.GlobeSelection globe =
+            StartLocationResolver.SelectGlobeMode(
+                commandLineGlobe: false,
+                launcherGlobe: false,
+                replayHasGlobe: false,
+                startIsGlobeOnly: true,
+                startDropped: true);
+
+        Assert.False(globe.Globe);
+        Assert.False(globe.AutoEnabled);
+        Assert.Null(globe.Note);
+    }
+
+    [Fact]
+    public void ExplicitGlobeFlagOrLauncherGlobeEnablesGlobeWithoutAutoNote()
+    {
+        StartLocationResolver.GlobeSelection cli =
+            StartLocationResolver.SelectGlobeMode(
+                commandLineGlobe: true,
+                launcherGlobe: false,
+                replayHasGlobe: false,
+                startIsGlobeOnly: false,
+                startDropped: false);
+        Assert.True(cli.Globe);
+        Assert.False(cli.AutoEnabled);
+
+        StartLocationResolver.GlobeSelection launcher =
+            StartLocationResolver.SelectGlobeMode(
+                commandLineGlobe: false,
+                launcherGlobe: true,
+                replayHasGlobe: false,
+                startIsGlobeOnly: false,
+                startDropped: false);
+        Assert.True(launcher.Globe);
+        Assert.False(launcher.AutoEnabled);
+    }
 }

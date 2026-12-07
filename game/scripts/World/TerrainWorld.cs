@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using Godot;
+using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.World;
 
 namespace IronSkies.Game.World;
@@ -22,6 +23,8 @@ namespace IronSkies.Game.World;
 public sealed partial class TerrainWorld : Node3D
 {
     private const int ChunkSizeMeters = 1_000;
+    /// <summary>Visual layer bit reserved for ground-only decals (e.g. airfield blast-pen gravel pads).</summary>
+    public const uint TerrainDecalLayer = 1u << 1;
     private const int NearRadiusMeters = 10_000;
     private const float NearCutoutMeters = 7_500.0f;
     private const double DetailInvalidateRadiusMeters = 20_000.0;
@@ -80,11 +83,19 @@ public sealed partial class TerrainWorld : Node3D
     private float _sunEnergy = 1.4f;
     private Color _skyTop = new(0.15f, 0.32f, 0.62f);
     private Color _skyHorizon = new(0.68f, 0.76f, 0.84f);
+    private Color _skySolarHorizon = new(0.68f, 0.76f, 0.84f);
+    private Color _skyAntiSolarHorizon = new(0.68f, 0.76f, 0.84f);
+    private Color _fogLightColor = new(0.65f, 0.72f, 0.80f);
+    private float _fogSkyAffect = 0.30f;
+    private float _lowSunWeight;
     private double _windSpeedMs = 2.5;
     private double _windFromDegrees = 225.0;
     private (ImageTexture Texture, Vector4 Rect)? _inlandMask;
+    private ForestCanopyRect? _canopyEastRect;
     private string _textureDirectory = "";
     private Vector3 _focus;
+    private double _lastNearCenterEast = double.NaN;
+    private double _lastNearCenterNorth = double.NaN;
     private double _updateTimer;
     private int _nextPendingChunk;
     private bool _ready;
@@ -185,7 +196,7 @@ public sealed partial class TerrainWorld : Node3D
             _farTerrain = new FarTerrainLod
             {
                 Name = "FarTerrainLod", Globe = Globe,
-                GeographicHeight = GeographicTerrain is null ? null : GeographicFarHeightAt,
+                GeographicHeightByRing = GeographicTerrain is null ? null : GeographicFarRingHeightAt,
             };
             AddChild(_farTerrain);
             _farTerrain.Build(_material, _mapHalfMeters, FarMeshHeightAt);
@@ -244,11 +255,178 @@ public sealed partial class TerrainWorld : Node3D
         _farTerrain?.Prewarm(focus.X, -focus.Z, _outerViewMeters);
     }
 
+    /// <summary>
+    /// Drops out-of-range near chunks, synchronously builds every desired near chunk at its
+    /// exact LOD, and optionally rebuilds the far terrain mesh. Used by TerrainLodCapture.
+    /// </summary>
+    internal void RefreshAndPrewarm(Vector3 focus, bool rebuildFar = true)
+    {
+        if (!_ready)
+            return;
+
+        SetFocus(focus, immediatePatches: true);
+        RefreshChunks();
+        while (_nextPendingChunk < _pendingChunks.Count)
+        {
+            Vector2I key = _pendingChunks[_nextPendingChunk++];
+            ApplyChunk(key, _desired[key]);
+        }
+
+        if (rebuildFar)
+            _farTerrain?.Prewarm(focus.X, -focus.Z, _outerViewMeters);
+    }
+
+    /// <summary>Toggles terrain LOD debug mode on the live material and every resident mesh.</summary>
+    internal void SetLodDebugOverride(int mode)
+    {
+        _lodDebug = mode;
+        _material?.SetShaderParameter("lod_debug", mode);
+        if (mode == 1)
+        {
+            foreach (Chunk chunk in _chunks.Values)
+                SetChunkLodTint(chunk.Node, chunk.Lod);
+            _farTerrain?.SetLodTint();
+        }
+    }
+
+    /// <summary>
+    /// Samples the rendered terrain surface (near chunk if resident, else far mesh) at
+    /// absolute ENU (east, north), returning orthometric height and ENU normal.
+    /// </summary>
+    internal bool SampleRenderedSurface(
+        double east, double north, out double height, out Vector3 normal, out string sourceLabel)
+    {
+        Vector2I key = ChunkCenter(new Vector3((float)east, 0.0f, (float)-north));
+        if (_chunks.TryGetValue(key, out Chunk? chunk) && chunk.Node.Mesh is ArrayMesh mesh)
+        {
+            if (SampleChunkMesh(key, mesh, east, north, out height, out normal))
+            {
+                sourceLabel = $"near_lod{chunk.Lod}_{25 << chunk.Lod}m";
+                return true;
+            }
+        }
+
+        if (_farTerrain is not null && _farTerrain.SampleRenderedSurface(
+                east, north, _focus.X, -_focus.Z, out height, out normal, out string ringLabel))
+        {
+            sourceLabel = ringLabel;
+            return true;
+        }
+
+        height = 0.0;
+        normal = Vector3.Up;
+        sourceLabel = "none";
+        return false;
+    }
+
+    private bool SampleChunkMesh(
+        Vector2I key, ArrayMesh mesh, double east, double north, out double height, out Vector3 normal)
+    {
+        height = 0.0;
+        normal = Vector3.Up;
+        using var arrays = mesh.SurfaceGetArrays(0);
+        var vertices = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+        var normals = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
+        var indices = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+        float[]? c0 = arrays[(int)Mesh.ArrayType.Custom0].VariantType == Variant.Type.PackedFloat32Array
+            ? arrays[(int)Mesh.ArrayType.Custom0].AsFloat32Array() : null;
+        float[]? c1 = arrays[(int)Mesh.ArrayType.Custom1].VariantType == Variant.Type.PackedFloat32Array
+            ? arrays[(int)Mesh.ArrayType.Custom1].AsFloat32Array() : null;
+        double focusEast = _focus.X;
+        double focusNorth = -_focus.Z;
+
+        if (Globe is { } globe)
+        {
+            var uvs = arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
+            double half = ChunkSizeMeters / 2.0;
+            double cEast = -_mapHalfMeters + key.X * ChunkSizeMeters + half;
+            double cNorth = -_mapHalfMeters + key.Y * ChunkSizeMeters + half;
+            var p = new Vector2((float)(east - cEast), (float)(cNorth - north));
+            Vector3 MorphedPosG(int idx)
+            {
+                if (c0 is null || c1 is null) return vertices[idx];
+                double ve = cEast + uvs[idx].X, vn = cNorth - uvs[idx].Y;
+                int o = idx * 4;
+                float m = (float)TerrainLodMath.EvaluateMorph(ve - focusEast, vn - focusNorth, c0[o + 3], c1[o + 3]);
+                return vertices[idx] + new Vector3(c0[o], c0[o + 1], c0[o + 2]) * m;
+            }
+            Vector3 MorphedNrmG(int idx)
+            {
+                if (c0 is null || c1 is null) return normals[idx];
+                double ve = cEast + uvs[idx].X, vn = cNorth - uvs[idx].Y;
+                int o = idx * 4;
+                float m = (float)TerrainLodMath.EvaluateMorph(ve - focusEast, vn - focusNorth, c0[o + 3], c1[o + 3]);
+                return (normals[idx] + new Vector3(c1[o], c1[o + 1], c1[o + 2]) * m).Normalized();
+            }
+            for (int i = 0; i < indices.Length; i += 3)
+            {
+                int a = indices[i], b = indices[i + 1], c = indices[i + 2];
+                Vector2 ab = uvs[b] - uvs[a], ac = uvs[c] - uvs[a], ap = p - uvs[a];
+                float denom = ab.Cross(ac);
+                if (Math.Abs(denom) < 1e-8f) continue;
+                float wB = ap.Cross(ac) / denom, wC = ab.Cross(ap) / denom, wA = 1.0f - wB - wC;
+                if (wA >= -1e-3f && wB >= -1e-3f && wC >= -1e-3f)
+                {
+                    Vector3 v = MorphedPosG(a) * wA + MorphedPosG(b) * wB + MorphedPosG(c) * wC;
+                    Vector3 n = (MorphedNrmG(a) * wA + MorphedNrmG(b) * wB + MorphedNrmG(c) * wC).Normalized();
+                    var anchor = globe.UnitAt(cEast, cNorth).Basis;
+                    var surface = globe.SurfaceAt(east, north);
+                    var ecefPos = anchor.Origin + anchor.ToEcefVector(SimBridge.ToSim(v));
+                    height = (ecefPos - surface.Origin).Dot(surface.Up) - ChunkLiftMeters;
+                    var ecefN = anchor.ToEcefVector(SimBridge.ToSim(n));
+                    normal = new Vector3(
+                        (float)ecefN.Dot(surface.East),
+                        (float)ecefN.Dot(surface.Up),
+                        (float)-ecefN.Dot(surface.North)).Normalized();
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        Vector3 MorphedPosF(int idx)
+        {
+            if (c0 is null || c1 is null) return vertices[idx];
+            double ve = vertices[idx].X, vn = -vertices[idx].Z;
+            int o = idx * 4;
+            float m = (float)TerrainLodMath.EvaluateMorph(ve - focusEast, vn - focusNorth, c0[o + 3], c1[o + 3]);
+            return vertices[idx] + new Vector3(c0[o], c0[o + 1], c0[o + 2]) * m;
+        }
+        Vector3 MorphedNrmF(int idx)
+        {
+            if (c0 is null || c1 is null) return normals[idx];
+            double ve = vertices[idx].X, vn = -vertices[idx].Z;
+            int o = idx * 4;
+            float m = (float)TerrainLodMath.EvaluateMorph(ve - focusEast, vn - focusNorth, c0[o + 3], c1[o + 3]);
+            return (normals[idx] + new Vector3(c1[o], c1[o + 1], c1[o + 2]) * m).Normalized();
+        }
+        var pf = new Vector2((float)east, (float)-north);
+        for (int i = 0; i < indices.Length; i += 3)
+        {
+            int a = indices[i], b = indices[i + 1], c = indices[i + 2];
+            Vector2 va = new(vertices[a].X, vertices[a].Z);
+            Vector2 vb = new(vertices[b].X, vertices[b].Z);
+            Vector2 vc = new(vertices[c].X, vertices[c].Z);
+            Vector2 ab = vb - va, ac = vc - va, ap = pf - va;
+            float denom = ab.Cross(ac);
+            if (Math.Abs(denom) < 1e-8f) continue;
+            float wB = ap.Cross(ac) / denom, wC = ab.Cross(ap) / denom, wA = 1.0f - wB - wC;
+            if (wA >= -1e-3f && wB >= -1e-3f && wC >= -1e-3f)
+            {
+                height = (MorphedPosF(a) * wA + MorphedPosF(b) * wB + MorphedPosF(c) * wC).Y;
+                normal = (MorphedNrmF(a) * wA + MorphedNrmF(b) * wB + MorphedNrmF(c) * wC).Normalized();
+                return true;
+            }
+        }
+        return false;
+    }
+
     public int ResidentChunks => _chunks.Count;
 
     public void SetFocus(Vector3 focus, bool immediatePatches = false)
     {
         _focus = focus;
+        ApplyTerrainFocus();
         _geodeticImagery?.SetFocus(focus.X, -focus.Z, immediatePatches);
         _waterways?.SetFocus(focus.X, -focus.Z);
         _farWater?.SetFocus(focus.X, -focus.Z, _outerViewMeters);
@@ -283,6 +461,18 @@ public sealed partial class TerrainWorld : Node3D
 
         UpdateInsets();
         _farTerrain?.SetFocus(focus.X, -focus.Z);
+        if (_ready)
+        {
+            double nearE = TerrainLodMath.SnapNearCenter(focus.X);
+            double nearN = TerrainLodMath.SnapNearCenter(-focus.Z);
+            if (nearE != _lastNearCenterEast || nearN != _lastNearCenterNorth)
+            {
+                _lastNearCenterEast = nearE;
+                _lastNearCenterNorth = nearN;
+                _updateTimer = 0.0;
+                RefreshChunks();
+            }
+        }
         if (_seaNode is not null && Globe is null)
         {
             // Keep the curved sea centred on the player. A fixed continental-size
@@ -306,6 +496,7 @@ public sealed partial class TerrainWorld : Node3D
         {
             _seaNode.Mesh = BuildSeaMesh();
         }
+        _seaMaterial?.SetShaderParameter("globe_outer_m", (float)_outerViewMeters);
     }
 
     public double OuterViewMeters => _outerViewMeters;
@@ -472,27 +663,21 @@ public sealed partial class TerrainWorld : Node3D
         return water ? -10.0 : height;
     }
 
-    private double GeographicFarHeightAt(double east, double north, double radius)
+    /// <summary>
+    /// World-stationary geodetic height source keyed by clipmap ring index:
+    /// Ring 0 (400 m, 7.2–19.2 km) matches near chunks (h1200 + 30 m inset);
+    /// Rings 1–2 (800/1,600 m, 19–77 km) sample the prefetched 3×3 h1200 pages;
+    /// Ring 3 (3,200 m, 77–154 km) samples h300; Ring 4+ samples h75.
+    /// </summary>
+    private double GeographicFarRingHeightAt(double east, double north, int ringIndex)
     {
-        if (radius <= 16_000)
+        if (ringIndex == 0)
             return FarMeshHeightAt(east, north);
-        if (radius < 40_000)
-            return Blend(FarMeshHeightAt(east, north), At(GeodeticTerrain.Mid),
-                (radius - 16_000) / 24_000);
-        if (radius <= 80_000)
-            return At(GeodeticTerrain.Mid);
-        if (radius < 130_000)
-            return Blend(At(GeodeticTerrain.Mid), At(GeodeticTerrain.Coarse),
-                (radius - 80_000) / 50_000);
-        return At(GeodeticTerrain.Coarse);
-
-        double At(int level)
-        {
-            double h = GeographicTerrain!.HeightAt(east, north, level);
-            return MeshWaterHeight(east, north, h, h);
-        }
-
-        static double Blend(double a, double b, double t) => a + (b - a) * (t * t * (3 - 2 * t));
+        int density = ringIndex <= 2 ? GeodeticTerrain.Fine
+            : ringIndex == 3 ? GeodeticTerrain.Mid
+            : GeodeticTerrain.Coarse;
+        double h = GeographicTerrain!.HeightAt(east, north, density, includeInset30: false);
+        return MeshWaterHeight(east, north, h, h);
     }
 
     public override void _Process(double delta)
@@ -621,6 +806,7 @@ public sealed partial class TerrainWorld : Node3D
             Name = $"Chunk_{key.X}_{key.Y}",
             Mesh = mesh,
             MaterialOverride = _material,
+            Layers = 1u | TerrainDecalLayer,
             CastShadow = lod <= 1
                 ? GeometryInstance3D.ShadowCastingSetting.On
                 : GeometryInstance3D.ShadowCastingSetting.Off,
@@ -648,35 +834,32 @@ public sealed partial class TerrainWorld : Node3D
     private void ComputeDesired()
     {
         _desired.Clear();
-        Vector2I center = ChunkCenter(_focus);
-        const int radiusChunks = (NearRadiusMeters / ChunkSizeMeters) + 1;
+        double nearCenterE = TerrainLodMath.SnapNearCenter(_focus.X);
+        double nearCenterN = TerrainLodMath.SnapNearCenter(-_focus.Z);
+        double minE = nearCenterE - TerrainLodMath.NearHalfMeters;
+        double maxE = nearCenterE + TerrainLodMath.NearHalfMeters;
+        double minN = nearCenterN - TerrainLodMath.NearHalfMeters;
+        double maxN = nearCenterN + TerrainLodMath.NearHalfMeters;
 
-        for (int cy = center.Y - radiusChunks; cy <= center.Y + radiusChunks; cy++)
+        int minCx = Math.Clamp((int)Math.Round((minE + _mapHalfMeters) / ChunkSizeMeters), 0, _chunksPerAxis);
+        int maxCx = Math.Clamp((int)Math.Round((maxE + _mapHalfMeters) / ChunkSizeMeters), 0, _chunksPerAxis);
+        int minCy = Math.Clamp((int)Math.Round((minN + _mapHalfMeters) / ChunkSizeMeters), 0, _chunksPerAxis);
+        int maxCy = Math.Clamp((int)Math.Round((maxN + _mapHalfMeters) / ChunkSizeMeters), 0, _chunksPerAxis);
+
+        for (int cy = minCy; cy < maxCy; cy++)
         {
-            if (cy < 0 || cy >= _chunksPerAxis)
+            double chunkNorth = -_mapHalfMeters + (cy + 0.5) * ChunkSizeMeters;
+            double dn = Math.Abs(chunkNorth + _focus.Z);
+            for (int cx = minCx; cx < maxCx; cx++)
             {
-                continue;
-            }
+                double chunkEast = -_mapHalfMeters + (cx + 0.5) * ChunkSizeMeters;
+                double dBox = Math.Max(Math.Abs(chunkEast - _focus.X), dn);
 
-            for (int cx = center.X - radiusChunks; cx <= center.X + radiusChunks; cx++)
-            {
-                if (cx < 0 || cx >= _chunksPerAxis)
-                {
-                    continue;
-                }
-
-                var key = new Vector2I(cx, cy);
-                double distanceSquared = ChunkDistanceSquared(key);
-                if (distanceSquared > (double)NearRadiusMeters * NearRadiusMeters)
-                {
-                    continue;
-                }
-
-                int lod = distanceSquared <= 2_500.0 * 2_500.0 ? 0
-                    : distanceSquared <= 5_000.0 * 5_000.0 ? 1
-                    : distanceSquared <= 8_000.0 * 8_000.0 ? 2
+                int lod = dBox <= 2_500.0 ? 0
+                    : dBox <= 5_000.0 ? 1
+                    : dBox <= 8_000.0 ? 2
                     : 3;
-                _desired[key] = lod;
+                _desired[new Vector2I(cx, cy)] = lod;
             }
         }
     }
@@ -688,6 +871,164 @@ public sealed partial class TerrainWorld : Node3D
         int cy = (int)Math.Clamp(
             Math.Floor((-focus.Z + _mapHalfMeters) / ChunkSizeMeters), 0, _chunksPerAxis - 1);
         return new Vector2I(cx, cy);
+    }
+
+    private const Mesh.ArrayFormat MorphVertexFormat = (Mesh.ArrayFormat)(
+        ((ulong)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift) |
+        ((ulong)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom1Shift));
+
+    private void ApplyTerrainFocus()
+    {
+        if (_material is null)
+            return;
+        float fx = (float)(_focus.X - (_renderOrigin?.East ?? 0.0));
+        float fz = (float)(_focus.Z + (_renderOrigin?.North ?? 0.0));
+        _material.SetShaderParameter("terrain_focus", new Vector2(fx, fz));
+    }
+
+    private double SampleNearLevel(double east, double north, int stepMeters, out Vector3 normalGodot)
+    {
+        if (stepMeters >= 400)
+        {
+            double h = TerrainLodMath.SampleCrestAndNormal(
+                FarMeshHeightAt, east, north, stepMeters, out Vec3 nEnu);
+            normalGodot = new Vector3((float)nEnu.X, (float)nEnu.Z, (float)-nEnu.Y).Normalized();
+            return h;
+        }
+
+        if (stepMeters >= 200)
+        {
+            double h = TerrainLodMath.SampleCrestAndNormal(
+                (e, n) => GridVertexHeight(e, n, stepMeters), east, north, stepMeters, out Vec3 nEnu);
+            normalGodot = new Vector3((float)nEnu.X, (float)nEnu.Z, (float)-nEnu.Y).Normalized();
+            return h;
+        }
+
+        double height = GridVertexHeight(east, north, stepMeters);
+        int normalStep = Math.Min(stepMeters, 50);
+        double west = ProfileHeight(east - normalStep, north, normalStep, out _);
+        double eastH = ProfileHeight(east + normalStep, north, normalStep, out _);
+        double south = ProfileHeight(east, north - normalStep, normalStep, out _);
+        double northH = ProfileHeight(east, north + normalStep, normalStep, out _);
+        normalGodot = new Vector3(
+            (float)(-(eastH - west) / (2.0 * normalStep)),
+            1.0f,
+            (float)((northH - south) / (2.0 * normalStep))).Normalized();
+        return height;
+    }
+
+    private readonly struct ParentLevelGrid
+    {
+        public readonly double MinEast;
+        public readonly double MinNorth;
+        public readonly int Step;
+        public readonly int Cols;
+        public readonly int Rows;
+        public readonly double[] Heights;
+        public readonly Vector3[] Normals;
+        public readonly Vector3[]? GlobePositions;
+        public readonly Vector3[]? GlobeNormals;
+
+        public ParentLevelGrid(
+            double minEast, double minNorth, int step, int cols, int rows,
+            double[] heights, Vector3[] normals,
+            Vector3[]? globePositions = null, Vector3[]? globeNormals = null)
+        {
+            MinEast = minEast;
+            MinNorth = minNorth;
+            Step = step;
+            Cols = cols;
+            Rows = rows;
+            Heights = heights;
+            Normals = normals;
+            GlobePositions = globePositions;
+            GlobeNormals = globeNormals;
+        }
+
+        public void InterpolateFlat(double east, double north, out double height, out Vector3 normal)
+        {
+            double fx = (east - MinEast) / Step;
+            double fy = (north - MinNorth) / Step;
+            int ix = Math.Clamp((int)Math.Floor(fx), 0, Cols - 2);
+            int iy = Math.Clamp((int)Math.Floor(fy), 0, Rows - 2);
+            double tx = Math.Clamp(fx - ix, 0.0, 1.0);
+            double ty = Math.Clamp(fy - iy, 0.0, 1.0);
+            int a = iy * Cols + ix, b = a + 1, c = a + Cols, d = c + 1;
+            if (tx + ty <= 1.0)
+            {
+                double wB = tx, wC = ty, wA = 1.0 - wB - wC;
+                height = Heights[a] * wA + Heights[b] * wB + Heights[c] * wC;
+                normal = (Normals[a] * (float)wA + Normals[b] * (float)wB + Normals[c] * (float)wC).Normalized();
+            }
+            else
+            {
+                double wC = 1.0 - tx, wB = 1.0 - ty, wD = 1.0 - wB - wC;
+                height = Heights[d] * wD + Heights[c] * wC + Heights[b] * wB;
+                normal = (Normals[d] * (float)wD + Normals[c] * (float)wC + Normals[b] * (float)wB).Normalized();
+            }
+        }
+
+        public void InterpolateGlobe(double east, double north, out Vector3 pos, out Vector3 normal)
+        {
+            double fx = (east - MinEast) / Step;
+            double fy = (north - MinNorth) / Step;
+            int ix = Math.Clamp((int)Math.Floor(fx), 0, Cols - 2);
+            int iy = Math.Clamp((int)Math.Floor(fy), 0, Rows - 2);
+            double tx = Math.Clamp(fx - ix, 0.0, 1.0);
+            double ty = Math.Clamp(fy - iy, 0.0, 1.0);
+            int a = iy * Cols + ix, b = a + 1, c = a + Cols, d = c + 1;
+            var ps = GlobePositions!;
+            var ns = GlobeNormals!;
+            if (tx + ty <= 1.0)
+            {
+                float wB = (float)tx, wC = (float)ty, wA = 1.0f - wB - wC;
+                pos = ps[a] * wA + ps[b] * wB + ps[c] * wC;
+                normal = (ns[a] * wA + ns[b] * wB + ns[c] * wC).Normalized();
+            }
+            else
+            {
+                float wC = (float)(1.0 - tx), wB = (float)(1.0 - ty), wD = 1.0f - wB - wC;
+                pos = ps[d] * wD + ps[c] * wC + ps[b] * wB;
+                normal = (ns[d] * wD + ns[c] * wC + ns[b] * wB).Normalized();
+            }
+        }
+    }
+
+    private ParentLevelGrid BuildParentLevelGrid(
+        double originEast, double originNorth, int sizeMeters, int parentStep,
+        GlobeRender? globe = null, GlobeGeodesy.Frame anchor = default, double liftMeters = 0.0)
+    {
+        double minE = Math.Floor(originEast / parentStep) * parentStep;
+        double maxE = Math.Ceiling((originEast + sizeMeters) / parentStep) * parentStep;
+        double minN = Math.Floor(originNorth / parentStep) * parentStep;
+        double maxN = Math.Ceiling((originNorth + sizeMeters) / parentStep) * parentStep;
+        int cols = Math.Max(2, (int)Math.Round((maxE - minE) / parentStep) + 1);
+        int rows = Math.Max(2, (int)Math.Round((maxN - minN) / parentStep) + 1);
+        var heights = new double[cols * rows];
+        var normals = new Vector3[cols * rows];
+        Vector3[]? gPos = globe is not null ? new Vector3[cols * rows] : null;
+        Vector3[]? gNrm = globe is not null ? new Vector3[cols * rows] : null;
+
+        for (int j = 0; j < rows; j++)
+        {
+            double n = minN + j * parentStep;
+            for (int i = 0; i < cols; i++)
+            {
+                double e = minE + i * parentStep;
+                int idx = j * cols + i;
+                double h = SampleNearLevel(e, n, parentStep, out Vector3 nrm);
+                heights[idx] = h;
+                normals[idx] = nrm;
+                if (globe is not null)
+                {
+                    var surface = globe.SurfaceAt(e, n);
+                    gPos![idx] = GlobeRender.MeshPosition(anchor, surface, h + liftMeters);
+                    gNrm![idx] = GlobeRender.MeshNormal(anchor, surface, nrm);
+                }
+            }
+        }
+
+        return new ParentLevelGrid(minE, minN, parentStep, cols, rows, heights, normals, gPos, gNrm);
     }
 
     private ArrayMesh BuildGridMesh(
@@ -702,25 +1043,64 @@ public sealed partial class TerrainWorld : Node3D
         var vertices = new Vector3[vertexCount];
         var normals = new Vector3[vertexCount];
         var indices = new int[quads * quads * 6];
+        bool isNearChunk = sizeMeters == ChunkSizeMeters && stepMeters <= 200;
 
-        for (int j = 0; j < side; j++)
+        if (!isNearChunk)
         {
-            double north = originNorth + j * (double)stepMeters;
-            int row = j * side;
-            for (int i = 0; i < side; i++)
+            for (int j = 0; j < side; j++)
             {
-                double east = originEast + i * (double)stepMeters;
-                double meshHeight = GridVertexHeight(east, north, stepMeters);
-                vertices[row + i] = new Vector3((float)east, (float)meshHeight, (float)-north);
+                double north = originNorth + j * (double)stepMeters;
+                int row = j * side;
+                for (int i = 0; i < side; i++)
+                {
+                    double east = originEast + i * (double)stepMeters;
+                    double meshHeight = GridVertexHeight(east, north, stepMeters);
+                    vertices[row + i] = new Vector3((float)east, (float)meshHeight, (float)-north);
 
-                double west = ProfileHeight(east - stepMeters, north, stepMeters, out _);
-                double eastH = ProfileHeight(east + stepMeters, north, stepMeters, out _);
-                double south = ProfileHeight(east, north - stepMeters, stepMeters, out _);
-                double northH = ProfileHeight(east, north + stepMeters, stepMeters, out _);
-                normals[row + i] = new Vector3(
-                    (float)(-(eastH - west) / (2.0 * stepMeters)),
-                    1.0f,
-                    (float)((northH - south) / (2.0 * stepMeters))).Normalized();
+                    double west = ProfileHeight(east - stepMeters, north, stepMeters, out _);
+                    double eastH = ProfileHeight(east + stepMeters, north, stepMeters, out _);
+                    double south = ProfileHeight(east, north - stepMeters, stepMeters, out _);
+                    double northH = ProfileHeight(east, north + stepMeters, stepMeters, out _);
+                    normals[row + i] = new Vector3(
+                        (float)(-(eastH - west) / (2.0 * stepMeters)),
+                        1.0f,
+                        (float)((northH - south) / (2.0 * stepMeters))).Normalized();
+                }
+            }
+        }
+
+        int lod = stepMeters <= 25 ? 0 : stepMeters <= 50 ? 1 : stepMeters <= 100 ? 2 : 3;
+        float[]? custom0 = isNearChunk ? new float[vertexCount * 4] : null;
+        float[]? custom1 = isNearChunk ? new float[vertexCount * 4] : null;
+        if (isNearChunk)
+        {
+            (double mStart, double mEnd) = TerrainLodMath.NearMorphBand(lod);
+            ParentLevelGrid parent = BuildParentLevelGrid(originEast, originNorth, sizeMeters, stepMeters * 2);
+
+            for (int j = 0; j < side; j++)
+            {
+                double north = originNorth + j * (double)stepMeters;
+                int row = j * side;
+                for (int i = 0; i < side; i++)
+                {
+                    double east = originEast + i * (double)stepMeters;
+                    double fineH = SampleNearLevel(east, north, stepMeters, out Vector3 fineN);
+                    parent.InterpolateFlat(east, north, out double coarseH, out Vector3 coarseN);
+
+                    int vIdx = row + i;
+                    vertices[vIdx] = new Vector3((float)east, (float)fineH, (float)-north);
+                    normals[vIdx] = fineN;
+
+                    int c4 = vIdx * 4;
+                    custom0![c4] = 0.0f;
+                    custom0[c4 + 1] = (float)(coarseH - fineH);
+                    custom0[c4 + 2] = 0.0f;
+                    custom0[c4 + 3] = -(float)mStart; // negative => Chebyshev box metric
+                    custom1![c4] = coarseN.X - fineN.X;
+                    custom1[c4 + 1] = coarseN.Y - fineN.Y;
+                    custom1[c4 + 2] = coarseN.Z - fineN.Z;
+                    custom1[c4 + 3] = (float)mEnd;
+                }
             }
         }
 
@@ -749,9 +1129,17 @@ public sealed partial class TerrainWorld : Node3D
         arrays[(int)Mesh.ArrayType.Vertex] = vertices;
         arrays[(int)Mesh.ArrayType.Normal] = normals;
         arrays[(int)Mesh.ArrayType.Index] = indices;
+        if (isNearChunk)
+        {
+            arrays[(int)Mesh.ArrayType.Custom0] = custom0!;
+            arrays[(int)Mesh.ArrayType.Custom1] = custom1!;
+        }
 
         var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        if (isNearChunk)
+            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, flags: MorphVertexFormat);
+        else
+            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         return mesh;
     }
 
@@ -766,9 +1154,18 @@ public sealed partial class TerrainWorld : Node3D
         var anchor = globe.UnitAt(east + half, north + half).Basis;
         var vertices = new List<Vector3>(side * side + 4 * size / GlobeEdgeStep);
         var normals = new List<Vector3>(vertices.Capacity);
+        var custom0 = new List<float>(vertices.Capacity * 4);
+        var custom1 = new List<float>(vertices.Capacity * 4);
         var uv = new List<Vector2>(vertices.Capacity);
         var geographicUv = GeographicTerrain is null ? null : new List<Vector2>(vertices.Capacity);
         var indices = new List<int>(quads * quads * 6);
+
+        int lod = step <= 25 ? 0 : step <= 50 ? 1 : step <= 100 ? 2 : 3;
+        (double mStart, double mEnd) = TerrainLodMath.NearMorphBand(lod);
+        // Keep ChunkLiftMeters (+0.35 m) on all near LODs so LOD 3 at m = 1 sits cleanly
+        // +0.35 m above Far Ring 0 across the 8.4..10.0 km overlap (zero z-fighting).
+        ParentLevelGrid parent = BuildParentLevelGrid(
+            east, north, size, step * 2, globe, anchor, liftMeters: ChunkLiftMeters);
 
         // The centre and the four normal probes reuse the padded regular lattice.
         // Mixed-LOD edge/fan samples keep their own coordinates and shoulder mode.
@@ -794,21 +1191,53 @@ public sealed partial class TerrainWorld : Node3D
             return sample.Height;
         }
 
-        int Add(int x, int z, int sampleStep)
+        int Add(int x, int z, int sampleStep, bool isBoundary)
         {
             double e = east + x, n = north + z;
             Vector2 lonLat = default;
             var surface = geographicUv is null ? globe.SurfaceAt(e, n) : globe.SurfaceAt(e, n, out lonLat);
-            double profiled = Sample(x, z, sampleStep, out double raw);
-            double height = MeshWaterHeight(e, n, profiled, raw) + ChunkLiftMeters;
-            double dx = Sample(x - sampleStep, z, sampleStep, out _) -
-                Sample(x + sampleStep, z, sampleStep, out _);
-            double dz = Sample(x, z + sampleStep, sampleStep, out _) -
-                Sample(x, z - sampleStep, sampleStep, out _);
-            var normal = new Vector3((float)dx, 2 * sampleStep, (float)dz).Normalized();
+
+            double height;
+            Vector3 normal;
+            if (!isBoundary && step >= 200)
+            {
+                height = SampleNearLevel(e, n, step, out normal) + ChunkLiftMeters;
+            }
+            else
+            {
+                double profiled = Sample(x, z, sampleStep, out double raw);
+                height = MeshWaterHeight(e, n, profiled, raw) + ChunkLiftMeters;
+                int nStep = isBoundary ? GlobeEdgeStep : Math.Min(sampleStep, 50);
+                double dx = Sample(x - nStep, z, nStep, out _) -
+                    Sample(x + nStep, z, nStep, out _);
+                double dz = Sample(x, z + nStep, nStep, out _) -
+                    Sample(x, z - nStep, nStep, out _);
+                normal = new Vector3((float)dx, 2 * nStep, (float)dz).Normalized();
+            }
+
+            Vector3 finePos = GlobeRender.MeshPosition(anchor, surface, height);
+            Vector3 fineNrm = GlobeRender.MeshNormal(anchor, surface, normal);
+            Vector3 dPos = Vector3.Zero;
+            Vector3 dNrm = Vector3.Zero;
+            float vStart = 0.0f;
+            float vEnd = 0.0f;
+
+            // Keep LOD 0..2 perimeters at exact 25 m so adjacent chunks stay 0.000 mm watertight;
+            // morph all interior vertices and all LOD 3 vertices (over 6.55..7.35 km -> Far Ring 0).
+            if (!isBoundary || lod == 3)
+            {
+                parent.InterpolateGlobe(e, n, out Vector3 coarsePos, out Vector3 coarseNrm);
+                dPos = coarsePos - finePos;
+                dNrm = coarseNrm - fineNrm;
+                vStart = -(float)mStart; // negative => Chebyshev box metric
+                vEnd = (float)mEnd;
+            }
+
             int index = vertices.Count;
-            vertices.Add(GlobeRender.MeshPosition(anchor, surface, height));
-            normals.Add(GlobeRender.MeshNormal(anchor, surface, normal));
+            vertices.Add(finePos);
+            normals.Add(fineNrm);
+            custom0.Add(dPos.X); custom0.Add(dPos.Y); custom0.Add(dPos.Z); custom0.Add(vStart);
+            custom1.Add(dNrm.X); custom1.Add(dNrm.Y); custom1.Add(dNrm.Z); custom1.Add(vEnd);
             uv.Add(new Vector2((float)(x - half), (float)(half - z)));
             geographicUv?.Add(lonLat);
             return index;
@@ -816,7 +1245,10 @@ public sealed partial class TerrainWorld : Node3D
 
         for (int z = 0; z <= quads; z++)
         for (int x = 0; x <= quads; x++)
-            Add(x * step, z * step, x == 0 || z == 0 || x == quads || z == quads ? GlobeEdgeStep : step);
+        {
+            bool boundary = x == 0 || z == 0 || x == quads || z == quads;
+            Add(x * step, z * step, boundary ? GlobeEdgeStep : step, boundary);
+        }
 
         void Triangle(int a, int b, int c)
         {
@@ -833,7 +1265,7 @@ public sealed partial class TerrainWorld : Node3D
             {
                 for (int t = GlobeEdgeStep; t < step; t += GlobeEdgeStep)
                 {
-                    int extra = Add(x + t * dx, z + t * dz, GlobeEdgeStep);
+                    int extra = Add(x + t * dx, z + t * dz, GlobeEdgeStep, isBoundary: true);
                     Triangle(centre, a, extra);
                     a = extra;
                 }
@@ -852,7 +1284,7 @@ public sealed partial class TerrainWorld : Node3D
                 continue;
             }
             int e = x * step, n = z * step;
-            int centre = Add(e + step / 2, n + step / 2, step);
+            int centre = Add(e + step / 2, n + step / 2, step, isBoundary: false);
             Edge(centre, a, c, e, n, 0, 1, x == 0);
             Edge(centre, c, d, e, n + step, 1, 0, z == quads - 1);
             Edge(centre, d, b, e + step, n + step, 0, -1, x == quads - 1);
@@ -863,12 +1295,14 @@ public sealed partial class TerrainWorld : Node3D
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray();
         arrays[(int)Mesh.ArrayType.Normal] = normals.ToArray();
+        arrays[(int)Mesh.ArrayType.Custom0] = custom0.ToArray();
+        arrays[(int)Mesh.ArrayType.Custom1] = custom1.ToArray();
         arrays[(int)Mesh.ArrayType.TexUV] = uv.ToArray();
         if (geographicUv is not null)
             arrays[(int)Mesh.ArrayType.TexUV2] = geographicUv.ToArray();
         arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
         var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, flags: MorphVertexFormat);
         return mesh;
     }
 
@@ -936,14 +1370,31 @@ public sealed partial class TerrainWorld : Node3D
             var vertices = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
             var uv = arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
             var indices = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+            float[]? c0 = arrays[(int)Mesh.ArrayType.Custom0].VariantType == Variant.Type.PackedFloat32Array
+                ? arrays[(int)Mesh.ArrayType.Custom0].AsFloat32Array() : null;
+            float[]? c1 = arrays[(int)Mesh.ArrayType.Custom1].VariantType == Variant.Type.PackedFloat32Array
+                ? arrays[(int)Mesh.ArrayType.Custom1].AsFloat32Array() : null;
+            double cEast = cell.X * size - _mapHalfMeters + half;
+            double cNorth = cell.Y * size - _mapHalfMeters + half;
+            Vector3 Morphed(int idx)
+            {
+                if (c0 is null || c1 is null) return vertices[idx];
+                int o = idx * 4;
+                float m = (float)TerrainLodMath.EvaluateMorph(
+                    (cEast + uv[idx].X) - focusEast, (cNorth - uv[idx].Y) - focusNorth,
+                    c0[o + 3], c1[o + 3]);
+                return vertices[idx] + new Vector3(c0[o], c0[o + 1], c0[o + 2]) * m;
+            }
             for (int i = 0; i < indices.Length; i += 3)
             {
                 int a = indices[i], b = indices[i + 1], c = indices[i + 2];
                 Vector2 ab = uv[b] - uv[a], ac = uv[c] - uv[a], ap = p - uv[a];
                 float wB = ap.Cross(ac) / ab.Cross(ac), wC = ab.Cross(ap) / ab.Cross(ac);
                 if (wB >= -1e-5f && wC >= -1e-5f && wB + wC <= 1.00001f)
-                    return (chunk.Node.GlobalTransform * (vertices[a] +
-                        (vertices[b] - vertices[a]) * wB + (vertices[c] - vertices[a]) * wC)).Y;
+                {
+                    Vector3 va = Morphed(a), vb = Morphed(b), vc = Morphed(c);
+                    return (chunk.Node.GlobalTransform * (va + (vb - va) * wB + (vc - va) * wC)).Y;
+                }
             }
             return null;
         }
@@ -1033,6 +1484,8 @@ public sealed partial class TerrainWorld : Node3D
 
         // Far forest canopy (spec 0017): the forest bundle writes a mask over the
         // same map rect as the landcover. Absent bundle = canopy stays disabled.
+        // Under --globe, an optional east canopy page extends coverage beyond +2,000 km
+        // without changing the flat bundle or flat VRAM budget (absent = off).
         Texture2D? canopy = EnableForestCanopy
             ? LoadTexture($"{directory}/forests/canopy.png.bin") : null;
         if (canopy is not null)
@@ -1041,6 +1494,27 @@ public sealed partial class TerrainWorld : Node3D
             material.SetShaderParameter("canopy_enabled", 1.0f);
             material.SetShaderParameter("canopy_height_m", 22.0f);
             GD.Print($"Terrain: forest canopy loaded from {directory}/forests");
+
+            string manifestPath = $"{directory}/forests/manifest.json";
+            if (Globe is not null && FileAccess.FileExists(manifestPath))
+            {
+                ForestCanopyManifest canopyManifest = ForestCanopyManifest.Parse(
+                    FileAccess.GetFileAsString(manifestPath));
+                if (canopyManifest.ShouldLoadEast(isGlobe: true)
+                    && canopyManifest.CanopyEastRect is { } eastRect)
+                {
+                    Texture2D? canopyEast = LoadTexture(
+                        $"{directory}/forests/{canopyManifest.CanopyEastFile}");
+                    if (canopyEast is not null)
+                    {
+                        _canopyEastRect = eastRect;
+                        material.SetShaderParameter("canopy_east_tex", canopyEast);
+                        material.SetShaderParameter("canopy_east_enabled", 1.0f);
+                        ApplyCanopyEastRect(material);
+                        GD.Print($"Terrain: east forest canopy loaded from {directory}/forests/{canopyManifest.CanopyEastFile}");
+                    }
+                }
+            }
         }
 
         material.SetShaderParameter("map_rect", MapRect());
@@ -1097,6 +1571,47 @@ public sealed partial class TerrainWorld : Node3D
         material.SetShaderParameter("ortho_enabled", 1.0f);
     }
 
+    /// <summary>
+    /// Returns the finest ortho texture covering the home airfield together with its static
+    /// theatre ENU rect (east, -north, width, height) so <c>airfield.gdshader</c> can match
+    /// the surrounding terrain pixels across the graded 22 m shoulder independently of
+    /// floating-origin rebases.
+    /// </summary>
+    internal (Texture2D? Texture, Vector4 Rect)? GetAirfieldOrtho()
+    {
+        Inset? best = null;
+        foreach (Inset inset in _insets)
+        {
+            TerrainLayer layer = inset.Layer;
+            double half = layer.Map.HalfExtent;
+            if (Math.Abs(Airfield.East - layer.OffsetEast) <= half
+                && Math.Abs(Airfield.North - layer.OffsetNorth) <= half
+                && (best is null || half < best.Layer.Map.HalfExtent))
+            {
+                best = inset;
+            }
+        }
+
+        if (best is not null)
+        {
+            TerrainLayer layer = best.Layer;
+            float half = (float)layer.Map.HalfExtent;
+            return (best.Texture, new Vector4(
+                (float)layer.OffsetEast - half,
+                -(float)layer.OffsetNorth - half,
+                2.0f * half,
+                2.0f * half));
+        }
+
+        if (_orthoTexture is not null)
+        {
+            float half = (float)(GeographicTerrain is null ? _mapHalfMeters : _map.Meta.HalfExtentMeters);
+            return (_orthoTexture, new Vector4(-half, -half, 2.0f * half, 2.0f * half));
+        }
+
+        return null;
+    }
+
     private void ApplyRiverOrigin(ShaderMaterial material)
     {
         material.SetShaderParameter("river_render_origin", new Vector2(
@@ -1109,13 +1624,20 @@ public sealed partial class TerrainWorld : Node3D
     /// </summary>
     public void SetSkyAndSun(
         Vector3 sunDirection, Color sunColour, float sunEnergy,
-        Color skyTop, Color skyHorizon)
+        Color skyTop, Color skyHorizon,
+        Color? skySolarHorizon = null, Color? skyAntiSolarHorizon = null,
+        Color? fogLightColor = null, float lowSunWeight = 0.0f, float fogSkyAffect = 0.30f)
     {
         _sunDirection = sunDirection.Normalized();
         _sunColour = sunColour;
         _sunEnergy = sunEnergy;
         _skyTop = skyTop;
         _skyHorizon = skyHorizon;
+        _skySolarHorizon = skySolarHorizon ?? skyHorizon;
+        _skyAntiSolarHorizon = skyAntiSolarHorizon ?? skyHorizon;
+        _fogLightColor = fogLightColor ?? skyHorizon;
+        _lowSunWeight = lowSunWeight;
+        _fogSkyAffect = Globe?.ShowHorizon == true ? 0.0f : fogSkyAffect;
         if (_riverMaterial is not null)
             ApplyWaterEnvironment(_riverMaterial);
         if (_farWater is not null)
@@ -1131,6 +1653,15 @@ public sealed partial class TerrainWorld : Node3D
         material.SetShaderParameter("sun_energy", _sunEnergy);
         material.SetShaderParameter("sky_top", _skyTop);
         material.SetShaderParameter("sky_horizon", _skyHorizon);
+        if (material == _seaMaterial)
+        {
+            material.SetShaderParameter("sky_solar_horizon", _skySolarHorizon);
+            material.SetShaderParameter("sky_antisolar_horizon", _skyAntiSolarHorizon);
+            material.SetShaderParameter("fog_light_color", _fogLightColor);
+            material.SetShaderParameter("fog_sky_affect", _fogSkyAffect);
+            material.SetShaderParameter("low_sun_weight", _lowSunWeight);
+            material.SetShaderParameter("globe_outer_m", (float)_outerViewMeters);
+        }
     }
 
     /// <summary>Surface wind for wind-driven lake and sea ripples (visual only).</summary>
@@ -1182,6 +1713,8 @@ public sealed partial class TerrainWorld : Node3D
         }
 
         _material.SetShaderParameter("map_rect", MapRect());
+        ApplyTerrainFocus();
+        ApplyCanopyEastRect(_material);
         _material.SetShaderParameter("forest_page_origin",
             new Vector2((float)origin.East, (float)-origin.North));
         ApplyWaterMask(_material);
@@ -1207,6 +1740,18 @@ public sealed partial class TerrainWorld : Node3D
         float ox = (float)(_renderOrigin?.East ?? 0.0);
         float oz = (float)(_renderOrigin?.North ?? 0.0);
         return new Vector4(-half - ox, -half + oz, 2.0f * half, 2.0f * half);
+    }
+
+    private void ApplyCanopyEastRect(ShaderMaterial material)
+    {
+        if (_canopyEastRect is not { } eastRect)
+        {
+            return;
+        }
+
+        (float x, float y, float z, float w) = eastRect.ToShaderRect(
+            _renderOrigin?.East ?? 0.0, _renderOrigin?.North ?? 0.0);
+        material.SetShaderParameter("canopy_east_rect", new Vector4(x, y, z, w));
     }
 
     private void ConfigureInsets()
@@ -1438,6 +1983,7 @@ public sealed partial class TerrainWorld : Node3D
         {
             Shader = GD.Load<Shader>("res://assets/shaders/water_plane.gdshader"),
         };
+        _seaMaterial = shaderMaterial;
         ApplyWaterNormals(shaderMaterial);
         ApplyWaterMask(shaderMaterial);
         ApplyWaterEnvironment(shaderMaterial);
@@ -1446,7 +1992,6 @@ public sealed partial class TerrainWorld : Node3D
         // diagnostic keeps the old flat sea so before/after captures differ
         // only by this workstream.
         shaderMaterial.SetShaderParameter("curvature", _legacyFar || Globe is not null ? 0.0f : 1.0f);
-        _seaMaterial = shaderMaterial;
 
         _seaNode = new MeshInstance3D
         {
