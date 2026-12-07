@@ -50,3 +50,33 @@ chimney_m = 41.0
 replace_generic = true
 model = "astra-romana"
 model_heading_deg = 51.1217 # +X along the site's long axis; OSM envelope heading.
+
+[[landmark]]
+id = "concordia-vega"
+name = "Concordia Vega refinery, Ploiești"
+kind = "works"
+source = "osm"
+# `way/560990911` (industrial=refinery, landuse=industrial, name "Rafinăria
+# Rompetrol Vega Ploiești"), the successor works on the Concordia Vega site:
+# 737,475 m2, oriented envelope 1,237.82 x 920.37 m at 328.8876 deg. The
+# Concordia company absorbed Vega and Creditul Petrolifer in 1922; the merged
+# works passed to Petrofina and is today Rompetrol Vega (en.wikipedia "Vega
+# Refinery"; financialintelligence.ro). Target White II of Tidal Wave (1 Aug
+# 1943), the second most important target, attacked by the 93rd Bomb Group
+# (American Air Museum / IWM); Rompetrol's own history says the raid affected
+# 40-60 % of the plant. June 1944 state: operational with two burnt tank shells
+# and one roofless shed as the visible residue of 1943 and the April-May 1944
+# oil-campaign raids; no source gives a June 1944 damage map. The model is a
+# smaller ensemble than Astra (three dyked farms, two distillation batteries,
+# one cracking unit, a boiler house with five stacks, rail racks, warehouses).
+# The modern works' 335 generic building records inside the ring are removed by
+# replace_generic; the landuse ring is a site boundary, so a terrain-coloured
+# plan slab buried 5 m below grade makes the fit comparison honest. GLO-90
+# samples 170.3-171.3 m over the site (170.9 m at the centre); no visible podium.
+osm = "way/560990911"
+height_m = 12.0
+chimneys = 5
+chimney_m = 37.0
+replace_generic = true
+model = "concordia-vega"
+model_heading_deg = 328.8876 # +X along the long site axis; OSM envelope heading.
