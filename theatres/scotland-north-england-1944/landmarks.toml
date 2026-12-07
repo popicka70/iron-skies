@@ -20,3 +20,22 @@ height_m = 110.0 # Three red-oxide double cantilever towers 110 m (361 ft) above
 replace_generic = true
 model = "forth-bridge"
 model_heading_deg = 10.0 # +X runs NNW toward Fife (oriented envelope bears 345.2661 deg).
+
+[[landmark]]
+id = "edinburgh-castle"
+name = "Edinburgh Castle"
+kind = "castle"
+source = "osm"
+# `historic=castle`, name "Edinburgh Castle", wikidata Q212065 (27,428.9 m2 enceinte).
+# Models the mid-1944 fortress atop Castle Rock: Half-Moon Battery, Crown Square
+# (Royal Palace, Great Hall, Queen Anne Building, Scottish National War Memorial,
+# St Margaret's Chapel), six-storey 1796-99 New Barracks, Portcullis Gate & Argyle
+# Tower, Gatehouse, lower western ward, and terrain-conforming curtain walls.
+osm = "way/4301292"
+height_m = 16.0 # Curtain walls and lower ranges.
+keep_m = 41.0 # Crown Square Royal Palace turret above Castle Rock centre datum.
+style = "medieval"
+replace_generic = true
+model = "edinburgh-castle"
+model_heading_deg = 90.0 # +X runs ESE toward the Esplanade (oriented envelope bears 103.8333 deg).
+
