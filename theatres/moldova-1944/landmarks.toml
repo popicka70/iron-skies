@@ -39,3 +39,20 @@ replace_generic = false
 model = "bender-fortress"
 model_heading_deg = 145.0 # +X SSE; OSM envelope long edge 144.5809 deg.
 
+[[landmark]]
+id = "chisinau-nativity-cathedral"
+name = "Nativity Cathedral, Chișinău"
+kind = "cathedral"
+source = "osm"
+# `way/25764333` (building=cathedral, wikidata Q5813126), Melnikov's
+# Neoclassical Cathedral of Christ's Nativity, 1830-36: a Greek cross of four
+# six-column Doric porticoes round a domed core. OSM ring 41.173 x 41.176 m
+# (10 m arms), long-edge bearing 19.9593 deg, +X WSW toward the west front
+# and the detached belfry. Closed and converted to an exhibition hall in
+# 1940, bombed in the war; the 1997 zinc dome and cross are not modelled.
+osm = "way/25764333"
+height_m = 29.0 # Weathered 19th-century dome and cross above the 10 m cornice.
+replace_generic = false
+model = "chisinau-nativity-cathedral"
+model_heading_deg = 200.0 # +X WSW toward the belfry; OSM envelope edge.
+
