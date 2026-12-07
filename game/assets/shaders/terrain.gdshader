@@ -78,6 +78,9 @@ instance uniform float curvature = 0.0;
 instance uniform vec3 globe_grid = vec3(0.0);
 instance uniform vec3 lod_tint = vec3(1.0, 0.0, 1.0);
 uniform int lod_debug = 0;
+// Render-space XZ focus position (east - originEast, -(north - originNorth)) driving
+// continuous CDLOD vertex + normal geomorphing across near chunks and far clipmap rings.
+uniform vec2 terrain_focus = vec2(0.0);
 const float EARTH_RADIUS = 6371000.0;
 varying vec3 world_pos;
 varying vec2 source_pos;
@@ -211,16 +214,29 @@ vec4 sample_canopy_grad(vec2 pos, vec2 dpx, vec2 dpy) {
 
 void vertex() {
     vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+    source_pos = globe_grid.z > 0.5 ? UV + globe_grid.xy : world.xz;
+    // Continuous CDLOD geomorphing (CUSTOM0 = (dPos, ±morphStart), CUSTOM1 = (dNrm, morphEnd)).
+    // Negative CUSTOM0.w selects Chebyshev box distance (far clipmap rings); positive selects
+    // Euclidean distance (circular near chunks). Zero/unset defaults skip morphing cleanly.
+    float morph_start = abs(CUSTOM0.w);
+    float morph_end = CUSTOM1.w;
+    if (morph_end > morph_start) {
+        vec2 df = source_pos - terrain_focus;
+        float metric = CUSTOM0.w < 0.0 ? max(abs(df.x), abs(df.y)) : length(df);
+        float m = smoothstep(morph_start, morph_end, metric);
+        VERTEX += CUSTOM0.xyz * m;
+        NORMAL = normalize(NORMAL + CUSTOM1.xyz * m);
+        world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+    }
     if (curvature > 0.0) {
         vec2 delta = world.xz - CAMERA_POSITION_WORLD.xz;
         float distance = length(delta);
-        float ramp = smoothstep(8000.0, 16000.0, distance);
+        float ramp = smoothstep(10500.0, 18500.0, distance);
         float drop = dot(delta, delta) / (2.0 * EARTH_RADIUS) * ramp * curvature;
         VERTEX.y -= drop;
         world.y -= drop;
     }
     world_pos = world;
-    source_pos = globe_grid.z > 0.5 ? UV + globe_grid.xy : world.xz;
     geographic_pos = UV2;
     world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
     if (canopy_enabled > 0.5) {

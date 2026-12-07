@@ -494,12 +494,12 @@ def _build_tiburio_and_madonnina(m, lod, marble, marble_dark, trim, roof_mat, vo
 
 
 def build(mesh, lod):
-    # Weathered Candoglia marble palette — warm pale pinkish-ivory marble tuned
-    # slightly darker so sunlit in-game captures read as carved warm marble, never white.
-    marble = material("Candoglia marble wall", (0.55, 0.49, 0.42), 0.88)
-    marble_dark = material("Weathered Candoglia base", (0.34, 0.31, 0.27), 0.94)
-    trim = material("Carved Candoglia pinnacles", (0.64, 0.58, 0.50), 0.84)
-    roof_mat = material("Candoglia marble roof slabs", (0.46, 0.42, 0.37), 0.90)
+    # Weathered Candoglia marble palette — warm pale pinkish-buff marble tuned for
+    # Godot Forward+ noon sun (CC0 Duomo di Milano 2022-09-28 05.jpg lit marble ~178,165,146).
+    marble = material("Candoglia marble wall", (0.31, 0.27, 0.22), 0.90)
+    marble_dark = material("Weathered Candoglia base", (0.19, 0.165, 0.135), 0.94)
+    trim = material("Carved Candoglia pinnacles", (0.37, 0.325, 0.265), 0.86)
+    roof_mat = material("Candoglia marble roof slabs", (0.25, 0.22, 0.185), 0.91)
     void = material("Unlit 1944 window recess", (0.06, 0.058, 0.055), 0.96, double_sided=True)
     bronze = material("Dark bronze portals", (0.12, 0.11, 0.09), 0.62, 0.35)
     camo_cloth = material("1944 Madonnina camouflage cloth", (0.26, 0.28, 0.23), 0.94)
