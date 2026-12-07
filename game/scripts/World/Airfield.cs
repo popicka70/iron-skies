@@ -32,6 +32,9 @@ public sealed partial class Airfield : Node3D
     private static ImageTexture? _shadowAlbedo;
     private static ImageTexture? _shadowOrm;
     private static ShaderMaterial? _camoNetMaterial;
+    private static ShaderMaterial? _sandbagMaterial;
+    private static ShaderMaterial? _sodMaterial;
+    private static ShaderMaterial? _earthMaterial;
 
     // West-side dispersal apron bays (exact multiples of the 10 m runway longitudinal grid
     // so the Runway and Apron meshes share a watertight, zero-overlap seam at x = -22 m).
@@ -731,13 +734,52 @@ public sealed partial class Airfield : Node3D
         for (int s = 0; s < surfaceCount; s++)
         {
             string? matName = copy.SurfaceGetMaterial(s)?.ResourceName;
-            if (matName is not null && matName.StartsWith("CamoNetting", StringComparison.OrdinalIgnoreCase))
+            if (matName is null)
+            {
+                continue;
+            }
+
+            if (matName.StartsWith("CamoNetting", StringComparison.OrdinalIgnoreCase))
             {
                 _camoNetMaterial ??= new ShaderMaterial
                 {
                     Shader = GD.Load<Shader>("res://assets/shaders/airfield_camo_net.gdshader"),
                 };
                 copy.SurfaceSetMaterial(s, _camoNetMaterial);
+            }
+            else if (matName.StartsWith("PenSandbag", StringComparison.OrdinalIgnoreCase))
+            {
+                _sandbagMaterial ??= new ShaderMaterial
+                {
+                    Shader = GD.Load<Shader>("res://assets/shaders/airfield_sandbag.gdshader"),
+                };
+                copy.SurfaceSetMaterial(s, _sandbagMaterial);
+            }
+            else if (matName.StartsWith("PenSod", StringComparison.OrdinalIgnoreCase))
+            {
+                if (_sodMaterial is null)
+                {
+                    _sodMaterial = new ShaderMaterial
+                    {
+                        Shader = GD.Load<Shader>("res://assets/shaders/airfield_earth.gdshader"),
+                    };
+                    _sodMaterial.SetShaderParameter("sod_coverage", 0.92f);
+                }
+
+                copy.SurfaceSetMaterial(s, _sodMaterial);
+            }
+            else if (matName.StartsWith("PenEarth", StringComparison.OrdinalIgnoreCase))
+            {
+                if (_earthMaterial is null)
+                {
+                    _earthMaterial = new ShaderMaterial
+                    {
+                        Shader = GD.Load<Shader>("res://assets/shaders/airfield_earth.gdshader"),
+                    };
+                    _earthMaterial.SetShaderParameter("sod_coverage", 0.42f);
+                }
+
+                copy.SurfaceSetMaterial(s, _earthMaterial);
             }
         }
 
@@ -751,7 +793,10 @@ public sealed partial class Airfield : Node3D
             return false;
         }
 
-        return matName.StartsWith("CamoNetting", StringComparison.OrdinalIgnoreCase);
+        return matName.StartsWith("CamoNetting", StringComparison.OrdinalIgnoreCase)
+            || matName.StartsWith("PenSandbag", StringComparison.OrdinalIgnoreCase)
+            || matName.StartsWith("PenSod", StringComparison.OrdinalIgnoreCase)
+            || matName.StartsWith("PenEarth", StringComparison.OrdinalIgnoreCase);
     }
 
     private static Mesh? FindFirstMesh(Node node)
