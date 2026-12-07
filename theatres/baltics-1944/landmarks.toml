@@ -1,0 +1,150 @@
+# R20a (spec 0010, baltics-1944). Geometry anchors are from the pinned Baltic
+# extracts (lithuania-261204.osm.pbf, latvia-261204.osm.pbf,
+# estonia-261204.osm.pbf). Region is globe-only (--globe); game height source
+# at all landmark sites is europe-30m-tiles-1944 (sampled via GeodeticTerrain
+# inset). See docs/art/landmark-references.md for period (mid-1944) state,
+# dimensional citations, and open-licence visual references.
+
+[[landmark]]
+id = "tallinn-toompea-castle"
+name = "Toompea Castle"
+kind = "castle"
+source = "osm"
+osm = "relation/3502552"
+height_m = 20.0 # Baroque Governor's Palace & Expressionist Riigikogu roofs (~20 m) over 14-16 m limestone escarpment walls; intact in mid-1944.
+keep_m = 45.6 # Tall Hermann (Pikk Hermann) cylindrical limestone tower (45.6 m structural, ~95 m MSL); Landskrone (28 m) and Pilsticker (32 m above cliff foot). Plain, no flags.
+model = "tallinn-toompea-castle"
+model_heading_deg = 329 # +X NNW along the long axis (long edge bears 329.07 deg; +Y WSW cliff escarpment, -Y ENE Lossi plats).
+ground_fit = "max_skirt" # 22.7 m cliff drop across footprint (51.83 m MSL at Lossi plats down to 29.12 m below west escarpment).
+
+[[landmark]]
+id = "tallinn-town-walls"
+name = "Tallinn Old Town Walls and Towers"
+kind = "castle"
+source = "osm"
+osm = "relation/3518935" # Kiek in de Kok (18.38 x 18.35 m) anchor; model traces all 24 surviving medieval limestone defensive towers (Kiek in de Kok, Neitsitorn, Tallitorn, Short/Long Leg Gates, Nunnatorn, Kuldjala, Loewenschede, Koismae, Plate, Eppingi, Grusbeke, Fat Margaret, etc.) and 60 city_wall stretches at local 30 m DEM heights.
+height_m = 38.0 # Kiek in de Kok artillery tower apex (38 m); curtain walls ~10.5 m with clay-tile wall-walk coping; Neitsitorn kept in its lower 1944 residential adaptation.
+model = "tallinn-town-walls"
+model_heading_deg = 359 # Kiek in de Kok anchor ring bearing 359.10 deg (+X north, +Y west).
+
+[[landmark]]
+id = "tallinn-st-olafs"
+name = "St Olaf's Church (Oleviste)"
+kind = "church"
+source = "osm"
+osm = "way/26889368"
+height_m = 36.8 # Triple-aisled Gothic limestone basilica nave ridge (green copper roof) and St Mary's Chapel.
+west_towers_m = 123.7 # 60 m plastered limestone west tower + 1931 rebuilt copper needle spire (123.7 m intact in mid-1944, survived 9 March 1944 raid).
+model = "tallinn-st-olafs"
+model_heading_deg = 67 # +X ENE toward polygonal east choir apse (long edge bears 66.97 deg).
+
+[[landmark]]
+id = "riga-st-peters"
+name = "St Peter's Church (Riga, 1944 ruin)"
+kind = "church"
+source = "osm"
+osm = "way/45069779"
+height_m = 26.5 # Roofless burnt-out Brick Gothic basilica clerestory shell (29 June 1941 fire collapsed vaults and roofs; stood roofless until 1967-73 reconstruction).
+west_towers_m = 51.6 # Hollow scorched octagonal brick belfry stump without spire (17th-c. timber spire burnt 29 June 1941).
+west_spire = false
+model = "riga-st-peters"
+model_heading_deg = 61 # +X ENE toward polygonal east chevet (long edge bears 61.24 deg).
+
+[[landmark]]
+id = "riga-cathedral"
+name = "Riga Cathedral (Dom)"
+kind = "cathedral"
+source = "osm"
+osm = "way/45105364"
+height_m = 35.2 # Baltic Brick Gothic three-aisled basilica nave ridge (dark slate/copper nave roof, clay-tile side aisles) and Romanesque east choir; intact in mid-1944.
+west_towers_m = 90.0 # Single red-brick west tower with 1776 Baroque dark-copper double cupola, open belfry lantern, clock dials and gilded weathercock (90 m).
+model = "riga-cathedral"
+model_heading_deg = 78 # +X ENE toward east semicircular apse (long edge bears 77.83 deg).
+
+[[landmark]]
+id = "riga-castle"
+name = "Riga Castle"
+kind = "castle"
+source = "osm"
+osm = "relation/1393926"
+height_m = 22.0 # Four-storey cream-ochre Classical/Livonian Order convent and fore-castle quadrangles under red clay-tile hipped roofs on the Daugava; intact in mid-1944.
+keep_m = 59.2 # Three Star Tower (1938-39, verdigris-copper spire, ~59 m), Holy Spirit Tower (yellow ochre, flat crenellated top), Lead Tower (32 m, low cone), Pipera & North square towers. Plain, no flags.
+model = "riga-castle"
+model_heading_deg = 39 # +X NE toward Pils laukums (-X SW Daugava embankment; bearing 39.19 deg).
+
+[[landmark]]
+id = "vilnius-gediminas-tower"
+name = "Gediminas Tower (Vilnius Upper Castle)"
+kind = "belfry"
+source = "osm"
+osm = "way/24569542"
+height_m = 20.25 # Three-storey octagonal Gothic red-brick western tower of Vilnius Upper Castle (restored 1933 by J. Borowski, standing intact in mid-1944 atop Castle Hill). Plain parapet, no flag.
+shaft_m = 19.0
+top = "flat"
+model = "vilnius-gediminas-tower"
+model_heading_deg = 125 # Octagon axis bearing 124.56 deg.
+ground_fit = "max_skirt" # 4.9 m hilltop slope across Castle Hill crown (124.78..129.70 m MSL).
+
+[[landmark]]
+id = "vilnius-cathedral"
+name = "Vilnius Cathedral"
+kind = "cathedral"
+source = "osm"
+osm = "way/4870323"
+height_m = 24.8 # Gucevicius (1783-1801) Neoclassical six-column Doric temple portico and side loggias with three rooftop pediment statues (standing in 1944; removed 1950) and twin domed Baroque eastern chapels (St Casimir & Sacristy, 35.6 m).
+west_towers_m = 0 # Detached belfry is its own landmark entry (vilnius-cathedral-belfry).
+model = "vilnius-cathedral"
+model_heading_deg = 66 # +X ENE toward eastern domed chapels (-X WSW west Doric portico; bearing 66.24 deg).
+
+[[landmark]]
+id = "vilnius-cathedral-belfry"
+name = "Vilnius Cathedral Belfry"
+kind = "belfry"
+source = "osm"
+osm = "way/81304730"
+height_m = 57.0 # Detached 57 m bell tower on Cathedral Square (battered 14th-c. cylindrical fortress base, three stepped octagonal belfry/clock stages, dark-copper Baroque cupola, spire and gilded cross); intact in mid-1944.
+shaft_m = 43.0
+top = "spire"
+model = "vilnius-cathedral-belfry"
+model_heading_deg = 65 # Tower axis bearing 64.74 deg.
+
+[[landmark]]
+id = "trakai-island-castle"
+name = "Trakai Island Castle (1944 ruin)"
+kind = "castle"
+source = "osm"
+osm = "relation/3111261"
+height_m = 24.5 # Mid-1944 state: roofless Brick Gothic and fieldstone ruin (devastated 1655-61; post-war reconstruction began 1951-62). Broken ~24 m square donjon stump and jagged roofless north/south ducal palace shells with interior collapse rubble.
+model = "trakai-island-castle"
+model_heading_deg = 40 # +X NE toward east palace wall (-X SW donjon facing forecourt; bearing 40.39 deg).
+
+[[landmark]]
+id = "trakai-forecourt-ruin"
+name = "Trakai Island Castle Forecourt (1944 ruin)"
+kind = "castle"
+source = "osm"
+osm = "relation/3111262"
+height_m = 14.5 # Mid-1944 state: roofless trapezoidal outer curtain wall, three broken cylindrical corner bastion towers (SE ~14.5 m stabilized 1935-41, SW ~11.5 m, NW ~11 m), ruined casemates, and south gatehouse stump; post-war roofs date from 1951-62.
+model = "trakai-forecourt-ruin"
+model_heading_deg = 166.82 # +X SSE toward south gatehouse (+Y ENE toward SE bastion; bearing 166.82 deg).
+
+[[landmark]]
+id = "narva-hermann-castle"
+name = "Narva Hermann Castle (mid-1944 war-damaged)"
+kind = "castle"
+source = "osm"
+osm = "relation/5434281"
+height_m = 42.5 # Mid-1944 state: shelled/roofless front-line fortress ruin on the Narva River bluff following the March-July 1944 Battle of Narva (Tall Hermann's overhanging timber hoarding and gable roof and the convent roofs burnt/destroyed; restored 1950-86). Massive buff-limestone Convent Quadrangle, ~42 m white-plastered square Hermann shaft, riverside Dansker tower, triple relieving arches, and northern bailey. No flags.
+model = "narva-hermann-castle"
+model_heading_deg = 341.44 # +X NNW toward north bailey (-Y ENE down bluff to Narva River; bearing 341.44 deg).
+ground_fit = "max_skirt" # 20.0 m drop across the Narva River limestone cliff (5.98..25.98 m MSL).
+
+[[landmark]]
+id = "kaunas-castle"
+name = "Kaunas Castle (1944 ruin)"
+kind = "castle"
+source = "osm"
+osm = "relation/7330354"
+height_m = 16.0 # Mid-1944 state: roofless 1/3 medieval Brick Gothic and fieldstone ruin at the Nemunas-Neris confluence (conserved 1930; conical terracotta tower roof and wooden galleries added 1965-67 and 2010-11). Hollow ~15.5 m SE round tower, low 16th-c. brick artillery bastion ring, ruined south curtain wall, and broken SW corner ruin.
+model = "kaunas-castle"
+model_heading_deg = 73.04 # +X ENE toward SE cylindrical tower and bastion (-X WSW toward SW corner ruin; bearing 73.04 deg).
