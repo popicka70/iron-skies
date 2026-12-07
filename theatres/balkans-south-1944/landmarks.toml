@@ -1,0 +1,38 @@
+# R28 balkans-south-1944 (spec 0010, globe only). Landmark geometry anchors are
+# from the pinned Geofabrik extracts (bulgaria/serbia/macedonia/albania/
+# montenegro/kosovo-261204.osm.pbf). Period state, dimensions and licences are
+# recorded in docs/art/landmark-references.md; the measured-asset table there
+# lists tris/bytes/fit for every model.
+#
+# OSM objects: © OpenStreetMap contributors (ODbL 1.0). Ids were found by name
+# and tag with pyosmium over the pinned extracts, not on the website. Heights
+# are metres above the landmark's ground. The region is authored for the globe
+# (`--globe`, `height_source = "geodetic"`, GLO-90). Bulgaria was an Axis ally
+# until 8-9 September 1944 and Sofia was bombed by the Allies from November 1943
+# to March 1944; Serbia is German-occupied (Belgrade is R17's, north of this
+# region's 43.5 N clip and not modelled here); North Macedonia and Albania are
+# occupied. These entries model the summer 1944 state with plain architectural
+# exteriors, no regime flags, banners or insignia.
+
+[[landmark]]
+id = "alexander-nevsky-sofia"
+name = "Alexander Nevsky Cathedral, Sofia"
+kind = "cathedral"
+source = "osm"
+# `way/155447771` (building=church, amenity=place_of_worship, wikidata Q43282),
+# Pomerantsev's Neo-Byzantine memorial cathedral, built 1904-1912, consecrated
+# 1924: 73.5 x 52.2 m, 3,170 m2, gold-plated main dome 45 m (46.3 m with the
+# cross), west bell tower 53 m (Wikipedia; sofia.bg; cathedral.bg). The oriented
+# OSM envelope is 75.97 x 58.90 m at a long-edge bearing of 81.51 deg. The
+# Anglo-American raids (worst on 10 January 1944, then 30 March) pierced the
+# copper roof and NW gallery and destroyed the mosaic tympana, but the cathedral
+# stood; the model keeps the gilded cathedral with weathered copper roofs and
+# the wartime-dulled stone (bg.wikipedia "Списък на бомбардирани сгради в
+# София"; BTA). The surrounding square, burnt out in 1944, stays generic.
+osm = "way/155447771"
+height_m = 53.0
+# The generic OSM church record is removed at runtime by the tight precinct
+# polygon in game/assets/landmarks/precincts.tres, so the cells stay untouched.
+replace_generic = false
+model = "alexander-nevsky-sofia"
+model_heading_deg = 81.5104 # +X toward the east apses; OSM envelope heading.
