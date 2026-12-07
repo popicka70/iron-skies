@@ -27,3 +27,24 @@ west_towers_m = 65.5 # Clock Tower (Wieza Zegarowa, NW corner, tallest tower on 
 model = "wawel-cathedral"
 model_heading_deg = 57 # +X ENE from west entrance toward east choir/castle (long edge bears 56.89 deg).
 ground_fit = "max_skirt" # 4.1 m Wawel hill crest slope in carpathians-west-1944 (228.9..233.0 m MSL); seats cleanly level with Wawel Castle.
+
+[[landmark]]
+id = "krakow-st-marys"
+name = "St Mary's Basilica, Kraków"
+kind = "cathedral"
+source = "osm"
+osm = "way/26195267" # Bazylika Wniebowziecia Najswietszej Maryi Panny (14th-c. Brick Gothic basilica on Rynek Glowny; intact mid-1944).
+height_m = 35.0 # Steep dark-lead Gothic nave and polygonal choir roof ridge.
+west_towers_m = 81.0 # Taller North Watchtower (Hejnalica, 81 m with 1478 multi-spired helmet & 1666 gilded crown); South Bell Tower 69 m with 1592 Renaissance helmet.
+model = "krakow-st-marys"
+model_heading_deg = 74 # +X ENE toward polygonal choir apse (-X WSW facing Rynek Glowny; long edge bears 73.97 deg).
+
+[[landmark]]
+id = "krakow-cloth-hall"
+name = "Kraków Cloth Hall (Sukiennice)"
+kind = "chateau"
+source = "osm"
+osm = "way/23256528" # Sukiennice (1555-59 Renaissance hall + 1875-79 Prylinski Neo-Gothic arcades on Rynek Glowny; intact mid-1944).
+height_m = 20.0 # Central cross-hall stepped Renaissance gables (20 m); main attic parapet 15.6 m, corner copper-domed turrets 16 m.
+model = "krakow-cloth-hall"
+model_heading_deg = 10 # +X NNE along the main market hall axis (long edge bears 9.57 deg).
