@@ -1,0 +1,40 @@
+# R18 (spec 0010, med-islands-1944). Geometry anchors are from the pinned
+# Mediterranean islands extracts (malta-261204.osm.pbf and isole-261204.osm.pbf).
+# All six sites lie inside the flat europe-1944 square with europe-30m-tiles-1944
+# (Copernicus GLO-30 30 m) as the active runtime height source. See
+# docs/art/landmark-references.md for mid-1944 state and dimensional citations.
+
+[[landmark]]
+id = "fort-st-elmo"
+name = "Fort St Elmo (Valletta)"
+kind = "castle"
+source = "osm"
+osm = "relation/7893491"
+height_m = 14.0 # 16th-c. star fort battered limestone scarps and Cavalier; took 69 hits in 1940-42 Siege of Malta.
+keep_m = 27.7 # Cylindrical Fort St Elmo Lighthouse (17 m above upper bastion) and WWII twin coastal fire-control towers.
+model = "fort-st-elmo"
+model_heading_deg = 12 # +X NNE seaward toward the Grand Harbour mouth (long edge bears 12.43 deg).
+ground_fit = "max_skirt" # 14.3 m coastal slope (11.97..26.26 m MSL on europe-30m-tiles-1944); -22 m battered footings reach sea level.
+
+[[landmark]]
+id = "valletta-harbour-bastions"
+name = "Valletta Grand Harbour Bastions"
+kind = "castle"
+source = "osm"
+osm = "way/1433725558" # Saluting Battery anchor (69.03 x 22.81 m); traces 6 verified OSM Grand Harbour citywalls chains (~2.6 km) plus Upper & Lower Barrakka and Lascaris Bastion.
+height_m = 21.2 # Upper Barrakka Gardens colonnaded round-arch loggia above St Peter & Paul Bastion and Saluting Battery.
+replace_generic = false # Linear fortification belt; keeps Valletta's urban fabric intact.
+model = "valletta-harbour-bastions"
+model_heading_deg = 16 # +X NNE along Grand Harbour front (long edge bears 15.83 deg).
+ground_fit = "max_skirt" # 16.8 m anchor slope (31.24..48.00 m MSL); chains follow local europe-30m-tiles-1944 heights with -22 m footings to water.
+
+[[landmark]]
+id = "royal-opera-house-valletta"
+name = "Royal Opera House Ruin (Valletta)"
+kind = "chateau"
+source = "osm"
+osm = "way/55064405" # Teatru Rjali (building=ruins, ruins=theatre), 64.36 x 35.74 m.
+height_m = 17.6 # Bombed ruin left by the 7 April 1942 Luftwaffe Stuka raid (IWM A8701, 1 May 1942): shattered portico stumps, jagged walls and piled limestone rubble.
+model = "royal-opera-house-valletta"
+model_heading_deg = 133 # +X SE toward South Street rear stage house, -X NW Republic Street portico (long edge bears 133.08 deg).
+ground_fit = "max_skirt" # 5.9 m Republic St / Ordnance St slope (48.91..54.83 m MSL); rusticated podium descends to -10 m.
