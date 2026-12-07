@@ -458,6 +458,37 @@ class FixtureEraOverrideTests(FixtureBuildCase):
         report = self.diagnose([fixture_box()], network=False)
         self.assertNotIn("network", report["boxes"][0])
 
+    def test_osm_ways_and_osm_relations_are_stripped_and_attributed(self):
+        # mini.osm contains way/2030 (church, kept by [keep]) and relation/3000
+        # (a 2-outer-ring multipolygon building=yes). Listing them under [drop]
+        # drops all 3 footprints against the stripped baseline and surfaces
+        # way/relation ids and rings in --detail.
+        text = (ERA_ROOT / "normandy.toml").read_text()
+        text = text.replace(
+            'landuse = ["retail", "commercial"]',
+            'landuse = ["retail", "commercial"]\nosm_ways = [2030]\nosm_relations = [3000]',
+            1,
+        )
+        era_path = self.root / "osm-drop-era.toml"
+        era_path.write_text(text)
+        report = self.diagnose([fixture_box()], era_value=str(era_path), detail=5)
+        self.assertIn("drop.osm_ways", report["baseline"]["stripped"])
+        self.assertIn("drop.osm_relations", report["baseline"]["stripped"])
+        result = report["boxes"][0]
+        self.assertEqual(result["keptAfter"], result["keptBefore"] - 3)
+        self.assertEqual(result["dropsAfter"].get("osm_way"), 1)
+        self.assertEqual(result["dropsAfter"].get("osm_relation"), 2)
+        by_key = {(row["osmSource"], row["ring"]): row for row in result["changed"]}
+        self.assertEqual(
+            set(by_key),
+            {("way/2030", 0), ("relation/3000", 0), ("relation/3000", 1)},
+        )
+        self.assertEqual(by_key[("way/2030", 0)]["after"], "osm_way")
+        self.assertTrue(by_key[("way/2030", 0)]["before"].startswith("keep"))
+        for ring in (0, 1):
+            self.assertEqual(by_key[("relation/3000", ring)]["after"], "osm_relation")
+            self.assertTrue(by_key[("relation/3000", ring)]["before"].startswith("keep"))
+
 
 class ReportShapeTests(FixtureBuildCase):
     def test_report_is_stable_and_complete(self):

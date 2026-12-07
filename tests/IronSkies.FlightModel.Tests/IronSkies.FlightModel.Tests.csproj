@@ -62,6 +62,9 @@
     <Compile Include="..\..\game\scripts\World\SkyAtmosphereModel.cs" Link="SkyAtmosphereModel.cs" />
     <Compile Include="..\..\game\scripts\World\CloudLightingModel.cs" Link="CloudLightingModel.cs" />
     <Compile Include="..\..\game\scripts\World\WheelContactShadowModel.cs" Link="WheelContactShadowModel.cs" />
+    <Compile Include="..\..\game\scripts\SpitfireCockpitMotionModel.cs" Link="SpitfireCockpitMotionModel.cs" />
+    <Compile Include="..\..\game\scripts\SpitfireExteriorMotionModel.cs" Link="SpitfireExteriorMotionModel.cs" />
+    <Compile Include="..\..\game\scripts\SpitfireCombatFxModel.cs" Link="SpitfireCombatFxModel.cs" />
   </ItemGroup>
 
   <ItemGroup>

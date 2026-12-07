@@ -124,6 +124,22 @@ landuse_keep_name_contains = [
   "Собор", "Церква", "Церковь", "Кірха", "Кирха", "Синагога", "Zavod",
   "Fabryka", "Kombinat", "Dworzec", "Stacja", "Port", "Rafineria",
 ]
+# Opt-in per-object post-war drops by real OSM way/relation id (absent or
+# empty = off; runs before `[keep]`, re-check on a PBF repin).
+osm_ways = [
+  # Kyiv, St Michael's Golden-Domed Monastery (ukraine-west-1944; verified in
+  # pinned ukraine-261204.osm.pbf): the 12th-century cathedral and 1716-20 bell
+  # tower were demolished by Soviet authorities in 1934-37 (cathedral dynamited
+  # 14 Aug 1937) and rebuilt only in 1997-99 (consecrated May 2000; wikidata
+  # Q1142386, en/uk Wikipedia "St. Michael's Golden-Domed Monastery"). Both
+  # footprints are undated in OSM; way/27830307 carries `amenity=place_of_worship`
+  # so `[keep]` would protect it, and together they spawn 5 generic boxes on a
+  # site that was empty in June 1944. The surviving 1713 Refectory Church of
+  # St John the Theologian (way/53264541) is deliberately omitted so it stays.
+  27830307,   # Михайлівський собор (St. Michael Golden-Domed Cathedral, rebuilt 1998-99)
+  514344711,  # Дзвінниця Михайлівського собору (bell tower, rebuilt 1997-98)
+]
+osm_relations = []
 
 [drop.modern_slabs]
 # Post-war slab and tower blocks (playbook §5.3). The Soviet panel estates are

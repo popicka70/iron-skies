@@ -10,6 +10,15 @@ namespace IronSkies.Game;
 internal sealed class SpitfireCockpit : IHeroCockpit
 {
     private const uint CockpitBounceLayer = 1u << 19;
+    private static readonly StringName HorizonPitchParam = "pitch";
+    private static readonly StringName HorizonRollParam = "roll";
+    private static readonly StringName MirrorTexParam = "mirror_tex";
+    // Aft-facing mirror camera positioned just above the canopy crown (Y = +1.00 m, Z = -0.32 m)
+    // looking straight aft (+Z, +1 deg up) so the Spitfire tail fin/rudder, horizontal tailplanes,
+    // six o'clock horizon/sky, and trailing wingmen/bandits all read cleanly in the 3:1 mirror.
+    private static readonly Transform3D MirrorCameraLocalTransform = new(
+        Basis.FromEuler(new Vector3(Mathf.DegToRad(1.0f), Mathf.Pi, 0.0f)),
+        new Vector3(0.0f, 1.00f, -0.32f));
     private static readonly double[] AirspeedMarks = [40, 80, 120, 160, 200, 240, 280, 320, 360, 400, 440, 480];
     private static readonly float[] AirspeedAngles = [-144, -129, -110, -82, -51, -19, 13, 44, 75, 103, 128, 150];
     private const double FeetPerMeter = 3.280839895;
@@ -17,13 +26,82 @@ internal sealed class SpitfireCockpit : IHeroCockpit
     private readonly Dictionary<string, Node3D> _moving;
     private readonly ShaderMaterial _horizon;
     private readonly Vector3 _slipCenter;
+    private readonly MeshInstance3D _hoodPane;
+    private readonly Vector3 _hoodPaneRest;
+    private readonly Node3D? _hoodFrame;
+    private readonly Vector3 _hoodFrameRest;
+    private readonly Node3D? _controlColumn;
+    private readonly Node3D? _spadeGrip;
+    private readonly Node3D? _pedalLeft;
+    private readonly Node3D? _pedalRight;
+    private readonly Vector3 _pedalLeftRest;
+    private readonly Vector3 _pedalRightRest;
+    private readonly Node3D? _throttleLever;
+    private readonly Node3D? _propLever;
+    private readonly Node3D? _mixtureLever;
+    private readonly Node3D? _elevatorTrimWheel;
+    private readonly Node3D? _rudderTrimWheel;
+    private readonly Node3D? _needleElevTrim;
+    private readonly Node3D? _chassisSelector;
+    private readonly Node3D? _flapLever;
+    private readonly StandardMaterial3D? _gearUpLampMat;
+    private readonly StandardMaterial3D? _gearDownLampMat;
+    private readonly SubViewport? _mirrorViewport;
+    private readonly Camera3D? _mirrorCamera;
+    private int _lastGearLampState = -1;
+    private bool _cockpitActive = true;
+    private bool _mirrorForceImmediate = true;
+    private double _mirrorAccumulatorSec;
 
-    private SpitfireCockpit(Node3D root, Dictionary<string, Node3D> moving, ShaderMaterial horizon)
+    private SpitfireCockpit(
+        Node3D root,
+        Dictionary<string, Node3D> moving,
+        ShaderMaterial horizon,
+        MeshInstance3D hoodPane,
+        Node3D? hoodFrame,
+        Node3D? controlColumn,
+        Node3D? spadeGrip,
+        Node3D? pedalLeft,
+        Node3D? pedalRight,
+        Node3D? throttleLever,
+        Node3D? propLever,
+        Node3D? mixtureLever,
+        Node3D? elevatorTrimWheel,
+        Node3D? rudderTrimWheel,
+        Node3D? needleElevTrim,
+        Node3D? chassisSelector,
+        Node3D? flapLever,
+        StandardMaterial3D? gearUpLampMat,
+        StandardMaterial3D? gearDownLampMat,
+        SubViewport? mirrorViewport,
+        Camera3D? mirrorCamera)
     {
         Root = root;
         _moving = moving;
         _horizon = horizon;
         _slipCenter = moving["SlipBall"].Position;
+        _hoodPane = hoodPane;
+        _hoodPaneRest = hoodPane.Position;
+        _hoodFrame = hoodFrame;
+        _hoodFrameRest = hoodFrame?.Position ?? Vector3.Zero;
+        _controlColumn = controlColumn;
+        _spadeGrip = spadeGrip;
+        _pedalLeft = pedalLeft;
+        _pedalRight = pedalRight;
+        _pedalLeftRest = pedalLeft?.Position ?? Vector3.Zero;
+        _pedalRightRest = pedalRight?.Position ?? Vector3.Zero;
+        _throttleLever = throttleLever;
+        _propLever = propLever;
+        _mixtureLever = mixtureLever;
+        _elevatorTrimWheel = elevatorTrimWheel;
+        _rudderTrimWheel = rudderTrimWheel;
+        _needleElevTrim = needleElevTrim;
+        _chassisSelector = chassisSelector;
+        _flapLever = flapLever;
+        _gearUpLampMat = gearUpLampMat;
+        _gearDownLampMat = gearDownLampMat;
+        _mirrorViewport = mirrorViewport;
+        _mirrorCamera = mirrorCamera;
     }
 
     public Node3D Root { get; }
@@ -86,11 +164,191 @@ internal sealed class SpitfireCockpit : IHeroCockpit
             SetSpitfireShowcaseGlass(gauges, baseOpacity: 0.012f, fresnelGain: 0.24f, envRefl: 0.34f, roughness: 0.025f, edgeStrength: 0.0f, grimeStrength: 0.005f, reflector: false, priority: 1, localRefl: localRefl, localReflStrength: 0.40f);
         }
         SetSpitfireShowcaseFinishes(structure);
-        AddSkyBounce(root, hood, armour, reflector);
+        Node3D? hoodFrame = BindAnimatedControl(root, "CockpitHoodFrame");
+        Node3D? controlColumn = BindAnimatedControl(root, "ControlColumn");
+        Node3D? spadeGrip = BindAnimatedControl(root, "SpadeGrip");
+        Node3D? pedalLeft = BindAnimatedControl(root, "RudderPedalLeft");
+        Node3D? pedalRight = BindAnimatedControl(root, "RudderPedalRight");
+        Node3D? throttleLever = BindAnimatedControl(root, "ThrottleLever");
+        Node3D? propLever = BindAnimatedControl(root, "PropLever");
+        Node3D? mixtureLever = BindAnimatedControl(root, "MixtureLever");
+        Node3D? elevatorTrimWheel = BindAnimatedControl(root, "ElevatorTrimWheel");
+        Node3D? rudderTrimWheel = BindAnimatedControl(root, "RudderTrimWheel");
+        Node3D? needleElevTrim = root.FindChild("NeedleElevTrim", true, false) as Node3D;
+        if (needleElevTrim is GeometryInstance3D trimNeedleGeom)
+        {
+            trimNeedleGeom.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        }
+        Node3D? chassisSelector = BindAnimatedControl(root, "ChassisSelector");
+        Node3D? flapLever = BindAnimatedControl(root, "FlapLever");
+        StandardMaterial3D? gearUpLampMat = BindGearLamp(root, "GearLampUp", new Color(1.0f, 0.28f, 0.14f), 3.4f);
+        StandardMaterial3D? gearDownLampMat = BindGearLamp(root, "GearLampDown", new Color(0.22f, 1.0f, 0.34f), 3.0f);
+        (SubViewport? mirrorViewport, Camera3D? mirrorCamera, MeshInstance3D? mirrorPane) = BindRearViewMirror(root);
+        AddSpitfireSkyBounce(root, hood, armour, reflector, mirrorPane);
         root.Name = "CockpitInteriorHero";
         parent.AddChild(root);
         GD.Print("[cockpit] Spitfire LF IX 3D panel active");
-        return new SpitfireCockpit(root, moving, horizon);
+        return new SpitfireCockpit(
+            root, moving, horizon,
+            hood, hoodFrame,
+            controlColumn, spadeGrip,
+            pedalLeft, pedalRight,
+            throttleLever, propLever, mixtureLever,
+            elevatorTrimWheel, rudderTrimWheel, needleElevTrim,
+            chassisSelector, flapLever,
+            gearUpLampMat, gearDownLampMat,
+            mirrorViewport, mirrorCamera);
+    }
+
+    private static (SubViewport? Viewport, Camera3D? Camera, MeshInstance3D? Pane) BindRearViewMirror(Node3D root)
+    {
+        if (root.FindChild("MirrorPane", true, false) is not MeshInstance3D pane)
+        {
+            return (null, null, null);
+        }
+
+        // Low-resolution 3:1 SubViewport (192x64 = 1.3% of 1280x720) updated at 15 Hz only
+        // while in cockpit view; disabled immediately outside cockpit view.
+        var viewport = new SubViewport
+        {
+            Name = "RearViewMirrorViewport",
+            Size = new Vector2I(192, 64),
+            OwnWorld3D = false,
+            RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled,
+            RenderTargetClearMode = SubViewport.ClearMode.Always,
+            Msaa3D = Viewport.Msaa.Disabled,
+            ScreenSpaceAA = Viewport.ScreenSpaceAAEnum.Disabled,
+            UseTaa = false,
+            PositionalShadowAtlasSize = 0,
+            MeshLodThreshold = 4.0f,
+        };
+        var camera = new Camera3D
+        {
+            Name = "RearViewMirrorCamera",
+            Fov = 28.0f,
+            Near = 0.90f,
+            Far = 60_000.0f,
+            Current = true,
+        };
+        viewport.AddChild(camera);
+        root.AddChild(viewport);
+
+        var mirrorMat = new ShaderMaterial
+        {
+            Shader = GD.Load<Shader>("res://assets/shaders/spitfire_cockpit_mirror.gdshader"),
+            ResourceName = "spitfire_rear_view_mirror",
+        };
+        mirrorMat.SetShaderParameter(MirrorTexParam, viewport.GetTexture());
+        pane.MaterialOverride = mirrorMat;
+        pane.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        return (viewport, camera, pane);
+    }
+
+    public void SetActive(bool active)
+    {
+        _cockpitActive = active;
+        if (!active)
+        {
+            Root.Position = Vector3.Zero;
+            _mirrorAccumulatorSec = 0.0;
+            if (_mirrorViewport is not null)
+            {
+                _mirrorViewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;
+            }
+        }
+        else
+        {
+            _mirrorForceImmediate = true;
+        }
+    }
+
+    public void SetPanelOffset(Vector3 offset)
+    {
+        Root.Position = _cockpitActive && Root.Visible ? offset : Vector3.Zero;
+    }
+
+    public void SetCanopySlideOffset(float aftMeters)
+    {
+        _hoodPane.Position = _hoodPaneRest + new Vector3(0.0f, 0.0f, aftMeters);
+        if (_hoodFrame is not null)
+        {
+            _hoodFrame.Position = _hoodFrameRest + new Vector3(0.0f, 0.0f, aftMeters);
+        }
+    }
+
+    private static StandardMaterial3D? BindGearLamp(Node3D root, string name, Color emissionColor, float energy)
+    {
+        if (root.FindChild(name, true, false) is not MeshInstance3D mesh || mesh.Mesh is null)
+        {
+            return null;
+        }
+        Texture2D? atlasTex = (mesh.Mesh.SurfaceGetMaterial(0) as BaseMaterial3D)?.AlbedoTexture;
+        var mat = new StandardMaterial3D
+        {
+            AlbedoTexture = atlasTex,
+            AlbedoColor = new Color(0.24f, 0.24f, 0.24f),
+            Roughness = 0.28f,
+            EmissionEnabled = false,
+            Emission = emissionColor,
+            EmissionTexture = atlasTex,
+            EmissionOperator = BaseMaterial3D.EmissionOperatorEnum.Multiply,
+            EmissionEnergyMultiplier = energy,
+        };
+        mesh.MaterialOverride = mat;
+        mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        return mat;
+    }
+
+    private static Node3D? BindAnimatedControl(Node3D root, string name)
+    {
+        if (root.FindChild(name, true, false) is not Node3D node)
+        {
+            return null;
+        }
+        if (node is MeshInstance3D mesh)
+        {
+            SetSpitfireShowcaseFinishes(mesh);
+        }
+        return node;
+    }
+
+    /// <summary>Spitfire-only canopy-opening diffuse sky bounce coupled to scene solar
+    /// elevation so both midday and dawn read with true interior depth without emissive cheats
+    /// or black crush. Leaves shared <see cref="AddSkyBounce"/> untouched for all other types.</summary>
+    private static void AddSpitfireSkyBounce(
+        Node3D root, MeshInstance3D hood, MeshInstance3D armour, MeshInstance3D reflector,
+        MeshInstance3D? mirrorPane = null)
+    {
+        foreach (Node node in root.FindChildren("*", "MeshInstance3D", true, false))
+        {
+            if (node is MeshInstance3D mesh && mesh != hood && mesh != armour && mesh != reflector && mesh != mirrorPane)
+            {
+                mesh.Layers |= CockpitBounceLayer;
+            }
+        }
+
+        World.SkyAtmosphereState atm = World.SkyAtmosphereModel.Current;
+        float lowSun = atm.LowSunFactor;
+        // Blend neutral-daylight interior bounce with soft twilight sky bounce at dawn.
+        Color middayTint = new("#d8dcd6");
+        Color dawnTint = new(
+            Mathf.Lerp(atm.SkyAntiSolarHorizonColor.R, atm.SkyHorizonColor.R, 0.52f) * 1.15f,
+            Mathf.Lerp(atm.SkyAntiSolarHorizonColor.G, atm.SkyHorizonColor.G, 0.48f) * 1.12f,
+            Mathf.Lerp(atm.SkyAntiSolarHorizonColor.B, atm.SkyHorizonColor.B, 0.35f) * 1.18f);
+        Color skyTint = middayTint.Lerp(dawnTint, lowSun);
+
+        // Positioned at chest/coaming bounce height so indirect daylight reads the vertical
+        // instrument panel without blasting the underside of the overhead windscreen frame.
+        root.AddChild(new OmniLight3D
+        {
+            Position = new Vector3(0.0f, 0.58f, -0.08f),
+            LightColor = skyTint,
+            LightEnergy = Mathf.Lerp(0.18f, 0.36f, lowSun),
+            LightSpecular = 0.24f,
+            LightCullMask = CockpitBounceLayer,
+            OmniRange = 1.60f,
+            OmniAttenuation = 1.30f,
+        });
     }
 
     internal static void AddSkyBounce(Node3D root, MeshInstance3D hood, MeshInstance3D armour, MeshInstance3D reflector)
@@ -180,20 +438,29 @@ internal sealed class SpitfireCockpit : IHeroCockpit
             var finish = structure.Mesh.SurfaceGetMaterial(i)?.ResourceName.ToString() switch
             {
                 // (paint, wear, roughness, metalness, wrinkle, grainScale, wearAmount, grimeStrength, weave, brushed)
-                "CockpitCrackle" => (new Color("#1d1f1e"), new Color("#7c7e76"), 0.70f, 0.05f, 0.48f, 640.0f, 0.16f, 0.38f, 0.0f, 0.0f),
-                "CockpitBlind" => (new Color("#141615"), new Color("#6e7068"), 0.74f, 0.04f, 0.52f, 680.0f, 0.14f, 0.34f, 0.0f, 0.0f),
-                "CockpitPaint" => (new Color("#5e6b54"), new Color("#a8aaa0"), 0.56f, 0.12f, 0.18f, 420.0f, 0.28f, 0.64f, 0.0f, 0.0f),
-                "CockpitFrame" => (new Color("#4e5a45"), new Color("#a6a89e"), 0.49f, 0.18f, 0.18f, 440.0f, 0.34f, 0.68f, 0.0f, 0.0f),
-                "CockpitBakelite" => (new Color("#221c18"), new Color("#4c4034"), 0.36f, 0.02f, 0.14f, 520.0f, 0.20f, 0.48f, 0.0f, 0.0f),
-                "CockpitResin" => (new Color("#572c1c"), new Color("#856048"), 0.46f, 0.03f, 0.24f, 380.0f, 0.24f, 0.46f, 0.0f, 0.0f),
-                "CockpitLeather" => (new Color("#271c15"), new Color("#4c392a"), 0.64f, 0.00f, 0.34f, 560.0f, 0.22f, 0.42f, 0.0f, 0.0f),
-                "CockpitWebbing" => (new Color("#8c7b56"), new Color("#beab80"), 0.86f, 0.00f, 0.22f, 480.0f, 0.10f, 0.38f, 0.65f, 0.0f),
-                // Previously unwired hardware materials: eliminate uniform satin CG metal/rubber!
-                "CockpitSteel" => (new Color("#666a65"), new Color("#b8bcb6"), 0.46f, 0.72f, 0.10f, 460.0f, 0.62f, 0.84f, 0.0f, 0.80f),
-                "CockpitFasteners" => (new Color("#6c7068"), new Color("#c0c4bc"), 0.48f, 0.64f, 0.12f, 480.0f, 0.68f, 0.88f, 0.0f, 0.85f),
-                "CockpitBrass" => (new Color("#866032"), new Color("#c89e5a"), 0.42f, 0.76f, 0.08f, 420.0f, 0.40f, 0.64f, 0.0f, 0.55f),
-                "CockpitRubber" => (new Color("#242422"), new Color("#48453d"), 0.84f, 0.00f, 0.32f, 620.0f, 0.18f, 0.76f, 0.0f, 0.0f),
-                "CockpitRed" => (new Color("#8c2216"), new Color("#ba7258"), 0.38f, 0.04f, 0.14f, 480.0f, 0.24f, 0.44f, 0.0f, 0.0f),
+                // Satin charcoal-black stove enamel panel (readable bevels/depth at noon & dawn)
+                "CockpitCrackle" => (new Color("#2d302e"), new Color("#9ca098"), 0.56f, 0.08f, 0.44f, 640.0f, 0.22f, 0.30f, 0.0f, 0.0f),
+                "CockpitBlind" => (new Color("#232624"), new Color("#90948c"), 0.62f, 0.06f, 0.48f, 680.0f, 0.20f, 0.26f, 0.0f, 0.0f),
+                // Authentic RAF Interior Grey-Green (BS381C No. 283) — dull, greyed sage-green
+                // calibrated against outdoor daylight captures (FOF Mk XVI & Prague-Kbely Mk IX)
+                // so midday blue sky IBL lands in true sage-grey (H ~ 95-108 deg, R > B, S ~ 13-17%)
+                // instead of pastel mint.
+                "CockpitPaint" => (new Color("#6d715c"), new Color("#b8bcb4"), 0.54f, 0.12f, 0.16f, 420.0f, 0.36f, 0.48f, 0.0f, 0.0f),
+                "CockpitFrame" => (new Color("#626754"), new Color("#c6cac2"), 0.36f, 0.26f, 0.10f, 440.0f, 0.58f, 0.44f, 0.0f, 0.0f),
+                "CockpitFrameFlange" => (new Color("#43483b"), new Color("#bcc0b8"), 0.34f, 0.30f, 0.10f, 460.0f, 0.56f, 0.54f, 0.0f, 0.0f),
+                "CockpitBakelite" => (new Color("#282420"), new Color("#584c40"), 0.36f, 0.02f, 0.14f, 520.0f, 0.22f, 0.38f, 0.0f, 0.0f),
+                // Wartime dark walnut-brown phenolic Bakelite (2.25-in small-case gauges & levers;
+                // calibrated against FOF Mk XVI & Kbely Mk IX — muted dark brown, never bright red).
+                "CockpitBakeliteBrown" => (new Color("#462c1e"), new Color("#6e503d"), 0.38f, 0.03f, 0.12f, 520.0f, 0.18f, 0.34f, 0.0f, 0.0f),
+                "CockpitAlloy" => (new Color("#a4aaa2"), new Color("#d4d8d2"), 0.36f, 0.78f, 0.08f, 440.0f, 0.52f, 0.44f, 0.0f, 0.82f),
+                "CockpitResin" => (new Color("#623422"), new Color("#926a50"), 0.44f, 0.03f, 0.22f, 380.0f, 0.24f, 0.38f, 0.0f, 0.0f),
+                "CockpitLeather" => (new Color("#2d221a"), new Color("#564334"), 0.60f, 0.00f, 0.38f, 540.0f, 0.24f, 0.36f, 0.0f, 0.0f),
+                "CockpitWebbing" => (new Color("#988660"), new Color("#c8b68c"), 0.84f, 0.00f, 0.22f, 480.0f, 0.10f, 0.32f, 0.65f, 0.0f),
+                "CockpitSteel" => (new Color("#727670"), new Color("#c2c6c0"), 0.42f, 0.74f, 0.10f, 460.0f, 0.62f, 0.66f, 0.0f, 0.80f),
+                "CockpitFasteners" => (new Color("#787c74"), new Color("#c8ccc4"), 0.44f, 0.66f, 0.12f, 480.0f, 0.68f, 0.68f, 0.0f, 0.85f),
+                "CockpitBrass" => (new Color("#966c38"), new Color("#d6ac66"), 0.38f, 0.78f, 0.08f, 420.0f, 0.40f, 0.52f, 0.0f, 0.55f),
+                "CockpitRubber" => (new Color("#292a27"), new Color("#4c4a42"), 0.82f, 0.00f, 0.32f, 620.0f, 0.18f, 0.58f, 0.0f, 0.0f),
+                "CockpitRed" => (new Color("#962618"), new Color("#c4785e"), 0.36f, 0.04f, 0.14f, 480.0f, 0.24f, 0.38f, 0.0f, 0.0f),
                 _ => default,
             };
             if (finish.Item3 == 0.0f)
@@ -248,7 +515,10 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         }
     }
 
-    public void UpdateFrom(AircraftSimulator sim, double? trueHeadingDegrees)
+    public void UpdateFrom(AircraftSimulator sim, double? trueHeadingDegrees) =>
+        UpdateFrom(sim, 0.0, Controls.Neutral, trueHeadingDegrees);
+
+    public void UpdateFrom(AircraftSimulator sim, double delta, Controls controls, double? trueHeadingDegrees)
     {
         // Use dynamic pressure rather than true airspeed; no pitot compressibility or instrument error.
         SetAngle("NeedleAirspeed", AirspeedAngle(
@@ -265,8 +535,8 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         SetAngle("CompassCard", -heading);
         float pitch = Mathf.Asin(Mathf.Clamp(-basis.Z.Y, -1, 1));
         float roll = Mathf.Atan2(-basis.X.Y, basis.Y.Y);
-        _horizon.SetShaderParameter("pitch", Mathf.Clamp(pitch * 1.35f, -0.8f, 0.8f));
-        _horizon.SetShaderParameter("roll", roll);
+        _horizon.SetShaderParameter(HorizonPitchParam, Mathf.Clamp(pitch * 1.35f, -0.8f, 0.8f));
+        _horizon.SetShaderParameter(HorizonRollParam, roll);
         SetAngle("NeedleTurn", Linear(sim.State.AngularVelocityBody.Z, -0.10472, 0.10472, -45, 45));
 
         // Sideslip angle is only a proxy for a ball's lateral specific force.
@@ -283,6 +553,113 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         // 85-gal installation, assuming gravity feed from the upper tank.
         double fraction = sim.State.FuelKg / sim.Definition.FuelMassKg;
         SetAngle("NeedleFuel", Linear(Math.Clamp(85 * fraction, 0, 37), 0, 40));
+
+        // Live control column (floor-pivot pitch) and column-top hinged spade grip (roll).
+        SpitfireCockpitMotionModel.StickAngles stick =
+            SpitfireCockpitMotionModel.ComputeStickAnglesDeg(controls.Elevator, controls.Aileron);
+        if (_controlColumn is not null)
+        {
+            _controlColumn.RotationDegrees = new Vector3(stick.ColumnPitchDeg, 0.0f, 0.0f);
+        }
+        if (_spadeGrip is not null)
+        {
+            _spadeGrip.RotationDegrees = new Vector3(0.0f, 0.0f, stick.SpadeRollDeg);
+        }
+
+        // Parallel-link rudder pedals.
+        SpitfireCockpitMotionModel.RudderPedalOffsets pedals =
+            SpitfireCockpitMotionModel.ComputeRudderPedalOffsetsM(controls.Rudder);
+        if (_pedalLeft is not null)
+        {
+            _pedalLeft.Position = _pedalLeftRest + new Vector3(0.0f, 0.0f, pedals.LeftDeltaZ);
+        }
+        if (_pedalRight is not null)
+        {
+            _pedalRight.Position = _pedalRightRest + new Vector3(0.0f, 0.0f, pedals.RightDeltaZ);
+        }
+
+        // Port quadrant levers (throttle, governed airscrew RPM, idle cut-off / mixture).
+        SpitfireCockpitMotionModel.EngineLeverAngles levers =
+            SpitfireCockpitMotionModel.ComputeEngineLeversDeg(
+                controls.Throttle, sim.EngineRpm,
+                sim.Definition.IdleRpm, sim.Definition.MaxRpm,
+                controls.Mixture);
+        if (_throttleLever is not null)
+        {
+            _throttleLever.RotationDegrees = new Vector3(levers.ThrottlePitchDeg, 0.0f, 0.0f);
+        }
+        if (_propLever is not null)
+        {
+            _propLever.RotationDegrees = new Vector3(levers.PropPitchDeg, 0.0f, 0.0f);
+        }
+        if (_mixtureLever is not null)
+        {
+            _mixtureLever.RotationDegrees = new Vector3(levers.MixturePitchDeg, 0.0f, 0.0f);
+        }
+
+        // Port trim wheels (#30 elevator, #27 rudder bias) and panel elevator trim indicator (#24).
+        SpitfireCockpitMotionModel.TrimAngles trim =
+            SpitfireCockpitMotionModel.ComputeTrimAnglesDeg(controls.TrimElevator, controls.TrimRudder);
+        if (_elevatorTrimWheel is not null)
+        {
+            _elevatorTrimWheel.RotationDegrees = new Vector3(trim.ElevatorWheelDeg, 0.0f, 0.0f);
+        }
+        if (_rudderTrimWheel is not null)
+        {
+            _rudderTrimWheel.RotationDegrees = new Vector3(trim.RudderWheelDeg, 0.0f, 0.0f);
+        }
+        if (_needleElevTrim is not null)
+        {
+            _needleElevTrim.RotationDegrees = new Vector3(0.0f, 0.0f, trim.ElevatorIndicatorDeg);
+        }
+
+        // Undercarriage indicator (#2 UP/DOWN windows) and starboard rotary chassis selector (#52).
+        SpitfireCockpitMotionModel.UndercarriageState gear =
+            SpitfireCockpitMotionModel.ComputeUndercarriageState(sim.GearPosition);
+        if (_chassisSelector is not null)
+        {
+            _chassisSelector.RotationDegrees = new Vector3(gear.SelectorPitchDeg, 0.0f, 0.0f);
+        }
+        int lampStateCode = (int)gear.LampState;
+        if (lampStateCode != _lastGearLampState)
+        {
+            _lastGearLampState = lampStateCode;
+            if (_gearUpLampMat is not null)
+            {
+                _gearUpLampMat.EmissionEnabled = gear.UpLit;
+                _gearUpLampMat.AlbedoColor = gear.UpLit
+                    ? new Color(1.0f, 0.92f, 0.88f)
+                    : new Color(0.14f, 0.12f, 0.12f);
+            }
+            if (_gearDownLampMat is not null)
+            {
+                _gearDownLampMat.EmissionEnabled = gear.DownLit;
+                _gearDownLampMat.AlbedoColor = gear.DownLit
+                    ? new Color(0.88f, 1.0f, 0.90f)
+                    : new Color(0.11f, 0.13f, 0.11f);
+            }
+        }
+
+        // Panel pneumatic split-flap finger lever (#5).
+        if (_flapLever is not null)
+        {
+            _flapLever.RotationDegrees = new Vector3(
+                SpitfireCockpitMotionModel.ComputeFlapLeverDeg(sim.FlapPosition), 0.0f, 0.0f);
+        }
+
+        // Live aft-facing rear-view mirror (15 Hz while active in cockpit view, off outside).
+        if (_mirrorViewport is not null && _mirrorCamera is not null)
+        {
+            if (SpitfireCockpitMotionModel.ShouldUpdateMirror(
+                ref _mirrorAccumulatorSec, delta,
+                SpitfireCockpitMotionModel.MirrorUpdateIntervalSec,
+                _cockpitActive && Root.Visible,
+                ref _mirrorForceImmediate))
+            {
+                _mirrorCamera.GlobalTransform = Root.GlobalTransform * MirrorCameraLocalTransform;
+                _mirrorViewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
+            }
+        }
     }
 
     private void SetAngle(string name, float clockwiseDegrees) =>
