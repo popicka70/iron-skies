@@ -123,14 +123,20 @@ def build(m, lod):
     )
     ring = list(OUTER_RING) if area2 > 0 else list(reversed(OUTER_RING))
 
-    # --- 1. Limestone Riverbank Bluff Retaining Escarpment & Courtyard Terrace (-24.0 .. -1.2 m) ---
-    # Built from two clean convex terrace blocks (Convent + North Bailey) instead of one
-    # concave polygon prism so there are zero fan-triangulation dark wedges on the cliff face!
+    # --- 1. Flared Battered Limestone Riverbank Escarpment & Courtyard Terrace (-24.0 .. -1.2 m) ---
+    # Open lateral wall along OUTER_RING flared outward (1.02 at grade -> 1.045 at -24 m) so our
+    # battered limestone cliff cleanly encloses the engine's max_skirt without concave-cap artifacts;
+    # two clean convex courtyard terrace slabs fill the flat inner yard at z = -1.1 m.
+    cx_r = sum(x for x, _ in ring) / len(ring)
+    cy_r = sum(y for _, y in ring) / len(ring)
+    lo_b = [(cx_r + (x - cx_r) * 1.045, cy_r + (y - cy_r) * 1.045, BASE) for x, y in ring]
+    hi_b = [(cx_r + (x - cx_r) * 1.020, cy_r + (y - cy_r) * 1.020, -1.0) for x, y in ring]
+    nr = len(ring)
+    m.add(lo_b + hi_b, [(i, (i + 1) % nr, nr + (i + 1) % nr, nr + i) for i in range(nr)], mats["cliff"])
     convent_quad = [(-53.5, -16.0), (-5.0, -21.2), (-5.0, +29.0), (-48.6, +30.5)]
     bailey_quad = [(-5.5, -21.4), (+48.5, -21.0), (+52.5, +21.8), (-5.5, +28.5)]
     for quad in (convent_quad, bailey_quad):
-        m.prism([(x, y, BASE) for x, y in quad], [(x, y, -1.2) for x, y in quad], mats["cliff"])
-        m.prism([(x, y, -1.18) for x, y in quad], [(x, y, -1.05) for x, y in quad], mats["yard"])
+        m.prism([(x, y, -1.6) for x, y in quad], [(x, y, -1.05) for x, y in quad], mats["yard"])
 
     # --- 2. Monumental Convent Quadrangle (South half: x = -53..-3, y = -20..+29) ---
     # Four massive roofless buff-limestone fortress wings (~16.5 m above yard, z = -1.2 .. +15.3 m)
