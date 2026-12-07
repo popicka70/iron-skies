@@ -37,3 +37,15 @@ height_m = 36.8 # Triple-aisled Gothic limestone basilica nave ridge (green copp
 west_towers_m = 123.7 # 60 m plastered limestone west tower + 1931 rebuilt copper needle spire (123.7 m intact in mid-1944, survived 9 March 1944 raid).
 model = "tallinn-st-olafs"
 model_heading_deg = 67 # +X ENE toward polygonal east choir apse (long edge bears 66.97 deg).
+
+[[landmark]]
+id = "riga-st-peters"
+name = "St Peter's Church (Riga, 1944 ruin)"
+kind = "church"
+source = "osm"
+osm = "way/45069779"
+height_m = 26.5 # Roofless burnt-out Brick Gothic basilica clerestory shell (29 June 1941 fire collapsed vaults and roofs; stood roofless until 1967-73 reconstruction).
+west_towers_m = 51.6 # Hollow scorched octagonal brick belfry stump without spire (17th-c. timber spire burnt 29 June 1941).
+west_spire = false
+model = "riga-st-peters"
+model_heading_deg = 61 # +X ENE toward polygonal east chevet (long edge bears 61.24 deg).
