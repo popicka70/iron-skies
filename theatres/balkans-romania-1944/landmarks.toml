@@ -80,3 +80,29 @@ chimney_m = 37.0
 replace_generic = true
 model = "concordia-vega"
 model_heading_deg = 328.8876 # +X along the long site axis; OSM envelope heading.
+
+[[landmark]]
+id = "romanian-athenaeum"
+name = "Romanian Athenaeum (Ateneul Român), Bucharest"
+kind = "chateau"
+source = "osm"
+# `way/16291602` (amenity=theatre, building=civic, height=41, Q755457), the
+# concert hall plus its front steps, 3,279 m2, oriented envelope 71.71 x 53.59 m
+# at 33.9943 deg. Albert Galleron's Neoclassical Athenaeum opened in 1888 (work
+# to 1897) on the foundations of a riding school, hence the circular hall: the
+# auditorium is 30 m across with 794 seats, the dome 29.16 m, the total height
+# 41 m, and the front is a six-column Ionic portico with a pediment (George
+# Enescu Philharmonic official history; en.wikipedia; dimension summaries).
+# June 1944: standing and in use; the official history records the wartime
+# cultural role and no structural damage, and the 1992 restoration addressed
+# decades of neglect rather than bomb damage. Plain exterior: the five mosaic
+# medallions and the inscription are simplified away (no regime insignia in any
+# case). GLO-90 samples 83.9-93.2 m over a +/-60 m grid (90.6 m at the centre),
+# so the model carries 3 m of footings and no podium; the stylobate steps are
+# the real 2.2 m. The `chateau` fallback is the closest civic-hall silhouette
+# for collision when the GLB is missing.
+osm = "way/16291602"
+height_m = 41.0
+replace_generic = false
+model = "romanian-athenaeum"
+model_heading_deg = 33.9943 # +X away from the portico, which faces -X onto the garden.
