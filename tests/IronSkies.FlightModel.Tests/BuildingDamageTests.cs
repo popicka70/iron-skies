@@ -209,7 +209,16 @@ public sealed class BuildingDamageTests
             Assert.True(config.TryGetHardness(kind, out BuildingArchetypeHardness lm),
                 $"Missing landmark kind '{kind}'");
             Assert.True(lm.MaxHp >= 1);
+            byte idx = DestructionConfig.ArchetypeIndexForName(kind);
+            Assert.NotEqual(DestructionConfig.UnknownArchetypeIndex, idx);
+            Assert.Equal(lm, config.GetHardness(idx));
         }
+
+        Assert.True(DestructionConfig.IsDeferredStructureKind("bridge_arch"));
+        Assert.True(DestructionConfig.IsDeferredStructureKind("bridge_bascule"));
+        Assert.True(DestructionConfig.IsDeferredStructureKind("dam"));
+        Assert.False(DestructionConfig.IsDeferredStructureKind("cathedral"));
+        Assert.False(DestructionConfig.IsDeferredStructureKind("pen"));
 
         // Ordering sanity: shed < house < townhouse < industrial < church < cathedral < fort < dam
         Assert.True(config.GetHardness("shed").MaxHp < config.GetHardness("house").MaxHp);
