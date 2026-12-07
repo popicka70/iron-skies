@@ -78,4 +78,17 @@ height_m = 24.8 # Anastasios Metaxas 1895-96 Pentelic marble reconstruction of t
 model = "panathenaic-stadium"
 model_heading_deg = 131 # +X SE toward the curved sphendone end (long edge bears 131.41 deg; -X open NW entrance).
 
+[[landmark]]
+id = "lycabettus-st-george"
+name = "Chapel of St George (Mount Lycabettus)"
+kind = "church"
+source = "osm"
+osm = "way/391814751"
+height_m = 10.5 # 19th-c. limewashed Greek Orthodox summit chapel with twin domes and banded stone bell tower (kampanario) crowning the 277 m Lycabettus peak; intact in mid-1944.
+west_towers_m = 14.1 # Banded stone bell tower with white dome and cross.
+model = "lycabettus-st-george"
+model_heading_deg = 236 # Long edge bears 236.10 deg.
+ground_fit = "max_skirt" # 2.88 m GLO-90 hilltop relief (250.03..252.91 m MSL); -12 m rugged limestone summit bastion.
+
+
 
