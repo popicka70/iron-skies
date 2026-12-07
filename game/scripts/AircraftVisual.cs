@@ -58,6 +58,16 @@ public sealed partial class AircraftVisual : Node3D
         "spitfire-mk9",
     };
 
+    // Per-aircraft opt-in for Spitfire showcase pilot-eye life (engine-RPM vibration
+    // of the eye point & panel + G-induced head offset). Leaves all other aircraft unchanged.
+    private static readonly HashSet<string> ShowcaseCockpitLifeAircraft = new(StringComparer.Ordinal)
+    {
+        "spitfire-mk9",
+    };
+
+    public static bool UsesShowcaseCockpitLife(string aircraftId) =>
+        ShowcaseCockpitLifeAircraft.Contains(aircraftId);
+
     public static bool UsesShowcaseExhaust(string aircraftId) =>
         ShowcaseExhaustAircraft.Contains(aircraftId);
 
@@ -1252,7 +1262,11 @@ public sealed partial class AircraftVisual : Node3D
         double rpm2 = sim.EngineCount > 2 ? sim.EngineRpmAt(2) : rpm1;
         double rpm3 = sim.EngineCount > 3 ? sim.EngineRpmAt(3) : rpm2;
         UpdateEngines(rpm0, rpm1, rpm2, rpm3, sim.FlapPosition, sim.GearPosition, delta);
-        if (_heroCockpit is { Root.Visible: true } heroCockpit)
+        if (_heroCockpit is SpitfireCockpit spitfireCockpit && spitfireCockpit.Root.Visible)
+        {
+            spitfireCockpit.UpdateFrom(sim, delta, controls, trueHeadingDegrees);
+        }
+        else if (_heroCockpit is { Root.Visible: true } heroCockpit)
         {
             heroCockpit.UpdateFrom(sim, trueHeadingDegrees);
         }
@@ -1500,6 +1514,14 @@ public sealed partial class AircraftVisual : Node3D
         leg.Scale = new Vector3(1.0f, scale, 1.0f);
     }
 
+    public void SetCockpitPanelOffset(Vector3 offset)
+    {
+        if (_heroCockpit is SpitfireCockpit spitfireCockpit)
+        {
+            spitfireCockpit.SetPanelOffset(offset);
+        }
+    }
+
     public void SetExternalTransform(FlightModel.Math.Vec3 position, FlightModel.Math.Quat orientation) =>
         GlobalTransform = SimBridge.ToGodot(orientation, position);
 
@@ -1562,7 +1584,12 @@ public sealed partial class AircraftVisual : Node3D
         }
         if (_heroCockpit is not null)
         {
-            _heroCockpit.Root.Visible = active && useHeroCockpit;
+            bool heroVisible = active && useHeroCockpit;
+            _heroCockpit.Root.Visible = heroVisible;
+            if (_heroCockpit is SpitfireCockpit spitfireCockpit)
+            {
+                spitfireCockpit.SetActive(heroVisible);
+            }
         }
         if (_fighterCockpit is not null)
         {

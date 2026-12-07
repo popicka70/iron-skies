@@ -1,0 +1,329 @@
+using IronSkies.Game;
+
+namespace IronSkies.FlightModel.Tests;
+
+public class SpitfireCockpitMotionTests
+{
+    [Fact]
+    public void StickAngles_NeutralIsZero()
+    {
+        var angles = SpitfireCockpitMotionModel.ComputeStickAnglesDeg(0.0, 0.0);
+        Assert.Equal(0.0f, angles.ColumnPitchDeg);
+        Assert.Equal(0.0f, angles.SpadeRollDeg);
+    }
+
+    [Fact]
+    public void StickAngles_PitchAndRollRespectSignAndTravelLimits()
+    {
+        // Pull back (+1 elevator) -> column tilts aft (+X rotation in Godot)
+        var pullBack = SpitfireCockpitMotionModel.ComputeStickAnglesDeg(1.0, 0.0);
+        Assert.Equal(SpitfireCockpitMotionModel.StickPitchMaxDeg, pullBack.ColumnPitchDeg, precision: 4);
+        Assert.Equal(0.0f, pullBack.SpadeRollDeg, precision: 4);
+
+        // Push forward (-1 elevator) -> column tilts forward (-X rotation in Godot)
+        var pushFwd = SpitfireCockpitMotionModel.ComputeStickAnglesDeg(-1.0, 0.0);
+        Assert.Equal(-SpitfireCockpitMotionModel.StickPitchMaxDeg, pushFwd.ColumnPitchDeg, precision: 4);
+
+        // Roll right (+1 aileron) -> spade grip pivots right (-Z rotation in Godot)
+        var rollRight = SpitfireCockpitMotionModel.ComputeStickAnglesDeg(0.0, 1.0);
+        Assert.Equal(0.0f, rollRight.ColumnPitchDeg, precision: 4);
+        Assert.Equal(-SpitfireCockpitMotionModel.SpadeGripRollMaxDeg, rollRight.SpadeRollDeg, precision: 4);
+
+        // Roll left (-1 aileron) -> spade grip pivots left (+Z rotation in Godot)
+        var rollLeft = SpitfireCockpitMotionModel.ComputeStickAnglesDeg(0.0, -1.0);
+        Assert.Equal(SpitfireCockpitMotionModel.SpadeGripRollMaxDeg, rollLeft.SpadeRollDeg, precision: 4);
+    }
+
+    [Fact]
+    public void StickAngles_ClampsOutOfRangeAndNonFiniteInputs()
+    {
+        var clamped = SpitfireCockpitMotionModel.ComputeStickAnglesDeg(2.5, -3.0);
+        Assert.Equal(SpitfireCockpitMotionModel.StickPitchMaxDeg, clamped.ColumnPitchDeg, precision: 4);
+        Assert.Equal(SpitfireCockpitMotionModel.SpadeGripRollMaxDeg, clamped.SpadeRollDeg, precision: 4);
+
+        var nan = SpitfireCockpitMotionModel.ComputeStickAnglesDeg(double.NaN, double.PositiveInfinity);
+        Assert.Equal(0.0f, nan.ColumnPitchDeg);
+        Assert.Equal(0.0f, nan.SpadeRollDeg);
+    }
+
+    [Fact]
+    public void StickAngles_DoesNotAllocate()
+    {
+        for (int i = 0; i < 1_000; i++)
+        {
+            _ = SpitfireCockpitMotionModel.ComputeStickAnglesDeg(0.4, -0.6);
+        }
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        float sink = 0.0f;
+        for (int i = 0; i < 10_000; i++)
+        {
+            var a = SpitfireCockpitMotionModel.ComputeStickAnglesDeg((i % 21 - 10) * 0.1, (i % 19 - 9) * 0.1);
+            sink += a.ColumnPitchDeg + a.SpadeRollDeg;
+        }
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.True(float.IsFinite(sink));
+        Assert.Equal(0, allocated);
+    }
+
+    [Fact]
+    public void RudderPedals_ParallelLinkOpposingTravel()
+    {
+        var neutral = SpitfireCockpitMotionModel.ComputeRudderPedalOffsetsM(0.0);
+        Assert.Equal(0.0f, neutral.LeftDeltaZ);
+        Assert.Equal(0.0f, neutral.RightDeltaZ);
+
+        // Right rudder (+1): right pedal moves forward (-Z), left pedal moves aft (+Z)
+        var right = SpitfireCockpitMotionModel.ComputeRudderPedalOffsetsM(1.0);
+        Assert.Equal(SpitfireCockpitMotionModel.RudderPedalTravelM, right.LeftDeltaZ, precision: 5);
+        Assert.Equal(-SpitfireCockpitMotionModel.RudderPedalTravelM, right.RightDeltaZ, precision: 5);
+
+        // Left rudder (-1): left pedal moves forward (-Z), right pedal moves aft (+Z)
+        var left = SpitfireCockpitMotionModel.ComputeRudderPedalOffsetsM(-1.0);
+        Assert.Equal(-SpitfireCockpitMotionModel.RudderPedalTravelM, left.LeftDeltaZ, precision: 5);
+        Assert.Equal(SpitfireCockpitMotionModel.RudderPedalTravelM, left.RightDeltaZ, precision: 5);
+    }
+
+    [Fact]
+    public void EngineLevers_SweepForwardForOpenAndAftForShut()
+    {
+        var shut = SpitfireCockpitMotionModel.ComputeEngineLeversDeg(0.0, 700.0, 700.0, 3000.0, 0.0);
+        Assert.Equal(SpitfireCockpitMotionModel.ThrottleHalfArcDeg, shut.ThrottlePitchDeg, precision: 4);
+        Assert.Equal(SpitfireCockpitMotionModel.PropHalfArcDeg, shut.PropPitchDeg, precision: 4);
+        Assert.Equal(SpitfireCockpitMotionModel.MixtureHalfArcDeg, shut.MixturePitchDeg, precision: 4);
+
+        var open = SpitfireCockpitMotionModel.ComputeEngineLeversDeg(1.0, 3000.0, 700.0, 3000.0, 1.0);
+        Assert.Equal(-SpitfireCockpitMotionModel.ThrottleHalfArcDeg, open.ThrottlePitchDeg, precision: 4);
+        Assert.Equal(-SpitfireCockpitMotionModel.PropHalfArcDeg, open.PropPitchDeg, precision: 4);
+        Assert.Equal(-SpitfireCockpitMotionModel.MixtureHalfArcDeg, open.MixturePitchDeg, precision: 4);
+
+        var mid = SpitfireCockpitMotionModel.ComputeEngineLeversDeg(0.5, 1850.0, 700.0, 3000.0, 0.5);
+        Assert.Equal(0.0f, mid.ThrottlePitchDeg, precision: 4);
+        Assert.Equal(0.0f, mid.PropPitchDeg, precision: 4);
+        Assert.Equal(0.0f, mid.MixturePitchDeg, precision: 4);
+    }
+
+    [Fact]
+    public void TrimWheelsAndIndicator_FollowAp1565jDirectionsAndTurns()
+    {
+        var neutral = SpitfireCockpitMotionModel.ComputeTrimAnglesDeg(0.0, 0.0);
+        Assert.Equal(0.0f, neutral.ElevatorWheelDeg);
+        Assert.Equal(0.0f, neutral.RudderWheelDeg);
+        Assert.Equal(0.0f, neutral.ElevatorIndicatorDeg);
+
+        // Nose up (+1): wheel rolls aft (+720 deg = 2 turns), panel pointer swings up (+50 deg)
+        // Starboard rudder trim (+1): wheel rotates clockwise looking at port wall (-180 deg = 0.5 turn)
+        var max = SpitfireCockpitMotionModel.ComputeTrimAnglesDeg(1.0, 1.0);
+        Assert.Equal(720.0f, max.ElevatorWheelDeg, precision: 3);
+        Assert.Equal(-180.0f, max.RudderWheelDeg, precision: 3);
+        Assert.Equal(50.0f, max.ElevatorIndicatorDeg, precision: 3);
+    }
+
+    [Fact]
+    public void PedalsLeversTrim_DoNotAllocate()
+    {
+        for (int i = 0; i < 1_000; i++)
+        {
+            _ = SpitfireCockpitMotionModel.ComputeRudderPedalOffsetsM(0.3);
+            _ = SpitfireCockpitMotionModel.ComputeEngineLeversDeg(0.7, 2400, 700, 3000, 0.85);
+            _ = SpitfireCockpitMotionModel.ComputeTrimAnglesDeg(-0.2, 0.4);
+        }
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        float sink = 0.0f;
+        for (int i = 0; i < 10_000; i++)
+        {
+            var p = SpitfireCockpitMotionModel.ComputeRudderPedalOffsetsM((i % 11 - 5) * 0.2);
+            var l = SpitfireCockpitMotionModel.ComputeEngineLeversDeg(0.6, 1800 + (i % 1000), 700, 3000, 0.85);
+            var t = SpitfireCockpitMotionModel.ComputeTrimAnglesDeg((i % 7 - 3) * 0.3, (i % 5 - 2) * 0.4);
+            sink += p.LeftDeltaZ + p.RightDeltaZ + l.ThrottlePitchDeg + l.PropPitchDeg + l.MixturePitchDeg
+                + t.ElevatorWheelDeg + t.RudderWheelDeg + t.ElevatorIndicatorDeg;
+        }
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.True(float.IsFinite(sink));
+        Assert.Equal(0, allocated);
+    }
+
+    [Fact]
+    public void UndercarriageState_ReflectsUpTransitDownAndSelectorTravel()
+    {
+        var up = SpitfireCockpitMotionModel.ComputeUndercarriageState(0.0);
+        Assert.Equal(SpitfireCockpitMotionModel.GearLampState.Up, up.LampState);
+        Assert.True(up.UpLit);
+        Assert.False(up.DownLit);
+        Assert.Equal(SpitfireCockpitMotionModel.ChassisSelectorUpDeg, up.SelectorPitchDeg, precision: 4);
+
+        var transit = SpitfireCockpitMotionModel.ComputeUndercarriageState(0.5);
+        Assert.Equal(SpitfireCockpitMotionModel.GearLampState.Transit, transit.LampState);
+        Assert.False(transit.UpLit);
+        Assert.False(transit.DownLit);
+        Assert.Equal(
+            0.5f * (SpitfireCockpitMotionModel.ChassisSelectorUpDeg + SpitfireCockpitMotionModel.ChassisSelectorDownDeg),
+            transit.SelectorPitchDeg,
+            precision: 4);
+
+        var down = SpitfireCockpitMotionModel.ComputeUndercarriageState(1.0);
+        Assert.Equal(SpitfireCockpitMotionModel.GearLampState.Down, down.LampState);
+        Assert.False(down.UpLit);
+        Assert.True(down.DownLit);
+        Assert.Equal(SpitfireCockpitMotionModel.ChassisSelectorDownDeg, down.SelectorPitchDeg, precision: 4);
+    }
+
+    [Fact]
+    public void FlapLever_MapsUpAndDownPositions()
+    {
+        Assert.Equal(SpitfireCockpitMotionModel.FlapLeverUpDeg, SpitfireCockpitMotionModel.ComputeFlapLeverDeg(0.0), precision: 4);
+        Assert.Equal(SpitfireCockpitMotionModel.FlapLeverDownDeg, SpitfireCockpitMotionModel.ComputeFlapLeverDeg(1.0), precision: 4);
+        Assert.Equal(
+            0.5f * (SpitfireCockpitMotionModel.FlapLeverUpDeg + SpitfireCockpitMotionModel.FlapLeverDownDeg),
+            SpitfireCockpitMotionModel.ComputeFlapLeverDeg(0.5),
+            precision: 4);
+    }
+
+    [Fact]
+    public void GearAndFlaps_DoNotAllocate()
+    {
+        for (int i = 0; i < 1_000; i++)
+        {
+            _ = SpitfireCockpitMotionModel.ComputeUndercarriageState(0.5);
+            _ = SpitfireCockpitMotionModel.ComputeFlapLeverDeg(0.5);
+        }
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        float sink = 0.0f;
+        for (int i = 0; i < 10_000; i++)
+        {
+            double frac = (i % 101) * 0.01;
+            var g = SpitfireCockpitMotionModel.ComputeUndercarriageState(frac);
+            sink += g.SelectorPitchDeg + (g.UpLit ? 1f : 0f) + (g.DownLit ? 2f : 0f);
+            sink += SpitfireCockpitMotionModel.ComputeFlapLeverDeg(frac);
+        }
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.True(float.IsFinite(sink));
+        Assert.Equal(0, allocated);
+    }
+
+    [Fact]
+    public void MirrorScheduler_UpdatesImmediatelyThenThrottlesAndDisablesOutsideCockpit()
+    {
+        double acc = 0.0;
+        bool force = true;
+        double interval = SpitfireCockpitMotionModel.MirrorUpdateIntervalSec;
+
+        // First active frame fires immediately (so screenshots never see a blank mirror)
+        Assert.True(SpitfireCockpitMotionModel.ShouldUpdateMirror(ref acc, 1.0 / 600.0, interval, true, ref force));
+        Assert.False(force);
+
+        // Next 30 frames at 600 Hz (~0.05 s < 0.0667 s) do not trigger
+        int updates = 0;
+        for (int i = 0; i < 30; i++)
+        {
+            if (SpitfireCockpitMotionModel.ShouldUpdateMirror(ref acc, 1.0 / 600.0, interval, true, ref force))
+            {
+                updates++;
+            }
+        }
+        Assert.Equal(0, updates);
+
+        // Over 1 full second at 600 Hz, roughly 15 updates fire
+        acc = 0.0;
+        for (int i = 0; i < 600; i++)
+        {
+            if (SpitfireCockpitMotionModel.ShouldUpdateMirror(ref acc, 1.0 / 600.0, interval, true, ref force))
+            {
+                updates++;
+            }
+        }
+        Assert.InRange(updates, 14, 15);
+
+        // Outside cockpit view: never fires and resets accumulator
+        force = true;
+        Assert.False(SpitfireCockpitMotionModel.ShouldUpdateMirror(ref acc, 0.5, interval, false, ref force));
+        Assert.Equal(0.0, acc);
+    }
+
+    [Fact]
+    public void PilotLife_ZeroWhenDisabledOrEngineOffAt1G()
+    {
+        var state = default(SpitfireCockpitMotionModel.PilotLifeState);
+
+        // Disabled -> strictly zero even at high RPM and high G
+        var off = SpitfireCockpitMotionModel.StepPilotLife(ref state, 1.0 / 60.0, 2800.0, 4.5, 0.1, enabled: false);
+        Assert.Equal(SpitfireCockpitMotionModel.PilotLifeOffsets.Zero, off);
+
+        // Engine off (0 RPM) at 1.0 G level -> strictly zero vibration and zero G-offset
+        for (int i = 0; i < 60; i++)
+        {
+            var idle = SpitfireCockpitMotionModel.StepPilotLife(ref state, 1.0 / 60.0, 0.0, 1.0, 0.0, enabled: true);
+            Assert.Equal(0.0f, idle.EyeOffsetX);
+            Assert.Equal(0.0f, idle.EyeOffsetY);
+            Assert.Equal(0.0f, idle.EyeOffsetZ);
+            Assert.Equal(0.0f, idle.PanelOffsetX);
+            Assert.Equal(0.0f, idle.PanelOffsetY);
+            Assert.Equal(0.0f, idle.PanelOffsetZ);
+        }
+    }
+
+    [Fact]
+    public void PilotLife_EngineRpmVibratesEyeAndPanelAndHighGSinksHead()
+    {
+        var state = default(SpitfireCockpitMotionModel.PilotLifeState);
+        float maxPanelY = 0.0f;
+        float maxEyeVibY = 0.0f;
+        for (int i = 0; i < 120; i++)
+        {
+            var o = SpitfireCockpitMotionModel.StepPilotLife(ref state, 1.0 / 120.0, 2600.0, 1.0, 0.0, enabled: true);
+            maxPanelY = System.Math.Max(maxPanelY, System.Math.Abs(o.PanelOffsetY));
+            maxEyeVibY = System.Math.Max(maxEyeVibY, System.Math.Abs(o.EyeOffsetY));
+        }
+
+        // Subtle, realistic sub-2mm vibration at 2600 RPM
+        Assert.InRange(maxPanelY, 0.0002f, 0.0020f);
+        Assert.InRange(maxEyeVibY, 0.0001f, 0.0015f);
+
+        // Pull 4.5 G manoeuvre with engine off to isolate G-induced head sink cleanly
+        state.Reset();
+        SpitfireCockpitMotionModel.PilotLifeOffsets last = default;
+        for (int i = 0; i < 120; i++)
+        {
+            last = SpitfireCockpitMotionModel.StepPilotLife(ref state, 1.0 / 60.0, 0.0, 4.5, 0.0, enabled: true);
+        }
+        Assert.InRange(last.EyeOffsetY, -SpitfireCockpitMotionModel.MaxPositiveGSinkM, -0.020f);
+        Assert.True(last.EyeOffsetZ > 0.004f);
+
+        // Negative -1.5 G pushover lifts head within canopy crown clearance
+        state.Reset();
+        for (int i = 0; i < 120; i++)
+        {
+            last = SpitfireCockpitMotionModel.StepPilotLife(ref state, 1.0 / 60.0, 0.0, -1.5, 0.0, enabled: true);
+        }
+        Assert.InRange(last.EyeOffsetY, 0.012f, SpitfireCockpitMotionModel.MaxNegativeGLiftM);
+    }
+
+    [Fact]
+    public void PilotLife_DoesNotAllocate()
+    {
+        var state = default(SpitfireCockpitMotionModel.PilotLifeState);
+        for (int i = 0; i < 1_000; i++)
+        {
+            _ = SpitfireCockpitMotionModel.StepPilotLife(ref state, 1.0 / 120.0, 2400.0, 2.2, 0.03, enabled: true);
+        }
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        float sink = 0.0f;
+        for (int i = 0; i < 10_000; i++)
+        {
+            var o = SpitfireCockpitMotionModel.StepPilotLife(
+                ref state, 1.0 / 120.0, 1800.0 + (i % 1200), 1.0 + (i % 5) * 0.5, 0.02, enabled: true);
+            sink += o.EyeOffsetX + o.EyeOffsetY + o.EyeOffsetZ + o.EyePitchRad + o.EyeRollRad
+                + o.PanelOffsetX + o.PanelOffsetY + o.PanelOffsetZ;
+        }
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.True(float.IsFinite(sink));
+        Assert.Equal(0, allocated);
+    }
+}

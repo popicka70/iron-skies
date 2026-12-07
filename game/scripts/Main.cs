@@ -551,6 +551,15 @@ public partial class Main : Node3D
     private bool _hudVisible = true;
     private bool _forceCockpitOverlay;
     private bool _useHeroCockpit = true;
+    // Spitfire pilot-eye life (engine-RPM vibration + G-induced head offset):
+    // opt-out via --no-cockpit-life, and automatically off in fixed-camera capture/gate runs.
+    private bool _cockpitLifeOptOut;
+    private SpitfireCockpitMotionModel.PilotLifeState _cockpitLifeState;
+    // Optional opt-in demo/capture flags (defaults-off; never affect normal flight or gates).
+    private Controls? _demoControls;
+    private bool _seedGearFlaps;
+    private bool _wingmenTrail;
+    private readonly AircraftState _wingmanTrailTarget = new();
     private double _hudTimer;
     private int _tick;
 
@@ -1112,6 +1121,31 @@ public partial class Main : Node3D
         _forceCockpitOverlay = HasUserFlag("--cockpit-overlay");
         _useHeroCockpit = !HasUserFlag("--legacy-cockpit");
         _lockCockpitLook = HasUserFlag("--lock-cockpit-look");
+        _cockpitLifeOptOut = HasUserFlag("--no-cockpit-life");
+        _wingmenTrail = HasUserFlag("--wingmen-trail");
+        _seedGearFlaps = HasUserFlag("--seed-gear-flaps");
+        if (ReadUserOption("--demo-controls") is { } demoSpec)
+        {
+            string[] parts = demoSpec.Split(',');
+            double ParsePart(int index, double fallback) =>
+                index < parts.Length && double.TryParse(
+                    parts[index], System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out double v) && double.IsFinite(v)
+                    ? v : fallback;
+            _demoControls = new Controls(
+                Elevator: ParsePart(0, 0.0),
+                Aileron: ParsePart(1, 0.0),
+                Rudder: ParsePart(2, 0.0),
+                Throttle: ParsePart(3, 0.85),
+                Flaps: ParsePart(4, 0.0),
+                GearDown: ParsePart(5, 0.0),
+                Radiator: 0.5,
+                Brake: 0.0,
+                TrimElevator: ParsePart(6, 0.0),
+                TrimAileron: 0.0,
+                TrimRudder: ParsePart(7, 0.0),
+                Mixture: 0.85).Clamped();
+        }
 
         if (float.TryParse(ReadUserOption("--look-yaw"), out float lookYaw))
         {
@@ -1521,7 +1555,11 @@ public partial class Main : Node3D
                 Mixture: 0.9);
         }
 
-        if (_autopilot && !_structuresTest)
+        if (_demoControls is { } demoControls && !_structuresTest)
+        {
+            playerControls = demoControls;
+        }
+        else if (_autopilot && !_structuresTest)
         {
             // Hold the spawn heading and the altitude at the first autopilot tick with
             // the gentle bomber autopilot, so screenshots see a level aircraft.
@@ -1780,11 +1818,30 @@ public partial class Main : Node3D
 
             foreach (Wingman wingman in _wingmen)
             {
-                var (target, targetEcef) = NearestEnemyState(wingman);
-                Controls wingControls = wingman.Sim.Destroyed
-                    ? new Controls(GearDown: 0.0, Mixture: 0.9)
-                    : wingman.Pilot.Compute(wingman.Sim.State, target, PhysicsDt,
+                Controls wingControls;
+                if (wingman.Sim.Destroyed)
+                {
+                    wingControls = new Controls(GearDown: 0.0, Mixture: 0.9);
+                }
+                else if (_wingmenTrail && _enemies.Count == 0 && _bombers.Count == 0)
+                {
+                    Vec3 playerFwd = _sim.State.Orientation.Rotate(Vec3.UnitX);
+                    Vec3 playerRight = _sim.State.Orientation.Rotate(Vec3.UnitY);
+                    _wingmanTrailTarget.Position = _sim.State.Position
+                        - playerFwd * 24.0
+                        + playerRight * (wingman.Side * 6.5)
+                        + new Vec3(0.0, 0.0, 2.2);
+                    _wingmanTrailTarget.VelocityEnu = _sim.State.VelocityEnu;
+                    _wingmanTrailTarget.Orientation = _sim.State.Orientation;
+                    wingControls = wingman.Pilot.Compute(wingman.Sim.State, _wingmanTrailTarget, PhysicsDt);
+                    wingControls = wingControls with { Fire = false, GearDown = 0.0, Flaps = 0.0 };
+                }
+                else
+                {
+                    var (target, targetEcef) = NearestEnemyState(wingman);
+                    wingControls = wingman.Pilot.Compute(wingman.Sim.State, target, PhysicsDt,
                         wingman.Globe?.GridDirectionTo(targetEcef));
+                }
                 if (wingman.Globe is { } wingmanFlight)
                     wingmanFlight.Step(wingman.Sim, wingControls, PhysicsDt);
                 else
@@ -1989,7 +2046,7 @@ public partial class Main : Node3D
         }
 
         poseStart = PerfTrace.GlobeStages ? Stopwatch.GetTimestamp() : 0;
-        UpdateCamera();
+        UpdateCamera(delta);
         if (PerfTrace.GlobeStages)
             PerfTrace.AddPose(Stopwatch.GetElapsedTime(poseStart).TotalMilliseconds);
 
@@ -4593,7 +4650,14 @@ public partial class Main : Node3D
         _takeoffPilot = _takeoffTest ? new TakeoffPilot(_definition) : null;
         if (airborne)
         {
-            _sim.SetGearAndFlaps(0.0, 0.0);
+            if (_seedGearFlaps && _demoControls is { } seeded)
+            {
+                _sim.SetGearAndFlaps(seeded.GearDown, seeded.Flaps);
+            }
+            else
+            {
+                _sim.SetGearAndFlaps(0.0, 0.0);
+            }
         }
 
         // The strike test holds the release altitude for the whole level pass.
@@ -5450,7 +5514,7 @@ public partial class Main : Node3D
         }
 
         _wingmen.Clear();
-        if (_wingmanCount <= 0 || (_enemies.Count == 0 && _bombers.Count == 0))
+        if (_wingmanCount <= 0 || (!_wingmenTrail && _enemies.Count == 0 && _bombers.Count == 0))
         {
             return;
         }
@@ -5463,12 +5527,13 @@ public partial class Main : Node3D
         for (int i = 0; i < _wingmanCount; i++)
         {
             int side = i % 2 == 0 ? -1 : 1;
-            double lateral = 120.0 + (i / 2) * 90.0;
-            double ahead = 80.0 + (i / 2) * 50.0;
+            double lateral = _wingmenTrail ? (5.8 + (i / 2) * 8.0) : (120.0 + (i / 2) * 90.0);
+            double ahead = _wingmenTrail ? (-26.0 - (i / 2) * 14.0) : (80.0 + (i / 2) * 50.0);
+            double altOffset = _wingmenTrail ? 2.4 : 40.0;
             Vec3 position = _sim.State.Position + forward * ahead + right * (side * lateral);
             AircraftState state = AircraftState.CreateAirborne(
                 _definition,
-                position.Z + 40.0,
+                position.Z + altOffset,
                 speed,
                 heading,
                 position.X, position.Y);
@@ -5477,6 +5542,10 @@ public partial class Main : Node3D
             var sim = new AircraftSimulator(
                 _definition, state, flight ?? _ground,
                 0x7E11C0DE12345678UL + (ulong)i * 0x9E3779B9UL, flight is null ? _obstacles : null);
+            if (_wingmenTrail)
+            {
+                sim.SetGearAndFlaps(0.0, 0.0);
+            }
             foreach (Enemy enemy in _enemies)
             {
                 sim.AddTarget(enemy.Target);
@@ -6924,7 +6993,7 @@ public partial class Main : Node3D
         _terrain?.SetRenderOrigin(_renderOrigin);
     }
 
-    private void UpdateCamera()
+    private void UpdateCamera(double delta = 0.0)
     {
         _camera.Near = _cameraMode == CameraMode.Cockpit ? 0.05f : 1.0f;
         bool cockpit = _cameraMode == CameraMode.Cockpit;
@@ -7036,11 +7105,43 @@ public partial class Main : Node3D
             {
                 eye += cockpitBasis.X * (heroCockpit ? FighterCockpit.MosquitoEye.X : -0.24f);
             }
+
+            bool cockpitLifeActive = heroCockpit
+                && AircraftVisual.UsesShowcaseCockpitLife(_definition.Id)
+                && !_cockpitLifeOptOut
+                && !_lockCockpitLook
+                && !_takeoffTest && !_missionTest && !_strikeTest && !_gunnerTest
+                && !_formationTest && !_structuresTest && !_perfBox;
+            SpitfireCockpitMotionModel.PilotLifeOffsets life = SpitfireCockpitMotionModel.StepPilotLife(
+                ref _cockpitLifeState,
+                delta,
+                _sim.EngineRpm,
+                _sim.Telemetry.LoadFactorG,
+                _sim.Telemetry.BetaRad,
+                cockpitLifeActive);
+            if (cockpitLifeActive)
+            {
+                eye += cockpitBasis.X * life.EyeOffsetX
+                    + cockpitBasis.Y * life.EyeOffsetY
+                    + cockpitBasis.Z * life.EyeOffsetZ;
+                _aircraft.SetCockpitPanelOffset(new Vector3(life.PanelOffsetX, life.PanelOffsetY, life.PanelOffsetZ));
+            }
+            else
+            {
+                _aircraft.SetCockpitPanelOffset(Vector3.Zero);
+            }
+
             Basis look = cockpitBasis.Rotated(Vector3.Up, _lookYaw);
-            look = look.Rotated(look.X, _lookPitch);
+            look = look.Rotated(look.X, _lookPitch + life.EyePitchRad);
+            if (cockpitLifeActive && life.EyeRollRad != 0.0f)
+            {
+                look = look.Rotated(look.Z, life.EyeRollRad);
+            }
             _camera.GlobalTransform = new Transform3D(look, eye);
             return;
         }
+
+        _aircraft.SetCockpitPanelOffset(Vector3.Zero);
 
         Vector3 position = SimBridge.ToGodot(_sim.State.Position, _renderOrigin);
         var basis = SimBridge.ToGodot(_sim.State.Orientation);
