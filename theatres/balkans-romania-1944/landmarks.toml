@@ -129,3 +129,35 @@ height_m = 27.0
 replace_generic = false
 model = "arcul-de-triumf"
 model_heading_deg = 48.481 # +X along the 25 m façade; the road passes along Y.
+
+[[landmark]]
+id = "royal-palace"
+name = "Royal Palace (Palatul Regal), Bucharest"
+kind = "chateau"
+source = "osm"
+# `way/232472401` (building=civic, historic=castle, castle_type=palace, height=
+# 12, Q3361220), the whole palace/museum complex: 11,566 m2, oriented envelope
+# 267.73 x 91.01 m at 131.406 deg, with 31 building:part outlines inside whose
+# roof heights are 15.7, 16, 17.5 and 18 m plus 4-5.7 m terraces. The 1936-37
+# palace by Nicolae Nenciulescu fronts Calea Victoriei with a main façade about
+# 150 m long and several wings around an interior courtyard (en.wikipedia "Royal
+# Palace of Bucharest"; MNAR history). The MNAR timeline is explicit for the
+# period: "1944 - During massive air raids in April and August, about 80 heavy
+# bombs hit the palace; the Știrbei wing is partly destroyed." June 1944: the
+# April raid had already hit the complex, so the north (Știrbei) wing is modelled
+# partly ruined - standing walls, jagged broken top, no roof - while the Calea
+# Victoriei front and the west/east ranges stand roofed and intact. The 24
+# August German retaliation bombing is later and is not modelled. Plain
+# exterior, no crown or regime insignia.
+# Model: a 14 m deep perimeter range follows a 3 m-simplified copy of the ring;
+# the front range is 18 m with a rusticated base, giant pilasters, window bays,
+# cornice and parapet; the intact ranges are 16 m with low dark roofs; the north
+# range is the 11-12 m ruin; the courtyard stays open. A terrain-coloured slab
+# buried 5 m below grade covers the mapped ring so the plan comparison is honest
+# (it never renders). GLO-90 samples 81.2-84.3 m over the footprint (82.9 m at
+# the centre).
+osm = "way/232472401"
+height_m = 18.0
+replace_generic = false
+model = "royal-palace"
+model_heading_deg = 131.406 # +X along the long complex axis; OSM envelope heading.
