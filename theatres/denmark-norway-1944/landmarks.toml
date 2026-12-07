@@ -59,3 +59,15 @@ keep_m = 62.0 # Trumpeter's Tower (Trompetertaarnet, 62 m green-copper spire on 
 model = "kronborg-castle"
 model_heading_deg = 352 # +X NNW North wing, -Y ENE East wing facing the Oeresund (long edge bears 352.00 deg).
 ground_fit = "max_skirt" # 16.92 m GLO-30 castle peak over 3..7 m headland; -18 m battered brick bastions descend cleanly into headland.
+
+[[landmark]]
+id = "akershus-fortress"
+name = "Akershus Fortress"
+kind = "castle"
+source = "osm"
+osm = "relation/13931023"
+height_m = 24.5 # Medieval/Renaissance Akershus Castle (c.1299, Christian IV 1600s) atop Akersneset headland overlooking Oslofjord; intact mid-1944 (plain exterior, no flags).
+keep_m = 41.5 # Blaataarn (Blue Tower, 41.5 m lead-copper lantern spire) and Romerike green-copper spire (37.5 m).
+model = "akershus-fortress"
+model_heading_deg = 331 # +X NNW toward Pipervika, +Y WSW overlooking Oslofjord (long edge bears 330.73 deg).
+ground_fit = "max_skirt" # scandes-south-1944 spans 8.99..17.34 m MSL across castle ring; -20 m battered granite cliff footings hide skirt cleanly.
