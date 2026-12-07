@@ -1,0 +1,18 @@
+# R30c moldova-1944 (spec 0010, globe only). Landmark geometry anchors are
+# from the pinned Moldova extract (moldova-261205.osm.pbf); period state,
+# dimensions and licences are recorded in docs/art/landmark-references.md and
+# the measured-asset table there lists tris/bytes/fit for every model.
+#
+# OSM objects: © OpenStreetMap contributors (ODbL 1.0). Ids were found by name
+# and tag with pyosmium over the pinned extract, not on the website. Heights
+# are metres above the landmark's ground. Moldova was Romanian from 1941 to
+# 1944; Chișinău and Bender were retaken in the Jassy-Kishinev operation in
+# late August 1944. Plain exteriors, no regime insignia.
+#
+# Soroca Fortress (48.1617, 28.3056) was skipped: the point lies inside
+# ukraine-west-1944's extract-outline ownership area (the Geofabrik Ukraine
+# border buffer crosses the Dniester there) and that region precedes this one
+# in theatres/structures-regions.toml, so the build would drop it. Report to
+# the orchestrator; it belongs to the ukraine-west lane or needs an ownership
+# rule change.
+

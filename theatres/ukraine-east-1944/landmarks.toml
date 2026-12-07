@@ -1,0 +1,39 @@
+# R30b ukraine-east-1944 (spec 0010, globe only). Landmark geometry anchors are
+# from the pinned Ukraine extract (ukraine-261204.osm.pbf); period state,
+# dimensions and licences are recorded in docs/art/landmark-references.md and
+# the measured-asset table there lists tris/bytes/fit for every model.
+#
+# OSM objects: © OpenStreetMap contributors (ODbL 1.0). Ids were found by name
+# and tag with pyosmium over the pinned extract, not on the website. Heights
+# are metres above the landmark's ground. Kharkiv was recaptured on 23 August
+# 1943 after four battles; the city centre was largely wrecked and the
+# monuments stood damaged through 1944. Plain exteriors, no regime insignia.
+#
+# Sites owned by another structure region were skipped: the Poltava Round
+# Square and Holy Cross Monastery both lie at 34.55-34.58 E, inside
+# ukraine-west-1944's clip [23.2, 47.5, 35.0, 56.2], so they are not ours.
+
+[[landmark]]
+id = "derzhprom"
+name = "Derzhprom (State Industry Building), Kharkiv"
+kind = "works"
+source = "osm"
+# `relation/1558382` (building=public, wikidata Q1975624), the first large
+# monolithic reinforced-concrete complex in the USSR, by Serafimov, Kravets
+# and Felger, 1925-1928. 63 m to the central roof, 6-11 storeys, three groups
+# of H-shaped blocks linked by skybridges at the 3rd, 5th and 6th floors
+# (UNESCO Tentative List; Copernico; Kyiv Independent). The OSM outer
+# multipolygon is 322.002 x 127.117 m at 17,555 m2 with four internal
+# courtyards (holes); long edge bearing 359.8855 deg. The building was mined,
+# burned and partly wrecked on the German retreat in August 1943: glazing
+# gone, the sixth section's facade bomb-damaged, floors and doors burnt; the
+# concrete frame stood and was restored by 1947 (Living the War; Copernico;
+# moniacs.kh.ua). No 1955 television mast.
+osm = "relation/1558382"
+height_m = 63.0 # Central block roof, excluding the 1955 antenna (UNESCO).
+# The generic OSM record is removed at runtime by the precinct rectangle in
+# game/assets/landmarks/precincts.tres, so the cells stay untouched.
+replace_generic = false
+model = "derzhprom"
+model_heading_deg = 90.0 # +X east toward Freedom Square; OSM envelope long edge.
+
