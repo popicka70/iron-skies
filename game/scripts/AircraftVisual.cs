@@ -41,6 +41,16 @@ public sealed partial class AircraftVisual : Node3D
     public static bool UsesShowcasePropBlur(string aircraftId) =>
         ShowcasePropBlurAircraft.Contains(aircraftId);
 
+    // Per-aircraft opt-in for the exterior seated pilot mesh (LOD0 + LOD1, dropped at LOD2,
+    // hidden in cockpit view). Leaves all other aircraft unchanged.
+    private static readonly HashSet<string> ShowcasePilotAircraft = new(StringComparer.Ordinal)
+    {
+        "spitfire-mk9",
+    };
+
+    public static bool UsesShowcasePilot(string aircraftId) =>
+        ShowcasePilotAircraft.Contains(aircraftId);
+
     private readonly List<Node3D> _propellers = new();
     private readonly List<MeshInstance3D> _propDiscs = new();
     private static readonly StringName PropBlurRpmNorm = "rpm_norm";
@@ -66,6 +76,8 @@ public sealed partial class AircraftVisual : Node3D
     private bool _heroCockpitTried;
     private readonly Dictionary<string, Node3D> _needles = new();
     private DamageDecals? _damageDecals;
+    private Node3D? _pilotLod0;
+    private Node3D? _pilotLod1;
     private readonly List<Node3D> _lods = new();
     private readonly List<LiberatorMechanisms> _liberatorMechanisms = new();
     private readonly List<AftFoldingGear> _aftFoldingGear = new();
@@ -118,6 +130,7 @@ public sealed partial class AircraftVisual : Node3D
                 AddChild(_damageDecals);
                 CacheLodMaterials();
                 LoadLods();
+                LoadPilot();
                 BuildImposter();
                 ApplyLodRangeToModel();
                 // Merge same-material sibling meshes (static parts) into one surface per
@@ -667,6 +680,43 @@ public sealed partial class AircraftVisual : Node3D
         instance.VisibilityRangeEndMargin = 30.0f;
         instance.VisibilityRangeFadeMode =
             GeometryInstance3D.VisibilityRangeFadeModeEnum.Self;
+    }
+
+    private void LoadPilot()
+    {
+        if (!UsesShowcasePilot(_aircraftId))
+        {
+            return;
+        }
+
+        _pilotLod0 = LoadPilotLod(
+            $"res://assets/aircraft/{_aircraftId}/model/{_aircraftId}_pilot.glb",
+            "PilotLod0", 0.0f, 160.0f);
+        _pilotLod1 = LoadPilotLod(
+            $"res://assets/aircraft/{_aircraftId}/model/{_aircraftId}_pilot_lod1.glb",
+            "PilotLod1", 140.0f, 520.0f);
+    }
+
+    private Node3D? LoadPilotLod(string path, string nodeName, float begin, float end)
+    {
+        if (!ResourceLoader.Exists(path)
+            || ResourceLoader.Load<PackedScene>(path) is not PackedScene scene)
+        {
+            return null;
+        }
+
+        Node3D pilot = scene.Instantiate<Node3D>();
+        pilot.Name = nodeName;
+        pilot.Visible = !_cockpitView;
+        AddChild(pilot);
+        foreach (Node node in pilot.FindChildren("*", "MeshInstance3D", true, false))
+        {
+            if (node is GeometryInstance3D instance)
+            {
+                ApplyLodRange(instance, begin, end);
+            }
+        }
+        return pilot;
     }
 
     private void ApplyLodRangeToModel()
@@ -1228,6 +1278,14 @@ public sealed partial class AircraftVisual : Node3D
         if (_damageDecals is not null)
         {
             _damageDecals.Visible = !active;
+        }
+        if (_pilotLod0 is not null)
+        {
+            _pilotLod0.Visible = !active;
+        }
+        if (_pilotLod1 is not null)
+        {
+            _pilotLod1.Visible = !active;
         }
         foreach (Node3D lod in _lods)
         {
