@@ -60,3 +60,14 @@ height_m = 35.2 # Baltic Brick Gothic three-aisled basilica nave ridge (dark sla
 west_towers_m = 90.0 # Single red-brick west tower with 1776 Baroque dark-copper double cupola, open belfry lantern, clock dials and gilded weathercock (90 m).
 model = "riga-cathedral"
 model_heading_deg = 78 # +X ENE toward east semicircular apse (long edge bears 77.83 deg).
+
+[[landmark]]
+id = "riga-castle"
+name = "Riga Castle"
+kind = "castle"
+source = "osm"
+osm = "relation/1393926"
+height_m = 22.0 # Four-storey cream-ochre Classical/Livonian Order convent and fore-castle quadrangles under red clay-tile hipped roofs on the Daugava; intact in mid-1944.
+keep_m = 59.2 # Three Star Tower (1938-39, verdigris-copper spire, ~59 m), Holy Spirit Tower (yellow ochre, flat crenellated top), Lead Tower (32 m, low cone), Pipera & North square towers. Plain, no flags.
+model = "riga-castle"
+model_heading_deg = 39 # +X NE toward Pils laukums (-X SW Daugava embankment; bearing 39.19 deg).
