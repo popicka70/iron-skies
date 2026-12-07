@@ -155,6 +155,28 @@ coverage 77 % (was 9 % with overlapping islands).
 
 ## Changelog
 
+- 2026-12-07 — `c5173073`, `0a34e847`, `b6bdfb34`, `aa044963`, `c56875f2` — Spitfire LF Mk IXc
+  showcase round 2 (closing "still CG" items):
+  (1) Operational May 1944 weathering in `build_spitfire_skin.py` + cached Cycles AO:
+  markings painted under sun-chalking/sheet-toning/streaks/soot (upper-wing roughness 0.578 vs
+  underside 0.522), Merlin 66 6-stub exhaust plumes, clustered two-stage chipping (6,215 bare-metal
+  px), glossy belly/radiator/well oil/glycol streaks, flush 1.9–2.8 mm panel seams + paint-over-rivet
+  normal relief.
+  (2) Verified MK392 May 1944 rudder via RAF Form 78 Movement Card (delivered 8 MU 12 Feb 1944,
+  441 Sqn 13 Mar 1944, no MU return before 27 Jul 1944; IWM CL 604/TR 2145 forward-only): retained
+  standard rounded rudder and updated `docs/art/aircraft-references.md`.
+  (3) Undercarriage & wheel wells in `build_spitfire.py`: recessed circular bays + leg troughs,
+  bay liners, 3 chordwise ribs/bay, retract jacks & copper/brass hydraulic lines, chrome oleo
+  pistons, dust wipers, articulated torque scissors, brake hoses/unions, Dunlop 5-groove treaded
+  tyres, 5-spoke hubs (exact runway contact Z_min = −1.4802 m; LOD0 59,100 tris ≤ 60k, 13.86 MB
+  ≤ 16 MB; LOD1 1.05 MB; LOD2 434 KB).
+  (4) Dedicated `spitfire_canopy_glass.gdshader` with world-space Schlick Fresnel sky/horizon
+  reflection on exterior `Canopy` and interior glazing, and clear Mk II reflector-sight combiner
+  with zero milky alpha box against clouds.
+  (5) Opt-in 3-slice motion-blur propeller disc (`spitfire_prop_blur.gdshader`, gated strictly to
+  `AircraftVisual.UsesShowcasePropBlur("spitfire-mk9")`) with RPM-dependent 4-blade strobe/blur,
+  subtle RAF Trainer Yellow tip halo and anisotropic sun sheen; all other 26 aircraft unchanged.
+  Regenerated 9 gallery views (`docs/media/aircraft/snapshots/spitfire-mk9/`) and showcase shots.
 - 2026-12-06 — `3131f56b` — Spitfire LF Mk IXc showcase exterior rebuild from CC0 MH434
   (`build_spitfire.py`, `build_spitfire_skin.py`): 15 contract nodes, 56,683 tris LOD0
   (14 MB), LOD1 (941 KB), LOD2 (386 KB), 951 px impostor (20 KB), 4K world-space projected

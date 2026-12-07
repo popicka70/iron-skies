@@ -5,7 +5,7 @@
     "min": [
       -5.6148,
       -5.1856,
-      -1.48
+      -1.4802
     ],
     "max": [
       5.6148,
@@ -15,12 +15,12 @@
     "size": [
       11.2296,
       9.4656,
-      3.3495
+      3.3498
     ]
   },
   "expected_span_m": 11.23,
   "expected_length_m": 9.47,
-  "triangles": 56683,
+  "triangles": 59100,
   "objects": 32,
   "meshes": 26,
   "materials": [
@@ -34,6 +34,7 @@
     "glass",
     "gun_metal",
     "hot_steel",
+    "hydraulic_brass",
     "interior",
     "leather",
     "metal_hub",
@@ -45,7 +46,10 @@
     "starboard_lens",
     "tail_lens",
     "tip_yellow",
-    "tyre"
+    "tyre",
+    "tyre_tread",
+    "wheel_well",
+    "wheel_well_rib"
   ],
   "images": [
     "spitfire_camo_ao-spitfire_camo_orm",

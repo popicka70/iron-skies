@@ -136,18 +136,30 @@ and newly painted at 4K PBR via `tools/blender/build_spitfire_skin.py` (Protecte
 - **Variant & markings choice:** LF Mk IXc C-wing (inboard 20 mm Hispano Mk II + teardrop
   blister, outboard stub plug, 4×.303 ports), full-span elliptical tips (matching `aircraft.json`
   11.23 m), Merlin 66 with 6 tubular ejector stubs/side, long Aero-Vee chin intake, symmetric
-  twin underwing radiators, framed sliding hood. **Known historical delta:** MH434's mesh has
-  the earlier/mid-production **rounded rudder** whereas W/C J.E. Johnson's historical MK392
-  carried the later broad-chord pointed rudder; documented and retained cleanly from the CC0
-  mesh. Painted as **MK392 `JE-J`** (W/C J.E. Johnson, 144 RCAF Wing, 83 Group, 2nd TAF) in
-  **late May 1944 (pre-D-Day)** RAF Temperate Day Fighter Scheme (Ocean Grey / Dark Green over
-  Medium Sea Grey, Sky spinner and 18-in fuselage band, yellow outer leading edge, Type C1
-  fuselage / Type B upper-wing / Type C underwing roundels, Type C fin flash, solid squared
-  RAF `JE-J` / `MK392` codes). **No invasion stripes:** SHAEF/AEAF Operation Overlord
+  twin underwing radiators, framed sliding hood. **Rudder verification (2026-12-06 r2):**
+  Retained MH434's **standard rounded rudder** after verifying MK392's Form 78 Movement Card
+  (`http://www.airhistory.org.uk/spitfire/p070.html` / `https://www.allspitfirepilots.org/aircraft/MK392`):
+  MK392 (CBAF Contract B981687/39, LF Mk IX, Merlin 66) was completed in early February 1944,
+  delivered to 8 MU on **12 February 1944** and issued to 441 Sqn RCAF on **13 March 1944**,
+  with no MU return prior to 27 July 1944. Surviving wartime photographs of MK392 (IWM `CL 604`
+  and colour transparency `TR 2145`, Bazenville, 31 July 1944) show only the forward fuselage
+  and wing; no primary photograph establishes a pointed broad-chord rudder on MK392 in May 1944,
+  and its early-February 1944 CBAF production date precedes general factory rollout of the
+  pointed rudder on late-1944 Mk IXs (consistent with Spitfire historian consensus and standard
+  rounded-rudder fit). Painted as **MK392 `JE-J`** (W/C J.E. Johnson, 144 RCAF Wing, 83 Group,
+  2nd TAF) in **late May 1944 (pre-D-Day)** RAF Temperate Day Fighter Scheme (Ocean Grey / Dark
+  Green over Medium Sea Grey, Sky spinner and 18-in fuselage band, yellow outer leading edge,
+  Type C1 fuselage / Type B upper-wing / Type C underwing roundels, Type C fin flash, solid
+  squared RAF `JE-J` / `MK392` codes). **No invasion stripes:** SHAEF/AEAF Operation Overlord
   identification stripes took effect overnight 5/6 June 1944.
 - **Additional scratch-only visual cross-checks (never committed/shipped):**
-  - RAF official photograph `CL604` (Wikimedia Commons, Public Domain): W/C J.E. Johnson's
-    MK392 `JE-J` in 1944 — markings placement and RAF Day Fighter camouflage pattern cross-check.
+  - RAF official photograph `CL604` & colour transparency `TR2145` (Wikimedia Commons, Public
+    Domain): W/C J.E. Johnson's MK392 `JE-J` in July 1944 — leading-edge/fastener wear, wheel-well
+    plumbing/ribs, cowling satin sheen, and RAF Day Fighter colours cross-check.
+  - RAF official photographs `CL1451` (412 Sqn RCAF, Oct 1944), `CL723` (2nd TAF Normandy 1944),
+    `CL186` (403 Sqn RCAF, Normandy, 19 June 1944), and `CL88` (Wikimedia Commons, Public Domain)
+    — operational 1944 2nd TAF weathering, Merlin 66 exhaust plumes, weathered markings, spinning
+    propeller blur, and undercarriage leg/brake-line/tyre cross-checks.
   - Wikimedia Commons CC BY 4.0 walkaround photos of Spitfire LF Mk IXc MH434 (Duxford 2024)
     and Spitfire Mk IX MJ755 — surface gloss, panel seam subtlety, exhaust staining and cowling
     fastener cross-checks.

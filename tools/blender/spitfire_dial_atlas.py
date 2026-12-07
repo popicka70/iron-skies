@@ -66,8 +66,8 @@ AM_CODES = {
 }
 
 SIZE = 2048
-CELL = 400
-COLS = 5
+CELL = 340
+COLS = 6
 ART = 512
 SLOTS = {key: i for i, key in enumerate(DIALS)}
 PLACARDS = {
@@ -80,6 +80,15 @@ PLACARDS = {
     "Sight": ("REFLECTOR SIGHT", "MK. II"),
     "Trim": ("TAIL TRIM", "NOSE UP"),
     "Quadrant": ("THROTTLE", "CLOSED   /   OPEN"),
+    "ThrottleStencil": ("THROTTLE", "OPEN  <---  SHUT"),
+    "PropPitch": ("AIRSCREW CONT.", "INC. RPM  /  DEC."),
+    "ElevTrim": ("ELEVATOR TRIM", "NOSE DOWN  /  UP"),
+    "RudderTrim": ("RUDDER TRIM", "PORT   /   STBD"),
+    "GearGate": ("UNDERCARRIAGE", "UP    •    DOWN"),
+    "OxygenValve": ("OXYGEN SUPPLY", "MAIN VALVE   ON"),
+    "RadioTR": ("V.H.F.  TR.1143", "A    B    C    D"),
+    "Jettison": ("HOOD JETTISON", "PULL RED BALL"),
+    "FootRest": ("FOOT REST", "KEEP CLEAR"),
 }
 SLOTS.update({key: i for i, key in enumerate(PLACARDS, len(SLOTS))})
 
