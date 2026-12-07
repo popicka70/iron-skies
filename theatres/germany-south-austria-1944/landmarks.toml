@@ -1,0 +1,16 @@
+# R10 (spec 0010, germany-south-austria-1944). Geometry anchors are from the
+# pinned Southern Germany and Austria extracts (bayern-261201.osm.pbf and
+# austria-261201.osm.pbf). See docs/art/landmark-references.md for period
+# (mid-1944) and dimensional references. Plain architectural exteriors only;
+# no regime flags, banners or reliefs.
+
+[[landmark]]
+id = "nuremberg-st-lorenz"
+name = "St. Lorenz, Nuremberg"
+kind = "cathedral"
+source = "osm"
+osm = "way/144721691"
+height_m = 44.8 # Late-Gothic Hallenchor steep clay-tile ridge (44.8 m; basilican nave 38.6 m); mid-1944 state with 1943 roof patch prior to 2 Jan 1945 destruction.
+west_towers_m = 81.0 # Twin Gothic west spires (North 81.0 m, South 80.5 m) flanking the 9 m rose window and tracery gable.
+model = "nuremberg-st-lorenz"
+model_heading_deg = 73 # +X ENE toward the polygonal Hallenchor east apse (long edge bears 72.57 deg).
