@@ -24,3 +24,15 @@ height_m = 23.6 # Late-Gothic hall church ridge with Schmidt/Bollé's 1876-82 po
 west_towers_m = 44.5 # NE Baroque bell tower (1725) with 1841 dark patinated copper onion-and-lantern spire.
 model = "zagreb-st-marks"
 model_heading_deg = 82 # +X ENE toward the polygonal east choir apse (long edge bears 81.86 deg).
+
+[[landmark]]
+id = "ljubljana-castle"
+name = "Ljubljana Castle"
+kind = "castle"
+source = "osm"
+osm = "way/5821190"
+height_m = 20.4 # 15th-c. hilltop courtyard fortress ranges (Palatium, Estates Hall, St George's Chapel 21 m); 2006 funicular omitted for mid-1944 state.
+keep_m = 31.0 # 1848 Observation/Clock Tower (Razgledni stolp, ~31 m pre-1982 height; plain parapet, no flags).
+model = "ljubljana-castle"
+model_heading_deg = 16 # +X NNE along Castle Hill ridge (long edge bears 16.10 deg).
+ground_fit = "max_skirt" # Steep 376 m Castle Hill crest (6.3 m ring relief); flared battered stone retaining walls cover the earth skirt.
