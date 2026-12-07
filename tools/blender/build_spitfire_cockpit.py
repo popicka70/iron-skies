@@ -32,13 +32,21 @@ def load_exterior_canopy_bvh(exterior_path: Path) -> BVHTree:
     result = bpy.ops.import_scene.gltf(filepath=str(exterior_path.resolve()))
     if "FINISHED" not in result:
         raise RuntimeError(f"Could not import exterior {exterior_path}: {result}")
-    canopy = bpy.data.objects.get("Canopy")
-    if canopy is None or canopy.type != "MESH":
+    canopy_objs = [
+        obj for obj in (bpy.data.objects.get("Canopy"), bpy.data.objects.get("CanopyHoodGlass"))
+        if obj is not None and obj.type == "MESH"
+    ]
+    if not canopy_objs:
         raise RuntimeError(f"Exterior {exterior_path} missing Canopy mesh")
-    mesh = canopy.data
-    mesh.calc_loop_triangles()
-    verts = [canopy.matrix_world @ v.co for v in mesh.vertices]
-    tris = [tuple(t.vertices) for t in mesh.loop_triangles]
+    verts: list[Vector] = []
+    tris: list[tuple[int, int, int]] = []
+    offset = 0
+    for obj in canopy_objs:
+        mesh = obj.data
+        mesh.calc_loop_triangles()
+        verts.extend(obj.matrix_world @ v.co for v in mesh.vertices)
+        tris.extend((t.vertices[0] + offset, t.vertices[1] + offset, t.vertices[2] + offset) for t in mesh.loop_triangles)
+        offset += len(mesh.vertices)
     return BVHTree.FromPolygons(verts, tris, all_triangles=True)
 
 
@@ -378,9 +386,9 @@ def build(atlas: str, output: Path, exterior: Path):
         n = 8
         verts = [Vector((x, y, z)) + radius * (h * axis + r * (math.cos(a) * u + math.sin(a) * v))
                  for r, h in rings for a in (math.tau * i / n for i in range(n))]
-        mesh(name, verts, [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j)
-                           for i in range(len(rings) - 1) for j in range(n)]
-             + [tuple((len(rings) - 1) * n + i for i in range(n))], mat, smooth=True)
+        return mesh(name, verts, [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j)
+                                  for i in range(len(rings) - 1) for j in range(n)]
+                    + [tuple((len(rings) - 1) * n + i for i in range(n))], mat, smooth=True)
 
     def strip(name, ends, width, height, mat):
         a, b = map(Vector, ends)
@@ -1392,21 +1400,26 @@ def build(atlas: str, output: Path, exterior: Path):
         (-0.0020, 0.0000), (0.0020, 0.0000),
         (0.0020, 0.0028), (-0.0020, 0.0028),
     ]
-    for section in (rings[0], rings[-1]):
+    hood_frame_parts = []
+    for sec_idx, section in enumerate((rings[0], rings[-1])):
         sec_y = section[len(section) // 2][1]
         arch_center = Vector((0.0, sec_y, 0.50))
-        swept_section("Hood slim alloy bow", section, bow_prof,
-                      lambda p, c=arch_center: (c - p).normalized(), rail, split_deg=26.0,
-                      flange_mat=flange, flange_edges=(4, 5, 6, 7, 8))
+        bow_obj = swept_section("Hood slim alloy bow", section, bow_prof,
+                                lambda p, c=arch_center: (c - p).normalized(), rail, split_deg=26.0,
+                                flange_mat=flange, flange_edges=(4, 5, 6, 7, 8))
         seal_pts = [Vector(p) + (arch_center - Vector(p)).normalized() * 0.0055 + Vector((0, -0.0045, 0))
                     for p in section]
-        swept_section("Hood seal", seal_pts, seal_prof,
-                      lambda p, c=arch_center: (c - p).normalized(), rubber, split_deg=35.0)
+        seal_obj = swept_section("Hood seal", seal_pts, seal_prof,
+                                 lambda p, c=arch_center: (c - p).normalized(), rubber, split_deg=35.0)
+        if sec_idx == 0:
+            hood_frame_parts.extend([bow_obj, seal_obj])
         for i in range(4, len(section) - 4, 6):
             p = Vector(section[i])
             in_n = (arch_center - p).normalized()
             rp = p + in_n * 0.0176
-            rivet("Hood bow fastening", tuple(rp), tuple(in_n), .0027, alloy)
+            rv = rivet("Hood bow fastening", tuple(rp), tuple(in_n), .0027, alloy)
+            if sec_idx == 0:
+                hood_frame_parts.append(rv)
 
     quarters = []
     # Flat-section bevelled quarter-light mullion/sill extrusion & C-channel hood slide track
@@ -1460,13 +1473,15 @@ def build(atlas: str, output: Path, exterior: Path):
         # Machined hood runner shoes riding inside the C-channel guide rail
         for ty in (-.22, .02, .24):
             tp = min(track_pts, key=lambda pt: abs(pt[1] - ty))
-            block("Hood runner shoe", (tp[0] - s * .009, tp[1], tp[2] + .003),
-                  (.012, .036, .011), steel, .002)
+            shoe = block("Hood runner shoe", (tp[0] - s * .009, tp[1], tp[2] + .003),
+                         (.012, .036, .011), steel, .002)
+            hood_frame_parts.append(shoe)
         base = [Vector(row[0]) for row in ribs]
         wall_top = [(s * wall_x(p.y, .490), min(p.y, .66), .490) for p in base]
         skin_thickness(mesh("Windscreen sill fairing", [tuple(p) for p in base] + wall_top,
                             [(i, i + 1, len(base) + i + 1, len(base) + i)
                              for i in range(len(base) - 1)], rail, True), .004)
+    animated_specs.append(("CockpitHoodFrame", hood_frame_parts, (0.0, 0.0, 0.0), None))
     live.append(join_cockpit_meshes("QuarterPanes", quarters, collection))
     live.append(join_cockpit_meshes("GaugeGlazing", glazing, collection))
 
