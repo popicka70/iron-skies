@@ -40,3 +40,13 @@ height_m = 57.5 # Late-Gothic red-brick hall church steep clay-tile ridge (57.5 
 west_towers_m = 98.57 # Twin onion-domed towers (Welsche Hauben: North 98.57 m, South 98.45 m).
 model = "munich-frauenkirche"
 model_heading_deg = 78 # +X ENE toward the polygonal east choir apse (long edge bears 77.88 deg).
+
+[[landmark]]
+id = "munich-neues-rathaus"
+name = "Neues Rathaus, Munich"
+kind = "chateau"
+source = "osm"
+osm = "relation/147095"
+height_m = 85.0 # 85 m Neo-Gothic Rathausturm (Glockenspiel tower) over 31 m slate courtyard roofs; intact in mid-1944 with minor Apr 1944 north-wing roof patch.
+model = "munich-neues-rathaus"
+model_heading_deg = 97 # +X ESE along the 100 m Marienplatz south facade (long edge bears 97.14 deg).
