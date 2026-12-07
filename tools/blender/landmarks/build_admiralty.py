@@ -1,20 +1,27 @@
 """The Admiralty, Leningrad — summer 1944 (siege camouflage on the spire).
 
 Andrey Zakharov's rebuilding of 1806-23 for Peter I's 1704 Admiralty: a
-407 m main front with 163 m side wings in two П-shaped ranges round the old
-shipyard court, the central tower and 72.5 m gilded spire with the ship
-(Big Russian Encyclopaedia; ru.wikipedia; encspb.ru).  The spire is gold leaf
-glued to copper, so in 1941 it was hidden under a half-tonne canvas sheath and
-the roof was covered too; the cover was only removed on 30 April 1945
+407 m main front with 163 m side wings, two U-shaped (П) ranges set one inside
+the other and separated by a 14 m canal (filled in the mid-19th century), the
+central tower and 72.5 m gilded spire with the ship (Big Russian Encyclopaedia;
+encspb.ru; ru.wikipedia).  The walls were raised from 9.92 m to 16.51 m to take
+a third storey (Lavrov/Petrov, *Arkhitektura Admiralteystva*).  The spire is
+gold leaf on copper, so in 1941 it was hidden under a half-tonne canvas sheath
+and the roof was covered too; the cover was only removed on 30 April 1945
 (ru.wikipedia "Главное адмиралтейство"; culture.ru; spb.aif.ru).  Summer 1944
 therefore has a matte grey sheathed spire and ship, not gold.
 
-Anchor: relation/2612859 (building=yes, tourism=attraction, Q359185), the
-U-shaped building footprint.  Oriented envelope 432.555 x 182.820 m, long edge
-bearing 23.0003 deg (+X along the 407 m garden front, +Y into the garden).
-The ring is the whole building band round the two courtyards; the model
-extrudes it as a solid range, so the courtyards stay open.  Footings 10 m.
-The hidden yard slab keeps the plan check honest and is buried.
+Anchor: relation/2612859 (building=yes, tourism=attraction, Q359185), a single
+band 37-43 m deep: the outer and inner П ranges merged with the 14 m canal that
+separated them until the mid-19th century (encspb.ru; ru.wikipedia).  The plan
+depth is therefore already in the mapped ring; round 2 keeps it, adds the
+cornice/window bands and moves the tower from the courtyard onto the garden
+front (round 1 had it ~120 m into the yard).  The courtyard generics (the
+post-1844 tenement infill) are suppressed by the filled precinct polygon.
+Oriented envelope 432.555 x 182.820 m, long edge bearing 23.0003 deg (+X along
+the 407 m garden front, +Y towards the Neva; the U opens north).  Footings
+10 m.  The hidden yard slab keeps the plan check honest and is buried far
+below grade.
 
 Grade datum: model origin at the envelope centre, H0 = 14.899 m MSL
 (europe-geodetic-1944, GLO-90); the DSM mound under the building is the game
@@ -33,6 +40,7 @@ from nw_walls import band, crenellate, offset_equal, orient_cw
 SIZE = (432.555, 182.820)
 BASE = -10.0
 TOP = 20.0
+CORNICE = 16.51       # cited wall height to the cornice (raised from 9.92 m)
 RING = [
     (205.79, 85.11), (204.16, 85.09), (202.18, 85.07), (196.83, 85.04), (196.8, 87.82),
     (194.63, 87.81), (194.55, 91.12), (190.64, 91.02), (190.68, 87.76), (182.37, 87.74),
@@ -66,6 +74,30 @@ RING = [
 ]
 
 
+def windows_along(m, a, b, z0, mat, *, step=9.0, w=1.7, h=2.5, out=0.12, levels=(4.6, 10.6)):
+    """Two window bands along one wall segment, facing out of the ring."""
+    ax, ay = a
+    bx, by = b
+    dx, dy = bx-ax, by-ay
+    length = math.hypot(dx, dy)
+    if length < step * 0.6:
+        return
+    ux, uy = dx/length, dy/length
+    # orient_cw() rings keep the band's exterior on the walker's left
+    nx, ny = -uy, ux
+    count = max(1, int(length // step))
+    for z in levels:
+        for k in range(count):
+            t = (k + 0.5) * length / count
+            cx, cy = ax + ux*t + nx*out, ay + uy*t + ny*out
+            m.prism([(cx-ux*w/2, cy-uy*w/2, z0+z), (cx+ux*w/2, cy+uy*w/2, z0+z),
+                     (cx+ux*w/2, cy+uy*w/2, z0+z+h), (cx-ux*w/2, cy-uy*w/2, z0+z+h)],
+                    [(cx-ux*w/2+nx*0.06, cy-uy*w/2+ny*0.06, z0+z),
+                     (cx+ux*w/2+nx*0.06, cy+uy*w/2+ny*0.06, z0+z),
+                     (cx+ux*w/2+nx*0.06, cy+uy*w/2+ny*0.06, z0+z+h),
+                     (cx-ux*w/2+nx*0.06, cy-uy*w/2+ny*0.06, z0+z+h)], mat)
+
+
 def build(mesh, lod):
     wall = material("Admiralty ochre-yellow walls", (0.58, 0.47, 0.24), 0.88)
     wall_dark = material("Shaded ochre", (0.44, 0.35, 0.18), 0.9)
@@ -78,7 +110,7 @@ def build(mesh, lod):
     ring = orient_cw(RING)
     n = len(ring)
 
-    # Solid U-shaped range: vertical walls with the dark metal roof on top.
+    # Outer П range: solid perimeter band with the dark metal roof on top.
     v, f = [], []
     for i in range(n):
         j = (i+1) % n
@@ -89,18 +121,29 @@ def build(mesh, lod):
     m.add(v, f, wall)
     m.add([(x, y, TOP) for x, y in ring], [tuple(range(n))], roof)
     if lod < 2:
-        # Parapet round the whole outline.
-        inner1 = offset_equal(ring, 1.2)
-        band(m, ring, inner1, TOP+0.05, TOP+1.7, trim)
-        # Granite plinth band at the foot.
-        inner2 = offset_equal(ring, 1.5)
-        band(m, ring, inner2, BASE, 1.4, granite)
+        # White cornice at the cited 16.51 m and the granite plinth.
+        inner1 = offset_equal(ring, 1.4)
+        band(m, ring, inner1, CORNICE, CORNICE+0.9, trim)
+        inner2 = offset_equal(ring, 1.8)
+        band(m, ring, inner2, BASE, 1.6, granite)
+        # Window bands on both the city and courtyard faces of the band.
+        step = 9.0 if lod == 0 else 18.0
+        for i in range(n):
+            windows_along(m, ring[i], ring[(i+1) % n], 0.0, dark, step=step,
+                          levels=(4.6, 10.6) if lod == 0 else (7.0,))
 
-    # Central tower on the garden front: cube, colonnade, dome, sheathed spire.
-    tx, ty = 0.0, 84.0
+    # The single OSM ring is already the merged two-range П (main range 37 m
+    # deep, wings 39-43 m: the 14 m canal between the outer and inner ranges
+    # was filled by the mid-19th century).  The courtyard is closed by the
+    # ranges on three sides and opens to the Neva; the generic tenement infill
+    # that filled it after 1844 is suppressed by the filled precinct polygon.
+
+    # Central tower on the garden (south) front, through the main range: its
+    # gate passage pierces the band (round 1 had it at y=+84, in the courtyard).
+    tx, ty = 0.0, -78.0
     m.block(tx, ty, 0.0, 24.0, 24.0, 34.0, wall)
-    m.add([(tx-5.0, ty+12.05, 2.0), (tx+5.0, ty+12.05, 2.0),
-           (tx+5.0, ty+12.05, 12.0), (tx-5.0, ty+12.05, 12.0)],
+    m.add([(tx-5.0, ty-12.05, 2.0), (tx+5.0, ty-12.05, 2.0),
+           (tx+5.0, ty-12.05, 12.0), (tx-5.0, ty-12.05, 12.0)],
           [(0, 1, 2, 3)], dark)  # entrance arch, simplified
     m.block(tx, ty, 33.5, 26.0, 26.0, 1.6, trim)
     # Ionic colonnade stage.

@@ -69,7 +69,13 @@ source = "osm"
 # edge bearing 23.0003 deg.
 osm = "relation/2612859"
 height_m = 72.5
-replace_generic = false
+# The single OSM ring is the merged two-range П (37-43 m deep, the 14 m canal
+# filled by the mid-19th century); round 2 adds the cornice/window bands and
+# moves the tower from the courtyard onto the garden front. The post-1844
+# tenement infill in the courtyard is suppressed by the filled precinct
+# polygon in precincts.tres, and this ring suppresses any generic record whose
+# centre lies in the building band.
+replace_generic = true
 model = "admiralty"
 model_heading_deg = 23.0003 # +X along the 407 m garden front; OSM envelope heading.
 
