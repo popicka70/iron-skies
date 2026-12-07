@@ -39,6 +39,19 @@ public sealed partial class MultiplayerMain : Node3D
     private ITerrainSource _map = null!;
     private IGroundSurface _ground = null!;
     private IObstacleField _obstacles = NoObstacles.Instance;
+    private StructureObstacleField? _structureObstacles;
+    private WorldDestructionState? _clientDestructionState;
+    private DestructionClientSync? _clientDestructionSync;
+    private bool _destructionNetTest;
+    private bool _destructionNetBomb;
+    private bool _destructionCompatReceived;
+    private bool _destructionCompatMatched;
+    private bool _destructionCompatWarning;
+    private double _destructionEvictTimer;
+    private double _destructionRateTimer;
+    private long _destructionBytesThisSecond;
+    private long _destructionPeakBytesPerSecond;
+    private double _destructionSessionSeconds;
     private AircraftDefinition[] _definitions = null!;
     private AircraftDefinition _definition = null!;
     private byte _localType;
@@ -193,7 +206,9 @@ public sealed partial class MultiplayerMain : Node3D
         _globe = HasFlag("--globe");
         _globeNetTest = _globe && HasFlag("--globe-net-test");
         _globeCombatTest = _globeNetTest && HasFlag("--globe-net-combat");
-        _scriptedNetInput = _globeNetTest || HasFlag("--net-test-controls");
+        _destructionNetTest = HasFlag("--destruction-net-test");
+        _destructionNetBomb = HasFlag("--destruction-net-bomb");
+        _scriptedNetInput = _globeNetTest || _destructionNetTest || HasFlag("--net-test-controls");
         _telemetry = _globe && HasFlag("--telemetry");
         string serverName = ReadOption("--name") ?? "Iron Skies Server";
         if (string.IsNullOrWhiteSpace(serverName))
@@ -259,15 +274,26 @@ public sealed partial class MultiplayerMain : Node3D
             : new AirfieldSurface(CarvedTerrain.GroundSurface(_map, _waterMask));
         LoadingScreen.Step("Indexing towns and structures");
         if (!_globe)
+        {
             _obstacles = StructureObstacleBootstrap.Build(_map, !HasFlag("--no-structures"));
-        _definitions = _globe
+            _structureObstacles = _obstacles as StructureObstacleField;
+        }
+        else
+        {
+            // Spec 0022 D3.3: keep flight obstacles as NoObstacles in --globe mode, while
+            // discovering the structure bundle for the ECEF->UTM impact bridge & compat fingerprint.
+            _structureObstacles = StructureObstacleBootstrap.Build(
+                _map, !HasFlag("--no-structures")) as StructureObstacleField;
+        }
+        bool extendedRoster = _globe || _destructionNetTest;
+        _definitions = extendedRoster
             ? [LoadAircraft("spitfire-mk9"), LoadAircraft("bf109-g6"), LoadAircraft("spitfire-mk14"),
                 LoadAircraft("b17g")]
             : [LoadAircraft("spitfire-mk9"), LoadAircraft("bf109-g6")];
         string requestedAircraft = ReadOption("--aircraft") ?? GameSettings.PlayerAircraft;
         _localType = requestedAircraft is "bf109" or "bf109-g6" ? (byte)1
-            : _globe && requestedAircraft == "spitfire-mk14" ? (byte)2
-            : _globe && requestedAircraft == "b17g" ? (byte)3 : (byte)0;
+            : extendedRoster && requestedAircraft == "spitfire-mk14" ? (byte)2
+            : extendedRoster && requestedAircraft == "b17g" ? (byte)3 : (byte)0;
         _definition = _definitions[_localType];
         // The server owns the loadout (spec 0011 S5b goal 1): it is a per-aircraft
         // data file both sides have, so the client reads the same --loadout for
@@ -284,6 +310,13 @@ public sealed partial class MultiplayerMain : Node3D
                     new GeodeticTerrain(_map.Meta, globeCatalog, normandy, authoritative: true),
                     collisionRivers!, _waterMask);
             }
+            int destructionCap = int.TryParse(ReadOption("--destruction-cap"), out int parsedCap) && parsedCap >= 1
+                ? parsedCap
+                : WorldDestructionState.DefaultMaxTrackedPerCell;
+            byte? compatVersionOverride = byte.TryParse(
+                ReadOption("--destruction-compat-version"), out byte parsedVer)
+                ? parsedVer
+                : null;
             _server = new NetworkServer
             {
                 GlobeGroundFactory = groundFactory,
@@ -292,12 +325,18 @@ public sealed partial class MultiplayerMain : Node3D
                 GlobeCombatTest = _globeCombatTest,
                 GlobeTelemetry = _telemetry,
                 MeasureSnapshots = HasFlag("--net-measure"),
+                DestructionNetTest = _destructionNetTest,
+                DestructionMaxTrackedPerCell = destructionCap,
+                DestructionCompatVersionOverride = compatVersionOverride,
             };
             AddChild(_server);
             WeatherPreset weather = LoadWeatherPreset();
+            DestructionConfig destructionConfig = LoadDestructionConfig();
             _server.Start(
                 _port, _ground, _definitions, hosted, serverName, discoveryPort, password,
-                _obstacles, weather, loadoutName: _loadoutName);
+                _obstacles, weather, loadoutName: _loadoutName,
+                structureObstacles: _structureObstacles,
+                destructionConfig: destructionConfig);
             return;
         }
 
@@ -307,6 +346,19 @@ public sealed partial class MultiplayerMain : Node3D
             _hud.Scale = new Vector2(GameSettings.HudScale, GameSettings.HudScale);
         }
 
+        _clientDestructionState = new WorldDestructionState(LoadDestructionConfig());
+        _clientDestructionState.Prewarm(32, entriesPerCell: 128, landmarkCount: 16);
+        if (_structureObstacles is not null)
+        {
+            _structureObstacles.DamageReader = _clientDestructionState;
+        }
+
+        _clientDestructionSync = new DestructionClientSync(_clientDestructionState);
+        if (_destructionNetTest)
+        {
+            _clientDestructionSync.CellSynced += OnClientCellSynced;
+        }
+
         _client = new NetworkClient { Globe = _globe };
         AddChild(_client);
         _client.WelcomeReceived += OnWelcome;
@@ -314,6 +366,8 @@ public sealed partial class MultiplayerMain : Node3D
         _client.AuthenticationFailed += OnAuthenticationFailed;
         _client.WeatherReceived += OnWeather;
         _client.GunnerFireReceived += OnGunnerFire;
+        _client.StructureCompatReceived += OnStructureCompat;
+        _client.DestructionPacketReceived += OnDestructionPacket;
         _client.Start(_serverAddress, _port, password, _localType);
     }
 
@@ -372,11 +426,12 @@ public sealed partial class MultiplayerMain : Node3D
                 StepLocal(TestControls(aiControls));
                 _accumulator -= PhysicsDt;
                 headlessSteps++;
-                if (_globe)
+                if (_globe || _destructionNetTest)
                     _tick++;
             }
 
             _client?.SendControls(TestControls(aiControls), delta, _lastSnapshotTick);
+            TickClientDestruction(delta);
             if (_globe)
                 UpdateRenderOrigin();
             return;
@@ -414,6 +469,7 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         _client?.SendControls(controls, delta, _lastSnapshotTick);
+        TickClientDestruction(delta);
 
         UpdateRenderOrigin();
         _playerVisual.GlobalTransform = LocalTransform();
@@ -438,9 +494,12 @@ public sealed partial class MultiplayerMain : Node3D
     }
 
     private Controls TestControls(Controls controls) => !_scriptedNetInput ? controls
-        : new Controls(Throttle: 0.6, GearDown: 0.0, Mixture: 0.9,
-            Fire: _globeCombatTest && _tick < 240 * 2,
-            Release: _globeCombatTest && _tick is >= 480 and < 500);
+        : _destructionNetTest
+            ? new Controls(Throttle: 0.75, GearDown: 0.0, Mixture: 0.9,
+                Release: _destructionNetBomb && _tick is >= 60 and < 120)
+            : new Controls(Throttle: 0.6, GearDown: 0.0, Mixture: 0.9,
+                Fire: _globeCombatTest && _tick < 240 * 2,
+                Release: _globeCombatTest && _tick is >= 480 and < 500);
 
     private void StepLocal(Controls controls)
     {
@@ -1801,6 +1860,25 @@ public sealed partial class MultiplayerMain : Node3D
             GD.Print($"[globe-net-test] originEpoch={_renderOrigin.Epoch} roundSnapshots={_combatSnapshots} " +
                      $"storeSnapshots={_storeSnapshots} serverDamage={_serverDamage} " +
                      $"cellShiftN={_renderOrigin.North - _initialOriginNorth:F0} interpolated={_interpolatedFrames}");
+        if (_destructionNetTest && _clientDestructionSync is not null && _clientDestructionState is not null)
+        {
+            if (_destructionBytesThisSecond > _destructionPeakBytesPerSecond)
+            {
+                _destructionPeakBytesPerSecond = _destructionBytesThisSecond;
+            }
+
+            double avgBps = _destructionSessionSeconds > 0.0
+                ? _clientDestructionSync.BytesReceived / _destructionSessionSeconds
+                : 0.0;
+            uint targetRev = _clientDestructionState.GetCellRevision(0, -3);
+            int targetTracked = _clientDestructionState.GetCellTrackedCount(0, -3);
+            int targetRazed = _clientDestructionState.GetRazedMask(0, -3).PopCount();
+            ulong targetCellHash = _clientDestructionState.CellWireStateHash(0, -3);
+            ulong wireHash = _clientDestructionState.WireStateHash();
+            GD.Print(string.Create(
+                CultureInfo.InvariantCulture,
+                $"[destruction-net-test] compatReceived={_destructionCompatReceived} compatMatched={_destructionCompatMatched} compatWarning={_destructionCompatWarning} packets={_clientDestructionSync.PacketsReceived} bytes={_clientDestructionSync.BytesReceived} peakBps={_destructionPeakBytesPerSecond} avgBps={avgBps:F1} deltas={_clientDestructionSync.DeltasApplied} fullCells={_clientDestructionSync.FullCellsApplied} blocks={_clientDestructionSync.BlockSummariesApplied} detonations={_clientDestructionSync.DetonationsReceived} activeCells={_clientDestructionState.ActiveCellCount} targetCellRev={targetRev} targetTracked={targetTracked} targetRazed={targetRazed} targetCellHash={targetCellHash:X16} wireHash={wireHash:X16}"));
+        }
 
         ServerProcessManager.Instance?.Stop();
         GetTree().Quit();
@@ -1957,6 +2035,134 @@ public sealed partial class MultiplayerMain : Node3D
         // Water ripples follow the same surface wind (visual only).
         _terrain?.SetWind(
             _weatherPreset.SurfaceWindSpeedMs, _weatherPreset.SurfaceWindDirectionDeg);
+    }
+
+    private static DestructionConfig LoadDestructionConfig()
+    {
+        const string path = "res://assets/structures/destruction.json";
+        if (!FileAccess.FileExists(path))
+        {
+            return DestructionConfig.CreateDefault();
+        }
+
+        try
+        {
+            return DestructionConfigLoader.Parse(FileAccess.GetFileAsString(path));
+        }
+        catch (Exception error)
+        {
+            GD.PushError($"Could not load {path}: {error.Message}; using defaults");
+            return DestructionConfig.CreateDefault();
+        }
+    }
+
+    private void OnStructureCompat(NetStructureCompat compat)
+    {
+        _destructionCompatReceived = true;
+        if (!compat.IsVersionCompatible)
+        {
+            string reason = $"Incompatible destruction protocol version " +
+                            $"(server={compat.ProtocolVersion}, client={DestructionNetProtocol.ProtocolVersion}).";
+            GD.PushError($"[destruction] {reason}");
+            _client?.Disconnect();
+            OnAuthenticationFailed(reason);
+            return;
+        }
+
+        ulong localFingerprint = _structureObstacles?.SourcePinFingerprint ?? 0UL;
+        if (ReadOption("--destruction-fingerprint") is { } fpOverride
+            && ulong.TryParse(fpOverride, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out ulong parsedFp))
+        {
+            localFingerprint = parsedFp;
+        }
+
+        byte clientVersion = byte.TryParse(
+            ReadOption("--destruction-compat-version"), out byte parsedVer)
+            ? parsedVer
+            : DestructionNetProtocol.ProtocolVersion;
+
+        byte[] reply = DestructionNetProtocol.EncodeCompat(new NetStructureCompat
+        {
+            ProtocolVersion = clientVersion,
+            SourcePinFingerprint = localFingerprint,
+            RegionCount = (ushort)System.Math.Min(_structureObstacles?.RegionCount ?? 0, ushort.MaxValue),
+            MaxTrackedPerCell = (ushort)(_clientDestructionState?.MaxTrackedPerCell
+                ?? WorldDestructionState.DefaultMaxTrackedPerCell),
+        });
+        _client?.SendStructureCompat(reply);
+
+        if (compat.SourcePinFingerprint != localFingerprint)
+        {
+            _destructionCompatWarning = true;
+            GD.PushWarning($"[destruction] source pin fingerprint mismatch " +
+                           $"(server=0x{compat.SourcePinFingerprint:X16} local=0x{localFingerprint:X16}); " +
+                           "continuing with canonical IDs (unknown IDs ignored)");
+        }
+        else
+        {
+            _destructionCompatMatched = true;
+        }
+    }
+
+    private void OnDestructionPacket(byte[] packet)
+    {
+        if (_clientDestructionSync is null)
+        {
+            return;
+        }
+
+        _destructionBytesThisSecond += packet.Length;
+        _clientDestructionSync.HandlePacket(packet);
+    }
+
+    private void OnClientCellSynced(int cellX, int cellY, uint rev)
+    {
+        if (_clientDestructionState is null)
+        {
+            return;
+        }
+
+        int tracked = _clientDestructionState.GetCellTrackedCount(cellX, cellY);
+        int razed = _clientDestructionState.GetRazedMask(cellX, cellY).PopCount();
+        ulong cellHash = _clientDestructionState.CellWireStateHash(cellX, cellY);
+        GD.Print(FormattableString.Invariant(
+            $"[destruction-client] player={_localId} cell=({cellX},{cellY}) rev={rev} tracked={tracked} razed={razed} cellHash={cellHash:X16} ms={DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}"));
+    }
+
+    private void TickClientDestruction(double delta)
+    {
+        if (_clientDestructionSync is null || _localSim is null)
+        {
+            return;
+        }
+
+        _destructionSessionSeconds += delta;
+        _destructionRateTimer += delta;
+        if (_destructionRateTimer >= 1.0)
+        {
+            if (_destructionBytesThisSecond > _destructionPeakBytesPerSecond)
+            {
+                _destructionPeakBytesPerSecond = _destructionBytesThisSecond;
+            }
+
+            _destructionBytesThisSecond = 0;
+            _destructionRateTimer -= 1.0;
+        }
+
+        double nowSeconds = Time.GetTicksMsec() / 1000.0;
+        if (_clientDestructionSync.TryBuildAck(nowSeconds, out byte[] ack))
+        {
+            _client?.SendStructureAck(ack);
+        }
+
+        _destructionEvictTimer += delta;
+        if (_destructionEvictTimer >= 0.5)
+        {
+            _destructionEvictTimer = 0.0;
+            _clientDestructionSync.EvictDistant(
+                _localSim.State.Position.X,
+                _localSim.State.Position.Y);
+        }
     }
 
     private static string? ReadOption(string name)
