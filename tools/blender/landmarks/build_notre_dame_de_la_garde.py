@@ -158,11 +158,13 @@ def tower_face_windows(m, x0, x1, y0, y1, z, void, frame, *, along_x):
 
 
 def build(m, lod):
-    light = material("Notre-Dame light limestone", (.46, .39, .23), .93)
-    dark = material("Notre-Dame green-grey band", (.055, .070, .050), .91)
-    fort = material("Fort/terrace rubble limestone", (.22, .20, .16), .96)
-    trim = material("Carved stone dressings", (.55, .47, .30), .90)
-    roof = material("Weathered lead roof", (.12, .13, .13), .82, .10)
+    # Warm Provencal honey-cream limestone & olive-greenstone bands + warm buff-tan
+    # fort masonry (CC0 Notre-Dame de la Garde Basilica in Marseille.jpg).
+    light = material("Notre-Dame light limestone", (.37, .285, .145), .93)
+    dark = material("Notre-Dame green-grey band", (.072, .086, .062), .91)
+    fort = material("Fort/terrace rubble limestone", (.25, .200, .122), .96)
+    trim = material("Carved stone dressings", (.43, .340, .185), .90)
+    roof = material("Weathered lead roof", (.14, .145, .138), .82, .10)
     void = material("Window void", (.040, .038, .035), .96)
     gold = material("Gilded copper Virgin", (.96, .70, .11), .35, 0.0)
     pink = material("Pink sandstone columns", (.52, .38, .28), .88)
