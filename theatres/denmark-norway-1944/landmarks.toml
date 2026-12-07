@@ -37,3 +37,13 @@ crossing_m = 80.0 # 31 m-span 12-ribbed verdigris-copper dome with gilded ribs, 
 crossing_dome = true
 model = "frederiks-church"
 model_heading_deg = 102 # +X ESE facing Frederiksgade & Amalienborg (long edge bears 102.30 deg).
+
+[[landmark]]
+id = "amalienborg"
+name = "Amalienborg"
+kind = "chateau"
+source = "osm"
+osm = "way/378106484"
+height_m = 26.6 # Four symmetrical Rococo palaces by Nicolai Eigtved (1750-60) around the octagonal square, Harsdorff's 1794 Ionic Colonnade, and Saly's 1771 equestrian statue of Frederick V (11.8 m); intact mid-1944.
+model = "amalienborg"
+model_heading_deg = 12 # Precinct way/378106484 enclosing all four palaces (long edge bears 12.05 deg).
