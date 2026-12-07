@@ -188,12 +188,15 @@ def annex(m, lod, c):
 
 
 def build(mesh, lod):
-    c = Masonry(mesh, lod, stone=(.36, .15, .11), trim=(.48, .47, .45),
-                roof=(.30, .45, .40), base=BASE)
-    c.brick = material("Uspenski red brick", (.36, .15, .11), .95)
-    c.trim = material("Grey stone dressings", (.48, .47, .45), .90)
-    c.granite = material("Porch granite", (.52, .50, .47), .92)
-    c.verdigris = material("Verdigris tents", (.22, .38, .33), .62, .15)
+    # Deep weathered rusty red-brown Finnish brick + patinated verdigris copper
+    # (CC BY 2.0 Uspenski Cathedral in Katajanokka, Helsinki, Finland, 2024 June.jpg;
+    # de-blued so Godot noon sun reads warm russet-brown brick, never pink).
+    c = Masonry(mesh, lod, stone=(.175, .064, .032), trim=(.32, .305, .285),
+                roof=(.14, .25, .21), base=BASE)
+    c.brick = material("Uspenski red brick", (.175, .064, .032), .94)
+    c.trim = material("Grey stone dressings", (.32, .305, .285), .90)
+    c.granite = material("Porch granite", (.28, .265, .245), .92)
+    c.verdigris = material("Verdigris tents", (.13, .24, .20), .62, .15)
     c.gold = material("Gilded domes", (.80, .62, .22), .35, .85)
 
     m = mesh

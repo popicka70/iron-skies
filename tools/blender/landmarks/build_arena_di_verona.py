@@ -138,14 +138,14 @@ def _build_ala_fragment(m, lod, stone, stone_warm, brick_roman, dark, footing):
 
 
 def build(mesh, lod):
-    # Weathered Valpolicella pinkish-cream limestone + Roman brick-tufa upper spandrels +
-    # bare 1944 dusty earth arena floor (calibrated from ref_0.jpg & ref_5.jpg).
-    stone = material("Verona Valpolicella limestone", (0.55, 0.48, 0.40), 0.88)
-    stone_warm = material("Weathered warm Roman limestone", (0.48, 0.39, 0.31), 0.90)
-    cavea_step = material("Cavea limestone seating", (0.52, 0.46, 0.39), 0.90)
-    cavea_riser = material("Cavea shaded risers", (0.37, 0.33, 0.28), 0.93)
-    brick_roman = material("Roman brick-tufa spandrel", (0.34, 0.22, 0.16), 0.93)
-    arena_floor = material("1944 bare Roman gravel floor", (0.31, 0.27, 0.22), 0.96)
+    # Weathered Valpolicella pinkish-buff limestone + Roman brick-tufa upper spandrels +
+    # bare 1944 dusty earth arena floor (tuned for Godot noon sun; CC BY 2.0 Arena di Verona 5).
+    stone = material("Verona Valpolicella limestone", (0.31, 0.245, 0.185), 0.90)
+    stone_warm = material("Weathered warm Roman limestone", (0.26, 0.195, 0.142), 0.92)
+    cavea_step = material("Cavea limestone seating", (0.29, 0.235, 0.180), 0.91)
+    cavea_riser = material("Cavea shaded risers", (0.19, 0.155, 0.120), 0.94)
+    brick_roman = material("Roman brick-tufa spandrel", (0.23, 0.135, 0.085), 0.94)
+    arena_floor = material("1944 bare Roman gravel floor", (0.24, 0.200, 0.155), 0.96)
     dark = material("Roman gallery arch shadow", (0.042, 0.038, 0.036), 0.98)
     footing = material("Below-grade Roman footings", (0.20, 0.19, 0.16), 0.98)
 
