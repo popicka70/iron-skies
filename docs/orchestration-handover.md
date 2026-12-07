@@ -21,7 +21,7 @@ Update or delete it once everything below is resumed.
 | `agy-aircraft-research` | — | `feature/0022-destruction-phase3` | **done**: merged 2026-12-07 19:47 | — |
 | `r34` | Antigravity Gemini | `feature/0010-r34-france-southeast` | handover from a stalled DeepSeek lane; 4 commits + 3 dirty | `briefs/r34.md` (+ original `briefs/r34-deepseek-launched.md`) |
 | `agy-landmarks-east` | — | `feature/terrain-rock-surface` | **done**: merged 2026-12-07 19:27 | — |
-| `agy-forests` | Antigravity Gemini | `feature/0010-landmarks-germany-south` | 9 commits, clean | `briefs/agy-forests.md` |
+| `agy-forests` | — | `feature/0010-landmarks-germany-south` | **done** (report in; waiting for the pop9 bundle, section 2) | — |
 | `agy-icon` | Antigravity Gemini | `feature/0010-landmarks-yugoslavia` | 7 commits, clean | `briefs/agy-icon.md` |
 | `landmarks-france-sw` | Ollama DeepSeek (opencode) | `feature/0010-landmarks-balkans-south` | just started | `briefs/landmarks-balkans-south.md` |
 
@@ -34,6 +34,7 @@ Update or delete it once everything below is resumed.
 | Branch | Worktree | Bundle | Status |
 |---|---|---|---|
 | `feature/0010-landmarks-scandinavia` | `agy-lod-high` | `denmark-norway-1944` | **done**: installed and merged 2026-12-07 19:45 |
+| `feature/0010-landmarks-germany-south` | `agy-forests` | `germany-south-austria-1944` | reviewed + accepted, main merged in (`e1f34c92`); **detached** build on pop9 `~/github/iron-skies-b`, log `pop9:~/build-germany-south-austria-1944.log` — survives the reboot; then install, regenerate landmark starts, gate, merge |
 
 Everything else reviewed today is merged and installed (see the merged-lane paragraph in `agent-orchestration.md`).
 
@@ -57,7 +58,7 @@ Everything else reviewed today is merged and installed (see the merged-lane para
 3. The `destruction Phase 3` lane runs net tests with headless Godot servers — after the reboot make sure no stale server holds a port
    (`pgrep -fa "Multiplayer.tscn"`).
 4. pop9 survives the reboot. **From now on launch pop9 builds detached** so a main-PC reboot cannot kill them:
-   `ssh pavel@pop9 'cd github/iron-skies-<x> && nohup ~/.venvs/iron-skies/bin/python tools/mapgen/build_structures.py --theatre <r> --workers 2 --max-rss-gib 16 --force > ~/build-<r>.log 2>&1 &'`
+   `ssh -n pavel@pop9 'cd github/iron-skies-<x> && setsid nohup ~/.venvs/iron-skies/bin/python tools/mapgen/build_structures.py --theatre <r> --workers 2 --max-rss-gib 16 --force > ~/build-<r>.log 2>&1 < /dev/null &'` (the `< /dev/null` and `setsid` let the ssh call return at once)
    and poll the log/process instead of holding the SSH session open.
 
 ## 4. Recipes needed to finish the queue
