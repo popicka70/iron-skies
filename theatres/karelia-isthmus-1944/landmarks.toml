@@ -40,3 +40,15 @@ keep_m = 34.8 # Octagonal clock drum, open neoclassical columned belfry, oxidize
 replace_generic = false
 model = "vyborg-clock-tower"
 model_heading_deg = 330.1715 # +X NNW along the oriented envelope (330.1715 deg), +Y WSW.
+
+[[landmark]]
+id = "vyborg-library"
+name = "Vyborg Library (Alvar Aalto)"
+kind = "civic"
+source = "osm"
+osm = "relation/2144530"
+height_m = 7.1 # Lower Lecture Hall wing (+Y NW, ~7.1 m parapet) with panoramic curtain glazing and clerestory strip.
+keep_m = 11.7 # Main Reading/Lending Hall & Book Stack volume (~11.55 m parapet, 21 conical roof skylights with wartime patches).
+replace_generic = false
+model = "vyborg-library"
+model_heading_deg = 8.4212 # +X NNE toward park (8.4212 deg), +Y WNW, -Y ESE toward Suvorov Ave.
