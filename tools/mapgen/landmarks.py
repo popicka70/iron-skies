@@ -201,7 +201,12 @@ def _parse_entry(path: Path, index: int, entry: dict) -> LandmarkSpec:
     model = entry.get("model")
     if "model" in entry and (not isinstance(model, str) or not _SLUG.fullmatch(model)):
         raise SystemExit(f"{where}: 'model' must be a slug matching [a-z0-9-]+")
-    if model is not None and kind in ("bridge_arch", "dam", "pen"):
+    # A pen may opt into an authored concrete shell: `kind = "pen"` stays the
+    # procedural fallback (used when the GLB is missing), and a landmark
+    # without `model` keeps the recipe and its bundle bytes exactly.  Arch
+    # bridges and dams still reject the override (their decks are driven by
+    # the procedural span/deck data).
+    if model is not None and kind in ("bridge_arch", "dam"):
         raise SystemExit(f"{where}: 'model' does not support kind {kind!r}")
     if model is None and "model_heading_deg" in entry:
         raise SystemExit(f"{where}: 'model_heading_deg' requires 'model'")

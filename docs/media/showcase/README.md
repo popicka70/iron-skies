@@ -1,6 +1,6 @@
 # Spitfire LF Mk IX — In-Game Showcase Set (1280×720)
 
-Six unedited in-game frames captured directly from `scenes/Main.tscn` at
+Seven unedited in-game frames captured directly from `scenes/Main.tscn` at
 1280×720 (`--no-hud`, `--no-fullscreen`, AMD Radeon RX 9060 XT RADV,
 `normandy-1944` theatre) for the upcoming README refresh. Every frame is
 reproducible with the exact command line below (wrap with
@@ -13,7 +13,8 @@ alongside other GPU tasks).
 | 2 | [`02-golden-hour-banking-climb.jpg`](02-golden-hour-banking-climb.jpg) | Banking turn at golden hour (`--sun-elevation 7.5`) with warm twilight/golden-hour sky, golden wing glint, and faint blue-violet Merlin 66 exhaust flames |
 | 3 | [`03-formation-pair.jpg`](03-formation-pair.jpg) | Two Spitfire LF Mk IX fighters (`--wingmen 1`) patrolling east along the sunlit Normandy coast |
 | 4 | [`04-airfield-ground.jpg`](04-airfield-ground.jpg) | Three-point ground stance on the 1944 Normandy ALG (Sommerfeld/PSP steel matting, blended shoulders, real-time & tyre contact shadows, clean `--no-hud`, seated pilot, motion-blur prop) |
-| 5 | [`05-cockpit-dawn.jpg`](05-cockpit-dawn.jpg) | Hero Spitfire LF Mk IX cockpit at dawn (`--sun-elevation 4.5`) overlooking the warm dawn-lit Normandy bay, Mk II reflector sight, and warm-tinted curved Perspex reflections |
+| 5 | [`05-cockpit-dawn.jpg`](05-cockpit-dawn.jpg) | Hero Spitfire LF Mk IX cockpit at dawn (`--sun-elevation 4.5`) overlooking the warm backlit dawn clouds and Normandy bay: AP 1565J arched blind-flying sub-panel, slim dark walnut phenolic Bakelite engine-gauge bezels, stepped painted-metal armoured windscreen and canopy hoop flanges, Mk II* reflector sight with collimated tungsten-amber reticle, and warm-tinted Perspex reflections |
+| 5b | [`05b-cockpit-noon.jpg`](05b-cockpit-noon.jpg) | Hero Spitfire LF Mk IX cockpit at midday (`--sun-elevation 42`) in matched framing showing calibrated RAF Interior Grey-Green (BS381C No. 283) painted-metal frames and darker inner flanges, C-channel sliding hood rails, streamlined rear-view mirror, Mk II* sight drums & coiled lead, and full AP 1565J panel detail |
 | 6 | [`06-three-quarter-closeup.jpg`](06-three-quarter-closeup.jpg) | Tight 8 m in-game three-quarter close-up showing the seated 1944 RAF pilot, weathered MK392 JE-J paint & rivets, canopy reflections, and Rotol prop blur |
 
 ## Regeneration commands
@@ -53,9 +54,15 @@ godot --path game --resolution 1280x720 scenes/Main.tscn -- --no-fullscreen \
 
 # 5. Cockpit at dawn
 godot --path game --resolution 1280x720 scenes/Main.tscn -- --no-fullscreen \
-  --aircraft spitfire-mk9 --air-start --spawn-east 1000 --spawn-north 10400 --altitude 480 --heading 135 \
+  --theatre normandy-1944 --aircraft spitfire-mk9 --air-start --spawn-east 1000 --spawn-north 10400 --altitude 480 --heading 135 \
   --sun-elevation 4.5 --camera cockpit --look-yaw 0.08 --look-pitch -0.02 \
   --autopilot --no-hud --screenshot "$OUT/05-cockpit-dawn.png" --screenshot-delay 2
+
+# 5b. Cockpit at noon
+godot --path game --resolution 1280x720 scenes/Main.tscn -- --no-fullscreen \
+  --theatre normandy-1944 --aircraft spitfire-mk9 --air-start --spawn-east 1000 --spawn-north 10400 --altitude 480 --heading 135 \
+  --sun-elevation 42 --camera cockpit --look-yaw 0.08 --look-pitch -0.02 \
+  --autopilot --no-hud --screenshot "$OUT/05b-cockpit-noon.png" --screenshot-delay 2
 
 # 6. Three-quarter close-up
 godot --path game --resolution 1280x720 scenes/Main.tscn -- --no-fullscreen \

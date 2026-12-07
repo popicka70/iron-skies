@@ -136,17 +136,41 @@ void fragment() {
 
 	float mark = 0.0;
 	if (reflector) {
-		// Virtual infinity-collimated Mk II reflector sight reticle
+		// Virtual infinity-collimated RAF Mk II* (GM2) reflector sight reticle.
+		// Locked to the aircraft boresight (-Z in cockpit local frame) so it
+		// tracks target boresight as the pilot's head moves and clips cleanly at
+		// the physical reflector glass aperture.
 		vec3 ray = normalize(vertex_local - eye_local);
-		vec2 angular = ray.xy / max(-ray.z, 0.01);
-		float radius = length(angular);
-		float aa = max(fwidth(radius), 0.00038);
-		float ring = 1.0 - smoothstep(0.00075, 0.00075 + aa, abs(radius - 0.024));
-		float cross_arm = (1.0 - smoothstep(0.00068, 0.00068 + aa, min(abs(angular.x), abs(angular.y))))
-			* (1.0 - smoothstep(0.011, 0.013, radius));
-		float halo = exp(-pow((radius - 0.024) / 0.0032, 2.0)) * 0.18;
-		mark = clamp(max(ring, cross_arm) + halo, 0.0, 1.0);
-		mark *= 1.0 - smoothstep(0.0, 0.016, 0.016 - uv_border);
+		vec2 ang = ray.xy / max(-ray.z, 0.01);
+		float r = length(ang);
+		float aa = max(fwidth(r), 0.00042);
+
+		// Primary RAF Mk II* reticle: central aiming pip, open inner clear zone,
+		// 0.034 rad sighting ring, horizontal stadia & wingspan bars, vertical ticks.
+		float dot_pip = 1.0 - smoothstep(0.0015, 0.0015 + aa * 1.15, r);
+		float ring = 1.0 - smoothstep(0.00078, 0.00078 + aa, abs(r - 0.034));
+		float h_bar = (1.0 - smoothstep(0.00066, 0.00066 + aa, abs(ang.y)))
+			* smoothstep(0.009, 0.011, abs(ang.x))
+			* (1.0 - smoothstep(0.056, 0.060, abs(ang.x)));
+		float v_bar = (1.0 - smoothstep(0.00066, 0.00066 + aa, abs(ang.x)))
+			* smoothstep(0.009, 0.011, abs(ang.y))
+			* (1.0 - smoothstep(0.043, 0.046, abs(ang.y)));
+		// Subtle wingspan range-gate ticks along the horizontal bar (at +/- 0.019 rad)
+		float span_tick = (1.0 - smoothstep(0.00065, 0.00065 + aa, abs(abs(ang.x) - 0.019)))
+			* (1.0 - smoothstep(0.0032, 0.0040, abs(ang.y)));
+
+		float core = max(max(dot_pip, ring), max(max(h_bar, v_bar), span_tick));
+
+		// Soft optical lens bloom + faint 10% secondary rear-surface glass ghost reflection
+		vec2 ang_g = ang + vec2(0.0015, -0.0013);
+		float r_g = length(ang_g);
+		float ghost_ring = (1.0 - smoothstep(0.0011, 0.0011 + aa * 1.4, abs(r_g - 0.034))) * 0.11;
+		float halo = (exp(-pow((r - 0.034) / 0.0034, 2.0)) * 0.14
+			+ exp(-pow(r / 0.0038, 2.0)) * 0.18);
+
+		mark = clamp(core + halo + ghost_ring, 0.0, 1.0);
+		// Clip cleanly inside the chamfered physical combiner glass edges
+		mark *= 1.0 - smoothstep(0.0, 0.020, 0.020 - uv_border);
 	}
 
 	vec3 col = mix(optical_tint, edge_tint, clamp(edge * 1.5, 0.0, 1.0));
@@ -162,9 +186,12 @@ void fragment() {
 	// Because ALPHA already scales by Fresnel reflectance R(theta), avoid multiplying
 	// EMISSION by R(theta) a second time (which squared reflections away to R^2).
 	if (reflector) {
-		float alpha_comb = 0.004 + 0.055 * fresnel + edge * 0.32;
-		ALPHA = clamp(max(alpha_comb, mark * 0.96), 0.0, 1.0);
-		EMISSION = env_col * (env_refl_strength * fresnel) + vec3(1.65, 0.60, 0.07) * mark;
+		float dawn_dim = mix(1.0, 0.72, env_low_sun);
+		float alpha_comb = 0.005 + 0.060 * fresnel + edge * 0.34;
+		// Translucent optical tungsten reflection (not an opaque solid HUD sticker)
+		ALPHA = clamp(max(alpha_comb, mark * 0.72 * dawn_dim), 0.0, 0.88);
+		EMISSION = env_col * (env_refl_strength * fresnel)
+			+ vec3(1.55, 0.50, 0.08) * (mark * dawn_dim);
 	} else {
 		// Local airframe/panel hits add subtle physical grazing reflectivity on curved Perspex
 		float refl_amount = fresnel + local_hit * (exterior_mode ? 0.16 : 0.12) * (0.45 + 0.55 * fresnel);
