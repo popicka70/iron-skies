@@ -38,3 +38,15 @@ crossing_m = 114.0 # Original 1905 Raschdorff main dome, tall open lantern and g
 crossing_dome = true
 model = "berliner-dom"
 model_heading_deg = 317 # +X NW (long edge bears 316.92 deg; +Y SW out the Lustgarten entrance portico).
+
+[[landmark]]
+id = "kaiser-wilhelm-gedaechtniskirche"
+name = "Kaiser-Wilhelm-Gedächtniskirche"
+kind = "church"
+source = "osm"
+osm = "way/15218373"
+height_m = 22.0 # Franz Schwechten 1895 Neo-Romanesque church gutted on 23 Nov 1943 (roofless nave/transept/choir shell stood until 1957).
+west_towers_m = 71.0 # Fractured main west spire ("der hohle Zahn", broken from 113 m to ~68-71 m on 23 Nov 1943).
+west_spire = false
+model = "kaiser-wilhelm-gedaechtniskirche"
+model_heading_deg = 86 # +X east along the gutted nave/choir axis (anchor edge bears 85.66 deg; -X west entrance front).

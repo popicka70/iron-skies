@@ -87,6 +87,7 @@ Polygons = Dictionary[String, PackedVector2Array]({
 "brandenburger-tor": PackedVector2Array(-0.98, -0.46, -0.95, -1.85, -0.56, -1.85, -0.56, -0.53, 0.56, -0.53, 0.56, -1.85, 0.94, -1.85, 0.98, -0.46, 0.98, 0.46, 0.53, 0.46, 0.53, 0.54, -0.53, 0.54, -0.53, 0.46, -0.98, 0.46),
 "reichstag": PackedVector2Array(-0.51, -0.46, -0.15, -0.46, -0.15, -0.52, 0.15, -0.52, 0.15, -0.46, 0.51, -0.46, 0.51, 0.46, 0.17, 0.46, 0.17, 0.52, -0.17, 0.52, -0.17, 0.46, -0.51, 0.46),
 "berliner-dom": PackedVector2Array(-0.51, -0.22, -0.43, -0.48, 0.40, -0.48, 0.40, 0.25, 0.51, 0.25, 0.51, 0.52, -0.47, 0.52, -0.47, 0.20, -0.51, 0.20),
+"kaiser-wilhelm-gedaechtniskirche": PackedVector2Array(-4.20, -0.55, 2.60, -0.55, 2.60, 0.62, -4.20, 0.62),
 })
 Silhouettes = Dictionary[String, Vector2]({
 "amiens-cathedral": Vector2(12, 3.2),
@@ -172,5 +173,6 @@ Silhouettes = Dictionary[String, Vector2]({
 "znamensky-cathedral": Vector2(38, 2.2),
 "brandenburger-tor": Vector2(34, 1.8),
 "reichstag": Vector2(138, 1.6),
-"berliner-dom": Vector2(38, 2.8)
+"berliner-dom": Vector2(38, 2.8),
+"kaiser-wilhelm-gedaechtniskirche": Vector2(18, 2.6)
 })
