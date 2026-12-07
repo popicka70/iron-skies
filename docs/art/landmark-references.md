@@ -1704,3 +1704,109 @@ Eleven 1280×720 JPEG captures (`quality 83`, `--globe --theatre europe-1944 --w
 | Saint George's Cathedral, Lviv | [From the ESE at 160 m](../media/structures/lviv-st-george-cathedral.jpg) ([model](../media/structures/lviv-st-george-cathedral-model.jpg)): warm yellow-ochre Rococo walls, white Corinthian pilasters, east double ceremonial staircase, Pinsel's equestrian St George sculpture, stone flame-urns and dark slate ribbed dome with gilded lantern crown St George's Hill cleanly (`ground_fit = "max_skirt"` + `-5.5 m` footings, zero floating or burial). Honest flaw: neighbouring generic monastery courtyard wings read stark bright white compared to the cathedral's warm ochre stucco. |
 | Kamianets-Podilskyi Castle | [From the S across the Smotrych canyon at 315 m](../media/structures/kamianets-podilskyi-castle.jpg) ([model](../media/structures/kamianets-podilskyi-castle-model.jpg)): after darkening the linear-RGB limestone and shingle albedos, all 11 towers (including Rozhanka, Lanckoronska and Tenchynska with red-brick machicolation crowns and steep dark shingle spires, whitewashed Lyatska, open Denna/Nova Zakhidna and north-cliff Water Tower), the outer terraced south casemate bastion, courtyard barracks and buttressed Zamkovyi Bridge span the 28.7 m Smotrych gorge into the river-looped Old Town with zero floating, zero burial and zero overlapping generics. Honest flaw: GLO-90 softens the sheer 40 m vertical limestone cliffs of the Smotrych canyon into smooth green slopes, and one generic mill/power-plant barn (`way/170317506`) sits just outside the south-east barbican wall. |
 | Khotyn Fortress | [From the SW across the ravine at 205 m](../media/structures/khotyn-fortress.jpg) ([model](../media/structures/khotyn-fortress-model.jpg)): after tuning the limestone and shingle albedos for midday sun, the soaring warm golden-buff Dniester limestone walls, Moldavian terracotta-brick geometric bands, rectangular battlements, five steep dark-shingle towers (massive Northern Keep, round Western/SW towers, South Gatehouse + wooden moat bridge, Eastern Tower) and whitewashed inner palace/chapel sit solidly on the 20 m Dniester bluff slope with zero floating, burial or overlapping generics. Honest flaw: the GLO-90 Dniester ribbon behind the fortress is narrower than the real river reservoir width and the surrounding Ottoman earthwork hill is bare smooth terrain. |
+
+### Provence: R14 (1944)
+
+Eight `provence-1944` entries, all authored GLBs: Notre-Dame de la Garde,
+the Pont Transbordeur, the Palais des Papes, the Pont Saint-Benezet, the Arenes
+de Nimes, the Pont du Gard, the Arenes d'Arles and the Theatre antique d'Arles.
+The OSM ids were found by name/tag with pyosmium in the pinned PACA and
+Languedoc-Roussillon extracts; every site was checked with
+`structures_common.owner_of_point` against `theatres/structures-regions.toml`
+and is owned by `provence-1944`. The region is inside the flat `europe-1944`
+square; all heights were sampled from the installed `europe-30m-tiles-1944`
+set (zlib 64 km tiles, 30 m), which is the first source the game uses there.
+
+"Mid-1944" is **June-early July 1944**: before the 17 July 1944 Arles air raid,
+before the 22-25 August battle and German demolitions in Marseille, and before
+the 25 August liberation of Avignon. The monuments are modelled standing; the
+Palais des Papes, the Nimes arena, the Pont du Gard and the Pont Saint-Benezet
+were already in their present (or 17th-century-ruin) state.
+
+| Site | Plan, period, dimensions and mid-1944 state |
+| --- | --- |
+| Notre-Dame de la Garde, Marseille | Pinned OSM `way/69137913` (52.20 x 17.53 m oriented envelope, long edge bearing 305.3932 deg; `height=13` on the upper church; the 8.9 x 9.1 m entrance tower bay is part of the same ring). The 149 m limestone hill is raised 13 m by the walls of Francois I's fort (terrace 162 m MSL). The square bell tower is 41 m, the cylindrical campanile 12.5 m and the gilded copper Virgin 11.2 m above the terrace; the total apex is 226.7 m MSL (fr.wikipedia "Basilique Notre-Dame-de-la-Garde"; en.wikipedia). The 30 m tile set samples 147.4 m at the centre and 143.2-148.1 m over the footprint, so the model carries a 14.5 m fort/terrace substructure and reaches 79.2 m above the sampled ground (226.6 m MSL). The light/dark banded stone, the crossing dome, the two-stage arcatures, the rose window and the gold statue are modelled. June 1944: standing; the Liberation bullet damage and the 2001-08 restoration are later. |
+| Pont Transbordeur, Marseille | Demolished by the Germans on 22 August 1944 and absent from OSM, so a manual 251 x 9 m rectangle at the harbour mouth (the Grodno/Brest pattern): the north pylon at the brief's 43.2950, 5.3627 (Quai du Port), the south pylon on the Quai de Rive Neuve and the centre 43.293850, 5.362543. The 1905 Ferdinand Arnodin bridge had two 86.60 m steel pylons (240 t each), a 239 m deck 52 m above the sea and a 120 m2 / 20 t nacelle (fr.wikipedia "Pont transbordeur de Marseille"; en.wikipedia). The pinned 30 m tile set samples 6-10 m on the quays and 0.8-3 m in the basin; the model is seated on the north quay (grade point), so the deck is at 52 m MSL and the pylon tops at 92.6 m MSL. June-early August 1944: standing intact; the demolition is later. |
+| Palais des Papes, Avignon | Pinned OSM `relation/1253164` (176.69 x 112.11 m oriented envelope, long edge bearing 196.8492 deg). The 14th-century Gothic fortress-palace: the Palais Vieux of Benoit XII and the Palais Neuf of Clement VI around the Cour d'honneur, twelve towers, the Grand Tinel (48 x 10.25 m), the Grande Audience (52 x 16.8 x 11 m) and the 1,800 m2 cloister (fr.wikipedia "Palais des papes d'Avignon"). The tallest tower was 60 m originally and is 52.30 m today; the wings are 28-32 m. June 1944: standing with wartime neglect (Avignon was bombed from 27 May to 15 August 1944, but the palace itself is not recorded as hit; it had been a barracks/prison since the Revolution). The 30 m tile set samples 29.5-48.9 m; the Grade point is the west portal, so the east wings are cut into the Rocher des Doms. |
+| Pont Saint-Benezet, Avignon | Pinned OSM `way/1480626122` (165.79 x 20.25 m oriented envelope, 139.1059 deg). The stone bridge rebuilt from 1234 had 22 arches, about 900 m long and 4.9 m wide including the parapets; four arches and the Avignon gatehouse survive, with the Chapel of Saint Nicholas on the second pier and the largest span 35.8 m (en.wikipedia "Pont Saint-Benezet"). By 1944 it was already this four-arch ruin; the 1944 bombing damaged the nearby 19th-century Nouveau Pont, not this bridge. The model is the four arches on five supports, the deck and the chapel, 15 m above the sampled water and 27 m at the chapel roof. |
+| Arenes de Nimes | Pinned OSM `way/157160090` (134.66 x 103.94 m envelope, 235.9809 deg; the real ellipse is 133 x 101 m). The Roman amphitheatre of Nemausus, built c. 70 AD: two arcaded storeys, about 60 arches per level, 21 m high, seating 24,000; cleared and restored in the 19th century and a bullring in 1944. Intact. The 30 m tile set samples 45.6-51.1 m (46.3 m at the centre); the arena floor is 3.5 m below the model base. |
+| Pont du Gard | Pinned OSM `way/143771287` (265.59 x 7.32 m envelope, 306.5538 deg; `height=48`). The Roman aqueduct bridge over the Gardon: 48.8 m high, 275 m on the upper tier (35 arches), 242 m on the middle (11), 142 m on the lower (6), 9 m wide at the bottom to 3 m at the top, with the 1.8 x 1.2 m conduit on top (en.wikipedia "Pont du Gard"). Intact in 1944. The 30 m tile set samples 20.7 m at the river, 33-38 m at +/-66 m and 54-67 m at +/-132 m; the model is seated on the river, the top tier at 69.5 m MSL, and the tier ends run into the canyon walls. |
+| Arenes d'Arles | Pinned OSM `relation/3371341` (138.15 x 109.86 m envelope, 349.6560 deg; the real ellipse is 136 x 107 m). The Roman amphitheatre of Arelate, c. 90 AD: two arcaded storeys, about 120 arches, 21 m high, seating 20,000; restored in the 19th century and a bullring in 1944. The plain medieval Tour de la Trouille on the north rim is modelled. State: June-early July 1944, before the 17 July air raid that damaged the galleries (the 1944 clearance and 1945 restoration are recorded by the Arles heritage service). The 30 m tile set samples 18.3-28.0 m (18.5 m at the centre). |
+| Theatre antique d'Arles | Pinned OSM `way/155036483` (105.32 x 56.71 m envelope, 182.8580 deg). The Roman theatre of Arelate: a cavea about 100 m across and a stage wall; only the lower seating, the orchestra and two columns of the stage wall survive. Already this ruin in 1944. The 30 m tile set samples 22.2-30.5 m (24.5 m at the centre). The model is the stepped half-elliptical cavea, the orchestra, a broken stage wall and the two standing columns. |
+
+Measured assets (official `tools/blender/landmarks/check_fit.py` output against
+the resolved `provence-1944` `landmarks.json`; LOD0/LOD1/LOD2 triangles, GLB
+bytes, plan IoU):
+
+| Model | LOD0 / LOD1 / LOD2 tris | GLB bytes | `plan_iou` |
+| --- | ---: | ---: | ---: |
+| `notre-dame-de-la-garde` | 5,139 / 4,247 / 2,207 | 554,808 | 0.8738 |
+| `pont-transbordeur` | 7,008 / 3,984 / 1,920 | 703,072 | 0.8637 |
+| `palais-des-papes` | 4,646 / 4,518 / 1,778 | 575,728 | 0.8840 |
+| `pont-saint-benezet` | 2,348 / 1,508 / 476 | 241,392 | 0.8595 |
+| `arenes-de-nimes` | 15,932 / 5,420 / 4,028 | 1,341,340 | 0.9767 |
+| `pont-du-gard` | 22,596 / 12,612 / 3,876 | 2,117,088 | 0.8682 |
+| `arenes-arles` | 16,076 / 5,564 / 4,100 | 1,367,152 | 0.9478 |
+| `theatre-antique-arles` | 2,024 / 744 / 456 | 176,812 | 0.9286 |
+
+The plan IoU is measured against the exterior OSM ring, which includes the open
+courtyards for the palace and theatre and the full mapped width for the
+Benezet/Gard bridges. The palace, the Benezet, the Gard and the theatre carry a
+terrain-coloured plan-fill slab **below grade** (30 m for the palace, 4 m for
+the Benezet, 5 m for the Gard, 3 m for the theatre) so the plan comparison is
+honest; the slab never renders above the terrain or water (the Carcassonne
+precedent). The Transbordeur manual rectangle is the 239 m deck plus the two
+6 m pylon half-bases; the 12 m-wide pylon bases overhang it, which is why its
+IoU is 0.8637. The Nimes/Arles arenas and the Gard arcades fill their mapped
+ellipses/strips; their IoU is 0.868-0.977.
+
+Per-file list of consulted reference photographs (Wikimedia Commons; strictly
+PD, CC0 or CC BY; none embedded):
+
+| File | Site | Licence |
+| --- | --- | --- |
+| `Notre-Dame de la Garde Basilica in Marseille.jpg` | Notre-Dame de la Garde | CC0 |
+| `Marseille - le pont transbordeur - btv1b106646554.jpg` | Pont Transbordeur | PD (BnF) |
+| `Marseille sortie du Vieux Port et Transbordeur.jpg` | Pont Transbordeur | PD |
+| `LL 118 - MARSEILLE - Le Vieux-Port et le Transbordeur.JPG` | Pont Transbordeur | PD |
+| `Gezicht vanaf de Pont Transbordeur ... RP-F-2010-1.jpg` | Pont Transbordeur | CC0 |
+| `Avignon cour d'honneur du palais des papes.jpg` | Palais des Papes | PD |
+| `Avignon, Palais des Papes MET DP137988.jpg` | Palais des Papes | CC0 |
+| `Palais des Papes cour d'honneur 1.JPG` | Palais des Papes | CC BY 3.0 |
+| `Palais des papes d'Avignon - panoramio - Vinko Rajic (9).jpg` | Palais des Papes | CC BY 3.0 |
+| `Pont Saint Benezet (3).jpg`, `(4).jpg` | Pont Saint-Benezet | CC BY 4.0 |
+| `Arènes de Nîmes (Arena of Nîmes) (49215908003).jpg`, `(49242028706).jpg`, `(49215916418).jpg` | Arenes de Nimes | CC BY 2.0 |
+| `Pont du Gard HDR.jpg` | Pont du Gard | CC BY 2.0 |
+| `Arles - 2017-05-24 - Roman Amphitheatre - 3804.jpg` | Arenes d'Arles | CC BY 3.0 |
+
+Consulted and **excluded by licence** (not used for the models): the
+Bundesarchiv `Bild 101I-027-1473-05..13` Pont Transbordeur set (CC BY-SA 3.0
+de); the CC BY-SA 4.0 Notre-Dame de la Garde, Palais des Papes, Pont
+Saint-Benezet and Nimes arena photograph sets; `Pont du Gard BLS.jpg`
+(CC BY-SA 3.0), `Pont du Gard 3.jpg` (CC BY-SA 2.0) and `Pont Du Gard -
+entrada.jpg` (CC BY-SA 4.0); `FranceArlesArenes 07-2010.jpg` (CC BY-SA 3.0) and
+`Arles - Théâtre Antique.JPG` (CC BY-SA 4.0). The Arles theatre model is based
+on the published description and dimensions, not on a photograph.
+
+#### In-engine review (`provence-1944`)
+
+Eight 1280x720 JPEG captures (`quality 82`, Forward+, flat `europe-1944`,
+`--air-start --autopilot --no-hud --bandits 0`, fixed camera aimed with
+`--screenshot-target`, GPU-locked, isolated `XDG_DATA_HOME`) and eight
+model-only Blender renders (`<id>-model.jpg`) are in `docs/media/structures/`.
+The captures use the 30 m tile set the game samples at each site; no model
+floats or is buried: the Garde's terrace footings sit in the 143-148 m hill,
+the Palais's east wings are cut into the Rocher des Doms (Grade at the west
+portal), the Benezet deck meets the Avignon bank at 27 m MSL, the Gard tiers
+run into the canyon walls, and the arenas are seated on their flat sites.
+
+| Site | View and honest reading |
+| --- | --- |
+| Notre-Dame de la Garde | [From the SSW at 130 m, 235.8 m MSL](../media/structures/notre-dame-de-la-garde.jpg) ([model](../media/structures/notre-dame-de-la-garde-model.jpg)): the dark/light banded tower and nave, the grey crossing dome, the gold Virgin and the grey fort/terrace read against the city and the Old Port; the banding and gold survive the game sun. Flaws: the light bands read grey-cream rather than the warm green/cream stone, the campanile's 16 columns merge into a white cylinder at this range, the terrace is a plain block with buttress strips, and the generic museum/terrace building (orange roof, foreground) hides the west portal. |
+| Pont Transbordeur | [From the SW at 300 m, 94.8 m MSL](../media/structures/pont-transbordeur.jpg) ([model](../media/structures/pont-transbordeur-model.jpg)): the two lattice pylons, the arched 239 m deck, the backstays and the nacelle span the Vieux-Port, with the generic star fort (Fort Saint-Jean) on the near bank. Flaws: the deck truss is a thin line at this range, the nacelle is a small dark box, and the generic forts remain the procedural castle records (not authored). |
+| Palais des Papes | [From the SW at 260 m, 121.2 m MSL](../media/structures/palais-des-papes.jpg) ([model](../media/structures/palais-des-papes-model.jpg)): the west front with its two corbelled tourelles, the crenellated towers, the great window/rose and the fortress mass on the Rocher des Doms read over the Place du Palais; the generic cathedral tower with the orange cap rises beside it. Flaws: the limestone reads grey in the shade rather than warm cream, the roofs still read flatter than the palace's lead roofscape, and the Cour d'honneur is bare terrain. |
+| Pont Saint-Benezet | [From the SSW at 190 m, 59.2 m MSL](../media/structures/pont-saint-benezet.jpg) ([model](../media/structures/pont-saint-benezet-model.jpg)): the four round arches, five piers and the Chapel of Saint Nicholas on the second pier stand in the Rhône, with the Avignon bank and the city on the right. Flaws: the stone reads pale grey rather than the warm surviving masonry, the chapel is a plain box at this range, and the river surface is the flat game water. |
+| Arenes de Nimes | [From the SW at 200 m, 114 m MSL](../media/structures/arenes-de-nimes.jpg) ([model](../media/structures/arenes-de-nimes-model.jpg)): the two-tier arcaded ellipse with its cavea bowl and attic ring sits in the dense city and reads immediately as the Nimes arena, at about a third of the frame. Flaws: the two storeys read as one ring at this distance, the stone is pale buff rather than the photograph's weathered grey-buff, and the cavea steps are smooth. |
+| Pont du Gard | [From the SW down the canyon at 320 m, 68.3 m MSL](../media/structures/pont-du-gard.jpg) ([model](../media/structures/pont-du-gard-model.jpg)): the three tiers of arches stand at the head of the Gardon gorge, framed by the trees and the river, with the top tier golden in the sun. Flaws: the 30 m DEM makes the canyon walls smooth green hills rather than the rocky gorge, the trees occlude the lower tier, and the bridge is only about a fifth of the frame. |
+| Arenes d'Arles | [From the SW at 220 m, 81.5 m MSL](../media/structures/arenes-arles.jpg) ([model](../media/structures/arenes-arles-model.jpg)): the warm two-tier ring, the cavea and the plain medieval Tour de la Trouille on the north rim read against the Rhône and the old town; the Roman theatre's cavea fills the foreground. Flaws: the theatre competes with the arena (the two sites are 160 m apart), the tower/arcade detail is small at this range, and the arena is slightly right of centre. |
+| Theatre antique d'Arles | [The same combined view](../media/structures/theatre-antique-arles.jpg) ([model](../media/structures/theatre-antique-arles-model.jpg)): the stepped fan of the cavea in the foreground and the broken stage wall read as the ruined theatre, with the amphitheatre behind. Flaws: the two standing stage columns (13.5 m, 0.95 m diameter) are too thin to read at 220 m, the stage wall is a low block, and the cavea dominates the frame; the theatre-only 180 m capture was smaller and less useful. |
