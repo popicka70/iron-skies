@@ -37,3 +37,23 @@ replace_generic = false
 model = "derzhprom"
 model_heading_deg = 90.0 # +X east toward Freedom Square; OSM envelope long edge.
 
+[[landmark]]
+id = "annunciation-cathedral-kharkiv"
+name = "Annunciation Cathedral, Kharkiv"
+kind = "cathedral"
+source = "osm"
+# `way/1341861572` (amenity=place_of_worship, building=yes, wikidata Q578671),
+# Lovtsov's Neo-Byzantine cathedral 1888-1901: 71 m long, 34 m facade, 59 m to
+# the base of the central cross, five domes and a tiered 80 m bell tower
+# (Wikipedia; ukraine-kiev-tour; Structurae). Closed in 1930 (stable and oil
+# store), reopened for worship under the occupation in 1943 and left open;
+# standing and weathered in 1944, its bells gone. OSM ring 77.734 x 39.098 m
+# at 2,562 m2, long-edge bearing 52.1215 deg, +X NE toward the apse. The
+# bell tower is authored at the west end inside the ring. height_m is the
+# 80 m tower apex, the obstacle and fallback silhouette.
+osm = "way/1341861572"
+height_m = 80.0
+replace_generic = false
+model = "annunciation-cathedral-kharkiv"
+model_heading_deg = 52.1 # +X NE toward the apse; OSM envelope long edge.
+
