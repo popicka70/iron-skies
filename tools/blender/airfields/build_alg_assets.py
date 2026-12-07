@@ -463,7 +463,7 @@ def build_tractor(m: MeshBuilder) -> None:
     m.box(0.0, -1.78, 0.44, 0.42, 0.36, 0.16, iron)
 
 
-def _add_blast_pen_body(m: MeshBuilder, earth, sandbag, timber) -> None:
+def _add_blast_pen_body(m: MeshBuilder, earth, sandbag, sandbag_alt, timber) -> None:
     """Shared U-shaped fighter blast pen geometry (21.0 x 18.0 x 2.7 m, open +Y)."""
     # Clear bay interior: x in [-7.8, +7.8] (15.6 m wide), y in [-6.5, +8.5] (15.0 m deep)
     wall_h = 2.65
@@ -472,32 +472,40 @@ def _add_blast_pen_body(m: MeshBuilder, earth, sandbag, timber) -> None:
     # Back earth embankment (y = -9.2..-6.2, x = -10.6..+10.6)
     m.box(0.0, -7.7, z_bot, 21.2, 3.0, wall_h - z_bot, earth, top_sx=18.2, top_sy=1.05)
 
-    # Left and right earth wing embankments (x = +-9.1, y = -7.5..+8.4)
+    # Left and right earth wing embankments (x = +-9.15, y = -7.5..+8.4)
     for sx in (-1.0, 1.0):
         m.box(sx * 9.15, 0.45, z_bot, 2.9, 15.9, wall_h - z_bot, earth, top_sx=1.05, top_sy=13.2)
         # Flared wing entrance toes at y = +8.4..+9.4
         m.box(sx * 9.15, 8.65, z_bot, 2.6, 1.5, 1.35 - z_bot, earth, top_sx=0.9, top_sy=0.4)
 
-    # Stepped staggered inner sandbag revetment wall (3 visible tiers + top parapet cap)
-    tiers = [
-        (0.00, 0.88, 0.56),
-        (0.88, 0.86, 0.48),
-        (1.74, 0.82, 0.40),
-        (2.56, 0.26, 0.58),  # top sandbag parapet cap
+    # Coursed, slightly chamfered hessian sandbag retaining wall (6 alternating staggered courses + parapet cap)
+    # Tapered bottom-to-top so it reads as authentic hand-stacked wartime sandbags up close.
+    courses = [
+        (0.00, 0.42, 0.64, sandbag),
+        (0.42, 0.42, 0.58, sandbag_alt),
+        (0.84, 0.42, 0.54, sandbag),
+        (1.26, 0.42, 0.50, sandbag_alt),
+        (1.68, 0.42, 0.46, sandbag),
+        (2.10, 0.42, 0.42, sandbag_alt),
+        (2.52, 0.24, 0.60, sandbag),  # top sandbag parapet cap
     ]
-    for z0, h, thick in tiers:
-        # Back inner sandbag wall
-        m.box(0.0, -6.55 - thick * 0.2, z0, 15.9, thick, h, sandbag)
-        # Left and right inner sandbag walls
+    for z0, h, thick, cmat in courses:
+        # Back inner sandbag course (chamfered top edge creates realistic shadow groove between courses)
+        m.box(0.0, -6.55 - thick * 0.18, z0, 15.9, thick, h, cmat, top_sx=15.82, top_sy=thick * 0.88)
+        # Left and right inner sandbag courses
         for sx in (-1.0, 1.0):
-            m.box(sx * (7.95 + thick * 0.2), 0.45, z0, thick, 14.4, h, sandbag)
+            m.box(
+                sx * (7.95 + thick * 0.18), 0.45, z0,
+                thick, 14.4, h, cmat,
+                top_sx=thick * 0.88, top_sy=14.32,
+            )
 
-    # Stout vertical timber retaining posts along inner sandbag walls
+    # Stout vertical timber retaining posts & horizontal rail along inner sandbag walls
     for xp in (-7.4, -4.4, -1.4, 1.4, 4.4, 7.4):
-        m.box(xp, -6.28, -0.15, 0.20, 0.20, 2.85, timber)
+        m.box(xp, -6.26, -0.15, 0.20, 0.20, 2.82, timber)
     for sx in (-1.0, 1.0):
         for yp in (-5.0, -2.4, 0.2, 2.8, 5.4, 7.2):
-            m.box(sx * 7.68, yp, -0.15, 0.20, 0.20, 2.85, timber)
+            m.box(sx * 7.66, yp, -0.15, 0.20, 0.20, 2.82, timber)
 
     # Small recessed crew splinter shelter niche in rear-west bank
     m.box(-4.2, -7.2, 0.0, 2.6, 1.6, 2.05, timber)
@@ -507,47 +515,46 @@ def build_blast_pen(m: MeshBuilder) -> None:
     """Sandbagged U-shaped Fighter Dispersal Blast Pen (21.0 x 18.0 x 2.7 m)."""
     earth = material("PenEarth", (0.24, 0.26, 0.17), 0.95, 0.0)
     sandbag = material("PenSandbag", (0.45, 0.40, 0.30), 0.93, 0.0)
+    sandbag_alt = material("PenSandbagAlt", (0.39, 0.34, 0.25), 0.94, 0.0)
     timber = material("PenTimber", (0.22, 0.18, 0.14), 0.88, 0.0)
-    _add_blast_pen_body(m, earth, sandbag, timber)
+    _add_blast_pen_body(m, earth, sandbag, sandbag_alt, timber)
 
 
 def build_blast_pen_camo(m: MeshBuilder) -> None:
     """Sandbagged Blast Pen with Overhead Camouflage Netting (4.2-4.8 m clearance)."""
     earth = material("PenEarth", (0.24, 0.26, 0.17), 0.95, 0.0)
     sandbag = material("PenSandbag", (0.45, 0.40, 0.30), 0.93, 0.0)
+    sandbag_alt = material("PenSandbagAlt", (0.39, 0.34, 0.25), 0.94, 0.0)
     timber = material("PenTimber", (0.22, 0.18, 0.14), 0.88, 0.0)
-    scrim_green = material("CamoScrimGreen", (0.22, 0.27, 0.16), 0.94, 0.0, double_sided=True)
-    scrim_brown = material("CamoScrimBrown", (0.32, 0.25, 0.17), 0.94, 0.0, double_sided=True)
+    scrim_green = material("CamoScrimGreen", (0.21, 0.26, 0.15), 0.94, 0.0, double_sided=True)
+    scrim_brown = material("CamoScrimBrown", (0.31, 0.24, 0.16), 0.94, 0.0, double_sided=True)
 
-    _add_blast_pen_body(m, earth, sandbag, timber)
+    _add_blast_pen_body(m, earth, sandbag, sandbag_alt, timber)
 
-    # 6 stout timber net-support poles rising from the parapet crest
+    # 7 stout timber net-support poles rising cleanly from the parapet crest
     poles = [
-        (-8.6, -7.2, 4.75), (0.0, -7.4, 4.90), (8.6, -7.2, 4.75),
-        (-8.6, -1.6, 4.65), (8.6, -1.6, 4.65),
-        (-8.6, 3.8, 4.55), (8.6, 3.8, 4.55),
+        (-8.8, -7.2, 4.70), (0.0, -7.4, 4.88), (8.8, -7.2, 4.70),
+        (-8.8, -1.8, 4.62), (8.8, -1.8, 4.62),
+        (-8.8, 3.2, 4.52), (8.8, 3.2, 4.52),
     ]
     for px, py, pz in poles:
         m.cylinder(px, py, 2.30, pz, 0.11, 0.09, 6, timber)
-        # Spreader cross-cap to hold netting
-        m.box(px, py, pz - 0.06, 0.95, 0.14, 0.10, timber)
-        m.box(px, py, pz - 0.06, 0.14, 0.95, 0.10, timber)
+        m.box(px, py, pz - 0.06, 0.92, 0.14, 0.10, timber)
+        m.box(px, py, pz - 0.06, 0.14, 0.92, 0.10, timber)
 
-    # Draped mottled camouflage netting grid over rear 2/3 of pen (y = -7.6..+4.0)
+    # Draped mottled camouflage netting grid over rear 2/3 of pen (y = -7.4..+3.4)
     nx, ny = 6, 4
-    xs = [-8.9 + i * (17.8 / nx) for i in range(nx + 1)]
-    ys = [-7.5 + j * (11.5 / ny) for j in range(ny + 1)]
+    xs = [-8.85 + i * (17.7 / nx) for i in range(nx + 1)]
+    ys = [-7.35 + j * (10.75 / ny) for j in range(ny + 1)]
 
     def net_z(x: float, y: float) -> float:
-        # Higher at poles, organically sagged between spans (stays >= 4.25 m over Spitfire tail)
-        edge_drop = 0.25 * (abs(x) / 8.9) ** 2
-        sag = 0.28 * math.sin(math.pi * (x + 8.9) / 17.8) * math.cos(math.pi * (y + 1.8) / 11.5)
-        ripple = 0.08 * math.sin(x * 0.7) * math.cos(y * 0.6)
-        return 4.68 - sag - edge_drop * 0.2 + ripple
+        edge_drop = 0.22 * (abs(x) / 8.85) ** 2
+        sag = 0.26 * math.sin(math.pi * (x + 8.85) / 17.7) * math.cos(math.pi * (y + 2.0) / 10.75)
+        ripple = 0.09 * math.sin(x * 0.75) * math.cos(y * 0.65)
+        return 4.66 - sag - edge_drop * 0.2 + ripple
 
     for i in range(nx):
         for j in range(ny):
-            # Leave slight irregular cutout on front corners for organic wartime silhouette
             if j == ny - 1 and (i == 0 or i == nx - 1):
                 continue
             v00 = (xs[i], ys[j], net_z(xs[i], ys[j]))
@@ -557,23 +564,23 @@ def build_blast_pen_camo(m: MeshBuilder) -> None:
             mat = scrim_green if (i * 3 + j * 5) % 3 != 0 else scrim_brown
             m.quad(v00, v10, v11, v01, mat, smooth=True)
 
-    # Draped side netting skirts down to parapet tops (left, right, rear)
-    for j in range(ny):
+    # Draped side netting skirts anchored neatly onto the parapet crest (never hanging out in mid-air!)
+    for j in range(ny - 1):
         mat = scrim_brown if j % 2 == 0 else scrim_green
-        # Left skirt
+        # Left skirt anchored at x = -9.05, z = 2.68 (top of earth parapet)
         m.quad(
-            (-8.9, ys[j], net_z(-8.9, ys[j])),
-            (-8.9, ys[j + 1], net_z(-8.9, ys[j + 1])),
-            (-9.6, ys[j + 1], 2.55),
-            (-9.6, ys[j], 2.55),
+            (-8.85, ys[j], net_z(-8.85, ys[j])),
+            (-8.85, ys[j + 1], net_z(-8.85, ys[j + 1])),
+            (-9.05, ys[j + 1], 2.66),
+            (-9.05, ys[j], 2.66),
             mat,
         )
-        # Right skirt
+        # Right skirt anchored at x = +9.05, z = 2.68
         m.quad(
-            (8.9, ys[j + 1], net_z(8.9, ys[j + 1])),
-            (8.9, ys[j], net_z(8.9, ys[j])),
-            (9.6, ys[j], 2.55),
-            (9.6, ys[j + 1], 2.55),
+            (8.85, ys[j + 1], net_z(8.85, ys[j + 1])),
+            (8.85, ys[j], net_z(8.85, ys[j])),
+            (9.05, ys[j], 2.66),
+            (9.05, ys[j + 1], 2.66),
             mat,
         )
     for i in range(nx):
@@ -581,8 +588,8 @@ def build_blast_pen_camo(m: MeshBuilder) -> None:
         m.quad(
             (xs[i + 1], ys[0], net_z(xs[i + 1], ys[0])),
             (xs[i], ys[0], net_z(xs[i], ys[0])),
-            (xs[i], -8.6, 2.55),
-            (xs[i + 1], -8.6, 2.55),
+            (xs[i], -7.85, 2.66),
+            (xs[i + 1], -7.85, 2.66),
             mat,
         )
 
