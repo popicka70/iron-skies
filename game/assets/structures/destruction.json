@@ -1,0 +1,223 @@
+{
+  "version": 1,
+  "notes": "Spec 0022 blast-only structural hardness per building archetype and landmark kind. Guns and cannons never damage buildings (owner decision 2026-12-07); damage is calibrated against StoreSystem.DamagePerKgExplosive = 12.0 (500 lb GP an-m64-500 = 816 max blast, 1,000 lb MC uk-mc-1000 = 2,448, 4,000 lb HC uk-hc-4000 = 16,320).",
+  "stageThresholds": {
+    "lightPercent": 90,
+    "guttedPercent": 60,
+    "rubblePercent": 15
+  },
+  "fire": {
+    "activeFireSeconds": 180,
+    "smoulderingSeconds": 300
+  },
+  "default": {
+    "maxHp": 1000,
+    "fireChance": 0.30,
+    "rubbleHeightM": 2.2
+  },
+  "archetypes": [
+    {
+      "id": "shed",
+      "maxHp": 300,
+      "fireChance": 0.55,
+      "rubbleHeightM": 1.8,
+      "notes": "Timber/corrugated agricultural outbuilding."
+    },
+    {
+      "id": "barn",
+      "maxHp": 300,
+      "fireChance": 0.55,
+      "rubbleHeightM": 1.8,
+      "notes": "Timber/stone rural barn with combustible roof and hay."
+    },
+    {
+      "id": "hangar",
+      "maxHp": 300,
+      "fireChance": 0.45,
+      "rubbleHeightM": 2.0,
+      "notes": "Steel-framed airfield hangar; light cladding yields easily to blast."
+    },
+    {
+      "id": "windmill",
+      "maxHp": 300,
+      "fireChance": 0.50,
+      "rubbleHeightM": 1.8,
+      "notes": "Timber or brick windmill tower."
+    },
+    {
+      "id": "house",
+      "maxHp": 600,
+      "fireChance": 0.40,
+      "rubbleHeightM": 2.0,
+      "notes": "Detached brick/masonry/timber residential house."
+    },
+    {
+      "id": "farmhouse",
+      "maxHp": 600,
+      "fireChance": 0.40,
+      "rubbleHeightM": 2.0,
+      "notes": "Rural stone or brick farmhouse."
+    },
+    {
+      "id": "townhouse",
+      "maxHp": 1000,
+      "fireChance": 0.30,
+      "rubbleHeightM": 2.2,
+      "notes": "Multi-storey urban masonry terrace / townhouse."
+    },
+    {
+      "id": "apartment",
+      "maxHp": 1000,
+      "fireChance": 0.30,
+      "rubbleHeightM": 2.2,
+      "notes": "Multi-storey European apartment block."
+    },
+    {
+      "id": "station",
+      "maxHp": 1000,
+      "fireChance": 0.25,
+      "rubbleHeightM": 2.2,
+      "notes": "Railway station hall / depot."
+    },
+    {
+      "id": "industrial",
+      "maxHp": 1800,
+      "fireChance": 0.25,
+      "rubbleHeightM": 2.5,
+      "notes": "Heavy masonry/steel factory hall or warehouse."
+    },
+    {
+      "id": "works",
+      "maxHp": 1800,
+      "fireChance": 0.25,
+      "rubbleHeightM": 2.5,
+      "notes": "Landmark power station / heavy industrial works."
+    },
+    {
+      "id": "chimney",
+      "maxHp": 1800,
+      "fireChance": 0.05,
+      "rubbleHeightM": 2.2,
+      "notes": "Brick or concrete industrial smokestack."
+    },
+    {
+      "id": "water_tower",
+      "maxHp": 1800,
+      "fireChance": 0.05,
+      "rubbleHeightM": 2.2,
+      "notes": "Masonry/concrete elevated water tower."
+    },
+    {
+      "id": "church",
+      "maxHp": 2400,
+      "fireChance": 0.20,
+      "rubbleHeightM": 2.5,
+      "notes": "Stone parish church nave."
+    },
+    {
+      "id": "chapel",
+      "maxHp": 2400,
+      "fireChance": 0.20,
+      "rubbleHeightM": 2.3,
+      "notes": "Stone chapel."
+    },
+    {
+      "id": "church_tower",
+      "maxHp": 2400,
+      "fireChance": 0.10,
+      "rubbleHeightM": 2.5,
+      "notes": "Generated stone church bell tower / spire (addressed independently via | 7)."
+    },
+    {
+      "id": "manor",
+      "maxHp": 2400,
+      "fireChance": 0.25,
+      "rubbleHeightM": 2.4,
+      "notes": "Heavy stone manor house."
+    },
+    {
+      "id": "chateau",
+      "maxHp": 2400,
+      "fireChance": 0.25,
+      "rubbleHeightM": 2.5,
+      "notes": "Large stone chateau."
+    },
+    {
+      "id": "lighthouse",
+      "maxHp": 2400,
+      "fireChance": 0.05,
+      "rubbleHeightM": 2.4,
+      "notes": "Thick-walled coastal stone lighthouse."
+    },
+    {
+      "id": "belfry",
+      "maxHp": 2400,
+      "fireChance": 0.15,
+      "rubbleHeightM": 2.5,
+      "notes": "Civic masonry belfry landmark."
+    },
+    {
+      "id": "tower",
+      "maxHp": 2400,
+      "fireChance": 0.10,
+      "rubbleHeightM": 2.5,
+      "notes": "Free-standing landmark tower."
+    },
+    {
+      "id": "cathedral",
+      "maxHp": 4500,
+      "fireChance": 0.15,
+      "rubbleHeightM": 3.0,
+      "notes": "Monumental stone cathedral."
+    },
+    {
+      "id": "abbey",
+      "maxHp": 4500,
+      "fireChance": 0.15,
+      "rubbleHeightM": 3.0,
+      "notes": "Monumental stone abbey."
+    },
+    {
+      "id": "castle",
+      "maxHp": 4500,
+      "fireChance": 0.10,
+      "rubbleHeightM": 3.0,
+      "notes": "Thick curtain-wall medieval stone castle."
+    },
+    {
+      "id": "bridge_arch",
+      "maxHp": 4500,
+      "fireChance": 0.05,
+      "rubbleHeightM": 2.5,
+      "notes": "Masonry/steel arch bridge landmark (span collapse deferred to Phase 7)."
+    },
+    {
+      "id": "bridge_bascule",
+      "maxHp": 4500,
+      "fireChance": 0.05,
+      "rubbleHeightM": 2.5,
+      "notes": "Steel bascule bridge landmark (span collapse deferred to Phase 7)."
+    },
+    {
+      "id": "fort",
+      "maxHp": 15000,
+      "fireChance": 0.05,
+      "rubbleHeightM": 3.2,
+      "notes": "Reinforced concrete/masonry fortification."
+    },
+    {
+      "id": "pen",
+      "maxHp": 25000,
+      "fireChance": 0.05,
+      "rubbleHeightM": 3.5,
+      "notes": "Reinforced concrete U-boat pen bunker."
+    },
+    {
+      "id": "dam",
+      "maxHp": 30000,
+      "fireChance": 0.0,
+      "rubbleHeightM": 3.5,
+      "notes": "Massive masonry/concrete hydroelectric dam (breach geometry deferred to Phase 7)."
+    }
+  ]
+}
