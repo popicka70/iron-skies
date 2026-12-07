@@ -37,15 +37,15 @@ COL_YS = (-4.25, 4.35)
 
 def make_materials():
     return {
-        "stone": material("SandstoneMain", (0.49, 0.42, 0.32), 0.88),
-        "stone_warm": material("SandstoneWarm", (0.54, 0.46, 0.36), 0.86),
-        "trim": material("SandstoneTrim", (0.38, 0.33, 0.26), 0.90),
-        "relief": material("SandstoneRelief", (0.31, 0.27, 0.21), 0.92),
-        "plinth": material("StonePlinth", (0.24, 0.23, 0.21), 0.94),
-        "attic_roof": material("AtticLead", (0.28, 0.28, 0.27), 0.82),
-        "copper": material("VerdigrisCopper", (0.21, 0.34, 0.27), 0.58, metallic=0.28),
-        "bronze": material("QuadrigaBronze", (0.14, 0.26, 0.20), 0.46, metallic=0.45),
-        "dark": material("WindowRecess", (0.10, 0.10, 0.11), 0.78),
+        "stone": material("SandstoneMain", (0.28, 0.23, 0.16), 0.90),
+        "stone_warm": material("SandstoneWarm", (0.33, 0.27, 0.19), 0.88),
+        "trim": material("SandstoneTrim", (0.21, 0.17, 0.12), 0.91),
+        "relief": material("SandstoneRelief", (0.17, 0.14, 0.10), 0.93),
+        "plinth": material("StonePlinth", (0.13, 0.12, 0.11), 0.95),
+        "attic_roof": material("AtticLead", (0.13, 0.14, 0.15), 0.84),
+        "copper": material("VerdigrisCopper", (0.12, 0.24, 0.18), 0.58, metallic=0.30),
+        "bronze": material("QuadrigaBronze", (0.10, 0.20, 0.15), 0.46, metallic=0.48),
+        "dark": material("WindowRecess", (0.06, 0.06, 0.07), 0.80),
     }
 
 
@@ -206,7 +206,7 @@ def add_torhaus(m, sign, mats, lod):
     warm = mats["stone_warm"]
     trim = mats["trim"]
     plinth = mats["plinth"]
-    copper = mats["copper"]
+    copper = mats["attic_roof"]
     dark = mats["dark"]
 
     # Coordinates mirrored across x = 0 for north/south symmetry
@@ -296,7 +296,7 @@ def build(m, lod):
     relief = mats["relief"]
     plinth = mats["plinth"]
     bronze = mats["bronze"]
-    copper = mats["copper"]
+    copper = mats["attic_roof"]
 
     # --- 1. Below-grade masonry footings under the 6 pier/column axes ---
     # Keeps all 5 passageways cleanly open above z = 0 while extending to BASE = -10 m

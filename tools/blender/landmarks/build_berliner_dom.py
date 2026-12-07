@@ -36,15 +36,15 @@ BASE = -10.0
 
 def make_materials():
     return {
-        "stone": material("DomSandstone", (0.49, 0.45, 0.37), 0.87),
-        "stone_dark": material("DomWeathered", (0.38, 0.35, 0.29), 0.90),
-        "trim": material("DomTrim", (0.55, 0.50, 0.41), 0.85),
-        "plinth": material("DomPlinth", (0.28, 0.27, 0.24), 0.94),
-        "copper": material("DomCopper", (0.18, 0.31, 0.25), 0.55, metallic=0.32),
-        "copper_dark": material("DomCopperRib", (0.14, 0.22, 0.18), 0.50, metallic=0.40),
-        "roof": material("DomSlate", (0.20, 0.22, 0.23), 0.78),
+        "stone": material("DomSandstone", (0.26, 0.24, 0.19), 0.89),
+        "stone_dark": material("DomWeathered", (0.18, 0.17, 0.14), 0.92),
+        "trim": material("DomTrim", (0.32, 0.29, 0.23), 0.87),
+        "plinth": material("DomPlinth", (0.14, 0.13, 0.12), 0.95),
+        "copper": material("DomCopper", (0.10, 0.24, 0.18), 0.55, metallic=0.34),
+        "copper_dark": material("DomCopperRib", (0.07, 0.17, 0.13), 0.50, metallic=0.42),
+        "roof": material("DomSlate", (0.12, 0.13, 0.14), 0.80),
         "gold": material("DomGilt", (0.64, 0.50, 0.18), 0.34, metallic=0.78),
-        "dark": material("DomWindow", (0.09, 0.09, 0.11), 0.78),
+        "dark": material("DomWindow", (0.05, 0.05, 0.06), 0.80),
     }
 
 

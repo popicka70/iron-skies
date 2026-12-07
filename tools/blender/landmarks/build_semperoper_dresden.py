@@ -34,14 +34,14 @@ BASE = -10.0
 
 def make_materials():
     return {
-        "stone": material("SemperSandstone", (0.31, 0.29, 0.24), 0.89),
-        "rustic": material("SemperRustic", (0.24, 0.22, 0.19), 0.93),
-        "trim": material("SemperTrim", (0.38, 0.35, 0.29), 0.86),
-        "plinth": material("SemperPlinth", (0.19, 0.18, 0.16), 0.95),
-        "roof": material("SemperCopperZinc", (0.16, 0.23, 0.20), 0.58, metallic=0.38),
-        "roof_dark": material("SemperRoofDark", (0.12, 0.17, 0.16), 0.56, metallic=0.42),
-        "bronze": material("SemperBronze", (0.13, 0.16, 0.14), 0.42, metallic=0.68),
-        "dark": material("SemperWindow", (0.07, 0.07, 0.08), 0.82),
+        "stone": material("SemperSandstone", (0.19, 0.18, 0.14), 0.91),
+        "rustic": material("SemperRustic", (0.14, 0.13, 0.11), 0.94),
+        "trim": material("SemperTrim", (0.25, 0.23, 0.19), 0.88),
+        "plinth": material("SemperPlinth", (0.11, 0.10, 0.09), 0.96),
+        "roof": material("SemperCopperZinc", (0.10, 0.18, 0.15), 0.58, metallic=0.40),
+        "roof_dark": material("SemperRoofDark", (0.07, 0.13, 0.12), 0.56, metallic=0.44),
+        "bronze": material("SemperBronze", (0.08, 0.11, 0.09), 0.42, metallic=0.70),
+        "dark": material("SemperWindow", (0.04, 0.04, 0.05), 0.84),
     }
 
 

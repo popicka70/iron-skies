@@ -36,17 +36,17 @@ BASE = -12.0
 
 def make_materials():
     return {
-        "stone": material("ReichstagSandstone", (0.46, 0.43, 0.37), 0.88),
-        "stone_dark": material("ReichstagWeathered", (0.37, 0.34, 0.29), 0.90),
-        "trim": material("ReichstagTrim", (0.52, 0.48, 0.41), 0.86),
-        "plinth": material("ReichstagPlinth", (0.28, 0.27, 0.24), 0.94),
-        "roof": material("SlateRoof", (0.20, 0.21, 0.23), 0.78),
-        "copper": material("PatinaCopper", (0.20, 0.30, 0.25), 0.62, metallic=0.25),
-        "iron": material("BurntDomeIron", (0.14, 0.13, 0.12), 0.52, metallic=0.65),
-        "soot": material("FireScorchedHall", (0.11, 0.10, 0.10), 0.95),
-        "brick_infill": material("WartimeBrickInfill", (0.40, 0.34, 0.28), 0.92),
-        "dark": material("WindowVoid", (0.09, 0.09, 0.10), 0.80),
-        "bronze": material("StatuaryBronze", (0.18, 0.22, 0.19), 0.50, metallic=0.45),
+        "stone": material("ReichstagSandstone", (0.24, 0.22, 0.18), 0.90),
+        "stone_dark": material("ReichstagWeathered", (0.17, 0.16, 0.13), 0.92),
+        "trim": material("ReichstagTrim", (0.30, 0.27, 0.22), 0.88),
+        "plinth": material("ReichstagPlinth", (0.14, 0.13, 0.12), 0.95),
+        "roof": material("SlateRoof", (0.11, 0.12, 0.14), 0.80),
+        "copper": material("PatinaCopper", (0.11, 0.22, 0.17), 0.60, metallic=0.28),
+        "iron": material("BurntDomeIron", (0.06, 0.06, 0.06), 0.52, metallic=0.68),
+        "soot": material("FireScorchedHall", (0.06, 0.05, 0.05), 0.96),
+        "brick_infill": material("WartimeBrickInfill", (0.22, 0.17, 0.13), 0.93),
+        "dark": material("WindowVoid", (0.05, 0.05, 0.06), 0.82),
+        "bronze": material("StatuaryBronze", (0.10, 0.14, 0.12), 0.50, metallic=0.48),
     }
 
 

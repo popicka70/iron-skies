@@ -35,18 +35,18 @@ BASE = -10.0
 
 def make_materials():
     return {
-        "stone": material("ZwingerSandstone", (0.31, 0.29, 0.24), 0.89),
-        "stone_dark": material("ZwingerWeathered", (0.23, 0.21, 0.18), 0.92),
-        "trim": material("ZwingerTrim", (0.39, 0.36, 0.30), 0.87),
-        "plinth": material("ZwingerPlinth", (0.20, 0.19, 0.17), 0.95),
-        "copper": material("ZwingerCopper", (0.14, 0.27, 0.21), 0.56, metallic=0.36),
-        "copper_dark": material("ZwingerCopperDark", (0.10, 0.20, 0.16), 0.52, metallic=0.42),
+        "stone": material("ZwingerSandstone", (0.19, 0.18, 0.14), 0.91),
+        "stone_dark": material("ZwingerWeathered", (0.13, 0.12, 0.10), 0.94),
+        "trim": material("ZwingerTrim", (0.25, 0.23, 0.19), 0.89),
+        "plinth": material("ZwingerPlinth", (0.11, 0.10, 0.09), 0.96),
+        "copper": material("ZwingerCopper", (0.09, 0.22, 0.16), 0.56, metallic=0.38),
+        "copper_dark": material("ZwingerCopperDark", (0.06, 0.16, 0.12), 0.52, metallic=0.44),
         "gold": material("KronentorCrownGold", (0.68, 0.54, 0.18), 0.32, metallic=0.80),
-        "dark": material("ZwingerWindow", (0.07, 0.07, 0.08), 0.82),
+        "dark": material("ZwingerWindow", (0.04, 0.04, 0.05), 0.84),
         # Muted terrain-toned courtyard garden surfaces (no glare!)
-        "gravel": material("CourtGravel", (0.27, 0.25, 0.22), 0.96),
-        "lawn": material("CourtLawn", (0.16, 0.23, 0.14), 0.94),
-        "water": material("CourtPool", (0.09, 0.14, 0.16), 0.28),
+        "gravel": material("CourtGravel", (0.17, 0.16, 0.14), 0.96),
+        "lawn": material("CourtLawn", (0.10, 0.17, 0.09), 0.95),
+        "water": material("CourtPool", (0.06, 0.10, 0.12), 0.28),
     }
 
 

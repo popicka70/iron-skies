@@ -36,13 +36,13 @@ CX = -3.60  # Center of square body and Stone Bell dome inside way/23040893
 def make_materials():
     return {
         # Soot-darkened 1944 Elbe sandstone (per pre-1945 photochroms & photos)
-        "stone": material("DresdenSootStone", (0.33, 0.30, 0.25), 0.90),
-        "stone_dark": material("DresdenBellSoot", (0.24, 0.22, 0.19), 0.92),
-        "trim": material("DresdenTrimStone", (0.41, 0.37, 0.31), 0.88),
-        "plinth": material("DresdenPlinth", (0.22, 0.21, 0.19), 0.95),
-        "copper": material("DresdenPatinaCopper", (0.19, 0.29, 0.24), 0.56, metallic=0.32),
+        "stone": material("DresdenSootStone", (0.18, 0.17, 0.14), 0.92),
+        "stone_dark": material("DresdenBellSoot", (0.12, 0.11, 0.09), 0.94),
+        "trim": material("DresdenTrimStone", (0.24, 0.22, 0.18), 0.90),
+        "plinth": material("DresdenPlinth", (0.11, 0.10, 0.09), 0.96),
+        "copper": material("DresdenPatinaCopper", (0.10, 0.22, 0.17), 0.56, metallic=0.35),
         "gold": material("DresdenGiltCross", (0.64, 0.50, 0.18), 0.34, metallic=0.78),
-        "dark": material("DresdenWindow", (0.08, 0.08, 0.09), 0.80),
+        "dark": material("DresdenWindow", (0.04, 0.04, 0.05), 0.82),
     }
 
 

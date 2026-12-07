@@ -38,14 +38,14 @@ BASE = -10.0
 
 def make_materials():
     return {
-        "stone": material("TuffStone", (0.44, 0.41, 0.36), 0.90),
-        "stone_dark": material("TuffWeathered", (0.32, 0.30, 0.27), 0.92),
-        "soot": material("FireScorchedStone", (0.18, 0.17, 0.16), 0.96),
-        "trim": material("StoneTrim", (0.50, 0.46, 0.40), 0.88),
-        "plinth": material("StonePlinth", (0.26, 0.25, 0.23), 0.94),
-        "rubble": material("BurntRubble", (0.23, 0.21, 0.19), 0.96),
-        "slate": material("DamagedSlate", (0.18, 0.19, 0.21), 0.82),
-        "dark": material("EmptyOpening", (0.07, 0.07, 0.08), 0.85),
+        "stone": material("TuffStone", (0.21, 0.19, 0.16), 0.92),
+        "stone_dark": material("TuffWeathered", (0.14, 0.13, 0.11), 0.94),
+        "soot": material("FireScorchedStone", (0.08, 0.07, 0.07), 0.97),
+        "trim": material("StoneTrim", (0.26, 0.24, 0.20), 0.90),
+        "plinth": material("StonePlinth", (0.13, 0.12, 0.11), 0.95),
+        "rubble": material("BurntRubble", (0.11, 0.10, 0.09), 0.97),
+        "slate": material("DamagedSlate", (0.10, 0.11, 0.13), 0.84),
+        "dark": material("EmptyOpening", (0.04, 0.04, 0.05), 0.86),
     }
 
 

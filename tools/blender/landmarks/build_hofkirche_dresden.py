@@ -34,14 +34,14 @@ BASE = -12.0
 
 def make_materials():
     return {
-        "stone": material("HofkircheSandstone", (0.30, 0.28, 0.24), 0.90),
-        "stone_dark": material("HofkircheSoot", (0.22, 0.20, 0.17), 0.93),
-        "trim": material("HofkircheTrim", (0.38, 0.35, 0.30), 0.87),
-        "plinth": material("HofkirchePlinth", (0.18, 0.17, 0.15), 0.95),
-        "copper": material("HofkircheCopper", (0.14, 0.27, 0.21), 0.56, metallic=0.38),
-        "copper_dark": material("HofkircheCopperDark", (0.10, 0.20, 0.16), 0.52, metallic=0.44),
+        "stone": material("HofkircheSandstone", (0.18, 0.17, 0.14), 0.92),
+        "stone_dark": material("HofkircheSoot", (0.12, 0.11, 0.09), 0.94),
+        "trim": material("HofkircheTrim", (0.24, 0.22, 0.18), 0.89),
+        "plinth": material("HofkirchePlinth", (0.10, 0.10, 0.09), 0.96),
+        "copper": material("HofkircheCopper", (0.09, 0.21, 0.16), 0.56, metallic=0.40),
+        "copper_dark": material("HofkircheCopperDark", (0.06, 0.15, 0.12), 0.52, metallic=0.46),
         "gold": material("HofkircheCrossGold", (0.68, 0.54, 0.18), 0.32, metallic=0.80),
-        "dark": material("HofkircheWindow", (0.07, 0.07, 0.08), 0.82),
+        "dark": material("HofkircheWindow", (0.04, 0.04, 0.05), 0.84),
     }
 
 

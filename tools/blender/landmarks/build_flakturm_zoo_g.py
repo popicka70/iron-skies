@@ -31,12 +31,12 @@ BASE = -14.0
 
 def make_materials():
     return {
-        "conc": material("FlakConcrete", (0.39, 0.38, 0.36), 0.92),
-        "conc_dark": material("FlakConcreteDark", (0.29, 0.28, 0.27), 0.94),
-        "conc_top": material("FlakConcreteTop", (0.45, 0.44, 0.41), 0.90),
-        "plinth": material("FlakPlinth", (0.24, 0.23, 0.22), 0.96),
-        "steel": material("FlakSteel", (0.16, 0.17, 0.18), 0.56, metallic=0.55),
-        "dark": material("ShutterRecess", (0.08, 0.08, 0.09), 0.82),
+        "conc": material("FlakConcrete", (0.18, 0.18, 0.17), 0.94),
+        "conc_dark": material("FlakConcreteDark", (0.13, 0.13, 0.12), 0.95),
+        "conc_top": material("FlakConcreteTop", (0.22, 0.22, 0.20), 0.92),
+        "plinth": material("FlakPlinth", (0.11, 0.11, 0.10), 0.96),
+        "steel": material("FlakSteel", (0.08, 0.09, 0.09), 0.56, metallic=0.58),
+        "dark": material("ShutterRecess", (0.04, 0.04, 0.05), 0.84),
     }
 
 
