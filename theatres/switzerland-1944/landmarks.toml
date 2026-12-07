@@ -1,0 +1,94 @@
+# R27 (spec 0010, switzerland-1944). Geometry anchors are from the pinned
+# Switzerland extract (switzerland-261204.osm.pbf). Switzerland was neutral in
+# mid-1944; all landmarks depict intact mid-1944 architectural exteriors only
+# (no flags, banners, or insignia). See docs/art/landmark-references.md for
+# period and dimensional citations.
+
+[[landmark]]
+id = "bern-munster"
+name = "Bern Münster"
+kind = "cathedral"
+source = "osm"
+osm = "way/7996249"
+height_m = 35.6 # Late-Gothic three-aisled hall/basilica nave ridge (1421-1575), intact in mid-1944.
+west_towers_m = 100.6 # Central western openwork spire completed 1889-1893 by August Beyer (tallest church tower in Switzerland).
+model = "bern-munster"
+model_heading_deg = 78 # +X ENE toward the 5/8 polygonal east apse (long edge bears 77.81 deg).
+
+[[landmark]]
+id = "bundeshaus"
+name = "Bundeshaus (Federal Palace)"
+kind = "chateau"
+source = "osm"
+osm = "way/254958900" # Bundeshaus - Parlamentsgebaeude (1894-1902, Hans Wilhelm Auer); intact mid-1944.
+height_m = 64.0 # Ribbed patinated copper central dome & octagonal cupola lantern (OSM height=64).
+model = "bundeshaus"
+model_heading_deg = 75 # +X ENE along Bundesplatz north facade (oriented envelope long edge bears 75.33 deg); full 3-wing complex with West (way/27132721) and East (way/219338374) wings suppressed via precincts.tres.
+
+[[landmark]]
+id = "grossmunster"
+name = "Zürich Grossmünster"
+kind = "cathedral"
+source = "osm"
+osm = "way/36916418" # Romanesque twin-tower former collegiate church (1100-1220) with 1787 Haggenmacher domed octagonal crowns and 1849 choir fleche; intact mid-1944.
+height_m = 35.0 # Romanesque basilica nave roof ridge (Schiff Grossmunster way/237488763).
+west_towers_m = 62.0 # Twin Karlsturm & Glockenturm west towers (OSM building:part height=62).
+crossing_m = 56.0 # Slender terracotta-red choir ridge fleche (Dachreiter way/237489851, OSM height=56).
+model = "grossmunster"
+model_heading_deg = 117 # +X ESE from twin west front toward east choir (oriented envelope long edge bears 117.08 deg).
+
+[[landmark]]
+id = "fraumunster"
+name = "Zürich Fraumünster"
+kind = "church"
+source = "osm"
+osm = "way/89967877" # Three-aisled Gothic basilica with Romanesque choir and 85 m north tower green copper spire; intact mid-1944.
+height_m = 29.8 # Gothic nave and choir roof ridge (OSM height=30).
+crossing_m = 85.0 # Slender patinated green copper spire on north choir/transept tower (way/1181160880, 1732 clock gables).
+crossing_spire = true
+model = "fraumunster"
+model_heading_deg = 87 # +X East from west entrance toward Limmat east choir (oriented envelope long edge bears 86.65 deg).
+
+[[landmark]]
+id = "chillon-castle"
+name = "Château de Chillon"
+kind = "castle"
+source = "osm"
+osm = "relation/6501627" # Lake Geneva island fortress (12th-13th c. Savoyard water castle); intact mid-1944.
+height_m = 21.8 # Lakeward Grand Hall / Palas roof ridges over the rock islet.
+keep_m = 32.0 # Central Donjon rectangular keep (way/134933836) + 25 m Savoyard curtain towers + covered wooden entry bridge (way/636353874), with all 22 flanking castle OSM records suppressed via precincts.tres.
+model = "chillon-castle"
+model_heading_deg = 61 # +X ENE across central Donjon toward shore (oriented envelope long edge bears 61.25 deg).
+
+[[landmark]]
+id = "kapellbrucke"
+name = "Kapellbrücke & Wasserturm"
+kind = "bridge_bascule"
+source = "osm"
+osm = "way/396669328" # Covered wooden diagonal footbridge across the Reuss (1333, 204.7 m post-1835 embankment alignment, intact mid-1944 prior to 1993 fire) + octagonal stone Wasserturm (way/35862663, 34.5 m, generic townhouse suppressed via precincts.tres).
+height_m = 35.2 # Octagonal stone Wasserturm pinnacle; covered bridge deck at +2.6 m (ridge +7.1 m) on timber pile bents.
+model = "kapellbrucke"
+model_heading_deg = 32 # +X NNE across the Reuss toward Rathausquai/Kapellplatz (oriented envelope long edge bears 31.52 deg).
+
+[[landmark]]
+id = "basel-munster"
+name = "Basel Münster"
+kind = "cathedral"
+source = "osm"
+osm = "way/137472252" # Red sandstone Romanesque-Gothic cathedral on the Pfalz Rhine terrace (1019-1500); intact mid-1944.
+height_m = 32.2 # Patterned glazed-tile nave and choir roof ridge.
+west_towers_m = 64.2 # Unequal openwork west spires: Georgsturm (N, way/407464919, 64.2 m) and Martinsturm (S, way/407464920, 62.7 m).
+model = "basel-munster"
+model_heading_deg = 46 # +X NE toward the 5/8 polygonal east apse overlooking the Rhine (oriented envelope long edge bears 45.91 deg).
+
+[[landmark]]
+id = "st-pierre-geneva"
+name = "St. Pierre Cathedral, Geneva"
+kind = "cathedral"
+source = "osm"
+osm = "way/397737238" # Romanesque-Gothic cathedral with 1752-56 Neoclassical west portico, Chapel of the Maccabees, twin transept towers, and 1895 green copper crossing fleche; intact mid-1944.
+height_m = 28.8 # Terracotta nave and choir roof ridge.
+crossing_m = 71.0 # Central Gothic green-copper crossing fleche spire (flanked by Tour Nord 46.2 m and Tour Sud 43.5 m).
+crossing_spire = true
+model = "st-pierre-geneva"
+model_heading_deg = 106 # +X ESE from Corinthian west portico toward polygonal east choir apse (oriented envelope long edge bears 106.44 deg).
