@@ -1,7 +1,8 @@
 # Authored landmark references
 
-The landmark meshes and material palettes are original Iron Skies art, **CC BY 4.0**.
-No reference image, scan, or third-party texture is embedded or shipped. The pinned
+The landmark meshes and material palettes are original Iron Skies art, **protected
+under ADR-0015** (all rights reserved; see `LICENSE-ASSETS.md`). No reference image,
+scan, or third-party texture is embedded or shipped. The pinned
 OSM footprints are placement and plan-check data, not mesh source art; they remain under ODbL 1.0
 with attribution to OpenStreetMap contributors.
 
@@ -899,3 +900,104 @@ are the real-scale v0 self-review views at `<id>-model.jpg`.
 | Uspenski Cathedral | [From the SW over the harbour](../media/structures/uspenski-cathedral.jpg): the brick nave with its green tent roofs, central cupola and gilded domes stands on the Katajanokka headland with the market square empty in front; the portico columns and corner turrets read. Honest flaws: the sun washes the brick to a pale salmon against the photographs' red brick, and the bell tower (a separate OSM object, not modelled) leaves the skyline one accent short. |
 | Turku Castle (1944 ruin) | [From the SW over the Aura](../media/structures/turku-castle.jpg): the roofless pale-stone shell with its open courts, window voids and standing gables sits on the harbour headland with the river on the right and the town behind; the ruin reads as an unroofed ring of walls, which is the 1944 state. Honest flaws: the foreground is bare 1944 ground (the town fabric stops short of the shore) and the round-tower shell reads as a plain cylinder at this range. |
 | Olavinlinna | [Across Kyrönsalmi from the north](../media/structures/olavinlinna.jpg): the pale granite curtain with the three verdigris-coned round towers, the church spire and the yard ranges stand on the rock island with the town on the right shore; the wall walk and the tower cones carry the skyline. Honest flaws: the island rock shelf reads as a flat pale ring at this light, and the smoothed curtain loses the mapped ring's south-face jags (deliberate — see the fit note above). |
+
+### South-west France: R33 (1944)
+
+Eight `france-southwest-1944` entries: seven authored GLBs plus the Bordeaux
+U-boat base, which uses the `pen` recipe (the playbook and architecture note
+do not support an authored-model override on that kind; the recipe is the
+intended massing). The pinned OSM ring/relation gives the placement in the
+`model_placement` oriented-envelope frame (origin = envelope centroid, +X at
+the long-edge bearing), the builder lofts the model in that frame, and
+`check_fit.py` measures the plan IoU against the ring. All photographs
+consulted for shape and colour are CC0, CC BY or public domain; none is
+embedded. The models and the precinct polygons are protected project assets
+(ADR-0015).
+
+| Site | Plan, period and evidence |
+| --- | --- |
+| Base sous-marine de Bordeaux | No authored GLB: `kind = "pen"` on a measured manual box 245 x 162 m (the OSM `way/27589401` covers the pen block plus the adjacent 28 x 73 m building, 312 x 188 m in all). Built September 1941 - summer 1943; 11 pens, eight dry docks; 19 m high; roof 5.6 m over the pens and 3.6 m over the rear servicing area ([uboat.net](https://uboat.net/flotillas/bases/bordeaux.htm); [BETASOM](https://en.wikipedia.org/wiki/BETASOM); [battlefieldsww2](https://www.battlefieldsww2.com/bordeaux-u-boat-bunker.html); [bunkersite](https://bunkersite.com/locations/france/bordeaux/ubb.php)). The 1944 state is the completed, undamaged block; the 11 dark pen mouths face south-west onto the Bassin à flot. |
+| Cathédrale Saint-André, Bordeaux | Plan is the pinned OSM ring `way/80181137` (oriented envelope 128.96 x 54.32 m, long edge bearing 77.04°). 124 m long, 18 m wide at the transept, 29 m vault, twin west spires to 81 m ([aquitaineonline](https://www.aquitaineonline.com/guides-de-visite/bordeaux/12893-cathedrale-saint-andre-bordeaux-orgues-histoire.html); [info-bordeaux](https://info-bordeaux.fr/cathedrale-saint-andre)). The 13th-16th century Gothic rebuild with the 19th-century spires is the 1944 state. The detached Tour Pey-Berland is a separate entry, per the playbook. |
+| Tour Pey-Berland | The mapped `way/79978925` is the four corner buttresses' cross (112.8 m² plus plan), not the square tower; the landmark therefore uses a measured manual square 13.28 x 13.33 m on the same centre and heading (44.837604, -0.576614; 351.243°). Built 1440-c.1500; 66 m to the 1863 statue of Notre-Dame d'Aquitaine ([aquitaineonline](https://www.aquitaineonline.com/guides-de-visite/bordeaux/12893-cathedrale-saint-andre-bordeaux-orgues-histoire.html); [vieux-bordeaux](https://vieux-bordeaux.fr/lieux-monuments/histoire-tour-pey-berland)). The 1944 state is the standing tower. |
+| Basilique Saint-Sernin, Toulouse | Plan is the pinned OSM ring `way/260584755` (oriented envelope 110.29 x 62.76 m, long edge bearing 55.72°). 115 m long, 64 m across the transept, 21 m under the nave vault, octagonal five-tier crossing tower 65 m; built 1070-1300 ([basilique-saint-sernin.fr](https://basilique-saint-sernin.fr/saint-sernin-parcours1en); [Wikipedia](https://en.wikipedia.org/wiki/Basilica_of_Saint-Sernin,_Toulouse)). The 1944 state is the standing Romanesque/Gothic form; the brick is warm orange-red. |
+| Capitole de Toulouse | The OSM `relation/367073` minimum rectangle is 108.37 x 56.51 m and covers the central block, not the two end pavilions; the landmark uses a measured manual box 135.0 x 56.5 m on the same centre and heading (43.604473, 1.444252; 347.907°). The 135 m pink-brick-and-stone Neoclassical façade by Guillaume Cammas dates 1750-60, with eight Caunes-Minervois marble columns; the 1873 Viollet-le-Duc belfry is on the courtyard side and is not modelled ([ykersale](https://www.ykersale.com/capitole-de-toulouse); [Archivision](https://brown.lunaimaging.com/luna/servlet/detail/LUNAIMAGINGIIIFSALADTUA~1~1~180768~180768); [frenchmoments](https://frenchmoments.eu/toulouse-capitole)). The 1944 exterior is the standing façade. |
+| Cité de Carcassonne | Plan is the pinned OSM city-walls relation `relation/20188714` (outer way 27665005, 497.98 x 305.49 m envelope, long edge bearing 7.26°); the 45 named tower ways and the Château Comtal `way/1416120409` are placed from the same relation. About 3 km of double walls and 52 towers, the inner wall 9-12 m and the towers 15-20 m; the château has nine towers and Tour Pinte is the highest; Viollet-le-Duc's 1853-on restoration, including the slate conical roofs, is the 1944 state ([culturalheritageonline](https://culturalheritageonline.com/places/carcassonne-occitanie-france); [machupicchu.org](https://www.machupicchu.org/carcassonne-travel-guide-toulouse-medieval-fortress-unesco.htm); [medievalbooker](https://medievalbooker.com/destinations/carcassonne/lices-and-double-walls)). Only the 45 towers separately mapped in the pinned extract are modelled; the other seven of the historical 52 are not invented. |
+| Cathédrale Sainte-Cécile, Albi | Plan is the pinned OSM ring `way/260816263` (oriented envelope 113.86 x 63.78 m, long edge bearing 69.73°). 113.5 m long, 35 m wide, 40 m wall height, 30 m vault, 2.5 m walls at the base; the west bell-tower donjon is 78 m and was completed in 1480; built 1282-1480 ([albi-tourisme](https://www.albi-tourisme.fr/en/decouvrir-albi/patrimoine-unesco/la-cathedrale-sainte-cecile); [fr.wikipedia](https://fr.wikipedia.org/wiki/Cath%C3%A9drale_Sainte-C%C3%A9cile_d%27Albi); [france-voyage](https://www.france-voyage.com/cities-towns/albi-32703/cathedral-sainte-cecile-14587.htm)). The 1944 state is the standing fortress-cathedral; the brick is a warm orange-brown, not pink. |
+| Oradour-sur-Glane church (1944 ruin) | Plan is the pinned OSM ring `way/176596588` (19.04 x 22.60 m). The 10 June 1944 massacre and fire left the nave roofless and the 16th-century fortified bell tower a stump; the vault partly collapsed in the following weeks ([Waymarking](https://www.waymarking.com/waymarks/WM1BMRW_Ancienne_glise_Saint_Martin_Oradour_sur_Glane_France); [La Croix](https://www.la-croix.com/Culture/L-eglise-village-martyr-Oradour-sur-Glane-doit-subir-travaux-consolidation-2019-06-07-1301027448)). The model is the ruin from late June 1944 onward: standing scorched walls with window voids, broken wall heads, the open nave, the round corner stair turret and the 19.4 m tower stump; the post-war new village church (`way/109157180`, 1953) is not this building. The 8/9 m wall head and 19.4 m stump are estimates from the public-domain ruin photographs, not a survey. |
+
+Measured assets (LOD0/1/2 triangles, GLB bytes, plan IoU against the ring):
+
+| Landmark | Triangles | Bytes | Fit IoU |
+| --- | --- | --- | --- |
+| `bordeaux-cathedral` | 2925 / 1580 / 932 | 287752 | 0.9032 |
+| `tour-pey-berland` | 742 / 398 / 218 | 82148 | 0.9840 |
+| `saint-sernin` | 1672 / 1408 / 474 | 183976 | 0.8803 |
+| `capitole` | 2906 / 1114 / 492 | 248640 | 0.9518 |
+| `carcassonne-cite` | 14826 / 5186 / 3354 | 1252516 | 0.9613 |
+| `albi-cathedral` | 2150 / 1078 / 416 | 190760 | 0.8634 |
+| `oradour-church` | 372 / 209 / 186 | 46148 | 0.9156 |
+
+The Carcassonne fit is measured against the whole enceinte ring while the model
+is the two wall bands, the 45 mapped towers and the château; the hidden yard
+slab fills the ring for the plan check and is buried deep below the hill
+terrain (14 m), so it cannot appear as a podium. The Capitole and Tour
+Pey-Berland entries use measured manual boxes because their OSM rings do not
+cover the full plan (see above). The pen has no GLB and no `check_fit` row.
+
+Per-file list of the consulted photographs (Wikimedia Commons; none embedded,
+all checked downscaled before review):
+
+| File | Licence |
+| --- | --- |
+| `Aerial view Bordeaux-Bacalan, France, 4 June 1944 (291977255).jpg` | PD |
+| `Base sous-marine de Bordeaux.jpg` | CC0 |
+| `Base sous-marine de Bordeaux (intérieur).jpg` | CC0 |
+| `Base sous-marine de Bordeaux (quai intérieur).jpg` | CC0 |
+| `Bordeaux, cathédrale Saint-André - btv1b53168448v.jpg` | PD |
+| `Bordeaux Tour Pey-Berland R01.jpg` | CC BY 3.0 |
+| `Basilique Saint-Sernin de Toulouse 2020 01.jpg` | CC0 |
+| `Toulouse - Saint-Sernin.jpg` | CC0 |
+| `La façade de la basilique Saint-Sernin - A30310.jpg` | CC0 |
+| `Capitole de Toulouse 4.jpg` | PD |
+| `Capitole-27.jpg` | CC0 |
+| `Capitole et croix occitane.jpg` | CC0 |
+| `The Ramparts of Carcassonne (IA mma the ramparts of carcassonne 283107).jpg` | PD |
+| `(1-4-28) Carcassonne, le château (comtal) de la Cité - btv1b531977061.jpg` | PD |
+| `Carcassonne walls and towers count castle.JPG` | CC BY 3.0 |
+| `La Cité Carcassonne (247005731).jpeg` | CC0 |
+| `Albi. Cathédrale Sainte-Cécile Exterieur, GD017562.jpg` | PD |
+| `Albi-Sainte-Cécile-24-Ost-2013-gje.jpg` | CC BY 4.0 |
+| `Albi-cathedral-fortified-brick-towers-low-angle.jpg` | CC0 |
+| `Oradour-sur-Glane-Church-1275.jpg` | PD |
+| `Oradour-sur-Glane-Church-1295.jpg` | PD |
+
+Consulted-and-excluded by licence or subject: the CC BY-SA 3.0 Bordeaux
+U-boat `Base sous-marine de Bordeaux, July 2014 (01–10)` and `Base 1–38 -
+panoramio` sets and `Ateliers métallurgiques de la base sous marine`; the
+CC BY-SA 4.0 `2023 Apse of Cathédrale Saint-André de Bordeaux` and
+`Bordeaux 200 70.jpg`; the CC BY-SA 4.0 Capitole `041 Toulouse Capitole détail
+de la façade`, `At Toulouse 2007 106–112`, `Capitole de Toulouse 001–016` and
+the `Capitolio ... DD` series; the CC BY-SA 4.0 Albi `Albi 01–59` series; the
+CC BY-SA 4.0 Saint-Sernin object photographs; the CC BY-SA 3.0/4.0 Carcassonne
+sets; and the CC BY-SA 4.0 old-church photographs `Eglise Saint-Martin
+d'Oradour-sur-Glane (1).jpg`, `(2).jpg` and `Eglise, Oradour-sur-Glane.jpg`.
+The CC0 `Oradour-sur-Glane 50.JPG` is the 1953 new village church, not the
+ruin, and was excluded on subject.
+
+#### In-engine review (R33)
+
+The eight 1280 × 720 captures (quality 82, Forward+, Radeon RX 9060 XT) are
+from the fixed camera at the spawn, 70° FOV, aimed at the ring centroid; the
+spawn distance and MSL altitude are given per site. The model-only renders are
+the real-scale v0 views at `<id>-model.jpg`.
+
+| Site | View and honest reading |
+| --- | --- |
+| Bordeaux U-boat base | [From the SW](../media/structures/uboat.jpg), ~300 m, 95 m MSL: the dark concrete mass with the 11-bay rhythm and the stepped roof edge stands on the Bassins à flot, the Garonne and the red-roofed Bacalan behind. Flaws: the bay panels read light cream rather than dark pen mouths, and the rear servicing step is subtle at this angle; the adjacent 28 × 73 m building stays a generic record. |
+| Cathédrale Saint-André | [From the SW](../media/structures/saint-andre.jpg), ~300 m, 130 m MSL: the pale limestone cathedral with the twin west spires, the long south flank of flying buttresses, the transept gable, the crossing flèche and the polygonal chevet. Flaws: the buttresses read as a regular white colonnade, the west rose is small at this range, and the stone is whiter than the photograph; the Place Pey-Berland is a large bare square. |
+| Tour Pey-Berland | [From the N](../media/structures/pey-berland.jpg), ~250 m, 120 m MSL: the 66 m tower with its belfry louvres, octagonal spire and corner pinnacles stands beside the cathedral. Flaws: the spire is thin and the shaft plain at this range; the tower reads as a slender vertical, not the richly traceried photograph. |
+| Basilique Saint-Sernin | [From the W](../media/structures/saint-sernin.jpg), ~300 m, 280 m MSL: the dark brick west façade with its rose and gallery, the long nave and the octagonal crossing tower. The brick now reads brown-red rather than pink. Flaws: the transept and chevet are hidden from this side, the tower spire is a simple cone, and the façade mass is flatter than the photograph. |
+| Capitole de Toulouse | [From the E](../media/structures/capitole.jpg), ~300 m, 240 m MSL: the 135 m façade with the central pediment and eight columns, the balustrade, the end pavilions and the Place du Capitole. Flaws: the façade field reads pale pink while the central pavilion is brown-red, the columns are small at this range, and the low hipped roof is a large grey area from above. |
+| Cité de Carcassonne | [From the S](../media/structures/carcassonne.jpg), ~450 m, 230 m MSL: the double walls, the towers with slate cones, the Château Comtal and the dense generic houses inside the enceinte. Flaws: the east wall is nearly edge-on and partly hidden by the hill, so its towers read as a row of pale silos; the 30 m DEM leaves the Cité on a flat plain rather than a promontory. |
+| Cathédrale Sainte-Cécile d'Albi | [From the W](../media/structures/albi.jpg), ~350 m, 330 m MSL: the dark brick fortress block, the round buttress turrets, the tall west tower, the Tarn and the brick bridge. The brick now reads warm brown-red. Flaws: the tower is a flat-topped block with a small lantern rather than the photograph's crown, the buttress caps read as pale pinnacles, and the cathedral is less dominant over the town than in the photograph. |
+| Oradour-sur-Glane church | [From the S](../media/structures/oradour.jpg), ~150 m, 320 m MSL: the small dark roofless shell and tower stump in open green field, with the new village only as distant roofs. Flaws: at this range the ruin reads as a small intact building; the broken wall heads and window voids are only a few pixels, and the ruined village is not modelled. The post-war new church is not this asset. |
