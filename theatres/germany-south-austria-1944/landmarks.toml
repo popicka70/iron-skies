@@ -5,6 +5,21 @@
 # no regime flags, banners or reliefs.
 
 [[landmark]]
+id = "nuremberg-kaiserburg"
+name = "Imperial Castle (Kaiserburg), Nuremberg"
+kind = "castle"
+source = "manual"
+lat = 49.457909
+lon = 11.076648
+heading_deg = 71.58 # +X ENE along the Burgberg sandstone crag unifying all 15 surveyed OSM castle buildings.
+length_m = 262.0
+width_m = 98.0
+height_m = 23.6 # Kaiserstallung steep ridge (23.6 m) and Palas/Kemenate imperial core; intact in mid-1944 prior to autumn 1944 / 2 Jan 1945 raids.
+keep_m = 41.0 # Cylindrical 13th-c. Sinwellturm keep (41 m above bastion), plus Heidenturm (35 m), Fuenfeckturm and Luginsland.
+model = "nuremberg-kaiserburg"
+model_heading_deg = 72
+
+[[landmark]]
 id = "nuremberg-st-lorenz"
 name = "St. Lorenz, Nuremberg"
 kind = "cathedral"
