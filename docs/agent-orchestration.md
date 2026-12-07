@@ -74,6 +74,14 @@ the repo, briefs or logs you commit.
   pop9 builds are ~1.8× faster (pas-de-calais 2,129 s vs 3,819 s) and not byte-identical to this machine's: the same cells,
   footprints, archetypes and object ids, but floating-point fit choices differ for ~1 in 300,000 buildings (Python 3.13 vs 3.15;
   not numpy AVX-512 — disabling it changed nothing). The checker and registry checks are unaffected; digests are per machine.
+  **Parallel builds on pop9 (2026-12-07):** pop9 has GitHub access now (`git fetch origin` works) and three checkouts — `~/github/iron-skies`
+  plus build worktrees `~/github/iron-skies-b` and `~/github/iron-skies-c` whose `game/assets/terrain/*` entries are symlinks into the main
+  clone (tracked dirs keep their files; untracked data sets and region dirs are linked), so every build reads the shared terrain data and
+  writes `~/github/iron-skies/game/assets/terrain/<region>/structures`, the path the copy-back reads. Run up to three builds at once on
+  **different regions**, one per checkout (16 threads, ~37 GB free with one build; each build ≤ 16 GiB). Lane branches are not on GitHub:
+  push them over SSH (`GIT_LFS_SKIP_PUSH=1 git push pavel@pop9:github/iron-skies HEAD:refs/heads/orch-<lane>`) and check out with
+  `GIT_LFS_SKIP_SMUDGE=1` in the checkout you use. To see what runs: `ps -eo args | grep '^/.*python.*build_structures'` (plain `pgrep -f`
+  inside an ssh command matches itself).
 - GPU work through `flock /tmp/iron-skies-gpu.lock`, one windowed Godot run at a time; Blender one at a
   time; check `free -g` first.
 - **Never invoke `godot` bare**: through `tools/run_gates.sh`, or with `XDG_DATA_HOME=~/.cache/iron-skies/<lane>/xdg`.
