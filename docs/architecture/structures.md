@@ -352,7 +352,10 @@ from the four edges of the footprint's minimum-area rectangle (grid compass).
 The bundle adds an optional `model` object with the `id`, fitted `heading_deg`,
 `size_m` along both axes and `offset_m` east/north from the ring centroid.
 Absent `model` leaves landmarks and procedural tile keys unchanged. This render
-override is not supported on bridges, dams or pens.
+override is not supported on arch bridges or dams. A pen may opt into it: with
+`model` the authored concrete shell replaces the `pen` recipe, and a pen
+without `model` keeps the recipe and its bundle bytes exactly (spec 0010 R33
+round 2, the Bordeaux U-boat base).
 
 The GLB contains three root mesh children `LOD0`/`LOD1`/`LOD2` and optionally an
 empty named `Grade` at the main ground contact (for example the west entrance).

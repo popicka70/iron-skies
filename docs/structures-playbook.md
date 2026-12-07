@@ -521,7 +521,11 @@ Remove every debug change before committing (`grep -n DEBUG game/scripts`).
     the `industrial` palette row (grey concrete); the recipe is a flat-roofed block,
     not a bunker interior. It is a landmark, so `replace_generic = true` suppresses
     the generic slab. The obstacle is one box to `height_m`; keep the footprint to the
-    real pen, not the whole port. Near LOD < 300 triangles, far < 100.
+    real pen, not the whole port. Near LOD < 300 triangles, far < 100. An
+    authored shell may replace the block through `model` (Bordeaux, R33 round 2:
+    the dark concrete mass with the recessed pen mouths and stepped roof, which
+    the recipe cannot express); a pen without `model` keeps the recipe and its
+    bundle bytes exactly.
 
 ### 4.10 Ownership by extract outline (`ownership = "extracts"`)
 

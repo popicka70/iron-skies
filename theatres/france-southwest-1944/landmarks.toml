@@ -36,6 +36,12 @@ bays = 11
 # The pen mouths open south-west onto the Bassin a flot; +X bears 315 deg, so
 # the water face is -Y (225 deg compass).
 water_deg = 225.0
+# Authored concrete shell (spec 0010 R33 round 2). `kind = "pen"` stays the
+# procedural fallback if the GLB is ever missing; with `model` the runtime
+# renders the authored block. Absent `model` keeps the recipe byte-for-byte,
+# so no other region's pen changes.
+model = "bordeaux-uboat-base"
+model_heading_deg = 315.3033 # +X along the basin; manual-box envelope heading.
 replace_generic = true
 
 [[landmark]]
@@ -134,7 +140,10 @@ source = "osm"
 # the Pinte is the highest. Viollet-le-Duc's 1853-on restoration, including the
 # slate conical roofs, is the 1944 state. `replace_generic = false` keeps the
 # houses inside the Cité; the château's generic record is removed by the
-# precinct polygon in game/assets/landmarks/precincts.tres.
+# precinct polygon in game/assets/landmarks/precincts.tres. Round 2: the
+# château ring and the 45 towers are on their pinned OSM ways in the Cité
+# envelope frame (round 1 had them in a stale frame, with 36 towers off the
+# walls); the château's seven mapped towers now carry the tall slate cones.
 osm = "relation/20188714"
 height_m = 10.0 # inner curtain wall walk (9-12 m; Carcassonne guides).
 keep_m = 36.5 # Tour Pinte roof apex, the highest tower (estimated from the photographs).
@@ -169,7 +178,10 @@ source = "osm"
 # tower a stump; the vault partly collapsed in the following weeks. The model
 # is the ruin from late June 1944 onward: standing scorched walls, open nave,
 # window voids, broken wall heads and the tower stump. The post-war new
-# village church (`way/109157180`, 1953) is not this building.
+# village church (`way/109157180`, 1953) is not this building. Round 2 adds the
+# 17 burned-out houses mapped `historic=ruins` within 85 m (Presbytère, Halles,
+# Grange Milord, Grange Bouchoule and unnamed shells); the precinct polygon
+# covers the martyr-village core so no intact generic roof stands among them.
 osm = "way/176596588"
 height_m = 9.0 # highest surviving nave wall head (walls vary 3-9 m; ruin photographs).
 west_towers_m = 19.4 # tower stump apex including the broken coping, estimated from the photographs.

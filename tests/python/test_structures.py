@@ -3031,7 +3031,32 @@ class LandmarkSchemaTests(unittest.TestCase):
         self.assertEqual(spec.model, "a-bridge")
         self.assertEqual(spec.kind, "bridge_bascule")
 
-    def test_ground_fit_opt_in_parsed_and_emitted(self):
+    def test_authored_model_supports_pen_shell(self):
+        # Round 2: a pen may opt into an authored shell; absent `model` is the
+        # procedural recipe and the old bundle bytes (other regions' pens).
+        ring = ((0., 0.), (20., 0.), (20., 10.), (0., 10.))
+        centre = (9., 4.)
+        base = self.PEN_ENTRY + 'roof_m = 5.6\nbays = 11\nwater_deg = 225.0\n'
+        plain = lm.load_landmarks(self.write_toml(base))[0]
+        shell = lm.load_landmarks(self.write_toml(
+            base + 'model = "model-pen"\nmodel_heading_deg = 315.3\n'))[0]
+        self.assertEqual(shell.model, "model-pen")
+        self.assertEqual(shell.kind, "pen")
+        with mock.patch.object(lm, "landmark_key", return_value=0xF000000000000001):
+            entry = lm.landmark_entry("fixture", lm.Landmark(plain, ring, centre), (0, 0))
+            with_model = lm.landmark_entry("fixture", lm.Landmark(shell, ring, centre), (0, 0))
+        self.assertNotIn("model", entry)
+        self.assertEqual(with_model["model"]["id"], "model-pen")
+        self.assertEqual(with_model.pop("model")["size_m"], [10.0, 20.0])
+        self.assertEqual(json.dumps(with_model), json.dumps(entry))
+
+    def test_authored_model_still_rejects_bridge_arch_and_dam(self):
+        for entry in (self.ARCH_ENTRY, self.DAM_ENTRY):
+            with self.subTest(kind=entry), self.assertRaisesRegex(SystemExit, "model"):
+                lm.load_landmarks(self.write_toml(
+                    entry + 'model = "a-model"\nmodel_heading_deg = 20\n'))
+
+
         # Spec 0010 Belarus round 3: `ground_fit = "max_skirt"` is an opt-in
         # key on an authored model; absent keeps the single-contact placement
         # and the old bundle bytes.
