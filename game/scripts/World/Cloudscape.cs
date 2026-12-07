@@ -11,9 +11,10 @@ public sealed partial class Cloudscape : Node3D
 {
     private const int TextureSize = 128;
 
-    public void Build(int clouds = 180)
+    public void Build(int clouds = 180, Color? tint = null)
     {
         Texture2D texture = BuildTexture();
+        Color modulate = tint ?? new Color(0.97f, 0.98f, 1.0f, 0.90f);
         var random = new RandomNumberGenerator { Seed = 19440606 };
 
         for (int i = 0; i < clouds; i++)
@@ -23,12 +24,12 @@ public sealed partial class Cloudscape : Node3D
                 random.RandfRange(1_400.0f, 3_000.0f),
                 random.RandfRange(-14_000.0f, 14_000.0f));
             float size = random.RandfRange(600.0f, 1_700.0f);
-            AddCloud(texture, center, size, random);
+            AddCloud(texture, center, size, random, modulate);
         }
     }
 
     private void AddCloud(
-        Texture2D texture, Vector3 center, float size, RandomNumberGenerator random)
+        Texture2D texture, Vector3 center, float size, RandomNumberGenerator random, Color modulate)
     {
         int puffs = random.RandiRange(2, 4);
         for (int i = 0; i < puffs; i++)
@@ -41,7 +42,7 @@ public sealed partial class Cloudscape : Node3D
                 TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmaps,
                 Shaded = true,
                 DoubleSided = true,
-                Modulate = new Color(0.97f, 0.98f, 1.0f, 0.90f),
+                Modulate = modulate,
                 Position = center + new Vector3(
                     random.RandfRange(-0.45f, 0.45f) * size,
                     random.RandfRange(-0.10f, 0.16f) * size,

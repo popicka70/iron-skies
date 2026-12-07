@@ -19,6 +19,15 @@ uniform bool reflector = false;
 uniform bool exterior_mode = false;
 uniform sampler2D local_refl_tex : source_color, filter_linear, repeat_enable;
 uniform float local_refl_strength = 0.0;
+// Optional scene sky/sun reflection uniforms (populated by SkyAtmosphereApplier).
+// Defaults keep midday (env_low_sun == 0.0) bit-identical to the pre-existing cool sky.
+uniform vec3 env_sky_zenith : source_color = vec3(0.15, 0.32, 0.62);
+uniform vec3 env_sky_horizon : source_color = vec3(0.68, 0.76, 0.84);
+uniform vec3 env_solar_horizon : source_color = vec3(0.68, 0.76, 0.84);
+uniform vec3 env_ground_col : source_color = vec3(0.34, 0.34, 0.33);
+uniform vec3 env_sun_dir = vec3(-0.426, 0.669, 0.609);
+uniform vec3 env_sun_color : source_color = vec3(1.0, 0.94, 0.82);
+uniform float env_low_sun = 0.0;
 
 varying vec3 vertex_local;
 varying vec3 eye_local;
@@ -63,19 +72,37 @@ void fragment() {
 	// True dielectric Schlick Fresnel (Perspex / crown glass IOR ~ 1.50 -> F0 = 0.04)
 	float fresnel = 0.04 + 0.96 * pow(1.0 - ndv, 4.2);
 
-	// Analytic world-space sky-to-horizon environment reflection (matches Iron Skies sky)
+	// Analytic world-space sky-to-horizon environment reflection (coupled to scene sun/sky).
 	vec3 refl_view = reflect(-v, n_face);
 	vec3 refl_world = normalize((INV_VIEW_MATRIX * vec4(refl_view, 0.0)).xyz);
 	float elev = refl_world.y;
 	vec3 sky_zenith = vec3(0.24, 0.44, 0.78);
 	vec3 sky_horizon = vec3(0.76, 0.83, 0.90);
 	vec3 ground_col = vec3(0.18, 0.21, 0.19);
+	vec3 horiz_glint_col = vec3(0.88, 0.92, 0.98);
+	float sun_glint = 0.0;
+	if (env_low_sun > 0.001) {
+		vec3 sun_n = normalize(env_sun_dir);
+		vec2 rh = refl_world.xz;
+		vec2 sh = sun_n.xz;
+		float rl = length(rh);
+		float sl = length(sh);
+		float cos_az = (rl > 1e-4 && sl > 1e-4) ? dot(rh / rl, sh / sl) : 0.0;
+		float solar_az = smoothstep(-0.35, 0.90, cos_az);
+		vec3 warm_horizon = mix(env_sky_horizon, env_solar_horizon, solar_az * 0.85) * 1.48;
+		sky_zenith = mix(sky_zenith, env_sky_zenith * 1.55, env_low_sun);
+		sky_horizon = mix(sky_horizon, warm_horizon, env_low_sun);
+		ground_col = mix(ground_col, env_ground_col * 0.78, env_low_sun);
+		horiz_glint_col = mix(horiz_glint_col, env_solar_horizon * 1.65, env_low_sun);
+		float sdot = max(dot(refl_world, sun_n), 0.0);
+		sun_glint = (pow(sdot, 36.0) * 0.65 + pow(sdot, 6.0) * 0.22) * env_low_sun;
+	}
 	vec3 env_col = elev >= 0.0
 		? mix(sky_horizon, sky_zenith, pow(clamp(elev, 0.0, 1.0), 0.55))
 		: mix(sky_horizon * 0.72, ground_col, pow(clamp(-elev, 0.0, 1.0), 0.45));
 	// Soft horizon glint band along curved Perspex dome
-	float horiz_band = exp(-pow(elev / 0.14, 2.0)) * 0.22;
-	env_col += vec3(0.88, 0.92, 0.98) * horiz_band;
+	float horiz_band = exp(-pow(elev / 0.16, 2.0)) * (0.22 + 0.16 * env_low_sun);
+	env_col += horiz_glint_col * horiz_band + env_sun_color * sun_glint;
 
 	// Aircraft-local reflection of the Spitfire's cowling, camo wings, roundels, and
 	// cockpit instrument panel/coaming (baked 512x256 RGBA equirectangular panorama in

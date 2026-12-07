@@ -515,6 +515,7 @@ public partial class Main : Node3D
     private long _globeProfileTimestamp;
     private Godot.Environment _environment = null!;
     private DirectionalLight3D? _sun;
+    private SkyAtmosphereState _atmosphere = SkyAtmosphereModel.Evaluate(SkyAtmosphereModel.DefaultMiddayElevationDeg);
     private Color _skyTop = new(0.15f, 0.32f, 0.62f);
     private Color _skyHorizon = new(0.68f, 0.76f, 0.84f);
     private ViewRangeController _viewRange = null!;
@@ -5927,34 +5928,35 @@ public partial class Main : Node3D
 
     private void BuildEnvironment()
     {
-        var skyMaterial = new ProceduralSkyMaterial
+        float sunElevation = SkyAtmosphereModel.DefaultMiddayElevationDeg;
+        if (ReadUserOption("--sun-elevation") is { } elevation)
         {
-            SkyTopColor = _skyTop,
-            SkyHorizonColor = _skyHorizon,
-            // Terrain bounce, consistent with the gallery apron. The old
-            // near-black ground hemisphere left every underside in shadow and
-            // a wing seen edge-on from a low chase angle rendered black.
-            // The sea tangent is below the camera-local horizontal on a globe;
-            // the procedural sky's ground hemisphere is visible above that tangent.
-            GroundBottomColor = _globe ? _skyHorizon : new Color(0.34f, 0.34f, 0.33f),
-            GroundHorizonColor = _globe ? _skyHorizon : new Color(0.50f, 0.53f, 0.56f),
-            SunAngleMax = 30.0f,
-            SunCurve = 0.12f,
-        };
+            if (float.TryParse(elevation, CultureInfo.InvariantCulture, out float degrees)
+                && degrees is > 0.0f and <= 90.0f)
+                sunElevation = degrees;
+            else
+                GD.PushError("--sun-elevation requires degrees in (0, 90]");
+        }
+
+        _atmosphere = SkyAtmosphereModel.Evaluate(sunElevation);
+        _skyTop = SkyAtmosphereApplier.ToColor(_atmosphere.SkyTopColor);
+        _skyHorizon = SkyAtmosphereApplier.ToColor(_atmosphere.SkyHorizonColor);
+
+        Material skyMaterial = SkyAtmosphereApplier.CreateSkyMaterial(_atmosphere, _globe);
 
         var environment = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Sky,
             Sky = new Sky { SkyMaterial = skyMaterial },
             AmbientLightSource = Godot.Environment.AmbientSource.Sky,
-            AmbientLightSkyContribution = 0.8f,
+            AmbientLightSkyContribution = _atmosphere.AmbientSkyContribution,
             TonemapMode = Godot.Environment.ToneMapper.Aces,
             TonemapExposure = 1.0f,
             SsaoEnabled = true,
             GlowEnabled = true,
             GlowIntensity = 0.35f,
             FogEnabled = true,
-            FogLightColor = new Color(0.65f, 0.72f, 0.80f),
+            FogLightColor = SkyAtmosphereApplier.ToColor(_atmosphere.FogLightColor),
             FogSkyAffect = 0.4f,
         };
 
@@ -5983,24 +5985,17 @@ public partial class Main : Node3D
         _environment = environment;
         AddChild(new WorldEnvironment { Environment = environment });
 
-        float sunElevation = 42.0f;
-        if (ReadUserOption("--sun-elevation") is { } elevation)
-        {
-            if (float.TryParse(elevation, CultureInfo.InvariantCulture, out float degrees)
-                && degrees is > 0.0f and <= 90.0f)
-                sunElevation = degrees;
-            else
-                GD.PushError("--sun-elevation requires degrees in (0, 90]");
-        }
         var sun = new DirectionalLight3D
         {
             RotationDegrees = new Vector3(-sunElevation, -35.0f, 0.0f),
-            LightEnergy = 1.4f,
+            LightColor = SkyAtmosphereApplier.ToColor(_atmosphere.DirectionalLightColor),
+            LightEnergy = _atmosphere.DirectionalLightEnergy,
             ShadowEnabled = true,
             DirectionalShadowMaxDistance = 8000.0f,
         };
         _sun = sun;
         AddChild(sun);
+        SkyAtmosphereApplier.PublishCurrent(_atmosphere, sun.Transform.Basis.Z.Normalized());
     }
 
     private void BuildTerrain()
@@ -6071,7 +6066,9 @@ public partial class Main : Node3D
         {
             _terrain.SetSkyAndSun(
                 _sun.GlobalTransform.Basis.Z.Normalized(),
-                new Color(1.0f, 0.94f, 0.82f), 1.4f, _skyTop, _skyHorizon);
+                SkyAtmosphereApplier.ToColor(_atmosphere.SunDiscColor),
+                _atmosphere.DirectionalLightEnergy,
+                _skyTop, _skyHorizon);
         }
         _terrain.SetWind(
             _weatherPreset.SurfaceWindSpeedMs, _weatherPreset.SurfaceWindDirectionDeg);
@@ -6145,7 +6142,7 @@ public partial class Main : Node3D
         if (!HasUserFlag("--no-clouds"))
         {
             var clouds = new Cloudscape();
-            clouds.Build();
+            clouds.Build(tint: SkyAtmosphereApplier.ToColor(_atmosphere.CloudTint, 0.90f));
             _worldRoot.AddChild(clouds);
         }
 
