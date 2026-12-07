@@ -43,6 +43,9 @@ public sealed partial class AircraftVisual : Node3D
 
     private readonly List<Node3D> _propellers = new();
     private readonly List<MeshInstance3D> _propDiscs = new();
+    private static readonly StringName PropBlurRpmNorm = "rpm_norm";
+    private static readonly StringName PropBlurSpinPhase = "spin_phase";
+    private static readonly StringName PropBlurCockpitView = "cockpit_view";
     private readonly List<ShaderMaterial> _propBlurMaterials = new();
     private readonly List<float> _propBlurPhases = new();
     private Node3D? _flapLeft;
@@ -830,9 +833,9 @@ public sealed partial class AircraftVisual : Node3D
                 Shader = shader,
                 RenderPriority = 2,
             };
-            material.SetShaderParameter("rpm_norm", 0.0f);
-            material.SetShaderParameter("spin_phase", 0.0f);
-            material.SetShaderParameter("cockpit_view", _cockpitView ? 1.0f : 0.0f);
+            material.SetShaderParameter(PropBlurRpmNorm, 0.0f);
+            material.SetShaderParameter(PropBlurSpinPhase, 0.0f);
+            material.SetShaderParameter(PropBlurCockpitView, _cockpitView ? 1.0f : 0.0f);
 
             var disc = new MeshInstance3D
             {
@@ -997,9 +1000,9 @@ public sealed partial class AircraftVisual : Node3D
                         float phase = (_propBlurPhases[i] + (float)(rpm / 60.0) * 0.477f * 0.65f * (float)delta) % Mathf.Tau;
                         _propBlurPhases[i] = phase;
                         ShaderMaterial mat = _propBlurMaterials[i];
-                        mat.SetShaderParameter("rpm_norm", rpmNorm);
-                        mat.SetShaderParameter("spin_phase", phase);
-                        mat.SetShaderParameter("cockpit_view", _cockpitView ? 1.0f : 0.0f);
+                        mat.SetShaderParameter(PropBlurRpmNorm, rpmNorm);
+                        mat.SetShaderParameter(PropBlurSpinPhase, phase);
+                        mat.SetShaderParameter(PropBlurCockpitView, _cockpitView ? 1.0f : 0.0f);
                     }
                 }
                 else
@@ -1145,7 +1148,7 @@ public sealed partial class AircraftVisual : Node3D
         {
             foreach (ShaderMaterial mat in _propBlurMaterials)
             {
-                mat.SetShaderParameter("cockpit_view", active ? 1.0f : 0.0f);
+                mat.SetShaderParameter(PropBlurCockpitView, active ? 1.0f : 0.0f);
             }
         }
         if (_fallbackPlane is not null)
