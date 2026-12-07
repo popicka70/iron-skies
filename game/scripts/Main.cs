@@ -1901,6 +1901,7 @@ public partial class Main : Node3D
             PerfTrace.AddPose(Stopwatch.GetElapsedTime(poseStart).TotalMilliseconds);
         _aircraft.UpdateFrom(_sim, delta, playerControls,
             _globeFlight is { } navigationFlight ? navigationFlight.TrueHeading / GlobeGeodesy.Degrees : null);
+        _aircraft.UpdateGroundContact(_ground, _renderOrigin, _sim.State.Position, _sim.GearPosition);
         UpdateStrikeTrucks();
         _storeVisual.Update(
             _sim, _aircraft.GlobalTransform, _renderOrigin, delta,
@@ -1916,6 +1917,8 @@ public partial class Main : Node3D
             enemy.Visual.Visible = !enemy.Sim.Destroyed
                 || enemy.Sim.State.Position.Z > _heightmap.HeightAt(
                     enemy.Sim.State.Position.X, enemy.Sim.State.Position.Y) + 2.0;
+            enemy.Visual.UpdateGroundContact(
+                _ground, _renderOrigin, enemy.Sim.State.Position, enemy.Sim.GearPosition);
             if (enemy.Sim.Destroyed)
             {
                 enemy.Down = true;
@@ -1932,6 +1935,8 @@ public partial class Main : Node3D
             bomber.Visual.Visible = !bomber.Sim.Destroyed
                 || bomber.Sim.State.Position.Z > _heightmap.HeightAt(
                     bomber.Sim.State.Position.X, bomber.Sim.State.Position.Y) + 2.0;
+            bomber.Visual.UpdateGroundContact(
+                _ground, _renderOrigin, bomber.Sim.State.Position, bomber.Sim.GearPosition);
             if (bomber.Sim.Destroyed)
             {
                 bomber.Down = true;
@@ -1948,6 +1953,8 @@ public partial class Main : Node3D
             wingman.Visual.Visible = !wingman.Sim.Destroyed
                 || wingman.Sim.State.Position.Z > _heightmap.HeightAt(
                     wingman.Sim.State.Position.X, wingman.Sim.State.Position.Y) + 2.0;
+            wingman.Visual.UpdateGroundContact(
+                _ground, _renderOrigin, wingman.Sim.State.Position, wingman.Sim.GearPosition);
         }
         if (_sim.Crashed && !_structureCrashLogged)
         {

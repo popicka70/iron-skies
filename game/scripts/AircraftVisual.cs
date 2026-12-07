@@ -125,6 +125,7 @@ public sealed partial class AircraftVisual : Node3D
     // material would never hit for LOD1/2.
     private static readonly Dictionary<string, Material> _lodOverrides = new();
     private Sprite3D? _imposter;
+    private WheelContactShadows? _contactShadows;
     private bool _cockpitView;
 
     /// <summary>Set false (--no-merge) to measure the pre-merge draw-call baseline.</summary>
@@ -166,6 +167,9 @@ public sealed partial class AircraftVisual : Node3D
                 _damageDecals = new DamageDecals();
                 _damageDecals.Build(aircraftId);
                 AddChild(_damageDecals);
+                _contactShadows = new WheelContactShadows { Name = "WheelContactShadows" };
+                _contactShadows.Build(this, _gearMainLeft, _gearMainRight, _gearTail);
+                AddChild(_contactShadows);
                 CacheLodMaterials();
                 LoadLods();
                 LoadPilot();
@@ -187,6 +191,9 @@ public sealed partial class AircraftVisual : Node3D
 
         GD.Print($"[art] no model for {aircraftId}; using the primitive fallback");
         BuildFallback(tint);
+        _contactShadows = new WheelContactShadows { Name = "WheelContactShadows" };
+        _contactShadows.Build(this, null, null, null, _fallbackPlane as Node3D ?? _fallbackBomber);
+        AddChild(_contactShadows);
     }
 
     // Contract nodes the runtime animates (UpdateEngines / SetCockpitView): these stay
@@ -1295,6 +1302,26 @@ public sealed partial class AircraftVisual : Node3D
 
     public void UpdateExternal(double rpm, double flapPosition, double gearPosition, double delta) =>
         UpdateEngines(rpm, rpm, rpm, rpm, flapPosition, gearPosition, delta);
+
+    /// <summary>Updates per-wheel ground contact shadows against the terrain/airfield surface.</summary>
+    public void UpdateGroundContact(
+        IGroundSurface ground, World.RenderOrigin origin, IronSkies.FlightModel.Math.Vec3 positionEnu, double gearPosition)
+    {
+        if (!Visible || gearPosition <= World.WheelContactShadowModel.MinGearForShadow)
+        {
+            _contactShadows?.HideAll();
+            return;
+        }
+
+        double aglMeters = positionEnu.Z - ground.HeightAt(positionEnu.X, positionEnu.Y);
+        _contactShadows?.UpdateTerrainGround(GlobalTransform, ground, origin, gearPosition, aglMeters);
+    }
+
+    /// <summary>Updates per-wheel ground contact shadows against a flat plane (e.g. Gallery apron).</summary>
+    public void UpdateGroundContactFlat(double groundElevationY, double gearPosition)
+    {
+        _contactShadows?.UpdateFlatGround(GlobalTransform, groundElevationY, gearPosition);
+    }
 
     private void UpdateEngines(
         double rpm0, double rpm1, double rpm2, double rpm3,

@@ -418,6 +418,7 @@ public sealed partial class MultiplayerMain : Node3D
         UpdateRenderOrigin();
         _playerVisual.GlobalTransform = LocalTransform();
         _playerVisual.UpdateFrom(_localSim, delta, controls);
+        _playerVisual.UpdateGroundContact(_ground, _renderOrigin, _localSim.State.Position, _localSim.GearPosition);
         _storeVisual?.Update(
             _localSim, _playerVisual.GlobalTransform, _renderOrigin, delta,
             _storeHud.StationRemaining);
@@ -961,6 +962,10 @@ public sealed partial class MultiplayerMain : Node3D
             visual.GlobalTransform = _renderOrigin.Globe?.EcefTransform(orientation, position)
                 ?? SimBridge.ToGodot(orientation, position, _renderOrigin);
             visual.UpdateExternal(rpm, flap, gear, delta);
+            if (_renderOrigin.Globe is null)
+            {
+                visual.UpdateGroundContact(_ground, _renderOrigin, position, gear);
+            }
 
             double healthFraction = remote.MaxHealth > 0.0
                 ? remote.Current.Health / remote.MaxHealth

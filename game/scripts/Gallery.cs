@@ -556,6 +556,8 @@ public sealed partial class Gallery : Node3D
             _fitDistance = 16.0f;
         }
 
+        visual.UpdateGroundContactFlat(0.12, 1.0);
+
         _title.Text = info.FullName;
         _syncingLists = true;
         _aircraftList?.Select(_aircraftIndex);
