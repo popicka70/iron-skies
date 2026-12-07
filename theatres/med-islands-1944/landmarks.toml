@@ -93,3 +93,16 @@ crossing_dome = true
 model = "palermo-cathedral"
 model_heading_deg = 45 # +X ENE east apses, -X WSW west front, -Y SSE Piano della Cattedrale / South Porch (long edge bears 45.35 deg).
 ground_fit = "max_skirt" # 6.66 m slope (33.61..40.27 m MSL on europe-30m-tiles-1944); -10 m footings.
+
+[[landmark]]
+id = "monreale-cathedral"
+name = "Monreale Cathedral"
+kind = "cathedral"
+source = "osm"
+osm = "way/82665029"
+height_m = 30.8 # 1174-82 Norman-Arab-Byzantine royal abbey basilica on Monte Caputo (~310 m MSL); tall eastern sanctuary/transept (30.8 m) and inlaid triple semicircular east apses (no crossing dome); intact in 1944.
+west_towers_m = 42.4 # Asymmetrical Norman west towers: south tower flat-topped after 1807 lightning (42.4 m pinnacles), north tower crowned by 4-arch crenellated bell-cot (32.8 m).
+west_spire = false
+model = "monreale-cathedral"
+model_heading_deg = 62 # +X ENE triple inlaid east apses, -X WSW twin-tower west facade facing Piazza Guglielmo II (long edge bears 61.56 deg).
+ground_fit = "max_skirt" # 6.08 m hilltop slope (303.63..309.71 m MSL on europe-30m-tiles-1944); -12 m footings.
