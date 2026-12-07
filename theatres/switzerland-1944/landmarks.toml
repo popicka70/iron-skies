@@ -69,3 +69,14 @@ osm = "way/396669328" # Covered wooden diagonal footbridge across the Reuss (133
 height_m = 35.2 # Octagonal stone Wasserturm pinnacle; covered bridge deck at +2.6 m (ridge +7.1 m) on timber pile bents.
 model = "kapellbrucke"
 model_heading_deg = 32 # +X NNE across the Reuss toward Rathausquai/Kapellplatz (oriented envelope long edge bears 31.52 deg).
+
+[[landmark]]
+id = "basel-munster"
+name = "Basel Münster"
+kind = "cathedral"
+source = "osm"
+osm = "way/137472252" # Red sandstone Romanesque-Gothic cathedral on the Pfalz Rhine terrace (1019-1500); intact mid-1944.
+height_m = 32.2 # Patterned glazed-tile nave and choir roof ridge.
+west_towers_m = 64.2 # Unequal openwork west spires: Georgsturm (N, way/407464919, 64.2 m) and Martinsturm (S, way/407464920, 62.7 m).
+model = "basel-munster"
+model_heading_deg = 46 # +X NE toward the 5/8 polygonal east apse overlooking the Rhine (oriented envelope long edge bears 45.91 deg).
