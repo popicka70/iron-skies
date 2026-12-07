@@ -309,14 +309,14 @@ def _add_parade_buildings(m, lod, stone, stone_dark, trim, roof_iron, scorch, vo
 
 
 def build(mesh, lod):
-    # Warm golden Maltese globigerina limestone calibrated for noon Mediterranean sun
-    stone = material("Globigerina limestone wall", (0.55, 0.43, 0.26), 0.89)
-    stone_dark = material("Salt-weathered scarp limestone", (0.41, 0.32, 0.19), 0.93)
-    trim = material("Dressed limestone cordon", (0.63, 0.51, 0.32), 0.85)
-    earth = material("Limestone parade ground", (0.46, 0.37, 0.24), 0.95)
-    concrete = material("WWII coastal defence concrete", (0.42, 0.38, 0.32), 0.90)
-    roof_iron = material("Weathered barrack roof", (0.31, 0.21, 0.16), 0.84)
-    scorch = material("1942 bomb-scarred masonry", (0.21, 0.19, 0.16), 0.96)
+    # Warm golden Maltese globigerina limestone calibrated in linear RGB for noon Mediterranean sun
+    stone = material("Globigerina limestone wall", (0.40, 0.29, 0.15), 0.89)
+    stone_dark = material("Salt-weathered scarp limestone", (0.26, 0.19, 0.10), 0.93)
+    trim = material("Dressed limestone cordon", (0.48, 0.36, 0.20), 0.85)
+    earth = material("Limestone parade ground", (0.30, 0.22, 0.13), 0.95)
+    concrete = material("WWII coastal defence concrete", (0.31, 0.27, 0.21), 0.90)
+    roof_iron = material("Weathered barrack roof", (0.24, 0.14, 0.09), 0.84)
+    scorch = material("1942 bomb-scarred masonry", (0.14, 0.12, 0.10), 0.96)
     void = material("Casemate and window recess", (0.055, 0.050, 0.045), 0.96, double_sided=True)
 
     _add_star_fort_walls(mesh, lod, stone, stone_dark, trim, earth, void)
@@ -325,4 +325,4 @@ def build(mesh, lod):
 
 
 if __name__ == "__main__":
-    export("fort-st-elmo", SIZE, build)
+    export("fort-st-elmo", SIZE, build, grade=(-53.42, 5.65))

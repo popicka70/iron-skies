@@ -22,7 +22,7 @@ oriented envelope 98.384 x 46.664 m, long edge bearing 61.5641 deg: -X WSW main 
 facing Piazza Guglielmo II, +X ENE triple east apses, +Y NNW Piazza Vittorio Emanuele
 with North Portico, -Y SSE Benedictine Cloister).
 Height source: europe-30m-tiles-1944 (303.63..309.71 m MSL, 6.08 m hilltop slope;
-ground_fit = "max_skirt" with -12 m footings).
+Grade marker at H_max (9.52, 21.43) with -12 m footings — no black max_skirt).
 
 Run:
   flock /tmp/iron-skies-blender.lock blender -b --threads 6 --python-exit-code 1 \
@@ -210,19 +210,19 @@ def _build_nave_sanctuary_and_apses(m, lod, stone, stone_dark, trim, pale_marble
 
 
 def build(mesh, lod):
-    # Warm golden-ochre Sicilian limestone calibrated for noon sun + dark lava inlay + terracotta tiles
-    stone = material("Monreale honey-ochre limestone", (0.56, 0.42, 0.25), 0.89)
-    stone_dark = material("Weathered plinth limestone", (0.40, 0.30, 0.19), 0.93)
-    trim = material("Carved Norman cornice stone", (0.64, 0.50, 0.31), 0.85)
-    pale_marble = material("Classical portico limestone", (0.64, 0.58, 0.48), 0.84)
-    lava = material("Arab-Norman lava-stone inlay", (0.21, 0.17, 0.14), 0.92)
-    roof_tile = material("Sicilian terracotta roof", (0.41, 0.18, 0.10), 0.86)
+    # Warm golden-ochre Sicilian limestone calibrated in linear RGB for noon sun + dark lava inlay + terracotta tiles
+    stone = material("Monreale honey-ochre limestone", (0.42, 0.29, 0.14), 0.89)
+    stone_dark = material("Weathered plinth limestone", (0.27, 0.19, 0.09), 0.93)
+    trim = material("Carved Norman cornice stone", (0.50, 0.36, 0.19), 0.85)
+    pale_marble = material("Classical portico limestone", (0.50, 0.44, 0.34), 0.84)
+    lava = material("Arab-Norman lava-stone inlay", (0.16, 0.13, 0.10), 0.92)
+    roof_tile = material("Sicilian terracotta roof", (0.31, 0.12, 0.05), 0.86)
     bronze = material("Hanging bronze bells", (0.15, 0.18, 0.14), 0.58, 0.40)
-    void = material("Unlit arch and lancet recess", (0.055, 0.050, 0.045), 0.96, double_sided=True)
+    void = material("Unlit arch and lancet recess", (0.045, 0.040, 0.035), 0.96, double_sided=True)
 
     _build_west_facade(mesh, lod, stone, stone_dark, trim, pale_marble, lava, bronze, void)
     _build_nave_sanctuary_and_apses(mesh, lod, stone, stone_dark, trim, pale_marble, lava, roof_tile, void)
 
 
 if __name__ == "__main__":
-    export("monreale-cathedral", SIZE, build)
+    export("monreale-cathedral", SIZE, build, grade=(9.52, 21.43))

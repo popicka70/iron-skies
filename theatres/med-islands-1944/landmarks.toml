@@ -13,8 +13,7 @@ osm = "relation/7893491"
 height_m = 14.0 # 16th-c. star fort battered limestone scarps and Cavalier; took 69 hits in 1940-42 Siege of Malta.
 keep_m = 27.7 # Cylindrical Fort St Elmo Lighthouse (17 m above upper bastion) and WWII twin coastal fire-control towers.
 model = "fort-st-elmo"
-model_heading_deg = 12 # +X NNE seaward toward the Grand Harbour mouth (long edge bears 12.43 deg).
-ground_fit = "max_skirt" # 14.3 m coastal slope (11.97..26.26 m MSL on europe-30m-tiles-1944); -22 m battered footings reach sea level.
+model_heading_deg = 12 # +X NNE seaward toward the Grand Harbour mouth (long edge bears 12.43 deg); Grade marker at H_max (26.26 m MSL) + -22 m footings.
 
 [[landmark]]
 id = "valletta-harbour-bastions"
@@ -25,8 +24,7 @@ osm = "way/1433725558" # Saluting Battery anchor (69.03 x 22.81 m); traces 6 ver
 height_m = 21.2 # Upper Barrakka Gardens colonnaded round-arch loggia above St Peter & Paul Bastion and Saluting Battery.
 replace_generic = false # Linear fortification belt; keeps Valletta's urban fabric intact.
 model = "valletta-harbour-bastions"
-model_heading_deg = 16 # +X NNE along Grand Harbour front (long edge bears 15.83 deg).
-ground_fit = "max_skirt" # 16.8 m anchor slope (31.24..48.00 m MSL); chains follow local europe-30m-tiles-1944 heights with -22 m footings to water.
+model_heading_deg = 16 # +X NNE along Grand Harbour front (long edge bears 15.83 deg); Grade marker at H_max (48.00 m MSL) + per-vertex terrain-following -22 m footings.
 
 [[landmark]]
 id = "royal-opera-house-valletta"
@@ -36,8 +34,7 @@ source = "osm"
 osm = "way/55064405" # Teatru Rjali (building=ruins, ruins=theatre), 64.36 x 35.74 m.
 height_m = 17.6 # Bombed ruin left by the 7 April 1942 Luftwaffe Stuka raid (IWM A8701, 1 May 1942): shattered portico stumps, jagged walls and piled limestone rubble.
 model = "royal-opera-house-valletta"
-model_heading_deg = 133 # +X SE toward South Street rear stage house, -X NW Republic Street portico (long edge bears 133.08 deg).
-ground_fit = "max_skirt" # 5.9 m Republic St / Ordnance St slope (48.91..54.83 m MSL); rusticated podium descends to -10 m.
+model_heading_deg = 133 # +X SE toward South Street rear stage house, -X NW Republic Street portico (long edge bears 133.08 deg); Grade marker at H_max (54.83 m MSL) + -10 m podium.
 
 [[landmark]]
 id = "st-johns-co-cathedral"
@@ -49,8 +46,7 @@ height_m = 22.0 # Girolamo Cassar (1573-78) fortress-like Mannerist barrel-vault
 west_towers_m = 39.2 # Twin square three-stage bell towers with octagonal spires (36.8 m) and crosses (39.2 m); SE tower carries the three-dial clock and roof bell-cot.
 west_spire = true
 model = "st-johns-co-cathedral"
-model_heading_deg = 42 # +X NE toward choir/apse, -X SW main facade facing Misrah San Gwann (long edge bears 41.68 deg).
-ground_fit = "max_skirt" # 3.35 m urban slope (51.07..54.41 m MSL on europe-30m-tiles-1944); -8 m footings.
+model_heading_deg = 42 # +X NE toward choir/apse, -X SW main facade facing Misrah San Gwann (long edge bears 41.68 deg); Grade marker at H_max (54.41 m MSL) + -8 m footings.
 
 [[landmark]]
 id = "mdina-st-pauls-cathedral"
@@ -64,8 +60,7 @@ west_spire = true
 crossing_m = 43.8 # High volute-buttressed drum, iconic terracotta-red ribbed dome and octagonal stone lantern.
 crossing_dome = true
 model = "mdina-st-pauls-cathedral"
-model_heading_deg = 69 # +X ENE toward choir/east bastion, -X WSW main facade facing Misrah San Pawl (long edge bears 69.29 deg).
-ground_fit = "max_skirt" # 6.46 m hilltop drop (192.31..198.77 m MSL on europe-30m-tiles-1944); -10 m footings prevent east-end floating.
+model_heading_deg = 69 # +X ENE toward choir/east bastion, -X WSW main facade facing Misrah San Pawl (long edge bears 69.29 deg); Grade marker at H_max (198.77 m MSL) + -10 m footings.
 
 [[landmark]]
 id = "mdina-walls"
@@ -76,8 +71,7 @@ osm = "way/15801416" # Complete 1,446 m hilltop perimeter circuit (barrier=city_
 height_m = 10.4 # Battered golden globigerina-limestone bastions and curtains plus Vilhena Main Gate (1724), intact in 1944.
 replace_generic = false # Perimeter fortification ring only; preserves Mdina's interior historic buildings.
 model = "mdina-walls"
-model_heading_deg = 109 # +X ESE (long edge bears 109.37 deg).
-ground_fit = "max_skirt" # 19.79 m hill-crest relief (177.84..197.63 m MSL); all 63 vertices follow local europe-30m-tiles-1944 heights with -24 m battered skirts.
+model_heading_deg = 109 # +X ESE (long edge bears 109.37 deg); Grade marker at H_max (197.63 m MSL) + per-vertex terrain-following -24 m battered skirts (no black max_skirt).
 
 [[landmark]]
 id = "palermo-cathedral"
@@ -91,8 +85,7 @@ west_spire = true
 crossing_m = 57.6 # Ferdinando Fuga's 1781-1801 Neoclassical pilastered drum, ribbed lead cupola and lantern.
 crossing_dome = true
 model = "palermo-cathedral"
-model_heading_deg = 45 # +X ENE east apses, -X WSW west front, -Y SSE Piano della Cattedrale / South Porch (long edge bears 45.35 deg).
-ground_fit = "max_skirt" # 6.66 m slope (33.61..40.27 m MSL on europe-30m-tiles-1944); -10 m footings.
+model_heading_deg = 45 # +X ENE east apses, -X WSW west front, -Y SSE Piano della Cattedrale / South Porch (long edge bears 45.35 deg); Grade marker at H_max (40.27 m MSL) + -10 m footings.
 
 [[landmark]]
 id = "monreale-cathedral"
@@ -104,8 +97,7 @@ height_m = 30.8 # 1174-82 Norman-Arab-Byzantine royal abbey basilica on Monte Ca
 west_towers_m = 42.4 # Asymmetrical Norman west towers: south tower flat-topped after 1807 lightning (42.4 m pinnacles), north tower crowned by 4-arch crenellated bell-cot (32.8 m).
 west_spire = false
 model = "monreale-cathedral"
-model_heading_deg = 62 # +X ENE triple inlaid east apses, -X WSW twin-tower west facade facing Piazza Guglielmo II (long edge bears 61.56 deg).
-ground_fit = "max_skirt" # 6.08 m hilltop slope (303.63..309.71 m MSL on europe-30m-tiles-1944); -12 m footings.
+model_heading_deg = 62 # +X ENE triple inlaid east apses, -X WSW twin-tower west facade facing Piazza Guglielmo II (long edge bears 61.56 deg); Grade marker at H_max (309.71 m MSL) + -12 m footings.
 
 [[landmark]]
 id = "bastione-saint-remy"
@@ -115,5 +107,4 @@ source = "osm"
 osm = "relation/14402172"
 height_m = 24.0 # 1896-1902 Pietra Forte neoclassical bastion & Terrazza Umberto I (~24 m above Piazza Costituzione); grand staircase & Triumphal Arch half-destroyed in the 17 February 1943 bombing (rebuilt 1955-58).
 model = "bastione-saint-remy"
-model_heading_deg = 37 # +X NE toward Castello / Viale Regina Margherita, -Y/-X SE/S downhill facing Piazza Costituzione (long edge bears 37.07 deg).
-ground_fit = "max_skirt" # 20.00 m hillside slope (47.74..67.74 m MSL on europe-30m-tiles-1944); -28 m limestone footings descend below Piazza Costituzione.
+model_heading_deg = 37 # +X NE toward Castello / Viale Regina Margherita, -Y/-X SE/S downhill facing Piazza Costituzione (long edge bears 37.07 deg); Grade marker at H_max (67.74 m MSL) + -28 m footings.

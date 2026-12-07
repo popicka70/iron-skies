@@ -323,11 +323,11 @@ def _add_gardjola(m, x, y, z_ground, lod, stone, trim, void):
 
 
 def build(mesh, lod):
-    # Warm golden Maltese globigerina limestone calibrated for bright Mediterranean noon
-    stone = material("Globigerina limestone parapet", (0.55, 0.43, 0.26), 0.89)
-    stone_dark = material("Salt-weathered harbour scarp", (0.41, 0.32, 0.19), 0.93)
-    trim = material("Dressed limestone cordon", (0.63, 0.51, 0.32), 0.85)
-    earth = material("Bastion terreplein", (0.46, 0.37, 0.24), 0.95)
+    # Warm golden Maltese globigerina limestone calibrated in linear RGB for noon Mediterranean sun
+    stone = material("Globigerina limestone parapet", (0.40, 0.29, 0.15), 0.89)
+    stone_dark = material("Salt-weathered harbour scarp", (0.26, 0.19, 0.10), 0.93)
+    trim = material("Dressed limestone cordon", (0.48, 0.36, 0.20), 0.85)
+    earth = material("Bastion terreplein", (0.30, 0.22, 0.13), 0.95)
     iron = material("Saluting battery cannon", (0.12, 0.12, 0.12), 0.65, 0.45)
     void = material("Casemate and arch shadow", (0.055, 0.050, 0.045), 0.96, double_sided=True)
 
@@ -348,4 +348,4 @@ def build(mesh, lod):
 
 
 if __name__ == "__main__":
-    export("valletta-harbour-bastions", SIZE, build)
+    export("valletta-harbour-bastions", SIZE, build, grade=(29.84, 9.99))

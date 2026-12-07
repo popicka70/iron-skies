@@ -75,11 +75,11 @@ def _rbox(m, cx, cy, yaw_deg, w, l, z0, z1, mat):
 
 
 def build(mesh, lod):
-    # Warm golden Maltese globigerina limestone calibrated for noon Mediterranean sun
-    stone = material("Mdina bastion limestone", (0.56, 0.45, 0.27), 0.89)
-    stone_dark = material("Weathered hill scarp limestone", (0.41, 0.33, 0.20), 0.93)
-    trim = material("Dressed limestone cordon", (0.64, 0.52, 0.33), 0.85)
-    earth = material("Bastion walk limestone", (0.47, 0.38, 0.25), 0.95)
+    # Warm golden Maltese globigerina limestone calibrated in linear RGB for noon Mediterranean sun
+    stone = material("Mdina bastion limestone", (0.41, 0.30, 0.16), 0.89)
+    stone_dark = material("Weathered hill scarp limestone", (0.27, 0.20, 0.11), 0.93)
+    trim = material("Dressed limestone cordon", (0.49, 0.37, 0.20), 0.85)
+    earth = material("Bastion walk limestone", (0.33, 0.25, 0.14), 0.95)
     void = material("Gate arch recess", (0.055, 0.050, 0.045), 0.96, double_sided=True)
 
     # Verify winding (area2 > 0 => CCW => right normal (+dy, -dx) is outward downhill!)
@@ -205,4 +205,4 @@ def build(mesh, lod):
 
 
 if __name__ == "__main__":
-    export("mdina-walls", SIZE, build)
+    export("mdina-walls", SIZE, build, grade=(26.27, -101.88))

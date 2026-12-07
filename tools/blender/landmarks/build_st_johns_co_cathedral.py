@@ -208,15 +208,15 @@ def _build_nave_chapels_and_annexes(m, lod, stone, stone_dark, trim, roof_stone,
 
 
 def build(mesh, lod):
-    # Warm golden honey Maltese globigerina limestone calibrated for bright noon sun
-    stone = material("Globigerina limestone facade", (0.57, 0.46, 0.29), 0.88)
-    stone_dark = material("Weathered limestone plinth", (0.42, 0.34, 0.21), 0.93)
-    trim = material("Carved cornice limestone", (0.64, 0.53, 0.35), 0.84)
-    roof_stone = material("Limestone barrel-vault roof", (0.49, 0.41, 0.28), 0.91)
-    spire_mat = material("Pale limewashed spire stone", (0.66, 0.60, 0.48), 0.84)
-    dial_mat = material("Astronomical clock dial", (0.68, 0.66, 0.60), 0.78)
-    bronze = material("Aged bronze bells and bust", (0.16, 0.20, 0.16), 0.58, 0.40)
-    scorch = material("1941-42 blast-scarred stone", (0.28, 0.24, 0.19), 0.95)
+    # Warm golden honey Maltese globigerina limestone calibrated in linear RGB for noon sun
+    stone = material("Globigerina limestone facade", (0.42, 0.31, 0.16), 0.88)
+    stone_dark = material("Weathered limestone plinth", (0.27, 0.20, 0.11), 0.93)
+    trim = material("Carved cornice limestone", (0.50, 0.38, 0.21), 0.84)
+    roof_stone = material("Limestone barrel-vault roof", (0.34, 0.26, 0.15), 0.91)
+    spire_mat = material("Pale limewashed spire stone", (0.52, 0.45, 0.33), 0.84)
+    dial_mat = material("Astronomical clock dial", (0.56, 0.53, 0.46), 0.78)
+    bronze = material("Aged bronze bells and bust", (0.14, 0.18, 0.14), 0.58, 0.40)
+    scorch = material("1941-42 blast-scarred stone", (0.19, 0.16, 0.12), 0.95)
     void = material("Unlit doorway and belfry recess", (0.055, 0.050, 0.045), 0.96, double_sided=True)
 
     _build_facade_and_towers(mesh, lod, stone, stone_dark, trim, spire_mat, dial_mat, bronze, void)
@@ -224,4 +224,4 @@ def build(mesh, lod):
 
 
 if __name__ == "__main__":
-    export("st-johns-co-cathedral", SIZE, build)
+    export("st-johns-co-cathedral", SIZE, build, grade=(32.59, -21.86))

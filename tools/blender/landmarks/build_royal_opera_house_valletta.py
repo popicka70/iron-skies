@@ -150,12 +150,12 @@ def _rubble_mound(m, cx, cy, rx, ry, z0, h, mat, lod, seed=0):
 
 
 def build(mesh, lod):
-    # Golden Maltese globigerina limestone calibrated for bright Mediterranean noon
-    stone = material("Globigerina limestone ruin", (0.56, 0.44, 0.27), 0.89)
-    stone_dark = material("Rusticated podium limestone", (0.42, 0.33, 0.20), 0.93)
-    trim = material("Carved column and cornice stone", (0.64, 0.52, 0.34), 0.85)
-    rubble = material("Crushed pale limestone rubble", (0.59, 0.49, 0.34), 0.96)
-    scorch = material("Bomb-scorched limestone", (0.21, 0.19, 0.16), 0.96)
+    # Golden Maltese globigerina limestone calibrated in linear RGB for noon Mediterranean sun
+    stone = material("Globigerina limestone ruin", (0.41, 0.30, 0.16), 0.89)
+    stone_dark = material("Rusticated podium limestone", (0.27, 0.20, 0.11), 0.93)
+    trim = material("Carved column and cornice stone", (0.49, 0.37, 0.21), 0.85)
+    rubble = material("Crushed pale limestone rubble", (0.45, 0.35, 0.21), 0.96)
+    scorch = material("Bomb-scorched limestone", (0.14, 0.12, 0.10), 0.96)
     iron = material("Twisted roof girders", (0.14, 0.12, 0.11), 0.72, 0.45)
     void = material("Dark shattered opening", (0.055, 0.050, 0.045), 0.96, double_sided=True)
 
@@ -288,4 +288,4 @@ def build(mesh, lod):
 
 
 if __name__ == "__main__":
-    export("royal-opera-house-valletta", SIZE, build)
+    export("royal-opera-house-valletta", SIZE, build, grade=(-31.68, 16.94))

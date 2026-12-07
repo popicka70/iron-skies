@@ -24,8 +24,8 @@ OSM anchor: relation/14402172 ('Bastione di Saint Remy') in isole-261204.osm.pbf
 +X NE toward Via Regina Margherita / Castello, +Y NW uphill Castello, -Y/-X SE/S
 downhill toward Piazza Costituzione where the grand staircase & bombed arch face).
 Height source: europe-30m-tiles-1944 (47.74..67.74 m MSL, 20.00 m hillside relief;
-ground_fit = "max_skirt" with deep -28 m limestone scarp footings descending below
-Piazza Costituzione so nothing floats).
+Grade marker at H_max (3.04, 45.00) with deep -28 m limestone scarp footings descending
+below Piazza Costituzione — no black max_skirt).
 
 Run:
   flock /tmp/iron-skies-blender.lock blender -b --threads 6 --python-exit-code 1 \
@@ -94,14 +94,14 @@ def _rubble_mound(m, cx, cy, rx, ry, z0, h, mat, lod, seed=0):
 
 
 def build(mesh, lod):
-    # Warm cream-ochre Sardinian Pietra Forte limestone calibrated for noon Mediterranean sun
-    stone = material("Pietra Forte limestone", (0.58, 0.50, 0.36), 0.88)
-    stone_dark = material("Rusticated lower bastion", (0.43, 0.37, 0.27), 0.93)
-    trim = material("Carved Corinthian limestone", (0.65, 0.58, 0.43), 0.84)
-    paving = material("Terrazza Umberto I paving", (0.48, 0.42, 0.32), 0.94)
-    rubble = material("1943 crushed limestone rubble", (0.59, 0.52, 0.39), 0.96)
-    scorch = material("1943 bomb-scorched limestone", (0.22, 0.20, 0.17), 0.96)
-    void = material("Passeggiata Coperta arch shadow", (0.055, 0.050, 0.045), 0.96, double_sided=True)
+    # Warm cream-ochre Sardinian Pietra Forte limestone calibrated in linear RGB for noon sun
+    stone = material("Pietra Forte limestone", (0.42, 0.34, 0.22), 0.88)
+    stone_dark = material("Rusticated lower bastion", (0.28, 0.23, 0.15), 0.93)
+    trim = material("Carved Corinthian limestone", (0.50, 0.42, 0.28), 0.84)
+    paving = material("Terrazza Umberto I paving", (0.28, 0.23, 0.15), 0.94)
+    rubble = material("1943 crushed limestone rubble", (0.44, 0.36, 0.24), 0.96)
+    scorch = material("1943 bomb-scorched limestone", (0.14, 0.12, 0.10), 0.96)
+    void = material("Passeggiata Coperta arch shadow", (0.045, 0.040, 0.035), 0.96, double_sided=True)
 
     # 1. Main Bastion Body & Terrazza Umberto I decomposed into 4 clean convex blocks
     # matching the exact 64-vertex OSM polygon relation/14402172 (zero concave folding!).
@@ -235,4 +235,4 @@ def build(mesh, lod):
 
 
 if __name__ == "__main__":
-    export("bastione-saint-remy", SIZE, build)
+    export("bastione-saint-remy", SIZE, build, grade=(3.04, 45.00))

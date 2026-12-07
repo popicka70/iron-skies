@@ -200,13 +200,13 @@ def _build_body_and_red_dome(m, lod, stone, stone_dark, trim, roof_stone, red_do
 
 
 def build(mesh, lod):
-    # Warm golden Maltese globigerina limestone + signature terracotta-red dome panels
-    stone = material("Globigerina limestone facade", (0.58, 0.46, 0.28), 0.88)
-    stone_dark = material("Weathered plinth limestone", (0.42, 0.34, 0.21), 0.93)
-    trim = material("Carved cornice and dome ribs", (0.65, 0.54, 0.35), 0.84)
-    roof_stone = material("Flat limestone roof", (0.49, 0.40, 0.27), 0.91)
-    red_dome = material("Maltese terracotta-red dome", (0.40, 0.11, 0.06), 0.82)
-    dial_mat = material("Cathedral clock dial", (0.68, 0.65, 0.58), 0.78)
+    # Warm golden Maltese globigerina limestone + signature terracotta-red dome calibrated for noon sun
+    stone = material("Globigerina limestone facade", (0.43, 0.32, 0.16), 0.88)
+    stone_dark = material("Weathered plinth limestone", (0.27, 0.20, 0.11), 0.93)
+    trim = material("Carved cornice and dome ribs", (0.51, 0.39, 0.21), 0.84)
+    roof_stone = material("Flat limestone roof", (0.34, 0.26, 0.15), 0.91)
+    red_dome = material("Maltese terracotta-red dome", (0.34, 0.08, 0.04), 0.82)
+    dial_mat = material("Cathedral clock dial", (0.56, 0.52, 0.45), 0.78)
     bronze = material("Aged bronze bells and crosses", (0.16, 0.20, 0.15), 0.58, 0.40)
     void = material("Unlit doorway and belfry recess", (0.055, 0.050, 0.045), 0.96, double_sided=True)
 
@@ -215,4 +215,4 @@ def build(mesh, lod):
 
 
 if __name__ == "__main__":
-    export("mdina-st-pauls-cathedral", SIZE, build)
+    export("mdina-st-pauls-cathedral", SIZE, build, grade=(-29.12, 9.22))

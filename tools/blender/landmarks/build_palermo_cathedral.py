@@ -17,8 +17,8 @@ Published dimensions & mid-1944 state:
 OSM anchor: way/49750033 in isole-261204.osm.pbf (oriented envelope 111.067 x 47.973 m,
 long edge bearing 45.3491 deg: -X WSW west front, +X ENE east apse, -Y SSE Piano della
 Cattedrale with the projecting Catalan-Gothic South Porch, +Y NNW Via Incoronazione).
-Height source: europe-30m-tiles-1944 (33.61..40.27 m MSL, 6.66 m slope; ground_fit =
-"max_skirt" with -10 m limestone footings).
+Height source: europe-30m-tiles-1944 (33.61..40.27 m MSL, 6.66 m slope; Grade marker at
+H_max (3.40, 23.99) with -10 m limestone footings — no black max_skirt).
 
 Run:
   flock /tmp/iron-skies-blender.lock blender -b --threads 6 --python-exit-code 1 \
@@ -129,16 +129,16 @@ def _side_cupola(m, cx, cy, z0, stone, trim, tile_mat, void, lod):
 
 
 def build(mesh, lod):
-    # Warm golden-ochre Sicilian limestone/calcarenite calibrated for bright noon sun
-    stone = material("Palermo golden calcarenite", (0.56, 0.41, 0.25), 0.89)
-    stone_dark = material("Weathered plinth limestone", (0.40, 0.30, 0.19), 0.93)
-    trim = material("Carved Arab-Norman trim", (0.64, 0.49, 0.31), 0.85)
-    lava = material("Volcanic lava-stone inlay", (0.20, 0.17, 0.14), 0.92)
-    roof_tile = material("Sicilian terracotta roof", (0.40, 0.17, 0.09), 0.86)
-    lead_dome = material("Fuga lead-zinc cupola", (0.39, 0.41, 0.42), 0.62, 0.28)
-    majolica = material("Majolica green-ochre cupola", (0.30, 0.34, 0.22), 0.72)
+    # Warm golden-ochre Sicilian limestone/calcarenite calibrated in linear RGB for noon sun
+    stone = material("Palermo golden calcarenite", (0.42, 0.28, 0.14), 0.89)
+    stone_dark = material("Weathered plinth limestone", (0.27, 0.18, 0.09), 0.93)
+    trim = material("Carved Arab-Norman trim", (0.50, 0.35, 0.19), 0.85)
+    lava = material("Volcanic lava-stone inlay", (0.16, 0.13, 0.10), 0.92)
+    roof_tile = material("Sicilian terracotta roof", (0.30, 0.11, 0.05), 0.86)
+    lead_dome = material("Fuga lead-zinc cupola", (0.32, 0.34, 0.35), 0.62, 0.28)
+    majolica = material("Majolica green-ochre cupola", (0.24, 0.28, 0.17), 0.72)
     bronze = material("Iron-bronze cross finial", (0.14, 0.13, 0.12), 0.55, 0.45)
-    void = material("Unlit Gothic lancet recess", (0.055, 0.050, 0.045), 0.96, double_sided=True)
+    void = material("Unlit Gothic lancet recess", (0.045, 0.040, 0.035), 0.96, double_sided=True)
 
     # 1. Main Nave & Choir spine (centred at y = +2.2 m matching east apse axis!)
     # x = -50.0..+42.5, y = -7.2..+11.6, wall 22.8 m, terracotta pitched roof to 25.8 m
@@ -275,4 +275,4 @@ def build(mesh, lod):
 
 
 if __name__ == "__main__":
-    export("palermo-cathedral", SIZE, build)
+    export("palermo-cathedral", SIZE, build, grade=(3.40, 23.99))
