@@ -1,0 +1,35 @@
+# R20b-south ukraine-west-1944 (spec 0010, globe only, height_source = "geodetic").
+# Geometry anchors come from the pinned Ukraine extract (ukraine-261204.osm.pbf).
+# Every model represents the verified mid-1944 state (Kyiv liberated 6 Nov 1943;
+# Lviv occupied until 27 Jul 1944). See docs/art/landmark-references.md for
+# period state, dimensions, and open-licence photo references.
+
+[[landmark]]
+id = "kyiv-lavra-bell-tower"
+name = "Great Lavra Bell Tower, Kyiv"
+kind = "belfry"
+source = "osm"
+osm = "way/81247740"
+height_m = 96.5 # J. G. Schaedel's 1731-1745 four-tier octagonal Baroque bell tower (96.5 m to gilded cross); intact in mid-1944.
+model = "kyiv-lavra-bell-tower"
+model_heading_deg = 129 # +X SE along ring orientation (envelope 31.93 x 32.10 m, heading 129.31 deg).
+
+[[landmark]]
+id = "kyiv-lavra-dormition-ruin"
+name = "Dormition Cathedral Ruins, Kyiv Pechersk Lavra (1944)"
+kind = "cathedral"
+source = "osm"
+osm = "relation/9395269"
+height_m = 38.5 # Blown up on 3 Nov 1941 (rebuilt only 1998-2000): mid-1944 rubble field + jagged crossing pier shard (~21 m) + surviving SE chapel of St John the Theologian with gilded Baroque pear dome (~38.5 m).
+model = "kyiv-lavra-dormition-ruin"
+model_heading_deg = 124 # +X SSE (heading 135.84 deg), +Y ENE toward the five eastern apses; surviving SE chapel at (+X, +Y).
+
+[[landmark]]
+id = "kyiv-lavra-trinity-gate"
+name = "Holy Gate and Trinity Gate Church, Kyiv Pechersk Lavra"
+kind = "church"
+source = "osm"
+osm = "way/81247718"
+height_m = 30.5 # 1106-1108 gatehouse church with 1720s-30s Ukrainian Baroque exterior, scrolled gables and gilded pear dome (~30.5 m); intact in mid-1944.
+model = "kyiv-lavra-trinity-gate"
+model_heading_deg = 125 # +X SE along monastery wall (heading 124.50 deg), +Y NE inward through the Holy Gate toward the Bell Tower.
