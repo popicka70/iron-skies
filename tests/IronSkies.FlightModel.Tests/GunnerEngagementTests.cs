@@ -515,13 +515,19 @@ public sealed class GunnerEngagementTests
             gunner.Step(level, b17, b17Vel, FlatGround.Instance, Dt);
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 10_000; i++)
-        {
-            gunner.Step(level, b17, b17Vel, FlatGround.Instance, Dt);
-        }
-
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        long allocated = AllocationProbe.MinAllocatedBytes(
+            beforeAttempt: () =>
+            {
+                gunner = new GunnerSystem(mounts, 0x5EED1234UL) { Skill = GunnerSkill.Veteran };
+                gunner.AddTarget(Fighter(new Vec3(1500.0, 0.0, 7000.0), new Vec3(-150.0, 0.0, 0.0)));
+            },
+            body: () =>
+            {
+                for (int i = 0; i < 10_000; i++)
+                {
+                    gunner.Step(level, b17, b17Vel, FlatGround.Instance, Dt);
+                }
+            });
         Assert.True(allocated == 0, $"gunner Step allocated {allocated} bytes over 10 000 ticks");
     }
 

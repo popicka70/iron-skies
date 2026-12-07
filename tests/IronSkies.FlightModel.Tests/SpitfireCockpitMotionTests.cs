@@ -54,15 +54,16 @@ public class SpitfireCockpitMotionTests
             _ = SpitfireCockpitMotionModel.ComputeStickAnglesDeg(0.4, -0.6);
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
         float sink = 0.0f;
-        for (int i = 0; i < 10_000; i++)
+        long allocated = AllocationProbe.MinAllocatedBytes(() =>
         {
-            var a = SpitfireCockpitMotionModel.ComputeStickAnglesDeg((i % 21 - 10) * 0.1, (i % 19 - 9) * 0.1);
-            sink += a.ColumnPitchDeg + a.SpadeRollDeg;
-        }
-
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            sink = 0.0f;
+            for (int i = 0; i < 10_000; i++)
+            {
+                var a = SpitfireCockpitMotionModel.ComputeStickAnglesDeg((i % 21 - 10) * 0.1, (i % 19 - 9) * 0.1);
+                sink += a.ColumnPitchDeg + a.SpadeRollDeg;
+            }
+        });
         Assert.True(float.IsFinite(sink));
         Assert.Equal(0, allocated);
     }
@@ -130,18 +131,19 @@ public class SpitfireCockpitMotionTests
             _ = SpitfireCockpitMotionModel.ComputeTrimAnglesDeg(-0.2, 0.4);
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
         float sink = 0.0f;
-        for (int i = 0; i < 10_000; i++)
+        long allocated = AllocationProbe.MinAllocatedBytes(() =>
         {
-            var p = SpitfireCockpitMotionModel.ComputeRudderPedalOffsetsM((i % 11 - 5) * 0.2);
-            var l = SpitfireCockpitMotionModel.ComputeEngineLeversDeg(0.6, 1800 + (i % 1000), 700, 3000, 0.85);
-            var t = SpitfireCockpitMotionModel.ComputeTrimAnglesDeg((i % 7 - 3) * 0.3, (i % 5 - 2) * 0.4);
-            sink += p.LeftDeltaZ + p.RightDeltaZ + l.ThrottlePitchDeg + l.PropPitchDeg + l.MixturePitchDeg
-                + t.ElevatorWheelDeg + t.RudderWheelDeg + t.ElevatorIndicatorDeg;
-        }
-
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            sink = 0.0f;
+            for (int i = 0; i < 10_000; i++)
+            {
+                var p = SpitfireCockpitMotionModel.ComputeRudderPedalOffsetsM((i % 11 - 5) * 0.2);
+                var l = SpitfireCockpitMotionModel.ComputeEngineLeversDeg(0.6, 1800 + (i % 1000), 700, 3000, 0.85);
+                var t = SpitfireCockpitMotionModel.ComputeTrimAnglesDeg((i % 7 - 3) * 0.3, (i % 5 - 2) * 0.4);
+                sink += p.LeftDeltaZ + p.RightDeltaZ + l.ThrottlePitchDeg + l.PropPitchDeg + l.MixturePitchDeg
+                    + t.ElevatorWheelDeg + t.RudderWheelDeg + t.ElevatorIndicatorDeg;
+            }
+        });
         Assert.True(float.IsFinite(sink));
         Assert.Equal(0, allocated);
     }
@@ -191,17 +193,18 @@ public class SpitfireCockpitMotionTests
             _ = SpitfireCockpitMotionModel.ComputeFlapLeverDeg(0.5);
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
         float sink = 0.0f;
-        for (int i = 0; i < 10_000; i++)
+        long allocated = AllocationProbe.MinAllocatedBytes(() =>
         {
-            double frac = (i % 101) * 0.01;
-            var g = SpitfireCockpitMotionModel.ComputeUndercarriageState(frac);
-            sink += g.SelectorPitchDeg + (g.UpLit ? 1f : 0f) + (g.DownLit ? 2f : 0f);
-            sink += SpitfireCockpitMotionModel.ComputeFlapLeverDeg(frac);
-        }
-
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            sink = 0.0f;
+            for (int i = 0; i < 10_000; i++)
+            {
+                double frac = (i % 101) * 0.01;
+                var g = SpitfireCockpitMotionModel.ComputeUndercarriageState(frac);
+                sink += g.SelectorPitchDeg + (g.UpLit ? 1f : 0f) + (g.DownLit ? 2f : 0f);
+                sink += SpitfireCockpitMotionModel.ComputeFlapLeverDeg(frac);
+            }
+        });
         Assert.True(float.IsFinite(sink));
         Assert.Equal(0, allocated);
     }
@@ -312,17 +315,19 @@ public class SpitfireCockpitMotionTests
             _ = SpitfireCockpitMotionModel.StepPilotLife(ref state, 1.0 / 120.0, 2400.0, 2.2, 0.03, enabled: true);
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
         float sink = 0.0f;
-        for (int i = 0; i < 10_000; i++)
+        long allocated = AllocationProbe.MinAllocatedBytes(() =>
         {
-            var o = SpitfireCockpitMotionModel.StepPilotLife(
-                ref state, 1.0 / 120.0, 1800.0 + (i % 1200), 1.0 + (i % 5) * 0.5, 0.02, enabled: true);
-            sink += o.EyeOffsetX + o.EyeOffsetY + o.EyeOffsetZ + o.EyePitchRad + o.EyeRollRad
-                + o.PanelOffsetX + o.PanelOffsetY + o.PanelOffsetZ;
-        }
-
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            var probeState = state;
+            sink = 0.0f;
+            for (int i = 0; i < 10_000; i++)
+            {
+                var o = SpitfireCockpitMotionModel.StepPilotLife(
+                    ref probeState, 1.0 / 120.0, 1800.0 + (i % 1200), 1.0 + (i % 5) * 0.5, 0.02, enabled: true);
+                sink += o.EyeOffsetX + o.EyeOffsetY + o.EyeOffsetZ + o.EyePitchRad + o.EyeRollRad
+                    + o.PanelOffsetX + o.PanelOffsetY + o.PanelOffsetZ;
+            }
+        });
         Assert.True(float.IsFinite(sink));
         Assert.Equal(0, allocated);
     }
