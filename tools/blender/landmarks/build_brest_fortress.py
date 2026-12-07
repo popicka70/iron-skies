@@ -179,10 +179,14 @@ def merlons(m, ring_pts, z, h, mat, skip=()):
 
 
 def build(mesh, lod):
-    brick = material("Brest brick", (.36, .15, .11), .95)
+    # Round 3: the round-2 (.36,.15,.11) read salmon-pink in game; dark
+    # weathered brick, matching the Mir fix (sRGB ~.38/.24/.21 pre-light).
+    brick = material("Brest brick", (.12, .05, .035), .95)
     stone = material("Brest plinth", (.55, .53, .50), .95)
     void = material("Window void", (.05, .05, .05), .98, double_sided=True)
-    ground = material("Citadel ground", (.38, .43, .25), .97)
+    # Round 3: (.38,.43,.25) read as a bright pale slab under the game sun;
+    # dark grass-earth like the Nesvizh apron.
+    ground = material("Citadel ground", (.08, .085, .05), .97)
     trim = material("Gate dressings", (.84, .82, .76), .88,
                     double_sided=True)
     m = mesh
@@ -301,11 +305,15 @@ def build(mesh, lod):
             box(m, rx - rw / 2, ry - rw / 3, rx + rw / 2, ry + rw / 3,
                 -.4, 1.6, brick)
 
+    # Round 3: the courtyard slab shared the pale plinth stone and read as a
+    # second bright slab once the apron darkened; the parade ground is earth.
+    court = material("Court parade", (.16, .15, .13), .97)
+
     # courtyard paving inside the ring segment (parade ground edge), sunk
     # with the apron
     m.add([(-60.0, -18.0, -.3), (70.0, -18.0, -.3),
            (70.0, 30.0, -.3), (-60.0, 30.0, -.3)],
-          [(0, 1, 2, 3)], stone)
+          [(0, 1, 2, 3)], court)
 
 
 if __name__ == "__main__":
