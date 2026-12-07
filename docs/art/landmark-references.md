@@ -1878,3 +1878,42 @@ Round-1 captures caught three real in-game issues, all fixed and re-verified in 
 | Castel Sant'Angelo & Ponte Sant'Angelo | [From the SE across the Tiber at 290 m](../media/structures/castel-sant-angelo.jpg) ([model](../media/structures/castel-sant-angelo-model.jpg)): after flaring the battered travertine embankment footings, the star-bastioned Roman brick/travertine fortress, 64 m Hadrianic drum with open Giretto gallery, Papal Apartment Palace and bronze Archangel Michael sit solidly on the Tiber bank (`base 21.4 m MSL`) with Hadrian's 5-arch travertine Ponte Sant'Angelo and Bernini's angel statues spanning cleanly over the river water and St Peter's dome on the left horizon. Honest flaw: the Tiber water-mask edges near the foreground quay show slight stair-stepping from the water raster, and Ponte Sant'Angelo's travertine deck still reads fairly pale against the darker river. |
 | Pantheon (Rome) | [From the NNW over Piazza della Rotonda at 200 m](../media/structures/pantheon-rome.jpg) ([model](../media/structures/pantheon-rome-model.jpg)): all 16 grey-granite portico columns stand unburied (`base 33.3 m MSL`), leading cleanly into the warm travertine pediment, Avancorpo ghost pediment, brick rotunda, seven stepped `gradoni` and smooth 43.3 m dark-lead saucer dome with its open 9 m oculus, with Altare della Patria gleaming on the horizon. Honest flaw: on the pre-full-rebuild local cells, one small dark-red generic OSM building footprint at the SW corner of Piazza della Rotonda still clips the right edge of the portico flank (will be suppressed on the orchestrator's full region rebuild with `replace_generic = true`). |
 | Castel Nuovo (Maschio Angioino) & Vesuvius | [From the WSW at 255 m](../media/structures/castel-nuovo.jpg) ([model](../media/structures/castel-nuovo-model.jpg)): four dark charcoal volcanic piperno towers, contrasting golden-buff Neapolitan tufa Torre del Beverello (SE) and palace ranges, non-blooming white Carrara marble Triumphal Arch wedged cleanly between the west gatehouse towers, and the crenellated Sala dei Baroni keep with its pale octagonal vault cupola sit cleanly on the harbourfront (`base 14.7 m MSL`), with Naples Harbour and Mount Vesuvius's double-peaked Monte Somma / Gran Cono terrain silhouette rising across the bay. Honest flaw: a small dark triangular sliver of `BuildLandmarkSkirt` shows at the base of Torre del Beverello's circular scarp, and the flat port quay pavement is uniform grey terrain. |
+
+### Romania: R17 (1944)
+
+`balkans-romania-1944` entries, all authored GLBs. The OSM ids were found by
+name/tag with pyosmium in the pinned Romania extract (`romania-261204.osm.pbf`);
+every site was checked against `theatres/structures-regions.toml` with the
+region's own ownership geometry (`ownership = "extracts"` + clip
+`[20.0,43.5,27.0,46.5]`) and is owned by R17. The region is beyond the flat
+±2,000 km square, so all captures use `--globe` and the heights come from the
+`europe-geodetic-1944` GLO-90 catalog that the game samples there.
+
+"Mid-1944" is **June 1944**, before the 23 August 1944 coup and before the
+German retaliation bombing of 24 August. Romania was an Axis ally until then;
+Ploiești was attacked by the USAAF on 1 August 1943 (Tidal Wave) and through the
+15th Air Force oil campaign of April-August 1944, Bucharest in April-August 1944.
+Each row states the damage state modelled and why.
+
+| Site | Plan, period, dimensions and mid-1944 state |
+| --- | --- |
+| Astra Română refinery, Ploiești | Pinned OSM `way/222683251` (industrial=oil, landuse=industrial, name "Rafinăria Astra Română", Q12721121): 897,155 m2, oriented envelope 1,441.93 x 942.74 m at 51.1217 deg. The brief's approximate point 44.9370,26.0390 is 1.5 km NE of the mapped site; the ring centre is 44.91892,26.02465, matching the R17 survey's corrected 44.9154,26.0267. Founded 1880, Shell 1911-1947, over 1.6 Mt crude/year by the late 1930s (ro.wikipedia "Astra Română"). Target White IV of Tidal Wave (1 Aug 1943, 47 B-24s of the 98th BG, "the most important target", 10 key installations; American Air Museum / IWM); the 5 Aug 1943 report counted 9 storage and at least 9 process tanks destroyed, and the plant was repaired within weeks (American Air Museum; Enemy Oil Committee). June 1944: operational, with two burnt tank shells in the south farm, because no source gives a June 1944 damage map and the plant was repeatedly repaired between the April-May raids (Oil campaign chronology; 17 Aug 1944 lists Astra again). The authored ensemble is a site-scale plant - four dyked tank farms (60 tanks), three distillation batteries, cracking/cat cat units, boiler houses and eight brick stacks, pipe racks, rail loading racks with tank cars and warehouses - not a surveyed works plan. The landuse ring is a site boundary, so a terrain-coloured slab buried 5 m below grade makes the plan comparison honest. GLO-90 samples 149.0-150.4 m over the site (149.4 m at the centre); no visible podium. |
+
+Measured assets (official `tools/blender/landmarks/check_fit.py` output against
+a resolved `balkans-romania-1944` `landmarks.json`; LOD0/LOD1/LOD2 triangles,
+GLB bytes, plan IoU):
+
+| Model | LOD0 / LOD1 / LOD2 tris | GLB bytes | `plan_iou` |
+| --- | ---: | ---: | ---: |
+| `astra-romana` | 19,868 / 15,064 / 13,416 | 2,342,544 | 0.9826 |
+
+The Astra plan IoU is measured against the OSM landuse ring with the buried
+5 m plan slab included, as the Provence and Carcassonne precedent does; the
+slab never renders above the terrain. The centroid delta is (-1.618, -6.017) m.
+
+Per-file list of consulted reference photographs (Wikimedia Commons / Library of
+Congress; strictly PD, CC0 or CC BY; none embedded):
+
+| File | Site | Licence |
+| --- | --- | --- |
+| `How the Consolidated B-24 Liberator flew in bombing the Ploesti Field, Romania, 1943 (27703595676).jpg` (National Museum of the U.S. Navy / Library of Congress Lot-11620-6) | Astra Română | Public domain (U.S. Navy, PD Mark 1.0) |

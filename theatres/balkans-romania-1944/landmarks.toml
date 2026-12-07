@@ -1,0 +1,52 @@
+# R17 balkans-romania-1944 landmarks (spec 0010). Geometry anchors are from the
+# pinned Romania extract (romania-261204.osm.pbf); Serbia and Bulgaria are also
+# extract members but none of these sites is in them. Period state, dimensions
+# and licences are recorded in docs/art/landmark-references.md; the measured
+# asset table there lists tris/bytes/fit for every model.
+#
+# OSM objects: © OpenStreetMap contributors (ODbL 1.0). Ids were found by name
+# and tag with pyosmium over the pinned extract, not on the website. Heights are
+# metres above the landmark's ground. This region is beyond the flat ±2,000 km
+# square (globe only) and samples the europe-geodetic-1944 GLO-90 catalog.
+#
+# "Mid-1944" here means **June 1944**: Romania was an Axis ally until 23 August
+# 1944; Ploiești was bombed by the USAAF in Operation Tidal Wave (1 August 1943)
+# and through the 15th Air Force oil campaign of April-August 1944, Bucharest in
+# April-August 1944. Each entry states the damage state modelled and why. The
+# models and precinct polygons are protected project assets (ADR-0015).
+
+[[landmark]]
+id = "astra-romana"
+name = "Astra Română refinery, Ploiești"
+kind = "works"
+source = "osm"
+# `way/222683251` (industrial=oil, landuse=industrial, name "Rafinăria Astra
+# Română", Q12721121), the historic refinery site: 897,155 m2, oriented
+# envelope 1,441.93 x 942.74 m at 51.1217 deg.  The brief's approximate point
+# 44.9370,26.0390 is 1.5 km NE of the mapped landuse; the ring centre is
+# 44.91892,26.02465 (the R17 region survey had already corrected this to
+# 44.9154,26.0267, inside the ring's south-west).  Astra Română was founded in
+# 1880, belonged to Royal Dutch Shell 1911-1947 and processed over 1.6 million
+# tonnes of crude a year by the late 1930s (ro.wikipedia "Astra Română").
+# Target White IV of Tidal Wave (1 Aug 1943): 47 B-24s of the 98th Bomb Group,
+# the mission's most important target group with "10 key installations"
+# (American Air Museum / IWM mission archive); the 5 Aug 1943 damage report
+# counted nine storage tanks and at least nine process tanks destroyed, and the
+# plant was repaired within weeks (American Air Museum; Enemy Oil Committee).
+# June 1944 state: operational with two burnt tank shells in the south farm -
+# no source gives a June 1944 damage map, the 5 April/May 1944 raids damaged the
+# Astra group and the plant was repeatedly repaired (Oil campaign chronology of
+# World War II; 17 Aug 1944 lists Astra again).
+# The authored model is a dispersed ensemble: the landuse ring is a site
+# boundary, so a terrain-coloured plan slab buried 5 m below grade makes the
+# check_fit plan comparison honest (it never renders). The GLO-90 height source
+# samples 149.0-150.4 m over the site (149.4 m at the centre); no visible
+# podium. The fallback `works` recipe supplies the collision plot grid plus the
+# eight 41 m stacks.
+osm = "way/222683251"
+height_m = 14.0
+chimneys = 8
+chimney_m = 41.0
+replace_generic = true
+model = "astra-romana"
+model_heading_deg = 51.1217 # +X along the site's long axis; OSM envelope heading.
