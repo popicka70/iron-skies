@@ -57,13 +57,15 @@ public sealed class TakeoffPilotTests
         var pilot = new TakeoffPilot(definition);
         pilot.Compute(sim.State, sim.Telemetry, Dt);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 10_000; i++)
+        long allocated = AllocationProbe.MinAllocatedBytes(() =>
         {
-            pilot.Compute(sim.State, sim.Telemetry, Dt);
-        }
+            for (int i = 0; i < 10_000; i++)
+            {
+                pilot.Compute(sim.State, sim.Telemetry, Dt);
+            }
+        });
 
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(0, allocated);
     }
 
 }

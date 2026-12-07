@@ -49,6 +49,8 @@ public sealed class AircraftSimulator
     private readonly WeaponSystem _weapons;
     private readonly StoreSystem _stores;
     private readonly FuelMassModel? _fuelMassModel;
+    private readonly double[] _lastGearCompressionM;
+    private readonly double[] _lastGearNormalLoadN;
     private double _flapPosition;
     private double _gearPosition = 1.0;
 
@@ -241,6 +243,17 @@ public sealed class AircraftSimulator
     /// <summary>Effective rudder surface deflection (-1..+1, includes trim and damage authority) from the last step.</summary>
     public double LastRudderDeflection { get; private set; }
 
+    /// <summary>Number of landing-gear legs (read-only presentation telemetry).</summary>
+    public int GearLegCount => _lastGearCompressionM.Length;
+
+    /// <summary>Compression depth (m) of gear leg <paramref name="index"/> on the last step (0 when airborne).</summary>
+    public double LastGearCompressionAt(int index) =>
+        (uint)index < (uint)_lastGearCompressionM.Length ? _lastGearCompressionM[index] : 0.0;
+
+    /// <summary>Normal ground reaction load (N) on gear leg <paramref name="index"/> on the last step (0 when airborne).</summary>
+    public double LastGearNormalLoadAt(int index) =>
+        (uint)index < (uint)_lastGearNormalLoadN.Length ? _lastGearNormalLoadN[index] : 0.0;
+
     public void AddTarget(DamageTarget target)
     {
         _weapons.AddTarget(target);
@@ -281,6 +294,8 @@ public sealed class AircraftSimulator
         _weapons = new WeaponSystem(definition, randomSeed);
         _stores = new StoreSystem(loadout, storeCatalogue);
         _fuelMassModel = definition.FuelTanks is null ? null : new FuelMassModel(definition);
+        _lastGearCompressionM = new double[definition.GearLegs.Length];
+        _lastGearNormalLoadN = new double[definition.GearLegs.Length];
         _turbulence = new DrydenTurbulence(randomSeed);
         Health = definition.StructuralHealth;
 
@@ -773,6 +788,11 @@ public sealed class AircraftSimulator
         LastGearVerticalRollMoment = 0.0;
         LastGearLateralRollMoment = 0.0;
         LastGearSteeringRollMoment = 0.0;
+        for (int i = 0; i < _lastGearCompressionM.Length; i++)
+        {
+            _lastGearCompressionM[i] = 0.0;
+            _lastGearNormalLoadN[i] = 0.0;
+        }
         if (_gearPosition <= 0.95)
         {
             return false;
@@ -783,8 +803,9 @@ public sealed class AircraftSimulator
         Vec3 bodyForward = q.Rotate(Vec3.UnitX);
         bool anyContact = false;
 
-        foreach (GearLeg leg in Definition.GearLegs)
+        for (int legIndex = 0; legIndex < Definition.GearLegs.Length; legIndex++)
         {
+            GearLeg leg = Definition.GearLegs[legIndex];
             Vec3 rWorld = q.Rotate(leg.ContactBody);
             Vec3 point = State.Position + rWorld;
             double penetration;
@@ -822,6 +843,9 @@ public sealed class AircraftSimulator
             {
                 continue;
             }
+
+            _lastGearCompressionM[legIndex] = penetration;
+            _lastGearNormalLoadN[legIndex] = normalLoad;
 
             // Friction acts at the compressed contact, not at the buried reference point.
             rWorld += up * penetration;

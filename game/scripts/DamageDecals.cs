@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using Godot;
 using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Combat;
+using IronSkies.FlightModel.Math;
 
 namespace IronSkies.Game;
 
@@ -15,9 +17,10 @@ public sealed partial class DamageDecals : Node3D
 {
     private sealed record Anchor(Vector3 Position, Vector3 Normal, float Size);
 
-    private const float SurfaceOffset = 0.025f;
-    private const float ScorchOffset = 0.04f;
+    private const float SurfaceOffset = 0.018f;
+    private const float ScorchOffset = 0.028f;
 
+    private string _aircraftId = "";
     private readonly List<Anchor> _anchors = new();
     private readonly List<MeshInstance3D> _holes = new();
     private QuadMesh? _quad;
@@ -25,10 +28,12 @@ public sealed partial class DamageDecals : Node3D
     private StandardMaterial3D? _scorchMaterial;
     private MeshInstance3D? _scorch;
     private int _spawned;
-    private const int MaxHoles = 10;
+    private int _processedHitTotal;
+    private const int MaxHoles = 12;
 
     public void Build(string aircraftId)
     {
+        _aircraftId = aircraftId;
         _quad = new QuadMesh { Size = Vector2.One };
         _holeMaterial = LoadDecal("res://assets/aircraft/damage/bullet_hole.png");
         _scorchMaterial = LoadDecal("res://assets/aircraft/damage/scorch.png");
@@ -64,11 +69,38 @@ public sealed partial class DamageDecals : Node3D
         });
     }
 
-    public void Update(DamageModel damage)
+    public void Update(DamageModel damage, DamageTarget? target = null)
     {
         if (_quad is null || _holeMaterial is null || _anchors.Count == 0)
         {
             return;
+        }
+
+        // Spitfire opt-in: place bullet holes at exact ballistic impact points recorded on
+        // DamageTarget (projected onto the MH434 airframe surface) before falling back to anchors.
+        if (target is not null && AircraftVisual.UsesShowcaseCombatFx(_aircraftId))
+        {
+            int total = target.HitPointTotal;
+            if (total < _processedHitTotal)
+            {
+                _processedHitTotal = 0;
+            }
+            while (_processedHitTotal < total && _spawned < MaxHoles)
+            {
+                int idx = _processedHitTotal % DamageTarget.MaxRecordedHitPoints;
+                if (idx < target.HitPointCount)
+                {
+                    Vec3 bodyPt = target.HitPointBody(idx);
+                    var projected = SpitfireCombatFxModel.ProjectHitPointToAirframe(bodyPt.X, bodyPt.Y, bodyPt.Z);
+                    SpawnHoleAt(
+                        new Vector3(projected.PositionGodot.X, projected.PositionGodot.Y, projected.PositionGodot.Z),
+                        new Vector3(projected.NormalGodot.X, projected.NormalGodot.Y, projected.NormalGodot.Z),
+                        projected.SizeM);
+                    _spawned++;
+                }
+                _processedHitTotal++;
+            }
+            _processedHitTotal = total;
         }
 
         double level = Math.Max(1.0 - damage.StructuralFraction, damage.EngineDamage);
@@ -84,6 +116,26 @@ public sealed partial class DamageDecals : Node3D
         {
             SpawnScorch();
         }
+    }
+
+    private void SpawnHoleAt(Vector3 position, Vector3 normal, float size)
+    {
+        Vector3 n = normal.LengthSquared() > 1e-4f ? normal.Normalized() : Vector3.Up;
+        var hole = new MeshInstance3D
+        {
+            Mesh = _quad,
+            MaterialOverride = _holeMaterial,
+            Transform = new Transform3D(
+                Basis.LookingAt(
+                    -n,
+                    Mathf.Abs(n.Y) > 0.9f ? Vector3.Back : Vector3.Up)
+                    .Scaled(new Vector3(size, size, 1.0f)),
+                position + n * SurfaceOffset),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+        ApplyRange(hole);
+        AddChild(hole);
+        _holes.Add(hole);
     }
 
     private void SpawnHole(int index)
@@ -169,16 +221,17 @@ public sealed partial class DamageDecals : Node3D
 
     private static Anchor[] SpitfireAnchors() => new[]
     {
-        new Anchor(new Vector3(-0.42f, 0.32f, -3.10f), Vector3.Left, 0.16f),
-        new Anchor(new Vector3(0.42f, 0.32f, -3.10f), Vector3.Right, 0.16f),
-        new Anchor(new Vector3(-0.50f, 0.42f, -0.20f), Vector3.Left, 0.19f),
-        new Anchor(new Vector3(0.50f, 0.42f, -0.20f), Vector3.Right, 0.19f),
-        new Anchor(new Vector3(-0.34f, 0.50f, 2.10f), Vector3.Left, 0.15f),
-        new Anchor(new Vector3(0.34f, 0.50f, 2.10f), Vector3.Right, 0.15f),
-        new Anchor(new Vector3(-1.70f, 0.06f, -0.40f), Vector3.Up, 0.20f),
-        new Anchor(new Vector3(1.70f, 0.06f, -0.40f), Vector3.Up, 0.20f),
-        new Anchor(new Vector3(-0.85f, 0.09f, -0.30f), Vector3.Up, 0.16f),
-        new Anchor(new Vector3(0.85f, 0.09f, -0.30f), Vector3.Up, 0.16f),
+        // Calibrated tightly to the MH434 Spitfire LF Mk IXc skin surface (+X right, +Y up, -Z fwd).
+        new Anchor(new Vector3(-0.374f, 0.31f, -2.95f), Vector3.Left, 0.16f),
+        new Anchor(new Vector3(0.374f, 0.31f, -2.95f), Vector3.Right, 0.16f),
+        new Anchor(new Vector3(-0.408f, 0.38f, -0.20f), Vector3.Left, 0.18f),
+        new Anchor(new Vector3(0.408f, 0.38f, -0.20f), Vector3.Right, 0.18f),
+        new Anchor(new Vector3(-0.285f, 0.46f, 2.05f), Vector3.Left, 0.15f),
+        new Anchor(new Vector3(0.285f, 0.46f, 2.05f), Vector3.Right, 0.15f),
+        new Anchor(new Vector3(-2.35f, 0.095f, -1.25f), new Vector3(-0.10f, 0.995f, 0.0f), 0.19f),
+        new Anchor(new Vector3(2.35f, 0.095f, -1.25f), new Vector3(0.10f, 0.995f, 0.0f), 0.19f),
+        new Anchor(new Vector3(-1.68f, -0.065f, -0.55f), new Vector3(-0.10f, 0.995f, 0.0f), 0.16f),
+        new Anchor(new Vector3(1.68f, -0.065f, -0.55f), new Vector3(0.10f, 0.995f, 0.0f), 0.16f),
     };
 
     private static Anchor[] SpitfireMk14Anchors() => new[]

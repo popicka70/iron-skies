@@ -999,11 +999,15 @@ def build_detailed_tyre_and_hub(
     squat: float,
     mats: dict[str, bpy.types.Material],
     exterior: bpy.types.Collection,
-) -> list[bpy.types.Object]:
+) -> tuple[Vector, list[bpy.types.Object], list[bpy.types.Object]]:
     """Build a crisp Dunlop 5-groove treaded Spitfire main tyre + 5-spoke magnesium
     wheel hub, axle cap & inner brake drum in WORLD space matched to MH434's exact
-    wheel bounds (so join_meshes transforms cleanly into GearMain pivot space and
-    preserves exact Z_min = -1.480 m ground contact)."""
+    wheel bounds (preserving exact Z_min = -1.480 m ground contact).
+
+    Returns (wheel_center_world, spinning_wheel_parts, stationary_brake_parts) so the
+    tyre + 5-spoke hub can spin cleanly about the axle while the inner brake drum rides
+    only the oleo compression axis.
+    """
     pts = [p for isl in tyre_isls for p in isl["coords"]]
     cx = 0.5 * (min(p.x for p in pts) + max(p.x for p in pts))
     cy = 0.5 * (min(p.y for p in pts) + max(p.y for p in pts))
@@ -1122,9 +1126,9 @@ def build_detailed_tyre_and_hub(
         sa_v = Vector((out_x + sign * 0.002, center.y + 0.036 * math.cos(ang), center.z + 0.036 * math.sin(ang)))
         sb_v = Vector((out_x - sign * 0.004, center.y + (r_rim * 0.88) * math.cos(ang), center.z + (r_rim * 0.88) * math.sin(ang)))
         parts.append(cylinder_between(f"GearSpoke{k}_{suffix}", sa_v, sb_v, 0.016, exterior, mats["metal_hub"], vertices=8))
-    # Inner hydraulic brake drum housing (faces inboard toward oleo fork)
+    # Inner hydraulic brake drum housing (faces inboard toward oleo fork; does not spin)
     in_x = center.x - sign * (half_w * 0.68)
-    parts.append(
+    brake_parts: list[bpy.types.Object] = [
         cylinder(
             f"GearBrakeDrum_{suffix}",
             (in_x, center.y, center.z),
@@ -1135,8 +1139,8 @@ def build_detailed_tyre_and_hub(
             axis=(1.0, 0.0, 0.0),
             vertices=18,
         )
-    )
-    return parts
+    ]
+    return center, parts, brake_parts
 
 
 def build_oleo_hardware(
@@ -1145,11 +1149,16 @@ def build_oleo_hardware(
     pivot: Vector,
     mats: dict[str, bpy.types.Material],
     exterior: bpy.types.Collection,
-) -> list[bpy.types.Object]:
+) -> tuple[list[bpy.types.Object], list[bpy.types.Object]]:
     """Build gleaming chrome oleo lower piston sleeve, rubber dust-wiper seal,
     articulated torque links (scissor), flexible brake hose with P-clamps, and
-    gear-door standoff brackets directly in WORLD space."""
-    parts: list[bpy.types.Object] = []
+    gear-door standoff brackets directly in WORLD space.
+
+    Returns (upper_leg_parts, lower_sliding_oleo_parts) so the lower chrome oleo piston
+    and axle assembly compress smoothly along the strut axis from live gear loads.
+    """
+    upper_parts: list[bpy.types.Object] = []
+    lower_parts: list[bpy.types.Object] = []
 
     p_top = Vector((sign * 0.612, 1.485, -0.360))
     p_bot = Vector((sign * 0.732, 1.800, -1.160))
@@ -1164,9 +1173,10 @@ def build_oleo_hardware(
     out_dir = Vector((sign, 0.0, 0.0))
     out_dir = (out_dir - axis * out_dir.dot(axis)).normalized()
 
-    # 1. Chrome oleo lower sliding piston (t = 0.68..0.95) + rubber dust-wiper gland collar
-    parts.append(cylinder_between(f"OleoChromePiston_{suffix}", along(0.67), along(0.95), 0.032, exterior, mats["chrome"], vertices=16))
-    parts.append(cylinder_between(f"OleoGlandSeal_{suffix}", along(0.63), along(0.68), 0.043, exterior, mats["dark"], vertices=16))
+    # 1. Chrome oleo lower sliding piston (t = 0.56..0.95, extra upper lap so droop never
+    # reveals a gap beneath the gland collar) + rubber dust-wiper gland collar on upper leg.
+    lower_parts.append(cylinder_between(f"OleoChromePiston_{suffix}", along(0.56), along(0.95), 0.032, exterior, mats["chrome"], vertices=16))
+    upper_parts.append(cylinder_between(f"OleoGlandSeal_{suffix}", along(0.63), along(0.68), 0.043, exterior, mats["dark"], vertices=16))
 
     # 2. Articulated torque links / scissor assembly on aft face of oleo!
     lug_hi = along(0.60) + aft * 0.036
@@ -1174,10 +1184,14 @@ def build_oleo_hardware(
     lug_lo = along(0.91) + aft * 0.034
     for side_off in (-0.016, 0.016):
         off_v = out_dir * side_off
-        parts.append(cylinder_between(f"ScissorUpper_{suffix}_{side_off:+.2f}", lug_hi + off_v, knuckle + off_v, 0.009, exterior, mats["metal_strut"], vertices=8))
-        parts.append(cylinder_between(f"ScissorLower_{suffix}_{side_off:+.2f}", knuckle + off_v, lug_lo + off_v, 0.009, exterior, mats["metal_strut"], vertices=8))
-    for name_k, pt_k in (("ScissorLugHi", lug_hi), ("ScissorKnuckle", knuckle), ("ScissorLugLo", lug_lo)):
-        parts.append(
+        upper_parts.append(cylinder_between(f"ScissorUpper_{suffix}_{side_off:+.2f}", lug_hi + off_v, knuckle + off_v, 0.009, exterior, mats["metal_strut"], vertices=8))
+        lower_parts.append(cylinder_between(f"ScissorLower_{suffix}_{side_off:+.2f}", knuckle + off_v, lug_lo + off_v, 0.009, exterior, mats["metal_strut"], vertices=8))
+    for name_k, pt_k, target_list in (
+        ("ScissorLugHi", lug_hi, upper_parts),
+        ("ScissorKnuckle", knuckle, upper_parts),
+        ("ScissorLugLo", lug_lo, lower_parts),
+    ):
+        target_list.append(
             cylinder_between(
                 f"{name_k}_{suffix}",
                 pt_k - out_dir * 0.025,
@@ -1200,19 +1214,19 @@ def build_oleo_hardware(
         along(0.95) + aft * 0.035 + out_dir * 0.035,
         Vector((sign * 0.805, 1.795, -1.165)),
     ]
-    parts.append(tube_from_points(f"BrakeHose_{suffix}", brake_pts, 0.0068, exterior, mats["dark"], resolution=1))
+    upper_parts.append(tube_from_points(f"BrakeHose_{suffix}", brake_pts, 0.0068, exterior, mats["dark"], resolution=1))
     for tc in (0.32, 0.58):
         pc = along(tc) + aft * 0.044 + in_dir * 0.014
-        parts.append(cylinder_between(f"BrakeClamp_{suffix}_{tc:.2f}", pc - out_dir * 0.014, pc + out_dir * 0.014, 0.012, exterior, mats["metal_strut"], vertices=8))
-    parts.append(cylinder_between(f"BrakeUnion_{suffix}", brake_pts[-2], brake_pts[-1], 0.0095, exterior, mats["hydraulic_brass"], vertices=8))
+        upper_parts.append(cylinder_between(f"BrakeClamp_{suffix}_{tc:.2f}", pc - out_dir * 0.014, pc + out_dir * 0.014, 0.012, exterior, mats["metal_strut"], vertices=8))
+    lower_parts.append(cylinder_between(f"BrakeUnion_{suffix}", brake_pts[-2], brake_pts[-1], 0.0095, exterior, mats["hydraulic_brass"], vertices=8))
 
     # 4. Two crisp aluminum standoff brackets tying the gear fairing door to the upper leg
     for td in (0.24, 0.56):
         pa = along(td)
         pb = pa + out_dir * 0.055 + Vector((0.0, -0.015, 0.0))
-        parts.append(cylinder_between(f"DoorBracket_{suffix}_{td:.2f}", pa, pb, 0.009, exterior, mats["metal_strut"], vertices=8))
+        upper_parts.append(cylinder_between(f"DoorBracket_{suffix}_{td:.2f}", pa, pb, 0.009, exterior, mats["metal_strut"], vertices=8))
 
-    return parts
+    return upper_parts, lower_parts
 
 
 def main() -> None:
@@ -1559,26 +1573,36 @@ def main() -> None:
     if hardware_parts:
         join_meshes("ExteriorHardware", hardware_parts, exterior)
 
-    # --- Propeller (EMPTY at thrust axis, child PropellerBlades with yellow tips) ---
+    # --- Propeller (EMPTY at thrust axis, 4 individual PropBlade0..3 for visual pitch twist) ---
     blade_pts = [p for isl in bfp_grp["prop_blades"] for p in isl["coords"]]
     prop_y = sum(p.y for p in blade_pts) / len(blade_pts)
     prop_pivot = Vector((0.0, prop_y, THRUST_Z))
     prop_empty = empty("Propeller", prop_pivot, exterior)
-    blades = make_mesh_from_islands(
-        "PropellerBlades",
-        bfp_grp["prop_blades"],
-        exterior,
-        mats["prop_blade"],
-        pivot=prop_pivot,
-        decimate_ratio=0.20,
-        split_angle_deg=38.0,
-    )
-    # Assign yellow warning tips to outer ~11 cm of each Rotol blade (r > 1.525 m).
-    blades.data.materials.append(mats["tip_yellow"])
-    for poly in blades.data.polygons:
-        if math.hypot(poly.center.x, poly.center.z) > 1.525:
-            poly.material_index = 1
-    parent_keep(blades, prop_empty)
+    # Sort the 4 Rotol blade islands into cardinal quadrants (+X=0, +Z/up=1, -X=2, -Z/down=3)
+    # matching Godot (+X, +Y, -X, -Y) radial pitch axes.
+    quad_bins: list[list[dict]] = [[], [], [], []]
+    for isl in bfp_grp["prop_blades"]:
+        ang = math.atan2(isl["ctr"].z - THRUST_Z, isl["ctr"].x) % math.tau
+        q_idx = int((ang + math.pi * 0.25) / (math.pi * 0.5)) % 4
+        quad_bins[q_idx].append(isl)
+    for b_idx, bin_isls in enumerate(quad_bins):
+        if not bin_isls:
+            continue
+        blade_obj = make_mesh_from_islands(
+            f"PropBlade{b_idx}",
+            bin_isls,
+            exterior,
+            mats["prop_blade"],
+            pivot=prop_pivot,
+            decimate_ratio=0.20,
+            split_angle_deg=38.0,
+        )
+        # Assign yellow warning tips to outer ~11 cm of each Rotol blade (r > 1.525 m).
+        blade_obj.data.materials.append(mats["tip_yellow"])
+        for poly in blade_obj.data.polygons:
+            if math.hypot(poly.center.x, poly.center.z) > 1.525:
+                poly.material_index = 1
+        parent_keep(blade_obj, prop_empty)
 
     # --- Fixed windscreen glazing (Canopy) + Sliding hood (CanopyHood) + Fixed frames/tub (CanopyFrameLegacy) ---
     # Split MH434's outer glazing cleanly into fixed windscreen + armoured glass (Canopy) and
@@ -1631,7 +1655,7 @@ def main() -> None:
     if legacy_frame_parts:
         join_meshes("CanopyFrameLegacy", legacy_frame_parts, exterior)
 
-    # --- Landing gear: GearMainL, GearMainR, GearTail ---
+    # --- Landing gear: GearMainL, GearMainR (articulated oleo + spinning wheel), GearTail ---
     for side, suffix, sign in (("l", "L", -1.0), ("r", "R", 1.0)):
         strut_isls = bfp_grp[f"gear_main_{side}_strut"]
         strut_pts = [p for isl in strut_isls for p in isl["coords"]]
@@ -1644,48 +1668,83 @@ def main() -> None:
         ))
         gear_empty = empty(f"GearMain{suffix}", pivot, exterior)
 
-        # Apply static oleo squat to the lower wheel/hub/axle assembly (and shorten
-        # strut bottom vertices slightly) so wheels sit cleanly on the runway.
+        # Apply static oleo squat to the lower wheel/hub/axle assembly so wheels sit cleanly
+        # on the tarmac at static equilibrium while allowing dynamic oleo compression & spin.
         squat = MAIN_GEAR_STATIC_SQUAT_M
-        parts = []
+        upper_parts = []
         # Painted main gear fairing door (slot 0 = airframe for LOD/material consistency)
         if am_grp[f"gear_door_{side}"]:
-            parts.append(make_mesh_from_islands(
+            upper_parts.append(make_mesh_from_islands(
                 f"GearDoor{suffix}", am_grp[f"gear_door_{side}"], exterior, mats["airframe"], pivot=pivot, split_angle_deg=42.0
             ))
-        # High-detail Dunlop 5-groove treaded tyre + 5-spoke magnesium wheel hub & brake drum
-        parts.extend(
-            build_detailed_tyre_and_hub(suffix, sign, pivot, bfp_grp[f"gear_main_{side}_tyre"], squat, mats, exterior)
-        )
-        # Struts (compress lower end smoothly into oleo)
+        # Upper strut cylinder (tuck lower end cleanly inside the rubber oleo gland seal so
+        # the separate sliding chrome oleo piston + axle can compress without ghost geometry)
         strut_obj = make_mesh_from_islands(
             f"GearStrut{suffix}", strut_isls, exterior, mats["metal_strut"],
             pivot=pivot, decimate_ratio=1.0, split_angle_deg=42.0,
         )
-        # Shift lower oleo vertices upward by static squat so axle meets wheel cleanly.
         for v in strut_obj.data.vertices:
-            if v.co.z < -0.55:
-                v.co.z += squat * min(1.0, (-0.55 - v.co.z) / 0.35)
+            if v.co.z < -0.56:
+                v.co.z = -0.56
         strut_obj.data.update()
-        parts.append(strut_obj)
-        # Chrome oleo piston, torque links (scissor), flexible brake hose, clamps & door brackets
-        parts.extend(build_oleo_hardware(suffix, sign, pivot, mats, exterior))
+        upper_parts.append(strut_obj)
 
-        assembly = join_meshes(f"GearAssembly{suffix}", parts, exterior)
+        # High-detail Dunlop 5-groove treaded tyre + 5-spoke magnesium wheel hub & inner brake drum
+        wheel_center, wheel_spin_parts, brake_parts = build_detailed_tyre_and_hub(
+            suffix, sign, pivot, bfp_grp[f"gear_main_{side}_tyre"], squat, mats, exterior
+        )
+        # Chrome oleo piston, torque links (scissor), flexible brake hose, clamps & door brackets
+        oleo_upper, oleo_lower = build_oleo_hardware(suffix, sign, pivot, mats, exterior)
+        upper_parts.extend(oleo_upper)
+
+        assembly = join_meshes(f"GearAssembly{suffix}", upper_parts, exterior)
         parent_keep(assembly, gear_empty)
 
-    # Tail gear
+        # Articulated lower oleo node (translates along Vickers strut axis from live gear load)
+        oleo_empty = empty(f"GearOleo{suffix}", wheel_center, exterior)
+        parent_keep(oleo_empty, gear_empty)
+
+        oleo_piston = join_meshes(f"GearOleoPiston{suffix}", oleo_lower + brake_parts, exterior)
+        bpy.context.view_layer.update()
+        oleo_piston.data.transform(Matrix.Translation(-wheel_center) @ oleo_piston.matrix_world)
+        oleo_piston.matrix_world = Matrix.Translation(wheel_center)
+        parent_keep(oleo_piston, oleo_empty)
+
+        # Articulated spinning wheel hub + Dunlop tyre node (rotates about local +X axle)
+        wheel_empty = empty(f"GearWheel{suffix}", wheel_center, exterior)
+        parent_keep(wheel_empty, oleo_empty)
+
+        wheel_mesh = join_meshes(f"GearTyreHub{suffix}", wheel_spin_parts, exterior)
+        bpy.context.view_layer.update()
+        wheel_mesh.data.transform(Matrix.Translation(-wheel_center) @ wheel_mesh.matrix_world)
+        wheel_mesh.matrix_world = Matrix.Translation(wheel_center)
+        parent_keep(wheel_mesh, wheel_empty)
+
+    # Tail gear (fixed strut + spinning tailwheel hub & tyre)
     tail_strut_pts = [p for isl in bfp_grp["gear_tail_strut"] for p in isl["coords"]]
     tail_pivot = Vector((0.0, sum(p.y for p in tail_strut_pts) / len(tail_strut_pts), max(p.z for p in tail_strut_pts)))
     tail_empty = empty("GearTail", tail_pivot, exterior)
     tsquat = TAIL_GEAR_STATIC_SQUAT_M
-    tail_parts = [
-        make_mesh_from_islands("GearTailTyre", bfp_grp["gear_tail_tyre"], exterior, mats["tyre"], pivot=tail_pivot, decimate_ratio=0.25, split_angle_deg=45.0, z_shift=tsquat),
-        make_mesh_from_islands("GearTailHub", bfp_grp["gear_tail_hub"], exterior, mats["metal_hub"], pivot=tail_pivot, decimate_ratio=0.60, split_angle_deg=42.0, z_shift=tsquat),
-        make_mesh_from_islands("GearTailStrut", bfp_grp["gear_tail_strut"], exterior, mats["metal_strut"], pivot=tail_pivot, split_angle_deg=42.0, z_shift=tsquat * 0.5),
+    tail_tyre_pts = [p for isl in bfp_grp["gear_tail_tyre"] for p in isl["coords"]]
+    tail_wheel_center = Vector((
+        0.5 * (min(p.x for p in tail_tyre_pts) + max(p.x for p in tail_tyre_pts)),
+        0.5 * (min(p.y for p in tail_tyre_pts) + max(p.y for p in tail_tyre_pts)),
+        0.5 * (min(p.z for p in tail_tyre_pts) + max(p.z for p in tail_tyre_pts)) + tsquat,
+    ))
+    tail_strut_mesh = make_mesh_from_islands(
+        "GearAssemblyTail", bfp_grp["gear_tail_strut"], exterior, mats["metal_strut"],
+        pivot=tail_pivot, decimate_ratio=1.0, split_angle_deg=42.0, z_shift=tsquat * 0.5,
+    )
+    parent_keep(tail_strut_mesh, tail_empty)
+
+    tail_wheel_empty = empty("GearWheelTail", tail_wheel_center, exterior)
+    parent_keep(tail_wheel_empty, tail_empty)
+    tail_wheel_parts = [
+        make_mesh_from_islands("GearTailTyre", bfp_grp["gear_tail_tyre"], exterior, mats["tyre"], pivot=tail_wheel_center, decimate_ratio=0.25, split_angle_deg=45.0, z_shift=tsquat),
+        make_mesh_from_islands("GearTailHub", bfp_grp["gear_tail_hub"], exterior, mats["metal_hub"], pivot=tail_wheel_center, decimate_ratio=0.60, split_angle_deg=42.0, z_shift=tsquat),
     ]
-    tail_assembly = join_meshes("GearAssemblyTail", tail_parts, exterior)
-    parent_keep(tail_assembly, tail_empty)
+    tail_wheel_mesh = join_meshes("GearTyreHubTail", tail_wheel_parts, exterior)
+    parent_keep(tail_wheel_mesh, tail_wheel_empty)
 
     # --- Legacy fallback cockpit + DamageSmokeAnchor ---
     build_legacy_cockpit_fallback(cockpit, mats)
@@ -1701,10 +1760,10 @@ def main() -> None:
     uv_unwrap_all(others)
 
     # 4. Bake 2K world-space AO + 4K geometry buffers, then synthesize 4K photoreal PBR maps!
+    ao_path = os.path.join(texture_dir, "spitfire_camo_ao.png")
     if not fast:
         cache_dir = os.path.expanduser("~/.cache/iron-skies/agy-spitfire/skin_bake")
         os.makedirs(cache_dir, exist_ok=True)
-        ao_path = os.path.join(texture_dir, "spitfire_camo_ao.png")
         bake_atlas_ao(painted, ao_path, size=2048)
         import shutil
         shutil.copyfile(ao_path, os.path.join(cache_dir, "ao_raw.png"))
@@ -1721,16 +1780,17 @@ def main() -> None:
             check=True,
         )
 
-        # Attach final cavity-enriched AO and reload/pack all 4K PBR textures.
+    # Attach final cavity-enriched AO and reload/pack all 4K PBR textures.
+    if os.path.exists(ao_path):
         attach_occlusion(mats["airframe"], ao_path)
-        for img in list(bpy.data.images):
-            if img.filepath and os.path.exists(bpy.path.abspath(img.filepath)):
-                try:
-                    img.unpack(method="REMOVE")
-                except RuntimeError:
-                    pass
-                img.reload()
-                img.pack()
+    for img in list(bpy.data.images):
+        if img.filepath and os.path.exists(bpy.path.abspath(img.filepath)):
+            try:
+                img.unpack(method="REMOVE")
+            except RuntimeError:
+                pass
+            img.reload()
+            img.pack()
 
     # 5. Scene metadata, save .blend, and export LOD0 GLB.
     scene = bpy.context.scene

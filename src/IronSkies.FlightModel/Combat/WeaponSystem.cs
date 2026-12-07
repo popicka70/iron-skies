@@ -21,6 +21,7 @@ public sealed class WeaponSystem
         public required WeaponDefinition Definition { get; init; }
         public int Ammo;
         public double Cooldown;
+        public int FiredCount;
     }
 
     private readonly List<Slot> _slots = new();
@@ -49,6 +50,20 @@ public sealed class WeaponSystem
 
     public IReadOnlyList<Projectile> Projectiles => _projectiles;
     public IReadOnlyList<DamageTarget> Targets => _targets;
+
+    /// <summary>Number of fixed-gun installations (read-only presentation telemetry).</summary>
+    public int SlotCount => _slots.Count;
+
+    /// <summary>Remaining ammunition in gun slot <paramref name="index"/> (read-only).</summary>
+    public int SlotAmmo(int index) =>
+        (uint)index < (uint)_slots.Count ? _slots[index].Ammo : 0;
+
+    /// <summary>Monotonic count of rounds fired by gun slot <paramref name="index"/> (read-only).</summary>
+    public int SlotFiredCount(int index) =>
+        (uint)index < (uint)_slots.Count ? _slots[index].FiredCount : 0;
+
+    /// <summary>Gun definition for slot <paramref name="index"/> (read-only).</summary>
+    public WeaponDefinition SlotDefinition(int index) => _slots[index].Definition;
 
     public int TotalAmmo
     {
@@ -88,15 +103,16 @@ public sealed class WeaponSystem
         IGroundSurface ground, double dt, ICombatFrame? frame = null)
     {
         _recoil = default;
-        foreach (Slot slot in _slots)
+        for (int s = 0; s < _slots.Count; s++)
         {
+            Slot slot = _slots[s];
             slot.Cooldown -= dt;
             if (!fire || slot.Ammo <= 0 || slot.Cooldown > 0.0)
             {
                 continue;
             }
 
-            Spawn(slot, orientation, position, velocity, frame);
+            Spawn(s, slot, orientation, position, velocity, frame);
             slot.Ammo--;
             slot.Cooldown += 60.0 / slot.Definition.RoundsPerMinute;
         }
@@ -161,9 +177,10 @@ public sealed class WeaponSystem
         }
     }
 
-    private void Spawn(Slot slot, Quat orientation, Vec3 position, Vec3 velocity, ICombatFrame? frame)
+    private void Spawn(int slotIndex, Slot slot, Quat orientation, Vec3 position, Vec3 velocity, ICombatFrame? frame)
     {
         WeaponDefinition weapon = slot.Definition;
+        int roundIndex = slot.FiredCount++;
         Vec3 muzzle = position + orientation.Rotate(weapon.MuzzleOffsetBody);
         double spread = weapon.DispersionRad;
         Vec3 direction = new Vec3(
@@ -179,6 +196,8 @@ public sealed class WeaponSystem
             Position = frame?.ToWorldPoint(muzzle) ?? muzzle,
             Velocity = frame?.ToWorldVector(launchVelocity) ?? launchVelocity,
             Damage = weapon.Damage,
+            SlotIndex = slotIndex,
+            RoundIndex = roundIndex,
         });
 
         // Recoil: the airframe feels the opposite momentum, applied at the muzzle offset
@@ -235,6 +254,7 @@ public sealed class WeaponSystem
 
         // Body axes: +X forward (nose), +Y right (wings), +Z down.
         Vec3 local = target.Orientation.InverseRotate(hitPoint - target.Position);
+        target.RecordHitPointBody(local);
         double amount = damage / 600.0;
 
         // A multi-engine target uses the nearest nacelle within the engine radius;

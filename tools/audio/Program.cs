@@ -124,9 +124,79 @@ switch (args)
             }
         }
         return 0;
+    case ["bench-soundscape"]:
+    {
+        var (data, aircraft) = Read("spitfire-mk9");
+        var ss = new SpitfireSoundscapeSynth(
+            data,
+            aircraft.EngineUnits.Select(e => e.PropellerDiameterM).ToArray(),
+            aircraft.EngineUnits.Select(e => Math.Clamp(e.PositionBody.Y / 13, -0.55, 0.55)).ToArray(),
+            aircraft.EngineUnits.Select(e => e.MaxRpm).ToArray(),
+            roarEnabled: !roarOff);
+        double sum = 0;
+        double[] ms = new double[1200];
+        double[] refill = new double[300];
+        var remote = new RemoteAircraftAudioState(true, 2650, 0.82, 0.477, 4, 12,
+            new IronSkies.FlightModel.Math.Vec3(85, 120, 500),
+            new IronSkies.FlightModel.Math.Vec3(-135, 10, 0));
+
+        void RunLoad(int batches, int frames, double[]? timings)
+        {
+            long allocated = GC.GetAllocatedBytesForCurrentThread();
+            for (int n = 0; n < batches; n++)
+            {
+                long then = Stopwatch.GetTimestamp();
+                double t = n * dt;
+                var frame = new SpitfireAudioFrameState(
+                    Rpm: 2750, Load: 0.85, ManifoldInHg: 52, SpeedMs: 165, AltitudeM: 3500,
+                    DensityKgM3: 0.86, Mach: 0.52, CriticalMach: 0.70, LoadFactorG: 4.5,
+                    DynamicPressurePa: 11700, BuffetIntensity: 0.45, EngineDamage: 0.38,
+                    FireIntensity: 0.15, CoolantC: 115, Burning: true, Feathered: false,
+                    EngineSeized: false, OnGround: false, CockpitView: (n & 1) == 0,
+                    CanopyOpenFraction: 0.35, GearPosition: 0.5 + 0.002 * (n % 50),
+                    FlapPosition: 0.4 + 0.002 * (n % 50), ShiftAltitudeM: 3650,
+                    AircraftPos: new IronSkies.FlightModel.Math.Vec3(0, t * 140, 3500),
+                    AircraftVel: new IronSkies.FlightModel.Math.Vec3(0, 140, 0),
+                    ListenerPos: new IronSkies.FlightModel.Math.Vec3(28, 120, 3500),
+                    ListenerVel: IronSkies.FlightModel.Math.Vec3.Zero,
+                    ListenerRight: new IronSkies.FlightModel.Math.Vec3(1, 0, 0));
+                ss.SetState(frame, dt);
+                for (int r = 0; r < SpitfireSoundscapeSynth.MaxRemoteVoices; r++)
+                    ss.SetRemoteAircraft(r, remote, frame, dt);
+                if (n % 6 == 0)
+                    ss.TriggerGunShot(SpitfireAudioMath.GunCalibre.Hispano20mm, -0.35);
+                if (n % 5 == 0)
+                    ss.TriggerGunShot(SpitfireAudioMath.GunCalibre.Browning50, +0.50);
+                if (n % 40 == 0)
+                    ss.TriggerAirframeHit(0.6);
+                for (int i = 0; i < frames; i++)
+                {
+                    ss.Next(out float l, out float r);
+                    sum += l + r;
+                }
+                if (timings is not null)
+                    timings[n] = Stopwatch.GetElapsedTime(then).TotalMilliseconds;
+            }
+            if (timings is not null && GC.GetAllocatedBytesForCurrentThread() != allocated)
+                throw new InvalidOperationException("SpitfireSoundscapeSynth allocated memory in hot loop.");
+        }
+
+        RunLoad(300, block, null);
+        ss.ResetMeter();
+        RunLoad(ms.Length, block, ms);
+        RunLoad(refill.Length, 4096, refill);
+        Array.Sort(ms);
+        Array.Sort(refill);
+        var m = ss.Meter;
+        Console.WriteLine($"spitfire-mk9-soundscape (full load + guns + hits + 4 remotes): "
+            + $"735 samples p50={ms[ms.Length / 2]:F3} ms p95={ms[ms.Length * 95 / 100]:F3} ms; "
+            + $"4096 samples p95={refill[refill.Length * 95 / 100]:F3} ms; "
+            + $"peak={m.MasterPeak:F4} ({m.MasterPeakDbfs:F2} dBFS) clipped={m.ClippedSamples}; allocated=0 B; checksum={sum:F3}");
+        return 0;
+    }
     default:
         Console.Error.WriteLine("From the repo root: dotnet run -c Release --project tools/audio -- "
-            + "render OUT [--engine-roar-off] | tone ID PREFIX RPM LOAD SPEED_M_S ALT_M | bench [--engine-roar-off]");
+            + "render OUT [--engine-roar-off] | tone ID PREFIX RPM LOAD SPEED_M_S ALT_M | bench [--engine-roar-off] | bench-soundscape");
         return 2;
 }
 
