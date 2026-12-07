@@ -150,7 +150,9 @@ Polygons = Dictionary[String, PackedVector2Array]({
 "fort-st-elmo": PackedVector2Array(-0.48, 0.47, -0.34, 0.07, -0.27, 0.05, -0.29, -0.10, -0.36, -0.10, -0.50, -0.45, -0.49, -0.51, -0.28, -0.43, -0.01, -0.47, 0.15, -0.51, 0.37, -0.30, 0.51, -0.04, 0.50, 0.09, 0.29, 0.24, 0.16, 0.51, -0.18, 0.32, -0.23, 0.34),
 "valletta-harbour-bastions": PackedVector2Array(-0.52, -0.52, 0.52, -0.52, 0.52, 0.52, 0.88, 2.50, 0.76, 3.05, 0.15, 3.30, -0.42, 2.95, -0.52, 0.52),
 "royal-opera-house-valletta": PackedVector2Array(-0.52, -0.52, 0.52, -0.52, 0.52, 0.52, -0.52, 0.52),
-"st-johns-co-cathedral": PackedVector2Array(-0.52, -0.52, 0.52, -0.52, 0.52, 0.52, -0.52, 0.52)
+"st-johns-co-cathedral": PackedVector2Array(-0.52, -0.52, 0.52, -0.52, 0.52, 0.52, -0.52, 0.52),
+"mdina-st-pauls-cathedral": PackedVector2Array(-0.52, -0.52, 0.52, -0.52, 0.52, 0.32, 0.28, 0.32, 0.28, 0.52, -0.52, 0.52),
+"mdina-walls": PackedVector2Array(0.17, -0.31, 0.21, -0.31, 0.21, -0.27, 0.17, -0.27)
 })
 Silhouettes = Dictionary[String, Vector2]({
 "amiens-cathedral": Vector2(12, 3.2),
@@ -299,5 +301,7 @@ Silhouettes = Dictionary[String, Vector2]({
 "fort-st-elmo": Vector2(120, 1.8),
 "valletta-harbour-bastions": Vector2(180, 1.5),
 "royal-opera-house-valletta": Vector2(64, 1.4),
-"st-johns-co-cathedral": Vector2(44, 1.9)
+"st-johns-co-cathedral": Vector2(44, 1.9),
+"mdina-st-pauls-cathedral": Vector2(36, 2.2),
+"mdina-walls": Vector2(220, 1.4)
 })

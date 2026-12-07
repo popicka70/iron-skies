@@ -51,3 +51,30 @@ west_spire = true
 model = "st-johns-co-cathedral"
 model_heading_deg = 42 # +X NE toward choir/apse, -X SW main facade facing Misrah San Gwann (long edge bears 41.68 deg).
 ground_fit = "max_skirt" # 3.35 m urban slope (51.07..54.41 m MSL on europe-30m-tiles-1944); -8 m footings.
+
+[[landmark]]
+id = "mdina-st-pauls-cathedral"
+name = "St Paul's Cathedral (Mdina)"
+kind = "cathedral"
+source = "osm"
+osm = "way/27044968"
+height_m = 20.6 # Lorenzo Gafa Baroque cathedral (1696-1705, Metropolitan Cathedral 1944); nave and transepts ~20.6 m, intact in 1944.
+west_towers_m = 36.4 # Twin Corinthian west bell towers with scrolled Baroque ogee spires and crosses.
+west_spire = true
+crossing_m = 43.8 # High volute-buttressed drum, iconic terracotta-red ribbed dome and octagonal stone lantern.
+crossing_dome = true
+model = "mdina-st-pauls-cathedral"
+model_heading_deg = 69 # +X ENE toward choir/east bastion, -X WSW main facade facing Misrah San Pawl (long edge bears 69.29 deg).
+ground_fit = "max_skirt" # 6.46 m hilltop drop (192.31..198.77 m MSL on europe-30m-tiles-1944); -10 m footings prevent east-end floating.
+
+[[landmark]]
+id = "mdina-walls"
+name = "Mdina Walled Hill City Fortifications"
+kind = "castle"
+source = "osm"
+osm = "way/15801416" # Complete 1,446 m hilltop perimeter circuit (barrier=city_wall, historic=citywalls).
+height_m = 10.4 # Battered golden globigerina-limestone bastions and curtains plus Vilhena Main Gate (1724), intact in 1944.
+replace_generic = false # Perimeter fortification ring only; preserves Mdina's interior historic buildings.
+model = "mdina-walls"
+model_heading_deg = 109 # +X ESE (long edge bears 109.37 deg).
+ground_fit = "max_skirt" # 19.79 m hill-crest relief (177.84..197.63 m MSL); all 63 vertices follow local europe-30m-tiles-1944 heights with -24 m battered skirts.
