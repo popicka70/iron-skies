@@ -37,7 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from landmark_mesh import export, material
 
 SIZE = (83.395, 56.141)
-CLIFF_BASE = -26.0
+CLIFF_BASE = -36.0
 UPPER_Z = 3.5
 
 OUTER_RING = [(-33.14, -17.12), (-41.7, -8.78), (-40.59, -7.74), (-31.99, -1.93), (-33.92, 0.65), (-35.97, 2.31), (-35.03, 6.39), (-25.67, 12.03), (-22.89, 10.54), (-21.11, 11.73), (-20.65, 13.52), (-23.0, 14.44), (-24.2, 17.87), (-21.82, 20.76), (-18.31, 21.57), (-16.91, 19.03), (-14.24, 22.06), (-3.73, 26.06), (3.51, 28.07), (22.96, 26.12), (41.7, 28.07), (37.46, 6.23), (32.65, -3.51), (24.87, -11.28), (10.34, -23.9), (8.3, -24.65), (4.3, -25.81), (1.13, -26.73), (-4.0, -28.07), (-13.85, -27.56), (-23.55, -22.81), (-25.75, -21.73), (-26.95, -22.97), (-28.53, -23.65), (-30.26, -23.68), (-31.86, -23.03), (-33.04, -21.86), (-33.64, -20.56), (-33.75, -18.8)]
@@ -218,11 +218,11 @@ def sweep_wall(bm, pts, z0, z1, thick, m_side, m_top):
 
 def build(mesh, lod):
     mats = [
-        material("bled_plaster",    (0.56, 0.51, 0.41), roughness=0.84),  # 0 warm Alpine cream-ochre stucco
-        material("bled_stone",      (0.36, 0.35, 0.31), roughness=0.90),  # 1 medieval grey-buff masonry walls
-        material("karst_cliff",     (0.28, 0.28, 0.25), roughness=0.95),  # 2 sheer pale-grey Julian karst crag
-        material("bled_terracotta", (0.46, 0.17, 0.09), roughness=0.74),  # 3 Alpine orange-red roof tiles
-        material("courtyard_pave",  (0.32, 0.31, 0.27), roughness=0.92),  # 4 cobblestone courtyards
+        material("bled_plaster",    (0.40, 0.35, 0.27), roughness=0.84),  # 0 warm Alpine cream-ochre stucco
+        material("bled_stone",      (0.24, 0.23, 0.20), roughness=0.90),  # 1 medieval grey-buff masonry walls
+        material("karst_cliff",     (0.12, 0.12, 0.10), roughness=0.95),  # 2 sheer dark-grey Julian karst crag
+        material("bled_terracotta", (0.40, 0.15, 0.08), roughness=0.74),  # 3 Alpine orange-red roof tiles
+        material("courtyard_pave",  (0.22, 0.21, 0.18), roughness=0.92),  # 4 cobblestone courtyards
         material("window_dark",     (0.08, 0.08, 0.09), roughness=0.45),  # 5 shuttered/glazed openings
         material("timber_trim",     (0.20, 0.13, 0.08), roughness=0.86),  # 6 dark Alpine timber eaves/galleries
     ]
@@ -230,9 +230,9 @@ def build(mesh, lod):
     m_plas, m_stone, m_cliff, m_roof, m_pave, m_win, m_wood = range(7)
 
     # 1. Sheer flared Alpine karst cliff pedestal & Lower Courtyard retaining terrace
-    # Covers max_skirt cleanly down to -26 m (1.038 flare > runtime vertical skirt) while keeping plan IoU > 0.90
-    add_prism(bm, OUTER_RING, CLIFF_BASE, -6.5, m_cliff, m_cliff, scale_bot=1.04, scale_top=1.02, cap_top=False)
-    add_prism(bm, OUTER_RING, -6.5, 0.25, m_stone, m_pave, scale_bot=1.02, scale_top=1.00, cap_top=True)
+    # Covers max_skirt cleanly down to -36 m (1.06 flare > runtime vertical skirt) while keeping plan IoU > 0.85
+    add_prism(bm, OUTER_RING, CLIFF_BASE, -6.5, m_cliff, m_cliff, scale_bot=1.06, scale_top=1.03, cap_top=False)
+    add_prism(bm, OUTER_RING, -6.5, 0.25, m_stone, m_pave, scale_bot=1.03, scale_top=1.01, cap_top=True)
 
     # 2. Stepped Upper Courtyard plateau (rel/18012750, z = +0.25 to +3.5 m)
     add_prism(bm, UPPER_COURT, 0.0, UPPER_Z, m_stone, m_pave, scale_bot=1.01, scale_top=1.00, cap_top=True)
@@ -321,7 +321,7 @@ def build(mesh, lod):
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.verts.ensure_lookup_table()
     bm.verts.index_update()
-    verts = [(v.co.x - 1.262, v.co.y - 0.851, v.co.z) for v in bm.verts]
+    verts = [(v.co.x, v.co.y, v.co.z) for v in bm.verts]
     by_mat = [[] for _ in mats]
     for f in bm.faces:
         if len(f.verts) >= 3:

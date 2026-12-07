@@ -168,11 +168,11 @@ def _build_arched_span(m, cx: float, cy: float, ang: float, length: float, width
 def build(m, lod: int):
     mats = {
         # Pale warm-grey Karst limestone & Plečnik artificial stone (calibrated against noon glare)
-        "stone": material("TromostovjeStone", (0.50, 0.48, 0.43), 0.86),
-        "stone_dark": material("TromostovjeQuayStone", (0.35, 0.33, 0.29), 0.92),
-        "balustrade": material("TromostovjeBalustrade", (0.60, 0.58, 0.52), 0.82),
-        "paving": material("TromostovjePaving", (0.40, 0.39, 0.36), 0.90),
-        "lamp": material("TromostovjeLampGlass", (0.72, 0.71, 0.66), 0.40),
+        "stone": material("TromostovjeStone", (0.33, 0.31, 0.27), 0.86),
+        "stone_dark": material("TromostovjeQuayStone", (0.20, 0.19, 0.16), 0.92),
+        "balustrade": material("TromostovjeBalustrade", (0.40, 0.38, 0.33), 0.82),
+        "paving": material("TromostovjePaving", (0.22, 0.21, 0.19), 0.90),
+        "lamp": material("TromostovjeLampGlass", (0.55, 0.54, 0.48), 0.40),
     }
 
     # 1. Central 1842 twin-arch stone bridge (Deck 0: 32.75 x 10.32 m, aligned to X)

@@ -237,11 +237,11 @@ def _clock_tower(m, mats, lod: int):
 def build(m, lod: int):
     mats = {
         # Weathered Carniolan grey-brown rubble stone (ref_2.jpg & ref_3.jpg)
-        "stone": material("LjubljanaCastleStone", (0.42, 0.38, 0.32), 0.90),
-        "stone_dark": material("LjubljanaCastleRubble", (0.34, 0.30, 0.25), 0.93),
-        "trim": material("LjubljanaCastleQuoin", (0.50, 0.46, 0.39), 0.88),
+        "stone": material("LjubljanaCastleStone", (0.31, 0.28, 0.23), 0.90),
+        "stone_dark": material("LjubljanaCastleRubble", (0.23, 0.20, 0.16), 0.93),
+        "trim": material("LjubljanaCastleQuoin", (0.38, 0.35, 0.29), 0.88),
         # Warm muted cream stucco for the 1848 Clock Tower (reads clean against dark roofs/hills)
-        "tower_stucco": material("LjubljanaTowerStucco", (0.62, 0.59, 0.51), 0.86),
+        "tower_stucco": material("LjubljanaTowerStucco", (0.42, 0.39, 0.33), 0.86),
         "clock_white": material("LjubljanaClockDial", (0.72, 0.70, 0.64), 0.80),
         # Dark brown-terracotta pitched castle roofs (ref_2.jpg & ref_3.jpg)
         "roof": material("LjubljanaCastleRoof", (0.28, 0.15, 0.11), 0.78),

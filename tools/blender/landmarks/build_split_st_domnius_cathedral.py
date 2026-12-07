@@ -190,9 +190,9 @@ def _build_mausoleum_and_choir(m, mats, lod: int):
 def build(m, lod: int):
     mats = {
         # Weathered Dalmatian Brač limestone (calibrated against Adriatic noon glare)
-        "stone": material("SplitLimestone", (0.56, 0.53, 0.46), 0.86),
-        "trim": material("SplitLimestoneTrim", (0.62, 0.59, 0.52), 0.84),
-        "plinth": material("SplitRomanPodium", (0.40, 0.38, 0.33), 0.92),
+        "stone": material("SplitLimestone", (0.36, 0.33, 0.27), 0.86),
+        "trim": material("SplitLimestoneTrim", (0.42, 0.39, 0.33), 0.84),
+        "plinth": material("SplitRomanPodium", (0.24, 0.22, 0.18), 0.92),
         # Egyptian granite/porphyry columns of Diocletian's peristyle (ref_3.jpg!)
         "granite_col": material("SplitPeristyleGranite", (0.38, 0.33, 0.30), 0.72),
         # Adriatic terracotta roof tiles

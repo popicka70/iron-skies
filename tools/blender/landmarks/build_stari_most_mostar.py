@@ -245,12 +245,12 @@ def _build_towers(m, mats, lod: int):
 def build(m, lod: int):
     mats = {
         # Pale warm weathered Bosnian tenelija limestone (calibrated against noon glare)
-        "tenelija": material("StariMostTenelija", (0.56, 0.53, 0.46), 0.85),
-        "stone_trim": material("StariMostTrim", (0.62, 0.59, 0.52), 0.83),
-        "tower_stone": material("StariMostTowerStone", (0.48, 0.45, 0.40), 0.90),
-        "cliff_stone": material("StariMostAbutment", (0.36, 0.34, 0.30), 0.94),
-        "slab_roof": material("StariMostSlabRoof", (0.31, 0.29, 0.25), 0.88),
-        "paving": material("StariMostCobble", (0.46, 0.44, 0.39), 0.88),
+        "tenelija": material("StariMostTenelija", (0.38, 0.35, 0.29), 0.85),
+        "stone_trim": material("StariMostTrim", (0.43, 0.40, 0.34), 0.83),
+        "tower_stone": material("StariMostTowerStone", (0.30, 0.28, 0.24), 0.90),
+        "cliff_stone": material("StariMostAbutment", (0.18, 0.17, 0.14), 0.94),
+        "slab_roof": material("StariMostSlabRoof", (0.16, 0.15, 0.13), 0.88),
+        "paving": material("StariMostCobble", (0.28, 0.26, 0.22), 0.88),
         "void": material("StariMostWindow", (0.04, 0.04, 0.05), 0.82),
     }
     _build_arch_bridge(m, mats, lod)

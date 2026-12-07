@@ -272,9 +272,9 @@ def _build_bell_tower(m, mats, lod: int):
 def build(m, lod: int):
     mats = {
         # Calibrated warm Upper Town off-white stucco (prevents noon glare)
-        "wall": material("StMarksPlaster", (0.54, 0.50, 0.43), 0.88),
-        "stone": material("StMarksLimestone", (0.43, 0.39, 0.31), 0.86),
-        "plinth": material("StMarksPlinth", (0.28, 0.26, 0.22), 0.94),
+        "wall": material("StMarksPlaster", (0.40, 0.37, 0.31), 0.88),
+        "stone": material("StMarksLimestone", (0.31, 0.28, 0.22), 0.86),
+        "plinth": material("StMarksPlinth", (0.20, 0.18, 0.15), 0.94),
         # Deep jewel-like glazed ceramic roof tiles (no pastel washout at noon)
         "tile_red": material("StMarksTileRed", (0.34, 0.06, 0.04), 0.40),
         "tile_blue": material("StMarksTileBlue", (0.06, 0.11, 0.28), 0.40),

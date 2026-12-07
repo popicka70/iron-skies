@@ -556,11 +556,11 @@ def build_curtain_towers(bm, lod, m_main, m_dark, m_trim, m_roof):
 
 def build(mesh, lod):
     mats = [
-        material("dalmatian_limestone", (0.45, 0.43, 0.37), roughness=0.84),
-        material("weathered_scarp",     (0.30, 0.29, 0.25), roughness=0.90),
-        material("coping_trim",         (0.51, 0.49, 0.43), roughness=0.78),
-        material("adriatic_karst",      (0.26, 0.25, 0.22), roughness=0.94),
-        material("dubrovnik_tile",      (0.42, 0.17, 0.10), roughness=0.76),
+        material("dalmatian_limestone", (0.35, 0.33, 0.28), roughness=0.84),
+        material("weathered_scarp",     (0.21, 0.20, 0.17), roughness=0.90),
+        material("coping_trim",         (0.41, 0.39, 0.34), roughness=0.78),
+        material("adriatic_karst",      (0.12, 0.12, 0.10), roughness=0.94),
+        material("dubrovnik_tile",      (0.38, 0.15, 0.09), roughness=0.76),
         material("embrasure_shadow",    (0.07, 0.07, 0.06), roughness=0.95),
     ]
     bm = bmesh.new()

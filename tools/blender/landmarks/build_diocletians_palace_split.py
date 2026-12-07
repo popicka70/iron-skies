@@ -197,9 +197,9 @@ def _vestibule_rotunda(m, cx: float, cy: float, dz: float, mats, lod: int):
 def build(m, lod: int):
     mats = {
         # Weathered Dalmatian Brač Roman limestone (matches split-st-domnius-cathedral!)
-        "stone": material("PalaceLimestone", (0.54, 0.51, 0.44), 0.88),
-        "trim": material("PalaceTrim", (0.60, 0.57, 0.50), 0.85),
-        "stone_dark": material("PalaceFooting", (0.37, 0.35, 0.30), 0.94),
+        "stone": material("PalaceLimestone", (0.35, 0.32, 0.26), 0.88),
+        "trim": material("PalaceTrim", (0.41, 0.38, 0.32), 0.85),
+        "stone_dark": material("PalaceFooting", (0.22, 0.20, 0.17), 0.94),
         "void": material("PalaceArchVoid", (0.04, 0.04, 0.05), 0.82),
     }
 
