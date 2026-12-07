@@ -7,9 +7,11 @@ namespace IronSkies.Game.World;
 /// <summary>
 /// A wartime 1944 airfield draped over the heightmap: a shaded, surface-typed runway
 /// (concrete, tarmac, rolled grass, or Allied Normandy Sommerfeld Track / PSP matting)
-/// with organically blended graded shoulders, dispersal aprons, a hangar, a control tower
-/// and a windsock. Presentation only: ground-contact heights remain owned by
-/// <see cref="AirfieldSurface"/> so flight-model physics and take-off goldens are unchanged.
+/// with organically blended graded shoulders, dispersal aprons, perimeter dispersal track,
+/// and period 1944 buildings, blast pens, vehicles and equipment loaded from original
+/// low-poly GLBs with slope-aware seating and ground contact shadows.
+/// Presentation only: ground-contact heights remain owned by <see cref="AirfieldSurface"/>
+/// so flight-model physics and take-off goldens are unchanged.
 /// </summary>
 public sealed partial class Airfield : Node3D
 {
@@ -22,9 +24,13 @@ public sealed partial class Airfield : Node3D
     public const double SouthThreshold = North - LengthMeters * 0.5;
 
     public const double GroundOffset = 1.0;
-    private const float SurfaceLift = (float)GroundOffset;
     private const double ShoulderMeters = 22.0;
     private const float OuterSkirtSink = 0.08f;
+
+    // Shared procedural rounded-rect ground contact shadow textures for airfield structures.
+    private const int ShadowTexSize = 64;
+    private static ImageTexture? _shadowAlbedo;
+    private static ImageTexture? _shadowOrm;
 
     // West-side dispersal apron bays (exact multiples of the 10 m runway longitudinal grid
     // so the Runway and Apron meshes share a watertight, zero-overlap seam at x = -22 m).
@@ -33,16 +39,34 @@ public sealed partial class Airfield : Node3D
         double DeckAlongStart, double DeckAlongEnd,
         double WestDeckEdge, double WestOuterEdge);
 
-    private static readonly ApronBay[] WestApronBays =
+    private static readonly ApronBay[] DefaultWestApronBays =
     {
         // South run-up / marshalling dispersal pad beside the takeoff threshold (player spawns at along=120).
         new(AlongStart: 60.0, AlongEnd: 170.0,
             DeckAlongStart: 76.0, DeckAlongEnd: 154.0,
             WestDeckEdge: -54.0, WestOuterEdge: -74.0),
-        // Main hangar hardstanding apron (hangar sits at x = -46, along = 530).
+        // Main hangar hardstanding apron (Blister hangars sit at x = -58.5, along = 508 & 550).
         new(AlongStart: 470.0, AlongEnd: 590.0,
             DeckAlongStart: 490.0, DeckAlongEnd: 570.0,
             WestDeckEdge: -66.0, WestOuterEdge: -84.0),
+    };
+
+    private static readonly ApronBay[] ClassAWestApronBays =
+    {
+        DefaultWestApronBays[0],
+        // Deep concrete apron supporting the full 73.2 m Type T2 Hangar (x = -131..-57).
+        new(AlongStart: 470.0, AlongEnd: 590.0,
+            DeckAlongStart: 490.0, DeckAlongEnd: 570.0,
+            WestDeckEdge: -132.0, WestOuterEdge: -146.0),
+    };
+
+    private static readonly ApronBay[] FliegerhorstWestApronBays =
+    {
+        DefaultWestApronBays[0],
+        // Wide concrete apron supporting twin 40 x 32 m Luftwaffe Flugzeughallen.
+        new(AlongStart: 460.0, AlongEnd: 600.0,
+            DeckAlongStart: 476.0, DeckAlongEnd: 584.0,
+            WestDeckEdge: -102.0, WestOuterEdge: -118.0),
     };
 
     private static readonly double[] RunwayCrossStations =
@@ -50,7 +74,7 @@ public sealed partial class Airfield : Node3D
         -44.0, -36.0, -28.0, -23.0, -22.0, -14.0, -7.0, 0.0, 7.0, 14.0, 22.0, 23.0, 28.0, 36.0, 44.0,
     };
 
-    private static readonly string[] DrapedMeshNames = { "Runway", "Apron" };
+    private static readonly string[] DrapedMeshNames = { "Runway", "Apron", "PerimeterTrack" };
 
     /// <summary>True inside the runway plus its approach/departure corridor. OSM
     /// buildings and trees are filtered out here so the strip stays usable.</summary>
@@ -88,9 +112,11 @@ public sealed partial class Airfield : Node3D
         (Texture2D? Texture, Vector4 Rect)? terrainOrtho = null)
     {
         AirfieldSurfaceProfile active = profile ?? AirfieldSurfaceProfile.NormandyAlg;
-        BuildStrip(map, active, terrainOrtho);
-        BuildAprons(map, active, terrainOrtho);
-        BuildStructures(map);
+        ApronBay[] bays = ApronBaysFor(active);
+        BuildStrip(map, active, bays, terrainOrtho);
+        BuildAprons(map, active, bays, terrainOrtho);
+        BuildPerimeterTrack(map, active, bays, terrainOrtho);
+        BuildStructures(map, active, bays);
     }
 
     internal void ProjectRunway(GlobeRender globe)
@@ -116,9 +142,26 @@ public sealed partial class Airfield : Node3D
         }
     }
 
+    private static ApronBay[] ApronBaysFor(AirfieldSurfaceProfile profile)
+    {
+        string id = profile.Id.Trim().ToLowerInvariant();
+        if (id == AirfieldSurfaceProfile.RafBomberClassA.Id)
+        {
+            return ClassAWestApronBays;
+        }
+
+        if (id == AirfieldSurfaceProfile.LuftwaffeFliegerhorst.Id)
+        {
+            return FliegerhorstWestApronBays;
+        }
+
+        return DefaultWestApronBays;
+    }
+
     private void BuildStrip(
         ITerrainSource map,
         AirfieldSurfaceProfile profile,
+        ApronBay[] bays,
         (Texture2D? Texture, Vector4 Rect)? terrainOrtho)
     {
         double[] alongStations = BuildRunwayAlongStations();
@@ -130,7 +173,7 @@ public sealed partial class Airfield : Node3D
             double a0 = alongStations[i];
             double a1 = alongStations[i + 1];
             double aMid = 0.5 * (a0 + a1);
-            bool inWestBay = IsInsideWestBay(aMid);
+            bool inWestBay = IsInsideWestBay(bays, aMid);
 
             for (int j = 0; j < RunwayCrossStations.Length - 1; j++)
             {
@@ -154,12 +197,13 @@ public sealed partial class Airfield : Node3D
     private void BuildAprons(
         ITerrainSource map,
         AirfieldSurfaceProfile profile,
+        ApronBay[] bays,
         (Texture2D? Texture, Vector4 Rect)? terrainOrtho)
     {
         var tool = new SurfaceTool();
         tool.Begin(Mesh.PrimitiveType.Triangles);
 
-        foreach (ApronBay bay in WestApronBays)
+        foreach (ApronBay bay in bays)
         {
             double[] xs = BuildApronCrossStations(bay);
             double[] alongs = BuildApronAlongStations(bay);
@@ -179,6 +223,111 @@ public sealed partial class Airfield : Node3D
 
         AddMesh(tool, "Apron", CreateSurfaceMaterial(
             profile.ApronSurface, paintedCentreline: false, thresholdMarkers: false, terrainOrtho));
+    }
+
+    /// <summary>
+    /// Builds a low-profile visual perimeter dispersal track along the west side connecting
+    /// Bay 0, the perimeter blast pens, and Bay 1 (strictly outside Bay 0/Bay 1 spans and
+    /// runway shoulders so there is zero overlap or z-fighting).
+    /// </summary>
+    private void BuildPerimeterTrack(
+        ITerrainSource map,
+        AirfieldSurfaceProfile profile,
+        ApronBay[] bays,
+        (Texture2D? Texture, Vector4 Rect)? terrainOrtho)
+    {
+        var tool = new SurfaceTool();
+        tool.Begin(Mesh.PrimitiveType.Triangles);
+
+        double bay0End = bays[0].AlongEnd;
+        double bay1Start = bays[1].AlongStart;
+        double bay1End = bays[1].AlongEnd;
+
+        bool pavedBase = profile.ApronSurface == AirfieldSurfaceType.Concrete
+            || profile.ApronSurface == AirfieldSurfaceType.Tarmac;
+        float peakDeck = pavedBase ? 0.62f : 0.30f;
+        float peakShoulder = pavedBase ? 0.86f : 0.72f;
+
+        // Two non-overlapping west perimeter track segments between/beyond the apron bays.
+        AddPerimeterSegment(tool, map, bay0End + 4.0, bay1Start - 4.0, -54.0, peakDeck, peakShoulder);
+        AddPerimeterSegment(tool, map, bay1End + 4.0, 980.0, -54.0, peakDeck, peakShoulder);
+
+        AddMesh(tool, "PerimeterTrack", CreateSurfaceMaterial(
+            profile.ApronSurface, paintedCentreline: false, thresholdMarkers: false, terrainOrtho));
+    }
+
+    private static void AddPerimeterSegment(
+        SurfaceTool tool, ITerrainSource map,
+        double alongStart, double alongEnd, double centerX,
+        float peakDeck, float peakShoulder)
+    {
+        if (alongEnd - alongStart < 30.0)
+        {
+            return;
+        }
+
+        // Cross-section around centerX = -54 m: outer verges stay inside [-63.5, -44.5]
+        // (strictly west of the x = -44 runway shoulder and east of the blast pens at x = -74).
+        double[] offsets = { -9.5, -6.0, -4.0, 0.0, 4.0, 6.0, 9.5 };
+        var alongs = new List<double>();
+        for (double a = alongStart; a < alongEnd - 1e-3; a += 10.0)
+        {
+            alongs.Add(a);
+        }
+
+        alongs.Add(alongEnd);
+
+        for (int i = 0; i < alongs.Count - 1; i++)
+        {
+            double a0 = alongs[i];
+            double a1 = alongs[i + 1];
+            for (int j = 0; j < offsets.Length - 1; j++)
+            {
+                double x0 = centerX + offsets[j];
+                double x1 = centerX + offsets[j + 1];
+                AddTrackQuad(tool, map, x0, x1, a0, a1, centerX, alongStart, alongEnd, peakDeck, peakShoulder);
+            }
+        }
+    }
+
+    private static void AddTrackQuad(
+        SurfaceTool tool, ITerrainSource map,
+        double x0, double x1, double a0, double a1,
+        double centerX, double alongStart, double alongEnd,
+        float peakDeck, float peakShoulder)
+    {
+        (float l00, Color c00) = TrackSample(x0, a0, centerX, alongStart, alongEnd, peakDeck, peakShoulder);
+        (float l01, Color c01) = TrackSample(x0, a1, centerX, alongStart, alongEnd, peakDeck, peakShoulder);
+        (float l11, Color c11) = TrackSample(x1, a1, centerX, alongStart, alongEnd, peakDeck, peakShoulder);
+        (float l10, Color c10) = TrackSample(x1, a0, centerX, alongStart, alongEnd, peakDeck, peakShoulder);
+
+        AddSurfaceVertex(tool, map, x0, a0, l00, c00);
+        AddSurfaceVertex(tool, map, x0, a1, l01, c01);
+        AddSurfaceVertex(tool, map, x1, a1, l11, c11);
+
+        AddSurfaceVertex(tool, map, x0, a0, l00, c00);
+        AddSurfaceVertex(tool, map, x1, a1, l11, c11);
+        AddSurfaceVertex(tool, map, x1, a0, l10, c10);
+    }
+
+    private static (float Lift, Color Flags) TrackSample(
+        double x, double along, double centerX, double alongStart, double alongEnd,
+        float peakDeck, float peakShoulder)
+    {
+        double lat = System.Math.Abs(x - centerX);
+        double latDeck = 1.0 - System.Math.Clamp((lat - 3.6) / 3.2, 0.0, 1.0);
+        double latBlend = 1.0 - System.Math.Clamp((lat - 4.0) / 5.5, 0.0, 1.0);
+        double lonFade = System.Math.Min(
+            System.Math.Clamp((along - alongStart) / 14.0, 0.0, 1.0),
+            System.Math.Clamp((alongEnd - along) / 14.0, 0.0, 1.0));
+        double blend = latBlend * lonFade;
+        float lift = (float)(0.58 * blend);
+        if (blend < 0.08)
+        {
+            lift -= 0.08f * (float)(1.0 - blend / 0.08);
+        }
+
+        return (lift, new Color((float)(latDeck * lonFade * peakDeck), 1.0f, (float)(blend * peakShoulder), 1.0f));
     }
 
     private static ShaderMaterial CreateSurfaceMaterial(
@@ -239,6 +388,12 @@ public sealed partial class Airfield : Node3D
         }
 
         list.Add(bay.WestDeckEdge);
+        // Subdivide wide decks (Class-A / Fliegerhorst) every ~16 m so terrain relief is tracked smoothly.
+        for (double x = bay.WestDeckEdge + 16.0; x < -52.0; x += 16.0)
+        {
+            list.Add(x);
+        }
+
         if (bay.WestDeckEdge < -52.0)
         {
             list.Add(-52.0);
@@ -264,9 +419,9 @@ public sealed partial class Airfield : Node3D
         return list.ToArray();
     }
 
-    private static bool IsInsideWestBay(double along)
+    private static bool IsInsideWestBay(ApronBay[] bays, double along)
     {
-        foreach (ApronBay bay in WestApronBays)
+        foreach (ApronBay bay in bays)
         {
             if (along > bay.AlongStart && along < bay.AlongEnd)
             {
@@ -299,11 +454,6 @@ public sealed partial class Airfield : Node3D
 
     private static float ApronLiftAt(ApronBay bay, double x, double along)
     {
-        // Match RunwayLiftAt along the south/north bay seams and along x == -22 m so
-        // Runway and Apron share a watertight boundary. Keep the entire apron deck at
-        // SurfaceLift (1.0 m) — matching the runway deck — so coarse terrain triangles
-        // never poke through the concrete/PSP pad; only taper down over the outer 20 m
-        // terrain-matched verge skirt.
         float shoulderLift = RunwayLiftAt(x, along);
         double southRamp = System.Math.Clamp(
             (along - bay.AlongStart) / System.Math.Max(1.0, bay.DeckAlongStart - bay.AlongStart), 0.0, 1.0);
@@ -319,14 +469,34 @@ public sealed partial class Airfield : Node3D
             apronLift -= OuterSkirtSink * (float)(1.0 - apronBlend / 0.05);
         }
 
-        // Preserve exact shoulderLift along the shared x = -44..-22 seam at AlongStart/AlongEnd.
         return System.Math.Max(shoulderLift, apronLift);
+    }
+
+    private static double VisualGroundHeightAt(ITerrainSource map, ApronBay[] bays, double east, double north)
+    {
+        double x = east - East;
+        double along = north - SouthThreshold;
+        double lift = System.Math.Max(0.0, RunwayLiftAt(x, along));
+
+        foreach (ApronBay bay in bays)
+        {
+            if (along >= bay.AlongStart && along <= bay.AlongEnd
+                && x >= bay.WestOuterEdge && x <= -WidthMeters * 0.5)
+            {
+                double apronLift = System.Math.Max(0.0, ApronLiftAt(bay, x, along));
+                if (apronLift > lift)
+                {
+                    lift = apronLift;
+                }
+            }
+        }
+
+        return map.HeightAt(east, north) + lift;
     }
 
     private static void AddRunwayQuad(
         SurfaceTool tool, ITerrainSource map, double x0, double x1, double a0, double a1)
     {
-        // Godot front faces are clockwise when viewed from +Y (south-west -> north-west -> north-east).
         AddSurfaceVertex(tool, map, x0, a0, RunwayLiftAt(x0, a0), RunwayFlags(x0, a0));
         AddSurfaceVertex(tool, map, x0, a1, RunwayLiftAt(x0, a1), RunwayFlags(x0, a1));
         AddSurfaceVertex(tool, map, x1, a1, RunwayLiftAt(x1, a1), RunwayFlags(x1, a1));
@@ -370,8 +540,6 @@ public sealed partial class Airfield : Node3D
 
     private static Color ApronFlags(ApronBay bay, double x, double along)
     {
-        // Deck fades completely to 0 within ~5 m outside the flat deck edge while the
-        // graded shoulder is still ~0.75 m above bare terrain, eliminating any hard clip.
         double alongDeck = System.Math.Min(
             System.Math.Clamp((along - (bay.DeckAlongStart - 5.5)) / 5.5, 0.0, 1.0),
             System.Math.Clamp(((bay.DeckAlongEnd + 5.5) - along) / 5.5, 0.0, 1.0));
@@ -401,99 +569,241 @@ public sealed partial class Airfield : Node3D
         tool.AddVertex(GodotPosition(map, east, north, lift));
     }
 
-    private void BuildStructures(ITerrainSource map)
+    private void BuildStructures(ITerrainSource map, AirfieldSurfaceProfile profile, ApronBay[] bays)
     {
-        var hangarWall = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.22f, 0.23f, 0.20f),
-            Roughness = 0.88f,
-            Metallic = 0.08f,
-        };
-        var hangarRoof = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.24f, 0.26f, 0.22f),
-            Roughness = 0.72f,
-            Metallic = 0.22f,
-        };
-        var towerWall = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.36f, 0.34f, 0.30f),
-            Roughness = 0.90f,
-        };
-        var towerGlass = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.14f, 0.19f, 0.22f),
-            Roughness = 0.12f,
-            Metallic = 0.25f,
-        };
-        var poleMat = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.28f, 0.28f, 0.27f),
-            Roughness = 0.75f,
-            Metallic = 0.35f,
-        };
-        var orange = new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.82f, 0.34f, 0.14f),
-            Roughness = 0.86f,
-        };
+        EnsureShadowTextures();
+        IReadOnlyList<AirfieldPlacement> placements = AirfieldStructureLayout.PlacementsFor(profile);
+        var grouped = new Dictionary<string, List<(AirfieldPlacement Placement, Transform3D Transform)>>(
+            StringComparer.OrdinalIgnoreCase);
 
-        // Hangar west of the strip, seated cleanly on the hangar dispersal apron.
-        float hangarBaseLift = ApronLiftAt(WestApronBays[1], -46.0, (North - 70.0) - SouthThreshold);
-        AddBox(map, East - 46.0, North - 70.0, new Vector3(20.0f, 9.0f, 32.0f), hangarWall,
-            heightOffset: hangarBaseLift - 0.15f);
-        AddBox(map, East - 46.0, North - 70.0, new Vector3(20.8f, 1.4f, 32.8f), hangarRoof,
-            heightOffset: hangarBaseLift + 8.85f);
+        Func<double, double, double> heightAt = (e, n) => VisualGroundHeightAt(map, bays, e, n);
+        int shadowDecals = 0;
 
-        // Control tower east of the strip (RAF Watch Office proportions).
-        AddBox(map, East + 38.0, North + 80.0, new Vector3(9.0f, 11.2f, 9.0f), towerWall);
-        AddBox(map, East + 38.0, North + 80.0, new Vector3(9.4f, 2.4f, 9.4f), towerGlass,
-            heightOffset: 11.2f);
-        AddBox(map, East + 38.0, North + 80.0, new Vector3(11.2f, 1.2f, 11.2f), hangarRoof,
-            heightOffset: 13.6f);
-
-        // Windsock.
-        var pole = new MeshInstance3D
+        foreach (AirfieldPlacement p in placements)
         {
-            Mesh = new CylinderMesh
+            if (!AirfieldStructureLayout.Catalog.TryGetValue(p.ModelId, out AirfieldModelSpec? spec))
             {
-                TopRadius = 0.10f,
-                BottomRadius = 0.14f,
-                Height = 6.0f,
-                RadialSegments = 8,
-            },
-            MaterialOverride = poleMat,
-            Position = GodotPosition(map, East + 28.0, North - 60.0, 3.0f),
-        };
-        AddChild(pole);
-        var sock = new MeshInstance3D
-        {
-            Mesh = new CylinderMesh
+                continue;
+            }
+
+            double east = East + p.EastOffset;
+            double north = SouthThreshold + p.Along;
+            AirfieldSeatingResult seat = AirfieldStructureLayout.ComputeSeating(
+                heightAt, east, north, p.YawDeg, spec);
+            Transform3D xform = BuildPlacementTransform(east, north, p.YawDeg, seat);
+
+            if (!grouped.TryGetValue(p.ModelId, out var list))
             {
-                TopRadius = 0.15f,
-                BottomRadius = 0.52f,
-                Height = 2.4f,
-                RadialSegments = 10,
-            },
-            MaterialOverride = orange,
-            Position = GodotPosition(map, East + 28.0, North - 60.0, 6.4f),
-            Rotation = new Vector3(0.0f, 0.0f, Mathf.DegToRad(90.0f)),
-        };
-        AddChild(sock);
+                list = new List<(AirfieldPlacement, Transform3D)>();
+                grouped[p.ModelId] = list;
+            }
+
+            list.Add((p, xform));
+
+            if (spec.ContactShadowOpacity > 0.0f)
+            {
+                shadowDecals += AddContactShadows(p, spec, xform);
+            }
+        }
+
+        int loadedModels = 0;
+        int placedInstances = 0;
+        foreach (KeyValuePair<string, List<(AirfieldPlacement Placement, Transform3D Transform)>> pair in grouped)
+        {
+            string modelId = pair.Key;
+            AirfieldModelSpec spec = AirfieldStructureLayout.Catalog[modelId];
+            Mesh? mesh = LoadModelMesh(modelId);
+            if (mesh is null)
+            {
+                continue;
+            }
+
+            loadedModels++;
+            var items = pair.Value;
+            placedInstances += items.Count;
+            GeometryInstance3D.ShadowCastingSetting shadowMode = spec.CastShadows
+                ? GeometryInstance3D.ShadowCastingSetting.On
+                : GeometryInstance3D.ShadowCastingSetting.Off;
+
+            if (items.Count == 1)
+            {
+                AddChild(new MeshInstance3D
+                {
+                    Name = $"Airfield_{items[0].Placement.Tag}",
+                    Mesh = mesh,
+                    Transform = items[0].Transform,
+                    CastShadow = shadowMode,
+                    VisibilityRangeEnd = spec.VisibilityRangeEndMeters,
+                });
+            }
+            else
+            {
+                var multi = new MultiMesh
+                {
+                    TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+                    InstanceCount = items.Count,
+                    Mesh = mesh,
+                };
+                for (int i = 0; i < items.Count; i++)
+                {
+                    multi.SetInstanceTransform(i, items[i].Transform);
+                }
+
+                AddChild(new MultiMeshInstance3D
+                {
+                    Name = $"AirfieldBatch_{modelId}",
+                    Multimesh = multi,
+                    CastShadow = shadowMode,
+                    VisibilityRangeEnd = spec.VisibilityRangeEndMeters,
+                });
+            }
+        }
+
+        AirfieldProfileBudget budget = AirfieldStructureLayout.ComputeBudget(profile);
+        GD.Print($"Airfield structures: {profile.Id} ({placedInstances} objects, {loadedModels} models, " +
+                 $"{budget.TotalTriangles} tris, {budget.BatchedDrawCalls} batched draws, {shadowDecals} contact decals)");
     }
 
-    private void AddBox(
-        ITerrainSource map, double east, double north, Vector3 size, Material material,
-        float heightOffset = 0.0f)
+    private static Transform3D BuildPlacementTransform(
+        double east, double north, double yawDeg, AirfieldSeatingResult seat)
     {
-        double ground = map.HeightAt(east, north);
-        AddChild(new MeshInstance3D
+        float yawRad = Mathf.DegToRad((float)yawDeg);
+        Vector3 up = new Vector3((float)seat.NormalX, (float)seat.NormalY, (float)seat.NormalZ).Normalized();
+        // Local -Z points North (0, 0, -1) at yaw = 0; +yaw rotates CCW around +Y (North -> West).
+        Vector3 flatFwd = new Vector3(-Mathf.Sin(yawRad), 0.0f, -Mathf.Cos(yawRad));
+        Vector3 fwd = (flatFwd - up * flatFwd.Dot(up)).Normalized();
+        Vector3 right = fwd.Cross(up).Normalized();
+        Vector3 back = -fwd;
+        var basis = new Basis(right, up, back);
+        var origin = new Vector3((float)east, (float)seat.BaseY, (float)-north);
+        return new Transform3D(basis, origin);
+    }
+
+    private static Mesh? LoadModelMesh(string modelId)
+    {
+        string path = $"res://assets/airfields/models/{modelId}.glb";
+        if (!ResourceLoader.Exists(path, "PackedScene"))
         {
-            Mesh = new BoxMesh { Size = size },
-            MaterialOverride = material,
-            Position = new Vector3(
-                (float)east, (float)ground + size.Y * 0.5f + heightOffset, (float)-north),
+            GD.PushWarning($"Airfield: missing authored model {path}");
+            return null;
+        }
+
+        PackedScene? scene = ResourceLoader.Load<PackedScene>(path);
+        Node3D? root = scene?.Instantiate<Node3D>();
+        if (root is null)
+        {
+            GD.PushWarning($"Airfield: could not instantiate {path}");
+            return null;
+        }
+
+        Mesh? found = FindFirstMesh(root);
+        root.Free();
+        if (found is null)
+        {
+            GD.PushWarning($"Airfield: no MeshInstance3D inside {path}");
+        }
+
+        return found;
+    }
+
+    private static Mesh? FindFirstMesh(Node node)
+    {
+        if (node is MeshInstance3D mi && mi.Mesh is not null)
+        {
+            return mi.Mesh;
+        }
+
+        foreach (Node child in node.GetChildren())
+        {
+            Mesh? result = FindFirstMesh(child);
+            if (result is not null)
+            {
+                return result;
+            }
+        }
+
+        return null;
+    }
+
+    private int AddContactShadows(AirfieldPlacement placement, AirfieldModelSpec spec, Transform3D xform)
+    {
+        if (spec.WallOnlyContactShadow)
+        {
+            // For U-shaped blast pens, project soft contact AO under the three earthen embankments
+            // while leaving the interior aircraft parking bay clean for real wheel contact shadows.
+            AddShadowDecal(
+                $"Shadow_{placement.Tag}_Back",
+                xform * new Transform3D(Basis.Identity, new Vector3(0.0f, 0.0f, 7.6f)),
+                22.4f, 4.4f, spec.ContactShadowOpacity);
+            AddShadowDecal(
+                $"Shadow_{placement.Tag}_Left",
+                xform * new Transform3D(Basis.Identity, new Vector3(-9.15f, 0.0f, -0.45f)),
+                4.2f, 17.6f, spec.ContactShadowOpacity);
+            AddShadowDecal(
+                $"Shadow_{placement.Tag}_Right",
+                xform * new Transform3D(Basis.Identity, new Vector3(9.15f, 0.0f, -0.45f)),
+                4.2f, 17.6f, spec.ContactShadowOpacity);
+            return 3;
+        }
+
+        float w = (float)(spec.HalfWidthMeters * 2.28);
+        float l = (float)(spec.HalfLengthMeters * 2.28);
+        AddShadowDecal($"Shadow_{placement.Tag}", xform, w, l, spec.ContactShadowOpacity);
+        return 1;
+    }
+
+    private void AddShadowDecal(string name, Transform3D transform, float widthM, float lengthM, float opacity)
+    {
+        AddChild(new Decal
+        {
+            Name = name,
+            Transform = transform * new Transform3D(Basis.Identity, new Vector3(0.0f, -0.08f, 0.0f)),
+            Size = new Vector3(widthM, 0.48f, lengthM),
+            TextureAlbedo = _shadowAlbedo,
+            TextureOrm = _shadowOrm,
+            AlbedoMix = 1.0f,
+            NormalFade = 0.88f,
+            UpperFade = 0.35f,
+            LowerFade = 0.25f,
+            DistanceFadeEnabled = true,
+            DistanceFadeBegin = 280.0f,
+            DistanceFadeLength = 90.0f,
+            Modulate = new Color(1.0f, 1.0f, 1.0f, opacity),
         });
+    }
+
+    private static void EnsureShadowTextures()
+    {
+        if (_shadowAlbedo is not null && _shadowOrm is not null)
+        {
+            return;
+        }
+
+        Image albedoImg = Image.CreateEmpty(ShadowTexSize, ShadowTexSize, false, Image.Format.Rgba8);
+        Image ormImg = Image.CreateEmpty(ShadowTexSize, ShadowTexSize, false, Image.Format.Rgba8);
+        float invHalf = 2.0f / ShadowTexSize;
+        for (int y = 0; y < ShadowTexSize; y++)
+        {
+            float ny = MathF.Abs((y + 0.5f) * invHalf - 1.0f);
+            for (int x = 0; x < ShadowTexSize; x++)
+            {
+                float nx = MathF.Abs((x + 0.5f) * invHalf - 1.0f);
+                // Soft rounded-rectangle signed distance for grounded building/vehicle contact AO.
+                float qx = MathF.Max(nx - 0.64f, 0.0f);
+                float qy = MathF.Max(ny - 0.64f, 0.0f);
+                float d = MathF.Sqrt(qx * qx + qy * qy) / 0.36f;
+                float t = Math.Clamp(d, 0.0f, 1.0f);
+                float smooth = 1.0f - t * t * (3.0f - 2.0f * t);
+                float alpha = smooth * smooth;
+                albedoImg.SetPixel(x, y, new Color(0.012f, 0.014f, 0.012f, alpha));
+                ormImg.SetPixel(x, y, new Color(0.08f, 1.0f, 0.0f, alpha));
+            }
+        }
+
+        albedoImg.GenerateMipmaps();
+        ormImg.GenerateMipmaps();
+        _shadowAlbedo = ImageTexture.CreateFromImage(albedoImg);
+        _shadowOrm = ImageTexture.CreateFromImage(ormImg);
     }
 
     private void AddMesh(SurfaceTool tool, string name, Material material)
