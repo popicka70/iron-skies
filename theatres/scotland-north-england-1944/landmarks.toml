@@ -61,4 +61,23 @@ replace_generic = true
 model = "durham-cathedral"
 model_heading_deg = 90.0 # Oriented envelope +X bears 88.5696 deg (-8.14 deg tilt to church axis).
 
+[[landmark]]
+id = "durham-castle"
+name = "Durham Castle"
+kind = "castle"
+source = "osm"
+# `historic=castle`, name "Durham Castle", wikidata Q752266 (2,363.5 m2 palace
+# ranges facing Durham Cathedral across Palace Green). Models the Great Hall and
+# west cliff range, Norman Gallery, Tunstall's Chapel north range, east connecting
+# range, and the adjoining octagonal Norman Keep on its motte (way/81522969,
+# suppressed via precincts.tres). Intact in mid-1944.
+osm = "way/81522967"
+height_m = 16.5 # Palace ranges and Great Hall sandstone eaves.
+keep_m = 29.8 # Octagonal Norman Keep (rebuilt 1840) and turret atop its motte.
+style = "medieval"
+replace_generic = true
+model = "durham-castle"
+model_heading_deg = 90.0 # Oriented envelope +X bears 58.8451 deg.
+
+
 
