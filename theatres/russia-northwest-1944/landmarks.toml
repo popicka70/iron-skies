@@ -67,3 +67,21 @@ height_m = 72.5
 replace_generic = false
 model = "admiralty"
 model_heading_deg = 23.0003 # +X along the 407 m garden front; OSM envelope heading.
+
+[[landmark]]
+id = "st-isaacs-cathedral"
+name = "St Isaac's Cathedral"
+kind = "cathedral"
+source = "osm"
+# `relation/3229838` (building=cathedral, Q215423). Montferrand's 1818-58
+# cathedral: 101.5 m to the cross, 111.3 x 97.6 m with the porticoes, four
+# 8-column porticoes and the 25.8 m outer dome (cathedral.ru; St Petersburg
+# Encyclopaedia). The dome and cross were painted warship grey in July 1941 and
+# the paint was only washed off in 1946 (spb.aif.ru; news.ru), so the summer
+# 1944 state is a grey dome, not gold. 98.235 x 84.050 m oriented envelope,
+# long edge bearing 23.9069 deg.
+osm = "relation/3229838"
+height_m = 101.5
+replace_generic = false
+model = "st-isaacs-cathedral"
+model_heading_deg = 23.9069 # +X along the long portico axis; OSM envelope heading.
