@@ -12,7 +12,8 @@ Anchor: relation/1732012 (historic=castle, Q...), the island ring.  Oriented
 envelope 342.049 x 163.916 m, long edge bearing 25.4779 deg.  The four mapped
 towers (Gosudareva, Korolevskaya, Flazhnaya, Golovina) stand roofless; a breach
 opens the south curtain; the cathedral is a roofless shell in the centre.
-Wall-walk heights baked from GLO-90 (H0 = 9.647 m MSL).  The island itself
+Wall-walk heights baked from the game's 30 m tile set (H0 = 9.482 m MSL;
+GLO-90 gives 9.647).  The island itself
 samples 4.0-8.5 m above the lake, so the fortress stands on land inside the
 water pack, not in the water; the wall footings reach below lake level.
 """
@@ -26,33 +27,42 @@ from landmark_mesh import export, material
 from nw_walls import crenellate, offset_equal, orient_cw
 
 SIZE = (342.049, 163.916)
-BASE = -9.5
-WALL_W = 5.5
-WALL_H = 9.0
+# Fit-check slab / wall footings.  Round 2 sank it from -9.5 m (which put the
+# slab top at +0.15 m MSL, i.e. lake level, and its edge read as a dark rim at
+# the shore) to -25 m, far below the lake and the 4.0-8.5 m island.
+BASE = -25.0
+WALL_W = 5.0           # 4.5 m at the base plus the coping
+WALL_H = 12.0          # cited mean wall height from the foot (Kirpichnikov & Savkov)
 RING = [
-    (-86.85, 63.5, -2.3), (-88.34, 66.56, -2.49), (-91.84, 73.58, -2.93), (-79.28, 79.77, -3.15),
-    (-73.73, 68.57, -2.45), (47.12, 81.96, -2.76), (74.29, 79.88, -3.22), (150.5, 74.63, -5.21),
-    (152.8, 78.56, -5.45), (155.74, 80.78, -5.63), (159.9, 81.9, -5.65), (163.91, 81.36, -5.65),
-    (167.01, 79.68, -5.65), (169.48, 76.93, -5.65), (170.79, 73.77, -5.65), (171.02, 70.48, -5.63),
-    (170.27, 67.36, -5.48), (168.33, 64.3, -5.29), (166.13, 62.47, -5.15), (162.71, 61.09, -4.99),
-    (159.53, 60.91, -4.89), (149.26, 27.07, -3.14), (118.5, -67.4, -3.13), (120.51, -69.82, -3.36),
-    (121.51, -73.63, -3.58), (121.0, -76.61, -3.68), (119.09, -79.59, -3.69), (116.49, -81.33, -3.62),
-    (113.64, -81.96, -3.49), (109.79, -81.18, -3.24), (107.07, -79.11, -3.01), (105.14, -74.82, -2.72),
-    (56.32, -74.07, -1.18), (54.82, -74.05, -1.16), (50.17, -73.98, -1.1), (15.5, -73.45, -1.24),
-    (15.45, -77.15, -1.43), (14.14, -79.75, -1.59), (11.04, -81.96, -1.76), (7.22, -81.61, -1.81),
-    (4.6, -79.7, -1.75), (2.73, -77.17, -1.65), (2.78, -73.26, -1.43), (-151.18, 4.74, -3.25),
-    (-154.07, 2.0, -3.44), (-157.04, 0.65, -3.6), (-160.95, 0.28, -3.76), (-164.59, 1.22, -3.93),
-    (-167.78, 3.42, -4.07), (-168.74, 4.86, -4.11), (-170.22, 7.08, -4.17), (-171.02, 10.91, -4.2),
-    (-170.41, 14.85, -4.17), (-168.49, 18.25, -4.07), (-164.97, 21.02, -3.88), (-161.17, 22.13, -3.66),
-    (-157.25, 21.8, -3.41), (-153.5, 20.0, -3.16), (-124.97, 38.63, -1.29), (-89.37, 61.86, -2.23),
-    (-86.85, 63.5, -2.3),
+    (-86.85, 63.5, -1.09), (-88.34, 66.56, -1.55), (-91.84, 73.58, -2.59), (-79.28, 79.77, -2.64),
+    (-73.73, 68.57, -1.03), (47.12, 81.96, -1.51), (74.29, 79.88, -1.5), (150.5, 74.63, -1.73),
+    (152.8, 78.56, -2.07), (155.74, 80.78, -2.34), (159.9, 81.9, -2.59), (163.91, 81.36, -2.74),
+    (167.01, 79.68, -2.79), (169.48, 76.93, -2.74), (170.79, 73.77, -2.61), (171.02, 70.48, -2.69),
+    (170.27, 67.36, -2.72), (168.33, 64.3, -2.64), (166.13, 62.47, -2.5), (162.71, 61.09, -2.24),
+    (159.53, 60.91, -1.96), (149.26, 27.07, -1.42), (118.5, -67.4, -1.88), (120.51, -69.82, -2.21),
+    (121.51, -73.63, -2.58), (121.0, -76.61, -2.77), (119.09, -79.59, -2.85), (116.49, -81.33, -2.79),
+    (113.64, -81.96, -2.63), (109.79, -81.18, -2.29), (107.07, -79.11, -1.94), (105.14, -74.82, -1.47),
+    (56.32, -74.07, -0.28), (54.82, -74.05, -0.29), (50.17, -73.98, -0.31), (15.5, -73.45, -0.08),
+    (15.45, -77.15, -0.36), (14.14, -79.75, -0.55), (11.04, -81.96, -0.72), (7.22, -81.61, -0.7),
+    (4.6, -79.7, -0.56), (2.73, -77.17, -0.37), (2.78, -73.26, -0.09), (-151.18, 4.74, -1.66),
+    (-154.07, 2.0, -1.85), (-157.04, 0.65, -2.01), (-160.95, 0.28, -2.17), (-164.59, 1.22, -2.26),
+    (-167.78, 3.42, -2.28), (-168.74, 4.86, -2.25), (-170.22, 7.08, -2.21), (-171.02, 10.91, -2.17),
+    (-170.41, 14.85, -2.31), (-168.49, 18.25, -2.35), (-164.97, 21.02, -2.27), (-161.17, 22.13, -2.1),
+    (-157.25, 21.8, -1.86), (-153.5, 20.0, -1.53), (-124.97, 38.63, -0.29), (-89.37, 61.86, -1.04),
+    (-86.85, 63.5, -1.09),
 ]
 
 TOWERS = [
-    ("Gosudareva", -81.58, 68.65, 17.0),
-    ("Korolevskaya", 160.56, 71.38, 18.0),
-    ("Flazhnaya", 113.32, -73.74, 15.0),
-    ("Golovina", -160.03, 11.20, 19.0),
+    # (name, x, y, apex above the ring ground, radius / half-size, kind).
+    # Three of the four surviving towers are round, 16 m in diameter at the
+    # base, with walls up to 6 m thick (Golovina); only the gate tower
+    # Gosudareva is rectangular (Kirpichnikov & Savkov; ru.wikipedia).  The
+    # 14-16 m tower height is the cited mean; their tent roofs and upper
+    # stages are gone in the 1944 ruin.
+    ("Gosudareva", -81.58, 68.65, 16.0, (8.9, 7.0), "rect"),
+    ("Korolevskaya", 160.56, 71.38, 16.0, 8.0, "round"),
+    ("Flazhnaya", 113.32, -73.74, 14.0, 8.0, "round"),
+    ("Golovina", -160.03, 11.20, 16.0, 8.0, "round"),
 ]
 
 
@@ -106,21 +116,42 @@ def build(mesh, lod):
         y = (ring[22][1] + ring[23][1]) / 2 + (k-2.5)*2.0
         m.block(x, y, dz[22]-2.5, 5.0, 4.0, 1.6 + (k % 3)*0.6, brick_dark)
 
-    # Four roofless towers.
-    for name, tx, ty, apex in TOWERS:
+    # Four roofless towers: three round shafts (16 m diameter, as mapped) and
+    # the rectangular gate tower; every top is broken open in the ruin.
+    for name, tx, ty, apex, size, kind in TOWERS:
         ci = min(range(n), key=lambda k: math.dist(ring[k], (tx, ty)))
         z0 = dz[ci]
-        h = 8.5
-        m.prism([(tx-h, ty-h, z0-4.0), (tx+h, ty-h, z0-4.0), (tx+h, ty+h, z0-4.0), (tx-h, ty+h, z0-4.0)],
-                [(tx-h, ty-h, z0+apex), (tx+h, ty-h, z0+apex), (tx+h, ty+h, z0+apex), (tx-h, ty+h, z0+apex)],
-                brick)
-        m.add([(tx-h+1.0, ty-h+1.0, z0+apex-0.2), (tx+h-1.0, ty-h+1.0, z0+apex-0.2),
-               (tx+h-1.0, ty+h-1.0, z0+apex-0.2), (tx-h+1.0, ty+h-1.0, z0+apex-0.2)],
-              [(0, 1, 2, 3)], dark)
-        if lod < 2:
-            for s in (-1, 1):
-                m.block(tx+s*(h-0.5), ty, z0+apex-0.2, 1.1, 13.0, 2.0 + (0.8 if lod == 0 else 0), brick_dark)
-                m.block(tx, ty+s*(h-0.5), z0+apex-0.2, 13.0, 1.1, 2.0 + (0.8 if lod == 0 else 0), brick_dark)
+        if kind == "round":
+            r = size
+            k = 16
+            lo = [(tx + r*math.cos(math.tau*i/k), ty + r*math.sin(math.tau*i/k), z0-5.0)
+                  for i in range(k)]
+            hi = [(x, y, z0+apex) for x, y, _ in lo]
+            m.prism(lo, hi, brick)
+            inner = [(tx + (r-1.2)*math.cos(math.tau*i/k), ty + (r-1.2)*math.sin(math.tau*i/k),
+                      z0+apex-0.25) for i in range(k)]
+            m.add(inner, [tuple(range(k))], dark)
+            if lod < 2:
+                # Broken merlons: six surviving stumps round the shell.
+                for i in range(0, k, 3):
+                    a = math.tau*i/k
+                    bx, by = tx + (r-0.9)*math.cos(a), ty + (r-0.9)*math.sin(a)
+                    m.block(bx, by, z0+apex-0.2, 2.2, 2.2, 1.6 + (0.7 if lod == 0 else 0), brick_dark)
+        else:
+            hw, hl = size
+            lo = [(tx-hw, ty-hl, z0-4.0), (tx+hw, ty-hl, z0-4.0),
+                  (tx+hw, ty+hl, z0-4.0), (tx-hw, ty+hl, z0-4.0)]
+            hi = [(x, y, z0+apex) for x, y, _ in lo]
+            m.prism(lo, hi, brick)
+            m.add([(tx-hw+1.0, ty-hl+1.0, z0+apex-0.2), (tx+hw-1.0, ty-hl+1.0, z0+apex-0.2),
+                   (tx+hw-1.0, ty+hl-1.0, z0+apex-0.2), (tx-hw+1.0, ty+hl-1.0, z0+apex-0.2)],
+                  [(0, 1, 2, 3)], dark)
+            if lod < 2:
+                for s in (-1, 1):
+                    m.block(tx+s*(hw-0.5), ty, z0+apex-0.2, 1.1, 2*hl-1.0,
+                            2.0 + (0.8 if lod == 0 else 0), brick_dark)
+                    m.block(tx, ty+s*(hl-0.5), z0+apex-0.2, 2*hw-1.0, 1.1,
+                            2.0 + (0.8 if lod == 0 else 0), brick_dark)
 
     # Ruined cathedral of St John the Baptist: roofless shell and broken drum.
     cx, cy = 0.0, 0.0

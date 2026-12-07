@@ -181,11 +181,15 @@ source = "osm"
 # more than 2,000 air and artillery strikes; the fortress came out of the war
 # "wounded and half-ruined", its roofs and upper stages gone and the 1831
 # John the Baptist cathedral wrecked (ru.wikipedia; spbvedomosti; Kirpichnikov
-# & Savkov). The four mapped towers are roofless, the south curtain breached
-# and the cathedral a roofless shell. 342.049 x 163.916 m envelope, long edge
-# bearing 25.4779 deg. The island samples 4.0-8.5 m above lake level in the
-# GLO-90 stack, so the fortress stands on land inside the water pack; the
-# footings reach below lake level.
+# & Savkov). Round 2: the walls are the cited 12 m (average from the foot,
+# 4.5 m thick; the 1816 lowering is not modelled because the 18th-century earth
+# bastions that bury the lower wall are not), three towers are round as mapped
+# (16 m diameter) with the rectangular Gosudareva gate tower, and the fit-check
+# slab/footings are sunk to -25 m so no edge shows at the shore (round 1 had
+# the slab top at lake level, which read as a dark rim). 342.049 x 163.916 m
+# envelope, long edge bearing 25.4779 deg. The island samples 4.0-8.5 m above
+# lake level in the GLO-90 stack, so the fortress stands on land inside the
+# water pack; the footings reach below lake level.
 osm = "relation/1732012"
 height_m = 12.0
 replace_generic = false
