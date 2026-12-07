@@ -1,0 +1,118 @@
+# R13 (spec 0010, italy-north-1944). Geometry anchors are from the pinned
+# northern Italy extracts (nord-ovest-261203.osm.pbf and
+# nord-est-261203.osm.pbf). See docs/art/landmark-references.md for period
+# (mid-1944) and dimensional references.
+
+[[landmark]]
+id = "duomo-di-milano"
+name = "Duomo di Milano"
+kind = "cathedral"
+source = "osm"
+osm = "relation/18017026"
+height_m = 45.0 # Five-aisled Candoglia marble nave/choir ridge (~49 m) and facade gable (~56 m).
+west_towers_m = 0 # Iconic triangular gabled west facade without twin west bell towers.
+crossing_m = 108.5 # Octagonal tiburio (70 m), Gran Guglia spire and 4.16 m Madonnina (camouflaged 1939-45).
+crossing_spire = true
+model = "duomo-di-milano"
+model_heading_deg = 82 # +X ENE toward the octagonal east apse (long edge bears 81.72 deg).
+
+[[landmark]]
+id = "galleria-vittorio-emanuele-ii"
+name = "Galleria Vittorio Emanuele II"
+kind = "chateau"
+source = "osm"
+osm = "way/166623705"
+height_m = 47.0 # Central wrought-iron octagon dome (47 m; finial 51 m) over 32 m cross vaults; August 1943 bombing blew out glass roof/dome glazing.
+model = "galleria-vittorio-emanuele-ii"
+model_heading_deg = 21 # OBB long edge bears 21.50 deg (cross arms sit +30.06 deg inside the OBB).
+
+[[landmark]]
+id = "castello-sforzesco"
+name = "Castello Sforzesco"
+kind = "castle"
+source = "osm"
+osm = "relation/1918"
+height_m = 18.0 # Brick curtain walls (16-18 m) and corner Torrioni (31 m); Rocchetta and Sala della Balla wings roofless after Aug 1943 raids.
+keep_m = 70.0 # Rebuilt 1905 Torre del Filarete gatehouse tower (70 m).
+model = "castello-sforzesco"
+model_heading_deg = 39 # +X NE along the SE main front wall (long edge bears 38.60 deg).
+
+[[landmark]]
+id = "mole-antonelliana"
+name = "Mole Antonelliana"
+kind = "tower"
+source = "osm"
+osm = "way/83111423"
+height_m = 167.5 # Antonelli's 1889 square-domed brick tower with the original pre-1953 masonry spire and 1906 12-pointed star.
+model = "mole-antonelliana"
+model_heading_deg = 200 # Long edge bears 200.09 deg (-Y entrance portico on Via Montebello).
+
+[[landmark]]
+id = "basilica-di-superga"
+name = "Basilica di Superga"
+kind = "cathedral"
+source = "osm"
+osm = "relation/13136043"
+height_m = 30.0 # Juvarra (1731) royal basilica and monastery on the 672 m Superga hill.
+west_towers_m = 60.0 # Twin Borrominesque bell towers flanking the rotunda.
+crossing_m = 75.0 # Ribbed double-shell dome and lantern.
+crossing_dome = true
+model = "basilica-di-superga"
+model_heading_deg = 64 # +X ENE into the rear monastery cloister (long edge bears 63.73 deg).
+ground_fit = "max_skirt" # 17.6 m hilltop slope (666..684 m MSL); avoids monastery burial while skirt + deep retaining walls prevent floating.
+
+[[landmark]]
+id = "st-marks-basilica"
+name = "St Mark's Basilica"
+kind = "cathedral"
+source = "osm"
+osm = "way/138800932"
+height_m = 24.0 # Italo-Byzantine Greek-cross roof ridges; five lead domes (40-45 m) with lanterns and crosses.
+west_towers_m = 0
+crossing_m = 45.0 # Central bulbous lead dome, onion lantern and cross.
+crossing_dome = true
+model = "st-marks-basilica"
+model_heading_deg = 62 # +X ENE toward east apse (-X west Piazza San Marco facade; long edge bears 62.20 deg).
+
+[[landmark]]
+id = "st-marks-campanile"
+name = "St Mark's Campanile"
+kind = "belfry"
+source = "osm"
+osm = "way/252637693"
+height_m = 98.6 # Rebuilt 1912 ('com'era, dov'era') brick shaft, marble belfry, copper pyramid and Archangel Gabriel.
+shaft_m = 72.0 # Top of brick attic below the copper pyramid.
+top = "pyramid"
+model = "st-marks-campanile"
+model_heading_deg = 59 # +X ENE (Loggetta facing St Mark's Basilica; long edge bears 59.16 deg).
+
+[[landmark]]
+id = "doges-palace"
+name = "Doge's Palace"
+kind = "chateau"
+source = "osm"
+osm = "way/138803915"
+height_m = 30.0 # Venetian Gothic Molo and Piazzetta wings (24 m Verona marble wall, 30 m lead roof) and Renaissance canal wing.
+model = "doges-palace"
+model_heading_deg = 335 # -X SSE Molo waterfront, +Y WSW Piazzetta (long edge bears 335.35 deg).
+
+[[landmark]]
+id = "arena-di-verona"
+name = "Arena di Verona"
+kind = "castle"
+source = "osm"
+osm = "relation/311873"
+height_m = 18.5 # 1st-c. AD Roman amphitheatre inner arched ring (139.6 x 110.4 m); bare 1944 gravel floor (opera festival paused 1940-45).
+keep_m = 30.6 # Surviving four-bay, three-storey 'Ala' fragment of the original 152 x 123 m outer ring.
+model = "arena-di-verona"
+model_heading_deg = 134 # +X along the NW-SE major axis (long edge bears 133.95 deg).
+
+[[landmark]]
+id = "bergamo-citta-alta-walls"
+name = "Bergamo Città Alta Venetian Walls (Mura Venete)"
+kind = "castle"
+source = "osm"
+osm = "way/30964149" # Porta San Giacomo (9.13 x 19.05 m) anchor; model traces all 10 verified Città Alta ridge OSM historic=citywalls stretches (5.46 km: 1561-88 Venetian circuit, Rocca & San Vigilio) and 4 Venetian gates at local GLO-30 ridge heights.
+height_m = 16.3 # Porta San Giacomo triumphal-arch pediment (1592); battered Venetian sandstone scarp walls rise ~12-18 m on the downhill slopes with -22 m footings.
+model = "bergamo-citta-alta-walls"
+model_heading_deg = 131 # Porta San Giacomo anchor ring long edge bears 130.64 deg (+X downhill SE).
