@@ -127,13 +127,19 @@ source = "osm"
 # `relation/4060616` (historic=castle, Q258016), the wall ring on the Velikaya/
 # Pskova promontory. Pskov was occupied 8-9 July 1941 and liberated 23 July
 # 1944; parts of the defensive walls were destroyed (Big Russian Encyclopaedia;
-# Pskov regional library). The model is the curtain wall with a river-side
-# breach; the mapped towers and the Trinity Cathedral/belfry stay their own
-# records (the cathedral is a separate authored entry). 417.651 x 120.571 m
+# Pskov regional library). Round 2: the walls are the cited 6-8 m above the
+# citadel yard (the Persi is 17 m over the moat outside) and the walk is level;
+# the Krom's own towers are not mapped as separate footprints in the pinned
+# extract, so none is invented (the Kutekroma was backfilled under Peter I and
+# only re-exposed in 1961, so the 1944 state is the wall without the 30 m
+# reconstruction). The 55 m Trinity belfry (relation/4060614, 1803-06) is
+# authored in the same frame and its generic record is suppressed by the
+# precinct. This ring suppresses the generic castle record and the two interior
+# generic footprints (the clergy house and a ruin). 417.651 x 120.571 m
 # envelope, long edge bearing 314.7577 deg.
 osm = "relation/4060616"
-height_m = 9.0
-replace_generic = false
+height_m = 8.0
+replace_generic = true
 model = "pskov-krom"
 model_heading_deg = 314.7577 # +X along the long river wall; OSM envelope heading.
 
