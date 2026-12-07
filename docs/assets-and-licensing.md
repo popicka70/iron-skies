@@ -56,6 +56,7 @@ ODbL 1.0 and carries the OSM attribution.
 | Camouflage textures | in-house procedural generators | Protected (ADR-0015) | deterministic scripts in `tools/textures/` |
 | Forest trees: species data, near meshes and leaf/impostor atlases (`game/assets/forest/`) | in-house procedural (C# mesh generator + `tools/textures/gen_forest_textures.py`) | Protected (ADR-0015) atlases and species data; runtime near meshes from MIT code | six species, alpha-tested leaf cards, no third-party image; `game/assets/forest/LICENSE` |
 | Water ripple normal maps (two 256² tiling maps) | in-house procedural at runtime (`game/scripts/World/WaterNormals.cs`); no image file ships | MIT (generated at runtime by code; no image ships) | used by `river.gdshader` and `water_plane.gdshader`; the only new water textures in the spec 0014 shading pass |
+| Terrain rock & scree detail/normal maps (`game/assets/terrain/rock/`) | in-house procedural (`tools/textures/gen_terrain_rock_textures.py`) | Protected (ADR-0015) textures and generator script | four seamless linear maps (`rock_cliff_{detail,normal}.png` 1024², `rock_scree_{detail,normal}.png` 512²), no third-party imagery; `game/assets/terrain/rock/LICENSE` |
 | Cockpit instruments | in-house | Protected (ADR-0015) | no third-party trademarked logos |
 | Music | in-house / CC0 | Protected (ADR-0015) / CC0 | no "epic trailer" library music |
 

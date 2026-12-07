@@ -44,6 +44,7 @@ internal static class TerrainLodCapture
         public double FocusNorth { get; set; }
         public bool RebuildFar { get; set; } = true;
         public bool LodMask { get; set; } = true;
+        public int LodDebug { get; set; } = 0;
         public double? OuterViewMeters { get; set; }
     }
 
@@ -116,13 +117,15 @@ internal static class TerrainLodCapture
                 shot.TargetEast, shot.TargetNorth, shot.TargetAlt,
                 shot.Fov);
 
-            terrain.SetLodDebugOverride(0);
+            terrain.SetLodDebugOverride(shot.LodDebug);
             await WaitFrames(host, 3);
             Image normalImg = host.GetViewport().GetTexture().GetImage();
             string pngPath = Path.Combine(outDir, $"{shot.Name}.png");
             Error err = normalImg.SavePng(pngPath);
             if (err != Error.Ok)
                 throw new IOException($"Failed to save {pngPath}: {err}");
+            if (shot.LodDebug != 0)
+                terrain.SetLodDebugOverride(0);
 
             if (shot.LodMask)
             {
