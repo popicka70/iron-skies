@@ -915,6 +915,20 @@ state per landmark is documented below with its evidence chain; all shape
 and colour checks use CC0, CC BY or public-domain photographs (per-file
 lists at the end of each subsection), none embedded.
 
+Round 3 (2026-12-06/07) fixed the review blockers: the salmon/pale linear
+albedos (Mir and Brest brick, the Nesvizh apron and roofs, the Brest apron
+and courtyard) are darkened to weathered earth/brick tones verified against
+in-game captures, and the two long footprints whose single-contact placement
+let terrain relief bury or float them (Nesvizh ~15 m, Brest ~5 m) opt into
+the new `ground_fit = "max_skirt"` key in `landmarks.toml`: the streamer
+seats the model grade plane at the highest terrain sample under the
+footprint ring and hangs an earth-coloured no-shadow skirt curtain from that
+plane down to the terrain around the ring (`StructureStreamer.cs`; absent
+key keeps the single-contact placement and the old bundle bytes). Mir keeps
+the single-contact placement (3 m relief, colour-only fix). The `belarus-1944`
+and `poland-east-1944` bundles were rebuilt for the emitted key; the
+Grodno Fara is unchanged.
+
 #### Mir Castle (partially roofless, 1944)
 
 Footprint source: no OSM object covers the whole castle. A 200 m tag scan
@@ -962,6 +976,13 @@ Measurements (`check_fit.py` against the manual rectangle): LOD0/1/2
 0.9052 (the low corner quadrants of the rectangle are filled by the
 ground-coloured rampart berm at grade, historically the 16th-century
 earthworks with corner bastions), mesh centroid delta (+0.294, −0.376) m.
+
+Round-3 colour fix: the walls rendered salmon-pink in game — the round-2
+linear albedo (.36,.15,.11) is ~sRGB .63/.42/.37 under the game sun. The
+brick is now (.12,.05,.035) (~sRGB .38/.24/.21 pre-light), a weathered
+brown-red, confirmed in the round-3 capture (`mir-castle.jpg`: 450 m south
+of the ring centroid, bearing 5°, camera 290 m MSL, calm weather).
+Geometry, footprint and fit unchanged.
 
 Shape/colour photographs consulted (all Public domain, IS PAN, Wikimedia
 Commons; per-file list below):
@@ -1015,11 +1036,27 @@ paving are sunk below the sampled grade so they fill the plan but never
 read as a slab from the air.
 
 Measurements (`check_fit.py` against the manual rectangle): LOD0/1/2
-3,993 / 3,397 / 633 triangles, 426,996 bytes, no textures, plan IoU
+3,993 / 3,397 / 633 triangles, 427,004 bytes, no textures, plan IoU
 0.9911 (the model's sunk island apron fills the rectangle; the rampart
 berm's outer skirt falls just outside it), mesh centroid delta
 (+0.254, −0.254) m; base-to-apex −3.0 → 34.2 m (gate-tower lantern apex,
 round 2).
+
+Round-3 colour and placement fix: the island apron and rampart berm read as
+a bright pale slab floating over the terrain — the single-contact placement
+(grade at one `HeightAt` point) floated the rectangle over the low pond
+shore where the circuit spans ~15 m of relief, and the grass albedo
+(.36,.43,.24) read bright under the sun. The toml now opts into
+`ground_fit = "max_skirt"`: the grade plane is seated at the highest terrain
+sample under the footprint ring (195.3 m MSL here, vs 187.8 at the centre)
+and an earth-coloured no-shadow skirt curtain hangs from that plane down to
+the terrain around the ring, so relief can neither bury nor float the
+ensemble. The apron/berm use a dark grass-earth (.08,.085,.05), the court
+paving (.42,.40,.36) → (.14,.13,.11), and the roofs — which showed the same
+salmon lift as the Mir brick — (.33,.14,.10) → (.15,.06,.045). Round-3
+capture (`nesvizh-castle.jpg`: 650 m WSW, bearing 75°, 318 m MSL): the
+ensemble sits on a dark berm, no floating slab, no salmon roofs. Fit
+unchanged.
 
 Shape/colour photographs consulted (all CC BY 4.0, Wikimedia Commons;
 per-file list below):
@@ -1073,9 +1110,22 @@ brick — keeps the two-storey window voids and strengthens the gate-turret
 crenellations to 1.2 m merlons.
 
 Measurements (`check_fit.py` against the manual rectangle): LOD0/1/2
-1,962 / 738 / 658 triangles, 188,768 bytes, no textures, plan IoU 1.0 (the
+1,962 / 738 / 658 triangles, 190,756 bytes, no textures, plan IoU 1.0 (the
 sunk citadel-ground apron fills the rectangle), mesh centroid delta
 (0.000, −0.001) m; base-to-apex −3.0 → 14.0 m (turret crenellation).
+
+Round-3 colour and placement fix: the brick showed the same salmon lift as
+Mir and is now (.12,.05,.035); the citadel-ground apron (.38,.43,.25) is a
+dark grass-earth (.08,.085,.05); the courtyard slab shared the pale plinth
+stone and read as a second slab once the apron darkened, so it gets its own
+earth material (.16,.15,.13). The 476 m ring spans ~5 m of relief and the
+single-contact placement at the rect centre buried the far barracks ring;
+the toml opts into `ground_fit = "max_skirt"`, seating the grade at the
+highest ring sample (139.0 m MSL, vs 136.3 at the centre) and hanging the
+earth skirt around the ring. Round-3 captures: `brest-fortress.jpg` (550 m
+SW, bearing 50°, 336 m MSL) and the whole-ring `brest-fortress-ring-nw.jpg`
+(300 m NW, bearing 135°, 248 m MSL) — no pale slab, no salmon, the ring
+stands above the terrain. Fit unchanged.
 
 Shape/colour photographs consulted (per-file list below):
 
