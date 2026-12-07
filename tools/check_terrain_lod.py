@@ -102,7 +102,7 @@ SITES: dict[str, dict] = {
         "layer": "pyrenees-1944",
     },
     "tatras": {
-        "label": "High Tatras (Gerlachovský štít)",
+        "label": "High Tatras (Gerlachovsky stit)",
         "lat": 49.1642,
         "lon": 20.1339,
         "peak_m": 2595.0,
@@ -418,10 +418,13 @@ def analyse_dir(out_root: Path) -> dict:
 
 def make_strip(before_dir: Path, after_dir: Path, out_dir: Path, sites: list[str], mode: str) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
-    # 4-panel horizontal approach strip (30 km, 18 km, 10.5 km, 5.2 km): top row BEFORE, bottom row AFTER.
-    # Total width = 1280 px (4 x 320 px x 180 px) + labels.
-    dists = [30000, 18000, 10500, 5200]
-    pw, ph = 320, 180
+    # 4-panel horizontal approach strip (50 km, 30 km, 18 km, 10.5 km): top row BEFORE, bottom row AFTER.
+    # Crop vertically to the panoramic mountain band (y=120..520 of 1280x720) so ridges are large,
+    # legible, and free of any bottom instrument overlay. Width = 1280 px (4 x 320 px).
+    dists = [50000, 30000, 18000, 10500]
+    crop_box = (0, 120, WIDTH, 520)  # 1280x400 -> 320x100 per panel? Use y=60..520 -> 1280x460 -> 320x115
+    crop_box = (0, 80, WIDTH, 520)   # 1280x440 -> 320x110 per panel
+    pw, ph = 320, 110
     header_h = 26
     label_h = 20
 
@@ -432,7 +435,7 @@ def make_strip(before_dir: Path, after_dir: Path, out_dir: Path, sites: list[str
             continue
         canvas = Image.new("RGB", (pw * len(dists), header_h + 2 * (ph + label_h)), (18, 20, 24))
         draw = ImageDraw.Draw(canvas)
-        title = f"{SITES[site_name]['label']} ({mode}) — Top: BEFORE  |  Bottom: AFTER"
+        title = f"{SITES[site_name]['label']} ({mode}) - Top: BEFORE (polar/discrete)  |  Bottom: AFTER (clipmap + crest + geomorph)"
         draw.text((8, 6), title, fill=(235, 240, 245))
         for row_idx, (tag, sdir) in enumerate((("BEFORE", b_sdir), ("AFTER", a_sdir))):
             y0 = header_h + row_idx * (ph + label_h)
@@ -440,10 +443,36 @@ def make_strip(before_dir: Path, after_dir: Path, out_dir: Path, sites: list[str
                 x0 = col_idx * pw
                 img_path = sdir / f"approach_{d:05d}m.png"
                 if img_path.exists():
-                    im = Image.open(img_path).convert("RGB").resize((pw, ph), Image.Resampling.LANCZOS)
+                    im = Image.open(img_path).convert("RGB").crop(crop_box).resize((pw, ph), Image.Resampling.LANCZOS)
                     canvas.paste(im, (x0, y0))
                 draw.text((x0 + 6, y0 + ph + 3), f"{tag} {d/1000:.1f} km", fill=(210, 215, 220))
         out_path = out_dir / f"lod-{site_name}-{mode}-compare.jpg"
+        canvas.save(out_path, quality=90)
+        print(f"Wrote {out_path} ({canvas.size[0]}x{canvas.size[1]})")
+
+    # Also build a 2x2 fixed-camera 30 km rebuild-pop comparison for Matterhorn (if present):
+    # Top row: BEFORE (30 km vs 29 km rebuild — 14 px skyline pop); Bottom row: AFTER (2 px).
+    b_m = before_dir / f"matterhorn_{mode}"
+    a_m = after_dir / f"matterhorn_{mode}"
+    if b_m.exists() and a_m.exists():
+        pw2, ph2 = 640, 220
+        canvas = Image.new("RGB", (pw2 * 2, header_h + 2 * (ph2 + label_h)), (18, 20, 24))
+        draw = ImageDraw.Draw(canvas)
+        draw.text((8, 6), f"Matterhorn fixed camera at 30 km ({mode}) - 1 km focus step (Top: BEFORE 14-15 px pop | Bottom: AFTER 2 px)", fill=(235, 240, 245))
+        specs = [
+            (0, 0, b_m / "low_t02_far30_before.png", "BEFORE: focus 30.0 km"),
+            (0, 1, b_m / "low_t02_far30_after.png", "BEFORE: focus 29.0 km (polar rebuild pop)"),
+            (1, 0, a_m / "low_t02_far30_before.png", "AFTER: focus 30.0 km"),
+            (1, 1, a_m / "low_t02_far30_after.png", "AFTER: focus 29.0 km (world-locked clipmap)"),
+        ]
+        for r, c, p, lbl in specs:
+            y0 = header_h + r * (ph2 + label_h)
+            x0 = c * pw2
+            if p.exists():
+                im = Image.open(p).convert("RGB").crop(crop_box).resize((pw2, ph2), Image.Resampling.LANCZOS)
+                canvas.paste(im, (x0, y0))
+            draw.text((x0 + 8, y0 + ph2 + 3), lbl, fill=(210, 215, 220))
+        out_path = out_dir / f"lod-matterhorn-{mode}-30km-rebuild.jpg"
         canvas.save(out_path, quality=90)
         print(f"Wrote {out_path} ({canvas.size[0]}x{canvas.size[1]})")
 
