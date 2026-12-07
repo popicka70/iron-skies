@@ -1,0 +1,25 @@
+# Named landmarks for england-wales-1944 (spec 0010 R11, playbook §4.9).
+# Geometry anchors come from the pinned England extract
+# (england-261201.osm.pbf, ODbL 1.0 © OpenStreetMap contributors).
+# See docs/art/landmark-references.md for period (mid-1944) and dimensional
+# citations.
+
+[[landmark]]
+id = "coventry-cathedral"
+name = "Coventry Cathedral (St Michael's) Ruin"
+kind = "cathedral"
+source = "osm"
+# `historic=ruins`, `building=yes`, name "The Ruined Cathedral Church of St Michael",
+# outer way/25312606 (2,444.1 m2), inner court way/25373733. Gutted in the Luftwaffe
+# raid of 14 November 1940: the timber roofs, vaults and glazing burned away while
+# the outer Perpendicular Gothic walls, eastern polygonal apse and 90 m west tower
+# and spire survived standing through mid-1944. Sir Basil Spence's modern cathedral
+# (way/25312607, start_date=1962-05-25) did not exist in 1944.
+osm = "relation/11528001"
+height_m = 15.2 # Standing roofless outer aisle/apse wall parapets (~13-15.2 m).
+west_towers_m = 90.0 # Surviving 14th-15th c. Perpendicular west tower, octagonal lantern and spire (295 ft / 90 m).
+west_spire = true
+style = "gothic"
+replace_generic = true
+model = "coventry-cathedral"
+model_heading_deg = 90.0 # Oriented envelope +X bears 100.641 deg (+6.00 deg tilt to medieval nave axis).
