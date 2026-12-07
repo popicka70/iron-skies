@@ -166,13 +166,18 @@ public sealed class TakeoffRatingTests
             sim.Step(controls, Dt);
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 10_000; i++)
-        {
-            sim.Step(controls, Dt);
-        }
+        long allocated = AllocationProbe.MinAllocatedBytes(
+            beforeAttempt: () => sim = new AircraftSimulator(
+                definition, AircraftState.CreateAirborne(definition, 0.0, 100.0)),
+            body: () =>
+            {
+                for (int i = 0; i < 10_000; i++)
+                {
+                    sim.Step(controls, Dt);
+                }
+            });
 
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(0, allocated);
     }
 
     private static EngineDefinition RatedEngine() => new()

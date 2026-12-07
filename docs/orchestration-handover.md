@@ -14,7 +14,7 @@ them as needed (recipes in section 3).
 
 | Branch | Lane worktree | Region bundle | pop9 checkout / log | Next step |
 |---|---|---|---|---|
-| `feature/0010-landmarks-germany-south` | `agy-forests` | `germany-south-austria-1944` | `~/github/iron-skies-b`, `pop9:~/build-germany-south-austria-1944.log` | install bundle → merge (section 4) |
+| `feature/0010-landmarks-germany-south` | `agy-forests` | `germany-south-austria-1944` | `~/github/iron-skies-b`, `pop9:~/build-germany-south-austria-1944.log` | **done**: installed and merged 2026-12-07 |
 | `feature/0010-landmarks-yugoslavia` | `agy-icon` | `yugoslavia-nw-1944` | `~/github/iron-skies-c`, `pop9:~/build-yugoslavia-nw-1944.log` | **done**: installed and merged 2026-12-07 |
 
 Both lanes are **reviewed and accepted** (captures checked by the orchestrator) and main was already merged into each branch (`e1f34c92`,

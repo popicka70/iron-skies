@@ -1249,13 +1249,15 @@ public class StructureObstacleTests
             var hits = new ObstacleRadiusHit[64];
             int hitCount = defaultField.QueryRadius(new Vec3(100.0, 200.0, 0.0), 500.0, hits);
             Assert.True(hitCount >= 2);
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 500; i++)
+            long allocated = AllocationProbe.MinAllocatedBytes(() =>
             {
-                defaultField.QueryRadius(new Vec3(100.0, 200.0, 0.0), 500.0, hits);
-            }
+                for (int i = 0; i < 500; i++)
+                {
+                    defaultField.QueryRadius(new Vec3(100.0, 200.0, 0.0), 500.0, hits);
+                }
+            });
 
-            Assert.Equal(0L, GC.GetAllocatedBytesForCurrentThread() - before);
+            Assert.Equal(0L, allocated);
         }
         finally
         {

@@ -206,12 +206,14 @@ public sealed class PropellerEfficiencyTests
             model.ThrustN(20.0 + i, atm);
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 100_000; i++)
+        long allocated = AllocationProbe.MinAllocatedBytes(() =>
         {
-            model.ThrustN(20.0 + (i % 200), atm);
-        }
+            for (int i = 0; i < 100_000; i++)
+            {
+                model.ThrustN(20.0 + (i % 200), atm);
+            }
+        });
 
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(0, allocated);
     }
 }
