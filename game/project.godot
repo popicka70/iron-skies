@@ -24,6 +24,10 @@ boot_splash/use_filter=true
 LoadingScreen="*res://scripts/LoadingScreen.cs"
 ScreenshotKey="*res://scripts/ScreenshotKey.cs"
 
+[audio]
+
+buses/default_bus_layout="res://default_bus_layout.tres"
+
 [dotnet]
 
 project/assembly_name="IronSkies.Game"

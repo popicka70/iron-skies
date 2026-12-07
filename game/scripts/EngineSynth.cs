@@ -4,7 +4,8 @@ namespace IronSkies.Game;
 
 internal readonly record struct EngineSoundInput(
     double Rpm, double Load, double Damage = 0, bool Burning = true,
-    bool Feathered = false, double ShiftM = 0, double ManifoldInHg = 0);
+    bool Feathered = false, double ShiftM = 0, double ManifoldInHg = 0,
+    double DopplerRatio = 1.0);
 
 // Presentation only. The offline renderer links this exact source, without Godot or the flight model.
 internal sealed class EngineSynth
@@ -181,11 +182,23 @@ internal sealed class EngineSynth
             _burn += ((input.Burning ? 1 - 0.72 * Math.Clamp(input.Damage, 0, 1) : 0) - _burn) * mix;
             double revs = _rpm / 60;
             _shaftStep = revs / Rate;
+            double doppler = input.DopplerRatio;
+            bool hasDoppler = doppler != 1.0;
+            if (hasDoppler)
+            {
+                doppler = Math.Clamp(doppler, 0.45, 2.0);
+                _shaftStep *= doppler;
+            }
             double running = Math.Clamp(_rpm / 500, 0, 1);
             if (_data is not { } d)
             {
                 _propStep = Math.Max(10, revs * 3) / Rate;
                 _cycleStep = Math.Max(15, revs * 6) / Rate;
+                if (hasDoppler)
+                {
+                    _propStep *= doppler;
+                    _cycleStep *= doppler;
+                }
                 _initialised = true;
                 return;
             }
@@ -194,6 +207,11 @@ internal sealed class EngineSynth
             {
                 _rotorStep = revs * d.CompressorBlades / Rate;
                 _rotorStep2 = revs * d.TurbineBlades / Rate;
+                if (hasDoppler)
+                {
+                    _rotorStep *= doppler;
+                    _rotorStep2 *= doppler;
+                }
                 _rotorGain = (0.017 + 0.038 * _load) * running * (0.35 + 0.65 * _burn)
                     * Audible(_rotorStep);
                 _rotorGain2 = 0.018 * _burn * Audible(_rotorStep2);
@@ -206,13 +224,21 @@ internal sealed class EngineSynth
 
             _cycleStep = revs / (2 * Rate);
             _propStep = PropHz(_rpm, d.PropRatio, d.Blades) / Rate;
+            if (hasDoppler)
+            {
+                _cycleStep *= doppler;
+                _propStep *= doppler;
+            }
             double soundSpeed = Math.Sqrt(401.9 * Math.Max(216.65, 288.15 - 0.0065 * altitude));
             if (_hasRoar)
             {
                 _map += (Math.Max(0, input.ManifoldInHg) - _map) * mix;
                 double ambientPa = 101325 * Math.Pow((soundSpeed * soundSpeed / 401.9) / 288.15, 5.256);
                 double velocity = OutletVelocity(d, _rpm, _map, ambientPa);
-                double hz = Math.Clamp(ExhaustPeakHz(velocity, d.OutletDiameterM), 30, 0.18 * Rate);
+                double peakHz = ExhaustPeakHz(velocity, d.OutletDiameterM);
+                if (hasDoppler)
+                    peakHz *= doppler;
+                double hz = Math.Clamp(peakHz, 30, 0.18 * Rate);
                 double warped = Math.Tan(Math.PI * hz / Rate);
                 // Q = 0.5, then one pole above the hump to roll off fine scales.
                 // Pre-compensate the band centre so the cascade peaks at the Strouhal frequency.
@@ -262,12 +288,16 @@ internal sealed class EngineSynth
                 mechanicalRpm = _rpm * ratio;
             }
             _rotorStep = RotorHz(mechanicalRpm, d.BoostVanes) / Rate;
+            if (hasDoppler)
+                _rotorStep *= doppler;
             _rotorGain = running * (0.003 + 0.019 * _load * _burn) * Audible(_rotorStep)
                 * (d.BoostStages == 2 ? 1.2 : 1);
             double turboDemand = Math.Clamp(0.11 + _load * (0.67 + 0.22 * altitude / 6500), 0, 1);
             double turboTarget = d.TurboMaxRpm * turboDemand * _burn;
             _turboRpm += (turboTarget - _turboRpm) * (_initialised ? 1 - Math.Exp(-2.8 * seconds) : 1);
             _rotorStep2 = RotorHz(_turboRpm, d.BoostVanes) / Rate;
+            if (hasDoppler)
+                _rotorStep2 *= doppler;
             _rotorGain2 = (_turboRpm / 30_000) * (0.004 + 0.018 * _load) * Audible(_rotorStep2);
             _initialised = true;
         }
