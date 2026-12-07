@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <clipPath id="clip-c">
+      <circle cx="256" cy="256" r="218"/>
+    </clipPath>
+    <clipPath id="clip-fighter-upper-c">
+      <rect x="-300" y="-300" width="600" height="300"/>
+    </clipPath>
+    <linearGradient id="sky-c" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#070C14"/>
+      <stop offset="34%" stop-color="#111C2D"/>
+      <stop offset="58%" stop-color="#352D35"/>
+      <stop offset="73%" stop-color="#C47135"/>
+      <stop offset="82%" stop-color="#F2AA52"/>
+      <stop offset="100%" stop-color="#0E1016"/>
+    </linearGradient>
+    <radialGradient id="glow-c" cx="0.50" cy="0.72" r="0.48">
+      <stop offset="0%" stop-color="#FFF2B4" stop-opacity="0.82"/>
+      <stop offset="34%" stop-color="#F29E48" stop-opacity="0.48"/>
+      <stop offset="72%" stop-color="#9A5328" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#090F19" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ring-amber-c" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FAD893"/>
+      <stop offset="45%" stop-color="#DA9643"/>
+      <stop offset="100%" stop-color="#8A561E"/>
+    </linearGradient>
+    <linearGradient id="steel-bright-c" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F6F8F0"/>
+      <stop offset="100%" stop-color="#D8DFD1"/>
+    </linearGradient>
+    <linearGradient id="steel-shade-c" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#C8CFC0"/>
+      <stop offset="100%" stop-color="#99A396"/>
+    </linearGradient>
+    <linearGradient id="prop-grad-c" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FAD893" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#FAD893" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#FAD893" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Crisp dark gunmetal outer rim (guarantees clean separation on light and dark panels) -->
+  <circle cx="256" cy="256" r="248" fill="#0B1018"/>
+  <!-- Warm machined-brass neutral aviation ring -->
+  <circle cx="256" cy="256" r="228" fill="none" stroke="url(#ring-amber-c)" stroke-width="20"/>
+  <!-- Fine outer specular bevel on the brass ring -->
+  <circle cx="256" cy="256" r="238" fill="none" stroke="#FFE6B0" stroke-width="1.8" opacity="0.48"/>
+
+  <!-- Interior dusk sky, low sun and layered ridges (matching splash.png) -->
+  <g clip-path="url(#clip-c)">
+    <rect x="0" y="0" width="512" height="512" fill="url(#sky-c)"/>
+    <rect x="0" y="0" width="512" height="512" fill="url(#glow-c)"/>
+    <!-- Low dusk sun disc peeking over the far ridgeline -->
+    <circle cx="258" cy="364" r="64" fill="#FFF1B4" opacity="0.82"/>
+
+    <!-- Subtle horizontal dusk cloud wisps -->
+    <ellipse cx="164" cy="210" rx="132" ry="8" fill="#E89A52" opacity="0.16"/>
+    <ellipse cx="358" cy="186" rx="116" ry="7" fill="#D88844" opacity="0.14"/>
+
+    <!-- Layered dark ridgelines -->
+    <path d="M 0.0,520 L 0.0,373.4 L 10.7,372.7 L 21.3,371.2 L 32.0,369.3 L 42.7,367.4 L 53.3,366.0 L 64.0,365.6 L 74.7,366.1 L 85.3,367.0 L 96.0,367.7 L 106.7,367.6 L 117.3,366.4 L 128.0,364.4 L 138.7,361.8 L 149.3,359.5 L 160.0,357.6 L 170.7,356.3 L 181.3,355.4 L 192.0,354.5 L 202.7,353.2 L 213.3,351.8 L 224.0,350.5 L 234.7,350.1 L 245.3,350.9 L 256.0,353.1 L 266.7,356.5 L 277.3,360.5 L 288.0,364.3 L 298.7,367.4 L 309.3,369.5 L 320.0,370.8 L 330.7,371.7 L 341.3,372.6 L 352.0,373.6 L 362.7,374.6 L 373.3,375.2 L 384.0,374.9 L 394.7,373.6 L 405.3,371.6 L 416.0,369.3 L 426.7,367.4 L 437.3,366.5 L 448.0,366.5 L 458.7,367.2 L 469.3,368.0 L 480.0,368.3 L 490.7,367.7 L 501.3,366.3 L 512.0,364.4 L 512.0,520 Z" fill="#352D34"/>
+    <path d="M 0.0,520 L 0.0,400.5 L 10.7,399.9 L 21.3,398.5 L 32.0,396.5 L 42.7,394.3 L 53.3,392.3 L 64.0,390.8 L 74.7,389.6 L 85.3,388.7 L 96.0,387.7 L 106.7,386.3 L 117.3,384.3 L 128.0,382.0 L 138.7,379.7 L 149.3,377.9 L 160.0,377.1 L 170.7,377.7 L 181.3,379.7 L 192.0,382.8 L 202.7,386.6 L 213.3,390.5 L 224.0,394.1 L 234.7,397.1 L 245.3,399.4 L 256.0,401.3 L 266.7,403.1 L 277.3,405.0 L 288.0,407.1 L 298.7,409.2 L 309.3,411.0 L 320.0,412.1 L 330.7,412.1 L 341.3,411.0 L 352.0,408.9 L 362.7,406.3 L 373.3,403.7 L 384.0,401.5 L 394.7,400.3 L 405.3,399.9 L 416.0,400.2 L 426.7,400.7 L 437.3,401.1 L 448.0,400.9 L 458.7,400.1 L 469.3,398.7 L 480.0,397.1 L 490.7,395.5 L 501.3,394.4 L 512.0,393.7 L 512.0,520 Z" fill="#1E1E27"/>
+    <path d="M 0.0,520 L 0.0,419.6 L 10.7,416.5 L 21.3,413.2 L 32.0,410.1 L 42.7,407.8 L 53.3,406.6 L 64.0,406.5 L 74.7,407.6 L 85.3,409.4 L 96.0,411.7 L 106.7,414.0 L 117.3,416.2 L 128.0,418.1 L 138.7,419.9 L 149.3,421.9 L 160.0,424.2 L 170.7,427.1 L 181.3,430.5 L 192.0,434.2 L 202.7,437.9 L 213.3,441.1 L 224.0,443.4 L 234.7,444.5 L 245.3,444.5 L 256.0,443.4 L 266.7,441.7 L 277.3,439.8 L 288.0,438.2 L 298.7,437.2 L 309.3,436.9 L 320.0,437.2 L 330.7,437.7 L 341.3,438.2 L 352.0,438.4 L 362.7,438.1 L 373.3,437.4 L 384.0,436.4 L 394.7,435.4 L 405.3,434.8 L 416.0,434.6 L 426.7,435.0 L 437.3,435.6 L 448.0,436.3 L 458.7,436.4 L 469.3,435.7 L 480.0,433.9 L 490.7,431.0 L 501.3,427.3 L 512.0,423.1 L 512.0,520 Z" fill="#0B0E14"/>
+
+    <!-- Subtle reflector-sight range ring & dial ticks -->
+    <circle cx="256" cy="256" r="146" fill="none" stroke="#F4C476" stroke-width="1.8" opacity="0.26"/>
+    <g>
+      <line x1="450.0" y1="256.0" x2="468.0" y2="256.0" stroke="#F5C678" stroke-width="3.6" stroke-linecap="round" opacity="0.72"/>
+      <line x1="430.9" y1="357.0" x2="439.6" y2="362.0" stroke="#F5C678" stroke-width="2.0" stroke-linecap="round" opacity="0.36"/>
+      <line x1="357.0" y1="430.9" x2="362.0" y2="439.6" stroke="#F5C678" stroke-width="2.0" stroke-linecap="round" opacity="0.36"/>
+      <line x1="256.0" y1="450.0" x2="256.0" y2="468.0" stroke="#F5C678" stroke-width="3.6" stroke-linecap="round" opacity="0.72"/>
+      <line x1="155.0" y1="430.9" x2="150.0" y2="439.6" stroke="#F5C678" stroke-width="2.0" stroke-linecap="round" opacity="0.36"/>
+      <line x1="81.1" y1="357.0" x2="72.4" y2="362.0" stroke="#F5C678" stroke-width="2.0" stroke-linecap="round" opacity="0.36"/>
+      <line x1="62.0" y1="256.0" x2="44.0" y2="256.0" stroke="#F5C678" stroke-width="3.6" stroke-linecap="round" opacity="0.72"/>
+      <line x1="81.1" y1="155.0" x2="72.4" y2="150.0" stroke="#F5C678" stroke-width="2.0" stroke-linecap="round" opacity="0.36"/>
+      <line x1="155.0" y1="81.1" x2="150.0" y2="72.4" stroke="#F5C678" stroke-width="2.0" stroke-linecap="round" opacity="0.36"/>
+      <line x1="256.0" y1="62.0" x2="256.0" y2="44.0" stroke="#F5C678" stroke-width="3.6" stroke-linecap="round" opacity="0.72"/>
+      <line x1="357.0" y1="81.1" x2="362.0" y2="72.4" stroke="#F5C678" stroke-width="2.0" stroke-linecap="round" opacity="0.36"/>
+      <line x1="430.9" y1="155.0" x2="439.6" y2="150.0" stroke="#F5C678" stroke-width="2.0" stroke-linecap="round" opacity="0.36"/>
+    </g>
+    <!-- Inner recessed bezel shadow -->
+    <circle cx="256" cy="256" r="218" fill="none" stroke="#06090F" stroke-width="10" opacity="0.65"/>
+  </g>
+
+  <!-- Hero cream-steel elliptical-wing fighter (matching IRON SKIES title ink), optically centered -->
+  <g transform="translate(245.1, 265.8) rotate(-42.0)">
+    <!-- Soft dark drop shadow separating aircraft from sunset & ridges -->
+    <path d="M 174.41,0.00 C 164.96,-4.89 148.66,-10.76 123.23,-13.37 C 100.41,-15.32 80.20,-16.95 65.85,-19.56 C 60.64,-57.05 52.81,-122.25 37.16,-171.15 C 29.99,-191.69 15.65,-196.25 5.22,-187.12 C -7.82,-171.48 -21.52,-104.32 -23.47,-38.47 C -24.12,-22.17 -31.95,-15.00 -50.53,-13.04 C -74.98,-10.76 -95.19,-8.80 -108.23,-8.15 C -112.80,-28.04 -118.99,-54.77 -127.79,-63.90 C -134.96,-68.46 -142.79,-63.57 -145.40,-52.16 C -148.00,-35.21 -147.35,-14.67 -149.96,-6.52 C -154.52,-4.89 -160.39,-3.26 -161.37,0.00 C -160.39,3.26 -154.52,4.89 -149.96,6.52 C -147.35,14.67 -148.00,35.21 -145.40,52.16 C -142.79,63.57 -134.96,68.46 -127.79,63.90 C -118.99,54.77 -112.80,28.04 -108.23,8.15 C -95.19,8.80 -74.98,10.76 -50.53,13.04 C -31.95,15.00 -24.12,22.17 -23.47,38.47 C -21.52,104.32 -7.82,171.48 5.22,187.12 C 15.65,196.25 29.99,191.69 37.16,171.15 C 52.81,122.25 60.64,57.05 65.85,19.56 C 80.20,16.95 100.41,15.32 123.23,13.37 C 148.66,10.76 164.96,4.89 174.41,-0.00 Z" fill="#05080D" opacity="0.80" transform="translate(-5, 9)"/>
+    <!-- Spinning propeller blur disc integrated behind the spinner -->
+    <ellipse cx="152.6" cy="0" rx="3.3" ry="47.3" fill="url(#prop-grad-c)" opacity="0.62"/>
+    <!-- Starboard shaded wing/fuselage half -->
+    <path d="M 174.41,0.00 C 164.96,-4.89 148.66,-10.76 123.23,-13.37 C 100.41,-15.32 80.20,-16.95 65.85,-19.56 C 60.64,-57.05 52.81,-122.25 37.16,-171.15 C 29.99,-191.69 15.65,-196.25 5.22,-187.12 C -7.82,-171.48 -21.52,-104.32 -23.47,-38.47 C -24.12,-22.17 -31.95,-15.00 -50.53,-13.04 C -74.98,-10.76 -95.19,-8.80 -108.23,-8.15 C -112.80,-28.04 -118.99,-54.77 -127.79,-63.90 C -134.96,-68.46 -142.79,-63.57 -145.40,-52.16 C -148.00,-35.21 -147.35,-14.67 -149.96,-6.52 C -154.52,-4.89 -160.39,-3.26 -161.37,0.00 C -160.39,3.26 -154.52,4.89 -149.96,6.52 C -147.35,14.67 -148.00,35.21 -145.40,52.16 C -142.79,63.57 -134.96,68.46 -127.79,63.90 C -118.99,54.77 -112.80,28.04 -108.23,8.15 C -95.19,8.80 -74.98,10.76 -50.53,13.04 C -31.95,15.00 -24.12,22.17 -23.47,38.47 C -21.52,104.32 -7.82,171.48 5.22,187.12 C 15.65,196.25 29.99,191.69 37.16,171.15 C 52.81,122.25 60.64,57.05 65.85,19.56 C 80.20,16.95 100.41,15.32 123.23,13.37 C 148.66,10.76 164.96,4.89 174.41,-0.00 Z" fill="url(#steel-shade-c)"/>
+    <!-- Port sunlit half (crisp aviation-badge centerline split) -->
+    <g clip-path="url(#clip-fighter-upper-c)">
+      <path d="M 174.41,0.00 C 164.96,-4.89 148.66,-10.76 123.23,-13.37 C 100.41,-15.32 80.20,-16.95 65.85,-19.56 C 60.64,-57.05 52.81,-122.25 37.16,-171.15 C 29.99,-191.69 15.65,-196.25 5.22,-187.12 C -7.82,-171.48 -21.52,-104.32 -23.47,-38.47 C -24.12,-22.17 -31.95,-15.00 -50.53,-13.04 C -74.98,-10.76 -95.19,-8.80 -108.23,-8.15 C -112.80,-28.04 -118.99,-54.77 -127.79,-63.90 C -134.96,-68.46 -142.79,-63.57 -145.40,-52.16 C -148.00,-35.21 -147.35,-14.67 -149.96,-6.52 C -154.52,-4.89 -160.39,-3.26 -161.37,0.00 C -160.39,3.26 -154.52,4.89 -149.96,6.52 C -147.35,14.67 -148.00,35.21 -145.40,52.16 C -142.79,63.57 -134.96,68.46 -127.79,63.90 C -118.99,54.77 -112.80,28.04 -108.23,8.15 C -95.19,8.80 -74.98,10.76 -50.53,13.04 C -31.95,15.00 -24.12,22.17 -23.47,38.47 C -21.52,104.32 -7.82,171.48 5.22,187.12 C 15.65,196.25 29.99,191.69 37.16,171.15 C 52.81,122.25 60.64,57.05 65.85,19.56 C 80.20,16.95 100.41,15.32 123.23,13.37 C 148.66,10.76 164.96,4.89 174.41,-0.00 Z" fill="url(#steel-bright-c)"/>
+    </g>
+    <!-- Subtle aerospace panel/hinge lines (visible at 256-512 px, clean at 16 px) -->
+    <g>
+      <line x1="145.1" y1="-10.4" x2="145.1" y2="10.4" stroke="#1A2432" stroke-width="1.6" opacity="0.29"/>
+      <path d="M 3.3,-159.7 Q -8.5,-97.8 -11.1,-31.0" fill="none" stroke="#1A2432" stroke-width="1.3" opacity="0.22"/>
+      <path d="M 3.3,159.7 Q -8.5,97.8 -11.1,31.0" fill="none" stroke="#1A2432" stroke-width="1.3" opacity="0.22"/>
+      <line x1="40.8" y1="-136.9" x2="40.8" y2="136.9" stroke="#1A2432" stroke-width="1.0" opacity="0.14"/>
+      <line x1="-135.3" y1="-53.8" x2="-135.3" y2="53.8" stroke="#1A2432" stroke-width="1.2" opacity="0.22"/>
+      <line x1="-101.1" y1="0" x2="-159.1" y2="0" stroke="#1A2432" stroke-width="2.0" stroke-linecap="round" opacity="0.33"/>
+    </g>
+    <!-- Subtle warm sunset bounce highlight along starboard trailing edge -->
+    <path d="M 5.87,185.82 C -7.17,170.17 -20.86,103.02 -22.82,38.47 C -23.47,22.17 -31.95,15.00 -50.53,13.04" fill="none" stroke="#F8C87A" stroke-width="2.4" stroke-linecap="round" opacity="0.68"/>
+    <!-- Dark cockpit canopy teardrop + specular frame glint -->
+    <path d="M 27.71,0.00 C 21.19,-6.52 -13.04,-5.87 -40.75,0.00 C -13.04,5.87 21.19,6.52 27.71,0.00 Z" fill="#1A2432" opacity="0.88"/>
+    <line x1="17.0" y1="-1.6" x2="-11.7" y2="-1.6" stroke="#DCE8F4" stroke-width="1.8" stroke-linecap="round" opacity="0.65"/>
+    <!-- Crisp dark outer keyline -->
+    <path d="M 174.41,0.00 C 164.96,-4.89 148.66,-10.76 123.23,-13.37 C 100.41,-15.32 80.20,-16.95 65.85,-19.56 C 60.64,-57.05 52.81,-122.25 37.16,-171.15 C 29.99,-191.69 15.65,-196.25 5.22,-187.12 C -7.82,-171.48 -21.52,-104.32 -23.47,-38.47 C -24.12,-22.17 -31.95,-15.00 -50.53,-13.04 C -74.98,-10.76 -95.19,-8.80 -108.23,-8.15 C -112.80,-28.04 -118.99,-54.77 -127.79,-63.90 C -134.96,-68.46 -142.79,-63.57 -145.40,-52.16 C -148.00,-35.21 -147.35,-14.67 -149.96,-6.52 C -154.52,-4.89 -160.39,-3.26 -161.37,0.00 C -160.39,3.26 -154.52,4.89 -149.96,6.52 C -147.35,14.67 -148.00,35.21 -145.40,52.16 C -142.79,63.57 -134.96,68.46 -127.79,63.90 C -118.99,54.77 -112.80,28.04 -108.23,8.15 C -95.19,8.80 -74.98,10.76 -50.53,13.04 C -31.95,15.00 -24.12,22.17 -23.47,38.47 C -21.52,104.32 -7.82,171.48 5.22,187.12 C 15.65,196.25 29.99,191.69 37.16,171.15 C 52.81,122.25 60.64,57.05 65.85,19.56 C 80.20,16.95 100.41,15.32 123.23,13.37 C 148.66,10.76 164.96,4.89 174.41,-0.00 Z" fill="none" stroke="#0A0E16" stroke-width="2.6" stroke-linejoin="round" opacity="0.58"/>
+  </g>
+</svg>
