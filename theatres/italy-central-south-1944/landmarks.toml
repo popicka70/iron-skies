@@ -73,3 +73,17 @@ keep_m = 48.2 # 64 m Hadrianic drum (32.8 m) with open Giretto gallery, Papal Ap
 model = "castel-sant-angelo"
 model_heading_deg = 75 # +X ENE along Lungotevere embankment, -Y SSE straight along Ponte Sant'Angelo across the Tiber (MRR edge bears 75.06 deg).
 ground_fit = "max_skirt" # 13.24 m Tiber bank drop on apennines-north-1944 (8.0..21.25 m MSL); seats fortress and bridge deck at 21.25 m Lungotevere level with -16 m riverbed piers.
+
+[[landmark]]
+id = "pantheon-rome"
+name = "Pantheon (Rome)"
+kind = "cathedral"
+source = "osm"
+osm = "relation/3374342"
+height_m = 28.5 # Hadrianic 58.8 m brick rotunda with three travertine string courses (11.0, 20.9, 28.5 m), 16-column grey-granite Corinthian portico (26.0 m pediment), Avancorpo ghost pediment (36.2 m), and rear Basilica of Neptune brick wall (no bell towers; Bernini towers removed 1883).
+west_towers_m = 0
+crossing_m = 43.3 # Seven stepped concrete compression rings (gradoni) and smooth 43.3 m lead saucer dome crowned by the 9 m open bronze-ringed oculus.
+crossing_dome = true
+model = "pantheon-rome"
+model_heading_deg = 346 # +X NNW toward the Piazza della Rotonda portico (long edge bears 345.62 deg).
+ground_fit = "max_skirt" # 10.03 m urban DSM slope on apennines-north-1944 (23.25..33.28 m MSL); keeps 16 granite portico columns unburied with -12 m footings.
