@@ -64,4 +64,25 @@ replace_generic = true
 model = "liverpool-cathedral"
 model_heading_deg = 0.0 # +X runs north (358.9427 deg) toward the unbuilt 1948 nave end.
 
+[[landmark]]
+id = "york-minster"
+name = "York Minster"
+kind = "cathedral"
+source = "osm"
+# `building=cathedral`, `historic=cathedral`, name "York Minster", wikidata Q252575
+# (8,263.0 m2). 1220-1472 Gothic cathedral in Yorkshire Magnesian limestone: 72 m
+# flat-topped Perpendicular central lantern tower, twin 60 m eight-pinnacled west
+# towers, wide nave and choir, North/South Transepts (Five Sisters / Rose Window),
+# and NE octagonal Chapter House. Standing intact in mid-1944 (escaped the April
+# 1942 Baedeker raid on York).
+osm = "way/28750371"
+height_m = 34.8 # Main nave, transept and choir lead roof ridge.
+west_towers_m = 60.2 # Twin eight-pinnacled west towers (198 ft / 60 m).
+crossing_m = 72.0 # Massive flat-topped central lantern tower (235 ft / 72 m).
+crossing_spire = false
+style = "gothic"
+replace_generic = true
+model = "york-minster"
+model_heading_deg = 0.0 # Oriented envelope +X bears 74.8079 deg (-12.61 deg tilt to liturgical axis).
+
 
