@@ -1,0 +1,16 @@
+# R12 (spec 0010, italy-central-south-1944). Geometry anchors are from the pinned
+# central and southern Italy extracts (centro-261204.osm.pbf and
+# sud-261204.osm.pbf). See docs/art/landmark-references.md for period
+# (mid-1944) and dimensional references.
+
+[[landmark]]
+id = "monte-cassino-abbey"
+name = "Abbey of Monte Cassino (1944 ruins)"
+kind = "abbey"
+source = "osm"
+osm = "relation/1148151"
+height_m = 27.4 # Mid-1944 RUINED state (bombed 15 Feb 1944, taken 18 May 1944): standing 4-storey roofless SW corner bastion (27.4 m), shattered 5-arch SE loggia, collapsed Basilica (no dome) with 24.8 m crossing pier shards, and limestone rubble across the cloisters.
+west_towers_m = 0
+model = "monte-cassino-abbey"
+model_heading_deg = 59 # +X ENE toward shattered Basilica & east bastion (long edge bears 58.86 deg).
+ground_fit = "max_skirt" # 49.6 m summit relief on runtime 50 m apennines-south-1944 (470.4..520.0 m MSL); seats z=0 at summit with -54 m cliff retaining walls.
