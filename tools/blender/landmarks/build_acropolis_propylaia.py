@@ -35,11 +35,11 @@ BASE = -20.0
 
 def make_materials():
     return {
-        "marble": material("PropMarble", (0.35, 0.29, 0.20), 0.85),
-        "marble_hi": material("PropLight", (0.41, 0.35, 0.25), 0.83),
-        "marble_dk": material("PropWeathered", (0.25, 0.205, 0.145), 0.89),
-        "stone": material("AcropolisLimestone", (0.21, 0.185, 0.145), 0.93),
-        "stone_dk": material("AcropolisFoundation", (0.145, 0.13, 0.105), 0.95),
+        "marble": material("PropMarble", (0.38, 0.285, 0.165), 0.85),
+        "marble_hi": material("PropLight", (0.45, 0.345, 0.21), 0.83),
+        "marble_dk": material("PropWeathered", (0.27, 0.20, 0.115), 0.89),
+        "stone": material("AcropolisLimestone", (0.26, 0.20, 0.125), 0.93),
+        "stone_dk": material("AcropolisFoundation", (0.20, 0.155, 0.095), 0.95),
     }
 
 
@@ -158,4 +158,5 @@ def build(m, lod):
 
 
 if __name__ == "__main__":
-    export("acropolis-propylaia", SIZE, build)
+    # Grade at highest uphill east portico point (15.24, 16.20 m -> 140.01 m MSL).
+    export("acropolis-propylaia", SIZE, build, grade=(15.24, 16.20))

@@ -36,13 +36,15 @@ BASE = -6.0
 
 
 def make_materials():
+    # Warm ochre-buff Ottoman stone and muted terracotta brick calibrated
+    # against the in-game noon waterfront capture.
     return {
-        "plinth": material("WTPinth", (0.20, 0.175, 0.14), 0.94),
-        "lower": material("WTLowerStone", (0.26, 0.225, 0.175), 0.91),
-        "upper": material("WTUpperBuff", (0.34, 0.30, 0.24), 0.89),
-        "trim": material("WTTrimStone", (0.30, 0.26, 0.20), 0.90),
-        "brick": material("WTBattlementBrick", (0.27, 0.195, 0.145), 0.91),
-        "deck": material("WTDeckStone", (0.18, 0.165, 0.14), 0.93),
+        "plinth": material("WTPinth", (0.23, 0.185, 0.125), 0.94),
+        "lower": material("WTLowerStone", (0.30, 0.24, 0.16), 0.91),
+        "upper": material("WTUpperBuff", (0.38, 0.31, 0.215), 0.89),
+        "trim": material("WTTrimStone", (0.34, 0.275, 0.185), 0.90),
+        "brick": material("WTBattlementBrick", (0.31, 0.175, 0.105), 0.91),
+        "deck": material("WTDeckStone", (0.21, 0.175, 0.13), 0.93),
         "dark": material("WTEmbrasure", (0.04, 0.038, 0.042), 0.86),
     }
 

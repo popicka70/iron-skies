@@ -38,12 +38,12 @@ def make_materials():
     # Off-white limewash tuned in linear RGB for noon sun (reads crisp white
     # against dark pines/limestone without clipping).
     return {
-        "white": material("LycWhitewash", (0.48, 0.46, 0.42), 0.88),
-        "white_sh": material("LycWhiteShade", (0.37, 0.355, 0.325), 0.90),
-        "bell_st": material("LycBellStone", (0.31, 0.255, 0.175), 0.89),
-        "bell_band": material("LycBellTrim", (0.24, 0.195, 0.135), 0.91),
-        "terrace": material("LycLimestoneWall", (0.21, 0.195, 0.165), 0.94),
-        "rock": material("LycRockFoot", (0.15, 0.14, 0.12), 0.96),
+        "white": material("LycWhitewash", (0.50, 0.47, 0.41), 0.88),
+        "white_sh": material("LycWhiteShade", (0.39, 0.365, 0.315), 0.90),
+        "bell_st": material("LycBellStone", (0.34, 0.26, 0.16), 0.89),
+        "bell_band": material("LycBellTrim", (0.26, 0.195, 0.12), 0.91),
+        "terrace": material("LycLimestoneWall", (0.25, 0.20, 0.13), 0.94),
+        "rock": material("LycRockFoot", (0.20, 0.16, 0.105), 0.96),
         "dark": material("LycOpening", (0.04, 0.04, 0.048), 0.85),
         "metal": material("LycCross", (0.12, 0.115, 0.11), 0.55, metallic=0.65),
     }
@@ -155,4 +155,5 @@ def build(m, lod):
 
 
 if __name__ == "__main__":
-    export("lycabettus-st-george", SIZE, build)
+    # Grade at highest GLO-90 peak vertex (5.60, 4.82 m -> 252.91 m MSL).
+    export("lycabettus-st-george", SIZE, build, grade=(5.60, 4.82))

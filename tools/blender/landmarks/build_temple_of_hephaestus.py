@@ -32,11 +32,11 @@ BASE = -6.0
 
 def make_materials():
     return {
-        "marble": material("HephMarble", (0.34, 0.285, 0.20), 0.85),
-        "marble_hi": material("HephLight", (0.40, 0.34, 0.245), 0.83),
-        "marble_dk": material("HephWeathered", (0.24, 0.20, 0.14), 0.89),
-        "vault": material("HephVault", (0.22, 0.19, 0.145), 0.91),
-        "stone": material("HephFoundation", (0.17, 0.15, 0.12), 0.94),
+        "marble": material("HephMarble", (0.37, 0.28, 0.16), 0.85),
+        "marble_hi": material("HephLight", (0.44, 0.34, 0.205), 0.83),
+        "marble_dk": material("HephWeathered", (0.26, 0.195, 0.115), 0.89),
+        "vault": material("HephVault", (0.25, 0.195, 0.125), 0.91),
+        "stone": material("HephFoundation", (0.21, 0.165, 0.105), 0.94),
     }
 
 

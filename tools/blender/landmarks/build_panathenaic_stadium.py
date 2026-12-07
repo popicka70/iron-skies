@@ -38,15 +38,15 @@ BASE = -14.0
 
 
 def make_materials():
-    # Aged honey-cream Pentelic marble calibrated in linear RGB for noon sun
-    # (clear contrast between marble treads and shaded risers; dark cinder track).
+    # Warm off-white Pentelic marble (rebuilt 1895-1904) calibrated against noon
+    # capture; warm reddish-brown crushed-brick/cinder running track.
     return {
-        "marble": material("StadMarble", (0.36, 0.31, 0.23), 0.84),
-        "marble_hi": material("StadTrim", (0.42, 0.365, 0.275), 0.82),
-        "riser": material("StadRiser", (0.25, 0.21, 0.155), 0.89),
-        "outer": material("StadOuterWall", (0.22, 0.195, 0.155), 0.92),
-        "track": material("StadCinderTrack", (0.105, 0.10, 0.095), 0.95),
-        "infield": material("StadInfield", (0.16, 0.145, 0.125), 0.94),
+        "marble": material("StadMarble", (0.42, 0.355, 0.255), 0.84),
+        "marble_hi": material("StadTrim", (0.48, 0.41, 0.30), 0.82),
+        "riser": material("StadRiser", (0.28, 0.23, 0.16), 0.89),
+        "outer": material("StadOuterWall", (0.32, 0.265, 0.19), 0.90),
+        "track": material("StadCinderTrack", (0.17, 0.11, 0.075), 0.95),
+        "infield": material("StadInfield", (0.20, 0.15, 0.105), 0.94),
     }
 
 
@@ -134,7 +134,7 @@ def _cavea_profile(z_track, lod):
 
 def build(m, lod):
     mats = make_materials()
-    z_track = 6.50  # 99.55 m MSL — cleanly above entire GLO-90 ravine floor
+    z_track = 5.80  # 98.85 m MSL — clears GLO-90 SW Ardittos hill slope (~98.2 m at track edge)
 
     stations = _horseshoe_stations(lod)
     profile = _cavea_profile(z_track, lod)

@@ -34,12 +34,12 @@ BASE = -14.0
 
 def make_materials():
     return {
-        "marble": material("ErechMarble", (0.36, 0.30, 0.21), 0.85),
-        "marble_hi": material("ErechLight", (0.42, 0.36, 0.26), 0.82),
-        "marble_dk": material("ErechWeathered", (0.26, 0.215, 0.15), 0.89),
+        "marble": material("ErechMarble", (0.39, 0.295, 0.175), 0.85),
+        "marble_hi": material("ErechLight", (0.46, 0.355, 0.22), 0.82),
+        "marble_dk": material("ErechWeathered", (0.28, 0.21, 0.12), 0.89),
         "frieze": material("EleusinianStone", (0.14, 0.135, 0.13), 0.90),
-        "stone": material("AcropolisLimestone", (0.21, 0.185, 0.145), 0.93),
-        "stone_dk": material("AcropolisFoundation", (0.145, 0.13, 0.105), 0.95),
+        "stone": material("AcropolisLimestone", (0.26, 0.20, 0.125), 0.93),
+        "stone_dk": material("AcropolisFoundation", (0.20, 0.155, 0.095), 0.95),
     }
 
 
@@ -169,4 +169,5 @@ def build(m, lod):
 
 
 if __name__ == "__main__":
-    export("acropolis-erechtheion", SIZE, build)
+    # Grade at highest uphill SE GLO-90 point (14.84, -12.86 m -> 143.33 m MSL).
+    export("acropolis-erechtheion", SIZE, build, grade=(14.84, -12.86))

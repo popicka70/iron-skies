@@ -84,11 +84,13 @@ WALL_PTS = [
 
 
 def make_materials():
+    # Warm buff-ochre Acropolis limestone calibrated against in-game noon sky
+    # (prevents flat concrete-grey appearance in Mediterranean daylight).
     return {
-        "wall": material("AcropolisWall", (0.21, 0.185, 0.145), 0.93),
-        "wall_dk": material("AcropolisWallBase", (0.15, 0.135, 0.11), 0.95),
-        "coping": material("AcropolisCoping", (0.26, 0.225, 0.175), 0.90),
-        "buttress": material("AcropolisButtress", (0.185, 0.165, 0.13), 0.94),
+        "wall": material("AcropolisWall", (0.26, 0.20, 0.125), 0.93),
+        "wall_dk": material("AcropolisWallBase", (0.20, 0.155, 0.095), 0.95),
+        "coping": material("AcropolisCoping", (0.32, 0.245, 0.155), 0.90),
+        "buttress": material("AcropolisButtress", (0.22, 0.17, 0.105), 0.94),
     }
 
 
@@ -103,10 +105,14 @@ def _signed_area(pts):
 
 
 def _wall_top_z(x, y, dh):
-    """Parapet height above H_ref: ~11-14 m retaining wall; lower at Beule Gate approach."""
-    if x < -155.0 and -25.0 < y < 20.0:
-        # Western Beule Gate entrance step-down so Propylaia & Athena Nike stay unobstructed
-        return dh + 6.5
+    """Parapet height above H_ref: ~11-13 m retaining wall; stepped lower at west approach."""
+    if x < -155.0:
+        # Outer Beule Gate lower western bastion & approach terrace (~127..132 m MSL)
+        return dh + 5.5
+    if x < -120.0:
+        # West transition beside Pyrgos bastion & Pinakotheke (~138..140 m MSL,
+        # safely below the 143.8 m Athena Nike terrace and 144.5 m Propylaia portico)
+        return min(max(dh + 9.5, -13.5), -11.5)
     # South Kimonian wall rises boldly toward the Parthenon plateau level
     if y < -20.0:
         return max(dh + 13.5, -9.0)

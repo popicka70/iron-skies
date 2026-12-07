@@ -30,11 +30,11 @@ BASE = -12.0
 
 def make_materials():
     return {
-        "marble": material("NikeMarble", (0.37, 0.31, 0.22), 0.84),
-        "marble_hi": material("NikeLight", (0.43, 0.37, 0.27), 0.82),
-        "marble_dk": material("NikeWeathered", (0.26, 0.22, 0.155), 0.88),
-        "bastion": material("PyrgosLimestone", (0.22, 0.19, 0.15), 0.92),
-        "bastion_dk": material("PyrgosFoot", (0.15, 0.135, 0.11), 0.95),
+        "marble": material("NikeMarble", (0.40, 0.305, 0.18), 0.84),
+        "marble_hi": material("NikeLight", (0.47, 0.365, 0.225), 0.82),
+        "marble_dk": material("NikeWeathered", (0.28, 0.21, 0.125), 0.88),
+        "bastion": material("PyrgosLimestone", (0.27, 0.21, 0.135), 0.92),
+        "bastion_dk": material("PyrgosFoot", (0.21, 0.165, 0.105), 0.95),
     }
 
 
@@ -53,18 +53,20 @@ def add_ionic_col(m, cx, cy, z0, h, r, mats, lod):
 def build(m, lod):
     mats = make_materials()
 
-    # --- 1. Monumental Battered Limestone Pyrgos Bastion (z = -12.0 .. +7.8 m) ---
-    # Slightly broader base tapering cleanly up to the temple terrace (fits 9.08 x 6.03 m ring!)
-    m.block(0.0, 0.0, BASE, 9.05, 6.00, -BASE + 7.20, mats["bastion_dk"], top=(8.96, 5.96))
-    # Dressed upper bastion ashlar parapet course + projecting coping cornice (z = 7.20 .. 7.80)
-    m.block(0.0, 0.0, 7.20, 8.96, 5.96, 0.40, mats["bastion"])
-    m.block(0.0, 0.0, 7.60, 9.08, 6.03, 0.22, mats["marble_dk"])
+    # --- 1. Monumental Battered Limestone Pyrgos Bastion (z = -12.0 .. +13.8 m) ---
+    # At base = 130.0 m MSL, +13.8 m seats the Nike terrace at ~143.8 m MSL right
+    # beside the Propylaia SW terrace and proudly above the stepped SW wall parapet.
+    z_bast = 13.80
+    m.block(0.0, 0.0, BASE, 9.05, 6.00, -BASE + z_bast - 0.60, mats["bastion_dk"], top=(8.96, 5.96))
+    # Dressed upper bastion ashlar parapet course + projecting coping cornice
+    m.block(0.0, 0.0, z_bast - 0.60, 8.96, 5.96, 0.40, mats["bastion"])
+    m.block(0.0, 0.0, z_bast - 0.20, 9.08, 6.03, 0.22, mats["marble_dk"])
 
-    # --- 2. Three-step Pentelic Marble Crepidoma (z = 7.82 .. 8.54 m, stylobate 8.27 x 5.44 m) ---
-    m.block(0.0, 0.0, 7.82, 8.85, 5.82, 0.24, mats["marble_dk"])
-    m.block(0.0, 0.0, 8.06, 8.56, 5.63, 0.24, mats["marble"])
-    m.block(0.0, 0.0, 8.30, 8.27, 5.44, 0.24, mats["marble_hi"])
-    z_sty = 8.54
+    # --- 2. Three-step Pentelic Marble Crepidoma (stylobate 8.27 x 5.44 m) ---
+    m.block(0.0, 0.0, z_bast + 0.02, 8.85, 5.82, 0.24, mats["marble_dk"])
+    m.block(0.0, 0.0, z_bast + 0.26, 8.56, 5.63, 0.24, mats["marble"])
+    m.block(0.0, 0.0, z_bast + 0.50, 8.27, 5.44, 0.24, mats["marble_hi"])
+    z_sty = z_bast + 0.74
 
     # --- 3. Solid Ashlar Marble Cella (4.0 x 4.2 m, open east entrance) ---
     h_col = 4.07
@@ -98,4 +100,5 @@ def build(m, lod):
 
 
 if __name__ == "__main__":
-    export("acropolis-athena-nike", SIZE, build)
+    # Grade at highest east ring vertex (-4.54, -3.01 m -> 129.99 m MSL).
+    export("acropolis-athena-nike", SIZE, build, grade=(-4.54, -3.01))

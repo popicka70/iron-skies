@@ -45,14 +45,15 @@ BASE = -20.0
 
 
 def make_materials():
-    # Tuned in linear RGB for noon Mediterranean sun (warm honey Pentelic marble,
-    # never glaring white; weathered tan-grey limestone stereobate).
+    # Tuned in linear RGB from in-game noon captures: warm honey-ochre Pentelic
+    # marble (stronger R/G over B to counter noon blue sky ambient) and warm
+    # buff-ochre Acropolis poros limestone stereobate.
     return {
-        "marble": material("PentelicMarble", (0.35, 0.29, 0.20), 0.85),
-        "marble_hi": material("PentelicLight", (0.41, 0.35, 0.25), 0.83),
-        "marble_dk": material("PentelicWeathered", (0.25, 0.205, 0.145), 0.89),
-        "stone": material("AcropolisLimestone", (0.21, 0.185, 0.145), 0.93),
-        "stone_dk": material("AcropolisFoundation", (0.145, 0.13, 0.105), 0.95),
+        "marble": material("PentelicMarble", (0.38, 0.285, 0.165), 0.85),
+        "marble_hi": material("PentelicLight", (0.45, 0.345, 0.21), 0.83),
+        "marble_dk": material("PentelicWeathered", (0.27, 0.20, 0.115), 0.89),
+        "stone": material("AcropolisLimestone", (0.26, 0.20, 0.125), 0.93),
+        "stone_dk": material("AcropolisFoundation", (0.20, 0.155, 0.095), 0.95),
         "dark": material("ParthenonShadow", (0.075, 0.065, 0.05), 0.95),
     }
 
@@ -290,4 +291,6 @@ def build(m, lod):
 
 
 if __name__ == "__main__":
-    export("acropolis-parthenon", SIZE, build)
+    # Grade at highest GLO-90 point on footprint (9.72, 18.06 m -> 154.86 m MSL)
+    # so the classical limestone stereobate meets the slope without a dark skirt.
+    export("acropolis-parthenon", SIZE, build, grade=(9.72, 18.06))
