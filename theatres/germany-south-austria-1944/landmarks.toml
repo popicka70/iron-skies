@@ -84,3 +84,15 @@ height_m = 32.5 # Limewashed Hoher Stock citadel (32.5 m above summit) stepped a
 keep_m = 36.8 # Trompeterturm green-copper cupola (36.8 m) and Reckturm (34.5 m) above summit grade.
 model = "salzburg-hohensalzburg"
 model_heading_deg = 52 # +X NE along the Festungsberg ridge toward the Nonnberg/Feuerbastei approach (long edge bears 51.92 deg).
+
+[[landmark]]
+id = "schweinfurt-kugelfischer"
+name = "Schweinfurt Ball-Bearing Works (Kugelfischer)"
+kind = "works"
+source = "osm"
+osm = "way/31133512"
+height_m = 18.6 # 249 x 103 m FAG Kugelfischer main sawtooth production hall (verified against 14 Oct 1943 USAAF recon); bombed Aug/Oct 1943 & Feb/Apr 1944 with breached bays and soot-stained brickwork.
+chimneys = 3
+chimney_m = 62.0 # Three tapered red-brick industrial smokestacks (62 m, 56 m, 46 m) readable from 3-6 km.
+model = "schweinfurt-kugelfischer"
+model_heading_deg = 45 # +X NE along the main production spine (long edge bears 45.17 deg).
