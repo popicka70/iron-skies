@@ -719,6 +719,34 @@
       "globe_only": false
     },
     {
+      "id": "landmark-arenes-arles",
+      "label": "Arenes d'Arles (amphitheatre)",
+      "country": "France",
+      "kind": "landmark",
+      "lat": 43.655249,
+      "lon": 4.63093,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "provence-1944",
+      "globe_only": false
+    },
+    {
+      "id": "landmark-arenes-de-nimes",
+      "label": "Arenes de Nimes",
+      "country": "France",
+      "kind": "landmark",
+      "lat": 43.812388,
+      "lon": 4.359624,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "provence-1944",
+      "globe_only": false
+    },
+    {
       "id": "landmark-barrage-de-la-roche-qui-boit",
       "label": "Barrage de la Roche-qui-Boit",
       "country": "France",
@@ -800,6 +828,20 @@
       "airborne": true,
       "layer_id": "europe-1944",
       "region_id": "loire-1944",
+      "globe_only": false
+    },
+    {
+      "id": "landmark-notre-dame-de-la-garde",
+      "label": "Basilica of Notre-Dame de la Garde, Marseille",
+      "country": "France",
+      "kind": "landmark",
+      "lat": 43.261441,
+      "lon": 5.371242,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "provence-1944",
       "globe_only": false
     },
     {
@@ -1923,6 +1965,20 @@
       "globe_only": false
     },
     {
+      "id": "landmark-palais-des-papes",
+      "label": "Palais des Papes, Avignon",
+      "country": "France",
+      "kind": "landmark",
+      "lat": 43.928254,
+      "lon": 4.807558,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "provence-1944",
+      "globe_only": false
+    },
+    {
       "id": "landmark-palais-garnier",
       "label": "Palais Garnier",
       "country": "France",
@@ -2063,6 +2119,48 @@
       "globe_only": false
     },
     {
+      "id": "landmark-pont-du-gard",
+      "label": "Pont du Gard",
+      "country": "France",
+      "kind": "landmark",
+      "lat": 43.924717,
+      "lon": 4.535375,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "provence-1944",
+      "globe_only": false
+    },
+    {
+      "id": "landmark-pont-saint-benezet",
+      "label": "Pont Saint-Benezet (Pont d'Avignon)",
+      "country": "France",
+      "kind": "landmark",
+      "lat": 43.931304,
+      "lon": 4.804928,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "provence-1944",
+      "globe_only": false
+    },
+    {
+      "id": "landmark-pont-transbordeur",
+      "label": "Pont Transbordeur, Vieux-Port de Marseille",
+      "country": "France",
+      "kind": "landmark",
+      "lat": 43.271347,
+      "lon": 5.362543,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "provence-1944",
+      "globe_only": false
+    },
+    {
       "id": "landmark-colombelles-smn",
       "label": "Société Métallurgique de Normandie",
       "country": "France",
@@ -2074,6 +2172,20 @@
       "airborne": true,
       "layer_id": "europe-1944",
       "region_id": "normandy-1944",
+      "globe_only": false
+    },
+    {
+      "id": "landmark-theatre-antique-arles",
+      "label": "Theatre antique d'Arles",
+      "country": "France",
+      "kind": "landmark",
+      "lat": 43.653985,
+      "lon": 4.629972,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "provence-1944",
       "globe_only": false
     },
     {
