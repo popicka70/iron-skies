@@ -74,25 +74,25 @@ WEST_WALL_SEGS = [
 
 def make_materials():
     return {
-        # Weathered Estonian Ordovician limestone (warm grey-buff, calibrated for noon sun)
-        "limestone": material("ToompeaLimestone", (0.265, 0.245, 0.21), 0.94),
-        "limestone_dark": material("ToompeaLimestoneDark", (0.175, 0.16, 0.135), 0.96),
-        "limestone_trim": material("ToompeaLimestoneTrim", (0.32, 0.295, 0.255), 0.91),
-        # Baroque Governor's Palace (muted dusty terracotta-rose plaster, not bright pink)
-        "baroque_pink": material("ToompeaBaroquePlaster", (0.36, 0.195, 0.175), 0.90),
-        "baroque_trim": material("ToompeaBaroqueTrim", (0.48, 0.455, 0.41), 0.88),
+        # Weathered Estonian Ordovician limestone (warm ochre-buff calibrated in linear RGB for noon sun)
+        "limestone": material("ToompeaLimestone", (0.24, 0.205, 0.155), 0.94),
+        "limestone_dark": material("ToompeaLimestoneDark", (0.145, 0.125, 0.095), 0.96),
+        "limestone_trim": material("ToompeaLimestoneTrim", (0.295, 0.255, 0.195), 0.91),
+        # Baroque Governor's Palace (muted dusty terracotta-rose plaster, calibrated in linear RGB)
+        "baroque_pink": material("ToompeaBaroquePlaster", (0.31, 0.125, 0.095), 0.90),
+        "baroque_trim": material("ToompeaBaroqueTrim", (0.40, 0.37, 0.315), 0.88),
         # South courtyard wing (warm muted ochre-cream plaster)
-        "ochre_wing": material("ToompeaOchreWing", (0.42, 0.36, 0.24), 0.90),
+        "ochre_wing": material("ToompeaOchreWing", (0.36, 0.27, 0.14), 0.90),
         # 1922 Expressionist Riigikogu inner wing (cool blue-grey plaster)
-        "riigikogu": material("ToompeaRiigikoguGrey", (0.195, 0.205, 0.22), 0.91),
-        # Steep Estonian red clay-tile roofs (deepened terracotta so it never reads neon orange)
-        "tile": material("ToompeaClayTile", (0.26, 0.095, 0.055), 0.84),
-        "slate": material("ToompeaDarkRoof", (0.095, 0.10, 0.11), 0.85),
+        "riigikogu": material("ToompeaRiigikoguGrey", (0.16, 0.17, 0.185), 0.91),
+        # Steep Estonian red clay-tile roofs (deep terracotta linear RGB)
+        "tile": material("ToompeaClayTile", (0.23, 0.050, 0.020), 0.84),
+        "slate": material("ToompeaDarkRoof", (0.085, 0.090, 0.098), 0.85),
         # Courtyard cobbled/gravel terrace
-        "yard": material("ToompeaCourtyard", (0.17, 0.165, 0.15), 0.96),
+        "yard": material("ToompeaCourtyard", (0.14, 0.135, 0.115), 0.96),
         # Window recesses
         "dark": material("ToompeaWindow", (0.035, 0.038, 0.045), 0.80),
-        "chimney": material("ToompeaChimney", (0.46, 0.445, 0.415), 0.91),
+        "chimney": material("ToompeaChimney", (0.38, 0.36, 0.32), 0.91),
     }
 
 

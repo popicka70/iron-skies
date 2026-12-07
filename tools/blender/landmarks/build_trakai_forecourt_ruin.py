@@ -45,15 +45,15 @@ OUTER_RING = [
 
 def make_materials():
     return {
-        # Glacial-boulder fieldstone lower masonry matching Inner Ducal Palace
-        "fieldstone": material("TrakaiForeFieldstone", (0.23, 0.215, 0.195), 0.96),
-        # Deep weathered Baltic Gothic red-brown brick upper walls
-        "brick": material("TrakaiForeBrick", (0.265, 0.105, 0.072), 0.92),
+        # Dark glacial-boulder fieldstone lower masonry matching Inner Ducal Palace (linear RGB)
+        "fieldstone": material("TrakaiForeFieldstone", (0.135, 0.122, 0.105), 0.96),
+        # Deep weathered Baltic Gothic red-brown brick upper walls (zero pinkness)
+        "brick": material("TrakaiForeBrick", (0.185, 0.036, 0.018), 0.92),
         # Dark weathered broken masonry crest / rubble
-        "ruin_top": material("TrakaiForeCrest", (0.16, 0.125, 0.105), 0.97),
-        "rubble": material("TrakaiForeRubble", (0.175, 0.13, 0.105), 0.97),
-        # Terrain-matched dark grass/earth courtyard (no bright slab)
-        "yard": material("TrakaiForeYard", (0.155, 0.17, 0.115), 0.97),
+        "ruin_top": material("TrakaiForeCrest", (0.105, 0.072, 0.055), 0.97),
+        "rubble": material("TrakaiForeRubble", (0.115, 0.068, 0.048), 0.97),
+        # Terrain-matched sunken yard plate (below island surface; preserves OSM footprint IoU)
+        "yard": material("TrakaiForeYard", (0.095, 0.105, 0.072), 0.97),
     }
 
 
@@ -147,10 +147,10 @@ def build(m, lod):
     )
     ring = list(OUTER_RING) if area2 > 0 else list(reversed(OUTER_RING))
 
-    # --- 1. Forecourt Island Terrain-Matched Grassy Yard (-0.25 .. +0.05 m) ---
-    # Flush with island ground so no square plinth corners protrude around the round towers,
-    # while keeping exact OSM forecourt footprint coverage for check_fit and generic suppression.
-    m.prism([(x, y, -0.25) for x, y in ring], [(x, y, 0.05) for x, y in ring], mats["yard"])
+    # --- 1. Forecourt Island Sunken Footprint Plate (-0.45 .. -0.20 m) ---
+    # Sunk beneath the island terrain surface so the natural terrain ortho shows seamlessly
+    # inside the open forecourt with zero flat apron, while preserving OSM footprint IoU.
+    m.prism([(x, y, -0.45) for x, y in ring], [(x, y, -0.20) for x, y in ring], mats["yard"])
 
     # --- 2. Three Broken Roofless Round Corner Bastion Towers ---
     # SE bastion (stabilized 1935-41 to ~14.5 m hollow red-brick shell, roofless in 1944)

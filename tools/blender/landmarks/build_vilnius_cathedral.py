@@ -34,14 +34,14 @@ BASE = -10.0
 
 def make_materials():
     return {
-        # Muted warm cream-limestone Neoclassical stucco (calibrated against noon glare)
-        "stucco": material("VilniusCathedralStucco", (0.50, 0.475, 0.415), 0.89),
+        # Muted warm ivory-cream Neoclassical stucco (linear RGB calibrated against noon glare)
+        "stucco": material("VilniusCathedralStucco", (0.37, 0.34, 0.285), 0.89),
         # Warm ochre-sand recessed loggia wall (visible in Southern facade PD photo)
-        "loggia_wall": material("VilniusCathedralLoggia", (0.40, 0.35, 0.275), 0.91),
-        "trim": material("VilniusCathedralTrim", (0.55, 0.53, 0.475), 0.87),
-        "plinth": material("VilniusCathedralPlinth", (0.24, 0.225, 0.205), 0.94),
+        "loggia_wall": material("VilniusCathedralLoggia", (0.31, 0.245, 0.165), 0.91),
+        "trim": material("VilniusCathedralTrim", (0.41, 0.38, 0.325), 0.87),
+        "plinth": material("VilniusCathedralPlinth", (0.165, 0.15, 0.13), 0.94),
         # Dark weathered copper/slate roof & twin chapel domes (per historic PD view)
-        "roof": material("VilniusCathedralRoof", (0.10, 0.102, 0.105), 0.72, metallic=0.25),
+        "roof": material("VilniusCathedralRoof", (0.09, 0.092, 0.095), 0.72, metallic=0.25),
         "gold": material("VilniusCathedralGold", (0.68, 0.52, 0.17), 0.28, metallic=0.84),
         "dark": material("VilniusCathedralWindow", (0.035, 0.038, 0.045), 0.80),
     }

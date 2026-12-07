@@ -34,18 +34,18 @@ CY = -1.2  # Nave and west tower centerline inside way/45105364
 
 def make_materials():
     return {
-        # Deep Baltic crimson-brown red brick (calibrated against noon pinkness)
-        "brick": material("RigaDomBrick", (0.275, 0.112, 0.075), 0.91),
-        "brick_dark": material("RigaDomBrickDark", (0.19, 0.088, 0.062), 0.94),
+        # Deep Baltic crimson-brown red brick (linear RGB calibrated from in-game noon capture)
+        "brick": material("RigaDomBrick", (0.195, 0.038, 0.019), 0.91),
+        "brick_dark": material("RigaDomBrickDark", (0.125, 0.028, 0.015), 0.94),
         # Muted pale lime-plaster blind Gothic niches & window dressings
-        "plaster": material("RigaDomNichePlaster", (0.47, 0.44, 0.385), 0.90),
-        "plinth": material("RigaDomPlinth", (0.155, 0.14, 0.125), 0.95),
+        "plaster": material("RigaDomNichePlaster", (0.38, 0.345, 0.285), 0.90),
+        "plinth": material("RigaDomPlinth", (0.115, 0.10, 0.085), 0.95),
         # Dark oxidized copper / charcoal slate (central nave roof & Baroque cupolas)
-        "copper_dark": material("RigaDomDarkCopper", (0.09, 0.095, 0.092), 0.56, metallic=0.40),
+        "copper_dark": material("RigaDomDarkCopper", (0.085, 0.090, 0.088), 0.56, metallic=0.40),
         # Verdigris green patinated copper (gallery cornice & lantern collar)
-        "copper_green": material("RigaDomGreenCopper", (0.105, 0.245, 0.195), 0.54, metallic=0.35),
+        "copper_green": material("RigaDomGreenCopper", (0.095, 0.235, 0.185), 0.54, metallic=0.35),
         # Red clay-tile side aisle roofs (per Brotze/historic views)
-        "tile": material("RigaDomClayTile", (0.275, 0.10, 0.058), 0.84),
+        "tile": material("RigaDomClayTile", (0.24, 0.052, 0.020), 0.84),
         "gold": material("RigaDomGold", (0.66, 0.50, 0.17), 0.30, metallic=0.82),
         "dark": material("RigaDomWindow", (0.032, 0.035, 0.042), 0.80),
     }

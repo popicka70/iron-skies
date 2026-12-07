@@ -35,20 +35,20 @@ BASE = -9.0
 
 def make_materials():
     return {
-        # Muted warm cream-stone classical plaster (calibrated against noon glare)
-        "plaster": material("RigaCastlePlaster", (0.48, 0.455, 0.385), 0.90),
-        # Warm yellow-ochre plaster for the iconic Holy Spirit Tower (per photo)
-        "ochre": material("RigaCastleOchre", (0.50, 0.415, 0.21), 0.89),
-        "plinth": material("RigaCastlePlinth", (0.20, 0.19, 0.175), 0.95),
-        "trim": material("RigaCastleTrim", (0.54, 0.52, 0.465), 0.88),
-        # Rich Baltic terracotta clay-tile hipped roofs
-        "tile": material("RigaCastleTile", (0.285, 0.105, 0.058), 0.83),
+        # Warm golden-ochre classical plaster (calibrated in linear RGB from in-game noon capture)
+        "plaster": material("RigaCastlePlaster", (0.39, 0.285, 0.155), 0.90),
+        # Deeper warm yellow-ochre plaster for the iconic Holy Spirit Tower (per photo)
+        "ochre": material("RigaCastleOchre", (0.44, 0.295, 0.105), 0.89),
+        "plinth": material("RigaCastlePlinth", (0.15, 0.135, 0.115), 0.95),
+        "trim": material("RigaCastleTrim", (0.43, 0.38, 0.295), 0.88),
+        # Rich Baltic terracotta clay-tile hipped roofs (linear RGB)
+        "tile": material("RigaCastleTile", (0.245, 0.052, 0.020), 0.83),
         # Dark brown-copper conical cap on Lead Tower
-        "lead_roof": material("RigaCastleLeadCap", (0.165, 0.115, 0.095), 0.78),
+        "lead_roof": material("RigaCastleLeadCap", (0.125, 0.075, 0.055), 0.78),
         # Verdigris-green patinated copper (Three Star Tower spire & riverfront turret)
-        "copper": material("RigaCastleCopper", (0.11, 0.265, 0.21), 0.52, metallic=0.36),
+        "copper": material("RigaCastleCopper", (0.095, 0.245, 0.19), 0.52, metallic=0.36),
         "gold": material("RigaCastleGold", (0.66, 0.50, 0.17), 0.30, metallic=0.82),
-        "yard": material("RigaCastleCourtyard", (0.19, 0.18, 0.165), 0.96),
+        "yard": material("RigaCastleCourtyard", (0.145, 0.135, 0.118), 0.96),
         "dark": material("RigaCastleWindow", (0.035, 0.038, 0.045), 0.80),
     }
 

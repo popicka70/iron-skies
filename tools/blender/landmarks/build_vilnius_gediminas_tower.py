@@ -38,12 +38,12 @@ OCT_RING = [
 
 def make_materials():
     return {
-        # Deep Baltic Gothic red-brown brick (calibrated against noon pinkness)
-        "brick": material("GediminasBrick", (0.275, 0.112, 0.075), 0.91),
-        "brick_trim": material("GediminasBrickTrim", (0.215, 0.092, 0.064), 0.93),
-        # Fieldstone glacial-boulder rubble base plinth
-        "rubble": material("GediminasFieldstone", (0.21, 0.195, 0.175), 0.95),
-        "deck": material("GediminasDeck", (0.145, 0.135, 0.125), 0.95),
+        # Deep Baltic Gothic red-brown brick (linear RGB calibrated from in-game noon capture)
+        "brick": material("GediminasBrick", (0.195, 0.038, 0.019), 0.91),
+        "brick_trim": material("GediminasBrickTrim", (0.145, 0.030, 0.016), 0.93),
+        # Dark glacial-boulder fieldstone rubble base plinth
+        "rubble": material("GediminasFieldstone", (0.135, 0.120, 0.100), 0.96),
+        "deck": material("GediminasDeck", (0.115, 0.105, 0.095), 0.95),
         "dark": material("GediminasWindow", (0.032, 0.035, 0.042), 0.82),
     }
 

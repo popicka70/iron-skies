@@ -36,11 +36,11 @@ WALLS = [[(227.33, 87.22, 15.09), (252.85, 85.86, 14.7), (278.81, 85.33, 13.42),
 
 def make_materials():
     return {
-        "limestone": material("TallinnWallLimestone", (0.265, 0.245, 0.21), 0.94),
-        "limestone_dark": material("TallinnWallPlinth", (0.175, 0.16, 0.135), 0.96),
-        "trim": material("TallinnWallTrim", (0.315, 0.29, 0.25), 0.92),
-        # Classic Tallinn steep conical red clay-tile roofs (deepened for noon sun)
-        "tile": material("TallinnTowerTile", (0.275, 0.098, 0.055), 0.83),
+        "limestone": material("TallinnWallLimestone", (0.24, 0.205, 0.155), 0.94),
+        "limestone_dark": material("TallinnWallPlinth", (0.14, 0.12, 0.092), 0.96),
+        "trim": material("TallinnWallTrim", (0.29, 0.25, 0.19), 0.92),
+        # Classic Tallinn steep conical red clay-tile roofs (deepened linear RGB for noon sun)
+        "tile": material("TallinnTowerTile", (0.24, 0.052, 0.020), 0.84),
         "dark": material("TallinnTowerSlit", (0.035, 0.038, 0.045), 0.82),
     }
 
@@ -168,6 +168,11 @@ def add_wall_stretch(m, pts, mats, lod):
         mx, my = (x0 + x1) / 2.0, (y0 + y1) / 2.0
         # Exclude Toompea Castle's own perimeter (modelled in tallinn-toompea-castle)
         if -65.0 <= mx <= 105.0 and 195.0 <= my <= 325.0:
+            continue
+        # Exclude 17th-c. Swedish star-fortress earth/bastion retaining walls (Ingri, Harju,
+        # Lindamagi, Skoone, Rannavarava) that OSM also tags barrier=city_wall outside the
+        # medieval Lower Town curtain wall ring.
+        if mx < -10.0 or my > 195.0 or (mx > 990.0 and my > 10.0) or (mx > 780.0 and my < -150.0):
             continue
         dx, dy = x1 - x0, y1 - y0
         L = math.hypot(dx, dy)

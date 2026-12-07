@@ -35,16 +35,16 @@ CY = -3.0  # Main nave & tower centerline inside way/45069779
 
 def make_materials():
     return {
-        # Deep aged Baltic red-brown brick (calibrated against noon pinkness)
-        "brick": material("RigaPeterBrick", (0.26, 0.11, 0.078), 0.92),
+        # Deep aged Baltic red-brown brick (linear RGB calibrated from in-game noon capture)
+        "brick": material("RigaPeterBrick", (0.185, 0.036, 0.018), 0.92),
         # Fire-sooted upper brick walls & hollow octagonal tower stump
-        "brick_soot": material("RigaPeterSootBrick", (0.125, 0.078, 0.064), 0.96),
-        "plinth": material("RigaPeterPlinth", (0.14, 0.12, 0.105), 0.96),
+        "brick_soot": material("RigaPeterSootBrick", (0.085, 0.032, 0.020), 0.96),
+        "plinth": material("RigaPeterPlinth", (0.105, 0.090, 0.075), 0.96),
         # Pale weathered Gotland sandstone (Baroque west portals & cornices)
-        "sandstone": material("RigaPeterSandstone", (0.40, 0.37, 0.315), 0.89),
+        "sandstone": material("RigaPeterSandstone", (0.34, 0.30, 0.235), 0.89),
         # Fallen vault rubble and charred timber debris inside the gutted shell
-        "rubble": material("RigaPeterRubble", (0.15, 0.105, 0.088), 0.97),
-        "char": material("RigaPeterCharred", (0.045, 0.042, 0.040), 0.96),
+        "rubble": material("RigaPeterRubble", (0.11, 0.055, 0.038), 0.97),
+        "char": material("RigaPeterCharred", (0.040, 0.036, 0.034), 0.96),
     }
 
 

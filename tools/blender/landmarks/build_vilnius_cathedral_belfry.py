@@ -31,12 +31,12 @@ BASE = -5.0
 
 def make_materials():
     return {
-        # Matches Vilnius Cathedral muted warm cream-stone plaster
-        "stucco": material("VilniusBelfryStucco", (0.50, 0.475, 0.415), 0.89),
-        "trim": material("VilniusBelfryTrim", (0.55, 0.53, 0.475), 0.87),
-        "plinth": material("VilniusBelfryPlinth", (0.28, 0.265, 0.24), 0.94),
+        # Matches Vilnius Cathedral muted warm ivory-cream plaster (linear RGB calibrated)
+        "stucco": material("VilniusBelfryStucco", (0.37, 0.34, 0.285), 0.89),
+        "trim": material("VilniusBelfryTrim", (0.41, 0.38, 0.325), 0.87),
+        "plinth": material("VilniusBelfryPlinth", (0.18, 0.165, 0.145), 0.94),
         # Dark oxidized brown-patinated copper cupola & spire (per CC BY 2.0 photo)
-        "copper": material("VilniusBelfryCopper", (0.12, 0.095, 0.085), 0.58, metallic=0.38),
+        "copper": material("VilniusBelfryCopper", (0.105, 0.080, 0.068), 0.58, metallic=0.38),
         "gold": material("VilniusBelfryGold", (0.68, 0.52, 0.17), 0.28, metallic=0.84),
         "dark": material("VilniusBelfryOpening", (0.032, 0.035, 0.042), 0.82),
     }

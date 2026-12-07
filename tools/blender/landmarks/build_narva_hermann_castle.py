@@ -49,18 +49,18 @@ OUTER_RING = [
 
 def make_materials():
     return {
-        # Narva warm honey-buff Ordovician limestone walls (warmer than white Hermann shaft)
-        "limestone": material("NarvaLimestone", (0.44, 0.355, 0.245), 0.94),
+        # Narva warm honey-buff Ordovician limestone walls (linear RGB calibrated for noon sun)
+        "limestone": material("NarvaLimestone", (0.275, 0.195, 0.115), 0.94),
         # Darker weathered cliff escarpment / lower retaining bastion masonry
-        "cliff": material("NarvaCliffStone", (0.33, 0.275, 0.195), 0.96),
-        # Tall Hermann weathered off-white limewash plaster (muted against noon sun)
-        "plaster": material("NarvaHermannPlaster", (0.50, 0.49, 0.46), 0.91),
+        "cliff": material("NarvaCliffStone", (0.185, 0.135, 0.085), 0.96),
+        # Tall Hermann weathered off-white limewash plaster (muted against noon glare)
+        "plaster": material("NarvaHermannPlaster", (0.37, 0.355, 0.315), 0.91),
         # Charred/broken roofless wall crests & shell damage
-        "ruin": material("NarvaRuinCrest", (0.19, 0.17, 0.145), 0.97),
-        # Dark recessed loopholes / window voids / riverside arch bays
-        "void": material("NarvaArchVoid", (0.09, 0.085, 0.08), 0.96),
+        "ruin": material("NarvaRuinCrest", (0.12, 0.105, 0.088), 0.97),
+        # Shadowed riverside blind-arch recesses (warm dark stone, not jet black)
+        "void": material("NarvaArchVoid", (0.095, 0.078, 0.058), 0.96),
         # Muted courtyard gravel/earth terrace
-        "yard": material("NarvaYard", (0.21, 0.205, 0.165), 0.96),
+        "yard": material("NarvaYard", (0.135, 0.130, 0.100), 0.96),
     }
 
 
@@ -124,11 +124,13 @@ def build(m, lod):
     ring = list(OUTER_RING) if area2 > 0 else list(reversed(OUTER_RING))
 
     # --- 1. Limestone Riverbank Bluff Retaining Escarpment & Courtyard Terrace (-24.0 .. -1.2 m) ---
-    # Sits beneath max_skirt=25.98 m MSL down to river shore (~2 m MSL); courtyard yard at -1.2 m.
-    lo_r = [(x, y, BASE) for x, y in ring]
-    hi_r = [(x, y, -1.2) for x, y in ring]
-    m.prism(lo_r, hi_r, mats["cliff"])
-    m.prism([(x, y, -1.18) for x, y in ring], [(x, y, -1.05) for x, y in ring], mats["yard"])
+    # Built from two clean convex terrace blocks (Convent + North Bailey) instead of one
+    # concave polygon prism so there are zero fan-triangulation dark wedges on the cliff face!
+    convent_quad = [(-53.5, -16.0), (-5.0, -21.2), (-5.0, +29.0), (-48.6, +30.5)]
+    bailey_quad = [(-5.5, -21.4), (+48.5, -21.0), (+52.5, +21.8), (-5.5, +28.5)]
+    for quad in (convent_quad, bailey_quad):
+        m.prism([(x, y, BASE) for x, y in quad], [(x, y, -1.2) for x, y in quad], mats["cliff"])
+        m.prism([(x, y, -1.18) for x, y in quad], [(x, y, -1.05) for x, y in quad], mats["yard"])
 
     # --- 2. Monumental Convent Quadrangle (South half: x = -53..-3, y = -20..+29) ---
     # Four massive roofless buff-limestone fortress wings (~16.5 m above yard, z = -1.2 .. +15.3 m)

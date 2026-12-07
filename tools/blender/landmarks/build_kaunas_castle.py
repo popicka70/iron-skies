@@ -33,13 +33,13 @@ BASE = -6.0
 
 def make_materials():
     return {
-        # Glacial-boulder fieldstone lower walls (matching Kaunas Castle SE tower base)
-        "fieldstone": material("KaunasFieldstone", (0.24, 0.22, 0.195), 0.96),
-        # Deep weathered Baltic Gothic red-brown brick upper drum & bastion
-        "brick": material("KaunasGothicBrick", (0.27, 0.11, 0.075), 0.92),
+        # Dark glacial-boulder fieldstone lower walls (linear RGB calibrated from in-game captures)
+        "fieldstone": material("KaunasFieldstone", (0.14, 0.125, 0.105), 0.96),
+        # Deep weathered Baltic Gothic red-brown brick upper drum & bastion (zero pinkness)
+        "brick": material("KaunasGothicBrick", (0.19, 0.038, 0.019), 0.92),
         # Dark weathered broken masonry crest & rubble
-        "ruin_top": material("KaunasRuinCrest", (0.165, 0.13, 0.105), 0.97),
-        "rubble": material("KaunasRubble", (0.18, 0.135, 0.105), 0.97),
+        "ruin_top": material("KaunasRuinCrest", (0.105, 0.072, 0.055), 0.97),
+        "rubble": material("KaunasRubble", (0.115, 0.070, 0.050), 0.97),
     }
 
 

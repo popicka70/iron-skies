@@ -35,14 +35,14 @@ BASE = -6.0
 
 def make_materials():
     return {
-        # Glacial-boulder fieldstone lower walls (distinctive Trakai grey-brown rubble)
-        "fieldstone": material("TrakaiFieldstone", (0.23, 0.215, 0.195), 0.96),
-        # Deep weathered Gothic red-brown brick upper walls (never bright/pinkish)
-        "brick": material("TrakaiGothicBrick", (0.265, 0.105, 0.072), 0.92),
+        # Dark glacial-boulder fieldstone lower walls (linear RGB calibrated from in-game capture)
+        "fieldstone": material("TrakaiFieldstone", (0.135, 0.122, 0.105), 0.96),
+        # Deep weathered Gothic red-brown brick upper walls (linear RGB, zero pinkness)
+        "brick": material("TrakaiGothicBrick", (0.185, 0.036, 0.018), 0.92),
         # Weathered, moss-darkened broken wall crests and interior collapse rubble
-        "ruin_top": material("TrakaiRuinCrest", (0.16, 0.125, 0.105), 0.97),
-        "rubble": material("TrakaiRubble", (0.175, 0.13, 0.105), 0.97),
-        "yard": material("TrakaiCourtyard", (0.16, 0.165, 0.135), 0.96),
+        "ruin_top": material("TrakaiRuinCrest", (0.105, 0.072, 0.055), 0.97),
+        "rubble": material("TrakaiRubble", (0.115, 0.068, 0.048), 0.97),
+        "yard": material("TrakaiCourtyard", (0.095, 0.102, 0.075), 0.96),
     }
 
 
