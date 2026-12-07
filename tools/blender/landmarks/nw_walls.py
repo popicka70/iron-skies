@@ -134,9 +134,10 @@ def crenellate(m, ring, z, mat, *, pitch=3.0, height=1.3, base_ring=None):
             t = (k+.5)*step
             cx, cy = ax+ux*t, ay+uy*t
             w = min(2.0, step*.52)
-            lo = [(cx+ux*s*w/2+nx*e*.35, cy+uy*s*w/2+ny*e*.35, z)
+            zi = z[i] if isinstance(z, (list, tuple)) else z
+            lo = [(cx+ux*s*w/2+nx*e*.35, cy+uy*s*w/2+ny*e*.35, zi)
                   for s, e in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-            m.prism(lo, [(x, y, z+height) for x, y, _ in lo], mat)
+            m.prism(lo, [(x, y, zi+height) for x, y, _ in lo], mat)
 
 
 def square_tower(m, x, y, z0, z1, side, mat, *, roof=0.0, roof_mat=None, phase=0.0):
