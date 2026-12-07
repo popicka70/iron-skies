@@ -177,6 +177,17 @@ continuous streaming.
       formation patrol and golden-hour Normandy coast; current build/content instructions,
       honest status, spec-driven workflow, and ADR-0015 / ODbL / Copernicus / GHSL credits;
       obsolete `m0-*` and old exterior aircraft references removed).
+- [ ] **Destructible buildings with online sync** (owner, 2026-12-07): any building destructible, a few damaged
+      states per building type, per-area limits, server-authoritative state synced online with delay tolerated —
+      prioritise nearby aircraft, sync only players in the vicinity, catch up on the next area load; single-player
+      uses the same world state. Research done and reviewed (2026-12-07, Antigravity):
+      [`docs/research/destructible-buildings/`](research/destructible-buildings/README.md) — recommends sparse
+      per-2 km-cell state keyed by whole-building ids (stable across build hosts), 1-byte state, 512 buildings/cell
+      then 125 m razed-sector promotion, a separate paced channel (4 KB/s per client, cell-revision acks,
+      interest rings 3/8/24/42 km), procedural gutted/rubble kit meshes and an L2 damage mask; 6 phases in
+      [`spec-draft.md`](research/destructible-buildings/spec-draft.md). **Waiting for the owner's answers** to the four
+      open questions (cap granularity, bridges/dams in v1, persistence in v1, MG damage to buildings) before the
+      spec is numbered and lanes start.
 - [ ] **Photorealistic exterior aircraft** (owner, 2026-12-06): the exterior models are malformed (best today:
       Spitfire, B-24, Bf 109 G — still cartoonish). Re-audit every type against its blueprints (spec 0006/0011
       geometry gates), fix the shapes, then a texture-led photoreal pass (PBR materials, panel lines, rivets,
