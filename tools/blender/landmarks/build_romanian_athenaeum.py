@@ -34,20 +34,20 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from landmark_mesh import export, material
-from masonry import column, dome, pediment, panel
+from masonry import column, dome, panel
 
 SIZE = (71.707, 53.592)
 BASE = -3.0
 
 
 def build(m, lod):
-    stone = material("athenaeum_stone", (0.56, 0.50, 0.39), 0.86)
-    trim = material("athenaeum_trim", (0.66, 0.60, 0.48), 0.82)
+    stone = material("athenaeum_stone", (0.235, 0.205, 0.155), 0.90)
+    trim = material("athenaeum_trim", (0.30, 0.27, 0.205), 0.86)
     shadow = material("athenaeum_shadow", (0.10, 0.095, 0.085), 0.95)
     glass = material("athenaeum_glass", (0.055, 0.06, 0.065), 0.35, 0.1)
     lead = material("athenaeum_lead", (0.155, 0.16, 0.16), 0.78)
-    dome_metal = material("athenaeum_dome", (0.20, 0.24, 0.22), 0.66, 0.25)
-    dome_trim = material("athenaeum_dome_trim", (0.30, 0.33, 0.30), 0.6, 0.3)
+    dome_metal = material("athenaeum_dome", (0.075, 0.105, 0.09), 0.7, 0.2)
+    dome_trim = material("athenaeum_dome_trim", (0.22, 0.25, 0.22), 0.6, 0.3)
 
     def front(u, z, p=0.0):
         """Front-facade frame: u along +Y, p towards -X (out of the building)."""
@@ -105,8 +105,17 @@ def build(m, lod):
     m.block(-31.2, 0.0, 13.9, 10.6, 30.2, 2.2, stone)
     m.block(-31.2, 0.0, 16.1, 11.0, 30.6, 0.6, trim)
     m.block(-31.2, 0.0, 16.7, 10.4, 30.0, 1.3, stone)
-    pediment(m, lambda u, z, p=0.0: (-31.2 - p, u, z), 15.0, 18.0, 4.6,
-             stone, trim, depth=3.0)
+    # pediment: explicit prism so the front triangle faces the garden (-X)
+    prof = [(-15.0, 18.0), (15.0, 18.0), (0.0, 22.6)]
+    xf, xb = -36.3, -30.0
+    front = [(xf, u, z) for u, z in reversed(prof)]
+    back = [(xb, u, z) for u, z in prof]
+    m.add([*front, *back],
+          [(2, 1, 0), (3, 4, 5), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)],
+          stone)
+    for a, b in zip(prof, prof[1:] + prof[:1]):
+        m.beam((xf - 0.1, a[0], a[1]), (xf - 0.1, b[0], b[1]), 0.4, trim,
+               sides=4)
     # inscription band on the frieze (plain, no lettering)
     m.block(-36.55, 0.0, 14.6, 0.18, 20.0, 0.7, trim)
 

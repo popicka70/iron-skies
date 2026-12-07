@@ -43,8 +43,8 @@ TOP = 27.0             # parapet apex
 
 
 def build(m, lod):
-    stone = material("arcul_stone", (0.50, 0.46, 0.37), 0.88)
-    trim = material("arcul_trim", (0.60, 0.55, 0.44), 0.82)
+    stone = material("arcul_stone", (0.26, 0.235, 0.185), 0.90)
+    trim = material("arcul_trim", (0.33, 0.30, 0.235), 0.86)
     shadow = material("arcul_shadow", (0.11, 0.105, 0.095), 0.95)
 
     def face_plus(cx):

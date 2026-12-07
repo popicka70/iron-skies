@@ -110,8 +110,8 @@ def edge_band(m, a, b, depth, height, wall, roof, *, ruined=False, lod=0):
 
 
 def build(m, lod):
-    stone = material("palace_stone", (0.52, 0.47, 0.38), 0.88)
-    trim = material("palace_trim", (0.62, 0.57, 0.46), 0.84)
+    stone = material("palace_stone", (0.27, 0.24, 0.19), 0.90)
+    trim = material("palace_trim", (0.34, 0.31, 0.245), 0.86)
     glass = material("palace_glass", (0.06, 0.06, 0.065), 0.4, 0.1)
     roof = material("palace_roof", (0.10, 0.095, 0.09), 0.94)
     ruin = material("palace_ruin", (0.30, 0.27, 0.22), 0.96)

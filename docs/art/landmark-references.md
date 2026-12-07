@@ -1910,12 +1910,12 @@ GLB bytes, plan IoU):
 
 | Model | LOD0 / LOD1 / LOD2 tris | GLB bytes | `plan_iou` |
 | --- | ---: | ---: | ---: |
-| `astra-romana` | 19,868 / 15,064 / 13,416 | 2,342,544 | 0.9826 |
-| `concordia-vega` | 11,502 / 8,518 / 7,650 | 1,362,240 | 0.9934 |
-| `romanian-athenaeum` | 14,823 / 7,009 / 4,191 | 1,383,116 | 0.8805 |
-| `arcul-de-triumf` | 1,744 / 780 / 468 | 167,240 | 0.9740 |
-| `royal-palace` | 3,654 / 978 / 648 | 288,036 | 0.9312 |
-| `peles-castle` | 3,240 / 1,818 / 1,002 | 302,444 | 0.9633 |
+| `astra-romana` | 19,868 / 15,064 / 13,416 | 2,342,608 | 0.9826 |
+| `concordia-vega` | 11,502 / 8,518 / 7,650 | 1,362,308 | 0.9934 |
+| `romanian-athenaeum` | 14,823 / 7,009 / 4,191 | 1,383,180 | 0.8805 |
+| `arcul-de-triumf` | 1,744 / 780 / 468 | 167,300 | 0.9740 |
+| `royal-palace` | 3,654 / 978 / 648 | 288,040 | 0.9312 |
+| `peles-castle` | 3,240 / 1,818 / 1,002 | 302,456 | 0.9633 |
 
 The Astra plan IoU is measured against the OSM landuse ring with the buried
 5 m plan slab included, as the Provence and Carcassonne precedent does; the
@@ -1936,3 +1936,37 @@ Congress; strictly PD, CC0 or CC BY; none embedded):
 | `Bukarest- Platz vor dem Schloss, Aufziehen der Wache, links Schloss - LABW - Staatsarchiv Freiburg W 134 Nr. 030226a.jpeg` | Royal Palace (1941) | CC BY 4.0 |
 | `Castello di Peleș.jpg` | Peleș Castle | CC BY 4.0 |
 | `Castelul Peles1933.jpg` (1933 postcard) | Peleș Castle | Public domain |
+
+#### In-engine review (`balkans-romania-1944`)
+
+Six 1280×720 JPEG captures (`quality 82`, `--globe --theatre europe-1944 --air-start
+--autopilot --no-hud --bandits 0`, fixed camera via `--spawn-lat/--spawn-lon` +
+`--screenshot-target`, GPU lock per run, isolated `XDG_DATA_HOME`) alongside
+real-scale Blender model renders (`<id>-model.jpg`). The bundle rebuild ran into
+a fresh scratch directory (99 tiles: 1 landmark tile + code/registry rebuilds,
+2 workers, 2,353 s), then replaced the worktree copy; `check_structures.py` 0
+issues, digest `49f807c1…` (33,944 files), 30,771 cells, 2,796,173 records, 6
+landmarks. `--landmarks-only` refused because the two refineries add
+`replace_generic` footprints. The precinct dictionary had a pre-existing
+malformed missing comma on the entry that used to be last; the parse error was
+fixed, all entries now carry commas except the final one, and the six R17
+precincts were added without touching the others.
+
+Colour calibration: the first in-game pass read the pale stone as near-white
+(the Amiens lesson). The Athenaeum, Arcul, Palace and Peleș stone/trim albedos
+were lowered to warm light-grey/cream (Athenaeum stone 0.235/0.205/0.155,
+Arcul 0.26/0.235/0.185, Palace 0.27/0.24/0.19, Peleș 0.31/0.285/0.23; the
+refinery steel/tanks/brick/earth were darkened by ~40 %). The Athenaeum pediment
+was rebuilt as an explicit prism because `masonry.pediment`'s front triangle
+faced into the building and was culled (no pediment in the first capture).
+`panel()`'s frame takes local bay coordinates: the Athenaeum bays had all been
+drawn at the building centre until each frame baked its bay centre in.
+
+| Site | In-game review and honest flaws |
+| --- | --- |
+| Astra Română | [From the SW at 320 m over the process core](../media/structures/astra-romana.jpg) ([model](../media/structures/astra-romana-model.jpg)): the three distillation batteries (thick columns on steel decks), cracking vessels, brick boiler houses and stacks, pipe racks, rail loading racks with tank cars and the four dyked tank farms read as one industrial site; the two burnt tank shells are present in the south farm. Flaws: the close view loses the tank farms to the frame edges; the model is a documented reconstruction from the PD 1943 oblique and the target description, not a surveyed 1944 works plan; the tanks read paler than the near-black oil-stained steel of the photograph; the site's GLO-90 ground is a flat field, not the period's compacted yards. |
+| Concordia Vega | [From the SW at 300 m over the core](../media/structures/concordia-vega.jpg) ([model](../media/structures/concordia-vega-model.jpg)): the two distillation batteries, cracking unit, cat cracker, five brick stacks, four dyked farms and rail racks read; the modern works' 335 generic records are gone. Flaws: as Astra, plus the narrower site leaves more empty ground in the frame; the historical 40-60 % Tidal Wave damage is represented only by two burnt tanks and one roofless shed. |
+| Romanian Athenaeum | [From the SW at 95 m](../media/structures/romanian-athenaeum.jpg) ([model](../media/structures/romanian-athenaeum-model.jpg)): after the second darkening the six-column Ionic portico, pediment, inscription band, drum with its window bays, ribbed grey-green dome, lantern and side wings read cleanly against the city; no generic building overlaps the precinct. Flaws: the stone still reads light grey rather than the photograph's warm cream; the mosaic medallions, the X-grille detail and the rear annex roof are simplified; the dome is slightly taller/exposed than the photograph's (the drum emerges ~10 m above the roof). |
+| Arcul de Triumf | [From the SE at 75 m](../media/structures/arcul-de-triumf.jpg) ([model](../media/structures/arcul-de-triumf-model.jpg)): the 27 m arch, 11 m opening, panelled pylons, frieze, attic panels and cornice read as the 1936 Antonescu arch; no crown, flags or other insignia. Flaws: the stone is a light grey rather than the photograph's warm weathered grey; the sculpture groups are plain shallow panels; the roundabout around it is empty open ground in 1944 terms. |
+| Royal Palace | [From the SW at 160 m](../media/structures/royal-palace.jpg) ([model](../media/structures/royal-palace-model.jpg)): the long Calea Victoriei front range (18 m, rusticated base, giant pilasters, two window storeys, central projecting bay and parapet) and the west/east ranges read; the Știrbei (north) wing is the roofless 11-12 m ruin. Flaws: the palace precinct had to be extended south over the 1960 Sala Palatului/Casa Nouă site, whose post-war generic hall otherwise filled the frame (the era rules keep it; flagged for the region owner); the roof is low and largely hidden behind the parapet; the north ruin is not visible from the street side. |
+| Peleș Castle | [From the ESE at 120 m](../media/structures/peles-castle.jpg) ([model](../media/structures/peles-castle-model.jpg)): the 66 m central tower with its four corner pinnacles, the secondary spires, the steep dark roofs, the cream walls, the east terrace balustrade and the forested Carpathian slope read as Peleș. Flaws: the 20 m terrace/basement wall is a large smooth mass (the 90 m DEM cannot cut the terrace; the real wall is ~8-10 m and terraced), and the immediate foreground is bare grass in the capture because the local forest tiles are thin at the terrace edge. |

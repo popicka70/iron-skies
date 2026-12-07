@@ -91,12 +91,12 @@ def block(m, x0, y0, x1, y1, z, h, mat, roof, rise, lod, *, dormers=0):
 
 
 def build(m, lod):
-    stone = material("peles_stone", (0.60, 0.56, 0.46), 0.88)
-    trim = material("peles_trim", (0.70, 0.66, 0.55), 0.82)
+    stone = material("peles_stone", (0.31, 0.285, 0.23), 0.90)
+    trim = material("peles_trim", (0.38, 0.35, 0.28), 0.86)
     timber = material("peles_timber", (0.12, 0.075, 0.05), 0.92)
     slate = material("peles_slate", (0.085, 0.09, 0.105), 0.86)
     glass = material("peles_glass", (0.055, 0.06, 0.07), 0.4, 0.1)
-    terrace = material("peles_terrace", (0.44, 0.41, 0.34), 0.95)
+    terrace = material("peles_terrace", (0.24, 0.22, 0.18), 0.95)
     dark = material("peles_dark", (0.08, 0.075, 0.07), 0.95)
 
     # ---- terrace mass: three stepped retaining tiers ---------------------

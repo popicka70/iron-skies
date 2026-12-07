@@ -60,15 +60,15 @@ RING = [
 
 
 def build(m, lod):
-    brick = material("brick", (0.22, 0.10, 0.075), 0.92)
+    brick = material("brick", (0.13, 0.06, 0.045), 0.92)
     brick_dark = material("brick_dark", (0.15, 0.075, 0.06), 0.95)
-    steel = material("steel", (0.31, 0.32, 0.33), 0.62, 0.25)
-    steel_dark = material("steel_dark", (0.13, 0.14, 0.15), 0.72, 0.2)
-    tank_grey = material("tank_grey", (0.24, 0.25, 0.24), 0.74, 0.1)
-    tank_pale = material("tank_pale", (0.33, 0.34, 0.31), 0.72, 0.1)
-    tank_green = material("tank_green", (0.15, 0.19, 0.16), 0.8, 0.05)
-    concrete = material("concrete", (0.38, 0.37, 0.34), 0.95)
-    earth = material("earth", (0.28, 0.24, 0.18), 1.0)
+    steel = material("steel", (0.19, 0.20, 0.21), 0.62, 0.25)
+    steel_dark = material("steel_dark", (0.08, 0.085, 0.09), 0.72, 0.2)
+    tank_grey = material("tank_grey", (0.13, 0.14, 0.135), 0.74, 0.1)
+    tank_pale = material("tank_pale", (0.18, 0.19, 0.175), 0.72, 0.1)
+    tank_green = material("tank_green", (0.08, 0.11, 0.09), 0.8, 0.05)
+    concrete = material("concrete", (0.22, 0.215, 0.20), 0.95)
+    earth = material("earth", (0.17, 0.145, 0.11), 1.0)
     tar = material("tar_roof", (0.075, 0.075, 0.08), 0.9)
     burnt = material("burnt", (0.045, 0.04, 0.036), 1.0)
     ground = material("site_ground", (0.26, 0.25, 0.20), 1.0)
