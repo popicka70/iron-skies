@@ -1,0 +1,15 @@
+# R25 (spec 0010, yugoslavia-nw-1944). Geometry anchors are from the pinned
+# Yugoslavia north-west extracts (slovenia-261204.osm.pbf, croatia-261204.osm.pbf,
+# bosnia-herzegovina-261204.osm.pbf). See docs/art/landmark-references.md for
+# period (mid-1944) and dimensional references.
+
+[[landmark]]
+id = "zagreb-cathedral"
+name = "Zagreb Cathedral"
+kind = "cathedral"
+source = "osm"
+osm = "way/101182644"
+height_m = 43.4 # Three-aisled Gothic hall nave ridge with Hermann Bollé's 1884-1961 polychromatic glazed-tile roof (replaced by copper in 1961).
+west_towers_m = 108.4 # Twin neo-Gothic openwork limestone spires (Bollé 1880-1906), both standing intact in mid-1944.
+model = "zagreb-cathedral"
+model_heading_deg = 84 # +X ENE toward the triple polygonal east apses (long edge bears 84.23 deg).
