@@ -2634,6 +2634,161 @@ blue-green and the Kaneo/Rila brick reads red-brown with no pink cast.
 | Samuel's Fortress | [From the SW at 280 m](../media/structures/ohrid-samuel-fortress.jpg) ([model](../media/structures/ohrid-samuel-fortress-model.jpg)): the polygonal citadel circuit with 18 towers, jagged broken wall heads, gate gaps and open tower stumps reads as the pre-2000-03 ruin; the walls trace the OSM ring and the town and lake lie beyond. Flaws: the walls read pale grey rather than the reference's weathered grey-brown; the ruined heads are simplified; the interior is empty (no 1944 buildings are known/modelled); the 2000-03 reconstructed battlements are correctly absent but the model is therefore less photogenic than modern photographs. |
 | Gjirokastër Castle | [From the SW at 450 m](../media/structures/gjirokaster-castle.jpg) ([model](../media/structures/gjirokaster-castle-model.jpg)): the 527 m long walled ridge with five bastions, the open wall heads, the 1932 prison block and the 1811-12 clock tower on the eastern prow read as Ali Pasha's castle; the long ridge and the town below are legible; the 1971 museum and 1983 stage are correctly absent. Flaws: the wall reads as a thin pale ribbon at this distance and the long ridge sits slightly right of centre over a large empty foreground slope; the battered wall faces are simplified; the interior is empty and the ridge terrain is smooth GLO-90. |
 
+### Karelian Isthmus (`karelia-isthmus-1944`, R29 companion) and Svir (`russia-svir-1944`, R31 companion)
+
+Six authored colour-only PBR GLBs (five in `karelia-isthmus-1944`, one in `russia-svir-1944`; `meshes/generate_lods=false`, zero embedded textures) depicting the verified **mid-June 1944** architectural exteriors — just prior to the 20 June 1944 capture of Vyborg and the 21 June 1944 Svir–Petrozavodsk offensive. All six anchor footprints were verified owned strictly by their target region via `structures_common.ownership_geometry` (zero overlap with `finland-south-1944` or `russia-northwest-1944`), and both regions are globe-only (`--globe`, `europe-geodetic-1944` GLO-90). Plain architectural exteriors only (no flags, banners, or regime insignia). All entries use `replace_generic = false` with suppression polygons in `game/assets/landmarks/precincts.tres`, so `--landmarks-only` rebuilt both bundles cleanly.
+
+**Consulted-and-excluded sources (licence):** during Wikimedia Commons category/file queries across `Category:Vyborg_Castle`, `Category:Historical_pictures_of_Vyborg_Castle`, `Category:Quality_images_of_Vyborg_Castle`, `Category:Round_tower_in_Vyborg`, `Category:Clock_tower_in_Vyborg`, `Category:Vyborg_Library`, `Category:Korela_fortress`, `Category:Round_Tower_of_Korela`, `Category:Old_Arsenal_of_Korela`, `Category:New_Arsenal_of_Korela`, and `Category:Alexandro-Svirsky_Monastery`, all `CC BY-SA` 2.0/3.0/4.0 files (e.g. `078-17 Старые фотографии Выборга.jpg`, `Clock Tower in Vyborg, 2012.jpg`, `9468. Vyborg. Library building.jpg`, `Aalto library 0/3/4.jpg`, `Viipuri Library Restoration 2005.jpg`, `129. Priozersk. Korela Fortress. Old Arsenal.JPG`, `KorelaFortress H=240m DJI 0126.jpg`, `Alexander-Svirsky monastery.jpg`) were skipped by licence and never downloaded or consulted. Only Public Domain, CC0, and CC BY files were consulted; none is embedded.
+
+| Site | Anchor, dimensions, consulted open-licence references & mid-June 1944 state |
+| --- | --- |
+| Vyborg Castle & St. Olaf's Tower (`vyborg-castle`, `karelia-isthmus-1944`) | Pinned `relation/19317626` (`northwestern-fed-district-261204.osm.pbf`; 116.523 × 159.951 m, heading 0.4264°, H0 = 6.95 m MSL). Island retaining seawall with sampled GLO-90 `dz` and −12.0 m underwater footings, inner green glacis/terrace, Main & East 4-storey granite castle ranges, North wing, Paradise Tower, Shoemaker's Tower, curved eastern bailey barracks/bastion, Commandant's House, and intact 48.6 m St. Olaf's Tower (square shaft, octagonal drum, observation gallery, dark weathered Baroque cupola). Consulted: PD (`Pietinen D1976-6-10922 (25506281884).jpg`, `Die Kunst in Finnland 1933 (125416032).jpg`), CC BY 4.0 (`20240522 Vyborg Castle 52.jpg`, `Hinaaja Kauko Viipurin linnan edustalla 1938 (HK19670603-32463).tif`, `Kvinnor och barn utanför Viborgs slott 1920-1939 SLSA 1248-b-13 foto 22.jpg`), CC BY 2.0 (`HS Ask 7.11, 1891 (16041569022).jpg`). |
+| Round Tower (`vyborg-round-tower`, `karelia-isthmus-1944`) | Pinned `way/86924608` (21.215 × 21.224 m, heading 41.1704°, H0 = 9.90 m MSL, −1.8 m footing). 1547–50 battered limewashed fieldstone drum with exposed granite patches, cantilevered SE oriel, wartime 1-storey Market Square wooden café vestibule (`-Y`), SW chimney, steep iron-red standing-seam ogee dome with 1941–44 galvanized repair patches, lantern cupola, and 26.0 m spire. Consulted: PD (`Pyorea torni Viipuri.jpg`, `Pyoreatorni.jpg`, `Finnish military parade Vyborg.jpg`), CC BY 4.0 (`20240519 Vyborg view 01.jpg`, `Flygfotografi över Viborg 1929-1939 SLSA 1248-b-13 foto 21.jpg`). |
+| Vyborg Clock Tower (`vyborg-clock-tower`, `karelia-isthmus-1944`) | Pinned `relation/2729305` (9.852 × 9.390 m, heading 330.1715°, H0 = 18.39 m MSL, −1.2 m footing). Intact medieval/18th-c. belfry beside the ruined Old Cathedral: square granite rubble base with brick arch traces, chamfered unequal-octagon limewashed shaft, classical gallery cornice and balustrade, octagonal clock drum with 4 circular black/gold dials, open columned neoclassical belfry arcade with suspended bell, oxidized copper bell-dome, brass orb, and 34.8 m finial. Consulted: PD (`Katumaisema Vesiportinkatu.jpg`, `Old Clock Tower of Vyborg.JPG`), CC BY 4.0 (`20240519 Vyborg view 10.jpg`, `20240523 Vyborg 201/202/203.jpg`, `20240523 Vyborg view 111/114.jpg`, `Gamla lutherska domkyrkans klocktorn i Viborg SLSA 1248-b-3 foto 3.jpg`), CC BY 3.0 (`Clock Tower Vbg 1.jpg`). |
+| Vyborg Library (`vyborg-library`, `karelia-isthmus-1944`) | Pinned `relation/2144530` (34.688 × 67.854 m, heading 8.4212°, H0 = 10.49 m MSL, −2.2 m concrete plinth). Alvar Aalto 1935 Functionalist library: taller Reading/Lending Hall volume (11.55 m parapet, 21 cylindrical roof skylights with 5 wartime-darkened/boarded bays), recessed vertical staircase glazing, projecting dark grey-slate entrance portico (`+X`), and lower Lecture Hall wing with panoramic curtain-wall glazing, mullions, and clerestory ribbon. Consulted: CC0 (`Viipurin kaupunginkirjasto, 2024.jpg`, `維堡圖書館模型.jpg`), CC BY 4.0 (`Arkkitehti Alvar Aallon suunnittelema, vuonna 1935 valmistunut Viipurin kaupunginkirjasto (HK19451228-89.38).tif`, `Alvar Aalto Library, Vyborg 01/02.jpg`, `Alvar Aalto Library Vyborg2/3.jpg`), CC BY 3.0 (`Aalto library.JPG`). |
+| Korela Fortress (`korela-fortress`, `karelia-isthmus-1944`) | Pinned `relation/1738744` (147.366 × 130.918 m, heading 39.5136°, H0 = 10.68 m MSL, −2.5 m footing). Vuoksi island star-fort perimeter with drystone granite boulder retaining revetment (`dz`-conforming), sloped olive-turf bastion ramparts, Round (Pugachevskaya) Gate Tower (`way/39863011`, iron-red conical standing-seam roof, timber lantern cupola, 21.5 m spire), Old Arsenal (`rel/1738743`), Cavalier Bastion / Powder Cellar mound (`rel/1738742`), whitewashed New Arsenal (`way/173090543`), and Guardhouse foundation (`way/252237331`). Consulted: PD (`Homann Erben, Plan des Castels Cronslot... (FL33122231 2370002).jpg`, `Regiones ad Simum Finnicum... btv1b84913427.jpg`), CC BY 3.0 (`Korela fortress - panoramio.jpg`, `Крепость Корела - Korela fortress - panoramio.jpg`, `Крепость "Корела". - panoramio.jpg`, `Крепость Корела - panoramio - OLEG PERLIN (1).jpg`), CC BY 2.0 (`Karelia, Russia (30075221037).jpg`, `Karelia, Russia (44292046594).jpg`). |
+| Alexander-Svirsky Monastery (`alexander-svirsky-monastery`, `russia-svir-1944`) | Pinned `relation/19278225` (274.442 × 662.669 m, heading 316.9424°, H0 = 27.00 m MSL). Twin monastic cloisters along the Lake Roshchinskoye ridge with baked per-building GLO-90 `dz` and −3.5 m masonry footings (hidden subterranean fit-check slab at −15.0..−14.2 m): Trinity Cloister (five-domed Trinity Cathedral, 1646 Three-Tented Belfry, Intercession Church & Refectory, St. John of Damascus Church, four cell quadrangle wings) and Transfiguration Cloister (single-domed Transfiguration Cathedral, SS. Zechariah & Elizabeth Church, domed Holy Gate / St. Nicholas Church flanked by Abbot's/Eastern wings, Brethren wing, 1903–04 34.5 m Bell Tower, Labourers' House, Well & Apparition Chapels) in weathered limewash and muted verdigris/oxidized sheet-metal cupolas. Consulted: PD (`Adrian of Ondrusov.jpg`, `Aleksander monastery2.jpg`), CC BY 3.0 (`Alexandro-Svirsky Monastery-12.jpg`, `Alexandro-Svirsky Monastery-4.jpg`). |
+
+Measured assets (`tools/blender/landmarks/check_fit.py` against final GLBs and resolved `landmarks.json`):
+
+| Model | LOD0 / LOD1 / LOD2 tris | GLB bytes | Textures | `plan_iou` | Centroid Δ (m) | Base–apex (m) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `vyborg-castle` | 1,868 / 1,456 / 970 | 242,416 | 0 | 0.9992 | (−0.027, −0.038) | −12.00 to +48.60 |
+| `vyborg-round-tower` | 4,118 / 1,442 / 430 | 302,616 | 0 | 0.9240 | (+0.536, −0.491) | −1.80 to +26.00 |
+| `vyborg-clock-tower` | 1,186 / 718 / 370 | 126,140 | 0 | 0.9284 | (−0.010, −0.003) | −1.20 to +34.80 |
+| `vyborg-library` | 1,446 / 810 / 168 | 122,452 | 0 | 0.9886 | (−0.139, +0.099) | −2.20 to +11.72 |
+| `korela-fortress` | 1,355 / 725 / 525 | 145,296 | 0 | 0.9917 | (−0.495, 0.000) | −2.50 to +21.50 |
+| `alexander-svirsky-monastery` | 6,058 / 2,882 / 2,042 | 520,704 | 0 | 0.9999 | (+0.008, +0.011) | −15.00 to +34.50 |
+
+#### In-engine review (Karelian Isthmus & Svir)
+
+Six 1280×720 noon `--globe` JPEG captures (quality 82, `--theatre europe-1944 --weather calm --air-start --no-hud`, GPU lock per run, isolated `XDG_DATA_HOME`), plus real-scale Blender model renders at `<id>-model.jpg`. Both bundles rebuilt via `--landmarks-only` with **0 issues**: `karelia-isthmus-1944` (2,425 cells, 194,946 records, 485 meshes, 5.6 MiB, 5 landmarks, digest `5daca9fef164c3452bdd84b3a1180df1bde4bf1eaecaef6d8f4198a5ab867840`), `russia-svir-1944` (1,535 cells, 39,532 records, 110 meshes, 1.3 MiB, 1 landmark, digest `ee266863da72ae37e980445dcb6a28be5d63b303129452dcd0a69298a2abe771`).
+
+| Site | In-game review and honest flaws |
+| --- | --- |
+| Vyborg Castle & St. Olaf's Tower | [From the SW at 240 m](../media/structures/vyborg-castle.jpg) ([model](../media/structures/vyborg-castle-model.jpg)): St. Olaf's white shaft and Baroque cupola, the granite main wings, seawall, green glacis, bridge, and Old Town read cleanly on Castle Island. Flaws: the 1944 island yard buildings inside the curtain are simplified to the main wings and Commandant's House; the bright outer grey terrain ring around the castle island is the 30 m DEM shoreline. |
+| Round Tower, Vyborg | [From the SE Market Square at 68 m](../media/structures/vyborg-round-tower.jpg) ([model](../media/structures/vyborg-round-tower-model.jpg)): unobstructed view of the limewashed fieldstone cylinder, cantilevered oriel, wartime Market Square vestibule, iron-red standing-seam dome with galvanized repair patches, lantern, and spire. Flaws: the exposed fieldstone patches read as flat dark squares at close range; neighbouring Market Square generic blocks remain large institutional slabs. |
+| Vyborg Clock Tower | [From the SSW at 82 m](../media/structures/vyborg-clock-tower.jpg) ([model](../media/structures/vyborg-clock-tower-model.jpg)): granite base, chamfered octagonal shaft, circular black-and-gold dials, open neoclassical belfry, and verdigris dome rise cleanly above Old Town. Flaws: the adjacent Old Cathedral ruin sits as an open-courtyard generic box beside it, and the modern neighbouring infill blocks crowd its flanks. |
+| Vyborg Library | [From the NE at 130 m](../media/structures/vyborg-library.jpg) ([model](../media/structures/vyborg-library-model.jpg)): offset white Functionalist volumes, dark grey-slate portico, panoramic curtain glazing, and 21 conical skylights (5 wartime-patched) sit clearly in the park. Flaws: Esplanade Park trees in the foreground are sparse and the 120 m ground ortho looks flat grey around the plinth. |
+| Korela Fortress | [From the SSE at 230 m](../media/structures/korela-fortress.jpg) ([model](../media/structures/korela-fortress-model.jpg)): olive-turf star-fort ramparts blend naturally with the Vuoksi island grass, with granite retaining revetment, Round Gate Tower, Old Arsenal, and whitewashed New Arsenal reading clearly. Flaws: a tiny orange-roofed generic toilet shed (`way/825049139`) outside the SE bastion wall sits slightly close to the berm; individual fieldstone courses are solid PBR tones. |
+| Alexander-Svirsky Monastery | [From the SW at 385 m](../media/structures/alexander-svirsky-monastery.jpg) ([model](../media/structures/alexander-svirsky-monastery-model.jpg)): both cloisters sit grounded on the Roshchinskoye ridge — Transfiguration Cathedral, 1903 Bell Tower, and Holy Gate in foreground; five-domed Trinity Cathedral and Three-Tented Belfry on the uphill knoll behind. Flaws: the distant Trinity Cloister still reads bright pale cream in full noon sun, and the central orchard slope between cloisters is smooth grass without individual fruit trees. |
+
+### Eastern Ukraine and Moldova batch (R30b Kharkiv, R30c Bender and Chișinău)
+
+Six authored mid-1944 GLBs across R30b `ukraine-east-1944` (Derzhprom,
+Annunciation Cathedral, Dormition Cathedral and the Alexander Bell Tower) and
+R30c `moldova-1944` (Bender Fortress, the Nativity Cathedral and its detached
+belfry). Both regions are **globe only** (`--globe`, `height_source =
+"geodetic"`, GLO-90). Each builder lives at
+`tools/blender/landmarks/build_<id>.py` and emits three colour-only PBR LODs
+(zero embedded textures, ≤ 35k LOD0 tris, ≤ 2.5 MB) with a `Grade` contact
+marker and a matching precinct polygon (and far-distance silhouette) in
+`game/assets/landmarks/precincts.tres`.
+
+OSM anchors are pinned objects in the stored extracts, not the live web map:
+Kharkiv `relation/1558382`, `way/1341861572`, `way/181581985` in
+`ukraine-261204.osm.pbf`; Bender `relation/7612783` (the citadel, with the
+outer `way/83052164` circuit authored in the same frame), Chișinău
+`way/25764333` and `way/549387560` in `moldova-261205.osm.pbf`. Two briefed
+sites were **skipped after the ownership check**: the Poltava Round Square and
+Holy Cross Monastery (both at 34.55-34.58 E) lie inside
+`ukraine-west-1944`'s `ownership_clip_deg` [23.2, 47.5, 35.0, 56.2], and
+Soroca Fortress (48.1617 N, 28.3056 E) falls inside the Geofabrik Ukraine
+border buffer, which precedes `moldova-1944` in
+`theatres/structures-regions.toml`; the builder would drop all three
+landmarks. They are recorded here rather than forced into a region that does
+not own them.
+
+All reference photographs consulted for shape, colour and 1944 state are
+strictly CC0, CC BY or public domain (per-file list below; none embedded).
+Consulted in Wikimedia Commons search results and **excluded by licence** (not
+downloaded or used): CC BY-SA 2.0/3.0/4.0 files across the sites, including
+`Derzhprom-Kharkiv-March-2021.jpg`, `Будинок держпромисловості (ДЕРЖПРОМ).jpg`,
+`Bundesarchiv Bild 183-B26472, Charkow, Soldat rasiert sich auf dem "Roten
+Platz".jpg`, `Gosprom1943.JPG`, `Annunciation Cathedral, Kharkiv - November
+2017.jpg`, `The Annunciation Cathedral in Kharkiv.jpg`,
+`Благовіщенський кафедральний собор (вул. Різдвяна, Харків).jpg`,
+`Uspensky sobor clergy house.jpg`, `LopanStrelkaKharkov.jpg`,
+`Courtyard and towers of Bender Fortress (April 2026).jpg`,
+`Catedrala Nasterea Domnului.jpg` and `Nativity Cathedral and Belfry in
+Chișinău.jpg`.
+
+| Site | Plan, period, dimensions and 1944-state evidence |
+| --- | --- |
+| Derzhprom, Kharkiv (`ukraine-east-1944`) | `relation/1558382` (building=public, Q1975624): Serafimov, Kravets and Felger's 1925-28 monolithic reinforced-concrete complex, 322.002 × 127.117 m outer multipolygon at 17,555 m² with four internal courtyards, long-edge bearing 359.8855°. UNESCO's Tentative List describes three groups of H-shaped blocks, 6-11 storeys, central blocks about 63 m high, and skybridges over the radial passages at the 3rd, 5th and 6th floors. **1944 state:** on the German retreat in August 1943 it was mined, set on fire and bombed; glazing, floors, doors and window frames burned, the sixth section's facade was partly destroyed, but the reinforced-concrete frame survived and restoration ran to 1947 (Living the War; Copernico; moniacs.kh.ua). The model follows the surveyed outer ring as a 16 m slab band round the open courts, with dark empty window bands, a collapsed north-east bay, soot on the upper walls and no 1955 television mast. |
+| Annunciation Cathedral, Kharkiv (`ukraine-east-1944`) | `way/1341861572` (Q578671): Lovtsov's Neo-Byzantine cathedral 1888-1901, 71 m long, 34 m facade, 59 m to the base of the central cross; five domes, red-brick and pale-plaster striped facades and a tiered 80 m bell tower (Wikipedia; ukraine-kiev-tour; Structurae). OSM ring 77.734 × 39.098 m at 2,562.5 m², long-edge bearing 52.1215°. **1944 state:** closed in 1930 and used as a stable and oil store, reopened for worship under the occupation in 1943 and left open; it stood weathered, with the wartime bells gone. The model carries the cathedral, the apse and the 80 m belfry at the west end inside the ring. |
+| Dormition Cathedral and Alexander Bell Tower, Kharkiv (`ukraine-east-1944`) | `way/181581985` (Q2381859): the 1771-77 baroque cathedral, 27.5 × 25 m in plan, and the 1821-44 Alexander Bell Tower, 89.5 m to the cross (68 m of masonry, 3.5 million bricks). OSM ring 59.249 × 34.475 m at 1,828.1 m², long-edge bearing 55.323°. **1944 state:** closed in 1924 and the city radio station from 1924 to 1941; in 1929 all five domes were demolished, the bells removed, the interior split by a new floor and the facade decoration damaged (ru.wikipedia). The cathedral survived the war while the surrounding blocks were destroyed. The model shows the stripped two-storey body with a low roof (the five copper domes are the 1970s-80s restoration), the two low yard ranges and the standing tower with no bells and no 1959 gilding. |
+| Bender (Tighina) Fortress (`moldova-1944`) | `relation/7612783` (the citadel, Q1968281) with the outer `way/83052164` circuit authored in the same frame. The Ottoman rebuilding of 1538-41, traditionally to Sinan's design: citadel quadrangle about 80 × 53 m with four corner towers (three round, one octagonal) and four square mid-side towers, walls almost 3 m thick, towers 10-12 m plus 2 m parapets; the lower fortress (1584) and outer bastioned enceinte (1617) over about 1.8 km, wall and rampart 14-15 m thick at the base (EU-CBM/UNDP report; MoldSU; Tighina Fortress). **1944 state:** a military base; the 1944 aerial photographs show the citadel and outer enceinte standing with the towers open and roofless, barracks inside and no post-2008 restoration. The model keeps weathered limestone, open tower tops and long barracks ranges, with no flags or insignia. |
+| Nativity Cathedral, Chișinău (`moldova-1944`) | `way/25764333` (Q5813126): Melnikov's Neoclassical Cathedral of Christ's Nativity, 1830-36, a Greek cross of four six-column Doric porticoes round a domed core. OSM Greek-cross ring 41.173 × 41.176 m at 1,293.9 m², long-edge bearing 19.9593°. **1944 state:** closed and turned into an exhibition hall in 1940, bombed in the war; the 1997 zinc dome and cross are not modelled, and the roof shows patched, uneven 1941 damage. |
+| Nativity Cathedral Belfry, Chișinău (`moldova-1944`) | `way/549387560` (historic=bell_tower, height=20 m): the original detached tower built with the cathedral in 1830-36, a square gate tower with an arched passage, three tiers and a small dome and cross. OSM 15.252 × 15.114 m ring (a 12.2 m core with four 1.5 m projections), bearing 20.5235°. **1944 state:** standing, weathered and ungilded; it was demolished by the Soviet authorities in 1962 and the present tower is the 1997 reconstruction. |
+
+Measured assets (official `tools/blender/landmarks/check_fit.py` output on
+built `landmarks.json`; `plan_iou` against the pinned OSM ring):
+
+| Model | LOD0 / LOD1 / LOD2 tris | GLB bytes | Textures | `plan_iou` | Centroid Δ (m) | Base–apex (m) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `derzhprom` | 4,136 / 3,482 / 1,214 | 463,900 | 0 | 0.6528\* | (+4.801, +1.621) | −6.0 to +63.0 |
+| `annunciation-cathedral-kharkiv` | 7,663 / 5,051 / 2,228 | 565,828 | 0 | 0.8564 | (+2.585, +1.545) | −5.0 to +78.9 |
+| `dormition-cathedral-kharkiv` | 5,120 / 4,348 / 668 | 494,812 | 0 | 0.8611 | (+1.350, +0.918) | −5.0 to +89.5 |
+| `bender-fortress` | 11,436 / 4,404 / 4,332 | 1,084,012 | 0 | 0.0153\* | (−91.253, −114.298) | −4.0 to +15.0 |
+| `chisinau-nativity-cathedral` | 3,696 / 2,444 / 2,300 | 268,932 | 0 | 0.8787 | (−0.075, +0.017) | −4.0 to +29.2 |
+| `chisinau-nativity-belfry` | 860 / 768 / 324 | 85,316 | 0 | 0.9262 | (+0.023, −0.036) | −4.0 to +19.9 |
+
+* Both low scores measure the enclosure, not a misplacement. The Derzhprom
+ring is the outer boundary of a thin H-plan building with four internal light
+wells (4,125 m², 23.5 % of the 17,555 m² ring). The authored 16 m slab band
+follows that outer boundary; its plan union is 14,164 m², of which 11,446 m²
+lies on the built footprint (the ring minus the wells, 13,430 m²) and 2,718 m²
+projects outside the surveyed wall line. `check_fit.py` compares against the
+filled outer ring (hence 0.6528); against the built footprint the masonry-only
+IoU is 0.7088. The open courts and the simplified inner edges of the wider
+bars are the difference, not a position error (centroid Δ +4.8, +1.6 m).
+Bender is anchored
+on the citadel (10,615 m²) while the authored model also carries the 1.8 km
+outer bastioned enceinte and barracks inside the same frame, exactly the
+Smolensk circuit case: the citadel walls and towers are in place, and the
+extra ring/enceinte area dominates the union. The collision hull stays on the
+citadel; a precinct polygon (the outer ring, normalised) removes the interior
+generic buildings.
+
+Per-file list of consulted reference photographs (Wikimedia Commons; strictly
+CC0, CC BY or Public Domain; none embedded):
+
+| File | Site | Licence |
+| --- | --- | --- |
+| `Kharkov Dzerzhinsky Square (1943).jpg` (TASS photochronicle) | Derzhprom | PD |
+| `Palace of industry.jpg` (1930s courtyard/skybridge view) | Derzhprom | PD |
+| `Автомобілі біля Держпрому (1930-ті роки), Харків.PNG` | Derzhprom | PD |
+| `Charkow (Ukraine)- Industriepalast - LABW - Staatsarchiv Freiburg W 134 Nr. 038074.jpeg` | Derzhprom | CC BY 4.0 |
+| `Derzhprom Kharkiv 2025 - 01.jpg` | Derzhprom | CC BY 4.0 |
+| `Kupechesky spusk.jpg` (early-20th-century postcard) | Annunciation Cathedral | PD |
+| `Old Kharkiv Annunciation Cathedral.jpg` (1846 church, context only) | Annunciation Cathedral | PD |
+| `Uspenskiy Cathedral in Kharkov circa 1900.jpg` | Dormition Cathedral | PD |
+| `Uspensky sobor s Moskovskoy.jpg` | Dormition Cathedral | PD |
+| `Buildings at Nikolaevskaya Square in Kharkov circa 1900.jpg` | Dormition Cathedral (context) | PD |
+| `BenderFortressAerial1944.jpg` (1944 aerial) | Bender Fortress | PD |
+| `Бендерская крепость 1944.jpg` (1944 aerial) | Bender Fortress | PD |
+| `Catedrala Nasterea Domnului (2471303147).jpg` | Nativity Cathedral | CC BY 2.0 |
+| `The Bell Tower (2472094886).jpg` | Nativity Belfry | CC BY 2.0 |
+
+#### In-engine review (Eastern Ukraine and Moldova batch)
+
+The captures are 1280×720 JPEGs (quality 84) from the Europe theatre on the
+globe (`--globe --theatre europe-1944 --weather calm --air-start --autopilot
+--no-hud --bandits 0`, fixed camera via `--screenshot-target`, GPU lock per
+run, isolated `XDG_DATA_HOME`). The model images are real-scale Blender
+renders of the final GLBs. Every log loads the two local bundles
+(`ukraine-east-1944 (21658 cells, 2572 blocks)`, `moldova-1944 (5912, 674)`)
+and three landmarks each, with 211 authored precincts.
+
+| Site | In-game review (~90-330 m) |
+| --- | --- |
+| Derzhprom | [From the NE at 330 m](../media/structures/derzhprom.jpg) ([model](../media/structures/derzhprom-model.jpg)): the 322 m three-group stepped complex with its dark horizontal window bands reads against Freedom Square; the 6/8/10-storey steps and the three front towers are present, and the missing glazing is visible as black bands. Honest flaws: from this angle the central 63 m tower does not stand clearly above the 54 m central band, so the stepped pyramid is subtler than in period photographs; the burnt roof and the collapsed north-east bay read only as darker patches at this range; the generic neighbours' large dark roofs dominate the foreground; the concrete reads light warm grey in noon sun (the first in-game pass was near-white and the albedo was lowered ~28 %). |
+| Annunciation Cathedral | [From the SE at 240 m](../media/structures/annunciation-cathedral-kharkiv.jpg) ([model](../media/structures/annunciation-cathedral-kharkiv-model.jpg)): the red-brown and pale striped body, the five green domes and the 80 m striped belfry read clearly on the edge of the open river/square; the brick is red-brown, not pink. Honest flaws: the foreground is generic city fabric and the river; the 1944 weathered state and the empty belfry are not legible at this distance; the west view is blocked by the tower, so the body is shown from the SE. |
+| Dormition Cathedral and Alexander Bell Tower | [From the NE at 150 m](../media/structures/dormition-cathedral-kharkiv.jpg) ([model](../media/structures/dormition-cathedral-kharkiv-model.jpg)): the 89.5 m octagonal-belfry tower is unmistakable and the stripped cathedral body with its low roof sits beside it; the two low yard ranges widen the historic block. Honest flaws: the dome-less 1944 body reads as a plain pale hall and is hard to separate from the generic neighbours; the tower's dome reads more like a spire; the interior of the belfry is dark and empty (no bells, correct for 1944); the 1970s-80s domes are correctly absent, which makes the model less photogenic than the modern site. |
+| Bender (Tighina) Fortress | [From the SE at 230 m over the citadel](../media/structures/bender-fortress.jpg) ([model](../media/structures/bender-fortress-model.jpg)): the citadel quadrangle with its eight roofless towers (round corners, square mid-side towers), the gate passage and the outer enceinte wall on the right read on the Dniester bank; the 1944 open tower tops are modelled. Honest flaws: the interior is the bright open terrain field (the six authored barracks ranges are small and far from the citadel), the outer bastion relief is subtle at this angle, and the ramparts read pale limestone/earth rather than the darker weathered wall of the photographs. |
+| Nativity Cathedral | [From the SE at 150 m](../media/structures/chisinau-nativity-cathedral.jpg) ([model](../media/structures/chisinau-nativity-cathedral-model.jpg)): the Greek cross with four six-column Doric porticoes, pediments, the green dome and the detached belfry at the left read in the cathedral square; the 19th-century dome shape (no 1997 zinc) is kept. Honest flaws: the square is a large empty green field with generic blocks at its edge; the 1941 patched roof is not visible from this angle; the portico columns are simple cylinders. |
+| Nativity Belfry | [From the SSE at 90 m](../media/structures/chisinau-nativity-belfry.jpg) ([model](../media/structures/chisinau-nativity-belfry-model.jpg)): the cross-shaped gate base with its passage, three diminishing tiers, octagonal drum and small dome read as the original detached tower. Honest flaws: at 20 m over a 15 m cross base the tower is squat compared with the pre-1962 photographs, whose exact height is uncertain; the belfry openings are shallow dark panels; the reconstructed 1997 tower behind is not modelled. |
 ### Switzerland (`switzerland-1944`)
 
 Eight intact **mid-1944** neutral-state architectural landmarks authored for R27 `switzerland-1944` (`--theatre europe-1944` flat square, colour-only PBR GLBs, `meshes/generate_lods = false`, 0 textures, zero flags/banners/insignia). Built from the pinned `switzerland-261204.osm.pbf` (`27dea6e4…`) rings/building parts and regional height sources (`europe-30m-tiles-1944`, `alps-1944`, `massif-central-1944`), with local `--landmarks-only` bundle rebuild (`9,090` cells, `2,593,721` records, `20,795` meshes, `82.5 MiB`, `8` landmarks, `0` skipped, `check_structures.py` `0` issues, digest `051c84bff87d5c2e079d0548ed1ebcd27d33e53a88b292164c310583a5de7c0e`, `9,822` files) and regenerated `game/assets/starts/start_locations_landmarks.json` (`378` starts, `8` Switzerland).

@@ -57,6 +57,7 @@ public sealed partial class TerrainWorld : Node3D
 
     private ITerrainSource _map = null!;
     private ShaderMaterial _material = null!;
+    private ShaderMaterial _lowlandMaterial = null!;
     private MeshInstance3D? _baseNode;
     private FarTerrainLod? _farTerrain;
     internal GlobeRender? Globe { get; set; }
@@ -115,6 +116,15 @@ public sealed partial class TerrainWorld : Node3D
     internal ShaderMaterial? ForestCanopyMaterial =>
         EnableForestCanopy && DisplayServer.GetName() != "headless" ? _material : null;
 
+    internal ShaderMaterial? ForestCanopyLowlandMaterial =>
+        EnableForestCanopy && DisplayServer.GetName() != "headless" ? _lowlandMaterial : null;
+
+    private void SetTerrainParameter(StringName name, Variant value)
+    {
+        _material?.SetShaderParameter(name, value);
+        _lowlandMaterial?.SetShaderParameter(name, value);
+    }
+
     public void Build(
         ITerrainSource map, string textureDirectory,
         MountainPatchManager? patchManager = null, WaterMask? waterMask = null,
@@ -148,9 +158,9 @@ public sealed partial class TerrainWorld : Node3D
         // Keep the far-field mesh at roughly 200 × 200 quads regardless of map size.
         _baseStepMeters = Math.Max(
             MinBaseStepMeters, (_mapSizeMeters + MaxBaseQuads - 1) / MaxBaseQuads);
-        _material = CreateMaterial(map, _textureDirectory);
+        (_material, _lowlandMaterial) = CreateMaterials(map, _textureDirectory);
         if (GeographicTerrain is { } geographic && DisplayServer.GetName() != "headless")
-            _geodeticImagery = new GeodeticImagery(geographic, _material);
+            _geodeticImagery = new GeodeticImagery(geographic, _material, _lowlandMaterial);
         if (_waterways is not null && _waterwayData is not null)
         {
             _riverMaterial = CreateWaterMaterial();
@@ -159,7 +169,7 @@ public sealed partial class TerrainWorld : Node3D
             {
                 _farWater = new FarWaterMask { Name = "FarWaterMask" };
                 AddChild(_farWater);
-                _farWater.Build(_waterwayData, _material);
+                _farWater.Build(_waterwayData, _material, _lowlandMaterial);
                 if (_renderOrigin is { } origin)
                     _farWater.SetRenderOrigin(origin);
             }
@@ -200,7 +210,7 @@ public sealed partial class TerrainWorld : Node3D
                 GeographicHeightByRing = GeographicTerrain is null ? null : GeographicFarRingHeightAt,
             };
             AddChild(_farTerrain);
-            _farTerrain.Build(_material, _mapHalfMeters, FarMeshHeightAt);
+            _farTerrain.Build(_material, _mapHalfMeters, FarMeshHeightAt, _lowlandMaterial);
             if (_lodDebug == 1)
                 _farTerrain.SetLodTint();
             _farTerrain.SetOuterRadius(_outerViewMeters);
@@ -281,7 +291,7 @@ public sealed partial class TerrainWorld : Node3D
     internal void SetLodDebugOverride(int mode)
     {
         _lodDebug = mode;
-        _material?.SetShaderParameter("lod_debug", mode);
+        SetTerrainParameter("lod_debug", mode);
         if (mode == 1)
         {
             foreach (Chunk chunk in _chunks.Values)
@@ -791,11 +801,14 @@ public sealed partial class TerrainWorld : Node3D
             25 << lod,
             out bool hasRockPotential);
 
+        ShaderMaterial chunkMaterial = hasRockPotential ? _material : _lowlandMaterial;
         if (_chunks.TryGetValue(key, out Chunk? chunk))
         {
             chunk.Node.Mesh = mesh;
             chunk.Lod = lod;
-            chunk.Node.SetInstanceShaderParameter("rock_chunk_enable", hasRockPotential ? 1.0f : 0.0f);
+            chunk.Node.MaterialOverride = chunkMaterial;
+            if (hasRockPotential)
+                chunk.Node.SetInstanceShaderParameter("rock_chunk_enable", 1.0f);
             if (_lodDebug == 1)
                 SetChunkLodTint(chunk.Node, lod);
             chunk.Node.CastShadow = lod <= 1
@@ -808,14 +821,15 @@ public sealed partial class TerrainWorld : Node3D
         {
             Name = $"Chunk_{key.X}_{key.Y}",
             Mesh = mesh,
-            MaterialOverride = _material,
+            MaterialOverride = chunkMaterial,
             Layers = 1u | TerrainDecalLayer,
             CastShadow = lod <= 1
                 ? GeometryInstance3D.ShadowCastingSetting.On
                 : GeometryInstance3D.ShadowCastingSetting.Off,
             Position = new Vector3(0.0f, ChunkLiftMeters, 0.0f),
         };
-        node.SetInstanceShaderParameter("rock_chunk_enable", hasRockPotential ? 1.0f : 0.0f);
+        if (hasRockPotential)
+            node.SetInstanceShaderParameter("rock_chunk_enable", 1.0f);
         AddChild(node);
         Globe?.Place(node, east + ChunkSizeMeters / 2.0, north + ChunkSizeMeters / 2.0,
             gridUv: true, exactMesh: true);
@@ -887,7 +901,7 @@ public sealed partial class TerrainWorld : Node3D
             return;
         float fx = (float)(_focus.X - (_renderOrigin?.East ?? 0.0));
         float fz = (float)(_focus.Z + (_renderOrigin?.North ?? 0.0));
-        _material.SetShaderParameter("terrain_focus", new Vector2(fx, fz));
+        SetTerrainParameter("terrain_focus", new Vector2(fx, fz));
     }
 
     private double SampleNearLevel(double east, double north, int stepMeters, out Vector3 normalGodot)
@@ -1484,24 +1498,32 @@ public sealed partial class TerrainWorld : Node3D
         return raw = _map.HeightAt(east, north);
     }
 
-    private ShaderMaterial CreateMaterial(ITerrainSource map, string directory)
+    private (ShaderMaterial Rock, ShaderMaterial Lowland) CreateMaterials(ITerrainSource map, string directory)
     {
-        var shader = GD.Load<Shader>("res://assets/shaders/terrain.gdshader");
-        var material = new ShaderMaterial { Shader = shader };
-        material.SetShaderParameter("lod_debug", _lodDebug);
+        var rockShader = GD.Load<Shader>("res://assets/shaders/terrain.gdshader");
+        var lowlandShader = GD.Load<Shader>("res://assets/shaders/terrain_lowland.gdshader");
+        var rockMaterial = new ShaderMaterial { Shader = rockShader };
+        var lowlandMaterial = new ShaderMaterial { Shader = lowlandShader };
+        void SetBoth(StringName name, Variant value)
+        {
+            rockMaterial.SetShaderParameter(name, value);
+            lowlandMaterial.SetShaderParameter(name, value);
+        }
+
+        SetBoth("lod_debug", _lodDebug);
 
         Texture2D? ortho = GeographicTerrain is null ? LoadTexture($"{directory}/{map.Meta.OrthoFile}") : null;
         Texture2D? landcover = GeographicTerrain is null ? LoadTexture($"{directory}/{map.Meta.LandcoverFile}") : null;
-        material.SetShaderParameter("geo_photo", GeographicTerrain is not null);
+        SetBoth("geo_photo", GeographicTerrain is not null);
         _orthoTexture = ortho;
         if (ortho is not null)
         {
-            material.SetShaderParameter("ortho_tex", ortho);
+            SetBoth("ortho_tex", ortho);
         }
 
         if (landcover is not null)
         {
-            material.SetShaderParameter("landcover_tex", landcover);
+            SetBoth("landcover_tex", landcover);
         }
 
         // Far forest canopy (spec 0017): the forest bundle writes a mask over the
@@ -1512,9 +1534,9 @@ public sealed partial class TerrainWorld : Node3D
             ? LoadTexture($"{directory}/forests/canopy.png.bin") : null;
         if (canopy is not null)
         {
-            material.SetShaderParameter("canopy_tex", canopy);
-            material.SetShaderParameter("canopy_enabled", 1.0f);
-            material.SetShaderParameter("canopy_height_m", 22.0f);
+            SetBoth("canopy_tex", canopy);
+            SetBoth("canopy_enabled", 1.0f);
+            SetBoth("canopy_height_m", 22.0f);
             GD.Print($"Terrain: forest canopy loaded from {directory}/forests");
 
             string manifestPath = $"{directory}/forests/manifest.json";
@@ -1530,20 +1552,23 @@ public sealed partial class TerrainWorld : Node3D
                     if (canopyEast is not null)
                     {
                         _canopyEastRect = eastRect;
-                        material.SetShaderParameter("canopy_east_tex", canopyEast);
-                        material.SetShaderParameter("canopy_east_enabled", 1.0f);
-                        ApplyCanopyEastRect(material);
+                        SetBoth("canopy_east_tex", canopyEast);
+                        SetBoth("canopy_east_enabled", 1.0f);
+                        ApplyCanopyEastRect(rockMaterial);
+                        ApplyCanopyEastRect(lowlandMaterial);
                         GD.Print($"Terrain: east forest canopy loaded from {directory}/forests/{canopyManifest.CanopyEastFile}");
                     }
                 }
             }
         }
 
-        material.SetShaderParameter("map_rect", MapRect());
-        ApplyRockOriginWrap(material);
-        ApplyRockTextures(material);
-        ApplyWaterMask(material);
-        return material;
+        Vector4 rect = MapRect();
+        SetBoth("map_rect", rect);
+        ApplyRockOriginWrap(rockMaterial);
+        ApplyRockTextures(rockMaterial);
+        ApplyWaterMask(rockMaterial);
+        ApplyWaterMask(lowlandMaterial);
+        return (rockMaterial, lowlandMaterial);
     }
 
     private static void ApplyRockTextures(ShaderMaterial material)
@@ -1692,7 +1717,10 @@ public sealed partial class TerrainWorld : Node3D
         if (_riverMaterial is not null)
             ApplyWaterEnvironment(_riverMaterial);
         if (_farWater is not null)
+        {
             ApplyWaterLighting(_material);
+            ApplyWaterLighting(_lowlandMaterial);
+        }
         if (_seaMaterial is not null)
             ApplyWaterEnvironment(_seaMaterial);
     }
@@ -1763,13 +1791,15 @@ public sealed partial class TerrainWorld : Node3D
             return;
         }
 
-        _material.SetShaderParameter("map_rect", MapRect());
+        SetTerrainParameter("map_rect", MapRect());
         ApplyRockOriginWrap(_material);
         ApplyTerrainFocus();
         ApplyCanopyEastRect(_material);
-        _material.SetShaderParameter("forest_page_origin",
+        ApplyCanopyEastRect(_lowlandMaterial);
+        SetTerrainParameter("forest_page_origin",
             new Vector2((float)origin.East, (float)-origin.North));
         ApplyWaterMask(_material);
+        ApplyWaterMask(_lowlandMaterial);
         if (_seaNode?.MaterialOverride is ShaderMaterial seaMaterial)
             ApplyWaterMask(seaMaterial);
         if (_seaMaterial is not null)
@@ -1968,26 +1998,26 @@ public sealed partial class TerrainWorld : Node3D
     {
         if (_patchManager is null || _patchManager.DetailOrthoTexture is null)
         {
-            _material.SetShaderParameter("detail_enabled", 0.0f);
+            SetTerrainParameter("detail_enabled", 0.0f);
             return;
         }
 
         Vector4 rect = _patchManager.DetailOrthoRect;
         float ox = (float)(_renderOrigin?.East ?? 0.0);
         float oz = (float)(_renderOrigin?.North ?? 0.0);
-        _material.SetShaderParameter("detail_tex", _patchManager.DetailOrthoTexture);
-        _material.SetShaderParameter(
+        SetTerrainParameter("detail_tex", _patchManager.DetailOrthoTexture);
+        SetTerrainParameter(
             "detail_rect", new Vector4(rect.X - ox, rect.Y + oz, rect.Z, rect.W));
-        _material.SetShaderParameter("ortho_tile_coverage", _patchManager.DetailOrthoCoverage);
-        _material.SetShaderParameter("ortho_coarse_tiles", _patchManager.DetailOrthoCoarseCoverage);
-        _material.SetShaderParameter("detail_enabled", 1.0f);
+        SetTerrainParameter("ortho_tile_coverage", _patchManager.DetailOrthoCoverage);
+        SetTerrainParameter("ortho_coarse_tiles", _patchManager.DetailOrthoCoarseCoverage);
+        SetTerrainParameter("detail_enabled", 1.0f);
     }
 
     private void ApplyInset(string prefix, Inset? inset)
     {
         if (inset is null)
         {
-            _material.SetShaderParameter($"{prefix}_enabled", 0.0f);
+            SetTerrainParameter($"{prefix}_enabled", 0.0f);
             return;
         }
 
@@ -1997,11 +2027,11 @@ public sealed partial class TerrainWorld : Node3D
         float oz = (float)(_renderOrigin?.North ?? 0.0);
         float centerX = (float)layer.OffsetEast - ox;
         float centerZ = (float)(-layer.OffsetNorth) + oz;
-        _material.SetShaderParameter($"{prefix}_tex", inset.Texture);
-        _material.SetShaderParameter(
+        SetTerrainParameter($"{prefix}_tex", inset.Texture);
+        SetTerrainParameter(
             $"{prefix}_rect",
             new Vector4(centerX - half, centerZ - half, half * 2.0f, half * 2.0f));
-        _material.SetShaderParameter($"{prefix}_enabled", 1.0f);
+        SetTerrainParameter($"{prefix}_enabled", 1.0f);
     }
 
     private static Texture2D? LoadTexture(string path)

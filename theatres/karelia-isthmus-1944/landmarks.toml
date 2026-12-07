@@ -1,0 +1,64 @@
+# R29 companion (spec 0010, karelia-isthmus-1944). Geometry anchors are from
+# the pinned north-western federal district extract
+# (northwestern-fed-district-261204.osm.pbf). Region is globe-only (--globe);
+# game height source is europe-geodetic-1944 (GLO-90). Period state is
+# mid-June 1944 (just before Vyborg fell on 20 June 1944). Plain architectural
+# exteriors only (no flags, banners, or regime insignia).
+
+[[landmark]]
+id = "vyborg-castle"
+name = "Vyborg (Viipuri) Castle & St. Olaf's Tower"
+kind = "castle"
+source = "osm"
+osm = "relation/19317626"
+height_m = 14.2 # Main & East 4-storey fieldstone castle ranges (~14.2 m eaves, ~19.6 m ridge) inside the island seawall.
+keep_m = 48.6 # St. Olaf's Tower (48.6 m to the cupola finial; square shaft, octagonal upper drum, dark weathered Baroque cupola intact in mid-June 1944).
+replace_generic = false
+model = "vyborg-castle"
+model_heading_deg = 0.4264 # +X north along the oriented envelope (long edge bears 0.4264 deg, +Y west).
+
+[[landmark]]
+id = "vyborg-round-tower"
+name = "Round Tower (Pyorea torni), Vyborg"
+kind = "castle"
+source = "osm"
+osm = "way/86924608"
+height_m = 11.7 # Cylindrical masonry drum eaves (~11.7 m), 21.2 m outer diameter.
+keep_m = 26.0 # Steep domed standing-seam roof, lantern cupola, and slender spire finial (~26 m apex).
+replace_generic = false
+model = "vyborg-round-tower"
+model_heading_deg = 41.1704 # +X NE along the oriented envelope (41.1704 deg), -Y SE toward Market Square.
+
+[[landmark]]
+id = "vyborg-clock-tower"
+name = "Vyborg Clock Tower (Kellotorni)"
+kind = "belfry"
+source = "osm"
+osm = "relation/2729305"
+height_m = 34.8 # Square granite base, chamfered octagonal shaft (~20.4 m), octagonal clock drum, open columned belfry, oxidized copper dome, orb, and finial (~34.8 m apex).
+replace_generic = false
+model = "vyborg-clock-tower"
+model_heading_deg = 330.1715 # +X NNW along the oriented envelope (330.1715 deg), +Y WSW.
+
+[[landmark]]
+id = "vyborg-library"
+name = "Vyborg Library (Alvar Aalto)"
+kind = "chateau"
+source = "osm"
+osm = "relation/2144530"
+height_m = 11.7 # Offset white Functionalist volumes: lower Lecture Hall wing (~7.1 m) and Reading/Lending Hall (~11.55 m parapet, 21 conical roof skylights with wartime patches).
+replace_generic = false
+model = "vyborg-library"
+model_heading_deg = 8.4212 # +X NNE toward park (8.4212 deg), +Y WNW, -Y ESE toward Suvorov Ave.
+
+[[landmark]]
+id = "korela-fortress"
+name = "Korela Fortress (Kakisalmi / Priozersk)"
+kind = "castle"
+source = "osm"
+osm = "relation/1738744"
+height_m = 4.4 # Bastion earth ramparts (~3.85 m) and Old/New Arsenals (~4.4-4.7 m eaves, ~9.2 m ridge).
+keep_m = 21.5 # Round (Pugachevskaya) Gate Tower conical standing-seam roof, timber lantern cupola, and finial (~21.5 m apex).
+replace_generic = false
+model = "korela-fortress"
+model_heading_deg = 39.5136 # +X NE along the oriented envelope (39.5136 deg), +Y NW.

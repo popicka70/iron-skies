@@ -1,0 +1,75 @@
+# R30c moldova-1944 (spec 0010, globe only). Landmark geometry anchors are
+# from the pinned Moldova extract (moldova-261205.osm.pbf); period state,
+# dimensions and licences are recorded in docs/art/landmark-references.md and
+# the measured-asset table there lists tris/bytes/fit for every model.
+#
+# OSM objects: © OpenStreetMap contributors (ODbL 1.0). Ids were found by name
+# and tag with pyosmium over the pinned extract, not on the website. Heights
+# are metres above the landmark's ground. Moldova was Romanian from 1941 to
+# 1944; Chișinău and Bender were retaken in the Jassy-Kishinev operation in
+# late August 1944. Plain exteriors, no regime insignia.
+#
+# Soroca Fortress (48.1617, 28.3056) was skipped: the point lies inside
+# ukraine-west-1944's extract-outline ownership area (the Geofabrik Ukraine
+# border buffer crosses the Dniester there) and that region precedes this one
+# in theatres/structures-regions.toml, so the build would drop it. Report to
+# the orchestrator; it belongs to the ukraine-west lane or needs an ownership
+# rule change.
+
+[[landmark]]
+id = "bender-fortress"
+name = "Bender (Tighina) Fortress"
+kind = "castle"
+source = "osm"
+# `relation/7612783` (building=yes, historic=castle, wikidata Q1968281), the
+# citadel of the Ottoman fortress rebuilt 1538-41 on the Dniester, traditionally
+# to Sinan's design. Quadrangle about 80 x 53 m, four corner towers (three
+# round, one octagonal) and four square mid-side towers, walls almost 3 m
+# thick and towers 10-12 m plus 2 m parapets (EU-CBM/UNDP report). The lower
+# fortress (1584) and the 1617 bastioned outer enceinte (way/83052164, about
+# 1.8 km, 14-15 m thick wall/rampart) are authored in the same frame. The
+# 1944 aerial shows the towers open and roofless, barracks inside and no
+# post-2008 restoration. The anchor ring is the citadel so the collision hull
+# does not become a 1 km box; the precinct (the outer ring) removes the citadel
+# and interior generic buildings at runtime, so the cells stay untouched and
+# the guarded --landmarks-only path remains valid.
+osm = "relation/7612783"
+height_m = 13.0
+replace_generic = false
+model = "bender-fortress"
+model_heading_deg = 145.0 # +X SSE; OSM envelope long edge 144.5809 deg.
+
+[[landmark]]
+id = "chisinau-nativity-cathedral"
+name = "Nativity Cathedral, Chișinău"
+kind = "cathedral"
+source = "osm"
+# `way/25764333` (building=cathedral, wikidata Q5813126), Melnikov's
+# Neoclassical Cathedral of Christ's Nativity, 1830-36: a Greek cross of four
+# six-column Doric porticoes round a domed core. OSM ring 41.173 x 41.176 m
+# (10 m arms), long-edge bearing 19.9593 deg, +X WSW toward the west front
+# and the detached belfry. Closed and converted to an exhibition hall in
+# 1940, bombed in the war; the 1997 zinc dome and cross are not modelled.
+osm = "way/25764333"
+height_m = 29.0 # Weathered 19th-century dome and cross above the 10 m cornice.
+replace_generic = false
+model = "chisinau-nativity-cathedral"
+model_heading_deg = 200.0 # +X WSW toward the belfry; OSM envelope edge.
+
+[[landmark]]
+id = "chisinau-nativity-belfry"
+name = "Nativity Cathedral Belfry, Chișinău"
+kind = "belfry"
+source = "osm"
+# `way/549387560` (building=yes, historic=bell_tower, height=20 m), the
+# original detached bell tower built with the cathedral in 1830-36: a square
+# gate tower with an arched passage, three tiers and a small dome and cross.
+# It stood until the Soviets demolished it in 1962; the present tower is the
+# 1997 reconstruction. 15.252 x 15.114 m ring, bearing 20.5235 deg; 20 m apex.
+osm = "way/549387560"
+height_m = 20.0
+shaft_m = 15.8
+top = "lantern"
+replace_generic = false
+model = "chisinau-nativity-belfry"
+model_heading_deg = 20.5 # +X NNE; OSM envelope long edge.
