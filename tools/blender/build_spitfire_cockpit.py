@@ -123,11 +123,13 @@ def build(atlas: str, output: Path, exterior: Path):
 
     reset_scene()
     collection = new_collection("HeroCockpit")
-    panel = material("CockpitCrackle", (.022, .023, .022), .66)
-    blind = material("CockpitBlind", (.012, .013, .012), .72)
-    paint = material("CockpitPaint", (.112, .148, .092), .52, .14)
-    rail = material("CockpitFrame", (.084, .112, .072), .44, .24)
-    black = material("CockpitBakelite", (.028, .024, .020), .40)
+    panel = material("CockpitCrackle", (.038, .041, .039), .56)
+    blind = material("CockpitBlind", (.026, .029, .027), .62)
+    paint = material("CockpitPaint", (.220, .290, .185), .50, .10)
+    rail = material("CockpitFrame", (.175, .235, .148), .44, .18)
+    black = material("CockpitBakelite", (.034, .030, .027), .38)
+    bakelite_brown = material("CockpitBakeliteBrown", (.185, .052, .028), .36)
+    alloy = material("CockpitAlloy", (.42, .44, .41), .32, .76)
     steel = material("CockpitSteel", (.32, .34, .31), .34, .74)
     silver = material("CockpitFasteners", (.28, .29, .26), .40, .62)
     brass = material("CockpitBrass", (.34, .21, .072), .42, .68)
@@ -136,11 +138,11 @@ def build(atlas: str, output: Path, exterior: Path):
     pad = material("CockpitLeather", (.038, .026, .019), .68)
     webbing = material("CockpitWebbing", (.30, .24, .128), .88, double_sided=True)
     rubber = material("CockpitRubber", (.028, .030, .025), .80)
-    ink = material("CockpitNeedle", (.80, .76, .58), .58)
+    ink = material("CockpitNeedle", (.84, .80, .62), .55)
     buff = material("CockpitBall", (.74, .65, .44), .44)
     glass = material("CockpitGlass", (.55, .72, .67), .17, alpha=.10, double_sided=True)
     gauge_glass = material("CockpitGaugeGlass", (.60, .70, .69), .21, alpha=.065, double_sided=True)
-    dial = image_material("CockpitDialAtlas", atlas, roughness=.72)
+    dial = image_material("CockpitDialAtlas", atlas, roughness=.68)
     live = []
 
     def mesh(name, verts, faces, mat, smooth=False):
@@ -275,17 +277,24 @@ def build(atlas: str, output: Path, exterior: Path):
         return (((slot % COLS) * CELL + 2 + tile * u) / SIZE,
                 1 - ((slot // COLS) * CELL + 2 + tile * (1 - v)) / SIZE)
 
-    def rim(name, x, y, z, r):
-        profile = [(1.07, .010), (1.07, -.003), (1.026, -.009), (1.0, -.011),
-                   (.89, -.008), (.86, .002)]
-        n = 48
+    def rim(name, x, y, z, r, bezel_mat=None):
+        """Deep machined instrument bezel with outer mounting collar, bevelled barrel,
+        and inner recess (zero floating dials)."""
+        bmat = bezel_mat or black
+        profile = [
+            (1.11, .014), (1.11, .001), (1.065, -.004), (1.035, -.011),
+            (.995, -.0135), (.925, -.012), (.885, -.0075), (.865, .003),
+        ]
+        n = 40
         verts = [(x + vx, yy, z + vz) for rr, off in profile for vx, yy, vz in circular(rr * r, y + off, n)]
         obj = mesh(name, verts,
                    [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j)
-                    for i in range(len(profile) - 1) for j in range(n)], black, smooth=True)
-        obj.data.materials.append(steel)
-        for poly in list(obj.data.polygons)[2 * n:3 * n]:
-            poly.material_index = 1
+                    for i in range(len(profile) - 1) for j in range(n)], bmat, smooth=True)
+        # Subtle worn metallic inner bevel highlight on black flight bezels
+        if bmat == black:
+            obj.data.materials.append(steel)
+            for poly in list(obj.data.polygons)[3 * n:4 * n]:
+                poly.material_index = 1
 
     def face(name, x, y, z, r, slot=None):
         verts = circular(r, 0)
@@ -339,9 +348,9 @@ def build(atlas: str, output: Path, exterior: Path):
         live.append(obj)
         return obj
 
-    def screw(x, y, z, r=.0038):
-        bevel(disk("Screw", x, y, z, r, .0025, silver, 16), .00055, 2)
-        block("Screw slot", (x, y - .0015, z), (1.25 * r, .0007, .00065), black, edge=.0002,
+    def screw(x, y, z, r=.0034):
+        disk("Screw", x, y, z, r, .0026, silver, 10)
+        block("Screw slot", (x, y - .0016, z), (1.22 * r, .0007, .00065), black, edge=.00018,
               rotation=(0, x * 83 + z * 37, 0))
 
     def rivet(name, p, normal, radius, mat):
@@ -349,8 +358,8 @@ def build(atlas: str, output: Path, exterior: Path):
         axis = Vector(normal).normalized()
         u = axis.cross(Vector((0, 1, 0)) if abs(axis.y) < .9 else Vector((1, 0, 0))).normalized()
         v = axis.cross(u)
-        rings = [(1.0, 0), (1.0, .13), (.83, .35), (.51, .49), (.16, .54)]
-        n = 16
+        rings = [(1.0, 0), (.82, .34), (.36, .52)]
+        n = 8
         verts = [Vector((x, y, z)) + radius * (h * axis + r * (math.cos(a) * u + math.sin(a) * v))
                  for r, h in rings for a in (math.tau * i / n for i in range(n))]
         mesh(name, verts, [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j)
@@ -377,131 +386,245 @@ def build(atlas: str, output: Path, exterior: Path):
         return belly + (sill - belly) * (h ** 2.4)
 
     # -----------------------------------------------------------------------
-    # AP 1565J instrument bulkhead & shock-mounted blind-flying six-pack
-    # Fitted inside MH434 upper cowling taper at y=0.583
+    # AP 1565J instrument bulkhead, riveted green upper/lower arches, bolted
+    # sight crossbar, & arched-crest shock-mounted blind-flying six-pack
     # -----------------------------------------------------------------------
-    arch = [(-.352, .197), (.352, .197), (.342, .348), (.300, .455), (.248, .530),
-            (.180, .582), (.098, .604), (0, .609), (-.098, .604), (-.180, .582),
-            (-.248, .530), (-.300, .455), (-.342, .348)]
-    plate("Instrument bulkhead", arch, .583, .030, panel)
-    plate("Blind flying panel", [(-.191, .246), (.191, .246), (.196, .498), (-.196, .498)],
-          .563, .023, blind)
+    arch = [(-.354, .197), (.354, .197), (.346, .348), (.304, .455), (.252, .530),
+            (.184, .582), (.100, .604), (0, .609), (-.100, .604), (-.184, .582),
+            (-.252, .530), (-.304, .455), (-.346, .348)]
+    plate("Instrument bulkhead", arch, .583, .032, panel)
 
-    # Padded black leather crash-pad glare-shield coaming (iconic Spitfire brow)
-    coaming_pts = [(x * 0.99, .576, z + .007) for x, z in arch[2:] + arch[:1]]
-    pipe("Padded leather crash pad", coaming_pts, .016, pad, 2)
-    pipe("Crash pad inner bead", [(x * 0.97, .565, z + .004) for x, z in arch[3:12]], .007, pad, 1)
+    # Riveted RAF Interior Grey-Green upper windscreen bulkhead brow arch (FOF/AP 1565J)
+    brow_outer = [(-.308, .456), (-.258, .534), (-.188, .588), (-.102, .610), (0, .616),
+                  (.102, .610), (.188, .588), (.258, .534), (.308, .456)]
+    brow_inner = [(-.286, .456), (-.236, .518), (-.172, .564), (-.092, .584), (0, .590),
+                  (.092, .584), (.172, .564), (.236, .518), (.286, .456)]
+    plate("Upper bulkhead green arch", brow_outer + list(reversed(brow_inner)), .574, .016, paint)
+    for bx, bz in brow_outer[1:-1]:
+        rivet("Upper arch rivet", (bx * 0.96, .572, bz - .008), (0, -1, 0), .0030, silver)
+
+    # Bolted black steel horizontal gunsight mounting crossbar spanning the green brow arch
+    crossbar_pts = [(-.225, .568, .556), (-.150, .566, .578), (-.055, .564, .584),
+                    (.055, .564, .584), (.150, .566, .578), (.225, .568, .556)]
+    for a, b in zip(crossbar_pts, crossbar_pts[1:]):
+        strip("Sight mounting crossbar", (a, b), .018, .014, black)
+    for bx, bz in ((-.195, .564), (-.110, .580), (.110, .580), (.195, .564)):
+        disk("Crossbar hex bolt", bx, .558, bz, .0055, .007, alloy, 6)
+    # Curved black rubber windscreen hot-air/demister hose along starboard brow (FOF photo)
+    smooth_pipe("Windscreen demister hose", [
+        (.048, .560, .608), (.115, .556, .596), (.188, .554, .568),
+        (.246, .552, .534), (.282, .548, .512),
+    ], .0105, rubber, resolution=3)
+    rod("Demister hose clamp", (.242, .552, .536), (.256, .551, .528), .0125, alloy, 16)
+
+    # Iconic Spitfire arched-crest shock-mounted blind-flying six-pack sub-panel (#6)
+    bf_outline = [
+        (-.190, .244), (.190, .244), (.192, .490), (.135, .506), (.065, .517),
+        (0.0, .520), (-.065, .517), (-.135, .506), (-.192, .490),
+    ]
+    # Dark recessed mounting sub-lip behind the blind-flying plate for crisp shadow depth
+    plate("Blind flying shadow lip", [(x * 0.97, z) for x, z in bf_outline], .574, .012, rubber)
+    plate("Blind flying panel", bf_outline, .560, .022, blind)
+
+    # Padded black leather glare-shield coaming tucked behind the green brow arch
+    coaming_pts = [(x * 0.99, .586, z + .009) for x, z in arch[2:] + arch[:1]]
+    pipe("Padded leather crash pad", coaming_pts, .014, pad, 2)
     # Forward glare-shield hood extension under the windscreen base
-    glare_rear = [(x * 0.98, .582, z + .008) for x, z in arch[3:12]]
+    glare_rear = [(x * 0.98, .584, z + .010) for x, z in arch[3:12]]
     glare_front = [(x * 0.91, .690, min(z + .046, .668)) for x, z in arch[3:12]]
     n_g = len(glare_rear)
     skin_thickness(mesh("Glare shield deck", [*glare_rear, *glare_front],
                         [(i, i + 1, n_g + i + 1, n_g + i) for i in range(n_g - 1)],
                         panel, True), .006)
 
-    for x in (-.175, .175):
-        for z in (.260, .486):
-            disk("Isolation mount", x, .558, z, .011, .009, rubber)
-            screw(x, .552, z, .005)
+    # Four shock-mounting rubber bushes & bright retaining screws on the blind-flying plate
+    for x, z in ((-.174, .260), (.174, .260), (-.174, .484), (.174, .484), (0.0, .507)):
+        disk("Isolation mount", x, .556, z, .0095, .009, rubber, 16)
+        screw(x, .551, z, .0045)
 
-    # Side engine/fuel/oxygen gauges positioned for 100% unobstructed pilot view
+    # AP 1565J instrument layout (all 14 live bindings preserved + authentic Bakelite rims)
+    bakelite_brown_gauges = {"Boost", "OilTemp", "Coolant"}
     gauges = (
-        ("Airspeed", -.123, .431, .049), ("Horizon", 0, .431, .049), ("Climb", .123, .431, .049),
-        ("Altitude", -.123, .308, .047), ("Direction", 0, .308, .041), ("Turn", .123, .308, .047),
-        ("Rpm", .242, .470, .044), ("Boost", .292, .388, .033),
-        ("Coolant", .292, .304, .030), ("OilTemp", .228, .304, .030),
-        ("Fuel", .282, .232, .030), ("OilPressure", .212, .220, .025),
-        ("FuelPressure", .250, .358, .021), ("Brakes", -.278, .243, .033),
-        ("Oxygen", -.276, .416, .036),
+        ("Airspeed", -.123, .436, .048), ("Horizon", 0.0, .438, .049), ("Climb", .123, .436, .048),
+        ("Altitude", -.123, .312, .046), ("Direction", 0.0, .312, .040), ("Turn", .123, .312, .046),
+        ("Rpm", .252, .474, .044), ("Boost", .302, .398, .031),
+        ("Coolant", .320, .322, .028), ("OilTemp", .266, .324, .028),
+        ("Fuel", .252, .242, .030), ("Brakes", -.308, .228, .029),
+        ("Oxygen", -.280, .422, .032), ("ElevTrimGauge", -.252, .268, .025),
     )
     glazing = []
     for name, x, z, r in gauges:
-        y = .554 if abs(x) < .20 else .576
-        rim("Bezel", x, y, z, r)
-        face("Dial", x, y - .003, z, .91 * r, SLOTS[name])
-        circle = circular(.866 * r, y - .010, 48)
+        y = .553 if abs(x) < .196 else .576
+        bmat = bakelite_brown if name in bakelite_brown_gauges else black
+        rim("Bezel", x, y, z, r, bezel_mat=bmat)
+        face("Dial", x, y - .0035, z, .91 * r, SLOTS[name])
+        circle = circular(.870 * r, y - .010, 40)
         glazing.append(mesh("Gauge cover", [(x + vx, yy, z + vz) for vx, yy, vz in circle],
                             [tuple(range(len(circle)))], gauge_glass))
-        for dx in (-.74, .74):
-            screw(x + dx * r, y - .004, z - .78 * r, .0027)
+        # Authentic 4-corner instrument mounting screws (not 2!)
+        for dx in (-.78, .78):
+            for dz in (-.78, .78):
+                screw(x + dx * r, y - .004, z + dz * r, .0024)
         if name == "Horizon":
-            live.append(face("HorizonBall", x, y - .006, z, .70 * r))
+            live.append(face("HorizonBall", x, y - .0065, z, .70 * r))
         elif name == "Direction":
-            live.append(face("DirectionCard", x, y - .006, z, .72 * r, SLOTS["Compass"]))
+            live.append(face("DirectionCard", x, y - .0065, z, .72 * r, SLOTS["Compass"]))
             block("Lubber line", (x, y - .009, z + r * .54), (.002, .002, .013), ink, .0005)
-        elif name != "Oxygen":
-            obj = needle("Needle" + name, x, y - .006, z, .86 * r)
-            disk("Needle boss", x, y - .008, z, .0045, .003, ink, 12)
-            if name in {"OilPressure", "FuelPressure", "Brakes"}:
+        elif name not in {"Oxygen", "ElevTrimGauge"}:
+            obj = needle("Needle" + name, x, y - .0065, z, .86 * r)
+            disk("Needle boss", x, y - .0085, z, .0045, .003, ink, 12)
+            if name == "Brakes":
                 obj.rotation_euler.y = math.radians(-135)
                 live.remove(obj)
-            if name == "Brakes":
-                for j, offset in enumerate((-.008, .008)):
-                    parked = needle(f"BrakeParked{j}", x + offset, y - .007, z - .004, .40 * r, .0011)
+                for j, offset in enumerate((-.007, .007)):
+                    parked = needle(f"BrakeParked{j}", x + offset, y - .0075, z - .004, .40 * r, .0011)
                     parked.rotation_euler.y = math.radians(-95 - 22 * j)
                     live.remove(parked)
             if name == "Altitude":
-                needle("NeedleAltitudeThousands", x, y - .009, z, .57 * r, .003)
+                needle("NeedleAltitudeThousands", x, y - .0095, z, .57 * r, .003)
             if name == "Turn":
-                ball = disk("SlipBall", x, y - .007, z - .36 * r, .0038, .004, buff, 16)
+                ball = disk("SlipBall", x, y - .0075, z - .36 * r, .0038, .004, buff, 14)
                 live.append(ball)
 
-    # Controls, identification plates and warning lamps surrounding the six-pack.
-    for x, z in ((-.325, .311), (-.246, .362), (-.222, .476), (.232, .392), (.332, .234)):
-        block("Switch plate", (x, .577, z), (.028, .012, .036), black)
-        disk("Panel collar", x, .566, z, .008, .005, steel)
-        rod("Toggle", (x, .564, z), (x, .552, z + .010), .0027, silver)
-    for x, z in ((-.238, .332), (-.264, .332), (.260, .416), (.330, .270)):
-        disk("Lamp socket", x, .574, z, .008, .012, black)
-        disk("Lamp lens", x, .566, z, .005, .006, red)
-    for x in (-.129, -.065, .064, .123):
-        disk("Pushbutton housing", x, .576, .221, .011, .017, silver)
-        disk("Pushbutton", x, .563, .221, .008, .015, black)
-    for key, x, z, width, height in (
-        ("Flaps", -.244, .506, .060, .020), ("Ignition", -.292, .318, .051, .018),
-        ("Gear", -.296, .365, .068, .021), ("FuelLamp", .324, .250, .054, .017),
-        ("Cooling", .246, .418, .052, .017), ("Starting", -.096, .206, .108, .015),
-        ("Trim", -.234, .252, .045, .015), ("Quadrant", -.282, .456, .072, .017),
-    ):
-        placard(key, x, .579, z, width, height)
-    block("Flap selector gate", (-.236, .576, .474), (.042, .012, .032), black)
-    disk("Flap lever base", -.236, .565, .476, .008, .014, steel)
-    rod("Flap lever", (-.236, .558, .474), (-.246, .548, .494), .004, silver)
-    block("Flap handle", (-.248, .546, .495), (.020, .012, .013), black)
-    block("Undercarriage indicator housing", (-.290, .574, .344), (.062, .013, .023), black)
-    for dx, mat in ((-.014, red), (.014, paint)):
-        disk("Undercarriage jewel socket", -.290 + dx, .564, .344, .007, .008, steel)
-        disk("Undercarriage jewel", -.290 + dx, .558, .344, .0045, .006, mat)
-    for x in (-.338, -.312):
-        pipe("Magneto guard", [(x - .007, .575, .292), (x - .007, .552, .292),
-                               (x + .007, .552, .305), (x + .007, .575, .305)], .0018, steel)
-        disk("Magneto switch", x, .569, .297, .005, .008, black, 20)
-        rod("Magneto toggle", (x, .566, .297), (x, .553, .303), .0019, silver)
+    # Helper to mount a crisp textured face quad onto a rectangular instrument housing
+    def rect_face(name, x, y, z, width, height, slot):
+        hw, hh = width * 0.5, height * 0.5
+        obj = mesh(name, [(x - hw, y, z - hh), (x + hw, y, z - hh),
+                          (x + hw, y, z + hh), (x - hw, y, z + hh)], [(0, 1, 2, 3)], dial)
+        uv = obj.data.uv_layers.new().data
+        for i, (u, v) in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
+            uv[i].uv = atlas_uv(slot, u, v)
+        return obj
 
-    # Dual hooded cockpit instrument floodlight lamps on upper bulkhead shoulders
+    # AP 1565J #20: Iconic vertical edgewise Oil Pressure strip gauge right next to six-pack
+    block("Oil pressure strip housing", (.214, .576, .322), (.027, .016, .060), alloy, .002)
+    block("Oil pressure strip frame", (.214, .572, .322), (.023, .010, .054), black, .0015)
+    rect_face("Oil pressure strip face", .214, .566, .322, .021, .051, SLOTS["OilPressure"])
+    glazing.append(mesh("Gauge cover", [(.204, .564, .297), (.224, .564, .297),
+                                        (.224, .564, .347), (.204, .564, .347)], [(0, 1, 2, 3)], gauge_glass))
+
+    # AP 1565J #2: Iconic vertical Undercarriage Indicator box (UP red / DOWN green / CHASSIS)
+    block("Undercarriage indicator housing", (-.268, .574, .342), (.046, .020, .068), black, .0025)
+    rect_face("Undercarriage indicator face", -.268, .563, .342, .040, .062, SLOTS["ChassisIndicator"])
+    # Raised sliding night-shutter bar across middle + 6-lobed dimmer/shutter knob above
+    block("Undercarriage shutter bar", (-.268, .560, .344), (.040, .005, .006), steel, .001)
+    disk("Undercarriage dimmer base", -.268, .572, .386, .012, .012, black, 16)
+    for k in range(6):
+        a = k * math.tau / 6
+        disk("Undercarriage dimmer lobe", -.268 + .011 * math.cos(a), .564, .386 + .011 * math.sin(a), .0045, .009, black, 10)
+    disk("Undercarriage dimmer nut", -.268, .559, .386, .004, .004, alloy, 10)
+
+    # AP 1565J #5: Iconic brushed-alloy Flap Selector Gate & stamped "UP" paddle lever
+    block("Flap selector plate", (-.238, .578, .486), (.038, .010, .042), alloy, .002)
+    block("Flap selector slot", (-.238, .572, .486), (.012, .006, .030), black, .001)
+    disk("Flap lever boss", -.238, .566, .480, .008, .012, alloy, 14)
+    rod("Flap lever", (-.238, .562, .480), (-.238, .550, .506), .0045, alloy, 14)
+    block("Flap paddle", (-.238, .548, .510), (.020, .006, .018), alloy, .002)
+    for dx in (-.014, .014):
+        for dz in (-.016, .016):
+            screw(-.238 + dx, .572, .486 + dz, .0022)
+
+    # AP 1565J #4 (Nav lamps), #8 (Sight dimmer switch), & Oxygen emergency lever (#3)
+    for x, z in ((-.292, .486), (-.214, .542), (-.316, .422)):
+        block("Switch plate", (x, .577, z), (.024, .012, .030), black, .002)
+        disk("Panel collar", x, .567, z, .0065, .006, alloy, 12)
+        rod("Toggle", (x, .565, z), (x, .553, z + .009), .0025, red if x < -.31 else silver, 10)
+
+    # AP 1565J #13/#15: Brushed-alloy Supercharger test/warning sub-plate (starboard)
+    placard("Cooling", .236, .576, .398, .046, .036)
+    disk("Supercharger test housing", .224, .569, .396, .007, .010, black, 14)
+    disk("Supercharger test button", .224, .562, .396, .005, .006, steel, 12)
+    disk("Supercharger lamp socket", .248, .569, .396, .0075, .010, black, 14)
+    disk("Supercharger lamp lens", .248, .562, .396, .0048, .005, red, 12)
+
+    # AP 1565J #18/#19: Fuel Contents push-to-test button & Fuel Pressure Warning lamp
+    disk("Fuel test button housing", .212, .574, .242, .008, .012, steel, 14)
+    disk("Fuel test button", .212, .565, .242, .0055, .008, black, 12)
+    disk("Lamp socket", .316, .574, .254, .0085, .012, black, 14)
+    disk("Lamp lens", .316, .566, .254, .0052, .006, red, 12)
+
+    # AP 1565J #1: Dual Magneto Ignition Switches with protective guards (far lower-left)
+    block("Magneto switch plate", (-.326, .576, .292), (.036, .010, .042), black, .002)
+    for x in (-.335, -.317):
+        pipe("Magneto guard", [(x - .006, .574, .282), (x - .006, .556, .282),
+                               (x + .006, .556, .300), (x + .006, .574, .300)], .0016, steel, 1)
+        disk("Magneto switch", x, .569, .291, .0045, .008, alloy, 12)
+        rod("Magneto toggle", (x, .566, .291), (x, .554, .298), .0018, silver, 10)
+
+    # AP 1565J #23 (Floodlight dimmers) & #21/#22 (Starter / Booster-coil with hinged covers)
+    for x in (-.118, -.058):
+        disk("Dimmer housing", x, .575, .218, .011, .014, black, 16)
+        disk("Dimmer knob", x, .563, .218, .0085, .012, black, 16)
+        block("Dimmer pointer", (x, .556, .221), (.0025, .003, .011), alloy, .0005)
+    for x in (.064, .116):
+        block("Starter cover base", (x, .575, .218), (.028, .014, .030), black, .002)
+        disk("Pushbutton housing", x, .566, .218, .0095, .010, silver, 14)
+        disk("Pushbutton", x, .559, .218, .0065, .008, black, 12)
+        # Hinged flip-up alloy safety guard hood over starter & booster buttons (FOF photo)
+        block("Starter safety flap", (x, .560, .232), (.024, .016, .004), alloy, .001, (math.radians(-28), 0, 0))
+
+    # Crisp Air Ministry data placards around the panel
+    for key, x, z, width, height in (
+        ("Flaps", -.212, .520, .054, .017), ("Ignition", -.326, .322, .042, .015),
+        ("FuelLamp", .314, .226, .048, .016), ("Starting", .090, .199, .096, .014),
+    ):
+        placard(key, x, .578, z, width, height)
+
+    # Dual hooded cockpit instrument floodlight lamps tucked cleanly under upper green arch
     for s in (-1, 1):
-        lx, ly, lz = s * .226, .566, .534
-        block("Floodlight mount", (lx, .579, lz), (.024, .016, .024), rail, .003)
-        rod("Floodlight stem", (lx, .576, lz), (lx - s * .008, .545, lz - .004), .005, steel, 16)
-        rod("Floodlight hood", (lx - s * .006, .552, lz + .002),
-            (lx - s * .022, .530, lz - .016), .013, black, 20)
-        disk("Floodlight dimmer cap", lx - s * .004, .556, lz + .006, .009, .008, brass, 16)
+        lx, ly, lz = s * .198, .568, .556
+        block("Floodlight mount", (lx, .578, lz), (.020, .016, .020), rail, .003)
+        rod("Floodlight stem", (lx, .575, lz), (lx - s * .006, .548, lz - .004), .0045, steel, 12)
+        rod("Floodlight hood", (lx - s * .005, .554, lz + .002),
+            (lx - s * .018, .534, lz - .014), .011, black, 16)
+        disk("Floodlight dimmer cap", lx - s * .004, .558, lz + .005, .0075, .006, brass, 12)
+
+    # Riveted RAF Interior Grey-Green lower structural bulkhead arch below instrument panel
+    lower_arch_outer = [(-.356, .010), (-.354, .198), (.354, .198), (.356, .010)]
+    lower_arch_cut = [(.185, .010), (.172, .076), (.135, .132), (.072, .168),
+                      (0.0, .178), (-.072, .168), (-.135, .132), (-.172, .076), (-.185, .010)]
+    plate("Lower green structural arch", lower_arch_outer + lower_arch_cut, .578, .020, paint)
+    for rx, rz in lower_arch_cut[1:-1]:
+        rivet("Lower arch rivet", (rx * 1.12, .576, rz + .008), (0, -1, 0), .0028, silver)
+
+    # Main Fuel Cock ("ON / OFF") plate & lever + Brass Ki-Gass priming pump on lower green arch
+    block("Fuel cock plate", (.086, .568, .136), (.030, .016, .062), alloy, .002)
+    placard("FuelCock", .086, .558, .136, .024, .054)
+    rod("Fuel cock lever", (.086, .560, .130), (.086, .538, .148), .004, steel, 12)
+    build_smooth_knob("Fuel cock knob", .086, .534, .151, .008, .008, .008, bakelite_brown)
+    # Brass knurled Ki-Gass priming pump (FOF starboard photo)
+    disk("Ki-Gass flange", .172, .574, .160, .019, .008, brass, 18)
+    rod("Ki-Gass plunger stem", (.172, .574, .160), (.172, .544, .160), .0065, brass, 14)
+    disk("Ki-Gass knurled handle", .172, .540, .160, .013, .014, brass, 18)
 
     # P8 Compass below the panel + brass deviation card holder
-    x, y, z = 0, .493, .189
-    block("Compass bracket", (0, .551, .177), (.121, .098, .043), rail)
-    rim("Compass case", x, y, z, .049)
-    live.append(face("CompassCard", x, y - .006, z, .043, SLOTS["Compass"]))
-    block("Compass lubber", (0, y - .012, z + .031), (.002, .002, .013), ink, .0005)
+    x, y, z = 0, .493, .176
+    block("Compass bracket", (0, .548, .166), (.118, .096, .038), rail)
+    rim("Compass case", x, y, z, .048)
+    live.append(face("CompassCard", x, y - .0065, z, .042, SLOTS["Compass"]))
+    block("Compass lubber", (0, y - .012, z + .030), (.002, .002, .013), ink, .0005)
     # Brass deviation card frame right beside compass bracket
-    block("Deviation card frame", (.095, .572, .196), (.054, .008, .036), brass, .002)
-    block("Deviation card face", (.095, .567, .196), (.044, .003, .026), webbing, .0008)
+    block("Deviation card frame", (-.126, .569, .154), (.052, .008, .036), brass, .002)
+    block("Deviation card face", (-.126, .564, .154), (.042, .003, .026), webbing, .0008)
 
     # -----------------------------------------------------------------------
     # Transverse channel frames, riveted lap skin and longerons (fitted to MH434)
+    # Fully sealed floor and forward/aft bulkheads (zero sky/light leaks!)
     # -----------------------------------------------------------------------
-    block("Lower fuselage skin", (0, -.013, -.120), (.680, 1.354, .025), paint, .011)
-    block("Forward footwell bulkhead", (0, .654, .193), (.660, .023, .605), paint, .009)
+    block("Lower fuselage skin", (0, -.013, -.106), (.744, 1.380, .028), paint, .010)
+    # Contoured full-width forward footwell bulkhead extending seamlessly to sidewalls
+    fwd_bh = [
+        (-.368, -.125), (.368, -.125), (.368, .195), (.356, .348),
+        (.312, .458), (.256, .534), (0.0, .605), (-.256, .534),
+        (-.312, .458), (-.356, .348), (-.368, .195),
+    ]
+    plate("Forward footwell bulkhead", fwd_bh, .646, .024, paint)
+    # Closed aft seat bulkhead so zero backlight leaks from behind the seat
+    aft_bh = [
+        (-.350, -.125), (.350, -.125), (.346, .200), (.336, .380),
+        (.326, .494), (-.326, .494), (-.336, .380), (-.346, .200),
+    ]
+    plate("Aft cockpit bulkhead", aft_bh, -.685, .020, paint)
     for s in (-1, 1):
         ny, nz = 39, 23
         verts = [(s * wall_x(yy, zz), yy, zz)

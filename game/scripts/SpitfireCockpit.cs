@@ -10,6 +10,8 @@ namespace IronSkies.Game;
 internal sealed class SpitfireCockpit : IHeroCockpit
 {
     private const uint CockpitBounceLayer = 1u << 19;
+    private static readonly StringName HorizonPitchParam = "pitch";
+    private static readonly StringName HorizonRollParam = "roll";
     private static readonly double[] AirspeedMarks = [40, 80, 120, 160, 200, 240, 280, 320, 360, 400, 440, 480];
     private static readonly float[] AirspeedAngles = [-144, -129, -110, -82, -51, -19, 13, 44, 75, 103, 128, 150];
     private const double FeetPerMeter = 3.280839895;
@@ -180,20 +182,23 @@ internal sealed class SpitfireCockpit : IHeroCockpit
             var finish = structure.Mesh.SurfaceGetMaterial(i)?.ResourceName.ToString() switch
             {
                 // (paint, wear, roughness, metalness, wrinkle, grainScale, wearAmount, grimeStrength, weave, brushed)
-                "CockpitCrackle" => (new Color("#1d1f1e"), new Color("#7c7e76"), 0.70f, 0.05f, 0.48f, 640.0f, 0.16f, 0.38f, 0.0f, 0.0f),
-                "CockpitBlind" => (new Color("#141615"), new Color("#6e7068"), 0.74f, 0.04f, 0.52f, 680.0f, 0.14f, 0.34f, 0.0f, 0.0f),
-                "CockpitPaint" => (new Color("#5e6b54"), new Color("#a8aaa0"), 0.56f, 0.12f, 0.18f, 420.0f, 0.28f, 0.64f, 0.0f, 0.0f),
-                "CockpitFrame" => (new Color("#4e5a45"), new Color("#a6a89e"), 0.49f, 0.18f, 0.18f, 440.0f, 0.34f, 0.68f, 0.0f, 0.0f),
-                "CockpitBakelite" => (new Color("#221c18"), new Color("#4c4034"), 0.36f, 0.02f, 0.14f, 520.0f, 0.20f, 0.48f, 0.0f, 0.0f),
-                "CockpitResin" => (new Color("#572c1c"), new Color("#856048"), 0.46f, 0.03f, 0.24f, 380.0f, 0.24f, 0.46f, 0.0f, 0.0f),
-                "CockpitLeather" => (new Color("#271c15"), new Color("#4c392a"), 0.64f, 0.00f, 0.34f, 560.0f, 0.22f, 0.42f, 0.0f, 0.0f),
-                "CockpitWebbing" => (new Color("#8c7b56"), new Color("#beab80"), 0.86f, 0.00f, 0.22f, 480.0f, 0.10f, 0.38f, 0.65f, 0.0f),
-                // Previously unwired hardware materials: eliminate uniform satin CG metal/rubber!
-                "CockpitSteel" => (new Color("#666a65"), new Color("#b8bcb6"), 0.46f, 0.72f, 0.10f, 460.0f, 0.62f, 0.84f, 0.0f, 0.80f),
-                "CockpitFasteners" => (new Color("#6c7068"), new Color("#c0c4bc"), 0.48f, 0.64f, 0.12f, 480.0f, 0.68f, 0.88f, 0.0f, 0.85f),
-                "CockpitBrass" => (new Color("#866032"), new Color("#c89e5a"), 0.42f, 0.76f, 0.08f, 420.0f, 0.40f, 0.64f, 0.0f, 0.55f),
-                "CockpitRubber" => (new Color("#242422"), new Color("#48453d"), 0.84f, 0.00f, 0.32f, 620.0f, 0.18f, 0.76f, 0.0f, 0.0f),
-                "CockpitRed" => (new Color("#8c2216"), new Color("#ba7258"), 0.38f, 0.04f, 0.14f, 480.0f, 0.24f, 0.44f, 0.0f, 0.0f),
+                // Satin charcoal-black stove enamel panel (readable bevels/depth at noon & dawn)
+                "CockpitCrackle" => (new Color("#2d302e"), new Color("#9ca098"), 0.56f, 0.08f, 0.44f, 640.0f, 0.22f, 0.30f, 0.0f, 0.0f),
+                "CockpitBlind" => (new Color("#232624"), new Color("#90948c"), 0.62f, 0.06f, 0.48f, 680.0f, 0.20f, 0.26f, 0.0f, 0.0f),
+                // Authentic RAF Interior Grey-Green (BS381C No. 283) — pale sage grey-green with chipped bare alloy
+                "CockpitPaint" => (new Color("#7b9272"), new Color("#bfc4bc"), 0.52f, 0.10f, 0.16f, 420.0f, 0.34f, 0.44f, 0.0f, 0.0f),
+                "CockpitFrame" => (new Color("#6b8263"), new Color("#c2c6be"), 0.46f, 0.16f, 0.16f, 440.0f, 0.42f, 0.46f, 0.0f, 0.0f),
+                "CockpitBakelite" => (new Color("#282420"), new Color("#584c40"), 0.36f, 0.02f, 0.14f, 520.0f, 0.22f, 0.38f, 0.0f, 0.0f),
+                "CockpitBakeliteBrown" => (new Color("#783724"), new Color("#ab6448"), 0.34f, 0.03f, 0.12f, 520.0f, 0.20f, 0.30f, 0.0f, 0.0f),
+                "CockpitAlloy" => (new Color("#a4aaa2"), new Color("#d4d8d2"), 0.36f, 0.78f, 0.08f, 440.0f, 0.52f, 0.44f, 0.0f, 0.82f),
+                "CockpitResin" => (new Color("#623422"), new Color("#926a50"), 0.44f, 0.03f, 0.22f, 380.0f, 0.24f, 0.38f, 0.0f, 0.0f),
+                "CockpitLeather" => (new Color("#2d221a"), new Color("#564334"), 0.60f, 0.00f, 0.38f, 540.0f, 0.24f, 0.36f, 0.0f, 0.0f),
+                "CockpitWebbing" => (new Color("#988660"), new Color("#c8b68c"), 0.84f, 0.00f, 0.22f, 480.0f, 0.10f, 0.32f, 0.65f, 0.0f),
+                "CockpitSteel" => (new Color("#727670"), new Color("#c2c6c0"), 0.42f, 0.74f, 0.10f, 460.0f, 0.62f, 0.66f, 0.0f, 0.80f),
+                "CockpitFasteners" => (new Color("#787c74"), new Color("#c8ccc4"), 0.44f, 0.66f, 0.12f, 480.0f, 0.68f, 0.68f, 0.0f, 0.85f),
+                "CockpitBrass" => (new Color("#966c38"), new Color("#d6ac66"), 0.38f, 0.78f, 0.08f, 420.0f, 0.40f, 0.52f, 0.0f, 0.55f),
+                "CockpitRubber" => (new Color("#292a27"), new Color("#4c4a42"), 0.82f, 0.00f, 0.32f, 620.0f, 0.18f, 0.58f, 0.0f, 0.0f),
+                "CockpitRed" => (new Color("#962618"), new Color("#c4785e"), 0.36f, 0.04f, 0.14f, 480.0f, 0.24f, 0.38f, 0.0f, 0.0f),
                 _ => default,
             };
             if (finish.Item3 == 0.0f)
@@ -265,8 +270,8 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         SetAngle("CompassCard", -heading);
         float pitch = Mathf.Asin(Mathf.Clamp(-basis.Z.Y, -1, 1));
         float roll = Mathf.Atan2(-basis.X.Y, basis.Y.Y);
-        _horizon.SetShaderParameter("pitch", Mathf.Clamp(pitch * 1.35f, -0.8f, 0.8f));
-        _horizon.SetShaderParameter("roll", roll);
+        _horizon.SetShaderParameter(HorizonPitchParam, Mathf.Clamp(pitch * 1.35f, -0.8f, 0.8f));
+        _horizon.SetShaderParameter(HorizonRollParam, roll);
         SetAngle("NeedleTurn", Linear(sim.State.AngularVelocityBody.Z, -0.10472, 0.10472, -45, 45));
 
         // Sideslip angle is only a proxy for a ball's lateral specific force.
