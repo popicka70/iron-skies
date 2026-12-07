@@ -18,7 +18,7 @@ Update or delete it once everything below is resumed.
 
 | Lane (worktree) | Model | Branch | State at snapshot | Brief |
 |---|---|---|---|---|
-| `agy-aircraft-research` | Antigravity Gemini | `feature/0022-destruction-phase3` | 3 commits + 3 dirty files; running net tests (headless Godot server/clients) | `briefs/agy-aircraft-research.md` |
+| `agy-aircraft-research` | — | `feature/0022-destruction-phase3` | **done**: merged 2026-12-07 19:47 | — |
 | `r34` | Antigravity Gemini | `feature/0010-r34-france-southeast` | handover from a stalled DeepSeek lane; 4 commits + 3 dirty | `briefs/r34.md` (+ original `briefs/r34-deepseek-launched.md`) |
 | `agy-landmarks-east` | — | `feature/terrain-rock-surface` | **done**: merged 2026-12-07 19:27 | — |
 | `agy-forests` | Antigravity Gemini | `feature/0010-landmarks-germany-south` | 9 commits, clean | `briefs/agy-forests.md` |
