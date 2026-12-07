@@ -59,6 +59,7 @@ void sky() {
 
     // Solar Mie forward-scattering glow and luminous sun disc (strictly additive/max so the
     // sun centre is always brighter than its surrounding aureole — zero dark core dimple).
+    vec3 horizon_sky = horizon_col;
     if (LIGHT0_ENABLED) {
         float sun_dot = clamp(dot(LIGHT0_DIRECTION, EYEDIR), -1.0, 1.0);
         float sun_angle = acos(sun_dot);
@@ -69,6 +70,15 @@ void sky() {
             float mie_corona = pow(max(sun_dot, 0.0), 110.0) * 1.45;
             sky += sky_solar_horizon_color * elev_band * mie_broad * low_sun_weight * 0.80;
             sky += sun_disc_color * mie_corona * low_sun_weight * 1.10;
+
+            // Exact horizon-level Mie glow for seamless continuity across the curved-horizon dip.
+            float h_len = length(EYEDIR.xz);
+            vec3 h_dir = h_len > 1e-4 ? vec3(EYEDIR.x / h_len, 0.0, EYEDIR.z / h_len) : vec3(0.0, 0.0, 1.0);
+            float sun_dot_h = clamp(dot(LIGHT0_DIRECTION, h_dir), 0.0, 1.0);
+            float mie_broad_h = pow(sun_dot_h, 3.0) * 0.38 + pow(sun_dot_h, 14.0) * 0.60;
+            float mie_corona_h = pow(sun_dot_h, 110.0) * 1.45;
+            horizon_sky += sky_solar_horizon_color * mie_broad_h * low_sun_weight * 0.80;
+            horizon_sky += sun_disc_color * mie_corona_h * low_sun_weight * 1.10;
         }
 
         // Crisp HDR solar disc (ACES naturally rolls intense warm gold to incandescent white-gold).
@@ -86,11 +96,12 @@ void sky() {
         }
     }
 
-    // Ground hemisphere bounce (mirrors ProceduralSkyMaterial's ground gradient).
-    float cg = clamp((v_angle - (PI * 0.5)) / (PI * 0.5), 0.0, 1.0);
-    vec3 g_horizon = mix(ground_horizon_color, horizon_col * 0.85, low_sun_weight * 0.40);
-    vec3 ground = mix(g_horizon, ground_bottom_color,
-        clamp(1.0 - pow(1.0 - cg, 1.0 / ground_curve), 0.0, 1.0));
+    // Below EYEDIR.y = 0, hold the exact azimuthal horizon sky across the Earth-curvature
+    // dip band (0 down to -3.4 deg, covering altitudes up to ~11.5 km) so no dark/mismatched
+    // ground-hemisphere skirt appears at the sea horizon or in FogAerialPerspective, then
+    // transition smoothly to ground_bottom_color for deep underside IBL bounce.
+    float dip_blend = smoothstep(-0.06, -0.35, EYEDIR.y);
+    vec3 ground = mix(horizon_sky, ground_bottom_color, dip_blend);
 
     COLOR = mix(ground, sky, step(0.0, EYEDIR.y));
 }
