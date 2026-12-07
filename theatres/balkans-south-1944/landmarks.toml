@@ -36,3 +36,42 @@ height_m = 53.0
 replace_generic = false
 model = "alexander-nevsky-sofia"
 model_heading_deg = 81.5104 # +X toward the east apses; OSM envelope heading.
+
+[[landmark]]
+id = "st-nedelya-sofia"
+name = "St Nedelya Church, Sofia"
+kind = "cathedral"
+source = "osm"
+# `way/162789700` (building=cathedral, amenity=place_of_worship, wikidata
+# Q520753). Byzantine Revival cathedral rebuilt 1927-1933 by Vasilyov and Tsolov
+# after the 16 April 1925 bomb: 30 m naos length, 15.5 m naos width, 31 m to the
+# dome apex (Wikipedia; sofia.bg; Structurae). The OSM way encloses the whole
+# church with its ambulatory and east apse, an oriented envelope of 48.16 x
+# 27.42 m at a long-edge bearing of 77.77 deg. The January-April 1944 raids
+# broke the roof and outer vestibule roof; the rebuilt church stood (bg.wikipedia
+# bombing list). Plain exterior, no insignia.
+osm = "way/162789700"
+height_m = 31.0
+replace_generic = false
+model = "st-nedelya-sofia"
+model_heading_deg = 77.7673 # +X toward the east apse; OSM envelope heading.
+
+[[landmark]]
+id = "sofia-royal-palace"
+name = "Former Royal Palace, Sofia"
+kind = "castle"
+source = "osm"
+# `way/157740218` (building=yes, historic=castle, castle_type=palace, wikidata
+# Q6057793), the Prince's/Tsar's Palace: Rumpelmayer's 1880-1882 rebuilding of
+# the konak plus Grunanger's 1894-1896 north-east wing; 5,742.3 m2, 80 rooms,
+# Second Empire with mansard roofs (National Gallery; Wikipedia "Royal Palace
+# (Sofia)"). Oriented OSM envelope 107.60 x 52.65 m at a long-edge bearing of
+# 109.44 deg, with the courtyard notch between the ranges. In mid-1944 it was
+# still the royal residence; after 9 September 1944 it became the Council of
+# Ministers. Plain architectural exterior, no royal monograms, flags or regime
+# insignia.
+osm = "way/157740218"
+height_m = 25.0
+replace_generic = false
+model = "sofia-royal-palace"
+model_heading_deg = 109.44 # +X along the long south range; OSM envelope heading.
