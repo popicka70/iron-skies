@@ -16,9 +16,9 @@ namespace IronSkies.FlightModel.World;
 /// claims a cell owns it. Cells are decoded lazily around query points into a small
 /// LRU; landmark hulls are loaded once per region.
 /// </summary>
-public sealed class StructureObstacleField : IObstacleField
+public sealed class StructureObstacleField : IDestructibleObstacleField
 {
-    private const int MaxCells = 48;
+    public const int DefaultMaxCells = 48;
 
     private readonly Dictionary<long, List<CellEntry>> _catalog;
     private readonly Dictionary<string, Region> _regions;
@@ -31,6 +31,7 @@ public sealed class StructureObstacleField : IObstacleField
     private readonly ObstacleIndex _landmarks;
     private readonly List<string> _regionOrder;
     private readonly int _landmarkCount;
+    private int _maxLoadedCells;
 
     private sealed class Region
     {
@@ -166,14 +167,22 @@ public sealed class StructureObstacleField : IObstacleField
 
     private StructureObstacleField(Dictionary<string, Region> regions, List<string> order,
         Dictionary<long, List<CellEntry>> catalog, IGroundSurface ground,
-        Func<double, double, bool>? excluded, IStructureBuildingFilter? buildingFilter)
+        Func<double, double, bool>? excluded, IStructureBuildingFilter? buildingFilter,
+        IBuildingDamageReader? damageReader, int maxLoadedCells)
     {
+        if (maxLoadedCells < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maxLoadedCells), "Must be >= 1.");
+        }
+
         _regions = regions;
         _regionOrder = order;
         _catalog = catalog;
         _ground = ground;
         _excluded = excluded;
         _buildingFilter = buildingFilter;
+        DamageReader = damageReader;
+        _maxLoadedCells = maxLoadedCells;
         CellSize = 2000.0;
         if (order.Count > 0)
         {
@@ -209,7 +218,33 @@ public sealed class StructureObstacleField : IObstacleField
 
     public int LoadedCells => _loaded.Count;
 
+    public int MaxLoadedCells => _maxLoadedCells;
+
     public int LandmarkCount => _landmarkCount;
+
+    /// <summary>Highest intact landmark obstacle top elevation (<see cref="double.NegativeInfinity"/> when none).</summary>
+    public double LandmarkMaxTopZ => _landmarks.MaxTopZ;
+
+    /// <summary>
+    /// Optional read-only building/landmark damage view (spec 0022 D2.1).
+    /// When null, every collision query uses intact heights bit-identically to pre-0022 behaviour.
+    /// </summary>
+    public IBuildingDamageReader? DamageReader { get; set; }
+
+    /// <summary>
+    /// Configures the decoded-cell LRU capacity (default <see cref="DefaultMaxCells"/> = 48;
+    /// dedicated servers with spread players raise this to 256+ per research §4 risk 1).
+    /// </summary>
+    public void SetMaxLoadedCells(int maxLoadedCells)
+    {
+        if (maxLoadedCells < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maxLoadedCells), "Must be >= 1.");
+        }
+
+        _maxLoadedCells = maxLoadedCells;
+        TrimLru();
+    }
 
     /// <summary>
     /// Discovers the structure bundles under <paramref name="terrainRoot"/> (the
@@ -218,10 +253,15 @@ public sealed class StructureObstacleField : IObstacleField
     /// </summary>
     public static StructureObstacleField? Discover(string terrainRoot, IGroundSurface ground,
         Func<double, double, bool>? excluded = null) =>
-        Discover(terrainRoot, ground, excluded, null);
+        Discover(terrainRoot, ground, excluded, null, null, DefaultMaxCells);
 
     public static StructureObstacleField? Discover(string terrainRoot, IGroundSurface ground,
-        Func<double, double, bool>? excluded, IStructureBuildingFilter? buildingFilter)
+        Func<double, double, bool>? excluded, IStructureBuildingFilter? buildingFilter) =>
+        Discover(terrainRoot, ground, excluded, buildingFilter, null, DefaultMaxCells);
+
+    public static StructureObstacleField? Discover(string terrainRoot, IGroundSurface ground,
+        Func<double, double, bool>? excluded, IStructureBuildingFilter? buildingFilter,
+        IBuildingDamageReader? damageReader, int maxLoadedCells = DefaultMaxCells)
     {
         if (!Directory.Exists(terrainRoot))
         {
@@ -317,7 +357,8 @@ public sealed class StructureObstacleField : IObstacleField
             order.Add(region.Id);
         }
 
-        return new StructureObstacleField(byId, order, catalog, ground, excluded, buildingFilter);
+        return new StructureObstacleField(byId, order, catalog, ground, excluded, buildingFilter,
+            damageReader, maxLoadedCells);
     }
 
     /// <summary>Loads the cells within <paramref name="radius"/> metres so the tick does no I/O.</summary>
@@ -340,24 +381,45 @@ public sealed class StructureObstacleField : IObstacleField
 
     public bool Intersects(Vec3 point)
     {
-        if (_landmarks.Intersects(point))
+        IBuildingDamageReader? reader = DamageReader;
+        if (reader is null)
+        {
+            if (_landmarks.Intersects(point))
+            {
+                return true;
+            }
+
+            int x = CellX(point.X), y = CellY(point.Y);
+            long key = Key(x, y);
+            if (!_catalog.ContainsKey(key))
+            {
+                return false;
+            }
+
+            return Cell(key).Intersects(point);
+        }
+
+        if (_landmarks.Intersects(point.X, point.Y, point.Z, reader))
         {
             return true;
         }
 
-        int x = CellX(point.X), y = CellY(point.Y);
-        long key = Key(x, y);
-        if (!_catalog.ContainsKey(key))
+        int cx = CellX(point.X), cy = CellY(point.Y);
+        long cellKey = Key(cx, cy);
+        if (!_catalog.ContainsKey(cellKey))
         {
             return false;
         }
 
-        return Cell(key).Intersects(point);
+        return Cell(cellKey).Intersects(point.X, point.Y, point.Z, reader);
     }
 
     public bool SegmentHits(Vec3 from, Vec3 to, out double t)
     {
-        bool hit = _landmarks.SegmentHits(from, to, out double best);
+        IBuildingDamageReader? reader = DamageReader;
+        bool hit = reader is null
+            ? _landmarks.SegmentHits(from, to, out double best)
+            : _landmarks.SegmentHits(from, to, reader, out best);
 
         int minX = CellX(DeterministicMath.Min(from.X, to.X));
         int maxX = CellX(DeterministicMath.Max(from.X, to.X));
@@ -373,8 +435,10 @@ public sealed class StructureObstacleField : IObstacleField
                     continue;
                 }
 
-                if (Cell(key).SegmentHits(from, to, out double candidate)
-                    && (!hit || candidate < best))
+                bool cellHit = reader is null
+                    ? Cell(key).SegmentHits(from, to, out double candidate)
+                    : Cell(key).SegmentHits(from, to, reader, out candidate);
+                if (cellHit && (!hit || candidate < best))
                 {
                     best = candidate;
                     hit = true;
@@ -384,6 +448,84 @@ public sealed class StructureObstacleField : IObstacleField
 
         t = hit ? best : 0.0;
         return hit;
+    }
+
+    public bool SegmentHitsBox(Vec3 from, Vec3 to, out double t, out ObstacleBox hitBox)
+    {
+        IBuildingDamageReader? reader = DamageReader;
+        bool hit = _landmarks.SegmentHitsBox(from, to, reader, out double best, out ObstacleBox bestBox);
+
+        int minX = CellX(DeterministicMath.Min(from.X, to.X));
+        int maxX = CellX(DeterministicMath.Max(from.X, to.X));
+        int minY = CellY(DeterministicMath.Min(from.Y, to.Y));
+        int maxY = CellY(DeterministicMath.Max(from.Y, to.Y));
+        for (int y = minY; y <= maxY; y++)
+        {
+            for (int x = minX; x <= maxX; x++)
+            {
+                long key = Key(x, y);
+                if (!_catalog.ContainsKey(key))
+                {
+                    continue;
+                }
+
+                if (Cell(key).SegmentHitsBox(from, to, reader, out double candidate, out ObstacleBox box)
+                    && (!hit || candidate < best))
+                {
+                    best = candidate;
+                    bestBox = box;
+                    hit = true;
+                }
+            }
+        }
+
+        t = hit ? best : 0.0;
+        hitBox = hit ? bestBox : default;
+        return hit;
+    }
+
+    /// <summary>
+    /// Zero-allocation radius/OBB query across landmarks and all structure cells within
+    /// <paramref name="maxRadius"/> metres of <paramref name="centre"/> (spec 0022 D2.1/D2.2).
+    /// Call <see cref="Prewarm"/> around active combat zones to keep the simulation tick free of I/O.
+    /// </summary>
+    public int QueryRadius(Vec3 centre, double maxRadius, Span<ObstacleRadiusHit> results)
+    {
+        if (results.Length == 0 || !double.IsFinite(maxRadius) || maxRadius < 0.0)
+        {
+            return 0;
+        }
+
+        IBuildingDamageReader? reader = DamageReader;
+        int written = _landmarks.QueryRadius(centre, maxRadius, results, reader);
+        if (written >= results.Length)
+        {
+            return written;
+        }
+
+        int minX = CellX(centre.X - maxRadius);
+        int maxX = CellX(centre.X + maxRadius);
+        int minY = CellY(centre.Y - maxRadius);
+        int maxY = CellY(centre.Y + maxRadius);
+        for (int y = minY; y <= maxY; y++)
+        {
+            for (int x = minX; x <= maxX; x++)
+            {
+                long key = Key(x, y);
+                if (!_catalog.ContainsKey(key))
+                {
+                    continue;
+                }
+
+                written += Cell(key).QueryRadius(centre, maxRadius, results[written..], reader);
+                if (written >= results.Length)
+                {
+                    return written;
+                }
+            }
+        }
+
+        return written;
     }
 
     /// <summary>One line for the game/server log.</summary>
@@ -406,9 +548,13 @@ public sealed class StructureObstacleField : IObstacleField
 
         if (!_catalog.TryGetValue(key, out List<CellEntry>? entries))
         {
-            return new ObstacleIndex(Array.Empty<ObstacleBox>());
+            return ObstacleIndex.Empty;
         }
 
+        int cellX = entries[0].X;
+        int cellY = entries[0].Y;
+        double originEast = cellX * CellSize;
+        double originNorth = cellY * CellSize;
         var boxes = new List<ObstacleBox>();
         foreach (CellEntry entry in entries)
         {
@@ -423,13 +569,11 @@ public sealed class StructureObstacleField : IObstacleField
                 continue;
             }
 
-            double originEast = entry.X * CellSize;
-            double originNorth = entry.Y * CellSize;
             boxes.AddRange(StructureObstacles.FromCell(data, originEast, originNorth,
                 _ground, _excluded, _buildingFilter));
         }
 
-        var built = new ObstacleIndex(boxes.ToArray(), 32.0);
+        var built = new ObstacleIndex(boxes.ToArray(), 32.0, cellX, cellY, originEast, originNorth, CellSize);
         Remember(key, built);
         return built;
     }
@@ -439,7 +583,12 @@ public sealed class StructureObstacleField : IObstacleField
         _loaded[key] = index;
         LinkedListNode<long> node = _lru.AddLast(key);
         _lruNodes[key] = node;
-        while (_lru.Count > MaxCells)
+        TrimLru();
+    }
+
+    private void TrimLru()
+    {
+        while (_lru.Count > _maxLoadedCells)
         {
             LinkedListNode<long>? first = _lru.First;
             if (first is null)

@@ -6,10 +6,38 @@ using IronSkies.FlightModel.Math;
 namespace IronSkies.FlightModel.World;
 
 /// <summary>
+/// Classification flags on an <see cref="ObstacleBox"/> (spec 0022 D2.1).
+/// </summary>
+[Flags]
+public enum ObstacleBoxFlags : byte
+{
+    /// <summary>Untagged or non-destructible solid obstacle.</summary>
+    None = 0,
+
+    /// <summary>Box belongs to a destructible generic building or landmark.</summary>
+    Destructible = 1 << 0,
+
+    /// <summary>Box belongs to a named landmark (<c>landmarks.json</c> key space).</summary>
+    Landmark = 1 << 1,
+
+    /// <summary>
+    /// Box belongs to a bridge or dam (<c>bridge_*</c>, <c>dam</c>, or cell bridge line),
+    /// deferred to Phase 7 and skipped completely by damage resolution in v1.
+    /// </summary>
+    DeferredBridgeOrDam = 1 << 2,
+
+    /// <summary>
+    /// Elevated upper part of a multi-box landmark (church spire slice or upper lattice
+    /// tower shaft/mast) whose base sits above ground; disappears when Gutted or Rubble.
+    /// </summary>
+    UpperPart = 1 << 3,
+}
+
+/// <summary>
 /// One oriented box obstacle in theatre-local ENU metres (east, north, up). The
 /// long axis runs along <see cref="Yaw"/> (radians from east, counter-clockwise);
-/// <see cref="BaseZ"/> and <see cref="TopZ"/> are absolute heights. Built from the
-/// same numbers the renderer uses (spec 0009 step 15).
+/// <see cref="BaseZ"/>, <see cref="EaveZ"/> and <see cref="TopZ"/> are absolute heights.
+/// Built from the same numbers the renderer uses (spec 0009 step 15, spec 0022 D2.1).
 /// </summary>
 public readonly struct ObstacleBox
 {
@@ -20,9 +48,21 @@ public readonly struct ObstacleBox
     public readonly double HalfWidth;
     public readonly double BaseZ;
     public readonly double TopZ;
+    public readonly double EaveZ;
+    public readonly ulong BuildingId;
+    public readonly byte Archetype;
+    public readonly ObstacleBoxFlags Flags;
 
     public ObstacleBox(double centreEast, double centreNorth, double yaw, double halfLength,
         double halfWidth, double baseZ, double topZ)
+        : this(centreEast, centreNorth, yaw, halfLength, halfWidth, baseZ, topZ,
+            0UL, topZ, DestructionConfig.UnknownArchetypeIndex, ObstacleBoxFlags.None)
+    {
+    }
+
+    public ObstacleBox(double centreEast, double centreNorth, double yaw, double halfLength,
+        double halfWidth, double baseZ, double topZ, ulong buildingId, double eaveZ,
+        byte archetype, ObstacleBoxFlags flags = ObstacleBoxFlags.Destructible)
     {
         CentreEast = centreEast;
         CentreNorth = centreNorth;
@@ -31,10 +71,62 @@ public readonly struct ObstacleBox
         HalfWidth = halfWidth <= 0.0 ? 0.0 : halfWidth;
         BaseZ = baseZ;
         TopZ = topZ;
+        EaveZ = eaveZ;
+        BuildingId = buildingId;
+        Archetype = archetype;
+        Flags = flags;
     }
+
+    public bool IsDestructible =>
+        (Flags & ObstacleBoxFlags.Destructible) != 0
+        && (Flags & ObstacleBoxFlags.DeferredBridgeOrDam) == 0;
+
+    public bool IsLandmark => (Flags & ObstacleBoxFlags.Landmark) != 0;
+
+    public bool IsDeferredBridgeOrDam => (Flags & ObstacleBoxFlags.DeferredBridgeOrDam) != 0;
+
+    public bool IsUpperPart => (Flags & ObstacleBoxFlags.UpperPart) != 0;
 
     public double Cos => DeterministicMath.Cos(Yaw);
     public double Sin => DeterministicMath.Sin(Yaw);
+
+    /// <summary>
+    /// Effective solid top elevation for collision queries given the building's current
+    /// <see cref="DamageStage"/> and archetype rubble height from <c>destruction.json</c>
+    /// (spec 0022 D2.1, research §3.4).
+    /// </summary>
+    public double EffectiveTopZ(DamageStage stage, double rubbleHeightM)
+    {
+        if (stage <= DamageStage.Light || IsDeferredBridgeOrDam)
+        {
+            return TopZ;
+        }
+
+        if (IsUpperPart)
+        {
+            return BaseZ;
+        }
+
+        if (stage == DamageStage.Gutted)
+        {
+            double gutted = BaseZ + (EaveZ - BaseZ) * 0.85;
+            if (gutted <= BaseZ)
+            {
+                return BaseZ;
+            }
+
+            return gutted < TopZ ? gutted : TopZ;
+        }
+
+        // DamageStage.Rubble
+        double rubble = BaseZ + rubbleHeightM;
+        if (rubble <= BaseZ)
+        {
+            return BaseZ;
+        }
+
+        return rubble < TopZ ? rubble : TopZ;
+    }
 
     /// <summary>World axis-aligned extent used by the spatial index.</summary>
     public void Bounds(out double minEast, out double minNorth, out double maxEast,
@@ -50,9 +142,11 @@ public readonly struct ObstacleBox
         maxNorth = CentreNorth + halfNorth;
     }
 
-    public bool Contains(Vec3 point)
+    public bool Contains(Vec3 point) => Contains(point, TopZ);
+
+    public bool Contains(Vec3 point, double effectiveTopZ)
     {
-        if (point.Z < BaseZ || point.Z > TopZ)
+        if (!(effectiveTopZ > BaseZ) || point.Z < BaseZ || point.Z > effectiveTopZ)
         {
             return false;
         }
@@ -66,11 +160,61 @@ public readonly struct ObstacleBox
     }
 
     /// <summary>
+    /// Shortest 3D Euclidean distance from <paramref name="point"/> to this oriented box
+    /// (0 when inside or on a face/edge/corner). Uses <see cref="DeterministicMath"/> only.
+    /// </summary>
+    public double DistanceTo(Vec3 point) => DistanceTo(point, TopZ);
+
+    /// <summary>
+    /// Shortest 3D Euclidean distance from <paramref name="point"/> to this oriented box
+    /// bounded vertically by <c>[BaseZ, effectiveTopZ]</c>.
+    /// </summary>
+    public double DistanceTo(Vec3 point, double effectiveTopZ)
+    {
+        double top = effectiveTopZ > BaseZ ? effectiveTopZ : BaseZ;
+        double c = Cos, s = Sin;
+        double de = point.X - CentreEast;
+        double dn = point.Y - CentreNorth;
+        double along = de * c + dn * s;
+        double across = -de * s + dn * c;
+
+        double dx = along < -HalfLength
+            ? -HalfLength - along
+            : (along > HalfLength ? along - HalfLength : 0.0);
+        double dy = across < -HalfWidth
+            ? -HalfWidth - across
+            : (across > HalfWidth ? across - HalfWidth : 0.0);
+        double dz = point.Z < BaseZ
+            ? BaseZ - point.Z
+            : (point.Z > top ? point.Z - top : 0.0);
+
+        if (dx == 0.0 && dy == 0.0 && dz == 0.0)
+        {
+            return 0.0;
+        }
+
+        return DeterministicMath.Sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    /// <summary>
     /// Slab test in the box's local frame. Returns the smallest segment parameter
     /// in [0, 1] at which the segment enters the box, or false.
     /// </summary>
-    public bool SegmentHits(Vec3 from, Vec3 to, out double t)
+    public bool SegmentHits(Vec3 from, Vec3 to, out double t) =>
+        SegmentHits(from, to, TopZ, out t);
+
+    /// <summary>
+    /// Slab test against <c>[BaseZ, effectiveTopZ]</c>. Returns false immediately when
+    /// <paramref name="effectiveTopZ"/> is not strictly above <see cref="BaseZ"/>.
+    /// </summary>
+    public bool SegmentHits(Vec3 from, Vec3 to, double effectiveTopZ, out double t)
     {
+        if (!(effectiveTopZ > BaseZ))
+        {
+            t = 0.0;
+            return false;
+        }
+
         double c = Cos, s = Sin;
         double fx = from.X - CentreEast, fy = from.Y - CentreNorth;
         double tx = to.X - CentreEast, ty = to.Y - CentreNorth;
@@ -84,7 +228,7 @@ public readonly struct ObstacleBox
         double tMin = 0.0, tMax = 1.0;
         if (!Slab(ax, bx, -HalfLength, HalfLength, ref tMin, ref tMax)
             || !Slab(ay, by, -HalfWidth, HalfWidth, ref tMin, ref tMax)
-            || !Slab(from.Z, to.Z, BaseZ, TopZ, ref tMin, ref tMax))
+            || !Slab(from.Z, to.Z, BaseZ, effectiveTopZ, ref tMin, ref tMax))
         {
             t = 0.0;
             return false;
@@ -125,6 +269,35 @@ public readonly struct ObstacleBox
 }
 
 /// <summary>
+/// One candidate returned by a zero-allocation radius/OBB blast query (spec 0022 D2.1/D2.2).
+/// </summary>
+public readonly struct ObstacleRadiusHit
+{
+    public readonly ObstacleBox Box;
+    public readonly int CellX;
+    public readonly int CellY;
+    public readonly double LocalEastM;
+    public readonly double LocalNorthM;
+    public readonly double DistanceM;
+
+    public ObstacleRadiusHit(
+        in ObstacleBox box,
+        int cellX,
+        int cellY,
+        double localEastM,
+        double localNorthM,
+        double distanceM)
+    {
+        Box = box;
+        CellX = cellX;
+        CellY = cellY;
+        LocalEastM = localEastM;
+        LocalNorthM = localNorthM;
+        DistanceM = distanceM;
+    }
+}
+
+/// <summary>
 /// Deterministic obstacle query surface. The authoritative server and the client
 /// prediction must be fed the same field for the same crash decision.
 /// </summary>
@@ -138,6 +311,27 @@ public interface IObstacleField
     /// is the entry parameter in [0, 1] of the earliest hit.
     /// </summary>
     bool SegmentHits(Vec3 from, Vec3 to, out double t);
+}
+
+/// <summary>
+/// Extended obstacle query surface for blast resolution and direct bomb/rocket impact
+/// detection (spec 0022 Phase 2). Implemented by both <see cref="ObstacleIndex"/> and
+/// <see cref="StructureObstacleField"/>.
+/// </summary>
+public interface IDestructibleObstacleField : IObstacleField
+{
+    /// <summary>
+    /// Swept test returning both the earliest entry parameter <paramref name="t"/> in [0, 1]
+    /// and the struck <paramref name="hitBox"/>.
+    /// </summary>
+    bool SegmentHitsBox(Vec3 from, Vec3 to, out double t, out ObstacleBox hitBox);
+
+    /// <summary>
+    /// Zero-allocation radius query: writes every obstacle box whose shortest 3D OBB distance
+    /// to <paramref name="centre"/> is at most <paramref name="maxRadius"/> into
+    /// <paramref name="results"/>, returning the count written.
+    /// </summary>
+    int QueryRadius(Vec3 centre, double maxRadius, Span<ObstacleRadiusHit> results);
 }
 
 /// <summary>No structures: the default field for tests, training and theatres without bundles.</summary>
@@ -157,11 +351,13 @@ public sealed class NoObstacles : IObstacleField
 /// <summary>
 /// Spatial index over world-space obstacle boxes (uniform grid). One index serves
 /// a 2 km cell or the region's landmarks; queries only visit nearby boxes.
-/// Mutable query stamps keep <see cref="SegmentHits"/> allocation-free after the
-/// index is built. Single-threaded by contract (the simulation tick).
+/// Mutable query stamps keep <see cref="SegmentHits"/> and <see cref="QueryRadius"/>
+/// allocation-free after the index is built. Single-threaded by contract (the simulation tick).
 /// </summary>
-public sealed class ObstacleIndex : IObstacleField
+public sealed class ObstacleIndex : IDestructibleObstacleField
 {
+    public static readonly ObstacleIndex Empty = new(Array.Empty<ObstacleBox>());
+
     private readonly ObstacleBox[] _boxes;
     private readonly int[] _start;
     private readonly int[] _items;
@@ -169,15 +365,58 @@ public sealed class ObstacleIndex : IObstacleField
     private readonly double _cellSize;
     private readonly double _minEast;
     private readonly double _minNorth;
+    private readonly double _maxEast;
+    private readonly double _maxNorth;
     private readonly int _columns;
     private readonly int _rows;
+    private readonly bool _hasExplicitCell;
+    private readonly int _cellX;
+    private readonly int _cellY;
+    private readonly double _originEast;
+    private readonly double _originNorth;
+    private readonly double _structureCellSizeMeters;
     private int _query;
 
     public ObstacleIndex(IReadOnlyList<ObstacleBox> boxes, double gridSize = 32.0)
+        : this(boxes, gridSize, false, 0, 0, 0.0, 0.0, WorldDestructionState.CellSizeMeters)
     {
+    }
+
+    public ObstacleIndex(
+        IReadOnlyList<ObstacleBox> boxes,
+        double gridSize,
+        int cellX,
+        int cellY,
+        double originEast,
+        double originNorth,
+        double structureCellSizeMeters = WorldDestructionState.CellSizeMeters)
+        : this(boxes, gridSize, true, cellX, cellY, originEast, originNorth, structureCellSizeMeters)
+    {
+    }
+
+    private ObstacleIndex(
+        IReadOnlyList<ObstacleBox> boxes,
+        double gridSize,
+        bool hasExplicitCell,
+        int cellX,
+        int cellY,
+        double originEast,
+        double originNorth,
+        double structureCellSizeMeters)
+    {
+        _hasExplicitCell = hasExplicitCell;
+        _cellX = cellX;
+        _cellY = cellY;
+        _originEast = originEast;
+        _originNorth = originNorth;
+        _structureCellSizeMeters = structureCellSizeMeters > 0.0
+            ? structureCellSizeMeters
+            : WorldDestructionState.CellSizeMeters;
+
         var list = new List<ObstacleBox>(boxes.Count);
         double minEast = double.MaxValue, minNorth = double.MaxValue;
         double maxEast = double.MinValue, maxNorth = double.MinValue;
+        double maxTopZ = double.NegativeInfinity;
         for (int i = 0; i < boxes.Count; i++)
         {
             ObstacleBox box = boxes[i];
@@ -192,9 +431,11 @@ public sealed class ObstacleIndex : IObstacleField
             minNorth = DeterministicMath.Min(minNorth, bMinN);
             maxEast = DeterministicMath.Max(maxEast, bMaxE);
             maxNorth = DeterministicMath.Max(maxNorth, bMaxN);
+            maxTopZ = DeterministicMath.Max(maxTopZ, box.TopZ);
         }
 
         _boxes = list.ToArray();
+        MaxTopZ = maxTopZ;
         if (_boxes.Length == 0)
         {
             _boxes = Array.Empty<ObstacleBox>();
@@ -207,6 +448,8 @@ public sealed class ObstacleIndex : IObstacleField
         _cellSize = gridSize > 1.0 ? gridSize : 32.0;
         _minEast = minEast;
         _minNorth = minNorth;
+        _maxEast = maxEast;
+        _maxNorth = maxNorth;
         _columns = System.Math.Max(1, (int)((maxEast - minEast) / _cellSize) + 1);
         _rows = System.Math.Max(1, (int)((maxNorth - minNorth) / _cellSize) + 1);
 
@@ -256,11 +499,27 @@ public sealed class ObstacleIndex : IObstacleField
 
     public int Count => _boxes.Length;
 
-    public bool Intersects(Vec3 point) => Intersects(point.X, point.Y, point.Z);
+    /// <summary>
+    /// Highest intact <see cref="ObstacleBox.TopZ"/> in this index (<see cref="double.NegativeInfinity"/>
+    /// when empty). Allows O(1) vertical early-out for high-altitude flight and airbursts.
+    /// </summary>
+    public double MaxTopZ { get; }
 
-    public bool Intersects(double east, double north, double z)
+    public ReadOnlySpan<ObstacleBox> Boxes => _boxes;
+
+    /// <summary>
+    /// Optional damage reader for standalone indices (null keeps all intact heights bit-identical).
+    /// </summary>
+    public IBuildingDamageReader? DamageReader { get; set; }
+
+    public bool Intersects(Vec3 point) => Intersects(point.X, point.Y, point.Z, DamageReader);
+
+    public bool Intersects(double east, double north, double z) =>
+        Intersects(east, north, z, DamageReader);
+
+    public bool Intersects(double east, double north, double z, IBuildingDamageReader? damageReader)
     {
-        if (_boxes.Length == 0)
+        if (_boxes.Length == 0 || z > MaxTopZ)
         {
             return false;
         }
@@ -274,9 +533,24 @@ public sealed class ObstacleIndex : IObstacleField
 
         var point = new Vec3(east, north, z);
         int bucket = y * _columns + x;
+        if (damageReader is null)
+        {
+            for (int i = _start[bucket]; i < _start[bucket + 1]; i++)
+            {
+                if (_boxes[_items[i]].Contains(point))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         for (int i = _start[bucket]; i < _start[bucket + 1]; i++)
         {
-            if (_boxes[_items[i]].Contains(point))
+            ref readonly ObstacleBox box = ref _boxes[_items[i]];
+            double effectiveTopZ = ResolveEffectiveTopZ(in box, damageReader);
+            if (box.Contains(point, effectiveTopZ))
             {
                 return true;
             }
@@ -285,9 +559,12 @@ public sealed class ObstacleIndex : IObstacleField
         return false;
     }
 
-    public bool SegmentHits(Vec3 from, Vec3 to, out double t)
+    public bool SegmentHits(Vec3 from, Vec3 to, out double t) =>
+        SegmentHits(from, to, DamageReader, out t);
+
+    public bool SegmentHits(Vec3 from, Vec3 to, IBuildingDamageReader? damageReader, out double t)
     {
-        if (_boxes.Length == 0)
+        if (_boxes.Length == 0 || (from.Z > MaxTopZ && to.Z > MaxTopZ))
         {
             t = 0.0;
             return false;
@@ -319,8 +596,11 @@ public sealed class ObstacleIndex : IObstacleField
                     }
 
                     _stamp[index] = _query;
-                    if (_boxes[index].SegmentHits(from, to, out double candidate)
-                        && candidate < best)
+                    ref readonly ObstacleBox box = ref _boxes[index];
+                    bool boxHit = damageReader is null
+                        ? box.SegmentHits(from, to, out double candidate)
+                        : box.SegmentHits(from, to, ResolveEffectiveTopZ(in box, damageReader), out candidate);
+                    if (boxHit && candidate < best)
                     {
                         best = candidate;
                         hit = true;
@@ -331,6 +611,202 @@ public sealed class ObstacleIndex : IObstacleField
 
         t = hit ? best : 0.0;
         return hit;
+    }
+
+    public bool SegmentHitsBox(Vec3 from, Vec3 to, out double t, out ObstacleBox hitBox) =>
+        SegmentHitsBox(from, to, DamageReader, out t, out hitBox);
+
+    public bool SegmentHitsBox(
+        Vec3 from,
+        Vec3 to,
+        IBuildingDamageReader? damageReader,
+        out double t,
+        out ObstacleBox hitBox)
+    {
+        if (_boxes.Length == 0 || (from.Z > MaxTopZ && to.Z > MaxTopZ))
+        {
+            t = 0.0;
+            hitBox = default;
+            return false;
+        }
+
+        NextQuery();
+        double minEast = DeterministicMath.Min(from.X, to.X);
+        double maxEast = DeterministicMath.Max(from.X, to.X);
+        double minNorth = DeterministicMath.Min(from.Y, to.Y);
+        double maxNorth = DeterministicMath.Max(from.Y, to.Y);
+        int x0 = ClampColumn((int)((minEast - _minEast) / _cellSize));
+        int y0 = ClampRow((int)((minNorth - _minNorth) / _cellSize));
+        int x1 = ClampColumn((int)((maxEast - _minEast) / _cellSize));
+        int y1 = ClampRow((int)((maxNorth - _minNorth) / _cellSize));
+
+        bool hit = false;
+        double best = double.MaxValue;
+        int bestIndex = -1;
+        for (int y = y0; y <= y1; y++)
+        {
+            for (int x = x0; x <= x1; x++)
+            {
+                int bucket = y * _columns + x;
+                for (int i = _start[bucket]; i < _start[bucket + 1]; i++)
+                {
+                    int index = _items[i];
+                    if (_stamp[index] == _query)
+                    {
+                        continue;
+                    }
+
+                    _stamp[index] = _query;
+                    ref readonly ObstacleBox box = ref _boxes[index];
+                    bool boxHit = damageReader is null
+                        ? box.SegmentHits(from, to, out double candidate)
+                        : box.SegmentHits(from, to, ResolveEffectiveTopZ(in box, damageReader), out candidate);
+                    if (boxHit && candidate < best)
+                    {
+                        best = candidate;
+                        bestIndex = index;
+                        hit = true;
+                    }
+                }
+            }
+        }
+
+        t = hit ? best : 0.0;
+        hitBox = hit ? _boxes[bestIndex] : default;
+        return hit;
+    }
+
+    public int QueryRadius(Vec3 centre, double maxRadius, Span<ObstacleRadiusHit> results) =>
+        QueryRadius(centre, maxRadius, results, DamageReader);
+
+    /// <summary>
+    /// Zero-allocation radius/OBB query: writes every box whose shortest 3D OBB distance to
+    /// <paramref name="centre"/> is at most <paramref name="maxRadius"/> into
+    /// <paramref name="results"/>, deduplicated per box via internal query stamps.
+    /// </summary>
+    public int QueryRadius(
+        Vec3 centre,
+        double maxRadius,
+        Span<ObstacleRadiusHit> results,
+        IBuildingDamageReader? damageReader)
+    {
+        if (_boxes.Length == 0 || results.Length == 0 || !double.IsFinite(maxRadius) || maxRadius < 0.0)
+        {
+            return 0;
+        }
+
+        if (centre.X + maxRadius < _minEast || centre.X - maxRadius > _maxEast
+            || centre.Y + maxRadius < _minNorth || centre.Y - maxRadius > _maxNorth
+            || centre.Z - maxRadius > MaxTopZ)
+        {
+            return 0;
+        }
+
+        NextQuery();
+        int x0 = ClampColumn((int)DeterministicMath.Floor((centre.X - maxRadius - _minEast) / _cellSize));
+        int y0 = ClampRow((int)DeterministicMath.Floor((centre.Y - maxRadius - _minNorth) / _cellSize));
+        int x1 = ClampColumn((int)DeterministicMath.Floor((centre.X + maxRadius - _minEast) / _cellSize));
+        int y1 = ClampRow((int)DeterministicMath.Floor((centre.Y + maxRadius - _minNorth) / _cellSize));
+
+        int written = 0;
+        for (int y = y0; y <= y1; y++)
+        {
+            for (int x = x0; x <= x1; x++)
+            {
+                int bucket = y * _columns + x;
+                for (int i = _start[bucket]; i < _start[bucket + 1]; i++)
+                {
+                    int index = _items[i];
+                    if (_stamp[index] == _query)
+                    {
+                        continue;
+                    }
+
+                    _stamp[index] = _query;
+                    ref readonly ObstacleBox box = ref _boxes[index];
+                    double effectiveTopZ = damageReader is null
+                        ? box.TopZ
+                        : ResolveEffectiveTopZ(in box, damageReader);
+                    if (!(effectiveTopZ > box.BaseZ))
+                    {
+                        continue;
+                    }
+
+                    double dist = box.DistanceTo(centre, effectiveTopZ);
+                    if (dist <= maxRadius)
+                    {
+                        ResolveCellCoords(in box, out int cx, out int cy, out double localE, out double localN);
+                        results[written++] = new ObstacleRadiusHit(in box, cx, cy, localE, localN, dist);
+                        if (written == results.Length)
+                        {
+                            return written;
+                        }
+                    }
+                }
+            }
+        }
+
+        return written;
+    }
+
+    private double ResolveEffectiveTopZ(in ObstacleBox box, IBuildingDamageReader damageReader)
+    {
+        if (!box.IsDestructible)
+        {
+            return box.TopZ;
+        }
+
+        BuildingDamageFlags flags;
+        if (box.IsLandmark)
+        {
+            flags = damageReader.GetLandmarkFlags(box.BuildingId);
+        }
+        else
+        {
+            ResolveCellCoords(in box, out int cx, out int cy, out double localE, out double localN);
+            flags = damageReader.GetBuildingFlags(cx, cy, box.BuildingId, localE, localN);
+        }
+
+        if (flags.Stage <= DamageStage.Light)
+        {
+            return box.TopZ;
+        }
+
+        double rubbleHeightM = flags.Stage == DamageStage.Rubble
+            ? damageReader.GetRubbleHeightM(box.Archetype)
+            : 0.0;
+        return box.EffectiveTopZ(flags.Stage, rubbleHeightM);
+    }
+
+    private void ResolveCellCoords(
+        in ObstacleBox box,
+        out int cellX,
+        out int cellY,
+        out double localEast,
+        out double localNorth)
+    {
+        if (box.IsLandmark)
+        {
+            cellX = 0;
+            cellY = 0;
+            localEast = 0.0;
+            localNorth = 0.0;
+            return;
+        }
+
+        if (_hasExplicitCell)
+        {
+            cellX = _cellX;
+            cellY = _cellY;
+            localEast = box.CentreEast - _originEast;
+            localNorth = box.CentreNorth - _originNorth;
+            return;
+        }
+
+        cellX = (int)DeterministicMath.Floor(box.CentreEast / _structureCellSizeMeters);
+        cellY = (int)DeterministicMath.Floor(box.CentreNorth / _structureCellSizeMeters);
+        localEast = box.CentreEast - cellX * _structureCellSizeMeters;
+        localNorth = box.CentreNorth - cellY * _structureCellSizeMeters;
     }
 
     private void NextQuery()
@@ -454,9 +930,11 @@ public static class StructureObstacles
             maxGround = DeterministicMath.Max(maxGround, h);
         }
 
-        double top = maxGround + record.Eave
-            + RoofApex(record.Roof, record.Length, record.Width, record.Pitch);
-        boxes.Add(new ObstacleBox(east, north, record.Yaw, hl, hw, minGround - 0.4, top));
+        double eaveZ = maxGround + record.Eave;
+        double top = eaveZ + RoofApex(record.Roof, record.Length, record.Width, record.Pitch);
+        ulong buildingId = StructureIdentity.CanonicalId(in record);
+        boxes.Add(new ObstacleBox(east, north, record.Yaw, hl, hw, minGround - 0.4, top,
+            buildingId, eaveZ, record.Archetype, ObstacleBoxFlags.Destructible));
     }
 
     /// <summary>Extruded footprints become their 2D hull's minimum-area rectangle × height.</summary>
@@ -499,8 +977,10 @@ public static class StructureObstacles
 
         double yaw = DeterministicMath.Atan2(uy, ux);
         double top = maxGround + mesh.Eave;
+        ulong buildingId = StructureIdentity.CanonicalId(mesh);
         boxes.Add(new ObstacleBox(centreEast, centreNorth, yaw, length * 0.5,
-            width * 0.5, minGround - 0.4, top));
+            width * 0.5, minGround - 0.4, top,
+            buildingId, top, mesh.Archetype, ObstacleBoxFlags.Destructible));
     }
 
     private static void AddLine(List<ObstacleBox> boxes, StructureCell.Line line,
@@ -581,7 +1061,8 @@ public static class StructureObstacles
             double yaw = DeterministicMath.Atan2(dy, dx);
             double top = DeterministicMath.Max(a.Y, b.Y);
             boxes.Add(new ObstacleBox((a.East + b.East) * 0.5, (a.North + b.North) * 0.5,
-                yaw, segment * 0.5, half, top - obstacleThickness, top));
+                yaw, segment * 0.5, half, top - obstacleThickness, top,
+                0UL, top, DestructionConfig.UnknownArchetypeIndex, ObstacleBoxFlags.DeferredBridgeOrDam));
         }
 
         // Piers the renderer actually draws (top at least 0.4 m above the ground).
@@ -614,7 +1095,8 @@ public static class StructureObstacles
             (double dx, double dy) = Direction(samples, at);
             double alongSize = j == 0 || j == spans ? 3.0 : pierAlong;
             boxes.Add(new ObstacleBox(p.East, p.North, DeterministicMath.Atan2(dy, dx),
-                alongSize * 0.5, half + 0.4, groundY - 2.0, top));
+                alongSize * 0.5, half + 0.4, groundY - 2.0, top,
+                0UL, top, DestructionConfig.UnknownArchetypeIndex, ObstacleBoxFlags.DeferredBridgeOrDam));
         }
     }
 
