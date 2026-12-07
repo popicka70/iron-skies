@@ -1961,6 +1961,10 @@ public partial class Main : Node3D
 
         _audio.UpdateFrom(_sim, _throttle, _cameraMode == CameraMode.Cockpit);
         _hud.Visible = _hudVisible;
+        if (!_hudVisible)
+        {
+            _message.Visible = false;
+        }
         _viewRange.Tick(delta);
 
         _terrain.SetFocus(SimBridge.ToGodot(_sim.State.Position));
@@ -2431,9 +2435,11 @@ public partial class Main : Node3D
         bool allBanditsDown = EnemiesDown() == _enemies.Count && _enemies.Count > 0;
         bool allBombersDown = _bombers.Count > 0 && BombersDown() == _bombers.Count;
         bool missionOver = _mission is { Active: false };
-        bool takeoffPrompt = !_replaying && _sim.Telemetry.OnGround && _tick > 30;
-        _message.Visible = _playerDown || allBanditsDown || allBombersDown || missionOver
-            || takeoffPrompt;
+        bool takeoffPrompt = HudMessagePolicy.ShouldShowTakeoffPrompt(
+            _hudVisible, _replaying, _sim.Telemetry.OnGround, _tick);
+        _message.Visible = HudMessagePolicy.ShouldShowBanner(
+            _hudVisible, _playerDown, allBanditsDown, allBombersDown, missionOver,
+            _replaying, _sim.Telemetry.OnGround, _tick);
         if (_mission is { Failed: true })
         {
             _message.Text = "MISSION FAILED — R TO RETRY";

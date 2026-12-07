@@ -170,6 +170,17 @@ and newly painted at 4K PBR via `tools/blender/build_spitfire_skin.py` (Protecte
   `pilot_clearance_view` 244.19 mm, 0 defects) and upgraded with AP 1565J dial redlines,
   padded leather crash pad, hooded floodlight lamps, sight dimmer/spare bulb boxes, compass
   deviation card, canopy jettison ball, and dedicated `spitfire_cockpit_finish.gdshader`.
+- **Round-3 seated 1944 RAF fighter pilot (`build_spitfire_pilot.py`, Protected ADR-0015):**
+  100% original procedural Blender geometry exported as its own node (`spitfire-mk9_pilot.glb`
+  at LOD0: 6,340 tris / 324 KB, range 0–160 m; `spitfire-mk9_pilot_lod1.glb` at LOD1: 2,218
+  tris / 178 KB, range 140–520 m; dropped at LOD2 > 520 m; hidden in cockpit view). Seated in
+  the exterior cockpit tub with verified clearances (`canopy_clear=99.1 mm`,
+  `crown_gap=100.7 mm`, `headrest_gap=10.1 mm`, `hero_glazing_clear=71.9 mm`, `outside=0`).
+  Kit cross-checked against scratch-only open-licence photographs (never committed/shipped):
+  - RAF official photograph IWM `CNA 1979` (Wikimedia Commons `File:Squadron_Leader_L_C_Wade,_commanding_No._145_Squadron,_sitting_in_the_cockpit_of_his_Supermarine_Spitfire_HF_Mk_VIII_at_Triolo_landing_ground,_south_of_San_Severo_in_Italy,_12_November_1943._CNA1979.jpg`, Public Domain — Crown copyright expired): Type C helmet ear cups, Mk VIII goggles, Type G oxygen mask + corrugated hose, Mae West over battledress, seated Spitfire cockpit height.
+  - RAF official colour transparency IWM `TR 1539` (Wikimedia Commons `File:Supermarine_Spitfires_of_the_Royal_Air_Force_in_Italy,_January_1944_TR1539.jpg`, Public Domain — Crown copyright expired): 1941-pattern Mae West faded mustard-buff canvas hue, RAF blue-grey wool serge battledress, aviator scarf, leather gloves, Type G oxygen mask hose.
+  - RAF official photographs IWM `CL 784` (No. 602 Sqn Spitfire cockpit, Public Domain), `CL 552` (2nd TAF Spitfire cockpit seating/oxygen hose, Public Domain), and `CNA 2829` (No. 601 Sqn Mk IX, May 1944, Public Domain): seated head/shoulder relation to Spitfire canopy sill and headrest.
+  - Auckland War Memorial Museum `AM 2013.50.1-1` (Wikimedia Commons `File:Helmet,_flying_(AM_2013.50.1-1).jpg`, **CC BY 4.0**): colour & hardware cross-check for Type C brown leather helmet, pale chamois lining, RAF blue-grey painted brass Mk VIII goggles with chrome bezels, and olive-sage Type G rubber oxygen mask + Type 48 mic housing.
 
 What was measured or taken from these photos (and only this):
 
