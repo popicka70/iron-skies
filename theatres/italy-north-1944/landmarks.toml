@@ -1,0 +1,17 @@
+# R13 (spec 0010, italy-north-1944). Geometry anchors are from the pinned
+# northern Italy extracts (nord-ovest-261203.osm.pbf and
+# nord-est-261203.osm.pbf). See docs/art/landmark-references.md for period
+# (mid-1944) and dimensional references.
+
+[[landmark]]
+id = "duomo-di-milano"
+name = "Duomo di Milano"
+kind = "cathedral"
+source = "osm"
+osm = "relation/18017026"
+height_m = 45.0 # Five-aisled Candoglia marble nave/choir ridge (~49 m) and facade gable (~56 m).
+west_towers_m = 0 # Iconic triangular gabled west facade without twin west bell towers.
+crossing_m = 108.5 # Octagonal tiburio (70 m), Gran Guglia spire and 4.16 m Madonnina (camouflaged 1939-45).
+crossing_spire = true
+model = "duomo-di-milano"
+model_heading_deg = 82 # +X ENE toward the octagonal east apse (long edge bears 81.72 deg).
