@@ -24,3 +24,16 @@ shaft_m = 69.8 # Top of brick clock stage below flared green-copper spire.
 top = "spire"
 model = "copenhagen-city-hall"
 model_heading_deg = 119 # +X ESE rear wing (-X WNW facing Raadhuspladsen; long edge bears 118.61 deg).
+
+[[landmark]]
+id = "frederiks-church"
+name = "Frederik's Church (Marble Church)"
+kind = "church"
+source = "osm"
+osm = "way/25524833"
+height_m = 36.0 # Eigtved / Meldahl (1749-1894) marble rotunda and clerestory drum; intact mid-1944.
+west_towers_m = 0
+crossing_m = 80.0 # 31 m-span 12-ribbed verdigris-copper dome with gilded ribs, lantern and cross (80 m).
+crossing_dome = true
+model = "frederiks-church"
+model_heading_deg = 102 # +X ESE facing Frederiksgade & Amalienborg (long edge bears 102.30 deg).
