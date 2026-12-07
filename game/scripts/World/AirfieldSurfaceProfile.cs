@@ -286,3 +286,33 @@ public sealed class AirfieldProfileLibrary
         return _defaultProfile;
     }
 }
+
+/// <summary>
+/// Pure distance/mip-aware fade curves mirrored by the PSP/Sommerfeld matting branch of
+/// <c>airfield.gdshader</c>. Ensures perforations and per-plank hashes melt smoothly into
+/// their analytical area averages before Nyquist aliasing while large-scale bays and wear
+/// lanes remain legible at 50 m and 2 km.
+/// </summary>
+public static class AirfieldPspFadeModel
+{
+    private static float InvSmoothstep(float edge0, float edge1, float x)
+    {
+        float t = Math.Clamp((x - edge0) / Math.Max(edge1 - edge0, 1e-6f), 0.0f, 1.0f);
+        return 1.0f - t * t * (3.0f - 2.0f * t);
+    }
+
+    /// <summary>Perforation and flute detail weight in [0, 1] (fades out by 42 m / 0.075 m footprint).</summary>
+    public static float DetailWeight(float maxFootprintMeters, float distanceMeters) =>
+        InvSmoothstep(0.018f, 0.075f, maxFootprintMeters)
+        * InvSmoothstep(12.0f, 42.0f, distanceMeters);
+
+    /// <summary>Per-plank 0.38 m tonal/rust variation weight in [0, 1] (fades out by 95 m / 0.24 m along-footprint).</summary>
+    public static float PlankVariationWeight(float alongFootprintMeters, float distanceMeters) =>
+        InvSmoothstep(0.055f, 0.24f, alongFootprintMeters)
+        * InvSmoothstep(22.0f, 95.0f, distanceMeters);
+
+    /// <summary>Transverse 3.05 m plank end-seam weight in [0, 1] (fades out by 140 m / 0.55 m across-footprint).</summary>
+    public static float CrossSeamWeight(float acrossFootprintMeters, float distanceMeters) =>
+        InvSmoothstep(0.12f, 0.55f, acrossFootprintMeters)
+        * InvSmoothstep(30.0f, 140.0f, distanceMeters);
+}

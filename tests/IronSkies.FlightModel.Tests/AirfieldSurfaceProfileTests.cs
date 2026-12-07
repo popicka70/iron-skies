@@ -67,4 +67,31 @@ public sealed class AirfieldSurfaceProfileTests
         AirfieldSurfaceProfile resolved = lib.Resolve("unknown-theatre", "missing-profile", "nonsense");
         Assert.Equal(lib.Default.Id, resolved.Id);
     }
+
+    [Fact]
+    public void PspFadeCurvesPreserveCloseDetailAndEliminateMidFarWaffleAliasing()
+    {
+        // Close ground view (~8 m, 0.01 m/px): crisp perforations, plank tone and cross seams.
+        Assert.Equal(1.0f, AirfieldPspFadeModel.DetailWeight(0.010f, 8.0f));
+        Assert.Equal(1.0f, AirfieldPspFadeModel.PlankVariationWeight(0.020f, 8.0f));
+        Assert.Equal(1.0f, AirfieldPspFadeModel.CrossSeamWeight(0.020f, 8.0f));
+
+        // 50 m approach (~0.18 m/px along): perforations gone (0), plank hash heavily damped.
+        Assert.Equal(0.0f, AirfieldPspFadeModel.DetailWeight(0.18f, 50.0f));
+        Assert.InRange(AirfieldPspFadeModel.PlankVariationWeight(0.18f, 50.0f), 0.0f, 0.25f);
+
+        // 2 km approach: all high-frequency mat terms cleanly zeroed.
+        Assert.Equal(0.0f, AirfieldPspFadeModel.DetailWeight(1.5f, 2000.0f));
+        Assert.Equal(0.0f, AirfieldPspFadeModel.PlankVariationWeight(1.5f, 2000.0f));
+        Assert.Equal(0.0f, AirfieldPspFadeModel.CrossSeamWeight(1.5f, 2000.0f));
+
+        // Monotonically non-increasing with distance and footprint.
+        float prevDist = 1.0f;
+        for (float d = 5.0f; d <= 160.0f; d += 5.0f)
+        {
+            float w = AirfieldPspFadeModel.PlankVariationWeight(0.04f, d);
+            Assert.True(w <= prevDist + 1e-6f && w >= 0.0f);
+            prevDist = w;
+        }
+    }
 }

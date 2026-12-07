@@ -3090,7 +3090,8 @@ class LandmarkSchemaTests(unittest.TestCase):
         # the round-3 Belarus/Poland-east fixes, and every entry without the
         # key emits no "ground_fit" field.
         opt_ins = {("belarus-1944", "nesvizh-castle"),
-                   ("poland-east-1944", "brest-fortress")}
+                   ("poland-east-1944", "brest-fortress"),
+                   ("italy-north-1944", "basilica-di-superga")}
         ring = ((0., 0.), (20., 0.), (20., 10.), (0., 10.))
         for path in sorted(lm.THEATRES.glob("*/landmarks.toml")):
             theatre = path.parent.name

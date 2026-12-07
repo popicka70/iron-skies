@@ -6080,7 +6080,12 @@ public partial class Main : Node3D
                 _sun.GlobalTransform.Basis.Z.Normalized(),
                 SkyAtmosphereApplier.ToColor(_atmosphere.SunDiscColor),
                 _atmosphere.DirectionalLightEnergy,
-                _skyTop, _skyHorizon);
+                _skyTop, _skyHorizon,
+                SkyAtmosphereApplier.ToColor(_atmosphere.SkySolarHorizonColor),
+                SkyAtmosphereApplier.ToColor(_atmosphere.SkyAntiSolarHorizonColor),
+                SkyAtmosphereApplier.ToColor(_atmosphere.FogLightColor),
+                _atmosphere.LowSunFactor,
+                _environment?.FogSkyAffect ?? 0.30f);
         }
         _terrain.SetWind(
             _weatherPreset.SurfaceWindSpeedMs, _weatherPreset.SurfaceWindDirectionDeg);
@@ -6154,7 +6159,10 @@ public partial class Main : Node3D
         if (!HasUserFlag("--no-clouds"))
         {
             var clouds = new Cloudscape();
-            clouds.Build(tint: SkyAtmosphereApplier.ToColor(_atmosphere.CloudTint, 0.90f));
+            clouds.Build(
+                tint: SkyAtmosphereApplier.ToColor(_atmosphere.CloudTint, 0.90f),
+                atmosphere: _atmosphere,
+                sunDirection: _sun?.GlobalTransform.Basis.Z.Normalized());
             _worldRoot.AddChild(clouds);
         }
 

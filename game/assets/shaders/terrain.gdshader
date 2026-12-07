@@ -31,6 +31,7 @@ uniform vec2 forest_page_origin;
 uniform vec2 forest_page_center;
 uniform int forest_page_visible = 0;
 uniform float forest_page_strength = 0.0;
+uniform float forest_understory_strength = 0.0;
 // Sea/water correction mask (spec 0010): R = land below sea level,
 // G = 1944 water override. Nearest filtering keeps classes from blending.
 uniform sampler2D mask_tex : filter_nearest_mipmap, repeat_disable;
@@ -319,15 +320,18 @@ void fragment() {
     vec2 forest_map = vec2(0.0);
     vec2 forest_dx = vec2(0.0);
     vec2 forest_dy = vec2(0.0);
-    bool forest_detail = forest_page_visible != 0 && forest_page_strength > 0.0;
+    bool forest_detail = forest_page_visible != 0
+        && (forest_page_strength > 0.0 || forest_understory_strength > 0.0);
     float forest_blend = 0.0;
+    float forest_dist2 = 0.0;
     if (forest_detail) {
         forest_map = (source_pos + forest_page_origin) * vec2(1.0, -1.0) / 16000.0;
         forest_dx = dFdx(forest_map);
         forest_dy = dFdy(forest_map);
         vec2 delta = world_pos.xz - CAMERA_POSITION_WORLD.xz;
+        forest_dist2 = dot(delta, delta);
         forest_blend = forest_page_strength
-            * (1.0 - smoothstep(72250000.0, 210250000.0, dot(delta, delta)));
+            * (1.0 - smoothstep(72250000.0, 210250000.0, forest_dist2));
     }
     // Below ~450 m the near/mid trees and the ortho carry the forest; skipping
     // the canopy shading there keeps the low-level frame budget.
@@ -390,6 +394,31 @@ void fragment() {
         }
         albedo = mix(albedo, detailed, forest_weight);
         canopy_edge = mix(canopy_edge, detail_coverage, forest_weight);
+    }
+    // Low-altitude under-canopy forest floor darkening under closed-canopy upland wood
+    // (forest.r >= 0.75 targets natural=wood/landuse=forest while leaving open wetland=swamp
+    // at 0.50 and clearings at 0.0 untouched). Active out to 5.5 km so both near->impostor
+    // (380-520 m) and impostor->mid (1800-2000 m) handovers sit over the same shaded floor.
+    if (forest_understory_strength > 0.001 && forest_page_visible != 0 && forest_dist2 < 30250000.0) {
+        vec2 page_u = floor(forest_map);
+        vec2 slot_u = mod(page_u, vec2(3.0));
+        int layer_u = int(slot_u.x + slot_u.y * 3.0);
+        if (all(lessThanEqual(abs(page_u - forest_page_center), vec2(1.0)))
+                && (forest_page_visible & (1 << layer_u)) != 0) {
+            vec2 f_under = textureGrad(forest_pages, vec3(fract(forest_map), float(layer_u)),
+                forest_dx, forest_dy).rg;
+            float closed_wood = smoothstep(0.62, 0.92, f_under.r);
+            if (closed_wood > 0.001) {
+                float needles = clamp(f_under.g / max(f_under.r, 0.001), 0.0, 1.0);
+                float under_fade = forest_understory_strength
+                    * (1.0 - smoothstep(12250000.0, 30250000.0, forest_dist2));
+                float dapple = 0.78 + 0.44 * value_noise((source_pos + forest_page_origin) / 11.0);
+                vec3 floor_tint = mix(vec3(0.36, 0.47, 0.28), vec3(0.24, 0.36, 0.24), needles);
+                float under_w = closed_wood * under_fade * 0.85;
+                albedo = mix(albedo, albedo * floor_tint * dapple, under_w);
+                canopy_edge = max(canopy_edge, under_w);
+            }
+        }
     }
 
     // Crown detail replaces ground grain inside resolved stands. When the pixel

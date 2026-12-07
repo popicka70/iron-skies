@@ -75,14 +75,19 @@ void fragment() {
     float is_apron = v_flags.g;
     float shoulder_w = v_flags.b;
 
-    // Screen-space metric footprint for crisp, shimmer-free detail fade.
+    // Screen-space metric footprint (isotropic & axis-aligned) + camera distance
+    // for shimmer-free multi-band mip/distance fading.
     vec2 dpx = dFdx(p);
     vec2 dpy = dFdy(p);
-    float footprint = sqrt(max(dot(dpx, dpx), dot(dpy, dpy)));
+    float fp_across = sqrt(dpx.x * dpx.x + dpy.x * dpy.x);
+    float fp_along = sqrt(dpx.y * dpx.y + dpy.y * dpy.y);
+    float footprint = max(fp_across, fp_along);
+    float cam_dist = length(CAMERA_POSITION_WORLD - world_pos);
     float fine_aa = 1.0 - smoothstep(0.04, 0.30, footprint);
     float mid_aa = 1.0 - smoothstep(0.18, 1.40, footprint);
 
-    // Multi-scale organic weathering noise.
+    // Multi-scale organic weathering noise (including ~180 m strip-scale macro field).
+    float ultra_broad_n = fbm3(p * 0.0055 + vec2(3.7, 14.2));
     float broad_n = fbm3(p * 0.016 + vec2(1.9, 6.4));
     float macro_n = fbm3(p * 0.065);
     float mid_n = fbm3(p * 0.34 + vec2(4.2, 11.7));
@@ -253,6 +258,13 @@ void fragment() {
         // Interlocking Marston Mat (Pierced Steel Planking): 3.05 m x 0.38 m transverse planks
         // laid in staggered running bond with flat stamped steel faces, narrow longitudinal
         // ribs, and 3 rows of 6.4 cm punched holes over compacted Normandy earth & sparse grass.
+        //
+        // Multi-band mip + distance fade (mirrored in AirfieldSurfaceProfile.Psp*Fade):
+        //   1. Perforations & flutes fade by ~35-42 m / 0.075 m footprint into exact area average.
+        //   2. Per-plank 0.38 m tonal/rust variation fades by ~95 m / 0.24 m along-footprint so
+        //      mid-range views never alias into a uniform horizontal waffle.
+        //   3. Large-scale replaced mat bays, prop-wash / wheel wear lanes, and chalk-clay dust
+        //      patches carry authentic 1944 ALG variation cleanly from 50 m out to 2+ km.
         float plank_w = 0.38;
         float plank_l = 3.05;
         float row_idx = floor(along / plank_w);
@@ -263,78 +275,133 @@ void fragment() {
         float p_hash = hash12(plank_id);
         float p_rust = hash12(plank_id + vec2(7.3, 23.1));
 
-        // Anti-aliased plank seam & stamped perforation pattern.
-        // Fade cleanly to exact physical area-average beyond ~18 m so aerial views have zero moire.
-        float psp_detail = 1.0 - smoothstep(0.022, 0.14, footprint);
-        float plank_macro = 1.0 - smoothstep(0.10, 0.65, footprint);
-        float seam_aa = max(0.014, footprint * 0.85);
+        float psp_detail = (1.0 - smoothstep(0.018, 0.075, footprint))
+            * (1.0 - smoothstep(12.0, 42.0, cam_dist));
+        float plank_var_fade = (1.0 - smoothstep(0.055, 0.24, fp_along))
+            * (1.0 - smoothstep(22.0, 95.0, cam_dist));
+        float seam_x_fade = (1.0 - smoothstep(0.12, 0.55, fp_across))
+            * (1.0 - smoothstep(30.0, 140.0, cam_dist));
+
+        float seam_aa_x = max(0.012, fp_across * 0.85);
+        float seam_aa_y = max(0.010, fp_along * 0.85);
         float edge_x = min(plank_f.x, 1.0 - plank_f.x) * plank_l;
         float edge_y = min(plank_f.y, 1.0 - plank_f.y) * plank_w;
-        float seam_x = (1.0 - smoothstep(0.006, 0.006 + seam_aa, edge_x)) * plank_macro;
-        float seam_y = (1.0 - smoothstep(0.005, 0.005 + seam_aa, edge_y)) * psp_detail;
-        float plank_seam = max(seam_x * 0.75, seam_y);
+        float seam_x = (1.0 - smoothstep(0.006, 0.006 + seam_aa_x, edge_x)) * seam_x_fade;
+        float seam_y = (1.0 - smoothstep(0.005, 0.005 + seam_aa_y, edge_y)) * psp_detail;
+        float plank_seam = max(seam_x * 0.65, seam_y);
 
-        // 3 rows of 24 small punched circular holes (~6.4 cm dia) per 3.05 m x 0.38 m plank.
+        // 3 rows of 24 punched circular holes (~5.8 cm visual core) per 3.05 m x 0.38 m plank.
         vec2 hole_uv = vec2(plank_f.x * 24.0, plank_f.y * 3.0);
         vec2 hole_cell = fract(hole_uv) - 0.5;
         float hole_r = length(hole_cell);
-        float hole_edge_aa = max(0.04, footprint * 2.2);
-        float hole_mask = (1.0 - smoothstep(0.24 - hole_edge_aa, 0.24 + hole_edge_aa, hole_r)) * psp_detail;
+        float hole_edge_aa = max(0.045, footprint * 2.4);
+        float hole_mask = psp_detail > 0.001
+            ? (1.0 - smoothstep(0.21 - hole_edge_aa, 0.21 + hole_edge_aa, hole_r)) * psp_detail
+            : 0.0;
         // Flat stamped steel with two narrow depressed longitudinal flutes between the 3 hole rows.
         float flute_dist = min(abs(plank_f.y - 0.3333), abs(plank_f.y - 0.6667));
-        float flute = (1.0 - smoothstep(0.032, 0.068, flute_dist)) * psp_detail;
+        float flute = psp_detail > 0.001
+            ? (1.0 - smoothstep(0.028, 0.062, flute_dist)) * psp_detail
+            : 0.0;
+
+        // Large-scale wartime ALG variation (readable at 50 m .. 2 km, zero aliasing):
+        // (a) Replaced / relaid PSP mat bays (~12 m x 44 m and ~22 m x 85 m soft-edged sections).
+        vec2 bay_a_uv = vec2((across + 30.0) / 12.0, along / 44.0);
+        vec2 bay_a_id = floor(bay_a_uv);
+        vec2 bay_a_f = fract(bay_a_uv);
+        float bay_a_edge = smoothstep(0.0, 0.08, min(bay_a_f.x, 1.0 - bay_a_f.x))
+            * smoothstep(0.0, 0.06, min(bay_a_f.y, 1.0 - bay_a_f.y));
+        float bay_a_tone = (hash12(bay_a_id + vec2(5.1, 13.7)) - 0.5) * bay_a_edge;
+        float bay_a_rust = hash12(bay_a_id + vec2(29.3, 4.1)) * bay_a_edge;
+
+        vec2 bay_b_uv = vec2((across + 44.0) / 22.0, along / 85.0);
+        vec2 bay_b_id = floor(bay_b_uv);
+        vec2 bay_b_f = fract(bay_b_uv);
+        float bay_b_edge = smoothstep(0.0, 0.12, min(bay_b_f.x, 1.0 - bay_b_f.x))
+            * smoothstep(0.0, 0.08, min(bay_b_f.y, 1.0 - bay_b_f.y));
+        float bay_b_tone = (hash12(bay_b_id + vec2(41.7, 19.2)) - 0.5) * bay_b_edge;
+
+        // (b) Longitudinal wear lanes: prop-wash scoured centre corridor + worn gear tracks
+        //     + dusty Normandy ochre-clay verge accumulation along the outer 6-8 m of the deck.
+        float centre_corridor = runway_body * exp(-pow(abs_x / 6.5, 2.0))
+            * (0.65 + 0.35 * streak_n);
+        float gear_tracks = runway_body * (
+            exp(-pow((abs_x - 2.6) / 1.9, 2.0)) * 0.80
+            + exp(-pow((abs_x - 5.4) / 2.2, 2.0)) * 0.38
+        ) * (0.45 + 0.55 * streak_n);
+        float edge_dust = smoothstep(runway_half_width - 9.0, runway_half_width - 0.5, abs_x);
+        float apron_pad = is_apron * smoothstep(0.36, 0.76, broad_n * 0.55 + macro_n * 0.45);
 
         // Compacted Normandy clay/earth & patchy green grass pushing through the matting.
-        float edge_grass = smoothstep(runway_half_width - 10.0, runway_half_width - 1.0, abs_x);
-        float grass_clump = smoothstep(0.44, 0.74, macro_n * 0.55 + mid_n * 0.45 + edge_grass * 0.36);
-        vec3 under_earth = mix(earth_col * 0.72, terrain_col * vec3(0.84, 1.02, 0.72), grass_clump * 0.76);
-        vec3 hole_col = under_earth * 0.58;
+        float grass_clump = smoothstep(0.46, 0.76, macro_n * 0.55 + mid_n * 0.45 + edge_dust * 0.34);
+        vec3 under_earth = mix(earth_col * 0.78, terrain_col * vec3(0.84, 1.02, 0.72), grass_clump * 0.70);
+        vec3 hole_col = under_earth * 0.68;
 
-        // Weathered dusty wartime steel: olive-gunmetal + warm rust-ochre + packed clay mud.
-        vec3 steel_dark = vec3(0.105, 0.106, 0.098);
-        vec3 steel_rust = vec3(0.165, 0.118, 0.082);
-        vec3 steel_col = mix(steel_dark, steel_rust, 0.24 + 0.52 * p_rust * (0.45 + 0.55 * broad_n));
-        steel_col *= 0.84 + 0.32 * p_hash;
-        steel_col *= 0.86 + 0.28 * macro_n;
+        // Weathered wartime steel: olive-gunmetal + warm rust-ochre + faded per-plank variation.
+        float p_hash_eff = mix(0.5, p_hash, plank_var_fade);
+        float p_rust_eff = mix(0.5, p_rust, plank_var_fade);
+        vec3 steel_dark = vec3(0.102, 0.104, 0.098);
+        vec3 steel_rust = vec3(0.175, 0.128, 0.088);
+        float rust_mix = clamp(
+            0.22 + 0.34 * p_rust_eff * (0.45 + 0.55 * broad_n)
+            + 0.24 * bay_a_rust + 0.16 * ultra_broad_n,
+            0.0, 0.92);
+        vec3 steel_col = mix(steel_dark, steel_rust, rust_mix);
+        steel_col *= 0.88 + 0.24 * p_hash_eff;
+        // Large-scale bay tone and ~180 m chalk-dust / damp moisture variation.
+        steel_col *= 1.0 + bay_a_tone * 0.26 + bay_b_tone * 0.20;
+        steel_col *= 0.84 + 0.34 * ultra_broad_n;
+        steel_col *= 0.90 + 0.20 * macro_n;
 
-        // Heavy irregular Normandy dust, mud smears and grass encroaching over the matting.
+        // Irregular Normandy chalk-clay dust, mud smears and outer verge encroachment.
         float mud_patch = clamp(
-            0.22 + 0.44 * smoothstep(0.32, 0.78, broad_n * 0.5 + mid_n * 0.5)
-            + edge_grass * 0.38 - tyre_wear * 0.14,
-            0.0, 0.88);
-        steel_col = mix(steel_col, earth_col * 0.92, mud_patch * 0.62);
+            0.18 + 0.42 * smoothstep(0.28, 0.78, ultra_broad_n * 0.45 + broad_n * 0.35 + mid_n * 0.20)
+            + edge_dust * 0.44 - centre_corridor * 0.24 - tyre_wear * 0.14,
+            0.0, 0.90);
+        vec3 dusty_clay = mix(earth_col * 0.96, vec3(0.235, 0.205, 0.158), 0.30 * ultra_broad_n);
+        steel_col = mix(steel_col, dusty_clay, mud_patch * 0.60);
+        // Lighter scoured/burnished steel-dust sheen down the central prop-wash corridor.
+        steel_col = mix(steel_col, steel_col * vec3(1.16, 1.15, 1.12) + vec3(0.015, 0.014, 0.011),
+            centre_corridor * 0.45 * (1.0 - tyre_wear * 0.65));
         // Scattered grass blades peeking through outer matting zones.
-        float outer_tuft = edge_grass * smoothstep(0.52, 0.78, mid_n) * smoothstep(0.42, 0.76, fine_n);
-        steel_col = mix(steel_col, terrain_col * vec3(0.86, 1.05, 0.74), outer_tuft * 0.65);
+        float outer_tuft = edge_dust * smoothstep(0.54, 0.78, mid_n) * smoothstep(0.42, 0.76, fine_n);
+        steel_col = mix(steel_col, terrain_col * vec3(0.86, 1.05, 0.74), outer_tuft * 0.62);
 
         // Area-averaged far appearance (~18% hole area + ~82% dusty weathered steel).
-        vec3 far_avg = mix(steel_col, hole_col, 0.20);
-        float hole_or_seam = clamp(max(hole_mask, plank_seam * 0.82), 0.0, 1.0);
+        vec3 far_avg = mix(steel_col, hole_col, 0.18);
+        float hole_or_seam = clamp(max(hole_mask, plank_seam * 0.76), 0.0, 1.0);
         vec3 near_psp = mix(steel_col, hole_col, hole_or_seam);
-        near_psp *= 1.0 - flute * 0.18 + ((fine_n - 0.5) * 0.08 + (micro_n - 0.5) * 0.06) * fine_aa;
+        near_psp *= 1.0 - flute * 0.14 + ((fine_n - 0.5) * 0.07 + (micro_n - 0.5) * 0.05) * fine_aa;
         surf_col = mix(far_avg, near_psp, psp_detail);
+        // Keep transverse 3.05 m section seams softly visible in the intermediate band.
+        surf_col = mix(surf_col, hole_col, seam_x * 0.32 * (1.0 - psp_detail));
 
-        // Tyre rubber & oil darkening along takeoff/landing lanes & dispersal apron.
-        surf_col = mix(surf_col, vec3(0.046, 0.044, 0.040), tyre_wear * 0.48);
-        surf_col = mix(surf_col, vec3(0.036, 0.032, 0.026), oil_stain * 0.62);
+        // Darker worn main-gear track lanes, touchdown rubber, and apron oil/exhaust pads.
+        float track_dark = clamp(tyre_wear * 0.56 + gear_tracks * (0.20 + 0.32 * td_zone), 0.0, 0.72);
+        surf_col = mix(surf_col, vec3(0.044, 0.042, 0.038), track_dark);
+        surf_col = mix(surf_col, vec3(0.036, 0.032, 0.026), clamp(oil_stain * 0.62 + apron_pad * 0.24, 0.0, 0.72));
 
-        // Subtle dusty-steel metallic sheen (never shiny plastic).
-        float clean_steel = (1.0 - hole_or_seam) * (1.0 - mud_patch * 0.78) * (1.0 - oil_stain * 0.5);
-        surf_metal = mix(0.10, 0.22 * clean_steel, psp_detail);
+        // Subtle dusty-steel metallic sheen (stronger in scoured wear lanes, matte on mud).
+        float clean_steel = (1.0 - hole_or_seam) * (1.0 - mud_patch * 0.76) * (1.0 - oil_stain * 0.5);
+        float far_metal = clamp(0.08 + 0.08 * centre_corridor - 0.05 * mud_patch, 0.02, 0.16);
+        surf_metal = mix(far_metal, 0.20 * clean_steel, psp_detail);
         surf_rough = clamp(
-            mix(0.82, 0.68 + hole_or_seam * 0.26 + mud_patch * 0.20 + flute * 0.08, psp_detail)
-            - oil_stain * 0.20,
+            mix(0.84 - 0.08 * centre_corridor + 0.06 * mud_patch,
+                0.70 + hole_or_seam * 0.24 + mud_patch * 0.18 + flute * 0.06, psp_detail)
+            - oil_stain * 0.20 - track_dark * 0.06,
             0.46, 0.96);
 
-        // Crisp, flat sheet-metal relief: subtle depressed hole rim (NOT pillowy bumps!) + narrow flute.
-        float rim_band = smoothstep(0.20, 0.25, hole_r) * (1.0 - smoothstep(0.25, 0.31, hole_r));
-        vec2 hole_slope = -normalize(hole_cell + vec2(1e-5)) * rim_band * 0.14 * psp_detail;
-        float flute_sign = (plank_f.y < 0.5)
-            ? (plank_f.y < 0.3333 ? 1.0 : -1.0)
-            : (plank_f.y < 0.6667 ? 1.0 : -1.0);
-        float flute_slope = flute_sign * flute * 0.12 * psp_detail;
-        slope = vec2(hole_slope.x, hole_slope.y + flute_slope)
-            + vec2(fine_n - 0.5, micro_n - 0.5) * 0.08 * fine_aa;
+        // Crisp, flat sheet-metal relief fading cleanly with psp_detail.
+        if (psp_detail > 0.001) {
+            float rim_band = smoothstep(0.18, 0.22, hole_r) * (1.0 - smoothstep(0.22, 0.28, hole_r));
+            vec2 hole_slope = -normalize(hole_cell + vec2(1e-5)) * rim_band * 0.11 * psp_detail;
+            float flute_sign = (plank_f.y < 0.5)
+                ? (plank_f.y < 0.3333 ? 1.0 : -1.0)
+                : (plank_f.y < 0.6667 ? 1.0 : -1.0);
+            float flute_slope = flute_sign * flute * 0.10 * psp_detail;
+            slope = vec2(hole_slope.x, hole_slope.y + flute_slope)
+                + vec2(fine_n - 0.5, micro_n - 0.5) * 0.07 * fine_aa;
+        }
     }
 
     // ---- PERIOD-CORRECT 1944 MARKINGS (integrated into surface, zero floating meshes) ----
