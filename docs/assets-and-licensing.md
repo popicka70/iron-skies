@@ -128,7 +128,7 @@ ODbL 1.0 and carries the OSM attribution.
 | `game/assets/landmarks/romanian-athenaeum.glb` | Original Blender geometry and colour-only PBR from the pinned OSM ring and cited dimensions. Consulted Commons photographs are CC0, CC BY 2.0 and CC BY 4.0 (per-file list in [landmark references](art/landmark-references.md)); none embedded. | Protected (ADR-0015) | yes |
 | `game/assets/landmarks/arcul-de-triumf.glb` | Original Blender geometry and colour-only PBR from the pinned OSM ring and cited dimensions. Consulted Commons photographs are CC BY 2.0 and CC BY 4.0 (per-file list in [landmark references](art/landmark-references.md)); none embedded. | Protected (ADR-0015) | yes |See [landmark references](art/landmark-references.md) for plate, plan, chronology
 | `game/assets/landmarks/royal-palace.glb` | Original Blender geometry and colour-only PBR from the pinned OSM complex ring and cited dimensions. Consulted Commons photographs are CC0 and CC BY 4.0 (per-file list in [landmark references](art/landmark-references.md)); none embedded. | Protected (ADR-0015) | yes |and placement citations. No external image or texture ships with the models.
-
+| `game/assets/landmarks/peles-castle.glb` | Original Blender geometry and colour-only PBR from the pinned OSM rings and building:part rectangles and cited dimensions. Consulted Commons images are CC BY 4.0 and a public-domain 1933 postcard (per-file list in [landmark references](art/landmark-references.md)); none embedded. | Protected (ADR-0015) | yes |
 ### Aircraft asset bundles
 
 The aircraft art bundles are original in-house work. Each ships a glTF model and

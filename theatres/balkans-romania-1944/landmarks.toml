@@ -161,3 +161,33 @@ height_m = 18.0
 replace_generic = false
 model = "royal-palace"
 model_heading_deg = 131.406 # +X along the long complex axis; OSM envelope heading.
+
+[[landmark]]
+id = "peles-castle"
+name = "Peleș Castle, Sinaia"
+kind = "chateau"
+source = "osm"
+# `way/1454368027` (building=yes, historic=castle, castle_type=palace, Q917702),
+# 2,780 m2, oriented envelope 113.11 x 60.75 m at 74.8241 deg, with 25
+# building:part outlines inside (podium 8.2 m, terraces 4-5.5 m, ranges 16-20 m,
+# tower base 21 m). Johannes Schultz, Carol Benesch and Karel Liman built the
+# Neo-Renaissance castle 1873-1914 for King Carol I; the main central tower is
+# 66 m high and the floor plan is 3,200 m2 over 170 rooms (en.wikipedia "Peleș
+# Castle"; the 66 m tower is also in the R17 region row). June 1944: standing
+# and intact; the 1947 nationalisation and the 1975-90 closure are later and no
+# source records war damage to the building.
+# The terrace mass is the authoring compromise for a 90 m DEM that cannot cut a
+# terrace: GLO-90 samples 904-955 m around the castle (922.6 m at the OSM
+# centre), a 45 m fall from the hill behind (-X) to the valley in front (+X).
+# The model carries a 12 m stepped terrace/basement so the east retaining wall
+# reaches the valley ground while the west side is cut into the hill; the
+# castle floor sits 8 m above the model's grade datum. From the valley the
+# castle reads on its retaining terraces; the uphill side is buried as the real
+# building is. Ranges follow the mapped building:part rectangles; the great
+# tower rises over its 12.6 x 11.8 m base to the 66 m apex; the long east
+# terrace (the mapped strip at y -14..-10) runs to the balustrade.
+osm = "way/1454368027"
+height_m = 66.0
+replace_generic = false
+model = "peles-castle"
+model_heading_deg = 74.8241 # +X downhill, out of the main façade; OSM envelope heading.
