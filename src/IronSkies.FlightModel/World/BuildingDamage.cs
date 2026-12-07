@@ -196,6 +196,7 @@ public sealed class DestructionConfig
     public const int DefaultActiveFireSeconds = 180;
     public const int DefaultSmoulderingSeconds = 300;
     public const double DefaultRubbleHeightM = 2.2;
+    public const byte UnknownArchetypeIndex = byte.MaxValue;
 
     /// <summary>
     /// All landmark recipe kinds from <c>tools/mapgen/landmarks.py</c> (<c>LANDMARK_KINDS</c>).
@@ -207,6 +208,19 @@ public sealed class DestructionConfig
         "lighthouse", "works", "bridge_bascule", "dam", "tower",
         "belfry", "bridge_arch", "pen",
     };
+
+    /// <summary>
+    /// Landmark recipe kinds that do not already appear in <see cref="StructureCell.Archetypes"/>,
+    /// assigned contiguous byte indices immediately after <c>StructureCell.Archetypes.Length</c>
+    /// so <see cref="GetHardness(byte)"/> and <see cref="IBuildingDamageReader.GetRubbleHeightM"/>
+    /// resolve all 29 archetypes and landmark kinds in O(1) without heap allocation.
+    /// </summary>
+    private static readonly string[] ExtraLandmarkKinds =
+    {
+        "works", "bridge_bascule", "dam", "tower", "belfry", "bridge_arch", "pen",
+    };
+
+    private static readonly Dictionary<string, byte> NameToIndex = BuildNameToIndex();
 
     private readonly BuildingArchetypeHardness[] _byArchetypeIndex;
     private readonly Dictionary<string, BuildingArchetypeHardness> _byName;
@@ -268,8 +282,9 @@ public sealed class DestructionConfig
             _byName[kv.Key] = kv.Value;
         }
 
-        _byArchetypeIndex = new BuildingArchetypeHardness[StructureCell.Archetypes.Length];
-        for (int i = 0; i < StructureCell.Archetypes.Length; i++)
+        int baseCount = StructureCell.Archetypes.Length;
+        _byArchetypeIndex = new BuildingArchetypeHardness[baseCount + ExtraLandmarkKinds.Length];
+        for (int i = 0; i < baseCount; i++)
         {
             string name = StructureCell.Archetypes[i];
             if (!_byName.TryGetValue(name, out BuildingArchetypeHardness hardness))
@@ -290,9 +305,57 @@ public sealed class DestructionConfig
                     $"destruction config is missing required landmark kind '{kind}'.");
             }
         }
+
+        for (int i = 0; i < ExtraLandmarkKinds.Length; i++)
+        {
+            _byArchetypeIndex[baseCount + i] = _byName[ExtraLandmarkKinds[i]];
+        }
     }
 
-    /// <summary>O(1), allocation-free hardness lookup by <see cref="StructureCell.Record.Archetype"/> index.</summary>
+    /// <summary>
+    /// Maps a cell archetype name or landmark kind to its O(1) index for
+    /// <see cref="GetHardness(byte)"/> and <see cref="IBuildingDamageReader.GetRubbleHeightM"/>.
+    /// Returns <see cref="UnknownArchetypeIndex"/> for unknown names.
+    /// </summary>
+    public static byte ArchetypeIndexForName(string? name) =>
+        !string.IsNullOrEmpty(name) && NameToIndex.TryGetValue(name, out byte index)
+            ? index
+            : UnknownArchetypeIndex;
+
+    /// <summary>
+    /// True for bridge and dam kinds (<c>bridge_*</c>, <c>dam</c>) deferred to Phase 7
+    /// (spec 0022 owner decision 2026-12-07: bridges and dams skipped entirely in v1).
+    /// </summary>
+    public static bool IsDeferredStructureKind(string? kind)
+    {
+        if (string.IsNullOrEmpty(kind))
+        {
+            return false;
+        }
+
+        return kind.StartsWith("bridge_", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(kind, "dam", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static Dictionary<string, byte> BuildNameToIndex()
+    {
+        var map = new Dictionary<string, byte>(
+            StructureCell.Archetypes.Length + ExtraLandmarkKinds.Length,
+            StringComparer.OrdinalIgnoreCase);
+        for (int i = 0; i < StructureCell.Archetypes.Length; i++)
+        {
+            map[StructureCell.Archetypes[i]] = (byte)i;
+        }
+
+        for (int i = 0; i < ExtraLandmarkKinds.Length; i++)
+        {
+            map[ExtraLandmarkKinds[i]] = (byte)(StructureCell.Archetypes.Length + i);
+        }
+
+        return map;
+    }
+
+    /// <summary>O(1), allocation-free hardness lookup by cell archetype or landmark kind index.</summary>
     public BuildingArchetypeHardness GetHardness(byte archetypeIndex) =>
         archetypeIndex < _byArchetypeIndex.Length
             ? _byArchetypeIndex[archetypeIndex]
