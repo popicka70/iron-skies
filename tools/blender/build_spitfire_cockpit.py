@@ -32,13 +32,21 @@ def load_exterior_canopy_bvh(exterior_path: Path) -> BVHTree:
     result = bpy.ops.import_scene.gltf(filepath=str(exterior_path.resolve()))
     if "FINISHED" not in result:
         raise RuntimeError(f"Could not import exterior {exterior_path}: {result}")
-    canopy = bpy.data.objects.get("Canopy")
-    if canopy is None or canopy.type != "MESH":
+    canopy_objs = [
+        obj for obj in (bpy.data.objects.get("Canopy"), bpy.data.objects.get("CanopyHoodGlass"))
+        if obj is not None and obj.type == "MESH"
+    ]
+    if not canopy_objs:
         raise RuntimeError(f"Exterior {exterior_path} missing Canopy mesh")
-    mesh = canopy.data
-    mesh.calc_loop_triangles()
-    verts = [canopy.matrix_world @ v.co for v in mesh.vertices]
-    tris = [tuple(t.vertices) for t in mesh.loop_triangles]
+    verts: list[Vector] = []
+    tris: list[tuple[int, int, int]] = []
+    offset = 0
+    for obj in canopy_objs:
+        mesh = obj.data
+        mesh.calc_loop_triangles()
+        verts.extend(obj.matrix_world @ v.co for v in mesh.vertices)
+        tris.extend((t.vertices[0] + offset, t.vertices[1] + offset, t.vertices[2] + offset) for t in mesh.loop_triangles)
+        offset += len(mesh.vertices)
     return BVHTree.FromPolygons(verts, tris, all_triangles=True)
 
 
@@ -86,12 +94,17 @@ def sample_canopy_ring(y: float, bvh: BVHTree, count: int = 97, base_z: float = 
     return sym
 
 
-def bake_contact_ao(obj):
+def bake_contact_ao(obj, occluder_bvh=None):
     """Pack short-range hemisphere visibility in UV2.x, independent of atlas UVs."""
     data = obj.data
     data.calc_loop_triangles()
-    bvh = BVHTree.FromPolygons([v.co for v in data.vertices],
-                               [t.vertices for t in data.loop_triangles], all_triangles=True)
+    mw = obj.matrix_world
+    rot = mw.to_3x3().normalized()
+    if occluder_bvh is None:
+        bvh = BVHTree.FromPolygons([mw @ v.co for v in data.vertices],
+                                   [t.vertices for t in data.loop_triangles], all_triangles=True)
+    else:
+        bvh = occluder_bvh
     samples = []
     for i in range(16):
         z = math.sqrt((i + .5) / 16)
@@ -100,13 +113,14 @@ def bake_contact_ao(obj):
         samples.append((r * math.cos(phi), r * math.sin(phi), z))
     values = []
     for v in data.vertices:
-        normal = v.normal
+        normal = (rot @ v.normal)
         if normal.length_squared < 1e-8:
             values.append(1.0)
             continue
+        normal.normalize()
         tangent = normal.cross(Vector((0, 0, 1) if abs(normal.z) < .8 else (0, 1, 0))).normalized()
         bitangent = normal.cross(tangent)
-        origin = v.co + normal * .0015
+        origin = (mw @ v.co) + normal * .0015
         obscured = 0.0
         for x, y, z in samples:
             _, _, _, distance = bvh.ray_cast(origin, x * tangent + y * bitangent + z * normal, .115)
@@ -145,6 +159,7 @@ def build(atlas: str, output: Path, exterior: Path):
     gauge_glass = material("CockpitGaugeGlass", (.60, .70, .69), .21, alpha=.065, double_sided=True)
     dial = image_material("CockpitDialAtlas", atlas, roughness=.68)
     live = []
+    animated_specs = []
 
     def mesh(name, verts, faces, mat, smooth=False):
         return mesh_object(name, verts, faces, collection, mat, smooth=smooth)
@@ -371,9 +386,9 @@ def build(atlas: str, output: Path, exterior: Path):
         n = 8
         verts = [Vector((x, y, z)) + radius * (h * axis + r * (math.cos(a) * u + math.sin(a) * v))
                  for r, h in rings for a in (math.tau * i / n for i in range(n))]
-        mesh(name, verts, [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j)
-                           for i in range(len(rings) - 1) for j in range(n)]
-             + [tuple((len(rings) - 1) * n + i for i in range(n))], mat, smooth=True)
+        return mesh(name, verts, [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j)
+                                  for i in range(len(rings) - 1) for j in range(n)]
+                    + [tuple((len(rings) - 1) * n + i for i in range(n))], mat, smooth=True)
 
     def strip(name, ends, width, height, mat):
         a, b = map(Vector, ends)
@@ -539,7 +554,21 @@ def build(atlas: str, output: Path, exterior: Path):
         elif name == "Direction":
             live.append(face("DirectionCard", x, needle_y, z, .72 * r, SLOTS["Compass"]))
             block("Lubber line", (x, y - .009, z + r * .54), (.002, .002, .013), ink, .0005)
-        elif name not in {"Oxygen", "ElevTrimGauge"}:
+        elif name == "ElevTrimGauge":
+            # AP 1565J #24 live horizontal pointer pivoted on left hub, swinging +/-50 deg
+            hub_x = x - .42 * r
+            ptr_len = 1.18 * r
+            ptr_w = .0018
+            ptr_outline = [
+                (-.003, -ptr_w), (.72 * ptr_len, -ptr_w * 0.85), (ptr_len, 0.0),
+                (.72 * ptr_len, ptr_w * 0.85), (-.003, ptr_w),
+            ]
+            ptr_obj = mesh("NeedleElevTrim", [(a, 0, b) for a, b in ptr_outline],
+                           [tuple(range(len(ptr_outline)))], ink)
+            ptr_obj.location = (hub_x, needle_y, z)
+            live.append(ptr_obj)
+            disk("Elev trim needle boss", hub_x, boss_y, z, .0036, .0028, ink, 12)
+        elif name not in {"Oxygen"}:
             obj = needle("Needle" + name, x, needle_y, z, .86 * r)
             disk("Needle boss", x, boss_y, z, .0045, .003, ink, 12)
             if name == "Brakes":
@@ -575,6 +604,21 @@ def build(atlas: str, output: Path, exterior: Path):
     # AP 1565J #2: Iconic vertical Undercarriage Indicator box (UP red / DOWN green / CHASSIS)
     block("Undercarriage indicator housing", (-.268, .574, .342), (.046, .020, .068), black, .0025)
     rect_face("Undercarriage indicator face", -.268, .563, .342, .040, .062, SLOTS["ChassisIndicator"])
+    # Separate live illuminated UP (red) and DOWN (green) semi-transparent windows per AP 1565J §14(a)
+    for lamp_name, u0, u1, v0, v1 in (
+        ("GearLampUp", 78 / 512, 434 / 512, 1 - 186 / 512, 1 - 60 / 512),
+        ("GearLampDown", 78 / 512, 434 / 512, 1 - 402 / 512, 1 - 276 / 512),
+    ):
+        x0 = -.268 + (u0 - 0.5) * .040
+        x1 = -.268 + (u1 - 0.5) * .040
+        z0 = .342 + (v0 - 0.5) * .062
+        z1 = .342 + (v1 - 0.5) * .062
+        lamp_obj = mesh(lamp_name, [(x0, .5618, z0), (x1, .5618, z0),
+                                    (x1, .5618, z1), (x0, .5618, z1)], [(0, 1, 2, 3)], dial)
+        lamp_uv = lamp_obj.data.uv_layers.new().data
+        for i, (uu, vv) in enumerate(((u0, v0), (u1, v0), (u1, v1), (u0, v1))):
+            lamp_uv[i].uv = atlas_uv(SLOTS["ChassisIndicator"], uu, vv)
+        live.append(lamp_obj)
     # Raised sliding night-shutter bar across middle + 6-lobed dimmer/shutter knob above
     block("Undercarriage shutter bar", (-.268, .560, .344), (.040, .005, .006), steel, .001)
     disk("Undercarriage dimmer base", -.268, .572, .386, .012, .012, black, 16)
@@ -583,12 +627,16 @@ def build(atlas: str, output: Path, exterior: Path):
         disk("Undercarriage dimmer lobe", -.268 + .011 * math.cos(a), .564, .386 + .011 * math.sin(a), .0045, .009, black, 10)
     disk("Undercarriage dimmer nut", -.268, .559, .386, .004, .004, alloy, 10)
 
-    # AP 1565J #5: Iconic brushed-alloy Flap Selector Gate & stamped "UP" paddle lever
+    # AP 1565J #5: Iconic brushed-alloy Flap Selector Gate & live "UP/DOWN" finger paddle lever
     block("Flap selector plate", (-.238, .578, .486), (.038, .010, .042), alloy, .002)
     block("Flap selector slot", (-.238, .572, .486), (.012, .006, .030), black, .001)
     disk("Flap lever boss", -.238, .566, .480, .008, .012, alloy, 14)
-    rod("Flap lever", (-.238, .562, .480), (-.238, .550, .506), .0045, alloy, 14)
-    block("Flap paddle", (-.238, .548, .510), (.020, .006, .018), alloy, .002)
+    flap_pivot = (-.238, .566, .480)
+    flap_parts = [
+        rod("Flap lever", (-.238, .562, .480), (-.238, .550, .506), .0045, alloy, 14),
+        block("Flap paddle", (-.238, .548, .510), (.020, .006, .018), alloy, .002),
+    ]
+    animated_specs.append(("FlapLever", flap_parts, flap_pivot, None))
     for dx in (-.014, .014):
         for dz in (-.016, .016):
             screw(-.238 + dx, .572, .486 + dz, .0022)
@@ -751,21 +799,35 @@ def build(atlas: str, output: Path, exterior: Path):
         for i in range(15):
             yy = -.07 + i * .036
             rivet("Footboard fastener", (s * .249, yy, -.066), (0, 0, 1), .0032, silver)
-        rod("Rudder linkage", (s * .178, .25, -.052), (s * .178, .55, -.024), .013, steel, 20)
-        # Authentic brushed light-alloy ribbed Spitfire rudder footplates (FOF starboard photo)
-        smooth_block("Pedal tread", (s * .178, .565, -.010), (.145, .024, .058), alloy, .006, segments=4)
-        for i in range(5):
-            block("Pedal grip ridge", (s * .178, .551, -.030 + i * .010), (.132, .005, .0045), alloy, .001)
-        stirrup_pts = [
-            (s * .238, .546, -.030), (s * .236, .544, .016), (s * .232, .542, .052),
-            (s * .224, .540, .066), (s * .206, .538, .074), (s * .178, .538, .075),
-            (s * .150, .538, .074), (s * .132, .540, .066), (s * .124, .542, .052),
-            (s * .121, .544, .016), (s * .119, .546, -.030),
+        # Parallel-link rudder pedals (neutral y = 0.525 gives +/-85 mm fore/aft stroke
+        # with >=17 mm clearance to the forward footwell bulkhead at y = 0.634).
+        py_n = .525
+        pedal_parts = [
+            rod("Rudder linkage", (s * .178, .25, -.052), (s * .178, py_n + .012, -.024), .013, steel, 20),
+            # Authentic brushed light-alloy ribbed Spitfire rudder footplates (FOF starboard photo)
+            smooth_block("Pedal tread", (s * .178, py_n, -.010), (.145, .024, .058), alloy, .006, segments=4),
         ]
-        smooth_pipe("Pedal stirrup", stirrup_pts, .0085, alloy, resolution=4)
         for i in range(5):
-            disk("Pedal fastener", s * .178 + (i - 2) * .025, .549, -.026, .0028, .005, steel, 10)
-        block("Rudder crossbar bracket", (s * .178, .568, -.031), (.068, .046, .038), alloy, .003)
+            pedal_parts.append(block("Pedal grip ridge", (s * .178, py_n - .014, -.030 + i * .010),
+                                     (.132, .005, .0045), alloy, .001))
+        stirrup_pts = [
+            (s * .238, py_n - .019, -.030), (s * .236, py_n - .021, .016), (s * .232, py_n - .023, .052),
+            (s * .224, py_n - .025, .066), (s * .206, py_n - .027, .074), (s * .178, py_n - .027, .075),
+            (s * .150, py_n - .027, .074), (s * .132, py_n - .025, .066), (s * .124, py_n - .023, .052),
+            (s * .121, py_n - .021, .016), (s * .119, py_n - .019, -.030),
+        ]
+        pedal_parts.append(smooth_pipe("Pedal stirrup", stirrup_pts, .0085, alloy, resolution=4))
+        for i in range(5):
+            pedal_parts.append(disk("Pedal fastener", s * .178 + (i - 2) * .025, py_n - .016, -.026,
+                                    .0028, .005, steel, 10))
+        pedal_parts.append(block("Rudder crossbar bracket", (s * .178, py_n + .018, -.031),
+                                 (.068, .068, .038), alloy, .003))
+        animated_specs.append((
+            "RudderPedalRight" if s > 0 else "RudderPedalLeft",
+            pedal_parts,
+            (s * .178, py_n, -.010),
+            None,
+        ))
         placard_floor("FootRest", s * .173, .315, -.066, .090, .034)
     block("Rudder crossbar mount", (0, .580, -.074), (.160, .048, .092), rail, .005)
     rod("Rudder pedal crossbar", (-.254, .580, -.034), (.254, .580, -.034), .018, steel, 28)
@@ -775,6 +837,7 @@ def build(atlas: str, output: Path, exterior: Path):
     # lightening-hole structural rail, map case, & port access door + crowbar
     # -----------------------------------------------------------------------
     qw = wall_x(.289, .288)
+    lever_names = ("ThrottleLever", "PropLever", "MixtureLever")
     for idx, dx in enumerate((.026, .050, .072)):
         qx = -(qw - dx)
         qy, qz = .289, .288
@@ -784,20 +847,24 @@ def build(atlas: str, output: Path, exterior: Path):
                    [tuple(range(len(outline)))], black if idx == 1 else rail)
         mod = obj.modifiers.new("Plate thickness", "SOLIDIFY")
         mod.thickness = .0042
-        y_tip = .336 - idx * .036
+        # Build each lever vertical in its neutral midpoint pose about the quadrant spindle
+        # (qx, qy, qz) so +/-half_arc sweeps symmetrically forward (OPEN/INC) and aft (SHUT/DEC).
         z_tip = .406 - idx * .014
-        rod("Engine control lever", (qx, qy, qz), (qx, y_tip, z_tip - .010), .0055, steel, 18)
-        rod("Engine control collar", (qx, y_tip, z_tip - .013), (qx, y_tip, z_tip - .007), .0075, alloy, 16)
+        lever_parts = [
+            rod("Engine control lever", (qx, qy, qz), (qx, qy, z_tip - .010), .0055, steel, 18),
+            rod("Engine control collar", (qx, qy, z_tip - .013), (qx, qy, z_tip - .007), .0075, alloy, 16),
+        ]
         # Authentic RAF contoured grips (no oversized candy jelly-beans!)
         if idx == 0:
             # Horizontal oval black Bakelite throttle grip
-            build_smooth_knob("Engine control grip", qx + .008, y_tip, z_tip, .019, .016, .011, black)
+            lever_parts.append(build_smooth_knob("Engine control grip", qx + .008, qy, z_tip, .019, .016, .011, black))
         elif idx == 1:
             # Compact turned dark-Bakelite / alloy propeller speed knob
-            build_smooth_knob("Engine control grip", qx + .002, y_tip, z_tip, .011, .014, .011, black)
+            lever_parts.append(build_smooth_knob("Engine control grip", qx + .002, qy, z_tip, .011, .014, .011, black))
         else:
             # Slender dark reddish-brown Bakelite mixture/cut-out knob
-            build_smooth_knob("Engine control grip", qx, y_tip, z_tip, .0095, .015, .0095, bakelite_brown)
+            lever_parts.append(build_smooth_knob("Engine control grip", qx, qy, z_tip, .0095, .015, .0095, bakelite_brown))
+        animated_specs.append((lever_names[idx], lever_parts, (qx, qy, qz), None))
     placard_side("ThrottleStencil", -(qw - .076), .292, .332, .090, .025, normal_x=1.0)
     placard_side("PropPitch", -(qw - .076), .292, .300, .090, .023, normal_x=1.0)
     block("Throttle quadrant mount", (-(qw - .014), .289, .275), (.032, .185, .042), rail, .004)
@@ -810,7 +877,10 @@ def build(atlas: str, output: Path, exterior: Path):
         rod("Friction knob knurl", (-(qw - .085), yy, zz), (-(qw - .103), yy, zz), .0022, black, 6)
 
     # Iconic deeply scalloped solid Bakelite Elevator Trim Wheel (#30) & Rudder Bias Knob (#27, FOF port photo)
-    for ty, tz, r, thick, n_flutes in ((.083, .251, .064, .022, 16), (-.071, .212, .033, .018, 10)):
+    for w_name, ty, tz, r, thick, n_flutes in (
+        ("ElevatorTrimWheel", .083, .251, .064, .022, 16),
+        ("RudderTrimWheel", -.071, .212, .033, .018, 10),
+    ):
         tw = wall_x(ty, tz)
         tx = -(tw - .040)
         rod("Trim axle", (-(tw - .002), ty, tz), (tx + .014, ty, tz), .015, rail, 18)
@@ -833,8 +903,19 @@ def build(atlas: str, output: Path, exterior: Path):
         ]
         d_faces.append(tuple(range(n_ring - 1, -1, -1)))
         d_faces.append(tuple((len(disc_rings) - 1) * n_ring + j for j in range(n_ring)))
-        mesh("Trim wheel", d_verts, d_faces, black, smooth=True)
-        rod("Trim hub nut", (tx + thick * 0.45, ty, tz), (tx + thick * 0.65, ty, tz), .008, alloy, 6)
+        wheel_parts = [
+            mesh("Trim wheel", d_verts, d_faces, black, smooth=True),
+            rod("Trim hub nut", (tx + thick * 0.45, ty, tz), (tx + thick * 0.65, ty, tz), .008, alloy, 6),
+        ]
+        if w_name == "ElevatorTrimWheel":
+            # Authentic off-centre finger index boss (FOF port photo) so rotation reads clearly
+            wheel_parts.append(rod("Trim wheel index boss", (tx + thick * 0.44, ty + .032, tz + .014),
+                                   (tx + thick * 0.56, ty + .032, tz + .014), .007, steel, 14))
+        else:
+            # White/alloy radial index mark on rudder bias handwheel (FOF port photo)
+            wheel_parts.append(block("Rudder trim index bar", (tx + thick * 0.52, ty, tz + .015),
+                                     (.003, .0035, .016), ink, .0006))
+        animated_specs.append((w_name, wheel_parts, (tx, ty, tz), None))
     placard_side("ElevTrim", -(wall_x(.083, .342) - .007), .083, .342, .094, .026, normal_x=1.0)
     placard_side("RudderTrim", -(wall_x(-.071, .272) - .007), -.071, .272, .078, .024, normal_x=1.0)
 
@@ -884,10 +965,16 @@ def build(atlas: str, output: Path, exterior: Path):
     rod("Gear drum axle boss", (gw - .080, .360, .258), (gw - .094, .360, .258), .016, alloy, 20)
     rod("Gear drum nut", (gw - .094, .360, .258), (gw - .101, .360, .258), .009, steel, 6)
     placard_side("GearGate", gw - .085, .360, .288, .084, .024, normal_x=-1.0)
-    # Hydraulic selector arm & turned reddish-brown Bakelite teardrop handle (FOF starboard photo)
-    rod("Gear lever", (gw - .044, .366, .268), (gw - .078, .426, .322), .0065, steel, 18)
-    rod("Gear lever collar", (gw - .076, .422, .319), (gw - .081, .430, .327), .009, alloy, 14)
-    build_smooth_knob("Gear lever knob", gw - .086, .438, .334, .013, .018, .013, bakelite_brown)
+    # Live rotary hydraulic chassis selector arm & turned reddish-brown Bakelite teardrop handle (FOF starboard photo)
+    # Built vertical in neutral (0 deg) about the drum axle (gw - .055, .360, .258) so runtime rotates
+    # -48 deg forward (UP gate) through +118 deg aft/lower (DOWN gate).
+    chassis_pivot = (gw - .055, .360, .258)
+    chassis_parts = [
+        rod("Gear lever", (gw - .044, .360, .258), (gw - .078, .360, .344), .0065, steel, 18),
+        rod("Gear lever collar", (gw - .076, .360, .339), (gw - .081, .360, .349), .009, alloy, 14),
+        build_smooth_knob("Gear lever knob", gw - .086, .360, .360, .013, .013, .018, bakelite_brown),
+    ]
+    animated_specs.append(("ChassisSelector", chassis_parts, chassis_pivot, None))
     # Emergency CO2 undercarriage lowering lever (#56) directly below the drum
     block("Emergency gear box", (gw - .022, .300, .135), (.038, .062, .048), black, .004)
     rod("Emergency gear lever", (gw - .040, .300, .140), (gw - .068, .316, .178), .005, steel, 12)
@@ -990,32 +1077,51 @@ def build(atlas: str, output: Path, exterior: Path):
                     rivet("Harness stitch", p, (0, 1, 0), .00115, webbing)
         block("Sutton buckle", (w + s * .014, -.470, .202), (.046, .012, .027), steel)
 
-    rod("Control column", (0, .266, -.054), (0, .217, .254), .022, alloy, 28)
-    # Sculpted pleated rubber bellows gaiter
+    # Sculpted pleated rubber bellows gaiter (stays fixed to floor flange)
     build_pleated_boot("Column boot", 0.0, .266, -.080, .018, .068, .029, rubber)
     smooth_block("Column boot mounting flange", (0, .266, -.092), (.164, .150, .031), rail, .005, segments=4)
+
+    # Articulated Spitfire control column (pitch fore/aft about floor pivot)
+    # and column-top hinged spade grip (roll left/right about top pivot pin).
+    col_pivot = (0.0, .266, -.054)
+    spade_pivot = (0.0, .217, .254)
+    column_parts = [
+        rod("Control column", col_pivot, spade_pivot, .022, alloy, 28),
+        # Machined roll-hinge clevis & fore-aft pivot pin at column top (AP 1565J / FOF / Kbely)
+        disk("Column roll hinge boss", 0.0, .212, .254, .018, .028, steel, 20),
+        disk("Column roll hinge bolt", 0.0, .196, .254, .007, .008, alloy, 6),
+    ]
     # Twin flexible braided pneumatic hoses + alloy ferrules running down the control column (Kbely photo)
     for sx in (-.018, .018):
-        smooth_pipe("Column pneumatic hose", [
+        column_parts.append(smooth_pipe("Column pneumatic hose", [
             (sx, .202, .258), (sx * 1.15, .196, .205),
             (sx * 1.25, .218, .120), (sx * 1.10, .246, .030), (sx * 0.90, .260, -.018),
-        ], .0055, rubber, resolution=3)
-        rod("Column hose ferrule", (sx, .202, .246), (sx, .202, .262), .0075, alloy, 12)
+        ], .0055, rubber, resolution=3))
+        column_parts.append(rod("Column hose ferrule", (sx, .202, .246), (sx, .202, .262), .0075, alloy, 12))
+
     grip_y, grip_z = .204, .319
-    # High-res smooth sculpted Spitfire spade grip torus (64x20, subtle cord-wrapped grip swells)
-    build_spade_ring("Spade grip casting", grip_y, grip_z, .069, .0125, black)
-    rod("Spade grip web", (0, grip_y, .253), (0, grip_y, .349), .011, alloy, 20)
-    # Iconic large brushed light-alloy SAFE/FIRE gun-firing button housing at 11 o'clock (FOF photo!)
-    smooth_block("Gun firing housing", (-.026, grip_y - .010, grip_z + .064), (.028, .034, .054),
-                 alloy, .0045, segments=4, rotation=(0, math.radians(-16), 0))
-    smooth_block("Gun firing slide", (-.026, grip_y - .025, grip_z + .064), (.016, .010, .022),
-                 steel, .0015, segments=2, rotation=(0, math.radians(-16), 0))
-    smooth_disk("Spade grip centre", 0, grip_y - .013, .340, .020, .016, black, n=32, edge=.0025)
-    smooth_disk("Grip button guard", 0, grip_y - .023, .340, .012, .010, alloy, n=24, edge=.0015)
-    build_smooth_knob("Grip button", 0, grip_y - .030, .340, .008, .006, .008, black)
-    rod("Brake hand lever", (-.047, grip_y - .022, .295), (.031, grip_y - .031, .316), .0058, alloy, 20)
-    rod("Brake lever pivot arm", (0, grip_y - .010, .300),
-        (-.047, grip_y - .022, .295), .0045, steel, 14)
+    spade_parts = [
+        # High-res smooth sculpted Spitfire spade grip torus (64x20, subtle cord-wrapped grip swells)
+        build_spade_ring("Spade grip casting", grip_y, grip_z, .069, .0125, black),
+        # Articulated spade-grip yoke straddling the column-top roll hinge
+        disk("Spade grip hinge collar", 0.0, grip_y, .254, .016, .018, black, 20),
+        rod("Spade grip web", (0, grip_y, .253), (0, grip_y, .349), .011, alloy, 20),
+        # Iconic large brushed light-alloy SAFE/FIRE gun-firing button housing at 11 o'clock (FOF photo!)
+        smooth_block("Gun firing housing", (-.026, grip_y - .010, grip_z + .064), (.028, .034, .054),
+                     alloy, .0045, segments=4, rotation=(0, math.radians(-16), 0)),
+        smooth_block("Gun firing slide", (-.026, grip_y - .025, grip_z + .064), (.016, .010, .022),
+                     steel, .0015, segments=2, rotation=(0, math.radians(-16), 0)),
+        smooth_disk("Spade grip centre", 0, grip_y - .013, .340, .020, .016, black, n=32, edge=.0025),
+        smooth_disk("Grip button guard", 0, grip_y - .023, .340, .012, .010, alloy, n=24, edge=.0015),
+        build_smooth_knob("Grip button", 0, grip_y - .030, .340, .008, .006, .008, black),
+        rod("Brake hand lever", (-.047, grip_y - .022, .295), (.031, grip_y - .031, .316), .0058, alloy, 20),
+        rod("Brake lever pivot arm", (0, grip_y - .010, .300),
+            (-.047, grip_y - .022, .295), .0045, steel, 14),
+    ]
+    animated_specs.extend([
+        ("ControlColumn", column_parts, col_pivot, None),
+        ("SpadeGrip", spade_parts, spade_pivot, "ControlColumn"),
+    ])
 
     # -----------------------------------------------------------------------
     # Authentic RAF Mk II* Reflector Gunsight (Stores Ref 8B/2361, May 1944)
@@ -1239,10 +1345,27 @@ def build(atlas: str, output: Path, exterior: Path):
     m_faces.append(tuple(range(n_mir - 1, -1, -1)))
     m_faces.append(tuple((len(mir_rings) - 1) * n_mir + j for j in range(n_mir)))
     mesh("Mirror casting", m_verts, m_faces, rail, smooth=True)
-    # Thin chamfered black bezel rim & crisp recessed silvered glass angled -6 deg toward pilot eye
-    reflector_metal = material("CockpitMirror", (.56, .60, .60), .06, .96)
-    block("Mirror silvered face", (0.0, mir_cy - .0125, mir_cz), (.076, .004, .021),
-          reflector_metal, .0025, (math.radians(-6), 0, 0))
+    # Thin chamfered black bezel backing & dedicated live UV-mapped MirrorPane angled -6 deg toward pilot eye
+    reflector_metal = material("CockpitMirror", (.14, .15, .15), .32, .40)
+    block("Mirror silvered face", (0.0, mir_cy - .0095, mir_cz), (.078, .003, .023),
+          reflector_metal, .0015, (math.radians(-6), 0, 0))
+    tilt = math.radians(-6.0)
+    ct, st = math.cos(tilt), math.sin(tilt)
+    hw_m, hh_m = .0375, .0102
+    my_c = mir_cy - .0142
+    # Apply exact X rotation by -6 deg: (x, y_local, z_local) -> (x, -z_local*st, z_local*ct)
+    # so the top edge tilts forward (+Y) and the pane faces cleanly downward toward the pilot eye.
+    mir_corners = [
+        (-hw_m, my_c + hh_m * st, mir_cz - hh_m * ct),
+        (hw_m, my_c + hh_m * st, mir_cz - hh_m * ct),
+        (hw_m, my_c - hh_m * st, mir_cz + hh_m * ct),
+        (-hw_m, my_c - hh_m * st, mir_cz + hh_m * ct),
+    ]
+    mirror_pane = mesh("MirrorPane", mir_corners, [(0, 1, 2, 3)], reflector_metal)
+    mir_uv = mirror_pane.data.uv_layers.new().data
+    for i, coord in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
+        mir_uv[i].uv = coord
+    live.append(mirror_pane)
 
     def skin(name, ring_list):
         n = len(ring_list[0])
@@ -1277,21 +1400,26 @@ def build(atlas: str, output: Path, exterior: Path):
         (-0.0020, 0.0000), (0.0020, 0.0000),
         (0.0020, 0.0028), (-0.0020, 0.0028),
     ]
-    for section in (rings[0], rings[-1]):
+    hood_frame_parts = []
+    for sec_idx, section in enumerate((rings[0], rings[-1])):
         sec_y = section[len(section) // 2][1]
         arch_center = Vector((0.0, sec_y, 0.50))
-        swept_section("Hood slim alloy bow", section, bow_prof,
-                      lambda p, c=arch_center: (c - p).normalized(), rail, split_deg=26.0,
-                      flange_mat=flange, flange_edges=(4, 5, 6, 7, 8))
+        bow_obj = swept_section("Hood slim alloy bow", section, bow_prof,
+                                lambda p, c=arch_center: (c - p).normalized(), rail, split_deg=26.0,
+                                flange_mat=flange, flange_edges=(4, 5, 6, 7, 8))
         seal_pts = [Vector(p) + (arch_center - Vector(p)).normalized() * 0.0055 + Vector((0, -0.0045, 0))
                     for p in section]
-        swept_section("Hood seal", seal_pts, seal_prof,
-                      lambda p, c=arch_center: (c - p).normalized(), rubber, split_deg=35.0)
+        seal_obj = swept_section("Hood seal", seal_pts, seal_prof,
+                                 lambda p, c=arch_center: (c - p).normalized(), rubber, split_deg=35.0)
+        if sec_idx == 0:
+            hood_frame_parts.extend([bow_obj, seal_obj])
         for i in range(4, len(section) - 4, 6):
             p = Vector(section[i])
             in_n = (arch_center - p).normalized()
             rp = p + in_n * 0.0176
-            rivet("Hood bow fastening", tuple(rp), tuple(in_n), .0027, alloy)
+            rv = rivet("Hood bow fastening", tuple(rp), tuple(in_n), .0027, alloy)
+            if sec_idx == 0:
+                hood_frame_parts.append(rv)
 
     quarters = []
     # Flat-section bevelled quarter-light mullion/sill extrusion & C-channel hood slide track
@@ -1345,13 +1473,15 @@ def build(atlas: str, output: Path, exterior: Path):
         # Machined hood runner shoes riding inside the C-channel guide rail
         for ty in (-.22, .02, .24):
             tp = min(track_pts, key=lambda pt: abs(pt[1] - ty))
-            block("Hood runner shoe", (tp[0] - s * .009, tp[1], tp[2] + .003),
-                  (.012, .036, .011), steel, .002)
+            shoe = block("Hood runner shoe", (tp[0] - s * .009, tp[1], tp[2] + .003),
+                         (.012, .036, .011), steel, .002)
+            hood_frame_parts.append(shoe)
         base = [Vector(row[0]) for row in ribs]
         wall_top = [(s * wall_x(p.y, .490), min(p.y, .66), .490) for p in base]
         skin_thickness(mesh("Windscreen sill fairing", [tuple(p) for p in base] + wall_top,
                             [(i, i + 1, len(base) + i + 1, len(base) + i)
                              for i in range(len(base) - 1)], rail, True), .004)
+    animated_specs.append(("CockpitHoodFrame", hood_frame_parts, (0.0, 0.0, 0.0), None))
     live.append(join_cockpit_meshes("QuarterPanes", quarters, collection))
     live.append(join_cockpit_meshes("GaugeGlazing", glazing, collection))
 
@@ -1360,9 +1490,56 @@ def build(atlas: str, output: Path, exterior: Path):
         bpy.context.view_layer.objects.active = obj
         for mod in list(obj.modifiers):
             bpy.ops.object.modifier_apply(modifier=mod.name)
-    static = [obj for obj in collection.objects if obj not in live]
+
+    animated_part_set = {p for _, parts, _, _ in animated_specs for p in parts}
+    animated_nodes: dict[str, bpy.types.Object] = {}
+    animated_pivots: dict[str, Vector] = {}
+    for node_name, parts, pivot, parent_name in animated_specs:
+        pivot_vec = Vector(pivot)
+        joined = join_cockpit_meshes(node_name, parts, collection)
+        # Apply EdgeSplit modifier added by join_cockpit_meshes before shifting pivot
+        bpy.context.view_layer.objects.active = joined
+        for mod in list(joined.modifiers):
+            bpy.ops.object.modifier_apply(modifier=mod.name)
+        # Convert world-space vertices into local pivot space
+        mw = joined.matrix_world.copy()
+        for v in joined.data.vertices:
+            v.co = (mw @ v.co) - pivot_vec
+        joined.matrix_world.identity()
+        if parent_name is not None:
+            parent_obj = animated_nodes[parent_name]
+            joined.parent = parent_obj
+            joined.location = pivot_vec - animated_pivots[parent_name]
+        else:
+            joined.location = pivot_vec
+        animated_nodes[node_name] = joined
+        animated_pivots[node_name] = pivot_vec
+        live.append(joined)
+
+    static = [obj for obj in collection.objects if obj not in live and obj not in animated_part_set]
     structure = join_cockpit_meshes("CockpitStructure", static, collection)
-    bake_contact_ao(structure)
+    bpy.context.view_layer.objects.active = structure
+    for mod in list(structure.modifiers):
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+    bpy.context.view_layer.update()
+
+    # Build a combined world-space BVH (static structure + neutral animated controls)
+    # so ContactAO UV2 is accurate across both static and animated assemblies.
+    ao_targets = [structure, *animated_nodes.values()]
+    bvh_verts = []
+    bvh_tris = []
+    vert_offset = 0
+    for ao_obj in ao_targets:
+        ao_data = ao_obj.data
+        ao_data.calc_loop_triangles()
+        mw = ao_obj.matrix_world
+        bvh_verts.extend(mw @ v.co for v in ao_data.vertices)
+        bvh_tris.extend(tuple(idx + vert_offset for idx in t.vertices) for t in ao_data.loop_triangles)
+        vert_offset += len(ao_data.vertices)
+    combined_bvh = BVHTree.FromPolygons(bvh_verts, bvh_tris, all_triangles=True)
+    for ao_obj in ao_targets:
+        bake_contact_ao(ao_obj, combined_bvh)
+
     output.parent.mkdir(parents=True, exist_ok=True)
     export_glb(str(output), list(collection.objects))
 

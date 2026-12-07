@@ -234,6 +234,12 @@ public sealed class AircraftSimulator
     public double LastGearSteeringRollMoment { get; private set; }
     public double LastGyroRollMoment { get; private set; }
     public double LastTunnelCorrectionMeters { get; private set; }
+    /// <summary>Effective elevator surface deflection (-1..+1, includes trim and damage authority) from the last step.</summary>
+    public double LastElevatorDeflection { get; private set; }
+    /// <summary>Effective aileron surface deflection (-1..+1, includes trim, damage authority and roll bias) from the last step.</summary>
+    public double LastAileronDeflection { get; private set; }
+    /// <summary>Effective rudder surface deflection (-1..+1, includes trim and damage authority) from the last step.</summary>
+    public double LastRudderDeflection { get; private set; }
 
     public void AddTarget(DamageTarget target)
     {
@@ -348,6 +354,9 @@ public sealed class AircraftSimulator
         double rudder = DeterministicMath.Clamp(
             (rudderInput + trimRudder * d.TrimRudderAuthority) * authority,
             -1.0, 1.0);
+        LastElevatorDeflection = elevator;
+        LastAileronDeflection = aileron;
+        LastRudderDeflection = rudder;
 
         Quat q = State.Orientation;
         Vec3 previousPosition = State.Position;

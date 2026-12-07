@@ -199,8 +199,7 @@ def _draw_elev_trim_gauge(image, slot):
     title(draw, (c - 10, 174), "UP", 38, ink)
     title(draw, (c - 10, 338), "NOSE", 36, ink)
     title(draw, (c - 10, 378), "DOWN", 38, ink)
-    # Parked horizontal white pointer indicating neutral cruise trim
-    draw.polygon([(122, c - 9), (404, c), (122, c + 9)], fill=ink)
+    # Pivot boss ring on left side of face (live 3D pointer NeedleElevTrim sits in front)
     draw.ellipse((128, c - 20, 168, c + 20), fill=(48, 50, 46), outline=muted, width=3)
     _draw_radial_shadow(tile, c)
     paste(image, slot, tile)

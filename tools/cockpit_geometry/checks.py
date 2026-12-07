@@ -328,8 +328,9 @@ def check_skin(cockpit: list[Mesh], exterior: list[Mesh], islands: list[Mesh],
                config: dict, bvh_factory=TriangleBVH) -> dict:
     limit = float(config.get("thresholds", {}).get(
         "skin_mm", THRESHOLDS["skin_mm"])) / 1000.0
-    canopy_meshes = [mesh for mesh in exterior if _matches(mesh.name, ["Canopy"])]
-    shell_meshes = [mesh for mesh in exterior if not _matches(mesh.name, ["Canopy"])]
+    canopy_patterns = config.get("exterior", {}).get("canopy_objects", ["Canopy"])
+    canopy_meshes = [mesh for mesh in exterior if _matches(mesh.name, canopy_patterns)]
+    shell_meshes = [mesh for mesh in exterior if not _matches(mesh.name, canopy_patterns)]
     canopy = bvh_factory(canopy_meshes) if canopy_meshes else None
     shell = bvh_factory(shell_meshes if shell_meshes else exterior)
     hull = bvh_factory(exterior)
