@@ -1,0 +1,120 @@
+# R15 (spec 0010, denmark-norway-1944). Geometry anchors are from the pinned
+# Denmark and Norway extracts (denmark-261204.osm.pbf and
+# norway-261204.osm.pbf). See docs/art/landmark-references.md for period
+# (mid-1944) and dimensional references.
+
+[[landmark]]
+id = "christiansborg-palace"
+name = "Christiansborg Palace"
+kind = "chateau"
+source = "osm"
+osm = "way/25992657"
+height_m = 106.0 # Third Christiansborg Palace (Thorvald Jorgensen, 1907-28; 106 m central copper spire with three stacked crowns, 1937 copper roofs; intact mid-1944) plus surviving 1740s Rococo Ridebaneanlaegget wings and Marble Bridge gate pavilions.
+model = "christiansborg-palace"
+model_heading_deg = 44 # +X NE toward Christiansborg Slotsplads (long edge bears 44.41 deg).
+
+[[landmark]]
+id = "copenhagen-city-hall"
+name = "Copenhagen City Hall"
+kind = "belfry"
+source = "osm"
+osm = "relation/52142"
+height_m = 105.6 # Martin Nyrop (1892-1905) red-brick National Romantic town hall with 105.6 m NE clock tower, glass-roofed Raadhushallen and open Raadhushaven courtyard; intact mid-1944.
+shaft_m = 69.8 # Top of brick clock stage below flared green-copper spire.
+top = "spire"
+model = "copenhagen-city-hall"
+model_heading_deg = 119 # +X ESE rear wing (-X WNW facing Raadhuspladsen; long edge bears 118.61 deg).
+
+[[landmark]]
+id = "frederiks-church"
+name = "Frederik's Church (Marble Church)"
+kind = "church"
+source = "osm"
+osm = "way/25524833"
+height_m = 36.0 # Eigtved / Meldahl (1749-1894) marble rotunda and clerestory drum; intact mid-1944.
+west_towers_m = 0
+crossing_m = 80.0 # 31 m-span 12-ribbed verdigris-copper dome with gilded ribs, lantern and cross (80 m).
+crossing_dome = true
+model = "frederiks-church"
+model_heading_deg = 102 # +X ESE facing Frederiksgade & Amalienborg (long edge bears 102.30 deg).
+
+[[landmark]]
+id = "amalienborg"
+name = "Amalienborg"
+kind = "chateau"
+source = "osm"
+osm = "way/378106484"
+height_m = 26.6 # Four symmetrical Rococo palaces by Nicolai Eigtved (1750-60) around the octagonal square, Harsdorff's 1794 Ionic Colonnade, and Saly's 1771 equestrian statue of Frederick V (11.8 m); intact mid-1944.
+model = "amalienborg"
+model_heading_deg = 12 # Precinct way/378106484 enclosing all four palaces (long edge bears 12.05 deg).
+
+[[landmark]]
+id = "kronborg-castle"
+name = "Kronborg Castle"
+kind = "castle"
+source = "osm"
+osm = "relation/1588209"
+height_m = 27.6 # Gotland-sandstone four-wing Renaissance castle (1574-85, restored 1630s) with Cannon Tower (27.6 m) and surrounding red-brick/turf star bastions on the Oeresund; intact mid-1944.
+keep_m = 62.0 # Trumpeter's Tower (Trompetertaarnet, 62 m green-copper spire on the south courtyard face).
+model = "kronborg-castle"
+model_heading_deg = 352 # +X NNW North wing, -Y ENE East wing facing the Oeresund (long edge bears 352.00 deg).
+ground_fit = "max_skirt" # 16.92 m GLO-30 castle peak over 3..7 m headland; -18 m battered brick bastions descend cleanly into headland.
+
+[[landmark]]
+id = "akershus-fortress"
+name = "Akershus Fortress"
+kind = "castle"
+source = "osm"
+osm = "relation/13931023"
+height_m = 24.5 # Medieval/Renaissance Akershus Castle (c.1299, Christian IV 1600s) atop Akersneset headland overlooking Oslofjord; intact mid-1944 (plain exterior, no flags).
+keep_m = 41.5 # Blaataarn (Blue Tower, 41.5 m lead-copper lantern spire) and Romerike green-copper spire (37.5 m).
+model = "akershus-fortress"
+model_heading_deg = 331 # +X NNW toward Pipervika, +Y WSW overlooking Oslofjord (long edge bears 330.73 deg).
+ground_fit = "max_skirt" # scandes-south-1944 spans 8.99..17.34 m MSL across castle ring; -20 m battered granite cliff footings hide skirt cleanly.
+
+[[landmark]]
+id = "oslo-city-hall"
+name = "Oslo City Hall"
+kind = "belfry"
+source = "osm"
+osm = "way/24900009"
+height_m = 66.0 # Arneberg & Poulsson (1931-50); concrete shell & twin dark-red munkesten brick towers (East 66 m, West 63 m) standing by 1936-40 before occupation halted work. Mid-1944 state omits post-war 1950 clock, St Hallvard relief and courtyard fountain.
+shaft_m = 64.5 # Main brick tower shaft below top belfry parapet cap (66.0 m).
+top = "flat"
+model = "oslo-city-hall"
+model_heading_deg = 13 # +X NNE North Courtyard (Borggaarden), -X SSW Pipervika harbourfront (long edge bears 13.00 deg). Stepped model sits at centre-ground (13.49 m MSL) with south colonnade at -5.4 m (Pipervika plaza) and north galleries at +3.5 m (uphill slope).
+
+[[landmark]]
+id = "bergen-hakonshallen"
+name = "Haakon's Hall (Bergenhus)"
+kind = "castle"
+source = "osm"
+osm = "way/26249100"
+height_m = 13.2 # King Haakon IV's 1247-61 medieval stone royal hall at Bergenhus Fortress (eaves 13.2 m). Mid-1944 state: stark roofless, fire-darkened stone shell with standing triangular stone end gables after the 20 April 1944 ST Voorbode explosion in Vaagen harbour.
+keep_m = 23.2 # Standing NW/SE medieval stone gables above open gutted walls.
+model = "bergen-hakonshallen"
+model_heading_deg = 313 # +X NW along main hall axis, +Y SW facing Vaagen harbour (long edge bears 313.20 deg).
+ground_fit = "max_skirt" # scandes-south-1944 spans 5.50..7.65 m MSL (centre 7.28 m); -10 m flared stone plinth hides skirt cleanly.
+
+[[landmark]]
+id = "bergen-rosenkrantz-tower"
+name = "Rosenkrantz Tower (Bergenhus)"
+kind = "castle"
+source = "osm"
+osm = "way/487618640"
+height_m = 12.2 # Medieval 1270s royal keep enlarged 1560s by Erik Rosenkrantz at Bergenhus Fortress (harbour annex 12.2 m). Mid-1944 state: massive weathered rubble-and-soapstone rectangular keep with blast-gutted roofless battlemented top after the 20 April 1944 ST Voorbode explosion.
+keep_m = 23.6 # Battlemented soapstone parapet above gutted open top deck.
+model = "bergen-rosenkrantz-tower"
+model_heading_deg = 209 # +X SSW facing Vaagen harbourfront, +Y ESE toward Bryggen (long edge bears 208.85 deg).
+ground_fit = "max_skirt" # scandes-south-1944 spans 1.88..3.66 m MSL (centre 2.67 m); -10 m stone harbour footings hide skirt cleanly.
+
+[[landmark]]
+id = "bergen-bryggen"
+name = "Bryggen (Hanseatic Wharf)"
+kind = "chateau"
+source = "osm"
+osm = "relation/7176196"
+height_m = 15.2 # Historic post-1702 Hanseatic gabled timber wharf rows along Vaagen harbour in Falu red, ochre yellow, burnt rust and cream. Mid-1944 state predates the July 1955 fire (full wharf stands) with April 1944 Vaagen explosion roof scarring on the NW end nearest Bergenhus.
+model = "bergen-bryggen"
+model_heading_deg = 305 # +X NW along Vaagen toward Bergenhus, +Y SW facing Vaagen harbourfront quay (long edge bears 304.93 deg).
+ground_fit = "max_skirt" # scandes-south-1944 spans 0.00..2.91 m MSL (centre 0.50 m); -6 m stone quay footings hide skirt cleanly.
