@@ -225,6 +225,7 @@ public sealed partial class Gallery : Node3D
 
     private void BuildEnvironment()
     {
+        World.SkyAtmosphereApplier.ResetToMidday();
         var skyMaterial = new ProceduralSkyMaterial
         {
             SkyTopColor = new Color(0.15f, 0.32f, 0.62f),
@@ -554,6 +555,8 @@ public sealed partial class Gallery : Node3D
             _targetHeight = 1.5f;
             _fitDistance = 16.0f;
         }
+
+        visual.UpdateGroundContactFlat(0.12, 1.0);
 
         _title.Text = info.FullName;
         _syncingLists = true;

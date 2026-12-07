@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "defaultProfile": "normandy-alg",
+  "theatreDefaults": {
+    "normandy-1944": "normandy-alg",
+    "france-northwest-1944": "normandy-alg",
+    "europe-1944": "normandy-alg"
+  },
+  "profiles": [
+    {
+      "id": "normandy-alg",
+      "name": "Allied Normandy ALG (Sommerfeld Track / SMT / PSP)",
+      "surface": "sommerfeld",
+      "apronSurface": "sommerfeld",
+      "paintedCentreline": false,
+      "thresholdMarkers": true,
+      "notes": "June-August 1944 Allied Advanced Landing Grounds in Normandy (e.g. RAF/RCAF 2TAF B.3 Sainte-Croix-sur-Mer, B.4 Beny-sur-Mer, B.10 Plumetot, and USAAF IX Engineer Command A-1..A-15) used Sommerfeld Track / Square-Mesh Track (SMT) steel wire matting, Prefabricated Bituminous Surfacing (PBS), and Pierced Steel Planking (PSP / Marston Mat) laid over graded farmland; no painted centreline and minimal chalk/lime threshold markers."
+    },
+    {
+      "id": "raf-bomber-class-a",
+      "name": "RAF Bomber Command Class A Concrete Station",
+      "surface": "concrete",
+      "apronSurface": "concrete",
+      "paintedCentreline": true,
+      "thresholdMarkers": true,
+      "notes": "1942-44 RAF Class A heavy bomber station (East Anglia / Lincolnshire standard): 50 yd poured concrete runways in ~15x15 ft expansion-jointed slabs with bituminous seams, heavy touchdown rubber and dispersal oil stains, faint worn dashed centreline and minimal end-of-strip markers."
+    },
+    {
+      "id": "luftwaffe-fliegerhorst",
+      "name": "Luftwaffe Fliegerhorst (Tarred Macadam / Asphalt)",
+      "surface": "tarmac",
+      "apronSurface": "concrete",
+      "paintedCentreline": true,
+      "thresholdMarkers": true,
+      "notes": "Permanent Luftwaffe / pre-war paved aerodrome (e.g. Caen-Carpiquet, northern France and Reich airfields): weathered tarred macadam runway with paving-lane joints, concrete dispersal aprons, subdued period markings."
+    },
+    {
+      "id": "luftwaffe-feldflugplatz",
+      "name": "Forward Grass Strip (Feldflugplatz / Grass ALG)",
+      "surface": "grass",
+      "apronSurface": "grass",
+      "paintedCentreline": false,
+      "thresholdMarkers": true,
+      "notes": "Forward grass aerodrome (Luftwaffe Feldflugplatze, early-war RAF Fighter Command stations and auxiliary grass ALGs): rolled/mown turf with compacted earth wheel tracks, zero painted runway stripes, whitewashed chalk boundary markers."
+    }
+  ]
+}

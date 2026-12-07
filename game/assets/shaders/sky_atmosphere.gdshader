@@ -1,0 +1,96 @@
+// Physical low-sun / Rayleigh-Mie sky shader for Iron Skies.
+// Protected project-original shader (ADR-0015).
+//
+// At midday (low_sun_weight == 0.0), reproduces Godot's ProceduralSkyMaterial gradient
+// and sun disc closely so high-sun captures remain visually invariant. Below ~24 deg
+// solar elevation, introduces a physically layered Rayleigh twilight-blue upper sky
+// over a tight warm golden-apricot Mie horizon belt, with an incandescent warm-gold
+// solar core and soft aureole. Godot uses this shader directly to build the IBL
+// Radiance Cubemap for ambient light and PBR reflections.
+shader_type sky;
+render_mode use_half_res_pass;
+
+uniform vec3 sky_top_color : source_color = vec3(0.15, 0.32, 0.62);
+uniform vec3 sky_horizon_color : source_color = vec3(0.68, 0.76, 0.84);
+uniform vec3 sky_solar_horizon_color : source_color = vec3(0.68, 0.76, 0.84);
+uniform vec3 sky_antisolar_horizon_color : source_color = vec3(0.68, 0.76, 0.84);
+uniform float sky_curve : hint_range(0.01, 2.0) = 0.15;
+
+uniform vec3 ground_bottom_color : source_color = vec3(0.34, 0.34, 0.33);
+uniform vec3 ground_horizon_color : source_color = vec3(0.50, 0.53, 0.56);
+uniform float ground_curve : hint_range(0.01, 2.0) = 0.02;
+
+uniform vec3 sun_disc_color : source_color = vec3(1.0, 0.94, 0.82);
+uniform float sun_angle_max = 0.5235988; // 30 deg in radians
+uniform float sun_curve = 0.12;
+uniform float low_sun_weight : hint_range(0.0, 1.0) = 0.0;
+
+void sky() {
+    float v_angle = acos(clamp(EYEDIR.y, -1.0, 1.0));
+    float c = 1.0 - v_angle / (PI * 0.5);
+
+    // Azimuthal horizon colour: warm golden-amber toward the sun, peach-gold across the
+    // flanks, and cool dusty twilight slate-blue opposite the sun.
+    vec3 horizon_col = sky_horizon_color;
+    float solar_w = 0.5;
+    if (low_sun_weight > 0.001 && LIGHT0_ENABLED) {
+        vec2 eye_h = EYEDIR.xz;
+        vec2 sun_h = LIGHT0_DIRECTION.xz;
+        float eye_len = length(eye_h);
+        float sun_len = length(sun_h);
+        float cos_az = (eye_len > 1e-4 && sun_len > 1e-4)
+            ? dot(eye_h / eye_len, sun_h / sun_len)
+            : 0.0;
+        solar_w = smoothstep(-0.35, 0.92, cos_az);
+        float anti_w = smoothstep(0.10, -0.85, cos_az);
+        horizon_col = mix(sky_horizon_color, sky_solar_horizon_color, solar_w * 0.85);
+        horizon_col = mix(horizon_col, sky_antisolar_horizon_color, anti_w * 0.80);
+    }
+
+    // Keep the vertical Rayleigh transition tight so the upper sky stays crisp cobalt/twilight
+    // blue while warm golden-apricot light hugs the lower 0..16 deg horizon band.
+    float eff_curve = mix(sky_curve, 0.135, low_sun_weight);
+    float zenith_t = clamp(1.0 - pow(1.0 - clamp(c, 0.0, 1.0), 1.0 / eff_curve), 0.0, 1.0);
+    // Clean pale-blue mid-sky bridge avoids muddy brown between orange horizon and blue zenith.
+    vec3 mid_sky = mix(sky_top_color * vec3(1.35, 1.45, 1.38) + vec3(0.08, 0.09, 0.10), horizon_col, 0.35);
+    float mid_band = sin(zenith_t * PI) * low_sun_weight * 0.42;
+    vec3 sky = mix(horizon_col, sky_top_color, zenith_t);
+    sky = mix(sky, mid_sky, mid_band);
+
+    // Solar Mie forward-scattering glow and luminous sun disc (strictly additive/max so the
+    // sun centre is always brighter than its surrounding aureole — zero dark core dimple).
+    if (LIGHT0_ENABLED) {
+        float sun_dot = clamp(dot(LIGHT0_DIRECTION, EYEDIR), -1.0, 1.0);
+        float sun_angle = acos(sun_dot);
+
+        if (low_sun_weight > 0.001) {
+            float elev_band = exp(-pow(max(EYEDIR.y, 0.0) / 0.16, 1.5));
+            float mie_broad = pow(max(sun_dot, 0.0), 3.0) * 0.38 + pow(max(sun_dot, 0.0), 14.0) * 0.60;
+            float mie_corona = pow(max(sun_dot, 0.0), 110.0) * 1.45;
+            sky += sky_solar_horizon_color * elev_band * mie_broad * low_sun_weight * 0.80;
+            sky += sun_disc_color * mie_corona * low_sun_weight * 1.10;
+        }
+
+        // Crisp HDR solar disc (ACES naturally rolls intense warm gold to incandescent white-gold).
+        float disc_radius = max(LIGHT0_SIZE, 0.011);
+        float disc_edge = 1.0 - smoothstep(disc_radius * 0.72, disc_radius * 1.15, sun_angle);
+        vec3 core_hdr = mix(LIGHT0_COLOR * LIGHT0_ENERGY, sun_disc_color * (5.2 * LIGHT0_ENERGY), low_sun_weight);
+        if (low_sun_weight > 0.001) {
+            sky = max(sky, mix(sky, core_hdr, disc_edge));
+        } else if (sun_angle < LIGHT0_SIZE) {
+            sky = LIGHT0_COLOR * LIGHT0_ENERGY;
+        } else if (sun_angle < sun_angle_max) {
+            float c2 = (sun_angle - LIGHT0_SIZE) / max(sun_angle_max - LIGHT0_SIZE, 1e-4);
+            float disc_mix = clamp(1.0 - pow(1.0 - c2, 1.0 / sun_curve), 0.0, 1.0);
+            sky = mix(LIGHT0_COLOR * LIGHT0_ENERGY, sky, disc_mix);
+        }
+    }
+
+    // Ground hemisphere bounce (mirrors ProceduralSkyMaterial's ground gradient).
+    float cg = clamp((v_angle - (PI * 0.5)) / (PI * 0.5), 0.0, 1.0);
+    vec3 g_horizon = mix(ground_horizon_color, horizon_col * 0.85, low_sun_weight * 0.40);
+    vec3 ground = mix(g_horizon, ground_bottom_color,
+        clamp(1.0 - pow(1.0 - cg, 1.0 / ground_curve), 0.0, 1.0));
+
+    COLOR = mix(ground, sky, step(0.0, EYEDIR.y));
+}
