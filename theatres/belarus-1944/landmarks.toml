@@ -1,0 +1,80 @@
+# R30 (spec 0010). Belarus batch: four authored 1944-state landmarks.
+# Period and dimensional references, licences and the footprint-source notes
+# are in docs/art/landmark-references.md; the measured-asset table there lists
+# tris/bytes/fit per model.
+
+[[landmark]]
+id = "mir-castle"
+name = "Mir Castle"
+kind = "castle"
+source = "manual"
+# No OSM object covers the whole castle: the grounds are fragmented
+# landuse=grass patches and way/229530954 traces only inner court lines, so
+# the footprint is a manual rectangle fitted to the model plan (the five OSM
+# tower ways 229530949-52/55 give the centres and radii the model is built
+# from; mir_frame.py fits them).
+lat = 53.451202
+lon = 26.472922
+heading_deg = 100.86 # length axis along the north wall (NW->NE bears 100.6).
+length_m = 83.213
+width_m = 75.818
+height_m = 30.0 # gate-tower tent apex; corner tents reach 27.5 m.
+model = "mir-castle"
+model_heading_deg = 100.86 # +X along the north wall, as the plan is authored.
+
+[[landmark]]
+id = "nesvizh-castle"
+name = "Nesvizh Castle"
+kind = "castle"
+source = "manual"
+# The pinned extract stores the 16th-century rampart circuit as the OPEN
+# way/1093132949 (a 787 m line, not an area), and the palace ensemble is not
+# mapped as a building at all, so there is no area ring to place on. The
+# footprint is a manual rectangle: the axis-aligned bbox of the circuit
+# itself (266.080 x 257.500 m), centred on the circuit bbox centre. Round 1
+# buffered the circuit by the rampart width first, which double-counted the
+# rampart and made the footprint read oversized; round 2 traces the circuit
+# as the rampart's outer edge inside the rectangle. The ensemble (gate range
+# + tower, gallery wings, palace block) is authored west-to-east on the
+# ensemble axis. See docs/art/landmark-references.md R30.
+lat = 53.222798
+lon = 26.691765
+heading_deg = 90 # length axis east-west: gate west, palace east.
+length_m = 266.080
+width_m = 257.500
+height_m = 34.2 # gate-tower lantern apex above the sampled grade (round 2).
+model = "nesvizh-castle"
+model_heading_deg = 90 # +X east: the ensemble axis runs west (gate) to east (palace).
+# Round 3: the circuit ring straddles ~15 m of relief (the pond shore sits
+# low at the south-west corner), so the single-contact placement floated the
+# apron slab. Seat the grade at the highest ring sample and skirt the gap.
+ground_fit = "max_skirt"
+
+[[landmark]]
+id = "grodno-fara-vitauta"
+name = "Grodno Fara Vitauta (Church of the Blessed Virgin Mary)"
+kind = "church"
+source = "manual"
+# Blown up on the night of 28-29 November 1961 (ru.wikipedia "Фара Витовта";
+# en.wikipedia "St. Mary's Church, Grodno"), so the pinned extract has no
+# trace. Position: the wiki coordinates 53 deg 40 min 43 s N, 23 deg 49 min
+# 43 s E. The 1944 state is the post-1923-35 Neo-Gothic rebuild (Oskar
+# Sosnowski's project), as the public-domain 1937 H. Poddebki photograph
+# shows. Dimensions cited (round 2): length 58.6 m — the 1803 plan on
+# harodnia.com and the radzima.org/Patlis description give 58.6-59.6 m,
+# Asnareuski c. 1800 ~58 x 24 m; width ~23 m; tower apex ~40 m — Asnareuski
+# records the tower above 40 m (before its later dome) in the early 19th
+# century and the 1937 photograph's tower-to-ridge proportions match. One
+# west tower with a pointed spire (the brief's "twin front towers" is
+# unsupported by any open-licence source; see the references doc).
+# Heading 21 deg: the church axis along the Textile Workers' Palace -
+# Trades Unions House block it stood between (harodnia.com postwar Grodno),
+# tower at the south-west market-square end.
+lat = 53.678610
+lon = 23.828610
+heading_deg = 21.0
+length_m = 58.6
+width_m = 23.0
+height_m = 40.0 # spire-and-cross apex, per the cited sources above.
+model = "grodno-fara-vitauta"
+model_heading_deg = 21.0 # +X along the church axis, tower at -X.
