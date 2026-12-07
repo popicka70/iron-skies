@@ -87,3 +87,15 @@ crossing_dome = true
 model = "pantheon-rome"
 model_heading_deg = 346 # +X NNW toward the Piazza della Rotonda portico (long edge bears 345.62 deg).
 ground_fit = "max_skirt" # 10.03 m urban DSM slope on apennines-north-1944 (23.25..33.28 m MSL); keeps 16 granite portico columns unburied with -12 m footings.
+
+[[landmark]]
+id = "castel-nuovo"
+name = "Castel Nuovo (Maschio Angioino)"
+kind = "castle"
+source = "osm"
+osm = "relation/15009683"
+height_m = 26.2 # Aragonese trapezoidal palace ranges (23-28 m) around courtyard, Sala dei Baroni cubic hall (34 m) with octagonal Catalan-Gothic vault dome (39.6 m), and white Carrara marble Triumphal Arch of Alfonso of Aragon (36.2 m); intact mid-1944 (Naples liberated 1 Oct 1943).
+keep_m = 39.5 # Five cylindrical Aragonese artillery towers (36-39.5 m) with battered volcanic bases and corbeled machicolations: four dark charcoal piperno towers and golden-buff Neapolitan tufa Torre del Beverello (SE).
+model = "castel-nuovo"
+model_heading_deg = 96 # +X east toward Naples Harbour (Molo Beverello), -X west toward Piazza Municipio and the Triumphal Arch (long edge bears 96.27 deg).
+ground_fit = "max_skirt" # 11.34 m harbourfront slope on apennines-south-1944 (3.14..14.48 m MSL); seats courtyard level at crest with -14 m volcanic moat scarp footings.
