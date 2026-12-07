@@ -107,3 +107,13 @@ shaft_m = 43.0
 top = "spire"
 model = "vilnius-cathedral-belfry"
 model_heading_deg = 65 # Tower axis bearing 64.74 deg.
+
+[[landmark]]
+id = "trakai-island-castle"
+name = "Trakai Island Castle (1944 ruin)"
+kind = "keep"
+source = "osm"
+osm = "relation/3111261"
+height_m = 24.5 # Mid-1944 state: roofless Brick Gothic and fieldstone ruin (devastated 1655-61; post-war reconstruction began 1951-62). Broken ~24 m square donjon stump and jagged roofless north/south ducal palace shells with interior collapse rubble.
+model = "trakai-island-castle"
+model_heading_deg = 40 # +X NE toward east palace wall (-X SW donjon facing forecourt; bearing 40.39 deg).
