@@ -48,3 +48,14 @@ osm = "way/23256528" # Sukiennice (1555-59 Renaissance hall + 1875-79 Prylinski 
 height_m = 20.0 # Central cross-hall stepped Renaissance gables (20 m); main attic parapet 15.6 m, corner copper-domed turrets 16 m.
 model = "krakow-cloth-hall"
 model_heading_deg = 10 # +X NNE along the main market hall axis (long edge bears 9.57 deg).
+
+[[landmark]]
+id = "malbork-castle"
+name = "Malbork Castle (Marienburg)"
+kind = "castle"
+source = "osm"
+osm = "relation/6436433" # Zamek w Malborku (13th-15th c. Teutonic Brick Gothic High/Middle Castle & Grand Master's Palace on the Nogat; intact mid-1944 prior to Jan-Mar 1945 siege).
+height_m = 35.0 # High Castle, Church of St Mary and Grand Master's Palace steep terracotta roofs.
+keep_m = 52.0 # High Castle Main Keep Tower (Wieza Glowna) above the castle terrace.
+model = "malbork-castle"
+model_heading_deg = 23 # +X NNE along the Nogat riverfront (+Y WNW toward the Nogat; long edge bears 22.69 deg).
