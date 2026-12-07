@@ -1,0 +1,89 @@
+# R09 (spec 0010, germany-north-1944). Geometry anchors are from the pinned
+# Berlin extract (berlin-261201.osm.pbf), plus manual placement rectangles for
+# the post-war demolished Zoo Flak Towers (G-Tower and L-Tower). See
+# docs/art/landmark-references.md for period (mid-1944) and dimensional
+# references. All buildings are plain 1944 architectural exteriors (no flags,
+# banners, swastikas or regime decorations).
+
+[[landmark]]
+id = "brandenburger-tor"
+name = "Brandenburger Tor"
+kind = "castle"
+source = "osm"
+osm = "way/518071791"
+height_m = 20.3 # Carl Gotthard Langhans 1791 sandstone gatehouse attic (20.3 m) and flanking Doric Torhaeuser (~13.8 m).
+keep_m = 26.0 # Johann Gottfried Schadow 1793 copper Quadriga (standing intact in mid-1944; destroyed April 1945).
+model = "brandenburger-tor"
+model_heading_deg = 340 # +X NNW along the gate axis (long edge bears 340.35 deg; -Y ENE toward Pariser Platz).
+
+[[landmark]]
+id = "reichstag"
+name = "Reichstag"
+kind = "chateau"
+source = "osm"
+osm = "relation/2201742"
+height_m = 45.0 # Paul Wallot 1894 Neo-Renaissance palace (25 m cornice, 44.6 m pre-war corner towers); burnt-out 1933-fire iron dome skeleton rises to 70.6 m apex.
+model = "reichstag"
+model_heading_deg = 347 # +X NNW along the long front (long edge bears 347.21 deg; +Y WSW out the monumental West portico).
+
+[[landmark]]
+id = "berliner-dom"
+name = "Berliner Dom"
+kind = "cathedral"
+source = "osm"
+osm = "way/313670734"
+height_m = 30.0 # Julius & Otto Raschdorff 1905 cathedral cornice (29 m) and roof ridges.
+west_towers_m = 74.5 # Pre-war 1905 height of the SW Lustgarten corner towers (NE Spree towers ~66.5 m).
+crossing_m = 114.0 # Original 1905 Raschdorff main dome, tall open lantern and gilded cross (114-116 m; pre-24-May-1944 intact skyline).
+crossing_dome = true
+model = "berliner-dom"
+model_heading_deg = 317 # +X NW (long edge bears 316.92 deg; +Y SW out the Lustgarten entrance portico).
+
+[[landmark]]
+id = "kaiser-wilhelm-gedaechtniskirche"
+name = "Kaiser-Wilhelm-Gedächtniskirche"
+kind = "church"
+source = "osm"
+osm = "way/15218373"
+height_m = 22.0 # Franz Schwechten 1895 Neo-Romanesque church gutted on 23 Nov 1943 (roofless nave/transept/choir shell stood until 1957).
+west_towers_m = 71.0 # Fractured main west spire ("der hohle Zahn", broken from 113 m to ~68-71 m on 23 Nov 1943).
+west_spire = false
+model = "kaiser-wilhelm-gedaechtniskirche"
+model_heading_deg = 86 # +X east along the gutted nave/choir axis (anchor edge bears 85.66 deg; -X west entrance front).
+
+[[landmark]]
+id = "flakturm-zoo-g"
+name = "Flakturm Zoo (G-Tower)"
+kind = "castle"
+source = "manual"
+# Demolished 1947-48 by British Royal Engineers (absent from modern OSM).
+# Historical location on the northern edge of Zoo Berlin (present-day Hippo House
+# site, south of the Landwehrkanal): Friedrich Tamms Gen-1 combat tower, 70.5 x
+# 70.5 m square footprint, 39 m reinforced-concrete roof deck + twin 12.8 cm FlaK
+# 40 Zwilling mounts on the four corner bastions.
+lat = 52.509550
+lon = 13.336700
+heading_deg = 355.0
+length_m = 70.5
+width_m = 70.5
+height_m = 39.1 # Top of concrete heavy gun bastions (flak barrels reach ~45.5 m).
+model = "flakturm-zoo-g"
+model_heading_deg = 355.0
+
+[[landmark]]
+id = "flakturm-zoo-l"
+name = "Flakturm Zoo (L-Tower)"
+kind = "castle"
+source = "manual"
+# Demolished 1947-48 (absent from modern OSM). Historical location in Tiergarten
+# ~195 m north of the G-Tower across the Landwehrkanal: Friedrich Tamms Gen-1
+# fire-control / radar tower (Leitturm), 50 x 23 m footprint, 39 m concrete deck
+# crowned by a FuMG 65 Wuerzburg-Riese 7.4 m parabolic radar dish (~47.5 m apex).
+lat = 52.511300
+lon = 13.336400
+heading_deg = 85.0
+length_m = 50.0
+width_m = 23.0
+height_m = 39.8 # Top of central command blockhouse (radar dish apex ~47.5 m).
+model = "flakturm-zoo-l"
+model_heading_deg = 85.0
