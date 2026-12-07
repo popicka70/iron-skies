@@ -1,16 +1,7 @@
 [remap]
 
-importer="csv_translation"
-type="Translation"
-uid="uid://cksfrxvs132em"
+importer="keep"
 
 [deps]
 
 source_file="res://assets/aircraft/bf110-g4/aero.csv"
-
-[params]
-
-compress=1
-delimiter=0
-unescape_keys=false
-unescape_translations=true

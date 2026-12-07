@@ -1,16 +1,7 @@
 [remap]
 
-importer="csv_translation"
-type="Translation"
-uid="uid://ej4jql8p8e5e"
+importer="keep"
 
 [deps]
 
 source_file="res://assets/aircraft/tempest-v/aero.csv"
-
-[params]
-
-compress=1
-delimiter=0
-unescape_keys=false
-unescape_translations=true
