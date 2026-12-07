@@ -34,6 +34,7 @@ public sealed partial class InGameMenu : CanvasLayer
         Action mainMenu,
         Action exitGame)
     {
+        UiInputSanitizer.SanitizeInputMap();
         ProcessMode = ProcessModeEnum.Always;
         Layer = 100;
         _kind = kind;
@@ -281,6 +282,15 @@ public sealed partial class InGameMenu : CanvasLayer
         _confirmation.Visible = false;
         _buttons.Visible = true;
         _continueButton.GrabFocus();
+    }
+
+    public override void _Input(InputEvent @event)
+    {
+        if (UiInputSanitizer.ShouldConsumeUiEvent(
+                @event, uiActive: IsOpen, awaitingHotasAxisBind: false))
+        {
+            GetViewport().SetInputAsHandled();
+        }
     }
 
     public override void _UnhandledInput(InputEvent @event)
