@@ -1,12 +1,12 @@
 # Destructible Buildings with Online Sync — Research & Design
 
-**Status:** research complete; **passed orchestrator review 2026-12-07** — filed in `docs/ROADMAP.md` (M5); spec stays a draft here until the owner answers §5.
+**Status:** research complete; **passed orchestrator review 2026-12-07** — filed in `docs/ROADMAP.md` (M5); owner answered §5 on 2026-12-07 (1,024/cell, bridges later, session-only, bombs and rockets only) — promoted to [spec 0022](../../specs/0022-destructible-buildings.md).
 **Orchestrator review notes:** the recommendation (Option A) and the measured numbers stand. The prior-art row on IL-2 / DCS / War Thunder
 is **unsourced** (the cited Valve wiki says nothing about those games) — treat it as an assumption, not evidence. Phase 4 must benchmark
 `MultiMesh.SetInstanceTransform` vs buffer upload on a dense London cell before committing to either path (the report says so too).
 **Updated:** 2026-12-07
 **Branch:** `research/destructible-buildings`
-**Draft spec:** [`spec-draft.md`](spec-draft.md)
+**Spec:** [0022](../../specs/0022-destructible-buildings.md)
 **Related:** [`docs/architecture/structures.md`](../../architecture/structures.md), [`docs/structures-playbook.md`](../../structures-playbook.md), [`docs/architecture/networking.md`](../../architecture/networking.md), [`docs/multiplayer.md`](../../multiplayer.md), [`docs/damage.md`](../../damage.md), [ADR-0003](../../adr/0003-maps-and-persistence.md), [ADR-0004](../../adr/0004-networking.md), [ADR-0011](../../adr/0011-world-structures.md), [spec 0009](../../specs/0009-world-structures-normandy.md), [spec 0010](../../specs/0010-europe-structures.md), [spec 0021](../../specs/0021-round-earth-world.md).
 
 ---

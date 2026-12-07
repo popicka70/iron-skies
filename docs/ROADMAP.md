@@ -185,9 +185,8 @@ continuous streaming.
       per-2 km-cell state keyed by whole-building ids (stable across build hosts), 1-byte state, 512 buildings/cell
       then 125 m razed-sector promotion, a separate paced channel (4 KB/s per client, cell-revision acks,
       interest rings 3/8/24/42 km), procedural gutted/rubble kit meshes and an L2 damage mask; 6 phases in
-      [`spec-draft.md`](research/destructible-buildings/spec-draft.md). **Waiting for the owner's answers** to the four
-      open questions (cap granularity, bridges/dams in v1, persistence in v1, MG damage to buildings) before the
-      spec is numbered and lanes start.
+      [spec 0022](specs/0022-destructible-buildings.md). Owner decisions 2026-12-07: 1,024 tracked buildings
+      per cell, bridges/dams later, session-only state, bombs and rockets only (no gun damage).
 - [ ] **Photorealistic exterior aircraft** (owner, 2026-12-06): the exterior models are malformed (best today:
       Spitfire, B-24, Bf 109 G — still cartoonish). Re-audit every type against its blueprints (spec 0006/0011
       geometry gates), fix the shapes, then a texture-led photoreal pass (PBR materials, panel lines, rivets,
