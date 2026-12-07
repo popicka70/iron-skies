@@ -3925,6 +3925,20 @@
       "globe_only": false
     },
     {
+      "id": "landmark-coventry-cathedral",
+      "label": "Coventry Cathedral (St Michael's) Ruin",
+      "country": "United Kingdom",
+      "kind": "landmark",
+      "lat": 52.385435,
+      "lon": -1.507485,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "england-wales-1944",
+      "globe_only": false
+    },
+    {
       "id": "landmark-dover-castle",
       "label": "Dover Castle",
       "country": "United Kingdom",
@@ -3936,6 +3950,76 @@
       "airborne": true,
       "layer_id": "europe-1944",
       "region_id": "england-southeast-1944",
+      "globe_only": false
+    },
+    {
+      "id": "landmark-durham-castle",
+      "label": "Durham Castle",
+      "country": "United Kingdom",
+      "kind": "landmark",
+      "lat": 54.753062,
+      "lon": -1.576617,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "scotland-north-england-1944",
+      "globe_only": false
+    },
+    {
+      "id": "landmark-durham-cathedral",
+      "label": "Durham Cathedral",
+      "country": "United Kingdom",
+      "kind": "landmark",
+      "lat": 54.750877,
+      "lon": -1.576559,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "scotland-north-england-1944",
+      "globe_only": false
+    },
+    {
+      "id": "landmark-edinburgh-castle",
+      "label": "Edinburgh Castle",
+      "country": "United Kingdom",
+      "kind": "landmark",
+      "lat": 55.926156,
+      "lon": -3.200602,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "scotland-north-england-1944",
+      "globe_only": false
+    },
+    {
+      "id": "landmark-forth-bridge",
+      "label": "Forth Bridge",
+      "country": "United Kingdom",
+      "kind": "landmark",
+      "lat": 55.977917,
+      "lon": -3.388549,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "scotland-north-england-1944",
+      "globe_only": false
+    },
+    {
+      "id": "landmark-liverpool-cathedral",
+      "label": "Liverpool Cathedral",
+      "country": "United Kingdom",
+      "kind": "landmark",
+      "lat": 53.374949,
+      "lon": -2.973216,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "england-wales-1944",
       "globe_only": false
     },
     {
@@ -3978,6 +4062,20 @@
       "airborne": true,
       "layer_id": "europe-1944",
       "region_id": "england-southeast-1944",
+      "globe_only": false
+    },
+    {
+      "id": "landmark-royal-liver-building",
+      "label": "Royal Liver Building",
+      "country": "United Kingdom",
+      "kind": "landmark",
+      "lat": 53.383377,
+      "lon": -2.995855,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "england-wales-1944",
       "globe_only": false
     },
     {
@@ -4048,6 +4146,20 @@
       "airborne": true,
       "layer_id": "europe-1944",
       "region_id": "england-southeast-1944",
+      "globe_only": false
+    },
+    {
+      "id": "landmark-york-minster",
+      "label": "York Minster",
+      "country": "United Kingdom",
+      "kind": "landmark",
+      "lat": 53.939808,
+      "lon": -1.082045,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "england-wales-1944",
       "globe_only": false
     }
   ]
