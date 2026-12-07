@@ -2634,6 +2634,122 @@ blue-green and the Kaneo/Rila brick reads red-brown with no pink cast.
 | Samuel's Fortress | [From the SW at 280 m](../media/structures/ohrid-samuel-fortress.jpg) ([model](../media/structures/ohrid-samuel-fortress-model.jpg)): the polygonal citadel circuit with 18 towers, jagged broken wall heads, gate gaps and open tower stumps reads as the pre-2000-03 ruin; the walls trace the OSM ring and the town and lake lie beyond. Flaws: the walls read pale grey rather than the reference's weathered grey-brown; the ruined heads are simplified; the interior is empty (no 1944 buildings are known/modelled); the 2000-03 reconstructed battlements are correctly absent but the model is therefore less photogenic than modern photographs. |
 | Gjirokastër Castle | [From the SW at 450 m](../media/structures/gjirokaster-castle.jpg) ([model](../media/structures/gjirokaster-castle-model.jpg)): the 527 m long walled ridge with five bastions, the open wall heads, the 1932 prison block and the 1811-12 clock tower on the eastern prow read as Ali Pasha's castle; the long ridge and the town below are legible; the 1971 museum and 1983 stage are correctly absent. Flaws: the wall reads as a thin pale ribbon at this distance and the long ridge sits slightly right of centre over a large empty foreground slope; the battered wall faces are simplified; the interior is empty and the ridge terrain is smooth GLO-90. |
 
+### Eastern Ukraine and Moldova batch (R30b Kharkiv, R30c Bender and Chișinău)
+
+Six authored mid-1944 GLBs across R30b `ukraine-east-1944` (Derzhprom,
+Annunciation Cathedral, Dormition Cathedral and the Alexander Bell Tower) and
+R30c `moldova-1944` (Bender Fortress, the Nativity Cathedral and its detached
+belfry). Both regions are **globe only** (`--globe`, `height_source =
+"geodetic"`, GLO-90). Each builder lives at
+`tools/blender/landmarks/build_<id>.py` and emits three colour-only PBR LODs
+(zero embedded textures, ≤ 35k LOD0 tris, ≤ 2.5 MB) with a `Grade` contact
+marker and a matching precinct polygon (and far-distance silhouette) in
+`game/assets/landmarks/precincts.tres`.
+
+OSM anchors are pinned objects in the stored extracts, not the live web map:
+Kharkiv `relation/1558382`, `way/1341861572`, `way/181581985` in
+`ukraine-261204.osm.pbf`; Bender `relation/7612783` (the citadel, with the
+outer `way/83052164` circuit authored in the same frame), Chișinău
+`way/25764333` and `way/549387560` in `moldova-261205.osm.pbf`. Two briefed
+sites were **skipped after the ownership check**: the Poltava Round Square and
+Holy Cross Monastery (both at 34.55-34.58 E) lie inside
+`ukraine-west-1944`'s `ownership_clip_deg` [23.2, 47.5, 35.0, 56.2], and
+Soroca Fortress (48.1617 N, 28.3056 E) falls inside the Geofabrik Ukraine
+border buffer, which precedes `moldova-1944` in
+`theatres/structures-regions.toml`; the builder would drop all three
+landmarks. They are recorded here rather than forced into a region that does
+not own them.
+
+All reference photographs consulted for shape, colour and 1944 state are
+strictly CC0, CC BY or public domain (per-file list below; none embedded).
+Consulted in Wikimedia Commons search results and **excluded by licence** (not
+downloaded or used): CC BY-SA 2.0/3.0/4.0 files across the sites, including
+`Derzhprom-Kharkiv-March-2021.jpg`, `Будинок держпромисловості (ДЕРЖПРОМ).jpg`,
+`Bundesarchiv Bild 183-B26472, Charkow, Soldat rasiert sich auf dem "Roten
+Platz".jpg`, `Gosprom1943.JPG`, `Annunciation Cathedral, Kharkiv - November
+2017.jpg`, `The Annunciation Cathedral in Kharkiv.jpg`,
+`Благовіщенський кафедральний собор (вул. Різдвяна, Харків).jpg`,
+`Uspensky sobor clergy house.jpg`, `LopanStrelkaKharkov.jpg`,
+`Courtyard and towers of Bender Fortress (April 2026).jpg`,
+`Catedrala Nasterea Domnului.jpg` and `Nativity Cathedral and Belfry in
+Chișinău.jpg`.
+
+| Site | Plan, period, dimensions and 1944-state evidence |
+| --- | --- |
+| Derzhprom, Kharkiv (`ukraine-east-1944`) | `relation/1558382` (building=public, Q1975624): Serafimov, Kravets and Felger's 1925-28 monolithic reinforced-concrete complex, 322.002 × 127.117 m outer multipolygon at 17,555 m² with four internal courtyards, long-edge bearing 359.8855°. UNESCO's Tentative List describes three groups of H-shaped blocks, 6-11 storeys, central blocks about 63 m high, and skybridges over the radial passages at the 3rd, 5th and 6th floors. **1944 state:** on the German retreat in August 1943 it was mined, set on fire and bombed; glazing, floors, doors and window frames burned, the sixth section's facade was partly destroyed, but the reinforced-concrete frame survived and restoration ran to 1947 (Living the War; Copernico; moniacs.kh.ua). The model follows the surveyed outer ring as a 16 m slab band round the open courts, with dark empty window bands, a collapsed north-east bay, soot on the upper walls and no 1955 television mast. |
+| Annunciation Cathedral, Kharkiv (`ukraine-east-1944`) | `way/1341861572` (Q578671): Lovtsov's Neo-Byzantine cathedral 1888-1901, 71 m long, 34 m facade, 59 m to the base of the central cross; five domes, red-brick and pale-plaster striped facades and a tiered 80 m bell tower (Wikipedia; ukraine-kiev-tour; Structurae). OSM ring 77.734 × 39.098 m at 2,562.5 m², long-edge bearing 52.1215°. **1944 state:** closed in 1930 and used as a stable and oil store, reopened for worship under the occupation in 1943 and left open; it stood weathered, with the wartime bells gone. The model carries the cathedral, the apse and the 80 m belfry at the west end inside the ring. |
+| Dormition Cathedral and Alexander Bell Tower, Kharkiv (`ukraine-east-1944`) | `way/181581985` (Q2381859): the 1771-77 baroque cathedral, 27.5 × 25 m in plan, and the 1821-44 Alexander Bell Tower, 89.5 m to the cross (68 m of masonry, 3.5 million bricks). OSM ring 59.249 × 34.475 m at 1,828.1 m², long-edge bearing 55.323°. **1944 state:** closed in 1924 and the city radio station from 1924 to 1941; in 1929 all five domes were demolished, the bells removed, the interior split by a new floor and the facade decoration damaged (ru.wikipedia). The cathedral survived the war while the surrounding blocks were destroyed. The model shows the stripped two-storey body with a low roof (the five copper domes are the 1970s-80s restoration), the two low yard ranges and the standing tower with no bells and no 1959 gilding. |
+| Bender (Tighina) Fortress (`moldova-1944`) | `relation/7612783` (the citadel, Q1968281) with the outer `way/83052164` circuit authored in the same frame. The Ottoman rebuilding of 1538-41, traditionally to Sinan's design: citadel quadrangle about 80 × 53 m with four corner towers (three round, one octagonal) and four square mid-side towers, walls almost 3 m thick, towers 10-12 m plus 2 m parapets; the lower fortress (1584) and outer bastioned enceinte (1617) over about 1.8 km, wall and rampart 14-15 m thick at the base (EU-CBM/UNDP report; MoldSU; Tighina Fortress). **1944 state:** a military base; the 1944 aerial photographs show the citadel and outer enceinte standing with the towers open and roofless, barracks inside and no post-2008 restoration. The model keeps weathered limestone, open tower tops and long barracks ranges, with no flags or insignia. |
+| Nativity Cathedral, Chișinău (`moldova-1944`) | `way/25764333` (Q5813126): Melnikov's Neoclassical Cathedral of Christ's Nativity, 1830-36, a Greek cross of four six-column Doric porticoes round a domed core. OSM Greek-cross ring 41.173 × 41.176 m at 1,293.9 m², long-edge bearing 19.9593°. **1944 state:** closed and turned into an exhibition hall in 1940, bombed in the war; the 1997 zinc dome and cross are not modelled, and the roof shows patched, uneven 1941 damage. |
+| Nativity Cathedral Belfry, Chișinău (`moldova-1944`) | `way/549387560` (historic=bell_tower, height=20 m): the original detached tower built with the cathedral in 1830-36, a square gate tower with an arched passage, three tiers and a small dome and cross. OSM 15.252 × 15.114 m ring (a 12.2 m core with four 1.5 m projections), bearing 20.5235°. **1944 state:** standing, weathered and ungilded; it was demolished by the Soviet authorities in 1962 and the present tower is the 1997 reconstruction. |
+
+Measured assets (official `tools/blender/landmarks/check_fit.py` output on
+built `landmarks.json`; `plan_iou` against the pinned OSM ring):
+
+| Model | LOD0 / LOD1 / LOD2 tris | GLB bytes | Textures | `plan_iou` | Centroid Δ (m) | Base–apex (m) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `derzhprom` | 4,136 / 3,482 / 1,214 | 463,900 | 0 | 0.6528\* | (+4.801, +1.621) | −6.0 to +63.0 |
+| `annunciation-cathedral-kharkiv` | 7,663 / 5,051 / 2,228 | 565,828 | 0 | 0.8564 | (+2.585, +1.545) | −5.0 to +78.9 |
+| `dormition-cathedral-kharkiv` | 5,120 / 4,348 / 668 | 494,812 | 0 | 0.8611 | (+1.350, +0.918) | −5.0 to +89.5 |
+| `bender-fortress` | 11,436 / 4,404 / 4,332 | 1,084,012 | 0 | 0.0153\* | (−91.253, −114.298) | −4.0 to +15.0 |
+| `chisinau-nativity-cathedral` | 3,696 / 2,444 / 2,300 | 268,932 | 0 | 0.8787 | (−0.075, +0.017) | −4.0 to +29.2 |
+| `chisinau-nativity-belfry` | 860 / 768 / 324 | 85,316 | 0 | 0.9262 | (+0.023, −0.036) | −4.0 to +19.9 |
+
+* Both low scores measure the enclosure, not a misplacement. The Derzhprom
+ring is the outer boundary of a thin H-plan building with four internal light
+wells (4,125 m², 23.5 % of the 17,555 m² ring). The authored 16 m slab band
+follows that outer boundary; its plan union is 14,164 m², of which 11,446 m²
+lies on the built footprint (the ring minus the wells, 13,430 m²) and 2,718 m²
+projects outside the surveyed wall line. `check_fit.py` compares against the
+filled outer ring (hence 0.6528); against the built footprint the masonry-only
+IoU is 0.7088. The open courts and the simplified inner edges of the wider
+bars are the difference, not a position error (centroid Δ +4.8, +1.6 m).
+Bender is anchored
+on the citadel (10,615 m²) while the authored model also carries the 1.8 km
+outer bastioned enceinte and barracks inside the same frame, exactly the
+Smolensk circuit case: the citadel walls and towers are in place, and the
+extra ring/enceinte area dominates the union. The collision hull stays on the
+citadel; a precinct polygon (the outer ring, normalised) removes the interior
+generic buildings.
+
+Per-file list of consulted reference photographs (Wikimedia Commons; strictly
+CC0, CC BY or Public Domain; none embedded):
+
+| File | Site | Licence |
+| --- | --- | --- |
+| `Kharkov Dzerzhinsky Square (1943).jpg` (TASS photochronicle) | Derzhprom | PD |
+| `Palace of industry.jpg` (1930s courtyard/skybridge view) | Derzhprom | PD |
+| `Автомобілі біля Держпрому (1930-ті роки), Харків.PNG` | Derzhprom | PD |
+| `Charkow (Ukraine)- Industriepalast - LABW - Staatsarchiv Freiburg W 134 Nr. 038074.jpeg` | Derzhprom | CC BY 4.0 |
+| `Derzhprom Kharkiv 2025 - 01.jpg` | Derzhprom | CC BY 4.0 |
+| `Kupechesky spusk.jpg` (early-20th-century postcard) | Annunciation Cathedral | PD |
+| `Old Kharkiv Annunciation Cathedral.jpg` (1846 church, context only) | Annunciation Cathedral | PD |
+| `Uspenskiy Cathedral in Kharkov circa 1900.jpg` | Dormition Cathedral | PD |
+| `Uspensky sobor s Moskovskoy.jpg` | Dormition Cathedral | PD |
+| `Buildings at Nikolaevskaya Square in Kharkov circa 1900.jpg` | Dormition Cathedral (context) | PD |
+| `BenderFortressAerial1944.jpg` (1944 aerial) | Bender Fortress | PD |
+| `Бендерская крепость 1944.jpg` (1944 aerial) | Bender Fortress | PD |
+| `Catedrala Nasterea Domnului (2471303147).jpg` | Nativity Cathedral | CC BY 2.0 |
+| `The Bell Tower (2472094886).jpg` | Nativity Belfry | CC BY 2.0 |
+
+#### In-engine review (Eastern Ukraine and Moldova batch)
+
+The captures are 1280×720 JPEGs (quality 84) from the Europe theatre on the
+globe (`--globe --theatre europe-1944 --weather calm --air-start --autopilot
+--no-hud --bandits 0`, fixed camera via `--screenshot-target`, GPU lock per
+run, isolated `XDG_DATA_HOME`). The model images are real-scale Blender
+renders of the final GLBs. Every log loads the two local bundles
+(`ukraine-east-1944 (21658 cells, 2572 blocks)`, `moldova-1944 (5912, 674)`)
+and three landmarks each, with 211 authored precincts.
+
+| Site | In-game review (~90-330 m) |
+| --- | --- |
+| Derzhprom | [From the NE at 330 m](../media/structures/derzhprom.jpg) ([model](../media/structures/derzhprom-model.jpg)): the 322 m three-group stepped complex with its dark horizontal window bands reads against Freedom Square; the 6/8/10-storey steps and the three front towers are present, and the missing glazing is visible as black bands. Honest flaws: from this angle the central 63 m tower does not stand clearly above the 54 m central band, so the stepped pyramid is subtler than in period photographs; the burnt roof and the collapsed north-east bay read only as darker patches at this range; the generic neighbours' large dark roofs dominate the foreground; the concrete reads light warm grey in noon sun (the first in-game pass was near-white and the albedo was lowered ~28 %). |
+| Annunciation Cathedral | [From the SE at 240 m](../media/structures/annunciation-cathedral-kharkiv.jpg) ([model](../media/structures/annunciation-cathedral-kharkiv-model.jpg)): the red-brown and pale striped body, the five green domes and the 80 m striped belfry read clearly on the edge of the open river/square; the brick is red-brown, not pink. Honest flaws: the foreground is generic city fabric and the river; the 1944 weathered state and the empty belfry are not legible at this distance; the west view is blocked by the tower, so the body is shown from the SE. |
+| Dormition Cathedral and Alexander Bell Tower | [From the NE at 150 m](../media/structures/dormition-cathedral-kharkiv.jpg) ([model](../media/structures/dormition-cathedral-kharkiv-model.jpg)): the 89.5 m octagonal-belfry tower is unmistakable and the stripped cathedral body with its low roof sits beside it; the two low yard ranges widen the historic block. Honest flaws: the dome-less 1944 body reads as a plain pale hall and is hard to separate from the generic neighbours; the tower's dome reads more like a spire; the interior of the belfry is dark and empty (no bells, correct for 1944); the 1970s-80s domes are correctly absent, which makes the model less photogenic than the modern site. |
+| Bender (Tighina) Fortress | [From the SE at 230 m over the citadel](../media/structures/bender-fortress.jpg) ([model](../media/structures/bender-fortress-model.jpg)): the citadel quadrangle with its eight roofless towers (round corners, square mid-side towers), the gate passage and the outer enceinte wall on the right read on the Dniester bank; the 1944 open tower tops are modelled. Honest flaws: the interior is the bright open terrain field (the six authored barracks ranges are small and far from the citadel), the outer bastion relief is subtle at this angle, and the ramparts read pale limestone/earth rather than the darker weathered wall of the photographs. |
+| Nativity Cathedral | [From the SE at 150 m](../media/structures/chisinau-nativity-cathedral.jpg) ([model](../media/structures/chisinau-nativity-cathedral-model.jpg)): the Greek cross with four six-column Doric porticoes, pediments, the green dome and the detached belfry at the left read in the cathedral square; the 19th-century dome shape (no 1997 zinc) is kept. Honest flaws: the square is a large empty green field with generic blocks at its edge; the 1941 patched roof is not visible from this angle; the portico columns are simple cylinders. |
+| Nativity Belfry | [From the SSE at 90 m](../media/structures/chisinau-nativity-belfry.jpg) ([model](../media/structures/chisinau-nativity-belfry-model.jpg)): the cross-shaped gate base with its passage, three diminishing tiers, octagonal drum and small dome read as the original detached tower. Honest flaws: at 20 m over a 15 m cross base the tower is squat compared with the pre-1962 photographs, whose exact height is uncertain; the belfry openings are shallow dark panels; the reconstructed 1997 tower behind is not modelled. |
 ### Switzerland (`switzerland-1944`)
 
 Eight intact **mid-1944** neutral-state architectural landmarks authored for R27 `switzerland-1944` (`--theatre europe-1944` flat square, colour-only PBR GLBs, `meshes/generate_lods = false`, 0 textures, zero flags/banners/insignia). Built from the pinned `switzerland-261204.osm.pbf` (`27dea6e4…`) rings/building parts and regional height sources (`europe-30m-tiles-1944`, `alps-1944`, `massif-central-1944`), with local `--landmarks-only` bundle rebuild (`9,090` cells, `2,593,721` records, `20,795` meshes, `82.5 MiB`, `8` landmarks, `0` skipped, `check_structures.py` `0` issues, digest `051c84bff87d5c2e079d0548ed1ebcd27d33e53a88b292164c310583a5de7c0e`, `9,822` files) and regenerated `game/assets/starts/start_locations_landmarks.json` (`378` starts, `8` Switzerland).
