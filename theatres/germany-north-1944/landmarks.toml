@@ -25,3 +25,16 @@ osm = "relation/2201742"
 height_m = 45.0 # Paul Wallot 1894 Neo-Renaissance palace (25 m cornice, 44.6 m pre-war corner towers); burnt-out 1933-fire iron dome skeleton rises to 70.6 m apex.
 model = "reichstag"
 model_heading_deg = 347 # +X NNW along the long front (long edge bears 347.21 deg; +Y WSW out the monumental West portico).
+
+[[landmark]]
+id = "berliner-dom"
+name = "Berliner Dom"
+kind = "cathedral"
+source = "osm"
+osm = "way/313670734"
+height_m = 30.0 # Julius & Otto Raschdorff 1905 cathedral cornice (29 m) and roof ridges.
+west_towers_m = 74.5 # Pre-war 1905 height of the SW Lustgarten corner towers (NE Spree towers ~66.5 m).
+crossing_m = 114.0 # Original 1905 Raschdorff main dome, tall open lantern and gilded cross (114-116 m; pre-24-May-1944 intact skyline).
+crossing_dome = true
+model = "berliner-dom"
+model_heading_deg = 317 # +X NW (long edge bears 316.92 deg; +Y SW out the Lustgarten entrance portico).
