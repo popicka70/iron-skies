@@ -127,3 +127,14 @@ osm = "relation/3111262"
 height_m = 14.5 # Mid-1944 state: roofless trapezoidal outer curtain wall, three broken cylindrical corner bastion towers (SE ~14.5 m stabilized 1935-41, SW ~11.5 m, NW ~11 m), ruined casemates, and south gatehouse stump; post-war roofs date from 1951-62.
 model = "trakai-forecourt-ruin"
 model_heading_deg = 166.82 # +X SSE toward south gatehouse (+Y ENE toward SE bastion; bearing 166.82 deg).
+
+[[landmark]]
+id = "narva-hermann-castle"
+name = "Narva Hermann Castle (mid-1944 war-damaged)"
+kind = "keep"
+source = "osm"
+osm = "relation/5434281"
+height_m = 42.5 # Mid-1944 state: shelled/roofless front-line fortress ruin on the Narva River bluff following the March-July 1944 Battle of Narva (Tall Hermann's overhanging timber hoarding and gable roof and the convent roofs burnt/destroyed; restored 1950-86). Massive buff-limestone Convent Quadrangle, ~42 m white-plastered square Hermann shaft, riverside Dansker tower, triple relieving arches, and northern bailey. No flags.
+model = "narva-hermann-castle"
+model_heading_deg = 341.44 # +X NNW toward north bailey (-Y ENE down bluff to Narva River; bearing 341.44 deg).
+ground_fit = "max_skirt" # 20.0 m drop across the Narva River limestone cliff (5.98..25.98 m MSL).
