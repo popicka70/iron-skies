@@ -15,11 +15,18 @@ internal static class AllocationProbe
 {
     /// <summary>Runs <paramref name="body"/> up to <paramref name="attempts"/> times and returns the
     /// smallest allocation (bytes) seen; stops early at zero.</summary>
-    public static long MinAllocatedBytes(Action body, int attempts = 3)
+    public static long MinAllocatedBytes(Action body, int attempts = 3) =>
+        MinAllocatedBytes(null, body, attempts);
+
+    /// <summary>Runs <paramref name="beforeAttempt"/> (unmeasured) then <paramref name="body"/>
+    /// (measured) up to <paramref name="attempts"/> times and returns the smallest allocation
+    /// (bytes) seen; stops early at zero.</summary>
+    public static long MinAllocatedBytes(Action? beforeAttempt, Action body, int attempts = 3)
     {
         long best = long.MaxValue;
         for (int attempt = 0; attempt < attempts && best > 0; attempt++)
         {
+            beforeAttempt?.Invoke();
             long before = GC.GetAllocatedBytesForCurrentThread();
             body();
             long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
