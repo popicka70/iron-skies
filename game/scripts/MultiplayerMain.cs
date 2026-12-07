@@ -1045,8 +1045,12 @@ public sealed partial class MultiplayerMain : Node3D
         LoadingScreen.Step("Laying roads and railways");
         _osm.Build(_map, _terrainOsmPath);
         _worldRoot.AddChild(_osm);
+        AirfieldSurfaceProfile airfieldProfile = Airfield.LoadProfileLibrary().Resolve(
+            _map.Meta.Id,
+            ReadOption("--airfield-profile"),
+            ReadOption("--airfield-surface"));
         var airfield = new Airfield();
-        airfield.Build(_geographicCollision ?? _map);
+        airfield.Build(_geographicCollision ?? _map, airfieldProfile, _terrain.GetAirfieldOrtho());
         _worldRoot.AddChild(airfield);
         if (_renderOrigin.Globe is { } globe)
             airfield.ProjectRunway(globe);

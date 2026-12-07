@@ -6129,8 +6129,13 @@ public partial class Main : Node3D
         AddChild(frameTimer);
 
         LoadingScreen.Step("Preparing airfields and skies");
+        AirfieldSurfaceProfile airfieldProfile = Airfield.LoadProfileLibrary().Resolve(
+            theatreId,
+            ReadUserOption("--airfield-profile"),
+            ReadUserOption("--airfield-surface"));
+        GD.Print($"Airfield: {airfieldProfile.Id} ({airfieldProfile.Surface})");
         var airfield = new Airfield();
-        airfield.Build(airfieldTerrain);
+        airfield.Build(airfieldTerrain, airfieldProfile, _terrain.GetAirfieldOrtho());
         _worldRoot.AddChild(airfield);
         if (_renderOrigin.Globe is { } globe)
         {
