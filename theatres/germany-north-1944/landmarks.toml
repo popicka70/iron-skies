@@ -1,0 +1,17 @@
+# R09 (spec 0010, germany-north-1944). Geometry anchors are from the pinned
+# Berlin extract (berlin-261201.osm.pbf), plus manual placement rectangles for
+# the post-war demolished Zoo Flak Towers (G-Tower and L-Tower). See
+# docs/art/landmark-references.md for period (mid-1944) and dimensional
+# references. All buildings are plain 1944 architectural exteriors (no flags,
+# banners, swastikas or regime decorations).
+
+[[landmark]]
+id = "brandenburger-tor"
+name = "Brandenburger Tor"
+kind = "castle"
+source = "osm"
+osm = "way/518071791"
+height_m = 20.3 # Carl Gotthard Langhans 1791 sandstone gatehouse attic (20.3 m) and flanking Doric Torhaeuser (~13.8 m).
+keep_m = 26.0 # Johann Gottfried Schadow 1793 copper Quadriga (standing intact in mid-1944; destroyed April 1945).
+model = "brandenburger-tor"
+model_heading_deg = 340 # +X NNW along the gate axis (long edge bears 340.35 deg; -Y ENE toward Pariser Platz).
