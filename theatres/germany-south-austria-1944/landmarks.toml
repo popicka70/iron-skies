@@ -29,3 +29,14 @@ height_m = 44.8 # Late-Gothic Hallenchor steep clay-tile ridge (44.8 m; basilica
 west_towers_m = 81.0 # Twin Gothic west spires (North 81.0 m, South 80.5 m) flanking the 9 m rose window and tracery gable.
 model = "nuremberg-st-lorenz"
 model_heading_deg = 73 # +X ENE toward the polygonal Hallenchor east apse (long edge bears 72.57 deg).
+
+[[landmark]]
+id = "munich-frauenkirche"
+name = "Frauenkirche, Munich"
+kind = "cathedral"
+source = "osm"
+osm = "way/225698612"
+height_m = 57.5 # Late-Gothic red-brick hall church steep clay-tile ridge (57.5 m; 37 m interior vaults); standing in mid-1944 prior to the Nov/Dec 1944 roof collapse.
+west_towers_m = 98.57 # Twin onion-domed towers (Welsche Hauben: North 98.57 m, South 98.45 m).
+model = "munich-frauenkirche"
+model_heading_deg = 78 # +X ENE toward the polygonal east choir apse (long edge bears 77.88 deg).
