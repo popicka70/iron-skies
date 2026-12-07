@@ -16,3 +16,13 @@ keep_m = 45.6 # Tall Hermann (Pikk Hermann) cylindrical limestone tower (45.6 m 
 model = "tallinn-toompea-castle"
 model_heading_deg = 329 # +X NNW along the long axis (long edge bears 329.07 deg; +Y WSW cliff escarpment, -Y ENE Lossi plats).
 ground_fit = "max_skirt" # 22.7 m cliff drop across footprint (51.83 m MSL at Lossi plats down to 29.12 m below west escarpment).
+
+[[landmark]]
+id = "tallinn-town-walls"
+name = "Tallinn Old Town Walls and Towers"
+kind = "castle"
+source = "osm"
+osm = "relation/3518935" # Kiek in de Kok (18.38 x 18.35 m) anchor; model traces all 24 surviving medieval limestone defensive towers (Kiek in de Kok, Neitsitorn, Tallitorn, Short/Long Leg Gates, Nunnatorn, Kuldjala, Loewenschede, Koismae, Plate, Eppingi, Grusbeke, Fat Margaret, etc.) and 60 city_wall stretches at local 30 m DEM heights.
+height_m = 38.0 # Kiek in de Kok artillery tower apex (38 m); curtain walls ~10.5 m with clay-tile wall-walk coping; Neitsitorn kept in its lower 1944 residential adaptation.
+model = "tallinn-town-walls"
+model_heading_deg = 359 # Kiek in de Kok anchor ring bearing 359.10 deg (+X north, +Y west).
