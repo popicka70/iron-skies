@@ -565,15 +565,16 @@ def add_zamkovyi_bridge(m, lod, stone, stone_dark, road_mat, dark):
 
 
 def build(m, lod):
-    stone      = material("PodolianLimestone", (0.46, 0.42, 0.34), roughness=0.90)
-    stone_dark = material("CanyonFootStone",   (0.34, 0.32, 0.27), roughness=0.94)
-    stucco     = material("BarracksStucco",    (0.68, 0.66, 0.62), roughness=0.86)
-    brick      = material("MachicolationBrick",(0.40, 0.17, 0.11), roughness=0.85)
-    roof_slate = material("ShingleSpireRoof",  (0.24, 0.23, 0.22), roughness=0.80)
-    roof_brown = material("BastionTileRoof",   (0.27, 0.17, 0.12), roughness=0.82)
-    road_mat   = material("BridgeCobble",      (0.32, 0.31, 0.29), roughness=0.92)
-    dark       = material("EmbrasureDark",     (0.07, 0.06, 0.06), roughness=0.95)
-    iron       = material("FinialIron",        (0.14, 0.14, 0.15), metallic=0.45, roughness=0.55)
+    # Linear RGB tuned for midday Godot PBR sun (avoids bright chalky stone)
+    stone      = material("PodolianLimestone", (0.27, 0.24, 0.18), roughness=0.92)
+    stone_dark = material("CanyonFootStone",   (0.18, 0.16, 0.13), roughness=0.95)
+    stucco     = material("BarracksStucco",    (0.50, 0.48, 0.44), roughness=0.88)
+    brick      = material("MachicolationBrick",(0.29, 0.10, 0.06), roughness=0.88)
+    roof_slate = material("ShingleSpireRoof",  (0.11, 0.105, 0.10), roughness=0.84)
+    roof_brown = material("BastionTileRoof",   (0.19, 0.10, 0.065), roughness=0.86)
+    road_mat   = material("BridgeCobble",      (0.19, 0.18, 0.16), roughness=0.94)
+    dark       = material("EmbrasureDark",     (0.035, 0.03, 0.03), roughness=0.95)
+    iron       = material("FinialIron",        (0.09, 0.09, 0.10), metallic=0.45, roughness=0.55)
 
     # 1. Eight circular towers (incl. Water Tower on north cliff)
     for _name, tx, ty, dz, r, wh, style, rh in ROUND_TOWERS:

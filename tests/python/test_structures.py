@@ -3066,7 +3066,9 @@ class LandmarkSchemaTests(unittest.TestCase):
         # key emits no "ground_fit" field.
         opt_ins = {("belarus-1944", "nesvizh-castle"),
                    ("poland-east-1944", "brest-fortress"),
-                   ("italy-north-1944", "basilica-di-superga")}
+                   ("italy-north-1944", "basilica-di-superga"),
+                   ("ukraine-west-1944", "kyiv-st-andrew-church"),
+                   ("ukraine-west-1944", "lviv-st-george-cathedral")}
         ring = ((0., 0.), (20., 0.), (20., 10.), (0., 10.))
         for path in sorted(lm.THEATRES.glob("*/landmarks.toml")):
             theatre = path.parent.name

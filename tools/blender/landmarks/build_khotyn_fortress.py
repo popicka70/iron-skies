@@ -411,16 +411,16 @@ def add_entrance_bridge(m, lod, timber, stone_dark):
 
 
 def build(m, lod):
-    # Warm golden-buff Dniester limestone (matching ref_00, ref_01, ref_05!)
-    stone        = material("DniesterLimestone",  (0.56, 0.49, 0.37), roughness=0.90)
-    stone_dark   = material("BluffFootStone",     (0.41, 0.36, 0.28), roughness=0.94)
-    brick_orn    = material("MoldavianBrickBand", (0.44, 0.22, 0.14), roughness=0.88)
-    stucco       = material("PalaceStucco",       (0.69, 0.67, 0.62), roughness=0.86)
-    roof_shingle = material("DarkWoodShingle",    (0.18, 0.16, 0.14), roughness=0.82)
-    roof_warm    = material("WeatheredShingle",   (0.24, 0.20, 0.17), roughness=0.84)
-    timber       = material("BridgeTimber",       (0.28, 0.21, 0.15), roughness=0.88)
-    dark         = material("PortalEmbrasure",    (0.06, 0.05, 0.05), roughness=0.95)
-    iron         = material("FinialIron",         (0.13, 0.13, 0.14), metallic=0.45, roughness=0.55)
+    # Warm golden-buff Dniester limestone (linear RGB tuned for midday Godot PBR sun)
+    stone        = material("DniesterLimestone",  (0.32, 0.26, 0.17), roughness=0.92)
+    stone_dark   = material("BluffFootStone",     (0.22, 0.18, 0.12), roughness=0.95)
+    brick_orn    = material("MoldavianBrickBand", (0.28, 0.11, 0.06), roughness=0.90)
+    stucco       = material("PalaceStucco",       (0.48, 0.46, 0.41), roughness=0.88)
+    roof_shingle = material("DarkWoodShingle",    (0.075, 0.065, 0.055), roughness=0.86)
+    roof_warm    = material("WeatheredShingle",   (0.12, 0.09, 0.07), roughness=0.86)
+    timber       = material("BridgeTimber",       (0.16, 0.11, 0.07), roughness=0.90)
+    dark         = material("PortalEmbrasure",    (0.03, 0.025, 0.025), roughness=0.95)
+    iron         = material("FinialIron",         (0.09, 0.09, 0.10), metallic=0.45, roughness=0.55)
 
     # 1. Massive Northern Keep (way/199498120, anchor at origin)
     add_extruded_poly(m, POLY_NORTH_TOWER, Z_FOOT, 4.0, stone_dark, cap_top=False, taper_bot=1.08, taper_top=1.01)

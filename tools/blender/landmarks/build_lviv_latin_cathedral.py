@@ -115,12 +115,12 @@ def build(m, lod):
     # Warm pale cream-buff stuccoed Gothic masonry, darker stone plinth/buttress caps,
     # weathered dark grey-green patinated sheet-copper/zinc roofs & side chapel domes,
     # rich dark verdigris-patinated Baroque tower helmet + gilded cross.
-    plinth = material("Gothic sandstone plinth", (0.31, 0.29, 0.25), 0.94)
-    wall = material("Latin Cathedral cream-buff stucco", (0.63, 0.59, 0.49), 0.86)
-    trim = material("Sandstone Gothic trim", (0.55, 0.51, 0.43), 0.88)
-    roof = material("Weathered dark zinc-copper roof", (0.21, 0.24, 0.23), 0.64, 0.22)
-    copper_dome = material("Patinated copper chapel dome", (0.17, 0.23, 0.20), 0.56, 0.26)
-    helmet_green = material("Baroque verdigris copper helmet", (0.14, 0.27, 0.21), 0.50, 0.30)
+    plinth = material("Gothic sandstone plinth", (0.20, 0.18, 0.15), 0.94)
+    wall = material("Latin Cathedral cream-buff stucco", (0.38, 0.34, 0.27), 0.88)
+    trim = material("Sandstone Gothic trim", (0.30, 0.27, 0.21), 0.90)
+    roof = material("Weathered dark zinc-copper roof", (0.11, 0.13, 0.13), 0.68, 0.20)
+    copper_dome = material("Patinated copper chapel dome", (0.11, 0.18, 0.15), 0.56, 0.26)
+    helmet_green = material("Baroque verdigris copper helmet", (0.10, 0.22, 0.17), 0.50, 0.30)
     gold = material("Gilded finial cross", (0.84, 0.65, 0.20), 0.32, 0.72)
     void = material("Gothic lancet glazing", (0.045, 0.045, 0.048), 0.48, 0.12, double_sided=True)
 

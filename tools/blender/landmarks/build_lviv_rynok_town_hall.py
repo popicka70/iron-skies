@@ -157,32 +157,32 @@ def build(m, lod):
     # Burgher houses: varied muted Galician stucco (warm ochre, cream, dusty rose-taupe,
     # muted sage-grey, pale slate-blue, weathered dark stone for the Black House),
     # varied dark tin & weathered terracotta-brown tile roofs, dark red-brick chimneys.
-    plinth = material("Lviv stone base", (0.28, 0.27, 0.25), 0.94)
-    th_wall = material("Town Hall Viennese cream stucco", (0.58, 0.53, 0.43), 0.85)
-    th_rustic = material("Town Hall rusticated base", (0.47, 0.43, 0.36), 0.90)
-    th_trim = material("Town Hall pale limestone trim", (0.66, 0.63, 0.57), 0.80)
-    th_roof = material("Town Hall dark slate-zinc roof", (0.19, 0.21, 0.23), 0.68, 0.20)
-    brick = material("Galician weathered chimney brick", (0.24, 0.10, 0.055), 0.93)
+    plinth = material("Lviv stone base", (0.20, 0.19, 0.17), 0.94)
+    th_wall = material("Town Hall Viennese cream stucco", (0.39, 0.35, 0.27), 0.86)
+    th_rustic = material("Town Hall rusticated base", (0.30, 0.27, 0.22), 0.90)
+    th_trim = material("Town Hall pale limestone trim", (0.48, 0.45, 0.39), 0.82)
+    th_roof = material("Town Hall dark slate-zinc roof", (0.10, 0.11, 0.13), 0.72, 0.18)
+    brick = material("Galician weathered chimney brick", (0.20, 0.08, 0.045), 0.93)
     gold = material("Clock dial gilded trim", (0.82, 0.64, 0.20), 0.34, 0.72)
-    iron = material("Tower gallery ironwork", (0.10, 0.11, 0.12), 0.58, 0.45)
-    void = material("Window and clock face void", (0.045, 0.045, 0.048), 0.70, double_sided=True)
-    court = material("Town Hall courtyard cobble", (0.33, 0.31, 0.28), 0.95)
+    iron = material("Tower gallery ironwork", (0.08, 0.09, 0.10), 0.58, 0.45)
+    void = material("Window and clock face void", (0.04, 0.04, 0.044), 0.70, double_sided=True)
+    court = material("Town Hall courtyard cobble", (0.22, 0.20, 0.18), 0.95)
 
-    # Burgher house varied stucco & roof palettes (muted for noon sunlight — zero neon/pink)
+    # Burgher house varied stucco & roof palettes (linear RGB tuned for midday Godot PBR sun)
     h_walls = [
-        material("Kamienica warm ochre", (0.55, 0.45, 0.29), 0.86),
-        material("Kamienica weathered taupe", (0.46, 0.40, 0.37), 0.88),
-        material("Kamienica muted olive-ochre", (0.44, 0.43, 0.33), 0.88),
-        material("Kamienica sage-celadon", (0.40, 0.48, 0.43), 0.86),
-        material("Kamienica warm cream", (0.60, 0.57, 0.50), 0.84),
-        material("Kamienica pale grey-blue", (0.44, 0.47, 0.50), 0.86),
-        material("Black House dark stone", (0.17, 0.16, 0.15), 0.92),
+        material("Kamienica warm ochre", (0.36, 0.28, 0.16), 0.88),
+        material("Kamienica weathered taupe", (0.29, 0.24, 0.21), 0.89),
+        material("Kamienica muted olive-ochre", (0.27, 0.26, 0.19), 0.89),
+        material("Kamienica sage-celadon", (0.23, 0.30, 0.26), 0.88),
+        material("Kamienica warm cream", (0.42, 0.39, 0.32), 0.86),
+        material("Kamienica pale grey-blue", (0.27, 0.30, 0.33), 0.88),
+        material("Black House dark stone", (0.11, 0.105, 0.10), 0.92),
     ]
     h_roofs = [
-        material("Galician weathered tin roof", (0.28, 0.30, 0.31), 0.64, 0.22),
-        material("Galician dark charcoal roof", (0.18, 0.19, 0.20), 0.70, 0.18),
-        material("Galician weathered clay tile", (0.32, 0.15, 0.09), 0.88),
-        material("Galician dark rust tin roof", (0.24, 0.14, 0.10), 0.74, 0.16),
+        material("Galician weathered tin roof", (0.14, 0.15, 0.16), 0.68, 0.20),
+        material("Galician dark charcoal roof", (0.09, 0.10, 0.11), 0.74, 0.16),
+        material("Galician weathered clay tile", (0.24, 0.10, 0.055), 0.88),
+        material("Galician dark rust tin roof", (0.17, 0.085, 0.055), 0.76, 0.14),
     ]
 
     # ------------------------------------------------------------------
