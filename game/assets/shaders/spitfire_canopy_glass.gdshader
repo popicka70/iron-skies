@@ -17,6 +17,8 @@ uniform float edge_strength = 0.0;
 uniform float grime_strength = 0.015;
 uniform bool reflector = false;
 uniform bool exterior_mode = false;
+uniform sampler2D local_refl_tex : source_color, filter_linear, repeat_enable;
+uniform float local_refl_strength = 0.0;
 
 varying vec3 vertex_local;
 varying vec3 eye_local;
@@ -75,6 +77,22 @@ void fragment() {
 	float horiz_band = exp(-pow(elev / 0.14, 2.0)) * 0.22;
 	env_col += vec3(0.88, 0.92, 0.98) * horiz_band;
 
+	// Aircraft-local reflection of the Spitfire's cowling, camo wings, roundels, and
+	// cockpit instrument panel/coaming (baked 512x256 RGBA equirectangular panorama in
+	// aircraft-local frame; alpha=0 keeps open sky reflections live in world space).
+	float local_hit = 0.0;
+	if (!reflector && local_refl_strength > 0.001) {
+		// Canopy meshes carry pure rigid-body rotation+translation in MODEL_MATRIX.
+		vec3 refl_local = normalize(transpose(mat3(MODEL_MATRIX)) * refl_world);
+		float phi = atan(refl_local.x, -refl_local.z);
+		float theta = asin(clamp(refl_local.y, -1.0, 1.0));
+		vec2 env_uv = vec2(0.5 + phi * 0.15915494, 0.5 - theta * 0.31830989);
+		vec4 local_sample = texture(local_refl_tex, env_uv);
+		local_hit = clamp(local_sample.a * local_refl_strength, 0.0, 1.0);
+		vec3 local_col = local_sample.rgb * (exterior_mode ? 1.45 : 1.75);
+		env_col = mix(env_col, local_col, local_hit);
+	}
+
 	// Very delicate chamfered optical edge on thick armoured windscreen / combiner rim only
 	float uv_border = min(min(UV.x, 1.0 - UV.x), min(UV.y, 1.0 - UV.y));
 	float edge = edge_strength > 0.001
@@ -112,20 +130,21 @@ void fragment() {
 	CLEARCOAT = reflector ? 0.30 : 1.0;
 	CLEARCOAT_ROUGHNESS = exterior_mode ? 0.020 : 0.030;
 
-	// Fresnel-modulated sky/horizon reflection (graceful curved glint without tint box!)
-	// Note: because blend_mix multiplies EMISSION by ALPHA, weight env reflection so
-	// straight-on stays clear while curved grazing glass shows a clean sky sheen.
-	float refl_w = env_refl_strength * (exterior_mode ? (0.14 + 0.86 * fresnel) : pow(fresnel, 0.85));
-	vec3 glass_refl = env_col * refl_w;
-	vec3 reticle_emit = vec3(1.65, 0.60, 0.07) * mark;
-	EMISSION = glass_refl + reticle_emit;
-
+	// Physical dielectric Fresnel optics under blend_mix:
+	// blend_mix computes: ALPHA * (ALBEDO_lit + EMISSION) + (1 - ALPHA) * background.
+	// Because ALPHA already scales by Fresnel reflectance R(theta), avoid multiplying
+	// EMISSION by R(theta) a second time (which squared reflections away to R^2).
 	if (reflector) {
-		// Combiner center stays ultra-transparent (~0.6% + tiny grazing glint); ZERO alpha box!
 		float alpha_comb = 0.004 + 0.055 * fresnel + edge * 0.32;
 		ALPHA = clamp(max(alpha_comb, mark * 0.96), 0.0, 1.0);
+		EMISSION = env_col * (env_refl_strength * fresnel) + vec3(1.65, 0.60, 0.07) * mark;
 	} else {
-		float alpha_glass = base_opacity + fresnel_gain * fresnel + edge * 0.28 + micro_haze * 0.45;
-		ALPHA = clamp(alpha_glass, 0.0, exterior_mode ? 0.68 : 0.44);
+		// Local airframe/panel hits add subtle physical grazing reflectivity on curved Perspex
+		float refl_amount = fresnel + local_hit * (exterior_mode ? 0.16 : 0.12) * (0.45 + 0.55 * fresnel);
+		float alpha_glass = base_opacity + fresnel_gain * refl_amount + edge * 0.28 + micro_haze * 0.45;
+		ALPHA = clamp(alpha_glass, 0.0, exterior_mode ? 0.68 : 0.42);
+		// Weight EMISSION so screen-space reflection equals ~env_refl_strength * R(theta) * env_col
+		float refl_gain = env_refl_strength * mix(0.65, 1.15, clamp(fresnel * 1.4 + local_hit * 0.45, 0.0, 1.0));
+		EMISSION = env_col * refl_gain;
 	}
 }

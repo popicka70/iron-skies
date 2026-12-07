@@ -563,6 +563,13 @@ public sealed partial class AircraftVisual : Node3D
                     extGlass.SetShaderParameter("grime_strength", 0.012f);
                     extGlass.SetShaderParameter("reflector", false);
                     extGlass.SetShaderParameter("exterior_mode", true);
+                    Texture2D? extRefl = ResourceLoader.Load<Texture2D>(
+                        "res://assets/aircraft/spitfire-mk9/model/textures/spitfire_canopy_refl_ext.png");
+                    if (extRefl is not null)
+                    {
+                        extGlass.SetShaderParameter("local_refl_tex", extRefl);
+                        extGlass.SetShaderParameter("local_refl_strength", 0.95f);
+                    }
                     meshInstance.SetSurfaceOverrideMaterial(surface, extGlass);
                     meshInstance.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
                 }
