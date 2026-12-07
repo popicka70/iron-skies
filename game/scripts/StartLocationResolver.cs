@@ -56,6 +56,38 @@ public static class StartLocationResolver
     public sealed record CoordinateSelection(
         double East, double North, CoordinateSource Source);
 
+    public sealed record GlobeSelection(
+        bool Globe, bool AutoEnabled, string? Note);
+
+    /// <summary>
+    /// Resolves whether the sortie runs in round-Earth (<c>--globe</c>) mode.
+    /// Explicit CLI <c>--globe</c>, launcher globe selection, or a globe replay always
+    /// enable it; otherwise a globe-only start location (beyond the flat Europe square)
+    /// enables it automatically unless dropped by an explicit conflicting <c>--theatre</c>.
+    /// </summary>
+    public static GlobeSelection SelectGlobeMode(
+        bool commandLineGlobe,
+        bool launcherGlobe,
+        bool replayHasGlobe,
+        bool startIsGlobeOnly,
+        bool startDropped)
+    {
+        if (commandLineGlobe || launcherGlobe || replayHasGlobe)
+        {
+            return new GlobeSelection(true, false, null);
+        }
+
+        if (startIsGlobeOnly && !startDropped)
+        {
+            return new GlobeSelection(
+                true,
+                true,
+                "enabled round-Earth (--globe) mode automatically for a beyond-square start");
+        }
+
+        return new GlobeSelection(false, false, null);
+    }
+
     /// <summary>
     /// Resolves the start-location id: command line, then launcher, then saved
     /// default, then <paramref name="fallbackId"/>. Blank values fall through.

@@ -97,6 +97,14 @@ ODbL 1.0 and carries the OSM attribution.
 | `game/assets/landmarks/bayeux-cathedral.glb` | Original geometry and colour-only PBR; public-domain 1881 plan, photochrom and June 1944 Crown photograph. | Protected (ADR-0015) | yes |
 | `game/assets/landmarks/utrecht-dom.glb`, `game/assets/landmarks/utrecht-domkerk.glb` | Original geometry and colour-only PBR; Muller plan (public domain) and van de Pol photograph (CC BY 4.0) referenced, not incorporated. | Protected (ADR-0015) | yes |
 | `game/assets/landmarks/ghent-belfort.glb`, `game/assets/landmarks/ghent-st-bavo.glb`, `game/assets/landmarks/ghent-st-nicholas.glb` | Original geometry and colour-only PBR; public-domain De Bruycker, de Noter and Photoglob references. | Protected (ADR-0015) | yes |
+| `game/assets/landmarks/notre-dame-de-la-garde.glb` | Original geometry and colour-only PBR from the OSM ring and cited dimensions. The CC0 `Notre-Dame de la Garde Basilica in Marseille.jpg` and the published 41 m/12.5 m/11.2 m heights are references only; no image is embedded. | Protected (ADR-0015) | yes |
+| `game/assets/landmarks/pont-transbordeur.glb` | Original lattice geometry and colour-only PBR; the public-domain BnF/LL postcards and the cited 86.60 m/239 m/52 m dimensions are references only. | Protected (ADR-0015) | yes |
+| `game/assets/landmarks/palais-des-papes.glb` | Original geometry and colour-only PBR; public-domain/CC0 court photographs and the cited 52.30 m tower height are references only. | Protected (ADR-0015) | yes |
+| `game/assets/landmarks/pont-saint-benezet.glb` | Original geometry and colour-only PBR; the CC BY 4.0 bridge photographs and the cited 4.9 m width/35.8 m span are references only. | Protected (ADR-0015) | yes |
+| `game/assets/landmarks/arenes-de-nimes.glb` | Original geometry and colour-only PBR; CC BY 2.0 and public-domain arena photographs and the cited 133 x 101 m ellipse are references only. | Protected (ADR-0015) | yes |
+| `game/assets/landmarks/pont-du-gard.glb` | Original three-tier arcade geometry and colour-only PBR; the CC BY 2.0 photograph and the cited 48.8 m/275 m/242 m/142 m dimensions are references only. | Protected (ADR-0015) | yes |
+| `game/assets/landmarks/arenes-arles.glb` | Original geometry and colour-only PBR; the CC BY 3.0 photograph and the cited 136 x 107 m ellipse plus the medieval tower are references only. | Protected (ADR-0015) | yes |
+| `game/assets/landmarks/theatre-antique-arles.glb` | Original ruin geometry and colour-only PBR; the cited first-century BC cavea and two standing stage columns are facts only. | Protected (ADR-0015) | yes |
 | `game/assets/landmarks/mechelen-st-rumbold.glb` | Original geometry and colour-only PBR; public-domain 1914 photographs as references only. | Protected (ADR-0015) | yes |
 | `game/assets/landmarks/chenonceau.glb` | Original geometry and colour-only PBR; public-domain Du Cerceau plan and Mieusement photograph, no raster, no water proxy. | Protected (ADR-0015) | yes |
 | `game/assets/landmarks/rochester-castle.glb`, `game/assets/landmarks/rochester-cathedral.glb` | Original geometry and colour-only PBR; public-domain Palmer plan and LOC photochroms used as references. | Protected (ADR-0015) | yes |
@@ -120,6 +128,13 @@ ODbL 1.0 and carries the OSM attribution.
 
 See [landmark references](art/landmark-references.md) for plate, plan, chronology
 and placement citations. No external image or texture ships with the models.
+
+### Authored 1944 airfield buildings and equipment
+
+| Path | Source | Licence | Ships |
+| --- | --- | --- | --- |
+| `game/assets/airfields/models/raf-blister-hangar.glb`, `game/assets/airfields/models/raf-nissen-hut.glb`, `game/assets/airfields/models/raf-bell-tent.glb`, `game/assets/airfields/models/raf-ridge-tent.glb`, `game/assets/airfields/models/raf-control-caravan.glb`, `game/assets/airfields/models/raf-signals-square.glb`, `game/assets/airfields/models/raf-fuel-bowser.glb`, `game/assets/airfields/models/raf-service-truck.glb`, `game/assets/airfields/models/raf-tractor.glb`, `game/assets/airfields/models/raf-blast-pen.glb`, `game/assets/airfields/models/raf-blast-pen-camo.glb`, `game/assets/airfields/models/raf-windsock.glb`, `game/assets/airfields/models/raf-dispersal-hut.glb`, `game/assets/airfields/models/raf-supply-stack.glb` | Original low-poly Blender geometry and colour-only PBR (`tools/blender/airfields/build_alg_assets.py`); factual 1944 RAF / 2nd TAF Normandy ALG dimensions and public-domain IWM / USAAF period photographs (`CL 95`, `CL 162`, `CL 175`, `CL 310`, `CL 600`, `TR 513`–`516`, `CH 1357`, `CH 5840`, `CNA 2883`) as shape and colour references only (see [airfield references](art/airfield-references.md)). No third-party models, textures, or photographs are embedded or shipped. | Protected (ADR-0015) | yes |
+| `game/assets/airfields/models/raf-t2-hangar.glb`, `game/assets/airfields/models/raf-watch-office-12779.glb`, `game/assets/airfields/models/lw-hangar.glb`, `game/assets/airfields/models/lw-flak-position.glb`, `game/assets/airfields/models/lw-control-building.glb` | Original low-poly Blender geometry and colour-only PBR (`tools/blender/airfields/build_base_assets.py`); factual Air Ministry T2 hangar and Drawing 12779/41 Watch Office dimensions, PD IWM Bomber Command photographs (`CH 12153`, `CH 14222`, `CH 18743`, `HU 93064`), and generic 1944 *Fliegerhorst* hangar / *Flugleitung* / 2 cm Flak 38 emplacement dimensions (strictly generic architecture/ordnance, zero swastikas or regime insignia; see [airfield references](art/airfield-references.md)). No third-party models, textures, or photographs ship. | Protected (ADR-0015) | yes |
 
 ### Aircraft asset bundles
 

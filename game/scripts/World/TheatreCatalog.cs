@@ -30,80 +30,64 @@ public static class TheatreCatalog
         new(DefaultId, "Normandy — 40 km detail"),
     };
 
-    /// <summary>
-    /// A single-player start. <see cref="LayerId"/> names the terrain layer that must be
-    /// installed (empty = the selected theatre's airfield). Capital starts carry a fixed
-    /// point (<see cref="East"/>/<see cref="North"/>, metres in the Europe theatre's
-    /// EPSG:32630 frame relative to its origin) instead of a mountain patch.
-    /// </summary>
-    public sealed record StartLocation(
-        string Id, string Label, string LayerId, double? East = null, double? North = null);
+    private const string StartLocationsPath = "res://assets/starts/start_locations.json";
+    private const string LandmarkStartLocationsPath = "res://assets/starts/start_locations_landmarks.json";
+
+    private static StartLocationEntry[]? _startLocations;
+    private static string[]? _mountainPatchLayerIds;
+
+    public static IReadOnlyList<StartLocationEntry> StartLocations =>
+        _startLocations ??= LoadStartLocations();
 
     /// <summary>
-    /// Airborne starts over European capitals that have world structures (spec 0010),
-    /// for testing regions and authored landmarks. Coordinates are the city centres
-    /// transformed from WGS84 to EPSG:32630 minus the Europe origin (691506.364,
-    /// 5455241.9) with rasterio, the same transform the structures pipeline uses.
+    /// Distinct 50 m mountain-patch terrain layer ids declared by the start-location
+    /// catalog (used by <see cref="MountainPatchManager"/> and <see cref="LoadTerrainFull"/>).
     /// </summary>
-    public static readonly StartLocation[] CapitalStarts =
-    {
-        new("capital-london", "London — start airborne over the city", EuropeId, 7810, 254922),
-        new("capital-paris", "Paris — start airborne over the city", EuropeId, 201013, -29902),
-        new("capital-berlin", "Berlin — start airborne over the city", EuropeId, 917480, 491144),
-        new("capital-brussels", "Brussels — start airborne over the city", EuropeId, 325824, 203340),
-        new("capital-amsterdam", "Amsterdam — start airborne over the city", EuropeId, 345444, 376637),
-        new("capital-luxembourg", "Luxembourg — start airborne over the city", EuropeId, 467752, 80379),
-        new("capital-vienna", "Vienna — start airborne over the city", EuropeId, 1244330, 68519),
-        new("capital-prague", "Prague — start airborne over the city", EuropeId, 1051102, 240090),
-        new("capital-edinburgh", "Edinburgh — start airborne over the city", EuropeId, -203264, 745656),
-        new("capital-cardiff", "Cardiff — start airborne over the city", EuropeId, -203943, 248156),
-    };
+    public static string[] MountainPatchLayerIds =>
+        _mountainPatchLayerIds ??= StartLocationCatalog.DistinctMountainPatchLayers(StartLocations);
 
-    public static readonly StartLocation[] MountainPatches =
-    {
-        new("alps", "Alps — start airborne over the range", AlpsId),
-        new("pyrenees", "Pyrenees — start airborne over the range", PyreneesId),
-        new("scandes-south", "Scandes (south) — start airborne", "scandes-south-1944"),
-        new("scandes-north", "Scandes (north) — start airborne", "scandes-north-1944"),
-        new("carpathians-west", "Carpathians (west) — start airborne", "carpathians-west-1944"),
-        new("carpathians-east", "Carpathians (east) — start airborne", "carpathians-east-1944"),
-        new("apennines-north", "Apennines (north) — start airborne", "apennines-north-1944"),
-        new("apennines-south", "Apennines (south) — start airborne", "apennines-south-1944"),
-        new("dinarides", "Dinarides — start airborne", "dinarides-1944"),
-        new("pindus", "Pindus and Greece — start airborne", "pindus-1944"),
-        new("iberia-central", "Iberia (central) — start airborne", "iberia-central-1944"),
-        new("cantabrian", "Cantabrian Mountains — start airborne", "cantabrian-1944"),
-        new("sierra-nevada", "Sierra Nevada — start airborne", "sierra-nevada-1944"),
-        new("massif-central", "Massif Central and Vosges — start airborne", "massif-central-1944"),
-        new("uk-highlands", "Scottish Highlands — start airborne", "uk-highlands-1944"),
-        new("wales-lake-district", "Wales and the Lake District — start airborne", "wales-lake-district-1944"),
-        new("iceland", "Iceland — start airborne", "iceland-1944"),
-    };
+    public static StartLocationEntry? FindStartLocation(string? id) =>
+        StartLocationCatalog.FindById(StartLocations, id);
 
-    public static readonly StartLocation[] StartLocations = BuildStartLocations();
+    public static bool IsRegionInstalled(string regionId) =>
+        !string.IsNullOrEmpty(regionId)
+        && FileAccess.FileExists($"res://assets/terrain/{regionId}/structures/manifest.json");
 
-    private static StartLocation[] BuildStartLocations()
+    public static bool IsGeodeticInstalled() =>
+        FileAccess.FileExists("user://terrain/europe-geodetic-1944/catalog.json")
+        || FileAccess.FileExists("res://assets/terrain/europe-geodetic-1944/catalog.json");
+
+    public static StartLocationAvailability CheckStartAvailability(StartLocationEntry entry) =>
+        StartLocationCatalog.CheckAvailability(
+            entry, IsInstalled, IsRegionInstalled, IsGeodeticInstalled());
+
+    private static StartLocationEntry[] LoadStartLocations()
     {
-        var list = new System.Collections.Generic.List<StartLocation>
+        var sources = new List<StartLocationEntry[]>();
+        if (FileAccess.FileExists(StartLocationsPath))
         {
-            new("airfield", "Airfield — take off from the runway", ""),
-        };
-        list.AddRange(CapitalStarts);
-        list.AddRange(MountainPatches);
-        return list.ToArray();
-    }
-
-    public static StartLocation? FindStartLocation(string id)
-    {
-        foreach (StartLocation location in StartLocations)
+            sources.Add(StartLocationCatalog.ParseFile(
+                FileAccess.GetFileAsString(StartLocationsPath)));
+        }
+        else
         {
-            if (location.Id == id)
+            GD.PushError($"Missing start locations catalog: {StartLocationsPath}");
+            sources.Add(new[]
             {
-                return location;
-            }
+                new StartLocationEntry(
+                    "airfield", "Normandy — Carpiquet Airfield (runway)", "France",
+                    StartLocationKind.Airfield, 49.268483, -0.357798, 0.0, 0.0,
+                    Airborne: false, LayerId: "", RegionId: "", GlobeOnly: false),
+            });
         }
 
-        return null;
+        if (FileAccess.FileExists(LandmarkStartLocationsPath))
+        {
+            sources.Add(StartLocationCatalog.ParseFile(
+                FileAccess.GetFileAsString(LandmarkStartLocationsPath)));
+        }
+
+        return StartLocationCatalog.Merge(sources.ToArray());
     }
 
     public static bool IsInstalled(string id) =>
@@ -311,11 +295,11 @@ public static class TheatreCatalog
         var patches = new List<Heightmap>();
         if (id == EuropeId)
         {
-            foreach (StartLocation patch in MountainPatches)
+            foreach (string layerId in MountainPatchLayerIds)
             {
-                if (IsInstalled(patch.LayerId))
+                if (IsInstalled(layerId))
                 {
-                    patches.Add(Heightmap.Load(Directory(patch.LayerId)));
+                    patches.Add(Heightmap.Load(Directory(layerId)));
                 }
             }
         }

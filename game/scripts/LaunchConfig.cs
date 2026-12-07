@@ -24,6 +24,7 @@ public static class LaunchConfig
         string.IsNullOrEmpty(StartLocation)
             ? GameSettings.StartLocation
             : StartLocation;
+    public static bool Globe { get; set; }
     public static bool OpenSinglePlayerSetup { get; set; }
 
     public static void Reset()
@@ -37,6 +38,7 @@ public static class LaunchConfig
         Weather = "calm";
         Theatre = GameSettings.Theatre;
         StartLocation = GameSettings.StartLocation;
+        Globe = false;
         OpenSinglePlayerSetup = false;
     }
 }
