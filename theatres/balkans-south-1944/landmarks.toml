@@ -75,3 +75,22 @@ height_m = 25.0
 replace_generic = false
 model = "sofia-royal-palace"
 model_heading_deg = 109.44 # +X along the long south range; OSM envelope heading.
+
+[[landmark]]
+id = "rila-monastery"
+name = "Rila Monastery"
+kind = "abbey"
+source = "osm"
+# `way/432365600` (amenity=monastery, historic=yes, wikidata Q207945), the walled
+# complex in the Rila mountains at ~1,147 m: an irregular pentagon of 22-24 m
+# stone walls enclosing 8,800 m2 with a 3,200 m2 courtyard, the four-storey
+# residential ranges, the five-domed Church of the Nativity (Pavel Ioanov,
+# 1834-1837) and the 23 m Hrelyo tower (1334-35) with its 1844 belfry (UNESCO;
+# bulgariamonasteries.com; visitbulgaria.com). Oriented OSM envelope 167.53 x
+# 131.42 m at a long-edge bearing of 215.30 deg. The monastery stood intact and
+# active through 1944. Plain monastic exterior, no regime insignia.
+osm = "way/432365600"
+height_m = 30.0
+replace_generic = false
+model = "rila-monastery"
+model_heading_deg = 215.3028 # +X along the long OSM wall edge; envelope heading.
