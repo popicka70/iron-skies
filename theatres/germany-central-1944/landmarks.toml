@@ -24,6 +24,16 @@ name = "Dresden Zwinger"
 kind = "chateau"
 source = "osm"
 osm = "relation/4283218"
-height_m = 29.4 # Poeppelmann 1728 Baroque courtyard palace (Kronentor gilded crown 29.4 m, Wallpavillon/Glockenspielpavillon 25 m, Sempergalerie 27.5 m; intact in 1944).
+height_m = 31.8 # Poeppelmann 1728 Baroque courtyard palace (Kronentor gilded crown 31.8 m, Wallpavillon/Glockenspielpavillon 25 m, Sempergalerie 27.5 m; intact in 1944).
 model = "zwinger-dresden"
 model_heading_deg = 49 # +X NE along Sempergalerie (edge bears 48.83 deg; -X SW Langgalerie & Kronentor).
+
+[[landmark]]
+id = "semperoper-dresden"
+name = "Semperoper Dresden"
+kind = "chateau"
+source = "osm"
+osm = "way/242305584"
+height_m = 38.5 # Gottfried & Manfred Semper 1878 Neo-Renaissance opera house (curved exedra 18.8 m, Quadriga portal 31.6 m, pedimented flytower 38.5 m; intact in 1944).
+model = "semperoper-dresden"
+model_heading_deg = 134 # +X SE out the curved exedra facade toward Theaterplatz (edge bears 133.56 deg; -X NW rear stage dock).
