@@ -114,6 +114,11 @@ Polygons = Dictionary[String, PackedVector2Array]({
 "zwinger-dresden": PackedVector2Array(-0.52, -0.39, -0.20, -0.52, 0.20, -0.52, 0.52, -0.32, 0.52, 0.36, 0.22, 0.52, -0.24, 0.52, -0.52, 0.40),
 "semperoper-dresden": PackedVector2Array(-0.52, -0.40, -0.05, -0.40, -0.05, -0.52, 0.32, -0.52, 0.32, -0.36, 0.52, -0.14, 0.52, 0.14, 0.32, 0.36, 0.32, 0.52, -0.05, 0.52, -0.05, 0.40, -0.52, 0.40),
 "hofkirche-dresden": PackedVector2Array(-0.22, -0.52, 0.22, -0.52, 0.44, -0.42, 0.52, -0.30, 0.52, 0.30, 0.44, 0.42, 0.22, 0.52, -0.22, 0.52, -0.44, 0.42, -0.52, 0.30, -0.52, -0.30, -0.44, -0.42),
+"acropolis-parthenon": PackedVector2Array(-0.54, -0.54, 0.54, -0.54, 0.54, 0.54, -0.54, 0.54),
+"acropolis-erechtheion": PackedVector2Array(-0.54, -0.54, 0.54, -0.54, 0.54, 0.54, -0.54, 0.54),
+"acropolis-propylaia": PackedVector2Array(-0.54, -0.54, 0.54, -0.54, 0.54, 0.54, -0.54, 0.54),
+"acropolis-athena-nike": PackedVector2Array(-0.60, -0.60, 0.60, -0.60, 0.60, 0.60, -0.60, 0.60),
+"acropolis-walls": PackedVector2Array(0.46, -0.26, 0.40, -0.30, 0.31, -0.35, 0.21, -0.40, 0.07, -0.50, 0.01, -0.50, -0.36, -0.29, -0.48, -0.26, -0.50, -0.10, -0.45, 0.05, -0.40, 0.14, -0.24, 0.34, -0.04, 0.50, 0.10, 0.50, 0.26, 0.35, 0.41, 0.24, 0.50, -0.22),
 })
 Silhouettes = Dictionary[String, Vector2]({
 "amiens-cathedral": Vector2(12, 3.2),
@@ -225,5 +230,10 @@ Silhouettes = Dictionary[String, Vector2]({
 "frauenkirche-dresden": Vector2(28, 2.8),
 "zwinger-dresden": Vector2(165, 1.3),
 "semperoper-dresden": Vector2(88, 1.5),
-"hofkirche-dresden": Vector2(18, 2.8)
+"hofkirche-dresden": Vector2(18, 2.8),
+"acropolis-parthenon": Vector2(46, 2.2),
+"acropolis-erechtheion": Vector2(24, 1.4),
+"acropolis-propylaia": Vector2(36, 1.6),
+"acropolis-athena-nike": Vector2(12, 1.3),
+"acropolis-walls": Vector2(180, 1.5),
 })
