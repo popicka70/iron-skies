@@ -26,3 +26,14 @@ osm = "relation/3518935" # Kiek in de Kok (18.38 x 18.35 m) anchor; model traces
 height_m = 38.0 # Kiek in de Kok artillery tower apex (38 m); curtain walls ~10.5 m with clay-tile wall-walk coping; Neitsitorn kept in its lower 1944 residential adaptation.
 model = "tallinn-town-walls"
 model_heading_deg = 359 # Kiek in de Kok anchor ring bearing 359.10 deg (+X north, +Y west).
+
+[[landmark]]
+id = "tallinn-st-olafs"
+name = "St Olaf's Church (Oleviste)"
+kind = "church"
+source = "osm"
+osm = "way/26889368"
+height_m = 36.8 # Triple-aisled Gothic limestone basilica nave ridge (green copper roof) and St Mary's Chapel.
+west_towers_m = 123.7 # 60 m plastered limestone west tower + 1931 rebuilt copper needle spire (123.7 m intact in mid-1944, survived 9 March 1944 raid).
+model = "tallinn-st-olafs"
+model_heading_deg = 67 # +X ENE toward polygonal east choir apse (long edge bears 66.97 deg).
