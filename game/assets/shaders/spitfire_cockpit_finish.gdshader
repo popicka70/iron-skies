@@ -49,11 +49,11 @@ void vertex() {
 }
 
 void fragment() {
-	// Balanced contact AO: recesses read cleanly without crushing dark enamel panels at dawn.
-	float ao = mix(0.42, 1.0, smoothstep(0.24, 0.98, UV2.x));
+	// Balanced contact AO: recesses fall off naturally into shadow without crushing dawn panels.
+	float ao = mix(0.32, 1.0, smoothstep(0.22, 0.98, UV2.x));
 	float grime = 1.0 - smoothstep(0.42, 0.90, UV2.x);
 	AO = ao;
-	AO_LIGHT_AFFECT = 0.24;
+	AO_LIGHT_AFFECT = 0.36;
 
 	// Godot cockpit local frame: X = starboard (+right), Y = up, Z = aft (-Z forward).
 	// Spatially authentic operational wear zones:

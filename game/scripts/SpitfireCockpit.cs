@@ -110,25 +110,25 @@ internal sealed class SpitfireCockpit : IHeroCockpit
 
         World.SkyAtmosphereState atm = World.SkyAtmosphereModel.Current;
         float lowSun = atm.LowSunFactor;
-        // Blend cool midday sky bounce with soft twilight rose-lavender canopy dome sky at dawn.
-        Color middayTint = new("#dce7fc");
+        // Blend neutral-daylight interior bounce with soft twilight sky bounce at dawn.
+        Color middayTint = new("#d8dcd6");
         Color dawnTint = new(
             Mathf.Lerp(atm.SkyAntiSolarHorizonColor.R, atm.SkyHorizonColor.R, 0.52f) * 1.15f,
             Mathf.Lerp(atm.SkyAntiSolarHorizonColor.G, atm.SkyHorizonColor.G, 0.48f) * 1.12f,
             Mathf.Lerp(atm.SkyAntiSolarHorizonColor.B, atm.SkyHorizonColor.B, 0.35f) * 1.18f);
         Color skyTint = middayTint.Lerp(dawnTint, lowSun);
 
-        // Positioned inside the forward glazed canopy dome so indirect sky light grazes the
-        // vertical instrument panel, bevels, and sidewalls naturally (no emissive cheat).
+        // Positioned at chest/coaming bounce height so indirect daylight reads the vertical
+        // instrument panel without blasting the underside of the overhead windscreen frame.
         root.AddChild(new OmniLight3D
         {
-            Position = new Vector3(0.0f, 0.78f, -0.18f),
+            Position = new Vector3(0.0f, 0.58f, -0.08f),
             LightColor = skyTint,
-            LightEnergy = Mathf.Lerp(0.28f, 0.44f, lowSun),
-            LightSpecular = 0.28f,
+            LightEnergy = Mathf.Lerp(0.18f, 0.36f, lowSun),
+            LightSpecular = 0.24f,
             LightCullMask = CockpitBounceLayer,
-            OmniRange = 1.65f,
-            OmniAttenuation = 1.15f,
+            OmniRange = 1.60f,
+            OmniAttenuation = 1.30f,
         });
     }
 
@@ -222,9 +222,12 @@ internal sealed class SpitfireCockpit : IHeroCockpit
                 // Satin charcoal-black stove enamel panel (readable bevels/depth at noon & dawn)
                 "CockpitCrackle" => (new Color("#2d302e"), new Color("#9ca098"), 0.56f, 0.08f, 0.44f, 640.0f, 0.22f, 0.30f, 0.0f, 0.0f),
                 "CockpitBlind" => (new Color("#232624"), new Color("#90948c"), 0.62f, 0.06f, 0.48f, 680.0f, 0.20f, 0.26f, 0.0f, 0.0f),
-                // Authentic RAF Interior Grey-Green (BS381C No. 283) — pale sage grey-green with chipped bare alloy
-                "CockpitPaint" => (new Color("#7b9272"), new Color("#bfc4bc"), 0.52f, 0.10f, 0.16f, 420.0f, 0.34f, 0.44f, 0.0f, 0.0f),
-                "CockpitFrame" => (new Color("#6b8263"), new Color("#c2c6be"), 0.46f, 0.16f, 0.16f, 440.0f, 0.42f, 0.46f, 0.0f, 0.0f),
+                // Authentic RAF Interior Grey-Green (BS381C No. 283) — dull, greyed sage-green
+                // calibrated against outdoor daylight captures (FOF Mk XVI & Prague-Kbely Mk IX)
+                // so midday blue sky IBL lands in true sage-grey (H ~ 95-108 deg, R > B, S ~ 13-17%)
+                // instead of pastel mint.
+                "CockpitPaint" => (new Color("#6d715c"), new Color("#b8bcb4"), 0.54f, 0.12f, 0.16f, 420.0f, 0.36f, 0.48f, 0.0f, 0.0f),
+                "CockpitFrame" => (new Color("#626754"), new Color("#bcc0b8"), 0.42f, 0.22f, 0.14f, 440.0f, 0.48f, 0.50f, 0.0f, 0.0f),
                 "CockpitBakelite" => (new Color("#282420"), new Color("#584c40"), 0.36f, 0.02f, 0.14f, 520.0f, 0.22f, 0.38f, 0.0f, 0.0f),
                 "CockpitBakeliteBrown" => (new Color("#783724"), new Color("#ab6448"), 0.34f, 0.03f, 0.12f, 520.0f, 0.20f, 0.30f, 0.0f, 0.0f),
                 "CockpitAlloy" => (new Color("#a4aaa2"), new Color("#d4d8d2"), 0.36f, 0.78f, 0.08f, 440.0f, 0.52f, 0.44f, 0.0f, 0.82f),
