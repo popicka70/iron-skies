@@ -564,6 +564,21 @@ public partial class Main : Node3D
     private float _canopyOverrideFraction;
     private double _humidityOverride = -1.0;
     private (double StructuralLoss, double Engine, double Fuel, double Fire)? _demoDamage;
+    private string? _recordAudioPath;
+    private double _recordAudioSeconds = 7.0;
+    private string? _demoAudioSequence;
+    private double _demoAudioElapsed;
+    private bool _demoAudioStarted;
+    private bool _demoAudioShutdownFired;
+    private int _demoAudioHitsTriggered;
+    private Vec3? _audioFlybyCamEnu;
+    private Vec3 _audioFlybyLookEnu;
+    private bool _hasPrevListenerPos;
+    private Vec3 _prevListenerPosEnu;
+    private readonly RemoteAircraftAudioState[] _remoteAudioScratch =
+        new RemoteAircraftAudioState[SpitfireSoundscapeSynth.MaxRemoteVoices];
+    private readonly double[] _remoteAudioDistSq =
+        new double[SpitfireSoundscapeSynth.MaxRemoteVoices];
     private readonly AircraftState _wingmanTrailTarget = new();
     private double _hudTimer;
     private int _tick;
@@ -1191,6 +1206,15 @@ public partial class Main : Node3D
                 Fuel: ParseDmg(2, 0.0),
                 Fire: ParseDmg(3, 0.0));
         }
+        _recordAudioPath = ReadUserOption("--record-audio");
+        if (ReadUserOption("--record-audio-seconds") is { } recSecOpt
+            && double.TryParse(recSecOpt, System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out double recSec)
+            && double.IsFinite(recSec) && recSec > 0.1)
+        {
+            _recordAudioSeconds = System.Math.Clamp(recSec, 0.5, 30.0);
+        }
+        _demoAudioSequence = ReadUserOption("--demo-audio-sequence");
 
         if (float.TryParse(ReadUserOption("--look-yaw"), out float lookYaw))
         {
@@ -1646,6 +1670,11 @@ public partial class Main : Node3D
             };
         }
 
+        if (_demoAudioSequence is { } audioSeq && !_structuresTest)
+        {
+            playerControls = ApplyDemoAudioSequenceControls(audioSeq, playerControls, delta);
+        }
+
         if (_obstacles is StructureObstacleField obstacleField)
         {
             obstacleField.Prewarm(_sim.State.Position.X, _sim.State.Position.Y, 1000.0);
@@ -2080,7 +2109,6 @@ public partial class Main : Node3D
                      + $"speed={_sim.Telemetry.SpeedMs:F1}");
         }
 
-        _audio.UpdateFrom(_sim, _throttle, _cameraMode == CameraMode.Cockpit);
         _hud.Visible = _hudVisible;
         if (!_hudVisible)
         {
@@ -2105,6 +2133,13 @@ public partial class Main : Node3D
         UpdateCamera(delta);
         if (PerfTrace.GlobeStages)
             PerfTrace.AddPose(Stopwatch.GetElapsedTime(poseStart).TotalMilliseconds);
+
+        UpdateAudioFromScene(delta);
+        if (_audio.RecordingCompleted)
+        {
+            GetTree().Quit(0);
+            return;
+        }
 
         if (_takeoffTest)
         {
@@ -4709,10 +4744,22 @@ public partial class Main : Node3D
         {
             _sim.SetGearAndFlaps(seeded.GearDown, seeded.Flaps);
         }
+        else if (string.Equals(_demoAudioSequence, "approach", StringComparison.OrdinalIgnoreCase))
+        {
+            // Seed mid-retract gear/flaps so the 8.5 s approach recording captures both
+            // hydraulic gear transit + staggered downlock clunk-thunk AND pneumatic flap hiss + stop.
+            _sim.SetGearAndFlaps(0.55, 0.55);
+        }
         else if (airborne)
         {
             _sim.SetGearAndFlaps(0.0, 0.0);
         }
+        _demoAudioElapsed = 0.0;
+        _demoAudioStarted = false;
+        _demoAudioShutdownFired = false;
+        _demoAudioHitsTriggered = 0;
+        _audioFlybyCamEnu = null;
+        _hasPrevListenerPos = false;
 
         // The strike test holds the release altitude for the whole level pass.
         _strikeHoldAltitude = _strikeTest ? state.Position.Z : 0.0;
@@ -6508,8 +6555,242 @@ public partial class Main : Node3D
 
         _audio = new EngineAudio();
         AddChild(_audio);
-        _audio.Configure(_definition, HasUserFlag("--legacy-engine-audio"), HasUserFlag("--engine-roar-off"));
-        _audio.Build(HasUserFlag("--profile-engine-audio"));
+        _audio.Configure(_definition, HasUserFlag("--legacy-engine-audio"), HasUserFlag("--engine-roar-off"),
+            allowShowcaseSoundscape: !HasUserFlag("--no-showcase-soundscape"));
+        _audio.Build(HasUserFlag("--profile-engine-audio"), _recordAudioPath, _recordAudioSeconds);
+    }
+
+    private Controls ApplyDemoAudioSequenceControls(string sequence, Controls baseControls, double delta)
+    {
+        _demoAudioElapsed += delta;
+        double t = _demoAudioElapsed;
+        switch (sequence.ToLowerInvariant())
+        {
+            case "startup":
+                if (!_demoAudioStarted && t >= 0.25)
+                {
+                    _demoAudioStarted = true;
+                    _audio.BeginStartupSequence();
+                }
+                return baseControls with
+                {
+                    Throttle = 0.0,
+                    Brake = 1.0,
+                    GearDown = 1.0,
+                    Flaps = 0.0,
+                    Fire = false,
+                };
+
+            case "firing":
+                // Two crisp wing-gun bursts inside closed cockpit during level cruise.
+                bool burst = (t >= 1.05 && t <= 2.15) || (t >= 3.05 && t <= 4.00);
+                return baseControls with
+                {
+                    Throttle = 0.82,
+                    GearDown = 0.0,
+                    Flaps = 0.0,
+                    Fire = burst,
+                };
+
+            case "flyby":
+                // Stationary exterior observer standing 16 m abeam the CPA point ~390 m ahead of spawn,
+                // facing perpendicular toward the flight track so the Spitfire sweeps left -> center -> right
+                // across the stereo field with full classical Doppler pitch drop and distance swell.
+                if (_audioFlybyCamEnu is null)
+                {
+                    Vec3 fwd = _sim.State.Orientation.Rotate(Vec3.UnitX);
+                    Vec3 right = _sim.State.Orientation.Rotate(Vec3.UnitY);
+                    Vec3 horizFwd = new Vec3(fwd.X, fwd.Y, 0.0).NormalizedOrZero();
+                    Vec3 horizRight = new Vec3(right.X, right.Y, 0.0).NormalizedOrZero();
+                    Vec3 cpaPoint = _sim.State.Position + horizFwd * 390.0;
+                    _audioFlybyLookEnu = cpaPoint;
+                    _audioFlybyCamEnu = cpaPoint + horizRight * 16.0 + new Vec3(0.0, 0.0, -4.0);
+                }
+                return baseControls with
+                {
+                    Throttle = 1.0,
+                    GearDown = 0.0,
+                    Flaps = 0.0,
+                    Fire = false,
+                };
+
+            case "approach":
+                // Cockpit landing approach: ease throttle, smoothly slide canopy open (0.6 s),
+                // lower hydraulic gear (1.0 s -> locks ~6.4 s), deploy pneumatic split flaps (2.4 s -> stops ~6.0 s).
+                if (!_demoAudioStarted && t >= 0.60)
+                {
+                    _demoAudioStarted = true;
+                    _aircraft.SetCanopyOverride(
+                        SpitfireExteriorMotionModel.CanopyOverrideMode.SmoothTarget, 1.0f);
+                }
+                return baseControls with
+                {
+                    Throttle = 0.42,
+                    GearDown = t >= 1.0 ? 1.0 : 0.55,
+                    Flaps = t >= 2.4 ? 1.0 : 0.55,
+                    Fire = false,
+                };
+
+            case "sortie":
+                // Stress-test full mix: climb/cruise, high-g pull, firing burst, incoming hits + glycol damage, shutdown.
+                if (t >= 3.2 && _demoAudioHitsTriggered < 3 && t >= 3.2 + _demoAudioHitsTriggered * 0.22)
+                {
+                    _audio.TriggerAirframeHit((_demoAudioHitsTriggered - 1) * 1.1, strength: 1.0);
+                    _demoAudioHitsTriggered++;
+                }
+                if (t >= 5.8 && !_demoAudioShutdownFired)
+                {
+                    _demoAudioShutdownFired = true;
+                    _audio.BeginShutdownSequence(_sim.EngineRpm);
+                }
+                return baseControls with
+                {
+                    Elevator = (t >= 1.0 && t <= 2.4) ? 0.72 : 0.05,
+                    Aileron = (t >= 1.0 && t <= 2.4) ? 0.35 : 0.0,
+                    Throttle = t >= 5.8 ? 0.0 : 0.96,
+                    GearDown = t >= 4.2 ? 1.0 : 0.0,
+                    Flaps = t >= 4.5 ? 1.0 : 0.0,
+                    Fire = t >= 2.6 && t <= 3.8,
+                };
+
+            default:
+                return baseControls;
+        }
+    }
+
+    private void UpdateAudioFromScene(double delta)
+    {
+        bool cockpit = _cameraMode == CameraMode.Cockpit && _audioFlybyCamEnu is null;
+        if (!_audio.HasShowcaseSoundscape)
+        {
+            _audio.UpdateFrom(_sim, _throttle, cockpit);
+            return;
+        }
+
+        Vec3 listenerPosEnu;
+        Vec3 listenerVelEnu;
+        Vec3 listenerRightEnu;
+        if (cockpit)
+        {
+            listenerPosEnu = _sim.State.Position;
+            listenerVelEnu = _sim.State.VelocityEnu;
+            listenerRightEnu = _sim.State.Orientation.Rotate(Vec3.UnitY);
+            _hasPrevListenerPos = false;
+        }
+        else if (_audioFlybyCamEnu is { } flybyPos)
+        {
+            listenerPosEnu = flybyPos;
+            listenerVelEnu = Vec3.Zero;
+            listenerRightEnu = SimBridge.ToSim(_camera.GlobalTransform.Basis.X).NormalizedOrZero();
+            _hasPrevListenerPos = false;
+        }
+        else
+        {
+            listenerPosEnu = SimBridge.ToSim(_camera.GlobalPosition, _renderOrigin);
+            listenerRightEnu = SimBridge.ToSim(_camera.GlobalTransform.Basis.X).NormalizedOrZero();
+            if (_hasPrevListenerPos && delta > 1e-4)
+            {
+                Vec3 rawVel = (listenerPosEnu - _prevListenerPosEnu) / delta;
+                // Guard against floating-origin jumps or camera cuts.
+                listenerVelEnu = rawVel.LengthSquared < 600.0 * 600.0 ? rawVel : _sim.State.VelocityEnu;
+            }
+            else
+            {
+                listenerVelEnu = _sim.State.VelocityEnu;
+            }
+            _prevListenerPosEnu = listenerPosEnu;
+            _hasPrevListenerPos = true;
+        }
+
+        _audio.UpdateSoundscape(
+            _sim,
+            _throttle,
+            cockpit,
+            _aircraft.CanopyOpenFraction,
+            _playerTarget,
+            listenerPosEnu,
+            listenerVelEnu,
+            listenerRightEnu);
+
+        // Feed up to 4 nearest active AI aircraft into the exterior Doppler flyby pool (0 allocations).
+        int count = 0;
+        const double maxRangeSq = SpitfireAudioMath.ExteriorMaxAudibleDistanceM * SpitfireAudioMath.ExteriorMaxAudibleDistanceM;
+        ConsiderRemoteAi(_wingmen, listenerPosEnu, maxRangeSq, ref count);
+        ConsiderRemoteAi(_enemies, listenerPosEnu, maxRangeSq, ref count);
+        ConsiderRemoteAi(_bombers, listenerPosEnu, maxRangeSq, ref count);
+        for (int i = 0; i < count; i++)
+        {
+            _audio.UpdateRemoteAircraft(i, _remoteAudioScratch[i], delta);
+        }
+        _audio.ClearRemoteAircraftFrom(count);
+    }
+
+    private void ConsiderRemoteAi(List<Wingman> list, Vec3 listenerPos, double maxRangeSq, ref int count)
+    {
+        for (int i = 0; i < list.Count; i++)
+        {
+            AircraftSimulator sim = list[i].Sim;
+            if (!sim.Destroyed)
+                InsertNearestRemote(sim, listenerPos, maxRangeSq, ref count);
+        }
+    }
+
+    private void ConsiderRemoteAi(List<Enemy> list, Vec3 listenerPos, double maxRangeSq, ref int count)
+    {
+        for (int i = 0; i < list.Count; i++)
+        {
+            AircraftSimulator sim = list[i].Sim;
+            if (!sim.Destroyed)
+                InsertNearestRemote(sim, listenerPos, maxRangeSq, ref count);
+        }
+    }
+
+    private void ConsiderRemoteAi(List<Bomber> list, Vec3 listenerPos, double maxRangeSq, ref int count)
+    {
+        for (int i = 0; i < list.Count; i++)
+        {
+            AircraftSimulator sim = list[i].Sim;
+            if (!sim.Destroyed)
+                InsertNearestRemote(sim, listenerPos, maxRangeSq, ref count);
+        }
+    }
+
+    private void InsertNearestRemote(AircraftSimulator sim, Vec3 listenerPos, double maxRangeSq, ref int count)
+    {
+        double distSq = (sim.State.Position - listenerPos).LengthSquared;
+        if (distSq > maxRangeSq)
+            return;
+
+        int slot = count;
+        if (count >= SpitfireSoundscapeSynth.MaxRemoteVoices)
+        {
+            int worst = 0;
+            for (int j = 1; j < SpitfireSoundscapeSynth.MaxRemoteVoices; j++)
+            {
+                if (_remoteAudioDistSq[j] > _remoteAudioDistSq[worst])
+                    worst = j;
+            }
+            if (distSq >= _remoteAudioDistSq[worst])
+                return;
+            slot = worst;
+        }
+        else
+        {
+            count++;
+        }
+
+        _remoteAudioDistSq[slot] = distSq;
+        double rpm = sim.EngineRpmAt(0);
+        double maxRpm = Math.Max(1.0, sim.Definition.MaxRpm);
+        _remoteAudioScratch[slot] = new RemoteAircraftAudioState(
+            Active: true,
+            Rpm: rpm,
+            Load: Math.Clamp(rpm / maxRpm, 0.15, 1.0),
+            PropRatio: 0.477,
+            Blades: 4,
+            Cylinders: 12,
+            Position: sim.State.Position,
+            Velocity: sim.State.VelocityEnu);
     }
 
     /// <summary>
@@ -7098,6 +7379,13 @@ public partial class Main : Node3D
             _camera.GlobalPosition = SimBridge.ToGodot(
                 new Vec3(_spawnEast, _spawnNorth, _spawnAltitude), _renderOrigin);
             _camera.LookAt(SimBridge.ToGodot(fixedTarget, _renderOrigin), Vector3.Up);
+            return;
+        }
+        if (_audioFlybyCamEnu is { } flybyCamEnu)
+        {
+            _camera.Fov = 55.0f;
+            _camera.GlobalPosition = SimBridge.ToGodot(flybyCamEnu, _renderOrigin);
+            _camera.LookAt(SimBridge.ToGodot(_audioFlybyLookEnu, _renderOrigin), Vector3.Up);
             return;
         }
         if (_camPosOverride is not null && _camTargetOverride is not null)
