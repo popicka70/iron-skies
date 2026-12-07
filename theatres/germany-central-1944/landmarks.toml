@@ -37,3 +37,14 @@ osm = "way/242305584"
 height_m = 38.5 # Gottfried & Manfred Semper 1878 Neo-Renaissance opera house (curved exedra 18.8 m, Quadriga portal 31.6 m, pedimented flytower 38.5 m; intact in 1944).
 model = "semperoper-dresden"
 model_heading_deg = 134 # +X SE out the curved exedra facade toward Theaterplatz (edge bears 133.56 deg; -X NW rear stage dock).
+
+[[landmark]]
+id = "hofkirche-dresden"
+name = "Katholische Hofkirche Dresden"
+kind = "cathedral"
+source = "osm"
+osm = "way/14879154"
+height_m = 42.5 # Gaetano Chiaveri 1755 Italian Baroque court cathedral (outer ambulatory 17.2 m, high clerestory nave roof 42.5 m; intact in 1944).
+west_towers_m = 83.3 # Slender four-tier open columned Baroque bell tower with verdigris-copper onion cupola and gilded cross facing Schlossplatz (+Y).
+model = "hofkirche-dresden"
+model_heading_deg = 141 # +X SE toward Residenzschloss (edge bears 140.81 deg; +Y NE bell tower toward Schlossplatz & Augustusbruecke).
