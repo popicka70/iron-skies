@@ -163,8 +163,10 @@ def turret(m, x, y, z0, radius, top, wall, trim, roof, lod):
 
 
 def build(m, lod):
-    wall = material("Palais limestone", (.44, .38, .24), .93, double_sided=True)
-    trim = material("Palais carved stone", (.53, .46, .30), .90,
+    # Warm golden Provencal molasse limestone (CC BY 3.0 Palais des Papes cour d'honneur 1.JPG)
+    # deepened and warmed so Avignon's ochre-cream stone resists noon blue-sky cooling.
+    wall = material("Palais limestone", (.35, .265, .140), .93, double_sided=True)
+    trim = material("Palais carved stone", (.42, .325, .180), .90,
                     double_sided=True)
     roof = material("Palais lead roofs", (.19, .20, .20), .80, .12,
                     double_sided=True)
