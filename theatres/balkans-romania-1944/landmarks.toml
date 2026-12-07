@@ -106,3 +106,26 @@ height_m = 41.0
 replace_generic = false
 model = "romanian-athenaeum"
 model_heading_deg = 33.9943 # +X away from the portico, which faces -X onto the garden.
+
+[[landmark]]
+id = "arcul-de-triumf"
+name = "Arcul de Triumf, Bucharest"
+kind = "chateau"
+source = "osm"
+# `way/217851530` (building=triumphal_arch, historic=monument, Q12721075), 263
+# m2, oriented envelope 26.61 x 9.89 m at 48.481 deg. Petre Antonescu's stone
+# arch replaced the 1922 concrete-and-plaster arch and was inaugurated on
+# 1 December 1936; it is 27 m high on a 25 x 11.5 m foundation, with sculptural
+# groups by Ion Jalea and Dimitrie Paciurea (en.wikipedia "Arcul de Triumf";
+# 1936/27 m also in the R17 region row). The 1941 Staatsarchiv Freiburg
+# photograph shows the warm grey stone, the great arch, the panelled pylons and
+# the attic. June 1944: standing plain stone; the 2014-16 restoration is later.
+# Modelled without the royal crown relief, flags or any other insignia (the
+# brief's rule) and with the sculpture groups as shallow plain panels. GLO-90
+# samples 87.6-90.6 m over the site (89.1 m at the centre); the 1 m plinth is
+# the real foundation. The `chateau` fallback is a conservative collision block.
+osm = "way/217851530"
+height_m = 27.0
+replace_generic = false
+model = "arcul-de-triumf"
+model_heading_deg = 48.481 # +X along the 25 m façade; the road passes along Y.
