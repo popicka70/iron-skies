@@ -105,3 +105,13 @@ osm = "way/274749273"
 height_m = 39.2 # 14th-17th c. Podolian fortress on the Smotrych canyon rock: 11 towers (incl. Rozhanka, Lanckoronska, Tenchynska with red-brick machicolation crowns and conical spires, Papska, Kovpak, Lyatska, Denna, Nova Zakhidna, Komendantska, Nova Skhidna, and north-cliff Water Tower), terraced curtain walls, courtyard barracks, and fortified Zamkovyi Bridge; survived intact into mid-1944.
 model = "kamianets-podilskyi-castle"
 model_heading_deg = 90 # +X ENE along the castle-to-bridge axis (heading 84.07 deg, envelope 303.17 x 162.08 m); per-feature GLO-90 offsets (dz relative to H_env_c = 176.65 m MSL) and -14..-42 m canyon footings fit the 28.7 m Smotrych gorge relief without max_skirt.
+
+[[landmark]]
+id = "khotyn-fortress"
+name = "Khotyn Fortress (Dniester Citadel)"
+kind = "castle"
+source = "osm"
+osm = "way/199498120"
+height_m = 50.0 # 14th-16th c. Moldavian-Ruthenian citadel on the Dniester bank: soaring 30-40 m warm buff-limestone walls with Moldavian red-brick geometric ornament bands and battlements, 5 steep dark-shingle towers (Northern Keep, Western/Commandant's, SW, South Entrance Gate with wooden moat bridge, Eastern Dniester Tower), plus Commandant's Palace, Castle Church and Barracks; survived intact into mid-1944.
+model = "khotyn-fortress"
+model_heading_deg = 180 # Anchored on Northern Keep way/199498120 (heading 135.07 deg, envelope 25.48 x 24.47 m, +X SE along citadel toward South Gate); H_env_c = 126.69 m MSL with -15 m Dniester bluff footings covering the 20 m river-to-moat slope.
