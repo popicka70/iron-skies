@@ -33,3 +33,23 @@ osm = "way/81247718"
 height_m = 30.5 # 1106-1108 gatehouse church with 1720s-30s Ukrainian Baroque exterior, scrolled gables and gilded pear dome (~30.5 m); intact in mid-1944.
 model = "kyiv-lavra-trinity-gate"
 model_heading_deg = 125 # +X SE along monastery wall (heading 124.50 deg), +Y NE inward through the Holy Gate toward the Bell Tower.
+
+[[landmark]]
+id = "kyiv-st-sophia-cathedral"
+name = "Saint Sophia Cathedral, Kyiv"
+kind = "cathedral"
+source = "osm"
+osm = "way/27830282"
+height_m = 34.1 # 11th-c. Rus core under 1685-1707 Ukrainian Baroque exterior: white walls, 5 eastern apses, stepped green iron roofs, 13 green-and-gold pear domes (central gilded dome ~29 m, cross ~34.1 m); intact in mid-1944.
+model = "kyiv-st-sophia-cathedral"
+model_heading_deg = 29 # +X east toward the five apses (heading 28.88 deg, envelope 47.24 x 68.31 m).
+
+[[landmark]]
+id = "kyiv-st-sophia-bell-tower"
+name = "Saint Sophia Cathedral Bell Tower, Kyiv"
+kind = "belfry"
+source = "osm"
+osm = "way/27830522"
+height_m = 76.0 # 1699-1706 / 1744-48 (Schaedel) / 1851-52 (Sparro) four-tier turquoise-and-white Ukrainian Baroque bell tower with gilded pear dome (76.0 m to cross); intact in mid-1944.
+model = "kyiv-st-sophia-bell-tower"
+model_heading_deg = 122 # +X SE along 22.8 m front facade (heading 122.34 deg), +Y NE facing Sofiivska Square.
