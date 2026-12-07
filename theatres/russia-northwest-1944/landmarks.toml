@@ -1,0 +1,51 @@
+# R31 russia-northwest-1944 (spec 0010, globe only). Landmark geometry anchors
+# are from the pinned north-western federal district extract
+# (northwestern-fed-district-261204.osm.pbf). Period state, dimensions and
+# licences are recorded in docs/art/landmark-references.md; the measured-asset
+# table there lists tris/bytes/fit for every model.
+#
+# OSM objects: © OpenStreetMap contributors (ODbL 1.0). Ids were found by name
+# and tag with pyosmium over the pinned extract, not on the website. Heights
+# are metres above the landmark's ground. The siege of Leningrad was lifted on
+# 27 January 1944; these entries model the summer 1944 state, when the
+# camouflage was coming off the historic centre but the monuments still bore
+# their war damage.
+
+[[landmark]]
+id = "peter-and-paul-cathedral"
+name = "Peter and Paul Cathedral, Peter and Paul Fortress"
+kind = "cathedral"
+source = "osm"
+# `relation/2594681` (amenity=place_of_worship, building=yes, Q736587), the
+# Trezzini cathedral plus the Grand Ducal Burial Vault. 61 m long, 27.5 m wide,
+# 15 m to the cornice; the 1857-58 metal spire reaches 122.5 m to the angel's
+# cross (St Petersburg Encyclopaedia; spbmuzei.ru; Structurae). In 1944 the
+# spire's grey camouflage paint and the angel's burlap cover were removed and
+# the gilding losses toned with golden ochre; the new gilding dates to 1957
+# (St Petersburg Encyclopaedia, "Postwar Restoration of Architectural
+# Monuments"; stroy-formula.ru). The facades were restored by 1952.
+osm = "relation/2594681"
+height_m = 122.5
+# The generic OSM building record is removed by the authored precinct polygon
+# in game/assets/landmarks/precincts.tres, so the cells stay untouched.
+replace_generic = false
+model = "peter-and-paul-cathedral"
+model_heading_deg = 34.7055 # +X west -> east along the nave; OSM envelope heading.
+
+[[landmark]]
+id = "peter-and-paul-fortress"
+name = "Peter and Paul Fortress"
+kind = "castle"
+source = "osm"
+# `relation/227969` (building=castle, historic=castle, Q38646). The bastioned
+# trace on Hare Island: six bastions joined by curtains, walls 12 m high and
+# up to 20 m thick (Big Russian Encyclopaedia; St Petersburg Museum of
+# History). The 1941-44 shelling damaged roofs and interior buildings; the
+# trace stood. 583.221 x 457.431 m oriented envelope, long edge bearing
+# 45.7295 deg. The cathedral is a separate authored entry; the mint,
+# commandant's house and prisons stay generic records.
+osm = "relation/227969"
+height_m = 12.0
+replace_generic = false
+model = "peter-and-paul-fortress"
+model_heading_deg = 45.7295 # +X along the long wall edge; OSM envelope heading.
