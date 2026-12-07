@@ -32,11 +32,11 @@ BASE = -10.0
 
 def make_materials():
     return {
-        # Weathered multi-tone Bergen gneiss rubble masonry (bergenhus_4.jpg!)
-        "stone": material("RosenkrantzStone", (0.29, 0.28, 0.25), 0.90),
-        "stone_dark": material("RosenkrantzBase", (0.18, 0.18, 0.17), 0.93),
-        # Dressed pale-grey soapstone upper parapet band, corner quoins & window arches (bergenhus_3/4.jpg!)
-        "soapstone": material("RosenkrantzSoapstone", (0.41, 0.41, 0.39), 0.84),
+        # Weathered multi-tone Bergen gneiss rubble masonry (bergenhus_4.jpg; noon-calibrated)
+        "stone": material("RosenkrantzStone", (0.20, 0.185, 0.165), 0.91),
+        "stone_dark": material("RosenkrantzBase", (0.14, 0.135, 0.125), 0.93),
+        # Dressed weathered soapstone upper parapet band, corner quoins & window arches (bergenhus_3/4.jpg!)
+        "soapstone": material("RosenkrantzSoapstone", (0.30, 0.29, 0.27), 0.86),
         # Fire-scorched open roof deck & damaged battlements (post-20 April 1944 explosion)
         "soot": material("RosenkrantzSoot", (0.12, 0.11, 0.10), 0.95),
         "rubble": material("RosenkrantzRubble", (0.09, 0.08, 0.075), 0.96),

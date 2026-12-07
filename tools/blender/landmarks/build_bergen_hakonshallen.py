@@ -34,11 +34,11 @@ BASE = -10.0
 
 def make_materials():
     return {
-        # Weathered medieval grey-brown Bergen gneiss & rubble stone (bergenhus_1/4.jpg)
-        "stone": material("HakonGreyStone", (0.28, 0.27, 0.25), 0.90),
-        "stone_dark": material("HakonFoundation", (0.17, 0.17, 0.16), 0.93),
-        # Pale dressed soapstone window jambs, quoins and gable coping
-        "soapstone": material("HakonSoapstone", (0.39, 0.39, 0.37), 0.84),
+        # Weathered medieval grey-brown Bergen gneiss & rubble stone (bergenhus_1/4.jpg; noon-calibrated)
+        "stone": material("HakonGreyStone", (0.20, 0.185, 0.165), 0.91),
+        "stone_dark": material("HakonFoundation", (0.14, 0.135, 0.125), 0.93),
+        # Dressed weathered soapstone window jambs, quoins and gable coping
+        "soapstone": material("HakonSoapstone", (0.29, 0.28, 0.26), 0.86),
         # Fire-darkened interior masonry & charred roof-beam rubble from 20 April 1944 blast
         "soot": material("HakonSootWall", (0.12, 0.11, 0.10), 0.95),
         "rubble": material("HakonCharredRubble", (0.09, 0.08, 0.07), 0.96),

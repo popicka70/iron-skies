@@ -53,7 +53,7 @@ def make_materials():
         "cliff": material("AkershusCliffRock", (0.12, 0.12, 0.115), 0.96),
         "turf": material("AkershusTurfRim", (0.16, 0.21, 0.10), 0.96),
         "slate": material("AkershusBlackSlate", (0.085, 0.095, 0.11), 0.72),
-        "tile": material("AkershusRedTile", (0.28, 0.11, 0.072), 0.80),
+        "tile": material("AkershusRedTile", (0.17, 0.055, 0.030), 0.82),
         "copper": material("AkershusVerdigris", (0.13, 0.30, 0.24), 0.48, metallic=0.34),
         "lead": material("AkershusLeadSpire", (0.26, 0.29, 0.30), 0.55, metallic=0.30),
         "glass": material("AkershusGlass", (0.04, 0.05, 0.07), 0.30),

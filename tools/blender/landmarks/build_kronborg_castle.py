@@ -43,8 +43,8 @@ def make_materials():
         # Brighter verdigris-green Baroque copper spires
         "spire": material("KronborgVerdigris", (0.13, 0.31, 0.24), 0.48, metallic=0.36),
         "bronze": material("KronborgBronze", (0.18, 0.13, 0.10), 0.50, metallic=0.40),
-        "brick": material("KronborgBastionBrick", (0.21, 0.095, 0.072), 0.92),
-        "turf": material("KronborgRampartTurf", (0.16, 0.21, 0.10), 0.96),
+        "brick": material("KronborgBastionBrick", (0.145, 0.052, 0.032), 0.92),
+        "turf": material("KronborgRampartTurf", (0.09, 0.14, 0.058), 0.96),
         "gold": material("KronborgGold", (0.70, 0.52, 0.15), 0.28, metallic=0.85),
         "glass": material("KronborgGlass", (0.04, 0.05, 0.07), 0.30),
     }

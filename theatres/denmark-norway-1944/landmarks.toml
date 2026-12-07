@@ -82,8 +82,7 @@ height_m = 66.0 # Arneberg & Poulsson (1931-50); concrete shell & twin dark-red 
 shaft_m = 64.5 # Main brick tower shaft below top belfry parapet cap (66.0 m).
 top = "flat"
 model = "oslo-city-hall"
-model_heading_deg = 13 # +X NNE North Courtyard (Borggaarden), -X SSW Pipervika harbourfront (long edge bears 13.00 deg).
-ground_fit = "max_skirt" # scandes-south-1944 spans 6.32..19.73 m MSL (13.4 m slope to Pipervika); -20 m flared granite foundation hides skirt cleanly.
+model_heading_deg = 13 # +X NNE North Courtyard (Borggaarden), -X SSW Pipervika harbourfront (long edge bears 13.00 deg). Stepped model sits at centre-ground (13.49 m MSL) with south colonnade at -5.4 m (Pipervika plaza) and north galleries at +3.5 m (uphill slope).
 
 [[landmark]]
 id = "bergen-hakonshallen"
