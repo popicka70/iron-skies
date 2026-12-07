@@ -17,3 +17,13 @@ crossing_m = 91.23 # Iconic 26.15 m 'Steinerne Glocke' stone bell dome, open lan
 crossing_dome = true
 model = "frauenkirche-dresden"
 model_heading_deg = 90 # +X east out the semicircular choir apse (long edge bears 90.05 deg; -X west toward Neumarkt).
+
+[[landmark]]
+id = "zwinger-dresden"
+name = "Dresden Zwinger"
+kind = "chateau"
+source = "osm"
+osm = "relation/4283218"
+height_m = 29.4 # Poeppelmann 1728 Baroque courtyard palace (Kronentor gilded crown 29.4 m, Wallpavillon/Glockenspielpavillon 25 m, Sempergalerie 27.5 m; intact in 1944).
+model = "zwinger-dresden"
+model_heading_deg = 49 # +X NE along Sempergalerie (edge bears 48.83 deg; -X SW Langgalerie & Kronentor).
