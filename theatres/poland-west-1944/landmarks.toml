@@ -83,3 +83,24 @@ west_towers_m = 82.0 # Colossal blunt twin-gabled Brick Gothic west tower (78-82
 west_spire = false
 model = "gdansk-st-marys"
 model_heading_deg = 83 # +X East toward flat-ended choir (-X West tower; long edge bears 83.43 deg).
+
+[[landmark]]
+id = "wroclaw-town-hall"
+name = "Wrocław Old Town Hall"
+kind = "chateau"
+source = "osm"
+osm = "way/859819576" # Ratusz we Wroclawiu / Breslauer Rathaus (13th-16th c. Late Gothic / Renaissance civic hall on the Rynek; intact mid-1944).
+height_m = 28.5 # Main hall clay-tile roof ridge behind the ornate 1580 astronomical-clock east gable; NW clock tower rises to 66.0 m.
+model = "wroclaw-town-hall"
+model_heading_deg = 98 # +X East toward the ornate astronomical-clock east gable (-Y South facing the Rynek; long edge bears 97.83 deg).
+
+[[landmark]]
+id = "wroclaw-cathedral"
+name = "Wrocław Cathedral"
+kind = "cathedral"
+source = "osm"
+osm = "way/483710219" # Archikatedra sw. Jana Chrzciciela / Breslauer Dom (13th-14th c. Brick Gothic cathedral on Ostrow Tumski; twin 98 m neo-Gothic west spires completed 1912/1926 standing intact in mid-1944 prior to April 1945 siege).
+height_m = 35.2 # Steep patinated verdigris-copper Gothic nave and choir roof ridge.
+west_towers_m = 98.0 # Twin 98 m neo-Gothic west spires (north 1912 Hartung, south 1926 Ebers, intact in mid-1944); twin east choir towers 42.7 m.
+model = "wroclaw-cathedral"
+model_heading_deg = 60 # +X ENE toward east choir and Baroque domed chapels (-X WSW twin 98 m west spires; long edge bears 59.74 deg).
