@@ -1,6 +1,6 @@
 # 0024 — Regional variable weather and continental weather maps
 
-**Status:** proposed  
+**Status:** active  
 **Updated:** 2026-12-08  
 **Area:** atmosphere, weather, UI, net, rendering, audio, packaging
 
@@ -12,11 +12,8 @@ Replace the single global uniform weather state with **continental European weat
 
 ## Current state
 
-- Weather today is a single global `WeatherPreset` (`src/IronSkies.FlightModel/Atmosphere/Weather.cs`) loaded strictly from one bundled file `res://assets/weather/presets.json` (`Main.cs:6559`, `MultiplayerMain.cs`) containing 4 scalar presets (`calm`, `breezy`, `gusty`, `stormy`).
-- Parameters are spatially uniform across the entire European theatre (no regional weather cells, fronts, localized cloud decks/ceilings, rain, snow, hail, localized fog banks, or storm cells).
-- Weather is chosen via CLI (`--weather <name>`) or held in `LaunchConfig.Weather` (`Launcher.cs:907`), without a dedicated preset browser/selector in the single-mission dialog or an external user/modder preset directory scanned at runtime.
-- `NetProtocol.NetWeather` (`TypeWeather = 11` in `src/IronSkies.FlightModel/Net/NetProtocol.cs`) syncs only the global scalar preset parameters and session seed.
-- `Cloudscape.cs` / atmosphere shaders render global sky/cloud/fog parameters rather than sampling local meteorological state (cloud coverage/base/top, precipitation type/intensity, storm lightning, valley/coastal fog) by geodetic position.
+- **Phase 1 complete (`src/IronSkies.FlightModel/Atmosphere/`):** Added `PrecipitationKind`, `CloudLayerSpec`, `WeatherRegion`, `WeatherSample` (`RegionalWeatherTypes.cs`), `RegionalWeatherMap` (`RegionalWeatherMap.cs`), and `WeatherPresetLoader` (`WeatherPresetLoader.cs`), and extended `WeatherPreset` / `WeatherLibrary` (`Weather.cs`) with WGS84 regional weather cells, smooth cosine spatial blending + baseline fallback, freezing-level rain/snow auto-resolution, multi-band clouds, zero-allocation deterministic evaluation (`DeterministicMath` only), and layered single-preset / manifest JSON discovery with strict validation.
+- **Game/UI/Net integration pending (Phases 2–4):** `Launcher.cs`, `Main.cs`, `MultiplayerMain.cs`, `NetProtocol.NetWeather` (`TypeWeather = 11`), `Cloudscape.cs`, and `ViewRangeController.cs` still use the single global `WeatherPreset` scalar parameters and `res://assets/weather/presets.json`.
 
 ## Requirements and constraints
 
@@ -32,9 +29,9 @@ Replace the single global uniform weather state with **continental European weat
 
 ## Plan
 
-1. [ ] **Phase 1 — External preset discovery & continental weather-map core (`IronSkies.FlightModel`):**
-   - **Owned:** `src/IronSkies.FlightModel/Atmosphere/{Weather,WeatherPreset,WeatherVisibility,RegionalWeatherMap}.cs`, `tests/IronSkies.FlightModel.Tests/RegionalWeatherTests.cs`.
-   - **Scope:** Define the versioned `WeatherPreset` schema extensions (optional `regions` / weather cells / fronts / seasonal temperature offset, cloud layers, precipitation kind/intensity, fog density/top, storm flags) with uniform legacy scalar fallback. Implement `RegionalWeatherMap.Sample(latDeg, lonDeg, altM, simTimeSec)` in pure deterministic `double`/`DeterministicMath` with zero per-step allocations, plus deterministic JSON loader/validator merging built-in and external drop-in preset directories.
+1. [x] **Phase 1 — External preset discovery & continental weather-map core (`IronSkies.FlightModel`):**
+   - **Owned:** `src/IronSkies.FlightModel/Atmosphere/{Weather,RegionalWeatherTypes,RegionalWeatherMap,WeatherPresetLoader}.cs`, `tests/IronSkies.FlightModel.Tests/RegionalWeatherTests.cs`.
+   - **Scope:** Define the versioned `WeatherPreset` schema extensions (`WeatherRegion` cells/fronts, temperature offset, freezing level, `CloudLayerSpec`, `PrecipitationKind` rain/snow auto-resolution, fog top, thunderstorm activity) with uniform legacy scalar fallback. Implement `RegionalWeatherMap.SampleAt(latDeg, lonDeg, altM, simTimeSec)` in pure deterministic `double`/`DeterministicMath` with zero per-step allocations, plus `WeatherPresetLoader` merging single-preset and manifest JSON files across built-in and external drop-in preset directories with strict validation.
 
 2. [ ] **Phase 2 — Single-mission preset selector & authoritative multiplayer sync:**
    - **Owned:** `game/scripts/{Launcher,LaunchConfig,Main,MultiplayerMain}.cs`, `src/IronSkies.FlightModel/Net/NetProtocol.cs`, `game/scripts/Net/NetworkServer.cs`, `tests/IronSkies.FlightModel.Tests/NetWeatherMapTests.cs`, `tools/net_smoke_test.sh`.
@@ -69,8 +66,11 @@ godot --headless --path game scenes/Main.tscn -- --weather channel-front --takeo
 
 ## Remaining work
 
-1. Queued behind Spec 0023 handling/stability phases; start **Phase 1** when a worker slot opens after Spec 0023 Phase 1/2 priorities.
+1. **Phase 2:** Wire `WeatherPresetLoader` startup discovery (`res://assets/weather/`, `user://weather/`, `<exe_dir>/weather/`), single-mission/host weather preset selector UI (`Launcher.cs`), and full regional weather-map sync over `NetProtocol` (`NetWeather` / `TypeWeatherMap`, `NetworkServer.cs`, `MultiplayerMain.cs`).
+2. **Phase 3:** Drive `Cloudscape`, `ViewRangeController`, sky/fog shaders, precipitation particles, lightning, and cockpit weather audio from `WeatherPreset.SampleAt(...)`.
+3. **Phase 4:** Ship curated European starter presets (`game/assets/weather/presets/*.json`), creator docs (`docs/weather-presets.md`), and visual verification captures.
 
 ## Changelog
 
 - 2026-12-08 — `feature/0024-regional-weather-backlog` — Created proposed spec covering continental weather maps, drop-in external preset files (wind, clouds, storms, fog, rain, snowstorms), single-mission UI selector, and online client/server sync.
+- 2026-12-08 — `feature/0024-p1-regional-weather-core` — Completed Phase 1: implemented `WeatherRegion`, `CloudLayerSpec`, `PrecipitationKind`, `WeatherSample`, `RegionalWeatherMap`, `WeatherPresetLoader`, `WeatherPreset.SampleAt`, and `RegionalWeatherTests` with zero allocations and zero `System.Math`/`float`/`Godot` in `Atmosphere`.
