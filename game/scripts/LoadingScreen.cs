@@ -32,6 +32,7 @@ public sealed partial class LoadingScreen : CanvasLayer
     };
 
     private Control _root = null!;
+    private Label _loadingHeading = null!;
     private Label _headline = null!;
     private Label _detail = null!;
     private Label _tip = null!;
@@ -173,6 +174,7 @@ public sealed partial class LoadingScreen : CanvasLayer
     private void ShowCover(string headline, string detail)
     {
         _fade?.Kill();
+        _loadingHeading.Text = LocalizationService.Tr("loading.heading");
         _headline.Text = headline;
         _detail.Text = detail;
         _detail.Visible = detail.Length > 0;
@@ -244,20 +246,20 @@ public sealed partial class LoadingScreen : CanvasLayer
 
         Font? stencil = ResourceLoader.Exists(FontPath) ? GD.Load<Font>(FontPath) : null;
 
-        var loading = new Label
+        _loadingHeading = new Label
         {
-            Text = "LOADING",
+            Text = LocalizationService.Tr("loading.heading"),
             HorizontalAlignment = HorizontalAlignment.Center,
         };
         if (stencil is not null)
         {
-            loading.AddThemeFontOverride("font", stencil);
+            _loadingHeading.AddThemeFontOverride("font", stencil);
         }
 
-        loading.AddThemeFontSizeOverride("font_size", 18);
-        loading.AddThemeColorOverride("font_color", new Color(0.77f, 0.59f, 0.36f));
-        loading.AddThemeConstantOverride("outline_size", 0);
-        box.AddChild(loading);
+        _loadingHeading.AddThemeFontSizeOverride("font_size", 18);
+        _loadingHeading.AddThemeColorOverride("font_color", new Color(0.77f, 0.59f, 0.36f));
+        _loadingHeading.AddThemeConstantOverride("outline_size", 0);
+        box.AddChild(_loadingHeading);
 
         _headline = new Label { HorizontalAlignment = HorizontalAlignment.Center };
         if (stencil is not null)

@@ -25,6 +25,9 @@
     <Content Include="../../game/assets/weather/**/*"
              Link="weather/%(RecursiveDir)%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../game/assets/locale/**/*"
+             Link="locale/%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../game/assets/stores/**/*"
              Link="stores/%(RecursiveDir)%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" />
