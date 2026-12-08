@@ -20,6 +20,40 @@ ownership = "extracts"
 ownership_clip_deg = [-10.0, 29.0, 9.0, 37.2]
 height_source = "geodetic"
 
+# Water pack (spec 0025 Phase 3c): Chelif, Oued Sebou, Oued Moulouya, Oum Er Rbia,
+# Oued Draa, chotts/sebkhas (Chott El Hodna, Chott Melghir -30 m depression,
+# Sebkha d'Oran, Lac Fetzara, Lac Oubeira, Lac Tonga) and pre-1944 reservoirs
+# (Ghrib 1939, Oued Fodda 1932, Bakhadda 1936, Bou Hanifia 1941, Beni Bahdel 1942,
+# Ksob 1940, Fergoug 1871, Hamiz 1879, Meurad 1864, El Kansera 1935,
+# Lalla Takerkoust 1935, Imfout 1944). Post-1944 dams/reservoirs (including those
+# tagged water=lake or untagged in OSM) are dropped.
+[water]
+drop_reservoirs = true
+allow_depressions = true
+keep_reservoir_names = [
+  "Ghrib", "Oued Fodda", "Bakhadda", "Bou Hanifia", "Bouhanifia",
+  "Beni Bahdel", "Ksob", "Fergoug", "El hamiz", "Meurad",
+  "El Kansera", "Lalla Takerkoust", "Imfout",
+]
+exclude_names = [
+  "Al Massira", "المسيرة", "Mohamed V", "محمد الخامس",
+  "Bin el Ouidane", "9 Avril", "9 أبريل",
+  "Hassan II", "الحسن الثاني", "Hassan Ier",
+  "Al Wahda", "Idriss I", "ادربس الأول", "إدريس الأول",
+  "Al Mansour Ad Dahbi", "Oued El Makhazine", "Beni Haroun",
+  "Djorf Torba", "Mohammed ben Abdullah", "محمد بن عبد الله",
+  "Ahmed El Hansali", "Gargar", "Koudiat Acerdoune",
+  "Hassan Addakhil", "Keddara", "Youssef Ben Tachfine",
+  "Smir", "Martil", "Tamesna", "Abdelkrim Al Khattabi",
+  "Yacoub el Mansour", "Kerrada", "Sikkak", "Hareeza",
+  "Taskourt", "Sidi Abderrahmane", "سيدي عبد الرحمان",
+  "El Heiemer", "Taghaddoute", "Mahbouba", "Bouchetata",
+  "Barrage de Charef", "Oued Charef", "Al Gaada", "Ben Smim",
+  "Sidi Chahede", "سيدي شهيد", "Aïn Zada",
+  "Sidi M'hamed Ben Aouda", "Chefia", "Brezina",
+  "Merdja Sidi Abed", "Asfalou", "Boughrara",
+]
+
 [osm]
 provider = "geofabrik"
 extracts = ["africa/algeria", "africa/morocco"]
