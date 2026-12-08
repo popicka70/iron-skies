@@ -1,18 +1,60 @@
-Iron Skies Bf 109 G-6 model and textures
-========================================
+Iron Skies Messerschmitt Bf 109 G-6 model and textures
+=======================================================
 
-The glTF models, textures and Blender source under game/assets/aircraft/bf109-g6/
-and art/aircraft/bf109-g6/ are an adaptation: their outlines are traced from
+Combined provenance notice (CC BY 4.0 adapted mesh + Protected ADR-0015 textures + CC BY-SA 4.0 untouched cockpit):
+--------------------------------------------------------------------------------------------------------------------
 
-  "Messerschmitt Bf 109 G-5 3-seiten neu" by Björn Huber (B. Huber at de.wikipedia),
-  https://commons.wikimedia.org/wiki/File:Messerschmitt_Bf_109_G-5_3-seiten_neu.jpg
-  licensed CC BY-SA 2.0 de (https://creativecommons.org/licenses/by-sa/2.0/de/).
+1. Exterior base mesh & adapted 3D geometry (CC BY 4.0):
+   The 3D exterior mesh geometry in `bf109-g6_lod0.glb`, `bf109-g6_lod1.glb`,
+   `bf109-g6_lod2.glb`, and `art/aircraft/bf109-g6/bf109-g6.blend` is adapted from:
 
-Licence: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
-https://creativecommons.org/licenses/by-sa/4.0/
+     "Messerschmitt Bf 109 F-2" ("BF-109_F2_Grounded.fbx") by GRIP420
+     Source: Sketchfab `e48914913f2140158bee87495916d64e`
+     Local reference: `art/reference-models/bf109-f2-grip420/source/BF-109_F2_Grounded.fbx`
+     Licence: Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/)
 
-Attribution: "Iron Skies contributors, CC BY-SA 4.0; outlines after Björn Huber,
-CC BY-SA 2.0 de."
+   Attribution: "Exterior mesh adapted from 'Messerschmitt Bf 109 F-2' by
+   GRIP420 (Sketchfab e48914913f2140158bee87495916d64e), CC BY 4.0."
 
-This is the only aircraft not under CC BY 4.0 (owner decision 2026-11-28, ADR-0010):
-no public-domain or CC0 Bf 109 G 3-view was available.
+   Summary of modifications made by Iron Skies (`tools/blender/build_bf109.py`):
+   stripped rig empties, camera/prop blur placeholders, third-party textures,
+   and all F-2 wing-LE gun stubs/birdcage canopy glazing; scaled and aligned to
+   the Iron Skies Bf 109 G-6 datum (span 9.92 m, length 8.95 m) and
+   `bf109-g6_cockpit.glb`; converted F-2 exterior into authentic Bf 109 G-6
+   configuration with paired MG 131 13 mm cowling Beulen bulges, blast
+   troughs, and gun barrels, DB 605A port supercharger intake scoop, asymmetric
+   chin oil-cooler duct/matrix/exit flap, underwing coolant radiator ducts and
+   shutter flaps, 12x DB 605 exhaust stubs + heat shields, upper-wing wheel
+   bulges (Radbeulen), carved RLM 02 wheel wells with ribs/struts/doors, wide-blade
+   VDM 9-12159A 3-blade `Propeller` with hollow spinner nose cannon bore,
+   clear split Erla-Haube canopy (`Canopy` windscreen + hinged `CanopyHood` +
+   Galland-Panzer armoured glass headrest + `CanopyFrameLegacy`), hinged
+   `FlapL/R`, `AileronL/R`, `ElevatorL/R`, `Rudder`, splayed articulated landing
+   gear (`GearMainL/R`, `GearOleoL/R`, `GearWheelL/R`, `GearTail`,
+   `GearWheelTail`), decimated to LOD0/1/2, and repacked into an original 4K
+   UV atlas.
+
+2. Original 4K procedural PBR textures, imposter, and skin builder (Protected — ADR-0015):
+   The 4K/2K procedural PBR textures (`bf109_paint_albedo.png`,
+   `bf109_camo_normal.png`, `bf109_camo_orm.png`, `bf109_camo_ao.png` and their
+   extracted GLB images), `imposter.png`, and `tools/blender/build_bf109_skin.py`
+   are 100% original Iron Skies assets and are **Protected** (all rights
+   reserved; see `LICENSE-ASSETS.md` per ADR-0015). Skin artwork represents a
+   generic mid-1944 Bf 109 G-6 of II./JG 3 ("Yellow 7", W.Nr. 412358) in RLM
+   74/75/76 splinter + fuselage mottle with RLM 04 lower nose cowl, RLM 70
+   spinner with white spiral, pure-vector Balkenkreuze, panel seams, rivets,
+   and DB 605 exhaust/oil weathering (zero third-party textures, zero swastikas).
+
+3. Hero cockpit (`bf109-g6_cockpit.glb`, recorded CC BY-SA 4.0 exception):
+   `game/assets/aircraft/bf109-g6/model/bf109-g6_cockpit.glb`,
+   `bf109-g6_cockpit_parts.json`, and its builder `tools/blender/build_bf109_cockpit.py`
+   remain licensed under Creative Commons Attribution-ShareAlike 4.0
+   International (CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/)
+   because the cockpit canopy datum derives from:
+
+     "Messerschmitt Bf 109 G-5 3-seiten neu" by Björn Huber (B. Huber at de.wikipedia),
+     https://commons.wikimedia.org/wiki/File:Messerschmitt_Bf_109_G-5_3-seiten_neu.jpg
+     licensed CC BY-SA 2.0 de (https://creativecommons.org/licenses/by-sa/2.0/de/).
+
+   Attribution: "Iron Skies contributors, CC BY-SA 4.0; cockpit canopy datum
+   after Björn Huber, CC BY-SA 2.0 de."
