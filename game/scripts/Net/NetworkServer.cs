@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Threading;
 using Godot;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Atmosphere;
@@ -16,7 +18,7 @@ namespace IronSkies.Game.Net;
 /// applies their latest inputs at 240 Hz, resolves projectiles/damage, and broadcasts
 /// 30 Hz state snapshots over ENet.
 /// </summary>
-public sealed partial class NetworkServer : Node
+public sealed partial class NetworkServer : Node, IServerAdminHost
 {
     private const double NetworkTick = 1.0 / 30.0;
     private const int SimStepsPerTick = 8; // 240 Hz / 30 Hz
@@ -28,6 +30,8 @@ public sealed partial class NetworkServer : Node
     private sealed class PendingPeer
     {
         public byte[]? Salt { get; init; }
+        public string RemoteIp { get; init; } = "";
+        public string Callsign = "";
         public byte AircraftType;
         public bool HasType;
         public bool Authenticated;
@@ -40,6 +44,8 @@ public sealed partial class NetworkServer : Node
         public required byte AircraftType { get; init; }
         public required AircraftDefinition Definition { get; init; }
         public required AircraftSimulator Sim { get; set; }
+        public string Callsign { get; init; } = "";
+        public string RemoteIp { get; init; } = "";
         public GlobeFlight? Globe;
         public GlobeNetworkGround? GlobeGround;
         public long SnapshotBytes;
@@ -60,6 +66,10 @@ public sealed partial class NetworkServer : Node
         public int InputsThisSecond;
         public double BurnDamage;
         public double DeadSeconds;
+        public double PrevHealth;
+        public byte PrevFire;
+        public int PrevFallingCount;
+        public bool PendingPriorityEvent;
 
         /// <summary>Defensive gunner (spec 0011 S2b); null when the aircraft has no gunners.json.</summary>
         public GunnerSystem? Gunner;
@@ -72,6 +82,13 @@ public sealed partial class NetworkServer : Node
     private readonly Dictionary<byte, ServerPlayer> _playersById = new();
     private readonly Dictionary<long, PendingPeer> _pending = new();
     private readonly Dictionary<long, double> _disconnectAt = new();
+    private readonly NetRelevanceScheduler _relevanceScheduler = new();
+    private readonly List<ServerPlayer> _broadcastPlayers = new(MaxPlayers);
+    private readonly List<long> _broadcastPeerIds = new(MaxPlayers);
+    private readonly NetPeerRelevanceInput[] _relevanceInputs = new NetPeerRelevanceInput[MaxPlayers];
+    private readonly NetPlayerState[] _playerStatesScratch = new NetPlayerState[MaxPlayers];
+    private readonly int[] _selectedIndicesScratch = new int[MaxPlayers];
+    private readonly List<uint> _staleTicksScratch = new(32);
     private byte[]? _passwordHash;
     private IGroundSurface _map = null!;
     private IObstacleField _obstacles = NoObstacles.Instance;
@@ -91,7 +108,17 @@ public sealed partial class NetworkServer : Node
 
     private static readonly WeatherPreset CalmWeather =
         new("calm", 0.0, 0.0, 1.0 / 7.0, 200.0, 0.0, 100.0, 0.0);
+    private static readonly TerrainOrigin DefaultWeatherOrigin = new()
+    {
+        Easting = AirfieldCatalog.DefaultEuropeOriginEasting,
+        Northing = AirfieldCatalog.DefaultEuropeOriginNorthing,
+    };
     private SceneMultiplayer _multiplayer = null!;
+    private ENetMultiplayerPeer? _enetPeer;
+    private NetAccessControl _accessControl = new();
+    private readonly ConcurrentQueue<string> _adminCommandQueue = new();
+    private CancellationTokenSource? _adminConsoleCts;
+    private Thread? _adminConsoleThread;
     private double _accumulator;
     private uint _tick;
     private double _statsTimer;
@@ -115,13 +142,18 @@ public sealed partial class NetworkServer : Node
     internal byte? DestructionCompatVersionOverride { get; init; }
     private bool IsGlobe => GlobeGroundFactory is not null;
 
+    public NetAccessControl AccessControl => _accessControl;
+    int IServerAdminHost.ServerTick => (int)_tick;
+    int IServerAdminHost.MaxPlayers => MaxPlayers;
+
     public void Start(
         int port, IGroundSurface map, AircraftDefinition[] definitions, bool hosted = false,
         string name = "Iron Skies Server", int discoveryPort = DiscoveryProtocol.DefaultPort,
         string? password = null, IObstacleField? obstacles = null,
         WeatherPreset? weather = null, ulong weatherSeed = WeatherSeed.DefaultSessionSeed,
         string? loadoutName = null, StructureObstacleField? structureObstacles = null,
-        DestructionConfig? destructionConfig = null)
+        DestructionConfig? destructionConfig = null, NetAccessControl? accessControl = null,
+        bool adminConsole = false)
     {
         _map = map;
         _obstacles = obstacles ?? NoObstacles.Instance;
@@ -163,6 +195,7 @@ public sealed partial class NetworkServer : Node
         _weatherSeed = weatherSeed;
         _hosted = hosted;
         _passwordHash = string.IsNullOrEmpty(password) ? null : NetAuth.HashPassword(password);
+        _accessControl = accessControl ?? new NetAccessControl();
 
         var peer = new ENetMultiplayerPeer();
         Error error = peer.CreateServer(port, MaxPlayers);
@@ -172,24 +205,37 @@ public sealed partial class NetworkServer : Node
             return;
         }
 
+        _enetPeer = peer;
         Multiplayer.MultiplayerPeer = peer;
         _multiplayer = (SceneMultiplayer)Multiplayer;
         _multiplayer.PeerConnected += OnPeerConnected;
         _multiplayer.PeerDisconnected += OnPeerDisconnected;
         _multiplayer.PeerPacket += OnPeerPacket;
 
+        string accessSummary = _accessControl.WhitelistEnabled
+            ? $", whitelist=on ({_accessControl.WhitelistCount})"
+            : "";
+        string banSummary = _accessControl.BanCount > 0
+            ? $", bans={_accessControl.BanCount}"
+            : "";
         GD.Print($"Iron Skies server listening on UDP {port} (max {MaxPlayers} players, " +
-                 $"{(_passwordHash is null ? "open" : "password-protected")})"
+                 $"{(_passwordHash is null ? "open" : "password-protected")}{accessSummary}{banSummary})"
                  + (IsGlobe ? $"; WGS84 globe v{GlobeNetProtocol.Version}" : ""));
 
         var beacon = new ServerBeacon(
             name, port, () => _players.Count, discoveryPort, _passwordHash is not null);
         AddChild(beacon);
         beacon.Start();
+
+        if (adminConsole)
+        {
+            StartAdminConsoleReader();
+        }
     }
 
     public override void _ExitTree()
     {
+        _adminConsoleCts?.Cancel();
         Multiplayer.MultiplayerPeer?.Close();
     }
 
@@ -199,6 +245,8 @@ public sealed partial class NetworkServer : Node
         {
             return;
         }
+
+        DrainAdminCommands();
 
         double now = Time.GetTicksMsec() / 1000.0;
         var rejected = new List<long>();
@@ -318,6 +366,16 @@ public sealed partial class NetworkServer : Node
 
     private void OnPeerConnected(long peerId)
     {
+        string remoteIp = GetPeerIp(peerId);
+        if (_accessControl.IsIpBanned(remoteIp))
+        {
+            AccessDecision ban = _accessControl.Evaluate(null, remoteIp);
+            GD.Print($"Rejecting peer {peerId} (ip={remoteIp}): banned ({ban.Reason})");
+            SendRejectNoticeAndScheduleDisconnect(
+                peerId, NetProtocol.AuthFailBanned, ban.Reason);
+            return;
+        }
+
         if (_players.Count + _pending.Count >= MaxPlayers)
         {
             GD.Print($"Rejecting peer {peerId}: server full");
@@ -328,7 +386,7 @@ public sealed partial class NetworkServer : Node
         if (_passwordHash is not null)
         {
             byte[] salt = NetAuth.CreateSalt();
-            _pending[peerId] = new PendingPeer { Salt = salt };
+            _pending[peerId] = new PendingPeer { Salt = salt, RemoteIp = remoteIp };
             _multiplayer.SendBytes(
                 NetProtocol.EncodeAuthRequest(salt), (int)peerId,
                 MultiplayerPeer.TransferModeEnum.Reliable, 0);
@@ -337,7 +395,158 @@ public sealed partial class NetworkServer : Node
         }
 
         // Wait for the client's JoinRequest so the server knows which aircraft to use.
-        _pending[peerId] = new PendingPeer { Authenticated = true };
+        _pending[peerId] = new PendingPeer { Authenticated = true, RemoteIp = remoteIp };
+    }
+
+    private string GetPeerIp(long peerId)
+    {
+        try
+        {
+            ENetPacketPeer? peer = _enetPeer?.GetPeer((int)peerId);
+            return peer?.GetRemoteAddress() ?? string.Empty;
+        }
+        catch
+        {
+            return string.Empty;
+        }
+    }
+
+    private void SendRejectNoticeAndScheduleDisconnect(
+        long peerId, byte authFailedReason, string? notice = null)
+    {
+        if (!string.IsNullOrWhiteSpace(notice))
+        {
+            _multiplayer.SendBytes(
+                NetProtocol.EncodeServerNotice(notice), (int)peerId,
+                MultiplayerPeer.TransferModeEnum.Reliable, 0);
+        }
+
+        _multiplayer.SendBytes(
+            NetProtocol.EncodeAuthFailed(authFailedReason), (int)peerId,
+            MultiplayerPeer.TransferModeEnum.Reliable, 0);
+        // Give ENet a moment to flush the reason before dropping the peer.
+        _disconnectAt[peerId] = Time.GetTicksMsec() / 1000.0 + 0.3;
+    }
+
+    public IReadOnlyList<ConnectedPeerInfo> GetConnectedPeers()
+    {
+        var list = new List<ConnectedPeerInfo>(_players.Count);
+        foreach ((long peerId, ServerPlayer player) in _players)
+        {
+            list.Add(new ConnectedPeerInfo(
+                peerId,
+                player.Id,
+                player.Callsign,
+                player.RemoteIp,
+                player.Definition.Id));
+        }
+
+        return list;
+    }
+
+    public bool KickPeer(long peerId, string reason)
+    {
+        string cleanReason = string.IsNullOrWhiteSpace(reason) ? "Kicked by administrator" : reason.Trim();
+        if (_players.TryGetValue(peerId, out ServerPlayer? player))
+        {
+            bool isBan = _accessControl.Evaluate(player.Callsign, player.RemoteIp).Kind
+                == AccessDecisionKind.Banned;
+            byte failCode = isBan ? NetProtocol.AuthFailBanned : NetProtocol.AuthFailKicked;
+            string verb = isBan ? "Banned" : "Kicked";
+            string callsignLabel = string.IsNullOrEmpty(player.Callsign) ? "-" : player.Callsign;
+            string ipLabel = string.IsNullOrEmpty(player.RemoteIp) ? "-" : player.RemoteIp;
+            GD.Print($"[admin] {verb} peer {peerId} (player={player.Id}, callsign='{callsignLabel}', ip={ipLabel}): {cleanReason}");
+            SendRejectNoticeAndScheduleDisconnect(peerId, failCode, $"{verb}: {cleanReason}");
+            RemovePeer(peerId);
+            if (_players.Count > 0)
+            {
+                Broadcast();
+            }
+
+            return true;
+        }
+
+        if (_pending.Remove(peerId, out PendingPeer? pending))
+        {
+            bool isBan = _accessControl.Evaluate(pending.Callsign, pending.RemoteIp).Kind
+                == AccessDecisionKind.Banned;
+            byte failCode = isBan ? NetProtocol.AuthFailBanned : NetProtocol.AuthFailKicked;
+            string verb = isBan ? "Banned" : "Kicked";
+            GD.Print($"[admin] {verb} pending peer {peerId} (callsign='{pending.Callsign}', ip={pending.RemoteIp}): {cleanReason}");
+            SendRejectNoticeAndScheduleDisconnect(peerId, failCode, $"{verb}: {cleanReason}");
+            return true;
+        }
+
+        return false;
+    }
+
+    public void BroadcastNotice(string message)
+    {
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            return;
+        }
+
+        byte[] packet = NetProtocol.EncodeServerNotice(message);
+        foreach (long peerId in _players.Keys)
+        {
+            _multiplayer.SendBytes(
+                packet, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
+        }
+
+        GD.Print($"[server-say] {message.Trim()}");
+    }
+
+    private void StartAdminConsoleReader()
+    {
+        if (_adminConsoleThread is not null)
+        {
+            return;
+        }
+
+        _adminConsoleCts = new CancellationTokenSource();
+        CancellationToken ct = _adminConsoleCts.Token;
+        _adminConsoleThread = new Thread(() =>
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                string? line;
+                try
+                {
+                    line = Console.In.ReadLine();
+                }
+                catch
+                {
+                    break;
+                }
+
+                if (line is null)
+                {
+                    // Stdin reached EOF (e.g. closed pipe / headless runner); exit cleanly.
+                    break;
+                }
+
+                if (!string.IsNullOrWhiteSpace(line))
+                {
+                    _adminCommandQueue.Enqueue(line);
+                }
+            }
+        })
+        {
+            IsBackground = true,
+            Name = "IronSkies-AdminConsole",
+        };
+        _adminConsoleThread.Start();
+        GD.Print("[admin] Admin console enabled (reading non-blocking commands from stdin)");
+    }
+
+    private void DrainAdminCommands()
+    {
+        while (_adminCommandQueue.TryDequeue(out string? commandLine))
+        {
+            AdminCommandResult result = ServerAdminCommands.Execute(commandLine, this);
+            GD.Print($"[admin] {result.Output}");
+        }
     }
 
     /// <summary>
@@ -393,6 +602,8 @@ public sealed partial class NetworkServer : Node
                 continue;
             }
 
+            player.PendingPriorityEvent = true;
+
             Vec3 pivot = gunner.MountPivotBody(m);
             Vec3 muzzle = player.Sim.State.Position
                 + player.Sim.State.Orientation.Rotate(pivot);
@@ -417,7 +628,8 @@ public sealed partial class NetworkServer : Node
         }
     }
 
-    private void AddPlayer(long peerId, byte requestedType)
+    private void AddPlayer(
+        long peerId, byte requestedType, string callsign = "", string remoteIp = "")
     {
         byte playerId = 0;
         for (byte candidate = 1; candidate <= MaxPlayers; candidate++)
@@ -465,10 +677,16 @@ public sealed partial class NetworkServer : Node
             AircraftType = aircraftType,
             Definition = definition,
             Sim = sim,
+            Callsign = callsign,
+            RemoteIp = remoteIp,
             Globe = flight,
             GlobeGround = globeGround,
             Gunner = CreateGunner(definition, WeatherSeed.DeriveAircraftSeed(_weatherSeed, playerId)),
+            PrevHealth = sim.Health,
+            PrevFallingCount = sim.Stores.FallingCount,
         };
+
+        _relevanceScheduler.ResetPeer(playerId);
 
         foreach (ServerPlayer other in _players.Values)
         {
@@ -490,18 +708,29 @@ public sealed partial class NetworkServer : Node
         _destructionScheduler.AddPeer(peerId);
 
         NetPlayerState state = PlayerState(player);
-        byte[] weather = NetProtocol.EncodeWeather(_weather, _weatherSeed);
+        byte[]? weather = System.Text.Encoding.UTF8.GetByteCount(_weather.Name) <= 255
+            ? NetProtocol.EncodeWeather(_weather, _weatherSeed)
+            : null;
+        byte[] weatherMap = NetProtocol.EncodeWeatherMap(_weather, _weatherSeed);
         byte[] welcome = IsGlobe ? GlobeNetProtocol.EncodeWelcome(playerId, state, loadout?.Name ?? "")
             : NetProtocol.EncodeWelcome(playerId, state);
         if (IsGlobe)
-            _multiplayer.SendBytes(weather, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
+        {
+            if (weather is not null)
+                _multiplayer.SendBytes(weather, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
+            _multiplayer.SendBytes(weatherMap, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
+        }
         _multiplayer.SendBytes(welcome, (int)peerId,
             MultiplayerPeer.TransferModeEnum.Reliable, 0);
 
         // Keep the legacy weather ordering. Globe sends it first so the client can
         // initialise prediction with the session's aircraft seed at welcome.
         if (!IsGlobe)
-            _multiplayer.SendBytes(weather, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
+        {
+            if (weather is not null)
+                _multiplayer.SendBytes(weather, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
+            _multiplayer.SendBytes(weatherMap, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
+        }
 
         // Spec 0022 D3.3: send destruction compatibility handshake on Channel 0 reliable right
         // after Welcome/Weather. Legacy types 1..17 remain byte-identical.
@@ -514,40 +743,81 @@ public sealed partial class NetworkServer : Node
         });
         _multiplayer.SendBytes(compat, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
 
-        GD.Print($"Player {playerId} joined (peer {peerId}, {definition.DisplayName}); " +
+        string callsignTag = string.IsNullOrEmpty(callsign) ? "" : $", callsign='{callsign}'";
+        GD.Print($"Player {playerId} joined (peer {peerId}, {definition.DisplayName}{callsignTag}); " +
                  $"{_players.Count} online");
         Broadcast();
     }
+
+    private bool RemovePeer(long peerId, out ServerPlayer? removed)
+    {
+        if (!_players.Remove(peerId, out removed))
+        {
+            return false;
+        }
+
+        _playersById.Remove(removed.Id);
+        _relevanceScheduler.ResetPeer(removed.Id);
+        _destructionScheduler.RemovePeer(peerId);
+
+        foreach (ServerPlayer other in _players.Values)
+        {
+            if (other.Targets.TryGetValue(removed.Id, out DamageTarget? target))
+            {
+                target.Health = 0.0;
+            }
+        }
+
+        return true;
+    }
+
+    private void RemovePeer(long peerId) => RemovePeer(peerId, out _);
 
     private void OnPeerDisconnected(long peerId)
     {
         _pending.Remove(peerId);
         _disconnectAt.Remove(peerId);
 
-        if (!_players.Remove(peerId, out ServerPlayer? player))
+        if (!RemovePeer(peerId, out ServerPlayer? player) || player is null)
         {
             return;
-        }
-
-        _playersById.Remove(player.Id);
-        _destructionScheduler.RemovePeer(peerId);
-
-        foreach (ServerPlayer other in _players.Values)
-        {
-            if (other.Targets.TryGetValue(player.Id, out DamageTarget? target))
-            {
-                target.Health = 0.0;
-            }
         }
 
         GD.Print($"Player {player.Id} left; {_players.Count} online");
         Broadcast();
     }
 
+    private void TryCompletePendingJoin(long peerId, PendingPeer pending)
+    {
+        AccessDecision decision = _accessControl.Evaluate(pending.Callsign, pending.RemoteIp);
+        if (decision.Kind != AccessDecisionKind.Allowed)
+        {
+            _pending.Remove(peerId);
+            byte failCode = decision.Kind == AccessDecisionKind.Banned
+                ? NetProtocol.AuthFailBanned
+                : NetProtocol.AuthFailNotWhitelisted;
+            string callsignLabel = string.IsNullOrEmpty(pending.Callsign) ? "-" : pending.Callsign;
+            string ipLabel = string.IsNullOrEmpty(pending.RemoteIp) ? "-" : pending.RemoteIp;
+            GD.Print($"Rejecting peer {peerId} (callsign='{callsignLabel}', ip={ipLabel}): " +
+                     $"{decision.Kind} ({decision.Reason})");
+            SendRejectNoticeAndScheduleDisconnect(peerId, failCode, decision.Reason);
+            return;
+        }
+
+        _pending.Remove(peerId);
+        AddPlayer(peerId, pending.AircraftType, pending.Callsign, pending.RemoteIp);
+    }
+
     private void OnPeerPacket(long peerId, byte[] packet)
     {
         if (_pending.TryGetValue(peerId, out PendingPeer? pending))
         {
+            if (NetProtocol.TryDecodeCallsign(packet, out string callsign))
+            {
+                pending.Callsign = callsign;
+                return;
+            }
+
             bool globeJoin = packet.Length > 0 && packet[0] == GlobeNetProtocol.TypeJoin;
             bool flatJoin = NetProtocol.TryDecodeJoinRequest(packet, out byte requestedType);
             if (globeJoin || flatJoin)
@@ -571,8 +841,7 @@ public sealed partial class NetworkServer : Node
                 pending.HasType = true;
                 if (pending.Authenticated)
                 {
-                    _pending.Remove(peerId);
-                    AddPlayer(peerId, requestedType);
+                    TryCompletePendingJoin(peerId, pending);
                 }
 
                 return;
@@ -590,8 +859,7 @@ public sealed partial class NetworkServer : Node
                     pending.Authenticated = true;
                     if (pending.HasType)
                     {
-                        _pending.Remove(peerId);
-                        AddPlayer(peerId, pending.AircraftType);
+                        TryCompletePendingJoin(peerId, pending);
                     }
 
                     return;
@@ -606,7 +874,7 @@ public sealed partial class NetworkServer : Node
             _pending.Remove(peerId);
             GD.Print($"Peer {peerId} failed authentication");
             _multiplayer.SendBytes(
-                NetProtocol.EncodeAuthFailed(1), (int)peerId,
+                NetProtocol.EncodeAuthFailed(NetProtocol.AuthFailWrongPassword), (int)peerId,
                 MultiplayerPeer.TransferModeEnum.Reliable, 0);
             // Give ENet a moment to flush the reason before dropping the peer.
             _disconnectAt[peerId] = Time.GetTicksMsec() / 1000.0 + 0.3;
@@ -627,16 +895,7 @@ public sealed partial class NetworkServer : Node
 
             if (!compat.IsVersionCompatible)
             {
-                _players.Remove(peerId);
-                _playersById.Remove(player.Id);
-                _destructionScheduler.RemovePeer(peerId);
-                foreach (ServerPlayer other in _players.Values)
-                {
-                    if (other.Targets.TryGetValue(player.Id, out DamageTarget? target))
-                    {
-                        target.Health = 0.0;
-                    }
-                }
+                RemovePeer(peerId);
 
                 GD.PushError($"[destruction] rejecting peer {peerId}: incompatible destruction protocol version " +
                              $"(client={compat.ProtocolVersion}, server={DestructionNetProtocol.ProtocolVersion})");
@@ -800,14 +1059,24 @@ public sealed partial class NetworkServer : Node
                         target.Orientation = victim.Sim.State.Orientation;
                 }
 
-                ApplyWeather(player.Sim, player.GlobeGround?.Surface ?? _map);
+                ApplyWeather(player.Sim, player.GlobeGround?.Surface ?? _map, player.Globe);
                 if (player.Globe is { } flight)
                     flight.Step(player.Sim, player.Controls, 1.0 / 240.0);
                 else
                     player.Sim.Step(player.Controls, 1.0 / 240.0);
 
+                if (player.Controls.Fire || player.Controls.Release || player.Controls.Jettison)
+                {
+                    player.PendingPriorityEvent = true;
+                }
+
                 StoreSystem stores = player.Sim.Stores;
                 int detCount = stores.DetonationCount;
+                if (detCount > 0 || stores.FallingCount != player.PrevFallingCount)
+                {
+                    player.PendingPriorityEvent = true;
+                    player.PrevFallingCount = stores.FallingCount;
+                }
                 for (int d = 0; d < detCount; d++)
                 {
                     DetonationEvent det = stores.DetonationAt(d);
@@ -854,6 +1123,16 @@ public sealed partial class NetworkServer : Node
             victim.Sim.Health = DeterministicMath.Clamp(
                 victim.Definition.StructuralHealth - damage - victim.BurnDamage, 0.0,
                 victim.Definition.StructuralHealth);
+
+            byte fireByte = (byte)System.Math.Round(
+                System.Math.Clamp(victim.Sim.Damage.Fire, 0.0, 1.0) * 255.0);
+            if (victim.Sim.Health < victim.PrevHealth - 0.5 || fireByte > victim.PrevFire)
+            {
+                victim.PendingPriorityEvent = true;
+            }
+
+            victim.PrevHealth = victim.Sim.Health;
+            victim.PrevFire = fireByte;
 
             if (!victim.Sim.State.IsFinite)
             {
@@ -908,6 +1187,11 @@ public sealed partial class NetworkServer : Node
         player.Poses.Clear();
         player.BurnDamage = 0.0;
         player.DeadSeconds = 0.0;
+        player.PrevHealth = newSim.Health;
+        player.PrevFire = 0;
+        player.PrevFallingCount = newSim.Stores.FallingCount;
+        player.PendingPriorityEvent = true;
+        _relevanceScheduler.ResetPeer(player.Id);
         player.Controls = new Controls(GearDown: 0.0, Throttle: 0.6, Mixture: 0.9);
         foreach (ServerPlayer other in _players.Values)
         {
@@ -940,18 +1224,18 @@ public sealed partial class NetworkServer : Node
     }
 
     /// <summary>
-    /// Samples the server-owned weather preset at the aircraft's height above the
-    /// terrain and feeds the air-relative airflow (spec 0012 step 7). Calm leaves both
-    /// at zero, so the default (calm) server is byte-identical to the pre-spec path.
+    /// Samples the server-owned weather preset at the aircraft's geodetic position and
+    /// height above terrain (spec 0012 step 7 + spec 0024 regional weather). Calm leaves
+    /// both at zero, so the default (calm) server is byte-identical to the pre-spec path.
     /// </summary>
-    private void ApplyWeather(AircraftSimulator sim, IGroundSurface ground)
-    {
-        double agl = WeatherPreset.WindAltitudeAgl(
-            sim.State.AltitudeMeters,
-            ground.HeightAt(sim.State.Position.X, sim.State.Position.Y));
-        sim.WindVelocityEnu = _weather.WindAt(agl);
-        sim.TurbulenceIntensity = _weather.TurbulenceAt(agl);
-    }
+    private void ApplyWeather(AircraftSimulator sim, IGroundSurface ground, GlobeFlight? globe = null) =>
+        WeatherPresetDiscovery.ApplyWeatherToSim(
+            sim,
+            _weather,
+            ground,
+            GlobeOrigin ?? DefaultWeatherOrigin,
+            _simStep / 240.0,
+            globe);
 
     private AircraftState SpawnState(byte playerId, AircraftDefinition definition, IGroundSurface terrain)
     {
@@ -1166,19 +1450,43 @@ public sealed partial class NetworkServer : Node
             return;
         }
 
-        // Interest management: each client receives itself plus aircraft within range.
-        foreach ((long peerId, ServerPlayer recipient) in _players)
+        _broadcastPlayers.Clear();
+        _broadcastPeerIds.Clear();
+        foreach ((long peerId, ServerPlayer player) in _players)
         {
-            var states = new List<NetPlayerState>(_players.Count);
-            foreach (ServerPlayer candidate in _players.Values)
+            if (_broadcastPlayers.Count >= MaxPlayers)
             {
-                bool self = candidate.Id == recipient.Id;
-                bool inRange = (Position(candidate) - Position(recipient))
-                    .Length <= RelevanceMeters;
-                if (self || inRange)
-                {
-                    states.Add(PlayerState(candidate));
-                }
+                break;
+            }
+
+            int idx = _broadcastPlayers.Count;
+            _broadcastPlayers.Add(player);
+            _broadcastPeerIds.Add(peerId);
+            _playerStatesScratch[idx] = PlayerState(player);
+            _relevanceInputs[idx] = new NetPeerRelevanceInput
+            {
+                PlayerId = player.Id,
+                Position = Position(player),
+                PriorityEvent = player.PendingPriorityEvent,
+            };
+        }
+
+        int count = _broadcastPlayers.Count;
+        ReadOnlySpan<NetPeerRelevanceInput> candidateSpan = _relevanceInputs.AsSpan(0, count);
+        Span<int> selectedSpan = _selectedIndicesScratch.AsSpan(0, count);
+
+        // Tiered interest management: each client receives itself at 30 Hz plus
+        // peers scheduled across Tier 0 (30 Hz), Tier 1 (10 Hz), and Tier 2 (3 Hz).
+        for (int r = 0; r < count; r++)
+        {
+            ServerPlayer recipient = _broadcastPlayers[r];
+            long peerId = _broadcastPeerIds[r];
+            int selectedCount = _relevanceScheduler.SelectForRecipient(
+                _tick, r, candidateSpan, selectedSpan);
+            var states = new NetPlayerState[selectedCount];
+            for (int k = 0; k < selectedCount; k++)
+            {
+                states[k] = _playerStatesScratch[selectedSpan[k]];
             }
 
             var snapshot = new NetSnapshot
@@ -1187,7 +1495,7 @@ public sealed partial class NetworkServer : Node
                 SelfId = recipient.Id,
                 Anchor = recipient.Globe is { } flight
                     ? GlobeNetProtocol.QuantizePosition(flight.PositionEcef) : recipient.Sim.State.Position,
-                Players = states.ToArray(),
+                Players = states,
             };
 
             // Acknowledge-based delta: the client tells us the newest snapshot it has.
@@ -1221,20 +1529,25 @@ public sealed partial class NetworkServer : Node
             if (recipient.History.Count > 90)
             {
                 uint oldest = _tick > 90 ? _tick - 90 : 0;
-                var stale = new List<uint>();
+                _staleTicksScratch.Clear();
                 foreach (uint tick in recipient.History.Keys)
                 {
                     if (tick < oldest)
                     {
-                        stale.Add(tick);
+                        _staleTicksScratch.Add(tick);
                     }
                 }
 
-                foreach (uint tick in stale)
+                for (int s = 0; s < _staleTicksScratch.Count; s++)
                 {
-                    recipient.History.Remove(tick);
+                    recipient.History.Remove(_staleTicksScratch[s]);
                 }
             }
+        }
+
+        for (int i = 0; i < count; i++)
+        {
+            _broadcastPlayers[i].PendingPriorityEvent = false;
         }
     }
 }

@@ -70,6 +70,10 @@ public partial class Main : Node3D
     private ForestStreamer _forests = null!;
     private StructureStreamer _structures = null!;
     private AirfieldStreamer _airfields = null!;
+    private Cloudscape? _clouds;
+    private PrecipitationController? _precipitation;
+    private PrecipitationAudio? _precipAudio;
+    private WeatherVisualController? _weatherVisual;
     private Node3D _worldRoot = null!;
     private readonly RenderOrigin _renderOrigin = new();
     private MountainPatchManager? _patchManager;
@@ -79,10 +83,17 @@ public partial class Main : Node3D
     private CombatVisual _combat = null!;
     private StoreVisual _storeVisual = null!;
     private CockpitPanel _cockpitPanel = null!;
+    private HudEnginePanel _enginePanel = null!;
+    private HudTelemetryGraphPanel _telemetryGraphPanel = null!;
+    private HudVisualCaptionsPanel _visualCaptionsPanel = null!;
     private Label _crosshair = null!;
     private Label _message = null!;
     private Camera3D _camera = null!;
     private Label _hud = null!;
+    private Label _keyLegend = null!;
+    private int _prevPlayerHitTotal;
+    private double _prevPlayerHealth = double.NaN;
+    private double _captionDeltaAccum;
 
     // Cockpit eye point, adjustable with PageUp/PageDown (metres above the CoG).
     private float _seatHeight = 0.72f;
@@ -341,6 +352,8 @@ public partial class Main : Node3D
     // same scripted scene with the tracers/flashes bound or not), and the [perf] line
     // logs the steady-state frame time, tracer/flash counts and draw calls once a second.
     private bool _gunnerNoVisuals;
+    private bool _noContrails;
+    private FleetContrailFx? _fleetContrails;
     private double _perfTimer;
     private double _perfFrameSumMs;
     private int _perfFrameCount;
@@ -477,6 +490,8 @@ public partial class Main : Node3D
     private Godot.Environment _environment = null!;
     private DirectionalLight3D? _sun;
     private SkyAtmosphereState _atmosphere = SkyAtmosphereModel.Evaluate(SkyAtmosphereModel.DefaultMiddayElevationDeg);
+    private float _sunElevationDeg = SkyAtmosphereModel.DefaultMiddayElevationDeg;
+    private ulong _weatherSessionSeed = WeatherSeed.DefaultSessionSeed;
     private Color _skyTop = new(0.15f, 0.32f, 0.62f);
     private Color _skyHorizon = new(0.68f, 0.76f, 0.84f);
     private ViewRangeController _viewRange = null!;
@@ -510,6 +525,14 @@ public partial class Main : Node3D
     private float _chaseDistance = 26.0f;
     private bool _prevHudKey;
     private bool _hudVisible = true;
+    private bool _prevEnginePanelKey;
+    private bool _enginePanelVisible = true;
+    private bool _prevTelemetryGraphsKey;
+    private bool _telemetryGraphsVisible;
+    private TimeSpan _graphPrevGcPause;
+    private double _graphMaxFrameMs;
+    private double _graphLastFrameMs;
+    private Controls _lastPlayerControls = Controls.Neutral;
     private bool _forceCockpitOverlay;
     private bool _useHeroCockpit = true;
     // Spitfire pilot-eye life (engine-RPM vibration + G-induced head offset):
@@ -573,6 +596,7 @@ public partial class Main : Node3D
         // Fewer full blocking collections while flying; the hot path allocates nothing.
         GCSettings.LatencyMode = GCLatencyMode.SustainedLowLatency;
         GameSettings.Load();
+        GameSettings.ApplyCommandLineOverrides(OS.GetCmdlineUserArgs());
         GameSettings.ApplyAudio();
         // Evidence captures run windowed even when the user normally plays fullscreen;
         // --resolution then decides the render size instead of the monitor. The flag
@@ -716,6 +740,7 @@ public partial class Main : Node3D
 
         _airStart = HasUserFlag("--air-start");
         _telemetryEnabled = HasUserFlag("--telemetry");
+        _telemetryGraphsVisible = HasUserFlag("--telemetry-graphs");
         _missionTest = HasUserFlag("--mission-test") || HasUserFlag("--hunt-test");
         _strikeShotsDir = ReadUserOption("--strike-shots");
         _strikeSmokeShots = HasUserFlag("--strike-smoke-shots");
@@ -904,6 +929,7 @@ public partial class Main : Node3D
         // Diagnostic baseline for spec 0015 captures: the pre-0015 base mesh and
         // exponential fog, without the far LOD. Off by default.
         _legacyFar = HasUserFlag("--legacy-far");
+        _noContrails = HasUserFlag("--no-contrails");
         _globe = HasUserFlag("--globe") || _replayData?.Globe is not null;
         if ((_globe && _replayPath is not null && _replayData?.Globe is null)
             || (_replayData?.Globe is { } replayFrame
@@ -1463,6 +1489,15 @@ public partial class Main : Node3D
         AddChild(_gunnerVisual);
         BuildPlayerHitFlash();
         BuildCamera();
+        _precipitation = new PrecipitationController { Name = "Precipitation" };
+        AddChild(_precipitation);
+        _precipitation.Build();
+        _precipAudio = new PrecipitationAudio { Name = "PrecipitationAudio" };
+        AddChild(_precipAudio);
+        _precipAudio.Build();
+        _weatherVisual = new WeatherVisualController(
+            _environment, _sun, _terrain, _forests, _clouds,
+            _precipitation, _precipAudio, _globe, _sunElevationDeg);
         _viewRange = new ViewRangeController(
             _environment, _camera, _terrain,
             () => _sim is null
@@ -1470,9 +1505,11 @@ public partial class Main : Node3D
                 : _sim.State.Position.Z
                     - _ground.HeightAt(_sim.State.Position.X, _sim.State.Position.Y),
             () => _weatherPreset,
-            _legacyFar);
+            _legacyFar,
+            () => _weatherVisual?.LatestSample);
         BuildHud();
         _hud.Scale = new Vector2(GameSettings.HudScale, GameSettings.HudScale);
+        ApplyHudAccessibilityStyle();
         BuildInGameMenu();
         // Pre-build the types this sortie can show (opponents, bomber/formation, perf-box
         // escort) so the first real instance is a cache hit, not a mid-flight hitch. The
@@ -1508,9 +1545,13 @@ public partial class Main : Node3D
             SetProcess(false);
             _aircraft.Visible = false;
             _hud.Visible = false;
+            _keyLegend.Visible = false;
             _message.Visible = false;
             _crosshair.Visible = false;
             _cockpitPanel.Visible = false;
+            _enginePanel.Visible = false;
+            _telemetryGraphPanel.Visible = false;
+            _visualCaptionsPanel.Visible = false;
             TerrainLodCapture.Run(
                 this, terrainLodPlan, _terrain, _heightmap, _renderOrigin, _worldRoot, _camera,
                 (east, north) =>
@@ -1720,21 +1761,25 @@ public partial class Main : Node3D
         // aircraft's height above the terrain once per frame (the field varies over
         // minutes, so per-frame is ample) and feed the air-relative airflow. Calm (the
         // default) leaves wind and turbulence at zero, so the pre-spec path is
-        // byte-identical.
-        ApplyWeather(_sim);
-        foreach (Enemy enemy in _enemies)
+        // byte-identical. In --globe mode, weather is sampled per tick inside the step
+        // loop in each aircraft's local-level tangent frame (GlobeFlight.Axes).
+        if (!_globe)
         {
-            ApplyWeather(enemy.Sim);
-        }
+            ApplyWeather(_sim);
+            foreach (Enemy enemy in _enemies)
+            {
+                ApplyWeather(enemy.Sim);
+            }
 
-        foreach (Bomber bomber in _bombers)
-        {
-            ApplyWeather(bomber.Sim);
-        }
+            foreach (Bomber bomber in _bombers)
+            {
+                ApplyWeather(bomber.Sim);
+            }
 
-        foreach (Wingman wingman in _wingmen)
-        {
-            ApplyWeather(wingman.Sim);
+            foreach (Wingman wingman in _wingmen)
+            {
+                ApplyWeather(wingman.Sim);
+            }
         }
 
         if (_perfBox)
@@ -1804,6 +1849,11 @@ public partial class Main : Node3D
                     _sim.State, _sim.Telemetry, PhysicsDt);
             }
 
+            if (_globe)
+            {
+                ApplyWeather(_sim, _globeFlight);
+            }
+
             if (_recordPath is not null && _recordInitial is not null)
             {
                 _recordFrames.Add(playerControls);
@@ -1867,6 +1917,11 @@ public partial class Main : Node3D
 
             foreach (Enemy enemy in _enemies)
             {
+                if (_globe)
+                {
+                    ApplyWeather(enemy.Sim, enemy.Globe);
+                }
+
                 enemy.Sim.Damage.SetComponents(
                     enemy.Target.EngineDamage,
                     enemy.Target.ControlDamage,
@@ -1890,6 +1945,11 @@ public partial class Main : Node3D
 
             foreach (Bomber bomber in _bombers)
             {
+                if (_globe)
+                {
+                    ApplyWeather(bomber.Sim, bomber.Globe);
+                }
+
                 bomber.Sim.Damage.SetComponents(
                     bomber.Target.EngineDamage,
                     bomber.Target.ControlDamage,
@@ -1914,6 +1974,11 @@ public partial class Main : Node3D
 
             foreach (Wingman wingman in _wingmen)
             {
+                if (_globe)
+                {
+                    ApplyWeather(wingman.Sim, wingman.Globe);
+                }
+
                 Controls wingControls;
                 if (wingman.Sim.Destroyed)
                 {
@@ -2057,16 +2122,37 @@ public partial class Main : Node3D
 
         long poseStart = PerfTrace.GlobeStages ? Stopwatch.GetTimestamp() : 0;
         UpdateRenderOrigin();
-        _aircraft.GlobalTransform = SimBridge.ToGodot(
+        Transform3D playerXform = SimBridge.ToGodot(
             _sim.State.Orientation, _sim.State.Position, _renderOrigin);
+        _aircraft.GlobalTransform = playerXform;
         if (PerfTrace.GlobeStages)
             PerfTrace.AddPose(Stopwatch.GetElapsedTime(poseStart).TotalMilliseconds);
-        double relHumidity = SpitfireCombatFxModel.EstimateHumidityFromWeather(
-            _weatherPreset?.VisibilityKm, _weatherPreset?.Name);
+        _lastPlayerControls = playerControls;
+        double relHumidity;
+        double? ambientTempK = null;
+        double tempOffsetC = _weatherPreset?.SurfaceTemperatureOffsetC ?? 0.0;
+        if (_weatherPreset is not null && _weatherPreset.HasRegions)
+        {
+            WeatherSample wxSample = WeatherPresetDiscovery.SampleAtObserver(
+                _weatherPreset, _sim, _ground, _heightmap.Meta.Origin, _tick * PhysicsDt, _globeFlight);
+            relHumidity = _humidityOverride >= 0.0
+                ? _humidityOverride
+                : FleetContrailModel.EstimateHumidity(in wxSample, _weatherPreset.Name);
+            ambientTempK = wxSample.TemperatureK;
+        }
+        else
+        {
+            relHumidity = _humidityOverride >= 0.0
+                ? _humidityOverride
+                : FleetContrailModel.EstimateHumidity(_weatherPreset);
+        }
+        _fleetContrails?.BeginFrame(
+            delta, _renderOrigin, relHumidity, ambientTempK, tempOffsetC, _sun);
         _aircraft.UpdateFrom(_sim, delta, playerControls,
             _globeFlight is { } navigationFlight ? navigationFlight.TrueHeading / GlobeGeodesy.Degrees : null,
             _playerTarget,
             relHumidity);
+        _fleetContrails?.UpdateAircraft(_sim, _aircraft, _renderOrigin, playerXform);
         _aircraft.UpdateGroundContact(_ground, _renderOrigin, _sim.State.Position, _sim.GearPosition);
         UpdateStrikeTrucks();
         _storeVisual.Update(
@@ -2083,10 +2169,12 @@ public partial class Main : Node3D
         foreach (Enemy enemy in _enemies)
         {
             enemy.Smoke.Update(enemy.Sim.Damage.Smoke, enemy.Sim.Damage.Fire);
-            enemy.Visual.GlobalTransform = SimBridge.ToGodot(
+            Transform3D enemyXform = SimBridge.ToGodot(
                 enemy.Sim.State.Orientation, enemy.Sim.State.Position,
                 _renderOrigin);
-            enemy.Visual.UpdateFrom(enemy.Sim, delta);
+            enemy.Visual.GlobalTransform = enemyXform;
+            enemy.Visual.UpdateFrom(enemy.Sim, delta, relativeHumidity: relHumidity);
+            _fleetContrails?.UpdateAircraft(enemy.Sim, enemy.Visual, _renderOrigin, enemyXform);
             enemy.Visual.Visible = !enemy.Sim.Destroyed
                 || enemy.Sim.State.Position.Z > _heightmap.HeightAt(
                     enemy.Sim.State.Position.X, enemy.Sim.State.Position.Y) + 2.0;
@@ -2101,10 +2189,12 @@ public partial class Main : Node3D
         foreach (Bomber bomber in _bombers)
         {
             bomber.Smoke.Update(bomber.Sim.Damage.Smoke, bomber.Sim.Damage.Fire);
-            bomber.Visual.GlobalTransform = SimBridge.ToGodot(
+            Transform3D bomberXform = SimBridge.ToGodot(
                 bomber.Sim.State.Orientation, bomber.Sim.State.Position,
                 _renderOrigin);
-            bomber.Visual.UpdateFrom(bomber.Sim, delta);
+            bomber.Visual.GlobalTransform = bomberXform;
+            bomber.Visual.UpdateFrom(bomber.Sim, delta, relativeHumidity: relHumidity);
+            _fleetContrails?.UpdateAircraft(bomber.Sim, bomber.Visual, _renderOrigin, bomberXform);
             bomber.Visual.Visible = !bomber.Sim.Destroyed
                 || bomber.Sim.State.Position.Z > _heightmap.HeightAt(
                     bomber.Sim.State.Position.X, bomber.Sim.State.Position.Y) + 2.0;
@@ -2119,16 +2209,19 @@ public partial class Main : Node3D
         foreach (Wingman wingman in _wingmen)
         {
             wingman.Smoke.Update(wingman.Sim.Damage.Smoke, wingman.Sim.Damage.Fire);
-            wingman.Visual.GlobalTransform = SimBridge.ToGodot(
+            Transform3D wingmanXform = SimBridge.ToGodot(
                 wingman.Sim.State.Orientation, wingman.Sim.State.Position,
                 _renderOrigin);
-            wingman.Visual.UpdateFrom(wingman.Sim, delta);
+            wingman.Visual.GlobalTransform = wingmanXform;
+            wingman.Visual.UpdateFrom(wingman.Sim, delta, relativeHumidity: relHumidity);
+            _fleetContrails?.UpdateAircraft(wingman.Sim, wingman.Visual, _renderOrigin, wingmanXform);
             wingman.Visual.Visible = !wingman.Sim.Destroyed
                 || wingman.Sim.State.Position.Z > _heightmap.HeightAt(
                     wingman.Sim.State.Position.X, wingman.Sim.State.Position.Y) + 2.0;
             wingman.Visual.UpdateGroundContact(
                 _ground, _renderOrigin, wingman.Sim.State.Position, wingman.Sim.GearPosition);
         }
+        _fleetContrails?.EndFrame();
         if (_sim.Crashed && !_structureCrashLogged)
         {
             _structureCrashLogged = true;
@@ -2142,11 +2235,20 @@ public partial class Main : Node3D
         }
 
         _hud.Visible = _hudVisible;
+        _keyLegend.Visible = _hudVisible;
         if (!_hudVisible)
         {
             _message.Visible = false;
+            _enginePanel.Visible = false;
+            _telemetryGraphPanel.Visible = false;
+            _visualCaptionsPanel.Visible = false;
         }
         _viewRange.Tick(delta);
+        if (_renderOrigin.Globe is { } rangeGlobe)
+        {
+            _clouds?.SetOuterRange(
+                rangeGlobe, _renderOrigin.East, _renderOrigin.North, _viewRange.OuterMeters);
+        }
 
         _terrain.SetFocus(SimBridge.ToGodot(_sim.State.Position));
         long osmStart = Stopwatch.GetTimestamp();
@@ -2166,6 +2268,12 @@ public partial class Main : Node3D
         UpdateCamera(delta);
         if (PerfTrace.GlobeStages)
             PerfTrace.AddPose(Stopwatch.GetElapsedTime(poseStart).TotalMilliseconds);
+
+        _weatherVisual?.Update(
+            _weatherPreset, _sim, _ground, _heightmap.Meta.Origin, _globeFlight,
+            _weatherSessionSeed, _tick * PhysicsDt, delta, _camera,
+            _cameraMode == CameraMode.Cockpit && _audioFlybyCamEnu is null,
+            _aircraft.CanopyOpenFraction);
 
         UpdateAudioFromScene(delta);
         if (_audio.RecordingCompleted)
@@ -2596,6 +2704,7 @@ public partial class Main : Node3D
                 _perfBoxQuit = true;
                 GD.Print($"[perf-box] done t={_perfBoxElapsed:F1} size={_bombers.Count} "
                     + $"escorts={_perfEscortVisuals.Count}");
+                PrintGlobeProfile();
                 GetTree().Quit();
             }
         }
@@ -2608,9 +2717,16 @@ public partial class Main : Node3D
             RunWarmupTest(delta);
         }
 
+        _graphLastFrameMs = delta * 1000.0;
+        if (_graphLastFrameMs > _graphMaxFrameMs)
+        {
+            _graphMaxFrameMs = _graphLastFrameMs;
+        }
+
         EmitTelemetry(delta);
 
         // The HUD is not a hot path: update it at 10 Hz and reuse one builder.
+        _captionDeltaAccum += delta;
         _hudTimer += delta;
         if (_hudTimer < 0.1)
         {
@@ -2629,35 +2745,36 @@ public partial class Main : Node3D
         _message.Visible = HudMessagePolicy.ShouldShowBanner(
             _hudVisible, _playerDown, allBanditsDown, allBombersDown, missionOver,
             _replaying, _sim.Telemetry.OnGround, _tick);
+        AccessibilityPalette palette = GameSettings.CurrentPalette;
         if (_mission is { Failed: true })
         {
             _message.Text = "MISSION FAILED — R TO RETRY";
-            _message.AddThemeColorOverride("font_color", new Color(1.0f, 0.4f, 0.3f));
+            _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Danger));
         }
         else if (_mission is { Complete: true })
         {
             _message.Text = $"MISSION COMPLETE  {_mission.ElapsedText()} — R TO FLY AGAIN";
-            _message.AddThemeColorOverride("font_color", new Color(0.55f, 1.0f, 0.55f));
+            _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Friendly));
         }
         else if (!_replaying && _sim.Telemetry.OnGround && _tick > 30)
         {
             _message.Text = "HOLD W — EASE BACK AT 90-100 MPH";
-            _message.AddThemeColorOverride("font_color", new Color(0.95f, 0.86f, 0.55f));
+            _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Caution));
         }
         else if (_playerDown)
         {
             _message.Text = "SHOT DOWN — RESETTING";
-            _message.AddThemeColorOverride("font_color", new Color(1.0f, 0.4f, 0.3f));
+            _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Danger));
         }
         else if (allBombersDown)
         {
             _message.Text = "BOMBERS DOWN";
-            _message.AddThemeColorOverride("font_color", new Color(0.55f, 1.0f, 0.55f));
+            _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Friendly));
         }
         else if (allBanditsDown)
         {
             _message.Text = "ALL BANDITS DOWN";
-            _message.AddThemeColorOverride("font_color", new Color(0.55f, 1.0f, 0.55f));
+            _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Friendly));
         }
 
         UpdateHud();
@@ -2794,7 +2911,10 @@ public partial class Main : Node3D
     {
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         Image image = GetViewport().GetTexture().GetImage();
-        Error error = image.SavePng(path);
+        Error error = (path.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase)
+            || path.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase))
+            ? image.SaveJpg(path, 0.90f)
+            : image.SavePng(path);
         if (error != Error.Ok)
         {
             GD.PushError($"Screenshot failed: {error}");
@@ -3093,13 +3213,63 @@ public partial class Main : Node3D
                 CameraMode.Cockpit => "Cockpit",
                 _ => "Top",
             })
-            .Append("   C view  RMB look  wheel zoom  Home reset  H HUD")
+            .Append("   C view  RMB look  wheel zoom  Home reset  H HUD  F9 eng  F10 graphs")
             .Append("   Stick ").Append(HotasInput.Summary()).Append('\n');
         _hudText.Append("Chunks    ").Append(_terrain.ResidentChunks).Append("   FPS ")
             .Append(Engine.GetFramesPerSecond()).Append('\n');
-        _hudText.Append("Tick      ").Append(_tick).Append("\n\n");
-        _hudText.Append("W/S throttle  B brakes  SPACE fire  C view  RMB look  PgUp/PgDn seat  F flaps  G gear  K/L radiator  E trim ,/.  A trim Shift+,/.  R trim Ctrl+,/.  Z reset  X extinguish  T release  Y jettison  ↑/↓ pitch  ←/→ roll  A/D rudder");
+        _hudText.Append("Tick      ").Append(_tick);
         _hud.Text = _hudText.ToString();
+        Vector2 hudViewport = GetViewport().GetVisibleRect().Size;
+        if (_keyLegend is not null)
+        {
+            float legendScale = Mathf.Clamp(GameSettings.HudScale, 0.8f, 1.3f);
+            _keyLegend.Scale = new Vector2(legendScale, legendScale);
+            _keyLegend.Position = new Vector2(
+                18.0f,
+                Mathf.Max(12.0f, hudViewport.Y - 24.0f * legendScale));
+        }
+        _enginePanel.SyncFrom(
+            _sim,
+            in _lastPlayerControls,
+            GameSettings.HudScale,
+            hudViewport,
+            GameSettings.ColorVision,
+            GameSettings.HudHighContrast);
+        double frameMs = _graphMaxFrameMs > 0.0 ? _graphMaxFrameMs : _graphLastFrameMs;
+        _graphMaxFrameMs = 0.0;
+        TimeSpan gcTotal = GC.GetTotalPauseDuration();
+        double gcPauseMs = (gcTotal - _graphPrevGcPause).TotalMilliseconds;
+        _graphPrevGcPause = gcTotal;
+        _telemetryGraphPanel.SyncFrom(
+            _sim.State,
+            _sim.Telemetry,
+            new FrameTimingSample(frameMs, _terrain.ResidentChunks, gcPauseMs),
+            GameSettings.HudScale,
+            hudViewport,
+            GameSettings.ColorVision,
+            GameSettings.HudHighContrast);
+
+        int currentHits = _playerTarget?.HitPointTotal ?? 0;
+        bool healthDropped = !double.IsNaN(_prevPlayerHealth) && _sim.Health < _prevPlayerHealth - 0.5;
+        bool damageHitTriggered = currentHits > _prevPlayerHitTotal || healthDropped;
+        _prevPlayerHitTotal = currentHits;
+        _prevPlayerHealth = _sim.Health;
+
+        double captionDt = _captionDeltaAccum;
+        _captionDeltaAccum = 0.0;
+        _visualCaptionsPanel.SyncFrom(
+            _sim,
+            _enginePanel.GaugeModel,
+            damageHitTriggered,
+            captionDt,
+            GameSettings.HudScale,
+            GameSettings.UiTextScale,
+            hudViewport,
+            GameSettings.ColorVision,
+            GameSettings.HudHighContrast);
+        bool paused = GetTree().Paused || (_inGameMenu is { IsOpen: true });
+        _visualCaptionsPanel.Visible = HudMessagePolicy.ShouldShowVisualCaptions(
+            _hudVisible, GameSettings.VisualCaptionsEnabled, paused, _visualCaptionsPanel.ActiveCount);
     }
 
     private static void AppendTrimAxis(
@@ -4176,6 +4346,22 @@ public partial class Main : Node3D
         }
 
         _prevHudKey = hudKey;
+
+        bool engineHudKey = Input.IsPhysicalKeyPressed(Key.F9);
+        if (engineHudKey && !_prevEnginePanelKey)
+        {
+            _enginePanelVisible = !_enginePanelVisible;
+        }
+
+        _prevEnginePanelKey = engineHudKey;
+
+        bool telemetryGraphsKey = Input.IsPhysicalKeyPressed(Key.F10);
+        if (telemetryGraphsKey && !_prevTelemetryGraphsKey)
+        {
+            _telemetryGraphsVisible = !_telemetryGraphsVisible;
+        }
+
+        _prevTelemetryGraphsKey = telemetryGraphsKey;
         if (_navigationMap is not null)
         {
             bool mapKey = Input.IsPhysicalKeyPressed(Key.M);
@@ -4605,8 +4791,14 @@ public partial class Main : Node3D
 
     private void ResetFlight()
     {
+        long handoffStart = Stopwatch.GetTimestamp();
         _structureCrashLogged = false;
+        _prevPlayerHitTotal = 0;
+        _prevPlayerHealth = double.NaN;
+        _captionDeltaAccum = 0.0;
+        _visualCaptionsPanel?.Reset();
         _aircraft?.ResetCombatFx();
+        _fleetContrails?.ResetState();
         if (_replaying && _replayData is not null)
         {
             AircraftState initial = _replayData.InitialState.Clone();
@@ -4751,8 +4943,10 @@ public partial class Main : Node3D
 
         // Load the patch under the spawn before sampling the ground and before
         // Prewarm builds the nearby chunk meshes.
+        long setFocusStart = Stopwatch.GetTimestamp();
         _terrain.SetFocus(
             new Vector3((float)east, 0.0f, (float)-north), immediatePatches: true);
+        double setFocusMs = (Stopwatch.GetTimestamp() - setFocusStart) * 1000.0 / Stopwatch.Frequency;
         if (dataStartApplied && startLocation?.Kind == StartLocationKind.Airfield)
         {
             double fwdE = Math.Sin(startHeadingRad);
@@ -4931,11 +5125,42 @@ public partial class Main : Node3D
         _elevator = 0.0;
         _aileron = 0.0;
         _rudder = 0.0;
+        _lastPlayerControls = new Controls(
+            Throttle: _throttle,
+            GearDown: _gearTarget,
+            Radiator: _radiator,
+            Mixture: 0.85);
+        _enginePanel.Bind(_definition);
+        _enginePanel.SyncFrom(
+            _sim, in _lastPlayerControls, GameSettings.HudScale, GetViewport().GetVisibleRect().Size);
+        _telemetryGraphPanel.Reset();
+        _graphMaxFrameMs = 0.0;
+        _graphLastFrameMs = 0.0;
+        _graphPrevGcPause = GC.GetTotalPauseDuration();
         _tick = 0;
         _stepClock.Reset();
-        // Set the far range before the prewarm builds the first far mesh.
+        // Set the far range and local weather visuals before prewarm builds the first far mesh.
+        _weatherVisual?.ResetCameraVelocity();
+        _weatherVisual?.Update(
+            _weatherPreset, _sim, _ground, _heightmap.Meta.Origin, _globeFlight,
+            _weatherSessionSeed, 0.0, 0.0, _camera,
+            _cameraMode == CameraMode.Cockpit && _audioFlybyCamEnu is null,
+            _aircraft?.CanopyOpenFraction ?? 0.0, force: true);
         _viewRange.UpdateViewRange(force: true);
+        _weatherVisual?.Update(
+            _weatherPreset, _sim, _ground, _heightmap.Meta.Origin, _globeFlight,
+            _weatherSessionSeed, 0.0, 0.0, _camera,
+            _cameraMode == CameraMode.Cockpit && _audioFlybyCamEnu is null,
+            _aircraft?.CanopyOpenFraction ?? 0.0, force: true);
+        if (_renderOrigin.Globe is { } resetGlobe)
+        {
+            _clouds?.UpdateGlobe(
+                resetGlobe, _renderOrigin.East, _renderOrigin.North, _viewRange.OuterMeters);
+        }
+        long prewarmStart = Stopwatch.GetTimestamp();
         _terrain.Prewarm(SimBridge.ToGodot(_sim.State.Position));
+        double terrainPrewarmMs = (Stopwatch.GetTimestamp() - prewarmStart) * 1000.0 / Stopwatch.Frequency;
+        long streamersStart = Stopwatch.GetTimestamp();
         _osm.SetFocus(
             _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
         _forests.Prewarm(_sim.State.Position.X, _sim.State.Position.Y,
@@ -4944,6 +5169,8 @@ public partial class Main : Node3D
             _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
         _airfields.SetFocus(
             _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
+        _terrain.CollectCompletedDetail();
+        double streamersMs = (Stopwatch.GetTimestamp() - streamersStart) * 1000.0 / Stopwatch.Frequency;
         var fighters = new AircraftSimulator[
             _enemies.Count + _bombers.Count + _wingmen.Count];
         int fighterIndex = 0;
@@ -4976,6 +5203,8 @@ public partial class Main : Node3D
         {
             BeginRecording();
         }
+        double handoffMs = (Stopwatch.GetTimestamp() - handoffStart) * 1000.0 / Stopwatch.Frequency;
+        GD.Print($"[spawn] handoff={handoffMs:0.0} ms (terrainFocus={setFocusMs:0.0} ms terrainPrewarm={terrainPrewarmMs:0.0} ms streamers={streamersMs:0.0} ms)");
     }
 
     /// <summary>Counts every renderable surface in an aircraft visual subtree (perf-box debug).</summary>
@@ -5751,6 +5980,8 @@ public partial class Main : Node3D
             visual.Build(_definition.Id, _definition.Id is "bf109-g6" or "bf109-k4"
                 ? new Color(0.42f, 0.44f, 0.42f)
                 : new Color(0.20f, 0.27f, 0.17f));
+            visual.SetHumidityOverride(_humidityOverride);
+            visual.SetContrailsEnabled(!_noContrails);
             AddChild(visual);
             var smoke = new DamageSmoke();
             visual.GetSmokeAnchor().AddChild(smoke);
@@ -6239,6 +6470,7 @@ public partial class Main : Node3D
                 GD.PushError("--sun-elevation requires degrees in [-90, 90]");
         }
 
+        _sunElevationDeg = sunElevation;
         _atmosphere = SkyAtmosphereModel.Evaluate(sunElevation);
         float lightPitch = SkyAtmosphereModel.DirectionalLightElevationDegrees(sunElevation);
         _skyTop = SkyAtmosphereApplier.ToColor(_atmosphere.SkyTopColor);
@@ -6467,12 +6699,16 @@ public partial class Main : Node3D
         _worldRoot.AddChild(_airfields);
         if (!HasUserFlag("--no-clouds"))
         {
-            var clouds = new Cloudscape();
-            clouds.Build(
+            _clouds = new Cloudscape();
+            _clouds.Build(
+                clouds: 180,
                 tint: SkyAtmosphereApplier.ToColor(_atmosphere.CloudTint, 0.90f),
                 atmosphere: _atmosphere,
-                sunDirection: _sun?.GlobalTransform.Basis.Z.Normalized());
-            _worldRoot.AddChild(clouds);
+                sunDirection: _sun?.GlobalTransform.Basis.Z.Normalized(),
+                globe: _renderOrigin.Globe,
+                weather: _weatherPreset,
+                origin: _heightmap.Meta.Origin);
+            _worldRoot.AddChild(_clouds);
         }
 
         LoadingScreen.Step("Filling rivers and lakes");
@@ -6555,13 +6791,12 @@ public partial class Main : Node3D
     {
         try
         {
-            _weatherLibrary = WeatherLibrary.Load(
-                FileAccess.GetFileAsString("res://assets/weather/presets.json"));
+            _weatherLibrary = WeatherPresetDiscovery.Load().Library;
         }
         catch (Exception error)
         {
             GD.PushError($"Could not load weather presets: {error.Message}; using calm");
-            _weatherLibrary = new WeatherLibrary(new[] { CalmPreset() });
+            _weatherLibrary = new WeatherLibrary(new[] { WeatherPresetLoader.CreateFallbackCalmPreset() });
             _weatherPreset = _weatherLibrary.Default;
             _season = ResolveSeasonOption(_weatherPreset.Season);
             return;
@@ -6574,7 +6809,7 @@ public partial class Main : Node3D
             preset = _weatherLibrary.Default;
         }
 
-        _weatherPreset = ApplyWeatherOverrides(preset);
+        _weatherPreset = WeatherPresetDiscovery.ApplyCliOverrides(preset, ReadUserOption);
         _season = ResolveSeasonOption(_weatherPreset.Season);
         LaunchConfig.Weather = _weatherPreset.Name;
         GD.Print($"Weather: {_weatherPreset.Name} "
@@ -6582,6 +6817,7 @@ public partial class Main : Node3D
             + $"from {_weatherPreset.SurfaceWindDirectionDeg:F0} deg "
             + $"turbulence={_weatherPreset.SurfaceTurbulence:F2} "
             + $"visibility={(_weatherPreset.VisibilityKm is double v ? $"{v:0} km" : "alt")}"
+            + (_weatherPreset.Regions.Count > 0 ? $" regions={_weatherPreset.Regions.Count}" : "")
             + (_season != ForestSeason.Summer ? $" season={_season.ToString().ToLowerInvariant()}" : ""));
     }
 
@@ -6596,91 +6832,20 @@ public partial class Main : Node3D
         return ForestVisualParams.ResolveSeason(seasonOpt, presetSeason);
     }
 
-    /// <summary>Applies the optional <c>--wind &lt;kmh&gt;@&lt;deg&gt;</c> and <c>--turbulence</c> overrides.</summary>
-    private static WeatherPreset ApplyWeatherOverrides(WeatherPreset preset)
-    {
-        double? windSpeed = null;
-        double? windDirection = null;
-        double? turbulence = null;
-        double? visibility = null;
-
-        string? wind = ReadUserOption("--wind");
-        if (wind is not null)
-        {
-            string[] parts = wind.Split('@');
-            if (parts.Length == 2
-                && double.TryParse(parts[0], NumberStyles.Float,
-                    CultureInfo.InvariantCulture, out double kmh)
-                && double.TryParse(parts[1], NumberStyles.Float,
-                    CultureInfo.InvariantCulture, out double degrees))
-            {
-                windSpeed = kmh / 3.6;
-                windDirection = degrees;
-            }
-            else
-            {
-                GD.PushError($"Invalid --wind '{wind}' (expected <kmh>@<deg>); ignoring");
-            }
-        }
-
-        if (double.TryParse(ReadUserOption("--turbulence"), NumberStyles.Float,
-                CultureInfo.InvariantCulture, out double turbulenceValue))
-        {
-            turbulence = DeterministicMath.Clamp(turbulenceValue, 0.0, 1.0);
-        }
-
-        string? visibilityArg = ReadUserOption("--visibility");
-        if (visibilityArg is not null)
-        {
-            if (double.TryParse(visibilityArg, NumberStyles.Float,
-                    CultureInfo.InvariantCulture, out double visibilityKm)
-                && visibilityKm > 0.0)
-            {
-                visibility = visibilityKm;
-            }
-            else
-            {
-                GD.PushError(
-                    $"Invalid --visibility '{visibilityArg}' (expected a positive km); ignoring");
-            }
-        }
-
-        if (windSpeed is null && turbulence is null && visibility is null)
-        {
-            return preset;
-        }
-
-        double surfaceTurbulence = turbulence ?? preset.SurfaceTurbulence;
-        double floor = DeterministicMath.Min(preset.TurbulenceFloor, surfaceTurbulence);
-        return new WeatherPreset(
-            preset.Name,
-            windSpeed ?? preset.SurfaceWindSpeedMs,
-            windDirection ?? preset.SurfaceWindDirectionDeg,
-            preset.ShearExponent,
-            preset.GradientHeightM,
-            surfaceTurbulence,
-            preset.TurbulenceScaleHeightM,
-            floor,
-            visibility ?? preset.VisibilityKm,
-            preset.HazeTopM,
-            preset.Season);
-    }
-
-    private static WeatherPreset CalmPreset() =>
-        new("calm", 0.0, 0.0, 1.0 / 7.0, 200.0, 0.0, 100.0, 0.0);
-
     /// <summary>
-    /// Samples the selected preset at the aircraft's height above the terrain and feeds
-    /// the air-relative airflow (spec 0012 step 7). Calm leaves both at zero.
+    /// Samples the selected preset at the aircraft's geodetic position and altitude above
+    /// terrain (spec 0012 step 7 + spec 0024 regional weather). Calm leaves both at zero.
+    /// In <c>--globe</c> mode, transforms the true-north meteorological wind into
+    /// <see cref="GlobeFlight.Axes"/> using the aircraft's geodetic position and curved AGL.
     /// </summary>
-    private void ApplyWeather(AircraftSimulator sim)
-    {
-        double agl = WeatherPreset.WindAltitudeAgl(
-            sim.State.AltitudeMeters,
-            _ground.HeightAt(sim.State.Position.X, sim.State.Position.Y));
-        sim.WindVelocityEnu = _weatherPreset.WindAt(agl);
-        sim.TurbulenceIntensity = _weatherPreset.TurbulenceAt(agl);
-    }
+    private void ApplyWeather(AircraftSimulator sim, GlobeFlight? globe = null) =>
+        WeatherPresetDiscovery.ApplyWeatherToSim(
+            sim,
+            _weatherPreset,
+            _ground,
+            _heightmap.Meta.Origin,
+            _tick * PhysicsDt,
+            globe);
 
     private void BuildAircraft()
     {
@@ -6690,7 +6855,12 @@ public partial class Main : Node3D
             : new Color(0.20f, 0.27f, 0.17f));
         _aircraft.SetCanopyOverride(_canopyOverrideMode, _canopyOverrideFraction);
         _aircraft.SetHumidityOverride(_humidityOverride);
+        _aircraft.SetContrailsEnabled(!_noContrails);
         AddChild(_aircraft);
+
+        _fleetContrails = new FleetContrailFx { Enabled = !_noContrails };
+        _fleetContrails.Build();
+        AddChild(_fleetContrails);
 
         // Warm fill light for the enclosed cockpit, visible only in cockpit view.
         _cockpitLight = new OmniLight3D
@@ -7232,6 +7402,19 @@ public partial class Main : Node3D
         _hud.AddThemeConstantOverride("shadow_offset_x", 1);
         _hud.AddThemeConstantOverride("shadow_offset_y", 1);
         layer.AddChild(_hud);
+
+        _keyLegend = new Label
+        {
+            Position = new Vector2(18.0f, 696.0f),
+            Text = "W/S thr  B brk  SPACE fire  C cam  RMB look  PgUp/Dn seat  F flap  G gear  K/L rad  E/A/R trim ,/.  Z rst  X ext  T/Y stores  ↑/↓ pitch  ←/→ roll  A/D rud  H HUD  F9/F10",
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        _keyLegend.AddThemeFontSizeOverride("font_size", 11);
+        _keyLegend.AddThemeColorOverride("font_color", new Color(0.82f, 0.86f, 0.82f, 0.92f));
+        _keyLegend.AddThemeColorOverride("font_shadow_color", new Color(0.0f, 0.0f, 0.0f, 0.9f));
+        _keyLegend.AddThemeConstantOverride("shadow_offset_x", 1);
+        _keyLegend.AddThemeConstantOverride("shadow_offset_y", 1);
+        layer.AddChild(_keyLegend);
         if (_globe)
         {
             _navigationMapOpen = HasUserFlag("--globe-nav-map");
@@ -7258,6 +7441,16 @@ public partial class Main : Node3D
         _cockpitPanel = new CockpitPanel();
         layer.AddChild(_cockpitPanel);
 
+        _enginePanel = new HudEnginePanel();
+        layer.AddChild(_enginePanel);
+        _enginePanel.Bind(_definition);
+
+        _telemetryGraphPanel = new HudTelemetryGraphPanel();
+        layer.AddChild(_telemetryGraphPanel);
+
+        _visualCaptionsPanel = new HudVisualCaptionsPanel();
+        layer.AddChild(_visualCaptionsPanel);
+
         _message = new Label
         {
             Text = "",
@@ -7273,6 +7466,86 @@ public partial class Main : Node3D
         layer.AddChild(_message);
     }
 
+    private void ApplyHudAccessibilityStyle()
+    {
+        AccessibilityPalette palette = GameSettings.CurrentPalette;
+        if (_hud is not null)
+        {
+            _hud.Scale = new Vector2(GameSettings.HudScale, GameSettings.HudScale);
+            _hud.AddThemeColorOverride(
+                "font_color",
+                GameSettings.HudHighContrast
+                    ? new Color(0.99f, 1.00f, 0.99f)
+                    : UiAccessibility.ToColor(palette.TextPrimary));
+            if (GameSettings.HudHighContrast)
+            {
+                _hud.AddThemeStyleboxOverride(
+                    "normal", UiAccessibility.CreateHudBackdropStyle(palette, highContrast: true, 8.0f, 5.0f));
+            }
+            else
+            {
+                _hud.RemoveThemeStyleboxOverride("normal");
+            }
+        }
+
+        if (_keyLegend is not null)
+        {
+            _keyLegend.AddThemeColorOverride(
+                "font_color",
+                GameSettings.HudHighContrast
+                    ? new Color(0.96f, 0.98f, 0.96f)
+                    : UiAccessibility.ToColor(palette.TextMuted, 0.95f));
+            if (GameSettings.HudHighContrast)
+            {
+                _keyLegend.AddThemeStyleboxOverride(
+                    "normal", UiAccessibility.CreateHudBackdropStyle(palette, highContrast: true, 6.0f, 2.0f));
+            }
+            else
+            {
+                _keyLegend.RemoveThemeStyleboxOverride("normal");
+            }
+        }
+
+        if (_crosshair is not null)
+        {
+            _crosshair.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.TargetReticle));
+        }
+
+        if (_message is not null)
+        {
+            if (GameSettings.HudHighContrast)
+            {
+                _message.AddThemeStyleboxOverride(
+                    "normal", UiAccessibility.CreateHudBackdropStyle(palette, highContrast: true, 12.0f, 6.0f));
+            }
+            else
+            {
+                _message.RemoveThemeStyleboxOverride("normal");
+            }
+        }
+
+        _cockpitPanel?.ApplyAccessibility(GameSettings.ColorVision, GameSettings.HudHighContrast);
+        _enginePanel?.ApplyAccessibility(GameSettings.ColorVision, GameSettings.HudHighContrast);
+        _telemetryGraphPanel?.ApplyAccessibility(GameSettings.ColorVision, GameSettings.HudHighContrast);
+    }
+
+    private void OnInGameSettingsChanged()
+    {
+        ApplyHudAccessibilityStyle();
+        if (_sim is not null)
+        {
+            Vector2 viewport = GetViewport().GetVisibleRect().Size;
+            _enginePanel.SyncFrom(
+                _sim, in _lastPlayerControls, GameSettings.HudScale, viewport,
+                GameSettings.ColorVision, GameSettings.HudHighContrast);
+            _telemetryGraphPanel.RefreshPresentation(
+                GameSettings.HudScale, viewport, GameSettings.ColorVision, GameSettings.HudHighContrast);
+            _visualCaptionsPanel.RefreshPresentation(
+                GameSettings.HudScale, GameSettings.UiTextScale, viewport,
+                GameSettings.ColorVision, GameSettings.HudHighContrast);
+        }
+    }
+
     private void BuildInGameMenu()
     {
         _inGameMenu = new InGameMenu();
@@ -7286,11 +7559,15 @@ public partial class Main : Node3D
             ExitGame);
         _inGameMenu.Opened += PauseForMenu;
         _inGameMenu.Continued += ResumeFromMenu;
+        _inGameMenu.SettingsChanged += OnInGameSettingsChanged;
     }
 
     private void PauseForMenu()
     {
         _stepClock.SetPaused(true);
+        _enginePanel.Visible = false;
+        _telemetryGraphPanel.Visible = false;
+        _visualCaptionsPanel.Visible = false;
         Input.MouseMode = Input.MouseModeEnum.Visible;
         GetTree().Paused = true;
     }
@@ -7299,6 +7576,7 @@ public partial class Main : Node3D
     {
         GetTree().Paused = false;
         _stepClock.SetPaused(false);
+        UpdateEnginePanelVisibility();
         Input.MouseMode = Input.MouseModeEnum.Captured;
     }
 
@@ -7307,6 +7585,37 @@ public partial class Main : Node3D
         GetTree().Paused = false;
         _stepClock.SetPaused(false);
         Input.MouseMode = Input.MouseModeEnum.Visible;
+    }
+
+    private void UpdateEnginePanelVisibility()
+    {
+        bool inHeroCockpit = _cameraMode == CameraMode.Cockpit && _aircraft.HasActiveHeroCockpit;
+        UpdateEnginePanelVisibility(inHeroCockpit);
+    }
+
+    private void UpdateEnginePanelVisibility(bool inHeroCockpit)
+    {
+        bool paused = GetTree().Paused || (_inGameMenu is { IsOpen: true });
+        _enginePanel.Visible = HudMessagePolicy.ShouldShowEnginePanel(
+            _hudVisible, _enginePanelVisible, paused, inHeroCockpit);
+        bool showGraphs = HudMessagePolicy.ShouldShowTelemetryGraphs(
+            _hudVisible, _telemetryGraphsVisible, paused);
+        if (showGraphs && !_telemetryGraphPanel.Visible)
+        {
+            _telemetryGraphPanel.Visible = true;
+            _telemetryGraphPanel.RefreshPresentation(
+                GameSettings.HudScale,
+                GetViewport().GetVisibleRect().Size,
+                GameSettings.ColorVision,
+                GameSettings.HudHighContrast);
+        }
+        else
+        {
+            _telemetryGraphPanel.Visible = showGraphs;
+        }
+
+        _visualCaptionsPanel.Visible = HudMessagePolicy.ShouldShowVisualCaptions(
+            _hudVisible, GameSettings.VisualCaptionsEnabled, paused, _visualCaptionsPanel.ActiveCount);
     }
 
     private void RestartMission()
@@ -7505,7 +7814,13 @@ public partial class Main : Node3D
             _worldRoot.Position = _renderOrigin.WorldNodePosition;
         }
 
-        _renderOrigin.Globe?.Rebase(_renderOrigin.East, _renderOrigin.North);
+        if (_renderOrigin.Globe is { } globe)
+        {
+            globe.Rebase(_renderOrigin.East, _renderOrigin.North);
+            _clouds?.UpdateGlobe(
+                globe, _renderOrigin.East, _renderOrigin.North,
+                _viewRange?.OuterMeters ?? TerrainWorld.DefaultViewRangeMeters);
+        }
         _terrain?.SetRenderOrigin(_renderOrigin);
     }
 
@@ -7517,6 +7832,7 @@ public partial class Main : Node3D
         bool heroCockpit = _aircraft.HasActiveHeroCockpit;
         _crosshair.Visible = _hudVisible && !heroCockpit;
         _cockpitPanel.Visible = _hudVisible && cockpit && (!heroCockpit || _forceCockpitOverlay);
+        UpdateEnginePanelVisibility(cockpit && heroCockpit);
         if (_cockpitLight is not null)
         {
             _cockpitLight.Visible = cockpit && !heroCockpit;

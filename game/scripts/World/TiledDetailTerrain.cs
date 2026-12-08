@@ -4,8 +4,10 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Threading;
+using System.Threading.Tasks;
 using Godot;
 using FileAccess = Godot.FileAccess;
 
@@ -151,6 +153,7 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
     private readonly BlockingCollection<WorkItem> _work = new();
     private readonly ConcurrentQueue<HeightResult> _heightResults = new();
     private readonly ConcurrentQueue<OrthoResult> _orthoResults = new();
+    private readonly ReaderWriterLockSlim _fullLock = new();
     private readonly Thread? _worker;
     private volatile bool _stopping;
 
@@ -311,22 +314,48 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
         double t = Math.Clamp(distance / feather, 0, 1);
         if (t <= 0)
             return default;
-        if (!_tiles.TryGetValue(key, out Tile? tile))
+        Tile? tile;
+        _fullLock.EnterReadLock();
+        try
         {
-            tile = new Tile { Samples = ReadTileSamples(entry), Entry = entry, LastUsed = ++_clock };
-            _tiles.Add(key, tile);
-            EvictFull();
+            if (_tiles.TryGetValue(key, out tile))
+            {
+                long now = Volatile.Read(ref _clock);
+                if (now - tile.LastUsed > 256)
+                    tile.LastUsed = Interlocked.Increment(ref _clock);
+            }
         }
-        tile.LastUsed = ++_clock;
+        finally
+        {
+            _fullLock.ExitReadLock();
+        }
+
+        if (tile is null)
+        {
+            short[] samples = ReadTileSamples(entry);
+            _fullLock.EnterWriteLock();
+            try
+            {
+                if (!_tiles.TryGetValue(key, out tile))
+                {
+                    tile = new Tile { Samples = samples, Entry = entry, LastUsed = Interlocked.Increment(ref _clock) };
+                    _tiles.Add(key, tile);
+                    EvictFull();
+                }
+            }
+            finally
+            {
+                _fullLock.ExitWriteLock();
+            }
+        }
         return (SampleTile(tile, x, y, east, north), t * t * (3 - 2 * t));
     }
 
     public double HeightAt(double eastMeters, double northMeters)
     {
-        double baseHeight = _base.HeightAt(eastMeters, northMeters);
         if (HasFinerBaseCover(eastMeters, northMeters))
         {
-            return baseHeight;
+            return _base.HeightAt(eastMeters, northMeters);
         }
 
         int tileX = TileIndexEast(eastMeters);
@@ -340,39 +369,76 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
         {
             if (_focusTileX < 0)
             {
-                return baseHeight;
+                return _base.HeightAt(eastMeters, northMeters);
             }
 
             weight = RingWeight(eastMeters, northMeters);
             if (weight <= 0.0)
             {
-                return baseHeight;
+                return _base.HeightAt(eastMeters, northMeters);
             }
         }
 
         int key = Key(tileX, tileY);
-        if (!_tiles.TryGetValue(key, out Tile? tile))
-        {
-            if (!_full || !_catalogByKey.TryGetValue(key, out HeightTileEntry? entry))
-            {
-                return baseHeight;
-            }
-
-            tile = LoadTile(entry);
-            if (tile is null)
-            {
-                return baseHeight;
-            }
-
-            EvictFull();
-        }
-
+        Tile? tile;
         if (_full)
         {
-            tile.LastUsed = ++_clock;
+            _fullLock.EnterReadLock();
+            try
+            {
+                if (_tiles.TryGetValue(key, out tile))
+                {
+                    long now = Volatile.Read(ref _clock);
+                    if (now - tile.LastUsed > 256)
+                        tile.LastUsed = Interlocked.Increment(ref _clock);
+                }
+            }
+            finally
+            {
+                _fullLock.ExitReadLock();
+            }
+
+            if (tile is null)
+            {
+                _fullLock.EnterWriteLock();
+                try
+                {
+                    if (!_tiles.TryGetValue(key, out tile))
+                    {
+                        if (!_catalogByKey.TryGetValue(key, out HeightTileEntry? entry))
+                        {
+                            return _base.HeightAt(eastMeters, northMeters);
+                        }
+
+                        tile = LoadTile(entry);
+                        if (tile is null)
+                        {
+                            return _base.HeightAt(eastMeters, northMeters);
+                        }
+
+                        EvictFull();
+                    }
+
+                    tile.LastUsed = Interlocked.Increment(ref _clock);
+                }
+                finally
+                {
+                    _fullLock.ExitWriteLock();
+                }
+            }
+        }
+        else if (!_tiles.TryGetValue(key, out tile))
+        {
+            return _base.HeightAt(eastMeters, northMeters);
         }
 
         double tileHeight = SampleTile(tile, tileX, tileY, eastMeters, northMeters);
+        if (weight >= 1.0)
+        {
+            return tileHeight;
+        }
+
+        double baseHeight = _base.HeightAt(eastMeters, northMeters);
         return baseHeight + (tileHeight - baseHeight) * weight;
     }
 
@@ -427,14 +493,57 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
 
         if (immediate)
         {
+            var missing = new List<HeightTileEntry>(_desired.Count);
             foreach (int key in _desired)
             {
-                if (_tiles.ContainsKey(key) || _failed.Contains(key))
+                if (!_tiles.ContainsKey(key) && !_failed.Contains(key)
+                    && _catalogByKey.TryGetValue(key, out HeightTileEntry? entry))
                 {
-                    continue;
+                    missing.Add(entry);
                 }
+            }
 
-                LoadTile(_catalogByKey[key]);
+            if (missing.Count > 1)
+            {
+                var decoded = new short[]?[missing.Count];
+                var errors = new string?[missing.Count];
+                Parallel.For(0, missing.Count, idx =>
+                {
+                    try
+                    {
+                        decoded[idx] = ReadTileSamples(missing[idx]);
+                    }
+                    catch (Exception error)
+                    {
+                        errors[idx] = error.Message;
+                    }
+                });
+
+                for (int idx = 0; idx < missing.Count; idx++)
+                {
+                    HeightTileEntry entry = missing[idx];
+                    int key = Key(entry.X, entry.Y);
+                    if (errors[idx] is { } err)
+                    {
+                        _failed.Add(key);
+                        GD.PushError($"Could not load {_catalog.Spacing:0} m tile "
+                                     + $"{entry.X},{entry.Y}: {err}");
+                        continue;
+                    }
+
+                    _tiles[key] = new Tile
+                    {
+                        Samples = decoded[idx]!,
+                        Entry = entry,
+                        LastUsed = _clock,
+                    };
+                    _pendingHeight.Remove(key);
+                    _changes.Add(new DetailTileChange(entry.X, entry.Y, true));
+                }
+            }
+            else if (missing.Count == 1)
+            {
+                LoadTile(missing[0]);
             }
 
             return _changes.Count > 0 || FocusTileChanged || DetailOrthoChanged;
@@ -687,29 +796,42 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
         coarseCoverage = 0;
 
         var images = new Image?[9];
-        for (int oy = -1; oy <= 1; oy++)
+        var errors = new string?[9];
+        Parallel.For(0, 9, index =>
         {
-            for (int ox = -1; ox <= 1; ox++)
+            int ox = (index % 3) - 1;
+            int oy = (index / 3) - 1;
+            string path = $"{_directory}/ortho/tile_{tileX + ox:00}_"
+                + $"{tileY + oy:00}.jpg.bin";
+            if (!FileAccess.FileExists(path))
             {
-                string path = $"{_directory}/ortho/tile_{tileX + ox:00}_"
-                    + $"{tileY + oy:00}.jpg.bin";
-                if (!FileAccess.FileExists(path))
-                {
-                    continue;
-                }
+                return;
+            }
 
-                byte[] bytes = ReadFileBytes(path);
-                var tile = new Image();
-                if (bytes.Length == 0
-                    || tile.LoadJpgFromBuffer(bytes) != Error.Ok
-                    || tile.GetWidth() < 2 || tile.GetWidth() != tile.GetHeight())
-                {
-                    GD.PushError($"Terrain ortho tile could not be decoded: {path}");
-                    continue;
-                }
+            byte[] bytes = ReadFileBytes(path);
+            var tile = new Image();
+            if (bytes.Length == 0
+                || tile.LoadJpgFromBuffer(bytes) != Error.Ok
+                || tile.GetWidth() < 2 || tile.GetWidth() != tile.GetHeight())
+            {
+                errors[index] = path;
+                tile.Dispose();
+                return;
+            }
 
-                int index = (oy + 1) * 3 + ox + 1;
-                images[index] = tile;
+            images[index] = tile;
+        });
+
+        for (int index = 0; index < 9; index++)
+        {
+            if (errors[index] is { } errPath)
+            {
+                GD.PushError($"Terrain ortho tile could not be decoded: {errPath}");
+                continue;
+            }
+
+            if (images[index] is { } tile)
+            {
                 coverage |= 1 << index;
                 target = Math.Max(target, tile.GetWidth());
             }
@@ -787,6 +909,24 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
     /// </summary>
     private static Texture2D CreateOrthoTexture(Image image) =>
         ImageTexture.CreateFromImage(image);
+
+    /// <summary>
+    /// Applies any completed background ortho/height results without changing focus.
+    /// Used at the end of spawn prewarm so an already-decoded ortho ring binds immediately.
+    /// </summary>
+    internal bool CollectCompleted()
+    {
+        if (_full)
+        {
+            return false;
+        }
+
+        _changes.Clear();
+        FocusTileChanged = false;
+        DetailOrthoChanged = false;
+        ApplyCompletedWork();
+        return DetailOrthoChanged || _changes.Count > 0;
+    }
 
     private void ApplyCompletedWork()
     {
@@ -1097,14 +1237,20 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
     {
         string path = $"{_directory}/{entry.File}";
         byte[] bytes = ReadFileBytes(path);
-        int expected = _catalog.TileSize * _catalog.TileSize * sizeof(short);
+        int sampleCount = _catalog.TileSize * _catalog.TileSize;
+        int expected = sampleCount * sizeof(short);
+        var samples = GC.AllocateUninitializedArray<short>(sampleCount);
         if (entry.Compressed)
         {
             using var input = new MemoryStream(bytes, writable: false);
             using var zlib = new ZLibStream(input, CompressionMode.Decompress);
-            using var output = new MemoryStream(expected);
-            zlib.CopyTo(output);
-            bytes = output.ToArray();
+            zlib.ReadExactly(MemoryMarshal.AsBytes(samples.AsSpan()));
+            if (zlib.ReadByte() != -1)
+            {
+                throw new InvalidOperationException($"oversized compressed tile {entry.File}");
+            }
+
+            return samples;
         }
 
         if (bytes.Length != expected)
@@ -1113,7 +1259,6 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
                 $"got {bytes.Length} bytes, expected {expected}");
         }
 
-        var samples = new short[_catalog.TileSize * _catalog.TileSize];
         Buffer.BlockCopy(bytes, 0, samples, 0, bytes.Length);
         return samples;
     }
@@ -1240,5 +1385,6 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
         }
 
         _work.Dispose();
+        _fullLock.Dispose();
     }
 }

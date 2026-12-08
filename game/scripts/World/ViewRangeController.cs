@@ -6,20 +6,16 @@ using IronSkies.FlightModel.Math;
 namespace IronSkies.Game.World;
 
 /// <summary>
-/// Shared altitude- and weather-driven view-range logic (spec 0015) used by both the
-/// single-player <c>Main</c> and the multiplayer <c>MultiplayerMain</c> client.
+/// Shared altitude- and weather-driven view-range logic (spec 0015 + spec 0024 Phase 3)
+/// used by both the single-player <c>Main</c> and the multiplayer <c>MultiplayerMain</c>
+/// client.
 ///
-/// <para>It owns the small amount of per-frame state (the current outer range, the
-/// update counter and the 0.5 s tick timer) and the two altitude curves, and it drives
+/// <para>It owns the small amount of per-frame state (the current outer range, fog band,
+/// the update counter and the 0.5 s tick timer) and the two altitude curves, and it drives
 /// the three things that must agree between the two clients: the far-mesh outer radius
 /// (<see cref="TerrainWorld.SetViewRange"/>), the camera far plane and the depth-fog /
-/// haze band. The single-player behaviour is bit-identical to the pre-extraction code:
-/// the same <c>[view]</c> log line and the same numbers for calm / stormy / 6,000 m.</para>
-///
-/// <para>The caller supplies the current height above ground (or <see cref="double.NaN"/>
-/// when the local simulator does not exist yet) and the current weather preset (or
-/// <see cref="null"/> before the multiplayer weather message lands). An absent preset
-/// keeps the altitude-only curve, so the pre-spec behaviour is unchanged.</para>
+/// haze band. Regional <see cref="WeatherSample"/> inputs modulate visibility and low fog
+/// banks smoothly without causing chunk/mesh pops or altering the <c>calm</c> baseline.</para>
 /// </summary>
 public sealed class ViewRangeController
 {
@@ -32,15 +28,21 @@ public sealed class ViewRangeController
 
     private const double TickSeconds = 0.5;
     private const double ChangeThresholdMeters = 750.0;
+    private const double FogEndThresholdMeters = 150.0;
+    private const double FogBeginThresholdMeters = 80.0;
 
     private readonly Godot.Environment _environment;
     private readonly Camera3D _camera;
     private readonly TerrainWorld _terrain;
     private readonly Func<double> _aglProvider;
     private readonly Func<WeatherPreset?> _presetProvider;
+    private readonly Func<WeatherSample?>? _sampleProvider;
     private readonly bool _legacyFar;
 
     private double _outerMeters = TerrainWorld.DefaultViewRangeMeters;
+    private double _fogBegin = TerrainWorld.DefaultViewRangeMeters * 0.55;
+    private double _fogEnd = TerrainWorld.DefaultViewRangeMeters;
+    private double _fogDensity = 1.0;
     private double _agl = double.NaN;
     private double _timer;
     private int _updates;
@@ -51,17 +53,19 @@ public sealed class ViewRangeController
         TerrainWorld terrain,
         Func<double> aglProvider,
         Func<WeatherPreset?> presetProvider,
-        bool legacyFar = false)
+        bool legacyFar = false,
+        Func<WeatherSample?>? sampleProvider = null)
     {
         _environment = environment;
         _camera = camera;
         _terrain = terrain;
         _aglProvider = aglProvider;
         _presetProvider = presetProvider;
+        _sampleProvider = sampleProvider;
         _legacyFar = legacyFar;
     }
 
-    /// <summary>Current outer range in metres (the far-mesh radius and fog end).</summary>
+    /// <summary>Current outer range in metres (the far-mesh radius and far-edge fog end).</summary>
     public double OuterMeters => _outerMeters;
 
     /// <summary>Last height above ground the range was computed at (metres).</summary>
@@ -86,10 +90,7 @@ public sealed class ViewRangeController
 
     /// <summary>
     /// Visible range by altitude above ground (spec 0015): 100 km at ≤500 m AGL,
-    /// 125 km at 3,000 m, 150 km at 6,000 m and above, linear between. The low
-    /// band is deliberately 100 km rather than the brief's illustrative 40 km:
-    /// the Zugspitze is 92 km from Munich and the owner's request is to see it
-    /// from low level too; denser low-altitude haze keeps the near field the same.
+    /// 125 km at 3,000 m, 150 km at 6,000 m and above, linear between.
     /// </summary>
     public static double ViewRangeForAltitude(double aglMeters)
     {
@@ -114,9 +115,7 @@ public sealed class ViewRangeController
     /// <summary>
     /// Clear-weather altitude range (spec 0015 remaining work 1): 100 km at ≤500 m AGL
     /// rising to 200 km at 6,000 m, so a clear preset can render distant mountains at
-    /// altitude. Used only when the preset carries a visibility; the pre-spec
-    /// <see cref="ViewRangeForAltitude"/> (100–150 km) is used when it does not, so an
-    /// absent visibility key is bit-identical to the pre-spec behaviour.
+    /// altitude.
     /// </summary>
     public static double ClearViewRangeForAltitude(double aglMeters)
     {
@@ -134,10 +133,9 @@ public sealed class ViewRangeController
     }
 
     /// <summary>
-    /// Recomputes the outer range, far plane and fog from the current AGL and preset.
-    /// <paramref name="force"/> applies the change even when the outer range moved less
-    /// than <see cref="ChangeThresholdMeters"/> (used once at spawn / on the weather
-    /// message so the <c>[view]</c> line is logged immediately).
+    /// Recomputes the outer range, far plane and fog from the current AGL, regional
+    /// sample, and preset. <paramref name="force"/> applies the change even when the
+    /// outer range moved less than <see cref="ChangeThresholdMeters"/>.
     /// </summary>
     public void UpdateViewRange(bool force = false)
     {
@@ -154,23 +152,33 @@ public sealed class ViewRangeController
 
         double agl = Math.Max(0.0, rawAgl);
 
-        // The outer band and the fog come from the preset visibility when it is set
-        // (spec 0015 remaining work 3); without it the altitude-only curve is used
-        // (bit-identical to the pre-spec behaviour). The visibility is visual only.
         WeatherPreset? preset = _presetProvider();
+        WeatherSample? sample = _sampleProvider?.Invoke();
+        double? visibilityKm = sample is { VisibilityKm: double sVis }
+            ? sVis
+            : preset?.VisibilityKm;
+        double? hazeTopAglM = null;
+        if (sample is { } s)
+        {
+            if (s.FogTopMslM is double fogTopMsl)
+            {
+                double groundM = s.AltitudeMslM - s.AltitudeAglM;
+                hazeTopAglM = Math.Max(0.0, fogTopMsl - groundM);
+            }
+        }
+        else
+        {
+            hazeTopAglM = preset?.HazeTopM;
+        }
+
         double outer;
         double sigma = double.NaN;
         double effectiveVisibilityKm = double.NaN;
-        if (preset?.VisibilityKm is double visibilityKm)
+        if (visibilityKm is double visKm)
         {
-            // Koschmieder extinction at the camera AGL, thinned above the haze top.
-            sigma = WeatherVisibility.ExtinctionAtAgl(
-                visibilityKm, preset.HazeTopM, agl);
+            sigma = WeatherVisibility.ExtinctionAtAgl(visKm, hazeTopAglM, agl);
             effectiveVisibilityKm =
                 WeatherVisibility.KoschmiederConstant / sigma / 1000.0;
-            // Render 1.5x the effective visibility (a smooth fade past the 5 % contrast
-            // distance), capped by the clear-weather altitude range and the 200 km far-mesh
-            // limit, and never below the near-mesh minimum.
             double clearRange = ClearViewRangeForAltitude(agl);
             double visRange = 1.5 * effectiveVisibilityKm * 1000.0;
             outer = DeterministicMath.Clamp(
@@ -184,54 +192,109 @@ public sealed class ViewRangeController
 
         if (_terrain.Globe?.ShowHorizon == true)
         {
-            // At 8 km the sea tangent is beyond the normal weather/LOD cap.
             outer = FarTerrainLod.HorizonProbeRadiusMeters;
             _environment.FogEnabled = false;
         }
 
-        if (!force && Math.Abs(outer - _outerMeters) < ChangeThresholdMeters)
+        ComputeFogBand(
+            outer, sigma, effectiveVisibilityKm,
+            out double fogBegin, out double fogEnd,
+            out float fogCurve, out double fogDensity,
+            out float fogSkyAffect, out float fogAerialPerspective);
+
+        bool rangeChanged = force || Math.Abs(outer - _outerMeters) >= ChangeThresholdMeters;
+        bool fogChanged = rangeChanged
+            || Math.Abs(fogEnd - _fogEnd) >= FogEndThresholdMeters
+            || Math.Abs(fogBegin - _fogBegin) >= FogBeginThresholdMeters
+            || Math.Abs(fogDensity - _fogDensity) >= 0.01;
+
+        if (!rangeChanged && !fogChanged)
         {
             return;
         }
 
-        _outerMeters = outer;
         _agl = agl;
-        _terrain.SetViewRange(outer);
-        _camera.Far = Mathf.Max(MaxViewDistance, (float)outer + 15_000.0f);
-        if (!_legacyFar)
+        if (rangeChanged)
         {
-            if (!double.IsNaN(sigma))
-            {
-                // Koschmieder fog: clear to a quarter of the range, then ramping to the
-                // Koschmieder opacity over the rest so the far-mesh edge is hidden. The
-                // 0.9 floor keeps the edge >= 90 % hazed even in clear air at altitude.
-                double begin = outer * 0.25;
-                double density = 1.0 - DeterministicMath.Exp(-sigma * (outer - begin));
-                _environment.FogDepthBegin = (float)begin;
-                _environment.FogDepthEnd = (float)outer;
-                _environment.FogDepthCurve = 2.0f;
-                _environment.FogDensity =
-                    (float)DeterministicMath.Clamp(density, 0.9, 1.0);
-            }
-            else
-            {
-                // No visibility data: today's altitude-curve fog (bit-identical).
-                _environment.FogDepthBegin = (float)(outer * 0.55);
-                _environment.FogDepthEnd = (float)outer;
-                _environment.FogDepthCurve = 2.0f;
-                _environment.FogDensity = 1.0f;
-            }
+            _outerMeters = outer;
+            _terrain.SetViewRange(outer);
+            _camera.Far = Mathf.Max(MaxViewDistance, (float)outer + 15_000.0f);
         }
 
-        _updates++;
-        if (force || _updates <= 2 || _updates % 5 == 0)
+        if (!_legacyFar && fogChanged)
         {
-            string visibility = double.IsNaN(effectiveVisibilityKm)
-                ? "alt"
-                : $"{effectiveVisibilityKm:0}";
-            string fog = double.IsNaN(sigma) ? "alt" : $"{_environment.FogDensity:0.00}";
-            GD.Print($"[view] preset={preset?.Name ?? "none"} visibility={visibility} km "
-                     + $"fog={fog} outer={outer / 1000.0:0.0} km agl={agl:0}");
+            _fogBegin = fogBegin;
+            _fogEnd = fogEnd;
+            _fogDensity = fogDensity;
+            _environment.FogDepthBegin = (float)fogBegin;
+            _environment.FogDepthEnd = (float)fogEnd;
+            _environment.FogDepthCurve = fogCurve;
+            _environment.FogDensity = (float)fogDensity;
+            _environment.FogSkyAffect = fogSkyAffect;
+            _environment.FogAerialPerspective = fogAerialPerspective;
         }
+
+        if (rangeChanged)
+        {
+            _updates++;
+            if (force || _updates <= 2 || _updates % 5 == 0)
+            {
+                string visibility = double.IsNaN(effectiveVisibilityKm)
+                    ? "alt"
+                    : $"{effectiveVisibilityKm:0}";
+                string fog = double.IsNaN(sigma) ? "alt" : $"{_environment.FogDensity:0.00}";
+                GD.Print($"[view] preset={preset?.Name ?? "none"} visibility={visibility} km "
+                         + $"fog={fog} outer={outer / 1000.0:0.0} km agl={agl:0}");
+            }
+        }
+    }
+
+    private static void ComputeFogBand(
+        double outer,
+        double sigma,
+        double effectiveVisibilityKm,
+        out double fogBegin,
+        out double fogEnd,
+        out float fogCurve,
+        out double fogDensity,
+        out float fogSkyAffect,
+        out float fogAerialPerspective)
+    {
+        if (double.IsNaN(sigma))
+        {
+            fogBegin = outer * 0.55;
+            fogEnd = outer;
+            fogCurve = 2.0f;
+            fogDensity = 1.0;
+            fogSkyAffect = 0.30f;
+            fogAerialPerspective = 0.65f;
+            return;
+        }
+
+        // Preserve calm/breezy/gusty/stormy (>= 9 km visibility) bit-identically.
+        if (effectiveVisibilityKm >= 8.5)
+        {
+            fogBegin = outer * 0.25;
+            fogEnd = outer;
+            fogCurve = 2.0f;
+            double clearDensity = 1.0 - DeterministicMath.Exp(-sigma * (outer - fogBegin));
+            fogDensity = DeterministicMath.Clamp(clearDensity, 0.9, 1.0);
+            fogSkyAffect = 0.30f;
+            fogAerialPerspective = 0.65f;
+            return;
+        }
+
+        // Dense fog bank / heavy storm / whiteout (< 8.5 km): pull the depth-fog band inward
+        // to match the true meteorological visibility V instead of the 30 km min mesh radius.
+        double bankWeight = 1.0 - WeatherVisualParams.SmoothStep(1.2, 8.5, effectiveVisibilityKm);
+        double visScale = effectiveVisibilityKm < 4.0 ? 1.5 : 2.1;
+        double visEnd = DeterministicMath.Clamp(visScale * effectiveVisibilityKm * 1000.0, 500.0, outer);
+        fogEnd = visEnd + (outer - visEnd) * (1.0 - bankWeight);
+        fogBegin = fogEnd * (0.25 - 0.16 * bankWeight);
+        fogCurve = (float)(2.0 - 0.70 * bankWeight);
+        double bankDensity = 1.0 - DeterministicMath.Exp(-sigma * (fogEnd - fogBegin));
+        fogDensity = DeterministicMath.Clamp(bankDensity, 0.92, 1.0);
+        fogSkyAffect = (float)(0.30 + 0.46 * bankWeight);
+        fogAerialPerspective = (float)(0.65 - 0.35 * bankWeight);
     }
 }

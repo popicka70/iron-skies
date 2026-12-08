@@ -31,4 +31,24 @@ public static class HudMessagePolicy
             || missionOver
             || ShouldShowTakeoffPrompt(hudVisible, replaying, onGround, tick);
     }
+
+    public static bool ShouldShowEnginePanel(
+        bool hudVisible,
+        bool enginePanelEnabled,
+        bool paused,
+        bool inHeroCockpit) =>
+        hudVisible && enginePanelEnabled && !paused && !inHeroCockpit;
+
+    public static bool ShouldShowTelemetryGraphs(
+        bool hudVisible,
+        bool telemetryGraphsEnabled,
+        bool paused) =>
+        hudVisible && telemetryGraphsEnabled && !paused;
+
+    public static bool ShouldShowVisualCaptions(
+        bool hudVisible,
+        bool visualCaptionsEnabled,
+        bool paused,
+        int activeCaptionCount) =>
+        hudVisible && visualCaptionsEnabled && !paused && activeCaptionCount > 0;
 }

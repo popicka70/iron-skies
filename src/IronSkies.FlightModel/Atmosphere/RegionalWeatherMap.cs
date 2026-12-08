@@ -1,0 +1,693 @@
+using IronSkies.FlightModel.Math;
+
+namespace IronSkies.FlightModel.Atmosphere;
+
+/// <summary>
+/// Deterministic, allocation-free continental weather field over WGS84 coordinates.
+/// Blends regional cells (<see cref="WeatherRegion"/>) with smooth cosine falloff and
+/// falls back continuously to the preset's global baseline outside cell radii.
+/// </summary>
+public sealed class RegionalWeatherMap
+{
+    public const int MaxRegions = 64;
+    public const double EarthRadiusKm = 6_371.0;
+    public const double DefaultClearVisibilityKm = 80.0;
+
+    private readonly double _baseWindSpeedMs;
+    private readonly double _baseWindDirectionDeg;
+    private readonly double _baseShearExponent;
+    private readonly double _baseGradientHeightM;
+    private readonly double _baseSurfaceTurbulence;
+    private readonly double _baseTurbulenceScaleHeightM;
+    private readonly double _baseTurbulenceFloor;
+    private readonly double? _baseVisibilityKm;
+    private readonly double? _baseHazeTopAglM;
+    private readonly double _baseTempOffsetC;
+    private readonly double? _baseFreezingLevelMslM;
+    private readonly CloudLayerSpec[] _baseCloudLayers;
+    private readonly CloudLayerSpec _baseLowCloud;
+    private readonly CloudLayerSpec _baseMidCloud;
+    private readonly CloudLayerSpec _baseHighCloud;
+    private readonly PrecipitationKind? _baseExplicitPrecipKind;
+    private readonly double _basePrecipIntensity;
+    private readonly double _baseThunderstormActivity;
+    private readonly WeatherRegion[] _regions;
+
+    public RegionalWeatherMap(
+        double surfaceWindSpeedMs,
+        double surfaceWindDirectionDeg,
+        double shearExponent,
+        double gradientHeightM,
+        double surfaceTurbulence,
+        double turbulenceScaleHeightM,
+        double turbulenceFloor,
+        double? visibilityKm = null,
+        double? hazeTopM = null,
+        double surfaceTemperatureOffsetC = 0.0,
+        double? freezingLevelMslM = null,
+        CloudLayerSpec[]? cloudLayers = null,
+        PrecipitationKind? precipitationKind = null,
+        double precipitationIntensity = 0.0,
+        double thunderstormActivity = 0.0,
+        WeatherRegion[]? regions = null)
+    {
+        WeatherRegion.ValidateAtmosphericParameters(
+            surfaceWindSpeedMs,
+            surfaceWindDirectionDeg,
+            shearExponent,
+            gradientHeightM,
+            surfaceTurbulence,
+            turbulenceScaleHeightM,
+            turbulenceFloor,
+            visibilityKm,
+            hazeTopM,
+            surfaceTemperatureOffsetC,
+            freezingLevelMslM,
+            precipitationKind,
+            precipitationIntensity,
+            thunderstormActivity);
+
+        if (regions is not null && regions.Length > MaxRegions)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(regions),
+                $"A weather preset may define at most {MaxRegions} regions (got {regions.Length}).");
+        }
+
+        _baseWindSpeedMs = surfaceWindSpeedMs;
+        _baseWindDirectionDeg = WeatherRegion.NormalizeDirection(surfaceWindDirectionDeg);
+        _baseShearExponent = shearExponent;
+        _baseGradientHeightM = gradientHeightM;
+        _baseSurfaceTurbulence = surfaceTurbulence;
+        _baseTurbulenceScaleHeightM = turbulenceScaleHeightM;
+        _baseTurbulenceFloor = turbulenceFloor;
+        _baseVisibilityKm = visibilityKm;
+        _baseHazeTopAglM = hazeTopM;
+        _baseTempOffsetC = surfaceTemperatureOffsetC;
+        _baseFreezingLevelMslM = freezingLevelMslM;
+        _baseCloudLayers = WeatherRegion.CopyAndValidateCloudLayers(cloudLayers);
+        CloudLayerSpec.BakeCanonicalBands(
+            _baseCloudLayers,
+            out _baseLowCloud,
+            out _baseMidCloud,
+            out _baseHighCloud);
+        _baseExplicitPrecipKind = precipitationKind;
+        _basePrecipIntensity = precipitationIntensity;
+        _baseThunderstormActivity = thunderstormActivity;
+
+        if (regions is null || regions.Length == 0)
+        {
+            _regions = Array.Empty<WeatherRegion>();
+        }
+        else
+        {
+            _regions = new WeatherRegion[regions.Length];
+            for (int i = 0; i < regions.Length; i++)
+            {
+                _regions[i] = regions[i]
+                    ?? throw new ArgumentNullException(nameof(regions), $"Region #{i} is null.");
+            }
+        }
+    }
+
+    public IReadOnlyList<WeatherRegion> Regions => _regions;
+    public IReadOnlyList<CloudLayerSpec> BaselineCloudLayers => _baseCloudLayers;
+
+    /// <summary>
+    /// Haversine great-circle distance (km) on a spherical Earth of radius
+    /// <see cref="EarthRadiusKm"/>, evaluated solely with <see cref="DeterministicMath"/>.
+    /// </summary>
+    public static double GreatCircleDistanceKm(
+        double lat1Deg,
+        double lon1Deg,
+        double lat2Deg,
+        double lon2Deg)
+    {
+        double lat1 = lat1Deg * DeterministicMath.DegToRad;
+        double lat2 = lat2Deg * DeterministicMath.DegToRad;
+        double dLat = (lat2Deg - lat1Deg) * DeterministicMath.DegToRad;
+        double dLon = WrapLongitudeDeltaDeg(lon2Deg - lon1Deg) * DeterministicMath.DegToRad;
+
+        double sinHalfLat = DeterministicMath.Sin(dLat * 0.5);
+        double sinHalfLon = DeterministicMath.Sin(dLon * 0.5);
+        double a = sinHalfLat * sinHalfLat
+            + DeterministicMath.Cos(lat1) * DeterministicMath.Cos(lat2) * sinHalfLon * sinHalfLon;
+        a = DeterministicMath.Clamp(a, 0.0, 1.0);
+        double c = 2.0 * DeterministicMath.Atan2(
+            DeterministicMath.Sqrt(a),
+            DeterministicMath.Sqrt(1.0 - a));
+        return EarthRadiusKm * c;
+    }
+
+    /// <summary>
+    /// Evaluates the regional weather field at (<paramref name="latDeg"/>,
+    /// <paramref name="lonDeg"/>, <paramref name="altMslM"/>) and simulation time
+    /// <paramref name="simTimeSec"/>. Strictly deterministic and allocation-free.
+    /// </summary>
+    public WeatherSample SampleAt(
+        double latDeg,
+        double lonDeg,
+        double altMslM,
+        double simTimeSec,
+        double groundHeightM = 0.0)
+    {
+        if (!double.IsFinite(latDeg))
+        {
+            throw new ArgumentOutOfRangeException(nameof(latDeg), "Latitude must be finite.");
+        }
+
+        if (!double.IsFinite(lonDeg))
+        {
+            throw new ArgumentOutOfRangeException(nameof(lonDeg), "Longitude must be finite.");
+        }
+
+        if (!double.IsFinite(altMslM))
+        {
+            throw new ArgumentOutOfRangeException(nameof(altMslM), "Altitude must be finite.");
+        }
+
+        if (!double.IsFinite(simTimeSec))
+        {
+            throw new ArgumentOutOfRangeException(nameof(simTimeSec), "Simulation time must be finite.");
+        }
+
+        if (!double.IsFinite(groundHeightM))
+        {
+            throw new ArgumentOutOfRangeException(nameof(groundHeightM), "Ground height must be finite.");
+        }
+
+        double lat = DeterministicMath.Clamp(latDeg, -90.0, 90.0);
+        double lon = WrapLongitudeDeg(lonDeg);
+        double agl = altMslM - groundHeightM;
+
+        if (_regions.Length == 0)
+        {
+            return SampleBaselineOnly(lat, lon, altMslM, agl, simTimeSec, groundHeightM);
+        }
+
+        // Pass 1: accumulate region coverage union and weighted influence (zero allocations).
+        int activeCount = 0;
+        double outsideProduct = 1.0;
+        double totalInfluence = 0.0;
+
+        for (int i = 0; i < _regions.Length; i++)
+        {
+            WeatherRegion region = _regions[i];
+            double distKm = GreatCircleDistanceKm(lat, lon, region.LatDeg, region.LonDeg);
+            double falloff = region.FalloffAtDistanceKm(distKm);
+            if (falloff <= 0.0)
+            {
+                continue;
+            }
+
+            activeCount++;
+            outsideProduct *= 1.0 - falloff;
+            totalInfluence += falloff * region.Weight;
+        }
+
+        if (activeCount == 0 || totalInfluence <= 0.0)
+        {
+            return SampleBaselineOnly(lat, lon, altMslM, agl, simTimeSec, groundHeightM);
+        }
+
+        double regionalShare = DeterministicMath.Clamp(1.0 - outsideProduct, 0.0, 1.0);
+        double baselineAlpha = 1.0 - regionalShare;
+
+        // Pass 2: blend baseline + active regions with partition-of-unity weights.
+        double windEast = 0.0;
+        double windNorth = 0.0;
+        double turbulence = 0.0;
+        double tempOffset = 0.0;
+        double freezingLevel = 0.0;
+        double thunderstorm = 0.0;
+
+        bool hasAnyVisibility = _baseVisibilityKm is not null;
+        if (!hasAnyVisibility)
+        {
+            for (int i = 0; i < _regions.Length; i++)
+            {
+                WeatherRegion region = _regions[i];
+                if (region.VisibilityKm is null)
+                {
+                    continue;
+                }
+
+                double distKm = GreatCircleDistanceKm(lat, lon, region.LatDeg, region.LonDeg);
+                if (region.FalloffAtDistanceKm(distKm) > 0.0)
+                {
+                    hasAnyVisibility = true;
+                    break;
+                }
+            }
+        }
+
+        double extinctionSum = 0.0;
+        double fogTopNum = 0.0;
+        double fogTopDen = 0.0;
+
+        double rainIntensity = 0.0;
+        double snowIntensity = 0.0;
+
+        var lowAcc = default(CloudBandAccumulator);
+        var midAcc = default(CloudBandAccumulator);
+        var highAcc = default(CloudBandAccumulator);
+
+        if (baselineAlpha > 0.0)
+        {
+            Vec3 baseWind = WeatherRegion.EvaluateWindAt(
+                _baseWindSpeedMs,
+                _baseWindDirectionDeg,
+                _baseShearExponent,
+                _baseGradientHeightM,
+                agl);
+            windEast += baselineAlpha * baseWind.X;
+            windNorth += baselineAlpha * baseWind.Y;
+
+            double baseTurb = WeatherRegion.EvaluateTurbulenceAt(
+                _baseSurfaceTurbulence,
+                _baseTurbulenceScaleHeightM,
+                _baseTurbulenceFloor,
+                agl);
+            turbulence += baselineAlpha * baseTurb;
+            tempOffset += baselineAlpha * _baseTempOffsetC;
+
+            double baseFreeze = _baseFreezingLevelMslM
+                ?? WeatherRegion.DeriveFreezingLevelMslM(_baseTempOffsetC);
+            freezingLevel += baselineAlpha * baseFreeze;
+            thunderstorm += baselineAlpha * _baseThunderstormActivity;
+
+            if (hasAnyVisibility)
+            {
+                double vis = _baseVisibilityKm ?? DefaultClearVisibilityKm;
+                extinctionSum += baselineAlpha * WeatherVisibility.ExtinctionPerMeter(vis);
+            }
+
+            if (_baseHazeTopAglM is not null)
+            {
+                double baseFogMsl = groundHeightM + _baseHazeTopAglM.Value;
+                fogTopNum += baselineAlpha * baseFogMsl;
+                fogTopDen += baselineAlpha;
+            }
+
+            AccumulatePrecipitation(
+                baselineAlpha,
+                _baseExplicitPrecipKind,
+                _basePrecipIntensity,
+                altMslM,
+                baseFreeze,
+                ref rainIntensity,
+                ref snowIntensity);
+
+            lowAcc.Add(baselineAlpha, _baseLowCloud);
+            midAcc.Add(baselineAlpha, _baseMidCloud);
+            highAcc.Add(baselineAlpha, _baseHighCloud);
+        }
+
+        for (int i = 0; i < _regions.Length; i++)
+        {
+            WeatherRegion region = _regions[i];
+            double distKm = GreatCircleDistanceKm(lat, lon, region.LatDeg, region.LonDeg);
+            double falloff = region.FalloffAtDistanceKm(distKm);
+            if (falloff <= 0.0)
+            {
+                continue;
+            }
+
+            double alpha = regionalShare * (falloff * region.Weight / totalInfluence);
+            if (alpha <= 0.0)
+            {
+                continue;
+            }
+
+            Vec3 regWind = region.WindAt(agl);
+            windEast += alpha * regWind.X;
+            windNorth += alpha * regWind.Y;
+            turbulence += alpha * region.TurbulenceAt(agl);
+            tempOffset += alpha * region.SurfaceTemperatureOffsetC;
+
+            double regFreeze = region.EffectiveFreezingLevelMslM;
+            freezingLevel += alpha * regFreeze;
+            thunderstorm += alpha * region.ThunderstormActivity;
+
+            if (hasAnyVisibility)
+            {
+                double vis = region.VisibilityKm ?? DefaultClearVisibilityKm;
+                extinctionSum += alpha * WeatherVisibility.ExtinctionPerMeter(vis);
+            }
+
+            if (region.FogTopMslM is not null)
+            {
+                fogTopNum += alpha * region.FogTopMslM.Value;
+                fogTopDen += alpha;
+            }
+            else if (_baseHazeTopAglM is not null)
+            {
+                fogTopNum += alpha * (groundHeightM + _baseHazeTopAglM.Value);
+                fogTopDen += alpha;
+            }
+
+            AccumulatePrecipitation(
+                alpha,
+                region.ExplicitPrecipitationKind,
+                region.PrecipitationIntensity,
+                altMslM,
+                regFreeze,
+                ref rainIntensity,
+                ref snowIntensity);
+
+            lowAcc.Add(alpha, region.LowCloud);
+            midAcc.Add(alpha, region.MidCloud);
+            highAcc.Add(alpha, region.HighCloud);
+        }
+
+        Vec3 windEnu = new(windEast, windNorth, 0.0);
+        double windSpeed = windEnu.Length;
+        double windDir = windSpeed > 1e-9
+            ? WeatherRegion.NormalizeDirection(
+                DeterministicMath.Atan2(-windEast, -windNorth) / DeterministicMath.DegToRad)
+            : 0.0;
+
+        double? visibilityKm = hasAnyVisibility && extinctionSum > 0.0
+            ? WeatherVisibility.KoschmiederConstant / extinctionSum / 1_000.0
+            : null;
+        double? fogTopMslM = fogTopDen > 0.0 ? fogTopNum / fogTopDen : null;
+
+        CloudLayerSpec lowCloud = lowAcc.Resolve();
+        CloudLayerSpec midCloud = midAcc.Resolve();
+        CloudLayerSpec highCloud = highAcc.Resolve();
+
+        return BuildSample(
+            lat,
+            lon,
+            altMslM,
+            agl,
+            simTimeSec,
+            windEnu,
+            windSpeed,
+            windDir,
+            DeterministicMath.Clamp(turbulence, 0.0, 1.0),
+            visibilityKm,
+            fogTopMslM,
+            tempOffset,
+            freezingLevel,
+            lowCloud,
+            midCloud,
+            highCloud,
+            rainIntensity,
+            snowIntensity,
+            DeterministicMath.Clamp(thunderstorm, 0.0, 1.0),
+            activeCount);
+    }
+
+    private WeatherSample SampleBaselineOnly(
+        double lat,
+        double lon,
+        double altMslM,
+        double agl,
+        double simTimeSec,
+        double groundHeightM)
+    {
+        Vec3 windEnu = WeatherRegion.EvaluateWindAt(
+            _baseWindSpeedMs,
+            _baseWindDirectionDeg,
+            _baseShearExponent,
+            _baseGradientHeightM,
+            agl);
+        double windSpeed = windEnu.Length;
+        double windDir = windSpeed > 1e-9 ? _baseWindDirectionDeg : 0.0;
+
+        double turbulence = WeatherRegion.EvaluateTurbulenceAt(
+            _baseSurfaceTurbulence,
+            _baseTurbulenceScaleHeightM,
+            _baseTurbulenceFloor,
+            agl);
+
+        double freezingLevel = _baseFreezingLevelMslM
+            ?? WeatherRegion.DeriveFreezingLevelMslM(_baseTempOffsetC);
+
+        double? fogTopMslM = _baseHazeTopAglM is null
+            ? null
+            : groundHeightM + _baseHazeTopAglM.Value;
+
+        double rainIntensity = 0.0;
+        double snowIntensity = 0.0;
+        AccumulatePrecipitation(
+            1.0,
+            _baseExplicitPrecipKind,
+            _basePrecipIntensity,
+            altMslM,
+            freezingLevel,
+            ref rainIntensity,
+            ref snowIntensity);
+
+        return BuildSample(
+            lat,
+            lon,
+            altMslM,
+            agl,
+            simTimeSec,
+            windEnu,
+            windSpeed,
+            windDir,
+            turbulence,
+            _baseVisibilityKm,
+            fogTopMslM,
+            _baseTempOffsetC,
+            freezingLevel,
+            _baseLowCloud,
+            _baseMidCloud,
+            _baseHighCloud,
+            rainIntensity,
+            snowIntensity,
+            _baseThunderstormActivity,
+            activeRegionCount: 0);
+    }
+
+    private static WeatherSample BuildSample(
+        double lat,
+        double lon,
+        double altMslM,
+        double agl,
+        double simTimeSec,
+        Vec3 windEnu,
+        double windSpeed,
+        double windDir,
+        double turbulence,
+        double? visibilityKm,
+        double? fogTopMslM,
+        double tempOffsetC,
+        double freezingLevelMslM,
+        CloudLayerSpec lowCloud,
+        CloudLayerSpec midCloud,
+        CloudLayerSpec highCloud,
+        double rainIntensity,
+        double snowIntensity,
+        double thunderstormActivity,
+        int activeRegionCount)
+    {
+        double tempK = DeterministicMath.Max(100.0, Isa.Temperature(altMslM) + tempOffsetC);
+
+        double totalCloudCoverage = 1.0
+            - (1.0 - lowCloud.Coverage)
+            * (1.0 - midCloud.Coverage)
+            * (1.0 - highCloud.Coverage);
+        totalCloudCoverage = DeterministicMath.Clamp(totalCloudCoverage, 0.0, 1.0);
+
+        double lowestBase = double.PositiveInfinity;
+        double highestTop = 0.0;
+        bool hasStormCell = false;
+
+        if (lowCloud.IsActive)
+        {
+            lowestBase = DeterministicMath.Min(lowestBase, lowCloud.BaseMslM);
+            highestTop = DeterministicMath.Max(highestTop, lowCloud.TopMslM);
+            hasStormCell |= lowCloud.IsStormCell;
+        }
+
+        if (midCloud.IsActive)
+        {
+            lowestBase = DeterministicMath.Min(lowestBase, midCloud.BaseMslM);
+            highestTop = DeterministicMath.Max(highestTop, midCloud.TopMslM);
+            hasStormCell |= midCloud.IsStormCell;
+        }
+
+        if (highCloud.IsActive)
+        {
+            lowestBase = DeterministicMath.Min(lowestBase, highCloud.BaseMslM);
+            highestTop = DeterministicMath.Max(highestTop, highCloud.TopMslM);
+            hasStormCell |= highCloud.IsStormCell;
+        }
+
+        if (!double.IsFinite(lowestBase))
+        {
+            lowestBase = 0.0;
+        }
+
+        rainIntensity = DeterministicMath.Clamp(rainIntensity, 0.0, 1.0);
+        snowIntensity = DeterministicMath.Clamp(snowIntensity, 0.0, 1.0);
+        double precipIntensity = DeterministicMath.Clamp(rainIntensity + snowIntensity, 0.0, 1.0);
+
+        PrecipitationKind precipKind;
+        if (precipIntensity <= 1e-6)
+        {
+            precipIntensity = 0.0;
+            rainIntensity = 0.0;
+            snowIntensity = 0.0;
+            precipKind = PrecipitationKind.None;
+        }
+        else
+        {
+            precipKind = snowIntensity >= rainIntensity
+                ? PrecipitationKind.Snow
+                : PrecipitationKind.Rain;
+        }
+
+        double lightning = ComputeLightningIntensity(lat, lon, simTimeSec, thunderstormActivity);
+
+        return new WeatherSample(
+            LatitudeDeg: lat,
+            LongitudeDeg: lon,
+            AltitudeMslM: altMslM,
+            AltitudeAglM: agl,
+            WindVelocityEnu: windEnu,
+            WindSpeedMs: windSpeed,
+            WindDirectionDeg: windDir,
+            TurbulenceIntensity: turbulence,
+            VisibilityKm: visibilityKm,
+            FogTopMslM: fogTopMslM,
+            SurfaceTemperatureOffsetC: tempOffsetC,
+            TemperatureK: tempK,
+            FreezingLevelMslM: freezingLevelMslM,
+            LowCloud: lowCloud,
+            MidCloud: midCloud,
+            HighCloud: highCloud,
+            TotalCloudCoverage: totalCloudCoverage,
+            LowestCloudBaseMslM: lowestBase,
+            HighestCloudTopMslM: highestTop,
+            HasStormCell: hasStormCell,
+            PrecipitationKind: precipKind,
+            PrecipitationIntensity: precipIntensity,
+            RainIntensity: rainIntensity,
+            SnowIntensity: snowIntensity,
+            ThunderstormActivity: thunderstormActivity,
+            LightningIntensity: lightning,
+            ActiveRegionCount: activeRegionCount);
+    }
+
+    private static void AccumulatePrecipitation(
+        double alpha,
+        PrecipitationKind? explicitKind,
+        double intensity,
+        double altMslM,
+        double freezingLevelMslM,
+        ref double rainIntensity,
+        ref double snowIntensity)
+    {
+        if (intensity <= 0.0 || alpha <= 0.0)
+        {
+            return;
+        }
+
+        PrecipitationKind resolved = explicitKind
+            ?? (altMslM >= freezingLevelMslM ? PrecipitationKind.Snow : PrecipitationKind.Rain);
+
+        if (resolved == PrecipitationKind.Snow)
+        {
+            snowIntensity += alpha * intensity;
+        }
+        else if (resolved == PrecipitationKind.Rain)
+        {
+            rainIntensity += alpha * intensity;
+        }
+    }
+
+    internal static double ComputeLightningIntensity(
+        double latDeg,
+        double lonDeg,
+        double simTimeSec,
+        double thunderstormActivity)
+    {
+        if (thunderstormActivity <= 0.0)
+        {
+            return 0.0;
+        }
+
+        double spatialPhase = latDeg * 0.37 + lonDeg * 0.53;
+        double waveA = DeterministicMath.Sin(simTimeSec * 2.3 + spatialPhase);
+        double waveB = DeterministicMath.Sin(simTimeSec * 5.7 + spatialPhase * 1.9);
+        double combined = 0.5 * (waveA * waveB + 1.0);
+        // Raise to a sharp peak so lightning flashes briefly rather than glowing continuously.
+        double flash = combined * combined;
+        flash *= flash;
+        return DeterministicMath.Clamp(flash * thunderstormActivity, 0.0, 1.0);
+    }
+
+    private static double WrapLongitudeDeg(double lonDeg)
+    {
+        double wrapped = (lonDeg + 180.0) % 360.0;
+        if (wrapped < 0.0)
+        {
+            wrapped += 360.0;
+        }
+
+        return wrapped - 180.0;
+    }
+
+    private static double WrapLongitudeDeltaDeg(double dLonDeg)
+    {
+        double wrapped = (dLonDeg + 180.0) % 360.0;
+        if (wrapped < 0.0)
+        {
+            wrapped += 360.0;
+        }
+
+        return wrapped - 180.0;
+    }
+
+    private struct CloudBandAccumulator
+    {
+        private double _coverageSum;
+        private double _baseWeightedSum;
+        private double _topWeightedSum;
+        private double _stormWeightedSum;
+        private double _geometryWeightSum;
+
+        public void Add(double alpha, CloudLayerSpec layer)
+        {
+            if (alpha <= 0.0 || layer.Coverage <= 0.0)
+            {
+                return;
+            }
+
+            double w = alpha * layer.Coverage;
+            _coverageSum += w;
+            _baseWeightedSum += w * layer.BaseMslM;
+            _topWeightedSum += w * layer.TopMslM;
+            if (layer.IsStormCell)
+            {
+                _stormWeightedSum += w;
+            }
+
+            _geometryWeightSum += w;
+        }
+
+        public readonly CloudLayerSpec Resolve()
+        {
+            if (_coverageSum <= 1e-6 || _geometryWeightSum <= 0.0)
+            {
+                return default;
+            }
+
+            double coverage = DeterministicMath.Clamp(_coverageSum, 0.0, 1.0);
+            double baseMsl = _baseWeightedSum / _geometryWeightSum;
+            double topMsl = _topWeightedSum / _geometryWeightSum;
+            if (topMsl < baseMsl)
+            {
+                topMsl = baseMsl;
+            }
+
+            bool isStorm = (_stormWeightedSum / _geometryWeightSum) >= 0.5;
+            return new CloudLayerSpec(baseMsl, topMsl, coverage, isStorm);
+        }
+    }
+}

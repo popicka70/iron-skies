@@ -1,0 +1,189 @@
+# Weather Presets & Continental Weather Maps
+
+Iron Skies simulates deterministic, spatially varying European weather across the 4,000 km theatre and `--globe` mode. Weather maps can be selected in the launcher, passed on the command line to solo flights or dedicated servers, and dropped into external folders as standalone JSON files **without rebuilding or repacking the game**.
+
+---
+
+## Shipped Presets
+
+### Baseline Uniform Presets (`game/assets/weather/presets.json`)
+
+| ID | Wind (10 m AGL) | Visibility | Purpose |
+| --- | --- | --- | --- |
+| `calm` | `0 km/h` | `80 km` | Clear ISA zero-wind baseline (default; keeps takeoff/replay goldens bit-identical) |
+| `breezy` | `18 km/h` from `240°` | `40 km` | Light SW breeze with mild boundary-layer turbulence |
+| `gusty` | `32 km/h` from `270°` | `25 km` | Brisk westerly crosswind and moderate low-level gusts |
+| `stormy` | `58 km/h` from `290°` | `9 km` | Strong WNW wind and low visibility in deep precipitation haze |
+
+### Curated Continental European Weather Maps (`game/assets/weather/presets/*.json`)
+
+| ID | Season | Summary |
+| --- | --- | --- |
+| `clear-summer` | `summer` | High-pressure clear summer across Europe: warm high-visibility air (`55–95 km`), light fair-weather cumulus, and gentle Channel sea-breezes. |
+| `channel-front` | `summer` | Active frontal trough bringing rain squalls (`3.8–8 km` vis), low overcast decks, and gusty westerlies across Normandy, the Channel, and North Sea, clearing toward southern France, the Alps, and eastern Europe. |
+| `alpine-winter-snowstorm` | `winter` | Deep winter snowstorms and whiteout (`1.8–2.4 km` vis) across the Alps, Carpathians, and Scandes paired with cold crisp overcast lowlands and clearing south of the Alps. |
+| `autumn-fog-and-squalls` | `autumn` | Dense morning radiation/advection fog banks (`< 3 km` vis, low `fogTopMslM`) in the Channel, Rhine valley, and Po valley alongside brisk North Sea and Atlantic rain squalls. |
+| `north-sea-gale` | `autumn` | Deep North Sea storm depression (`~80 km/h` westerlies, heavy rain, lightning/thunderstorms over the North Sea, UK, and Low Countries) with calm, clear high pressure over the Mediterranean. |
+
+---
+
+## Drop-In Locations (No Rebuild Required)
+
+At startup (and whenever returning to the Launcher menu), `WeatherPresetDiscovery` loads presets in deterministic layered order via `WeatherPresetLoader`:
+
+1. **Built-in manifest:** `res://assets/weather/presets.json`
+2. **Built-in loose JSONs:** `res://assets/weather/*.json` (sorted lexically)
+3. **Built-in curated directory:** `res://assets/weather/presets/*.json` (sorted lexically)
+4. **Executable sidecar directory:** `<exe_dir>/weather/*.json` (sorted lexically)
+5. **User data directory:** `user://weather/*.json` (sorted lexically)
+   - **Linux:** `~/.local/share/godot/app_userdata/Iron Skies/weather/`
+   - **Windows:** `%APPDATA%\Godot\app_userdata\Iron Skies\weather\`
+
+**Override & fault-tolerance rules:**
+- Later sources with the same `name` override earlier ones cleanly, so you can customise a built-in preset by placing a file with the same `"name"` in `user://weather/` or `<exe_dir>/weather/`.
+- Malformed JSON or out-of-range fields log a `[weather]` warning and are skipped without crashing the launcher, client, or dedicated server.
+- Built-in `calm` is always guaranteed as a fallback even if external or manifest files fail validation.
+
+---
+
+## JSON Schema Reference
+
+A `.json` file can define either **a single preset** (with `"name"` at the JSON root, recommended for drop-in files) or **a multi-preset manifest** (`"version"` + `"presets": [ ... ]`). Property names are **case-insensitive**. Schema `version` may be `1` or `2` (optional on single-preset files).
+
+### Preset Root Fields
+
+| Field | Type | Default / Constraint | Description |
+| --- | --- | --- | --- |
+| `version` | `int` | `1` or `2` (optional) | Schema version. |
+| `name` | `string` | **required**, non-empty | Unique preset ID used by `--weather <name>` and internal lookup (kebab-case recommended). |
+| `displayName` | `string` | `name` | Human-readable label shown in the Launcher dropdown. |
+| `summary` | `string` | `null` | Short description shown in the Launcher tooltip. |
+| `season` | `string` | `null` (`"summer"`) | Optional forest/foliage season: `"summer"`, `"autumn"`, or `"winter"`. Can be overridden on CLI via `--season`. |
+| `surfaceWindSpeedMs` | `double` | `0.0` (`>= 0`) | Baseline wind speed at `10 m` AGL (m/s; `1 m/s = 3.6 km/h`). |
+| `surfaceWindDirectionDeg` | `double` | `0.0` | Meteorological **from** direction in degrees clockwise from true north (`0` = from N, `270` = from W). |
+| `shearExponent` | `double` | `0.142857` (`[0, 1]`) | Hellmann boundary-layer wind-shear exponent (`1/7` open terrain default). |
+| `gradientHeightM` | `double` | `300.0` (`> 0`) | Height AGL (m) above which wind speed stays constant. |
+| `surfaceTurbulence` | `double` | `0.0` (`[0, 1]`) | Surface turbulence intensity (`0` smooth … `1` severe). |
+| `turbulenceScaleHeightM` | `double` | `150.0` (`> 0`) | Exponential turbulence decay scale height (m AGL). |
+| `turbulenceFloor` | `double` | `0.0` (`[0, surfaceTurbulence]`) | Free-air turbulence floor above the boundary layer. |
+| `visibilityKm` | `double` | `null` (`> 0`) | Koschmieder 5%-contrast meteorological visibility (km). When `null`, uses the altitude-only view-range curve. |
+| `hazeTopM` | `double` | `null` (`> 0`) | Haze/fog top (m AGL) above which extinction thins exponentially. (`fogTopMslM` is accepted as an alias on the root preset if `hazeTopM` is omitted.) |
+| `surfaceTemperatureOffsetC` | `double` | `0.0` (`[-80, 60]`) | Surface temperature offset (°C) relative to ISA sea level (`15 °C`). |
+| `freezingLevelMslM` | `double` | derived (`>= 0`) | Explicit `0 °C` isotherm altitude (m MSL). If omitted, derived from ISA + `surfaceTemperatureOffsetC`. |
+| `cloudLayers` | `CloudLayer[]` | `[]` (max `64`) | Baseline cloud decks outside/between regional cells. |
+| `precipitationKind` | `string` | `"auto"` | `"none"`, `"rain"`, `"snow"`, or `"auto"` (resolves to snow at/above freezing level and rain below it when `precipitationIntensity > 0`). |
+| `precipitationIntensity` | `double` | `0.0` (`[0, 1]`) | Baseline precipitation intensity (cannot be `> 0` if `precipitationKind` is `"none"`). |
+| `thunderstormActivity` | `double` | `0.0` (`[0, 1]`) | Baseline thunderstorm/lightning activity. |
+| `regions` | `WeatherRegion[]` | `[]` (max `64`) | Regional WGS84 cells blended over the baseline. |
+
+### `regions[]` Fields (WGS84 Spatial Cells)
+
+Each entry in `regions` defines a circular meteorological zone centred at `(latDeg, lonDeg)`:
+- Inside `innerRadiusKm`: full regional influence (`1.0`).
+- Between `innerRadiusKm` and `outerRadiusKm`: smooth cosine falloff from `1.0` to `0.0`.
+- Beyond `outerRadiusKm`: `0.0` (continuous fallback to the preset baseline outside all active regions).
+- Overlapping regions blend smoothly via `weight` and partition-of-unity weights, with zero allocations and bit-identical determinism across Linux and Windows.
+
+| Field | Type | Default / Constraint | Description |
+| --- | --- | --- | --- |
+| `name` | `string` | `"region-<index>"` | Region identifier (non-empty if specified). |
+| `latDeg` | `double` | **required** (`[-90, 90]`) | Cell centre latitude in WGS84 degrees. |
+| `lonDeg` | `double` | **required** (`[-180, 180]`) | Cell centre longitude in WGS84 degrees. |
+| `innerRadiusKm` | `double` | `0.0` (`>= 0`) | Full-strength core radius in km. |
+| `outerRadiusKm` | `double` | **required** (`> 0`, `>= innerRadiusKm`) | Outer zero-influence radius in km. |
+| `weight` | `double` | `1.0` (`> 0`) | Relative blend weight when multiple regions overlap (higher weight lets embedded storm cells dominate a broader front). |
+| *Atmospheric overrides* | — | inherits from root preset | Optional `surfaceWindSpeedMs`, `surfaceWindDirectionDeg`, `shearExponent`, `gradientHeightM`, `surfaceTurbulence`, `turbulenceScaleHeightM`, `turbulenceFloor`, `visibilityKm`, `fogTopMslM` (m MSL), `surfaceTemperatureOffsetC`, `freezingLevelMslM`, `cloudLayers`, `precipitationKind`, `precipitationIntensity`, `thunderstormActivity`. |
+
+### `cloudLayers[]` Fields
+
+| Field | Type | Constraint | Description |
+| --- | --- | --- | --- |
+| `baseMslM` | `double` | **required**, `>= 0` | Cloud base altitude in metres MSL. |
+| `topMslM` | `double` | **required**, `>= baseMslM` | Cloud top altitude in metres MSL. |
+| `coverage` | `double` | **required**, `[0, 1]` | Fractional sky cover (`0` clear … `1` overcast). |
+| `isStormCell` | `bool` | `false` | Darkens cloud undersides and increases convective storm overcast/turbulence appearance. |
+
+At runtime, layers are grouped into canonical **low** (`baseMslM < 2,500 m`), **mid** (`2,500–5,999 m`), and **high** (`>= 6,000 m`) bands so spatial interpolation stays allocation-free.
+
+---
+
+## Launcher, CLI & Multiplayer Sync
+
+- **Single Player:** Open **Single Player** in the Launcher and pick any discovered preset from the **Weather** dropdown. The **Conditions** readout summarises wind range, visibility range, precipitation, storms, and region count; hovering shows the full description, season, and source path.
+- **Command-Line Overrides (Solo & Server):**
+  ```bash
+  # Launch single-player with a curated regional preset in globe mode
+  godot --path game scenes/Main.tscn -- --globe --theatre europe-1944 --weather channel-front
+
+  # Dedicated headless server using a custom drop-in preset
+  godot --headless --path game scenes/Multiplayer.tscn -- --server --port 7777 --weather my-rhine-storm
+  ```
+  Optional CLI modifiers `--wind <kmh>@<deg>`, `--turbulence <0..1>`, `--visibility <km>`, and `--season <summer|autumn|winter>` override the baseline fields while preserving all regional cells.
+- **Authoritative Multiplayer Sync:** In **Host & Play** (via `Host Weather`) or on a dedicated `--server`, the server owns the selected preset and session turbulence seed. On join, it transmits the full regional weather map over `NetProtocol` (`TypeWeatherMap = 25`, alongside legacy `TypeWeather = 11`), so connecting clients simulate and render the exact server weather map **even if they do not have the custom `.json` file installed locally**.
+
+---
+
+## Quick-Start Example (Custom Scenario in Seconds)
+
+Drop the following file as `~/.local/share/godot/app_userdata/Iron Skies/weather/rhine-autumn-storm.json` (Linux) or `%APPDATA%\Godot\app_userdata\Iron Skies\weather\rhine-autumn-storm.json` (Windows), or place it in `<exe_dir>/weather/` next to the game binary, then launch Iron Skies — it appears immediately in the **Weather** picker and `--weather rhine-autumn-storm`:
+
+```json
+{
+  "version": 2,
+  "name": "rhine-autumn-storm",
+  "displayName": "Rhine Autumn Storm",
+  "summary": "Heavy thunderstorm over Cologne/Bonn with radiation fog in the Po Valley.",
+  "season": "autumn",
+  "surfaceWindSpeedMs": 4.0,
+  "surfaceWindDirectionDeg": 230.0,
+  "visibilityKm": 45.0,
+  "hazeTopM": 2000.0,
+  "cloudLayers": [
+    { "baseMslM": 1800.0, "topMslM": 2700.0, "coverage": 0.30 }
+  ],
+  "regions": [
+    {
+      "name": "rhine-thunderstorm",
+      "latDeg": 50.7,
+      "lonDeg": 7.1,
+      "innerRadiusKm": 70.0,
+      "outerRadiusKm": 220.0,
+      "surfaceWindSpeedMs": 17.5,
+      "surfaceWindDirectionDeg": 265.0,
+      "surfaceTurbulence": 0.72,
+      "visibilityKm": 4.2,
+      "fogTopMslM": 1800.0,
+      "precipitationKind": "rain",
+      "precipitationIntensity": 0.85,
+      "thunderstormActivity": 0.80,
+      "cloudLayers": [
+        { "baseMslM": 550.0, "topMslM": 2400.0, "coverage": 0.95, "isStormCell": true },
+        { "baseMslM": 2900.0, "topMslM": 8200.0, "coverage": 0.82, "isStormCell": true }
+      ]
+    },
+    {
+      "name": "po-valley-fog",
+      "latDeg": 45.1,
+      "lonDeg": 10.2,
+      "innerRadiusKm": 80.0,
+      "outerRadiusKm": 210.0,
+      "surfaceWindSpeedMs": 1.5,
+      "visibilityKm": 1.5,
+      "fogTopMslM": 380.0
+    }
+  ]
+}
+```
+
+---
+
+## Visual Showcase (Curated Presets)
+
+All captures are unedited 1280×720 `--globe` frames (`docs/media/weather/`):
+
+- [`01-clear-summer-normandy.jpg`](media/weather/01-clear-summer-normandy.jpg) — `clear-summer` over Normandy
+- [`02-channel-front-normandy.jpg`](media/weather/02-channel-front-normandy.jpg) — `channel-front` rain and storm overcast over Normandy
+- [`03-alpine-winter-snowstorm-alps.jpg`](media/weather/03-alpine-winter-snowstorm-alps.jpg) — `alpine-winter-snowstorm` whiteout and snowfall over the Alps
+- [`04-autumn-fog-rhine.jpg`](media/weather/04-autumn-fog-rhine.jpg) — `autumn-fog-and-squalls` morning fog and autumn foliage along the Rhine valley
+- [`05-north-sea-gale-dover.jpg`](media/weather/05-north-sea-gale-dover.jpg) — `north-sea-gale` storm depression over Dover / North Sea
+- [`06-north-sea-gale-mediterranean.jpg`](media/weather/06-north-sea-gale-mediterranean.jpg) — `north-sea-gale` calm, clear high pressure over the Mediterranean at the same simulation time

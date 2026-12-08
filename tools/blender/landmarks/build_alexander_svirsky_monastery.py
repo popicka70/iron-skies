@@ -39,6 +39,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from landmark_mesh import export, material
 
 SIZE = (274.442, 662.669)
+CURRENT_LOD = 0
 
 # Outer monastery boundary (relation/19278225) in model frame (x, y).
 OUTER_RING = [
@@ -100,9 +101,23 @@ def _cap_disc(mesh, pts, mat, *, up=True):
     mesh.add_faces(0, faces, mat, smooth=False)
 
 
+def _hall_box(mesh, cx, cy, angle_deg, u, v, w, d, z0, z1, mat):
+    a = math.radians(angle_deg)
+    ca, sa = math.cos(a), math.sin(a)
+
+    def pt(uu, vv):
+        return (cx + uu * ca - vv * sa, cy + uu * sa + vv * ca)
+
+    pts = [pt(u - w * 0.5, v - d * 0.5), pt(u + w * 0.5, v - d * 0.5),
+           pt(u + w * 0.5, v + d * 0.5), pt(u - w * 0.5, v + d * 0.5)]
+    mesh.prism([(x, y, z0) for x, y in pts], [(x, y, z1) for x, y in pts], mat)
+
+
 def _oriented_hall(mesh, cx, cy, length, width, angle_deg, z_bot, z_eaves, z_ridge,
                    wall_mat, roof_mat, plinth_mat, window_mat, *,
-                   hip_end=0.0, z_plinth=None, windows=0, floors=2):
+                   hip_end=0.0, z_plinth=None, windows=0, floors=2, detail=None):
+    if detail is None:
+        detail = (CURRENT_LOD == 0)
     a = math.radians(angle_deg)
     ca, sa = math.cos(a), math.sin(a)
 
@@ -143,11 +158,59 @@ def _oriented_hall(mesh, cx, cy, length, width, angle_deg, z_bot, z_eaves, z_rid
                         (wx - 0.55 * ca + 0.14 * sa, wy - 0.55 * sa - 0.14 * ca),
                     ]
                     mesh.prism([(x, y, wz0) for x, y in wpts], [(x, y, wz1) for x, y in wpts], window_mat)
+                    if detail:
+                        v = side * (hw + 0.05)
+                        # Recessed architrave: jambs, sill and stepped head.
+                        for s in (-1.0, 1.0):
+                            _hall_box(mesh, cx, cy, angle_deg, u + s * 0.70,
+                                      v, 0.22, 0.14, wz0 - 0.10, wz1 + 0.12,
+                                      plinth_mat)
+                        _hall_box(mesh, cx, cy, angle_deg, u, v, 1.62, 0.14,
+                                  wz0 - 0.22, wz0 - 0.08, plinth_mat)
+                        _hall_box(mesh, cx, cy, angle_deg, u, v, 1.62, 0.14,
+                                  wz1 + 0.08, wz1 + 0.20, plinth_mat)
+                        _hall_box(mesh, cx, cy, angle_deg, u, v, 1.20, 0.14,
+                                  wz1 + 0.20, wz1 + 0.32, plinth_mat)
+                        _hall_box(mesh, cx, cy, angle_deg, u, v, 0.80, 0.14,
+                                  wz1 + 0.32, wz1 + 0.42, plinth_mat)
+            if detail:
+                # String course across the facade at each floor level.
+                for side in (-1.0, 1.0):
+                    _hall_box(mesh, cx, cy, angle_deg, 0.0,
+                              side * (hw + 0.04), hl * 1.92, 0.16,
+                              wz0 - 0.30, wz0 - 0.20, plinth_mat)
+        if detail:
+            # Wall pilasters between the window bays on both long faces.
+            n = windows + 1
+            for side in (-1.0, 1.0):
+                for k in range(n):
+                    u = -hl * 0.90 + k * (hl * 1.80 / max(1, n - 1))
+                    _hall_box(mesh, cx, cy, angle_deg, u,
+                              side * (hw + 0.04), 0.42, 0.16,
+                              base_w - 0.2, z_eaves - 0.35, plinth_mat)
+
+
+def _kokoshnik(mesh, cx, cy, r, theta, z0, width, height, mat, *, depth=0.22):
+    """Semicircular/pointed gable ornament applied around a drum base."""
+    ux, uy = -math.sin(theta), math.cos(theta)
+    nx, ny = math.cos(theta), math.sin(theta)
+
+    def pt(u, v, z):
+        return (cx + ux * u + nx * v, cy + uy * u + ny * v, z)
+
+    outline = ((-width * 0.5, 0.0), (width * 0.5, 0.0), (0.0, height))
+    outline = tuple(reversed(outline))
+    lower = [pt(u, r - 0.04, z0 + dz) for u, dz in outline]
+    upper = [pt(u, r - 0.04 + depth, z0 + dz) for u, dz in outline]
+    mesh.prism(lower, upper, mat)
 
 
 def _onion_dome(mesh, cx, cy, z_base, drum_r, drum_h, dome_r, dome_h,
                 wall_mat, dome_mat, finial_mat, window_mat, segs, *,
-                with_slits=False, finial_h=2.8):
+                with_slits=False, finial_h=2.8, ribs=None, kokoshnik=False,
+                rib_mat=None):
+    if ribs is None:
+        ribs = (CURRENT_LOD == 0)
     """Orthodox cylindrical drum + bulbous cupola + slender finial rod."""
     d0 = _circle_pts(drum_r, z_base, segs, cx=cx, cy=cy)
     d1 = _circle_pts(drum_r, z_base + drum_h, segs, cx=cx, cy=cy)
@@ -181,6 +244,24 @@ def _onion_dome(mesh, cx, cy, z_base, drum_r, drum_h, dome_r, dome_h,
             sy = cy + (drum_r + 0.04) * math.sin(ang)
             mesh.block(sx, sy, z_base + drum_h * 0.3, 0.55, 0.55, drum_h * 0.45, window_mat)
 
+    if ribs:
+        rib_mat = rib_mat or dome_mat
+        for i in range(segs):
+            ang = math.tau * i / segs
+            ca, sa = math.cos(ang), math.sin(ang)
+            pts = [(cx + (pr + 0.04) * ca, cy + (pr + 0.04) * sa, pz)
+                   for pr, pz in profile]
+            for a, b in zip(pts, pts[1:]):
+                mesh.beam(a, b, 0.10, rib_mat, depth=0.08, sides=4)
+
+    if kokoshnik:
+        kr = max(1.0, drum_r)
+        n = 8
+        for i in range(n):
+            ang = math.tau * (i + 0.5) / n
+            _kokoshnik(mesh, cx, cy, kr, ang, z_base - 0.15,
+                       2.0 * math.pi * kr / n * 0.90, kr * 0.52, wall_mat)
+
 
 def _hidden_fit_slab(mesh, mat):
     """Subterranean fit-check slab covering relation/19278225 at z = -15.0..-14.2 m."""
@@ -209,10 +290,68 @@ def _hidden_fit_slab(mesh, mat):
     mesh.add_faces(0, faces_side, mat, smooth=False)
 
 
+def _balustrade(mesh, cx, cy, length, width, angle_deg, z, post_mat, rail_mat, *,
+                height=0.95, spacing=1.15):
+    """Cornice balustrade with posts and top/bottom rails around a rectangle."""
+    a = math.radians(angle_deg)
+    ca, sa = math.cos(a), math.sin(a)
+    hl, hw = length * 0.5, width * 0.5
+
+    def pt(u, v, zz):
+        return (cx + u * ca - v * sa, cy + u * sa + v * ca, zz)
+
+    corners = [(-hl, -hw), (hl, -hw), (hl, hw), (-hl, hw)]
+    for (u0, v0), (u1, v1) in zip(corners, corners[1:] + corners[:1]):
+        for zz in (z + height * 0.15, z + height):
+            mesh.beam(pt(u0, v0, zz), pt(u1, v1, zz), 0.14, rail_mat,
+                      depth=0.14, sides=4)
+    perimeter = 2.0 * (length + width)
+    n = max(4, int(perimeter / spacing))
+    legs = [(corners[0], corners[1], length), (corners[1], corners[2], width),
+            (corners[2], corners[3], length), (corners[3], corners[0], width)]
+    for i in range(n):
+        d = perimeter * (i + 0.5) / n
+        for (u0, v0), (u1, v1), seg in legs:
+            seg_len = math.hypot(u1 - u0, v1 - v0)
+            if d <= seg_len:
+                t = d / seg_len
+                u, v = u0 + (u1 - u0) * t, v0 + (v1 - v0) * t
+                mesh.block(cx + u * ca - v * sa, cy + u * sa + v * ca, z + 0.16,
+                           0.15, 0.15, height * 0.80, post_mat)
+                break
+            d -= seg_len
+
+
+def _ridge_cap(mesh, cx, cy, length, width, angle_deg, z, mat):
+    a = math.radians(angle_deg)
+    ca, sa = math.cos(a), math.sin(a)
+    hl = length * 0.5
+    hl = max(0.5, hl - width * 0.5)
+    mesh.beam((cx - hl * ca, cy - hl * sa, z),
+              (cx + hl * ca, cy + hl * sa, z), 0.30, mat, depth=0.30, sides=4)
+
+
+def _pediment(mesh, cx, cy, angle_deg, width, height, v_base, z0, side, depth, mat):
+    """Triangular pediment applied to a facade at local v = v_base."""
+    a = math.radians(angle_deg)
+    ca, sa = math.cos(a), math.sin(a)
+
+    def pt(u, v, z):
+        return (cx + u * ca - v * sa, cy + u * sa + v * ca, z)
+
+    outline = ((-width * 0.5, 0.0), (width * 0.5, 0.0), (0.0, height))
+    outline = tuple(reversed(outline))
+    lower = [pt(u, v_base, z0 + dz) for u, dz in outline]
+    upper = [pt(u, v_base + side * depth, z0 + dz) for u, dz in outline]
+    mesh.prism(lower, upper, mat)
+
+
 def build(mesh, lod):
+    global CURRENT_LOD
+    CURRENT_LOD = lod
     # Materials (1941-44 weathered exterior palette, linear PBR)
-    wall_white = material("monastery_limewash", (0.50, 0.47, 0.42), 0.88)
-    plinth_weathered = material("weathered_plaster_brick", (0.38, 0.34, 0.30), 0.90)
+    wall_white = material("monastery_limewash", (0.42, 0.39, 0.34), 0.88)
+    plinth_weathered = material("weathered_plaster_brick", (0.32, 0.29, 0.255), 0.90)
     roof_verdigris = material("roof_slate_verdigris", (0.12, 0.19, 0.16), 0.68, metallic=0.18)
     dome_weathered = material("dome_oxidized_iron", (0.15, 0.21, 0.18), 0.56, metallic=0.28)
     roof_dark_iron = material("roof_dark_sheet", (0.18, 0.19, 0.18), 0.72, metallic=0.22)
@@ -250,7 +389,7 @@ def build(mesh, lod):
     # Five domes on Trinity Cathedral (central tall drum + 4 corner cupolas)
     _onion_dome(mesh, 43.0, -235.5, 18.8, 3.3, 4.8, 3.6, 5.2,
                 wall_white, dome_weathered, finial_dark, window_dark, segs_hi,
-                with_slits=(lod == 0), finial_h=3.2)
+                with_slits=(lod == 0), finial_h=3.2, kokoshnik=(lod == 0))
     if lod <= 1:
         for dx, dy in ((-8.2, -7.8), (8.2, -7.8), (8.2, 7.8), (-8.2, 7.8)):
             _onion_dome(mesh, 43.0 + dx, -235.5 + dy, 18.2, 1.5, 2.8, 1.8, 2.8,
@@ -263,6 +402,12 @@ def build(mesh, lod):
         mesh, 9.4, -248.8, 14.8, 11.2, 171.9, 2.0, 17.2, 17.3,
         wall_white, wall_white, plinth_weathered, window_dark, z_plinth=7.2,
     )
+    if lod == 0:
+        # Cornice band and balustrade below the three open belfry bays.
+        _hall_box(mesh, 9.4, -248.8, 171.9, 0.0, 0.0, 15.6, 12.0,
+                  16.80, 17.20, wall_white)
+        _balustrade(mesh, 9.4, -248.8, 14.8, 11.2, 171.9, 16.80,
+                    wall_white, wall_white, height=0.38, spacing=1.6)
     ba = math.radians(171.9)
     bca, bsa = math.cos(ba), math.sin(ba)
     for off in (-4.4, 0.0, 4.4):
@@ -273,6 +418,16 @@ def build(mesh, lod):
         if lod <= 1:
             mesh.block(tx - 1.55 * bca, ty - 1.55 * bsa, 17.2, 0.9, 4.4, 4.0, wall_white)
             mesh.block(tx + 1.55 * bca, ty + 1.55 * bsa, 17.2, 0.9, 4.4, 4.0, wall_white)
+        if lod == 0:
+            # Architrave and arched head of each open bay.
+            for s in (-1.0, 1.0):
+                _hall_box(mesh, tx, ty, 171.9, s * 1.85, 0.0, 0.24, 4.45,
+                          17.05, 21.20, wall_white)
+            for j in range(5):
+                phi = math.pi * (j + 0.5) / 5
+                _hall_box(mesh, tx, ty, 171.9, 1.30 * math.cos(phi), 0.0,
+                          0.44, 4.45, 20.55 + 1.30 * math.sin(phi) - 0.10,
+                          20.55 + 1.30 * math.sin(phi) + 0.10, wall_white)
         # Tall slender octagonal tent spire (z = 21.2..30.8 m) + small cupola finial
         t_segs = 8 if lod <= 1 else 6
         t0 = _circle_pts(2.15, 21.1, t_segs, cx=tx, cy=ty)
@@ -344,7 +499,7 @@ def build(mesh, lod):
     )
     _onion_dome(mesh, 74.0, 201.5, 16.8, 4.4, 6.2, 5.1, 6.8,
                 wall_white, dome_weathered, finial_dark, window_dark, segs_hi,
-                with_slits=(lod == 0), finial_h=3.4)
+                with_slits=(lod == 0), finial_h=3.4, kokoshnik=(lod == 0))
 
     # 7. Church of SS. Zechariah & Elizabeth (rel/19285141, c=(53.6, 194.7), dz=+0.8 m)
     _oriented_hall(
@@ -371,6 +526,15 @@ def build(mesh, lod):
             mesh, 54.0, 110.7, 4.6, 18.2, -9.0, -1.5, 6.2, 6.2,
             window_dark, window_dark, window_dark, window_dark,
         )
+    if lod == 0:
+        # Triangular pediments and cornice over both Holy Gate faces.
+        for side in (-1.0, 1.0):
+            _hall_box(mesh, 54.0, 110.7, -9.0, 0.0, side * 8.95,
+                      11.6, 0.55, 10.9, 11.35, wall_white)
+            _pediment(mesh, 54.0, 110.7, -9.0, 10.0, 2.35,
+                      side * 8.9, 11.35, side, 0.45, wall_white)
+            _pediment(mesh, 54.0, 110.7, -9.0, 7.6, 1.75,
+                      side * 9.25, 11.55, side, 0.16, plinth_weathered)
     # Wide hemispherical dome over St. Nicholas Gate Church (z = 11.2..17.6 m) + lantern + cupola
     g_segs = 12 if lod <= 1 else 8
     gp0 = _circle_pts(7.2, 11.2, g_segs, cx=54.0, cy=110.7)
@@ -393,6 +557,10 @@ def build(mesh, lod):
         wall_white, roof_verdigris, plinth_weathered, window_dark,
         hip_end=1.8, z_plinth=1.8, windows=6 if lod == 0 else 0,
     )
+    if lod == 0:
+        # Flanking roof ridges and eaves caps beside the Holy Gate.
+        _ridge_cap(mesh, 23.4, 114.8, 44.2, 12.6, -8.5, 12.0, plinth_weathered)
+        _ridge_cap(mesh, 82.7, 105.7, 40.7, 12.2, -8.9, 11.6, plinth_weathered)
 
     # 9. Transfiguration Brethren Wing (rel/19285140, c=(8.5, 164.8), dz=+1.0 m)
     _oriented_hall(
@@ -411,6 +579,12 @@ def build(mesh, lod):
         mesh, 22.6, 250.6, 8.8, 8.8, 10.9, 13.5, 21.5, 21.7,
         wall_white, wall_white, plinth_weathered, window_dark,
     )
+    if lod == 0:
+        # Cornice balustrades on both stages.
+        _balustrade(mesh, 22.6, 250.6, 11.6, 11.6, 10.9, 13.45,
+                    wall_white, wall_white, height=0.85, spacing=1.1)
+        _balustrade(mesh, 22.6, 250.6, 8.8, 8.8, 10.9, 21.45,
+                    wall_white, wall_white, height=0.60, spacing=1.0)
     t_b0 = _circle_pts(4.2, 21.5, 8, cx=22.6, cy=250.6)
     t_b1 = _circle_pts(3.8, 25.8, 8, cx=22.6, cy=250.6)
     t_b2 = _circle_pts(0.5, 31.5, 8, cx=22.6, cy=250.6)
@@ -418,6 +592,19 @@ def build(mesh, lod):
     _ring_strip(mesh, t_b1, t_b2, roof_verdigris, smooth=False)
     _cap_disc(mesh, t_b2, roof_verdigris, up=True)
     mesh.beam((22.6, 250.6, 31.4), (22.6, 250.6, 34.5), 0.14, finial_dark, depth=0.14, sides=4)
+    if lod == 0:
+        # Open octagonal belfry: posts, head band and sill band.
+        for k in range(8):
+            ang = math.tau * k / 8
+            px = 22.6 + 4.02 * math.cos(ang)
+            py = 250.6 + 4.02 * math.sin(ang)
+            mesh.block(px, py, 21.65, 0.48, 0.48, 3.85, wall_white)
+        _ring_strip(mesh, _circle_pts(4.16, 21.55, 8, cx=22.6, cy=250.6),
+                    _circle_pts(4.18, 21.80, 8, cx=22.6, cy=250.6),
+                    wall_white, smooth=False)
+        _ring_strip(mesh, _circle_pts(3.90, 25.35, 8, cx=22.6, cy=250.6),
+                    _circle_pts(3.92, 25.65, 8, cx=22.6, cy=250.6),
+                    wall_white, smooth=False)
 
     # 11. Auxiliary buildings & chapels (Labourers' House, East Annex, Well & Apparition Chapels)
     _oriented_hall(

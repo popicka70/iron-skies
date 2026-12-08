@@ -141,6 +141,66 @@ public sealed class NetWeather
 }
 
 /// <summary>
+/// Full continental regional weather-map wire payload (spec 0024 Phase 2).
+/// Carries the baseline preset, metadata, session seed, cloud layers, precipitation
+/// parameters, and all <see cref="WeatherRegion"/> cells in full IEEE-754 double
+/// precision so any client evaluates bit-identical weather even without the preset
+/// JSON file on disk.
+/// </summary>
+public sealed class NetWeatherMap
+{
+    public const byte WireVersion = 1;
+    public const int MaxCloudLayersPerScope = 64;
+    public const int MaxStringBytes = 4096;
+
+    public string PresetName = "";
+    public string DisplayName = "";
+    public string? Summary;
+    public string? Season;
+    public ulong SessionSeed;
+    public double SurfaceWindSpeedMs;
+    public double SurfaceWindDirectionDeg;
+    public double ShearExponent;
+    public double GradientHeightM;
+    public double SurfaceTurbulence;
+    public double TurbulenceScaleHeightM;
+    public double TurbulenceFloor;
+    public double? VisibilityKm;
+    public double? HazeTopM;
+    public double SurfaceTemperatureOffsetC;
+    public double? FreezingLevelMslM;
+    public CloudLayerSpec[] CloudLayers = Array.Empty<CloudLayerSpec>();
+    public PrecipitationKind? ExplicitPrecipitationKind;
+    public double PrecipitationIntensity;
+    public double ThunderstormActivity;
+    public WeatherRegion[] Regions = Array.Empty<WeatherRegion>();
+
+    /// <summary>Rebuilds the immutable <see cref="Atmosphere.WeatherPreset"/> from the wire values.</summary>
+    public Atmosphere.WeatherPreset ToPreset() =>
+        new(
+            PresetName,
+            SurfaceWindSpeedMs,
+            SurfaceWindDirectionDeg,
+            ShearExponent,
+            GradientHeightM,
+            SurfaceTurbulence,
+            TurbulenceScaleHeightM,
+            TurbulenceFloor,
+            VisibilityKm,
+            HazeTopM,
+            Season,
+            DisplayName,
+            Summary,
+            SurfaceTemperatureOffsetC,
+            FreezingLevelMslM,
+            CloudLayers,
+            ExplicitPrecipitationKind,
+            PrecipitationIntensity,
+            ThunderstormActivity,
+            Regions);
+}
+
+/// <summary>
 /// One defensive-gun fire event (spec 0011 S2b goal 4): the firing aircraft, the mount and
 /// the round's muzzle position and direction, so a client can draw the tracer and muzzle
 /// flash for a bomber it does not simulate. The gunner AI is server-owned; this is the only
@@ -211,6 +271,33 @@ public static class NetProtocol
     /// with aileron and rudder trim defaulting to zero.
     /// </summary>
     public const byte TypeInputTrim = 14;
+
+    /// <summary>
+    /// Server → client full regional weather-map preset (spec 0024 Phase 2, reliable).
+    /// Carries complete baseline + regional cells + clouds + precipitation + session seed
+    /// in full doubles. Uses type 25 to avoid colliding with types 1..14 here, 15..17 in
+    /// <see cref="GlobeNetProtocol"/>, and 18..24 in <see cref="DestructionNetProtocol"/>.
+    /// Legacy <see cref="TypeWeather"/> (11) stays unchanged for older clients.
+    /// </summary>
+    public const byte TypeWeatherMap = 25;
+
+    /// <summary>
+    /// Client → server optional callsign identity (reliable, Channel 0, sent only when
+    /// configured). Additive type 26 leaves all legacy types 1..25 byte-identical.
+    /// </summary>
+    public const byte TypeCallsign = 26;
+
+    /// <summary>
+    /// Server → client operator notice / kick-ban reason text (reliable, Channel 0).
+    /// Additive type 27 leaves all legacy types 1..25 byte-identical.
+    /// </summary>
+    public const byte TypeServerNotice = 27;
+
+    public const byte AuthFailWrongPassword = 1;
+    public const byte AuthFailBanned = 6;
+    public const byte AuthFailNotWhitelisted = 7;
+    public const byte AuthFailKicked = 8;
+    public const int MaxServerNoticeUtf8Bytes = 255;
 
     private const int GunnerFireSize = 1 + 1 + 1 + 3 * 8 + 3 * 8;
 
@@ -576,6 +663,100 @@ public static class NetProtocol
         return true;
     }
 
+    public static byte[] EncodeCallsign(string callsign)
+    {
+        if (!NetAccessControl.TryNormalizeCallsign(callsign, out string normalized))
+        {
+            throw new ArgumentException("Callsign must be 1..64 UTF-8 bytes without control characters.",
+                nameof(callsign));
+        }
+
+        byte[] utf8 = Encoding.UTF8.GetBytes(normalized);
+        byte[] data = new byte[2 + utf8.Length];
+        data[0] = TypeCallsign;
+        data[1] = (byte)utf8.Length;
+        utf8.CopyTo(data, 2);
+        return data;
+    }
+
+    public static bool TryDecodeCallsign(byte[] data, out string callsign)
+    {
+        callsign = string.Empty;
+        if (data.Length < 3 || data[0] != TypeCallsign)
+        {
+            return false;
+        }
+
+        int len = data[1];
+        if (len < 1 || len > NetAccessControl.MaxCallsignUtf8Bytes || data.Length != 2 + len)
+        {
+            return false;
+        }
+
+        string raw = Encoding.UTF8.GetString(data, 2, len);
+        if (!NetAccessControl.TryNormalizeCallsign(raw, out string normalized))
+        {
+            return false;
+        }
+
+        callsign = normalized;
+        return true;
+    }
+
+    public static byte[] EncodeServerNotice(string message)
+    {
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            throw new ArgumentException("Notice message cannot be empty.", nameof(message));
+        }
+
+        string trimmed = message.Trim();
+        byte[] utf8 = Encoding.UTF8.GetBytes(trimmed);
+        int len = System.Math.Min(utf8.Length, MaxServerNoticeUtf8Bytes);
+        if (len < utf8.Length && (utf8[len] & 0b1100_0000) == 0b1000_0000)
+        {
+            // Back out of a split multi-byte UTF-8 sequence (continuation bytes + lead byte).
+            while (len > 0 && (utf8[len - 1] & 0b1100_0000) == 0b1000_0000)
+            {
+                len--;
+            }
+
+            if (len > 0)
+            {
+                len--;
+            }
+        }
+
+        if (len == 0)
+        {
+            throw new ArgumentException("Notice message cannot be empty.", nameof(message));
+        }
+
+        byte[] data = new byte[2 + len];
+        data[0] = TypeServerNotice;
+        data[1] = (byte)len;
+        Array.Copy(utf8, 0, data, 2, len);
+        return data;
+    }
+
+    public static bool TryDecodeServerNotice(byte[] data, out string message)
+    {
+        message = string.Empty;
+        if (data.Length < 3 || data[0] != TypeServerNotice)
+        {
+            return false;
+        }
+
+        int len = data[1];
+        if (len < 1 || data.Length != 2 + len)
+        {
+            return false;
+        }
+
+        message = Encoding.UTF8.GetString(data, 2, len);
+        return true;
+    }
+
     // Weather (spec 0012 step 7): one reliable message after the welcome. The full
     // preset is sent as 7 doubles (bit-exact) plus the per-session seed, so the client
     // reconstructs the identical preset and the identical per-aircraft gust seed.
@@ -650,6 +831,492 @@ public static class NetProtocol
         {
             weather.VisibilityKm = ReadNullableDouble(data, ref offset);
             weather.HazeTopM = ReadNullableDouble(data, ref offset);
+        }
+
+        return true;
+    }
+
+    // Full regional weather-map wire encoding (spec 0024 Phase 2).
+    private const int WeatherMapMinHeaderSize = 1 + 1 + 8 + 4 * 2 + 13 * 8 + 1 + 2 + 1;
+    private const byte WirePrecipNull = 255;
+
+    public static byte[] EncodeWeatherMap(WeatherPreset preset, ulong sessionSeed)
+    {
+        ArgumentNullException.ThrowIfNull(preset);
+
+        byte[] nameBytes = EncodeCheckedUtf8(preset.Name, requireNonEmpty: true, nameof(preset));
+        byte[] displayBytes = EncodeCheckedUtf8(preset.DisplayName, requireNonEmpty: false, nameof(preset));
+        byte[]? summaryBytes = preset.Summary is null
+            ? null
+            : EncodeCheckedUtf8(preset.Summary, requireNonEmpty: false, nameof(preset));
+        byte[]? seasonBytes = preset.Season is null
+            ? null
+            : EncodeCheckedUtf8(preset.Season, requireNonEmpty: false, nameof(preset));
+
+        if (preset.CloudLayers.Count > NetWeatherMap.MaxCloudLayersPerScope)
+        {
+            throw new ArgumentException(
+                $"Baseline cloud layers exceed {NetWeatherMap.MaxCloudLayersPerScope}.", nameof(preset));
+        }
+
+        if (preset.Regions.Count > RegionalWeatherMap.MaxRegions)
+        {
+            throw new ArgumentException(
+                $"Regions exceed {RegionalWeatherMap.MaxRegions}.", nameof(preset));
+        }
+
+        var regionNameBytes = new byte[preset.Regions.Count][];
+        int totalSize = 1 + 1 + 8
+            + 2 + nameBytes.Length
+            + 2 + displayBytes.Length
+            + 2 + (summaryBytes?.Length ?? 0)
+            + 2 + (seasonBytes?.Length ?? 0)
+            + 13 * 8 + 1 + 2 + preset.CloudLayers.Count * (3 * 8 + 1)
+            + 1;
+
+        for (int i = 0; i < preset.Regions.Count; i++)
+        {
+            WeatherRegion region = preset.Regions[i];
+            if (region.CloudLayers.Count > NetWeatherMap.MaxCloudLayersPerScope)
+            {
+                throw new ArgumentException(
+                    $"Region '{region.Name}' cloud layers exceed {NetWeatherMap.MaxCloudLayersPerScope}.",
+                    nameof(preset));
+            }
+
+            byte[] rName = EncodeCheckedUtf8(region.Name, requireNonEmpty: true, nameof(preset));
+            regionNameBytes[i] = rName;
+            totalSize += 2 + rName.Length
+                + 18 * 8 + 1 + 2 + region.CloudLayers.Count * (3 * 8 + 1);
+        }
+
+        byte[] data = new byte[totalSize];
+        Span<byte> span = data;
+        int offset = 0;
+
+        span[offset++] = TypeWeatherMap;
+        span[offset++] = NetWeatherMap.WireVersion;
+        BinaryPrimitives.WriteUInt64LittleEndian(span.Slice(offset), sessionSeed);
+        offset += 8;
+
+        WriteUtf8String(span, ref offset, nameBytes);
+        WriteUtf8String(span, ref offset, displayBytes);
+        WriteNullableUtf8String(span, ref offset, summaryBytes);
+        WriteNullableUtf8String(span, ref offset, seasonBytes);
+
+        WriteDouble(span, ref offset, preset.SurfaceWindSpeedMs);
+        WriteDouble(span, ref offset, preset.SurfaceWindDirectionDeg);
+        WriteDouble(span, ref offset, preset.ShearExponent);
+        WriteDouble(span, ref offset, preset.GradientHeightM);
+        WriteDouble(span, ref offset, preset.SurfaceTurbulence);
+        WriteDouble(span, ref offset, preset.TurbulenceScaleHeightM);
+        WriteDouble(span, ref offset, preset.TurbulenceFloor);
+        WriteDouble(span, ref offset, preset.VisibilityKm ?? double.NaN);
+        WriteDouble(span, ref offset, preset.HazeTopM ?? double.NaN);
+        WriteDouble(span, ref offset, preset.SurfaceTemperatureOffsetC);
+        WriteDouble(span, ref offset, preset.FreezingLevelMslM ?? double.NaN);
+        WriteDouble(span, ref offset, preset.PrecipitationIntensity);
+        WriteDouble(span, ref offset, preset.ThunderstormActivity);
+        span[offset++] = EncodeNullablePrecipitation(preset.ExplicitPrecipitationKind);
+        WriteCloudLayers(span, ref offset, preset.CloudLayers);
+
+        span[offset++] = (byte)preset.Regions.Count;
+        for (int i = 0; i < preset.Regions.Count; i++)
+        {
+            WeatherRegion region = preset.Regions[i];
+            WriteUtf8String(span, ref offset, regionNameBytes[i]);
+            WriteDouble(span, ref offset, region.LatDeg);
+            WriteDouble(span, ref offset, region.LonDeg);
+            WriteDouble(span, ref offset, region.InnerRadiusKm);
+            WriteDouble(span, ref offset, region.OuterRadiusKm);
+            WriteDouble(span, ref offset, region.Weight);
+            WriteDouble(span, ref offset, region.SurfaceWindSpeedMs);
+            WriteDouble(span, ref offset, region.SurfaceWindDirectionDeg);
+            WriteDouble(span, ref offset, region.ShearExponent);
+            WriteDouble(span, ref offset, region.GradientHeightM);
+            WriteDouble(span, ref offset, region.SurfaceTurbulence);
+            WriteDouble(span, ref offset, region.TurbulenceScaleHeightM);
+            WriteDouble(span, ref offset, region.TurbulenceFloor);
+            WriteDouble(span, ref offset, region.VisibilityKm ?? double.NaN);
+            WriteDouble(span, ref offset, region.FogTopMslM ?? double.NaN);
+            WriteDouble(span, ref offset, region.SurfaceTemperatureOffsetC);
+            WriteDouble(span, ref offset, region.FreezingLevelMslM ?? double.NaN);
+            WriteDouble(span, ref offset, region.PrecipitationIntensity);
+            WriteDouble(span, ref offset, region.ThunderstormActivity);
+            span[offset++] = EncodeNullablePrecipitation(region.ExplicitPrecipitationKind);
+            WriteCloudLayers(span, ref offset, region.CloudLayers);
+        }
+
+        return data;
+    }
+
+    public static bool TryDecodeWeatherMap(byte[]? data, out NetWeatherMap weatherMap)
+    {
+        weatherMap = new NetWeatherMap();
+        if (data is null || data.Length < WeatherMapMinHeaderSize)
+        {
+            return false;
+        }
+
+        if (data[0] != TypeWeatherMap || data[1] != NetWeatherMap.WireVersion)
+        {
+            return false;
+        }
+
+        int offset = 2;
+        if (!TryReadUInt64(data, ref offset, out ulong sessionSeed)
+            || !TryReadUtf8String(data, ref offset, requireNonEmpty: true, out string presetName)
+            || !TryReadUtf8String(data, ref offset, requireNonEmpty: false, out string displayName)
+            || !TryReadNullableUtf8String(data, ref offset, out string? summary)
+            || !TryReadNullableUtf8String(data, ref offset, out string? season)
+            || !TryReadDoubleChecked(data, ref offset, out double baseWindSpeed)
+            || !TryReadDoubleChecked(data, ref offset, out double baseWindDir)
+            || !TryReadDoubleChecked(data, ref offset, out double baseShear)
+            || !TryReadDoubleChecked(data, ref offset, out double baseGradientH)
+            || !TryReadDoubleChecked(data, ref offset, out double baseSurfaceTurb)
+            || !TryReadDoubleChecked(data, ref offset, out double baseTurbScaleH)
+            || !TryReadDoubleChecked(data, ref offset, out double baseTurbFloor)
+            || !TryReadNullableDoubleChecked(data, ref offset, out double? baseVisKm)
+            || !TryReadNullableDoubleChecked(data, ref offset, out double? baseHazeTopM)
+            || !TryReadDoubleChecked(data, ref offset, out double baseTempOffsetC)
+            || !TryReadNullableDoubleChecked(data, ref offset, out double? baseFreezingLevel)
+            || !TryReadDoubleChecked(data, ref offset, out double basePrecipIntensity)
+            || !TryReadDoubleChecked(data, ref offset, out double baseThunderstorm)
+            || !TryReadNullablePrecipitation(data, ref offset, out PrecipitationKind? basePrecipKind)
+            || !TryReadCloudLayers(data, ref offset, out CloudLayerSpec[] baseCloudLayers)
+            || !TryReadByte(data, ref offset, out byte regionCount)
+            || regionCount > RegionalWeatherMap.MaxRegions)
+        {
+            return false;
+        }
+
+        var regions = regionCount == 0
+            ? Array.Empty<WeatherRegion>()
+            : new WeatherRegion[regionCount];
+
+        for (int i = 0; i < regionCount; i++)
+        {
+            if (!TryReadUtf8String(data, ref offset, requireNonEmpty: true, out string regionName)
+                || !TryReadDoubleChecked(data, ref offset, out double latDeg)
+                || !TryReadDoubleChecked(data, ref offset, out double lonDeg)
+                || !TryReadDoubleChecked(data, ref offset, out double innerRadiusKm)
+                || !TryReadDoubleChecked(data, ref offset, out double outerRadiusKm)
+                || !TryReadDoubleChecked(data, ref offset, out double weight)
+                || !TryReadDoubleChecked(data, ref offset, out double windSpeed)
+                || !TryReadDoubleChecked(data, ref offset, out double windDir)
+                || !TryReadDoubleChecked(data, ref offset, out double shear)
+                || !TryReadDoubleChecked(data, ref offset, out double gradientH)
+                || !TryReadDoubleChecked(data, ref offset, out double surfaceTurb)
+                || !TryReadDoubleChecked(data, ref offset, out double turbScaleH)
+                || !TryReadDoubleChecked(data, ref offset, out double turbFloor)
+                || !TryReadNullableDoubleChecked(data, ref offset, out double? visKm)
+                || !TryReadNullableDoubleChecked(data, ref offset, out double? fogTopMslM)
+                || !TryReadDoubleChecked(data, ref offset, out double tempOffsetC)
+                || !TryReadNullableDoubleChecked(data, ref offset, out double? freezingLevel)
+                || !TryReadDoubleChecked(data, ref offset, out double precipIntensity)
+                || !TryReadDoubleChecked(data, ref offset, out double thunderstorm)
+                || !TryReadNullablePrecipitation(data, ref offset, out PrecipitationKind? precipKind)
+                || !TryReadCloudLayers(data, ref offset, out CloudLayerSpec[] cloudLayers))
+            {
+                return false;
+            }
+
+            try
+            {
+                regions[i] = new WeatherRegion(
+                    regionName,
+                    latDeg,
+                    lonDeg,
+                    innerRadiusKm,
+                    outerRadiusKm,
+                    windSpeed,
+                    windDir,
+                    shear,
+                    gradientH,
+                    surfaceTurb,
+                    turbScaleH,
+                    turbFloor,
+                    visKm,
+                    fogTopMslM,
+                    tempOffsetC,
+                    freezingLevel,
+                    cloudLayers,
+                    precipKind,
+                    precipIntensity,
+                    thunderstorm,
+                    weight);
+            }
+            catch (ArgumentException)
+            {
+                return false;
+            }
+        }
+
+        if (offset != data.Length)
+        {
+            return false;
+        }
+
+        weatherMap.PresetName = presetName;
+        weatherMap.DisplayName = displayName;
+        weatherMap.Summary = summary;
+        weatherMap.Season = season;
+        weatherMap.SessionSeed = sessionSeed;
+        weatherMap.SurfaceWindSpeedMs = baseWindSpeed;
+        weatherMap.SurfaceWindDirectionDeg = baseWindDir;
+        weatherMap.ShearExponent = baseShear;
+        weatherMap.GradientHeightM = baseGradientH;
+        weatherMap.SurfaceTurbulence = baseSurfaceTurb;
+        weatherMap.TurbulenceScaleHeightM = baseTurbScaleH;
+        weatherMap.TurbulenceFloor = baseTurbFloor;
+        weatherMap.VisibilityKm = baseVisKm;
+        weatherMap.HazeTopM = baseHazeTopM;
+        weatherMap.SurfaceTemperatureOffsetC = baseTempOffsetC;
+        weatherMap.FreezingLevelMslM = baseFreezingLevel;
+        weatherMap.CloudLayers = baseCloudLayers;
+        weatherMap.ExplicitPrecipitationKind = basePrecipKind;
+        weatherMap.PrecipitationIntensity = basePrecipIntensity;
+        weatherMap.ThunderstormActivity = baseThunderstorm;
+        weatherMap.Regions = regions;
+
+        try
+        {
+            _ = weatherMap.ToPreset();
+            return true;
+        }
+        catch (ArgumentException)
+        {
+            weatherMap = new NetWeatherMap();
+            return false;
+        }
+    }
+
+    private static byte[] EncodeCheckedUtf8(string value, bool requireNonEmpty, string paramName)
+    {
+        byte[] bytes = Encoding.UTF8.GetBytes(value);
+        if (requireNonEmpty && bytes.Length == 0)
+        {
+            throw new ArgumentException("UTF-8 string must not be empty.", paramName);
+        }
+
+        if (bytes.Length > NetWeatherMap.MaxStringBytes)
+        {
+            throw new ArgumentException(
+                $"UTF-8 string exceeds maximum {NetWeatherMap.MaxStringBytes} bytes.", paramName);
+        }
+
+        return bytes;
+    }
+
+    private static void WriteUtf8String(Span<byte> span, ref int offset, byte[] bytes)
+    {
+        BinaryPrimitives.WriteUInt16LittleEndian(span.Slice(offset), (ushort)bytes.Length);
+        offset += 2;
+        bytes.CopyTo(span.Slice(offset));
+        offset += bytes.Length;
+    }
+
+    private static void WriteNullableUtf8String(Span<byte> span, ref int offset, byte[]? bytes)
+    {
+        if (bytes is null)
+        {
+            BinaryPrimitives.WriteUInt16LittleEndian(span.Slice(offset), ushort.MaxValue);
+            offset += 2;
+            return;
+        }
+
+        WriteUtf8String(span, ref offset, bytes);
+    }
+
+    private static byte EncodeNullablePrecipitation(PrecipitationKind? kind) =>
+        kind is null ? WirePrecipNull : (byte)kind.Value;
+
+    private static void WriteCloudLayers(
+        Span<byte> span, ref int offset, IReadOnlyList<CloudLayerSpec> layers)
+    {
+        BinaryPrimitives.WriteUInt16LittleEndian(span.Slice(offset), (ushort)layers.Count);
+        offset += 2;
+        for (int i = 0; i < layers.Count; i++)
+        {
+            CloudLayerSpec layer = layers[i];
+            WriteDouble(span, ref offset, layer.BaseMslM);
+            WriteDouble(span, ref offset, layer.TopMslM);
+            WriteDouble(span, ref offset, layer.Coverage);
+            span[offset++] = layer.IsStormCell ? (byte)1 : (byte)0;
+        }
+    }
+
+    private static bool TryReadByte(byte[] data, ref int offset, out byte value)
+    {
+        if (offset >= data.Length)
+        {
+            value = 0;
+            return false;
+        }
+
+        value = data[offset++];
+        return true;
+    }
+
+    private static bool TryReadUInt16(byte[] data, ref int offset, out ushort value)
+    {
+        if (offset + 2 > data.Length)
+        {
+            value = 0;
+            return false;
+        }
+
+        value = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset, 2));
+        offset += 2;
+        return true;
+    }
+
+    private static bool TryReadUInt64(byte[] data, ref int offset, out ulong value)
+    {
+        if (offset + 8 > data.Length)
+        {
+            value = 0;
+            return false;
+        }
+
+        value = BinaryPrimitives.ReadUInt64LittleEndian(data.AsSpan(offset, 8));
+        offset += 8;
+        return true;
+    }
+
+    private static bool TryReadDoubleChecked(byte[] data, ref int offset, out double value)
+    {
+        if (offset + 8 > data.Length)
+        {
+            value = 0.0;
+            return false;
+        }
+
+        value = BinaryPrimitives.ReadDoubleLittleEndian(data.AsSpan(offset, 8));
+        offset += 8;
+        return true;
+    }
+
+    private static bool TryReadNullableDoubleChecked(byte[] data, ref int offset, out double? value)
+    {
+        if (!TryReadDoubleChecked(data, ref offset, out double raw))
+        {
+            value = null;
+            return false;
+        }
+
+        value = double.IsNaN(raw) ? null : raw;
+        return true;
+    }
+
+    private static bool TryReadUtf8String(
+        byte[] data, ref int offset, bool requireNonEmpty, out string value)
+    {
+        value = "";
+        if (!TryReadUInt16(data, ref offset, out ushort length)
+            || length > NetWeatherMap.MaxStringBytes
+            || offset + length > data.Length)
+        {
+            return false;
+        }
+
+        if (requireNonEmpty && length == 0)
+        {
+            return false;
+        }
+
+        value = Encoding.UTF8.GetString(data, offset, length);
+        offset += length;
+        return true;
+    }
+
+    private static bool TryReadNullableUtf8String(byte[] data, ref int offset, out string? value)
+    {
+        value = null;
+        if (!TryReadUInt16(data, ref offset, out ushort length))
+        {
+            return false;
+        }
+
+        if (length == ushort.MaxValue)
+        {
+            return true;
+        }
+
+        if (length > NetWeatherMap.MaxStringBytes || offset + length > data.Length)
+        {
+            return false;
+        }
+
+        value = Encoding.UTF8.GetString(data, offset, length);
+        offset += length;
+        return true;
+    }
+
+    private static bool TryReadNullablePrecipitation(
+        byte[] data, ref int offset, out PrecipitationKind? kind)
+    {
+        kind = null;
+        if (!TryReadByte(data, ref offset, out byte raw))
+        {
+            return false;
+        }
+
+        if (raw == WirePrecipNull)
+        {
+            return true;
+        }
+
+        if (raw > (byte)PrecipitationKind.Snow)
+        {
+            return false;
+        }
+
+        kind = (PrecipitationKind)raw;
+        return true;
+    }
+
+    private static bool TryReadCloudLayers(
+        byte[] data, ref int offset, out CloudLayerSpec[] layers)
+    {
+        layers = Array.Empty<CloudLayerSpec>();
+        if (!TryReadUInt16(data, ref offset, out ushort count)
+            || count > NetWeatherMap.MaxCloudLayersPerScope)
+        {
+            return false;
+        }
+
+        if (count == 0)
+        {
+            return true;
+        }
+
+        int needed = count * (3 * 8 + 1);
+        if (offset + needed > data.Length)
+        {
+            return false;
+        }
+
+        layers = new CloudLayerSpec[count];
+        for (int i = 0; i < count; i++)
+        {
+            double baseMsl = ReadDouble(data, ref offset);
+            double topMsl = ReadDouble(data, ref offset);
+            double coverage = ReadDouble(data, ref offset);
+            byte stormByte = data[offset++];
+            if (stormByte > 1)
+            {
+                return false;
+            }
+
+            try
+            {
+                layers[i] = new CloudLayerSpec(baseMsl, topMsl, coverage, stormByte == 1);
+            }
+            catch (ArgumentException)
+            {
+                return false;
+            }
         }
 
         return true;

@@ -179,9 +179,129 @@ def _oriented_hall(mesh, cx, cy, length, width, angle_deg, z0, eaves_z, ridge_z,
                 mesh.prism([(x, y, 1.2) for x, y in w_pts], [(x, y, 2.75) for x, y in w_pts], window_mat)
 
 
+def _arch_panel(mesh, cx, cy, ux, uy, nx, ny, width, z0, z_spring,
+                proj0, proj1, mat, segs=5):
+    hw = 0.5 * width
+    outline = [(-hw, z0), (hw, z0), (hw, z_spring)]
+    for i in range(1, segs):
+        a = math.pi * i / segs
+        outline.append((hw * math.cos(a), z_spring + hw * math.sin(a)))
+    outline.append((-hw, z_spring))
+    outline.reverse()
+
+    def layer(proj):
+        return [(cx + ux * u + nx * proj, cy + uy * u + ny * proj, z)
+                for u, z in outline]
+
+    mesh.prism(layer(proj0), layer(proj1), mat)
+
+
+def _face_box(mesh, cx, cy, angle_deg, u, v, w, d, z0, z1, mat):
+    a = math.radians(angle_deg)
+    ca, sa = math.cos(a), math.sin(a)
+
+    def pt(uu, vv):
+        return (cx + uu * ca - vv * sa, cy + uu * sa + vv * ca)
+
+    u0, u1 = u - w * 0.5, u + w * 0.5
+    v0, v1 = v - d * 0.5, v + d * 0.5
+    pts = [pt(u0, v0), pt(u1, v0), pt(u1, v1), pt(u0, v1)]
+    mesh.prism([(x, y, z0) for x, y in pts], [(x, y, z1) for x, y in pts], mat)
+
+
+def _radial_box(mesh, cx, cy, theta, r0, r1, z0, z1, width, mat):
+    ct, st = math.cos(theta), math.sin(theta)
+    tx, ty = -st, ct
+    hw = width * 0.5
+    pts = [
+        (cx + r0 * ct - hw * tx, cy + r0 * st - hw * ty),
+        (cx + r1 * ct - hw * tx, cy + r1 * st - hw * ty),
+        (cx + r1 * ct + hw * tx, cy + r1 * st + hw * ty),
+        (cx + r0 * ct + hw * tx, cy + r0 * st + hw * ty),
+    ]
+    mesh.prism([(x, y, z0) for x, y in pts], [(x, y, z1) for x, y in pts], mat)
+
+
+def _ring_shrink(ring, distance):
+    cx = sum(p[0] for p in ring) / len(ring)
+    cy = sum(p[1] for p in ring) / len(ring)
+    out = []
+    for x, y, dz in ring:
+        dx, dy = x - cx, y - cy
+        length = math.hypot(dx, dy) or 1.0
+        out.append((x - dx / length * distance, y - dy / length * distance, dz))
+    return out
+
+
+def _hall_details(mesh, cx, cy, length, width, angle_deg, z_bot, eaves_z, ridge_z,
+                  plinth_mat, trim_mat, brick_mat, window_mat, *, arcade=3):
+    a = math.radians(angle_deg)
+    ca, sa = math.cos(a), math.sin(a)
+
+    def pt(u, v):
+        return (cx + u * ca - v * sa, cy + u * sa + v * ca)
+
+    hl, hw = length * 0.5, width * 0.5
+    # Stepped plinth.
+    p = 0.18
+    foot = [pt(-hl - p, -hw - p), pt(hl + p, -hw - p),
+            pt(hl + p, hw + p), pt(-hl - p, hw + p)]
+    mesh.prism([(x, y, z_bot) for x, y in foot],
+               [(x, y, z_bot + 0.85) for x, y in foot], plinth_mat)
+    # Projecting cornice.
+    c = 0.22
+    foot = [pt(-hl - c, -hw - c), pt(hl + c, -hw - c),
+            pt(hl + c, hw + c), pt(-hl - c, hw + c)]
+    mesh.prism([(x, y, eaves_z - 0.38) for x, y in foot],
+               [(x, y, eaves_z) for x, y in foot], trim_mat)
+    # Wall pilasters and deeply recessed arched bays on both long faces.
+    n = max(3, int(length / 4.0))
+    for k in range(n + 1):
+        u = -hl * 0.94 + k * (hl * 1.88 / n)
+        for side in (-1.0, 1.0):
+            _face_box(mesh, cx, cy, angle_deg, u, side * (hw + 0.05),
+                      0.52, 0.20, z_bot + 0.85, eaves_z - 0.42, trim_mat)
+    if arcade > 0:
+        for side in (-1.0, 1.0):
+            nx, ny = -side * sa, side * ca
+            for k in range(arcade):
+                u = -hl * 0.68 + k * (hl * 1.36 / max(1, arcade - 1))
+                ex, ey = pt(u, side * (hw + 0.01))
+                _arch_panel(mesh, ex, ey, ca, sa, nx, ny, 1.75,
+                            1.05, 3.05, 0.0, 0.035, window_mat, 6)
+                for s in (-1.0, 1.0):
+                    _face_box(mesh, cx, cy, angle_deg,
+                              u + s * 1.02, side * (hw + 0.06),
+                              0.22, 0.14, 0.9, 3.25, brick_mat)
+                _face_box(mesh, cx, cy, angle_deg, u, side * (hw + 0.06),
+                          2.25, 0.14, 0.82, 0.96, brick_mat)
+                # voussoir head blocks
+                for j in range(5):
+                    phi = math.pi * (j + 0.5) / 5
+                    du = 0.88 * math.cos(phi)
+                    dzz = 3.05 + 0.88 * math.sin(phi)
+                    _face_box(mesh, cx, cy, angle_deg, u + du,
+                              side * (hw + 0.06), 0.24, 0.14,
+                              dzz - 0.09, dzz + 0.09, brick_mat)
+    # Upper-floor windows.
+    for side in (-1.0, 1.0):
+        for k in range(3):
+            u = -hl * 0.62 + k * (hl * 1.24 / 2)
+            _face_box(mesh, cx, cy, angle_deg, u, side * (hw + 0.02),
+                      0.9, 0.10, 3.55, 4.15, window_mat)
+    # Chimney stacks above the ridge.
+    for u in (-hl * 0.35, hl * 0.35):
+        _face_box(mesh, cx, cy, angle_deg, u, 0.0, 1.05, 1.05,
+                  eaves_z + 0.2, ridge_z + 1.9, brick_mat)
+        _face_box(mesh, cx, cy, angle_deg, u, 0.0, 1.30, 1.30,
+                  ridge_z + 1.9, ridge_z + 2.18, trim_mat)
+
+
 def build(mesh, lod):
     # Materials (linear PBR)
     granite_wall = material("korela_granite_boulder", (0.31, 0.28, 0.25), 0.92)
+    granite_light = material("korela_dressed_granite", (0.40, 0.37, 0.33), 0.88)
+    coping_stone = material("korela_coping_stone", (0.36, 0.34, 0.30), 0.86)
     earth_turf = material("rampart_turf", (0.095, 0.145, 0.058), 0.94)
     court_turf = material("courtyard_grass", (0.105, 0.158, 0.065), 0.94)
     roof_iron_red = material("roof_iron_red", (0.22, 0.06, 0.045), 0.62, metallic=0.16)
@@ -201,8 +321,35 @@ def build(mesh, lod):
     )
     ring_ordered = list(OUTER_RING) if area2 > 0 else list(reversed(OUTER_RING))
     revet_top = [(x, y, dz + 1.95) for x, y, dz in ring_ordered]
-    revet_bot = [(x, y, BASE) for x, y, _ in ring_ordered]
-    _ring_strip(mesh, revet_bot, revet_top, granite_wall, smooth=False)
+    # Stepped masonry courses: each band steps slightly inward, then the top
+    # coping course steps back out to the original ring so the turf lip seats.
+    fracs = (0.0, 0.22, 0.45, 0.68, 0.86, 1.0)
+    insets = (0.0, 0.03, 0.06, 0.09, 0.12, 0.0)
+    prev_ring = None
+    for k, (frac, inset) in enumerate(zip(fracs, insets)):
+        ring = [(x - (x - 0.0) / max(1e-6, math.hypot(x, y)) * inset,
+                 y - y / max(1e-6, math.hypot(x, y)) * inset,
+                 BASE + (dz + 1.95 - BASE) * frac)
+                for x, y, dz in ring_ordered]
+        if prev_ring is not None:
+            mat = (granite_light if k % 2 == 0 else granite_wall)
+            if k == len(fracs) - 1:
+                mat = coping_stone
+            _ring_strip(mesh, prev_ring, ring, mat, smooth=False)
+        prev_ring = ring
+    # Salient corner quoining: stacked dressed blocks on the bastion noses.
+    for idx in (0, 1, 11, 14, 26, 39):
+        x, y, dz = ring_ordered[idx]
+        length = math.hypot(x, y) or 1.0
+        qx = x - x / length * 0.62
+        qy = y - y / length * 0.62
+        top = dz + 1.95
+        steps = 5
+        for s in range(steps):
+            z0 = BASE + (top - BASE) * s / steps
+            z1 = BASE + (top - BASE) * (s + 1) / steps
+            w = 1.15 if s % 2 == 0 else 0.95
+            mesh.block(qx, qy, z0, w, w, z1 - z0, granite_light)
 
     # 2. Star-fort earthen bastion ramparts + flat parade courtyard floor
     crest_out_3d = [(x, y, 3.85) for x, y in CREST_OUT]
@@ -252,6 +399,52 @@ def build(mesh, lod):
     _cap_disc(mesh, cb5, cupola_cap, up=True)
     mesh.beam((tx, ty, 17.05), (tx, ty, 21.50), 0.14, cupola_cap, depth=0.14, sides=4)
 
+    if lod == 0:
+        # Timber lantern posts and rails round the open cupola stage.
+        for k in range(8):
+            ang = math.tau * k / 8
+            _radial_box(mesh, tx, ty, ang, 1.72, 1.84, 12.80, 15.10, 0.15,
+                        cupola_timber)
+        for zz0, zz1 in ((12.95, 13.10), (14.95, 15.10)):
+            _ring_strip(mesh, _circle_pts(1.84, zz0, c_segs, cx=tx, cy=ty),
+                        _circle_pts(1.86, zz1, c_segs, cx=tx, cy=ty),
+                        cupola_timber, smooth=False)
+        # Corbel table carrying the eaves of the conical roof.
+        for k in range(t_segs):
+            ang = math.tau * k / t_segs
+            mat = brick_trim if k % 3 == 0 else granite_light
+            _radial_box(mesh, tx, ty, ang, 9.40, 9.66, 5.02, 5.56, 1.05, mat)
+        # Recessed arched gate portal on the courtyard side.
+        pg = math.radians(-47.0)
+        gx, gy = tx + 9.47 * math.cos(pg), ty + 9.47 * math.sin(pg)
+        tgx, tgy = -math.sin(pg), math.cos(pg)
+        nrgx, nrgy = math.cos(pg), math.sin(pg)
+        _arch_panel(mesh, gx, gy, tgx, tgy, nrgx, nrgy, 3.35, -0.45, 3.35,
+                    0.0, 0.035, window_dark, 7)
+        for s in (-1.0, 1.0):
+            _radial_box(mesh, tx, ty, pg + s * 1.92 / 9.45, 9.42, 9.62,
+                        -0.35, 3.75, 0.42, brick_trim)
+        for j in range(7):
+            phi = math.pi * (j + 0.5) / 7
+            du = 1.70 * math.cos(phi)
+            dzz = 3.35 + 1.70 * math.sin(phi)
+            _radial_box(mesh, tx, ty, pg + du / 9.45, 9.42, 9.62,
+                        dzz - 0.11, dzz + 0.11, 0.42, brick_trim)
+        _radial_box(mesh, tx, ty, pg, 9.20, 9.62, -0.55, -0.38, 4.5,
+                    granite_light)
+        # Narrow gun-slit embrasures around the drum.
+        for deg in (-35, 15, 70, 130, 185, 240):
+            ang = math.radians(deg)
+            ex, ey = tx + 9.47 * math.cos(ang), ty + 9.47 * math.sin(ang)
+            n_x, n_y = math.cos(ang), math.sin(ang)
+            _arch_panel(mesh, ex, ey, -n_y, n_x, n_x, n_y, 0.62,
+                        2.35, 3.25, 0.0, 0.03, window_dark, 5)
+            for s in (-1.0, 1.0):
+                _radial_box(mesh, tx, ty, ang + s * 0.42 / 9.45, 9.44, 9.60,
+                            2.25, 3.40, 0.16, brick_trim)
+            _radial_box(mesh, tx, ty, ang, 9.44, 9.60, 3.26, 3.42, 0.96,
+                        brick_trim)
+
     # 4. Old Arsenal (rel/1738743: fieldstone hall with steep hipped red roof)
     # Long axis runs from (-23.8, 13.3) to (1.5, 19.7) -> angle ~ +14.3 deg, len ~ 27.5, wid ~ 12.2
     _oriented_hall(
@@ -259,6 +452,10 @@ def build(mesh, lod):
         granite_wall, roof_iron_red, brick_trim, window_dark,
         hip_end=3.8, windows=4 if lod == 0 else 0,
     )
+    if lod == 0:
+        _hall_details(mesh, -11.4, 16.5, 27.0, 12.2, 14.3, -0.5, 4.35,
+                      9.25, granite_wall, granite_light, brick_trim,
+                      window_dark, arcade=3)
 
     # 5. Cavalier Bastion / Powder Cellar mound (rel/1738742: cx=9.5, cy=29.8)
     m_segs = 14 if lod <= 1 else 8
@@ -271,6 +468,14 @@ def build(mesh, lod):
     # Stone powder-magazine portal facing the courtyard (-Y)
     mesh.block(5.2, 18.8, -0.4, 5.4, 2.8, 3.3, granite_wall)
     mesh.block(5.2, 17.35, -0.2, 2.2, 0.3, 2.4, window_dark)
+    if lod == 0:
+        _arch_panel(mesh, 5.2, 17.50, 1.0, 0.0, 0.0, -1.0, 2.5,
+                    -0.25, 2.35, 0.0, 0.04, window_dark, 6)
+        for s in (-1.0, 1.0):
+            mesh.block(5.2 + s * 1.48, 17.36, -0.4, 0.42, 0.6, 3.15,
+                       granite_light)
+        mesh.block(5.2, 17.30, 3.0, 3.6, 0.6, 0.45, granite_light)
+        mesh.block(5.2, 17.15, -0.55, 4.0, 1.1, 0.35, coping_stone)
 
     # 6. New Arsenal (way/173090543: whitewashed L-shaped barrack/museum in east courtyard)
     # Main bar: cx=17.5, cy=2.5, 26.8 x 9.0 m, rotated -75.5 deg (runs roughly NNW-SSE in model space)
@@ -285,6 +490,13 @@ def build(mesh, lod):
         arsenal_white, roof_iron_red, brick_trim, window_dark,
         hip_end=1.8, windows=2 if lod == 0 else 0,
     )
+    if lod == 0:
+        _hall_details(mesh, 17.5, 2.5, 26.8, 9.0, -75.5, -0.5, 4.65,
+                      8.35, brick_trim, arsenal_white, brick_trim,
+                      window_dark, arcade=3)
+        _hall_details(mesh, 23.4, -3.2, 10.6, 8.6, 14.5, -0.5, 4.65,
+                      8.15, brick_trim, arsenal_white, brick_trim,
+                      window_dark, arcade=2)
 
     # 7. Guardhouse Ruin Foundation (way/252237331: cx=-7.8, cy=-3.4, 14.6 x 8.5 m)
     if lod <= 1:
@@ -308,17 +520,12 @@ def build(mesh, lod):
              (tx + 6.0, ty - 2.0, 10.8), (tx + 4.2, ty - 2.0, 10.8)],
             roof_seam,
         )
-        # Standing seam ribs on conical roof & brick-framed embrasures
+        # Standing seam ribs on the conical roof.
         for i in range(0, t_segs, 2):
             ang = 2.0 * math.pi * i / t_segs
             ax, ay = tx + 9.65 * math.cos(ang), ty + 9.65 * math.sin(ang)
             bx, by = tx + 1.88 * math.cos(ang), ty + 1.88 * math.sin(ang)
             mesh.beam((ax, ay, 5.58), (bx, by, 12.88), 0.08, roof_seam, depth=0.07, sides=4)
-        for deg in (-35, 15, 70, 130, 185, 240):
-            ang = math.radians(deg)
-            ex, ey = tx + 9.35 * math.cos(ang), ty + 9.35 * math.sin(ang)
-            mesh.block(ex, ey, 3.2, 1.35, 1.35, 1.35, brick_trim)
-            mesh.block(ex + 0.15 * math.cos(ang), ey + 0.15 * math.sin(ang), 3.35, 0.9, 0.9, 1.0, window_dark)
 
 
 export("korela-fortress", SIZE, build)

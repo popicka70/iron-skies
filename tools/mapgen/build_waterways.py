@@ -114,8 +114,11 @@ def round_dock(dock):
         return dock
     rounded = dock.buffer(-radius, quad_segs=3).buffer(radius, quad_segs=3)
     rounded = rounded.buffer(radius, quad_segs=3).buffer(-radius, quad_segs=3)
-    if (rounded.geom_type != "Polygon" or len(rounded.interiors) != len(dock.interiors)
-            or dock.boundary.hausdorff_distance(rounded.boundary) > radius):
+    if (rounded.is_empty or rounded.geom_type != "Polygon"
+            or len(rounded.interiors) != len(dock.interiors)):
+        return dock
+    distance = dock.boundary.hausdorff_distance(rounded.boundary)
+    if not math.isfinite(distance) or distance > radius:
         return dock
     return rounded
 
@@ -264,6 +267,10 @@ def build_profiles(nodes, ways, lakes, sample):
     for k, lake in enumerate(lakes):
         p = lake.representative_point()
         lake_dem = max(0.32, sample(p.x, p.y) + 0.12)
+        if lake_members[k]:
+            # A small pond's representative point can hit a bridge/building DEM spike;
+            # never let it lift intersecting channels by more than 1 m above their profile.
+            lake_dem = min(lake_dem, max(heights[i] for i in lake_members[k]) + 1.0)
         station = len(heights)
         heights.append(lake_dem)
         lake_stations.append(station)
@@ -472,7 +479,10 @@ def write_tiles(output, extent, banks, lakes, lake_heights, chains, heights, sam
             nearest = line_index.nearest(points) if lines else [None] * len(points)
             payload = bytearray(struct.pack("<4sII", b"WS01", len(vertices), len(indices)))
             for p, q, i in zip(vertices, points, nearest):
-                inside = lake_index.query(q, predicate="intersects")
+                # Clipped/segmentized lake corners can sit ~1e-11 m outside the
+                # source polygon from GEOS snap-rounding; match within 1 mm so
+                # boundary vertices keep the lake surface height on both tiles.
+                inside = lake_index.query(q, predicate="dwithin", distance=1e-3)
                 if inside.size:
                     h = min(lake_heights[k] for k in inside)
                 elif i is not None and lines[i].distance(q) <= 1500:

@@ -20,8 +20,15 @@ uniform vec3 sky_horizon : source_color = vec3(0.68, 0.76, 0.84);
 uniform vec3 sky_solar_horizon : source_color = vec3(0.68, 0.76, 0.84);
 uniform vec3 sky_antisolar_horizon : source_color = vec3(0.68, 0.76, 0.84);
 uniform float low_sun_weight = 0.0;
+uniform float globe_fade_in_begin = 0.0;
+uniform float globe_fade_in_end = 0.0;
+uniform float globe_fade_out_begin = 0.0;
+uniform float globe_fade_out_end = 0.0;
+uniform float lightning_flash = 0.0;
+uniform bool use_vertex_color = false;
 
 varying vec3 v_world_pos;
+varying vec4 v_instance_modulate;
 
 float hg_isotropic_norm(float mu, float g) {
     float g2 = g * g;
@@ -59,6 +66,7 @@ void vertex() {
     vec3 cam_up = INV_VIEW_MATRIX[1].xyz;
     vec3 cam_fwd = INV_VIEW_MATRIX[2].xyz;
     v_world_pos = MODEL_MATRIX[3].xyz + cam_right * (VERTEX.x * sx) + cam_up * (VERTEX.y * sy);
+    v_instance_modulate = use_vertex_color ? COLOR : vec4(1.0);
     // Standard spherical billboard preserving automatic depth fog, IBL and directional light.
     MODELVIEW_MATRIX = VIEW_MATRIX * mat4(
         vec4(cam_right * sx, 0.0),
@@ -70,12 +78,21 @@ void vertex() {
 
 void fragment() {
     vec4 tex = texture(cloud_tex, UV);
-    float alpha = tex.a * cloud_alpha;
+    float alpha = tex.a * cloud_alpha * v_instance_modulate.a;
+    float cam_dist = length(v_world_pos - CAMERA_POSITION_WORLD);
+    alpha *= smoothstep(20.0, 75.0, cam_dist);
+    if (globe_fade_out_end > globe_fade_out_begin) {
+        if (globe_fade_in_end > globe_fade_in_begin) {
+            alpha *= smoothstep(globe_fade_in_begin, globe_fade_in_end, cam_dist);
+        }
+        alpha *= 1.0 - smoothstep(globe_fade_out_begin, globe_fade_out_end, cam_dist);
+    }
     if (alpha < 0.004) {
         discard;
     }
 
-    ALBEDO = cloud_tint;
+    vec3 local_tint = cloud_tint * v_instance_modulate.rgb;
+    ALBEDO = local_tint;
     ROUGHNESS = 1.0;
     METALLIC = 0.0;
     SPECULAR = 0.0;
@@ -90,6 +107,7 @@ void fragment() {
     // so midday clouds remain visually identical to the Sprite3D baseline.
     float midday_near_sun = smoothstep(0.60, 0.96, cos_theta) * 0.24;
     float scatter_weight = mix(midday_near_sun, 0.72, low_sun_weight);
+    vec3 emission = vec3(0.0);
     if (scatter_weight > 0.001 || low_sun_weight > 0.001) {
         float puff_top = clamp(1.0 - UV.y, 0.0, 1.0);
 
@@ -111,6 +129,12 @@ void fragment() {
         float backlit = smoothstep(-0.25, 0.65, cos_theta);
         vec3 amb_lift = sky_amb * (0.42 + 0.48 * backlit) * low_sun_weight;
 
-        EMISSION = cloud_tint * (forward_lit + amb_lift);
+        emission += local_tint * (forward_lit + amb_lift);
     }
+
+    if (lightning_flash > 0.001) {
+        float storm_body = clamp(1.0 - v_instance_modulate.r * 0.85, 0.15, 1.0);
+        emission += vec3(0.75, 0.86, 1.00) * lightning_flash * storm_body * (0.28 + 0.32 * tex.a);
+    }
+    EMISSION = emission;
 }

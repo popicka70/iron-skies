@@ -48,9 +48,12 @@ ordnance impact/blast resolution are frame-aware via `FrameProjectedObstacleFiel
 projecting per-tick `GlobeFlight` local integration frames and ECEF coordinates
 into theatre-local extended UTM30 + EGM2008 orthometric MSL (accounting for origin
 offset, grid convergence, Earth curvature, geoid undulation `h = H + N`, and
-conformal horizontal scale `k` in `QueryRadius` and `Prewarm`). Gust axes, cloud
-placement, full-session multiplayer replay and starts outside the existing Europe
-bundle remain out of scope.
+conformal horizontal scale `k` in `QueryRadius` and `Prewarm`). Meteorological wind
+and Dryden gust axes are frame-aware via `GlobeWindMapping` and `GlobeFlight.Axes`
+across solo, AI, multiplayer client and authoritative server runs; `Cloudscape`
+streams two-tier world-locked tiles on the WGS84 + EGM2008 sky shell with smooth
+circular horizon fade (`cloud_billboard.gdshader`). Full-session multiplayer replay
+and starts outside the existing Europe bundle remain out of scope.
 
 ## Requirements and constraints
 
@@ -1178,6 +1181,18 @@ as production contact. Indicative developer-days, not measured duration:
 
 ## Changelog
 
+- 2026-12-08 — `feature/0021-globe-gust-clouds` — Made meteorological wind and
+  Dryden gust axes frame-aware in `--globe` via `GlobeWindMapping` (`TrueEnuToFrame`,
+  `TrueEnuToGridEnu`) and `GlobeFlight` (`Axes`, `TrueEnuToLocal`,
+  `HeightAboveGround`) across player, enemies, bombers, wingmen (`Main.cs`),
+  multiplayer client (`MultiplayerMain.cs`), server (`NetworkServer.cs`), and
+  airfield windsocks (`Airfield.cs`), with calm/flat byte-identity and zero per-step
+  allocations (`AllocationProbe == 0L`; 10/10 `GlobeWindTests` pass). Made
+  `Cloudscape` frame-aware in `--globe` using two-tier world-locked tiles (`16 km`
+  near / `32 km` far) anchored onto the WGS84 + EGM2008 sky shell and projected into
+  `GlobeRender` with smooth circular radial fade in `cloud_billboard.gdshader`,
+  rebased on 4 km origin shifts and range changes (verified via matched `1280x720`
+  before/after captures at Normandy and Prague in `docs/media/globe/gust-clouds/`).
 - 2026-12-08 — `feature/0021-globe-structure-collision` — Made structure obstacle
   queries (`Intersects`, `SegmentHits`, `SegmentHitsBox`, `QueryRadius`, `Prewarm`)
   and `StructureDamageResolver` frame-aware in `--globe` via engine-free
