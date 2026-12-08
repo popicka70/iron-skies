@@ -475,6 +475,84 @@ class ProceduralFillTests(unittest.TestCase):
         _, low = self.build("low", tiled=True, ghsl_files=[raster])
         self.assertFalse(low)
 
+    def test_site_block_coverage_and_plot_gap(self):
+        from shapely.geometry import Point, box
+        from shapely.ops import unary_union
+
+        lon_lo, lat_lo = mini.project([(150, 150)])[0]
+        lon_hi, lat_hi = mini.project([(450, 150)])[0]
+        self.era["fill"] = {
+            "mode": "dropped", "fill_after": ["estates"],
+            "frontage_m": [10, 14], "depth_m": [12, 16],
+            "setback_m": [0.8, 1.4], "plot_gap_m": [0.5, 1.0],
+            "block_coverage": 0.50, "keep_estate_streets": True,
+        }
+        self.era["drop"]["post_war_estates"] = {"site": [
+            {"name": "low-density", "lat": lat_lo, "lon": lon_lo,
+             "radius_m": 120, "block_coverage": 0.34},
+            {"name": "high-density", "lat": lat_hi, "lon": lon_hi,
+             "radius_m": 120, "block_coverage": 0.62},
+        ]}
+        for ox in (100, 400):
+            for i in (0, 80):
+                self.fixture.way([(ox - 10, 100 + i), (ox + 90, 100 + i)], {"highway": "residential"})
+                self.fixture.way([(ox + i, 90), (ox + i, 190)], {"highway": "residential"})
+            for x in range(ox + 15, ox + 75, 20):
+                for y in range(115, 175, 20):
+                    self.fixture.ring(mini.rect(x, y, 12, 12), {"building": "apartments"})
+
+        one, fill = self.build("site-cov-1", tiled=True, workers=1)
+        two, _ = self.build("site-cov-2", tiled=True, workers=2)
+        single, _ = self.build("site-cov-s")
+        self.assertEqual(cs.digest(one), cs.digest(two))
+        self.assertEqual(cs.digest(one), cs.digest(single))
+
+        blk_lo = box(100, 100, 180, 180)
+        blk_hi = box(400, 100, 480, 180)
+        cov_lo = unary_union([bs.box_polygon(bs.Box(x, y, r.length, r.width, r.yaw))
+                              for r, x, y in fill if blk_lo.contains(Point(x, y))]).area / blk_lo.area
+        cov_hi = unary_union([bs.box_polygon(bs.Box(x, y, r.length, r.width, r.yaw))
+                              for r, x, y in fill if blk_hi.contains(Point(x, y))]).area / blk_hi.area
+        self.assertLess(cov_lo, 0.42)
+        self.assertGreater(cov_lo, 0.25)
+        self.assertGreater(cov_hi, 0.48)
+
+    def test_landuse_sites_restore_levels_and_exclude_harbour(self):
+        from shapely.geometry import box
+
+        lon, lat = mini.project([(140, 140)])[0]
+        self.era["drop"]["landuse"] = ["commercial", "retail"]
+        self.era["drop"]["max_levels"] = 4
+        self.era["fill"] = {
+            "mode": "dropped", "fill_after": ["levels"],
+            "frontage_m": [10, 14], "depth_m": [12, 16],
+            "setback_m": [0.8, 1.4], "plot_gap_m": [0.5, 1.0],
+            "block_coverage": 0.50,
+            "landuse_sites": [
+                {"name": "piraeus-urban", "lat": lat, "lon": lon,
+                 "radius_m": 160, "block_coverage": 0.45}],
+        }
+        # Urban street block (x=100..180) with levels=7 drops vs harbour block (x=180..260).
+        for y in (100, 180):
+            self.fixture.way([(90, y), (270, y)], {"highway": "residential"})
+        for x in (100, 180, 260):
+            self.fixture.way([(x, 90), (x, 190)], {"highway": "residential"})
+        self.fixture.ring(mini.rect(220, 140, 80, 80), {"landuse": "harbour"})
+        for x in (125, 155, 205, 235):
+            for y in (125, 155):
+                self.fixture.ring(mini.rect(x, y, 12, 12),
+                                  {"building": "apartments", "building:levels": "7"})
+
+        _, fill = self.build("urban-vs-port", tiled=True)
+        urban = box(100, 100, 180, 180)
+        harbour = box(180, 100, 260, 180)
+        urban_hits = [r for r, x, y in fill if urban.contains(
+            bs.box_polygon(bs.Box(x, y, r.length, r.width, r.yaw)).centroid)]
+        harbour_hits = [r for r, x, y in fill if harbour.intersects(
+            bs.box_polygon(bs.Box(x, y, r.length, r.width, r.yaw)))]
+        self.assertGreater(len(urban_hits), 4)
+        self.assertEqual(harbour_hits, [])
+
 
 class FixtureBuildTests(unittest.TestCase):
     """Build mini.osm once and assert the golden numbers."""
