@@ -18,16 +18,16 @@ public sealed class MultiEngineTests
     // --- absent engines = today -------------------------------------------------
 
     [Theory]
-    [InlineData("spitfire-mk9", 0x06D2EF81043379A9UL)]
-    [InlineData("bf109-g6", 0xFAC955B6F549ABFAUL)]
-    [InlineData("bf109-k4", 0xBBB227F099964CBDUL)]
-    [InlineData("p51d-25", 0xA3F981765AA7962FUL)]
-    [InlineData("fw190-a8", 0x922D25BB23D87A47UL)]
-    [InlineData("p47d-25", 0x8D6934EF7F4255E7UL)]
-    [InlineData("typhoon-1b", 0x8C5617723B3D7FFAUL)]
-    [InlineData("tempest-v", 0x7F7E0DC8755DC760UL)]
-    [InlineData("spitfire-mk14", 0xA1F67D4D98D6E695UL)]
-    [InlineData("fw190-d9", 0x977D20756DAADD15UL)]
+    [InlineData("spitfire-mk9", 0x44F7C980EAC074CAUL)]
+    [InlineData("bf109-g6", 0xCB1C469C3B9AA2C7UL)]
+    [InlineData("bf109-k4", 0xF2DFC8EDB50A4A03UL)]
+    [InlineData("p51d-25", 0xF20A39A4FEB01B83UL)]
+    [InlineData("fw190-a8", 0xC88A7D88A052DC9AUL)]
+    [InlineData("p47d-25", 0xA47CCD2BE517B5BEUL)]
+    [InlineData("typhoon-1b", 0xAD75A7F6979ED17AUL)]
+    [InlineData("tempest-v", 0x5A37E0D4BDE95BA0UL)]
+    [InlineData("spitfire-mk14", 0xA390261AC6E849F6UL)]
+    [InlineData("fw190-d9", 0x21200BD30B54225FUL)]
     public void ShippedSingleEngineAircraft_KeepTheRecordedTrajectory(
         string id, ulong expectedHash)
     {
