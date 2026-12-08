@@ -51,4 +51,14 @@ public static class HudMessagePolicy
         bool paused,
         int activeCaptionCount) =>
         hudVisible && visualCaptionsEnabled && !paused && activeCaptionCount > 0;
+
+    public static bool ShouldShowLegacyTelemetryText(
+        bool hudVisible,
+        bool debugTelemetryTextEnabled) =>
+        hudVisible && debugTelemetryTextEnabled;
+
+    public static bool ShouldShowCompassPanel(
+        bool hudVisible,
+        bool paused) =>
+        hudVisible && !paused;
 }

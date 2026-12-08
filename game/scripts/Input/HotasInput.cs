@@ -21,6 +21,7 @@ public enum HotasAxis
     BrakeRight,
     CameraYaw,
     CameraPitch,
+    CockpitFov,
 }
 
 public enum HotasButton
@@ -115,6 +116,8 @@ public static class HotasInput
     public static IReadOnlyDictionary<HotasAxis, HotasAxisBinding> AxisBindings => Axes;
     public static IReadOnlyDictionary<HotasButton, HotasButtonBinding> ButtonBindings => Buttons;
 
+    public static int AxisCount => Axes.Count;
+
     public static bool IsUnipolar(HotasAxis action) => action switch
     {
         HotasAxis.Throttle => true,
@@ -123,6 +126,7 @@ public static class HotasInput
         HotasAxis.Brake => true,
         HotasAxis.BrakeLeft => true,
         HotasAxis.BrakeRight => true,
+        HotasAxis.CockpitFov => true,
         _ => false,
     };
 
@@ -142,6 +146,7 @@ public static class HotasInput
         HotasAxis.BrakeRight => "Right brake axis",
         HotasAxis.CameraYaw => "Camera yaw",
         HotasAxis.CameraPitch => "Camera pitch",
+        HotasAxis.CockpitFov => "Cockpit FOV",
         _ => action.ToString(),
     };
 
