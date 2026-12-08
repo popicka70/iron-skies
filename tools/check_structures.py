@@ -22,17 +22,20 @@ Exit status 0 when there are no issues.
 from __future__ import annotations
 
 import argparse
+import gc
 import json
 import math
 import re
+import struct
 import sys
+import zlib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "mapgen"))
 from landmarks import LANDMARK_KINDS, LANDMARK_VERSION  # noqa: E402
 from structures_common import (  # noqa: E402
-    ARCHETYPES, BRIDGES, FORMAT_VERSION, LINE_KINDS, ROOFS, decode_cell_full,
-    load_registry,
+    ARCHETYPES, BRIDGES, CELL_MAGIC, FORMAT_VERSION, HEADER, LINE_HEADER,
+    LINE_KINDS, MESH_HEADER, RECORD, ROOFS, decode_cell_full, load_registry,
 )
 
 MAX_RECORDS_PER_CELL = 12_000
@@ -184,6 +187,149 @@ def network_issues(manifest: dict) -> list[str]:
     return issues
 
 
+_CROSS_CHECK_BUCKETS = 16
+_HASH_MULT = 11400714819323198485  # floor(2^64 / phi) for uniform bucket hashing
+
+
+def _decode_object_ids(blob: bytes, include_meshes: bool):
+    """Return a 1-D uint64 array of object ids from one compressed cell/block."""
+    import numpy as np
+
+    data = zlib.decompress(blob)
+    (magic, version, _flags, x, y, count, mesh_count, line_count,
+     _reserved) = HEADER.unpack_from(data, 0)
+    if magic != CELL_MAGIC or version != FORMAT_VERSION:
+        raise ValueError(f"bad cell header {magic!r} v{version}")
+    offset = HEADER.size
+    rec_end = offset + count * RECORD.size
+    if rec_end > len(data):
+        raise ValueError(f"cell {x},{y}: truncated records")
+    if count:
+        rec_dtype = np.dtype({"names": ["id"], "formats": ["<u8"],
+                              "offsets": [0], "itemsize": RECORD.size})
+        rec_ids = np.array(
+            np.frombuffer(data, dtype=rec_dtype, count=count, offset=offset)["id"],
+            dtype="<u8", copy=True)
+    else:
+        rec_ids = np.empty(0, dtype="<u8")
+    offset = rec_end
+
+    mesh_ids: list[int] = []
+    for _ in range(mesh_count):
+        mid, _arch, _var, _flags, _roof, _eave, _z, ring_count, tri_count = (
+            MESH_HEADER.unpack_from(data, offset))
+        offset += MESH_HEADER.size
+        if include_meshes:
+            mesh_ids.append(mid)
+        sizes = struct.unpack_from(f"<{ring_count}H", data, offset)
+        offset += 2 * ring_count + 8 * sum(sizes) + 6 * tri_count
+        if offset > len(data):
+            raise ValueError(f"cell {x},{y}: truncated mesh")
+
+    for _ in range(line_count):
+        _k, _f, _b, _r, _w, point_count, _r2 = LINE_HEADER.unpack_from(data, offset)
+        offset += LINE_HEADER.size + 8 * point_count
+        if offset > len(data):
+            raise ValueError(f"cell {x},{y}: truncated line")
+
+    if offset != len(data):
+        raise ValueError(f"cell {x},{y}: {len(data) - offset} trailing bytes")
+    if mesh_ids:
+        return np.concatenate((rec_ids, np.asarray(mesh_ids, dtype="<u8")))
+    return rec_ids
+
+
+def _find_cross_region_collisions(
+    bucket_chunks: list[list[tuple[object, int]]], max_colliding_ids: int,
+) -> tuple[set[int], set[int]]:
+    """Sort each hash bucket and return colliding (object_ids, region_indices)."""
+    import numpy as np
+
+    colliding_ids: set[int] = set()
+    colliding_regions: set[int] = set()
+    for bucket in range(_CROSS_CHECK_BUCKETS):
+        chunks = bucket_chunks[bucket]
+        bucket_chunks[bucket] = []
+        if not chunks or len(colliding_ids) >= max_colliding_ids:
+            chunks.clear()
+            continue
+        total = sum(len(sub) for sub, _ in chunks)
+        b_ids = np.empty(total, dtype="<u8")
+        b_regs = np.empty(total, dtype="<u2")
+        pos = 0
+        for idx in range(len(chunks)):
+            sub, r_idx = chunks[idx]
+            chunks[idx] = None  # drop reference while copying to avoid 2x peak
+            n = len(sub)
+            b_ids[pos:pos + n] = sub
+            b_regs[pos:pos + n] = r_idx
+            pos += n
+            del sub
+        chunks.clear()
+
+        order = np.argsort(b_ids, kind="quicksort")
+        s_ids = b_ids[order]
+        del b_ids
+        s_regs = b_regs[order]
+        del b_regs, order
+
+        if len(s_ids) > 1:
+            dup_mask = (s_ids[1:] == s_ids[:-1]) & (s_regs[1:] != s_regs[:-1])
+            if np.any(dup_mask):
+                dup_ids = np.unique(s_ids[1:][dup_mask])
+                for raw_oid in dup_ids.tolist():
+                    if len(colliding_ids) >= max_colliding_ids:
+                        break
+                    lo = int(np.searchsorted(s_ids, raw_oid, side="left"))
+                    hi = int(np.searchsorted(s_ids, raw_oid, side="right"))
+                    colliding_ids.add(raw_oid)
+                    for r_idx in np.unique(s_regs[lo:hi]).tolist():
+                        colliding_regions.add(r_idx)
+            del dup_mask
+        del s_ids, s_regs
+    return colliding_ids, colliding_regions
+
+
+def _emit_collision_issues(
+    issues: list[str], region_ids: list[str], terrain_root: Path,
+    product: str, kind: str, colliding_ids: set[int],
+    colliding_regions: set[int], max_issues: int,
+) -> None:
+    """Scan only colliding regions to format exact cross-region issue labels."""
+    import numpy as np
+
+    bad_arr = np.array(sorted(colliding_ids), dtype="<u8")
+    owners: dict[int, tuple[str, str]] = {}
+    for region_idx in sorted(colliding_regions):
+        if len(issues) >= max_issues:
+            break
+        region_id = region_ids[region_idx]
+        manifest_path = terrain_root / region_id / "structures" / "manifest.json"
+        manifest = json.loads(manifest_path.read_text())
+        for entry in manifest.get(product, []):
+            if len(issues) >= max_issues:
+                break
+            path = manifest_path.parent / entry["file"]
+            try:
+                ids = _decode_object_ids(
+                    path.read_bytes(), include_meshes=(product == "cells"))
+            except Exception:  # noqa: BLE001 - already reported in main pass
+                continue
+            hits = ids[np.isin(ids, bad_arr)]
+            if not hits.size:
+                continue
+            label = f"{region_id} {kind} {entry['x']},{entry['y']}"
+            for object_id in hits.tolist():
+                previous = owners.get(object_id)
+                if previous is not None and previous[0] != region_id:
+                    if len(issues) < max_issues:
+                        issues.append(
+                            f"object id {object_id} emitted by {previous[1]} "
+                            f"and {label}")
+                else:
+                    owners[object_id] = (region_id, label)
+
+
 def registry_cross_check(registry_path: Path, terrain_root: Path,
                          max_issues: int = 50) -> tuple[list[str], dict]:
     """Cross-check every installed region's object ids and shared grid keys.
@@ -194,57 +340,81 @@ def registry_cross_check(registry_path: Path, terrain_root: Path,
     id being emitted by two regions in the same product. This is the optional
     ``--registry`` check; per-bundle validation is unchanged.
     """
+    import numpy as np
+
     issues: list[str] = []
     region_ids = load_registry(registry_path)
+    if len(region_ids) > 0xFFFF:
+        raise ValueError(f"too many regions ({len(region_ids)} > 65535)")
     stats = {"regions": [], "sharedCells": 0, "sharedBlocks": 0,
              "cells": 0, "blocks": 0}
+    seen_regions: set[str] = set()
 
     for product, kind in (("cells", "cell"), ("blocks", "block")):
-        owners: dict[str, tuple[int, str]] = {}
-        keys: dict[tuple[int, int], list[str]] = {}
-        for region_id in region_ids:
+        keys: dict[tuple[int, int], int] = {}
+        bucket_chunks: list[list[tuple[object, int]]] = [
+            [] for _ in range(_CROSS_CHECK_BUCKETS)
+        ]
+        include_meshes = product == "cells"
+        for region_idx, region_id in enumerate(region_ids):
             manifest_path = terrain_root / region_id / "structures" / "manifest.json"
             if not manifest_path.is_file():
                 continue
-            if region_id not in stats["regions"]:
+            if region_id not in seen_regions:
+                seen_regions.add(region_id)
                 stats["regions"].append(region_id)
             manifest = json.loads(manifest_path.read_text())
-            size = float(manifest["cellSizeMeters"] if product == "cells"
-                         else manifest.get("blockSizeMeters",
-                                           manifest["cellSizeMeters"]))
+            region_chunks: list[np.ndarray] = []
             for entry in manifest.get(product, []):
                 stats[product] += 1
                 key = (entry["x"], entry["y"])
-                keys.setdefault(key, []).append(region_id)
+                prev_region = keys.get(key)
+                if prev_region is None:
+                    keys[key] = region_idx
+                elif prev_region != region_idx and prev_region != -1:
+                    keys[key] = -1
                 path = manifest_path.parent / entry["file"]
                 try:
-                    x, y, records, meshes, _lines = decode_cell_full(path.read_bytes())
+                    # A block prism id is (block key << 32 | piece index): a synthetic
+                    # per-block index, not an object id, so two regions sharing a block
+                    # can legitimately reuse the same index for different geometry.
+                    # Cell mesh ids are footprint-derived (footprint id << 3), and
+                    # block records are generated church towers (footprint id << 3 |
+                    # 7), so both are true object ids and are checked.
+                    ids = _decode_object_ids(path.read_bytes(), include_meshes)
                 except Exception as error:  # noqa: BLE001 - report and continue
                     if len(issues) < max_issues:
                         issues.append(f"{region_id} {kind} {entry['x']},{entry['y']}: "
                                       f"decode failed: {error}")
                     continue
-                label = f"{region_id} {kind} {entry['x']},{entry['y']}"
-                # A block prism id is (block key << 32 | piece index): a synthetic
-                # per-block index, not an object id, so two regions sharing a block
-                # can legitimately reuse the same index for different geometry.
-                # Cell mesh ids are footprint-derived (footprint id << 3), and
-                # block records are generated church towers (footprint id << 3 |
-                # 7), so both are true object ids and are checked.
-                object_ids = [record.id for record in records]
-                if product == "cells":
-                    object_ids += [mesh.id for mesh in meshes]
-                for object_id in object_ids:
-                    previous = owners.get(object_id)
-                    if previous is not None and previous[0] != region_id:
-                        if len(issues) < max_issues:
-                            issues.append(
-                                f"object id {object_id} emitted by {previous[1]} and "
-                                f"{label}")
-                    else:
-                        owners[object_id] = (object_id, label)
-        shared = sum(1 for regions in keys.values() if len(set(regions)) > 1)
+                if ids.size:
+                    region_chunks.append(ids)
+            if region_chunks:
+                reg_ids = (region_chunks[0] if len(region_chunks) == 1
+                           else np.concatenate(region_chunks))
+                region_chunks.clear()
+                with np.errstate(over="ignore"):
+                    buckets = (reg_ids * np.uint64(_HASH_MULT)) >> np.uint64(60)
+                for bucket in range(_CROSS_CHECK_BUCKETS):
+                    sub = reg_ids[buckets == bucket]
+                    if sub.size:
+                        bucket_chunks[bucket].append((sub, region_idx))
+                del reg_ids, buckets
+
+        shared = sum(1 for owner in keys.values() if owner == -1)
         stats["sharedCells" if product == "cells" else "sharedBlocks"] = shared
+        del keys
+
+        remaining = max(0, max_issues - len(issues))
+        colliding_ids, colliding_regions = _find_cross_region_collisions(
+            bucket_chunks, remaining)
+        del bucket_chunks
+        gc.collect()
+        if colliding_ids and len(issues) < max_issues:
+            _emit_collision_issues(
+                issues, region_ids, terrain_root, product, kind,
+                colliding_ids, colliding_regions, max_issues)
+            gc.collect()
     return issues, stats
 
 
