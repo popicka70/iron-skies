@@ -1,0 +1,14 @@
+# Spec 0025 Phase 3b (algeria-morocco-1944). Geometry anchors are from the pinned Algeria
+# extract (algeria-261207.osm.pbf). Globe-only (--globe) using europe-geodetic-1944
+# (Copernicus DEM GLO-90). See docs/art/north-africa-landmarks.md for mid-1944 state,
+# dimensions and licences.
+
+[[landmark]]
+id = "algiers-casbah-citadel"
+name = "Citadel of Algiers (Casbah)"
+kind = "castle"
+source = "osm"
+osm = "way/26250727"
+height_m = 28.0 # Ottoman Dey's Citadel & Palace (Dar Es-Soltane, relation/5838710) + Dey's Mosque minaret on the steep Algiers hillside (15.8 m slope relief, -16 m downhill plinth).
+model = "algiers-casbah-citadel"
+model_heading_deg = 90 # +X ESE downhill toward Algiers harbour (113.88 deg grid); uses embedded 13x9 GLO-90 DEM relative to Dey's Palace courtyard.
