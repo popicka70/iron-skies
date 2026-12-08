@@ -98,6 +98,30 @@ public sealed class SuperchargerGearbox
     public double ChangeoverAltitudeM(int index) => _changeoverM[index];
 
     /// <summary>
+    /// Returns the active gear index (0-based) at <paramref name="altitudeMeters"/> under automatic changeover.
+    /// </summary>
+    public int ActiveGearIndexAt(double altitudeMeters)
+    {
+        int g = 0;
+        while (g < _gears.Length - 1 && altitudeMeters >= _changeoverM[g])
+        {
+            g++;
+        }
+
+        return g;
+    }
+
+    /// <summary>
+    /// Full-throttle shaft power (W) for a specific gear <paramref name="index"/>
+    /// (clamped to valid range), without automatic changeover blending.
+    /// </summary>
+    public double PowerWattsForGear(int index, double altitudeMeters, double densityRatio)
+    {
+        int clamped = index < 0 ? 0 : index >= _gears.Length ? _gears.Length - 1 : index;
+        return GearPower(clamped, altitudeMeters, densityRatio);
+    }
+
+    /// <summary>
     /// Full-throttle shaft power (W) at the altitude for the given density ratio
     /// (<c>σ = ρ/ρ₀</c>). The active gear is the highest gear whose changeover is at or
     /// below the altitude; within half a blend band of a changeover the power is a linear
@@ -105,11 +129,7 @@ public sealed class SuperchargerGearbox
     /// </summary>
     public double PowerWattsAt(double altitudeMeters, double densityRatio)
     {
-        int g = 0;
-        while (g < _gears.Length - 1 && altitudeMeters >= _changeoverM[g])
-        {
-            g++;
-        }
+        int g = ActiveGearIndexAt(altitudeMeters);
 
         if (_halfBlendBandM > 0.0)
         {
