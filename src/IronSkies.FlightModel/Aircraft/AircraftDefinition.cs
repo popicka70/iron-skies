@@ -86,6 +86,57 @@ public sealed class AircraftDefinition
     public EngineRotation Rotation { get; init; }
 
     /// <summary>
+    /// Reduction gear ratio (propeller shaft RPM / engine RPM) for the synthesized single
+    /// engine. Default 1.0 keeps legacy torque/gyro bit-identical (spec 0023 phase 1).
+    /// </summary>
+    public double PropellerGearRatio { get; init; } = 1.0;
+
+    /// <summary>
+    /// P-factor strength for the synthesized single engine. Default 0.0 (off, bit-identical).
+    /// </summary>
+    public double PFactorStrength { get; init; }
+
+    /// <summary>
+    /// Helical slipstream swirl factor for the synthesized single engine. Default 0.0 (off, bit-identical).
+    /// </summary>
+    public double SlipstreamSwirlFactor { get; init; }
+
+    /// <summary>
+    /// Engine thrust-line side cant (degrees, positive = thrust canted right +Y). Default 0.0.
+    /// </summary>
+    public double EngineSideCantDeg { get; init; }
+
+    /// <summary>
+    /// Engine thrust-line down-thrust (degrees, positive = thrust angled down +Z). Default 0.0.
+    /// </summary>
+    public double EngineDownThrustDeg { get; init; }
+
+    /// <summary>
+    /// Fixed vertical stabilizer incidence offset (degrees, positive = nose-right +Cn / -Cy). Default 0.0.
+    /// </summary>
+    public double FinOffsetDeg { get; init; }
+
+    /// <summary>
+    /// Differential wing incidence / wash-in (degrees, positive = +Cl right-wing-down roll bias). Default 0.0.
+    /// </summary>
+    public double WingWashInDiffDeg { get; init; }
+
+    /// <summary>
+    /// Ground-set fixed aileron trim tab bias (normalised -0.5..+0.5, applied before q̄ scaling). Default 0.0.
+    /// </summary>
+    public double FixedAileronTabBias { get; init; }
+
+    /// <summary>
+    /// Ground-set fixed rudder trim tab bias (normalised -0.5..+0.5, applied before q̄ scaling). Default 0.0.
+    /// </summary>
+    public double FixedRudderTabBias { get; init; }
+
+    /// <summary>
+    /// Ground-set fixed elevator trim tab bias (normalised -0.5..+0.5, applied before q̄ scaling). Default 0.0.
+    /// </summary>
+    public double FixedElevatorTabBias { get; init; }
+
+    /// <summary>
     /// Lock fourth-power wave-drag constant <c>K</c> in <c>ΔC_D = K · (M − M_cr)⁴</c>.
     /// Default 20 (Lock's fourth-power law, a typical transport/fighter value); only used
     /// when <see cref="CriticalMach"/> &gt; 0. The fourth-power law is an <em>onset</em>
@@ -254,10 +305,13 @@ public sealed class AircraftDefinition
             {
                 Id = "engine-1",
                 PositionBody = Vec3.Zero,
-                ThrustAxisBody = Vec3.UnitX,
+                ThrustAxisBody = ApplyThrustCant(Vec3.UnitX, EngineSideCantDeg, EngineDownThrustDeg),
                 Rotation = Rotation,
                 PropellerDiameterM = PropellerDiameterM,
                 PropellerInertiaKgM2 = PropellerInertiaKgM2,
+                PropellerGearRatio = PropellerGearRatio,
+                PFactorStrength = PFactorStrength,
+                SlipstreamSwirlFactor = SlipstreamSwirlFactor,
                 MaxStaticThrustN = MaxStaticThrustN,
                 FuelBurnKgPerSecondAtFullThrottle = FuelBurnKgPerSecondAtFullThrottle,
                 PropellerEfficiency = PropellerEfficiency,
@@ -326,6 +380,38 @@ public sealed class AircraftDefinition
             throw new InvalidOperationException($"{Id}: trim authorities must be finite and in 0..1.");
         }
 
+        if (!IsValidRiggingAngleDeg(EngineSideCantDeg)
+            || !IsValidRiggingAngleDeg(EngineDownThrustDeg)
+            || !IsValidRiggingAngleDeg(FinOffsetDeg)
+            || !IsValidRiggingAngleDeg(WingWashInDiffDeg))
+        {
+            throw new InvalidOperationException(
+                $"{Id}: rigging angles must be finite and within ±15 deg.");
+        }
+
+        if (!IsValidFixedTabBias(FixedAileronTabBias)
+            || !IsValidFixedTabBias(FixedRudderTabBias)
+            || !IsValidFixedTabBias(FixedElevatorTabBias))
+        {
+            throw new InvalidOperationException(
+                $"{Id}: fixed tab biases must be finite and within ±0.5.");
+        }
+
+        if (!double.IsFinite(PropellerGearRatio)
+            || PropellerGearRatio <= 0.0 || PropellerGearRatio > 2.0)
+        {
+            throw new InvalidOperationException(
+                $"{Id}: propellerGearRatio must be finite and in (0, 2].");
+        }
+
+        if (!double.IsFinite(PFactorStrength) || PFactorStrength < 0.0 || PFactorStrength > 5.0
+            || !double.IsFinite(SlipstreamSwirlFactor)
+            || SlipstreamSwirlFactor < 0.0 || SlipstreamSwirlFactor > 5.0)
+        {
+            throw new InvalidOperationException(
+                $"{Id}: pFactorStrength and slipstreamSwirlFactor must be finite and in [0, 5].");
+        }
+
         for (int i = 0; i < Weapons.Length; i++)
         {
             Weapons[i].Validate(Id, i);
@@ -339,6 +425,36 @@ public sealed class AircraftDefinition
 
     private static bool IsValidTrimAuthority(double value) =>
         double.IsFinite(value) && value >= 0.0 && value <= 1.0;
+
+    private static bool IsValidRiggingAngleDeg(double value) =>
+        double.IsFinite(value) && value >= -15.0 && value <= 15.0;
+
+    private static bool IsValidFixedTabBias(double value) =>
+        double.IsFinite(value) && value >= -0.5 && value <= 0.5;
+
+    internal static Vec3 ApplyThrustCant(Vec3 baseAxis, double sideCantDeg, double downThrustDeg)
+    {
+        if (sideCantDeg == 0.0 && downThrustDeg == 0.0)
+        {
+            return baseAxis;
+        }
+
+        double sideRad = sideCantDeg * DeterministicMath.DegToRad;
+        double downRad = downThrustDeg * DeterministicMath.DegToRad;
+        double cosD = DeterministicMath.Cos(downRad);
+        double sinD = DeterministicMath.Sin(downRad);
+        double cosS = DeterministicMath.Cos(sideRad);
+        double sinS = DeterministicMath.Sin(sideRad);
+
+        // Pitch down (+Z) about +Y, then yaw right (+Y) about +Z.
+        double x1 = baseAxis.X * cosD - baseAxis.Z * sinD;
+        double y1 = baseAxis.Y;
+        double z1 = baseAxis.X * sinD + baseAxis.Z * cosD;
+
+        double x2 = x1 * cosS - y1 * sinS;
+        double y2 = x1 * sinS + y1 * cosS;
+        return new Vec3(x2, y2, z1).NormalizedOrZero();
+    }
 
     /// <summary>
     /// Spitfire-like taildragger geometry. Main wheels just ahead of the CoG, tail wheel

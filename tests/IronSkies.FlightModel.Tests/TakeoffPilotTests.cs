@@ -2,12 +2,27 @@ using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Control;
 using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.World;
+using Xunit.Abstractions;
 
 namespace IronSkies.FlightModel.Tests;
 
 public sealed class TakeoffPilotTests
 {
     private const double Dt = 1.0 / 240.0;
+    private const double RadToDeg = 180.0 / System.Math.PI;
+    private readonly ITestOutputHelper _output;
+
+    public TakeoffPilotTests(ITestOutputHelper output) => _output = output;
+
+    public static IEnumerable<object[]> AllAircraftTheoryData()
+    {
+        string root = Path.Combine(AppContext.BaseDirectory, "aircraft");
+        return Directory.GetDirectories(root)
+            .Where(dir => File.Exists(Path.Combine(dir, "aircraft.json")))
+            .Select(Path.GetFileName)
+            .OrderBy(id => id, StringComparer.Ordinal)
+            .Select(id => new object[] { id! });
+    }
 
     [Fact]
     public void Controls_AdvanceThrottleProgressively()
@@ -66,6 +81,46 @@ public sealed class TakeoffPilotTests
         });
 
         Assert.Equal(0, allocated);
+    }
+
+    [Theory]
+    [MemberData(nameof(AllAircraftTheoryData))]
+    public void All26Aircraft_TakeoffCleanlyWithinControlBounds(string id)
+    {
+        AircraftDefinition d = AircraftLoader.LoadFromDirectory(
+            Path.Combine(AppContext.BaseDirectory, "aircraft", id));
+        var state = AircraftState.CreateOnGround(d, 0.0, 0.0);
+        var sim = new AircraftSimulator(d, state, FlatGround.Instance);
+        var pilot = new TakeoffPilot(d);
+
+        double startY = sim.State.Position.Y;
+        bool succeeded = false;
+        int finishTick = 0;
+        for (int tick = 1; tick <= 60 * 240; tick++)
+        {
+            Controls c = pilot.Compute(sim.State, sim.Telemetry, Dt);
+            sim.Step(c, Dt);
+            if (!sim.Telemetry.OnGround && sim.State.Position.Z > 15.0
+                && sim.Telemetry.SpeedMs >= pilot.RotateSpeedMs
+                && sim.State.VelocityEnu.Z > 0.0)
+            {
+                succeeded = true;
+                finishTick = tick;
+                break;
+            }
+        }
+
+        double distM = sim.State.Position.Y - startY;
+        double maxBankDeg = pilot.MaximumBankRad * RadToDeg;
+        double maxHeadingDeg = pilot.MaximumHeadingErrorRad * RadToDeg;
+        _output.WriteLine(
+            $"{id,-14} ok={succeeded} dist={distM:F0}m tick={finishTick} agl={sim.State.Position.Z:F1}m v={sim.Telemetry.SpeedMs:F1}m/s maxBank={maxBankDeg:F2}deg maxHdg={maxHeadingDeg:F2}deg");
+
+        Assert.True(succeeded, $"{id}: did not reach 15 m AGL within 60 s (maxBank={maxBankDeg:F2}, maxHdg={maxHeadingDeg:F2})");
+        Assert.True(!sim.Crashed && !sim.Destroyed, $"{id}: crashed/destroyed on takeoff");
+        Assert.True(maxBankDeg < 15.0, $"{id}: maxBank={maxBankDeg:F2} deg >= 15 deg");
+        Assert.True(maxHeadingDeg < 10.0, $"{id}: maxHeading={maxHeadingDeg:F2} deg >= 10 deg");
+        Assert.InRange(distM, 250.0, 2500.0);
     }
 
 }

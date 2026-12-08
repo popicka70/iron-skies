@@ -48,7 +48,25 @@
   "wingDropStrength": 0.09,
   "idleRpm": 600,
   "maxRpm": 2600,
-  "engineSound": { "layout": "radial14", "cylinders": 14, "displacementL": 42.7, "exhaust": "stubs", "outletCount": 14, "outletDiameterM": 0.033, "outletNote": "Estimated equivalent area for individual stack outlets.", "propRatio": 0.5625, "blades": 3, "boostDrive": "gear", "boostStages": 1, "boostRatios": [7.06, 10.06], "boostVanes": 14, "shiftM": 3300 },
+  "engineSound": {
+    "layout": "radial14",
+    "cylinders": 14,
+    "displacementL": 42.7,
+    "exhaust": "stubs",
+    "outletCount": 14,
+    "outletDiameterM": 0.033,
+    "outletNote": "Estimated equivalent area for individual stack outlets.",
+    "propRatio": 0.5625,
+    "blades": 3,
+    "boostDrive": "gear",
+    "boostStages": 1,
+    "boostRatios": [
+      7.06,
+      10.06
+    ],
+    "boostVanes": 14,
+    "shiftM": 3300
+  },
   "rpmLagSeconds": 2.0,
   "maxManifoldPressureInHg": 44.3,
   "boostLimitSeconds": 300,
@@ -295,5 +313,10 @@
       ]
     }
   ],
-  "structuralHealth": 3200.0
+  "structuralHealth": 3200.0,
+  "propellerGearRatio": 0.5625,
+  "pFactorStrength": 0.45,
+  "finOffsetDeg": 0.093,
+  "wingWashInDiffDeg": 0.2692,
+  "fixedElevatorTabBias": 0.08642
 }

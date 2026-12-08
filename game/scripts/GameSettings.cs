@@ -1,11 +1,13 @@
+using System.Globalization;
 using Godot;
+using IronSkies.FlightModel.Control;
 using IronSkies.Game.World;
 
 namespace IronSkies.Game;
 
 /// <summary>
 /// Small user-settings store. Values are persisted in <c>user://settings.cfg</c> and
-/// applied to the audio server and window as soon as a scene starts.
+/// applied to the audio server, window, and accessibility theme as soon as a scene starts.
 /// </summary>
 public static class GameSettings
 {
@@ -20,6 +22,13 @@ public static class GameSettings
     public static float HudScale { get; set; } = 1.0f;
     public static bool InvertPitch { get; set; }
     public static float HotasDeadzone { get; set; } = 0.08f;
+
+    public static ColorVisionMode ColorVision { get; set; } = ColorVisionMode.Default;
+    public static bool HudHighContrast { get; set; }
+    public static bool VisualCaptionsEnabled { get; set; } = true;
+    public static float UiTextScale { get; set; } = (float)AccessibilityModel.DefaultUiTextScale;
+
+    public static AccessibilityPalette CurrentPalette => AccessibilityModel.PaletteFor(ColorVision);
 
     public static void Load()
     {
@@ -48,6 +57,15 @@ public static class GameSettings
         InvertPitch = (bool)config.GetValue("game", "invert_pitch", false);
         HotasDeadzone = Mathf.Clamp(
             (float)config.GetValue("game", "hotas_deadzone", 0.08f), 0.02f, 0.3f);
+
+        string colorVisionRaw = (string)config.GetValue("accessibility", "color_vision_mode", "default");
+        ColorVision = AccessibilityModel.ParseColorVisionMode(colorVisionRaw);
+        VisualCaptionsEnabled = (bool)config.GetValue("accessibility", "visual_captions_enabled", true);
+        UiTextScale = (float)AccessibilityModel.ClampUiTextScale(
+            (double)(float)config.GetValue(
+                "accessibility", "ui_text_scale", (float)AccessibilityModel.DefaultUiTextScale));
+        HudHighContrast = (bool)config.GetValue("hud", "hud_high_contrast", false);
+
         FlightInput.Load(config);
         HotasInput.Load(config);
     }
@@ -64,9 +82,49 @@ public static class GameSettings
         config.SetValue("game", "hud_scale", HudScale);
         config.SetValue("game", "invert_pitch", InvertPitch);
         config.SetValue("game", "hotas_deadzone", HotasDeadzone);
+
+        config.SetValue("accessibility", "color_vision_mode", AccessibilityModel.ToConfigString(ColorVision));
+        config.SetValue("accessibility", "visual_captions_enabled", VisualCaptionsEnabled);
+        config.SetValue("accessibility", "ui_text_scale",
+            (float)AccessibilityModel.ClampUiTextScale(UiTextScale));
+        config.SetValue("hud", "hud_high_contrast", HudHighContrast);
+
         FlightInput.Save(config);
         HotasInput.Save(config);
         config.Save(Path);
+    }
+
+    /// <summary>
+    /// Applies non-persisted CLI overrides (useful for deterministic screenshots and automated
+    /// accessibility verification without mutating <c>user://settings.cfg</c>).
+    /// </summary>
+    public static void ApplyCommandLineOverrides(string[] args)
+    {
+        for (int i = 0; i < args.Length; i++)
+        {
+            string arg = args[i];
+            if (arg == "--color-vision" && i + 1 < args.Length)
+            {
+                ColorVision = AccessibilityModel.ParseColorVisionMode(args[++i]);
+            }
+            else if (arg == "--high-contrast")
+            {
+                HudHighContrast = true;
+            }
+            else if (arg == "--visual-captions")
+            {
+                VisualCaptionsEnabled = true;
+            }
+            else if (arg == "--no-visual-captions")
+            {
+                VisualCaptionsEnabled = false;
+            }
+            else if (arg == "--ui-text-scale" && i + 1 < args.Length
+                     && double.TryParse(args[++i], NumberStyles.Float, CultureInfo.InvariantCulture, out double scale))
+            {
+                UiTextScale = (float)AccessibilityModel.ClampUiTextScale(scale);
+            }
+        }
     }
 
     public static void ApplyAudio()

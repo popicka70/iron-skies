@@ -10,8 +10,8 @@
   "meanChordM": 2.76,
   "cl0": 0.16,
   "clAlphaPerRad": 3.45,
-  "clElevatorPerRad": 0.10,
-  "clFlapsPerUnit": 0.40,
+  "clElevatorPerRad": 0.1,
+  "clFlapsPerUnit": 0.4,
   "alphaStallDeg": 15,
   "stallBlendDeg": 3,
   "cd0": 0.0205,
@@ -38,13 +38,45 @@
   "maxStaticThrustN": 16400,
   "fuelBurnKgPerSecondAtFullThrottle": 0.21,
   "propellerEfficiency": 0.81,
-  "criticalMach": 0.70,
+  "criticalMach": 0.7,
   "machTuckFactor": 0.25,
   "buffetStrength": 0.04,
   "wingDropStrength": 0.11,
   "idleRpm": 650,
   "maxRpm": 3000,
-  "engineSound": { "layout": "v12", "cylinders": 12, "displacementL": 27.0, "firingOrder": [1, 12, 4, 9, 2, 11, 6, 7, 3, 10, 5, 8], "exhaust": "stubs", "outletCount": 12, "outletDiameterM": 0.036, "outletNote": "Six stubs per bank; estimated equivalent diameter.", "propRatio": 0.477, "blades": 3, "boostDrive": "gear", "boostStages": 1, "boostRatios": [6.39, 8.35], "boostVanes": 16, "shiftM": 3250 },
+  "engineSound": {
+    "layout": "v12",
+    "cylinders": 12,
+    "displacementL": 27.0,
+    "firingOrder": [
+      1,
+      12,
+      4,
+      9,
+      2,
+      11,
+      6,
+      7,
+      3,
+      10,
+      5,
+      8
+    ],
+    "exhaust": "stubs",
+    "outletCount": 12,
+    "outletDiameterM": 0.036,
+    "outletNote": "Six stubs per bank; estimated equivalent diameter.",
+    "propRatio": 0.477,
+    "blades": 3,
+    "boostDrive": "gear",
+    "boostStages": 1,
+    "boostRatios": [
+      6.39,
+      8.35
+    ],
+    "boostVanes": 16,
+    "shiftM": 3250
+  },
   "rpmLagSeconds": 1.65,
   "maxManifoldPressureInHg": 66.57,
   "boostLimitSeconds": 300,
@@ -55,27 +87,87 @@
   "takeoffAltitudeLimitM": 304.8,
   "takeoffTimeLimitS": 300,
   "superchargerGears": [
-    { "ratedPowerHp": 1620, "fullThrottleHeightM": 1432.56, "decayExponent": 0.65 },
-    { "ratedPowerHp": 1510, "fullThrottleHeightM": 3657.6, "decayExponent": 0.47 }
+    {
+      "ratedPowerHp": 1620,
+      "fullThrottleHeightM": 1432.56,
+      "decayExponent": 0.65
+    },
+    {
+      "ratedPowerHp": 1510,
+      "fullThrottleHeightM": 3657.6,
+      "decayExponent": 0.47
+    }
   ],
   "engines": [
-    { "id": "left", "positionM": [2.83, -2.4892, 0.12], "rotation": "cw", "propellerDiameterM": 3.81 },
-    { "id": "right", "positionM": [2.83, 2.4892, 0.12], "rotation": "cw", "propellerDiameterM": 3.81 }
+    {
+      "id": "left",
+      "positionM": [
+        2.83,
+        -2.4892,
+        0.12
+      ],
+      "rotation": "cw",
+      "propellerDiameterM": 3.81
+    },
+    {
+      "id": "right",
+      "positionM": [
+        2.83,
+        2.4892,
+        0.12
+      ],
+      "rotation": "cw",
+      "propellerDiameterM": 3.81
+    }
   ],
   "gear": [
-    { "contact": [0.73, -2.4892, 2.31], "spring": 260000, "damping": 27000, "maxCompression": 0.36,
-      "rollingFriction": 0.028, "lateralFriction": 0.91, "braked": true },
-    { "contact": [0.73, 2.4892, 2.31], "spring": 260000, "damping": 27000, "maxCompression": 0.36,
-      "rollingFriction": 0.028, "lateralFriction": 0.91, "braked": true },
-    { "contact": [-7.73, 0, 1.03], "spring": 98000, "damping": 10500, "maxCompression": 0.24,
-      "rollingFriction": 0.035, "lateralFriction": 0.65, "braked": false, "steerable": true }
+    {
+      "contact": [
+        0.73,
+        -2.4892,
+        2.31
+      ],
+      "spring": 260000,
+      "damping": 27000,
+      "maxCompression": 0.36,
+      "rollingFriction": 0.028,
+      "lateralFriction": 0.91,
+      "braked": true
+    },
+    {
+      "contact": [
+        0.73,
+        2.4892,
+        2.31
+      ],
+      "spring": 260000,
+      "damping": 27000,
+      "maxCompression": 0.36,
+      "rollingFriction": 0.028,
+      "lateralFriction": 0.91,
+      "braked": true
+    },
+    {
+      "contact": [
+        -7.73,
+        0,
+        1.03
+      ],
+      "spring": 98000,
+      "damping": 10500,
+      "maxCompression": 0.24,
+      "rollingFriction": 0.035,
+      "lateralFriction": 0.65,
+      "braked": false,
+      "steerable": true
+    }
   ],
   "trim": {
     "elevator": true,
     "aileron": true,
     "rudder": true
   },
-  "trimElevatorAuthority": 0.30,
+  "trimElevatorAuthority": 0.3,
   "trimAileronAuthority": 0.12,
   "trimRudderAuthority": 0.24,
   "gearTravelSeconds": 9,
@@ -83,31 +175,136 @@
   "groundEffectStrength": 0.23,
   "propwashLiftFactor": 0.12,
   "structuralHealth": 4150,
-  "takeoff": { "rotateSpeedMs": 51, "takeoffPitchDeg": 10, "takeoffFlaps": 0 },
+  "takeoff": {
+    "rotateSpeedMs": 51,
+    "takeoffPitchDeg": 10,
+    "takeoffFlaps": 0
+  },
   "weapons": [
-    { "name": "Hispano II (port outer)", "muzzleVelocity": 860, "rpm": 600, "ammo": 150,
-      "projectileMassKg": 0.130, "recoilGasFactor": 1.37,
-      "damage": 8, "dispersion": 0.0025, "muzzle": [2.38, -0.26, 0.56] },
-    { "name": "Hispano II (port inner)", "muzzleVelocity": 860, "rpm": 600, "ammo": 150,
-      "projectileMassKg": 0.130, "recoilGasFactor": 1.37,
-      "damage": 8, "dispersion": 0.0025, "muzzle": [2.38, -0.12, 0.615] },
-    { "name": "Hispano II (starboard inner)", "muzzleVelocity": 860, "rpm": 600, "ammo": 150,
-      "projectileMassKg": 0.130, "recoilGasFactor": 1.37,
-      "damage": 8, "dispersion": 0.0025, "muzzle": [2.38, 0.12, 0.615] },
-    { "name": "Hispano II (starboard outer)", "muzzleVelocity": 860, "rpm": 600, "ammo": 150,
-      "projectileMassKg": 0.130, "recoilGasFactor": 1.37,
-      "damage": 8, "dispersion": 0.0025, "muzzle": [2.38, 0.26, 0.56] },
-    { "name": ".303 Browning (port outer)", "muzzleVelocity": 745, "rpm": 1150, "ammo": 750,
-      "projectileMassKg": 0.0113, "recoilGasFactor": 1.28,
-      "damage": 1.4, "dispersion": 0.0035, "muzzle": [3.275, -0.21, -0.035] },
-    { "name": ".303 Browning (port inner)", "muzzleVelocity": 745, "rpm": 1150, "ammo": 750,
-      "projectileMassKg": 0.0113, "recoilGasFactor": 1.28,
-      "damage": 1.4, "dispersion": 0.0035, "muzzle": [3.36, -0.09, -0.085] },
-    { "name": ".303 Browning (starboard inner)", "muzzleVelocity": 745, "rpm": 1150, "ammo": 750,
-      "projectileMassKg": 0.0113, "recoilGasFactor": 1.28,
-      "damage": 1.4, "dispersion": 0.0035, "muzzle": [3.36, 0.09, -0.085] },
-    { "name": ".303 Browning (starboard outer)", "muzzleVelocity": 745, "rpm": 1150, "ammo": 750,
-      "projectileMassKg": 0.0113, "recoilGasFactor": 1.28,
-      "damage": 1.4, "dispersion": 0.0035, "muzzle": [3.275, 0.21, -0.035] }
-  ]
+    {
+      "name": "Hispano II (port outer)",
+      "muzzleVelocity": 860,
+      "rpm": 600,
+      "ammo": 150,
+      "projectileMassKg": 0.13,
+      "recoilGasFactor": 1.37,
+      "damage": 8,
+      "dispersion": 0.0025,
+      "muzzle": [
+        2.38,
+        -0.26,
+        0.56
+      ]
+    },
+    {
+      "name": "Hispano II (port inner)",
+      "muzzleVelocity": 860,
+      "rpm": 600,
+      "ammo": 150,
+      "projectileMassKg": 0.13,
+      "recoilGasFactor": 1.37,
+      "damage": 8,
+      "dispersion": 0.0025,
+      "muzzle": [
+        2.38,
+        -0.12,
+        0.615
+      ]
+    },
+    {
+      "name": "Hispano II (starboard inner)",
+      "muzzleVelocity": 860,
+      "rpm": 600,
+      "ammo": 150,
+      "projectileMassKg": 0.13,
+      "recoilGasFactor": 1.37,
+      "damage": 8,
+      "dispersion": 0.0025,
+      "muzzle": [
+        2.38,
+        0.12,
+        0.615
+      ]
+    },
+    {
+      "name": "Hispano II (starboard outer)",
+      "muzzleVelocity": 860,
+      "rpm": 600,
+      "ammo": 150,
+      "projectileMassKg": 0.13,
+      "recoilGasFactor": 1.37,
+      "damage": 8,
+      "dispersion": 0.0025,
+      "muzzle": [
+        2.38,
+        0.26,
+        0.56
+      ]
+    },
+    {
+      "name": ".303 Browning (port outer)",
+      "muzzleVelocity": 745,
+      "rpm": 1150,
+      "ammo": 750,
+      "projectileMassKg": 0.0113,
+      "recoilGasFactor": 1.28,
+      "damage": 1.4,
+      "dispersion": 0.0035,
+      "muzzle": [
+        3.275,
+        -0.21,
+        -0.035
+      ]
+    },
+    {
+      "name": ".303 Browning (port inner)",
+      "muzzleVelocity": 745,
+      "rpm": 1150,
+      "ammo": 750,
+      "projectileMassKg": 0.0113,
+      "recoilGasFactor": 1.28,
+      "damage": 1.4,
+      "dispersion": 0.0035,
+      "muzzle": [
+        3.36,
+        -0.09,
+        -0.085
+      ]
+    },
+    {
+      "name": ".303 Browning (starboard inner)",
+      "muzzleVelocity": 745,
+      "rpm": 1150,
+      "ammo": 750,
+      "projectileMassKg": 0.0113,
+      "recoilGasFactor": 1.28,
+      "damage": 1.4,
+      "dispersion": 0.0035,
+      "muzzle": [
+        3.36,
+        0.09,
+        -0.085
+      ]
+    },
+    {
+      "name": ".303 Browning (starboard outer)",
+      "muzzleVelocity": 745,
+      "rpm": 1150,
+      "ammo": 750,
+      "projectileMassKg": 0.0113,
+      "recoilGasFactor": 1.28,
+      "damage": 1.4,
+      "dispersion": 0.0035,
+      "muzzle": [
+        3.275,
+        0.21,
+        -0.035
+      ]
+    }
+  ],
+  "propellerGearRatio": 0.477,
+  "pFactorStrength": 0.45,
+  "finOffsetDeg": 0.013,
+  "wingWashInDiffDeg": 0.3553,
+  "fixedElevatorTabBias": -0.03003
 }

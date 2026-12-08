@@ -387,15 +387,28 @@ public sealed class AircraftSimulator
         double trimAileron = Damage.TrimJammed || !d.Trim.Aileron ? 0.0 : c.TrimAileron;
         double trimRudder = Damage.TrimJammed || !d.Trim.Rudder ? 0.0 : c.TrimRudder;
 
-        double elevator = DeterministicMath.Clamp(
-            (elevatorInput + trimElevator * d.TrimElevatorAuthority) * authority,
-            -1.0, 1.0);
-        double aileron = DeterministicMath.Clamp(
-            (aileronInput + trimAileron * d.TrimAileronAuthority) * authority
-            + Damage.RollBias, -1.0, 1.0);
-        double rudder = DeterministicMath.Clamp(
-            (rudderInput + trimRudder * d.TrimRudderAuthority) * authority,
-            -1.0, 1.0);
+        double elevatorRaw = (elevatorInput + trimElevator * d.TrimElevatorAuthority) * authority;
+        if (d.FixedElevatorTabBias != 0.0)
+        {
+            elevatorRaw += d.FixedElevatorTabBias;
+        }
+
+        double aileronRaw = (aileronInput + trimAileron * d.TrimAileronAuthority) * authority
+            + Damage.RollBias;
+        if (d.FixedAileronTabBias != 0.0)
+        {
+            aileronRaw += d.FixedAileronTabBias;
+        }
+
+        double rudderRaw = (rudderInput + trimRudder * d.TrimRudderAuthority) * authority;
+        if (d.FixedRudderTabBias != 0.0)
+        {
+            rudderRaw += d.FixedRudderTabBias;
+        }
+
+        double elevator = DeterministicMath.Clamp(elevatorRaw, -1.0, 1.0);
+        double aileron = DeterministicMath.Clamp(aileronRaw, -1.0, 1.0);
+        double rudder = DeterministicMath.Clamp(rudderRaw, -1.0, 1.0);
         LastElevatorDeflection = elevator;
         LastAileronDeflection = aileron;
         LastRudderDeflection = rudder;
@@ -467,6 +480,10 @@ public sealed class AircraftSimulator
         double cd = AeroModel.DragCoefficient(
             d, alpha, elevator, _flapPosition, _gearPosition, c.Radiator, heightOverSpan, mach);
         double cy = AeroModel.SideCoefficient(d, beta);
+        if (d.FinOffsetDeg != 0.0)
+        {
+            cy -= d.CyBetaPerRad * (d.FinOffsetDeg * DeterministicMath.DegToRad);
+        }
 
         double lift = qbarWing * d.WingAreaM2 * cl;
         double drag = qbarWing * d.WingAreaM2 * cd;
@@ -503,6 +520,15 @@ public sealed class AircraftSimulator
             thrust += engineThrust;
             Vec3 engineArm = _fuelMassModel is null ? config.PositionBody : config.PositionBody - center;
             engineMomentBody += Vec3.Cross(engineArm, engineForce);
+            if (config.PositionBody == Vec3.Zero
+                && (d.EngineSideCantDeg != 0.0 || d.EngineDownThrustDeg != 0.0))
+            {
+                double propArmX = d.FuselageLengthM > 0.0
+                    ? d.FuselageLengthM * 0.28
+                    : d.MeanChordM * 1.25;
+                engineMomentBody += new Vec3(
+                    0.0, -propArmX * engineForce.Z, propArmX * engineForce.Y);
+            }
 
             // Propwash on the tail (spec 0012 remaining work 4): the slipstream raises the
             // dynamic pressure the elevator and rudder see. Momentum theory gives the
@@ -510,18 +536,22 @@ public sealed class AircraftSimulator
             // difference between the slipstream and freestream dynamic pressures). Only
             // engines whose slipstream reaches the tail count (on the centreline, i.e. the
             // lateral offset within one propeller radius); the per-aircraft factor scales it.
-            if (d.PropwashTailFactor > 0.0 && config.PropellerDiameterM > 0.0
+            double tailPropwashFactor = config.SlipstreamSwirlFactor > 0.0
+                ? DeterministicMath.Max(d.PropwashTailFactor, 0.25)
+                : d.PropwashTailFactor;
+            if (tailPropwashFactor > 0.0 && config.PropellerDiameterM > 0.0
                 && SlipstreamReachesTail(config))
             {
                 double discArea = DeterministicMath.Pi
                     * config.PropellerDiameterM * config.PropellerDiameterM * 0.25;
-                propwashTailQbar += d.PropwashTailFactor * engineThrust / discArea;
+                propwashTailQbar += tailPropwashFactor * engineThrust / discArea;
             }
 
             double rotationSign = config.RotationSign;
+            double propRpm = engine.Rpm * config.PropellerGearRatio;
             if (rotationSign != 0.0 && engine.PowerWatts > 0.0)
             {
-                double omegaProp = DeterministicMath.Max(engine.Rpm, 1.0)
+                double omegaProp = DeterministicMath.Max(propRpm, 1.0)
                     * DeterministicMath.TwoPi / 60.0;
                 double torque = engine.PowerWatts / omegaProp;
                 engineMomentBody += config.ThrustAxisBody * (-rotationSign * torque);
@@ -530,11 +560,54 @@ public sealed class AircraftSimulator
             // Propeller angular momentum: a spinning prop resists axis changes, so a
             // pitch or yaw rate produces a gyroscopic precession moment (ω × L). Off
             // unless the engine declares a propeller inertia (spec 0012 step 2).
-            if (rotationSign != 0.0 && config.PropellerInertiaKgM2 > 0.0 && engine.Rpm > 1.0)
+            if (rotationSign != 0.0 && config.PropellerInertiaKgM2 > 0.0 && propRpm > 1.0)
             {
-                double omegaProp = engine.Rpm * DeterministicMath.TwoPi / 60.0;
+                double omegaProp = propRpm * DeterministicMath.TwoPi / 60.0;
                 propAngularMomentum += config.ThrustAxisBody
                     * (config.PropellerInertiaKgM2 * omegaProp * rotationSign);
+            }
+
+            // P-factor (spec 0023 phase 1): asymmetric blade AoA at non-zero α/β shifts
+            // the thrust centre laterally/vertically proportional to T, R, rotation hand.
+            if (config.PFactorStrength > 0.0 && rotationSign != 0.0
+                && config.PropellerDiameterM > 0.0 && engineThrust > 0.0
+                && airspeed > MinSpeedForAero)
+            {
+                double propRadius = 0.5 * config.PropellerDiameterM;
+                double speedFactor = DeterministicMath.Clamp(airspeed / 10.0, 0.0, 1.0);
+                double pMomentScale = config.PFactorStrength * rotationSign
+                    * engineThrust * propRadius * speedFactor;
+                engineMomentBody += new Vec3(
+                    0.0,
+                    pMomentScale * DeterministicMath.Sin(beta),
+                    -pMomentScale * DeterministicMath.Sin(alpha));
+            }
+
+            // Helical slipstream swirl on the vertical fin (spec 0023 phase 1): swirl
+            // angle scales with shaft torque vs slipstream dynamic pressure at the tail.
+            if (config.SlipstreamSwirlFactor > 0.0 && rotationSign != 0.0
+                && config.PropellerDiameterM > 0.0 && engine.PowerWatts > 0.0
+                && SlipstreamReachesTail(config))
+            {
+                double propRadius = 0.5 * config.PropellerDiameterM;
+                double discArea = DeterministicMath.Pi * propRadius * propRadius;
+                double omegaPropSwirl = DeterministicMath.Max(propRpm, 1.0)
+                    * DeterministicMath.TwoPi / 60.0;
+                double shaftTorque = engine.PowerWatts / omegaPropSwirl;
+                double thrustPositive = DeterministicMath.Max(engineThrust, 0.0);
+                double qSlip = qbar + thrustPositive / discArea;
+                double swirlAngle = -config.SlipstreamSwirlFactor * rotationSign
+                    * shaftTorque / (2.0 * qSlip * discArea * propRadius);
+                swirlAngle = DeterministicMath.Clamp(swirlAngle, -0.35, 0.35);
+                double qFin = qbar + tailPropwashFactor * thrustPositive / discArea;
+                forceBody += new Vec3(
+                    0.0,
+                    qFin * d.WingAreaM2 * (-d.CyBetaPerRad * swirlAngle),
+                    0.0);
+                engineMomentBody += new Vec3(
+                    0.0,
+                    0.0,
+                    qFin * d.WingAreaM2 * d.WingSpanM * d.CnBetaPerRad * swirlAngle);
             }
 
             // A failed engine's propeller windmills (high drag); feathering reduces it.
@@ -572,8 +645,18 @@ public sealed class AircraftSimulator
         double cm = AeroModel.PitchMomentCoefficient(d, alpha, elevator, qhat, mach);
         double rollCoef = d.ClBetaPerRad * beta + d.ClAileronPerRad * aileron
             + d.ClRudderPerRad * rudder + d.ClP * phat;
+        if (d.WingWashInDiffDeg != 0.0)
+        {
+            rollCoef += 0.125 * d.ClAlphaPerRad
+                * (d.WingWashInDiffDeg * DeterministicMath.DegToRad);
+        }
+
         double yawCoef = d.CnBetaPerRad * beta + d.CnRudderPerRad * rudder
             + d.CnAileronPerRad * aileron + d.CnR * rhat;
+        if (d.FinOffsetDeg != 0.0)
+        {
+            yawCoef += d.CnBetaPerRad * (d.FinOffsetDeg * DeterministicMath.DegToRad);
+        }
 
         // Buffet and wing drop (spec 0012 step 6 goal 3). Above the stall (the same blend
         // band the flat-plate model uses) an opt-in deterministic buffet (a small pitch/roll

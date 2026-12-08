@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using Godot;
+using IronSkies.FlightModel.Control;
 
 namespace IronSkies.Game;
 
@@ -14,13 +16,42 @@ public sealed partial class InGameMenu : CanvasLayer
 
     public event Action? Opened;
     public event Action? Continued;
+    public event Action? SettingsChanged;
 
     private Control _root = null!;
+    private PanelContainer _mainPanel = null!;
     private Control _buttons = null!;
     private Control _confirmation = null!;
+    private PanelContainer _confirmPanel = null!;
+    private Control _settingsOverlay = null!;
+    private PanelContainer _settingsPanel = null!;
     private Button _continueButton = null!;
+    private Button _settingsButton = null!;
     private Button _confirmYesButton = null!;
+    private Button _confirmNoButton = null!;
     private Label _confirmationText = null!;
+    private Label _confirmHeading = null!;
+    private Label _titleLabel = null!;
+    private Label _subtitleLabel = null!;
+
+    private HSlider _volumeSlider = null!;
+    private CheckButton _fullscreenCheck = null!;
+    private HSlider _hudScaleSlider = null!;
+    private OptionButton _colorVisionOption = null!;
+    private CheckButton _highContrastCheck = null!;
+    private CheckButton _visualCaptionsCheck = null!;
+    private HSlider _uiTextScaleSlider = null!;
+    private Label _uiTextScaleValueLabel = null!;
+    private Label _hudScaleValueLabel = null!;
+    private Label _volumeValueLabel = null!;
+    private Label _settingsTitleLabel = null!;
+    private Button _settingsBackButton = null!;
+
+    private readonly List<Control> _mainMenuFocusControls = new();
+    private readonly List<Control> _settingsFocusControls = new();
+    private readonly List<(Control Control, int BaseFontSize)> _scaledFontControls = new();
+    private bool _syncingSettings;
+
     private Action? _pendingAction;
     private MenuKind _kind;
 
@@ -49,48 +80,33 @@ public sealed partial class InGameMenu : CanvasLayer
         dim.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _root.AddChild(dim);
 
-        var panel = new PanelContainer
+        _mainPanel = new PanelContainer
         {
             AnchorLeft = 0.5f,
             AnchorTop = 0.5f,
             AnchorRight = 0.5f,
             AnchorBottom = 0.5f,
-            OffsetLeft = -230.0f,
-            OffsetTop = -250.0f,
-            OffsetRight = 230.0f,
-            OffsetBottom = 250.0f,
+            OffsetLeft = -240.0f,
+            OffsetTop = -280.0f,
+            OffsetRight = 240.0f,
+            OffsetBottom = 280.0f,
         };
-        var style = new StyleBoxFlat
-        {
-            BgColor = new Color(0.075f, 0.095f, 0.11f),
-            BorderColor = new Color(0.22f, 0.27f, 0.25f),
-            BorderWidthLeft = 1,
-            BorderWidthTop = 1,
-            BorderWidthRight = 1,
-            BorderWidthBottom = 1,
-            ContentMarginLeft = 24.0f,
-            ContentMarginRight = 24.0f,
-            ContentMarginTop = 22.0f,
-            ContentMarginBottom = 22.0f,
-        };
-        panel.AddThemeStyleboxOverride("panel", style);
-        _root.AddChild(panel);
+        _root.AddChild(_mainPanel);
 
         var column = new VBoxContainer();
         column.AddThemeConstantOverride("separation", 10);
-        panel.AddChild(column);
+        _mainPanel.AddChild(column);
         _buttons = column;
 
-        var title = new Label
+        _titleLabel = new Label
         {
             Text = kind == MenuKind.SinglePlayer ? "PAUSED" : "IN-GAME MENU",
             HorizontalAlignment = HorizontalAlignment.Center,
         };
-        title.AddThemeFontSizeOverride("font_size", 26);
-        title.AddThemeColorOverride("font_color", new Color(0.92f, 0.94f, 0.88f));
-        column.AddChild(title);
+        RegisterFontScale(_titleLabel, 26);
+        column.AddChild(_titleLabel);
 
-        var subtitle = new Label
+        _subtitleLabel = new Label
         {
             Text = kind == MenuKind.SinglePlayer
                 ? "Simulation stopped"
@@ -98,9 +114,8 @@ public sealed partial class InGameMenu : CanvasLayer
             HorizontalAlignment = HorizontalAlignment.Center,
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
         };
-        subtitle.AddThemeFontSizeOverride("font_size", 13);
-        subtitle.AddThemeColorOverride("font_color", new Color(0.65f, 0.72f, 0.66f));
-        column.AddChild(subtitle);
+        RegisterFontScale(_subtitleLabel, 13);
+        column.AddChild(_subtitleLabel);
 
         column.AddChild(new Control { CustomMinimumSize = new Vector2(0.0f, 4.0f) });
         _continueButton = AddButton("Continue", ContinueFlight);
@@ -115,10 +130,15 @@ public sealed partial class InGameMenu : CanvasLayer
             AddButton("Leave server", () => Confirm("Leave the current server?", leaveServer));
         }
 
+        _settingsButton = AddButton("Settings", OpenSettings);
         AddButton("Main menu", () => Confirm("Return to the main menu?", mainMenu));
         AddButton("Exit game", () => Confirm("Exit the game?", exitGame));
 
+        UiAccessibility.WireVerticalChain(_mainMenuFocusControls, wrap: true);
+
         BuildConfirmation();
+        BuildSettingsPanel();
+        ApplyAccessibilityTheme();
     }
 
     private Button AddButton(string text, Action action)
@@ -128,9 +148,10 @@ public sealed partial class InGameMenu : CanvasLayer
             Text = text,
             CustomMinimumSize = new Vector2(0.0f, 40.0f),
         };
-        button.AddThemeFontSizeOverride("font_size", 18);
+        RegisterFontScale(button, 18);
         button.Pressed += action;
         _buttons.AddChild(button);
+        _mainMenuFocusControls.Add(button);
         return button;
     }
 
@@ -144,49 +165,37 @@ public sealed partial class InGameMenu : CanvasLayer
         dim.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _confirmation.AddChild(dim);
 
-        var panel = new PanelContainer
+        _confirmPanel = new PanelContainer
         {
             AnchorLeft = 0.5f,
             AnchorTop = 0.5f,
             AnchorRight = 0.5f,
             AnchorBottom = 0.5f,
-            OffsetLeft = -220.0f,
-            OffsetTop = -85.0f,
-            OffsetRight = 220.0f,
-            OffsetBottom = 85.0f,
+            OffsetLeft = -230.0f,
+            OffsetTop = -95.0f,
+            OffsetRight = 230.0f,
+            OffsetBottom = 95.0f,
         };
-        var style = new StyleBoxFlat
-        {
-            BgColor = new Color(0.075f, 0.095f, 0.11f),
-            BorderColor = new Color(0.22f, 0.27f, 0.25f),
-            BorderWidthLeft = 1,
-            BorderWidthTop = 1,
-            BorderWidthRight = 1,
-            BorderWidthBottom = 1,
-            ContentMarginLeft = 20.0f,
-            ContentMarginRight = 20.0f,
-            ContentMarginTop = 18.0f,
-            ContentMarginBottom = 18.0f,
-        };
-        panel.AddThemeStyleboxOverride("panel", style);
-        _confirmation.AddChild(panel);
+        _confirmation.AddChild(_confirmPanel);
 
         var column = new VBoxContainer();
         column.AddThemeConstantOverride("separation", 16);
-        panel.AddChild(column);
+        _confirmPanel.AddChild(column);
 
-        var heading = new Label
+        _confirmHeading = new Label
         {
             Text = "Leave the current flight?",
             HorizontalAlignment = HorizontalAlignment.Center,
         };
-        heading.AddThemeFontSizeOverride("font_size", 16);
-        column.AddChild(heading);
+        RegisterFontScale(_confirmHeading, 16);
+        column.AddChild(_confirmHeading);
+
         _confirmationText = new Label
         {
             HorizontalAlignment = HorizontalAlignment.Center,
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
         };
+        RegisterFontScale(_confirmationText, 14);
         column.AddChild(_confirmationText);
 
         var row = new HBoxContainer();
@@ -195,20 +204,271 @@ public sealed partial class InGameMenu : CanvasLayer
         var yes = new Button
         {
             Text = "Yes",
-            CustomMinimumSize = new Vector2(0.0f, 34.0f),
+            CustomMinimumSize = new Vector2(0.0f, 36.0f),
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
         };
+        RegisterFontScale(yes, 15);
         yes.Pressed += ConfirmAction;
         row.AddChild(yes);
         _confirmYesButton = yes;
         var no = new Button
         {
             Text = "No",
-            CustomMinimumSize = new Vector2(0.0f, 34.0f),
+            CustomMinimumSize = new Vector2(0.0f, 36.0f),
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
         };
+        RegisterFontScale(no, 15);
         no.Pressed += CancelConfirmation;
         row.AddChild(no);
+        _confirmNoButton = no;
+
+        UiAccessibility.WireHorizontalChain(new Control[] { yes, no }, wrap: true);
+    }
+
+    private void BuildSettingsPanel()
+    {
+        _settingsOverlay = new Control { Visible = false };
+        _settingsOverlay.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        _root.AddChild(_settingsOverlay);
+
+        var dim = new ColorRect { Color = new Color(0.0f, 0.0f, 0.0f, 0.72f) };
+        dim.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        _settingsOverlay.AddChild(dim);
+
+        _settingsPanel = new PanelContainer
+        {
+            AnchorLeft = 0.5f,
+            AnchorTop = 0.5f,
+            AnchorRight = 0.5f,
+            AnchorBottom = 0.5f,
+            OffsetLeft = -280.0f,
+            OffsetTop = -285.0f,
+            OffsetRight = 280.0f,
+            OffsetBottom = 285.0f,
+        };
+        _settingsOverlay.AddChild(_settingsPanel);
+
+        var outer = new VBoxContainer();
+        outer.AddThemeConstantOverride("separation", 10);
+        _settingsPanel.AddChild(outer);
+
+        _settingsTitleLabel = new Label
+        {
+            Text = "SETTINGS & ACCESSIBILITY",
+            HorizontalAlignment = HorizontalAlignment.Center,
+        };
+        RegisterFontScale(_settingsTitleLabel, 22);
+        outer.AddChild(_settingsTitleLabel);
+
+        var scroll = new ScrollContainer
+        {
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+            FollowFocus = true,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+        };
+        outer.AddChild(scroll);
+
+        var body = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        body.AddThemeConstantOverride("separation", 8);
+        scroll.AddChild(body);
+
+        // Master volume
+        var volRow = new HBoxContainer();
+        var volLabel = new Label { Text = "Master volume", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        RegisterFontScale(volLabel, 14);
+        volRow.AddChild(volLabel);
+        _volumeValueLabel = new Label { HorizontalAlignment = HorizontalAlignment.Right };
+        RegisterFontScale(_volumeValueLabel, 13);
+        volRow.AddChild(_volumeValueLabel);
+        body.AddChild(volRow);
+
+        _volumeSlider = new HSlider
+        {
+            MinValue = 0.0,
+            MaxValue = 1.0,
+            Step = 0.01,
+            CustomMinimumSize = new Vector2(0.0f, 24.0f),
+        };
+        _volumeSlider.ValueChanged += value =>
+        {
+            if (_syncingSettings) return;
+            GameSettings.MasterVolume = (float)value;
+            _volumeValueLabel.Text = $"{Mathf.RoundToInt(GameSettings.MasterVolume * 100.0f)}%";
+            GameSettings.ApplyAudio();
+            GameSettings.Save();
+            SettingsChanged?.Invoke();
+        };
+        body.AddChild(_volumeSlider);
+        _settingsFocusControls.Add(_volumeSlider);
+
+        _fullscreenCheck = new CheckButton { Text = "Fullscreen" };
+        RegisterFontScale(_fullscreenCheck, 14);
+        _fullscreenCheck.Toggled += pressed =>
+        {
+            if (_syncingSettings) return;
+            GameSettings.Fullscreen = pressed;
+            GameSettings.ApplyDisplay();
+            GameSettings.Save();
+            SettingsChanged?.Invoke();
+        };
+        body.AddChild(_fullscreenCheck);
+        _settingsFocusControls.Add(_fullscreenCheck);
+
+        // HUD scale
+        var hudScaleRow = new HBoxContainer();
+        var hudScaleLabel = new Label { Text = "HUD scale", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        RegisterFontScale(hudScaleLabel, 14);
+        hudScaleRow.AddChild(hudScaleLabel);
+        _hudScaleValueLabel = new Label { HorizontalAlignment = HorizontalAlignment.Right };
+        RegisterFontScale(_hudScaleValueLabel, 13);
+        hudScaleRow.AddChild(_hudScaleValueLabel);
+        body.AddChild(hudScaleRow);
+
+        _hudScaleSlider = new HSlider
+        {
+            MinValue = 0.8,
+            MaxValue = 1.6,
+            Step = 0.05,
+            CustomMinimumSize = new Vector2(0.0f, 24.0f),
+        };
+        _hudScaleSlider.ValueChanged += value =>
+        {
+            if (_syncingSettings) return;
+            GameSettings.HudScale = (float)value;
+            _hudScaleValueLabel.Text = $"{Mathf.RoundToInt(GameSettings.HudScale * 100.0f)}%";
+            GameSettings.Save();
+            SettingsChanged?.Invoke();
+        };
+        body.AddChild(_hudScaleSlider);
+        _settingsFocusControls.Add(_hudScaleSlider);
+
+        // Color vision mode
+        var colorVisionLabel = new Label { Text = "Color vision mode" };
+        RegisterFontScale(colorVisionLabel, 14);
+        body.AddChild(colorVisionLabel);
+        _colorVisionOption = new OptionButton { CustomMinimumSize = new Vector2(0.0f, 32.0f) };
+        RegisterFontScale(_colorVisionOption, 14);
+        foreach (ColorVisionMode mode in Enum.GetValues<ColorVisionMode>())
+        {
+            int idx = _colorVisionOption.ItemCount;
+            _colorVisionOption.AddItem(AccessibilityModel.DisplayName(mode));
+            _colorVisionOption.SetItemMetadata(idx, (int)mode);
+        }
+        _colorVisionOption.ItemSelected += index =>
+        {
+            if (_syncingSettings) return;
+            GameSettings.ColorVision = (ColorVisionMode)_colorVisionOption.GetItemMetadata((int)index).AsInt32();
+            GameSettings.Save();
+            ApplyAccessibilityTheme();
+            SettingsChanged?.Invoke();
+        };
+        body.AddChild(_colorVisionOption);
+        _settingsFocusControls.Add(_colorVisionOption);
+
+        _highContrastCheck = new CheckButton { Text = "HUD high contrast" };
+        RegisterFontScale(_highContrastCheck, 14);
+        _highContrastCheck.Toggled += pressed =>
+        {
+            if (_syncingSettings) return;
+            GameSettings.HudHighContrast = pressed;
+            GameSettings.Save();
+            ApplyAccessibilityTheme();
+            SettingsChanged?.Invoke();
+        };
+        body.AddChild(_highContrastCheck);
+        _settingsFocusControls.Add(_highContrastCheck);
+
+        _visualCaptionsCheck = new CheckButton { Text = "Visual captions" };
+        RegisterFontScale(_visualCaptionsCheck, 14);
+        _visualCaptionsCheck.Toggled += pressed =>
+        {
+            if (_syncingSettings) return;
+            GameSettings.VisualCaptionsEnabled = pressed;
+            GameSettings.Save();
+            SettingsChanged?.Invoke();
+        };
+        body.AddChild(_visualCaptionsCheck);
+        _settingsFocusControls.Add(_visualCaptionsCheck);
+
+        var textScaleRow = new HBoxContainer();
+        var textScaleLabel = new Label { Text = "UI text scale", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        RegisterFontScale(textScaleLabel, 14);
+        textScaleRow.AddChild(textScaleLabel);
+        _uiTextScaleValueLabel = new Label { HorizontalAlignment = HorizontalAlignment.Right };
+        RegisterFontScale(_uiTextScaleValueLabel, 13);
+        textScaleRow.AddChild(_uiTextScaleValueLabel);
+        body.AddChild(textScaleRow);
+
+        _uiTextScaleSlider = new HSlider
+        {
+            MinValue = AccessibilityModel.MinUiTextScale,
+            MaxValue = AccessibilityModel.MaxUiTextScale,
+            Step = 0.05,
+            CustomMinimumSize = new Vector2(0.0f, 24.0f),
+        };
+        _uiTextScaleSlider.ValueChanged += value =>
+        {
+            if (_syncingSettings) return;
+            GameSettings.UiTextScale = (float)AccessibilityModel.ClampUiTextScale(value);
+            _uiTextScaleValueLabel.Text = $"{Mathf.RoundToInt(GameSettings.UiTextScale * 100.0f)}%";
+            GameSettings.Save();
+            ApplyAccessibilityTheme();
+            SettingsChanged?.Invoke();
+        };
+        body.AddChild(_uiTextScaleSlider);
+        _settingsFocusControls.Add(_uiTextScaleSlider);
+
+        _settingsBackButton = new Button
+        {
+            Text = "Back",
+            CustomMinimumSize = new Vector2(0.0f, 36.0f),
+        };
+        RegisterFontScale(_settingsBackButton, 16);
+        _settingsBackButton.Pressed += CloseSettings;
+        outer.AddChild(_settingsBackButton);
+        _settingsFocusControls.Add(_settingsBackButton);
+
+        UiAccessibility.WireVerticalChain(_settingsFocusControls, wrap: true);
+    }
+
+    private void RegisterFontScale(Control control, int baseFontSize)
+    {
+        _scaledFontControls.Add((control, baseFontSize));
+    }
+
+    public void ApplyAccessibilityTheme()
+    {
+        if (_root is null)
+        {
+            return;
+        }
+
+        AccessibilityPalette palette = GameSettings.CurrentPalette;
+        _root.Theme = UiAccessibility.BuildMenuTheme(
+            GameSettings.ColorVision, GameSettings.UiTextScale, GameSettings.HudHighContrast);
+
+        StyleBoxFlat panelStyle = UiAccessibility.CreatePanelStyle(palette, GameSettings.HudHighContrast, 24.0f, 20.0f);
+        _mainPanel.AddThemeStyleboxOverride("panel", panelStyle);
+        _confirmPanel.AddThemeStyleboxOverride("panel",
+            UiAccessibility.CreatePanelStyle(palette, GameSettings.HudHighContrast, 20.0f, 18.0f));
+        _settingsPanel.AddThemeStyleboxOverride("panel", panelStyle);
+
+        Color textPrimary = GameSettings.HudHighContrast
+            ? new Color(0.98f, 0.99f, 0.98f)
+            : UiAccessibility.ToColor(palette.TextPrimary);
+        Color textMuted = UiAccessibility.ToColor(palette.TextMuted);
+
+        _titleLabel.AddThemeColorOverride("font_color", textPrimary);
+        _subtitleLabel.AddThemeColorOverride("font_color", textMuted);
+        _settingsTitleLabel.AddThemeColorOverride("font_color", textPrimary);
+        _confirmHeading.AddThemeColorOverride("font_color", textPrimary);
+        _confirmationText.AddThemeColorOverride("font_color", textPrimary);
+
+        for (int i = 0; i < _scaledFontControls.Count; i++)
+        {
+            (Control ctrl, int baseSize) = _scaledFontControls[i];
+            ctrl.AddThemeFontSizeOverride("font_size", UiAccessibility.ScaledFontSize(baseSize, GameSettings.UiTextScale));
+        }
     }
 
     public void Open()
@@ -218,8 +478,11 @@ public sealed partial class InGameMenu : CanvasLayer
             return;
         }
 
+        ApplyAccessibilityTheme();
         _pendingAction = null;
         _confirmation.Visible = false;
+        _settingsOverlay.Visible = false;
+        _mainPanel.Visible = true;
         _buttons.Visible = true;
         _root.Visible = true;
         Opened?.Invoke();
@@ -230,8 +493,47 @@ public sealed partial class InGameMenu : CanvasLayer
     {
         _pendingAction = null;
         _confirmation.Visible = false;
+        _settingsOverlay.Visible = false;
+        _mainPanel.Visible = true;
         _buttons.Visible = true;
         _root.Visible = false;
+    }
+
+    private void OpenSettings()
+    {
+        SyncSettingsControls();
+        _mainPanel.Visible = false;
+        _settingsOverlay.Visible = true;
+        _volumeSlider.CallDeferred(Control.MethodName.GrabFocus);
+    }
+
+    private void CloseSettings()
+    {
+        _settingsOverlay.Visible = false;
+        _mainPanel.Visible = true;
+        _settingsButton.CallDeferred(Control.MethodName.GrabFocus);
+    }
+
+    private void SyncSettingsControls()
+    {
+        _syncingSettings = true;
+        try
+        {
+            _volumeSlider.Value = GameSettings.MasterVolume;
+            _volumeValueLabel.Text = $"{Mathf.RoundToInt(GameSettings.MasterVolume * 100.0f)}%";
+            _fullscreenCheck.ButtonPressed = GameSettings.Fullscreen;
+            _hudScaleSlider.Value = GameSettings.HudScale;
+            _hudScaleValueLabel.Text = $"{Mathf.RoundToInt(GameSettings.HudScale * 100.0f)}%";
+            _colorVisionOption.Selected = (int)GameSettings.ColorVision;
+            _highContrastCheck.ButtonPressed = GameSettings.HudHighContrast;
+            _visualCaptionsCheck.ButtonPressed = GameSettings.VisualCaptionsEnabled;
+            _uiTextScaleSlider.Value = GameSettings.UiTextScale;
+            _uiTextScaleValueLabel.Text = $"{Mathf.RoundToInt(GameSettings.UiTextScale * 100.0f)}%";
+        }
+        finally
+        {
+            _syncingSettings = false;
+        }
     }
 
     private void ContinueFlight()
@@ -242,7 +544,7 @@ public sealed partial class InGameMenu : CanvasLayer
 
     public void Continue()
     {
-        if (IsOpen && !_confirmation.Visible)
+        if (IsOpen && !_confirmation.Visible && !_settingsOverlay.Visible)
         {
             ContinueFlight();
         }
@@ -264,7 +566,7 @@ public sealed partial class InGameMenu : CanvasLayer
     {
         _pendingAction = action;
         _confirmationText.Text = message;
-        _buttons.Visible = false;
+        _mainPanel.Visible = false;
         _confirmation.Visible = true;
         _confirmYesButton.GrabFocus();
     }
@@ -280,7 +582,7 @@ public sealed partial class InGameMenu : CanvasLayer
     {
         _pendingAction = null;
         _confirmation.Visible = false;
-        _buttons.Visible = true;
+        _mainPanel.Visible = true;
         _continueButton.GrabFocus();
     }
 
@@ -312,6 +614,10 @@ public sealed partial class InGameMenu : CanvasLayer
         if (_confirmation.Visible)
         {
             CancelConfirmation();
+        }
+        else if (_settingsOverlay.Visible)
+        {
+            CloseSettings();
         }
         else
         {
