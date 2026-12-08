@@ -39,6 +39,157 @@ def _octagon_ring(cx: float, cy: float, r: float, z: float,
     return pts
 
 
+def _face_basis(axis: str, sign: int):
+    if axis == "x":
+        return ((sign, 0.0, 0.0), (0.0, sign, 0.0), (0.0, 0.0, 1.0))
+    return ((0.0, sign, 0.0), (-sign, 0.0, 0.0), (0.0, 0.0, 1.0))
+
+
+def _plane(mesh: lm.Mesh, origin, u, v, points, mat) -> None:
+    n = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2],
+         u[0] * v[1] - u[1] * v[0])
+    verts = [(origin[0] + a * u[0] + b * v[0],
+              origin[1] + a * u[1] + b * v[1],
+              origin[2] + a * u[2] + b * v[2]) for a, b in points]
+    for i in range(len(verts) - 2):
+        p0, p1, p2 = verts[i], verts[i + 1], verts[i + 2]
+        cx = ((p1[1] - p0[1]) * (p2[2] - p0[2]) -
+              (p1[2] - p0[2]) * (p2[1] - p0[1]))
+        cy = ((p1[2] - p0[2]) * (p2[0] - p0[0]) -
+              (p1[0] - p0[0]) * (p2[2] - p0[2]))
+        cz = ((p1[0] - p0[0]) * (p2[1] - p0[1]) -
+              (p1[1] - p0[1]) * (p2[0] - p0[0]))
+        if cx * n[0] + cy * n[1] + cz * n[2] > 1e-12:
+            break
+    else:
+        raise ValueError("inward winding on a wall plane")
+    start = len(mesh.verts)
+    mesh.verts.extend(verts)
+    mesh.add_faces(start, [tuple(range(len(verts)))], mat)
+
+
+def _arch_panel(mesh: lm.Mesh, axis: str, sign: int, face: float, cu: float,
+                z0: float, width: float, height: float, mat, *,
+                depth: float = 0.01, segs: int = 6) -> None:
+    n, u, v = _face_basis(axis, sign)
+    origin = ((face + sign * depth, cu, 0.0) if axis == "x"
+              else (cu, face + sign * depth, 0.0))
+    r = width * 0.5
+    h = height - r
+    pts = [(-r, z0), (r, z0), (r, z0 + h)]
+    for i in range(1, segs):
+        a = math.pi * i / segs
+        pts.append((r * math.cos(a), z0 + h + r * math.sin(a)))
+    pts += [(-r, z0 + h), (-r, z0)]
+    _plane(mesh, origin, u, v, pts, mat)
+
+
+def _arch_trim(mesh: lm.Mesh, axis: str, sign: int, face: float, cu: float,
+               z0: float, width: float, height: float, mat, *,
+               projection: float = 0.04, segs: int = 6) -> None:
+    r = width * 0.5
+    h = height - r
+    for side in (-1.0, 1.0):
+        u = cu + side * r
+        if axis == "x":
+            mesh.block(face + sign * projection * 0.5, u, z0,
+                       projection, 0.12, h, mat)
+        else:
+            mesh.block(u, face + sign * projection * 0.5, z0,
+                       0.12, projection, h, mat)
+    for i in range(segs):
+        a0 = math.pi - math.pi * i / segs
+        a1 = math.pi - math.pi * (i + 1) / segs
+        p0 = (cu + r * math.cos(a0), z0 + h + r * math.sin(a0))
+        p1 = (cu + r * math.cos(a1), z0 + h + r * math.sin(a1))
+        if axis == "x":
+            mesh.beam((face + sign * projection * 0.5, p0[0], p0[1]),
+                      (face + sign * projection * 0.5, p1[0], p1[1]),
+                      0.10, mat, depth=projection, sides=4)
+        else:
+            mesh.beam((p0[0], face + sign * projection * 0.5, p0[1]),
+                      (p1[0], face + sign * projection * 0.5, p1[1]),
+                      0.10, mat, depth=projection, sides=4)
+
+
+def _blind_arcade(mesh: lm.Mesh, axis: str, sign: int, face: float,
+                  centres: list[float], z0: float, width: float,
+                  height: float, mats: dict, lod: int) -> None:
+    if lod != 0:
+        return
+    for cu in centres:
+        _arch_panel(mesh, axis, sign, face, cu, z0, width, height,
+                    mats["stone_shadow"], depth=0.010, segs=5)
+        _arch_trim(mesh, axis, sign, face, cu, z0, width, height,
+                   mats["stone_light"], projection=0.025, segs=5)
+
+
+def _louvre_row(mesh: lm.Mesh, axis: str, sign: int, face: float, cu: float,
+                z0: float, z1: float, length: float, mats: dict,
+                lod: int) -> None:
+    if lod == 2:
+        return
+    n = 6 if lod == 0 else 4
+    for i in range(n):
+        z = z0 + (z1 - z0) * (i + 0.5) / n
+        if axis == "x":
+            mesh.block(face + sign * 0.18, cu, z - 0.045,
+                       0.055, length, 0.09, mats["stone_light"])
+        else:
+            mesh.block(cu, face + sign * 0.18, z - 0.045,
+                       length, 0.055, 0.09, mats["stone_light"])
+
+
+def _gable(mesh: lm.Mesh, axis: str, sign: int, face: float, cu: float,
+           z0: float, half: float, apex: float, mat) -> None:
+    n, u, v = _face_basis(axis, sign)
+    origin = ((face + sign * 0.02, cu, 0.0) if axis == "x"
+              else (cu, face + sign * 0.02, 0.0))
+    pts = [(-half, z0), (half, z0), (0.0, apex)]
+    _plane(mesh, origin, u, v, pts, mat)
+
+
+def _rose_window(mesh: lm.Mesh, axis: str, sign: int, face: float, cu: float,
+                 cz: float, radius: float, mats: dict, lod: int) -> None:
+    n, u, v = _face_basis(axis, sign)
+    origin = ((face + sign * 0.02, cu, 0.0) if axis == "x"
+              else (cu, face + sign * 0.02, 0.0))
+    segs = 16 if lod == 0 else 8
+    ring = [(radius * math.cos(math.tau * i / segs),
+             cz + radius * math.sin(math.tau * i / segs))
+            for i in range(segs)]
+    _plane(mesh, origin, u, v, ring, mats["dark"])
+    if lod == 0:
+        # Two concentric stone rings and eight spokes.
+        for rr, wd in ((radius * 0.92, 0.06), (radius * 0.55, 0.05)):
+            for i in range(segs):
+                a0 = math.tau * i / segs
+                a1 = math.tau * (i + 1) / segs
+                p0 = (cu + rr * math.cos(a0), cz + rr * math.sin(a0))
+                p1 = (cu + rr * math.cos(a1), cz + rr * math.sin(a1))
+                if axis == "x":
+                    mesh.beam((face + sign * 0.035, p0[0], p0[1]),
+                              (face + sign * 0.035, p1[0], p1[1]), wd,
+                              mats["stone_light"], depth=0.035, sides=4)
+                else:
+                    mesh.beam((p0[0], face + sign * 0.035, p0[1]),
+                              (p1[0], face + sign * 0.035, p1[1]), wd,
+                              mats["stone_light"], depth=0.035, sides=4)
+        for i in range(8):
+            a = math.tau * i / 8.0
+            p0 = (cu, cz)
+            p1 = (cu + radius * 0.90 * math.cos(a),
+                  cz + radius * 0.90 * math.sin(a))
+            if axis == "x":
+                mesh.beam((face + sign * 0.035, p0[0], p0[1]),
+                          (face + sign * 0.035, p1[0], p1[1]), 0.055,
+                          mats["stone_light"], depth=0.030, sides=4)
+            else:
+                mesh.beam((p0[0], face + sign * 0.035, p0[1]),
+                          (p1[0], face + sign * 0.035, p1[1]), 0.055,
+                          mats["stone_light"], depth=0.030, sides=4)
+
+
 def _build_tower(mesh: lm.Mesh, mats: dict, x0: float, x1: float,
                  y0: float, y1: float, lod: int) -> None:
     stone = mats["stone"]
@@ -65,12 +216,34 @@ def _build_tower(mesh: lm.Mesh, mats: dict, x0: float, x1: float,
     mesh.block(cx, cy, 46.5, w + 0.6, l + 0.6, 1.3, trim)
 
     if lod <= 1:
-        # Upper belfry Gothic arched windows (35.8..43.6) and mid blind windows (24.5..31.5)
+        # Romanesque blind-arcade friezes under the mid and upper windows.
+        faces = (("x", 1, cx + w * 0.5, cy, l), ("x", -1, cx - w * 0.5, cy, l),
+                 ("y", 1, cy + l * 0.5, cx, w), ("y", -1, cy - l * 0.5, cx, w))
+        for axis, sign, face, centre, length in faces:
+            centres = [centre + length * t
+                       for t in (-0.32, -0.107, 0.107, 0.32)]
+            _blind_arcade(mesh, axis, sign, face, centres, 23.30, 0.90, 1.05,
+                          mats, lod)
+            _blind_arcade(mesh, axis, sign, face, centres, 34.90, 0.90, 1.05,
+                          mats, lod)
+        # Upper belfry Gothic arched windows (35.8..43.6) and mid blind windows.
         for z_a, z_b in ((24.6, 31.4), (36.0, 43.4)):
             for dx in (-w * 0.5, w * 0.5):
                 mesh.block(cx + dx, cy, z_a, 0.32, 1.75, z_b - z_a, dark)
+                if z_a > 30:
+                    sign = 1 if dx > 0 else -1
+                    _louvre_row(mesh, "x", sign, cx + dx, cy, z_a + 0.6,
+                                z_b - 0.6, 1.75, mats, lod)
+                    _gable(mesh, "x", sign, cx + dx, cy, z_b + 0.18, 1.15,
+                           z_b + 1.70, trim)
             for dy in (-l * 0.5, l * 0.5):
                 mesh.block(cx, cy + dy, z_a, 1.75, 0.32, z_b - z_a, dark)
+                if z_a > 30:
+                    sign = 1 if dy > 0 else -1
+                    _louvre_row(mesh, "y", sign, cy + dy, cx, z_a + 0.6,
+                                z_b - 0.6, 1.75, mats, lod)
+                    _gable(mesh, "y", sign, cy + dy, cx, z_b + 0.18, 1.15,
+                           z_b + 1.70, trim)
         if lod == 0:
             # Lower slit lancets on lower stages
             for z_a, z_b in ((4.0, 9.0), (14.2, 20.0)):
@@ -91,6 +264,13 @@ def _build_tower(mesh: lm.Mesh, mats: dict, x0: float, x1: float,
             wy = cy + r_oct * 0.94 * math.sin(a)
             mesh.block(wx, wy, 48.8, 0.95 if abs(math.sin(a)) > 0.5 else 0.45,
                        0.95 if abs(math.cos(a)) > 0.5 else 0.45, 5.2, dark)
+        # Octagonal cupola balustrade with posts, rail and small pinnacles.
+        r_bal = r_oct * 1.07
+        for px, py, _ in _octagon_ring(cx, cy, r_bal, 55.20):
+            mesh.block(px, py, 55.20, 0.16, 0.16, 0.70, trim)
+            mesh.block(px, py, 55.90, 0.12, 0.12, 0.42, trim)
+        mesh.prism(_octagon_ring(cx, cy, r_bal, 55.80),
+                   _octagon_ring(cx, cy, r_bal, 55.94), trim)
 
     # Bulbous octagonal zinc/stone cupola dome (z=55.9..60.8 m) + cupola lantern to 62.0 m
     dome_tiers = [
@@ -113,9 +293,14 @@ def _build_tower(mesh: lm.Mesh, mats: dict, x0: float, x1: float,
 
 def build(mesh: lm.Mesh, lod: int) -> None:
     mats = {
-        "stone": lm.material("RorschachSandstone", (0.32, 0.285, 0.225), 0.88),
-        "trim": lm.material("SandstoneTrim", (0.37, 0.33, 0.265), 0.85),
-        "plinth": lm.material("ZurichPlinth", (0.25, 0.23, 0.19), 0.92),
+        # Warm Zurich Molasse sandstone, closer to the terracotta old town than
+        # the previous cool grey; trim and blind-arcade panels stay in the same
+        # hue family.
+        "stone": lm.material("RorschachSandstone", (0.395, 0.345, 0.255), 0.88),
+        "trim": lm.material("SandstoneTrim", (0.445, 0.395, 0.300), 0.85),
+        "stone_light": lm.material("SandstoneLight", (0.455, 0.405, 0.310), 0.84),
+        "stone_shadow": lm.material("BlindArcadeShadow", (0.275, 0.235, 0.175), 0.94),
+        "plinth": lm.material("ZurichPlinth", (0.305, 0.278, 0.215), 0.92),
         "tile": lm.material("TerracottaRoof", (0.20, 0.08, 0.055), 0.80),
         "spire": lm.material("FlecheCopperRed", (0.26, 0.095, 0.065), 0.62, metallic=0.10),
         "zinc": lm.material("CupolaZincGrey", (0.17, 0.19, 0.20), 0.52, metallic=0.30),
@@ -200,6 +385,22 @@ def build(mesh: lm.Mesh, lod: int) -> None:
 
     # 6. Clerestory & Aisle Romanesque Arched Windows + West Portal
     if lod <= 1:
+        # Romanesque blind-arcade friezes on the nave and aisle walls.
+        _blind_arcade(mesh, "y", -1, -5.22,
+                      [-14.2 + i * 3.5 for i in range(12)], 22.70, 1.0, 1.20,
+                      mats, lod)
+        _blind_arcade(mesh, "y", 1, 5.46,
+                      [-14.2 + i * 3.5 for i in range(12)], 22.70, 1.0, 1.20,
+                      mats, lod)
+        _blind_arcade(mesh, "y", -1, -12.80,
+                      [-14.2 + i * 4.5 for i in range(9)], 17.00, 1.0, 1.20,
+                      mats, lod)
+        _blind_arcade(mesh, "y", 1, 13.88,
+                      [-14.2 + i * 3.5 for i in range(6)], 17.00, 1.0, 1.20,
+                      mats, lod)
+        _blind_arcade(mesh, "y", 1, 10.95,
+                      [7.8 + i * 4.4 for i in range(3)], 17.00, 1.0, 1.20,
+                      mats, lod)
         # Clerestory windows (z=24.2..27.0) on nave walls Y=-5.16 and Y=+5.40
         cl_xs = [-14.2, -9.8, -5.4, -1.0, 3.4, 7.8, 12.2, 16.6, 21.0, 25.4]
         for wx in cl_xs:
@@ -215,12 +416,19 @@ def build(mesh: lm.Mesh, lod: int) -> None:
             mesh.block(wx, 13.88, 12.0, 1.4, 0.3, 4.0, dark)
         for wx in [7.8, 12.2, 16.6]:
             mesh.block(wx, 10.95, 12.0, 1.4, 0.3, 4.0, dark)
-        # West portal & rose window on bay between towers (X=-25.35)
-        mesh.block(-25.42, 0.12, 1.0, 0.35, 3.8, 6.2, dark)
-        mesh.block(-25.42, 0.12, 16.5, 0.35, 4.4, 4.4, dark)
-        # East choir tall Gothic lancets (X=30.40)
+        # Arched west portal with three nested archivolts and a traceried rose.
+        _arch_panel(mesh, "x", -1, -25.42, 0.12, 0.9, 3.6, 5.2,
+                    mats["dark"], depth=0.015, segs=8)
+        for wd, ht in ((3.9, 5.5), (4.4, 5.9), (4.9, 6.3)):
+            _arch_trim(mesh, "x", -1, -25.42, 0.12, 0.8, wd, ht,
+                       mats["stone_light"], projection=0.05, segs=8)
+        _rose_window(mesh, "x", -1, -25.42, 0.12, 18.7, 1.8, mats, lod)
+        # East choir tall Gothic lancets with stone mullions and a transom.
         for wy in (-2.4, 0.0, 2.4):
             mesh.block(30.46, wy, 10.5, 0.3, 1.4, 10.5, dark)
+        for wy in (-1.2, 1.2):
+            mesh.block(30.62, wy, 10.5, 0.06, 0.12, 10.5, stone)
+        mesh.block(30.62, 0.0, 15.3, 0.06, 3.9, 0.15, stone)
 
     # 7. Slender Red Choir Ridge Fleche (way/237489851 at (26.41, 0.36), height 56.0 m)
     fx, fy = 26.41, 0.36
