@@ -281,6 +281,7 @@ public partial class Main : Node3D
     private double _brakeLeft;
     private double _brakeRight;
     private double _radiator = 0.5;
+    private double _mixture = 0.85;
     private double _flapTarget;
     private double _gearTarget = 1.0;
     private double _trimElevator;
@@ -292,6 +293,7 @@ public partial class Main : Node3D
     private bool _prevFlapKey;
     private bool _prevGearKey;
     private bool _prevFeatherKey;
+    private bool _prevSuperchargerKey;
     private bool _airStart;
     private MissionKind _missionKind;
     private bool _strikeStart;
@@ -1941,7 +1943,7 @@ public partial class Main : Node3D
             BrakeRight: _brakeRight,
             Radiator: _radiator,
             Mixture: HotasInput.IsAxisAvailable(HotasAxis.Mixture)
-                ? HotasInput.GetAxis(HotasAxis.Mixture) : 0.85,
+                ? HotasInput.GetAxis(HotasAxis.Mixture) : _mixture,
             Flaps: _flapTarget,
             GearDown: _gearTarget,
             TrimElevator: _trimElevator,
@@ -4987,6 +4989,23 @@ public partial class Main : Node3D
             ? HotasInput.GetAxis(HotasAxis.Radiator)
             : Mathf.Clamp(_radiator + radiatorDelta * 0.4 * PhysicsDt, 0.0, 1.0);
 
+        double mixtureDelta = (FlightInput.Pressed(FlightAction.MixtureRich) ? 1.0 : 0.0)
+            - (FlightInput.Pressed(FlightAction.MixtureLean) ? 1.0 : 0.0)
+            + (HotasInput.Pressed(HotasButton.MixtureRich) ? 1.0 : 0.0)
+            - (HotasInput.Pressed(HotasButton.MixtureLean) ? 1.0 : 0.0);
+        _mixture = HotasInput.IsAxisAvailable(HotasAxis.Mixture)
+            ? HotasInput.GetAxis(HotasAxis.Mixture)
+            : Mathf.Clamp(_mixture + mixtureDelta * 0.4 * PhysicsDt, 0.0, 1.0);
+
+        bool superchargerKey = FlightInput.Pressed(FlightAction.SuperchargerToggle)
+            || HotasInput.Pressed(HotasButton.SuperchargerToggle);
+        if (superchargerKey && !_prevSuperchargerKey)
+        {
+            _sim.CycleSuperchargerMode();
+        }
+
+        _prevSuperchargerKey = superchargerKey;
+
         bool flapKey = FlightInput.Pressed(FlightAction.Flaps)
             || HotasInput.Pressed(HotasButton.Flaps);
         if (flapKey && !_prevFlapKey)
@@ -5746,6 +5765,8 @@ public partial class Main : Node3D
         _brakeLeft = 0.0;
         _brakeRight = 0.0;
         _radiator = 0.5;
+        _mixture = 0.85;
+        _prevSuperchargerKey = false;
         _flapTarget = 0.0;
         _gearTarget = airborne ? 0.0 : 1.0;
         _trimElevator = 0.0;
@@ -5758,7 +5779,7 @@ public partial class Main : Node3D
             Throttle: _throttle,
             GearDown: _gearTarget,
             Radiator: _radiator,
-            Mixture: 0.85);
+            Mixture: _mixture);
         _enginePanel.Bind(_definition);
         _enginePanel.SyncFrom(
             _sim, in _lastPlayerControls, GameSettings.HudScale, GetViewport().GetVisibleRect().Size);

@@ -341,6 +341,12 @@ public sealed class AircraftDefinition
     public double TakeoffManifoldPressureInHg { get; init; }
     public double TakeoffAltitudeLimitM { get; init; }
     public double TakeoffTimeLimitS { get; init; }
+    public bool MixtureLeaningEnabled { get; init; }
+    public bool AutoMixtureControl { get; init; }
+    public double BestPowerMixture { get; init; } = 0.85;
+    public double BestEconomyMixture { get; init; } = 0.65;
+    public double RichCutoutRatio { get; init; } = 2.4;
+    public double LeanCutoutRatio { get; init; } = 0.45;
     public TakeoffProfile Takeoff { get; init; } = new();
 
     /// <summary>Structural hit points used by the damage model.</summary>
@@ -429,6 +435,12 @@ public sealed class AircraftDefinition
                 TakeoffManifoldPressureInHg = TakeoffManifoldPressureInHg,
                 TakeoffAltitudeLimitM = TakeoffAltitudeLimitM,
                 TakeoffTimeLimitS = TakeoffTimeLimitS,
+                MixtureLeaningEnabled = MixtureLeaningEnabled,
+                AutoMixtureControl = AutoMixtureControl,
+                BestPowerMixture = BestPowerMixture,
+                BestEconomyMixture = BestEconomyMixture,
+                RichCutoutRatio = RichCutoutRatio,
+                LeanCutoutRatio = LeanCutoutRatio,
             },
         };
     }

@@ -162,6 +162,32 @@ public sealed class EngineDefinition
     /// <summary>Accumulated full-throttle seconds for which the take-off rating is available.</summary>
     public double TakeoffTimeLimitS { get; init; }
 
+    /// <summary>
+    /// Enables altitude-dependent fuel-air mixture leaning and fuel-flow scaling.
+    /// Default <c>false</c> keeps the legacy binary cutoff (<c>mixtureInput &gt; 0.1 ? 1 : 0</c>)
+    /// bit-identical.
+    /// </summary>
+    public bool MixtureLeaningEnabled { get; init; }
+
+    /// <summary>
+    /// True for automatic mixture control (Bendix-Stromberg/SU pressure carburetors and
+    /// German direct fuel injection) which compensates for air density automatically;
+    /// false for manual mixture quadrants that require leaning with altitude.
+    /// </summary>
+    public bool AutoMixtureControl { get; init; }
+
+    /// <summary>Normalized best-power mixture lever ratio at sea level (default 0.85).</summary>
+    public double BestPowerMixture { get; init; } = 0.85;
+
+    /// <summary>Normalized best-economy mixture lever ratio at sea level (default 0.65).</summary>
+    public double BestEconomyMixture { get; init; } = 0.65;
+
+    /// <summary>Fuel-air equivalence ratio above which over-rich combustion cuts out (default 2.4).</summary>
+    public double RichCutoutRatio { get; init; } = 2.4;
+
+    /// <summary>Fuel-air equivalence ratio below which over-lean combustion cuts out (default 0.45).</summary>
+    public double LeanCutoutRatio { get; init; } = 0.45;
+
     public double RotationSign => Rotation switch
     {
         EngineRotation.Clockwise => 1.0,
@@ -293,6 +319,16 @@ public sealed class EngineDefinition
                         + "ratedPowerW/fullThrottleHeightM/decayExponent/changeoverAltitudeM.");
                 }
             }
+        }
+
+        if (!double.IsFinite(BestPowerMixture) || BestPowerMixture <= 0.0 || BestPowerMixture > 1.0
+            || !double.IsFinite(BestEconomyMixture) || BestEconomyMixture <= 0.0 || BestEconomyMixture > BestPowerMixture
+            || !double.IsFinite(RichCutoutRatio) || RichCutoutRatio <= 1.25 || RichCutoutRatio > 10.0
+            || !double.IsFinite(LeanCutoutRatio) || LeanCutoutRatio <= 0.0 || LeanCutoutRatio >= 0.90
+            || LeanCutoutRatio >= RichCutoutRatio)
+        {
+            throw new InvalidOperationException(
+                $"{aircraftId}: engine '{Id}' has invalid mixture leaning bounds.");
         }
     }
 }

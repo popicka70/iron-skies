@@ -77,7 +77,8 @@ public sealed class FleetEnvelopeTests
             double vCruise = 0.80 * vmax;
             (double alpha, double thr) = FindLevelTrim(d, alt, vCruise);
             var sim = CreateSettledSim(d, alt, vCruise, alpha, thr, 0.0);
-            var ctrl = new Controls(Throttle: thr, GearDown: 0.0, Mixture: 0.85, Radiator: 0.5);
+            double mix = EnvelopeMixture(d.EngineUnits[0], Isa.Sample(alt).DensityRatio);
+            var ctrl = new Controls(Throttle: thr, GearDown: 0.0, Mixture: mix, Radiator: 0.5);
 
             int durationSeconds = alt == 2000.0 ? 60 : 15;
             double maxAbsP = 0.0;
@@ -1093,7 +1094,8 @@ public sealed class FleetEnvelopeTests
         };
         var sim = new AircraftSimulator(d, state);
         sim.SetGearAndFlaps(0.0, 0.0);
-        var ctrl = new Controls(Throttle: throttle, Elevator: elevTrim, GearDown: 0.0, Mixture: 0.85, Radiator: 0.5);
+        double mix = EnvelopeMixture(d.EngineUnits[0], Isa.Sample(altM).DensityRatio);
+        var ctrl = new Controls(Throttle: throttle, Elevator: elevTrim, GearDown: 0.0, Mixture: mix, Radiator: 0.5);
         int settleSeconds = d.EngineUnits[0].IsJet ? 28 : 8;
         for (int i = 0; i < settleSeconds * 240; i++)
         {
@@ -1322,10 +1324,11 @@ public sealed class FleetEnvelopeTests
             Propulsion.IEngineModel eng = cfg.IsJet
                 ? new Propulsion.JetEngineModel(cfg)
                 : new Propulsion.EngineModel(cfg);
+            double mix = EnvelopeMixture(cfg, atm.DensityRatio);
             int engineSteps = (cfg.IsJet ? 28 : 8) * 240;
             for (int i = 0; i < engineSteps; i++)
             {
-                eng.Step(throttle, 0.85, 0.5, atm, Dt, d.FuelMassKg);
+                eng.Step(throttle, mix, 0.5, atm, Dt, d.FuelMassKg);
             }
             double t = eng.ThrustN(speedMs, atm);
             total += t;
@@ -1344,6 +1347,11 @@ public sealed class FleetEnvelopeTests
         propTailQbar = tailQ;
         return total;
     }
+
+    private static double EnvelopeMixture(EngineDefinition cfg, double densityRatio) =>
+        cfg.MixtureLeaningEnabled && !cfg.AutoMixtureControl
+            ? DeterministicMath.Clamp(cfg.BestPowerMixture * densityRatio, 0.15, 0.85)
+            : 0.85;
 
     private static IEnumerable<MethodBase> GetAllExecutables(Type type, BindingFlags flags)
     {

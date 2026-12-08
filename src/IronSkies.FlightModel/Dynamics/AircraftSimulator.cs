@@ -1,6 +1,7 @@
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Aero;
 using IronSkies.FlightModel.Atmosphere;
+using IronSkies.FlightModel.Control;
 using IronSkies.FlightModel.Propulsion;
 using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.World;
@@ -155,6 +156,76 @@ public sealed class AircraftSimulator
     /// <summary>True while engine <paramref name="index"/> is flamed out (turbojet only).</summary>
     public bool EngineFlamedOutAt(int index) =>
         _engineModels[ClampEngineIndex(index)].FlamedOut;
+
+    /// <summary>Numeric supercharger stage of engine <paramref name="index"/> (0 = NA/jet, 1 = MS/low, 2 = FS/high).</summary>
+    public int EngineSuperchargerStageIndexAt(int index) =>
+        _engineModels[ClampEngineIndex(index)].SuperchargerStageIndex;
+
+    /// <summary>Active supercharger stage of engine <paramref name="index"/>.</summary>
+    public SuperchargerStage EngineSuperchargerStageAt(int index) =>
+        _engineModels[ClampEngineIndex(index)].ActiveSuperchargerStage;
+
+    /// <summary>Mixture power multiplier of engine <paramref name="index"/>.</summary>
+    public double EngineMixturePowerFactorAt(int index) =>
+        _engineModels[ClampEngineIndex(index)].MixturePowerFactor;
+
+    /// <summary>Mixture fuel-flow multiplier of engine <paramref name="index"/>.</summary>
+    public double EngineMixtureFuelScaleAt(int index) =>
+        _engineModels[ClampEngineIndex(index)].MixtureFuelScale;
+
+    /// <summary>True when engine <paramref name="index"/> uses automatic mixture control.</summary>
+    public bool EngineIsAutoMixtureAt(int index) =>
+        _engineModels[ClampEngineIndex(index)].IsAutoMixture;
+
+    /// <summary>True when engine <paramref name="index"/> has continuous mixture leaning enabled.</summary>
+    public bool EngineIsMixtureLeaningEnabledAt(int index) =>
+        _engineModels[ClampEngineIndex(index)].IsMixtureLeaningEnabled;
+
+    /// <summary>Active supercharger mode of engine <paramref name="index"/>.</summary>
+    public SuperchargerMode EngineSuperchargerModeAt(int index) =>
+        _engineModels[ClampEngineIndex(index)].SuperchargerMode;
+
+    /// <summary>Sets supercharger gear mode across all installed engines.</summary>
+    public void SetSuperchargerMode(SuperchargerMode mode)
+    {
+        for (int i = 0; i < _engineModels.Length; i++)
+        {
+            _engineModels[i].SuperchargerMode = mode;
+        }
+    }
+
+    /// <summary>Cycles supercharger mode Auto -&gt; Low -&gt; High -&gt; Auto when multi-speed supercharged.</summary>
+    public SuperchargerMode CycleSuperchargerMode()
+    {
+        bool multiSpeed = false;
+        for (int i = 0; i < _engineConfigs.Length; i++)
+        {
+            if (!_engineConfigs[i].IsJet && _engineConfigs[i].Gearbox is { GearCount: > 1 })
+            {
+                multiSpeed = true;
+                break;
+            }
+        }
+
+        if (!multiSpeed)
+        {
+            return SuperchargerMode.Auto;
+        }
+
+        SuperchargerMode next = _engineModels[0].SuperchargerMode switch
+        {
+            SuperchargerMode.Auto => SuperchargerMode.Low,
+            SuperchargerMode.Low => SuperchargerMode.High,
+            _ => SuperchargerMode.Auto,
+        };
+        SetSuperchargerMode(next);
+        return next;
+    }
+
+    public int SuperchargerStageIndex => _engineModels[0].SuperchargerStageIndex;
+    public SuperchargerStage ActiveSuperchargerStage => _engineModels[0].ActiveSuperchargerStage;
+    public double MixturePowerFactor => _engineModels[0].MixturePowerFactor;
+    public double MixtureFuelScale => _engineModels[0].MixtureFuelScale;
 
     public double TotalEnginePowerWatts
     {

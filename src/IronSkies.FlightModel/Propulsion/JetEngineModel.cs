@@ -1,5 +1,6 @@
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Atmosphere;
+using IronSkies.FlightModel.Control;
 using IronSkies.FlightModel.Math;
 
 namespace IronSkies.FlightModel.Propulsion;
@@ -119,6 +120,17 @@ public sealed class JetEngineModel : IEngineModel
     public bool IsJet => true;
     public bool SelfSeized => _selfSeized;
     public bool FlamedOut => _flamedOut;
+    public int SuperchargerStageIndex => 0;
+    public SuperchargerStage ActiveSuperchargerStage => SuperchargerStage.None;
+    public double MixturePowerFactor => _flamedOut || _selfSeized ? 0.0 : 1.0;
+    public double MixtureFuelScale => 1.0;
+    public bool IsAutoMixture => true;
+    public bool IsMixtureLeaningEnabled => false;
+    public SuperchargerMode SuperchargerMode
+    {
+        get => SuperchargerMode.Auto;
+        set { }
+    }
 
     public void Step(
         double throttleInput, double mixtureInput, double radiatorInput,

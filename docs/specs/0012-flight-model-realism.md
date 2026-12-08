@@ -459,6 +459,8 @@ gunner regressions are unchanged.
 
 ## Changelog
 
+- 2026-12-08 — M1 Merlin 66 supercharger stages & mixture leaning: added opt-in `mixtureLeaningEnabled` / `autoMixtureControl` (plus `BestPowerMixture`, `BestEconomyMixture`, `RichCutoutRatio`, `LeanCutoutRatio`) to `EngineDefinition`/`AircraftDefinition`/`AircraftLoader` and continuous altitude-aware `EngineModel.EvaluateMixture`, keeping `!MixtureLeaningEnabled` and sea-level takeoff/default mixtures (`σ >= 0.92`, `mixture >= 0.80`) exact `1.0` for golden bit-identity. Exposed `SuperchargerStageIndex`, `ActiveSuperchargerStage`, `SuperchargerMode` (with `Auto`/`Low`/`High` toggle), `MixturePowerFactor`, `MixtureFuelScale`, `IsAutoMixture`, `IsMixtureLeaningEnabled` on `IEngineModel`/`EngineModel`/`AircraftSimulator` and `HudEngineGaugeModel` (`MixtureDisplayState`, `IsMixturePowerLoss`). Enabled `mixtureLeaningEnabled: true` across all 24 piston `aircraft.json` files (17 `autoMixtureControl: true`, 7 manual-quadrant `autoMixtureControl: false`, 2 jets untouched); wired `I`/`O` (mixture lean/rich), `U` (supercharger stage), HOTAS, and zero-allocation `HudEnginePanel` badges (`AUTO R`/`AUTO L`/`CUT`/`RICH!`/`LEAN!`/`S/C M*`/`S/C S*`). Added `MixtureLeaningTests`; checked off `docs/ROADMAP.md` line 43.
+
 - 2026-12-08 — full-roster compressibility & buffet data pass (remaining work #1):
   populated `criticalMach`, `machTuckFactor`, `buffetStrength`, `wingDropStrength` across
   all 21 remaining aircraft against NACA/RAE/historical references; fixed `AircraftDto.WaveDragFactor`

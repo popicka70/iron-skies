@@ -1,4 +1,5 @@
 using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Math;
 
 namespace IronSkies.FlightModel.Control;
@@ -17,6 +18,27 @@ public enum SuperchargerStage
     None = 0,
     Medium = 1,
     High = 2,
+}
+
+/// <summary>Supercharger gear control mode (automatic crossover or manual lock).</summary>
+public enum SuperchargerMode
+{
+    Auto = 0,
+    Low = 1,
+    High = 2,
+}
+
+/// <summary>Classified mixture state for zero-allocation HUD readouts.</summary>
+public enum MixtureDisplayState
+{
+    Legacy = 0,
+    Cutoff = 1,
+    AutoRich = 2,
+    AutoLean = 3,
+    AutoOverLean = 4,
+    ManualOptimal = 5,
+    ManualLean = 6,
+    ManualRich = 7,
 }
 
 /// <summary>Active fuel feed source.</summary>
@@ -67,7 +89,13 @@ public readonly record struct EngineGaugeState(
     double ManifoldAta,
     SuperchargerStage SuperchargerStage,
     double PropPitchPercent,
-    double PowerWatts);
+    double PowerWatts,
+    int SuperchargerStageIndex = 0,
+    double MixturePowerFactor = 1.0,
+    double MixtureFuelScale = 1.0,
+    bool IsAutoMixture = false,
+    bool IsMixtureLeaningEnabled = false,
+    SuperchargerMode SuperchargerMode = SuperchargerMode.Auto);
 
 /// <summary>
 /// Engine-free, allocation-free, deterministic state model that normalizes and
@@ -115,6 +143,8 @@ public sealed class HudEngineGaugeModel
     public double PrimaryBoostPsi { get; private set; }
     public double PrimaryManifoldAta { get; private set; }
     public SuperchargerStage SuperchargerStage { get; private set; }
+    public int SuperchargerStageIndex { get; private set; }
+    public SuperchargerMode SuperchargerMode { get; private set; }
 
     public double MaxCoolantC { get; private set; }
     public double CoolantMaxLimitC { get; private set; }
@@ -148,6 +178,12 @@ public sealed class HudEngineGaugeModel
     public double RadiatorPercent { get; private set; }
     public double PropPitchPercent { get; private set; }
     public double MixturePercent { get; private set; }
+    public MixtureDisplayState MixtureState { get; private set; }
+    public double PrimaryMixturePowerFactor { get; private set; }
+    public double PrimaryMixtureFuelScale { get; private set; }
+    public bool IsMixtureAuto { get; private set; }
+    public bool IsMixtureLeaningEnabled { get; private set; }
+    public bool IsMixturePowerLoss { get; private set; }
     public double GearPosition { get; private set; }
     public GearIndicatorState GearState { get; private set; }
     public double FlapsPercent { get; private set; }
@@ -331,7 +367,15 @@ public sealed class HudEngineGaugeModel
             double boostPsi = isJet ? 0.0 : (manifoldInHg - SeaLevelPressureInHg) * InHgToPsi;
             double manifoldAta = isJet ? 0.0 : manifoldInHg * InHgToAta;
 
-            SuperchargerStage stage = ComputeSuperchargerStage(def, AltitudeMeters);
+            SuperchargerStage stage = isJet
+                ? SuperchargerStage.None
+                : sim.EngineSuperchargerStageAt(i);
+            int stageIndex = sim.EngineSuperchargerStageIndexAt(i);
+            double mixPowerFactor = sim.EngineMixturePowerFactorAt(i);
+            double mixFuelScale = sim.EngineMixtureFuelScaleAt(i);
+            bool isAutoMix = sim.EngineIsAutoMixtureAt(i);
+            bool isMixLeaning = sim.EngineIsMixtureLeaningEnabledAt(i);
+            SuperchargerMode scMode = sim.EngineSuperchargerModeAt(i);
 
             double propPitchPct = 0.0;
             if (!isJet)
@@ -385,7 +429,13 @@ public sealed class HudEngineGaugeModel
                 ManifoldAta: manifoldAta,
                 SuperchargerStage: stage,
                 PropPitchPercent: propPitchPct,
-                PowerWatts: powerW);
+                PowerWatts: powerW,
+                SuperchargerStageIndex: stageIndex,
+                MixturePowerFactor: mixPowerFactor,
+                MixtureFuelScale: mixFuelScale,
+                IsAutoMixture: isAutoMix,
+                IsMixtureLeaningEnabled: isMixLeaning,
+                SuperchargerMode: scMode);
 
             rpmSum += rpm;
             maxRpmSum += maxRpm;
@@ -443,6 +493,18 @@ public sealed class HudEngineGaugeModel
             PrimaryBoostPsi = e0.BoostPsi;
             PrimaryManifoldAta = e0.ManifoldAta;
             SuperchargerStage = e0.SuperchargerStage;
+            SuperchargerStageIndex = e0.SuperchargerStageIndex;
+            SuperchargerMode = e0.SuperchargerMode;
+            PrimaryMixturePowerFactor = e0.MixturePowerFactor;
+            PrimaryMixtureFuelScale = e0.MixtureFuelScale;
+            IsMixtureAuto = e0.IsAutoMixture;
+            IsMixtureLeaningEnabled = e0.IsMixtureLeaningEnabled;
+            MixtureState = ClassifyMixtureState(
+                anyJet, units[0], controls.Mixture, sim.Telemetry.DensityKgM3 / Isa.SeaLevelDensityKgM3,
+                e0.MixturePowerFactor, e0.IsAutoMixture, e0.IsMixtureLeaningEnabled);
+            IsMixturePowerLoss = !anyJet && e0.IsMixtureLeaningEnabled
+                && rawThrottle > 0.05 && controls.Mixture > 0.10
+                && e0.MixturePowerFactor < 0.90;
         }
 
         MaxCoolantC = maxCoolant > double.NegativeInfinity ? maxCoolant : 0.0;
@@ -539,25 +601,59 @@ public sealed class HudEngineGaugeModel
 
     private static GaugeBand MaxBand(GaugeBand a, GaugeBand b) => (int)a >= (int)b ? a : b;
 
-    private static SuperchargerStage ComputeSuperchargerStage(
-        EngineDefinition engine, double altitudeMeters)
+    private static MixtureDisplayState ClassifyMixtureState(
+        bool isJet,
+        EngineDefinition engine,
+        double mixtureInput,
+        double densityRatio,
+        double powerFactor,
+        bool isAuto,
+        bool leaningEnabled)
     {
-        if (engine.IsJet)
+        if (isJet || !leaningEnabled)
         {
-            return SuperchargerStage.None;
+            return MixtureDisplayState.Legacy;
         }
 
-        if (engine.Gearbox is { } gearbox && gearbox.GearCount > 1)
+        double mix = double.IsFinite(mixtureInput)
+            ? DeterministicMath.Clamp(mixtureInput, 0.0, 1.0)
+            : 0.0;
+        if (mix <= 0.10 || powerFactor <= 0.0)
         {
-            int g = 0;
-            while (g < gearbox.GearCount - 1 && altitudeMeters >= gearbox.ChangeoverAltitudeM(g))
+            return MixtureDisplayState.Cutoff;
+        }
+
+        if (isAuto)
+        {
+            if (mix >= 0.80)
             {
-                g++;
+                return MixtureDisplayState.AutoRich;
             }
 
-            return g >= 1 ? SuperchargerStage.High : SuperchargerStage.Medium;
+            if (mix >= 0.50)
+            {
+                return MixtureDisplayState.AutoLean;
+            }
+
+            return MixtureDisplayState.AutoOverLean;
         }
 
-        return SuperchargerStage.Medium;
+        double sigma = double.IsFinite(densityRatio)
+            ? DeterministicMath.Max(0.20, densityRatio)
+            : 1.0;
+        double phiEq = mix / sigma;
+        double plateauHigh = DeterministicMath.Max(1.30, engine.BestPowerMixture + 0.45);
+        if (phiEq > plateauHigh)
+        {
+            return MixtureDisplayState.ManualRich;
+        }
+
+        double plateauLow = DeterministicMath.Min(0.78, engine.BestPowerMixture);
+        if (phiEq < plateauLow)
+        {
+            return MixtureDisplayState.ManualLean;
+        }
+
+        return MixtureDisplayState.ManualOptimal;
     }
 }

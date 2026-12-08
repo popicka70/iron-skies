@@ -40,7 +40,7 @@ simulation runs at 240 Hz with a stable 60 FPS render; CI is green on both OSes.
 - [x] Coefficient tables for the Spitfire Mk IX and Bf 109 G-6
 - [x] Both aircraft flyable in single-player (placeholder airframes)
 - [x] Engine model (RPM, manifold pressure, boost timer, coolant/oil, radiator, fuel burn)
-- [ ] Full Merlin 66 supercharger stages and mixture leaning
+- [x] Full Merlin 66 supercharger stages and mixture leaning
 - [x] Spring-damper gear, brakes, tail-wheel steering and taildragger takeoff
 - [x] Trim, flaps and retractable gear (position/rate modelled; animation next)
 - [x] Damage primitives: structure, control surfaces, engine, fuel leak
