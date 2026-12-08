@@ -1,0 +1,21 @@
+{
+  "id": "03-bayeux-sweep",
+  "title": "03 - Bayeux Sector Fighter Sweep",
+  "theatre": "normandy-1944",
+  "aircraft": "typhoon-1b",
+  "weather": "breezy",
+  "spawn_lat": 49.3189,
+  "spawn_lon": -0.5183,
+  "altitude_m": 1500.0,
+  "heading_deg": 250.0,
+  "bandits": 3,
+  "escorts": 2,
+  "bomber_count": 0,
+  "strike_targets": 0,
+  "time_limit_s": 960.0,
+  "briefing": "Scramble from ALG B.3 Sainte-Croix-sur-Mer in a Hawker Typhoon Mk Ib to intercept Luftwaffe fighters probing the Bayeux and Omaha sectors.",
+  "objectives": [
+    "AirCombat",
+    "ReturnToBase"
+  ]
+}

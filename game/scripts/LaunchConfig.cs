@@ -9,6 +9,7 @@ public static class LaunchConfig
     public static int Port { get; set; } = DefaultPort;
     public static string Password { get; set; } = "";
     public static string Mission { get; set; } = "";
+    public static string MissionId { get; set; } = "";
     public static string Aircraft { get; set; } = "";
     public static string CurrentAircraft =>
         string.IsNullOrEmpty(Aircraft) ? GameSettings.PlayerAircraft : Aircraft;
@@ -33,6 +34,7 @@ public static class LaunchConfig
         Port = DefaultPort;
         Password = "";
         Mission = "";
+        MissionId = "";
         Aircraft = GameSettings.PlayerAircraft;
         Loadout = GameSettings.PlayerLoadout ?? "";
         Weather = "calm";

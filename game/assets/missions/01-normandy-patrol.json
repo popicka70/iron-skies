@@ -1,0 +1,21 @@
+{
+  "id": "01-normandy-patrol",
+  "title": "01 - Normandy Dawn Patrol",
+  "theatre": "normandy-1944",
+  "aircraft": "spitfire-mk9",
+  "weather": "clear-summer",
+  "spawn_lat": 49.268483,
+  "spawn_lon": -0.357798,
+  "altitude_m": 1200.0,
+  "heading_deg": 350.0,
+  "bandits": 2,
+  "escorts": 1,
+  "bomber_count": 0,
+  "strike_targets": 0,
+  "time_limit_s": 900.0,
+  "briefing": "June 1944: patrol the Carpiquet and Caen beachhead corridor in a Spitfire LF Mk IX with your wingman, clear enemy fighter sweeps, and return safely to base.",
+  "objectives": [
+    "AirCombat",
+    "ReturnToBase"
+  ]
+}
