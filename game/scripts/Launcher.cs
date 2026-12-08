@@ -73,6 +73,7 @@ public sealed partial class Launcher : Control
     private HSlider _hudScaleSlider = null!;
     private Label _hudScaleValueLabel = null!;
     private CheckButton _invertPitchCheck = null!;
+    private OptionButton _graphicsQualityOption = null!;
     private OptionButton _colorVisionOption = null!;
     private CheckButton _highContrastCheck = null!;
     private CheckButton _visualCaptionsCheck = null!;
@@ -2074,6 +2075,27 @@ public sealed partial class Launcher : Control
         };
         displayRow.AddChild(_invertPitchCheck);
 
+        // Row 2b: Graphics quality
+        var qualityLabel = new Label { Text = "Graphics quality" };
+        RegisterFontScale(qualityLabel, 13);
+        content.AddChild(qualityLabel);
+        _graphicsQualityOption = new OptionButton { CustomMinimumSize = new Vector2(0.0f, 30.0f) };
+        RegisterFontScale(_graphicsQualityOption, 14);
+        foreach (GraphicsQualityPreset preset in Enum.GetValues<GraphicsQualityPreset>())
+        {
+            int idx = _graphicsQualityOption.ItemCount;
+            _graphicsQualityOption.AddItem(GraphicsQualityModel.DisplayName(preset));
+            _graphicsQualityOption.SetItemMetadata(idx, (int)preset);
+        }
+        _graphicsQualityOption.ItemSelected += index =>
+        {
+            if (_syncingSettings) return;
+            GameSettings.GraphicsQuality =
+                (GraphicsQualityPreset)_graphicsQualityOption.GetItemMetadata((int)index).AsInt32();
+            GameSettings.Save();
+        };
+        content.AddChild(_graphicsQualityOption);
+
         // Row 3: Player aircraft | Loadout
         var aircraftRow = new HBoxContainer();
         aircraftRow.AddThemeConstantOverride("separation", 16);
@@ -2435,6 +2457,7 @@ public sealed partial class Launcher : Control
             _hudScaleSlider.Value = GameSettings.HudScale;
             _hudScaleValueLabel.Text = $"{Mathf.RoundToInt(GameSettings.HudScale * 100.0f)}%";
             _invertPitchCheck.ButtonPressed = GameSettings.InvertPitch;
+            _graphicsQualityOption.Selected = (int)GameSettings.GraphicsQuality;
             for (int i = 0; i < _theatreOption.ItemCount; i++)
             {
                 if (_theatreOption.GetItemMetadata(i).AsString() == GameSettings.Theatre)

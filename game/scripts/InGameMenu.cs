@@ -36,6 +36,7 @@ public sealed partial class InGameMenu : CanvasLayer
 
     private HSlider _volumeSlider = null!;
     private CheckButton _fullscreenCheck = null!;
+    private OptionButton _graphicsQualityOption = null!;
     private HSlider _hudScaleSlider = null!;
     private OptionButton _colorVisionOption = null!;
     private CheckButton _highContrastCheck = null!;
@@ -314,6 +315,29 @@ public sealed partial class InGameMenu : CanvasLayer
         body.AddChild(_fullscreenCheck);
         _settingsFocusControls.Add(_fullscreenCheck);
 
+        // Graphics quality
+        var qualityLabel = new Label { Text = "Graphics quality" };
+        RegisterFontScale(qualityLabel, 14);
+        body.AddChild(qualityLabel);
+        _graphicsQualityOption = new OptionButton { CustomMinimumSize = new Vector2(0.0f, 32.0f) };
+        RegisterFontScale(_graphicsQualityOption, 14);
+        foreach (GraphicsQualityPreset preset in Enum.GetValues<GraphicsQualityPreset>())
+        {
+            int idx = _graphicsQualityOption.ItemCount;
+            _graphicsQualityOption.AddItem(GraphicsQualityModel.DisplayName(preset));
+            _graphicsQualityOption.SetItemMetadata(idx, (int)preset);
+        }
+        _graphicsQualityOption.ItemSelected += index =>
+        {
+            if (_syncingSettings) return;
+            GameSettings.GraphicsQuality =
+                (GraphicsQualityPreset)_graphicsQualityOption.GetItemMetadata((int)index).AsInt32();
+            GameSettings.Save();
+            SettingsChanged?.Invoke();
+        };
+        body.AddChild(_graphicsQualityOption);
+        _settingsFocusControls.Add(_graphicsQualityOption);
+
         // HUD scale
         var hudScaleRow = new HBoxContainer();
         var hudScaleLabel = new Label { Text = "HUD scale", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
@@ -522,6 +546,7 @@ public sealed partial class InGameMenu : CanvasLayer
             _volumeSlider.Value = GameSettings.MasterVolume;
             _volumeValueLabel.Text = $"{Mathf.RoundToInt(GameSettings.MasterVolume * 100.0f)}%";
             _fullscreenCheck.ButtonPressed = GameSettings.Fullscreen;
+            _graphicsQualityOption.Selected = (int)GameSettings.GraphicsQuality;
             _hudScaleSlider.Value = GameSettings.HudScale;
             _hudScaleValueLabel.Text = $"{Mathf.RoundToInt(GameSettings.HudScale * 100.0f)}%";
             _colorVisionOption.Selected = (int)GameSettings.ColorVision;

@@ -1412,6 +1412,7 @@ public sealed partial class MultiplayerMain : Node3D
                         _localSim.State.Position.X, _localSim.State.Position.Y),
             () => _weatherPreset,
             sampleProvider: () => _weatherVisual?.LatestSample);
+        ApplyGraphicsQuality();
 
         var layer = new CanvasLayer();
         AddChild(layer);
@@ -1553,8 +1554,19 @@ public sealed partial class MultiplayerMain : Node3D
         _telemetryGraphPanel?.ApplyAccessibility(GameSettings.ColorVision, GameSettings.HudHighContrast);
     }
 
+    private void ApplyGraphicsQuality()
+    {
+        GraphicsQualityApplier.Apply(
+            _environment,
+            GetViewport(),
+            _sun,
+            GameSettings.GraphicsQuality,
+            clouds: _clouds);
+    }
+
     private void OnInGameSettingsChanged()
     {
+        ApplyGraphicsQuality();
         ApplyHudAccessibilityStyle();
         if (_localSim is not null)
         {
