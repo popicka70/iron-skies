@@ -336,7 +336,7 @@ def window_band(m, ring, g, eave, mat, floor=3.8, pitch=3.4):
         count = max(1, int(ln / pitch))
         for k in range(count):
             t = (k + .5) / count - .5
-            px, py = mx + ux * t * ln + nx * .12, my + uy * t * ln + ny * .12
+            px, py = mx + ux * t * ln + nx * .01, my + uy * t * ln + ny * .01
             for j in range(n):
                 z = g + 2.6 + j * floor
                 if z + 1.9 > eave - .8:
@@ -351,20 +351,172 @@ def window_band(m, ring, g, eave, mat, floor=3.8, pitch=3.4):
         m.add(v, f, mat)
 
 
+def _wood_post(m, x, y, z0, z1, mat, s=0.22):
+    m.block(x, y, z0, s, s, z1 - z0, mat)
+
+
+def _erker(m, cx, cy, g, z0, z1, r, render, trim, tile, wood, dark, lod):
+    """Corbelled octagonal stone oriel with a small pyramidal cap."""
+    sides = (8, 6, 4)[lod]
+    ring = [(cx + r * math.cos(math.tau * i / sides + math.pi / sides),
+             cy + r * math.sin(math.tau * i / sides + math.pi / sides))
+            for i in range(sides)]
+    # corbelled underside
+    for i in range(sides):
+        a = math.tau * i / sides + math.pi / sides
+        px, py = cx + r * 0.55 * math.cos(a), cy + r * 0.55 * math.sin(a)
+        m.block(px, py, z0 - 1.5, 0.55, 0.55, 1.5, trim)
+    m.prism([(x, y, z0) for x, y in
+             [(cx + r * 0.62 * math.cos(math.tau * i / sides + math.pi / sides),
+               cy + r * 0.62 * math.sin(math.tau * i / sides + math.pi / sides))
+              for i in range(sides)]],
+            [(x, y, z0 + 0.4) for x, y in ring], trim)
+    m.prism([(x, y, z0 + 0.4) for x, y in ring],
+            [(x, y, z1 - 0.5) for x, y in ring], render)
+    if lod < 2:
+        for i in range(sides):
+            a = math.tau * (i + 0.5) / sides + math.pi / sides
+            px, py = cx + r * 0.99 * math.cos(a), cy + r * 0.99 * math.sin(a)
+            _window_panel(m, px, py, -math.sin(a), math.cos(a), math.cos(a),
+                          math.sin(a), z0 + 1.0, r * 0.7, z1 - z0 - 2.0, dark,
+                          lod)
+    pyramid = [(x, y, z1 - 0.5) for x, y in
+               [(cx + r * 1.08 * math.cos(math.tau * i / sides + math.pi / sides),
+                 cy + r * 1.08 * math.sin(math.tau * i / sides + math.pi / sides))
+                for i in range(sides)]]
+    m.add([*pyramid, (cx, cy, z1 + r * 0.9)],
+          [(i, (i + 1) % sides, sides) for i in range(sides)], tile)
+
+
+def _window_panel(m, cx, cy, ux, uy, nx, ny, z0, w, h, mat, lod):
+    m.add([(cx - ux * w / 2 + nx * 0.05, cy - uy * w / 2 + ny * 0.05, z0),
+           (cx + ux * w / 2 + nx * 0.05, cy + uy * w / 2 + ny * 0.05, z0),
+           (cx + ux * w / 2 + nx * 0.05, cy + uy * w / 2 + ny * 0.05, z0 + h),
+           (cx - ux * w / 2 + nx * 0.05, cy - uy * w / 2 + ny * 0.05, z0 + h)],
+          [(0, 1, 2, 3)], mat)
+
+
+def _stepped_gable(m, cx, cy, yaw, width, z0, z1, render, tile, lod):
+    """Stepped Renaissance gable rising above an eave, with tile copings."""
+    steps = 5 if lod == 0 else (3 if lod == 1 else 2)
+    for i in range(steps):
+        t = i / steps
+        w = width * (1.0 - t * 0.72)
+        z = z0 + (z1 - z0) * t
+        _rbox_xy(m, cx, cy, yaw, w, 0.55, z, z + (z1 - z0) / steps + 0.1, render)
+        _rbox_xy(m, cx, cy, yaw, w * 1.04, 0.68, z + (z1 - z0) / steps,
+                 z + (z1 - z0) / steps + 0.18, tile)
+
+
+def _rbox_xy(m, cx, cy, yaw, w, l, z0, z1, mat):
+    c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+    hw, hl = w / 2, l / 2
+    lo = [(cx + dx * hw * c - dy * hl * s, cy + dx * hw * s + dy * hl * c, z0)
+          for dx, dy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    hi = [(cx + dx * hw * c - dy * hl * s, cy + dx * hw * s + dy * hl * c, z1)
+          for dx, dy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    m.prism(lo, hi, mat)
+
+
+def _hoarding(m, a, b, cxp, cyp, floor_z, wood, render, tile, dark, lod):
+    """Timber-clad defensive hoarding gallery corbelled under an eave."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    L = math.hypot(dx, dy)
+    if L < 3.5:
+        return
+    ux, uy = dx / L, dy / L
+    nx, ny = uy, -ux
+    if (0.5 * (a[0] + b[0]) + nx - cxp) ** 2 + (0.5 * (a[1] + b[1]) + ny - cyp) ** 2 \
+            < (0.5 * (a[0] + b[0]) - cxp) ** 2 + (0.5 * (a[1] + b[1]) - cyp) ** 2:
+        nx, ny = -nx, -ny
+    yaw = math.degrees(math.atan2(dy, dx))
+    mx, my = 0.5 * (a[0] + b[0]) + nx * 0.65, 0.5 * (a[1] + b[1]) + ny * 0.65
+    # corbel brackets
+    nb = max(2, int(L // 1.8))
+    for i in range(nb + 1):
+        t = i / nb
+        px, py = a[0] + dx * t + nx * 0.35, a[1] + dy * t + ny * 0.35
+        _rbox_xy(m, px, py, yaw, 0.30, 1.1, floor_z - 0.9, floor_z, wood)
+    # gallery floor, rail and pent roof
+    _rbox_xy(m, mx, my, yaw, L, 1.5, floor_z, floor_z + 0.22, wood)
+    _rbox_xy(m, mx + nx * 0.55, my + ny * 0.55, yaw, L, 0.16, floor_z + 1.05,
+             floor_z + 1.25, wood)
+    _rbox_xy(m, mx + nx * 0.58, my + ny * 0.58, yaw, L, 0.16, floor_z + 0.45,
+             floor_z + 0.62, wood)
+    if lod < 2:
+        for i in range(nb):
+            t = (i + 0.5) / nb
+            px, py = a[0] + dx * t + nx * 0.95, a[1] + dy * t + ny * 0.95
+            _rbox_xy(m, px, py, yaw, 1.15, 0.14, floor_z + 0.10,
+                     floor_z + 1.0, dark)
+        for i in range(nb + 1):
+            t = i / nb
+            px, py = a[0] + dx * t + nx * 0.95, a[1] + dy * t + ny * 0.95
+            _wood_post(m, px, py, floor_z + 0.2, floor_z + 1.55, wood)
+    # pent roof
+    _rbox_xy(m, mx + nx * 0.55, my + ny * 0.55, yaw, L + 0.4, 1.9,
+             floor_z + 1.55, floor_z + 1.78, tile)
+
+
+def _chimney(m, x, y, z, render, tile, lod):
+    _rbox_xy(m, x, y, 0.0, 1.1, 1.1, z, z + 3.4, render)
+    _rbox_xy(m, x, y, 0.0, 1.5, 1.5, z + 3.4, z + 3.75, tile)
+
+
+def _dormer(m, x, y, z, yaw, render, tile, dark, lod):
+    _rbox_xy(m, x, y, yaw, 1.5, 1.2, z, z + 1.6, render)
+    if lod == 0:
+        _window_panel(m, x, y, math.cos(math.radians(yaw)),
+                      math.sin(math.radians(yaw)),
+                      -math.sin(math.radians(yaw)), math.cos(math.radians(yaw)),
+                      z + 0.3, 0.8, 0.9, dark, lod)
+    _rbox_xy(m, x, y, yaw, 1.75, 1.45, z + 1.6, z + 1.78, tile)
+
+
+def _covered_bridge(m, x0, y0, x1, y1, z, wood, tile, render, lod):
+    """Covered timber gallery bridge on stone piers."""
+    dx, dy = x1 - x0, y1 - y0
+    L = math.hypot(dx, dy)
+    if L < 1.0:
+        return
+    ux, uy = dx / L, dy / L
+    yaw = math.degrees(math.atan2(dy, dx))
+    mx, my = 0.5 * (x0 + x1), 0.5 * (y0 + y1)
+    # stone piers at both ends
+    for px, py in ((x0, y0), (x1, y1)):
+        m.block(px, py, z - 6.0, 2.2, 2.2, 6.4, render)
+    # deck, low parapets, posts and roof
+    _rbox_xy(m, mx, my, yaw, L, 2.6, z + 0.2, z + 0.45, wood)
+    _rbox_xy(m, mx, my, yaw, L + 1.2, 3.4, z + 3.0, z + 3.25, tile)
+    if lod < 2:
+        for s in (-1, 1):
+            _rbox_xy(m, mx - uy * s * 1.25, my + ux * s * 1.25, yaw, L, 0.16,
+                     z + 1.1, z + 1.3, wood)
+        n = max(2, int(L // 1.6))
+        for i in range(n + 1):
+            t = i / n
+            px, py = x0 + dx * t, y0 + dy * t
+            for s in (-1, 1):
+                _wood_post(m, px - uy * s * 1.25, py + ux * s * 1.25, z + 0.4,
+                           z + 3.05, wood)
+    if lod == 0:
+        _window_panel(m, mx, my, ux, uy, -uy, ux, z + 1.2, L * 0.6, 1.0, wood, lod)
+
+
 def build(m, lod):
     a = CzechMasonry(m, lod, base=-14,
-                     stone=(.78, .75, .68), trim=(.84, .80, .72),
-                     roof=(.16, .17, .18))
-    shell = material("Pernstejn render", (.80, .76, .68), .93,
+                     stone=(.52, .49, .42), trim=(.60, .56, .48),
+                     roof=(.13, .14, .16))
+    shell = material("Pernstejn lime render", (.50, .47, .40), .93,
                      double_sided=True)
-    brick = material("Pernstejn brick", (.48, .26, .18), .95,
+    brick = material("Pernstejn brick", (.30, .14, .09), .95,
                      double_sided=True)
-    tile = material("Pernstejn red tile", (.42, .15, .09), .9,
+    tile = material("Pernstejn red tile", (.34, .12, .07), .9,
                     double_sided=True)
-    slate = material("Pernstejn slate", (.17, .18, .20), .8, .05,
+    slate = material("Pernstejn slate", (.13, .14, .16), .8, .05,
                      double_sided=True)
-    wood = material("Pernstejn gallery wood", (.20, .11, .06), .9)
-    rock = material("Pernstejn rock", (.21, .18, .15), .95,
+    wood = material("Pernstejn gallery wood", (.14, .075, .040), .9)
+    rock = material("Pernstejn dark gneiss", (.145, .135, .120), .95,
                     double_sided=True)
     render, dressing = shell, a.trim
 
@@ -377,8 +529,25 @@ def build(m, lod):
     rcx = sum(p[0] for p in rock_plan) / len(rock_plan)
     rcy = sum(p[1] for p in rock_plan) / len(rock_plan)
     n = max(len(wall_ring), 16)
-    mound(m, radial(rock_plan, n, rcx, rcy),
-          lambda x, y: terr(x, y) + 0.4, 12.0, rock)
+    rock_ring = radial(rock_plan, n, rcx, rcy)
+    mound(m, rock_ring, lambda x, y: terr(x, y) + 0.4, 12.0, rock)
+
+    # battered stone glacis/retaining bastions stepped around the rock spur
+    def scaled(ring, s, dz):
+        return [(rcx + (x - rcx) * s, rcy + (y - rcy) * s, terr(x, y) + dz)
+                for x, y in ring]
+    m.prism(scaled(rock_ring, 1.07, -6.0), scaled(rock_ring, 1.02, -1.6), rock)
+    m.prism(scaled(rock_ring, 1.02, -1.6), scaled(rock_ring, 0.985, 0.45),
+            dressing)
+    if lod < 2:
+        for i in range(0, n, 3):
+            x, y = rock_ring[i]
+            ox, oy = x - rcx, y - rcy
+            ol = math.hypot(ox, oy) or 1.0
+            ox, oy = ox / ol, oy / ol
+            yaw = math.degrees(math.atan2(oy, ox))
+            _rbox_xy(m, x + ox * 0.35, y + oy * 0.35, yaw, 1.4, 0.9,
+                     terr(x, y) - 4.2, terr(x, y) - 0.6, dressing)
 
     # ---- wing ranges: seated prisms with steep individual hip roofs -------
     for wid, f_ in FOOTINGS.items():
@@ -395,10 +564,10 @@ def build(m, lod):
         m.prism([(x, y, g - 4.0) for x, y in hr],
                 [(x, y, eave) for x, y in hr], render)
         if lod < 2:
-            m.prism([(x, y, eave - .7) for x, y in offset_ring(hc, .25)],
-                    [(x, y, eave + .02) for x, y in offset_ring(hc, .25)],
+            m.prism([(x, y, eave - .7) for x, y in offset_ring(hc, .02)],
+                    [(x, y, eave + .02) for x, y in offset_ring(hc, .02)],
                     dressing)
-        ridge_roof(m, offset_ring(hc, .3), eave, f_["rise"],
+        ridge_roof(m, offset_ring(hc, .02), eave, f_["rise"],
                    tile if f_["roof"] == "tile" else slate)
         if lod < 2:
             window_band(m, hr, g, eave, a.dark)
@@ -411,13 +580,51 @@ def build(m, lod):
         m.prism([(x, y, g - 4.0) for x, y in ring],
                 [(x, y, g + eave_m) for x, y in ring], render)
         if lod < 2:
-            m.prism([(x, y, g + eave_m - .7) for x, y in offset_ring(ring, .25)],
-                    [(x, y, g + eave_m + .02) for x, y in offset_ring(ring, .25)],
+            m.prism([(x, y, g + eave_m - .7) for x, y in offset_ring(ring, .02)],
+                    [(x, y, g + eave_m + .02) for x, y in offset_ring(ring, .02)],
                     dressing)
-        ridge_roof(m, offset_ring(ring, .3), g + eave_m, rise,
+        ridge_roof(m, offset_ring(ring, .02), g + eave_m, rise,
                    tile if roof == "tile" else slate)
         if lod < 2:
             window_band(m, ring, g, g + eave_m, a.dark)
+
+    # ---- palace embellishments: erkers, stepped gables, chimneys, dormers --
+    if lod < 2:
+        # corbelled octagonal erkers on the palace court-facing faces
+        g = terr(-32.0, 3.0)
+        _erker(m, -32.0, 3.0, g, g + 6.0, g + 13.5, 1.8, render, dressing, tile,
+               wood, a.dark, lod)
+        g = terr(-22.0, 25.0)
+        _erker(m, -22.0, 25.0, g, g + 8.0, g + 15.0, 1.55, render, dressing, tile,
+               wood, a.dark, lod)
+        # stepped Renaissance gables on the principal block ends
+        g = terr(-29.0, 17.0)
+        _stepped_gable(m, -29.0, 17.0, 0.0, 6.0, g + 18.0, g + 22.0, render, tile,
+                       lod)
+        g = terr(-7.0, 21.0)
+        _stepped_gable(m, -7.0, 21.0, 90.0, 8.0, g + 20.0, g + 24.0, render, tile,
+                       lod)
+        g = terr(-16.0, -41.5)
+        _stepped_gable(m, -16.0, -41.5, 0.0, 20.0, g + 15.0, g + 18.5, render,
+                       tile, lod)
+        # tall chimneys and roof dormer vents
+        for cx, cy, dz in ((-31.0, 21.0, 20.4), (-9.0, 21.0, 20.4),
+                           (-29.0, -6.0, 18.4), (-44.0, -33.0, 11.5),
+                           (-19.0, 34.0, 26.0)):
+            gg = terr(cx, cy)
+            _chimney(m, cx, cy, gg + dz, render, tile, lod)
+        for cx, cy, dz in ((-27.0, 22.4, 20.4), (-13.0, 22.4, 20.4),
+                           (-29.0, -2.0, 18.4)):
+            gg = terr(cx, cy)
+            _dormer(m, cx, cy, gg + dz, 0.0, render, tile, a.dark, lod)
+        # timber-clad defensive hoardings (podsebití) on the lower ward walls
+        for a_, b_, cxp, cyp, gz, eave in (
+                ((-41.5, -45.1), (-49.7, -43.9), -44.5, -33.0, terr(-45.6, -44.5), 11.5),
+                ((-39.0, -21.5), (-41.5, -45.1), -44.5, -33.0, terr(-40.2, -33.0), 11.5),
+                ((-48.6, 3.1), (-48.8, -20.4), -43.5, -9.0, terr(-48.7, -8.5), 11.5),
+                ((-49.5, 21.8), (-48.6, 3.1), -44.0, 12.0, terr(-49.0, 12.5), 13.0)):
+            _hoarding(m, a_, b_, cxp, cyp, gz + eave - 2.7, wood, render, tile,
+                      a.dark, lod)
 
     # ---- square gate tower with pointed corner turrets and machicolation ---
     tx, ty = TOWER
@@ -462,21 +669,56 @@ def build(m, lod):
                      (0.0, 17.0)):
             a.arch(tf, u, v, 1.0, 1.9)
 
-    # ---- tall square keep (Hláska) rising behind the palace ---------------
+    # ---- tall square keep (Hláska) with Renaissance timber top gallery -----
     kx, ky = KEEP
     g = terr(kx, ky)
     m.prism([(kx - 4.6, ky - 4.6, g - 4.0), (kx + 4.6, ky - 4.6, g - 4.0),
              (kx + 4.6, ky + 4.6, g - 4.0), (kx - 4.6, ky + 4.6, g - 4.0)],
-            [(kx - 4.2, ky - 4.2, g + 26.0), (kx + 4.2, ky - 4.2, g + 26.0),
-             (kx + 4.2, ky + 4.2, g + 26.0), (kx - 4.2, ky + 4.2, g + 26.0)],
+            [(kx - 4.2, ky - 4.2, g + 25.6), (kx + 4.2, ky - 4.2, g + 25.6),
+             (kx + 4.2, ky + 4.2, g + 25.6), (kx - 4.2, ky + 4.2, g + 25.6)],
             render)
-    m.prism([(x, y, g + 26.0) for x, y in
-             ((kx - 4.8, ky - 4.8), (kx + 4.8, ky - 4.8), (kx + 4.8, ky + 4.8),
-              (kx - 4.8, ky + 4.8))],
-            [(x, y, g + 27.2) for x, y in
-             ((kx - 4.6, ky - 4.6), (kx + 4.6, ky - 4.6), (kx + 4.6, ky + 4.6),
-              (kx - 4.6, ky + 4.6))], dressing)
-    pyramid(m, kx, ky, 9.6, 9.6, g + 27.2, g + 34.0, tile)
+    if lod < 2:
+        # string course and body windows
+        m.prism([(x, y, g + 20.2) for x, y in
+                 ((kx - 4.5, ky - 4.5), (kx + 4.5, ky - 4.5), (kx + 4.5, ky + 4.5),
+                  (kx - 4.5, ky + 4.5))],
+                [(x, y, g + 20.6) for x, y in
+                 ((kx - 4.35, ky - 4.35), (kx + 4.35, ky - 4.35),
+                  (kx + 4.35, ky + 4.35), (kx - 4.35, ky + 4.35))], dressing)
+        for face_dx, face_dy in ((0, -1), (0, 1), (-1, 0), (1, 0)):
+            for u, z in ((-1.6, 8.0), (1.6, 8.0), (-1.6, 14.0), (1.6, 14.0),
+                         (-1.6, 19.4), (1.6, 19.4)):
+                px = kx + face_dx * 4.22 - face_dy * u
+                py = ky + face_dy * 4.22 + face_dx * u
+                _window_panel(m, px, py, -face_dy, face_dx, face_dx, face_dy,
+                              g + z, 0.9, 1.5, a.dark, lod)
+    # overhanging timber-framed, arcaded top gallery
+    m.prism([(kx - 5.3, ky - 5.3, g + 25.6), (kx + 5.3, ky - 5.3, g + 25.6),
+             (kx + 5.3, ky + 5.3, g + 25.6), (kx - 5.3, ky + 5.3, g + 25.6)],
+            [(kx - 4.8, ky - 4.8, g + 25.9), (kx + 4.8, ky - 4.8, g + 25.9),
+             (kx + 4.8, ky + 4.8, g + 25.9), (kx - 4.8, ky + 4.8, g + 25.9)],
+            dressing)
+    if lod < 2:
+        for s in (-1, 1):
+            for u in (-4.6, -1.5, 1.5, 4.6):
+                _wood_post(m, kx + u, ky + s * 4.6, g + 25.9, g + 28.4, wood)
+                _wood_post(m, kx + s * 4.6, ky + u, g + 25.9, g + 28.4, wood)
+            _rbox_xy(m, kx, ky + s * 4.65, 0.0, 9.8, 0.18, g + 27.9, g + 28.1,
+                     wood)
+            _rbox_xy(m, kx + s * 4.65, ky, 90.0, 9.8, 0.18, g + 27.9, g + 28.1,
+                     wood)
+            for u in (-4.0, 0.0, 4.0):
+                _rbox_xy(m, kx + u, ky + s * 4.65, 0.0, 1.3, 0.18,
+                         g + 25.82, g + 27.6, a.dark)
+                _rbox_xy(m, kx + s * 4.65, ky + u, 90.0, 1.3, 0.18,
+                         g + 25.82, g + 27.6, a.dark)
+        _rbox_xy(m, kx, ky, 45.0, 11.4, 11.4, g + 28.4, g + 28.7, tile)
+    m.prism([(kx - 3.8, ky - 3.8, g + 28.7), (kx + 3.8, ky - 3.8, g + 28.7),
+             (kx + 3.8, ky + 3.8, g + 28.7), (kx - 3.8, ky + 3.8, g + 28.7)],
+            [(kx - 3.6, ky - 3.6, g + 29.0), (kx + 3.6, ky - 3.6, g + 29.0),
+             (kx + 3.6, ky + 3.6, g + 29.0), (kx - 3.6, ky + 3.6, g + 29.0)],
+            dressing)
+    pyramid(m, kx, ky, 7.4, 7.4, g + 29.0, g + 34.0, tile)
 
     # ---- round Barborka tower with its cone --------------------------------
     bx, by = BARBORKA
@@ -493,27 +735,35 @@ def build(m, lod):
             [(x, y, g + 21.4) for x, y, _ in up], dressing)
     pyramid(m, bx, by, 8.6, 8.6, g + 21.4, g + 28.5, tile)
 
-    # ---- oriel bay on the palace west face ---------------------------------
-    ox, oy = ORIEL
-    g = terr(ox, oy)
-    bay = [(ox - 2.6, oy - 2.2), (ox + 1.4, oy - 2.6), (ox + 1.4, oy + 2.6),
-           (ox - 2.6, oy + 2.2)]
-    m.prism([(x, y, g + 6.0) for x, y in bay],
-            [(x, y, g + 13.5) for x, y in bay], render)
+    # ---- round Barborka tower: corbelled gallery and slit windows ----------
+    bx, by = BARBORKA
+    g = terr(bx, by)
     if lod < 2:
-        m.prism([(x, y, g + 5.4) for x, y in bay],
-                [(x, y, g + 6.0) for x, y in bay], dressing)
-    pyramid(m, ox - 0.6, oy, 5.4, 5.6, g + 13.5, g + 15.5, slate)
+        for i in range(sides):
+            a_ = math.tau * i / sides
+            px = bx + 4.05 * math.cos(a_)
+            py = by + 4.05 * math.sin(a_)
+            _window_panel(m, px, py, -math.sin(a_), math.cos(a_),
+                          math.cos(a_), math.sin(a_), g + 6.0, 0.9, 1.6,
+                          a.dark, lod)
+            _window_panel(m, px, py, -math.sin(a_), math.cos(a_),
+                          math.cos(a_), math.sin(a_), g + 13.0, 0.9, 1.6,
+                          a.dark, lod)
+        m.prism([(bx + 4.5 * math.cos(math.tau * i / sides),
+                  by + 4.5 * math.sin(math.tau * i / sides), g + 19.8)
+                 for i in range(sides)],
+                [(bx + 4.2 * math.cos(math.tau * i / sides),
+                  by + 4.2 * math.sin(math.tau * i / sides), g + 20.4)
+                 for i in range(sides)], wood)
+        for i in range(sides):
+            a_ = math.tau * i / sides
+            _wood_post(m, bx + 4.25 * math.cos(a_), by + 4.25 * math.sin(a_),
+                       g + 20.4, g + 21.3, wood)
 
-    # ---- wooden gallery bridge from the gate tower to the palace ----------
+    # ---- wooden covered bridge from the gate tower to the palace ----------
     gx, gy = BRIDGE
-    g = terr(gx, gy)
-    m.block(gx, gy, g + 10.0, 3.2, 9.0, 3.0, wood)
-    m.block(gx, gy, g + 13.0, 3.6, 9.4, .5, wood)
-    if lod < 2:
-        for i in range(4):
-            m.block(gx - 2.0 + i * 1.3, gy - 3.4, g + 13.4, .25, .25, .9, wood)
-            m.block(gx - 2.0 + i * 1.3, gy + 3.4, g + 13.4, .25, .25, .9, wood)
+    _covered_bridge(m, -19.4, 33.8, -19.0, 25.0, terr(gx, gy) + 9.6, wood, tile,
+                    render, lod)
 
 
 if __name__ == "__main__":
