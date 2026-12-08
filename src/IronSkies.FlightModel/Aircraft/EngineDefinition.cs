@@ -53,6 +53,27 @@ public sealed class EngineDefinition
     /// </summary>
     public double PropellerInertiaKgM2 { get; init; }
 
+    /// <summary>
+    /// Reduction gear ratio (propeller shaft RPM / engine crankshaft RPM). Default 1.0
+    /// keeps the pre-spec 0023 engine-RPM torque and gyroscopic momentum bit-identical;
+    /// real geared WW2 engines use ~0.27–0.65 (spec 0023 phase 1).
+    /// </summary>
+    public double PropellerGearRatio { get; init; } = 1.0;
+
+    /// <summary>
+    /// Dimensionless P-factor multiplier on asymmetric blade-AoA yaw/pitch moments
+    /// proportional to thrust, propeller radius, rotation sign, and α/β. Default 0.0
+    /// disables P-factor for backward bit-identity (spec 0023 phase 1).
+    /// </summary>
+    public double PFactorStrength { get; init; }
+
+    /// <summary>
+    /// Dimensionless helical slipstream swirl multiplier for centreline engines whose
+    /// wake washes the vertical fin. Default 0.0 disables swirl for backward
+    /// bit-identity (spec 0023 phase 1).
+    /// </summary>
+    public double SlipstreamSwirlFactor { get; init; }
+
     public double MaxStaticThrustN { get; init; } = 8000.0;
     public double FuelBurnKgPerSecondAtFullThrottle { get; init; } = 0.05;
     public double PropellerEfficiency { get; init; } = 0.85;
@@ -217,6 +238,26 @@ public sealed class EngineDefinition
         {
             throw new InvalidOperationException(
                 $"{aircraftId}: engine '{Id}' propellerInertiaKgM2 must be 0…100.");
+        }
+
+        if (!double.IsFinite(PropellerGearRatio)
+            || PropellerGearRatio <= 0.0 || PropellerGearRatio > 2.0)
+        {
+            throw new InvalidOperationException(
+                $"{aircraftId}: engine '{Id}' propellerGearRatio must be finite and in (0, 2].");
+        }
+
+        if (!double.IsFinite(PFactorStrength) || PFactorStrength < 0.0 || PFactorStrength > 5.0)
+        {
+            throw new InvalidOperationException(
+                $"{aircraftId}: engine '{Id}' pFactorStrength must be finite and in [0, 5].");
+        }
+
+        if (!double.IsFinite(SlipstreamSwirlFactor)
+            || SlipstreamSwirlFactor < 0.0 || SlipstreamSwirlFactor > 5.0)
+        {
+            throw new InvalidOperationException(
+                $"{aircraftId}: engine '{Id}' slipstreamSwirlFactor must be finite and in [0, 5].");
         }
 
         if (!string.Equals(Type, "piston", StringComparison.OrdinalIgnoreCase)

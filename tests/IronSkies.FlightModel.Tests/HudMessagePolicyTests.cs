@@ -90,4 +90,20 @@ public sealed class HudMessagePolicyTests
         Assert.False(HudMessagePolicy.ShouldShowTelemetryGraphs(
             hudVisible: true, telemetryGraphsEnabled: true, paused: true));
     }
+
+    [Fact]
+    public void VisualCaptionsVisibilityRespectsToggleNoHudPauseAndActiveCount()
+    {
+        Assert.True(HudMessagePolicy.ShouldShowVisualCaptions(
+            hudVisible: true, visualCaptionsEnabled: true, paused: false, activeCaptionCount: 1));
+
+        Assert.False(HudMessagePolicy.ShouldShowVisualCaptions(
+            hudVisible: false, visualCaptionsEnabled: true, paused: false, activeCaptionCount: 2));
+        Assert.False(HudMessagePolicy.ShouldShowVisualCaptions(
+            hudVisible: true, visualCaptionsEnabled: false, paused: false, activeCaptionCount: 2));
+        Assert.False(HudMessagePolicy.ShouldShowVisualCaptions(
+            hudVisible: true, visualCaptionsEnabled: true, paused: true, activeCaptionCount: 2));
+        Assert.False(HudMessagePolicy.ShouldShowVisualCaptions(
+            hudVisible: true, visualCaptionsEnabled: true, paused: false, activeCaptionCount: 0));
+    }
 }

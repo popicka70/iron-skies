@@ -1,6 +1,6 @@
 # 0023 — Advanced flight characteristics and stability
 
-**Status:** proposed  
+**Status:** active  
 **Updated:** 2026-12-08  
 **Area:** flight-model, aircraft data, input, net, replay, docs
 
@@ -12,6 +12,8 @@
 Upgrade the 6-DOF flight model and all 26 flyable aircraft data sets so every type flies **hands-off in normal cruise** without uncommanded torque banking, exhibits **MIL-F-8785C Level 1** damped handling during hard maneuvering turns (eliminating Dutch-roll and stall-boundary wobbling), and reproduces authentic WW2 performance and feel across takeoff, climb, high-altitude cruise, high-speed dive stiffening, stall/spin departure and recovery, and landing flare/ground handling — without breaking determinism, zero-allocation stepping, or engine-free core separation.
 
 ## Current state
+
+- **Phase 1 complete (`feature/0023-p1-cruise-rigging`):** Opt-in airframe rigging (`engineSideCantDeg`, `engineDownThrustDeg`, `finOffsetDeg`, `wingWashInDiffDeg`, `fixedAileronTabBias`, `fixedRudderTabBias`, `fixedElevatorTabBias`) and propulsion couplings (`propellerGearRatio`, `pFactorStrength`, `slipstreamSwirlFactor`) implemented in `IronSkies.FlightModel` (`0 B` heap allocation, `DeterministicMath` only, legacy bit-identical defaults). Authentic propeller rotation restored on `fw190-a8`/`fw190-d9` (`cw`), `tempest-v` (`ccw`), and `lancaster-b1` (`cw`×4). All 26 flyable aircraft hold `60 s` hands-off level cruise at `2,000 m / 80% Vmax` within `|p| <= 0.05 °/s`, `|phi| <= 3.0°`, and `|beta| <= 0.3°`, with symmetric `TakeoffPilot` and updated flat (`27/27`) & `--globe` (`3/3`) takeoff goldens.
 
 Baseline measured on `feature/0023-flight-handling-research` (`@ 6e025533`) across all 26 flyable aircraft (full tables in [`docs/research/flight-handling-and-stability.md`](../research/flight-handling-and-stability.md)):
 
@@ -40,7 +42,7 @@ Baseline measured on `feature/0023-flight-handling-research` (`@ 6e025533`) acro
 
 Each phase is sized for one feature branch / reviewable PR series:
 
-1. [ ] **Phase 1 — Hands-off cruise stability, asymmetric rigging & P-factor/swirl:**
+1. [x] **Phase 1 — Hands-off cruise stability, asymmetric rigging & P-factor/swirl:**
    - **Owned:** `src/IronSkies.FlightModel/Aircraft/{AircraftDefinition,AircraftLoader,EngineDefinition}.cs`, `src/IronSkies.FlightModel/Dynamics/AircraftSimulator.cs`, `src/IronSkies.FlightModel/Control/TakeoffPilot.cs`, `game/assets/aircraft/*/aircraft.json`, `tests/IronSkies.FlightModel.Tests/CruiseStabilityTests.cs`, `tests/data/{takeoff_goldens,globe_takeoff_goldens}.json`.
    - **Scope:** Add opt-in asymmetric rigging (`engineSideCantDeg`, `engineDownThrustDeg`, `finOffsetDeg`, `wingWashInDiffDeg`, `fixedAileronTabBias`, `fixedRudderTabBias`, `fixedElevatorTabBias`) and opt-in propeller couplings (`propellerGearRatio`, `pFactorStrength`, `slipstreamSwirlFactor`). Restore authentic rotation on `fw190-a8`/`d9` (`cw`), `tempest-v` (`ccw`), and `lancaster-b1` (`cw` × 4); verify P-38J counter-rotation (`ccw,cw`). Calibrate cruise rigging across all 26 aircraft so hands-off `60 s` level cruise holds `|p| < 0.05 °/s` and `|bank| < 3.0°` without cockpit trim. Improve `TakeoffPilot` symmetric yaw-rate/torque handling and update takeoff goldens.
 
@@ -91,8 +93,10 @@ Per-category quantitative acceptance thresholds (automated in `tests/IronSkies.F
 
 ## Remaining work
 
-1. Next: Begin **Phase 1** (`feature/0023-p1-cruise-rigging`) — implement airframe rigging, P-factor, and slipstream swirl in `IronSkies.FlightModel`, calibrate cruise stability across all 26 aircraft, and verify with `CruiseStabilityTests` + `tools/run_gates.sh`.
+1. Next: Begin **Phase 2** (`feature/0023-p2-dynamic-stability`) — add `ClR`, `CnP`, `CyR`, `CyP`, `CyRudderPerRad`, and `CmAlphaDot` in `IronSkies.FlightModel` and calibrate lateral-directional/longitudinal modal damping across all 26 aircraft (`MIL-F-8785C Level 1`).
+2. Phases 3–6 remain queued in sequence.
 
 ## Changelog
 
 - 2026-12-08 — `feature/0023-flight-handling-research` — Completed 26-aircraft baseline audit, root-cause diagnosis (`docs/research/flight-handling-and-stability.md`), and proposed Spec 0023 6-phase plan.
+- 2026-12-08 — `feature/0023-p1-cruise-rigging` — Implemented Phase 1 rigging & P-factor/swirl couplings (`AircraftDefinition`/`Loader`, `EngineDefinition`, `AircraftSimulator`, unified low-speed tail propwash floor when swirl enabled), calibrated all 26 `aircraft.json` files (`CruiseStabilityTests` 46/46), made `TakeoffPilot` symmetric (`TakeoffPilotTests` 29/29, 0 B alloc), updated `MultiEngineTests` single-engine golden hashes and `tests/data/{takeoff_goldens,globe_takeoff_goldens}.json` (`27/27` flat & `3/3` globe passing; notable flat deltas: `spitfire-mk9` `615->1154 m`, `spitfire-mk14` `626->733 m`, `bf109-g6` `712->818 m`, `ju88-a4` `929->848 m`, `p47d-25` `1163->1068 m`, `p51d-25` `606->672 m`, `tempest-v` `667->730 m`, `bf109-k4` `752->792 m`, `fw190-d9` `724->741 m`, `typhoon-1b` `647->650 m`; globe `spitfire-mk9` `611.3->1625.1 m`, `c47` `695.3->702.1 m`, `p38j` `1156.3->1144.9 m`), and updated `run_gates.sh` deterministic gunner baseline (`rounds=6693 hits=37`).

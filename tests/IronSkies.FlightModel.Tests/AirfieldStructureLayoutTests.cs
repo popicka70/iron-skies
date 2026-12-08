@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.World;
 using IronSkies.Game.World;
 using Xunit;
 
@@ -224,5 +225,131 @@ public sealed class AirfieldStructureLayoutTests
             prevFill = st.Fill;
         }
         Assert.InRange(prevFill, 0.96, 1.0);
+    }
+
+    [Fact]
+    public void PlannedPropsAreDeterministicClearOfRunwayAndNonOverlappingAcrossAllCataloguedAirfields()
+    {
+        string airfieldsJson = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "airfields", "airfields.json"));
+        AirfieldCatalog catalog = AirfieldCatalog.Load(airfieldsJson);
+        AirfieldProfileLibrary library = AirfieldProfileLibrary.Load(airfieldsJson);
+
+        Assert.Equal(19, catalog.Specs.Count);
+
+        foreach (AirfieldSpec airfield in catalog.Specs)
+        {
+            AirfieldSurfaceProfile profile = library.Resolve(theatreId: null, profileOverride: airfield.ProfileId);
+            IReadOnlyList<AirfieldPropPlacement> first = AirfieldStructureLayout.PlanProps(
+                profile, airfield.LengthMeters, airfield.WidthMeters, airfield.Id);
+            IReadOnlyList<AirfieldPropPlacement> second = AirfieldStructureLayout.PlanProps(
+                profile, airfield.LengthMeters, airfield.WidthMeters, airfield.Id);
+
+            // Bit-identical determinism.
+            Assert.Equal(first.Count, second.Count);
+            for (int i = 0; i < first.Count; i++)
+            {
+                Assert.Equal(first[i], second[i]);
+            }
+
+            double halfW = airfield.WidthMeters * 0.5;
+            var boxes = new List<(string Tag, double MinE, double MaxE, double MinN, double MaxN)>();
+
+            // Include all GLB placements for overlap validation.
+            foreach (AirfieldPlacement g in AirfieldStructureLayout.PlacementsFor(profile))
+            {
+                AirfieldModelSpec gSpec = AirfieldStructureLayout.Catalog[g.ModelId];
+                (double he, double hn) = AirfieldStructureLayout.RotatedHalfExtents(
+                    gSpec.HalfWidthMeters, gSpec.HalfLengthMeters, g.YawDeg);
+                boxes.Add((g.Tag, g.EastOffset - he, g.EastOffset + he, g.Along - hn, g.Along + hn));
+            }
+
+            foreach (AirfieldPropPlacement p in first)
+            {
+                Assert.True(double.IsFinite(p.EastOffset) && double.IsFinite(p.Along) && double.IsFinite(p.YawDeg),
+                    $"Non-finite prop coordinate in {airfield.Id}: {p.Tag}");
+
+                AirfieldPropSpec spec = AirfieldStructureLayout.PropCatalog[p.Kind];
+                (double he, double hn) = AirfieldStructureLayout.RotatedHalfExtents(
+                    spec.HalfWidthMeters, spec.HalfLengthMeters, p.YawDeg);
+
+                double minEdgeFromCenterline = System.Math.Abs(p.EastOffset) - he;
+                Assert.True(
+                    minEdgeFromCenterline >= halfW + AirfieldStructureLayout.MinRunwayEdgeClearanceMeters,
+                    $"Airfield '{airfield.Id}' prop '{p.Tag}' encroaches on runway clearance ({minEdgeFromCenterline:F2} m < {halfW + AirfieldStructureLayout.MinRunwayEdgeClearanceMeters:F2} m).");
+
+                double maxEdgeFromCenterline = System.Math.Abs(p.EastOffset) + he;
+                Assert.True(
+                    maxEdgeFromCenterline <= AirfieldStructureLayout.ClearZoneHalfWidthMeters - 2.0,
+                    $"Airfield '{airfield.Id}' prop '{p.Tag}' exceeds clear zone ({maxEdgeFromCenterline:F2} m).");
+
+                Assert.True(
+                    p.Along - hn >= 0.0 && p.Along + hn <= airfield.LengthMeters,
+                    $"Airfield '{airfield.Id}' prop '{p.Tag}' exceeds strip longitudinal bounds [0, {airfield.LengthMeters}].");
+
+                if (!spec.IsGroundPad)
+                {
+                    boxes.Add((p.Tag, p.EastOffset - he, p.EastOffset + he, p.Along - hn, p.Along + hn));
+                }
+            }
+
+            // Zero pairwise AABB overlaps across all non-pad props and GLB structures.
+            for (int i = 0; i < boxes.Count; i++)
+            {
+                for (int j = i + 1; j < boxes.Count; j++)
+                {
+                    var a = boxes[i];
+                    var b = boxes[j];
+                    bool overlap = a.MinE < b.MaxE && a.MaxE > b.MinE && a.MinN < b.MaxN && a.MaxN > b.MinN;
+                    Assert.False(overlap, $"Airfield '{airfield.Id}' overlap between '{a.Tag}' and '{b.Tag}'.");
+                }
+            }
+
+            AirfieldPropBudget budget = AirfieldStructureLayout.ComputePropBudget(
+                profile, airfield.LengthMeters, airfield.WidthMeters, airfield.Id);
+            Assert.Equal(7, budget.BatchedDrawCalls);
+            Assert.True(budget.RevetmentBays >= 6, $"Expected >= 6 E-pen bays on {airfield.Id}, got {budget.RevetmentBays}");
+            Assert.True(budget.HardstandPads >= budget.RevetmentBays);
+            Assert.Equal(4, budget.CornerAaPits);
+            Assert.True(budget.PerimeterMarkers >= 12);
+        }
+    }
+
+    [Fact]
+    public void PlannedPropsCoverAllCategoriesSymmetryAndSlopedTerrainSeating()
+    {
+        foreach (AirfieldSurfaceProfile profile in AllProfiles)
+        {
+            IReadOnlyList<AirfieldPropPlacement> props = AirfieldStructureLayout.PlanProps(profile);
+            var kinds = props.Select(p => p.Kind).ToHashSet();
+            Assert.Equal(7, kinds.Count);
+
+            // Verify 4 symmetric outer-corner AA pits.
+            var aaPits = props.Where(p => p.Kind == AirfieldPropKind.SandbagAaPit).ToList();
+            Assert.Equal(4, aaPits.Count);
+            Assert.Equal(2, aaPits.Count(p => p.EastOffset < 0.0));
+            Assert.Equal(2, aaPits.Count(p => p.EastOffset > 0.0));
+
+            // Verify symmetric threshold markers at both ends.
+            var threshMarkers = props
+                .Where(p => p.Kind == AirfieldPropKind.PerimeterMarker && p.Tag.Contains("thresh"))
+                .ToList();
+            Assert.Equal(4, threshMarkers.Count);
+            Assert.Equal(threshMarkers[0].EastOffset, -threshMarkers[1].EastOffset, 6);
+            Assert.Equal(threshMarkers[2].EastOffset, -threshMarkers[3].EastOffset, 6);
+        }
+
+        // Verify sloped terrain seating for ground pads and props produces finite normals and clamped tilt.
+        Func<double, double, double> alpineSlope = (e, n) => 420.0 + 0.06 * e - 0.04 * n;
+        foreach (AirfieldPropSpec spec in AirfieldStructureLayout.PropCatalog.Values)
+        {
+            AirfieldSeatingResult seat = AirfieldStructureLayout.ComputePropSeating(
+                alpineSlope, east: 100.0, north: 200.0, yawDeg: 35.0, spec);
+            Assert.True(double.IsFinite(seat.BaseY));
+            Assert.True(double.IsFinite(seat.NormalX) && double.IsFinite(seat.NormalY) && double.IsFinite(seat.NormalZ));
+            double normLen = System.Math.Sqrt(
+                seat.NormalX * seat.NormalX + seat.NormalY * seat.NormalY + seat.NormalZ * seat.NormalZ);
+            Assert.InRange(normLen, 0.9999, 1.0001);
+            Assert.InRange(seat.NormalY, 0.98, 1.0);
+        }
     }
 }

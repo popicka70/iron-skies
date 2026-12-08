@@ -50,7 +50,39 @@
   "wingDropStrength": 0.14,
   "idleRpm": 700,
   "maxRpm": 2750,
-  "engineSound": { "layout": "v12", "cylinders": 12, "displacementL": 36.7, "firingOrder": [1, 10, 3, 8, 5, 7, 6, 9, 4, 11, 2, 12], "exhaust": "stubs", "outletCount": 12, "outletDiameterM": 0.041, "outletNote": "Six stubs per bank; estimated equivalent diameter.", "propRatio": 0.51, "blades": 5, "boostDrive": "gear", "boostStages": 2, "boostRatios": [6.1, 8.15], "boostVanes": 16, "shiftM": 4150 },
+  "engineSound": {
+    "layout": "v12",
+    "cylinders": 12,
+    "displacementL": 36.7,
+    "firingOrder": [
+      1,
+      10,
+      3,
+      8,
+      5,
+      7,
+      6,
+      9,
+      4,
+      11,
+      2,
+      12
+    ],
+    "exhaust": "stubs",
+    "outletCount": 12,
+    "outletDiameterM": 0.041,
+    "outletNote": "Six stubs per bank; estimated equivalent diameter.",
+    "propRatio": 0.51,
+    "blades": 5,
+    "boostDrive": "gear",
+    "boostStages": 2,
+    "boostRatios": [
+      6.1,
+      8.15
+    ],
+    "boostVanes": 16,
+    "shiftM": 4150
+  },
   "rpmLagSeconds": 1.4,
   "maxManifoldPressureInHg": 67,
   "boostLimitSeconds": 300,
@@ -212,5 +244,13 @@
       ]
     }
   ],
-  "structuralHealth": 1000.0
+  "structuralHealth": 1000.0,
+  "propellerGearRatio": 0.51,
+  "pFactorStrength": 0.15,
+  "slipstreamSwirlFactor": 1.0,
+  "engineSideCantDeg": -0.8,
+  "engineDownThrustDeg": 0.5,
+  "finOffsetDeg": -2.09,
+  "wingWashInDiffDeg": -0.4115,
+  "fixedElevatorTabBias": -0.0343
 }
