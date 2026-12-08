@@ -53,9 +53,12 @@ def _quad(m, pts, z0, z1, mat):
 
 
 def build(m, lod):
-    stone = material("Weathered grey-brown stone", (0.27, 0.24, 0.20), 0.94)
-    stone_dark = material("Shadowed stone", (0.19, 0.17, 0.14), 0.96)
-    rubble = material("Rubble core", (0.22, 0.20, 0.16), 0.96)
+    # Weathered grey-brown masonry, calibrated for noon: the first R28 pass at
+    # 0.27 still read as a pale grey band from the west; this is ~24 % lower
+    # and slightly warmer, matching the Dinaric limestone calibration.
+    stone = material("Weathered grey-brown stone", (0.205, 0.180, 0.145), 0.94)
+    stone_dark = material("Shadowed stone", (0.145, 0.126, 0.102), 0.96)
+    rubble = material("Rubble core", (0.168, 0.150, 0.120), 0.96)
     void = material("Gate void", (0.05, 0.05, 0.048), 0.96)
     z_base = -25.0
 
