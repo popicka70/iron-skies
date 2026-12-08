@@ -499,29 +499,29 @@ def render_winter_twig_cell(kind: str, seed: int, dense_core: bool = False) -> I
         x1 = x0 + math.cos(ang) * length
         y1 = y0 + math.sin(ang) * length
         col = inner_col if depth >= 3 else outer_col
-        draw.line((x0, y0, x1, y1), fill=col, width=max(1, int(round(width))))
+        draw.line((x0, y0, x1, y1), fill=col, width=max(2, int(round(width))))
         if depth == 1 and rng.random() < 0.40:
             # Tiny forked terminal winter spur instead of a circular dot.
             spur_ang = ang + rng.choice((-1.0, 1.0)) * rng.uniform(0.45, 0.90)
-            spur_len = rng.uniform(3.5, 6.5)
+            spur_len = rng.uniform(4.5, 8.0)
             draw.line((x1, y1, x1 + math.cos(spur_ang) * spur_len, y1 + math.sin(spur_ang) * spur_len),
-                      fill=bud_col, width=1)
-        forks = 2 if depth >= 2 else 2
+                      fill=bud_col, width=2)
+        forks = 2
         for k in range(forks):
             side = -1.0 if k == 0 else 1.0
             child_ang = ang + side * rng.uniform(0.32, 0.78) + rng.uniform(-0.12, 0.12)
-            child_len = length * rng.uniform(0.55, 0.78)
+            child_len = length * rng.uniform(0.58, 0.80)
             # Fork from either midpoint or tip for natural branching
             t_orig = 1.0 if k == 0 or rng.random() < 0.55 else rng.uniform(0.52, 0.82)
             fx = x0 + (x1 - x0) * t_orig
             fy = y0 + (y1 - y0) * t_orig
-            branch(fx, fy, child_ang, child_len, max(1.0, width * 0.65), depth - 1)
+            branch(fx, fy, child_ang, child_len, max(2.0, width * 0.70), depth - 1)
 
-    primary_count = 10 if dense_core else 8
+    primary_count = 12 if dense_core else 10
     for i in range(primary_count):
         ang = (i + rng.uniform(-0.28, 0.28)) / primary_count * math.tau
-        length = max_r * rng.uniform(0.38, 0.56)
-        branch(half, half, ang, length, 4.2 if dense_core else 3.5, depth=3)
+        length = max_r * rng.uniform(0.40, 0.58)
+        branch(half, half, ang, length, 5.8 if dense_core else 4.6, depth=3)
 
     # Small central woody hub so volumetric lobes do not show pinpoint pinholes.
     hub_r = 9.0 if dense_core else 6.0
@@ -645,15 +645,15 @@ def _render_impostor_winter_side(item: dict, twig_clusters: list[Image.Image],
 
     if item["id"] == "poplar":
         # Fastigiate winter Lombardy poplar: slender tapering central leader + steeply ascending branches.
-        tiers = 12
+        tiers = 14
         for i in range(tiers):
             t = i / (tiers - 1)
             by = base_y - (trunk_h_m + crown_h_m * (0.04 + 0.84 * t)) * px_per_m_y
             profile = (math.sin(math.pi * (0.14 + 0.84 * t)) ** 0.72) * (1.0 - 0.30 * t * t)
             for side in (-1.0, 1.0):
                 ang = flip * side * rng.uniform(0.11, 0.22)
-                limb_len = max(12.0, crown_h_m * px_per_m_y * (0.11 + 0.14 * profile) * (1.0 - 0.45 * t))
-                draw_limb(cx_mid, by, ang, limb_len, max(1.6, r1 * 1.1 * (1.0 - 0.4 * t)),
+                limb_len = max(14.0, crown_h_m * px_per_m_y * (0.11 + 0.14 * profile) * (1.0 - 0.42 * t))
+                draw_limb(cx_mid, by, ang, limb_len, max(2.6, r1 * 1.45 * (1.0 - 0.3 * t)),
                           depth=2, spread_bias=0.38, stamp_twig=False)
     else:
         # Broadleaf scaffold limbs (beech, oak, birch).

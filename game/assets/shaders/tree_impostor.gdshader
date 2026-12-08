@@ -51,11 +51,11 @@ vec3 apply_autumn_foliage(vec3 base_rgb, vec3 raw_texel, float phase, float spec
     float tree_var = fract(phase * 7.31);
     bool is_gold_species = species_norm > 0.78;
     vec3 target = is_gold_species
-        ? mix(vec3(1.16, 0.76, 0.10), vec3(1.26, 0.62, 0.08), tree_var)
-        : mix(vec3(0.88, 0.30, 0.06), vec3(1.18, 0.62, 0.10), tree_var);
+        ? mix(vec3(0.31, 0.16, 0.020), vec3(0.38, 0.23, 0.028), tree_var)
+        : mix(vec3(0.21, 0.058, 0.013), vec3(0.32, 0.145, 0.020), tree_var);
     float lum = dot(base_rgb, vec3(0.24, 0.66, 0.10));
-    vec3 autumn_col = target * (lum / 0.125);
-    float tree_mix = is_gold_species ? 0.94 : (0.76 + 0.22 * smoothstep(0.10, 0.85, tree_var));
+    vec3 autumn_col = target * clamp(lum / 0.135, 0.45, 1.35);
+    float tree_mix = is_gold_species ? 0.94 : (0.72 + 0.24 * smoothstep(0.08, 0.85, tree_var));
     return mix(base_rgb, autumn_col, amount * is_leaf * tree_mix);
 }
 

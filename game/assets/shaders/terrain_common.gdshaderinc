@@ -549,8 +549,8 @@ void fragment() {
                         0.50 * canopy_autumn_amount * (1.0 - needles));
                 } else if (canopy_winter_amount > 0.001) {
                     float grey = dot(albedo, vec3(0.30, 0.55, 0.15));
-                    floor_base = mix(albedo, vec3(grey) * vec3(1.05, 0.98, 0.90),
-                        0.50 * canopy_winter_amount * (1.0 - needles));
+                    floor_base = mix(albedo, vec3(grey) * vec3(1.12, 1.02, 0.90),
+                        0.78 * canopy_winter_amount * (1.0 - needles));
                 }
                 albedo = mix(albedo, floor_base * floor_tint * dapple, under_w);
                 canopy_edge = max(canopy_edge, under_w);
