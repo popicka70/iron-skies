@@ -1,0 +1,21 @@
+{
+  "id": "05-falaise-pocket-jabo",
+  "title": "05 - Falaise Pocket Interdiction",
+  "theatre": "normandy-1944",
+  "aircraft": "mosquito-fb6",
+  "weather": "clear-summer",
+  "spawn_lat": 49.1733,
+  "spawn_lon": -0.45,
+  "altitude_m": 600.0,
+  "heading_deg": 150.0,
+  "bandits": 2,
+  "escorts": 1,
+  "bomber_count": 0,
+  "strike_targets": 4,
+  "time_limit_s": 960.0,
+  "briefing": "August 1944: fly a Mosquito FB Mk VI at low level south of Caen to knock out retreating Wehrmacht motor transport before returning to base.",
+  "objectives": [
+    "StrikeDump",
+    "ReturnToBase"
+  ]
+}

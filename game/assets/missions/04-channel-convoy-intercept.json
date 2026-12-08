@@ -1,0 +1,22 @@
+{
+  "id": "04-channel-convoy-intercept",
+  "title": "04 - Channel Bomber Intercept",
+  "theatre": "europe-1944",
+  "aircraft": "spitfire-mk14",
+  "weather": "channel-front",
+  "spawn_lat": 50.8458,
+  "spawn_lon": -0.7064,
+  "altitude_m": 2200.0,
+  "heading_deg": 155.0,
+  "bandits": 2,
+  "escorts": 2,
+  "bomber_count": 3,
+  "strike_targets": 0,
+  "time_limit_s": 1080.0,
+  "briefing": "Climb out from RAF Tangmere in a Spitfire F Mk XIVe to intercept a Ju 88 raid and its fighter cover over the English Channel.",
+  "objectives": [
+    "InterceptBombers",
+    "AirCombat",
+    "ReturnToBase"
+  ]
+}
