@@ -155,6 +155,24 @@ coverage 77 % (was 9 % with overlapping islands).
 
 ## Changelog
 
+- 2026-12-08 — de Havilland Mosquito FB Mk VI photorealistic exterior rebuild (`tools/blender/build_mosquito_fb6.py`,
+  `tools/blender/build_mosquito_fb6_skin.py`): exterior geometry adapted from CC BY 4.0 *"de Havilland Mosquito"*
+  by **jpo1703** (`art/reference-models/mosquito-jpo1703/source/mos.zip`, Sketchfab
+  `05e8d41fbeda48159a78d19ac13ccf52`; chosen over `mosquito-panko10.blend` after Blender inspection of flap topology,
+  nacelle-wing fillets, swept wing-root radiators, and canopy width alignment; attribution & modification notice
+  recorded in `game/assets/aircraft/mosquito-fb6/LICENSE`), aligned strictly to the Iron Skies datum (`16.5068 m` span,
+  `12.358 m` length, `CoG 3.40 m` aft of nose) and untouched `mosquito-fb6_cockpit.glb`, converted into authentic FB Mk VI
+  configuration (`ExteriorSkin` consolidated for `SetTwinCockpitSkin`, solid nose with 4× .303 Brownings, 4× 20 mm belly
+  Hispanos + chutes, swept wing-root Merlin 25 chin radiators + splitter vanes + outlet flaps, 24× shrouded Merlin
+  exhausts, 3-blade de Havilland Hydromatic `PropellerL/R` + spinners, flat armoured windscreen + blown observation-blister
+  `Canopy` + `CanopyHood` + two-seat `CanopyFrameLegacy`, recessed wheel wells + twin A-frame oleos + mudguards +
+  `GearDoorsL/R` parented to `GearMainL/R`, split inner/outer `FlapL/R`, `AileronL/R` + horns, `ElevatorL/R`, `Rudder`,
+  bomb-bay seams, pitot, aerial mast/wire, DF loop, nav lights); packed into a 4K UV atlas (LOD0 `54,403 tris`,
+  LOD1 `962 KiB`, LOD2 `437 KiB`), paired with an original 4K/2K procedural PBR skin (`mosquito_paint_albedo.png`,
+  `mosquito_camo_normal.png`, `mosquito_camo_orm.png`, `mosquito_camo_ao.png`) depicting No. 487 (RNZAF) Sqn `EG-F`,
+  serial `HX922` (mid-1944 RAF Day Fighter Scheme, zero third-party textures); refreshed all gallery/detail snapshots in
+  `docs/media/aircraft/snapshots/mosquito-fb6/` and verified runway/airborne/hero cockpit renders (`takeoff` gate
+  `822 m / 5428 / 4C59918FF8E2B154` preserved).
 - 2026-12-08 — Messerschmitt Bf 109 G-6 photorealistic exterior rebuild (`tools/blender/build_bf109.py`,
   `tools/blender/build_bf109_skin.py`): exterior geometry adapted from CC BY 4.0 *"Messerschmitt Bf 109 F-2"*
   by **GRIP420** (`art/reference-models/bf109-f2-grip420/source/BF-109_F2_Grounded.fbx`, Sketchfab
