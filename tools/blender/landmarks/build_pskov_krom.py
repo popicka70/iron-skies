@@ -14,6 +14,13 @@ Oriented envelope 417.651 x 120.571 m, long edge bearing 314.7577 deg.  Wall
 walk height set 7.5 m over the yard; the game ground here is the 30 m tile set
 (H0 = 49.482 m MSL, not the 43.323 m GLO-90); footings below the lowest
 river-side sample.  The hidden yard slab is buried.
+
+Round 3 (wave 13A) keeps the ring, the 1944 river-side breach, the -30 m
+hidden slab and the 55 m Trinity belfry, and invents no tower.  The plitnyak
+limestone is darkened and dirtied into varied ashlar/rubble courses over a
+damp plinth, the outer curtain is re-checked so no wall face is backface
+culled from the yard, the Persi walk gains a timber shelter and the merlons,
+walk, kerbs and belfry a proper gothic/classical relief.
 """
 
 import math
@@ -23,7 +30,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from landmark_mesh import export, material
 from masonry import section
-from nw_walls import crenellate, offset_equal, orient_cw
+from nw_walls import offset_equal, orient_cw
 
 SIZE = (417.651, 120.571)
 BASE = -30.0          # fit-check slab and footings, far below the outer slope
@@ -67,15 +74,76 @@ def signed_area(ring):
     return 0.5 * sum(a[0]*b[1] - b[0]*a[1] for a, b in zip(ring, ring[1:] + ring[:1]))
 
 
+def face(m, pts, mat):
+    """One outward-facing planar quad/triangle (CCW as seen from outside)."""
+    m.add(pts, [tuple(range(len(pts)))], mat)
+
+
+def strip(m, ax, ay, bx, by, nx, ny, z0, z1, off, mat):
+    """A thin proud band on a wall face (no coplanar double layer)."""
+    face(m, [(ax + nx*off, ay + ny*off, z0),
+             (ax + nx*off, ay + ny*off, z1),
+             (bx + nx*off, by + ny*off, z1),
+             (bx + nx*off, by + ny*off, z0)], mat)
+
+
+def rubble(m, ax, ay, bx, by, nx, ny, z, sx, sz, mat):
+    """A small proud stone block for the ashlar/rubble courses."""
+    tx, ty = bx - ax, by - ay
+    ln = math.hypot(tx, ty) or 1.0
+    tx, ty = tx / ln, ty / ln
+    w, d = sx / 2, .16
+    pts = [(ax - tx*w, ay - ty*w, z), (ax + tx*w, ay + ty*w, z),
+           (ax + tx*w + nx*d, ay + ty*w + ny*d, z),
+           (ax - tx*w + nx*d, ay - ty*w + ny*d, z)]
+    m.prism(pts, [(x, y, z + sz) for x, y, _ in pts], mat)
+
+
+def merlon(m, cx, cy, tx, ty, nx, ny, z, mat, dress, w=1.25, d=.58, h=1.15):
+    """A set-back merlon with a weathered coping."""
+    x0, y0 = cx - tx*w/2 - nx*.22, cy - ty*w/2 - ny*.22
+    x1, y1 = cx + tx*w/2 - nx*.22, cy + ty*w/2 - ny*.22
+    x2, y2 = x1 - nx*d, y1 - ny*d
+    x3, y3 = x0 - nx*d, y0 - ny*d
+    ring = [(x0, y0), (x3, y3), (x2, y2), (x1, y1)]
+    m.prism([(x, y, z) for x, y in ring], [(x, y, z + h) for x, y in ring],
+            mat)
+    m.prism([(x, y, z + h) for x, y in ring],
+            [(x - nx*.04, y - ny*.04, z + h + .18) for x, y in ring], dress)
+
+
+def window(m, cx, cy, nx, ny, z, w, h, glass, trim, *, arched=True):
+    tx, ty = -ny, nx
+    r = w / 2
+    spring = h - r if arched else h
+    outline = [(-r, 0.0), (r, 0.0), (r, spring)]
+    if arched:
+        outline += [(r*math.cos(math.pi*i/6), spring + r*math.sin(math.pi*i/6))
+                    for i in range(1, 6)]
+        outline += [(-r, spring)]
+    else:
+        outline += [(-r, h)]
+    pts = [(cx + tx*u + nx*.045, cy + ty*u + ny*.045, z + v)
+           for u, v in outline]
+    face(m, pts, glass)
+    for a, b in zip(pts, pts[1:] + pts[:1]):
+        m.beam(a, b, .16, trim, depth=.16)
+
+
 def build(mesh, lod):
-    stone = material("Pskov weathered limestone wall", (0.205, 0.195, 0.18), 0.95)
-    stone_dark = material("Damp and soot-dark masonry", (0.125, 0.12, 0.11), 0.96)
-    trim = material("Stone coping", (0.235, 0.225, 0.205), 0.94)
-    roof = material("Weathered tower caps", (0.05, 0.055, 0.05), 0.82,
+    stone = material("Pskov plitnyak limestone", (.128, .121, .108), .95)
+    stone_mid = material("Weathered ashlar", (.105, .099, .089), .95)
+    stone_dark = material("Damp and soot-dark masonry", (.062, .059, .054), .96)
+    rubble_mat = material("Rubble stone courses", (.090, .085, .076), .96)
+    trim = material("Stone coping", (.160, .151, .135), .94)
+    damp = material("Damp plinth", (.045, .042, .038), .97)
+    plaster = material("Belfry lime plaster", (.36, .34, .30), .92)
+    roof = material("Weathered tower caps", (.035, .038, .036), .82,
                     double_sided=True)
-    dark = material("Open tower tops and breach", (0.025, 0.026, 0.028), 0.98,
+    dark = material("Open tower tops and breach", (.012, .013, .015), .98,
                     double_sided=True)
-    earth = material("Hidden yard earth", (0.105, 0.09, 0.07), 0.98)
+    wood = material("Timber wall-walk shelter", (.075, .055, .038), .93)
+    earth = material("Hidden yard earth", (.075, .065, .050), .98)
     m = mesh
     raw = [(x, y) for x, y, z in RING]
     rawz = [z for x, y, z in RING]
@@ -90,6 +158,7 @@ def build(mesh, lod):
     # slope then reaches the cited 17 m on the Persi side.
     tops = [WALK_DZ] * n
 
+    # Hidden yard slab, kept far below the sampled ground.
     m.add([(x, y, BASE-0.5) for x, y in ring] + [(x, y, BASE) for x, y in ring],
           [(i, (i+1) % n, n+(i+1) % n, n+i) for i in range(n)]
           + [tuple(reversed(range(n))), tuple(range(n, 2*n))], earth)
@@ -99,17 +168,100 @@ def build(mesh, lod):
         if i in breach:
             continue
         j = (i+1) % n
-        v = [(ring[i][0], ring[i][1], BASE), (ring[j][0], ring[j][1], BASE),
-             (ring[j][0], ring[j][1], tops[j]), (ring[i][0], ring[i][1], tops[i])]
-        v2 = [(inner[j][0], inner[j][1], BASE), (inner[i][0], inner[i][1], BASE),
-              (inner[i][0], inner[i][1], tops[i]), (inner[j][0], inner[j][1], tops[j])]
-        m.add(v, [(3, 2, 1, 0)], stone)
-        m.add(v2, [(0, 1, 2, 3)], stone)
-        m.add([(ring[i][0], ring[i][1], tops[i]), (ring[j][0], ring[j][1], tops[j]),
-               (inner[j][0], inner[j][1], tops[j]), (inner[i][0], inner[i][1], tops[i])],
-              [(3, 2, 1, 0)], trim)
+        ax, ay = ring[i]
+        bx, by = ring[j]
+        ex, ey = bx-ax, by-ay
+        ln = math.hypot(ex, ey) or 1.0
+        tx, ty = ex/ln, ey/ln
+        nx, ny = -ey/ln, ex/ln          # outward for the CW ring
+        # Outer face, inner face and the wall-walk cap.  The inner face uses
+        # the i->j vertex order so its normal points into the yard (the old
+        # j->i order was backface-culled from inside the Krom).
+        m.add([(ax, ay, BASE), (bx, by, BASE), (bx, by, tops[j]),
+               (ax, ay, tops[i])], [(3, 2, 1, 0)], stone)
+        ix, iy = inner[i]
+        jx, jy = inner[j]
+        m.add([(ix, iy, BASE), (jx, jy, BASE), (jx, jy, tops[j]),
+               (ix, iy, tops[i])], [(0, 1, 2, 3)], stone)
+        m.add([(ax, ay, tops[i]), (bx, by, tops[j]), (jx, jy, tops[j]),
+               (ix, iy, tops[i])], [(3, 2, 1, 0)], trim)
+
+        # Damp plinth, dirty course lines and proud rubble blocks.
+        strip(m, ax, ay, bx, by, nx, ny, -8.0, 0.9, .03, damp)
+        for zz in (1.6, 2.9, 4.1, 5.2, 6.2):
+            strip(m, ax, ay, bx, by, nx, ny, zz - .07, zz + .05, .035,
+                  stone_dark)
+        seed = (i * 1103515245 + 12345) & 0x7fffffff
+        for k in range(3 if lod == 0 else 1):
+            t = ((seed >> (k*5)) % 1000) / 1000
+            z = 1.2 + ((seed >> (k*7+3)) % 1000) / 1000 * 5.2
+            px, py = ax + ex*t, ay + ey*t
+            rubble(m, px, py, px + tx*min(.9, ln*.3), py + ty*min(.9, ln*.3),
+                   nx, ny, z, .55 + (seed >> (k*3)) % 60 / 100.0,
+                   .22 + (seed >> (k*2)) % 18 / 100.0,
+                   stone_mid if k % 2 else rubble_mat)
+        # Wall-walk kerb and a low inner parapet.
+        if lod < 2:
+            m.add([(ix + nx*.05, iy + ny*.05, tops[i] + .02),
+                   (jx + nx*.05, jy + ny*.05, tops[j] + .02),
+                   (jx + nx*.05, jy + ny*.05, tops[j] + .38),
+                   (ix + nx*.05, iy + ny*.05, tops[i] + .38)],
+                  [(3, 2, 1, 0)], stone_mid)
+        # Set-back merlons on the outer edge.
+        if lod < 2:
+            pitch = 2.9 if lod == 0 else 4.6
+            count = max(1, round(ln / pitch))
+            for k in range(count):
+                t = (k + .5) / count
+                merlon(m, ax + ex*t, ay + ey*t, tx, ty, nx, ny, tops[i],
+                       stone, trim)
+        # Battered pilasters every few segments.
+        if lod == 0 and i % 7 == 3 and ln > 3.0:
+            p = .65
+            lo = [(ax + nx*0, ay + ny*0), (bx + nx*0, by + ny*0),
+                  (bx + nx*p, by + ny*p), (ax + nx*p, ay + ny*p)]
+            hi = [(x + nx*.30, y + ny*.30, tops[i] - .4) for x, y in lo]
+            m.prism([(x, y, BASE) for x, y in lo], hi, stone_mid)
+
+    # Timber wall-walk shelter (a covered gallery) over the Persi run.
     if lod < 2:
-        crenellate(m, ring, tops, stone_dark, pitch=(3.2 if lod == 0 else 7.0), height=0.9)
+        run = range(15, 26)
+        for i in run:
+            j = (i+1) % n
+            ax, ay = ring[i]
+            bx, by = ring[j]
+            ex, ey = bx-ax, by-ay
+            ln = math.hypot(ex, ey) or 1.0
+            nx, ny = -ey/ln, ex/ln
+            for t in (0.25, 0.75):
+                px, py = ax + ex*t, ay + ey*t
+                m.block(px - nx*WALL_W*0.72, py - ny*WALL_W*0.72, tops[i],
+                        .20, .20, 2.35 if lod == 0 else 1.8, wood)
+            if lod == 0:
+                m.beam((ax - nx*WALL_W*.72, ay - ny*WALL_W*.72, tops[i]+2.3),
+                       (bx - nx*WALL_W*.72, by - ny*WALL_W*.72, tops[j]+2.3),
+                       .16, wood, depth=.16)
+        # Lean-to shingle roof and its fascia.
+        for i in run:
+            j = (i+1) % n
+            ax, ay = ring[i]
+            bx, by = ring[j]
+            ex, ey = bx-ax, by-ay
+            ln = math.hypot(ex, ey) or 1.0
+            nx, ny = -ey/ln, ex/ln
+            q0 = (ax - nx*WALL_W*.80, ay - ny*WALL_W*.80, tops[i] + 2.45)
+            q1 = (bx - nx*WALL_W*.80, by - ny*WALL_W*.80, tops[j] + 2.45)
+            p0 = (ax + nx*.10, ay + ny*.10, tops[i] + 1.85)
+            p1 = (bx + nx*.10, by + ny*.10, tops[j] + 1.85)
+            low = [q0, q1, p1, p0]
+            high = [(x, y, z+.14) for x, y, z in low]
+            m.add([*low, *high], [(4, 5, 6, 7), (0, 1, 5, 4),
+                                  (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)],
+                  roof)
+            if lod == 0:
+                m.beam((ax + nx*.06, ay + ny*.06, tops[i] + 1.82),
+                       (bx + nx*.06, by + ny*.06, tops[j] + 1.82), .18, wood,
+                       depth=.18)
 
     # Rubble in the breach.
     for k in range(4):
@@ -132,32 +284,60 @@ def build(mesh, lod):
     # Trinity belfry, built into the east wall (relation/4060614).
     bx, by, bz = BELFRY
     bw, bl = 13.3, 13.2
-    plaster = material("Belfry lime plaster", (0.60, 0.58, 0.52), 0.92)
     m.prism([(bx-bw/2, by-bl/2, bz-4.0), (bx+bw/2, by-bl/2, bz-4.0),
              (bx+bw/2, by+bl/2, bz-4.0), (bx-bw/2, by+bl/2, bz-4.0)],
             [(bx-bw/2, by-bl/2, bz+30.0), (bx+bw/2, by-bl/2, bz+30.0),
              (bx+bw/2, by+bl/2, bz+30.0), (bx-bw/2, by+bl/2, bz+30.0)], plaster)
     if lod < 2:
-        # Five storeys of small windows (the lower shaft is tower-like).
-        for level in (5.0, 10.0, 15.0, 20.0, 25.0):
-            for face, (nx, ny) in (("S", (0, -1)), ("N", (0, 1)), ("E", (1, 0)), ("W", (-1, 0))):
+        # Classical string courses and corner quoins.
+        for level in (4.0, 9.0, 14.0, 19.0, 24.0, 29.0):
+            m.block(bx, by, bz+level, bw+0.28, bl+0.28, .28, trim)
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                m.block(bx+sx*(bw/2-.28), by+sy*(bl/2-.28), bz, .56, .56,
+                        30.0, trim)
+        # Five storeys of small arched windows.
+        levels = (5.0, 10.0, 15.0, 20.0, 25.0) if lod == 0 else (8.0, 18.0,
+                                                                  25.0)
+        for level in levels:
+            for face, (nx, ny) in (("S", (0, -1)), ("N", (0, 1)),
+                                   ("E", (1, 0)), ("W", (-1, 0))):
                 for k in (-3.0, 3.0):
-                    cx = bx + (k if nx == 0 else nx*(bw/2 + 0.1))
-                    cy = by + (k if ny == 0 else ny*(bl/2 + 0.1))
-                    m.add([(cx-0.55, cy-0.55, bz+level), (cx+0.55, cy-0.55, bz+level),
-                           (cx+0.55, cy+0.55, bz+level+1.9), (cx-0.55, cy+0.55, bz+level+1.9)],
-                          [(0, 1, 2, 3)], dark)
-        # Belfry stage with two arched openings per face.
+                    cx = bx + (k if nx == 0 else nx*(bw/2 + 0.04))
+                    cy = by + (k if ny == 0 else ny*(bl/2 + 0.04))
+                    window(m, cx, cy, nx, ny, bz+level, 1.1, 2.2, dark, trim,
+                           arched=True)
+        # Belfry stage with a pointed opening per face.
         m.block(bx, by, bz+30.0, bw+0.4, bl+0.4, 1.1, trim)
         m.block(bx, by, bz+31.1, bw, bl, 7.0, plaster)
-        for k in (-3.2, 3.2):
-            for cx, cy, w, l in ((bx+k, by-bl/2-0.1, 3.4, 0.3), (bx+k, by+bl/2+0.1, 3.4, 0.3),
-                                 (bx-bw/2-0.1, by+k, 0.3, 3.4), (bx+bw/2+0.1, by+k, 0.3, 3.4)):
-                m.prism([(cx-w/2, cy-l/2, bz+32.0), (cx+w/2, cy-l/2, bz+32.0),
-                         (cx+w/2, cy+l/2, bz+32.0), (cx-w/2, cy+l/2, bz+32.0)],
-                        [(cx-w/2, cy-l/2, bz+37.4), (cx+w/2, cy-l/2, bz+37.4),
-                         (cx+w/2, cy+l/2, bz+37.4), (cx-w/2, cy+l/2, bz+37.4)], dark)
+        for face, (nx, ny) in (("S", (0, -1)), ("N", (0, 1)),
+                               ("E", (1, 0)), ("W", (-1, 0))):
+            for k in (-3.2, 3.2):
+                cx = bx + (k if nx == 0 else nx*(bw/2 + 0.06))
+                cy = by + (k if ny == 0 else ny*(bl/2 + 0.06))
+                window(m, cx, cy, nx, ny, bz+32.0, 2.0, 4.4, dark, trim,
+                       arched=True)
         m.block(bx, by, bz+38.1, bw+0.6, bl+0.6, 1.0, trim)
+        # Clock faces (the belfry is the Krom's clock tower).
+        for face, (nx, ny) in (("S", (0, -1)), ("N", (0, 1)),
+                               ("E", (1, 0)), ("W", (-1, 0))):
+            cx = bx + nx*6.22
+            cy = by + ny*6.22
+            tx, ty = -ny, nx
+            r = 1.55
+            pts = [(cx + tx*r*math.cos(math.tau*i/12) + nx*.02,
+                    cy + ty*r*math.cos(math.tau*i/12) + ny*.02,
+                    bz + 40.6 + r*math.sin(math.tau*i/12)) for i in range(12)]
+            m.add(pts, [tuple(range(12))], dark)
+            for i in range(12):
+                a = math.tau*i/12
+                b = math.tau*(i+1)/12
+                m.beam((cx + tx*r*math.cos(a) + nx*.05,
+                        cy + ty*r*math.cos(a) + ny*.05,
+                        bz+40.6 + r*math.sin(a)),
+                       (cx + tx*r*math.cos(b) + nx*.05,
+                        cy + ty*r*math.cos(b) + ny*.05,
+                        bz+40.6 + r*math.sin(b)), .14, trim)
         # Clock attic (octagon) and the thin early-19th-century spire.
         section(m, bx, by, [(bz+39.1, 6.6), (bz+40.2, 6.7), (bz+45.6, 5.4), (bz+46.4, 4.6)], plaster, 8, math.pi/8)
         for i in range(4):
@@ -166,6 +346,16 @@ def build(mesh, lod):
             m.block(cx, cy, bz+41.6, 1.6, 1.6, 2.0, dark)
         section(m, bx, by, [(bz+46.4, 4.4), (bz+47.2, 3.9), (bz+54.2, 0.32), (bz+55.0, 0.18)], roof, 8, math.pi/8)
         m.beam((bx, by, bz+55.0), (bx, by, bz+56.2), 0.22, trim, sides=4)
+        # Ribs on the eight spire arrises.
+        levels = [(bz+46.4, 4.4), (bz+47.2, 3.9), (bz+54.2, 0.32),
+                  (bz+55.0, 0.18)]
+        if lod == 0:
+            for i in range(8):
+                a = math.pi/8 + math.tau*i/8
+                pts = [(bx+r*math.cos(a), by+r*math.sin(a), zz)
+                       for zz, r in levels]
+                for p, q in zip(pts, pts[1:]):
+                    m.beam(p, q, .16, trim, depth=.12)
 
 
 if __name__ == "__main__":

@@ -1051,9 +1051,9 @@ Measured assets (LOD0/1/2 triangles, GLB bytes, plan IoU against the ring, centr
 
 | Landmark | Triangles | Bytes | Fit IoU | Centroid delta (E, N) m |
 | --- | --- | ---: | ---: | --- |
-| `bastille` | 1,895 / 1,125 / 512 | 195,188 | 0.9852 | (−0.000, −0.001) |
-| `besancon-citadelle` | 2,941 / 2,761 / 1,840 | 412,400 | 0.9762 | (−1.076, −1.070) |
-| `clermont-cathedral` | 5,559 / 3,527 / 1,459 | 527,692 | 0.9536 | (+0.835, −0.106) |
+| `bastille` | 29,313 / 5,839 / 3,462 | 2,079,140 | 0.9870 | (+0.000, −0.000) |
+| `besancon-citadelle` | 22,748 / 11,123 / 2,074 | 1,865,680 | 0.9763 | (−1.062, −1.072) |
+| `clermont-cathedral` | 10,713 / 6,521 / 1,549 | 973,240 | 0.9562 | (+0.680, −0.084) |
 | `fourviere` | 8,325 / 6,149 / 819 | 805,704 | 0.9603 | (+0.422, −0.249) |
 | `hospices-beaune` | 15,505 / 3,745 / 427 | 1,083,080 | 0.9249 | (−1.877, +0.462) |
 | `lyon-cathedral` | 10,017 / 6,271 / 1,013 | 912,980 | 0.9710 | (−0.030, −0.102) |
@@ -1104,9 +1104,9 @@ the capture script. The `<id>-model.jpg` renders are real-scale Blender views.
 | Lyon cathedral | [From the SW](../media/structures/lyon-cathedral.jpg): the long pale vessel with its dark slate roof, the buttressed south flank, the chevet turrets and the west front's rose read above the dense Vieux Lyon fabric. Flaws: at this range the twin west towers merge into the facade block, the roof is one smooth plane, and the stone is lighter than the photograph. |
 | Fourvière | [From the SW](../media/structures/fourviere.jpg): the white basilica with its four towers and tall slate cones sits on the hill crest above the city. Flaws: the detached lantern/bell tower with the gilded Virgin is not modelled (outside the OSM ring), the apse reads as a plain half-dome, and the roofscape is simplified. |
 | Hospices de Beaune | [From the SE](../media/structures/hospices-beaune.jpg), 220 m out at 300 m MSL: the steep polychrome-tiled courtyard ranges, the stone dormers and the tall chapel flèche read over the Beaune roofs; the roof pattern now reads as diagonal ochre/green/black glazed bands of diamond lozenges instead of the round-1 coarse checker, and the courtyard shows the recessed stone arcade under the timber gallery. Flaws: from this angle the pattern aggregates into diagonal stripes rather than countable individual tiles, and the outer walls are plain limestone at range. |
-| Citadelle de Besançon | [From the N](../media/structures/besancon-citadelle.jpg): the long rampart band follows the ridge, with the projecting bastions, the Front Royal gatehouse and the chapel tower. Flaws: the walls are a plain band without individual casemates at this range, and the lower scarp is hidden by the terrain (the intended effect) while the interior parade ground reads flat. |
-| Clermont cathedral | [From the W](../media/structures/clermont-cathedral.jpg): the near-black twin-spired mass and the Bayette tower dominate the hill. Flaws: in the sunlight the Volvic stone still reads mid-grey rather than black, the flying buttresses are thin sticks, and the spire surfaces are smooth. |
-| Fort de la Bastille | [From the SW](../media/structures/bastille.jpg): the walled terrace, the cavalier and the 1934 cable-car station read on the rocky shoulder above Grenoble. Flaws: the fort reads as a rectangular platform rather than the irregular tiered enceinte, and the retaining scarp is a plain dark face where the terrain falls away. |
+| Citadelle de Besançon | [From the S](../media/structures/besancon-citadelle.jpg), 450 m out at 420 m MSL: the long rampart follows the ridge with its battered counterforts, cordon courses and arched casemate bays; the five bastions, the Front Royal gatehouse and the chapel tower read, and the sunlit upper rampart measures 0.62/0.65/0.59 sRGB (p90 0.79). Flaws: at this range the individual embrasures merge into a dark band, the lower scarp is still hidden by the terrain (the intended effect), and the parade-ground walkways and wellhead are hidden behind the rampart from this side. |
+| Clermont cathedral | [From the SW](../media/structures/clermont-cathedral.jpg), 180 m out at 455 m MSL: the twin 96.1 m west spires, the Bayette tower, the west rose and the row of masonry flyer piers read; the Volvic mass measures 0.19–0.30 sRGB on the shaded faces (p90 0.34) and reads charcoal-black, not mid-grey. Flaws: the flyers' diagonal members are partly hidden by the piers from this angle, the roof and windows are nearly the same tone at range, and the spire ribs/crockets are sub-pixel. |
+| Fort de la Bastille | [From the SE](../media/structures/bastille.jpg), 220 m out at 525 m MSL: the recessed scarp between battered counterforts, the two rows of blind casemates, the cordons, the stepped upper parapets, the corner bastions with barbettes and the cavalier read on the shoulder; the sunlit scarp measures 0.55/0.57/0.51 sRGB mean (p90 0.67). Flaws: the manual box still reads as a rectangle at skyline range (the salients are inside the envelope), the lower scarp is hidden by the green slope, and the 1934 station is the most legible mass from this side. |
 | Vichy Opéra | [From the NNW](../media/structures/vichy-opera.jpg), 200 m out at 300 m MSL: the long Belle Époque range, the central dome, the two curved-pediment pavilions and the enlarged wrought-iron/glass marquise with its terrace steps read clearly along the park front. The mansard is no longer a single dark slab: zinc standing seams, break-line and crown mouldings, a flat-top skylight and stone dormer hoods articulate it. Flaws: the pale limestone still reads bright under noon sun, the dome is faceted at this range, and the terrace steps sit on the modelled grade rather than a surveyed slope. |
 
 **Round 3 (model-only polish, wave 12A).** Hospices de Beaune and the Vichy
@@ -1124,6 +1124,49 @@ hooded stone dormers. Both keep their `size_m` frame and plan IoU (Hospices
 4,293/3,453/571 -> 13,681/2,933/427 tris, 447,128 -> 938,404 B, 0.9249;
 Vichy 3,873/2,886/1,147 -> 6,097/3,976/1,107 tris, 417,484 -> 597,224 B,
 0.9055), zero textures and `meshes/generate_lods=false`.
+
+**Round 3 (model-only polish, wave 13A — R34).** Clermont cathedral, the Fort
+de la Bastille and the Citadelle de Besançon were reworked from their builders
+with the same `size_m`, heading and pivot; no `landmarks.toml`, precinct or
+bundle byte changed. **Clermont** keeps `way/67517840` and `max_skirt`: the
+Volvic basalt albedo drops from 0.145 to **0.047 linear** (about 0.24 sRGB) so
+the noon face reads charcoal rather than mid-grey, while the carved dressings
+(0.105), lead roof (0.075/0.082/0.092) and near-black glazing (0.008) keep the
+roof/window contrast. The thin stick buttresses are replaced by 3.2 m deep
+masonry piers with battered plinths, three string courses, 4.6 m crocketed
+pinnacles and a 1.05 × 1.35 m flyer landing on a clerestory respond, and each
+of the twin west spires and the Bayette tower gains eight arris ribs, two
+collar courses, crockets and lancet slits. Plan IoU 0.9536 -> **0.9562**,
+centroid (+0.835, −0.106) -> (+0.680, −0.084), 5,559/3,527/1,459 ->
+10,713/6,521/1,549 tris, 527,692 -> 973,240 B. **Besançon** keeps
+`way/678700046` and its 100 m scarp: the curtain is recessed 0.55 m between
+battered counterforts at 9 m centres, in six weathered courses over a damp
+lower band, with three stone cordons and arched casemate bays; the five
+bastions are banded, battered and set 0.06 m inside their old envelope with
+flush cordons and bays, and the towers carry plinths and cordons. The Front
+Royal gate gains an arched portal and machicolation, the chapel and barracks
+string courses/quoins/arched windows, and the parade ground gains a raised
+central terrace, east–west and north–south walkways with raised stone curbs
+and steps, and an octagonal cistern wellhead. Plan IoU 0.9762 -> **0.9763**,
+centroid (−1.076, −1.070) -> (−1.062, −1.072), 2,941/2,761/1,840 ->
+22,748/11,123/2,074 tris, 412,400 -> 1,865,680 B. **Bastille** keeps the manual
+160 × 80 m box and `max_skirt`: the lower scarp is a 0.62 m recessed curtain
+between battered counterfort piers at 9 m centres with arched blind casemates,
+three string courses and a damp lower band; the four corner bastions are
+clipped to the box envelope and carry barbettes, three mid-side salients with
+barbettes stand on the lower terrace, the upper ramparts are stepped walks with
+low crenellated parapets, and the terrace gains a raised central platform with
+stone curbs and steps. The scarp projects 0.35 m beyond the manual box so the
+masonry occludes the runtime `max_skirt` earth curtain, and the rampart top is
+raised to +0.5 m for the same reason. Plan IoU 0.9852 -> **0.9870**, centroid
+(0.000, −0.001) -> (0.000, −0.000), 1,895/1,125/512 ->
+29,313/5,839/3,462 tris, 195,188 -> 2,079,140 B. All three are colour-only
+PBR, 0 textures, ≤ 2.5 MB, `meshes/generate_lods=false`. Round 3 captures
+(1280 × 720, Forward+, globe, calm noon): Clermont from the SW at 180 m
+(cathedral body 0.19–0.30 sRGB, p90 0.34), the Bastille from the SE at 220 m
+(sunlit scarp 0.55/0.57/0.51, p90 0.67) and Besançon from the S at 450 m
+(sunlit upper rampart 0.62/0.65/0.59, p90 0.79). Honest remaining flaws are
+recorded in the R34 review table above.
 
 ### Belarus: R30 (1944)
 
@@ -1628,7 +1671,7 @@ Publishing photochrome of the Peter and Paul Cathedral (Library of Congress,
 | St Isaac's Cathedral | 10,524 / 3,436 / 940 | 760,680 | 0.9402 / −0.38, +0.22 |
 | Novgorod Kremlin | 18,766 / 9,734 / 2,622 | 1,669,964 | 0.9972 / −0.20, −0.038 |
 | St Sophia Cathedral | 1,396 / 844 / 532 | 142,464 | 0.8829 / +0.08, +0.93 |
-| Pskov Krom (with the Trinity belfry) | 5,106 / 2,874 / 886 | 469,044 | 0.9942 / +0.21, −0.13 |
+| Pskov Krom (with the Trinity belfry) | 20,890 / 13,614 / 2,830 | 1,990,728 | 0.9955 / +0.25, −0.12 |
 | Trinity Cathedral, Pskov | 1,718 / 1,058 / 650 | 181,388 | 0.9575 / +0.77, +0.54 |
 | Oreshek Fortress | 4,720 / 2,512 / 904 | 424,596 | 0.9931 / +0.05, +0.01 |
 
@@ -1683,6 +1726,33 @@ the north over the Neva at 380 m, Novgorod from the south at 600 m along the
 Volkhov bend. Not reconstructed: the Novgorod belfry and palace (cleared by the
 kremlin precinct), the Krom's buried Kutekroma, and the detailed 1944 roof
 damage of the Admiralty and St Isaac's.
+
+**Round 3 (model-only polish, wave 13A — Pskov Krom).** The Krom keeps
+`relation/4060616`, the river-side 1944 breach, the hidden `−30 m` slab, the
+55 m Trinity belfry and the no-invented-tower rule; no toml, precinct or bundle
+byte changed. The plitnyak albedo drops from 0.205 to **0.128 linear** (about
+0.39 sRGB) with a rubble tone (0.090), damp plinth (0.045) and soot-dark
+course lines, so the noon curtain no longer reads washed-out pale grey. Each
+curtain segment gains five proud shadow courses, three random ashlar/rubble
+blocks, a damp plinth band and (every seventh segment) a battered pilaster;
+the wall walk gains a dressed coping, an inner kerb and a low inner parapet,
+the merlons are larger (1.15 m) and set back from the outer edge with copings,
+and a timber wall-walk shelter with posts, plates and a lean-to shingle roof
+runs over the Persi front. The belfry gains six string courses, corner quoins,
+arched windows, a belfry-stage arcade, four clock faces, an octagonal attic and
+eight spire ribs. **Winding fix:** the inner curtain face was built with the
+reversed `j→i` vertex order, so its normal pointed into the wall and the face
+was backface-culled from the yard; it now uses `i→j` with `(0, 1, 2, 3)` and
+renders front-facing. Plan IoU 0.9942 -> **0.9955**, centroid (+0.21, −0.13) ->
+(+0.25, −0.12), 5,106/2,874/886 -> 20,890/13,614/2,830 tris, 469,044 ->
+1,990,728 B, 0 textures, `meshes/generate_lods=false`. Round 3 capture:
+[from the west across the Velikaya](../media/structures/pskov-krom.jpg), 350 m
+out at 63 m MSL — the river-side curtain, merlons, pilasters, damp plinth and
+the Trinity belfry/cathedral behind; the sunlit wall measures 0.50/0.50/0.51
+sRGB mean (p90 0.59), no longer the washed-out pale grey. Honest flaws: the
+timber gallery reads as a dark roof line at this range, the individual rubble
+blocks are sub-pixel, and the east end of the wall is cut by the frame.
+
 ### Germany — Berlin (`germany-north-1944`, R09) and Dresden (`germany-central-1944`, R22)
 
 Ten authored GLBs (six in Berlin across five sites, four in Dresden across two sites) covering the mid-1944 state of both cities. Region ownership was verified via `structures_common.owner_of_point` against `theatres/structures-regions.toml` (all five Berlin sites belong to `germany-north-1944`; all four Dresden sites belong to `germany-central-1944`; both regions lie inside the flat `europe-1944` square and `--globe`). Neither Berlin nor Dresden falls under any mountain patch, so both flat mode and `--globe` sample `europe-30m-tiles-1944` (Copernicus DEM GLO-30; urban DSM local relief spans 6–15 m across building footprints, so every model carries −10 to −14 m masonry footings with no bright outer aprons). All models depict plain architectural exteriors only — no swastikas, flags, banners, inscriptions or 1944 regime decorations.
