@@ -17,6 +17,8 @@ public enum HotasAxis
     TrimRudder,
     Mixture,
     Brake,
+    BrakeLeft,
+    BrakeRight,
     CameraYaw,
     CameraPitch,
 }
@@ -25,6 +27,8 @@ public enum HotasButton
 {
     Fire,
     Brake,
+    BrakeLeft,
+    BrakeRight,
     Flaps,
     Gear,
     Camera,
@@ -114,6 +118,8 @@ public static class HotasInput
         HotasAxis.Radiator => true,
         HotasAxis.Mixture => true,
         HotasAxis.Brake => true,
+        HotasAxis.BrakeLeft => true,
+        HotasAxis.BrakeRight => true,
         _ => false,
     };
 
@@ -129,6 +135,8 @@ public static class HotasInput
         HotasAxis.TrimRudder => "Yaw trim",
         HotasAxis.Mixture => "Mixture",
         HotasAxis.Brake => "Brake axis",
+        HotasAxis.BrakeLeft => "Left brake axis",
+        HotasAxis.BrakeRight => "Right brake axis",
         HotasAxis.CameraYaw => "Camera yaw",
         HotasAxis.CameraPitch => "Camera pitch",
         _ => action.ToString(),
@@ -138,6 +146,8 @@ public static class HotasInput
     {
         HotasButton.Fire => "Fire guns",
         HotasButton.Brake => "Wheel brakes",
+        HotasButton.BrakeLeft => "Left wheel brake",
+        HotasButton.BrakeRight => "Right wheel brake",
         HotasButton.Flaps => "Flaps",
         HotasButton.Gear => "Landing gear",
         HotasButton.Camera => "Switch view",

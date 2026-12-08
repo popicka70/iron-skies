@@ -688,9 +688,10 @@ public sealed class AircraftSimulator
         double gravityMagnitude = environment?.GravityMagnitude ?? Isa.Gravity;
         forceBody += q.InverseRotate(acceleration) * State.MassKg;
 
-        double cm = d.CmAlphaDot == 0.0
+        double cm = d.CmAlphaDot == 0.0 && d.CmFlapsPerUnit == 0.0 && d.CmGear == 0.0
             ? AeroModel.PitchMomentCoefficient(d, alpha, elevatorAero, qhat, mach)
-            : AeroModel.PitchMomentCoefficient(d, alpha, elevatorAero, qhat, mach, alphaDotHat);
+            : AeroModel.PitchMomentCoefficient(
+                d, alpha, elevatorAero, qhat, mach, alphaDotHat, _flapPosition, _gearPosition);
         double rollCoef = d.ClBetaPerRad * beta + d.ClAileronPerRad * aileronRollAero
             + d.ClRudderPerRad * rudder + d.ClP * phat;
         double clR = d.ClR + d.ClRPerCl * cl;
@@ -778,7 +779,11 @@ public sealed class AircraftSimulator
             momentBody -= Vec3.Cross(center, new Vec3(0.0, 0.0, _stores.AttachedMassKg * gravityMagnitude));
 
         double momentBeforeGear = momentBody.X;
-        bool onGround = ApplyGearForces(ref forceBody, ref momentBody, c.Brake, rudder, q, omega, center);
+        bool useSymmetricBrake = c.BrakeLeft == 0.0 && c.BrakeRight == 0.0;
+        double brakeLeft = useSymmetricBrake ? c.Brake : DeterministicMath.Max(c.Brake, c.BrakeLeft);
+        double brakeRight = useSymmetricBrake ? c.Brake : DeterministicMath.Max(c.Brake, c.BrakeRight);
+        bool onGround = ApplyGearForces(
+            ref forceBody, ref momentBody, brakeLeft, brakeRight, rudder, q, omega, center);
         LastGearRollMoment = momentBody.X - momentBeforeGear;
 
         // Integrate the mass centre, but publish the fixed datum pose used by gear,
@@ -1053,7 +1058,7 @@ public sealed class AircraftSimulator
     /// normal force and a moment, plus rolling/lateral friction and tail-wheel steering.
     /// </summary>
     private bool ApplyGearForces(
-        ref Vec3 forceBody, ref Vec3 momentBody, double brake, double rudder, Quat q, Vec3 omega,
+        ref Vec3 forceBody, ref Vec3 momentBody, double brakeLeft, double brakeRight, double rudder, Quat q, Vec3 omega,
         Vec3 center)
     {
         LastGearVerticalRollMoment = 0.0;
@@ -1106,8 +1111,11 @@ public sealed class AircraftSimulator
             double bump = 4.0 * ramp * ramp / stopStroke + 8.0 * (stopCompression - ramp);
             double compressionRate = -(State.VelocityEnu + Vec3.Cross(omegaWorld, rWorld)).Dot(up);
             double engagement = DeterministicMath.Min(penetration / (0.1 * travel), 1.0);
-            // Jounce rubber dissipates additional energy as it compresses.
-            double jounceDamping = compressionRate > 0.0 ? 1.0 + ramp / stopStroke : 1.0;
+            // Jounce rubber dissipates additional energy as it compresses; rebound multiplier
+            // restricts oleo extension rate during unloading (spec 0023 phase 5).
+            double jounceDamping = compressionRate > 0.0
+                ? 1.0 + ramp / stopStroke
+                : leg.ReboundDampingMultiplier;
             double normalLoad = leg.SpringNPerMeter * (penetration + bump)
                 + engagement * jounceDamping * leg.DampingNsPerMeter * compressionRate;
             if (normalLoad <= 0.0)
@@ -1149,7 +1157,14 @@ public sealed class AircraftSimulator
             double slipSpeed = DeterministicMath.Max(1.0 / 3.0,
                 0.12 * DeterministicMath.Abs(vForward));
             double cornering = DeterministicMath.Clamp(-vLateral / slipSpeed, -1.0, 1.0);
-            double braking = leg.Braked ? longitudinal * brake : 0.0;
+            double legBrake = brakeLeft == brakeRight
+                ? brakeLeft
+                : leg.ContactBody.Y < 0.0
+                    ? brakeLeft
+                    : leg.ContactBody.Y > 0.0
+                        ? brakeRight
+                        : 0.5 * (brakeLeft + brakeRight);
+            double braking = leg.Braked ? longitudinal * legBrake : 0.0;
             // Rolling resistance is not a brake demand on the friction ellipse.
             double demandSquared = braking * braking + cornering * cornering;
             double scale = demandSquared > 1.0 ? 1.0 / DeterministicMath.Sqrt(demandSquared) : 1.0;

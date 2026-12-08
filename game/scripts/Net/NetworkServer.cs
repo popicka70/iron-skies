@@ -1033,7 +1033,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             return;
         }
 
-        if (!NetProtocol.TryDecodeInputTrim(packet, out NetControlFrame frame))
+        if (!NetProtocol.TryDecodeInputBrakes(packet, out NetControlFrame frame))
         {
             return;
         }

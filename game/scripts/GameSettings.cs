@@ -22,6 +22,7 @@ public static class GameSettings
     public static float HudScale { get; set; } = 1.0f;
     public static bool InvertPitch { get; set; }
     public static float HotasDeadzone { get; set; } = 0.08f;
+    public static float StickExpo { get; set; } = (float)IronSkies.FlightModel.Input.StickResponse.DefaultStickExpo;
 
     public static ColorVisionMode ColorVision { get; set; } = ColorVisionMode.Default;
     public static bool HudHighContrast { get; set; }
@@ -62,6 +63,9 @@ public static class GameSettings
         InvertPitch = (bool)config.GetValue("game", "invert_pitch", false);
         HotasDeadzone = Mathf.Clamp(
             (float)config.GetValue("game", "hotas_deadzone", 0.08f), 0.02f, 0.3f);
+        StickExpo = Mathf.Clamp(
+            (float)config.GetValue("game", "stick_expo",
+                (float)IronSkies.FlightModel.Input.StickResponse.DefaultStickExpo), 0.0f, 0.75f);
 
         string colorVisionRaw = (string)config.GetValue("accessibility", "color_vision_mode", "default");
         ColorVision = AccessibilityModel.ParseColorVisionMode(colorVisionRaw);
@@ -98,6 +102,7 @@ public static class GameSettings
         config.SetValue("game", "hud_scale", HudScale);
         config.SetValue("game", "invert_pitch", InvertPitch);
         config.SetValue("game", "hotas_deadzone", HotasDeadzone);
+        config.SetValue("game", "stick_expo", StickExpo);
 
         config.SetValue("accessibility", "color_vision_mode", AccessibilityModel.ToConfigString(ColorVision));
         config.SetValue("accessibility", "visual_captions_enabled", VisualCaptionsEnabled);

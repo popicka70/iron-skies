@@ -273,6 +273,14 @@ public static class NetProtocol
     public const byte TypeInputTrim = 14;
 
     /// <summary>
+    /// Client → server input carrying all three trim axes, differential wheel brakes
+    /// (<c>BrakeLeft</c>, <c>BrakeRight</c>), and store flags (spec 0023 phase 5).
+    /// A new type keeps legacy types 1, 12, and 14 byte-identical; the decoder accepts
+    /// all older input types with differential brakes defaulting to zero.
+    /// </summary>
+    public const byte TypeInputBrakes = 15;
+
+    /// <summary>
     /// Server → client full regional weather-map preset (spec 0024 Phase 2, reliable).
     /// Carries complete baseline + regional cells + clouds + precipitation + session seed
     /// in full doubles. Uses type 25 to avoid colliding with types 1..14 here, 15..17 in
@@ -538,6 +546,95 @@ public static class NetProtocol
             || !double.IsFinite(c.Brake) || !double.IsFinite(c.Radiator)
             || !double.IsFinite(c.TrimElevator) || !double.IsFinite(c.TrimAileron)
             || !double.IsFinite(c.TrimRudder) || !double.IsFinite(c.Mixture))
+        {
+            return false;
+        }
+
+        frame = new NetControlFrame(sequence, ackTick, c.Clamped());
+        return true;
+    }
+
+    private const int InputBrakesSize = 1 + 4 + 4 + 16 * 4 + 2;
+
+    /// <summary>
+    /// Encodes all three trim axes, differential wheel brakes (<c>BrakeLeft</c>,
+    /// <c>BrakeRight</c>), and store flags. Type 15 leaves older input layouts
+    /// (types 1, 12, and 14) byte-identical.
+    /// </summary>
+    public static byte[] EncodeInputBrakes(in NetControlFrame frame)
+    {
+        byte[] data = new byte[InputBrakesSize];
+        Span<byte> span = data;
+        span[0] = TypeInputBrakes;
+        BinaryPrimitives.WriteUInt32LittleEndian(span.Slice(1), frame.Sequence);
+        BinaryPrimitives.WriteUInt32LittleEndian(span.Slice(5), frame.AckTick);
+
+        int offset = 9;
+        Controls c = frame.Controls;
+        Write(span, ref offset, c.Elevator);
+        Write(span, ref offset, c.Aileron);
+        Write(span, ref offset, c.Rudder);
+        Write(span, ref offset, c.Throttle);
+        Write(span, ref offset, c.Flaps);
+        Write(span, ref offset, c.GearDown);
+        Write(span, ref offset, c.Brake);
+        Write(span, ref offset, c.Radiator);
+        Write(span, ref offset, c.TrimElevator);
+        Write(span, ref offset, c.TrimAileron);
+        Write(span, ref offset, c.TrimRudder);
+        Write(span, ref offset, c.Mixture);
+        Write(span, ref offset, c.Fire ? 1.0 : 0.0);
+        Write(span, ref offset, c.Extinguish ? 1.0 : 0.0);
+        Write(span, ref offset, c.BrakeLeft);
+        Write(span, ref offset, c.BrakeRight);
+        span[offset++] = c.Release ? (byte)1 : (byte)0;
+        span[offset] = c.Jettison ? (byte)1 : (byte)0;
+        return data;
+    }
+
+    /// <summary>
+    /// Decodes type 15, or falls back to legacy type 14 / 12 / 1 input whose
+    /// differential brakes default to zero.
+    /// </summary>
+    public static bool TryDecodeInputBrakes(byte[] data, out NetControlFrame frame)
+    {
+        frame = default;
+        if (data.Length != InputBrakesSize || data[0] != TypeInputBrakes)
+        {
+            return TryDecodeInputTrim(data, out frame);
+        }
+
+        Span<byte> span = data;
+        uint sequence = BinaryPrimitives.ReadUInt32LittleEndian(span.Slice(1));
+        uint ackTick = BinaryPrimitives.ReadUInt32LittleEndian(span.Slice(5));
+        int offset = 9;
+        var c = new Controls(
+            Elevator: Read(span, ref offset),
+            Aileron: Read(span, ref offset),
+            Rudder: Read(span, ref offset),
+            Throttle: Read(span, ref offset),
+            Flaps: Read(span, ref offset),
+            GearDown: Read(span, ref offset),
+            Brake: Read(span, ref offset),
+            Radiator: Read(span, ref offset),
+            TrimElevator: Read(span, ref offset),
+            TrimAileron: Read(span, ref offset),
+            TrimRudder: Read(span, ref offset),
+            Mixture: Read(span, ref offset),
+            Fire: Read(span, ref offset) > 0.5,
+            Extinguish: Read(span, ref offset) > 0.5,
+            BrakeLeft: Read(span, ref offset),
+            BrakeRight: Read(span, ref offset),
+            Release: span[offset] != 0,
+            Jettison: span[offset + 1] != 0);
+
+        if (!double.IsFinite(c.Elevator) || !double.IsFinite(c.Aileron)
+            || !double.IsFinite(c.Rudder) || !double.IsFinite(c.Throttle)
+            || !double.IsFinite(c.Flaps) || !double.IsFinite(c.GearDown)
+            || !double.IsFinite(c.Brake) || !double.IsFinite(c.Radiator)
+            || !double.IsFinite(c.TrimElevator) || !double.IsFinite(c.TrimAileron)
+            || !double.IsFinite(c.TrimRudder) || !double.IsFinite(c.Mixture)
+            || !double.IsFinite(c.BrakeLeft) || !double.IsFinite(c.BrakeRight))
         {
             return false;
         }

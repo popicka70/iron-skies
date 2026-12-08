@@ -72,6 +72,7 @@ public static class AircraftLoader
                     LateralFriction = leg.LateralFriction,
                     Braked = leg.Braked,
                     Steerable = leg.Steerable,
+                    ReboundDampingMultiplier = leg.ReboundDampingMultiplier ?? 1.0,
                 };
             }
         }
@@ -142,6 +143,8 @@ public static class AircraftLoader
             CmElevatorPerRad = dto.CmElevatorPerRad,
             CmQ = dto.CmQ,
             CmAlphaDot = dto.CmAlphaDot,
+            CmFlapsPerUnit = dto.CmFlapsPerUnit,
+            CmGear = dto.CmGear,
             ClBetaPerRad = dto.ClBetaPerRad,
             ClAileronPerRad = dto.ClAileronPerRad,
             ClP = dto.ClP,
@@ -518,6 +521,8 @@ internal sealed class AircraftDto
     public double CmElevatorPerRad { get; init; } = 0.35;
     public double CmQ { get; init; } = -12.0;
     public double CmAlphaDot { get; init; }
+    public double CmFlapsPerUnit { get; init; }
+    public double CmGear { get; init; }
     public double ClBetaPerRad { get; init; } = -0.08;
     public double ClAileronPerRad { get; init; } = 0.045;
     public double ClP { get; init; } = -0.80;
@@ -698,6 +703,7 @@ internal sealed class GearDto
     public double LateralFriction { get; init; } = 0.90;
     public bool Braked { get; init; } = true;
     public bool Steerable { get; init; }
+    public double? ReboundDampingMultiplier { get; init; }
 }
 
 [JsonSourceGenerationOptions(

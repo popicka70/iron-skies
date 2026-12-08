@@ -1367,7 +1367,7 @@ public sealed partial class AircraftVisual : Node3D
                 rpm0,
                 sim.EngineFeatheredAt(0),
                 controls.Radiator,
-                controls.Brake,
+                System.Math.Max(controls.Brake, 0.5 * (controls.BrakeLeft + controls.BrakeRight)),
                 sim.LastGearCompressionAt(0),
                 sim.LastGearNormalLoadAt(0),
                 sim.LastGearCompressionAt(1),
