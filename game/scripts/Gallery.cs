@@ -279,7 +279,8 @@ public sealed partial class Gallery : Node3D
             GetViewport(),
             sun,
             GameSettings.GraphicsQuality,
-            applyShadowDistance: false);
+            applyShadowDistance: false,
+            applyVolumetricAndSdfgi: false);
     }
 
     private void BuildGround()

@@ -496,8 +496,13 @@ public partial class Main : Node3D
     private long _globeProfileTimestamp;
     private Godot.Environment _environment = null!;
     private DirectionalLight3D? _sun;
+    private DirectionalLight3D? _moon;
     private SkyAtmosphereState _atmosphere = SkyAtmosphereModel.Evaluate(SkyAtmosphereModel.DefaultMiddayElevationDeg);
     private float _sunElevationDeg = SkyAtmosphereModel.DefaultMiddayElevationDeg;
+    private double? _timeOfDayUtcHours;
+    private int _monthDay = CelestialEphemeris.DefaultSolsticeDayOfYear;
+    private double _ephemerisLatitudeDeg = CelestialEphemeris.DefaultNormandyLatitudeDeg;
+    private double _ephemerisLongitudeDeg = CelestialEphemeris.DefaultNormandyLongitudeDeg;
     private ulong _weatherSessionSeed = WeatherSeed.DefaultSessionSeed;
     private Color _skyTop = new(0.15f, 0.32f, 0.62f);
     private Color _skyHorizon = new(0.68f, 0.76f, 0.84f);
@@ -1569,7 +1574,12 @@ public partial class Main : Node3D
         _precipAudio.Build();
         _weatherVisual = new WeatherVisualController(
             _environment, _sun, _terrain, _forests, _clouds,
-            _precipitation, _precipAudio, _globe, _sunElevationDeg);
+            _precipitation, _precipAudio, _globe, _sunElevationDeg,
+            moon: _moon,
+            timeOfDayUtcHours: _timeOfDayUtcHours,
+            dayOfYear: _monthDay,
+            latitudeDeg: _ephemerisLatitudeDeg,
+            longitudeDeg: _ephemerisLongitudeDeg);
         _viewRange = new ViewRangeController(
             _environment, _camera, _terrain,
             () => _sim is null
@@ -6584,9 +6594,78 @@ public partial class Main : Node3D
                 GD.PushError("--sun-elevation requires degrees in [-90, 90]");
         }
 
+        if (ReadUserOption("--time-of-day") is { } timeOpt)
+        {
+            if (double.TryParse(timeOpt, NumberStyles.Float, CultureInfo.InvariantCulture, out double hours)
+                && double.IsFinite(hours) && hours >= 0.0 && hours <= 24.0)
+                _timeOfDayUtcHours = hours;
+            else
+                GD.PushError("--time-of-day requires UTC hours in [0, 24]");
+        }
+
+        if (ReadUserOption("--month-day") is { } dayOpt)
+        {
+            if (int.TryParse(dayOpt, NumberStyles.Integer, CultureInfo.InvariantCulture, out int day)
+                && day is >= 1 and <= 365)
+                _monthDay = day;
+            else
+                GD.PushError("--month-day requires day-of-year in [1, 365]");
+        }
+
+        Vector3 sunDir;
+        Vector3 moonDir;
+        float lightPitch;
+        bool useExactCelestial = _timeOfDayUtcHours.HasValue;
+
+        if (useExactCelestial)
+        {
+            if (_geodeticSpawn is { } geoSpawn)
+            {
+                _ephemerisLatitudeDeg = geoSpawn.Latitude / GlobeGeodesy.Degrees;
+                _ephemerisLongitudeDeg = geoSpawn.Longitude / GlobeGeodesy.Degrees;
+            }
+            else if (_spawnSet)
+            {
+                (_ephemerisLatitudeDeg, _ephemerisLongitudeDeg) =
+                    AirfieldCatalog.LocalGridToGeodeticDegrees(_spawnEast, _spawnNorth);
+            }
+            else if (TheatreCatalog.FindStartLocation(_startLocationId) is { } startEntry)
+            {
+                _ephemerisLatitudeDeg = startEntry.Latitude;
+                _ephemerisLongitudeDeg = startEntry.Longitude;
+            }
+
+            CelestialBodyState celestial = CelestialEphemeris.Evaluate(
+                _timeOfDayUtcHours!.Value, _ephemerisLatitudeDeg, _ephemerisLongitudeDeg, _monthDay);
+            sunElevation = (float)celestial.SolarElevationDeg;
+            _atmosphere = SkyAtmosphereModel.Evaluate(in celestial);
+            sunDir = new Vector3(
+                (float)celestial.SunDirX, (float)celestial.SunDirY, (float)celestial.SunDirZ);
+            moonDir = new Vector3(
+                (float)celestial.MoonDirX, (float)celestial.MoonDirY, (float)celestial.MoonDirZ);
+            lightPitch = SkyAtmosphereModel.DirectionalLightElevationDegrees(sunElevation);
+        }
+        else
+        {
+            _atmosphere = SkyAtmosphereModel.Evaluate(sunElevation);
+            lightPitch = SkyAtmosphereModel.DirectionalLightElevationDegrees(sunElevation);
+            if (sunElevation >= 0.0f)
+            {
+                moonDir = new Vector3(0.350f, 0.410f, -0.842f);
+                sunDir = Vector3.Zero;
+            }
+            else
+            {
+                (double sx, double sy, double sz) =
+                    CelestialEphemeris.DirectionFromAzimuthElevation(215.0, sunElevation);
+                sunDir = new Vector3((float)sx, (float)sy, (float)sz);
+                (double mx, double my, double mz) =
+                    CelestialEphemeris.DirectionFromAzimuthElevation(215.0, lightPitch);
+                moonDir = new Vector3((float)mx, (float)my, (float)mz);
+            }
+        }
+
         _sunElevationDeg = sunElevation;
-        _atmosphere = SkyAtmosphereModel.Evaluate(sunElevation);
-        float lightPitch = SkyAtmosphereModel.DirectionalLightElevationDegrees(sunElevation);
         _skyTop = SkyAtmosphereApplier.ToColor(_atmosphere.SkyTopColor);
         _skyHorizon = SkyAtmosphereApplier.ToColor(_atmosphere.SkyHorizonColor);
 
@@ -6643,20 +6722,74 @@ public partial class Main : Node3D
         };
         _sun = sun;
         AddChild(sun);
-        SkyAtmosphereApplier.PublishCurrent(_atmosphere, sun.Transform.Basis.Z.Normalized());
+
+        var moon = new DirectionalLight3D
+        {
+            ShadowEnabled = false,
+            Visible = false,
+            LightEnergy = 0.0f,
+            DirectionalShadowMaxDistance = 8000.0f,
+        };
+        _moon = moon;
+        AddChild(moon);
+
+        if (!useExactCelestial && sunElevation >= 0.0f)
+        {
+            sunDir = sun.Transform.Basis.Z.Normalized();
+            SkyAtmosphereApplier.PublishCurrent(_atmosphere, sunDir);
+        }
+        else
+        {
+            SkyAtmosphereApplier.PublishCurrent(
+                _atmosphere, sunDir, moonDir, _atmosphere.MoonIllumination, 0.0f);
+            if (_environment.Sky.SkyMaterial is ShaderMaterial)
+            {
+                SkyAtmosphereApplier.EnsureAndApplySkyMaterial(
+                    _environment.Sky.SkyMaterial, _atmosphere, _globe);
+            }
+        }
+
+        SkyAtmosphereApplier.ApplyCelestialLights(
+            _sun, _moon, _atmosphere, sunDir, moonDir,
+            useExactSunDirection: useExactCelestial,
+            useExactMoonDirection: useExactCelestial);
+
         GraphicsQualityApplier.Apply(
-            _environment, GetViewport(), _sun, GameSettings.GraphicsQuality);
+            _environment, GetViewport(), _sun, GameSettings.GraphicsQuality, moon: _moon);
     }
 
     private void ApplyGraphicsQuality()
     {
+        VolumetricAtmosphereState? vol = null;
+        if (_weatherVisual is { } wv)
+        {
+            GraphicsQualityProfile profile = GraphicsQualityModel.ProfileFor(GameSettings.GraphicsQuality);
+            WeatherVisualParams visual = wv.LatestVisual;
+            double visKm = visual.HasExplicitVisibility
+                ? visual.EffectiveVisibilityKm
+                : (_weatherPreset?.VisibilityKm ?? RegionalWeatherMap.DefaultClearVisibilityKm);
+            double hazeTopM = wv.LatestSample is { FogTopMslM: double ft } s
+                ? Math.Max(200.0, ft - (s.AltitudeMslM - s.AltitudeAglM))
+                : (_weatherPreset?.HazeTopM ?? 2500.0);
+            vol = VolumetricAtmosphereModel.Compute(
+                _atmosphere.SunElevationDegrees,
+                visKm,
+                hazeTopM,
+                visual.OvercastFactor,
+                visual.PrecipitationIntensity,
+                profile.VolumetricFogEnabled,
+                profile.SdfgiEnabled);
+        }
+
         GraphicsQualityApplier.Apply(
             _environment,
             GetViewport(),
             _sun,
             GameSettings.GraphicsQuality,
             _forests,
-            _clouds);
+            _clouds,
+            moon: _moon,
+            volumetric: vol);
     }
 
     private void BuildTerrain()
@@ -6729,12 +6862,15 @@ public partial class Main : Node3D
         _terrain.Build(
             _heightmap, directory, _patchManager, waterMask, legacyFar: _legacyFar);
         _terrain.SetRenderOrigin(_renderOrigin);
-        if (_sun is not null)
+        DirectionalLight3D? activeLight = _atmosphere.SunElevationDegrees < 0.0f && _moon is { Visible: true }
+            ? _moon
+            : _sun;
+        if (activeLight is not null)
         {
             _terrain.SetSkyAndSun(
-                _sun.GlobalTransform.Basis.Z.Normalized(),
+                activeLight.GlobalTransform.Basis.Z.Normalized(),
                 SkyAtmosphereApplier.ToColor(_atmosphere.SunDiscColor),
-                _atmosphere.DirectionalLightEnergy,
+                activeLight.LightEnergy,
                 _skyTop, _skyHorizon,
                 SkyAtmosphereApplier.ToColor(_atmosphere.SkySolarHorizonColor),
                 SkyAtmosphereApplier.ToColor(_atmosphere.SkyAntiSolarHorizonColor),
@@ -6827,12 +6963,15 @@ public partial class Main : Node3D
         _worldRoot.AddChild(_airfields);
         if (!HasUserFlag("--no-clouds"))
         {
+            DirectionalLight3D? cloudLight = _atmosphere.SunElevationDegrees < 0.0f && _moon is { Visible: true }
+                ? _moon
+                : _sun;
             _clouds = new Cloudscape();
             _clouds.Build(
                 clouds: 180,
                 tint: SkyAtmosphereApplier.ToColor(_atmosphere.CloudTint, 0.90f),
                 atmosphere: _atmosphere,
-                sunDirection: _sun?.GlobalTransform.Basis.Z.Normalized(),
+                sunDirection: cloudLight?.GlobalTransform.Basis.Z.Normalized(),
                 globe: _renderOrigin.Globe,
                 weather: _weatherPreset,
                 origin: _heightmap.Meta.Origin);

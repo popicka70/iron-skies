@@ -69,6 +69,9 @@ public sealed partial class MultiplayerMain : Node3D
     private PrecipitationAudio? _precipAudio;
     private WeatherVisualController? _weatherVisual;
     private float _sunElevationDeg = SkyAtmosphereModel.DefaultMiddayElevationDeg;
+    private double? _timeOfDayUtcHours;
+    private int _monthDay = CelestialEphemeris.DefaultSolsticeDayOfYear;
+    private DirectionalLight3D? _moon;
     private Node3D _worldRoot = null!;
     private readonly RenderOrigin _renderOrigin = new();
     private MountainPatchManager? _patchManager;
@@ -1252,9 +1255,62 @@ public sealed partial class MultiplayerMain : Node3D
             sunElevation = degrees;
         }
 
+        if (ReadOption("--time-of-day") is { } timeOpt
+            && double.TryParse(timeOpt, NumberStyles.Float, CultureInfo.InvariantCulture, out double hours)
+            && double.IsFinite(hours) && hours >= 0.0 && hours <= 24.0)
+        {
+            _timeOfDayUtcHours = hours;
+        }
+
+        if (ReadOption("--month-day") is { } dayOpt
+            && int.TryParse(dayOpt, NumberStyles.Integer, CultureInfo.InvariantCulture, out int day)
+            && day is >= 1 and <= 365)
+        {
+            _monthDay = day;
+        }
+
+        bool useExactCelestial = _timeOfDayUtcHours.HasValue;
+        SkyAtmosphereState atmosphere;
+        Vector3 sunDir;
+        Vector3 moonDir;
+        float lightPitch;
+
+        if (useExactCelestial)
+        {
+            CelestialBodyState celestial = CelestialEphemeris.Evaluate(
+                _timeOfDayUtcHours!.Value,
+                CelestialEphemeris.DefaultNormandyLatitudeDeg,
+                CelestialEphemeris.DefaultNormandyLongitudeDeg,
+                _monthDay);
+            sunElevation = (float)celestial.SolarElevationDeg;
+            atmosphere = SkyAtmosphereModel.Evaluate(in celestial);
+            sunDir = new Vector3(
+                (float)celestial.SunDirX, (float)celestial.SunDirY, (float)celestial.SunDirZ);
+            moonDir = new Vector3(
+                (float)celestial.MoonDirX, (float)celestial.MoonDirY, (float)celestial.MoonDirZ);
+            lightPitch = SkyAtmosphereModel.DirectionalLightElevationDegrees(sunElevation);
+        }
+        else
+        {
+            atmosphere = SkyAtmosphereModel.Evaluate(sunElevation);
+            lightPitch = SkyAtmosphereModel.DirectionalLightElevationDegrees(sunElevation);
+            if (sunElevation >= 0.0f)
+            {
+                moonDir = new Vector3(0.350f, 0.410f, -0.842f);
+                sunDir = Vector3.Zero;
+            }
+            else
+            {
+                (double sx, double sy, double sz) =
+                    CelestialEphemeris.DirectionFromAzimuthElevation(215.0, sunElevation);
+                sunDir = new Vector3((float)sx, (float)sy, (float)sz);
+                (double mx, double my, double mz) =
+                    CelestialEphemeris.DirectionFromAzimuthElevation(215.0, lightPitch);
+                moonDir = new Vector3((float)mx, (float)my, (float)mz);
+            }
+        }
+
         _sunElevationDeg = sunElevation;
-        SkyAtmosphereState atmosphere = SkyAtmosphereModel.Evaluate(sunElevation);
-        float lightPitch = SkyAtmosphereModel.DirectionalLightElevationDegrees(sunElevation);
         Color skyTop = SkyAtmosphereApplier.ToColor(atmosphere.SkyTopColor);
         Color skyHorizon = SkyAtmosphereApplier.ToColor(atmosphere.SkyHorizonColor);
         Material skyMaterial = SkyAtmosphereApplier.CreateSkyMaterial(atmosphere, _globe);
@@ -1296,7 +1352,37 @@ public sealed partial class MultiplayerMain : Node3D
         };
         _sun = sun;
         AddChild(sun);
-        SkyAtmosphereApplier.PublishCurrent(atmosphere, sun.Transform.Basis.Z.Normalized());
+
+        var moon = new DirectionalLight3D
+        {
+            ShadowEnabled = false,
+            Visible = false,
+            LightEnergy = 0.0f,
+            DirectionalShadowMaxDistance = 8000.0f,
+        };
+        _moon = moon;
+        AddChild(moon);
+
+        if (!useExactCelestial && sunElevation >= 0.0f)
+        {
+            sunDir = sun.Transform.Basis.Z.Normalized();
+            SkyAtmosphereApplier.PublishCurrent(atmosphere, sunDir);
+        }
+        else
+        {
+            SkyAtmosphereApplier.PublishCurrent(
+                atmosphere, sunDir, moonDir, atmosphere.MoonIllumination, 0.0f);
+            if (_environment.Sky.SkyMaterial is ShaderMaterial)
+            {
+                SkyAtmosphereApplier.EnsureAndApplySkyMaterial(
+                    _environment.Sky.SkyMaterial, atmosphere, _globe);
+            }
+        }
+
+        SkyAtmosphereApplier.ApplyCelestialLights(
+            _sun, _moon, atmosphere, sunDir, moonDir,
+            useExactSunDirection: useExactCelestial,
+            useExactMoonDirection: useExactCelestial);
 
         _worldRoot = new Node3D { Name = "WorldRoot" };
         AddChild(_worldRoot);
@@ -1402,7 +1488,10 @@ public sealed partial class MultiplayerMain : Node3D
         _precipAudio.Build();
         _weatherVisual = new WeatherVisualController(
             _environment, _sun, _terrain, null, _clouds,
-            _precipitation, _precipAudio, _globe, _sunElevationDeg);
+            _precipitation, _precipAudio, _globe, _sunElevationDeg,
+            moon: _moon,
+            timeOfDayUtcHours: _timeOfDayUtcHours,
+            dayOfYear: _monthDay);
 
         _viewRange = new ViewRangeController(
             _environment, _camera, _terrain,
@@ -1562,7 +1651,8 @@ public sealed partial class MultiplayerMain : Node3D
             GetViewport(),
             _sun,
             GameSettings.GraphicsQuality,
-            clouds: _clouds);
+            clouds: _clouds,
+            moon: _moon);
     }
 
     private void OnInGameSettingsChanged()

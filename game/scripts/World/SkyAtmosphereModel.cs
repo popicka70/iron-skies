@@ -40,7 +40,10 @@ public readonly record struct SkyAtmosphereState(
     float SunGlowStrength,
     float NightFactor = 0.0f,
     float OvercastFactor = 0.0f,
-    float LightningFlash = 0.0f);
+    float LightningFlash = 0.0f,
+    float MoonElevationDegrees = -24.0f,
+    float MoonIllumination = 0.0f,
+    float MoonGlowStrength = 0.0f);
 
 /// <summary>
 /// Pure, deterministic atmospheric scattering curve coupling solar elevation to sky
@@ -142,6 +145,15 @@ public static class SkyAtmosphereModel
     /// <summary>Active scene sun direction (pointing toward the sun, unit length in Godot world space).</summary>
     public static (float X, float Y, float Z) CurrentSunDirection { get; set; } = (-0.426f, 0.669f, 0.609f);
 
+    /// <summary>Active scene moon direction (pointing toward the moon, unit length in Godot world space).</summary>
+    public static (float X, float Y, float Z) CurrentMoonDirection { get; set; } = (0.350f, 0.410f, -0.842f);
+
+    /// <summary>Active scene lunar illumination phase in [0, 1].</summary>
+    public static float CurrentMoonIllumination { get; set; } = 0.85f;
+
+    /// <summary>Active scene simulation time in seconds for subtle star twinkle.</summary>
+    public static float CurrentSimTimeSec { get; set; } = 0.0f;
+
     /// <summary>
     /// Kasten &amp; Young (1989) relative optical air mass <c>m(theta)</c> for solar elevation
     /// in degrees (clamped to [0.25, 90]). Equals 1.0 at zenith, ~1.49 at 42 deg, ~7.3 at
@@ -219,6 +231,8 @@ public static class SkyAtmosphereModel
             float night = NightFactor(elevationDegrees);
             float colorStage = MathF.Pow(night, 0.62f);
             float lightStage = MathF.Pow(night, 0.68f);
+            float moonPitch = DirectionalLightElevationDegrees(elevationDegrees);
+            const float defaultNightMoonIllum = 0.85f;
 
             return new SkyAtmosphereState(
                 SunElevationDegrees: Math.Clamp(elevationDegrees, -90.0f, 0.25f),
@@ -237,10 +251,43 @@ public static class SkyAtmosphereModel
                 CloudTint: Rgb.Lerp(anchor.CloudTint, NightCloudTint, colorStage),
                 AmbientSkyContribution: anchor.AmbientSkyContribution + (NightAmbientContribution - anchor.AmbientSkyContribution) * night,
                 SunGlowStrength: anchor.SunGlowStrength * (1.0f - night),
-                NightFactor: night);
+                NightFactor: night,
+                MoonElevationDegrees: moonPitch,
+                MoonIllumination: defaultNightMoonIllum,
+                MoonGlowStrength: night * defaultNightMoonIllum);
         }
 
         return EvaluateAboveHorizon(elevationDegrees);
+    }
+
+    /// <summary>
+    /// Evaluates coupled sky, sun, moon, fog and cloud colours from a full
+    /// <see cref="CelestialBodyState"/> ephemeris evaluation.
+    /// </summary>
+    public static SkyAtmosphereState Evaluate(in CelestialBodyState celestial)
+    {
+        SkyAtmosphereState baseState = Evaluate((float)celestial.SolarElevationDeg);
+        float moonEl = (float)celestial.LunarElevationDeg;
+        float moonIllum = Math.Clamp((float)celestial.LunarIllumination, 0.0f, 1.0f);
+        float moonVis = moonEl > -2.0f ? 1.0f : 0.0f;
+        return baseState with
+        {
+            MoonElevationDegrees = moonEl,
+            MoonIllumination = moonIllum,
+            MoonGlowStrength = baseState.NightFactor * moonIllum * moonVis,
+        };
+    }
+
+    /// <summary>
+    /// Evaluates coupled sky, sun, moon, fog and cloud colours from a full
+    /// <see cref="CelestialBodyState"/> modulated by local <see cref="WeatherVisualParams"/>.
+    /// </summary>
+    public static SkyAtmosphereState Evaluate(
+        in CelestialBodyState celestial,
+        in WeatherVisualParams weather)
+    {
+        SkyAtmosphereState baseState = Evaluate(in celestial);
+        return ApplyWeather(baseState, in weather);
     }
 
     /// <summary>
