@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
+using System.Threading.Tasks;
 using Godot;
 
 namespace IronSkies.Game.World;
@@ -17,11 +18,13 @@ public sealed partial class OsmDetail : Node3D
     private const int RingRadius = 1;
     private const int MaxTreesPerTile = 1500;
     private const double StreamWaterSkipRadius = 8000.0;
-    private const double BuildBudgetMilliseconds = 4.0;
+    private const double BuildBudgetMilliseconds = 2.0;
+    private const int MaxBatchTriangles = 800;
+    private const int MaxConcurrentLoads = 2;
     private const int RoadSegmentChunk = 5;
-    private const int HedgeChunk = 30;
-    private const int BuildingChunk = 30;
-    private const int WaterSegmentChunk = 80;
+    private const int HedgeChunk = 16;
+    private const int BuildingChunk = 20;
+    private const int WaterSegmentChunk = 12;
 
     private enum Lod
     {
@@ -91,8 +94,18 @@ public sealed partial class OsmDetail : Node3D
         public int PointIndex;
         public int TreePolygon;
         public SurfaceTool? Tool;
+        public int ToolTriangles;
         public List<Transform3D>? TreeTransforms;
         public long StartedTimestamp;
+    }
+
+    private sealed class PendingTileLoad
+    {
+        public required int Key { get; init; }
+        public required OsmTileEntry Entry { get; init; }
+        public required double Distance { get; init; }
+        public required Lod Lod { get; init; }
+        public required Task<OsmFeatures?> Task { get; init; }
     }
 
     private static readonly JsonSerializerOptions Options = new()
@@ -103,6 +116,8 @@ public sealed partial class OsmDetail : Node3D
     private readonly Dictionary<int, OsmTileEntry> _catalog = new();
     private readonly Dictionary<int, LoadedTile> _tiles = new();
     private readonly Queue<TileBuild> _buildQueue = new();
+    private readonly List<PendingTileLoad> _pendingLoads = new();
+    private readonly HashSet<int> _pendingKeys = new();
     private TileBuild? _activeBuild;
     private readonly List<int> _desired = new();
     private readonly HashSet<int> _desiredSet = new();
@@ -241,7 +256,7 @@ public sealed partial class OsmDetail : Node3D
     /// </summary>
     public bool SetFocus(double east, double north, bool immediate = false)
     {
-        if (!_streaming)
+        if (!_streaming || (!immediate && !IsInsideTree()))
         {
             return false;
         }
@@ -277,22 +292,34 @@ public sealed partial class OsmDetail : Node3D
 
                 // A tile loaded at mid LOD came close enough for buildings,
                 // trees and hedges: rebuild it at the richer LOD.
-                RemoveChild(resident.Node);
-                resident.Node.QueueFree();
-                _tiles.Remove(key);
+                if (immediate)
+                {
+                    RemoveChild(resident.Node);
+                    resident.Node.QueueFree();
+                    _tiles.Remove(key);
+                }
             }
 
-            if (!_catalog.TryGetValue(key, out OsmTileEntry? entry))
+            if (_pendingKeys.Contains(key) || !_catalog.TryGetValue(key, out OsmTileEntry? entry))
             {
                 continue;
             }
 
-            LoadTile(entry, distance, required);
-            loads++;
-            if (!immediate && loads >= 1)
+            if (immediate)
+            {
+                LoadTile(entry, distance, required);
+                loads++;
+                continue;
+            }
+
+            if (_pendingLoads.Count >= MaxConcurrentLoads)
             {
                 break;
             }
+
+            StartAsyncLoad(key, entry, distance, required);
+            loads++;
+            break;
         }
 
         return loads > 0;
@@ -408,12 +435,65 @@ public sealed partial class OsmDetail : Node3D
             return;
         }
 
+        EnqueueLoadedTile(entry, distance, lod, features);
+    }
+
+    private void StartAsyncLoad(int key, OsmTileEntry entry, double distance, Lod lod)
+    {
+        string path = $"{_directory}/osm/{entry.File}";
+        if (!FileAccess.FileExists(path))
+        {
+            GD.PushWarning($"OSM tile missing: {path}");
+            return;
+        }
+
+        string globalPath = ProjectSettings.GlobalizePath(path);
+        if (!System.IO.File.Exists(globalPath))
+        {
+            LoadTile(entry, distance, lod);
+            return;
+        }
+
+        _pendingKeys.Add(key);
+        Task<OsmFeatures?> task = Task.Run(() =>
+        {
+            try
+            {
+                using System.IO.FileStream stream = System.IO.File.OpenRead(globalPath);
+                return JsonSerializer.Deserialize<OsmFeatures>(stream, Options);
+            }
+            catch (Exception error)
+            {
+                GD.PushWarning($"OSM tile unreadable {path}: {error.Message}");
+                return null;
+            }
+        });
+        _pendingLoads.Add(new PendingTileLoad
+        {
+            Key = key,
+            Entry = entry,
+            Distance = distance,
+            Lod = lod,
+            Task = task,
+        });
+    }
+
+    private void EnqueueLoadedTile(
+        OsmTileEntry entry, double distance, Lod lod, OsmFeatures features)
+    {
+        int key = Key(entry.X, entry.Y);
+        if (_tiles.TryGetValue(key, out LoadedTile? existing))
+        {
+            RemoveChild(existing.Node);
+            existing.Node.QueueFree();
+            _tiles.Remove(key);
+        }
+
         var node = new Node3D { Name = $"OsmTile_{entry.X}_{entry.Y}" };
         if (Globe is not null)
             node.Position = new Vector3((float)((entry.X + 0.5) * _tileSize), 0,
                 (float)(-(entry.Y + 0.5) * _tileSize));
         AddChild(node);
-        int key = Key(entry.X, entry.Y);
         _tiles[key] = new LoadedTile
         {
             Node = node,
@@ -436,6 +516,35 @@ public sealed partial class OsmDetail : Node3D
                  + $"{ResidentMegabytes:0.0} MB");
     }
 
+    private void DrainCompletedLoads()
+    {
+        for (int i = _pendingLoads.Count - 1; i >= 0; i--)
+        {
+            PendingTileLoad pending = _pendingLoads[i];
+            if (!pending.Task.IsCompleted)
+            {
+                continue;
+            }
+
+            _pendingLoads.RemoveAt(i);
+            _pendingKeys.Remove(pending.Key);
+            if (!_desiredSet.Contains(pending.Key))
+            {
+                continue;
+            }
+
+            OsmFeatures? features = pending.Task.IsCompletedSuccessfully
+                ? pending.Task.Result
+                : null;
+            if (features is not null)
+            {
+                EnqueueLoadedTile(pending.Entry, pending.Distance, pending.Lod, features);
+            }
+
+            break;
+        }
+    }
+
     public override void _Process(double delta)
     {
         if (!_streaming)
@@ -444,6 +553,7 @@ public sealed partial class OsmDetail : Node3D
         }
 
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
+        DrainCompletedLoads();
         // Stream-stall: draw this frame's build from the shared per-frame budget so the
         // OSM detail streamer cannot add to a frame the terrain/far streamers already
         // filled (the per-subsystem budgets used to sum past 16.7 ms after a spawn).
@@ -536,8 +646,51 @@ public sealed partial class OsmDetail : Node3D
         build.Stage++;
         build.Index = 0;
         build.Tool = null;
+        build.ToolTriangles = 0;
         return build.Stage > 4;
     }
+
+    private void FlushStageBatch(TileBuild build, StandardMaterial3D material, string name)
+    {
+        if (build.Tool is not null && build.ToolTriangles > 0)
+        {
+            AddMesh(build.Node, build.Tool, material, name);
+        }
+
+        build.Tool = null;
+        build.ToolTriangles = 0;
+    }
+
+    private static StandardMaterial3D RoadsMaterial() => new()
+    {
+        AlbedoColor = new Color(0.30f, 0.28f, 0.24f),
+        Roughness = 0.95f,
+        CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+    };
+
+    private static StandardMaterial3D HedgesMaterial() => new()
+    {
+        AlbedoColor = new Color(0.10f, 0.16f, 0.07f),
+        Roughness = 0.98f,
+        CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+    };
+
+    private static StandardMaterial3D BuildingsMaterial() => new()
+    {
+        AlbedoColor = new Color(0.58f, 0.54f, 0.46f),
+        Roughness = 0.9f,
+        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+        CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+    };
+
+    private static StandardMaterial3D WaterwaysMaterial() => new()
+    {
+        AlbedoColor = new Color(0.05f, 0.16f, 0.22f, 0.78f),
+        Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+        Roughness = 0.12f,
+        Metallic = 0.1f,
+        CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+    };
 
     private bool StepRoads(TileBuild build)
     {
@@ -561,7 +714,7 @@ public sealed partial class OsmDetail : Node3D
 
             int end = Math.Min(
                 road.Points.Length - 1, build.PointIndex + RoadSegmentChunk);
-            AddRibbonRange(
+            build.ToolTriangles += AddRibbonRange(
                 build.Tool, _map, road.Points, build.PointIndex, end,
                 RoadWidth(road.Kind), 0.45f);
             build.PointIndex = end;
@@ -571,15 +724,15 @@ public sealed partial class OsmDetail : Node3D
                 build.PointIndex = 0;
             }
 
+            if (build.ToolTriangles >= MaxBatchTriangles)
+            {
+                FlushStageBatch(build, RoadsMaterial(), "OSM_Roads");
+            }
+
             return false;
         }
 
-        AddMesh(build.Node, build.Tool, new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.30f, 0.28f, 0.24f),
-            Roughness = 0.95f,
-            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-        }, "OSM_Roads");
+        FlushStageBatch(build, RoadsMaterial(), "OSM_Roads");
         return NextStage(build);
     }
 
@@ -594,12 +747,7 @@ public sealed partial class OsmDetail : Node3D
         build.Tool ??= NewTool();
         if (build.Index >= hedges.Length)
         {
-            AddMesh(build.Node, build.Tool, new StandardMaterial3D
-            {
-                AlbedoColor = new Color(0.10f, 0.16f, 0.07f),
-                Roughness = 0.98f,
-                CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-            }, "OSM_Hedges");
+            FlushStageBatch(build, HedgesMaterial(), "OSM_Hedges");
             return NextStage(build);
         }
 
@@ -614,12 +762,17 @@ public sealed partial class OsmDetail : Node3D
         // Long field boundaries can contain hundreds of points; bound the work
         // per frame by the segment count, not the hedge count.
         int end = Math.Min(hedge.Length - 1, build.PointIndex + HedgeChunk);
-        AddFenceRange(build.Tool, _map, hedge, build.PointIndex, end, 2.2);
+        build.ToolTriangles += AddFenceRange(build.Tool, _map, hedge, build.PointIndex, end, 2.2);
         build.PointIndex = end;
         if (build.PointIndex >= hedge.Length - 1)
         {
             build.Index++;
             build.PointIndex = 0;
+        }
+
+        if (build.ToolTriangles >= MaxBatchTriangles)
+        {
+            FlushStageBatch(build, HedgesMaterial(), "OSM_Hedges");
         }
 
         return false;
@@ -637,22 +790,21 @@ public sealed partial class OsmDetail : Node3D
         int end = Math.Min(buildings.Length, build.Index + BuildingChunk);
         for (int i = build.Index; i < end; i++)
         {
-            AddBuilding(build.Tool, buildings[i]);
+            build.ToolTriangles += AddBuilding(build.Tool, buildings[i]);
         }
 
         build.Index = end;
         if (build.Index < buildings.Length)
         {
+            if (build.ToolTriangles >= MaxBatchTriangles)
+            {
+                FlushStageBatch(build, BuildingsMaterial(), "OSM_Buildings");
+            }
+
             return false;
         }
 
-        AddMesh(build.Node, build.Tool, new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.58f, 0.54f, 0.46f),
-            Roughness = 0.9f,
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-        }, "OSM_Buildings");
+        FlushStageBatch(build, BuildingsMaterial(), "OSM_Buildings");
         return NextStage(build);
     }
 
@@ -704,7 +856,7 @@ public sealed partial class OsmDetail : Node3D
             int end = Math.Min(
                 water.Points.Length - 1,
                 build.PointIndex + WaterSegmentChunk);
-            AddRibbonRange(
+            build.ToolTriangles += AddRibbonRange(
                 build.Tool, _map, water.Points, build.PointIndex, end,
                 (float)Math.Max(water.Width, 20.0), 1.1f,
                 (_map as CarvedTerrain)?.Waterways);
@@ -715,17 +867,15 @@ public sealed partial class OsmDetail : Node3D
                 build.PointIndex = 0;
             }
 
+            if (build.ToolTriangles >= MaxBatchTriangles)
+            {
+                FlushStageBatch(build, WaterwaysMaterial(), "OSM_Waterways");
+            }
+
             return false;
         }
 
-        AddMesh(build.Node, build.Tool, new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.05f, 0.16f, 0.22f, 0.78f),
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            Roughness = 0.12f,
-            Metallic = 0.1f,
-            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-        }, "OSM_Waterways");
+        FlushStageBatch(build, WaterwaysMaterial(), "OSM_Waterways");
         return NextStage(build);
     }
 
@@ -736,12 +886,12 @@ public sealed partial class OsmDetail : Node3D
         return tool;
     }
 
-    private void AddBuilding(SurfaceTool tool, BuildingWay building)
+    private int AddBuilding(SurfaceTool tool, BuildingWay building)
     {
         double[][]? points = building.Points;
         if (points is null || points.Length < 4)
         {
-            return;
+            return 0;
         }
 
         int n = points.Length - 1;
@@ -776,6 +926,8 @@ public sealed partial class OsmDetail : Node3D
             AddTriangle(tool, a, bt, at);
             AddTriangle(tool, center, at, bt);
         }
+
+        return n * 3;
     }
 
     private void AddWoodPolygon(
@@ -1243,10 +1395,11 @@ public sealed partial class OsmDetail : Node3D
         float width, float lift) =>
         AddRibbonRange(tool, map, points, 0, points.Length - 1, width, lift);
 
-    private static void AddRibbonRange(
+    private static int AddRibbonRange(
         SurfaceTool tool, ITerrainSource map, double[][] points,
         int start, int end, float width, float lift, WaterwayData? waterways = null)
     {
+        int triangles = 0;
         float half = width * 0.5f;
         for (int i = start; i < end; i++)
         {
@@ -1294,21 +1447,29 @@ public sealed partial class OsmDetail : Node3D
                         continue;
                     AddTriangle(tool, a, b, c);
                     AddTriangle(tool, b, d, c);
+                    triangles += 2;
                 }
             }
 
-            void AddClipped(Vector3 a, Vector3 b, Vector3 c) => AddTriangle(tool, a, b, c);
+            void AddClipped(Vector3 a, Vector3 b, Vector3 c)
+            {
+                AddTriangle(tool, a, b, c);
+                triangles++;
+            }
         }
+
+        return triangles;
     }
 
     private static void AddFence(
         SurfaceTool tool, ITerrainSource map, double[][] points, double height) =>
         AddFenceRange(tool, map, points, 0, points.Length - 1, height);
 
-    private static void AddFenceRange(
+    private static int AddFenceRange(
         SurfaceTool tool, ITerrainSource map, double[][] points,
         int start, int end, double height)
     {
+        int triangles = 0;
         for (int i = start; i < end; i++)
         {
             double e0 = points[i][0], n0 = points[i][1];
@@ -1340,8 +1501,11 @@ public sealed partial class OsmDetail : Node3D
 
                 AddTriangle(tool, b0, b1, top1);
                 AddTriangle(tool, b0, top1, top0);
+                triangles += 2;
             }
         }
+
+        return triangles;
     }
 
     private static Vector3 Vertex(

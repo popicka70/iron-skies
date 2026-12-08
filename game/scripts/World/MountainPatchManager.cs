@@ -68,6 +68,7 @@ public sealed class MountainPatchManager : ITerrainSource
     private readonly HashSet<string> _desiredIds = new();
     private readonly List<string> _unloadIds = new();
     private readonly List<TerrainLayer> _patchLayers = new();
+    private volatile TerrainLayer[] _patchLayersSnapshot = Array.Empty<TerrainLayer>();
     private readonly List<TerrainLayer> _allLayers = new();
     private readonly List<PatchChange> _changes = new();
     private long _clock;
@@ -173,7 +174,7 @@ public sealed class MountainPatchManager : ITerrainSource
     public IReadOnlyList<TerrainLayer> Layers => _allLayers;
 
     public double HeightAt(double eastMeters, double northMeters) =>
-        CompositeTerrain.HeightAtWithLayers(_base, _patchLayers, eastMeters, northMeters);
+        CompositeTerrain.HeightAtWithLayers(_base, _patchLayersSnapshot, eastMeters, northMeters);
 
     /// <summary>
     /// Updates which patches should be resident. Returns true when the resident set
@@ -344,5 +345,6 @@ public sealed class MountainPatchManager : ITerrainSource
         _allLayers.Clear();
         _allLayers.AddRange(_base.Layers);
         _allLayers.AddRange(_patchLayers);
+        _patchLayersSnapshot = _patchLayers.ToArray();
     }
 }
