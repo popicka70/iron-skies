@@ -77,6 +77,30 @@ internal sealed partial class WaterwayStreamer : Node3D
         SetProcess(true);
     }
 
+    internal void Prewarm(double east, double north)
+    {
+        if (DisplayServer.GetName() == "headless")
+            return;
+        SetFocus(east, north);
+        int prewarmRadius = Math.Min(_radius, 1);
+        for (int ring = 0; ring <= prewarmRadius; ring++)
+        for (int y = -ring; y <= ring; y++)
+        for (int x = -ring; x <= ring; x++)
+        {
+            Vector2I key = _focus + new Vector2I(x, y);
+            if (!_data.Contains(key) || _meshes.ContainsKey(key) || _failed.Contains(key))
+                continue;
+            WaterwayData.Tile? tile = _data.Get(key);
+            if (tile is null)
+            {
+                _failed.Add(key);
+                continue;
+            }
+            TileMesh mesh = ComputeTileMesh(tile, _data.ReadQuays(key, tile.Vertices.Length), key);
+            CreateNode(key, mesh);
+        }
+    }
+
     private bool InRange(Vector2I key) =>
         System.Math.Abs(key.X - _focus.X) <= _radius && System.Math.Abs(key.Y - _focus.Y) <= _radius;
 

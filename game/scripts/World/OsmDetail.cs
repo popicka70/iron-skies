@@ -19,12 +19,12 @@ public sealed partial class OsmDetail : Node3D
     private const int MaxTreesPerTile = 1500;
     private const double StreamWaterSkipRadius = 8000.0;
     private const double BuildBudgetMilliseconds = 2.0;
-    private const int MaxBatchTriangles = 1500;
+    private const int MaxBatchTriangles = 800;
     private const int MaxConcurrentLoads = 2;
     private const int RoadSegmentChunk = 5;
-    private const int HedgeChunk = 30;
-    private const int BuildingChunk = 30;
-    private const int WaterSegmentChunk = 80;
+    private const int HedgeChunk = 16;
+    private const int BuildingChunk = 20;
+    private const int WaterSegmentChunk = 12;
 
     private enum Lod
     {
