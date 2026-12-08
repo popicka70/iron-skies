@@ -135,7 +135,7 @@ popping in normal flight; an external art review calls it "convincing".
 - [x] Load test: 16 players at ~120 KB/s outbound, 0.9 ms/tick
 - [x] Finer relevance tiers to cut below ~17 KB/s/client
 - [x] Input validation (finite controls, sequence, rate limit) and divergence recovery
-- [ ] Admin commands, kick/ban and whitelist
+- [x] Admin commands, kick/ban and whitelist
 - [x] Launcher (Single Player / Host & Play / Join) and executable CLI dispatch
 - [x] Docker image and dedicated-server deployment workflow
 
