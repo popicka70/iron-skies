@@ -5811,3 +5811,187 @@ class CentralRussianR32Tests(unittest.TestCase):
         # Absent key = off: the same reservoir stays in an earlier pack.
         self.assertFalse(bw.water_excluded(
             {"water": "reservoir", "name": "Воронежское водохранилище"}, {}))
+
+
+class RegistryCrossCheckLowMemTests(unittest.TestCase):
+    """Low-memory numpy cross-check and regression tests for check_structures."""
+
+    @staticmethod
+    def _make_record(rid: int) -> sc.Record:
+        return sc.Record(
+            id=int(rid), east=100.0, north=100.0, elevation=0.0, yaw=0.0,
+            length=10.0, width=6.0, eave=5.0, roof=sc.ROOF_ID["gable"],
+            pitch=40, archetype=sc.ARCHETYPE_ID["house"], variant=0, flags=0)
+
+    @staticmethod
+    def _make_mesh(mid: int) -> sc.Mesh:
+        return sc.Mesh(
+            id=int(mid), archetype=sc.ARCHETYPE_ID["house"], variant=0, flags=0,
+            roof=sc.ROOF_ID["gable"], eave=5.0, elevation=0.0,
+            rings=[[(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)]],
+            triangles=[(0, 1, 2), (0, 2, 3)])
+
+    def _write_bundle(self, root: Path, region_id: str, cells=(), blocks=()) -> None:
+        directory = root / region_id / "structures"
+        (directory / "cells").mkdir(parents=True, exist_ok=True)
+        (directory / "blocks").mkdir(parents=True, exist_ok=True)
+        manifest = {
+            "version": sc.FORMAT_VERSION,
+            "cellSizeMeters": 2000,
+            "blockSizeMeters": 8000,
+            "cells": [],
+            "blocks": [],
+        }
+        for kind, prefix, items, out_key in (
+            ("cells", "c", cells, "cells"),
+            ("blocks", "b", blocks, "blocks"),
+        ):
+            for x, y, rec_ids, mesh_ids in items:
+                records = [self._make_record(rid) for rid in rec_ids]
+                meshes = [self._make_mesh(mid) for mid in mesh_ids]
+                blob = sc.encode_cell(x, y, records, meshes, [])
+                rel = f"{kind}/{prefix}_{x}_{y}.bin"
+                (directory / rel).write_bytes(blob)
+                manifest[out_key].append({
+                    "x": x, "y": y, "file": rel,
+                    "records": len(records), "meshes": len(meshes),
+                    "lines": 0, "bytes": len(blob),
+                })
+        (directory / "manifest.json").write_text(json.dumps(manifest))
+
+    @staticmethod
+    def _write_registry(root: Path, region_ids: list[str]) -> Path:
+        path = root / "structures-regions.toml"
+        quoted = ", ".join(f'"{rid}"' for rid in region_ids)
+        path.write_text(f"regions = [{quoted}]\n")
+        return path
+
+    def test_cross_region_duplicate_cell_record_id_is_detected(self):
+        with tempfile.TemporaryDirectory(prefix="iron-skies-rcheck-") as tmp:
+            root = Path(tmp)
+            oid = (1 << 63) + 1234567
+            self._write_bundle(root, "region-a", cells=[(1, 2, [oid], [])])
+            self._write_bundle(root, "region-b", cells=[(3, 4, [oid], [])])
+            issues, stats = cs.registry_cross_check(
+                self._write_registry(root, ["region-a", "region-b"]), root)
+            self.assertEqual(
+                issues,
+                [f"object id {oid} emitted by region-a cell 1,2 and region-b cell 3,4"])
+            self.assertEqual(stats["regions"], ["region-a", "region-b"])
+            self.assertEqual(stats["cells"], 2)
+            self.assertEqual(stats["sharedCells"], 0)
+
+    def test_cross_region_duplicate_cell_mesh_id_is_detected(self):
+        with tempfile.TemporaryDirectory(prefix="iron-skies-rcheck-") as tmp:
+            root = Path(tmp)
+            mid = 999888777 << 3
+            self._write_bundle(root, "region-a", cells=[(0, 0, [10], [mid])])
+            self._write_bundle(root, "region-b", cells=[(0, 0, [20], [mid])])
+            issues, stats = cs.registry_cross_check(
+                self._write_registry(root, ["region-a", "region-b"]), root)
+            self.assertEqual(
+                issues,
+                [f"object id {mid} emitted by region-a cell 0,0 and region-b cell 0,0"])
+            self.assertEqual(stats["sharedCells"], 1)
+
+    def test_same_region_duplicate_cell_and_block_ids_are_not_flagged(self):
+        # Regression test: previously owners[object_id] = (object_id, label)
+        # compared int != str and falsely flagged same-region duplicates.
+        with tempfile.TemporaryDirectory(prefix="iron-skies-rcheck-") as tmp:
+            root = Path(tmp)
+            self._write_bundle(
+                root, "region-a",
+                cells=[
+                    (0, 0, [100, 100], [200]),
+                    (0, 1, [100], [200]),
+                ],
+                blocks=[
+                    (0, 0, [300, 300], [400]),
+                    (0, 1, [300], [400]),
+                ],
+            )
+            self._write_bundle(
+                root, "region-b",
+                cells=[(1, 0, [101], [201])],
+                blocks=[(1, 0, [301], [401])],
+            )
+            issues, stats = cs.registry_cross_check(
+                self._write_registry(root, ["region-a", "region-b"]), root)
+            self.assertEqual(issues, [])
+            self.assertEqual(stats["cells"], 3)
+            self.assertEqual(stats["blocks"], 3)
+
+    def test_cross_region_block_prism_reuse_allowed_but_block_record_flagged(self):
+        with tempfile.TemporaryDirectory(prefix="iron-skies-rcheck-") as tmp:
+            root = Path(tmp)
+            prism_id = (0 << 32) | 1
+            tower_id = (424242 << 3) | 7
+            # Shared block prism mesh ID across regions is legal.
+            self._write_bundle(
+                root, "region-a",
+                blocks=[(0, 0, [(10 << 3) | 7], [prism_id])],
+            )
+            self._write_bundle(
+                root, "region-b",
+                blocks=[(0, 0, [(20 << 3) | 7], [prism_id])],
+            )
+            issues, stats = cs.registry_cross_check(
+                self._write_registry(root, ["region-a", "region-b"]), root)
+            self.assertEqual(issues, [])
+            self.assertEqual(stats["sharedBlocks"], 1)
+
+            # Shared block record ID (church tower) IS a cross-region collision.
+            self._write_bundle(
+                root, "region-b",
+                blocks=[(0, 0, [tower_id], [prism_id])],
+            )
+            self._write_bundle(
+                root, "region-a",
+                blocks=[(0, 0, [tower_id], [prism_id])],
+            )
+            issues, _stats = cs.registry_cross_check(
+                self._write_registry(root, ["region-a", "region-b"]), root)
+            self.assertEqual(
+                issues,
+                [f"object id {tower_id} emitted by region-a block 0,0 and region-b block 0,0"])
+
+    def test_max_issues_caps_reported_collisions(self):
+        with tempfile.TemporaryDirectory(prefix="iron-skies-rcheck-") as tmp:
+            root = Path(tmp)
+            shared_ids = list(range(1000, 1080))
+            self._write_bundle(root, "region-a", cells=[(0, 0, shared_ids, [])])
+            self._write_bundle(root, "region-b", cells=[(0, 0, shared_ids, [])])
+            issues, stats = cs.registry_cross_check(
+                self._write_registry(root, ["region-a", "region-b"]),
+                root, max_issues=7)
+            self.assertEqual(len(issues), 7)
+            for issue in issues:
+                self.assertIn("emitted by region-a cell 0,0 and region-b cell 0,0", issue)
+            self.assertEqual(stats["cells"], 2)
+            self.assertEqual(stats["sharedCells"], 1)
+
+    def test_decode_failure_reported_without_stopping_cross_check(self):
+        with tempfile.TemporaryDirectory(prefix="iron-skies-rcheck-") as tmp:
+            root = Path(tmp)
+            self._write_bundle(root, "region-a", cells=[(0, 0, [77], [])])
+            self._write_bundle(root, "region-b", cells=[(0, 0, [77], [])])
+            # Corrupt region-a's cell 1,0 file
+            bad_path = root / "region-a" / "structures" / "cells" / "c_1_0.bin"
+            bad_path.write_bytes(b"not-zlib")
+            manifest_path = root / "region-a" / "structures" / "manifest.json"
+            manifest = json.loads(manifest_path.read_text())
+            manifest["cells"].append({
+                "x": 1, "y": 0, "file": "cells/c_1_0.bin",
+                "records": 0, "meshes": 0, "lines": 0, "bytes": 8,
+            })
+            manifest_path.write_text(json.dumps(manifest))
+
+            issues, stats = cs.registry_cross_check(
+                self._write_registry(root, ["region-a", "region-b"]), root)
+            self.assertEqual(len(issues), 2)
+            self.assertTrue(any("region-a cell 1,0: decode failed:" in i for i in issues))
+            self.assertTrue(any(
+                "object id 77 emitted by region-a cell 0,0 and region-b cell 0,0" == i
+                for i in issues))
+            self.assertEqual(stats["cells"], 3)
+
