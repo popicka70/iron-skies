@@ -5353,6 +5353,20 @@
       "globe_only": true
     },
     {
+      "id": "landmark-poltava-holy-cross-monastery",
+      "label": "Holy Cross Exaltation Monastery (Poltava)",
+      "country": "Ukraine",
+      "kind": "landmark",
+      "lat": 49.573159,
+      "lon": 34.57706,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "ukraine-west-1944",
+      "globe_only": true
+    },
+    {
       "id": "landmark-kyiv-lavra-trinity-gate",
       "label": "Holy Gate and Trinity Gate Church, Kyiv Pechersk Lavra",
       "country": "Ukraine",
@@ -5437,6 +5451,20 @@
       "globe_only": true
     },
     {
+      "id": "landmark-poltava-round-square",
+      "label": "Poltava Round Square & Monument of Glory",
+      "country": "Ukraine",
+      "kind": "landmark",
+      "lat": 49.567107,
+      "lon": 34.551161,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "ukraine-west-1944",
+      "globe_only": true
+    },
+    {
       "id": "landmark-potemkin-stairs",
       "label": "Potemkin Stairs and Duc de Richelieu Monument",
       "country": "Ukraine",
@@ -5499,6 +5527,20 @@
       "kind": "landmark",
       "lat": 50.430428,
       "lon": 30.514272,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "ukraine-west-1944",
+      "globe_only": true
+    },
+    {
+      "id": "landmark-soroca-fortress",
+      "label": "Soroca Fortress",
+      "country": "Ukraine",
+      "kind": "landmark",
+      "lat": 48.138844,
+      "lon": 28.305282,
       "altitude_m": 450.0,
       "heading_deg": 0.0,
       "airborne": true,
