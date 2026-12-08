@@ -1,0 +1,490 @@
+using System;
+using IronSkies.FlightModel.Math;
+
+namespace IronSkies.FlightModel.Control;
+
+/// <summary>
+/// User-selectable rendering quality presets.
+/// </summary>
+public enum GraphicsQualityPreset
+{
+    Low = 0,
+    Medium = 1,
+    High = 2,
+    Ultra = 3,
+}
+
+/// <summary>
+/// Tonemapping operator applied to HDR scene radiance.
+/// </summary>
+public enum GraphicsTonemapMode
+{
+    Linear = 0,
+    Reinhardt = 1,
+    Filmic = 2,
+    Aces = 3,
+    Agx = 4,
+}
+
+/// <summary>
+/// Anti-aliasing mode applied to the primary 3D viewport.
+/// </summary>
+public enum GraphicsAntiAliasingMode
+{
+    Off = 0,
+    Fxaa = 1,
+    Msaa2x = 2,
+    Msaa4x = 3,
+}
+
+/// <summary>
+/// Engine-free rendering quality parameter bundle for a <see cref="GraphicsQualityPreset"/>.
+/// All continuous values use deterministic double-precision scalars.
+/// </summary>
+public readonly record struct GraphicsQualityProfile(
+    GraphicsQualityPreset Preset,
+    GraphicsTonemapMode Tonemap,
+    double TonemapExposure,
+    double TonemapWhite,
+    double TonemapAgxContrast,
+    bool GlowEnabled,
+    double GlowIntensity,
+    double GlowBloom,
+    double GlowHdrThreshold,
+    bool SsaoEnabled,
+    double SsaoIntensity,
+    double SsaoRadius,
+    int SsaoQuality,
+    bool SsilEnabled,
+    double SsilIntensity,
+    int DirectionalShadowResolution,
+    int DirectionalShadowFilterQuality,
+    double DirectionalShadowSplitBias,
+    double DirectionalShadowMaxDistance,
+    GraphicsAntiAliasingMode AntiAliasing,
+    int MsaaSamples,
+    bool FxaaEnabled,
+    double TerrainLodScale,
+    double VegetationDetailScale,
+    double CloudDetailScale);
+
+/// <summary>
+/// Deterministic frame-time statistics collected across a fixed benchmark window.
+/// </summary>
+public readonly record struct BenchmarkSummary(
+    int FrameCount,
+    double TotalMs,
+    double MinMs,
+    double MeanMs,
+    double P50Ms,
+    double P95Ms,
+    double P99Ms,
+    double MaxMs,
+    double EffectiveFps)
+{
+    public static readonly BenchmarkSummary Empty = new(0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+}
+
+/// <summary>
+/// Pure deterministic quality-preset catalog, input clamping/parsing, and LOD helpers
+/// without any engine dependencies.
+/// </summary>
+public static class GraphicsQualityModel
+{
+    public const GraphicsQualityPreset DefaultPreset = GraphicsQualityPreset.High;
+    public const double MinExposure = 0.50;
+    public const double MaxExposure = 2.00;
+    public const double DefaultExposure = 1.00;
+    public const double MinDetailScale = 0.25;
+    public const double MaxDetailScale = 2.00;
+    public const double DefaultDetailScale = 1.00;
+
+    private static readonly GraphicsQualityProfile LowProfile = new(
+        Preset: GraphicsQualityPreset.Low,
+        Tonemap: GraphicsTonemapMode.Filmic,
+        TonemapExposure: 1.00,
+        TonemapWhite: 1.00,
+        TonemapAgxContrast: 1.25,
+        GlowEnabled: false,
+        GlowIntensity: 0.00,
+        GlowBloom: 0.00,
+        GlowHdrThreshold: 1.15,
+        SsaoEnabled: false,
+        SsaoIntensity: 0.00,
+        SsaoRadius: 0.00,
+        SsaoQuality: 0,
+        SsilEnabled: false,
+        SsilIntensity: 0.00,
+        DirectionalShadowResolution: 1024,
+        DirectionalShadowFilterQuality: 1,
+        DirectionalShadowSplitBias: 0.035,
+        DirectionalShadowMaxDistance: 4500.0,
+        AntiAliasing: GraphicsAntiAliasingMode.Off,
+        MsaaSamples: 0,
+        FxaaEnabled: false,
+        TerrainLodScale: 0.65,
+        VegetationDetailScale: 0.50,
+        CloudDetailScale: 0.50);
+
+    private static readonly GraphicsQualityProfile MediumProfile = new(
+        Preset: GraphicsQualityPreset.Medium,
+        Tonemap: GraphicsTonemapMode.Aces,
+        TonemapExposure: 1.00,
+        TonemapWhite: 1.15,
+        TonemapAgxContrast: 1.25,
+        GlowEnabled: true,
+        GlowIntensity: 0.24,
+        GlowBloom: 0.04,
+        GlowHdrThreshold: 1.10,
+        SsaoEnabled: false,
+        SsaoIntensity: 0.00,
+        SsaoRadius: 0.00,
+        SsaoQuality: 1,
+        SsilEnabled: false,
+        SsilIntensity: 0.00,
+        DirectionalShadowResolution: 2048,
+        DirectionalShadowFilterQuality: 2,
+        DirectionalShadowSplitBias: 0.025,
+        DirectionalShadowMaxDistance: 6500.0,
+        AntiAliasing: GraphicsAntiAliasingMode.Fxaa,
+        MsaaSamples: 0,
+        FxaaEnabled: true,
+        TerrainLodScale: 0.85,
+        VegetationDetailScale: 0.75,
+        CloudDetailScale: 0.75);
+
+    private static readonly GraphicsQualityProfile HighProfile = new(
+        Preset: GraphicsQualityPreset.High,
+        Tonemap: GraphicsTonemapMode.Aces,
+        TonemapExposure: 1.00,
+        TonemapWhite: 1.25,
+        TonemapAgxContrast: 1.25,
+        GlowEnabled: true,
+        GlowIntensity: 0.35,
+        GlowBloom: 0.07,
+        GlowHdrThreshold: 1.05,
+        SsaoEnabled: true,
+        SsaoIntensity: 1.00,
+        SsaoRadius: 1.00,
+        SsaoQuality: 2,
+        SsilEnabled: false,
+        SsilIntensity: 0.00,
+        DirectionalShadowResolution: 4096,
+        DirectionalShadowFilterQuality: 3,
+        DirectionalShadowSplitBias: 0.018,
+        DirectionalShadowMaxDistance: 8000.0,
+        AntiAliasing: GraphicsAntiAliasingMode.Msaa2x,
+        MsaaSamples: 2,
+        FxaaEnabled: false,
+        TerrainLodScale: 1.00,
+        VegetationDetailScale: 1.00,
+        CloudDetailScale: 1.00);
+
+    private static readonly GraphicsQualityProfile UltraProfile = new(
+        Preset: GraphicsQualityPreset.Ultra,
+        Tonemap: GraphicsTonemapMode.Agx,
+        TonemapExposure: 1.02,
+        TonemapWhite: 2.00,
+        TonemapAgxContrast: 1.25,
+        GlowEnabled: true,
+        GlowIntensity: 0.42,
+        GlowBloom: 0.10,
+        GlowHdrThreshold: 1.00,
+        SsaoEnabled: true,
+        SsaoIntensity: 1.30,
+        SsaoRadius: 1.20,
+        SsaoQuality: 3,
+        SsilEnabled: true,
+        SsilIntensity: 0.45,
+        DirectionalShadowResolution: 8192,
+        DirectionalShadowFilterQuality: 4,
+        DirectionalShadowSplitBias: 0.012,
+        DirectionalShadowMaxDistance: 10000.0,
+        AntiAliasing: GraphicsAntiAliasingMode.Msaa4x,
+        MsaaSamples: 4,
+        FxaaEnabled: false,
+        TerrainLodScale: 1.25,
+        VegetationDetailScale: 1.25,
+        CloudDetailScale: 1.25);
+
+    public static GraphicsQualityProfile ProfileFor(GraphicsQualityPreset preset) => preset switch
+    {
+        GraphicsQualityPreset.Low => LowProfile,
+        GraphicsQualityPreset.Medium => MediumProfile,
+        GraphicsQualityPreset.High => HighProfile,
+        GraphicsQualityPreset.Ultra => UltraProfile,
+        _ => HighProfile,
+    };
+
+    public static GraphicsQualityPreset ParsePreset(string? value) =>
+        TryParsePreset(value, out GraphicsQualityPreset preset) ? preset : DefaultPreset;
+
+    public static bool TryParsePreset(string? value, out GraphicsQualityPreset preset)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            preset = DefaultPreset;
+            return false;
+        }
+
+        ReadOnlySpan<char> trimmed = value.AsSpan().Trim();
+        if (trimmed.Equals("low", StringComparison.OrdinalIgnoreCase))
+        {
+            preset = GraphicsQualityPreset.Low;
+            return true;
+        }
+
+        if (trimmed.Equals("medium", StringComparison.OrdinalIgnoreCase)
+            || trimmed.Equals("med", StringComparison.OrdinalIgnoreCase))
+        {
+            preset = GraphicsQualityPreset.Medium;
+            return true;
+        }
+
+        if (trimmed.Equals("high", StringComparison.OrdinalIgnoreCase))
+        {
+            preset = GraphicsQualityPreset.High;
+            return true;
+        }
+
+        if (trimmed.Equals("ultra", StringComparison.OrdinalIgnoreCase))
+        {
+            preset = GraphicsQualityPreset.Ultra;
+            return true;
+        }
+
+        preset = DefaultPreset;
+        return false;
+    }
+
+    public static string ToConfigString(GraphicsQualityPreset preset) => preset switch
+    {
+        GraphicsQualityPreset.Low => "low",
+        GraphicsQualityPreset.Medium => "medium",
+        GraphicsQualityPreset.High => "high",
+        GraphicsQualityPreset.Ultra => "ultra",
+        _ => "high",
+    };
+
+    public static string DisplayName(GraphicsQualityPreset preset) => preset switch
+    {
+        GraphicsQualityPreset.Low => "Low",
+        GraphicsQualityPreset.Medium => "Medium",
+        GraphicsQualityPreset.High => "High",
+        GraphicsQualityPreset.Ultra => "Ultra",
+        _ => "High",
+    };
+
+    public static double ClampExposure(double exposure) =>
+        ClampFinite(exposure, MinExposure, MaxExposure, DefaultExposure);
+
+    public static double ClampDetailScale(double scale) =>
+        ClampFinite(scale, MinDetailScale, MaxDetailScale, DefaultDetailScale);
+
+    public static double ComputeMeshLodThreshold(double terrainLodScale)
+    {
+        double clamped = ClampDetailScale(terrainLodScale);
+        return 1.0 / clamped;
+    }
+
+    public static double ClampFinite(double value, double min, double max, double fallback)
+    {
+        if (!double.IsFinite(value))
+        {
+            return fallback;
+        }
+
+        return DeterministicMath.Clamp(value, min, max);
+    }
+}
+
+/// <summary>
+/// Pre-allocated, zero-allocation deterministic frame-time collector and percentile
+/// evaluator for benchmark runs.
+/// </summary>
+public sealed class BenchmarkWindow
+{
+    public const int DefaultCapacity = 4096;
+
+    private readonly double[] _samples;
+    private readonly double[] _sorted;
+    private int _count;
+    private double _totalMs;
+
+    public BenchmarkWindow(int capacity = DefaultCapacity)
+    {
+        int validCapacity = capacity < 1 ? 1 : capacity;
+        _samples = new double[validCapacity];
+        _sorted = new double[validCapacity];
+    }
+
+    public int Capacity => _samples.Length;
+    public int Count => _count;
+    public bool IsFull => _count >= _samples.Length;
+
+    public void Reset()
+    {
+        _count = 0;
+        _totalMs = 0.0;
+    }
+
+    public bool RecordFrame(double frameTimeMs)
+    {
+        if (!double.IsFinite(frameTimeMs) || frameTimeMs < 0.0)
+        {
+            return false;
+        }
+
+        if (_count >= _samples.Length)
+        {
+            return false;
+        }
+
+        _samples[_count++] = frameTimeMs;
+        _totalMs += frameTimeMs;
+        return true;
+    }
+
+    public BenchmarkSummary ComputeSummary()
+    {
+        if (_count == 0)
+        {
+            return BenchmarkSummary.Empty;
+        }
+
+        for (int i = 0; i < _count; i++)
+        {
+            _sorted[i] = _samples[i];
+        }
+
+        Span<double> slice = _sorted.AsSpan(0, _count);
+        HeapSort(slice);
+        return BuildSummary(slice, _totalMs);
+    }
+
+    /// <summary>
+    /// Computes deterministic summary statistics over <paramref name="samples"/> using a
+    /// caller-provided <paramref name="scratch"/> buffer without allocating.
+    /// Non-finite or negative entries are skipped.
+    /// </summary>
+    public static BenchmarkSummary Summarize(ReadOnlySpan<double> samples, Span<double> scratch)
+    {
+        int count = 0;
+        double totalMs = 0.0;
+        int limit = samples.Length < scratch.Length ? samples.Length : scratch.Length;
+        for (int i = 0; i < samples.Length && count < limit; i++)
+        {
+            double value = samples[i];
+            if (double.IsFinite(value) && value >= 0.0)
+            {
+                scratch[count++] = value;
+                totalMs += value;
+            }
+        }
+
+        if (count == 0)
+        {
+            return BenchmarkSummary.Empty;
+        }
+
+        Span<double> valid = scratch.Slice(0, count);
+        HeapSort(valid);
+        return BuildSummary(valid, totalMs);
+    }
+
+    private static BenchmarkSummary BuildSummary(ReadOnlySpan<double> sorted, double totalMs)
+    {
+        int count = sorted.Length;
+        double minMs = sorted[0];
+        double maxMs = sorted[count - 1];
+        double meanMs = totalMs / count;
+        double p50Ms = PercentileSorted(sorted, 0.50);
+        double p95Ms = PercentileSorted(sorted, 0.95);
+        double p99Ms = PercentileSorted(sorted, 0.99);
+        double effectiveFps = totalMs > 0.0 ? (count * 1000.0) / totalMs : 0.0;
+
+        return new BenchmarkSummary(
+            FrameCount: count,
+            TotalMs: totalMs,
+            MinMs: minMs,
+            MeanMs: meanMs,
+            P50Ms: p50Ms,
+            P95Ms: p95Ms,
+            P99Ms: p99Ms,
+            MaxMs: maxMs,
+            EffectiveFps: effectiveFps);
+    }
+
+    private static double PercentileSorted(ReadOnlySpan<double> sorted, double quantile)
+    {
+        int n = sorted.Length;
+        if (n == 1)
+        {
+            return sorted[0];
+        }
+
+        double q = DeterministicMath.Clamp(quantile, 0.0, 1.0);
+        double rank = q * (n - 1);
+        int lo = (int)DeterministicMath.Floor(rank);
+        int hi = lo + 1;
+        if (hi >= n)
+        {
+            return sorted[n - 1];
+        }
+
+        double frac = rank - lo;
+        return DeterministicMath.Lerp(sorted[lo], sorted[hi], frac);
+    }
+
+    private static void HeapSort(Span<double> values)
+    {
+        int n = values.Length;
+        for (int i = n / 2 - 1; i >= 0; i--)
+        {
+            SiftDown(values, i, n);
+        }
+
+        for (int end = n - 1; end > 0; end--)
+        {
+            double temp = values[0];
+            values[0] = values[end];
+            values[end] = temp;
+            SiftDown(values, 0, end);
+        }
+    }
+
+    private static void SiftDown(Span<double> values, int root, int count)
+    {
+        int current = root;
+        while (true)
+        {
+            int left = current * 2 + 1;
+            if (left >= count)
+            {
+                break;
+            }
+
+            int largest = current;
+            if (values[left] > values[largest])
+            {
+                largest = left;
+            }
+
+            int right = left + 1;
+            if (right < count && values[right] > values[largest])
+            {
+                largest = right;
+            }
+
+            if (largest == current)
+            {
+                break;
+            }
+
+            double temp = values[current];
+            values[current] = values[largest];
+            values[largest] = temp;
+            current = largest;
+        }
+    }
+}

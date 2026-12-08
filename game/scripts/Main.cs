@@ -253,6 +253,13 @@ public partial class Main : Node3D
     private bool _quitAfterInit;
     private double _quitAfterSeconds;
     private double _quitAfterElapsed;
+    private bool _benchmarkMode;
+    private double _benchmarkSeconds = 4.0;
+    private double _benchmarkWarmupSeconds = 1.5;
+    private double _benchmarkWarmupElapsed;
+    private double _benchmarkMeasureElapsed;
+    private long _benchmarkLastTimestamp;
+    private readonly BenchmarkWindow _benchmarkWindow = new(BenchmarkWindow.DefaultCapacity);
     private string _startLocationId = "airfield";
     private string _theatreRequest = "";
     private bool _telemetryEnabled;
@@ -958,6 +965,25 @@ public partial class Main : Node3D
         }
 
         _autopilot = HasUserFlag("--autopilot");
+        _benchmarkMode = HasUserFlag("--benchmark");
+        if (double.TryParse(
+                ReadUserOption("--benchmark-seconds"),
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
+                out double benchmarkSeconds)
+            && double.IsFinite(benchmarkSeconds) && benchmarkSeconds > 0.0)
+        {
+            _benchmarkSeconds = System.Math.Clamp(benchmarkSeconds, 0.5, 60.0);
+        }
+        if (double.TryParse(
+                ReadUserOption("--benchmark-warmup"),
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
+                out double benchmarkWarmup)
+            && double.IsFinite(benchmarkWarmup) && benchmarkWarmup >= 0.0)
+        {
+            _benchmarkWarmupSeconds = System.Math.Clamp(benchmarkWarmup, 0.0, 30.0);
+        }
 
         // Diagnostic baseline for spec 0015 captures: the pre-0015 base mesh and
         // exponential fog, without the far LOD. Off by default.
@@ -1111,10 +1137,22 @@ public partial class Main : Node3D
             _airStart = true;
         }
 
+        if (_benchmarkMode)
+        {
+            _missionKind = MissionKind.None;
+            _strikeStart = false;
+            _huntStart = false;
+            _bomberStart = false;
+            _missionTest = false;
+            _duel = false;
+            _airStart = true;
+            _autopilot = true;
+        }
+
         _banditCount = _replaying ? 0 : int.TryParse(
             ReadUserOption("--bandits"), out int bandits)
             ? System.Math.Clamp(bandits, 0, 6)
-            : _strikeTest || _gunnerTest || _warmupTest ? 0
+            : _strikeTest || _gunnerTest || _warmupTest || _benchmarkMode ? 0
             : _strikeStart || _huntStart ? 2 : 1;
         if (_huntStart && _banditCount < 1)
         {
@@ -1127,7 +1165,7 @@ public partial class Main : Node3D
         {
             _wingmanCount = int.TryParse(ReadUserOption("--wingmen"), out int wingmen)
                 ? System.Math.Clamp(wingmen, 0, 3)
-                : _duel || _strikeTest || _gunnerTest || _warmupTest ? 0 : 2;
+                : _duel || _strikeTest || _gunnerTest || _warmupTest || _benchmarkMode ? 0 : 2;
         }
 
         if (_takeoffTest)
@@ -1341,7 +1379,7 @@ public partial class Main : Node3D
             && _missionKind == MissionKind.None
             && !_takeoffTest && !_missionTest && !_damageTest
             && !_structuresTest && !_forestsTest
-            && !_formationTest && !_gunnerTest && !_warmupTest
+            && !_formationTest && !_gunnerTest && !_warmupTest && !_benchmarkMode
             && !_strikeStart && !_huntStart && !_bomberStart && !_duel
             && !_milanRoute && _replayData is null;
 
@@ -1420,6 +1458,7 @@ public partial class Main : Node3D
 
         BuildEnvironment();
         BuildTerrain();
+        ApplyGraphicsQuality();
         if (_replayData?.Globe is { } recordedFrame && recordedFrame.TerrainIdentity != _replayTerrainIdentity)
         {
             GD.PushError("The installed terrain catalogs do not match this globe replay.");
@@ -2586,6 +2625,44 @@ public partial class Main : Node3D
                 _quitAfterInit = true;
                 GetTree().Quit();
                 return;
+            }
+        }
+
+        if (_benchmarkMode)
+        {
+            long now = Stopwatch.GetTimestamp();
+            double frameMs = _benchmarkLastTimestamp == 0
+                ? delta * 1000.0
+                : Stopwatch.GetElapsedTime(_benchmarkLastTimestamp, now).TotalMilliseconds;
+            _benchmarkLastTimestamp = now;
+            double dtSec = frameMs / 1000.0;
+            if (_benchmarkWarmupElapsed < _benchmarkWarmupSeconds)
+            {
+                _benchmarkWarmupElapsed += dtSec;
+            }
+            else
+            {
+                _benchmarkMeasureElapsed += dtSec;
+                _benchmarkWindow.RecordFrame(frameMs);
+                if (_benchmarkMeasureElapsed >= _benchmarkSeconds || _benchmarkWindow.IsFull)
+                {
+                    BenchmarkSummary summary = _benchmarkWindow.ComputeSummary();
+                    GD.Print(string.Format(
+                        CultureInfo.InvariantCulture,
+                        "[benchmark] preset={0} frames={1} min_ms={2:F2} mean_ms={3:F2} p50_ms={4:F2} p95_ms={5:F2} p99_ms={6:F2} max_ms={7:F2} fps={8:F1}",
+                        GraphicsQualityModel.ToConfigString(GameSettings.GraphicsQuality),
+                        summary.FrameCount,
+                        summary.MinMs,
+                        summary.MeanMs,
+                        summary.P50Ms,
+                        summary.P95Ms,
+                        summary.P99Ms,
+                        summary.MaxMs,
+                        summary.EffectiveFps));
+                    _quitAfterInit = true;
+                    GetTree().Quit(0);
+                    return;
+                }
             }
         }
 
@@ -5027,6 +5104,7 @@ public partial class Main : Node3D
                     : ground + (structuresStart ? _structuresAgl
                         : dataStartApplied ? startAltitudeAgl
                         : _strikeStart ? 250.0
+                        : _benchmarkMode ? 800.0
                         : _huntStart || _bomberStart || _duel ? 1500.0
                         : 2000.0),
                 speedMs: structuresStart ? _structuresSpeed
@@ -6566,6 +6644,19 @@ public partial class Main : Node3D
         _sun = sun;
         AddChild(sun);
         SkyAtmosphereApplier.PublishCurrent(_atmosphere, sun.Transform.Basis.Z.Normalized());
+        GraphicsQualityApplier.Apply(
+            _environment, GetViewport(), _sun, GameSettings.GraphicsQuality);
+    }
+
+    private void ApplyGraphicsQuality()
+    {
+        GraphicsQualityApplier.Apply(
+            _environment,
+            GetViewport(),
+            _sun,
+            GameSettings.GraphicsQuality,
+            _forests,
+            _clouds);
     }
 
     private void BuildTerrain()
@@ -7573,6 +7664,7 @@ public partial class Main : Node3D
             _keyLegend.Text = LocalizationService.Tr("hud.key_legend_sp");
         }
 
+        ApplyGraphicsQuality();
         ApplyHudAccessibilityStyle();
         if (_sim is not null)
         {
