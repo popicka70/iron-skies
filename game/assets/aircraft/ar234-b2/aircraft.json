@@ -13,14 +13,14 @@
   "wingAreaM2": 26.4,
   "wingSpanM": 14.41,
   "meanChordM": 1.832,
-  "cl0": 0.10,
+  "cl0": 0.1,
   "clAlphaPerRad": 4.5,
-  "clElevatorPerRad": 0.10,
-  "clFlapsPerUnit": 0.30,
+  "clElevatorPerRad": 0.1,
+  "clFlapsPerUnit": 0.3,
   "alphaStallDeg": 15.0,
   "stallBlendDeg": 3.0,
   "cd0": 0.0185,
-  "oswaldEfficiency": 0.80,
+  "oswaldEfficiency": 0.8,
   "cdGear": 0.025,
   "cdFlapsPerUnit": 0.05,
   "cdRadiator": 0.0,
@@ -46,12 +46,18 @@
   "groundEffectStrength": 1.0,
   "propwashLiftFactor": 0.0,
   "criticalMach": 0.75,
-  "machTuckFactor": 0.30,
+  "machTuckFactor": 0.3,
   "buffetStrength": 0.04,
   "wingDropStrength": 0.11,
   "idleRpm": 3000,
   "maxRpm": 8700,
-  "engineSound": { "layout": "jet", "compressorStages": 8, "turbineStages": 1, "compressorBlades": 32, "turbineBlades": 61 },
+  "engineSound": {
+    "layout": "jet",
+    "compressorStages": 8,
+    "turbineStages": 1,
+    "compressorBlades": 32,
+    "turbineBlades": 61
+  },
   "rpmLagSeconds": 2.0,
   "maxManifoldPressureInHg": 36,
   "boostLimitSeconds": 300,
@@ -61,8 +67,16 @@
     {
       "id": "left",
       "type": "jet",
-      "positionM": [0.05, -2.0, 0.195],
-      "thrustAxis": [1, 0, 0],
+      "positionM": [
+        0.05,
+        -2.0,
+        0.195
+      ],
+      "thrustAxis": [
+        1,
+        0,
+        0
+      ],
       "rotation": "none",
       "propellerDiameterM": 0.0,
       "propellerInertiaKgM2": 0.0,
@@ -76,15 +90,23 @@
       "boostLimitSeconds": 300,
       "coolantMaxC": 150,
       "oilMaxC": 120,
-      "jetThrustAltitudeExponent": 0.70,
+      "jetThrustAltitudeExponent": 0.7,
       "jetRamThrustSlope": 0.5,
       "jetFlameoutThrottleRatePerSec": 0.5
     },
     {
       "id": "right",
       "type": "jet",
-      "positionM": [0.05, 2.0, 0.195],
-      "thrustAxis": [1, 0, 0],
+      "positionM": [
+        0.05,
+        2.0,
+        0.195
+      ],
+      "thrustAxis": [
+        1,
+        0,
+        0
+      ],
       "rotation": "none",
       "propellerDiameterM": 0.0,
       "propellerInertiaKgM2": 0.0,
@@ -98,7 +120,7 @@
       "boostLimitSeconds": 300,
       "coolantMaxC": 150,
       "oilMaxC": 120,
-      "jetThrustAltitudeExponent": 0.70,
+      "jetThrustAltitudeExponent": 0.7,
       "jetRamThrustSlope": 0.5,
       "jetFlameoutThrottleRatePerSec": 0.5
     }
@@ -115,7 +137,11 @@
   "gearTravelSeconds": 10.0,
   "gear": [
     {
-      "contact": [-0.95, -0.75, 1.86],
+      "contact": [
+        -0.95,
+        -0.75,
+        1.86
+      ],
       "spring": 420000,
       "damping": 42000,
       "maxCompression": 0.45,
@@ -124,7 +150,11 @@
       "braked": true
     },
     {
-      "contact": [-0.95, 0.75, 1.86],
+      "contact": [
+        -0.95,
+        0.75,
+        1.86
+      ],
       "spring": 420000,
       "damping": 42000,
       "maxCompression": 0.45,
@@ -133,7 +163,11 @@
       "braked": true
     },
     {
-      "contact": [3.15, 0.0, 1.86],
+      "contact": [
+        3.15,
+        0.0,
+        1.86
+      ],
       "spring": 200000,
       "damping": 20000,
       "maxCompression": 0.45,
@@ -143,5 +177,6 @@
       "steerable": true
     }
   ],
-  "structuralHealth": 3000.0
+  "structuralHealth": 3000.0,
+  "fixedElevatorTabBias": -0.02805
 }

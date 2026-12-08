@@ -37,14 +37,32 @@
   "izzKgM2": 1160000,
   "maxStaticThrustN": 23800,
   "fuelBurnKgPerSecondAtFullThrottle": 0.188,
-  "propellerEfficiency": 0.80,
+  "propellerEfficiency": 0.8,
   "criticalMach": 0.64,
   "machTuckFactor": 0.28,
   "buffetStrength": 0.03,
   "wingDropStrength": 0.08,
   "idleRpm": 550,
   "maxRpm": 2800,
-  "engineSound": { "layout": "radial14", "cylinders": 14, "displacementL": 38.7, "exhaust": "collector", "outletCount": 1, "outletDiameterM": 0.122, "outletNote": "Estimated equivalent diameter of collector exit pipe.", "propRatio": 0.4444, "blades": 3, "boostDrive": "gear", "boostStages": 1, "boostRatios": [6.7, 8.7], "boostVanes": 14, "shiftM": 2650 },
+  "engineSound": {
+    "layout": "radial14",
+    "cylinders": 14,
+    "displacementL": 38.7,
+    "exhaust": "collector",
+    "outletCount": 1,
+    "outletDiameterM": 0.122,
+    "outletNote": "Estimated equivalent diameter of collector exit pipe.",
+    "propRatio": 0.4444,
+    "blades": 3,
+    "boostDrive": "gear",
+    "boostStages": 1,
+    "boostRatios": [
+      6.7,
+      8.7
+    ],
+    "boostVanes": 14,
+    "shiftM": 2650
+  },
   "rpmLagSeconds": 1.6,
   "maxManifoldPressureInHg": 46.7,
   "coolantMaxC": 250,
@@ -55,36 +73,120 @@
   "takeoffTimeLimitS": 300,
   "takeoffAltitudeLimitM": 1200,
   "superchargerGears": [
-    { "ratedPowerHp": 1675, "fullThrottleHeightM": 1371.6 },
-    { "ratedPowerHp": 1455, "fullThrottleHeightM": 3657.6 }
+    {
+      "ratedPowerHp": 1675,
+      "fullThrottleHeightM": 1371.6
+    },
+    {
+      "ratedPowerHp": 1455,
+      "fullThrottleHeightM": 3657.6
+    }
   ],
   "engines": [
-    { "id": "left-inner",  "positionM": [3.81, -3.78, 0.41], "rotation": "cw", "propellerDiameterM": 3.96 },
-    { "id": "right-inner", "positionM": [3.81,  3.78, 0.41], "rotation": "cw", "propellerDiameterM": 3.96 },
-    { "id": "left-outer",  "positionM": [2.88, -7.72, 0.23], "rotation": "cw", "propellerDiameterM": 3.96 },
-    { "id": "right-outer", "positionM": [2.88,  7.72, 0.23], "rotation": "cw", "propellerDiameterM": 3.96 }
+    {
+      "id": "left-inner",
+      "positionM": [
+        3.81,
+        -3.78,
+        0.41
+      ],
+      "rotation": "cw",
+      "propellerDiameterM": 3.96
+    },
+    {
+      "id": "right-inner",
+      "positionM": [
+        3.81,
+        3.78,
+        0.41
+      ],
+      "rotation": "cw",
+      "propellerDiameterM": 3.96
+    },
+    {
+      "id": "left-outer",
+      "positionM": [
+        2.88,
+        -7.72,
+        0.23
+      ],
+      "rotation": "cw",
+      "propellerDiameterM": 3.96
+    },
+    {
+      "id": "right-outer",
+      "positionM": [
+        2.88,
+        7.72,
+        0.23
+      ],
+      "rotation": "cw",
+      "propellerDiameterM": 3.96
+    }
   ],
   "gear": [
-    { "contact": [0.80, -3.78, 3.49], "spring": 465000, "damping": 47000, "maxCompression": 0.52,
-      "rollingFriction": 0.027, "lateralFriction": 0.91, "braked": true },
-    { "contact": [0.80, 3.78, 3.49], "spring": 465000, "damping": 47000, "maxCompression": 0.52,
-      "rollingFriction": 0.027, "lateralFriction": 0.91, "braked": true },
-    { "contact": [-11.66, 0, 1.78], "spring": 155000, "damping": 17000, "maxCompression": 0.35,
-      "rollingFriction": 0.045, "lateralFriction": 0.55, "braked": false }
+    {
+      "contact": [
+        0.8,
+        -3.78,
+        3.49
+      ],
+      "spring": 465000,
+      "damping": 47000,
+      "maxCompression": 0.52,
+      "rollingFriction": 0.027,
+      "lateralFriction": 0.91,
+      "braked": true
+    },
+    {
+      "contact": [
+        0.8,
+        3.78,
+        3.49
+      ],
+      "spring": 465000,
+      "damping": 47000,
+      "maxCompression": 0.52,
+      "rollingFriction": 0.027,
+      "lateralFriction": 0.91,
+      "braked": true
+    },
+    {
+      "contact": [
+        -11.66,
+        0,
+        1.78
+      ],
+      "spring": 155000,
+      "damping": 17000,
+      "maxCompression": 0.35,
+      "rollingFriction": 0.045,
+      "lateralFriction": 0.55,
+      "braked": false
+    }
   ],
   "trim": {
     "elevator": true,
     "aileron": true,
     "rudder": true
   },
-  "trimElevatorAuthority": 0.30,
-  "trimAileronAuthority": 0.20,
+  "trimElevatorAuthority": 0.3,
+  "trimAileronAuthority": 0.2,
   "trimRudderAuthority": 0.23,
   "gearTravelSeconds": 11.0,
   "flapTravelSeconds": 6.0,
   "groundEffectStrength": 0.24,
   "propwashLiftFactor": 0.14,
   "structuralHealth": 6500,
-  "takeoff": { "rotateSpeedMs": 47.6, "takeoffPitchDeg": 8.5, "takeoffFlaps": 0.65 },
-  "weapons": []
+  "takeoff": {
+    "rotateSpeedMs": 47.6,
+    "takeoffPitchDeg": 8.5,
+    "takeoffFlaps": 0.65
+  },
+  "weapons": [],
+  "propellerGearRatio": 0.4444,
+  "pFactorStrength": 0.45,
+  "finOffsetDeg": 0.03,
+  "wingWashInDiffDeg": 0.1942,
+  "fixedElevatorTabBias": -0.01435
 }

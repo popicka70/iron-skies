@@ -52,7 +52,13 @@
   "wingDropStrength": 0.14,
   "idleRpm": 3000,
   "maxRpm": 8700,
-  "engineSound": { "layout": "jet", "compressorStages": 8, "turbineStages": 1, "compressorBlades": 32, "turbineBlades": 61 },
+  "engineSound": {
+    "layout": "jet",
+    "compressorStages": 8,
+    "turbineStages": 1,
+    "compressorBlades": 32,
+    "turbineBlades": 61
+  },
   "rpmLagSeconds": 2.0,
   "maxManifoldPressureInHg": 36,
   "boostLimitSeconds": 300,
@@ -161,7 +167,7 @@
     },
     {
       "contact": [
-        3.30,
+        3.3,
         0.0,
         2.015
       ],
@@ -236,5 +242,6 @@
       ]
     }
   ],
-  "structuralHealth": 3000.0
+  "structuralHealth": 3000.0,
+  "fixedElevatorTabBias": -0.0375
 }

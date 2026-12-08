@@ -21,7 +21,7 @@
   "stallBlendDeg": 2.5,
   "cd0": 0.0268,
   "oswaldEfficiency": 0.74,
-  "cdGear": 0.030,
+  "cdGear": 0.03,
   "cdFlapsPerUnit": 0.055,
   "cdRadiator": 0.006,
   "cyBetaPerRad": 0.35,
@@ -31,7 +31,7 @@
   "cmQ": -16.0,
   "clBetaPerRad": -0.07,
   "clAileronPerRad": 0.045,
-  "clP": -0.90,
+  "clP": -0.9,
   "cnBetaPerRad": 0.12,
   "cnRudderPerRad": 0.055,
   "cnR": -0.18,
@@ -40,7 +40,7 @@
   "izzKgM2": 60000.0,
   "maxStaticThrustN": 12500.0,
   "fuelBurnKgPerSecondAtFullThrottle": 0.28,
-  "propellerEfficiency": 0.80,
+  "propellerEfficiency": 0.8,
   "cnAileronPerRad": -0.014,
   "clRudderPerRad": 0.012,
   "groundEffectStrength": 1.0,
@@ -53,8 +53,70 @@
   "idleRpm": 600,
   "maxRpm": 3000,
   "engineSound": [
-    { "layout": "v12", "cylinders": 12, "displacementL": 28.0, "firingOrder": [1, 12, 5, 8, 3, 10, 6, 7, 2, 11, 4, 9], "exhaust": "turbo", "outletCount": 1, "outletDiameterM": 0.095, "outletNote": "Single effective turbo outlet; estimated equivalent diameter.", "propRatio": 0.5, "blades": 3, "boostDrive": "gear", "boostStages": 1, "boostRatios": [8.1], "boostVanes": 14, "turboMaxRpm": 24000 },
-    { "layout": "v12", "cylinders": 12, "displacementL": 28.0, "firingOrder": [1, 8, 5, 10, 3, 7, 6, 11, 2, 9, 4, 12], "exhaust": "turbo", "outletCount": 1, "outletDiameterM": 0.095, "outletNote": "Single effective turbo outlet; estimated equivalent diameter.", "propRatio": 0.5, "blades": 3, "boostDrive": "gear", "boostStages": 1, "boostRatios": [8.1], "boostVanes": 14, "turboMaxRpm": 24000 }
+    {
+      "layout": "v12",
+      "cylinders": 12,
+      "displacementL": 28.0,
+      "firingOrder": [
+        1,
+        12,
+        5,
+        8,
+        3,
+        10,
+        6,
+        7,
+        2,
+        11,
+        4,
+        9
+      ],
+      "exhaust": "turbo",
+      "outletCount": 1,
+      "outletDiameterM": 0.095,
+      "outletNote": "Single effective turbo outlet; estimated equivalent diameter.",
+      "propRatio": 0.5,
+      "blades": 3,
+      "boostDrive": "gear",
+      "boostStages": 1,
+      "boostRatios": [
+        8.1
+      ],
+      "boostVanes": 14,
+      "turboMaxRpm": 24000
+    },
+    {
+      "layout": "v12",
+      "cylinders": 12,
+      "displacementL": 28.0,
+      "firingOrder": [
+        1,
+        8,
+        5,
+        10,
+        3,
+        7,
+        6,
+        11,
+        2,
+        9,
+        4,
+        12
+      ],
+      "exhaust": "turbo",
+      "outletCount": 1,
+      "outletDiameterM": 0.095,
+      "outletNote": "Single effective turbo outlet; estimated equivalent diameter.",
+      "propRatio": 0.5,
+      "blades": 3,
+      "boostDrive": "gear",
+      "boostStages": 1,
+      "boostRatios": [
+        8.1
+      ],
+      "boostVanes": 14,
+      "turboMaxRpm": 24000
+    }
   ],
   "rpmLagSeconds": 1.5,
   "maxManifoldPressureInHg": 54.0,
@@ -64,15 +126,56 @@
   "engines": [
     {
       "id": "left",
-      "positionM": [2.35, -2.48, 0.06],
-      "thrustAxis": [1, 0, 0],
+      "positionM": [
+        2.35,
+        -2.48,
+        0.06
+      ],
+      "thrustAxis": [
+        1,
+        0,
+        0
+      ],
       "rotation": "ccw",
       "propellerDiameterM": 3.51,
       "propellerInertiaKgM2": 30.0,
-      "enginePowerHp": [[0, 1425], [3000, 1490], [6000, 1425], [7620, 1425], [9000, 1200], [11000, 850], [12500, 450], [13400, 250]],
+      "enginePowerHp": [
+        [
+          0,
+          1425
+        ],
+        [
+          3000,
+          1490
+        ],
+        [
+          6000,
+          1425
+        ],
+        [
+          7620,
+          1425
+        ],
+        [
+          9000,
+          1200
+        ],
+        [
+          11000,
+          850
+        ],
+        [
+          12500,
+          450
+        ],
+        [
+          13400,
+          250
+        ]
+      ],
       "maxStaticThrustN": 12500.0,
       "fuelBurnKgPerSecondAtFullThrottle": 0.28,
-      "propellerEfficiency": 0.80,
+      "propellerEfficiency": 0.8,
       "idleRpm": 600,
       "maxRpm": 3000,
       "rpmLagSeconds": 1.5,
@@ -83,15 +186,56 @@
     },
     {
       "id": "right",
-      "positionM": [2.35, 2.48, 0.06],
-      "thrustAxis": [1, 0, 0],
+      "positionM": [
+        2.35,
+        2.48,
+        0.06
+      ],
+      "thrustAxis": [
+        1,
+        0,
+        0
+      ],
       "rotation": "cw",
       "propellerDiameterM": 3.51,
       "propellerInertiaKgM2": 30.0,
-      "enginePowerHp": [[0, 1425], [3000, 1490], [6000, 1425], [7620, 1425], [9000, 1200], [11000, 850], [12500, 450], [13400, 250]],
+      "enginePowerHp": [
+        [
+          0,
+          1425
+        ],
+        [
+          3000,
+          1490
+        ],
+        [
+          6000,
+          1425
+        ],
+        [
+          7620,
+          1425
+        ],
+        [
+          9000,
+          1200
+        ],
+        [
+          11000,
+          850
+        ],
+        [
+          12500,
+          450
+        ],
+        [
+          13400,
+          250
+        ]
+      ],
       "maxStaticThrustN": 12500.0,
       "fuelBurnKgPerSecondAtFullThrottle": 0.28,
-      "propellerEfficiency": 0.80,
+      "propellerEfficiency": 0.8,
       "idleRpm": 600,
       "maxRpm": 3000,
       "rpmLagSeconds": 1.5,
@@ -113,7 +257,11 @@
   "gearTravelSeconds": 10.0,
   "gear": [
     {
-      "contact": [-0.95, -2.48, 2.30],
+      "contact": [
+        -0.95,
+        -2.48,
+        2.3
+      ],
       "spring": 350000,
       "damping": 38000,
       "maxCompression": 0.45,
@@ -122,7 +270,11 @@
       "braked": true
     },
     {
-      "contact": [-0.95, 2.48, 2.30],
+      "contact": [
+        -0.95,
+        2.48,
+        2.3
+      ],
       "spring": 350000,
       "damping": 38000,
       "maxCompression": 0.45,
@@ -131,7 +283,11 @@
       "braked": true
     },
     {
-      "contact": [1.75, 0.0, 2.30],
+      "contact": [
+        1.75,
+        0.0,
+        2.3
+      ],
       "spring": 220000,
       "damping": 22000,
       "maxCompression": 0.45,
@@ -151,7 +307,11 @@
       "dispersion": 0.003,
       "projectileMassKg": 0.046,
       "recoilGasFactor": 1.16,
-      "muzzle": [3.45, -0.16, 0.10]
+      "muzzle": [
+        3.45,
+        -0.16,
+        0.1
+      ]
     },
     {
       "name": "M2 .50 (R upper)",
@@ -162,7 +322,11 @@
       "dispersion": 0.003,
       "projectileMassKg": 0.046,
       "recoilGasFactor": 1.16,
-      "muzzle": [3.45, 0.16, 0.10]
+      "muzzle": [
+        3.45,
+        0.16,
+        0.1
+      ]
     },
     {
       "name": "M2 .50 (L lower)",
@@ -173,7 +337,11 @@
       "dispersion": 0.003,
       "projectileMassKg": 0.046,
       "recoilGasFactor": 1.16,
-      "muzzle": [3.45, -0.30, 0.04]
+      "muzzle": [
+        3.45,
+        -0.3,
+        0.04
+      ]
     },
     {
       "name": "M2 .50 (R lower)",
@@ -184,7 +352,11 @@
       "dispersion": 0.003,
       "projectileMassKg": 0.046,
       "recoilGasFactor": 1.16,
-      "muzzle": [3.45, 0.30, 0.04]
+      "muzzle": [
+        3.45,
+        0.3,
+        0.04
+      ]
     },
     {
       "name": "Hispano M2 20 mm",
@@ -193,10 +365,17 @@
       "ammo": 150,
       "damage": 10,
       "dispersion": 0.004,
-      "projectileMassKg": 0.130,
+      "projectileMassKg": 0.13,
       "recoilGasFactor": 1.37,
-      "muzzle": [3.47, 0.0, 0.18]
+      "muzzle": [
+        3.47,
+        0.0,
+        0.18
+      ]
     }
   ],
-  "structuralHealth": 2800.0
+  "structuralHealth": 2800.0,
+  "propellerGearRatio": 0.5,
+  "pFactorStrength": 0.45,
+  "fixedElevatorTabBias": 0.00075
 }

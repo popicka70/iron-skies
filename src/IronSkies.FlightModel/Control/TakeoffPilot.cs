@@ -14,12 +14,13 @@ public sealed class TakeoffPilot
     private const double RotationTargetRad = 0.20;
     private readonly AircraftDefinition _definition;
     private readonly bool _tricycle;
-    private readonly double _singleEngineRotationSign;
     private readonly double _groundPitchTargetRad;
     private double _elapsedSeconds;
     private double _initialAltitudeM;
     private double _groundPitchRad;
     private double _targetHeadingRad;
+    private double _bankIntegral;
+    private double _headingIntegral;
     private bool _initialized;
     private bool _groundPitchCaptured;
 
@@ -31,9 +32,6 @@ public sealed class TakeoffPilot
         _groundPitchTargetRad = _tricycle
             ? DeterministicMath.Atan2(
                 mainZ - nose.ContactBody.Z, nose.ContactBody.X - mainX)
-            : 0.0;
-        _singleEngineRotationSign = definition.EngineCount == 1
-            ? definition.EngineUnits[0].RotationSign
             : 0.0;
     }
 
@@ -84,13 +82,32 @@ public sealed class TakeoffPilot
         MaximumHeadingErrorRad = DeterministicMath.Max(
             MaximumHeadingErrorRad, DeterministicMath.Abs(headingError));
 
+        double throttleProgress = DeterministicMath.Clamp(
+            _elapsedSeconds / _definition.Takeoff.ThrottleRampSeconds, 0.0, 1.0);
+        double throttle = 0.50 + 0.50 * throttleProgress;
+
+        if (!telemetry.OnGround || telemetry.SpeedMs >= 15.0)
+        {
+            _bankIntegral = DeterministicMath.Clamp(
+                _bankIntegral + bank * dt, -0.35, 0.35);
+        }
+        if (!telemetry.OnGround || telemetry.SpeedMs >= 18.0)
+        {
+            _headingIntegral = DeterministicMath.Clamp(
+                _headingIntegral + headingError * dt, -0.50, 0.50);
+        }
+
+        double rudderLimit = telemetry.OnGround
+            ? DeterministicMath.Clamp(0.25 + 0.60 * (telemetry.SpeedMs - 8.0) / 22.0, 0.25, 0.85)
+            : 1.0;
         double aileron = DeterministicMath.Clamp(
-            bank * 3.0 - state.AngularVelocityBody.X * 0.8, -1.0, 1.0);
-        bool clockwiseSingle = _singleEngineRotationSign > 0.0;
-        double rudderLimit = telemetry.OnGround && !clockwiseSingle ? 0.6 : 1.0;
+            bank * 7.5 + _bankIntegral * 2.8 - state.AngularVelocityBody.X * 2.0,
+            -1.0, 1.0);
+        // Balanced heading PID with strong yaw-rate damping across crest skips.
+        double headingGain = telemetry.OnGround ? 2.8 : 3.2;
         double rudder = DeterministicMath.Clamp(
-            headingError * (clockwiseSingle ? 1.0 : 0.8)
-                - state.AngularVelocityBody.Z * (clockwiseSingle ? 0.8 : 0.3),
+            headingError * headingGain + _headingIntegral * 1.4
+                - state.AngularVelocityBody.Z * 2.3,
             -rudderLimit, rudderLimit);
         double pitchRate = state.AngularVelocityBody.Y;
         double speed = telemetry.SpeedMs;
@@ -104,7 +121,10 @@ public sealed class TakeoffPilot
             bool clearOfRunway = state.Position.Z > _initialAltitudeM + 0.5;
             if (!_tricycle && !clearOfRunway)
             {
-                elevator = 0.14;
+                double targetRotatePitch = DeterministicMath.Max(_groundPitchRad, 0.14);
+                double rateCmd = DeterministicMath.Clamp((targetRotatePitch - pitch) * 2.5, 0.0, 0.12);
+                elevator = DeterministicMath.Clamp(
+                    0.22 + (rateCmd - pitchRate) * 6.0, 0.18, 0.95);
             }
             else
             {
@@ -129,15 +149,17 @@ public sealed class TakeoffPilot
                     targetPitchRate = DeterministicMath.Clamp(
                         targetPitchRate, -0.12,
                         DeterministicMath.Max(0.0, (targetPitch - pitch) * 2.0));
+                    double rateGain = _tricycle && telemetry.OnGround ? 12.0 : 8.0;
                     elevator = DeterministicMath.Clamp(
-                        (targetPitchRate - pitchRate) * 8.0, -1.0, 1.0);
+                        (targetPitchRate - pitchRate) * rateGain, -1.0, 1.0);
                 }
             }
         }
         else if (!telemetry.OnGround)
         {
+            double airPitchTarget = DeterministicMath.Max(0.08, _groundPitchRad - 0.03);
             elevator = DeterministicMath.Clamp(
-                (0.08 - pitch) * 4.0 - pitchRate * 0.8, -1.0, 1.0);
+                (airPitchTarget - pitch) * 4.0 - pitchRate * 0.8, -1.0, 1.0);
         }
         else
         {
@@ -163,9 +185,6 @@ public sealed class TakeoffPilot
                 (targetPitch - pitch) * 8.0 - pitchRate * 1.5, -1.0, 0.0);
         }
 
-        double throttleProgress = DeterministicMath.Clamp(
-            _elapsedSeconds / _definition.Takeoff.ThrottleRampSeconds, 0.0, 1.0);
-        double throttle = 0.50 + 0.50 * throttleProgress;
         return new Controls(
             Elevator: elevator,
             Aileron: aileron,

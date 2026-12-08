@@ -117,7 +117,7 @@ public sealed class Bf110DataTests
 
         double trimElevator = 0.0;
         double trimAileron = 0.0;
-        const double rudderTrim = -0.30;
+        const double rudderTrim = -0.422;
         double maxAltitudeError = 0.0;
         for (int i = 0; i < 20 * 240; i++)
         {
