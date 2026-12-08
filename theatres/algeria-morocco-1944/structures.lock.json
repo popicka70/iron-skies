@@ -1,0 +1,46 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R5_C18": "efe756fea1cf8e004c2c41639a2d2da3655aca612186b7ee9945bb63e37787cd",
+      "R5_C19": "ecb50f923a0e9e2e846c299618e99021f51a19fc41e65c787187a081efa45597",
+      "R6_C18": "56382d4ca0f4da08b6a8222e965c2c891df140791300dbf689b74e84b522a04b",
+      "R6_C19": "e4420579c88bff993cfdf1c4593aed8de9dfeb76cd1d13e5f4769bdec52fe64f"
+    },
+    "tiles": [
+      "R5_C18",
+      "R5_C19",
+      "R6_C18",
+      "R6_C19"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 302506543,
+      "file": "algeria-261207.osm.pbf",
+      "region": "africa/algeria",
+      "sha256": "c1842ad3541c8dfae6457466a16eece583b9663a74c6aeca5d3c8d7cfe1fb4e4"
+    },
+    {
+      "bytes": 245067013,
+      "file": "morocco-261207.osm.pbf",
+      "region": "africa/morocco",
+      "sha256": "f98b75244249ce9d0f05128be9f1094a64b9cd44d0b1c1d84161ce7ab099ed2b"
+    }
+  ],
+  "poly": [
+    {
+      "bytes": 4039,
+      "file": "algeria.poly",
+      "region": "africa/algeria",
+      "sha256": "5a4929e6cc7ea88bb518697c87ef13fdce2021227b587b92d370b91f8e02e1ea"
+    },
+    {
+      "bytes": 2383,
+      "file": "morocco.poly",
+      "region": "africa/morocco",
+      "sha256": "ebdb411139e60929150dfcfff1e12674fb0f6675bb5e6c615e77cd6c5ed6d53e"
+    }
+  ]
+}

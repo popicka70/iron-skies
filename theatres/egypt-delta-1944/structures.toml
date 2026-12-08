@@ -1,0 +1,34 @@
+# World structures inputs for egypt-delta-1944 (spec 0025 Phase 3).
+# tools/mapgen/fetch_structure_sources.py downloads and verifies these sources;
+# tools/mapgen/build_structures.py reads them. Exact files and SHA-256 sums are
+# pinned in structures.lock.json next to this file (`--repin` rewrites it).
+#
+# Covers northern Egypt, the Western Desert coast, the Nile Delta and Suez
+# Canal (Sallum, Mersa Matruh, El Alamein, Alexandria, Cairo, Port Said, Suez)
+# clipped to [24.5, 27.5, 35.0, 32.0] inside the geodetic GLO-90 catalog
+# (--globe only).
+
+era = "northafrica"
+cell_size_m = 2000
+block_size_m = 8000
+
+[region]
+# Snapped from [24.5, 27.5, 35.0, 32.0] via structures_common.projected_region_bounds.
+bounds_m = [2448000, -2096000, 3720000, -1192000] # west, south, east, north
+tier = "A"
+palette = "northafrica"
+ownership = "extracts"
+ownership_clip_deg = [24.5, 27.5, 35.0, 32.0]
+height_source = "geodetic"
+
+[osm]
+provider = "geofabrik"
+extracts = ["africa/egypt"]
+licence = "ODbL 1.0"
+attribution = "© OpenStreetMap contributors"
+
+[ghsl]
+product = "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100"
+version = "V1-0"
+licence = "CC BY 4.0"
+attribution = "GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; modified: thresholded into an era mask"
