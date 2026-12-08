@@ -248,6 +248,28 @@ The changeovers and full-throttle density ratios are precomputed once in the
 `SuperchargerGearbox`, so the run-time evaluation is allocation-free and
 deterministic. Absent the key the single `enginePowerHp` curve is used,
 byte-identical (every existing golden trajectory and take-off unchanged).
+`EngineModel` exposes the active `SuperchargerStageIndex` (0 = NA/jet, 1 = MS/low,
+2 = FS/high), `ActiveSuperchargerStage`, and `SuperchargerMode` (`Auto` crossover
+or manual `Low`/`High` lock, cycled via `CycleSuperchargerMode()` / `U`).
+
+**Mixture leaning (`mixtureLeaningEnabled`, `autoMixtureControl`):** When
+`mixtureLeaningEnabled` is `false` (default, and all jets), `EngineModel` keeps the
+legacy binary cutoff (`mixtureInput > 0.1 ? 1 : 0`). When enabled on the 24 piston
+aircraft:
+- `mixtureInput <= 0.10` cuts fuel flow and power (`0.0`).
+- **Auto mixture (`autoMixtureControl: true`, 17 types):** Bendix-Stromberg/SU
+  pressure carburetors and Bosch/Junkers direct injection compensate for air
+  density `σ`: `>= 0.80` is **AUTO RICH** (`1.0` power, `1.0` fuel scale),
+  `0.50..0.75` is **AUTO LEAN** (`0.94` power, `0.85` fuel scale, slight thermal
+  rise), and `0.10..0.50` tapers smoothly to lean cutout below `0.20`.
+- **Manual mixture (`autoMixtureControl: false`, 7 types):** equivalence ratio
+  `φ_eq = mixtureInput / max(0.20, σ)` keeps sea-level takeoff/cruise (`σ >= 0.92`,
+  `mixtureInput >= 0.80`) on the exact `1.0` plateau (`BestPowerMixture = 0.85`),
+  loses power and burns excess fuel when left overly rich at altitude (tapering to
+  `RichCutoutRatio = 2.4`), recovers `1.0` power when leaned to `~0.85·σ`, saves ~15%
+  fuel flow at `BestEconomyMixture ~ 0.65·σ`, and cuts out below `LeanCutoutRatio = 0.45`.
+  Keyboard (`I`/`O`, `U` supercharger) and HOTAS bindings/HUD indicators update
+  zero-allocation via `HudEngineGaugeModel` and `HudEnginePanel`.
 
 ### Propeller
 
