@@ -15,7 +15,11 @@ below-grade yard slab.  The 30 m tile set samples 404.2-416.8 m over the ring
 (12.7 m on the Clermont mound), so the model opts into ground_fit = max_skirt.
 
 Colours are an interpretation of the near-black Volvic lava, the darker lead
-roofs and the unlit glazing; no third-party art is embedded.
+roofs and the unlit glazing; no third-party art is embedded.  Round 3 (wave
+13A) darkens the basalt to a charcoal-black albedo (it read mid-grey in the
+noon Forward+ capture), rebuilds the flying buttresses as masonry flyers on
+weighted pinnacle piers, and breaks the smooth spires with ribs, crocket
+courses, lancet slits and string courses.
 """
 
 import math
@@ -133,8 +137,23 @@ def gable_y(m, x0, x1, y0, y1, z_eave, z_ridge, mat):
           [(0, 1, 2), (4, 3, 5), (0, 2, 5, 3), (2, 1, 4, 5)], mat)
 
 
-def spire(m, cx, cy, z, r0, apex, mat, sides=8):
-    """Octagonal stone spire with a slightly concave profile."""
+def collar(m, cx, cy, z, r, height, mat, sides=8):
+    """A projecting string course ring around a spire/tower."""
+    n = sides
+    lo = [(cx + r * math.cos(math.pi / 8 + math.tau * i / n),
+           cy + r * math.sin(math.pi / 8 + math.tau * i / n), z)
+          for i in range(n)]
+    m.prism(lo, [(x, y, z + height) for x, y, _ in lo], mat)
+
+
+def spire(m, cx, cy, z, r0, apex, mat, dress, glass, lod, sides=8):
+    """Octagonal stone spire with a slightly concave profile.
+
+    Round 3 adds the Gothic articulation the silhouette needs at close range:
+    raised arris ribs, two string-course collars, crockets on the upper edges
+    and lancet slits on the lower faces.  LOD1 keeps the ribs and collars;
+    LOD2 stays the plain reduced silhouette.
+    """
     n = sides
     levels = [(z, r0), (z + (apex - z) * .22, r0 * .78),
               (z + (apex - z) * .62, r0 * .40),
@@ -151,6 +170,86 @@ def spire(m, cx, cy, z, r0, apex, mat, sides=8):
                           (k + 1) * n + i))
     faces.append(tuple(reversed(range(n))))
     m.add(verts, faces, mat)
+    if lod >= 2:
+        return
+
+    # Raised ribs on every arris, following the concave profile.
+    for i in range(n):
+        for k in range(len(rings) - 1):
+            m.beam(rings[k][i], rings[k + 1][i], .24, dress, depth=.16,
+                   sides=4)
+    # String-course collars at the set-offs.
+    for k, h in ((1, .36), (2, .28)):
+        collar(m, cx, cy, levels[k][0] - .06, levels[k][1] + .10, h, dress,
+               sides=n)
+    if lod != 0:
+        return
+    # Crockets: short projecting blocks on the upper arrises.
+    for k in (2, 3):
+        for i in range(n):
+            x, y, zz = rings[k][i]
+            nx, ny = x - cx, y - cy
+            ln = math.hypot(nx, ny) or 1.0
+            m.block(x + nx / ln * .10, y + ny / ln * .10, zz - .18,
+                    .34, .34, .36, dress)
+    # Narrow lancet slits on the lower faces.
+    for i in range(n):
+        a = math.pi / 8 + math.tau * (i + .5) / n
+        nx, ny = math.cos(a), math.sin(a)
+        tx, ty = -ny, nx
+        r = levels[0][1] * .93
+        px, py = cx + nx * (r + .035), cy + ny * (r + .035)
+        z0 = z + (apex - z) * .10
+        w, h = .34, 2.3
+        tip = z0 + h
+        m.add([(px - tx * w / 2, py - ty * w / 2, z0),
+               (px + tx * w / 2, py + ty * w / 2, z0),
+               (px + tx * w / 2, py + ty * w / 2, tip - .55),
+               (px, py, tip),
+               (px - tx * w / 2, py - ty * w / 2, tip - .55)],
+              [(0, 1, 2, 3, 4)], glass)
+
+
+def flyer_bay(m, x, sy, reach, stone, dress, lod):
+    """A masonry flyer on a weighed pinnacle pier instead of a thin stick."""
+    lo, hi = sorted((sy * (reach - 3.2), sy * reach))
+    # Battered plinth and shaft.
+    box(m, x - 1.35, lo - .35, x + 1.35, hi + .35, BASE, 3.6, stone)
+    box(m, x - 1.05, lo, x + 1.05, hi, 3.6, 25.0, stone)
+    for zz, h in ((11.6, .32), (18.0, .30), (23.6, .34)):
+        box(m, x - 1.14, lo - .12, x + 1.14, hi + .12, zz, zz + h, dress)
+    # Battered head, tapering pinnacle shaft and crocketed cap.
+    box(m, x - 1.18, lo - .16, x + 1.18, hi + .16, 25.0, 26.3, dress)
+    apex = 26.3
+    ph = 3.6
+    m.prism([(x - 1.02, lo - .04, apex), (x + 1.02, lo - .04, apex),
+             (x + 1.02, hi + .04, apex), (x - 1.02, hi + .04, apex)],
+            [(x - .56, lo + .42, apex + ph), (x + .56, lo + .42, apex + ph),
+             (x + .56, hi - .42, apex + ph), (x - .56, hi - .42, apex + ph)],
+            dress)
+    m.add([(x - .56, lo + .42, apex + ph), (x + .56, lo + .42, apex + ph),
+           (x + .56, hi - .42, apex + ph), (x - .56, hi - .42, apex + ph),
+           (x, (lo + hi) / 2, apex + ph + 3.0)],
+          [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], dress)
+    if lod == 0:
+        for side in (-1, 1):
+            for k in range(3):
+                zz = apex + .8 + k * 1.0
+                m.block(x + side * .74, (lo + hi) / 2, zz, .32, .32, .34,
+                        dress)
+    # The flyer itself: a deep rectangular masonry member with a shadowed
+    # secondary arch under its outer half.
+    out_y, in_y = sy * (reach - .3), sy * (OUTER + .55)
+    m.beam((x, out_y, 24.6), (x, in_y, WALL_TOP - 1.4), 1.05, stone,
+           depth=1.35)
+    if lod == 0:
+        m.beam((x, out_y, 21.6), (x, sy * (OUTER + 1.9), WALL_TOP - 3.2),
+               .58, stone, depth=.72)
+        m.beam((x, sy * (OUTER + 1.0), WALL_TOP - 2.2),
+               (x, sy * (OUTER + 1.0), WALL_TOP + .2), .9, stone, depth=.9)
+    # The clerestory responds the flyer lands on.
+    ay, by = sorted((sy * OUTER, sy * (OUTER + 1.05)))
+    box(m, x - .58, ay, x + .58, by, 25.0, WALL_TOP + .4, stone)
 
 
 def panel(m, cx, cy, ux, uy, nx, ny, z, w, h, mat, depth=0.10):
@@ -194,12 +293,17 @@ def rose(m, cx, cy, ux, uy, nx, ny, z, r, glass, stone, lod):
 
 
 def build(mesh, lod):
-    stone = material("Volvic lava stone", (.145, .140, .135), .94)
-    dress = material("Carved lava dressings", (.23, .22, .205), .91)
-    roof = material("Dark lead roofs", (.115, .12, .125), .82)
-    glass = material("Unlit glazing", (.035, .035, .04), .97,
+    # Near-black Volvic basalt: 0.047 linear is about 0.24 sRGB, so the noon
+    # sun lifts the sunlit face to charcoal rather than mid-grey while the
+    # carved dressings still catch light.  The lead roof is a hair lighter and
+    # cooler than the stone, and the glazing is near-black, so roof and window
+    # contrast stays crisp against the dark wall.
+    stone = material("Volvic lava stone", (.047, .045, .043), .95)
+    dress = material("Carved lava dressings", (.105, .100, .092), .92)
+    roof = material("Dark lead roofs", (.075, .082, .092), .80)
+    glass = material("Unlit glazing", (.008, .008, .010), .98,
                      double_sided=True)
-    yard = material("Cathedral yard", (.30, .28, .25), .97)
+    yard = material("Cathedral yard", (.16, .15, .135), .97)
     m = mesh
 
     prism_ring(m, RING, BASE, -0.10, yard)
@@ -239,11 +343,14 @@ def build(mesh, lod):
         box(m, cx - 4.5, cy - 4.5, cx + 4.5, cy + 4.5, BASE, TOWER_TOP, stone)
         box(m, cx - 4.85, cy - 4.85, cx + 4.85, cy + 4.85, TOWER_TOP - .9,
             TOWER_TOP, dress)
+        for zz, h in ((13.0, .34), (26.0, .30), (38.0, .34)):
+            box(m, cx - 4.74, cy - 4.74, cx + 4.74, cy + 4.74, zz, zz + h,
+                dress)
         for dx, dy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
             box(m, cx + dx * 3.6 - .7, cy + dy * 3.6 - .7,
                 cx + dx * 3.6 + .7, cy + dy * 3.6 + .7, BASE,
                 TOWER_TOP - 3.0, dress)
-        spire(m, cx, cy, TOWER_TOP, 4.6, SPIRE_TOP, stone, 8)
+        spire(m, cx, cy, TOWER_TOP, 4.6, SPIRE_TOP, stone, dress, glass, lod)
         if lod < 2:
             for face in ((cx, cy - 4.55, 1, 0, 0, -1),
                          (cx, cy + 4.55, 1, 0, 0, 1),
@@ -275,10 +382,12 @@ def build(mesh, lod):
     tx, ty = 13.0, 17.0
     box(m, tx - 3.6, ty - 3.6, tx + 3.6, ty + 3.6, BASE, 52.0, stone)
     box(m, tx - 3.95, ty - 3.95, tx + 3.95, ty + 3.95, 51.0, 52.0, dress)
+    for zz, h in ((20.0, .32), (34.0, .30), (45.0, .32)):
+        box(m, tx - 3.74, ty - 3.74, tx + 3.74, ty + 3.74, zz, zz + h, dress)
     for dx, dy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
         box(m, tx + dx * 2.9 - .5, ty + dy * 2.9 - .5,
             tx + dx * 2.9 + .5, ty + dy * 2.9 + .5, BASE, 49.0, dress)
-    spire(m, tx, ty, 52.0, 3.7, BAYETTE_TOP, stone, 8)
+    spire(m, tx, ty, 52.0, 3.7, BAYETTE_TOP, stone, dress, glass, lod)
     if lod < 2:
         for face in ((tx, ty - 3.65, 1, 0, 0, -1),
                      (tx, ty + 3.65, 1, 0, 0, 1),
@@ -287,20 +396,17 @@ def build(mesh, lod):
             lancet(m, face[0], face[1], face[2], face[3], face[4], face[5],
                    40.0, 2.0, 8.0, glass, dress)
 
-    # Flying buttresses and clerestory rhythm.
+    # Flying buttresses and clerestory rhythm: deep masonry flyers carried on
+    # weighted pinnacle piers, not the round-3 thin sticks.
     if lod < 2:
         x = NAVE_X0 + 3.0
         while x < CHOIR_X1 - 2.0:
             if TRAN_X0 - 1.5 < x < TRAN_X1 + 1.5:
                 x += 5.0
                 continue
+            reach = 19.4 if x <= 20.0 else 14.2
             for sy in (-1, 1):
-                box(m, x - .7, sy * AISLE, x + .7, sy * (AISLE + 3.4), BASE,
-                    WALL_TOP - 7.0, stone)
-                if lod == 0:
-                    m.beam((x, sy * (AISLE + 3.0), WALL_TOP - 7.0),
-                           (x, sy * (OUTER + .3), WALL_TOP - 2.5), .55,
-                           stone, depth=.5)
+                flyer_bay(m, x, sy, reach, stone, dress, lod)
             x += 5.0
     if lod == 0:
         for x in range(-29, 7, 5):

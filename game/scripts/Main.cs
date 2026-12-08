@@ -1866,15 +1866,12 @@ public partial class Main : Node3D
                     ? new Controls(GearDown: 0.0, Mixture: 0.9)
                     : enemy.Pilot.Compute(enemy.Sim.State, _sim.State, PhysicsDt,
                         enemy.Globe?.GridDirectionTo(_playerTarget.Position));
+                double enemyHealthBefore = enemy.Sim.Health;
                 if (enemy.Globe is { } enemyFlight)
                     enemyFlight.Step(enemy.Sim, aiControls, PhysicsDt);
                 else
                     enemy.Sim.Step(aiControls, PhysicsDt);
-                enemy.Target.Health = DeterministicMath.Clamp(
-                    enemy.Target.Health
-                    - enemy.Sim.Damage.StructuralBurnPerSecond * PhysicsDt,
-                    0.0, enemy.Target.MaxHealth);
-                enemy.Sim.Health = enemy.Target.Health;
+                SyncTargetHealthAfterStep(enemy.Sim, enemy.Target, enemyHealthBefore);
                 if (enemy.Globe is { } movedEnemy)
                     movedEnemy.PublishTarget(enemy.Target);
                 else
@@ -1895,15 +1892,12 @@ public partial class Main : Node3D
                         : bomber.Pilot.Compute(
                             bomber.Sim.State, bomber.Waypoint, PhysicsDt,
                             bomber.Globe?.GridNavigationTo(GlobeNavigation.Decode(bomber.Waypoint)));
+                double bomberHealthBefore = bomber.Sim.Health;
                 if (bomber.Globe is { } bomberFlight)
                     bomberFlight.Step(bomber.Sim, bomberControls, PhysicsDt);
                 else
                     bomber.Sim.Step(bomberControls, PhysicsDt);
-                bomber.Target.Health = DeterministicMath.Clamp(
-                    bomber.Target.Health
-                    - bomber.Sim.Damage.StructuralBurnPerSecond * PhysicsDt,
-                    0.0, bomber.Target.MaxHealth);
-                bomber.Sim.Health = bomber.Target.Health;
+                SyncTargetHealthAfterStep(bomber.Sim, bomber.Target, bomberHealthBefore);
                 PublishCombatTarget(bomber.Target, bomber.Sim.State, bomber.Globe);
                 bomberIndex++;
             }
@@ -1962,6 +1956,7 @@ public partial class Main : Node3D
 
             _prevReleaseKey = _release;
             _prevJettisonKey = _jettison;
+            double playerHealthBefore = _sim.Health;
             if (_globeFlight is { } globeFlight)
             {
                 globeFlight.Step(_sim, playerControls, PhysicsDt);
@@ -2011,10 +2006,7 @@ public partial class Main : Node3D
             }
             if (_globe)
                 _storeVisual.CaptureGlobeDetonations(_sim, _renderOrigin);
-            _playerTarget.Health = DeterministicMath.Clamp(
-                _playerTarget.Health - _sim.Damage.StructuralBurnPerSecond * PhysicsDt,
-                0.0, _playerTarget.MaxHealth);
-            _sim.Health = _playerTarget.Health;
+            SyncTargetHealthAfterStep(_sim, _playerTarget, playerHealthBefore);
 
             // Defensive gunners (spec 0011 S2b): step every mount after all aircraft have
             // moved, using the same target-snapshot timing in both worlds. The player's
@@ -2131,7 +2123,8 @@ public partial class Main : Node3D
         {
             _structureCrashLogged = true;
             double ground = _ground.HeightAt(_sim.State.Position.X, _sim.State.Position.Y);
-            GD.Print($"[crash] structure impact east={_sim.State.Position.X:F1} "
+            string cause = _sim.CrashedIntoCanopy ? "forest canopy" : "structure";
+            GD.Print($"[crash] {cause} impact east={_sim.State.Position.X:F1} "
                      + $"north={_sim.State.Position.Y:F1} "
                      + $"altitude={_sim.State.Position.Z:F1} "
                      + $"agl={_sim.State.Position.Z - ground:F1} "
@@ -4819,7 +4812,8 @@ public partial class Main : Node3D
         _sim = new AircraftSimulator(
             _definition, state, _globeFlight ?? _ground,
             obstacles: _globeFlight is null ? playerObstacles : null,
-            loadout: _loadout, storeCatalogue: StoreCatalog.Catalogue);
+            loadout: _loadout, storeCatalogue: StoreCatalog.Catalogue,
+            forestCanopy: SimBridge.ForestCanopyFor(_forests, _globeFlight));
         _takeoffPilot = _takeoffTest ? new TakeoffPilot(_definition) : null;
         if (_seedGearFlaps && _demoControls is { } seeded)
         {
@@ -5089,7 +5083,8 @@ public partial class Main : Node3D
             GlobeFlight? flight = CreateCombatFlight(state, _bomberDefinition);
             var sim = new AircraftSimulator(
                 _bomberDefinition, state, flight ?? _ground,
-                0xB0B0C0DE12345678UL + (ulong)i * 0x9E3779B9UL, flight is null ? _obstacles : null);
+                0xB0B0C0DE12345678UL + (ulong)i * 0x9E3779B9UL, flight is null ? _obstacles : null,
+                forestCanopy: SimBridge.ForestCanopyFor(_forests, flight));
             var target = new DamageTarget
             {
                 Position = state.Position,
@@ -5254,7 +5249,8 @@ public partial class Main : Node3D
                     state,
                     flight ?? _ground,
                     0xF02A7A110001UL + (ulong)i * 0x9E3779B9UL,
-                    flight is null ? _obstacles : null);
+                    flight is null ? _obstacles : null,
+                    forestCanopy: SimBridge.ForestCanopyFor(_forests, flight));
                 var target = new DamageTarget
                 {
                     Position = state.Position,
@@ -5725,7 +5721,8 @@ public partial class Main : Node3D
             GlobeFlight? flight = CreateCombatFlight(state, _definition);
             var sim = new AircraftSimulator(
                 _definition, state, flight ?? _ground,
-                0x7E11C0DE12345678UL + (ulong)i * 0x9E3779B9UL, flight is null ? _obstacles : null);
+                0x7E11C0DE12345678UL + (ulong)i * 0x9E3779B9UL, flight is null ? _obstacles : null,
+                forestCanopy: SimBridge.ForestCanopyFor(_forests, flight));
             if (_wingmenTrail)
             {
                 sim.SetGearAndFlaps(0.0, 0.0);
@@ -5843,6 +5840,16 @@ public partial class Main : Node3D
         }
     }
 
+    private static void SyncTargetHealthAfterStep(
+        AircraftSimulator sim, DamageTarget target, double healthBeforeStep)
+    {
+        double simDamage = DeterministicMath.Max(0.0, healthBeforeStep - sim.Health);
+        target.Health = DeterministicMath.Clamp(
+            target.Health - simDamage - sim.Damage.StructuralBurnPerSecond * PhysicsDt,
+            0.0, target.MaxHealth);
+        sim.Health = target.Health;
+    }
+
     private Vec3 CombatGridPosition(Vec3 position) => _renderOrigin.Globe is { } globe
         ? globe.GridAt(GlobeGeodesy.FromEcef(position)) : position;
 
@@ -5910,7 +5917,8 @@ public partial class Main : Node3D
             GlobeFlight? flight = CreateCombatFlight(state, _aiDefinition);
             var sim = new AircraftSimulator(
                 _aiDefinition, state, flight ?? _ground,
-                0x51A7C0DE12345678UL + (ulong)i * 0x9E3779B9UL, flight is null ? _obstacles : null);
+                0x51A7C0DE12345678UL + (ulong)i * 0x9E3779B9UL, flight is null ? _obstacles : null,
+                forestCanopy: SimBridge.ForestCanopyFor(_forests, flight));
             var target = new DamageTarget
             {
                 Position = state.Position,

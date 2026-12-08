@@ -20,7 +20,7 @@ namespace IronSkies.Game.World;
 /// coordinates, so every client builds the same forest. Work is chunked across
 /// frames with a fixed budget; the steady state allocates nothing.
 /// </summary>
-public sealed partial class ForestStreamer : Node3D
+public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
 {
     private const int TileMeters = 16000;
     private const double NearRadius = 2400.0;
@@ -85,6 +85,8 @@ public sealed partial class ForestStreamer : Node3D
         public byte[] SwampCells = Array.Empty<byte>();
         public long[,] LeafWeights = new long[3, SpeciesCount];
         public long[] LeafWeightTotals = new long[3];
+        public double[] UplandCanopyHeights = new double[4];
+        public double[] SwampCanopyHeights = new double[4];
         public bool CanopyPageFailed;
 
         public bool Covered(int cell) =>
@@ -456,6 +458,60 @@ public sealed partial class ForestStreamer : Node3D
 
     public bool HasData { get; private set; }
     public bool Enabled => _enabled && HasData;
+
+    /// <summary>
+    /// Fast O(1), zero-allocation canopy height query (metres above ground) from
+    /// resident 16 m forest tiles. Returns 0 when disabled, unloaded, uncovered,
+    /// over water, in an airfield clear zone, or inside an authored landmark precinct.
+    /// </summary>
+    public double CanopyHeightAt(double eastMeters, double northMeters)
+    {
+        if (!Enabled || !double.IsFinite(eastMeters) || !double.IsFinite(northMeters))
+        {
+            return 0.0;
+        }
+
+        int tx = TileIndex(eastMeters);
+        int ty = TileIndex(northMeters);
+        int key = Key(tx, ty);
+        ForestTile? tile;
+        lock (_tiles)
+        {
+            if (!_tiles.TryGetValue(key, out tile))
+            {
+                return 0.0;
+            }
+        }
+
+        if (tile.Coverage.Length == 0 || tile.MaskWidth <= 0 || tile.MaskHeight <= 0)
+        {
+            return 0.0;
+        }
+
+        int cx = Math.Clamp(
+            (int)Math.Floor((eastMeters - tx * (double)TileMeters) / MidCell),
+            0, tile.MaskWidth - 1);
+        int cy = Math.Clamp(
+            (int)Math.Floor((northMeters - ty * (double)TileMeters) / MidCell),
+            0, tile.MaskHeight - 1);
+        int cell = cy * tile.MaskWidth + cx;
+        if (!tile.Covered(cell))
+        {
+            return 0.0;
+        }
+
+        if (Airfield.IsInClearZone(eastMeters, northMeters)
+            || _precincts?.Contains(eastMeters, northMeters) == true
+            || (_waterMask is not null && _waterMask.ClassAt(eastMeters, northMeters) == WaterClass.Water))
+        {
+            return 0.0;
+        }
+
+        int leaf = tile.LeafAt(cell) & 3;
+        return tile.IsSwampCell(cell)
+            ? tile.SwampCanopyHeights[leaf]
+            : tile.UplandCanopyHeights[leaf];
+    }
     public bool RoadsideEnabled => _roadsideEnabled && _poplarMid is not null;
     public int ResidentTiles => _tiles.Count;
     public double ResidentMegabytes { get; private set; }
@@ -907,17 +963,20 @@ public sealed partial class ForestStreamer : Node3D
         }
 
         var stale = new List<int>();
-        foreach (int key in _tiles.Keys)
+        lock (_tiles)
         {
-            if (!keep.Contains(key))
+            foreach (int key in _tiles.Keys)
             {
-                stale.Add(key);
+                if (!keep.Contains(key))
+                {
+                    stale.Add(key);
+                }
             }
-        }
 
-        foreach (int key in stale)
-        {
-            _tiles.Remove(key);
+            foreach (int key in stale)
+            {
+                _tiles.Remove(key);
+            }
         }
         UpdateCanopyWindow();
 
@@ -1188,7 +1247,10 @@ public sealed partial class ForestStreamer : Node3D
                 _completed.Add(key);
                 if (task.Status == TaskStatus.RanToCompletion && task.Result is not null)
                 {
-                    _tiles[key] = task.Result;
+                    lock (_tiles)
+                    {
+                        _tiles[key] = task.Result;
+                    }
                     RecomputeResidentMegabytes();
                     if (RoadsideEnabled)
                     {
@@ -1227,7 +1289,10 @@ public sealed partial class ForestStreamer : Node3D
         ForestTile? tile = DecodeTile(entry, bytes);
         if (tile is not null)
         {
-            _tiles[key] = tile;
+            lock (_tiles)
+            {
+                _tiles[key] = tile;
+            }
             RecomputeResidentMegabytes();
         }
     }
@@ -2299,6 +2364,14 @@ public sealed partial class ForestStreamer : Node3D
                 }
 
                 tile.LeafWeightTotals[poly.Leaf] += sum;
+            }
+
+            for (int leaf = 0; leaf < 4; leaf++)
+            {
+                tile.UplandCanopyHeights[leaf] = ForestCanopyHeights.ForLeafClass(
+                    leaf, tile.LeafWeights, SpeciesCount, isSwamp: false);
+                tile.SwampCanopyHeights[leaf] = ForestCanopyHeights.ForLeafClass(
+                    leaf, tile.LeafWeights, SpeciesCount, isSwamp: true);
             }
 
             return tile;

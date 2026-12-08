@@ -315,11 +315,15 @@ and 423136,130018 (Ardennes), all `--altitude 3000 --air-start --bandits 0 --win
   filtered 14 m world-space crown field varies albedo and lighting normals without
   changing terrain heights. Unmapped cuts and sufficiently subpixel cuts still do
   not read; the rest of the landscape retains its existing imagery.
-- **Trees are visual only.** No per-tree collision; the aircraft does not collide with
-  trunks or canopy. A low-level crash into a forest therefore still ends at the terrain
-  surface, not at the canopy. A cheap canopy-surface crash test using
-  `ForestStreamer.CanopyHeightAt` is noted for later (see Remaining work) rather than
-  guessed now, because it changes crash semantics outside this lane.
+- **Canopy-aware collision (updated 2026-12-08):** trees still have no per-trunk
+  collision shapes, but `AircraftSimulator` now queries `IForestCanopyQuery`
+  (`ground + canopyHeight`) when airborne and above minimum flight speed
+  (`MinCanopyStrikeSpeedMs`). Deep plunges (> 3.0 m into canopy) trigger fatal
+  `Crashed` / `CrashedIntoCanopy` impact; shallow upper-canopy brushing (≤ 3.0 m)
+  deals progressive airframe structural damage, canopy drag, and asymmetric wingtip
+  snag roll/yaw. `ForestStreamer.CanopyHeightAt` provides O(1) tiled 16 m grid lookup
+  with airfield clear-zone, landmark precinct, and water exclusions; `--no-forests`
+  passes `null` for bit-identical legacy behaviour.
 - **Modern forest extent** is used (OSM today). Clearings, roads, rivers and airfields
   are respected; a 1944-specific thinning is limited to dated tags. The alternative (a
   1944 land-cover reconstruction) has no open, per-region source at this quality.
@@ -388,8 +392,18 @@ and 423136,130018 (Ardennes), all `--altitude 3000 --air-start --bandits 0 --win
    upload decision) and install it through `fetch_assets.py` for clients and the server.
    The builder also supports the other theatre ids (`--theatre <region>`); measure their
    pack sizes before publishing.
-2. Canopy-aware crash: treat `ground + canopyHeight` as a collision surface for an
-   aircraft below tree-top height, with a suitable damage model.
+2. ~~Canopy-aware crash: treat `ground + canopyHeight` as a collision surface for an
+   aircraft below tree-top height, with a suitable damage model.~~ **[done 2026-12-08]**
+   Engine-free `IForestCanopyQuery`, `NoForestCanopy`, and `ForestCanopyHeights` in
+   `src/IronSkies.FlightModel/World/ForestCanopyQuery.cs`; deterministic 5-point
+   airframe canopy check in `AircraftSimulator.Step` (`CanopySkimThresholdMeters = 3.0`
+   m: shallow upper-crown skim deals progressive structural damage, drag deceleration,
+   and wingtip snag roll/yaw; deep plunge > 3.0 m triggers fatal `Crashed` +
+   `CrashedIntoCanopy`; zero false strikes on ground, below takeoff speed, over water,
+   or inside clearings/airfields; `null` = bit-identical legacy; 0 B heap allocation);
+   O(1) thread-safe 16 m grid `ForestStreamer.CanopyHeightAt` + `SimBridge.ForestCanopyFor`
+   (flat + `--globe` via `GlobeFlight.IntegrationLocalToGrid`) wired in `Main.cs` with
+   `SyncTargetHealthAfterStep`; 12 unit tests in `ForestCanopyCrashTests`.
 3. ~~Poplar rows along French roads/rivers as a separate row-geometry pass.~~ **[done 2026-12-08]**
    Runtime visual-only Lombardy poplar avenue rows sampled deterministically from
    streamed `StructureCell.Line` `Primary`/`Secondary`/`Tertiary` polylines
@@ -597,6 +611,15 @@ and 423136,130018 (Ardennes), all `--altitude 3000 --air-start --bandits 0 --win
   forest across `summer`/`autumn`/`winter` and `stormy` wind). 3-run median 150 m AGL
   `summer → winter` (`--globe-profile --globe-profile-stages`): Normandy `frame p50`
   `2.181 → 2.265 ms` (`+0.084 ms`), Ardennes `frame p50` `1.923 → 2.051 ms` (`+0.128 ms`).
+- 2026-12-08 — canopy-aware crash — added engine-free `IForestCanopyQuery` and
+  `ForestCanopyHeights` (`src/IronSkies.FlightModel/World/ForestCanopyQuery.cs`),
+  deterministic `AircraftSimulator.CheckForestCanopy` (`CanopySkimThresholdMeters = 3.0` m
+  shallow skim damage/drag/snag vs fatal deep plunge `CrashedIntoCanopy`, 0 B step
+  allocation, `null` bit-identity), O(1) thread-safe `ForestStreamer.CanopyHeightAt`
+  using resident 16 m tile coverage/leaf/swamp grids with airfield/precinct/water
+  exclusions, `SimBridge.ForestCanopyFor` (flat + `--globe` via
+  `GlobeFlight.IntegrationLocalToGrid`), `Main.cs` wiring + `SyncTargetHealthAfterStep`,
+  and `ForestCanopyCrashTests` (12/12 passing incl. 0 B `AllocationProbe`).
 - 2026-12-08 — night lighting & near-tree shadow casting — extended `--sun-elevation`
   to `[-90, 90]` with smooth `SkyAtmosphereModel` twilight/moonlight transitions and
   `sky_atmosphere.gdshader` lunar disc/glow attenuation (`>= 0.25 deg` invariant), added
