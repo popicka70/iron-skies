@@ -26,7 +26,12 @@ public sealed partial class InGameMenu : CanvasLayer
     private Control _settingsOverlay = null!;
     private PanelContainer _settingsPanel = null!;
     private Button _continueButton = null!;
+    private Button? _restartButton;
+    private Button? _changeFlightButton;
+    private Button? _leaveServerButton;
     private Button _settingsButton = null!;
+    private Button _mainMenuButton = null!;
+    private Button _exitGameButton = null!;
     private Button _confirmYesButton = null!;
     private Button _confirmNoButton = null!;
     private Label _confirmationText = null!;
@@ -41,6 +46,12 @@ public sealed partial class InGameMenu : CanvasLayer
     private CheckButton _highContrastCheck = null!;
     private CheckButton _visualCaptionsCheck = null!;
     private HSlider _uiTextScaleSlider = null!;
+    private OptionButton _languageOption = null!;
+    private Label _volLabel = null!;
+    private Label _hudScaleLabel = null!;
+    private Label _colorVisionLabel = null!;
+    private Label _textScaleLabel = null!;
+    private Label _languageLabel = null!;
     private Label _uiTextScaleValueLabel = null!;
     private Label _hudScaleValueLabel = null!;
     private Label _volumeValueLabel = null!;
@@ -100,7 +111,9 @@ public sealed partial class InGameMenu : CanvasLayer
 
         _titleLabel = new Label
         {
-            Text = kind == MenuKind.SinglePlayer ? "PAUSED" : "IN-GAME MENU",
+            Text = kind == MenuKind.SinglePlayer
+                ? LocalizationService.Tr("pause.title_single")
+                : LocalizationService.Tr("pause.title_multiplayer"),
             HorizontalAlignment = HorizontalAlignment.Center,
         };
         RegisterFontScale(_titleLabel, 26);
@@ -109,8 +122,8 @@ public sealed partial class InGameMenu : CanvasLayer
         _subtitleLabel = new Label
         {
             Text = kind == MenuKind.SinglePlayer
-                ? "Simulation stopped"
-                : "The server and flight continue while this menu is open.",
+                ? LocalizationService.Tr("pause.subtitle_single")
+                : LocalizationService.Tr("pause.subtitle_multiplayer"),
             HorizontalAlignment = HorizontalAlignment.Center,
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
         };
@@ -118,27 +131,43 @@ public sealed partial class InGameMenu : CanvasLayer
         column.AddChild(_subtitleLabel);
 
         column.AddChild(new Control { CustomMinimumSize = new Vector2(0.0f, 4.0f) });
-        _continueButton = AddButton("Continue", ContinueFlight);
+        _continueButton = AddButton(LocalizationService.Tr("pause.continue"), ContinueFlight);
 
         if (kind == MenuKind.SinglePlayer)
         {
-            AddButton("Restart mission", () => Confirm("Restart the current mission?", restart));
-            AddButton("Change mission / aircraft", changeFlight);
+            _restartButton = AddButton(
+                LocalizationService.Tr("pause.restart_mission"),
+                () => Confirm(LocalizationService.Tr("pause.confirm_restart"), restart));
+            _changeFlightButton = AddButton(
+                LocalizationService.Tr("pause.change_mission"),
+                changeFlight);
         }
         else
         {
-            AddButton("Leave server", () => Confirm("Leave the current server?", leaveServer));
+            _leaveServerButton = AddButton(
+                LocalizationService.Tr("pause.leave_server"),
+                () => Confirm(LocalizationService.Tr("pause.confirm_leave_server"), leaveServer));
         }
 
-        _settingsButton = AddButton("Settings", OpenSettings);
-        AddButton("Main menu", () => Confirm("Return to the main menu?", mainMenu));
-        AddButton("Exit game", () => Confirm("Exit the game?", exitGame));
+        _settingsButton = AddButton(LocalizationService.Tr("pause.settings"), OpenSettings);
+        _mainMenuButton = AddButton(
+            LocalizationService.Tr("pause.main_menu"),
+            () => Confirm(LocalizationService.Tr("pause.confirm_main_menu"), mainMenu));
+        _exitGameButton = AddButton(
+            LocalizationService.Tr("pause.exit_game"),
+            () => Confirm(LocalizationService.Tr("pause.confirm_exit"), exitGame));
 
         UiAccessibility.WireVerticalChain(_mainMenuFocusControls, wrap: true);
 
         BuildConfirmation();
         BuildSettingsPanel();
+        LocalizationService.LanguageChanged += OnLanguageChanged;
         ApplyAccessibilityTheme();
+    }
+
+    public override void _ExitTree()
+    {
+        LocalizationService.LanguageChanged -= OnLanguageChanged;
     }
 
     private Button AddButton(string text, Action action)
@@ -184,7 +213,7 @@ public sealed partial class InGameMenu : CanvasLayer
 
         _confirmHeading = new Label
         {
-            Text = "Leave the current flight?",
+            Text = LocalizationService.Tr("pause.confirm_heading"),
             HorizontalAlignment = HorizontalAlignment.Center,
         };
         RegisterFontScale(_confirmHeading, 16);
@@ -203,7 +232,7 @@ public sealed partial class InGameMenu : CanvasLayer
         column.AddChild(row);
         var yes = new Button
         {
-            Text = "Yes",
+            Text = LocalizationService.Tr("pause.yes"),
             CustomMinimumSize = new Vector2(0.0f, 36.0f),
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
         };
@@ -213,7 +242,7 @@ public sealed partial class InGameMenu : CanvasLayer
         _confirmYesButton = yes;
         var no = new Button
         {
-            Text = "No",
+            Text = LocalizationService.Tr("pause.no"),
             CustomMinimumSize = new Vector2(0.0f, 36.0f),
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
         };
@@ -254,7 +283,7 @@ public sealed partial class InGameMenu : CanvasLayer
 
         _settingsTitleLabel = new Label
         {
-            Text = "SETTINGS & ACCESSIBILITY",
+            Text = LocalizationService.Tr("settings.pause_title"),
             HorizontalAlignment = HorizontalAlignment.Center,
         };
         RegisterFontScale(_settingsTitleLabel, 22);
@@ -274,9 +303,13 @@ public sealed partial class InGameMenu : CanvasLayer
 
         // Master volume
         var volRow = new HBoxContainer();
-        var volLabel = new Label { Text = "Master volume", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        RegisterFontScale(volLabel, 14);
-        volRow.AddChild(volLabel);
+        _volLabel = new Label
+        {
+            Text = LocalizationService.Tr("settings.master_volume"),
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+        };
+        RegisterFontScale(_volLabel, 14);
+        volRow.AddChild(_volLabel);
         _volumeValueLabel = new Label { HorizontalAlignment = HorizontalAlignment.Right };
         RegisterFontScale(_volumeValueLabel, 13);
         volRow.AddChild(_volumeValueLabel);
@@ -301,7 +334,7 @@ public sealed partial class InGameMenu : CanvasLayer
         body.AddChild(_volumeSlider);
         _settingsFocusControls.Add(_volumeSlider);
 
-        _fullscreenCheck = new CheckButton { Text = "Fullscreen" };
+        _fullscreenCheck = new CheckButton { Text = LocalizationService.Tr("settings.fullscreen") };
         RegisterFontScale(_fullscreenCheck, 14);
         _fullscreenCheck.Toggled += pressed =>
         {
@@ -316,9 +349,13 @@ public sealed partial class InGameMenu : CanvasLayer
 
         // HUD scale
         var hudScaleRow = new HBoxContainer();
-        var hudScaleLabel = new Label { Text = "HUD scale", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        RegisterFontScale(hudScaleLabel, 14);
-        hudScaleRow.AddChild(hudScaleLabel);
+        _hudScaleLabel = new Label
+        {
+            Text = LocalizationService.Tr("settings.hud_scale"),
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+        };
+        RegisterFontScale(_hudScaleLabel, 14);
+        hudScaleRow.AddChild(_hudScaleLabel);
         _hudScaleValueLabel = new Label { HorizontalAlignment = HorizontalAlignment.Right };
         RegisterFontScale(_hudScaleValueLabel, 13);
         hudScaleRow.AddChild(_hudScaleValueLabel);
@@ -343,17 +380,12 @@ public sealed partial class InGameMenu : CanvasLayer
         _settingsFocusControls.Add(_hudScaleSlider);
 
         // Color vision mode
-        var colorVisionLabel = new Label { Text = "Color vision mode" };
-        RegisterFontScale(colorVisionLabel, 14);
-        body.AddChild(colorVisionLabel);
+        _colorVisionLabel = new Label { Text = LocalizationService.Tr("settings.color_vision_mode") };
+        RegisterFontScale(_colorVisionLabel, 14);
+        body.AddChild(_colorVisionLabel);
         _colorVisionOption = new OptionButton { CustomMinimumSize = new Vector2(0.0f, 32.0f) };
         RegisterFontScale(_colorVisionOption, 14);
-        foreach (ColorVisionMode mode in Enum.GetValues<ColorVisionMode>())
-        {
-            int idx = _colorVisionOption.ItemCount;
-            _colorVisionOption.AddItem(AccessibilityModel.DisplayName(mode));
-            _colorVisionOption.SetItemMetadata(idx, (int)mode);
-        }
+        PopulateColorVisionOptions();
         _colorVisionOption.ItemSelected += index =>
         {
             if (_syncingSettings) return;
@@ -365,7 +397,7 @@ public sealed partial class InGameMenu : CanvasLayer
         body.AddChild(_colorVisionOption);
         _settingsFocusControls.Add(_colorVisionOption);
 
-        _highContrastCheck = new CheckButton { Text = "HUD high contrast" };
+        _highContrastCheck = new CheckButton { Text = LocalizationService.Tr("settings.hud_high_contrast") };
         RegisterFontScale(_highContrastCheck, 14);
         _highContrastCheck.Toggled += pressed =>
         {
@@ -378,7 +410,7 @@ public sealed partial class InGameMenu : CanvasLayer
         body.AddChild(_highContrastCheck);
         _settingsFocusControls.Add(_highContrastCheck);
 
-        _visualCaptionsCheck = new CheckButton { Text = "Visual captions" };
+        _visualCaptionsCheck = new CheckButton { Text = LocalizationService.Tr("settings.visual_captions") };
         RegisterFontScale(_visualCaptionsCheck, 14);
         _visualCaptionsCheck.Toggled += pressed =>
         {
@@ -391,9 +423,13 @@ public sealed partial class InGameMenu : CanvasLayer
         _settingsFocusControls.Add(_visualCaptionsCheck);
 
         var textScaleRow = new HBoxContainer();
-        var textScaleLabel = new Label { Text = "UI text scale", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        RegisterFontScale(textScaleLabel, 14);
-        textScaleRow.AddChild(textScaleLabel);
+        _textScaleLabel = new Label
+        {
+            Text = LocalizationService.Tr("settings.ui_text_scale"),
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+        };
+        RegisterFontScale(_textScaleLabel, 14);
+        textScaleRow.AddChild(_textScaleLabel);
         _uiTextScaleValueLabel = new Label { HorizontalAlignment = HorizontalAlignment.Right };
         RegisterFontScale(_uiTextScaleValueLabel, 13);
         textScaleRow.AddChild(_uiTextScaleValueLabel);
@@ -418,9 +454,27 @@ public sealed partial class InGameMenu : CanvasLayer
         body.AddChild(_uiTextScaleSlider);
         _settingsFocusControls.Add(_uiTextScaleSlider);
 
+        _languageLabel = new Label { Text = LocalizationService.Tr("settings.language") };
+        RegisterFontScale(_languageLabel, 14);
+        body.AddChild(_languageLabel);
+        _languageOption = new OptionButton { CustomMinimumSize = new Vector2(0.0f, 32.0f) };
+        RegisterFontScale(_languageOption, 14);
+        PopulateLanguageOptions();
+        _languageOption.ItemSelected += index =>
+        {
+            if (_syncingSettings) return;
+            string code = _languageOption.GetItemMetadata((int)index).AsString();
+            GameSettings.Language = LocalizationCatalog.NormalizeOrDefault(code);
+            GameSettings.Save();
+            LocalizationService.SetLanguage(GameSettings.Language);
+            SettingsChanged?.Invoke();
+        };
+        body.AddChild(_languageOption);
+        _settingsFocusControls.Add(_languageOption);
+
         _settingsBackButton = new Button
         {
-            Text = "Back",
+            Text = LocalizationService.Tr("menu.back"),
             CustomMinimumSize = new Vector2(0.0f, 36.0f),
         };
         RegisterFontScale(_settingsBackButton, 16);
@@ -529,6 +583,127 @@ public sealed partial class InGameMenu : CanvasLayer
             _visualCaptionsCheck.ButtonPressed = GameSettings.VisualCaptionsEnabled;
             _uiTextScaleSlider.Value = GameSettings.UiTextScale;
             _uiTextScaleValueLabel.Text = $"{Mathf.RoundToInt(GameSettings.UiTextScale * 100.0f)}%";
+            SelectLanguageOption(LocalizationService.CurrentLanguage);
+        }
+        finally
+        {
+            _syncingSettings = false;
+        }
+    }
+
+    private void PopulateColorVisionOptions()
+    {
+        if (_colorVisionOption is null)
+        {
+            return;
+        }
+
+        _colorVisionOption.Clear();
+        foreach (ColorVisionMode mode in Enum.GetValues<ColorVisionMode>())
+        {
+            int idx = _colorVisionOption.ItemCount;
+            _colorVisionOption.AddItem(LocalizationService.ColorVisionDisplayName(mode));
+            _colorVisionOption.SetItemMetadata(idx, (int)mode);
+        }
+
+        _colorVisionOption.Selected = (int)GameSettings.ColorVision;
+    }
+
+    private void PopulateLanguageOptions()
+    {
+        if (_languageOption is null)
+        {
+            return;
+        }
+
+        _languageOption.Clear();
+        IReadOnlyList<LocaleDescriptor> locales = LocalizationService.AvailableLocales;
+        for (int i = 0; i < locales.Count; i++)
+        {
+            _languageOption.AddItem(locales[i].DisplayLabel);
+            _languageOption.SetItemMetadata(i, locales[i].Code);
+        }
+
+        SelectLanguageOption(LocalizationService.CurrentLanguage);
+    }
+
+    private void SelectLanguageOption(string languageCode)
+    {
+        if (_languageOption is null || _languageOption.ItemCount == 0)
+        {
+            return;
+        }
+
+        string resolved = LocalizationService.Catalog.ResolveAvailableCode(languageCode);
+        for (int i = 0; i < _languageOption.ItemCount; i++)
+        {
+            if (string.Equals(_languageOption.GetItemMetadata(i).AsString(), resolved, StringComparison.Ordinal))
+            {
+                _languageOption.Selected = i;
+                return;
+            }
+        }
+
+        _languageOption.Selected = 0;
+    }
+
+    private void OnLanguageChanged()
+    {
+        ApplyLocalizedTexts();
+    }
+
+    private void ApplyLocalizedTexts()
+    {
+        if (_root is null)
+        {
+            return;
+        }
+
+        _syncingSettings = true;
+        try
+        {
+            _titleLabel.Text = _kind == MenuKind.SinglePlayer
+                ? LocalizationService.Tr("pause.title_single")
+                : LocalizationService.Tr("pause.title_multiplayer");
+            _subtitleLabel.Text = _kind == MenuKind.SinglePlayer
+                ? LocalizationService.Tr("pause.subtitle_single")
+                : LocalizationService.Tr("pause.subtitle_multiplayer");
+            _continueButton.Text = LocalizationService.Tr("pause.continue");
+            if (_restartButton is not null)
+            {
+                _restartButton.Text = LocalizationService.Tr("pause.restart_mission");
+            }
+
+            if (_changeFlightButton is not null)
+            {
+                _changeFlightButton.Text = LocalizationService.Tr("pause.change_mission");
+            }
+
+            if (_leaveServerButton is not null)
+            {
+                _leaveServerButton.Text = LocalizationService.Tr("pause.leave_server");
+            }
+
+            _settingsButton.Text = LocalizationService.Tr("pause.settings");
+            _mainMenuButton.Text = LocalizationService.Tr("pause.main_menu");
+            _exitGameButton.Text = LocalizationService.Tr("pause.exit_game");
+
+            _confirmHeading.Text = LocalizationService.Tr("pause.confirm_heading");
+            _confirmYesButton.Text = LocalizationService.Tr("pause.yes");
+            _confirmNoButton.Text = LocalizationService.Tr("pause.no");
+
+            _settingsTitleLabel.Text = LocalizationService.Tr("settings.pause_title");
+            _volLabel.Text = LocalizationService.Tr("settings.master_volume");
+            _fullscreenCheck.Text = LocalizationService.Tr("settings.fullscreen");
+            _hudScaleLabel.Text = LocalizationService.Tr("settings.hud_scale");
+            _colorVisionLabel.Text = LocalizationService.Tr("settings.color_vision_mode");
+            PopulateColorVisionOptions();
+            _highContrastCheck.Text = LocalizationService.Tr("settings.hud_high_contrast");
+            _visualCaptionsCheck.Text = LocalizationService.Tr("settings.visual_captions");
+            _textScaleLabel.Text = LocalizationService.Tr("settings.ui_text_scale");
+            _languageLabel.Text = LocalizationService.Tr("settings.language");
+            SelectLanguageOption(LocalizationService.CurrentLanguage);
+            _settingsBackButton.Text = LocalizationService.Tr("menu.back");
         }
         finally
         {
@@ -556,8 +731,8 @@ public sealed partial class InGameMenu : CanvasLayer
         {
             Confirm(
                 _kind == MenuKind.SinglePlayer
-                    ? "Restart the current mission?"
-                    : "Leave the current server?",
+                    ? LocalizationService.Tr("pause.confirm_restart")
+                    : LocalizationService.Tr("pause.confirm_leave_server"),
                 () => { });
         }
     }

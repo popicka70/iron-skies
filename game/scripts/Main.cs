@@ -602,6 +602,7 @@ public partial class Main : Node3D
         GCSettings.LatencyMode = GCLatencyMode.SustainedLowLatency;
         GameSettings.Load();
         GameSettings.ApplyCommandLineOverrides(OS.GetCmdlineUserArgs());
+        LocalizationService.ApplyFromSettings();
         GameSettings.ApplyAudio();
         // Evidence captures run windowed even when the user normally plays fullscreen;
         // --resolution then decides the render size instead of the monitor. The flag
@@ -2780,32 +2781,32 @@ public partial class Main : Node3D
         AccessibilityPalette palette = GameSettings.CurrentPalette;
         if (_mission is { Failed: true })
         {
-            _message.Text = "MISSION FAILED — R TO RETRY";
+            _message.Text = LocalizationService.Tr("hud.banner.mission_failed");
             _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Danger));
         }
         else if (_mission is { Complete: true })
         {
-            _message.Text = $"MISSION COMPLETE  {_mission.ElapsedText()} — R TO FLY AGAIN";
+            _message.Text = LocalizationService.Tr("hud.banner.mission_complete", _mission.ElapsedText());
             _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Friendly));
         }
         else if (!_replaying && _sim.Telemetry.OnGround && _tick > 30)
         {
-            _message.Text = "HOLD W — EASE BACK AT 90-100 MPH";
+            _message.Text = LocalizationService.Tr("hud.banner.takeoff_prompt");
             _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Caution));
         }
         else if (_playerDown)
         {
-            _message.Text = "SHOT DOWN — RESETTING";
+            _message.Text = LocalizationService.Tr("hud.banner.shot_down_resetting");
             _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Danger));
         }
         else if (allBombersDown)
         {
-            _message.Text = "BOMBERS DOWN";
+            _message.Text = LocalizationService.Tr("hud.banner.bombers_down");
             _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Friendly));
         }
         else if (allBanditsDown)
         {
-            _message.Text = "ALL BANDITS DOWN";
+            _message.Text = LocalizationService.Tr("hud.banner.all_bandits_down");
             _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Friendly));
         }
 
@@ -7442,7 +7443,7 @@ public partial class Main : Node3D
         _keyLegend = new Label
         {
             Position = new Vector2(18.0f, 696.0f),
-            Text = "W/S thr  B brk  SPACE fire  C cam  RMB look  PgUp/Dn seat  F flap  G gear  K/L rad  E/A/R trim ,/.  Z rst  X ext  T/Y stores  ↑/↓ pitch  ←/→ roll  A/D rud  H HUD  F9/F10",
+            Text = LocalizationService.Tr("hud.key_legend_sp"),
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
         _keyLegend.AddThemeFontSizeOverride("font_size", 11);
@@ -7567,6 +7568,11 @@ public partial class Main : Node3D
 
     private void OnInGameSettingsChanged()
     {
+        if (_keyLegend is not null)
+        {
+            _keyLegend.Text = LocalizationService.Tr("hud.key_legend_sp");
+        }
+
         ApplyHudAccessibilityStyle();
         if (_sim is not null)
         {
