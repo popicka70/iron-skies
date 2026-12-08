@@ -131,7 +131,7 @@ popping in normal flight; an external art review calls it "convincing".
 - [x] Lag-compensated hitboxes: 240 Hz pose history + view-delay rewind
 - [x] LAN server discovery and browser, direct connect, `--name`
 - [x] Password challenge/response and `[PW]` browser marker
-- [ ] Internet server registry, whitelist and admin commands
+- [x] Internet server registry, whitelist and admin commands
 - [x] Load test: 16 players at ~120 KB/s outbound, 0.9 ms/tick
 - [x] Finer relevance tiers to cut below ~17 KB/s/client
 - [x] Input validation (finite controls, sequence, rate limit) and divergence recovery
@@ -149,11 +149,11 @@ within one tick; server CPU < 50% of one core per 16 players; 8-hour soak test c
 **Goal:** a real-world theatre that survives restarts and can be edited.
 
 - Geodata pipeline: Copernicus DEM + OSM + Sentinel-2 → 40 × 40 km theatre bundle
-- Persistence: SQLite world DB, CAS chunk store, delta journal, backup/restore
-- In-engine map editor: place/remove objects, paint ground, save deltas
+- [x] Persistence: SQLite world DB, CAS chunk store, delta journal, backup/restore
+- [x] In-engine map editor: place/remove objects, paint ground, save deltas
 - Airfields and landmarks for the Normandy map; mission spawn points
-- Weather/time-of-day persistence per session
-- Streaming performance pass for a 40 km traversal
+- [x] Weather/time-of-day persistence per session
+- [x] Streaming performance pass for a 40 km traversal
 
 **Acceptance:** rebuild the theatre from pinned sources reproducibly; server restart
 preserves destroyed objects and player-placed items; 40 km flight at 60 FPS with
@@ -218,9 +218,9 @@ continuous streaming.
       `docs/research/aircraft-photoreal/` (2026-12-06, Antigravity) — data completeness register
       and open-licence source audit for all 26 types: [`README.md`](research/aircraft-photoreal/README.md).
 - [x] **Localisation framework (English first)**: engine-free `LocalizationCatalog` (`src/IronSkies.FlightModel/Control/LocalizationModel.cs`) with deterministic fallback (`requested -> fallback_code -> en -> key`), safe placeholder formatting, zero-allocation cached `Translate`, canonical `game/assets/locale/en.json`, `res://assets/locale/*.json` + `user://locale/` discovery (`LocalizationService.cs`), `GameSettings.Language` + `--lang` override, live Settings `Language` selector, and `17-localisation-settings.jpg` showcase (`LocalizationModelTests`).
-- Installer/archives, auto-update check (optional), crash reporting (opt-in)
+- [x] **Installer/archives, auto-update check (optional), crash reporting (opt-in)**: Linux/Windows release & minimal exports (`tools/export_builds.sh`), SHA-256 terrain pack installer (`tools/fetch_assets.py`), engine-free SemVer 2.0.0 manifest verifier (`UpdateCheckModel`), privacy-scrubbed diagnostic exporter (`CrashReportBundle`, `DiagnosticEventRing`, `CrashReporterService`), strictly opt-in settings (`CrashReportingEnabled`/`AutoUpdateCheckEnabled` default `false`), and offline CLI verification (`--write-diagnostic-bundle`, `--check-update-url`).
 - Store pages (itch.io; Steam only if the project chooses to pay the fee)
-- Performance and stability hardening, 1.0 release notes
+- [x] **Performance and stability hardening, 1.0 release notes**: `StabilityHealthReport` (`NaN`/`Inf`, frame-time, heap/GC invariants), zero-allocation ring buffer and 10,000-step deterministic `AircraftSimulator` soak test (`DiagnosticsAndUpdateTests`, `tools/diagnostics_smoke_test.sh`), and [`docs/RELEASE-NOTES-1.0.md`](RELEASE-NOTES-1.0.md).
 
 **Acceptance:** a new player installs, configures a joystick, and completes a first
 mission without reading documentation; 64-player official server stable for a week.

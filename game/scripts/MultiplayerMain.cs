@@ -338,6 +338,61 @@ public sealed partial class MultiplayerMain : Node3D
                 ReadOption("--destruction-compat-version"), out byte parsedVer)
                 ? parsedVer
                 : null;
+            string? sessionDbDir = ReadOption("--session-db");
+            string sessionId = ReadOption("--session-id") ?? "default";
+            string? restoreSessionDir = ReadOption("--restore-session");
+            string? backupSessionDir = ReadOption("--backup-session");
+            double quitAfterSec = double.TryParse(
+                ReadOption("--quit-after"), NumberStyles.Float, CultureInfo.InvariantCulture, out double qa) && qa > 0.0
+                ? qa
+                : -1.0;
+            bool sessionSmokeMutate = HasFlag("--session-smoke-mutate");
+            double? cliTimeOfDay = ReadOption("--time-of-day") is { } todStr
+                && double.TryParse(todStr, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsedTod)
+                && double.IsFinite(parsedTod) && parsedTod >= 0.0 && parsedTod <= 24.0
+                ? parsedTod
+                : null;
+            int? cliDayOfYear = ReadOption("--month-day") is { } dayStr
+                && int.TryParse(dayStr, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedDay)
+                && parsedDay is >= 1 and <= 365
+                ? parsedDay
+                : null;
+
+            DestructionConfig destructionConfig = LoadDestructionConfig();
+            SessionPersistenceHost? persistence = null;
+            WeatherPreset weather;
+            ulong weatherSeed = WeatherSeed.DefaultSessionSeed;
+            double? serverTimeOfDay = cliTimeOfDay;
+            int serverDayOfYear = cliDayOfYear ?? CelestialEphemeris.DefaultSolsticeDayOfYear;
+
+            if (!string.IsNullOrWhiteSpace(sessionDbDir))
+            {
+                persistence = SessionPersistenceHost.Open(
+                    sessionDbDir,
+                    sessionId,
+                    theatreId,
+                    restoreFromDir: restoreSessionDir,
+                    destructionMaxTrackedPerCell: destructionCap,
+                    destructionConfig: destructionConfig);
+                WeatherLibrary library;
+                try
+                {
+                    library = WeatherPresetDiscovery.Load().Library;
+                }
+                catch (Exception error)
+                {
+                    GD.PushError($"Could not load weather presets: {error.Message}; using calm");
+                    library = new WeatherLibrary(new[] { WeatherPresetLoader.CreateFallbackCalmPreset() });
+                }
+
+                persistence.ResolveWeather(library, ReadOption, out weather, out weatherSeed);
+                persistence.ResolveTimeOfDay(cliTimeOfDay, cliDayOfYear, out serverTimeOfDay, out serverDayOfYear);
+            }
+            else
+            {
+                weather = LoadWeatherPreset();
+            }
+
             _server = new NetworkServer
             {
                 GlobeGroundFactory = groundFactory,
@@ -349,24 +404,32 @@ public sealed partial class MultiplayerMain : Node3D
                 DestructionNetTest = _destructionNetTest,
                 DestructionMaxTrackedPerCell = destructionCap,
                 DestructionCompatVersionOverride = compatVersionOverride,
+                Persistence = persistence,
+                BackupSessionDest = backupSessionDir,
+                TimeOfDayUtcHours = serverTimeOfDay,
+                DayOfYear = serverDayOfYear,
+                QuitAfterSeconds = quitAfterSec,
+                SessionSmokeMutate = sessionSmokeMutate,
             };
             AddChild(_server);
-            WeatherPreset weather = LoadWeatherPreset();
-            DestructionConfig destructionConfig = LoadDestructionConfig();
             NetAccessControl? accessControl = LoadServerAccessControl();
             if (accessControl is null)
             {
+                persistence?.Dispose();
                 GetTree().Quit(2);
                 return;
             }
             bool adminConsole = HasFlag("--admin-console");
+            ServerRegistryConfig? registryConfig = LoadServerRegistryConfig(
+                serverName, theatreId, weather, password, accessControl);
             _server.Start(
                 _port, _ground, _definitions, hosted, serverName, discoveryPort, password,
-                _obstacles, weather, loadoutName: _loadoutName,
+                _obstacles, weather, weatherSeed: weatherSeed, loadoutName: _loadoutName,
                 structureObstacles: _structureObstacles,
                 destructionConfig: destructionConfig,
                 accessControl: accessControl,
-                adminConsole: adminConsole);
+                adminConsole: adminConsole,
+                registryConfig: registryConfig);
             return;
         }
 
@@ -398,6 +461,7 @@ public sealed partial class MultiplayerMain : Node3D
         _client.ServerNoticeReceived += OnServerNotice;
         _client.WeatherReceived += OnWeather;
         _client.WeatherMapReceived += OnWeatherMap;
+        _client.SessionTimeReceived += OnSessionTime;
         _client.GunnerFireReceived += OnGunnerFire;
         _client.StructureCompatReceived += OnStructureCompat;
         _client.DestructionPacketReceived += OnDestructionPacket;
@@ -751,6 +815,52 @@ public sealed partial class MultiplayerMain : Node3D
         return ac;
     }
 
+    private ServerRegistryConfig? LoadServerRegistryConfig(
+        string serverName,
+        string theatreId,
+        WeatherPreset weather,
+        string? password,
+        NetAccessControl accessControl)
+    {
+        string? rawUrl = ReadOption("--registry-url");
+        if (string.IsNullOrWhiteSpace(rawUrl))
+        {
+            return null;
+        }
+
+        if (!ServerRegistryHttpClient.TryNormalizeRegistryBaseUrl(rawUrl, out Uri? baseUri) || baseUri is null)
+        {
+            GD.PushWarning($"[registry] ignoring invalid --registry-url '{rawUrl}'");
+            return null;
+        }
+
+        string? publicHost = ReadOption("--public-host");
+        string? token = ReadOption("--registry-token");
+        int interval = int.TryParse(
+            ReadOption("--registry-interval-s"),
+            NumberStyles.Integer,
+            CultureInfo.InvariantCulture,
+            out int parsedInterval)
+            ? ServerRegistryModel.ClampHeartbeatIntervalSeconds(parsedInterval)
+            : ServerRegistryModel.DefaultHeartbeatIntervalSeconds;
+
+        return new ServerRegistryConfig
+        {
+            BaseUri = baseUri,
+            ServerName = serverName,
+            Port = _port,
+            PublicHost = string.IsNullOrWhiteSpace(publicHost) ? null : publicHost.Trim(),
+            Theatre = theatreId,
+            WeatherPreset = weather.Name,
+            MaxPlayers = NetworkServer.MaxPlayers,
+            HasPassword = !string.IsNullOrEmpty(password),
+            InitialWhitelist = accessControl.WhitelistEnabled,
+            ServerVersion = _globe ? $"{ServerRegistryModel.CurrentServerVersion}-globe" : ServerRegistryModel.CurrentServerVersion,
+            BearerToken = string.IsNullOrWhiteSpace(token) ? null : token.Trim(),
+            IntervalSeconds = interval,
+        };
+    }
+
     private void OnWeather(NetWeather weather)
     {
         if (_weatherMapReceived)
@@ -765,6 +875,24 @@ public sealed partial class MultiplayerMain : Node3D
     {
         _weatherMapReceived = true;
         ApplyReceivedWeather(weatherMap.ToPreset(), weatherMap.SessionSeed, isRegionalMap: true);
+    }
+
+    private void OnSessionTime(NetProtocol.NetSessionTime sessionTime)
+    {
+        if (ReadOption("--time-of-day") is not null)
+        {
+            return;
+        }
+
+        if (sessionTime.HasTimeOfDay)
+        {
+            _timeOfDayUtcHours = sessionTime.UtcHours;
+            _monthDay = sessionTime.DayOfYear;
+            _weatherVisual?.SetCelestialTime(_timeOfDayUtcHours, _monthDay);
+        }
+
+        GD.Print(FormattableString.Invariant(
+            $"[mp] session-time: hasTime={sessionTime.HasTimeOfDay} utc={sessionTime.UtcHours:F4} day={sessionTime.DayOfYear}"));
     }
 
     private void ApplyReceivedWeather(WeatherPreset preset, ulong sessionSeed, bool isRegionalMap)

@@ -231,6 +231,24 @@ public readonly record struct ActiveCellSnapshotInfo(
     int TrackedCount,
     bool HasRazedSectors);
 
+/// <summary>Full persistent record for one tracked building inside a 2 km cell (M4 session persistence).</summary>
+public readonly record struct PersistentBuildingEntry(
+    ulong CanonicalId,
+    ushort Hp,
+    ushort MaxHp,
+    BuildingDamageFlags Flags,
+    byte SubSector,
+    uint LastChangedRev,
+    uint FireStartTick);
+
+/// <summary>Full persistent record for one tracked named landmark (M4 session persistence).</summary>
+public readonly record struct PersistentLandmarkEntry(
+    ulong Key,
+    ushort Hp,
+    ushort MaxHp,
+    BuildingDamageFlags Flags,
+    uint FireStartTick);
+
 /// <summary>
 /// Engine-free, deterministic, session-only authoritative store of destructible building and
 /// landmark state across the European theatre (spec 0022 D1.2, research §3.2).
@@ -348,6 +366,40 @@ public sealed class WorldDestructionState : IBuildingDamageReader
     /// Null by default (0 overhead).
     /// </summary>
     public event Action<uint>? LandmarksUpdated;
+
+    public delegate void BuildingMutatedHandler(
+        int cellX,
+        int cellY,
+        ulong canonicalId,
+        ushort hp,
+        ushort maxHp,
+        BuildingDamageFlags flags,
+        byte subSector,
+        uint revision,
+        uint fireStartTick);
+
+    public delegate void RazedSectorMutatedHandler(
+        int cellX,
+        int cellY,
+        uint revision,
+        in RazedSectorMask razedMask);
+
+    public delegate void LandmarkMutatedHandler(
+        ulong landmarkKey,
+        ushort hp,
+        ushort maxHp,
+        BuildingDamageFlags flags,
+        uint landmarkRevision,
+        uint fireStartTick);
+
+    /// <summary>Optional allocation-free persistence hook for authoritative building changes.</summary>
+    public event BuildingMutatedHandler? BuildingMutated;
+
+    /// <summary>Optional allocation-free persistence hook for authoritative razed-sector promotions.</summary>
+    public event RazedSectorMutatedHandler? RazedSectorMutated;
+
+    /// <summary>Optional allocation-free persistence hook for authoritative landmark changes.</summary>
+    public event LandmarkMutatedHandler? LandmarkMutated;
 
     /// <summary>
     /// Returns metadata for the <paramref name="index"/>-th active cell (<c>0 &lt;= index &lt; ActiveCellCount</c>),
@@ -555,6 +607,17 @@ public sealed class WorldDestructionState : IBuildingDamageReader
                 cell.PushDelta(new CellDeltaEntry(newRev, request.CanonicalId, newFlags));
             }
 
+            BuildingMutated?.Invoke(
+                request.CellX,
+                request.CellY,
+                request.CanonicalId,
+                newHp,
+                entry.MaxHp,
+                entry.Flags,
+                entry.SubSector,
+                cell.Revision,
+                fireStartTick);
+
             return new DamageApplyResult
             {
                 PreviousFlags = prevFlags,
@@ -691,6 +754,17 @@ public sealed class WorldDestructionState : IBuildingDamageReader
             cell.PushDelta(new CellDeltaEntry(createdRev, request.CanonicalId, createdFlags));
         }
 
+        BuildingMutated?.Invoke(
+            request.CellX,
+            request.CellY,
+            request.CanonicalId,
+            initialHp,
+            maxHp,
+            createdFlags,
+            (byte)subSector,
+            cell.Revision,
+            initialFireTick);
+
         return new DamageApplyResult
         {
             PreviousFlags = BuildingDamageFlags.Intact,
@@ -790,6 +864,14 @@ public sealed class WorldDestructionState : IBuildingDamageReader
                 LandmarkRevision++;
             }
 
+            LandmarkMutated?.Invoke(
+                landmarkKey,
+                newHp,
+                entry.MaxHp,
+                entry.Flags,
+                LandmarkRevision,
+                fireStartTick);
+
             return new DamageApplyResult
             {
                 PreviousFlags = prevFlags,
@@ -841,6 +923,14 @@ public sealed class WorldDestructionState : IBuildingDamageReader
         {
             LandmarkRevision++;
         }
+
+        LandmarkMutated?.Invoke(
+            landmarkKey,
+            initialHp,
+            maxHp,
+            createdFlags,
+            LandmarkRevision,
+            initialFireTick);
 
         return new DamageApplyResult
         {
@@ -912,6 +1002,17 @@ public sealed class WorldDestructionState : IBuildingDamageReader
                     _activeFireCount--;
                 }
 
+                BuildingMutated?.Invoke(
+                    cell.CellX,
+                    cell.CellY,
+                    entry.CanonicalId,
+                    entry.Hp,
+                    entry.MaxHp,
+                    updated,
+                    entry.SubSector,
+                    newRev,
+                    entry.FireStartTick);
+
                 transitions++;
             }
         }
@@ -947,6 +1048,14 @@ public sealed class WorldDestructionState : IBuildingDamageReader
                     _landmarkActiveFireCount--;
                     _activeFireCount--;
                 }
+
+                LandmarkMutated?.Invoke(
+                    entry.Key,
+                    entry.Hp,
+                    entry.MaxHp,
+                    entry.Flags,
+                    LandmarkRevision,
+                    entry.FireStartTick);
 
                 transitions++;
             }
@@ -1117,6 +1226,281 @@ public sealed class WorldDestructionState : IBuildingDamageReader
         }
 
         return written;
+    }
+
+    // ------------------------------------------------------------------ M4 session persistence export/restore
+
+    /// <summary>
+    /// Copies all tracked building entries (including HP, sub-sector, revision, and fire start tick)
+    /// for one cell into <paramref name="destination"/> (allocation-free).
+    /// </summary>
+    public int CopyCellPersistentEntries(int cellX, int cellY, Span<PersistentBuildingEntry> destination)
+    {
+        if (!_cellMap.TryGetValue(StructureIdentity.PackCellKey(cellX, cellY), out int idx))
+        {
+            return 0;
+        }
+
+        CellState cell = _cells[idx];
+        int count = cell.Count;
+        int written = count < destination.Length ? count : destination.Length;
+        for (int i = 0; i < written; i++)
+        {
+            ref BuildingEntry e = ref cell.EntryRef(i);
+            destination[i] = new PersistentBuildingEntry(
+                e.CanonicalId,
+                e.Hp,
+                e.MaxHp,
+                e.Flags,
+                e.SubSector,
+                e.LastChangedRev,
+                e.FireStartTick);
+        }
+
+        return written;
+    }
+
+    /// <summary>Copies all tracked landmarks into <paramref name="destination"/> (allocation-free).</summary>
+    public int CopyLandmarkPersistentEntries(Span<PersistentLandmarkEntry> destination)
+    {
+        int written = _landmarkCount < destination.Length ? _landmarkCount : destination.Length;
+        for (int i = 0; i < written; i++)
+        {
+            ref LandmarkEntry e = ref _landmarks[i];
+            destination[i] = new PersistentLandmarkEntry(
+                e.Key,
+                e.Hp,
+                e.MaxHp,
+                e.Flags,
+                e.FireStartTick);
+        }
+
+        return written;
+    }
+
+    /// <summary>
+    /// Restores full cell state from a persisted snapshot without emitting mutation hooks.
+    /// </summary>
+    public void RestoreCellPersistentState(
+        int cellX,
+        int cellY,
+        uint revision,
+        in RazedSectorMask razedMask,
+        ReadOnlySpan<PersistentBuildingEntry> entries)
+    {
+        long cellKey = StructureIdentity.PackCellKey(cellX, cellY);
+        CellState cell = GetOrCreateCell(cellKey, cellX, cellY);
+        _totalTrackedBuildings -= cell.Count;
+        _activeFireCount -= cell.ActiveFireCount;
+        cell.Clear();
+        cell.Initialize(cellKey, cellX, cellY);
+        cell.Revision = revision;
+        cell.RazedMask = razedMask;
+        ulong seq = ++_touchCounter;
+        cell.LastTouchedSeq = seq;
+
+        int limit = entries.Length < _maxTrackedPerCell ? entries.Length : _maxTrackedPerCell;
+        for (int i = 0; i < limit; i++)
+        {
+            PersistentBuildingEntry item = entries[i];
+            if (item.Flags.Fire is FireState.ActiveFire or FireState.Smouldering)
+            {
+                cell.ActiveFireCount++;
+                _activeFireCount++;
+            }
+
+            cell.InsertNew(new BuildingEntry
+            {
+                CanonicalId = item.CanonicalId,
+                Hp = item.Hp,
+                MaxHp = item.MaxHp,
+                Flags = item.Flags,
+                SubSector = item.SubSector,
+                LastChangedRev = item.LastChangedRev,
+                FireStartTick = item.FireStartTick,
+                TouchedSeq = seq,
+            });
+            _totalTrackedBuildings++;
+        }
+    }
+
+    /// <summary>
+    /// Restores full landmark table from a persisted snapshot without emitting mutation hooks.
+    /// </summary>
+    public void RestoreLandmarkPersistentState(
+        uint landmarkRev,
+        ReadOnlySpan<PersistentLandmarkEntry> entries)
+    {
+        _activeFireCount -= _landmarkActiveFireCount;
+        _landmarkActiveFireCount = 0;
+        _landmarkMap.Clear();
+        _landmarkCount = 0;
+        LandmarkRevision = landmarkRev;
+
+        for (int i = 0; i < entries.Length; i++)
+        {
+            PersistentLandmarkEntry item = entries[i];
+            if (_landmarkCount == _landmarks.Length)
+            {
+                Array.Resize(ref _landmarks, _landmarks.Length * 2);
+            }
+
+            if (item.Flags.Fire is FireState.ActiveFire or FireState.Smouldering)
+            {
+                _landmarkActiveFireCount++;
+                _activeFireCount++;
+            }
+
+            int idx = _landmarkCount++;
+            _landmarks[idx] = new LandmarkEntry
+            {
+                Key = item.Key,
+                Hp = item.Hp,
+                MaxHp = item.MaxHp,
+                Flags = item.Flags,
+                FireStartTick = item.FireStartTick,
+            };
+            _landmarkMap.Add(item.Key, idx);
+        }
+    }
+
+    /// <summary>
+    /// Replays one persisted building delta record during journal recovery without emitting mutation hooks.
+    /// </summary>
+    public void ApplyPersistentBuildingDelta(
+        int cellX,
+        int cellY,
+        ulong canonicalId,
+        ushort hp,
+        ushort maxHp,
+        BuildingDamageFlags flags,
+        byte subSector,
+        uint revision,
+        uint fireStartTick)
+    {
+        long cellKey = StructureIdentity.PackCellKey(cellX, cellY);
+        CellState cell = GetOrCreateCell(cellKey, cellX, cellY);
+        if (revision > cell.Revision)
+        {
+            cell.Revision = revision;
+        }
+
+        ulong seq = ++_touchCounter;
+        cell.LastTouchedSeq = seq;
+        int existingIdx = cell.FindEntryIndex(canonicalId);
+        if (existingIdx >= 0)
+        {
+            ref BuildingEntry e = ref cell.EntryRef(existingIdx);
+            UpdateFireCounts(cell, e.Flags.Fire, flags.Fire);
+            e.Hp = hp;
+            e.MaxHp = maxHp;
+            e.Flags = flags;
+            e.SubSector = subSector;
+            e.LastChangedRev = revision;
+            e.FireStartTick = fireStartTick;
+            e.TouchedSeq = seq;
+            return;
+        }
+
+        if (cell.Count < _maxTrackedPerCell)
+        {
+            if (flags.Fire is FireState.ActiveFire or FireState.Smouldering)
+            {
+                cell.ActiveFireCount++;
+                _activeFireCount++;
+            }
+
+            cell.InsertNew(new BuildingEntry
+            {
+                CanonicalId = canonicalId,
+                Hp = hp,
+                MaxHp = maxHp,
+                Flags = flags,
+                SubSector = subSector,
+                LastChangedRev = revision,
+                FireStartTick = fireStartTick,
+                TouchedSeq = seq,
+            });
+            _totalTrackedBuildings++;
+        }
+    }
+
+    /// <summary>
+    /// Replays one persisted razed-sector delta record during journal recovery without emitting mutation hooks.
+    /// </summary>
+    public void ApplyPersistentRazedSector(
+        int cellX,
+        int cellY,
+        uint revision,
+        in RazedSectorMask razedMask)
+    {
+        long cellKey = StructureIdentity.PackCellKey(cellX, cellY);
+        CellState cell = GetOrCreateCell(cellKey, cellX, cellY);
+        if (revision > cell.Revision)
+        {
+            cell.Revision = revision;
+        }
+
+        for (int s = 0; s < RazedSectorMask.SectorCount; s++)
+        {
+            if (razedMask.IsSet(s) && cell.RazedMask.Set(s))
+            {
+                int removed = cell.RemoveSubSector((byte)s, out int removedFires);
+                _totalTrackedBuildings -= removed;
+                cell.ActiveFireCount -= removedFires;
+                _activeFireCount -= removedFires;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Replays one persisted landmark delta record during journal recovery without emitting mutation hooks.
+    /// </summary>
+    public void ApplyPersistentLandmarkDelta(
+        ulong landmarkKey,
+        ushort hp,
+        ushort maxHp,
+        BuildingDamageFlags flags,
+        uint landmarkRevision,
+        uint fireStartTick)
+    {
+        if (landmarkRevision > LandmarkRevision)
+        {
+            LandmarkRevision = landmarkRevision;
+        }
+
+        if (_landmarkMap.TryGetValue(landmarkKey, out int idx))
+        {
+            ref LandmarkEntry existing = ref _landmarks[idx];
+            UpdateLandmarkFireCounts(existing.Flags.Fire, flags.Fire);
+            existing.Hp = hp;
+            existing.MaxHp = maxHp;
+            existing.Flags = flags;
+            existing.FireStartTick = fireStartTick;
+            return;
+        }
+
+        if (_landmarkCount == _landmarks.Length)
+        {
+            Array.Resize(ref _landmarks, _landmarks.Length * 2);
+        }
+
+        if (flags.Fire is FireState.ActiveFire or FireState.Smouldering)
+        {
+            _landmarkActiveFireCount++;
+            _activeFireCount++;
+        }
+
+        int newIdx = _landmarkCount++;
+        _landmarks[newIdx] = new LandmarkEntry
+        {
+            Key = landmarkKey,
+            Hp = hp,
+            MaxHp = maxHp,
+            Flags = flags,
+            FireStartTick = fireStartTick,
+        };
+        _landmarkMap.Add(landmarkKey, newIdx);
     }
 
     // ------------------------------------------------------------------ Phase 3 wire-sync apply & block summaries
@@ -1857,6 +2241,7 @@ public sealed class WorldDestructionState : IBuildingDamageReader
 
         uint newRev = ++cell.Revision;
         cell.PushDelta(new CellDeltaEntry(newRev, 0UL, BuildingDamageFlags.Intact, (short)bestSector));
+        RazedSectorMutated?.Invoke(cell.CellX, cell.CellY, newRev, in cell.RazedMask);
         return bestSector;
     }
 

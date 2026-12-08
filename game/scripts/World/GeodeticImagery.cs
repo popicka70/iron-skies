@@ -42,6 +42,8 @@ internal sealed class GeodeticImagery(GeodeticTerrain terrain, ShaderMaterial ma
     private int _widePages, _nearPages, _detailPages;
     private long _textureBytes, _detailTextureBytes;
 
+    internal bool HasPending => _pending is not null || _detailPending is not null;
+
     internal string Residency => FormattableString.Invariant(
         $"ortho pages near/wide/detail={_nearPages}/{_widePages}/{_detailPages} mipMiB={(_textureBytes + _detailTextureBytes) / 1048576d:F2}");
 

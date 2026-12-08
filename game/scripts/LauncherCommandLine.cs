@@ -23,6 +23,9 @@ public static class LauncherCommandLine
         "--globe-formation-route-test",
         "--hunt",
         "--hunt-test",
+        "--map-editor",
+        "--map-editor-showcase",
+        "--map-editor-smoke",
         "--mission-test",
         "--perf-box",
         "--spawn-lat",
@@ -37,6 +40,7 @@ public static class LauncherCommandLine
     private static readonly HashSet<string> MainSceneOptions = new()
     {
         "--aircraft",
+        "--editor-deltas",
         "--formation",
         "--forests-test",
         "--gunner-shots",

@@ -38,7 +38,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
     private const int MaxPoplarMid = 24576;
     private const double NearLod0Radius = 920.0;
     private const double NearImpostorMinRadius = 0.0;
-    private const double WorkBudgetMs = 3.0;
+    private const double WorkBudgetMs = 2.0;
     // Stream-stall: the per-frame budget actually used, clamped to the shared
     // StreamBudget at the start of each _Process (was the fixed WorkBudgetMs, which
     // summed with the other streamers' budgets past 16.7 ms after a spawn).
@@ -853,13 +853,16 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
 
         PollLoads();
         StartLoads();
-        if (_canopyMaterial is not null && StreamBudget.RemainingMilliseconds >= 0.5)
-        {
-            long canopyStart = Stopwatch.GetTimestamp();
-            if (StepCanopy())
-                RecordWork(canopyStart);
-        }
         _frameBudgetMs = StreamBudget.Clamp(WorkBudgetMs);
+        long start = Stopwatch.GetTimestamp();
+        if (_canopyMaterial is not null && _frameBudgetMs >= 0.5)
+        {
+            if (StepCanopy())
+            {
+                RecordWork(start);
+                return;
+            }
+        }
         if (RoadsideEnabled && _structures is not null
             && _structures.RoadsideRevision != _lastRoadsideRevision)
         {
@@ -884,7 +887,6 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
             _roadsideDirty = true;
         }
 
-        long start = Stopwatch.GetTimestamp();
         bool worked = false;
         if (_nearJob is not null)
         {
@@ -1514,7 +1516,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
                 if (distanceSquared > _nearRadius * _nearRadius
                     || (_agl > 1500.0 && distanceSquared > 300.0 * 300.0))
                 {
-                    if ((++budgetCounter & 255) == 0 && Exceeded(start))
+                    if ((++budgetCounter & 63) == 0 && Exceeded(start))
                     {
                         return;
                     }
@@ -1529,7 +1531,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
                 uint thin = Hash(tile.X, tile.Y, job.PolygonIndex, gridX, gridY, 7);
                 if (ForestNearThinning.ShouldSkip(distance, thin))
                 {
-                    if ((++budgetCounter & 255) == 0 && Exceeded(start))
+                    if ((++budgetCounter & 63) == 0 && Exceeded(start))
                     {
                         return;
                     }
@@ -1542,7 +1544,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
                         Hash(tile.X, tile.Y, job.PolygonIndex, gridX, gridY,
                             ForestSwampRules.DensitySalt)))
                 {
-                    if ((++budgetCounter & 255) == 0 && Exceeded(start))
+                    if ((++budgetCounter & 63) == 0 && Exceeded(start))
                     {
                         return;
                     }
@@ -1713,7 +1715,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
             {
                 layer.Set(buffer, job.UploadIndex, list[job.UploadIndex]);
                 job.UploadIndex++;
-                if ((job.UploadIndex & 255) == 0 && Exceeded(start))
+                if ((job.UploadIndex & 63) == 0 && Exceeded(start))
                 {
                     return;
                 }
@@ -1806,7 +1808,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
             int cell = cy * tile.MaskWidth + cx;
             if (!tile.Covered(cell))
             {
-                if ((++budgetCounter & 4095) == 0 && Exceeded(start))
+                if ((++budgetCounter & 127) == 0 && Exceeded(start))
                 {
                     return;
                 }
@@ -1824,7 +1826,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
                 || Airfield.IsInClearZone(east, north)
                 || _precincts?.Contains(east, north) == true)
             {
-                if ((++budgetCounter & 2047) == 0 && Exceeded(start))
+                if ((++budgetCounter & 127) == 0 && Exceeded(start))
                 {
                     return;
                 }
@@ -1837,7 +1839,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
             // to near density at 2 km (37.5 % <= 2.7 km, 25 % 2.7-3.8 km, 12.5 % > 3.8 km).
             if (ForestMidThinning.ShouldSkip(tile.X, tile.Y, cx, cy, distance, _agl))
             {
-                if ((++budgetCounter & 4095) == 0 && Exceeded(start))
+                if ((++budgetCounter & 127) == 0 && Exceeded(start))
                 {
                     return;
                 }
@@ -1850,7 +1852,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
                 && ForestSwampRules.ShouldSkipForSwampDensity(
                     Hash(tile.X, tile.Y, cell, 0, 0, ForestSwampRules.DensitySalt)))
             {
-                if ((++budgetCounter & 4095) == 0 && Exceeded(start))
+                if ((++budgetCounter & 127) == 0 && Exceeded(start))
                 {
                     return;
                 }
@@ -1865,7 +1867,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
             List<Instance> list = job.Lists[species];
             if (list.Count >= _midLayers[species].Capacity)
             {
-                if ((++budgetCounter & 2047) == 0 && Exceeded(start))
+                if ((++budgetCounter & 127) == 0 && Exceeded(start))
                 {
                     return;
                 }
@@ -1928,7 +1930,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
             {
                 layer.Set(buffer, job.UploadIndex, list[job.UploadIndex]);
                 job.UploadIndex++;
-                if ((job.UploadIndex & 255) == 0 && Exceeded(start))
+                if ((job.UploadIndex & 63) == 0 && Exceeded(start))
                 {
                     return;
                 }
@@ -2149,7 +2151,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
             {
                 layer.Set(buffer, job.UploadIndex, list[job.UploadIndex]);
                 job.UploadIndex++;
-                if ((job.UploadIndex & 255) == 0 && Exceeded(start))
+                if ((job.UploadIndex & 63) == 0 && Exceeded(start))
                 {
                     return;
                 }

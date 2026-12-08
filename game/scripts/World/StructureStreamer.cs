@@ -1117,6 +1117,8 @@ public sealed partial class StructureStreamer : Node3D
             return;
         }
 
+        long start = Stopwatch.GetTimestamp();
+        TimeSpan pauseAtStart = GC.GetTotalPauseDuration();
         UpdateSilhouettes();
 
         while (_results.TryDequeue(out Decoded? decoded))
@@ -1143,8 +1145,6 @@ public sealed partial class StructureStreamer : Node3D
             }
         }
 
-        long start = Stopwatch.GetTimestamp();
-        TimeSpan pauseAtStart = GC.GetTotalPauseDuration();
         // Stream-stall: draw this frame's work from the shared per-frame budget so the
         // structure streamer cannot add to a frame the terrain/far streamers already
         // filled (the per-subsystem budgets used to sum past 16.7 ms after a spawn).
@@ -2363,7 +2363,7 @@ public sealed partial class StructureStreamer : Node3D
             job.RecordIndex++;
             // Check after every 8 records: a single record is cheap, but a cold
             // first batch must not overrun the budget by a 32-record chunk.
-            if ((job.RecordIndex & 7) == 0 && Elapsed(start) >= budgetMilliseconds)
+            if ((job.RecordIndex & 3) == 0 && Elapsed(start) >= budgetMilliseconds)
             {
                 return false;
             }
@@ -2407,7 +2407,7 @@ public sealed partial class StructureStreamer : Node3D
                 }
 
                 job.PolishCapIndex++;
-                if ((job.PolishCapIndex & 7) == 0 && Elapsed(start) >= budgetMilliseconds)
+                if ((job.PolishCapIndex & 3) == 0 && Elapsed(start) >= budgetMilliseconds)
                 {
                     return false;
                 }
@@ -2447,6 +2447,11 @@ public sealed partial class StructureStreamer : Node3D
 
         if (job.CommitSteps is null)
         {
+            if (Elapsed(start) >= budgetMilliseconds)
+            {
+                return false;
+            }
+
             PrepareCommit(job, centreEast, centreNorth);
         }
 

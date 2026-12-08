@@ -38,7 +38,6 @@ public sealed partial class FarTerrainLod : Node3D
 
     private const double InnerSkirtMeters = 40.0;
     private const double RangeThresholdMeters = 1_000.0;
-    private const int SamplesPerFrame = 1_024;
 
     private const Mesh.ArrayFormat MorphVertexFormat = (Mesh.ArrayFormat)(
         ((ulong)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift) |
@@ -76,9 +75,12 @@ public sealed partial class FarTerrainLod : Node3D
         public required double East { get; init; }
         public required double North { get; init; }
         public required double Outer { get; init; }
+        public required long Generation { get; init; }
         public required RingSampleData[] Rings { get; init; }
         public double SampleMilliseconds { get; set; }
     }
+
+    private readonly record struct JobRequest(double East, double North, double Outer, long Generation);
 
     private sealed class BuiltRingLayout
     {
@@ -98,6 +100,7 @@ public sealed partial class FarTerrainLod : Node3D
         public required int Vertices { get; init; }
         public required int NonSkirtVertices { get; init; }
         public required int Triangles { get; init; }
+        public required long Generation { get; init; }
         public required double SampleMilliseconds { get; init; }
         public required double BuildMilliseconds { get; init; }
         public required BuiltRingLayout[] Layouts { get; init; }
@@ -111,9 +114,12 @@ public sealed partial class FarTerrainLod : Node3D
         public void Dispose() => ArrayPool<GlobeGeodesy.Frame>.Shared.Return(Land);
     }
 
-    private readonly BlockingCollection<Job> _work = new();
+    private readonly BlockingCollection<JobRequest> _work = new();
     private readonly ConcurrentQueue<Result> _results = new();
     private readonly RingCache?[] _ringCaches = new RingCache?[6];
+    private readonly object _cacheGate = new();
+    private long _cacheGeneration;
+    private long _workerCacheGeneration;
 
     private Func<double, double, double> _heightAt = null!;
     internal GlobeRender? Globe { get; init; }
@@ -144,12 +150,8 @@ public sealed partial class FarTerrainLod : Node3D
     private BuiltRingLayout[]? _builtLayouts;
     private int _builtNonSkirtVertices;
     private bool _hasMesh;
-    private bool _workerBusy;
+    private volatile bool _workerBusy;
     private bool _ready;
-    private Job? _activeJob;
-    private int _nextRing;
-    private int _nextRow;
-    private long _sampleStarted;
 
     private int _vertexCount;
     private int _triangleCount;
@@ -212,7 +214,7 @@ public sealed partial class FarTerrainLod : Node3D
     internal void SetLodTint() =>
         _node?.SetInstanceShaderParameter("lod_tint", new Vector3(0.35f, 0.1f, 0.8f));
 
-    public bool IsPending => _activeJob is not null || _workerBusy;
+    public bool IsPending => _workerBusy || !_results.IsEmpty;
 
     public double ResidentMegabytes =>
         (_vertexCount * (sizeof(float) * 14) + _triangleCount * 3 * sizeof(int) + _globeBytes)
@@ -233,7 +235,7 @@ public sealed partial class FarTerrainLod : Node3D
     public void Invalidate()
     {
         _builtOuter = double.NaN;
-        Array.Clear(_ringCaches, 0, _ringCaches.Length);
+        Interlocked.Increment(ref _cacheGeneration);
     }
 
     public void Prewarm(double eastMeters, double northMeters, double outerMeters)
@@ -242,31 +244,25 @@ public sealed partial class FarTerrainLod : Node3D
             return;
 
         DrainResults();
-        _activeJob = null;
-        _nextRing = 0;
-        _nextRow = 0;
         _focusEast = eastMeters;
         _focusNorth = northMeters;
         _outer = ClampOuter(outerMeters, Globe);
 
         long prewarmStart = Stopwatch.GetTimestamp();
-        _sampleStarted = prewarmStart;
-        Job job = CreateJob();
-        for (int r = job.Rings.Length - 1; r >= 0; r--)
+        long gen = Interlocked.Read(ref _cacheGeneration);
+        Job job = CreateJob(_focusEast, _focusNorth, _outer, gen);
+        lock (_cacheGate)
         {
-            int side = job.Rings[r].Ring.VerticesPerSide;
-            Func<double, double, double> ringSampler = GetRingHeightSampler(r);
-            Func<double, double, double>? parentSampler = r < job.Rings.Length - 1
-                ? GetRingHeightSampler(r + 1)
-                : null;
-            RingSampleData? outerData = r < job.Rings.Length - 1 ? job.Rings[r + 1] : null;
-            int ringIdx = r;
-            Parallel.For(0, side, row =>
-                SampleRow(job, ringIdx, row, ringSampler, parentSampler, outerData));
-            StoreRingCache(r, job.Rings[r]);
+            if (_workerCacheGeneration != gen)
+            {
+                Array.Clear(_ringCaches, 0, _ringCaches.Length);
+                _workerCacheGeneration = gen;
+            }
+
+            SampleJobRings(job);
         }
 
-        _lastSampleMilliseconds = ElapsedMilliseconds(_sampleStarted);
+        _lastSampleMilliseconds = ElapsedMilliseconds(prewarmStart);
         job.SampleMilliseconds = _lastSampleMilliseconds;
         Result result = BuildMesh(job);
         Apply(result);
@@ -286,11 +282,8 @@ public sealed partial class FarTerrainLod : Node3D
 
         DrainResults();
 
-        if (_activeJob is null && !_workerBusy)
+        if (!_workerBusy)
             MaybeStart();
-
-        if (_activeJob is not null)
-            SamplePending();
     }
 
     private void MaybeStart()
@@ -307,50 +300,12 @@ public sealed partial class FarTerrainLod : Node3D
         if (!moved && !rangeChanged)
             return;
 
-        _activeJob = CreateJob();
-        _nextRing = 0;
-        _nextRow = 0;
-        _sampleStarted = Stopwatch.GetTimestamp();
-    }
-
-    private void SamplePending()
-    {
-        Job job = _activeJob!;
-        int budget = SamplesPerFrame;
-        long sampleStart = Stopwatch.GetTimestamp();
-
-        while (budget > 0 && _nextRing < job.Rings.Length)
-        {
-            if (StreamBudget.RemainingMilliseconds < 0.5)
-                break;
-
-            int side = job.Rings[_nextRing].Ring.VerticesPerSide;
-            int sampled = SampleRow(job, _nextRing, _nextRow);
-            _nextRow++;
-            budget -= Math.Max(4, sampled);
-
-            if (_nextRow >= side)
-            {
-                StoreRingCache(_nextRing, job.Rings[_nextRing]);
-                _nextRing++;
-                _nextRow = 0;
-            }
-        }
-
-        double sampleMs = ElapsedMilliseconds(sampleStart);
-        StreamBudget.Consume(sampleMs);
-        PerfTrace.AddFar(sampleMs);
-
-        if (_nextRing < job.Rings.Length)
-            return;
-
-        _lastSampleMilliseconds = ElapsedMilliseconds(_sampleStarted);
-        job.SampleMilliseconds = _lastSampleMilliseconds;
-        _activeJob = null;
+        long gen = Interlocked.Read(ref _cacheGeneration);
+        double outer = ClampOuter(_outer, Globe);
         _workerBusy = true;
         try
         {
-            _work.Add(job);
+            _work.Add(new JobRequest(_focusEast, _focusNorth, outer, gen));
         }
         catch (InvalidOperationException)
         {
@@ -358,10 +313,26 @@ public sealed partial class FarTerrainLod : Node3D
         }
     }
 
-    private Job CreateJob()
+    private void SampleJobRings(Job job)
     {
-        double outer = ClampOuter(_outer, Globe);
-        var ringSpecs = TerrainLodMath.BuildClipmapRings(_focusEast, _focusNorth, outer);
+        for (int r = job.Rings.Length - 1; r >= 0; r--)
+        {
+            int side = job.Rings[r].Ring.VerticesPerSide;
+            Func<double, double, double> ringSampler = GetRingHeightSampler(r);
+            Func<double, double, double>? parentSampler = r < job.Rings.Length - 1
+                ? GetRingHeightSampler(r + 1)
+                : null;
+            RingSampleData? outerData = r < job.Rings.Length - 1 ? job.Rings[r + 1] : null;
+            int ringIdx = r;
+            Parallel.For(0, side, row =>
+                SampleRow(job, ringIdx, row, ringSampler, parentSampler, outerData));
+            StoreRingCache(r, job.Rings[r]);
+        }
+    }
+
+    private static Job CreateJob(double east, double north, double outer, long generation)
+    {
+        var ringSpecs = TerrainLodMath.BuildClipmapRings(east, north, outer);
         var rings = new RingSampleData[ringSpecs.Length];
 
         for (int k = 0; k < ringSpecs.Length; k++)
@@ -423,12 +394,12 @@ public sealed partial class FarTerrainLod : Node3D
             };
         }
 
-        _sampleStarted = Stopwatch.GetTimestamp();
         return new Job
         {
-            East = _focusEast,
-            North = _focusNorth,
+            East = east,
+            North = north,
             Outer = outer,
+            Generation = generation,
             Rings = rings,
         };
     }
@@ -583,11 +554,19 @@ public sealed partial class FarTerrainLod : Node3D
 
     private void DrainResults()
     {
+        if (_results.IsEmpty)
+            return;
+
+        long start = Stopwatch.GetTimestamp();
         while (_results.TryDequeue(out Result? result))
         {
             _workerBusy = false;
             Apply(result);
         }
+
+        double elapsed = ElapsedMilliseconds(start);
+        StreamBudget.Consume(elapsed);
+        PerfTrace.AddFar(elapsed);
     }
 
     private void Apply(Result result)
@@ -611,13 +590,15 @@ public sealed partial class FarTerrainLod : Node3D
         _builtSnapNorth = TerrainLodMath.SnapCenter(result.North, TerrainLodMath.FarBaseStepMeters);
         _builtNearEast = TerrainLodMath.SnapNearCenter(result.East);
         _builtNearNorth = TerrainLodMath.SnapNearCenter(result.North);
-        _builtOuter = result.Outer;
+        if (result.Generation == Interlocked.Read(ref _cacheGeneration))
+            _builtOuter = result.Outer;
         _builtLayouts = result.Layouts;
         _builtNonSkirtVertices = result.NonSkirtVertices;
         _hasMesh = true;
         _vertexCount = result.Vertices;
         _triangleCount = result.Triangles;
         _globeBytes = result.GlobeBytes;
+        _lastSampleMilliseconds = result.SampleMilliseconds;
         _lastBuildMilliseconds = result.BuildMilliseconds;
         _rebuildCount++;
         if (_rebuildCount <= 2 || _rebuildCount % 10 == 0)
@@ -677,10 +658,10 @@ public sealed partial class FarTerrainLod : Node3D
     {
         while (!_stopping)
         {
-            Job job;
+            JobRequest request;
             try
             {
-                job = _work.Take();
+                request = _work.Take();
             }
             catch (ObjectDisposedException)
             {
@@ -693,10 +674,25 @@ public sealed partial class FarTerrainLod : Node3D
 
             try
             {
+                Job job = CreateJob(request.East, request.North, request.Outer, request.Generation);
+                long sampleStart = Stopwatch.GetTimestamp();
+                lock (_cacheGate)
+                {
+                    if (_workerCacheGeneration != request.Generation)
+                    {
+                        Array.Clear(_ringCaches, 0, _ringCaches.Length);
+                        _workerCacheGeneration = request.Generation;
+                    }
+
+                    SampleJobRings(job);
+                }
+
+                job.SampleMilliseconds = ElapsedMilliseconds(sampleStart);
                 _results.Enqueue(BuildMesh(job));
             }
             catch (Exception error)
             {
+                _workerBusy = false;
                 GD.PushError($"Far terrain mesh build failed: {error}");
             }
         }
@@ -937,6 +933,7 @@ public sealed partial class FarTerrainLod : Node3D
             Vertices = vertexCount,
             NonSkirtVertices = nonSkirtCount,
             Triangles = indexCount / 3,
+            Generation = job.Generation,
             SampleMilliseconds = job.SampleMilliseconds,
             BuildMilliseconds = buildMs,
             Layouts = layouts,

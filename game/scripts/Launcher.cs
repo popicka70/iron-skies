@@ -1,12 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Threading;
+using System.Threading.Tasks;
 using Godot;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Control;
 using IronSkies.FlightModel.Mission;
 using IronSkies.FlightModel.Net;
+using IronSkies.Game.Net;
 using IronSkies.Game.World;
 
 namespace IronSkies.Game;
@@ -44,6 +47,7 @@ public sealed partial class Launcher : Control
     private ItemList _locationList = null!;
     private Label _locationDetail = null!;
     private Button _singleFlyButton = null!;
+    private Button _singleMapEditorButton = null!;
     private Button _singleBackButton = null!;
     private Button _singleSettingsButton = null!;
     private Button _mainSingleButton = null!;
@@ -123,6 +127,11 @@ public sealed partial class Launcher : Control
     private Label _settingsTsLabel = null!;
     private Label _settingsLanguageLabel = null!;
     private OptionButton _languageOption = null!;
+    private Label _settingsDiagHeader = null!;
+    private CheckButton _crashReportingCheck = null!;
+    private CheckButton _autoUpdateCheck = null!;
+    private Button _exportDiagnosticButton = null!;
+    private Label _diagnosticStatusLabel = null!;
     private Button _settingsBackButton = null!;
     private Label _keysTitleLabel = null!;
     private Label _hotasTitleLabel = null!;
@@ -187,10 +196,28 @@ public sealed partial class Launcher : Control
 
     private PacketPeerUdp? _browserSocket;
     private double _scanRemaining;
+    private bool _lanScanActive;
     private bool _silentScan;
+    private LineEdit _registryUrlInput = null!;
+    private OptionButton _serverSourceFilterOption = null!;
+    private ServerSourceFilter _serverSourceFilter = ServerSourceFilter.All;
+    private CancellationTokenSource? _registryCts;
+    private Task<RegistryFetchResult>? _registryFetchTask;
+    private Task<UpdateCheckResult>? _updateCheckCliTask;
+    private bool _registryFetchError;
+    private bool _registryInvalidUrl;
     private sealed record FoundServer(
-        string Name, string Address, int Port, int Players, int MaxPlayers,
-        bool HasPassword);
+        string Name,
+        string Address,
+        int Port,
+        int Players,
+        int MaxPlayers,
+        bool HasPassword,
+        bool Whitelist,
+        string Theatre,
+        string WeatherPreset,
+        string Version,
+        ServerSource Source);
 
     private readonly Dictionary<string, FoundServer> _found = new();
 
@@ -200,9 +227,39 @@ public sealed partial class Launcher : Control
         SetAnchorsPreset(LayoutPreset.FullRect);
         GameSettings.Load();
         GameSettings.ApplyCommandLineOverrides(OS.GetCmdlineUserArgs());
+        CrashReporterService.Initialize();
         LocalizationService.ApplyFromSettings();
         GameSettings.ApplyAudio();
         GameSettings.ApplyDisplay();
+
+        string? diagnosticBundleDir = ReadOption("--write-diagnostic-bundle");
+        if (diagnosticBundleDir is not null)
+        {
+            CrashReporterService.RecordEvent(0.0, DiagnosticSeverity.Info, "cli", "write_diagnostic_bundle");
+            DiagnosticExportResult exportResult = CrashReporterService.ExportDiagnosticBundle(
+                diagnosticBundleDir,
+                reason: "cli_diagnostic_bundle",
+                mode: "cli");
+            if (exportResult.Ok)
+            {
+                GD.Print($"[diagnostics] status=ok json={exportResult.JsonPath} summary={exportResult.SummaryPath}");
+                GetTree().Quit(0);
+            }
+            else
+            {
+                GD.PushError($"[diagnostics] status=error error={exportResult.ErrorMessage}");
+                GetTree().Quit(1);
+            }
+
+            return;
+        }
+
+        string? updateCheckUrl = ReadOption("--check-update-url");
+        if (updateCheckUrl is not null)
+        {
+            _updateCheckCliTask = CrashReporterService.FetchAndEvaluateUpdateAsync(updateCheckUrl);
+            return;
+        }
 
         // Command-line dispatch (exported builds use the same executable).
         if (HasFlag("--server") || ReadOption("--connect") is not null)
@@ -360,13 +417,13 @@ public sealed partial class Launcher : Control
             AnchorTop = 0.5f,
             AnchorRight = 0.5f,
             AnchorBottom = 0.5f,
-            OffsetLeft = -260.0f,
-            OffsetTop = -350.0f,
-            OffsetRight = 260.0f,
-            OffsetBottom = 350.0f,
+            OffsetLeft = -270.0f,
+            OffsetTop = -425.0f,
+            OffsetRight = 270.0f,
+            OffsetBottom = 425.0f,
             Alignment = BoxContainer.AlignmentMode.Center,
         };
-        box.AddThemeConstantOverride("separation", 8);
+        box.AddThemeConstantOverride("separation", 5);
         AddChild(box);
 
         _mainTitleLabel = new Label
@@ -394,9 +451,9 @@ public sealed partial class Launcher : Control
             var button = new Button
             {
                 Text = text,
-                CustomMinimumSize = new Vector2(440.0f, 40.0f),
+                CustomMinimumSize = new Vector2(440.0f, 36.0f),
             };
-            RegisterFontScale(button, 18);
+            RegisterFontScale(button, 17);
             box.AddChild(button);
             return button;
         }
@@ -456,14 +513,48 @@ public sealed partial class Launcher : Control
 
         _mainLanLabel = new Label
         {
-            Text = LocalizationService.Tr("menu.lan_servers"),
+            Text = LocalizationService.Tr("menu.servers"),
             HorizontalAlignment = HorizontalAlignment.Center,
         };
         RegisterFontScale(_mainLanLabel, 12);
         _mainLanLabel.AddThemeColorOverride("font_color", new Color(0.55f, 0.62f, 0.58f));
         box.AddChild(_mainLanLabel);
 
-        _servers = new ItemList { CustomMinimumSize = new Vector2(440.0f, 64.0f) };
+        var registryRow = new HBoxContainer();
+        registryRow.AddThemeConstantOverride("separation", 8);
+        box.AddChild(registryRow);
+
+        _registryUrlInput = new LineEdit
+        {
+            Text = GameSettings.RegistryUrl,
+            PlaceholderText = LocalizationService.Tr("menu.registry_url_placeholder"),
+            CustomMinimumSize = new Vector2(0.0f, 32.0f),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        RegisterFontScale(_registryUrlInput, 13);
+        _registryUrlInput.TextSubmitted += _ =>
+        {
+            CommitRegistryUrlSetting();
+            StartScan();
+        };
+        _registryUrlInput.FocusExited += CommitRegistryUrlSetting;
+        registryRow.AddChild(_registryUrlInput);
+
+        _serverSourceFilterOption = new OptionButton
+        {
+            CustomMinimumSize = new Vector2(108.0f, 32.0f),
+        };
+        RegisterFontScale(_serverSourceFilterOption, 13);
+        PopulateServerSourceFilterOptions();
+        _serverSourceFilterOption.ItemSelected += index =>
+        {
+            _serverSourceFilter = (ServerSourceFilter)_serverSourceFilterOption.GetItemMetadata((int)index).AsInt32();
+            RebuildServerList();
+            UpdateScanStatusLabel();
+        };
+        registryRow.AddChild(_serverSourceFilterOption);
+
+        _servers = new ItemList { CustomMinimumSize = new Vector2(520.0f, 76.0f) };
         RegisterFontScale(_servers, 13);
         _servers.ItemSelected += OnServerSelected;
         box.AddChild(_servers);
@@ -474,8 +565,8 @@ public sealed partial class Launcher : Control
 
         _mainScanButton = new Button
         {
-            Text = LocalizationService.Tr("menu.scan_lan"),
-            CustomMinimumSize = new Vector2(140.0f, 30.0f),
+            Text = LocalizationService.Tr("menu.refresh_servers"),
+            CustomMinimumSize = new Vector2(160.0f, 30.0f),
         };
         RegisterFontScale(_mainScanButton, 14);
         _mainScanButton.Pressed += StartScan;
@@ -498,7 +589,8 @@ public sealed partial class Launcher : Control
         {
             Text = "127.0.0.1",
             PlaceholderText = LocalizationService.Tr("menu.address_placeholder"),
-            CustomMinimumSize = new Vector2(300.0f, 36.0f),
+            CustomMinimumSize = new Vector2(300.0f, 34.0f),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
         RegisterFontScale(_address, 14);
         row.AddChild(_address);
@@ -507,7 +599,7 @@ public sealed partial class Launcher : Control
         {
             Text = LaunchConfig.DefaultPort.ToString(),
             PlaceholderText = LocalizationService.Tr("menu.port_placeholder"),
-            CustomMinimumSize = new Vector2(132.0f, 36.0f),
+            CustomMinimumSize = new Vector2(132.0f, 34.0f),
         };
         RegisterFontScale(_port, 14);
         row.AddChild(_port);
@@ -558,6 +650,7 @@ public sealed partial class Launcher : Control
             _mainGalleryButton,
             _mainHostButton,
             _hostWeatherOption,
+            _registryUrlInput,
             _servers,
             _mainScanButton,
             _address,
@@ -566,6 +659,10 @@ public sealed partial class Launcher : Control
             _mainSettingsButton,
             _mainQuitButton,
         }, wrap: true);
+        UiAccessibility.WireHorizontalChain(new Control[] { _registryUrlInput, _serverSourceFilterOption }, wrap: false);
+        _serverSourceFilterOption.FocusMode = FocusModeEnum.All;
+        _serverSourceFilterOption.FocusNeighborTop = _hostWeatherOption.GetPath();
+        _serverSourceFilterOption.FocusNeighborBottom = _servers.GetPath();
         UiAccessibility.WireHorizontalChain(new Control[] { _address, _port }, wrap: false);
         _port.FocusMode = FocusModeEnum.All;
         _port.FocusNeighborTop = _mainScanButton.GetPath();
@@ -850,6 +947,15 @@ public sealed partial class Launcher : Control
         missionsShortcut.Pressed += ShowMissions;
         actions.AddChild(missionsShortcut);
 
+        _singleMapEditorButton = new Button
+        {
+            Text = LocalizationService.Tr("single.map_editor"),
+            CustomMinimumSize = new Vector2(130.0f, 36.0f),
+        };
+        RegisterFontScale(_singleMapEditorButton, 14);
+        _singleMapEditorButton.Pressed += () => StartSinglePlayer(_selectedStartId, mapEditor: true);
+        actions.AddChild(_singleMapEditorButton);
+
         _singleFlyButton = new Button
         {
             Text = LocalizationService.Tr("single.fly"),
@@ -863,7 +969,7 @@ public sealed partial class Launcher : Control
         UiAccessibility.WireHorizontalChain(new Control[] { _singleAircraftOption, _singleLoadoutOption });
         UiAccessibility.WireHorizontalChain(new Control[] { _singleSearch, _singleSearchClear });
         UiAccessibility.WireHorizontalChain(new Control[] { _countryList, _locationList });
-        UiAccessibility.WireHorizontalChain(new Control[] { _singleBackButton, _singleSettingsButton, _singleFlyButton }, wrap: true);
+        UiAccessibility.WireHorizontalChain(new Control[] { _singleBackButton, _singleSettingsButton, _singleMapEditorButton, _singleFlyButton }, wrap: true);
 
         _singleAircraftOption.FocusNeighborBottom = _singleWeatherOption.GetPath();
         _singleLoadoutOption.FocusNeighborBottom = _singleWeatherOption.GetPath();
@@ -1193,7 +1299,7 @@ public sealed partial class Launcher : Control
             : $"Fly from {entry.Label}";
     }
 
-    private void StartSinglePlayer(string locationId)
+    private void StartSinglePlayer(string locationId, bool mapEditor = false)
     {
         StartLocationEntry? location = TheatreCatalog.FindStartLocation(locationId);
         if (location is null)
@@ -1219,6 +1325,7 @@ public sealed partial class Launcher : Control
         LaunchConfig.StartLocation = location.Id;
         LaunchConfig.Weather = _selectedWeather;
         LaunchConfig.Globe = location.GlobeOnly;
+        LaunchConfig.MapEditor = mapEditor;
         HideSinglePlayer();
         LoadingScreen.Go("res://scenes/Main.tscn", location.Label, SinglePlayerDetail());
     }
@@ -3052,6 +3159,62 @@ public sealed partial class Launcher : Control
         };
         languageRow.AddChild(_languageOption);
 
+        // Section: DIAGNOSTICS & UPDATES (opt-in only)
+        _settingsDiagHeader = new Label { Text = LocalizationService.Tr("settings.diagnostics_section") };
+        RegisterFontScale(_settingsDiagHeader, 12);
+        _settingsDiagHeader.AddThemeColorOverride("font_color", new Color(0.65f, 0.78f, 0.72f));
+        content.AddChild(_settingsDiagHeader);
+
+        var diagRow = new HBoxContainer();
+        diagRow.AddThemeConstantOverride("separation", 16);
+        content.AddChild(diagRow);
+
+        _crashReportingCheck = new CheckButton
+        {
+            Text = LocalizationService.Tr("settings.crash_reporting"),
+            ButtonPressed = GameSettings.CrashReportingEnabled,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        RegisterFontScale(_crashReportingCheck, 14);
+        _crashReportingCheck.Toggled += pressed =>
+        {
+            if (_syncingSettings) return;
+            GameSettings.CrashReportingEnabled = pressed;
+            GameSettings.Save();
+        };
+        diagRow.AddChild(_crashReportingCheck);
+
+        _autoUpdateCheck = new CheckButton
+        {
+            Text = LocalizationService.Tr("settings.auto_update_check"),
+            ButtonPressed = GameSettings.AutoUpdateCheckEnabled,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        RegisterFontScale(_autoUpdateCheck, 14);
+        _autoUpdateCheck.Toggled += pressed =>
+        {
+            if (_syncingSettings) return;
+            GameSettings.AutoUpdateCheckEnabled = pressed;
+            GameSettings.Save();
+        };
+        diagRow.AddChild(_autoUpdateCheck);
+
+        _exportDiagnosticButton = new Button
+        {
+            Text = LocalizationService.Tr("settings.export_diagnostic_bundle"),
+            CustomMinimumSize = new Vector2(0.0f, 32.0f),
+        };
+        RegisterFontScale(_exportDiagnosticButton, 14);
+        _exportDiagnosticButton.Pressed += OnExportDiagnosticBundlePressed;
+        content.AddChild(_exportDiagnosticButton);
+
+        _diagnosticStatusLabel = new Label
+        {
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+        };
+        RegisterFontScale(_diagnosticStatusLabel, 12);
+        content.AddChild(_diagnosticStatusLabel);
+
         // Row 8: Joystick / HOTAS | Key bindings
         var bindingsRow = new HBoxContainer();
         bindingsRow.AddThemeConstantOverride("separation", 16);
@@ -3094,6 +3257,7 @@ public sealed partial class Launcher : Control
         UiAccessibility.WireHorizontalChain(new Control[] { _aircraftOption, _loadoutOption });
         UiAccessibility.WireHorizontalChain(new Control[] { _colorVisionOption, _uiTextScaleSlider });
         UiAccessibility.WireHorizontalChain(new Control[] { _highContrastCheck, _visualCaptionsCheck });
+        UiAccessibility.WireHorizontalChain(new Control[] { _crashReportingCheck, _autoUpdateCheck });
         UiAccessibility.WireHorizontalChain(new Control[] { _settingsHotasButton, _settingsKeysButton });
 
         UiAccessibility.WireVerticalChain(new Control[]
@@ -3105,6 +3269,8 @@ public sealed partial class Launcher : Control
             _colorVisionOption,
             _highContrastCheck,
             _languageOption,
+            _crashReportingCheck,
+            _exportDiagnosticButton,
             _settingsHotasButton,
             _settingsBackButton,
         }, wrap: true);
@@ -3130,8 +3296,12 @@ public sealed partial class Launcher : Control
         _visualCaptionsCheck.FocusNeighborBottom = _languageOption.GetPath();
 
         _settingsKeysButton.FocusMode = FocusModeEnum.All;
-        _settingsKeysButton.FocusNeighborTop = _languageOption.GetPath();
+        _settingsKeysButton.FocusNeighborTop = _exportDiagnosticButton.GetPath();
         _settingsKeysButton.FocusNeighborBottom = _settingsBackButton.GetPath();
+
+        _autoUpdateCheck.FocusMode = FocusModeEnum.All;
+        _autoUpdateCheck.FocusNeighborTop = _languageOption.GetPath();
+        _autoUpdateCheck.FocusNeighborBottom = _exportDiagnosticButton.GetPath();
     }
 
     private static void PopulateAircraftOption(OptionButton option)
@@ -3332,8 +3502,10 @@ public sealed partial class Launcher : Control
             if (_mainGalleryButton is not null) _mainGalleryButton.Text = LocalizationService.Tr("menu.aircraft_gallery");
             if (_mainHostButton is not null) _mainHostButton.Text = LocalizationService.Tr("menu.host_and_play");
             if (_mainHostWeatherLabel is not null) _mainHostWeatherLabel.Text = LocalizationService.Tr("menu.host_weather");
-            if (_mainLanLabel is not null) _mainLanLabel.Text = LocalizationService.Tr("menu.lan_servers");
-            if (_mainScanButton is not null) _mainScanButton.Text = LocalizationService.Tr("menu.scan_lan");
+            if (_mainLanLabel is not null) _mainLanLabel.Text = LocalizationService.Tr("menu.servers");
+            if (_mainScanButton is not null) _mainScanButton.Text = LocalizationService.Tr("menu.refresh_servers");
+            if (_registryUrlInput is not null) _registryUrlInput.PlaceholderText = LocalizationService.Tr("menu.registry_url_placeholder");
+            PopulateServerSourceFilterOptions();
             if (_address is not null) _address.PlaceholderText = LocalizationService.Tr("menu.address_placeholder");
             if (_port is not null) _port.PlaceholderText = LocalizationService.Tr("menu.port_placeholder");
             if (_password is not null) _password.PlaceholderText = LocalizationService.Tr("menu.password_placeholder");
@@ -3352,6 +3524,7 @@ public sealed partial class Launcher : Control
             if (_singleCountryHeader is not null) _singleCountryHeader.Text = LocalizationService.Tr("single.countries");
             if (_singleBackButton is not null) _singleBackButton.Text = LocalizationService.Tr("menu.back");
             if (_singleSettingsButton is not null) _singleSettingsButton.Text = LocalizationService.Tr("single.settings_theatre");
+            if (_singleMapEditorButton is not null) _singleMapEditorButton.Text = LocalizationService.Tr("single.map_editor");
             if (_singleFlyButton is not null) _singleFlyButton.Text = LocalizationService.Tr("single.fly");
 
             if (_missionsTitleLabel is not null) _missionsTitleLabel.Text = LocalizationService.Tr("missions.title");
@@ -3380,6 +3553,10 @@ public sealed partial class Launcher : Control
             if (_visualCaptionsCheck is not null) _visualCaptionsCheck.Text = LocalizationService.Tr("settings.visual_captions");
             if (_settingsLanguageLabel is not null) _settingsLanguageLabel.Text = LocalizationService.Tr("settings.language");
             SelectLanguageOption(LocalizationService.CurrentLanguage);
+            if (_settingsDiagHeader is not null) _settingsDiagHeader.Text = LocalizationService.Tr("settings.diagnostics_section");
+            if (_crashReportingCheck is not null) _crashReportingCheck.Text = LocalizationService.Tr("settings.crash_reporting");
+            if (_autoUpdateCheck is not null) _autoUpdateCheck.Text = LocalizationService.Tr("settings.auto_update_check");
+            if (_exportDiagnosticButton is not null) _exportDiagnosticButton.Text = LocalizationService.Tr("settings.export_diagnostic_bundle");
             if (_settingsHotasButton is not null) _settingsHotasButton.Text = LocalizationService.Tr("settings.hotas");
             if (_settingsKeysButton is not null) _settingsKeysButton.Text = LocalizationService.Tr("settings.key_bindings");
             if (_settingsBackButton is not null) _settingsBackButton.Text = LocalizationService.Tr("menu.back");
@@ -3431,6 +3608,9 @@ public sealed partial class Launcher : Control
             _uiTextScaleSlider.Value = GameSettings.UiTextScale;
             _uiTextScaleValueLabel.Text = $"{Mathf.RoundToInt(GameSettings.UiTextScale * 100.0f)}%";
             SelectLanguageOption(LocalizationService.CurrentLanguage);
+            _crashReportingCheck.ButtonPressed = GameSettings.CrashReportingEnabled;
+            _autoUpdateCheck.ButtonPressed = GameSettings.AutoUpdateCheckEnabled;
+            _diagnosticStatusLabel.Text = "";
         }
         finally
         {
@@ -3515,6 +3695,21 @@ public sealed partial class Launcher : Control
         }
     }
 
+    private void OnExportDiagnosticBundlePressed()
+    {
+        DiagnosticExportResult result = CrashReporterService.ExportDiagnosticBundle(
+            reason: "launcher_settings_export",
+            mode: "launcher");
+        if (_diagnosticStatusLabel is null)
+        {
+            return;
+        }
+
+        _diagnosticStatusLabel.Text = result.Ok
+            ? LocalizationService.Tr("settings.diagnostic_exported", System.IO.Path.GetFileName(result.JsonPath))
+            : LocalizationService.Tr("settings.diagnostic_export_failed");
+    }
+
     private void RefreshTheatreStatus()
     {
         if (_theatreStatus is null)
@@ -3555,29 +3750,94 @@ public sealed partial class Launcher : Control
         }
     }
 
+    private void PopulateServerSourceFilterOptions()
+    {
+        if (_serverSourceFilterOption is null)
+        {
+            return;
+        }
+
+        _serverSourceFilterOption.Clear();
+        _serverSourceFilterOption.AddItem(LocalizationService.Tr("menu.server_source_all"));
+        _serverSourceFilterOption.SetItemMetadata(0, (int)ServerSourceFilter.All);
+        _serverSourceFilterOption.AddItem(LocalizationService.Tr("menu.server_source_lan"));
+        _serverSourceFilterOption.SetItemMetadata(1, (int)ServerSourceFilter.Lan);
+        _serverSourceFilterOption.AddItem(LocalizationService.Tr("menu.server_source_internet"));
+        _serverSourceFilterOption.SetItemMetadata(2, (int)ServerSourceFilter.Internet);
+        _serverSourceFilterOption.Selected = (int)_serverSourceFilter;
+    }
+
+    private void CommitRegistryUrlSetting()
+    {
+        if (_syncingSettings || _registryUrlInput is null)
+        {
+            return;
+        }
+
+        string normalized = _registryUrlInput.Text.Trim();
+        if (!string.Equals(normalized, GameSettings.RegistryUrl, StringComparison.Ordinal))
+        {
+            GameSettings.RegistryUrl = normalized;
+            GameSettings.Save();
+        }
+    }
+
     private void StartScan()
     {
         CloseBrowserSocket();
+        CancelRegistryFetch();
         _found.Clear();
         _servers?.Clear();
+        _registryFetchError = false;
+        _registryInvalidUrl = false;
+        _lanScanActive = false;
+
         _browserSocket = new PacketPeerUdp();
-        if (!BindBrowserSocket(_browserSocket))
+        if (BindBrowserSocket(_browserSocket))
+        {
+            _browserSocket.SetBroadcastEnabled(true);
+            byte[] query = DiscoveryProtocol.EncodeQuery();
+            SendQuery("255.255.255.255", query);
+            SendQuery("127.0.0.1", query);
+            _scanRemaining = 1.5;
+            _lanScanActive = true;
+        }
+        else
         {
             _browserSocket = null;
+        }
+
+        string rawRegistryUrl = (_registryUrlInput?.Text ?? GameSettings.RegistryUrl ?? "").Trim();
+        if (!string.IsNullOrEmpty(rawRegistryUrl))
+        {
+            if (ServerRegistryHttpClient.TryNormalizeRegistryBaseUrl(rawRegistryUrl, out Uri? baseUri)
+                && baseUri is not null)
+            {
+                _registryCts = new CancellationTokenSource();
+                _registryFetchTask = ServerRegistryHttpClient.FetchServersAsync(baseUri, ct: _registryCts.Token);
+            }
+            else
+            {
+                _registryInvalidUrl = true;
+            }
+        }
+
+        if (!_lanScanActive && _registryFetchTask is null)
+        {
             if (!_silentScan && _scanStatus is not null)
             {
-                _scanStatus.Text = LocalizationService.Tr("menu.scan_error");
+                _scanStatus.Text = _registryInvalidUrl
+                    ? LocalizationService.Tr("menu.scan_invalid_registry")
+                    : LocalizationService.Tr("menu.scan_error");
+            }
+            else if (_silentScan)
+            {
+                FinishScan();
             }
 
             return;
         }
 
-        _browserSocket.SetBroadcastEnabled(true);
-        byte[] query = DiscoveryProtocol.EncodeQuery();
-        SendQuery("255.255.255.255", query);
-        SendQuery("127.0.0.1", query);
-
-        _scanRemaining = 1.5;
         if (!_silentScan && _scanStatus is not null)
         {
             _scanStatus.Text = LocalizationService.Tr("menu.scan_scanning");
@@ -3586,6 +3846,19 @@ public sealed partial class Launcher : Control
 
     public override void _Process(double delta)
     {
+        if (_updateCheckCliTask is { IsCompleted: true } completedUpdate)
+        {
+            _updateCheckCliTask = null;
+            UpdateCheckResult updateResult = completedUpdate.GetAwaiter().GetResult();
+            string latest = string.IsNullOrEmpty(updateResult.LatestVersion)
+                ? "none"
+                : updateResult.LatestVersion;
+            GD.Print($"[update-check] status={updateResult.Status} current={updateResult.CurrentVersion} latest={latest}"
+                     + (string.IsNullOrEmpty(updateResult.ErrorMessage) ? "" : $" error={updateResult.ErrorMessage}"));
+            GetTree().Quit(updateResult.Status == UpdateCheckStatus.Invalid ? 1 : 0);
+            return;
+        }
+
         if (_calibratingAxis is not null
             && HotasInput.ReadRawAxis(_calibratingAxis.Value, out double raw))
         {
@@ -3599,7 +3872,18 @@ public sealed partial class Launcher : Control
             }
         }
 
-        if (_browserSocket is null)
+        if (_registryFetchTask is { IsCompleted: true } completedFetch)
+        {
+            _registryFetchTask = null;
+            RegistryFetchResult fetchResult = completedFetch.GetAwaiter().GetResult();
+            HandleRegistryFetchResult(fetchResult);
+            if (!_lanScanActive)
+            {
+                FinishScan();
+            }
+        }
+
+        if (!_lanScanActive || _browserSocket is null)
         {
             return;
         }
@@ -3612,23 +3896,28 @@ public sealed partial class Launcher : Control
                 packet, out string name, out int port, out int players, out int maxPlayers,
                 out bool hasPassword))
             {
-                AddServer(ip, name, port, players, maxPlayers, hasPassword);
+                AddLanServer(ip, name, port, players, maxPlayers, hasPassword);
             }
         }
 
         _scanRemaining -= delta;
         if (_scanRemaining <= 0.0)
         {
-            FinishScan();
+            _lanScanActive = false;
+            CloseBrowserSocket();
+            if (_registryFetchTask is null || _silentScan == false)
+            {
+                FinishScan();
+            }
         }
     }
 
-    private void AddServer(
+    private void AddLanServer(
         string ip, string name, int port, int players, int maxPlayers, bool hasPassword)
     {
         // The same local server can answer both the broadcast and the loopback probe.
         // Prefer the non-loopback address when both arrive.
-        string key = $"{name}|{port}";
+        string key = $"LAN|{name}|{port}";
         bool loopback = ip is "127.0.0.1" or "::1" or "::ffff:127.0.0.1";
         if (_found.TryGetValue(key, out FoundServer? existing))
         {
@@ -3640,36 +3929,160 @@ public sealed partial class Launcher : Control
             }
         }
 
-        _found[key] = new FoundServer(name, ip, port, players, maxPlayers, hasPassword);
+        _found[key] = new FoundServer(
+            name,
+            ip,
+            port,
+            players,
+            maxPlayers,
+            hasPassword,
+            Whitelist: false,
+            Theatre: "",
+            WeatherPreset: "",
+            Version: ServerRegistryModel.CurrentServerVersion,
+            ServerSource.Lan);
         if (_silentScan)
         {
             return;
         }
 
         RebuildServerList();
+        UpdateScanStatusLabel();
+    }
+
+    private void HandleRegistryFetchResult(RegistryFetchResult result)
+    {
+        if (!result.Ok)
+        {
+            _registryFetchError = true;
+            if (!_silentScan)
+            {
+                UpdateScanStatusLabel();
+            }
+            return;
+        }
+
+        for (int i = 0; i < result.Servers.Count; i++)
+        {
+            ServerRegistryEntry s = result.Servers[i];
+            string key = $"INET|{s.Host}|{s.Port}";
+            _found[key] = new FoundServer(
+                s.Name,
+                s.Host,
+                s.Port,
+                s.Players,
+                s.MaxPlayers,
+                s.HasPassword,
+                s.Whitelist,
+                s.Theatre,
+                s.WeatherPreset,
+                s.Version,
+                ServerSource.Internet);
+        }
+
+        if (_silentScan)
+        {
+            return;
+        }
+
+        RebuildServerList();
+        UpdateScanStatusLabel();
+    }
+
+    private List<FoundServer> GetFilteredSortedServers()
+    {
+        var list = new List<FoundServer>(_found.Count);
+        foreach (FoundServer server in _found.Values)
+        {
+            if (_serverSourceFilter == ServerSourceFilter.Lan && server.Source != ServerSource.Lan)
+            {
+                continue;
+            }
+
+            if (_serverSourceFilter == ServerSourceFilter.Internet && server.Source != ServerSource.Internet)
+            {
+                continue;
+            }
+
+            list.Add(server);
+        }
+
+        list.Sort((a, b) =>
+        {
+            int cmp = b.Players.CompareTo(a.Players);
+            if (cmp != 0) return cmp;
+            cmp = string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);
+            if (cmp != 0) return cmp;
+            cmp = a.Source.CompareTo(b.Source);
+            if (cmp != 0) return cmp;
+            cmp = string.Compare(a.Address, b.Address, StringComparison.OrdinalIgnoreCase);
+            if (cmp != 0) return cmp;
+            return a.Port.CompareTo(b.Port);
+        });
+        return list;
     }
 
     private void RebuildServerList()
     {
-        _servers.Clear();
-        foreach (FoundServer server in _found.Values)
+        if (_servers is null)
         {
-            int index = _servers.ItemCount;
-            string pwPrefix = server.HasPassword ? LocalizationService.Tr("mp.password_prefix") : "";
-            _servers.AddItem(LocalizationService.TrFormat(
-                "mp.server_list_entry",
-                pwPrefix,
-                server.Name,
-                server.Players,
-                server.MaxPlayers,
-                server.Address,
-                server.Port));
-            _servers.SetItemMetadata(index, $"{server.Address}\n{server.Port}");
+            return;
         }
 
-        _scanStatus.Text = _found.Count == 0
-            ? LocalizationService.Tr("menu.scan_scanning")
-            : LocalizationService.Tr("menu.scan_found", _found.Count);
+        _servers.Clear();
+        List<FoundServer> visible = GetFilteredSortedServers();
+        for (int i = 0; i < visible.Count; i++)
+        {
+            FoundServer server = visible[i];
+            int index = _servers.ItemCount;
+            string line = ServerRegistryModel.FormatBrowserEntry(
+                server.Source,
+                server.Name,
+                server.Address,
+                server.Port,
+                server.Players,
+                server.MaxPlayers,
+                server.HasPassword,
+                server.Whitelist,
+                server.Source == ServerSource.Internet ? server.Theatre : null);
+            _servers.AddItem(line);
+            _servers.SetItemMetadata(index, $"{server.Address}\n{server.Port}");
+        }
+    }
+
+    private void UpdateScanStatusLabel()
+    {
+        if (_scanStatus is null)
+        {
+            return;
+        }
+
+        int visibleCount = _servers?.ItemCount ?? 0;
+        if (_registryInvalidUrl)
+        {
+            _scanStatus.Text = LocalizationService.Tr("menu.scan_invalid_registry");
+            return;
+        }
+
+        if (_lanScanActive || _registryFetchTask is not null)
+        {
+            _scanStatus.Text = visibleCount == 0
+                ? LocalizationService.Tr("menu.scan_scanning")
+                : LocalizationService.Tr("menu.scan_found", visibleCount);
+            return;
+        }
+
+        if (_registryFetchError)
+        {
+            _scanStatus.Text = visibleCount == 0
+                ? LocalizationService.Tr("menu.scan_none_registry_err")
+                : LocalizationService.Tr("menu.scan_found_registry_err", visibleCount);
+            return;
+        }
+
+        _scanStatus.Text = visibleCount == 0
+            ? LocalizationService.Tr("menu.scan_none")
+            : LocalizationService.Tr("menu.scan_found", visibleCount);
     }
 
     private void SendQuery(string address, byte[] query)
@@ -3710,38 +4123,58 @@ public sealed partial class Launcher : Control
         CloseBrowserSocket();
         if (_silentScan)
         {
-            foreach (FoundServer server in _found.Values)
+            if (_registryFetchTask is not null)
             {
-                GD.Print($"[scan] {(server.HasPassword ? "[PW] " : "")}{server.Name} | " +
-                         $"{server.Address}:{server.Port} | " +
-                         $"{server.Players}/{server.MaxPlayers}");
+                return;
             }
 
-            GD.Print($"[scan] {_found.Count} server(s) found");
+            List<FoundServer> sorted = GetFilteredSortedServers();
+            for (int i = 0; i < sorted.Count; i++)
+            {
+                FoundServer server = sorted[i];
+                string srcTag = server.Source == ServerSource.Lan ? "[LAN]" : "[INET]";
+                string pwTag = server.HasPassword ? "[PW] " : "";
+                string wlTag = server.Whitelist ? "[WL] " : "";
+                GD.Print($"[scan] {srcTag} {pwTag}{wlTag}{server.Name} | " +
+                         $"{server.Address}:{server.Port} | " +
+                         $"{server.Players}/{server.MaxPlayers}" +
+                         (string.IsNullOrEmpty(server.Theatre) ? "" : $" | {server.Theatre}"));
+            }
+
+            GD.Print($"[scan] {sorted.Count} server(s) found");
             GetTree().Quit();
             return;
         }
 
-        _scanStatus.Text = _found.Count == 0
-            ? LocalizationService.Tr("menu.scan_none")
-            : LocalizationService.Tr("menu.scan_found", _found.Count);
+        UpdateScanStatusLabel();
     }
 
     private void CloseBrowserSocket()
     {
+        _lanScanActive = false;
         _browserSocket?.Close();
         _browserSocket = null;
+    }
+
+    private void CancelRegistryFetch()
+    {
+        _registryCts?.Cancel();
+        _registryCts?.Dispose();
+        _registryCts = null;
+        _registryFetchTask = null;
     }
 
     public override void _ExitTree()
     {
         LocalizationService.LanguageChanged -= OnLanguageChanged;
         CloseBrowserSocket();
+        CancelRegistryFetch();
     }
 
     private async void OnHostPressed()
     {
         CloseBrowserSocket();
+        CancelRegistryFetch();
         int port = HostPort();
         string hostWeather = ReadOption("--weather") ?? _selectedHostWeather;
         if (string.IsNullOrWhiteSpace(hostWeather))
@@ -3756,7 +4189,13 @@ public sealed partial class Launcher : Control
         LoadingScreen.Hold(
             LocalizationService.Tr("mp.hosting_title"),
             LocalizationService.Tr("mp.hosting_starting", port));
-        if (!_serverProcess.Start(port, HasFlag("--globe"), hostWeather))
+        if (!_serverProcess.Start(
+                port,
+                HasFlag("--globe"),
+                hostWeather,
+                ReadOption("--registry-url"),
+                ReadOption("--public-host"),
+                ReadOption("--registry-token")))
         {
             LoadingScreen.Dismiss();
             if (_status is not null)
@@ -3879,6 +4318,7 @@ public sealed partial class Launcher : Control
     private void OnJoinPressed()
     {
         CloseBrowserSocket();
+        CancelRegistryFetch();
         LaunchConfig.Address = string.IsNullOrWhiteSpace(_address.Text)
             ? "127.0.0.1"
             : _address.Text.Trim();

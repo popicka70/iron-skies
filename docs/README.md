@@ -42,6 +42,7 @@ current.
 | Document | Role |
 | --- | --- |
 | [`building.md`](building.md) | Build, export templates, packages, CI. |
+| [`RELEASE-NOTES-1.0.md`](RELEASE-NOTES-1.0.md) | Version 1.0 release notes and verification summary. |
 | [`dedicated-server.md`](dedicated-server.md) | Server package, ports, Docker. |
 | [`multiplayer.md`](multiplayer.md) | Netcode, protocol, load tests. |
 | [`missions.md`](missions.md) | Mission content and scripting. |
