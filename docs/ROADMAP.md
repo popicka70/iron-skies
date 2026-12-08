@@ -108,7 +108,7 @@ sortie with engine management; deterministic replays reproduce exactly.
 - [x] Procedural cumulus cloud layer
 - [ ] Physical sky, sun/moon, SDFGI, volumetric fog, weather presets
 - Scanned PBR material library; aircraft exterior + cockpit at final quality
-- Post-processing stack, quality presets, benchmark scene
+- [x] Post-processing stack, quality presets, benchmark scene
 - [x] Damage/impact effects, tracers, smoke, fire, fleet contrails and wingtip vortices (all 26 aircraft)
 
 **Acceptance:** 1080p/60 FPS on GTX 1060 6 GB at "high"; < 4 GB VRAM; no visible LOD
