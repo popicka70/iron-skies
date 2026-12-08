@@ -46,44 +46,89 @@ internal sealed class GeodeticTerrain : ITerrainSource
 
     private sealed class Cache(string directory, int capacity)
     {
-        private readonly Dictionary<Key, LinkedListNode<(Key Key, short[] Data)>> _entries = new();
-        private readonly LinkedList<(Key Key, short[] Data)> _lru = new();
+        private sealed class Entry(short[] data, long lastUsed)
+        {
+            public readonly short[] Data = data;
+            public long LastUsed = lastUsed;
+        }
 
-        internal int Count { get { lock (_entries) return _entries.Count; } }
+        private readonly Dictionary<Key, Entry> _entries = new();
+        private readonly ReaderWriterLockSlim _lock = new();
+        private long _clock;
+
+        internal int Count
+        {
+            get
+            {
+                _lock.EnterReadLock();
+                try { return _entries.Count; }
+                finally { _lock.ExitReadLock(); }
+            }
+        }
 
         internal short[] Get(Key key, int density)
         {
-            lock (_entries)
+            _lock.EnterReadLock();
+            try
             {
-                if (_entries.TryGetValue(key, out var cached))
+                if (_entries.TryGetValue(key, out Entry? cached))
                 {
-                    _lru.Remove(cached);
-                    _lru.AddFirst(cached);
-                    return cached.Value.Data;
+                    long now = Volatile.Read(ref _clock);
+                    if (now - Volatile.Read(ref cached.LastUsed) > 256)
+                        Volatile.Write(ref cached.LastUsed, Interlocked.Increment(ref _clock));
+                    return cached.Data;
                 }
             }
+            finally
+            {
+                _lock.ExitReadLock();
+            }
 
-            var data = new short[(density + 1) * (density + 1)];
+            var data = GC.AllocateUninitializedArray<short>((density + 1) * (density + 1));
             string path = $"{directory}/h{density}/{key.West}_{key.South}.bin";
-            byte[] compressed = FileAccess.GetFileAsBytes(path);
+            string global = ProjectSettings.GlobalizePath(path);
+            byte[] compressed = !string.IsNullOrEmpty(global)
+                && !global.StartsWith("res://", StringComparison.Ordinal)
+                && File.Exists(global)
+                ? File.ReadAllBytes(global)
+                : FileAccess.GetFileAsBytes(path);
             if (compressed.Length == 0)
                 throw new InvalidDataException($"Missing geodetic height page: {path}");
-            using var stream = new ZLibStream(new MemoryStream(compressed), CompressionMode.Decompress);
+            using var stream = new ZLibStream(new MemoryStream(compressed, writable: false), CompressionMode.Decompress);
             stream.ReadExactly(System.Runtime.InteropServices.MemoryMarshal.AsBytes(data.AsSpan()));
             if (stream.ReadByte() != -1)
                 throw new InvalidDataException($"Oversized geodetic height page: {path}");
 
-            lock (_entries)
+            _lock.EnterWriteLock();
+            try
             {
-                if (_entries.TryGetValue(key, out var duplicate))
-                    return duplicate.Value.Data;
-                if (_lru.Count == capacity && _lru.Last is { } last)
+                if (_entries.TryGetValue(key, out Entry? duplicate))
+                    return duplicate.Data;
+                while (_entries.Count >= capacity)
                 {
-                    _entries.Remove(last.Value.Key);
-                    _lru.RemoveLast();
+                    Key victim = default;
+                    long oldest = long.MaxValue;
+                    bool found = false;
+                    foreach ((Key k, Entry e) in _entries)
+                    {
+                        long used = Volatile.Read(ref e.LastUsed);
+                        if (used < oldest)
+                        {
+                            oldest = used;
+                            victim = k;
+                            found = true;
+                        }
+                    }
+                    if (!found)
+                        break;
+                    _entries.Remove(victim);
                 }
-                _entries.Add(key, _lru.AddFirst((key, data)));
+                _entries.Add(key, new Entry(data, Interlocked.Increment(ref _clock)));
                 return data;
+            }
+            finally
+            {
+                _lock.ExitWriteLock();
             }
         }
     }
@@ -102,7 +147,7 @@ internal sealed class GeodeticTerrain : ITerrainSource
         _extent = catalog.Extent;
         _normandy = normandy;
         Directory = catalog.Directory;
-        _fine = new(Directory, authoritative ? 4 : 16);
+        _fine = new(Directory, authoritative ? 4 : 32);
         _mid = new(Directory, 64);
         _coarse = new(Directory, 240);
         string tiles = TheatreCatalog.Directory(TheatreCatalog.Tiles30Id);

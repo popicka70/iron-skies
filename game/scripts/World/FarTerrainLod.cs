@@ -250,12 +250,19 @@ public sealed partial class FarTerrainLod : Node3D
         _outer = ClampOuter(outerMeters, Globe);
 
         long prewarmStart = Stopwatch.GetTimestamp();
+        _sampleStarted = prewarmStart;
         Job job = CreateJob();
-        for (int r = 0; r < job.Rings.Length; r++)
+        for (int r = job.Rings.Length - 1; r >= 0; r--)
         {
             int side = job.Rings[r].Ring.VerticesPerSide;
-            for (int row = 0; row < side; row++)
-                SampleRow(job, r, row);
+            Func<double, double, double> ringSampler = GetRingHeightSampler(r);
+            Func<double, double, double>? parentSampler = r < job.Rings.Length - 1
+                ? GetRingHeightSampler(r + 1)
+                : null;
+            RingSampleData? outerData = r < job.Rings.Length - 1 ? job.Rings[r + 1] : null;
+            int ringIdx = r;
+            Parallel.For(0, side, row =>
+                SampleRow(job, ringIdx, row, ringSampler, parentSampler, outerData));
             StoreRingCache(r, job.Rings[r]);
         }
 
@@ -426,7 +433,13 @@ public sealed partial class FarTerrainLod : Node3D
         };
     }
 
-    private int SampleRow(Job job, int ringIndex, int j)
+    private int SampleRow(
+        Job job,
+        int ringIndex,
+        int j,
+        Func<double, double, double>? ringSampler = null,
+        Func<double, double, double>? parentSampler = null,
+        RingSampleData? outerData = null)
     {
         RingSampleData data = job.Rings[ringIndex];
         TerrainLodMath.ClipmapRing ring = data.Ring;
@@ -441,8 +454,20 @@ public sealed partial class FarTerrainLod : Node3D
         int rowOff = j * side;
         int newlySampled = 0;
 
-        Func<double, double, double> ringSampler = GetRingHeightSampler(ringIndex);
-        Func<double, double, double>? parentSampler = hasParent ? GetRingHeightSampler(ringIndex + 1) : null;
+        ringSampler ??= GetRingHeightSampler(ringIndex);
+        parentSampler ??= hasParent ? GetRingHeightSampler(ringIndex + 1) : null;
+
+        long outerOj = -1;
+        int outerSide = 0;
+        long outerMinGridX = 0;
+        if (outerData is not null && (j & 1) == 0 && (gy & 1) == 0)
+        {
+            outerSide = outerData.Ring.VerticesPerSide;
+            outerMinGridX = outerData.Ring.MinGridX;
+            long oj = (gy >> 1) - outerData.Ring.MinGridY;
+            if (oj >= 0 && oj < outerSide)
+                outerOj = oj;
+        }
 
         for (int i = 0; i < side; i++)
         {
@@ -480,17 +505,38 @@ public sealed partial class FarTerrainLod : Node3D
                 newlySampled++;
             }
 
-            // Sample parent coarse level ONLY on even-even vertices in/near the morph band (>= 32 steps).
+            // Sample parent coarse level ONLY on even-even vertices in/near the morph band.
             if (hasParent && (i & 1) == 0 && (j & 1) == 0)
             {
                 int boxSteps = Math.Max(Math.Abs(i - half), dyFromCenter);
-                if (boxSteps >= 32)
+                if (boxSteps >= TerrainLodMath.ParentSampleMinSteps)
                 {
                     if (cache is not null && cacheIdx >= 0 && cache.ParentValid[cacheIdx])
                     {
                         data.ParentHeights[idx] = cache.ParentHeights[cacheIdx];
                         data.ParentNormals[idx] = cache.ParentNormals[cacheIdx];
                         data.ParentValid[idx] = true;
+                    }
+                    else if (outerOj >= 0 && outerData is not null)
+                    {
+                        long oi = (gx >> 1) - outerMinGridX;
+                        if (oi >= 0 && oi < outerSide)
+                        {
+                            int oIdx = (int)(outerOj * outerSide + oi);
+                            if (outerData.VertActive[oIdx])
+                            {
+                                data.ParentHeights[idx] = outerData.Heights[oIdx];
+                                data.ParentNormals[idx] = outerData.Normals[oIdx];
+                                data.ParentValid[idx] = true;
+                                continue;
+                            }
+                        }
+                        double ph = TerrainLodMath.SampleCrestAndNormal(
+                            parentSampler!, east, north, ring.StepMeters * 2.0, out Vec3 pnEnu);
+                        data.ParentHeights[idx] = (float)ph;
+                        data.ParentNormals[idx] = new Vector3((float)pnEnu.X, (float)pnEnu.Z, (float)-pnEnu.Y).Normalized();
+                        data.ParentValid[idx] = true;
+                        newlySampled++;
                     }
                     else
                     {
@@ -757,7 +803,7 @@ public sealed partial class FarTerrainLod : Node3D
                     float ch = fh;
                     Vector3 cn = fn;
 
-                    bool inMorphZone = ringHasParent && Math.Max(Math.Abs(i - half), Math.Abs(j - half)) >= 32;
+                    bool inMorphZone = ringHasParent && Math.Max(Math.Abs(i - half), Math.Abs(j - half)) >= TerrainLodMath.ParentSampleMinSteps;
                     if (inMorphZone)
                     {
                         InterpolateParent(data, i, j, side, out float ph, out Vector3 pn);
@@ -843,7 +889,7 @@ public sealed partial class FarTerrainLod : Node3D
         if (Globe is { } globe)
         {
             using GlobeProjection projection = ProjectGlobeSurfaces(
-                globe, job, layouts, vertEast, vertNorth, nonSkirtCount);
+                globe, job, layouts, vertEast, vertNorth, fineHeights, coarseHeights, nonSkirtCount);
             projectionMs = projection.Milliseconds;
             seaSubmitMs = projection.SeaSubmitMilliseconds;
             var gridUv = new Vector2[vertexCount];
@@ -971,7 +1017,8 @@ public sealed partial class FarTerrainLod : Node3D
 
     private GlobeProjection ProjectGlobeSurfaces(
         GlobeRender globe, Job job, BuiltRingLayout[] layouts,
-        double[] vertEast, double[] vertNorth, int nonSkirtCount)
+        double[] vertEast, double[] vertNorth,
+        float[] fineHeights, float[] coarseHeights, int nonSkirtCount)
     {
         long start = Stopwatch.GetTimestamp();
         var frame = globe.UnitAt(job.East, job.North).Basis;
@@ -1027,7 +1074,7 @@ public sealed partial class FarTerrainLod : Node3D
         try
         {
             // Project inner sea fill vertices (indices 0 .. seaInnerCount - 1).
-            Parallel.For(0, seaInnerCount, new ParallelOptions { MaxDegreeOfParallelism = 4 }, idx =>
+            Parallel.For(0, seaInnerCount, idx =>
             {
                 double e = seaInnerEast[idx], n = seaInnerNorth[idx];
                 var surface = globe.SurfaceAt(e, n);
@@ -1038,7 +1085,7 @@ public sealed partial class FarTerrainLod : Node3D
             });
 
             // Project all non-skirt land vertices (sea indices seaInnerCount + i match land i).
-            Parallel.For(0, nonSkirtCount, new ParallelOptions { MaxDegreeOfParallelism = 4 }, idx =>
+            Parallel.For(0, nonSkirtCount, idx =>
             {
                 double e = vertEast[idx], n = vertNorth[idx];
                 Vector2 lonLat = default;
@@ -1057,12 +1104,11 @@ public sealed partial class FarTerrainLod : Node3D
                     geographic[idx] = lonLat;
             });
 
-            // Build sea triangle indices: inner cutout quads + all emitted ring quads.
+            // Build sea triangle indices: inner cutout quads + ring quads near or below sea level.
+            // Inland mountain quads (> 25 m on all four corners) are completely occluded beneath FarTerrain.
+            const float inlandSeaCullMeters = 25.0f;
             int seaQuadTotal = seaInnerQuads.Count;
-            for (int k = 0; k < job.Rings.Length; k++)
-                seaQuadTotal += job.Rings[k].EmittedQuadCount;
-            var seaIndices = new int[seaQuadTotal * 6];
-            int si = 0;
+            var seaIndices = new List<int>((seaQuadTotal + nonSkirtCount) * 6);
 
             int ResolveSeaInner(int gIdx) =>
                 map0[gIdx] >= 0 ? seaInnerCount + map0[gIdx] : seaInnerMap[gIdx];
@@ -1073,13 +1119,16 @@ public sealed partial class FarTerrainLod : Node3D
                 int b = ResolveSeaInner(c10);
                 int c = ResolveSeaInner(c01);
                 int d = ResolveSeaInner(c11);
-                seaIndices[si++] = a;
-                seaIndices[si++] = c;
-                seaIndices[si++] = b;
-                seaIndices[si++] = b;
-                seaIndices[si++] = c;
-                seaIndices[si++] = d;
+                seaIndices.Add(a);
+                seaIndices.Add(c);
+                seaIndices.Add(b);
+                seaIndices.Add(b);
+                seaIndices.Add(c);
+                seaIndices.Add(d);
             }
+
+            bool AboveSea(int landIdx) =>
+                fineHeights[landIdx] > inlandSeaCullMeters && coarseHeights[landIdx] > inlandSeaCullMeters;
 
             for (int k = 0; k < job.Rings.Length; k++)
             {
@@ -1093,30 +1142,37 @@ public sealed partial class FarTerrainLod : Node3D
                     {
                         if (!data.QuadEmit[j * cells + i])
                             continue;
-                        int a = seaInnerCount + map[j * side + i];
-                        int b = seaInnerCount + map[j * side + i + 1];
-                        int c = seaInnerCount + map[(j + 1) * side + i];
-                        int d = seaInnerCount + map[(j + 1) * side + i + 1];
-                        seaIndices[si++] = a;
-                        seaIndices[si++] = c;
-                        seaIndices[si++] = b;
-                        seaIndices[si++] = b;
-                        seaIndices[si++] = c;
-                        seaIndices[si++] = d;
+                        int ma = map[j * side + i];
+                        int mb = map[j * side + i + 1];
+                        int mc = map[(j + 1) * side + i];
+                        int md = map[(j + 1) * side + i + 1];
+                        if (AboveSea(ma) && AboveSea(mb) && AboveSea(mc) && AboveSea(md))
+                            continue;
+                        int a = seaInnerCount + ma;
+                        int b = seaInnerCount + mb;
+                        int c = seaInnerCount + mc;
+                        int d = seaInnerCount + md;
+                        seaIndices.Add(a);
+                        seaIndices.Add(c);
+                        seaIndices.Add(b);
+                        seaIndices.Add(b);
+                        seaIndices.Add(c);
+                        seaIndices.Add(d);
                     }
                 }
             }
 
+            int[] seaIndexArray = seaIndices.ToArray();
             double projectionMs = ElapsedMilliseconds(start);
             long submitStart = Stopwatch.GetTimestamp();
             using var arrays = new Godot.Collections.Array();
             arrays.Resize((int)Mesh.ArrayType.Max);
             arrays[(int)Mesh.ArrayType.Vertex] = seaVerts;
             arrays[(int)Mesh.ArrayType.TexUV] = seaUv;
-            arrays[(int)Mesh.ArrayType.Index] = seaIndices;
+            arrays[(int)Mesh.ArrayType.Index] = seaIndexArray;
             var mesh = new ArrayMesh();
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-            int bytes = seaVerts.Length * 5 * sizeof(float) + seaIndices.Length * sizeof(int);
+            int bytes = seaVerts.Length * 5 * sizeof(float) + seaIndexArray.Length * sizeof(int);
             var projection = new GlobeProjection(
                 land, mesh, landUv, geographic, bytes, projectionMs, ElapsedMilliseconds(submitStart));
             complete = true;
@@ -1142,7 +1198,7 @@ public sealed partial class FarTerrainLod : Node3D
         var projectedCoarsePos = new Vector3[nonSkirtCount];
         var projectedCoarseNrm = new Vector3[nonSkirtCount];
 
-        for (int i = 0; i < nonSkirtCount; i++)
+        Parallel.For(0, nonSkirtCount, i =>
         {
             ref readonly var surface = ref projection.Land[i];
             land[i] = SimBridge.ToGodot(surface.Origin + surface.Up * fineHeights[i]);
@@ -1160,7 +1216,7 @@ public sealed partial class FarTerrainLod : Node3D
                 projectedCoarseNrm[i] = SimBridge.ToGodot(
                     surface.East * cn.X + surface.North * -cn.Z + surface.Up * cn.Y).Normalized();
             }
-        }
+        });
 
         // For odd vertices in each ring's morph zone, compute exact parent-chord projected position/normal
         // so Ring k's morphed edge sits identically on Ring k+1's ellipsoid triangle (0.000 mm curvature sagitta).
@@ -1169,7 +1225,7 @@ public sealed partial class FarTerrainLod : Node3D
             RingSampleData data = job.Rings[k];
             int side = data.Ring.VerticesPerSide;
             int[] map = layouts[k].VertexIndexMap;
-            for (int j = 0; j < side; j++)
+            Parallel.For(0, side, j =>
             {
                 for (int i = 0; i < side; i++)
                 {
@@ -1220,7 +1276,7 @@ public sealed partial class FarTerrainLod : Node3D
                     custom1[c4 + 2] = dn.Z;
                     custom1[c4 + 3] = morphEnds[vIdx];
                 }
-            }
+            });
         }
 
         // Project Ring 0 inner downward skirt vertices.

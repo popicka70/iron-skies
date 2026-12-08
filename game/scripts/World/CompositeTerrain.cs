@@ -61,13 +61,37 @@ public sealed class CompositeTerrain : ITerrainSource
     public double Spacing => _base.Spacing;
     public double HalfExtent => _base.HalfExtent;
 
-    public double HeightAt(double eastMeters, double northMeters)
-    {
-        double result = _base.HeightAt(eastMeters, northMeters);
+    public double HeightAt(double eastMeters, double northMeters) =>
+        HeightAtWithLayers(_base, _details, eastMeters, northMeters);
 
-        foreach (TerrainLayer layer in _details)
+    internal static double HeightAtWithLayers(
+        ITerrainSource baseSource, IReadOnlyList<TerrainLayer> layers,
+        double eastMeters, double northMeters)
+    {
+        int fullIndex = -1;
+        for (int i = layers.Count - 1; i >= 0; i--)
         {
-            result = BlendLayer(result, layer, eastMeters, northMeters);
+            if (LayerBlend(layers[i], eastMeters, northMeters) >= 1.0)
+            {
+                fullIndex = i;
+                break;
+            }
+        }
+
+        double result;
+        if (fullIndex >= 0)
+        {
+            TerrainLayer full = layers[fullIndex];
+            result = full.Map.HeightAt(eastMeters - full.OffsetEast, northMeters - full.OffsetNorth);
+        }
+        else
+        {
+            result = baseSource.HeightAt(eastMeters, northMeters);
+        }
+
+        for (int i = fullIndex + 1; i < layers.Count; i++)
+        {
+            result = BlendLayer(result, layers[i], eastMeters, northMeters);
         }
 
         return result;
@@ -90,12 +114,7 @@ public sealed class CompositeTerrain : ITerrainSource
         return string.CompareOrdinal(a.Map.Meta.Id, b.Map.Meta.Id);
     }
 
-    /// <summary>
-    /// Feathered blend of one finer layer over the current height. Shared with the
-    /// dynamic patch manager so resident patches match the static composite exactly.
-    /// </summary>
-    internal static double BlendLayer(
-        double result, TerrainLayer layer, double eastMeters, double northMeters)
+    private static double LayerBlend(TerrainLayer layer, double eastMeters, double northMeters)
     {
         double localEast = eastMeters - layer.OffsetEast;
         double localNorth = northMeters - layer.OffsetNorth;
@@ -103,17 +122,29 @@ public sealed class CompositeTerrain : ITerrainSource
         double edgeNorth = layer.Map.HalfExtent - Math.Abs(localNorth);
         if (edgeEast <= 0.0 || edgeNorth <= 0.0)
         {
-            return result;
+            return 0.0;
         }
 
         double feather = Math.Min(2_000.0, layer.Map.HalfExtent * 0.1);
-        double blend = Math.Clamp(Math.Min(edgeEast, edgeNorth) / feather, 0.0, 1.0);
+        return Math.Clamp(Math.Min(edgeEast, edgeNorth) / feather, 0.0, 1.0);
+    }
+
+    /// <summary>
+    /// Feathered blend of one finer layer over the current height. Shared with the
+    /// dynamic patch manager so resident patches match the static composite exactly.
+    /// </summary>
+    internal static double BlendLayer(
+        double result, TerrainLayer layer, double eastMeters, double northMeters)
+    {
+        double blend = LayerBlend(layer, eastMeters, northMeters);
         if (blend <= 0.0)
         {
             return result;
         }
 
-        return result * (1.0 - blend)
-            + layer.Map.HeightAt(localEast, localNorth) * blend;
+        double localEast = eastMeters - layer.OffsetEast;
+        double localNorth = northMeters - layer.OffsetNorth;
+        double layerHeight = layer.Map.HeightAt(localEast, localNorth);
+        return blend >= 1.0 ? layerHeight : result * (1.0 - blend) + layerHeight * blend;
     }
 }
