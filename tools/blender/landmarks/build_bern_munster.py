@@ -114,6 +114,84 @@ def _lean_to_roof(m, x0: float, x1: float, y_outer: float, y_inner: float,
         m.add_faces(s, [(4, 3, 0), (2, 5, 1)], wall_mat)
 
 
+def _crockets(m, x: float, y: float, z0: float, z1: float, r0: float, r1: float,
+              mat, lod: int, *, levels: int = 5) -> None:
+    if lod != 0:
+        return
+    for k in range(8):
+        a = math.pi / 8 + k * math.tau / 8
+        ca, sa = math.cos(a), math.sin(a)
+        for i in range(levels):
+            t = (i + 0.6) / (levels + 0.4)
+            z = z0 + (z1 - z0) * t
+            r = r0 + (r1 - r0) * t
+            bx, by = x + r * ca, y + r * sa
+            m.beam((bx, by, z - 0.16),
+                   (bx + ca * 0.34, by + sa * 0.34, z + 0.32),
+                   0.20, mat, sides=4, end_width=0.06)
+
+
+def _portal_west(m, mats, lod: int) -> None:
+    """Recessed west portal with nested orders, tympanum and gable."""
+    trim, void = mats["trim"], mats["void"]
+    x_face = -42.30
+    # central Last Judgement portal: dark leaf, stepped reveals and orders
+    _lancet(m, x_face - 0.01, 0.0, 0.2, 4.9, 9.6, -1, 0, void, trim, lod)
+    for k in range(3):
+        xk = x_face - 0.05 - k * 0.12
+        hw = 2.55 + k * 0.34
+        spring = 6.4 + k * 0.18
+        top = 9.9 + k * 0.50
+        m.beam((xk, -hw, 0.0), (xk, -hw, spring), 0.20, trim, sides=4)
+        m.beam((xk, hw, 0.0), (xk, hw, spring), 0.20, trim, sides=4)
+        steps = 5 if lod == 0 else 3
+        prev = (xk, -hw, spring)
+        for i in range(1, steps + 1):
+            t = i / steps
+            a = math.pi * t
+            p = (xk, -hw * math.cos(a), spring + (top - spring) * math.sin(a))
+            m.beam(prev, p, 0.20, trim, sides=4)
+            prev = p
+    # tympanum and lintel
+    m.block(x_face - 0.14, 0.0, 7.55, 0.22, 5.1, 0.35, trim)
+    m.block(x_face - 0.12, 0.0, 7.9, 0.18, 4.5, 1.25, void)
+    # gable over the portal
+    m.prism([(x_face - 0.42, -3.15, 10.35), (x_face - 0.42, 3.15, 10.35),
+             (x_face - 0.42, 0.0, 13.0)],
+            [(x_face - 0.18, -3.15, 10.35), (x_face - 0.18, 3.15, 10.35),
+             (x_face - 0.18, 0.0, 13.0)], trim)
+    # side aisle portals, each recessed behind a moulded order
+    for sy in (-11.6, 11.6):
+        _lancet(m, x_face - 0.01, sy, 0.2, 3.5, 7.4, -1, 0, void, trim, lod)
+        m.beam((x_face - 0.12, sy - 2.15, 0.0),
+               (x_face - 0.12, sy - 2.15, 5.4), 0.20, trim, sides=4)
+        m.beam((x_face - 0.12, sy + 2.15, 0.0),
+               (x_face - 0.12, sy + 2.15, 5.4), 0.20, trim, sides=4)
+        m.beam((x_face - 0.12, sy - 2.15, 5.4),
+               (x_face - 0.12, sy, 7.1), 0.20, trim, sides=4)
+        m.beam((x_face - 0.12, sy + 2.15, 5.4),
+               (x_face - 0.12, sy, 7.1), 0.20, trim, sides=4)
+        if lod == 0:
+            m.block(x_face - 0.20, sy, 7.45, 0.18, 2.6, 0.20, trim)
+    # large traceried west window above the portal
+    _lancet(m, x_face - 0.08, 0.0, 14.6, 4.4, 11.2, -1, 0, void, trim, lod)
+    if lod < 2:
+        for sy in (-1.1, 0.0, 1.1):
+            m.beam((x_face - 0.18, sy, 15.0),
+                   (x_face - 0.18, sy, 23.4), 0.16, trim, sides=4)
+        for zz in (18.0, 21.0):
+            m.beam((x_face - 0.18, -2.05, zz), (x_face - 0.18, 2.05, zz),
+                   0.14, trim, sides=4)
+        if lod == 0:
+            # quatrefoil in the window head
+            r = 0.55
+            for k in range(8):
+                a0, a1 = k * math.tau / 8, (k + 1) * math.tau / 8
+                m.beam((x_face - 0.20, r * math.cos(a0), 24.2 + r * math.sin(a0)),
+                       (x_face - 0.20, r * math.cos(a1), 24.2 + r * math.sin(a1)),
+                       0.10, trim, sides=4)
+
+
 def _build_west_front_and_tower(m, mats, lod: int):
     stone = mats["stone"]
     trim = mats["trim"]
@@ -140,9 +218,7 @@ def _build_west_front_and_tower(m, mats, lod: int):
 
     # Three pointed west portal bays (tall central Last Judgement portal + side aisle portals)
     if lod < 2:
-        _lancet(m, -42.3, 0.0, 0.2, 6.2, 10.6, -1, 0, void, trim, lod)
-        for sy in (-11.6, 11.6):
-            _lancet(m, -42.3, sy, 0.2, 4.4, 8.4, -1, 0, void, trim, lod)
+        _portal_west(m, mats, lod)
 
     # Central massive square west tower (x = -42.3..-29.5, y = -6.4..+6.4)
     tcx = -35.9
@@ -167,7 +243,21 @@ def _build_west_front_and_tower(m, mats, lod: int):
             m.block(bx, by, 29.5, 1.6, 1.6, 23.5, trim)
             if lod < 2:
                 _pinnacle(m, bx, by, 53.0, 7.6, 1.25, trim, lod)
+                _crockets(m, bx, by, 56.5, 59.8, 0.42, 0.14, trim, lod, levels=3)
     m.block(tcx, 0.0, 52.0, 12.2, 12.2, 1.3, trim)
+    # gabled clock-stage gables on the four belfry faces
+    if lod == 0:
+        for nx, ny in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            gx = tcx + nx * 5.62
+            gy = ny * 5.62
+            ux, uy = -ny, nx
+            m.prism([(gx - ux * 2.4, gy - uy * 2.4, 43.6),
+                     (gx + ux * 2.4, gy + uy * 2.4, 43.6),
+                     (gx, gy, 47.6)],
+                    [(gx - ux * 2.4 + nx * 0.34, gy - uy * 2.4 + ny * 0.34, 43.6),
+                     (gx + ux * 2.4 + nx * 0.34, gy + uy * 2.4 + ny * 0.34, 43.6),
+                     (gx + nx * 0.34, gy + ny * 0.34, 47.6)], trim)
+            m.block(gx + nx * 0.18, gy + ny * 0.18, 44.2, 1.4, 1.4, 2.3, void)
 
     # West upper window + tall belfry lancets on all 4 faces
     if lod < 2:
@@ -178,11 +268,26 @@ def _build_west_front_and_tower(m, mats, lod: int):
     # Octagonal lantern drum stage (z = 52.5..68.5 m)
     _taper(m, tcx, 0.0, [(52.5, 5.25), (67.2, 5.05), (68.0, 5.45), (68.6, 4.75)],
            8, math.pi / 8, stone)
+    if lod < 2:
+        # openwork lancet band and string courses on the octagon
+        for zz in (55.0, 62.5, 67.6):
+            _taper(m, tcx, 0.0, [(zz, 5.32 - (zz - 52.5) * 0.007),
+                                 (zz + 0.28, 5.32 - (zz - 52.5) * 0.007)],
+                   8, math.pi / 8, trim)
+        for k in range(8):
+            a = math.pi / 8 + k * math.tau / 8
+            nx, ny = math.cos(a), math.sin(a)
+            _lancet(m, tcx + 5.10 * nx, 5.10 * ny, 55.8, 1.45, 10.6, nx, ny,
+                    void, trim, lod)
     # 8 octagonal crown pinnacles + small NE octagonal stair turret
     for k in range(8):
         a = math.pi / 8 + k * math.tau / 8
-        _pinnacle(m, tcx + 5.35 * math.cos(a), 5.35 * math.sin(a),
-                  52.5, 13.5 if k % 2 == 0 else 10.5, 1.25, trim, lod)
+        px, py = tcx + 5.35 * math.cos(a), 5.35 * math.sin(a)
+        h = 13.5 if k % 2 == 0 else 10.5
+        _pinnacle(m, px, py, 52.5, h, 1.25, trim, lod)
+        if lod == 0:
+            _crockets(m, px, py, 52.5 + h * 0.45, 52.5 + h * 0.86,
+                      0.55, 0.12, trim, lod, levels=3)
     if lod < 2:
         _taper(m, tcx + 4.9, 4.9, [(29.5, 1.35), (63.5, 1.25), (67.8, 0.12)],
                8, math.pi / 8, trim)
@@ -190,6 +295,21 @@ def _build_west_front_and_tower(m, mats, lod: int):
             a = k * math.tau / 8
             nx, ny = math.cos(a), math.sin(a)
             _lancet(m, tcx + 5.05 * nx, 5.05 * ny, 55.2, 1.55, 9.6, nx, ny, void, trim, lod)
+        # four gabled lucarnes at the lantern base
+        if lod == 0:
+            for k in range(4):
+                a = k * math.tau / 4 + math.pi / 8
+                gx, gy = tcx + 4.55 * math.cos(a), 4.55 * math.sin(a)
+                ux, uy = -math.sin(a), math.cos(a)
+                m.prism([(gx - ux * 1.35, gy - uy * 1.35, 66.0),
+                         (gx + ux * 1.35, gy + uy * 1.35, 66.0),
+                         (gx, gy, 69.6)],
+                        [(gx - ux * 1.35 + math.cos(a) * 0.34,
+                          gy - uy * 1.35 + math.sin(a) * 0.34, 66.0),
+                         (gx + ux * 1.35 + math.cos(a) * 0.34,
+                          gy + uy * 1.35 + math.sin(a) * 0.34, 66.0),
+                         (gx + math.cos(a) * 0.34, gy + math.sin(a) * 0.34, 69.6)],
+                        trim)
 
     # Soaring Neo-Gothic openwork octagonal spire (z = 68.5..100.6 m, completed 1893)
     if lod == 2:
@@ -208,8 +328,21 @@ def _build_west_front_and_tower(m, mats, lod: int):
             m.beam(p0, p1, 0.56, trim, sides=4, end_width=0.40)
             m.beam(p1, p2, 0.40, trim, sides=4, end_width=0.25)
             m.beam(p2, p3, 0.25, trim, sides=4, end_width=0.14)
-        for tz, tr in ((72.2, 4.00), (76.5, 3.42), (81.0, 2.82), (86.0, 2.15), (91.0, 1.45), (95.5, 0.80)):
-            _taper(m, tcx, 0.0, [(tz, tr), (tz + 0.55, tr * 0.96)], 8, math.pi / 8, trim)
+        rings = ((68.5, 3.95), (72.2, 4.00), (76.5, 3.42), (81.0, 2.82),
+                 (86.0, 2.15), (91.0, 1.45), (95.5, 0.80), (98.8, 0.22))
+        for (z0, r0), (z1, r1) in zip(rings, rings[1:]):
+            _taper(m, tcx, 0.0, [(z0, r0), (z0 + 0.55, r0 * 0.96)],
+                   8, math.pi / 8, trim)
+            for k in range(8):
+                a0 = math.pi / 8 + k * math.tau / 8
+                a1 = math.pi / 8 + (k + 1) * math.tau / 8
+                m.beam((tcx + r0 * math.cos(a0), r0 * math.sin(a0), z0 + 0.58),
+                       (tcx + r1 * math.cos(a1), r1 * math.sin(a1), z1 - 0.02),
+                       0.14, trim, sides=4)
+                m.beam((tcx + r0 * math.cos(a1), r0 * math.sin(a1), z0 + 0.58),
+                       (tcx + r1 * math.cos(a0), r1 * math.sin(a0), z1 - 0.02),
+                       0.14, trim, sides=4)
+        _crockets(m, tcx, 0.0, 69.0, 98.4, 4.05, 0.20, trim, lod, levels=8)
     # Finial bud & gilded cross reaching 100.6 m
     m.beam((tcx, 0.0, 98.8), (tcx, 0.0, 100.6), 0.22, gold, sides=4)
     m.beam((tcx, -0.85, 99.8), (tcx, 0.85, 99.8), 0.18, gold, sides=4)
@@ -230,28 +363,41 @@ def _build_nave_and_choir(m, mats, lod: int):
     m.block(-8.25, 0.0, 1.5, 49.5, 34.2, 10.7, stone)
     # Aisle lean-to roofs (z = 12.2..16.5 m)
     for sign in (-1, 1):
-        _lean_to_roof(m, -33.0, 16.5, sign * 17.2, sign * 7.2, 12.2, 16.5, roof, stone)
+        _lean_to_roof(m, -33.0, 16.5, sign * 17.1, sign * 7.2, 12.2, 16.5, roof, stone)
 
     # Central tall nave clerestory (x = -29.5..+29.5, y = -7.3..+7.3, z = 12.2..22.2 m)
     m.block(0.0, 0.0, 12.2, 59.0, 14.6, 10.0, stone)
     # Steep pitched clay-tile nave & choir roof (z_eave = 22.2 m, z_ridge = 35.6 m)
     _gable_x(m, -29.8, 29.8, -7.6, 7.6, 22.2, 35.6, roof, stone)
 
-    # Rhythmic exterior buttress piers + tall Gothic pinnacles along both nave flanks
+    # Rhythmic exterior buttress piers + tall Gothic pinnacles along both nave flanks.
+    # The southern piers carry sandstone plinth courses from BASE (below the
+    # Aare bluff grade) upward, so no dark foundation band shows on the slope.
     for bx in (-25.6, -15.5, -7.7, 0.0, 7.8, 15.6):
         for sign in (-1, 1):
             by = sign * 17.5
-            m.block(bx, by, BASE, 1.75, 1.9, 12.8 - BASE, trim)
+            m.block(bx, by, BASE, 1.75, 1.9, 3.6 - BASE, plinth)
+            for zz in (-6.2, -3.4, -0.8, 1.8):
+                m.block(bx, by, zz, 1.76, 1.91, 0.10, trim)
+            m.block(bx, by, 3.6, 1.75, 1.9, 9.2, trim)
+            m.block(bx, by, 7.4, 1.77, 1.92, 0.20, stone)
+            m.block(bx, by, 10.6, 1.77, 1.92, 0.20, stone)
             _pinnacle(m, bx, by, 12.8, 5.8, 1.15, trim, lod)
+            if lod == 0:
+                _crockets(m, bx, by, 15.4, 18.0, 0.48, 0.14, trim, lod, levels=3)
             if lod < 2:
-                # Clerestory flying buttress strut
-                m.beam((bx, sign * 16.8, 12.6), (bx, sign * 7.3, 19.6), 0.72, trim, sides=4)
+                # Double flying buttress with a pierced spandrel and wall pier.
+                m.beam((bx, sign * 16.8, 12.6), (bx, sign * 7.3, 19.6), 0.66, trim, sides=4)
+                m.beam((bx, sign * 16.8, 10.4), (bx, sign * 7.3, 16.0), 0.30, trim, sides=4)
+                m.beam((bx, sign * 13.3, 11.9), (bx, sign * 9.7, 16.2), 0.20, trim, sides=4)
+                if lod == 0:
+                    m.block(bx, sign * 7.9, 16.0, 0.62, 0.55, 5.2, trim)
 
     # Narrower choir aisle / chapel bays (x = +16.5..+28.3, y = -14.0..+14.0)
     m.block(22.4, 0.0, BASE, 11.8, 28.0, 1.5 - BASE, plinth)
     m.block(22.4, 0.0, 1.5, 11.8, 28.0, 10.7, stone)
     for sign in (-1, 1):
-        _lean_to_roof(m, 16.5, 28.3, sign * 14.1, sign * 7.2, 12.2, 16.2, roof, stone)
+        _lean_to_roof(m, 16.5, 28.3, sign * 14.0, sign * 7.2, 12.2, 16.2, roof, stone)
         m.block(22.2, sign * 14.9, BASE, 1.5, 2.0, 12.6 - BASE, trim)
         _pinnacle(m, 22.2, sign * 14.9, 12.6, 5.4, 1.1, trim, lod)
 
@@ -287,10 +433,27 @@ def _build_nave_and_choir(m, mats, lod: int):
 
     # Apse radiating buttresses matching OSM projections
     for bx, by in ((33.3, 8.2), (38.9, 6.8), (42.8, 3.0), (42.8, -3.0), (38.9, -6.8), (33.3, -8.2)):
-        m.block(bx, by, BASE, 1.6, 1.6, 21.8 - BASE, trim)
+        m.block(bx, by, BASE, 1.6, 1.6, 3.4 - BASE, plinth)
+        m.block(bx, by, 3.4, 1.6, 1.6, 18.4, trim)
+        m.block(bx, by, 9.0, 1.62, 1.62, 0.20, stone)
+        m.block(bx, by, 16.8, 1.62, 1.62, 0.20, stone)
         _pinnacle(m, bx, by, 21.8, 5.0, 1.05, trim, lod)
+        if lod == 0:
+            _crockets(m, bx, by, 23.6, 25.8, 0.42, 0.12, trim, lod, levels=2)
+    # North-east apse spur matching the pinned ring tooth at x~29.6
+    # (left as open ring edge: the tooth is a narrow sliver, not a solid bay)
 
-    if lod < 2:
+    # Open dwarf gallery of small arches under the apse eave (mid-1944 fabric)
+    if lod == 0:
+        for i in range(7):
+            a = -0.55 + i * (1.10 / 6)
+            gx, gy = 35.4 + 6.1 * math.sin(a), 8.05 * math.cos(a)
+            m.block(gx, gy, 18.9, 0.42, 0.42, 1.7, trim)
+            m.block(gx, gy, 20.6, 0.55, 0.55, 0.28, trim)
+        for i in range(6):
+            a = -0.50 + i * (1.00 / 5)
+            gx, gy = 35.5 + 6.1 * math.sin(a), 8.1 * math.cos(a)
+            m.block(gx, gy, 19.3, 0.8, 0.38, 1.2, void)
         for wx, wy, nx, ny in (
             (37.6, 6.8, 0.50, 0.87), (41.0, 3.8, 0.82, 0.57),
             (42.2, 0.0, 1.0, 0.0),
@@ -311,10 +474,11 @@ def _build_nave_and_choir(m, mats, lod: int):
 
 def build(m, lod: int):
     mats = {
-        # Bernese grey-green/olive molasse sandstone calibrated for noon sun
+        # Bernese grey-green/olive molasse sandstone calibrated for noon sun;
+        # the exposed plinth courses are warm sandstone, not a dark band.
         "stone": material("BernSandstone", (0.24, 0.23, 0.17), 0.88),
         "trim": material("BernSandstoneTrim", (0.29, 0.28, 0.21), 0.85),
-        "plinth": material("BernPlinth", (0.15, 0.145, 0.11), 0.94),
+        "plinth": material("BernPlinth", (0.205, 0.19, 0.145), 0.93),
         # Deep weathered Bernese clay-tile roof & patinated copper Dachreiter
         "roof": material("BernClayTile", (0.24, 0.085, 0.05), 0.78),
         "copper": material("BernVerdigrisCopper", (0.16, 0.28, 0.22), 0.56, metallic=0.30),
