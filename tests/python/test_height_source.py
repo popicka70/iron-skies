@@ -169,6 +169,13 @@ class TileSourceTests(unittest.TestCase):
         source = hs.HeightSource("no-terrain-region", self.root)
         self.assertAlmostEqual(source(-200.0, 200.0), 1010.0)
 
+    def test_sea_level_floor_returns_zero_instead_of_coarse_fallback(self):
+        ocean = {key: [row[:] for row in rows] for key, rows in TILES.items()}
+        ocean[(0, 0)][0][0] = -100
+        write_tileset(self.root, "europe-30m-tiles-1944", ocean, compressed=True)
+        source = hs.HeightSource("no-terrain-region", self.root, sea_level_floor=True)
+        self.assertEqual(source(-200.0, 200.0), 0.0)
+
     def test_missing_tile_falls_through_to_the_next_source(self):
         write_tileset(self.root, "europe-30m-tiles-1944", TILES, compressed=True,
                       skip=((1, 1),))

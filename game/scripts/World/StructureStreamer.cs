@@ -52,8 +52,6 @@ public sealed partial class StructureStreamer : Node3D
     private const float LandmarkFarFadeEnd = 40000.0f;
     private const float LandmarkNearRange = 7500.0f;
     private const float LandmarkFarRange = 42000.0f;
-    private const float SilhouetteMinHeightPixels = 4.5f;
-    private const float SilhouetteMinFeaturePixels = 1.25f;
 
     private LandmarkPrecinctData? _landmarkData;
     private const double RefocusDistance = 200.0;
@@ -362,6 +360,8 @@ public sealed partial class StructureStreamer : Node3D
         public List<Color> Colors { get; init; } = new();
         public NetMesh Roads { get; init; } = new();
         public NetMesh Bridges { get; init; } = new();
+        public RoadsideBlockData? RoadsideBlock { get; init; }
+        public RoadsideExclusionIndex? RoadsideCell { get; init; }
         public string? Error { get; init; }
     }
 
@@ -416,6 +416,8 @@ public sealed partial class StructureStreamer : Node3D
     private readonly Dictionary<long, List<Entry>> _blockCatalog = new();
     private readonly Dictionary<long, Node3D> _buildNodes = new();
     private readonly Dictionary<long, Resident> _resident = new();
+    private readonly Dictionary<long, List<RoadsideBlockData>> _roadsideBlocks = new();
+    private readonly Dictionary<long, List<RoadsideExclusionIndex>> _roadsideCells = new();
     private readonly List<Landmark> _landmarks = new();
     private readonly List<(MeshInstance3D Mesh, float Width, float Height, float MaxScale)> _silhouettes = new();
     internal LandmarkPrecincts Precincts { get; } = new();
@@ -450,6 +452,86 @@ public sealed partial class StructureStreamer : Node3D
     private bool _enabled;
 
     public bool IsEnabled => _enabled;
+    internal int RoadsideRevision { get; private set; }
+
+    internal void CopyRoadsideBlocks(List<RoadsideBlockData> dest)
+    {
+        dest.Clear();
+        foreach (List<RoadsideBlockData> list in _roadsideBlocks.Values)
+        {
+            for (int i = 0; i < list.Count; i++)
+            {
+                dest.Add(list[i]);
+            }
+        }
+    }
+
+    internal bool IsRoadsideBlocked(double east, double north)
+    {
+        const double borderMargin = 24.0;
+        if (_cellSize > 0.0)
+        {
+            int cx = (int)Math.Floor(east / _cellSize);
+            int cy = (int)Math.Floor(north / _cellSize);
+            double localE = east - cx * _cellSize;
+            double localN = north - cy * _cellSize;
+            int minDx = localE < borderMargin ? -1 : 0;
+            int maxDx = _cellSize - localE < borderMargin ? 1 : 0;
+            int minDy = localN < borderMargin ? -1 : 0;
+            int maxDy = _cellSize - localN < borderMargin ? 1 : 0;
+            for (int dy = minDy; dy <= maxDy; dy++)
+            {
+                for (int dx = minDx; dx <= maxDx; dx++)
+                {
+                    if (!_roadsideCells.TryGetValue(Key(Kind.Cell, cx + dx, cy + dy), out List<RoadsideExclusionIndex>? cells))
+                    {
+                        continue;
+                    }
+
+                    for (int i = 0; i < cells.Count; i++)
+                    {
+                        if (cells[i].IsBlocked(east, north))
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+
+        if (_blockSize > 0.0)
+        {
+            int bx = (int)Math.Floor(east / _blockSize);
+            int by = (int)Math.Floor(north / _blockSize);
+            double localE = east - bx * _blockSize;
+            double localN = north - by * _blockSize;
+            int minDx = localE < borderMargin ? -1 : 0;
+            int maxDx = _blockSize - localE < borderMargin ? 1 : 0;
+            int minDy = localN < borderMargin ? -1 : 0;
+            int maxDy = _blockSize - localN < borderMargin ? 1 : 0;
+            for (int dy = minDy; dy <= maxDy; dy++)
+            {
+                for (int dx = minDx; dx <= maxDx; dx++)
+                {
+                    if (!_roadsideBlocks.TryGetValue(Key(Kind.Block, bx + dx, by + dy), out List<RoadsideBlockData>? blocks))
+                    {
+                        continue;
+                    }
+
+                    for (int i = 0; i < blocks.Count; i++)
+                    {
+                        RoadsideExclusionIndex ex = blocks[i].Exclusion;
+                        if (ex.IsUrban(east, north) || ex.IsNearBuilding(east, north) || ex.IsNearBridge(east, north))
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>True when the bundle carries roads/railways (OsmDetail then skips roads).</summary>
     public bool HasNetwork { get; private set; }
@@ -1165,10 +1247,18 @@ public sealed partial class StructureStreamer : Node3D
             if (resident.Kind == Kind.Cell)
             {
                 ResidentCells--;
+                if (_roadsideCells.Remove(key) && DistanceToFocus(resident.Centre) <= 8_000.0)
+                {
+                    RoadsideRevision++;
+                }
             }
             else
             {
                 ResidentBlocks--;
+                if (_roadsideBlocks.Remove(key) && DistanceToFocus(resident.Centre) <= 13_000.0)
+                {
+                    RoadsideRevision++;
+                }
             }
 
             ResidentInstances -= resident.Instances;
@@ -1571,6 +1661,7 @@ public sealed partial class StructureStreamer : Node3D
         ConfigureModelLod(mid, midBegin, LandmarkNearFadeEnd);
         ConfigureModelLod(far, LandmarkNearFadeEnd, LandmarkFarFadeEnd);
         far.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        ApplyFarContrastMaterials(far, farMesh);
         AddChild(root);
         if (Globe is { } globe)
         {
@@ -1579,10 +1670,16 @@ public sealed partial class StructureStreamer : Node3D
         }
         if (_landmarkData is not null && _landmarkData.Silhouettes.TryGetValue(model.Id, out var profile))
         {
-            if (profile.IsFinite() && profile.X > 0 && profile.Y >= 1)
-                _silhouettes.Add((far, profile.X, farMesh.GetAabb().End.Y, profile.Y));
+            float farHeight = farMesh.GetAabb().End.Y;
+            if (profile.IsFinite() && profile.X > 0 && profile.Y >= 1
+                && float.IsFinite(farHeight) && farHeight > 0)
+            {
+                _silhouettes.Add((far, profile.X, farHeight, profile.Y));
+            }
             else
+            {
                 GD.PushWarning($"Structures: landmark {model.Id} has an invalid silhouette profile");
+            }
         }
         landmark.Node = root;
         landmark.Near = near;
@@ -1732,12 +1829,9 @@ public sealed partial class StructureStreamer : Node3D
         foreach (var (mesh, width, height, maxScale) in _silhouettes)
         {
             float distance = eye.DistanceTo(mesh.GlobalPosition);
-            float ramp = Mathf.SmoothStep(3500, 7500, distance);
-            float metresPerPixel = distance / focalPixels;
-            float wide = Mathf.Clamp(SilhouetteMinFeaturePixels * metresPerPixel / width, 1, maxScale);
-            float tall = Mathf.Clamp(SilhouetteMinHeightPixels * metresPerPixel / height, 1, 2.5f);
-            Vector3 scale = new(Mathf.Lerp(1, wide, ramp), Mathf.Lerp(1, tall, ramp),
-                Mathf.Lerp(1, wide, ramp));
+            (float wide, float tall) = LandmarkSilhouette.ComputeScale(
+                distance, focalPixels, width, height, maxScale);
+            Vector3 scale = new(wide, tall, wide);
             if (!mesh.Scale.IsEqualApprox(scale))
                 mesh.Scale = scale;
         }
@@ -1749,6 +1843,24 @@ public sealed partial class StructureStreamer : Node3D
         instance.VisibilityRangeEnd = end;
         instance.VisibilityRangeBeginMargin = begin > 0 ? 50 : 0;
         instance.VisibilityRangeEndMargin = 50;
+    }
+
+    private static void ApplyFarContrastMaterials(MeshInstance3D far, ArrayMesh farMesh)
+    {
+        for (int i = 0; i < farMesh.GetSurfaceCount(); i++)
+        {
+            if (farMesh.SurfaceGetMaterial(i) is not StandardMaterial3D source)
+                continue;
+
+            var adjusted = (StandardMaterial3D)source.Duplicate();
+            adjusted.DiffuseMode = BaseMaterial3D.DiffuseModeEnum.LambertWrap;
+            adjusted.Roughness = MathF.Max(source.Roughness, 0.90f);
+            Color linear = source.AlbedoColor.SrgbToLinear();
+            (float r, float g, float b) = LandmarkSilhouette.ComputeFarContrastLinear(
+                linear.R, linear.G, linear.B);
+            adjusted.AlbedoColor = new Color(r, g, b, linear.A).LinearToSrgb();
+            far.SetSurfaceOverrideMaterial(i, adjusted);
+        }
     }
 
     private void RecordLandmarkBuild(Landmark landmark)
@@ -2037,6 +2149,14 @@ public sealed partial class StructureStreamer : Node3D
             }
 
             (int roadVerts, int bridgeVerts) = NetworkCapacity(data);
+            RoadsideBlockData? roadsideBlock = request.Kind == Kind.Block
+                ? RoadsideAvenuePlanner.PlanBlock(
+                    request.X, request.Y, _blockSize, data,
+                    Precincts, static (e, n) => Airfield.IsInClearZone(e, n, 40.0))
+                : null;
+            RoadsideExclusionIndex? roadsideCell = request.Kind == Kind.Cell
+                ? RoadsideAvenuePlanner.BuildCellExclusion(request.X, request.Y, _cellSize, data)
+                : null;
             return new Decoded
             {
                 Request = request,
@@ -2050,6 +2170,8 @@ public sealed partial class StructureStreamer : Node3D
                 Colors = new List<Color>(baked),
                 Roads = new NetMesh(roadVerts),
                 Bridges = new NetMesh(bridgeVerts),
+                RoadsideBlock = roadsideBlock,
+                RoadsideCell = roadsideCell,
                 LoadMilliseconds = started == 0 ? 0 : Elapsed(started),
             };
         }
@@ -2781,6 +2903,38 @@ public sealed partial class StructureStreamer : Node3D
         ResidentTrianglesInstanced += job.TrianglesInstanced;
         ResidentTrianglesBaked += job.TrianglesBaked;
         ResidentTrianglesNetwork += job.TrianglesNetwork;
+        if (job.Decoded.RoadsideBlock is { } rBlock)
+        {
+            if (!_roadsideBlocks.TryGetValue(job.Key, out List<RoadsideBlockData>? list))
+            {
+                list = new List<RoadsideBlockData>(1);
+                _roadsideBlocks[job.Key] = list;
+            }
+
+            list.Add(rBlock);
+            if (Math.Sqrt((centreEast - _focusEast) * (centreEast - _focusEast)
+                    + (centreNorth - _focusNorth) * (centreNorth - _focusNorth)) <= 13_000.0)
+            {
+                RoadsideRevision++;
+            }
+        }
+
+        if (job.Decoded.RoadsideCell is { } rCell)
+        {
+            if (!_roadsideCells.TryGetValue(job.Key, out List<RoadsideExclusionIndex>? list))
+            {
+                list = new List<RoadsideExclusionIndex>(1);
+                _roadsideCells[job.Key] = list;
+            }
+
+            list.Add(rCell);
+            if (Math.Sqrt((centreEast - _focusEast) * (centreEast - _focusEast)
+                    + (centreNorth - _focusNorth) * (centreNorth - _focusNorth)) <= 8_000.0)
+            {
+                RoadsideRevision++;
+            }
+        }
+
         if (!block)
         {
             UpdateShadows();
