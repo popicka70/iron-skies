@@ -48,7 +48,7 @@
   "criticalMach": 0.75,
   "machTuckFactor": 0.3,
   "buffetStrength": 0.04,
-  "wingDropStrength": 0.11,
+  "wingDropStrength": 0.0315,
   "idleRpm": 3000,
   "maxRpm": 8700,
   "engineSound": {
@@ -190,5 +190,11 @@
   "aileronStiffeningQPa": 30000.0,
   "elevatorStiffeningQPa": 38000.0,
   "rudderStiffeningQPa": 34000.0,
-  "machControlRolloff": 1.1
+  "machControlRolloff": 1.1,
+  "buffetOnsetMarginDeg": 2.0,
+  "wingDropBias": 0.12,
+  "wingDropBetaScaleDeg": 3.2,
+  "stallAileronWashout": 0.62,
+  "stallElevatorWashout": 0.38,
+  "cnAlphaSpin": 0.58
 }

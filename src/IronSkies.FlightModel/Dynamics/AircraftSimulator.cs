@@ -494,6 +494,16 @@ public sealed class AircraftSimulator
         LastAileronDeflection = aileron;
         LastRudderDeflection = rudder;
 
+        // Post-stall outer-wing / tailplane control washout (spec 0023 phase 4).
+        // Factors equal 1.0 below stall or when washout == 0.0 (legacy bit-identical).
+        double stallBlend = AeroModel.StallBlend(d, alpha);
+        double elevatorAero = d.StallElevatorWashout > 0.0 && stallBlend > 0.0
+            ? elevator * AeroModel.StallControlWashoutFactor(d.StallElevatorWashout, stallBlend)
+            : elevator;
+        double aileronRollAero = d.StallAileronWashout > 0.0 && stallBlend > 0.0
+            ? aileron * AeroModel.StallControlWashoutFactor(d.StallAileronWashout, stallBlend)
+            : aileron;
+
         // Propwash: the slipstream adds dynamic pressure over the wing, so lift and drag
         // use a higher effective q̄ at high power (spec 0012 step 5). Default factor 0
         // leaves qbarWing == qbar, so existing behaviour is unchanged.
@@ -515,9 +525,9 @@ public sealed class AircraftSimulator
             heightOverSpan = wingHeight / d.WingSpanM;
         }
 
-        double cl = AeroModel.LiftCoefficient(d, alpha, elevator, _flapPosition, heightOverSpan, mach);
+        double cl = AeroModel.LiftCoefficient(d, alpha, elevatorAero, _flapPosition, heightOverSpan, mach);
         double cd = AeroModel.DragCoefficient(
-            d, alpha, elevator, _flapPosition, _gearPosition, c.Radiator, heightOverSpan, mach);
+            d, alpha, elevatorAero, _flapPosition, _gearPosition, c.Radiator, heightOverSpan, mach);
         double cy = d.CyRudderPerRad == 0.0 && d.CyR == 0.0 && d.CyP == 0.0
             ? AeroModel.SideCoefficient(d, beta)
             : AeroModel.SideCoefficient(d, beta, rudder, rhat, phat);
@@ -679,9 +689,9 @@ public sealed class AircraftSimulator
         forceBody += q.InverseRotate(acceleration) * State.MassKg;
 
         double cm = d.CmAlphaDot == 0.0
-            ? AeroModel.PitchMomentCoefficient(d, alpha, elevator, qhat, mach)
-            : AeroModel.PitchMomentCoefficient(d, alpha, elevator, qhat, mach, alphaDotHat);
-        double rollCoef = d.ClBetaPerRad * beta + d.ClAileronPerRad * aileron
+            ? AeroModel.PitchMomentCoefficient(d, alpha, elevatorAero, qhat, mach)
+            : AeroModel.PitchMomentCoefficient(d, alpha, elevatorAero, qhat, mach, alphaDotHat);
+        double rollCoef = d.ClBetaPerRad * beta + d.ClAileronPerRad * aileronRollAero
             + d.ClRudderPerRad * rudder + d.ClP * phat;
         double clR = d.ClR + d.ClRPerCl * cl;
         if (clR != 0.0)
@@ -701,22 +711,24 @@ public sealed class AircraftSimulator
         {
             yawCoef += cnP * phat;
         }
+        if (d.CnAlphaSpin != 0.0 && stallBlend > 0.0)
+        {
+            yawCoef += d.CnAlphaSpin * stallBlend * phat;
+        }
         if (d.FinOffsetDeg != 0.0)
         {
             yawCoef += d.CnBetaPerRad * (d.FinOffsetDeg * DeterministicMath.DegToRad);
         }
 
-        // Buffet and wing drop (spec 0012 step 6 goal 3). Above the stall (the same blend
-        // band the flat-plate model uses) an opt-in deterministic buffet (a small pitch/roll
-        // moment oscillation) and an asymmetric wing drop (a steady roll moment) appear; both
-        // vanish below the stall and are bounded by their strength. Defaults 0 leave the
-        // pre-spec path byte-identical (the whole block is skipped).
+        // Pre-stall / post-stall buffet and smooth wing drop (spec 0012 step 6 goal 3 /
+        // spec 0023 phase 4). Defaults (0) leave the pre-spec path byte-identical.
         double buffetIntensity = 0.0;
-        double stallBlend = DeterministicMath.Clamp(
-            (DeterministicMath.Abs(alpha) - d.AlphaStallRad) / d.StallBlendRad, 0.0, 1.0);
-        if (stallBlend > 0.0 && (d.BuffetStrength > 0.0 || d.WingDropStrength > 0.0))
+        if (d.BuffetStrength > 0.0)
         {
-            if (d.BuffetStrength > 0.0)
+            double buffetBlend = d.BuffetOnsetMarginDeg > 0.0
+                ? AeroModel.BuffetBlend(d, alpha)
+                : stallBlend;
+            if (buffetBlend > 0.0)
             {
                 // Deterministic pseudo-random oscillation: a sum of incommensurate sinusoids
                 // of the simulation time, bounded by BuffetStrength. No unseeded randomness,
@@ -726,19 +738,16 @@ public sealed class AircraftSimulator
                     + 0.4 * DeterministicMath.Sin(t * 61.0 + 1.3);
                 double oscRoll = 0.6 * DeterministicMath.Sin(t * 43.0 + 2.1)
                     + 0.4 * DeterministicMath.Sin(t * 71.0 + 0.7);
-                cm += d.BuffetStrength * stallBlend * oscPitch;
-                rollCoef += d.BuffetStrength * stallBlend * oscRoll;
-                buffetIntensity = d.BuffetStrength * stallBlend;
+                cm += d.BuffetStrength * buffetBlend * oscPitch;
+                rollCoef += d.BuffetStrength * buffetBlend * oscRoll;
+                buffetIntensity = d.BuffetStrength * buffetBlend;
             }
+        }
 
-            if (d.WingDropStrength > 0.0)
-            {
-                // Asymmetric wing drop: a steady roll moment that grows past the stall, its
-                // sign chosen deterministically from the state (the sideslip angle β; +1 when
-                // β ≈ 0). Bounded by WingDropStrength, zero below the stall.
-                double dropSign = beta > 0.0 ? 1.0 : beta < 0.0 ? -1.0 : 1.0;
-                rollCoef -= d.WingDropStrength * stallBlend * dropSign;
-            }
+        if (d.WingDropStrength > 0.0 && stallBlend > 0.0)
+        {
+            double dropFactor = AeroModel.WingDropFactor(d, beta);
+            rollCoef -= d.WingDropStrength * stallBlend * dropFactor;
         }
 
         // Pitch and yaw moments. The propwash increment (if any) adds dynamic pressure to

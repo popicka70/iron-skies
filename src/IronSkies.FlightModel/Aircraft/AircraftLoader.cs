@@ -162,7 +162,13 @@ public static class AircraftLoader
             CriticalMach = dto.CriticalMach,
             MachTuckFactor = dto.MachTuckFactor,
             BuffetStrength = dto.BuffetStrength,
+            BuffetOnsetMarginDeg = dto.BuffetOnsetMarginDeg,
             WingDropStrength = dto.WingDropStrength,
+            WingDropBias = dto.WingDropBias,
+            WingDropBetaScaleDeg = dto.WingDropBetaScaleDeg,
+            StallAileronWashout = dto.StallAileronWashout,
+            StallElevatorWashout = dto.StallElevatorWashout,
+            CnAlphaSpin = dto.CnAlphaSpin,
             IxxKgM2 = dto.IxxKgM2,
             IyyKgM2 = dto.IyyKgM2,
             IzzKgM2 = dto.IzzKgM2,
@@ -533,7 +539,13 @@ internal sealed class AircraftDto
     public double CriticalMach { get; init; }
     public double MachTuckFactor { get; init; }
     public double BuffetStrength { get; init; }
+    public double BuffetOnsetMarginDeg { get; init; }
     public double WingDropStrength { get; init; }
+    public double WingDropBias { get; init; }
+    public double WingDropBetaScaleDeg { get; init; }
+    public double StallAileronWashout { get; init; }
+    public double StallElevatorWashout { get; init; }
+    public double CnAlphaSpin { get; init; }
 
     public double IxxKgM2 { get; init; } = 1200.0;
     public double IyyKgM2 { get; init; } = 2200.0;

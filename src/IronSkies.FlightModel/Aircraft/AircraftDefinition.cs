@@ -164,21 +164,62 @@ public sealed class AircraftDefinition
     public double MachTuckFactor { get; init; }
 
     /// <summary>
-    /// Buffet strength, 0 (default) = off. Above the stall (<c>|α| &gt; α_stall</c>) a small
-    /// deterministic pitching/rolling moment oscillation is added, growing with the stall
-    /// blend and bounded by this value (spec 0012 step 6 goal 3). The oscillation is a
-    /// deterministic function of the simulation time (a sum of incommensurate sinusoids), so
-    /// it is reproducible and allocation-free; it vanishes below the stall.
+    /// Buffet strength, 0 (default) = off. Above the stall (<c>|α| &gt; α_stall</c>) — or
+    /// starting <see cref="BuffetOnsetMarginDeg"/> below <c>α_stall</c> when opted in — a small
+    /// deterministic pitching/rolling moment oscillation is added, bounded by this value
+    /// (spec 0012 step 6 goal 3 / spec 0023 phase 4). The oscillation is a deterministic
+    /// function of the simulation time (a sum of incommensurate sinusoids), so it is
+    /// reproducible and allocation-free.
     /// </summary>
     public double BuffetStrength { get; init; }
 
     /// <summary>
-    /// Wing-drop strength, 0 (default) = off. Above the stall a steady asymmetric rolling
-    /// moment grows with the stall blend, its sign chosen deterministically from the state
-    /// (the sideslip angle β; +1 when β ≈ 0), bounded by this value (spec 0012 step 6
-    /// goal 3). It vanishes below the stall.
+    /// Pre-stall buffet onset margin below <see cref="AlphaStallRad"/> (degrees, default 0.0 =
+    /// legacy behavior starting only above <c>α_stall</c>). When &gt; 0, <c>BuffetIntensity</c>
+    /// ramps smoothly from 0 at <c>α_stall − margin</c> to warn the pilot prior to stall break.
+    /// </summary>
+    public double BuffetOnsetMarginDeg { get; init; }
+
+    /// <summary>
+    /// Wing-drop strength, 0 (default) = off. Above the stall an asymmetric rolling moment
+    /// grows with the stall blend, bounded by this value (spec 0012 step 6 goal 3 / spec 0023
+    /// phase 4). It vanishes below the stall.
     /// </summary>
     public double WingDropStrength { get; init; }
+
+    /// <summary>
+    /// Deterministic wing-drop roll asymmetry bias in [−1, +1] (default 0.0 = legacy
+    /// symmetric signum). Combined with <see cref="WingDropBetaScaleDeg"/> via
+    /// <c>clamp(tanh(β / scale) + bias, −1, 1)</c> so even at β = 0 stall break drops
+    /// consistently (positive = left-wing drop).
+    /// </summary>
+    public double WingDropBias { get; init; }
+
+    /// <summary>
+    /// Sideslip saturation scale (degrees) for smooth wing drop (default 0.0 = legacy
+    /// discontinuous <c>sgn(β)</c>). When &gt; 0, replaces <c>sgn(β)</c> with smooth
+    /// <c>clamp(tanh(β / scale) + WingDropBias, −1, 1)</c>.
+    /// </summary>
+    public double WingDropBetaScaleDeg { get; init; }
+
+    /// <summary>
+    /// Post-stall outer-wing aileron washout in [0, 1] (default 0.0 = off). Scales
+    /// <see cref="ClAileronPerRad"/> by <c>1 − washout · stallBlend</c> above stall.
+    /// </summary>
+    public double StallAileronWashout { get; init; }
+
+    /// <summary>
+    /// Post-stall tailplane blanketing elevator washout in [0, 1] (default 0.0 = off).
+    /// Scales elevator effectiveness by <c>1 − washout · stallBlend</c> above stall.
+    /// </summary>
+    public double StallElevatorWashout { get; init; }
+
+    /// <summary>
+    /// Post-stall pro-spin yaw-roll coupling (<c>∂C_n / ∂p̂</c> scaled by <c>stallBlend</c>,
+    /// default 0.0 = off). Positive values produce yaw in the direction of the dropping wing
+    /// during deep stall so incipient spins develop and recover via opposite rudder + stick forward.
+    /// </summary>
+    public double CnAlphaSpin { get; init; }
 
     // Drag
     public double Cd0 { get; init; } = 0.021;
@@ -499,6 +540,39 @@ public sealed class AircraftDefinition
         {
             throw new InvalidOperationException(
                 $"{Id}: machControlRolloff must be finite and in [0, 10].");
+        }
+
+        if (!double.IsFinite(BuffetOnsetMarginDeg) || BuffetOnsetMarginDeg < 0.0
+            || BuffetOnsetMarginDeg > 10.0
+            || BuffetOnsetMarginDeg * DeterministicMath.DegToRad >= AlphaStallRad)
+        {
+            throw new InvalidOperationException(
+                $"{Id}: buffetOnsetMarginDeg must be finite, in [0, 10], and less than alphaStallDeg.");
+        }
+
+        if (!double.IsFinite(WingDropBias) || WingDropBias < -1.0 || WingDropBias > 1.0)
+        {
+            throw new InvalidOperationException(
+                $"{Id}: wingDropBias must be finite and in [-1, 1].");
+        }
+
+        if (!double.IsFinite(WingDropBetaScaleDeg) || WingDropBetaScaleDeg < 0.0 || WingDropBetaScaleDeg > 45.0)
+        {
+            throw new InvalidOperationException(
+                $"{Id}: wingDropBetaScaleDeg must be finite and in [0, 45].");
+        }
+
+        if (!double.IsFinite(StallAileronWashout) || StallAileronWashout < 0.0 || StallAileronWashout > 1.0
+            || !double.IsFinite(StallElevatorWashout) || StallElevatorWashout < 0.0 || StallElevatorWashout > 1.0)
+        {
+            throw new InvalidOperationException(
+                $"{Id}: stallAileronWashout and stallElevatorWashout must be finite and in [0, 1].");
+        }
+
+        if (!double.IsFinite(CnAlphaSpin) || CnAlphaSpin < -2.0 || CnAlphaSpin > 2.0)
+        {
+            throw new InvalidOperationException(
+                $"{Id}: cnAlphaSpin must be finite and in [-2, 2].");
         }
 
         for (int i = 0; i < Weapons.Length; i++)
