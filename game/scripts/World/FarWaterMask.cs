@@ -169,6 +169,12 @@ internal sealed partial class FarWaterMask : Node
     private static int Slot(Vector2I page) =>
         Mathf.PosMod(page.Y, Side) * Side + Mathf.PosMod(page.X, Side);
 
+    internal void Prewarm()
+    {
+        if (_pages is null && DisplayServer.GetName() != "headless")
+            CreateTextures();
+    }
+
     private bool CreateTextures()
     {
         var empty = Image.CreateEmpty(Size, Size, true, Image.Format.R8);

@@ -314,6 +314,7 @@ public sealed partial class TerrainWorld : Node3D
 
         long farStart = Stopwatch.GetTimestamp();
         _farTerrain?.Prewarm(focus.X, -focus.Z, _outerViewMeters);
+        _farWater?.Prewarm();
         double farMs = ElapsedMilliseconds(farStart);
 
         CollectCompletedDetail();
