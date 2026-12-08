@@ -45,6 +45,11 @@ Options:
 | `--port <n>` | UDP port (default 7777) |
 | `--name <text>` | Server name shown in the LAN browser |
 | `--password <text>` | Require a password (server) / send it when joining (client) |
+| `--callsign <name>` | Optional client callsign identity (sent during handshake when set) |
+| `--whitelist <path>` | Load/persist server JSON whitelist and enable whitelist enforcement |
+| `--banlist <path>` | Load/persist server JSON banlist |
+| `--require-whitelist` | Require whitelist membership even without a `--whitelist` file or when `"enabled": false` |
+| `--admin-console` | Enable non-blocking stdin operator command console on `--server` |
 | `--discovery-port <n>` | LAN discovery port (default 7778, `0` disables) |
 | `--scan-servers` | Print LAN servers and exit |
 | `--net-test <seconds>` | Headless client exits after N seconds and prints a summary |
@@ -56,6 +61,7 @@ Smoke tests:
 ```bash
 ./tools/net_smoke_test.sh        # 2 clients, runs in CI
 ./tools/net_auth_test.sh         # correct + wrong password, runs in CI
+./tools/net_admin_test.sh        # ban/whitelist reject + live kick/say/persistence
 ./tools/net_destruction_test.sh  # live bomb sync + late-join full cell + compat checks
 ./tools/net_load_test.sh 16      # 16 lightweight clients, manual
 ```
@@ -75,8 +81,17 @@ Measured on the development machine:
 clients welcome=64/64 joined=64
 ```
 
-The load test alternates Spitfires and Bf 109s. Aircraft type, component damage and the fire byte add ~0.4 MB/s at 64 players;
-per-client bandwidth stays under the 32 KB/s target.
+The load test alternates Spitfires and Bf 109s. Aircraft type, component damage and the fire byte add ~0.4 MB/s at 64 players in the flat-15 km baseline; tiered relevance management (`NetRelevanceScheduler`) brings 64-player steady-state outbound well under the 17 KB/s/client target.
+
+In-process deterministic snapshot load benchmarks (`NetRelevanceSchedulerTests`):
+
+| Scenario | Baseline (flat 15 km @ 30 Hz) | Tiered (`NetRelevanceScheduler`) | Tick time |
+| --- | --- | --- | --- |
+| 16 players (flat, 0–14 km turning) | 9.85 KB/s/client | 6.94 KB/s/client | 0.090 ms |
+| 64 players (flat, 0–14 km turning) | 28.14 KB/s/client | 11.09 KB/s/client | 0.936 ms |
+| 64 players (`--globe` ECEF, 0–14 km turning) | 28.25 KB/s/client | 11.20 KB/s/client | 1.058 ms |
+| 64 players (dense 2.4 km turning furball) | — | 15.59 KB/s/client | 1.753 ms |
+| 64 players (0–14 km + periodic combat promos) | — | 11.09 KB/s/client | 0.963 ms |
 
 Ack-based delta snapshots cut the 64-client worst case from 2.45 MB/s to ~1.5 MB/s
 (1.6×) while carrying aircraft type and component damage; 96-97% of snapshots are
@@ -108,6 +123,41 @@ clear text and a captured response cannot be replayed against another connection
 The LAN browser marks protected servers with `[PW]`. Host & Play starts an open server; use
 a dedicated server with `--password` when protection is needed. ENet traffic itself is not
 encrypted, so use a VPN if the content of the session is sensitive.
+
+## Operator administration, banlist and whitelist
+
+Dedicated servers (`--server`) support optional access control (`NetAccessControl`) and a
+non-blocking stdin command console (`--admin-console`, `ServerAdminCommands`):
+
+- **Zero-config default:** without `--whitelist`, `--banlist`, or `--require-whitelist`, the
+  server accepts all peers with zero disk I/O and no extra wire packets unless `--callsign`
+  is explicitly passed by a client.
+- **Identity matching:** callsigns are trimmed and matched case-insensitively (up to 64 UTF-8
+  bytes); IP entries support IPv4, IPv6, IPv4-mapped IPv6, and CIDR prefixes (e.g.
+  `192.168.1.0/24`). Bans override whitelist entries and support optional Unix-epoch expiry.
+- **Handshake enforcement:** banned IPs are rejected on connection; callsign bans and
+  whitelist checks are enforced during handshake before aircraft spawn (`AuthFailed` reason
+  `6` = banned, `7` = not whitelisted, `8` = kicked). Malformed config files fail closed.
+- **Atomic JSON persistence:** `whitelist` and `ban`/`unban` commands write via a temporary
+  file + atomic rename when `--whitelist` or `--banlist` paths are configured.
+- **Additive wire types:** `TypeCallsign` (**26**, client → server, reliable Channel 0 when
+  `--callsign` is set) and `TypeServerNotice` (**27**, server → client, reliable Channel 0)
+  leave legacy wire types `1..25` byte-identical.
+
+Console commands (`--server --admin-console`):
+
+| Command | Effect |
+| --- | --- |
+| `status` | Print player count, tick, whitelist/ban counts, and connected peer table |
+| `kick <peerId\|name> [reason]` | Send notice + `AuthFailed`, purge peer from live roster, disconnect |
+| `ban <peerId\|name\|ip> [reason]` | Add callsign or IP/CIDR ban, persist `--banlist`, kick matching peer(s) |
+| `unban <name\|ip>` | Remove ban entry and persist `--banlist` |
+| `banlist` | List active bans, reasons, and optional expiry timestamps |
+| `whitelist on\|off` | Toggle whitelist enforcement and persist `--whitelist` |
+| `whitelist add\|remove <name\|ip>` | Add or remove whitelist entry and persist `--whitelist` |
+| `whitelist list` | Print whitelist state and entries |
+| `say <message>` | Broadcast a `TypeServerNotice` message to all connected players |
+| `help` | List operator commands |
 
 ## Protocol
 
@@ -176,10 +226,28 @@ only when they moved beyond the wire quantisation. The client stores the same hi
 reconstructs the full snapshot. The server sends a full keyframe at least once per second
 and whenever the acked baseline has expired, so clients always recover.
 
-**Interest management:** each client receives itself plus every aircraft within 15 km.
-Remote aircraft disappear from the client five seconds after they last appeared in a
-snapshot, which avoids flicker at the radius boundary. Deltas are computed per client
-after distance filtering, so interest changes are handled by the field masks.
+**Interest management (`NetRelevanceScheduler`):** each client always receives itself at
+30 Hz, plus other aircraft partitioned into distance tiers with hysteresis, staggered
+round-robin cadence, per-tier caps, and combat priority promotion (zero heap allocations,
+identical in flat ENU and `--globe` WGS84 ECEF metres):
+
+| Tier | Enter / Exit hysteresis | Cadence | Cap | Notes |
+| --- | --- | --- | --- | --- |
+| Tier 0 (Dogfight) | ≤ 3.0 km / > 3.5 km | 30 Hz (every 1 tick) | 12 peers | Nearest + promoted peers first; excess overflows to Tier 1 |
+| Tier 1 (Mid-range) | ≤ 8.0 km / > 8.5 km | 10 Hz (every 3 ticks) | 20 peers | Staggered `(recipientId + candidateId) % 3` |
+| Tier 2 (Distant) | ≤ 15.0 km / > 15.5 km | 3 Hz (every 10 ticks) | 63 peers | Staggered `(recipientId + candidateId) % 10` |
+| Outside | > 15.5 km | 0 Hz | — | Evicted on client 5 s after last seen |
+
+Newly entering peers promote to Tier 0 for 15 ticks (0.5 s) so remote interpolation starts
+immediately; weapon fire, gunner fire, damage/fire changes, store releases/detonations,
+and respawns promote the peer to Tier 0 for 30 ticks (1.0 s). Because per-peer snapshot
+histories store the exact subset sent on each tick, acked delta baselines stay exact across
+skipped ticks with no baseline resets and wire messages `1..25` remain byte-identical.
+
+Remote aircraft are smoothly interpolated per peer via `RemotePoseInterpolator` using
+server tick deltas (with C0 pose continuity across early arrivals and tier transitions)
+and clamped `alpha` in `[0, 1]` so distant 3–10 Hz aircraft glide without rubber-banding
+or sideways extrapolation during hard turns.
 
 ### Destructible buildings sync (spec 0022, [ADR-0016](adr/0016-destructible-buildings-sync.md))
 
@@ -285,12 +353,13 @@ the gunner is stepped locally and its projectiles are drawn from the pool (no wi
 - Up to 64 players per server, verified with the headless load test.
 - Players choose Spitfire or Bf 109; the server gives each player its own definition,
   targets and structural health. Remote aircraft are rendered with their type.
-- No accounts, matchmaking, admin commands or whitelist. Inputs are checked for
+- No accounts or matchmaking; dedicated servers support optional JSON banlist/whitelist
+  access control and `--admin-console` operator commands. Inputs are checked for
   finite values, monotonic sequence numbers and a 180/s rate limit; divergent server
   states respawn instead of poisoning snapshots.
-- Interest management is distance-based only; no relevance tiers yet.
-- Server discovery is LAN broadcast only; there is no internet server list or whitelist
-  yet.
+- Interest management uses three distance-and-priority relevance tiers (`NetRelevanceScheduler`)
+  up to 15.5 km; there is no global/continental relay beyond 15.5 km yet.
+- Server discovery is LAN broadcast only; there is no internet server list yet.
 - Lag compensation is validated by the load test (clients run ≈1.2-1.4 ticks behind);
   hit-registration quality against a manoeuvring target is not covered by an automated
   test yet.

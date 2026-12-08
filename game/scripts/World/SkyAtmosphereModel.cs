@@ -1,4 +1,5 @@
 using System;
+using IronSkies.FlightModel.Atmosphere;
 
 namespace IronSkies.Game.World;
 
@@ -37,7 +38,9 @@ public readonly record struct SkyAtmosphereState(
     Rgb CloudTint,
     float AmbientSkyContribution,
     float SunGlowStrength,
-    float NightFactor = 0.0f);
+    float NightFactor = 0.0f,
+    float OvercastFactor = 0.0f,
+    float LightningFlash = 0.0f);
 
 /// <summary>
 /// Pure, deterministic atmospheric scattering curve coupling solar elevation to sky
@@ -238,6 +241,127 @@ public static class SkyAtmosphereModel
         }
 
         return EvaluateAboveHorizon(elevationDegrees);
+    }
+
+    /// <summary>
+    /// Evaluates coupled sky, sun, fog and cloud colours at <paramref name="elevationDegrees"/>
+    /// modulated by local regional/weather parameters (<paramref name="weather"/>).
+    /// Returns the clear baseline bit-identically when <see cref="WeatherVisualParams.IsClearCalmBaseline"/>.
+    /// </summary>
+    public static SkyAtmosphereState Evaluate(
+        float elevationDegrees,
+        in WeatherVisualParams weather)
+    {
+        SkyAtmosphereState baseState = Evaluate(elevationDegrees);
+        return ApplyWeather(baseState, in weather);
+    }
+
+    /// <summary>
+    /// Modulates an evaluated clear-sky <see cref="SkyAtmosphereState"/> for overcast
+    /// cloud decks, low-visibility fog banks, snowstorm whiteout, and lightning flashes.
+    /// </summary>
+    public static SkyAtmosphereState ApplyWeather(
+        SkyAtmosphereState baseState,
+        in WeatherVisualParams weather)
+    {
+        if (weather.IsClearCalmBaseline)
+        {
+            return baseState;
+        }
+
+        float overcast = Math.Clamp((float)weather.OvercastFactor, 0.0f, 1.0f);
+        float fogBank = Math.Clamp((float)weather.LowFogBankOpacity, 0.0f, 1.0f);
+        float whiteout = Math.Clamp((float)weather.SnowWhiteoutFactor, 0.0f, 1.0f);
+        float flash = Math.Clamp((float)weather.LightningFlash, 0.0f, 1.0f);
+        float dayLum = Math.Clamp(
+            (baseState.DirectionalLightEnergy - 0.15f) / (MiddayLightEnergy - 0.15f),
+            0.12f,
+            1.0f);
+
+        static Rgb Scale(Rgb c, float s) => new(c.R * s, c.G * s, c.B * s);
+        static Rgb AddScaled(Rgb c, Rgb add, float s) =>
+            new(Math.Clamp(c.R + add.R * s, 0.0f, 2.0f),
+                Math.Clamp(c.G + add.G * s, 0.0f, 2.0f),
+                Math.Clamp(c.B + add.B * s, 0.0f, 2.0f));
+
+        Rgb stormTop = Scale(new Rgb(0.26f, 0.30f, 0.36f), dayLum);
+        Rgb stormHorizon = Scale(new Rgb(0.39f, 0.43f, 0.48f), dayLum);
+        Rgb stormFog = Scale(new Rgb(0.41f, 0.45f, 0.50f), dayLum);
+        Rgb stormGroundHor = Scale(new Rgb(0.34f, 0.37f, 0.42f), dayLum);
+        Rgb stormCloud = Scale(new Rgb(0.76f, 0.79f, 0.84f), 0.45f + 0.55f * dayLum);
+
+        Rgb snowTop = Scale(new Rgb(0.60f, 0.65f, 0.72f), dayLum);
+        Rgb snowHorizon = Scale(new Rgb(0.74f, 0.78f, 0.83f), dayLum);
+        Rgb snowFog = Scale(new Rgb(0.76f, 0.80f, 0.85f), dayLum);
+        Rgb snowGroundHor = Scale(new Rgb(0.66f, 0.70f, 0.76f), dayLum);
+        Rgb snowCloud = Scale(new Rgb(0.88f, 0.90f, 0.94f), 0.50f + 0.50f * dayLum);
+
+        Rgb targetTop = Rgb.Lerp(stormTop, snowTop, whiteout);
+        Rgb targetHorizon = Rgb.Lerp(stormHorizon, snowHorizon, whiteout);
+        Rgb targetFog = Rgb.Lerp(stormFog, snowFog, whiteout);
+        Rgb targetGroundHor = Rgb.Lerp(stormGroundHor, snowGroundHor, whiteout);
+        Rgb targetCloud = Rgb.Lerp(stormCloud, snowCloud, whiteout);
+
+        // Fog bank without heavy cloud cover blends toward pale mist tinted by the sun's horizon.
+        Rgb mistColor = Rgb.Lerp(
+            Scale(new Rgb(0.63f, 0.68f, 0.74f), dayLum),
+            baseState.FogLightColor,
+            0.35f);
+        float fogTintMix = MathF.Max(overcast * 0.85f, fogBank * 0.82f);
+        Rgb fogTarget = Rgb.Lerp(mistColor, targetFog, overcast);
+        Rgb horTarget = Rgb.Lerp(mistColor, targetHorizon, overcast);
+
+        Rgb skyTop = Rgb.Lerp(baseState.SkyTopColor, targetTop, overcast * 0.92f);
+        Rgb skyHorizon = Rgb.Lerp(baseState.SkyHorizonColor, horTarget, fogTintMix);
+        Rgb solarHor = Rgb.Lerp(baseState.SkySolarHorizonColor, horTarget, fogTintMix);
+        Rgb antiSolarHor = Rgb.Lerp(baseState.SkyAntiSolarHorizonColor, horTarget, fogTintMix);
+        Rgb groundHor = Rgb.Lerp(baseState.GroundHorizonColor, targetGroundHor, fogTintMix);
+        Rgb fogColor = Rgb.Lerp(baseState.FogLightColor, fogTarget, fogTintMix);
+        Rgb cloudTint = Rgb.Lerp(baseState.CloudTint, targetCloud, overcast * 0.88f);
+
+        Rgb lightningTint = new(0.82f, 0.90f, 1.00f);
+        if (flash > 1e-4f)
+        {
+            skyTop = AddScaled(skyTop, lightningTint, flash * 0.28f);
+            skyHorizon = AddScaled(skyHorizon, lightningTint, flash * 0.34f);
+            solarHor = AddScaled(solarHor, lightningTint, flash * 0.34f);
+            antiSolarHor = AddScaled(antiSolarHor, lightningTint, flash * 0.34f);
+            fogColor = AddScaled(fogColor, lightningTint, flash * 0.16f);
+            cloudTint = AddScaled(cloudTint, lightningTint, flash * 0.42f);
+        }
+
+        Rgb overcastLightTint = new(0.86f, 0.90f, 0.96f);
+        Rgb lightColor = Rgb.Lerp(baseState.DirectionalLightColor, overcastLightTint, overcast * 0.50f);
+        lightColor = Rgb.Lerp(lightColor, lightningTint, flash * 0.65f);
+        float lightEnergy = Math.Max(
+            0.05f,
+            baseState.DirectionalLightEnergy * (float)weather.SunDimmingFactor + flash * 0.60f);
+
+        Rgb sunDisc = Rgb.Lerp(baseState.SunDiscColor, overcastLightTint, overcast * 0.55f);
+        float ambient = Math.Clamp(
+            baseState.AmbientSkyContribution + (0.94f - baseState.AmbientSkyContribution) * overcast * 0.75f,
+            0.0f,
+            1.0f);
+        float sunGlow = baseState.SunGlowStrength * (1.0f - overcast * 0.85f);
+        float skyOvercast = Math.Clamp(MathF.Max(overcast, fogBank * 0.45f), 0.0f, 1.0f);
+
+        return baseState with
+        {
+            DirectionalLightColor = lightColor,
+            DirectionalLightEnergy = lightEnergy,
+            SunDiscColor = sunDisc,
+            SkyTopColor = skyTop,
+            SkyHorizonColor = skyHorizon,
+            SkySolarHorizonColor = solarHor,
+            SkyAntiSolarHorizonColor = antiSolarHor,
+            GroundHorizonColor = groundHor,
+            FogLightColor = fogColor,
+            CloudTint = cloudTint,
+            AmbientSkyContribution = ambient,
+            SunGlowStrength = sunGlow,
+            OvercastFactor = skyOvercast,
+            LightningFlash = flash,
+        };
     }
 
     private static SkyAtmosphereState EvaluateAboveHorizon(float elevationDegrees)

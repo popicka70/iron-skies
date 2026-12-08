@@ -188,6 +188,30 @@ public static class WeatherPresetDiscovery
         return (sample.WindSpeedMs, sample.WindDirectionDeg);
     }
 
+    internal static WeatherSample SampleAtObserver(
+        WeatherPreset preset,
+        AircraftSimulator? sim,
+        IGroundSurface ground,
+        TerrainOrigin origin,
+        double simTimeSec,
+        GlobeFlight? globe = null)
+    {
+        if (sim is null)
+        {
+            GlobeGeodesy.Geodetic originGeo = GlobeGeodesy.Unproject(origin.Easting, origin.Northing);
+            return preset.SampleAt(
+                originGeo.Latitude / GlobeGeodesy.Degrees,
+                originGeo.Longitude / GlobeGeodesy.Degrees,
+                0.0,
+                simTimeSec,
+                0.0);
+        }
+
+        (double latDeg, double lonDeg, double altMslM, double groundHeightM) =
+            ResolveSampleCoords(sim, ground, origin, globe);
+        return preset.SampleAt(latDeg, lonDeg, altMslM, simTimeSec, groundHeightM);
+    }
+
     private static (double LatDeg, double LonDeg, double AltMslM, double GroundHeightM) ResolveSampleCoords(
         AircraftSimulator sim,
         IGroundSurface ground,

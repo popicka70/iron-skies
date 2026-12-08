@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
+using System.Threading.Tasks;
 using Godot;
 using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.World;
+using FileAccess = Godot.FileAccess;
 
 namespace IronSkies.Game.World;
 
@@ -241,6 +244,21 @@ public sealed partial class TerrainWorld : Node3D
         _patchManager = null;
     }
 
+    private sealed class BuiltChunkData
+    {
+        public required Vector2I Key { get; init; }
+        public required int Lod { get; init; }
+        public required Vector3[] Vertices { get; init; }
+        public required Vector3[] Normals { get; init; }
+        public required int[] Indices { get; init; }
+        public float[]? Custom0 { get; init; }
+        public float[]? Custom1 { get; init; }
+        public Vector2[]? Uv { get; init; }
+        public Vector2[]? GeographicUv { get; init; }
+        public required bool IsMorph { get; init; }
+        public required bool HasRockPotential { get; init; }
+    }
+
     /// <summary>Builds every chunk around a position immediately (used at spawn).</summary>
     public void Prewarm(Vector3 focus)
     {
@@ -249,10 +267,18 @@ public sealed partial class TerrainWorld : Node3D
             return;
         }
 
-        SetFocus(focus, immediatePatches: true);
+        long prewarmStart = Stopwatch.GetTimestamp();
+        if (Math.Abs(focus.X - _focus.X) > 1e-3 || Math.Abs(focus.Z - _focus.Z) > 1e-3
+            || double.IsNaN(_lastNearCenterEast))
+        {
+            SetFocus(focus, immediatePatches: true);
+        }
+
         _pendingChunks.Clear();
         _nextPendingChunk = 0;
         ComputeDesired();
+
+        var toBuild = new List<(Vector2I Key, int Lod)>(_desired.Count);
         foreach ((Vector2I key, int lod) in _desired)
         {
             if (_chunks.TryGetValue(key, out Chunk? existing) && existing.Lod == lod)
@@ -260,10 +286,48 @@ public sealed partial class TerrainWorld : Node3D
                 continue;
             }
 
-            ApplyChunk(key, lod);
+            toBuild.Add((key, lod));
         }
 
+        long nearStart = Stopwatch.GetTimestamp();
+        if (toBuild.Count > 1)
+        {
+            var built = new BuiltChunkData[toBuild.Count];
+            Parallel.For(0, toBuild.Count, idx =>
+            {
+                (Vector2I key, int lod) = toBuild[idx];
+                double east = -_mapHalfMeters + key.X * ChunkSizeMeters;
+                double north = -_mapHalfMeters + key.Y * ChunkSizeMeters;
+                built[idx] = BuildChunkData(key, lod, east, north, ChunkSizeMeters, 25 << lod);
+            });
+
+            for (int idx = 0; idx < built.Length; idx++)
+            {
+                ApplyChunkData(built[idx]);
+            }
+        }
+        else if (toBuild.Count == 1)
+        {
+            ApplyChunk(toBuild[0].Key, toBuild[0].Lod);
+        }
+        double nearMs = ElapsedMilliseconds(nearStart);
+
+        long farStart = Stopwatch.GetTimestamp();
         _farTerrain?.Prewarm(focus.X, -focus.Z, _outerViewMeters);
+        double farMs = ElapsedMilliseconds(farStart);
+
+        CollectCompletedDetail();
+
+        GD.Print($"[terrain] prewarm chunks={toBuild.Count} near={nearMs:0.0} ms "
+                 + $"far={farMs:0.0} ms total={ElapsedMilliseconds(prewarmStart):0.0} ms");
+    }
+
+    internal void CollectCompletedDetail()
+    {
+        if (_patchManager?.Detail is { } detail && detail.CollectCompleted() && detail.DetailOrthoChanged)
+        {
+            ApplyDetailOrtho();
+        }
     }
 
     /// <summary>
@@ -795,11 +859,18 @@ public sealed partial class TerrainWorld : Node3D
     {
         double east = -_mapHalfMeters + key.X * ChunkSizeMeters;
         double north = -_mapHalfMeters + key.Y * ChunkSizeMeters;
-        ArrayMesh mesh = BuildGridMesh(
-            east, north,
-            ChunkSizeMeters,
-            25 << lod,
-            out bool hasRockPotential);
+        BuiltChunkData data = BuildChunkData(key, lod, east, north, ChunkSizeMeters, 25 << lod);
+        ApplyChunkData(data);
+    }
+
+    private void ApplyChunkData(BuiltChunkData data)
+    {
+        Vector2I key = data.Key;
+        int lod = data.Lod;
+        double east = -_mapHalfMeters + key.X * ChunkSizeMeters;
+        double north = -_mapHalfMeters + key.Y * ChunkSizeMeters;
+        ArrayMesh mesh = CreateChunkMesh(data);
+        bool hasRockPotential = data.HasRockPotential;
 
         ShaderMaterial chunkMaterial = hasRockPotential ? _material : _lowlandMaterial;
         if (_chunks.TryGetValue(key, out Chunk? chunk))
@@ -1052,16 +1123,11 @@ public sealed partial class TerrainWorld : Node3D
     private const double RockChunkMinHeightMeters = 250.0;
     private const float RockChunkMaxFlatNormalY = 0.955f; // ~17.2 deg slope threshold
 
-    private ArrayMesh BuildGridMesh(
-        double originEast, double originNorth, int sizeMeters, int stepMeters)
-        => BuildGridMesh(originEast, originNorth, sizeMeters, stepMeters, out _);
-
-    private ArrayMesh BuildGridMesh(
-        double originEast, double originNorth, int sizeMeters, int stepMeters,
-        out bool hasRockPotential)
+    private BuiltChunkData BuildChunkData(
+        Vector2I key, int lod, double originEast, double originNorth, int sizeMeters, int stepMeters)
     {
         if (Globe is { } globe)
-            return BuildGlobeGrid(globe, originEast, originNorth, sizeMeters, stepMeters, out hasRockPotential);
+            return BuildGlobeGridData(globe, key, lod, originEast, originNorth, sizeMeters, stepMeters);
 
         int quads = sizeMeters / stepMeters;
         int side = quads + 1;
@@ -1070,7 +1136,7 @@ public sealed partial class TerrainWorld : Node3D
         var normals = new Vector3[vertexCount];
         var indices = new int[quads * quads * 6];
         bool isNearChunk = sizeMeters == ChunkSizeMeters && stepMeters <= 200;
-        hasRockPotential = !isNearChunk;
+        bool hasRockPotential = !isNearChunk;
 
         if (!isNearChunk)
         {
@@ -1096,13 +1162,33 @@ public sealed partial class TerrainWorld : Node3D
             }
         }
 
-        int lod = stepMeters <= 25 ? 0 : stepMeters <= 50 ? 1 : stepMeters <= 100 ? 2 : 3;
         float[]? custom0 = isNearChunk ? new float[vertexCount * 4] : null;
         float[]? custom1 = isNearChunk ? new float[vertexCount * 4] : null;
         if (isNearChunk)
         {
             (double mStart, double mEnd) = TerrainLodMath.NearMorphBand(lod);
             ParentLevelGrid parent = BuildParentLevelGrid(originEast, originNorth, sizeMeters, stepMeters * 2);
+
+            // When normalStep == stepMeters (LOD 0: 25 m, LOD 1: 50 m), adjacent finite-difference
+            // samples coincide with neighbouring grid vertices; pre-sampling once cuts queries 5x.
+            int pSide = side + 2;
+            (double Height, double Raw)[]? flatSamples = stepMeters <= 50
+                ? new (double, double)[pSide * pSide]
+                : null;
+            if (flatSamples is not null)
+            {
+                for (int jj = -1; jj <= side; jj++)
+                {
+                    double north = originNorth + jj * (double)stepMeters;
+                    int rOff = (jj + 1) * pSide;
+                    for (int ii = -1; ii <= side; ii++)
+                    {
+                        double east = originEast + ii * (double)stepMeters;
+                        double ph = ProfileHeight(east, north, stepMeters, out double raw);
+                        flatSamples[rOff + (ii + 1)] = (ph, raw);
+                    }
+                }
+            }
 
             for (int j = 0; j < side; j++)
             {
@@ -1111,7 +1197,27 @@ public sealed partial class TerrainWorld : Node3D
                 for (int i = 0; i < side; i++)
                 {
                     double east = originEast + i * (double)stepMeters;
-                    double fineH = SampleNearLevel(east, north, stepMeters, out Vector3 fineN);
+                    double fineH;
+                    Vector3 fineN;
+                    if (flatSamples is not null)
+                    {
+                        int sIdx = (j + 1) * pSide + (i + 1);
+                        (double ph, double raw) = flatSamples[sIdx];
+                        fineH = MeshWaterHeight(east, north, ph, raw);
+                        double west = flatSamples[sIdx - 1].Height;
+                        double eastH = flatSamples[sIdx + 1].Height;
+                        double south = flatSamples[sIdx - pSide].Height;
+                        double northH = flatSamples[sIdx + pSide].Height;
+                        fineN = new Vector3(
+                            (float)(-(eastH - west) / (2.0 * stepMeters)),
+                            1.0f,
+                            (float)((northH - south) / (2.0 * stepMeters))).Normalized();
+                    }
+                    else
+                    {
+                        fineH = SampleNearLevel(east, north, stepMeters, out fineN);
+                    }
+
                     parent.InterpolateFlat(east, north, out double coarseH, out Vector3 coarseN);
 
                     int vIdx = row + i;
@@ -1153,33 +1259,75 @@ public sealed partial class TerrainWorld : Node3D
             }
         }
 
-        var arrays = new Godot.Collections.Array();
-        arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = vertices;
-        arrays[(int)Mesh.ArrayType.Normal] = normals;
-        arrays[(int)Mesh.ArrayType.Index] = indices;
-        if (isNearChunk)
+        return new BuiltChunkData
         {
-            arrays[(int)Mesh.ArrayType.Custom0] = custom0!;
-            arrays[(int)Mesh.ArrayType.Custom1] = custom1!;
+            Key = key,
+            Lod = lod,
+            Vertices = vertices,
+            Normals = normals,
+            Indices = indices,
+            Custom0 = custom0,
+            Custom1 = custom1,
+            IsMorph = isNearChunk,
+            HasRockPotential = hasRockPotential,
+        };
+    }
+
+    private static ArrayMesh CreateChunkMesh(BuiltChunkData data)
+    {
+        using var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = data.Vertices;
+        arrays[(int)Mesh.ArrayType.Normal] = data.Normals;
+        arrays[(int)Mesh.ArrayType.Index] = data.Indices;
+        if (data.Custom0 is not null && data.Custom1 is not null)
+        {
+            arrays[(int)Mesh.ArrayType.Custom0] = data.Custom0;
+            arrays[(int)Mesh.ArrayType.Custom1] = data.Custom1;
         }
+        if (data.Uv is not null)
+            arrays[(int)Mesh.ArrayType.TexUV] = data.Uv;
+        if (data.GeographicUv is not null)
+            arrays[(int)Mesh.ArrayType.TexUV2] = data.GeographicUv;
 
         var mesh = new ArrayMesh();
-        if (isNearChunk)
+        if (data.IsMorph)
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, flags: MorphVertexFormat);
         else
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         return mesh;
     }
 
+    private ArrayMesh BuildGridMesh(
+        double originEast, double originNorth, int sizeMeters, int stepMeters)
+        => BuildGridMesh(originEast, originNorth, sizeMeters, stepMeters, out _);
+
+    private ArrayMesh BuildGridMesh(
+        double originEast, double originNorth, int sizeMeters, int stepMeters,
+        out bool hasRockPotential)
+    {
+        int lod = stepMeters <= 25 ? 0 : stepMeters <= 50 ? 1 : stepMeters <= 100 ? 2 : 3;
+        BuiltChunkData data = BuildChunkData(Vector2I.Zero, lod, originEast, originNorth, sizeMeters, stepMeters);
+        hasRockPotential = data.HasRockPotential;
+        return CreateChunkMesh(data);
+    }
+
     private const int GlobeEdgeStep = 25;
     private const int GlobeSampleSide = ChunkSizeMeters / GlobeEdgeStep + 3;
-    private (double Height, double Raw, bool Valid)[]? _globeHeightSamples;
 
     private ArrayMesh BuildGlobeGrid(GlobeRender globe, double east, double north, int size, int step)
         => BuildGlobeGrid(globe, east, north, size, step, out _);
 
     private ArrayMesh BuildGlobeGrid(GlobeRender globe, double east, double north, int size, int step, out bool hasRockPotential)
+    {
+        int lod = step <= 25 ? 0 : step <= 50 ? 1 : step <= 100 ? 2 : 3;
+        BuiltChunkData data = BuildGlobeGridData(globe, Vector2I.Zero, lod, east, north, size, step);
+        hasRockPotential = data.HasRockPotential;
+        return CreateChunkMesh(data);
+    }
+
+    private BuiltChunkData BuildGlobeGridData(
+        GlobeRender globe, Vector2I key, int lod, double east, double north, int size, int step)
     {
         int quads = size / step, side = quads + 1;
         double half = size / 2.0;
@@ -1193,7 +1341,6 @@ public sealed partial class TerrainWorld : Node3D
         var geographicUv = GeographicTerrain is null ? null : new List<Vector2>(vertices.Capacity);
         var indices = new List<int>(quads * quads * 6);
 
-        int lod = step <= 25 ? 0 : step <= 50 ? 1 : step <= 100 ? 2 : 3;
         (double mStart, double mEnd) = TerrainLodMath.NearMorphBand(lod);
         // Keep ChunkLiftMeters (+0.35 m) on all near LODs so LOD 3 at m = 1 sits cleanly
         // +0.35 m above Far Ring 0 across the 8.4..10.0 km overlap (zero z-fighting).
@@ -1204,10 +1351,8 @@ public sealed partial class TerrainWorld : Node3D
         // Mixed-LOD edge/fan samples keep their own coordinates and shoulder mode.
         int sampleSide = side + 2;
         var samples = size == ChunkSizeMeters
-            ? _globeHeightSamples ??= new (double, double, bool)[GlobeSampleSide * GlobeSampleSide]
+            ? new (double Height, double Raw, bool Valid)[sampleSide * sampleSide]
             : null;
-        if (samples is not null)
-            Array.Clear(samples, 0, sampleSide * sampleSide);
 
         double Sample(int x, int z, int sampleStep, out double raw)
         {
@@ -1326,20 +1471,20 @@ public sealed partial class TerrainWorld : Node3D
             Edge(centre, b, a, e + step, n, -1, 0, z == 0);
         }
 
-        using var arrays = new Godot.Collections.Array();
-        arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray();
-        arrays[(int)Mesh.ArrayType.Normal] = normals.ToArray();
-        arrays[(int)Mesh.ArrayType.Custom0] = custom0.ToArray();
-        arrays[(int)Mesh.ArrayType.Custom1] = custom1.ToArray();
-        arrays[(int)Mesh.ArrayType.TexUV] = uv.ToArray();
-        if (geographicUv is not null)
-            arrays[(int)Mesh.ArrayType.TexUV2] = geographicUv.ToArray();
-        arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
-        var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, flags: MorphVertexFormat);
-        hasRockPotential = chunkRockPotential;
-        return mesh;
+        return new BuiltChunkData
+        {
+            Key = key,
+            Lod = lod,
+            Vertices = vertices.ToArray(),
+            Normals = normals.ToArray(),
+            Indices = indices.ToArray(),
+            Custom0 = custom0.ToArray(),
+            Custom1 = custom1.ToArray(),
+            Uv = uv.ToArray(),
+            GeographicUv = geographicUv?.ToArray(),
+            IsMorph = true,
+            HasRockPotential = chunkRockPotential,
+        };
     }
 
     internal bool ReportGlobeChunkPlacement()
@@ -1530,8 +1675,9 @@ public sealed partial class TerrainWorld : Node3D
         // same map rect as the landcover. Absent bundle = canopy stays disabled.
         // Under --globe, an optional east canopy page extends coverage beyond +2,000 km
         // without changing the flat bundle or flat VRAM budget (absent = off).
-        Texture2D? canopy = EnableForestCanopy
-            ? LoadTexture($"{directory}/forests/canopy.png.bin") : null;
+        string canopyPath = $"{directory}/forests/canopy.png.bin";
+        Texture2D? canopy = EnableForestCanopy && FileAccess.FileExists(canopyPath)
+            ? LoadTexture(canopyPath) : null;
         if (canopy is not null)
         {
             SetBoth("canopy_tex", canopy);
@@ -2038,7 +2184,12 @@ public sealed partial class TerrainWorld : Node3D
     {
         // Plain .bin buffers are used instead of imported images so the source survives
         // export (imported .jpg/.png originals are not shipped in the PCK).
-        byte[] bytes = FileAccess.GetFileAsBytes(path);
+        string global = ProjectSettings.GlobalizePath(path);
+        byte[] bytes = !string.IsNullOrEmpty(global)
+            && !global.StartsWith("res://", StringComparison.Ordinal)
+            && File.Exists(global)
+            ? File.ReadAllBytes(global)
+            : FileAccess.GetFileAsBytes(path);
         if (bytes.Length == 0)
         {
             GD.PushError($"Terrain texture missing or unreadable: {path}");

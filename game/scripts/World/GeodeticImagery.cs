@@ -171,30 +171,45 @@ internal sealed class GeodeticImagery(GeodeticTerrain terrain, ShaderMaterial ma
         (float west, float negNorth, float width, float height) =
             GeodeticDetailGrid.WindowShaderRect(corner);
         var rect = new Vector4(west, negNorth, width, height);
-        int mask = 0;
-        int count = 0;
+        int side = GeodeticDetailGrid.WindowSide;
+        var pages = new Image?[side * side];
         Image? atlas = null;
         try
         {
-            var srcRect = new Rect2I(0, 0, GeodeticDetailGrid.PagePixels, GeodeticDetailGrid.PagePixels);
-            for (int row = 0; row < GeodeticDetailGrid.WindowSide; row++)
-            for (int col = 0; col < GeodeticDetailGrid.WindowSide; col++)
+            Parallel.For(0, side * side, idx =>
             {
                 if (_stop.IsCancellationRequested)
-                    return null;
+                    return;
+                int col = idx % side;
+                int row = idx / side;
                 GeodeticDetailGrid.Cell cell = GeodeticDetailGrid.WindowCell(corner, col, row);
                 string path = $"{_detailDirectory}/{cell.FileName}";
                 if (!FileAccess.FileExists(path))
-                    continue;
-                byte[] bytes = FileAccess.GetFileAsBytes(path);
-                using var page = new Image();
+                    return;
+                byte[] bytes = ReadFileBytes(path);
+                var page = new Image();
                 if (bytes.Length == 0 || page.LoadJpgFromBuffer(bytes) != Error.Ok ||
                     page.GetWidth() != GeodeticDetailGrid.PagePixels ||
                     page.GetHeight() != GeodeticDetailGrid.PagePixels)
                 {
+                    page.Dispose();
                     GD.PushWarning($"[geodetic] ignoring invalid detail ortho page: {path}");
-                    continue;
+                    return;
                 }
+                pages[idx] = page;
+            });
+
+            if (_stop.IsCancellationRequested)
+                return null;
+
+            int mask = 0;
+            int count = 0;
+            var srcRect = new Rect2I(0, 0, GeodeticDetailGrid.PagePixels, GeodeticDetailGrid.PagePixels);
+            for (int row = 0; row < side; row++)
+            for (int col = 0; col < side; col++)
+            {
+                if (pages[row * side + col] is not { } page)
+                    continue;
                 atlas ??= Image.CreateEmpty(
                     GeodeticDetailGrid.AtlasPixels, GeodeticDetailGrid.AtlasPixels,
                     false, Image.Format.Rgb8);
@@ -212,6 +227,8 @@ internal sealed class GeodeticImagery(GeodeticTerrain terrain, ShaderMaterial ma
         }
         finally
         {
+            foreach (Image? page in pages)
+                page?.Dispose();
             atlas?.Dispose();
         }
     }
@@ -220,25 +237,50 @@ internal sealed class GeodeticImagery(GeodeticTerrain terrain, ShaderMaterial ma
     {
         int west = center.West - halfX, north = center.South + halfY + 1;
         int width = 2 * halfX + 1, height = 2 * halfY + 1;
+        int total = width * height;
+        var pages = new Image?[total];
+        var invalidPaths = new string?[total];
         Image? atlas = Image.CreateEmpty(width * pixels, height * pixels, false, Image.Format.Rgba8);
         try
         {
+            Parallel.For(0, total, idx =>
+            {
+                if (_stop.IsCancellationRequested)
+                    return;
+                int i = idx % width;
+                int j = idx / width;
+                var key = new Key(west + i, north - j - 1);
+                if (!terrain.Extent.Contains(key))
+                    return;
+                string path = $"{terrain.Directory}/rgb{pixels}/{key.West}_{key.South}.bin";
+                byte[] bytes = ReadFileBytes(path);
+                var page = new Image();
+                if (bytes.Length == 0 || page.LoadPngFromBuffer(bytes) != Error.Ok ||
+                    page.GetWidth() != pixels || page.GetHeight() != pixels)
+                {
+                    page.Dispose();
+                    invalidPaths[idx] = path;
+                    return;
+                }
+                pages[idx] = page;
+            });
+
+            if (_stop.IsCancellationRequested)
+                return null;
+
+            for (int idx = 0; idx < total; idx++)
+            {
+                if (invalidPaths[idx] is { } badPath)
+                    throw new System.IO.InvalidDataException($"Missing or invalid geodetic imagery page: {badPath}");
+            }
+
             int count = 0;
             var rect = new Rect2I(0, 0, pixels, pixels);
             for (int j = 0; j < height; j++)
             for (int i = 0; i < width; i++)
             {
-                if (_stop.IsCancellationRequested)
-                    return null;
-                var key = new Key(west + i, north - j - 1);
-                if (!terrain.Extent.Contains(key))
+                if (pages[j * width + i] is not { } page)
                     continue;
-                string path = $"{terrain.Directory}/rgb{pixels}/{key.West}_{key.South}.bin";
-                byte[] bytes = FileAccess.GetFileAsBytes(path);
-                using var page = new Image();
-                if (bytes.Length == 0 || page.LoadPngFromBuffer(bytes) != Error.Ok ||
-                    page.GetWidth() != pixels || page.GetHeight() != pixels)
-                    throw new System.IO.InvalidDataException($"Missing or invalid geodetic imagery page: {path}");
                 atlas.BlitRect(page, rect, new Vector2I(i * pixels, j * pixels));
                 count++;
             }
@@ -249,8 +291,23 @@ internal sealed class GeodeticImagery(GeodeticTerrain terrain, ShaderMaterial ma
         }
         finally
         {
+            foreach (Image? page in pages)
+                page?.Dispose();
             atlas?.Dispose();
         }
+    }
+
+    private static byte[] ReadFileBytes(string path)
+    {
+        string global = ProjectSettings.GlobalizePath(path);
+        if (!string.IsNullOrEmpty(global)
+            && !global.StartsWith("res://", StringComparison.Ordinal)
+            && System.IO.File.Exists(global))
+        {
+            return System.IO.File.ReadAllBytes(global);
+        }
+
+        return FileAccess.GetFileAsBytes(path);
     }
 
     private void Apply(Atlas atlas)

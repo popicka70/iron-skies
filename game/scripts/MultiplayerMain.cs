@@ -30,8 +30,8 @@ public sealed partial class MultiplayerMain : Node3D
         public DamageSmoke? Smoke { get; set; }
         public byte AircraftType;
         public double MaxHealth = 1000.0;
-        public NetPlayerState Previous = new();
         public NetPlayerState Current = new();
+        public RemotePoseInterpolator Interpolator;
         public bool HasState;
         public double LastSeen;
     }
@@ -64,6 +64,10 @@ public sealed partial class MultiplayerMain : Node3D
     private TerrainWorld _terrain = null!;
     private OsmDetail _osm = null!;
     private Cloudscape? _clouds;
+    private PrecipitationController? _precipitation;
+    private PrecipitationAudio? _precipAudio;
+    private WeatherVisualController? _weatherVisual;
+    private float _sunElevationDeg = SkyAtmosphereModel.DefaultMiddayElevationDeg;
     private Node3D _worldRoot = null!;
     private readonly RenderOrigin _renderOrigin = new();
     private MountainPatchManager? _patchManager;
@@ -123,8 +127,6 @@ public sealed partial class MultiplayerMain : Node3D
 
     private double _accumulator;
     private double _hudTimer;
-    private double _snapshotTime;
-    private double _snapshotInterval = 1.0 / 30.0;
     private long _snapshotCount;
     private long _fullSnapshotCount;
     private long _deltaSnapshotCount;
@@ -324,11 +326,20 @@ public sealed partial class MultiplayerMain : Node3D
             AddChild(_server);
             WeatherPreset weather = LoadWeatherPreset();
             DestructionConfig destructionConfig = LoadDestructionConfig();
+            NetAccessControl? accessControl = LoadServerAccessControl();
+            if (accessControl is null)
+            {
+                GetTree().Quit(2);
+                return;
+            }
+            bool adminConsole = HasFlag("--admin-console");
             _server.Start(
                 _port, _ground, _definitions, hosted, serverName, discoveryPort, password,
                 _obstacles, weather, loadoutName: _loadoutName,
                 structureObstacles: _structureObstacles,
-                destructionConfig: destructionConfig);
+                destructionConfig: destructionConfig,
+                accessControl: accessControl,
+                adminConsole: adminConsole);
             return;
         }
 
@@ -356,12 +367,14 @@ public sealed partial class MultiplayerMain : Node3D
         _client.WelcomeReceived += OnWelcome;
         _client.SnapshotPacketReceived += OnSnapshotPacket;
         _client.AuthenticationFailed += OnAuthenticationFailed;
+        _client.ServerNoticeReceived += OnServerNotice;
         _client.WeatherReceived += OnWeather;
         _client.WeatherMapReceived += OnWeatherMap;
         _client.GunnerFireReceived += OnGunnerFire;
         _client.StructureCompatReceived += OnStructureCompat;
         _client.DestructionPacketReceived += OnDestructionPacket;
-        _client.Start(_serverAddress, _port, password, _localType);
+        string? callsign = ReadOption("--callsign");
+        _client.Start(_serverAddress, _port, password, _localType, callsign);
     }
 
     /// <summary>
@@ -458,14 +471,17 @@ public sealed partial class MultiplayerMain : Node3D
         controls = TestControls(controls);
         _accumulator += delta;
         int steps = 0;
+        double targetEvalNow = _remoteTargets.Count > 0 ? Time.GetTicksMsec() / 1000.0 : 0.0;
         while (_accumulator >= PhysicsDt && steps < 8)
         {
             foreach ((byte id, DamageTarget target) in _remoteTargets)
             {
                 if (_remotes.TryGetValue(id, out RemotePlayer? remote) && remote.HasState)
                 {
-                    target.Position = remote.Current.Position;
-                    target.Orientation = remote.Current.Orientation;
+                    RemotePose pose = NetworkClient.EvaluateRemotePose(
+                        in remote.Interpolator, targetEvalNow);
+                    target.Position = pose.Position;
+                    target.Orientation = pose.Orientation;
                 }
             }
 
@@ -499,6 +515,13 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         UpdateCamera(delta);
+        if (_weatherReceived)
+        {
+            _weatherVisual?.Update(
+                _weatherPreset, _localSim, _ground, _map.Meta.Origin, _localGlobe,
+                _weatherSessionSeed, _tick * PhysicsDt, delta, _camera,
+                _cameraMode == CameraMode.Cockpit, _playerVisual.CanopyOpenFraction);
+        }
     }
 
     private Controls TestControls(Controls controls) => !_scriptedNetInput ? controls
@@ -593,6 +616,76 @@ public sealed partial class MultiplayerMain : Node3D
         LoadingScreen.Go("res://scenes/Launcher.tscn", "Returning to the menu");
     }
 
+    private void OnServerNotice(string notice)
+    {
+        GD.Print($"[mp] notice: {notice}");
+        if (!_headlessClient && _message is not null)
+        {
+            _message.Visible = true;
+            _message.Text = notice;
+        }
+    }
+
+    private NetAccessControl? LoadServerAccessControl()
+    {
+        var ac = new NetAccessControl();
+        string? whitelistPath = ReadOption("--whitelist");
+        string? banlistPath = ReadOption("--banlist");
+        bool requireWhitelist = HasFlag("--require-whitelist");
+
+        if (!string.IsNullOrWhiteSpace(whitelistPath))
+        {
+            string resolved = System.IO.Path.GetFullPath(whitelistPath);
+            try
+            {
+                if (System.IO.File.Exists(resolved))
+                {
+                    ac.LoadWhitelist(resolved, forceEnabled: requireWhitelist ? true : null);
+                }
+                else
+                {
+                    ac.WhitelistPath = resolved;
+                    ac.WhitelistEnabled = true;
+                    GD.Print($"[access] Whitelist '{resolved}' does not exist yet; starting with empty whitelist.");
+                }
+            }
+            catch (Exception error)
+            {
+                GD.PushError($"Failed to load whitelist '{resolved}': {error.Message}");
+                return null;
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(banlistPath))
+        {
+            string resolved = System.IO.Path.GetFullPath(banlistPath);
+            try
+            {
+                if (System.IO.File.Exists(resolved))
+                {
+                    ac.LoadBanlist(resolved);
+                }
+                else
+                {
+                    ac.BanlistPath = resolved;
+                    GD.Print($"[access] Banlist '{resolved}' does not exist yet; starting with empty banlist.");
+                }
+            }
+            catch (Exception error)
+            {
+                GD.PushError($"Failed to load banlist '{resolved}': {error.Message}");
+                return null;
+            }
+        }
+
+        if (requireWhitelist)
+        {
+            ac.WhitelistEnabled = true;
+        }
+
+        return ac;
+    }
+
     private void OnWeather(NetWeather weather)
     {
         if (_weatherMapReceived)
@@ -638,7 +731,15 @@ public sealed partial class MultiplayerMain : Node3D
         // tick then applies it once it does. The headless client has no world.
         if (_localSim is not null && _viewRange is not null)
         {
+            _weatherVisual?.Update(
+                _weatherPreset, _localSim, _ground, _map.Meta.Origin, _localGlobe,
+                _weatherSessionSeed, _tick * PhysicsDt, 0.0, _camera,
+                _cameraMode == CameraMode.Cockpit, _playerVisual.CanopyOpenFraction, force: true);
             _viewRange.UpdateViewRange(force: true);
+            _weatherVisual?.Update(
+                _weatherPreset, _localSim, _ground, _map.Meta.Origin, _localGlobe,
+                _weatherSessionSeed, _tick * PhysicsDt, 0.0, _camera,
+                _cameraMode == CameraMode.Cockpit, _playerVisual.CanopyOpenFraction, force: true);
         }
         if (_clouds is not null && _renderOrigin.Globe is { } weatherGlobe)
         {
@@ -697,7 +798,16 @@ public sealed partial class MultiplayerMain : Node3D
         {
             // Weather arrived before the welcome: apply the range now that the local
             // simulator exists (spec 0015). The headless client has no world.
+            _weatherVisual?.ResetCameraVelocity();
+            _weatherVisual?.Update(
+                _weatherPreset, _localSim, _ground, _map.Meta.Origin, _localGlobe,
+                _weatherSessionSeed, _tick * PhysicsDt, 0.0, _camera,
+                _cameraMode == CameraMode.Cockpit, _playerVisual.CanopyOpenFraction, force: true);
             _viewRange.UpdateViewRange(force: true);
+            _weatherVisual?.Update(
+                _weatherPreset, _localSim, _ground, _map.Meta.Origin, _localGlobe,
+                _weatherSessionSeed, _tick * PhysicsDt, 0.0, _camera,
+                _cameraMode == CameraMode.Cockpit, _playerVisual.CanopyOpenFraction, force: true);
             if (_renderOrigin.Globe is { } welcomeGlobe)
             {
                 _clouds?.UpdateGlobe(
@@ -831,13 +941,6 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         double now = Time.GetTicksMsec() / 1000.0;
-        if (_snapshotTime > 0.0)
-        {
-            _snapshotInterval = Math.Clamp(now - _snapshotTime, 0.01, 0.5);
-        }
-
-        _snapshotTime = now;
-
         foreach (NetPlayerState state in snapshot.Players)
         {
             if (state.PlayerId == _localId)
@@ -846,7 +949,7 @@ public sealed partial class MultiplayerMain : Node3D
             }
             else if (!_headlessClient || _globe)
             {
-                UpdateRemote(state);
+                UpdateRemote(snapshot.Tick, now, state);
             }
         }
 
@@ -904,7 +1007,7 @@ public sealed partial class MultiplayerMain : Node3D
         }
     }
 
-    private void UpdateRemote(NetPlayerState state)
+    private void UpdateRemote(uint serverTick, double now, NetPlayerState state)
     {
         if (!_remotes.TryGetValue(state.PlayerId, out RemotePlayer? remote))
         {
@@ -928,19 +1031,10 @@ public sealed partial class MultiplayerMain : Node3D
                      $"(type {state.AircraftType})");
         }
 
-        remote.LastSeen = Time.GetTicksMsec() / 1000.0;
-
-        if (remote.HasState)
-        {
-            remote.Previous = remote.Current;
-        }
-        else
-        {
-            remote.Previous = state;
-            remote.HasState = true;
-        }
-
+        remote.LastSeen = now;
+        remote.HasState = true;
         remote.Current = state;
+        NetworkClient.PushRemotePoseSample(ref remote.Interpolator, serverTick, now, state);
 
         if (_localSim is not null && !_remoteTargets.ContainsKey(state.PlayerId))
         {
@@ -1034,27 +1128,25 @@ public sealed partial class MultiplayerMain : Node3D
     private void UpdateRemotes(double delta)
     {
         double now = Time.GetTicksMsec() / 1000.0;
-        double alpha = _snapshotTime > 0.0
-            ? Math.Clamp((now - _snapshotTime) / _snapshotInterval, 0.0, 1.0)
-            : 1.0;
 
         foreach (RemotePlayer remote in _remotes.Values)
         {
             // The visual is built on a later frame than the first snapshot (ProcessWarmQueue).
             AircraftVisual? visual = remote.Visual;
             DamageSmoke? smoke = remote.Smoke;
-            if (!remote.HasState || visual is null || smoke is null)
+            if (!remote.HasState || !remote.Interpolator.HasSample || visual is null || smoke is null)
             {
                 continue;
             }
 
-            Vec3 position = Lerp(remote.Previous.Position, remote.Current.Position, alpha);
-            Quat orientation = Quat.Nlerp(remote.Previous.Orientation, remote.Current.Orientation, alpha);
-            if (_globeNetTest && alpha is > 0 and < 1)
+            RemotePose pose = NetworkClient.EvaluateRemotePose(in remote.Interpolator, now);
+            Vec3 position = pose.Position;
+            Quat orientation = pose.Orientation;
+            if (_globeNetTest && remote.Interpolator.IsInterpolating(now))
                 _interpolatedFrames++;
-            double rpm = remote.Previous.Rpm + (remote.Current.Rpm - remote.Previous.Rpm) * alpha;
-            double flap = remote.Previous.Flap + (remote.Current.Flap - remote.Previous.Flap) * alpha;
-            double gear = remote.Previous.Gear + (remote.Current.Gear - remote.Previous.Gear) * alpha;
+            double rpm = pose.Rpm;
+            double flap = pose.Flap;
+            double gear = pose.Gear;
 
             visual.GlobalTransform = _renderOrigin.Globe?.EcefTransform(orientation, position)
                 ?? SimBridge.ToGodot(orientation, position, _renderOrigin);
@@ -1086,6 +1178,7 @@ public sealed partial class MultiplayerMain : Node3D
             sunElevation = degrees;
         }
 
+        _sunElevationDeg = sunElevation;
         SkyAtmosphereState atmosphere = SkyAtmosphereModel.Evaluate(sunElevation);
         float lightPitch = SkyAtmosphereModel.DirectionalLightElevationDegrees(sunElevation);
         Color skyTop = SkyAtmosphereApplier.ToColor(atmosphere.SkyTopColor);
@@ -1175,7 +1268,8 @@ public sealed partial class MultiplayerMain : Node3D
             atmosphere: atmosphere,
             sunDirection: _sun?.GlobalTransform.Basis.Z.Normalized(),
             globe: _renderOrigin.Globe,
-            weather: _weatherPreset);
+            weather: _weatherPreset,
+            origin: _map.Meta.Origin);
         _worldRoot.AddChild(_clouds);
 
         var rivers = new RiverNetwork { Globe = _renderOrigin.Globe };
@@ -1220,6 +1314,16 @@ public sealed partial class MultiplayerMain : Node3D
         _camera.LookAt(new Vector3(0.0f, 1400.0f, -3000.0f));
         _camera.MakeCurrent();
 
+        _precipitation = new PrecipitationController { Name = "Precipitation" };
+        AddChild(_precipitation);
+        _precipitation.Build();
+        _precipAudio = new PrecipitationAudio { Name = "PrecipitationAudio" };
+        AddChild(_precipAudio);
+        _precipAudio.Build();
+        _weatherVisual = new WeatherVisualController(
+            _environment, _sun, _terrain, null, _clouds,
+            _precipitation, _precipAudio, _globe, _sunElevationDeg);
+
         _viewRange = new ViewRangeController(
             _environment, _camera, _terrain,
             () => _localSim is null
@@ -1227,7 +1331,8 @@ public sealed partial class MultiplayerMain : Node3D
                 : _localSim.State.Position.Z
                     - _ground.HeightAt(
                         _localSim.State.Position.X, _localSim.State.Position.Y),
-            () => _weatherPreset);
+            () => _weatherPreset,
+            sampleProvider: () => _weatherVisual?.LatestSample);
 
         var layer = new CanvasLayer();
         AddChild(layer);

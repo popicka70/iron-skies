@@ -59,7 +59,7 @@ simulation runs at 240 Hz with a stable 60 FPS render; CI is green on both OSes.
       pre-stall buffet/wing-drop/spin dynamics, and flap/gear trim + differential braking across all
       26 aircraft. Research audit complete in
       [`docs/research/flight-handling-and-stability.md`](research/flight-handling-and-stability.md).
-- [ ] **Regional variable weather and continental weather maps ([spec 0024](specs/0024-regional-variable-weather.md)):**
+- [x] **Regional variable weather and continental weather maps ([spec 0024](specs/0024-regional-variable-weather.md)):**
       continental weather maps across Europe (wind, clouds, thunderstorms, fog, rain, snowstorms)
       loaded from standalone external drop-in preset files without rebuilding, selectable in the
       single-mission launch dialog and synced from online hosts/servers to clients.
@@ -133,9 +133,9 @@ popping in normal flight; an external art review calls it "convincing".
 - [x] Password challenge/response and `[PW]` browser marker
 - [ ] Internet server registry, whitelist and admin commands
 - [x] Load test: 16 players at ~120 KB/s outbound, 0.9 ms/tick
-- [ ] Finer relevance tiers to cut below ~17 KB/s/client
+- [x] Finer relevance tiers to cut below ~17 KB/s/client
 - [x] Input validation (finite controls, sequence, rate limit) and divergence recovery
-- [ ] Admin commands, kick/ban and whitelist
+- [x] Admin commands, kick/ban and whitelist
 - [x] Launcher (Single Player / Host & Play / Join) and executable CLI dispatch
 - [x] Docker image and dedicated-server deployment workflow
 

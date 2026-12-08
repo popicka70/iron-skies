@@ -30,14 +30,19 @@ public sealed partial class NetworkClient : Node
     /// <summary>Raw Channel 2 destruction packet (types 18..21, 23; spec 0022 D3.3).</summary>
     public event Action<byte[]>? DestructionPacketReceived;
 
+    /// <summary>Server operator notice or kick/ban reason text (type 27).</summary>
+    public event Action<string>? ServerNoticeReceived;
+
     public bool Connected { get; private set; }
     public bool Failed { get; private set; }
     public bool Joined { get; private set; }
     public string Address { get; private set; } = "";
     public int Port { get; private set; }
+    public uint LastAckTick { get; private set; }
 
     private SceneMultiplayer _multiplayer = null!;
     private string _password = string.Empty;
+    private string _callsign = string.Empty;
     private byte _aircraftType;
     private bool _authFailed;
     private uint _sequence;
@@ -47,11 +52,15 @@ public sealed partial class NetworkClient : Node
     internal string GlobeLoadout { get; private set; } = "";
 
     public void Start(
-        string address, int port, string? password = null, byte aircraftType = 0)
+        string address, int port, string? password = null, byte aircraftType = 0,
+        string? callsign = null)
     {
         Address = address;
         Port = port;
         _password = password ?? string.Empty;
+        _callsign = NetAccessControl.TryNormalizeCallsign(callsign, out string normalizedCallsign)
+            ? normalizedCallsign
+            : string.Empty;
         _aircraftType = aircraftType;
 
         var peer = new ENetMultiplayerPeer();
@@ -99,10 +108,21 @@ public sealed partial class NetworkClient : Node
         }
 
         _sendTimer = 0.0;
+        LastAckTick = ackTick;
         var frame = new NetControlFrame(++_sequence, ackTick, controls);
         byte[] data = NetProtocol.EncodeInputTrim(frame);
         _multiplayer.SendBytes(data, 1, MultiplayerPeer.TransferModeEnum.Unreliable, 1);
     }
+
+    /// <summary>Updates a remote aircraft's per-peer pose interpolator from a decoded snapshot sample.</summary>
+    public static void PushRemotePoseSample(
+        ref RemotePoseInterpolator interpolator, uint serverTick, double nowSeconds, NetPlayerState state) =>
+        interpolator.PushSample(serverTick, nowSeconds, state);
+
+    /// <summary>Evaluates a smoothly interpolated remote aircraft pose at <paramref name="nowSeconds"/>.</summary>
+    public static RemotePose EvaluateRemotePose(
+        in RemotePoseInterpolator interpolator, double nowSeconds) =>
+        interpolator.Evaluate(nowSeconds);
 
     /// <summary>Sends the client's destruction compatibility handshake on Channel 0 reliable.</summary>
     public void SendStructureCompat(byte[] data)
@@ -131,6 +151,13 @@ public sealed partial class NetworkClient : Node
     private void OnConnected()
     {
         Connected = true;
+        if (_callsign.Length > 0)
+        {
+            _multiplayer.SendBytes(
+                NetProtocol.EncodeCallsign(_callsign), 1,
+                MultiplayerPeer.TransferModeEnum.Reliable, 0);
+        }
+
         _multiplayer.SendBytes(
             Globe ? GlobeNetProtocol.EncodeJoin(_aircraftType)
                 : NetProtocol.EncodeJoinRequest(_aircraftType), 1,
@@ -149,6 +176,7 @@ public sealed partial class NetworkClient : Node
         Connected = false;
         if (Joined)
         {
+            Joined = false;
             GD.Print("Disconnected from server");
         }
         else if (!_authFailed)
@@ -186,15 +214,24 @@ public sealed partial class NetworkClient : Node
                 _authFailed = true;
                 string message = reason switch
                 {
-                    1 => $"Incorrect password for {Address}:{Port}",
+                    NetProtocol.AuthFailWrongPassword => $"Incorrect password for {Address}:{Port}",
                     GlobeNetProtocol.RequiresGlobe => "World frame mismatch: server requires --globe.",
                     GlobeNetProtocol.RequiresFlat => "World frame mismatch: connect without --globe.",
                     GlobeNetProtocol.WrongVersion => "Incompatible globe protocol version.",
                     DestructionNetProtocol.IncompatibleVersionReason => "Incompatible destruction protocol version.",
+                    NetProtocol.AuthFailBanned => $"Banned from {Address}:{Port}",
+                    NetProtocol.AuthFailNotWhitelisted => $"Not whitelisted on {Address}:{Port}",
+                    NetProtocol.AuthFailKicked => $"Kicked from {Address}:{Port}",
                     _ => $"Authentication failed ({reason})",
                 };
                 GD.PushError(message);
                 AuthenticationFailed?.Invoke(message);
+                break;
+
+            case NetProtocol.TypeServerNotice when NetProtocol.TryDecodeServerNotice(
+                packet, out string notice):
+                GD.Print($"[server-notice] {notice}");
+                ServerNoticeReceived?.Invoke(notice);
                 break;
 
             case NetProtocol.TypeWelcome when !Globe && NetProtocol.TryDecodeWelcome(

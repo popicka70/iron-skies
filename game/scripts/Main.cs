@@ -71,6 +71,9 @@ public partial class Main : Node3D
     private StructureStreamer _structures = null!;
     private AirfieldStreamer _airfields = null!;
     private Cloudscape? _clouds;
+    private PrecipitationController? _precipitation;
+    private PrecipitationAudio? _precipAudio;
+    private WeatherVisualController? _weatherVisual;
     private Node3D _worldRoot = null!;
     private readonly RenderOrigin _renderOrigin = new();
     private MountainPatchManager? _patchManager;
@@ -478,6 +481,8 @@ public partial class Main : Node3D
     private Godot.Environment _environment = null!;
     private DirectionalLight3D? _sun;
     private SkyAtmosphereState _atmosphere = SkyAtmosphereModel.Evaluate(SkyAtmosphereModel.DefaultMiddayElevationDeg);
+    private float _sunElevationDeg = SkyAtmosphereModel.DefaultMiddayElevationDeg;
+    private ulong _weatherSessionSeed = WeatherSeed.DefaultSessionSeed;
     private Color _skyTop = new(0.15f, 0.32f, 0.62f);
     private Color _skyHorizon = new(0.68f, 0.76f, 0.84f);
     private ViewRangeController _viewRange = null!;
@@ -1464,6 +1469,15 @@ public partial class Main : Node3D
         AddChild(_gunnerVisual);
         BuildPlayerHitFlash();
         BuildCamera();
+        _precipitation = new PrecipitationController { Name = "Precipitation" };
+        AddChild(_precipitation);
+        _precipitation.Build();
+        _precipAudio = new PrecipitationAudio { Name = "PrecipitationAudio" };
+        AddChild(_precipAudio);
+        _precipAudio.Build();
+        _weatherVisual = new WeatherVisualController(
+            _environment, _sun, _terrain, _forests, _clouds,
+            _precipitation, _precipAudio, _globe, _sunElevationDeg);
         _viewRange = new ViewRangeController(
             _environment, _camera, _terrain,
             () => _sim is null
@@ -1471,7 +1485,8 @@ public partial class Main : Node3D
                 : _sim.State.Position.Z
                     - _ground.HeightAt(_sim.State.Position.X, _sim.State.Position.Y),
             () => _weatherPreset,
-            _legacyFar);
+            _legacyFar,
+            () => _weatherVisual?.LatestSample);
         BuildHud();
         _hud.Scale = new Vector2(GameSettings.HudScale, GameSettings.HudScale);
         BuildInGameMenu();
@@ -2197,6 +2212,12 @@ public partial class Main : Node3D
         if (PerfTrace.GlobeStages)
             PerfTrace.AddPose(Stopwatch.GetElapsedTime(poseStart).TotalMilliseconds);
 
+        _weatherVisual?.Update(
+            _weatherPreset, _sim, _ground, _heightmap.Meta.Origin, _globeFlight,
+            _weatherSessionSeed, _tick * PhysicsDt, delta, _camera,
+            _cameraMode == CameraMode.Cockpit && _audioFlybyCamEnu is null,
+            _aircraft.CanopyOpenFraction);
+
         UpdateAudioFromScene(delta);
         if (_audio.RecordingCompleted)
         {
@@ -2824,7 +2845,10 @@ public partial class Main : Node3D
     {
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         Image image = GetViewport().GetTexture().GetImage();
-        Error error = image.SavePng(path);
+        Error error = (path.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase)
+            || path.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase))
+            ? image.SaveJpg(path, 0.90f)
+            : image.SavePng(path);
         if (error != Error.Ok)
         {
             GD.PushError($"Screenshot failed: {error}");
@@ -4635,6 +4659,7 @@ public partial class Main : Node3D
 
     private void ResetFlight()
     {
+        long handoffStart = Stopwatch.GetTimestamp();
         _structureCrashLogged = false;
         _aircraft?.ResetCombatFx();
         if (_replaying && _replayData is not null)
@@ -4781,8 +4806,10 @@ public partial class Main : Node3D
 
         // Load the patch under the spawn before sampling the ground and before
         // Prewarm builds the nearby chunk meshes.
+        long setFocusStart = Stopwatch.GetTimestamp();
         _terrain.SetFocus(
             new Vector3((float)east, 0.0f, (float)-north), immediatePatches: true);
+        double setFocusMs = (Stopwatch.GetTimestamp() - setFocusStart) * 1000.0 / Stopwatch.Frequency;
         if (dataStartApplied && startLocation?.Kind == StartLocationKind.Airfield)
         {
             double fwdE = Math.Sin(startHeadingRad);
@@ -4963,14 +4990,28 @@ public partial class Main : Node3D
         _rudder = 0.0;
         _tick = 0;
         _stepClock.Reset();
-        // Set the far range before the prewarm builds the first far mesh.
+        // Set the far range and local weather visuals before prewarm builds the first far mesh.
+        _weatherVisual?.ResetCameraVelocity();
+        _weatherVisual?.Update(
+            _weatherPreset, _sim, _ground, _heightmap.Meta.Origin, _globeFlight,
+            _weatherSessionSeed, 0.0, 0.0, _camera,
+            _cameraMode == CameraMode.Cockpit && _audioFlybyCamEnu is null,
+            _aircraft?.CanopyOpenFraction ?? 0.0, force: true);
         _viewRange.UpdateViewRange(force: true);
+        _weatherVisual?.Update(
+            _weatherPreset, _sim, _ground, _heightmap.Meta.Origin, _globeFlight,
+            _weatherSessionSeed, 0.0, 0.0, _camera,
+            _cameraMode == CameraMode.Cockpit && _audioFlybyCamEnu is null,
+            _aircraft?.CanopyOpenFraction ?? 0.0, force: true);
         if (_renderOrigin.Globe is { } resetGlobe)
         {
             _clouds?.UpdateGlobe(
                 resetGlobe, _renderOrigin.East, _renderOrigin.North, _viewRange.OuterMeters);
         }
+        long prewarmStart = Stopwatch.GetTimestamp();
         _terrain.Prewarm(SimBridge.ToGodot(_sim.State.Position));
+        double terrainPrewarmMs = (Stopwatch.GetTimestamp() - prewarmStart) * 1000.0 / Stopwatch.Frequency;
+        long streamersStart = Stopwatch.GetTimestamp();
         _osm.SetFocus(
             _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
         _forests.Prewarm(_sim.State.Position.X, _sim.State.Position.Y,
@@ -4979,6 +5020,8 @@ public partial class Main : Node3D
             _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
         _airfields.SetFocus(
             _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
+        _terrain.CollectCompletedDetail();
+        double streamersMs = (Stopwatch.GetTimestamp() - streamersStart) * 1000.0 / Stopwatch.Frequency;
         var fighters = new AircraftSimulator[
             _enemies.Count + _bombers.Count + _wingmen.Count];
         int fighterIndex = 0;
@@ -5011,6 +5054,8 @@ public partial class Main : Node3D
         {
             BeginRecording();
         }
+        double handoffMs = (Stopwatch.GetTimestamp() - handoffStart) * 1000.0 / Stopwatch.Frequency;
+        GD.Print($"[spawn] handoff={handoffMs:0.0} ms (terrainFocus={setFocusMs:0.0} ms terrainPrewarm={terrainPrewarmMs:0.0} ms streamers={streamersMs:0.0} ms)");
     }
 
     /// <summary>Counts every renderable surface in an aircraft visual subtree (perf-box debug).</summary>
@@ -6274,6 +6319,7 @@ public partial class Main : Node3D
                 GD.PushError("--sun-elevation requires degrees in [-90, 90]");
         }
 
+        _sunElevationDeg = sunElevation;
         _atmosphere = SkyAtmosphereModel.Evaluate(sunElevation);
         float lightPitch = SkyAtmosphereModel.DirectionalLightElevationDegrees(sunElevation);
         _skyTop = SkyAtmosphereApplier.ToColor(_atmosphere.SkyTopColor);
@@ -6509,7 +6555,8 @@ public partial class Main : Node3D
                 atmosphere: _atmosphere,
                 sunDirection: _sun?.GlobalTransform.Basis.Z.Normalized(),
                 globe: _renderOrigin.Globe,
-                weather: _weatherPreset);
+                weather: _weatherPreset,
+                origin: _heightmap.Meta.Origin);
             _worldRoot.AddChild(_clouds);
         }
 

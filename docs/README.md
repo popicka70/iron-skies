@@ -45,6 +45,7 @@ current.
 | [`dedicated-server.md`](dedicated-server.md) | Server package, ports, Docker. |
 | [`multiplayer.md`](multiplayer.md) | Netcode, protocol, load tests. |
 | [`missions.md`](missions.md) | Mission content and scripting. |
+| [`weather-presets.md`](weather-presets.md) | Continental weather-map JSON schema, drop-in paths, launcher & multiplayer sync. |
 | [`replay.md`](replay.md) | Replay format and determinism. |
 | [`damage.md`](damage.md) | Damage model details. |
 | [`ui.md`](ui.md) | Screen graph and Back/Escape navigation targets. |

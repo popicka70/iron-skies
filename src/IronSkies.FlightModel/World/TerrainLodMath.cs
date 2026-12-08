@@ -15,7 +15,7 @@ public static class TerrainLodMath
     public const double FarBaseStepMeters = 400.0;
 
     /// <summary>Number of cells from a clipmap ring's snapped centre to each outer edge.</summary>
-    public const int ClipmapHalfCells = 48;
+    public const int ClipmapHalfCells = 72;
 
     /// <summary>Total quads per side of a clipmap ring (2 × <see cref="ClipmapHalfCells"/>).</summary>
     public const int ClipmapCellsPerSide = ClipmapHalfCells * 2;
@@ -36,16 +36,22 @@ public static class TerrainLodMath
     /// <summary>
     /// Ring morph starts at this multiple of the ring's step (Chebyshev distance from focus).
     /// Strictly outside Ring 0's inner cutout (27 + 3.5 + 1 = 31.5 steps) and Ring k&gt;0's inner
-    /// boundary (24 + 2 = 26 steps), leaving a 10-step (4..32 km) morph band per ring.
+    /// boundary (36 + 2 = 38 steps), leaving a 24-step (9.6..76.8 km) morph band per ring.
     /// </summary>
-    public const double RingMorphStartSteps = 34.0;
+    public const double RingMorphStartSteps = 44.0;
 
     /// <summary>
     /// Ring morph finishes at this multiple of the ring's step (Chebyshev distance from focus).
-    /// Strictly inside the outer boundary (48 - 2 = 46 steps) so every outer edge is guaranteed
+    /// Strictly inside the outer boundary (72 - 2 = 70 steps) so every outer edge is guaranteed
     /// to sit at <c>morph == 1.0</c>, matching the next coarser ring with zero cracks or pops.
     /// </summary>
-    public const double RingMorphEndSteps = 44.0;
+    public const double RingMorphEndSteps = 68.0;
+
+    /// <summary>
+    /// Minimum Chebyshev grid steps from a ring's snapped centre at which parent coarse samples
+    /// are needed (must be even so all <c>InterpolateParent</c> neighbors also lie inside it).
+    /// </summary>
+    public const int ParentSampleMinSteps = 42;
 
     /// <summary>Height threshold (m) below which a mesh sample is treated as sunk water.</summary>
     public const double WaterFloorMeters = -9.5;
