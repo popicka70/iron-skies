@@ -78,6 +78,8 @@ public sealed partial class MultiplayerMain : Node3D
     private RiverData _riverData = new();
     private AircraftVisual _playerVisual = null!;
     private DamageSmoke _playerSmoke = null!;
+    private FleetContrailFx? _fleetContrails;
+    private bool _noContrails;
     private EngineAudio _audio = null!;
     private CombatVisual _combat = null!;
     private StoreVisual _storeVisual = null!;
@@ -514,7 +516,8 @@ public sealed partial class MultiplayerMain : Node3D
 
         UpdateRenderOrigin();
         _playerVisual.GlobalTransform = LocalTransform();
-        _playerVisual.UpdateFrom(_localSim, delta, controls);
+        double relHumidity = FleetContrailModel.EstimateHumidity(_weatherPreset);
+        _playerVisual.UpdateFrom(_localSim, delta, controls, relativeHumidity: relHumidity);
         _playerVisual.UpdateGroundContact(_ground, _renderOrigin, _localSim.State.Position, _localSim.GearPosition);
         _storeVisual?.Update(
             _localSim, _playerVisual.GlobalTransform, _renderOrigin, delta,
@@ -589,7 +592,19 @@ public sealed partial class MultiplayerMain : Node3D
         // per-frame budget), so the first real remote visual of a type is a cache hit,
         // not the warm.
         ProcessWarmQueue();
+        double relHumidity = FleetContrailModel.EstimateHumidity(_weatherPreset);
+        _fleetContrails?.BeginFrame(
+            delta,
+            _renderOrigin,
+            relHumidity,
+            surfaceTemperatureOffsetC: _weatherPreset?.SurfaceTemperatureOffsetC ?? 0.0,
+            sun: _sun);
+        if (_localSim is not null)
+        {
+            _fleetContrails?.UpdateAircraft(_localSim, _playerVisual, _renderOrigin);
+        }
         UpdateRemotes(delta);
+        _fleetContrails?.EndFrame();
         RemoveStaleRemotes();
 
         if (_localSim is not null)
@@ -1193,6 +1208,13 @@ public sealed partial class MultiplayerMain : Node3D
             visual.GlobalTransform = _renderOrigin.Globe?.EcefTransform(orientation, position)
                 ?? SimBridge.ToGodot(orientation, position, _renderOrigin);
             visual.UpdateExternal(rpm, flap, gear, delta);
+            if (_fleetContrails is not null && _definitions.Length > 0)
+            {
+                AircraftDefinition remoteDef = _definitions[Math.Clamp((int)remote.AircraftType, 0, _definitions.Length - 1)];
+                double speedMs = remote.Current.Velocity.Length;
+                _fleetContrails.UpdateRemoteAircraft(
+                    remoteDef, position, orientation, speedMs, rpm, onGround: false, visual, _renderOrigin);
+            }
             if (_renderOrigin.Globe is null)
             {
                 visual.UpdateGroundContact(_ground, _renderOrigin, position, gear);
@@ -1321,13 +1343,19 @@ public sealed partial class MultiplayerMain : Node3D
         if (!_globe)
             _terrain.Prewarm(new Vector3(0.0f, (float)_map.HeightAt(0, 6000) + 1500.0f, -6000.0f));
 
+        _noContrails = HasFlag("--no-contrails");
         _playerVisual = new AircraftVisual();
         _playerVisual.Build(_definition.Id,
             _localType == 1
             ? new Color(0.42f, 0.44f, 0.42f)
             : new Color(0.20f, 0.27f, 0.17f));
+        _playerVisual.SetContrailsEnabled(!_noContrails);
         _playerVisual.Visible = false;
         AddChild(_playerVisual);
+
+        _fleetContrails = new FleetContrailFx { Enabled = !_noContrails };
+        _fleetContrails.Build();
+        AddChild(_fleetContrails);
         _playerSmoke = new DamageSmoke();
         _playerVisual.GetSmokeAnchor().AddChild(_playerSmoke);
         _playerSmoke.Build();

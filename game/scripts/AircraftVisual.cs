@@ -204,6 +204,9 @@ public sealed partial class AircraftVisual : Node3D
 
     public bool HasActiveHeroCockpit => _heroCockpit?.Root.Visible == true || _fighterCockpit?.Root.Visible == true;
 
+    /// <summary>True when this visual drives its own showcase vortices/contrails (<see cref="SpitfireCombatFx"/>).</summary>
+    public bool HandlesOwnCondensation => _spitfireCombatFx is not null;
+
     public void Build(string aircraftId, Color? tint = null)
     {
         _aircraftId = aircraftId;
@@ -1464,6 +1467,14 @@ public sealed partial class AircraftVisual : Node3D
         if (_spitfireCombatFx is not null)
         {
             _spitfireCombatFx.HumidityOverride = relativeHumidity;
+        }
+    }
+
+    public void SetContrailsEnabled(bool enabled)
+    {
+        if (_spitfireCombatFx is not null)
+        {
+            _spitfireCombatFx.ContrailsEnabled = enabled;
         }
     }
 

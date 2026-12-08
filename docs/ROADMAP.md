@@ -49,7 +49,7 @@ simulation runs at 240 Hz with a stable 60 FPS render; CI is green on both OSes.
 - [x] Per-surface control jams (trim, rudder, aileron, elevator)
 - [x] Fire growth, extinguishing and structural burn damage
 - [x] Damage smoke and fire effects
-- [ ] Impact effects, decals and contrails
+- [x] Impact effects, decals and fleet contrails (all 26 aircraft via `FleetContrailModel` / `FleetContrailFx`)
 - Wind, turbulence, gusts
 - Validation harness: compare climb/speed/turn/stall vs published data
 - [ ] **Advanced flight characteristics and stability ([spec 0023](specs/0023-flight-handling-and-stability.md)):**
@@ -109,7 +109,7 @@ sortie with engine management; deterministic replays reproduce exactly.
 - [ ] Physical sky, sun/moon, SDFGI, volumetric fog, weather presets
 - Scanned PBR material library; aircraft exterior + cockpit at final quality
 - Post-processing stack, quality presets, benchmark scene
-- Damage/impact effects, tracers, smoke,fire, contrails
+- [x] Damage/impact effects, tracers, smoke, fire, fleet contrails and wingtip vortices (all 26 aircraft)
 
 **Acceptance:** 1080p/60 FPS on GTX 1060 6 GB at "high"; < 4 GB VRAM; no visible LOD
 popping in normal flight; an external art review calls it "convincing".
