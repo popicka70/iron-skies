@@ -507,6 +507,10 @@ public partial class Main : Node3D
     private double _ephemerisLatitudeDeg = CelestialEphemeris.DefaultNormandyLatitudeDeg;
     private double _ephemerisLongitudeDeg = CelestialEphemeris.DefaultNormandyLongitudeDeg;
     private ulong _weatherSessionSeed = WeatherSeed.DefaultSessionSeed;
+    private SessionPersistenceHost? _sessionPersistence;
+    private string? _backupSessionDest;
+    private WorldDestructionState? _sessionDestructionState;
+    private StructureDamageResolver? _sessionDamageResolver;
     private Color _skyTop = new(0.15f, 0.32f, 0.62f);
     private Color _skyHorizon = new(0.68f, 0.76f, 0.84f);
     private ViewRangeController _viewRange = null!;
@@ -1413,6 +1417,19 @@ public partial class Main : Node3D
             LaunchConfig.Weather = _scriptedMission.Weather;
         }
 
+        if (ReadUserOption("--session-db") is { } sessionDbDir && !string.IsNullOrWhiteSpace(sessionDbDir))
+        {
+            string sessionId = ReadUserOption("--session-id") ?? "default";
+            string theatreHint = TheatreCatalog.Resolve(
+                ReadUserOption("--theatre") ?? _scriptedMission?.Theatre ?? LaunchConfig.CurrentTheatre);
+            _backupSessionDest = ReadUserOption("--backup-session");
+            _sessionPersistence = SessionPersistenceHost.Open(
+                sessionDbDir,
+                sessionId,
+                theatreHint,
+                restoreFromDir: ReadUserOption("--restore-session"));
+        }
+
         LoadWeather();
 
         // Spawn location and theatre, resolved once so BuildTerrain and ResetFlight
@@ -1518,6 +1535,22 @@ public partial class Main : Node3D
 
         BuildEnvironment();
         BuildTerrain();
+        if (_sessionPersistence is not null)
+        {
+            _sessionPersistence.World.Metadata.TheatreId = _theatreRequest;
+            _sessionDestructionState = new WorldDestructionState();
+            _sessionPersistence.AttachDestructionState(_sessionDestructionState, () => (uint)_tick);
+            if (HasUserFlag("--session-smoke-mutate"))
+            {
+                _sessionPersistence.ApplySmokeMutations(_sessionDestructionState, tick: 1u);
+            }
+
+            if (_obstacles is StructureObstacleField field)
+            {
+                field.DamageReader = _sessionDestructionState;
+                _sessionDamageResolver = new StructureDamageResolver(field, _sessionDestructionState);
+            }
+        }
         ApplyGraphicsQuality();
         if (_replayData?.Globe is { } recordedFrame && recordedFrame.TerrainIdentity != _replayTerrainIdentity)
         {
@@ -1938,6 +1971,12 @@ public partial class Main : Node3D
 
         while (steps < 8 && _stepClock.TryTakeStep(PhysicsDt))
         {
+            if (_sessionDamageResolver is not null)
+            {
+                _sessionDamageResolver.CurrentTick = (uint)_tick;
+                _sessionDestructionState?.StepFire((uint)_tick);
+            }
+
             if (_structuresTest)
             {
                 AdvanceStructuresTest(PhysicsDt);
@@ -2425,6 +2464,8 @@ public partial class Main : Node3D
             _aircraft.CanopyOpenFraction);
 
         UpdateAudioFromScene(delta);
+        _sessionPersistence?.Tick(delta, (uint)_tick, _tick * PhysicsDt);
+
         if (_audio.RecordingCompleted)
         {
             GetTree().Quit(0);
@@ -2699,6 +2740,7 @@ public partial class Main : Node3D
             {
                 PrintGlobeProfile();
                 GD.Print($"[quit-after] {_quitAfterElapsed:F1} s elapsed; quitting");
+                _sessionPersistence?.FlushAndClose(_tick * PhysicsDt, (uint)_tick, _backupSessionDest);
                 _quitAfterInit = true;
                 GetTree().Quit();
                 return;
@@ -4834,6 +4876,7 @@ public partial class Main : Node3D
 
     public override void _ExitTree()
     {
+        _sessionPersistence?.FlushAndClose(_tick * PhysicsDt, (uint)_tick, _backupSessionDest);
         WriteRecording();
     }
 
@@ -5282,6 +5325,10 @@ public partial class Main : Node3D
             obstacles: playerObstacles,
             loadout: _loadout, storeCatalogue: StoreCatalog.Catalogue,
             forestCanopy: SimBridge.ForestCanopyFor(_forests, _globeFlight));
+        if (_sessionDamageResolver is not null)
+        {
+            _sim.Stores.StructureImpactHandler = _sessionDamageResolver;
+        }
         _takeoffPilot = _takeoffTest ? new TakeoffPilot(_definition) : null;
         if (_seedGearFlaps && _demoControls is { } seeded)
         {
@@ -6817,22 +6864,34 @@ public partial class Main : Node3D
                 GD.PushError("--sun-elevation requires degrees in [-90, 90]");
         }
 
+        double? cliTimeOfDay = null;
         if (ReadUserOption("--time-of-day") is { } timeOpt)
         {
             if (double.TryParse(timeOpt, NumberStyles.Float, CultureInfo.InvariantCulture, out double hours)
                 && double.IsFinite(hours) && hours >= 0.0 && hours <= 24.0)
-                _timeOfDayUtcHours = hours;
+                cliTimeOfDay = hours;
             else
                 GD.PushError("--time-of-day requires UTC hours in [0, 24]");
         }
 
+        int? cliMonthDay = null;
         if (ReadUserOption("--month-day") is { } dayOpt)
         {
             if (int.TryParse(dayOpt, NumberStyles.Integer, CultureInfo.InvariantCulture, out int day)
                 && day is >= 1 and <= 365)
-                _monthDay = day;
+                cliMonthDay = day;
             else
                 GD.PushError("--month-day requires day-of-year in [1, 365]");
+        }
+
+        if (_sessionPersistence is not null)
+        {
+            _sessionPersistence.ResolveTimeOfDay(cliTimeOfDay, cliMonthDay, out _timeOfDayUtcHours, out _monthDay);
+        }
+        else
+        {
+            if (cliTimeOfDay.HasValue) _timeOfDayUtcHours = cliTimeOfDay;
+            if (cliMonthDay.HasValue) _monthDay = cliMonthDay.Value;
         }
 
         Vector3 sunDir;
@@ -7299,14 +7358,22 @@ public partial class Main : Node3D
             return;
         }
 
-        string name = ReadUserOption("--weather") ?? LaunchConfig.Weather;
-        if (!_weatherLibrary.TryResolve(name, out WeatherPreset preset))
+        if (_sessionPersistence is not null)
         {
-            GD.PushError($"Unknown weather preset '{name}'; using calm");
-            preset = _weatherLibrary.Default;
+            _sessionPersistence.ResolveWeather(_weatherLibrary, ReadUserOption, out _weatherPreset, out _weatherSessionSeed);
+        }
+        else
+        {
+            string name = ReadUserOption("--weather") ?? LaunchConfig.Weather;
+            if (!_weatherLibrary.TryResolve(name, out WeatherPreset preset))
+            {
+                GD.PushError($"Unknown weather preset '{name}'; using calm");
+                preset = _weatherLibrary.Default;
+            }
+
+            _weatherPreset = WeatherPresetDiscovery.ApplyCliOverrides(preset, ReadUserOption);
         }
 
-        _weatherPreset = WeatherPresetDiscovery.ApplyCliOverrides(preset, ReadUserOption);
         _season = ResolveSeasonOption(_weatherPreset.Season);
         LaunchConfig.Weather = _weatherPreset.Name;
         GD.Print($"Weather: {_weatherPreset.Name} "

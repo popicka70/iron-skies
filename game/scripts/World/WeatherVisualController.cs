@@ -26,8 +26,8 @@ internal sealed class WeatherVisualController
     private readonly PrecipitationAudio? _precipAudio;
     private readonly bool _globe;
     private readonly float _baseSunElevationDeg;
-    private readonly double? _timeOfDayUtcHours;
-    private readonly int _dayOfYear;
+    private double? _timeOfDayUtcHours;
+    private int _dayOfYear;
     private readonly double _latitudeDeg;
     private readonly double _longitudeDeg;
 
@@ -80,6 +80,14 @@ internal sealed class WeatherVisualController
     public void ResetCameraVelocity()
     {
         _hasPrevCamPos = false;
+    }
+
+    public void SetCelestialTime(double? timeOfDayUtcHours, int dayOfYear)
+    {
+        _timeOfDayUtcHours = timeOfDayUtcHours;
+        _dayOfYear = dayOfYear;
+        _lastCelestialSimTime = double.NaN;
+        _hasAppliedOnce = false;
     }
 
     public void Update(

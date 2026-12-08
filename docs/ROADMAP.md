@@ -149,10 +149,10 @@ within one tick; server CPU < 50% of one core per 16 players; 8-hour soak test c
 **Goal:** a real-world theatre that survives restarts and can be edited.
 
 - Geodata pipeline: Copernicus DEM + OSM + Sentinel-2 → 40 × 40 km theatre bundle
-- Persistence: SQLite world DB, CAS chunk store, delta journal, backup/restore
+- [x] Persistence: SQLite world DB, CAS chunk store, delta journal, backup/restore
 - In-engine map editor: place/remove objects, paint ground, save deltas
 - Airfields and landmarks for the Normandy map; mission spawn points
-- Weather/time-of-day persistence per session
+- [x] Weather/time-of-day persistence per session
 - Streaming performance pass for a 40 km traversal
 
 **Acceptance:** rebuild the theatre from pinned sources reproducibly; server restart

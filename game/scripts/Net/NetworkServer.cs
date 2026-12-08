@@ -141,6 +141,20 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
     internal bool DestructionNetTest { get; init; }
     internal int DestructionMaxTrackedPerCell { get; init; } = WorldDestructionState.DefaultMaxTrackedPerCell;
     internal byte? DestructionCompatVersionOverride { get; init; }
+    internal SessionPersistenceHost? Persistence { get; init; }
+    internal string? BackupSessionDest { get; init; }
+    internal double? TimeOfDayUtcHours { get; init; }
+    internal int DayOfYear { get; init; } = CelestialEphemeris.DefaultSolsticeDayOfYear;
+    internal double QuitAfterSeconds { get; init; } = -1.0;
+    internal bool SessionSmokeMutate { get; init; }
+    private SessionPersistenceHost? _persistence;
+    private string? _backupSessionDest;
+    private double? _timeOfDayUtcHours;
+    private int _dayOfYear = CelestialEphemeris.DefaultSolsticeDayOfYear;
+    private double _quitAfterSeconds = -1.0;
+    private double _uptimeSeconds;
+    private ulong _nextSortieId = 1;
+    private readonly Dictionary<long, ulong> _playerSorties = new();
     private bool IsGlobe => GlobeGroundFactory is not null;
 
     public NetAccessControl AccessControl => _accessControl;
@@ -166,6 +180,28 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             cellCount: 64,
             entriesPerCell: System.Math.Min(128, DestructionMaxTrackedPerCell),
             landmarkCount: 32);
+
+        _persistence = Persistence;
+        _backupSessionDest = BackupSessionDest;
+        _timeOfDayUtcHours = TimeOfDayUtcHours;
+        _dayOfYear = DayOfYear;
+        _quitAfterSeconds = QuitAfterSeconds;
+        if (_persistence is not null)
+        {
+            _persistence.AttachDestructionState(_destructionState, () => (uint)_simStep);
+            foreach (ulong existingSortieId in _persistence.World.Sorties.Keys)
+            {
+                if (existingSortieId >= _nextSortieId)
+                {
+                    _nextSortieId = existingSortieId + 1;
+                }
+            }
+
+            if (SessionSmokeMutate)
+            {
+                _persistence.ApplySmokeMutations(_destructionState, tick: 1u);
+            }
+        }
 
         if (_structureObstacles is not null)
         {
@@ -242,6 +278,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
 
     public override void _ExitTree()
     {
+        _persistence?.FlushAndClose(_simStep / 240.0, (uint)_simStep, _backupSessionDest);
         _registryReporter?.Dispose();
         _registryReporter = null;
         _adminConsoleCts?.Cancel();
@@ -252,6 +289,16 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
     {
         if (_multiplayer is null)
         {
+            return;
+        }
+
+        _uptimeSeconds += delta;
+        _persistence?.Tick(delta, (uint)_simStep, _simStep / 240.0);
+        if (_quitAfterSeconds > 0.0 && _uptimeSeconds >= _quitAfterSeconds)
+        {
+            GD.Print($"[server] --quit-after {_quitAfterSeconds:F1}s reached; flushing and exiting");
+            _persistence?.FlushAndClose(_simStep / 240.0, (uint)_simStep, _backupSessionDest);
+            GetTree().Quit(0);
             return;
         }
 
@@ -754,6 +801,32 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         });
         _multiplayer.SendBytes(compat, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
 
+        if (_timeOfDayUtcHours.HasValue)
+        {
+            (double utc, int day) = SessionWorldMetadata.AdvanceCelestialTime(
+                _timeOfDayUtcHours.Value, _dayOfYear, _simStep / 240.0);
+            byte[] timePacket = NetProtocol.EncodeSessionTime(
+                new NetProtocol.NetSessionTime(true, utc, day));
+            _multiplayer.SendBytes(timePacket, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
+        }
+
+        if (_persistence is not null)
+        {
+            ulong sortieId = _nextSortieId++;
+            _playerSorties[peerId] = sortieId;
+            _persistence.RecordSortie(new SortieRecord
+            {
+                SortieId = sortieId,
+                PlayerId = playerId,
+                Callsign = callsign,
+                AircraftId = definition.Id,
+                AirfieldId = "default",
+                StartTick = (uint)_simStep,
+                EndTick = (uint)_simStep,
+                Status = SortieStatus.Active,
+            }, (uint)_simStep);
+        }
+
         string callsignTag = string.IsNullOrEmpty(callsign) ? "" : $", callsign='{callsign}'";
         GD.Print($"Player {playerId} joined (peer {peerId}, {definition.DisplayName}{callsignTag}); " +
                  $"{_players.Count} online");
@@ -772,6 +845,22 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         _relevanceScheduler.ResetPeer(removed.Id);
         _destructionScheduler.RemovePeer(peerId);
         _registryReporter?.UpdateState(_players.Count, _accessControl.WhitelistEnabled);
+        if (_persistence is not null && _playerSorties.Remove(peerId, out ulong sortieId))
+        {
+            _persistence.RecordSortie(new SortieRecord
+            {
+                SortieId = sortieId,
+                PlayerId = removed.Id,
+                Callsign = removed.Callsign,
+                AircraftId = removed.Definition.Id,
+                AirfieldId = "default",
+                StartTick = _persistence.World.Sorties.TryGetValue(sortieId, out SortieRecord? prev)
+                    ? prev.StartTick
+                    : 0u,
+                EndTick = (uint)_simStep,
+                Status = removed.Sim.Destroyed ? SortieStatus.Lost : SortieStatus.Landed,
+            }, (uint)_simStep);
+        }
 
         foreach (ServerPlayer other in _players.Values)
         {
