@@ -1055,9 +1055,9 @@ Measured assets (LOD0/1/2 triangles, GLB bytes, plan IoU against the ring, centr
 | `besancon-citadelle` | 2,941 / 2,761 / 1,840 | 412,400 | 0.9762 | (−1.076, −1.070) |
 | `clermont-cathedral` | 5,559 / 3,527 / 1,459 | 527,692 | 0.9536 | (+0.835, −0.106) |
 | `fourviere` | 8,325 / 6,149 / 819 | 805,704 | 0.9603 | (+0.422, −0.249) |
-| `hospices-beaune` | 13,681 / 2,933 / 427 | 938,404 | 0.9249 | (−1.877, +0.462) |
+| `hospices-beaune` | 15,505 / 3,745 / 427 | 1,083,080 | 0.9249 | (−1.877, +0.462) |
 | `lyon-cathedral` | 10,017 / 6,271 / 1,013 | 912,980 | 0.9710 | (−0.030, −0.102) |
-| `vichy-opera` | 6,097 / 3,976 / 1,107 | 597,224 | 0.9055 | (+0.159, +2.205) |
+| `vichy-opera` | 6,137 / 4,016 / 1,147 | 603,180 | 0.9054 | (+0.158, +2.209) |
 
 The four below-grade yard slabs (Lyon, Fourvière, Clermont, Vichy) and the
 ring-wide slabs at Besançon, the Hospices and the Bastille are ear-clipped and
@@ -1624,7 +1624,7 @@ Publishing photochrome of the Peter and Paul Cathedral (Library of Congress,
 | --- | ---: | ---: | --- |
 | Peter and Paul Cathedral | 2,345 / 1,469 / 1,373 | 278,092 | 0.9409 / −0.67, −0.22 |
 | Peter and Paul Fortress | 10,338 / 10,322 / 1,742 | 1,138,476 | 0.9843 / +0.07, −0.55 |
-| The Admiralty | 20,880 / 9,228 / 1,370 | 1,673,468 | 0.9981 / −0.016, +0.045 |
+| The Admiralty | 22,902 / 10,266 / 1,370 | 1,838,712 | 0.9981 / −0.016, +0.045 |
 | St Isaac's Cathedral | 10,524 / 3,436 / 940 | 760,680 | 0.9402 / −0.38, +0.22 |
 | Novgorod Kremlin | 18,766 / 9,734 / 2,622 | 1,669,964 | 0.9972 / −0.20, −0.038 |
 | St Sophia Cathedral | 1,396 / 844 / 532 | 142,464 | 0.8829 / +0.08, +0.93 |

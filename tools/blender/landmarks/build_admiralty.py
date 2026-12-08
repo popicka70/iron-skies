@@ -276,9 +276,9 @@ def build(mesh, lod):
             if axis == "x":
                 ym = (y0 + y1) / 2
                 step = 7.0 if lod == 0 else 14.0
-                n = max(1, int((x1 - x0) / step))
-                for k in range(1, n):
-                    x = x0 + (x1 - x0) * k / n
+                n_seams = max(1, int((x1 - x0) / step))
+                for k in range(1, n_seams):
+                    x = x0 + (x1 - x0) * k / n_seams
                     m.beam((x, y0, EAVE + .03), (x, ym, ridge + .03), .12,
                            zinc, depth=.07)
                     m.beam((x, ym, ridge + .03), (x, y1, EAVE + .03), .12,
@@ -290,9 +290,9 @@ def build(mesh, lod):
             else:
                 xm = (x0 + x1) / 2
                 step = 7.0 if lod == 0 else 14.0
-                n = max(1, int((y1 - y0) / step))
-                for k in range(1, n):
-                    y = y0 + (y1 - y0) * k / n
+                n_seams = max(1, int((y1 - y0) / step))
+                for k in range(1, n_seams):
+                    y = y0 + (y1 - y0) * k / n_seams
                     m.beam((x0, y, EAVE + .03), (xm, y, ridge + .03), .12,
                            zinc, depth=.07)
                     m.beam((xm, y, ridge + .03), (x1, y, EAVE + .03), .12,

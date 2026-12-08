@@ -161,55 +161,55 @@ def build(mesh, lod):
             continue
         j = (i+1) % n
         wall_quad(ring[i], ring[j], BASE, stone_top[i], BASE, stone_top[j],
-                  stone)
+                  stone, flip=True)
         wall_quad(ring[i], ring[j], stone_top[i], tops[i], stone_top[j],
-                  tops[j], brick)
-        wall_quad(inner[j], inner[i], BASE, stone_top[i], BASE,
-                  stone_top[j], stone, flip=True)
-        wall_quad(inner[j], inner[i], stone_top[i], tops[i], stone_top[j],
                   tops[j], brick, flip=True)
+        wall_quad(inner[j], inner[i], BASE, stone_top[j], BASE,
+                  stone_top[i], stone, flip=False)
+        wall_quad(inner[j], inner[i], stone_top[j], tops[j], stone_top[i],
+                  tops[i], brick, flip=False)
         # wall walk cap
         m.add([(ring[i][0], ring[i][1], tops[i]), (ring[j][0], ring[j][1], tops[j]),
                (inner[j][0], inner[j][1], itops[j]), (inner[i][0], inner[i][1], itops[i])],
               [(3, 2, 1, 0)], trim)
 
+        dx, dy = ring[j][0] - ring[i][0], ring[j][1] - ring[i][1]
+        length = math.hypot(dx, dy)
+        ux, uy = (dx / length, dy / length) if length > 1e-6 else (1.0, 0.0)
+        ox, oy = uy, -ux          # inward normal
+
         if lod == 0:
             # brick coursing on both faces: thin dark lines that give the wall
             # a readable scale and break the flat albedo at 300 m
-            dx, dy = ring[j][0] - ring[i][0], ring[j][1] - ring[i][1]
-            length = math.hypot(dx, dy)
             if length > 6.0:
-                ux, uy = dx / length, dy / length
-                ox, oy = uy, -ux          # inward normal
                 for k in range(1, 7):
-                    z = stone_top[i] + (tops[i] - stone_top[i]) * k / 7.0
                     za = stone_top[i] + (tops[i] - stone_top[i]) * k / 7.0
                     zb = stone_top[j] + (tops[j] - stone_top[j]) * k / 7.0
                     # outer face line
-                    m.add([(ring[i][0] - ox * .02, ring[i][1] - oy * .02, za),
-                           (ring[j][0] - ox * .02, ring[j][1] - oy * .02, zb),
-                           (ring[j][0] - ox * .02, ring[j][1] - oy * .02, zb + .10),
-                           (ring[i][0] - ox * .02, ring[i][1] - oy * .02, za + .10)],
-                          [(0, 1, 2, 3)], brick_mid)
+                    m.add([(ring[i][0] - ox * .025, ring[i][1] - oy * .025, za),
+                           (ring[j][0] - ox * .025, ring[j][1] - oy * .025, zb),
+                           (ring[j][0] - ox * .025, ring[j][1] - oy * .025, zb + .10),
+                           (ring[i][0] - ox * .025, ring[i][1] - oy * .025, za + .10)],
+                          [(3, 2, 1, 0)], brick_mid)
                     # inner face line
-                    m.add([(inner[j][0] + ox * .02, inner[j][1] + oy * .02, zb),
-                           (inner[i][0] + ox * .02, inner[i][1] + oy * .02, za),
-                           (inner[i][0] + ox * .02, inner[i][1] + oy * .02, za + .10),
-                           (inner[j][0] + ox * .02, inner[j][1] + oy * .02, zb + .10)],
+                    m.add([(inner[j][0] + ox * .025, inner[j][1] + oy * .025, zb),
+                           (inner[i][0] + ox * .025, inner[i][1] + oy * .025, za),
+                           (inner[i][0] + ox * .025, inner[i][1] + oy * .025, za + .10),
+                           (inner[j][0] + ox * .025, inner[j][1] + oy * .025, zb + .10)],
                           [(0, 1, 2, 3)], brick_mid)
             # shadow line under the parapet (outer face, no plan protrusion)
-            m.add([(ring[i][0], ring[i][1], tops[i] - .95),
-                   (ring[j][0], ring[j][1], tops[j] - .95),
-                   (ring[j][0], ring[j][1], tops[j] - .55),
-                   (ring[i][0], ring[i][1], tops[i] - .55)],
-                  [(0, 1, 2, 3)], brick_dark)
+            m.add([(ring[i][0] - ox * .025, ring[i][1] - oy * .025, tops[i] - .95),
+                   (ring[j][0] - ox * .025, ring[j][1] - oy * .025, tops[j] - .95),
+                   (ring[j][0] - ox * .025, ring[j][1] - oy * .025, tops[j] - .55),
+                   (ring[i][0] - ox * .025, ring[i][1] - oy * .025, tops[i] - .55)],
+                  [(3, 2, 1, 0)], brick_dark)
         # white-stone string course over the rubble base
         if lod < 2:
-            m.add([(ring[i][0], ring[i][1], stone_top[i] - .12),
-                   (ring[j][0], ring[j][1], stone_top[j] - .12),
-                   (ring[j][0], ring[j][1], stone_top[j] + .10),
-                   (ring[i][0], ring[i][1], stone_top[i] + .10)],
-                  [(0, 1, 2, 3)], trim)
+            m.add([(ring[i][0] - ox * .025, ring[i][1] - oy * .025, stone_top[i] - .12),
+                   (ring[j][0] - ox * .025, ring[j][1] - oy * .025, stone_top[j] - .12),
+                   (ring[j][0] - ox * .025, ring[j][1] - oy * .025, stone_top[j] + .10),
+                   (ring[i][0] - ox * .025, ring[i][1] - oy * .025, stone_top[i] + .10)],
+                  [(3, 2, 1, 0)], trim)
 
     if lod < 2:
         crenellate_inner(m, ring, tops, brick_dark, pitch=2.7, height=1.45,
@@ -248,7 +248,7 @@ def build(mesh, lod):
                  (tx+ph, ty+ph, z0-4.5), (tx-ph, ty+ph, z0-4.5)],
                 [(tx-ph, ty-ph, z0+1.3), (tx+ph, ty-ph, z0+1.3),
                  (tx+ph, ty+ph, z0+1.3), (tx-ph, ty+ph, z0+1.3)], brick_dark)
-        tiers = ((2.1, .46, 0.0, brick), (.46, .80, -.50, brick_mid))
+        tiers = ((0.0, .46, 0.0, brick), (.46, .80, -.50, brick_mid))
         if kind != "open":
             tiers += ((.80, 1.0, -1.15, brick),)
         for t0, t1, shrink, mat in tiers:
@@ -285,27 +285,28 @@ def build(mesh, lod):
         if lod == 0:
             for level, wh in ((.24, 1.5), (.56, 1.9)):
                 zz = z0 + apex * level
+                qw = h if level < .46 else h - .50
                 for s in (-1, 1):
-                    for off in (-h * .42, h * .42):
-                        m.add([(tx-h-.03, ty+s*off-.45, zz),
-                               (tx-h-.03, ty+s*off+.45, zz),
-                               (tx-h-.03, ty+s*off+.45, zz+wh),
-                               (tx-h-.03, ty+s*off-.45, zz+wh)],
+                    for off in (-qw * .42, qw * .42):
+                        m.add([(tx-qw-.03, ty+s*off-.45, zz),
+                               (tx-qw-.03, ty+s*off+.45, zz),
+                               (tx-qw-.03, ty+s*off+.45, zz+wh),
+                               (tx-qw-.03, ty+s*off-.45, zz+wh)],
                               [(0, 1, 2, 3) if s > 0 else (3, 2, 1, 0)], dark)
-                        m.add([(tx+h+.03, ty+s*off+.45, zz),
-                               (tx+h+.03, ty+s*off-.45, zz),
-                               (tx+h+.03, ty+s*off-.45, zz+wh),
-                               (tx+h+.03, ty+s*off+.45, zz+wh)],
+                        m.add([(tx+qw+.03, ty+s*off+.45, zz),
+                               (tx+qw+.03, ty+s*off-.45, zz),
+                               (tx+qw+.03, ty+s*off-.45, zz+wh),
+                               (tx+qw+.03, ty+s*off+.45, zz+wh)],
                               [(0, 1, 2, 3) if s > 0 else (3, 2, 1, 0)], dark)
-                        m.add([(tx+s*off+.45, ty-h-.03, zz),
-                               (tx+s*off-.45, ty-h-.03, zz),
-                               (tx+s*off-.45, ty-h-.03, zz+wh),
-                               (tx+s*off+.45, ty-h-.03, zz+wh)],
+                        m.add([(tx+s*off+.45, ty-qw-.03, zz),
+                               (tx+s*off-.45, ty-qw-.03, zz),
+                               (tx+s*off-.45, ty-qw-.03, zz+wh),
+                               (tx+s*off+.45, ty-qw-.03, zz+wh)],
                               [(0, 1, 2, 3) if s > 0 else (3, 2, 1, 0)], dark)
-                        m.add([(tx+s*off-.45, ty+h+.03, zz),
-                               (tx+s*off+.45, ty+h+.03, zz),
-                               (tx+s*off+.45, ty+h+.03, zz+wh),
-                               (tx+s*off-.45, ty+h+.03, zz+wh)],
+                        m.add([(tx+s*off-.45, ty+qw+.03, zz),
+                               (tx+s*off+.45, ty+qw+.03, zz),
+                               (tx+s*off+.45, ty+qw+.03, zz+wh),
+                               (tx+s*off-.45, ty+qw+.03, zz+wh)],
                               [(0, 1, 2, 3) if s > 0 else (3, 2, 1, 0)], dark)
         if name == "Spasskaya":
             # half-ruined: a broken upper stage with a jagged crest and a

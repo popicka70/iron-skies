@@ -240,7 +240,7 @@ def build(mesh, lod):
     box(m, 26.0, -14.4, 30.4, 14.4, 18.2, 19.0, trim)
     curved_pediment(m, 30.3, 0.0, 0, 1, 1, 0, 19.0, 14.0, 4.2, stone, trim)
     # low dome behind the central pediment
-    for k in range(6):
+    for k in range(7):
         t = k / 6
         r = 11.0 * math.cos(t * math.pi / 2)
         z = 19.0 + 5.0 * math.sin(t * math.pi / 2)

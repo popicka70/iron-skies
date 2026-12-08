@@ -70,14 +70,44 @@ def face(m, a, b, c, d, mat):
     m.add([a, b, c, d], [(0, 1, 2, 3)], mat)
 
 
+def _clip_rect(poly, u0, u1, v0, v1):
+    """Clip a 2D polygon against [u0, u1] x [v0, v1]."""
+    for coord, edge, keep_ge in (
+        (0, u0, True),
+        (0, u1, False),
+        (1, v0, True),
+        (1, v1, False),
+    ):
+        if not poly:
+            return []
+        out = []
+        n = len(poly)
+        for i in range(n):
+            a = poly[i]
+            b = poly[(i + 1) % n]
+            ia = (a[coord] >= edge) if keep_ge else (a[coord] <= edge)
+            ib = (b[coord] >= edge) if keep_ge else (b[coord] <= edge)
+            if ib:
+                if not ia:
+                    t = (edge - a[coord]) / (b[coord] - a[coord])
+                    out.append((a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])))
+                out.append(b)
+            elif ia:
+                t = (edge - a[coord]) / (b[coord] - a[coord])
+                out.append((a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])))
+        poly = out
+    return [p for i, p in enumerate(poly)
+            if math.hypot(p[0] - poly[i - 1][0], p[1] - poly[i - 1][1]) > 1e-4]
+
+
 def roof_tiles(m, x0, x1, y0, y1, z_eave, z_ridge, mats, lod, *, axis="x"):
     """Steep gable roof with Burgundy glazed diamond-lozenge tiles.
 
     The reference roofs are diagonal bands of ochre and near-black glazed
-    lozenges with green and brown accents, not a square checker.  Each slope is
-    a base plane (dark mortar) with raised diamond tiles: a = half-diagonal
-    along the ridge, b = half-diagonal down the slope, lattice centres every
-    2a x 2b with a one-diamond offset per row.
+    lozenges with green and brown accents, not a square checker.  When lod < 2,
+    raised diamond tiles clipped cleanly to each slope partition the full roof
+    plane as a single layer (no parallel backing plane behind the tiles to cause
+    CSM shadow-acne blotches).
     """
     base = mats[4]
     if axis == "x":
@@ -86,10 +116,11 @@ def roof_tiles(m, x0, x1, y0, y1, z_eave, z_ridge, mats, lod, *, axis="x"):
             y_edge = y0 if side < 0 else y1
             y_ridge = ym
             length = math.hypot(y_ridge - y_edge, z_ridge - z_eave)
-            m.add([(x0, y_edge, z_eave), (x1, y_edge, z_eave),
-                   (x1, y_ridge, z_ridge), (x0, y_ridge, z_ridge)],
-                  [(0, 1, 2, 3)], base)
             if lod >= 2:
+                face_order = [(0, 1, 2, 3)] if side < 0 else [(3, 2, 1, 0)]
+                m.add([(x0, y_edge, z_eave), (x1, y_edge, z_eave),
+                       (x1, y_ridge, z_ridge), (x0, y_ridge, z_ridge)],
+                      face_order, base)
                 continue
             a = 1.2 if lod == 0 else 2.6
             b = a
@@ -99,14 +130,17 @@ def roof_tiles(m, x0, x1, y0, y1, z_eave, z_ridge, mats, lod, *, axis="x"):
                 vc = (j + .5) * b
                 for i in range(-1, ncols):
                     uc = x0 + (i + .5) * 2 * a + (j % 2) * a
-                    if not (x0 + a <= uc <= x1 - a and b <= vc <= length - b):
+                    pts = _clip_rect(
+                        [(uc - a, vc), (uc, vc - b), (uc + a, vc), (uc, vc + b)],
+                        x0, x1, 0.0, length)
+                    if len(pts) < 3:
                         continue
                     k = (i + j) % 2
                     mat = tile_colour(k, uc / a, vc / b, mats)
-                    pts = [(uc - a, vc), (uc, vc - b), (uc + a, vc), (uc, vc + b)]
+                    idx = tuple(range(len(pts))) if side < 0 else tuple(reversed(range(len(pts))))
                     m.add([(u, y_edge + (y_ridge - y_edge) * v / length,
-                            z_eave + (z_ridge - z_eave) * v / length + .05)
-                           for u, v in pts], [(0, 1, 2, 3)], mat)
+                            z_eave + (z_ridge - z_eave) * v / length)
+                           for u, v in pts], [idx], mat)
         m.beam((x0, ym, z_ridge), (x1, ym, z_ridge), .35, mats[3],
                depth=.30)
     else:
@@ -115,10 +149,11 @@ def roof_tiles(m, x0, x1, y0, y1, z_eave, z_ridge, mats, lod, *, axis="x"):
             x_edge = x0 if side < 0 else x1
             x_ridge = xm
             length = math.hypot(x_ridge - x_edge, z_ridge - z_eave)
-            m.add([(x_edge, y0, z_eave), (x_edge, y1, z_eave),
-                   (x_ridge, y1, z_ridge), (x_ridge, y0, z_ridge)],
-                  [(0, 1, 2, 3)], base)
             if lod >= 2:
+                face_order = [(3, 2, 1, 0)] if side < 0 else [(0, 1, 2, 3)]
+                m.add([(x_edge, y0, z_eave), (x_edge, y1, z_eave),
+                       (x_ridge, y1, z_ridge), (x_ridge, y0, z_ridge)],
+                      face_order, base)
                 continue
             a = 1.2 if lod == 0 else 2.6
             ncols = int((y1 - y0) / (2 * a)) + 3
@@ -127,14 +162,17 @@ def roof_tiles(m, x0, x1, y0, y1, z_eave, z_ridge, mats, lod, *, axis="x"):
                 vc = (j + .5) * a
                 for i in range(-1, ncols):
                     uc = y0 + (i + .5) * 2 * a + (j % 2) * a
-                    if not (y0 + a <= uc <= y1 - a and a <= vc <= length - a):
+                    pts = _clip_rect(
+                        [(uc - a, vc), (uc, vc - a), (uc + a, vc), (uc, vc + a)],
+                        y0, y1, 0.0, length)
+                    if len(pts) < 3:
                         continue
                     k = (i + j) % 2
                     mat = tile_colour(k, uc / a, vc / a, mats)
-                    pts = [(uc - a, vc), (uc, vc - a), (uc + a, vc), (uc, vc + a)]
+                    idx = tuple(reversed(range(len(pts)))) if side < 0 else tuple(range(len(pts)))
                     m.add([(x_edge + (x_ridge - x_edge) * v / length, u,
-                            z_eave + (z_ridge - z_eave) * v / length + .05)
-                           for u, v in pts], [(0, 1, 2, 3)], mat)
+                            z_eave + (z_ridge - z_eave) * v / length)
+                           for u, v in pts], [idx], mat)
         m.beam((xm, y0, z_ridge), (xm, y1, z_ridge), .35, mats[3],
                depth=.30)
 
