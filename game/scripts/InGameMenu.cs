@@ -28,6 +28,7 @@ public sealed partial class InGameMenu : CanvasLayer
     private Button _continueButton = null!;
     private Button? _restartButton;
     private Button? _changeFlightButton;
+    private Button? _mapEditorButton;
     private Button? _leaveServerButton;
     private Button _settingsButton = null!;
     private Button _mainMenuButton = null!;
@@ -75,7 +76,8 @@ public sealed partial class InGameMenu : CanvasLayer
         Action changeFlight,
         Action leaveServer,
         Action mainMenu,
-        Action exitGame)
+        Action exitGame,
+        Action? toggleMapEditor = null)
     {
         UiInputSanitizer.SanitizeInputMap();
         ProcessMode = ProcessModeEnum.Always;
@@ -142,6 +144,16 @@ public sealed partial class InGameMenu : CanvasLayer
             _changeFlightButton = AddButton(
                 LocalizationService.Tr("pause.change_mission"),
                 changeFlight);
+            if (toggleMapEditor is not null)
+            {
+                _mapEditorButton = AddButton(
+                    LocalizationService.Tr("pause.map_editor"),
+                    () =>
+                    {
+                        ContinueFlight();
+                        toggleMapEditor();
+                    });
+            }
         }
         else
         {
@@ -702,6 +714,11 @@ public sealed partial class InGameMenu : CanvasLayer
             if (_changeFlightButton is not null)
             {
                 _changeFlightButton.Text = LocalizationService.Tr("pause.change_mission");
+            }
+
+            if (_mapEditorButton is not null)
+            {
+                _mapEditorButton.Text = LocalizationService.Tr("pause.map_editor");
             }
 
             if (_leaveServerButton is not null)

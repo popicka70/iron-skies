@@ -61,6 +61,7 @@
     "single.locations": "LOCATIONS",
     "single.locations_country_count": "{0}  ({1} starts)",
     "single.settings_theatre": "Settings / theatre",
+    "single.map_editor": "Map Editor",
     "single.fly": "Fly",
     "single.summary": "{0}  ·  Loadout: {1}  ·  Weather: {2}  ·  Theatre: {3}",
 
@@ -119,6 +120,7 @@
     "pause.continue": "Continue",
     "pause.restart_mission": "Restart mission",
     "pause.change_mission": "Change mission / aircraft",
+    "pause.map_editor": "Map Editor",
     "pause.leave_server": "Leave server",
     "pause.settings": "Settings",
     "pause.main_menu": "Main menu",

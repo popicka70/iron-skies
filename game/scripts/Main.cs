@@ -511,6 +511,13 @@ public partial class Main : Node3D
     private string? _backupSessionDest;
     private WorldDestructionState? _sessionDestructionState;
     private StructureDamageResolver? _sessionDamageResolver;
+    private MapEditorController? _mapEditor;
+    private bool _mapEditorMode;
+    private bool _mapEditorSmoke;
+    private bool _mapEditorShowcase;
+    private string? _editorDeltasPath;
+    private double _editorScreenshotDelay = 1.5;
+    private double _editorScreenshotElapsed;
     private Color _skyTop = new(0.15f, 0.32f, 0.62f);
     private Color _skyHorizon = new(0.68f, 0.76f, 0.84f);
     private ViewRangeController _viewRange = null!;
@@ -1378,7 +1385,14 @@ public partial class Main : Node3D
         if (int.TryParse(ReadUserOption("--screenshot-delay"), out int delaySeconds))
         {
             _screenshotTicks = delaySeconds * 240;
+            _editorScreenshotDelay = System.Math.Max(0.25, delaySeconds);
         }
+
+        _mapEditorShowcase = HasUserFlag("--map-editor-showcase");
+        _mapEditorSmoke = HasUserFlag("--map-editor-smoke");
+        _mapEditorMode = HasUserFlag("--map-editor") || LaunchConfig.MapEditor || _mapEditorShowcase;
+        _editorDeltasPath = ReadUserOption("--editor-deltas");
+        LaunchConfig.MapEditor = false;
 
         _forestsTest = HasUserFlag("--forests-test");
         _structuresTestPath = ReadUserOption("--structures-test")
@@ -1707,6 +1721,15 @@ public partial class Main : Node3D
         }
         WarmUp(_definition);
         ResetTelemetryCounters();
+        InitializeMapEditor();
+        if (_mapEditorSmoke)
+        {
+            _quitAfterInit = true;
+            bool ok = _mapEditor!.RunSmokeVerification(_editorDeltasPath, ReadUserOption("--session-db"));
+            _sessionPersistence?.FlushAndClose(_tick * PhysicsDt, (uint)_tick, _backupSessionDest);
+            GetTree().Quit(ok ? 0 : 1);
+            return;
+        }
 
         GD.Print($"Iron Skies — {_definition.DisplayName} over {_heightmap.Meta.Name}");
         GD.Print("WASD throttle/rudder, arrows pitch/roll, R to reset.");
@@ -1798,6 +1821,12 @@ public partial class Main : Node3D
     {
         if (_quitAfterInit)
         {
+            return;
+        }
+
+        if (_mapEditor is { IsEditing: true })
+        {
+            StepMapEditor(delta);
             return;
         }
 
@@ -2740,6 +2769,11 @@ public partial class Main : Node3D
             {
                 PrintGlobeProfile();
                 GD.Print($"[quit-after] {_quitAfterElapsed:F1} s elapsed; quitting");
+                _mapEditor?.FlushOnExit();
+                if (_mapEditorShowcase)
+                {
+                    _mapEditor?.Model.MarkSaved();
+                }
                 _sessionPersistence?.FlushAndClose(_tick * PhysicsDt, (uint)_tick, _backupSessionDest);
                 _quitAfterInit = true;
                 GetTree().Quit();
@@ -4876,6 +4910,10 @@ public partial class Main : Node3D
 
     public override void _ExitTree()
     {
+        if (!_mapEditorShowcase)
+        {
+            _mapEditor?.FlushOnExit();
+        }
         _sessionPersistence?.FlushAndClose(_tick * PhysicsDt, (uint)_tick, _backupSessionDest);
         WriteRecording();
     }
@@ -8102,6 +8140,7 @@ public partial class Main : Node3D
 
         ApplyGraphicsQuality();
         ApplyHudAccessibilityStyle();
+        _mapEditor?.ApplyAccessibility();
         if (_sim is not null)
         {
             Vector2 viewport = GetViewport().GetVisibleRect().Size;
@@ -8126,7 +8165,8 @@ public partial class Main : Node3D
             ChangeMissionOrAircraft,
             BackToMainMenu,
             BackToMainMenu,
-            ExitGame);
+            ExitGame,
+            ToggleMapEditorFromMenu);
         _inGameMenu.Opened += PauseForMenu;
         _inGameMenu.Continued += ResumeFromMenu;
         _inGameMenu.SettingsChanged += OnInGameSettingsChanged;
@@ -8146,6 +8186,12 @@ public partial class Main : Node3D
     {
         GetTree().Paused = false;
         _stepClock.SetPaused(false);
+        if (_mapEditor is { IsEditing: true })
+        {
+            Input.MouseMode = Input.MouseModeEnum.Visible;
+            return;
+        }
+
         UpdateEnginePanelVisibility();
         Input.MouseMode = Input.MouseModeEnum.Captured;
     }
@@ -8269,6 +8315,11 @@ public partial class Main : Node3D
             }
 
             GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        if (_mapEditor is { IsEditing: true })
+        {
             return;
         }
 
@@ -8622,5 +8673,191 @@ public partial class Main : Node3D
 
         // Aim at the CoG so the aircraft stays centred at every orbit angle.
         _camera.LookAt(position, upHint);
+    }
+
+    private void InitializeMapEditor()
+    {
+        bool hasSessionEditorItems = false;
+        if (_sessionPersistence is not null)
+        {
+            foreach (PlacedWorldItem item in _sessionPersistence.World.PlacedItems.Values)
+            {
+                if (item.Kind.StartsWith(MapEditorModel.ObjectKindPrefix, StringComparison.Ordinal)
+                    || item.Kind.StartsWith(MapEditorModel.GroundKindPrefix, StringComparison.Ordinal))
+                {
+                    hasSessionEditorItems = true;
+                    break;
+                }
+            }
+        }
+
+        bool hasExplicitDeltaFile = !string.IsNullOrWhiteSpace(_editorDeltasPath)
+            && System.IO.File.Exists(ProjectSettings.GlobalizePath(_editorDeltasPath));
+
+        if (!_mapEditorMode && !_mapEditorSmoke && !hasSessionEditorItems && !hasExplicitDeltaFile)
+        {
+            return;
+        }
+
+        MapEditorController editor = EnsureMapEditor();
+        editor.LoadPersistedDeltas(preferExplicitDeltaFile: _editorDeltasPath is not null);
+
+        if (_mapEditorSmoke)
+        {
+            return;
+        }
+
+        if (_mapEditorMode)
+        {
+            if (_mapEditorShowcase)
+            {
+                editor.SeedShowcaseScene(Airfield.East - 102.0, Airfield.SouthThreshold + 290.0);
+            }
+
+            SetMapEditorActive(true);
+        }
+    }
+
+    private MapEditorController EnsureMapEditor()
+    {
+        if (_mapEditor is not null)
+        {
+            return _mapEditor;
+        }
+
+        string theatreId = TheatreCatalog.Resolve(_theatreRequest);
+        _mapEditor = new MapEditorController(
+            theatreId,
+            _worldRoot,
+            _airfields,
+            _heightmap,
+            _renderOrigin,
+            _camera,
+            _sessionPersistence,
+            () => (uint)_tick,
+            _editorDeltasPath);
+        AddChild(_mapEditor);
+        return _mapEditor;
+    }
+
+    private void ToggleMapEditorFromMenu()
+    {
+        bool nextActive = !(_mapEditor is { IsEditing: true });
+        SetMapEditorActive(nextActive);
+    }
+
+    private void SetMapEditorActive(bool active)
+    {
+        if (active)
+        {
+            MapEditorController editor = EnsureMapEditor();
+            double focusE = _spawnSet || _geodeticSpawn is not null
+                ? _resolvedStartEast
+                : (_sim is not null && !_mapEditorMode
+                    ? _sim.State.Position.X
+                    : Airfield.East - 80.0);
+            double focusN = _spawnSet || _geodeticSpawn is not null
+                ? _resolvedStartNorth
+                : (_sim is not null && !_mapEditorMode
+                    ? _sim.State.Position.Y
+                    : Airfield.North - 60.0);
+
+            _hud.Visible = false;
+            _keyLegend.Visible = false;
+            _crosshair.Visible = false;
+            _cockpitPanel.Visible = false;
+            _enginePanel.Visible = false;
+            _telemetryGraphPanel.Visible = false;
+            _visualCaptionsPanel.Visible = false;
+            _message.Visible = false;
+            if (_navigationMap is not null)
+            {
+                _navigationMap.Visible = false;
+            }
+
+            if (_mapEditorMode && _aircraft is not null)
+            {
+                _aircraft.Visible = false;
+            }
+
+            if (_mapEditorShowcase)
+            {
+                double showE = Airfield.East - 102.0;
+                double showN = Airfield.SouthThreshold + 290.0;
+                editor.SetEditing(
+                    true, showE + 2.0, showN + 4.0,
+                    yawDeg: -34.0f, pitchDeg: 28.0f, distanceM: 86.0f, preserveHover: true);
+            }
+            else
+            {
+                editor.SetEditing(true, focusE, focusN);
+            }
+        }
+        else if (_mapEditor is not null)
+        {
+            _mapEditor.FlushOnExit();
+            _mapEditor.SetEditing(false, 0.0, 0.0);
+            if (_aircraft is not null)
+            {
+                _aircraft.Visible = true;
+            }
+
+            _hud.Visible = _hudVisible;
+            _keyLegend.Visible = _hudVisible;
+            UpdateEnginePanelVisibility();
+            Input.MouseMode = Input.MouseModeEnum.Captured;
+        }
+    }
+
+    private void StepMapEditor(double delta)
+    {
+        if (_mapEditor is null)
+        {
+            return;
+        }
+
+        double focusE = _mapEditor.FocusEast;
+        double focusN = _mapEditor.FocusNorth;
+        double focusElev = _mapEditor.VisualGroundHeightAt(focusE, focusN);
+
+        if (_renderOrigin.Update(focusE, focusN))
+        {
+            if (_worldRoot is not null)
+            {
+                _worldRoot.Position = _renderOrigin.WorldNodePosition;
+            }
+
+            if (_renderOrigin.Globe is { } globe)
+            {
+                globe.Rebase(_renderOrigin.East, _renderOrigin.North);
+                _clouds?.UpdateGlobe(
+                    globe, _renderOrigin.East, _renderOrigin.North,
+                    _viewRange.OuterMeters);
+            }
+
+            _terrain.SetRenderOrigin(_renderOrigin);
+        }
+
+        _terrain.SetFocus(new Vector3((float)focusE, 0.0f, (float)-focusN));
+        _osm.SetFocus(focusE, focusN);
+        _forests.SetFocus(focusE, focusN, focusElev + 60.0);
+        _structures.SetFocus(focusE, focusN);
+        _airfields.SetFocus(focusE, focusN);
+        _viewRange.Tick(delta);
+        _weatherVisual?.Update(
+            _weatherPreset, _sim, _ground, _heightmap.Meta.Origin, _globeFlight,
+            _weatherSessionSeed, _tick * PhysicsDt, delta, _camera,
+            false, 0.0);
+        _sessionPersistence?.Tick(delta, (uint)_tick, _tick * PhysicsDt);
+
+        if (_screenshotPath is not null && !_screenshotStarted)
+        {
+            _editorScreenshotElapsed += delta;
+            if (_editorScreenshotElapsed >= _editorScreenshotDelay)
+            {
+                _screenshotStarted = true;
+                CaptureScreenshot(_screenshotPath);
+            }
+        }
     }
 }

@@ -26,6 +26,7 @@ public static class LaunchConfig
             ? GameSettings.StartLocation
             : StartLocation;
     public static bool Globe { get; set; }
+    public static bool MapEditor { get; set; }
     public static bool OpenSinglePlayerSetup { get; set; }
 
     public static void Reset()
@@ -41,6 +42,7 @@ public static class LaunchConfig
         Theatre = GameSettings.Theatre;
         StartLocation = GameSettings.StartLocation;
         Globe = false;
+        MapEditor = false;
         OpenSinglePlayerSetup = false;
     }
 }

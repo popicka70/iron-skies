@@ -47,6 +47,7 @@ public sealed partial class Launcher : Control
     private ItemList _locationList = null!;
     private Label _locationDetail = null!;
     private Button _singleFlyButton = null!;
+    private Button _singleMapEditorButton = null!;
     private Button _singleBackButton = null!;
     private Button _singleSettingsButton = null!;
     private Button _mainSingleButton = null!;
@@ -910,6 +911,15 @@ public sealed partial class Launcher : Control
         missionsShortcut.Pressed += ShowMissions;
         actions.AddChild(missionsShortcut);
 
+        _singleMapEditorButton = new Button
+        {
+            Text = LocalizationService.Tr("single.map_editor"),
+            CustomMinimumSize = new Vector2(130.0f, 36.0f),
+        };
+        RegisterFontScale(_singleMapEditorButton, 14);
+        _singleMapEditorButton.Pressed += () => StartSinglePlayer(_selectedStartId, mapEditor: true);
+        actions.AddChild(_singleMapEditorButton);
+
         _singleFlyButton = new Button
         {
             Text = LocalizationService.Tr("single.fly"),
@@ -923,7 +933,7 @@ public sealed partial class Launcher : Control
         UiAccessibility.WireHorizontalChain(new Control[] { _singleAircraftOption, _singleLoadoutOption });
         UiAccessibility.WireHorizontalChain(new Control[] { _singleSearch, _singleSearchClear });
         UiAccessibility.WireHorizontalChain(new Control[] { _countryList, _locationList });
-        UiAccessibility.WireHorizontalChain(new Control[] { _singleBackButton, _singleSettingsButton, _singleFlyButton }, wrap: true);
+        UiAccessibility.WireHorizontalChain(new Control[] { _singleBackButton, _singleSettingsButton, _singleMapEditorButton, _singleFlyButton }, wrap: true);
 
         _singleAircraftOption.FocusNeighborBottom = _singleWeatherOption.GetPath();
         _singleLoadoutOption.FocusNeighborBottom = _singleWeatherOption.GetPath();
@@ -1253,7 +1263,7 @@ public sealed partial class Launcher : Control
             : $"Fly from {entry.Label}";
     }
 
-    private void StartSinglePlayer(string locationId)
+    private void StartSinglePlayer(string locationId, bool mapEditor = false)
     {
         StartLocationEntry? location = TheatreCatalog.FindStartLocation(locationId);
         if (location is null)
@@ -1279,6 +1289,7 @@ public sealed partial class Launcher : Control
         LaunchConfig.StartLocation = location.Id;
         LaunchConfig.Weather = _selectedWeather;
         LaunchConfig.Globe = location.GlobeOnly;
+        LaunchConfig.MapEditor = mapEditor;
         HideSinglePlayer();
         LoadingScreen.Go("res://scenes/Main.tscn", location.Label, SinglePlayerDetail());
     }
@@ -3414,6 +3425,7 @@ public sealed partial class Launcher : Control
             if (_singleCountryHeader is not null) _singleCountryHeader.Text = LocalizationService.Tr("single.countries");
             if (_singleBackButton is not null) _singleBackButton.Text = LocalizationService.Tr("menu.back");
             if (_singleSettingsButton is not null) _singleSettingsButton.Text = LocalizationService.Tr("single.settings_theatre");
+            if (_singleMapEditorButton is not null) _singleMapEditorButton.Text = LocalizationService.Tr("single.map_editor");
             if (_singleFlyButton is not null) _singleFlyButton.Text = LocalizationService.Tr("single.fly");
 
             if (_missionsTitleLabel is not null) _missionsTitleLabel.Text = LocalizationService.Tr("missions.title");
