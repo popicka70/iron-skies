@@ -106,7 +106,7 @@ sortie with engine management; deterministic replays reproduce exactly.
 - [x] Airfield: marked 1.2 km strip, hangar, tower, windsock
 - [x] Revetments and static props
 - [x] Procedural cumulus cloud layer
-- [ ] Physical sky, sun/moon, SDFGI, volumetric fog, weather presets
+- [x] Physical sky, sun/moon, SDFGI, volumetric fog, weather presets
 - Scanned PBR material library; aircraft exterior + cockpit at final quality
 - [x] Post-processing stack, quality presets, benchmark scene
 - [x] Damage/impact effects, tracers, smoke, fire, fleet contrails and wingtip vortices (all 26 aircraft)
