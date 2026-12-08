@@ -31,4 +31,11 @@ public static class HudMessagePolicy
             || missionOver
             || ShouldShowTakeoffPrompt(hudVisible, replaying, onGround, tick);
     }
+
+    public static bool ShouldShowEnginePanel(
+        bool hudVisible,
+        bool enginePanelEnabled,
+        bool paused,
+        bool inHeroCockpit) =>
+        hudVisible && enginePanelEnabled && !paused && !inHeroCockpit;
 }

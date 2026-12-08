@@ -83,6 +83,7 @@ public partial class Main : Node3D
     private CombatVisual _combat = null!;
     private StoreVisual _storeVisual = null!;
     private CockpitPanel _cockpitPanel = null!;
+    private HudEnginePanel _enginePanel = null!;
     private Label _crosshair = null!;
     private Label _message = null!;
     private Camera3D _camera = null!;
@@ -518,6 +519,9 @@ public partial class Main : Node3D
     private float _chaseDistance = 26.0f;
     private bool _prevHudKey;
     private bool _hudVisible = true;
+    private bool _prevEnginePanelKey;
+    private bool _enginePanelVisible = true;
+    private Controls _lastPlayerControls = Controls.Neutral;
     private bool _forceCockpitOverlay;
     private bool _useHeroCockpit = true;
     // Spitfire pilot-eye life (engine-RPM vibration + G-induced head offset):
@@ -1530,6 +1534,7 @@ public partial class Main : Node3D
             _message.Visible = false;
             _crosshair.Visible = false;
             _cockpitPanel.Visible = false;
+            _enginePanel.Visible = false;
             TerrainLodCapture.Run(
                 this, terrainLodPlan, _terrain, _heightmap, _renderOrigin, _worldRoot, _camera,
                 (east, north) =>
@@ -2105,6 +2110,7 @@ public partial class Main : Node3D
         _aircraft.GlobalTransform = playerXform;
         if (PerfTrace.GlobeStages)
             PerfTrace.AddPose(Stopwatch.GetElapsedTime(poseStart).TotalMilliseconds);
+        _lastPlayerControls = playerControls;
         double relHumidity;
         double? ambientTempK = null;
         double tempOffsetC = _weatherPreset?.SurfaceTemperatureOffsetC ?? 0.0;
@@ -2215,6 +2221,7 @@ public partial class Main : Node3D
         if (!_hudVisible)
         {
             _message.Visible = false;
+            _enginePanel.Visible = false;
         }
         _viewRange.Tick(delta);
         if (_renderOrigin.Globe is { } rangeGlobe)
@@ -3178,13 +3185,15 @@ public partial class Main : Node3D
                 CameraMode.Cockpit => "Cockpit",
                 _ => "Top",
             })
-            .Append("   C view  RMB look  wheel zoom  Home reset  H HUD")
+            .Append("   C view  RMB look  wheel zoom  Home reset  H HUD  F9 eng")
             .Append("   Stick ").Append(HotasInput.Summary()).Append('\n');
         _hudText.Append("Chunks    ").Append(_terrain.ResidentChunks).Append("   FPS ")
             .Append(Engine.GetFramesPerSecond()).Append('\n');
         _hudText.Append("Tick      ").Append(_tick).Append("\n\n");
         _hudText.Append("W/S throttle  B brakes  SPACE fire  C view  RMB look  PgUp/PgDn seat  F flaps  G gear  K/L radiator  E trim ,/.  A trim Shift+,/.  R trim Ctrl+,/.  Z reset  X extinguish  T release  Y jettison  ↑/↓ pitch  ←/→ roll  A/D rudder");
         _hud.Text = _hudText.ToString();
+        _enginePanel.SyncFrom(
+            _sim, in _lastPlayerControls, GameSettings.HudScale, GetViewport().GetVisibleRect().Size);
     }
 
     private static void AppendTrimAxis(
@@ -4261,6 +4270,14 @@ public partial class Main : Node3D
         }
 
         _prevHudKey = hudKey;
+
+        bool engineHudKey = Input.IsPhysicalKeyPressed(Key.F9);
+        if (engineHudKey && !_prevEnginePanelKey)
+        {
+            _enginePanelVisible = !_enginePanelVisible;
+        }
+
+        _prevEnginePanelKey = engineHudKey;
         if (_navigationMap is not null)
         {
             bool mapKey = Input.IsPhysicalKeyPressed(Key.M);
@@ -5020,6 +5037,14 @@ public partial class Main : Node3D
         _elevator = 0.0;
         _aileron = 0.0;
         _rudder = 0.0;
+        _lastPlayerControls = new Controls(
+            Throttle: _throttle,
+            GearDown: _gearTarget,
+            Radiator: _radiator,
+            Mixture: 0.85);
+        _enginePanel.Bind(_definition);
+        _enginePanel.SyncFrom(
+            _sim, in _lastPlayerControls, GameSettings.HudScale, GetViewport().GetVisibleRect().Size);
         _tick = 0;
         _stepClock.Reset();
         // Set the far range and local weather visuals before prewarm builds the first far mesh.
@@ -7311,6 +7336,10 @@ public partial class Main : Node3D
         _cockpitPanel = new CockpitPanel();
         layer.AddChild(_cockpitPanel);
 
+        _enginePanel = new HudEnginePanel();
+        layer.AddChild(_enginePanel);
+        _enginePanel.Bind(_definition);
+
         _message = new Label
         {
             Text = "",
@@ -7344,6 +7373,7 @@ public partial class Main : Node3D
     private void PauseForMenu()
     {
         _stepClock.SetPaused(true);
+        _enginePanel.Visible = false;
         Input.MouseMode = Input.MouseModeEnum.Visible;
         GetTree().Paused = true;
     }
@@ -7352,6 +7382,7 @@ public partial class Main : Node3D
     {
         GetTree().Paused = false;
         _stepClock.SetPaused(false);
+        UpdateEnginePanelVisibility();
         Input.MouseMode = Input.MouseModeEnum.Captured;
     }
 
@@ -7360,6 +7391,19 @@ public partial class Main : Node3D
         GetTree().Paused = false;
         _stepClock.SetPaused(false);
         Input.MouseMode = Input.MouseModeEnum.Visible;
+    }
+
+    private void UpdateEnginePanelVisibility()
+    {
+        bool inHeroCockpit = _cameraMode == CameraMode.Cockpit && _aircraft.HasActiveHeroCockpit;
+        UpdateEnginePanelVisibility(inHeroCockpit);
+    }
+
+    private void UpdateEnginePanelVisibility(bool inHeroCockpit)
+    {
+        bool paused = GetTree().Paused || (_inGameMenu is { IsOpen: true });
+        _enginePanel.Visible = HudMessagePolicy.ShouldShowEnginePanel(
+            _hudVisible, _enginePanelVisible, paused, inHeroCockpit);
     }
 
     private void RestartMission()
@@ -7576,6 +7620,7 @@ public partial class Main : Node3D
         bool heroCockpit = _aircraft.HasActiveHeroCockpit;
         _crosshair.Visible = _hudVisible && !heroCockpit;
         _cockpitPanel.Visible = _hudVisible && cockpit && (!heroCockpit || _forceCockpitOverlay);
+        UpdateEnginePanelVisibility(cockpit && heroCockpit);
         if (_cockpitLight is not null)
         {
             _cockpitLight.Visible = cockpit && !heroCockpit;
