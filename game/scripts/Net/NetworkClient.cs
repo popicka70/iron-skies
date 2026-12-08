@@ -35,6 +35,7 @@ public sealed partial class NetworkClient : Node
     public bool Joined { get; private set; }
     public string Address { get; private set; } = "";
     public int Port { get; private set; }
+    public uint LastAckTick { get; private set; }
 
     private SceneMultiplayer _multiplayer = null!;
     private string _password = string.Empty;
@@ -99,10 +100,21 @@ public sealed partial class NetworkClient : Node
         }
 
         _sendTimer = 0.0;
+        LastAckTick = ackTick;
         var frame = new NetControlFrame(++_sequence, ackTick, controls);
         byte[] data = NetProtocol.EncodeInputTrim(frame);
         _multiplayer.SendBytes(data, 1, MultiplayerPeer.TransferModeEnum.Unreliable, 1);
     }
+
+    /// <summary>Updates a remote aircraft's per-peer pose interpolator from a decoded snapshot sample.</summary>
+    public static void PushRemotePoseSample(
+        ref RemotePoseInterpolator interpolator, uint serverTick, double nowSeconds, NetPlayerState state) =>
+        interpolator.PushSample(serverTick, nowSeconds, state);
+
+    /// <summary>Evaluates a smoothly interpolated remote aircraft pose at <paramref name="nowSeconds"/>.</summary>
+    public static RemotePose EvaluateRemotePose(
+        in RemotePoseInterpolator interpolator, double nowSeconds) =>
+        interpolator.Evaluate(nowSeconds);
 
     /// <summary>Sends the client's destruction compatibility handshake on Channel 0 reliable.</summary>
     public void SendStructureCompat(byte[] data)
