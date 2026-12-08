@@ -146,7 +146,7 @@ public static class AircraftLoader
             CnRudderPerRad = dto.CnRudderPerRad,
             CnR = dto.CnR,
             CnAileronPerRad = dto.CnAileronPerRad,
-            WaveDragFactor = dto.WaveDragFactor,
+            WaveDragFactor = dto.WaveDragFactor ?? 20.0,
             CriticalMach = dto.CriticalMach,
             MachTuckFactor = dto.MachTuckFactor,
             BuffetStrength = dto.BuffetStrength,
@@ -489,7 +489,7 @@ internal sealed class AircraftDto
     public double CnR { get; init; } = -0.15;
     public double CnAileronPerRad { get; init; }
 
-    public double WaveDragFactor { get; init; } = 20.0;
+    public double? WaveDragFactor { get; init; }
     public double CriticalMach { get; init; }
     public double MachTuckFactor { get; init; }
     public double BuffetStrength { get; init; }
