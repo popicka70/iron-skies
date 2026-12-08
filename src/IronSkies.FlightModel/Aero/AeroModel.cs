@@ -218,6 +218,65 @@ public static class AeroModel
         return DeterministicMath.Clamp(1.0 - d.MachControlRolloff * excess, 0.25, 1.0);
     }
 
+    /// <summary>
+    /// Post-stall blend in [0, 1], ramping from 0 at <see cref="AircraftDefinition.AlphaStallRad"/>
+    /// to 1 at <c>AlphaStallRad + StallBlendRad</c>.
+    /// </summary>
+    public static double StallBlend(AircraftDefinition d, double alpha) =>
+        DeterministicMath.Clamp(
+            (DeterministicMath.Abs(alpha) - d.AlphaStallRad) / d.StallBlendRad, 0.0, 1.0);
+
+    /// <summary>
+    /// Buffet envelope blend in [0, 1]. Returns <see cref="StallBlend"/> unchanged when
+    /// <see cref="AircraftDefinition.BuffetOnsetMarginDeg"/> is 0 (legacy default); when &gt; 0,
+    /// ramps smoothly from 0 at <c>alpha_stall − margin</c> to 0.35 at <c>alpha_stall</c> and 1.0
+    /// at full stall.
+    /// </summary>
+    public static double BuffetBlend(AircraftDefinition d, double alpha)
+    {
+        double stallBlend = StallBlend(d, alpha);
+        if (d.BuffetOnsetMarginDeg <= 0.0)
+        {
+            return stallBlend;
+        }
+
+        double marginRad = d.BuffetOnsetMarginDeg * DeterministicMath.DegToRad;
+        double onsetAlpha = d.AlphaStallRad - marginRad;
+        double preStall = DeterministicMath.Clamp(
+            (DeterministicMath.Abs(alpha) - onsetAlpha) / marginRad, 0.0, 1.0);
+        return 0.35 * preStall + 0.65 * stallBlend;
+    }
+
+    /// <summary>
+    /// Wing-drop directional factor in [−1, +1]. When <see cref="AircraftDefinition.WingDropBetaScaleDeg"/>
+    /// is 0 and <see cref="AircraftDefinition.WingDropBias"/> is 0 (legacy default), preserves
+    /// exact <c>sgn(β)</c>. When <see cref="AircraftDefinition.WingDropBetaScaleDeg"/> &gt; 0,
+    /// returns smooth <c>clamp(tanh(β / scale) + WingDropBias, −1, 1)</c>.
+    /// </summary>
+    public static double WingDropFactor(AircraftDefinition d, double beta)
+    {
+        if (d.WingDropBetaScaleDeg > 0.0)
+        {
+            double scaleRad = d.WingDropBetaScaleDeg * DeterministicMath.DegToRad;
+            return DeterministicMath.Clamp(
+                DeterministicMath.Tanh(beta / scaleRad) + d.WingDropBias, -1.0, 1.0);
+        }
+
+        double dropSign = beta > 0.0 ? 1.0 : beta < 0.0 ? -1.0 : 1.0;
+        return d.WingDropBias == 0.0
+            ? dropSign
+            : DeterministicMath.Clamp(dropSign + d.WingDropBias, -1.0, 1.0);
+    }
+
+    /// <summary>
+    /// High-AoA control washout factor <c>1 − washout · stallBlend</c>. Returns 1.0 when
+    /// <paramref name="washout"/> ≤ 0 or <paramref name="stallBlend"/> ≤ 0 (legacy bit-identical).
+    /// </summary>
+    public static double StallControlWashoutFactor(double washout, double stallBlend) =>
+        washout > 0.0 && stallBlend > 0.0
+            ? DeterministicMath.Max(0.0, 1.0 - washout * stallBlend)
+            : 1.0;
+
     // ---- Compressibility (spec 0012 step 6 goal 2) -------------------------------
     // All three terms are gated on the per-aircraft critical/drAG-divergence Mach and are
     // skipped entirely when the definition supplies a 2-D (alpha × Mach) table (the table

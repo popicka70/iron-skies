@@ -214,4 +214,27 @@ public class DeterministicMathTests
         Assert.Equal(0, allocated);
         Assert.True(sink > 0.0);
     }
+
+    [Fact]
+    public void Tanh_MatchesPlatformMathOverDenseGrid()
+    {
+        const int n = 4000;
+        double maxAbs = 0.0;
+        for (int i = 0; i <= n; i++)
+        {
+            double x = -25.0 + 50.0 * i / n;
+            double expected = System.Math.Tanh(x);
+            double actual = DeterministicMath.Tanh(x);
+            double err = System.Math.Abs(expected - actual);
+            maxAbs = System.Math.Max(maxAbs, err);
+            Assert.True(err <= 1e-12, $"Tanh({x:R}) abs err {err:R}");
+        }
+
+        Assert.True(maxAbs < 1e-13, $"max abs error {maxAbs:R}");
+        Assert.Equal(0.0, DeterministicMath.Tanh(0.0), 15);
+        Assert.Equal(1.0, DeterministicMath.Tanh(25.0), 15);
+        Assert.Equal(-1.0, DeterministicMath.Tanh(-25.0), 15);
+        Assert.Equal(System.Math.Tanh(1e-5), DeterministicMath.Tanh(1e-5), 15);
+        Assert.Equal(System.Math.Tanh(-1e-5), DeterministicMath.Tanh(-1e-5), 15);
+    }
 }
