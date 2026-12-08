@@ -145,7 +145,19 @@
       "maxManifoldPressureInHg": 42,
       "boostLimitSeconds": 300,
       "coolantMaxC": 120,
-      "oilMaxC": 95
+      "oilMaxC": 95,
+      "superchargerGears": [
+        {
+          "ratedPowerHp": 1475,
+          "fullThrottleHeightM": 1800.0,
+          "decayExponent": 0.8
+        },
+        {
+          "ratedPowerHp": 1300,
+          "fullThrottleHeightM": 5700.0,
+          "decayExponent": 1.15
+        }
+      ]
     },
     {
       "id": "right",
@@ -205,7 +217,19 @@
       "maxManifoldPressureInHg": 42,
       "boostLimitSeconds": 300,
       "coolantMaxC": 120,
-      "oilMaxC": 95
+      "oilMaxC": 95,
+      "superchargerGears": [
+        {
+          "ratedPowerHp": 1475,
+          "fullThrottleHeightM": 1800.0,
+          "decayExponent": 0.8
+        },
+        {
+          "ratedPowerHp": 1300,
+          "fullThrottleHeightM": 5700.0,
+          "decayExponent": 1.15
+        }
+      ]
     }
   ],
   "trim": {
@@ -369,5 +393,39 @@
   "clRPerCl": 0.24,
   "cnP": 0.015,
   "cnPPerCl": -0.075,
-  "cmAlphaDot": -4.5
+  "cmAlphaDot": -4.5,
+  "aileronStiffeningQPa": 18000.0,
+  "elevatorStiffeningQPa": 28000.0,
+  "rudderStiffeningQPa": 24000.0,
+  "machControlRolloff": 1.2,
+  "propellerEfficiencySchedule": [
+    [
+      0.0,
+      0.01
+    ],
+    [
+      0.187,
+      0.421
+    ],
+    [
+      0.333,
+      0.616
+    ],
+    [
+      0.46,
+      0.694
+    ],
+    [
+      0.58,
+      0.749
+    ],
+    [
+      0.667,
+      0.78
+    ],
+    [
+      2.2,
+      0.78
+    ]
+  ]
 }

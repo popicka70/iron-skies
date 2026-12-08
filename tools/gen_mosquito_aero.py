@@ -8,7 +8,7 @@ from pathlib import Path
 OUT = Path(__file__).resolve().parents[1] / "game/assets/aircraft/mosquito-fb6/aero.csv"
 ASPECT_RATIO = 16.51 ** 2 / 42.18
 STALL_DEG = 15
-CL_MAX = 1.063
+CL_MAX = 1.40
 
 
 def main():
@@ -19,14 +19,14 @@ def main():
             rad = math.radians(alpha)
             separated = max(0, alpha - STALL_DEG)
             if separated:
-                cl = CL_MAX + (0.78 - CL_MAX) * separated / 15
-            elif alpha > 9:
-                t = (alpha - 9) / (STALL_DEG - 9)
-                cl9 = 0.16 + 4.85 * math.radians(9)
-                cl = CL_MAX - (CL_MAX - cl9) * (1 - t) ** 3
+                cl = CL_MAX + (0.86 - CL_MAX) * separated / 15
+            elif alpha > 10:
+                t = (alpha - 10) / (STALL_DEG - 10)
+                cl10 = 0.16 + 4.85 * math.radians(10)
+                cl = CL_MAX - (CL_MAX - cl10) * (1 - t) ** 2.2
             else:
                 cl = 0.16 + 4.85 * rad
-            cd = 0.0205 + cl * cl / (math.pi * 0.82 * ASPECT_RATIO) + 0.0015 * separated ** 2
+            cd = 0.0205 + cl * cl / (math.pi * 0.82 * ASPECT_RATIO) + 0.0018 * separated ** 2
             cm = 0.03 - 0.58 * rad
             writer.writerow([alpha, f"{cl:.4f}", f"{cd:.5f}", f"{cm:.4f}"])
 

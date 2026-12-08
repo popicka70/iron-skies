@@ -385,5 +385,46 @@
   "clRPerCl": 0.24,
   "cnP": 0.015,
   "cnPPerCl": -0.075,
-  "cmAlphaDot": -5.75
+  "cmAlphaDot": -5.75,
+  "aileronStiffeningQPa": 22000.0,
+  "elevatorStiffeningQPa": 34000.0,
+  "rudderStiffeningQPa": 28000.0,
+  "machControlRolloff": 1.5,
+  "superchargerGears": [
+    {
+      "ratedPowerHp": 1450,
+      "fullThrottleHeightM": 7620.0,
+      "decayExponent": 1.35
+    }
+  ],
+  "propellerEfficiencySchedule": [
+    [
+      0.0,
+      0.01
+    ],
+    [
+      0.184,
+      0.432
+    ],
+    [
+      0.329,
+      0.632
+    ],
+    [
+      0.455,
+      0.712
+    ],
+    [
+      0.573,
+      0.768
+    ],
+    [
+      0.659,
+      0.8
+    ],
+    [
+      2.2,
+      0.8
+    ]
+  ]
 }

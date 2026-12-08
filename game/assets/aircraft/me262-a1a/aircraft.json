@@ -251,5 +251,9 @@
   "clRPerCl": 0.24,
   "cnP": 0.015,
   "cnPPerCl": -0.075,
-  "cmAlphaDot": -12.0
+  "cmAlphaDot": -12.0,
+  "aileronStiffeningQPa": 34000.0,
+  "elevatorStiffeningQPa": 44000.0,
+  "rudderStiffeningQPa": 38000.0,
+  "machControlRolloff": 1.1
 }
