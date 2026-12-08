@@ -34,6 +34,13 @@ walls, two crane rails, keel-block cradles and jamb fenders; and the roof
 gains two armoured flak casemates, a round AA parapet, articulated ventilator
 housings and rear blast doors.  Footprint, heading, pivot and dark weathered
 concrete palette are unchanged.
+
+Round 17 (model-only polish, wave 26B): the front face and pen piers used to
+stop at z = 0, so over the sloping Bassin a flot quay the basin face hung 4-5 m
+above the ground with a detached shadow gap underneath.  The main slab, the
+rear servicing slab, the side perimeter walls, the pen pier footings and the
+wet sill/apron between the mouths now continue as a dark masonry skirt down to
+z = -10 m, inside the unchanged 245 x 162 m plan (base -10.0, apex +22.25 m).
 """
 
 import math
@@ -54,6 +61,7 @@ MOUTH_H = 9.3
 MOUTH_SILL = 0.25
 MOUTH_DEPTH = 7.0
 REAR_SPLIT = 5.0         # depth where the roof steps down, +Y from centre
+FOUNDATION = -10.0       # dark masonry skirt down into the sloping quay
 
 
 def box(m, x0, y0, x1, y1, z0, z1, mat):
@@ -130,6 +138,14 @@ def build(mesh, lod):
     box(m, -half_x, front + MOUTH_DEPTH + .12, half_x, split, 0.0, HEIGHT,
         concrete)
     box(m, -half_x, split, half_x, back, 0.0, REAR_HEIGHT, concrete)
+    # Foundation: the block stands on the sloping Bassin a flot quay, so the
+    # main slab, the rear servicing slab and the side perimeter walls continue
+    # as a dark masonry skirt down to -10 m instead of ending in mid-air over
+    # the falling ground.  Every footing stays inside the 245 x 162 m plan
+    # envelope (same plan as the mass above).
+    box(m, -half_x, front + MOUTH_DEPTH + .12, half_x, split, FOUNDATION, 0.0,
+        concrete_dark)
+    box(m, -half_x, split, half_x, back, FOUNDATION, 0.0, concrete_dark)
     # Rear roof deck, slightly darker weathered concrete.
     face(m, (-half_x, split, REAR_HEIGHT), (half_x, split, REAR_HEIGHT),
          (half_x, back, REAR_HEIGHT), (-half_x, back, REAR_HEIGHT), deck)
@@ -152,12 +168,17 @@ def build(mesh, lod):
         if i == 0:
             px0 = -half_x
         box(m, px0, front, x0, mouth_back, 0.0, HEIGHT, concrete)
+        # pier footing carried down into the quay
+        box(m, px0, front, x0, mouth_back, FOUNDATION, 0.0, concrete_dark)
         if i == PENS - 1:
             box(m, x1, front, half_x, mouth_back, 0.0, HEIGHT, concrete)
+            box(m, x1, front, half_x, mouth_back, FOUNDATION, 0.0,
+                concrete_dark)
         # lintel above the mouth
         box(m, x0, front, x1, mouth_back, lintel, HEIGHT, concrete)
-        # sill below the mouth
+        # sill below the mouth, with its wet apron footing down to the bed
         box(m, x0, front, x1, mouth_back, 0.0, MOUTH_SILL, wet)
+        box(m, x0, front, x1, mouth_back, FOUNDATION, 0.0, wet)
         # recess back, side reveals, ceiling and wet floor
         face(m, (x1, mouth_back, MOUTH_SILL),
              (x1, mouth_back, lintel),
