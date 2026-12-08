@@ -7,5 +7,6 @@ Per ADR-0015 (open code, protected assets):
   LICENSE-ASSETS.md (all rights reserved, Pavel Opička / GitHub popicka70),
   except the builders of the recorded CC BY-SA 4.0 aircraft, which follow their
   asset's licence (see game/assets/aircraft/<id>/LICENSE): build_bf109.py, build_bf109_cockpit.py, build_bf109_k4.py, build_bf109_k4_cockpit.py, build_me262_cockpit.py, build_ar234_b2.py, build_fw190d.py, build_fw190d9_cockpit.py.
+  Note: `build_p51d.py` adapts the CC BY 3.0 `lp41` base mesh into the `p51d-25` exterior GLB (preserving Pat Leroux's CC BY 3.0 attribution and change notice in `game/assets/aircraft/p51d-25/LICENSE`), while `build_p51d_skin.py` and `build_p51d_cockpit.py` remain Protected (ADR-0015).
 - Every other file here (shared helpers, checkers, exporters, utilities) is MIT
   licensed source code (see LICENSE in the repository root).
