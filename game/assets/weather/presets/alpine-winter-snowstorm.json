@@ -1,0 +1,204 @@
+{
+  "version": 2,
+  "name": "alpine-winter-snowstorm",
+  "displayName": "Alpine Winter Snowstorm",
+  "summary": "Deep winter snowstorms and whiteout across the Alps, Carpathians, and Scandes with cold crisp overcast lowlands.",
+  "season": "winter",
+  "surfaceWindSpeedMs": 6.5,
+  "surfaceWindDirectionDeg": 45.0,
+  "shearExponent": 0.142857,
+  "gradientHeightM": 340.0,
+  "surfaceTurbulence": 0.16,
+  "turbulenceScaleHeightM": 160.0,
+  "turbulenceFloor": 0.03,
+  "visibilityKm": 18.0,
+  "hazeTopM": 1800.0,
+  "surfaceTemperatureOffsetC": -14.0,
+  "freezingLevelMslM": 150.0,
+  "cloudLayers": [
+    {
+      "baseMslM": 950.0,
+      "topMslM": 2100.0,
+      "coverage": 0.72,
+      "isStormCell": false
+    }
+  ],
+  "precipitationKind": "none",
+  "precipitationIntensity": 0.0,
+  "thunderstormActivity": 0.0,
+  "regions": [
+    {
+      "name": "alps-blizzard",
+      "latDeg": 46.5,
+      "lonDeg": 10.0,
+      "innerRadiusKm": 170.0,
+      "outerRadiusKm": 400.0,
+      "weight": 1.4,
+      "surfaceWindSpeedMs": 15.0,
+      "surfaceWindDirectionDeg": 330.0,
+      "shearExponent": 0.16,
+      "gradientHeightM": 500.0,
+      "surfaceTurbulence": 0.60,
+      "turbulenceScaleHeightM": 220.0,
+      "turbulenceFloor": 0.10,
+      "visibilityKm": 1.8,
+      "fogTopMslM": 4200.0,
+      "surfaceTemperatureOffsetC": -21.0,
+      "freezingLevelMslM": 0.0,
+      "cloudLayers": [
+        {
+          "baseMslM": 700.0,
+          "topMslM": 4600.0,
+          "coverage": 0.98,
+          "isStormCell": true
+        }
+      ],
+      "precipitationKind": "snow",
+      "precipitationIntensity": 0.92,
+      "thunderstormActivity": 0.10
+    },
+    {
+      "name": "alps-west-snowband",
+      "latDeg": 45.8,
+      "lonDeg": 6.8,
+      "innerRadiusKm": 120.0,
+      "outerRadiusKm": 320.0,
+      "weight": 1.2,
+      "surfaceWindSpeedMs": 13.0,
+      "surfaceWindDirectionDeg": 315.0,
+      "gradientHeightM": 460.0,
+      "surfaceTurbulence": 0.52,
+      "turbulenceScaleHeightM": 200.0,
+      "turbulenceFloor": 0.08,
+      "visibilityKm": 2.4,
+      "fogTopMslM": 3800.0,
+      "surfaceTemperatureOffsetC": -19.0,
+      "freezingLevelMslM": 0.0,
+      "cloudLayers": [
+        {
+          "baseMslM": 750.0,
+          "topMslM": 4200.0,
+          "coverage": 0.95,
+          "isStormCell": true
+        }
+      ],
+      "precipitationKind": "snow",
+      "precipitationIntensity": 0.85,
+      "thunderstormActivity": 0.05
+    },
+    {
+      "name": "carpathians-snowstorm",
+      "latDeg": 47.5,
+      "lonDeg": 24.5,
+      "innerRadiusKm": 150.0,
+      "outerRadiusKm": 380.0,
+      "weight": 1.2,
+      "surfaceWindSpeedMs": 13.5,
+      "surfaceWindDirectionDeg": 20.0,
+      "gradientHeightM": 450.0,
+      "surfaceTurbulence": 0.50,
+      "turbulenceScaleHeightM": 200.0,
+      "turbulenceFloor": 0.08,
+      "visibilityKm": 2.2,
+      "fogTopMslM": 3400.0,
+      "surfaceTemperatureOffsetC": -22.0,
+      "freezingLevelMslM": 0.0,
+      "cloudLayers": [
+        {
+          "baseMslM": 650.0,
+          "topMslM": 3800.0,
+          "coverage": 0.95,
+          "isStormCell": true
+        }
+      ],
+      "precipitationKind": "snow",
+      "precipitationIntensity": 0.88,
+      "thunderstormActivity": 0.0
+    },
+    {
+      "name": "scandes-winter-gale",
+      "latDeg": 62.5,
+      "lonDeg": 10.5,
+      "innerRadiusKm": 200.0,
+      "outerRadiusKm": 480.0,
+      "weight": 1.2,
+      "surfaceWindSpeedMs": 16.0,
+      "surfaceWindDirectionDeg": 345.0,
+      "gradientHeightM": 480.0,
+      "surfaceTurbulence": 0.55,
+      "turbulenceScaleHeightM": 210.0,
+      "turbulenceFloor": 0.09,
+      "visibilityKm": 2.0,
+      "fogTopMslM": 3200.0,
+      "surfaceTemperatureOffsetC": -24.0,
+      "freezingLevelMslM": 0.0,
+      "cloudLayers": [
+        {
+          "baseMslM": 500.0,
+          "topMslM": 3500.0,
+          "coverage": 0.96,
+          "isStormCell": true
+        }
+      ],
+      "precipitationKind": "snow",
+      "precipitationIntensity": 0.90,
+      "thunderstormActivity": 0.0
+    },
+    {
+      "name": "northern-lowlands-cold-crisp",
+      "latDeg": 51.5,
+      "lonDeg": 5.0,
+      "innerRadiusKm": 180.0,
+      "outerRadiusKm": 480.0,
+      "weight": 1.0,
+      "surfaceWindSpeedMs": 5.5,
+      "surfaceWindDirectionDeg": 55.0,
+      "gradientHeightM": 300.0,
+      "surfaceTurbulence": 0.12,
+      "turbulenceFloor": 0.02,
+      "visibilityKm": 24.0,
+      "fogTopMslM": 1600.0,
+      "surfaceTemperatureOffsetC": -13.0,
+      "freezingLevelMslM": 250.0,
+      "cloudLayers": [
+        {
+          "baseMslM": 1100.0,
+          "topMslM": 2200.0,
+          "coverage": 0.78,
+          "isStormCell": false
+        }
+      ],
+      "precipitationKind": "none",
+      "precipitationIntensity": 0.0,
+      "thunderstormActivity": 0.0
+    },
+    {
+      "name": "mediterranean-winter-clear",
+      "latDeg": 42.5,
+      "lonDeg": 9.0,
+      "innerRadiusKm": 160.0,
+      "outerRadiusKm": 380.0,
+      "weight": 1.1,
+      "surfaceWindSpeedMs": 9.0,
+      "surfaceWindDirectionDeg": 355.0,
+      "gradientHeightM": 360.0,
+      "surfaceTurbulence": 0.22,
+      "turbulenceFloor": 0.03,
+      "visibilityKm": 48.0,
+      "fogTopMslM": 2200.0,
+      "surfaceTemperatureOffsetC": -4.0,
+      "freezingLevelMslM": 1600.0,
+      "cloudLayers": [
+        {
+          "baseMslM": 2800.0,
+          "topMslM": 3800.0,
+          "coverage": 0.25,
+          "isStormCell": false
+        }
+      ],
+      "precipitationKind": "none",
+      "precipitationIntensity": 0.0,
+      "thunderstormActivity": 0.0
+    }
+  ]
+}

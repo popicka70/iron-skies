@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Reflection.Emit;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.Net;
 
 namespace IronSkies.FlightModel.Tests;
 
@@ -851,5 +852,172 @@ public class RegionalWeatherTests
         }
 
         return tokens;
+    }
+
+    private static WeatherLoadResult LoadShippedLayeredLibrary() =>
+        WeatherPresetLoader.LoadLayered(
+            Path.Combine(AppContext.BaseDirectory, "weather", "presets.json"),
+            Path.Combine(AppContext.BaseDirectory, "weather", "presets"),
+            externalDirectories: null);
+
+    [Fact]
+    public void ShippedCuratedRegionalPresets_LoadCleanlyWithoutDiagnostics()
+    {
+        WeatherLoadResult result = LoadShippedLayeredLibrary();
+
+        Assert.False(result.HasErrors);
+        Assert.Empty(result.Diagnostics);
+
+        foreach (string legacy in new[] { "calm", "breezy", "gusty", "stormy" })
+        {
+            Assert.True(result.Library.TryResolve(legacy, out _), $"Missing legacy preset '{legacy}'.");
+        }
+
+        (string Name, string Season)[] expected =
+        {
+            ("clear-summer", "summer"),
+            ("channel-front", "summer"),
+            ("alpine-winter-snowstorm", "winter"),
+            ("autumn-fog-and-squalls", "autumn"),
+            ("north-sea-gale", "autumn"),
+        };
+
+        foreach ((string name, string season) in expected)
+        {
+            Assert.True(result.Library.TryResolve(name, out WeatherPreset preset), $"Missing preset '{name}'.");
+            Assert.Equal(season, preset.Season);
+            Assert.False(string.IsNullOrWhiteSpace(preset.DisplayName));
+            Assert.False(string.IsNullOrWhiteSpace(preset.Summary));
+            Assert.True(preset.Regions.Count >= 4, $"Expected multiple European regions in '{name}'.");
+        }
+    }
+
+    [Fact]
+    public void ShippedCuratedRegionalPresets_SampleCleanlyAcrossEuropeDetermineIdenticallyAndPreserveCalm()
+    {
+        WeatherLoadResult result = LoadShippedLayeredLibrary();
+        WeatherLibrary library = result.Library;
+
+        (string Label, double Lat, double Lon)[] cities =
+        {
+            ("London", 51.5074, -0.1278),
+            ("Normandy", 49.2685, -0.3578),
+            ("Alps", 46.50, 10.00),
+            ("Warsaw", 52.2297, 21.0122),
+            ("Mediterranean", 43.2965, 5.3698),
+        };
+
+        double[] altitudes = { 150.0, 1_200.0, 3_500.0 };
+        string[] curatedNames =
+        {
+            "clear-summer",
+            "channel-front",
+            "alpine-winter-snowstorm",
+            "autumn-fog-and-squalls",
+            "north-sea-gale",
+        };
+
+        foreach (string presetName in curatedNames)
+        {
+            WeatherPreset preset = library.Resolve(presetName);
+
+            // Round-trip over NetProtocol TypeWeatherMap must preserve bit-identical sampling.
+            byte[] wire = NetProtocol.EncodeWeatherMap(preset, 0x19440606CAFEBABEUL);
+            Assert.True(NetProtocol.TryDecodeWeatherMap(wire, out NetWeatherMap netMap));
+            WeatherPreset decoded = netMap.ToPreset();
+
+            foreach ((string label, double lat, double lon) in cities)
+            {
+                foreach (double alt in altitudes)
+                {
+                    WeatherSample a = preset.SampleAt(lat, lon, alt, 18.5, 50.0);
+                    WeatherSample b = preset.SampleAt(lat, lon, alt, 18.5, 50.0);
+                    WeatherSample c = decoded.SampleAt(lat, lon, alt, 18.5, 50.0);
+
+                    Assert.True(double.IsFinite(a.WindSpeedMs) && a.WindSpeedMs >= 0.0, $"{presetName}@{label}");
+                    Assert.True(double.IsFinite(a.WindDirectionDeg), $"{presetName}@{label}");
+                    Assert.True(double.IsFinite(a.TurbulenceIntensity) && a.TurbulenceIntensity is >= 0.0 and <= 1.0);
+                    Assert.True(a.VisibilityKm is double vis && double.IsFinite(vis) && vis > 0.0);
+                    Assert.True(double.IsFinite(a.TemperatureK) && a.TemperatureK > 100.0);
+                    Assert.True(double.IsFinite(a.TotalCloudCoverage) && a.TotalCloudCoverage is >= 0.0 and <= 1.0);
+                    Assert.True(double.IsFinite(a.PrecipitationIntensity) && a.PrecipitationIntensity is >= 0.0 and <= 1.0);
+                    Assert.True(double.IsFinite(a.ThunderstormActivity) && a.ThunderstormActivity is >= 0.0 and <= 1.0);
+                    Assert.True(double.IsFinite(a.LightningIntensity) && a.LightningIntensity is >= 0.0 and <= 1.0);
+
+                    Assert.Equal(BitConverter.DoubleToInt64Bits(a.WindVelocityEnu.X), BitConverter.DoubleToInt64Bits(b.WindVelocityEnu.X));
+                    Assert.Equal(BitConverter.DoubleToInt64Bits(a.WindVelocityEnu.Y), BitConverter.DoubleToInt64Bits(b.WindVelocityEnu.Y));
+                    Assert.Equal(BitConverter.DoubleToInt64Bits(a.VisibilityKm!.Value), BitConverter.DoubleToInt64Bits(b.VisibilityKm!.Value));
+                    Assert.Equal(BitConverter.DoubleToInt64Bits(a.WindVelocityEnu.X), BitConverter.DoubleToInt64Bits(c.WindVelocityEnu.X));
+                    Assert.Equal(BitConverter.DoubleToInt64Bits(a.WindVelocityEnu.Y), BitConverter.DoubleToInt64Bits(c.WindVelocityEnu.Y));
+                    Assert.Equal(BitConverter.DoubleToInt64Bits(a.TotalCloudCoverage), BitConverter.DoubleToInt64Bits(c.TotalCloudCoverage));
+                    Assert.Equal(a.PrecipitationKind, c.PrecipitationKind);
+                }
+            }
+
+            // Zero-allocation verification per curated regional preset.
+            double sink = 0.0;
+            for (int w = 0; w < 200; w++)
+            {
+                _ = preset.SampleAt(49.2685, -0.3578, 800.0, w * 0.1, 50.0);
+            }
+            long allocBytes = AllocationProbe.MinAllocatedBytes(() =>
+            {
+                for (int i = 0; i < 2_000; i++)
+                {
+                    WeatherSample s = preset.SampleAt(46.5 + (i % 8) * 0.6, -1.0 + (i % 12) * 1.8, 1_000.0, i * 0.05, 50.0);
+                    sink += s.WindSpeedMs + s.TotalCloudCoverage + s.PrecipitationIntensity;
+                }
+            });
+            Assert.Equal(0L, allocBytes);
+            Assert.True(double.IsFinite(sink));
+        }
+
+        // Characteristic regional contrasts for each curated European scenario:
+        WeatherPreset clearSummer = library.Resolve("clear-summer");
+        Assert.True(clearSummer.SampleAt(49.27, -0.36, 500.0, 0.0).VisibilityKm!.Value > 50.0);
+        Assert.Equal(PrecipitationKind.None, clearSummer.SampleAt(51.51, -0.13, 500.0, 0.0).PrecipitationKind);
+
+        WeatherPreset channelFront = library.Resolve("channel-front");
+        WeatherSample cfNormandy = channelFront.SampleAt(49.4, -0.4, 400.0, 10.0);
+        WeatherSample cfMed = channelFront.SampleAt(43.3, 5.4, 400.0, 10.0);
+        Assert.Equal(PrecipitationKind.Rain, cfNormandy.PrecipitationKind);
+        Assert.True(cfNormandy.PrecipitationIntensity > 0.70);
+        Assert.True(cfNormandy.TotalCloudCoverage > 0.85);
+        Assert.Equal(PrecipitationKind.None, cfMed.PrecipitationKind);
+        Assert.True(cfMed.VisibilityKm!.Value > cfNormandy.VisibilityKm!.Value * 5.0);
+
+        WeatherPreset alpineWinter = library.Resolve("alpine-winter-snowstorm");
+        WeatherSample awAlps = alpineWinter.SampleAt(46.5, 10.0, 2_200.0, 10.0, 1_500.0);
+        WeatherSample awLondon = alpineWinter.SampleAt(51.51, -0.13, 400.0, 10.0, 20.0);
+        Assert.Equal(PrecipitationKind.Snow, awAlps.PrecipitationKind);
+        Assert.True(awAlps.SnowIntensity > 0.80);
+        Assert.True(awAlps.VisibilityKm!.Value < 3.0);
+        Assert.Equal(PrecipitationKind.None, awLondon.PrecipitationKind);
+        Assert.True(awLondon.VisibilityKm!.Value > 15.0);
+
+        WeatherPreset autumnFog = library.Resolve("autumn-fog-and-squalls");
+        Assert.True(autumnFog.SampleAt(50.0, -0.8, 150.0, 5.0).VisibilityKm!.Value < 3.0);
+        Assert.True(autumnFog.SampleAt(50.6, 7.2, 150.0, 5.0).VisibilityKm!.Value < 3.0);
+        Assert.True(autumnFog.SampleAt(45.1, 10.2, 150.0, 5.0).VisibilityKm!.Value < 3.0);
+        Assert.Equal(PrecipitationKind.Rain, autumnFog.SampleAt(54.2, 3.2, 400.0, 5.0).PrecipitationKind);
+
+        WeatherPreset northSeaGale = library.Resolve("north-sea-gale");
+        WeatherSample nsgCore = northSeaGale.SampleAt(54.8, 2.8, 500.0, 10.0);
+        WeatherSample nsgMed = northSeaGale.SampleAt(42.8, 7.5, 500.0, 10.0);
+        Assert.True(nsgCore.WindSpeedMs > 20.0);
+        Assert.True(nsgCore.ThunderstormActivity > 0.70);
+        Assert.Equal(PrecipitationKind.Rain, nsgCore.PrecipitationKind);
+        Assert.True(nsgMed.WindSpeedMs < 4.0);
+        Assert.Equal(0.0, nsgMed.ThunderstormActivity);
+        Assert.True(nsgMed.VisibilityKm!.Value > 70.0);
+
+        // Calm invariance remains completely untouched.
+        WeatherPreset calm = library.Default;
+        WeatherSample calmSample = calm.SampleAt(49.2685, -0.3578, 1_000.0, 10.0, 50.0);
+        Assert.Equal(Vec3.Zero, calmSample.WindVelocityEnu);
+        Assert.Equal(0.0, calmSample.TurbulenceIntensity);
+        Assert.Equal(0.0, calmSample.TotalCloudCoverage);
+        Assert.Equal(PrecipitationKind.None, calmSample.PrecipitationKind);
+        Assert.Equal(80.0, calmSample.VisibilityKm!.Value, 10);
     }
 }
