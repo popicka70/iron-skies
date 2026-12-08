@@ -77,6 +77,8 @@ def gable_x(m, x0, x1, y0, y1, z_eave, z_ridge, mat):
     m.verts.extend(verts)
     m.add_faces(start, [(0, 2, 1), (3, 4, 5),
                         (0, 3, 5, 2), (2, 5, 4, 1)], mat)
+    # lead ridge cap along the ridge line
+    m.block((x0 + x1) / 2, ym, z_ridge - .06, x1 - x0, .62, .28, mat)
 
 
 def hip_poly(m, pts, z_eave, z_ridge, inset, mat):
@@ -90,6 +92,113 @@ def hip_poly(m, pts, z_eave, z_ridge, inset, mat):
         inner.append((cx + dx * k, cy + dy * k))
     m.prism([(x, y, z_eave) for x, y in pts],
             [(x, y, z_ridge) for x, y in inner], mat)
+    # hip-ridge caps: one beam from each corner to the inner plateau and one
+    # along each inner edge, so the roof reads as a leaded ridge network
+    for (ax, ay), (bx, by) in zip(pts, inner):
+        m.beam((ax, ay, z_eave + (z_ridge - z_eave) * .98),
+               (bx, by, z_ridge + .10), .38, mat)
+    for i in range(len(inner)):
+        ax, ay = inner[i]
+        bx, by = inner[(i + 1) % len(inner)]
+        m.beam((ax, ay, z_ridge + .10), (bx, by, z_ridge + .10), .42, mat)
+
+
+def dormer(m, x, y, z0, along_x, wall, roof, void):
+    """Small gabled roof dormer with a dark opening."""
+    if along_x:
+        m.block(x, y, z0, 2.3, 1.5, 1.55, wall)
+        m.add([(x - 1.15, y - .75, z0 + 1.55),
+               (x - 1.15, y + .75, z0 + 1.55),
+               (x - 1.15, y, z0 + 2.45),
+               (x + 1.15, y - .75, z0 + 1.55),
+               (x + 1.15, y + .75, z0 + 1.55),
+               (x + 1.15, y, z0 + 2.45)],
+              [(0, 2, 1), (3, 4, 5), (0, 3, 5, 2), (2, 5, 4, 1)], roof)
+        pointed_recess(m, x, y - .76, z0 + .25, .85, 1.15, .30, void,
+                       face_x=False, outward=-1)
+    else:
+        m.block(x, y, z0, 1.5, 2.3, 1.55, wall)
+        m.add([(x - .75, y - 1.15, z0 + 1.55),
+               (x + .75, y - 1.15, z0 + 1.55),
+               (x, y - 1.15, z0 + 2.45),
+               (x - .75, y + 1.15, z0 + 1.55),
+               (x + .75, y + 1.15, z0 + 1.55),
+               (x, y + 1.15, z0 + 2.45)],
+              [(0, 1, 2), (3, 5, 4), (0, 2, 5, 3), (1, 4, 5, 2)], roof)
+        pointed_recess(m, x - .76, y, z0 + .25, .85, 1.15, .30, void,
+                       face_x=True, outward=-1)
+
+
+def chimney(m, x, y, z0, wall, trim, *, h=3.2, w=1.05):
+    m.block(x, y, z0, w, .72, h, wall)
+    m.block(x, y, z0 + h, w + .26, .96, .34, trim)
+    m.block(x, y, z0 + h + .34, w + .06, .78, .18, trim)
+
+
+def parapet_line(m, a, b, z, wall, trim, *, h=.65, thick=.52, pitch=2.9):
+    """Low parapet walkway wall with merlons along a roof edge."""
+    ax, ay = a
+    bx, by = b
+    dx, dy = bx - ax, by - ay
+    length = math.hypot(dx, dy)
+    if length < 1.0:
+        return
+    ux, uy = dx / length, dy / length
+    mx, my = (ax + bx) / 2, (ay + by) / 2
+    m.block(mx, my, z, length, thick, h, wall)
+    n = max(1, int(length / pitch))
+    step = length / n
+    for i in range(n):
+        t = (i + .5) * step - length / 2
+        m.block(mx + ux * t, my + uy * t, z + h, step * .42, .62, .95, trim)
+
+
+def rose_window(m, cx, y, cz, r, void, trim, *, n=12, depth=.22):
+    """Traceried rose: dark glazing disc, stone ring, radial spokes and hub."""
+    # dark glazing disc behind
+    m.prism([(cx + (r - .04) * math.cos(math.tau * i / n), y,
+              cz + (r - .04) * math.sin(math.tau * i / n))
+             for i in range(n)],
+            [(cx + (r - .04) * math.cos(math.tau * i / n), y + depth,
+              cz + (r - .04) * math.sin(math.tau * i / n))
+             for i in range(n)], void)
+    # outer moulded ring built from n trapezoid stones (dark glass shows inside)
+    for i in range(n):
+        a0 = math.tau * i / n
+        a1 = math.tau * (i + 1) / n
+        ri = r - .20
+        lo = [(cx + r * math.cos(a0), y, cz + r * math.sin(a0)),
+              (cx + r * math.cos(a1), y, cz + r * math.sin(a1)),
+              (cx + ri * math.cos(a1), y, cz + ri * math.sin(a1)),
+              (cx + ri * math.cos(a0), y, cz + ri * math.sin(a0))]
+        m.prism(lo, [(x, y + depth + .04, z) for x, _, z in lo], trim)
+    # radial spokes and a central hub
+    for i in range(n):
+        a = math.tau * i / n
+        ux, uz = math.cos(a), math.sin(a)
+        px, pz = -uz, ux
+        hw = .085
+        m.prism([(cx + ux * .24 + px * hw, y + .02,
+                  cz + uz * .24 + pz * hw),
+                 (cx + ux * (r - .26) + px * hw, y + .02,
+                  cz + uz * (r - .26) + pz * hw),
+                 (cx + ux * (r - .26) - px * hw, y + .02,
+                  cz + uz * (r - .26) - pz * hw),
+                 (cx + ux * .24 - px * hw, y + .02,
+                  cz + uz * .24 - pz * hw)],
+                [(cx + ux * .24 + px * hw, y + .16,
+                  cz + uz * .24 + pz * hw),
+                 (cx + ux * (r - .26) + px * hw, y + .16,
+                  cz + uz * (r - .26) + pz * hw),
+                 (cx + ux * (r - .26) - px * hw, y + .16,
+                  cz + uz * (r - .26) - pz * hw),
+                 (cx + ux * .24 - px * hw, y + .16,
+                  cz + uz * .24 - pz * hw)], trim)
+    m.prism([(cx + .26 * math.cos(math.tau * i / 8), y + .02,
+              cz + .26 * math.sin(math.tau * i / 8)) for i in range(8)],
+            [(cx + .26 * math.cos(math.tau * i / 8), y + .20,
+              cz + .26 * math.sin(math.tau * i / 8)) for i in range(8)],
+            trim)
 
 
 def pointed_recess(m, x, y, z0, w, h, depth, mat, *, face_x=False, outward=1):
@@ -122,25 +231,38 @@ def merlons_line(m, a, b, z, mat, *, pitch=3.2, h=1.3, depth=.45):
 
 def square_tower(m, x, y, size, top, wall, trim, void, lod):
     rect(m, x - size / 2, x + size / 2, y - size / 2, y + size / 2,
-         BASE, top - 3.0, wall)
-    m.block(x, y, top - 3.0, size + 1.2, size + 1.2, 1.0, trim)
-    m.block(x, y, top - 2.0, size + .6, size + .6, 2.0, wall)
-    s = size / 2 + .3
+         BASE, top - 3.4, wall)
+    # corbel table under the machicolated crown: short brackets on all faces
+    if lod < 2:
+        n = max(3, int(size / .85))
+        step = size / n
+        for i in range(n):
+            o = -size / 2 + (i + .5) * step
+            for s in (-1, 1):
+                m.block(x + o, y + s * (size / 2 + .18), top - 3.4,
+                        .42, .40, .62, trim)
+                m.block(x + s * (size / 2 + .18), y + o, top - 3.4,
+                        .40, .42, .62, trim)
+    # machicolation band and its projecting cornice
+    m.block(x, y, top - 2.78, size + 1.05, size + 1.05, .72, wall)
+    m.block(x, y, top - 2.06, size + 1.28, size + 1.28, .38, trim)
+    m.block(x, y, top - 1.68, size + .62, size + .62, 1.68, wall)
+    s = size / 2 + .31
     for a, b in (((x - s, y - s), (x + s, y - s)),
                  ((x + s, y - s), (x + s, y + s)),
                  ((x + s, y + s), (x - s, y + s)),
                  ((x - s, y + s), (x - s, y - s))):
-        merlons_line(m, a, b, top, trim)
+        merlons_line(m, a, b, top, trim, depth=.54, h=1.55)
     if lod < 2:
         for z in (top * .30, top * .55, top * .78):
             for out in (-1, 1):
                 pointed_recess(m, x + out * (size / 2), y, z, 1.2, 3.0,
-                               .35, void, face_x=True, outward=out)
+                               .52, void, face_x=True, outward=out)
                 pointed_recess(m, x, y + out * (size / 2), z, 1.2, 3.0,
-                               .35, void, face_x=False, outward=out)
+                               .52, void, face_x=False, outward=out)
 
 
-def turret(m, x, y, z0, radius, top, wall, trim, roof, lod):
+def turret(m, x, y, z0, radius, top, wall, trim, roof, void, lod):
     m.block(x, y, z0, radius * 2.2, radius * 2.2, 1.2, trim)
     n = 12 if lod == 0 else 8
     m.prism([(x + radius * math.cos(math.tau * i / n),
@@ -149,6 +271,13 @@ def turret(m, x, y, z0, radius, top, wall, trim, roof, lod):
             [(x + radius * math.cos(math.tau * i / n),
               y + radius * math.sin(math.tau * i / n), top - 5.5)
              for i in range(n)], wall)
+    # corbelled machicolation ring under the conical cap
+    if lod < 2:
+        for i in range(n):
+            a = math.tau * (i + .5) / n
+            m.block(x + radius * 1.06 * math.cos(a),
+                    y + radius * 1.06 * math.sin(a), top - 5.5,
+                    .42, .62, .62, trim)
     m.prism([(x + (radius + .5) * math.cos(math.tau * i / n),
               y + (radius + .5) * math.sin(math.tau * i / n), top - 5.5)
              for i in range(n)],
@@ -160,15 +289,23 @@ def turret(m, x, y, z0, radius, top, wall, trim, roof, lod):
            for i in range(n)] + [(x, y, top)],
           [(i, (i + 1) % n, n) for i in range(n)]
           + [tuple(reversed(range(n)))], roof)
+    if lod < 2:
+        for z in (z0 + 8.0, z0 + 14.0):
+            pointed_recess(m, x + radius, y, z, .65, 1.9, .45, void,
+                           face_x=True, outward=1)
+            pointed_recess(m, x, y + radius, z, .65, 1.9, .45, void,
+                           face_x=False, outward=1)
 
 
 def build(m, lod):
     # Warm golden Provencal molasse limestone (CC BY 3.0 Palais des Papes cour d'honneur 1.JPG)
     # deepened and warmed so Avignon's ochre-cream stone resists noon blue-sky cooling.
-    wall = material("Palais limestone", (.35, .265, .140), .93, double_sided=True)
-    trim = material("Palais carved stone", (.42, .325, .180), .90,
+    wall = material("Palais limestone", (.405, .315, .172), .93, double_sided=True)
+    trim = material("Palais carved stone", (.478, .382, .225), .90,
                     double_sided=True)
-    roof = material("Palais lead roofs", (.19, .20, .20), .80, .12,
+    roof = material("Palais lead roofs", (.175, .190, .195), .80, .12,
+                    double_sided=True)
+    tile = material("Palais weathered tile", (.34, .205, .135), .90,
                     double_sided=True)
     void = material("Window void", (.048, .045, .042), .96)
     stone = material("Hidden plan slab", (.32, .30, .25), .98,
@@ -211,35 +348,56 @@ def build(m, lod):
     square_tower(m, 28.0, 50.0, 8.8, 50.0, wall, trim, void, lod)
     square_tower(m, 16.0, 47.0, 7.4, 48.0, wall, trim, void, lod)
     # the two corbelled tourelles flanking the main portal, with conical caps
-    turret(m, -7.0, 55.0, 12.0, 3.8, 46.0, wall, trim, roof, lod)
-    turret(m, 7.0, 55.0, 12.0, 3.8, 46.0, wall, trim, roof, lod)
+    turret(m, -7.0, 55.0, 12.0, 3.8, 46.0, wall, trim, roof, void, lod)
+    turret(m, 7.0, 55.0, 12.0, 3.8, 46.0, wall, trim, roof, void, lod)
+
+    # --- Roofscape: lead ridges, dormers, chimneys and walkways ------------
+    # Palais Neuf west-front range (ridge along X at y=48, eave 30, ridge 36.5);
+    # dormers and stacks stay inside the mapped outline so the plan is honest
+    for x in (-45.0, -36.0, -22.0, -6.0, 10.0, 24.0):
+        dormer(m, x, 42.2, 31.6, True, wall, roof, void)
+    for x in (-46.0, -30.0, -14.0, 2.0, 18.0):
+        chimney(m, x, 48.0, 36.0, wall, trim, h=3.6, w=1.15)
+    # parapet walkway along the west-front eave (inset from the OSM outline)
+    parapet_line(m, (-50.0, 55.4), (31.0, 55.4), 30.0, wall, trim)
 
     # --- West front detail -------------------------------------------------
     pointed_recess(m, 0.0, 56.0, 0.0, 5.2, 12.0, .7, void,
                    face_x=False, outward=1)
-    m.block(0.0, 56.0, 12.0, 6.6, .7, .8, trim)
-    # the great window above the portal and the rose above it
+    # nested portal orders
+    for s in (-1, 1):
+        m.block(s * 2.85, 55.95, 0.2, .42, .36, 11.4, trim)
+    m.block(0.0, 55.95, 11.6, 6.4, .40, .55, trim)
+    m.block(0.0, 56.02, 12.0, 6.6, .70, .8, trim)
+    # the great window above the portal, with mullions and a transom
     pointed_recess(m, 0.0, 56.0, 14.0, 3.4, 8.5, .5, void,
                    face_x=False, outward=1)
+    pointed_recess(m, 0.0, 55.95, 14.3, 2.9, 7.9, .4, void,
+                   face_x=False, outward=1)
+    for x in (-.9, .9):
+        m.block(x, 56.05, 14.4, .18, .22, 7.2, trim)
+    m.block(0.0, 56.05, 18.1, 2.6, .22, .18, trim)
     if lod < 2:
-        n = 16 if lod == 0 else 10
-        for y, r, mat in ((56.02, 2.45, trim), (56.18, 2.05, void)):
-            m.prism([(r * math.cos(math.tau * i / n), y,
-                      24.8 + r * math.sin(math.tau * i / n))
-                     for i in range(n)],
-                    [(r * math.cos(math.tau * i / n), y + .20,
-                      24.8 + r * math.sin(math.tau * i / n))
-                     for i in range(n)], mat)
-    if lod < 2:
+        # the traceried rose above the great window
+        rose_window(m, 0.0, 55.98, 24.8, 2.45, void, trim,
+                    n=16 if lod == 0 else 10)
+        # deep pointed arcade bays along the west front, nested in two orders
         for x in (-42, -34, -26, -18, 16, 24):
-            pointed_recess(m, x, 56.0, 8.5, 1.5, 6.0, .35, void,
+            pointed_recess(m, x, 55.75, 8.2, 2.0, 6.5, .55, void,
                            face_x=False, outward=1)
-            pointed_recess(m, x, 56.0, 18.0, 1.5, 6.0, .35, void,
+            pointed_recess(m, x, 55.95, 8.6, 1.42, 5.75, .35, void,
                            face_x=False, outward=1)
-        merlons_line(m, (-50.0, 56.0), (31.0, 56.0), 30.4, trim)
-        merlons_line(m, (-88.0, 40.0), (-50.0, 40.0), 32.4, trim)
-        merlons_line(m, (-88.0, 40.0), (-88.0, -42.0), 36.2, trim)
-        pointed_recess(m, 42.0, 56.0, 12.0, 3.2, 14.0, .45, void,
+            for s in (-1, 1):
+                m.block(x + s * 1.02, 56.02, 8.4, .30, .30, 6.0, trim)
+            m.block(x, 56.02, 14.6, 2.4, .30, .30, trim)
+            # blind ground-floor arcade bay
+            pointed_recess(m, x, 55.85, 1.6, 1.7, 4.6, .40, void,
+                           face_x=False, outward=1)
+            m.block(x, 55.98, 6.2, 2.0, .34, .34, trim)
+        # the aisle/end bay of the Grande Audience
+        pointed_recess(m, 42.0, 56.0, 12.0, 3.2, 14.0, .55, void,
+                       face_x=False, outward=1)
+        pointed_recess(m, 42.0, 55.95, 12.4, 2.4, 13.2, .35, void,
                        face_x=False, outward=1)
 
 

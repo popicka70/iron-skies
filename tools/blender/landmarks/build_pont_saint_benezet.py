@@ -71,7 +71,9 @@ def arch_segment(m, x0, x1, z0, z1, y0, y1, mat):
              (x0, y0, z0 + ARCH_T)]
     upper = [(x0, y1, z0), (x1, y1, z1), (x1, y1, z1 + ARCH_T),
              (x0, y1, z0 + ARCH_T)]
-    m.prism(lower, upper, mat)
+    # a ring in the XZ plane is CCW about -Y; reverse it so the +Y extrusion
+    # has outward side faces (otherwise the arch soffit renders black)
+    m.prism(list(reversed(lower)), list(reversed(upper)), mat)
 
 
 def spandrel_segment(m, x0, x1, z0, z1, y0, y1, mat):
@@ -79,7 +81,7 @@ def spandrel_segment(m, x0, x1, z0, z1, y0, y1, mat):
              (x1, y0, DECK), (x0, y0, DECK)]
     upper = [(x0, y1, z0 + ARCH_T), (x1, y1, z1 + ARCH_T),
              (x1, y1, DECK), (x0, y1, DECK)]
-    m.prism(lower, upper, mat)
+    m.prism(list(reversed(lower)), list(reversed(upper)), mat)
 
 
 def pier(m, x, mat, *, top=CROWN, w=7.6, depth=8.0, cutwaters=True):
@@ -88,24 +90,77 @@ def pier(m, x, mat, *, top=CROWN, w=7.6, depth=8.0, cutwaters=True):
         return
     # pointed cutwaters on both the upstream and downstream faces
     for s in (-1, 1):
-        m.add([(x - w / 2, CY + s * depth / 2, BASE),
-               (x + w / 2, CY + s * depth / 2, BASE),
-               (x, CY + s * (depth / 2 + 3.2), BASE),
-               (x - w / 2, CY + s * depth / 2, top),
-               (x + w / 2, CY + s * depth / 2, top),
-               (x, CY + s * (depth / 2 + 3.2), top)],
-              [(0, 1, 2), (3, 4, 5), (0, 3, 5, 2), (1, 4, 5, 2),
-               (0, 1, 4, 3)], mat)
+        # start the cutwater 0.3 m inside the pier so its base face is buried
+        # (a coplanar base face would z-fight the pier and read black)
+        tri = [(x - w / 2, CY + s * (depth / 2 - .30)),
+               (x + w / 2, CY + s * (depth / 2 - .30)),
+               (x, CY + s * (depth / 2 + 3.2))]
+        if s < 0:
+            tri.reverse()
+        m.prism([(px, py, BASE) for px, py in tri],
+                [(px, py, top) for px, py in tri], mat)
+
+
+def pier_courses(m, x, stone, course, trim, *, top=CROWN, w=7.6, depth=8.0,
+                 cutwaters=True, protrude=.10):
+    """Horizontal weathered masonry courses on a pier and its cutwaters."""
+    z = BASE + 1.4
+    k = 0
+    while z < top - 1.0:
+        band = course if k % 2 == 0 else trim
+        m.block(x, CY, z, w + protrude, depth + protrude, .20, band)
+        if cutwaters:
+            for s in (-1, 1):
+                tri = [(x - (w / 2 + .03), CY + s * (depth / 2 + .03)),
+                       (x + (w / 2 + .03), CY + s * (depth / 2 + .03)),
+                       (x, CY + s * (depth / 2 + 3.13))]
+                if s < 0:
+                    tri.reverse()
+                m.prism([(px, py, z) for px, py in tri],
+                        [(px, py, z + .20) for px, py in tri], band)
+        z += 2.2
+        k += 1
+    # dark waterline stain just above the sampled water
+    m.block(x, CY, .10, w + protrude * .5, depth + protrude * .5, .55, course)
+
+
+def pointed_panel(m, pts, y0, y1, mat):
+    lo = [(x, y0, z) for x, z in pts]
+    up = [(x, y1, z) for x, z in pts]
+    m.prism(list(reversed(lo)), list(reversed(up)), mat)
+
+
+def pointed_frame(m, cx, cy, z0, w, h, face_y, mat, *, out=1):
+    """Stone jambs and a two-segment pointed arch around a lancet/portal."""
+    if face_y:
+        for s in (-1, 1):
+            m.block(cx + s * (w / 2 + .14), cy, z0, .28, .30, h * .72, mat)
+        for s in (-1, 1):
+            a, b = (cx + s * w / 2, cy), (cx, cy)
+            m.beam((a[0], a[1], z0 + h * .70), (b[0], b[1], z0 + h),
+                   .26, mat)
+    else:
+        for s in (-1, 1):
+            m.block(cx, cy + s * (w / 2 + .14), z0, .30, .28, h * .72, mat)
+        for s in (-1, 1):
+            a, b = (cx, cy - s * w / 2), (cx, cy)
+            m.beam((a[0], a[1], z0 + h * .70), (b[0], b[1], z0 + h),
+                   .26, mat)
 
 
 def build(m, lod):
-    stone = material("Benezet limestone", (.47, .36, .17), .94,
+    stone = material("Benezet ochre limestone", (.505, .385, .195), .94,
                      double_sided=True)
-    trim = material("Benezet dressings", (.54, .43, .24), .92,
+    trim = material("Benezet dressings", (.565, .455, .265), .92,
                     double_sided=True)
+    course = material("Benezet weathered courses", (.355, .270, .145), .95,
+                      double_sided=True)
+    rubble = material("Broken pier core", (.405, .315, .165), .95,
+                      double_sided=True)
     dark = material("Chapel shadow", (.05, .048, .045), .96)
-    roof = material("Chapel stone roof", (.24, .22, .19), .93,
+    roof = material("Chapel stone roof", (.255, .225, .185), .93,
                     double_sided=True)
+    wood = material("Weathered chapel timber", (.095, .072, .050), .94)
 
     # hidden underwater slab filling the mapped bridge area for the plan check
     m.prism([(x, y, BASE) for x, y in RING],
@@ -132,50 +187,111 @@ def build(m, lod):
         # the mapped bulges carry cutwaters at the west piers and the chapel
         # pier only; the two eastern supports sit in the narrow mapped deck
         wide = x in (-78.0, -36.0, 5.0)
-        pier(m, x, stone, cutwaters=wide, depth=8.0 if wide else 5.0)
+        depth = 8.0 if wide else 5.0
+        pier(m, x, stone, cutwaters=wide, depth=depth)
+        if lod < 2 and wide:
+            pier_courses(m, x, stone, course, trim, depth=depth,
+                         cutwaters=True, protrude=.10)
 
-    # deck slab and parapets
-    m.block(0, CY, DECK - .6, 165.6, WIDTH, .6, stone)
+    # deck slab and parapets.  The west end is broken at the last pier; the
+    # east abutment runs into the Avignon bank.
+    m.block(0, CY, DECK - .6, 160.0, WIDTH, .6, stone)
     for y in (CY - WIDTH / 2 + .25, CY + WIDTH / 2 - .25):
-        m.block(0, y, DECK, 165.6, .5, 1.15, trim)
+        m.block(2.4, y, DECK, 157.2, .5, 1.15, trim)
+    # broken parapet head at the west end
+    for y in (CY - WIDTH / 2 + .25, CY + WIDTH / 2 - .25):
+        for i, h in ((0, .55), (1, .95), (2, .70)):
+            m.block(-76.2 + i * .75, y, DECK, .72, .5, h, stone)
     if lod < 2:
-        # parapet coping
+        # individual coping stones with a missing run at the broken end
         for y in (CY - WIDTH / 2 + .25, CY + WIDTH / 2 - .25):
-            m.block(0, y, DECK + 1.15, 165.6, .68, .22, stone)
+            x = -75.0
+            while x < 82.4:
+                seg = min(2.4, 82.4 - x)
+                m.block(x + seg / 2, y, DECK + 1.15, seg - .10, .58, .22,
+                        stone)
+                x += seg
+        # eroded coping / rubble at both ends
+        m.block(-77.0, CY, DECK + .9, 2.8, 6.8, .5, rubble)
+        m.block(81.2, CY, DECK + .6, 3.2, 4.4, .6, rubble)
 
-    # Chapel of Saint Nicholas on the second pier, upstream side.
+    # --- Broken west pier stub (the river end of the surviving fragment) ---
+    for i, (dx, ztop) in enumerate(((-75.6, CROWN - .7),
+                                    (-76.7, CROWN - 1.9),
+                                    (-77.7, CROWN - 3.2))):
+        m.block(dx, CY, BASE, 1.7, 4.2, ztop - BASE, rubble)
+        m.block(dx, CY, ztop, 1.9, 4.4, .34, course)
+    # a jagged fallen voussoir at the water line
+    m.block(-74.3, CY + 1.2, BASE + 1.2, 1.4, 1.0, .8, rubble)
+
+    # --- East abutment entering the Avignon bank ---------------------------
+    m.block(81.4, CY - .22, BASE, 2.8, 4.0, DECK + 1.0 - BASE, stone)
+    m.block(81.4, CY - .22, DECK + 1.0, 3.1, 4.2, .45, course)
+
+    # --- Chapel of Saint Nicholas on the second pier, upstream side -------
     cx, cy = 6.0, 5.3
-    m.block(cx, cy, DECK, 10.0, 6.0, 9.5, stone)
-    m.block(cx, cy, DECK + 9.5, 10.6, 6.6, .45, trim)
-    # stone gable roof along X
-    ym = cy
-    m.add([(cx - 5.0, cy - 3.0, DECK + 9.95),
-           (cx - 5.0, cy + 3.0, DECK + 9.95),
-           (cx - 5.0, ym, DECK + 12.2),
-           (cx + 5.0, cy - 3.0, DECK + 9.95),
-           (cx + 5.0, cy + 3.0, DECK + 9.95),
-           (cx + 5.0, ym, DECK + 12.2)],
+    body_top = DECK + 9.1
+    # plinth, body, corner pilasters, string course and eaves cornice
+    m.block(cx, cy, DECK, 10.4, 6.4, .55, trim)
+    m.block(cx, cy, DECK + .55, 10.0, 6.0, body_top - DECK - .55, stone)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            m.block(cx + sx * 4.82, cy + sy * 2.82, DECK + .55, .46, .46,
+                    body_top - DECK - .55, trim)
+    m.block(cx, cy, DECK + 4.65, 10.35, 6.35, .28, trim)
+    m.block(cx, cy, body_top, 10.55, 6.55, .40, trim)
+    # gable roof with a lead/stone ridge cap
+    ze = body_top + .40
+    m.add([(cx - 5.0, cy - 3.0, ze), (cx - 5.0, cy + 3.0, ze),
+           (cx - 5.0, cy, DECK + 12.2),
+           (cx + 5.0, cy - 3.0, ze), (cx + 5.0, cy + 3.0, ze),
+           (cx + 5.0, cy, DECK + 12.2)],
           [(0, 2, 1), (3, 4, 5), (0, 3, 5, 2), (2, 5, 4, 1)], roof)
-    # polygonal apse on the upstream side
+    m.block(cx, cy, DECK + 12.1, 10.4, .56, .32, trim)
+    # polygonal apse with vertical wall ribs and a ribbed half-cone roof
     n = 5
     ap = [(cx + 3.0 * math.cos(math.pi * (i / n - .5)),
-           cy + 2.7 + 2.0 * math.sin(math.pi * (i / n - .5)), DECK)
+           cy + 2.7 + 2.0 * math.sin(math.pi * (i / n - .5)))
           for i in range(n + 1)]
-    m.prism([(x, y, DECK) for x, y, _ in ap],
-            [(x, y, DECK + 9.5) for x, y, _ in ap], stone)
-    m.add([(x, y, DECK + 9.5) for x, y, _ in ap] + [(cx, cy + 6.6, DECK + 11.8)],
+    m.prism([(x, y, DECK) for x, y in ap],
+            [(x, y, body_top) for x, y in ap], stone)
+    for i, (x, y) in enumerate(ap):
+        m.block(x, y, DECK + .55, .30, .30, body_top - DECK - .55, trim)
+    apex = (cx, cy + 6.6, DECK + 11.8)
+    m.add([(x, y, body_top) for x, y in ap] + [apex],
           [(i, i + 1, n + 1) for i in range(n)] + [(n, 0, n + 1)], roof)
-    # lower chapel arch and upper window on the deck side
-    m.block(cx, cy - 3.05, DECK + .5, 3.0, .35, 4.8, dark)
-    m.block(cx, cy - 3.05, DECK + 5.6, 1.4, .35, 3.0, dark)
-    # small stone cross
-    m.block(cx, ym, DECK + 12.2, .18, .18, 1.4, trim)
-    m.block(cx, ym, DECK + 12.9, .9, .16, .16, trim)
+    for x, y in ap:
+        m.beam((x, y, body_top + .02), apex, .15, trim)
+    m.block(apex[0], apex[1], apex[2], .18, .18, 1.0, trim)
+    m.block(apex[0], apex[1], apex[2] + .75, .65, .14, .14, trim)
+    # recessed pointed lancet window on the deck (south) side
+    wz = DECK + 5.3
+    win = [(-.62, 0.0), (.62, 0.0), (.62, 2.15), (0.0, 2.95),
+           (-.62, 2.15)]
+    pointed_panel(m, [(cx + x, wz + z) for x, z in win],
+                  cy - 3.14, cy - 2.96, dark)
+    pointed_frame(m, cx, cy - 3.02, wz, 1.24, 2.95, True, trim)
+    m.block(cx, cy - 3.08, wz - .22, 1.7, .30, .24, trim)
+    # recessed pointed portal arch on the deck (south) side, under the lancet
+    pz = DECK + .7
+    por = [(-1.05, 0.0), (1.05, 0.0), (1.05, 2.55), (0.0, 3.40),
+           (-1.05, 2.55)]
+    pointed_panel(m, [(cx + x, pz + z) for x, z in por],
+                  cy - 3.14, cy - 2.96, dark)
+    pointed_frame(m, cx, cy - 3.02, pz, 2.10, 3.40, True, trim)
+    # small bell gable with an arched opening and a cross
+    m.block(cx, cy, DECK + 12.2, 1.7, .62, 1.45, stone)
+    m.block(cx, cy - .02, DECK + 12.35, .85, .20, 1.05, dark)
+    m.block(cx, cy, DECK + 13.65, 1.9, .70, .22, trim)
+    m.block(cx, cy, DECK + 13.87, .16, .16, 1.05, trim)
+    m.block(cx, cy, DECK + 14.55, .70, .14, .14, trim)
     if lod == 0:
         # a few voussoir joints on the cutwaters
         for x in SUPPORTS[1:-1]:
             for y in (-4.8, 4.8):
                 m.block(x, y, CROWN - 1.2, .5, 3.2, .3, trim)
+        # timber centring scar and chain slot under the chapel arch
+        m.block(cx, cy - 3.10, DECK + .35, 3.1, .18, .20, wood)
 
 
 if __name__ == "__main__":
