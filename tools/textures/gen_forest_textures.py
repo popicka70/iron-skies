@@ -13,7 +13,7 @@ and mid tiers share identical per-species hue, saturation and foliage grain.
 
 Outputs (in-house procedural, LICENSE-ASSETS.md):
     game/assets/forest/textures/leaf_atlas.png       1024x1024 RGBA, 4x4 cells
-    game/assets/forest/textures/impostor_atlas.png   1536x1280 RGBA, 6 cols x (512+512+256)
+    game/assets/forest/textures/impostor_atlas.png   1792x1280 RGBA, 7 cols x (512+512+256)
 """
 
 from __future__ import annotations
@@ -244,6 +244,17 @@ def _stamp_cluster(canvas: Image.Image, cluster: Image.Image,
     canvas.alpha_composite(stamp, (int(round(cx - d * 0.5)), int(round(cy - d * 0.5))))
 
 
+POPLAR_SPEC: dict = {
+    "id": "poplar",
+    "leaf": "broadleaf",
+    "height": 25.0,
+    "crownWidth": 4.2,
+    "trunkRadius": 0.34,
+    "trunkFraction": 0.14,
+    "palette": [88, 124, 48],
+}
+
+
 def _trunk_colour(species_id: str) -> tuple[int, int, int]:
     if species_id == "birch":
         return (176, 170, 158)
@@ -251,6 +262,8 @@ def _trunk_colour(species_id: str) -> tuple[int, int, int]:
         return (112, 74, 48)
     if species_id in ("spruce", "fir"):
         return (72, 54, 40)
+    if species_id == "poplar":
+        return (76, 68, 56)
     return (80, 64, 48)
 
 
@@ -265,7 +278,7 @@ def _render_impostor_side(item: dict, clusters: list[Image.Image],
     tree_h = float(item["height"])
     crown_w_m = float(item["crownWidth"])
     # Match BuildMid width formula so horizontal/vertical proportions match 1:1.
-    quad_w_m = max(crown_w_m * 1.15, tree_h * 0.46)
+    quad_w_m = 6.0 if item["id"] == "poplar" else max(crown_w_m * 1.15, tree_h * 0.46)
     px_per_m_y = (h - 14.0) / tree_h
     px_per_m_x = (w - 14.0) / quad_w_m
     base_y = h - 4.0
@@ -345,6 +358,30 @@ def _render_impostor_side(item: dict, clusters: list[Image.Image],
                                cx_l + rng.uniform(-10, 10), cy_l + rng.uniform(-8, 8),
                                diam * rng.uniform(0.84, 1.08),
                                rng.uniform(0.0, 360.0), lshade * rng.uniform(0.92, 1.06))
+    elif item["id"] == "poplar":
+        # Lombardy poplar (Populus nigra 'Italica'): tall, narrow fastigiate flame silhouette.
+        for side in (-1, 1):
+            by = base_y - trunk_h_m * px_per_m_y
+            draw.line((cx_mid, by + 10,
+                       cx_mid + side * crown_w_m * 0.16 * px_per_m_x,
+                       by - crown_h_m * 0.18 * px_per_m_y),
+                      fill=trunk_col + (255,), width=max(2, int(r1 * 1.4)))
+        flip = -1.0 if view == 1 else 1.0
+        layers = 22
+        for layer in range(layers):
+            t = layer / (layers - 1)   # 0 = lower skirt, 1 = spire apex
+            y = base_y - (trunk_h_m + crown_h_m * (0.02 + 0.96 * t)) * px_per_m_y
+            profile = (math.sin(math.pi * (0.14 + 0.84 * t)) ** 0.72) * (1.0 - 0.30 * t * t)
+            half_span = crown_w_m * 0.48 * px_per_m_x * profile
+            stamps = 1 if t > 0.78 or t < 0.08 else 3
+            for s in range(stamps):
+                u = 0.0 if stamps == 1 else (s / (stamps - 1) * 2.0 - 1.0)
+                sx = cx_mid + flip * u * half_span * 0.62 + rng.uniform(-3.0, 3.0)
+                sy = y + rng.uniform(-3.0, 3.0)
+                diam = max(24.0, half_span * 1.35 + 22.0 * (1.0 - 0.45 * t))
+                bright = (0.80 + 0.28 * t) * rng.uniform(0.92, 1.06)
+                _stamp_cluster(canvas, clusters[rng.randrange(len(clusters))],
+                               sx, sy, diam, rng.uniform(0.0, 360.0), bright)
     else:
         # Broadleaf (beech, oak, birch): irregular organic multi-lobe crown.
         for side in (-1, 1):
@@ -388,7 +425,7 @@ def _render_impostor_top(item: dict, clusters: list[Image.Image],
     canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     rng = random.Random(5100 + species_idx * 71)
     half = size * 0.5
-    max_r = size * 0.34
+    max_r = size * (0.23 if item["id"] == "poplar" else 0.34)
     # Outer ring first (slightly darker), inner apex second (slightly brighter).
     outer_n = 7 if item["leaf"] != "needle" else 8
     for i in range(outer_n):
@@ -396,7 +433,7 @@ def _render_impostor_top(item: dict, clusters: list[Image.Image],
         rad = max_r * rng.uniform(0.58, 0.82)
         sx = half + math.cos(ang) * rad
         sy = half + math.sin(ang) * rad
-        diam = size * rng.uniform(0.42, 0.54)
+        diam = size * rng.uniform(0.32 if item["id"] == "poplar" else 0.42, 0.42 if item["id"] == "poplar" else 0.54)
         _stamp_cluster(canvas, clusters[rng.randrange(len(clusters))],
                        sx, sy, diam, rng.uniform(0.0, 360.0), rng.uniform(0.84, 0.96))
     for i in range(4):
@@ -404,7 +441,7 @@ def _render_impostor_top(item: dict, clusters: list[Image.Image],
         rad = max_r * rng.uniform(0.12, 0.34)
         sx = half + math.cos(ang) * rad
         sy = half + math.sin(ang) * rad
-        diam = size * rng.uniform(0.44, 0.56)
+        diam = size * rng.uniform(0.34 if item["id"] == "poplar" else 0.44, 0.44 if item["id"] == "poplar" else 0.56)
         _stamp_cluster(canvas, clusters[rng.randrange(len(clusters))],
                        sx, sy, diam, rng.uniform(0.0, 360.0), rng.uniform(0.96, 1.08))
     return canvas
@@ -412,13 +449,20 @@ def _render_impostor_top(item: dict, clusters: list[Image.Image],
 
 def build_impostor_atlas(species: list[dict],
                          clusters_by_species: list[list[Image.Image]]) -> Image.Image:
-    """Build 1536x1280 RGBA impostor atlas: 2 side views (512 px each) + top crown (256 px)."""
-    width = IMPOSTOR_CELL_W * len(species)
+    """Build 1792x1280 RGBA impostor atlas: 6 forest species + Lombardy poplar (col 6)."""
+    poplar_palette = tuple(int(c) for c in POPLAR_SPEC["palette"])
+    poplar_clusters = [
+        render_leaf_cell("broadleaf", poplar_palette, seed=1799, dense_core=True),
+        render_leaf_cell("broadleaf", poplar_palette, seed=1806, dense_core=False),
+    ]
+    all_species = list(species) + [POPLAR_SPEC]
+    all_clusters = list(clusters_by_species) + [poplar_clusters]
+    width = IMPOSTOR_CELL_W * len(all_species)
     height = IMPOSTOR_SIDE_H * 2 + IMPOSTOR_TOP_H
     atlas = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-    for idx, item in enumerate(species):
+    for idx, item in enumerate(all_species):
         ox = idx * IMPOSTOR_CELL_W
-        clusters = clusters_by_species[idx]
+        clusters = all_clusters[idx]
         side0 = _render_impostor_side(item, clusters, idx, view=0)
         side1 = _render_impostor_side(item, clusters, idx, view=1)
         top = _render_impostor_top(item, clusters, idx)
