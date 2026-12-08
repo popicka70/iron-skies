@@ -19,7 +19,7 @@ columns that any agent can resume from this file.
 | --- | --- | --- | --- |
 | `spitfire-mk9` | Supermarine Spitfire LF Mk IX | fighter | flyable (spec 0006); MK392 JE-J exterior, 36,437 triangles; side/top IoU 0.9687/0.9773, worst cockpit pane distance 4.662 mm. [Matched captures, review rework and measurements](../media/aircraft/spitfire-mk9-astra/README.md); owner sign-off pending. |
 | `bf109-g6` | Messerschmitt Bf 109 G-6 | fighter | flyable (CC BY-SA 4.0 model) |
-| `p51d-25` | North American P-51D-25 | fighter | flyable |
+| `p51d-25` | North American P-51D-25 | fighter | flyable (photoreal exterior pass, 2026-12-08: CC BY 3.0 `lp41` mesh adapted in `build_p51d.py` + Protected ADR-0015 4K PBR bare-Alclad 352nd FG `PE-H` `473108` skin in `build_p51d_skin.py`; LOD0 54,211 tris, LOD1/2, `p51d-25_cockpit.glb` untouched) |
 | `ju88-a4` | Junkers Ju 88 A-4 | bomber | model + data; single engine model, no gunners |
 
 The flight model (`src/IronSkies.FlightModel/`) has one `EngineModel` per aircraft
