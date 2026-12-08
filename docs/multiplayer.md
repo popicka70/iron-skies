@@ -75,8 +75,17 @@ Measured on the development machine:
 clients welcome=64/64 joined=64
 ```
 
-The load test alternates Spitfires and Bf 109s. Aircraft type, component damage and the fire byte add ~0.4 MB/s at 64 players;
-per-client bandwidth stays under the 32 KB/s target.
+The load test alternates Spitfires and Bf 109s. Aircraft type, component damage and the fire byte add ~0.4 MB/s at 64 players in the flat-15 km baseline; tiered relevance management (`NetRelevanceScheduler`) brings 64-player steady-state outbound well under the 17 KB/s/client target.
+
+In-process deterministic snapshot load benchmarks (`NetRelevanceSchedulerTests`):
+
+| Scenario | Baseline (flat 15 km @ 30 Hz) | Tiered (`NetRelevanceScheduler`) | Tick time |
+| --- | --- | --- | --- |
+| 16 players (flat, 0–14 km turning) | 9.85 KB/s/client | 6.94 KB/s/client | 0.090 ms |
+| 64 players (flat, 0–14 km turning) | 28.14 KB/s/client | 11.09 KB/s/client | 0.936 ms |
+| 64 players (`--globe` ECEF, 0–14 km turning) | 28.25 KB/s/client | 11.20 KB/s/client | 1.058 ms |
+| 64 players (dense 2.4 km turning furball) | — | 15.59 KB/s/client | 1.753 ms |
+| 64 players (0–14 km + periodic combat promos) | — | 11.09 KB/s/client | 0.963 ms |
 
 Ack-based delta snapshots cut the 64-client worst case from 2.45 MB/s to ~1.5 MB/s
 (1.6×) while carrying aircraft type and component damage; 96-97% of snapshots are
@@ -176,10 +185,28 @@ only when they moved beyond the wire quantisation. The client stores the same hi
 reconstructs the full snapshot. The server sends a full keyframe at least once per second
 and whenever the acked baseline has expired, so clients always recover.
 
-**Interest management:** each client receives itself plus every aircraft within 15 km.
-Remote aircraft disappear from the client five seconds after they last appeared in a
-snapshot, which avoids flicker at the radius boundary. Deltas are computed per client
-after distance filtering, so interest changes are handled by the field masks.
+**Interest management (`NetRelevanceScheduler`):** each client always receives itself at
+30 Hz, plus other aircraft partitioned into distance tiers with hysteresis, staggered
+round-robin cadence, per-tier caps, and combat priority promotion (zero heap allocations,
+identical in flat ENU and `--globe` WGS84 ECEF metres):
+
+| Tier | Enter / Exit hysteresis | Cadence | Cap | Notes |
+| --- | --- | --- | --- | --- |
+| Tier 0 (Dogfight) | ≤ 3.0 km / > 3.5 km | 30 Hz (every 1 tick) | 12 peers | Nearest + promoted peers first; excess overflows to Tier 1 |
+| Tier 1 (Mid-range) | ≤ 8.0 km / > 8.5 km | 10 Hz (every 3 ticks) | 20 peers | Staggered `(recipientId + candidateId) % 3` |
+| Tier 2 (Distant) | ≤ 15.0 km / > 15.5 km | 3 Hz (every 10 ticks) | 63 peers | Staggered `(recipientId + candidateId) % 10` |
+| Outside | > 15.5 km | 0 Hz | — | Evicted on client 5 s after last seen |
+
+Newly entering peers promote to Tier 0 for 15 ticks (0.5 s) so remote interpolation starts
+immediately; weapon fire, gunner fire, damage/fire changes, store releases/detonations,
+and respawns promote the peer to Tier 0 for 30 ticks (1.0 s). Because per-peer snapshot
+histories store the exact subset sent on each tick, acked delta baselines stay exact across
+skipped ticks with no baseline resets and wire messages `1..25` remain byte-identical.
+
+Remote aircraft are smoothly interpolated per peer via `RemotePoseInterpolator` using
+server tick deltas (with C0 pose continuity across early arrivals and tier transitions)
+and clamped `alpha` in `[0, 1]` so distant 3–10 Hz aircraft glide without rubber-banding
+or sideways extrapolation during hard turns.
 
 ### Destructible buildings sync (spec 0022, [ADR-0016](adr/0016-destructible-buildings-sync.md))
 
@@ -288,7 +315,8 @@ the gunner is stepped locally and its projectiles are drawn from the pool (no wi
 - No accounts, matchmaking, admin commands or whitelist. Inputs are checked for
   finite values, monotonic sequence numbers and a 180/s rate limit; divergent server
   states respawn instead of poisoning snapshots.
-- Interest management is distance-based only; no relevance tiers yet.
+- Interest management uses three distance-and-priority relevance tiers (`NetRelevanceScheduler`)
+  up to 15.5 km; there is no global/continental relay beyond 15.5 km yet.
 - Server discovery is LAN broadcast only; there is no internet server list or whitelist
   yet.
 - Lag compensation is validated by the load test (clients run ≈1.2-1.4 ticks behind);
