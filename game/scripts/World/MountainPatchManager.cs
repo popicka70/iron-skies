@@ -172,18 +172,8 @@ public sealed class MountainPatchManager : ITerrainSource
     public double HalfExtent => _base.HalfExtent;
     public IReadOnlyList<TerrainLayer> Layers => _allLayers;
 
-    public double HeightAt(double eastMeters, double northMeters)
-    {
-        double result = _base.HeightAt(eastMeters, northMeters);
-
-        // _patchLayers is coarsest first, so a finer patch is applied last and wins.
-        foreach (TerrainLayer layer in _patchLayers)
-        {
-            result = CompositeTerrain.BlendLayer(result, layer, eastMeters, northMeters);
-        }
-
-        return result;
-    }
+    public double HeightAt(double eastMeters, double northMeters) =>
+        CompositeTerrain.HeightAtWithLayers(_base, _patchLayers, eastMeters, northMeters);
 
     /// <summary>
     /// Updates which patches should be resident. Returns true when the resident set

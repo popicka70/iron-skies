@@ -4635,6 +4635,7 @@ public partial class Main : Node3D
 
     private void ResetFlight()
     {
+        long handoffStart = Stopwatch.GetTimestamp();
         _structureCrashLogged = false;
         _aircraft?.ResetCombatFx();
         if (_replaying && _replayData is not null)
@@ -4781,8 +4782,10 @@ public partial class Main : Node3D
 
         // Load the patch under the spawn before sampling the ground and before
         // Prewarm builds the nearby chunk meshes.
+        long setFocusStart = Stopwatch.GetTimestamp();
         _terrain.SetFocus(
             new Vector3((float)east, 0.0f, (float)-north), immediatePatches: true);
+        double setFocusMs = (Stopwatch.GetTimestamp() - setFocusStart) * 1000.0 / Stopwatch.Frequency;
         if (dataStartApplied && startLocation?.Kind == StartLocationKind.Airfield)
         {
             double fwdE = Math.Sin(startHeadingRad);
@@ -4970,7 +4973,10 @@ public partial class Main : Node3D
             _clouds?.UpdateGlobe(
                 resetGlobe, _renderOrigin.East, _renderOrigin.North, _viewRange.OuterMeters);
         }
+        long prewarmStart = Stopwatch.GetTimestamp();
         _terrain.Prewarm(SimBridge.ToGodot(_sim.State.Position));
+        double terrainPrewarmMs = (Stopwatch.GetTimestamp() - prewarmStart) * 1000.0 / Stopwatch.Frequency;
+        long streamersStart = Stopwatch.GetTimestamp();
         _osm.SetFocus(
             _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
         _forests.Prewarm(_sim.State.Position.X, _sim.State.Position.Y,
@@ -4979,6 +4985,8 @@ public partial class Main : Node3D
             _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
         _airfields.SetFocus(
             _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
+        _terrain.CollectCompletedDetail();
+        double streamersMs = (Stopwatch.GetTimestamp() - streamersStart) * 1000.0 / Stopwatch.Frequency;
         var fighters = new AircraftSimulator[
             _enemies.Count + _bombers.Count + _wingmen.Count];
         int fighterIndex = 0;
@@ -5011,6 +5019,8 @@ public partial class Main : Node3D
         {
             BeginRecording();
         }
+        double handoffMs = (Stopwatch.GetTimestamp() - handoffStart) * 1000.0 / Stopwatch.Frequency;
+        GD.Print($"[spawn] handoff={handoffMs:0.0} ms (terrainFocus={setFocusMs:0.0} ms terrainPrewarm={terrainPrewarmMs:0.0} ms streamers={streamersMs:0.0} ms)");
     }
 
     /// <summary>Counts every renderable surface in an aircraft visual subtree (perf-box debug).</summary>

@@ -1,7 +1,7 @@
 # 0015 — View range grows with altitude
 
 **Status:** active
-**Updated:** 2026-12-05
+**Updated:** 2026-12-08
 **Area:** terrain, rendering, streaming
 
 ## Goal
@@ -333,8 +333,14 @@ Telemetry carries `viewOuterKm`, `farPlaneKm`, `farVerts`, `farTris`,
 
 ## Remaining work
 
-1. [ ] Optional: evaluate a 4 km angular step for sharper ridgelines (the 200 km
-   clear-weather outer band is now implemented — step 6).
+1. [x] Sharper far mountain ridgelines (`TerrainLodMath.ClipmapHalfCells` 48 → 72,
+   morph 44–68 steps, `ParentSampleMinSteps` 42): extends 800 m Ring 1 to 57.6 km and
+   1,600 m Ring 2 to 115.2 km (so Zugspitze 92 km, Aneto 100 km, and Monte Rosa 102 km
+   sit on 1,600 m posts instead of 3,200 m; 66,384 verts / 129,384 tris / 5.03 MB flat,
+   7.42 MB `--globe`; flat Alps `frame p50` +0.024 ms, `render-gpu p50` +0.031 ms;
+   `--globe` Alps `frame p50` +0.088 ms, `render-gpu p50` +0.116 ms, both ≤ +0.15 ms with
+   inland >25 m `GlobeSea` quad culling; `--globe-terrain-check` 0.122 mm edges,
+   50,184/50,184 land/sea grid; matched captures in `docs/media/view-range/ridgelines/`).
 2. [ ] Optional: terrain-cast the far silhouette into a horizon impostor when the far
    plane is reduced for performance modes.
 3. [x] Weather-preset hook (done, step 6): haze density and the far-mesh outer band are
@@ -342,9 +348,16 @@ Telemetry carries `viewOuterKm`, `farPlaneKm`, `farVerts`, `farTris`,
    sigma = 3.912/V, thinned above the haze top; outer = min(clear-weather range, 1.5x the
    effective visibility) up to 200 km. An absent visibility key keeps the altitude-only
    curve bit-identical.
-4. [ ] Before distributing optional regional imagery, verify spawn prewarm
-   latency and native 60 m tile seams. The capped atlas passed the round 2
-   steady frame-time gate; it did not fix the slow mixed-ring spawn handoff.
+4. [x] Mixed-ring spawn prewarm & decode latency: eliminated redundant coarse-layer
+   queries inside `blend == 1.0` interiors (`CompositeTerrain`, `MountainPatchManager`,
+   `TiledDetailTerrain`), replaced `GeodeticTerrain`/`TiledDetailTerrain` hot-path mutexes
+   with `ReaderWriterLockSlim`, removed `MemoryStream` double-buffers in `.r16`/tile reads,
+   parallelized `FarTerrainLod.Prewarm`, `TerrainWorld.Prewarm` near chunks (with 5×
+   finite-difference height reuse), `TiledDetailTerrain` immediate height + 3×3 JPEG
+   decode, `GeodeticImagery` page decode, and `ProjectGlobeLand`, and collected completed
+   detail ortho at prewarm/handoff (`[far] prewarm` flat Alps 915.5 → 263.4 ms, Pyrenees
+   1,177.9 → 214.4 ms, `--globe` Alps 1,180.5 → 558.7 ms, `alps-1944` 284.4 → 152.8 ms;
+   London 3×3 mixed-ring ortho latency 11,501 → 442 ms).
 
 ## Changelog
 
@@ -412,3 +425,15 @@ Telemetry carries `viewOuterKm`, `farPlaneKm`, `farVerts`, `farTris`,
   (3) Added axis-aligned mip + distance fading and large-scale ALG wear lanes / repair bays
   to `airfield.gdshader` (`AirfieldPspFadeModel`; 50 m waffle row-diff 3.33 → 0.41, −88%;
   16 px macro variation 4.53 → 7.06, +56%; airfield ground frame p50 +0.036 ms).
+- 2026-12-08 — sharper far ridgelines & spawn prewarm (remaining work 1 + 4) — raised
+  `TerrainLodMath.ClipmapHalfCells` 48 → 72 (`ParentSampleMinSteps = 42`, morph 44–68
+  steps; 66,384 verts / 129,384 tris / 5.03 MB flat, 7.42 MB `--globe`) so 80–115 km
+  Alpine/Pyrenees horizons sample 1,600 m posts (2× finer), plus >25 m inland `GlobeSea`
+  quad culling; parallelized `FarTerrainLod.Prewarm`, `TerrainWorld.Prewarm` (5× finite-diff
+  reuse), `TiledDetailTerrain` height+JPEG decode, `GeodeticImagery`, and `ProjectGlobeLand`,
+  added `blend == 1.0` interior early-outs, zero-copy `.r16`/tile decompression, and
+  `ReaderWriterLockSlim` read-mostly caches (`[far] prewarm` flat Alps 915.5 → 263.4 ms,
+  Pyrenees 1,177.9 → 214.4 ms, `--globe` Alps 1,180.5 → 558.7 ms; London 3×3 mixed-ring
+  ortho latency 11,501 → 442 ms; 3-run median `frame p50` / `render-gpu p50` deltas
+  +0.024 / +0.031 ms flat Alps and +0.088 / +0.116 ms `--globe` Alps; matched 1280×720
+  before/after JPEGs in `docs/media/view-range/ridgelines/`).
