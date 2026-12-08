@@ -86,14 +86,39 @@ between samples, clamped outside the table):
 
 | Coefficient | Depends on | Contributions |
 | --- | --- | --- |
-| `C_L` | α, Mach | base curve, flap delta, gear delta, propwash, ground-effect lift increment (Mach tuck pending) |
+| `C_L` | α, Mach | base curve, flap delta, gear delta, propwash, ground-effect lift increment |
 | `C_D` | α, Mach | parasite + induced (ground-effect reduced) + compressibility + flap/gear/radiator deltas |
-| `C_m` | α, Mach, q̂ | static stability, elevator, trim, power effects, buffet (above stall) |
-| `C_Y` | β | sideslip |
-| `C_l` | β, p̂, r̂ | dihedral effect, roll damping, aileron, roll due to rudder, buffet + wing drop (above stall) |
-| `C_n` | β, p̂, r̂ | weathercock stability, yaw damping, rudder, adverse yaw (aileron) |
+| `C_m` | α, Mach, q̂, α̂̇ | static stability, elevator (with `q̄`/Mach stiffening & stall washout), trim, `CmFlapsPerUnit`, `CmGear`, `CmAlphaDot`, buffet |
+| `C_Y` | β, p̂, r̂ | sideslip (`CyBetaPerRad`), fin offset (`finOffsetDeg`), rudder side force (`CyRudderPerRad`), `CyR`, `CyP` |
+| `C_l` | β, p̂, r̂ | dihedral effect, roll damping, aileron (with `q̄`/Mach stiffening & stall washout), roll due to rudder, `ClR`/`ClRPerCl`, `wingWashInDiffDeg`, buffet + smooth wing drop |
+| `C_n` | β, p̂, r̂ | weathercock stability, yaw damping, rudder (with `q̄`/Mach stiffening), adverse yaw, `CnP`/`CnPPerCl`, `CnAlphaSpin`, `finOffsetDeg` |
 
-`p̂ = p b / 2V`, `q̂ = q c̄ / 2V`, `r̂ = r b / 2V`.
+`p̂ = p b / 2V`, `q̂ = q c̄ / 2V`, `r̂ = r b / 2V`, `α̂̇ = α̇ c̄ / 2V`.
+
+**Asymmetric airframe rigging & dynamic stability (Spec 0023 Phases 1–2).** Opt-in fields
+(all default `0.0` for legacy bit-identity) let fixed-tab WW2 airframes fly hands-off in
+cruise without cockpit trim while meeting MIL-F-8785C Level 1 modal damping:
+- **Cruise rigging & tabs:** `finOffsetDeg` (fixed vertical-fin incidence offset adding
+  steady weathercock yaw/side-force bias), `wingWashInDiffDeg` (differential wing
+  incidence adding `0.125 · ClAlphaPerRad · Δi` roll bias), `engineSideCantDeg` /
+  `engineDownThrustDeg` (rotating the synthesized single-engine thrust vector and applying
+  propeller-arm moment), and ground-set `fixedAileronTabBias` / `fixedRudderTabBias` /
+  `fixedElevatorTabBias` (added before dynamic-pressure scaling, independent of cockpit
+  Spec 0019 trim limits).
+- **Dynamic derivatives:** `ClR` + `ClRPerCl · C_L` (roll due to yaw rate),
+  `CnP` + `CnPPerCl · C_L` (yaw due to roll rate), `CyR` / `CyP` / `CyRudderPerRad`
+  (lateral-directional damping and rudder side force), and `CmAlphaDot` (downwash-lag
+  pitch damping driven by a deterministic 1-pole filtered `α̇` in `AircraftSimulator`).
+- **Configuration pitch trim (Phase 5):** `CmFlapsPerUnit` and `CmGear` add flap- and
+  gear-deployment pitching moments (`ΔC_m = CmFlapsPerUnit · flaps + CmGear · gear`) so
+  extending flaps or gear shifts trim realistically without excessive ballooning.
+
+**High-speed control stiffening & Mach roll-off (Spec 0023 Phase 3).** Opt-in hinge-moment /
+aeroelastic stiffening attenuates pilot surface commands with dynamic pressure:
+`eff(q̄, q_ref) = 1 / (1 + (q̄ / q_ref)²)` using per-axis `aileronStiffeningQPa`,
+`elevatorStiffeningQPa`, and `rudderStiffeningQPa` (default `0` = `1.0`). Above
+`CriticalMach`, `machControlRolloff` additionally scales total control deflection by
+`clamp(1 − machControlRolloff · (M − M_cr), 0.25, 1.0)`.
 
 **Mach dimension (spec 0012 step 6).** `aero.csv` may be 1-D (alpha only, the original
 format) or 2-D (alpha × Mach). A 2-D file has the header `alpha_deg,mach,cl,cd,cm` and a
@@ -131,16 +156,23 @@ model blends (over a 3° band) into a flat-plate model:
 C_L = 2 sin α cos α        C_D = 2 sin² α
 ```
 
-with an opt-in **buffet and wing drop** (spec 0012 step 6 goal 3): above the stall a
-deterministic buffet (a small pitch/roll moment oscillation, a sum of incommensurate
-sinusoids of the simulation time — reproducible, allocation-free, no unseeded randomness)
-and an asymmetric **wing drop** (a steady roll moment that grows past the stall, its sign
-chosen deterministically from the sideslip angle β) are added, both bounded by their
-per-aircraft strength (`BuffetStrength` / `WingDropStrength`, default 0 = off) and vanishing
-below the stall. These apply **with or without** a 2-D (alpha × Mach) table — a Mach table
-carries the stall C_L/C_D/C_m, not the buffet oscillation or the wing drop, so only the
-compressibility terms are redundant with a Mach table. The buffet envelope is exposed as
-`FlightTelemetry.BuffetIntensity` so the game can later shake the camera from it.
+with an opt-in **buffet, smooth wing drop, control washout, and spin coupling**
+(spec 0012 step 6 goal 3 / spec 0023 phase 4):
+- **Pre-stall buffet (`buffetOnsetMarginDeg`):** when `0` (default), buffet starts only
+  above `α_stall`; when `> 0`, `AeroModel.BuffetBlend` ramps `FlightTelemetry.BuffetIntensity`
+  smoothly from `0` at `α_stall − margin` to `0.35` at `α_stall` and `1.0` at full stall
+  using a deterministic sum of incommensurate sinusoids of `_simTime`.
+- **Smooth wing drop (`wingDropBetaScaleDeg`, `wingDropBias`):** replaces discontinuous
+  `sgn(β)` with smooth `clamp(tanh(β / scale) + wingDropBias, −1, 1)` via
+  `DeterministicMath.Tanh` (preserving exact `sgn(β)` when both are `0`), bounded by
+  `WingDropStrength`.
+- **High-AoA washout & spin coupling:** `stallAileronWashout` and `stallElevatorWashout`
+  scale `ClAileronPerRad` and `CmElevatorPerRad` by `1 − washout · stallBlend` above
+  stall (`propwashTailQbar` elevator slipstream remains effective), while `cnAlphaSpin`
+  adds pro-spin yaw-roll coupling `cnAlphaSpin · stallBlend · p̂` for authentic spin entry
+  and `stick forward + opposite rudder` recovery.
+These apply **with or without** a 2-D (alpha × Mach) table — a Mach table carries the
+stall C_L/C_D/C_m, not buffet, wing drop, washout, or spin coupling.
 
 **Propwash** adds `Δq̄ = factor · T / S` over the wing (the slipstream dynamic pressure,
 with `T` the previous-step thrust), so lift and drag rise with power; this is what makes
@@ -148,13 +180,14 @@ the aircraft rotate and climb differently at high power. The factor is per-aircr
 (`PropwashLiftFactor`, default 0 = off).
 
 The slipstream also raises the **elevator and rudder** authority (spec 0012 remaining
-work 4): `PropwashTailFactor` (default 0) adds `factor · Σ(T_i / A_disc,i)` to the
-dynamic pressure used for the control moments only (not the stability derivatives),
-summed over the engines whose slipstream reaches the tail — those on the centreline,
-i.e. the lateral body offset within one propeller radius (`A_disc = π D²/4` from the
-engine's `PropellerDiameterM`). The term is the momentum-theory dynamic-pressure rise
-across the disc, `Δq = T / A_disc`; it matters most at high power and low speed (the
-takeoff roll) and fades as airspeed rises.
+work 4 / spec 0023 phase 5): `PropwashTailFactor` (default `0`, calibrated `0.20–0.25` on
+prop aircraft) adds `factor · Σ(T_i / A_disc,i)` to the dynamic pressure used for the
+control moments only (not the stability derivatives), summed over the engines whose
+slipstream reaches the tail — those on the centreline, i.e. the lateral body offset within
+one propeller radius (`A_disc = π D²/4` from the engine's `PropellerDiameterM`). When
+`slipstreamSwirlFactor > 0`, a minimum floor of `0.25` applies for tail slipstream. The term
+is the momentum-theory dynamic-pressure rise across the disc, `Δq = T / A_disc`; it matters
+most at high power and low speed (the takeoff roll) and fades as airspeed rises.
 
 **Ground effect** (spec 0012 remaining work 2) is implemented in `AeroModel`: within
 about one span of the terrain the induced drag is scaled by McCormick's factor
@@ -257,12 +290,22 @@ For engine *i* at `r_i` with unit axis `a_i`:
 T_i = clamp(η_i P_i / V_eff, 0, T_static_i)
 F_i = a_i T_i
 M_i = r_i × F_i − s_i Q_i a_i
-Q_i = P_i / ω_i,   ω_i = max(RPM_i, 1) · 2π / 60
+Q_i = P_i / ω_prop,i,   ω_prop,i = max(RPM_i · propellerGearRatio_i, 1) · 2π / 60
 ```
 
-`s_i` is +1 for `cw`, −1 for `ccw`, 0 when no rotation is declared. Thrust, moment and
-fuel burn are summed over engines; the same RPM lag, manifold, boost and thermal model
-runs per engine. One throttle/mixture/radiator input stays linked to all engines, with
+`s_i` is +1 for `cw`, −1 for `ccw`, 0 when no rotation is declared; `propellerGearRatio`
+defaults to `1.0` for legacy bit-identity (set to real reduction ratios `0.42–0.69` on
+opted-in piston aircraft). Two additional opt-in propeller couplings (default `0.0`) model
+takeoff/climb power asymmetry:
+- **`pFactorStrength`:** asymmetric blade angle-of-attack yaw/pitch moment proportional to
+  `pFactorStrength · s_i · T_i · R · clamp(V / 10, 0, 1)` acting through `sin(α)` (yaw)
+  and `sin(β)` (pitch).
+- **`slipstreamSwirlFactor`:** for centreline propellers (`SlipstreamReachesTail`), helical
+  wake swirl angle `Δβ_swirl = clamp(−slipstreamSwirlFactor · s_i · Q_i / (2 q_slip A_disc R), −0.35, 0.35)`
+  acting on the vertical tail at `q_fin = q̄ + tailPropwashFactor · T_i / A_disc`.
+
+Thrust, moment and fuel burn are summed over engines; the same RPM lag, manifold, boost and
+thermal model runs per engine. One throttle/mixture/radiator input stays linked to all engines, with
 per-engine overrides in the simulator API for AI and tests. A seized engine that is not
 feathered windmills with disc drag `½ρV²(πD²/4)·0.12`; feathering drops it to `0.015`
 (estimates). Combat hits map to the nearest engine by body position; the single-engine
@@ -383,14 +426,19 @@ uses a terrain-normal guide and puts the tyre force at the compressed patch.
 Damping ramps in over the first tenth of travel so a millimetre-deep contact
 does not transmit the full dashpot force in one tick. The last quarter of
 travel adds a [progressive elastomer bump stop](https://qks.cqu.edu.cn/cqdxzren/article/abstract/20201202)
-(quadratic spring force) and additional jounce damping.
-Beyond nominal stroke the spring retains the stop's terminal tangent; another
+(quadratic spring force) and additional jounce damping; during oleo extension
+(`compressionRate <= 0`), `GearLeg.ReboundDampingMultiplier` (default `1.0` = symmetric;
+calibrated `2.0–6.0` on landing-tuned types) scales dashpot damping to arrest landing
+rebounds. Beyond nominal stroke the spring retains the stop's terminal tangent; another
 quarter of nominal travel is available for elastic stop/tyre deformation.
 Support is `max(0, spring + damping)`: a light/rebounding wheel cannot pull
 against the runway or generate tyre grip from a tensile load.
 
-Rolling resistance and braking oppose wheel-frame longitudinal motion. Cornering
-force is linear in `tan(slip angle)` up to a shared saturation near 7 degrees,
+Rolling resistance and braking oppose wheel-frame longitudinal motion. `Controls` supports
+independent left/right wheel brakes (`BrakeLeft`, `BrakeRight`, `Q`/`E` and HOTAS toe-brake
+axes/buttons) routed to port (`Y < 0`) and starboard (`Y > 0`) braked legs, with exact
+fallback to symmetric `Controls.Brake` when both `BrakeLeft == 0` and `BrakeRight == 0`.
+Cornering force is linear in `tan(slip angle)` up to a shared saturation near 7 degrees,
 with a low-speed regularisation. Normalised braking and cornering demands share
 a [friction ellipse](https://doi.org/10.4271/2011-01-0094); rolling resistance is
 separate. Rudder rotates the steerable wheel frame rather than injecting a lateral
@@ -519,3 +567,20 @@ feeds the resulting `Controls` to each `AircraftSimulator`.
   server. Clients only present interpolated states; no formation wire messages are added.
 - The headless formation test injects only ordinary damage at leader loss. AI never sets
   aircraft position, orientation, velocity or acceleration directly.
+
+## 12. Manual stick shaping, network & replay (Spec 0023 Phase 5)
+
+- **Manual stick shaping (`Input/StickResponse.cs`):** Player control inputs in `Main.cs`
+  and `MultiplayerMain.cs` pass through monotonic cubic-linear expo
+  `ApplyExpo(x, expo) = (1 − expo)·x + expo·x³` (`GameSettings.StickExpo`, default
+  `DefaultStickExpo = 0.30`) and per-axis 1-pole `FilterAxis` smoothing (`τ` = `0.11 s`
+  elevator, `0.08 s` aileron, `0.12 s` rudder) for fine center precision without sluggish
+  lag or pilot-induced oscillation. AI pilots (`TakeoffPilot`, `FormationLeaderPilot`,
+  `FormationSlotPilot`) bypass manual stick shaping.
+- **Network input protocol (`NetProtocol.TypeInputBrakes = 15`):** Carries all three trim
+  axes, differential wheel brakes (`BrakeLeft`, `BrakeRight`), and store flags (`75` bytes);
+  `TryDecodeInputBrakes` falls back to legacy types `14` (`TypeInputTrim`), `12`
+  (`TypeInputStores`), and `1` (`TypeInput`) with differential brakes defaulting to `0.0`.
+- **Replay codec (`ReplayCodec` `Version6`):** Encodes `Version6` whenever any frame sets
+  `BrakeLeft` or `BrakeRight` non-zero, preserving `Version1..Version5` bit-identity when
+  differential brakes are unused.

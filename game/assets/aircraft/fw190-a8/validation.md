@@ -174,3 +174,16 @@ Recoil while all guns fire at 160 m/s: **\u2248 1.25 m/s\u00b2** (6 guns, 5.5 kN
 Take-off **878 m** (24 s, 68.3 m/s) with the new effects on; **1154 m** (27 s, 75.7 m/s)
 with the new effects off (main, new gear). The ground effect + propwash shorten the run;
 the torque is off (see Rotation above).
+
+## Spec 0023 Handling & Envelope Validation
+
+Verified by `FleetEnvelopeTests` (`240 Hz`, ISA calm air, clean config unless noted):
+
+| Category | Measured | Target / Acceptance |
+| --- | --- | --- |
+| Hands-off cruise (`2,000 m`, `60 s`, `80% Vmax` = `454.8 km/h`) | `max|p| = 0.0456 °/s`, `max|phi| = 0.846°`, `max|beta| = 0.017°` | `|p| <= 0.05 °/s`, `|phi| <= 3.0°`, `|beta| <= 0.3°` |
+| Modal damping (`2,000 m`, `85% Vmax` = `483.2 km/h`) | Dutch roll `ζ_d = 0.228` (`ζ_d·ω_nd = 1.334 rad/s`), short period `ζ_sp = 0.432` | `ζ_d >= 0.19`, `ζ_d·ω_nd >= 0.35`, `ζ_sp ∈ [0.35, 1.30]` |
+| Hard turn (`3.0 G` / `4.0 G` coord, `3.0 G` uncoord) | `3G` coord `|β_max| = 0.28°`, `p_p2p = 0.35 °/s`, `q_p2p = 0.05 °/s` (`4.0G`: `|β_max| = 0.28°`) | `|β_max| <= 2.5°`, `p_p2p <= 1.5 °/s`, `q_p2p <= 0.5 °/s` |
+| Roll rate (`1,000 m`, `300/450/600/700 km/h` IAS) | `62.9 / 98.4 / 115.3 / 115.6 °/s` (`700 km/h` = `115.6 °/s`) | Dynamic-pressure stiffening + class envelope |
+| Stall & spin (`3,000 m`) | Buffet margin `1.4°` (`13.6°` vs `15.0°` stall), `1G/3G` pre-stall `|p| = 5.6/4.5 °/s`, spin `max|r| = 67.6 °/s`, recovery loss `231.5 m` | Pre-stall buffet `1°–3°`, smooth break, loss `<= 300 m` |
+| Landing, trim & flat takeoff | `3 m/s` rebound `0.342 m`, rollout `Δhdg = 1.01°`, flap+gear `maxUpVz = 2.84 m/s`, takeoff `906 m` (`tick 6308`, hash `B96C72ACA8A498A6`) | Rebound `< 0.50 m`, `Δhdg < 5.0°`, `maxUpVz <= 3.0 m/s` |

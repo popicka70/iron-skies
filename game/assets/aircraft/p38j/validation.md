@@ -247,3 +247,16 @@ gate-driven fit; the panel is a featureless slab because column 7 is open.
   flaps/landing stall; clean-stall 115 mph.
 * Scheme: IWM FRE 2392, P-38J 42-68131 KI-V "Murph III", 55th FS, 20th FG,
   RAF Kings Cliffe, June 1944.
+
+## Spec 0023 Handling & Envelope Validation
+
+Verified by `FleetEnvelopeTests` (`240 Hz`, ISA calm air, clean config unless noted):
+
+| Category | Measured | Target / Acceptance |
+| --- | --- | --- |
+| Hands-off cruise (`2,000 m`, `60 s`, `80% Vmax` = `435.6 km/h`) | `max|p| = 0.0000 °/s`, `max|phi| = 0.000°`, `max|beta| = 0.000°` | `|p| <= 0.05 °/s`, `|phi| <= 3.0°`, `|beta| <= 0.3°` |
+| Modal damping (`2,000 m`, `85% Vmax` = `462.8 km/h`) | Dutch roll `ζ_d = 0.236` (`ζ_d·ω_nd = 0.962 rad/s`), short period `ζ_sp = 0.453` | `ζ_d >= 0.19`, `ζ_d·ω_nd >= 0.35`, `ζ_sp ∈ [0.35, 1.30]` |
+| Hard turn (`3.0 G` / `3.4 G` coord, `3.0 G` uncoord) | `3G` coord `|β_max| = 0.31°`, `p_p2p = 0.60 °/s`, `q_p2p = 0.18 °/s` (`3.4G`: `|β_max| = 0.31°`) | `|β_max| <= 2.5°`, `p_p2p <= 1.5 °/s`, `q_p2p <= 0.5 °/s` |
+| Roll rate (`1,000 m`, `300/450/600/700 km/h` IAS) | `26.8 / 35.3 / 35.2 / 31.2 °/s` (`700 km/h` = `31.2 °/s`) | Dynamic-pressure stiffening + class envelope |
+| Stall & spin (`3,000 m`) | Buffet margin `2.0°` (`14.0°` vs `16.0°` stall), `1G/3G` pre-stall `|p| = 0.7/0.0 °/s`, spin `max|r| = 29.9 °/s`, recovery loss `115.4 m` | Pre-stall buffet `1°–3°`, smooth break, loss `<= 300 m` |
+| Landing, trim & flat takeoff | `3 m/s` rebound `0.119 m`, rollout `Δhdg = 0.00°`, flap+gear `maxUpVz = 1.18 m/s`, takeoff `1166 m` (`tick 7344`, hash `22DE2136D6261D2F`) | Rebound `< 0.50 m`, `Δhdg < 5.0°`, `maxUpVz <= 3.0 m/s` |

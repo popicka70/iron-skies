@@ -168,3 +168,16 @@ dynamic checks (take-off, one-engine-out) are re-validated.
 
 One-engine-out (feathered, 2000 m, 110 m/s, rudder trim \u22120.225): max altitude error
 **8.7 m**, heading **\u22122.3\u00b0** (new effects on; new effects off (main): 8.9 m, \u22120.8\u00b0; bound \u00b13\u00b0). Take-off **1162 m** (32 s, 66.1 m/s) with the new effects on; **1181 m** (32 s, 66.8 m/s) with the new effects off (main, new gear). Three headless runs were identical (deterministic).
+
+## Spec 0023 Handling & Envelope Validation
+
+Verified by `FleetEnvelopeTests` (`240 Hz`, ISA calm air, clean config unless noted):
+
+| Category | Measured | Target / Acceptance |
+| --- | --- | --- |
+| Hands-off cruise (`2,000 m`, `60 s`, `80% Vmax` = `352.3 km/h`) | `max|p| = 0.0075 °/s`, `max|phi| = 0.130°`, `max|beta| = 0.002°` | `|p| <= 0.05 °/s`, `|phi| <= 3.0°`, `|beta| <= 0.3°` |
+| Modal damping (`2,000 m`, `85% Vmax` = `374.3 km/h`) | Dutch roll `ζ_d = 0.229` (`ζ_d·ω_nd = 0.716 rad/s`), short period `ζ_sp = 0.472` | `ζ_d >= 0.19`, `ζ_d·ω_nd >= 0.35`, `ζ_sp ∈ [0.35, 1.30]` |
+| Hard turn (`3.0 G` / `3.3 G` coord, `3.0 G` uncoord) | `3G` coord `|β_max| = 0.23°`, `p_p2p = 0.56 °/s`, `q_p2p = 0.12 °/s` (`3.3G`: `|β_max| = 0.23°`) | `|β_max| <= 2.5°`, `p_p2p <= 1.5 °/s`, `q_p2p <= 0.5 °/s` |
+| Roll rate (`1,000 m`, `300/450/600/700 km/h` IAS) | `19.8 / 27.1 / 26.2 / 22.8 °/s` (`700 km/h` = `22.8 °/s`) | Dynamic-pressure stiffening + class envelope |
+| Stall & spin (`3,000 m`) | Buffet margin `2.1°` (`13.9°` vs `16.0°` stall), `1G/3G` pre-stall `|p| = 1.3/0.0 °/s`, spin `max|r| = 18.9 °/s`, recovery loss `88.4 m` | Pre-stall buffet `1°–3°`, smooth break, loss `<= 300 m` |
+| Landing, trim & flat takeoff | `3 m/s` rebound `0.050 m`, rollout `Δhdg = 0.14°`, flap+gear `maxUpVz = 0.76 m/s`, takeoff `1027 m` (`tick 7302`, hash `BA6DDD7DEEC40BB8`) | Rebound `< 0.50 m`, `Δhdg < 5.0°`, `maxUpVz <= 3.0 m/s` |

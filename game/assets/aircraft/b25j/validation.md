@@ -125,3 +125,16 @@ the run. The remaining follow-up is the model's 13.2 % high lift-off speed.
 - *Pilot Training Manual for the Mitchell Bomber B-25* (USAAF, public domain):
   level-flight stall ~101 mph, the B-25J gun fit (fixed + flexible nose gun,
   four package guns, Bendix dorsal turret, waist guns, Bell M-7 tail turret).
+
+## Spec 0023 Handling & Envelope Validation
+
+Verified by `FleetEnvelopeTests` (`240 Hz`, ISA calm air, clean config unless noted):
+
+| Category | Measured | Target / Acceptance |
+| --- | --- | --- |
+| Hands-off cruise (`2,000 m`, `60 s`, `80% Vmax` = `335.4 km/h`) | `max|p| = 0.0378 °/s`, `max|phi| = 2.071°`, `max|beta| = 0.037°` | `|p| <= 0.05 °/s`, `|phi| <= 3.0°`, `|beta| <= 0.3°` |
+| Modal damping (`2,000 m`, `85% Vmax` = `356.3 km/h`) | Dutch roll `ζ_d = 0.256` (`ζ_d·ω_nd = 0.720 rad/s`), short period `ζ_sp = 0.455` | `ζ_d >= 0.19`, `ζ_d·ω_nd >= 0.35`, `ζ_sp ∈ [0.35, 1.30]` |
+| Hard turn (`1.6 G` / `1.6 G` coord, `1.6 G` uncoord) | `3G` coord `|β_max| = 0.94°`, `p_p2p = 0.58 °/s`, `q_p2p = 0.08 °/s` (`1.6G`: `|β_max| = 0.94°`) | `|β_max| <= 2.5°`, `p_p2p <= 1.5 °/s`, `q_p2p <= 0.5 °/s` |
+| Roll rate (`1,000 m`, `300/450/600/700 km/h` IAS) | `19.2 / 26.5 / 25.9 / 23.2 °/s` (`700 km/h` = `23.2 °/s`) | Dynamic-pressure stiffening + class envelope |
+| Stall & spin (`3,000 m`) | Buffet margin `2.2°` (`12.4°` vs `14.5°` stall), `1G/3G` pre-stall `|p| = 1.9/0.0 °/s`, spin `max|r| = 19.5 °/s`, recovery loss `165.3 m` | Pre-stall buffet `1°–3°`, smooth break, loss `<= 300 m` |
+| Landing, trim & flat takeoff | `3 m/s` rebound `0.000 m`, rollout `Δhdg = 0.06°`, flap+gear `maxUpVz = 0.64 m/s`, takeoff `1183 m` (`tick 8150`, hash `FE7980776836D0F9`) | Rebound `< 0.50 m`, `Δhdg < 5.0°`, `maxUpVz <= 3.0 m/s` |

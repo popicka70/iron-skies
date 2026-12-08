@@ -188,3 +188,16 @@ spec 0016 budget check is a later pass.
   production).
 - Drawing: US War Department FM 30-30 / BUAER 3, Supplement Two (August 1944),
   sheet 201, public domain; see `docs/art/aircraft-references.md`.
+
+## Spec 0023 Handling & Envelope Validation
+
+Verified by `FleetEnvelopeTests` (`240 Hz`, ISA calm air, clean config unless noted):
+
+| Category | Measured | Target / Acceptance |
+| --- | --- | --- |
+| Hands-off cruise (`2,000 m`, `60 s`, `80% Vmax` = `488.2 km/h`) | `max|p| = 0.0297 °/s`, `max|phi| = 0.862°`, `max|beta| = 0.004°` | `|p| <= 0.05 °/s`, `|phi| <= 3.0°`, `|beta| <= 0.3°` |
+| Modal damping (`2,000 m`, `85% Vmax` = `518.7 km/h`) | Dutch roll `ζ_d = 0.223` (`ζ_d·ω_nd = 1.661 rad/s`), short period `ζ_sp = 0.549` | `ζ_d >= 0.19`, `ζ_d·ω_nd >= 0.35`, `ζ_sp ∈ [0.35, 1.30]` |
+| Hard turn (`3.0 G` / `4.0 G` coord, `3.0 G` uncoord) | `3G` coord `|β_max| = 0.24°`, `p_p2p = 0.38 °/s`, `q_p2p = 0.04 °/s` (`4.0G`: `|β_max| = 0.24°`) | `|β_max| <= 2.5°`, `p_p2p <= 1.5 °/s`, `q_p2p <= 0.5 °/s` |
+| Roll rate (`1,000 m`, `300/450/600/700 km/h` IAS) | `88.8 / 102.8 / 108.7 / 105.1 °/s` (`700 km/h` = `105.1 °/s`) | Dynamic-pressure stiffening + class envelope |
+| Stall & spin (`3,000 m`) | Buffet margin `2.1°` (`12.9°` vs `15.0°` stall), `1G/3G` pre-stall `|p| = 3.7/9.4 °/s`, spin `max|r| = 24.7 °/s`, recovery loss `80.0 m` | Pre-stall buffet `1°–3°`, smooth break, loss `<= 300 m` |
+| Landing, trim & flat takeoff | `3 m/s` rebound `0.000 m`, rollout `Δhdg = 0.38°`, flap+gear `maxUpVz = 2.55 m/s`, takeoff `760 m` (`tick 5939`, hash `CCF9ED6B9327F998`) | Rebound `< 0.50 m`, `Δhdg < 5.0°`, `maxUpVz <= 3.0 m/s` |

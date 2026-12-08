@@ -201,3 +201,16 @@ expense.
   Luftwaffe scheme, generic Balkenkreuz only) overrides the type brief that
   asked for the documented 1944 marking. The photograph citation is retained
   for the unit/scheme, and the omission is recorded here and in `codes_note`.
+
+## Spec 0023 Handling & Envelope Validation
+
+Verified by `FleetEnvelopeTests` (`240 Hz`, ISA calm air, clean config unless noted):
+
+| Category | Measured | Target / Acceptance |
+| --- | --- | --- |
+| Hands-off cruise (`2,000 m`, `60 s`, `80% Vmax` = `329.3 km/h`) | `max|p| = 0.0125 °/s`, `max|phi| = 0.541°`, `max|beta| = 0.008°` | `|p| <= 0.05 °/s`, `|phi| <= 3.0°`, `|beta| <= 0.3°` |
+| Modal damping (`2,000 m`, `85% Vmax` = `349.8 km/h`) | Dutch roll `ζ_d = 0.242` (`ζ_d·ω_nd = 0.756 rad/s`), short period `ζ_sp = 0.612` | `ζ_d >= 0.19`, `ζ_d·ω_nd >= 0.35`, `ζ_sp ∈ [0.35, 1.30]` |
+| Hard turn (`2.2 G` / `2.4 G` coord, `2.2 G` uncoord) | `3G` coord `|β_max| = 0.44°`, `p_p2p = 0.50 °/s`, `q_p2p = 0.05 °/s` (`2.4G`: `|β_max| = 0.44°`) | `|β_max| <= 2.5°`, `p_p2p <= 1.5 °/s`, `q_p2p <= 0.5 °/s` |
+| Roll rate (`1,000 m`, `300/450/600/700 km/h` IAS) | `20.4 / 25.5 / 23.6 / 20.4 °/s` (`700 km/h` = `20.4 °/s`) | Dynamic-pressure stiffening + class envelope |
+| Stall & spin (`3,000 m`) | Buffet margin `2.5°` (`13.5°` vs `16.0°` stall), `1G/3G` pre-stall `|p| = 0.5/0.0 °/s`, spin `max|r| = 17.2 °/s`, recovery loss `49.7 m` | Pre-stall buffet `1°–3°`, smooth break, loss `<= 300 m` |
+| Landing, trim & flat takeoff | `3 m/s` rebound `0.000 m`, rollout `Δhdg = 0.03°`, flap+gear `maxUpVz = 0.62 m/s`, takeoff `1151 m` (`tick 7744`, hash `078DC28879CD6345`) | Rebound `< 0.50 m`, `Δhdg < 5.0°`, `maxUpVz <= 3.0 m/s` |

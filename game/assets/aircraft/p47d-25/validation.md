@@ -229,3 +229,16 @@ Recoil while all guns fire at 160 m/s: **\u2248 0.80 m/s\u00b2** (8 guns, 4.9 kN
 Take-off **1164 m** (33 s, 60.9 m/s) with the new effects on; **1170 m** (32 s, 65.7 m/s)
 with the new effects off (main, new gear). The P-47's thick wing and 16 kN static-thrust
 cap dominate, so the ground effect/propwash barely change the run.
+
+## Spec 0023 Handling & Envelope Validation
+
+Verified by `FleetEnvelopeTests` (`240 Hz`, ISA calm air, clean config unless noted):
+
+| Category | Measured | Target / Acceptance |
+| --- | --- | --- |
+| Hands-off cruise (`2,000 m`, `60 s`, `80% Vmax` = `460.4 km/h`) | `max|p| = 0.0306 °/s`, `max|phi| = 0.649°`, `max|beta| = 0.017°` | `|p| <= 0.05 °/s`, `|phi| <= 3.0°`, `|beta| <= 0.3°` |
+| Modal damping (`2,000 m`, `85% Vmax` = `489.1 km/h`) | Dutch roll `ζ_d = 0.228` (`ζ_d·ω_nd = 1.596 rad/s`), short period `ζ_sp = 0.543` | `ζ_d >= 0.19`, `ζ_d·ω_nd >= 0.35`, `ζ_sp ∈ [0.35, 1.30]` |
+| Hard turn (`3.0 G` / `4.0 G` coord, `3.0 G` uncoord) | `3G` coord `|β_max| = 0.09°`, `p_p2p = 0.53 °/s`, `q_p2p = 0.07 °/s` (`4.0G`: `|β_max| = 0.09°`) | `|β_max| <= 2.5°`, `p_p2p <= 1.5 °/s`, `q_p2p <= 0.5 °/s` |
+| Roll rate (`1,000 m`, `300/450/600/700 km/h` IAS) | `27.5 / 43.9 / 52.0 / 52.4 °/s` (`700 km/h` = `52.4 °/s`) | Dynamic-pressure stiffening + class envelope |
+| Stall & spin (`3,000 m`) | Buffet margin `2.2°` (`12.8°` vs `15.0°` stall), `1G/3G` pre-stall `|p| = 2.8/3.0 °/s`, spin `max|r| = 64.7 °/s`, recovery loss `243.4 m` | Pre-stall buffet `1°–3°`, smooth break, loss `<= 300 m` |
+| Landing, trim & flat takeoff | `3 m/s` rebound `0.025 m`, rollout `Δhdg = 0.82°`, flap+gear `maxUpVz = 2.48 m/s`, takeoff `1184 m` (`tick 9666`, hash `E6CED763BC32E9DC`) | Rebound `< 0.50 m`, `Δhdg < 5.0°`, `maxUpVz <= 3.0 m/s` |

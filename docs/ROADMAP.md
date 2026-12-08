@@ -52,12 +52,12 @@ simulation runs at 240 Hz with a stable 60 FPS render; CI is green on both OSes.
 - [x] Impact effects, decals and fleet contrails (all 26 aircraft via `FleetContrailModel` / `FleetContrailFx`)
 - Wind, turbulence, gusts
 - Validation harness: compare climb/speed/turn/stall vs published data
-- [ ] **Advanced flight characteristics and stability ([spec 0023](specs/0023-flight-handling-and-stability.md)):**
+- [x] **Advanced flight characteristics and stability ([spec 0023](specs/0023-flight-handling-and-stability.md)):**
       hands-off cruise stability via asymmetric airframe rigging (`finOffsetDeg`, `engineSideCantDeg`,
       `wingWashInDiffDeg`, P-factor/swirl), MIL-F-8785C Level 1 dynamic stability (`ClR`, `CnP`,
       `CyR`, `CmAlphaDot`) to eliminate hard-turn wobbling, high-Q control stiffening, smooth
       pre-stall buffet/wing-drop/spin dynamics, and flap/gear trim + differential braking across all
-      26 aircraft. Research audit complete in
+      26 aircraft (`FleetEnvelopeTests` 184/184 green). Research audit in
       [`docs/research/flight-handling-and-stability.md`](research/flight-handling-and-stability.md).
 - [x] **Regional variable weather and continental weather maps ([spec 0024](specs/0024-regional-variable-weather.md)):**
       continental weather maps across Europe (wind, clouds, thunderstorms, fog, rain, snowstorms)
