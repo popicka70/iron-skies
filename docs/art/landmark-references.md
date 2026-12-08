@@ -1013,6 +1013,91 @@ at the closer framings below.
 | Cathédrale Sainte-Cécile d'Albi | [From the W](../media/structures/albi.jpg), ~350 m, 330 m MSL: the dark brick fortress block, the round buttress turrets, the tall west tower, the Tarn and the brick bridge. The brick now reads warm brown-red. Flaws: the tower is a flat-topped block with a small lantern rather than the photograph's crown, the buttress caps read as pale pinnacles, and the cathedral is less dominant over the town than in the photograph. |
 | Oradour-sur-Glane church | [From the WSW](../media/structures/oradour.jpg), ~150 m, 315 m MSL: the roofless nave reads as a dark fire-blackened shell with stepped, ragged wall heads and an open top; the 19.4 m tower is a broken stump; the 17 `historic=ruins` houses of the village street (Presbytère, Halles, Grange Milord, Grange Bouchoule and unnamed shells) stand around it with no roofs, and the intact generic fabric inside the martyr-village core is suppressed, so no white roofed box remains next to the church. Flaws: at this range the low shells read as grey lines whose north faces are almost black, the church interior is a dark void, and the post-war memorial buildings outside the precinct stay generic. |
 
+### South-east France: R34 (1944)
+
+Seven `france-southeast-1944` authored GLBs, all standing in June 1944 and all
+using `replace_generic = false` with a precinct polygon. The pinned France
+extract (`france-261127.osm.pbf`, ODbL) supplies six footprints; the Fort de la
+Bastille uses a measured manual box because the fort has no closed OSM polygon
+(the OSM relation is a site relation of the walls and the cavalier). The two
+hill-crest sites (Fourvière, Clermont) and the two rocky sites (Besançon,
+Bastille) opt into `ground_fit = "max_skirt"`; the Hospices and the Vichy
+complex also use it for their smaller relief. Colours are interpretations from
+CC0/CC BY/public-domain photographs, none embedded; the models and precincts
+are Protected (ADR-0015).
+
+| Site | Plan, period and evidence |
+| --- | --- |
+| Basilique Notre-Dame de Fourvière, Lyon | OSM `way/29179429`; oriented envelope 75.67 × 31.95 m at 90.73°. Bossan's Romano-Byzantine basilica, 1872–96, 86 × 35 m with four octagonal towers and an apse (en.wikipedia infobox; fr.wikipedia). The OSM ring maps the church body with its tower bays, not the parvis; the four towers reach about 48 m (reasoned estimate from the 86 m length and the tower bays; no published height). The 5.6 m gilded Virgin on its lantern tower and the 1960s museum block are outside the ring and not modelled. |
+| Cathédrale Saint-Jean-Baptiste, Lyon | OSM `way/136200148`; envelope 88.74 × 50.90 m at 105.36°. 12th–15th c. Gothic cathedral on the Saône, 80 × 34 m, 32 m nave vault, 44 m west towers (fr.wikipedia). Twin flat-topped west towers, west rose and three portals, the five-sided chevet with four Romanesque turrets. The ring also includes the south cloister range, filled by a below-grade yard slab. |
+| Hospices de Beaune (Hôtel-Dieu) | OSM `relation/1681385`; envelope 98.17 × 56.73 m at 147.78°. Founded 1443 by Nicolas Rolin; the flamboyant Gothic courtyard ranges and the great Salle des Pauvres (about 50 × 14 × 16 m) with its inverted ship's-hull timber roof, the polychrome glazed-tile roofs and the chapel flèche (about 48 m) are the 1944 exterior (fr.wikipedia; PD roof photograph). The 1875 furniture and museum fittings are interior. |
+| Citadelle de Besançon | OSM `way/678700046`; envelope 652.22 × 288.30 m at 321.63°. Vauban's 1668–1711 citadel, 11 ha about 130 m above the Doubs; ramparts 15–20 m high and 5–6 m thick (fr.wikipedia); the Front Royal, bastioned fronts, chapel Saint-Étienne and barracks stood in 1944 (the site was a military prison and depot). The model is the wall band along the mapped enceinte, five projecting bastions, three bastion towers, the gatehouse, the chapel and two barracks ranges; the walls are carried 100 m down and the terrain hides the lower scarp. |
+| Cathédrale Notre-Dame-de-l'Assomption, Clermont-Ferrand | OSM `way/67517840`; envelope 91.44 × 45.41 m at 89.55°. Gothic cathedral begun 1248 in near-black Volvic lava; the west facade and twin spires (96.1 m) were completed by Viollet-le-Duc's pupil Anatole de Baudot in 1884; the transept's tour de la Bayette is the other high tower (en.wikipedia). The model is the dark vessel, the west front and twin spires, the Bayette tower, the flying buttresses and the polygonal chevet. |
+| Fort de la Bastille, Grenoble | Manual box 160 × 80 m at 50°, centre 45.198820, 5.724920; OSM `relation/6842208` is a site relation of the mapped city walls and `way/66621162` (Cavalier du Donjon), not a closed fort polygon. The fort is 264 m above the Isère at 476–491 m MSL (fr.wikipedia); the 19th-century fort (barracks 1827–38, powder magazine 1836) and the 1934 cable-car upper station are the 1944 state. The model is the paved terrace, retaining scarp, ramparts, cavalier, barracks, magazine, gatehouse and the 1934 station. |
+| Palais des Congrès - Opéra de Vichy | OSM `way/90594931`; envelope 62.84 × 123.27 m at 339.56°. The former Grand Casino (1865) and Charles Lecœur's opera house (1901) form one architectural continuation with the curved-pediment west front, Art Nouveau marquise, side pavilions, arched windows and dark mansard/dome (fr.wikipedia; CC BY 4.0 photograph). The 1995 congress-centre conversion is interior. Vichy was the seat of the French government in 1944; the building was in use and no regime flags or insignia are modelled. |
+
+Measured assets (LOD0/1/2 triangles, GLB bytes, plan IoU against the ring, centroid delta):
+
+| Landmark | Triangles | Bytes | Fit IoU | Centroid delta (E, N) m |
+| --- | --- | ---: | ---: | --- |
+| `bastille` | 1,895 / 1,125 / 512 | 195,188 | 0.9852 | (−0.000, −0.001) |
+| `besancon-citadelle` | 2,941 / 2,761 / 1,840 | 412,400 | 0.9762 | (−1.076, −1.070) |
+| `clermont-cathedral` | 5,559 / 3,527 / 1,459 | 527,692 | 0.9536 | (+0.835, −0.106) |
+| `fourviere` | 8,325 / 6,149 / 819 | 805,704 | 0.9603 | (+0.422, −0.249) |
+| `hospices-beaune` | 4,293 / 3,453 / 571 | 447,128 | 0.9249 | (−1.877, +0.462) |
+| `lyon-cathedral` | 10,017 / 6,271 / 1,013 | 912,980 | 0.9710 | (−0.030, −0.102) |
+| `vichy-opera` | 3,873 / 2,886 / 1,147 | 417,484 | 0.9055 | (+0.159, +2.206) |
+
+The four below-grade yard slabs (Lyon, Fourvière, Clermont, Vichy) and the
+ring-wide slabs at Besançon, the Hospices and the Bastille are ear-clipped and
+sit under the terrain; they exist only so the plan check measures the mapped
+footprint rather than the reduced authored massing. The model-only
+`<id>-model.jpg` renders are real-scale Blender views.
+
+Per-file list of the consulted photographs (Wikimedia Commons; none embedded,
+all checked downscaled before review):
+
+| File | Licence |
+| --- | --- |
+| `Lyon 5e - Montée Saint-Barthélemy - Vue sur la cathédrale Saint-Jean.jpg` | CC0 |
+| `Lyon - Notre-Dame de Fourvière 6919.jpg` | PD |
+| `Lyon - Notre-Dame de Fourvière 6921.jpg` | PD |
+| `Basilique Notre-Dame de Fourvière tower.jpg` | CC BY 4.0 |
+| `Hospices beaune toits1.jpg` | PD |
+| `Demi-lune du front royal, Citadelle de Besançon, Besançon, 2026.jpg` | CC0 |
+| `2011-06-12 15-55-00-vue-citadelle.jpg` | CC BY 3.0 |
+| `Cathédrale de Clermont-Ferrand , 26 août 98 (1898) 01 (cropped).jpeg` | PD |
+| `France, Clermont Ferrand, Cathédrale de Clermont Ferrand - A6201.jpg` | CC0 |
+| `Terrasse Bastille - Grenoble.JPG` | PD |
+| `Terrasse des géologues, Fort de la Bastille, Grenoble 01.jpg` | CC0 |
+| `Théâtre et Grand Casino Vichy 2016-08-25.jpg` | CC BY 4.0 |
+| `Assemblée nationale - Vichy, le 10 juillet 1940.jpg` | PD |
+
+Consulted-and-excluded by licence: the CC BY-SA 4.0 Vichy opera exterior and
+interior sets by TCY and Sebleouf (`Opéra de Vichy, arriere.jpg`,
+`Opéra de Vichy, façade rue du Casino.jpg`, `Vichy - Vue façade Opéra (août
+2019).jpg`), the CC BY-SA 4.0 Clermont cathedral series, the CC BY-SA 3.0
+Besançon citadel series, and the CC BY-SA 3.0/4.0 Grenoble Bastille sets. A
+CC0 "Operation dépistage Covid-19 au palais des Congrès - opéra de Vichy.jpg"
+was excluded on subject (a 2021 interior).
+
+#### In-engine review (R34)
+
+The seven 1280 × 720 captures (quality 82, Forward+, Radeon RX 9060 XT) are
+from cold starts on the flat `europe-1944` theatre with the fixed spawn camera
+at 70° FOV aimed at the landmark; the spawn distance and MSL altitude are in
+the capture script. The `<id>-model.jpg` renders are real-scale Blender views.
+
+| Site | View and honest reading |
+| --- | --- |
+| Lyon cathedral | [From the SW](../media/structures/lyon-cathedral.jpg): the long pale vessel with its dark slate roof, the buttressed south flank, the chevet turrets and the west front's rose read above the dense Vieux Lyon fabric. Flaws: at this range the twin west towers merge into the facade block, the roof is one smooth plane, and the stone is lighter than the photograph. |
+| Fourvière | [From the SW](../media/structures/fourviere.jpg): the white basilica with its four towers and tall slate cones sits on the hill crest above the city. Flaws: the detached lantern/bell tower with the gilded Virgin is not modelled (outside the OSM ring), the apse reads as a plain half-dome, and the roofscape is simplified. |
+| Hospices de Beaune | [From the SE](../media/structures/hospices-beaune.jpg): the steep polychrome-tiled courtyard ranges, the dormers and the tall chapel flèche read over the Beaune roofs. Flaws: the glazed-tile pattern is a coarse checker rather than the reference's diamonds, and the courtyard arcade is barely visible at this range. |
+| Citadelle de Besançon | [From the N](../media/structures/besancon-citadelle.jpg): the long rampart band follows the ridge, with the projecting bastions, the Front Royal gatehouse and the chapel tower. Flaws: the walls are a plain band without individual casemates at this range, and the lower scarp is hidden by the terrain (the intended effect) while the interior parade ground reads flat. |
+| Clermont cathedral | [From the W](../media/structures/clermont-cathedral.jpg): the near-black twin-spired mass and the Bayette tower dominate the hill. Flaws: in the sunlight the Volvic stone still reads mid-grey rather than black, the flying buttresses are thin sticks, and the spire surfaces are smooth. |
+| Fort de la Bastille | [From the SW](../media/structures/bastille.jpg): the walled terrace, the cavalier and the 1934 cable-car station read on the rocky shoulder above Grenoble. Flaws: the fort reads as a rectangular platform rather than the irregular tiered enceinte, and the retaining scarp is a plain dark face where the terrain falls away. |
+| Vichy Opéra | [From the NNW](../media/structures/vichy-opera.jpg): the long Belle Époque range, the central dome, the two curved-pediment pavilions and the marquise read along the park front. Flaws: the marquise is small and the entrance steps are lost at this distance; the mansard is a single dark mass without individual dormers reading. |
+
 ### Belarus: R30 (1944)
 
 Four authored landmarks of the Belarus batch (R30), on the same pipeline as
@@ -2816,3 +2901,44 @@ In-game 1280×720 noon Forward+ captures (`--theatre europe-1944 --weather calm`
 | Kapellbrücke | [From the ENE at 210 m](../media/structures/kapellbrucke.jpg) ([model](../media/structures/kapellbrucke-model.jpg)): shooting over the Reuss outlet (`brg=240°`) cleanly shows the full kinked pre-1993 wooden covered bridge and octagonal Wasserturm spanning between Rathausquai and Bahnhofstrasse with Pilatus behind (`base 435.5 m MSL`). Flaws: a faint water-surface seam/Seebrücke bridge deck line crosses the foreground basin, and the southern end of Kapellbrücke meets the Bahnhofstrasse embankment tightly above the shallow bank shadow. |
 | Basel Münster | [From the NW at 195 m](../media/structures/basel-munster.jpg) ([model](../media/structures/basel-munster-model.jpg)): the warm red Rhenish sandstone twin spires (`64.2 m`), green-and-ochre chevron tile roof pattern and open green cloister garth read clearly beside the Rhine and Wettsteinbrücke. Flaws: the east cloister wing abuts generic white Rittergasse blocks closely, and the chevron pattern is painted as simplified banded roof strips. |
 | Cathédrale Saint-Pierre | [From the SW at 185 m](../media/structures/st-pierre-geneva.jpg) ([model](../media/structures/st-pierre-geneva-model.jpg)): the Neoclassical Corinthian west portico, twin stone towers, 71.0 m green copper flèche and Chapelle des Macchabées read clearly above Geneva Old Town with Lake Geneva and the Salève behind (`base 409.4 m MSL`). Flaws: the sunlit limestone reads slightly bright cool-white against the warmer cream old-town roofs, and a generic steeple (`Auditoire` site) sits immediately behind the south tower. |
+
+### Poland East follow-ups (`poland-east-1944`, R23 mid-June 1944)
+
+Four **mid-June 1944** (pre-August-1944-Uprising / pre-July-1944-withdrawal) landmarks authored for R23 `poland-east-1944` (`--globe --theatre europe-1944`, colour-only PBR GLBs, `meshes/generate_lods = false`, 0 textures, zero flags/banners/insignia). Every site was verified with `owner_of_point` against `theatres/structures-regions.toml` -> `poland-east-1944` (Kraków/Wawel belongs to `poland-west-1944` and is excluded here). Built from the pinned `poland-261204.osm.pbf` extract and `europe-geodetic-1944` heights, with local `--landmarks-only` bundle rebuild (`42,659` cells, `9,137,244` records, `34,188` meshes, `222.7 MiB`, `9` landmarks, `0` skipped, `check_structures.py` `0 issue(s)`, digest `c70c19f38ffe457da149296bf9af85b41df9615452594b626e86d9a4ebb516a4`, `45,552` files) and regenerated `game/assets/starts/start_locations_landmarks.json` (`404` starts, `19` Poland).
+
+| Landmark | OSM anchor & height source | Kind & state (mid-June 1944) | LOD0/1/2 tris & GLB | Plan IoU & notes |
+| --- | --- | --- | --- | --- |
+| St John's Archcathedral, Warsaw (`st-johns-warsaw`) | `way/404052334` (`europe-geodetic-1944`, `109.4..115.3 m`, `ground_fit = "max_skirt"`) | `cathedral`, pre-Uprising 1939-repaired intact Gothic nave + copper choir flèche + **Adam Idźkowski 1837–42 English Neo-Gothic cream-stucco west facade** (4 octagonal crenellated turrets, rose window, triple porch; NOT post-1956 stepped brick gable) | `2,729 / 1,993 / 881` (`298,288 B`) | `0.9418`, `[-10.0, 38.4] m` |
+| Warsaw Barbican & Old Town Walls (`warsaw-barbican`) | `way/249395313` (`europe-geodetic-1944`, `104.2..106.0 m`, single-contact) | `castle`, **1937–38 Jan Zachwatowicz partial restoration**: 4-arch pointed moat bridge, western crenellated Barbican arc & gatehouse bastion, double western Old Town walls (`way/135770018`, `way/38091396`), `Baszta Prochowa` (`way/1564552440` with conical roof), short east wall stub (`way/30064670`); 1952–54 full eastern drum & 3 conical roofs omitted | `1,776 / 1,488 / 816` (`222,480 B`) | `0.1303` vs `way/249395313` alone (flanking walls + Powder Tower extend ~80 m across moat); `[-5.0, 20.4] m` |
+| Boyen Fortress, Giżycko (`boyen-fortress`) | `way/175612582` (`europe-geodetic-1944`, `120.6..151.2 m`, single-contact + embedded 25 m grid) | `castle`, intact 1844–56 Prussian six-bastioned star fortress: granite plinth, red-brick Carnot walls, tile coping, green grassy earthwork ramparts, 6 corner watchrooms, 6 caponiers, and all 18 interior barracks/Arsenal/granaries/workshops/casemates seated on 32 m terrain relief | `4,110 / 2,778 / 2,530` (`505,844 B`) | `0.2690` vs 663×627 m outer star ring (central parade ground left open natural terrain); `[-8.0, 33.1] m` |
+| Branicki Palace, Białystok (`branicki-palace`) | `way/242871669` (`europe-geodetic-1944`, `136.8..144.8 m`, `ground_fit = "max_skirt"`) | `chateau`, **intact mid-June 1944** Baroque U-shaped palace (burned later 23–27 July 1944 by retreating Wehrmacht): cream stucco, white trim, grey zinc *corps de logis*, twin green-copper bulbous domes, zinc chapel cupola, terracotta mansard side wings with dormers, flat balustrade end pavilions, stepped gravel *cour d'honneur* with twin reflecting basins | `4,336 / 3,052 / 988` (`449,372 B`) | `0.4033` vs `way/242871669` U-ring alone (stepped courtyard terrace fills the 8 m downhill *cour d'honneur*); `[-12.0, 24.5] m` |
+
+Per-file list of consulted Wikimedia Commons reference photographs (strictly PD, CC0 or CC BY; none embedded; CC BY-SA search results were skipped and excluded):
+
+| File | Site | Licence |
+| --- | --- | --- |
+| `File:Katedra.jpg` (Adam Idźkowski west facade) | St John's Archcathedral | Public domain |
+| `File:Kanonia Warszawa (01).jpg` | St John's Archcathedral | CC0 |
+| `File:2025 Warszawa widok z Varso na Stare Miasto, 3.jpg` | St John's Archcathedral | CC BY 4.0 |
+| `File:Barbakan10a.jpg` (1945 post-Uprising bridge ruin) | Warsaw Barbican | Public domain |
+| `File:Barbakan12a.jpg` | Warsaw Barbican | Public domain |
+| `File:Baszta pod nr. 22 przy ul. Nowomiejskiej (79570).jpg` | Baszta Prochowa | Public domain |
+| `File:2023 Warszawa Barbakan, 1.jpg`, `_3.jpg`, `_5.jpg` | Warsaw Barbican | CC BY 4.0 |
+| `File:Stare Miasto w Warszawie z lotu ptaka lata 60.jpg` | Warsaw Barbican | Public domain |
+| `File:Boyen5.JPG` | Boyen Fortress | Public domain |
+| `File:Feste boyen map.jpg` | Boyen Fortress | CC BY 3.0 |
+| `File:Feste boyen.JPG` | Boyen Fortress | CC BY 3.0 |
+| `File:20180120 151155 January 2018 in Białystok.jpg` | Branicki Palace | CC0 |
+| `File:20230730 175034 July 2023 in Białystok.jpg` | Branicki Palace | CC0 |
+| `File:20240601 130843 June 2024 in Białystok.jpg`, `130943`, `20240622 181012` | Branicki Palace | CC0 |
+| `File:Park Miniatur Zabytków Podlasia (1).jpg` | Branicki Palace | CC BY 3.0 pl |
+
+In-game 1280×720 noon Forward+ captures (`--globe --theatre europe-1944 --weather calm`, GPU-locked, `XDG_DATA_HOME` isolated) and studio renders:
+
+| Landmark | In-game review and honest flaws |
+| --- | --- |
+| St John's Archcathedral | [From the SW at 145 m](../media/structures/st-johns-warsaw.jpg) ([model](../media/structures/st-johns-warsaw-model.jpg)): Idźkowski's 1837–42 English Neo-Gothic west facade (twin crenellated inner nave turrets, rose window, aisle corner lanterns, triple entrance porch), steep copper-slate nave roof, east choir flèche, and neighbouring 1944 Warsaw Royal Castle shell read crisply above the Old Town (`base 118.0 m MSL`, 0 generic overlaps). Flaws: sunlit cream stucco still reads light warm-cream in noon sun; the lower half of the west porch is partially screened behind Świętojańska tenement roofs. |
+| Warsaw Barbican & Walls | [From the NNW at 92 m](../media/structures/warsaw-barbican.jpg) ([model](../media/structures/warsaw-barbican-model.jpg)): the 1937–38 Zachwatowicz semicircular brick Barbican western arc and gatehouse bastion, 4-arch moat bridge, double western Old Town walls, conical-roofed Baszta Prochowa, and short east wall stub sit cleanly in the cleared moat plaza (`base 104.0 m MSL`, 0 generic overlaps). Flaws: the pre-1952 moat plaza renders as flat grey-brown terrain without moat ditch relief; the truncated east arc is a simplified lower curve. |
+| Boyen Fortress | [From the SW at 640 m](../media/structures/boyen-fortress.jpg) ([model](../media/structures/boyen-fortress-model.jpg)): the 663×627 m Prussian six-bastioned star fortress (stone plinth, red-brick Carnot wall, Masurian earthwork ramparts, watchrooms, caponiers, and 18 interior barracks/Arsenal/granaries/casemates) follows the 32 m terrain relief cleanly between Lake Niegocin, pine forest, and Giżycko (`base 120.6 m MSL`, 25 generic interior records suppressed). Flaws: sunlit rampart grass reads slightly lighter sage than the forest floor; the open parade ground shows flat ground ortho without internal paths; `plan_iou = 0.2690` against the full star ring by design. |
+| Branicki Palace | [From the NE at 215 m](../media/structures/branicki-palace.jpg) ([model](../media/structures/branicki-palace-model.jpg)): the intact mid-June 1944 Baroque U-shaped palace (cream stucco, white pilasters, zinc *corps de logis*, twin green-copper bulbous domes, chapel cupola, terracotta mansard wings with dormers, flat balustrade end pavilions, and stepped gravel *cour d'honneur* with twin reflecting basins) reads cleanly ahead of the surviving generic Grand Gate and south wing pavilion (`base 145.0 m MSL`). Flaws: `max_skirt` seats `z = 0` at the uphill palace terrace so the open east forecourt apron still forms a visible retaining terrace step above the downhill slope; two tiny isolated generic huts sit in front of the forecourt. |
+

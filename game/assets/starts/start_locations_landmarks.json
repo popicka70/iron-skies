@@ -1181,6 +1181,20 @@
       "globe_only": false
     },
     {
+      "id": "landmark-fourviere",
+      "label": "Basilique Notre-Dame de Fourviere, Lyon",
+      "country": "France",
+      "kind": "landmark",
+      "lat": 45.739796,
+      "lon": 4.82256,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "france-southeast-1944",
+      "globe_only": false
+    },
+    {
       "id": "landmark-boulogne-basilica",
       "label": "Basilique Notre-Dame de l'Immaculée Conception",
       "country": "France",
@@ -1321,6 +1335,20 @@
       "globe_only": false
     },
     {
+      "id": "landmark-clermont-cathedral",
+      "label": "Cathedrale Notre-Dame-de-l'Assomption de Clermont-Ferrand",
+      "country": "France",
+      "kind": "landmark",
+      "lat": 45.75623,
+      "lon": 3.08578,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "france-southeast-1944",
+      "globe_only": false
+    },
+    {
       "id": "landmark-bordeaux-cathedral",
       "label": "Cathedrale Saint-Andre de Bordeaux",
       "country": "France",
@@ -1332,6 +1360,20 @@
       "airborne": true,
       "layer_id": "europe-1944",
       "region_id": "france-southwest-1944",
+      "globe_only": false
+    },
+    {
+      "id": "landmark-lyon-cathedral",
+      "label": "Cathedrale Saint-Jean-Baptiste de Lyon",
+      "country": "France",
+      "kind": "landmark",
+      "lat": 45.738226,
+      "lon": 4.827432,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "france-southeast-1944",
       "globe_only": false
     },
     {
@@ -2105,6 +2147,20 @@
       "globe_only": false
     },
     {
+      "id": "landmark-besancon-citadelle",
+      "label": "Citadelle de Besancon",
+      "country": "France",
+      "kind": "landmark",
+      "lat": 47.207705,
+      "lon": 6.03359,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "france-southeast-1944",
+      "globe_only": false
+    },
+    {
       "id": "landmark-carcassonne-cite",
       "label": "Cite de Carcassonne",
       "country": "France",
@@ -2175,6 +2231,20 @@
       "globe_only": false
     },
     {
+      "id": "landmark-bastille",
+      "label": "Fort de la Bastille, Grenoble",
+      "country": "France",
+      "kind": "landmark",
+      "lat": 45.176325,
+      "lon": 5.72492,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "france-southeast-1944",
+      "globe_only": false
+    },
+    {
       "id": "landmark-vaux-fort",
       "label": "Fort de Vaux",
       "country": "France",
@@ -2231,6 +2301,20 @@
       "globe_only": false
     },
     {
+      "id": "landmark-hospices-beaune",
+      "label": "Hospices de Beaune (Hotel-Dieu)",
+      "country": "France",
+      "kind": "landmark",
+      "lat": 46.999647,
+      "lon": 4.836616,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "france-southeast-1944",
+      "globe_only": false
+    },
+    {
       "id": "landmark-keroman-k1",
       "label": "Keroman I",
       "country": "France",
@@ -2284,6 +2368,20 @@
       "airborne": true,
       "layer_id": "europe-1944",
       "region_id": "champagne-lorraine-1944",
+      "globe_only": false
+    },
+    {
+      "id": "landmark-vichy-opera",
+      "label": "Palais des Congres - Opera de Vichy",
+      "country": "France",
+      "kind": "landmark",
+      "lat": 46.100724,
+      "lon": 3.419887,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "france-southeast-1944",
       "globe_only": false
     },
     {
@@ -4359,6 +4457,34 @@
       "globe_only": false
     },
     {
+      "id": "landmark-boyen-fortress",
+      "label": "Boyen Fortress, Gizycko",
+      "country": "Poland",
+      "kind": "landmark",
+      "lat": 54.009549,
+      "lon": 21.748585,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "poland-east-1944",
+      "globe_only": false
+    },
+    {
+      "id": "landmark-branicki-palace",
+      "label": "Branicki Palace, Bialystok",
+      "country": "Poland",
+      "kind": "landmark",
+      "lat": 53.108212,
+      "lon": 23.165384,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "poland-east-1944",
+      "globe_only": false
+    },
+    {
       "id": "landmark-brest-fortress",
       "label": "Brest Fortress — Kholm Gate and barracks ring",
       "country": "Poland",
@@ -4457,6 +4583,20 @@
       "globe_only": false
     },
     {
+      "id": "landmark-st-johns-warsaw",
+      "label": "St John's Archcathedral, Warsaw",
+      "country": "Poland",
+      "kind": "landmark",
+      "lat": 52.226413,
+      "lon": 21.013624,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "poland-east-1944",
+      "globe_only": false
+    },
+    {
       "id": "landmark-krakow-st-marys",
       "label": "St Mary's Basilica, Kraków",
       "country": "Poland",
@@ -4482,6 +4622,20 @@
       "airborne": true,
       "layer_id": "europe-1944",
       "region_id": "poland-west-1944",
+      "globe_only": false
+    },
+    {
+      "id": "landmark-warsaw-barbican",
+      "label": "Warsaw Barbican and Old Town Walls",
+      "country": "Poland",
+      "kind": "landmark",
+      "lat": 52.228127,
+      "lon": 21.010159,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "poland-east-1944",
       "globe_only": false
     },
     {
