@@ -88,6 +88,8 @@
   "boostLimitSeconds": 180,
   "coolantMaxC": 120,
   "oilMaxC": 90,
+  "mixtureLeaningEnabled": true,
+  "autoMixtureControl": true,
   "trim": {
     "elevator": true,
     "aileron": false,
