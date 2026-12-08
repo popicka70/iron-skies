@@ -125,6 +125,54 @@ def _add_window_row_u(mesh: lm.Mesh, f: Frame, u_face: float, normal_u: float,
         f.box(mesh, u0, u1, v - w * 0.5, v + w * 0.5, z0, z1, mat_dark)
 
 
+def _arched_panel_v(mesh: lm.Mesh, f: Frame, uc: float, v: float, z0: float,
+                    width: float, height: float, mat, normal_v: float,
+                    segs: int = 8) -> None:
+    """Flat arched panel in the frame's (u, z) plane, facing +/- v."""
+    r = width * 0.5
+    h = height - r
+    pts = [(uc - r, z0), (uc + r, z0), (uc + r, z0 + h)]
+    for i in range(1, segs):
+        a = math.pi * i / segs
+        pts.append((uc + r * math.cos(a), z0 + h + r * math.sin(a)))
+    pts += [(uc - r, z0 + h), (uc - r, z0)]
+    start = len(mesh.verts)
+    for u, z in pts:
+        x, y = f.pt(u, v)
+        mesh.verts.append((x, y, z))
+    face = tuple(range(len(pts))) if normal_v < 0 else tuple(
+        reversed(range(len(pts))))
+    mesh.add_faces(start, [face], mat)
+
+
+def _arched_window_south(mesh: lm.Mesh, f: Frame, uc: float, v_face: float,
+                         z0: float, width: float, height: float,
+                         mats: dict, lod: int, *, inset: float = 0.28) -> None:
+    """A recessed arched ground-floor window in a rusticated south wall."""
+    r = width * 0.5
+    h = height - r
+    segs = 8 if lod == 0 else 5
+    _arched_panel_v(mesh, f, uc, v_face + inset - 0.015, z0, width, height,
+                    mats["dark"], -1.0, segs)
+    # Stone jambs, sill and archivolt sit flush with the original wall face.
+    for u0, u1 in ((uc - r - 0.14, uc - r), (uc + r, uc + r + 0.14)):
+        f.box(mesh, u0, u1, v_face, v_face + inset, z0 - 0.10,
+              z0 + h + 0.10, mats["trim"])
+    f.box(mesh, uc - r - 0.16, uc + r + 0.16, v_face, v_face + inset,
+          z0 - 0.18, z0, mats["trim"])
+    if lod <= 1:
+        for i in range(segs):
+            a0 = math.pi - math.pi * i / segs
+            a1 = math.pi - math.pi * (i + 1) / segs
+            p0 = f.pt(uc + r * math.cos(a0), v_face + inset * 0.48)
+            p1 = f.pt(uc + r * math.cos(a1), v_face + inset * 0.48)
+            mesh.beam((p0[0], p0[1], z0 + h + r * math.sin(a0)),
+                      (p1[0], p1[1], z0 + h + r * math.sin(a1)),
+                      0.18, mats["trim"], depth=inset * 0.72, sides=4)
+        f.box(mesh, uc - 0.14, uc + 0.14, v_face, v_face + inset,
+              z0 + h + r - 0.08, z0 + h + r + 0.24, mats["trim"])
+
+
 def _add_cylinder(mesh: lm.Mesh, cx: float, cy: float, z0: float, z1: float,
                   r0: float, r1: float, segs: int, mat) -> None:
     lower = []
@@ -334,14 +382,27 @@ def _build_central_parliament(mesh: lm.Mesh, mats: dict, lod: int) -> None:
     l_segs = 8
     _add_cylinder(mesh, dcx, dcy, 57.0, 58.0, 3.2, 3.0, l_segs, trim)
     _add_cylinder(mesh, dcx, dcy, 58.0, 60.6, 2.5, 2.5, l_segs, dark)
-    for i in range(8):
-        a = 2.0 * math.pi * i / 8.0
-        px = dcx + 2.55 * math.cos(a)
-        py = dcy + 2.55 * math.sin(a)
-        f.box(mesh, px - 0.32, px + 0.32, py - 0.32, py + 0.32, 58.0, 60.6, trim)
+    # Sixteen slim lantern ribs instead of eight heavy corner strips.
+    if lod <= 1:
+        n_rib = 16 if lod == 0 else 8
+        for i in range(n_rib):
+            a = 2.0 * math.pi * i / n_rib
+            px = dcx + 2.55 * math.cos(a)
+            py = dcy + 2.55 * math.sin(a)
+            f.box(mesh, px - 0.085, px + 0.085, py - 0.085, py + 0.085,
+                  58.0, 60.6, trim)
+        # Moulded collar rings and a ribbed ogee cap.
+        _add_cylinder(mesh, dcx, dcy, 57.92, 58.14, 3.18, 3.04, l_segs, trim)
+        _add_cylinder(mesh, dcx, dcy, 60.48, 60.72, 2.86, 2.70, l_segs, trim)
+        for i in range(8):
+            a = 2.0 * math.pi * i / 8.0
+            p0 = (dcx + 2.42 * math.cos(a), dcy + 2.42 * math.sin(a), 61.40)
+            p1 = (dcx + 1.06 * math.cos(a), dcy + 1.06 * math.sin(a), 62.52)
+            mesh.beam(p0, p1, 0.09, brass, depth=0.08, sides=4)
     _add_cylinder(mesh, dcx, dcy, 60.6, 61.3, 2.9, 2.8, l_segs, trim)
     _add_cylinder(mesh, dcx, dcy, 61.3, 62.6, 2.5, 1.0, l_segs, copper)
-    _add_cylinder(mesh, dcx, dcy, 62.6, 64.0, 0.45, 0.08, 6, brass)
+    _add_cylinder(mesh, dcx, dcy, 62.6, 63.4, 0.45, 0.20, 6, brass)
+    _add_cylinder(mesh, dcx, dcy, 63.4, 64.0, 0.12, 0.04, 6, brass)
 
 
 def _build_connecting_gallery(mesh: lm.Mesh, mats: dict, side: int, lod: int) -> None:
@@ -406,8 +467,15 @@ def _build_flanking_wing(mesh: lm.Mesh, mats: dict, side: int, lod: int) -> None
     ridge_h = 23.2
 
     # 1. South terrace spine (deep Bundesterrasse retaining base down to -22.5 m).
-    f.box(mesh, u_lo, u_hi, v_s, v_n_spine, BASE_SOUTH, 6.2, rustic)
-    f.box(mesh, u_lo, u_hi, v_s, v_n_spine, 6.2, eave_h, stone)
+    # The rusticated lower wall is set back 0.28 m and the projecting courses,
+    # arcade piers and window archivolts return to the surveyed face, so the
+    # plan envelope is unchanged while the base reads as real masonry bays.
+    rustic_inset = 0.28
+    f.box(mesh, u_lo, u_hi, v_s + rustic_inset, v_n_spine, BASE_SOUTH, 6.2,
+          rustic)
+    # Recessed balustrade band at terrace level, then the flush upper wall.
+    f.box(mesh, u_lo, u_hi, v_s + 0.30, v_n_spine, 6.2, 7.4, stone)
+    f.box(mesh, u_lo, u_hi, v_s, v_n_spine, 7.4, eave_h, stone)
     f.box(mesh, u_lo - 0.35, u_hi + 0.35, v_s - 0.35, v_n_spine + 0.35, eave_h, eave_h + 0.9, trim)
     f.hip_roof(mesh, u_lo, u_hi, v_s, v_n_spine, eave_h + 0.9, ridge_h, slate, ridge_inset=5.8)
 
@@ -441,11 +509,35 @@ def _build_flanking_wing(mesh: lm.Mesh, mats: dict, side: int, lod: int) -> None
         f.hip_roof(mesh, -158.4, -154.4, 12.0, 29.0, eave_h, ridge_h - 1.5, slate, ridge_inset=2.0)
 
     if lod <= 1:
-        # South Bundesterrasse window bays
+        # Rusticated lower arcade with deep arched ground-floor windows.
         n_bays = 16 if lod == 0 else 9
         step = (u_hi - u_lo - 10.0) / max(1, n_bays - 1)
         south_us = [u_lo + 5.0 + i * step for i in range(n_bays)]
-        _add_window_row(mesh, f, south_us, v_s, -1.0, 1.6, 1.5, 4.6, dark)
+        for z0, z1 in ((0.0, 0.42), (4.82, 5.06), (5.94, 6.20)):
+            f.box(mesh, u_lo + 0.5, u_hi - 0.5, v_s, v_s + rustic_inset,
+                  z0, z1, mats["rustic_light"])
+        piers = ([u_lo + 2.2]
+                 + [0.5 * (a + b) for a, b in zip(south_us, south_us[1:])]
+                 + [u_hi - 2.2])
+        for u in piers:
+            f.box(mesh, u - 0.36, u + 0.36, v_s, v_s + rustic_inset, 0.42,
+                  5.94, mats["rustic_light"])
+        for u in south_us:
+            _arched_window_south(mesh, f, u, v_s, 1.15, 1.55, 3.35, mats,
+                                 lod, inset=rustic_inset)
+        # Bundesterrasse balustrade in the recessed band at terrace level.
+        f.box(mesh, u_lo, u_hi, v_s, v_s + 0.30, 6.20, 6.38, trim)
+        f.box(mesh, u_lo, u_hi, v_s, v_s + 0.30, 7.16, 7.36, trim)
+        n_bal = max(4, int((u_hi - u_lo) / 0.85))
+        for i in range(n_bal + 1):
+            u = u_lo + (u_hi - u_lo) * i / n_bal
+            f.box(mesh, u - 0.055, u + 0.055, v_s + 0.10, v_s + 0.24, 6.38,
+                  7.16, trim)
+        n_post = max(2, int((u_hi - u_lo) / 4.0))
+        for i in range(n_post + 1):
+            u = u_lo + (u_hi - u_lo) * i / n_post
+            f.box(mesh, u - 0.14, u + 0.14, v_s + 0.06, v_s + 0.26, 6.20,
+                  7.36, trim)
         _add_window_row(mesh, f, south_us, v_s, -1.0, 1.7, 7.6, 11.4, dark)
         _add_window_row(mesh, f, south_us, v_s, -1.0, 1.5, 13.2, 16.4, dark)
         # North courtyard window bays
@@ -463,10 +555,13 @@ def _build_flanking_wing(mesh: lm.Mesh, mats: dict, side: int, lod: int) -> None
 
 def build(mesh: lm.Mesh, lod: int) -> None:
     mats = {
-        "stone": lm.material("BernSandstone", (0.31, 0.30, 0.25), 0.88),
-        "rustic": lm.material("BernRusticStone", (0.24, 0.23, 0.20), 0.92),
-        "trim": lm.material("BernStoneTrim", (0.36, 0.345, 0.29), 0.84),
-        "copper": lm.material("BundeshausCopper", (0.14, 0.33, 0.25), 0.58, metallic=0.15),
+        # Warm greenish-buff Bernese Molasse; the old palette read cool grey in
+        # shade and sun. Trim and rustication keep the same hue family.
+        "stone": lm.material("BernSandstone", (0.365, 0.330, 0.245), 0.88),
+        "rustic": lm.material("BernRusticStone", (0.290, 0.262, 0.202), 0.92),
+        "rustic_light": lm.material("BernRusticCourse", (0.335, 0.303, 0.232), 0.90),
+        "trim": lm.material("BernStoneTrim", (0.420, 0.385, 0.300), 0.84),
+        "copper": lm.material("BundeshausCopper", (0.145, 0.335, 0.255), 0.58, metallic=0.15),
         "brass": lm.material("DomeRibsGold", (0.48, 0.38, 0.16), 0.42, metallic=0.65),
         "slate": lm.material("BernSlateRoof", (0.12, 0.125, 0.135), 0.78),
         "dark": lm.material("RecessWindow", (0.045, 0.045, 0.05), 0.95),

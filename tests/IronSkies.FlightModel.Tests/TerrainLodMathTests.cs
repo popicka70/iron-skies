@@ -73,46 +73,113 @@ public sealed class TerrainLodMathTests
     public void ClipmapRings_ExactParentGridAlignmentAndWatertightMorphBoundaries()
     {
         var rng = new Random(42);
-        for (int trial = 0; trial < 25; trial++)
+        foreach (double outerRange in new[] { 150_000.0, 200_000.0 })
         {
-            double fe = (rng.NextDouble() - 0.5) * 2_000_000.0;
-            double fn = (rng.NextDouble() - 0.5) * 2_000_000.0;
-            var rings = TerrainLodMath.BuildClipmapRings(fe, fn, 150_000.0);
-            Assert.Equal(4, rings.Length);
-            Assert.True(rings[^1].MaxEast - rings[^1].CenterEast >= 150_000.0);
-
-            for (int k = 0; k < rings.Length - 1; k++)
+            for (int trial = 0; trial < 25; trial++)
             {
-                var r = rings[k];
-                var parent = rings[k + 1];
-                Assert.Equal(r.StepMeters * 2.0, parent.StepMeters);
+                double fe = (rng.NextDouble() - 0.5) * 2_000_000.0;
+                double fn = (rng.NextDouble() - 0.5) * 2_000_000.0;
+                var rings = TerrainLodMath.BuildClipmapRings(fe, fn, outerRange);
+                Assert.Equal(TerrainLodMath.RingCountForOuter(outerRange), rings.Length);
+                Assert.True(rings[^1].MaxEast - rings[^1].CenterEast >= outerRange);
 
-                // Ring k's outer edges must be exact integer multiples of parent's step
-                // and strictly inside parent's outer square.
-                Assert.Equal(0.0, System.Math.Abs(r.MinEast % parent.StepMeters), 6);
-                Assert.Equal(0.0, System.Math.Abs(r.MaxEast % parent.StepMeters), 6);
-                Assert.Equal(0.0, System.Math.Abs(r.MinNorth % parent.StepMeters), 6);
-                Assert.Equal(0.0, System.Math.Abs(r.MaxNorth % parent.StepMeters), 6);
-                Assert.True(r.MinEast > parent.MinEast && r.MaxEast < parent.MaxEast);
-                Assert.True(r.MinNorth > parent.MinNorth && r.MaxNorth < parent.MaxNorth);
-
-                // Even with maximum snap + move offset (±2 * step), every outer perimeter point
-                // must have morph == 1.0 and every inner perimeter point must have morph == 0.0.
-                double maxOffset = 2.0 * r.StepMeters;
-                double outerMinDist = (TerrainLodMath.ClipmapHalfCells * r.StepMeters) - maxOffset;
-                double outerMorph = TerrainLodMath.EvaluateMorph(outerMinDist, 0.0, -r.MorphStartMeters, r.MorphEndMeters);
-                Assert.Equal(1.0, outerMorph, 9);
-
-                if (r.HasInnerRect)
+                for (int k = 0; k < rings.Length - 1; k++)
                 {
-                    double innerMaxDist = System.Math.Max(
-                        System.Math.Abs(r.InnerMaxEast - fe),
-                        System.Math.Abs(r.InnerMinEast - fe)) + r.StepMeters;
-                    double innerMorph = TerrainLodMath.EvaluateMorph(innerMaxDist, 0.0, -r.MorphStartMeters, r.MorphEndMeters);
-                    Assert.Equal(0.0, innerMorph, 9);
+                    var r = rings[k];
+                    var parent = rings[k + 1];
+                    Assert.Equal(r.StepMeters * 2.0, parent.StepMeters);
+
+                    // Ring k's outer edges must be exact integer multiples of parent's step
+                    // and strictly inside parent's outer square.
+                    Assert.Equal(0.0, System.Math.Abs(r.MinEast % parent.StepMeters), 6);
+                    Assert.Equal(0.0, System.Math.Abs(r.MaxEast % parent.StepMeters), 6);
+                    Assert.Equal(0.0, System.Math.Abs(r.MinNorth % parent.StepMeters), 6);
+                    Assert.Equal(0.0, System.Math.Abs(r.MaxNorth % parent.StepMeters), 6);
+                    Assert.True(r.MinEast > parent.MinEast && r.MaxEast < parent.MaxEast);
+                    Assert.True(r.MinNorth > parent.MinNorth && r.MaxNorth < parent.MaxNorth);
+
+                    // Even with maximum snap + move offset (±2 * step), every outer perimeter point
+                    // must have morph == 1.0 and every inner perimeter point must have morph == 0.0.
+                    double maxOffset = 2.0 * r.StepMeters;
+                    double outerMinDist = (TerrainLodMath.ClipmapHalfCells * r.StepMeters) - maxOffset;
+                    double outerMorph = TerrainLodMath.EvaluateMorph(outerMinDist, 0.0, -r.MorphStartMeters, r.MorphEndMeters);
+                    Assert.Equal(1.0, outerMorph, 9);
+
+                    if (r.HasInnerRect)
+                    {
+                        double innerMaxDist = System.Math.Max(
+                            System.Math.Abs(r.InnerMaxEast - fe),
+                            System.Math.Abs(r.InnerMinEast - fe)) + r.StepMeters;
+                        double innerMorph = TerrainLodMath.EvaluateMorph(innerMaxDist, 0.0, -r.MorphStartMeters, r.MorphEndMeters);
+                        Assert.Equal(0.0, innerMorph, 9);
+                    }
                 }
             }
         }
+    }
+
+    [Fact]
+    public void ParentSampleMinSteps_CoversMorphZoneAndAllInterpolationNeighbors()
+    {
+        Assert.Equal(0, TerrainLodMath.ParentSampleMinSteps % 2);
+        Assert.True(TerrainLodMath.ParentSampleMinSteps <= TerrainLodMath.RingMorphStartSteps - 2.0);
+        Assert.True(TerrainLodMath.RingMorphEndSteps <= TerrainLodMath.ClipmapHalfCells - 2.0);
+
+        // Verify every vertex in the morph zone (boxSteps >= ParentSampleMinSteps) has all
+        // InterpolateParent even-even neighbours also within >= ParentSampleMinSteps.
+        int half = TerrainLodMath.ClipmapHalfCells;
+        int side = TerrainLodMath.ClipmapCellsPerSide + 1;
+        int minSteps = TerrainLodMath.ParentSampleMinSteps;
+        for (int j = 0; j < side; j++)
+        {
+            for (int i = 0; i < side; i++)
+            {
+                int di = i - half;
+                int dj = j - half;
+                int box = System.Math.Max(System.Math.Abs(di), System.Math.Abs(dj));
+                if (box < minSteps)
+                    continue;
+                bool oddX = (i & 1) != 0;
+                bool oddY = (j & 1) != 0;
+                if (!oddX && !oddY)
+                {
+                    Assert.True(box >= minSteps);
+                }
+                else if (oddX && !oddY)
+                {
+                    Assert.True(System.Math.Max(System.Math.Abs(di - 1), System.Math.Abs(dj)) >= minSteps);
+                    Assert.True(System.Math.Max(System.Math.Abs(di + 1), System.Math.Abs(dj)) >= minSteps);
+                }
+                else if (!oddX && oddY)
+                {
+                    Assert.True(System.Math.Max(System.Math.Abs(di), System.Math.Abs(dj - 1)) >= minSteps);
+                    Assert.True(System.Math.Max(System.Math.Abs(di), System.Math.Abs(dj + 1)) >= minSteps);
+                }
+                else
+                {
+                    Assert.True(System.Math.Max(System.Math.Abs(di + 1), System.Math.Abs(dj - 1)) >= minSteps);
+                    Assert.True(System.Math.Max(System.Math.Abs(di - 1), System.Math.Abs(dj + 1)) >= minSteps);
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void SteadyStateLodMath_ZeroManagedAllocations()
+    {
+        static double Mountain(double e, double n) =>
+            1200.0 + 900.0 * DeterministicMath.Sin(e * 0.001) * DeterministicMath.Cos(n * 0.001);
+
+        long allocated = AllocationProbe.MinAllocatedBytes(() =>
+        {
+            double se = TerrainLodMath.SnapCenter(892_017.0, TerrainLodMath.FarBaseStepMeters);
+            double ne = TerrainLodMath.SnapNearCenter(-20_180.0);
+            double m = TerrainLodMath.EvaluateMorph(55_000.0, 12_000.0, -22_400.0, 36_000.0);
+            double bias = TerrainLodMath.InnerOverlapBias(8_400.0, 8.0);
+            double h = TerrainLodMath.SampleCrestAndNormal(Mountain, se, ne, 1600.0, out Vec3 nrm);
+            Assert.True(double.IsFinite(h) && double.IsFinite(nrm.Z) && double.IsFinite(m) && double.IsFinite(bias));
+        });
+        Assert.Equal(0L, allocated);
     }
 
     [Fact]

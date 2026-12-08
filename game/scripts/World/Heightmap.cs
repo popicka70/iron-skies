@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Godot;
 using IronSkies.FlightModel.Aircraft;
+using FileAccess = Godot.FileAccess;
 
 namespace IronSkies.Game.World;
 
@@ -110,15 +113,32 @@ public sealed class Heightmap : ITerrainSource
         TerrainMeta meta = ReadMeta(directory);
         string normalized = directory.TrimEnd('/');
         string rawPath = $"{normalized}/{meta.HeightmapFile}";
+        int sampleCount = meta.Width * meta.Height;
+        int expected = sampleCount * sizeof(short);
+        var samples = GC.AllocateUninitializedArray<short>(sampleCount);
+        string global = ProjectSettings.GlobalizePath(rawPath);
+        if (!string.IsNullOrEmpty(global)
+            && !global.StartsWith("res://", StringComparison.Ordinal)
+            && File.Exists(global))
+        {
+            using var stream = new FileStream(global, FileMode.Open, System.IO.FileAccess.Read, FileShare.Read);
+            if (stream.Length != expected)
+            {
+                throw new InvalidOperationException(
+                    $"Heightmap size mismatch: got {stream.Length}, expected {expected} bytes.");
+            }
+
+            stream.ReadExactly(MemoryMarshal.AsBytes(samples.AsSpan()));
+            return new Heightmap(meta, samples, normalized);
+        }
+
         byte[] bytes = FileAccess.GetFileAsBytes(rawPath);
-        int expected = meta.Width * meta.Height * sizeof(short);
         if (bytes.Length != expected)
         {
             throw new InvalidOperationException(
                 $"Heightmap size mismatch: got {bytes.Length}, expected {expected} bytes.");
         }
 
-        var samples = new short[meta.Width * meta.Height];
         Buffer.BlockCopy(bytes, 0, samples, 0, bytes.Length);
         return new Heightmap(meta, samples, normalized);
     }
