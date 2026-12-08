@@ -178,3 +178,16 @@ dynamic checks (take-off, one-engine-out, recoil) are re-validated.
 One-engine-out (feathered, 1500 m, 95 m/s, rudder trim \u22120.5): max altitude error
 **20.5 m**, heading **\u221211.1\u00b0** (was \u22128.2\u00b0; bound \u00b112\u00b0). Take-off **1182 m** (35 s, 63.2 m/s) with the new effects on; **1181 m** (35 s, 63.7 m/s) with the new effects off (main, new gear) — the B-26's high wing loading and 16 kN static-thrust cap dominate, so the ground effect/propwash barely change the run. (One-engine-out, new effects on: 20.5 m, \u221211.1\u00b0; new effects off (main): 20.0 m, \u22128.1\u00b0.)
 Recoil while all guns fire at 160 m/s: **\u2248 0.14 m/s\u00b2** (4 guns, 2.3 kN avg).
+
+## Spec 0023 Handling & Envelope Validation
+
+Verified by `FleetEnvelopeTests` (`240 Hz`, ISA calm air, clean config unless noted):
+
+| Category | Measured | Target / Acceptance |
+| --- | --- | --- |
+| Hands-off cruise (`2,000 m`, `60 s`, `80% Vmax` = `349.2 km/h`) | `max|p| = 0.0435 °/s`, `max|phi| = 2.041°`, `max|beta| = 0.071°` | `|p| <= 0.05 °/s`, `|phi| <= 3.0°`, `|beta| <= 0.3°` |
+| Modal damping (`2,000 m`, `85% Vmax` = `371.0 km/h`) | Dutch roll `ζ_d = 0.248` (`ζ_d·ω_nd = 0.657 rad/s`), short period `ζ_sp = 0.477` | `ζ_d >= 0.19`, `ζ_d·ω_nd >= 0.35`, `ζ_sp ∈ [0.35, 1.30]` |
+| Hard turn (`2.0 G` / `2.1 G` coord, `2.0 G` uncoord) | `3G` coord `|β_max| = 0.61°`, `p_p2p = 0.53 °/s`, `q_p2p = 0.08 °/s` (`2.1G`: `|β_max| = 0.61°`) | `|β_max| <= 2.5°`, `p_p2p <= 1.5 °/s`, `q_p2p <= 0.5 °/s` |
+| Roll rate (`1,000 m`, `300/450/600/700 km/h` IAS) | `15.5 / 24.4 / 27.4 / 26.6 °/s` (`700 km/h` = `26.6 °/s`) | Dynamic-pressure stiffening + class envelope |
+| Stall & spin (`3,000 m`) | Buffet margin `1.8°` (`13.7°` vs `15.5°` stall), `1G/3G` pre-stall `|p| = 1.3/0.0 °/s`, spin `max|r| = 14.1 °/s`, recovery loss `122.9 m` | Pre-stall buffet `1°–3°`, smooth break, loss `<= 300 m` |
+| Landing, trim & flat takeoff | `3 m/s` rebound `0.000 m`, rollout `Δhdg = 0.06°`, flap+gear `maxUpVz = 0.66 m/s`, takeoff `1179 m` (`tick 8645`, hash `4C0EF3462C121C76`) | Rebound `< 0.50 m`, `Δhdg < 5.0°`, `maxUpVz <= 3.0 m/s` |

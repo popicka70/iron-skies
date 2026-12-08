@@ -120,3 +120,16 @@ data test asserts it, so column 6 does not silently gain a fixed gun.
 - No turrets/gunners (S2) and no bombs (S5), so the mass includes a fuel/load
   ballast rather than an actual bomb load.
 - Propeller maps, P-factor and slipstream are out of scope (ADR-0012).
+
+## Spec 0023 Handling & Envelope Validation
+
+Verified by `FleetEnvelopeTests` (`240 Hz`, ISA calm air, clean config unless noted):
+
+| Category | Measured | Target / Acceptance |
+| --- | --- | --- |
+| Hands-off cruise (`2,000 m`, `60 s`, `80% Vmax` = `351.1 km/h`) | `max|p| = 0.0031 °/s`, `max|phi| = 0.178°`, `max|beta| = 0.003°` | `|p| <= 0.05 °/s`, `|phi| <= 3.0°`, `|beta| <= 0.3°` |
+| Modal damping (`2,000 m`, `85% Vmax` = `373.1 km/h`) | Dutch roll `ζ_d = 0.245` (`ζ_d·ω_nd = 0.582 rad/s`), short period `ζ_sp = 0.549` | `ζ_d >= 0.19`, `ζ_d·ω_nd >= 0.35`, `ζ_sp ∈ [0.35, 1.30]` |
+| Hard turn (`1.8 G` / `1.9 G` coord, `1.8 G` uncoord) | `3G` coord `|β_max| = 0.53°`, `p_p2p = 0.37 °/s`, `q_p2p = 0.06 °/s` (`1.9G`: `|β_max| = 0.53°`) | `|β_max| <= 2.5°`, `p_p2p <= 1.5 °/s`, `q_p2p <= 0.5 °/s` |
+| Roll rate (`1,000 m`, `300/450/600/700 km/h` IAS) | `13.7 / 17.2 / 15.5 / 13.1 °/s` (`700 km/h` = `13.1 °/s`) | Dynamic-pressure stiffening + class envelope |
+| Stall & spin (`3,000 m`) | Buffet margin `2.5°` (`12.5°` vs `15.0°` stall), `1G/3G` pre-stall `|p| = 0.6/0.0 °/s`, spin `max|r| = 14.8 °/s`, recovery loss `114.6 m` | Pre-stall buffet `1°–3°`, smooth break, loss `<= 300 m` |
+| Landing, trim & flat takeoff | `3 m/s` rebound `0.000 m`, rollout `Δhdg = 0.07°`, flap+gear `maxUpVz = 0.65 m/s`, takeoff `1179 m` (`tick 7587`, hash `F3D8D137F954C83A`) | Rebound `< 0.50 m`, `Δhdg < 5.0°`, `maxUpVz <= 3.0 m/s` |

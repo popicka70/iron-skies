@@ -250,3 +250,16 @@ recorded so a later pass can compare it against a cited sheet.
   the speed was matched and the climb time is 4 % quick.
 * The front IoU (0.595) is reported only: the head-on drawing carries the propeller
   and the extended gear that the model is not scored with.
+
+## Spec 0023 Handling & Envelope Validation
+
+Verified by `FleetEnvelopeTests` (`240 Hz`, ISA calm air, clean config unless noted):
+
+| Category | Measured | Target / Acceptance |
+| --- | --- | --- |
+| Hands-off cruise (`2,000 m`, `60 s`, `80% Vmax` = `503.3 km/h`) | `max|p| = 0.0334 °/s`, `max|phi| = 1.026°`, `max|beta| = 0.005°` | `|p| <= 0.05 °/s`, `|phi| <= 3.0°`, `|beta| <= 0.3°` |
+| Modal damping (`2,000 m`, `85% Vmax` = `534.8 km/h`) | Dutch roll `ζ_d = 0.226` (`ζ_d·ω_nd = 1.427 rad/s`), short period `ζ_sp = 0.429` | `ζ_d >= 0.19`, `ζ_d·ω_nd >= 0.35`, `ζ_sp ∈ [0.35, 1.30]` |
+| Hard turn (`3.0 G` / `4.0 G` coord, `3.0 G` uncoord) | `3G` coord `|β_max| = 0.09°`, `p_p2p = 0.34 °/s`, `q_p2p = 0.04 °/s` (`4.0G`: `|β_max| = 0.12°`) | `|β_max| <= 2.5°`, `p_p2p <= 1.5 °/s`, `q_p2p <= 0.5 °/s` |
+| Roll rate (`1,000 m`, `300/450/600/700 km/h` IAS) | `61.7 / 97.8 / 114.8 / 114.9 °/s` (`700 km/h` = `114.9 °/s`) | Dynamic-pressure stiffening + class envelope |
+| Stall & spin (`3,000 m`) | Buffet margin `1.5°` (`13.5°` vs `15.0°` stall), `1G/3G` pre-stall `|p| = 3.3/8.4 °/s`, spin `max|r| = 64.3 °/s`, recovery loss `211.7 m` | Pre-stall buffet `1°–3°`, smooth break, loss `<= 300 m` |
+| Landing, trim & flat takeoff | `3 m/s` rebound `0.244 m`, rollout `Δhdg = 0.77°`, flap+gear `maxUpVz = 2.53 m/s`, takeoff `820 m` (`tick 5629`, hash `38EA8932D9E56EC4`) | Rebound `< 0.50 m`, `Δhdg < 5.0°`, `maxUpVz <= 3.0 m/s` |

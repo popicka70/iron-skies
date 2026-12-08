@@ -260,3 +260,16 @@ added to `game/assets/stores/stores.json`.
   counterpart in a true side silhouette and shows as red in the overlay; the
   drawn front view's extended gear is likewise not scored. Column 7 (hero
   cockpit) is open by the brief.
+
+## Spec 0023 Handling & Envelope Validation
+
+Verified by `FleetEnvelopeTests` (`240 Hz`, ISA calm air, clean config unless noted):
+
+| Category | Measured | Target / Acceptance |
+| --- | --- | --- |
+| Hands-off cruise (`2,000 m`, `60 s`, `80% Vmax` = `683.9 km/h`) | `max|p| = 0.0000 °/s`, `max|phi| = 0.000°`, `max|beta| = 0.000°` | `|p| <= 0.05 °/s`, `|phi| <= 3.0°`, `|beta| <= 0.3°` |
+| Modal damping (`2,000 m`, `85% Vmax` = `726.6 km/h`) | Dutch roll `ζ_d = 0.233` (`ζ_d·ω_nd = 1.014 rad/s`), short period `ζ_sp = 0.450` | `ζ_d >= 0.19`, `ζ_d·ω_nd >= 0.35`, `ζ_sp ∈ [0.35, 1.30]` |
+| Hard turn (`3.0 G` / `4.0 G` coord, `3.0 G` uncoord) | `3G` coord `|β_max| = 0.15°`, `p_p2p = 0.44 °/s`, `q_p2p = 0.06 °/s` (`4.0G`: `|β_max| = 0.19°`) | `|β_max| <= 2.5°`, `p_p2p <= 1.5 °/s`, `q_p2p <= 0.5 °/s` |
+| Roll rate (`1,000 m`, `300/450/600/700 km/h` IAS) | `29.0 / 42.1 / 49.0 / 49.2 °/s` (`700 km/h` = `49.2 °/s`) | Dynamic-pressure stiffening + class envelope |
+| Stall & spin (`3,000 m`) | Buffet margin `1.6°` (`13.4°` vs `15.0°` stall), `1G/3G` pre-stall `|p| = 0.7/0.0 °/s`, spin `max|r| = 16.7 °/s`, recovery loss `180.2 m` | Pre-stall buffet `1°–3°`, smooth break, loss `<= 300 m` |
+| Landing, trim & flat takeoff | `3 m/s` rebound `0.000 m`, rollout `Δhdg = 0.00°`, flap+gear `maxUpVz = 2.88 m/s`, takeoff `1035 m` (`tick 9404`, hash `469BC5FC29A07E63`) | Rebound `< 0.50 m`, `Δhdg < 5.0°`, `maxUpVz <= 3.0 m/s` |

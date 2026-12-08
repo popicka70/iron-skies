@@ -109,3 +109,16 @@ rollover is no longer used to suppress real engine torque. Physical-state hash
 - Measured 1,000 m roll rate (`300/450/600/700 km/h` IAS): `33.5 / 44.7 / 43.4 / 39.9 °/s`; level `Vmax (0/3/6/9 km)`: `520.7 / 569.8 / 608.8 / 590.2 km/h`.
 - Re-solved hands-off cruise rigging (`finOffsetDeg = 1.697`, `wingWashInDiffDeg = 0.3591`, `fixedElevatorTabBias = -0.0326`).
 - Headless Normandy airfield takeoff: **654 m** to 15 m AGL (`22 s`, `53.1 m/s`, tick `5488`, hash `00692D6BA31C829C`); globe Normandy takeoff: **654.507 m** (tick `5489`, hash `0E16ADBFBEF309CD`).
+
+## Spec 0023 Handling & Envelope Validation
+
+Verified by `FleetEnvelopeTests` (`240 Hz`, ISA calm air, clean config unless noted):
+
+| Category | Measured | Target / Acceptance |
+| --- | --- | --- |
+| Hands-off cruise (`2,000 m`, `60 s`, `80% Vmax` = `442.5 km/h`) | `max|p| = 0.0056 °/s`, `max|phi| = 0.229°`, `max|beta| = 0.002°` | `|p| <= 0.05 °/s`, `|phi| <= 3.0°`, `|beta| <= 0.3°` |
+| Modal damping (`2,000 m`, `85% Vmax` = `470.2 km/h`) | Dutch roll `ζ_d = 0.218` (`ζ_d·ω_nd = 1.243 rad/s`), short period `ζ_sp = 0.457` | `ζ_d >= 0.19`, `ζ_d·ω_nd >= 0.35`, `ζ_sp ∈ [0.35, 1.30]` |
+| Hard turn (`3.0 G` / `4.0 G` coord, `3.0 G` uncoord) | `3G` coord `|β_max| = 0.53°`, `p_p2p = 0.50 °/s`, `q_p2p = 0.05 °/s` (`4.0G`: `|β_max| = 0.53°`) | `|β_max| <= 2.5°`, `p_p2p <= 1.5 °/s`, `q_p2p <= 0.5 °/s` |
+| Roll rate (`1,000 m`, `300/450/600/700 km/h` IAS) | `33.5 / 44.7 / 43.4 / 39.9 °/s` (`700 km/h` = `39.9 °/s`) | Dynamic-pressure stiffening + class envelope |
+| Stall & spin (`3,000 m`) | Buffet margin `2.5°` (`13.5°` vs `16.0°` stall), `1G/3G` pre-stall `|p| = 1.8/0.0 °/s`, spin `max|r| = 42.5 °/s`, recovery loss `97.5 m` | Pre-stall buffet `1°–3°`, smooth break, loss `<= 300 m` |
+| Landing, trim & flat takeoff | `3 m/s` rebound `0.305 m`, rollout `Δhdg = 1.37°`, flap+gear `maxUpVz = 1.52 m/s`, takeoff `658 m` (`tick 5514`, hash `7FA89AB7F13591DE`) | Rebound `< 0.50 m`, `Δhdg < 5.0°`, `maxUpVz <= 3.0 m/s` |
