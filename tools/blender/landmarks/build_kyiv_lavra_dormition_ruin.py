@@ -35,7 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from landmark_mesh import export, material
 
 SIZE = (48.094, 50.585)
-BASE = -3.8
+BASE = -6.0
 
 # Outer footprint ring in local metres (from relation/9395269)
 OUTER_RING = [
@@ -95,7 +95,7 @@ def _pear_dome(m, cx, cy, z_drum0, drum_h, drum_r, dome_h, mat_drum, mat_void,
     _oct_prism(m, cx, cy, drum_r, drum_r, z_drum0 + 0.6, z_drum0 + drum_h - 0.55, mat_drum, 8, phase)
     _oct_prism(m, cx, cy, drum_r + 0.42, drum_r + 0.48, z_drum0 + drum_h - 0.55, z_drum0 + drum_h, mat_trim, 8, phase)
 
-    # 8 arched drum windows
+    # 8 arched drum windows with colonnettes and frames
     if lod < 2:
         ap = drum_r * math.cos(math.pi / 8.0)
         for i in range(8):
@@ -111,6 +111,21 @@ def _pear_dome(m, cx, cy, z_drum0, drum_h, drum_r, dome_h, mat_drum, mat_void,
                 (wx - tx * hw + nx * 0.16, wy - ty * hw + ny * 0.16),
             ]
             _poly_prism(m, pts, z_drum0 + 1.1, z_drum0 + drum_h - 1.35, mat_void)
+            _arch_frame(m, wx, wy, z_drum0 + 1.1, 2.0 * hw, drum_h - 2.45,
+                        nx, ny, mat_trim, lod, off=0.04, t=0.18)
+        # paired corner colonnettes and dentil cornice
+        for i in range(8):
+            a = math.tau * i / 8.0 + math.pi / 8.0
+            px, py = cx + (drum_r + 0.02) * math.cos(a), cy + (drum_r + 0.02) * math.sin(a)
+            m.block(px, py, z_drum0 + 0.6, 0.44, 0.44, 0.36, mat_trim)
+            m.block(px, py, z_drum0 + 0.92, 0.34, 0.34, drum_h - 1.55, mat_drum)
+            m.block(px, py, z_drum0 + drum_h - 0.68, 0.48, 0.48, 0.42, mat_trim)
+        if lod == 0:
+            for i in range(16):
+                a = math.tau * i / 16.0
+                px = cx + (drum_r + 0.10) * math.cos(a)
+                py = cy + (drum_r + 0.10) * math.sin(a)
+                m.block(px, py, z_drum0 + drum_h - 0.52, 0.30, 0.30, 0.30, mat_trim)
 
     # Smooth Ukrainian Baroque pear-shaped gilded dome (never folds or pinches!)
     zd = z_drum0 + drum_h
@@ -125,6 +140,22 @@ def _pear_dome(m, cx, cy, z_drum0, drum_h, drum_r, dome_h, mat_drum, mat_void,
         (zd + dome_h,        drum_r * 0.34),
     ]
     _lathe(m, cx, cy, profile, segs, mat_gold, phase=phase, smooth=True)
+    # gilded facet ribs / standing seams on the pear dome
+    if lod < 2:
+        for k in range(8):
+            a = phase + math.tau * k / 8.0
+            path = [(cx + r * 1.015 * math.cos(a), cy + r * 1.015 * math.sin(a), z)
+                    for z, r in profile[:-1]]
+            for p, q in zip(path, path[1:]):
+                m.beam(p, q, 0.10 if lod == 0 else 0.13, mat_gold_rib,
+                       depth=0.09, sides=4)
+        # horizontal collar bands at the widest point and shoulder
+        for t, rib_r in ((0.20, 1.16), (0.52, 1.05)):
+            zz = zd + dome_h * t
+            rr = drum_r * rib_r
+            _lathe(m, cx, cy, [(zz - 0.10, rr * 0.99), (zz, rr * 1.025),
+                               (zz + 0.10, rr * 0.99)], 16, mat_gold_rib,
+                   phase=phase, smooth=False)
 
     # Gilded octagonal lantern + small upper pear cupola + cross
     zl = zd + dome_h
@@ -155,28 +186,118 @@ def _pear_dome(m, cx, cy, z_drum0, drum_h, drum_r, dome_h, mat_drum, mat_void,
     m.beam((cx - 0.34, cy, zx + 1.95), (cx + 0.34, cy, zx + 1.95), 0.08, mat_gold, sides=4)
 
 
-def _rubble_mound(m, cx, cy, rx, ry, z0, h, mat, segs=8, seed=0.0):
-    """Irregular faceted masonry rubble mound."""
-    ring0 = []
-    ring1 = []
+def _rubble_mound(m, cx, cy, rx, ry, z0, h, mat, segs=8, seed=0.0, *, layers=1):
+    """Irregular faceted masonry rubble mound, optionally in stacked courses."""
+    n_layers = max(1, layers)
+    for layer in range(n_layers):
+        t0 = layer / n_layers
+        t1 = (layer + 1) / n_layers
+        s0 = 1.0 - 0.58 * t0
+        s1 = 1.0 - 0.58 * t1
+        za = z0 + h * t0
+        zb = z0 + h * t1
+        ring0 = []
+        ring1 = []
+        for i in range(segs):
+            a = math.tau * i / segs + seed + layer * 0.23
+            wob = 0.84 + 0.28 * abs(math.sin(a * 2.3 + seed * 3.1))
+            ring0.append((cx + rx * s0 * wob * math.cos(a),
+                          cy + ry * s0 * wob * math.sin(a), za))
+            ring1.append((cx + rx * s1 * wob * math.cos(a + 0.25),
+                          cy + ry * s1 * wob * math.sin(a + 0.25),
+                          zb - 0.04 * (layer % 2)))
+        apex = (cx + rx * s1 * 0.08 * math.cos(seed + layer),
+                cy + ry * s1 * 0.08 * math.sin(seed + layer), zb)
+        start = len(m.verts)
+        m.verts.extend(ring0)
+        m.verts.extend(ring1)
+        m.verts.append(apex)
+        ai = 2 * segs
+        faces = []
+        for i in range(segs):
+            j = (i + 1) % segs
+            faces.append((i, j, segs + j, segs + i))
+            faces.append((segs + i, segs + j, ai))
+        m.add_faces(start, faces, mat)
+        if layer < n_layers - 1:
+            # ragged course lip
+            for i in range(0, segs, 2):
+                j = (i + 1) % segs
+                x = 0.5 * (ring1[i][0] + ring1[j][0])
+                y = 0.5 * (ring1[i][1] + ring1[j][1])
+                m.block(x, y, zb - 0.16, 0.9 * s1 + 0.4, 0.5 * s1 + 0.3, 0.30, mat)
+
+
+def _mound_band(m, cx, cy, rx, ry, z0, h, t, mat, segs, seed):
+    """A ragged exposed masonry course wrapped round a rubble mound."""
+    s = 1.0 - 0.58 * t
+    z = z0 + h * t
+    lo = []
+    hi = []
     for i in range(segs):
         a = math.tau * i / segs + seed
         wob = 0.84 + 0.28 * abs(math.sin(a * 2.3 + seed * 3.1))
-        ring0.append((cx + rx * wob * math.cos(a), cy + ry * wob * math.sin(a), z0))
-        ring1.append((cx + rx * 0.42 * wob * math.cos(a + 0.25),
-                      cy + ry * 0.42 * wob * math.sin(a + 0.25), z0 + h * (0.72 + 0.28 * math.cos(i * 1.7 + seed))))
-    apex = (cx + rx * 0.08 * math.cos(seed), cy + ry * 0.08 * math.sin(seed), z0 + h)
-    start = len(m.verts)
-    m.verts.extend(ring0)
-    m.verts.extend(ring1)
-    m.verts.append(apex)
-    ai = 2 * segs
-    faces = []
-    for i in range(segs):
-        j = (i + 1) % segs
-        faces.append((i, j, segs + j, segs + i))
-        faces.append((segs + i, segs + j, ai))
-    m.add_faces(start, faces, mat)
+        x = cx + rx * s * wob * math.cos(a) * 1.015
+        y = cy + ry * s * wob * math.sin(a) * 1.015
+        lo.append((x, y, z - 0.06))
+        hi.append((x, y, z + 0.22))
+    m.prism(lo, hi, mat)
+
+
+def _scale_ring(ring, cx, cy, scale):
+    return [(cx + (x - cx) * scale, cy + (y - cy) * scale) for x, y in ring]
+
+
+def _arch_frame(m, cx, cy, z0, w, h, nx, ny, mat, lod, *, off=0.06, t=0.20):
+    """Projecting stone/plaster surround around an arched opening (thin prisms)."""
+    tx, ty = -ny, nx
+    hw = w * 0.5
+    r = hw
+    spring = z0 + max(0.2, h - r)
+    quad_jamb = lambda u0, u1: [(u0, z0 - t), (u1, z0 - t), (u1, spring), (u0, spring)]
+    for u0, u1 in ((-hw - t, -hw), (hw, hw + t)):
+        lo = [(cx + tx * u + nx * off, cy + ty * u + ny * off, z)
+              for u, z in quad_jamb(u0, u1)]
+        hi = [(cx + tx * u + nx * (off + t * 0.6), cy + ty * u + ny * (off + t * 0.6), z)
+              for u, z in quad_jamb(u0, u1)]
+        m.add([*lo, *hi], [tuple(reversed(range(4))), tuple(range(4, 8)),
+                           *((i, (i + 1) % 4, (i + 1) % 4 + 4, i + 4) for i in range(4))],
+              mat)
+    n = (6, 4, 2)[lod]
+    for i in range(n):
+        a0 = math.pi * i / n
+        a1 = math.pi * (i + 1) / n
+        quad = [
+            (r * math.cos(a0), spring + r * math.sin(a0)),
+            ((r + t) * math.cos(a0), spring + (r + t) * math.sin(a0)),
+            ((r + t) * math.cos(a1), spring + (r + t) * math.sin(a1)),
+            (r * math.cos(a1), spring + r * math.sin(a1)),
+        ]
+        lo = [(cx + tx * u + nx * off, cy + ty * u + ny * off, z) for u, z in quad]
+        hi = [(cx + tx * u + nx * (off + t * 0.6), cy + ty * u + ny * (off + t * 0.6), z)
+              for u, z in quad]
+        m.add([*lo, *hi], [tuple(reversed(range(4))), tuple(range(4, 8)),
+                           *((i, (i + 1) % 4, (i + 1) % 4 + 4, i + 4) for i in range(4))],
+              mat)
+
+
+def _arch_springer(m, x, y, z, r, span_deg, nx, ny, mat, lod):
+    """Broken vault arch springing: a curved band of voussoirs hanging in air only
+    where it is attached to the pier top (call with the pier beneath it)."""
+    n = 5 if lod == 0 else 3
+    a0 = math.radians(8)
+    a1 = math.radians(span_deg)
+    for i in range(n):
+        b0 = a0 + (a1 - a0) * i / n
+        b1 = a0 + (a1 - a0) * (i + 1) / n
+        p0 = (x + nx * r * math.cos(b0), y + ny * r * math.cos(b0),
+              z + r * math.sin(b0))
+        p1 = (x + nx * r * math.cos(b1), y + ny * r * math.cos(b1),
+              z + r * math.sin(b1))
+        m.beam(p0, p1, 0.55, mat, depth=1.05, sides=4)
+        # ragged broken end
+        if i == n - 1:
+            m.block(p1[0], p1[1], p1[2] - 0.35, 0.75, 0.95, 0.55, mat)
 
 
 def _jagged_wall(m, x0, y0, x1, y1, thickness, z_base, heights, mat):
@@ -221,9 +342,24 @@ def build(m, lod):
     # ------------------------------------------------------------------
     # 1. RUINED FOOTPRINT SLAB & SUNK FOOTINGS (exact OSM outer ring)
     # ------------------------------------------------------------------
-    # Footings extend below grade (-3.8 m) to hide the 2.1 m terrain slope;
-    # ground level rises only +0.4 m as dark earth/rubble floor (no bright slab!).
-    _poly_prism(m, OUTER_RING, BASE, 0.45, rubble_earth)
+    # Footings extend below grade (-6.0 m) to hide the 2.1 m terrain slope;
+    # ground level rises only +0.45 m as dark earth/rubble floor (no bright slab!).
+    # Wave 33A: a continuous stepped rubble plinth with a ragged toe all round.
+    _poly_prism(m, OUTER_RING, BASE, -2.4, rubble_earth)
+    _poly_prism(m, _scale_ring(OUTER_RING, 0.0, -1.4, 0.994), -2.4, 0.10, rubble_earth)
+    _poly_prism(m, _scale_ring(OUTER_RING, 0.0, -1.4, 0.988), 0.10, 0.45, rubble_pale)
+    if lod < 2:
+        n_ring = len(OUTER_RING)
+        for i in range(0, n_ring, 2):
+            x, y = OUTER_RING[i]
+            j = (i + 1) % n_ring
+            mx, my = 0.5 * (x + OUTER_RING[j][0]), 0.5 * (y + OUTER_RING[j][1])
+            m.block(mx, my, -0.15, 1.8, 1.3, 0.85 + 0.25 * ((i % 3) / 2.0),
+                    brick if i % 4 else rubble_earth)
+        # charred / pulverised patched toe around the blown nave
+        for i in range(0, n_ring, 5):
+            x, y = OUTER_RING[i]
+            m.block(x, y, 0.45, 1.4, 1.4, 0.28, brick_dark)
 
     # ------------------------------------------------------------------
     # 2. SURVIVING SE CHAPEL OF ST JOHN THE THEOLOGIAN (+X, +Y corner)
@@ -272,6 +408,36 @@ def build(m, lod):
         _box(m, 9.6, 23.5, 3.9, 4.35, 0.5, 14.8, plaster_grey)
         _box(m, 14.0, 19.5, 3.8, 4.35, 1.0, 11.8, void)  # torn open arch into the chapel interior!
 
+    # Whitewashed ashlar courses and a broken Baroque frieze (missing bays!)
+    if lod < 2:
+        for z, x0, x1, y0, y1 in ((2.9, 9.0, 24.2, 4.0, 19.4),
+                                  (10.5, 9.0, 24.2, 4.0, 19.4)):
+            _box(m, x0 - 0.05, x1 + 0.05, y0 - 0.05, y1 + 0.05, z, z + 0.28, trim)
+        # corbelled frieze with blasted gaps around the chapel and apses
+        for i in range(11):
+            t = i / 10.0
+            py = 4.6 + t * 14.2
+            if (i * 5) % 7 == 0:
+                continue
+            m.block(24.18, py, 14.28, 0.34, 0.85, 0.55 + 0.15 * ((i % 3) / 2.0), trim)
+        for i in range(8):
+            px = 9.5 + i * 2.0
+            if (i * 3) % 5 == 0:
+                continue
+            m.block(px, 19.38, 14.28, 0.85, 0.34, 0.55, trim)
+        # pilaster bases and capitals
+        for py in (5.0, 9.1, 13.3, 17.5):
+            m.block(24.06, py, 0.45, 0.62, 0.80, 0.55, trim)
+            m.block(24.06, py, 13.9, 0.66, 0.84, 0.65, trim)
+        # exposed red-brick core patches under the white render
+        for (bx, by, bz, bw, bl, bh) in (
+                (23.98, 6.2, 3.4, 0.10, 1.1, 1.4),
+                (23.98, 12.2, 9.6, 0.10, 0.9, 1.1),
+                (23.98, 16.0, 2.4, 0.10, 0.8, 1.6),
+                (11.0, 19.42, 5.0, 1.4, 0.10, 1.2),
+                (20.5, 19.42, 11.4, 1.1, 0.10, 1.0)):
+            m.block(bx, by, bz, bw, bl, bh, brick)
+
     # Surviving gilded Ukrainian Baroque pear dome over the SE chapel (apex ~38.6 m!)
     _pear_dome(m, 16.6, 12.6, 18.0, 6.2, 4.1, 6.8,
                white, void, trim, gold, gold_rib, lod)
@@ -282,13 +448,36 @@ def build(m, lod):
     #     seen in lavra_ruin/ref_00.jpg!)
     # ------------------------------------------------------------------
     # Tall jagged pier rising to ~21.5 m at x = +3.0..+9.5, y = +6.0..+18.5
-    _jagged_wall(m, 8.8, 5.5, 8.8, 19.0, 2.6, BASE, [11.5, 16.5, 20.8, 18.2, 13.5], plaster_grey)
+    _jagged_wall(m, 8.8, 5.5, 8.8, 19.0, 3.0, BASE, [11.0, 16.5, 21.2, 19.4, 13.5], plaster_grey)
+    # ragged exposed red-brick core on the shattered west face and top
+    if lod < 2:
+        for z in (2.4, 5.2, 7.8, 10.6, 13.4, 16.2, 18.8):
+            m.block(7.18, 12.2, z, 0.22, 8.4, 0.34, brick)
+        for (bz, bh, by) in ((17.6, 1.8, 8.2), (19.6, 1.4, 12.6), (15.2, 2.0, 16.4)):
+            m.block(7.16, by, bz, 0.26, 2.8, bh, brick_dark)
+        # fallen white-render fragments still clinging to the pier face
+        for (by, bz, bh) in ((6.8, 13.8, 2.6), (10.0, 9.0, 3.4), (14.8, 5.4, 2.2), (17.2, 11.0, 3.0)):
+            m.block(7.34, by, bz, 0.16, 1.9, bh, plaster_grey)
+    # broken arch springings thrown out from the pier top
+    _arch_springer(m, 8.8, 10.4, 18.9, 3.2, 52.0, 0, 1, brick, lod)
+    _arch_springer(m, 8.8, 17.2, 15.2, 3.4, 62.0, 0, -1, plaster_grey, lod)
     # Torn brick cross-pier & stepped brick gable spine projecting toward -X (center of cathedral)
     _jagged_wall(m, 8.5, 16.8, 1.5, 18.5, 2.4, BASE, [19.5, 21.4, 16.2, 11.8, 6.5], brick)
     _jagged_wall(m, 8.2, 11.0, 3.0, 11.2, 2.2, BASE, [16.8, 14.5, 9.5], brick)
     # Exposed dark brick buttress cheek on the torn corner
     _box(m, 4.8, 7.6, 15.4, 18.4, BASE, 15.8, brick)
     _box(m, 5.2, 7.2, 13.8, 16.0, BASE, 12.2, plaster_grey)
+
+    # Additional northern crossing-pier shard (~18 m) NW of the chapel
+    _jagged_wall(m, 3.2, 14.4, 5.8, 17.4, 2.8, BASE, [12.0, 16.2, 18.4, 13.0], plaster_grey)
+    _box(m, 3.4, 5.4, 14.6, 17.0, BASE, 15.8, brick_dark)
+    if lod < 2:
+        for z in (3.0, 6.0, 9.0, 12.0, 15.0):
+            m.block(3.2, 15.9, z, 0.22, 2.5, 0.30, brick)
+        _arch_springer(m, 4.5, 16.2, 16.0, 2.4, 50.0, 0, -1, brick, lod)
+        # broken vault web fragments lying inside the nave
+        _box(m, -1.2, 3.2, 9.4, 12.2, 0.45, 3.4, brick)
+        _box(m, -1.0, 3.0, 9.6, 12.0, 3.4, 3.9, plaster_grey)
 
     # Torn remaining wall along the south-east side running SW from the chapel (x = 22.8, y = -12..+4.2)
     _jagged_wall(m, 23.0, 4.2, 23.0, -14.0, 1.9, BASE, [13.5, 10.2, 7.8, 6.5, 4.8, 3.2], brick)
@@ -330,18 +519,41 @@ def build(m, lod):
 
     # Massive blast rubble mounds filling the collapsed nave & west bays
     mounds = [
-        (-11.0,  9.5, 11.5, 9.0, 5.4, rubble_pale, 0.3),
-        ( -1.5,  3.0, 10.5, 9.5, 6.2, brick,       1.1),
-        (-13.5, -5.0, 10.0, 9.5, 4.8, brick_dark,  2.0),
-        (  0.5, -11.5, 11.0, 9.5, 5.0, rubble_pale, 0.7),
-        ( 12.5, -12.0,  9.5, 9.5, 4.4, brick,       1.7),
-        (-14.0, -17.5,  8.5, 6.5, 3.6, rubble_pale, 2.6),
-        ( 13.0, -19.5,  8.5, 5.5, 3.2, brick_dark,  0.9),
-        ( -4.0,  15.0,  8.0, 6.5, 4.9, brick,       1.4),
+        (-11.0,  9.5, 11.5, 9.0, 5.4, rubble_pale, 0.3, 3),
+        ( -1.5,  3.0, 10.5, 9.5, 6.2, brick,       1.1, 3),
+        (-13.5, -5.0, 10.0, 9.5, 4.8, brick_dark,  2.0, 2),
+        (  0.5, -11.5, 11.0, 9.5, 5.0, rubble_pale, 0.7, 3),
+        ( 12.5, -12.0,  9.5, 9.5, 4.4, brick,       1.7, 2),
+        (-14.0, -17.5,  8.5, 6.5, 3.6, rubble_pale, 2.6, 2),
+        ( 13.0, -19.5,  8.5, 5.5, 3.2, brick_dark,  0.9, 2),
+        ( -4.0,  15.0,  8.0, 6.5, 4.9, brick,       1.4, 2),
+        ( -6.0, -19.5,  7.0, 5.0, 3.8, brick,       3.1, 2),
+        (-18.5,  3.5,  6.0, 5.5, 3.3, brick_dark,   3.8, 2),
+        (  6.0,  17.0,  6.0, 5.0, 3.0, rubble_pale, 2.2, 2),
     ]
     m_segs = 8 if lod == 0 else (6 if lod == 1 else 5)
-    for cx, cy, rx, ry, mh, mat_m, sd in mounds:
-        _rubble_mound(m, cx, cy, rx, ry, 0.35, mh, mat_m, segs=m_segs, seed=sd)
+    for cx, cy, rx, ry, mh, mat_m, sd, n_layers in mounds:
+        _rubble_mound(m, cx, cy, rx, ry, 0.35, mh, mat_m, segs=m_segs, seed=sd,
+                      layers=n_layers if lod == 0 else 1)
+    # exposed masonry courses banding the largest mounds
+    if lod < 2:
+        for (cx, cy, rx, ry, mh, sd) in (
+                (-11.0, 9.5, 11.5, 9.0, 5.4, 0.3),
+                (-1.5, 3.0, 10.5, 9.5, 6.2, 1.1),
+                (0.5, -11.5, 11.0, 9.5, 5.0, 0.7),
+                (-14.0, -17.5, 8.5, 6.5, 3.6, 2.6)):
+            for t, band_mat in ((0.32, brick_dark), (0.62, plaster_grey)):
+                _mound_band(m, cx, cy, rx, ry, 0.35, mh, t, band_mat, m_segs, sd)
+    # contrasting crushed white render and exposed brick lumps on the mounds
+    if lod == 0:
+        for (cx, cy, cz, sx, sy, sz, cmat) in (
+                (-12.5, 11.0, 4.2, 3.4, 2.2, 0.7, plaster_grey),
+                (-2.0, 5.0, 5.4, 3.0, 2.6, 0.6, brick_dark),
+                (0.8, -11.0, 4.4, 3.2, 2.2, 0.55, plaster_grey),
+                (12.4, -11.5, 3.8, 2.8, 2.0, 0.5, brick),
+                (-14.8, -17.0, 3.0, 2.4, 1.8, 0.45, brick_dark),
+                (-5.5, 15.2, 4.0, 2.6, 2.0, 0.5, plaster_grey)):
+            m.block(cx, cy, cz, sx, sy, sz, cmat)
 
     # Scattered fallen masonry blocks across the rubble (LOD0/1)
     if lod < 2:
