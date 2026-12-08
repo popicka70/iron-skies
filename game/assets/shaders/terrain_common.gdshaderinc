@@ -27,6 +27,17 @@ uniform vec2 forest_page_center;
 uniform int forest_page_visible = 0;
 uniform float forest_page_strength = 0.0;
 uniform float forest_understory_strength = 0.0;
+// Seasonal canopy appearance (spec 0017 remaining work #4; summer defaults match main).
+uniform float canopy_autumn_amount = 0.0;
+uniform float canopy_winter_amount = 0.0;
+uniform vec3 canopy_broadleaf_tint = vec3(0.55, 0.71, 0.43);
+uniform vec3 canopy_conifer_tint = vec3(0.36, 0.54, 0.37);
+uniform vec3 canopy_coarse_broadleaf_tint = vec3(0.50, 0.64, 0.40);
+uniform vec3 canopy_coarse_conifer_tint = vec3(0.30, 0.44, 0.30);
+uniform vec3 canopy_floor_broadleaf_tint = vec3(0.36, 0.47, 0.28);
+uniform vec3 canopy_floor_conifer_tint = vec3(0.24, 0.36, 0.24);
+uniform float canopy_broadleaf_cov_scale = 1.0;
+uniform float canopy_floor_broadleaf_scale = 1.0;
 // Sea/water correction mask (spec 0010): R = land below sea level,
 // G = 1944 water override. Nearest filtering keeps classes from blending.
 uniform sampler2D mask_tex : filter_nearest_mipmap, repeat_disable;
@@ -445,18 +456,30 @@ void fragment() {
                 detail_coverage = coverage;
                 if (coverage > 0.0) {
                     float needles = clamp(forest.g / forest.r, 0.0, 1.0);
-                    vec3 tint = mix(vec3(0.55, 0.71, 0.43), vec3(0.36, 0.54, 0.37), needles);
+                    float season_cov = coverage * mix(canopy_broadleaf_cov_scale, 1.0, needles);
+                    detail_coverage = season_cov;
+                    vec3 tint = mix(canopy_broadleaf_tint, canopy_conifer_tint, needles);
+                    vec3 canopy_base = albedo;
+                    if (canopy_autumn_amount > 0.001) {
+                        float lum = dot(albedo, vec3(0.24, 0.66, 0.10));
+                        canopy_base = mix(albedo, vec3(lum) * vec3(1.30, 0.82, 0.32),
+                            0.60 * canopy_autumn_amount * (1.0 - needles));
+                    } else if (canopy_winter_amount > 0.001) {
+                        float grey = dot(albedo, vec3(0.30, 0.55, 0.15));
+                        canopy_base = mix(albedo, vec3(grey) * vec3(1.06, 0.98, 0.88),
+                            0.55 * canopy_winter_amount * (1.0 - needles));
+                    }
                     // Keep the underlying photograph's colour and higher-resolution detail.
-                    detailed = mix(albedo, albedo * tint, coverage);
+                    detailed = mix(albedo, canopy_base * tint, season_cov);
                     float footprint2 = max(dot(forest_dx, forest_dx), dot(forest_dy, forest_dy))
                         * (16000.0 * 16000.0 / (14.0 * 14.0));
-                    float crown_weight = coverage * (1.0 - smoothstep(0.20, 2.10, footprint2));
+                    float crown_weight = season_cov * (1.0 - smoothstep(0.20, 2.10, footprint2));
                     if (crown_weight > 0.0) {
                         vec3 crown = crown_noise((source_pos + forest_page_origin) / 14.0);
                         detailed *= 1.0 + (crown.x - 0.5) * 0.44 * crown_weight;
                         crown_slope = crown.yz * (-0.55 * forest_blend * crown_weight);
                     }
-                    crown_grain = smoothstep(0.35, 0.90, coverage * forest_blend);
+                    crown_grain = smoothstep(0.35, 0.90, season_cov * forest_blend);
                 }
             }
         }
@@ -478,10 +501,22 @@ void fragment() {
             float altitude = smoothstep(1800.0, 2400.0, canopy_camera_agl);
             float fade_start = mix(mix(3000.0, 4000.0, high), 0.0, altitude);
             float fade_end = mix(mix(7000.0, 9000.0, high), 2200.0, altitude);
+            float coarse_cov_scale = mix(canopy_broadleaf_cov_scale, 1.0, canopy.b);
             canopy_edge = smoothstep(0.03, 0.60, canopy.r)
-                * smoothstep(fade_start, fade_end, distance(world_pos, CAMERA_POSITION_WORLD));
-            vec3 tint = mix(vec3(0.50, 0.64, 0.40), vec3(0.30, 0.44, 0.30), canopy.b);
-            albedo = mix(albedo, albedo * tint, canopy_edge * 0.90);
+                * smoothstep(fade_start, fade_end, distance(world_pos, CAMERA_POSITION_WORLD))
+                * coarse_cov_scale;
+            vec3 tint = mix(canopy_coarse_broadleaf_tint, canopy_coarse_conifer_tint, canopy.b);
+            vec3 coarse_base = albedo;
+            if (canopy_autumn_amount > 0.001) {
+                float lum = dot(albedo, vec3(0.24, 0.66, 0.10));
+                coarse_base = mix(albedo, vec3(lum) * vec3(1.30, 0.82, 0.32),
+                    0.60 * canopy_autumn_amount * (1.0 - canopy.b));
+            } else if (canopy_winter_amount > 0.001) {
+                float grey = dot(albedo, vec3(0.30, 0.55, 0.15));
+                coarse_base = mix(albedo, vec3(grey) * vec3(1.06, 0.98, 0.88),
+                    0.55 * canopy_winter_amount * (1.0 - canopy.b));
+            }
+            albedo = mix(albedo, coarse_base * tint, canopy_edge * 0.90);
         }
         albedo = mix(albedo, detailed, forest_weight);
         canopy_edge = mix(canopy_edge, detail_coverage, forest_weight);
@@ -504,9 +539,20 @@ void fragment() {
                 float under_fade = forest_understory_strength
                     * (1.0 - smoothstep(12250000.0, 30250000.0, forest_dist2));
                 float dapple = 0.78 + 0.44 * value_noise((source_pos + forest_page_origin) / 11.0);
-                vec3 floor_tint = mix(vec3(0.36, 0.47, 0.28), vec3(0.24, 0.36, 0.24), needles);
-                float under_w = closed_wood * under_fade * 0.85;
-                albedo = mix(albedo, albedo * floor_tint * dapple, under_w);
+                vec3 floor_tint = mix(canopy_floor_broadleaf_tint, canopy_floor_conifer_tint, needles);
+                float floor_scale = mix(canopy_floor_broadleaf_scale, 1.0, needles);
+                float under_w = closed_wood * under_fade * 0.85 * floor_scale;
+                vec3 floor_base = albedo;
+                if (canopy_autumn_amount > 0.001) {
+                    float lum = dot(albedo, vec3(0.24, 0.66, 0.10));
+                    floor_base = mix(albedo, vec3(lum) * vec3(1.22, 0.76, 0.30),
+                        0.50 * canopy_autumn_amount * (1.0 - needles));
+                } else if (canopy_winter_amount > 0.001) {
+                    float grey = dot(albedo, vec3(0.30, 0.55, 0.15));
+                    floor_base = mix(albedo, vec3(grey) * vec3(1.12, 1.02, 0.90),
+                        0.78 * canopy_winter_amount * (1.0 - needles));
+                }
+                albedo = mix(albedo, floor_base * floor_tint * dapple, under_w);
                 canopy_edge = max(canopy_edge, under_w);
             }
         }

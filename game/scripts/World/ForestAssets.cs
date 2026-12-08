@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using Godot;
+using IronSkies.FlightModel.World;
 
 namespace IronSkies.Game.World;
 
@@ -52,10 +53,22 @@ public sealed class ForestAssets
     private readonly List<ForestSpecies> _species = new();
     private Texture2D? _leafAtlas;
     private Texture2D? _impostorAtlas;
+    private Texture2D? _leafWinterAtlas;
+    private Texture2D? _impostorWinterAtlas;
     private ShaderMaterial? _trunkMaterial;
     private ShaderMaterial? _leafMaterial;
     private ShaderMaterial? _nearImpostorMaterial;
     private ShaderMaterial? _midImpostorMaterial;
+
+    private static readonly StringName ParamAlbedoTex = "albedo_tex";
+    private static readonly StringName ParamAlphaScissor = "alpha_scissor";
+    private static readonly StringName ParamWindDir = "wind_dir";
+    private static readonly StringName ParamWindStrength = "wind_strength";
+    private static readonly StringName ParamWindLean = "wind_lean";
+    private static readonly StringName ParamWindTime = "wind_time";
+    private static readonly StringName ParamSeasonMode = "season_mode";
+    private static readonly StringName ParamAutumnAmount = "autumn_amount";
+    private static readonly StringName ParamWinterAmount = "winter_amount";
     private ArrayMesh?[] _nearLod0 = Array.Empty<ArrayMesh?>();
     private ArrayMesh?[] _nearImpostor = Array.Empty<ArrayMesh?>();
     private ArrayMesh?[] _mid = Array.Empty<ArrayMesh?>();
@@ -99,6 +112,112 @@ public sealed class ForestAssets
         _leafMaterial?.SetShaderParameter("lod_debug", enabled);
         _nearImpostorMaterial?.SetShaderParameter("lod_debug", enabled);
         _midImpostorMaterial?.SetShaderParameter("lod_debug", enabled);
+    }
+
+    public void SetSeason(ForestSeason season)
+    {
+        int mode = (int)season;
+        float autumn = season == ForestSeason.Autumn ? 1.0f : 0.0f;
+        float winter = season == ForestSeason.Winter ? 1.0f : 0.0f;
+
+        if (season == ForestSeason.Winter)
+        {
+            _leafWinterAtlas ??= LoadPng("res://assets/forest/textures/leaf_winter_atlas.png");
+            _impostorWinterAtlas ??= LoadPng("res://assets/forest/textures/impostor_winter_atlas.png");
+        }
+
+        Texture2D? leafTex = season == ForestSeason.Winter && _leafWinterAtlas is not null
+            ? _leafWinterAtlas
+            : _leafAtlas;
+        Texture2D? impTex = season == ForestSeason.Winter && _impostorWinterAtlas is not null
+            ? _impostorWinterAtlas
+            : _impostorAtlas;
+
+        if (_trunkMaterial is not null)
+        {
+            _trunkMaterial.SetShaderParameter(ParamSeasonMode, mode);
+            _trunkMaterial.SetShaderParameter(ParamWinterAmount, winter);
+        }
+
+        if (_leafMaterial is not null)
+        {
+            if (leafTex is not null)
+            {
+                _leafMaterial.SetShaderParameter(ParamAlbedoTex, leafTex);
+            }
+
+            _leafMaterial.SetShaderParameter(ParamSeasonMode, mode);
+            _leafMaterial.SetShaderParameter(ParamAutumnAmount, autumn);
+            _leafMaterial.SetShaderParameter(ParamWinterAmount, winter);
+        }
+
+        if (_nearImpostorMaterial is not null)
+        {
+            if (impTex is not null)
+            {
+                _nearImpostorMaterial.SetShaderParameter(ParamAlbedoTex, impTex);
+            }
+
+            _nearImpostorMaterial.SetShaderParameter(ParamSeasonMode, mode);
+            _nearImpostorMaterial.SetShaderParameter(ParamAutumnAmount, autumn);
+            _nearImpostorMaterial.SetShaderParameter(ParamWinterAmount, winter);
+            _nearImpostorMaterial.SetShaderParameter(ParamAlphaScissor,
+                season == ForestSeason.Winter ? 0.36f : 0.38f);
+        }
+
+        if (_midImpostorMaterial is not null)
+        {
+            if (impTex is not null)
+            {
+                _midImpostorMaterial.SetShaderParameter(ParamAlbedoTex, impTex);
+            }
+
+            _midImpostorMaterial.SetShaderParameter(ParamSeasonMode, mode);
+            _midImpostorMaterial.SetShaderParameter(ParamAutumnAmount, autumn);
+            _midImpostorMaterial.SetShaderParameter(ParamWinterAmount, winter);
+            _midImpostorMaterial.SetShaderParameter(ParamAlphaScissor,
+                season == ForestSeason.Winter ? 0.26f : 0.28f);
+        }
+    }
+
+    public void SetWind(in ForestWindState wind)
+    {
+        var dir = new Vector2(wind.WindDirX, wind.WindDirZ);
+        if (_trunkMaterial is not null)
+        {
+            _trunkMaterial.SetShaderParameter(ParamWindDir, dir);
+            _trunkMaterial.SetShaderParameter(ParamWindStrength, wind.NearWindStrength);
+            _trunkMaterial.SetShaderParameter(ParamWindLean, wind.LeanStrength);
+        }
+
+        if (_leafMaterial is not null)
+        {
+            _leafMaterial.SetShaderParameter(ParamWindDir, dir);
+            _leafMaterial.SetShaderParameter(ParamWindStrength, wind.NearWindStrength);
+            _leafMaterial.SetShaderParameter(ParamWindLean, wind.LeanStrength);
+        }
+
+        if (_nearImpostorMaterial is not null)
+        {
+            _nearImpostorMaterial.SetShaderParameter(ParamWindDir, dir);
+            _nearImpostorMaterial.SetShaderParameter(ParamWindStrength, wind.MidWindStrength);
+            _nearImpostorMaterial.SetShaderParameter(ParamWindLean, wind.LeanStrength);
+        }
+
+        if (_midImpostorMaterial is not null)
+        {
+            _midImpostorMaterial.SetShaderParameter(ParamWindDir, dir);
+            _midImpostorMaterial.SetShaderParameter(ParamWindStrength, wind.MidWindStrength);
+            _midImpostorMaterial.SetShaderParameter(ParamWindLean, wind.LeanStrength);
+        }
+    }
+
+    public void UpdateWindTime(float windTime)
+    {
+        _trunkMaterial?.SetShaderParameter(ParamWindTime, windTime);
+        _leafMaterial?.SetShaderParameter(ParamWindTime, windTime);
+        _nearImpostorMaterial?.SetShaderParameter(ParamWindTime, windTime);
+        _midImpostorMaterial?.SetShaderParameter(ParamWindTime, windTime);
     }
 
     public bool Load()
