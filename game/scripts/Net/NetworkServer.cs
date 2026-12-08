@@ -60,6 +60,10 @@ public sealed partial class NetworkServer : Node
         public int InputsThisSecond;
         public double BurnDamage;
         public double DeadSeconds;
+        public double PrevHealth;
+        public byte PrevFire;
+        public int PrevFallingCount;
+        public bool PendingPriorityEvent;
 
         /// <summary>Defensive gunner (spec 0011 S2b); null when the aircraft has no gunners.json.</summary>
         public GunnerSystem? Gunner;
@@ -72,6 +76,13 @@ public sealed partial class NetworkServer : Node
     private readonly Dictionary<byte, ServerPlayer> _playersById = new();
     private readonly Dictionary<long, PendingPeer> _pending = new();
     private readonly Dictionary<long, double> _disconnectAt = new();
+    private readonly NetRelevanceScheduler _relevanceScheduler = new();
+    private readonly List<ServerPlayer> _broadcastPlayers = new(MaxPlayers);
+    private readonly List<long> _broadcastPeerIds = new(MaxPlayers);
+    private readonly NetPeerRelevanceInput[] _relevanceInputs = new NetPeerRelevanceInput[MaxPlayers];
+    private readonly NetPlayerState[] _playerStatesScratch = new NetPlayerState[MaxPlayers];
+    private readonly int[] _selectedIndicesScratch = new int[MaxPlayers];
+    private readonly List<uint> _staleTicksScratch = new(32);
     private byte[]? _passwordHash;
     private IGroundSurface _map = null!;
     private IObstacleField _obstacles = NoObstacles.Instance;
@@ -398,6 +409,8 @@ public sealed partial class NetworkServer : Node
                 continue;
             }
 
+            player.PendingPriorityEvent = true;
+
             Vec3 pivot = gunner.MountPivotBody(m);
             Vec3 muzzle = player.Sim.State.Position
                 + player.Sim.State.Orientation.Rotate(pivot);
@@ -473,7 +486,11 @@ public sealed partial class NetworkServer : Node
             Globe = flight,
             GlobeGround = globeGround,
             Gunner = CreateGunner(definition, WeatherSeed.DeriveAircraftSeed(_weatherSeed, playerId)),
+            PrevHealth = sim.Health,
+            PrevFallingCount = sim.Stores.FallingCount,
         };
+
+        _relevanceScheduler.ResetPeer(playerId);
 
         foreach (ServerPlayer other in _players.Values)
         {
@@ -546,6 +563,7 @@ public sealed partial class NetworkServer : Node
         }
 
         _playersById.Remove(player.Id);
+        _relevanceScheduler.ResetPeer(player.Id);
         _destructionScheduler.RemovePeer(peerId);
 
         foreach (ServerPlayer other in _players.Values)
@@ -822,8 +840,18 @@ public sealed partial class NetworkServer : Node
                 else
                     player.Sim.Step(player.Controls, 1.0 / 240.0);
 
+                if (player.Controls.Fire || player.Controls.Release || player.Controls.Jettison)
+                {
+                    player.PendingPriorityEvent = true;
+                }
+
                 StoreSystem stores = player.Sim.Stores;
                 int detCount = stores.DetonationCount;
+                if (detCount > 0 || stores.FallingCount != player.PrevFallingCount)
+                {
+                    player.PendingPriorityEvent = true;
+                    player.PrevFallingCount = stores.FallingCount;
+                }
                 for (int d = 0; d < detCount; d++)
                 {
                     DetonationEvent det = stores.DetonationAt(d);
@@ -870,6 +898,16 @@ public sealed partial class NetworkServer : Node
             victim.Sim.Health = DeterministicMath.Clamp(
                 victim.Definition.StructuralHealth - damage - victim.BurnDamage, 0.0,
                 victim.Definition.StructuralHealth);
+
+            byte fireByte = (byte)System.Math.Round(
+                System.Math.Clamp(victim.Sim.Damage.Fire, 0.0, 1.0) * 255.0);
+            if (victim.Sim.Health < victim.PrevHealth - 0.5 || fireByte > victim.PrevFire)
+            {
+                victim.PendingPriorityEvent = true;
+            }
+
+            victim.PrevHealth = victim.Sim.Health;
+            victim.PrevFire = fireByte;
 
             if (!victim.Sim.State.IsFinite)
             {
@@ -924,6 +962,11 @@ public sealed partial class NetworkServer : Node
         player.Poses.Clear();
         player.BurnDamage = 0.0;
         player.DeadSeconds = 0.0;
+        player.PrevHealth = newSim.Health;
+        player.PrevFire = 0;
+        player.PrevFallingCount = newSim.Stores.FallingCount;
+        player.PendingPriorityEvent = true;
+        _relevanceScheduler.ResetPeer(player.Id);
         player.Controls = new Controls(GearDown: 0.0, Throttle: 0.6, Mixture: 0.9);
         foreach (ServerPlayer other in _players.Values)
         {
@@ -1182,19 +1225,43 @@ public sealed partial class NetworkServer : Node
             return;
         }
 
-        // Interest management: each client receives itself plus aircraft within range.
-        foreach ((long peerId, ServerPlayer recipient) in _players)
+        _broadcastPlayers.Clear();
+        _broadcastPeerIds.Clear();
+        foreach ((long peerId, ServerPlayer player) in _players)
         {
-            var states = new List<NetPlayerState>(_players.Count);
-            foreach (ServerPlayer candidate in _players.Values)
+            if (_broadcastPlayers.Count >= MaxPlayers)
             {
-                bool self = candidate.Id == recipient.Id;
-                bool inRange = (Position(candidate) - Position(recipient))
-                    .Length <= RelevanceMeters;
-                if (self || inRange)
-                {
-                    states.Add(PlayerState(candidate));
-                }
+                break;
+            }
+
+            int idx = _broadcastPlayers.Count;
+            _broadcastPlayers.Add(player);
+            _broadcastPeerIds.Add(peerId);
+            _playerStatesScratch[idx] = PlayerState(player);
+            _relevanceInputs[idx] = new NetPeerRelevanceInput
+            {
+                PlayerId = player.Id,
+                Position = Position(player),
+                PriorityEvent = player.PendingPriorityEvent,
+            };
+        }
+
+        int count = _broadcastPlayers.Count;
+        ReadOnlySpan<NetPeerRelevanceInput> candidateSpan = _relevanceInputs.AsSpan(0, count);
+        Span<int> selectedSpan = _selectedIndicesScratch.AsSpan(0, count);
+
+        // Tiered interest management: each client receives itself at 30 Hz plus
+        // peers scheduled across Tier 0 (30 Hz), Tier 1 (10 Hz), and Tier 2 (3 Hz).
+        for (int r = 0; r < count; r++)
+        {
+            ServerPlayer recipient = _broadcastPlayers[r];
+            long peerId = _broadcastPeerIds[r];
+            int selectedCount = _relevanceScheduler.SelectForRecipient(
+                _tick, r, candidateSpan, selectedSpan);
+            var states = new NetPlayerState[selectedCount];
+            for (int k = 0; k < selectedCount; k++)
+            {
+                states[k] = _playerStatesScratch[selectedSpan[k]];
             }
 
             var snapshot = new NetSnapshot
@@ -1203,7 +1270,7 @@ public sealed partial class NetworkServer : Node
                 SelfId = recipient.Id,
                 Anchor = recipient.Globe is { } flight
                     ? GlobeNetProtocol.QuantizePosition(flight.PositionEcef) : recipient.Sim.State.Position,
-                Players = states.ToArray(),
+                Players = states,
             };
 
             // Acknowledge-based delta: the client tells us the newest snapshot it has.
@@ -1237,20 +1304,25 @@ public sealed partial class NetworkServer : Node
             if (recipient.History.Count > 90)
             {
                 uint oldest = _tick > 90 ? _tick - 90 : 0;
-                var stale = new List<uint>();
+                _staleTicksScratch.Clear();
                 foreach (uint tick in recipient.History.Keys)
                 {
                     if (tick < oldest)
                     {
-                        stale.Add(tick);
+                        _staleTicksScratch.Add(tick);
                     }
                 }
 
-                foreach (uint tick in stale)
+                for (int s = 0; s < _staleTicksScratch.Count; s++)
                 {
-                    recipient.History.Remove(tick);
+                    recipient.History.Remove(_staleTicksScratch[s]);
                 }
             }
+        }
+
+        for (int i = 0; i < count; i++)
+        {
+            _broadcastPlayers[i].PendingPriorityEvent = false;
         }
     }
 }
