@@ -20,6 +20,14 @@ rings, echinus and abacus capitals; adds a layered architrave/frieze/pediment
 cornice; recesses the nave windows behind arched stone surrounds; and gives
 the patinaed copper dome crisp meridian ribs and a cupola cross.
 
+Round 15 (model-only polish, wave 25A): the drum's eight simplified dark
+rectangle openings are replaced with real recessed arched two-light
+clerestory windows -- sills, mullions, transoms, jamb pilasters, inner arch
+rings, projecting archivolts and keystones -- between engaged pilasters; the
+four Doric porticoes gain a dentil course, a triglyph/metope frieze, corner
+antae and volute capitals; the drum and cornice rings are refined.  The
+29.2 m apex, footprint, heading and pivot are unchanged.
+
 Reference photographs consulted (shape only, none embedded): CC BY 4.0
 2012-2017 AIRM and street views of the cathedral and the reconstructed
 belfry; the 1941 damage and the 1997 dome are text facts. Model and precinct
@@ -204,6 +212,97 @@ def _arched_window(m, axis, sign, face, cu, z0, width, height, stone, void,
              z0 + h + r - 0.08, z0 + h + r + 0.24, stone)
 
 
+def _drum_arch_window(m, a, z0, height, width, stone, stone_light, void,
+                      lod, *, radius=5.22):
+    """A recessed arched drum window with jamb pilasters, sill and archivolt."""
+    nx, ny = math.cos(a), math.sin(a)
+    ux, uy = -ny, nx
+    rw = width * 0.5
+    spring = z0 + height - rw
+    segs = 8 if lod == 0 else 5
+
+    def origin(d):
+        return (radius * nx + nx * d, radius * ny + ny * d, 0.0)
+
+    pts = [(-rw, z0), (rw, z0), (rw, spring)]
+    pts += [(rw * math.cos(math.pi * i / segs),
+             spring + rw * math.sin(math.pi * i / segs))
+            for i in range(1, segs + 1)]
+    pts += [(-rw, spring), (-rw, z0)]
+    _plane(m, origin(.04), (ux, uy, 0.0), (0, 0, 1), pts, void)
+    # recessed mullion and transom dividing the two lights
+    m.beam((radius * nx + nx * .10, radius * ny + ny * .10, z0),
+           (radius * nx + nx * .10, radius * ny + ny * .10, spring + rw),
+           .12, stone_light)
+    m.beam((radius * nx - ux * rw + nx * .10,
+            radius * ny - uy * rw + ny * .10, z0 + height * .58),
+           (radius * nx + ux * rw + nx * .10,
+            radius * ny + uy * rw + ny * .10, z0 + height * .58),
+           .11, stone_light)
+    # sill
+    m.beam((radius * nx - ux * (rw + .24) + nx * .14,
+            radius * ny - uy * (rw + .24) + ny * .14, z0 - .12),
+           (radius * nx + ux * (rw + .24) + nx * .14,
+            radius * ny + uy * (rw + .24) + ny * .14, z0 - .12),
+           .20, stone_light, depth=.22)
+    # jamb pilasters and the inner arch ring
+    for side in (-1, 1):
+        u = side * (rw + .10)
+        m.beam((radius * nx + ux * u + nx * .12,
+                radius * ny + uy * u + ny * .12, z0),
+               (radius * nx + ux * u + nx * .12,
+                radius * ny + uy * u + ny * .12, spring),
+               .20, stone_light)
+    arc = []
+    for i in range(segs + 1):
+        t = math.pi * i / segs
+        u = rw * math.cos(t)
+        arc.append((radius * nx + ux * u + nx * .13,
+                    radius * ny + uy * u + ny * .13,
+                    spring + rw * math.sin(t)))
+    for p0, p1 in zip(arc, arc[1:]):
+        m.beam(p0, p1, .20, stone_light)
+    # second, projecting archivolt order
+    if lod < 2:
+        arc = []
+        for i in range(segs + 1):
+            t = math.pi * i / segs
+            u = (rw + .26) * math.cos(t)
+            arc.append((radius * nx + ux * u + nx * .22,
+                        radius * ny + uy * u + ny * .22,
+                        spring + (rw + .26) * math.sin(t)))
+        for p0, p1 in zip(arc, arc[1:]):
+            m.beam(p0, p1, .16, stone)
+        # keystone
+        _box(m, radius * nx + ux * (-.16) + nx * .12,
+             radius * nx + ux * .16 + nx * .12,
+             radius * ny + uy * (-.16) + ny * .12,
+             radius * ny + uy * .16 + ny * .12,
+             spring + rw - .08, spring + rw + .30, stone)
+
+
+def _drum_pilaster(m, a, z0, z1, stone, trim, lod, *, radius=5.24):
+    nx, ny = math.cos(a), math.sin(a)
+    ux, uy = -ny, nx
+    w = .34
+    for u in (-w / 2, w / 2):
+        m.beam((radius * nx + ux * u + nx * .06,
+                radius * ny + uy * u + ny * .06, z0),
+               (radius * nx + ux * u + nx * .06,
+                radius * ny + uy * u + ny * .06, z1),
+               .12, stone)
+    m.beam((radius * nx - ux * w / 2 + nx * .10,
+            radius * ny - uy * w / 2 + ny * .10, z1 - .30),
+           (radius * nx + ux * w / 2 + nx * .10,
+            radius * ny + uy * w / 2 + ny * .10, z1 - .30),
+           .16, trim, depth=.18)
+    m.beam((radius * nx - ux * w / 2 + nx * .08,
+            radius * ny - uy * w / 2 + ny * .08, z0),
+           (radius * nx + ux * w / 2 + nx * .08,
+            radius * ny + uy * w / 2 + ny * .08, z0),
+           .14, trim, depth=.16)
+
+
 def _fluted_shaft(m, cx, cy, z0, z1, r, segs, mat, lod):
     """Tapered Doric shaft with alternating facet radii (flutes)."""
     profile = [(0.0, 1.02), (0.22, 0.99), (0.52, 0.94), (0.78, 0.89),
@@ -264,6 +363,15 @@ def _column(m, x, y, z, h, r, stone, stone_light, lod):
                      (ech0 + 0.20, r * 1.16)], segs, stone_light)
     s = r * 1.28
     _box(m, x - s, x + s, y - s, y + s, z + h - 0.20, z + h, stone_light)
+    if lod < 2:
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                vx, vy = x + sx * r * .92, y + sy * r * .92
+                _box(m, vx - .14, vx + .14, vy - .14, vy + .14,
+                     z + h - .55, z + h - .28, stone_light)
+        if lod == 0:
+            _lathe(m, x, y, [(z + h - .66, r * .84), (z + h - .58, r * .92),
+                             (z + h - .50, r * .84)], 12, stone_light)
 
 
 def _portico(m, axis, sign, stone, stone_light, trim, trim_dark, void, lod):
@@ -321,6 +429,55 @@ def _portico(m, axis, sign, stone, stone_light, trim, trim_dark, void, lod):
     _box(m, x0 + inset - 0.12, x1 - inset + 0.12,
          y0 + inset - 0.12, y1 - inset + 0.12, fz1 + 0.34, fz1 + 0.48,
          stone_light)
+    # Doric dentil course under the cornice and triglyph/metope frieze.
+    if lod < 2:
+        n_dent = 24 if lod == 0 else 12
+        for i in range(n_dent):
+            t = (i + .5) / n_dent
+            if axis == "x":
+                fy = y0 + inset + (y1 - y0 - 2 * inset) * t
+                fx = (x1 - inset + .10) if sign > 0 else (x0 + inset - .10)
+                _box(m, fx - .11, fx + .11, fy - .09, fy + .09,
+                     fz1 - .30, fz1 - .06, stone_light)
+            else:
+                fx = x0 + inset + (x1 - x0 - 2 * inset) * t
+                fy = (y1 - inset + .10) if sign > 0 else (y0 + inset - .10)
+                _box(m, fx - .09, fx + .09, fy - .11, fy + .11,
+                     fz1 - .30, fz1 - .06, stone_light)
+        for i in range(11):
+            t = i / 10.0
+            if axis == "x":
+                fy = y0 + inset + (y1 - y0 - 2 * inset) * t
+                fx = (x1 - inset + .04) if sign > 0 else (x0 + inset - .04)
+                _box(m, fx - .06, fx + .06, fy - .17, fy + .17,
+                     fz0 + .05, fz1 - .04, stone_light)
+            else:
+                fx = x0 + inset + (x1 - x0 - 2 * inset) * t
+                fy = (y1 - inset + .04) if sign > 0 else (y0 + inset - .04)
+                _box(m, fx - .17, fx + .17, fy - .06, fy + .06,
+                     fz0 + .05, fz1 - .04, stone_light)
+        # corner antae / pilasters carrying the entablature ends
+        for t in (.10, .90):
+            if axis == "x":
+                px = (x1 - .45) if sign > 0 else (x0 + .45)
+                py = y0 + (y1 - y0) * t
+            else:
+                py = (y1 - .45) if sign > 0 else (y0 + .45)
+                px = x0 + (x1 - x0) * t
+            _box(m, px - .32, px + .32, py - .32, py + .32, 1.8, 9.25,
+                 stone)
+            _box(m, px - .40, px + .40, py - .40, py + .40, 1.8, 2.12,
+                 stone_light)
+            _box(m, px - .40, px + .40, py - .40, py + .40, 8.85, 9.60,
+                 stone_light)
+            if lod == 0:
+                for gx in (-.20, 0.0, .20):
+                    if axis == "x":
+                        _box(m, px + gx - .04, px + gx + .04,
+                             py - .42, py + .42, 2.3, 8.6, trim)
+                    else:
+                        _box(m, px - .42, px + .42, py + gx - .04,
+                             py + gx + .04, 2.3, 8.6, trim)
     ped_z = fz1 + 0.48
 
     # Pediment wedge with a raised raking cornice and recessed tympanum.
@@ -386,19 +543,23 @@ def build(m, lod):
             _portico(m, axis, sign, stone, stone_light, trim, trim_dark, void,
                      lod)
     # ---- 2. Drum and original (pre-1997) dome ---------------------------
-    _lathe(m, 0, 0, [(12.2, 5.6), (13.0, 6.1), (13.8, 5.6)], 20 if lod == 0 else 12,
-           trim)
-    _lathe(m, 0, 0, [(13.8, 5.2), (21.0, 5.2)], 20 if lod == 0 else 12, stucco)
+    _lathe(m, 0, 0, [(12.2, 5.6), (13.0, 6.1), (13.8, 5.6)],
+           24 if lod == 0 else 16, trim)
+    _lathe(m, 0, 0, [(13.8, 5.2), (21.0, 5.2)], 24 if lod == 0 else 16,
+           stucco)
     if lod <= 1:
-        for i in range(8 if lod == 0 else 4):
-            a = math.tau * i / (8 if lod == 0 else 4)
-            cx, cy = 5.2 * math.cos(a), 5.2 * math.sin(a)
-            _box(m, cx - 0.7, cx + 0.7, cy - 0.7, cy + 0.7, 15.0, 19.6,
-                 void)
-            _box(m, cx - 0.9, cx + 0.9, cy - 0.9, cy + 0.9, 19.6, 20.0,
-                 trim)
+        n_win = 8 if lod == 0 else 4
+        for i in range(n_win):
+            a = math.pi / 24 + math.tau * i / n_win
+            _drum_arch_window(m, a, 14.55, 5.25, 1.55, stone, stone_light,
+                              void, lod)
+            if lod == 0:
+                _drum_pilaster(m, a + math.pi / n_win, 14.2, 20.3, stone,
+                               trim, lod)
+        _lathe(m, 0, 0, [(21.0, 5.24), (21.35, 5.30), (21.55, 5.24)],
+               24 if lod == 0 else 16, trim)
     _lathe(m, 0, 0, [(20.8, 5.6), (21.6, 6.0), (22.2, 5.4)],
-           20 if lod == 0 else 12, trim)
+           24 if lod == 0 else 16, trim)
     _dome(m, 0, 0, 5.5, 22.2, 5.4, 24 if lod == 0 else 14,
           8 if lod == 0 else 5, copper)
     if lod <= 1:

@@ -28,6 +28,15 @@ louvres, arris ribs, collars, lucarnes, crockets and gilded finials.
 Colours are an interpretation of the checked PD photograph
 (*Bordeaux, cathedrale Saint-Andre*, BnF, public domain) under the in-game
 noon sun; no third-party art is embedded.
+
+Round 15 (model-only polish, wave 25A): the plain west-tower shafts below the
+belfries become two-stage stepped corner buttresses carrying dripmoulds, two
+rows of deep recessed blind Gothic lancets and crocketed niches on all four
+faces; the south Portal Royal gains a crocketed gablet, an oculus, sculpted
+tympanum groups and flanking niche statues.  Redundant LOD1/LOD2 bevel
+segments (one flyer at LOD1, fewer rose spokes, no LOD2 rose tracery) were
+trimmed so LOD0 can carry the detail while the GLB stays at 2,422,072 B
+(<= 2.5 MB).  Footprint, heading, pivot and the 81.0 m apex are unchanged.
 """
 
 import math
@@ -39,7 +48,7 @@ from batch4_masonry import Masonry
 from concave_cap import prism_ring
 from gothic import face
 from landmark_mesh import export, material
-from masonry import section
+from masonry import figure, pediment, section
 
 SIZE = (128.961, 54.321)     # ring's oriented envelope (model_placement)
 BASE = -3.0                   # footings below the sampled square
@@ -215,7 +224,7 @@ def portal_face(m, f, u, z, w, h, void, stone, lod):
             (-w / 2, h * .62)]
     m.add([f(u + du, z + dz, .03) for du, dz in prof],
           [tuple(range(len(prof)))], void)
-    for k in range((3, 2, 1)[lod]):
+    for k in range((3, 1, 1)[lod]):
         s = 1.0 + k * .16
         p = .12 + k * .22
         pts = [(du * s, dz * s) for du, dz in prof]
@@ -239,12 +248,12 @@ def rose_face(m, f, u, z, r, void, stone, dress, lod):
     m.add([f(u + r * .97 * math.cos(math.tau * i / n),
              z + r * .97 * math.sin(math.tau * i / n), .04)
            for i in range(n)], [tuple(range(n))], void)
-    for i in range(16 if lod == 0 else 10):
-        a = math.tau * i / (16 if lod == 0 else 10)
+    for i in range((16, 6, 0)[lod]):
+        a = math.tau * i / max(1, (16, 6, 1)[lod])
         m.beam(f(u, z, .14),
                f(u + r * .88 * math.cos(a), z + r * .88 * math.sin(a), .14),
                .20 if lod == 0 else .30, stone)
-    for k in (.98, .74, .48):
+    for k in ((.98, .74, .48), (.98,), ())[lod]:
         rr = r * k
         for i in range(n):
             a, b = math.tau * i / n, math.tau * (i + 1) / n
@@ -328,8 +337,10 @@ def buttress(m, x, s, y_wall, c, lod):
     pin_simple(m, x, y_out - s * .55, EAVE - .5, 1.2, 5.6, c.dress, lod)
     # two clean oblique flyers arcing over the chapel roof to the clerestory
     span = abs(y_out) - NAVE_W / 2
-    for lower, upper, width, thick in ((17.8, 21.4, 1.05, .72),
-                                       (20.6, 23.0, .90, .58)):
+    flyers = ((17.8, 21.4, 1.05, .72), (20.6, 23.0, .90, .58))
+    if lod == 1:
+        flyers = flyers[:1]
+    for lower, upper, width, thick in flyers:
         n = (4, 3, 2)[lod]
         pts = []
         for i in range(n + 1):
@@ -341,19 +352,147 @@ def buttress(m, x, s, y_wall, c, lod):
             m.beam(a, b, width, c.pier, depth=thick)
 
 
+def dripmould(m, cx, cy, half, z, c, lod):
+    """A two-tier string course with a shadowed drip under a projecting lip."""
+    box(m, cx - half, cy - half, cx + half, cy + half, z, z + .22, c.trim)
+    box(m, cx - half - .04, cy - half - .04, cx + half + .04, cy + half + .04,
+        z + .22, z + .46, c.dress)
+    if lod == 0:
+        box(m, cx - half - .02, cy - half - .02, cx + half + .02,
+            cy + half + .02, z - .16, z, c.soot)
+
+
+def blind_lancet(m, f, u, z, w, h, c, lod):
+    """A deep recessed blind Gothic lancet with a projecting stone order."""
+    r, spring = w / 2, z + h * .62
+    outline = [(u - r, z), (u + r, z), (u + r, spring), (u, z + h),
+               (u - r, spring)]
+    m.add([f(a, b, .05) for a, b in outline], [tuple(range(5))], c.dark)
+    for a, b in (((u - r, z), (u - r, spring)),
+                 ((u + r, z), (u + r, spring)),
+                 ((u - r, spring), (u, z + h)),
+                 ((u, z + h), (u + r, spring))):
+        m.beam(f(*a, .14), f(*b, .14), .16, c.dress)
+    # projecting sill and a hood mould over the pointed head
+    m.beam(f(u - w * .65, z - .12, .18), f(u + w * .65, z - .12, .18),
+           .26, c.dress, depth=.32)
+    m.beam(f(u - w * .65, spring, .18), f(u - w * .10, z + h + .26, .18),
+           .14, c.dress)
+    m.beam(f(u + w * .10, z + h + .26, .18), f(u + w * .65, spring, .18),
+           .14, c.dress)
+
+
+def niche(m, f, u, z, w, h, c, lod):
+    """A small canopied wall niche with a gablet and crockets."""
+    m.add([f(u - w / 2, z, .10), f(u + w / 2, z, .10),
+           f(u + w / 2, z + h * .62, .10), f(u, z + h, .10),
+           f(u - w / 2, z + h * .62, .10)],
+          [(0, 1, 2, 3, 4)], c.dark)
+    m.beam(f(u - w / 2, z, .18), f(u - w / 2, z + h * .62, .18), .12, c.dress)
+    m.beam(f(u + w / 2, z, .18), f(u + w / 2, z + h * .62, .18), .12, c.dress)
+    m.beam(f(u - w * .72, z + h * .62, .20), f(u, z + h + .34, .20), .14,
+           c.dress)
+    m.beam(f(u, z + h + .34, .20), f(u + w * .72, z + h * .62, .20), .14,
+           c.dress)
+    if lod == 0:
+        for t in (.25, .55, .85):
+            m.beam(f(u - w * .72 + w * 1.44 * t, z + h * .62 + t * h * .34,
+                     .22),
+                   f(u - w * .72 + w * 1.44 * t, z + h * .62 + t * h * .34,
+                     .38), .09, c.dress)
+
+
+def royal_portal(m, f, u, z, w, h, c, lod):
+    """The south Portal Royal: deep orders, gablet, tympanum relief."""
+    portal_face(m, f, u, z, w, h, c.dark, c.dress, lod)
+    if lod == 0:
+        # sculpted tympanum groups inside the recessed field
+        for du, hh, pose in ((-w * .26, h * .26, 0), (w * .26, h * .26, 1),
+                             (0.0, h * .34, 0)):
+            figure(m, f, u + du, z + h * .54, hh, c.trim, lod, pose=pose,
+                   depth=.06)
+    # projecting gablet with a crocketed raking cornice and a finial cross
+    pediment(m, f, w * .70, z + h * .98, h * .58, c.dress, c.trim, depth=.38)
+    if lod == 0:
+        for side in (-1, 1):
+            for i in range(4):
+                t = (i + .5) / 4.0
+                uu = side * w * .70 * (1 - t)
+                zz = z + h * .98 + h * .58 * t
+                m.beam(f(uu, zz, .38), f(uu + side * .16, zz + .18, .47), .13,
+                       c.trim)
+        # oculus in the gable field
+        rr = w * .16
+        m.add([f(u + rr * .92 * math.cos(math.tau * i / 8),
+                  z + h * 1.18 + rr * .92 * math.sin(math.tau * i / 8), .39)
+               for i in range(8)], [tuple(range(8))], c.dark)
+        for i in range(8):
+            a, b = math.tau * i / 8, math.tau * (i + 1) / 8
+            m.beam(f(u + rr * math.cos(a), z + h * 1.18 + rr * math.sin(a),
+                     .43),
+                   f(u + rr * math.cos(b), z + h * 1.18 + rr * math.sin(b),
+                     .43), .11, c.trim)
+        m.beam(f(u, z + h * 1.52, .40), f(u, z + h * 1.70, .40), .10, c.gold)
+        m.beam(f(u - .26, z + h * 1.62, .40), f(u + .26, z + h * 1.62, .40),
+               .08, c.gold)
+        # flanking niche statues set into a dark canopied niche
+        for side in (-1, 1):
+            uu = side * (w * .70 + .42)
+            m.add([f(uu - .46, z + .40, .055), f(uu + .46, z + .40, .055),
+                   f(uu + .46, z + 2.05, .055), f(uu, z + 2.48, .055),
+                   f(uu - .46, z + 2.05, .055)],
+                  [(0, 1, 2, 3, 4)], c.dark)
+            m.beam(f(uu - .46, z + .40, .13), f(uu - .46, z + 2.05, .13),
+                   .12, c.dress)
+            m.beam(f(uu + .46, z + .40, .13), f(uu + .46, z + 2.05, .13),
+                   .12, c.dress)
+            m.beam(f(uu - .58, z + 2.05, .13), f(uu, z + 2.62, .13), .13,
+                   c.dress)
+            m.beam(f(uu, z + 2.62, .13), f(uu + .58, z + 2.05, .13), .13,
+                   c.dress)
+            m.block(f(uu, z + .30, .22)[0], f(uu, z + .30, .22)[1],
+                    z + .30, .56, .40, 2.55, c.dress,
+                    top=(.42, .32))
+            figure(m, f, uu, z + 2.55, 1.35, c.trim, lod,
+                   pose=1 if side > 0 else 0, depth=.20)
+
+
 def spire(m, cx, cy, c, lod):
     """One west spire: shaft detail, belfry, ribbed octagonal fleche to 81 m."""
     box(m, cx - 4.0, cy - 4.0, cx + 4.0, cy + 4.0, BASE, TOWER_TOP, c.pier)
-    # corner buttresses and their weathered caps
+    # corner buttresses, stepped back in two stages with weathered caps
     for dx in (-1, 1):
         for dy in (-1, 1):
-            m.block(cx + dx * 3.55, cy + dy * 3.55, BASE, 1.45, 1.45,
-                    TOWER_TOP - 3.0, c.pier)
-            m.block(cx + dx * 3.55, cy + dy * 3.55, TOWER_TOP - 3.25,
-                    1.65, 1.65, .45, c.dress, top=(1.25, 1.25))
-    for z in (11.0, 23.0, 34.0, 45.0):
-        box(m, cx - 4.28, cy - 4.28, cx + 4.28, cy + 4.28, z, z + .45,
-            c.dress)
+            bx, by = cx + dx * 3.55, cy + dy * 3.55
+            mid = TOWER_TOP * .50
+            m.block(bx, by, BASE, 1.45, 1.45, mid, c.pier, top=(1.26, 1.26))
+            m.block(bx, by, mid, 1.26, 1.26, TOWER_TOP - 3.0 - mid, c.pier,
+                    top=(1.08, 1.08))
+            m.block(bx, by, mid - .45, 1.58, 1.58, .48, c.dress,
+                    top=(1.20, 1.20))
+            m.block(bx, by, TOWER_TOP - 3.0, 1.52, 1.52, .42, c.dress,
+                    top=(1.10, 1.10))
+            if lod == 0:
+                m.block(bx, by, 6.0, .30, .30, 18.6, c.soot)
+    if lod < 2:
+        for f in (.128, .220, .348, .460, .584, .680, .800, .900, .972):
+            dripmould(m, cx, cy, 4.24, TOWER_TOP * f, c, lod)
+        # deep recessed blind Gothic lancet panelling on all four faces
+        if lod == 0:
+            zl = TOWER_TOP * .248
+            for s in (-1, 1):
+                for u in (-2.15, 2.15):
+                    blind_lancet(m, face(cx, cy + s * 4.02, zl, 0, s), u,
+                                 zl, 1.45, 9.4, c, lod)
+                    blind_lancet(m, face(cx + s * 4.02, cy, zl, s, 0), u,
+                                 zl, 1.45, 9.4, c, lod)
+            # crocketed niches on the string-course stage below the mid window
+            zn = TOWER_TOP * .468
+            for s in (-1, 1):
+                niche(m, face(cx, cy + s * 4.02, zn, 0, s), 0.0, zn, .72,
+                      1.85, c, lod)
+                niche(m, face(cx + s * 4.02, cy, zn, s, 0), 0.0, zn, .72,
+                      1.85, c, lod)
     if lod == 0:
         for s in (-1, 1):
             bay_window(m, face(cx, cy + s * 4.03, 26.0, 0, s), 0.0, 0.0,
@@ -491,7 +630,7 @@ def build(mesh, lod):
             if y_out is None or y_out < NAVE_W / 2 + .9:
                 continue
             chapel_roof(m, x0, x1, NAVE_W / 2, y_out, s, CHAPEL_TOP - .05,
-                        CHAPEL_TOP + 2.1, c.roof, c.seam)
+                        CHAPEL_TOP + 2.1, c.roof, c.seam, lod)
 
     # Transept: a broad cross arm with stone gable ends and deep roses.
     box(m, TRAN_X0, -25.2, TRAN_X1, 25.2, BASE, EAVE, c.wall)
@@ -508,7 +647,9 @@ def build(mesh, lod):
             f = face(xm, s * 25.62, 0, 0, s)
             if s < 0:
                 rose_face(m, f, 0.0, 25.6, 4.3, c.dark, c.dress, c.dress, lod)
-            portal_face(m, f, 0.0, .3, 4.3, 7.2, c.dark, c.dress, lod)
+                royal_portal(m, f, 0.0, .3, 4.3, 7.2, c, lod)
+            else:
+                portal_face(m, f, 0.0, .3, 4.3, 7.2, c.dark, c.dress, lod)
             if lod == 0:
                 m.beam((xm, s * 25.68, RIDGE - 2.4),
                        (xm, s * 25.68, RIDGE + .5), .18, c.dress)

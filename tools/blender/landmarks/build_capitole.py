@@ -18,6 +18,18 @@ hidden yard slab fills the manual ring below grade for the plan check.
 Frame: model_placement's manual-box frame (origin = box centre, +X bearing
 347.91 deg roughly north along the facade, +Y west-southwest towards Place du
 Capitole).  The facade is the +Y side; the rear range is -Y.  Footings 3 m.
+
+Round 15 (model-only polish, wave 25A): the thin post-and-rail attic becomes a
+carved stone balustrade of vase-shaped balusters between moulded die piers,
+with a continuous plinth/coping and spaced urn/statue plinth piers; the
+ground-floor rustication is cut as deep alternating stone courses; the eight
+marble columns are tapered, fluted and capitaled; the central pediment gains a
+projecting dentilled raking cornice and a sculpted tympanum trophy; the window
+axes gain alternating triangular/segmental pediments, moulded sills and
+lintels; the ground-floor arches gain nested archivolts and keystones; and the
+brick is deepened toward a salmon terracotta while the dressings are lightened,
+so the stone trim reads crisply under the noon sun.  Footprint, heading and
+pivot are unchanged.
 """
 
 import math
@@ -67,21 +79,75 @@ def arch_panel(m, cx, cy, ux, uy, nx, ny, z, w, h, mat, depth=0.10, n=5):
           [tuple(range(len(plan)))], mat)
 
 
+def archivolt(m, cx, cy, ux, uy, nx, ny, z, w, spring, mat, *, rings=2,
+              n=6, width=.28):
+    """Nested semicircular stone orders round an arched opening."""
+    r = w / 2
+    for k in range(1, rings + 1):
+        rr = r + k * .34
+        d = .02 + k * .07
+        for side in (-1, 1):
+            ax = cx + ux * side * rr + nx * d
+            ay = cy + uy * side * rr + ny * d
+            m.beam((ax, ay, z), (ax, ay, z + spring), width, mat)
+        pts = []
+        for i in range(n + 1):
+            t = math.pi * i / n
+            pts.append((cx + ux * rr * math.cos(t) + nx * d,
+                        cy + uy * rr * math.cos(t) + ny * d,
+                        z + spring + rr * math.sin(t)))
+        for a, b in zip(pts, pts[1:]):
+            m.beam(a, b, width, mat)
+
+
+def lathe(m, cx, cy, levels, segs, mat, *, phase=0.0, smooth=False):
+    """A closed stacked-ring solid (columns, baluster vases, urns)."""
+    rings = [[(cx + r * math.cos(phase + math.tau * i / segs),
+               cy + r * math.sin(phase + math.tau * i / segs), z)
+              for i in range(segs)] for z, r in levels]
+    start = len(m.verts)
+    for ring in rings:
+        m.verts.extend(ring)
+    faces = []
+    for k in range(len(rings) - 1):
+        for i in range(segs):
+            j = (i + 1) % segs
+            faces.append((k * segs + i, k * segs + j, (k + 1) * segs + j,
+                          (k + 1) * segs + i))
+    faces.append(tuple(reversed(range(segs))))
+    top = (len(rings) - 1) * segs
+    faces.append(tuple(top + i for i in range(segs)))
+    m.add_faces(start, faces, mat, smooth=smooth)
+
+
+def baluster(m, x, y, z0, z1, mat, lod):
+    """A carved vase-shaped stone baluster between plinth and coping."""
+    h = z1 - z0
+    if lod >= 2:
+        box(m, x - .14, y - .14, x + .14, y + .14, z0, z1, mat)
+        return
+    segs = 6 if lod == 0 else 4
+    box(m, x - .17, y - .17, x + .17, y + .17, z0, z0 + .10 * h / .9, mat)
+    levels = [(z0 + .10 * h / .9, .105),
+              (z0 + .22 * h / .9, .155),
+              (z0 + .42 * h / .9, .175),
+              (z0 + .62 * h / .9, .145),
+              (z0 + .78 * h / .9, .095),
+              (z0 + .88 * h / .9, .115)]
+    lathe(m, x, y, levels, segs, mat, phase=math.pi / segs)
+    box(m, x - .19, y - .19, x + .19, y + .19, z0 + .88 * h / .9, z1, mat)
+
+
 def statue(m, cx, cy, z0, h, w, stone_mat, dress_mat, *, arm_side=0):
     """Classical sculpted roofline statue (draped figure on carved pedestal)."""
-    # Plinth
     box(m, cx - w * 0.65, cy - w * 0.55, cx + w * 0.65, cy + w * 0.55,
         z0, z0 + h * 0.20, stone_mat)
-    # Lower drapery / torso
     box(m, cx - w * 0.44, cy - w * 0.36, cx + w * 0.44, cy + w * 0.36,
         z0 + h * 0.20, z0 + h * 0.56, dress_mat)
-    # Upper torso / shoulders
     box(m, cx - w * 0.50, cy - w * 0.32, cx + w * 0.50, cy + w * 0.32,
         z0 + h * 0.56, z0 + h * 0.80, dress_mat)
-    # Head / wreath
     box(m, cx - w * 0.24, cy - w * 0.22, cx + w * 0.24, cy + w * 0.22,
         z0 + h * 0.80, z0 + h * 0.96, dress_mat)
-    # Raised allegorical arm / attribute (breaks rectangular silhouette cleanly)
     if arm_side:
         ax = cx + arm_side * w * 0.48
         box(m, ax - w * 0.16, cy - w * 0.16, ax + w * 0.16, cy + w * 0.16,
@@ -90,39 +156,125 @@ def statue(m, cx, cy, z0, h, w, stone_mat, dress_mat, *, arm_side=0):
 
 def urn(m, cx, cy, z0, h, w, stone_mat, dress_mat):
     """Carved stone rooftop urn / trophy finial atop a balustrade pier."""
-    box(m, cx - w * 0.52, cy - w * 0.48, cx + w * 0.52, cy + w * 0.48,
-        z0, z0 + h * 0.22, stone_mat)
-    box(m, cx - w * 0.30, cy - w * 0.28, cx + w * 0.30, cy + w * 0.28,
-        z0 + h * 0.22, z0 + h * 0.40, stone_mat)
-    box(m, cx - w * 0.48, cy - w * 0.44, cx + w * 0.48, cy + w * 0.44,
-        z0 + h * 0.40, z0 + h * 0.78, dress_mat)
-    box(m, cx - w * 0.24, cy - w * 0.22, cx + w * 0.24, cy + w * 0.22,
-        z0 + h * 0.78, z0 + h * 1.00, dress_mat)
+    box(m, cx - w * 0.56, cy - w * 0.52, cx + w * 0.56, cy + w * 0.52,
+        z0, z0 + h * 0.18, stone_mat)
+    box(m, cx - w * 0.34, cy - w * 0.32, cx + w * 0.34, cy + w * 0.32,
+        z0 + h * 0.18, z0 + h * 0.30, stone_mat)
+    lathe(m, cx, cy, [(z0 + h * 0.30, w * .33), (z0 + h * 0.42, w * .44),
+                      (z0 + h * 0.58, w * .46), (z0 + h * 0.72, w * .38),
+                      (z0 + h * 0.80, w * .24)], 6, dress_mat,
+          phase=math.pi / 6)
+    box(m, cx - w * 0.18, cy - w * 0.17, cx + w * 0.18, cy + w * 0.17,
+        z0 + h * 0.80, z0 + h * 1.0, dress_mat)
 
 
 def balustrade_bay(m, x0, x1, y, z0, z1, dress, stone, shadow, lod):
-    """Open stone attic balustrade bay between two piers with dark shadow depth."""
-    # Base plinth rail & heavy moulded coping rail
-    box(m, x0, y - 0.34, x1, y + 0.34, z0, z0 + 0.34, stone)
-    box(m, x0, y - 0.38, x1, y + 0.38, z1 - 0.36, z1, dress)
-    # Recessed dark shadow slot behind the balusters so the rhythm reads at 120 m
-    box(m, x0 + 0.15, y - 0.32, x1 - 0.15, y - 0.14, z0 + 0.34, z1 - 0.36, shadow)
-    # Rhythmic stone balusters (LOD0 dense, LOD1 simplified)
-    n_bal = max(2, int((x1 - x0) / (0.85 if lod == 0 else 1.55)))
+    """Open stone attic balustrade bay between two piers with carved balusters."""
+    box(m, x0, y - 0.36, x1, y + 0.36, z0, z0 + 0.34, stone)
+    box(m, x0, y - 0.38, x1, y + 0.38, z1 - 0.38, z1, dress)
+    # recessed dark shadow slot behind the balusters so the rhythm reads
+    box(m, x0 + 0.10, y - 0.34, x1 - 0.10, y - 0.14, z0 + 0.34, z1 - 0.38,
+        shadow)
+    if lod >= 2:
+        box(m, x0 + .10, y - .28, x1 - .10, y - .12, z0 + .34, z1 - .38, dress)
+        return
+    pitch = .82 if lod == 0 else 1.45
+    n_bal = max(1, int((x1 - x0) / pitch))
     for i in range(n_bal):
-        bx = x0 + (x1 - x0) * (i + 0.5) / n_bal
-        box(m, bx - 0.14, y - 0.16, bx + 0.14, y + 0.24, z0 + 0.34, z1 - 0.36, dress)
+        bx = x0 + (x1 - x0) * (i + .5) / n_bal
+        baluster(m, bx, y, z0 + .34, z1 - .38, dress, lod)
+    # a slender intermediate die pier at the bay centre on the long bays
+    if x1 - x0 > 5.4:
+        bx = (x0 + x1) / 2
+        box(m, bx - .26, y - .34, bx + .26, y + .38, z0 + .10,
+            z1 - .05, stone)
+        box(m, bx - .34, y - .38, bx + .34, y + .38, z1 - .20, z1 - .02,
+            dress)
+
+
+def column(m, x, y, z0, z1, marble, dress, lod):
+    """A tapered, faintly fluted Caunes-Minervois rose-marble column."""
+    if lod >= 2:
+        box(m, x - .62, y - .62, x + .62, y + .62, z0, z1, marble)
+        box(m, x - .86, y - .86, x + .86, y + .86, z1 - .5, z1, dress)
+        return
+    segs = 16 if lod == 0 else 8
+    box(m, x - .96, y - .96, x + .96, y + .96, z0, z0 + .22, dress)
+    box(m, x - .82, y - .82, x + .82, y + .82, z0 + .22, z0 + .40, dress)
+    lathe(m, x, y, [(z0 + .40, .70), (z0 + .55, .74), (z0 + .80, .72)],
+          segs, dress)
+    lathe(m, x, y, [(z0 + .80, .66), (z0 + (z1 - z0) * .55, .58),
+                    (z1 - .85, .50)], segs, marble, phase=math.pi / segs)
+    if lod == 0:
+        # shallow flute lines on the visible front half
+        for k in (-3, -1, 1, 3):
+            a = math.pi * (0.5 + k / 12.0)
+            for t in (0.2, 0.5, 0.78):
+                rr = .66 - .16 * t
+                z = z0 + .9 + (z1 - z0 - 1.8) * t
+                m.beam((x + rr * math.cos(a), y + rr * math.sin(a), z),
+                       (x + (rr - .04) * math.cos(a),
+                        y + (rr - .04) * math.sin(a), z),
+                       .05, dress)
+    lathe(m, x, y, [(z1 - .85, .48), (z1 - .72, .54), (z1 - .60, .66),
+                    (z1 - .48, .70)], segs, dress)
+    box(m, x - .80, y - .80, x + .80, y + .80, z1 - .48, z1 - .10, dress)
+    box(m, x - .92, y - .92, x + .92, y + .92, z1 - .10, z1, dress)
+    if lod == 0:
+        for s in (-1, 1):
+            box(m, x + s * .70 - .14, y - .74, x + s * .70 + .14, y + .20,
+                z1 - .58, z1 - .36, dress)
+
+
+def window_pediment(m, x, z, w, h, dress, stone, lod, *, triangular, y):
+    """Moulded sill, lintel, console brackets and a triangular/segmental head."""
+    box(m, x - w / 2 - .48, y - .02, x + w / 2 + .48, y + .18, z - .42, z,
+        dress)
+    box(m, x - w / 2 - .42, y - .02, x + w / 2 + .42, y + .16, z + h,
+        z + h + .28, dress)
+    if lod == 0:
+        for s in (-1, 1):
+            bx = x + s * (w / 2 - .10)
+            box(m, bx - .12, y - .02, bx + .12, y + .18, z + h - .12,
+                z + h + .20, stone)
+    if triangular:
+        apex_z = z + h + .95
+        m.beam((x - w / 2 - .52, y + .16, z + h + .28),
+               (x, y + .16, apex_z), .26, dress, depth=.34)
+        m.beam((x, y + .16, apex_z),
+               (x + w / 2 + .52, y + .16, z + h + .28), .26, dress,
+               depth=.34)
+        m.beam((x - w / 2 - .52, y + .16, z + h + .28),
+               (x + w / 2 + .52, y + .16, z + h + .28), .22, dress,
+               depth=.20)
+        if lod == 0:
+            box(m, x - w / 2 * .42, y + .01, x + w / 2 * .42, y + .10,
+                z + h + .30, z + h + .62, stone)
+    else:
+        n = 4
+        pts = []
+        for i in range(n + 1):
+            t = i / n
+            pts.append((x + (t - .5) * (w + 1.0), y + .16,
+                        z + h + .30 + math.sin(math.pi * t) * .78))
+        for a, b in zip(pts, pts[1:]):
+            m.beam(a, b, .24, dress, depth=.32)
+        m.beam((x - w / 2 - .52, y + .16, z + h + .28),
+               (x + w / 2 + .52, y + .16, z + h + .28), .20, dress,
+               depth=.18)
 
 
 def build(mesh, lod):
-    # Noon-calibrated Toulouse salmon-terracotta brick, Caunes-Minervois rose marble
-    # columns, and warm cream stone so balustrade & statues show crisp relief.
-    brick = material("Capitole brick", (.22, .092, .058), .92)
-    stone = material("Capitole stone", (.46, .42, .34), .90)
-    dress = material("Capitole dressings", (.54, .50, .42), .87)
+    # Noon-calibrated deep salmon-terracotta brick, Caunes-Minervois rose
+    # marble columns, warm cream stone, so the white trim pops crisply.
+    brick = material("Capitole brick", (.285, .108, .072), .93)
+    stone = material("Capitole stone", (.50, .455, .36), .90)
+    dress = material("Capitole dressings", (.60, .555, .465), .86)
     marble = material("Caunes-Minervois rose marble", (.46, .34, .29), .84)
     roof = material("Capitole roof", (.22, .185, .155), .86)
-    void = material("Capitole glazing", (.045, .050, .055), .98, double_sided=True)
+    void = material("Capitole glazing", (.045, .050, .055), .98,
+                    double_sided=True)
+    shadow = material("Rustication shadow", (.105, .085, .068), .97)
     yard = material("Capitole yard", (.28, .26, .22), .97)
     m = mesh
 
@@ -139,74 +291,129 @@ def build(mesh, lod):
         box(m, -LENGTH / 2, FRONT - .22, LENGTH / 2, FRONT + .18, z, z + .55,
             dress)
 
-    # Low hipped roof behind the balustrade: eave at the cornice, a ridge
-    # along the long axis, and two hipped ends.
+    # Deep rusticated ground-floor banding: alternating projecting stone
+    # courses with recessed joints and a dark shadow groove behind.
+    if lod == 0:
+        box(m, -LENGTH / 2, FRONT - .16, LENGTH / 2, FRONT + .02, 0.0, 5.2,
+            shadow)
+        block = 1.32
+        for course in range(4):
+            z0 = 0.40 + course * 1.18
+            offset = 0.66 if course % 2 else 0.0
+            n = int(LENGTH / block)
+            for i in range(n):
+                x0 = -LENGTH / 2 + i * block - offset
+                if x0 < -LENGTH / 2 - .1 or x0 + block > LENGTH / 2 + .1:
+                    continue
+                xa, xb = max(x0, -LENGTH / 2), min(x0 + block, LENGTH / 2)
+                box(m, xa + .05, FRONT + .02, xb - .05, FRONT + .16,
+                    z0, z0 + 1.04, stone)
+        # quoin-like alternating jambs at the band ends
+        for sx in (-1, 1):
+            x = sx * (LENGTH / 2 - .55)
+            for z in range(-3, 5):
+                box(m, x - .28, FRONT + .02, x + .28, FRONT + .24,
+                    2.0 + z * .62, 2.6 + z * .62, dress)
+
+    # Low hipped roof behind the balustrade.
     x0, x1 = -LENGTH / 2 + .6, LENGTH / 2 - .6
     y0, y1 = -DEPTH / 2 + .6, FRONT - .2
     zr = CORNICE + 2.6
     m.add([(x0, y0, CORNICE), (x1, y0, CORNICE), (x1, y1, CORNICE),
            (x0, y1, CORNICE), (x0 + 6.0, 0.0, zr), (x1 - 6.0, 0.0, zr)],
           [(0, 1, 5, 4), (3, 2, 5, 4), (0, 4, 3), (1, 2, 5)], roof)
+    if lod == 0:
+        m.beam((x0 + 6.0, 0.0, zr + .05), (x1 - 6.0, 0.0, zr + .05), .24,
+               dress, depth=.18)
+        for x in range(int(x0) + 8, int(x1) - 4, 9):
+            for s in (-1, 1):
+                m.beam((x, s * (y1 + (y0 - y1) * .18), CORNICE + .3),
+                       (x, 0.0, zr - .05), .09, dress)
 
     # Central pavilion, eight Caunes-Minervois rose-marble columns, entablature & pediment.
     box(m, -PAV_HALF, FRONT, PAV_HALF, FRONT + 4.5, BASE, 23.6, brick)
     box(m, -PAV_HALF - .2, FRONT + 4.3, PAV_HALF + .2, FRONT + 4.8,
         0.0, 5.2, stone)
-    # Eight marble columns (paired rhythm like the Capitole facade)
+    # projecting portico platform and steps, seated on the pavilion base
+    box(m, -PAV_HALF - .15, FRONT + 4.3, PAV_HALF + .15, FRONT + 6.45,
+        BASE, 4.55, stone)
+    box(m, -PAV_HALF - .05, FRONT + 4.35, PAV_HALF + .05, FRONT + 6.45,
+        4.55, 4.95, dress)
+    box(m, -PAV_HALF + .05, FRONT + 4.4, PAV_HALF - .05, FRONT + 6.45,
+        4.95, 5.2, stone)
     for i in range(8):
         x = -14.0 + i * 4.0
-        box(m, x - .65, FRONT + 4.8, x + .65, FRONT + 6.2, 5.2, 18.0, marble)
-        box(m, x - .95, FRONT + 4.6, x + .95, FRONT + 6.4, 5.2, 5.8, dress)
-        box(m, x - .95, FRONT + 4.6, x + .95, FRONT + 6.4, 17.4, 18.0, dress)
+        column(m, x, FRONT + 5.5, 5.2, 18.0, marble, dress, lod)
+        box(m, x - 1.02, FRONT + 4.55, x + 1.02, FRONT + 6.45, 5.2, 5.8,
+            dress)
     # Layered entablature and pediment (triangular prism + projecting raking cornice)
-    box(m, -PAV_HALF - .5, FRONT + 3.8, PAV_HALF + .5, FRONT + 6.5,
+    box(m, -PAV_HALF - .5, FRONT + 3.8, PAV_HALF + .5, FRONT + 6.42,
         18.0, 19.6, stone)
-    box(m, -PAV_HALF - .7, FRONT + 4.2, PAV_HALF + .7, FRONT + 6.8,
+    box(m, -PAV_HALF - .7, FRONT + 4.2, PAV_HALF + .7, FRONT + 6.64,
         19.2, 19.7, dress)
     px0, px1, py0, py1 = -PAV_HALF - .5, PAV_HALF + .5, FRONT + 4.2, FRONT + 6.3
     m.add([(px0, py0, 19.6), (px1, py0, 19.6), (0.0, py0, 25.0),
            (px0, py1, 19.6), (px1, py1, 19.6), (0.0, py1, 25.0)],
           [(0, 1, 2), (5, 4, 3), (0, 2, 5, 3), (2, 1, 4, 5)], stone)
-    # Projecting 3D raking cornice framing the pediment tympanum
-    m.beam((px0 - 0.3, py1 + 0.2, 19.65), (0.0, py1 + 0.2, 25.15), 0.72, dress, depth=0.95)
-    m.beam((px1 + 0.3, py1 + 0.2, 19.65), (0.0, py1 + 0.2, 25.15), 0.72, dress, depth=0.95)
+    # Projecting 3D raking cornice with a dentil course framing the tympanum.
+    m.beam((px0 - 0.3, py1 + 0.06, 19.65), (0.0, py1 + 0.06, 25.15), 0.64,
+           dress, depth=0.90)
+    m.beam((px1 + 0.3, py1 + 0.06, 19.65), (0.0, py1 + 0.06, 25.15), 0.64,
+           dress, depth=0.90)
+    if lod == 0:
+        for i in range(18):
+            t = i / 17.0
+            for s in (-1, 1):
+                xx = s * (2.2 + t * (abs(px0) - 2.2))
+                zz = 19.65 + t * 5.5
+                box(m, xx - .12, py1 + .40, xx + .12, py1 + .55,
+                    zz - .16, zz, dress)
 
-    # Clock & sculpted coat-of-arms tympanum relief in the pediment
+    # Clock & sculpted trophy relief in the pediment tympanum.
     if lod < 2:
-        n = (12, 8, 6)[lod]
-        cz, r = 21.8, 1.55
-        m.add([(0.0 + r * math.cos(math.tau * i / n), py1 + 0.22,
+        n = (14, 10, 8)[lod]
+        cz, r = 22.1, 1.35
+        m.add([(0.0 + r * math.cos(math.tau * i / n), py1 + 0.30,
                 cz + r * math.sin(math.tau * i / n)) for i in range(n)],
               [tuple(range(n))], void)
         for i in range(n):
             a, b = math.tau * i / n, math.tau * (i + 1) / n
-            m.beam((r * math.cos(a), py1 + 0.20, cz + r * math.sin(a)),
-                   (r * math.cos(b), py1 + 0.20, cz + r * math.sin(b)),
-                   .18, dress)
-        # Flanking sculptural swags/reliefs inside the pediment triangle
-        for sx in (-1, 1):
-            box(m, sx * 2.2 - 1.6, py1, sx * 2.2 + 1.6, py1 + 0.35, 20.1, 22.1, dress)
-            box(m, sx * 5.8 - 1.5, py1, sx * 5.8 + 1.5, py1 + 0.32, 20.0, 21.3, dress)
+            m.beam((r * math.cos(a), py1 + 0.28, cz + r * math.sin(a)),
+                   (r * math.cos(b), py1 + 0.28, cz + r * math.sin(b)),
+                   .16, dress)
+        # raised central cartouche/trophy in front of the clock
+        box(m, -1.5, py1 + 0.34, 1.5, py1 + 0.48, 19.9, 21.2, dress)
+        box(m, -1.15, py1 + 0.44, 1.15, py1 + 0.58, 21.2, 23.1, dress)
+        m.add([(-1.15, py1 + 0.44, 23.1), (1.15, py1 + 0.44, 23.1),
+               (0.0, py1 + 0.44, 24.0)],
+              [(0, 1, 2)], dress)
+        for s in (-1, 1):
+            # reclining allegorical figures and swags on the raking slopes
+            box(m, s * 3.1 - 1.5, py1 + 0.04, s * 3.1 + 1.5, py1 + 0.26,
+                20.1, 21.7, dress)
+            box(m, s * 5.7 - 1.25, py1 + 0.02, s * 5.7 + 1.25, py1 + 0.22,
+                20.0, 21.0, dress)
+            if lod == 0:
+                for k in range(3):
+                    m.beam((s * (4.0 + k * .6), py1 + .16, 19.7),
+                           (s * (4.3 + k * .6), py1 + .16, 20.4 + k * .35),
+                           .18, dress)
 
-    # --- ROOFLINE STATUES & PEDIMENT CREST (PD Capitole de Toulouse 4.jpg) ---
-    # Central sculptural trophy / coat-of-arms crest crowning the pediment apex
+    # --- ROOFLINE STATUES & PEDIMENT CREST ---
     py_st = FRONT + 5.3
     box(m, -4.4, py_st - 0.75, 4.4, py_st + 0.75, 23.6, 25.1, stone)
     box(m, -3.4, py_st - 0.65, 3.4, py_st + 0.65, 25.1, 26.5, dress)
     box(m, -1.8, py_st - 0.55, 1.8, py_st + 0.55, 26.5, 27.9, dress)
     box(m, -0.75, py_st - 0.45, 0.75, py_st + 0.45, 27.9, 28.7, dress)
     if lod < 2:
-        # Flanking allegorical seated figures on the pediment slopes
         for sx in (-1, 1):
             box(m, sx * 3.1 - 0.9, py_st - 0.5, sx * 3.1 + 0.9, py_st + 0.5,
                 24.2, 26.0, dress)
-        # Two grand corner allegorical statues (Justice & Power) on outer pediment piers
         for sx in (-1, 1):
             px_c = sx * 14.2
             box(m, px_c - 1.35, py_st - 0.85, px_c + 1.35, py_st + 0.85,
                 20.2, 22.8, stone)
             statue(m, px_c, py_st, 22.8, 3.4, 1.55, stone, dress, arm_side=sx)
-            # Outer transition piers & carved trophy urns at edges of central pavilion
             px_o = sx * 18.0
             box(m, px_o - 0.85, FRONT + 3.6, px_o + 0.85, FRONT + 5.0,
                 20.0, 22.6, stone)
@@ -221,7 +428,6 @@ def build(mesh, lod):
             FRONT + 3.0, 0.0, 5.2, stone)
         box(m, cx - END_HALF - .25, FRONT + 2.2, cx + END_HALF + .25,
             FRONT + 2.9, 22.2, 23.0, dress)
-        # Curved segmental pediment (centred symmetrically on cx) + central crest
         for i in range(5):
             u0 = -4.0 + 1.6 * i
             u1 = u0 + 1.6
@@ -229,17 +435,15 @@ def build(mesh, lod):
             box(m, cx + u0, FRONT + 1.6, cx + u1, FRONT + 2.6,
                 22.9, 22.9 + h, stone)
         if lod < 2:
-            # Sculpted crest atop end-pavilion segmental pediment + flanking corner urns
             urn(m, cx, FRONT + 2.1, 25.3, 1.85, 1.25, stone, dress)
             for dx_u in (-END_HALF + 1.3, END_HALF - 1.3):
-                box(m, cx + dx_u - 0.75, FRONT + 1.6, cx + dx_u + 0.75, FRONT + 2.6,
-                    22.9, 24.4, stone)
+                box(m, cx + dx_u - 0.75, FRONT + 1.6, cx + dx_u + 0.75,
+                    FRONT + 2.6, 22.9, 24.4, stone)
                 urn(m, cx + dx_u, FRONT + 2.1, 24.4, 1.75, 1.05, stone, dress)
-            # Short symmetric balustrade wings flanking the segmental pediment
             balustrade_bay(m, cx - END_HALF + 2.05, cx - 4.0,
-                           FRONT + 2.1, 23.0, 24.3, dress, stone, void, lod)
+                           FRONT + 2.1, 23.0, 24.3, dress, stone, shadow, lod)
             balustrade_bay(m, cx + 4.0, cx + END_HALF - 2.05,
-                           FRONT + 2.1, 23.0, 24.3, dress, stone, void, lod)
+                           FRONT + 2.1, 23.0, 24.3, dress, stone, shadow, lod)
 
     # Windows on the two end pavilions (two bays per storey).
     if lod < 2:
@@ -250,8 +454,8 @@ def build(mesh, lod):
                     x = cx + dx
                     panel(m, x, FRONT + 2.54, 1, 0, 0, 1, zs, w, h, void)
                     if lod == 0:
-                        box(m, x - w / 2 - .45, FRONT + 2.4, x + w / 2 + .45,
-                            FRONT + 2.62, zs - .45, zs, dress)
+                        window_pediment(m, x, zs, w, h, dress, stone, lod,
+                                        triangular=(zs > 10), y=FRONT + 2.62)
                         box(m, x - w / 2 - .45, FRONT + 2.4, x - w / 2,
                             FRONT + 2.62, zs, zs + h, dress)
                         box(m, x + w / 2, FRONT + 2.4, x + w / 2 + .45,
@@ -266,70 +470,73 @@ def build(mesh, lod):
                     continue
                 panel(m, x, FRONT + .04, 1, 0, 0, 1, zs, w, h, void)
                 if lod == 0:
-                    box(m, x - w / 2 - .5, FRONT - .02, x + w / 2 + .5,
-                        FRONT + .14, zs - .5, zs, dress)
+                    window_pediment(m, x, zs, w, h, dress, stone, lod,
+                                    triangular=(row == 1), y=FRONT + .14)
                     box(m, x - w / 2 - .5, FRONT - .02, x - w / 2,
                         FRONT + .14, zs, zs + h, dress)
                     box(m, x + w / 2, FRONT - .02, x + w / 2 + .5,
                         FRONT + .14, zs, zs + h, dress)
-                    box(m, x - w / 2 - .5, FRONT - .02, x + w / 2 + .5,
-                        FRONT + .14, zs + h, zs + h + .5, dress)
-        # ground floor: tall arched openings on the stone band
+        # ground floor: tall arched openings with archivolts and keystones
         for i in range(14):
             x = -LENGTH / 2 + 9.0 + i * 9.0
             if abs(x) < PAV_HALF or abs(x) > LENGTH / 2 - END_HALF:
                 continue
-            arch_panel(m, x, FRONT + .04, 1, 0, 0, 1, 0.5, 3.6, 4.4, void)
+            arch_panel(m, x, FRONT + .19, 1, 0, 0, 1, 0.5, 3.6, 4.4, void,
+                       depth=.02)
+            if lod == 0:
+                archivolt(m, x, FRONT + .24, 1, 0, 0, 1, .5, 3.6, 2.6,
+                          stone, rings=2, n=5, width=.24)
+                box(m, x - .22, FRONT + .16, x + .22, FRONT + .30, 4.0,
+                    4.55, dress)
+                for s in (-1, 1):
+                    box(m, x + s * 1.95 - .18, FRONT + .16,
+                        x + s * 1.95 + .18, FRONT + .30, .5, 1.1, dress)
 
     # --- ATTIC BALUSTRADE & ROOFLINE URNS/STATUES ALONG BOTH WINGS ---
-    # Pilaster-aligned stone die piers + open rhythmic balusters + coping rail +
-    # crowning classical urns/statues (LOD0 and simplified LOD1; continuous parapet at LOD2).
     wing_piers = [-55.0, -49.0, -42.0, -35.0, -28.0, -21.0,
                   21.0, 28.0, 35.0, 42.0, 49.0, 55.0]
     if lod < 2:
         for px in wing_piers:
+            # moulded die pier with base, shaft and projecting cap
             box(m, px - 0.62, FRONT - 0.36, px + 0.62, FRONT + 0.38,
                 CORNICE, BALUSTRADE + 0.15, stone)
-            box(m, px - 0.74, FRONT - 0.42, px + 0.74, FRONT + 0.44,
-                BALUSTRADE + 0.05, BALUSTRADE + 0.30, dress)
-            # Rooftop stone urns / allegorical statues on the wing piers
+            box(m, px - 0.76, FRONT - 0.44, px + 0.76, FRONT + 0.46,
+                BALUSTRADE + 0.02, BALUSTRADE + 0.30, dress)
+            box(m, px - 0.70, FRONT - 0.40, px + 0.70, FRONT + 0.42,
+                CORNICE, CORNICE + 0.28, dress)
             if abs(px) in (21.0, 35.0, 49.0):
                 statue(m, px, FRONT + 0.02, BALUSTRADE + 0.30, 2.35, 1.05,
                        stone, dress, arm_side=1 if px > 0 else -1)
             else:
-                urn(m, px, FRONT + 0.02, BALUSTRADE + 0.30, 1.65, 0.90,
+                urn(m, px, FRONT + 0.02, BALUSTRADE + 0.30, 1.85, 0.95,
                     stone, dress)
-        # Open balustrade bays connecting adjacent wing piers
         for side_piers in (wing_piers[:6], wing_piers[6:]):
             for a, b in zip(side_piers[:-1], side_piers[1:]):
                 balustrade_bay(m, a + 0.62, b - 0.62, FRONT + 0.02,
-                               CORNICE, BALUSTRADE, dress, stone, void, lod)
-        # Short connecting bays from outer wing pier to central pavilion / end pavilion
+                               CORNICE, BALUSTRADE, dress, stone, shadow, lod)
         balustrade_bay(m, -20.38, -PAV_HALF, FRONT + 0.02,
-                       CORNICE, BALUSTRADE, dress, stone, void, lod)
+                       CORNICE, BALUSTRADE, dress, stone, shadow, lod)
         balustrade_bay(m, PAV_HALF, 20.38, FRONT + 0.02,
-                       CORNICE, BALUSTRADE, dress, stone, void, lod)
+                       CORNICE, BALUSTRADE, dress, stone, shadow, lod)
     else:
-        # LOD2 skyline silhouette: solid continuous attic balustrade band
-        box(m, -LENGTH / 2 + END_HALF * 2, FRONT - 0.3, -PAV_HALF, FRONT + 0.35,
-            CORNICE, BALUSTRADE, dress)
-        box(m, PAV_HALF, FRONT - 0.3, LENGTH / 2 - END_HALF * 2, FRONT + 0.35,
-            CORNICE, BALUSTRADE, dress)
+        box(m, -LENGTH / 2 + END_HALF * 2, FRONT - 0.3, -PAV_HALF,
+            FRONT + 0.35, CORNICE, BALUSTRADE, dress)
+        box(m, PAV_HALF, FRONT - 0.3, LENGTH / 2 - END_HALF * 2,
+            FRONT + 0.35, CORNICE, BALUSTRADE, dress)
 
-    # Rusticated ground-floor banding: alternating stone courses on the 5.2 m base
-    if lod == 0:
-        for z in (0.75, 1.75, 2.75, 3.75, 4.65):
-            box(m, -LENGTH / 2, FRONT - .10, LENGTH / 2, FRONT + .10,
-                z, z + .38, dress)
-
-    # Stone pilaster bays between the window axes
+    # Stone pilaster bays between the window axes.
     if lod < 2:
         for i in range(19):
             x = -LENGTH / 2 + 7.0 + (i - .5) * 7.0
             if abs(x) < PAV_HALF + 1.0 or abs(x) > LENGTH / 2 - END_HALF - 1.0:
                 continue
-            box(m, x - .35, FRONT - .02, x + .35, FRONT + .18, 5.8, 19.2,
+            box(m, x - .38, FRONT - .02, x + .38, FRONT + .22, 5.8, 19.2,
                 dress)
+            if lod == 0:
+                box(m, x - .48, FRONT - .02, x + .48, FRONT + .26, 18.5,
+                    19.2, stone)
+                box(m, x - .46, FRONT - .02, x + .46, FRONT + .24, 5.8,
+                    6.35, stone)
 
     # Rear range: plain brick with a few windows.
     if lod == 0:
@@ -337,13 +544,16 @@ def build(mesh, lod):
             x = -LENGTH / 2 + 7 + i * 12
             panel(m, x, -DEPTH / 2 - .04, 1, 0, 0, -1, 7.0, 1.8, 4.0, void)
 
-    # Stone quoins at the corners.
+    # Stone quoins at the corners, alternating proud blocks.
     if lod < 2:
         for sx in (-1, 1):
             x = sx * (LENGTH / 2 - .4)
             for z in range(0, 20, 2):
                 box(m, x - .5, FRONT - .3, x + .5, FRONT + .1, z, z + 1.0,
                     stone)
+                if lod == 0:
+                    box(m, x - .62, FRONT - .36, x + .62, FRONT + .16,
+                        z + .1, z + .92, dress)
 
 
 if __name__ == "__main__":

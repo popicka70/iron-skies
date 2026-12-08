@@ -229,7 +229,8 @@ def deep_void(m, cx, cy, ux, uy, nx, ny, z, w, h, dark, trim, depth=.55,
                .24, trim, depth=.40)
 
 
-def void_rows(m, lod, ring, rows, w, h, pitch, dark, trim, *, depth=.55):
+def void_rows(m, lod, ring, rows, w, h, pitch, dark, trim, *, depth=.55,
+              flip=False):
     """Window voids projected onto the wall faces along the hull edges."""
     hull = convex_hull(ring)
     for i in range(len(hull)):
@@ -246,7 +247,7 @@ def void_rows(m, lod, ring, rows, w, h, pitch, dark, trim, *, depth=.55):
                 continue
             px, py = ax + dx * t, ay + dy * t
             qx, qy, ux, uy = _nearest_on_ring(ring, px, py)
-            nx, ny = -uy, ux
+            nx, ny = (uy, -ux) if flip else (-uy, ux)
             for r, z in enumerate(rows):
                 broken = _hash(i * 17 + k * 7 + r * 3) < .26
                 hh = h + (.5 + .9 * _hash(i * 5 + k * 11)) if broken else h
@@ -293,6 +294,140 @@ def broken_parapet(m, ring, top, shell, trim, lod):
                    (upper[1][0], upper[1][1], upper[1][2]), .22, trim)
 
 
+def _edge_frame(ring, i, off):
+    """Point on a clockwise court ring, offset inward, plus its tangent."""
+    n = len(ring)
+    ax, ay = ring[i - 1]
+    bx, by = ring[(i + 1) % n]
+    ux, uy = bx - ax, by - ay
+    length = math.hypot(ux, uy) or 1.0
+    ux, uy = ux / length, uy / length
+    nx, ny = uy, -ux                      # inward for a clockwise ring
+    px, py = ring[i]
+    return px + nx * off, py + ny * off, ux, uy, nx, ny
+
+
+def _inside(poly, x, y):
+    """Ray-cast point-in-polygon (the court keeps its authored detail inside)."""
+    inside = False
+    n = len(poly)
+    for i in range(n):
+        ax, ay = poly[i]
+        bx, by = poly[(i + 1) % n]
+        if (ay > y) != (by > y):
+            t = (y - ay) / (by - ay)
+            if x < ax + t * (bx - ax):
+                inside = not inside
+    return inside
+
+
+def _corners_inside(poly, cx, cy, ux, uy, nx, ny, hl, hw):
+    for s, e in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+        if not _inside(poly, cx + ux * s * hl + nx * e * hw,
+                       cy + uy * s * hl + ny * e * hw):
+            return False
+    return True
+
+
+def _box_inside(poly, cx, cy, w, l):
+    for dx, dy in ((-w / 2, -l / 2), (w / 2, -l / 2),
+                   (w / 2, l / 2), (-w / 2, l / 2)):
+        if not _inside(poly, cx + dx, cy + dy):
+            return False
+    return True
+
+
+def _safe_edge(ring, frac, min_len=9.0):
+    n = len(ring)
+    target = int(n * frac)
+    for d in range(n):
+        i = (target + d) % n
+        ax, ay = ring[i - 1]
+        bx, by = ring[(i + 1) % n]
+        if math.hypot(bx - ax, by - ay) >= min_len:
+            return i
+    return target
+
+
+def masonry_rubble(m, lod, inner, outer, rock, brick, trim, dark, seed):
+    """Ruined floor masonry mounds and tumbled brickwork in a court."""
+    n = len(inner)
+    for k in range(6):
+        i = int(n * (k + .5) / 6)
+        px, py, ux, uy, nx, ny = _edge_frame(
+            inner, i, 3.0 + 3.5 * _hash(seed + k * 9 + 1))
+        for j in range(8):
+            ox = (2.0 * _hash(seed + k * 13 + j * 7) - 1.0) * 3.4
+            oy = (2.0 * _hash(seed + k * 17 + j * 11) - 1.0) * 2.2
+            w = 1.0 + 2.0 * _hash(seed + k * 19 + j * 5)
+            l = .9 + 1.8 * _hash(seed + k * 23 + j * 3)
+            h = .35 + 1.75 * _hash(seed + k * 29 + j * 2)
+            cx, cy = px + ux * ox + nx * oy, py + uy * ox + ny * oy
+            if _box_inside(outer, cx, cy, w, l):
+                m.block(cx, cy, 0.0, w, l, h,
+                        rock if j % 3 else trim)
+        # tumbled brick courses sliding off the mound
+        for j in range(6):
+            ox = (2.0 * _hash(seed + k * 31 + j * 13) - 1.0) * 4.0
+            oy = (2.0 * _hash(seed + k * 37 + j * 17) - 1.0) * 3.0
+            cx, cy = px + ux * ox + nx * oy, py + uy * ox + ny * oy
+            w = 1.0 + .8 * _hash(seed + k * 41 + j)
+            l = .34 + .20 * _hash(seed + k * 43 + j)
+            if _box_inside(outer, cx, cy, w, l):
+                m.block(cx, cy, 0.0, w, l,
+                        .18 + .30 * _hash(seed + k * 47 + j), brick)
+        if lod == 0:
+            # a dark collapsed cellar/culvert mouth under the heap edge
+            if _box_inside(outer, px + nx * .6, py + ny * .6, 1.1, .9):
+                m.block(px + nx * .6, py + ny * .6, 0.0, 1.1, .9, .55, dark)
+
+
+def stair_flight(m, ring, outer, frac, shell, trim, dark, lod):
+    """A broken stone stair flight climbing the inner wall face from grade."""
+    i = _safe_edge(ring, frac)
+    px, py, ux, uy, nx, ny = _edge_frame(ring, i, 0.0)
+    for s in range(5):
+        h = .42 * (s + 1)
+        off = .55 * (s + .5)
+        cx, cy = px + nx * off, py + ny * off
+        if not _corners_inside(outer, cx, cy, ux, uy, nx, ny,
+                               1.35 + .31, .31):
+            return
+        m.beam((cx - ux * 1.35, cy - uy * 1.35, h * .5),
+               (cx + ux * 1.35, cy + uy * 1.35, h * .5),
+               .62, trim if s < 4 else shell, depth=h, sides=4)
+        if lod == 0:
+            m.beam((cx - ux * 1.35, cy - uy * 1.35, h - .06),
+                   (cx + ux * 1.35, cy + uy * 1.35, h - .06),
+                   .70, trim, depth=.12, sides=4)
+    # a fallen tread and a dark under-stair opening at grade
+    fx, fy = px + nx * 3.4, py + ny * 3.4
+    if _box_inside(outer, fx, fy, 1.5, .55):
+        m.block(fx, fy, 0.0, 1.5, .55, .34, shell)
+    if _box_inside(outer, px + nx * .55, py + ny * .55, 1.3, .80):
+        m.block(px + nx * .55, py + ny * .55, 0.0, 1.3, .80, .70, dark)
+
+
+def vault_springers(m, ring, outer, z, trim, shell, lod):
+    """Corbelled vault springers projecting from a bare inner wall face."""
+    n = len(ring)
+    for k in range(6):
+        i = _safe_edge(ring, (k + .5) / 6)
+        px, py, ux, uy, nx, ny = _edge_frame(ring, i, .55)
+        if not _corners_inside(outer, px, py, ux, uy, nx, ny, 1.25, .68):
+            continue
+        m.beam((px - ux * .95, py - uy * .95, z),
+               (px + ux * .95, py + uy * .95, z),
+               1.30, shell, depth=.70, sides=4)
+        m.beam((px - ux * .75, py - uy * .75, z + .62),
+               (px + ux * .75, py + uy * .75, z + .62),
+               .85, trim, depth=.42, sides=4)
+        if lod == 0:
+            m.beam((px - ux * .55, py - uy * .55, z + .95),
+                   (px + ux * .55, py + uy * .55, z + .95),
+                   .45, trim, depth=.28, sides=4)
+
+
 def rubble(m, lod, rock, court):
     """Fallen masonry scattered in the courts (deterministic)."""
     if lod >= 2:
@@ -304,6 +439,7 @@ def rubble(m, lod, rock, court):
         y = cy - 9 + 18 * _hash(i * 13 + 7)
         w, l = 1.0 + 2.4 * _hash(i * 17 + 3), .9 + 1.9 * _hash(i * 19 + 9)
         m.block(x, y, 0.0, w, l, .5 + 1.3 * _hash(i * 23 + 1), rock)
+
 
 
 def ruin_stubs(m, lod, inner, shell, brick, dress, joint, dark):
@@ -330,18 +466,41 @@ def ruin_stubs(m, lod, inner, shell, brick, dress, joint, dark):
         hi = [(x, y, h * (1.0 - .30 * _hash(k * 13 + j))) for j, (x, y, _)
               in enumerate(lo)]
         m.prism(lo, hi, shell)
+        # a bonded, stepped continuation standing on part of the stub
+        if lod < 2:
+            s0, s1 = -.30, .34
+            w2 = w * (s1 - s0)
+            cx2 = px + ux * w * (s0 + s1) * .5
+            cy2 = py + uy * w * (s0 + s1) * .5
+            h2 = h * (.55 + .32 * _hash(k * 23 + 5))
+            lo2 = [(cx2 + ux * s * w2 / 2 + nx * e * .34,
+                    cy2 + uy * s * w2 / 2 + ny * e * .34, h * .55)
+                   for s, e in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+            hi2 = [(x, y, h + h2 * (1.0 - .45 * _hash(k * 29 + j)))
+                   for j, (x, y, _) in enumerate(lo2)]
+            m.prism(lo2, hi2, shell)
+            if lod == 0:
+                m.beam((lo2[0][0], lo2[0][1], h + .25),
+                       (lo2[1][0], lo2[1][1], h + .25), .26, dress)
         # a brick lift and a dark door/lancet void in the stub
         if lod == 0:
             m.beam((lo[0][0], lo[0][1], h * .55),
                    (lo[1][0], lo[1][1], h * .55), .34, brick)
             m.beam((hi[0][0], hi[0][1], hi[0][2]),
                    (hi[1][0], hi[1][1], hi[1][2]), .20, dress)
+            for zc in (.95,):
+                if zc < h - .35:
+                    m.beam((lo[0][0], lo[0][1], zc),
+                           (lo[1][0], lo[1][1], zc), .22, brick)
         if _hash(k * 17 + 3) < .7:
             cxx = px + nx * .42
             cyy = py + ny * .42
             deep_void(m, cxx, cyy, ux, uy, nx, ny, .3,
                       1.2 + .6 * _hash(k * 3), min(h - .6, 2.4), dark, dress,
-                      .35)
+                      .55)
+            if lod == 0 and h > 3.6:
+                deep_void(m, cxx, cyy, ux, uy, nx, ny, 2.9,
+                          .95, min(h - 3.2, 1.5), dark, dress, .45)
 
 
 def build(mesh, lod):
@@ -390,7 +549,9 @@ def build(mesh, lod):
                     roof=(.3, .3, .3), base=BASE)
         c.arch(f, 0.0, .4, 2.6, 4.2, pane=dark)
         void_rows(m, lod, outer, (6.2, 10.4), 1.1, 2.0, 6.2, dark, trim,
-                  depth=.6)
+                  depth=1.0, flip=True)
+        void_rows(m, lod, outer, (3.0, 8.6), .45, 1.4, 3.4, dark, trim,
+                  depth=1.15, flip=True)
         broken_parapet(m, outer, TOWER_TOP, shell, trim, lod)
 
     # Standing west gable end with coping.
@@ -402,8 +563,8 @@ def build(mesh, lod):
 
     # window voids: three rows on the main block, one on the east ranges
     void_rows(m, lod, west, (5.2, 9.4, 13.2), 1.5, 2.7, 6.5, dark, trim,
-              depth=.65)
-    void_rows(m, lod, east, (3.8,), 1.2, 2.1, 8.0, dark, trim, depth=.5)
+              depth=.85)
+    void_rows(m, lod, east, (3.8,), 1.2, 2.1, 8.0, dark, trim, depth=.70)
     if lod == 0:  # string courses between the main block window rows
         for z in (8.4, 12.6):
             band(m, offset_ring(west, -.02), w_in, z, z + .5, trim)
@@ -418,6 +579,16 @@ def build(mesh, lod):
     ruin_stubs(m, lod, e_in, shell, brick, trim, joint, dark)
     rubble(m, lod, rock, w_in)
     rubble(m, lod, rock, e_in)
+    # Floor rubble mounds, tumbled brickwork, broken stairs and vault
+    # springers inside the bare open courts (all seated on the court floor).
+    masonry_rubble(m, lod, w_in, west, rock, brick, trim, dark, seed=31)
+    masonry_rubble(m, lod, e_in, east, rock, brick, trim, dark, seed=67)
+    if lod == 0:
+        for frac in (.28, .72):
+            stair_flight(m, w_in, west, frac, shell, trim, dark, lod)
+        stair_flight(m, e_in, east, .55, shell, trim, dark, lod)
+        vault_springers(m, w_in, west, 6.6, trim, shell, lod)
+        vault_springers(m, e_in, east, 4.4, trim, shell, lod)
 
 
 if __name__ == "__main__":
