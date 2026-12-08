@@ -27,6 +27,7 @@ public sealed partial class AirfieldStreamer : Node3D
     private readonly string? _surfaceOverride;
     private readonly (Texture2D? Texture, Vector4 Rect)? _terrainOrtho;
     private readonly GlobeRender? _globe;
+    private readonly bool _enableProps;
     private Func<WeatherPreset?>? _weatherProvider;
 
     internal AirfieldStreamer(
@@ -39,7 +40,8 @@ public sealed partial class AirfieldStreamer : Node3D
         string? surfaceOverride,
         (Texture2D? Texture, Vector4 Rect)? terrainOrtho,
         Func<WeatherPreset?>? weatherProvider,
-        GlobeRender? globe)
+        GlobeRender? globe,
+        bool enableProps = true)
     {
         Name = "Airfields";
         _terrain = terrain;
@@ -52,6 +54,7 @@ public sealed partial class AirfieldStreamer : Node3D
         _terrainOrtho = terrainOrtho;
         _weatherProvider = weatherProvider;
         _globe = globe;
+        _enableProps = enableProps;
         _selector = new AirfieldPlacementSelector(airfields);
     }
 
@@ -110,7 +113,7 @@ public sealed partial class AirfieldStreamer : Node3D
             {
                 Name = $"Airfield_{spec.Id}",
             };
-            airfield.Build(_terrain, spec, profile, OrthoFor(in spec), _weatherProvider);
+            airfield.Build(_terrain, spec, profile, OrthoFor(in spec), _weatherProvider, _enableProps);
             AddChild(airfield);
             if (_globe is not null)
             {

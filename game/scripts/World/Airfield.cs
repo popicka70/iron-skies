@@ -28,6 +28,7 @@ public sealed partial class Airfield : Node3D
 
     public const double GroundOffset = 1.0;
     private const double ShoulderMeters = 22.0;
+    private const double TerrainVisualChunkLift = 0.35;
     private const float OuterSkirtSink = 0.08f;
 
     // Shared procedural rounded-rect ground contact shadow textures for airfield structures.
@@ -193,9 +194,10 @@ public sealed partial class Airfield : Node3D
         ITerrainSource map,
         AirfieldSurfaceProfile? profile = null,
         (Texture2D? Texture, Vector4 Rect)? terrainOrtho = null,
-        Func<WeatherPreset?>? weatherProvider = null)
+        Func<WeatherPreset?>? weatherProvider = null,
+        bool enableProps = true)
     {
-        Build(map, AirfieldCatalog.DefaultNormandyPlacement, profile, terrainOrtho, weatherProvider);
+        Build(map, AirfieldCatalog.DefaultNormandyPlacement, profile, terrainOrtho, weatherProvider, enableProps);
     }
 
     public void Build(
@@ -203,7 +205,8 @@ public sealed partial class Airfield : Node3D
         AirfieldPlacementSpec placement,
         AirfieldSurfaceProfile? profile = null,
         (Texture2D? Texture, Vector4 Rect)? terrainOrtho = null,
-        Func<WeatherPreset?>? weatherProvider = null)
+        Func<WeatherPreset?>? weatherProvider = null,
+        bool enableProps = true)
     {
         _placement = placement;
         _weatherProvider = weatherProvider;
@@ -214,6 +217,10 @@ public sealed partial class Airfield : Node3D
         BuildAprons(map, active, bays, terrainOrtho);
         BuildPerimeterTrack(map, active, bays, terrainOrtho);
         BuildStructures(map, active, bays);
+        if (enableProps)
+        {
+            BuildProceduralProps(map, active, bays);
+        }
         SetProcess(_windsockSwivels.Count > 0);
         UpdateWindsocks(0.0);
     }
@@ -307,6 +314,42 @@ public sealed partial class Airfield : Node3D
             instance.Mesh = mesh;
             globe.Place(instance, _placement.CenterEast, _placement.CenterNorth, exactMesh: true);
         }
+
+        // Project all batched MultiMesh structures/props and single MeshInstance structures
+        // onto the curved WGS84 globe surface so props stay flush on sloped/long strips.
+        foreach (Node child in GetChildren())
+        {
+            if (child is MultiMeshInstance3D mmi && mmi.Multimesh is { } mm)
+            {
+                for (int i = 0; i < mm.InstanceCount; i++)
+                {
+                    mm.SetInstanceTransform(i, ProjectLocalTransform(globe, anchor, mm.GetInstanceTransform(i)));
+                }
+
+                globe.Place(mmi, _placement.CenterEast, _placement.CenterNorth, exactMesh: true);
+            }
+            else if (child is MeshInstance3D mi
+                && Array.IndexOf(DrapedMeshNames, mi.Name.ToString()) < 0
+                && !mi.Name.ToString().Contains("windsock", StringComparison.OrdinalIgnoreCase))
+            {
+                mi.Transform = ProjectLocalTransform(globe, anchor, mi.Transform);
+                globe.Place(mi, _placement.CenterEast, _placement.CenterNorth, exactMesh: true);
+            }
+        }
+    }
+
+    private Transform3D ProjectLocalTransform(
+        GlobeRender globe, GlobeGeodesy.Frame anchor, Transform3D localTransform)
+    {
+        double east = _placement.CenterEast + localTransform.Origin.X;
+        double north = _placement.CenterNorth - localTransform.Origin.Z;
+        GlobeGeodesy.Frame surface = globe.SurfaceAt(east, north);
+        Vector3 projectedPos = GlobeRender.MeshPosition(anchor, surface, localTransform.Origin.Y);
+        var localAxes = new Basis(
+            SimBridge.ToGodot(anchor.ToLocalVector(surface.East)),
+            SimBridge.ToGodot(anchor.ToLocalVector(surface.Up)),
+            SimBridge.ToGodot(anchor.ToLocalVector(-surface.North)));
+        return new Transform3D(localAxes * localTransform.Basis, projectedPos);
     }
 
     private (double East, double North) LocalToWorld(double x, double along)
@@ -693,7 +736,7 @@ public sealed partial class Airfield : Node3D
             }
         }
 
-        return map.HeightAt(east, north) + lift;
+        return map.HeightAt(east, north) + System.Math.Max(lift, TerrainVisualChunkLift);
     }
 
     private void AddRunwayQuad(
@@ -875,6 +918,85 @@ public sealed partial class Airfield : Node3D
         AirfieldProfileBudget budget = AirfieldStructureLayout.ComputeBudget(profile);
         GD.Print($"Airfield structures: {_placement.Id} ({profile.Id}, {placedInstances} objects, {loadedModels} models, " +
                  $"{budget.TotalTriangles} tris, {budget.BatchedDrawCalls} batched draws, {shadowDecals} contact decals)");
+    }
+
+    private void BuildProceduralProps(ITerrainSource map, AirfieldSurfaceProfile profile, ApronBay[] bays)
+    {
+        IReadOnlyList<AirfieldPropPlacement> planned = AirfieldStructureLayout.PlanProps(
+            profile, _placement.LengthMeters, _placement.WidthMeters, _placement.Id);
+        if (planned.Count == 0)
+        {
+            return;
+        }
+
+        var grouped = new Dictionary<AirfieldPropKind, (AirfieldSurfaceType Style, List<Transform3D> Transforms)>(7);
+        Func<double, double, double> heightAt = (e, n) => VisualGroundHeightAt(map, bays, e, n);
+        double headingDeg = _placement.GridHeadingRad * (180.0 / System.Math.PI);
+
+        for (int i = 0; i < planned.Count; i++)
+        {
+            AirfieldPropPlacement p = planned[i];
+            if (!AirfieldStructureLayout.PropCatalog.TryGetValue(p.Kind, out AirfieldPropSpec? spec))
+            {
+                continue;
+            }
+
+            (double east, double north) = LocalToWorld(p.EastOffset, p.Along);
+            double worldYawDeg = p.YawDeg - headingDeg;
+            AirfieldSeatingResult seat = AirfieldStructureLayout.ComputePropSeating(
+                heightAt, east, north, worldYawDeg, spec);
+            Transform3D xform = BuildPlacementTransform(
+                east - _placement.CenterEast, north - _placement.CenterNorth, worldYawDeg, seat);
+
+            if (!grouped.TryGetValue(p.Kind, out var bucket))
+            {
+                bucket = (p.SurfaceStyle, new List<Transform3D>(16));
+                grouped[p.Kind] = bucket;
+            }
+
+            bucket.Transforms.Add(xform);
+        }
+
+        ShaderMaterial propMaterial = AirfieldPropMeshes.SharedMaterial;
+        int batchDrawCalls = 0;
+        foreach (var pair in grouped)
+        {
+            AirfieldPropKind kind = pair.Key;
+            var (style, transforms) = pair.Value;
+            if (transforms.Count == 0)
+            {
+                continue;
+            }
+
+            AirfieldPropSpec spec = AirfieldStructureLayout.PropCatalog[kind];
+            ArrayMesh mesh = AirfieldPropMeshes.GetMesh(kind, style);
+            var multi = new MultiMesh
+            {
+                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+                InstanceCount = transforms.Count,
+                Mesh = mesh,
+            };
+            for (int i = 0; i < transforms.Count; i++)
+            {
+                multi.SetInstanceTransform(i, transforms[i]);
+            }
+
+            AddChild(new MultiMeshInstance3D
+            {
+                Name = $"AirfieldProps_{kind}",
+                Multimesh = multi,
+                MaterialOverride = propMaterial,
+                CastShadow = spec.CastShadows
+                    ? GeometryInstance3D.ShadowCastingSetting.On
+                    : GeometryInstance3D.ShadowCastingSetting.Off,
+                VisibilityRangeEnd = spec.VisibilityRangeEndMeters,
+                VisibilityRangeEndMargin = spec.VisibilityRangeEndMarginMeters,
+                VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Self,
+            });
+            batchDrawCalls++;
+        }
+
+        GD.Print($"Airfield props: {_placement.Id} ({profile.Id}, {planned.Count} instances in {batchDrawCalls} MultiMesh draws)");
     }
 
     private static Transform3D BuildPlacementTransform(

@@ -563,7 +563,7 @@ public static class AirfieldStructureLayout
         AirfieldSeatingResult seat = ComputeSeating(heightAt, east, north, yawDeg, proxy);
         if (spec.IsGroundPad)
         {
-            return seat with { BaseY = seat.BaseY + 0.04 };
+            return seat with { BaseY = seat.BaseY + 0.10 + 0.55 * seat.FootprintReliefSpan };
         }
 
         return seat;
@@ -720,8 +720,8 @@ public static class AirfieldStructureLayout
                 TryAddProp(AirfieldPropKind.HardstandPad, epenEast + 0.4, along - 10.0, 90.0, $"{tag}-pad-s");
 
                 double jitter = HashSigned(seedId, tag, 2) * 12.0;
-                TryAddProp(AirfieldPropKind.FuelDrumStack, epenEast - 5.0, along + 23.2, 18.0 + jitter, $"{tag}-drums");
-                TryAddProp(AirfieldPropKind.RefuelBowserCart, epenEast - 6.5, along - 23.2, 115.0 + jitter, $"{tag}-cart");
+                TryAddProp(AirfieldPropKind.FuelDrumStack, epenEast - 12.8, along + 0.2, 18.0 + jitter, $"{tag}-drums");
+                TryAddProp(AirfieldPropKind.RefuelBowserCart, epenEast - 12.6, along - 18.8, 115.0 + jitter, $"{tag}-cart");
             }
         }
 
