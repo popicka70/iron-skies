@@ -26,6 +26,14 @@ public static class SkyAtmosphereApplier
     private static readonly StringName ParamNightWeight = new("night_weight");
     private static readonly StringName ParamOvercastWeight = new("overcast_weight");
     private static readonly StringName ParamLightningFlash = new("lightning_flash");
+    private static readonly StringName ParamSunDir = new("sun_dir");
+    private static readonly StringName ParamMoonDir = new("moon_dir");
+    private static readonly StringName ParamMoonAngularRadius = new("moon_angular_radius");
+    private static readonly StringName ParamMoonIllumination = new("moon_illumination");
+    private static readonly StringName ParamMoonDiscColor = new("moon_disc_color");
+    private static readonly StringName ParamTimeSec = new("time_sec");
+
+    private static readonly Color DefaultMoonDiscColor = new(0.84f, 0.90f, 1.00f);
 
     private static Shader? _skyShader;
 
@@ -127,6 +135,15 @@ public static class SkyAtmosphereApplier
         mat.SetShaderParameter(ParamNightWeight, state.NightFactor);
         mat.SetShaderParameter(ParamOvercastWeight, state.OvercastFactor);
         mat.SetShaderParameter(ParamLightningFlash, state.LightningFlash);
+
+        (float sx, float sy, float sz) = SkyAtmosphereModel.CurrentSunDirection;
+        (float mx, float my, float mz) = SkyAtmosphereModel.CurrentMoonDirection;
+        mat.SetShaderParameter(ParamSunDir, new Vector3(sx, sy, sz));
+        mat.SetShaderParameter(ParamMoonDir, new Vector3(mx, my, mz));
+        mat.SetShaderParameter(ParamMoonAngularRadius, 0.011f);
+        mat.SetShaderParameter(ParamMoonIllumination, SkyAtmosphereModel.CurrentMoonIllumination);
+        mat.SetShaderParameter(ParamMoonDiscColor, DefaultMoonDiscColor);
+        mat.SetShaderParameter(ParamTimeSec, SkyAtmosphereModel.CurrentSimTimeSec);
     }
 
     public static void PublishCurrent(SkyAtmosphereState state, Vector3 sunDirection)
@@ -136,10 +153,129 @@ public static class SkyAtmosphereApplier
         SkyAtmosphereModel.CurrentSunDirection = (dir.X, dir.Y, dir.Z);
     }
 
+    public static void PublishCurrent(
+        SkyAtmosphereState state,
+        Vector3 sunDirection,
+        Vector3 moonDirection,
+        float moonIllumination,
+        float simTimeSec)
+    {
+        Vector3 sDir = sunDirection.Normalized();
+        Vector3 mDir = moonDirection.Normalized();
+        SkyAtmosphereModel.Current = state;
+        SkyAtmosphereModel.CurrentSunDirection = (sDir.X, sDir.Y, sDir.Z);
+        SkyAtmosphereModel.CurrentMoonDirection = (mDir.X, mDir.Y, mDir.Z);
+        SkyAtmosphereModel.CurrentMoonIllumination = System.Math.Clamp(moonIllumination, 0.0f, 1.0f);
+        SkyAtmosphereModel.CurrentSimTimeSec = simTimeSec;
+    }
+
     public static void ResetToMidday()
     {
         SkyAtmosphereModel.Current = SkyAtmosphereModel.Evaluate(SkyAtmosphereModel.DefaultMiddayElevationDeg);
         SkyAtmosphereModel.CurrentSunDirection = (-0.426f, 0.669f, 0.609f);
+        SkyAtmosphereModel.CurrentMoonDirection = (0.350f, 0.410f, -0.842f);
+        SkyAtmosphereModel.CurrentMoonIllumination = 0.85f;
+        SkyAtmosphereModel.CurrentSimTimeSec = 0.0f;
+    }
+
+    /// <summary>
+    /// Computes an orthonormal Godot <see cref="Basis"/> whose <c>+Z</c> axis points toward
+    /// <paramref name="dirToLight"/> (the Godot <see cref="DirectionalLight3D"/> convention).
+    /// </summary>
+    public static Basis BasisToward(Vector3 dirToLight)
+    {
+        Vector3 zAxis = dirToLight.LengthSquared() > 1e-8f
+            ? dirToLight.Normalized()
+            : new Vector3(-0.426f, 0.669f, 0.609f);
+        Vector3 upRef = System.Math.Abs(zAxis.Y) < 0.99f ? Vector3.Up : Vector3.Right;
+        Vector3 xAxis = upRef.Cross(zAxis).Normalized();
+        Vector3 yAxis = zAxis.Cross(xAxis);
+        return new Basis(xAxis, yAxis, zAxis);
+    }
+
+    /// <summary>
+    /// Updates the primary solar <see cref="DirectionalLight3D"/> and companion lunar
+    /// <see cref="DirectionalLight3D"/> so daytime scenes strictly keep one directional
+    /// shadow caster while twilight/night scenes hand off cleanly to moonlight.
+    /// </summary>
+    public static void ApplyCelestialLights(
+        DirectionalLight3D? sun,
+        DirectionalLight3D? moon,
+        SkyAtmosphereState state,
+        Vector3 sunDir,
+        Vector3 moonDir,
+        bool useExactSunDirection,
+        bool useExactMoonDirection)
+    {
+        bool nightMode = state.SunElevationDegrees < 0.0f;
+        if (!nightMode)
+        {
+            if (sun is not null)
+            {
+                if (useExactSunDirection)
+                {
+                    sun.Basis = BasisToward(sunDir);
+                }
+
+                sun.Visible = true;
+                sun.ShadowEnabled = true;
+                sun.LightColor = ToColor(state.DirectionalLightColor);
+                sun.LightEnergy = state.DirectionalLightEnergy;
+            }
+
+            if (moon is not null)
+            {
+                moon.Visible = false;
+                moon.ShadowEnabled = false;
+                moon.LightEnergy = 0.0f;
+            }
+
+            return;
+        }
+
+        if (sun is not null)
+        {
+            if (useExactSunDirection)
+            {
+                sun.Basis = BasisToward(sunDir);
+            }
+
+            sun.Visible = false;
+            sun.ShadowEnabled = false;
+            sun.LightEnergy = 0.0f;
+        }
+
+        if (moon is not null)
+        {
+            if (useExactMoonDirection)
+            {
+                if (state.MoonElevationDegrees > 0.5f)
+                {
+                    moon.Basis = BasisToward(moonDir);
+                    float horizonFade = System.Math.Clamp((state.MoonElevationDegrees - 0.5f) / 6.0f, 0.0f, 1.0f);
+                    float phaseScale = 0.22f + 0.78f * System.Math.Clamp(state.MoonIllumination, 0.0f, 1.0f);
+                    moon.Visible = true;
+                    moon.ShadowEnabled = state.MoonElevationDegrees >= 3.0f;
+                    moon.LightColor = ToColor(state.DirectionalLightColor);
+                    moon.LightEnergy = state.DirectionalLightEnergy * phaseScale * horizonFade;
+                }
+                else
+                {
+                    moon.Visible = false;
+                    moon.ShadowEnabled = false;
+                    moon.LightEnergy = 0.0f;
+                }
+            }
+            else
+            {
+                float moonPitch = SkyAtmosphereModel.DirectionalLightElevationDegrees(state.SunElevationDegrees);
+                moon.RotationDegrees = new Vector3(-moonPitch, -35.0f, 0.0f);
+                moon.Visible = true;
+                moon.ShadowEnabled = true;
+                moon.LightColor = ToColor(state.DirectionalLightColor);
+                moon.LightEnergy = state.DirectionalLightEnergy;
+            }
+        }
     }
 
     /// <summary>

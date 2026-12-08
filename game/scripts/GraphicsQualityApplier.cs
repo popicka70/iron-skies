@@ -1,4 +1,6 @@
+using System;
 using Godot;
+using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Control;
 using IronSkies.Game.World;
 
@@ -19,13 +21,16 @@ internal static class GraphicsQualityApplier
         GraphicsQualityPreset preset,
         ForestStreamer? forests = null,
         Cloudscape? clouds = null,
-        bool applyShadowDistance = true)
+        bool applyShadowDistance = true,
+        bool applyVolumetricAndSdfgi = true,
+        DirectionalLight3D? moon = null,
+        VolumetricAtmosphereState? volumetric = null)
     {
         GraphicsQualityProfile profile = GraphicsQualityModel.ProfileFor(preset);
 
         if (environment is not null)
         {
-            ApplyEnvironment(environment, in profile);
+            ApplyEnvironment(environment, in profile, applyVolumetricAndSdfgi, volumetric);
         }
 
         if (viewport is not null)
@@ -36,6 +41,11 @@ internal static class GraphicsQualityApplier
         if (sun is not null)
         {
             ApplyDirectionalLight(sun, in profile, applyShadowDistance);
+        }
+
+        if (moon is not null)
+        {
+            ApplyDirectionalLight(moon, in profile, applyShadowDistance);
         }
 
         if (DisplayServer.GetName() != "headless")
@@ -51,11 +61,66 @@ internal static class GraphicsQualityApplier
         return profile;
     }
 
+    public static void ApplyVolumetricAndSdfgi(
+        Godot.Environment environment,
+        in GraphicsQualityProfile profile,
+        in VolumetricAtmosphereState volumetric)
+    {
+        bool fogOn = profile.VolumetricFogEnabled && volumetric.VolumetricFogEnabled;
+        environment.VolumetricFogEnabled = fogOn;
+        if (fogOn)
+        {
+            environment.VolumetricFogDensity = (float)volumetric.VolumetricFogDensity;
+            environment.VolumetricFogAlbedo = new Color(
+                (float)volumetric.VolumetricFogAlbedoR,
+                (float)volumetric.VolumetricFogAlbedoG,
+                (float)volumetric.VolumetricFogAlbedoB);
+            environment.VolumetricFogAnisotropy = (float)volumetric.VolumetricFogAnisotropy;
+            environment.VolumetricFogLength =
+                (float)(volumetric.VolumetricFogLengthMeters * profile.VolumetricFogLengthScale);
+            environment.VolumetricFogSkyAffect = (float)volumetric.VolumetricFogSkyAffect;
+            environment.VolumetricFogEmission = new Color(
+                (float)volumetric.VolumetricFogEmissionR,
+                (float)volumetric.VolumetricFogEmissionG,
+                (float)volumetric.VolumetricFogEmissionB);
+            environment.VolumetricFogEmissionEnergy = (float)volumetric.VolumetricFogEmissionEnergy;
+            environment.VolumetricFogGIInject = (float)volumetric.VolumetricFogGiInject;
+            environment.VolumetricFogAmbientInject = (float)volumetric.VolumetricFogAmbientInject;
+            environment.VolumetricFogDetailSpread = (float)volumetric.VolumetricFogDetailSpread;
+            environment.VolumetricFogTemporalReprojectionEnabled = true;
+            environment.VolumetricFogTemporalReprojectionAmount = 0.85f;
+        }
+
+        bool sdfgiOn = profile.SdfgiEnabled && volumetric.SdfgiEnabled;
+        environment.SdfgiEnabled = sdfgiOn;
+        if (sdfgiOn)
+        {
+            float minCell = (float)profile.SdfgiMinCellSize;
+            float cascade0 = minCell * 64.0f;
+            float maxDist = cascade0 * Mathf.Pow(2.0f, Math.Max(0, profile.SdfgiCascades - 1));
+            environment.SdfgiCascades = profile.SdfgiCascades;
+            environment.SdfgiMinCellSize = minCell;
+            environment.SdfgiCascade0Distance = cascade0;
+            environment.SdfgiMaxDistance = maxDist;
+            environment.SdfgiBounceFeedback = (float)(volumetric.SdfgiBounceFeedback > 0.0
+                ? volumetric.SdfgiBounceFeedback
+                : profile.SdfgiBounceFeedback);
+            environment.SdfgiEnergy = (float)(volumetric.SdfgiEnergy > 0.0
+                ? volumetric.SdfgiEnergy
+                : profile.SdfgiEnergy);
+            environment.SdfgiUseOcclusion = true;
+            environment.SdfgiReadSkyLight = true;
+            environment.SdfgiYScale = Godot.Environment.SdfgiyScale.Scale100Percent;
+        }
+    }
+
     private static void ApplyEnvironment(
         Godot.Environment environment,
-        in GraphicsQualityProfile profile)
+        in GraphicsQualityProfile profile,
+        bool applyVolumetricAndSdfgi,
+        VolumetricAtmosphereState? volumetric)
     {
-        // Post-processing only: never modify BackgroundMode, Sky, AmbientLight*, or Fog*.
+        // Post-processing only: never modify BackgroundMode, Sky, AmbientLight*, or depth Fog*.
         environment.TonemapMode = MapTonemap(profile.Tonemap);
         environment.TonemapExposure = (float)profile.TonemapExposure;
         environment.TonemapWhite = (float)profile.TonemapWhite;
@@ -74,6 +139,24 @@ internal static class GraphicsQualityApplier
 
         environment.SsilEnabled = profile.SsilEnabled;
         environment.SsilIntensity = (float)profile.SsilIntensity;
+
+        if (applyVolumetricAndSdfgi)
+        {
+            VolumetricAtmosphereState state = volumetric ?? VolumetricAtmosphereModel.Compute(
+                SkyAtmosphereModel.Current.SunElevationDegrees,
+                RegionalWeatherMap.DefaultClearVisibilityKm,
+                2500.0,
+                SkyAtmosphereModel.Current.OvercastFactor,
+                0.0,
+                profile.VolumetricFogEnabled,
+                profile.SdfgiEnabled);
+            ApplyVolumetricAndSdfgi(environment, in profile, in state);
+        }
+        else
+        {
+            environment.VolumetricFogEnabled = false;
+            environment.SdfgiEnabled = false;
+        }
     }
 
     private static void ApplyViewport(Viewport viewport, in GraphicsQualityProfile profile)
@@ -122,6 +205,26 @@ internal static class GraphicsQualityApplier
             blurPasses: 4,
             fadeOutFrom: 50.0f,
             fadeOutTo: 300.0f);
+
+        if (profile.VolumetricFogEnabled)
+        {
+            int size = profile.VolumetricFogDetail >= 2 ? 96 : 64;
+            int depth = profile.VolumetricFogDetail >= 2 ? 96 : 64;
+            RenderingServer.EnvironmentSetVolumetricFogVolumeSize(size, depth);
+            RenderingServer.EnvironmentSetVolumetricFogFilterActive(true);
+        }
+
+        if (profile.SdfgiEnabled)
+        {
+            RenderingServer.EnvironmentSetSdfgiRayCount(
+                profile.SdfgiCascades >= 6
+                    ? RenderingServer.EnvironmentSdfgiRayCount.Count16
+                    : RenderingServer.EnvironmentSdfgiRayCount.Count8);
+            RenderingServer.EnvironmentSetSdfgiFramesToConverge(
+                RenderingServer.EnvironmentSdfgiFramesToConverge.In10Frames);
+            RenderingServer.EnvironmentSetSdfgiFramesToUpdateLight(
+                RenderingServer.EnvironmentSdfgiFramesToUpdateLight.In4Frames);
+        }
     }
 
     private static Godot.Environment.ToneMapper MapTonemap(GraphicsTonemapMode mode) => mode switch
