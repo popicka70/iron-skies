@@ -189,30 +189,39 @@ def build(m, lod):
 
     # ---- inner courtyard faces: empty reveals and burnt floor beams --------
     if lod < 2:
-        nf = face(0, 28.90, 0, 0, 1)      # facade range inner (courtyard) face
+        # The courtyard faces use the face() helper's u axis, which is mirrored
+        # for +Y normals (x = x0 - ny*u).  Keep the normal pointing out of the
+        # masonry (-Y here) so u stays world +X, and stop every row at its own
+        # wall end: the block ring is interrupted at the south-east collapse.
+        nf = face(0, 28.90, 0, 0, -1)     # facade range inner (courtyard) face
         for x in range(-54, 14, 6 if lod == 0 else 10):
             for z in (2.4, 6.4, 10.0):
                 _reveal(m, nf, x, z, 1.5, 2.0, dark, pale, lod)
         of = face(0, -28.90, 0, 0, -1)    # south range inner face
-        for x in range(-54, 14, 6 if lod == 0 else 10):
+        for x in range(-54, 8, 6 if lod == 0 else 10):
             for z in (2.4, 6.4):
                 _reveal(m, of, x, z, 1.5, 2.0, dark, pale, lod)
         wif = face(-56.95, 0, 0, 1, 0)
         for y in range(-26, 28, 6 if lod == 0 else 10):
             for z in (2.4, 6.4):
                 _reveal(m, wif, y, z, 1.5, 2.0, dark, pale, lod)
-        eif = face(15.95, 0, 0, -1, 0)
-        for y in range(-26, 28, 6 if lod == 0 else 10):
+        eif = face(15.95, 0, 0, -1, 0)    # east range inner face; u mirrors to -Y
+        for u in range(-28, 2, 6 if lod == 0 else 10):
             for z in (2.4, 6.4):
-                _reveal(m, eif, y, z, 1.5, 2.0, dark, pale, lod)
+                _reveal(m, eif, u, z, 1.5, 2.0, dark, pale, lod)
         # charred floor beams projecting into the open courts, and partition stubs
+        # (each row stops where its own wall run ends at the collapsed corner)
         for x in range(-52, 14, 8):
             for z in (4.3, 8.4):
                 m.beam((x, 29.0, z), (x, 27.2, z), .24, timber)
+        for x in range(-52, 8, 8):
+            for z in (4.3, 8.4):
                 m.beam((x, -29.0, z), (x, -27.2, z), .24, timber)
         for y in range(-26, 27, 8):
             for z in (4.2, 8.2):
                 m.beam((-57.0, y, z), (-55.2, y, z), .24, timber)
+        for y in range(0, 27, 8):
+            for z in (4.2, 8.2):
                 m.beam((16.0, y, z), (14.2, y, z), .24, timber)
         for cx, cy, w, d, h in ((-44, -6, 1.2, 7.0, 5.2), (-22, 12, 6.5, 1.2, 4.4),
                                 (8, -12, 1.2, 6.0, 3.6), (-8, 22, 5.0, 1.2, 4.8)):
@@ -226,7 +235,7 @@ def build(m, lod):
         if lod == 0:
             for x in (6.2, 8.4, 11.6, 13.8):
                 m.block(x, 49.20, 15.2, .45, .60, 1.1, soot)
-        gf = face(10.0, 49.46, 0, 0, 1)
+        gf = face(10.0, 49.42, 0, 0, 1)
         _reveal(m, gf, 0.0, .0, 5.4, 7.4, dark, pale, lod, pediment=False)
         for u in (-2.4, 2.4):
             m.beam(gf(u, 0.0, .02), gf(u, 7.0, .02), .20, pale)
