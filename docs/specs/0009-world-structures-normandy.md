@@ -1,7 +1,7 @@
 # 0009 — World structures: Normandy slice
 
 **Status:** active
-**Updated:** 2026-11-29
+**Updated:** 2026-12-08
 **Area:** terrain, rendering, tools, art
 
 ## Goal
@@ -443,8 +443,18 @@ visible at 400 km/h.
    1060-class hardware.
 3. Hipped roofs for extruded footprints (straight skeleton) — currently flat slate/zinc;
    chimneys on L0.
-4. Network polish: junction caps at intersections, level crossings, railway
-   stations/platforms, embankments; roads still end at the bundle edge (44 km square).
+4. Network polish (junction caps, level crossings, railway embankments — done
+   2026-12-08; railway stations/platforms and bundle-edge road continuation remain).
+   Engine-free `NetworkPolishPlanner` (`src/IronSkies.FlightModel/World/NetworkPolishPlanner.cs`,
+   pure `double` + `DeterministicMath`, 0 B steady-state allocation probe) runs on the
+   worker thread in `StructureStreamer.Decode` and batches into existing `NetMesh`
+   surfaces in `StructureNetwork` (zero bundle rebuilds, both flat and `--globe`):
+   octagonal junction caps (`HighestKind`, `SurfaceLift = Lift - 0.01 m`), skewed
+   timber/rail level-crossing decks with approach ramps and roadside St Andrew's
+   cross + barrier posts, and sloped ballast embankment shoulders along non-bridge
+   rails. Before/after 1280×720 JPEGs in `docs/media/structures/network-polish/`;
+   3-run Normandy 150 m `--structures-test` uncapped `frame p50`: 2.051 → 2.141 ms
+   (+0.090 ms, hitches 0, `commitAvg` 1.56 → 1.58 ms, `commitWorst` 3.24 → 3.13 ms).
 5. [ ] Era tuning from in-game review (2026-11-29). **Diagnosis** (throwaway script
    over the pinned PBF, 2 km boxes; 2,423 footprints in the Hérouville box, 1,244 in
    the Bayeux ZA-east box; controls 5,002 Caen centre and 4,920 Bayeux centre):
@@ -618,3 +628,4 @@ visible at 400 km/h.
 - 2026-11-29 — `d38dbcf` — step 15: engine-free obstacle query in `IronSkies.FlightModel.World` (shared v2 decoder, record/extruded/bridge/landmark boxes, swept segment test, lazy LRU field in P7 region order) and the structure crash check in `AircraftSimulator`, wired into single player and the server. Follow-ups: PCK-aware discovery, L2 prisms not obstacles, a physics-tick cost metric. DeepSeek, reviewed by Claude.
 - 2026-11-29 — `834c783` — step 14: `dam` landmark recipe (gravity/arch, level crest above the valley floor, abutment cut-off, spillway, valve house, obstacle hulls; engine-free `DamGeometry` with synthetic-valley tests); Barrage de Vezins (manual crest) and La Roche-qui-Boit in R02, R02 digest `4cdb47f9…`. Review: concrete colour by palette lookup, bascule bridges kept in the landmarks-only guard. Known limit: the 30 m DEM smooths the Sélune gorge, so Vezins stands as a short wall on gentle ground instead of spanning a gorge. DeepSeek, reviewed by Claude.
 - 2026-11-29 — `2b63889` — remaining work 8: GC pause audit; HOTAS device snapshot (0.45 → 0.003 MB/s), pooled structure upload buffers, allocation-free HUD formatting; one-path worst GC second 30 → 2.7 ms; `gc` budget in `check_telemetry.py` (worst ≤ 22 ms, ≤ 20 ms/min, > 50 ms = hitch); Gen0Size/ConserveMemory measured, not kept. One unexplained 56.8 ms gen0 seen once under memory pressure. DeepSeek, reviewed by Claude.
+- 2026-12-08 — `feature/0009-network-polish` — remaining work 4: runtime network polish (junction caps, skewed road/rail level crossings with St Andrew's crosses + barrier posts, sloped rail ballast embankments) via engine-free `NetworkPolishPlanner` batched into existing `NetMesh` surfaces (0 bundle rebuilds, flat + `--globe`), 9 unit tests incl. 0 B allocation probe, Normandy 150 m 3-run `frame p50` +0.090 ms (2.051 → 2.141 ms, 0 hitches).
