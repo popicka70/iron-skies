@@ -800,7 +800,7 @@ public sealed partial class NetworkServer : Node
                         target.Orientation = victim.Sim.State.Orientation;
                 }
 
-                ApplyWeather(player.Sim, player.GlobeGround?.Surface ?? _map);
+                ApplyWeather(player.Sim, player.GlobeGround?.Surface ?? _map, player.Globe);
                 if (player.Globe is { } flight)
                     flight.Step(player.Sim, player.Controls, 1.0 / 240.0);
                 else
@@ -944,12 +944,26 @@ public sealed partial class NetworkServer : Node
     /// terrain and feeds the air-relative airflow (spec 0012 step 7). Calm leaves both
     /// at zero, so the default (calm) server is byte-identical to the pre-spec path.
     /// </summary>
-    private void ApplyWeather(AircraftSimulator sim, IGroundSurface ground)
+    private void ApplyWeather(AircraftSimulator sim, IGroundSurface ground, GlobeFlight? globe = null)
     {
-        double agl = WeatherPreset.WindAltitudeAgl(
-            sim.State.AltitudeMeters,
-            ground.HeightAt(sim.State.Position.X, sim.State.Position.Y));
-        sim.WindVelocityEnu = _weather.WindAt(agl);
+        if (_weather.SurfaceWindSpeedMs <= 0.0
+            && _weather.SurfaceTurbulence <= 0.0
+            && _weather.TurbulenceFloor <= 0.0)
+        {
+            sim.WindVelocityEnu = Vec3.Zero;
+            sim.TurbulenceIntensity = 0.0;
+            return;
+        }
+
+        double agl = globe is not null
+            ? globe.HeightAboveGround
+            : WeatherPreset.WindAltitudeAgl(
+                sim.State.AltitudeMeters,
+                ground.HeightAt(sim.State.Position.X, sim.State.Position.Y));
+        Vec3 wind = _weather.WindAt(agl);
+        sim.WindVelocityEnu = globe is not null
+            ? globe.TrueEnuToLocal(wind)
+            : wind;
         sim.TurbulenceIntensity = _weather.TurbulenceAt(agl);
     }
 
