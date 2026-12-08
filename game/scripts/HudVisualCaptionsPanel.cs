@@ -15,7 +15,7 @@ namespace IronSkies.Game;
 public sealed partial class HudVisualCaptionsPanel : Control
 {
     private const float BasePanelHeight = 36.0f;
-    private const float BottomMarginPx = 22.0f;
+    private const float BottomMarginPx = 38.0f;
     private const float HorizontalPaddingPx = 12.0f;
     private const float BadgeGapPx = 8.0f;
     private const float BadgeHeightPx = 22.0f;
@@ -112,7 +112,7 @@ public sealed partial class HudVisualCaptionsPanel : Control
         }
         else
         {
-            bool stalling = !sim.Telemetry.OnGround && sim.Telemetry.AlphaRad > sim.Definition.AlphaStallRad;
+            bool stalling = !sim.Telemetry.OnGround && Math.Abs(sim.Telemetry.AlphaRad) > sim.Definition.AlphaStallRad;
             bool fire = sim.Damage.Fire > 0.15;
             bool gearTransit = sim.GearPosition > 0.05 && sim.GearPosition < 0.95;
             bool flaps = sim.FlapPosition > 0.01;

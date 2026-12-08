@@ -2915,6 +2915,10 @@ public sealed partial class Launcher : Control
     private async void CaptureScreenshot(string path)
     {
         await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        if (HasFlag("--launcher-focus-accessibility") && _colorVisionOption is not null)
+        {
+            _colorVisionOption.GrabFocus();
+        }
         if (HasFlag("--launcher-trim-review"))
         {
             if (_keysOverlay.Visible)

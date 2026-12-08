@@ -90,6 +90,7 @@ public partial class Main : Node3D
     private Label _message = null!;
     private Camera3D _camera = null!;
     private Label _hud = null!;
+    private Label _keyLegend = null!;
     private int _prevPlayerHitTotal;
     private double _prevPlayerHealth = double.NaN;
     private double _captionDeltaAccum;
@@ -1544,6 +1545,7 @@ public partial class Main : Node3D
             SetProcess(false);
             _aircraft.Visible = false;
             _hud.Visible = false;
+            _keyLegend.Visible = false;
             _message.Visible = false;
             _crosshair.Visible = false;
             _cockpitPanel.Visible = false;
@@ -2233,6 +2235,7 @@ public partial class Main : Node3D
         }
 
         _hud.Visible = _hudVisible;
+        _keyLegend.Visible = _hudVisible;
         if (!_hudVisible)
         {
             _message.Visible = false;
@@ -3214,10 +3217,17 @@ public partial class Main : Node3D
             .Append("   Stick ").Append(HotasInput.Summary()).Append('\n');
         _hudText.Append("Chunks    ").Append(_terrain.ResidentChunks).Append("   FPS ")
             .Append(Engine.GetFramesPerSecond()).Append('\n');
-        _hudText.Append("Tick      ").Append(_tick).Append("\n\n");
-        _hudText.Append("W/S throttle  B brakes  SPACE fire  C view  RMB look  PgUp/PgDn seat  F flaps  G gear  K/L radiator  E trim ,/.  A trim Shift+,/.  R trim Ctrl+,/.  Z reset  X extinguish  T release  Y jettison  ↑/↓ pitch  ←/→ roll  A/D rudder");
+        _hudText.Append("Tick      ").Append(_tick);
         _hud.Text = _hudText.ToString();
         Vector2 hudViewport = GetViewport().GetVisibleRect().Size;
+        if (_keyLegend is not null)
+        {
+            float legendScale = Mathf.Clamp(GameSettings.HudScale, 0.8f, 1.3f);
+            _keyLegend.Scale = new Vector2(legendScale, legendScale);
+            _keyLegend.Position = new Vector2(
+                18.0f,
+                Mathf.Max(12.0f, hudViewport.Y - 24.0f * legendScale));
+        }
         _enginePanel.SyncFrom(
             _sim,
             in _lastPlayerControls,
@@ -7392,6 +7402,19 @@ public partial class Main : Node3D
         _hud.AddThemeConstantOverride("shadow_offset_x", 1);
         _hud.AddThemeConstantOverride("shadow_offset_y", 1);
         layer.AddChild(_hud);
+
+        _keyLegend = new Label
+        {
+            Position = new Vector2(18.0f, 696.0f),
+            Text = "W/S thr  B brk  SPACE fire  C cam  RMB look  PgUp/Dn seat  F flap  G gear  K/L rad  E/A/R trim ,/.  Z rst  X ext  T/Y stores  ↑/↓ pitch  ←/→ roll  A/D rud  H HUD  F9/F10",
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        _keyLegend.AddThemeFontSizeOverride("font_size", 11);
+        _keyLegend.AddThemeColorOverride("font_color", new Color(0.82f, 0.86f, 0.82f, 0.92f));
+        _keyLegend.AddThemeColorOverride("font_shadow_color", new Color(0.0f, 0.0f, 0.0f, 0.9f));
+        _keyLegend.AddThemeConstantOverride("shadow_offset_x", 1);
+        _keyLegend.AddThemeConstantOverride("shadow_offset_y", 1);
+        layer.AddChild(_keyLegend);
         if (_globe)
         {
             _navigationMapOpen = HasUserFlag("--globe-nav-map");
@@ -7462,6 +7485,24 @@ public partial class Main : Node3D
             else
             {
                 _hud.RemoveThemeStyleboxOverride("normal");
+            }
+        }
+
+        if (_keyLegend is not null)
+        {
+            _keyLegend.AddThemeColorOverride(
+                "font_color",
+                GameSettings.HudHighContrast
+                    ? new Color(0.96f, 0.98f, 0.96f)
+                    : UiAccessibility.ToColor(palette.TextMuted, 0.95f));
+            if (GameSettings.HudHighContrast)
+            {
+                _keyLegend.AddThemeStyleboxOverride(
+                    "normal", UiAccessibility.CreateHudBackdropStyle(palette, highContrast: true, 6.0f, 2.0f));
+            }
+            else
+            {
+                _keyLegend.RemoveThemeStyleboxOverride("normal");
             }
         }
 

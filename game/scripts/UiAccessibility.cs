@@ -114,7 +114,7 @@ public static class UiAccessibility
 
         Color btnBg = highContrast ? new Color(0.08f, 0.10f, 0.13f) : new Color(0.11f, 0.145f, 0.175f);
         Color btnHoverBg = new(0.16f, 0.21f, 0.25f);
-        Color btnPressBg = new(0.07f, 0.095f, 0.12f);
+        Color btnPressBg = highContrast ? new Color(0.10f, 0.15f, 0.20f) : new Color(0.13f, 0.18f, 0.22f);
         Color btnFocusBg = new(
             Mathf.Lerp(0.14f, focus.R, 0.16f),
             Mathf.Lerp(0.18f, focus.G, 0.16f),
@@ -123,7 +123,7 @@ public static class UiAccessibility
 
         StyleBoxFlat btnNormal = MakeBox(btnBg, border, highContrast ? 2 : 1);
         StyleBoxFlat btnHover = MakeBox(btnHoverBg, accent, 2);
-        StyleBoxFlat btnPressed = MakeBox(btnPressBg, focus, 2);
+        StyleBoxFlat btnPressed = MakeBox(btnPressBg, accent, 1);
         StyleBoxFlat btnFocus = MakeBox(btnFocusBg, focus, 2);
         StyleBoxFlat btnDisabled = MakeBox(btnDisabledBg, new Color(border.R, border.G, border.B, 0.4f), 1);
 
@@ -133,12 +133,13 @@ public static class UiAccessibility
             theme.SetStylebox("hover", type, btnHover);
             theme.SetStylebox("pressed", type, btnPressed);
             theme.SetStylebox("focus", type, btnFocus);
-            theme.SetStylebox("hover_pressed", type, btnPressed);
+            theme.SetStylebox("hover_pressed", type, btnHover);
             theme.SetStylebox("disabled", type, btnDisabled);
             theme.SetColor("font_color", type, textPrimary);
             theme.SetColor("font_hover_color", type, new Color(1.0f, 1.0f, 1.0f));
             theme.SetColor("font_focus_color", type, new Color(1.0f, 1.0f, 0.96f));
-            theme.SetColor("font_pressed_color", type, focus);
+            theme.SetColor("font_pressed_color", type, textPrimary);
+            theme.SetColor("font_hover_pressed_color", type, new Color(1.0f, 1.0f, 1.0f));
             theme.SetColor("font_disabled_color", type, textMuted);
             theme.SetFontSize("font_size", type, bodySize);
         }

@@ -314,13 +314,14 @@ public sealed class AccessibilityAlertBannerModel
         ArgumentNullException.ThrowIfNull(sim);
         ArgumentNullException.ThrowIfNull(engineModel);
 
-        bool isStalling = !sim.Telemetry.OnGround && sim.Telemetry.AlphaRad > sim.Definition.AlphaStallRad;
+        bool isStalling = !sim.Telemetry.OnGround
+            && DeterministicMath.Abs(sim.Telemetry.AlphaRad) > sim.Definition.AlphaStallRad;
         bool isOverheating = engineModel.IsOverheating;
         bool isOnFire = sim.Damage.Fire > 0.15;
         bool isLowFuel = engineModel.IsLowFuel;
         bool isGearTransit = engineModel.GearState == GearIndicatorState.Transit;
         bool areFlapsDeployed = engineModel.FlapsPercent > 1.0;
-        bool isWepBoost = engineModel.IsWep;
+        bool isWepBoost = engineModel.IsWep || engineModel.IsBoostActive;
 
         Update(new AccessibilityAlertSignals(
             IsStalling: isStalling,

@@ -88,6 +88,7 @@ public sealed partial class MultiplayerMain : Node3D
     private DirectionalLight3D? _sun;
     private ViewRangeController _viewRange = null!;
     private Label _hud = null!;
+    private Label _keyLegend = null!;
     private HudEnginePanel? _enginePanel;
     private HudTelemetryGraphPanel? _telemetryGraphPanel;
     private HudVisualCaptionsPanel? _visualCaptionsPanel;
@@ -1425,6 +1426,19 @@ public sealed partial class MultiplayerMain : Node3D
         _hud.AddThemeConstantOverride("shadow_offset_y", 1);
         layer.AddChild(_hud);
 
+        _keyLegend = new Label
+        {
+            Position = new Vector2(18.0f, 696.0f),
+            Text = "W/S thr  Space fire  C cam  F flap  G gear  B brk  E/A/R trim ,/.  Z rst  X ext  T/Y stores  H HUD  F9/F10",
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        _keyLegend.AddThemeFontSizeOverride("font_size", 11);
+        _keyLegend.AddThemeColorOverride("font_color", new Color(0.82f, 0.86f, 0.82f, 0.92f));
+        _keyLegend.AddThemeColorOverride("font_shadow_color", new Color(0.0f, 0.0f, 0.0f, 0.9f));
+        _keyLegend.AddThemeConstantOverride("shadow_offset_x", 1);
+        _keyLegend.AddThemeConstantOverride("shadow_offset_y", 1);
+        layer.AddChild(_keyLegend);
+
         _enginePanel = new HudEnginePanel { Visible = false };
         layer.AddChild(_enginePanel);
 
@@ -1495,6 +1509,24 @@ public sealed partial class MultiplayerMain : Node3D
             else
             {
                 _hud.RemoveThemeStyleboxOverride("normal");
+            }
+        }
+
+        if (_keyLegend is not null)
+        {
+            _keyLegend.AddThemeColorOverride(
+                "font_color",
+                GameSettings.HudHighContrast
+                    ? new Color(0.96f, 0.98f, 0.96f)
+                    : UiAccessibility.ToColor(palette.TextMuted, 0.95f));
+            if (GameSettings.HudHighContrast)
+            {
+                _keyLegend.AddThemeStyleboxOverride(
+                    "normal", UiAccessibility.CreateHudBackdropStyle(palette, highContrast: true, 6.0f, 2.0f));
+            }
+            else
+            {
+                _keyLegend.RemoveThemeStyleboxOverride("normal");
             }
         }
 
@@ -1976,6 +2008,10 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         _hud.Visible = _hudVisible;
+        if (_keyLegend is not null)
+        {
+            _keyLegend.Visible = _hudVisible;
+        }
         _camera.Near = _cameraMode == CameraMode.Cockpit ? 0.05f : 1.0f;
         _playerVisual.SetCockpitView(_cameraMode == CameraMode.Cockpit);
         bool heroCockpit = _playerVisual.HasActiveHeroCockpit;
@@ -2176,9 +2212,16 @@ public sealed partial class MultiplayerMain : Node3D
                 .Append(": ").Append(remote.Current.Health.ToString("F0")).Append("   ");
         }
 
-        _hudText.Append("\n\nW/S throttle  Space fire  C view  F flaps  G gear  B brakes  E trim ,/.  A trim Shift+,/.  R trim Ctrl+,/.  Z reset  T release  Y jettison  H HUD  F9 eng  F10 graphs");
         Vector2 viewport = GetViewport().GetVisibleRect().Size;
         _hud.Text = _hudText.ToString();
+        if (_keyLegend is not null)
+        {
+            float legendScale = Mathf.Clamp(GameSettings.HudScale, 0.8f, 1.3f);
+            _keyLegend.Scale = new Vector2(legendScale, legendScale);
+            _keyLegend.Position = new Vector2(
+                18.0f,
+                Mathf.Max(12.0f, viewport.Y - 24.0f * legendScale));
+        }
         _enginePanel?.SyncFrom(
             _localSim,
             in _lastAppliedControls,
