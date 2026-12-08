@@ -45,6 +45,11 @@ Options:
 | `--port <n>` | UDP port (default 7777) |
 | `--name <text>` | Server name shown in the LAN browser |
 | `--password <text>` | Require a password (server) / send it when joining (client) |
+| `--callsign <name>` | Optional client callsign identity (sent during handshake when set) |
+| `--whitelist <path>` | Load/persist server JSON whitelist and enable whitelist enforcement |
+| `--banlist <path>` | Load/persist server JSON banlist |
+| `--require-whitelist` | Require whitelist membership even without a `--whitelist` file or when `"enabled": false` |
+| `--admin-console` | Enable non-blocking stdin operator command console on `--server` |
 | `--discovery-port <n>` | LAN discovery port (default 7778, `0` disables) |
 | `--scan-servers` | Print LAN servers and exit |
 | `--net-test <seconds>` | Headless client exits after N seconds and prints a summary |
@@ -56,6 +61,7 @@ Smoke tests:
 ```bash
 ./tools/net_smoke_test.sh        # 2 clients, runs in CI
 ./tools/net_auth_test.sh         # correct + wrong password, runs in CI
+./tools/net_admin_test.sh        # ban/whitelist reject + live kick/say/persistence
 ./tools/net_destruction_test.sh  # live bomb sync + late-join full cell + compat checks
 ./tools/net_load_test.sh 16      # 16 lightweight clients, manual
 ```
@@ -117,6 +123,41 @@ clear text and a captured response cannot be replayed against another connection
 The LAN browser marks protected servers with `[PW]`. Host & Play starts an open server; use
 a dedicated server with `--password` when protection is needed. ENet traffic itself is not
 encrypted, so use a VPN if the content of the session is sensitive.
+
+## Operator administration, banlist and whitelist
+
+Dedicated servers (`--server`) support optional access control (`NetAccessControl`) and a
+non-blocking stdin command console (`--admin-console`, `ServerAdminCommands`):
+
+- **Zero-config default:** without `--whitelist`, `--banlist`, or `--require-whitelist`, the
+  server accepts all peers with zero disk I/O and no extra wire packets unless `--callsign`
+  is explicitly passed by a client.
+- **Identity matching:** callsigns are trimmed and matched case-insensitively (up to 64 UTF-8
+  bytes); IP entries support IPv4, IPv6, IPv4-mapped IPv6, and CIDR prefixes (e.g.
+  `192.168.1.0/24`). Bans override whitelist entries and support optional Unix-epoch expiry.
+- **Handshake enforcement:** banned IPs are rejected on connection; callsign bans and
+  whitelist checks are enforced during handshake before aircraft spawn (`AuthFailed` reason
+  `6` = banned, `7` = not whitelisted, `8` = kicked). Malformed config files fail closed.
+- **Atomic JSON persistence:** `whitelist` and `ban`/`unban` commands write via a temporary
+  file + atomic rename when `--whitelist` or `--banlist` paths are configured.
+- **Additive wire types:** `TypeCallsign` (**26**, client → server, reliable Channel 0 when
+  `--callsign` is set) and `TypeServerNotice` (**27**, server → client, reliable Channel 0)
+  leave legacy wire types `1..25` byte-identical.
+
+Console commands (`--server --admin-console`):
+
+| Command | Effect |
+| --- | --- |
+| `status` | Print player count, tick, whitelist/ban counts, and connected peer table |
+| `kick <peerId\|name> [reason]` | Send notice + `AuthFailed`, purge peer from live roster, disconnect |
+| `ban <peerId\|name\|ip> [reason]` | Add callsign or IP/CIDR ban, persist `--banlist`, kick matching peer(s) |
+| `unban <name\|ip>` | Remove ban entry and persist `--banlist` |
+| `banlist` | List active bans, reasons, and optional expiry timestamps |
+| `whitelist on\|off` | Toggle whitelist enforcement and persist `--whitelist` |
+| `whitelist add\|remove <name\|ip>` | Add or remove whitelist entry and persist `--whitelist` |
+| `whitelist list` | Print whitelist state and entries |
+| `say <message>` | Broadcast a `TypeServerNotice` message to all connected players |
+| `help` | List operator commands |
 
 ## Protocol
 
@@ -312,13 +353,13 @@ the gunner is stepped locally and its projectiles are drawn from the pool (no wi
 - Up to 64 players per server, verified with the headless load test.
 - Players choose Spitfire or Bf 109; the server gives each player its own definition,
   targets and structural health. Remote aircraft are rendered with their type.
-- No accounts, matchmaking, admin commands or whitelist. Inputs are checked for
+- No accounts or matchmaking; dedicated servers support optional JSON banlist/whitelist
+  access control and `--admin-console` operator commands. Inputs are checked for
   finite values, monotonic sequence numbers and a 180/s rate limit; divergent server
   states respawn instead of poisoning snapshots.
 - Interest management uses three distance-and-priority relevance tiers (`NetRelevanceScheduler`)
   up to 15.5 km; there is no global/continental relay beyond 15.5 km yet.
-- Server discovery is LAN broadcast only; there is no internet server list or whitelist
-  yet.
+- Server discovery is LAN broadcast only; there is no internet server list yet.
 - Lag compensation is validated by the load test (clients run ≈1.2-1.4 ticks behind);
   hit-registration quality against a manoeuvring target is not covered by an automated
   test yet.
