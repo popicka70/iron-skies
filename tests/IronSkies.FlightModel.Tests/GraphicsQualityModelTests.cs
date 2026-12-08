@@ -55,6 +55,16 @@ public sealed class GraphicsQualityModelTests
         Assert.False(high.SsilEnabled);
         Assert.True(ultra.SsilEnabled);
 
+        // Volumetric Fog & SDFGI disabled on Low/Medium, enabled on High/Ultra.
+        Assert.False(low.VolumetricFogEnabled);
+        Assert.False(med.VolumetricFogEnabled);
+        Assert.True(high.VolumetricFogEnabled);
+        Assert.True(ultra.VolumetricFogEnabled);
+        Assert.False(low.SdfgiEnabled);
+        Assert.False(med.SdfgiEnabled);
+        Assert.True(high.SdfgiEnabled);
+        Assert.True(ultra.SdfgiEnabled);
+
         // Glow disabled on Low, enabled on Medium+.
         Assert.False(low.GlowEnabled);
         Assert.True(med.GlowEnabled);
