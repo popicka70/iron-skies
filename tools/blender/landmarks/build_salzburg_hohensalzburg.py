@@ -123,6 +123,172 @@ def _curtain_ring(m, pts_xy, z_top, thickness, mat_wall):
         m.prism(lo, hi, mat_wall)
 
 
+# --- Outer-curtain relief (round 13) --------------------------------------
+# The lower SW limestone curtain was one smooth battered prism.  These
+# helpers break it up with real architectural members while keeping the
+# mapped terrace footprint, the grade point and the ridge height.
+
+
+def _poly_sign(pts_xy):
+    area = sum(pts_xy[i][0] * pts_xy[(i + 1) % len(pts_xy)][1] -
+               pts_xy[(i + 1) % len(pts_xy)][0] * pts_xy[i][1]
+               for i in range(len(pts_xy)))
+    return 1.0 if area > 0 else -1.0
+
+
+def _edges(pts_xy):
+    sgn = _poly_sign(pts_xy)
+    n = len(pts_xy)
+    for i in range(n):
+        (x0, y0), (x1, y1) = pts_xy[i], pts_xy[(i + 1) % n]
+        dx, dy = x1 - x0, y1 - y0
+        ln = math.hypot(dx, dy)
+        if ln < 0.5:
+            continue
+        ux, uy = dx / ln, dy / ln
+        ox, oy = sgn * uy, -sgn * ux
+        yield x0, y0, x1, y1, ux, uy, ox, oy, ln
+
+
+def _foot(m, cx, cy, ux, uy, ox, oy, half_along, d_in, d_out, z0, z1, mat):
+    a = (cx - ux * half_along, cy - uy * half_along)
+    b = (cx + ux * half_along, cy + uy * half_along)
+    lo = [(a[0] + ox * d_in, a[1] + oy * d_in, z0),
+          (b[0] + ox * d_in, b[1] + oy * d_in, z0),
+          (b[0] + ox * d_out, b[1] + oy * d_out, z0),
+          (a[0] + ox * d_out, a[1] + oy * d_out, z0)]
+    hi = [(x, y, z1) for x, y, _ in lo]
+    m.prism(lo, hi, mat)
+
+
+def _band(m, pts_xy, z0, z1, depth, mat):
+    for x0, y0, x1, y1, ux, uy, ox, oy, ln in _edges(pts_xy):
+        ring = [(x0, y0, z0), (x1, y1, z0),
+                (x1 + ox * depth, y1 + oy * depth, z0),
+                (x0 + ox * depth, y0 + oy * depth, z0)]
+        ring2 = [(x, y, z1) for x, y, _ in ring]
+        m.prism(ring, ring2, mat)
+
+
+def _panel(m, cx, cy, ux, uy, ox, oy, z, w, h, mat, *, off=0.03):
+    a = (cx - ux * w * .5 + ox * off, cy - uy * w * .5 + oy * off)
+    b = (cx + ux * w * .5 + ox * off, cy + uy * w * .5 + oy * off)
+    m.add([(b[0], b[1], z), (a[0], a[1], z),
+           (a[0], a[1], z + h), (b[0], b[1], z + h)],
+          [(0, 1, 2, 3)], mat)
+
+
+def _cone(m, cx, cy, z, r, h, mat, sides=8):
+    ring = [(cx + r * math.cos(math.tau * i / sides),
+             cy + r * math.sin(math.tau * i / sides)) for i in range(sides)]
+    m.add([(x, y, z) for x, y in ring] + [(cx, cy, z + h)],
+          [(i, (i + 1) % sides, sides) for i in range(sides)]
+          + [tuple(reversed(range(sides)))], mat)
+
+
+def _rock_apron(m, pts_xy, lod, mats):
+    """Continuous battered bedrock slope at the west foot of the curtain."""
+    if lod == 2:
+        return
+    bands = ((-32.0, 5.4, -12.0, 1.6, mats["rock_dark"]),
+             (-12.0, 1.6, -4.6, 0.25, mats["rock"]))
+    for x0, y0, x1, y1, ux, uy, ox, oy, ln in _edges(pts_xy):
+        if ox > -0.35:
+            continue
+        my = 0.5 * (y0 + y1)
+        if my < -12.0 or my > 31.0:
+            continue
+        for zl, dl, zh, dh, mat in bands:
+            lo = [(x0, y0, zl), (x1, y1, zl),
+                  (x1 + ox * dl, y1 + oy * dl, zl),
+                  (x0 + ox * dl, y0 + oy * dl, zl)]
+            hi = [(x0, y0, zh), (x1, y1, zh),
+                  (x1 + ox * dh, y1 + oy * dh, zh),
+                  (x0 + ox * dh, y0 + oy * dh, zh)]
+            m.prism(lo, hi, mat)
+        # two thin stratum ledges, flush with the slope, not shelves
+        for zz, dep in ((-16.0, 2.3),):
+            lo = [(x0, y0, zz), (x1, y1, zz),
+                  (x1 + ox * dep, y1 + oy * dep, zz),
+                  (x0 + ox * dep, y0 + oy * dep, zz)]
+            hi = [(x, y, zz + 0.18) for x, y, _ in lo]
+            m.prism(lo, hi, mats["rock"])
+
+
+def _curtain_detail(m, pts_xy, z_top, *, lod, stone, stone_dark, rock,
+                    rock_dark, void, dress, slate, bartizans=(),
+                    bedrock=False, counterforts=True):
+    """Counterforts, cordons, embrasures, crenellated walk and bartizans."""
+    # Stepped limestone bedrock courses at the foot of the wall.  These are
+    # measured DOWN from this bastion's own terrace top, never in absolute Z:
+    # the west, mid-east and far-east bastions sit at -4.5 / -16 / -40 m, so
+    # the old absolute -15..-3.5 m courses floated 25-36 m in mid-air above the
+    # two lower bastions.  Every course now stays below z_top - 2.0 m on the
+    # actual skirt and the deepest one never reaches the bedrock base (BASE).
+    if bedrock and lod < 2:
+        for dz, dep, mat in ((-4.0, 0.65, rock), (-7.6, 0.95, rock_dark),
+                             (-11.2, 1.25, rock), (-14.8, 1.55, rock_dark)):
+            zz = z_top + dz
+            _band(m, pts_xy, zz, zz + 1.6, dep, mat)
+    # battered counterforts at regular centres
+    if counterforts and lod < 2:
+        spacing = 8.0 if lod == 0 else 13.0
+        for x0, y0, x1, y1, ux, uy, ox, oy, ln in _edges(pts_xy):
+            n = max(1, int(ln / spacing))
+            for k in range(n):
+                t = (k + 0.5) / n
+                cx, cy = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+                _foot(m, cx, cy, ux, uy, ox, oy, 0.85, -0.02, 1.62,
+                      z_top - 14.0, z_top - 10.0, stone_dark)
+                _foot(m, cx, cy, ux, uy, ox, oy, 0.82, -0.02, 1.38,
+                      z_top - 10.0, z_top - 0.4, stone_dark)
+    # cordon roll-mouldings
+    if lod < 2:
+        for k, dz in enumerate((2.2, 6.8, 11.4)):
+            if lod == 1 and k != 0:
+                continue
+            _band(m, pts_xy, z_top - dz - 0.22, z_top - dz + 0.22, 1.12, dress)
+    # crenellated parapet walk along the outer edge
+    if lod < 2:
+        _band(m, pts_xy, z_top, z_top + 0.42, 0.92, stone)
+        step = 2.4 if lod == 0 else 3.6
+        for x0, y0, x1, y1, ux, uy, ox, oy, ln in _edges(pts_xy):
+            n = max(1, int(ln / step))
+            for k in range(n):
+                t = (k + 0.5) / n
+                cx, cy = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+                _foot(m, cx, cy, ux, uy, ox, oy, 0.55, 0.02, 0.92,
+                      z_top + 0.42, z_top + 1.15, stone)
+    # recessed cannon / musket embrasures on two levels
+    if lod < 2:
+        for x0, y0, x1, y1, ux, uy, ox, oy, ln in _edges(pts_xy):
+            n = max(1, int(ln / 6.0))
+            for k in range(n):
+                t = (k + 0.5) / n
+                cx, cy = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+                for zz in (z_top - 7.5, z_top - 3.4):
+                    _panel(m, cx, cy, ux, uy, ox, oy, zz, 0.75, 0.95, void, off=0.95)
+                    _foot(m, cx, cy, ux, uy, ox, oy, 0.48, 0.0, 1.0,
+                          zz - 0.12, zz, dress)
+                    _foot(m, cx, cy, ux, uy, ox, oy, 0.48, 0.0, 1.0,
+                          zz + 0.95, zz + 1.07, dress)
+    # cantilevered watch-turrets (bartizans) on selected outer corners
+    if lod == 0:
+        for (bx, by) in bartizans:
+            n = 10
+            section(m, bx, by, [(z_top - 4.6, 0.45), (z_top - 3.1, 1.00),
+                                (z_top + 1.9, 0.95), (z_top + 2.4, 0.88)],
+                    stone, n)
+            section(m, bx, by, [(z_top - 3.2, 1.08), (z_top - 2.9, 1.08)],
+                    dress, n)
+            _cone(m, bx, by, z_top + 2.4, 0.90, 1.9, slate, n)
+            for a in (0.0, math.pi * 0.5, math.pi, math.pi * 1.5):
+                px = bx + 1.06 * math.cos(a)
+                py = by + 1.06 * math.sin(a)
+                _panel(m, px, py, -math.sin(a), math.cos(a),
+                       math.cos(a), math.sin(a), z_top + 0.2, 0.42, 0.8, void)
+
+
 def build(m, lod):
     # Calibrated Hohensalzburg palette (ref_3.jpg):
     # Iconic weathered off-white limewash on Hoher Stock & upper towers (never glaring pure white!),
@@ -133,6 +299,9 @@ def build(m, lod):
         "white_shadow": material("HohensalzburgPlasterDark", (0.31, 0.30, 0.27), 0.93),
         "bastion": material("HohensalzburgGreyStone", (0.21, 0.20, 0.18), 0.94),
         "bastion_dark": material("HohensalzburgCliffWall", (0.16, 0.15, 0.14), 0.96),
+        "dress": material("HohensalzburgDressedStone", (0.30, 0.285, 0.25), 0.90),
+        "rock": material("HohensalzburgBedrockCourse", (0.235, 0.215, 0.175), 0.97),
+        "rock_dark": material("HohensalzburgShadowedBedrock", (0.17, 0.155, 0.125), 0.98),
         "slate": material("HohensalzburgShingleRoof", (0.075, 0.075, 0.085), 0.86),
         "tile": material("HohensalzburgAccentTile", (0.30, 0.08, 0.025), 0.86),
         "copper": material("HohensalzburgCopperCupola", (0.12, 0.29, 0.22), 0.50, metallic=0.38),
@@ -154,7 +323,14 @@ def build(m, lod):
         (-62.0, -50.0), (-62.0, 56.0), (-92.0, 55.5),
     ]
     _poly_terrace(m, west_bastion, -4.5, s_dark, mats["court"])
-    _curtain_ring(m, west_bastion + [west_bastion[0]], 1.0, 2.8, stone)
+    _curtain_ring(m, west_bastion + [west_bastion[0]], 1.0, 1.8, stone)
+    _curtain_detail(m, west_bastion, -4.5, lod=lod, stone=stone,
+                    stone_dark=s_dark, rock=mats["rock"],
+                    rock_dark=mats["rock_dark"], void=void,
+                    dress=mats["dress"], slate=slate,
+                    bartizans=((-125.0, 28.0), (-123.5, -18.5),
+                               (-90.5, -49.0)), bedrock=True)
+    _rock_apron(m, west_bastion, lod, mats)
 
     # B. Central Summit Plateau (Hoher Stock & Inner Ward, x = -68..+24, terrace z = -4.0 m)
     summit_plateau = [
@@ -171,7 +347,11 @@ def build(m, lod):
         (26.0, 44.0), (18.0, 34.0),
     ]
     _poly_terrace(m, mid_east, -16.0, s_dark, mats["court"])
-    _curtain_ring(m, mid_east + [mid_east[0]], -11.5, 2.6, stone)
+    _curtain_ring(m, mid_east + [mid_east[0]], -11.5, 1.8, stone)
+    _curtain_detail(m, mid_east, -16.0, lod=lod, stone=stone,
+                    stone_dark=s_dark, rock=mats["rock"],
+                    rock_dark=mats["rock_dark"], void=void,
+                    dress=mats["dress"], slate=slate, bedrock=True)
 
     # D. Far-East Lower Approach Bastion (Feuerbastei / Nonnberg Spur, x = +75..+135, z = -40.0 m)
     far_east = [
@@ -180,7 +360,11 @@ def build(m, lod):
         (98.0, 41.0), (74.0, 40.0),
     ]
     _poly_terrace(m, far_east, -40.0, s_dark, mats["court"])
-    _curtain_ring(m, far_east + [far_east[0]], -35.5, 2.8, stone)
+    _curtain_ring(m, far_east + [far_east[0]], -35.5, 1.8, stone)
+    _curtain_detail(m, far_east, -40.0, lod=lod, stone=stone,
+                    stone_dark=s_dark, rock=mats["rock"],
+                    rock_dark=mats["rock_dark"], void=void,
+                    dress=mats["dress"], slate=slate, bedrock=True)
 
     # --- 2. Iconic Pale Limewashed Upper Citadel: Hoher Stock (z = -4 .. +35 m — ref_3.jpg!) ---
     # Raised inner fortress rock/masonry podium (x = -58..+8, y = -28..+24, top z = +2.0 m)

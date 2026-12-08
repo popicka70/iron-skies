@@ -43,7 +43,65 @@ def make_materials():
         "ruin_top": material("TrakaiRuinCrest", (0.105, 0.072, 0.055), 0.97),
         "rubble": material("TrakaiRubble", (0.115, 0.068, 0.048), 0.97),
         "yard": material("TrakaiCourtyard", (0.095, 0.102, 0.075), 0.96),
+        "dress": material("TrakaiDressedStone", (0.205, 0.185, 0.155), 0.94),
+        "void": material("TrakaiWindowVoid", (0.045, 0.040, 0.035), 0.98,
+                         double_sided=True),
+        "cobble": material("TrakaiCobbles", (0.155, 0.150, 0.132), 0.97),
+        "step": material("TrakaiWeatheredStep", (0.195, 0.185, 0.158), 0.96),
     }
+
+
+def _stepped_gable(m, x0, x1, y0, y1, z0, mats, *, steps=4, rise=4.4,
+                   z_brick=None):
+    """Broken stepped brick gable seated on the roofless palace end wall.
+
+    The end-wall crest is jagged (``add_ruin_wall`` varies each bay's top by
+    up to ~3 m), so a gable placed at ``z0`` alone leaves open sky/water gaps
+    under its steps.  A continuous solid brick spandrel/base therefore fills
+    from ``z0`` down into the solid masonry (``z_brick - 3.15 m``) across the
+    full gable width, so no gap can appear under any step.
+    """
+    cx = 0.5 * (x0 + x1)
+    ym = 0.5 * (y0 + y1)
+    half = 0.5 * (y1 - y0)
+    step_h = rise / steps
+    if z_brick is not None:
+        base_bottom = min(z0 - 2.5, z_brick - 3.15)
+        m.block(cx, ym, base_bottom, x1 - x0, y1 - y0,
+                z0 - base_bottom, mats["brick"])
+        m.block(cx, ym, z0 - 0.26, x1 - x0 + 0.08, y1 - y0 + 0.08,
+                0.26, mats["step"])
+    for k in range(steps):
+        w = half * (1.0 - k / (steps + 1.0))
+        z = z0 + step_h * k
+        # Overlap each course down into the one below so the steps read as one
+        # solid stepped gable, not a stack of floating slabs.
+        m.block(cx, ym, z - 0.05, x1 - x0, 2.0 * w, step_h + 0.10,
+                mats["brick"])
+        m.block(cx, ym, z + step_h, x1 - x0 + 0.10, 2.0 * w + 0.10,
+                0.22, mats["step"])
+
+
+def _joist_ledges(m, x0, x1, y, z, mats, *, n=8, step=2.2, inward=1.0):
+    """Broken stone corbels / rotted joist ledges inside an unroofed hall."""
+    for k in range(n):
+        cx = x0 + (x1 - x0) * (k + .5) / n
+        ln = 0.55 + 0.55 * (0.5 + 0.5 * math.sin((k + 1) * 2.1))
+        m.block(cx, y, z, 0.36, ln, 0.32, mats["fieldstone"])
+        if k % 3 == 0:
+            # Corbels ride directly on the wall face under the ledge; the old
+            # detached block sat ~1 m out in the empty hall.
+            m.block(cx, y + inward * 0.12, z - 0.52, 0.30,
+                    0.70, 0.88, mats["ruin_top"])
+
+
+def _cobble_steps(m, x0, x1, y, z0, mats, *, steps=3):
+    """Weathered cobbled step flight on the courtyard/shore edge."""
+    for k in range(steps):
+        m.block(0.5 * (x0 + x1), y - k * 0.75, z0 + k * 0.24,
+                x1 - x0, 0.95, 0.24, mats["cobble"])
+        m.block(0.5 * (x0 + x1), y - k * 0.75, z0 + k * 0.24 + 0.24,
+                x1 - x0 + 0.06, 1.01, 0.05, mats["step"])
 
 
 def add_ruin_wall(m, x0, y0, x1, y1, z_stone, z_brick, thick, n_bays, mats, *, lod=0, seed=0, broken=True, keep=False):
@@ -90,6 +148,30 @@ def add_ruin_wall(m, x0, y0, x1, y1, z_stone, z_brick, thick, n_bays, mats, *, l
             # Stepped broken-brick corbels / interior pier ribs at bay divisions
             seg(u0, u0 + pw * 0.65, z_stone, sill + 0.35, mats["ruin_top"])
             seg(u1 - pw * 0.65, u1, z_stone, sill + 0.35, mats["ruin_top"])
+
+        # --- Pointed Brick-Gothic lancet head ----------------------------
+        # A stone sill plus a solid, full-thickness brick head above the
+        # springing line: the whole area above the arch is real masonry bonded
+        # into both piers and the jagged crest band, and the pointed opening
+        # itself is simply left out of that solid.  The old thin raking beams
+        # hovered 2 cm off both wall faces across the empty void and read as
+        # loose sticks; nothing is unsupported now.  The head is inset 1.5 %
+        # so its faces never z-fight the wall/crest faces.
+        if lod < 2:
+            oa, ob = u0 + pw * 0.9, u1 - pw * 0.9
+            seg(oa, ob, sill - 0.35, sill + 0.12, mats["dress"])
+            spring = sill + max(1.2, (top_h - 1.4 - sill) * 0.52)
+            apex = top_h - 1.55
+            if apex - spring > 0.5:
+                mid = 0.5 * (oa + ob)
+                ring = ((oa, spring), (oa, top_h + 0.10),
+                        (ob, top_h + 0.10), (ob, spring), (mid, apex))
+                inset = 0.985
+                back = [(x0 + dx * u - nx * inset,
+                         y0 + dy * u - ny * inset, z) for u, z in ring]
+                front = [(x0 + dx * u + nx * inset,
+                          y0 + dy * u + ny * inset, z) for u, z in ring]
+                m.prism(back, front, mats["brick"])
 
 
 def build(m, lod):
@@ -148,6 +230,43 @@ def build(m, lod):
     add_ruin_wall(m, +13.0, -3.4, +13.0, +4.7, 4.5, 8.5, 1.4, 1, mats, lod=lod, seed=31)
     # Grass/earth courtyard floor inside inner court
     m.block(+4.0, +0.6, BASE, 18.0, 8.2, -BASE + 0.15, mats["yard"])
+
+    # --- 5. Round-13 masonry articulation --------------------------------
+    if lod < 2:
+        # Broken stepped brick gables on the four palace end walls.  z_brick is
+        # the end wall's nominal brick crest, so each gable seats on a solid
+        # spandrel that reaches down into the surviving masonry.
+        _stepped_gable(m, 17.0, 18.9, 4.7, 19.5, 13.6, mats,
+                       steps=5 if lod == 0 else 3, rise=4.4, z_brick=13.8)
+        _stepped_gable(m, -11.4, -9.6, 4.7, 19.5, 14.8, mats,
+                       steps=5 if lod == 0 else 3, rise=3.9, z_brick=15.2)
+        _stepped_gable(m, 17.1, 19.0, -19.5, -3.4, 12.6, mats,
+                       steps=5 if lod == 0 else 3, rise=4.0, z_brick=12.8)
+        _stepped_gable(m, -10.1, -8.3, -19.5, -3.4, 14.6, mats,
+                       steps=5 if lod == 0 else 3, rise=3.8, z_brick=14.8)
+        # Broken stone corbels / rotted joist ledges inside the unroofed halls.
+        # They sit just above the solid fieldstone/brick base band (below the
+        # first window sill) so every corbel bears on real wall masonry.
+        _joist_ledges(m, -8.0, 16.5, 18.6, 6.35, mats, n=9, inward=-1)
+        _joist_ledges(m, -8.0, 16.5, 5.5, 5.75, mats, n=9, inward=1)
+        _joist_ledges(m, -7.0, 17.0, -18.6, 6.35, mats, n=9, inward=1)
+        _joist_ledges(m, -7.0, 17.0, -4.2, 5.75, mats, n=9, inward=-1)
+        if lod == 0:
+            _joist_ledges(m, -17.4, -5.6, 6.0, 6.55, mats, n=4, inward=-1)
+            _joist_ledges(m, -17.4, -5.6, -4.8, 6.55, mats, n=4, inward=1)
+        # Weathered cobbled courtyard and shoreline masonry steps.
+        _cobble_steps(m, 5.0, 17.2, 4.2, 0.10, mats, steps=3)
+        _cobble_steps(m, 5.0, 17.2, -3.2, 0.10, mats, steps=3)
+        _cobble_steps(m, 16.4, 17.9, 2.0, 0.10, mats, steps=4)
+        if lod == 0:
+            # A short broken flight down from the north hall into the court.
+            for k in range(4):
+                m.block(12.6, 4.7 - k * 0.42, 0.20 + k * 0.30,
+                        2.4, 0.46, 0.30, mats["cobble"])
+            # Shoreline revetment coping along the east island edge.
+            for k in range(5):
+                m.block(17.65, -2.6 + k * 1.55, 0.0, 0.55, 1.5, 0.55,
+                        mats["step"])
 
 
 if __name__ == "__main__":
