@@ -153,7 +153,7 @@ within one tick; server CPU < 50% of one core per 16 players; 8-hour soak test c
 - In-engine map editor: place/remove objects, paint ground, save deltas
 - Airfields and landmarks for the Normandy map; mission spawn points
 - Weather/time-of-day persistence per session
-- Streaming performance pass for a 40 km traversal
+- [x] Streaming performance pass for a 40 km traversal
 
 **Acceptance:** rebuild the theatre from pinned sources reproducibly; server restart
 preserves destroyed objects and player-placed items; 40 km flight at 60 FPS with
