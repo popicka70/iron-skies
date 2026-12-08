@@ -1695,7 +1695,17 @@ public partial class Main : Node3D
 
         if (_obstacles is StructureObstacleField obstacleField)
         {
-            obstacleField.Prewarm(_sim.State.Position.X, _sim.State.Position.Y, 1000.0);
+            if (_globeFlight is { } globeFlight
+                && globeFlight.TryIntegrationLocalToObstacleSpace(
+                    Vec3.Zero, out Vec3 obsPos, out double scale))
+            {
+                obstacleField.Prewarm(obsPos.X, obsPos.Y,
+                    scale > 1.0 ? 1000.0 * scale : 1000.0);
+            }
+            else
+            {
+                obstacleField.Prewarm(_sim.State.Position.X, _sim.State.Position.Y, 1000.0);
+            }
         }
 
         // The takeoff golden is a fixed input trace, not a frame-time test.
@@ -4608,7 +4618,7 @@ public partial class Main : Node3D
             }
             _sim = new AircraftSimulator(
                 _definition, initial, _globeFlight ?? _ground,
-                obstacles: _globeFlight is null ? _obstacles : null,
+                obstacles: SimBridge.ObstaclesFor(_obstacles, _globeFlight),
                 loadout: _globeFlight is null ? null : _loadout, storeCatalogue: StoreCatalog.Catalogue);
             if (_replayData.Globe is { } globeFrame)
             {
@@ -4798,20 +4808,20 @@ public partial class Main : Node3D
                 _definition, ground,
                 headingRad: _geodeticSpawn is null && !dataStartApplied ? 0 : startHeadingRad,
                 eastMeters: east, northMeters: north);
-        IObstacleField playerObstacles = _obstacles;
-        if (_takeoffTrace)
-        {
-            _takeoffObstacles = new CountingObstacleField(_obstacles);
-            playerObstacles = _takeoffObstacles;
-        }
-
         _globeFlight = _globe
             ? new GlobeFlight(_heightmap.Meta.Origin, _ground, state, _definition, airborne,
                 HasUserFlag("--globe-radial-gravity"), _globeCombatDiagnostics) : null;
+        IObstacleField playerObstacles = SimBridge.ObstaclesFor(_obstacles, _globeFlight);
+        if (_takeoffTrace)
+        {
+            _takeoffObstacles = new CountingObstacleField(playerObstacles);
+            playerObstacles = _takeoffObstacles;
+        }
+
         _autopilotTrueHeading = _globeFlight?.TrueHeading ?? 0;
         _sim = new AircraftSimulator(
             _definition, state, _globeFlight ?? _ground,
-            obstacles: _globeFlight is null ? playerObstacles : null,
+            obstacles: playerObstacles,
             loadout: _loadout, storeCatalogue: StoreCatalog.Catalogue,
             forestCanopy: SimBridge.ForestCanopyFor(_forests, _globeFlight));
         _takeoffPilot = _takeoffTest ? new TakeoffPilot(_definition) : null;
@@ -5083,7 +5093,7 @@ public partial class Main : Node3D
             GlobeFlight? flight = CreateCombatFlight(state, _bomberDefinition);
             var sim = new AircraftSimulator(
                 _bomberDefinition, state, flight ?? _ground,
-                0xB0B0C0DE12345678UL + (ulong)i * 0x9E3779B9UL, flight is null ? _obstacles : null,
+                0xB0B0C0DE12345678UL + (ulong)i * 0x9E3779B9UL, SimBridge.ObstaclesFor(_obstacles, flight),
                 forestCanopy: SimBridge.ForestCanopyFor(_forests, flight));
             var target = new DamageTarget
             {
@@ -5249,7 +5259,7 @@ public partial class Main : Node3D
                     state,
                     flight ?? _ground,
                     0xF02A7A110001UL + (ulong)i * 0x9E3779B9UL,
-                    flight is null ? _obstacles : null,
+                    SimBridge.ObstaclesFor(_obstacles, flight),
                     forestCanopy: SimBridge.ForestCanopyFor(_forests, flight));
                 var target = new DamageTarget
                 {
@@ -5721,7 +5731,7 @@ public partial class Main : Node3D
             GlobeFlight? flight = CreateCombatFlight(state, _definition);
             var sim = new AircraftSimulator(
                 _definition, state, flight ?? _ground,
-                0x7E11C0DE12345678UL + (ulong)i * 0x9E3779B9UL, flight is null ? _obstacles : null,
+                0x7E11C0DE12345678UL + (ulong)i * 0x9E3779B9UL, SimBridge.ObstaclesFor(_obstacles, flight),
                 forestCanopy: SimBridge.ForestCanopyFor(_forests, flight));
             if (_wingmenTrail)
             {
@@ -5917,7 +5927,7 @@ public partial class Main : Node3D
             GlobeFlight? flight = CreateCombatFlight(state, _aiDefinition);
             var sim = new AircraftSimulator(
                 _aiDefinition, state, flight ?? _ground,
-                0x51A7C0DE12345678UL + (ulong)i * 0x9E3779B9UL, flight is null ? _obstacles : null,
+                0x51A7C0DE12345678UL + (ulong)i * 0x9E3779B9UL, SimBridge.ObstaclesFor(_obstacles, flight),
                 forestCanopy: SimBridge.ForestCanopyFor(_forests, flight));
             var target = new DamageTarget
             {
@@ -6223,13 +6233,14 @@ public partial class Main : Node3D
         if (ReadUserOption("--sun-elevation") is { } elevation)
         {
             if (float.TryParse(elevation, CultureInfo.InvariantCulture, out float degrees)
-                && degrees is > 0.0f and <= 90.0f)
+                && degrees is >= -90.0f and <= 90.0f)
                 sunElevation = degrees;
             else
-                GD.PushError("--sun-elevation requires degrees in (0, 90]");
+                GD.PushError("--sun-elevation requires degrees in [-90, 90]");
         }
 
         _atmosphere = SkyAtmosphereModel.Evaluate(sunElevation);
+        float lightPitch = SkyAtmosphereModel.DirectionalLightElevationDegrees(sunElevation);
         _skyTop = SkyAtmosphereApplier.ToColor(_atmosphere.SkyTopColor);
         _skyHorizon = SkyAtmosphereApplier.ToColor(_atmosphere.SkyHorizonColor);
 
@@ -6278,7 +6289,7 @@ public partial class Main : Node3D
 
         var sun = new DirectionalLight3D
         {
-            RotationDegrees = new Vector3(-sunElevation, -35.0f, 0.0f),
+            RotationDegrees = new Vector3(-lightPitch, -35.0f, 0.0f),
             LightColor = SkyAtmosphereApplier.ToColor(_atmosphere.DirectionalLightColor),
             LightEnergy = _atmosphere.DirectionalLightEnergy,
             ShadowEnabled = true,
@@ -6369,7 +6380,7 @@ public partial class Main : Node3D
                 SkyAtmosphereApplier.ToColor(_atmosphere.SkySolarHorizonColor),
                 SkyAtmosphereApplier.ToColor(_atmosphere.SkyAntiSolarHorizonColor),
                 SkyAtmosphereApplier.ToColor(_atmosphere.FogLightColor),
-                _atmosphere.LowSunFactor,
+                _atmosphere.LowSunFactor * (1.0f - _atmosphere.NightFactor),
                 _environment?.FogSkyAffect ?? 0.30f);
         }
         _terrain.SetWind(
@@ -6416,11 +6427,13 @@ public partial class Main : Node3D
             _weatherPreset.SurfaceWindSpeedMs,
             _weatherPreset.SurfaceWindDirectionDeg,
             _weatherPreset.SurfaceTurbulence);
+        _forests.SetLighting(_atmosphere.SunElevationDegrees, _atmosphere.DirectionalLightEnergy);
         if (!HasUserFlag("--no-forest-detail"))
             _forests.SetCanopyMaterial(_terrain.ForestCanopyMaterial, _terrain.ForestCanopyLowlandMaterial);
         LoadingScreen.Step("Planting forests");
         _forests.Build(_heightmap, directory, !HasUserFlag("--no-forests"),
-            roadsideEnabled: !HasUserFlag("--no-roadside-trees"), waterMask: waterMask);
+            roadsideEnabled: !HasUserFlag("--no-roadside-trees"), waterMask: waterMask,
+            shadowsEnabled: !HasUserFlag("--no-forest-shadows"));
         _worldRoot.AddChild(_forests);
         if (_forests.Enabled)
         {

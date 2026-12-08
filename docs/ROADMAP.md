@@ -52,6 +52,17 @@ simulation runs at 240 Hz with a stable 60 FPS render; CI is green on both OSes.
 - [ ] Impact effects, decals and contrails
 - Wind, turbulence, gusts
 - Validation harness: compare climb/speed/turn/stall vs published data
+- [ ] **Advanced flight characteristics and stability ([spec 0023](specs/0023-flight-handling-and-stability.md)):**
+      hands-off cruise stability via asymmetric airframe rigging (`finOffsetDeg`, `engineSideCantDeg`,
+      `wingWashInDiffDeg`, P-factor/swirl), MIL-F-8785C Level 1 dynamic stability (`ClR`, `CnP`,
+      `CyR`, `CmAlphaDot`) to eliminate hard-turn wobbling, high-Q control stiffening, smooth
+      pre-stall buffet/wing-drop/spin dynamics, and flap/gear trim + differential braking across all
+      26 aircraft. Research audit complete in
+      [`docs/research/flight-handling-and-stability.md`](research/flight-handling-and-stability.md).
+- [ ] **Regional variable weather and continental weather maps ([spec 0024](specs/0024-regional-variable-weather.md)):**
+      continental weather maps across Europe (wind, clouds, thunderstorms, fog, rain, snowstorms)
+      loaded from standalone external drop-in preset files without rebuilding, selectable in the
+      single-mission launch dialog and synced from online hosts/servers to clients.
 - [x] Replay recording/playback of solo flights
 - [x] First-person cockpit: 3D cabin model and chase/cockpit/top views with orbit/look
 - [x] 400 km regional theatre with data-driven extents, multi-date imagery and a 40 km high-res inset

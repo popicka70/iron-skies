@@ -185,6 +185,14 @@ public sealed class StructureDamageResolver : IStructureImpactHandler
             return default;
         }
 
+        Vec3 breachPosition = position;
+        if (_obstacles is IProjectedObstacleField projected
+            && !projected.TryToObstacleSpace(position, out breachPosition, out _))
+        {
+            LastSummary = default;
+            return default;
+        }
+
         double outerRadius = 2.0 * damageRadiusM;
         int rawCount = _obstacles.QueryRadius(position, outerRadius, _queryBuffer);
         if (rawCount == 0)
@@ -274,7 +282,7 @@ public sealed class StructureDamageResolver : IStructureImpactHandler
             }
 
             byte breach = ComputeBreachVariant(
-                position.X, position.Y, hit.Box.CentreEast, hit.Box.CentreNorth);
+                breachPosition.X, breachPosition.Y, hit.Box.CentreEast, hit.Box.CentreNorth);
 
             if (isLandmark)
             {

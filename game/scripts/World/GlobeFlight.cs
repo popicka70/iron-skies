@@ -75,6 +75,8 @@ internal sealed class GlobeFlight : ICurvedGroundSurface
     internal double HeightAboveGround => _diagnostics.FlatContact
         ? -ContactAt(Vec3.Zero).DepthAt(Vec3.Zero)
         : -_ground.AtEcef(_position).DepthAt(_position);
+    internal TerrainOrigin Origin => _origin;
+    internal GlobeDatum Datum => _datum;
     internal Geodetic PositionMsl { get; private set; }
     internal Vec3 PositionEcef => _position;
     internal Vec3 VelocityEcef => _velocity;
@@ -190,6 +192,7 @@ internal sealed class GlobeFlight : ICurvedGroundSurface
         Utm grid = Project(_geodetic);
         _convergence = grid.Convergence;
         _gridFrame = Tangent(_geodetic, grid.Convergence);
+        _integrationFrame = _gridFrame with { Origin = _position };
         PositionMsl = _geodetic with { Height = _datum.OrthometricHeight(_geodetic) };
         state.Position = new Vec3(grid.East - _origin.Easting, grid.North - _origin.Northing,
             PositionMsl.Height);
@@ -239,6 +242,15 @@ internal sealed class GlobeFlight : ICurvedGroundSurface
     {
         Utm grid = Project(FromEcef(_integrationFrame.ToEcef(new Vec3(localEast, localNorth, 0.0))));
         return (grid.East - _origin.Easting, grid.North - _origin.Northing);
+    }
+
+    internal bool TryIntegrationLocalToObstacleSpace(
+        Vec3 localPoint, out Vec3 obstaclePoint, out double horizontalScale)
+    {
+        Vec3 ecef = _integrationFrame.ToEcef(localPoint);
+        return GlobeObstacleMapping.TryEcefToObstacleSpace(
+            ecef, _origin.Easting, _origin.Northing, _datum,
+            out obstaclePoint, out horizontalScale);
     }
 
     private GroundContact FlatContactAt(Vec3 point)
