@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
@@ -207,32 +208,51 @@ internal sealed partial class FarWaterMask : Node
     {
         ushort[]? coverage = null;
         Vector2I first = page * PageTiles;
-        // Raster into the apron as well, so filtering across a page boundary
-        // sees the neighbouring bank instead of a clamped copy of the last pixel.
-        for (int n = -1; n <= PageTiles; n++)
-        for (int e = -1; e <= PageTiles; e++)
+        try
         {
-            if (stop.IsCancellationRequested)
-                return null;
-            if (data.ReadGeometry(first + new Vector2I(e, n)) is not { } tile)
-                continue;
-            coverage ??= new ushort[Size * Size];
-            for (int i = 0; i < tile.Indices.Length; i += 3)
+            // Raster into the apron as well, so filtering across a page boundary
+            // sees the neighbouring bank instead of a clamped copy of the last pixel.
+            for (int n = -1; n <= PageTiles; n++)
+            for (int e = -1; e <= PageTiles; e++)
             {
-                Vector3 a = tile.Vertices[tile.Indices[i]];
-                Vector3 b = tile.Vertices[tile.Indices[i + 1]];
-                Vector3 c = tile.Vertices[tile.Indices[i + 2]];
-                RasterizeTriangle(coverage, a, b, c, e * WaterwayData.TileSize, n * WaterwayData.TileSize);
+                if (stop.IsCancellationRequested)
+                    return null;
+                if (data.ReadGeometry(first + new Vector2I(e, n)) is not { } tile)
+                    continue;
+                if (coverage is null)
+                {
+                    coverage = ArrayPool<ushort>.Shared.Rent(Size * Size);
+                    Array.Clear(coverage, 0, Size * Size);
+                }
+                for (int i = 0; i < tile.Indices.Length; i += 3)
+                {
+                    Vector3 a = tile.Vertices[tile.Indices[i]];
+                    Vector3 b = tile.Vertices[tile.Indices[i + 1]];
+                    Vector3 c = tile.Vertices[tile.Indices[i + 2]];
+                    RasterizeTriangle(coverage, a, b, c, e * WaterwayData.TileSize, n * WaterwayData.TileSize);
+                }
+            }
+            if (coverage is null)
+                return null;
+            byte[] bytes = ArrayPool<byte>.Shared.Rent(Size * Size);
+            try
+            {
+                for (int i = 0; i < Size * Size; i++)
+                    bytes[i] = (byte)((BitOperations.PopCount(coverage[i]) * 255 + 8) / 16);
+                byte[] mipChain = IronSkies.FlightModel.World.FarWaterMaskMip.BuildMipChain(
+                    bytes.AsSpan(0, Size * Size), Size);
+                return Image.CreateFromData(Size, Size, true, Image.Format.R8, mipChain);
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(bytes);
             }
         }
-        if (coverage is null)
-            return null;
-        var bytes = new byte[coverage.Length];
-        for (int i = 0; i < coverage.Length; i++)
-            bytes[i] = (byte)((BitOperations.PopCount(coverage[i]) * 255 + 8) / 16);
-        var image = Image.CreateFromData(Size, Size, false, Image.Format.R8, bytes);
-        image.GenerateMipmaps();
-        return image;
+        finally
+        {
+            if (coverage is not null)
+                ArrayPool<ushort>.Shared.Return(coverage);
+        }
     }
 
     private static void RasterizeTriangle(

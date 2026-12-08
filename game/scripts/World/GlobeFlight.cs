@@ -235,6 +235,12 @@ internal sealed class GlobeFlight : ICurvedGroundSurface
 
     double IGroundSurface.HeightAt(double east, double north) => ContactAt(new Vec3(east, north, 0)).Point.Z;
 
+    internal (double East, double North) IntegrationLocalToGrid(double localEast, double localNorth)
+    {
+        Utm grid = Project(FromEcef(_integrationFrame.ToEcef(new Vec3(localEast, localNorth, 0.0))));
+        return (grid.East - _origin.Easting, grid.North - _origin.Northing);
+    }
+
     private GroundContact FlatContactAt(Vec3 point)
     {
         Vec3 ecef = _integrationFrame.ToEcef(point);

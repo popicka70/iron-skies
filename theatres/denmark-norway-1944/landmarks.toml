@@ -118,3 +118,27 @@ height_m = 15.2 # Historic post-1702 Hanseatic gabled timber wharf rows along Va
 model = "bergen-bryggen"
 model_heading_deg = 305 # +X NW along Vaagen toward Bergenhus, +Y SW facing Vaagen harbourfront quay (long edge bears 304.93 deg).
 ground_fit = "max_skirt" # scandes-south-1944 spans 0.00..2.91 m MSL (centre 0.50 m); -6 m stone quay footings hide skirt cleanly.
+
+[[landmark]]
+id = "bergen-kommandantboligen"
+name = "Kommandantboligen, Bergenhus"
+kind = "chateau"
+source = "osm"
+# `way/917267868` (building=yes, name "Bergenhus Slottet"), the 28-point OSM
+# ring between Haakon's Hall and Rosenkrantz Tower, 69.5 x 53.3 m envelope at
+# 137.90 deg. The Kommandantboligen (commandant's residence) was built in 1725
+# over the ruins of King Eirik Magnusson's 1290s "Fruerstue"; it is the white
+# timber-clad, gable-roofed 18th-century manor closest to Vaagen, with
+# outbuildings around a cobbled courtyard. Mid-1944 state: the building stood
+# as the German garrison commandant's residence after the 20 April 1944
+# Voorbode explosion (which gutted Haakon's Hall and Rosenkrantz Tower beside
+# it); plain white timber exterior, zero insignia. The generic OSM record is
+# currently misclassified as a red-brick sawtooth industrial hall; the
+# authored model and its precinct replace that render without touching the
+# neighbouring Haakon's Hall / Rosenkrantz Tower GLBs.
+# Model and precinct are protected project assets (ADR-0015).
+osm = "way/917267868"
+height_m = 12.5 # Two-storey 1725 manor with a steep gable roof and dormers.
+replace_generic = false
+model = "bergen-kommandantboligen"
+model_heading_deg = 137.898 # +X ESE along the long wing; -X WNW faces Vaagen.
