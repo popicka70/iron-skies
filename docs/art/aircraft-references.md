@@ -340,6 +340,15 @@ deviations: bulges are teardrop lofts (true teardrop cross-section), the tail co
 sheds into the rudder slightly ahead of the drawing's hinge line, and the model
 keeps the blockout tailplane incidence.
 
+### Photoreal exterior rebuild (2026-12-08)
+
+| Source | Use | Licence | Shipped | Notes |
+| --- | --- | --- | --- | --- |
+| `art/reference-models/bf109-f2-grip420/source/BF-109_F2_Grounded.fbx` (GRIP420, Sketchfab `e48914913f2140158bee87495916d64e`) | F-2 base mesh adapted into Bf 109 G-6 exterior (`tools/blender/build_bf109.py`) | **CC BY 4.0** | yes (adapted geometry in `bf109-g6_lod0..2.glb`, attribution in `bf109-g6/LICENSE`) | level-flight REST pose, third-party textures/birdcage/wing-LE stubs stripped; converted to G-6 with MG 131 Beulen, DB 605A scoop, oil cooler, radiators, 12× exhausts, VDM 9-12159A wide-blade prop, clear Erla-Haube canopy, carved RLM 02 wheel wells |
+| `art/reference-models/bf109-g2-nemec/bf109-g2-nemec.blend` (František Němec, Blend Swap 16630) | inspected comparison candidate (not used) | CC BY 3.0 | no | coarser wing/tail junctions, duplicate airframe meshes, GeometryNodes blade distortion; GRIP420 selected |
+
+Adapted strictly to the Iron Skies datum (`9.92 m` span, `8.9547 m` measured length, `3.0336 m` height) and aligned to the untouched `bf109-g6_cockpit.glb` hero canopy/eye (`bf109-g6_cockpit_parts.json`) plus the `aircraft.json` landing gear contacts (`[0.90, ±1.20, 1.50]` / `[-4.40, 0.0, 0.45]`). LOD0 **46,438 tris** (13 MiB GLB), LOD1 **20,829 tris** (753 KiB), LOD2 **7,399 tris** (344 KiB). Original 4K procedural PBR textures (`tools/blender/build_bf109_skin.py`, Protected ADR-0015): RLM 74/75/76 upper splinter + fuselage mottle, RLM 04 lower nose cowl, RLM 70 spinner with white spiral, pure-vector II./JG 3 `"Yellow 7"` (`W.Nr. 412358`) tactical markings, panel seams, rivets, and DB 605 exhaust/oil weathering (zero swastikas). Verified across all 9 Gallery snapshots and `Main.tscn` runway/airborne/cockpit captures.
+
 ## Messerschmitt Bf 109 K-4
 
 | Source | Use | Licence | Shipped | Notes |
