@@ -22,6 +22,9 @@ internal sealed class GlobeRender(TerrainOrigin sourceOrigin, bool showHorizon)
     internal Unit UnitAt(double east, double north) =>
         AnchorAt(sourceOrigin.Easting + east, sourceOrigin.Northing + north);
 
+    internal double ConvergenceAt(double east, double north) =>
+        Project(Unproject(sourceOrigin.Easting + east, sourceOrigin.Northing + north)).Convergence;
+
     private static Unit AnchorAt(double east, double north)
     {
         Unit unit = Anchor(east, north);

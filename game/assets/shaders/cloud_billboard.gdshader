@@ -20,6 +20,10 @@ uniform vec3 sky_horizon : source_color = vec3(0.68, 0.76, 0.84);
 uniform vec3 sky_solar_horizon : source_color = vec3(0.68, 0.76, 0.84);
 uniform vec3 sky_antisolar_horizon : source_color = vec3(0.68, 0.76, 0.84);
 uniform float low_sun_weight = 0.0;
+uniform float globe_fade_in_begin = 0.0;
+uniform float globe_fade_in_end = 0.0;
+uniform float globe_fade_out_begin = 0.0;
+uniform float globe_fade_out_end = 0.0;
 
 varying vec3 v_world_pos;
 
@@ -71,6 +75,13 @@ void vertex() {
 void fragment() {
     vec4 tex = texture(cloud_tex, UV);
     float alpha = tex.a * cloud_alpha;
+    if (globe_fade_out_end > globe_fade_out_begin) {
+        float cam_dist = length(v_world_pos - CAMERA_POSITION_WORLD);
+        if (globe_fade_in_end > globe_fade_in_begin) {
+            alpha *= smoothstep(globe_fade_in_begin, globe_fade_in_end, cam_dist);
+        }
+        alpha *= 1.0 - smoothstep(globe_fade_out_begin, globe_fade_out_end, cam_dist);
+    }
     if (alpha < 0.004) {
         discard;
     }

@@ -78,9 +78,15 @@ internal sealed class GlobeFlight : ICurvedGroundSurface
     internal TerrainOrigin Origin => _origin;
     internal GlobeDatum Datum => _datum;
     internal Geodetic PositionMsl { get; private set; }
+    internal Geodetic GeodeticPosition => _geodetic;
+    internal double Convergence => _convergence;
+    internal Frame Axes => _integrationFrame;
     internal Vec3 PositionEcef => _position;
     internal Vec3 VelocityEcef => _velocity;
     internal Quat OrientationEcef => AttitudeIn(new Frame(Vec3.Zero, Vec3.UnitX, Vec3.UnitY, Vec3.UnitZ));
+
+    internal Vec3 TrueEnuToLocal(Vec3 trueEnu) =>
+        GlobeWindMapping.TrueEnuToFrame(trueEnu, _geodetic, _integrationFrame);
 
     internal void SetNetworkPose(AircraftState state, Vec3 position, Vec3 velocity, Quat orientation)
     {
