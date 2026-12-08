@@ -7,8 +7,26 @@
   "fuelMassKg": 277.6,
   "fixedPayloadKg": 534.4,
   "fuelTanks": [
-    {"name": "Upper", "arm": [-0.2184, 0.0, -0.25], "capacityKg": 156.76, "drainGroup": 0},
-    {"name": "Lower", "arm": [-0.2184, 0.0, 0.15], "capacityKg": 120.84, "drainGroup": 1}
+    {
+      "name": "Upper",
+      "arm": [
+        -0.2184,
+        0.0,
+        -0.25
+      ],
+      "capacityKg": 156.76,
+      "drainGroup": 0
+    },
+    {
+      "name": "Lower",
+      "arm": [
+        -0.2184,
+        0.0,
+        0.15
+      ],
+      "capacityKg": 120.84,
+      "drainGroup": 1
+    }
   ],
   "wingAreaM2": 22.49,
   "wingSpanM": 11.23,
@@ -49,13 +67,45 @@
   "groundEffectStrength": 1.0,
   "propwashLiftFactor": 0.29,
   "propwashTailFactor": 0.14,
-  "criticalMach": 0.70,
+  "criticalMach": 0.7,
   "machTuckFactor": 0.15,
   "buffetStrength": 0.05,
   "wingDropStrength": 0.15,
   "idleRpm": 700,
   "maxRpm": 3000,
-  "engineSound": { "layout": "v12", "cylinders": 12, "displacementL": 27.0, "firingOrder": [1, 12, 4, 9, 2, 11, 6, 7, 3, 10, 5, 8], "exhaust": "stubs", "outletCount": 12, "outletDiameterM": 0.036, "outletNote": "Six ejector stubs per bank; estimated equivalent nozzle diameter.", "propRatio": 0.477, "blades": 4, "boostDrive": "gear", "boostStages": 2, "boostRatios": [5.79, 7.06], "boostVanes": 16, "shiftM": 3650 },
+  "engineSound": {
+    "layout": "v12",
+    "cylinders": 12,
+    "displacementL": 27.0,
+    "firingOrder": [
+      1,
+      12,
+      4,
+      9,
+      2,
+      11,
+      6,
+      7,
+      3,
+      10,
+      5,
+      8
+    ],
+    "exhaust": "stubs",
+    "outletCount": 12,
+    "outletDiameterM": 0.036,
+    "outletNote": "Six ejector stubs per bank; estimated equivalent nozzle diameter.",
+    "propRatio": 0.477,
+    "blades": 4,
+    "boostDrive": "gear",
+    "boostStages": 2,
+    "boostRatios": [
+      5.79,
+      7.06
+    ],
+    "boostVanes": 16,
+    "shiftM": 3650
+  },
   "rpmLagSeconds": 1.2,
   "maxManifoldPressureInHg": 67,
   "boostLimitSeconds": 300,
@@ -209,5 +259,13 @@
       ]
     }
   ],
-  "structuralHealth": 1000.0
+  "structuralHealth": 1000.0,
+  "propellerGearRatio": 0.477,
+  "pFactorStrength": 0.15,
+  "slipstreamSwirlFactor": 1.0,
+  "engineSideCantDeg": 0.8,
+  "engineDownThrustDeg": 0.5,
+  "finOffsetDeg": 1.714,
+  "wingWashInDiffDeg": 0.3592,
+  "fixedElevatorTabBias": -0.03386
 }

@@ -7,10 +7,46 @@
   "fuelMassKg": 478.0,
   "fixedPayloadKg": 432.0,
   "fuelTanks": [
-    {"name": "Auxiliary", "arm": [-1.65, 0.0, 0.12], "capacityKg": 90.0, "drainGroup": 0},
-    {"name": "Rear (upper feed)", "arm": [-0.75, 0.0, 0.35], "capacityKg": 38.5, "drainGroup": 1},
-    {"name": "Front", "arm": [0.05, 0.0, 0.35], "capacityKg": 172.0, "drainGroup": 2},
-    {"name": "Rear (remainder)", "arm": [-0.75, 0.0, 0.35], "capacityKg": 177.5, "drainGroup": 3}
+    {
+      "name": "Auxiliary",
+      "arm": [
+        -1.65,
+        0.0,
+        0.12
+      ],
+      "capacityKg": 90.0,
+      "drainGroup": 0
+    },
+    {
+      "name": "Rear (upper feed)",
+      "arm": [
+        -0.75,
+        0.0,
+        0.35
+      ],
+      "capacityKg": 38.5,
+      "drainGroup": 1
+    },
+    {
+      "name": "Front",
+      "arm": [
+        0.05,
+        0.0,
+        0.35
+      ],
+      "capacityKg": 172.0,
+      "drainGroup": 2
+    },
+    {
+      "name": "Rear (remainder)",
+      "arm": [
+        -0.75,
+        0.0,
+        0.35
+      ],
+      "capacityKg": 177.5,
+      "drainGroup": 3
+    }
   ],
   "wingAreaM2": 18.3,
   "wingSpanM": 10.51,
@@ -45,19 +81,37 @@
   "propellerEfficiency": 0.83,
   "propellerDiameterM": 3.3,
   "propellerInertiaKgM2": 21.0,
-  "rotation": "none",
+  "rotation": "cw",
   "cnAileronPerRad": -0.015,
   "clRudderPerRad": 0.012,
   "groundEffectStrength": 1.0,
   "propwashLiftFactor": 0.31,
   "propwashTailFactor": 0.16,
   "criticalMach": 0.72,
-  "machTuckFactor": 0.40,
+  "machTuckFactor": 0.4,
   "buffetStrength": 0.06,
   "wingDropStrength": 0.18,
   "idleRpm": 500,
   "maxRpm": 2700,
-  "engineSound": { "layout": "radial14", "cylinders": 14, "displacementL": 41.8, "exhaust": "stubs", "outletCount": 12, "outletDiameterM": 0.034, "outletNote": "Estimated effective stack count and equivalent diameter.", "propRatio": 0.54, "blades": 3, "boostDrive": "gear", "boostStages": 1, "boostRatios": [5.07, 7.46], "boostVanes": 14, "shiftM": 2600 },
+  "engineSound": {
+    "layout": "radial14",
+    "cylinders": 14,
+    "displacementL": 41.8,
+    "exhaust": "stubs",
+    "outletCount": 12,
+    "outletDiameterM": 0.034,
+    "outletNote": "Estimated effective stack count and equivalent diameter.",
+    "propRatio": 0.54,
+    "blades": 3,
+    "boostDrive": "gear",
+    "boostStages": 1,
+    "boostRatios": [
+      5.07,
+      7.46
+    ],
+    "boostVanes": 14,
+    "shiftM": 2600
+  },
   "rpmLagSeconds": 1.5,
   "maxManifoldPressureInHg": 42.0,
   "boostLimitSeconds": 180,
@@ -245,5 +299,13 @@
       ]
     }
   ],
-  "structuralHealth": 1100.0
+  "structuralHealth": 1100.0,
+  "propellerGearRatio": 0.54,
+  "pFactorStrength": 0.5,
+  "slipstreamSwirlFactor": 1.0,
+  "engineSideCantDeg": 0.8,
+  "engineDownThrustDeg": 0.5,
+  "finOffsetDeg": 1.645,
+  "wingWashInDiffDeg": 0.4386,
+  "fixedElevatorTabBias": 0.02794
 }

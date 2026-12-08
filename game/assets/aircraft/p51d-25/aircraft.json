@@ -6,10 +6,49 @@
   "emptyMassKg": 3466.0,
   "fuelMassKg": 408.0,
   "fuelTanks": [
-    {"name": "Fuselage (above landing reserve)", "arm": [-1.50, 0.0, 0.0], "capacityKg": 163.3, "initialKg": 40.8, "drainGroup": 0},
-    {"name": "Left wing", "arm": [-0.12, -1.55, 0.30], "capacityKg": 250.4, "initialKg": 149.6, "drainGroup": 1},
-    {"name": "Right wing", "arm": [-0.12, 1.55, 0.30], "capacityKg": 250.4, "initialKg": 149.6, "drainGroup": 1},
-    {"name": "Fuselage (landing reserve)", "arm": [-1.50, 0.0, 0.0], "capacityKg": 68.0, "drainGroup": 2}
+    {
+      "name": "Fuselage (above landing reserve)",
+      "arm": [
+        -1.5,
+        0.0,
+        0.0
+      ],
+      "capacityKg": 163.3,
+      "initialKg": 40.8,
+      "drainGroup": 0
+    },
+    {
+      "name": "Left wing",
+      "arm": [
+        -0.12,
+        -1.55,
+        0.3
+      ],
+      "capacityKg": 250.4,
+      "initialKg": 149.6,
+      "drainGroup": 1
+    },
+    {
+      "name": "Right wing",
+      "arm": [
+        -0.12,
+        1.55,
+        0.3
+      ],
+      "capacityKg": 250.4,
+      "initialKg": 149.6,
+      "drainGroup": 1
+    },
+    {
+      "name": "Fuselage (landing reserve)",
+      "arm": [
+        -1.5,
+        0.0,
+        0.0
+      ],
+      "capacityKg": 68.0,
+      "drainGroup": 2
+    }
   ],
   "wingAreaM2": 21.83,
   "wingSpanM": 11.28,
@@ -56,7 +95,39 @@
   "wingDropStrength": 0.12,
   "idleRpm": 650,
   "maxRpm": 3000,
-  "engineSound": { "layout": "v12", "cylinders": 12, "displacementL": 27.0, "firingOrder": [1, 12, 4, 9, 2, 11, 6, 7, 3, 10, 5, 8], "exhaust": "stubs", "outletCount": 12, "outletDiameterM": 0.036, "outletNote": "Six stubs per bank; estimated equivalent diameter.", "propRatio": 0.479, "blades": 4, "boostDrive": "gear", "boostStages": 2, "boostRatios": [5.8, 7.35], "boostVanes": 16, "shiftM": 4400 },
+  "engineSound": {
+    "layout": "v12",
+    "cylinders": 12,
+    "displacementL": 27.0,
+    "firingOrder": [
+      1,
+      12,
+      4,
+      9,
+      2,
+      11,
+      6,
+      7,
+      3,
+      10,
+      5,
+      8
+    ],
+    "exhaust": "stubs",
+    "outletCount": 12,
+    "outletDiameterM": 0.036,
+    "outletNote": "Six stubs per bank; estimated equivalent diameter.",
+    "propRatio": 0.479,
+    "blades": 4,
+    "boostDrive": "gear",
+    "boostStages": 2,
+    "boostRatios": [
+      5.8,
+      7.35
+    ],
+    "boostVanes": 16,
+    "shiftM": 4400
+  },
   "rpmLagSeconds": 1.0,
   "maxManifoldPressureInHg": 67,
   "boostLimitSeconds": 300,
@@ -232,5 +303,13 @@
       ]
     }
   ],
-  "structuralHealth": 1200.0
+  "structuralHealth": 1200.0,
+  "propellerGearRatio": 0.479,
+  "pFactorStrength": 0.5,
+  "slipstreamSwirlFactor": 1.0,
+  "engineSideCantDeg": 0.8,
+  "engineDownThrustDeg": 0.5,
+  "finOffsetDeg": 1.338,
+  "wingWashInDiffDeg": 0.3048,
+  "fixedElevatorTabBias": -0.0309
 }

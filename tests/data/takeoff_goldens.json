@@ -3,139 +3,139 @@
   "command": "godot --headless --path game scenes/Main.tscn -- --takeoff-test --aircraft <id> --start-location airfield",
   "aircraft": {
     "a20g": {
-      "distance_m": 1181.0,
-      "tick": 8089,
-      "hash": "2F80D44A2BF12049"
+      "distance_m": 1180.0,
+      "tick": 8088,
+      "hash": "DF71CB60DA751C17"
     },
     "ar234-b2": {
-      "distance_m": 1302.0,
-      "tick": 10843,
-      "hash": "E7BA7C8E47858803"
+      "distance_m": 1293.0,
+      "tick": 10813,
+      "hash": "FD5BC06C8580BEF3"
     },
     "b17g": {
       "distance_m": 1173.0,
-      "tick": 9017,
-      "hash": "FBAC832C23173AE3"
+      "tick": 9022,
+      "hash": "157C609530D1F5A5"
     },
     "b24j": {
-      "distance_m": 1147.0,
-      "tick": 8040,
-      "hash": "634F87E058BF64D1"
+      "distance_m": 1145.0,
+      "tick": 8033,
+      "hash": "83CA384E0DEB3A0C"
     },
     "b25j": {
-      "distance_m": 1179.0,
-      "tick": 7779,
-      "hash": "DFF4B4E5553ABFA5"
+      "distance_m": 1177.0,
+      "tick": 7775,
+      "hash": "DA4B5B1FFC05C074"
     },
     "b26b": {
-      "distance_m": 1177.0,
-      "tick": 8560,
-      "hash": "F9B643AB07A35D4F"
+      "distance_m": 1178.0,
+      "tick": 8637,
+      "hash": "1A42C05DCB9D21AC"
     },
     "bf109-g6": {
-      "distance_m": 712.0,
-      "tick": 5646,
-      "hash": "2AA844E26AF54052"
+      "distance_m": 818.0,
+      "tick": 6322,
+      "hash": "B91C371F56E5BAF4"
     },
     "bf109-k4": {
-      "distance_m": 752.0,
-      "tick": 5658,
-      "hash": "924942F3B51118C6"
+      "distance_m": 792.0,
+      "tick": 5733,
+      "hash": "2D8FC6F4DD7D1334"
     },
     "bf110-g4": {
-      "distance_m": 669.0,
-      "tick": 4748,
-      "hash": "C1AA2980EB8AA087"
+      "distance_m": 679.0,
+      "tick": 4787,
+      "hash": "70C9CCEA9FC74A6C"
     },
     "c47": {
-      "distance_m": 695.0,
-      "tick": 6927,
-      "hash": "0F7EDCAC1FBE4229"
+      "distance_m": 702.0,
+      "tick": 6964,
+      "hash": "7A5C1C56B45983B8"
     },
     "fw190-a8": {
-      "distance_m": 809.0,
-      "tick": 5649,
-      "hash": "567149359B1982A5"
+      "distance_m": 812.0,
+      "tick": 5709,
+      "hash": "FD5772FF7B4B60AF"
     },
     "fw190-d9": {
-      "distance_m": 724.0,
-      "tick": 5191,
-      "hash": "F96A3C87833BF1A3"
+      "distance_m": 741.0,
+      "tick": 5261,
+      "hash": "AFDD5FC33B0C3C8E"
     },
     "halifax-b3": {
-      "distance_m": 652.0,
-      "tick": 4848,
-      "hash": "FDDE6657D54D313A"
+      "distance_m": 649.0,
+      "tick": 4839,
+      "hash": "8F0C47BF3EB1B280"
     },
     "he111-h16": {
-      "distance_m": 813.0,
-      "tick": 5931,
-      "hash": "7F482FBFE18BB0EE"
+      "distance_m": 819.0,
+      "tick": 5955,
+      "hash": "5CFA82D14870F5EB"
     },
     "ju52-3m": {
-      "distance_m": 438.0,
-      "tick": 4949,
-      "hash": "EF253D8D3038D3E4"
+      "distance_m": 410.0,
+      "tick": 4806,
+      "hash": "50115F6724C44E36"
     },
     "ju88-a4": {
-      "distance_m": 929.0,
-      "tick": 6867,
-      "hash": "1D58FD5C24484073"
+      "distance_m": 848.0,
+      "tick": 6427,
+      "hash": "9A5FF0BABDABF19D"
     },
     "lancaster-b1": {
-      "distance_m": 1182.0,
-      "tick": 7577,
-      "hash": "17C22D4271991D22"
+      "distance_m": 1181.0,
+      "tick": 7575,
+      "hash": "F8B1579742A4E070"
     },
     "me262-a1a": {
-      "distance_m": 982.0,
-      "tick": 9206,
-      "hash": "E935836D5B18ABB5"
+      "distance_m": 992.0,
+      "tick": 9244,
+      "hash": "7D4DE4E3CA6F64E0"
     },
     "mosquito-fb6": {
-      "distance_m": 738.0,
-      "tick": 5025,
-      "hash": "68A931B14DACB6D2"
+      "distance_m": 747.0,
+      "tick": 5058,
+      "hash": "632B2DCD6705AC67"
     },
     "p38j": {
-      "distance_m": 1153.0,
-      "tick": 7271,
-      "hash": "F385938BB1DE0E75"
+      "distance_m": 1143.0,
+      "tick": 7243,
+      "hash": "4FFB38B8E99385CC"
     },
     "p47d-25": {
-      "distance_m": 1163.0,
-      "tick": 8043,
-      "hash": "534B4B381A0396C6"
+      "distance_m": 1068.0,
+      "tick": 8206,
+      "hash": "AB8BAE45E163A13C"
     },
     "p51d-25": {
-      "distance_m": 606.0,
-      "tick": 4642,
-      "hash": "0881CD7DC56B73AC"
+      "distance_m": 672.0,
+      "tick": 5235,
+      "hash": "9264359A49C0161D"
     },
     "spitfire-mk14": {
-      "distance_m": 626.0,
-      "tick": 5113,
-      "hash": "6B6D5FB1A3E60925"
+      "distance_m": 733.0,
+      "tick": 5806,
+      "hash": "97A7808F89EF169F"
     },
     "spitfire-mk9": {
-      "distance_m": 615.0,
-      "tick": 5141,
-      "hash": "ADDD460CA5345386"
+      "distance_m": 1154.0,
+      "tick": 9131,
+      "hash": "D18C1742D1EBDC6E"
     },
     "tempest-v": {
-      "distance_m": 667.0,
-      "tick": 4911,
-      "hash": "D0E6AB8C2E28AFDE"
+      "distance_m": 730.0,
+      "tick": 5500,
+      "hash": "806A25598CE7BA22"
     },
     "typhoon-1b": {
-      "distance_m": 647.0,
-      "tick": 4948,
-      "hash": "342F1D75663FCA9A"
+      "distance_m": 650.0,
+      "tick": 4938,
+      "hash": "66F77C6350E3F5A4"
     }
   },
   "default": {
-    "distance_m": 615.0,
-    "tick": 5141,
-    "hash": "ADDD460CA5345386"
+    "distance_m": 1154.0,
+    "tick": 9131,
+    "hash": "D18C1742D1EBDC6E"
   }
 }

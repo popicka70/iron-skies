@@ -44,12 +44,43 @@
   "groundEffectStrength": 1.0,
   "propwashLiftFactor": 0.34,
   "criticalMach": 0.67,
-  "machTuckFactor": 0.30,
+  "machTuckFactor": 0.3,
   "buffetStrength": 0.05,
   "wingDropStrength": 0.13,
   "idleRpm": 500,
   "maxRpm": 2800,
-  "engineSound": { "layout": "v12", "cylinders": 12, "displacementL": 35.7, "firingOrder": [1, 8, 5, 10, 3, 7, 6, 11, 2, 9, 4, 12], "exhaust": "dampers", "outletCount": 2, "outletDiameterM": 0.089, "outletNote": "Estimated equivalent flame-damper exit per bank.", "propRatio": 0.593, "blades": 3, "boostDrive": "fluid", "boostStages": 1, "boostRatios": [6.0, 10.0], "boostVanes": 14 },
+  "engineSound": {
+    "layout": "v12",
+    "cylinders": 12,
+    "displacementL": 35.7,
+    "firingOrder": [
+      1,
+      8,
+      5,
+      10,
+      3,
+      7,
+      6,
+      11,
+      2,
+      9,
+      4,
+      12
+    ],
+    "exhaust": "dampers",
+    "outletCount": 2,
+    "outletDiameterM": 0.089,
+    "outletNote": "Estimated equivalent flame-damper exit per bank.",
+    "propRatio": 0.593,
+    "blades": 3,
+    "boostDrive": "fluid",
+    "boostStages": 1,
+    "boostRatios": [
+      6.0,
+      10.0
+    ],
+    "boostVanes": 14
+  },
   "rpmLagSeconds": 1.4,
   "maxManifoldPressureInHg": 42,
   "boostLimitSeconds": 300,
@@ -325,5 +356,10 @@
       ]
     }
   ],
-  "structuralHealth": 2600.0
+  "structuralHealth": 2600.0,
+  "propellerGearRatio": 0.593,
+  "pFactorStrength": 0.45,
+  "finOffsetDeg": 0.013,
+  "wingWashInDiffDeg": 0.2937,
+  "fixedElevatorTabBias": 0.02372
 }
