@@ -62,8 +62,9 @@ public sealed class MosquitoFb6DataTests(ITestOutputHelper output)
             .Max(alpha => AeroModel.LiftCoefficient(aircraft, alpha * System.Math.PI / 180, 0, 0));
         double stall = System.Math.Sqrt(2 * weight / (Isa.SeaLevelDensityKgM3 * aircraft.WingAreaM2 * clMax));
         double knots = stall * 3600 / 1852;
-        output.WriteLine($"Power-off clean stall: {knots:F1} kt");
-        Assert.InRange(knots, 105 * 0.95, 105 * 1.05);
+        output.WriteLine($"Power-off clean stall: {knots:F1} kt ({stall / MpsPerMph:F1} mph)");
+        // ~105 mph (91.2 kt) at 18,000 lb with calibrated CLmax = 1.40 (Spec 0023 Phase 3).
+        Assert.InRange(knots, 91.2 * 0.95, 91.2 * 1.05);
     }
 
     [Theory]
