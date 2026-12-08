@@ -119,3 +119,28 @@ height_m = 44.5 # Romanesque Revival alpine palace Palas steep blue-slate ridge 
 keep_m = 65.0 # 65 m North Stair Tower (Treppenturm) and 52.5 m South Round Tower conical spires above the upper courtyard.
 model = "neuschwanstein"
 model_heading_deg = 58 # +X ENE from the Palas toward the red-brick Torbau gatehouse (long edge bears 57.99 deg).
+
+[[landmark]]
+id = "munich-st-peter"
+name = "St. Peter (Alter Peter), Munich"
+kind = "church"
+source = "osm"
+# `way/228534603` (amenity=place_of_worship, building=church, height=91,
+# heritage=4, Q707645), the 38-point OSM ring on Petersplatz/Rindermarkt,
+# 83.0 x 33.0 m envelope at 177.37 deg. Munich's oldest parish church: a
+# three-nave Gothic basilica (1294 consecration, baroque remodelling 1630-56)
+# with a white-plastered exterior, a blank-brick three-conch choir, and the
+# 91 m "Alter Peter" tower. The tower has two early-Gothic stumps, a 57 m
+# gallery, a square belfry, an octagonal lantern and a bulbous Welsche Haube
+# topped by a double cross; the nave has a steep red-tile Gothic roof.
+# Mid-June 1944 state: standing intact; the tower crown was hit on 15 April
+# 1944 but remained, and the catastrophic 17 Dec 1944 / 25 Feb 1945
+# destruction is later. Plain architectural exterior, zero insignia.
+# Model and precinct are protected project assets (ADR-0015).
+osm = "way/228534603"
+height_m = 28.0 # Nave ridge above the ground (the 22 m interior vault with its steep roof).
+west_towers_m = 91.0 # Alter Peter total apex (tower + lantern + onion dome + double cross).
+west_spire = true
+replace_generic = false
+model = "munich-st-peter"
+model_heading_deg = 357.372 # +X north along the nave toward the Alter Peter tower.

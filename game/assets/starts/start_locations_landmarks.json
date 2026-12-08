@@ -2287,6 +2287,34 @@
       "globe_only": false
     },
     {
+      "id": "landmark-fort-saint-jean-marseille",
+      "label": "Fort Saint-Jean, Marseille",
+      "country": "France",
+      "kind": "landmark",
+      "lat": 43.272958,
+      "lon": 5.362032,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "provence-1944",
+      "globe_only": false
+    },
+    {
+      "id": "landmark-fort-saint-nicolas-marseille",
+      "label": "Fort Saint-Nicolas, Marseille",
+      "country": "France",
+      "kind": "landmark",
+      "lat": 43.268543,
+      "lon": 5.362466,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "provence-1944",
+      "globe_only": false
+    },
+    {
       "id": "landmark-chinon",
       "label": "Forteresse royale de Chinon",
       "country": "France",
@@ -3407,6 +3435,20 @@
       "globe_only": false
     },
     {
+      "id": "landmark-munich-st-peter",
+      "label": "St. Peter (Alter Peter), Munich",
+      "country": "Germany",
+      "kind": "landmark",
+      "lat": 48.11399,
+      "lon": 11.576031,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "germany-south-austria-1944",
+      "globe_only": false
+    },
+    {
       "id": "landmark-muenster-st-paulus",
       "label": "St.-Paulus-Dom, Münster",
       "country": "Germany",
@@ -4421,6 +4463,20 @@
       "kind": "landmark",
       "lat": 60.37724,
       "lon": 5.317457,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "denmark-norway-1944",
+      "globe_only": false
+    },
+    {
+      "id": "landmark-bergen-kommandantboligen",
+      "label": "Kommandantboligen, Bergenhus",
+      "country": "Norway",
+      "kind": "landmark",
+      "lat": 60.376909,
+      "lon": 5.317967,
       "altitude_m": 450.0,
       "heading_deg": 0.0,
       "airborne": true,
