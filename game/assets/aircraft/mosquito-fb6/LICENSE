@@ -1,0 +1,62 @@
+Iron Skies de Havilland Mosquito FB Mk VI model and textures
+===============================================================
+
+Combined provenance notice (CC BY 4.0 adapted mesh + Protected ADR-0015 textures & hero cockpit):
+-------------------------------------------------------------------------------------------------
+
+1. Exterior base mesh & adapted 3D geometry (CC BY 4.0):
+   The 3D exterior mesh geometry in `mosquito-fb6_lod0.glb`, `mosquito-fb6_lod1.glb`,
+   `mosquito-fb6_lod2.glb`, and `art/aircraft/mosquito-fb6/mosquito-fb6.blend` is adapted from:
+
+     "de Havilland Mosquito" (`mos.dae` inside `mos.zip`) by jpo1703
+     Source: Sketchfab `05e8d41fbeda48159a78d19ac13ccf52`
+     Local reference: `art/reference-models/mosquito-jpo1703/source/mos.zip`
+     Licence: Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/)
+
+   Attribution: "Exterior mesh adapted from 'de Havilland Mosquito' by
+   jpo1703 (Sketchfab 05e8d41fbeda48159a78d19ac13ccf52) under Creative Commons
+   Attribution 4.0 (CC BY 4.0)."
+
+   Summary of modifications made by Iron Skies (`tools/blender/build_mosquito_fb6.py`):
+   stripped third-party textures, rig empties, and glass/interior/propeller
+   placeholders; scaled from decimetres and aligned to the Iron Skies Mosquito
+   FB Mk VI datum (span 16.51 m, length 12.34 m, CoG 3.40 m aft of nose) and
+   untouched `mosquito-fb6_cockpit.glb`; consolidated static painted fuselage
+   and wings into `ExteriorSkin` (required by `AircraftVisual.SetTwinCockpitSkin`);
+   refined FB Mk VI subtype details with solid nose housing 4x .303 Browning
+   muzzle barrels/flash suppressors, 4x 20 mm Hispano Mk II belly cannons with
+   troughs and shell-ejection chutes, swept wing-root Merlin 25 chin-radiator
+   intakes with splitter vanes, cores, and hinged outlet flaps, 12x shrouded
+   Merlin exhaust manifolds per nacelle (24 stubs total), 3-blade de Havilland
+   Hydromatic `PropellerL` / `PropellerR` + spinners, flat armoured windscreen
+   and blown observation-blister `Canopy` + `CanopyHood` + two-seat
+   `CanopyFrameLegacy`, detailed main/tail wheel wells with twin A-frame oleo
+   struts, X-braces, retract jacks, rubber mudguards, and articulated
+   aft-folding `GearMainL/R`, `GearOleoL/R`, `GearWheelL/R`, `GearTail`,
+   `GearWheelTail` + gear-attached `GearDoorsL/R`, split inner/outer
+   `FlapL/R`, `AileronL/R` with mass-balance horns, `ElevatorL/R`, `Rudder`,
+   ventral bomb-bay seams, pitot probe, dorsal aerial mast/wire, DF loop, and
+   wingtip/tail nav lights; decimated to LOD0/1/2 and repacked into an original
+   4K UV atlas.
+
+2. Original 4K procedural PBR textures, imposter, and skin builder (Protected — ADR-0015):
+   The 4K/2K procedural PBR textures (`mosquito_paint_albedo.png`,
+   `mosquito_camo_normal.png`, `mosquito_camo_orm.png`, `mosquito_camo_ao.png`
+   and their extracted GLB images), `imposter.png`, and
+   `tools/blender/build_mosquito_fb6_skin.py` are 100% original Iron Skies
+   assets and are **Protected** (all rights reserved; see `LICENSE-ASSETS.md`
+   per ADR-0015). Skin artwork depicts a mid-1944 RAF 2nd TAF Mosquito FB Mk VI
+   (No. 487 (RNZAF) Squadron, codes `EG-F`, serial `HX922`) in Day Fighter
+   Scheme (`Dark Green` / `Ocean Grey` over `Medium Sea Grey` undersides),
+   18-inch Sky tail band, Sky spinners with Dull Red tips, Dull Red nose band,
+   pure-vector Type B upperwing and Type C1 fuselage roundels, Type C fin flash,
+   `NO STEP` wing-root/tailplane stencils, moulded-plywood scarf seams, doped
+   linen weave, metal cowling Dzus fasteners, Merlin exhaust flame/soot plumes,
+   and gun cordite staining; no third-party textures or photographs ship.
+
+3. Hero Cockpit (`mosquito-fb6_cockpit.glb`, Protected — ADR-0015):
+   `mosquito-fb6_cockpit.glb`, `mosquito-fb6_cockpit_parts.json`, and
+   `tools/blender/build_mosquito_fb6_cockpit.py` remain untouched and are
+   **Protected** (all rights reserved; see `LICENSE-ASSETS.md` per ADR-0015).
+   A.P. 2019E-P.N. and photographs are layout references, not texture inputs;
+   cockpit labels rasterize Pillow's CC0 Aileron Regular font.
