@@ -54,7 +54,7 @@ from build_hluboka_castle import dedupe, offset_ring
 from landmark_mesh import export, material
 
 SIZE = (83.213, 75.818)     # the manual ring's oriented envelope
-BASE = -2.5                 # footings below the sampled grade
+BASE = -6.0                 # continuous footings below the sampled grade
 WALL_TOP = 11.5             # curtain walk (sources: walls 10-12 m)
 PAL_TOP = 13.6              # palace wings: three storeys, above the walk
 
@@ -176,7 +176,7 @@ def framed_window(m, cx, cy, ux, uy, nx, ny, z, w, h, void, plaster,
 
 def band_quad_line(m, cx, cy, ux, uy, nx, ny, z, length, h, mat):
     """A plaster band strip centred on a point on a flat face."""
-    ox, oy = nx * .06, ny * .06
+    ox, oy = nx * .02, ny * .02
     a = (cx - ux * length / 2 + ox, cy - uy * length / 2 + oy)
     b = (cx + ux * length / 2 + ox, cy + uy * length / 2 + oy)
     m.add([(a[0], a[1], z), (b[0], b[1], z), (b[0], b[1], z + h),
@@ -199,16 +199,106 @@ def blind_arcade(m, cx, cy, nx, ny, z, w, h, pitch, count, void, plaster,
                        count * pitch + .6, plaster)
 
 
+def _arch_pts(z0, w, h, n):
+    hw = w * 0.5
+    r = hw
+    spring = z0 + max(0.2, h - r)
+    pts = [(-hw, z0), (hw, z0), (hw, spring)]
+    for i in range(1, n):
+        a = math.pi * i / n
+        pts.append((r * math.cos(a), spring + r * math.sin(a)))
+    pts.append((-hw, spring))
+    return pts
+
+
+def _face_panel(m, cx, cy, ux, uy, nx, ny, z0, w, h, mat, arched, lod,
+                *, off=0.02):
+    pts2 = _arch_pts(z0, w, h, (8, 5, 3)[lod]) if arched else \
+        [(-w / 2, z0), (w / 2, z0), (w / 2, z0 + h), (-w / 2, z0 + h)]
+    pts = [(cx + ux * u + nx * off, cy + uy * u + ny * off, z) for u, z in pts2]
+    m.add(pts, [tuple(range(len(pts)))], mat)
+
+
+def plaster_niche(m, cx, cy, ux, uy, nx, ny, z0, w, h, plaster, void, lod,
+                  *, arched=True):
+    """Recessed whitewashed lime-plaster Belarusian Gothic niche."""
+    _face_panel(m, cx, cy, ux, uy, nx, ny, z0, w, h, plaster, arched, lod,
+                off=0.02)
+    _face_panel(m, cx, cy, ux, uy, nx, ny, z0 + 0.35, w * 0.58, h * 0.72,
+                void, arched, lod, off=0.04)
+
+
+def corner_quoins(m, cx, cy, half, z0, z1, stone, lod, *, width=0.7,
+                  height=0.65):
+    """Alternating dressed stone quoins on the four corners of a square storey."""
+    if lod >= 2:
+        return
+    n = max(2, int((z1 - z0) / height))
+    for i in range(n):
+        z = z0 + i * height
+        if z + height > z1:
+            break
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                w = width if i % 2 == 0 else width * 0.65
+                _rbox_xy(m, cx + sx * half, cy + sy * half, 0.0, w, w, z,
+                         z + height * 0.9, stone)
+
+
+def _rbox_xy(m, cx, cy, yaw, w, l, z0, z1, mat):
+    c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+    hw, hl = w / 2, l / 2
+    lo = [(cx + dx * hw * c - dy * hl * s, cy + dx * hw * s + dy * hl * c, z0)
+          for dx, dy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    hi = [(cx + dx * hw * c - dy * hl * s, cy + dx * hw * s + dy * hl * c, z1)
+          for dx, dy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    m.prism(lo, hi, mat)
+
+
+def loggia(m, x0, y0, x1, y1, nx, ny, z0, z1, stone, plaster, void, lod):
+    """Renaissance ground-floor arcade loggia along a court face."""
+    dx, dy = x1 - x0, y1 - y0
+    L = math.hypot(dx, dy)
+    if L < 3.0:
+        return
+    ux, uy = dx / L, dy / L
+    yaw = math.degrees(math.atan2(dy, dx))
+    n = max(2, int(L // 3.2))
+    bay = L / n
+    off = 0.02
+    for i in range(n):
+        t = (i + 0.5) / n
+        px, py = x0 + dx * t, y0 + dy * t
+        _face_panel(m, px, py, ux, uy, nx, ny, z0 + 0.35, bay * 0.62,
+                    z1 - z0 - 0.8, void, True, lod, off=off)
+        if lod < 2:
+            # white plaster arch surround
+            _face_panel(m, px, py, ux, uy, nx, ny, z0 + 0.30, bay * 0.78,
+                        z1 - z0 - 0.65, plaster, True, lod, off=off + 0.01)
+            _face_panel(m, px, py, ux, uy, nx, ny, z0 + 0.43, bay * 0.58,
+                        z1 - z0 - 0.95, void, True, lod, off=off + 0.03)
+    if lod < 2:
+        # piers between the arches and a string course above
+        for i in range(n + 1):
+            t = i / n
+            px, py = x0 + dx * t, y0 + dy * t
+            _rbox_xy(m, px + nx * 0.12, py + ny * 0.12, yaw, 0.55, 0.42, z0,
+                     z1 - 0.2, plaster)
+        _rbox_xy(m, (x0 + x1) / 2 + nx * 0.14, (y0 + y1) / 2 + ny * 0.14, yaw,
+                 L, 0.42, z1 - 0.45, z1 - 0.05, stone)
+
+
 def tower(m, name, lod, mats):
     """Stepped tower: square lower storey, octagonal upper tier, low cap."""
     brick, plaster, cap, void = mats["brick"], mats["plaster"], \
         mats["cap"], mats["void"]
+    stone, tile = mats["stone"], mats["tile"]
     (cx, cy), r = TOWERS[name]
     gate = name == "gate"
     low_top = 16.4 if gate else 13.2
     up_top = 25.4 if gate else 20.0
-    cap_top = 29.6 if gate else 24.8
-    apex = 30.0 if gate else 26.2
+    cap_top = 29.6 if gate else 25.8
+    apex = 30.0 if gate else 27.5
     half = r * .72                       # square storey inscribed in the ring
     segs = {0: 8, 1: 8, 2: 8}[lod]
 
@@ -237,19 +327,28 @@ def tower(m, name, lod, mats):
     else:
         square(m, cx, cy, half, BASE, low_top, brick)
 
+    # chamfered dressed-stone quoins on the square storey
+    corner_quoins(m, cx, cy, half + 0.12, BASE + 0.6, low_top - 0.5, stone, lod,
+                  width=0.75, height=0.7)
+
     # plaster transition band between the storeys + wall-top frieze
     square(m, cx, cy, half + .28, low_top - .7, low_top + .1, plaster)
-    # blind arcade on the square storey (four faces)
+    # recessed whitewashed plaster niches + defensive loopholes on the square storey
     if lod < 2:
         for nx, ny in ((0, -1), (0, 1), (-1, 0), (1, 0)):
             if gate and ny == 0:
                 continue        # passage faces stay plain
-            px, py = cx + nx * (half + .02), cy + ny * (half + .02)
+            px, py = cx + nx * (half + .04), cy + ny * (half + .04)
             tx, ty = -ny, nx
-            blind_arcade(m, px, py, nx, ny, low_top - 3.6, 1.2, 2.2, 2.2,
-                         2, void, plaster, lod)
+            plaster_niche(m, px, py, tx, ty, nx, ny, low_top - 4.2, 1.9, 2.9,
+                          plaster, void, lod, arched=True)
+            plaster_niche(m, px, py, tx, ty, nx, ny, low_top - 7.0, 1.4, 1.8,
+                          plaster, void, lod, arched=False)
+            # narrow defensive loophole between the niches
+            _face_panel(m, px, py, tx, ty, nx, ny, 6.0, 0.28, 1.7, void, True,
+                        lod, off=0.09)
 
-    # octagonal upper tier with blind arches
+    # octagonal upper tier with white plaster niches and slit openings
     ring = circle(cx, cy, r * .95, segs)
     prism(m, ring, low_top + .1, up_top, brick)
     if lod < 2:
@@ -263,14 +362,23 @@ def tower(m, name, lod, mats):
             nx, ny = uy / l, -ux / l
             if nx * (mx - cx) + ny * (my - cy) < 0:
                 nx, ny = -nx, -ny
-            dark_quad(m, mx, my, ux / l, uy / l, nx, ny, up_top - 3.2,
-                      1.0, 1.9, void, .10)
+            # recessed white arched niche + narrow slit above
+            plaster_niche(m, mx, my, ux / l, uy / l, nx, ny, up_top - 5.4,
+                          1.35, 2.5, plaster, void, lod, arched=True)
+            _face_panel(m, mx, my, ux / l, uy / l, nx, ny, up_top - 2.2, 0.26,
+                        1.5, void, True, lod, off=0.09)
+        # chamfered stone string course at the storey change
+        prism(m, circle(cx, cy, r * .95 + .22, segs), low_top + .35,
+              low_top + .7, stone)
         prism(m, circle(cx, cy, r * .95 + .24, segs), up_top - .5,
               up_top + .2, plaster)
-    # low polygonal cap + finial
-    cone(m, cx, cy, up_top + .1, r * 1.06, cap_top - up_top - .1, cap,
+    # tile eave overhang
+    if lod < 2:
+        prism(m, circle(cx, cy, r * .95 + .55, segs), up_top + .05,
+              up_top + .30, tile)
+    cone(m, cx, cy, up_top + .25, r * 1.08, cap_top - up_top - .25, tile,
          {0: 8, 1: 8, 2: 8}[lod])
-    m.block(cx, cy, cap_top - .2, .5, .5, apex - cap_top + .2, cap)
+    m.block(cx, cy, cap_top - .2, .5, .5, apex - cap_top + .2, tile)
 
 
 def build(mesh, lod):
@@ -281,9 +389,16 @@ def build(mesh, lod):
     plaster = material("Mir plaster", (.84, .82, .76), .9, double_sided=True)
     cap = material("Mir caps", (.20, .18, .15), .85)
     void = material("Window void", (.06, .05, .045), .98, double_sided=True)
+    stone = material("Mir dressed stone", (.52, .50, .45), .9,
+                     double_sided=True)
+    tile = material("Mir weathered clay tile", (.24, .095, .060), .9,
+                    double_sided=True)
+    earth = material("Mir rampart earth", (.27, .245, .18), .98)
+    ditch = material("Mir ditch shadow", (.17, .155, .12), .99)
     court = material("Court earth", (.40, .36, .29), .97)
     m = mesh
-    mats = {"brick": brick, "plaster": plaster, "cap": cap, "void": void}
+    mats = {"brick": brick, "plaster": plaster, "cap": cap, "void": void,
+            "stone": stone, "tile": tile}
 
     # curtain wall segments (brick), plaster frieze under the walk
     for ka, kb in WALLS:
@@ -294,11 +409,11 @@ def build(mesh, lod):
         ux, uy = ux / l, uy / l
         nx, ny = uy, -ux
         if lod < 2:
-            band_quad(m, a, b, nx, ny, WALL_OUT + .12, WALL_TOP - 1.0,
+            band_quad(m, a, b, nx, ny, WALL_OUT + .04, WALL_TOP - 1.0,
                       WALL_TOP, plaster)
-            band_quad(m, a, b, -nx, -ny, WALL_IN + .12, WALL_TOP - 1.0,
+            band_quad(m, a, b, -nx, -ny, WALL_IN + .04, WALL_TOP - 1.0,
                       WALL_TOP, plaster)
-            band_quad(m, a, b, nx, ny, WALL_OUT + .10, 5.9, 6.3, plaster)
+            band_quad(m, a, b, nx, ny, WALL_OUT + .03, 5.9, 6.3, plaster)
             # blind-arcade row on the outer face (mir_pre0 wall bays)
             l = math.hypot(b[0] - a[0], b[1] - a[1])
             cnt = max(int(l // 6.0), 2)
@@ -307,6 +422,30 @@ def build(mesh, lod):
                 px, py = a[0] + (b[0] - a[0]) * tt, a[1] + (b[1] - a[1]) * tt
                 dark_quad(m, px + nx * (WALL_OUT + .02), py + ny * (WALL_OUT + .02),
                           ux, uy, nx, ny, 7.0, 1.3, 2.4, void, .10)
+
+            # Flemish brick course lines, machicolated corbel belt and loopholes
+            yaw = math.degrees(math.atan2(uy, ux))
+            mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+            for zc in (4.2, 8.2):
+                _rbox_xy(m, mx + nx * (WALL_OUT + .035),
+                         my + ny * (WALL_OUT + .035), yaw, l, 0.10, zc,
+                         zc + 0.07, stone)
+            nc = max(2, int(l // 1.25))
+            for i in range(nc):
+                tt = (i + .5) / nc
+                px, py = a[0] + (b[0] - a[0]) * tt, a[1] + (b[1] - a[1]) * tt
+                _rbox_xy(m, px + nx * (WALL_OUT + .22), py + ny * (WALL_OUT + .22),
+                         yaw, 0.26, 0.55, WALL_TOP - 1.25, WALL_TOP - 0.75, stone)
+            _rbox_xy(m, mx + nx * (WALL_OUT + .12), my + ny * (WALL_OUT + .12),
+                     yaw, l, 0.62, WALL_TOP - 0.75, WALL_TOP + 0.10, stone)
+            _rbox_xy(m, mx + nx * (WALL_OUT + .16), my + ny * (WALL_OUT + .16),
+                     yaw, l, 0.72, WALL_TOP + 0.10, WALL_TOP + 0.35, brick)
+            for i in range(cnt):
+                tt = (i + .35) / cnt
+                px, py = a[0] + (b[0] - a[0]) * tt, a[1] + (b[1] - a[1]) * tt
+                _face_panel(m, px + nx * (WALL_OUT + .04),
+                            py + ny * (WALL_OUT + .04), ux, uy, nx, ny, 4.9,
+                            0.26, 1.1, void, True, lod, off=0.02)
 
     # five stepped towers
     for name in ("sw", "nw", "ne", "se", "gate"):
@@ -370,6 +509,26 @@ def build(mesh, lod):
                     framed_window(m, wx, wy, ux, uy, nx, ny, zh, 1.4, wh,
                                   void, plaster, .14 if lod == 0 else .08,
                                   lod)
+    # Renaissance arcade loggias along the courtyard faces
+    if lod < 2:
+        loggia(m, -29.37, 20.8, 34.55, 20.8, 0, -1, 0.2, 4.4, stone, plaster,
+               void, lod)
+        loggia(m, 23.5, -30.95, 23.5, 30.85, -1, 0, 0.2, 4.4, stone, plaster,
+               void, lod)
+        # gabled dormers on the repaired east roof (south half)
+        for dy in (-8.0, -18.0):
+            xd = 25.2
+            zr = PAL_TOP + (27.25 - xd) / (27.25 - 23.2) * 3.4
+            m.block(xd, dy, zr - 0.3, 1.3, 1.5, 1.6, brick)
+            m.add([(xd - 0.75, dy - 0.85, zr + 1.3),
+                   (xd + 0.75, dy - 0.85, zr + 1.3),
+                   (xd, dy, zr + 2.2)], [(0, 1, 2)], tile)
+            m.add([(xd - 0.75, dy + 0.85, zr + 1.3),
+                   (xd + 0.75, dy + 0.85, zr + 1.3),
+                   (xd, dy, zr + 2.2)], [(1, 0, 2)], tile)
+            _face_panel(m, xd + 0.66, dy, 0, 1, 1, 0, zr + 0.2, 0.8, 0.9, void,
+                        True, lod, off=0.02)
+
     # east wing: gable roof over the south half (the 1922-38 repaired range,
     # mir_pre1), north half left roofless
     if lod < 2:
@@ -393,27 +552,36 @@ def build(mesh, lod):
              (32.45, 28.84), (29.73, -28.94)]
     court_floor(m, dedupe(inner), court)
 
-    # the 16th-century earth rampart: a low ground-coloured berm around the
-    # curtain (UNESCO/mirzamak.by: irregular quadrilateral of earthworks with
-    # small bastions at the corners).  Kept at +0.5 m so the terrain hides it,
-    # per the Nesvizh earthwork rule; it is not a visible terrace.
+    # the 16th-century earth rampart: a weathered bank and shallow ditch around
+    # the curtain (UNESCO/mirzamak.by: irregular quadrilateral of earthworks with
+    # small bastions at the corners).  The crest stays low so the terrain does
+    # not swallow it but it reads as an earthwork rather than a terrace.
     poly = [TOWERS[k][0] for k in ("sw", "gate", "nw", "ne", "se")]
-    berm_out = offset_ring(poly, 6.0)
-    berm_in = offset_ring(poly, 1.0)
-    v, f = [], []
-    n = len(berm_out)
-    for i in range(n):
-        a, b = berm_out[i], berm_out[(i + 1) % n]
-        c, d = berm_in[(i + 1) % n], berm_in[i]
-        base = len(v)
-        v.extend([(a[0], a[1], BASE), (b[0], b[1], BASE),
-                  (c[0], c[1], 0.5), (d[0], d[1], 0.5)])
-        f.append((base, base + 1, base + 2, base + 3))
-        base = len(v)
-        v.extend([(a[0], a[1], 0.5), (b[0], b[1], 0.5),
-                  (c[0], c[1], 0.5), (d[0], d[1], 0.5)])
-        f.append((base, base + 3, base + 2, base + 1))
-    m.add(v, f, court)
+    toe = offset_ring(poly, 7.2)
+    crest = offset_ring(poly, 5.0)
+    ditch_ring = offset_ring(poly, 2.4)
+    inner = offset_ring(poly, 1.0)
+
+    def ramp_band(ring_a, za, ring_b, zb, mat):
+        v, f = [], []
+        n = len(ring_a)
+        for i in range(n):
+            j = (i + 1) % n
+            base = len(v)
+            v.extend([(ring_a[i][0], ring_a[i][1], za),
+                      (ring_a[j][0], ring_a[j][1], za),
+                      (ring_b[j][0], ring_b[j][1], zb),
+                      (ring_b[i][0], ring_b[i][1], zb)])
+            f.append((base, base + 1, base + 2, base + 3))
+        m.add(v, f, mat)
+
+    ramp_band(toe, -2.0, crest, 1.15, earth)
+    ramp_band(crest, 1.15, ditch_ring, -0.55, earth)
+    ramp_band(ditch_ring, -0.55, inner, 0.45, ditch)
+    if lod < 2:
+        # small corner bastions on the earthwork
+        for cx, cy in crest:
+            m.block(cx, cy, 0.0, 5.0, 5.0, 1.4, earth)
 
 
 def square_box(m, x0, y0, x1, y1, z0, z1, mat):
