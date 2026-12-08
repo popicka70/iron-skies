@@ -164,7 +164,7 @@ public sealed partial class TerrainWorld : Node3D
         if (_waterways is not null && _waterwayData is not null)
         {
             _riverMaterial = CreateWaterMaterial();
-            bool useMask = Globe is null && !_legacyFar && DisplayServer.GetName() != "headless";
+            bool useMask = !_legacyFar && DisplayServer.GetName() != "headless";
             if (useMask)
             {
                 _farWater = new FarWaterMask { Name = "FarWaterMask" };
