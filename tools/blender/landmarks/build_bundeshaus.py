@@ -148,18 +148,18 @@ def _arched_panel_v(mesh: lm.Mesh, f: Frame, uc: float, v: float, z0: float,
 def _arched_window_south(mesh: lm.Mesh, f: Frame, uc: float, v_face: float,
                          z0: float, width: float, height: float,
                          mats: dict, lod: int, *, inset: float = 0.28) -> None:
-    """A recessed arched ground-floor window in a rusticated south wall."""
+    """A deeply recessed arched ground-floor window in a rusticated wall."""
     r = width * 0.5
     h = height - r
     segs = 8 if lod == 0 else 5
     _arched_panel_v(mesh, f, uc, v_face + inset - 0.015, z0, width, height,
                     mats["dark"], -1.0, segs)
-    # Stone jambs, sill and archivolt sit flush with the original wall face.
-    for u0, u1 in ((uc - r - 0.14, uc - r), (uc + r, uc + r + 0.14)):
+    # Outer order: stone jambs, projecting sill and archivolt at the face.
+    for u0, u1 in ((uc - r - 0.18, uc - r), (uc + r, uc + r + 0.18)):
         f.box(mesh, u0, u1, v_face, v_face + inset, z0 - 0.10,
               z0 + h + 0.10, mats["trim"])
-    f.box(mesh, uc - r - 0.16, uc + r + 0.16, v_face, v_face + inset,
-          z0 - 0.18, z0, mats["trim"])
+    f.box(mesh, uc - r - 0.22, uc + r + 0.22, v_face, v_face + inset,
+          z0 - 0.20, z0, mats["trim"])
     if lod <= 1:
         for i in range(segs):
             a0 = math.pi - math.pi * i / segs
@@ -168,9 +168,30 @@ def _arched_window_south(mesh: lm.Mesh, f: Frame, uc: float, v_face: float,
             p1 = f.pt(uc + r * math.cos(a1), v_face + inset * 0.48)
             mesh.beam((p0[0], p0[1], z0 + h + r * math.sin(a0)),
                       (p1[0], p1[1], z0 + h + r * math.sin(a1)),
-                      0.18, mats["trim"], depth=inset * 0.72, sides=4)
-        f.box(mesh, uc - 0.14, uc + 0.14, v_face, v_face + inset,
-              z0 + h + r - 0.08, z0 + h + r + 0.24, mats["trim"])
+                      0.20, mats["trim"], depth=inset * 0.74, sides=4)
+        # Keystone.
+        f.box(mesh, uc - 0.15, uc + 0.15, v_face, v_face + inset,
+              z0 + h + r - 0.10, z0 + h + r + 0.26, mats["trim"])
+        # Inner order, set back in the reveal.
+        for u0, u1 in ((uc - r + 0.22, uc - r + 0.40),
+                       (uc + r - 0.40, uc + r - 0.22)):
+            f.box(mesh, u0, u1, v_face + inset * 0.55, v_face + inset * 0.92,
+                  z0, z0 + h * 0.80, mats["trim"])
+        for i in range(4):
+            a0 = math.pi - math.pi * i / 4
+            a1 = math.pi - math.pi * (i + 1) / 4
+            p0 = f.pt(uc + (r * 0.62) * math.cos(a0), v_face + inset * 0.70)
+            p1 = f.pt(uc + (r * 0.62) * math.cos(a1), v_face + inset * 0.70)
+            mesh.beam((p0[0], p0[1], z0 + h + (r * 0.62) * math.sin(a0)),
+                      (p1[0], p1[1], z0 + h + (r * 0.62) * math.sin(a1)),
+                      0.14, mats["trim"], depth=inset * 0.40, sides=4)
+        if lod == 0:
+            # Engaged jamb colonnettes on the outer face.
+            for side in (-1.0, 1.0):
+                u = uc + side * (r + 0.28)
+                f.box(mesh, u - 0.09, u + 0.09, v_face + inset * 0.70,
+                      v_face + inset, z0 - 0.05, z0 + h * 0.68,
+                      mats["trim"])
 
 
 def _add_cylinder(mesh: lm.Mesh, cx: float, cy: float, z0: float, z1: float,
@@ -267,10 +288,51 @@ def _build_central_parliament(mesh: lm.Mesh, mats: dict, lod: int) -> None:
     # Entablature + broad classical triangular pediment + tympanum cresting.
     f.box(mesh, -14.6, 14.8, 28.0, 34.4, 19.4, 21.4, trim)
     f.gable(mesh, 0.1, 14.7, 28.0, 34.4, 21.4, 26.2, trim)
-    # Plain sculptural pediment blocks (no flags).
-    f.box(mesh, -1.6, 1.8, 30.8, 33.2, 26.2, 28.8, trim)
-    f.box(mesh, -14.3, -12.6, 31.6, 33.2, 21.4, 23.0, trim)
-    f.box(mesh, 12.6, 14.4, 31.6, 33.2, 21.4, 23.0, trim)
+    # Projecting horizontal cornice with a dentil row.
+    f.box(mesh, -15.1, 15.3, 34.4, 34.76, 21.20, 21.58, trim)
+    if lod <= 1:
+        n_dent = 21 if lod == 0 else 11
+        for i in range(n_dent):
+            u = -14.4 + 28.8 * i / (n_dent - 1)
+            f.box(mesh, u - 0.12, u + 0.12, 34.40, 34.58, 20.96, 21.20,
+                  trim)
+    # Raking cornice on the north pediment face.
+    for side in (-1.0, 1.0):
+        for i in range(8):
+            t0, t1 = i / 8.0, (i + 1) / 8.0
+            ua = 0.1 + side * 14.7 * (1.0 - t0)
+            ub = 0.1 + side * 14.7 * (1.0 - t1)
+            za = 21.4 + 4.8 * t0
+            zb = 21.4 + 4.8 * t1
+            f.box(mesh, min(ua, ub), max(ua, ub), 34.4, 34.68,
+                  za - 0.14, zb + 0.02, trim)
+            if lod <= 1:
+                f.box(mesh, min(ua, ub), max(ua, ub), 34.68, 34.82,
+                      za - 0.08, zb + 0.04, trim)
+    # Recessed tympanum panel.
+    f.gable(mesh, 0.1, 14.4, 34.40, 34.44, 21.60, 25.90, mats["rustic"])
+    if lod <= 1:
+        # Abstract sculpted groups: a central standing figure and flanking
+        # seated figures.  No flags, insignia or lettering.
+        f.box(mesh, -1.2, 1.4, 34.44, 34.72, 21.58, 22.10, trim)
+        f.box(mesh, -0.9, 1.1, 34.48, 34.72, 22.10, 24.20, trim)
+        f.box(mesh, -0.58, 0.78, 34.48, 34.70, 24.20, 24.80, trim)
+        for side, u0 in ((-1, -6.2), (-1, -3.4), (1, 3.6), (1, 6.4)):
+            h = 2.0 if abs(u0) < 5 else 1.55
+            f.box(mesh, u0 - 0.80, u0 + 0.80, 34.44, 34.66, 21.58,
+                  21.58 + h * 0.35, trim)
+            f.box(mesh, u0 - 0.52, u0 + 0.52, 34.48, 34.68,
+                  21.58 + h * 0.35, 21.58 + h, trim)
+            f.box(mesh, u0 - 0.28, u0 + 0.28, 34.48, 34.66,
+                  21.58 + h, 21.58 + h + 0.34, trim)
+    # Moulded acroterion and a neutral urn at the apex (no flag).
+    f.box(mesh, -1.6, 1.8, 30.8, 33.2, 26.2, 26.55, trim)
+    if lod <= 1:
+        _add_cylinder(mesh, 0.1, 32.0, 26.55, 27.75, 0.55, 0.34, 8, trim)
+        _add_cylinder(mesh, 0.1, 32.0, 27.75, 28.05, 0.40, 0.16, 8, trim)
+        _add_cylinder(mesh, 0.1, 32.0, 28.05, 28.35, 0.10, 0.04, 6, brass)
+    else:
+        f.box(mesh, -1.6, 1.8, 30.8, 33.2, 26.55, 28.8, trim)
 
     # South Semicircular Nationalrat Apse (Halbrund) centered at (0.0, -18.0), R=18.8 m -> Y=-36.8.
     apse_segs = 16 if lod == 0 else (10 if lod == 1 else 8)
@@ -380,29 +442,43 @@ def _build_central_parliament(mesh: lm.Mesh, mats: dict, lod: int) -> None:
 
     # Octagonal cupola lantern + ogee copper cap + golden finial to exact 64.0 m height.
     l_segs = 8
-    _add_cylinder(mesh, dcx, dcy, 57.0, 58.0, 3.2, 3.0, l_segs, trim)
-    _add_cylinder(mesh, dcx, dcy, 58.0, 60.6, 2.5, 2.5, l_segs, dark)
-    # Sixteen slim lantern ribs instead of eight heavy corner strips.
+    # Open gallery balustrade round the lantern foot.
+    _add_cylinder(mesh, dcx, dcy, 57.0, 57.18, 3.28, 3.24, l_segs, trim)
+    _add_cylinder(mesh, dcx, dcy, 57.88, 58.08, 3.22, 3.12, l_segs, trim)
+    if lod <= 1:
+        n_post = 16 if lod == 0 else 8
+        for i in range(n_post):
+            a = 2.0 * math.pi * i / n_post
+            px = dcx + 3.04 * math.cos(a)
+            py = dcy + 3.04 * math.sin(a)
+            f.box(mesh, px - 0.075, px + 0.075, py - 0.075, py + 0.075,
+                  57.18, 57.88, trim)
+    # Glazed lantern drum with stone pilasters and louver bands.
+    _add_cylinder(mesh, dcx, dcy, 58.08, 60.55, 2.52, 2.46, l_segs, dark)
     if lod <= 1:
         n_rib = 16 if lod == 0 else 8
         for i in range(n_rib):
-            a = 2.0 * math.pi * i / n_rib
+            a = 2.0 * math.pi * (i + 0.5) / n_rib
             px = dcx + 2.55 * math.cos(a)
             py = dcy + 2.55 * math.sin(a)
             f.box(mesh, px - 0.085, px + 0.085, py - 0.085, py + 0.085,
-                  58.0, 60.6, trim)
-        # Moulded collar rings and a ribbed ogee cap.
-        _add_cylinder(mesh, dcx, dcy, 57.92, 58.14, 3.18, 3.04, l_segs, trim)
-        _add_cylinder(mesh, dcx, dcy, 60.48, 60.72, 2.86, 2.70, l_segs, trim)
+                  58.08, 60.55, trim)
+        for z in (58.78, 59.48, 60.18):
+            _add_cylinder(mesh, dcx, dcy, z, z + 0.075, 2.58, 2.58,
+                          l_segs, trim)
+        # Moulded collar rings.
+        _add_cylinder(mesh, dcx, dcy, 60.55, 60.80, 2.86, 2.70, l_segs, trim)
+    # Ribbed ogee cap.
+    _add_cylinder(mesh, dcx, dcy, 60.80, 62.60, 2.50, 1.00, l_segs, copper)
+    if lod <= 1:
         for i in range(8):
             a = 2.0 * math.pi * i / 8.0
-            p0 = (dcx + 2.42 * math.cos(a), dcy + 2.42 * math.sin(a), 61.40)
-            p1 = (dcx + 1.06 * math.cos(a), dcy + 1.06 * math.sin(a), 62.52)
+            p0 = (dcx + 2.46 * math.cos(a), dcy + 2.46 * math.sin(a), 60.90)
+            p1 = (dcx + 0.98 * math.cos(a), dcy + 0.98 * math.sin(a), 62.55)
             mesh.beam(p0, p1, 0.09, brass, depth=0.08, sides=4)
-    _add_cylinder(mesh, dcx, dcy, 60.6, 61.3, 2.9, 2.8, l_segs, trim)
-    _add_cylinder(mesh, dcx, dcy, 61.3, 62.6, 2.5, 1.0, l_segs, copper)
-    _add_cylinder(mesh, dcx, dcy, 62.6, 63.4, 0.45, 0.20, 6, brass)
-    _add_cylinder(mesh, dcx, dcy, 63.4, 64.0, 0.12, 0.04, 6, brass)
+    _add_cylinder(mesh, dcx, dcy, 62.60, 63.05, 0.52, 0.24, 6, trim)
+    _add_cylinder(mesh, dcx, dcy, 63.05, 63.72, 0.17, 0.07, 6, brass)
+    _add_cylinder(mesh, dcx, dcy, 63.72, 64.0, 0.04, 0.02, 6, brass)
 
 
 def _build_connecting_gallery(mesh: lm.Mesh, mats: dict, side: int, lod: int) -> None:
@@ -470,7 +546,7 @@ def _build_flanking_wing(mesh: lm.Mesh, mats: dict, side: int, lod: int) -> None
     # The rusticated lower wall is set back 0.28 m and the projecting courses,
     # arcade piers and window archivolts return to the surveyed face, so the
     # plan envelope is unchanged while the base reads as real masonry bays.
-    rustic_inset = 0.28
+    rustic_inset = 0.50
     f.box(mesh, u_lo, u_hi, v_s + rustic_inset, v_n_spine, BASE_SOUTH, 6.2,
           rustic)
     # Recessed balustrade band at terrace level, then the flush upper wall.
@@ -520,24 +596,49 @@ def _build_flanking_wing(mesh: lm.Mesh, mats: dict, side: int, lod: int) -> None
                  + [0.5 * (a + b) for a, b in zip(south_us, south_us[1:])]
                  + [u_hi - 2.2])
         for u in piers:
-            f.box(mesh, u - 0.36, u + 0.36, v_s, v_s + rustic_inset, 0.42,
+            f.box(mesh, u - 0.30, u + 0.30, v_s, v_s + rustic_inset, 0.42,
                   5.94, mats["rustic_light"])
+            f.box(mesh, u - 0.40, u + 0.40, v_s, v_s + rustic_inset,
+                  0.42, 0.70, mats["trim"])
+            f.box(mesh, u - 0.38, u + 0.38, v_s, v_s + rustic_inset,
+                  5.66, 5.94, mats["trim"])
         for u in south_us:
             _arched_window_south(mesh, f, u, v_s, 1.15, 1.55, 3.35, mats,
                                  lod, inset=rustic_inset)
-        # Bundesterrasse balustrade in the recessed band at terrace level.
-        f.box(mesh, u_lo, u_hi, v_s, v_s + 0.30, 6.20, 6.38, trim)
-        f.box(mesh, u_lo, u_hi, v_s, v_s + 0.30, 7.16, 7.36, trim)
-        n_bal = max(4, int((u_hi - u_lo) / 0.85))
+        # Bundesterrasse balustrade: carved balusters between moulded piers,
+        # with a continuous plinth and coping.  All of it sits in the 0.30 m
+        # recess, so the surveyed plan is unchanged.
+        f.box(mesh, u_lo, u_hi, v_s + 0.02, v_s + 0.30, 6.20, 6.44, trim)
+        f.box(mesh, u_lo, u_hi, v_s + 0.02, v_s + 0.30, 7.10, 7.32, trim)
+        f.box(mesh, u_lo, u_hi, v_s + 0.02, v_s + 0.34, 7.32, 7.44, trim)
+        n_pier = max(2, int(round((u_hi - u_lo) / 4.2)))
+        n_bal = max(4, int((u_hi - u_lo) / 1.25))
         for i in range(n_bal + 1):
             u = u_lo + (u_hi - u_lo) * i / n_bal
-            f.box(mesh, u - 0.055, u + 0.055, v_s + 0.10, v_s + 0.24, 6.38,
-                  7.16, trim)
-        n_post = max(2, int((u_hi - u_lo) / 4.0))
-        for i in range(n_post + 1):
-            u = u_lo + (u_hi - u_lo) * i / n_post
-            f.box(mesh, u - 0.14, u + 0.14, v_s + 0.06, v_s + 0.26, 6.20,
-                  7.36, trim)
+            if any(abs(u - (u_lo + (u_hi - u_lo) * j / n_pier)) < 0.34
+                   for j in range(n_pier + 1)):
+                continue
+            if lod == 0:
+                # Vase-shaped baluster: base, belly, neck and capital.
+                f.box(mesh, u - 0.105, u + 0.105, v_s + 0.09, v_s + 0.27,
+                      6.44, 6.56, trim)
+                f.box(mesh, u - 0.145, u + 0.145, v_s + 0.07, v_s + 0.29,
+                      6.56, 6.78, trim)
+                f.box(mesh, u - 0.070, u + 0.070, v_s + 0.12, v_s + 0.25,
+                      6.78, 6.94, trim)
+                f.box(mesh, u - 0.115, u + 0.115, v_s + 0.08, v_s + 0.28,
+                      6.94, 7.10, trim)
+            else:
+                f.box(mesh, u - 0.12, u + 0.12, v_s + 0.08, v_s + 0.28,
+                      6.44, 7.10, trim)
+        for i in range(n_pier + 1):
+            u = u_lo + (u_hi - u_lo) * i / n_pier
+            f.box(mesh, u - 0.23, u + 0.23, v_s + 0.02, v_s + 0.32, 6.20,
+                  7.44, trim)
+            f.box(mesh, u - 0.31, u + 0.31, v_s + 0.02, v_s + 0.34, 6.20,
+                  6.42, trim)
+            f.box(mesh, u - 0.29, u + 0.29, v_s + 0.02, v_s + 0.34, 7.22,
+                  7.44, trim)
         _add_window_row(mesh, f, south_us, v_s, -1.0, 1.7, 7.6, 11.4, dark)
         _add_window_row(mesh, f, south_us, v_s, -1.0, 1.5, 13.2, 16.4, dark)
         # North courtyard window bays
