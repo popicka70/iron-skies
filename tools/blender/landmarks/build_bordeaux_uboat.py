@@ -36,11 +36,12 @@ housings and rear blast doors.  Footprint, heading, pivot and dark weathered
 concrete palette are unchanged.
 
 Round 17 (model-only polish, wave 26B): the front face and pen piers used to
-stop at z = 0, so over the sloping Bassin a flot quay the basin face hung 4-5 m
-above the ground with a detached shadow gap underneath.  The main slab, the
-rear servicing slab, the side perimeter walls, the pen pier footings and the
-wet sill/apron between the mouths now continue as a dark masonry skirt down to
-z = -10 m, inside the unchanged 245 x 162 m plan (base -10.0, apex +22.25 m).
+stop at z = 0, so over the sloping Bassin a flot quay (dh_min = -20.22 m across
+the 245 x 162 m footprint) the basin face hung above the ground with a
+detached shadow gap underneath.  The main slab, the rear servicing slab, the
+side perimeter walls, the pen pier footings and the wet sill/apron between the
+mouths now continue as a dark masonry skirt down to z = -22 m, inside the
+unchanged 245 x 162 m plan (base -22.0, apex +22.25 m).
 """
 
 import math
@@ -61,7 +62,7 @@ MOUTH_H = 9.3
 MOUTH_SILL = 0.25
 MOUTH_DEPTH = 7.0
 REAR_SPLIT = 5.0         # depth where the roof steps down, +Y from centre
-FOUNDATION = -10.0       # dark masonry skirt down into the sloping quay
+FOUNDATION = -22.0       # dark masonry skirt down into the sloping quay (dh_min = -20.22 m)
 
 
 def box(m, x0, y0, x1, y1, z0, z1, mat):
@@ -140,7 +141,7 @@ def build(mesh, lod):
     box(m, -half_x, split, half_x, back, 0.0, REAR_HEIGHT, concrete)
     # Foundation: the block stands on the sloping Bassin a flot quay, so the
     # main slab, the rear servicing slab and the side perimeter walls continue
-    # as a dark masonry skirt down to -10 m instead of ending in mid-air over
+    # as a dark masonry skirt down to -22 m instead of ending in mid-air over
     # the falling ground.  Every footing stays inside the 245 x 162 m plan
     # envelope (same plan as the mass above).
     box(m, -half_x, front + MOUTH_DEPTH + .12, half_x, split, FOUNDATION, 0.0,

@@ -3528,11 +3528,11 @@ model-only in the existing builder and GLB: Base sous-marine de Bordeaux
 `z = 0` grade plane, so over the sloping Bassin à flot quay the basin wall hung
 4–5 m in mid-air with a detached shadow gap under the bunker. The rear slab, the
 side perimeter walls, the pen pier footings and the wet sills/aprons between the
-mouths now continue as dark masonry down to `z = −10.0 m`, still exactly inside
+mouths now continue as dark masonry down to `z = −22.0 m`, still exactly inside
 the unchanged 245 × 162 m plan (same footprint and pivots, 0 bundle rebuilds,
 `landmarks.json` and `precincts.tres` untouched). 8,072/3,510/472 →
 8,322/3,760/722 tris, 661,212 → 700,480 B, `base_to_apex_m` [0.0, 22.25] →
-[−10.0, 22.25], `plan_iou` 1.0000 and centroid 0 unchanged; colour-only PBR,
+[−22.0, 22.25], `plan_iou` 1.0000 and centroid 0 unchanged; colour-only PBR,
 0 textures, `meshes/generate_lods=false`. The 768×480 LOD0-only model render and
 the 1280×720 summer-midday capture (same SW basin pose at 300 m / 80 m MSL,
 `--no-clouds`, `--weather calm`, `--month-day 165 --time-of-day 12`, GPU lock,
