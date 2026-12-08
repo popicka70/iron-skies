@@ -459,8 +459,19 @@ panorama is a secondary shape and material reference, not a tracing source.
 
 | Source | Use | Licence | Shipped | Notes |
 | --- | --- | --- | --- | --- |
-| Wikimedia Commons, `Category:North American P-51 Mustang` — https://commons.wikimedia.org/wiki/Category:North_American_P-51_Mustang | walkaround reference for later detail passes | varies per file | no | reference-only; no image was used for this blockout |
-| Public dimensions (span 11.28 m, length 9.83 m, wing area 21.83 m²) | blockout proportions | public data | no | dimension source only |
+| Wikimedia Commons, `Category:North American P-51 Mustang` — https://commons.wikimedia.org/wiki/Category:North_American_P-51_Mustang | walkaround reference for detail passes | varies per file | no | reference-only; no image ships |
+| `art/reference-models/p51d-lp41/p51d-lp41.blend` (lp41 / Pat Leroux, Blend Swap blend 19450, archive id 87846) | CC BY 3.0 base mesh adapted by `tools/blender/build_p51d.py` into `p51d-25_lod0/1/2.glb` | CC BY 3.0 | adapted mesh only (third-party images stripped; attribution in `game/assets/aircraft/p51d-25/LICENSE`) | rotated from `-Y` to Iron Skies `+Y` frame, span scaled `11.28 m` / length `9.83 m`, aligned to `p51d-25_cockpit.glb`, packed 4K UV atlas |
+| Public dimensions (span 11.28 m, length 9.83 m, wing area 21.83 m²) | airframe proportions & stance | public data | no | dimension source only |
+
+Photoreal exterior pass (2026-12-08) — `tools/blender/build_p51d.py` + `tools/blender/build_p51d_skin.py`:
+adapted from the CC BY 3.0 `lp41` base mesh (`54,211` tris LOD0, LOD1 45%, LOD2 16%), preserving
+full cockpit alignment (`p51d-25_cockpit.glb`, untouched) and runway stance (`641.0 m` takeoff golden).
+Added sealed Zinc Chromate main/tail wheel wells (swept 30%-chord main spar, ribs, retract jacks,
+brass hydraulic lines), 12× Packard Merlin exhaust stubs + channels, 6× .50 cal Browning M2 wing gun
+ports/barrels, nose chin carburettor scoop, ventral radiator core/exit flap, starboard L-pitot,
+dorsal VHF mast, nav lights, 3.40 m 4-blade Hamilton Standard prop, and split clear `Canopy` +
+sliding `CanopyHood`; 4K procedural PBR natural Alclad / silver-lacquered laminar wings / 352nd FG
+Bodney Blue nose (`PE-H`, serial `44-73108` / `473108`, USAAF Star-and-Bar, zero copyrighted nose art).
 
 Hero pass intake (2026-11-28) — used for the P-51D geometry rework (tailplane/elevator
 length trim, dorsal fillet, belly radiator bath, exhausts, bubble canopy framing,

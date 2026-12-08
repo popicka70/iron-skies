@@ -155,6 +155,20 @@ coverage 77 % (was 9 % with overlapping islands).
 
 ## Changelog
 
+- 2026-12-08 — North American P-51D-25 Mustang photorealistic exterior rebuild (`tools/blender/build_p51d.py`,
+  `tools/blender/build_p51d_skin.py`): exterior geometry adapted from CC BY 3.0 *"North American P-51
+  Mustang"* by `lp41` (Pat Leroux, `art/reference-models/p51d-lp41/p51d-lp41.blend`, Blend Swap blend
+  19450; attribution & change notice recorded in `game/assets/aircraft/p51d-25/LICENSE`), aligned cleanly
+  to the Iron Skies datum (`11.28 m` span, `9.83 m` length) and untouched `p51d-25_cockpit.glb`,
+  equipped with sealed Zinc Chromate wheel wells (swept spar, ribs, retract jacks, hydraulic lines),
+  12× Merlin exhaust stubs + shrouds, 6× .50 cal M2 wing gun ports/barrels, chin carburettor scoop,
+  ventral radiator internals & exit flap, split clear `Canopy` + sliding `CanopyHood`, 3.40 m 4-blade
+  `Propeller`, articulated `GearMainL/R`/`GearOleoL/R`/`GearWheelL/R` & `GearTail`, and 100% original
+  4K procedural PBR natural Alclad + silver-lacquered wings + 352nd FG Bodney Blue nose (`PE-H`,
+  `473108`, Protected ADR-0015 textures). LOD0 **54,211 tris**, LOD1 (45%), LOD2 (16%);
+  `validate_aircraft.py` PASS (0 warnings, 0 missing nodes); reimported gallery (9 views) and
+  `Main.tscn` runway/airborne/cockpit visual review complete.
+
 - 2026-12-08 — Me 262 A-1a photorealistic exterior rebuild (`tools/blender/build_me262.py`,
   `tools/blender/build_me262_skin.py`, Protected ADR-0015 exterior): adapted from CC0 1.0
   `mgg8` Me 262 A-2a base mesh (`art/reference-models/me262-a2a-mgg8/messerschmitt_me_262_a-2a.glb`),
