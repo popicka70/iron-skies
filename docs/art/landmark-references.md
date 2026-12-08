@@ -1013,6 +1013,91 @@ at the closer framings below.
 | Cathédrale Sainte-Cécile d'Albi | [From the W](../media/structures/albi.jpg), ~350 m, 330 m MSL: the dark brick fortress block, the round buttress turrets, the tall west tower, the Tarn and the brick bridge. The brick now reads warm brown-red. Flaws: the tower is a flat-topped block with a small lantern rather than the photograph's crown, the buttress caps read as pale pinnacles, and the cathedral is less dominant over the town than in the photograph. |
 | Oradour-sur-Glane church | [From the WSW](../media/structures/oradour.jpg), ~150 m, 315 m MSL: the roofless nave reads as a dark fire-blackened shell with stepped, ragged wall heads and an open top; the 19.4 m tower is a broken stump; the 17 `historic=ruins` houses of the village street (Presbytère, Halles, Grange Milord, Grange Bouchoule and unnamed shells) stand around it with no roofs, and the intact generic fabric inside the martyr-village core is suppressed, so no white roofed box remains next to the church. Flaws: at this range the low shells read as grey lines whose north faces are almost black, the church interior is a dark void, and the post-war memorial buildings outside the precinct stay generic. |
 
+### South-east France: R34 (1944)
+
+Seven `france-southeast-1944` authored GLBs, all standing in June 1944 and all
+using `replace_generic = false` with a precinct polygon. The pinned France
+extract (`france-261127.osm.pbf`, ODbL) supplies six footprints; the Fort de la
+Bastille uses a measured manual box because the fort has no closed OSM polygon
+(the OSM relation is a site relation of the walls and the cavalier). The two
+hill-crest sites (Fourvière, Clermont) and the two rocky sites (Besançon,
+Bastille) opt into `ground_fit = "max_skirt"`; the Hospices and the Vichy
+complex also use it for their smaller relief. Colours are interpretations from
+CC0/CC BY/public-domain photographs, none embedded; the models and precincts
+are Protected (ADR-0015).
+
+| Site | Plan, period and evidence |
+| --- | --- |
+| Basilique Notre-Dame de Fourvière, Lyon | OSM `way/29179429`; oriented envelope 75.67 × 31.95 m at 90.73°. Bossan's Romano-Byzantine basilica, 1872–96, 86 × 35 m with four octagonal towers and an apse (en.wikipedia infobox; fr.wikipedia). The OSM ring maps the church body with its tower bays, not the parvis; the four towers reach about 48 m (reasoned estimate from the 86 m length and the tower bays; no published height). The 5.6 m gilded Virgin on its lantern tower and the 1960s museum block are outside the ring and not modelled. |
+| Cathédrale Saint-Jean-Baptiste, Lyon | OSM `way/136200148`; envelope 88.74 × 50.90 m at 105.36°. 12th–15th c. Gothic cathedral on the Saône, 80 × 34 m, 32 m nave vault, 44 m west towers (fr.wikipedia). Twin flat-topped west towers, west rose and three portals, the five-sided chevet with four Romanesque turrets. The ring also includes the south cloister range, filled by a below-grade yard slab. |
+| Hospices de Beaune (Hôtel-Dieu) | OSM `relation/1681385`; envelope 98.17 × 56.73 m at 147.78°. Founded 1443 by Nicolas Rolin; the flamboyant Gothic courtyard ranges and the great Salle des Pauvres (about 50 × 14 × 16 m) with its inverted ship's-hull timber roof, the polychrome glazed-tile roofs and the chapel flèche (about 48 m) are the 1944 exterior (fr.wikipedia; PD roof photograph). The 1875 furniture and museum fittings are interior. |
+| Citadelle de Besançon | OSM `way/678700046`; envelope 652.22 × 288.30 m at 321.63°. Vauban's 1668–1711 citadel, 11 ha about 130 m above the Doubs; ramparts 15–20 m high and 5–6 m thick (fr.wikipedia); the Front Royal, bastioned fronts, chapel Saint-Étienne and barracks stood in 1944 (the site was a military prison and depot). The model is the wall band along the mapped enceinte, five projecting bastions, three bastion towers, the gatehouse, the chapel and two barracks ranges; the walls are carried 100 m down and the terrain hides the lower scarp. |
+| Cathédrale Notre-Dame-de-l'Assomption, Clermont-Ferrand | OSM `way/67517840`; envelope 91.44 × 45.41 m at 89.55°. Gothic cathedral begun 1248 in near-black Volvic lava; the west facade and twin spires (96.1 m) were completed by Viollet-le-Duc's pupil Anatole de Baudot in 1884; the transept's tour de la Bayette is the other high tower (en.wikipedia). The model is the dark vessel, the west front and twin spires, the Bayette tower, the flying buttresses and the polygonal chevet. |
+| Fort de la Bastille, Grenoble | Manual box 160 × 80 m at 50°, centre 45.198820, 5.724920; OSM `relation/6842208` is a site relation of the mapped city walls and `way/66621162` (Cavalier du Donjon), not a closed fort polygon. The fort is 264 m above the Isère at 476–491 m MSL (fr.wikipedia); the 19th-century fort (barracks 1827–38, powder magazine 1836) and the 1934 cable-car upper station are the 1944 state. The model is the paved terrace, retaining scarp, ramparts, cavalier, barracks, magazine, gatehouse and the 1934 station. |
+| Palais des Congrès - Opéra de Vichy | OSM `way/90594931`; envelope 62.84 × 123.27 m at 339.56°. The former Grand Casino (1865) and Charles Lecœur's opera house (1901) form one architectural continuation with the curved-pediment west front, Art Nouveau marquise, side pavilions, arched windows and dark mansard/dome (fr.wikipedia; CC BY 4.0 photograph). The 1995 congress-centre conversion is interior. Vichy was the seat of the French government in 1944; the building was in use and no regime flags or insignia are modelled. |
+
+Measured assets (LOD0/1/2 triangles, GLB bytes, plan IoU against the ring, centroid delta):
+
+| Landmark | Triangles | Bytes | Fit IoU | Centroid delta (E, N) m |
+| --- | --- | ---: | ---: | --- |
+| `bastille` | 1,895 / 1,125 / 512 | 195,188 | 0.9852 | (−0.000, −0.001) |
+| `besancon-citadelle` | 2,941 / 2,761 / 1,840 | 412,400 | 0.9762 | (−1.076, −1.070) |
+| `clermont-cathedral` | 5,559 / 3,527 / 1,459 | 527,692 | 0.9536 | (+0.835, −0.106) |
+| `fourviere` | 8,325 / 6,149 / 819 | 805,704 | 0.9603 | (+0.422, −0.249) |
+| `hospices-beaune` | 4,293 / 3,453 / 571 | 447,128 | 0.9249 | (−1.877, +0.462) |
+| `lyon-cathedral` | 10,017 / 6,271 / 1,013 | 912,980 | 0.9710 | (−0.030, −0.102) |
+| `vichy-opera` | 3,873 / 2,886 / 1,147 | 417,484 | 0.9055 | (+0.159, +2.206) |
+
+The four below-grade yard slabs (Lyon, Fourvière, Clermont, Vichy) and the
+ring-wide slabs at Besançon, the Hospices and the Bastille are ear-clipped and
+sit under the terrain; they exist only so the plan check measures the mapped
+footprint rather than the reduced authored massing. The model-only
+`<id>-model.jpg` renders are real-scale Blender views.
+
+Per-file list of the consulted photographs (Wikimedia Commons; none embedded,
+all checked downscaled before review):
+
+| File | Licence |
+| --- | --- |
+| `Lyon 5e - Montée Saint-Barthélemy - Vue sur la cathédrale Saint-Jean.jpg` | CC0 |
+| `Lyon - Notre-Dame de Fourvière 6919.jpg` | PD |
+| `Lyon - Notre-Dame de Fourvière 6921.jpg` | PD |
+| `Basilique Notre-Dame de Fourvière tower.jpg` | CC BY 4.0 |
+| `Hospices beaune toits1.jpg` | PD |
+| `Demi-lune du front royal, Citadelle de Besançon, Besançon, 2026.jpg` | CC0 |
+| `2011-06-12 15-55-00-vue-citadelle.jpg` | CC BY 3.0 |
+| `Cathédrale de Clermont-Ferrand , 26 août 98 (1898) 01 (cropped).jpeg` | PD |
+| `France, Clermont Ferrand, Cathédrale de Clermont Ferrand - A6201.jpg` | CC0 |
+| `Terrasse Bastille - Grenoble.JPG` | PD |
+| `Terrasse des géologues, Fort de la Bastille, Grenoble 01.jpg` | CC0 |
+| `Théâtre et Grand Casino Vichy 2016-08-25.jpg` | CC BY 4.0 |
+| `Assemblée nationale - Vichy, le 10 juillet 1940.jpg` | PD |
+
+Consulted-and-excluded by licence: the CC BY-SA 4.0 Vichy opera exterior and
+interior sets by TCY and Sebleouf (`Opéra de Vichy, arriere.jpg`,
+`Opéra de Vichy, façade rue du Casino.jpg`, `Vichy - Vue façade Opéra (août
+2019).jpg`), the CC BY-SA 4.0 Clermont cathedral series, the CC BY-SA 3.0
+Besançon citadel series, and the CC BY-SA 3.0/4.0 Grenoble Bastille sets. A
+CC0 "Operation dépistage Covid-19 au palais des Congrès - opéra de Vichy.jpg"
+was excluded on subject (a 2021 interior).
+
+#### In-engine review (R34)
+
+The seven 1280 × 720 captures (quality 82, Forward+, Radeon RX 9060 XT) are
+from cold starts on the flat `europe-1944` theatre with the fixed spawn camera
+at 70° FOV aimed at the landmark; the spawn distance and MSL altitude are in
+the capture script. The `<id>-model.jpg` renders are real-scale Blender views.
+
+| Site | View and honest reading |
+| --- | --- |
+| Lyon cathedral | [From the SW](../media/structures/lyon-cathedral.jpg): the long pale vessel with its dark slate roof, the buttressed south flank, the chevet turrets and the west front's rose read above the dense Vieux Lyon fabric. Flaws: at this range the twin west towers merge into the facade block, the roof is one smooth plane, and the stone is lighter than the photograph. |
+| Fourvière | [From the SW](../media/structures/fourviere.jpg): the white basilica with its four towers and tall slate cones sits on the hill crest above the city. Flaws: the detached lantern/bell tower with the gilded Virgin is not modelled (outside the OSM ring), the apse reads as a plain half-dome, and the roofscape is simplified. |
+| Hospices de Beaune | [From the SE](../media/structures/hospices-beaune.jpg): the steep polychrome-tiled courtyard ranges, the dormers and the tall chapel flèche read over the Beaune roofs. Flaws: the glazed-tile pattern is a coarse checker rather than the reference's diamonds, and the courtyard arcade is barely visible at this range. |
+| Citadelle de Besançon | [From the N](../media/structures/besancon-citadelle.jpg): the long rampart band follows the ridge, with the projecting bastions, the Front Royal gatehouse and the chapel tower. Flaws: the walls are a plain band without individual casemates at this range, and the lower scarp is hidden by the terrain (the intended effect) while the interior parade ground reads flat. |
+| Clermont cathedral | [From the W](../media/structures/clermont-cathedral.jpg): the near-black twin-spired mass and the Bayette tower dominate the hill. Flaws: in the sunlight the Volvic stone still reads mid-grey rather than black, the flying buttresses are thin sticks, and the spire surfaces are smooth. |
+| Fort de la Bastille | [From the SW](../media/structures/bastille.jpg): the walled terrace, the cavalier and the 1934 cable-car station read on the rocky shoulder above Grenoble. Flaws: the fort reads as a rectangular platform rather than the irregular tiered enceinte, and the retaining scarp is a plain dark face where the terrain falls away. |
+| Vichy Opéra | [From the NNW](../media/structures/vichy-opera.jpg): the long Belle Époque range, the central dome, the two curved-pediment pavilions and the marquise read along the park front. Flaws: the marquise is small and the entrance steps are lost at this distance; the mansard is a single dark mass without individual dormers reading. |
+
 ### Belarus: R30 (1944)
 
 Four authored landmarks of the Belarus batch (R30), on the same pipeline as

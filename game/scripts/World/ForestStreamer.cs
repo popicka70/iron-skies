@@ -285,17 +285,71 @@ public sealed partial class ForestStreamer : Node3D
     private ForestTile? _canopyPending;
     private float _canopyStrength;
     private int _canopyVisible;
+    private ForestSeason _season = ForestSeason.Summer;
+    private ForestWindState _windState = ForestVisualParams.CalmWind;
+    private double _windTime = 0.001;
+
+    private static readonly StringName ParamCanopyAutumnAmount = "canopy_autumn_amount";
+    private static readonly StringName ParamCanopyWinterAmount = "canopy_winter_amount";
+    private static readonly StringName ParamCanopyBroadleafTint = "canopy_broadleaf_tint";
+    private static readonly StringName ParamCanopyConiferTint = "canopy_conifer_tint";
+    private static readonly StringName ParamCanopyCoarseBroadleafTint = "canopy_coarse_broadleaf_tint";
+    private static readonly StringName ParamCanopyCoarseConiferTint = "canopy_coarse_conifer_tint";
+    private static readonly StringName ParamCanopyFloorBroadleafTint = "canopy_floor_broadleaf_tint";
+    private static readonly StringName ParamCanopyFloorConiferTint = "canopy_floor_conifer_tint";
+    private static readonly StringName ParamCanopyBroadleafCovScale = "canopy_broadleaf_cov_scale";
+    private static readonly StringName ParamCanopyFloorBroadleafScale = "canopy_floor_broadleaf_scale";
 
     internal void SetCanopyMaterial(ShaderMaterial? material, ShaderMaterial? lowlandMaterial = null)
     {
         _canopyMaterial = material;
         _canopyLowlandMaterial = lowlandMaterial;
+        ApplySeasonToCanopy();
     }
 
     private void SetCanopyParam(StringName name, Variant value)
     {
         _canopyMaterial?.SetShaderParameter(name, value);
         _canopyLowlandMaterial?.SetShaderParameter(name, value);
+    }
+
+    public void SetSeason(ForestSeason season)
+    {
+        _season = season;
+        _assets?.SetSeason(season);
+        ApplySeasonToCanopy();
+    }
+
+    public void SetWind(double speedMetresPerSecond, double fromDirectionDegrees, double turbulence)
+    {
+        _windState = ForestVisualParams.ComputeWind(speedMetresPerSecond, fromDirectionDegrees, turbulence);
+        _assets?.SetWind(in _windState);
+    }
+
+    private void ApplySeasonToCanopy()
+    {
+        if (_canopyMaterial is null && _canopyLowlandMaterial is null)
+        {
+            return;
+        }
+
+        ForestCanopyAppearance canopy = ForestVisualParams.GetCanopyAppearance(_season);
+        SetCanopyParam(ParamCanopyAutumnAmount, canopy.AutumnAmount);
+        SetCanopyParam(ParamCanopyWinterAmount, canopy.WinterAmount);
+        SetCanopyParam(ParamCanopyBroadleafTint,
+            new Vector3(canopy.BroadleafTintR, canopy.BroadleafTintG, canopy.BroadleafTintB));
+        SetCanopyParam(ParamCanopyConiferTint,
+            new Vector3(canopy.ConiferTintR, canopy.ConiferTintG, canopy.ConiferTintB));
+        SetCanopyParam(ParamCanopyCoarseBroadleafTint,
+            new Vector3(canopy.CoarseBroadleafTintR, canopy.CoarseBroadleafTintG, canopy.CoarseBroadleafTintB));
+        SetCanopyParam(ParamCanopyCoarseConiferTint,
+            new Vector3(canopy.CoarseConiferTintR, canopy.CoarseConiferTintG, canopy.CoarseConiferTintB));
+        SetCanopyParam(ParamCanopyFloorBroadleafTint,
+            new Vector3(canopy.FloorBroadleafTintR, canopy.FloorBroadleafTintG, canopy.FloorBroadleafTintB));
+        SetCanopyParam(ParamCanopyFloorConiferTint,
+            new Vector3(canopy.FloorConiferTintR, canopy.FloorConiferTintG, canopy.FloorConiferTintB));
+        SetCanopyParam(ParamCanopyBroadleafCovScale, canopy.BroadleafCoverageScale);
+        SetCanopyParam(ParamCanopyFloorBroadleafScale, canopy.FloorBroadleafWeightScale);
     }
 
     /// <summary>Toggles LOD debug tinting (cyan = near 3D, magenta = near impostor, amber = mid) for --forest-lod-pair.</summary>
@@ -410,6 +464,11 @@ public sealed partial class ForestStreamer : Node3D
                 _poplarNear1 = new ForestLayer(this, "RoadsidePoplarNear1", poplarNear1, MaxPoplarNear1);
                 _poplarMid = new ForestLayer(this, "RoadsidePoplarMid", poplarMid, MaxPoplarMid);
             }
+
+            _assets.SetSeason(_season);
+            _assets.SetWind(in _windState);
+            _assets.UpdateWindTime((float)_windTime);
+            ApplySeasonToCanopy();
 
             HasData = true;
             GD.Print($"Forests: {_catalog.Count} tiles, 6 species, "
@@ -582,6 +641,9 @@ public sealed partial class ForestStreamer : Node3D
         {
             return;
         }
+
+        _windTime += delta * _windState.GustFrequency;
+        _assets?.UpdateWindTime((float)_windTime);
 
         PollLoads();
         StartLoads();
@@ -1306,8 +1368,11 @@ public sealed partial class ForestStreamer : Node3D
                 var instance = new Instance
                 {
                     Transform = TreeTransform(job.Anchor, east, north, ground, basis),
-                    Custom = new Color(HashRange(tile.X, tile.Y, job.PolygonIndex,
-                        gridX, gridY, 6), 0.0f, 0.0f, 0.0f),
+                    Custom = new Color(
+                        HashRange(tile.X, tile.Y, job.PolygonIndex, gridX, gridY, 6),
+                        ForestVisualParams.IsDeciduousSpecies(species) ? 1.0f : 0.0f,
+                        species / (float)SpeciesCount,
+                        0.0f),
                 };
 
                 bool placedAny = false;
@@ -1567,8 +1632,11 @@ public sealed partial class ForestStreamer : Node3D
             list.Add(new Instance
             {
                 Transform = TreeTransform(job.Anchor, east, north, ground, basis),
-                Custom = new Color(HashRange(tile.X, tile.Y, cell, 0, 0, 16),
-                    0.0f, 0.0f, 0.0f),
+                Custom = new Color(
+                    HashRange(tile.X, tile.Y, cell, 0, 0, 16),
+                    ForestVisualParams.IsDeciduousSpecies(species) ? 1.0f : 0.0f,
+                    species / (float)SpeciesCount,
+                    0.0f),
             });
             job.Placed++;
             _midTotal++;
@@ -1742,7 +1810,11 @@ public sealed partial class ForestStreamer : Node3D
                             var instance = new Instance
                             {
                                 Transform = TreeTransform(job.Anchor, c.East, c.North, (float)ground, basis),
-                                Custom = new Color(c.Phase, 0.0f, 0.0f, 0.0f),
+                                Custom = new Color(
+                                    c.Phase,
+                                    1.0f,
+                                    ForestAssets.PoplarAtlasColumn / (float)SpeciesCount,
+                                    0.0f),
                             };
 
                             if (wantNear)
