@@ -119,6 +119,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
     private readonly ConcurrentQueue<string> _adminCommandQueue = new();
     private CancellationTokenSource? _adminConsoleCts;
     private Thread? _adminConsoleThread;
+    private ServerRegistryReporter? _registryReporter;
     private double _accumulator;
     private uint _tick;
     private double _statsTimer;
@@ -153,7 +154,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         WeatherPreset? weather = null, ulong weatherSeed = WeatherSeed.DefaultSessionSeed,
         string? loadoutName = null, StructureObstacleField? structureObstacles = null,
         DestructionConfig? destructionConfig = null, NetAccessControl? accessControl = null,
-        bool adminConsole = false)
+        bool adminConsole = false, ServerRegistryConfig? registryConfig = null)
     {
         _map = map;
         _obstacles = obstacles ?? NoObstacles.Instance;
@@ -231,10 +232,18 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         {
             StartAdminConsoleReader();
         }
+
+        if (registryConfig is not null)
+        {
+            _registryReporter = new ServerRegistryReporter(registryConfig);
+            _registryReporter.Start();
+        }
     }
 
     public override void _ExitTree()
     {
+        _registryReporter?.Dispose();
+        _registryReporter = null;
         _adminConsoleCts?.Cancel();
         Multiplayer.MultiplayerPeer?.Close();
     }
@@ -547,6 +556,8 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             AdminCommandResult result = ServerAdminCommands.Execute(commandLine, this);
             GD.Print($"[admin] {result.Output}");
         }
+
+        _registryReporter?.UpdateState(_players.Count, _accessControl.WhitelistEnabled);
     }
 
     /// <summary>
@@ -746,6 +757,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         string callsignTag = string.IsNullOrEmpty(callsign) ? "" : $", callsign='{callsign}'";
         GD.Print($"Player {playerId} joined (peer {peerId}, {definition.DisplayName}{callsignTag}); " +
                  $"{_players.Count} online");
+        _registryReporter?.UpdateState(_players.Count, _accessControl.WhitelistEnabled);
         Broadcast();
     }
 
@@ -759,6 +771,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         _playersById.Remove(removed.Id);
         _relevanceScheduler.ResetPeer(removed.Id);
         _destructionScheduler.RemovePeer(peerId);
+        _registryReporter?.UpdateState(_players.Count, _accessControl.WhitelistEnabled);
 
         foreach (ServerPlayer other in _players.Values)
         {

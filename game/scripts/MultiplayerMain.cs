@@ -357,13 +357,16 @@ public sealed partial class MultiplayerMain : Node3D
                 return;
             }
             bool adminConsole = HasFlag("--admin-console");
+            ServerRegistryConfig? registryConfig = LoadServerRegistryConfig(
+                serverName, theatreId, weather, password, accessControl);
             _server.Start(
                 _port, _ground, _definitions, hosted, serverName, discoveryPort, password,
                 _obstacles, weather, loadoutName: _loadoutName,
                 structureObstacles: _structureObstacles,
                 destructionConfig: destructionConfig,
                 accessControl: accessControl,
-                adminConsole: adminConsole);
+                adminConsole: adminConsole,
+                registryConfig: registryConfig);
             return;
         }
 
@@ -746,6 +749,52 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         return ac;
+    }
+
+    private ServerRegistryConfig? LoadServerRegistryConfig(
+        string serverName,
+        string theatreId,
+        WeatherPreset weather,
+        string? password,
+        NetAccessControl accessControl)
+    {
+        string? rawUrl = ReadOption("--registry-url");
+        if (string.IsNullOrWhiteSpace(rawUrl))
+        {
+            return null;
+        }
+
+        if (!ServerRegistryHttpClient.TryNormalizeRegistryBaseUrl(rawUrl, out Uri? baseUri) || baseUri is null)
+        {
+            GD.PushWarning($"[registry] ignoring invalid --registry-url '{rawUrl}'");
+            return null;
+        }
+
+        string? publicHost = ReadOption("--public-host");
+        string? token = ReadOption("--registry-token");
+        int interval = int.TryParse(
+            ReadOption("--registry-interval-s"),
+            NumberStyles.Integer,
+            CultureInfo.InvariantCulture,
+            out int parsedInterval)
+            ? ServerRegistryModel.ClampHeartbeatIntervalSeconds(parsedInterval)
+            : ServerRegistryModel.DefaultHeartbeatIntervalSeconds;
+
+        return new ServerRegistryConfig
+        {
+            BaseUri = baseUri,
+            ServerName = serverName,
+            Port = _port,
+            PublicHost = string.IsNullOrWhiteSpace(publicHost) ? null : publicHost.Trim(),
+            Theatre = theatreId,
+            WeatherPreset = weather.Name,
+            MaxPlayers = NetworkServer.MaxPlayers,
+            HasPassword = !string.IsNullOrEmpty(password),
+            InitialWhitelist = accessControl.WhitelistEnabled,
+            ServerVersion = _globe ? $"{ServerRegistryModel.CurrentServerVersion}-globe" : ServerRegistryModel.CurrentServerVersion,
+            BearerToken = string.IsNullOrWhiteSpace(token) ? null : token.Trim(),
+            IntervalSeconds = interval,
+        };
     }
 
     private void OnWeather(NetWeather weather)
