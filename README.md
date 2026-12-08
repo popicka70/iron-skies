@@ -101,9 +101,13 @@ discovery, load-tested to 64 players ([docs/multiplayer.md](docs/multiplayer.md)
 *Spitfire LF Mk IX patrol over 1944 Normandy fields, villages and scattered cumulus clouds.*
 
 ### Dynamic atmosphere and golden-hour lighting
-Weather presets drive wind shear, turbulence, Koschmieder visibility and far-terrain
-range, paired with sun-elevation-coupled twilight/golden-hour sky lighting and shaded
-1944 airfield surfaces.
+Regional weather maps (`clear-summer`, `channel-front`, `alpine-winter-snowstorm`,
+`autumn-fog-and-squalls`, `north-sea-gale`, plus drop-in custom JSON presets in
+[docs/weather-presets.md](docs/weather-presets.md)) drive spatially blended wind shear,
+turbulence, Koschmieder visibility, multi-layer clouds, fog, rain, snowstorms and
+lightning across Europe ([spec 0024](docs/specs/0024-regional-variable-weather.md)),
+paired with sun-elevation-coupled twilight/golden-hour sky lighting and shaded 1944
+airfield surfaces.
 
 ![Normandy coast at golden hour](docs/media/readme/09-coast-golden-hour.jpg)
 

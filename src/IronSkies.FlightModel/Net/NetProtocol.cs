@@ -281,6 +281,24 @@ public static class NetProtocol
     /// </summary>
     public const byte TypeWeatherMap = 25;
 
+    /// <summary>
+    /// Client → server optional callsign identity (reliable, Channel 0, sent only when
+    /// configured). Additive type 26 leaves all legacy types 1..25 byte-identical.
+    /// </summary>
+    public const byte TypeCallsign = 26;
+
+    /// <summary>
+    /// Server → client operator notice / kick-ban reason text (reliable, Channel 0).
+    /// Additive type 27 leaves all legacy types 1..25 byte-identical.
+    /// </summary>
+    public const byte TypeServerNotice = 27;
+
+    public const byte AuthFailWrongPassword = 1;
+    public const byte AuthFailBanned = 6;
+    public const byte AuthFailNotWhitelisted = 7;
+    public const byte AuthFailKicked = 8;
+    public const int MaxServerNoticeUtf8Bytes = 255;
+
     private const int GunnerFireSize = 1 + 1 + 1 + 3 * 8 + 3 * 8;
 
     private const int InputSize = 1 + 4 + 4 + 12 * 4;
@@ -642,6 +660,100 @@ public static class NetProtocol
         }
 
         reason = data[1];
+        return true;
+    }
+
+    public static byte[] EncodeCallsign(string callsign)
+    {
+        if (!NetAccessControl.TryNormalizeCallsign(callsign, out string normalized))
+        {
+            throw new ArgumentException("Callsign must be 1..64 UTF-8 bytes without control characters.",
+                nameof(callsign));
+        }
+
+        byte[] utf8 = Encoding.UTF8.GetBytes(normalized);
+        byte[] data = new byte[2 + utf8.Length];
+        data[0] = TypeCallsign;
+        data[1] = (byte)utf8.Length;
+        utf8.CopyTo(data, 2);
+        return data;
+    }
+
+    public static bool TryDecodeCallsign(byte[] data, out string callsign)
+    {
+        callsign = string.Empty;
+        if (data.Length < 3 || data[0] != TypeCallsign)
+        {
+            return false;
+        }
+
+        int len = data[1];
+        if (len < 1 || len > NetAccessControl.MaxCallsignUtf8Bytes || data.Length != 2 + len)
+        {
+            return false;
+        }
+
+        string raw = Encoding.UTF8.GetString(data, 2, len);
+        if (!NetAccessControl.TryNormalizeCallsign(raw, out string normalized))
+        {
+            return false;
+        }
+
+        callsign = normalized;
+        return true;
+    }
+
+    public static byte[] EncodeServerNotice(string message)
+    {
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            throw new ArgumentException("Notice message cannot be empty.", nameof(message));
+        }
+
+        string trimmed = message.Trim();
+        byte[] utf8 = Encoding.UTF8.GetBytes(trimmed);
+        int len = System.Math.Min(utf8.Length, MaxServerNoticeUtf8Bytes);
+        if (len < utf8.Length && (utf8[len] & 0b1100_0000) == 0b1000_0000)
+        {
+            // Back out of a split multi-byte UTF-8 sequence (continuation bytes + lead byte).
+            while (len > 0 && (utf8[len - 1] & 0b1100_0000) == 0b1000_0000)
+            {
+                len--;
+            }
+
+            if (len > 0)
+            {
+                len--;
+            }
+        }
+
+        if (len == 0)
+        {
+            throw new ArgumentException("Notice message cannot be empty.", nameof(message));
+        }
+
+        byte[] data = new byte[2 + len];
+        data[0] = TypeServerNotice;
+        data[1] = (byte)len;
+        Array.Copy(utf8, 0, data, 2, len);
+        return data;
+    }
+
+    public static bool TryDecodeServerNotice(byte[] data, out string message)
+    {
+        message = string.Empty;
+        if (data.Length < 3 || data[0] != TypeServerNotice)
+        {
+            return false;
+        }
+
+        int len = data[1];
+        if (len < 1 || data.Length != 2 + len)
+        {
+            return false;
+        }
+
+        message = Encoding.UTF8.GetString(data, 2, len);
         return true;
     }
 

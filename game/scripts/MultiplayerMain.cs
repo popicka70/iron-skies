@@ -326,11 +326,20 @@ public sealed partial class MultiplayerMain : Node3D
             AddChild(_server);
             WeatherPreset weather = LoadWeatherPreset();
             DestructionConfig destructionConfig = LoadDestructionConfig();
+            NetAccessControl? accessControl = LoadServerAccessControl();
+            if (accessControl is null)
+            {
+                GetTree().Quit(2);
+                return;
+            }
+            bool adminConsole = HasFlag("--admin-console");
             _server.Start(
                 _port, _ground, _definitions, hosted, serverName, discoveryPort, password,
                 _obstacles, weather, loadoutName: _loadoutName,
                 structureObstacles: _structureObstacles,
-                destructionConfig: destructionConfig);
+                destructionConfig: destructionConfig,
+                accessControl: accessControl,
+                adminConsole: adminConsole);
             return;
         }
 
@@ -358,12 +367,14 @@ public sealed partial class MultiplayerMain : Node3D
         _client.WelcomeReceived += OnWelcome;
         _client.SnapshotPacketReceived += OnSnapshotPacket;
         _client.AuthenticationFailed += OnAuthenticationFailed;
+        _client.ServerNoticeReceived += OnServerNotice;
         _client.WeatherReceived += OnWeather;
         _client.WeatherMapReceived += OnWeatherMap;
         _client.GunnerFireReceived += OnGunnerFire;
         _client.StructureCompatReceived += OnStructureCompat;
         _client.DestructionPacketReceived += OnDestructionPacket;
-        _client.Start(_serverAddress, _port, password, _localType);
+        string? callsign = ReadOption("--callsign");
+        _client.Start(_serverAddress, _port, password, _localType, callsign);
     }
 
     /// <summary>
@@ -603,6 +614,76 @@ public sealed partial class MultiplayerMain : Node3D
 
         await ToSignal(GetTree().CreateTimer(2.5), SceneTreeTimer.SignalName.Timeout);
         LoadingScreen.Go("res://scenes/Launcher.tscn", "Returning to the menu");
+    }
+
+    private void OnServerNotice(string notice)
+    {
+        GD.Print($"[mp] notice: {notice}");
+        if (!_headlessClient && _message is not null)
+        {
+            _message.Visible = true;
+            _message.Text = notice;
+        }
+    }
+
+    private NetAccessControl? LoadServerAccessControl()
+    {
+        var ac = new NetAccessControl();
+        string? whitelistPath = ReadOption("--whitelist");
+        string? banlistPath = ReadOption("--banlist");
+        bool requireWhitelist = HasFlag("--require-whitelist");
+
+        if (!string.IsNullOrWhiteSpace(whitelistPath))
+        {
+            string resolved = System.IO.Path.GetFullPath(whitelistPath);
+            try
+            {
+                if (System.IO.File.Exists(resolved))
+                {
+                    ac.LoadWhitelist(resolved, forceEnabled: requireWhitelist ? true : null);
+                }
+                else
+                {
+                    ac.WhitelistPath = resolved;
+                    ac.WhitelistEnabled = true;
+                    GD.Print($"[access] Whitelist '{resolved}' does not exist yet; starting with empty whitelist.");
+                }
+            }
+            catch (Exception error)
+            {
+                GD.PushError($"Failed to load whitelist '{resolved}': {error.Message}");
+                return null;
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(banlistPath))
+        {
+            string resolved = System.IO.Path.GetFullPath(banlistPath);
+            try
+            {
+                if (System.IO.File.Exists(resolved))
+                {
+                    ac.LoadBanlist(resolved);
+                }
+                else
+                {
+                    ac.BanlistPath = resolved;
+                    GD.Print($"[access] Banlist '{resolved}' does not exist yet; starting with empty banlist.");
+                }
+            }
+            catch (Exception error)
+            {
+                GD.PushError($"Failed to load banlist '{resolved}': {error.Message}");
+                return null;
+            }
+        }
+
+        if (requireWhitelist)
+        {
+            ac.WhitelistEnabled = true;
+        }
+
+        return ac;
     }
 
     private void OnWeather(NetWeather weather)
