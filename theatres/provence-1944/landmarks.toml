@@ -190,3 +190,48 @@ height_m = 13.5
 replace_generic = false
 model = "theatre-antique-arles"
 model_heading_deg = 182.8580 # +X towards the stage wall.
+
+[[landmark]]
+id = "fort-saint-jean-marseille"
+name = "Fort Saint-Jean, Marseille"
+kind = "castle"
+source = "osm"
+# `way/1096341422` (historic=fort, heritage=2, ref:mhs PA00081344, Q1905802),
+# a 200.5 x 137.6 m envelope at 111.83 deg on the north side of the Vieux-Port
+# passe. Clerville's 1668-71 bastioned fort encloses the Hospitaliers'
+# commanderie: the square Tour du Roi René (1447-52, 28.5 m, four vaulted
+# levels), the round Tour du Fanal (1644-46, 25 m shaft, dome to about 49 m
+# above the sea), the lower commanderie court and the upper barracks terrace,
+# surrounded by a bastioned curtain, Vauban's wide ditch and a low barbette
+# battery. Built of pink La Couronne limestone. Mid-June 1944 state: intact
+# masonry, German garrison ammunition depot; the explosion at the Liberation
+# (22-25 August 1944) destroyed several old buildings. Plain exterior, zero
+# insignia. The generic castle record is removed by the precinct polygon, so
+# replace_generic stays false and the cells are untouched.
+osm = "way/1096341422"
+height_m = 10.0 # Bastioned curtain/rampart height above the rock.
+keep_m = 28.5 # Square Tour du Roi René.
+replace_generic = false
+model = "fort-saint-jean-marseille"
+model_heading_deg = 111.826 # +X ESE along the harbour-front curtain.
+
+[[landmark]]
+id = "fort-saint-nicolas-marseille"
+name = "Fort Saint-Nicolas, Marseille"
+kind = "castle"
+source = "osm"
+# `way/27254413` (historic=fort, heritage=2, ref:mhs PA00081345, Q1763231),
+# a 171.3 x 171.1 m envelope at 3.66 deg on the south side of the Vieux-Port
+# passe. Clerville's citadel (1660-64) is the Haut Fort, a diamond of four
+# corner bastions with demi-lunes, plus the Bas Fort with Vauban's fausse
+# braye and swallow-tail work toward the harbour. Built of pink La Couronne
+# limestone; the 1862 boulevard Charles Livon cut the two works apart. It was
+# a military prison until the end of the war. Mid-June 1944 state: intact
+# German-garrisoned masonry, plain exterior, zero insignia. The generic
+# castle record is removed by the precinct polygon, so replace_generic stays
+# false and the cells are untouched.
+osm = "way/27254413"
+height_m = 9.0 # Bastioned curtain/rampart height.
+replace_generic = false
+model = "fort-saint-nicolas-marseille"
+model_heading_deg = 3.658 # +X north along the citadel axis toward the Vieux-Port.

@@ -115,3 +115,36 @@ osm = "way/199498120"
 height_m = 50.0 # 14th-16th c. Moldavian-Ruthenian citadel on the Dniester bank: soaring 30-40 m warm buff-limestone walls with Moldavian red-brick geometric ornament bands and battlements, 5 steep dark-shingle towers (Northern Keep, Western/Commandant's, SW, South Entrance Gate with wooden moat bridge, Eastern Dniester Tower), plus Commandant's Palace, Castle Church and Barracks; survived intact into mid-1944.
 model = "khotyn-fortress"
 model_heading_deg = 180 # Anchored on Northern Keep way/199498120 (heading 135.07 deg, envelope 25.48 x 24.47 m, +X SE along citadel toward South Gate); H_env_c = 126.69 m MSL with -15 m Dniester bluff footings covering the 20 m river-to-moat slope.
+
+[[landmark]]
+id = "poltava-round-square"
+name = "Poltava Round Square & Monument of Glory"
+kind = "tower"
+source = "osm"
+osm = "way/643877564"
+height_m = 17.0 # 1805-1811 Neoclassical civic ensemble (~380 m radial ring around the 1811 Monument of Glory): intact 17 m cast-iron Tuscan column with gilded bronze eagle, surrounded by 8 burned-out roofless masonry shells from the September 1943 retreat (Cadet Corps, Noble Assembly, Civil Governor's, Vice-Governor's, Post Office, Governor-General's, and South/East crescents; gutted walls stood through mid-1944 before 1945-1959 reconstruction).
+replace_generic = false
+model = "poltava-round-square"
+model_heading_deg = 95 # Anchored on Glory Column way/643877564 (envelope 13.352 x 13.543 m, +X East); 8 surrounding ring buildings placed in exact OSM world coordinates with per-building GLO-90 dz footings.
+
+[[landmark]]
+id = "poltava-holy-cross-monastery"
+name = "Holy Cross Exaltation Monastery (Poltava)"
+kind = "cathedral"
+source = "osm"
+osm = "way/338170933"
+height_m = 28.0 # 1695-1709 seven-domed Ukrainian Baroque cathedral paired with the 1786 four-tier 47 m Neoclassical bell tower (way/338170934) and 1750s Trinity Refectory Church (way/338170936); survived externally intact into mid-1944 with weathered pre-Soviet green-painted sheet-metal domes and whitewashed masonry walls.
+replace_generic = false
+model = "poltava-holy-cross-monastery"
+model_heading_deg = 38 # Anchored on Cathedral way/338170933 (envelope 34.567 x 22.180 m); Bell Tower and Trinity Church placed at exact OSM offsets with per-building GLO-90 dz footings.
+
+[[landmark]]
+id = "soroca-fortress"
+name = "Soroca Fortress"
+kind = "castle"
+source = "osm"
+osm = "relation/12593748"
+height_m = 21.0 # Late 15th-c. / 1543-1546 circular Moldavian stone fortress on the Dniester bank (30.5 m curtain ring, 4 circular corner bastions and 1 rectangular east gatehouse tower facing the river); historically open and roofless through mid-1944 (conical wooden shingle roofs were only built in 2014-2015).
+replace_generic = false
+model = "soroca-fortress"
+model_heading_deg = 99 # Anchored on relation/12593748 (envelope 47.402 x 52.321 m, +X East toward Dniester gatehouse); -5.5 m limestone foundation skirt seats the ring cleanly on the riverbank.

@@ -23,7 +23,8 @@ from river_geometry import (channel_width, merge_ways, network_profile,
                             segment_height, smooth_line, smooth_profile)
 from structures_common import (CACHE, CRS, ORIGIN_EASTING, ORIGIN_NORTHING,
                                RegionBounds, load_registry, load_theatre,
-                               owner_of_point, ownership_geometry, sha256_file)
+                               owner_of_point, ownership_geometry, poly_geometry,
+                               sha256_file)
 
 TILE = 8000
 LAKES = {"lake", "reservoir", "pond", "oxbow", "lagoon"}
@@ -192,7 +193,7 @@ def read_extracts(entries, extent, work, water_config=None):
                     if kept and sum(len(run[0]) for run in kept) > sum(
                             len(run[0]) for run in ways.get(obj.id, ())):
                         ways[obj.id] = kept
-                elif obj.is_area() and obj.id not in areas:
+                elif obj.is_area():
                     kind = water_kind(tags, water_config.get("include_salt_ponds", False))
                     if kind is None and (tags.get("landuse") in ("port", "harbour")
                                          or tags.get("industrial") == "port"
@@ -215,7 +216,10 @@ def read_extracts(entries, extent, work, water_config=None):
                         if area.intersects(extent):
                             parts.extend((kind, p) for p in polygons(area) if p.area >= 25)
                     if parts:
-                        areas[obj.id] = parts
+                        existing = areas.get(obj.id)
+                        if (existing is None
+                                or sum(p.area for _, p in parts) > sum(p.area for _, p in existing) + 1e-3):
+                            areas[obj.id] = parts
             del processor
     return (nodes, [w for key in sorted(ways) for w in ways[key]],
             [a for key in sorted(areas) for a in areas[key]], list(coastlines.values()),
@@ -513,6 +517,55 @@ def dem_source(regions):
     return dem
 
 
+def collect_extract_entries(regions, extent, *, include_neighbours=False, ownership=None,
+                            cache_root=CACHE):
+    """Return pinned OSM entries for ``regions``, optionally adding overlapping neighbours.
+
+    Target regions' own pins are placed first and win per ``pin["region"]`` so
+    overlapping neighbour pins with different snapshot dates never replace them.
+    """
+    entries = {}
+    seen_regions = set()
+    for region in regions:
+        pins = region.read_lock().get("osm")
+        if not pins:
+            raise SystemExit(f"{region.id} has no pinned OSM inputs")
+        for pin in pins:
+            seen_regions.add(pin["region"])
+            entries.setdefault(pin["file"], pin)
+    if not include_neighbours:
+        return entries
+
+    target_area = (extent.buffer(3000) if ownership is None
+                   else ownership.buffer(TILE * 2).intersection(extent.buffer(3000)))
+    target_ids = {region.id for region in regions}
+    for region_id in load_registry():
+        if region_id in target_ids:
+            continue
+        other = load_theatre(region_id)
+        if not target_area.intersects(box(*other.bounds_m)):
+            continue
+        lock = other.read_lock()
+        poly_by_region = {
+            entry.get("region"): cache_root / "poly" / entry["file"]
+            for entry in lock.get("poly", ())
+        }
+        for pin in lock.get("osm", ()):
+            pin_region = pin["region"]
+            if pin_region in seen_regions:
+                continue
+            poly_path = poly_by_region.get(pin_region)
+            if poly_path is not None:
+                if not poly_path.is_file():
+                    raise SystemExit(
+                        f"missing extract outline {poly_path}; run fetch_structure_sources.py")
+                if not target_area.intersects(poly_geometry(poly_path, other.origin_e, other.origin_n)):
+                    continue
+            seen_regions.add(pin_region)
+            entries.setdefault(pin["file"], pin)
+    return entries
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--region", action="append", required=True, help="structures lock to read")
@@ -531,6 +584,8 @@ def main():
                         help="emit only tiles intersecting the regions' ownership areas")
     parser.add_argument("--owned-tiles", action="store_true",
                         help="record ownedTiles in manifest.json using the region ownership registry")
+    parser.add_argument("--include-neighbours", action="store_true",
+                        help="also read overlapping registry regions' pinned extracts within the build extent")
     args = parser.parse_args()
     if not 0 <= args.coast_buffer_m <= TILE:
         parser.error("--coast-buffer-m must be in [0, 8000]")
@@ -540,13 +595,6 @@ def main():
         if region.config.get("water"):
             water_config = region.config["water"]
             break
-    entries = {}
-    for region in regions:
-        pins = region.read_lock().get("osm")
-        if not pins:
-            parser.error(f"{region.id} has no pinned OSM inputs")
-        for pin in pins:
-            entries[pin["file"]] = pin
     if args.bounds:
         areas = []
         for w, s, e, n in args.bounds:
@@ -556,6 +604,13 @@ def main():
         extent = union_all(areas)
     else:
         extent = union_all([box(*region.bounds_m) for region in regions])
+    ownership = None
+    if args.clip_to_ownership:
+        ownership = union_all([ownership_geometry(region) if region.ownership == "extracts"
+                               else box(*region.bounds_m) for region in regions])
+        prepare(ownership)
+    entries = collect_extract_entries(
+        regions, extent, include_neighbours=args.include_neighbours, ownership=ownership)
     paths = []
     for name, pin in entries.items():
         path = args.cache / name
@@ -588,11 +643,6 @@ def main():
         (args.output / "connectivity.json").write_text(json.dumps(topology, indent=2) + "\n")
         print(json.dumps(topology))
         return
-    ownership = None
-    if args.clip_to_ownership:
-        ownership = union_all([ownership_geometry(region) if region.ownership == "extracts"
-                               else box(*region.bounds_m) for region in regions])
-        prepare(ownership)
     tiles, size = write_tiles(args.output, extent, banks, lakes, lake_heights, chains, heights,
                               dem, docks=docks, engineered=[*engineered, *ports], cities=cities,
                               bars=bars, ownership=ownership)
