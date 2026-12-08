@@ -9,6 +9,7 @@ namespace IronSkies.Game.World;
 internal sealed partial class WaterwayStreamer : Node3D
 {
     internal GlobeRender? Globe { get; init; }
+    internal bool IsPending => _read is not null || _build is not null;
     private int _radius;
     private bool _fadeToMask;
     private const int BankBin = 128;

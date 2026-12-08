@@ -462,6 +462,15 @@ public partial class Main : Node3D
     private TakeoffPilot? _takeoffPilot;
     private (int Tick, double DistanceM, double SpeedMs)? _takeoffLiftOffCandidate;
     private bool _takeoffLiftOffReported;
+    private bool _traversalTest;
+    private double _traversalKm = 40.0;
+    private double _traversalSpeed = 220.0;
+    private double _traversalAgl = 250.0;
+    private long _traversalLastTimestamp;
+    private double _traversalDistanceMeters;
+    private double _traversalRecordedDistance;
+    private bool _traversalReported;
+    private readonly StreamingBudgetModel _traversalModel = new();
     private string? _structuresTestPath;
     private bool _structuresTest;
     // --autopilot: scripted captures fly wings-level at the spawn heading and altitude
@@ -1072,12 +1081,53 @@ public partial class Main : Node3D
         _bomberStart = _missionKind == MissionKind.Bomber;
         _missionTest = _missionTest || HasUserFlag("--bomber-test");
 
+        _traversalTest = HasUserFlag("--traversal-test");
+        if (double.TryParse(
+                ReadUserOption("--traversal-km"),
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
+                out double traversalKm)
+            && double.IsFinite(traversalKm) && traversalKm > 0.0)
+        {
+            _traversalKm = System.Math.Clamp(traversalKm, 1.0, 1000.0);
+        }
+
+        if (double.TryParse(
+                ReadUserOption("--traversal-speed"),
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
+                out double traversalSpeed)
+            && double.IsFinite(traversalSpeed) && traversalSpeed > 0.0)
+        {
+            _traversalSpeed = System.Math.Clamp(traversalSpeed, 50.0, 400.0);
+        }
+
+        if (double.TryParse(
+                ReadUserOption("--traversal-agl"),
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
+                out double traversalAgl)
+            && double.IsFinite(traversalAgl) && traversalAgl > 0.0)
+        {
+            _traversalAgl = System.Math.Clamp(traversalAgl, 30.0, 8000.0);
+        }
+
+        if (_traversalTest)
+        {
+            if (DisplayServer.GetName() != "headless")
+            {
+                DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
+            }
+
+            Engine.MaxFps = 0;
+        }
+
         string? requestedMissionId = ReadUserOption("--mission-id")
             ?? (string.IsNullOrWhiteSpace(LaunchConfig.MissionId) ? null : LaunchConfig.MissionId);
         bool allowScriptedMission = requestedMissionId is not null
             && !_takeoffTest && !_missionTest && !_strikeTest && !_gunnerTest
             && !_formationTest && !_warmupTest && !_benchmarkMode && !_perfBox
-            && !_replaying && !_structuresTest && !_forestsTest;
+            && !_replaying && !_structuresTest && !_forestsTest && !_traversalTest;
         if (allowScriptedMission)
         {
             ScriptedMissionEntry? scriptedEntry = MissionCatalogLoader.FindById(requestedMissionId);
@@ -1407,6 +1457,18 @@ public partial class Main : Node3D
             _banditCount = 0;
             _wingmanCount = 0;
         }
+        else if (_traversalTest)
+        {
+            _missionKind = MissionKind.None;
+            _strikeStart = false;
+            _huntStart = false;
+            _bomberStart = false;
+            _missionTest = false;
+            _duel = false;
+            _airStart = true;
+            _banditCount = 0;
+            _wingmanCount = 0;
+        }
 
         if (_scriptedMission is not null && ReadUserOption("--weather") is null)
         {
@@ -1438,7 +1500,7 @@ public partial class Main : Node3D
         bool startLocationEligible = !_spawnSet && _geodeticSpawn is null
             && _missionKind == MissionKind.None
             && !_takeoffTest && !_missionTest && !_damageTest
-            && !_structuresTest && !_forestsTest
+            && !_structuresTest && !_forestsTest && !_traversalTest
             && !_formationTest && !_gunnerTest && !_warmupTest && !_benchmarkMode
             && !_strikeStart && !_huntStart && !_bomberStart && !_duel
             && !_milanRoute && _replayData is null;
@@ -1518,6 +1580,10 @@ public partial class Main : Node3D
 
         BuildEnvironment();
         BuildTerrain();
+        if (_traversalTest && _structuresTestPath is null)
+        {
+            ConfigureTraversalPath();
+        }
         ApplyGraphicsQuality();
         if (_replayData?.Globe is { } recordedFrame && recordedFrame.TerrainIdentity != _replayTerrainIdentity)
         {
@@ -2743,6 +2809,64 @@ public partial class Main : Node3D
             }
         }
 
+        if (_traversalTest)
+        {
+            long now = Stopwatch.GetTimestamp();
+            if (_traversalLastTimestamp == 0)
+            {
+                _traversalLastTimestamp = now;
+                _traversalRecordedDistance = _traversalDistanceMeters;
+            }
+            else
+            {
+                double frameMs = Stopwatch.GetElapsedTime(_traversalLastTimestamp, now).TotalMilliseconds;
+                _traversalLastTimestamp = now;
+                double distDelta = Math.Max(0.0, _traversalDistanceMeters - _traversalRecordedDistance);
+                _traversalRecordedDistance = _traversalDistanceMeters;
+                var queues = new StreamingQueueDepths(
+                    _terrain.PendingChunkCount,
+                    _structures.PendingCount,
+                    _forests.PendingCount,
+                    _terrain.PendingWaterCount,
+                    _terrain.PendingOrthoCount);
+                _traversalModel.RecordSample(frameMs, distDelta, frameMs * 0.001, in queues);
+            }
+
+            if (_structuresFinished && !_traversalReported)
+            {
+                _traversalReported = true;
+                TraversalSummary summary = _traversalModel.ComputeSummary(
+                    targetDistanceMeters: _traversalKm * 1000.0);
+                GD.Print(string.Format(
+                    CultureInfo.InvariantCulture,
+                    "[traversal] theatre={0} globe={1} dist_km={2:F2} duration_s={3:F1} frames={4} fps={5:F1} min_ms={6:F2} mean_ms={7:F2} p50_ms={8:F2} p95_ms={9:F2} p99_ms={10:F2} max_ms={11:F2} hitches_16ms={12} hitches_33ms={13} hitches_50ms={14} peak_chunks={15} peak_struct={16} peak_forest={17} peak_water={18} peak_ortho={19} pass={20}",
+                    _heightmap.Meta.Id,
+                    _globe,
+                    summary.TotalDistanceKm,
+                    summary.DurationSeconds,
+                    summary.FrameCount,
+                    summary.EffectiveFps,
+                    summary.MinMs,
+                    summary.MeanMs,
+                    summary.P50Ms,
+                    summary.P95Ms,
+                    summary.P99Ms,
+                    summary.MaxMs,
+                    summary.Hitches16Ms,
+                    summary.Hitches33Ms,
+                    summary.Hitches50Ms,
+                    summary.PeakPendingChunks,
+                    summary.PeakPendingStructures,
+                    summary.PeakPendingForests,
+                    summary.PeakPendingWater,
+                    summary.PeakPendingOrtho,
+                    summary.Passed));
+                _quitAfterInit = true;
+                GetTree().Quit(summary.Passed ? 0 : 1);
+                return;
+            }
+        }
+
         // Stream-stall: reset the shared per-frame streaming budget and log the
         // per-subsystem breakdown of the frame that just ended (one frame of lag: the
         // streamers run after Main in the same idle frame). Both are no-ops when
@@ -2974,7 +3098,7 @@ public partial class Main : Node3D
             else if (HasUserFlag("--forest-lod-pair"))
                 CaptureLodPair(_screenshotPath, forest: true);
             else
-                CaptureScreenshot(_screenshotPath);
+                CaptureScreenshot(_screenshotPath, quit: !_traversalTest);
         }
     }
 
@@ -3092,6 +3216,55 @@ public partial class Main : Node3D
             error = $"could not read {path}: {exception.Message}";
             return false;
         }
+    }
+
+    private void ConfigureTraversalPath()
+    {
+        double targetMeters = _traversalKm * 1000.0;
+        var points = new List<(double East, double North)>();
+        if (_globe || _heightmap.HalfExtent >= 100_000.0)
+        {
+            const double startEast = -20_000.0;
+            const double startNorth = -8_000.0;
+            points.Add((startEast, startNorth));
+            points.Add((startEast + targetMeters + 500.0, startNorth));
+        }
+        else
+        {
+            double maxCoord = System.Math.Max(2_000.0, _heightmap.HalfExtent - 3_000.0);
+            double southNorth = -System.Math.Min(14_000.0, maxCoord);
+            double midNorth = -System.Math.Min(2_000.0, maxCoord * 0.25);
+            double westEast = -maxCoord;
+            double eastEast = maxCoord;
+            (double East, double North)[] loop =
+            {
+                (westEast, southNorth),
+                (eastEast, southNorth),
+                (eastEast, midNorth),
+                (westEast, midNorth),
+            };
+            points.Add(loop[0]);
+            double accumulated = 0.0;
+            int idx = 1;
+            while (accumulated < targetMeters + 500.0)
+            {
+                (double East, double North) prev = points[^1];
+                (double East, double North) next = loop[idx % loop.Length];
+                double dx = next.East - prev.East;
+                double dy = next.North - prev.North;
+                accumulated += System.Math.Sqrt(dx * dx + dy * dy);
+                points.Add(next);
+                idx++;
+            }
+        }
+
+        _structuresPaths.Clear();
+        _structuresPaths.Add(StructuresFlightPath.Create("traversal-corridor", points));
+        _structuresTest = true;
+        _structuresAgl = _traversalAgl;
+        _structuresSpeed = _traversalSpeed;
+        GD.Print($"[traversal] configured {_traversalKm:F1} km corridor "
+            + $"theatre={_heightmap.Meta.Id} globe={_globe} agl={_traversalAgl:F0} m speed={_traversalSpeed:F0} m/s");
     }
 
     private async void CaptureScreenshot(string path, bool quit = true)
@@ -4857,6 +5030,11 @@ public partial class Main : Node3D
         // requires the budget sample to drain; a path can end on a live prefetch).
         if (_structuresFinished)
         {
+            if (_traversalTest)
+            {
+                return;
+            }
+
             _structuresDrainSeconds += dt;
             if ((_structures.PendingCount == 0
                 && (!_forestsTest || _forests.PendingCount == 0)
@@ -4909,11 +5087,21 @@ public partial class Main : Node3D
 
         _structuresPathDistance = step.Distance;
         _structuresAltitude = step.Altitude;
+        if (_traversalTest)
+        {
+            _traversalDistanceMeters += _structuresSpeed * dt;
+        }
         _sim.State.Position = new Vec3(step.East, step.North, step.Altitude);
         _sim.State.VelocityEnu = step.VelocityEnu;
         _sim.State.Orientation = step.Orientation;
         _sim.State.AngularVelocityBody = Vec3.Zero;
         _globeFlight?.ResetPoseFromGrid(_sim.State);
+
+        if (_traversalTest && _traversalRecordedDistance >= _traversalKm * 1000.0)
+        {
+            _structuresFinished = true;
+            return;
+        }
 
         if (!step.Finished)
         {
@@ -5192,6 +5380,11 @@ public partial class Main : Node3D
         double east = spawn.East;
         double north = spawn.North;
         bool structuresStart = _structuresTest && _structuresPaths.Count > 0;
+        _traversalModel.Reset();
+        _traversalLastTimestamp = 0;
+        _traversalDistanceMeters = 0.0;
+        _traversalRecordedDistance = 0.0;
+        _traversalReported = false;
         if (structuresStart)
         {
             (double East, double North) first = _structuresPaths[0].Points[0];
@@ -5322,6 +5515,11 @@ public partial class Main : Node3D
 
         BuildStoreHud();
 
+        _traversalModel.Reset();
+        _traversalLastTimestamp = 0;
+        _traversalDistanceMeters = 0.0;
+        _traversalRecordedDistance = 0.0;
+        _traversalReported = false;
         if (structuresStart)
         {
             _structuresPathIndex = 0;
@@ -5401,6 +5599,11 @@ public partial class Main : Node3D
             CreatePerfEscorts();
         }
         _throttle = airborne ? 0.75 : 0.0;
+        _traversalModel.Reset();
+        _traversalLastTimestamp = 0;
+        _traversalDistanceMeters = 0.0;
+        _traversalRecordedDistance = 0.0;
+        _traversalReported = false;
         if (structuresStart)
         {
             _throttle = 1.0;

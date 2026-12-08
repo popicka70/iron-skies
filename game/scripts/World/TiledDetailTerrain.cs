@@ -265,6 +265,7 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
     public double FocusNorth => _focusNorth;
     public int ResidentTileCount => _tiles.Count;
     public int PendingTileCount => _pendingHeight.Count;
+    public bool HasPendingOrtho => _orthoRequestedX != _orthoAppliedX || _orthoRequestedY != _orthoAppliedY;
     public double ResidentMegabytes =>
         _tiles.Count * (double)(_catalog.TileSize * _catalog.TileSize * sizeof(short))
         / (1024.0 * 1024.0);

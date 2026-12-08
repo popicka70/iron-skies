@@ -497,6 +497,9 @@ public sealed partial class TerrainWorld : Node3D
     }
 
     public int ResidentChunks => _chunks.Count;
+    public int PendingChunkCount => Math.Max(0, _pendingChunks.Count - _nextPendingChunk) + (_farTerrain?.IsPending == true ? 1 : 0);
+    public int PendingWaterCount => (_waterways?.IsPending == true ? 1 : 0) + (_farWater?.IsPending == true ? 1 : 0);
+    public int PendingOrthoCount => (_patchManager?.Detail?.HasPendingOrtho == true ? 1 : 0) + (_geodeticImagery?.HasPending == true ? 1 : 0);
 
     public void SetFocus(Vector3 focus, bool immediatePatches = false)
     {

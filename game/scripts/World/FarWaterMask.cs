@@ -35,6 +35,8 @@ internal sealed partial class FarWaterMask : Node
     private double _range = TerrainWorld.DefaultViewRangeMeters;
     private bool _lookupDirty;
 
+    internal bool IsPending => _worker is not null;
+
     internal void Build(WaterwayData data, ShaderMaterial material, ShaderMaterial? lowlandMaterial = null)
     {
         _data = data;
