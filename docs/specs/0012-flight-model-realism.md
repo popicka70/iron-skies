@@ -1,7 +1,7 @@
 # 0012 — Flight-model realism pass
 
 **Status:** active
-**Updated:** 2026-12-05
+**Updated:** 2026-12-08
 **Area:** flight-model
 
 ## Goal
@@ -141,12 +141,13 @@ appears with a spinning prop; recoil reduces forward speed while firing). The
 ## Remaining work
 
 1. ~~Step 6: 2-D `AeroTable` (Mach) + buffet/wing-drop — needs a data-format change.~~
-   **Done** (goals 1–3): the optional 2-D (alpha × Mach) table, the opt-in compressibility
-   model (wave drag / lift-slope loss / Mach tuck) and the deterministic buffet + wing drop
-   are implemented and tested. The remaining work is the **data pass**: set the per-aircraft
-   `CriticalMach`/`MachTuckFactor`/`BuffetStrength`/`WingDropStrength` (and, where
-   wind-tunnel data exists, a 2-D `aero.csv`) against published figures. The fighter
-   estimates below are the first pass; the rest of the roster and measured grids remain open.
+   **Done** (goals 1–3 + full-roster data pass): the optional 2-D (alpha × Mach) table, the
+   opt-in compressibility model (wave drag / lift-slope loss / Mach tuck) and the
+   deterministic buffet + wing drop are implemented and tested, and all **26** flyable
+   aircraft now define calibrated `CriticalMach` / `MachTuckFactor` / `BuffetStrength` /
+   `WingDropStrength` parameters (with Lock's `WaveDragFactor = 20.0` default properly
+   applied when omitted in JSON). Optional 2-D `aero.csv` wind-tunnel grids remain open
+   for any future type that acquires measured transonic tables.
 2. ~~Ground effect (Prandtl/Hoerner induced-drag and `C_L` modifier)~~ — **done**
    (remaining work 2): `AeroModel` scales the induced drag by McCormick's
    φ = (16 h/b)² / (1 + (16 h/b)²) and scales the **lift-curve slope** by the
@@ -258,6 +259,27 @@ Stall buffet is distinct from vibration observed in a high-speed dive.
 | Fw 190 A-8 | 0.72 / 0.40 / 0.06 / 0.18 | [Dive report](https://www.wwiiaircraftperformance.org/fw190/fw190-0022-dive.html) records nose heaviness; [stability tests](https://www.wwiiaircraftperformance.org/fw190/fw190a8-733705-2-german.html) document handling. Dive limit is not onset. |
 | P-51D-25 | 0.74 / 0.25 / 0.04 / 0.12 | [Wright Field dives](https://www.wwiiaircraftperformance.com/org/p-51/mustangIV-divetest.html): compressibility vibration at 0.76 distinct from earlier porpoising; [NACA P-51B](https://ntrs.nasa.gov/citations/19930092458) is a drag proxy; AN 01-60JE-1 for stall. |
 | P-47D-25 | 0.68 / 0.35 / 0.05 / 0.12 | [NACA ACR L6B21](https://ntrs.nasa.gov/citations/19930092751): first local shock at M0.68 in a low-lift condition; D-30 tests for stall warning. |
+| Me 262 A-1a | 0.78 / 0.28 / 0.05 / 0.14 | 18.5° swept outer panels, thin NACA 00011/00009 section (RAE TN Aero 2355, Messerschmitt Rechlin dive reports): delays shock onset past 6 km level speed (M 0.764) to M_dd ≈ 0.89; pronounced nose-down tuck above M 0.80–0.83. |
+| Ar 234 B-2 | 0.75 / 0.30 / 0.04 / 0.11 | Straight-tapered thin shoulder wing (~12%→9%, unswept; RAE TN Aero 2355 comparison): higher M_cr than thick piston fighters, lower than swept Me 262; moderate tuck, gentle straight-wing stall. |
+| Spitfire F Mk XIVe | 0.72 / 0.14 / 0.05 / 0.14 | Thin NACA 2213/2209.4 elliptical wing with stiffened Griffon tailplane/fin; RAE high-Mach dive trials (ARC R&M 2535 / Spitfire XI & XIV dives to M 0.89–0.92) recorded benign trim change and high dive-Mach tolerance. |
+| Tempest V | 0.74 / 0.22 / 0.04 / 0.12 | Thin Hawker H.14/14/37.5→H.14/10/37.5 aft-max-thickness laminar-like wing (A&AEE Boscombe Down JN.731 / AP 2458C), engineered to delay M_cr and cure the Typhoon's dive tuck. |
+| Typhoon Mk Ib | 0.67 / 0.45 / 0.07 / 0.20 | Thick NACA 2219 root (19.5% t/c)→2213 tip (AP 1804A / RAE dive reports): early shock onset, heavy nose-down tuck/buffet in dives, pronounced stall buffet and wing drop. |
+| P-38J-25-LO | 0.67 / 0.55 / 0.06 / 0.13 | Thick NACA 23016 root / 4412 tip + twin-boom pod junction; NACA WR L-253 / Lockheed dive tests documented sharp nose-down Mach tuck ("compressible wake" losing tail downwash) from ~M 0.67–0.68. |
+| Bf 109 K-4 | 0.70 / 0.35 / 0.04 / 0.12 | Same NACA 2R1 (14.2%→11.35%) wing section and planform as Bf 109 G-6 (Flugbericht M44/33); leading-edge slats moderate stall wing drop. |
+| Fw 190 D-9 | 0.72 / 0.38 / 0.06 / 0.17 | Same NACA 23015.3/23009 short-span wing as Fw 190 A-8 with lengthened fuselage/enlarged fin giving slightly improved high-speed longitudinal damping; crisp Fw 190 stall drop. |
+| Mosquito FB Mk VI | 0.70 / 0.25 / 0.04 / 0.11 | Clean wooden RAF 34 modified wing tapering to ~9% tip (DH.98 Pilot's Notes): mild dive tuck and docile stall. |
+| Bf 110 G-4/R6 | 0.67 / 0.30 / 0.05 / 0.13 | Thick twin-engine NACA 2R1 wing with FuG 220 SN-2 radar dipoles and flame dampers; conservative compressibility envelope. |
+| A-20G-20-DO | 0.66 / 0.30 / 0.04 / 0.10 | Thick NACA 23018 root / 23010 tip (18% root, AR 8.1) attack bomber; moderate onset and docile stall. |
+| Ju 88 A-4 | 0.67 / 0.35 / 0.05 / 0.14 | Thick Junkers dive-bomber wing (~16% root) with dive-brake compressibility onset near M 0.67. |
+| B-26B | 0.66 / 0.30 / 0.04 / 0.12 | Fast, high-wing-loading medium bomber (NACA 2213/2209 / 0017-64 class); crisper stall wing drop at high wing loading. |
+| B-25J | 0.65 / 0.28 / 0.04 / 0.09 | Thick NACA 23017 root / 4409R tip twin medium bomber; conservative M_cr and benign stall. |
+| He 111 H-16 | 0.64 / 0.25 / 0.03 / 0.08 | Thick ~18% root elliptical bomber wing, low cruise/max Mach; conservative onset and gentle stall. |
+| B-17G | 0.65 / 0.28 / 0.03 / 0.08 | Thick NACA 0018 root / 0010 tip (18% root, AR 7.57) heavy bomber with external turrets; conservative M_cr and mild stall warning. |
+| B-24J | 0.64 / 0.30 / 0.04 / 0.10 | Thick 22% root Davis airfoil (AR 11.55); earlier critical Mach than thinner wings and slightly firmer high-AR stall break. |
+| Lancaster B.I | 0.65 / 0.28 / 0.03 / 0.08 | Thick NACA 23018 root / 23012 tip heavy bomber wing (AR 8.02); conservative M_cr and gentle stall. |
+| Halifax B.III | 0.64 / 0.28 / 0.03 / 0.08 | Thick RAF 34 modified heavy bomber wing (~18–20% root, AR 8.51); conservative M_cr and gentle stall. |
+| C-47A | 0.63 / 0.25 / 0.03 / 0.07 | NACA 2215/2206 unpressurized transport with blunt nose/nacelles; conservative M_cr and very docile stall. |
+| Ju 52/3m | 0.62 / 0.22 / 0.03 / 0.06 | Thick corrugated Junkers wing (~18–20% t/c) with fixed landing gear; lowest M_cr in roster and gentle low-speed stall. |
 
 Fixed-gun ammunition references: [TM 9-1990, Small Arms Ammunition](https://archive.org/details/tm-9-1990-small-arms-ammunition-1942),
 [TM 9-1901](https://archive.org/details/Tm9-1901) and the [War Office small-arms textbook](https://archive.org/details/textbooksmallarms1929).
@@ -343,6 +365,19 @@ data reproduced `6178/97` with player health `387.6`; two independent runs with
 the new flight data returned `11548/224`, health `85.8`. The changed fighter
 trajectory changes time in the defensive arcs; gunner definitions are unchanged.
 
+**Full-roster compressibility & buffet pass (2026-12-08):** all 5 previously populated
+fighters (`bf109-g6`, `fw190-a8`, `p47d-25`, `p51d-25`, `spitfire-mk9`) and `default`
+(`615 m / 5141 / ADDD460CA5345386`) are unchanged. All compressibility terms (`CriticalMach`,
+`WaveDragFactor`, `MachTuckFactor`) are strictly zero for `M <= 0.30`. Enabling
+`BuffetStrength` / `WingDropStrength` on the remaining 21 types triggers a tiny perturbation
+during the initial `0.5–5 m/s` gear-settle bounce on `CreateOnGround` (where vertical
+bounce gives `|α| > α_stall`) and at rotation (`α = 15.2°–15.4° > 15.0°`) on `bf109-k4` and
+`me262-a1a`: 18 of the 21 keep identical rounded distance and tick (hash only updated),
+`bf109-k4` moves `753 / 5663 -> 752 / 5658`, `me262-a1a` moves `983 / 9208 -> 982 / 9206`,
+and `ar234-b2` moves `1302 / 10842 -> 1302 / 10843` (`tests/data/takeoff_goldens.json` and
+`tests/data/globe_takeoff_goldens.json` updated to match). Mission, formation, strike, and
+gunner regressions are unchanged.
+
 ## Notes
 
 - **Effects now on (data pass, 2026-12-03).** The 9 merged aircraft set the new
@@ -423,6 +458,15 @@ trajectory changes time in the defensive arcs; gunner definitions are unchanged.
   ground-roll note above).
 
 ## Changelog
+
+- 2026-12-08 — full-roster compressibility & buffet data pass (remaining work #1):
+  populated `criticalMach`, `machTuckFactor`, `buffetStrength`, `wingDropStrength` across
+  all 21 remaining aircraft against NACA/RAE/historical references; fixed `AircraftDto.WaveDragFactor`
+  (`double? ?? 20.0`) in `AircraftLoader.cs` so omitted `waveDragFactor` uses Lock's 20.0
+  default instead of 0 under `System.Text.Json` source generation; added
+  `RosterCompressibilityTests`; updated `takeoff_goldens.json` and `globe_takeoff_goldens.json`
+  for the 21 buffet-enabled types (`spitfire-mk9` `615 m / ADDD460CA5345386` and all 5
+  existing fighters unchanged).
 
 - 2026-12-05 — fighter data pass: five tank layouts and high-speed/stall/tail
   estimates, five ground-effect opt-ins, and recoil coverage for every shipped

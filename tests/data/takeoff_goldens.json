@@ -1,36 +1,36 @@
 {
-  "_comment": "Golden take-off results, one entry per flyable aircraft id plus the default run without --aircraft. Regenerate with: python3 tools/check_takeoffs.py --update",
+  "_comment": "Golden take-off results, one entry per flyable aircraft id plus the default run without --aircraft. Every run uses an isolated user-data dir (XDG_DATA_HOME=build/gates/xdg), so results never depend on the developer's settings.cfg. Regenerate with: python3 tools/check_takeoffs.py --update",
   "command": "godot --headless --path game scenes/Main.tscn -- --takeoff-test --aircraft <id> --start-location airfield",
   "aircraft": {
     "a20g": {
       "distance_m": 1181.0,
       "tick": 8089,
-      "hash": "D1505E73A845A565"
+      "hash": "2F80D44A2BF12049"
     },
     "ar234-b2": {
       "distance_m": 1302.0,
-      "tick": 10842,
-      "hash": "311F34BFFDD72841"
+      "tick": 10843,
+      "hash": "E7BA7C8E47858803"
     },
     "b17g": {
       "distance_m": 1173.0,
       "tick": 9017,
-      "hash": "E2AB92865A06D878"
+      "hash": "FBAC832C23173AE3"
     },
     "b24j": {
       "distance_m": 1147.0,
       "tick": 8040,
-      "hash": "E66EA05EBCE8BDCE"
+      "hash": "634F87E058BF64D1"
     },
     "b25j": {
       "distance_m": 1179.0,
       "tick": 7779,
-      "hash": "8581FC890063D95F"
+      "hash": "DFF4B4E5553ABFA5"
     },
     "b26b": {
       "distance_m": 1177.0,
       "tick": 8560,
-      "hash": "541A8F1CC69A85A7"
+      "hash": "F9B643AB07A35D4F"
     },
     "bf109-g6": {
       "distance_m": 712.0,
@@ -38,19 +38,19 @@
       "hash": "2AA844E26AF54052"
     },
     "bf109-k4": {
-      "distance_m": 753.0,
-      "tick": 5663,
-      "hash": "482DEED44A1D1157"
+      "distance_m": 752.0,
+      "tick": 5658,
+      "hash": "924942F3B51118C6"
     },
     "bf110-g4": {
       "distance_m": 669.0,
       "tick": 4748,
-      "hash": "629E7128113BE796"
+      "hash": "C1AA2980EB8AA087"
     },
     "c47": {
       "distance_m": 695.0,
       "tick": 6927,
-      "hash": "8B52DE5F6476BD44"
+      "hash": "0F7EDCAC1FBE4229"
     },
     "fw190-a8": {
       "distance_m": 809.0,
@@ -60,47 +60,47 @@
     "fw190-d9": {
       "distance_m": 724.0,
       "tick": 5191,
-      "hash": "F6CA00E3C826E558"
+      "hash": "F96A3C87833BF1A3"
     },
     "halifax-b3": {
       "distance_m": 652.0,
       "tick": 4848,
-      "hash": "67444952666A9255"
+      "hash": "FDDE6657D54D313A"
     },
     "he111-h16": {
       "distance_m": 813.0,
       "tick": 5931,
-      "hash": "4F6314A6F11C3865"
+      "hash": "7F482FBFE18BB0EE"
     },
     "ju52-3m": {
       "distance_m": 438.0,
       "tick": 4949,
-      "hash": "1CBBF49DDAA0AF7A"
+      "hash": "EF253D8D3038D3E4"
     },
     "ju88-a4": {
       "distance_m": 929.0,
       "tick": 6867,
-      "hash": "9ADFD74070286FC4"
+      "hash": "1D58FD5C24484073"
     },
     "lancaster-b1": {
       "distance_m": 1182.0,
       "tick": 7577,
-      "hash": "F7B7308E795FD936"
+      "hash": "17C22D4271991D22"
     },
     "me262-a1a": {
-      "distance_m": 983.0,
-      "tick": 9208,
-      "hash": "0C67CA521E2FE7AB"
+      "distance_m": 982.0,
+      "tick": 9206,
+      "hash": "E935836D5B18ABB5"
     },
     "mosquito-fb6": {
       "distance_m": 738.0,
       "tick": 5025,
-      "hash": "375A4B1DF94FBA46"
+      "hash": "68A931B14DACB6D2"
     },
     "p38j": {
       "distance_m": 1153.0,
       "tick": 7271,
-      "hash": "8DB3F3D61461D2C6"
+      "hash": "F385938BB1DE0E75"
     },
     "p47d-25": {
       "distance_m": 1163.0,
@@ -115,7 +115,7 @@
     "spitfire-mk14": {
       "distance_m": 626.0,
       "tick": 5113,
-      "hash": "F11290E35B735CA0"
+      "hash": "6B6D5FB1A3E60925"
     },
     "spitfire-mk9": {
       "distance_m": 615.0,
@@ -125,12 +125,12 @@
     "tempest-v": {
       "distance_m": 667.0,
       "tick": 4911,
-      "hash": "F3170B661EEFC090"
+      "hash": "D0E6AB8C2E28AFDE"
     },
     "typhoon-1b": {
       "distance_m": 647.0,
       "tick": 4948,
-      "hash": "785DDC72173EC74A"
+      "hash": "342F1D75663FCA9A"
     }
   },
   "default": {
