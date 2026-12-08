@@ -48,6 +48,7 @@ internal sealed class SpitfireCockpit : IHeroCockpit
     private readonly StandardMaterial3D? _gearDownLampMat;
     private readonly SubViewport? _mirrorViewport;
     private readonly Camera3D? _mirrorCamera;
+    private readonly CockpitLightingRig _lightingRig;
     private int _lastGearLampState = -1;
     private bool _cockpitActive = true;
     private bool _mirrorForceImmediate = true;
@@ -74,7 +75,8 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         StandardMaterial3D? gearUpLampMat,
         StandardMaterial3D? gearDownLampMat,
         SubViewport? mirrorViewport,
-        Camera3D? mirrorCamera)
+        Camera3D? mirrorCamera,
+        CockpitLightingRig lightingRig)
     {
         Root = root;
         _moving = moving;
@@ -102,6 +104,7 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         _gearDownLampMat = gearDownLampMat;
         _mirrorViewport = mirrorViewport;
         _mirrorCamera = mirrorCamera;
+        _lightingRig = lightingRig;
     }
 
     public Node3D Root { get; }
@@ -184,7 +187,7 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         StandardMaterial3D? gearUpLampMat = BindGearLamp(root, "GearLampUp", new Color(1.0f, 0.28f, 0.14f), 3.4f);
         StandardMaterial3D? gearDownLampMat = BindGearLamp(root, "GearLampDown", new Color(0.22f, 1.0f, 0.34f), 3.0f);
         (SubViewport? mirrorViewport, Camera3D? mirrorCamera, MeshInstance3D? mirrorPane) = BindRearViewMirror(root);
-        AddSpitfireSkyBounce(root, hood, armour, reflector, mirrorPane);
+        CockpitLightingRig lightingRig = AddSpitfireSkyBounce(root, hood, armour, reflector, mirrorPane);
         root.Name = "CockpitInteriorHero";
         parent.AddChild(root);
         GD.Print("[cockpit] Spitfire LF IX 3D panel active");
@@ -197,7 +200,8 @@ internal sealed class SpitfireCockpit : IHeroCockpit
             elevatorTrimWheel, rudderTrimWheel, needleElevTrim,
             chassisSelector, flapLever,
             gearUpLampMat, gearDownLampMat,
-            mirrorViewport, mirrorCamera);
+            mirrorViewport, mirrorCamera,
+            lightingRig);
     }
 
     private static (SubViewport? Viewport, Camera3D? Camera, MeshInstance3D? Pane) BindRearViewMirror(Node3D root)
@@ -312,10 +316,58 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         return node;
     }
 
+    internal sealed class CockpitLightingRig
+    {
+        private readonly OmniLight3D _bounceLight;
+        private readonly OmniLight3D _floodLight;
+        private readonly Color _dayBounceColor;
+        private readonly float _dayBounceEnergy;
+        private float _lastSunElevation = float.NaN;
+
+        public CockpitLightingRig(
+            OmniLight3D bounceLight,
+            OmniLight3D floodLight,
+            Color dayBounceColor,
+            float dayBounceEnergy)
+        {
+            _bounceLight = bounceLight;
+            _floodLight = floodLight;
+            _dayBounceColor = dayBounceColor;
+            _dayBounceEnergy = dayBounceEnergy;
+            Update(World.SkyAtmosphereModel.Current.SunElevationDegrees);
+        }
+
+        public void Update(float sunElevationDegrees)
+        {
+            if (float.IsFinite(_lastSunElevation)
+                && MathF.Abs(sunElevationDegrees - _lastSunElevation) < 0.25f)
+            {
+                return;
+            }
+
+            _lastSunElevation = sunElevationDegrees;
+            if (sunElevationDegrees > 0.0f)
+            {
+                _bounceLight.LightColor = _dayBounceColor;
+                _bounceLight.LightEnergy = _dayBounceEnergy;
+                _floodLight.Visible = false;
+                _floodLight.LightEnergy = 0.0f;
+                return;
+            }
+
+            float nightDepth = Mathf.Clamp(-sunElevationDegrees / 6.0f, 0.25f, 1.0f);
+            _bounceLight.LightColor = _dayBounceColor.Lerp(new Color(0.28f, 0.38f, 0.58f), nightDepth);
+            _bounceLight.LightEnergy = Mathf.Max(0.05f, _dayBounceEnergy * (1.0f - 0.78f * nightDepth));
+            _floodLight.Visible = true;
+            _floodLight.LightColor = new Color(0.68f, 0.94f, 0.70f);
+            _floodLight.LightEnergy = 0.52f * nightDepth;
+        }
+    }
+
     /// <summary>Spitfire-only canopy-opening diffuse sky bounce coupled to scene solar
     /// elevation so both midday and dawn read with true interior depth without emissive cheats
-    /// or black crush. Leaves shared <see cref="AddSkyBounce"/> untouched for all other types.</summary>
-    private static void AddSpitfireSkyBounce(
+    /// or black crush, plus a soft instrument flood light when sun elevation &lt;= 0 deg.</summary>
+    private static CockpitLightingRig AddSpitfireSkyBounce(
         Node3D root, MeshInstance3D hood, MeshInstance3D armour, MeshInstance3D reflector,
         MeshInstance3D? mirrorPane = null)
     {
@@ -336,22 +388,42 @@ internal sealed class SpitfireCockpit : IHeroCockpit
             Mathf.Lerp(atm.SkyAntiSolarHorizonColor.G, atm.SkyHorizonColor.G, 0.48f) * 1.12f,
             Mathf.Lerp(atm.SkyAntiSolarHorizonColor.B, atm.SkyHorizonColor.B, 0.35f) * 1.18f);
         Color skyTint = middayTint.Lerp(dawnTint, lowSun);
+        float dayEnergy = Mathf.Lerp(0.18f, 0.36f, lowSun);
 
         // Positioned at chest/coaming bounce height so indirect daylight reads the vertical
         // instrument panel without blasting the underside of the overhead windscreen frame.
-        root.AddChild(new OmniLight3D
+        var bounce = new OmniLight3D
         {
             Position = new Vector3(0.0f, 0.58f, -0.08f),
             LightColor = skyTint,
-            LightEnergy = Mathf.Lerp(0.18f, 0.36f, lowSun),
+            LightEnergy = dayEnergy,
             LightSpecular = 0.24f,
             LightCullMask = CockpitBounceLayer,
             OmniRange = 1.60f,
             OmniAttenuation = 1.30f,
-        });
+        };
+        root.AddChild(bounce);
+
+        var flood = new OmniLight3D
+        {
+            Position = new Vector3(0.0f, 0.58f, -0.18f),
+            LightColor = new Color(0.68f, 0.94f, 0.70f),
+            LightEnergy = 0.0f,
+            LightSpecular = 0.14f,
+            LightCullMask = CockpitBounceLayer,
+            OmniRange = 1.65f,
+            OmniAttenuation = 1.15f,
+            ShadowEnabled = false,
+            Visible = false,
+        };
+        root.AddChild(flood);
+
+        return new CockpitLightingRig(bounce, flood, skyTint, dayEnergy);
     }
 
-    internal static void AddSkyBounce(Node3D root, MeshInstance3D hood, MeshInstance3D armour, MeshInstance3D reflector)
+    internal static CockpitLightingRig AddSkyBounce(
+        Node3D root, MeshInstance3D hood, MeshInstance3D armour, MeshInstance3D reflector,
+        Vector3? floodPosition = null)
     {
         foreach (Node node in root.FindChildren("*", "MeshInstance3D", true, false))
         {
@@ -363,15 +435,34 @@ internal sealed class SpitfireCockpit : IHeroCockpit
 
         // Approximate diffuse daylight entering through the rear of the hood.
         // Keep the small fill off the airframe and glass, and let the sun cast real shadows.
-        root.AddChild(new OmniLight3D
+        Color dayColor = new("#dde8fd");
+        const float dayEnergy = 0.20f;
+        var bounce = new OmniLight3D
         {
             Position = new Vector3(0, 0.83f, 0.17f),
-            LightColor = new Color("#dde8fd"),
-            LightEnergy = 0.20f,
+            LightColor = dayColor,
+            LightEnergy = dayEnergy,
             LightSpecular = 0.0f,
             LightCullMask = CockpitBounceLayer,
             OmniRange = 1.55f,
-        });
+        };
+        root.AddChild(bounce);
+
+        var flood = new OmniLight3D
+        {
+            Position = floodPosition ?? new Vector3(0.0f, 0.58f, -0.16f),
+            LightColor = new Color(0.68f, 0.94f, 0.70f),
+            LightEnergy = 0.0f,
+            LightSpecular = 0.12f,
+            LightCullMask = CockpitBounceLayer,
+            OmniRange = 1.65f,
+            OmniAttenuation = 1.15f,
+            ShadowEnabled = false,
+            Visible = false,
+        };
+        root.AddChild(flood);
+
+        return new CockpitLightingRig(bounce, flood, dayColor, dayEnergy);
     }
 
     /// <summary>Showcase-only optical Perspex &amp; Mk II combiner glass for Spitfire LF Mk IX.
@@ -520,6 +611,7 @@ internal sealed class SpitfireCockpit : IHeroCockpit
 
     public void UpdateFrom(AircraftSimulator sim, double delta, Controls controls, double? trueHeadingDegrees)
     {
+        _lightingRig.Update(World.SkyAtmosphereModel.Current.SunElevationDegrees);
         // Use dynamic pressure rather than true airspeed; no pitot compressibility or instrument error.
         SetAngle("NeedleAirspeed", AirspeedAngle(
             Math.Sqrt(2.0 * sim.Telemetry.DynamicPressurePa / Isa.SeaLevelDensityKgM3) * 2.23693629));

@@ -16,13 +16,19 @@ internal sealed class TempestCockpit : IHeroCockpit
     private readonly Dictionary<string, Node3D> _moving;
     private readonly ShaderMaterial _horizon;
     private readonly Vector3 _slipCenter;
+    private readonly SpitfireCockpit.CockpitLightingRig _lightingRig;
 
-    private TempestCockpit(Node3D root, Dictionary<string, Node3D> moving, ShaderMaterial horizon)
+    private TempestCockpit(
+        Node3D root,
+        Dictionary<string, Node3D> moving,
+        ShaderMaterial horizon,
+        SpitfireCockpit.CockpitLightingRig lightingRig)
     {
         Root = root;
         _moving = moving;
         _horizon = horizon;
         _slipCenter = moving["SlipBall"].Position;
+        _lightingRig = lightingRig;
     }
 
     public Node3D Root { get; }
@@ -87,15 +93,17 @@ internal sealed class TempestCockpit : IHeroCockpit
         cabinShadow.CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly;
         structure.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         SpitfireCockpit.SetFinishes(structure);
-        SpitfireCockpit.AddSkyBounce(root, hood, armour, reflector);
+        SpitfireCockpit.CockpitLightingRig lightingRig = SpitfireCockpit.AddSkyBounce(
+            root, hood, armour, reflector, new Vector3(0.0f, 0.60f, -0.08f));
         root.Name = "CockpitInteriorHero";
         parent.AddChild(root);
         GD.Print("[cockpit] Tempest V 3D panel active");
-        return new TempestCockpit(root, moving, horizon);
+        return new TempestCockpit(root, moving, horizon, lightingRig);
     }
 
     public void UpdateFrom(AircraftSimulator sim, double? trueHeadingDegrees)
     {
+        _lightingRig.Update(World.SkyAtmosphereModel.Current.SunElevationDegrees);
         // Use dynamic pressure rather than true airspeed; no pitot compressibility or instrument error.
         SetAngle("NeedleAirspeed", AirspeedAngle(
             Math.Sqrt(2.0 * sim.Telemetry.DynamicPressurePa / Isa.SeaLevelDensityKgM3) * 2.23693629));

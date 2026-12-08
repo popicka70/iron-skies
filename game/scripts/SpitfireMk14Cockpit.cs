@@ -9,7 +9,6 @@ namespace IronSkies.Game;
 /// <summary>Render-only sensors and material bindings for the Griffon XIVe instrument fit.</summary>
 internal sealed class SpitfireMk14Cockpit : IHeroCockpit
 {
-    private const uint CockpitBounceLayer = 1u << 19;
     private static readonly double[] AirspeedMarks = [40, 80, 120, 160, 200, 240, 280, 320, 360, 400, 440, 500];
     private static readonly float[] AirspeedAngles = [-144, -129, -110, -82, -51, -19, 13, 44, 75, 103, 128, 150];
     private const double FeetPerMeter = 3.280839895;
@@ -17,13 +16,19 @@ internal sealed class SpitfireMk14Cockpit : IHeroCockpit
     private readonly Dictionary<string, Node3D> _moving;
     private readonly ShaderMaterial _horizon;
     private readonly Vector3 _slipCenter;
+    private readonly SpitfireCockpit.CockpitLightingRig _lightingRig;
 
-    private SpitfireMk14Cockpit(Node3D root, Dictionary<string, Node3D> moving, ShaderMaterial horizon)
+    private SpitfireMk14Cockpit(
+        Node3D root,
+        Dictionary<string, Node3D> moving,
+        ShaderMaterial horizon,
+        SpitfireCockpit.CockpitLightingRig lightingRig)
     {
         Root = root;
         _moving = moving;
         _horizon = horizon;
         _slipCenter = moving["SlipBall"].Position;
+        _lightingRig = lightingRig;
     }
 
     public Node3D Root { get; }
@@ -84,34 +89,17 @@ internal sealed class SpitfireMk14Cockpit : IHeroCockpit
             SetGlass(gauges, 0.016f, false, 1);
         }
         SetFinishes(structure);
-        AddSkyBounce(root, hood, armour, reflector);
+        SpitfireCockpit.CockpitLightingRig lightingRig = AddSkyBounce(root, hood, armour, reflector);
         root.Name = "CockpitInteriorHero";
         parent.AddChild(root);
         GD.Print("[cockpit] Spitfire F Mk XIVe 3D panel active");
-        return new SpitfireMk14Cockpit(root, moving, horizon);
+        return new SpitfireMk14Cockpit(root, moving, horizon, lightingRig);
     }
 
-    private static void AddSkyBounce(Node3D root, MeshInstance3D hood, MeshInstance3D armour, MeshInstance3D reflector)
+    private static SpitfireCockpit.CockpitLightingRig AddSkyBounce(
+        Node3D root, MeshInstance3D hood, MeshInstance3D armour, MeshInstance3D reflector)
     {
-        foreach (Node node in root.FindChildren("*", "MeshInstance3D", true, false))
-        {
-            if (node is MeshInstance3D mesh && mesh != hood && mesh != armour && mesh != reflector)
-            {
-                mesh.Layers |= CockpitBounceLayer;
-            }
-        }
-
-        // Approximate diffuse daylight entering through the rear of the hood.
-        // Keep the small fill off the airframe and glass, and let the sun cast real shadows.
-        root.AddChild(new OmniLight3D
-        {
-            Position = new Vector3(0, 0.83f, 0.17f),
-            LightColor = new Color("#dde8fd"),
-            LightEnergy = 0.20f,
-            LightSpecular = 0.0f,
-            LightCullMask = CockpitBounceLayer,
-            OmniRange = 1.55f,
-        });
+        return SpitfireCockpit.AddSkyBounce(root, hood, armour, reflector, new Vector3(0.0f, 0.58f, -0.18f));
     }
 
     private static void SetGlass(MeshInstance3D mesh, float opacity, bool reflector, int priority)
@@ -159,6 +147,7 @@ internal sealed class SpitfireMk14Cockpit : IHeroCockpit
 
     public void UpdateFrom(AircraftSimulator sim, double? trueHeadingDegrees)
     {
+        _lightingRig.Update(World.SkyAtmosphereModel.Current.SunElevationDegrees);
         // Use dynamic pressure rather than true airspeed; no pitot compressibility or instrument error.
         SetAngle("NeedleAirspeed", AirspeedAngle(
             Math.Sqrt(2.0 * sim.Telemetry.DynamicPressurePa / Isa.SeaLevelDensityKgM3) * 2.23693629));

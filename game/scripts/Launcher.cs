@@ -33,12 +33,16 @@ public sealed partial class Launcher : Control
     private OptionButton _singleAircraftOption = null!;
     private OptionButton _singleLoadoutOption = null!;
     private OptionButton _singleWeatherOption = null!;
+    private OptionButton _singleTimeOption = null!;
+    private SpinBox _singleTimeSpin = null!;
     private Label _singleWeatherSummary = null!;
     private OptionButton _hostWeatherOption = null!;
     private WeatherLoadResult? _weatherLoadResult;
     private string _selectedWeather = "calm";
     private string _selectedHostWeather = "calm";
+    private double _selectedTimeOfDayHours = TimeOfDayModel.DefaultUtcHours;
     private bool _syncingWeatherPickers;
+    private bool _syncingTimePicker;
     private LineEdit _singleSearch = null!;
     private Button _singleSearchClear = null!;
     private Control _singleCountryPane = null!;
@@ -107,6 +111,7 @@ public sealed partial class Launcher : Control
     private Label _singleAircraftLabel = null!;
     private Label _singleLoadoutLabel = null!;
     private Label _singleWeatherLabel = null!;
+    private Label _singleTimeLabel = null!;
     private Label _singleConditionsLabel = null!;
     private Label _singleCountryHeader = null!;
     private Label? _missionsTitleLabel;
@@ -162,6 +167,8 @@ public sealed partial class Launcher : Control
     private HSlider _hudScaleSlider = null!;
     private Label _hudScaleValueLabel = null!;
     private CheckButton _invertPitchCheck = null!;
+    private Label _settingsFovModeLabel = null!;
+    private OptionButton _cockpitFovModeOption = null!;
     private OptionButton _graphicsQualityOption = null!;
     private OptionButton _colorVisionOption = null!;
     private CheckButton _highContrastCheck = null!;
@@ -297,6 +304,14 @@ public sealed partial class Launcher : Control
         {
             _selectedWeather = initialWeather;
             _selectedHostWeather = initialWeather;
+        }
+        if (TimeOfDayModel.TryParseUtcHours(ReadOption("--time-of-day"), out double cliHours))
+        {
+            _selectedTimeOfDayHours = cliHours;
+        }
+        else if (LaunchConfig.TimeOfDayUtcHours is double launchHours)
+        {
+            _selectedTimeOfDayHours = TimeOfDayModel.ClampUtcHours(launchHours);
         }
 
         BuildUi();
@@ -752,12 +767,12 @@ public sealed partial class Launcher : Control
         };
         loadoutBox.AddChild(_singleLoadoutOption);
 
-        // Weather preset picker + human-readable condition summary.
+        // Weather preset + Time-of-Day picker + human-readable condition summary.
         var weatherRow = new HBoxContainer();
         weatherRow.AddThemeConstantOverride("separation", 12);
         content.AddChild(weatherRow);
 
-        var weatherBox = new VBoxContainer { CustomMinimumSize = new Vector2(260.0f, 0.0f) };
+        var weatherBox = new VBoxContainer { CustomMinimumSize = new Vector2(205.0f, 0.0f) };
         weatherBox.AddThemeConstantOverride("separation", 2);
         weatherRow.AddChild(weatherBox);
         _singleWeatherLabel = new Label { Text = LocalizationService.Tr("single.weather") };
@@ -766,7 +781,7 @@ public sealed partial class Launcher : Control
         weatherBox.AddChild(_singleWeatherLabel);
         _singleWeatherOption = new OptionButton
         {
-            CustomMinimumSize = new Vector2(260.0f, 30.0f),
+            CustomMinimumSize = new Vector2(205.0f, 30.0f),
         };
         _singleWeatherOption.ItemSelected += index =>
         {
@@ -781,6 +796,64 @@ public sealed partial class Launcher : Control
             RefreshSinglePlayerSummary();
         };
         weatherBox.AddChild(_singleWeatherOption);
+
+        var timeBox = new VBoxContainer { CustomMinimumSize = new Vector2(252.0f, 0.0f) };
+        timeBox.AddThemeConstantOverride("separation", 2);
+        weatherRow.AddChild(timeBox);
+        _singleTimeLabel = new Label { Text = LocalizationService.Tr("single.time_of_day") };
+        _singleTimeLabel.AddThemeFontSizeOverride("font_size", 12);
+        _singleTimeLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
+        timeBox.AddChild(_singleTimeLabel);
+
+        var timeControlsRow = new HBoxContainer();
+        timeControlsRow.AddThemeConstantOverride("separation", 6);
+        timeBox.AddChild(timeControlsRow);
+        _singleTimeOption = new OptionButton
+        {
+            CustomMinimumSize = new Vector2(168.0f, 30.0f),
+        };
+        PopulateSingleTimeOptions();
+        _singleTimeOption.ItemSelected += index =>
+        {
+            if (_syncingTimePicker)
+            {
+                return;
+            }
+
+            double hours = _singleTimeOption.GetItemMetadata((int)index).AsDouble();
+            if (hours >= 0.0)
+            {
+                _selectedTimeOfDayHours = TimeOfDayModel.ClampUtcHours(hours);
+                LaunchConfig.TimeOfDayUtcHours = _selectedTimeOfDayHours;
+                SyncSingleTimePicker();
+                RefreshSinglePlayerSummary();
+            }
+        };
+        timeControlsRow.AddChild(_singleTimeOption);
+
+        _singleTimeSpin = new SpinBox
+        {
+            MinValue = TimeOfDayModel.MinUtcHours,
+            MaxValue = TimeOfDayModel.MaxUtcHours,
+            Step = 0.5,
+            Value = _selectedTimeOfDayHours,
+            Suffix = "h",
+            CustomMinimumSize = new Vector2(78.0f, 30.0f),
+        };
+        _singleTimeSpin.ValueChanged += value =>
+        {
+            if (_syncingTimePicker)
+            {
+                return;
+            }
+
+            _selectedTimeOfDayHours = TimeOfDayModel.ClampUtcHours(value);
+            LaunchConfig.TimeOfDayUtcHours = _selectedTimeOfDayHours;
+            SyncSingleTimePicker();
+            RefreshSinglePlayerSummary();
+        };
+        timeControlsRow.AddChild(_singleTimeSpin);
+        SyncSingleTimePicker();
 
         var weatherSummaryBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         weatherSummaryBox.AddThemeConstantOverride("separation", 2);
@@ -967,17 +1040,22 @@ public sealed partial class Launcher : Control
         actions.AddChild(_singleFlyButton);
 
         UiAccessibility.WireHorizontalChain(new Control[] { _singleAircraftOption, _singleLoadoutOption });
+        UiAccessibility.WireHorizontalChain(new Control[] { _singleWeatherOption, _singleTimeOption, _singleTimeSpin });
         UiAccessibility.WireHorizontalChain(new Control[] { _singleSearch, _singleSearchClear });
         UiAccessibility.WireHorizontalChain(new Control[] { _countryList, _locationList });
         UiAccessibility.WireHorizontalChain(new Control[] { _singleBackButton, _singleSettingsButton, _singleMapEditorButton, _singleFlyButton }, wrap: true);
 
         _singleAircraftOption.FocusNeighborBottom = _singleWeatherOption.GetPath();
-        _singleLoadoutOption.FocusNeighborBottom = _singleWeatherOption.GetPath();
+        _singleLoadoutOption.FocusNeighborBottom = _singleTimeOption.GetPath();
         _singleAircraftOption.FocusNeighborTop = _singleBackButton.GetPath();
         _singleLoadoutOption.FocusNeighborTop = _singleFlyButton.GetPath();
 
         _singleWeatherOption.FocusNeighborTop = _singleAircraftOption.GetPath();
         _singleWeatherOption.FocusNeighborBottom = _singleSearch.GetPath();
+        _singleTimeOption.FocusNeighborTop = _singleLoadoutOption.GetPath();
+        _singleTimeOption.FocusNeighborBottom = _singleSearch.GetPath();
+        _singleTimeSpin.FocusNeighborTop = _singleLoadoutOption.GetPath();
+        _singleTimeSpin.FocusNeighborBottom = _singleSearch.GetPath();
 
         _singleSearch.FocusNeighborTop = _singleWeatherOption.GetPath();
         _singleSearch.FocusNeighborBottom = _countryList.GetPath();
@@ -1324,6 +1402,7 @@ public sealed partial class Launcher : Control
         LaunchConfig.Reset();
         LaunchConfig.StartLocation = location.Id;
         LaunchConfig.Weather = _selectedWeather;
+        LaunchConfig.TimeOfDayUtcHours = _selectedTimeOfDayHours;
         LaunchConfig.Globe = location.GlobeOnly;
         LaunchConfig.MapEditor = mapEditor;
         HideSinglePlayer();
@@ -1346,12 +1425,56 @@ public sealed partial class Launcher : Control
             && _weatherLoadResult.Library.TryResolve(_selectedWeather, out WeatherPreset preset)
                 ? preset.DisplayName
                 : _selectedWeather;
+        string timeLabel = TimeOfDayModel.FormatHourMinute(_selectedTimeOfDayHours);
         _singleStatus.Text = LocalizationService.TrFormat(
             "single.summary",
             aircraftName,
             loadout,
             weatherLabel,
+            timeLabel,
             TheatreCatalog.Name(GameSettings.Theatre));
+    }
+
+    private void PopulateSingleTimeOptions()
+    {
+        if (_singleTimeOption is null)
+        {
+            return;
+        }
+
+        _singleTimeOption.Clear();
+        for (int i = 0; i < TimeOfDayModel.Presets.Length; i++)
+        {
+            TimeOfDayPreset preset = TimeOfDayModel.Presets[i];
+            _singleTimeOption.AddItem(preset.DisplayName);
+            _singleTimeOption.SetItemMetadata(i, preset.UtcHours);
+        }
+
+        int customIdx = _singleTimeOption.ItemCount;
+        _singleTimeOption.AddItem(LocalizationService.Tr("single.time_custom"));
+        _singleTimeOption.SetItemMetadata(customIdx, -1.0);
+    }
+
+    private void SyncSingleTimePicker()
+    {
+        if (_singleTimeOption is null || _singleTimeSpin is null)
+        {
+            return;
+        }
+
+        _syncingTimePicker = true;
+        try
+        {
+            _singleTimeSpin.Value = _selectedTimeOfDayHours;
+            int presetIdx = TimeOfDayModel.FindPresetIndexForHours(_selectedTimeOfDayHours);
+            _singleTimeOption.Selected = presetIdx >= 0
+                ? presetIdx
+                : _singleTimeOption.ItemCount - 1;
+        }
+        finally
+        {
+            _syncingTimePicker = false;
+        }
     }
 
     private void ShowSinglePlayer()
@@ -1367,6 +1490,7 @@ public sealed partial class Launcher : Control
         _singleCountryPane.Visible = true;
 
         RefreshWeatherPresets();
+        SyncSingleTimePicker();
         PopulateCountryList();
         PopulateLocationsForCountry(_selectedCountry);
         RefreshSinglePlayerSummary();
@@ -2968,6 +3092,22 @@ public sealed partial class Launcher : Control
         };
         content.AddChild(_graphicsQualityOption);
 
+        // Row 2c: Cockpit FOV control mode
+        _settingsFovModeLabel = new Label { Text = LocalizationService.Tr("settings.cockpit_fov_control") };
+        RegisterFontScale(_settingsFovModeLabel, 13);
+        content.AddChild(_settingsFovModeLabel);
+        _cockpitFovModeOption = new OptionButton { CustomMinimumSize = new Vector2(0.0f, 30.0f) };
+        RegisterFontScale(_cockpitFovModeOption, 14);
+        PopulateCockpitFovModeOptions(_cockpitFovModeOption);
+        _cockpitFovModeOption.ItemSelected += index =>
+        {
+            if (_syncingSettings) return;
+            GameSettings.CockpitFovControlMode =
+                (CockpitFovMode)_cockpitFovModeOption.GetItemMetadata((int)index).AsInt32();
+            GameSettings.Save();
+        };
+        content.AddChild(_cockpitFovModeOption);
+
         // Row 3: Player aircraft | Loadout
         var aircraftRow = new HBoxContainer();
         aircraftRow.AddThemeConstantOverride("separation", 16);
@@ -3264,6 +3404,8 @@ public sealed partial class Launcher : Control
         {
             _volumeSlider,
             _fullscreenCheck,
+            _graphicsQualityOption,
+            _cockpitFovModeOption,
             _aircraftOption,
             _theatreOption,
             _colorVisionOption,
@@ -3281,10 +3423,10 @@ public sealed partial class Launcher : Control
 
         _invertPitchCheck.FocusMode = FocusModeEnum.All;
         _invertPitchCheck.FocusNeighborTop = _hudScaleSlider.GetPath();
-        _invertPitchCheck.FocusNeighborBottom = _loadoutOption.GetPath();
+        _invertPitchCheck.FocusNeighborBottom = _graphicsQualityOption.GetPath();
 
         _loadoutOption.FocusMode = FocusModeEnum.All;
-        _loadoutOption.FocusNeighborTop = _invertPitchCheck.GetPath();
+        _loadoutOption.FocusNeighborTop = _cockpitFovModeOption.GetPath();
         _loadoutOption.FocusNeighborBottom = _theatreOption.GetPath();
 
         _uiTextScaleSlider.FocusMode = FocusModeEnum.All;
@@ -3518,6 +3660,12 @@ public sealed partial class Launcher : Control
             if (_singleAircraftLabel is not null) _singleAircraftLabel.Text = LocalizationService.Tr("single.aircraft");
             if (_singleLoadoutLabel is not null) _singleLoadoutLabel.Text = LocalizationService.Tr("single.loadout");
             if (_singleWeatherLabel is not null) _singleWeatherLabel.Text = LocalizationService.Tr("single.weather");
+            if (_singleTimeLabel is not null) _singleTimeLabel.Text = LocalizationService.Tr("single.time_of_day");
+            if (_singleTimeOption is not null)
+            {
+                PopulateSingleTimeOptions();
+                SyncSingleTimePicker();
+            }
             if (_singleConditionsLabel is not null) _singleConditionsLabel.Text = LocalizationService.Tr("single.conditions");
             if (_singleSearch is not null) _singleSearch.PlaceholderText = LocalizationService.Tr("single.search_placeholder");
             if (_singleSearchClear is not null) _singleSearchClear.Text = LocalizationService.Tr("single.search_clear");
@@ -3541,6 +3689,8 @@ public sealed partial class Launcher : Control
             if (_settingsHudScaleLabel is not null) _settingsHudScaleLabel.Text = LocalizationService.Tr("settings.hud_scale");
             if (_fullscreenCheck is not null) _fullscreenCheck.Text = LocalizationService.Tr("settings.fullscreen");
             if (_invertPitchCheck is not null) _invertPitchCheck.Text = LocalizationService.Tr("settings.invert_pitch");
+            if (_settingsFovModeLabel is not null) _settingsFovModeLabel.Text = LocalizationService.Tr("settings.cockpit_fov_control");
+            if (_cockpitFovModeOption is not null) PopulateCockpitFovModeOptions(_cockpitFovModeOption);
             if (_settingsAircraftLabel is not null) _settingsAircraftLabel.Text = LocalizationService.Tr("settings.player_aircraft");
             if (_settingsLoadoutLabel is not null) _settingsLoadoutLabel.Text = LocalizationService.Tr("settings.loadout");
             if (_settingsTheatreLabel is not null) _settingsTheatreLabel.Text = LocalizationService.Tr("settings.theatre");
@@ -3593,6 +3743,7 @@ public sealed partial class Launcher : Control
             _hudScaleValueLabel.Text = $"{Mathf.RoundToInt(GameSettings.HudScale * 100.0f)}%";
             _invertPitchCheck.ButtonPressed = GameSettings.InvertPitch;
             _graphicsQualityOption.Selected = (int)GameSettings.GraphicsQuality;
+            _cockpitFovModeOption.Selected = (int)GameSettings.CockpitFovControlMode;
             for (int i = 0; i < _theatreOption.ItemCount; i++)
             {
                 if (_theatreOption.GetItemMetadata(i).AsString() == GameSettings.Theatre)
@@ -3619,6 +3770,16 @@ public sealed partial class Launcher : Control
 
         RefreshTheatreStatus();
         NavigateTo(LauncherScreen.Settings);
+    }
+
+    private static void PopulateCockpitFovModeOptions(OptionButton option)
+    {
+        option.Clear();
+        option.AddItem(LocalizationService.Tr("settings.cockpit_fov_presets"));
+        option.SetItemMetadata(0, (int)CockpitFovMode.Presets);
+        option.AddItem(LocalizationService.Tr("settings.cockpit_fov_axis"));
+        option.SetItemMetadata(1, (int)CockpitFovMode.JoystickAxis);
+        option.Selected = (int)GameSettings.CockpitFovControlMode;
     }
 
     private void NavigateTo(LauncherScreen screen)
