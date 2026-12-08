@@ -1,0 +1,21 @@
+{
+  "id": "06-pas-de-calais-ramrod",
+  "title": "06 - Pas-de-Calais Ramrod",
+  "theatre": "europe-1944",
+  "aircraft": "tempest-v",
+  "weather": "north-sea-gale",
+  "spawn_lat": 51.1279,
+  "spawn_lon": 1.3134,
+  "altitude_m": 2400.0,
+  "heading_deg": 135.0,
+  "bandits": 4,
+  "escorts": 2,
+  "bomber_count": 0,
+  "strike_targets": 0,
+  "time_limit_s": 1080.0,
+  "briefing": "Cross the Strait of Dover in a Hawker Tempest V through North Sea gale conditions to sweep Fw 190 patrols over Pas-de-Calais.",
+  "objectives": [
+    "AirCombat",
+    "ReturnToBase"
+  ]
+}

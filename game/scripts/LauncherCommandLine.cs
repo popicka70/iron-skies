@@ -42,6 +42,7 @@ public static class LauncherCommandLine
         "--gunner-shots",
         "--loadout",
         "--menu-shot",
+        "--mission-id",
         "--quit-after",
         "--record",
         "--replay",

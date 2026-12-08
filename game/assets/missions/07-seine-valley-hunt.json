@@ -1,0 +1,21 @@
+{
+  "id": "07-seine-valley-hunt",
+  "title": "07 - Seine Valley Free Hunt",
+  "theatre": "europe-1944",
+  "aircraft": "p51d-25",
+  "weather": "clear-summer",
+  "spawn_lat": 49.4177,
+  "spawn_lon": 1.095,
+  "altitude_m": 2800.0,
+  "heading_deg": 115.0,
+  "bandits": 4,
+  "escorts": 3,
+  "bomber_count": 0,
+  "strike_targets": 0,
+  "time_limit_s": 1080.0,
+  "briefing": "Long-range P-51D-25 Mustang fighter sweep along the Seine bend past Rouen toward Paris; destroy hostile fighters and return safely.",
+  "objectives": [
+    "AirCombat",
+    "ReturnToBase"
+  ]
+}

@@ -169,7 +169,7 @@ continuous streaming.
 - [x] Bomber intercept formation (placeholder Ju 88) and AI wingmen
 - [x] Multiple AI bandits (0-6) with per-aircraft damage and smoke
 - [x] Objective/mission framework with Supply Dump Strike and Free Hunt
-- [ ] Mission editor + 10 scripted missions; lightweight campaign
+- [x] Mission editor + 10 scripted missions; lightweight campaign
 - [x] Settings: master volume, fullscreen and persistence
 - [x] Key rebinding, HUD scale and invert-pitch accessibility
 - [x] UI/UX pass and broader accessibility

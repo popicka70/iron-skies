@@ -1,0 +1,22 @@
+{
+  "id": "09-ardennes-winter-strike",
+  "title": "09 - Ardennes Winter Counter-Strike",
+  "theatre": "europe-1944",
+  "aircraft": "p47d-25",
+  "weather": "alpine-winter-snowstorm",
+  "spawn_lat": 50.6326,
+  "spawn_lon": 5.5797,
+  "altitude_m": 700.0,
+  "heading_deg": 150.0,
+  "bandits": 2,
+  "escorts": 1,
+  "bomber_count": 0,
+  "strike_targets": 4,
+  "time_limit_s": 1200.0,
+  "briefing": "Winter 1944 over the Ardennes shoulder near Liege: strike advancing supply vehicles, fend off defending fighters, and recover safely.",
+  "objectives": [
+    "StrikeDump",
+    "AirCombat",
+    "ReturnToBase"
+  ]
+}
