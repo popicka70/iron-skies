@@ -855,11 +855,11 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
   comparable kept blocks without raising cell ceilings. Review the remaining
   empty urban blocks in Piraeus separately from the port. Support fixed-AGL
   P12 paths in globe mode, then verify the same Athens path with and without fill.
-- [ ] R30b/R30c column 4 follow-ups: the Poltava Round Square and Holy Cross
+- [x] R30b/R30c column 4 follow-ups: the Poltava Round Square and Holy Cross
   Monastery (34.55-34.58 E) belong to `ukraine-west-1944`'s clip and Soroca
   Fortress falls inside the Geofabrik Ukraine border buffer, which
-  `ukraine-west-1944` owns before `moldova-1944`; add them to that lane (or
-  fix the ownership rule) rather than forcing them into these regions.
+  `ukraine-west-1944` owns before `moldova-1944`; added under `ukraine-west-1944`
+  without altering ownership rules.
 - [x] R23 column 4 follow-ups from the region notes: St John's Archcathedral
   and the Warsaw Old Town Barbican/defensive walls (mid-June 1944 pre-Uprising
   state), Kraków Wawel under `poland-west-1944`, Giżycko Boyen Fortress, and
@@ -874,6 +874,7 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 
 ## Changelog
 
+- 2026-12-08 — R30 (`ukraine-west-1944`) column 4 follow-ups: authored `poltava-round-square` (intact 17 m Monument of Glory + 8 September-1943 fire-gutted roofless civic shells), `poltava-holy-cross-monastery` (seven-domed Cathedral + 1786 Bell Tower + Trinity Refectory Church), and `soroca-fortress` (mid-1944 open/roofless circular Dniester limestone fortress prior to 2014–2015 roofs), with `replace_generic = false`, `precincts.tres` Polygons/Silhouettes, isolated `--landmarks-only` rebuild (`14` landmarks, digest `b3284d47…`, `0 issue(s)`), regenerated starts (`414` total), `--globe` noon captures + studio renders in `docs/media/structures/`, and ADR-0015 / PD-CC0-CC BY citations.
 - 2026-12-08 — on `feature/0010-p9-r26-athens-coverage` — **P9/R26 Athens block coverage, Piraeus urban core vs port, and matched `--globe --structures-test` verification**:
   - `tools/mapgen/structure_fill.py`: added optional `plot_gap_m` (default `[1, 3]`) and per-site `block_coverage` on `post_war_estates.site` / `fill.landuse_sites` (falling back to `[fill].block_coverage`), enforced `block_coverage` stopping on `row=0` perimeter plots so low-density/partially kept blocks do not overfill, prioritized `block is not None` perimeter/rear/courtyard plots ahead of unclosed roadsides when `block_coverage` is active, calculated exact intersecting-street corner clearance in `_block_plots`, added perimeter-inward courtyard tiers and compact rear wings (`9×9` fallback) in `_courtyard_plots`, and allowed `landuse_sites` to restore `fill_after` (`levels`) drops alongside `landuse` drops while `EXCLUDED_AREAS` (`harbour`, `port`, `industrial`, `railway`) and `fill = false` sites remain excluded. Existing no-fill and non-`block_coverage` regions are unchanged (verified by `tests/python/test_structures_fixture.py`, 55 tests incl. two new P9 tests).
   - `tools/mapgen/era/elliniko.toml`: matched Greek urban footprints (`frontage_m = [10, 15]`, `depth_m = [12, 18]`, `setback_m = [0.8, 1.6]`, `plot_gap_m = [0.5, 1.0]`, ceilings unchanged at `10,000` records / `145,000` tris), tuned per-site `block_coverage` to local reference medians (Kypseli `0.62`, Peristeri `0.58`, Nea Smyrni `0.48`, Kallithea `0.55`, Marousi `0.36`, Thessaloniki `0.46`, Psyrri `0.59`, Historic market `0.55`), and added two Piraeus urban circles (`Piraeus central urban core` at `37.9432, 23.6452` `r = 620 m`, `Piraeus Terpsithea and Zea west` at `37.9380, 23.6402` `r = 320 m`, both `0.44`).
