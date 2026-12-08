@@ -75,10 +75,119 @@ def _skirt_band(m, x0, y0, x1, y1, ux, uy, ox, oy, ztop, otop, zbot,
     m.prism(bottom, top, mat)
 
 
+def _panel(m, cx, cy, ux, uy, ox, oy, z, w, h, mat, *, off=0.03):
+    a = (cx - ux * w * .5 + ox * off, cy - uy * w * .5 + oy * off)
+    b = (cx + ux * w * .5 + ox * off, cy + uy * w * .5 + oy * off)
+    m.add([(b[0], b[1], z), (a[0], a[1], z),
+           (a[0], a[1], z + h), (b[0], b[1], z + h)],
+          [(0, 1, 2, 3)], mat)
+
+
+def _arch_panel(m, cx, cy, ux, uy, ox, oy, z, w, h, void, dress, lod):
+    """Round-headed opening: dark reveal plus a stone archivolt."""
+    n = (8, 5, 3)[lod]
+    r = w * .5
+    prof = [(-r, 0.0), (r, 0.0), (r, h - r)]
+    prof += [(r * math.cos(math.pi * i / n),
+              h - r + r * math.sin(math.pi * i / n)) for i in range(1, n)]
+    prof += [(-r, h - r)]
+    m.add([(cx + ux * u + ox * .05, cy + uy * u + oy * .05, z + v)
+           for u, v in prof], [tuple(range(len(prof)))], void)
+    for a, b in zip(prof, prof[1:] + prof[:1]):
+        m.beam((cx + ux * a[0] + ox * .10, cy + uy * a[0] + oy * .10,
+                z + a[1]),
+               (cx + ux * b[0] + ox * .10, cy + uy * b[0] + oy * .10,
+                z + b[1]), .30, dress)
+
+
+def _ring_edges():
+    sgn = 1.0 if sum(RING[i][0] * RING[i + 1][1] -
+                     RING[i + 1][0] * RING[i][1]
+                     for i in range(len(RING) - 1)) > 0 else -1.0
+    for i in range(len(RING) - 1):
+        (x0, y0), (x1, y1) = RING[i], RING[i + 1]
+        dx, dy = x1 - x0, y1 - y0
+        ln = math.hypot(dx, dy)
+        if ln < 0.5:
+            continue
+        ux, uy = dx / ln, dy / ln
+        yield x0, y0, x1, y1, ux, uy, sgn * uy, -sgn * ux, ln, i
+
+
+def _wall_band(m, z0, z1, depth, mat):
+    for x0, y0, x1, y1, ux, uy, ox, oy, ln, _ in _ring_edges():
+        ring = [(x0, y0, z0), (x1, y1, z0),
+                (x1 + ox * depth, y1 + oy * depth, z0),
+                (x0 + ox * depth, y0 + oy * depth, z0)]
+        m.prism(ring, [(x, y, z1) for x, y, _ in ring], mat)
+
+
+def _quoins(m, stone, stone_dark, lod):
+    """Dressed alternating corner quoins at every ring vertex."""
+    if lod == 2:
+        return
+    seen = set()
+    for x, y in RING:
+        key = (round(x, 1), round(y, 1))
+        if key in seen:
+            continue
+        seen.add(key)
+        for k in range(6 if lod == 0 else 3):
+            z = 1.4 + k * 1.65
+            off = 0.10 if k % 2 else 0.16
+            mat = stone_dark if k % 2 else stone
+            _box(m, x - .42 - off, x + .42 + off, y - .42 - off,
+                 y + .42 + off, z, z + 1.55, mat)
+
+
+def _arcade(m, x0, x1, y, thick, z0, z1, bays, stone, stone_dark, void, dress,
+            lod, *, facing=-1):
+    """Low ruined gallery arcade: piers with round-headed openings."""
+    if lod == 2:
+        return
+    n = max(1, bays)
+    bw = (x1 - x0) / n
+    nx, ny = 0.0, facing
+    for k in range(n + 1):
+        px = x0 + bw * k
+        m.prism([(px - .38, y - thick / 2, z0), (px + .38, y - thick / 2, z0),
+                 (px + .38, y + thick / 2, z0), (px - .38, y + thick / 2, z0)],
+                [(px - .38, y - thick / 2, z1), (px + .38, y - thick / 2, z1),
+                 (px + .38, y + thick / 2, z1), (px - .38, y + thick / 2, z1)],
+                stone)
+    for k in range(n):
+        cx = x0 + bw * (k + .5)
+        _arch_panel(m, cx, y + ny * thick / 2, 1, 0, 0, ny,
+                    z0 + .6, bw * .58, z1 - z0 - 1.2, void, dress, lod)
+        _box(m, cx - bw * .30, cx + bw * .30, y - thick / 2 - .10,
+             y + thick / 2 + .10, z0 + .5, z0 + .8, dress)
+
+
+def _clock_belfry(m, tx, ty, stone, stone_dark, void, dress, lod):
+    """Open arched belfry stage on the 1811-12 clock tower."""
+    if lod == 2:
+        return
+    px, py = 2.2, 2.2
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            _box(m, tx + sx * px - .55, tx + sx * px + .55,
+                 ty + sy * py - .55, ty + sy * py + .55, 19.4, 23.0, stone)
+    for ox, oy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        cx = tx + ox * 1.72
+        cy = ty + oy * 1.72
+        ux, uy = -oy, ox
+        _arch_panel(m, cx, cy, ux, uy, ox, oy, 19.8, 1.35, 2.8,
+                    void, dress, lod)
+    _box(m, tx - 2.35, tx + 2.35, ty - 2.35, ty + 2.35, 22.6, 23.6, stone_dark,
+         top=(2.0, 2.0))
+
+
 def build(m, lod):
     stone = material("Grey limestone", (0.31, 0.29, 0.25), 0.93)
     stone_dark = material("Weathered limestone", (0.24, 0.22, 0.19), 0.95)
     rubble = material("Rubble core", (0.21, 0.19, 0.16), 0.96)
+    dress = material("Dressed limestone", (0.36, 0.34, 0.295), 0.90)
+    water = material("Cistern water", (0.035, 0.045, 0.050), 0.55)
     # Authored battered ridge skirt: it stands in front of the runtime
     # max_skirt earth curtain (which is coplanar with the wall face) and
     # reaches below the lowest ring sample (-44 m on the local GLO-90 ridge),
@@ -120,9 +229,31 @@ def build(m, lod):
         ext_top = min(0.30, 0.45 * length)
         ext_bottom = min(1.20, 0.45 * length)
         _skirt_band(m, x0, y0, x1, y1, ux, uy, -nx, -ny,
-                    0.8, 0.05, -20.0, 0.55, ext_top, rock)
+                    0.8, 0.03, -20.0, 0.45, ext_top, rock)
         _skirt_band(m, x0, y0, x1, y1, ux, uy, -nx, -ny,
-                    -20.0, 0.55, z_base, 1.15, ext_bottom, rock_dark)
+                    -20.0, 0.45, z_base, 0.95, ext_bottom, rock_dark)
+
+    # --- Outer-wall relief (round 13) -------------------------------------
+    # Weathered ashlar course strips, cordon string-courses and dressed
+    # corner quoins break up the flat battered faces.
+    if lod < 2:
+        for k, zz in enumerate((3.2, 7.2, 11.2, 14.0)):
+            if lod == 1 and k % 2:
+                continue
+            for x0, y0, x1, y1, ux, uy, ox, oy, ln, _ in _ring_edges():
+                _panel(m, (x0 + x1) * .5, (y0 + y1) * .5, ux, uy, ox, oy,
+                       zz, max(.4, ln - .25), .22,
+                       stone_dark if k % 2 else rubble, off=.02)
+        _wall_band(m, 6.2, 6.55, 0.05, dress)
+        _wall_band(m, 12.2, 12.55, 0.05, dress)
+    _quoins(m, stone, stone_dark, lod)
+    if lod < 2:
+        for x0, y0, x1, y1, ux, uy, ox, oy, ln, _ in _ring_edges():
+            n = max(1, int(ln / 9.0))
+            for k in range(n):
+                t = (k + .5) / n
+                cx, cy = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+                _panel(m, cx, cy, ux, uy, ox, oy, 7.6, .7, 1.45, void)
 
     # Five large towers/bastions around the circuit (open tops).
     for idx, rr in [(4, 6.0), (22, 7.0), (46, 6.5), (62, 7.5), (88, 6.0),
@@ -130,6 +261,50 @@ def build(m, lod):
         x, y = RING[idx]
         _cyl(m, x, y, rr, z_base, 18.0, segs, stone)
         _cyl(m, x, y, rr - 1.0, 18.0, 19.0, segs, rubble)
+        if lod < 2:
+            for zz in (6.2, 12.2):
+                _cyl(m, x, y, rr + .07, zz, zz + .32, segs, dress)
+            for a in (0.0, math.pi * .5, math.pi, math.pi * 1.5):
+                dx, dy = math.cos(a), math.sin(a)
+                _panel(m, x + (rr + .02) * dx, y + (rr + .02) * dy,
+                       -dy, dx, dx, dy, 8.4, 1.4, 1.15, void)
+                _panel(m, x + (rr + .02) * dx, y + (rr + .02) * dy,
+                       -dy, dx, dx, dy, 14.6, 1.1, .9, void)
+        if lod == 0:
+            # dressed quoin blocks up the bastion flanks
+            for a in (math.pi * .25, math.pi * .75, math.pi * 1.25,
+                      math.pi * 1.75):
+                bx = x + (rr - .15) * math.cos(a)
+                by = y + (rr - .15) * math.sin(a)
+                for k in range(3):
+                    mat = stone_dark if k % 2 else dress
+                    _box(m, bx - .40, bx + .40, by - .40, by + .40,
+                         2.0 + k * 3.0, 4.3 + k * 3.0, mat)
+
+    # --- Interior: ruined artillery casemates and gallery arcades --------
+    if lod < 2:
+        # low casemate arcade along the inner north curtain
+        _arcade(m, -118.0, -82.0, 7.0, 1.3, 0.0, 6.2, 4, stone, stone_dark,
+                void, dress, lod)
+        _arcade(m, 176.0, 216.0, 10.0, 1.1, 0.0, 5.4, 4, stone, stone_dark,
+                void, dress, lod)
+        # rubble-filled casemate stubs in the south ward
+        for cx in (-60.0, -30.0, 0.0, 30.0):
+            _box(m, cx, cx + 10.0, -20.0, -16.0, 0.0, 3.6, rubble)
+            _box(m, cx + .4, cx + 9.6, -19.6, -16.4, 3.6, 4.1, stone_dark)
+        # stone cistern wellhead and parapet inside the ward
+        _cyl(m, -18.0, 14.0, 3.1, 0.0, 1.15, 16, stone)
+        _cyl(m, -18.0, 14.0, 2.65, 1.05, 1.10, 16, water)
+        for sx in (-1, 1):
+            _box(m, -18.0 + sx * 2.2 - .25, -18.0 + sx * 2.2 + .25,
+                 14.0 - .25, 14.0 + .25, 1.1, 3.4, dress)
+        _box(m, -20.6, -15.4, 13.75, 14.25, 3.2, 3.6, dress)
+        # ruined period magazine vault ribs in the western ward
+        for k in range(3):
+            _box(m, -180.0 + k * 12.0, -178.6 + k * 12.0, 0.0, 12.0,
+                 0.0, 4.6, stone)
+            _box(m, -180.0 + k * 12.0, -164.0 + k * 12.0, 0.0, 1.4,
+                 4.6, 5.2, stone_dark)
 
     # 1932 prison block in the northern wing (rectangle inside the walls).
     _box(m, 120.0, 160.0, -22.0, 8.0, z_base, 11.0, stone)
@@ -137,15 +312,19 @@ def build(m, lod):
     if lod <= 1:
         for k in range(6):
             _box(m, 124.0 + k * 6.0, 126.0 + k * 6.0, 8.2, 8.5, 4.0, 8.0, void)
+        for k in range(4):
+            _box(m, 126.0 + k * 8.0, 127.6 + k * 8.0, -23.8, -23.2,
+                 4.0, 8.0, void)
 
-    # 1811-12 clock tower on the eastern prow.
+    # 1811-12 clock tower on the eastern prow with an open belfry stage.
     tx, ty = 250.0, 0.0
     _box(m, tx - 3.0, tx + 3.0, ty - 3.0, ty + 3.0, z_base, 19.0, stone)
     _box(m, tx - 3.4, tx + 3.4, ty - 3.4, ty + 3.4, 18.4, 19.4, stone_dark)
-    _box(m, tx - 2.2, tx + 2.2, ty - 2.2, ty + 2.2, 19.4, 23.0, stone)
-    _box(m, tx - 2.5, tx + 2.5, ty - 2.5, ty + 2.5, 22.6, 23.6, tile, top=(2.0, 2.0))
-    if lod <= 1:
-        _box(m, tx - 0.8, tx + 0.8, ty + 2.2, ty + 2.45, 20.0, 21.6, void)
+    if lod < 2:
+        _clock_belfry(m, tx, ty, stone, stone_dark, void, dress, lod)
+    else:
+        _box(m, tx - 2.2, tx + 2.2, ty - 2.2, ty + 2.2, 19.4, 23.0, stone)
+        _box(m, tx - 2.5, tx + 2.5, ty - 2.5, ty + 2.5, 22.6, 23.6, tile)
 
 
 if __name__ == "__main__":

@@ -43,7 +43,53 @@ def make_materials():
         "ruin_top": material("TrakaiRuinCrest", (0.105, 0.072, 0.055), 0.97),
         "rubble": material("TrakaiRubble", (0.115, 0.068, 0.048), 0.97),
         "yard": material("TrakaiCourtyard", (0.095, 0.102, 0.075), 0.96),
+        "dress": material("TrakaiDressedStone", (0.205, 0.185, 0.155), 0.94),
+        "void": material("TrakaiWindowVoid", (0.045, 0.040, 0.035), 0.98,
+                         double_sided=True),
+        "cobble": material("TrakaiCobbles", (0.155, 0.150, 0.132), 0.97),
+        "step": material("TrakaiWeatheredStep", (0.195, 0.185, 0.158), 0.96),
     }
+
+
+def _stepped_gable(m, x0, x1, y0, y1, z0, mats, *, steps=4, rise=4.4):
+    """Broken stepped brick gable on a roofless palace end wall."""
+    ym = 0.5 * (y0 + y1)
+    half = 0.5 * (y1 - y0)
+    for k in range(steps):
+        w = half * (1.0 - k / (steps + 1.0))
+        z = z0 + rise * k / steps
+        m.block(0.5 * (x0 + x1), ym, z, x1 - x0, 2.0 * w,
+                0.85 if k else rise / steps, mats["brick"])
+        m.block(0.5 * (x0 + x1), ym, z + (0.85 if k else rise / steps),
+                x1 - x0 + 0.10, 2.0 * w + 0.10, 0.22, mats["step"])
+
+
+def _joist_ledges(m, x0, x1, y, z, mats, *, n=8, step=2.2, inward=1.0):
+    """Broken stone corbels / rotted joist ledges inside an unroofed hall."""
+    for k in range(n):
+        cx = x0 + (x1 - x0) * (k + .5) / n
+        ln = 0.55 + 0.55 * (0.5 + 0.5 * math.sin((k + 1) * 2.1))
+        m.block(cx, y, z, 0.36, ln, 0.32, mats["fieldstone"])
+        if k % 3 == 0:
+            m.block(cx, y + inward * (0.4 + ln), z - 0.5, 0.30,
+                    0.55, 0.95, mats["ruin_top"])
+
+
+def _cobble_steps(m, x0, x1, y, z0, mats, *, steps=3):
+    """Weathered cobbled step flight on the courtyard/shore edge."""
+    for k in range(steps):
+        m.block(0.5 * (x0 + x1), y - k * 0.75, z0 + k * 0.24,
+                x1 - x0, 0.95, 0.24, mats["cobble"])
+        m.block(0.5 * (x0 + x1), y - k * 0.75, z0 + k * 0.24 + 0.24,
+                x1 - x0 + 0.06, 1.01, 0.05, mats["step"])
+
+
+def _disc(m, cx, cy, nx, ny, z, r, mat, sides=8):
+    tx, ty = -ny, nx
+    m.add([(cx + tx * r * math.cos(math.tau * i / sides),
+            cy + ty * r * math.cos(math.tau * i / sides),
+            z + r * math.sin(math.tau * i / sides)) for i in range(sides)],
+          [tuple(range(sides))], mat)
 
 
 def add_ruin_wall(m, x0, y0, x1, y1, z_stone, z_brick, thick, n_bays, mats, *, lod=0, seed=0, broken=True, keep=False):
@@ -52,6 +98,7 @@ def add_ruin_wall(m, x0, y0, x1, y1, z_stone, z_brick, thick, n_bays, mats, *, l
     L = math.hypot(dx, dy)
     if L < 0.4:
         return
+    ux, uy = dx / L, dy / L
     nx, ny = -dy / L * (thick / 2.0), dx / L * (thick / 2.0)
 
     def seg(t0, t1, za, zb, mat):
@@ -90,6 +137,41 @@ def add_ruin_wall(m, x0, y0, x1, y1, z_stone, z_brick, thick, n_bays, mats, *, l
             # Stepped broken-brick corbels / interior pier ribs at bay divisions
             seg(u0, u0 + pw * 0.65, z_stone, sill + 0.35, mats["ruin_top"])
             seg(u1 - pw * 0.65, u1, z_stone, sill + 0.35, mats["ruin_top"])
+
+        # --- Pointed Brick-Gothic lancet reveal --------------------------
+        # A stone sill, two raking brick orders meeting at a point, and a
+        # trefoil oculus at the apex.  The reveal stays inside the wall.
+        if lod < 2:
+            ox_, oy_ = nx / (thick / 2.0), ny / (thick / 2.0)
+            oa, ob = u0 + pw * 0.9, u1 - pw * 0.9
+            cxa, cya = x0 + dx * oa, y0 + dy * oa
+            cxb, cyb = x0 + dx * ob, y0 + dy * ob
+            seg(oa, ob, sill - 0.35, sill + 0.12, mats["dress"])
+            spring = sill + max(1.2, (top_h - 1.4 - sill) * 0.52)
+            apex = top_h - 1.55
+            cmx, cmy = x0 + dx * (0.5 * (oa + ob)), y0 + dy * (0.5 * (oa + ob))
+            for sgn in (-1, 1):
+                offx, offy = ox_ * (thick / 2.0 + 0.02) * sgn, oy_ * (thick / 2.0 + 0.02) * sgn
+                m.beam((cxa + offx, cya + offy, spring),
+                       (cmx + offx, cmy + offy, apex), .34, mats["brick"],
+                       depth=.30)
+                m.beam((cmx + offx, cmy + offy, apex),
+                       (cxb + offx, cyb + offy, spring), .34, mats["brick"],
+                       depth=.30)
+                if lod == 0:
+                    m.beam((cxa + offx, cya + offy, spring + .02),
+                           (cmx + offx, cmy + offy, apex + .02), .16,
+                           mats["ruin_top"], depth=.16)
+                    m.beam((cmx + offx, cmy + offy, apex + .02),
+                           (cxb + offx, cyb + offy, spring + .02), .16,
+                           mats["ruin_top"], depth=.16)
+                    _disc(m, cmx + offx, cmy + offy, ox_, oy_, apex - 0.55,
+                          .30, mats["void"], 8)
+                    # two small side cusps make the trefoil read at close range
+                    _disc(m, cmx + offx - ux * .34, cmy + offy - uy * .34,
+                          ox_, oy_, apex - 0.72, .20, mats["void"], 8)
+                    _disc(m, cmx + offx + ux * .34, cmy + offy + uy * .34,
+                          ox_, oy_, apex - 0.72, .20, mats["void"], 8)
 
 
 def build(m, lod):
@@ -148,6 +230,39 @@ def build(m, lod):
     add_ruin_wall(m, +13.0, -3.4, +13.0, +4.7, 4.5, 8.5, 1.4, 1, mats, lod=lod, seed=31)
     # Grass/earth courtyard floor inside inner court
     m.block(+4.0, +0.6, BASE, 18.0, 8.2, -BASE + 0.15, mats["yard"])
+
+    # --- 5. Round-13 masonry articulation --------------------------------
+    if lod < 2:
+        # Broken stepped brick gables on the four palace end walls.
+        _stepped_gable(m, 17.0, 18.9, 4.7, 19.5, 13.6, mats,
+                       steps=5 if lod == 0 else 3, rise=4.4)
+        _stepped_gable(m, -11.4, -9.6, 4.7, 19.5, 14.8, mats,
+                       steps=5 if lod == 0 else 3, rise=3.9)
+        _stepped_gable(m, 17.1, 19.0, -19.5, -3.4, 12.6, mats,
+                       steps=5 if lod == 0 else 3, rise=4.0)
+        _stepped_gable(m, -10.1, -8.3, -19.5, -3.4, 14.6, mats,
+                       steps=5 if lod == 0 else 3, rise=3.8)
+        # Broken stone corbels / rotted joist ledges inside the unroofed halls.
+        _joist_ledges(m, -8.0, 16.5, 18.6, 8.4, mats, n=9, inward=-1)
+        _joist_ledges(m, -8.0, 16.5, 5.5, 9.2, mats, n=9, inward=1)
+        _joist_ledges(m, -7.0, 17.0, -18.6, 8.0, mats, n=9, inward=1)
+        _joist_ledges(m, -7.0, 17.0, -4.2, 8.8, mats, n=9, inward=-1)
+        if lod == 0:
+            _joist_ledges(m, -17.4, -5.6, 6.0, 13.4, mats, n=4, inward=-1)
+            _joist_ledges(m, -17.4, -5.6, -4.8, 13.0, mats, n=4, inward=1)
+        # Weathered cobbled courtyard and shoreline masonry steps.
+        _cobble_steps(m, 5.0, 17.2, 4.2, 0.10, mats, steps=3)
+        _cobble_steps(m, 5.0, 17.2, -3.2, 0.10, mats, steps=3)
+        _cobble_steps(m, 16.4, 17.9, 2.0, 0.10, mats, steps=4)
+        if lod == 0:
+            # A short broken flight down from the north hall into the court.
+            for k in range(4):
+                m.block(12.6, 4.7 - k * 0.42, 0.20 + k * 0.30,
+                        2.4, 0.46, 0.30, mats["cobble"])
+            # Shoreline revetment coping along the east island edge.
+            for k in range(5):
+                m.block(17.65, -2.6 + k * 1.55, 0.0, 0.55, 1.5, 0.55,
+                        mats["step"])
 
 
 if __name__ == "__main__":
