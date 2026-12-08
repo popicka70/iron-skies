@@ -136,12 +136,18 @@ public static class AeroModel
     /// </param>
     public static double PitchMomentCoefficient(
         AircraftDefinition d, double alpha, double elevator, double pitchRateHat, double mach = 0.0) =>
-        PitchMomentCoefficient(d, alpha, elevator, pitchRateHat, mach, 0.0);
+        PitchMomentCoefficient(d, alpha, elevator, pitchRateHat, mach, 0.0, 0.0, 0.0);
 
     /// <summary>Pitch-moment coefficient from the table (or linear model) plus elevator and downwash lag.</summary>
     public static double PitchMomentCoefficient(
         AircraftDefinition d, double alpha, double elevator, double pitchRateHat, double mach,
-        double alphaDotHat)
+        double alphaDotHat) =>
+        PitchMomentCoefficient(d, alpha, elevator, pitchRateHat, mach, alphaDotHat, 0.0, 0.0);
+
+    /// <summary>Pitch-moment coefficient from the table (or linear model) plus elevator, downwash lag, flaps and gear.</summary>
+    public static double PitchMomentCoefficient(
+        AircraftDefinition d, double alpha, double elevator, double pitchRateHat, double mach,
+        double alphaDotHat, double flaps, double gear)
     {
         double cm = d.Table is { } table
             ? table.CmAt(DeterministicMath.Clamp(alpha, table.MinAlphaRad, table.MaxAlphaRad), mach)
@@ -157,6 +163,14 @@ public static class AeroModel
         if (d.CmAlphaDot != 0.0)
         {
             result += d.CmAlphaDot * alphaDotHat;
+        }
+        if (d.CmFlapsPerUnit != 0.0 && flaps != 0.0)
+        {
+            result += d.CmFlapsPerUnit * flaps;
+        }
+        if (d.CmGear != 0.0 && gear != 0.0)
+        {
+            result += d.CmGear * gear;
         }
 
         return result;

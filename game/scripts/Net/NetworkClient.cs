@@ -98,8 +98,9 @@ public sealed partial class NetworkClient : Node
     }
 
     /// <summary>
-    /// Sends the all-axis-trim type-14 input frame. The type-1/type-12 encoders remain
-    /// available for old-client fixtures; the new server decoder accepts all three.
+    /// Sends the type-15 input frame carrying all three trim axes, differential brakes,
+    /// and store flags. Legacy type-1/12/14 encoders remain available for old-client fixtures;
+    /// the server decoder accepts all four.
     /// </summary>
     public void SendControls(
         Controls controls, double delta, uint ackTick)
@@ -113,7 +114,7 @@ public sealed partial class NetworkClient : Node
         _sendTimer = 0.0;
         LastAckTick = ackTick;
         var frame = new NetControlFrame(++_sequence, ackTick, controls);
-        byte[] data = NetProtocol.EncodeInputTrim(frame);
+        byte[] data = NetProtocol.EncodeInputBrakes(frame);
         _multiplayer.SendBytes(data, 1, MultiplayerPeer.TransferModeEnum.Unreliable, 1);
     }
 
