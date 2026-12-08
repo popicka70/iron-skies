@@ -9,11 +9,14 @@ view per species) built by compositing the exact same foliage clusters so near
 and mid tiers share identical per-species hue, saturation and foliage grain.
 
     python3 tools/textures/gen_forest_textures.py
+    python3 tools/textures/gen_forest_textures.py --winter-only
     python3 tools/textures/gen_forest_textures.py --preview out.png
 
 Outputs (in-house procedural, LICENSE-ASSETS.md):
-    game/assets/forest/textures/leaf_atlas.png       1024x1024 RGBA, 4x4 cells
-    game/assets/forest/textures/impostor_atlas.png   1792x1280 RGBA, 7 cols x (512+512+256)
+    game/assets/forest/textures/leaf_atlas.png          1024x1024 RGBA, 4x4 cells
+    game/assets/forest/textures/impostor_atlas.png      1792x1280 RGBA, 7 cols x (512+512+256)
+    game/assets/forest/textures/leaf_winter_atlas.png   1024x1024 RGBA, 4x4 cells (leaf-off broadleaf + evergreen conifers)
+    game/assets/forest/textures/impostor_winter_atlas.png 1792x1280 RGBA, 7 cols (winter bare branches + evergreen conifers)
 """
 
 from __future__ import annotations
@@ -472,18 +475,295 @@ def build_impostor_atlas(species: list[dict],
     return atlas
 
 
+def render_winter_twig_cell(kind: str, seed: int, dense_core: bool = False) -> Image.Image:
+    """Render one isolated 256x256 bare winter twig/branch cluster (leaf-off deciduous)."""
+    rng = random.Random(seed + 9001)
+    size = ATLAS_CELL
+    half = size * 0.5
+    max_r = size * 0.425
+    cell = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(cell)
+
+    if kind == "birch":
+        inner_col = (146, 140, 130, 255)
+        outer_col = (72, 60, 52, 255)
+        bud_col = (84, 70, 56, 240)
+    else:
+        inner_col = (68, 58, 44, 255)
+        outer_col = (58, 52, 40, 255)
+        bud_col = (86, 68, 44, 235)
+
+    def branch(x0: float, y0: float, ang: float, length: float, width: float, depth: int) -> None:
+        if depth <= 0 or length < 6.0:
+            return
+        x1 = x0 + math.cos(ang) * length
+        y1 = y0 + math.sin(ang) * length
+        col = inner_col if depth >= 3 else outer_col
+        draw.line((x0, y0, x1, y1), fill=col, width=max(1, int(round(width))))
+        if depth == 1 and rng.random() < 0.40:
+            # Tiny forked terminal winter spur instead of a circular dot.
+            spur_ang = ang + rng.choice((-1.0, 1.0)) * rng.uniform(0.45, 0.90)
+            spur_len = rng.uniform(3.5, 6.5)
+            draw.line((x1, y1, x1 + math.cos(spur_ang) * spur_len, y1 + math.sin(spur_ang) * spur_len),
+                      fill=bud_col, width=1)
+        forks = 2 if depth >= 2 else 2
+        for k in range(forks):
+            side = -1.0 if k == 0 else 1.0
+            child_ang = ang + side * rng.uniform(0.32, 0.78) + rng.uniform(-0.12, 0.12)
+            child_len = length * rng.uniform(0.55, 0.78)
+            # Fork from either midpoint or tip for natural branching
+            t_orig = 1.0 if k == 0 or rng.random() < 0.55 else rng.uniform(0.52, 0.82)
+            fx = x0 + (x1 - x0) * t_orig
+            fy = y0 + (y1 - y0) * t_orig
+            branch(fx, fy, child_ang, child_len, max(1.0, width * 0.65), depth - 1)
+
+    primary_count = 10 if dense_core else 8
+    for i in range(primary_count):
+        ang = (i + rng.uniform(-0.28, 0.28)) / primary_count * math.tau
+        length = max_r * rng.uniform(0.38, 0.56)
+        branch(half, half, ang, length, 4.2 if dense_core else 3.5, depth=3)
+
+    # Small central woody hub so volumetric lobes do not show pinpoint pinholes.
+    hub_r = 9.0 if dense_core else 6.0
+    draw.ellipse((half - hub_r, half - hub_r, half + hub_r, half + hub_r), fill=inner_col)
+    return cell
+
+
+def build_winter_leaf_atlas(
+        species: list[dict],
+        summer_clusters: list[list[Image.Image]]) -> tuple[Image.Image, list[list[Image.Image]]]:
+    """Build 1024x1024 4x4 winter leaf atlas: bare twigs for deciduous, green needles for conifers."""
+    atlas = Image.new("RGBA", (ATLAS_CELL * 4, ATLAS_CELL * 4), (0, 0, 0, 0))
+    clusters_by_species: list[list[Image.Image]] = []
+    for idx, item in enumerate(species):
+        kind = item["leaf"]
+        pair: list[Image.Image] = []
+        for variant in range(2):
+            cell_idx = idx * 2 + variant
+            col = cell_idx % 4
+            row = cell_idx // 4
+            if kind == "needle":
+                cell = summer_clusters[idx][variant]
+            else:
+                cell = render_winter_twig_cell(kind, seed=1700 + idx * 31 + variant * 7,
+                                               dense_core=(variant == 0))
+            atlas.paste(cell, (col * ATLAS_CELL, row * ATLAS_CELL))
+            pair.append(cell)
+        clusters_by_species.append(pair)
+
+    extras = [
+        ("broadleaf", tuple(int(c) for c in species[0]["palette"]), 1901),
+        ("broadleaf", tuple(int(c) for c in species[1]["palette"]), 1902),
+        ("needle", tuple(int(c) for c in species[2]["palette"]), 1903),
+        ("birch", tuple(int(c) for c in species[5]["palette"]), 1904),
+    ]
+    for offset, (kind, palette, seed) in enumerate(extras):
+        cell_idx = 12 + offset
+        cell = (render_leaf_cell(kind, palette, seed=seed, dense_core=True)
+                if kind == "needle"
+                else render_winter_twig_cell(kind, seed=seed, dense_core=True))
+        atlas.paste(cell, ((cell_idx % 4) * ATLAS_CELL, (cell_idx // 4) * ATLAS_CELL))
+    return atlas, clusters_by_species
+
+
+def _render_impostor_winter_side(item: dict, twig_clusters: list[Image.Image],
+                                 species_idx: int, view: int) -> Image.Image:
+    """Render one 256x512 winter bare-branching side projection for a deciduous tree."""
+    w, h = IMPOSTOR_CELL_W, IMPOSTOR_SIDE_H
+    canvas = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(canvas)
+    rng = random.Random(4100 + species_idx * 97 + view * 29)
+
+    tree_h = float(item["height"])
+    crown_w_m = float(item["crownWidth"])
+    quad_w_m = 6.0 if item["id"] == "poplar" else max(crown_w_m * 1.15, tree_h * 0.46)
+    px_per_m_y = (h - 14.0) / tree_h
+    px_per_m_x = (w - 14.0) / quad_w_m
+    base_y = h - 4.0
+    trunk_h_m = tree_h * float(item["trunkFraction"])
+    crown_h_m = tree_h - trunk_h_m
+
+    trunk_col = _trunk_colour(item["id"])
+    # Mute bark slightly for overcast/winter dormancy while preserving birch contrast.
+    if item["id"] == "birch":
+        bark_main = (158, 152, 142, 255)
+        twig_col = (72, 62, 52, 255)
+    else:
+        bark_main = (int(trunk_col[0] * 0.88), int(trunk_col[1] * 0.90), int(trunk_col[2] * 0.90), 255)
+        twig_col = (64, 58, 46, 255)
+    dark_trunk = (int(bark_main[0] * 0.72), int(bark_main[1] * 0.72), int(bark_main[2] * 0.72), 255)
+
+    r0 = max(2.4, float(item["trunkRadius"]) * px_per_m_x * 1.15)
+    r1 = max(1.2, r0 * 0.42)
+    trunk_top_frac = 0.92 if item["id"] == "poplar" else 0.52
+    trunk_top_y = base_y - (trunk_h_m + crown_h_m * trunk_top_frac) * px_per_m_y
+    cx_mid = w * 0.5
+    draw.polygon([
+        (cx_mid - r0, base_y),
+        (cx_mid + r0, base_y),
+        (cx_mid + r1, trunk_top_y),
+        (cx_mid - r1, trunk_top_y),
+    ], fill=bark_main)
+    draw.polygon([
+        (cx_mid, base_y),
+        (cx_mid + r0, base_y),
+        (cx_mid + r1, trunk_top_y),
+        (cx_mid, trunk_top_y),
+    ], fill=dark_trunk)
+    if item["id"] == "birch":
+        for b in range(10):
+            by = base_y - (b + 0.5) / 10.0 * (trunk_h_m * px_per_m_y)
+            draw.line((cx_mid - r0 * 0.7, by, cx_mid + r0 * 0.7, by),
+                      fill=(52, 46, 40, 235), width=2)
+
+    flip = -1.0 if view == 1 else 1.0
+
+    def draw_limb(x0: float, y0: float, ang_from_up: float, length_px: float,
+                  width_px: float, depth: int, spread_bias: float, stamp_twig: bool = True) -> None:
+        if depth <= 0 or length_px < 6.5:
+            return
+        dx = math.sin(ang_from_up) * length_px
+        dy = -math.cos(ang_from_up) * length_px
+        x1 = max(12.0, min(w - 12.0, x0 + dx))
+        y1 = max(16.0, min(base_y - 6.0, y0 + dy))
+        col = bark_main if depth >= 3 else twig_col
+        draw.line((x0, y0, x1, y1), fill=col, width=max(2, int(round(width_px))))
+        if stamp_twig and depth == 2 and twig_clusters:
+            diam = max(20.0, min(42.0, length_px * 0.95))
+            mx = x0 + (x1 - x0) * 0.72
+            my = y0 + (y1 - y0) * 0.72
+            _stamp_cluster(canvas, twig_clusters[rng.randrange(len(twig_clusters))],
+                           mx, my, diam, rng.uniform(0.0, 360.0), rng.uniform(0.84, 1.02))
+        for side in (-1.0, 1.0):
+            child_ang = ang_from_up + side * rng.uniform(0.24, 0.54) * spread_bias
+            child_len = length_px * rng.uniform(0.56, 0.74)
+            t_fork = 1.0 if side > 0 or rng.random() < 0.6 else rng.uniform(0.52, 0.82)
+            fx = x0 + (x1 - x0) * t_fork
+            fy = y0 + (y1 - y0) * t_fork
+            draw_limb(fx, fy, child_ang, child_len, max(1.6, width_px * 0.62),
+                      depth - 1, spread_bias, stamp_twig)
+
+    if item["id"] == "poplar":
+        # Fastigiate winter Lombardy poplar: slender tapering central leader + steeply ascending branches.
+        tiers = 12
+        for i in range(tiers):
+            t = i / (tiers - 1)
+            by = base_y - (trunk_h_m + crown_h_m * (0.04 + 0.84 * t)) * px_per_m_y
+            profile = (math.sin(math.pi * (0.14 + 0.84 * t)) ** 0.72) * (1.0 - 0.30 * t * t)
+            for side in (-1.0, 1.0):
+                ang = flip * side * rng.uniform(0.11, 0.22)
+                limb_len = max(12.0, crown_h_m * px_per_m_y * (0.11 + 0.14 * profile) * (1.0 - 0.45 * t))
+                draw_limb(cx_mid, by, ang, limb_len, max(1.6, r1 * 1.1 * (1.0 - 0.4 * t)),
+                          depth=2, spread_bias=0.38, stamp_twig=False)
+    else:
+        # Broadleaf scaffold limbs (beech, oak, birch).
+        w_scale = 0.88 if item["id"] == "birch" else 1.0
+        scaffolds = [
+            (-0.78, 0.08, 0.42),
+            (0.74, 0.12, 0.42),
+            (-0.48, 0.28, 0.45),
+            (0.50, 0.32, 0.44),
+            (-0.24, 0.44, 0.36),
+            (0.22, 0.46, 0.35),
+            (0.02, 0.50, 0.32),
+        ]
+        for ang, lt, len_frac in scaffolds:
+            by = base_y - (trunk_h_m + crown_h_m * lt) * px_per_m_y
+            limb_len = max(26.0, crown_w_m * w_scale * len_frac * px_per_m_x)
+            draw_limb(cx_mid, by, flip * ang + rng.uniform(-0.08, 0.08), limb_len,
+                      max(2.6, r1 * 1.8), depth=3, spread_bias=0.92, stamp_twig=True)
+    return canvas
+
+
+def _render_impostor_winter_top(item: dict, twig_clusters: list[Image.Image],
+                                species_idx: int) -> Image.Image:
+    """Render one 256x256 top-down winter bare-branching skeleton for a deciduous tree."""
+    size = IMPOSTOR_TOP_H
+    canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(canvas)
+    rng = random.Random(6100 + species_idx * 71)
+    half = size * 0.5
+    max_r = size * (0.21 if item["id"] == "poplar" else 0.33)
+    bark_col = (146, 140, 130, 255) if item["id"] == "birch" else (68, 60, 48, 255)
+    twig_col = (72, 62, 52, 255) if item["id"] == "birch" else (58, 52, 42, 255)
+
+    draw.ellipse((half - 5, half - 5, half + 5, half + 5), fill=bark_col)
+    spokes = 6 if item["id"] == "poplar" else 7
+    for i in range(spokes):
+        ang = (i + rng.uniform(-0.25, 0.25)) / spokes * math.tau
+        rad = max_r * rng.uniform(0.65, 0.92)
+        ex = half + math.cos(ang) * rad
+        ey = half + math.sin(ang) * rad
+        draw.line((half, half, ex, ey), fill=bark_col, width=4 if item["id"] != "birch" else 3)
+        for side in (-1.0, 1.0):
+            ang2 = ang + side * rng.uniform(0.35, 0.72)
+            l2 = rad * rng.uniform(0.38, 0.58)
+            fx = half + math.cos(ang) * rad * rng.uniform(0.45, 0.75)
+            fy = half + math.sin(ang) * rad * rng.uniform(0.45, 0.75)
+            tx = fx + math.cos(ang2) * l2
+            ty = fy + math.sin(ang2) * l2
+            draw.line((fx, fy, tx, ty), fill=twig_col, width=2)
+        if twig_clusters:
+            diam = size * (0.24 if item["id"] == "poplar" else 0.34)
+            _stamp_cluster(canvas, twig_clusters[rng.randrange(len(twig_clusters))],
+                           half + math.cos(ang) * rad * 0.62,
+                           half + math.sin(ang) * rad * 0.62,
+                           diam, rng.uniform(0.0, 360.0), rng.uniform(0.86, 1.04))
+    return canvas
+
+
+def build_winter_impostor_atlas(
+        species: list[dict],
+        summer_impostor: Image.Image,
+        winter_clusters: list[list[Image.Image]]) -> Image.Image:
+    """Build 1792x1280 RGBA winter impostor atlas: bare deciduous + green conifers."""
+    poplar_twigs = [
+        render_winter_twig_cell("broadleaf", seed=1799, dense_core=True),
+        render_winter_twig_cell("broadleaf", seed=1806, dense_core=False),
+    ]
+    all_species = list(species) + [POPLAR_SPEC]
+    all_clusters = list(winter_clusters) + [poplar_twigs]
+    width = IMPOSTOR_CELL_W * len(all_species)
+    height = IMPOSTOR_SIDE_H * 2 + IMPOSTOR_TOP_H
+    atlas = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    for idx, item in enumerate(all_species):
+        ox = idx * IMPOSTOR_CELL_W
+        if item["leaf"] == "needle":
+            col_crop = summer_impostor.crop((ox, 0, ox + IMPOSTOR_CELL_W, height))
+            atlas.paste(col_crop, (ox, 0))
+            continue
+        clusters = all_clusters[idx]
+        side0 = _render_impostor_winter_side(item, clusters, idx, view=0)
+        side1 = _render_impostor_winter_side(item, clusters, idx, view=1)
+        top = _render_impostor_winter_top(item, clusters, idx)
+        atlas.paste(side0, (ox, 0))
+        atlas.paste(side1, (ox, IMPOSTOR_SIDE_H))
+        atlas.paste(top, (ox, IMPOSTOR_SIDE_H * 2))
+    return atlas
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--preview", type=Path, default=None)
+    parser.add_argument("--winter-only", action="store_true",
+                        help="Generate only winter atlases without modifying summer leaf/impostor atlases.")
     args = parser.parse_args(argv)
     species = json.loads(SPECIES_PATH.read_text(encoding="utf-8"))["species"]
     textures = ASSET / "textures"
     textures.mkdir(parents=True, exist_ok=True)
     leaf, clusters = build_leaf_atlas(species)
     impostor = build_impostor_atlas(species, clusters)
-    leaf.save(textures / "leaf_atlas.png", optimize=True)
-    impostor.save(textures / "impostor_atlas.png", optimize=True)
-    print(f"leaf_atlas.png {leaf.size}, impostor_atlas.png {impostor.size}")
+    if not args.winter_only:
+        leaf.save(textures / "leaf_atlas.png", optimize=True)
+        impostor.save(textures / "impostor_atlas.png", optimize=True)
+        print(f"leaf_atlas.png {leaf.size}, impostor_atlas.png {impostor.size}")
+
+    winter_leaf, winter_clusters = build_winter_leaf_atlas(species, clusters)
+    winter_impostor = build_winter_impostor_atlas(species, impostor, winter_clusters)
+    winter_leaf.save(textures / "leaf_winter_atlas.png", optimize=True)
+    winter_impostor.save(textures / "impostor_winter_atlas.png", optimize=True)
+    print(f"leaf_winter_atlas.png {winter_leaf.size}, impostor_winter_atlas.png {winter_impostor.size}")
+
     if args.preview is not None:
         preview = Image.new("RGB", (1400, 900), (24, 26, 28))
         preview.paste(leaf.convert("RGB").resize((700, 700), Image.Resampling.LANCZOS), (0, 100))
