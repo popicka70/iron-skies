@@ -114,8 +114,11 @@ def round_dock(dock):
         return dock
     rounded = dock.buffer(-radius, quad_segs=3).buffer(radius, quad_segs=3)
     rounded = rounded.buffer(radius, quad_segs=3).buffer(-radius, quad_segs=3)
-    if (rounded.geom_type != "Polygon" or len(rounded.interiors) != len(dock.interiors)
-            or dock.boundary.hausdorff_distance(rounded.boundary) > radius):
+    if (rounded.is_empty or rounded.geom_type != "Polygon"
+            or len(rounded.interiors) != len(dock.interiors)):
+        return dock
+    distance = dock.boundary.hausdorff_distance(rounded.boundary)
+    if not math.isfinite(distance) or distance > radius:
         return dock
     return rounded
 

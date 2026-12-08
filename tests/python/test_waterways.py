@@ -174,6 +174,10 @@ class HydrographyTests(unittest.TestCase):
         self.assertLess(curved.boundary.distance(Point(50, 0)), 0.01)
         narrow_entrance = dock.union(box(100, 24, 120, 26)).union(box(120, 0, 200, 50))
         self.assertTrue(round_dock(narrow_entrance).covers(Point(110, 25)))
+        thin_strip = Polygon([(0, 0), (100, 0), (100, 1.5), (0, 1.5)])
+        kept = round_dock(thin_strip)
+        self.assertFalse(kept.is_empty)
+        self.assertEqual(kept, thin_strip)
 
     def test_inland_margin_unmasks_only_a_tile_away_from_the_coast(self):
         coastline = LineString([(0, 10000), (16000, 10000)])
