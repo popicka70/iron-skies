@@ -107,5 +107,7 @@ Ordered next steps for the next session. Keep this honest; it is the resume poin
 
 | [0021 — Round-Earth world](0021-round-earth-world.md) | **active** | world, terrain, simulation boundary | WGS84 migration and opt-in Normandy/northern Italy prototype. |
 | [0022 — Destructible buildings](0022-destructible-buildings.md) | **accepted** | world, combat, net, rendering | Any building destructible by bombs and rockets; sparse per-cell state, interest-paced online sync, session-only (owner decisions 2026-12-07). |
+| [0023 — Advanced flight characteristics and stability](0023-flight-handling-and-stability.md) | **proposed** | flight-model, aircraft data, input, net, docs | Hands-off cruise stability & asymmetric rigging, MIL-F-8785C Level 1 hard-turn damping, high-speed control stiffening, stall/spin refinement, and landing/ground-handling mastery across all 26 aircraft. |
+| [0024 — Regional variable weather and continental weather maps](0024-regional-variable-weather.md) | **proposed** | atmosphere, weather, UI, net, rendering, audio, packaging | Continental European weather maps (wind, clouds, thunderstorms, fog, rain, snowstorms) from drop-in external preset files without rebuilding, single-mission preset selector, and authoritative online client/server sync. |
 
-Next number: `0022`.
+Next number: `0025`.

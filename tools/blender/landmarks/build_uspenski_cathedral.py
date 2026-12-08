@@ -28,6 +28,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from batch4_masonry import Masonry
+from concave_cap import prism_ring
 from gothic import face
 from landmark_mesh import export, material
 from masonry import section
@@ -69,9 +70,79 @@ RING = [
     (-14.4, 13.4), (-13.4, 13.0),
 ]
 
-TURRETS = [(-19.6, -13.2), (2.9, -13.2), (-19.6, 7.6), (2.9, 7.6)]
+TURRETS = [(-18.8, -13.2), (2.9, -13.2), (-18.8, 7.6), (2.9, 7.6)]
 APSES = [(-15.4, 10.0), (1.1, 10.0)]   # side lobes carry gilded cupolas
 MAIN_LOBE = (-7.2, 12.0)              # central lobe: plain verdigris hood
+
+
+def signed_area(ring):
+    return sum(ring[i][0] * ring[(i + 1) % len(ring)][1]
+               - ring[(i + 1) % len(ring)][0] * ring[i][1]
+               for i in range(len(ring))) * .5
+
+
+def inset_ring(ring, d):
+    """Miter-offset a closed ring inward by d metres (either winding)."""
+    s = 1.0 if signed_area(ring) > 0 else -1.0
+    out = []
+    n = len(ring)
+    for i in range(n):
+        ax, ay = ring[i - 1]
+        px, py = ring[i]
+        bx, by = ring[(i + 1) % n]
+        e1x, e1y = px - ax, py - ay
+        e2x, e2y = bx - px, by - py
+        l1, l2 = math.hypot(e1x, e1y), math.hypot(e2x, e2y)
+        n1x, n1y = s * e1y / l1, -s * e1x / l1
+        n2x, n2y = s * e2y / l2, -s * e2x / l2
+        den = max(.3, 1 + n1x * n2x + n1y * n2y)
+        out.append((px - d * (n1x + n2x) / den,
+                    py - d * (n1y + n2y) / den))
+    return out
+
+
+def kokoshnik(m, f, u, z, w, h, brick, trim):
+    """A keeled Russian-Revival hood: brick plate with a stone rim."""
+    prof = [(-w / 2, 0), (w / 2, 0), (w / 2, h * .48), (0, h),
+            (-w / 2, h * .48)]
+    m.add([f(u + du, z + dz, .02) for du, dz in prof] +
+          [f(u + du, z + dz, .18) for du, dz in prof],
+          [(0, 1, 2, 3, 4), (9, 8, 7, 6, 5),
+           (0, 5, 6, 1), (1, 6, 7, 2), (2, 7, 8, 3), (3, 8, 9, 4),
+           (4, 9, 5, 0)], brick)
+    for a, b in zip(prof, prof[1:] + prof[:1]):
+        m.beam(f(u + a[0], z + a[1], .19), f(u + b[0], z + b[1], .19),
+               .20, trim)
+
+
+def course(m, f, u, z, w, mat, h=.32, p=.10):
+    """A short horizontal stone course on a face frame."""
+    m.beam(f(u - w / 2, z, p), f(u + w / 2, z, p), h, mat)
+
+
+def quoins(m, x, y, z0, z1, mat):
+    """Alternating corner stones on a vertical arris."""
+    z = z0
+    i = 0
+    while z < z1:
+        w = .85 if i % 2 == 0 else .55
+        m.block(x, y, z, w, w, min(.62, z1 - z), mat)
+        z += .62
+        i += 1
+
+
+def ring_band(m, ring, z0, z1, out, mat):
+    """A proud horizontal course strip on a closed wall ring."""
+    o = inset_ring(ring, -out)
+    n = len(ring)
+    v = [(x, y, z0) for x, y in o] + [(x, y, z1) for x, y in o]
+    f = [(i, (i + 1) % n, (i + 1) % n + n, i + n) for i in range(n)]
+    m.add(v, f, mat)
+
+
+def frieze(m, f, us, z, w, h, brick, trim):
+    for u in us:
+        kokoshnik(m, f, u, z, w, h, brick, trim)
 
 
 def onion(m, x, y, z, h, r, mat, lod):
@@ -101,9 +172,27 @@ def nave_roof(m, c, eave, peak, mat, seam, trim):
 
 
 def turret(m, lod, c, x, y):
-    m.block(x, y, 0.0, 3.6, 3.6, 17.0, c.brick)
-    m.block(x, y, 16.2, 4.2, 4.2, .8, c.trim)
+    m.block(x, y, 0.0, 3.4, 3.4, 17.0, c.brick)
+    m.block(x, y, 16.2, 4.0, 4.0, .8, c.trim)
+    if lod == 0:
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                quoins(m, x + sx * 1.55, y + sy * 1.55, 1.2, 16.0, c.trim)
+        for z in (5.0, 9.4, 13.6):
+            m.block(x, y, z, 3.66, 3.66, .34, c.trim)
+    if lod < 2:
+        for s in (-1, 1):
+            f = face(x, y + s * 1.72, 0, 0, s)
+            kokoshnik(m, f, 0.0, 14.0, 2.4, 1.5, c.brick, c.trim)
+            f2 = face(x + s * 1.72, y, 0, s, 0)
+            kokoshnik(m, f2, 0.0, 14.0, 2.6, 1.5, c.brick, c.trim)
     tent(m, x, y, 17.0, 5.0, 2.6, c.verdigris, lod)
+    if lod == 0:
+        for i in range(8):
+            a = math.pi / 8 + math.tau * i / 8
+            m.beam((x + 2.6 * math.cos(a), y + 2.6 * math.sin(a), 17.0),
+                   (x + .12 * math.cos(a), y + .12 * math.sin(a), 22.0),
+                   .16, c.trim)
     onion(m, x, y, 21.7, 2.6, 1.0, c.gold, lod)
     c.cross(x, y, 24.3, 1.5, c.gold)
 
@@ -112,7 +201,16 @@ def apse_dome(m, lod, c, x, y):
     """Side-lobe cupola: brick drum, verdigris tent, gilded onion."""
     c.round_stage(x, y, [(EAVE, 2.3), (EAVE + 2.1, 2.1)], c.brick,
                   (10, 8, 6)[lod], phase=math.pi/10)
-    tent(m, x, y, EAVE + 2.1, 4.4, 2.5, c.verdigris, lod)
+    if lod == 0:
+        for i in range(10):
+            a = math.pi / 10 + math.tau * i / 10
+            f = face(x + 2.3 * math.cos(a), y + 2.3 * math.sin(a), 0,
+                     math.cos(a), math.sin(a))
+            kokoshnik(m, f, 0.0, EAVE + .2, 1.05, .85, c.brick, c.trim)
+    if lod < 2:
+        c.round_stage(x, y, [(EAVE + 2.1, 2.35), (EAVE + 2.35, 2.35)],
+                      c.trim, (10, 8, 6)[lod], phase=math.pi/10)
+    tent(m, x, y, EAVE + 2.35, 4.2, 2.5, c.verdigris, lod)
     onion(m, x, y, EAVE + 6.2, 2.6, .85, c.gold, lod)
     c.cross(x, y, EAVE + 8.8, 1.3, c.gold)
 
@@ -133,34 +231,56 @@ def central(m, lod, c):
             fi = face(x + math.cos(a)*4.2, y + math.sin(a)*4.2, 0,
                       math.cos(a), math.sin(a))
             c.arch(fi, 0.0, 18.6, 1.3, 3.6, pane=c.dark)
+    if lod < 2:
+        # drum pilasters, corbel table and kokoshnik hoods over the lances
+        for i in range(8):
+            a = math.pi / 8 + math.tau * i / 8
+            px, py = x + math.cos(a) * 4.55, y + math.sin(a) * 4.55
+            m.block(px, py, 17.0, .34, .34, 6.2, c.trim)
+        if lod == 0:
+            for i in range(16):
+                a = math.tau * i / 16
+                m.block(x + math.cos(a) * 4.4, y + math.sin(a) * 4.4,
+                        23.0, .42, .42, .42, c.trim)
+        for i in range(8):
+            a = math.pi / 8 + math.tau * i / 8
+            f = face(x + math.cos(a) * 4.3, y + math.sin(a) * 4.3, 0,
+                     math.cos(a), math.sin(a))
+            kokoshnik(m, f, 0.0, 22.0, 1.5, 1.15, c.brick, c.trim)
     c.round_stage(x, y, [(23.1, 4.7), (24.1, 4.7)], c.trim,
                   (8, 6, 6)[lod], phase=math.pi/8)
-    tent(m, x, y, 24.1, 4.8, 4.5, c.verdigris, lod)
+    if lod < 2:
+        c.round_stage(x, y, [(24.1, 4.55), (24.55, 4.55)], c.patina,
+                      (8, 6, 6)[lod], phase=math.pi/8)
+    tent(m, x, y, 24.55, 4.35, 4.5, c.verdigris, lod)
     onion(m, x, y, 28.5, 3.4, 1.5, c.gold, lod)
     c.cross(x, y, 31.9, 1.6, c.gold)
 
 
 def porch(m, lod, c):
     """West-southwest entrance: two round arches on granite columns."""
-    m.block(-3.0, -15.85, 0.0, 7.0, 2.7, 8.4, c.brick)
-    m.block(-3.0, -15.85, 8.4, 7.4, 3.0, .5, c.trim)
-    f = face(-3.0, -17.2, 0, 0, -1)
+    m.block(-3.0, -14.9, 0.0, 7.0, 2.7, 8.4, c.brick)
+    m.block(-3.0, -14.9, 8.4, 7.4, 3.0, .5, c.trim)
+    f = face(-3.0, -16.28, 0, 0, -1)
     for u in (-1.6, 1.6):
         c.arch(f, u, 0.3, 2.4, 5.0, pane=c.dark)
     c.rose(f, 0.0, 7.2, .7)
     for x in (-6.1, -3.0, 0.1):
-        m.block(x, -17.5, 0.0, 1.4, 1.4, .7, c.granite)
-        m.beam((x, -17.5, .7), (x, -17.5, 6.0), 1.0, c.granite, sides=12)
-        m.block(x, -17.5, 6.0, 1.5, 1.5, .5, c.trim)
+        m.block(x, -16.5, 0.0, 1.4, 1.4, .7, c.granite)
+        m.beam((x, -16.5, .7), (x, -16.5, 6.0), 1.0, c.granite, sides=12)
+        m.block(x, -16.5, 6.0, 1.5, 1.5, .5, c.trim)
     # pediment across the porch: ridge perpendicular to the facade
-    c.gable(-17.6, -14.6, -3.0, 7.4, 8.9, 11.4, cross=True, mat=c.verdigris)
+    c.gable(-16.6, -13.6, -3.0, 7.4, 8.9, 11.4, cross=True, mat=c.verdigris)
+    if lod < 2:
+        fp = face(-3.0, -16.45, 0, 0, -1)
+        frieze(m, fp, (-2.4, 0.0, 2.4), 8.5, 1.3, .9, c.brick, c.trim)
     # buttress tab on the same wall (ring tab at x -15.9..-13.0)
     m.block(-14.45, -16.2, 0.0, 2.9, 2.4, 12.5, c.brick)
     m.block(-14.45, -16.2, 12.5, 3.2, 2.7, .4, c.trim)
 
 
 def brick_details(m, lod, c):
-    """Round-arched windows and blind medallions on the main walls."""
+    """Round-arched windows, blind medallions and kokoshnik friezes."""
     fs = face(0.0, -15.5, 0, 0, -1)      # u = +x
     for u in (-19.5, -11.5):
         c.arch(fs, u, 2.6, 2.0, 5.4, pane=c.dark)
@@ -173,15 +293,37 @@ def brick_details(m, lod, c):
     fe = face(5.3, 0.0, 0, 1, 0)         # u = +y
     for u in (-12.5, 2.5):
         c.arch(fe, u, 2.6, 2.0, 5.4, pane=c.dark)
-    if lod < 2:  # corbel band under the eave, three walls
+    if lod < 2:
+        # kokoshnik friezes under the main cornice
+        frieze(m, fs, (-19.5, -15.0, -10.5, -6.0, -1.5, 2.5),
+               EAVE - 2.9, 2.3, 1.5, c.brick, c.trim)
+        fw = face(-20.8, 0.0, 0, -1, 0)
+        frieze(m, fw, (-9.5, -4.5, 1.0, 6.0), EAVE - 2.9, 2.2, 1.4,
+               c.brick, c.trim)
+        fe = face(5.3, 0.0, 0, 1, 0)
+        frieze(m, fe, (-11.5, -6.5, -1.5, 3.5), EAVE - 2.9, 2.2, 1.4,
+               c.brick, c.trim)
+        # annex frieze on the low wing's south wall
+        fa = face(14.0, -6.3, 0, 0, -1)
+        frieze(m, fa, (-5.0, 0.0, 5.0), 6.4, 1.6, 1.0, c.brick, c.trim)
+        # string courses and corbel band under the eave, three walls
         m.block(-8.55, -15.35, EAVE - .6, 27.9, .35, .6, c.trim)
         m.block(-22.25, -2.75, EAVE - .6, .35, 25.5, .6, c.trim)
         m.block(5.15, -2.75, EAVE - .6, .35, 25.5, .6, c.trim)
+        for z in (4.6, 9.7):
+            m.block(-8.55, -15.42, z, 27.9, .22, .34, c.trim)
+            m.block(-22.32, -2.75, z, .22, 25.5, .34, c.trim)
+            m.block(5.42, -2.75, z, .22, 25.5, .34, c.trim)
+        m.block(8.6, -6.42, 6.2, 27.5, .22, .30, c.trim)
 
 
 def annex(m, lod, c):
     """Low wing on +X (walls come from the ring stage) with a green gable."""
-    c.gable(5.6, 22.4, -3.4, 6.2, 7.0, 9.4, mat=c.verdigris)
+    c.gable(5.6, 22.4, -3.2, 5.9, 7.0, 9.4, mat=c.verdigris)
+    if lod == 0:
+        for x in range(7, 23, 3):
+            m.beam((x, -6.1, 7.05), (x, -3.2, 9.35), .08, c.patina)
+            m.beam((x, -0.3, 7.05), (x, -3.2, 9.35), .08, c.patina)
     fs = face(14.0, -6.3, 0, 0, -1)
     for u in (-6.0, 0.0, 6.0):
         c.arch(fs, u, 2.2, 1.6, 3.6, pane=c.dark)
@@ -191,34 +333,49 @@ def build(mesh, lod):
     # Deep weathered rusty red-brown Finnish brick + patinated verdigris copper
     # (CC BY 2.0 Uspenski Cathedral in Katajanokka, Helsinki, Finland, 2024 June.jpg;
     # de-blued so Godot noon sun reads warm russet-brown brick, never pink).
-    c = Masonry(mesh, lod, stone=(.175, .064, .032), trim=(.32, .305, .285),
-                roof=(.14, .25, .21), base=BASE)
-    c.brick = material("Uspenski red brick", (.175, .064, .032), .94)
-    c.trim = material("Grey stone dressings", (.32, .305, .285), .90)
-    c.granite = material("Porch granite", (.28, .265, .245), .92)
-    c.verdigris = material("Verdigris tents", (.13, .24, .20), .62, .15)
+    c = Masonry(mesh, lod, stone=(.155, .052, .028), trim=(.335, .315, .285),
+                roof=(.115, .21, .175), base=BASE)
+    c.brick = material("Uspenski red brick", (.155, .052, .028), .94)
+    c.header = material("Darker header brick", (.108, .033, .020), .95)
+    c.trim = material("Weathered grey stone", (.255, .24, .215), .91)
+    c.granite = material("Weathered granite plinth", (.19, .18, .162), .94)
+    c.damp = material("Damp granite base", (.125, .12, .11), .96)
+    c.verdigris = material("Verdigris tents", (.105, .195, .165), .60, .18)
+    c.patina = material("Dark copper patina", (.072, .145, .125), .68, .12)
     c.gold = material("Gilded domes", (.80, .62, .22), .35, .85)
 
     m = mesh
-    m.prism([(x, y, BASE) for x, y in RING],
-            [(x, y, 0.0) for x, y in RING], c.granite)
+    # Weathered granite plinth, proud of the inset brick walls, with an
+    # ear-clipped cap so the plan check keeps the true OSM ring.
+    ccw = list(reversed(RING))
+    prism_ring(m, ccw, BASE, .65, c.damp)
+    prism_ring(m, ccw, .65, 1.0, c.granite)
+    walls = inset_ring(ccw, .20)
     # stage 1: whole footprint (nave + low annex wing) to the annex eave
-    m.prism([(x, y, 0.0) for x, y in RING],
-            [(x, y, 7.0) for x, y in RING], c.brick)
+    prism_ring(m, walls, .95, 7.0, c.brick)
     # stage 2: the nave itself (ring clamped at the annex wall) to full eave
     nave = []
-    for x, y in RING:
-        p = (min(x, 5.6), y)
+    for x, y in walls:
+        p = (min(x, 5.4), y)
         if not nave or p != nave[-1]:
             nave.append(p)
-    m.prism([(x, y, 7.0) for x, y in nave],
-            [(x, y, EAVE) for x, y in nave], c.brick)
-    band = [(x*1.015, y*1.015) for x, y in nave]
-    m.prism([(x, y, EAVE) for x, y in nave],
-            [(x, y, EAVE + .6) for x, y in band], c.trim)
+    prism_ring(m, nave, 7.0, EAVE, c.brick)
+    if lod == 0:
+        ring_band(m, nave, EAVE - .2, EAVE + .55, .10, c.trim)
+        ring_band(m, nave, EAVE - .75, EAVE - .35, .14, c.patina)
     nave_roof(m, [(-20.9, -13.4), (5.6, -13.4), (5.6, 9.8), (-20.9, 9.8)],
               EAVE, 15.5, c.verdigris, c.seam, c.trim)
+    if lod == 0:
+        for x in range(-19, 6, 3):
+            m.beam((x, -13.35, 12.6), (x, -1.8, 15.45), .09, c.patina)
+            m.beam((x, 9.75, 12.6), (x, -1.8, 15.45), .09, c.patina)
     tent(m, *MAIN_LOBE, 10.5, 4.6, 3.2, c.verdigris, lod, sides=10)
+    if lod == 0:
+        for i in range(10):
+            a = math.pi / 10 + math.tau * i / 10
+            m.beam((MAIN_LOBE[0] + 3.15 * math.cos(a),
+                    MAIN_LOBE[1] + 3.15 * math.sin(a), 10.6),
+                   (MAIN_LOBE[0], MAIN_LOBE[1], 15.0), .18, c.patina)
     for x, y in APSES:
         apse_dome(m, lod, c, x, y)
     for x, y in TURRETS:
