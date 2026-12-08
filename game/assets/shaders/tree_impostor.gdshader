@@ -1,12 +1,18 @@
 // Mid/impostor forest billboard material (spec 0017): 3-plane + top-cap crowns
 // sampling the colour-matched 3-view impostor atlas. Uses the same spherical
-// crown normals and backlight as tree.gdshader plus complementary Bayer dither
-// cross-fade across both the near->impostor and impostor->mid boundaries.
+// crown normals, weather-driven wind sway, and seasonal tinting as tree.gdshader
+// plus complementary Bayer dither cross-fade across both LOD handovers.
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert, specular_disabled;
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_disable;
+uniform vec2 wind_dir = vec2(0.0, 0.0);
 uniform float wind_strength = 0.035;
+uniform float wind_lean = 0.0;
+uniform float wind_time = 0.0;
+uniform int season_mode = 0;
+uniform float autumn_amount = 0.0;
+uniform float winter_amount = 0.0;
 uniform float alpha_scissor = 0.40;
 uniform float fade_in_start = 380.0;
 uniform float fade_in_end = 520.0;
@@ -18,6 +24,9 @@ uniform vec3 lod_debug_color = vec3(1.0, 0.0, 0.85);
 
 varying vec3 crown_normal_ws;
 varying float cam_dist;
+varying float v_phase;
+varying float v_is_deciduous;
+varying float v_species_norm;
 
 float bayer4(vec2 p) {
     ivec2 c = ivec2(mod(floor(p), 4.0));
@@ -31,12 +40,57 @@ float bayer4(vec2 p) {
     return m[idx];
 }
 
+vec3 apply_autumn_foliage(vec3 base_rgb, vec3 raw_texel, float phase, float species_norm, float is_deciduous, float amount) {
+    if (amount <= 0.001 || is_deciduous < 0.5) {
+        return base_rgb;
+    }
+    float is_leaf = smoothstep(0.0, 0.035, raw_texel.g - raw_texel.r * 1.03);
+    if (is_leaf <= 0.001) {
+        return base_rgb;
+    }
+    float tree_var = fract(phase * 7.31);
+    bool is_gold_species = species_norm > 0.78;
+    vec3 target = is_gold_species
+        ? mix(vec3(1.16, 0.76, 0.10), vec3(1.26, 0.62, 0.08), tree_var)
+        : mix(vec3(0.88, 0.30, 0.06), vec3(1.18, 0.62, 0.10), tree_var);
+    float lum = dot(base_rgb, vec3(0.24, 0.66, 0.10));
+    vec3 autumn_col = target * (lum / 0.125);
+    float tree_mix = is_gold_species ? 0.94 : (0.76 + 0.22 * smoothstep(0.10, 0.85, tree_var));
+    return mix(base_rgb, autumn_col, amount * is_leaf * tree_mix);
+}
+
 void vertex() {
-    float phase = INSTANCE_CUSTOM.x * 6.2831853;
+    v_phase = INSTANCE_CUSTOM.x;
+    v_is_deciduous = INSTANCE_CUSTOM.y;
+    v_species_norm = INSTANCE_CUSTOM.z;
+    float phase = v_phase * 6.2831853;
     float height = clamp(VERTEX.y / 22.0, 0.0, 1.4);
-    float gust = sin(TIME * 1.2 + phase) + 0.3 * sin(TIME * 2.4 + phase);
-    VERTEX.x += gust * wind_strength * height * height * 1.8;
-    VERTEX.z += cos(TIME * 0.9 + phase) * wind_strength * height * height * 1.1;
+    float h2 = height * height;
+    float t = wind_time > 0.0 ? wind_time : TIME;
+    float gust = sin(t * 1.2 + phase) + 0.3 * sin(t * 2.4 + phase);
+    float cross_sway = cos(t * 0.9 + phase);
+    if (wind_lean > 0.0001 || dot(wind_dir, wind_dir) > 0.0001) {
+        vec3 w_dir_ws = vec3(wind_dir.x, 0.0, wind_dir.y);
+        vec3 ax = MODEL_MATRIX[0].xyz;
+        vec3 az = MODEL_MATRIX[2].xyz;
+        vec2 local_dir = vec2(
+            dot(w_dir_ws, ax / max(length(ax), 0.001)),
+            dot(w_dir_ws, az / max(length(az), 0.001))
+        );
+        vec2 local_perp = vec2(-local_dir.y, local_dir.x);
+        vec3 origin_ws = MODEL_MATRIX[3].xyz;
+        float wave = sin(dot(origin_ws.xz, wind_dir) * 0.045 - t * 1.6) * 0.40;
+        // Impostors share the same world lean amplitude as NearLod0 so the 380-520 m
+        // handover shows matching tilt while using damped impostor gust sway.
+        float along = (wind_lean * 0.90 + (gust + wave) * wind_strength * 1.8) * h2;
+        float across = cross_sway * wind_strength * 1.0 * h2;
+        VERTEX.x += local_dir.x * along + local_perp.x * across;
+        VERTEX.z += local_dir.y * along + local_perp.y * across;
+        VERTEX.y -= abs(along) * 0.07 * height;
+    } else {
+        VERTEX.x += gust * wind_strength * h2 * 1.8;
+        VERTEX.z += cross_sway * wind_strength * h2 * 1.1;
+    }
     vec3 world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
     cam_dist = length(world_pos - CAMERA_POSITION_WORLD);
     if ((fade_in_end > fade_in_start && cam_dist < fade_in_start - 35.0)
@@ -63,7 +117,14 @@ void fragment() {
     ALPHA = texel.a;
     ALPHA_SCISSOR_THRESHOLD = alpha_scissor;
     NORMAL = normalize((VIEW_MATRIX * vec4(crown_normal_ws, 0.0)).xyz);
-    vec3 col = texel.rgb * COLOR.rgb * colour_gain;
+    vec3 col = texel.rgb * COLOR.rgb;
+    if (season_mode == 1) {
+        col = apply_autumn_foliage(col, texel.rgb, v_phase, v_species_norm, v_is_deciduous, autumn_amount);
+    } else if (season_mode == 2 && v_is_deciduous > 0.5) {
+        float grey = dot(col, vec3(0.30, 0.55, 0.15));
+        col = mix(col, vec3(grey) * vec3(0.96, 0.92, 0.86), winter_amount * 0.25);
+    }
+    col *= colour_gain;
     ALBEDO = lod_debug ? lod_debug_color : col;
     ROUGHNESS = 0.90;
 }
