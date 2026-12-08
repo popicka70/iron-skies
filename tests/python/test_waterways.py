@@ -13,11 +13,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "mapgen")
 
 from unittest import mock
 
-from build_waterways import (build_profiles, chain_names, collect_extract_entries,
-                             connectivity, dem_source, engineered_edge,
-                             inland_tiles, round_dock, triangulate,
+from build_waterways import (DepressionAwareSampler, build_profiles, chain_names,
+                             collect_extract_entries, connectivity, dem_source,
+                             engineered_edge, inland_tiles, merge_water_configs,
+                             round_dock, surface_height, triangulate,
                              water_excluded, water_kind, waterway_excluded,
                              write_tiles)
+from structures_common import load_theatre
 from check_water_seams import discover, edges, read_tile, seam, spans
 from review_water import parse_point
 from river_geometry import channel_width, merge_ways, smooth_line, smooth_profile
@@ -399,3 +401,81 @@ class HydrographyTests(unittest.TestCase):
         chains, heights, lakes = build_profiles(nodes, ways, [pond], dem)
         self.assertLessEqual(lakes[0], 2.2)
         self.assertLessEqual(max(heights[i] for i in chains[0][5]), 2.2)
+
+    def test_merge_water_configs_combines_multiple_regions_without_changing_single_region(self):
+        class Region:
+            def __init__(self, water):
+                self.config = {"water": water} if water is not None else {}
+
+        self.assertEqual(merge_water_configs([Region(None)]), {})
+        single = {"drop_reservoirs": True, "exclude_names": ["A"]}
+        self.assertEqual(merge_water_configs([Region(None), Region(single)]), single)
+        merged = merge_water_configs([
+            Region({"drop_reservoirs": True, "allow_depressions": True,
+                    "exclude_names": ["A", "B"], "exclude_way_names": ["W1"]}),
+            Region({"drop_reservoirs": True, "keep_reservoir_names": ["K1"],
+                    "exclude_names": ["B", "C"], "exclude_way_names": ["W2"]}),
+        ])
+        self.assertTrue(merged["drop_reservoirs"])
+        self.assertTrue(merged["allow_depressions"])
+        self.assertEqual(merged["keep_reservoir_names"], ["K1"])
+        self.assertEqual(merged["exclude_names"], ["A", "B", "C"])
+        self.assertEqual(merged["exclude_way_names"], ["W1", "W2"])
+
+    def test_depression_aware_sampler_preserves_deep_inland_basins_and_keeps_coastal_floor(self):
+        class FakeDem:
+            def __init__(self, values):
+                self._values = values
+
+            def __call__(self, x, y):
+                raw = self.raw_sample(x, y)
+                return 0.0 if raw <= 0.0 else raw
+
+            def raw_sample(self, x, y):
+                return self._values[(x, y)]
+
+        # Tile (0,0) has coastline; tile (2,0) is inland (>8 km east of coastline).
+        coast = [LineString([(1000, 0), (1000, 8000)])]
+        dem = FakeDem({
+            (4000, 4000): -2.0,     # coastal lagoon near Mediterranean
+            (20000, 4000): -44.0,   # inland Lake Qarun depression
+            (21000, 4000): -1.0,    # shallow inland noise above -3 m threshold
+            (22000, 4000): 15.0,    # normal inland river
+        })
+        sampler = DepressionAwareSampler(dem, coast, coast_buffer_m=8000)
+        self.assertAlmostEqual(surface_height(sampler, 4000, 4000), 0.32)
+        self.assertAlmostEqual(surface_height(sampler, 20000, 4000), -43.88)
+        self.assertAlmostEqual(surface_height(sampler, 21000, 4000), 0.32)
+        self.assertAlmostEqual(surface_height(sampler, 22000, 4000), 15.12)
+        # Default behaviour without DepressionAwareSampler stays clamped at +0.32 m.
+        self.assertAlmostEqual(surface_height(dem, 20000, 4000), 0.32)
+
+    def test_north_africa_water_configs_exclude_post_1944_projects_and_keep_1944_water(self):
+        regions = [load_theatre(rid) for rid in (
+            "egypt-delta-1944", "libya-1944", "tunisia-1944", "algeria-morocco-1944"
+        )]
+        merged = merge_water_configs(regions)
+        self.assertTrue(merged["drop_reservoirs"])
+        self.assertTrue(merged["allow_depressions"])
+
+        # Excluded post-1944 features
+        self.assertTrue(water_excluded({"water": "reservoir", "name": "سد سيدي سالم"}, merged))
+        self.assertTrue(water_excluded({"water": "reservoir", "name": "Barrage Al Wahda"}, merged))
+        self.assertTrue(water_excluded({"water": "lake", "name": "بحيرة وادى الريان السفلى"}, merged))
+        self.assertTrue(water_excluded({"water": "lake", "name": "Barrage Bin el Ouidane"}, merged))
+        self.assertTrue(water_excluded({"natural": "water", "name": "Barrage Al Massira سد المسيرة"}, merged))
+        self.assertTrue(water_excluded({"water": "lagoon", "name": "مارينا العلمين"}, merged))
+        self.assertTrue(waterway_excluded({"waterway": "canal", "name": "قناة السويس الجديدة"}, merged))
+        self.assertTrue(waterway_excluded({"waterway": "canal", "name": "New Delta Canal"}, merged))
+        self.assertTrue(waterway_excluded({"waterway": "canal", "name": "Peace Canal"}, merged))
+
+        # Kept 1944 features
+        self.assertFalse(water_excluded({"water": "lake", "name": "بحيرة قارون"}, merged))
+        self.assertFalse(water_excluded({"water": "lake", "name": "البحيرة المرة الكبرى"}, merged))
+        self.assertFalse(water_excluded({"water": "lake", "name": "بحيرة المنزلة"}, merged))
+        self.assertFalse(water_excluded({"water": "lake", "name": "بحيرة تونس"}, merged))
+        self.assertFalse(water_excluded({"water": "reservoir", "name": "Barrage de Ghrib"}, merged))
+        self.assertFalse(water_excluded({"water": "reservoir", "name": "سد الكبير"}, merged))
+        self.assertFalse(waterway_excluded({"waterway": "canal", "name": "قناة السويس"}, merged))
+        self.assertFalse(waterway_excluded({"waterway": "river", "name": "نهر النيل"}, merged))
+        self.assertFalse(waterway_excluded({"waterway": "river", "name": "وادي مجردة"}, merged))

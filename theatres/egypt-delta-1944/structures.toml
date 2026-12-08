@@ -21,6 +21,27 @@ ownership = "extracts"
 ownership_clip_deg = [24.5, 27.5, 35.0, 32.0]
 height_source = "geodetic"
 
+# Water pack (spec 0025 Phase 3c): Nile, Rosetta & Damietta branches, Suez Canal,
+# Bahr Yussef, Ibrahimiya & Ismailia canals, Bitter Lakes, Lake Timsah, Lake Manzala,
+# Lake Burullus, Lake Mariout, Lake Qarun (Birket Qarun, -44 m Faiyum depression),
+# and Siwa Oasis lakes. Post-1944 projects are dropped: Wadi El Rayyan Lakes (1973),
+# Marina El Alamein lagoons, New Suez Canal (2014-15), New Delta Canal (2021-24),
+# Sheikh Zayed Canal, and Peace / El-Salam Canal (1979-97).
+[water]
+drop_reservoirs = true
+allow_depressions = true
+keep_reservoir_names = []
+exclude_names = [
+  "وادى الريان", "وادي الريان", "Wadi Al Rayyan", "Wadi El Rayyan",
+  "مارينا العلمين", "Marina El Alamein",
+]
+exclude_way_names = [
+  "قناة السويس الجديدة", "New Suez Canal",
+  "New Delta", "الدلتا الجديد",
+  "الشيخ زايد", "Sheikh Zayed",
+  "قناة السلام", "Peace Canal",
+]
+
 [osm]
 provider = "geofabrik"
 extracts = ["africa/egypt"]
