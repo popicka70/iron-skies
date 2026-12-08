@@ -14,6 +14,15 @@ with dome), Shoemaker's Tower, eastern bailey barracks and curved stone bastion,
 Southern curtain wall, and Commandant's House all stood. Plain architectural
 exteriors only (no flags, banners, or regime insignia).
 
+Round 11 (model-only polish, wave 21A): the island yard gains the Smithy and
+Arsenal ranges along the southern curtain, the Commandant's House gets a
+dressed plinth, string course, pilasters, recessed framed window bays and a
+sixth chimney, the seawall gets a coursed coping and the east bastion
+alternating merlons and gun slits, St. Olaf's Tower gets string courses,
+recessed framed windows, a corbelled gallery balustrade and copper rib/seam
+detail on the cupola, and the south curtain carries an articulated granite
+courtyard gateway.
+
 Ground: the island outer seawall drops to 2.94..6.84 m MSL (dz = -3.91..-0.02 m
 from H0), while the inner castle knoll rises to ~6.95 m MSL. Every outer seawall
 vertex carries its sampled GLO-90 dz with footings to BASE = -12.0 m (below bay
@@ -81,6 +90,14 @@ SHOEMAKER = [
 COMMANDANT = [
     (-56.2, 41.8), (-54.8, 26.5), (-42.0, 25.4), (-41.0, 44.0),
     (-37.0, 50.0), (-44.4, 57.2), (-57.6, 44.5),
+]
+
+# 1944 island yard ranges along the southern curtain: the Smithy and the Arsenal.
+SMITHY = [
+    (-31.0, 30.5), (-26.6, 29.2), (-25.6, 12.0), (-30.0, 13.2),
+]
+ARSENAL = [
+    (-29.6, 9.5), (-25.0, 8.3), (-23.8, -9.0), (-28.4, -7.8),
 ]
 
 # Eastern outer bailey barracks (south/east 2-storey wing inside rel/19317598).
@@ -212,10 +229,138 @@ def add_window_grid(m, a, b, z_rows, w, h, pitch, dark, *, margin=2.0):
         m.add(v, f, dark)
 
 
-def add_olaf_tower(m, lod, stone_white, roof_dark, trim, dark):
+def add_window_bays(m, a, b, z_rows, w, h, pitch, dark, trim, *, margin=2.0,
+                    framed=True):
+    """Window rows with projecting stone sills, lintels and jamb surrounds."""
+    ax, ay = a
+    bx, by = b
+    dx, dy = bx - ax, by - ay
+    length = math.hypot(dx, dy)
+    if length < 2 * margin + w:
+        return
+    ux, uy = dx / length, dy / length
+    nx, ny = uy, -ux
+    usable = length - 2 * margin
+    count = max(1, int(usable // pitch))
+    step = usable / count
+    for k in range(count):
+        t = margin + (k + 0.5) * step
+        cx, cy = ax + ux * t, ay + uy * t
+        for z in z_rows:
+            e0 = (cx - ux * (w / 2) + nx * 0.07,
+                  cy - uy * (w / 2) + ny * 0.07, z)
+            e1 = (cx + ux * (w / 2) + nx * 0.07,
+                  cy + uy * (w / 2) + ny * 0.07, z)
+            m.add([
+                (e0[0], e0[1], z), (e1[0], e1[1], z),
+                (e1[0], e1[1], z + h), (e0[0], e0[1], z + h),
+            ], [(0, 1, 2, 3)], dark)
+            if not framed:
+                continue
+            # sill and lintel project 0.24 m; the dark pane stays recessed
+            m.beam((e0[0] + nx * .10, e0[1] + ny * .10, z - .07),
+                   (e1[0] + nx * .10, e1[1] + ny * .10, z - .07),
+                   .24, trim, depth=.16)
+            m.beam((e0[0] + nx * .10, e0[1] + ny * .10, z + h + .07),
+                   (e1[0] + nx * .10, e1[1] + ny * .10, z + h + .07),
+                   .24, trim, depth=.16)
+            for sx in (-1, 1):
+                jx = cx + ux * sx * (w / 2 + .08) + nx * .09
+                jy = cy + uy * sx * (w / 2 + .08) + ny * .09
+                m.beam((jx, jy, z - .12), (jx, jy, z + h + .12), .18, trim,
+                       depth=.18)
+
+
+def add_pilasters(m, a, b, count, z0, z1, width, mat, *, margin=1.6):
+    ax, ay = a
+    bx, by = b
+    dx, dy = bx - ax, by - ay
+    length = math.hypot(dx, dy)
+    if length < 2 * margin:
+        return
+    ux, uy = dx / length, dy / length
+    nx, ny = uy, -ux
+    usable = length - 2 * margin
+    for k in range(count + 1):
+        t = margin + usable * k / count
+        cx, cy = ax + ux * t + nx * .08, ay + uy * t + ny * .08
+        m.beam((cx, cy, z0), (cx, cy, z1), width, mat, depth=.20)
+
+
+def add_seawall_coping(m, ring, inner, tops, mat):
+    n = len(ring)
+    for i in range(n):
+        j = (i + 1) % n
+        p, q = ring[i], ring[j]
+        ip, iq = inner[i], inner[j]
+        op = (p[0] + (ip[0] - p[0]) * .06 / 2.8,
+              p[1] + (ip[1] - p[1]) * .06 / 2.8)
+        oq = (q[0] + (iq[0] - q[0]) * .06 / 2.8,
+              q[1] + (iq[1] - q[1]) * .06 / 2.8)
+        cp = (p[0] + (ip[0] - p[0]) * 1.15 / 2.8,
+              p[1] + (ip[1] - p[1]) * 1.15 / 2.8)
+        cq = (q[0] + (iq[0] - q[0]) * 1.15 / 2.8,
+              q[1] + (iq[1] - q[1]) * 1.15 / 2.8)
+        lo = [(op[0], op[1], tops[i] - .18), (oq[0], oq[1], tops[j] - .18),
+              (cq[0], cq[1], tops[j] - .18), (cp[0], cp[1], tops[i] - .18)]
+        hi = [(x, y, tops[i] + .16) for x, y, _ in lo]
+        m.prism(lo, hi, mat)
+
+
+def add_embrasures(m, wall, z_top, lod, stone, dark):
+    """Alternating merlons and dark gun slits along a bastion curtain."""
+    for k in range(len(wall) - 1):
+        ax, ay = wall[k]
+        bx, by = wall[k + 1]
+        dx, dy = bx - ax, by - ay
+        L = math.hypot(dx, dy)
+        ux, uy = dx / L, dy / L
+        nx, ny = -uy, ux
+        step = 3.6
+        n = max(1, int(L / step))
+        for i in range(n + 1):
+            t = (i + 0.5) * L / (n + 1)
+            cx, cy = ax + ux * t, ay + uy * t
+            if lod == 0 or i % 2 == 0:
+                # merlon on the wall head
+                m.block(cx + nx * 1.35, cy + ny * 1.35, z_top, 1.05, 1.05, .90,
+                        stone)
+            if lod == 0:
+                # recessed gun slit on the outer face
+                m.block(cx + nx * 1.92, cy + ny * 1.92, z_top - 2.1,
+                        .62, .14, .46, dark)
+
+
+def add_gateway(m, lod, granite, trim, dark):
+    """Main granite courtyard gateway in the southern curtain wall."""
+    gx, gy = -32.9, 10.5
+    for sy in (-2.5, 2.5):
+        m.block(gx, gy + sy, -4.0, 2.6, 2.6, 13.6, granite)
+        m.block(gx, gy + sy, 9.6, 2.9, 2.9, .45, trim)
+        if lod < 2:
+            m.block(gx + 1.35, gy + sy, 3.0, .25, 1.0, 4.2, dark)
+    # segmental arch spanning the opening and a recessed dark passage
+    m.block(gx, gy, 5.0, 2.4, 4.4, 1.1, granite)
+    m.block(gx, gy, 6.1, 2.9, 4.9, .45, trim)
+    m.block(gx + 1.24, gy, -1.2, .18, 3.5, 6.2, dark)
+    if lod == 0:
+        for i in range(7):
+            bxp = gx + 1.34
+            m.block(bxp, gy - 1.6 + i * .53, 5.0, .22, .42, .9, trim)
+        m.block(gx - 1.25, gy, -1.2, .18, 3.5, 6.2, dark)
+
+
+
+def add_olaf_tower(m, lod, stone_white, roof_dark, trim, dark, copper_rib):
     """St. Olaf's Tower: square shaft -> octagonal drum -> gallery -> Baroque cupola -> spire (48.6 m)."""
     cx, cy = OLAF_CTR
     add_poly_prism(m, OLAF_BASE, -5.0, 26.2, stone_white)
+    if lod < 2:
+        # coursed string-courses break the tall square shaft
+        for z in (12.1, 19.7):
+            ring = [(cx + (x - cx) * 1.025, cy + (y - cy) * 1.025)
+                    for x, y in OLAF_BASE]
+            add_poly_prism(m, ring, z, z + .28, trim)
     sq_cornice = [(cx + (x - cx) * 1.04, cy + (y - cy) * 1.04) for x, y in OLAF_BASE]
     add_poly_prism(m, sq_cornice, 25.8, 26.6, trim)
 
@@ -226,6 +371,11 @@ def add_olaf_tower(m, lod, stone_white, roof_dark, trim, dark):
         for i in range(8)
     ]
     add_poly_prism(m, oct_pts, 26.2, 37.8, stone_white)
+    if lod < 2:
+        for z in (29.6, 34.1):
+            ring = [(cx + (x - cx) * 1.018, cy + (y - cy) * 1.018)
+                    for x, y in oct_pts]
+            add_poly_prism(m, ring, z, z + .26, trim)
 
     oct_cornice = [
         (cx + (r_oct + 0.55) * math.cos(OLAF_ANGLE + math.pi / 8 + i * math.tau / 8),
@@ -234,19 +384,33 @@ def add_olaf_tower(m, lod, stone_white, roof_dark, trim, dark):
     ]
     add_poly_prism(m, oct_cornice, 37.4, 38.1, trim)
     if lod < 2:
+        # corbel table under the gallery, then a posts-and-rails balustrade
+        for i in range(16):
+            a = OLAF_ANGLE + math.pi / 8 + i * math.tau / 16
+            m.block(cx + (r_oct + .28) * math.cos(a),
+                    cy + (r_oct + .28) * math.sin(a), 37.55, .34, .34, .55,
+                    trim)
         for i in range(8):
             a = oct_cornice[i]
             b = oct_cornice[(i + 1) % 8]
-            m.beam((a[0], a[1], 39.0), (b[0], b[1], 39.0), 0.25, roof_dark)
-            if lod == 0:
-                m.block(a[0], a[1], 38.1, 0.35, 0.35, 0.9, trim)
+            m.beam((a[0], a[1], 39.15), (b[0], b[1], 39.15), 0.22, trim)
+            m.beam((a[0], a[1], 38.70), (b[0], b[1], 38.70), 0.14, trim)
+        for i in range(8):
+            a = oct_cornice[i]
+            b = oct_cornice[(i + 1) % 8]
+            for p in (a, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)):
+                m.beam((p[0], p[1], 38.15), (p[0], p[1], 39.15), .20, trim)
 
     if lod < 2:
         ccw_sq = orient_ccw(OLAF_BASE)
         for i in range(4):
-            add_window_grid(m, ccw_sq[i], ccw_sq[(i + 1) % 4], (19.5,), 2.2, 2.2, 6.5, dark, margin=2.5)
+            add_window_bays(m, ccw_sq[i], ccw_sq[(i + 1) % 4], (9.6, 19.5),
+                            2.2, 2.2, 6.5, dark, trim, margin=2.5,
+                            framed=(lod == 0))
         for i in range(8):
-            add_window_grid(m, oct_pts[i], oct_pts[(i + 1) % 8], (28.8, 33.4), 1.9, 2.0, 4.5, dark, margin=1.6)
+            add_window_bays(m, oct_pts[i], oct_pts[(i + 1) % 8], (28.9, 33.5),
+                            1.9, 2.0, 4.5, dark, trim, margin=1.6,
+                            framed=(lod == 0))
 
     sides = (16, 12, 8)[lod]
     # Bell-curved Baroque cupola (38.1 to 45.6 m) + orb & spire to 48.6 m
@@ -272,6 +436,22 @@ def add_olaf_tower(m, lod, stone_white, roof_dark, trim, dark):
             j = (i + 1) % sides
             faces.append((k * sides + i, k * sides + j, (k + 1) * sides + j, (k + 1) * sides + i))
     m.add(verts, faces, roof_dark)
+    # copper standing-seam ribs and horizontal seams on the cupola
+    if lod < 2:
+        n_rib = 16 if lod == 0 else 8
+        prev = None
+        for z, r in profile:
+            ring = [(cx + r * math.cos(OLAF_ANGLE + i * math.tau / n_rib),
+                     cy + r * math.sin(OLAF_ANGLE + i * math.tau / n_rib), z)
+                    for i in range(n_rib)]
+            if prev is not None:
+                for i in range(n_rib):
+                    m.beam(prev[i], ring[i], .10, copper_rib, depth=.06)
+                if lod == 0:
+                    for i in range(n_rib):
+                        j = (i + 1) % n_rib
+                        m.beam(ring[i], ring[j], .07, copper_rib, depth=.05)
+            prev = ring
     m.beam((cx, cy, 45.6), (cx, cy, 48.6), 0.35, roof_dark, sides=6, end_width=0.08)
 
 
@@ -326,6 +506,8 @@ def build(mesh, lod):
     turf = material("Castle island glacis turf", (0.14, 0.17, 0.10), 0.98)
     earth = material("Hidden island fit-check base", (0.11, 0.10, 0.08), 0.98)
     dark = material("Window and gate openings", (0.028, 0.030, 0.032), 0.98, double_sided=True)
+    granite_light = material("Granite coping and quoins", (0.31, 0.29, 0.26), 0.93)
+    copper_rib = material("Cupola copper seam ribs", (0.10, 0.13, 0.12), 0.58, 0.35)
     m = mesh
 
     # 1. Outer island seawall & filled glacis berm
@@ -365,6 +547,7 @@ def build(mesh, lod):
             (base + 3, base + 2, base + 7, base + 6),
         ])
     m.add(v, f, granite)
+    add_seawall_coping(m, ring_cw, inner_cw, wall_tops, granite_light)
 
     # Continuous grassy glacis terrace inside the seawall sloping smoothly to the courtyard centre
     cx_g = sum(p[0] for p in inner_cw) / n
@@ -396,6 +579,24 @@ def build(mesh, lod):
             add_window_grid(m, north_ccw[i], north_ccw[(i + 1) % 4],
                             (3.0, 6.8), 1.4, 1.8, 5.2, dark, margin=2.0)
 
+    # 3b. Island yard ranges: Smithy and Arsenal wings along the south curtain
+    for quad, eave, peak in ((SMITHY, 6.4, 9.2), (ARSENAL, 7.4, 10.6)):
+        q_ccw = add_poly_prism(m, quad, -5.0, eave, plaster)
+        add_quad_ridge_roof(m, q_ccw, eave, peak, roof_dark)
+        if lod < 2:
+            rows = (1.4, 4.4) if eave > 7 else (1.4,)
+            for i in range(4):
+                if lod == 0:
+                    add_window_bays(m, q_ccw[i], q_ccw[(i + 1) % 4], rows,
+                                    1.3, 1.7, 4.6, dark, trim, margin=1.8)
+                else:
+                    add_window_grid(m, q_ccw[i], q_ccw[(i + 1) % 4], rows,
+                                    1.3, 1.7, 4.6, dark, margin=1.8)
+        if lod == 0:
+            m.block((quad[0][0] + quad[2][0]) / 2,
+                    (quad[0][1] + quad[2][1]) / 2, eave - 1.0, 1.1, 1.1,
+                    2.8, trim)
+
     # 4. Wine Cellar (rel/19317649)
     add_poly_prism(m, WINE_CELLAR, -4.0, 8.6, fieldstone)
     add_quad_ridge_roof(m, orient_ccw(WINE_CELLAR), 8.6, 11.6, roof_dark)
@@ -408,7 +609,7 @@ def build(mesh, lod):
     add_paradise_tower(m, lod, fieldstone, roof_dark, trim, dark)
 
     # 7. St. Olaf's Tower (rel/4231010) — 48.6 m landmark keep
-    add_olaf_tower(m, lod, olaf_white, roof_dark, trim, dark)
+    add_olaf_tower(m, lod, olaf_white, roof_dark, trim, dark, copper_rib)
 
     # 8. Southern curtain wall (rel/19317778) and turret (rel/19318477)
     for k in range(len(SOUTH_WALL) - 1):
@@ -429,6 +630,9 @@ def build(mesh, lod):
     m.prism(t_lo, t_hi, granite)
     m.add([*t_hi, (tx, ty, 13.4)], [(i, (i + 1) % tsides, tsides) for i in range(tsides)], roof_dark)
 
+    # 8b. Main granite courtyard gateway in the southern curtain
+    add_gateway(m, lod, granite, trim, dark)
+
     # 9. Curved Eastern Outer Bailey: 2-storey Barracks wing + stone Bastion curtain wall
     for k, q in enumerate(BARRACKS_QUADS):
         add_poly_prism(m, q, -5.0, 7.6, plaster)
@@ -446,17 +650,39 @@ def build(mesh, lod):
         nx, ny = -uy * 1.9, ux * 1.9
         seg = [(ax - nx, ay - ny), (bx - nx, by - ny), (bx + nx, by + ny), (ax + nx, ay + ny)]
         add_poly_prism(m, seg, -5.0, 4.6, granite)
+    add_embrasures(m, BASTION_WALL, 4.6, lod, granite_light, dark)
 
-    # 10. Commandant's House (rel/19317627) at SW corner
-    cmd_ccw = add_poly_prism(m, COMMANDANT, -6.0, 7.6, plaster)
+    # 10. Commandant's House (rel/19317627) at SW corner.  The body is inset
+    # 5 cm so the exact-footprint plinth and string-course project without
+    # pushing the plan outside the surveyed island ring.
+    ccx = sum(p[0] for p in COMMANDANT) / len(COMMANDANT)
+    ccy = sum(p[1] for p in COMMANDANT) / len(COMMANDANT)
+    cmd_body = [(ccx + (x - ccx) * .96, ccy + (y - ccy) * .96)
+                for x, y in COMMANDANT]
+    cmd_ccw = add_poly_prism(m, cmd_body, -6.0, 7.6, plaster)
     add_quad_ridge_roof(m, [(-56.2, 41.8), (-54.8, 26.5), (-42.0, 25.4), (-41.0, 44.0)], 7.6, 10.8, roof_dark)
     add_quad_ridge_roof(m, [(-57.6, 44.5), (-44.4, 57.2), (-37.0, 50.0), (-41.0, 44.0)], 7.6, 10.8, roof_dark)
-    if lod == 0:
+    # dressed plinth, string course and pilasters on the Commandant's House
+    add_poly_prism(m, COMMANDANT, -6.0, 0.85, granite_light)
+    if lod < 2:
+        add_poly_prism(m, COMMANDANT, 3.85, 4.12, trim)
         for i in range(len(cmd_ccw)):
-            add_window_grid(m, cmd_ccw[i], cmd_ccw[(i + 1) % len(cmd_ccw)],
-                            (1.2, 4.4), 1.3, 1.7, 4.8, dark, margin=2.0)
+            a, b = cmd_ccw[i], cmd_ccw[(i + 1) % len(cmd_ccw)]
+            n_pil = max(1, int(math.hypot(b[0] - a[0], b[1] - a[1]) / 4.8))
+            add_pilasters(m, a, b, n_pil, 0.9, 7.15, .24, trim)
+    if lod < 2:
+        for i in range(len(cmd_ccw)):
+            if lod == 0:
+                add_window_bays(m, cmd_ccw[i], cmd_ccw[(i + 1) % len(cmd_ccw)],
+                                (1.25, 4.45), 1.25, 1.65, 4.8, dark, trim,
+                                margin=2.0)
+            else:
+                add_window_grid(m, cmd_ccw[i], cmd_ccw[(i + 1) % len(cmd_ccw)],
+                                (1.25, 4.45), 1.3, 1.7, 4.8, dark, margin=2.0)
+    if lod == 0:
         for chx, chy, chz in [(-24.0, -22.0, 19.2), (-18.0, -34.0, 19.2), (-18.0, -52.0, 19.2),
-                              (-48.0, 35.0, 10.5), (-46.5, 48.0, 10.5)]:
+                              (-48.0, 35.0, 10.5), (-46.5, 48.0, 10.5),
+                              (-40.5, 33.0, 10.5)]:
             m.block(chx, chy, chz - 1.5, 1.3, 1.3, 3.0, trim)
 
 
