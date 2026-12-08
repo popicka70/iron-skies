@@ -362,6 +362,7 @@ public sealed partial class StructureStreamer : Node3D
         public NetMesh Bridges { get; init; } = new();
         public RoadsideBlockData? RoadsideBlock { get; init; }
         public RoadsideExclusionIndex? RoadsideCell { get; init; }
+        public NetworkPolishPlan? Polish { get; init; }
         public string? Error { get; init; }
     }
 
@@ -380,6 +381,9 @@ public sealed partial class StructureStreamer : Node3D
         public List<Vector2> Uv2 = new();
         public List<Color> Colors = new();
         public int LineIndex;
+        public int PolishCapIndex;
+        public int PolishCrossingIndex;
+        public int PolishEmbankmentIndex;
         public NetMesh Roads = new();
         public NetMesh Bridges = new();
         public List<Action>? CommitSteps;
@@ -981,6 +985,32 @@ public sealed partial class StructureStreamer : Node3D
             },
         };
         StructureNetwork.AddLine(roads, bridges, bridge, frame, _map);
+        var warmData = new StructureCell.Data
+        {
+            Lines = new[]
+            {
+                road,
+                new StructureCell.Line
+                {
+                    Kind = StructureCell.LineKind.Primary,
+                    Width = 7.5f,
+                    Points = new[] { (float)east + 40.0f, (float)north - 30.0f, (float)east + 40.0f, (float)north + 30.0f },
+                },
+                new StructureCell.Line
+                {
+                    Kind = StructureCell.LineKind.Rail,
+                    Width = 3.8f,
+                    Points = new[] { (float)east + 20.0f, (float)north - 30.0f, (float)east + 20.0f, (float)north + 30.0f },
+                },
+            },
+        };
+        var warmPlan = NetworkPolishPlanner.Plan(warmData);
+        if (warmPlan.JunctionCaps.Count > 0)
+            StructureNetwork.AddJunctionCap(roads, warmPlan.JunctionCaps[0], frame, _map);
+        if (warmPlan.LevelCrossings.Count > 0)
+            StructureNetwork.AddLevelCrossing(roads, warmPlan.LevelCrossings[0], frame, _map);
+        if (warmPlan.Embankments.Count > 0)
+            StructureNetwork.AddRailEmbankment(roads, warmPlan.Embankments[0], warmPlan.EmbankmentNodes, frame, _map);
         WarmLandmarks();
     }
 
@@ -2148,7 +2178,11 @@ public sealed partial class StructureStreamer : Node3D
                 baked += mesh.Triangles.Length;
             }
 
-            (int roadVerts, int bridgeVerts) = NetworkCapacity(data);
+            double size = request.Kind == Kind.Cell ? _cellSize : _blockSize;
+            var polish = new NetworkPolishPlan();
+            t_polishWorkspace ??= new NetworkPolishWorkspace();
+            NetworkPolishPlanner.Plan(data, request.X * size, request.Y * size, polish, t_polishWorkspace);
+            (int roadVerts, int bridgeVerts) = NetworkCapacity(data, polish);
             RoadsideBlockData? roadsideBlock = request.Kind == Kind.Block
                 ? RoadsideAvenuePlanner.PlanBlock(
                     request.X, request.Y, _blockSize, data,
@@ -2172,6 +2206,7 @@ public sealed partial class StructureStreamer : Node3D
                 Bridges = new NetMesh(bridgeVerts),
                 RoadsideBlock = roadsideBlock,
                 RoadsideCell = roadsideCell,
+                Polish = polish,
                 LoadMilliseconds = started == 0 ? 0 : Elapsed(started),
             };
         }
@@ -2187,7 +2222,11 @@ public sealed partial class StructureStreamer : Node3D
     /// the lists here (worker thread) keeps large network meshes from regrowing
     /// and copying on the main thread.
     /// </summary>
-    private static (int Roads, int Bridges) NetworkCapacity(StructureCell.Data data)
+    [ThreadStatic]
+    private static NetworkPolishWorkspace? t_polishWorkspace;
+
+    private static (int Roads, int Bridges) NetworkCapacity(
+        StructureCell.Data data, NetworkPolishPlan polish)
     {
         int roads = 0, bridges = 0;
         foreach (StructureCell.Line line in data.Lines)
@@ -2216,6 +2255,14 @@ public sealed partial class StructureStreamer : Node3D
             {
                 roads += (samples - 1) * 6;
             }
+        }
+
+        roads += polish.JunctionCaps.Count * StructureNetwork.JunctionCapVertices
+            + polish.LevelCrossings.Count * StructureNetwork.LevelCrossingVertices;
+        for (int i = 0; i < polish.Embankments.Count; i++)
+        {
+            roads += (polish.Embankments[i].NodeCount - 1)
+                * StructureNetwork.EmbankmentVerticesPerSegment;
         }
 
         return (roads, bridges);
@@ -2349,6 +2396,55 @@ public sealed partial class StructureStreamer : Node3D
             }
         }
 
+        if (job.Decoded.Polish is { } polish)
+        {
+            while (job.PolishCapIndex < polish.JunctionCaps.Count)
+            {
+                JunctionCapPlan cap = polish.JunctionCaps[job.PolishCapIndex];
+                if (!Airfield.IsInClearZone(cap.East, cap.North))
+                {
+                    StructureNetwork.AddJunctionCap(job.Roads, cap, frame, _map);
+                }
+
+                job.PolishCapIndex++;
+                if ((job.PolishCapIndex & 7) == 0 && Elapsed(start) >= budgetMilliseconds)
+                {
+                    return false;
+                }
+            }
+
+            while (job.PolishCrossingIndex < polish.LevelCrossings.Count)
+            {
+                LevelCrossingPlan crossing = polish.LevelCrossings[job.PolishCrossingIndex];
+                if (!Airfield.IsInClearZone(crossing.CenterEast, crossing.CenterNorth))
+                {
+                    StructureNetwork.AddLevelCrossing(job.Roads, crossing, frame, _map);
+                }
+
+                job.PolishCrossingIndex++;
+                if (Elapsed(start) >= budgetMilliseconds)
+                {
+                    return false;
+                }
+            }
+
+            while (job.PolishEmbankmentIndex < polish.Embankments.Count)
+            {
+                RailEmbankmentRun run = polish.Embankments[job.PolishEmbankmentIndex];
+                if (!EmbankmentInClearZone(run, polish.EmbankmentNodes))
+                {
+                    StructureNetwork.AddRailEmbankment(
+                        job.Roads, run, polish.EmbankmentNodes, frame, _map);
+                }
+
+                job.PolishEmbankmentIndex++;
+                if (Elapsed(start) >= budgetMilliseconds)
+                {
+                    return false;
+                }
+            }
+        }
+
         if (job.CommitSteps is null)
         {
             PrepareCommit(job, centreEast, centreNorth);
@@ -2374,6 +2470,21 @@ public sealed partial class StructureStreamer : Node3D
         {
             if (Airfield.IsInClearZone(originEast + line.Points[i],
                     originNorth + line.Points[i + 1]))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool EmbankmentInClearZone(
+        in RailEmbankmentRun run, List<RailEmbankmentNode> nodes)
+    {
+        for (int i = 0; i < run.NodeCount; i++)
+        {
+            RailEmbankmentNode n = nodes[run.StartNode + i];
+            if (Airfield.IsInClearZone(n.East, n.North))
             {
                 return true;
             }
