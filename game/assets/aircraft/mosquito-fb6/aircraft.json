@@ -82,6 +82,8 @@
   "boostLimitSeconds": 300,
   "coolantMaxC": 125,
   "oilMaxC": 95,
+  "mixtureLeaningEnabled": true,
+  "autoMixtureControl": true,
   "takeoffPowerW": 1208033,
   "takeoffRpm": 3000,
   "takeoffAltitudeLimitM": 304.8,

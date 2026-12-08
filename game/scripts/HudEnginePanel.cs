@@ -99,12 +99,15 @@ public sealed partial class HudEnginePanel : Control
     private int _qRad = int.MinValue;
     private int _qProp = int.MinValue;
     private int _qMix = int.MinValue;
+    private MixtureDisplayState _qMixState = (MixtureDisplayState)(-1);
+    private bool _qMixPowerLoss;
     private int _qFlaps = int.MinValue;
     private GearIndicatorState _qGear = (GearIndicatorState)(-1);
     private int _qTrimE = int.MinValue;
     private int _qTrimA = int.MinValue;
     private int _qTrimR = int.MinValue;
     private SuperchargerStage _qStage = (SuperchargerStage)(-1);
+    private SuperchargerMode _qScMode = (SuperchargerMode)(-1);
     private int _qAlertCode = int.MinValue;
     private int _qBandCode = int.MinValue;
 
@@ -291,10 +294,23 @@ public sealed partial class HudEnginePanel : Control
         }
 
         int qMix = (int)Math.Round(model.MixturePercent);
-        if (qMix != _qMix)
+        if (qMix != _qMix
+            || model.MixtureState != _qMixState
+            || model.IsMixturePowerLoss != _qMixPowerLoss)
         {
             _qMix = qMix;
-            _mixText = LookupPercent(qMix);
+            _qMixState = model.MixtureState;
+            _qMixPowerLoss = model.IsMixturePowerLoss;
+            _mixText = model.MixtureState switch
+            {
+                MixtureDisplayState.Cutoff => "CUT",
+                MixtureDisplayState.AutoRich => "AUTO R",
+                MixtureDisplayState.AutoLean => "AUTO L",
+                MixtureDisplayState.AutoOverLean => "LEAN!",
+                MixtureDisplayState.ManualRich => model.IsMixturePowerLoss ? "RICH!" : LookupPercent(qMix),
+                MixtureDisplayState.ManualLean => model.IsMixturePowerLoss ? "LEAN!" : LookupPercent(qMix),
+                _ => model.HasJetEngines ? "—" : LookupPercent(qMix),
+            };
             dirty = true;
         }
 
@@ -330,13 +346,15 @@ public sealed partial class HudEnginePanel : Control
             dirty = true;
         }
 
-        if (model.SuperchargerStage != _qStage)
+        if (model.SuperchargerStage != _qStage || model.SuperchargerMode != _qScMode)
         {
             _qStage = model.SuperchargerStage;
+            _qScMode = model.SuperchargerMode;
+            bool manualSc = model.SuperchargerMode != SuperchargerMode.Auto;
             _stageBadgeText = model.SuperchargerStage switch
             {
-                SuperchargerStage.High => "S/C S",
-                SuperchargerStage.Medium => "S/C M",
+                SuperchargerStage.High => manualSc ? "S/C S*" : "S/C S",
+                SuperchargerStage.Medium => manualSc ? "S/C M*" : "S/C M",
                 _ => "JET",
             };
             dirty = true;
@@ -360,7 +378,9 @@ public sealed partial class HudEnginePanel : Control
             | ((int)model.FuelBand << 10)
             | (model.IsWep ? 1 << 12 : 0)
             | (model.IsBoostActive ? 1 << 13 : 0)
-            | (model.HasEngineAsymmetry ? 1 << 14 : 0);
+            | (model.HasEngineAsymmetry ? 1 << 14 : 0)
+            | ((int)model.MixtureState << 15)
+            | (model.IsMixturePowerLoss ? 1 << 18 : 0);
         if (bandCode != _qBandCode)
         {
             _qBandCode = bandCode;
@@ -641,7 +661,18 @@ public sealed partial class HudEnginePanel : Control
         DrawMiniControlBar(10.0f, ctrlY, "RAD", (float)(m.RadiatorPercent * 0.01), _radiatorText, _normalColor);
         DrawMiniControlBar(122.0f, ctrlY, "PROP", (float)(m.PropPitchPercent * 0.01), _propText,
             m.HasJetEngines ? _mutedColor : _dropTankColor);
-        DrawMiniControlBar(234.0f, ctrlY, "MIX", (float)(m.MixturePercent * 0.01), _mixText, _cautionColor);
+        Color mixBarColor = m.MixtureState switch
+        {
+            MixtureDisplayState.Cutoff => _dangerColor,
+            MixtureDisplayState.AutoRich => _normalColor,
+            MixtureDisplayState.AutoLean => _dropTankColor,
+            MixtureDisplayState.AutoOverLean => _dangerColor,
+            MixtureDisplayState.ManualOptimal => _normalColor,
+            MixtureDisplayState.ManualLean => m.IsMixturePowerLoss ? _dangerColor : _dropTankColor,
+            MixtureDisplayState.ManualRich => m.IsMixturePowerLoss ? _cautionColor : _normalColor,
+            _ => m.HasJetEngines ? _mutedColor : _cautionColor,
+        };
+        DrawMiniControlBar(234.0f, ctrlY, "MIX", (float)(m.MixturePercent * 0.01), _mixText, mixBarColor);
 
         float airY = nextY + 37.0f;
         DrawString(_font, new Vector2(10.0f, airY), "GEAR", HorizontalAlignment.Left, -1, 10, _mutedColor);
@@ -826,6 +857,13 @@ public sealed partial class HudEnginePanel : Control
             _alertBadgeText = LocalizationService.Tr("hud.alert.asym");
             _alertBadgeColor = _cautionColor;
         }
+        else if (m.IsMixturePowerLoss)
+        {
+            _alertBadgeText = m.MixtureState == MixtureDisplayState.ManualRich
+                ? LocalizationService.Tr("hud.alert.mix_rich")
+                : LocalizationService.Tr("hud.alert.mix_lean");
+            _alertBadgeColor = _cautionColor;
+        }
         else
         {
             _alertBadgeText = "";
@@ -842,6 +880,8 @@ public sealed partial class HudEnginePanel : Control
         : m.IsBoostActive ? 6
         : m.IsFeedingDropTank ? 7
         : m.HasEngineAsymmetry ? 8
+        : m.IsMixturePowerLoss
+            ? (m.MixtureState == MixtureDisplayState.ManualRich ? 9 : 10)
         : 0;
 
     private Color BandColor(GaugeBand band) => band switch
@@ -869,12 +909,15 @@ public sealed partial class HudEnginePanel : Control
         _qRad = int.MinValue;
         _qProp = int.MinValue;
         _qMix = int.MinValue;
+        _qMixState = (MixtureDisplayState)(-1);
+        _qMixPowerLoss = false;
         _qFlaps = int.MinValue;
         _qGear = (GearIndicatorState)(-1);
         _qTrimE = int.MinValue;
         _qTrimA = int.MinValue;
         _qTrimR = int.MinValue;
         _qStage = (SuperchargerStage)(-1);
+        _qScMode = (SuperchargerMode)(-1);
         _qAlertCode = int.MinValue;
         _qBandCode = int.MinValue;
     }

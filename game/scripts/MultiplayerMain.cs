@@ -159,6 +159,7 @@ public sealed partial class MultiplayerMain : Node3D
     private double _trimAileron;
     private double _trimRudder;
     private double _radiator = 0.5;
+    private double _mixture = 0.85;
     private bool _fire;
     private bool _release;
     private bool _jettison;
@@ -1968,6 +1969,14 @@ public sealed partial class MultiplayerMain : Node3D
             ? HotasInput.GetAxis(HotasAxis.Radiator)
             : Mathf.Clamp(_radiator + radiatorDelta * 0.4 * PhysicsDt, 0.0, 1.0);
 
+        double mixtureDelta = (FlightInput.Pressed(FlightAction.MixtureRich) ? 1.0 : 0.0)
+            - (FlightInput.Pressed(FlightAction.MixtureLean) ? 1.0 : 0.0)
+            + (HotasInput.Pressed(HotasButton.MixtureRich) ? 1.0 : 0.0)
+            - (HotasInput.Pressed(HotasButton.MixtureLean) ? 1.0 : 0.0);
+        _mixture = HotasInput.IsAxisAvailable(HotasAxis.Mixture)
+            ? HotasInput.GetAxis(HotasAxis.Mixture)
+            : Mathf.Clamp(_mixture + mixtureDelta * 0.4 * PhysicsDt, 0.0, 1.0);
+
         bool flapKey = FlightInput.Pressed(FlightAction.Flaps)
             || HotasInput.Pressed(HotasButton.Flaps);
         if (flapKey && !_prevFlap)
@@ -2100,7 +2109,7 @@ public sealed partial class MultiplayerMain : Node3D
             TrimAileron: _trimAileron,
             TrimRudder: _trimRudder,
             Mixture: HotasInput.IsAxisAvailable(HotasAxis.Mixture)
-                ? HotasInput.GetAxis(HotasAxis.Mixture) : 0.85,
+                ? HotasInput.GetAxis(HotasAxis.Mixture) : _mixture,
             Fire: _fire,
             Extinguish: FlightInput.Pressed(FlightAction.Extinguish)
                 || HotasInput.Pressed(HotasButton.Extinguish),

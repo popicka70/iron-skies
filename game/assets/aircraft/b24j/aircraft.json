@@ -68,6 +68,8 @@
   "maxManifoldPressureInHg": 49,
   "coolantMaxC": 170,
   "oilMaxC": 95,
+  "mixtureLeaningEnabled": true,
+  "autoMixtureControl": false,
   "superchargerGears": [
     {
       "ratedPowerHp": 1200,
