@@ -6,6 +6,6 @@ Per ADR-0015 (open code, protected assets):
 - Scripts that produce one specific asset — the aircraft and cockpit builders `build_*.py` (except the generic `build_lods.py`) and the landmark builders `landmarks/build_*.py` — are covered by
   LICENSE-ASSETS.md (all rights reserved, Pavel Opička / GitHub popicka70),
   except the builders of the recorded CC BY-SA 4.0 aircraft, which follow their
-  asset's licence (see game/assets/aircraft/<id>/LICENSE): build_bf109.py, build_bf109_cockpit.py, build_bf109_k4.py, build_bf109_k4_cockpit.py, build_me262.py, build_me262_cockpit.py, build_ar234_b2.py, build_fw190d.py, build_fw190d9_cockpit.py.
+  asset's licence (see game/assets/aircraft/<id>/LICENSE): build_bf109.py, build_bf109_cockpit.py, build_bf109_k4.py, build_bf109_k4_cockpit.py, build_me262_cockpit.py, build_ar234_b2.py, build_fw190d.py, build_fw190d9_cockpit.py.
 - Every other file here (shared helpers, checkers, exporters, utilities) is MIT
   licensed source code (see LICENSE in the repository root).
