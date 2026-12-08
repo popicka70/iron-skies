@@ -27,6 +27,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from landmark_mesh import export, material
+from concave_cap import prism_ring
 from masonry import section
 from nw_walls import band, offset_equal, orient_cw
 
@@ -71,7 +72,7 @@ RING = [
 
 
 def hip_roof(m, x0, x1, y0, y1, z_eave, z_ridge, roof_mat, cap_mat, *,
-             axis="x", hip_a=None, hip_b=None, lod=0):
+             axis="x", hip_a=None, hip_b=None, lod=0, courses=None):
     """Pitched hipped/ridged roof over [x0,x1] x [y0,y1] with optional ridge cap."""
     w, d = x1 - x0, y1 - y0
     xm, ym = (x0 + x1) / 2.0, (y0 + y1) / 2.0
@@ -86,6 +87,16 @@ def hip_roof(m, x0, x1, y0, y1, z_eave, z_ridge, roof_mat, cap_mat, *,
         if lod < 2 and rb[0] > ra[0] + 1.0:
             m.block((ra[0] + rb[0]) / 2.0, ym, z_ridge - 0.12,
                     rb[0] - ra[0], 0.65, 0.32, cap_mat)
+        if lod < 2 and courses:
+            for t in courses:
+                ya = y0 + (ym - y0) * t
+                yb = y1 + (ym - y1) * t
+                xa_l = x0 + (ra[0] - x0) * t
+                xa_r = x1 + (rb[0] - x1) * t
+                za = z_eave + (z_ridge - z_eave) * t
+                for xa, xb, y in ((xa_l, xa_r, ya), (xa_l, xa_r, yb)):
+                    m.beam((xa, y, za + .04), (xb, y, za + .04), .16, cap_mat,
+                           depth=.10)
     else:
         ha = (w * 0.45) if hip_a is None else hip_a
         hb = (w * 0.45) if hip_b is None else hip_b
@@ -96,6 +107,23 @@ def hip_roof(m, x0, x1, y0, y1, z_eave, z_ridge, roof_mat, cap_mat, *,
         if lod < 2 and rb[1] > ra[1] + 1.0:
             m.block(xm, (ra[1] + rb[1]) / 2.0, z_ridge - 0.12,
                     0.65, rb[1] - ra[1], 0.32, cap_mat)
+        if lod < 2 and courses:
+            for t in courses:
+                xa = x0 + (xm - x0) * t
+                xb = x1 + (xm - x1) * t
+                ya_l = y0 + (ra[1] - y0) * t
+                ya_r = y1 + (rb[1] - y1) * t
+                za = z_eave + (z_ridge - z_eave) * t
+                for ya, yb, x in ((ya_l, ya_r, xa), (ya_l, ya_r, xb)):
+                    m.beam((x, ya, za + .04), (x, yb, za + .04), .16, cap_mat,
+                           depth=.10)
+
+
+def chimney(m, x, y, z, wall_mat, cap_mat, *, h=2.4, w=1.0, lod=0):
+    m.block(x, y, z - 0.4, w, w, h, wall_mat)
+    m.block(x, y, z + h - 0.4, w + 0.35, w + 0.35, 0.4, cap_mat)
+    if lod == 0:
+        m.block(x, y, z + h, w - 0.35, w - 0.35, 0.22, cap_mat)
 
 
 def gable_pediment(m, cx, cy, span, depth, z_base, z_peak, axis, sign,
@@ -177,8 +205,10 @@ def build(mesh, lod):
     wall = material("Admiralty ochre-yellow walls", (0.50, 0.39, 0.175), 0.89)
     wall_dark = material("Shaded ochre", (0.37, 0.285, 0.135), 0.91)
     trim = material("White stone and stucco trim", (0.56, 0.54, 0.48), 0.85)
-    roof = material("Weathered iron ridged roof", (0.095, 0.105, 0.115), 0.70, 0.14)
-    ridge_cap = material("Roof ridge flashing", (0.145, 0.155, 0.165), 0.65, 0.18)
+    roof = material("Weathered iron-oxide slate roof", (0.068, 0.058, 0.052), 0.74, 0.13)
+    roof2 = material("Weathered slate roof variant", (0.082, 0.082, 0.084), 0.72, 0.15)
+    ridge_cap = material("Zinc roof ridge flashing", (0.175, 0.178, 0.176), 0.55, 0.35)
+    zinc = material("Zinc standing seam", (0.155, 0.160, 0.162), 0.52, 0.35)
     canvas = material("Grey camouflage canvas over spire", (0.22, 0.225, 0.22), 0.94)
     dark = material("Dark glazing and arches", (0.03, 0.032, 0.035), 0.95, double_sided=True)
     granite = material("Granite plinth", (0.26, 0.25, 0.23), 0.92)
@@ -196,6 +226,11 @@ def build(mesh, lod):
         f.append((base, base + 1, base + 2, base + 3))
     m.add(v, f, wall)
 
+    # Hidden plan fill under the roofs: the inset eaves must not open holes in
+    # the mapped band.  It is 0.2 m below the eave and reads only as the gutter
+    # ledge around the roofs.
+    prism_ring(m, ring, EAVE - 0.20, EAVE - 0.02, roof2)
+
     # White cornice band at cited 16.51 m + granite plinth + window rows
     if lod < 2:
         inner1 = offset_equal(ring, 1.4)
@@ -210,54 +245,99 @@ def build(mesh, lod):
     # 2. Pitched ridged/hipped iron roofs over all wings of the nested П-plan
     #    (replaces the old flat 20 m n-gon cap).  Each roof fits strictly inside
     #    the mapped RING wings and joins seamlessly at the corners.
-    #    (a) Outer 407 m south (garden) range
-    hip_roof(m, -212.5, 210.5, -83.5, -63.5, EAVE, RIDGE, roof, ridge_cap,
-             axis="x", hip_a=10.0, hip_b=10.0, lod=lod)
-    #    (b) Outer west wing (south corner to west Neva pavilion)
-    hip_roof(m, -210.5, -193.1, -83.5, 64.5, EAVE, RIDGE, roof, ridge_cap,
-             axis="y", hip_a=9.0, hip_b=8.0, lod=lod)
-    #        West central projecting pavilion cross-ridge
-    hip_roof(m, -216.2, -193.5, -20.1, 19.3, EAVE, RIDGE + 0.5, roof, ridge_cap,
-             axis="x", hip_a=2.5, hip_b=8.0, lod=lod)
-    #    (c) Outer east wing (south corner to east Neva pavilion)
-    hip_roof(m, 190.6, 210.4, -83.1, 64.8, EAVE, RIDGE, roof, ridge_cap,
-             axis="y", hip_a=9.0, hip_b=8.0, lod=lod)
-    #        East central projecting pavilion cross-ridge
-    hip_roof(m, 190.8, 216.1, -15.6, 23.0, EAVE, RIDGE + 0.5, roof, ridge_cap,
-             axis="x", hip_a=8.0, hip_b=2.5, lod=lod)
-    #    (d) Inner south-west range + courtyard projection
-    hip_roof(m, -178.0, -5.0, -49.5, -23.6, EAVE, RIDGE, roof, ridge_cap,
-             axis="x", hip_a=11.0, hip_b=10.0, lod=lod)
-    hip_roof(m, -138.8, -62.5, -24.5, -11.4, EAVE, RIDGE - 0.6, roof, ridge_cap,
-             axis="x", hip_a=6.0, hip_b=6.0, lod=lod)
-    #    (e) Inner south-east range + courtyard projection
-    hip_roof(m, 4.2, 174.9, -48.1, -23.0, EAVE, RIDGE, roof, ridge_cap,
-             axis="x", hip_a=10.0, hip_b=11.0, lod=lod)
-    hip_roof(m, 58.3, 97.5, -23.3, -14.6, EAVE, RIDGE - 0.6, roof, ridge_cap,
-             axis="x", hip_a=4.5, hip_b=4.5, lod=lod)
-    #    (f) Inner west wing & inner east wing
-    hip_roof(m, -178.5, -158.0, -49.5, 64.6, EAVE, RIDGE, roof, ridge_cap,
-             axis="y", hip_a=9.0, hip_b=8.0, lod=lod)
-    hip_roof(m, 154.5, 174.8, -48.1, 64.5, EAVE, RIDGE, roof, ridge_cap,
-             axis="y", hip_a=9.0, hip_b=8.0, lod=lod)
-    #    (g) West and East Neva end pavilions (joining outer + inner wings at river)
-    hip_roof(m, -214.0, -155.3, 64.2, 87.5, EAVE, PAV_RIDGE, roof, ridge_cap,
-             axis="x", hip_a=11.0, hip_b=11.0, lod=lod)
-    hip_roof(m, 151.3, 212.9, 64.3, 85.4, EAVE, PAV_RIDGE, roof, ridge_cap,
-             axis="x", hip_a=11.0, hip_b=11.0, lod=lod)
+    #    (a)-(g) Pitched hipped/ridged iron-slate roofs over all wings of the
+    #    nested П-plan.  Every rectangle is inset from the mapped RING so the
+    #    plan union stays inside the wall band (round 3 clipped the eaves and
+    #    the portico depths that had pushed the plan IoU to 0.9469).
+    roofs = [
+        # x0, x1, y0, y1, axis, ridge, hip_a, hip_b, material
+        (-212.5, 210.0, -81.0, -65.0, "x", RIDGE, 10.0, 10.0, roof),
+        (-209.5, -194.6, -83.5, 64.5, "y", RIDGE, 9.0, 8.0, roof),
+        (-216.2, -194.0, -20.1, 19.3, "x", RIDGE + 0.5, 2.5, 8.0, roof2),
+        (191.6, 208.9, -80.6, 64.8, "y", RIDGE, 9.0, 8.0, roof),
+        (191.3, 216.1, -15.6, 23.0, "x", RIDGE + 0.5, 8.0, 2.5, roof2),
+        (-177.5, -5.5, -48.5, -24.6, "x", RIDGE, 11.0, 10.0, roof),
+        (-138.3, -63.0, -24.5, -14.4, "x", RIDGE - 0.6, 6.0, 6.0, roof2),
+        (6.7, 174.4, -46.6, -23.5, "x", RIDGE, 10.0, 11.0, roof),
+        (58.8, 97.5, -23.3, -15.1, "x", RIDGE - 0.6, 4.5, 4.5, roof2),
+        (-177.5, -159.0, -49.5, 64.6, "y", RIDGE, 9.0, 8.0, roof),
+        (155.0, 174.3, -46.6, 64.5, "y", RIDGE, 9.0, 8.0, roof),
+        (-214.0, -155.8, 64.7, 87.0, "x", PAV_RIDGE, 11.0, 11.0, roof),
+        (151.8, 212.4, 65.8, 84.9, "x", PAV_RIDGE, 11.0, 11.0, roof),
+    ]
+    for x0, x1, y0, y1, axis, ridge, ha, hb, mat in roofs:
+        hip_roof(m, x0, x1, y0, y1, EAVE, ridge, mat, ridge_cap,
+                 axis=axis, hip_a=ha, hip_b=hb, lod=lod,
+                 courses=(0.34, 0.67) if lod < 2 else None)
+
+    # Zinc standing seams and chimneys break up the long roof planes.
+    if lod < 2:
+        for x0, x1, y0, y1, axis, ridge, ha, hb, mat in roofs:
+            if axis == "x":
+                ym = (y0 + y1) / 2
+                step = 7.0 if lod == 0 else 14.0
+                n = max(1, int((x1 - x0) / step))
+                for k in range(1, n):
+                    x = x0 + (x1 - x0) * k / n
+                    m.beam((x, y0, EAVE + .03), (x, ym, ridge + .03), .12,
+                           zinc, depth=.07)
+                    m.beam((x, ym, ridge + .03), (x, y1, EAVE + .03), .12,
+                           zinc, depth=.07)
+                if lod == 0 and x1 - x0 > 60:
+                    for x in (-0.30, -0.10, 0.10, 0.30):
+                        xx = (x0 + x1) / 2 + x * (x1 - x0)
+                        chimney(m, xx, ym, ridge, wall, dark, lod=lod)
+            else:
+                xm = (x0 + x1) / 2
+                step = 7.0 if lod == 0 else 14.0
+                n = max(1, int((y1 - y0) / step))
+                for k in range(1, n):
+                    y = y0 + (y1 - y0) * k / n
+                    m.beam((x0, y, EAVE + .03), (xm, y, ridge + .03), .12,
+                           zinc, depth=.07)
+                    m.beam((xm, y, ridge + .03), (x1, y, EAVE + .03), .12,
+                           zinc, depth=.07)
+                if lod == 0 and y1 - y0 > 60:
+                    for y in (-0.30, -0.10, 0.10, 0.30):
+                        yy = (y0 + y1) / 2 + y * (y1 - y0)
+                        chimney(m, xm, yy, ridge, wall, dark, lod=lod)
+
+    # A dentil course under the eave and a second stucco moulding make the
+    # cornice read at range without projecting into the plan.
+    if lod < 2:
+        for i in range(n):
+            j = (i + 1) % n
+            ax, ay = ring[i]
+            bx, by = ring[j]
+            length = math.hypot(bx - ax, by - ay)
+            if length < 4.0:
+                continue
+            ux, uy = (bx - ax) / length, (by - ay) / length
+            count = max(1, int(length // (2.4 if lod == 0 else 4.8)))
+            for k in range(count):
+                t = (k + .5) * length / count
+                cx, cy = ax + ux * t, ay + uy * t
+                px, py = -uy * .02, ux * .02
+                m.add([(cx - ux * .20 + px, cy - uy * .20 + py, EAVE - 1.02),
+                       (cx + ux * .20 + px, cy + uy * .20 + py, EAVE - 1.02),
+                       (cx + ux * .20 + px, cy + uy * .20 + py, EAVE - .62),
+                       (cx - ux * .20 + px, cy - uy * .20 + py, EAVE - .62)],
+                      [(0, 1, 2, 3)], dark)
+        inner_eave = offset_equal(ring, .10)
+        band(m, ring, inner_eave, EAVE - 1.35, EAVE - 1.12, trim)
 
     #    (h) White pedimented porticos on the south garden front & Neva pavilions
     #        (matching Zakharov's twelve-column & six-column classical porticos)
     for sx in (-1, 1):
         # Major dodecastyle south-front porticos at x = +/-155 m (ring juts to y=-91)
-        gable_pediment(m, sx * 155.0, -82.0, 38.0, 8.8, EAVE, EAVE + 5.2,
+        gable_pediment(m, sx * 155.0, -82.0, 38.0, 6.8, EAVE, EAVE + 5.2,
                        "y", -1, trim, roof, dark, lod)
         # Secondary south-front porticos at x = +/-106 m
-        gable_pediment(m, sx * 106.0, -82.5, 19.0, 2.8, EAVE, EAVE + 3.2,
+        gable_pediment(m, sx * 106.0, -82.5, 19.0, 0.5, EAVE, EAVE + 3.2,
                        "y", -1, trim, roof, dark, lod)
     # Neva end pavilion river-front porticos & arched water-gate recesses (facing +Y)
-    for cx_p, y_front in ((-187.0, 87.4), (183.0, 85.4)):
-        gable_pediment(m, cx_p, y_front - 10.0, 24.0, 12.2, EAVE, EAVE + 4.4,
+    for cx_p, y_front, depth in ((-187.0, 87.4, 11.7), (183.0, 85.4, 12.2)):
+        gable_pediment(m, cx_p, y_front - 10.0, 24.0, depth, EAVE, EAVE + 4.4,
                        "y", 1, trim, roof, dark, lod)
         # Monumental dark river-gate arch on the courtyard/Neva pavilion face
         m.block(cx_p, y_front - 23.2, 0.5, 8.5, 1.2, 11.5, dark)
@@ -268,12 +348,12 @@ def build(mesh, lod):
                    "x", 1, trim, roof, dark, lod)
 
     # 3. Central tower on the garden (south) front, through the main range:
-    tx, ty = 0.0, -76.5
-    m.block(tx, ty, 0.0, 24.0, 24.0, 34.0, wall)
+    tx, ty = 0.0, -75.25
+    m.block(tx, ty, 0.0, 22.0, 22.0, 34.0, wall)
     # Entrance archway on both south (garden) and north (courtyard) faces
-    m.block(tx, ty - 12.05, 1.0, 10.0, 0.4, 11.5, dark)
-    m.block(tx, ty + 12.05, 1.0, 10.0, 0.4, 11.5, dark)
-    m.block(tx, ty, 33.5, 26.0, 26.0, 1.6, trim)
+    m.block(tx, ty - 11.05, 1.0, 10.0, 0.4, 11.5, dark)
+    m.block(tx, ty + 11.05, 1.0, 10.0, 0.4, 11.5, dark)
+    m.block(tx, ty, 33.5, 23.0, 23.0, 1.6, trim)
     # Ionic colonnade stage (28 columns around the square drum)
     m.block(tx, ty, 35.0, 17.0, 17.0, 10.0, wall_dark)
     if lod < 2:

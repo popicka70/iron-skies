@@ -66,48 +66,89 @@ def box(m, x0, y0, x1, y1, z0, z1, mat):
            (4, 5, 6, 7)], mat)
 
 
+def face(m, a, b, c, d, mat):
+    m.add([a, b, c, d], [(0, 1, 2, 3)], mat)
+
+
 def roof_tiles(m, x0, x1, y0, y1, z_eave, z_ridge, mats, lod, *, axis="x"):
-    """Steep gable roof with a glazed-tile checker on both slopes."""
+    """Steep gable roof with Burgundy glazed diamond-lozenge tiles.
+
+    The reference roofs are diagonal bands of ochre and near-black glazed
+    lozenges with green and brown accents, not a square checker.  Each slope is
+    a base plane (dark mortar) with raised diamond tiles: a = half-diagonal
+    along the ridge, b = half-diagonal down the slope, lattice centres every
+    2a x 2b with a one-diamond offset per row.
+    """
+    base = mats[4]
     if axis == "x":
         ym = (y0 + y1) / 2
-        # two slopes, each a grid of 12 x 4 quads
         for side in (-1, 1):
             y_edge = y0 if side < 0 else y1
-            nx, nz = (28, 7) if lod < 2 else (6, 2)
-            for i in range(nx):
-                xa = x0 + (x1 - x0) * i / nx
-                xb = x0 + (x1 - x0) * (i + 1) / nx
-                for k in range(nz):
-                    ta, tb = k / nz, (k + 1) / nz
-                    ya = y_edge + (ym - y_edge) * ta
-                    yb = y_edge + (ym - y_edge) * tb
-                    za = z_eave + (z_ridge - z_eave) * ta
-                    zb = z_eave + (z_ridge - z_eave) * tb
-                    mat = mats[(i + k * 2) % len(mats)]
-                    m.add([(xa, ya, za), (xb, ya, za), (xb, yb, zb),
-                           (xa, yb, zb)], [(0, 1, 2, 3)], mat)
-        # ridge cap
+            y_ridge = ym
+            length = math.hypot(y_ridge - y_edge, z_ridge - z_eave)
+            m.add([(x0, y_edge, z_eave), (x1, y_edge, z_eave),
+                   (x1, y_ridge, z_ridge), (x0, y_ridge, z_ridge)],
+                  [(0, 1, 2, 3)], base)
+            if lod >= 2:
+                continue
+            a = 1.2 if lod == 0 else 2.6
+            b = a
+            ncols = int((x1 - x0) / (2 * a)) + 3
+            nrows = int(length / b) + 3
+            for j in range(-1, nrows):
+                vc = (j + .5) * b
+                for i in range(-1, ncols):
+                    uc = x0 + (i + .5) * 2 * a + (j % 2) * a
+                    if not (x0 + a <= uc <= x1 - a and b <= vc <= length - b):
+                        continue
+                    k = (i + j) % 2
+                    mat = tile_colour(k, uc / a, vc / b, mats)
+                    pts = [(uc - a, vc), (uc, vc - b), (uc + a, vc), (uc, vc + b)]
+                    m.add([(u, y_edge + (y_ridge - y_edge) * v / length,
+                            z_eave + (z_ridge - z_eave) * v / length + .05)
+                           for u, v in pts], [(0, 1, 2, 3)], mat)
         m.beam((x0, ym, z_ridge), (x1, ym, z_ridge), .35, mats[3],
                depth=.30)
     else:
         xm = (x0 + x1) / 2
         for side in (-1, 1):
             x_edge = x0 if side < 0 else x1
-            ny, nz = (16, 7) if lod < 2 else (4, 2)
-            for i in range(ny):
-                ya = y0 + (y1 - y0) * i / ny
-                yb = y0 + (y1 - y0) * (i + 1) / ny
-                for k in range(nz):
-                    ta, tb = k / nz, (k + 1) / nz
-                    xa = x_edge + (xm - x_edge) * ta
-                    xb = x_edge + (xm - x_edge) * tb
-                    za = z_eave + (z_ridge - z_eave) * ta
-                    zb = z_eave + (z_ridge - z_eave) * tb
-                    mat = mats[(i + k * 2) % len(mats)]
-                    m.add([(xa, ya, za), (xa, yb, za), (xb, yb, zb),
-                           (xb, ya, zb)], [(0, 1, 2, 3)], mat)
+            x_ridge = xm
+            length = math.hypot(x_ridge - x_edge, z_ridge - z_eave)
+            m.add([(x_edge, y0, z_eave), (x_edge, y1, z_eave),
+                   (x_ridge, y1, z_ridge), (x_ridge, y0, z_ridge)],
+                  [(0, 1, 2, 3)], base)
+            if lod >= 2:
+                continue
+            a = 1.2 if lod == 0 else 2.6
+            ncols = int((y1 - y0) / (2 * a)) + 3
+            nrows = int(length / a) + 3
+            for j in range(-1, nrows):
+                vc = (j + .5) * a
+                for i in range(-1, ncols):
+                    uc = y0 + (i + .5) * 2 * a + (j % 2) * a
+                    if not (y0 + a <= uc <= y1 - a and a <= vc <= length - a):
+                        continue
+                    k = (i + j) % 2
+                    mat = tile_colour(k, uc / a, vc / a, mats)
+                    pts = [(uc - a, vc), (uc, vc - a), (uc + a, vc), (uc, vc + a)]
+                    m.add([(x_edge + (x_ridge - x_edge) * v / length, u,
+                            z_eave + (z_ridge - z_eave) * v / length + .05)
+                           for u, v in pts], [(0, 1, 2, 3)], mat)
         m.beam((xm, y0, z_ridge), (xm, y1, z_ridge), .35, mats[3],
                depth=.30)
+
+
+def tile_colour(check, u, v, mats):
+    """Diagonal ochre/black glazed bands of alternating lozenges."""
+    band = int(math.floor(u + v)) % 8
+    if band < 3:
+        return mats[0] if check else mats[5]      # ochre / pale ochre
+    if band == 3:
+        return mats[2] if check else mats[6]      # olive / deep green
+    if band == 4:
+        return mats[1] if check else mats[3]      # brown / near-black
+    return mats[3] if check else mats[7]          # near-black / dark grey
 
 
 def gable_end(m, x0, x1, y, z_eave, z_ridge, mat):
@@ -143,10 +184,14 @@ def build(mesh, lod):
     ochre = material("Ochre half-timber plaster", (.58, .46, .25), .94, double_sided=True)
     timber = material("Dark oak framing", (.20, .13, .075), .92)
     slate = material("Dark slate", (.17, .18, .20), .87, double_sided=True)
-    tiles = [material("Glazed ochre tile", (.52, .33, .12), .80, double_sided=True),
-             material("Glazed brown tile", (.26, .13, .065), .82, double_sided=True),
-             material("Glazed green tile", (.15, .25, .14), .80, double_sided=True),
-             material("Glazed dark tile", (.075, .075, .07), .84, double_sided=True)]
+    tiles = [material("Glazed ochre tile", (.46, .285, .075), .78, double_sided=True),
+             material("Glazed brown tile", (.20, .092, .048), .80, double_sided=True),
+             material("Glazed olive-green tile", (.10, .17, .075), .78, double_sided=True),
+             material("Glazed near-black tile", (.030, .031, .033), .82, double_sided=True),
+             material("Glazed tile mortar bed", (.042, .040, .037), .86, double_sided=True),
+             material("Glazed pale ochre lozenge", (.55, .36, .11), .76, double_sided=True),
+             material("Glazed deep green lozenge", (.070, .125, .055), .80, double_sided=True),
+             material("Glazed dark grey lozenge", (.055, .057, .060), .82, double_sided=True)]
     pav = material("Courtyard paving", (.40, .37, .31), .97)
     m = mesh
 
@@ -173,15 +218,87 @@ def build(mesh, lod):
                 m.add([(x0, y, EAVE), (x1, y, EAVE), (xm, y, RIDGE)],
                       [(0, 1, 2)], stone)
 
-    # Courtyard arcade: stone piers and a lean-to gallery on the inner faces.
-    if lod == 0:
-        for x in range(-28, 31, 5):
-            for y in (COURT_Y0 + .6, COURT_Y1 - .6):
-                box(m, x - .35, y - .35, x + .35, y + .35, 0.0, 4.4, dress)
-            box(m, x - 2.5, -12.0, x + 2.5, -11.0, 5.0, 5.8, stone)
-        for y in range(-8, 9, 5):
-            for x in (COURT_X0 + .6, COURT_X1 - .6):
-                box(m, x - .35, y - .35, x + .35, y + .35, 0.0, 4.4, dress)
+    # Courtyard timber gallery over a stone arcade: a 1.8 m deep recessed
+    # ground arcade (piers + voussoir arches) under a projecting timber gallery
+    # with a lean-to roof, so the courtyard reads as a layered façade rather
+    # than a flat inner wall.
+    if lod < 2:
+        depth = 1.8
+        for y_wall, sign in ((COURT_Y1, -1), (COURT_Y0, 1)):
+            y_out = y_wall + sign * depth
+            y0, y1 = min(y_wall, y_out), max(y_wall, y_out)
+            # gallery floor / arcade ceiling
+            box(m, -25.4, y0, 25.4, y1, 4.25, 4.55, dress)
+            face(m, (-25.4, y0, 4.24), (25.4, y0, 4.24),
+                 (25.4, y1, 4.24), (-25.4, y1, 4.24), timber)
+            # arcade piers and arches
+            xs = list(range(-24, 25, 3))
+            for x in xs:
+                box(m, x - .30, y_out - .30, x + .30, y_out + .30, 0.0, 4.25,
+                    dress)
+            if lod == 0:
+                for x0b, x1b in zip(xs, xs[1:]):
+                    cxr = (x0b + x1b) / 2
+                    r = (x1b - x0b) / 2 - .30
+                    zs = 2.45
+                    for k in range(6):
+                        a0 = math.pi * k / 6
+                        a1 = math.pi * (k + 1) / 6
+                        m.beam((cxr + r * math.cos(a0), y_out, zs + r * math.sin(a0)),
+                               (cxr + r * math.cos(a1), y_out, zs + r * math.sin(a1)),
+                               .26, dress)
+            # upper timber gallery: posts, rails, balustrade
+            for x in xs:
+                box(m, x - .16, y_out - .16, x + .16, y_out + .16, 4.55, 8.75,
+                    timber)
+            for z in (5.55, 6.55, 8.55):
+                box(m, -25.4, y_out - .12, 25.4, y_out + .12, z, z + .20,
+                    timber)
+            if lod == 0:
+                xs_slat = [(-25.4 + 0.45 * i) for i in range(int(50.8 / 0.45))]
+                for x in xs_slat:
+                    box(m, x - .045, y_out - .07, x + .045, y_out + .07,
+                        4.55, 5.55, timber)
+            # lean-to gallery roof
+            face(m, (-25.4, y_wall, 9.22), (25.4, y_wall, 9.22),
+                 (25.4, y_out, 8.62), (-25.4, y_out, 8.62), slate)
+            face(m, (-25.4, y_out, 8.62), (25.4, y_out, 8.62),
+                 (25.4, y_out, 8.42), (-25.4, y_out, 8.42), timber)
+        for x_wall, sign in ((COURT_X1, -1), (COURT_X0, 1)):
+            x_out = x_wall + sign * depth
+            x0, x1 = min(x_wall, x_out), max(x_wall, x_out)
+            box(m, x0, -12.4, x1, 12.4, 4.25, 4.55, dress)
+            face(m, (x0, -12.4, 4.24), (x1, -12.4, 4.24),
+                 (x1, 12.4, 4.24), (x0, 12.4, 4.24), timber)
+            ys = list(range(-12, 13, 3))
+            for y in ys:
+                box(m, x_out - .30, y - .30, x_out + .30, y + .30, 0.0, 4.25,
+                    dress)
+            if lod == 0:
+                for y0b, y1b in zip(ys, ys[1:]):
+                    cyr = (y0b + y1b) / 2
+                    r = (y1b - y0b) / 2 - .30
+                    zs = 2.45
+                    for k in range(6):
+                        a0 = math.pi * k / 6
+                        a1 = math.pi * (k + 1) / 6
+                        m.beam((x_out, cyr + r * math.cos(a0), zs + r * math.sin(a0)),
+                               (x_out, cyr + r * math.cos(a1), zs + r * math.sin(a1)),
+                               .26, dress)
+            for y in ys:
+                box(m, x_out - .16, y - .16, x_out + .16, y + .16, 4.55, 8.75,
+                    timber)
+            for z in (5.55, 6.55, 8.55):
+                box(m, x_out - .12, -12.4, x_out + .12, 12.4, z, z + .20,
+                    timber)
+            if lod == 0:
+                for y in [(-12.4 + 0.45 * i) for i in range(int(24.8 / 0.45))]:
+                    box(m, x_out - .07, y - .045, x_out + .07, y + .045,
+                        4.55, 5.55, timber)
+            face(m, (x_wall, -12.4, 9.22), (x_wall, 12.4, 9.22),
+                 (x_out, 12.4, 8.62), (x_out, -12.4, 8.62), slate)
+            face(m, (x_out, -12.4, 8.62), (x_out, 12.4, 8.62),
+                 (x_out, 12.4, 8.42), (x_out, -12.4, 8.42), timber)
 
     # Courtyard dormers on the long ranges (reference photograph).
     if lod < 2:
