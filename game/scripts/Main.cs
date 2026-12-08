@@ -84,6 +84,7 @@ public partial class Main : Node3D
     private StoreVisual _storeVisual = null!;
     private CockpitPanel _cockpitPanel = null!;
     private HudEnginePanel _enginePanel = null!;
+    private HudTelemetryGraphPanel _telemetryGraphPanel = null!;
     private Label _crosshair = null!;
     private Label _message = null!;
     private Camera3D _camera = null!;
@@ -519,6 +520,11 @@ public partial class Main : Node3D
     private bool _hudVisible = true;
     private bool _prevEnginePanelKey;
     private bool _enginePanelVisible = true;
+    private bool _prevTelemetryGraphsKey;
+    private bool _telemetryGraphsVisible;
+    private TimeSpan _graphPrevGcPause;
+    private double _graphMaxFrameMs;
+    private double _graphLastFrameMs;
     private Controls _lastPlayerControls = Controls.Neutral;
     private bool _forceCockpitOverlay;
     private bool _useHeroCockpit = true;
@@ -726,6 +732,7 @@ public partial class Main : Node3D
 
         _airStart = HasUserFlag("--air-start");
         _telemetryEnabled = HasUserFlag("--telemetry");
+        _telemetryGraphsVisible = HasUserFlag("--telemetry-graphs");
         _missionTest = HasUserFlag("--mission-test") || HasUserFlag("--hunt-test");
         _strikeShotsDir = ReadUserOption("--strike-shots");
         _strikeSmokeShots = HasUserFlag("--strike-smoke-shots");
@@ -1532,6 +1539,7 @@ public partial class Main : Node3D
             _crosshair.Visible = false;
             _cockpitPanel.Visible = false;
             _enginePanel.Visible = false;
+            _telemetryGraphPanel.Visible = false;
             TerrainLodCapture.Run(
                 this, terrainLodPlan, _terrain, _heightmap, _renderOrigin, _worldRoot, _camera,
                 (east, north) =>
@@ -2192,6 +2200,7 @@ public partial class Main : Node3D
         {
             _message.Visible = false;
             _enginePanel.Visible = false;
+            _telemetryGraphPanel.Visible = false;
         }
         _viewRange.Tick(delta);
         if (_renderOrigin.Globe is { } rangeGlobe)
@@ -2664,6 +2673,12 @@ public partial class Main : Node3D
         if (_warmupTest)
         {
             RunWarmupTest(delta);
+        }
+
+        _graphLastFrameMs = delta * 1000.0;
+        if (_graphLastFrameMs > _graphMaxFrameMs)
+        {
+            _graphMaxFrameMs = _graphLastFrameMs;
         }
 
         EmitTelemetry(delta);
@@ -3154,15 +3169,27 @@ public partial class Main : Node3D
                 CameraMode.Cockpit => "Cockpit",
                 _ => "Top",
             })
-            .Append("   C view  RMB look  wheel zoom  Home reset  H HUD  F9 eng")
+            .Append("   C view  RMB look  wheel zoom  Home reset  H HUD  F9 eng  F10 graphs")
             .Append("   Stick ").Append(HotasInput.Summary()).Append('\n');
         _hudText.Append("Chunks    ").Append(_terrain.ResidentChunks).Append("   FPS ")
             .Append(Engine.GetFramesPerSecond()).Append('\n');
         _hudText.Append("Tick      ").Append(_tick).Append("\n\n");
         _hudText.Append("W/S throttle  B brakes  SPACE fire  C view  RMB look  PgUp/PgDn seat  F flaps  G gear  K/L radiator  E trim ,/.  A trim Shift+,/.  R trim Ctrl+,/.  Z reset  X extinguish  T release  Y jettison  ↑/↓ pitch  ←/→ roll  A/D rudder");
         _hud.Text = _hudText.ToString();
+        Vector2 hudViewport = GetViewport().GetVisibleRect().Size;
         _enginePanel.SyncFrom(
-            _sim, in _lastPlayerControls, GameSettings.HudScale, GetViewport().GetVisibleRect().Size);
+            _sim, in _lastPlayerControls, GameSettings.HudScale, hudViewport);
+        double frameMs = _graphMaxFrameMs > 0.0 ? _graphMaxFrameMs : _graphLastFrameMs;
+        _graphMaxFrameMs = 0.0;
+        TimeSpan gcTotal = GC.GetTotalPauseDuration();
+        double gcPauseMs = (gcTotal - _graphPrevGcPause).TotalMilliseconds;
+        _graphPrevGcPause = gcTotal;
+        _telemetryGraphPanel.SyncFrom(
+            _sim.State,
+            _sim.Telemetry,
+            new FrameTimingSample(frameMs, _terrain.ResidentChunks, gcPauseMs),
+            GameSettings.HudScale,
+            hudViewport);
     }
 
     private static void AppendTrimAxis(
@@ -4247,6 +4274,14 @@ public partial class Main : Node3D
         }
 
         _prevEnginePanelKey = engineHudKey;
+
+        bool telemetryGraphsKey = Input.IsPhysicalKeyPressed(Key.F10);
+        if (telemetryGraphsKey && !_prevTelemetryGraphsKey)
+        {
+            _telemetryGraphsVisible = !_telemetryGraphsVisible;
+        }
+
+        _prevTelemetryGraphsKey = telemetryGraphsKey;
         if (_navigationMap is not null)
         {
             bool mapKey = Input.IsPhysicalKeyPressed(Key.M);
@@ -5013,6 +5048,10 @@ public partial class Main : Node3D
         _enginePanel.Bind(_definition);
         _enginePanel.SyncFrom(
             _sim, in _lastPlayerControls, GameSettings.HudScale, GetViewport().GetVisibleRect().Size);
+        _telemetryGraphPanel.Reset();
+        _graphMaxFrameMs = 0.0;
+        _graphLastFrameMs = 0.0;
+        _graphPrevGcPause = GC.GetTotalPauseDuration();
         _tick = 0;
         _stepClock.Reset();
         // Set the far range and local weather visuals before prewarm builds the first far mesh.
@@ -7301,6 +7340,9 @@ public partial class Main : Node3D
         layer.AddChild(_enginePanel);
         _enginePanel.Bind(_definition);
 
+        _telemetryGraphPanel = new HudTelemetryGraphPanel();
+        layer.AddChild(_telemetryGraphPanel);
+
         _message = new Label
         {
             Text = "",
@@ -7335,6 +7377,7 @@ public partial class Main : Node3D
     {
         _stepClock.SetPaused(true);
         _enginePanel.Visible = false;
+        _telemetryGraphPanel.Visible = false;
         Input.MouseMode = Input.MouseModeEnum.Visible;
         GetTree().Paused = true;
     }
@@ -7365,6 +7408,18 @@ public partial class Main : Node3D
         bool paused = GetTree().Paused || (_inGameMenu is { IsOpen: true });
         _enginePanel.Visible = HudMessagePolicy.ShouldShowEnginePanel(
             _hudVisible, _enginePanelVisible, paused, inHeroCockpit);
+        bool showGraphs = HudMessagePolicy.ShouldShowTelemetryGraphs(
+            _hudVisible, _telemetryGraphsVisible, paused);
+        if (showGraphs && !_telemetryGraphPanel.Visible)
+        {
+            _telemetryGraphPanel.Visible = true;
+            _telemetryGraphPanel.RefreshPresentation(
+                GameSettings.HudScale, GetViewport().GetVisibleRect().Size);
+        }
+        else
+        {
+            _telemetryGraphPanel.Visible = showGraphs;
+        }
     }
 
     private void RestartMission()

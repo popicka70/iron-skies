@@ -83,7 +83,7 @@ simulation runs at 240 Hz with a stable 60 FPS render; CI is green on both OSes.
 - [x] Continental ortho coverage (full 120 m set + 30 m rings for all 17 ranges)
 - [x] Floating-origin rebasing (ADR-0006)
 - [x] Async terrain/ortho tile loading (remove 64 km transition hitches)
-- [ ] In-engine telemetry graphs
+- [x] In-engine telemetry graphs
 - Audio: procedural engine/prop sound driven by RPM and load; wind and gunfire
 
 **Acceptance:** both aircraft meet §7.4 tolerances; a pilot can complete a 30-minute
