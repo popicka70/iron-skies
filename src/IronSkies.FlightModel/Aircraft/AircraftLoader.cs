@@ -162,6 +162,16 @@ public static class AircraftLoader
             PropwashTailFactor = dto.PropwashTailFactor,
             PropellerDiameterM = dto.PropellerDiameterM,
             PropellerInertiaKgM2 = dto.PropellerInertiaKgM2,
+            PropellerGearRatio = dto.PropellerGearRatio ?? 1.0,
+            PFactorStrength = dto.PFactorStrength,
+            SlipstreamSwirlFactor = dto.SlipstreamSwirlFactor,
+            EngineSideCantDeg = dto.EngineSideCantDeg,
+            EngineDownThrustDeg = dto.EngineDownThrustDeg,
+            FinOffsetDeg = dto.FinOffsetDeg,
+            WingWashInDiffDeg = dto.WingWashInDiffDeg,
+            FixedAileronTabBias = dto.FixedAileronTabBias,
+            FixedRudderTabBias = dto.FixedRudderTabBias,
+            FixedElevatorTabBias = dto.FixedElevatorTabBias,
             Rotation = ParseRotation(dto.Rotation, "rotation"),
             Table = table,
             EnginePower = enginePower,
@@ -333,6 +343,9 @@ public static class AircraftLoader
                 axis = axis.NormalizedOrZero();
             }
 
+            axis = AircraftDefinition.ApplyThrustCant(
+                axis, dto.EngineSideCantDeg, dto.EngineDownThrustDeg);
+
             EngineRotation rotation = ParseRotation(engine.Rotation, $"engines[{i}].rotation");
 
             engines[i] = new EngineDefinition
@@ -344,6 +357,9 @@ public static class AircraftLoader
                 Rotation = rotation,
                 PropellerDiameterM = engine.PropellerDiameterM ?? 0.0,
                 PropellerInertiaKgM2 = engine.PropellerInertiaKgM2 ?? 0.0,
+                PropellerGearRatio = engine.PropellerGearRatio ?? dto.PropellerGearRatio ?? 1.0,
+                PFactorStrength = engine.PFactorStrength ?? dto.PFactorStrength,
+                SlipstreamSwirlFactor = engine.SlipstreamSwirlFactor ?? dto.SlipstreamSwirlFactor,
                 MaxStaticThrustN = engine.MaxStaticThrustN ?? dto.MaxStaticThrustN,
                 FuelBurnKgPerSecondAtFullThrottle =
                     engine.FuelBurnKgPerSecondAtFullThrottle
@@ -508,6 +524,16 @@ internal sealed class AircraftDto
     public double PropwashTailFactor { get; init; }
     public double PropellerDiameterM { get; init; }
     public double PropellerInertiaKgM2 { get; init; }
+    public double? PropellerGearRatio { get; init; }
+    public double PFactorStrength { get; init; }
+    public double SlipstreamSwirlFactor { get; init; }
+    public double EngineSideCantDeg { get; init; }
+    public double EngineDownThrustDeg { get; init; }
+    public double FinOffsetDeg { get; init; }
+    public double WingWashInDiffDeg { get; init; }
+    public double FixedAileronTabBias { get; init; }
+    public double FixedRudderTabBias { get; init; }
+    public double FixedElevatorTabBias { get; init; }
     public string? Rotation { get; init; }
 
     public double[][]? EnginePowerHp { get; init; }
@@ -577,6 +603,9 @@ internal sealed class EngineDto
     public string? Rotation { get; init; }
     public double? PropellerDiameterM { get; init; }
     public double? PropellerInertiaKgM2 { get; init; }
+    public double? PropellerGearRatio { get; init; }
+    public double? PFactorStrength { get; init; }
+    public double? SlipstreamSwirlFactor { get; init; }
     public double[][]? EnginePowerHp { get; init; }
     public SuperchargerGearDto[]? SuperchargerGears { get; init; }
     public double[][]? PropellerEfficiencySchedule { get; init; }

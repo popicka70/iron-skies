@@ -6,9 +6,9 @@
   "emptyMassKg": 4128.0,
   "fuelMassKg": 1043.0,
   "wingAreaM2": 28.06,
-  "wingSpanM": 12.50,
+  "wingSpanM": 12.5,
   "meanChordM": 2.245,
-  "cl0": 0.20,
+  "cl0": 0.2,
   "clAlphaPerRad": 4.6,
   "clElevatorPerRad": 0.16,
   "clFlapsPerUnit": 0.45,
@@ -42,10 +42,78 @@
   "wingDropStrength": 0.12,
   "idleRpm": 600,
   "maxRpm": 3700,
-  "engineSound": { "layout": "h24", "cylinders": 24, "displacementL": 36.7, "exhaust": "stubs", "propRatio": 0.274, "blades": 4, "diameterM": 4.27, "boostDrive": "gear", "boostStages": 1, "boostRatios": [6.2, 8.4], "boostVanes": 16, "shiftM": 3100,
-    "outletCount": 12, "outletDiameterM": 0.038, "outletNote": "Estimated grouped outlet count and equivalent diameter.",
-    "firingOrder": [1, 18, 9, 22, 5, 14, 12, 19, 3, 16, 8, 23, 6, 13, 10, 21, 2, 17, 7, 24, 4, 15, 11, 20],
-    "firingIntervalsDeg": [0, 60, 0, 60, 0, 60, 0, 60, 0, 60, 0, 60, 0, 60, 0, 60, 0, 60, 0, 60, 0, 60, 0, 60] },
+  "engineSound": {
+    "layout": "h24",
+    "cylinders": 24,
+    "displacementL": 36.7,
+    "exhaust": "stubs",
+    "propRatio": 0.274,
+    "blades": 4,
+    "diameterM": 4.27,
+    "boostDrive": "gear",
+    "boostStages": 1,
+    "boostRatios": [
+      6.2,
+      8.4
+    ],
+    "boostVanes": 16,
+    "shiftM": 3100,
+    "outletCount": 12,
+    "outletDiameterM": 0.038,
+    "outletNote": "Estimated grouped outlet count and equivalent diameter.",
+    "firingOrder": [
+      1,
+      18,
+      9,
+      22,
+      5,
+      14,
+      12,
+      19,
+      3,
+      16,
+      8,
+      23,
+      6,
+      13,
+      10,
+      21,
+      2,
+      17,
+      7,
+      24,
+      4,
+      15,
+      11,
+      20
+    ],
+    "firingIntervalsDeg": [
+      0,
+      60,
+      0,
+      60,
+      0,
+      60,
+      0,
+      60,
+      0,
+      60,
+      0,
+      60,
+      0,
+      60,
+      0,
+      60,
+      0,
+      60,
+      0,
+      60,
+      0,
+      60,
+      0,
+      60
+    ]
+  },
   "rpmLagSeconds": 1.5,
   "maxManifoldPressureInHg": 49.0,
   "boostLimitSeconds": 300,
@@ -173,11 +241,11 @@
       "damage": 10,
       "dispersion": 0.003,
       "name": "Hispano Mk V (inner left)",
-      "projectileMassKg": 0.130,
+      "projectileMassKg": 0.13,
       "recoilGasFactor": 1.37,
       "muzzle": [
         2.45,
-        -2.60,
+        -2.6,
         0.18
       ]
     },
@@ -188,11 +256,11 @@
       "damage": 10,
       "dispersion": 0.003,
       "name": "Hispano Mk V (inner right)",
-      "projectileMassKg": 0.130,
+      "projectileMassKg": 0.13,
       "recoilGasFactor": 1.37,
       "muzzle": [
         2.45,
-        2.60,
+        2.6,
         0.18
       ]
     },
@@ -203,12 +271,12 @@
       "damage": 10,
       "dispersion": 0.003,
       "name": "Hispano Mk V (outer left)",
-      "projectileMassKg": 0.130,
+      "projectileMassKg": 0.13,
       "recoilGasFactor": 1.37,
       "muzzle": [
         2.71,
-        -2.90,
-        0.20
+        -2.9,
+        0.2
       ]
     },
     {
@@ -218,14 +286,25 @@
       "damage": 10,
       "dispersion": 0.003,
       "name": "Hispano Mk V (outer right)",
-      "projectileMassKg": 0.130,
+      "projectileMassKg": 0.13,
       "recoilGasFactor": 1.37,
       "muzzle": [
         2.71,
-        2.90,
-        0.20
+        2.9,
+        0.2
       ]
     }
   ],
-  "structuralHealth": 1200.0
+  "structuralHealth": 1200.0,
+  "rotation": "ccw",
+  "propellerDiameterM": 4.27,
+  "propellerInertiaKgM2": 53.0,
+  "propellerGearRatio": 0.274,
+  "pFactorStrength": 0.55,
+  "slipstreamSwirlFactor": 1.0,
+  "engineSideCantDeg": -0.8,
+  "engineDownThrustDeg": 0.5,
+  "finOffsetDeg": -1.385,
+  "wingWashInDiffDeg": -0.4375,
+  "fixedElevatorTabBias": -0.00128
 }

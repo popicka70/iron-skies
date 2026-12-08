@@ -50,7 +50,23 @@
   "wingDropStrength": 0.06,
   "idleRpm": 500,
   "maxRpm": 2050,
-  "engineSound": { "layout": "radial9", "cylinders": 9, "displacementL": 27.7, "exhaust": "collector", "outletCount": 1, "outletDiameterM": 0.100, "outletNote": "Estimated equivalent diameter of collector exit pipe.", "propRatio": 1.0, "blades": 2, "boostDrive": "gear", "boostStages": 1, "boostRatios": [6.0], "boostVanes": 12 },
+  "engineSound": {
+    "layout": "radial9",
+    "cylinders": 9,
+    "displacementL": 27.7,
+    "exhaust": "collector",
+    "outletCount": 1,
+    "outletDiameterM": 0.1,
+    "outletNote": "Estimated equivalent diameter of collector exit pipe.",
+    "propRatio": 1.0,
+    "blades": 2,
+    "boostDrive": "gear",
+    "boostStages": 1,
+    "boostRatios": [
+      6.0
+    ],
+    "boostVanes": 12
+  },
   "rpmLagSeconds": 1.8,
   "maxManifoldPressureInHg": 39.8,
   "boostLimitSeconds": 300,
@@ -303,5 +319,11 @@
     }
   ],
   "weapons": [],
-  "structuralHealth": 2500.0
+  "structuralHealth": 2500.0,
+  "propellerGearRatio": 1.0,
+  "pFactorStrength": 0.4,
+  "slipstreamSwirlFactor": 0.75,
+  "finOffsetDeg": 1.968,
+  "wingWashInDiffDeg": 0.0895,
+  "fixedElevatorTabBias": -0.00688
 }

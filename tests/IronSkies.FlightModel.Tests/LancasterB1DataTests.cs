@@ -41,7 +41,9 @@ public sealed class LancasterB1DataTests
         Assert.Equal(2.29, d.EngineUnits[2].PositionBody.X, 0.01);
         Assert.Equal(3.96, d.EngineUnits[0].PropellerDiameterM, 0.01);
         Assert.Equal(EngineRotation.Clockwise, d.EngineUnits[0].Rotation);
-        Assert.Equal(EngineRotation.CounterClockwise, d.EngineUnits[1].Rotation);
+        Assert.Equal(EngineRotation.Clockwise, d.EngineUnits[1].Rotation);
+        Assert.Equal(EngineRotation.Clockwise, d.EngineUnits[2].Rotation);
+        Assert.Equal(EngineRotation.Clockwise, d.EngineUnits[3].Rotation);
         Assert.Equal(0.44, d.GearLegs[0].ContactBody.X, 0.01);
         Assert.Equal(-10.56, d.GearLegs[2].ContactBody.X, 0.01);
         Assert.Equal(1.70, d.GearLegs[2].ContactBody.Z, 0.01);

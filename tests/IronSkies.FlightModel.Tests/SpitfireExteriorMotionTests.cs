@@ -211,9 +211,9 @@ public class SpitfireExteriorMotionTests
 
         sim.Step(controls, 1.0 / 240.0);
 
-        Assert.Equal(0.4 + 0.5 * def.TrimElevatorAuthority, sim.LastElevatorDeflection, precision: 6);
-        Assert.Equal(-0.6, sim.LastAileronDeflection, precision: 6);
-        Assert.Equal(0.25 + 0.5 * def.TrimRudderAuthority, sim.LastRudderDeflection, precision: 6);
+        Assert.Equal(0.4 + 0.5 * def.TrimElevatorAuthority + def.FixedElevatorTabBias, sim.LastElevatorDeflection, precision: 6);
+        Assert.Equal(-0.6 + def.FixedAileronTabBias, sim.LastAileronDeflection, precision: 6);
+        Assert.Equal(0.25 + 0.5 * def.TrimRudderAuthority + def.FixedRudderTabBias, sim.LastRudderDeflection, precision: 6);
     }
 
     [Fact]

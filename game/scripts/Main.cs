@@ -576,6 +576,11 @@ public partial class Main : Node3D
 
     private string? _screenshotPath;
     private Vec3? _screenshotTarget;
+    private (double East, double North, double Up, float Fov)? _screenshotOffsetCam;
+    private Vec3? _screenshotOffsetTarget;
+    private double _resolvedStartEast;
+    private double _resolvedStartNorth;
+    private double _resolvedStartHeadingRad;
     // --screenshot-look heading_deg,distance_m: fixed camera at the spawn point aimed at the
     // ground that far ahead (tools/check_lod_continuity.py frames the LOD handover band).
     private (double Heading, double Distance)? _screenshotLook;
@@ -718,6 +723,33 @@ public partial class Main : Node3D
                 _screenshotLook = (lookHeading, lookDistance);
             else
                 GD.PushError("--screenshot-look requires heading_deg,distance_m");
+        }
+        if (_screenshotPath is not null && ReadUserOption("--screenshot-offset-cam") is { } offCam)
+        {
+            string[] parts = offCam.Split(',');
+            if ((parts.Length == 3 || parts.Length == 4)
+                && double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out double ce)
+                && double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double cn)
+                && double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out double cu)
+                && double.IsFinite(ce) && double.IsFinite(cn) && double.IsFinite(cu))
+            {
+                float fov = 56.0f;
+                if (parts.Length == 4 && float.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out float parsedFov) && float.IsFinite(parsedFov))
+                    fov = Mathf.Clamp(parsedFov, 25.0f, 95.0f);
+                _screenshotOffsetCam = (ce, cn, cu, fov);
+            }
+        }
+        if (_screenshotPath is not null && ReadUserOption("--screenshot-offset-target") is { } offTgt)
+        {
+            string[] parts = offTgt.Split(',');
+            if (parts.Length == 3
+                && double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out double te)
+                && double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double tn)
+                && double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out double tu)
+                && double.IsFinite(te) && double.IsFinite(tn) && double.IsFinite(tu))
+            {
+                _screenshotOffsetTarget = new Vec3(te, tn, tu);
+            }
         }
         _recordPath = ReadUserOption("--record");
         _replayPath = ReadUserOption("--replay");
@@ -5017,6 +5049,9 @@ public partial class Main : Node3D
             east = first.East;
             north = first.North;
         }
+        _resolvedStartEast = east;
+        _resolvedStartNorth = north;
+        _resolvedStartHeadingRad = _geodeticSpawn is null && !dataStartApplied ? 0.0 : startHeadingRad;
 
         // Load the patch under the spawn before sampling the ground and before
         // Prewarm builds the nearby chunk meshes.
@@ -6786,7 +6821,8 @@ public partial class Main : Node3D
             ReadUserOption("--airfield-surface"),
             _terrain.GetAirfieldOrtho(),
             () => _weatherPreset,
-            _renderOrigin.Globe);
+            _renderOrigin.Globe,
+            enableProps: !HasUserFlag("--no-airfield-props"));
         _worldRoot.AddChild(_airfields);
         if (!HasUserFlag("--no-clouds"))
         {
@@ -7941,6 +7977,26 @@ public partial class Main : Node3D
             double te = _spawnEast + Math.Sin(radians) * lookAt.Distance;
             double tn = _spawnNorth + Math.Cos(radians) * lookAt.Distance;
             _screenshotTarget = new Vec3(te, tn, _ground.HeightAt(te, tn));
+        }
+        if (_screenshotOffsetCam is { } offCam && _screenshotOffsetTarget is { } offTgt)
+        {
+            double fwdE = Math.Sin(_resolvedStartHeadingRad);
+            double fwdN = Math.Cos(_resolvedStartHeadingRad);
+            double rightE = fwdN;
+            double rightN = -fwdE;
+            double camE = _resolvedStartEast + offCam.East * rightE + offCam.North * fwdE;
+            double camN = _resolvedStartNorth + offCam.East * rightN + offCam.North * fwdN;
+            double tgtE = _resolvedStartEast + offTgt.X * rightE + offTgt.Y * fwdE;
+            double tgtN = _resolvedStartNorth + offTgt.X * rightN + offTgt.Y * fwdN;
+            Vec3 camEnu = new(camE, camN, _ground.HeightAt(camE, camN) + offCam.Up);
+            Vec3 tgtEnu = new(tgtE, tgtN, _ground.HeightAt(tgtE, tgtN) + offTgt.Z);
+            Vector3 camUp = _renderOrigin.Globe is { } gr
+                ? gr.Orientation(camEnu, Basis.Identity).Y
+                : Vector3.Up;
+            _camera.Fov = offCam.Fov;
+            _camera.GlobalPosition = SimBridge.ToGodot(camEnu, _renderOrigin);
+            _camera.LookAt(SimBridge.ToGodot(tgtEnu, _renderOrigin), camUp);
+            return;
         }
         if (_screenshotTarget is { } fixedTarget && _spawnSet && _spawnAltitude > 0)
         {

@@ -38,10 +38,131 @@ A_ARENA, B_ARENA = 37.5, 22.0   # 75 x 44 m internal oval floor
 A_RIM_IN, B_RIM_IN = 66.8, 52.4 # Top of cavea seating bowl
 A_OUT, B_OUT = 69.8, 55.2       # Surviving 2-storey arched outer ring (139.6 x 110.4 m)
 A_ALA, B_ALA = 75.8, 61.5       # Original 152 x 123 m outer ring (4-bay Ala fragment!)
+Z_CAVEA0, Z_CAVEA1 = 2.4, 18.4  # seating bowl datum (podium top to rim)
 
 
 def _ell_pt(a, b, ang, z):
     return (a * math.cos(ang), b * math.sin(ang), z)
+
+
+def _sector(m, a_out, b_out, a_in, b_in, ang0, ang1, z0, z1, mat):
+    """Solid elliptical ring sector between two radii and two angles.
+
+    The point order (outer0, outer1, inner1, inner0) is CCW in plan, so the
+    prism's bottom/top caps and sides all face outward (single-layer geometry).
+    """
+    lo = [
+        _ell_pt(a_out, b_out, ang0, z0),
+        _ell_pt(a_out, b_out, ang1, z0),
+        _ell_pt(a_in, b_in, ang1, z0),
+        _ell_pt(a_in, b_in, ang0, z0),
+    ]
+    hi = [(x, y, z1) for x, y, z in lo]
+    m.prism(lo, hi, mat)
+
+
+def _cavea_point(t):
+    aa = A_ARENA + (A_RIM_IN - A_ARENA) * t
+    bb = B_ARENA + (B_RIM_IN - B_ARENA) * t
+    zz = Z_CAVEA0 + (Z_CAVEA1 - Z_CAVEA0) * t
+    return aa, bb, zz
+
+
+def _cavea_frame(t, ang):
+    """Local tangent/up-slope/normal frame on the cavea seating surface."""
+    aa, bb, zz = _cavea_point(t)
+    c, s = math.cos(ang), math.sin(ang)
+    p = (aa * c, bb * s, zz)
+    u = (-aa * s, bb * c, 0.0)
+    lu = math.hypot(u[0], u[1])
+    u = (u[0] / lu, u[1] / lu, 0.0)
+    v = ((A_RIM_IN - A_ARENA) * c, (B_RIM_IN - B_ARENA) * s,
+         Z_CAVEA1 - Z_CAVEA0)
+    lv = math.sqrt(v[0] ** 2 + v[1] ** 2 + v[2] ** 2)
+    v = (v[0] / lv, v[1] / lv, v[2] / lv)
+    n = (v[1] * u[2] - v[2] * u[1], v[2] * u[0] - v[0] * u[2],
+         v[0] * u[1] - v[1] * u[0])
+    return p, u, v, n
+
+
+def _portal_panel(m, origin, u, v, n, poly, n0, n1, mat):
+    """Extrude a 2D (u,v) outline by n0..n1 along the local slope normal.
+
+    The (u, v, n) basis is right-handed as (v x u = n), so a CCW outline in
+    (u, v) has its geometric normal along -n; the prism is therefore handed
+    n1 first so both caps and every side face point outward (single-layer).
+    """
+    def pt(pu, pv, nn):
+        return (origin[0] + u[0] * pu + v[0] * pv + n[0] * nn,
+                origin[1] + u[1] * pu + v[1] * pv + n[1] * nn,
+                origin[2] + u[2] * pu + v[2] * pv + n[2] * nn)
+    m.prism([pt(pu, pv, n1) for pu, pv in poly],
+            [pt(pu, pv, n0) for pu, pv in poly], mat)
+
+
+def _arch_outline(w, hs, segs=6):
+    """Closed CCW outline of a round-headed opening (rectangle + semicircle)."""
+    pts = [(-w / 2, 0.0), (w / 2, 0.0), (w / 2, hs)]
+    for i in range(1, segs):
+        a = math.pi * i / segs
+        pts.append((w / 2 * math.cos(a), hs + w / 2 * math.sin(a)))
+    pts += [(-w / 2, hs)]
+    return pts
+
+
+def _arch_band(w, hs, thick, segs=6):
+    """Closed CCW outline of the annular half-ring outside _arch_outline."""
+    r, rr = w / 2, w / 2 + thick
+    pts = [(r * math.cos(math.pi * i / segs),
+            hs + r * math.sin(math.pi * i / segs))
+           for i in range(segs + 1)]
+    pts += [(rr * math.cos(math.pi * i / segs),
+             hs + rr * math.sin(math.pi * i / segs))
+            for i in range(segs, -1, -1)]
+    return list(reversed(pts))
+
+
+def _vomitorium(m, ang, stone_warm, travertine, dark, joint, lod):
+    """Deep recessed vaulted portal with jambs and archivolt orders.
+
+    Built as a stone panel set into the seating slope with a dark arched
+    aperture, two projecting archivolt orders, jamb pilasters, a keystone and
+    a threshold step.  The frame projects along the surface normal so the dark
+    opening reads as a recess instead of a flat dark block.
+    """
+    t = 0.505
+    origin, u, v, n = _cavea_frame(t, ang)
+    # surrounding masonry panel (raised 0.10 m out of the seating)
+    _portal_panel(m, origin, u, v, n,
+                  [(-2.65, -0.40), (2.65, -0.40), (2.65, 4.95),
+                   (-2.65, 4.95)], 0.0, 0.11, stone_warm)
+    # dark aperture: round-headed, set just above the panel face
+    _portal_panel(m, origin, u, v, n, _arch_outline(3.15, 2.80),
+                  0.11, 0.14, dark)
+    # threshold step
+    _portal_panel(m, origin, u, v, n,
+                  [(-1.95, -0.40), (1.95, -0.40), (1.95, 0.14),
+                   (-1.95, 0.14)], 0.11, 0.46, travertine)
+    # jamb pilasters
+    for s in (-1, 1):
+        _portal_panel(m, origin, u, v, n,
+                      [(s * 1.57, 0.0), (s * 1.99, 0.0), (s * 1.99, 2.80),
+                       (s * 1.57, 2.80)], 0.11, 0.50, travertine)
+    # inner archivolt order
+    band = _arch_band(3.15, 2.80, 0.24)
+    _portal_panel(m, origin, u, v, n, band, 0.11, 0.46, travertine)
+    if lod == 0:
+        # outer order and a keystone
+        band = _arch_band(3.15, 2.80, 0.52)
+        _portal_panel(m, origin, u, v, n, band, 0.11, 0.32, stone_warm)
+        _portal_panel(m, origin, u, v, n,
+                      [(-0.20, 2.78), (0.20, 2.78), (0.25, 3.28),
+                       (0.0, 3.44), (-0.25, 3.28)], 0.11, 0.56, travertine)
+        # no internal ribs: keep the aperture a deep, shadowed vault
+    # worn threshold nosing
+    _portal_panel(m, origin, u, v, n,
+                  [(-2.1, 0.02), (2.1, 0.02), (2.1, 0.18), (-2.1, 0.18)],
+                  0.46, 0.51, stone_warm)
 
 
 def _add_elliptical_annulus(m, a0, b0, z0, a1, b1, z1, segs, mat, *, smooth=False):
@@ -85,7 +206,7 @@ def _build_arc_wall_segment(m, ang0, ang1, a_in, b_in, a_out, b_out, z0, z1, mat
 
 
 def _build_ala_fragment(m, lod, stone, stone_warm, travertine, brick_roman,
-                        dark, footing):
+                        dark, iron, footing):
     """Surviving four-bay, three-storey 'Ala' outer ring fragment (0..30.6 m)
     along OSM parametric angle 135.8..157.5 deg on the 152 x 123 m ellipse."""
     # Convert OSM geometric angles (135.8..157.5 deg) to parametric angles.
@@ -103,6 +224,10 @@ def _build_ala_fragment(m, lod, stone, stone_warm, travertine, brick_roman,
     for k in range(n_bays):
         _build_arc_wall_segment(m, t0 + k * dt, t0 + (k + 1) * dt, a_in, b_in,
                                 A_ALA, B_ALA, BASE, 0.0, footing)
+    # low continuous rear plinth behind the Ala (a clean base course, not a
+    # clutter of radial walls), kept inside the OSM envelope
+    _build_arc_wall_segment(m, t0, t1, A_OUT - 1.4, B_OUT - 1.4,
+                            A_OUT - .02, B_OUT - .02, 0.0, .8, stone_warm)
 
     pier_frac = 0.30
     tiers = ((0.0, 9.4), (9.4, 19.0), (19.0, 26.8), (26.8, 30.6))
@@ -175,15 +300,23 @@ def _build_ala_fragment(m, lod, stone, stone_warm, travertine, brick_roman,
                                     A_ALA - .35, B_ALA - .35, A_ALA + .02,
                                     B_ALA + .02, 28.0, 29.6, dark)
 
-    # radial buttress walls tying the Ala piers back to the inner ring
+    # Three clean masonry piers tie the Ala back to the inner ring.  The old
+    # full-width brick braces read as a clutter of walls behind the fragment;
+    # these are slim, coursed piers with a base, cap and a single iron tie,
+    # matching the historical radiating pier structure.
     for p in range(n_bays + 1):
         tc = t0 + p * dt
-        pa0 = max(t0, tc - dt * pier_frac * .5)
-        pa1 = min(t1, tc + dt * pier_frac * .5)
-        _build_arc_wall_segment(m, pa0, pa1, A_OUT - 1.4, B_OUT - 1.4,
-                                a_in + .3, b_in + .3, 0.0, 17.0, brick_roman)
-        _build_arc_wall_segment(m, pa0, pa1, A_OUT - 1.4, B_OUT - 1.4,
-                                a_in + .3, b_in + .3, 16.6, 17.0, stone_warm)
+        pw = dt * pier_frac * .42
+        ao, bo = a_in + .9, b_in + .9
+        ai, bi = A_OUT - 1.2, B_OUT - 1.2
+        _build_arc_wall_segment(m, tc - pw, tc + pw, ai, bi, ao, bo,
+                                0.0, 1.35, stone_warm)
+        _build_arc_wall_segment(m, tc - pw * .82, tc + pw * .82,
+                                ai + .15, bi + .15, ao, bo, 1.35, 14.9, stone)
+        _build_arc_wall_segment(m, tc - pw, tc + pw, ai, bi, ao, bo,
+                                14.9, 15.5, travertine)
+        _build_arc_wall_segment(m, tc - pw * .45, tc + pw * .45,
+                                ai + .1, bi + .1, ao, bo, 12.9, 13.08, iron)
 
 
 def build(mesh, lod):
@@ -199,6 +332,7 @@ def build(mesh, lod):
     joint = material("Weathered travertine joint", (0.086, 0.072, 0.057), 0.97)
     arena_floor = material("1944 bare Roman gravel floor", (0.200, 0.163, 0.124), 0.96)
     dark = material("Roman gallery arch shadow", (0.036, 0.032, 0.030), 0.98)
+    iron = material("Roman iron tie", (0.055, 0.050, 0.045), 0.62, 0.35)
     footing = material("Below-grade Roman footings", (0.18, 0.17, 0.145), 0.98)
 
     segs = (72, 48, 24)[lod]
@@ -214,62 +348,61 @@ def build(mesh, lod):
     #    Monotonically expanding concentric ellipses — strictly NON-FOLDING!
     _add_elliptical_annulus(mesh, A_ARENA, B_ARENA, 2.4, A_ARENA, B_ARENA, 0.0, segs, stone_warm)
     n_tiers = (14, 8, 4)[lod]
-    z_c0, z_c1 = 2.4, 18.4
+    n_stair = (8, 4, 0)[lod]
+    da_stair = .62 / ((A_ARENA + A_RIM_IN) * .5)
+    tiers = []
     for k in range(n_tiers):
         t0, t1 = k / n_tiers, (k + 1) / n_tiers
         aa0 = A_ARENA + (A_RIM_IN - A_ARENA) * t0
         bb0 = B_ARENA + (B_RIM_IN - B_ARENA) * t0
         aa1 = A_ARENA + (A_RIM_IN - A_ARENA) * t1
         bb1 = B_ARENA + (B_RIM_IN - B_ARENA) * t1
-        zz0 = z_c0 + (z_c1 - z_c0) * t0
-        zz1 = z_c0 + (z_c1 - z_c0) * t1
+        zz0 = Z_CAVEA0 + (Z_CAVEA1 - Z_CAVEA0) * t0
+        zz1 = Z_CAVEA0 + (Z_CAVEA1 - Z_CAVEA0) * t1
+        tiers.append((aa0, bb0, aa1, bb1, zz0, zz1))
         # Flat seating tread (faces +Z)
         _add_elliptical_annulus(mesh, aa1, bb1, zz0, aa0, bb0, zz0, segs, cavea_step)
         # Vertical seating riser (faces inward toward arena centre)
         _add_elliptical_annulus(mesh, aa1, bb1, zz1, aa1, bb1, zz0, segs, cavea_riser)
-        if lod == 0 and k % 2 == 0:
-            # a pale worn nosing along the step edge
-            _add_elliptical_annulus(mesh, aa1 - .06, bb1 - .06, zz0 + .02,
-                                    aa1 + .02, bb1 + .02, zz0, segs,
-                                    travertine)
-    # eight radial stair strips dividing the cavea into cunei
+        if lod == 0:
+            # worn travertine nosing along the front (inner) lip of every
+            # tread, broken into cunei so it stops cleanly at each stair
+            nose_w = .22 * (aa1 - aa0)
+            for s in range(n_stair):
+                a0 = math.tau * (s + .5) / n_stair + da_stair
+                a1 = math.tau * (s + 1.5) / n_stair - da_stair
+                _sector(mesh, aa0 + nose_w, bb0 + nose_w * B_ARENA / A_ARENA,
+                        aa0, bb0, a0, a1, zz0, zz0 + .06, travertine)
+    # clean radial stair flights dividing the cavea into cunei: raised step
+    # treads, pale nosings, riser facings and stepped cheek stringers
     if lod < 2:
-        n_stair = 8 if lod == 0 else 4
-        for k in range(n_stair):
-            ang = math.tau * (k + .5) / n_stair
-            da = .55 / max(A_ARENA, 1.0)
-            lo = []
-            hi = []
-            for j in range(13):
-                t = j / 12.0
-                aa = A_ARENA + (A_RIM_IN - A_ARENA) * t
-                bb = B_ARENA + (B_RIM_IN - B_ARENA) * t
-                zz = z_c0 + (z_c1 - z_c0) * t
-                lo.append((aa, bb, zz + .05))
-                hi.append((aa, bb, zz + .28))
-            for j in range(12):
-                a0, b0, z0s = lo[j]
-                a1, b1, z1s = lo[j + 1]
-                q0 = (_ell_pt(a0, b0, ang - da, z0s), _ell_pt(a0, b0, ang + da, z0s),
-                      _ell_pt(a1, b1, ang + da, z1s), _ell_pt(a1, b1, ang - da, z1s))
-                mesh.add(list(q0), [(0, 1, 2, 3)], cavea_stair)
+        for s in range(n_stair):
+            ang = math.tau * (s + .5) / n_stair
+            a0, a1 = ang - da_stair, ang + da_stair
+            for k, (aa0, bb0, aa1, bb1, zz0, zz1) in enumerate(tiers):
+                _sector(mesh, aa1, bb1, aa0, bb0, a0, a1,
+                        zz0 + .015, zz0 + .085, cavea_stair)
+                nose_w = .22 * (aa1 - aa0)
+                _sector(mesh, aa0 + nose_w,
+                        bb0 + nose_w * B_ARENA / A_ARENA, aa0, bb0, a0, a1,
+                        zz0 + .09, zz0 + .145, travertine)
+                # riser facing, offset 3 cm inward so it never z-fights
+                _sector(mesh, aa0, bb0, aa0 - .035, bb0 - .035, a0, a1,
+                        zz0 - .02, zz0 + .10, cavea_riser)
+                if lod == 0:
+                    for edge in (a0, a1):
+                        _sector(mesh, aa1, bb1, aa0, bb0,
+                                edge - .011, edge + .011, zz0 + .06,
+                                zz0 + .40, cavea_stair)
 
-    #    Dark Vomitoria portals around mid-cavea (visible in ref_0.jpg & ref_5.jpg)
+    #    Vaulted vomitoria portals around mid-cavea: deep arched openings
+    #    with stone jambs and two archivolt orders, replacing the old flat
+    #    dark blocks.  Placed at the cuneus centres, clear of the stairs.
     if lod < 2:
         n_vom = 16 if lod == 0 else 8
         for i in range(n_vom):
-            ang = math.tau * (i + 0.5) / n_vom
-            # Deep mid-bowl vomitorium portal with a travertine head
-            va = A_ARENA + (A_RIM_IN - A_ARENA) * 0.54
-            vb = B_ARENA + (B_RIM_IN - B_ARENA) * 0.54
-            vz = z_c0 + (z_c1 - z_c0) * 0.54
-            _build_arc_wall_segment(mesh, ang - 0.028, ang + 0.028,
-                                    va - 1.4, vb - 1.4, va + 0.5, vb + 0.5,
-                                    vz - 1.0, vz + 0.30, dark)
-            _build_arc_wall_segment(mesh, ang - 0.034, ang + 0.034,
-                                    va + 0.45, vb + 0.45, va + 0.65,
-                                    vb + 0.65, vz - 1.15, vz + 0.45,
-                                    travertine)
+            _vomitorium(mesh, math.tau * (i + 1) / n_vom, stone_warm,
+                        travertine, dark, joint, lod)
 
     # 3. Top Walkway Rim & Two-Storey Arched Roman Outer Ring (z = 0..18.6 m, ref_5.jpg!)
     #    Inner core dark recessed ambulatory wall stops cleanly at 18.0 m below the walkway!
@@ -278,6 +411,12 @@ def build(mesh, lod):
     _add_elliptical_shell(mesh, A_RIM_IN, B_RIM_IN, A_OUT + 0.25, B_OUT + 0.25, 18.1, 18.7, segs, stone)
     #    Continuous horizontal stone string-course between Tier 1 & Tier 2 (z = 8.4..9.8 m)
     _add_elliptical_shell(mesh, A_OUT - 1.7, B_OUT - 1.7, A_OUT + 0.35, B_OUT + 0.35, 8.4, 9.8, segs, stone_warm)
+    #    Low stylobate lip at the outer-ring base, kept inside the OSM envelope
+    _add_elliptical_annulus(mesh, A_OUT + 0.55, B_OUT + 0.55, 0.0,
+                            A_OUT + 0.55, B_OUT + 0.55, 0.55, segs, stone)
+    _add_elliptical_annulus(mesh, A_OUT + 0.55, B_OUT + 0.55, 0.55,
+                            A_OUT + 0.02, B_OUT + 0.02, 0.55, segs,
+                            stone_warm)
     #    Upper brick-and-stone spandrel frieze (z = 16.4..18.2 m, ref_5.jpg!)
     _add_elliptical_shell(mesh, A_OUT - 1.7, B_OUT - 1.7, A_OUT + 0.15, B_OUT + 0.15, 16.4, 18.2, segs, brick_roman)
 
@@ -315,7 +454,7 @@ def build(mesh, lod):
 
     # 4. Surviving Four-Bay Three-Storey 'Ala' Outer Ring Fragment (z = 0..30.6 m)
     _build_ala_fragment(mesh, lod, stone, stone_warm, travertine, brick_roman,
-                        dark, footing)
+                        dark, iron, footing)
 
 
 if __name__ == "__main__":
