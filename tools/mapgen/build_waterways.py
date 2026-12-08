@@ -472,7 +472,10 @@ def write_tiles(output, extent, banks, lakes, lake_heights, chains, heights, sam
             nearest = line_index.nearest(points) if lines else [None] * len(points)
             payload = bytearray(struct.pack("<4sII", b"WS01", len(vertices), len(indices)))
             for p, q, i in zip(vertices, points, nearest):
-                inside = lake_index.query(q, predicate="intersects")
+                # Clipped/segmentized lake corners can sit ~1e-11 m outside the
+                # source polygon from GEOS snap-rounding; match within 1 mm so
+                # boundary vertices keep the lake surface height on both tiles.
+                inside = lake_index.query(q, predicate="dwithin", distance=1e-3)
                 if inside.size:
                     h = min(lake_heights[k] for k in inside)
                 elif i is not None and lines[i].distance(q) <= 1500:

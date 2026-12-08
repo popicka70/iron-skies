@@ -345,3 +345,40 @@ class HydrographyTests(unittest.TestCase):
             sections = list(seam(left, right_fixed, [(0, 8000)]))
             self.assertFalse(any(st[0] != st[1] for _, _, st, _ in sections))
             self.assertEqual(max(dz for _, _, _, dz in sections), 0.0)
+
+    def test_clipped_lake_boundary_vertex_keeps_lake_height_within_geos_rounding(self):
+        # Diagonal lake crossing y = 8000 whose clipped intersection vertex sits
+        # slightly outside the unclipped polygon due to float64 rounding (as seen
+        # at Rhine (79,5)/(79,6) where Michelsbach 1.2 km away overrode the corner).
+        lake = Polygon([
+            (1000.123456789, 7653.56170996092),
+            (1517.345678912, 8243.02993114572),
+            (2000.0, 8243.02993114572),
+            (1811.712345678, 7653.56170996092),
+        ])
+        south_chain = ("Stream", 10, 1, 2, [(2200.0, 7500.0), (2200.0, 7900.0)], [0, 1], set())
+        north_chain = ("Stream", 10, 3, 4, [(2200.0, 8100.0), (2200.0, 8500.0)], [0, 1], set())
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            south = root / "south"
+            north = root / "north"
+            south.mkdir()
+            north.mkdir()
+            # Give the nearby stream different clipped heights in south vs north.
+            write_tiles(south, box(0, 0, 8000, 16000), [], [lake], [100.12],
+                        [south_chain], [103.60, 103.60], lambda x, y: 100.0,
+                        ownership=box(0, 0, 8000, 8000))
+            write_tiles(north, box(0, 0, 8000, 16000), [], [lake], [100.12],
+                        [north_chain], [108.40, 108.40], lambda x, y: 100.0,
+                        ownership=box(0, 8000, 8000, 16000))
+            va, _ = read_tile(south / "0_0.water")
+            vb, _ = read_tile(north / "0_1.water")
+            left = edges(south / "0_0.water")[1, 8000]
+            right = edges(north / "0_1.water")[1, 0]
+            sections = list(seam(left, right, [(0, 8000)]))
+            self.assertFalse(any(st[0] != st[1] for _, _, st, _ in sections))
+            self.assertEqual(max(dz for _, _, _, dz in sections), 0.0)
+            for v in (va, vb):
+                lake_heights = [float(h) for x, _, h in v if x < 2100.0]
+                self.assertTrue(lake_heights)
+                self.assertTrue(all(abs(h - 100.12) < 1e-3 for h in lake_heights))
