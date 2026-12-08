@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Net;
 using IronSkies.Game.World;
@@ -25,6 +26,13 @@ public sealed partial class Launcher : Control
     private Label _singleStatus = null!;
     private OptionButton _singleAircraftOption = null!;
     private OptionButton _singleLoadoutOption = null!;
+    private OptionButton _singleWeatherOption = null!;
+    private Label _singleWeatherSummary = null!;
+    private OptionButton _hostWeatherOption = null!;
+    private WeatherLoadResult? _weatherLoadResult;
+    private string _selectedWeather = "calm";
+    private string _selectedHostWeather = "calm";
+    private bool _syncingWeatherPickers;
     private LineEdit _singleSearch = null!;
     private Button _singleSearchClear = null!;
     private Control _singleCountryPane = null!;
@@ -113,6 +121,13 @@ public sealed partial class Launcher : Control
             _silentScan = true;
             StartScan();
             return;
+        }
+
+        string initialWeather = ReadOption("--weather") ?? LaunchConfig.Weather;
+        if (!string.IsNullOrWhiteSpace(initialWeather))
+        {
+            _selectedWeather = initialWeather;
+            _selectedHostWeather = initialWeather;
         }
 
         BuildUi();
@@ -247,6 +262,37 @@ public sealed partial class Launcher : Control
 
         MakeButton("Host & Play").Pressed += OnHostPressed;
 
+        var hostWeatherRow = new HBoxContainer();
+        hostWeatherRow.AddThemeConstantOverride("separation", 8);
+        box.AddChild(hostWeatherRow);
+
+        var hostWeatherLabel = new Label
+        {
+            Text = "Host Weather",
+            CustomMinimumSize = new Vector2(104.0f, 0.0f),
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
+        };
+        hostWeatherLabel.AddThemeFontSizeOverride("font_size", 13);
+        hostWeatherLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
+        hostWeatherRow.AddChild(hostWeatherLabel);
+
+        _hostWeatherOption = new OptionButton
+        {
+            CustomMinimumSize = new Vector2(0.0f, 28.0f),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        _hostWeatherOption.ItemSelected += index =>
+        {
+            if (_syncingWeatherPickers)
+            {
+                return;
+            }
+
+            _selectedHostWeather = _hostWeatherOption.GetItemMetadata((int)index).AsString();
+            UpdateWeatherOptionTooltip(_hostWeatherOption, _selectedHostWeather);
+        };
+        hostWeatherRow.AddChild(_hostWeatherOption);
+
         var lanLabel = new Label
         {
             Text = "LAN SERVERS",
@@ -256,7 +302,7 @@ public sealed partial class Launcher : Control
         lanLabel.AddThemeColorOverride("font_color", new Color(0.55f, 0.62f, 0.58f));
         box.AddChild(lanLabel);
 
-        _servers = new ItemList { CustomMinimumSize = new Vector2(440.0f, 72.0f) };
+        _servers = new ItemList { CustomMinimumSize = new Vector2(440.0f, 64.0f) };
         _servers.ItemSelected += OnServerSelected;
         box.AddChild(_servers);
 
@@ -341,6 +387,7 @@ public sealed partial class Launcher : Control
         BuildSinglePlayerOverlay();
         BuildKeysOverlay();
         BuildHotasOverlay();
+        RefreshWeatherPresets();
     }
 
     private void BuildSinglePlayerOverlay()
@@ -349,8 +396,8 @@ public sealed partial class Launcher : Control
         var panel = (PanelContainer)_singleOverlay.GetChild(1);
         panel.OffsetLeft = -470.0f;
         panel.OffsetRight = 470.0f;
-        panel.OffsetTop = -335.0f;
-        panel.OffsetBottom = 335.0f;
+        panel.OffsetTop = -345.0f;
+        panel.OffsetBottom = 345.0f;
         var content = (VBoxContainer)panel.GetChild(0);
         content.AddThemeConstantOverride("separation", 8);
 
@@ -417,6 +464,54 @@ public sealed partial class Launcher : Control
         };
         loadoutBox.AddChild(_singleLoadoutOption);
 
+        // Weather preset picker + human-readable condition summary.
+        var weatherRow = new HBoxContainer();
+        weatherRow.AddThemeConstantOverride("separation", 12);
+        content.AddChild(weatherRow);
+
+        var weatherBox = new VBoxContainer { CustomMinimumSize = new Vector2(260.0f, 0.0f) };
+        weatherBox.AddThemeConstantOverride("separation", 2);
+        weatherRow.AddChild(weatherBox);
+        var weatherLabel = new Label { Text = "Weather" };
+        weatherLabel.AddThemeFontSizeOverride("font_size", 12);
+        weatherLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
+        weatherBox.AddChild(weatherLabel);
+        _singleWeatherOption = new OptionButton
+        {
+            CustomMinimumSize = new Vector2(260.0f, 30.0f),
+        };
+        _singleWeatherOption.ItemSelected += index =>
+        {
+            if (_syncingWeatherPickers)
+            {
+                return;
+            }
+
+            _selectedWeather = _singleWeatherOption.GetItemMetadata((int)index).AsString();
+            LaunchConfig.Weather = _selectedWeather;
+            RefreshSingleWeatherSummary();
+            RefreshSinglePlayerSummary();
+        };
+        weatherBox.AddChild(_singleWeatherOption);
+
+        var weatherSummaryBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        weatherSummaryBox.AddThemeConstantOverride("separation", 2);
+        weatherRow.AddChild(weatherSummaryBox);
+        var weatherSummaryHeader = new Label { Text = "Conditions" };
+        weatherSummaryHeader.AddThemeFontSizeOverride("font_size", 12);
+        weatherSummaryHeader.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
+        weatherSummaryBox.AddChild(weatherSummaryHeader);
+        _singleWeatherSummary = new Label
+        {
+            Text = "",
+            CustomMinimumSize = new Vector2(0.0f, 30.0f),
+            VerticalAlignment = VerticalAlignment.Center,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+        };
+        _singleWeatherSummary.AddThemeFontSizeOverride("font_size", 12);
+        _singleWeatherSummary.AddThemeColorOverride("font_color", new Color(0.75f, 0.84f, 0.76f));
+        weatherSummaryBox.AddChild(_singleWeatherSummary);
+
         // Cross-country search bar.
         var searchRow = new HBoxContainer();
         searchRow.AddThemeConstantOverride("separation", 6);
@@ -447,7 +542,7 @@ public sealed partial class Launcher : Control
         var split = new HBoxContainer
         {
             SizeFlagsVertical = SizeFlags.ExpandFill,
-            CustomMinimumSize = new Vector2(0.0f, 360.0f),
+            CustomMinimumSize = new Vector2(0.0f, 310.0f),
         };
         split.AddThemeConstantOverride("separation", 10);
         content.AddChild(split);
@@ -885,6 +980,7 @@ public sealed partial class Launcher : Control
         GameSettings.Save();
         LaunchConfig.Reset();
         LaunchConfig.StartLocation = location.Id;
+        LaunchConfig.Weather = _selectedWeather;
         LaunchConfig.Globe = location.GlobeOnly;
         HideSinglePlayer();
         LoadingScreen.Go("res://scenes/Main.tscn", location.Label, SinglePlayerDetail);
@@ -902,9 +998,13 @@ public sealed partial class Launcher : Control
         string loadout = string.IsNullOrEmpty(GameSettings.PlayerLoadout)
             ? "None"
             : GameSettings.PlayerLoadout;
+        string weatherLabel = _weatherLoadResult is not null
+            && _weatherLoadResult.Library.TryResolve(_selectedWeather, out WeatherPreset preset)
+                ? preset.DisplayName
+                : _selectedWeather;
         _singleStatus.Text =
             $"{aircraftName}  ·  Loadout: {loadout}  ·  " +
-            $"Weather: {LaunchConfig.Weather}  ·  Theatre: {TheatreCatalog.Name(GameSettings.Theatre)}";
+            $"Weather: {weatherLabel}  ·  Theatre: {TheatreCatalog.Name(GameSettings.Theatre)}";
     }
 
     private void ShowSinglePlayer()
@@ -919,6 +1019,7 @@ public sealed partial class Launcher : Control
         _singleSearchClear.Visible = false;
         _singleCountryPane.Visible = true;
 
+        RefreshWeatherPresets();
         PopulateCountryList();
         PopulateLocationsForCountry(_selectedCountry);
         RefreshSinglePlayerSummary();
@@ -1979,7 +2080,11 @@ public sealed partial class Launcher : Control
 
         switch (_navigation.Current)
         {
+            case LauncherScreen.MainMenu:
+                RefreshWeatherPresets();
+                break;
             case LauncherScreen.SinglePlayer:
+                RefreshWeatherPresets();
                 RefreshSinglePlayerSummary();
                 _singleOverlay.Visible = true;
                 break;
@@ -2220,12 +2325,18 @@ public sealed partial class Launcher : Control
     {
         CloseBrowserSocket();
         int port = HostPort();
+        string hostWeather = ReadOption("--weather") ?? _selectedHostWeather;
+        if (string.IsNullOrWhiteSpace(hostWeather))
+        {
+            hostWeather = "calm";
+        }
+
         _serverProcess = new ServerProcessManager();
         GetTree().Root.AddChild(_serverProcess);
         ServerProcessManager.Instance = _serverProcess;
 
         LoadingScreen.Hold("Hosting a game", $"Starting the server on port {port}");
-        if (!_serverProcess.Start(port, HasFlag("--globe")))
+        if (!_serverProcess.Start(port, HasFlag("--globe"), hostWeather))
         {
             LoadingScreen.Dismiss();
             if (_status is not null)
@@ -2245,8 +2356,103 @@ public sealed partial class Launcher : Control
 
         LaunchConfig.Address = "127.0.0.1";
         LaunchConfig.Port = port;
+        LaunchConfig.Weather = hostWeather;
         LoadingScreen.Go("res://scenes/Multiplayer.tscn", "Hosting a game",
             $"Joining your server on port {port}");
+    }
+
+    private void RefreshWeatherPresets()
+    {
+        _weatherLoadResult = WeatherPresetDiscovery.Load();
+        WeatherLibrary library = _weatherLoadResult.Library;
+
+        if (!library.TryResolve(_selectedWeather, out _))
+        {
+            _selectedWeather = library.Default.Name;
+        }
+
+        if (!library.TryResolve(_selectedHostWeather, out _))
+        {
+            _selectedHostWeather = library.Default.Name;
+        }
+
+        _syncingWeatherPickers = true;
+        try
+        {
+            PopulateWeatherOption(_singleWeatherOption, _weatherLoadResult, _selectedWeather);
+            PopulateWeatherOption(_hostWeatherOption, _weatherLoadResult, _selectedHostWeather);
+        }
+        finally
+        {
+            _syncingWeatherPickers = false;
+        }
+
+        RefreshSingleWeatherSummary();
+        UpdateWeatherOptionTooltip(_hostWeatherOption, _selectedHostWeather);
+    }
+
+    private static void PopulateWeatherOption(
+        OptionButton? option,
+        WeatherLoadResult loadResult,
+        string selectedName)
+    {
+        if (option is null)
+        {
+            return;
+        }
+
+        option.Clear();
+        IReadOnlyList<WeatherPreset> presets = loadResult.Library.Presets;
+        int selectedIndex = 0;
+        for (int i = 0; i < presets.Count; i++)
+        {
+            WeatherPreset preset = presets[i];
+            option.AddItem(preset.DisplayName);
+            option.SetItemMetadata(i, preset.Name);
+            loadResult.PresetSources.TryGetValue(preset.Name, out string? sourcePath);
+            option.SetItemTooltip(i, WeatherPresetHelper.FormatTooltip(preset, sourcePath));
+            if (string.Equals(preset.Name, selectedName, StringComparison.Ordinal))
+            {
+                selectedIndex = i;
+            }
+        }
+
+        if (presets.Count > 0)
+        {
+            option.Selected = selectedIndex;
+        }
+    }
+
+    private void RefreshSingleWeatherSummary()
+    {
+        if (_singleWeatherSummary is null || _weatherLoadResult is null)
+        {
+            return;
+        }
+
+        if (!_weatherLoadResult.Library.TryResolve(_selectedWeather, out WeatherPreset preset))
+        {
+            preset = _weatherLoadResult.Library.Default;
+        }
+
+        _singleWeatherSummary.Text = WeatherPresetHelper.FormatSummary(preset);
+        UpdateWeatherOptionTooltip(_singleWeatherOption, preset.Name);
+    }
+
+    private void UpdateWeatherOptionTooltip(OptionButton? option, string presetName)
+    {
+        if (option is null || _weatherLoadResult is null)
+        {
+            return;
+        }
+
+        if (!_weatherLoadResult.Library.TryResolve(presetName, out WeatherPreset preset))
+        {
+            preset = _weatherLoadResult.Library.Default;
+        }
+
+        _weatherLoadResult.PresetSources.TryGetValue(preset.Name, out string? sourcePath);
+        option.TooltipText = WeatherPresetHelper.FormatTooltip(preset, sourcePath);
     }
 
     private void OnJoinPressed()
