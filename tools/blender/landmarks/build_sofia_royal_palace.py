@@ -55,11 +55,13 @@ def _window_row(m, x0, x1, y, z0, z1, n, sgn, void, trim):
 
 def build(m, lod):
     # Cream/pale Second Empire stucco, pale stone trim, dark slate mansards.
-    wall = material("Cream palace stucco", (0.46, 0.42, 0.34), 0.86)
-    wall_dark = material("Weathered stucco", (0.38, 0.35, 0.29), 0.90)
-    trim = material("Pale stone trim", (0.58, 0.54, 0.46), 0.80)
-    roof = material("Dark slate mansard", (0.14, 0.15, 0.16), 0.72)
-    roof_dark = material("Dark metal roof", (0.11, 0.12, 0.12), 0.70, 0.15)
+    # Linear RGB calibrated for the noon game sun: the first R28 pass at 0.46
+    # read near-white (227 sRGB); this lands the lit wall near 200.
+    wall = material("Cream palace stucco", (0.305, 0.272, 0.202), 0.86)
+    wall_dark = material("Weathered stucco", (0.255, 0.228, 0.173), 0.90)
+    trim = material("Pale stone trim", (0.390, 0.358, 0.290), 0.80)
+    roof = material("Dark slate mansard", (0.120, 0.130, 0.140), 0.72)
+    roof_dark = material("Dark metal roof", (0.095, 0.105, 0.105), 0.70, 0.15)
     void = material("Window void", (0.055, 0.055, 0.055), 0.95)
     door = material("Bronze door", (0.22, 0.11, 0.06), 0.70, 0.15)
 
