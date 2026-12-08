@@ -273,18 +273,8 @@ public sealed partial class MultiplayerMain : Node3D
             ? GlobeNetworkGround.Create(pages, collisionRivers!, _waterMask).Surface
             : new AirfieldSurface(CarvedTerrain.GroundSurface(_map, _waterMask));
         LoadingScreen.Step("Indexing towns and structures");
-        if (!_globe)
-        {
-            _obstacles = StructureObstacleBootstrap.Build(_map, !HasFlag("--no-structures"));
-            _structureObstacles = _obstacles as StructureObstacleField;
-        }
-        else
-        {
-            // Spec 0022 D3.3: keep flight obstacles as NoObstacles in --globe mode, while
-            // discovering the structure bundle for the ECEF->UTM impact bridge & compat fingerprint.
-            _structureObstacles = StructureObstacleBootstrap.Build(
-                _map, !HasFlag("--no-structures")) as StructureObstacleField;
-        }
+        _obstacles = StructureObstacleBootstrap.Build(_map, !HasFlag("--no-structures"));
+        _structureObstacles = _obstacles as StructureObstacleField;
         bool extendedRoster = _globe || _destructionNetTest;
         _definitions = extendedRoster
             ? [LoadAircraft("spitfire-mk9"), LoadAircraft("bf109-g6"), LoadAircraft("spitfire-mk14"),
@@ -409,10 +399,20 @@ public sealed partial class MultiplayerMain : Node3D
             _viewRange.Tick(delta);
         }
 
-        if (_obstacles is StructureObstacleField obstacleField)
+        if (_structureObstacles is { } obstacleField)
         {
-            obstacleField.Prewarm(_localSim.State.Position.X, _localSim.State.Position.Y,
-                1000.0);
+            if (_localGlobe is { } localGlobe
+                && localGlobe.TryIntegrationLocalToObstacleSpace(
+                    Vec3.Zero, out Vec3 obsPos, out double scale))
+            {
+                obstacleField.Prewarm(obsPos.X, obsPos.Y,
+                    scale > 1.0 ? 1000.0 * scale : 1000.0);
+            }
+            else
+            {
+                obstacleField.Prewarm(_localSim.State.Position.X, _localSim.State.Position.Y,
+                    1000.0);
+            }
         }
 
         if (_headlessClient)
@@ -651,7 +651,8 @@ public sealed partial class MultiplayerMain : Node3D
             _weatherReceived
                 ? WeatherSeed.DeriveAircraftSeed(_weatherSessionSeed, playerId)
                 : 0xC0FFEE1234UL,
-            _obstacles, loadout: _loadout, storeCatalogue: StoreCatalog.Catalogue);
+            SimBridge.ObstaclesFor(_obstacles, _localGlobe),
+            loadout: _loadout, storeCatalogue: StoreCatalog.Catalogue);
         if (_globe)
             _netEngineDamage = new double[_localSim.EngineCount];
         _localSim.Health = state.Health;
