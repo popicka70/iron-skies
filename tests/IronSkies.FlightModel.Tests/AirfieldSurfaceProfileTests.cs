@@ -15,11 +15,12 @@ public sealed class AirfieldSurfaceProfileTests
     public void ShippedCatalogLoadsAllFour1944SurfaceTypes()
     {
         AirfieldProfileLibrary lib = LoadShipped();
-        Assert.Equal(4, lib.Profiles.Count);
+        Assert.True(lib.Profiles.Count >= 5);
         Assert.Equal(AirfieldSurfaceType.SommerfeldTrack, lib.Resolve("normandy-1944").Surface);
         Assert.Equal(AirfieldSurfaceType.Concrete, lib.Resolve("normandy-1944", profileOverride: "raf-bomber-class-a").Surface);
         Assert.Equal(AirfieldSurfaceType.Tarmac, lib.Resolve("normandy-1944", profileOverride: "luftwaffe-fliegerhorst").Surface);
         Assert.Equal(AirfieldSurfaceType.Grass, lib.Resolve("normandy-1944", profileOverride: "luftwaffe-feldflugplatz").Surface);
+        Assert.Equal(AirfieldSurfaceType.SommerfeldTrack, lib.Resolve("europe-1944", profileOverride: "desert-alg").Surface);
     }
 
     [Fact]

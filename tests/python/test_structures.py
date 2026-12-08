@@ -5995,3 +5995,60 @@ class RegistryCrossCheckLowMemTests(unittest.TestCase):
                 for i in issues))
             self.assertEqual(stats["cells"], 3)
 
+
+class NorthAfricaPhase3Tests(unittest.TestCase):
+    """Spec 0025 Phase 3: North Africa era, palette, bounds and registry configs."""
+
+    REGIONS = (
+        "tunisia-1944",
+        "libya-1944",
+        "egypt-delta-1944",
+        "algeria-morocco-1944",
+    )
+
+    def test_northafrica_era_and_palette_are_complete(self):
+        era = sc.load_era("northafrica")
+        self.assertEqual(era["region"], "northafrica")
+        self.assertEqual(era["palette"], "northafrica")
+        self.assertEqual(era["year"], 1944)
+        self.assertEqual(sorted(era["archetypes"]), sorted(sc.ARCHETYPES))
+
+        palette = json.loads(
+            (ROOT / "game/assets/structures/palettes/northafrica.json").read_text())
+        self.assertEqual(sorted(palette["archetypes"]), sorted(sc.ARCHETYPES))
+        self.assertEqual(len(palette["walls"]), 16)
+        self.assertEqual(len(palette["roofs"]), 8)
+        for archetype, entry in palette["archetypes"].items():
+            with self.subTest(archetype=archetype):
+                self.assertEqual(len(entry["walls"]), 8)
+                self.assertEqual(len(entry["roofs"]), 8)
+                self.assertTrue(all(0 <= i < len(palette["walls"])
+                                    for i in entry["walls"]))
+                self.assertTrue(all(0 <= i < len(palette["roofs"])
+                                    for i in entry["roofs"]))
+                self.assertIn(entry["style"], range(8))
+
+    def test_north_africa_regions_registered_with_geodetic_and_extracts(self):
+        registry = sc.load_registry()
+        eu_end = registry.index("france-southeast-1944")
+        for idx, region in enumerate(self.REGIONS):
+            self.assertIn(region, registry)
+            self.assertGreater(registry.index(region), eu_end + idx)
+            theatre = sc.load_theatre(region)
+            self.assertEqual(theatre.config["era"], "northafrica")
+            self.assertEqual(theatre.config["region"]["palette"], "northafrica")
+            self.assertEqual(theatre.config["region"]["height_source"], "geodetic")
+            self.assertEqual(theatre.ownership, "extracts")
+            self.assertTrue(all(ext.startswith("africa/")
+                                for ext in theatre.config["osm"]["extracts"]))
+            clip = theatre.config["region"].get("ownership_clip_deg")
+            if region == "tunisia-1944":
+                self.assertIsNone(clip)
+            else:
+                self.assertEqual(len(clip), 4)
+                self.assertGreaterEqual(clip[1], 26.5)
+                self.assertLessEqual(clip[3], 37.5)
+                self.assertEqual(theatre.bounds_m,
+                                 sc.projected_region_bounds(*clip))
+
+

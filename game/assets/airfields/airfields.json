@@ -42,6 +42,15 @@
       "paintedCentreline": false,
       "thresholdMarkers": true,
       "notes": "Forward grass aerodrome (Luftwaffe Feldflugplatze, early-war RAF Fighter Command stations and auxiliary grass ALGs): rolled/mown turf with compacted earth wheel tracks, zero painted runway stripes, whitewashed chalk boundary markers."
+    },
+    {
+      "id": "desert-alg",
+      "name": "North Africa Desert ALG (PSP / Graded Sand)",
+      "surface": "sommerfeld",
+      "apronSurface": "sommerfeld",
+      "paintedCentreline": false,
+      "thresholdMarkers": true,
+      "notes": "1941-43 North African desert Landing Grounds and ALGs (El Alamein LG-104, Tobruk El Adem, Benghazi Benina, Tripoli Castel Benito, Cairo West, Casablanca Cazes): Pierced Steel Planking (PSP / Marston Mat) and Sommerfeld wire matting laid over graded desert sand and hardpan; no painted centreline and minimal whitewashed stone/drum threshold markers."
     }
   ],
   "airfields": [
@@ -276,6 +285,102 @@
       "lengthMeters": 1200.0,
       "widthMeters": 44.0,
       "source": "Wikipedia / WW2.dk: Fliegerhorst Bad Aibling (47°52'46\"N 011°58'00\"E, grass field)"
+    },
+    {
+      "id": "airfield-tunis-el-aouina",
+      "name": "Tunis–El Aouina (Aerodrome)",
+      "country": "Tunisia",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 36.851000,
+      "lon": 10.227200,
+      "headingDeg": 110.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 46.0,
+      "source": "Tunis-Carthage / El Aouina wartime aerodrome (36°51'04\"N 010°13'38\"E, RWY 11/29, 1942-43)"
+    },
+    {
+      "id": "airfield-tripoli-castel-benito",
+      "name": "Tripoli–Castel Benito (ALG)",
+      "country": "Libya",
+      "profile": "desert-alg",
+      "lat": 32.663600,
+      "lon": 13.159000,
+      "headingDeg": 90.0,
+      "lengthMeters": 1500.0,
+      "widthMeters": 46.0,
+      "source": "Regia Aeronautica / RAF Castel Benito (32°39'49\"N 013°09'32\"E, RWY 09/27, 1941-43)"
+    },
+    {
+      "id": "airfield-benghazi-benina",
+      "name": "Benghazi–Benina (ALG)",
+      "country": "Libya",
+      "profile": "desert-alg",
+      "lat": 32.096900,
+      "lon": 20.269400,
+      "headingDeg": 150.0,
+      "lengthMeters": 1500.0,
+      "widthMeters": 46.0,
+      "source": "Benina wartime aerodrome (32°05'49\"N 020°16'10\"E, RWY 15/33, 1941-43)"
+    },
+    {
+      "id": "airfield-tobruk-el-adem",
+      "name": "Tobruk–El Adem (LG-144)",
+      "country": "Libya",
+      "profile": "desert-alg",
+      "lat": 31.855000,
+      "lon": 23.918000,
+      "headingDeg": 100.0,
+      "lengthMeters": 1400.0,
+      "widthMeters": 44.0,
+      "source": "RAF El Adem / LG-144 desert landing ground (31°51'18\"N 023°55'05\"E, RWY 10/28, 1941-43)"
+    },
+    {
+      "id": "airfield-el-alamein-lg104",
+      "name": "El Alamein (LG-104)",
+      "country": "Egypt",
+      "profile": "desert-alg",
+      "lat": 30.805000,
+      "lon": 28.885000,
+      "headingDeg": 110.0,
+      "lengthMeters": 1400.0,
+      "widthMeters": 44.0,
+      "source": "RAF / DAF El Alamein Landing Ground 104 sector (30°48'18\"N 028°53'06\"E, RWY 11/29, 1942)"
+    },
+    {
+      "id": "airfield-cairo-west",
+      "name": "Cairo West (LG-224)",
+      "country": "Egypt",
+      "profile": "desert-alg",
+      "lat": 30.116400,
+      "lon": 30.915300,
+      "headingDeg": 160.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 46.0,
+      "source": "RAF Cairo West / LG-224 wartime staging base (30°06'59\"N 030°54'55\"E, RWY 16/34, 1941-44)"
+    },
+    {
+      "id": "airfield-algiers-maison-blanche",
+      "name": "Algiers–Maison Blanche (Aerodrome)",
+      "country": "Algeria",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 36.691000,
+      "lon": 3.215400,
+      "headingDeg": 50.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 46.0,
+      "source": "Algiers-Maison Blanche wartime Allied Torch hub (36°41'28\"N 003°12'55\"E, RWY 05/23, 1942-44)"
+    },
+    {
+      "id": "airfield-casablanca-cazes",
+      "name": "Casablanca–Cazes (ALG)",
+      "country": "Morocco",
+      "profile": "desert-alg",
+      "lat": 33.556900,
+      "lon": -7.659400,
+      "headingDeg": 30.0,
+      "lengthMeters": 1500.0,
+      "widthMeters": 46.0,
+      "source": "Casablanca-Anfa / Cazes wartime USAAF Torch hub (33°33'25\"N 007°39'34\"W, RWY 03/21, 1942-44)"
     }
   ]
 }

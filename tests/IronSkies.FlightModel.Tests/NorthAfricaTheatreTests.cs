@@ -7,6 +7,7 @@ using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.Net;
+using IronSkies.FlightModel.World;
 using IronSkies.Game.World;
 using static IronSkies.Game.World.GlobeGeodesy;
 
@@ -234,6 +235,8 @@ public sealed class NorthAfricaTheatreTests
 
         string[] expectedSouthernIds =
         {
+            "airfield-cairo-west",
+            "airfield-el-alamein-lg104",
             "city-alexandria",
             "city-cairo",
             "city-el-alamein",
@@ -315,6 +318,102 @@ public sealed class NorthAfricaTheatreTests
                 Assert.True(File.Exists(detailPath), $"Missing rgb3600 detail page for '{entry.Id}': {detailPath}");
             }
         }
+    }
+
+    private static readonly (string Id, string Country, string Profile)[] ExpectedNorthAfricaAirfields =
+    {
+        ("airfield-tunis-el-aouina", "Tunisia", "luftwaffe-fliegerhorst"),
+        ("airfield-tripoli-castel-benito", "Libya", "desert-alg"),
+        ("airfield-benghazi-benina", "Libya", "desert-alg"),
+        ("airfield-tobruk-el-adem", "Libya", "desert-alg"),
+        ("airfield-el-alamein-lg104", "Egypt", "desert-alg"),
+        ("airfield-cairo-west", "Egypt", "desert-alg"),
+        ("airfield-algiers-maison-blanche", "Algeria", "luftwaffe-fliegerhorst"),
+        ("airfield-casablanca-cazes", "Morocco", "desert-alg"),
+    };
+
+    [Fact]
+    public void NorthAfricaAirfieldsAndDesertProfileResolveWithMatchingStarts()
+    {
+        string airfieldsPath = Path.Combine(AppContext.BaseDirectory, "airfields", "airfields.json");
+        string json = File.ReadAllText(airfieldsPath);
+        AirfieldProfileLibrary profiles = AirfieldProfileLibrary.Load(json);
+        AirfieldCatalog catalog = AirfieldCatalog.Load(json);
+        StartLocationEntry[] starts = LoadMainStarts();
+
+        AirfieldSurfaceProfile desertAlg = profiles.Resolve("europe-1944", profileOverride: "desert-alg");
+        Assert.Equal("desert-alg", desertAlg.Id);
+        Assert.Equal(AirfieldSurfaceType.SommerfeldTrack, desertAlg.Surface);
+        Assert.False(desertAlg.PaintedCentreline);
+        Assert.True(desertAlg.ThresholdMarkers);
+
+        foreach ((string id, string country, string profileId) in ExpectedNorthAfricaAirfields)
+        {
+            AirfieldSpec? spec = catalog.FindById(id);
+            Assert.NotNull(spec);
+            Assert.Equal(country, spec!.Country);
+            Assert.Equal(profileId, spec.ProfileId);
+            Assert.InRange(spec.Latitude, 26.0, 37.5);
+            Assert.InRange(spec.Longitude, -10.0, 35.0);
+
+            AirfieldPlacementSpec resolved = AirfieldCatalog.Resolve(spec);
+            Assert.True(double.IsFinite(resolved.SpawnEast) && double.IsFinite(resolved.SpawnNorth));
+            Assert.True(double.IsFinite(resolved.EcefX) && double.IsFinite(resolved.EcefY) && double.IsFinite(resolved.EcefZ));
+
+            StartLocationEntry? start = StartLocationCatalog.FindById(starts, id);
+            Assert.NotNull(start);
+            Assert.Equal(StartLocationKind.Airfield, start!.Kind);
+            Assert.Equal(country, start.Country);
+            Assert.False(start.Airborne);
+            Assert.True(start.GlobeOnly);
+            Assert.Equal(0.0, start.AltitudeMeters);
+            Assert.Equal(StartLocationCatalog.EuropeLayerId, start.LayerId);
+            Geodetic geo = Geodetic.FromDegrees(start.Latitude, start.Longitude, 0.0);
+            Assert.True(Datum.TryUndulation(geo.Latitude, geo.Longitude, out double undulation));
+            Assert.True(double.IsFinite(undulation));
+        }
+    }
+
+    [Fact]
+    public void NorthAfricaStructureRegionsAreRegisteredWithGeodeticHeightSource()
+    {
+        string? repoRoot = TryFindRepoRoot();
+        if (repoRoot is null)
+            return;
+
+        string registryPath = Path.Combine(repoRoot, "theatres", "structures-regions.toml");
+        string registryText = File.ReadAllText(registryPath);
+        string[] expectedRegions =
+        {
+            "tunisia-1944",
+            "libya-1944",
+            "egypt-delta-1944",
+            "algeria-morocco-1944",
+        };
+
+        int prevIdx = registryText.IndexOf("\"france-southeast-1944\"", StringComparison.Ordinal);
+        Assert.True(prevIdx >= 0);
+
+        foreach (string regionId in expectedRegions)
+        {
+            int idx = registryText.IndexOf($"\"{regionId}\"", StringComparison.Ordinal);
+            Assert.True(idx > prevIdx, $"Region '{regionId}' must be listed after existing European regions.");
+            prevIdx = idx;
+
+            string tomlPath = Path.Combine(repoRoot, "theatres", regionId, "structures.toml");
+            Assert.True(File.Exists(tomlPath), $"Missing {tomlPath}");
+            string toml = File.ReadAllText(tomlPath);
+            Assert.Contains("era = \"northafrica\"", toml);
+            Assert.Contains("palette = \"northafrica\"", toml);
+            Assert.Contains("ownership = \"extracts\"", toml);
+            Assert.Contains("height_source = \"geodetic\"", toml);
+        }
+
+        string palettePath = Path.Combine(repoRoot, "game", "assets", "structures", "palettes", "northafrica.json");
+        Assert.True(File.Exists(palettePath));
+        using JsonDocument paletteDoc = JsonDocument.Parse(File.ReadAllText(palettePath));
+        Assert.Equal(16, paletteDoc.RootElement.GetProperty("walls").GetArrayLength());
+        Assert.Equal(8, paletteDoc.RootElement.GetProperty("roofs").GetArrayLength());
     }
 
     private static string? TryFindRepoRoot()

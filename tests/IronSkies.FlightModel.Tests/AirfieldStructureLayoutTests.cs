@@ -234,7 +234,7 @@ public sealed class AirfieldStructureLayoutTests
         AirfieldCatalog catalog = AirfieldCatalog.Load(airfieldsJson);
         AirfieldProfileLibrary library = AirfieldProfileLibrary.Load(airfieldsJson);
 
-        Assert.Equal(19, catalog.Specs.Count);
+        Assert.Equal(27, catalog.Specs.Count);
 
         foreach (AirfieldSpec airfield in catalog.Specs)
         {

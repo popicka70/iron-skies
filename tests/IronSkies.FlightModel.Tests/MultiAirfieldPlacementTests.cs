@@ -41,15 +41,15 @@ public sealed class MultiAirfieldPlacementTests
     }
 
     [Fact]
-    public void ShippedRosterLoadsAll19AirfieldsAcrossAllProfilesAndCountries()
+    public void ShippedRosterLoadsAllAirfieldsAcrossAllProfilesAndCountries()
     {
         string json = LoadAirfieldsJson();
         AirfieldProfileLibrary profiles = AirfieldProfileLibrary.Load(json);
         AirfieldCatalog catalog = AirfieldCatalog.Load(json);
         AirfieldPlacementSpec[] resolved = catalog.ResolveAll();
 
-        Assert.Equal(19, catalog.Specs.Count);
-        Assert.Equal(19, resolved.Length);
+        Assert.Equal(27, catalog.Specs.Count);
+        Assert.Equal(27, resolved.Length);
 
         var profileCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var profileIds = profiles.Profiles.Select(p => p.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -57,8 +57,8 @@ public sealed class MultiAirfieldPlacementTests
         foreach (AirfieldSpec spec in catalog.Specs)
         {
             Assert.Contains(spec.ProfileId, profileIds);
-            Assert.InRange(spec.Latitude, 45.0, 56.0);
-            Assert.InRange(spec.Longitude, -5.0, 20.0);
+            Assert.InRange(spec.Latitude, 25.0, 56.0);
+            Assert.InRange(spec.Longitude, -10.0, 35.0);
             Assert.InRange(spec.HeadingDeg, 0.0, 359.999);
             Assert.InRange(spec.LengthMeters, 1200.0, 2500.0);
             Assert.InRange(spec.WidthMeters, 40.0, 60.0);
@@ -66,11 +66,12 @@ public sealed class MultiAirfieldPlacementTests
             profileCounts[spec.ProfileId] = profileCounts.GetValueOrDefault(spec.ProfileId) + 1;
         }
 
-        Assert.Equal(4, profileCounts.Count);
+        Assert.Equal(5, profileCounts.Count);
         Assert.True(profileCounts["normandy-alg"] >= 4);
         Assert.True(profileCounts["raf-bomber-class-a"] >= 4);
         Assert.True(profileCounts["luftwaffe-fliegerhorst"] >= 4);
         Assert.True(profileCounts["luftwaffe-feldflugplatz"] >= 4);
+        Assert.True(profileCounts["desert-alg"] >= 5);
 
         // Ensure no two airfields overlap or crowd each other (< 10 km separation).
         for (int i = 0; i < resolved.Length; i++)
