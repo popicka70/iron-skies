@@ -155,6 +155,23 @@ coverage 77 % (was 9 % with overlapping islands).
 
 ## Changelog
 
+- 2026-12-08 — Messerschmitt Bf 109 G-6 photorealistic exterior rebuild (`tools/blender/build_bf109.py`,
+  `tools/blender/build_bf109_skin.py`): exterior geometry adapted from CC BY 4.0 *"Messerschmitt Bf 109 F-2"*
+  by **GRIP420** (`art/reference-models/bf109-f2-grip420/source/BF-109_F2_Grounded.fbx`, Sketchfab
+  `e48914913f2140158bee87495916d64e`; attribution & modification notice recorded in
+  `game/assets/aircraft/bf109-g6/LICENSE`; retired CC BY-SA 4.0 from the exterior while keeping it on the
+  untouched `bf109-g6_cockpit.glb`), aligned strictly to the Iron Skies datum (`9.92 m` span, `8.9547 m` length)
+  and untouched `bf109-g6_cockpit.glb`, converted from F-2 to G-6 (paired MG 131 cowling Beulen bulges + troughs +
+  barrels, DB 605A port supercharger scoop, chin oil cooler + exit flap, underwing radiators, 12× exhaust stubs +
+  shields, upper-wing wheel bulges, carved RLM 02 wheel wells with ribs/struts/doors, wide-blade VDM 9-12159A
+  3-blade `Propeller` + hollow nose cannon bore, split clear Erla-Haube `Canopy` + `CanopyHood` + Galland-Panzer +
+  `CanopyFrameLegacy`, articulated `GearMainL/R`/`GearOleoL/R`/`GearWheelL/R` & smooth procedural rounded
+  `GearWheelTail`), and 100% original 4K procedural PBR RLM 74/75/76 + RLM 04 cowl + RLM 70 spiral spinner +
+  II./JG 3 `"Yellow 7"` (`W.Nr. 412358`) skin (Protected ADR-0015 textures, zero swastikas). LOD0 **46,438 tris**
+  (13 MiB GLB), LOD1 **20,829 tris** (753 KiB), LOD2 **7,399 tris** (344 KiB); `validate_aircraft.py` PASS
+  (0 warnings, 0 failures, 0 missing nodes); reimported gallery (9 views) and `Main.tscn` runway/airborne/cockpit
+  visual review complete.
+
 - 2026-12-08 — North American P-51D-25 Mustang photorealistic exterior rebuild (`tools/blender/build_p51d.py`,
   `tools/blender/build_p51d_skin.py`): exterior geometry adapted from CC BY 3.0 *"North American P-51
   Mustang"* by `lp41` (Pat Leroux, `art/reference-models/p51d-lp41/p51d-lp41.blend`, Blend Swap blend
