@@ -6,6 +6,7 @@ using Godot;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Combat;
+using IronSkies.FlightModel.Control;
 using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.Net;
 using IronSkies.FlightModel.World;
@@ -88,6 +89,7 @@ public sealed partial class MultiplayerMain : Node3D
     private ViewRangeController _viewRange = null!;
     private Label _hud = null!;
     private HudEnginePanel? _enginePanel;
+    private HudTelemetryGraphPanel? _telemetryGraphPanel;
     private InGameMenu _inGameMenu = null!;
     private Controls _lastControls = Controls.Neutral;
     private Controls _lastAppliedControls = Controls.Neutral;
@@ -172,6 +174,11 @@ public sealed partial class MultiplayerMain : Node3D
     private bool _hudVisible = true;
     private bool _prevEnginePanelKey;
     private bool _enginePanelVisible = true;
+    private bool _prevTelemetryGraphsKey;
+    private bool _telemetryGraphsVisible;
+    private TimeSpan _graphPrevGcPause;
+    private double _graphMaxFrameMs;
+    private double _graphLastFrameMs;
 
     private int _port = 7777;
     private string _serverAddress = "127.0.0.1";
@@ -243,6 +250,7 @@ public sealed partial class MultiplayerMain : Node3D
         {
             _hudVisible = false;
         }
+        _telemetryGraphsVisible = HasFlag("--telemetry-graphs");
         if (int.TryParse(ReadOption("--screenshot-delay"), out int screenshotDelay))
         {
             _screenshotTicks = screenshotDelay * 240;
@@ -604,11 +612,31 @@ public sealed partial class MultiplayerMain : Node3D
             _playerVisual.Visible = true;
         }
 
+        _graphLastFrameMs = delta * 1000.0;
+        if (_graphLastFrameMs > _graphMaxFrameMs)
+        {
+            _graphMaxFrameMs = _graphLastFrameMs;
+        }
+
         _hudTimer += delta;
         if (_hudTimer > 0.1)
         {
             _hudTimer = 0.0;
             UpdateHud();
+            if (_hasWelcome && _localSim is not null && _telemetryGraphPanel is not null)
+            {
+                double frameMs = _graphMaxFrameMs > 0.0 ? _graphMaxFrameMs : _graphLastFrameMs;
+                _graphMaxFrameMs = 0.0;
+                TimeSpan gcTotal = GC.GetTotalPauseDuration();
+                double gcPauseMs = (gcTotal - _graphPrevGcPause).TotalMilliseconds;
+                _graphPrevGcPause = gcTotal;
+                _telemetryGraphPanel.SyncFrom(
+                    _localSim.State,
+                    _localSim.Telemetry,
+                    new FrameTimingSample(frameMs, _terrain?.ResidentChunks ?? 0, gcPauseMs),
+                    GameSettings.HudScale,
+                    GetViewport().GetVisibleRect().Size);
+            }
         }
 
         TickNetTest(delta);
@@ -842,6 +870,10 @@ public sealed partial class MultiplayerMain : Node3D
         {
             _audio.Configure(_definition, HasFlag("--legacy-engine-audio"), HasFlag("--engine-roar-off"));
             _enginePanel?.Bind(_definition);
+            _telemetryGraphPanel?.Reset();
+            _graphMaxFrameMs = 0.0;
+            _graphLastFrameMs = 0.0;
+            _graphPrevGcPause = GC.GetTotalPauseDuration();
             _playerVisual.Visible = true;
             _storeVisual = new StoreVisual();
             _storeVisual.Build(_loadout, StoreCatalog.Catalogue, _definition.Id);
@@ -1388,6 +1420,9 @@ public sealed partial class MultiplayerMain : Node3D
         _enginePanel = new HudEnginePanel { Visible = false };
         layer.AddChild(_enginePanel);
 
+        _telemetryGraphPanel = new HudTelemetryGraphPanel { Visible = false };
+        layer.AddChild(_telemetryGraphPanel);
+
         _crosshair = new Label
         {
             Text = "+",
@@ -1440,6 +1475,10 @@ public sealed partial class MultiplayerMain : Node3D
         if (_enginePanel is not null)
         {
             _enginePanel.Visible = false;
+        }
+        if (_telemetryGraphPanel is not null)
+        {
+            _telemetryGraphPanel.Visible = false;
         }
         Input.MouseMode = Input.MouseModeEnum.Visible;
         GD.Print($"[menu] multiplayer opened paused={GetTree().Paused} " +
@@ -1649,6 +1688,14 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         _prevEnginePanelKey = engineHudKey;
+
+        bool telemetryGraphsKey = Input.IsPhysicalKeyPressed(Key.F10);
+        if (telemetryGraphsKey && !_prevTelemetryGraphsKey)
+        {
+            _telemetryGraphsVisible = !_telemetryGraphsVisible;
+        }
+
+        _prevTelemetryGraphsKey = telemetryGraphsKey;
 
         double cameraYaw = HotasInput.IsAxisAvailable(HotasAxis.CameraYaw)
             ? HotasInput.GetAxis(HotasAxis.CameraYaw) : 0.0;
@@ -1862,6 +1909,22 @@ public sealed partial class MultiplayerMain : Node3D
                 && HudMessagePolicy.ShouldShowEnginePanel(
                     _hudVisible, _enginePanelVisible, _inGameMenu.IsOpen || GetTree().Paused, inHeroCockpit);
         }
+        if (_telemetryGraphPanel is not null)
+        {
+            bool showGraphs = _hasWelcome
+                && HudMessagePolicy.ShouldShowTelemetryGraphs(
+                    _hudVisible, _telemetryGraphsVisible, _inGameMenu.IsOpen || GetTree().Paused);
+            if (showGraphs && !_telemetryGraphPanel.Visible)
+            {
+                _telemetryGraphPanel.Visible = true;
+                _telemetryGraphPanel.RefreshPresentation(
+                    GameSettings.HudScale, GetViewport().GetVisibleRect().Size);
+            }
+            else
+            {
+                _telemetryGraphPanel.Visible = showGraphs;
+            }
+        }
 
         Vector3 position = SimBridge.ToGodot(
             _localSim.State.Position, _renderOrigin);
@@ -1929,6 +1992,10 @@ public sealed partial class MultiplayerMain : Node3D
             {
                 _enginePanel.Visible = false;
             }
+            if (_telemetryGraphPanel is not null)
+            {
+                _telemetryGraphPanel.Visible = false;
+            }
             _hudText.Append("Connecting to ").Append(_serverAddress).Append(':').Append(_port).Append("\n\n");
             _hudText.Append(
                 "W/S throttle   arrows pitch/roll   A/D rudder   Space fire   C view   X extinguish");
@@ -1941,6 +2008,10 @@ public sealed partial class MultiplayerMain : Node3D
             if (_enginePanel is not null)
             {
                 _enginePanel.Visible = false;
+            }
+            if (_telemetryGraphPanel is not null)
+            {
+                _telemetryGraphPanel.Visible = false;
             }
             _hudText.Append("Connected; waiting for spawn...\n");
             _hud.Text = _hudText.ToString();
@@ -2009,7 +2080,7 @@ public sealed partial class MultiplayerMain : Node3D
                 .Append(": ").Append(remote.Current.Health.ToString("F0")).Append("   ");
         }
 
-        _hudText.Append("\n\nW/S throttle  Space fire  C view  F flaps  G gear  B brakes  E trim ,/.  A trim Shift+,/.  R trim Ctrl+,/.  Z reset  T release  Y jettison  H HUD  F9 eng");
+        _hudText.Append("\n\nW/S throttle  Space fire  C view  F flaps  G gear  B brakes  E trim ,/.  A trim Shift+,/.  R trim Ctrl+,/.  Z reset  T release  Y jettison  H HUD  F9 eng  F10 graphs");
         _hud.Text = _hudText.ToString();
         _enginePanel?.SyncFrom(
             _localSim, in _lastAppliedControls, GameSettings.HudScale, GetViewport().GetVisibleRect().Size);

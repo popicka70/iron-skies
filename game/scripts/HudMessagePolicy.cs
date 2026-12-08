@@ -38,4 +38,10 @@ public static class HudMessagePolicy
         bool paused,
         bool inHeroCockpit) =>
         hudVisible && enginePanelEnabled && !paused && !inHeroCockpit;
+
+    public static bool ShouldShowTelemetryGraphs(
+        bool hudVisible,
+        bool telemetryGraphsEnabled,
+        bool paused) =>
+        hudVisible && telemetryGraphsEnabled && !paused;
 }

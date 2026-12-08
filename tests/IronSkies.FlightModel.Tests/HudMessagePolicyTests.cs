@@ -76,4 +76,18 @@ public sealed class HudMessagePolicyTests
         Assert.False(HudMessagePolicy.ShouldShowEnginePanel(
             hudVisible: true, enginePanelEnabled: true, paused: false, inHeroCockpit: true));
     }
+
+    [Fact]
+    public void TelemetryGraphsVisibilityRespectsToggleNoHudAndPause()
+    {
+        Assert.True(HudMessagePolicy.ShouldShowTelemetryGraphs(
+            hudVisible: true, telemetryGraphsEnabled: true, paused: false));
+
+        Assert.False(HudMessagePolicy.ShouldShowTelemetryGraphs(
+            hudVisible: false, telemetryGraphsEnabled: true, paused: false));
+        Assert.False(HudMessagePolicy.ShouldShowTelemetryGraphs(
+            hudVisible: true, telemetryGraphsEnabled: false, paused: false));
+        Assert.False(HudMessagePolicy.ShouldShowTelemetryGraphs(
+            hudVisible: true, telemetryGraphsEnabled: true, paused: true));
+    }
 }
