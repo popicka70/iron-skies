@@ -150,7 +150,7 @@ within one tick; server CPU < 50% of one core per 16 players; 8-hour soak test c
 
 - Geodata pipeline: Copernicus DEM + OSM + Sentinel-2 → 40 × 40 km theatre bundle
 - [x] Persistence: SQLite world DB, CAS chunk store, delta journal, backup/restore
-- In-engine map editor: place/remove objects, paint ground, save deltas
+- [x] In-engine map editor: place/remove objects, paint ground, save deltas
 - Airfields and landmarks for the Normandy map; mission spawn points
 - [x] Weather/time-of-day persistence per session
 - Streaming performance pass for a 40 km traversal
