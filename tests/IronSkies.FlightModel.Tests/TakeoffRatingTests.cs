@@ -116,7 +116,9 @@ public sealed class TakeoffRatingTests
             "clR", "clRPerCl", "cnP", "cnPPerCl", "cyR", "cyP",
             "cyRudderPerRad", "cmAlphaDot",
             "aileronStiffeningQPa", "elevatorStiffeningQPa", "rudderStiffeningQPa",
-            "machControlRolloff", "superchargerGears", "propellerEfficiencySchedule" })
+            "machControlRolloff", "superchargerGears", "propellerEfficiencySchedule",
+            "buffetOnsetMarginDeg", "wingDropBias", "wingDropBetaScaleDeg",
+            "stallAileronWashout", "stallElevatorWashout", "cnAlphaSpin" })
             legacy.Remove(key);
         legacy["cnR"] = -0.15;
         legacy["fuelMassKg"] = 812.0;

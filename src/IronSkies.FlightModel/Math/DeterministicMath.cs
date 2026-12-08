@@ -198,6 +198,32 @@ public static class DeterministicMath
     }
 
     /// <summary>
+    /// Hyperbolic tangent <c>tanh(x)</c> using only IEEE double arithmetic and
+    /// <see cref="Exp"/> — no <c>System.Math</c>, no FMA, deterministic across platforms.
+    /// </summary>
+    public static double Tanh(double x)
+    {
+        if (x > 20.0)
+        {
+            return 1.0;
+        }
+
+        if (x < -20.0)
+        {
+            return -1.0;
+        }
+
+        if (Abs(x) < 1e-3)
+        {
+            double x2 = x * x;
+            return x * (1.0 - x2 * (1.0 / 3.0 - x2 * (2.0 / 15.0 - x2 * (17.0 / 315.0))));
+        }
+
+        double e2x = Exp(2.0 * x);
+        return (e2x - 1.0) / (e2x + 1.0);
+    }
+
+    /// <summary>
     /// <c>ln(x)</c> for <c>x &gt; 0</c> using only IEEE double <c>+ − × ÷</c>,
     /// comparisons and exact power-of-two scaling — no <c>System.Math</c>
     /// transcendental, no FMA. The mantissa/exponent are split from the bits, the

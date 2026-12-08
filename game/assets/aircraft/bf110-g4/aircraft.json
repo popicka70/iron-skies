@@ -46,7 +46,7 @@
   "criticalMach": 0.67,
   "machTuckFactor": 0.3,
   "buffetStrength": 0.05,
-  "wingDropStrength": 0.13,
+  "wingDropStrength": 0.04,
   "idleRpm": 500,
   "maxRpm": 2800,
   "engineSound": {
@@ -427,5 +427,11 @@
       2.2,
       0.78
     ]
-  ]
+  ],
+  "buffetOnsetMarginDeg": 2.0,
+  "wingDropBias": 0.2,
+  "wingDropBetaScaleDeg": 3.2,
+  "stallAileronWashout": 0.6,
+  "stallElevatorWashout": 0.32,
+  "cnAlphaSpin": 0.24
 }

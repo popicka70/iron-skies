@@ -51,7 +51,13 @@ public sealed class RosterCompressibilityTests
         root.Remove("waveDragFactor");
         root.Remove("machTuckFactor");
         root.Remove("buffetStrength");
+        root.Remove("buffetOnsetMarginDeg");
         root.Remove("wingDropStrength");
+        root.Remove("wingDropBias");
+        root.Remove("wingDropBetaScaleDeg");
+        root.Remove("stallAileronWashout");
+        root.Remove("stallElevatorWashout");
+        root.Remove("cnAlphaSpin");
 
         return AircraftLoader.Parse(root.ToJsonString(), csv);
     }
@@ -106,7 +112,9 @@ public sealed class RosterCompressibilityTests
             Assert.InRange(d.WaveDragFactor, 10.0, 30.0);
             Assert.InRange(d.MachTuckFactor, 0.10, 0.70);
             Assert.InRange(d.BuffetStrength, 0.02, 0.12);
-            Assert.InRange(d.WingDropStrength, 0.04, 0.30);
+            // Spec 0023 Phase 4 calibrates WingDropStrength to 0.6-1.2x ClAileronPerRad
+            // (0.018..0.036 for ClAileron=0.030 transports/jets up to ~0.09 for high-aileron fighters).
+            Assert.InRange(d.WingDropStrength, 0.015, 0.30);
 
             // Verify the raw JSON explicitly sets the four keys (not silently defaulting to 0).
             string json = File.ReadAllText(Path.Combine(AircraftRoot, id, "aircraft.json"));
