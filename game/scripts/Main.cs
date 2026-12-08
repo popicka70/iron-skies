@@ -247,6 +247,7 @@ public partial class Main : Node3D
     private bool _telemetryEnabled;
     private WeatherLibrary _weatherLibrary = null!;
     private WeatherPreset _weatherPreset = null!;
+    private ForestSeason _season = ForestSeason.Summer;
     private TimeSpan _telemetryGcPause;
     private long _telemetryAllocatedBytes;
     private int _telemetryGen0;
@@ -6402,6 +6403,11 @@ public partial class Main : Node3D
         // Forests (spec 0017) own the trees when a bundle is installed; the legacy
         // OSM cone scatter stays for theatres without one.
         _forests = new ForestStreamer { Name = "Forests", Globe = _renderOrigin.Globe };
+        _forests.SetSeason(_season);
+        _forests.SetWind(
+            _weatherPreset.SurfaceWindSpeedMs,
+            _weatherPreset.SurfaceWindDirectionDeg,
+            _weatherPreset.SurfaceTurbulence);
         if (!HasUserFlag("--no-forest-detail"))
             _forests.SetCanopyMaterial(_terrain.ForestCanopyMaterial, _terrain.ForestCanopyLowlandMaterial);
         LoadingScreen.Step("Planting forests");
@@ -6536,6 +6542,7 @@ public partial class Main : Node3D
             GD.PushError($"Could not load weather presets: {error.Message}; using calm");
             _weatherLibrary = new WeatherLibrary(new[] { CalmPreset() });
             _weatherPreset = _weatherLibrary.Default;
+            _season = ResolveSeasonOption(_weatherPreset.Season);
             return;
         }
 
@@ -6547,12 +6554,25 @@ public partial class Main : Node3D
         }
 
         _weatherPreset = ApplyWeatherOverrides(preset);
+        _season = ResolveSeasonOption(_weatherPreset.Season);
         LaunchConfig.Weather = _weatherPreset.Name;
         GD.Print($"Weather: {_weatherPreset.Name} "
             + $"wind={_weatherPreset.SurfaceWindSpeedMs * 3.6:F0} km/h "
             + $"from {_weatherPreset.SurfaceWindDirectionDeg:F0} deg "
             + $"turbulence={_weatherPreset.SurfaceTurbulence:F2} "
-            + $"visibility={(_weatherPreset.VisibilityKm is double v ? $"{v:0} km" : "alt")}");
+            + $"visibility={(_weatherPreset.VisibilityKm is double v ? $"{v:0} km" : "alt")}"
+            + (_season != ForestSeason.Summer ? $" season={_season.ToString().ToLowerInvariant()}" : ""));
+    }
+
+    private static ForestSeason ResolveSeasonOption(string? presetSeason)
+    {
+        string? seasonOpt = ReadUserOption("--season");
+        if (seasonOpt is not null && !ForestVisualParams.TryParseSeason(seasonOpt, out _))
+        {
+            GD.PushWarning($"Unknown --season '{seasonOpt}' (expected summer, autumn, or winter); ignoring");
+        }
+
+        return ForestVisualParams.ResolveSeason(seasonOpt, presetSeason);
     }
 
     /// <summary>Applies the optional <c>--wind &lt;kmh&gt;@&lt;deg&gt;</c> and <c>--turbulence</c> overrides.</summary>
@@ -6621,7 +6641,8 @@ public partial class Main : Node3D
             preset.TurbulenceScaleHeightM,
             floor,
             visibility ?? preset.VisibilityKm,
-            preset.HazeTopM);
+            preset.HazeTopM,
+            preset.Season);
     }
 
     private static WeatherPreset CalmPreset() =>

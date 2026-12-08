@@ -73,7 +73,8 @@ public sealed class WeatherPreset
         double turbulenceScaleHeightM,
         double turbulenceFloor,
         double? visibilityKm = null,
-        double? hazeTopM = null)
+        double? hazeTopM = null,
+        string? season = null)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -148,6 +149,7 @@ public sealed class WeatherPreset
         TurbulenceFloor = turbulenceFloor;
         VisibilityKm = visibilityKm;
         HazeTopM = hazeTopM;
+        Season = string.IsNullOrWhiteSpace(season) ? null : season.Trim();
     }
 
     public string Name { get; }
@@ -181,12 +183,14 @@ public sealed class WeatherPreset
     /// </summary>
     public double? VisibilityKm { get; }
 
-    /// <summary>
-    /// Top of the haze layer (m AGL): below it the extinction is the surface value, above
+    /// <summary>Optional haze-layer top (m AGL): below it the extinction is the surface value, above
     /// it the haze thins exponentially (see <see cref="WeatherVisibility"/>).
     /// <see langword="null"/> when not set (no haze thinning).
     /// </summary>
     public double? HazeTopM { get; }
+
+    /// <summary>Optional visual season name (<c>summer</c>/<c>autumn</c>/<c>winter</c>); <see langword="null"/> when absent.</summary>
+    public string? Season { get; }
 
     /// <summary>
     /// Mean wind velocity in the ENU frame (m/s) at the given height above ground level.
@@ -298,7 +302,8 @@ public sealed class WeatherLibrary
                 dto.TurbulenceScaleHeightM,
                 dto.TurbulenceFloor,
                 dto.VisibilityKm,
-                dto.HazeTopM);
+                dto.HazeTopM,
+                dto.Season);
         }
 
         return new WeatherLibrary(presets);
@@ -360,6 +365,9 @@ internal sealed class WeatherPresetDto
 
     /// <summary>Optional haze-layer top (m AGL); absent → <see langword="null"/>.</summary>
     public double? HazeTopM { get; init; }
+
+    /// <summary>Optional visual season name; absent → <see langword="null"/>.</summary>
+    public string? Season { get; init; }
 }
 
 [JsonSerializable(typeof(WeatherFileDto))]

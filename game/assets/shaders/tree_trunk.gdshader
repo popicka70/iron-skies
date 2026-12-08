@@ -1,14 +1,21 @@
-// Near forest tree trunk material (spec 0017): shares wind sway and screen-door
-// Bayer cross-fade with tree.gdshader so trunks sway and fade cleanly with crowns.
+// Near forest tree trunk material (spec 0017): shares weather-driven wind sway,
+// winter bark muting, and screen-door Bayer cross-fade with tree.gdshader so
+// trunks sway and fade cleanly with crowns.
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
 
+uniform vec2 wind_dir = vec2(0.0, 0.0);
 uniform float wind_strength = 0.085;
+uniform float wind_lean = 0.0;
+uniform float wind_time = 0.0;
+uniform int season_mode = 0;
+uniform float winter_amount = 0.0;
 uniform float fade_start = 380.0;
 uniform float fade_end = 520.0;
 uniform bool lod_debug = false;
 
 varying float cam_dist;
+varying float v_is_deciduous;
 
 float bayer4(vec2 p) {
     ivec2 c = ivec2(mod(floor(p), 4.0));
@@ -23,11 +30,33 @@ float bayer4(vec2 p) {
 }
 
 void vertex() {
+    v_is_deciduous = INSTANCE_CUSTOM.y;
     float phase = INSTANCE_CUSTOM.x * 6.2831853;
     float height = clamp(VERTEX.y / 18.0, 0.0, 1.6);
-    float gust = sin(TIME * 1.4 + phase) + 0.35 * sin(TIME * 2.9 + phase * 2.3);
-    VERTEX.x += gust * wind_strength * height * height * 2.0;
-    VERTEX.z += cos(TIME * 1.1 + phase) * wind_strength * height * height * 1.3;
+    float h2 = height * height;
+    float t = wind_time > 0.0 ? wind_time : TIME;
+    float gust = sin(t * 1.4 + phase) + 0.35 * sin(t * 2.9 + phase * 2.3);
+    float cross_sway = cos(t * 1.1 + phase);
+    if (wind_lean > 0.0001 || dot(wind_dir, wind_dir) > 0.0001) {
+        vec3 w_dir_ws = vec3(wind_dir.x, 0.0, wind_dir.y);
+        vec3 ax = MODEL_MATRIX[0].xyz;
+        vec3 az = MODEL_MATRIX[2].xyz;
+        vec2 local_dir = vec2(
+            dot(w_dir_ws, ax / max(length(ax), 0.001)),
+            dot(w_dir_ws, az / max(length(az), 0.001))
+        );
+        vec2 local_perp = vec2(-local_dir.y, local_dir.x);
+        vec3 origin_ws = MODEL_MATRIX[3].xyz;
+        float wave = sin(dot(origin_ws.xz, wind_dir) * 0.045 - t * 1.6) * 0.45;
+        float along = (wind_lean + (gust + wave) * wind_strength * 2.0) * h2;
+        float across = cross_sway * wind_strength * 1.1 * h2;
+        VERTEX.x += local_dir.x * along + local_perp.x * across;
+        VERTEX.z += local_dir.y * along + local_perp.y * across;
+        VERTEX.y -= abs(along) * 0.08 * height;
+    } else {
+        VERTEX.x += gust * wind_strength * h2 * 2.0;
+        VERTEX.z += cross_sway * wind_strength * h2 * 1.3;
+    }
     vec3 world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
     cam_dist = length(world_pos - CAMERA_POSITION_WORLD);
     if (cam_dist > fade_end + 35.0) {
@@ -42,6 +71,15 @@ void fragment() {
             discard;
         }
     }
-    ALBEDO = lod_debug ? vec3(0.0, 0.92, 1.0) : COLOR.rgb;
+    vec3 col = COLOR.rgb;
+    if (season_mode == 2 && v_is_deciduous > 0.5) {
+        // BarkColour() vertex colours are authored in sRGB-like 0..1 values; square to
+        // approximate linear albedo without pow() cost, matching impostor_winter_atlas.
+        vec3 linear_bark = col * col;
+        float grey = dot(linear_bark, vec3(0.33, 0.50, 0.17));
+        vec3 winter_bark = mix(linear_bark, vec3(grey) * vec3(0.95, 0.93, 0.89), 0.20);
+        col = mix(col, winter_bark, winter_amount);
+    }
+    ALBEDO = lod_debug ? vec3(0.0, 0.92, 1.0) : col;
     ROUGHNESS = 0.96;
 }

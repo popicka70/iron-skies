@@ -1,12 +1,19 @@
 // Near forest tree crown material (spec 0017): volumetric low-poly crown lobes
 // and outer foliage tufts with outward spherical canopy normals, wrapped leaf
-// translucency, deterministic wind sway, and screen-door Bayer cross-fade into
-// the impostor tier. MultiMesh INSTANCE_CUSTOM.x carries a stable phase.
+// translucency, deterministic weather-driven wind sway, seasonal foliage tinting,
+// and screen-door Bayer cross-fade into the impostor tier.
+// MultiMesh INSTANCE_CUSTOM: x = phase [0..1], y = is_deciduous (0/1), z = species / 6.0.
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert, specular_disabled;
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_disable;
+uniform vec2 wind_dir = vec2(0.0, 0.0);
 uniform float wind_strength = 0.085;
+uniform float wind_lean = 0.0;
+uniform float wind_time = 0.0;
+uniform int season_mode = 0;
+uniform float autumn_amount = 0.0;
+uniform float winter_amount = 0.0;
 uniform float alpha_scissor = 0.40;
 uniform float fade_start = 380.0;
 uniform float fade_end = 520.0;
@@ -14,6 +21,9 @@ uniform bool lod_debug = false;
 
 varying vec3 crown_normal_ws;
 varying float cam_dist;
+varying float v_phase;
+varying float v_is_deciduous;
+varying float v_species_norm;
 
 float bayer4(vec2 p) {
     ivec2 c = ivec2(mod(floor(p), 4.0));
@@ -27,12 +37,58 @@ float bayer4(vec2 p) {
     return m[idx];
 }
 
+vec3 apply_autumn_foliage(vec3 base_rgb, vec3 raw_texel, float phase, float species_norm, float is_deciduous, float amount) {
+    if (amount <= 0.001 || is_deciduous < 0.5) {
+        return base_rgb;
+    }
+    // Keep woody interior twigs in bark tone while shifting green leaves.
+    float is_leaf = smoothstep(0.0, 0.035, raw_texel.g - raw_texel.r * 1.03);
+    if (is_leaf <= 0.001) {
+        return base_rgb;
+    }
+    float tree_var = fract(phase * 7.31);
+    bool is_gold_species = species_norm > 0.78; // birch (5/6 = 0.833) & poplar (6/6 = 1.0)
+    // Calibrated linear-space autumn foliage reflectance (keeps highlights rich russet/amber
+    // without clipping above 1.0 into pale yellow).
+    vec3 target = is_gold_species
+        ? mix(vec3(0.31, 0.16, 0.020), vec3(0.38, 0.23, 0.028), tree_var)
+        : mix(vec3(0.21, 0.058, 0.013), vec3(0.32, 0.145, 0.020), tree_var);
+    float lum = dot(base_rgb, vec3(0.24, 0.66, 0.10));
+    vec3 autumn_col = target * clamp(lum / 0.135, 0.45, 1.35);
+    float tree_mix = is_gold_species ? 0.94 : (0.72 + 0.24 * smoothstep(0.08, 0.85, tree_var));
+    return mix(base_rgb, autumn_col, amount * is_leaf * tree_mix);
+}
+
 void vertex() {
-    float phase = INSTANCE_CUSTOM.x * 6.2831853;
+    v_phase = INSTANCE_CUSTOM.x;
+    v_is_deciduous = INSTANCE_CUSTOM.y;
+    v_species_norm = INSTANCE_CUSTOM.z;
+    float phase = v_phase * 6.2831853;
     float height = clamp(VERTEX.y / 18.0, 0.0, 1.6);
-    float gust = sin(TIME * 1.4 + phase) + 0.35 * sin(TIME * 2.9 + phase * 2.3);
-    VERTEX.x += gust * wind_strength * height * height * 2.0;
-    VERTEX.z += cos(TIME * 1.1 + phase) * wind_strength * height * height * 1.3;
+    float h2 = height * height;
+    float t = wind_time > 0.0 ? wind_time : TIME;
+    float gust = sin(t * 1.4 + phase) + 0.35 * sin(t * 2.9 + phase * 2.3);
+    float cross_sway = cos(t * 1.1 + phase);
+    if (wind_lean > 0.0001 || dot(wind_dir, wind_dir) > 0.0001) {
+        vec3 w_dir_ws = vec3(wind_dir.x, 0.0, wind_dir.y);
+        vec3 ax = MODEL_MATRIX[0].xyz;
+        vec3 az = MODEL_MATRIX[2].xyz;
+        vec2 local_dir = vec2(
+            dot(w_dir_ws, ax / max(length(ax), 0.001)),
+            dot(w_dir_ws, az / max(length(az), 0.001))
+        );
+        vec2 local_perp = vec2(-local_dir.y, local_dir.x);
+        vec3 origin_ws = MODEL_MATRIX[3].xyz;
+        float wave = sin(dot(origin_ws.xz, wind_dir) * 0.045 - t * 1.6) * 0.45;
+        float along = (wind_lean + (gust + wave) * wind_strength * 2.0) * h2;
+        float across = cross_sway * wind_strength * 1.1 * h2;
+        VERTEX.x += local_dir.x * along + local_perp.x * across;
+        VERTEX.z += local_dir.y * along + local_perp.y * across;
+        VERTEX.y -= abs(along) * 0.08 * height;
+    } else {
+        VERTEX.x += gust * wind_strength * h2 * 2.0;
+        VERTEX.z += cross_sway * wind_strength * h2 * 1.3;
+    }
     vec3 world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
     cam_dist = length(world_pos - CAMERA_POSITION_WORLD);
     // Collapse triangles cleanly past the fade-out edge so out-of-range
@@ -59,6 +115,12 @@ void fragment() {
     // light smoothly around the crown without dark back-face seams.
     NORMAL = normalize((VIEW_MATRIX * vec4(crown_normal_ws, 0.0)).xyz);
     vec3 col = texel.rgb * COLOR.rgb;
+    if (season_mode == 1) {
+        col = apply_autumn_foliage(col, texel.rgb, v_phase, v_species_norm, v_is_deciduous, autumn_amount);
+    } else if (season_mode == 2 && v_is_deciduous > 0.5) {
+        float grey = dot(col, vec3(0.30, 0.55, 0.15));
+        col = mix(col, vec3(grey) * vec3(0.96, 0.92, 0.86), winter_amount * 0.25);
+    }
     ALBEDO = lod_debug ? vec3(0.0, 0.92, 1.0) : col;
     ROUGHNESS = 0.90;
 }
