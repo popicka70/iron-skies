@@ -298,6 +298,7 @@ the earlier CC BY 4.0 notice for original art never reached anyone outside the p
 | World-structures bundles (`<theatre>/structures/`) | ODbL 1.0 (OSM) + GHSL CC BY 4.0 attribution; generated locally, never committed |
 | Forest bundles (`<theatre>/forests/`) | ODbL 1.0 (OSM); generated locally, never committed |
 | Structure kit, shaders and palettes (`StructureKit.cs`, `StructureNetwork.cs`, `structure.gdshader`, `network.gdshader`, `game/assets/structures/palettes/`) | MIT (code-generated geometry, no external assets) |
+| Localisation string bundles (`game/assets/locale/*.json`, canonical `game/assets/locale/en.json`) | MIT (`LICENSE`; in-house authored UI/HUD text data, ships in builds) |
 | Third-party inputs (fonts, reference models, imagery, data) | their own licences (sections above; `art/reference-models/README.md`) |
 | Builds | inherit all of the above; ship `LICENSE`, `LICENSE-ASSETS.md` and the third-party notices |
 

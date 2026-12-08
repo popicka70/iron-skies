@@ -1,0 +1,292 @@
+using IronSkies.FlightModel.Control;
+
+namespace IronSkies.FlightModel.Tests;
+
+public sealed class LocalizationModelTests
+{
+    private static string CanonicalEnglishPath =>
+        Path.Combine(AppContext.BaseDirectory, "locale", "en.json");
+
+    [Fact]
+    public void CanonicalEnglishLocaleFileParsesCleanlyWithAllDomainsCovered()
+    {
+        Assert.True(File.Exists(CanonicalEnglishPath), $"Missing {CanonicalEnglishPath}");
+
+        LocalizationCatalog catalog = LocalizationCatalog.LoadFromSources(
+            new[] { LocalizationSource.FromFile(CanonicalEnglishPath) });
+
+        Assert.False(catalog.HasErrors);
+        Assert.Empty(catalog.Diagnostics);
+        Assert.Equal("en", catalog.ActiveLanguage);
+        Assert.True(catalog.TryGetExactLocale("en", out LocaleDescriptor? english));
+        Assert.NotNull(english);
+        Assert.Equal("English", english!.NativeName);
+        Assert.Equal("English (en)", english.DisplayLabel);
+
+        string[] requiredKeys =
+        {
+            // Main menu
+            "menu.title", "menu.subtitle", "menu.single_player", "menu.missions",
+            "menu.duel", "menu.aircraft_gallery", "menu.host_and_play", "menu.join_server",
+            "menu.settings", "menu.quit", "menu.back",
+            // Single mission & single player
+            "single.title", "single.fly", "single.countries", "single.locations",
+            "missions.title", "missions.strike_start", "missions.hunt_start", "missions.bombers_start",
+            // Multiplayer dialogs
+            "mp.hosting_title", "mp.hosting_starting", "mp.joining_title", "mp.hosting_failed",
+            // Settings & language
+            "settings.title", "settings.pause_title", "settings.language", "settings.theatre",
+            "settings.accessibility_section", "settings.color_vision_mode", "settings.ui_text_scale",
+            "settings.hud_high_contrast", "settings.visual_captions",
+            // Pause menu
+            "pause.title_single", "pause.title_multiplayer", "pause.continue",
+            "pause.restart_mission", "pause.leave_server", "pause.confirm_heading",
+            "pause.yes", "pause.no",
+            // HUD labels & alert captions
+            "hud.key_legend_sp", "hud.banner.mission_complete", "hud.banner.takeoff_prompt",
+            "hud.alert.flameout", "hud.alert.overheat",
+            "caption.fire", "caption.stall", "caption.engine_overheat", "caption.flaps",
+            // Accessibility mode labels
+            "accessibility.color_vision.default",
+            "accessibility.color_vision.deuteranopia",
+            "accessibility.color_vision.protanopia",
+            "accessibility.color_vision.tritanopia",
+        };
+
+        foreach (string key in requiredKeys)
+        {
+            Assert.True(catalog.ContainsKey(key), $"Canonical en.json missing key '{key}'");
+            string value = catalog.Translate(key);
+            Assert.False(string.IsNullOrWhiteSpace(value), $"Canonical en.json has blank value for '{key}'");
+            Assert.NotEqual(key, value);
+        }
+    }
+
+    [Fact]
+    public void FallbackChainResolvesRequestedThenFallbackThenEnglishThenKeyLiteral()
+    {
+        const string frJson = """
+        {
+          "code": "fr",
+          "native_name": "Français",
+          "fallback_code": "en",
+          "strings": {
+            "menu.settings": "Paramètres",
+            "menu.back": "Retour"
+          }
+        }
+        """;
+
+        const string frCaJson = """
+        {
+          "code": "fr-CA",
+          "native_name": "Français (Canada)",
+          "fallback_code": "fr",
+          "strings": {
+            "menu.back": "Précédent"
+          }
+        }
+        """;
+
+        LocalizationCatalog catalog = LocalizationCatalog.LoadFromSources(new[]
+        {
+            LocalizationSource.FromFile(CanonicalEnglishPath),
+            LocalizationSource.FromJson(frJson, "test:fr.json"),
+            LocalizationSource.FromJson(frCaJson, "test:fr-CA.json"),
+        });
+
+        Assert.False(catalog.HasErrors);
+        Assert.Equal(3, catalog.Count);
+        Assert.Equal("en", catalog.Locales[0].Code);
+
+        // Requesting fr-ca: uses fr-ca override, inherits fr for menu.settings, inherits en for menu.quit
+        Assert.True(catalog.SetLanguage("fr_CA"));
+        Assert.Equal("fr-ca", catalog.ActiveLanguage);
+        Assert.Equal("Précédent", catalog.Translate("menu.back"));
+        Assert.Equal("Paramètres", catalog.Translate("menu.settings"));
+        Assert.Equal("Quit", catalog.Translate("menu.quit"));
+        Assert.Equal("unknown.missing.key", catalog.Translate("unknown.missing.key"));
+
+        // Requesting fr: uses fr, falls back to en, falls back to key literal
+        Assert.True(catalog.SetLanguage("FR"));
+        Assert.Equal("fr", catalog.ActiveLanguage);
+        Assert.Equal("Paramètres", catalog.Translate("menu.settings"));
+        Assert.Equal("Retour", catalog.Translate("menu.back"));
+        Assert.Equal("Quit", catalog.Translate("menu.quit"));
+        Assert.Equal("missing.id", catalog.Translate("missing.id"));
+
+        // Unknown regional subtag falls back to primary subtag ("fr-BE" -> "fr")
+        Assert.False(catalog.SetLanguage("fr-BE"));
+        Assert.Equal("fr", catalog.ActiveLanguage);
+
+        // Unknown language falls back cleanly to "en"
+        Assert.True(catalog.SetLanguage("xx-unknown"));
+        Assert.Equal("en", catalog.ActiveLanguage);
+        Assert.Equal("Settings", catalog.Translate("menu.settings"));
+    }
+
+    [Fact]
+    public void CyclicFallbackAndMalformedJsonAreHandledDeterministicallyWithoutThrowing()
+    {
+        const string badJson = "{ not valid json";
+        const string cycleA = """
+        {
+          "code": "aa",
+          "native_name": "Alpha",
+          "fallback_code": "bb",
+          "strings": { "key.a": "ValA" }
+        }
+        """;
+        const string cycleB = """
+        {
+          "code": "bb",
+          "native_name": "Beta",
+          "fallback_code": "aa",
+          "strings": { "key.b": "ValB" }
+        }
+        """;
+
+        LocalizationCatalog catalog = LocalizationCatalog.LoadFromSources(new[]
+        {
+            LocalizationSource.FromFile(CanonicalEnglishPath),
+            LocalizationSource.FromJson(badJson, "broken.json"),
+            LocalizationSource.FromJson(cycleA, "aa.json"),
+            LocalizationSource.FromJson(cycleB, "bb.json"),
+        });
+
+        Assert.True(catalog.HasErrors);
+        Assert.Contains(catalog.Diagnostics, d => d.Source == "broken.json");
+
+        catalog.SetLanguage("aa");
+        Assert.Equal("ValA", catalog.Translate("key.a"));
+        Assert.Equal("ValB", catalog.Translate("key.b"));
+        Assert.Equal("Settings", catalog.Translate("menu.settings"));
+        Assert.Equal("no.such.key", catalog.Translate("no.such.key"));
+    }
+
+    [Fact]
+    public void OverrideSourcesPatchExistingLocaleStringsWithoutDroppingBaseKeys()
+    {
+        const string overrideEn = """
+        {
+          "code": "en",
+          "strings": {
+            "menu.settings": "Preferences"
+          }
+        }
+        """;
+
+        LocalizationCatalog catalog = LocalizationCatalog.LoadFromSources(new[]
+        {
+            LocalizationSource.FromFile(CanonicalEnglishPath),
+            LocalizationSource.FromJson(overrideEn, "user://locale/en.json", allowOverride: true),
+        });
+
+        Assert.Equal("Preferences", catalog.Translate("menu.settings"));
+        Assert.Equal("Quit", catalog.Translate("menu.quit"));
+    }
+
+    [Fact]
+    public void SafeFormattingNeverThrowsOnMissingExtraMalformedOrUnknownKeys()
+    {
+        const string customJson = """
+        {
+          "code": "en",
+          "native_name": "English",
+          "strings": {
+            "fmt.one": "{0} server(s) found",
+            "fmt.two": "{0} ({1} starts)",
+            "fmt.missing_arg": "Host {0} port {1} region {2}",
+            "fmt.malformed": "Value {abc} and {unclosed and } and {{escaped}} {0}",
+            "fmt.plain": "Plain text"
+          }
+        }
+        """;
+
+        LocalizationCatalog catalog = LocalizationCatalog.LoadFromSources(new[]
+        {
+            LocalizationSource.FromJson(customJson, "custom.json"),
+        });
+
+        Assert.Equal("3 server(s) found", catalog.Format("fmt.one", 3));
+        Assert.Equal("France (42 starts)", catalog.Format("fmt.two", "France", 42));
+        Assert.Equal("Host alpha port {1} region {2}", catalog.Format("fmt.missing_arg", "alpha"));
+        Assert.Equal("Plain text", catalog.Format("fmt.plain", "ignored", 99));
+        Assert.Equal("Value {abc} and {unclosed and } and {escaped} 12.5",
+            catalog.Format("fmt.malformed", 12.5));
+        Assert.Equal("unknown.fmt.key", catalog.Format("unknown.fmt.key", "arg0"));
+        Assert.Equal("unknown.fmt.key", catalog.Format("unknown.fmt.key", "arg0", "arg1"));
+    }
+
+    [Fact]
+    public void LoadingAndLookupAreDeterministicAcrossRepeatedRuns()
+    {
+        LocalizationSource[] sources =
+        {
+            LocalizationSource.FromFile(CanonicalEnglishPath),
+            LocalizationSource.FromJson(
+                """{"code":"de","native_name":"Deutsch","fallback_code":"en","strings":{"menu.settings":"Einstellungen"}}""",
+                "de.json"),
+        };
+
+        LocalizationCatalog c1 = LocalizationCatalog.LoadFromSources(sources);
+        LocalizationCatalog c2 = LocalizationCatalog.LoadFromSources(sources);
+
+        Assert.Equal(c1.Count, c2.Count);
+        for (int i = 0; i < c1.Count; i++)
+        {
+            Assert.Equal(c1.Locales[i].Code, c2.Locales[i].Code);
+            Assert.Equal(c1.Locales[i].NativeName, c2.Locales[i].NativeName);
+        }
+
+        c1.SetLanguage("de");
+        c2.SetLanguage("de");
+        Assert.Equal(c1.Translate("menu.settings"), c2.Translate("menu.settings"));
+        Assert.Equal(c1.Translate("menu.quit"), c2.Translate("menu.quit"));
+    }
+
+    [Fact]
+    public void SteadyCachedTranslateLookupAllocatesZeroBytes()
+    {
+        const string frJson = """
+        {
+          "code": "fr",
+          "native_name": "Français",
+          "fallback_code": "en",
+          "strings": {
+            "menu.settings": "Paramètres"
+          }
+        }
+        """;
+
+        LocalizationCatalog catalog = LocalizationCatalog.LoadFromSources(new[]
+        {
+            LocalizationSource.FromFile(CanonicalEnglishPath),
+            LocalizationSource.FromJson(frJson, "fr.json"),
+        });
+
+        catalog.SetLanguage("fr");
+
+        // Warm up JIT before probing allocations.
+        for (int i = 0; i < 100; i++)
+        {
+            _ = catalog.Translate("menu.settings");
+            _ = catalog.Translate("menu.quit");
+            _ = catalog.Translate("nonexistent.key");
+            _ = catalog.Format("menu.quit", "ignored");
+        }
+
+        long allocated = AllocationProbe.MinAllocatedBytes(() =>
+        {
+            for (int i = 0; i < 500; i++)
+            {
+                _ = catalog.Translate("menu.settings");
+                _ = catalog.Translate("menu.quit");
+                _ = catalog.Translate("nonexistent.key");
+                _ = catalog.Format("menu.quit", "ignored");
+            }
+        });
+
+        Assert.Equal(0L, allocated);
+    }
+}
