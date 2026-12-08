@@ -98,7 +98,14 @@ rollover is no longer used to suppress real engine torque. Physical-state hash
 ## Known gaps
 
 - No Mach compressibility model in the table yet (critical Mach ≈ 0.75–0.8).
-- Propeller is modelled as constant efficiency with a static-thrust cap, not CT/CP maps.
 - Cooling drag, radiator flap and ram effect are simplified.
 - Inertia values are estimates from radius-of-gyration, not measured.
-- No propeller gyroscopic effects, slipstream swirl or P-factor.
+
+## Spec 0023 Phase 3 effects (2026-12-08)
+
+- `tools/gen_spitfire_aero.py` / `aero.csv` calibrated with physical parasite + induced + separation drag (`CD0 = 0.0200`, Oswald `e = 0.80`, `CLmax = 1.46` at `16°`): sea-level sustained 360° turn moved from `11.2 s (6.31 G)` to `17.5 s (2.82 G)`.
+- `SpitfireDataTests` (`WingLoading`, `CleanStallSpeed ~ 90 mph`, `MaxLevelSpeed_At21000Feet ~ 404 mph`, `InitialClimb`) continue to pass.
+- Added `superchargerGears` (`1,650 hp` MS to `1,752 m`, `1,580 hp` FS to `4,877 m`), `propellerEfficiencySchedule` $\eta(J)$ (`0.01..0.85`), and high-speed control stiffening (`aileronStiffeningQPa = 16,000 Pa`, `elevatorStiffeningQPa = 32,000 Pa`, `rudderStiffeningQPa = 28,000 Pa`, `machControlRolloff = 1.2`).
+- Measured 1,000 m roll rate (`300/450/600/700 km/h` IAS): `33.5 / 44.7 / 43.4 / 39.9 °/s`; level `Vmax (0/3/6/9 km)`: `520.7 / 569.8 / 608.8 / 590.2 km/h`.
+- Re-solved hands-off cruise rigging (`finOffsetDeg = 1.697`, `wingWashInDiffDeg = 0.3591`, `fixedElevatorTabBias = -0.0326`).
+- Headless Normandy airfield takeoff: **654 m** to 15 m AGL (`22 s`, `53.1 m/s`, tick `5488`, hash `00692D6BA31C829C`); globe Normandy takeoff: **654.507 m** (tick `5489`, hash `0E16ADBFBEF309CD`).

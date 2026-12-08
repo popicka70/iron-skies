@@ -211,9 +211,20 @@ public class SpitfireExteriorMotionTests
 
         sim.Step(controls, 1.0 / 240.0);
 
-        Assert.Equal(0.4 + 0.5 * def.TrimElevatorAuthority + def.FixedElevatorTabBias, sim.LastElevatorDeflection, precision: 6);
-        Assert.Equal(-0.6 + def.FixedAileronTabBias, sim.LastAileronDeflection, precision: 6);
-        Assert.Equal(0.25 + 0.5 * def.TrimRudderAuthority + def.FixedRudderTabBias, sim.LastRudderDeflection, precision: 6);
+        var atm = IronSkies.FlightModel.Atmosphere.Isa.Sample(500.0);
+        double qbar = 0.5 * atm.DensityKgM3 * 110.0 * 110.0;
+        double mach = 110.0 / atm.SpeedOfSoundMs;
+        double machCtrl = IronSkies.FlightModel.Aero.AeroModel.MachControlFactor(def, mach);
+        double elevExp = (0.4 * IronSkies.FlightModel.Aero.AeroModel.ControlStiffeningFactor(qbar, def.ElevatorStiffeningQPa)
+            + 0.5 * def.TrimElevatorAuthority + def.FixedElevatorTabBias) * machCtrl;
+        double ailExp = (-0.6 * IronSkies.FlightModel.Aero.AeroModel.ControlStiffeningFactor(qbar, def.AileronStiffeningQPa)
+            + def.FixedAileronTabBias) * machCtrl;
+        double rudExp = (0.25 * IronSkies.FlightModel.Aero.AeroModel.ControlStiffeningFactor(qbar, def.RudderStiffeningQPa)
+            + 0.5 * def.TrimRudderAuthority + def.FixedRudderTabBias) * machCtrl;
+
+        Assert.Equal(elevExp, sim.LastElevatorDeflection, precision: 6);
+        Assert.Equal(ailExp, sim.LastAileronDeflection, precision: 6);
+        Assert.Equal(rudExp, sim.LastRudderDeflection, precision: 6);
     }
 
     [Fact]

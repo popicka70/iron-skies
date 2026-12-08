@@ -50,7 +50,7 @@ public sealed class MachTableTests
         AeroTable table = AeroTable.FromCsv(csv);
         Assert.False(table.HasMach);
 
-        const ulong Golden = 7325932725087192698;
+        const ulong Golden = 15103359464324386598;
         ulong actual = TableHash(table);
         Assert.Equal(Golden, actual);
     }

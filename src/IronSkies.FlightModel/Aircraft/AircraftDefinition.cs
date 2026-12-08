@@ -237,6 +237,30 @@ public sealed class AircraftDefinition
     /// <summary>Yawing moment from aileron (adverse yaw), per rad. Default 0.</summary>
     public double CnAileronPerRad { get; init; } = 0.0;
 
+    /// <summary>
+    /// Reference dynamic pressure (Pa) for aileron control-force / aeroelastic stiffening:
+    /// effectiveness scales by <c>1 / (1 + (q̄ / q_ref)²)</c>. Default 0 (off, bit-identical).
+    /// </summary>
+    public double AileronStiffeningQPa { get; init; }
+
+    /// <summary>
+    /// Reference dynamic pressure (Pa) for elevator control-force stiffening.
+    /// Default 0 (off, bit-identical).
+    /// </summary>
+    public double ElevatorStiffeningQPa { get; init; }
+
+    /// <summary>
+    /// Reference dynamic pressure (Pa) for rudder control-force stiffening.
+    /// Default 0 (off, bit-identical).
+    /// </summary>
+    public double RudderStiffeningQPa { get; init; }
+
+    /// <summary>
+    /// Optional transonic control-effectiveness roll-off slope above <see cref="CriticalMach"/>:
+    /// <c>clamp(1 − slope · (M − M_cr), 0.25, 1.0)</c>. Default 0 (off, bit-identical).
+    /// </summary>
+    public double MachControlRolloff { get; init; }
+
     // Inertia (diagonal, body axes)
     public double IxxKgM2 { get; init; } = 1200.0;
     public double IyyKgM2 { get; init; } = 2200.0;
@@ -463,6 +487,20 @@ public sealed class AircraftDefinition
                 $"{Id}: cmAlphaDot must be finite and in [-30, 0].");
         }
 
+        if (!IsValidStiffeningQPa(AileronStiffeningQPa)
+            || !IsValidStiffeningQPa(ElevatorStiffeningQPa)
+            || !IsValidStiffeningQPa(RudderStiffeningQPa))
+        {
+            throw new InvalidOperationException(
+                $"{Id}: control stiffening q_ref values must be finite and in [0, 1e6] Pa.");
+        }
+
+        if (!double.IsFinite(MachControlRolloff) || MachControlRolloff < 0.0 || MachControlRolloff > 10.0)
+        {
+            throw new InvalidOperationException(
+                $"{Id}: machControlRolloff must be finite and in [0, 10].");
+        }
+
         for (int i = 0; i < Weapons.Length; i++)
         {
             Weapons[i].Validate(Id, i);
@@ -485,6 +523,9 @@ public sealed class AircraftDefinition
 
     private static bool IsValidDerivativeBound(double value, double maxAbs) =>
         double.IsFinite(value) && value >= -maxAbs && value <= maxAbs;
+
+    private static bool IsValidStiffeningQPa(double value) =>
+        double.IsFinite(value) && value >= 0.0 && value <= 1_000_000.0;
 
     internal static Vec3 ApplyThrustCant(Vec3 baseAxis, double sideCantDeg, double downThrustDeg)
     {

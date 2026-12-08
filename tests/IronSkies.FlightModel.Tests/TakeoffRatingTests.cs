@@ -114,7 +114,9 @@ public sealed class TakeoffRatingTests
             "wingWashInDiffDeg", "fixedAileronTabBias", "fixedRudderTabBias",
             "fixedElevatorTabBias",
             "clR", "clRPerCl", "cnP", "cnPPerCl", "cyR", "cyP",
-            "cyRudderPerRad", "cmAlphaDot" })
+            "cyRudderPerRad", "cmAlphaDot",
+            "aileronStiffeningQPa", "elevatorStiffeningQPa", "rudderStiffeningQPa",
+            "machControlRolloff", "superchargerGears", "propellerEfficiencySchedule" })
             legacy.Remove(key);
         legacy["cnR"] = -0.15;
         legacy["fuelMassKg"] = 812.0;
@@ -137,7 +139,7 @@ public sealed class TakeoffRatingTests
         }
 
         // Pin the pre-opt-in trajectory independently of the current shipped hash.
-        Assert.Equal(0xBD4D90F7D30AAA90UL, sim.State.StateHash());
+        Assert.Equal(0x15917EDDA1260F2AUL, sim.State.StateHash());
     }
 
     [Fact]

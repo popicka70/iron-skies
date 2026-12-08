@@ -11,6 +11,9 @@ public sealed class LauncherCommandLineTests
     [InlineData("--perf-box")]
     [InlineData("--structures-test")]
     [InlineData("--forests-test")]
+    [InlineData("--map-editor")]
+    [InlineData("--map-editor-smoke")]
+    [InlineData("--editor-deltas")]
     [InlineData("--trim-test")]
     [InlineData("--warmup-test")]
     [InlineData("--record")]
@@ -27,7 +30,7 @@ public sealed class LauncherCommandLineTests
         string[] arguments = mode is "--structures-test" or "--record" or "--replay"
             or "--menu-shot" or "--start-location" or "--spawn-east" or "--spawn-north"
             or "--spawn-lat" or "--spawn-lon"
-            or "--quit-after"
+            or "--quit-after" or "--editor-deltas"
             ? new[] { mode, "path" }
             : new[] { mode };
 

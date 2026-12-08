@@ -28,6 +28,7 @@ public sealed partial class InGameMenu : CanvasLayer
     private Button _continueButton = null!;
     private Button? _restartButton;
     private Button? _changeFlightButton;
+    private Button? _mapEditorButton;
     private Button? _leaveServerButton;
     private Button _settingsButton = null!;
     private Button _mainMenuButton = null!;
@@ -48,6 +49,11 @@ public sealed partial class InGameMenu : CanvasLayer
     private CheckButton _visualCaptionsCheck = null!;
     private HSlider _uiTextScaleSlider = null!;
     private OptionButton _languageOption = null!;
+    private Label _diagHeaderLabel = null!;
+    private CheckButton _crashReportingCheck = null!;
+    private CheckButton _autoUpdateCheck = null!;
+    private Button _exportDiagnosticButton = null!;
+    private Label _diagnosticStatusLabel = null!;
     private Label _volLabel = null!;
     private Label _hudScaleLabel = null!;
     private Label _colorVisionLabel = null!;
@@ -75,7 +81,8 @@ public sealed partial class InGameMenu : CanvasLayer
         Action changeFlight,
         Action leaveServer,
         Action mainMenu,
-        Action exitGame)
+        Action exitGame,
+        Action? toggleMapEditor = null)
     {
         UiInputSanitizer.SanitizeInputMap();
         ProcessMode = ProcessModeEnum.Always;
@@ -142,6 +149,16 @@ public sealed partial class InGameMenu : CanvasLayer
             _changeFlightButton = AddButton(
                 LocalizationService.Tr("pause.change_mission"),
                 changeFlight);
+            if (toggleMapEditor is not null)
+            {
+                _mapEditorButton = AddButton(
+                    LocalizationService.Tr("pause.map_editor"),
+                    () =>
+                    {
+                        ContinueFlight();
+                        toggleMapEditor();
+                    });
+            }
         }
         else
         {
@@ -496,6 +513,52 @@ public sealed partial class InGameMenu : CanvasLayer
         body.AddChild(_languageOption);
         _settingsFocusControls.Add(_languageOption);
 
+        _diagHeaderLabel = new Label { Text = LocalizationService.Tr("settings.diagnostics_section") };
+        RegisterFontScale(_diagHeaderLabel, 12);
+        _diagHeaderLabel.AddThemeColorOverride("font_color", new Color(0.65f, 0.78f, 0.72f));
+        body.AddChild(_diagHeaderLabel);
+
+        _crashReportingCheck = new CheckButton { Text = LocalizationService.Tr("settings.crash_reporting") };
+        RegisterFontScale(_crashReportingCheck, 14);
+        _crashReportingCheck.Toggled += pressed =>
+        {
+            if (_syncingSettings) return;
+            GameSettings.CrashReportingEnabled = pressed;
+            GameSettings.Save();
+            SettingsChanged?.Invoke();
+        };
+        body.AddChild(_crashReportingCheck);
+        _settingsFocusControls.Add(_crashReportingCheck);
+
+        _autoUpdateCheck = new CheckButton { Text = LocalizationService.Tr("settings.auto_update_check") };
+        RegisterFontScale(_autoUpdateCheck, 14);
+        _autoUpdateCheck.Toggled += pressed =>
+        {
+            if (_syncingSettings) return;
+            GameSettings.AutoUpdateCheckEnabled = pressed;
+            GameSettings.Save();
+            SettingsChanged?.Invoke();
+        };
+        body.AddChild(_autoUpdateCheck);
+        _settingsFocusControls.Add(_autoUpdateCheck);
+
+        _exportDiagnosticButton = new Button
+        {
+            Text = LocalizationService.Tr("settings.export_diagnostic_bundle"),
+            CustomMinimumSize = new Vector2(0.0f, 34.0f),
+        };
+        RegisterFontScale(_exportDiagnosticButton, 14);
+        _exportDiagnosticButton.Pressed += OnExportDiagnosticBundlePressed;
+        body.AddChild(_exportDiagnosticButton);
+        _settingsFocusControls.Add(_exportDiagnosticButton);
+
+        _diagnosticStatusLabel = new Label
+        {
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+        };
+        RegisterFontScale(_diagnosticStatusLabel, 12);
+        body.AddChild(_diagnosticStatusLabel);
+
         _settingsBackButton = new Button
         {
             Text = LocalizationService.Tr("menu.back"),
@@ -609,6 +672,9 @@ public sealed partial class InGameMenu : CanvasLayer
             _uiTextScaleSlider.Value = GameSettings.UiTextScale;
             _uiTextScaleValueLabel.Text = $"{Mathf.RoundToInt(GameSettings.UiTextScale * 100.0f)}%";
             SelectLanguageOption(LocalizationService.CurrentLanguage);
+            _crashReportingCheck.ButtonPressed = GameSettings.CrashReportingEnabled;
+            _autoUpdateCheck.ButtonPressed = GameSettings.AutoUpdateCheckEnabled;
+            _diagnosticStatusLabel.Text = "";
         }
         finally
         {
@@ -704,6 +770,11 @@ public sealed partial class InGameMenu : CanvasLayer
                 _changeFlightButton.Text = LocalizationService.Tr("pause.change_mission");
             }
 
+            if (_mapEditorButton is not null)
+            {
+                _mapEditorButton.Text = LocalizationService.Tr("pause.map_editor");
+            }
+
             if (_leaveServerButton is not null)
             {
                 _leaveServerButton.Text = LocalizationService.Tr("pause.leave_server");
@@ -728,12 +799,26 @@ public sealed partial class InGameMenu : CanvasLayer
             _textScaleLabel.Text = LocalizationService.Tr("settings.ui_text_scale");
             _languageLabel.Text = LocalizationService.Tr("settings.language");
             SelectLanguageOption(LocalizationService.CurrentLanguage);
+            _diagHeaderLabel.Text = LocalizationService.Tr("settings.diagnostics_section");
+            _crashReportingCheck.Text = LocalizationService.Tr("settings.crash_reporting");
+            _autoUpdateCheck.Text = LocalizationService.Tr("settings.auto_update_check");
+            _exportDiagnosticButton.Text = LocalizationService.Tr("settings.export_diagnostic_bundle");
             _settingsBackButton.Text = LocalizationService.Tr("menu.back");
         }
         finally
         {
             _syncingSettings = false;
         }
+    }
+
+    private void OnExportDiagnosticBundlePressed()
+    {
+        DiagnosticExportResult result = CrashReporterService.ExportDiagnosticBundle(
+            reason: "pause_menu_export",
+            mode: _kind == MenuKind.SinglePlayer ? "singleplayer" : "multiplayer");
+        _diagnosticStatusLabel.Text = result.Ok
+            ? LocalizationService.Tr("settings.diagnostic_exported", System.IO.Path.GetFileName(result.JsonPath))
+            : LocalizationService.Tr("settings.diagnostic_export_failed");
     }
 
     private void ContinueFlight()

@@ -2,9 +2,9 @@
 """Generate the Spitfire LF Mk IX alpha-indexed aero table.
 
 This is an **engineering estimate**, not wind-tunnel data. It is shaped from published
-geometry (NACA 2213/2209.4 wing, AR 5.58), a finite-wing lift slope, a plausible drag
-bucket and a gentle stall break characteristic of the elliptical wing. The numbers are
-calibrated so that CLmax gives the documented ~90 mph clean stall at 7,400 lb.
+geometry (NACA 2213/2209.4 wing, AR 5.61), a finite-wing lift slope, physical parasite +
+induced drag (CD0 0.0200, Oswald e 0.80) and a progressive stall break characteristic of
+the elliptical wing. CLmax 1.46 gives the documented ~90 mph clean stall at 7,400 lb.
 
 Replace `aero.csv` with measured data when available; the format is the contract.
 
@@ -13,20 +13,26 @@ Replace `aero.csv` with measured data when available; the format is the contract
 
 from __future__ import annotations
 
+import math
 import sys
 
-# alpha (deg) -> CL, CD, Cm. Piecewise-linear anchors; 1° rows are interpolated below.
+AR = 11.23**2 / 22.49
+CD0 = 0.0200
+OSWALD = 0.80
+
+# alpha (deg) -> CL. Piecewise-linear anchors; 1 degree rows are interpolated below.
 CL_ANCHORS = [
     (-10, -0.55), (-6, -0.12), (-2, 0.15), (0, 0.28), (2, 0.45), (4, 0.61),
     (8, 0.93), (10, 1.10), (12, 1.27), (14, 1.41), (15, 1.45), (16, 1.46),
     (17, 1.38), (18, 1.22), (20, 0.95), (22, 0.78), (25, 0.64), (30, 0.52),
 ]
-CD_ANCHORS = [
-    (-10, 0.080), (-6, 0.038), (-2, 0.022), (0, 0.0215), (2, 0.022), (4, 0.024),
-    (8, 0.032), (12, 0.055), (14, 0.078), (16, 0.130), (18, 0.220), (20, 0.320),
-    (25, 0.550), (30, 0.700),
+# Extra separation / profile drag beyond the attached-flow polar.
+SEPARATION = [
+    (-10, 0.030), (-6, 0.012), (-2, 0.0005), (0, 0.000), (2, 0.0005), (4, 0.0015),
+    (8, 0.0040), (12, 0.010), (14, 0.020), (15, 0.036), (16, 0.060), (17, 0.105),
+    (18, 0.150), (20, 0.245), (22, 0.340), (25, 0.490), (30, 0.660),
 ]
-# Linear static margin: Cm = 0.00 - 0.55·alpha (radians), i.e. stable.
+# Linear static margin: Cm = 0.00 - 0.55*alpha (radians), i.e. stable.
 CM_ANCHORS = [
     (-10, 0.096), (-5, 0.048), (0, 0.000), (5, -0.048), (10, -0.096),
     (14, -0.134), (16, -0.154), (18, -0.173), (20, -0.192), (25, -0.240), (30, -0.288),
@@ -51,7 +57,8 @@ def main() -> None:
     print("# alpha_deg,cl,cd,cm")
     for alpha in range(-10, 31):
         cl = interp(CL_ANCHORS, alpha)
-        cd = interp(CD_ANCHORS, alpha)
+        cd_induced = cl * cl / (math.pi * OSWALD * AR)
+        cd = CD0 + cd_induced + interp(SEPARATION, alpha)
         cm = interp(CM_ANCHORS, alpha)
         print(f"{alpha},{cl:.4f},{cd:.5f},{cm:.4f}")
 

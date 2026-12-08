@@ -265,9 +265,9 @@
   "structuralHealth": 3000.0,
   "propellerGearRatio": 0.645,
   "pFactorStrength": 0.45,
-  "finOffsetDeg": 0.024,
-  "wingWashInDiffDeg": 0.1113,
-  "fixedElevatorTabBias": -0.03542,
+  "finOffsetDeg": 0.02,
+  "wingWashInDiffDeg": 0.1124,
+  "fixedElevatorTabBias": -0.04409,
   "cyR": 0.32,
   "cyP": 0.02,
   "cyRudderPerRad": 0.12,
@@ -275,5 +275,51 @@
   "clRPerCl": 0.24,
   "cnP": 0.015,
   "cnPPerCl": -0.075,
-  "cmAlphaDot": -2.5
+  "cmAlphaDot": -2.5,
+  "aileronStiffeningQPa": 17000.0,
+  "elevatorStiffeningQPa": 24000.0,
+  "rudderStiffeningQPa": 21000.0,
+  "machControlRolloff": 1.2,
+  "superchargerGears": [
+    {
+      "ratedPowerHp": 1150,
+      "fullThrottleHeightM": 1500.0,
+      "decayExponent": 0.85
+    },
+    {
+      "ratedPowerHp": 1250,
+      "fullThrottleHeightM": 3000.0,
+      "decayExponent": 0.95
+    }
+  ],
+  "propellerEfficiencySchedule": [
+    [
+      0.0,
+      0.01
+    ],
+    [
+      0.168,
+      0.443
+    ],
+    [
+      0.3,
+      0.648
+    ],
+    [
+      0.414,
+      0.73
+    ],
+    [
+      0.522,
+      0.787
+    ],
+    [
+      0.6,
+      0.82
+    ],
+    [
+      2.2,
+      0.82
+    ]
+  ]
 }

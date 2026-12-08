@@ -196,5 +196,39 @@
   "clRPerCl": 0.24,
   "cnP": 0.015,
   "cnPPerCl": -0.075,
-  "cmAlphaDot": -2.5
+  "cmAlphaDot": -2.5,
+  "aileronStiffeningQPa": 16000.0,
+  "elevatorStiffeningQPa": 22000.0,
+  "rudderStiffeningQPa": 20000.0,
+  "machControlRolloff": 1.2,
+  "propellerEfficiencySchedule": [
+    [
+      0.0,
+      0.01
+    ],
+    [
+      0.168,
+      0.432
+    ],
+    [
+      0.3,
+      0.632
+    ],
+    [
+      0.414,
+      0.712
+    ],
+    [
+      0.522,
+      0.768
+    ],
+    [
+      0.6,
+      0.8
+    ],
+    [
+      2.2,
+      0.8
+    ]
+  ]
 }

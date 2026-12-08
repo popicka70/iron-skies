@@ -282,10 +282,11 @@ public sealed class EngineDefinition
             {
                 SuperchargerGear gear = gears[i];
                 bool hasTable = gear.PowerTable is not null;
-                if ((!hasTable && gear.RatedPowerW <= 0.0)
-                    || gear.FullThrottleHeightM < 0.0
-                    || gear.DecayExponent <= 0.0
-                    || gear.ChangeoverAltitudeM < 0.0)
+                if ((!hasTable && (!double.IsFinite(gear.RatedPowerW) || gear.RatedPowerW <= 0.0))
+                    || !double.IsFinite(gear.FullThrottleHeightM) || gear.FullThrottleHeightM < 0.0
+                    || !double.IsFinite(gear.DecayExponent) || gear.DecayExponent <= 0.0 || gear.DecayExponent > 5.0
+                    || !double.IsFinite(gear.ChangeoverAltitudeM) || gear.ChangeoverAltitudeM < 0.0
+                    || (i > 0 && gear.FullThrottleHeightM < gears[i - 1].FullThrottleHeightM))
                 {
                     throw new InvalidOperationException(
                         $"{aircraftId}: engine '{Id}' supercharger gear {i} has invalid "

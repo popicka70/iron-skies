@@ -186,6 +186,38 @@ public static class AeroModel
         return cy;
     }
 
+    /// <summary>
+    /// Dynamic-pressure control stiffening factor:
+    /// <c>1 / (1 + (q̄ / q_ref)²)</c>. Returns 1 when <paramref name="stiffeningQPa"/> ≤ 0
+    /// (the default), keeping legacy aircraft bit-identical.
+    /// </summary>
+    public static double ControlStiffeningFactor(double dynamicPressurePa, double stiffeningQPa)
+    {
+        if (stiffeningQPa <= 0.0 || dynamicPressurePa <= 0.0)
+        {
+            return 1.0;
+        }
+
+        double ratio = dynamicPressurePa / stiffeningQPa;
+        return 1.0 / (1.0 + ratio * ratio);
+    }
+
+    /// <summary>
+    /// Transonic control-effectiveness factor above <see cref="AircraftDefinition.CriticalMach"/>:
+    /// <c>clamp(1 − MachControlRolloff · (M − M_cr), 0.25, 1.0)</c>. Returns 1 when off
+    /// (default <see cref="AircraftDefinition.MachControlRolloff"/> = 0) or at/below M_cr.
+    /// </summary>
+    public static double MachControlFactor(AircraftDefinition d, double mach)
+    {
+        if (d.MachControlRolloff <= 0.0 || d.CriticalMach <= 0.0 || mach <= d.CriticalMach)
+        {
+            return 1.0;
+        }
+
+        double excess = mach - d.CriticalMach;
+        return DeterministicMath.Clamp(1.0 - d.MachControlRolloff * excess, 0.25, 1.0);
+    }
+
     // ---- Compressibility (spec 0012 step 6 goal 2) -------------------------------
     // All three terms are gated on the per-aircraft critical/drAG-divergence Mach and are
     // skipped entirely when the definition supplies a 2-D (alpha × Mach) table (the table

@@ -35,6 +35,8 @@ internal sealed partial class FarWaterMask : Node
     private double _range = TerrainWorld.DefaultViewRangeMeters;
     private bool _lookupDirty;
 
+    internal bool IsPending => _worker is not null;
+
     internal void Build(WaterwayData data, ShaderMaterial material, ShaderMaterial? lowlandMaterial = null)
     {
         _data = data;
@@ -166,6 +168,12 @@ internal sealed partial class FarWaterMask : Node
 
     private static int Slot(Vector2I page) =>
         Mathf.PosMod(page.Y, Side) * Side + Mathf.PosMod(page.X, Side);
+
+    internal void Prewarm()
+    {
+        if (_pages is null && DisplayServer.GetName() != "headless")
+            CreateTextures();
+    }
 
     private bool CreateTextures()
     {
