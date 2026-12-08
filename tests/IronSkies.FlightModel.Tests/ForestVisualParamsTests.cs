@@ -201,8 +201,78 @@ public sealed class ForestVisualParamsTests
                 throw new InvalidOperationException();
             }
         });
+        long lightingShadowBytes = AllocationProbe.MinAllocatedBytes(() =>
+        {
+            ForestLightingState l = ForestVisualParams.ComputeLighting(-4.0f);
+            ForestShadowParams sh = ForestVisualParams.ComputeShadowParams(true, 150.0, l.NearCrownGain);
+            if (l.NightAmount < 0.0f || sh.FadeEndMeters < 0.0f)
+            {
+                throw new InvalidOperationException();
+            }
+        });
 
         Assert.Equal(0L, windBytes);
         Assert.Equal(0L, seasonBytes);
+        Assert.Equal(0L, lightingShadowBytes);
+    }
+
+    [Fact]
+    public void ShadowParams_GateByToggleAltitudeAndLightEnergyWithinBudgetRange()
+    {
+        ForestShadowParams lowDay = ForestVisualParams.ComputeShadowParams(true, 150.0, 1.40f);
+        Assert.True(lowDay.Enabled);
+        Assert.InRange(lowDay.ShadowCullDistanceMeters, 400.0f, 600.0f);
+        Assert.InRange(lowDay.AlphaScissor, 0.35f, 0.55f);
+        Assert.Equal(380.0f, lowDay.FadeStartMeters);
+        Assert.Equal(520.0f, lowDay.FadeEndMeters);
+
+        ForestShadowParams lowMoon = ForestVisualParams.ComputeShadowParams(true, 150.0, 0.16f);
+        Assert.True(lowMoon.Enabled);
+
+        ForestShadowParams highAlt = ForestVisualParams.ComputeShadowParams(
+            true, ForestVisualParams.MaxShadowAglMeters + 1.0, 1.40f);
+        Assert.False(highAlt.Enabled);
+
+        ForestShadowParams disabledFlag = ForestVisualParams.ComputeShadowParams(false, 150.0, 1.40f);
+        Assert.False(disabledFlag.Enabled);
+
+        ForestShadowParams darkPitch = ForestVisualParams.ComputeShadowParams(true, 150.0, 0.0f);
+        Assert.False(darkPitch.Enabled);
+    }
+
+    [Fact]
+    public void LightingCurve_DaylightInvariantAndMonotonicIntoTwilightAndNight()
+    {
+        foreach (float dayDeg in new[] { 16.0f, 18.0f, 24.0f, 42.0f, 90.0f })
+        {
+            Assert.Equal(ForestVisualParams.DaylightLighting, ForestVisualParams.ComputeLighting(dayDeg));
+        }
+
+        ForestLightingState lowSun = ForestVisualParams.ComputeLighting(6.0f);
+        ForestLightingState horizon = ForestVisualParams.ComputeLighting(0.5f);
+        ForestLightingState twilight = ForestVisualParams.ComputeLighting(-2.0f);
+        ForestLightingState night4 = ForestVisualParams.ComputeLighting(-4.0f);
+        ForestLightingState deepNight = ForestVisualParams.ComputeLighting(-10.0f);
+
+        Assert.True(lowSun.LowSunAmount > 0.0f && lowSun.NightAmount == 0.0f);
+        Assert.True(horizon.LowSunAmount > lowSun.LowSunAmount);
+        Assert.True(twilight.NightAmount > 0.0f && twilight.NightAmount < night4.NightAmount);
+        Assert.True(night4.NightAmount > 0.70f && night4.NightAmount < deepNight.NightAmount);
+        Assert.Equal(1.0f, deepNight.NightAmount);
+
+        // Desaturation and impostor/mid gains move monotonically into night so foliage does not glow.
+        Assert.True(lowSun.FoliageDesaturation < horizon.FoliageDesaturation);
+        Assert.True(horizon.FoliageDesaturation < twilight.FoliageDesaturation);
+        Assert.True(twilight.FoliageDesaturation < night4.FoliageDesaturation);
+        Assert.True(night4.FoliageDesaturation <= deepNight.FoliageDesaturation);
+
+        Assert.True(night4.FoliageTintB > night4.FoliageTintR);
+        Assert.True(night4.NearImpostorGain < night4.NearCrownGain);
+        Assert.True(night4.MidBillboardGain <= night4.NearImpostorGain);
+        Assert.True(night4.TrunkGain < 1.0f && night4.TrunkGain > 0.5f);
+        Assert.True(night4.CanopyNightGain < 1.0f && night4.CanopyNightDesat > 0.3f);
+
+        // Non-finite values degrade cleanly to daylight defaults.
+        Assert.Equal(ForestVisualParams.DaylightLighting, ForestVisualParams.ComputeLighting(float.NaN));
     }
 }

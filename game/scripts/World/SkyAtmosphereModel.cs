@@ -36,7 +36,8 @@ public readonly record struct SkyAtmosphereState(
     Rgb FogLightColor,
     Rgb CloudTint,
     float AmbientSkyContribution,
-    float SunGlowStrength);
+    float SunGlowStrength,
+    float NightFactor = 0.0f);
 
 /// <summary>
 /// Pure, deterministic atmospheric scattering curve coupling solar elevation to sky
@@ -115,6 +116,20 @@ public static class SkyAtmosphereModel
     private static readonly Rgb HorizonFogColor = new(0.84f, 0.62f, 0.48f);
     private static readonly Rgb HorizonCloudTint = new(1.00f, 0.82f, 0.64f);
 
+    // Moonlit night anchor (<= -5.5 deg solar elevation).
+    private static readonly Rgb NightLightColor = new(0.64f, 0.77f, 1.00f);
+    private const float NightLightEnergy = 0.16f;
+    private static readonly Rgb NightMoonDisc = new(0.82f, 0.88f, 1.00f);
+    private static readonly Rgb NightSkyTop = new(0.014f, 0.024f, 0.064f);
+    private static readonly Rgb NightSkyHorizon = new(0.044f, 0.064f, 0.122f);
+    private static readonly Rgb NightSolarHorizon = new(0.056f, 0.070f, 0.128f);
+    private static readonly Rgb NightAntiSolarHorizon = new(0.030f, 0.044f, 0.088f);
+    private static readonly Rgb NightGroundBottom = new(0.012f, 0.015f, 0.022f);
+    private static readonly Rgb NightGroundHorizon = new(0.038f, 0.054f, 0.100f);
+    private static readonly Rgb NightFogColor = new(0.040f, 0.058f, 0.108f);
+    private static readonly Rgb NightCloudTint = new(0.22f, 0.27f, 0.38f);
+    private const float NightAmbientContribution = 0.84f;
+
     /// <summary>
     /// Active scene atmosphere state (updated by Main / MultiplayerMain / Gallery so
     /// aircraft canopy shaders pick up the same sky without hardcoding cool midday blue).
@@ -161,8 +176,71 @@ public static class SkyAtmosphereModel
         return Math.Clamp(atten * gate, 0.0f, 1.0f);
     }
 
+    /// <summary>
+    /// Smooth twilight-to-night factor in [0, 1]: 0.0 for solar elevations &gt;= 0.25 deg,
+    /// rising smoothly through civil/nautical twilight to 1.0 at &lt;= -5.5 deg.
+    /// </summary>
+    public static float NightFactor(float elevationDegrees)
+    {
+        if (elevationDegrees >= 0.25f)
+        {
+            return 0.0f;
+        }
+
+        float t = Math.Clamp((0.25f - elevationDegrees) / 5.75f, 0.0f, 1.0f);
+        return t * t * (3.0f - 2.0f * t);
+    }
+
+    /// <summary>
+    /// Directional light pitch in degrees: matches solar elevation above 0.25 deg, then
+    /// holds slightly above the horizon across dusk before rising smoothly to an elevated
+    /// moon angle (~24 deg) in night mode so moonlit terrain and trees cast natural shadows.
+    /// </summary>
+    public static float DirectionalLightElevationDegrees(float sunElevationDegrees)
+    {
+        if (sunElevationDegrees >= 0.25f)
+        {
+            return Math.Clamp(sunElevationDegrees, 0.25f, 90.0f);
+        }
+
+        float night = NightFactor(sunElevationDegrees);
+        return 0.5f + 23.5f * night;
+    }
+
     /// <summary>Evaluates all coupled sky, sun, fog and reflection colours at <paramref name="elevationDegrees"/>.</summary>
     public static SkyAtmosphereState Evaluate(float elevationDegrees)
+    {
+        if (elevationDegrees < 0.25f)
+        {
+            SkyAtmosphereState anchor = EvaluateAboveHorizon(0.25f);
+            float night = NightFactor(elevationDegrees);
+            float colorStage = MathF.Pow(night, 0.62f);
+            float lightStage = MathF.Pow(night, 0.68f);
+
+            return new SkyAtmosphereState(
+                SunElevationDegrees: Math.Clamp(elevationDegrees, -90.0f, 0.25f),
+                OpticalAirMass: anchor.OpticalAirMass,
+                LowSunFactor: anchor.LowSunFactor,
+                DirectionalLightColor: Rgb.Lerp(anchor.DirectionalLightColor, NightLightColor, lightStage),
+                DirectionalLightEnergy: anchor.DirectionalLightEnergy + (NightLightEnergy - anchor.DirectionalLightEnergy) * lightStage,
+                SunDiscColor: Rgb.Lerp(anchor.SunDiscColor, NightMoonDisc, lightStage),
+                SkyTopColor: Rgb.Lerp(anchor.SkyTopColor, NightSkyTop, colorStage),
+                SkyHorizonColor: Rgb.Lerp(anchor.SkyHorizonColor, NightSkyHorizon, colorStage),
+                SkySolarHorizonColor: Rgb.Lerp(anchor.SkySolarHorizonColor, NightSolarHorizon, night),
+                SkyAntiSolarHorizonColor: Rgb.Lerp(anchor.SkyAntiSolarHorizonColor, NightAntiSolarHorizon, colorStage),
+                GroundBottomColor: Rgb.Lerp(anchor.GroundBottomColor, NightGroundBottom, colorStage),
+                GroundHorizonColor: Rgb.Lerp(anchor.GroundHorizonColor, NightGroundHorizon, colorStage),
+                FogLightColor: Rgb.Lerp(anchor.FogLightColor, NightFogColor, colorStage),
+                CloudTint: Rgb.Lerp(anchor.CloudTint, NightCloudTint, colorStage),
+                AmbientSkyContribution: anchor.AmbientSkyContribution + (NightAmbientContribution - anchor.AmbientSkyContribution) * night,
+                SunGlowStrength: anchor.SunGlowStrength * (1.0f - night),
+                NightFactor: night);
+        }
+
+        return EvaluateAboveHorizon(elevationDegrees);
+    }
+
+    private static SkyAtmosphereState EvaluateAboveHorizon(float elevationDegrees)
     {
         float deg = Math.Clamp(elevationDegrees, 0.25f, 90.0f);
         float airMass = OpticalAirMass(deg);
