@@ -30,8 +30,8 @@ public sealed partial class MultiplayerMain : Node3D
         public DamageSmoke? Smoke { get; set; }
         public byte AircraftType;
         public double MaxHealth = 1000.0;
-        public NetPlayerState Previous = new();
         public NetPlayerState Current = new();
+        public RemotePoseInterpolator Interpolator;
         public bool HasState;
         public double LastSeen;
     }
@@ -127,8 +127,6 @@ public sealed partial class MultiplayerMain : Node3D
 
     private double _accumulator;
     private double _hudTimer;
-    private double _snapshotTime;
-    private double _snapshotInterval = 1.0 / 30.0;
     private long _snapshotCount;
     private long _fullSnapshotCount;
     private long _deltaSnapshotCount;
@@ -462,14 +460,17 @@ public sealed partial class MultiplayerMain : Node3D
         controls = TestControls(controls);
         _accumulator += delta;
         int steps = 0;
+        double targetEvalNow = _remoteTargets.Count > 0 ? Time.GetTicksMsec() / 1000.0 : 0.0;
         while (_accumulator >= PhysicsDt && steps < 8)
         {
             foreach ((byte id, DamageTarget target) in _remoteTargets)
             {
                 if (_remotes.TryGetValue(id, out RemotePlayer? remote) && remote.HasState)
                 {
-                    target.Position = remote.Current.Position;
-                    target.Orientation = remote.Current.Orientation;
+                    RemotePose pose = NetworkClient.EvaluateRemotePose(
+                        in remote.Interpolator, targetEvalNow);
+                    target.Position = pose.Position;
+                    target.Orientation = pose.Orientation;
                 }
             }
 
@@ -859,13 +860,6 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         double now = Time.GetTicksMsec() / 1000.0;
-        if (_snapshotTime > 0.0)
-        {
-            _snapshotInterval = Math.Clamp(now - _snapshotTime, 0.01, 0.5);
-        }
-
-        _snapshotTime = now;
-
         foreach (NetPlayerState state in snapshot.Players)
         {
             if (state.PlayerId == _localId)
@@ -874,7 +868,7 @@ public sealed partial class MultiplayerMain : Node3D
             }
             else if (!_headlessClient || _globe)
             {
-                UpdateRemote(state);
+                UpdateRemote(snapshot.Tick, now, state);
             }
         }
 
@@ -932,7 +926,7 @@ public sealed partial class MultiplayerMain : Node3D
         }
     }
 
-    private void UpdateRemote(NetPlayerState state)
+    private void UpdateRemote(uint serverTick, double now, NetPlayerState state)
     {
         if (!_remotes.TryGetValue(state.PlayerId, out RemotePlayer? remote))
         {
@@ -956,19 +950,10 @@ public sealed partial class MultiplayerMain : Node3D
                      $"(type {state.AircraftType})");
         }
 
-        remote.LastSeen = Time.GetTicksMsec() / 1000.0;
-
-        if (remote.HasState)
-        {
-            remote.Previous = remote.Current;
-        }
-        else
-        {
-            remote.Previous = state;
-            remote.HasState = true;
-        }
-
+        remote.LastSeen = now;
+        remote.HasState = true;
         remote.Current = state;
+        NetworkClient.PushRemotePoseSample(ref remote.Interpolator, serverTick, now, state);
 
         if (_localSim is not null && !_remoteTargets.ContainsKey(state.PlayerId))
         {
@@ -1062,27 +1047,25 @@ public sealed partial class MultiplayerMain : Node3D
     private void UpdateRemotes(double delta)
     {
         double now = Time.GetTicksMsec() / 1000.0;
-        double alpha = _snapshotTime > 0.0
-            ? Math.Clamp((now - _snapshotTime) / _snapshotInterval, 0.0, 1.0)
-            : 1.0;
 
         foreach (RemotePlayer remote in _remotes.Values)
         {
             // The visual is built on a later frame than the first snapshot (ProcessWarmQueue).
             AircraftVisual? visual = remote.Visual;
             DamageSmoke? smoke = remote.Smoke;
-            if (!remote.HasState || visual is null || smoke is null)
+            if (!remote.HasState || !remote.Interpolator.HasSample || visual is null || smoke is null)
             {
                 continue;
             }
 
-            Vec3 position = Lerp(remote.Previous.Position, remote.Current.Position, alpha);
-            Quat orientation = Quat.Nlerp(remote.Previous.Orientation, remote.Current.Orientation, alpha);
-            if (_globeNetTest && alpha is > 0 and < 1)
+            RemotePose pose = NetworkClient.EvaluateRemotePose(in remote.Interpolator, now);
+            Vec3 position = pose.Position;
+            Quat orientation = pose.Orientation;
+            if (_globeNetTest && remote.Interpolator.IsInterpolating(now))
                 _interpolatedFrames++;
-            double rpm = remote.Previous.Rpm + (remote.Current.Rpm - remote.Previous.Rpm) * alpha;
-            double flap = remote.Previous.Flap + (remote.Current.Flap - remote.Previous.Flap) * alpha;
-            double gear = remote.Previous.Gear + (remote.Current.Gear - remote.Previous.Gear) * alpha;
+            double rpm = pose.Rpm;
+            double flap = pose.Flap;
+            double gear = pose.Gear;
 
             visual.GlobalTransform = _renderOrigin.Globe?.EcefTransform(orientation, position)
                 ?? SimBridge.ToGodot(orientation, position, _renderOrigin);
