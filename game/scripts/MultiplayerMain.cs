@@ -215,6 +215,7 @@ public sealed partial class MultiplayerMain : Node3D
     {
         GameSettings.Load();
         GameSettings.ApplyCommandLineOverrides(OS.GetCmdlineUserArgs());
+        LocalizationService.ApplyFromSettings();
         GameSettings.ApplyAudio();
         if (!HasFlag("--server") && !HasFlag("--headless-client"))
         {
@@ -1412,6 +1413,7 @@ public sealed partial class MultiplayerMain : Node3D
                         _localSim.State.Position.X, _localSim.State.Position.Y),
             () => _weatherPreset,
             sampleProvider: () => _weatherVisual?.LatestSample);
+        ApplyGraphicsQuality();
 
         var layer = new CanvasLayer();
         AddChild(layer);
@@ -1429,7 +1431,7 @@ public sealed partial class MultiplayerMain : Node3D
         _keyLegend = new Label
         {
             Position = new Vector2(18.0f, 696.0f),
-            Text = "W/S thr  Space fire  C cam  F flap  G gear  B brk  E/A/R trim ,/.  Z rst  X ext  T/Y stores  H HUD  F9/F10",
+            Text = LocalizationService.Tr("hud.key_legend_mp"),
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
         _keyLegend.AddThemeFontSizeOverride("font_size", 11);
@@ -1553,8 +1555,24 @@ public sealed partial class MultiplayerMain : Node3D
         _telemetryGraphPanel?.ApplyAccessibility(GameSettings.ColorVision, GameSettings.HudHighContrast);
     }
 
+    private void ApplyGraphicsQuality()
+    {
+        GraphicsQualityApplier.Apply(
+            _environment,
+            GetViewport(),
+            _sun,
+            GameSettings.GraphicsQuality,
+            clouds: _clouds);
+    }
+
     private void OnInGameSettingsChanged()
     {
+        if (_keyLegend is not null)
+        {
+            _keyLegend.Text = LocalizationService.Tr("hud.key_legend_mp");
+        }
+
+        ApplyGraphicsQuality();
         ApplyHudAccessibilityStyle();
         if (_localSim is not null)
         {
@@ -2256,7 +2274,7 @@ public sealed partial class MultiplayerMain : Node3D
         _message.Visible = _hudVisible && dead;
         if (dead)
         {
-            _message.Text = "SHOT DOWN — respawning";
+            _message.Text = LocalizationService.Tr("hud.banner.shot_down_respawning");
             _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(GameSettings.CurrentPalette.Danger));
         }
     }

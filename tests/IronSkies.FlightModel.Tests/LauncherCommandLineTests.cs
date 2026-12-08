@@ -6,6 +6,7 @@ public sealed class LauncherCommandLineTests
 {
     [Theory]
     [InlineData("--formation-test")]
+    [InlineData("--benchmark")]
     [InlineData("--gunner-test")]
     [InlineData("--perf-box")]
     [InlineData("--structures-test")]

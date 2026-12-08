@@ -328,6 +328,12 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
     private ForestShadowParams _shadowParams;
     private bool _hasShadowParams;
     private bool _shadowsEnabled = true;
+    private bool _cliAllowShadows = true;
+    private bool _qualityAllowShadows = true;
+    private double _detailScale = 1.0;
+    private double _nearRadius = NearRadius;
+    private double _nearLod0Radius = NearLod0Radius;
+    private double _midRadius = MidRadius;
     private float _sunElevationDegrees = SkyAtmosphereModel.DefaultMiddayElevationDeg;
     private float _directionalLightEnergy = SkyAtmosphereModel.MiddayLightEnergy;
     private double _windTime = 0.001;
@@ -387,6 +393,24 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
     {
         _shadowsEnabled = enabled;
         UpdateShadowCasting();
+    }
+
+    public void SetQualityDetailScale(double detailScale, bool allowShadows)
+    {
+        double clamped = Math.Clamp(detailScale, 0.25, 2.0);
+        double rangeScale = Math.Clamp(clamped, 0.5, 1.25);
+        bool rangeChanged = Math.Abs(clamped - _detailScale) > 1e-3;
+        _detailScale = clamped;
+        _nearRadius = NearRadius * rangeScale;
+        _nearLod0Radius = NearLod0Radius * rangeScale;
+        _midRadius = MidRadius * rangeScale;
+        _qualityAllowShadows = allowShadows;
+        SetShadowsEnabled(_cliAllowShadows && _qualityAllowShadows);
+        if (rangeChanged && _initialised)
+        {
+            _nearDirty = true;
+            _midDirty = true;
+        }
     }
 
     private void ApplyLightingToCanopy()
@@ -548,7 +572,8 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
         _directory = $"{directory.TrimEnd('/')}/forests";
         _enabled = enabled;
         _roadsideEnabled = enabled && roadsideEnabled;
-        _shadowsEnabled = enabled && shadowsEnabled;
+        _cliAllowShadows = enabled && shadowsEnabled;
+        _shadowsEnabled = _cliAllowShadows && _qualityAllowShadows;
         if (!enabled)
         {
             GD.Print("Forests: disabled (--no-forests)");
@@ -1384,7 +1409,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
         _midEast = _focusEast;
         _midNorth = _focusNorth;
         _midTotal = 0;
-        _assets?.SetMidFarFade(_agl < 450.0 ? 6000.0f : (float)MidRadius);
+        _assets?.SetMidFarFade(_agl < 450.0 ? Math.Min(6000.0f, (float)_midRadius) : (float)_midRadius);
     }
 
     private void StepNear(long start)
@@ -1438,10 +1463,10 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
                 double tileNorth = tile.Y * (double)TileMeters;
                 double focusLocalE = _focusEast - tileEast;
                 double focusLocalN = _focusNorth - tileNorth;
-                double minE = Math.Max(polygon.MinX, focusLocalE - NearRadius);
-                double maxE = Math.Min(polygon.MaxX, focusLocalE + NearRadius);
-                double minN = Math.Max(polygon.MinY, focusLocalN - NearRadius);
-                double maxN = Math.Min(polygon.MaxY, focusLocalN + NearRadius);
+                double minE = Math.Max(polygon.MinX, focusLocalE - _nearRadius);
+                double maxE = Math.Min(polygon.MaxX, focusLocalE + _nearRadius);
+                double minN = Math.Max(polygon.MinY, focusLocalN - _nearRadius);
+                double maxN = Math.Min(polygon.MaxY, focusLocalN + _nearRadius);
                 if (minE > maxE || minN > maxN)
                 {
                     job.PolygonIndex++;
@@ -1486,7 +1511,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
                 // near-refocus CPU time ~3x so NearLod0 stays centered on fast flight.
                 double distanceSquared = DistanceSquared(
                     east, north, _focusEast, _focusNorth);
-                if (distanceSquared > NearRadius * NearRadius
+                if (distanceSquared > _nearRadius * _nearRadius
                     || (_agl > 1500.0 && distanceSquared > 300.0 * 300.0))
                 {
                     if ((++budgetCounter & 255) == 0 && Exceeded(start))
@@ -1539,7 +1564,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
 
                 int species = PickSpecies(polygon,
                     Hash(tile.X, tile.Y, job.PolygonIndex, gridX, gridY, 3));
-                bool wantLod0 = distance <= NearLod0Radius;
+                bool wantLod0 = distance <= _nearLod0Radius;
                 bool wantImpostor = distance >= NearImpostorMinRadius;
                 if (!wantLod0 && !wantImpostor)
                 {
@@ -1721,7 +1746,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
         }
 
         int budgetCounter = 0;
-        double midRadius = _agl < 450.0 ? 6000.0 : MidRadius;
+        double midRadius = _agl < 450.0 ? Math.Min(6000.0, _midRadius) : _midRadius;
         double midBuildRadius = midRadius + 200.0;
         while (true)
         {
@@ -1969,7 +1994,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
             _structures.CopyRoadsideBlocks(_roadsideBlocksScratch);
         }
 
-        double midRadius = _agl < 450.0 ? 6000.0 : MidRadius;
+        double midRadius = _agl < 450.0 ? Math.Min(6000.0, _midRadius) : _midRadius;
         _roadsideJob = new RoadsideJob
         {
             Anchor = Globe?.UnitAt(_focusEast, _focusNorth).Basis,
@@ -1990,8 +2015,8 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
         }
 
         double midMaxSq = job.MidBuildRadius * job.MidBuildRadius;
-        double nearMaxSq = NearRadius * NearRadius;
-        double lod0MaxSq = NearLod0Radius * NearLod0Radius;
+        double nearMaxSq = _nearRadius * _nearRadius;
+        double lod0MaxSq = _nearLod0Radius * _nearLod0Radius;
         double midMinSq = MidMinRadius * MidMinRadius;
         int budgetCounter = 0;
 

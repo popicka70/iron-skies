@@ -82,6 +82,8 @@ public sealed partial class Cloudscape : Node3D
     private readonly Stack<MeshInstance3D> _puffPool = new();
     private readonly Stack<MultiMeshInstance3D> _regionalTilePool = new();
     private readonly List<RegionalPuffData> _regionalScratch = new(160);
+    private readonly List<MeshInstance3D> _flatPuffs = new();
+    private double _detailScale = 1.0;
 
     private QuadMesh? _quad;
     private ShaderMaterial? _nearMaterial;
@@ -188,6 +190,49 @@ public sealed partial class Cloudscape : Node3D
             || weather.CloudLayers.Count > 0
             || weather.PrecipitationIntensity > 1e-6
             || weather.ThunderstormActivity > 1e-6);
+
+    internal void SetQualityDetailScale(double detailScale)
+    {
+        double clamped = Math.Clamp(detailScale, 0.25, 2.0);
+        bool changed = Math.Abs(clamped - _detailScale) > 1e-3;
+        _detailScale = clamped;
+
+        if (_flatPuffs.Count > 0)
+        {
+            int threshold = Math.Clamp((int)Math.Round(16.0 * Math.Min(_detailScale, 1.0)), 1, 16);
+            for (int i = 0; i < _flatPuffs.Count; i++)
+            {
+                _flatPuffs[i].Visible = (i & 15) < threshold;
+            }
+        }
+
+        if (changed && _globeMode)
+        {
+            RetireAllGlobeTiles();
+            _lastOuterMeters = double.NaN;
+        }
+    }
+
+    private void RetireAllGlobeTiles()
+    {
+        foreach (List<GlobePuff> puffs in _activeTiles.Values)
+        {
+            for (int i = 0; i < puffs.Count; i++)
+            {
+                MeshInstance3D node = puffs[i].Node;
+                node.Visible = false;
+                _puffPool.Push(node);
+            }
+        }
+        _activeTiles.Clear();
+
+        foreach (GlobeRegionalTile tile in _activeRegionalTiles.Values)
+        {
+            tile.Node.Visible = false;
+            _regionalTilePool.Push(tile.Node);
+        }
+        _activeRegionalTiles.Clear();
+    }
 
     internal void UpdateAtmosphere(
         SkyAtmosphereState state,
@@ -344,23 +389,7 @@ public sealed partial class Cloudscape : Node3D
         _farMaterial.SetShaderParameter(ParamCloudAlpha, _profile.Alpha);
         _farMaterial.SetShaderParameter(ParamUseVertexColor, _regionalClouds);
 
-        foreach (List<GlobePuff> puffs in _activeTiles.Values)
-        {
-            for (int i = 0; i < puffs.Count; i++)
-            {
-                MeshInstance3D node = puffs[i].Node;
-                node.Visible = false;
-                _puffPool.Push(node);
-            }
-        }
-        _activeTiles.Clear();
-
-        foreach (GlobeRegionalTile tile in _activeRegionalTiles.Values)
-        {
-            tile.Node.Visible = false;
-            _regionalTilePool.Push(tile.Node);
-        }
-        _activeRegionalTiles.Clear();
+        RetireAllGlobeTiles();
 
         if (globe is not null && !double.IsNaN(_lastCenterEast) && !double.IsNaN(_lastCenterNorth))
         {
@@ -497,9 +526,12 @@ public sealed partial class Cloudscape : Node3D
         double tileSize,
         WeatherPreset weather)
     {
-        int lowSlots = key.Tier == 0 ? 22 : 12;
-        int midSlots = key.Tier == 0 ? 10 : 5;
-        int highSlots = key.Tier == 0 ? 6 : 3;
+        int baseLow = key.Tier == 0 ? 22 : 12;
+        int baseMid = key.Tier == 0 ? 10 : 5;
+        int baseHigh = key.Tier == 0 ? 6 : 3;
+        int lowSlots = Math.Max(1, (int)Math.Round(baseLow * _detailScale));
+        int midSlots = Math.Max(1, (int)Math.Round(baseMid * _detailScale));
+        int highSlots = Math.Max(1, (int)Math.Round(baseHigh * _detailScale));
         int totalSlots = lowSlots + midSlots + highSlots;
         ShaderMaterial material = key.Tier == 0 ? _nearMaterial! : _farMaterial!;
 
@@ -642,7 +674,8 @@ public sealed partial class Cloudscape : Node3D
 
     private List<GlobePuff> BuildGlobeTile(GlobeRender globe, TileKey key, double tileSize)
     {
-        int count = key.Tier == 0 ? _profile.NearCloudsPerTile : _profile.FarCloudsPerTile;
+        int baseCount = key.Tier == 0 ? _profile.NearCloudsPerTile : _profile.FarCloudsPerTile;
+        int count = Math.Max(1, (int)Math.Round(baseCount * _detailScale));
         float minSize = key.Tier == 0 ? _profile.NearMinSize : _profile.FarMinSize;
         float maxSize = key.Tier == 0 ? _profile.NearMaxSize : _profile.FarMaxSize;
         ShaderMaterial material = key.Tier == 0 ? _nearMaterial! : _farMaterial!;
@@ -964,6 +997,10 @@ public sealed partial class Cloudscape : Node3D
 
             float puff = size * random.RandfRange(0.65f, 1.0f);
             puffMesh.Scale = new Vector3(puff / TextureSize, puff * 0.62f / TextureSize, 1.0f);
+            int flatIndex = _flatPuffs.Count;
+            int threshold = Math.Clamp((int)Math.Round(16.0 * Math.Min(_detailScale, 1.0)), 1, 16);
+            puffMesh.Visible = (flatIndex & 15) < threshold;
+            _flatPuffs.Add(puffMesh);
             AddChild(puffMesh);
         }
     }
