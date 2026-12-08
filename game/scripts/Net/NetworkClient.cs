@@ -15,8 +15,11 @@ public sealed partial class NetworkClient : Node
     public event Action<byte[]>? SnapshotPacketReceived;
     public event Action<string>? AuthenticationFailed;
 
-    /// <summary>Raised when the server's weather preset + session seed arrive (spec 0012 step 7).</summary>
+    /// <summary>Raised when the server's legacy weather preset + session seed arrive (spec 0012 step 7).</summary>
     public event Action<NetWeather>? WeatherReceived;
+
+    /// <summary>Raised when the server's full regional weather-map preset + session seed arrive (spec 0024 Phase 2).</summary>
+    public event Action<NetWeatherMap>? WeatherMapReceived;
 
     /// <summary>Server-owned defensive-gun fire event (spec 0011 S2b goal 4), for the tracer/flash.</summary>
     public event Action<NetGunnerFire>? GunnerFireReceived;
@@ -210,6 +213,11 @@ public sealed partial class NetworkClient : Node
             case NetProtocol.TypeWeather when NetProtocol.TryDecodeWeather(
                 packet, out NetWeather weather):
                 WeatherReceived?.Invoke(weather);
+                break;
+
+            case NetProtocol.TypeWeatherMap when NetProtocol.TryDecodeWeatherMap(
+                packet, out NetWeatherMap weatherMap):
+                WeatherMapReceived?.Invoke(weatherMap);
                 break;
 
             case NetProtocol.TypeGunnerFire when NetProtocol.TryDecodeGunnerFire(

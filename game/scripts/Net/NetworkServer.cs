@@ -91,6 +91,11 @@ public sealed partial class NetworkServer : Node
 
     private static readonly WeatherPreset CalmWeather =
         new("calm", 0.0, 0.0, 1.0 / 7.0, 200.0, 0.0, 100.0, 0.0);
+    private static readonly TerrainOrigin DefaultWeatherOrigin = new()
+    {
+        Easting = AirfieldCatalog.DefaultEuropeOriginEasting,
+        Northing = AirfieldCatalog.DefaultEuropeOriginNorthing,
+    };
     private SceneMultiplayer _multiplayer = null!;
     private double _accumulator;
     private uint _tick;
@@ -490,18 +495,29 @@ public sealed partial class NetworkServer : Node
         _destructionScheduler.AddPeer(peerId);
 
         NetPlayerState state = PlayerState(player);
-        byte[] weather = NetProtocol.EncodeWeather(_weather, _weatherSeed);
+        byte[]? weather = System.Text.Encoding.UTF8.GetByteCount(_weather.Name) <= 255
+            ? NetProtocol.EncodeWeather(_weather, _weatherSeed)
+            : null;
+        byte[] weatherMap = NetProtocol.EncodeWeatherMap(_weather, _weatherSeed);
         byte[] welcome = IsGlobe ? GlobeNetProtocol.EncodeWelcome(playerId, state, loadout?.Name ?? "")
             : NetProtocol.EncodeWelcome(playerId, state);
         if (IsGlobe)
-            _multiplayer.SendBytes(weather, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
+        {
+            if (weather is not null)
+                _multiplayer.SendBytes(weather, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
+            _multiplayer.SendBytes(weatherMap, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
+        }
         _multiplayer.SendBytes(welcome, (int)peerId,
             MultiplayerPeer.TransferModeEnum.Reliable, 0);
 
         // Keep the legacy weather ordering. Globe sends it first so the client can
         // initialise prediction with the session's aircraft seed at welcome.
         if (!IsGlobe)
-            _multiplayer.SendBytes(weather, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
+        {
+            if (weather is not null)
+                _multiplayer.SendBytes(weather, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
+            _multiplayer.SendBytes(weatherMap, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
+        }
 
         // Spec 0022 D3.3: send destruction compatibility handshake on Channel 0 reliable right
         // after Welcome/Weather. Legacy types 1..17 remain byte-identical.
@@ -940,32 +956,18 @@ public sealed partial class NetworkServer : Node
     }
 
     /// <summary>
-    /// Samples the server-owned weather preset at the aircraft's height above the
-    /// terrain and feeds the air-relative airflow (spec 0012 step 7). Calm leaves both
-    /// at zero, so the default (calm) server is byte-identical to the pre-spec path.
+    /// Samples the server-owned weather preset at the aircraft's geodetic position and
+    /// height above terrain (spec 0012 step 7 + spec 0024 regional weather). Calm leaves
+    /// both at zero, so the default (calm) server is byte-identical to the pre-spec path.
     /// </summary>
-    private void ApplyWeather(AircraftSimulator sim, IGroundSurface ground, GlobeFlight? globe = null)
-    {
-        if (_weather.SurfaceWindSpeedMs <= 0.0
-            && _weather.SurfaceTurbulence <= 0.0
-            && _weather.TurbulenceFloor <= 0.0)
-        {
-            sim.WindVelocityEnu = Vec3.Zero;
-            sim.TurbulenceIntensity = 0.0;
-            return;
-        }
-
-        double agl = globe is not null
-            ? globe.HeightAboveGround
-            : WeatherPreset.WindAltitudeAgl(
-                sim.State.AltitudeMeters,
-                ground.HeightAt(sim.State.Position.X, sim.State.Position.Y));
-        Vec3 wind = _weather.WindAt(agl);
-        sim.WindVelocityEnu = globe is not null
-            ? globe.TrueEnuToLocal(wind)
-            : wind;
-        sim.TurbulenceIntensity = _weather.TurbulenceAt(agl);
-    }
+    private void ApplyWeather(AircraftSimulator sim, IGroundSurface ground, GlobeFlight? globe = null) =>
+        WeatherPresetDiscovery.ApplyWeatherToSim(
+            sim,
+            _weather,
+            ground,
+            GlobeOrigin ?? DefaultWeatherOrigin,
+            _simStep / 240.0,
+            globe);
 
     private AircraftState SpawnState(byte playerId, AircraftDefinition definition, IGroundSurface terrain)
     {
