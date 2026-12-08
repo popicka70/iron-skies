@@ -70,6 +70,7 @@ public partial class Main : Node3D
     private ForestStreamer _forests = null!;
     private StructureStreamer _structures = null!;
     private AirfieldStreamer _airfields = null!;
+    private Cloudscape? _clouds;
     private Node3D _worldRoot = null!;
     private readonly RenderOrigin _renderOrigin = new();
     private MountainPatchManager? _patchManager;
@@ -1720,21 +1721,25 @@ public partial class Main : Node3D
         // aircraft's height above the terrain once per frame (the field varies over
         // minutes, so per-frame is ample) and feed the air-relative airflow. Calm (the
         // default) leaves wind and turbulence at zero, so the pre-spec path is
-        // byte-identical.
-        ApplyWeather(_sim);
-        foreach (Enemy enemy in _enemies)
+        // byte-identical. In --globe mode, weather is sampled per tick inside the step
+        // loop in each aircraft's local-level tangent frame (GlobeFlight.Axes).
+        if (!_globe)
         {
-            ApplyWeather(enemy.Sim);
-        }
+            ApplyWeather(_sim);
+            foreach (Enemy enemy in _enemies)
+            {
+                ApplyWeather(enemy.Sim);
+            }
 
-        foreach (Bomber bomber in _bombers)
-        {
-            ApplyWeather(bomber.Sim);
-        }
+            foreach (Bomber bomber in _bombers)
+            {
+                ApplyWeather(bomber.Sim);
+            }
 
-        foreach (Wingman wingman in _wingmen)
-        {
-            ApplyWeather(wingman.Sim);
+            foreach (Wingman wingman in _wingmen)
+            {
+                ApplyWeather(wingman.Sim);
+            }
         }
 
         if (_perfBox)
@@ -1804,6 +1809,11 @@ public partial class Main : Node3D
                     _sim.State, _sim.Telemetry, PhysicsDt);
             }
 
+            if (_globe)
+            {
+                ApplyWeather(_sim, _globeFlight);
+            }
+
             if (_recordPath is not null && _recordInitial is not null)
             {
                 _recordFrames.Add(playerControls);
@@ -1867,6 +1877,11 @@ public partial class Main : Node3D
 
             foreach (Enemy enemy in _enemies)
             {
+                if (_globe)
+                {
+                    ApplyWeather(enemy.Sim, enemy.Globe);
+                }
+
                 enemy.Sim.Damage.SetComponents(
                     enemy.Target.EngineDamage,
                     enemy.Target.ControlDamage,
@@ -1890,6 +1905,11 @@ public partial class Main : Node3D
 
             foreach (Bomber bomber in _bombers)
             {
+                if (_globe)
+                {
+                    ApplyWeather(bomber.Sim, bomber.Globe);
+                }
+
                 bomber.Sim.Damage.SetComponents(
                     bomber.Target.EngineDamage,
                     bomber.Target.ControlDamage,
@@ -1914,6 +1934,11 @@ public partial class Main : Node3D
 
             foreach (Wingman wingman in _wingmen)
             {
+                if (_globe)
+                {
+                    ApplyWeather(wingman.Sim, wingman.Globe);
+                }
+
                 Controls wingControls;
                 if (wingman.Sim.Destroyed)
                 {
@@ -2147,6 +2172,11 @@ public partial class Main : Node3D
             _message.Visible = false;
         }
         _viewRange.Tick(delta);
+        if (_renderOrigin.Globe is { } rangeGlobe)
+        {
+            _clouds?.SetOuterRange(
+                rangeGlobe, _renderOrigin.East, _renderOrigin.North, _viewRange.OuterMeters);
+        }
 
         _terrain.SetFocus(SimBridge.ToGodot(_sim.State.Position));
         long osmStart = Stopwatch.GetTimestamp();
@@ -4935,6 +4965,11 @@ public partial class Main : Node3D
         _stepClock.Reset();
         // Set the far range before the prewarm builds the first far mesh.
         _viewRange.UpdateViewRange(force: true);
+        if (_renderOrigin.Globe is { } resetGlobe)
+        {
+            _clouds?.UpdateGlobe(
+                resetGlobe, _renderOrigin.East, _renderOrigin.North, _viewRange.OuterMeters);
+        }
         _terrain.Prewarm(SimBridge.ToGodot(_sim.State.Position));
         _osm.SetFocus(
             _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
@@ -6467,12 +6502,15 @@ public partial class Main : Node3D
         _worldRoot.AddChild(_airfields);
         if (!HasUserFlag("--no-clouds"))
         {
-            var clouds = new Cloudscape();
-            clouds.Build(
+            _clouds = new Cloudscape();
+            _clouds.Build(
+                clouds: 180,
                 tint: SkyAtmosphereApplier.ToColor(_atmosphere.CloudTint, 0.90f),
                 atmosphere: _atmosphere,
-                sunDirection: _sun?.GlobalTransform.Basis.Z.Normalized());
-            _worldRoot.AddChild(clouds);
+                sunDirection: _sun?.GlobalTransform.Basis.Z.Normalized(),
+                globe: _renderOrigin.Globe,
+                weather: _weatherPreset);
+            _worldRoot.AddChild(_clouds);
         }
 
         LoadingScreen.Step("Filling rivers and lakes");
@@ -6671,14 +6709,30 @@ public partial class Main : Node3D
 
     /// <summary>
     /// Samples the selected preset at the aircraft's height above the terrain and feeds
-    /// the air-relative airflow (spec 0012 step 7). Calm leaves both at zero.
+    /// the air-relative airflow (spec 0012 step 7). Calm leaves both at zero. In
+    /// <c>--globe</c> mode, transforms the true-north meteorological wind into
+    /// <see cref="GlobeFlight.Axes"/> using the aircraft's geodetic position and curved AGL.
     /// </summary>
-    private void ApplyWeather(AircraftSimulator sim)
+    private void ApplyWeather(AircraftSimulator sim, GlobeFlight? globe = null)
     {
-        double agl = WeatherPreset.WindAltitudeAgl(
-            sim.State.AltitudeMeters,
-            _ground.HeightAt(sim.State.Position.X, sim.State.Position.Y));
-        sim.WindVelocityEnu = _weatherPreset.WindAt(agl);
+        if (_weatherPreset.SurfaceWindSpeedMs <= 0.0
+            && _weatherPreset.SurfaceTurbulence <= 0.0
+            && _weatherPreset.TurbulenceFloor <= 0.0)
+        {
+            sim.WindVelocityEnu = Vec3.Zero;
+            sim.TurbulenceIntensity = 0.0;
+            return;
+        }
+
+        double agl = globe is not null
+            ? globe.HeightAboveGround
+            : WeatherPreset.WindAltitudeAgl(
+                sim.State.AltitudeMeters,
+                _ground.HeightAt(sim.State.Position.X, sim.State.Position.Y));
+        Vec3 wind = _weatherPreset.WindAt(agl);
+        sim.WindVelocityEnu = globe is not null
+            ? globe.TrueEnuToLocal(wind)
+            : wind;
         sim.TurbulenceIntensity = _weatherPreset.TurbulenceAt(agl);
     }
 
@@ -7505,7 +7559,13 @@ public partial class Main : Node3D
             _worldRoot.Position = _renderOrigin.WorldNodePosition;
         }
 
-        _renderOrigin.Globe?.Rebase(_renderOrigin.East, _renderOrigin.North);
+        if (_renderOrigin.Globe is { } globe)
+        {
+            globe.Rebase(_renderOrigin.East, _renderOrigin.North);
+            _clouds?.UpdateGlobe(
+                globe, _renderOrigin.East, _renderOrigin.North,
+                _viewRange?.OuterMeters ?? TerrainWorld.DefaultViewRangeMeters);
+        }
         _terrain?.SetRenderOrigin(_renderOrigin);
     }
 

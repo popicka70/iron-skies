@@ -77,6 +77,7 @@ public sealed partial class Airfield : Node3D
     private ShaderMaterial? _windsockMaterial;
     private Func<WeatherPreset?>? _weatherProvider;
     private double _windsockTime;
+    private double _globeConvergenceRad;
 
     // West-side dispersal apron bays (exact multiples of the 10 m runway longitudinal grid
     // so the Runway and Apron meshes share a watertight, zero-overlap seam at x = -22 m).
@@ -246,6 +247,10 @@ public sealed partial class Airfield : Node3D
         Vec3 wind = preset is not null
             ? preset.WindAt(AirfieldWindsockModel.MastHeightMeters)
             : Vec3.Zero;
+        if (_globeConvergenceRad != 0.0)
+        {
+            wind = GlobeWindMapping.TrueEnuToGridEnu(wind, _globeConvergenceRad);
+        }
         double turbulence = preset is not null
             ? preset.TurbulenceAt(AirfieldWindsockModel.MastHeightMeters)
             : 0.0;
@@ -280,7 +285,9 @@ public sealed partial class Airfield : Node3D
 
     internal void ProjectRunway(GlobeRender globe)
     {
+        _globeConvergenceRad = globe.ConvergenceAt(_placement.CenterEast, _placement.CenterNorth);
         globe.Place(this, _placement.CenterEast, _placement.CenterNorth, absoluteVertices: false);
+        UpdateWindsocks(0.0);
         var anchor = globe.UnitAt(_placement.CenterEast, _placement.CenterNorth).Basis;
         foreach (string name in DrapedMeshNames)
         {
