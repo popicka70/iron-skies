@@ -301,3 +301,16 @@ quarters show the lowered double-wing controls.
   integration beyond the gallery/selection entries.
 - The one-engine-out test uses a heading feedback rudder (a pilot would); the
   raw fixed-trim drift is larger, as the 6° toe-out intends.
+
+## Spec 0023 Handling & Envelope Validation
+
+Verified by `FleetEnvelopeTests` (`240 Hz`, ISA calm air, clean config unless noted):
+
+| Category | Measured | Target / Acceptance |
+| --- | --- | --- |
+| Hands-off cruise (`2,000 m`, `60 s`, `80% Vmax` = `222.2 km/h`) | `max|p| = 0.0220 °/s`, `max|phi| = 0.798°`, `max|beta| = 0.060°` | `|p| <= 0.05 °/s`, `|phi| <= 3.0°`, `|beta| <= 0.3°` |
+| Modal damping (`2,000 m`, `85% Vmax` = `236.0 km/h`) | Dutch roll `ζ_d = 0.241` (`ζ_d·ω_nd = 0.672 rad/s`), short period `ζ_sp = 0.783` | `ζ_d >= 0.19`, `ζ_d·ω_nd >= 0.35`, `ζ_sp ∈ [0.35, 1.30]` |
+| Hard turn (`2.2 G` / `2.4 G` coord, `2.2 G` uncoord) | `3G` coord `|β_max| = 0.21°`, `p_p2p = 0.23 °/s`, `q_p2p = 0.05 °/s` (`2.4G`: `|β_max| = 0.21°`) | `|β_max| <= 2.5°`, `p_p2p <= 1.5 °/s`, `q_p2p <= 0.5 °/s` |
+| Roll rate (`1,000 m`, `300/450/600/700 km/h` IAS) | `14.5 / 17.7 / 17.0 / 15.6 °/s` (`700 km/h` = `15.6 °/s`) | Dynamic-pressure stiffening + class envelope |
+| Stall & spin (`3,000 m`) | Buffet margin `2.8°` (`12.2°` vs `15.0°` stall), `1G/3G` pre-stall `|p| = 0.8/0.0 °/s`, spin `max|r| = 16.3 °/s`, recovery loss `24.6 m` | Pre-stall buffet `1°–3°`, smooth break, loss `<= 300 m` |
+| Landing, trim & flat takeoff | `3 m/s` rebound `0.000 m`, rollout `Δhdg = 0.98°`, flap+gear `maxUpVz = 0.62 m/s`, takeoff `413 m` (`tick 4811`, hash `2FCACCA6352A530F`) | Rebound `< 0.50 m`, `Δhdg < 5.0°`, `maxUpVz <= 3.0 m/s` |

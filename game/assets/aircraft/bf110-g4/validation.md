@@ -222,3 +222,16 @@ against the old crossbar); the twin-engine types run 23–26k.
   reported above.
 - The published 4.18 m overall height is not reproduced (see Shape); the
   drawing's 2.38 m fin-top-to-belly is.
+
+## Spec 0023 Handling & Envelope Validation
+
+Verified by `FleetEnvelopeTests` (`240 Hz`, ISA calm air, clean config unless noted):
+
+| Category | Measured | Target / Acceptance |
+| --- | --- | --- |
+| Hands-off cruise (`2,000 m`, `60 s`, `80% Vmax` = `393.0 km/h`) | `max|p| = 0.0497 °/s`, `max|phi| = 1.833°`, `max|beta| = 0.024°` | `|p| <= 0.05 °/s`, `|phi| <= 3.0°`, `|beta| <= 0.3°` |
+| Modal damping (`2,000 m`, `85% Vmax` = `417.6 km/h`) | Dutch roll `ζ_d = 0.231` (`ζ_d·ω_nd = 0.808 rad/s`), short period `ζ_sp = 0.462` | `ζ_d >= 0.19`, `ζ_d·ω_nd >= 0.35`, `ζ_sp ∈ [0.35, 1.30]` |
+| Hard turn (`3.0 G` / `3.4 G` coord, `3.0 G` uncoord) | `3G` coord `|β_max| = 0.18°`, `p_p2p = 0.61 °/s`, `q_p2p = 0.07 °/s` (`3.4G`: `|β_max| = 0.20°`) | `|β_max| <= 2.5°`, `p_p2p <= 1.5 °/s`, `q_p2p <= 0.5 °/s` |
+| Roll rate (`1,000 m`, `300/450/600/700 km/h` IAS) | `22.7 / 31.4 / 30.7 / 27.4 °/s` (`700 km/h` = `27.4 °/s`) | Dynamic-pressure stiffening + class envelope |
+| Stall & spin (`3,000 m`) | Buffet margin `2.0°` (`13.0°` vs `15.0°` stall), `1G/3G` pre-stall `|p| = 2.0/0.0 °/s`, spin `max|r| = 22.5 °/s`, recovery loss `91.4 m` | Pre-stall buffet `1°–3°`, smooth break, loss `<= 300 m` |
+| Landing, trim & flat takeoff | `3 m/s` rebound `0.000 m`, rollout `Δhdg = 0.06°`, flap+gear `maxUpVz = 0.86 m/s`, takeoff `849 m` (`tick 5627`, hash `2ED166480051F96A`) | Rebound `< 0.50 m`, `Δhdg < 5.0°`, `maxUpVz <= 3.0 m/s` |

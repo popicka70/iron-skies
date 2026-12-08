@@ -59,3 +59,16 @@ python3 tools/gen_mosquito_aero.py
 dotnet test --filter FullyQualifiedName~MosquitoFb6
 godot --headless --path game scenes/Main.tscn -- --takeoff-test --takeoff-trace --aircraft mosquito-fb6 --start-location airfield
 ```
+
+## Spec 0023 Handling & Envelope Validation
+
+Verified by `FleetEnvelopeTests` (`240 Hz`, ISA calm air, clean config unless noted):
+
+| Category | Measured | Target / Acceptance |
+| --- | --- | --- |
+| Hands-off cruise (`2,000 m`, `60 s`, `80% Vmax` = `428.8 km/h`) | `max|p| = 0.0145 °/s`, `max|phi| = 0.612°`, `max|beta| = 0.004°` | `|p| <= 0.05 °/s`, `|phi| <= 3.0°`, `|beta| <= 0.3°` |
+| Modal damping (`2,000 m`, `85% Vmax` = `455.6 km/h`) | Dutch roll `ζ_d = 0.231` (`ζ_d·ω_nd = 0.979 rad/s`), short period `ζ_sp = 0.504` | `ζ_d >= 0.19`, `ζ_d·ω_nd >= 0.35`, `ζ_sp ∈ [0.35, 1.30]` |
+| Hard turn (`3.0 G` / `4.0 G` coord, `3.0 G` uncoord) | `3G` coord `|β_max| = 0.21°`, `p_p2p = 0.38 °/s`, `q_p2p = 0.05 °/s` (`4.0G`: `|β_max| = 0.23°`) | `|β_max| <= 2.5°`, `p_p2p <= 1.5 °/s`, `q_p2p <= 0.5 °/s` |
+| Roll rate (`1,000 m`, `300/450/600/700 km/h` IAS) | `49.1 / 67.2 / 69.7 / 64.0 °/s` (`700 km/h` = `64.0 °/s`) | Dynamic-pressure stiffening + class envelope |
+| Stall & spin (`3,000 m`) | Buffet margin `2.2°` (`12.8°` vs `15.0°` stall), `1G/3G` pre-stall `|p| = 1.1/0.0 °/s`, spin `max|r| = 38.8 °/s`, recovery loss `117.0 m` | Pre-stall buffet `1°–3°`, smooth break, loss `<= 300 m` |
+| Landing, trim & flat takeoff | `3 m/s` rebound `0.000 m`, rollout `Δhdg = 0.03°`, flap+gear `maxUpVz = 0.96 m/s`, takeoff `822 m` (`tick 5428`, hash `4C59918FF8E2B154`) | Rebound `< 0.50 m`, `Δhdg < 5.0°`, `maxUpVz <= 3.0 m/s` |

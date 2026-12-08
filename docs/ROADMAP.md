@@ -52,12 +52,12 @@ simulation runs at 240 Hz with a stable 60 FPS render; CI is green on both OSes.
 - [x] Impact effects, decals and fleet contrails (all 26 aircraft via `FleetContrailModel` / `FleetContrailFx`)
 - Wind, turbulence, gusts
 - Validation harness: compare climb/speed/turn/stall vs published data
-- [ ] **Advanced flight characteristics and stability ([spec 0023](specs/0023-flight-handling-and-stability.md)):**
+- [x] **Advanced flight characteristics and stability ([spec 0023](specs/0023-flight-handling-and-stability.md)):**
       hands-off cruise stability via asymmetric airframe rigging (`finOffsetDeg`, `engineSideCantDeg`,
       `wingWashInDiffDeg`, P-factor/swirl), MIL-F-8785C Level 1 dynamic stability (`ClR`, `CnP`,
       `CyR`, `CmAlphaDot`) to eliminate hard-turn wobbling, high-Q control stiffening, smooth
       pre-stall buffet/wing-drop/spin dynamics, and flap/gear trim + differential braking across all
-      26 aircraft. Research audit complete in
+      26 aircraft (`FleetEnvelopeTests` 184/184 green). Research audit in
       [`docs/research/flight-handling-and-stability.md`](research/flight-handling-and-stability.md).
 - [x] **Regional variable weather and continental weather maps ([spec 0024](specs/0024-regional-variable-weather.md)):**
       continental weather maps across Europe (wind, clouds, thunderstorms, fog, rain, snowstorms)
@@ -206,17 +206,11 @@ continuous streaming.
       interest rings 3/8/24/42 km), procedural gutted/rubble kit meshes and an L2 damage mask; 6 phases in
       [spec 0022](specs/0022-destructible-buildings.md). Owner decisions 2026-12-07: 1,024 tracked buildings
       per cell, bridges/dams later, session-only state, bombs and rockets only (no gun damage).
-- [ ] **Photorealistic exterior aircraft** (owner, 2026-12-06): the exterior models are malformed (best today:
-      Spitfire, B-24, Bf 109 G — still cartoonish). Re-audit every type against its blueprints (spec 0006/0011
-      geometry gates), fix the shapes, then a texture-led photoreal pass (PBR materials, panel lines, rivets,
-      weathering, period markings) with the Spitfire as the first hero, judged against reference photos like
-      the cockpit lanes (spec 0016).
-      **Research first, no rebuild without the owner's go-ahead** (owner, 2026-12-06): collect and verify the data
-      before any modelling — open-licence 3D models (public domain/CC0/CC BY; reuse is preferred over modelling),
-      drawings, manuals, photos, colour standards, surface-detail maps — per type, with a completeness score. No
-      aircraft is rebuilt or re-textured until the owner approves that type's data. Research lane:
-      `docs/research/aircraft-photoreal/` (2026-12-06, Antigravity) — data completeness register
-      and open-licence source audit for all 26 types: [`README.md`](research/aircraft-photoreal/README.md).
+- [ ] **Photorealistic exterior aircraft — redo types with reference models in repo** (owner, 2026-12-06; owner go-ahead 2026-12-08 for types with open-licensed models in `art/reference-models/`): only `spitfire-mk9` (`mgg8` MH434 CC0) was rebuilt end-to-end so far; redo the remaining aircraft that already have verified CC0/CC BY 3D base models in `art/reference-models/` (`fw190-a8`, `me262-a1a`, `p51d-25`, `bf109-g6`, `mosquito-fb6`, `tempest-v`), matching the Spitfire showcase pipeline (`build_*.py`, split control surfaces/gear/canopy, 4K PBR skins, gallery snapshots, `check_licenses.py`, `blueprint_score.py`). Full 26-type source register: [`docs/research/aircraft-photoreal/README.md`](research/aircraft-photoreal/README.md).
+- [ ] **HUD cleanup & graphical compass** (owner, 2026-12-08): hide the top-left text info/telemetry block whenever the graphical HUD is visible, and add a graphical heading compass to the HUD (both flat and `--globe` true headings).
+- [ ] **Cockpit FOV zoom control** (owner, 2026-12-08): support cockpit FOV adjustment in two modes selectable in Settings — default **3 predefined FOV positions** bound to suitable hotkeys (Wide / Normal / Zoomed Gunsight), or continuous **joystick/HOTAS axis** control.
+- [ ] **Single-mission Time of Day / night flight** (owner, 2026-12-08): add a Time of Day selector (including Night) to the Single Mission launch dialog (`Launcher.cs`), wired into `--time-of-day` so night sorties launch cleanly from the UI.
+- [ ] **North Africa map expansion** (owner, 2026-12-08): expand continental map coverage south across the Mediterranean into North Africa (already inside `theatres/europe-1944/theatre.toml` `south = 25.0° N` base image) — DEM/Sentinel-2 ortho tiles, Geofabrik North Africa OSM extracts, structures/airfields/landmarks (Tunisia, Libya, Egypt, Malta corridor), and starts.
 - [x] **Localisation framework (English first)**: engine-free `LocalizationCatalog` (`src/IronSkies.FlightModel/Control/LocalizationModel.cs`) with deterministic fallback (`requested -> fallback_code -> en -> key`), safe placeholder formatting, zero-allocation cached `Translate`, canonical `game/assets/locale/en.json`, `res://assets/locale/*.json` + `user://locale/` discovery (`LocalizationService.cs`), `GameSettings.Language` + `--lang` override, live Settings `Language` selector, and `17-localisation-settings.jpg` showcase (`LocalizationModelTests`).
 - [x] **Installer/archives, auto-update check (optional), crash reporting (opt-in)**: Linux/Windows release & minimal exports (`tools/export_builds.sh`), SHA-256 terrain pack installer (`tools/fetch_assets.py`), engine-free SemVer 2.0.0 manifest verifier (`UpdateCheckModel`), privacy-scrubbed diagnostic exporter (`CrashReportBundle`, `DiagnosticEventRing`, `CrashReporterService`), strictly opt-in settings (`CrashReportingEnabled`/`AutoUpdateCheckEnabled` default `false`), and offline CLI verification (`--write-diagnostic-bundle`, `--check-update-url`).
 - Store pages (itch.io; Steam only if the project chooses to pay the fee)

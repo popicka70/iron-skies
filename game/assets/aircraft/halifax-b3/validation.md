@@ -65,3 +65,16 @@ lift-off flag at **309 m / 44.3 m/s**. The take-off gate completed at
 tick 4848, hash `67444952666A9255`. Maximum-weight data card distance
 is 1,000 yd over 50 ft; the in-game flight is lighter and not a matched
 distance validation. No shared take-off logic was changed.
+
+## Spec 0023 Handling & Envelope Validation
+
+Verified by `FleetEnvelopeTests` (`240 Hz`, ISA calm air, clean config unless noted):
+
+| Category | Measured | Target / Acceptance |
+| --- | --- | --- |
+| Hands-off cruise (`2,000 m`, `60 s`, `80% Vmax` = `319.2 km/h`) | `max|p| = 0.0044 °/s`, `max|phi| = 0.208°`, `max|beta| = 0.003°` | `|p| <= 0.05 °/s`, `|phi| <= 3.0°`, `|beta| <= 0.3°` |
+| Modal damping (`2,000 m`, `85% Vmax` = `339.1 km/h`) | Dutch roll `ζ_d = 0.245` (`ζ_d·ω_nd = 0.542 rad/s`), short period `ζ_sp = 0.598` | `ζ_d >= 0.19`, `ζ_d·ω_nd >= 0.35`, `ζ_sp ∈ [0.35, 1.30]` |
+| Hard turn (`2.1 G` / `2.2 G` coord, `2.1 G` uncoord) | `3G` coord `|β_max| = 0.71°`, `p_p2p = 0.63 °/s`, `q_p2p = 0.12 °/s` (`2.2G`: `|β_max| = 0.71°`) | `|β_max| <= 2.5°`, `p_p2p <= 1.5 °/s`, `q_p2p <= 0.5 °/s` |
+| Roll rate (`1,000 m`, `300/450/600/700 km/h` IAS) | `27.5 / 34.9 / 31.5 / 26.7 °/s` (`700 km/h` = `26.7 °/s`) | Dynamic-pressure stiffening + class envelope |
+| Stall & spin (`3,000 m`) | Buffet margin `2.5°` (`13.5°` vs `16.0°` stall), `1G/3G` pre-stall `|p| = 0.5/0.0 °/s`, spin `max|r| = 17.2 °/s`, recovery loss `134.6 m` | Pre-stall buffet `1°–3°`, smooth break, loss `<= 300 m` |
+| Landing, trim & flat takeoff | `3 m/s` rebound `0.000 m`, rollout `Δhdg = 0.06°`, flap+gear `maxUpVz = 2.57 m/s`, takeoff `822 m` (`tick 5922`, hash `FAB81A45EDDCAF0B`) | Rebound `< 0.50 m`, `Δhdg < 5.0°`, `maxUpVz <= 3.0 m/s` |
