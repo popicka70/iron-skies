@@ -11,9 +11,9 @@
       "datum_sha256": "8f9e8d8ffefaf67e6d7f9a18bb9ffb0e4f509c0c150a7cc09881021cc4e7f674"
     },
     "c47": {
-      "distance_m": 695.151,
-      "tick": 6928,
-      "hash": "1B1F073C9ACF3BF9",
+      "distance_m": 695.333,
+      "tick": 6929,
+      "hash": "DFFF61FBD24CCA94",
       "runway": "normandy-airfield-north",
       "terrain_sha256": "6f39cc8bdff978e8aad1f1a7d0bbf71c100a20afe1dc2f7da2c166a76c75e62b",
       "datum_sha256": "8f9e8d8ffefaf67e6d7f9a18bb9ffb0e4f509c0c150a7cc09881021cc4e7f674"
@@ -21,7 +21,7 @@
     "p38j": {
       "distance_m": 1156.321,
       "tick": 7284,
-      "hash": "445E962876036EE4",
+      "hash": "F2EF217E22A02695",
       "runway": "normandy-airfield-north",
       "terrain_sha256": "6f39cc8bdff978e8aad1f1a7d0bbf71c100a20afe1dc2f7da2c166a76c75e62b",
       "datum_sha256": "8f9e8d8ffefaf67e6d7f9a18bb9ffb0e4f509c0c150a7cc09881021cc4e7f674"
