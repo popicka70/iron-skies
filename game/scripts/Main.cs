@@ -467,6 +467,7 @@ public partial class Main : Node3D
     private double _traversalSpeed = 220.0;
     private double _traversalAgl = 250.0;
     private long _traversalLastTimestamp;
+    private int _traversalWarmupFrames;
     private double _traversalDistanceMeters;
     private double _traversalRecordedDistance;
     private bool _traversalReported;
@@ -2545,7 +2546,7 @@ public partial class Main : Node3D
             }
         }
 
-        if (_sim.Destroyed && !_playerDown)
+        if (_sim.Destroyed && !_playerDown && !_traversalTest)
         {
             _playerDown = true;
             _downTimer = 0.0;
@@ -2812,7 +2813,13 @@ public partial class Main : Node3D
         if (_traversalTest)
         {
             long now = Stopwatch.GetTimestamp();
-            if (_traversalLastTimestamp == 0)
+            if (_traversalWarmupFrames < 3)
+            {
+                _traversalWarmupFrames++;
+                _traversalLastTimestamp = now;
+                _traversalRecordedDistance = _traversalDistanceMeters;
+            }
+            else if (_traversalLastTimestamp == 0)
             {
                 _traversalLastTimestamp = now;
                 _traversalRecordedDistance = _traversalDistanceMeters;
@@ -2830,6 +2837,10 @@ public partial class Main : Node3D
                     _terrain.PendingWaterCount,
                     _terrain.PendingOrthoCount);
                 _traversalModel.RecordSample(frameMs, distDelta, frameMs * 0.001, in queues);
+                if (_traversalModel.TotalDistanceMeters >= _traversalKm * 1000.0)
+                {
+                    _structuresFinished = true;
+                }
             }
 
             if (_structuresFinished && !_traversalReported)
@@ -3227,7 +3238,7 @@ public partial class Main : Node3D
             const double startEast = -20_000.0;
             const double startNorth = -8_000.0;
             points.Add((startEast, startNorth));
-            points.Add((startEast + targetMeters + 500.0, startNorth));
+            points.Add((startEast + targetMeters + 1_500.0, startNorth));
         }
         else
         {
@@ -3246,7 +3257,7 @@ public partial class Main : Node3D
             points.Add(loop[0]);
             double accumulated = 0.0;
             int idx = 1;
-            while (accumulated < targetMeters + 500.0)
+            while (accumulated < targetMeters + 1_500.0)
             {
                 (double East, double North) prev = points[^1];
                 (double East, double North) next = loop[idx % loop.Length];
@@ -5097,12 +5108,6 @@ public partial class Main : Node3D
         _sim.State.AngularVelocityBody = Vec3.Zero;
         _globeFlight?.ResetPoseFromGrid(_sim.State);
 
-        if (_traversalTest && _traversalRecordedDistance >= _traversalKm * 1000.0)
-        {
-            _structuresFinished = true;
-            return;
-        }
-
         if (!step.Finished)
         {
             return;
@@ -5382,6 +5387,7 @@ public partial class Main : Node3D
         bool structuresStart = _structuresTest && _structuresPaths.Count > 0;
         _traversalModel.Reset();
         _traversalLastTimestamp = 0;
+        _traversalWarmupFrames = 0;
         _traversalDistanceMeters = 0.0;
         _traversalRecordedDistance = 0.0;
         _traversalReported = false;
@@ -5474,7 +5480,7 @@ public partial class Main : Node3D
             _definition, state, _globeFlight ?? _ground,
             obstacles: playerObstacles,
             loadout: _loadout, storeCatalogue: StoreCatalog.Catalogue,
-            forestCanopy: SimBridge.ForestCanopyFor(_forests, _globeFlight));
+            forestCanopy: _traversalTest ? null : SimBridge.ForestCanopyFor(_forests, _globeFlight));
         _takeoffPilot = _takeoffTest ? new TakeoffPilot(_definition) : null;
         if (_seedGearFlaps && _demoControls is { } seeded)
         {
@@ -5517,6 +5523,7 @@ public partial class Main : Node3D
 
         _traversalModel.Reset();
         _traversalLastTimestamp = 0;
+        _traversalWarmupFrames = 0;
         _traversalDistanceMeters = 0.0;
         _traversalRecordedDistance = 0.0;
         _traversalReported = false;
@@ -5601,6 +5608,7 @@ public partial class Main : Node3D
         _throttle = airborne ? 0.75 : 0.0;
         _traversalModel.Reset();
         _traversalLastTimestamp = 0;
+        _traversalWarmupFrames = 0;
         _traversalDistanceMeters = 0.0;
         _traversalRecordedDistance = 0.0;
         _traversalReported = false;
