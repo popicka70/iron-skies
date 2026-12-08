@@ -1,3 +1,4 @@
+import json
 import math
 from pathlib import Path
 import struct
@@ -16,7 +17,7 @@ from build_waterways import (build_profiles, chain_names, connectivity, dem_sour
                              engineered_edge, inland_tiles, round_dock, triangulate,
                              water_excluded, water_kind, waterway_excluded,
                              write_tiles)
-from check_water_seams import edges, read_tile, seam, spans
+from check_water_seams import discover, edges, read_tile, seam, spans
 from review_water import parse_point
 from river_geometry import channel_width, merge_ways, smooth_line, smooth_profile
 
@@ -241,3 +242,42 @@ class HydrographyTests(unittest.TestCase):
         for value in ("seine:2.66", "a:b:48.4", "two words:2:48", "a:2:91"):
             with self.assertRaises(ArgumentTypeError):
                 parse_point(value)
+
+    def test_uphill_shoreline_ditch_does_not_lift_lake(self):
+        nodes = {
+            1: (-100, 0), 2: (20, 0),      # inlet into lake
+            3: (180, 0), 4: (400, 0),       # uphill ditch starting in lake
+            5: (190, 50), 6: (400, 50),     # genuine downhill outlet
+        }
+        ways = [
+            ([1, 2], "Inlet", 20),
+            ([3, 4], "Ditch", 10),
+            ([5, 6], "Outlet", 30),
+        ]
+        lake = box(0, -100, 200, 100)
+
+        def dem(x, y):
+            if y < 25:
+                return 75.0 if x < 0 else (72.0 if x <= 200 else 94.0)
+            return 72.0 if x <= 200 else 60.0
+
+        chains, heights, lakes = build_profiles(nodes, ways, [lake], dem)
+        self.assertAlmostEqual(lakes[0], 72.12)
+        self.assertAlmostEqual(heights[chains[0][5][-1]], 72.12)
+        self.assertAlmostEqual(heights[chains[1][5][0]], 72.12)
+        self.assertAlmostEqual(heights[chains[2][5][0]], 72.12)
+        self.assertLess(heights[chains[2][5][-1]], 70.0)
+
+    def test_owned_tiles_override_earlier_alphabetical_pack_in_discover(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name, owned in (("water-a-1944", None), ("water-b-1944", [[0, 0]])):
+                water_dir = root / name / "water"
+                water_dir.mkdir(parents=True)
+                manifest = {"tiles": [[0, 0]], "connectivity": {}}
+                if owned is not None:
+                    manifest["ownedTiles"] = owned
+                (water_dir / "manifest.json").write_text(json.dumps(manifest))
+                (water_dir / "0_0.water").write_bytes(b"WS01\x00\x00\x00\x00\x00\x00\x00\x00")
+            tiles, _ = discover(root)
+            self.assertEqual(tiles[(0, 0)], root / "water-b-1944" / "water" / "0_0.water")

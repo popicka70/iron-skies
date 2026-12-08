@@ -88,3 +88,51 @@ model_heading_deg = 76.26 # +X along the ring segment, as authored.
 # the grade at the highest ring sample and skirt the gap (opt-in key; absent
 # everywhere else keeps the single-contact placement).
 ground_fit = "max_skirt"
+
+[[landmark]]
+id = "st-johns-warsaw"
+name = "St John's Archcathedral, Warsaw"
+kind = "cathedral"
+source = "osm"
+osm = "way/404052334" # Bazylika archikatedralna sw. Jana Chrzciciela; mid-June 1944 pre-Uprising intact state with Adam Idzkowski's 1837-42 English Neo-Gothic west facade.
+height_m = 28.6 # Steep copper-slate Gothic nave roof ridge (choir ridge 23.2 m, fleche 31.0 m).
+west_towers_m = 38.0 # Central Idzkowski Neo-Gothic screen gable & finial cross; twin inner octagonal crenellated turrets 36.4 m.
+model = "st-johns-warsaw"
+model_heading_deg = 29.261 # +X ENE toward Kanonia polygonal apse (-X WSW facing Swietojanska west porch).
+ground_fit = "max_skirt" # 5.9 m slope across the Old Town terrace (109.4..115.3 m MSL); -10 m plinth skirts cleanly.
+replace_generic = false
+
+[[landmark]]
+id = "warsaw-barbican"
+name = "Warsaw Barbican and Old Town Walls"
+kind = "castle"
+source = "osm"
+osm = "way/249395313" # Barbakan warszawski; mid-June 1944 pre-Uprising state (1937-38 Jan Zachwatowicz partial restoration: 4-arch moat bridge, western walls way/135770018 & way/38091396, Baszta Prochowa way/1564552440, western Barbican arc; eastern full drum & 3 conical roofs belong to 1952-54).
+height_m = 10.7 # Western Barbican gatehouse bastion & crenellated drum parapet (Baszta Prochowa apex 20.4 m).
+model = "warsaw-barbican"
+model_heading_deg = 10.1875 # +X east along Podwale wall, +Y outward NNW over dry moat.
+replace_generic = false
+
+[[landmark]]
+id = "boyen-fortress"
+name = "Boyen Fortress, Gizycko"
+kind = "castle"
+source = "osm"
+osm = "way/175612582" # Twierdza Boyen / Feste Boyen (Lotzen), 1844-56 Prussian six-bastioned brick/earthwork star fortress + 18 interior buildings, intact mid-1944.
+height_m = 14.0 # Carnot walls, earthen rampart crests, and 3-storey interior barracks baked over 25 m geodetic height grid (32 m relief; single-contact origin avoids floating parade ground).
+model = "boyen-fortress"
+model_heading_deg = 22.6783 # +X ENE across Bastion Prawo/Miecz orientation.
+replace_generic = false
+
+[[landmark]]
+id = "branicki-palace"
+name = "Branicki Palace, Bialystok"
+kind = "chateau"
+source = "osm"
+osm = "way/242871669" # Palac Branickich; intact mid-June 1944 Baroque U-shaped palace (burned later 23-27 July 1944 by retreating Wehrmacht).
+height_m = 22.8 # Twin green-copper bulbous dome corner pavilions above corps de logis (zinc ridge 19.3 m, mansard side wings 14.0 m).
+model = "branicki-palace"
+model_heading_deg = 30.7675 # +X ENE across cour d'honneur toward Grand Gate (-X WSW garden front).
+ground_fit = "max_skirt" # 8.0 m garden-to-forecourt slope (136.8..144.8 m MSL); -12 m masonry retaining terrace keeps cour d'honneur level.
+replace_generic = false
+

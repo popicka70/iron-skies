@@ -6405,7 +6405,8 @@ public partial class Main : Node3D
         if (!HasUserFlag("--no-forest-detail"))
             _forests.SetCanopyMaterial(_terrain.ForestCanopyMaterial, _terrain.ForestCanopyLowlandMaterial);
         LoadingScreen.Step("Planting forests");
-        _forests.Build(_heightmap, directory, !HasUserFlag("--no-forests"));
+        _forests.Build(_heightmap, directory, !HasUserFlag("--no-forests"),
+            roadsideEnabled: !HasUserFlag("--no-roadside-trees"), waterMask: waterMask);
         _worldRoot.AddChild(_forests);
         if (_forests.Enabled)
         {

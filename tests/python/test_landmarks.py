@@ -138,3 +138,30 @@ class LandmarkPrecinctDataTests(unittest.TestCase):
                     f"{lpath.parent.parent.name}/{entry.get('id')} span ({span_e:.1f}, {span_n:.1f}) exceeds {MAX_WORLD_SPAN_M}",
                 )
                 self.assertNotEqual(_polygon_signed_area(ring), 0.0)
+
+    def test_prague_silhouette_profiles_preserve_cathedral_step(self):
+        text = PRECINCTS_PATH.read_text(encoding="utf-8")
+        sil_body = _extract_dict_body(
+            text, "Silhouettes", "Dictionary[String, Vector2]"
+        )
+        silhouettes = {}
+        for match in re.finditer(r'"([^"]+)"\s*:\s*Vector2\(([^)]*)\)', sil_body):
+            raw = [float(s.strip()) for s in match.group(2).split(",") if s.strip()]
+            silhouettes[match.group(1)] = (raw[0], raw[1])
+
+        for key in (
+            "prague-castle",
+            "prague-st-vitus",
+            "prague-st-george",
+            "prague-tyn",
+            "prague-old-town-hall",
+        ):
+            self.assertIn(key, silhouettes)
+
+        castle_w, castle_scale = silhouettes["prague-castle"]
+        vitus_w, vitus_scale = silhouettes["prague-st-vitus"]
+        self.assertGreaterEqual(castle_w, 15.0)
+        self.assertLessEqual(castle_scale, 1.5)
+        self.assertLessEqual(vitus_w, 15.0)
+        self.assertGreaterEqual(vitus_scale, 2.4)
+        self.assertLessEqual(vitus_scale, 3.5)

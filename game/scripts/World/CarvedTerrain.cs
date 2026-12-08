@@ -26,6 +26,9 @@ public sealed class CarvedTerrain : ITerrainSource
 
     internal double UncarvedHeightAt(double east, double north) => _base.HeightAt(east, north);
 
+    internal bool IsNearRiver(double east, double north, double marginMeters) =>
+        _carver.IsNearRiver(east, north, marginMeters);
+
     public double HeightAt(double eastMeters, double northMeters) =>
         HeightAt(eastMeters, northMeters, 0, out _);
 
