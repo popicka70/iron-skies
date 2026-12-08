@@ -855,11 +855,11 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
   comparable kept blocks without raising cell ceilings. Review the remaining
   empty urban blocks in Piraeus separately from the port. Support fixed-AGL
   P12 paths in globe mode, then verify the same Athens path with and without fill.
-- [ ] R30b/R30c column 4 follow-ups: the Poltava Round Square and Holy Cross
+- [x] R30b/R30c column 4 follow-ups: the Poltava Round Square and Holy Cross
   Monastery (34.55-34.58 E) belong to `ukraine-west-1944`'s clip and Soroca
   Fortress falls inside the Geofabrik Ukraine border buffer, which
-  `ukraine-west-1944` owns before `moldova-1944`; add them to that lane (or
-  fix the ownership rule) rather than forcing them into these regions.
+  `ukraine-west-1944` owns before `moldova-1944`; added under `ukraine-west-1944`
+  without altering ownership rules.
 - [x] R23 column 4 follow-ups from the region notes: St John's Archcathedral
   and the Warsaw Old Town Barbican/defensive walls (mid-June 1944 pre-Uprising
   state), Kraków Wawel under `poland-west-1944`, Giżycko Boyen Fortress, and
@@ -874,6 +874,7 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 
 ## Changelog
 
+- 2026-12-08 — R30 (`ukraine-west-1944`) column 4 follow-ups: authored `poltava-round-square` (intact 17 m Monument of Glory + 8 September-1943 fire-gutted roofless civic shells), `poltava-holy-cross-monastery` (seven-domed Cathedral + 1786 Bell Tower + Trinity Refectory Church), and `soroca-fortress` (mid-1944 open/roofless circular Dniester limestone fortress prior to 2014–2015 roofs), with `replace_generic = false`, `precincts.tres` Polygons/Silhouettes, isolated `--landmarks-only` rebuild (`14` landmarks, digest `b3284d47…`, `0 issue(s)`), regenerated starts (`414` total), `--globe` noon captures + studio renders in `docs/media/structures/`, and ADR-0015 / PD-CC0-CC BY citations.
 - 2026-12-08 — R23 (`poland-east-1944`) follow-up landmarks: authored `st-johns-warsaw` (1837–42 Idźkowski Neo-Gothic facade, pre-Uprising state), `warsaw-barbican` (1937–38 Zachwatowicz partial restoration + western walls & Baszta Prochowa), `boyen-fortress` (6-bastion star perimeter + 18 interior buildings on 25 m geodetic terrain grid), and `branicki-palace` (intact mid-June 1944 Baroque complex), with precincts/silhouettes in `precincts.tres`, `--landmarks-only` bundle rebuild (`9` landmarks, digest `c70c19f3…`, `0 issue(s)`), regenerated starts (`404` total / `19` Poland), `--globe` noon captures in `docs/media/structures/`, and ADR-0015 / PD-CC0-CC BY citations.
 - 2026-12-07 — on `feature/prague-far-visibility` — Prague Castle & St Vitus far visibility 10–20 km: `LandmarkSilhouette` (`src/IronSkies.FlightModel/World/LandmarkSilhouette.cs`) + `StructureStreamer.cs` now cap vertical silhouette scaling by `min(maxScale, 3.0)` (fixing the bug where `prague-castle` ballooned to 2.5×/78.5 m and swallowed St Vitus), raise far silhouette targets to 8.0 px height / 2.2 px feature width (still 1.0× below 3.5 km), apply `LambertWrap` + targeted mid-tone contrast separation to `LOD2` (`far`) materials without clipping bright limewash at 3 km, and tune `precincts.tres` (`prague-castle` `Vector2(20, 1.35)`, `prague-st-vitus` `Vector2(10, 3.0)`). Verified with matched 1/3/10/15/20 km Prague, 12 km `--globe`, Notre-Dame and Mont-Saint-Michel captures, `LandmarkSilhouetteTests`, `test_landmarks.py` and `run_gates.sh`.
 - 2026-12-06 — R31 north-west Russia (Leningrad, Kronstadt, Novgorod, Pskov, Velikiye Luki, the Volkhov/Svir fronts): columns 1–3 and 5. `russia-northwest-1944` + companion `russia-svir-1944` (two bundles, one registry row) from `russia/northwestern-fed-district` (629.6 MiB, `ownership = "extracts"`), 235,677.0 km² owned; new `ingrian` era/palette from `baltic` + `ruthenian` (22 archetypes, eight variants), 23 post-war circles, sparse fill, Neva/Volkhov bridge rules. Main 1.21 M footprints, 81.4 % kept, 19,196 cells, 2,521 blocks, 30.1 MiB, 2,054 s; Svir 45.5 k, 83.9 %, 1,535 cells, 1.3 MiB, 513 s; digests `1f1e7663…`/`663e6e48…`, checker 0 issues, 9/9+3/3 controls 0.0 %, registry 39 regions/0 duplicate ids. Water pack `water-russia-northwest-1944` (4,889 tiles, 230.9 MiB; Neva/Volkhov/Svir 0 mismatches, Velikaya 5 cross-provider/542 m Lake Pskov seam). Review `r31-{leningrad,neva,kronstadt,pulkovo,novgorod,pskov,shlisselburg,village-fill}.jpg`. No landmarks; Velikiye Luki fortress is a node (post-war rebuild dropped by design).
