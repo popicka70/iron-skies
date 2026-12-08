@@ -99,9 +99,33 @@ internal static class GlobeGeodesy
 
     internal static Utm Project(Geodetic p)
     {
+        if (!TryProject(p, out Utm utm))
+        {
+            double lam = p.Longitude - Meridian;
+            lam -= 2 * Math.PI * DeterministicMath.Floor(lam / (2 * Math.PI) + 0.5);
+            CheckGridLatitudeLongitude(p.Latitude, lam);
+            throw new ArgumentOutOfRangeException(nameof(p), "Outside supported extended zone-30 grid.");
+        }
+
+        return utm;
+    }
+
+    internal static bool TryProject(Geodetic p, out Utm utm)
+    {
+        if (!double.IsFinite(p.Latitude) || !double.IsFinite(p.Longitude))
+        {
+            utm = default;
+            return false;
+        }
+
         double lam = p.Longitude - Meridian;
         lam -= 2 * Math.PI * DeterministicMath.Floor(lam / (2 * Math.PI) + 0.5);
-        CheckGridLatitudeLongitude(p.Latitude, lam);
+        if (!(Math.Abs(p.Latitude) <= 85 * Degrees && Math.Abs(lam) <= 55 * Degrees))
+        {
+            utm = default;
+            return false;
+        }
+
         var (sl, cl) = SinCos(lam);
         var (sin, cos) = SinCos(p.Latitude);
         double tau = sin / cos;
@@ -128,7 +152,8 @@ internal static class GlobeGeodesy
         double scale = GridRadius / A * Math.Sqrt((1 - E2 * sin * sin) * (1 + tau * tau))
             / den * Math.Sqrt(real * real + imag * imag);
         double gamma = Atan2(sl * taup, cl * Math.Sqrt(1 + taup * taup)) + Atan2(imag, real);
-        return new(FalseEast + GridRadius * eta, GridRadius * xi, scale, gamma);
+        utm = new(FalseEast + GridRadius * eta, GridRadius * xi, scale, gamma);
+        return true;
     }
 
     internal static Geodetic Unproject(double east, double north, double height = 0)

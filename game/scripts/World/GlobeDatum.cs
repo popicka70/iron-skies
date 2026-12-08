@@ -33,6 +33,19 @@ internal sealed class GlobeDatum
 
     internal double Undulation(double latitude, double longitude, bool renderEdge = false)
     {
+        if (!TryUndulation(latitude, longitude, out double undulation, renderEdge))
+            throw new ArgumentOutOfRangeException(nameof(latitude), "Outside the EGM2008 Europe crop.");
+        return undulation;
+    }
+
+    internal bool TryUndulation(double latitude, double longitude, out double undulation, bool renderEdge = false)
+    {
+        if (!double.IsFinite(latitude) || !double.IsFinite(longitude))
+        {
+            undulation = 0.0;
+            return false;
+        }
+
         double x = (longitude / Degrees + 50) * 24 + 1;
         double y = (72 - latitude / Degrees) * 24 + 1;
         // The old rectangular UTM render footprint can extend beyond the theatre crop.
@@ -40,20 +53,36 @@ internal sealed class GlobeDatum
         const double roundoff = 1e-9;
         if (!renderEdge && !(x >= -roundoff && x <= Width - 1 + roundoff &&
                              y >= -roundoff && y <= Height - 1 + roundoff))
-            throw new ArgumentOutOfRangeException(nameof(latitude), "Outside the EGM2008 Europe crop.");
+        {
+            undulation = 0.0;
+            return false;
+        }
         x = DeterministicMath.Clamp(x, 0, Width - 1);
         y = DeterministicMath.Clamp(y, 0, Height - 1);
         int i = System.Math.Min((int)x, Width - 2), j = System.Math.Min((int)y, Height - 2);
         int k = j * Width + i;
-        return 0.01 * DeterministicMath.Lerp(
+        undulation = 0.01 * DeterministicMath.Lerp(
             DeterministicMath.Lerp(_cm[k], _cm[k + 1], x - i),
             DeterministicMath.Lerp(_cm[k + Width], _cm[k + Width + 1], x - i), y - j);
+        return true;
     }
 
     internal Geodetic ToEllipsoidal(Geodetic p) =>
         p with { Height = p.Height + Undulation(p.Latitude, p.Longitude) };
 
     internal double OrthometricHeight(Geodetic p) => p.Height - Undulation(p.Latitude, p.Longitude);
+
+    internal bool TryOrthometricHeight(Geodetic p, out double height)
+    {
+        if (!double.IsFinite(p.Height) || !TryUndulation(p.Latitude, p.Longitude, out double undulation))
+        {
+            height = 0.0;
+            return false;
+        }
+
+        height = p.Height - undulation;
+        return true;
+    }
 
     internal static double NormalGravity(double latitude, double ellipsoidalHeight)
     {

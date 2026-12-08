@@ -33,32 +33,10 @@ internal sealed class GlobeStructureImpactAdapter : IStructureImpactHandler
         Vec3 ecef,
         TerrainOrigin origin,
         GlobeDatum datum,
-        out Vec3 theatreLocal)
-    {
-        if (!double.IsFinite(ecef.X) || !double.IsFinite(ecef.Y) || !double.IsFinite(ecef.Z)
-            || (ecef.X == 0.0 && ecef.Y == 0.0 && ecef.Z == 0.0))
-        {
-            theatreLocal = default;
-            return false;
-        }
-
-        try
-        {
-            Geodetic geo = FromEcef(ecef);
-            Utm utm = Project(geo);
-            double msl = datum.OrthometricHeight(geo);
-            theatreLocal = new Vec3(
-                utm.East - origin.Easting,
-                utm.North - origin.Northing,
-                msl);
-            return true;
-        }
-        catch (ArgumentOutOfRangeException)
-        {
-            theatreLocal = default;
-            return false;
-        }
-    }
+        out Vec3 theatreLocal) =>
+        GlobeObstacleMapping.TryEcefToObstacleSpace(
+            ecef, origin.Easting, origin.Northing, datum,
+            out theatreLocal, out _);
 
     public bool TrySegmentHit(Vec3 from, Vec3 to, out double t, out Vec3 contactPoint)
     {
