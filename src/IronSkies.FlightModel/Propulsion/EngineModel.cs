@@ -103,9 +103,11 @@ public sealed class EngineModel : IEngineModel
             (effectiveSpeed - StaticBlendLowMs) / (StaticBlendHighMs - StaticBlendLowMs),
             0.0, 1.0);
         t = t * t * (3.0 - 2.0 * t);
-        double blended = _config.MaxStaticThrustN
-            + (scheduleThrust - _config.MaxStaticThrustN) * t;
-        return DeterministicMath.Clamp(blended, 0.0, _config.MaxStaticThrustN);
+        double staticCap = DeterministicMath.Clamp(
+            PowerWatts * _config.PropellerEfficiency / StaticBlendLowMs,
+            0.0, _config.MaxStaticThrustN);
+        double blended = staticCap + (scheduleThrust - staticCap) * t;
+        return DeterministicMath.Clamp(blended, 0.0, staticCap);
     }
 
     /// <summary>

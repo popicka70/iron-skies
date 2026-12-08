@@ -395,32 +395,6 @@ public sealed class AircraftSimulator
         double trimAileron = Damage.TrimJammed || !d.Trim.Aileron ? 0.0 : c.TrimAileron;
         double trimRudder = Damage.TrimJammed || !d.Trim.Rudder ? 0.0 : c.TrimRudder;
 
-        double elevatorRaw = (elevatorInput + trimElevator * d.TrimElevatorAuthority) * authority;
-        if (d.FixedElevatorTabBias != 0.0)
-        {
-            elevatorRaw += d.FixedElevatorTabBias;
-        }
-
-        double aileronRaw = (aileronInput + trimAileron * d.TrimAileronAuthority) * authority
-            + Damage.RollBias;
-        if (d.FixedAileronTabBias != 0.0)
-        {
-            aileronRaw += d.FixedAileronTabBias;
-        }
-
-        double rudderRaw = (rudderInput + trimRudder * d.TrimRudderAuthority) * authority;
-        if (d.FixedRudderTabBias != 0.0)
-        {
-            rudderRaw += d.FixedRudderTabBias;
-        }
-
-        double elevator = DeterministicMath.Clamp(elevatorRaw, -1.0, 1.0);
-        double aileron = DeterministicMath.Clamp(aileronRaw, -1.0, 1.0);
-        double rudder = DeterministicMath.Clamp(rudderRaw, -1.0, 1.0);
-        LastElevatorDeflection = elevator;
-        LastAileronDeflection = aileron;
-        LastRudderDeflection = rudder;
-
         Quat q = State.Orientation;
         Vec3 previousPosition = State.Position;
         Vec3 vBody = q.InverseRotate(State.VelocityEnu);
@@ -482,6 +456,43 @@ public sealed class AircraftSimulator
         // Mach, and the compressibility model (spec 0012 step 6) needs it too. In calm air
         // this is identical to the pre-spec value; the default 1-D path ignores it.
         double mach = airspeed / atm.SpeedOfSoundMs;
+
+        // Dynamic-pressure control-force stiffening and transonic control roll-off
+        // (spec 0023 phase 3). All multipliers equal 1.0 when their parameters are 0,
+        // keeping legacy definitions bit-identical.
+        double machCtrl = AeroModel.MachControlFactor(d, mach);
+        double elevStiff = AeroModel.ControlStiffeningFactor(qbar, d.ElevatorStiffeningQPa);
+        double ailStiff = AeroModel.ControlStiffeningFactor(qbar, d.AileronStiffeningQPa);
+        double rudStiff = AeroModel.ControlStiffeningFactor(qbar, d.RudderStiffeningQPa);
+
+        double elevatorRaw = (elevatorInput * elevStiff + trimElevator * d.TrimElevatorAuthority) * authority;
+        if (d.FixedElevatorTabBias != 0.0)
+        {
+            elevatorRaw += d.FixedElevatorTabBias;
+        }
+        elevatorRaw *= machCtrl;
+
+        double aileronRaw = (aileronInput * ailStiff + trimAileron * d.TrimAileronAuthority) * authority
+            + Damage.RollBias;
+        if (d.FixedAileronTabBias != 0.0)
+        {
+            aileronRaw += d.FixedAileronTabBias;
+        }
+        aileronRaw *= machCtrl;
+
+        double rudderRaw = (rudderInput * rudStiff + trimRudder * d.TrimRudderAuthority) * authority;
+        if (d.FixedRudderTabBias != 0.0)
+        {
+            rudderRaw += d.FixedRudderTabBias;
+        }
+        rudderRaw *= machCtrl;
+
+        double elevator = DeterministicMath.Clamp(elevatorRaw, -1.0, 1.0);
+        double aileron = DeterministicMath.Clamp(aileronRaw, -1.0, 1.0);
+        double rudder = DeterministicMath.Clamp(rudderRaw, -1.0, 1.0);
+        LastElevatorDeflection = elevator;
+        LastAileronDeflection = aileron;
+        LastRudderDeflection = rudder;
 
         // Propwash: the slipstream adds dynamic pressure over the wing, so lift and drag
         // use a higher effective q̄ at high power (spec 0012 step 5). Default factor 0

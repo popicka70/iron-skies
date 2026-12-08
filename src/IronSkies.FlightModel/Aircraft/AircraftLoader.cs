@@ -154,6 +154,10 @@ public static class AircraftLoader
             CnP = dto.CnP,
             CnPPerCl = dto.CnPPerCl,
             CnAileronPerRad = dto.CnAileronPerRad,
+            AileronStiffeningQPa = dto.AileronStiffeningQPa,
+            ElevatorStiffeningQPa = dto.ElevatorStiffeningQPa,
+            RudderStiffeningQPa = dto.RudderStiffeningQPa,
+            MachControlRolloff = dto.MachControlRolloff,
             WaveDragFactor = dto.WaveDragFactor ?? 20.0,
             CriticalMach = dto.CriticalMach,
             MachTuckFactor = dto.MachTuckFactor,
@@ -520,6 +524,10 @@ internal sealed class AircraftDto
     public double CnP { get; init; }
     public double CnPPerCl { get; init; }
     public double CnAileronPerRad { get; init; }
+    public double AileronStiffeningQPa { get; init; }
+    public double ElevatorStiffeningQPa { get; init; }
+    public double RudderStiffeningQPa { get; init; }
+    public double MachControlRolloff { get; init; }
 
     public double? WaveDragFactor { get; init; }
     public double CriticalMach { get; init; }
