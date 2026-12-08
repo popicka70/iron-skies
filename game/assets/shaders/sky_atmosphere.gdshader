@@ -25,12 +25,14 @@ uniform float sun_angle_max = 0.5235988; // 30 deg in radians
 uniform float sun_curve = 0.12;
 uniform float low_sun_weight : hint_range(0.0, 1.0) = 0.0;
 uniform float night_weight : hint_range(0.0, 1.0) = 0.0;
+uniform float overcast_weight : hint_range(0.0, 1.0) = 0.0;
+uniform float lightning_flash : hint_range(0.0, 1.0) = 0.0;
 
 void sky() {
     float v_angle = acos(clamp(EYEDIR.y, -1.0, 1.0));
     float c = 1.0 - v_angle / (PI * 0.5);
     float twilight_fade = 1.0 - night_weight;
-    float solar_glow = low_sun_weight * twilight_fade;
+    float solar_glow = low_sun_weight * twilight_fade * (1.0 - overcast_weight * 0.85);
 
     // Azimuthal horizon colour: warm golden-amber toward the sun, peach-gold across the
     // flanks, and cool dusty twilight slate-blue opposite the sun.
@@ -87,21 +89,28 @@ void sky() {
             sky += sun_disc_color * moon_halo;
         }
 
-        // Crisp HDR solar disc (or soft silver lunar disc at night).
+        // Crisp HDR solar disc (or soft silver lunar disc at night), veiled under overcast.
         float disc_radius = mix(max(LIGHT0_SIZE, 0.011), 0.010, night_weight);
-        float disc_edge = 1.0 - smoothstep(disc_radius * 0.72, disc_radius * 1.15, sun_angle);
+        float sun_vis = 1.0 - overcast_weight * 0.92;
+        float disc_edge = (1.0 - smoothstep(disc_radius * 0.72, disc_radius * 1.15, sun_angle)) * sun_vis;
         vec3 solar_core = mix(LIGHT0_COLOR * LIGHT0_ENERGY, sun_disc_color * (5.2 * LIGHT0_ENERGY), low_sun_weight);
         vec3 lunar_core = sun_disc_color * (4.5 * LIGHT0_ENERGY + 0.35);
         vec3 core_hdr = mix(solar_core, lunar_core, night_weight);
         if (low_sun_weight > 0.001 || night_weight > 0.001) {
             sky = max(sky, mix(sky, core_hdr, disc_edge));
         } else if (sun_angle < LIGHT0_SIZE) {
-            sky = LIGHT0_COLOR * LIGHT0_ENERGY;
+            sky = mix(sky, LIGHT0_COLOR * LIGHT0_ENERGY, sun_vis);
         } else if (sun_angle < sun_angle_max) {
             float c2 = (sun_angle - LIGHT0_SIZE) / max(sun_angle_max - LIGHT0_SIZE, 1e-4);
             float disc_mix = clamp(1.0 - pow(1.0 - c2, 1.0 / sun_curve), 0.0, 1.0);
-            sky = mix(LIGHT0_COLOR * LIGHT0_ENERGY, sky, disc_mix);
+            sky = mix(sky, mix(LIGHT0_COLOR * LIGHT0_ENERGY, sky, disc_mix), sun_vis);
         }
+    }
+
+    if (lightning_flash > 0.001) {
+        vec3 flash_glow = vec3(0.68, 0.80, 1.00) * lightning_flash;
+        sky += flash_glow * (0.20 + 0.35 * clamp(EYEDIR.y, 0.0, 1.0));
+        horizon_sky += flash_glow * 0.20;
     }
 
     // Below EYEDIR.y = 0, hold the exact azimuthal horizon sky across the Earth-curvature

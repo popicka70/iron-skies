@@ -64,6 +64,10 @@ public sealed partial class MultiplayerMain : Node3D
     private TerrainWorld _terrain = null!;
     private OsmDetail _osm = null!;
     private Cloudscape? _clouds;
+    private PrecipitationController? _precipitation;
+    private PrecipitationAudio? _precipAudio;
+    private WeatherVisualController? _weatherVisual;
+    private float _sunElevationDeg = SkyAtmosphereModel.DefaultMiddayElevationDeg;
     private Node3D _worldRoot = null!;
     private readonly RenderOrigin _renderOrigin = new();
     private MountainPatchManager? _patchManager;
@@ -499,6 +503,13 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         UpdateCamera(delta);
+        if (_weatherReceived)
+        {
+            _weatherVisual?.Update(
+                _weatherPreset, _localSim, _ground, _map.Meta.Origin, _localGlobe,
+                _weatherSessionSeed, _tick * PhysicsDt, delta, _camera,
+                _cameraMode == CameraMode.Cockpit, _playerVisual.CanopyOpenFraction);
+        }
     }
 
     private Controls TestControls(Controls controls) => !_scriptedNetInput ? controls
@@ -638,7 +649,15 @@ public sealed partial class MultiplayerMain : Node3D
         // tick then applies it once it does. The headless client has no world.
         if (_localSim is not null && _viewRange is not null)
         {
+            _weatherVisual?.Update(
+                _weatherPreset, _localSim, _ground, _map.Meta.Origin, _localGlobe,
+                _weatherSessionSeed, _tick * PhysicsDt, 0.0, _camera,
+                _cameraMode == CameraMode.Cockpit, _playerVisual.CanopyOpenFraction, force: true);
             _viewRange.UpdateViewRange(force: true);
+            _weatherVisual?.Update(
+                _weatherPreset, _localSim, _ground, _map.Meta.Origin, _localGlobe,
+                _weatherSessionSeed, _tick * PhysicsDt, 0.0, _camera,
+                _cameraMode == CameraMode.Cockpit, _playerVisual.CanopyOpenFraction, force: true);
         }
         if (_clouds is not null && _renderOrigin.Globe is { } weatherGlobe)
         {
@@ -697,7 +716,16 @@ public sealed partial class MultiplayerMain : Node3D
         {
             // Weather arrived before the welcome: apply the range now that the local
             // simulator exists (spec 0015). The headless client has no world.
+            _weatherVisual?.ResetCameraVelocity();
+            _weatherVisual?.Update(
+                _weatherPreset, _localSim, _ground, _map.Meta.Origin, _localGlobe,
+                _weatherSessionSeed, _tick * PhysicsDt, 0.0, _camera,
+                _cameraMode == CameraMode.Cockpit, _playerVisual.CanopyOpenFraction, force: true);
             _viewRange.UpdateViewRange(force: true);
+            _weatherVisual?.Update(
+                _weatherPreset, _localSim, _ground, _map.Meta.Origin, _localGlobe,
+                _weatherSessionSeed, _tick * PhysicsDt, 0.0, _camera,
+                _cameraMode == CameraMode.Cockpit, _playerVisual.CanopyOpenFraction, force: true);
             if (_renderOrigin.Globe is { } welcomeGlobe)
             {
                 _clouds?.UpdateGlobe(
@@ -1086,6 +1114,7 @@ public sealed partial class MultiplayerMain : Node3D
             sunElevation = degrees;
         }
 
+        _sunElevationDeg = sunElevation;
         SkyAtmosphereState atmosphere = SkyAtmosphereModel.Evaluate(sunElevation);
         float lightPitch = SkyAtmosphereModel.DirectionalLightElevationDegrees(sunElevation);
         Color skyTop = SkyAtmosphereApplier.ToColor(atmosphere.SkyTopColor);
@@ -1175,7 +1204,8 @@ public sealed partial class MultiplayerMain : Node3D
             atmosphere: atmosphere,
             sunDirection: _sun?.GlobalTransform.Basis.Z.Normalized(),
             globe: _renderOrigin.Globe,
-            weather: _weatherPreset);
+            weather: _weatherPreset,
+            origin: _map.Meta.Origin);
         _worldRoot.AddChild(_clouds);
 
         var rivers = new RiverNetwork { Globe = _renderOrigin.Globe };
@@ -1220,6 +1250,16 @@ public sealed partial class MultiplayerMain : Node3D
         _camera.LookAt(new Vector3(0.0f, 1400.0f, -3000.0f));
         _camera.MakeCurrent();
 
+        _precipitation = new PrecipitationController { Name = "Precipitation" };
+        AddChild(_precipitation);
+        _precipitation.Build();
+        _precipAudio = new PrecipitationAudio { Name = "PrecipitationAudio" };
+        AddChild(_precipAudio);
+        _precipAudio.Build();
+        _weatherVisual = new WeatherVisualController(
+            _environment, _sun, _terrain, null, _clouds,
+            _precipitation, _precipAudio, _globe, _sunElevationDeg);
+
         _viewRange = new ViewRangeController(
             _environment, _camera, _terrain,
             () => _localSim is null
@@ -1227,7 +1267,8 @@ public sealed partial class MultiplayerMain : Node3D
                 : _localSim.State.Position.Z
                     - _ground.HeightAt(
                         _localSim.State.Position.X, _localSim.State.Position.Y),
-            () => _weatherPreset);
+            () => _weatherPreset,
+            sampleProvider: () => _weatherVisual?.LatestSample);
 
         var layer = new CanvasLayer();
         AddChild(layer);
