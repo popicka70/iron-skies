@@ -597,13 +597,15 @@ batch GLBs total 41,299,752 bytes, with zero textures and no importer-generated
 LODs; the Hluboká capability trial adds 1,507,520 bytes (42,807,272 in total),
 and the four-castle Czech batch of spec 0010 (Kokořín, Pernštejn, Bouzov,
 Český Krumlov) adds 2,417,628 bytes across four more GLBs, likewise with zero
-textures and no importer LODs.
+textures and no importer LODs. A subsequent showcase detail pass on the three
+Hradčany models (`PragueMasonry` open-back facade/tracery primitives) reduced
+their combined size from 15,121,240 to 5,882,896 bytes with zero textures.
 
 | Asset | LOD0 / LOD1 / LOD2 tris | GLB bytes | IoU / Δ (m) | Footing (m) |
 | --- | ---: | ---: | --- | ---: |
-| Prague Castle | 122,764 / 12,608 / 6,020 | 8,263,036 | .3966 / +15.313, +1.996 | 38 |
-| St Vitus | 66,838 / 27,880 / 10,723 | 5,901,080 | .9126 / −.819, −1.039 | 11 |
-| St George | 8,359 / 5,763 / 3,533 | 957,124 | .8962 / −.594, −.422 | 6 |
+| Prague Castle | 43,891 / 11,307 / 4,208 | 3,225,988 | .5206 / −1.076, −14.146 | 34 |
+| St Vitus | 23,613 / 12,109 / 4,233 | 2,139,664 | .8878 / +.958, +.225 | 11 |
+| St George | 5,499 / 3,247 / 666 | 517,244 | .8951 / −.580, −.472 | 6 |
 | Old Town Bridge Tower | 4,306 / 2,550 / 1,692 | 465,240 | .8808 / −.016, +.151 | 9 |
 | Lesser Town Bridge Towers | 4,707 / 2,803 / 1,835 | 510,048 | .4006 / +1.867, −9.251 | 9 |
 | Týn | 36,687 / 15,405 / 6,294 | 3,111,764 | .9086 / +.915, +.495 | 8 |
@@ -667,9 +669,9 @@ visibility and a wings-level air start. Distances are horizontal camera offsets.
 
 | Site | Front (~300 m) | Reverse (~300 m) |
 | --- | --- | --- |
-| Prague Castle | [River side](../media/structures/cz-prague-castle-front.jpg): palace ranges, tall Vladislav Hall windows and stepped retaining walls. The open ground between the walls is still too bare. | [North](../media/structures/cz-prague-castle-reverse.jpg): long ridge, Powder Tower and river beyond; the cathedral is shadowed and the rear palace ranges are simplified. |
-| St Vitus | [West](../media/structures/cz-prague-st-vitus-front.jpg): rose window and paired spires are clear above the palace roofs. | [South](../media/structures/cz-prague-st-vitus-reverse.jpg): the capped south tower and dark choir separate from the clay roofs; the foreground ranges screen the base. |
-| St George | [West oblique](../media/structures/cz-prague-st-george-front.jpg): the red Baroque front and pale towers read past St Vitus from above. | [East oblique](../media/structures/cz-prague-st-george-reverse.jpg): the twin tower tops sit behind the palace ranges; lower masonry is screened by nearby roofs. |
+| Prague Castle | [River side](../media/structures/cz-prague-castle-front.jpg): full 570 m Hradčany ridge with articulated Pacassi wings, exposed five-bay Vladislav Hall + triple spirelets, Ludwig Wing, Rosenberg/Lobkowicz facades (zero blank end walls), and terraced green parterre South Gardens between bastioned retaining walls. | [North](../media/structures/cz-prague-castle-reverse.jpg): open 1st/2nd/3rd courtyards ([courtyards oblique](../media/structures/cz-prague-castle-courtyards.jpg): granite paving, Matyáš Gate, wrought-iron Titans fence, Kohl's Fountain, Holy Cross Chapel, Plečnik's Obelisk), Mihulka cannon gallery, Golden Lane cottages, Black Tower and Daliborka; full ensemble studio view at [cz-prague-castle-model.jpg](../media/structures/cz-prague-castle-model.jpg). |
+| St Vitus | [West](../media/structures/cz-prague-st-vitus-front.jpg): 82 m twin spires with openwork lancet gables and crocketed spirelets, 36-segment West Rose wheel tracery, and three splayed Gothic portals clear above the open 2nd Courtyard. | [South](../media/structures/cz-prague-st-vitus-reverse.jpg): 96.6 m Great South Tower (Renaissance gallery, clock dials, double-bulb copper onion cupola), Golden Gate triple portico with mosaic panel, and double-tier flying buttresses + radiating chevet chapels clear of the palace roofs. |
+| St George | [West oblique](../media/structures/cz-prague-st-george-front.jpg): red-terracotta two-order Baroque west facade with pilasters, pediments, scroll volutes, and Romanesque Adam & Eve twin marlstone towers down the precinct axis. | [East oblique](../media/structures/cz-prague-st-george-reverse.jpg): semicircular Romanesque east apse, twin tower belfries, and open cloister/Rosenberg/Lobkowicz courts reading cleanly behind the basilica. |
 | Old Town Bridge Tower | [From the deck](../media/structures/cz-charles-bridge-old-town-tower-front.jpg): the network deck leads toward the open gate; it is markedly narrower than the historic deck. | [From Old Town](../media/structures/cz-charles-bridge-old-town-tower-reverse.jpg): the tower meets a dense roofscape that partly hides its landward face. |
 | Lesser Town Bridge Towers | [From the deck](../media/structures/cz-charles-bridge-lesser-town-tower-front.jpg): two unequal roofs at the west approach; the bridge does not run into the tall tower. | [From Lesser Town](../media/structures/cz-charles-bridge-lesser-town-tower-reverse.jpg): the tower pair is set into the street, with adjacent roofs obscuring lower details. |
 | Týn Church | [Square side](../media/structures/cz-prague-tyn-front.jpg): paired pinnacled spires and the west gable over the houses along the square. | [Choir side](../media/structures/cz-prague-tyn-reverse.jpg): the long dark nave and spires read above a crowded foreground. |
