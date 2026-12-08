@@ -66,50 +66,44 @@ vec3 apply_autumn_foliage(vec3 base_rgb, vec3 raw_texel, float phase, float spec
 }
 
 void vertex() {
-    bool is_shadow_pass = PROJECTION_MATRIX[3][3] > 0.5;
     vec3 main_cam_pos = MAIN_CAM_INV_VIEW_MATRIX[3].xyz;
     vec3 origin_ws = MODEL_MATRIX[3].xyz;
     float origin_dist = length(origin_ws - main_cam_pos);
-    float cull_dist = is_shadow_pass ? (shadow_fade_end + 10.0) : (fade_end + 35.0);
+    float cull_dist = fade_end + 35.0;
     v_phase = INSTANCE_CUSTOM.x;
     v_is_deciduous = INSTANCE_CUSTOM.y;
     v_species_norm = INSTANCE_CUSTOM.z;
-    // Early-out outer cascades and out-of-range trees before any wind/normal math.
-    if (origin_dist > cull_dist + 18.0 || (is_shadow_pass && abs(PROJECTION_MATRIX[0][0]) < 0.0012)) {
+    if (origin_dist > cull_dist + 18.0) {
         VERTEX = vec3(0.0);
         cam_dist = cull_dist + 100.0;
         crown_normal_ws = vec3(0.0, 1.0, 0.0);
     } else {
-        if (!is_shadow_pass) {
-            float phase = v_phase * 6.2831853;
-            float height = clamp(VERTEX.y / 18.0, 0.0, 1.6);
-            float h2 = height * height;
-            float t = wind_time > 0.0 ? wind_time : TIME;
-            float gust = sin(t * 1.4 + phase) + 0.35 * sin(t * 2.9 + phase * 2.3);
-            float cross_sway = cos(t * 1.1 + phase);
-            if (wind_lean > 0.0001 || dot(wind_dir, wind_dir) > 0.0001) {
-                vec3 w_dir_ws = vec3(wind_dir.x, 0.0, wind_dir.y);
-                vec3 ax = MODEL_MATRIX[0].xyz;
-                vec3 az = MODEL_MATRIX[2].xyz;
-                vec2 local_dir = vec2(
-                    dot(w_dir_ws, ax / max(length(ax), 0.001)),
-                    dot(w_dir_ws, az / max(length(az), 0.001))
-                );
-                vec2 local_perp = vec2(-local_dir.y, local_dir.x);
-                float wave = sin(dot(origin_ws.xz, wind_dir) * 0.045 - t * 1.6) * 0.45;
-                float along = (wind_lean + (gust + wave) * wind_strength * 2.0) * h2;
-                float across = cross_sway * wind_strength * 1.1 * h2;
-                VERTEX.x += local_dir.x * along + local_perp.x * across;
-                VERTEX.z += local_dir.y * along + local_perp.y * across;
-                VERTEX.y -= abs(along) * 0.08 * height;
-            } else {
-                VERTEX.x += gust * wind_strength * h2 * 2.0;
-                VERTEX.z += cross_sway * wind_strength * h2 * 1.3;
-            }
-            crown_normal_ws = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+        float phase = v_phase * 6.2831853;
+        float height = clamp(VERTEX.y / 18.0, 0.0, 1.6);
+        float h2 = height * height;
+        float t = wind_time > 0.0 ? wind_time : TIME;
+        float gust = sin(t * 1.4 + phase) + 0.35 * sin(t * 2.9 + phase * 2.3);
+        float cross_sway = cos(t * 1.1 + phase);
+        if (wind_lean > 0.0001 || dot(wind_dir, wind_dir) > 0.0001) {
+            vec3 w_dir_ws = vec3(wind_dir.x, 0.0, wind_dir.y);
+            vec3 ax = MODEL_MATRIX[0].xyz;
+            vec3 az = MODEL_MATRIX[2].xyz;
+            vec2 local_dir = vec2(
+                dot(w_dir_ws, ax / max(length(ax), 0.001)),
+                dot(w_dir_ws, az / max(length(az), 0.001))
+            );
+            vec2 local_perp = vec2(-local_dir.y, local_dir.x);
+            float wave = sin(dot(origin_ws.xz, wind_dir) * 0.045 - t * 1.6) * 0.45;
+            float along = (wind_lean + (gust + wave) * wind_strength * 2.0) * h2;
+            float across = cross_sway * wind_strength * 1.1 * h2;
+            VERTEX.x += local_dir.x * along + local_perp.x * across;
+            VERTEX.z += local_dir.y * along + local_perp.y * across;
+            VERTEX.y -= abs(along) * 0.08 * height;
         } else {
-            crown_normal_ws = vec3(0.0, 1.0, 0.0);
+            VERTEX.x += gust * wind_strength * h2 * 2.0;
+            VERTEX.z += cross_sway * wind_strength * h2 * 1.3;
         }
+        crown_normal_ws = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
         vec3 world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
         cam_dist = length(world_pos - main_cam_pos);
         if (cam_dist > cull_dist) {
@@ -119,39 +113,31 @@ void vertex() {
 }
 
 void fragment() {
-    bool is_shadow_pass = PROJECTION_MATRIX[3][3] > 0.5;
-    if (is_shadow_pass) {
-        vec4 texel = texture(albedo_tex, UV);
-        float shadow_fade = 1.0 - smoothstep(shadow_fade_start, shadow_fade_end, cam_dist);
-        ALPHA = texel.a * shadow_fade;
-        ALPHA_SCISSOR_THRESHOLD = shadow_alpha_scissor;
-    } else {
-        if (cam_dist > fade_start) {
-            float t = clamp((cam_dist - fade_start) / max(1.0, fade_end - fade_start), 0.0, 1.0);
-            if (t >= 1.0 || bayer4(FRAGCOORD.xy) < t) {
-                discard;
-            }
+    if (cam_dist > fade_start) {
+        float t = clamp((cam_dist - fade_start) / max(1.0, fade_end - fade_start), 0.0, 1.0);
+        if (t >= 1.0 || bayer4(FRAGCOORD.xy) < t) {
+            discard;
         }
-        vec4 texel = texture(albedo_tex, UV);
-        ALPHA = texel.a;
-        ALPHA_SCISSOR_THRESHOLD = alpha_scissor;
-        ALPHA_ANTIALIASING_EDGE = 0.35;
-        ALPHA_TEXTURE_COORDINATE = UV * vec2(1024.0, 1024.0);
-        // Volumetric crown normal: override back-face normal flip so foliage cards
-        // light smoothly around the crown without dark back-face seams.
-        NORMAL = normalize((VIEW_MATRIX * vec4(crown_normal_ws, 0.0)).xyz);
-        vec3 col = texel.rgb * COLOR.rgb;
-        if (season_mode == 1) {
-            col = apply_autumn_foliage(col, texel.rgb, v_phase, v_species_norm, v_is_deciduous, autumn_amount);
-        } else if (season_mode == 2 && v_is_deciduous > 0.5) {
-            float grey = dot(col, vec3(0.30, 0.55, 0.15));
-            col = mix(col, vec3(grey) * vec3(0.96, 0.92, 0.86), winter_amount * 0.25);
-        }
-        if (foliage_desaturate > 0.001 || night_gain < 0.999) {
-            float lum = dot(col, vec3(0.24, 0.66, 0.10));
-            col = mix(col, vec3(lum), foliage_desaturate) * foliage_tint * night_gain;
-        }
-        ALBEDO = lod_debug ? vec3(0.0, 0.92, 1.0) : col;
-        ROUGHNESS = 0.90;
     }
+    vec4 texel = texture(albedo_tex, UV);
+    ALPHA = texel.a;
+    ALPHA_SCISSOR_THRESHOLD = alpha_scissor;
+    ALPHA_ANTIALIASING_EDGE = 0.35;
+    ALPHA_TEXTURE_COORDINATE = UV * vec2(1024.0, 1024.0);
+    // Volumetric crown normal: override back-face normal flip so foliage cards
+    // light smoothly around the crown without dark back-face seams.
+    NORMAL = normalize((VIEW_MATRIX * vec4(crown_normal_ws, 0.0)).xyz);
+    vec3 col = texel.rgb * COLOR.rgb;
+    if (season_mode == 1) {
+        col = apply_autumn_foliage(col, texel.rgb, v_phase, v_species_norm, v_is_deciduous, autumn_amount);
+    } else if (season_mode == 2 && v_is_deciduous > 0.5) {
+        float grey = dot(col, vec3(0.30, 0.55, 0.15));
+        col = mix(col, vec3(grey) * vec3(0.96, 0.92, 0.86), winter_amount * 0.25);
+    }
+    if (foliage_desaturate > 0.001 || night_gain < 0.999) {
+        float lum = dot(col, vec3(0.24, 0.66, 0.10));
+        col = mix(col, vec3(lum), foliage_desaturate) * foliage_tint * night_gain;
+    }
+    ALBEDO = lod_debug ? vec3(0.0, 0.92, 1.0) : col;
+    ROUGHNESS = 0.90;
 }

@@ -59,6 +59,7 @@ public sealed class ForestAssets
     private ShaderMaterial? _leafMaterial;
     private ShaderMaterial? _nearImpostorMaterial;
     private ShaderMaterial? _midImpostorMaterial;
+    private ShaderMaterial? _shadowMaterial;
 
     private static readonly StringName ParamAlbedoTex = "albedo_tex";
     private static readonly StringName ParamAlphaScissor = "alpha_scissor";
@@ -81,6 +82,9 @@ public sealed class ForestAssets
     private ArrayMesh? _poplarNearLod0;
     private ArrayMesh? _poplarNearImpostor;
     private ArrayMesh? _poplarMid;
+    private ArrayMesh? _broadleafShadowProxy;
+    private ArrayMesh? _coniferShadowProxy;
+    private ArrayMesh? _poplarShadowProxy;
     private int _impostorColumns = SpeciesCount;
 
     public IReadOnlyList<ForestSpecies> Species => _species;
@@ -91,6 +95,9 @@ public sealed class ForestAssets
     public ArrayMesh? PoplarNearLod0 => _poplarNearLod0;
     public ArrayMesh? PoplarNearImpostor => _poplarNearImpostor;
     public ArrayMesh? PoplarMid => _poplarMid;
+    public ArrayMesh? BroadleafShadowProxy => _broadleafShadowProxy;
+    public ArrayMesh? ConiferShadowProxy => _coniferShadowProxy;
+    public ArrayMesh? PoplarShadowProxy => _poplarShadowProxy;
 
     public ArrayMesh? NearLod0(int species) =>
         species >= 0 && species < _nearLod0.Length ? _nearLod0[species] : null;
@@ -260,6 +267,7 @@ public sealed class ForestAssets
 
     public void SetShadowParams(in ForestShadowParams shadows)
     {
+        _shadowMaterial?.SetShaderParameter(ParamShadowFadeEnd, shadows.ShadowCullDistanceMeters);
         if (_trunkMaterial is not null)
         {
             _trunkMaterial.SetShaderParameter(ParamShadowFadeStart, shadows.FadeStartMeters);
@@ -299,6 +307,10 @@ public sealed class ForestAssets
             Shader treeShader = GD.Load<Shader>("res://assets/shaders/tree.gdshader");
             Shader impostorShader =
                 GD.Load<Shader>("res://assets/shaders/tree_impostor.gdshader");
+            Shader shadowShader =
+                GD.Load<Shader>("res://assets/shaders/tree_shadow.gdshader");
+            _shadowMaterial = new ShaderMaterial { Shader = shadowShader };
+            _shadowMaterial.SetShaderParameter(ParamShadowFadeEnd, ForestVisualParams.DefaultShadowCullDistanceMeters);
 
             _trunkMaterial = new ShaderMaterial { Shader = trunkShader };
             _trunkMaterial.SetShaderParameter("fade_start", NearFadeStart);
@@ -378,6 +390,10 @@ public sealed class ForestAssets
                 _poplarMid = BuildPoplarMid(_midImpostorMaterial, sidePlanes: 2, topCap: false);
             }
 
+            _broadleafShadowProxy = BuildShadowProxy(_shadowMaterial, trunkTop: 0.44f, crownBottom: 0.34f, crownMid: 0.66f, crownTop: 1.00f, crownRadius: 0.44f, trunkRadius: 0.035f);
+            _coniferShadowProxy = BuildShadowProxy(_shadowMaterial, trunkTop: 0.34f, crownBottom: 0.16f, crownMid: 0.38f, crownTop: 1.00f, crownRadius: 0.44f, trunkRadius: 0.032f);
+            _poplarShadowProxy = BuildShadowProxy(_shadowMaterial, trunkTop: 0.24f, crownBottom: 0.14f, crownMid: 0.50f, crownTop: 1.00f, crownRadius: 0.48f, trunkRadius: 0.065f);
+
             return true;
         }
         catch (Exception error)
@@ -438,8 +454,52 @@ public sealed class ForestAssets
     /// and Mid so closed-canopy stands interlock from straight above without breaking
     /// silhouette/coverage continuity across the 380–520 m or 1,800–2,000 m handovers.
     /// </summary>
-    private static float CrownSpreadScale(ForestSpecies species) =>
+    public static float SpeciesCrownSpreadScale(ForestSpecies species) =>
         species.Id is "spruce" or "fir" ? 1.48f : 1.38f;
+
+    private static float CrownSpreadScale(ForestSpecies species) =>
+        SpeciesCrownSpreadScale(species);
+
+    private static ArrayMesh BuildShadowProxy(
+        Material? material,
+        float trunkTop,
+        float crownBottom,
+        float crownMid,
+        float crownTop,
+        float crownRadius,
+        float trunkRadius)
+    {
+        var tool = new SurfaceTool();
+        tool.Begin(Mesh.PrimitiveType.Triangles);
+        AddTaperedCylinder(tool, Vector3.Zero, new Vector3(0.0f, trunkTop, 0.0f),
+            trunkRadius, trunkRadius * 0.45f, 4, Colors.White, Colors.White);
+
+        const int sides = 5;
+        var ring = new Vector3[sides];
+        for (int i = 0; i < sides; i++)
+        {
+            float a = Mathf.Tau * i / sides;
+            ring[i] = new Vector3(Mathf.Cos(a) * crownRadius, crownMid, Mathf.Sin(a) * crownRadius);
+        }
+
+        var top = new Vector3(0.0f, crownTop, 0.0f);
+        var bot = new Vector3(0.0f, crownBottom, 0.0f);
+        for (int i = 0; i < sides; i++)
+        {
+            int next = (i + 1) % sides;
+            AddVertex(tool, top, Vector3.Up, Vector2.Zero, Colors.White);
+            AddVertex(tool, ring[next], Vector3.Up, Vector2.Zero, Colors.White);
+            AddVertex(tool, ring[i], Vector3.Up, Vector2.Zero, Colors.White);
+
+            AddVertex(tool, bot, Vector3.Down, Vector2.Zero, Colors.White);
+            AddVertex(tool, ring[i], Vector3.Down, Vector2.Zero, Colors.White);
+            AddVertex(tool, ring[next], Vector3.Down, Vector2.Zero, Colors.White);
+        }
+
+        var mesh = new ArrayMesh();
+        AddSurface(mesh, tool, material);
+        return mesh;
+    }
 
     private static ArrayMesh BuildNear(ForestSpecies species, int speciesIndex)
     {

@@ -107,9 +107,9 @@ public static class ForestVisualParams
     /// <summary>Baseline calm ambient sway strength matching <c>tree_impostor.gdshader</c> on main.</summary>
     public const float DefaultMidWindStrength = 0.035f;
 
-    public const float DefaultShadowFadeStartMeters = 320.0f;
+    public const float DefaultShadowFadeStartMeters = 380.0f;
     public const float DefaultShadowFadeEndMeters = 520.0f;
-    public const float DefaultShadowCullDistanceMeters = 420.0f;
+    public const float DefaultShadowCullDistanceMeters = 480.0f;
     public const float DefaultShadowAlphaScissor = 0.44f;
     public const double MaxShadowAglMeters = 1200.0;
     public const float DaylightThresholdDegrees = 16.0f;
