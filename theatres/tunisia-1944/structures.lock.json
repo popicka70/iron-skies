@@ -1,0 +1,34 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R5_C19": "ecb50f923a0e9e2e846c299618e99021f51a19fc41e65c787187a081efa45597",
+      "R5_C20": "e1ce29d8754263e9d5ceb3c4c9c69a5b34f70eeeeebc2de94042b1c8b79ac1c8",
+      "R6_C19": "e4420579c88bff993cfdf1c4593aed8de9dfeb76cd1d13e5f4769bdec52fe64f",
+      "R6_C20": "a6cc24083ebe606d4ac05430c48e1e9e0695e73a1e4a924e9742880cd5514fc7"
+    },
+    "tiles": [
+      "R5_C19",
+      "R5_C20",
+      "R6_C19",
+      "R6_C20"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 85093624,
+      "file": "tunisia-261207.osm.pbf",
+      "region": "africa/tunisia",
+      "sha256": "57a4ef40c87b5ea403afab8c8f9f6a96f629de12a30e952927018d6b5aba483f"
+    }
+  ],
+  "poly": [
+    {
+      "bytes": 2960,
+      "file": "tunisia.poly",
+      "region": "africa/tunisia",
+      "sha256": "fc14e3f410e259e3417f9a24a7bfcc1630daa14d90d9b7bf41eefadb9789b33a"
+    }
+  ]
+}

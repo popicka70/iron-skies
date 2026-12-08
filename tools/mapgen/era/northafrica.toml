@@ -1,0 +1,274 @@
+# Era rules for North Africa, 1941-44 (spec 0025 Phase 3).
+# Read by tools/mapgen/build_structures.py. See docs/architecture/structures.md
+# ("Era model"). Rules are applied in order: keep -> drop -> GHSL mask -> density.
+# Values are heuristics for a *plausible* period look, not an archival record.
+# Derived from era/insulare.toml (R18); the key structure is identical (TOML 1.0:
+# inline tables stay on one line) and every deviation is commented below.
+#
+# Architectural families at the scale of the renderer:
+#   * Maghreb medinas and kasbahs (Tunis, Kairouan, Sfax, Algiers, Constantine,
+#     Fez, Marrakech): sun-bleached limewash and warm ochre limestone courtyard
+#     houses with flat roofs.
+#   * French/Italian/British colonial port quarters (Algiers, Oran, Tunis,
+#     Casablanca, Tripoli, Alexandria, Cairo, Port Said): 3-5 storey cream and
+#     buff stucco avenues with flat terraced roofs and occasional terracotta
+#     hipped/gabled roofs.
+#   * Desert/coastal villages and oasis settlements: low mud-brick/stone cubic
+#     dwellings with flat earth roofs.
+#
+# 1941-44 targets: Tunis/Bizerte ports and airfields, Sfax/Gabes, Tripoli
+# harbour and Castel Benito, Benghazi/Tobruk/Derna, El Alamein, Mersa Matruh,
+# Alexandria harbour, Cairo, Port Said, Suez Canal, Algiers/Oran/Casablanca.
+
+region = "northafrica"       # era key (year-less)
+year = 1944
+palette = "northafrica"      # game/assets/structures/palettes/northafrica.json
+
+[keep]
+# Historic medinas, mosques/churches, forts/kasbahs, ports, railways and
+# wartime airfields survive later drops.
+tags = [
+  "historic", "heritage", "ruins", "castle_type",
+]
+building = [
+  "church", "chapel", "cathedral", "mosque", "castle", "farm", "barn",
+  "farm_auxiliary", "stable", "cowshed", "ruins", "monastery", "presbytery",
+  "train_station", "windmill", "bunker",
+]
+amenity = ["place_of_worship", "monastery"]
+man_made = [
+  "lighthouse", "water_tower", "windmill", "chimney", "works", "bunker",
+  "crane", "mineshaft", "headframe", "blast_furnace", "gasometer",
+  "salt_evaporation_pan",
+]
+military = ["bunker"]
+osm_ids = []
+max_start_date = 1944        # start_date / building:start_date <= this year
+
+[drop]
+min_start_date = 1945        # start_date > 1944 -> dropped
+large_modern = [
+  { building = "retail", area_m2 = 400 },
+  { building = "supermarket", area_m2 = 0 },
+  { building = "commercial", area_m2 = 1500 },
+  { building = "warehouse", area_m2 = 2500 },
+  { building = "industrial", area_m2 = 6000 },
+  { building = "office", area_m2 = 2000 },
+  { building = "apartments", area_m2 = 1800 },
+  { building = "hotel", area_m2 = 3000 },
+  { building = "school", area_m2 = 4000 },
+  { building = "hospital", area_m2 = 6000 },
+  { building = "sports_hall", area_m2 = 0 },
+  { building = "parking", area_m2 = 0 },
+  { building = "service", area_m2 = 0 },
+  { building = "construction", area_m2 = 0 },
+  { building = "static_caravan", area_m2 = 0 },
+  { building = "greenhouse", area_m2 = 0 },
+  { building = "carport", area_m2 = 0 },
+  { building = "garage", area_m2 = 0 },
+  { building = "garages", area_m2 = 0 },
+  { building = "roof", area_m2 = 0 },
+  { building = "ship", area_m2 = 0 },
+  { building = "boat", area_m2 = 0 },
+  { building = "houseboat", area_m2 = 0 },
+]
+min_area_m2 = 25             # sheds and kiosks below this are noise from the air
+# Playbook s5.2 Mediterranean/colonial towns: 5 storeys keeps 3-5 storey
+# Cairo/Alexandria/Algiers/Tunis/Casablanca blocks while dropping post-war towers.
+max_levels = 5
+landuse = ["retail", "commercial"]   # buildings inside these polygons are dropped
+landuse_keep_name_contains = [
+  "Port", "Gare", "Hangar", "Arsenal", "Dock", "Silo", "Usine",
+  "Porto", "Stazione", "Station", "Harbour", "Depot", "Moulin", "Mina",
+]
+
+[drop.modern_slabs]
+# Post-war concrete slab blocks and high-rise towers outside historic cores.
+building = ["apartments", "residential", "yes", "office", "tower"]
+min_length_m = 60
+min_levels = 5
+level_implied = ["apartments"]
+length_any_levels_m = 90
+min_height_m = 30
+core_radius_m = { city = 2500, town = 300 }
+keep_tags = ["aeroway", "railway"]
+keep_name_contains = [
+  "Port", "Gare", "Hangar", "Arsenal", "Dock", "Silo", "Usine",
+  "Porto", "Stazione", "Station", "Harbour", "Depot", "Moulin", "Mina",
+]
+
+[drop.modern_halls]
+# Large post-war single-storey industrial/commercial halls (>= 2,500 m2).
+landuse = ["industrial", "commercial", "retail"]
+building = ["industrial", "warehouse", "commercial", "retail"]
+min_area_m2 = 2500
+keep_tags = ["aeroway", "railway"]
+keep_landuse = ["railway", "port", "harbour"]
+keep_man_made = ["works"]
+keep_name_contains = [
+  "Port", "Gare", "Hangar", "Arsenal", "Dock", "Silo", "Usine",
+  "Porto", "Stazione", "Station", "Harbour", "Depot", "Moulin", "Mina",
+]
+
+[roads]
+drop = ["motorway", "motorway_link", "construction", "proposed"]
+drop_oneway_trunk = true        # post-war divided highways / autoroutes
+track_types = ["grade1", "grade2"]
+
+[railways]
+keep = ["rail", "narrow_gauge", "disused", "abandoned", "preserved"]
+drop_tags = { highspeed = "yes" }
+
+[bridges]
+drop_structures = ["cable-stayed", "extradosed"]
+
+[ghsl]
+# GHS-BUILT-S R2023A epoch 1975, 100 m.
+epoch = 1975
+built_fraction = 0.15
+settlement_radius_m = { hamlet = 250, village = 500, town = 900, city = 2500 }
+settlement_radius_names = { Tunis = 3500, Bizerte = 2000, Sfax = 2000, Sousse = 1800, Algiers = 4500, Alger = 4500, Oran = 3000, Constantine = 2500, Annaba = 2000, Casablanca = 4000, Rabat = 2500, Marrakech = 3000, Fez = 2500, Fes = 2500, Tangier = 2200, Tanger = 2200, Tripoli = 3000, Benghazi = 2500, Tobruk = 1500, Derna = 1500, Cairo = 6000, "Al Qahirah" = 6000, Alexandria = 4500, "Port Said" = 2500, Suez = 2000, Ismailia = 1800 }
+farmstead_cluster = { radius_m = 60, min_buildings = 2, max_buildings = 12 }
+keep_tags = ["aeroway"]
+keep_building = ["hangar", "bunker"]
+
+[ghsl.built_density]
+radius_m = 400
+step_m = 400
+town_fraction = 0.30
+city_fraction = 0.50
+
+[density]
+max_per_ha = { city = 60, town = 40, village = 25, rural = 8 }
+
+# Per-archetype defaults (spec 0010 P1). Every archetype in
+# structures_common.ARCHETYPES needs a table here.
+[archetypes.house]
+# Flat-roofed limewashed / ochre courtyard houses (majority), colonial low tile.
+eave_m = 4.2
+roofs = ["flat", "flat", "flat", "flat", "flat", "flat", "hip", "gable"]
+pitch = [12, 22]
+
+[archetypes.townhouse]
+# Colonial and medina 3-4 storey blocks: predominantly flat roof terraces.
+eave_m = 9.5
+roofs = ["flat", "flat", "flat", "flat", "hip", "flat", "gable", "flat"]
+pitch = [12, 22]
+
+[archetypes.apartment]
+eave_m = 13.0
+roofs = ["flat", "flat", "flat", "flat", "hip", "flat", "gable", "flat"]
+pitch = [10, 20]
+
+[archetypes.farmhouse]
+eave_m = 3.8
+roofs = ["flat", "flat", "flat", "flat", "flat", "hip", "gable", "flat"]
+pitch = [12, 22]
+
+[archetypes.barn]
+eave_m = 4.2
+roofs = ["flat", "gable", "flat", "hip", "flat", "gable", "flat", "flat"]
+pitch = [12, 22]
+
+[archetypes.shed]
+eave_m = 2.8
+roofs = ["flat", "shed", "flat", "shed", "flat", "gable", "flat", "shed"]
+pitch = [8, 16]
+
+[archetypes.church]
+# Churches, mosques and religious halls (flat terraces, domed pyramids, gables).
+eave_m = 11.0
+roofs = ["flat", "pyramid", "flat", "gable", "flat", "hip", "flat", "pyramid"]
+pitch = [16, 26]
+
+[archetypes.chapel]
+eave_m = 6.0
+roofs = ["flat", "pyramid", "flat", "gable", "flat", "hip", "flat", "pyramid"]
+pitch = [16, 26]
+
+[archetypes.church_tower]
+# Minarets and colonial campanili: tall square stone shaft, pyramid/spire cap.
+eave_m = 22.0
+roofs = ["pyramid", "flat", "spire", "pyramid", "flat", "pyramid", "spire", "flat"]
+pitch = [30, 45]
+
+[archetypes.cathedral]
+eave_m = 20.0
+roofs = ["flat", "pyramid", "gable", "hip", "flat", "pyramid", "gable", "flat"]
+pitch = [20, 30]
+
+[archetypes.abbey]
+eave_m = 13.0
+roofs = ["flat", "hip", "gable", "flat", "hip", "flat", "gable", "flat"]
+pitch = [18, 28]
+
+[archetypes.castle]
+# Kasbahs, ribats and desert forts: flat crenellated walls.
+eave_m = 9.5
+roofs = ["flat", "flat", "flat", "flat", "flat", "flat", "flat", "flat"]
+pitch = [0, 0]
+
+[archetypes.chateau]
+eave_m = 9.5
+roofs = ["flat", "hip", "flat", "hip", "flat", "mansard", "flat", "hip"]
+pitch = [16, 24]
+
+[archetypes.manor]
+eave_m = 7.0
+roofs = ["flat", "hip", "flat", "gable", "flat", "hip", "flat", "gable"]
+pitch = [14, 22]
+
+[archetypes.fort]
+eave_m = 6.0
+roofs = ["flat", "flat", "flat", "flat", "flat", "flat", "flat", "flat"]
+pitch = [0, 0]
+
+[archetypes.industrial]
+eave_m = 7.5
+roofs = ["flat", "sawtooth", "gable", "flat", "sawtooth", "flat", "gable", "flat"]
+pitch = [12, 20]
+
+[archetypes.hangar]
+eave_m = 9.0
+roofs = ["barrel", "flat", "barrel", "gable", "barrel", "flat", "barrel", "gable"]
+pitch = [12, 22]
+
+[archetypes.station]
+eave_m = 8.0
+roofs = ["flat", "hip", "flat", "gable", "flat", "hip", "flat", "gable"]
+pitch = [15, 24]
+
+[archetypes.lighthouse]
+eave_m = 28.0
+roofs = ["pyramid", "flat", "pyramid", "flat", "pyramid", "flat", "pyramid", "flat"]
+pitch = [30, 40]
+
+[archetypes.water_tower]
+eave_m = 16.0
+roofs = ["flat", "pyramid", "flat", "pyramid", "flat", "pyramid", "flat", "pyramid"]
+pitch = [20, 30]
+
+[archetypes.windmill]
+eave_m = 9.0
+roofs = ["pyramid", "flat", "pyramid", "flat", "pyramid", "flat", "pyramid", "flat"]
+pitch = [30, 40]
+
+[archetypes.chimney]
+eave_m = 30.0
+roofs = ["flat", "flat", "flat", "flat", "flat", "flat", "flat", "flat"]
+pitch = [0, 0]
+
+[roof_tags]
+gabled = "gable"
+hipped = "hip"
+"half-hipped" = "half_hip"
+mansard = "mansard"
+flat = "flat"
+pyramidal = "pyramid"
+skillion = "shed"
+round = "barrel"
+gambrel = "mansard"
+saltbox = "gable"
+dome = "pyramid"
+onion = "spire"
+cone = "spire"
