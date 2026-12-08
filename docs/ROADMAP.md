@@ -131,7 +131,7 @@ popping in normal flight; an external art review calls it "convincing".
 - [x] Lag-compensated hitboxes: 240 Hz pose history + view-delay rewind
 - [x] LAN server discovery and browser, direct connect, `--name`
 - [x] Password challenge/response and `[PW]` browser marker
-- [ ] Internet server registry, whitelist and admin commands
+- [x] Internet server registry, whitelist and admin commands
 - [x] Load test: 16 players at ~120 KB/s outbound, 0.9 ms/tick
 - [x] Finer relevance tiers to cut below ~17 KB/s/client
 - [x] Input validation (finite controls, sequence, rate limit) and divergence recovery

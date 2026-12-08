@@ -18,11 +18,11 @@ Two or more clients can fly together on a dedicated authoritative server:
 ## Commands
 
 From the launcher, **Host & Play** starts a local server subprocess and joins it; **Join**
-connects to the address/port in the form. The launcher scans the local network for servers
-on start and on **Scan LAN**, and selecting a result fills the address row. Closing the
-game kills the host server; if the process cannot be killed, the server exits after 8 s
-with no players. The same executable supports command-line dispatch, so exported builds
-can run a dedicated server.
+connects to the address/port in the form. The launcher scans the local network (and an
+optional configured Internet server registry) on start and on **Refresh Servers**, and
+selecting a result fills the address row. Closing the game kills the host server; if the
+process cannot be killed, the server exits after 8 s with no players. The same executable
+supports command-line dispatch, so exported builds can run a dedicated server.
 
 Dedicated server (no window, no terrain rendering):
 
@@ -50,8 +50,12 @@ Options:
 | `--banlist <path>` | Load/persist server JSON banlist |
 | `--require-whitelist` | Require whitelist membership even without a `--whitelist` file or when `"enabled": false` |
 | `--admin-console` | Enable non-blocking stdin operator command console on `--server` |
+| `--registry-url <url>` | Optional HTTP/1.1 server registry base URL (server heartbeat or launcher/scan query) |
+| `--public-host <host>` | Optional public hostname/IP advertised to the server registry |
+| `--registry-token <secret>` | Optional shared bearer token / ownership secret for the server registry |
+| `--registry-interval-s <n>` | Server registry heartbeat interval in seconds (default `30`, clamped `5..300`) |
 | `--discovery-port <n>` | LAN discovery port (default 7778, `0` disables) |
-| `--scan-servers` | Print LAN servers and exit |
+| `--scan-servers` | Print LAN (and configured `--registry-url`) servers and exit |
 | `--net-test <seconds>` | Headless client exits after N seconds and prints a summary |
 | `--headless-client` | No terrain/visuals; used by the load test |
 | `--screenshot <path>` / `--screenshot-delay <s>` | Capture and exit (client) |
@@ -62,6 +66,7 @@ Smoke tests:
 ./tools/net_smoke_test.sh        # 2 clients, runs in CI
 ./tools/net_auth_test.sh         # correct + wrong password, runs in CI
 ./tools/net_admin_test.sh        # ban/whitelist reject + live kick/say/persistence
+./tools/net_registry_test.sh     # HTTP/1.1 registry register, --scan-servers, DELETE & TTL
 ./tools/net_destruction_test.sh  # live bomb sync + late-join full cell + compat checks
 ./tools/net_load_test.sh 16      # 16 lightweight clients, manual
 ```
@@ -101,16 +106,43 @@ resolution also cut the 64-client tick from 10.7 ms to 5.5 ms. The run used a si
 time through CPU contention; a dedicated server should be lower. All 64 aircraft were
 within 15 km, so this is the worst case at this player count.
 
-## LAN discovery
+## LAN discovery & Internet server registry
 
-The server answers discovery queries on **UDP 7778**. The launcher broadcasts
-`IRONSKIES?1` to 7778 (and probes loopback for a local server); each server replies
+The server answers LAN discovery queries on **UDP 7778**. The launcher broadcasts
+`IRONSKIES?2` to 7778 (and probes loopback for a local server); each server replies
 unicast with its name, game port and population. Replies are versioned and limited to
-64 UTF-8 bytes for the name, so foreign or future packets are ignored. Discovery is
-LAN-only by design; there is no global registry yet.
+64 UTF-8 bytes for the name, so foreign or future packets are ignored.
 
 In Docker, the container's discovery port is not published. Use `--network host` to make
-a container discoverable, or connect by IP and port.
+a container discoverable on LAN, connect by IP and port, or register the server with an
+Internet server registry.
+
+For Internet play, Iron Skies ships a dependency-free HTTP/1.1 JSON registry host
+(`tools/server_registry.py`) backed by the engine-free protocol/validation model
+(`ServerRegistryModel` / `ServerRegistryCatalog`):
+
+```bash
+# Self-host a registry (optional shared bearer token via --token or IRON_SKIES_REGISTRY_TOKEN)
+python3 tools/server_registry.py --host 0.0.0.0 --port 8787 --ttl 90
+
+# Dedicated server advertising to the registry
+godot --headless --path game scenes/Multiplayer.tscn -- \
+  --server --port 7777 --name "Normandy Realism" \
+  --registry-url http://registry.example.com:8787 --public-host 203.0.113.10
+```
+
+- **Endpoints:** `POST /api/v1/servers/heartbeat` (register/refresh, default 30 s interval),
+  `DELETE /api/v1/servers/heartbeat` (graceful unregister on shutdown/SIGTERM),
+  `GET /api/v1/servers` (active list, pruning entries past TTL 90 s), `GET /health`.
+- **Zero-config offline default:** `GameSettings.RegistryUrl` defaults to empty (`""`), so
+  offline launches never make outbound HTTP requests on boot. Players can enter a registry
+  URL in the launcher's Servers bar (or pass `--registry-url <url>`), filter between
+  **All / LAN / Internet**, and see `[LAN]`/`[INET]`, `[PW]`, and `[WL]` markers.
+- **Security & bounds:** max 512 registered servers, strict host/port/length validation
+  (`name <= 48`, `theatre <= 32`, `weatherPreset <= 32`), optional shared bearer token, and
+  per-server ownership secret to prevent spoofed overwrites/removals. Heartbeats run on a
+  background task with bounded timeouts and exponential backoff so the 30 Hz ENet sim tick
+  never blocks or allocates.
 
 ## Password protection
 
@@ -359,7 +391,7 @@ the gunner is stepped locally and its projectiles are drawn from the pool (no wi
   states respawn instead of poisoning snapshots.
 - Interest management uses three distance-and-priority relevance tiers (`NetRelevanceScheduler`)
   up to 15.5 km; there is no global/continental relay beyond 15.5 km yet.
-- Server discovery is LAN broadcast only; there is no internet server list yet.
+- Server discovery supports both LAN broadcast (UDP 7778) and an optional self-hosted HTTP/1.1 Internet server registry (`tools/server_registry.py` + `--registry-url`).
 - Lag compensation is validated by the load test (clients run ≈1.2-1.4 ticks behind);
   hit-registration quality against a manoeuvring target is not covered by an automated
   test yet.
