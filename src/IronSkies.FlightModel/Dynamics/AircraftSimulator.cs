@@ -32,6 +32,17 @@ public sealed class AircraftSimulator
 {
     private const double MinSpeedForAero = 0.5;
 
+    // Forest canopy collision constants (spec 0017 remaining work #2).
+    // Upper 3.0 m of leafy crowns cause progressive airframe damage and drag;
+    // deeper plunges into trunks/heavy limbs are fatal.
+    public const double CanopySkimThresholdMeters = 3.0;
+    private const double MaxCanopyCheckAglMeters = 65.0;
+    private const double CanopySkimHealthFractionPerSecond = 0.90;
+    private const double CanopySkimDragDecelMs2 = 28.0;
+    private const double CanopySkimRollImpulseRadPerSec2 = 2.4;
+    private const double CanopySkimYawImpulseRadPerSec2 = 0.9;
+    private const double CanopySkimPitchDownImpulseRadPerSec2 = 0.4;
+
     // Propeller drag coefficients referenced to disc area. Engineering estimates
     // (see ADR-0012 and game/assets/aircraft/ju88-a4/validation.md).
     private const double WindmillDragCoefficient = 0.12;
@@ -41,6 +52,7 @@ public sealed class AircraftSimulator
     private Vec3 _lastStepPosition;
     private Quat _lastStepOrientation;
     private readonly IObstacleField _obstacles;
+    private readonly IForestCanopyQuery? _forestCanopy;
     private readonly IEngineModel[] _engineModels;
     private readonly EngineDefinition[] _engineConfigs;
     private readonly double[] _engineThrottleOverride;
@@ -228,6 +240,19 @@ public sealed class AircraftSimulator
     /// velocity and rotation stopped, so the game's down/respawn paths fire.
     /// </summary>
     public bool Crashed { get; private set; }
+
+    /// <summary>True when the fatal crash was caused by hitting forest canopy (spec 0017).</summary>
+    public bool CrashedIntoCanopy { get; private set; }
+
+    /// <summary>Canopy penetration depth (m) from the last step, 0 when clear.</summary>
+    public double LastCanopyPenetrationMeters { get; private set; }
+
+    /// <summary>
+    /// Minimum ground speed (m/s) required for a canopy collision check, preventing
+    /// false tree strikes while stationary, taxiing, or rolling below takeoff speed.
+    /// </summary>
+    public static double MinCanopyStrikeSpeedMs(AircraftDefinition definition) =>
+        DeterministicMath.Max(15.0, definition.Takeoff.RotateSpeedMs * 0.55);
     public double LastAeroRollMoment { get; private set; }
     public double LastEngineRollMoment { get; private set; }
     public double LastGearRollMoment { get; private set; }
@@ -267,7 +292,8 @@ public sealed class AircraftSimulator
         ulong randomSeed = 0x1F2E3D4C5B6A7988UL,
         IObstacleField? obstacles = null,
         LoadoutDefinition? loadout = null,
-        IReadOnlyDictionary<string, StoreDefinition>? storeCatalogue = null)
+        IReadOnlyDictionary<string, StoreDefinition>? storeCatalogue = null,
+        IForestCanopyQuery? forestCanopy = null)
     {
         ArgumentNullException.ThrowIfNull(definition);
         definition.Validate();
@@ -277,6 +303,7 @@ public sealed class AircraftSimulator
         _lastStepOrientation = State.Orientation;
         _ground = ground ?? FlatGround.Instance;
         _obstacles = obstacles ?? NoObstacles.Instance;
+        _forestCanopy = forestCanopy;
         _engineConfigs = definition.EngineUnits;
         _engineModels = new IEngineModel[_engineConfigs.Length];
         _engineThrottleOverride = new double[_engineConfigs.Length];
@@ -645,6 +672,7 @@ public sealed class AircraftSimulator
             State.VelocityEnu -= State.Orientation.Rotate(Vec3.Cross(omega, center));
         }
         CheckObstacles(previousPosition, q, State.Orientation);
+        CheckForestCanopy(onGround, dt);
 
         BurnFuel(dt);
         if (!Crashed)
@@ -730,9 +758,112 @@ public sealed class AircraftSimulator
         }
     }
 
-    private void MarkCrashed(Vec3 position)
+    private void CheckForestCanopy(bool onGround, double dt)
+    {
+        LastCanopyPenetrationMeters = 0.0;
+        if (_forestCanopy is null || Crashed || onGround)
+        {
+            return;
+        }
+
+        double minSpeed = MinCanopyStrikeSpeedMs(Definition);
+        double speedSq = State.VelocityEnu.LengthSquared;
+        if (speedSq < minSpeed * minSpeed)
+        {
+            return;
+        }
+
+        double centerAgl = HeightAboveSurface(State.Position);
+        if (centerAgl <= 0.0 || centerAgl > MaxCanopyCheckAglMeters)
+        {
+            return;
+        }
+
+        double halfSpan = Definition.WingSpanM * 0.5;
+        double length = Definition.FuselageLengthM > 0.0
+            ? Definition.FuselageLengthM
+            : Definition.MeanChordM * 4.5;
+
+        double centerCanopy = _forestCanopy.CanopyHeightAt(State.Position.X, State.Position.Y);
+        double maxPenetration = centerCanopy > 0.0 && centerAgl < centerCanopy
+            ? centerCanopy - centerAgl
+            : 0.0;
+
+        double leftPen = SampleCanopyPenetration(new Vec3(0.0, -halfSpan, 0.0));
+        double rightPen = SampleCanopyPenetration(new Vec3(0.0, halfSpan, 0.0));
+        double nosePen = SampleCanopyPenetration(new Vec3(length * 0.38, 0.0, 0.0));
+        double tailPen = SampleCanopyPenetration(new Vec3(-length * 0.62, 0.0, 0.0));
+
+        if (leftPen > maxPenetration) maxPenetration = leftPen;
+        if (rightPen > maxPenetration) maxPenetration = rightPen;
+        if (nosePen > maxPenetration) maxPenetration = nosePen;
+        if (tailPen > maxPenetration) maxPenetration = tailPen;
+
+        if (maxPenetration <= 0.0)
+        {
+            return;
+        }
+
+        LastCanopyPenetrationMeters = maxPenetration;
+
+        if (maxPenetration > CanopySkimThresholdMeters)
+        {
+            MarkCrashed(State.Position, canopy: true);
+            Damage.Update(Health, Definition.StructuralHealth);
+            return;
+        }
+
+        // Shallow upper-canopy clipping: progressive structural/airframe damage, drag, and wing snag.
+        double speed = DeterministicMath.Sqrt(speedSq);
+        double frac = DeterministicMath.Clamp(maxPenetration / CanopySkimThresholdMeters, 0.0, 1.0);
+        double speedScale = DeterministicMath.Clamp(speed / 100.0, 0.3, 2.0);
+        double damageAmount = Definition.StructuralHealth
+            * CanopySkimHealthFractionPerSecond * frac * speedScale * dt;
+        Health = DeterministicMath.Max(0.0, Health - damageAmount);
+        Damage.Update(Health, Definition.StructuralHealth);
+
+        if (Health <= 0.0)
+        {
+            MarkCrashed(State.Position, canopy: true);
+            return;
+        }
+
+        double dragDecel = CanopySkimDragDecelMs2 * frac * speedScale;
+        double speedDrop = DeterministicMath.Min(speed, dragDecel * dt);
+        if (speed > MinSpeedForAero)
+        {
+            State.VelocityEnu -= (State.VelocityEnu / speed) * speedDrop;
+        }
+
+        double wingAsymmetry = DeterministicMath.Clamp(
+            (rightPen - leftPen) / CanopySkimThresholdMeters, -1.0, 1.0);
+        Vec3 omega = State.AngularVelocityBody;
+        State.AngularVelocityBody = new Vec3(
+            omega.X + wingAsymmetry * CanopySkimRollImpulseRadPerSec2 * dt,
+            omega.Y - CanopySkimPitchDownImpulseRadPerSec2 * frac * dt,
+            omega.Z + wingAsymmetry * CanopySkimYawImpulseRadPerSec2 * dt);
+    }
+
+    private double SampleCanopyPenetration(Vec3 localBody)
+    {
+        Vec3 point = State.Position + State.Orientation.Rotate(localBody);
+        double agl = HeightAboveSurface(point);
+        if (agl <= 0.0)
+        {
+            return 0.0;
+        }
+
+        double canopy = _forestCanopy!.CanopyHeightAt(point.X, point.Y);
+        return canopy > 0.0 && agl < canopy ? canopy - agl : 0.0;
+    }
+
+    private void MarkCrashed(Vec3 position, bool canopy = false)
     {
         Crashed = true;
+        if (canopy)
+        {
+            CrashedIntoCanopy = true;
+        }
         Health = 0.0;
         State.Position = position;
         State.VelocityEnu = Vec3.Zero;
