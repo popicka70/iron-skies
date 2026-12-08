@@ -9,6 +9,7 @@ public static class LauncherCommandLine
     {
         "--air-start",
         "--autofire",
+        "--benchmark",
         "--bomber-test",
         "--bombers",
         "--damage-test",
@@ -41,6 +42,7 @@ public static class LauncherCommandLine
         "--gunner-shots",
         "--loadout",
         "--menu-shot",
+        "--mission-id",
         "--quit-after",
         "--record",
         "--replay",

@@ -175,6 +175,9 @@ public partial class Main : Node3D
 
     private DamageTarget _playerTarget = null!;
     private MissionState? _mission;
+    private ScriptedMissionDefinition? _scriptedMission;
+    private ScriptedMissionSession? _scriptedSession;
+    private bool _scriptedResultRecorded;
     private readonly List<DamageTarget> _missionTargets = new();
     private bool _playerDown;
     private int _banditCount = 1;
@@ -253,6 +256,13 @@ public partial class Main : Node3D
     private bool _quitAfterInit;
     private double _quitAfterSeconds;
     private double _quitAfterElapsed;
+    private bool _benchmarkMode;
+    private double _benchmarkSeconds = 4.0;
+    private double _benchmarkWarmupSeconds = 1.5;
+    private double _benchmarkWarmupElapsed;
+    private double _benchmarkMeasureElapsed;
+    private long _benchmarkLastTimestamp;
+    private readonly BenchmarkWindow _benchmarkWindow = new(BenchmarkWindow.DefaultCapacity);
     private string _startLocationId = "airfield";
     private string _theatreRequest = "";
     private bool _telemetryEnabled;
@@ -489,8 +499,13 @@ public partial class Main : Node3D
     private long _globeProfileTimestamp;
     private Godot.Environment _environment = null!;
     private DirectionalLight3D? _sun;
+    private DirectionalLight3D? _moon;
     private SkyAtmosphereState _atmosphere = SkyAtmosphereModel.Evaluate(SkyAtmosphereModel.DefaultMiddayElevationDeg);
     private float _sunElevationDeg = SkyAtmosphereModel.DefaultMiddayElevationDeg;
+    private double? _timeOfDayUtcHours;
+    private int _monthDay = CelestialEphemeris.DefaultSolsticeDayOfYear;
+    private double _ephemerisLatitudeDeg = CelestialEphemeris.DefaultNormandyLatitudeDeg;
+    private double _ephemerisLongitudeDeg = CelestialEphemeris.DefaultNormandyLongitudeDeg;
     private ulong _weatherSessionSeed = WeatherSeed.DefaultSessionSeed;
     private Color _skyTop = new(0.15f, 0.32f, 0.62f);
     private Color _skyHorizon = new(0.68f, 0.76f, 0.84f);
@@ -569,6 +584,11 @@ public partial class Main : Node3D
 
     private string? _screenshotPath;
     private Vec3? _screenshotTarget;
+    private (double East, double North, double Up, float Fov)? _screenshotOffsetCam;
+    private Vec3? _screenshotOffsetTarget;
+    private double _resolvedStartEast;
+    private double _resolvedStartNorth;
+    private double _resolvedStartHeadingRad;
     // --screenshot-look heading_deg,distance_m: fixed camera at the spawn point aimed at the
     // ground that far ahead (tools/check_lod_continuity.py frames the LOD handover band).
     private (double Heading, double Distance)? _screenshotLook;
@@ -597,6 +617,7 @@ public partial class Main : Node3D
         GCSettings.LatencyMode = GCLatencyMode.SustainedLowLatency;
         GameSettings.Load();
         GameSettings.ApplyCommandLineOverrides(OS.GetCmdlineUserArgs());
+        LocalizationService.ApplyFromSettings();
         GameSettings.ApplyAudio();
         // Evidence captures run windowed even when the user normally plays fullscreen;
         // --resolution then decides the render size instead of the monitor. The flag
@@ -711,6 +732,33 @@ public partial class Main : Node3D
                 _screenshotLook = (lookHeading, lookDistance);
             else
                 GD.PushError("--screenshot-look requires heading_deg,distance_m");
+        }
+        if (_screenshotPath is not null && ReadUserOption("--screenshot-offset-cam") is { } offCam)
+        {
+            string[] parts = offCam.Split(',');
+            if ((parts.Length == 3 || parts.Length == 4)
+                && double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out double ce)
+                && double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double cn)
+                && double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out double cu)
+                && double.IsFinite(ce) && double.IsFinite(cn) && double.IsFinite(cu))
+            {
+                float fov = 56.0f;
+                if (parts.Length == 4 && float.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out float parsedFov) && float.IsFinite(parsedFov))
+                    fov = Mathf.Clamp(parsedFov, 25.0f, 95.0f);
+                _screenshotOffsetCam = (ce, cn, cu, fov);
+            }
+        }
+        if (_screenshotPath is not null && ReadUserOption("--screenshot-offset-target") is { } offTgt)
+        {
+            string[] parts = offTgt.Split(',');
+            if (parts.Length == 3
+                && double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out double te)
+                && double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double tn)
+                && double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out double tu)
+                && double.IsFinite(te) && double.IsFinite(tn) && double.IsFinite(tu))
+            {
+                _screenshotOffsetTarget = new Vec3(te, tn, tu);
+            }
         }
         _recordPath = ReadUserOption("--record");
         _replayPath = ReadUserOption("--replay");
@@ -925,6 +973,25 @@ public partial class Main : Node3D
         }
 
         _autopilot = HasUserFlag("--autopilot");
+        _benchmarkMode = HasUserFlag("--benchmark");
+        if (double.TryParse(
+                ReadUserOption("--benchmark-seconds"),
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
+                out double benchmarkSeconds)
+            && double.IsFinite(benchmarkSeconds) && benchmarkSeconds > 0.0)
+        {
+            _benchmarkSeconds = System.Math.Clamp(benchmarkSeconds, 0.5, 60.0);
+        }
+        if (double.TryParse(
+                ReadUserOption("--benchmark-warmup"),
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
+                out double benchmarkWarmup)
+            && double.IsFinite(benchmarkWarmup) && benchmarkWarmup >= 0.0)
+        {
+            _benchmarkWarmupSeconds = System.Math.Clamp(benchmarkWarmup, 0.0, 30.0);
+        }
 
         // Diagnostic baseline for spec 0015 captures: the pre-0015 base mesh and
         // exponential fog, without the far LOD. Off by default.
@@ -1004,10 +1071,54 @@ public partial class Main : Node3D
         _huntStart = _missionKind == MissionKind.Hunt;
         _bomberStart = _missionKind == MissionKind.Bomber;
         _missionTest = _missionTest || HasUserFlag("--bomber-test");
+
+        string? requestedMissionId = ReadUserOption("--mission-id")
+            ?? (string.IsNullOrWhiteSpace(LaunchConfig.MissionId) ? null : LaunchConfig.MissionId);
+        bool allowScriptedMission = requestedMissionId is not null
+            && !_takeoffTest && !_missionTest && !_strikeTest && !_gunnerTest
+            && !_formationTest && !_warmupTest && !_benchmarkMode && !_perfBox
+            && !_replaying && !_structuresTest && !_forestsTest;
+        if (allowScriptedMission)
+        {
+            ScriptedMissionEntry? scriptedEntry = MissionCatalogLoader.FindById(requestedMissionId);
+            if (scriptedEntry is null)
+            {
+                GD.PushError($"Unknown or invalid scripted mission '{requestedMissionId}'.");
+                _quitAfterInit = true;
+                GetTree().Quit(2);
+                return;
+            }
+
+            _scriptedMission = scriptedEntry.Definition;
+            LaunchConfig.MissionId = _scriptedMission.Id;
+            _strikeStart = _scriptedMission.StrikeTargets > 0;
+            _bomberStart = _scriptedMission.BomberCount > 0;
+            _huntStart = !_strikeStart && !_bomberStart && _scriptedMission.Bandits > 0;
+            _missionKind = _strikeStart ? MissionKind.Strike
+                : _bomberStart ? MissionKind.Bomber
+                : _huntStart ? MissionKind.Hunt
+                : MissionKind.None;
+            if (!_spawnSet && _geodeticSpawn is null)
+            {
+                _geodeticSpawn = GlobeGeodesy.Geodetic.FromDegrees(
+                    _scriptedMission.SpawnLat, _scriptedMission.SpawnLon);
+            }
+
+            if (!_spawnHeadingSet)
+            {
+                _spawnHeadingRad = Mathf.DegToRad(_scriptedMission.HeadingDeg);
+                _spawnHeadingSet = true;
+            }
+        }
+
         if (_bomberStart)
         {
-            _bomberDefinition = LoadAircraft(
-                _formationId is null ? "ju88-a4" : _formationTypeId);
+            string bomberType = _formationId is not null
+                ? _formationTypeId
+                : (_scriptedMission is not null && IsAxisAircraft(_scriptedMission.Aircraft)
+                    ? "b17g"
+                    : "ju88-a4");
+            _bomberDefinition = LoadAircraft(bomberType);
         }
 
         // The strike test is a clean, scripted pass: strike mission, no bandits or
@@ -1078,12 +1189,25 @@ public partial class Main : Node3D
             _airStart = true;
         }
 
+        if (_benchmarkMode)
+        {
+            _missionKind = MissionKind.None;
+            _strikeStart = false;
+            _huntStart = false;
+            _bomberStart = false;
+            _missionTest = false;
+            _duel = false;
+            _airStart = true;
+            _autopilot = true;
+        }
+
         _banditCount = _replaying ? 0 : int.TryParse(
             ReadUserOption("--bandits"), out int bandits)
             ? System.Math.Clamp(bandits, 0, 6)
-            : _strikeTest || _gunnerTest || _warmupTest ? 0
+            : _strikeTest || _gunnerTest || _warmupTest || _benchmarkMode ? 0
+            : _scriptedMission is not null ? System.Math.Clamp(_scriptedMission.Bandits, 0, ScriptedMissionCatalog.MaxBandits)
             : _strikeStart || _huntStart ? 2 : 1;
-        if (_huntStart && _banditCount < 1)
+        if (_huntStart && _scriptedMission is null && _banditCount < 1)
         {
             _banditCount = 1;
         }
@@ -1094,7 +1218,9 @@ public partial class Main : Node3D
         {
             _wingmanCount = int.TryParse(ReadUserOption("--wingmen"), out int wingmen)
                 ? System.Math.Clamp(wingmen, 0, 3)
-                : _duel || _strikeTest || _gunnerTest || _warmupTest ? 0 : 2;
+                : _duel || _strikeTest || _gunnerTest || _warmupTest || _benchmarkMode ? 0
+                : _scriptedMission is not null ? System.Math.Clamp(_scriptedMission.Escorts, 0, ScriptedMissionCatalog.MaxEscorts)
+                : 2;
         }
 
         if (_takeoffTest)
@@ -1282,6 +1408,11 @@ public partial class Main : Node3D
             _wingmanCount = 0;
         }
 
+        if (_scriptedMission is not null && ReadUserOption("--weather") is null)
+        {
+            LaunchConfig.Weather = _scriptedMission.Weather;
+        }
+
         LoadWeather();
 
         // Spawn location and theatre, resolved once so BuildTerrain and ResetFlight
@@ -1308,11 +1439,11 @@ public partial class Main : Node3D
             && _missionKind == MissionKind.None
             && !_takeoffTest && !_missionTest && !_damageTest
             && !_structuresTest && !_forestsTest
-            && !_formationTest && !_gunnerTest && !_warmupTest
+            && !_formationTest && !_gunnerTest && !_warmupTest && !_benchmarkMode
             && !_strikeStart && !_huntStart && !_bomberStart && !_duel
             && !_milanRoute && _replayData is null;
 
-        string? requestedTheatre = ReadUserOption("--theatre");
+        string? requestedTheatre = ReadUserOption("--theatre") ?? _scriptedMission?.Theatre;
         StartLocationResolver.TheatreSelection theatreSelection =
             StartLocationResolver.SelectTheatre(
                 requestedTheatre,
@@ -1387,6 +1518,7 @@ public partial class Main : Node3D
 
         BuildEnvironment();
         BuildTerrain();
+        ApplyGraphicsQuality();
         if (_replayData?.Globe is { } recordedFrame && recordedFrame.TerrainIdentity != _replayTerrainIdentity)
         {
             GD.PushError("The installed terrain catalogs do not match this globe replay.");
@@ -1429,7 +1561,9 @@ public partial class Main : Node3D
             }
         }
         string playerAircraft = _replayData?.AircraftId
-            ?? ReadUserOption("--aircraft") ?? LaunchConfig.CurrentAircraft;
+            ?? ReadUserOption("--aircraft")
+            ?? _scriptedMission?.Aircraft
+            ?? LaunchConfig.CurrentAircraft;
         if (playerAircraft == "bf109")
         {
             playerAircraft = "bf109-g6";
@@ -1464,6 +1598,16 @@ public partial class Main : Node3D
         _loadoutName = _replayData?.Globe?.Loadout ?? (_strikeTest
             ? "2x500lb+108gal"
             : ReadUserOption("--loadout") ?? LaunchConfig.CurrentLoadout);
+        if (_scriptedMission is { StrikeTargets: > 0 }
+            && string.IsNullOrWhiteSpace(_loadoutName)
+            && ReadUserOption("--loadout") is null)
+        {
+            LoadoutDefinition[] availableLoadouts = StoreCatalog.LoadFor(playerAircraft);
+            if (availableLoadouts.Length > 0)
+            {
+                _loadoutName = availableLoadouts[0].Name;
+            }
+        }
         LaunchConfig.Aircraft = playerAircraft;
         LaunchConfig.Loadout = _loadoutName;
         _loadout = StoreCatalog.Find(playerAircraft, _loadoutName);
@@ -1497,7 +1641,12 @@ public partial class Main : Node3D
         _precipAudio.Build();
         _weatherVisual = new WeatherVisualController(
             _environment, _sun, _terrain, _forests, _clouds,
-            _precipitation, _precipAudio, _globe, _sunElevationDeg);
+            _precipitation, _precipAudio, _globe, _sunElevationDeg,
+            moon: _moon,
+            timeOfDayUtcHours: _timeOfDayUtcHours,
+            dayOfYear: _monthDay,
+            latitudeDeg: _ephemerisLatitudeDeg,
+            longitudeDeg: _ephemerisLongitudeDeg);
         _viewRange = new ViewRangeController(
             _environment, _camera, _terrain,
             () => _sim is null
@@ -2556,6 +2705,44 @@ public partial class Main : Node3D
             }
         }
 
+        if (_benchmarkMode)
+        {
+            long now = Stopwatch.GetTimestamp();
+            double frameMs = _benchmarkLastTimestamp == 0
+                ? delta * 1000.0
+                : Stopwatch.GetElapsedTime(_benchmarkLastTimestamp, now).TotalMilliseconds;
+            _benchmarkLastTimestamp = now;
+            double dtSec = frameMs / 1000.0;
+            if (_benchmarkWarmupElapsed < _benchmarkWarmupSeconds)
+            {
+                _benchmarkWarmupElapsed += dtSec;
+            }
+            else
+            {
+                _benchmarkMeasureElapsed += dtSec;
+                _benchmarkWindow.RecordFrame(frameMs);
+                if (_benchmarkMeasureElapsed >= _benchmarkSeconds || _benchmarkWindow.IsFull)
+                {
+                    BenchmarkSummary summary = _benchmarkWindow.ComputeSummary();
+                    GD.Print(string.Format(
+                        CultureInfo.InvariantCulture,
+                        "[benchmark] preset={0} frames={1} min_ms={2:F2} mean_ms={3:F2} p50_ms={4:F2} p95_ms={5:F2} p99_ms={6:F2} max_ms={7:F2} fps={8:F1}",
+                        GraphicsQualityModel.ToConfigString(GameSettings.GraphicsQuality),
+                        summary.FrameCount,
+                        summary.MinMs,
+                        summary.MeanMs,
+                        summary.P50Ms,
+                        summary.P95Ms,
+                        summary.P99Ms,
+                        summary.MaxMs,
+                        summary.EffectiveFps));
+                    _quitAfterInit = true;
+                    GetTree().Quit(0);
+                    return;
+                }
+            }
+        }
+
         // Stream-stall: reset the shared per-frame streaming budget and log the
         // per-subsystem breakdown of the frame that just ended (one frame of lag: the
         // streamers run after Main in the same idle frame). Both are no-ops when
@@ -2748,32 +2935,32 @@ public partial class Main : Node3D
         AccessibilityPalette palette = GameSettings.CurrentPalette;
         if (_mission is { Failed: true })
         {
-            _message.Text = "MISSION FAILED — R TO RETRY";
+            _message.Text = LocalizationService.Tr("hud.banner.mission_failed");
             _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Danger));
         }
         else if (_mission is { Complete: true })
         {
-            _message.Text = $"MISSION COMPLETE  {_mission.ElapsedText()} — R TO FLY AGAIN";
+            _message.Text = LocalizationService.Tr("hud.banner.mission_complete", _mission.ElapsedText());
             _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Friendly));
         }
         else if (!_replaying && _sim.Telemetry.OnGround && _tick > 30)
         {
-            _message.Text = "HOLD W — EASE BACK AT 90-100 MPH";
+            _message.Text = LocalizationService.Tr("hud.banner.takeoff_prompt");
             _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Caution));
         }
         else if (_playerDown)
         {
-            _message.Text = "SHOT DOWN — RESETTING";
+            _message.Text = LocalizationService.Tr("hud.banner.shot_down_resetting");
             _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Danger));
         }
         else if (allBombersDown)
         {
-            _message.Text = "BOMBERS DOWN";
+            _message.Text = LocalizationService.Tr("hud.banner.bombers_down");
             _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Friendly));
         }
         else if (allBanditsDown)
         {
-            _message.Text = "ALL BANDITS DOWN";
+            _message.Text = LocalizationService.Tr("hud.banner.all_bandits_down");
             _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Friendly));
         }
 
@@ -4047,6 +4234,77 @@ public partial class Main : Node3D
             return;
         }
 
+        if (_scriptedSession is not null && _scriptedMission is not null)
+        {
+            int targetsDestroyed = 0;
+            for (int i = 0; i < _missionTargets.Count; i++)
+            {
+                if (!_missionTargets[i].Alive)
+                {
+                    targetsDestroyed++;
+                }
+            }
+
+            int bombersDown = BombersDown();
+            int banditsDown = EnemiesDown();
+            double startEastDelta = _sim.State.Position.X - _resolvedStartEast;
+            double startNorthDelta = _sim.State.Position.Y - _resolvedStartNorth;
+            double carpiquetEastDelta = _sim.State.Position.X - Airfield.East;
+            double carpiquetNorthDelta = _sim.State.Position.Y - Airfield.North;
+            bool nearSafeBase =
+                Airfield.IsInClearZone(_sim.State.Position.X, _sim.State.Position.Y, 2_000.0)
+                || startEastDelta * startEastDelta + startNorthDelta * startNorthDelta < 3_000.0 * 3_000.0
+                || carpiquetEastDelta * carpiquetEastDelta + carpiquetNorthDelta * carpiquetNorthDelta < 2_000.0 * 2_000.0;
+            bool returnedToBase = !_sim.Destroyed
+                && _sim.Telemetry.OnGround
+                && _sim.Telemetry.SpeedMs < 8.0
+                && nearSafeBase;
+
+            _scriptedSession.Update(
+                delta,
+                banditsDown,
+                bombersDown,
+                targetsDestroyed,
+                returnedToBase,
+                _sim.Destroyed);
+
+            _mission.Tick(delta);
+            int objCount = System.Math.Min(_mission.Objectives.Count, _scriptedSession.ObjectivesCount);
+            for (int i = 0; i < objCount; i++)
+            {
+                _mission.Objectives[i].SetProgress(_scriptedSession.GetObjective(i).Progress);
+            }
+
+            if (_scriptedSession.Complete)
+            {
+                _mission.Evaluate();
+            }
+            else if (_scriptedSession.Failed)
+            {
+                _mission.Fail();
+            }
+
+            if (!_scriptedSession.Active && !_scriptedResultRecorded)
+            {
+                _scriptedResultRecorded = true;
+                double healthFraction = _definition.StructuralHealth > 0.0
+                    ? _sim.Health / _definition.StructuralHealth
+                    : 0.0;
+                CampaignAttemptOutcome outcome = MissionCatalogLoader.RecordCampaignResult(
+                    _scriptedMission,
+                    _scriptedSession.Complete,
+                    _scriptedSession.ElapsedSeconds,
+                    healthFraction,
+                    banditsDown,
+                    bombersDown,
+                    targetsDestroyed);
+                GD.Print($"[mission-id] {_scriptedMission.Id} completed={outcome.Completed} "
+                    + $"grade={outcome.Grade} score={outcome.Score} time={outcome.ElapsedSeconds:F1}s");
+            }
+
+            return;
+        }
+
         _mission.Tick(delta);
         if (_milanRoute)
         {
@@ -4940,6 +5198,9 @@ public partial class Main : Node3D
             east = first.East;
             north = first.North;
         }
+        _resolvedStartEast = east;
+        _resolvedStartNorth = north;
+        _resolvedStartHeadingRad = _geodeticSpawn is null && !dataStartApplied ? 0.0 : startHeadingRad;
 
         // Load the patch under the spawn before sampling the ground and before
         // Prewarm builds the nearby chunk meshes.
@@ -4979,7 +5240,8 @@ public partial class Main : Node3D
 
         double ground = _ground.HeightAt(east, north);
         bool airborne = _airStart || (dataStartApplied && startAirborne) || structuresStart
-            || _strikeStart || _huntStart || _bomberStart || _duel;
+            || _strikeStart || _huntStart || _bomberStart || _duel
+            || (_scriptedMission is { AltitudeM: > 0.5 });
         double structuresHeading = structuresStart
             ? _structuresPaths[0].Sample(0.0).HeadingRad : 0.0;
         AircraftState state = airborne
@@ -4989,8 +5251,10 @@ public partial class Main : Node3D
                     ? _spawnAltitude
                     : _milanRoute ? GlobeNavigation.Milan.Height - 500
                     : ground + (structuresStart ? _structuresAgl
+                        : _scriptedMission is not null ? _scriptedMission.AltitudeM
                         : dataStartApplied ? startAltitudeAgl
                         : _strikeStart ? 250.0
+                        : _benchmarkMode ? 800.0
                         : _huntStart || _bomberStart || _duel ? 1500.0
                         : 2000.0),
                 speedMs: structuresStart ? _structuresSpeed
@@ -5089,19 +5353,45 @@ public partial class Main : Node3D
 
         _cockpitPanel.Bind(_sim);
         _missionTargets.Clear();
-        _mission = _milanRoute ? new MissionState
+        _scriptedSession = null;
+        _scriptedResultRecorded = false;
+        if (_scriptedMission is not null)
         {
-            Name = "Normandy–Milan",
-            Brief = "Follow the formation on its geodesic transit to Milan.",
-            Objectives = [new MissionObjective { Label = "Formation reaches Milan" }],
-        } : _missionKind switch
+            _scriptedSession = new ScriptedMissionSession(_scriptedMission);
+            var objectives = new MissionObjective[_scriptedSession.ObjectivesCount];
+            for (int i = 0; i < objectives.Length; i++)
+            {
+                ScriptedObjectiveProgress slot = _scriptedSession.GetObjective(i);
+                objectives[i] = new MissionObjective
+                {
+                    Label = slot.Label,
+                    Required = slot.Required,
+                };
+            }
+
+            _mission = new MissionState
+            {
+                Name = _scriptedMission.Title,
+                Brief = _scriptedMission.Briefing,
+                Objectives = objectives,
+            };
+        }
+        else
         {
-            MissionKind.Strike => CreateStrikeMission(),
-            MissionKind.Hunt => CreateHuntMission(),
-            MissionKind.Bomber => CreateBomberMission(
-                _formationId is null ? 3 : _formationSize),
-            _ => null,
-        };
+            _mission = _milanRoute ? new MissionState
+            {
+                Name = "Normandy–Milan",
+                Brief = "Follow the formation on its geodesic transit to Milan.",
+                Objectives = [new MissionObjective { Label = "Formation reaches Milan" }],
+            } : _missionKind switch
+            {
+                MissionKind.Strike => CreateStrikeMission(),
+                MissionKind.Hunt => CreateHuntMission(),
+                MissionKind.Bomber => CreateBomberMission(
+                    _formationId is null ? 3 : _formationSize),
+                _ => null,
+            };
+        }
         AddTargets(_sim);
         CreateEnemies(east, north, _sim.State.Position.Z);
         CreateBombers(east, north, _sim.State.Position.Z);
@@ -5311,14 +5601,27 @@ public partial class Main : Node3D
         }
 
         Vec3 waypoint = _sim.State.Position;
-        for (int i = 0; i < 3; i++)
+        int bomberCount = _scriptedMission is { BomberCount: > 0 }
+            ? _scriptedMission.BomberCount
+            : 3;
+        double fwdE = _scriptedMission is not null ? Math.Sin(_resolvedStartHeadingRad) : 0.0;
+        double fwdN = _scriptedMission is not null ? Math.Cos(_resolvedStartHeadingRad) : 1.0;
+        double rightE = fwdN;
+        double rightN = -fwdE;
+        double bomberHeading = _scriptedMission is not null
+            ? _resolvedStartHeadingRad + System.Math.PI
+            : System.Math.PI;
+        double standOff = _scriptedMission is not null ? 3200.0 : 4200.0;
+
+        for (int i = 0; i < bomberCount; i++)
         {
-            double lateral = (i - 1) * 280.0;
-            double east = playerEast + lateral;
-            double north = playerNorth + 4200.0 + (i == 1 ? 220.0 : 0.0);
+            double lateral = (i - (bomberCount - 1) * 0.5) * 280.0;
+            double ahead = standOff + (i == 1 ? 220.0 : 0.0);
+            double east = playerEast + fwdE * ahead + rightE * lateral;
+            double north = playerNorth + fwdN * ahead + rightN * lateral;
             AircraftState state = AircraftState.CreateAirborne(
                 _bomberDefinition, playerAltitude + 120.0, 95.0,
-                System.Math.PI, east, north);
+                bomberHeading, east, north);
             GlobeFlight? flight = CreateCombatFlight(state, _bomberDefinition);
             var sim = new AircraftSimulator(
                 _bomberDefinition, state, flight ?? _ground,
@@ -5339,7 +5642,7 @@ public partial class Main : Node3D
             _sim.AddTarget(target);
 
             var visual = new AircraftVisual();
-            visual.Build("ju88-a4", new Color(0.32f, 0.34f, 0.31f));
+            visual.Build(_bomberDefinition.Id, new Color(0.32f, 0.34f, 0.31f));
             AddChild(visual);
             var smoke = new DamageSmoke();
             visual.GetSmokeAnchor().AddChild(smoke);
@@ -6142,19 +6445,29 @@ public partial class Main : Node3D
         }
 
         bool closeSpawn = _duel || _huntStart;
-        double baseNorth = playerNorth + (closeSpawn ? 400.0 : 1500.0);
+        double fwdE = _scriptedMission is not null ? Math.Sin(_resolvedStartHeadingRad) : 0.0;
+        double fwdN = _scriptedMission is not null ? Math.Cos(_resolvedStartHeadingRad) : 1.0;
+        double rightE = fwdN;
+        double rightN = -fwdE;
+        double baseAhead = _scriptedMission is not null
+            ? (closeSpawn ? 900.0 : 1500.0)
+            : (closeSpawn ? 400.0 : 1500.0);
+        double enemyHeading = _scriptedMission is not null
+            ? _resolvedStartHeadingRad + System.Math.PI
+            : System.Math.PI;
         for (int i = 0; i < _banditCount; i++)
         {
             double lateral = (i - (_banditCount - 1) * 0.5) * 500.0;
-            double east = playerEast + lateral;
-            double north = baseNorth + i * 260.0;
+            double ahead = baseAhead + i * 260.0;
+            double east = playerEast + fwdE * ahead + rightE * lateral;
+            double north = playerNorth + fwdN * ahead + rightN * lateral;
             double ground = _heightmap.HeightAt(east, north);
             double altitude = closeSpawn
                 ? playerAltitude + (i - (_banditCount - 1) * 0.5) * 80.0
                 : System.Math.Max(playerAltitude + 300.0, ground + 400.0) + i * 80.0;
 
             AircraftState state = AircraftState.CreateAirborne(
-                _aiDefinition, altitude, 130.0, System.Math.PI, east, north);
+                _aiDefinition, altitude, 130.0, enemyHeading, east, north);
             GlobeFlight? flight = CreateCombatFlight(state, _aiDefinition);
             var sim = new AircraftSimulator(
                 _aiDefinition, state, flight ?? _ground,
@@ -6224,6 +6537,40 @@ public partial class Main : Node3D
         }
 
         _strikeTrucks.Clear();
+
+        if (_scriptedMission is { StrikeTargets: > 0 })
+        {
+            int count = _scriptedMission.StrikeTargets;
+            double fwdE = Math.Sin(_resolvedStartHeadingRad);
+            double fwdN = Math.Cos(_resolvedStartHeadingRad);
+            double rightE = fwdN;
+            double rightN = -fwdE;
+            double standOff = _scriptedMission.AltitudeM > 0.5 ? 1400.0 : 4200.0;
+            float baseYaw = (float)(-_resolvedStartHeadingRad * 180.0 / Math.PI);
+            for (int t = 0; t < count; t++)
+            {
+                double lateral = (t - (count - 1) * 0.5) * 9.0;
+                double e = _resolvedStartEast + fwdE * standOff + rightE * lateral;
+                double n = _resolvedStartNorth + fwdN * standOff + rightN * lateral;
+                (e, n) = ClearSpot(e, n);
+                double ground = _globe ? _ground.HeightAt(e, n) : _heightmap.HeightAt(e, n);
+                Vec3 position = new(e, n, ground + 1.5);
+                var target = new DamageTarget
+                {
+                    Position = _globeNavigation?.GridToEcef(position) ?? position,
+                    Radius = 4.5,
+                    MaxHealth = 100.0,
+                    Health = 100.0,
+                };
+                sim.AddTarget(target);
+                _missionTargets.Add(target);
+                StrikeTruck truck = BuildTruck(target, new Vec3(e, n, ground), baseYaw + (t - 1) * 9.0f);
+                AddChild(truck.Node);
+                _strikeTrucks.Add(truck);
+            }
+
+            return;
+        }
 
         // Three supply trucks parked together on open ground east of the airfield and
         // north of the runway clear zone (spec 0011 S5b goal 5). The tight cluster lets
@@ -6470,9 +6817,78 @@ public partial class Main : Node3D
                 GD.PushError("--sun-elevation requires degrees in [-90, 90]");
         }
 
+        if (ReadUserOption("--time-of-day") is { } timeOpt)
+        {
+            if (double.TryParse(timeOpt, NumberStyles.Float, CultureInfo.InvariantCulture, out double hours)
+                && double.IsFinite(hours) && hours >= 0.0 && hours <= 24.0)
+                _timeOfDayUtcHours = hours;
+            else
+                GD.PushError("--time-of-day requires UTC hours in [0, 24]");
+        }
+
+        if (ReadUserOption("--month-day") is { } dayOpt)
+        {
+            if (int.TryParse(dayOpt, NumberStyles.Integer, CultureInfo.InvariantCulture, out int day)
+                && day is >= 1 and <= 365)
+                _monthDay = day;
+            else
+                GD.PushError("--month-day requires day-of-year in [1, 365]");
+        }
+
+        Vector3 sunDir;
+        Vector3 moonDir;
+        float lightPitch;
+        bool useExactCelestial = _timeOfDayUtcHours.HasValue;
+
+        if (useExactCelestial)
+        {
+            if (_geodeticSpawn is { } geoSpawn)
+            {
+                _ephemerisLatitudeDeg = geoSpawn.Latitude / GlobeGeodesy.Degrees;
+                _ephemerisLongitudeDeg = geoSpawn.Longitude / GlobeGeodesy.Degrees;
+            }
+            else if (_spawnSet)
+            {
+                (_ephemerisLatitudeDeg, _ephemerisLongitudeDeg) =
+                    AirfieldCatalog.LocalGridToGeodeticDegrees(_spawnEast, _spawnNorth);
+            }
+            else if (TheatreCatalog.FindStartLocation(_startLocationId) is { } startEntry)
+            {
+                _ephemerisLatitudeDeg = startEntry.Latitude;
+                _ephemerisLongitudeDeg = startEntry.Longitude;
+            }
+
+            CelestialBodyState celestial = CelestialEphemeris.Evaluate(
+                _timeOfDayUtcHours!.Value, _ephemerisLatitudeDeg, _ephemerisLongitudeDeg, _monthDay);
+            sunElevation = (float)celestial.SolarElevationDeg;
+            _atmosphere = SkyAtmosphereModel.Evaluate(in celestial);
+            sunDir = new Vector3(
+                (float)celestial.SunDirX, (float)celestial.SunDirY, (float)celestial.SunDirZ);
+            moonDir = new Vector3(
+                (float)celestial.MoonDirX, (float)celestial.MoonDirY, (float)celestial.MoonDirZ);
+            lightPitch = SkyAtmosphereModel.DirectionalLightElevationDegrees(sunElevation);
+        }
+        else
+        {
+            _atmosphere = SkyAtmosphereModel.Evaluate(sunElevation);
+            lightPitch = SkyAtmosphereModel.DirectionalLightElevationDegrees(sunElevation);
+            if (sunElevation >= 0.0f)
+            {
+                moonDir = new Vector3(0.350f, 0.410f, -0.842f);
+                sunDir = Vector3.Zero;
+            }
+            else
+            {
+                (double sx, double sy, double sz) =
+                    CelestialEphemeris.DirectionFromAzimuthElevation(215.0, sunElevation);
+                sunDir = new Vector3((float)sx, (float)sy, (float)sz);
+                (double mx, double my, double mz) =
+                    CelestialEphemeris.DirectionFromAzimuthElevation(215.0, lightPitch);
+                moonDir = new Vector3((float)mx, (float)my, (float)mz);
+            }
+        }
+
         _sunElevationDeg = sunElevation;
-        _atmosphere = SkyAtmosphereModel.Evaluate(sunElevation);
-        float lightPitch = SkyAtmosphereModel.DirectionalLightElevationDegrees(sunElevation);
         _skyTop = SkyAtmosphereApplier.ToColor(_atmosphere.SkyTopColor);
         _skyHorizon = SkyAtmosphereApplier.ToColor(_atmosphere.SkyHorizonColor);
 
@@ -6529,7 +6945,74 @@ public partial class Main : Node3D
         };
         _sun = sun;
         AddChild(sun);
-        SkyAtmosphereApplier.PublishCurrent(_atmosphere, sun.Transform.Basis.Z.Normalized());
+
+        var moon = new DirectionalLight3D
+        {
+            ShadowEnabled = false,
+            Visible = false,
+            LightEnergy = 0.0f,
+            DirectionalShadowMaxDistance = 8000.0f,
+        };
+        _moon = moon;
+        AddChild(moon);
+
+        if (!useExactCelestial && sunElevation >= 0.0f)
+        {
+            sunDir = sun.Transform.Basis.Z.Normalized();
+            SkyAtmosphereApplier.PublishCurrent(_atmosphere, sunDir);
+        }
+        else
+        {
+            SkyAtmosphereApplier.PublishCurrent(
+                _atmosphere, sunDir, moonDir, _atmosphere.MoonIllumination, 0.0f);
+            if (_environment.Sky.SkyMaterial is ShaderMaterial)
+            {
+                SkyAtmosphereApplier.EnsureAndApplySkyMaterial(
+                    _environment.Sky.SkyMaterial, _atmosphere, _globe);
+            }
+        }
+
+        SkyAtmosphereApplier.ApplyCelestialLights(
+            _sun, _moon, _atmosphere, sunDir, moonDir,
+            useExactSunDirection: useExactCelestial,
+            useExactMoonDirection: useExactCelestial);
+
+        GraphicsQualityApplier.Apply(
+            _environment, GetViewport(), _sun, GameSettings.GraphicsQuality, moon: _moon);
+    }
+
+    private void ApplyGraphicsQuality()
+    {
+        VolumetricAtmosphereState? vol = null;
+        if (_weatherVisual is { } wv)
+        {
+            GraphicsQualityProfile profile = GraphicsQualityModel.ProfileFor(GameSettings.GraphicsQuality);
+            WeatherVisualParams visual = wv.LatestVisual;
+            double visKm = visual.HasExplicitVisibility
+                ? visual.EffectiveVisibilityKm
+                : (_weatherPreset?.VisibilityKm ?? RegionalWeatherMap.DefaultClearVisibilityKm);
+            double hazeTopM = wv.LatestSample is { FogTopMslM: double ft } s
+                ? Math.Max(200.0, ft - (s.AltitudeMslM - s.AltitudeAglM))
+                : (_weatherPreset?.HazeTopM ?? 2500.0);
+            vol = VolumetricAtmosphereModel.Compute(
+                _atmosphere.SunElevationDegrees,
+                visKm,
+                hazeTopM,
+                visual.OvercastFactor,
+                visual.PrecipitationIntensity,
+                profile.VolumetricFogEnabled,
+                profile.SdfgiEnabled);
+        }
+
+        GraphicsQualityApplier.Apply(
+            _environment,
+            GetViewport(),
+            _sun,
+            GameSettings.GraphicsQuality,
+            _forests,
+            _clouds,
+            moon: _moon,
+            volumetric: vol);
     }
 
     private void BuildTerrain()
@@ -6602,12 +7085,15 @@ public partial class Main : Node3D
         _terrain.Build(
             _heightmap, directory, _patchManager, waterMask, legacyFar: _legacyFar);
         _terrain.SetRenderOrigin(_renderOrigin);
-        if (_sun is not null)
+        DirectionalLight3D? activeLight = _atmosphere.SunElevationDegrees < 0.0f && _moon is { Visible: true }
+            ? _moon
+            : _sun;
+        if (activeLight is not null)
         {
             _terrain.SetSkyAndSun(
-                _sun.GlobalTransform.Basis.Z.Normalized(),
+                activeLight.GlobalTransform.Basis.Z.Normalized(),
                 SkyAtmosphereApplier.ToColor(_atmosphere.SunDiscColor),
-                _atmosphere.DirectionalLightEnergy,
+                activeLight.LightEnergy,
                 _skyTop, _skyHorizon,
                 SkyAtmosphereApplier.ToColor(_atmosphere.SkySolarHorizonColor),
                 SkyAtmosphereApplier.ToColor(_atmosphere.SkyAntiSolarHorizonColor),
@@ -6695,16 +7181,20 @@ public partial class Main : Node3D
             ReadUserOption("--airfield-surface"),
             _terrain.GetAirfieldOrtho(),
             () => _weatherPreset,
-            _renderOrigin.Globe);
+            _renderOrigin.Globe,
+            enableProps: !HasUserFlag("--no-airfield-props"));
         _worldRoot.AddChild(_airfields);
         if (!HasUserFlag("--no-clouds"))
         {
+            DirectionalLight3D? cloudLight = _atmosphere.SunElevationDegrees < 0.0f && _moon is { Visible: true }
+                ? _moon
+                : _sun;
             _clouds = new Cloudscape();
             _clouds.Build(
                 clouds: 180,
                 tint: SkyAtmosphereApplier.ToColor(_atmosphere.CloudTint, 0.90f),
                 atmosphere: _atmosphere,
-                sunDirection: _sun?.GlobalTransform.Basis.Z.Normalized(),
+                sunDirection: cloudLight?.GlobalTransform.Basis.Z.Normalized(),
                 globe: _renderOrigin.Globe,
                 weather: _weatherPreset,
                 origin: _heightmap.Meta.Origin);
@@ -6752,6 +7242,13 @@ public partial class Main : Node3D
     /// Allied players meet the Axis pool, with the Fw 190 A-8 standing in for the
     /// P-51D's late-1944 Normandy opponent.
     /// </summary>
+    private static bool IsAxisAircraft(string id) => id switch
+    {
+        "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" or "bf110-g4"
+            or "ar234-b2" or "me262-a1a" => true,
+        _ => false,
+    };
+
     private static string EnemyAircraftFor(string playerAircraft) => playerAircraft switch
     {
         "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" or "bf110-g4"
@@ -7406,7 +7903,7 @@ public partial class Main : Node3D
         _keyLegend = new Label
         {
             Position = new Vector2(18.0f, 696.0f),
-            Text = "W/S thr  B brk  SPACE fire  C cam  RMB look  PgUp/Dn seat  F flap  G gear  K/L rad  E/A/R trim ,/.  Z rst  X ext  T/Y stores  ↑/↓ pitch  ←/→ roll  A/D rud  H HUD  F9/F10",
+            Text = LocalizationService.Tr("hud.key_legend_sp"),
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
         _keyLegend.AddThemeFontSizeOverride("font_size", 11);
@@ -7531,6 +8028,12 @@ public partial class Main : Node3D
 
     private void OnInGameSettingsChanged()
     {
+        if (_keyLegend is not null)
+        {
+            _keyLegend.Text = LocalizationService.Tr("hud.key_legend_sp");
+        }
+
+        ApplyGraphicsQuality();
         ApplyHudAccessibilityStyle();
         if (_sim is not null)
         {
@@ -7849,6 +8352,26 @@ public partial class Main : Node3D
             double te = _spawnEast + Math.Sin(radians) * lookAt.Distance;
             double tn = _spawnNorth + Math.Cos(radians) * lookAt.Distance;
             _screenshotTarget = new Vec3(te, tn, _ground.HeightAt(te, tn));
+        }
+        if (_screenshotOffsetCam is { } offCam && _screenshotOffsetTarget is { } offTgt)
+        {
+            double fwdE = Math.Sin(_resolvedStartHeadingRad);
+            double fwdN = Math.Cos(_resolvedStartHeadingRad);
+            double rightE = fwdN;
+            double rightN = -fwdE;
+            double camE = _resolvedStartEast + offCam.East * rightE + offCam.North * fwdE;
+            double camN = _resolvedStartNorth + offCam.East * rightN + offCam.North * fwdN;
+            double tgtE = _resolvedStartEast + offTgt.X * rightE + offTgt.Y * fwdE;
+            double tgtN = _resolvedStartNorth + offTgt.X * rightN + offTgt.Y * fwdN;
+            Vec3 camEnu = new(camE, camN, _ground.HeightAt(camE, camN) + offCam.Up);
+            Vec3 tgtEnu = new(tgtE, tgtN, _ground.HeightAt(tgtE, tgtN) + offTgt.Z);
+            Vector3 camUp = _renderOrigin.Globe is { } gr
+                ? gr.Orientation(camEnu, Basis.Identity).Y
+                : Vector3.Up;
+            _camera.Fov = offCam.Fov;
+            _camera.GlobalPosition = SimBridge.ToGodot(camEnu, _renderOrigin);
+            _camera.LookAt(SimBridge.ToGodot(tgtEnu, _renderOrigin), camUp);
+            return;
         }
         if (_screenshotTarget is { } fixedTarget && _spawnSet && _spawnAltitude > 0)
         {

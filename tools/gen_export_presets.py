@@ -55,6 +55,8 @@ COMMON_DATA_INCLUDE = (
     "assets/forest/species.json",
     "assets/forest/textures/*.png",
     "assets/geodesy/egm2008-europe.gz",
+    "assets/locale/*.json",
+    "assets/missions/*.json",
     "assets/starts/start_locations.json",
     "assets/starts/start_locations_landmarks.json",
     "assets/stores/stores.json",

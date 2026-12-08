@@ -288,6 +288,7 @@ the earlier CC BY 4.0 notice for original art never reached anyone outside the p
 | Artifact | Licence |
 | --- | --- |
 | Source code: `src/`, `game/scripts/`, `tests/`, shaders, scenes, project files, build/CI scripts, and the generic tools (`tools/**` except the generators below) | MIT (`LICENSE`) |
+| Scripted mission definitions: `game/assets/missions/*.json` (`01-normandy-patrol.json` through `10-rhine-interception.json`, historical WW2 campaign data authored in-house using factual coordinates and existing game IDs) | MIT (`LICENSE`) |
 | Project-original assets: aircraft exteriors and cockpits, landmarks, textures and paint, decals, forest atlases and species data, sounds and engine-sound tables, music, UI art (splash, icon) | **Protected** — all rights reserved (`LICENSE-ASSETS.md`) |
 | Generators of one specific asset: `tools/blender/build_*.py` (except the generic `build_lods.py`), `tools/blender/landmarks/build_*.py`, `tools/textures/gen_*.py` | Like the asset they produce (protected, or CC BY-SA for the exceptions); see `tools/blender/LICENSE`, `tools/textures/LICENSE` |
 | Recorded share-alike exceptions (traced from CC BY-SA drawings): `bf109-g6/`, `bf109-k4/`, `me262-a1a/`, `ar234-b2/`, `fw190-d9/` and their builders | CC BY-SA 4.0 (cannot be closed; candidates for replacement in the photoreal redo) |
@@ -298,6 +299,7 @@ the earlier CC BY 4.0 notice for original art never reached anyone outside the p
 | World-structures bundles (`<theatre>/structures/`) | ODbL 1.0 (OSM) + GHSL CC BY 4.0 attribution; generated locally, never committed |
 | Forest bundles (`<theatre>/forests/`) | ODbL 1.0 (OSM); generated locally, never committed |
 | Structure kit, shaders and palettes (`StructureKit.cs`, `StructureNetwork.cs`, `structure.gdshader`, `network.gdshader`, `game/assets/structures/palettes/`) | MIT (code-generated geometry, no external assets) |
+| Localisation string bundles (`game/assets/locale/*.json`, canonical `game/assets/locale/en.json`) | MIT (`LICENSE`; in-house authored UI/HUD text data, ships in builds) |
 | Third-party inputs (fonts, reference models, imagery, data) | their own licences (sections above; `art/reference-models/README.md`) |
 | Builds | inherit all of the above; ship `LICENSE`, `LICENSE-ASSETS.md` and the third-party notices |
 

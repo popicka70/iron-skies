@@ -128,6 +128,20 @@ public static class DeterministicMath
         return negative ? -result : result;
     }
 
+    /// <summary>Deterministic arcsine in [-π/2, π/2] via <see cref="Atan2"/>.</summary>
+    public static double Asin(double x)
+    {
+        double c = Clamp(x, -1.0, 1.0);
+        return Atan2(c, Sqrt(Max(0.0, 1.0 - c * c)));
+    }
+
+    /// <summary>Deterministic arccosine in [0, π] via <see cref="Atan2"/>.</summary>
+    public static double Acos(double x)
+    {
+        double c = Clamp(x, -1.0, 1.0);
+        return Atan2(Sqrt(Max(0.0, 1.0 - c * c)), c);
+    }
+
     /// <summary>Floor without relying on libm.</summary>
     public static double Floor(double x)
     {

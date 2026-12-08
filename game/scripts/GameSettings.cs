@@ -27,6 +27,8 @@ public static class GameSettings
     public static bool HudHighContrast { get; set; }
     public static bool VisualCaptionsEnabled { get; set; } = true;
     public static float UiTextScale { get; set; } = (float)AccessibilityModel.DefaultUiTextScale;
+    public static string Language { get; set; } = LocalizationCatalog.CanonicalLocaleCode;
+    public static GraphicsQualityPreset GraphicsQuality { get; set; } = GraphicsQualityModel.DefaultPreset;
 
     public static AccessibilityPalette CurrentPalette => AccessibilityModel.PaletteFor(ColorVision);
 
@@ -65,6 +67,14 @@ public static class GameSettings
             (double)(float)config.GetValue(
                 "accessibility", "ui_text_scale", (float)AccessibilityModel.DefaultUiTextScale));
         HudHighContrast = (bool)config.GetValue("hud", "hud_high_contrast", false);
+        string fallbackLanguage = (string)config.GetValue(
+            "accessibility", "language", LocalizationCatalog.CanonicalLocaleCode);
+        string savedLanguage = (string)config.GetValue("general", "language", fallbackLanguage);
+        Language = LocalizationCatalog.NormalizeOrDefault(savedLanguage);
+        string qualityRaw = (string)config.GetValue(
+            "graphics", "graphics_quality",
+            GraphicsQualityModel.ToConfigString(GraphicsQualityModel.DefaultPreset));
+        GraphicsQuality = GraphicsQualityModel.ParsePreset(qualityRaw);
 
         FlightInput.Load(config);
         HotasInput.Load(config);
@@ -88,6 +98,9 @@ public static class GameSettings
         config.SetValue("accessibility", "ui_text_scale",
             (float)AccessibilityModel.ClampUiTextScale(UiTextScale));
         config.SetValue("hud", "hud_high_contrast", HudHighContrast);
+        config.SetValue("general", "language", LocalizationCatalog.NormalizeOrDefault(Language));
+        config.SetValue("graphics", "graphics_quality",
+            GraphicsQualityModel.ToConfigString(GraphicsQuality));
 
         FlightInput.Save(config);
         HotasInput.Save(config);
@@ -123,6 +136,14 @@ public static class GameSettings
                      && double.TryParse(args[++i], NumberStyles.Float, CultureInfo.InvariantCulture, out double scale))
             {
                 UiTextScale = (float)AccessibilityModel.ClampUiTextScale(scale);
+            }
+            else if (arg == "--lang" && i + 1 < args.Length)
+            {
+                Language = LocalizationCatalog.NormalizeOrDefault(args[++i]);
+            }
+            else if (arg == "--quality" && i + 1 < args.Length)
+            {
+                GraphicsQuality = GraphicsQualityModel.ParsePreset(args[++i]);
             }
         }
     }

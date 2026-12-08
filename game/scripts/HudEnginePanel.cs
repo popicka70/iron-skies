@@ -34,6 +34,7 @@ public sealed partial class HudEnginePanel : Control
     private Color _wepColor = new(1.00f, 0.44f, 0.14f);
     private Color _dropTankColor = new(0.36f, 0.80f, 0.98f);
     private Color _needleColor = new(0.98f, 0.88f, 0.42f);
+    private string _cachedLanguage = string.Empty;
     private ColorVisionMode _colorVisionMode = ColorVisionMode.Default;
     private bool _hudHighContrast;
     private bool _accessibilityInitialized;
@@ -342,9 +343,11 @@ public sealed partial class HudEnginePanel : Control
         }
 
         int alertCode = ComputeAlertCode(model);
-        if (alertCode != _qAlertCode)
+        string activeLanguage = LocalizationService.CurrentLanguage;
+        if (alertCode != _qAlertCode || !string.Equals(activeLanguage, _cachedLanguage, StringComparison.Ordinal))
         {
             _qAlertCode = alertCode;
+            _cachedLanguage = activeLanguage;
             UpdateAlertBadge(model);
             dirty = true;
         }
@@ -785,42 +788,42 @@ public sealed partial class HudEnginePanel : Control
     {
         if (m.FlamedOutEngineCount > 0)
         {
-            _alertBadgeText = "FLAMEOUT";
+            _alertBadgeText = LocalizationService.Tr("hud.alert.flameout");
             _alertBadgeColor = _dangerColor;
         }
         else if (m.FailedEngineCount > 0)
         {
-            _alertBadgeText = "ENG FAIL";
+            _alertBadgeText = LocalizationService.Tr("hud.alert.eng_fail");
             _alertBadgeColor = _dangerColor;
         }
         else if (m.IsOverheating)
         {
-            _alertBadgeText = "OVERHEAT";
+            _alertBadgeText = LocalizationService.Tr("hud.alert.overheat");
             _alertBadgeColor = _dangerColor;
         }
         else if (m.IsLowFuel)
         {
-            _alertBadgeText = "LOW FUEL";
+            _alertBadgeText = LocalizationService.Tr("hud.alert.low_fuel");
             _alertBadgeColor = _dangerColor;
         }
         else if (m.IsWep)
         {
-            _alertBadgeText = "WEP";
+            _alertBadgeText = LocalizationService.Tr("hud.alert.wep");
             _alertBadgeColor = _wepColor;
         }
         else if (m.IsBoostActive)
         {
-            _alertBadgeText = "BOOST";
+            _alertBadgeText = LocalizationService.Tr("hud.alert.boost");
             _alertBadgeColor = _cautionColor;
         }
         else if (m.IsFeedingDropTank)
         {
-            _alertBadgeText = "DROP";
+            _alertBadgeText = LocalizationService.Tr("hud.alert.drop");
             _alertBadgeColor = _dropTankColor;
         }
         else if (m.HasEngineAsymmetry)
         {
-            _alertBadgeText = "ASYM";
+            _alertBadgeText = LocalizationService.Tr("hud.alert.asym");
             _alertBadgeColor = _cautionColor;
         }
         else

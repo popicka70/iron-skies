@@ -1,0 +1,147 @@
+// Procedural single-material PBR shader for batched 1944 airfield revetments and static props.
+// Protected project-original shader (ADR-0015). Zero external textures.
+//
+// Vertex attributes:
+//   COLOR.rgb = linear calibrated base albedo
+//   COLOR.a   = baked vertex contact/crevice ambient occlusion [0..1]
+//   UV.x      = roughness [0.20..0.98]
+//   UV.y      = metallic [0.00..0.85]
+//   UV2.x     = surface pattern mode:
+//                 0.0 = weathered matte / timber / earth / painted metal
+//                 1.0 = PSP Marston-mat pierced steel planking (piercings + ribs + mud wear)
+//                 2.0 = poured concrete dispersal slab (4.5 m joints + oil patina)
+//                 3.0 = corrugated galvanized iron revetment wall
+//                 4.0 = coursed hessian sandbag parapet
+//   UV2.y     = pattern / weathering intensity [0..1]
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+
+varying vec3 v_world_pos;
+varying vec3 v_local_pos;
+varying vec3 v_local_nrm;
+varying float v_ao;
+varying float v_rough;
+varying float v_metal;
+varying float v_mode;
+varying float v_detail;
+
+float hash12(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
+
+float value_noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    float a = hash12(i);
+    float b = hash12(i + vec2(1.0, 0.0));
+    float c = hash12(i + vec2(0.0, 1.0));
+    float d = hash12(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+void vertex() {
+    v_local_pos = VERTEX;
+    v_local_nrm = NORMAL;
+    v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+    v_ao = clamp(COLOR.a, 0.25, 1.0);
+    v_rough = clamp(UV.x, 0.18, 0.99);
+    v_metal = clamp(UV.y, 0.0, 0.90);
+    v_mode = UV2.x;
+    v_detail = clamp(UV2.y, 0.0, 1.0);
+}
+
+void fragment() {
+    vec3 col = COLOR.rgb;
+    float rough = v_rough;
+    float metal = v_metal;
+    float ao = v_ao;
+
+    vec2 wp = v_world_pos.xz;
+    vec2 dpx = dFdx(v_local_pos.xz);
+    vec2 dpy = dFdy(v_local_pos.xz);
+    float fp = max(sqrt(dot(dpx, dpx)), sqrt(dot(dpy, dpy)));
+    float fine_aa = 1.0 - smoothstep(0.03, 0.22, fp);
+    float mid_aa = 1.0 - smoothstep(0.15, 0.90, fp);
+
+    float broad_n = value_noise(wp * 0.35);
+    float fine_n = fine_aa > 0.001 ? value_noise(v_local_pos.xz * 6.5 + v_local_pos.yy * 4.2) : 0.5;
+
+    if (v_mode > 0.5 && v_mode < 1.5) {
+        // PSP Marston-Mat steel planking matching airfield.gdshader SommerfeldTrack palette:
+        // 3.05 m x 0.38 m staggered steel planks, 3 rows of punched holes over dark compacted earth.
+        vec2 p = v_local_pos.xz;
+        float row_idx = floor((p.y + 12.0) / 0.38);
+        float stagger = mod(row_idx, 2.0) * 0.5;
+        vec2 plank_uv = vec2((p.x + 12.0) / 3.05 + stagger, (p.y + 12.0) / 0.38);
+        vec2 plank_id = floor(plank_uv);
+        vec2 plank_f = fract(plank_uv);
+        float plank_var = hash12(plank_id);
+        float plank_rust = hash12(plank_id + vec2(7.3, 23.1));
+
+        float seam_x = (1.0 - smoothstep(0.012, 0.045, min(plank_f.x, 1.0 - plank_f.x) * 3.05)) * mid_aa;
+        float seam_y = (1.0 - smoothstep(0.010, 0.035, min(plank_f.y, 1.0 - plank_f.y) * 0.38)) * fine_aa;
+
+        // 3 rows of 24 punched holes per 3.05 m x 0.38 m plank.
+        vec2 hole_uv = vec2(plank_f.x * 24.0, plank_f.y * 3.0);
+        float hole_d = length(fract(hole_uv) - 0.5);
+        float hole = (1.0 - smoothstep(0.18, 0.28, hole_d)) * fine_aa;
+
+        float mud = smoothstep(0.38, 0.78, value_noise(p * 0.45 + vec2(4.1, 9.7)));
+        vec3 steel_dark = vec3(0.095, 0.092, 0.085);
+        vec3 rust_col = vec3(0.155, 0.112, 0.076);
+        vec3 mud_col = vec3(0.088, 0.074, 0.052);
+
+        vec3 steel_col = mix(steel_dark, rust_col, 0.22 + 0.36 * plank_rust);
+        steel_col *= 0.88 + 0.24 * plank_var;
+        col = mix(steel_col, mud_col, clamp(hole * 0.86 + mud * 0.38 * v_detail, 0.0, 0.90));
+        col *= 1.0 - max(seam_x * 0.45, seam_y * 0.55);
+        rough = clamp(mix(0.76, 0.95, hole * 0.75 + mud * 0.55), 0.68, 0.98);
+        metal = mix(0.28, 0.0, clamp(hole * 0.90 + mud * 0.65, 0.0, 1.0));
+    } else if (v_mode >= 1.5 && v_mode < 2.5) {
+        // Poured concrete dispersal hardstand: 4.5 m slab grid + tyre/oil darkening.
+        vec2 p = v_local_pos.xz;
+        vec2 slab_uv = p / 4.5;
+        vec2 slab_f = fract(slab_uv);
+        float slab_h = hash12(floor(slab_uv));
+        float jx = (1.0 - smoothstep(0.008, 0.025, min(slab_f.x, 1.0 - slab_f.x) * 4.5)) * mid_aa;
+        float jy = (1.0 - smoothstep(0.008, 0.025, min(slab_f.y, 1.0 - slab_f.y) * 4.5)) * mid_aa;
+        float joint = max(jx, jy);
+        float oil = (1.0 - smoothstep(1.2, 4.2, length(p * vec2(1.0, 0.75)))) * 0.38 * v_detail;
+
+        col *= 0.90 + 0.18 * slab_h;
+        col = mix(col, vec3(0.065, 0.062, 0.056), joint * 0.55);
+        col *= 1.0 - oil;
+        rough = clamp(rough - oil * 0.22 + (fine_n - 0.5) * 0.08 * fine_aa, 0.48, 0.96);
+    } else if (v_mode >= 2.5 && v_mode < 3.5) {
+        // Corrugated steel retaining wall ribs (vertical flutes ~0.16 m pitch).
+        float span_coord = abs(v_local_nrm.x) > abs(v_local_nrm.z) ? v_local_pos.z : v_local_pos.x;
+        float flute = sin(span_coord * 39.0) * 0.5 + 0.5;
+        float rust = smoothstep(0.42, 0.82, value_noise(vec2(span_coord * 1.8, v_local_pos.y * 2.2)));
+        col = mix(col * (0.84 + 0.28 * flute * mid_aa), vec3(0.15, 0.09, 0.055), rust * 0.35 * v_detail);
+        rough = clamp(rough + rust * 0.20, 0.42, 0.95);
+        metal = mix(metal, 0.10, rust * 0.5);
+    } else if (v_mode >= 3.5) {
+        // Coursed sandbag wall shading.
+        float span_coord = abs(v_local_nrm.x) > abs(v_local_nrm.z) ? v_local_pos.z : v_local_pos.x;
+        float row_y = v_local_pos.y / 0.26;
+        float row = floor(row_y);
+        float fy = abs(fract(row_y) - 0.5) * 2.0;
+        float col_x = span_coord / 0.64 + mod(row, 2.0) * 0.5;
+        float fx = abs(fract(col_x) - 0.5) * 2.0;
+        float bag_tone = hash12(vec2(floor(col_x), row));
+        float bag_ao = mix(1.0, (1.0 - fy * fy * 0.35) * (1.0 - fx * fx * 0.25), mid_aa);
+        col *= (0.86 + 0.26 * bag_tone) * bag_ao;
+    }
+
+    // Subtle organic surface grain for all prop categories.
+    col *= (0.94 + 0.12 * broad_n) * (1.0 + (fine_n - 0.5) * 0.08 * fine_aa * v_detail);
+
+    ALBEDO = clamp(col, vec3(0.01), vec3(0.95));
+    ROUGHNESS = rough;
+    METALLIC = metal;
+    SPECULAR = mix(0.16, 0.52, metal);
+    AO = ao;
+}

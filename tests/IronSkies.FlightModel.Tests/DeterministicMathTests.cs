@@ -38,6 +38,20 @@ public class DeterministicMathTests
         Assert.Equal(0.0, DeterministicMath.Atan2(0.0, 0.0));
     }
 
+    [Theory]
+    [InlineData(-1.0)]
+    [InlineData(-0.85)]
+    [InlineData(-0.25)]
+    [InlineData(0.0)]
+    [InlineData(0.25)]
+    [InlineData(0.85)]
+    [InlineData(1.0)]
+    public void AsinAcos_MatchPlatformMath(double x)
+    {
+        Assert.Equal(System.Math.Asin(x), DeterministicMath.Asin(x), 1e-8);
+        Assert.Equal(System.Math.Acos(x), DeterministicMath.Acos(x), 1e-8);
+    }
+
     [Fact]
     public void Clamp_And_Lerp_Behave()
     {

@@ -96,6 +96,8 @@ public sealed partial class Gallery : Node3D
         // same camera and views with the static-surface merge disabled, so the
         // merge-on/off renders can be compared per pixel.
         AircraftVisual.MergeEnabled = !HasFlag("--no-merge");
+        GameSettings.Load();
+        GameSettings.ApplyCommandLineOverrides(OS.GetCmdlineUserArgs());
 
         BuildEnvironment();
         BuildGround();
@@ -272,6 +274,13 @@ public sealed partial class Gallery : Node3D
             ShadowEnabled = false,
         };
         AddChild(fill);
+        GraphicsQualityApplier.Apply(
+            environment,
+            GetViewport(),
+            sun,
+            GameSettings.GraphicsQuality,
+            applyShadowDistance: false,
+            applyVolumetricAndSdfgi: false);
     }
 
     private void BuildGround()

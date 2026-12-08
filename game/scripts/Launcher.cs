@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using Godot;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Control;
+using IronSkies.FlightModel.Mission;
 using IronSkies.FlightModel.Net;
 using IronSkies.Game.World;
 
@@ -46,8 +48,86 @@ public sealed partial class Launcher : Control
     private Button _singleSettingsButton = null!;
     private Button _mainSingleButton = null!;
     private Button _mainMissionsButton = null!;
+    private Button _mainDuelButton = null!;
+    private Button _mainGalleryButton = null!;
+    private Button _mainHostButton = null!;
+    private Button _mainScanButton = null!;
+    private Button _mainJoinButton = null!;
     private Button _mainSettingsButton = null!;
-    private Button _missionFirstButton = null!;
+    private Control _missionFirstButton = null!;
+    private Label _campaignSummaryLabel = null!;
+    private ItemList _missionList = null!;
+    private Control _missionPreviewPane = null!;
+    private Control _missionEditorPane = null!;
+    private Label _missionDetailTitle = null!;
+    private Label _missionDetailRecord = null!;
+    private Label _missionDetailMeta = null!;
+    private Label _missionDetailForces = null!;
+    private Label _missionDetailObjectives = null!;
+    private Label _missionDetailBriefing = null!;
+    private Label _missionStatusLabel = null!;
+    private Button _missionNewButton = null!;
+    private Button _missionEditButton = null!;
+    private Button _missionDeleteButton = null!;
+    private Button _missionFlyButton = null!;
+    private LineEdit _missionEditId = null!;
+    private LineEdit _missionEditTitle = null!;
+    private OptionButton _missionEditTheatre = null!;
+    private OptionButton _missionEditAircraft = null!;
+    private OptionButton _missionEditWeather = null!;
+    private LineEdit _missionEditLat = null!;
+    private LineEdit _missionEditLon = null!;
+    private SpinBox _missionEditAlt = null!;
+    private SpinBox _missionEditHeading = null!;
+    private SpinBox _missionEditBandits = null!;
+    private SpinBox _missionEditEscorts = null!;
+    private SpinBox _missionEditBombers = null!;
+    private SpinBox _missionEditTargets = null!;
+    private SpinBox _missionEditTimeLimit = null!;
+    private CheckBox _missionObjAirCombat = null!;
+    private CheckBox _missionObjStrikeDump = null!;
+    private CheckBox _missionObjInterceptBombers = null!;
+    private CheckBox _missionObjReturnToBase = null!;
+    private LineEdit _missionEditBriefing = null!;
+    private Label _missionEditorStatus = null!;
+    private readonly List<ScriptedMissionEntry> _missionEntries = new();
+    private CampaignProgressModel _campaignProgress = new();
+    private string _selectedMissionId = "01-normandy-patrol";
+    private Button _mainQuitButton = null!;
+    private Label _mainTitleLabel = null!;
+    private Label _mainSubtitleLabel = null!;
+    private Label _mainHostWeatherLabel = null!;
+    private Label _mainLanLabel = null!;
+    private Label _mainHintLabel = null!;
+    private Label _singleTitleLabel = null!;
+    private Label _singleAircraftLabel = null!;
+    private Label _singleLoadoutLabel = null!;
+    private Label _singleWeatherLabel = null!;
+    private Label _singleConditionsLabel = null!;
+    private Label _singleCountryHeader = null!;
+    private Label? _missionsTitleLabel;
+    private Label? _strikeDescLabel;
+    private Label? _huntDescLabel;
+    private Label? _bomberDescLabel;
+    private Button? _huntStartButton;
+    private Button? _bomberStartButton;
+    private Button? _missionsBackButton;
+    private Label _settingsTitleLabel = null!;
+    private Label _settingsVolLabel = null!;
+    private Label _settingsHudScaleLabel = null!;
+    private Label _settingsAircraftLabel = null!;
+    private Label _settingsLoadoutLabel = null!;
+    private Label _settingsTheatreLabel = null!;
+    private Label _settingsAccessHeader = null!;
+    private Label _settingsCvLabel = null!;
+    private Label _settingsTsLabel = null!;
+    private Label _settingsLanguageLabel = null!;
+    private OptionButton _languageOption = null!;
+    private Button _settingsBackButton = null!;
+    private Label _keysTitleLabel = null!;
+    private Label _hotasTitleLabel = null!;
+    private Label _hotasDeadzoneLabel = null!;
+    private Label _hotasAxesLabel = null!;
     private Button _settingsHotasButton = null!;
     private Button _settingsKeysButton = null!;
     private Button _keysFirstButton = null!;
@@ -73,6 +153,7 @@ public sealed partial class Launcher : Control
     private HSlider _hudScaleSlider = null!;
     private Label _hudScaleValueLabel = null!;
     private CheckButton _invertPitchCheck = null!;
+    private OptionButton _graphicsQualityOption = null!;
     private OptionButton _colorVisionOption = null!;
     private CheckButton _highContrastCheck = null!;
     private CheckButton _visualCaptionsCheck = null!;
@@ -119,6 +200,7 @@ public sealed partial class Launcher : Control
         SetAnchorsPreset(LayoutPreset.FullRect);
         GameSettings.Load();
         GameSettings.ApplyCommandLineOverrides(OS.GetCmdlineUserArgs());
+        LocalizationService.ApplyFromSettings();
         GameSettings.ApplyAudio();
         GameSettings.ApplyDisplay();
 
@@ -126,20 +208,23 @@ public sealed partial class Launcher : Control
         if (HasFlag("--server") || ReadOption("--connect") is not null)
         {
             LoadingScreen.Go("res://scenes/Multiplayer.tscn",
-                HasFlag("--server") ? "Starting server" : "Joining server", ReadOption("--connect") ?? "");
+                HasFlag("--server")
+                    ? LocalizationService.Tr("mp.starting_server")
+                    : LocalizationService.Tr("mp.joining_title"),
+                ReadOption("--connect") ?? "");
             return;
         }
 
         if (HasFlag("--gallery"))
         {
-            LoadingScreen.Go("res://scenes/Gallery.tscn", "Aircraft Gallery");
+            LoadingScreen.Go("res://scenes/Gallery.tscn", LocalizationService.Tr("menu.aircraft_gallery"));
             return;
         }
 
         if (!HasFlag("--host")
             && LauncherCommandLine.StartsMainScene(OS.GetCmdlineUserArgs()))
         {
-            LoadingScreen.Go("res://scenes/Main.tscn", "Iron Skies", SinglePlayerDetail);
+            LoadingScreen.Go("res://scenes/Main.tscn", LocalizationService.Tr("menu.title"), SinglePlayerDetail());
             return;
         }
 
@@ -172,6 +257,10 @@ public sealed partial class Launcher : Control
         else if (HasFlag("--open-missions"))
         {
             ShowMissions();
+            if (HasFlag("--open-mission-builder"))
+            {
+                OpenMissionEditor(newMission: true);
+            }
         }
         else if (HasFlag("--open-keys"))
         {
@@ -202,7 +291,7 @@ public sealed partial class Launcher : Control
         string? loadingShot = ReadOption("--loading-shot");
         if (loadingShot is not null)
         {
-            LoadingScreen.Hold("Normandy — Carpiquet", SinglePlayerDetail);
+            LoadingScreen.Hold("Normandy — Carpiquet", SinglePlayerDetail());
             CaptureScreenshot(loadingShot);
             return;
         }
@@ -280,23 +369,23 @@ public sealed partial class Launcher : Control
         box.AddThemeConstantOverride("separation", 8);
         AddChild(box);
 
-        var title = new Label
+        _mainTitleLabel = new Label
         {
-            Text = "IRON SKIES",
+            Text = LocalizationService.Tr("menu.title"),
             HorizontalAlignment = HorizontalAlignment.Center,
         };
-        RegisterFontScale(title, 46);
-        title.AddThemeColorOverride("font_color", new Color(0.92f, 0.94f, 0.88f));
-        box.AddChild(title);
+        RegisterFontScale(_mainTitleLabel, 46);
+        _mainTitleLabel.AddThemeColorOverride("font_color", new Color(0.92f, 0.94f, 0.88f));
+        box.AddChild(_mainTitleLabel);
 
-        var subtitle = new Label
+        _mainSubtitleLabel = new Label
         {
-            Text = "WW2 combat flight simulator",
+            Text = LocalizationService.Tr("menu.subtitle"),
             HorizontalAlignment = HorizontalAlignment.Center,
         };
-        RegisterFontScale(subtitle, 16);
-        subtitle.AddThemeColorOverride("font_color", new Color(0.65f, 0.72f, 0.66f));
-        box.AddChild(subtitle);
+        RegisterFontScale(_mainSubtitleLabel, 16);
+        _mainSubtitleLabel.AddThemeColorOverride("font_color", new Color(0.65f, 0.72f, 0.66f));
+        box.AddChild(_mainSubtitleLabel);
 
         box.AddChild(new Control { CustomMinimumSize = new Vector2(0.0f, 6.0f) });
 
@@ -312,40 +401,40 @@ public sealed partial class Launcher : Control
             return button;
         }
 
-        _mainSingleButton = MakeButton("Single Player");
+        _mainSingleButton = MakeButton(LocalizationService.Tr("menu.single_player"));
         _mainSingleButton.Pressed += ShowSinglePlayer;
 
-        _mainMissionsButton = MakeButton("Missions");
+        _mainMissionsButton = MakeButton(LocalizationService.Tr("menu.missions"));
         _mainMissionsButton.Pressed += ShowMissions;
 
-        Button duelButton = MakeButton("Duel");
-        duelButton.Pressed += () =>
+        _mainDuelButton = MakeButton(LocalizationService.Tr("menu.duel"));
+        _mainDuelButton.Pressed += () =>
         {
             LaunchConfig.Reset();
             LaunchConfig.Mission = "duel";
-            LoadingScreen.Go("res://scenes/Main.tscn", "Duel", SinglePlayerDetail);
+            LoadingScreen.Go("res://scenes/Main.tscn", MissionTitle("duel"), SinglePlayerDetail());
         };
 
-        Button galleryButton = MakeButton("Aircraft Gallery");
-        galleryButton.Pressed +=
-            () => LoadingScreen.Go("res://scenes/Gallery.tscn", "Aircraft Gallery");
+        _mainGalleryButton = MakeButton(LocalizationService.Tr("menu.aircraft_gallery"));
+        _mainGalleryButton.Pressed +=
+            () => LoadingScreen.Go("res://scenes/Gallery.tscn", LocalizationService.Tr("menu.aircraft_gallery"));
 
-        Button hostButton = MakeButton("Host & Play");
-        hostButton.Pressed += OnHostPressed;
+        _mainHostButton = MakeButton(LocalizationService.Tr("menu.host_and_play"));
+        _mainHostButton.Pressed += OnHostPressed;
 
         var hostWeatherRow = new HBoxContainer();
         hostWeatherRow.AddThemeConstantOverride("separation", 8);
         box.AddChild(hostWeatherRow);
 
-        var hostWeatherLabel = new Label
+        _mainHostWeatherLabel = new Label
         {
-            Text = "Host Weather",
+            Text = LocalizationService.Tr("menu.host_weather"),
             CustomMinimumSize = new Vector2(104.0f, 0.0f),
             SizeFlagsVertical = SizeFlags.ShrinkCenter,
         };
-        RegisterFontScale(hostWeatherLabel, 13);
-        hostWeatherLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
-        hostWeatherRow.AddChild(hostWeatherLabel);
+        RegisterFontScale(_mainHostWeatherLabel, 13);
+        _mainHostWeatherLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
+        hostWeatherRow.AddChild(_mainHostWeatherLabel);
 
         _hostWeatherOption = new OptionButton
         {
@@ -365,14 +454,14 @@ public sealed partial class Launcher : Control
         };
         hostWeatherRow.AddChild(_hostWeatherOption);
 
-        var lanLabel = new Label
+        _mainLanLabel = new Label
         {
-            Text = "LAN SERVERS",
+            Text = LocalizationService.Tr("menu.lan_servers"),
             HorizontalAlignment = HorizontalAlignment.Center,
         };
-        RegisterFontScale(lanLabel, 12);
-        lanLabel.AddThemeColorOverride("font_color", new Color(0.55f, 0.62f, 0.58f));
-        box.AddChild(lanLabel);
+        RegisterFontScale(_mainLanLabel, 12);
+        _mainLanLabel.AddThemeColorOverride("font_color", new Color(0.55f, 0.62f, 0.58f));
+        box.AddChild(_mainLanLabel);
 
         _servers = new ItemList { CustomMinimumSize = new Vector2(440.0f, 64.0f) };
         RegisterFontScale(_servers, 13);
@@ -383,18 +472,18 @@ public sealed partial class Launcher : Control
         scanRow.AddThemeConstantOverride("separation", 10);
         box.AddChild(scanRow);
 
-        var scanButton = new Button
+        _mainScanButton = new Button
         {
-            Text = "Scan LAN",
+            Text = LocalizationService.Tr("menu.scan_lan"),
             CustomMinimumSize = new Vector2(140.0f, 30.0f),
         };
-        RegisterFontScale(scanButton, 14);
-        scanButton.Pressed += StartScan;
-        scanRow.AddChild(scanButton);
+        RegisterFontScale(_mainScanButton, 14);
+        _mainScanButton.Pressed += StartScan;
+        scanRow.AddChild(_mainScanButton);
 
         _scanStatus = new Label
         {
-            Text = "Press Scan LAN to look for local servers",
+            Text = LocalizationService.Tr("menu.scan_prompt"),
             SizeFlagsVertical = SizeFlags.ShrinkCenter,
         };
         RegisterFontScale(_scanStatus, 13);
@@ -408,7 +497,7 @@ public sealed partial class Launcher : Control
         _address = new LineEdit
         {
             Text = "127.0.0.1",
-            PlaceholderText = "server address",
+            PlaceholderText = LocalizationService.Tr("menu.address_placeholder"),
             CustomMinimumSize = new Vector2(300.0f, 36.0f),
         };
         RegisterFontScale(_address, 14);
@@ -417,7 +506,7 @@ public sealed partial class Launcher : Control
         _port = new LineEdit
         {
             Text = LaunchConfig.DefaultPort.ToString(),
-            PlaceholderText = "port",
+            PlaceholderText = LocalizationService.Tr("menu.port_placeholder"),
             CustomMinimumSize = new Vector2(132.0f, 36.0f),
         };
         RegisterFontScale(_port, 14);
@@ -426,14 +515,14 @@ public sealed partial class Launcher : Control
         _password = new LineEdit
         {
             Secret = true,
-            PlaceholderText = "password (only for protected servers)",
+            PlaceholderText = LocalizationService.Tr("menu.password_placeholder"),
             CustomMinimumSize = new Vector2(440.0f, 34.0f),
         };
         RegisterFontScale(_password, 14);
         box.AddChild(_password);
 
-        Button joinButton = MakeButton("Join Server");
-        joinButton.Pressed += OnJoinPressed;
+        _mainJoinButton = MakeButton(LocalizationService.Tr("menu.join_server"));
+        _mainJoinButton.Pressed += OnJoinPressed;
 
         _status = new Label
         {
@@ -446,40 +535,40 @@ public sealed partial class Launcher : Control
 
         box.AddChild(new Control { CustomMinimumSize = new Vector2(0.0f, 6.0f) });
 
-        _mainSettingsButton = MakeButton("Settings");
+        _mainSettingsButton = MakeButton(LocalizationService.Tr("menu.settings"));
         _mainSettingsButton.Pressed += ShowSettings;
 
-        Button quitButton = MakeButton("Quit");
-        quitButton.Pressed += () => GetTree().Quit();
+        _mainQuitButton = MakeButton(LocalizationService.Tr("menu.quit"));
+        _mainQuitButton.Pressed += () => GetTree().Quit();
 
-        var hint = new Label
+        _mainHintLabel = new Label
         {
-            Text = "Dedicated server: iron-skies --headless --server --port 7777",
+            Text = LocalizationService.Tr("menu.dedicated_hint"),
             HorizontalAlignment = HorizontalAlignment.Center,
         };
-        RegisterFontScale(hint, 12);
-        hint.AddThemeColorOverride("font_color", new Color(0.45f, 0.52f, 0.48f));
-        box.AddChild(hint);
+        RegisterFontScale(_mainHintLabel, 12);
+        _mainHintLabel.AddThemeColorOverride("font_color", new Color(0.45f, 0.52f, 0.48f));
+        box.AddChild(_mainHintLabel);
 
         UiAccessibility.WireVerticalChain(new Control[]
         {
             _mainSingleButton,
             _mainMissionsButton,
-            duelButton,
-            galleryButton,
-            hostButton,
+            _mainDuelButton,
+            _mainGalleryButton,
+            _mainHostButton,
             _hostWeatherOption,
             _servers,
-            scanButton,
+            _mainScanButton,
             _address,
             _password,
-            joinButton,
+            _mainJoinButton,
             _mainSettingsButton,
-            quitButton,
+            _mainQuitButton,
         }, wrap: true);
         UiAccessibility.WireHorizontalChain(new Control[] { _address, _port }, wrap: false);
         _port.FocusMode = FocusModeEnum.All;
-        _port.FocusNeighborTop = scanButton.GetPath();
+        _port.FocusNeighborTop = _mainScanButton.GetPath();
         _port.FocusNeighborBottom = _password.GetPath();
 
         BuildSettingsOverlay();
@@ -488,6 +577,7 @@ public sealed partial class Launcher : Control
         BuildKeysOverlay();
         BuildHotasOverlay();
         RefreshWeatherPresets();
+        LocalizationService.LanguageChanged += OnLanguageChanged;
         ApplyAccessibilityTheme();
     }
 
@@ -502,13 +592,13 @@ public sealed partial class Launcher : Control
         var content = (VBoxContainer)panel.GetChild(0);
         content.AddThemeConstantOverride("separation", 8);
 
-        var title = new Label
+        _singleTitleLabel = new Label
         {
-            Text = "SINGLE PLAYER",
+            Text = LocalizationService.Tr("single.title"),
             HorizontalAlignment = HorizontalAlignment.Center,
         };
-        title.AddThemeFontSizeOverride("font_size", 22);
-        content.AddChild(title);
+        _singleTitleLabel.AddThemeFontSizeOverride("font_size", 22);
+        content.AddChild(_singleTitleLabel);
 
         // Aircraft + loadout pickers (same source & persistence path as Settings).
         var aircraftRow = new HBoxContainer();
@@ -518,10 +608,10 @@ public sealed partial class Launcher : Control
         var aircraftBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         aircraftBox.AddThemeConstantOverride("separation", 2);
         aircraftRow.AddChild(aircraftBox);
-        var aircraftLabel = new Label { Text = "Aircraft" };
-        aircraftLabel.AddThemeFontSizeOverride("font_size", 12);
-        aircraftLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
-        aircraftBox.AddChild(aircraftLabel);
+        _singleAircraftLabel = new Label { Text = LocalizationService.Tr("single.aircraft") };
+        _singleAircraftLabel.AddThemeFontSizeOverride("font_size", 12);
+        _singleAircraftLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
+        aircraftBox.AddChild(_singleAircraftLabel);
         _singleAircraftOption = new OptionButton
         {
             CustomMinimumSize = new Vector2(0.0f, 30.0f),
@@ -542,10 +632,10 @@ public sealed partial class Launcher : Control
         var loadoutBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         loadoutBox.AddThemeConstantOverride("separation", 2);
         aircraftRow.AddChild(loadoutBox);
-        var loadoutLabel = new Label { Text = "Loadout" };
-        loadoutLabel.AddThemeFontSizeOverride("font_size", 12);
-        loadoutLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
-        loadoutBox.AddChild(loadoutLabel);
+        _singleLoadoutLabel = new Label { Text = LocalizationService.Tr("single.loadout") };
+        _singleLoadoutLabel.AddThemeFontSizeOverride("font_size", 12);
+        _singleLoadoutLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
+        loadoutBox.AddChild(_singleLoadoutLabel);
         _singleLoadoutOption = new OptionButton
         {
             CustomMinimumSize = new Vector2(0.0f, 30.0f),
@@ -573,10 +663,10 @@ public sealed partial class Launcher : Control
         var weatherBox = new VBoxContainer { CustomMinimumSize = new Vector2(260.0f, 0.0f) };
         weatherBox.AddThemeConstantOverride("separation", 2);
         weatherRow.AddChild(weatherBox);
-        var weatherLabel = new Label { Text = "Weather" };
-        weatherLabel.AddThemeFontSizeOverride("font_size", 12);
-        weatherLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
-        weatherBox.AddChild(weatherLabel);
+        _singleWeatherLabel = new Label { Text = LocalizationService.Tr("single.weather") };
+        _singleWeatherLabel.AddThemeFontSizeOverride("font_size", 12);
+        _singleWeatherLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
+        weatherBox.AddChild(_singleWeatherLabel);
         _singleWeatherOption = new OptionButton
         {
             CustomMinimumSize = new Vector2(260.0f, 30.0f),
@@ -598,10 +688,10 @@ public sealed partial class Launcher : Control
         var weatherSummaryBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         weatherSummaryBox.AddThemeConstantOverride("separation", 2);
         weatherRow.AddChild(weatherSummaryBox);
-        var weatherSummaryHeader = new Label { Text = "Conditions" };
-        weatherSummaryHeader.AddThemeFontSizeOverride("font_size", 12);
-        weatherSummaryHeader.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
-        weatherSummaryBox.AddChild(weatherSummaryHeader);
+        _singleConditionsLabel = new Label { Text = LocalizationService.Tr("single.conditions") };
+        _singleConditionsLabel.AddThemeFontSizeOverride("font_size", 12);
+        _singleConditionsLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
+        weatherSummaryBox.AddChild(_singleConditionsLabel);
         _singleWeatherSummary = new Label
         {
             Text = "",
@@ -619,7 +709,7 @@ public sealed partial class Launcher : Control
         content.AddChild(searchRow);
         _singleSearch = new LineEdit
         {
-            PlaceholderText = "Search all countries, cities, landmarks, mountains...",
+            PlaceholderText = LocalizationService.Tr("single.search_placeholder"),
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
             CustomMinimumSize = new Vector2(0.0f, 30.0f),
         };
@@ -627,7 +717,7 @@ public sealed partial class Launcher : Control
         searchRow.AddChild(_singleSearch);
         _singleSearchClear = new Button
         {
-            Text = "Clear",
+            Text = LocalizationService.Tr("single.search_clear"),
             CustomMinimumSize = new Vector2(68.0f, 30.0f),
             Visible = false,
         };
@@ -657,10 +747,10 @@ public sealed partial class Launcher : Control
         split.AddChild(countryPane);
         _singleCountryPane = countryPane;
 
-        var countryHeader = new Label { Text = "COUNTRIES" };
-        countryHeader.AddThemeFontSizeOverride("font_size", 12);
-        countryHeader.AddThemeColorOverride("font_color", new Color(0.65f, 0.76f, 0.68f));
-        countryPane.AddChild(countryHeader);
+        _singleCountryHeader = new Label { Text = LocalizationService.Tr("single.countries") };
+        _singleCountryHeader.AddThemeFontSizeOverride("font_size", 12);
+        _singleCountryHeader.AddThemeColorOverride("font_color", new Color(0.65f, 0.76f, 0.68f));
+        countryPane.AddChild(_singleCountryHeader);
 
         _countryList = new ItemList
         {
@@ -681,7 +771,7 @@ public sealed partial class Launcher : Control
         locationPane.AddThemeConstantOverride("separation", 4);
         split.AddChild(locationPane);
 
-        _locationHeader = new Label { Text = "LOCATIONS" };
+        _locationHeader = new Label { Text = LocalizationService.Tr("single.locations") };
         _locationHeader.AddThemeFontSizeOverride("font_size", 12);
         _locationHeader.AddThemeColorOverride("font_color", new Color(0.65f, 0.76f, 0.68f));
         locationPane.AddChild(_locationHeader);
@@ -733,7 +823,7 @@ public sealed partial class Launcher : Control
 
         var back = new Button
         {
-            Text = "Back",
+            Text = LocalizationService.Tr("menu.back"),
             CustomMinimumSize = new Vector2(120.0f, 36.0f),
         };
         RegisterFontScale(back, 14);
@@ -743,7 +833,7 @@ public sealed partial class Launcher : Control
 
         var configure = new Button
         {
-            Text = "Settings / theatre",
+            Text = LocalizationService.Tr("single.settings_theatre"),
             CustomMinimumSize = new Vector2(180.0f, 36.0f),
         };
         RegisterFontScale(configure, 14);
@@ -751,9 +841,18 @@ public sealed partial class Launcher : Control
         actions.AddChild(configure);
         _singleSettingsButton = configure;
 
+        var missionsShortcut = new Button
+        {
+            Text = "Missions & Builder",
+            CustomMinimumSize = new Vector2(160.0f, 36.0f),
+        };
+        RegisterFontScale(missionsShortcut, 14);
+        missionsShortcut.Pressed += ShowMissions;
+        actions.AddChild(missionsShortcut);
+
         _singleFlyButton = new Button
         {
-            Text = "Fly",
+            Text = LocalizationService.Tr("single.fly"),
             CustomMinimumSize = new Vector2(0.0f, 36.0f),
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
@@ -872,7 +971,10 @@ public sealed partial class Launcher : Control
         _locationList.Clear();
         StartLocationEntry[] entries = StartLocationCatalog.ForCountry(
             TheatreCatalog.StartLocations, country);
-        _locationHeader.Text = $"{country.ToUpperInvariant()}  ({entries.Length} starts)";
+        _locationHeader.Text = LocalizationService.Tr(
+            "single.locations_country_count",
+            country.ToUpperInvariant(),
+            entries.Length);
 
         var counts = new Dictionary<StartLocationKind, int>();
         foreach (StartLocationEntry entry in entries)
@@ -1118,7 +1220,7 @@ public sealed partial class Launcher : Control
         LaunchConfig.Weather = _selectedWeather;
         LaunchConfig.Globe = location.GlobeOnly;
         HideSinglePlayer();
-        LoadingScreen.Go("res://scenes/Main.tscn", location.Label, SinglePlayerDetail);
+        LoadingScreen.Go("res://scenes/Main.tscn", location.Label, SinglePlayerDetail());
     }
 
     private void RefreshSinglePlayerSummary()
@@ -1131,15 +1233,18 @@ public sealed partial class Launcher : Control
         SyncAircraftPickers();
         string aircraftName = AircraftRegistry.DisplayNameFor(GameSettings.PlayerAircraft);
         string loadout = string.IsNullOrEmpty(GameSettings.PlayerLoadout)
-            ? "None"
+            ? LocalizationService.Tr("single.loadout_none")
             : GameSettings.PlayerLoadout;
         string weatherLabel = _weatherLoadResult is not null
             && _weatherLoadResult.Library.TryResolve(_selectedWeather, out WeatherPreset preset)
                 ? preset.DisplayName
                 : _selectedWeather;
-        _singleStatus.Text =
-            $"{aircraftName}  ·  Loadout: {loadout}  ·  " +
-            $"Weather: {weatherLabel}  ·  Theatre: {TheatreCatalog.Name(GameSettings.Theatre)}";
+        _singleStatus.Text = LocalizationService.TrFormat(
+            "single.summary",
+            aircraftName,
+            loadout,
+            weatherLabel,
+            TheatreCatalog.Name(GameSettings.Theatre));
     }
 
     private void ShowSinglePlayer()
@@ -1179,13 +1284,13 @@ public sealed partial class Launcher : Control
         var content = (VBoxContainer)panel.GetChild(0);
         content.AddThemeConstantOverride("separation", 8);
 
-        var title = new Label
+        _hotasTitleLabel = new Label
         {
-            Text = "JOYSTICK / HOTAS",
+            Text = LocalizationService.Tr("settings.hotas_title"),
             HorizontalAlignment = HorizontalAlignment.Center,
         };
-        title.AddThemeFontSizeOverride("font_size", 22);
-        content.AddChild(title);
+        _hotasTitleLabel.AddThemeFontSizeOverride("font_size", 22);
+        content.AddChild(_hotasTitleLabel);
 
         _hotasDevices = new Label
         {
@@ -1201,7 +1306,7 @@ public sealed partial class Launcher : Control
         content.AddChild(deviceRow);
         var refresh = new Button
         {
-            Text = "Refresh devices",
+            Text = LocalizationService.Tr("settings.hotas_refresh"),
             CustomMinimumSize = new Vector2(160.0f, 28.0f),
         };
         RegisterFontScale(refresh, 13);
@@ -1209,9 +1314,9 @@ public sealed partial class Launcher : Control
         deviceRow.AddChild(refresh);
         _hotasRefreshButton = refresh;
 
-        var deadzoneLabel = new Label { Text = "Deadzone" };
-        deadzoneLabel.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
-        deviceRow.AddChild(deadzoneLabel);
+        _hotasDeadzoneLabel = new Label { Text = LocalizationService.Tr("settings.hotas_deadzone") };
+        _hotasDeadzoneLabel.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        deviceRow.AddChild(_hotasDeadzoneLabel);
         _hotasDeadzone = new HSlider
         {
             MinValue = 0.02,
@@ -1243,7 +1348,8 @@ public sealed partial class Launcher : Control
         var hotasVerticalFocus = new List<Control> { refresh };
         UiAccessibility.WireHorizontalChain(new Control[] { refresh, _hotasDeadzone });
 
-        rows.AddChild(new Label { Text = "CONTINUOUS AXES" });
+        _hotasAxesLabel = new Label { Text = LocalizationService.Tr("settings.hotas_axes_section") };
+        rows.AddChild(_hotasAxesLabel);
         foreach (HotasAxis action in Enum.GetValues<HotasAxis>())
         {
             var row = new HBoxContainer();
@@ -1516,13 +1622,13 @@ public sealed partial class Launcher : Control
         keysPanel.OffsetTop = -310.0f;
         keysPanel.OffsetBottom = 310.0f;
         var content = (VBoxContainer)keysPanel.GetChild(0);
-        var title = new Label
+        _keysTitleLabel = new Label
         {
-            Text = "KEY BINDINGS",
+            Text = LocalizationService.Tr("settings.keys_title"),
             HorizontalAlignment = HorizontalAlignment.Center,
         };
-        title.AddThemeFontSizeOverride("font_size", 22);
-        content.AddChild(title);
+        _keysTitleLabel.AddThemeFontSizeOverride("font_size", 22);
+        content.AddChild(_keysTitleLabel);
 
         var scroll = new ScrollContainer
         {
@@ -1575,7 +1681,7 @@ public sealed partial class Launcher : Control
 
         var reset = new Button
         {
-            Text = "Reset defaults",
+            Text = LocalizationService.Tr("settings.reset_defaults"),
             CustomMinimumSize = new Vector2(0.0f, 30.0f),
         };
         RegisterFontScale(reset, 14);
@@ -1588,12 +1694,16 @@ public sealed partial class Launcher : Control
                 button.Text = FlightInput.KeyName(action);
             }
 
-            _keysStatus!.Text = "Defaults restored";
+            _keysStatus!.Text = LocalizationService.Tr("settings.defaults_restored");
         };
         content.AddChild(reset);
         _keysResetButton = reset;
 
-        var close = new Button { Text = "Back", CustomMinimumSize = new Vector2(0.0f, 34.0f) };
+        var close = new Button
+        {
+            Text = LocalizationService.Tr("menu.back"),
+            CustomMinimumSize = new Vector2(0.0f, 34.0f),
+        };
         RegisterFontScale(close, 15);
         close.Pressed += Back;
         content.AddChild(close);
@@ -1796,92 +1906,740 @@ public sealed partial class Launcher : Control
     private void BuildMissionsOverlay()
     {
         _missionsOverlay = BuildOverlay();
-        var content = (VBoxContainer)_missionsOverlay.GetChild(1).GetChild(0);
+        var panel = (PanelContainer)_missionsOverlay.GetChild(1);
+        panel.OffsetLeft = -540.0f;
+        panel.OffsetRight = 540.0f;
+        panel.OffsetTop = -355.0f;
+        panel.OffsetBottom = 355.0f;
+        var content = (VBoxContainer)panel.GetChild(0);
+        content.AddThemeConstantOverride("separation", 8);
 
         var title = new Label
         {
-            Text = "MISSIONS",
+            Text = "MISSIONS & BUILDER",
             HorizontalAlignment = HorizontalAlignment.Center,
         };
-        RegisterFontScale(title, 24);
+        RegisterFontScale(title, 22);
         content.AddChild(title);
-        var strikeDesc = new Label
+
+        _campaignSummaryLabel = new Label
         {
-            Text = "Strike — destroy the targets, then land.",
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            Text = "Campaign: 0 / 10 completed  ·  Total score: 0",
+            HorizontalAlignment = HorizontalAlignment.Center,
         };
-        RegisterFontScale(strikeDesc, 14);
-        content.AddChild(strikeDesc);
-        var strike = new Button
+        RegisterFontScale(_campaignSummaryLabel, 13);
+        _campaignSummaryLabel.AddThemeColorOverride("font_color", new Color(0.76f, 0.88f, 0.78f));
+        content.AddChild(_campaignSummaryLabel);
+
+        // Quick instant-action sorties (classic strike / hunt / bombers).
+        var quickRow = new HBoxContainer();
+        quickRow.AddThemeConstantOverride("separation", 8);
+        content.AddChild(quickRow);
+        var quickLabel = new Label
         {
-            Text = "Start Strike",
-            CustomMinimumSize = new Vector2(0.0f, 40.0f),
+            Text = "Quick Sortie:",
+            VerticalAlignment = VerticalAlignment.Center,
         };
-        RegisterFontScale(strike, 16);
+        RegisterFontScale(quickLabel, 12);
+        quickLabel.AddThemeColorOverride("font_color", new Color(0.70f, 0.76f, 0.72f));
+        quickRow.AddChild(quickLabel);
+
+        var strike = new Button { Text = "Quick Strike", CustomMinimumSize = new Vector2(130.0f, 30.0f) };
+        RegisterFontScale(strike, 13);
         strike.Pressed += () => StartMission("strike");
-        content.AddChild(strike);
-        _missionFirstButton = strike;
+        quickRow.AddChild(strike);
 
-        var huntDesc = new Label
-        {
-            Text = "Free Hunt — shoot down two enemy fighters, then land.",
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-        };
-        RegisterFontScale(huntDesc, 14);
-        content.AddChild(huntDesc);
-        var hunt = new Button
-        {
-            Text = "Start Free Hunt",
-            CustomMinimumSize = new Vector2(0.0f, 40.0f),
-        };
-        RegisterFontScale(hunt, 16);
+        var hunt = new Button { Text = "Quick Free Hunt", CustomMinimumSize = new Vector2(145.0f, 30.0f) };
+        RegisterFontScale(hunt, 13);
         hunt.Pressed += () => StartMission("hunt");
-        content.AddChild(hunt);
+        quickRow.AddChild(hunt);
 
-        var bomberDesc = new Label
+        var bomber = new Button { Text = "Quick Bombers", CustomMinimumSize = new Vector2(145.0f, 30.0f) };
+        RegisterFontScale(bomber, 13);
+        bomber.Pressed += () => StartMission("bombers");
+        quickRow.AddChild(bomber);
+
+        var split = new HBoxContainer
         {
-            Text = "Bomber Intercept — shoot down the bomber formation, then land.",
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+        };
+        split.AddThemeConstantOverride("separation", 12);
+        content.AddChild(split);
+
+        var leftPane = new VBoxContainer
+        {
+            CustomMinimumSize = new Vector2(420.0f, 0.0f),
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+        };
+        leftPane.AddThemeConstantOverride("separation", 4);
+        split.AddChild(leftPane);
+
+        var listHeader = new Label { Text = "HISTORICAL CAMPAIGN & CUSTOM SORTIES" };
+        RegisterFontScale(listHeader, 12);
+        listHeader.AddThemeColorOverride("font_color", new Color(0.65f, 0.76f, 0.68f));
+        leftPane.AddChild(listHeader);
+
+        _missionList = new ItemList
+        {
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+            AllowRmbSelect = false,
+        };
+        _missionList.AddThemeFontSizeOverride("font_size", 13);
+        _missionList.ItemSelected += OnMissionListSelected;
+        _missionList.ItemActivated += _ => StartSelectedScriptedMission();
+        leftPane.AddChild(_missionList);
+        _missionFirstButton = _missionList;
+
+        var rightPane = new VBoxContainer
+        {
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+        };
+        rightPane.AddThemeConstantOverride("separation", 6);
+        split.AddChild(rightPane);
+
+        // Preview pane.
+        var previewPane = new VBoxContainer
+        {
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+        };
+        previewPane.AddThemeConstantOverride("separation", 8);
+        rightPane.AddChild(previewPane);
+        _missionPreviewPane = previewPane;
+
+        _missionDetailTitle = new Label
+        {
+            Text = "Select a mission",
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
         };
-        RegisterFontScale(bomberDesc, 14);
-        content.AddChild(bomberDesc);
-        var bomber = new Button
-        {
-            Text = "Start Bomber Intercept",
-            CustomMinimumSize = new Vector2(0.0f, 40.0f),
-        };
-        RegisterFontScale(bomber, 16);
-        bomber.Pressed += () => StartMission("bombers");
-        content.AddChild(bomber);
+        RegisterFontScale(_missionDetailTitle, 18);
+        previewPane.AddChild(_missionDetailTitle);
 
-        var close = new Button { Text = "Back", CustomMinimumSize = new Vector2(0.0f, 34.0f) };
+        _missionDetailRecord = new Label
+        {
+            Text = "",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+        };
+        RegisterFontScale(_missionDetailRecord, 13);
+        _missionDetailRecord.AddThemeColorOverride("font_color", new Color(0.84f, 0.94f, 0.78f));
+        previewPane.AddChild(_missionDetailRecord);
+
+        _missionDetailMeta = new Label
+        {
+            Text = "",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+        };
+        RegisterFontScale(_missionDetailMeta, 13);
+        _missionDetailMeta.AddThemeColorOverride("font_color", new Color(0.75f, 0.84f, 0.78f));
+        previewPane.AddChild(_missionDetailMeta);
+
+        _missionDetailForces = new Label
+        {
+            Text = "",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+        };
+        RegisterFontScale(_missionDetailForces, 13);
+        previewPane.AddChild(_missionDetailForces);
+
+        _missionDetailObjectives = new Label
+        {
+            Text = "",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+        };
+        RegisterFontScale(_missionDetailObjectives, 13);
+        _missionDetailObjectives.AddThemeColorOverride("font_color", new Color(0.80f, 0.88f, 0.96f));
+        previewPane.AddChild(_missionDetailObjectives);
+
+        _missionDetailBriefing = new Label
+        {
+            Text = "",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+        };
+        RegisterFontScale(_missionDetailBriefing, 14);
+        previewPane.AddChild(_missionDetailBriefing);
+
+        _missionStatusLabel = new Label
+        {
+            Text = "",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+        };
+        RegisterFontScale(_missionStatusLabel, 12);
+        _missionStatusLabel.AddThemeColorOverride("font_color", new Color(0.92f, 0.72f, 0.45f));
+        previewPane.AddChild(_missionStatusLabel);
+
+        var builderButtons = new HBoxContainer();
+        builderButtons.AddThemeConstantOverride("separation", 8);
+        previewPane.AddChild(builderButtons);
+
+        _missionNewButton = new Button { Text = "New Custom Mission", CustomMinimumSize = new Vector2(160.0f, 32.0f) };
+        RegisterFontScale(_missionNewButton, 13);
+        _missionNewButton.Pressed += () => OpenMissionEditor(newMission: true);
+        builderButtons.AddChild(_missionNewButton);
+
+        _missionEditButton = new Button { Text = "Edit / Clone", CustomMinimumSize = new Vector2(130.0f, 32.0f) };
+        RegisterFontScale(_missionEditButton, 13);
+        _missionEditButton.Pressed += () => OpenMissionEditor(newMission: false);
+        builderButtons.AddChild(_missionEditButton);
+
+        _missionDeleteButton = new Button { Text = "Delete Custom", CustomMinimumSize = new Vector2(130.0f, 32.0f) };
+        RegisterFontScale(_missionDeleteButton, 13);
+        _missionDeleteButton.Pressed += DeleteSelectedCustomMission;
+        builderButtons.AddChild(_missionDeleteButton);
+
+        // Inline Create / Edit Mission Builder pane.
+        var editorPane = new VBoxContainer
+        {
+            Visible = false,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+        };
+        editorPane.AddThemeConstantOverride("separation", 6);
+        rightPane.AddChild(editorPane);
+        _missionEditorPane = editorPane;
+
+        var editorHeader = new Label { Text = "CREATE / EDIT CUSTOM MISSION" };
+        RegisterFontScale(editorHeader, 15);
+        editorHeader.AddThemeColorOverride("font_color", new Color(0.84f, 0.94f, 0.78f));
+        editorPane.AddChild(editorHeader);
+
+        var grid = new GridContainer { Columns = 4 };
+        grid.AddThemeConstantOverride("h_separation", 8);
+        grid.AddThemeConstantOverride("v_separation", 6);
+        editorPane.AddChild(grid);
+
+        _missionEditId = AddEditorLineField(grid, "Id", "custom-normandy-sortie");
+        _missionEditTitle = AddEditorLineField(grid, "Title", "Custom Normandy Sortie");
+
+        _missionEditTheatre = AddEditorOptionField(grid, "Theatre");
+        _missionEditTheatre.AddItem("Normandy — 40 km detail (normandy-1944)");
+        _missionEditTheatre.SetItemMetadata(0, ScriptedMissionCatalog.NormandyTheatreId);
+        _missionEditTheatre.AddItem("Europe — 4,000 km (europe-1944)");
+        _missionEditTheatre.SetItemMetadata(1, ScriptedMissionCatalog.EuropeTheatreId);
+
+        _missionEditAircraft = AddEditorOptionField(grid, "Aircraft");
+        PopulateAircraftOption(_missionEditAircraft);
+
+        _missionEditWeather = AddEditorOptionField(grid, "Weather");
+        RefreshMissionEditorWeatherOptions();
+
+        _missionEditTimeLimit = AddEditorSpinField(grid, "Time Limit (s)", 0, 7200, 30, 900);
+        _missionEditLat = AddEditorLineField(grid, "Spawn Lat", "49.268483");
+        _missionEditLon = AddEditorLineField(grid, "Spawn Lon", "-0.357798");
+        _missionEditAlt = AddEditorSpinField(grid, "Altitude (m)", 0, 12000, 50, 1200);
+        _missionEditHeading = AddEditorSpinField(grid, "Heading (deg)", 0, 359, 5, 0);
+        _missionEditBandits = AddEditorSpinField(grid, "Bandits (0-6)", 0, ScriptedMissionCatalog.MaxBandits, 1, 2);
+        _missionEditEscorts = AddEditorSpinField(grid, "Escorts (0-3)", 0, ScriptedMissionCatalog.MaxEscorts, 1, 1);
+        _missionEditBombers = AddEditorSpinField(grid, "Bombers", 0, ScriptedMissionCatalog.MaxBombers, 1, 0);
+        _missionEditTargets = AddEditorSpinField(grid, "Targets", 0, ScriptedMissionCatalog.MaxStrikeTargets, 1, 0);
+
+        var objRow = new HBoxContainer();
+        objRow.AddThemeConstantOverride("separation", 10);
+        editorPane.AddChild(objRow);
+        var objLabel = new Label { Text = "Objectives:" };
+        RegisterFontScale(objLabel, 12);
+        objRow.AddChild(objLabel);
+        _missionObjAirCombat = new CheckBox { Text = "AirCombat", ButtonPressed = true };
+        _missionObjStrikeDump = new CheckBox { Text = "StrikeDump" };
+        _missionObjInterceptBombers = new CheckBox { Text = "InterceptBombers" };
+        _missionObjReturnToBase = new CheckBox { Text = "ReturnToBase", ButtonPressed = true };
+        objRow.AddChild(_missionObjAirCombat);
+        objRow.AddChild(_missionObjStrikeDump);
+        objRow.AddChild(_missionObjInterceptBombers);
+        objRow.AddChild(_missionObjReturnToBase);
+
+        var briefRow = new HBoxContainer();
+        briefRow.AddThemeConstantOverride("separation", 8);
+        editorPane.AddChild(briefRow);
+        var briefLabel = new Label { Text = "Briefing", CustomMinimumSize = new Vector2(70.0f, 0.0f) };
+        RegisterFontScale(briefLabel, 12);
+        briefRow.AddChild(briefLabel);
+        _missionEditBriefing = new LineEdit
+        {
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            PlaceholderText = "Enter sortie briefing...",
+        };
+        briefRow.AddChild(_missionEditBriefing);
+
+        _missionEditorStatus = new Label
+        {
+            Text = "",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+        };
+        RegisterFontScale(_missionEditorStatus, 12);
+        _missionEditorStatus.AddThemeColorOverride("font_color", new Color(0.95f, 0.72f, 0.45f));
+        editorPane.AddChild(_missionEditorStatus);
+
+        var editorActions = new HBoxContainer();
+        editorActions.AddThemeConstantOverride("separation", 8);
+        editorPane.AddChild(editorActions);
+        var saveCustom = new Button { Text = "Save Mission (user://missions)", CustomMinimumSize = new Vector2(230.0f, 32.0f) };
+        RegisterFontScale(saveCustom, 13);
+        saveCustom.Pressed += SaveMissionFromEditor;
+        editorActions.AddChild(saveCustom);
+        var cancelEdit = new Button { Text = "Cancel", CustomMinimumSize = new Vector2(100.0f, 32.0f) };
+        RegisterFontScale(cancelEdit, 13);
+        cancelEdit.Pressed += CloseMissionEditor;
+        editorActions.AddChild(cancelEdit);
+
+        var actions = new HBoxContainer();
+        actions.AddThemeConstantOverride("separation", 8);
+        content.AddChild(actions);
+
+        var close = new Button { Text = "Back", CustomMinimumSize = new Vector2(120.0f, 36.0f) };
         RegisterFontScale(close, 15);
         close.Pressed += Back;
-        content.AddChild(close);
+        actions.AddChild(close);
 
-        UiAccessibility.WireVerticalChain(new Control[] { strike, hunt, bomber, close }, wrap: true);
+        _missionFlyButton = new Button
+        {
+            Text = "Fly Selected Mission",
+            CustomMinimumSize = new Vector2(0.0f, 36.0f),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        RegisterFontScale(_missionFlyButton, 16);
+        _missionFlyButton.Pressed += StartSelectedScriptedMission;
+        actions.AddChild(_missionFlyButton);
+
+        UiAccessibility.WireHorizontalChain(new Control[] { strike, hunt, bomber });
+        UiAccessibility.WireHorizontalChain(new Control[] { close, _missionFlyButton }, wrap: true);
+    }
+
+    private LineEdit AddEditorLineField(GridContainer grid, string labelText, string initial)
+    {
+        var label = new Label { Text = labelText };
+        RegisterFontScale(label, 12);
+        grid.AddChild(label);
+        var edit = new LineEdit
+        {
+            Text = initial,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            CustomMinimumSize = new Vector2(140.0f, 28.0f),
+        };
+        grid.AddChild(edit);
+        return edit;
+    }
+
+    private OptionButton AddEditorOptionField(GridContainer grid, string labelText)
+    {
+        var label = new Label { Text = labelText };
+        RegisterFontScale(label, 12);
+        grid.AddChild(label);
+        var option = new OptionButton
+        {
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            CustomMinimumSize = new Vector2(140.0f, 28.0f),
+        };
+        grid.AddChild(option);
+        return option;
+    }
+
+    private SpinBox AddEditorSpinField(
+        GridContainer grid, string labelText, double min, double max, double step, double value)
+    {
+        var label = new Label { Text = labelText };
+        RegisterFontScale(label, 12);
+        grid.AddChild(label);
+        var spin = new SpinBox
+        {
+            MinValue = min,
+            MaxValue = max,
+            Step = step,
+            Value = value,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            CustomMinimumSize = new Vector2(110.0f, 28.0f),
+        };
+        grid.AddChild(spin);
+        return spin;
+    }
+
+    private void RefreshMissionEditorWeatherOptions()
+    {
+        if (_missionEditWeather is null)
+        {
+            return;
+        }
+
+        _missionEditWeather.Clear();
+        WeatherLoadResult wx = _weatherLoadResult ?? WeatherPresetDiscovery.Load(logDiagnostics: false);
+        IReadOnlyList<WeatherPreset> presets = wx.Library.Presets;
+        for (int i = 0; i < presets.Count; i++)
+        {
+            _missionEditWeather.AddItem(presets[i].DisplayName);
+            _missionEditWeather.SetItemMetadata(i, presets[i].Name);
+        }
+    }
+
+    private void RefreshMissionsOverlay()
+    {
+        _missionEntries.Clear();
+        _missionEntries.AddRange(MissionCatalogLoader.LoadAll(includeCustom: true));
+        _campaignProgress = MissionCatalogLoader.LoadCampaignProgress();
+
+        int builtInTotal = 0;
+        int builtInCompleted = 0;
+        for (int i = 0; i < _missionEntries.Count; i++)
+        {
+            if (!_missionEntries[i].IsCustom)
+            {
+                builtInTotal++;
+                if (_campaignProgress.IsCompleted(_missionEntries[i].Definition.Id))
+                {
+                    builtInCompleted++;
+                }
+            }
+        }
+
+        _campaignSummaryLabel.Text =
+            $"Campaign: {builtInCompleted} / {builtInTotal} completed  ·  Total score: {_campaignProgress.TotalScore()}";
+
+        _missionList.Clear();
+        bool addedHistoricalHeader = false;
+        bool addedCustomHeader = false;
+        int selectIndex = -1;
+        int firstSelectable = -1;
+
+        for (int i = 0; i < _missionEntries.Count; i++)
+        {
+            ScriptedMissionEntry entry = _missionEntries[i];
+            if (!entry.IsCustom && !addedHistoricalHeader)
+            {
+                addedHistoricalHeader = true;
+                int hdr = _missionList.AddItem("── HISTORICAL CAMPAIGN ──", selectable: false);
+                _missionList.SetItemCustomFgColor(hdr, new Color(0.62f, 0.78f, 0.68f));
+                _missionList.SetItemMetadata(hdr, "");
+            }
+            else if (entry.IsCustom && !addedCustomHeader)
+            {
+                addedCustomHeader = true;
+                int hdr = _missionList.AddItem("── USER CUSTOM MISSIONS ──", selectable: false);
+                _missionList.SetItemCustomFgColor(hdr, new Color(0.76f, 0.86f, 0.96f));
+                _missionList.SetItemMetadata(hdr, "");
+            }
+
+            string badge = _campaignProgress.TryGetRecord(entry.Definition.Id, out MissionCompletionRecord rec) && rec.Completed
+                ? $"[✓ {rec.BestGrade} {CampaignProgressModel.FormatElapsed(rec.BestTimeSeconds)}] "
+                : entry.IsCustom ? "[Custom] " : "[ ] ";
+            string aircraftName = AircraftRegistry.DisplayNameFor(entry.Definition.Aircraft);
+            int idx = _missionList.AddItem($"{badge}{entry.Definition.Title}  ({aircraftName})");
+            _missionList.SetItemMetadata(idx, entry.Definition.Id);
+            if (rec.Completed)
+            {
+                _missionList.SetItemCustomFgColor(idx, new Color(0.84f, 0.96f, 0.78f));
+            }
+
+            if (firstSelectable < 0)
+            {
+                firstSelectable = idx;
+            }
+
+            if (string.Equals(entry.Definition.Id, _selectedMissionId, StringComparison.Ordinal))
+            {
+                selectIndex = idx;
+            }
+        }
+
+        int targetIdx = selectIndex >= 0 ? selectIndex : firstSelectable;
+        if (targetIdx >= 0)
+        {
+            _missionList.Select(targetIdx);
+            _missionList.EnsureCurrentIsVisible();
+            OnMissionListSelected(targetIdx);
+        }
+        else
+        {
+            UpdateMissionDetail(null);
+        }
+    }
+
+    private ScriptedMissionEntry? FindSelectedMissionEntry()
+    {
+        for (int i = 0; i < _missionEntries.Count; i++)
+        {
+            if (string.Equals(_missionEntries[i].Definition.Id, _selectedMissionId, StringComparison.Ordinal))
+            {
+                return _missionEntries[i];
+            }
+        }
+
+        return null;
+    }
+
+    private void OnMissionListSelected(long index)
+    {
+        if (index < 0 || index >= _missionList.ItemCount)
+        {
+            UpdateMissionDetail(null);
+            return;
+        }
+
+        string id = _missionList.GetItemMetadata((int)index).AsString();
+        if (string.IsNullOrEmpty(id))
+        {
+            return;
+        }
+
+        _selectedMissionId = id;
+        UpdateMissionDetail(FindSelectedMissionEntry());
+    }
+
+    private void UpdateMissionDetail(ScriptedMissionEntry? entry)
+    {
+        if (entry is null)
+        {
+            _missionDetailTitle.Text = "No mission selected";
+            _missionDetailRecord.Text = "";
+            _missionDetailMeta.Text = "";
+            _missionDetailForces.Text = "";
+            _missionDetailObjectives.Text = "";
+            _missionDetailBriefing.Text = "";
+            _missionStatusLabel.Text = "";
+            _missionFlyButton.Disabled = true;
+            _missionEditButton.Disabled = true;
+            _missionDeleteButton.Disabled = true;
+            return;
+        }
+
+        ScriptedMissionDefinition d = entry.Definition;
+        string kindTag = entry.IsCustom ? "Custom Sortie" : "Historical Sortie";
+        _missionDetailTitle.Text = $"{d.Title}  [{kindTag}]";
+
+        if (_campaignProgress.TryGetRecord(d.Id, out MissionCompletionRecord rec) && rec.Completed)
+        {
+            _missionDetailRecord.Text =
+                $"Best Sortie: Grade {rec.BestGrade}  ·  Time {CampaignProgressModel.FormatElapsed(rec.BestTimeSeconds)}  ·  Score {rec.BestScore}  ({rec.Completions}/{rec.Attempts} won)";
+        }
+        else
+        {
+            _missionDetailRecord.Text = rec.Attempts > 0
+                ? $"Not yet completed ({rec.Attempts} attempt{(rec.Attempts == 1 ? "" : "s")})"
+                : "Not yet flown";
+        }
+
+        string latDir = d.SpawnLat >= 0 ? "N" : "S";
+        string lonDir = d.SpawnLon >= 0 ? "E" : "W";
+        string aircraftName = AircraftRegistry.DisplayNameFor(d.Aircraft);
+        _missionDetailMeta.Text =
+            $"Theatre: {TheatreCatalog.Name(d.Theatre)}  ·  Aircraft: {aircraftName}  ·  Weather: {d.Weather}\n" +
+            $"Spawn: {Math.Abs(d.SpawnLat):F3}°{latDir}, {Math.Abs(d.SpawnLon):F3}°{lonDir}  ·  " +
+            $"{d.AltitudeM:0} m AGL  ·  Heading {d.HeadingDeg:000}°T";
+
+        string timeText = d.TimeLimitS > 0.0 ? $"{d.TimeLimitS:0} s" : "No limit";
+        _missionDetailForces.Text =
+            $"Bandits: {d.Bandits}  ·  Wingmen: {d.Escorts}  ·  Bombers: {d.BomberCount}  ·  Targets: {d.StrikeTargets}  ·  Limit: {timeText}";
+
+        var objLabels = new List<string>(d.Objectives.Count);
+        for (int i = 0; i < d.Objectives.Count; i++)
+        {
+            objLabels.Add($"• {ScriptedMissionCatalog.ObjectiveLabel(d.Objectives[i], d)}");
+        }
+        _missionDetailObjectives.Text = "Objectives:\n" + string.Join("\n", objLabels);
+        _missionDetailBriefing.Text = d.Briefing;
+
+        bool theatreInstalled = TheatreCatalog.IsInstalled(d.Theatre);
+        _missionStatusLabel.Text = theatreInstalled
+            ? ""
+            : $"Theatre '{d.Theatre}' bundle is not installed; fallback terrain will be used.";
+
+        _missionFlyButton.Disabled = false;
+        _missionFlyButton.Text = $"Fly {d.Title}";
+        _missionEditButton.Disabled = false;
+        _missionDeleteButton.Disabled = !entry.IsCustom;
+    }
+
+    private void OpenMissionEditor(bool newMission)
+    {
+        RefreshMissionEditorWeatherOptions();
+        ScriptedMissionDefinition? template = newMission ? null : FindSelectedMissionEntry()?.Definition;
+        if (template is null)
+        {
+            _missionEditId.Text = $"custom-sortie-{_missionEntries.Count + 1}";
+            _missionEditTitle.Text = "Custom Normandy Patrol";
+            SelectOptionByMetadata(_missionEditTheatre, ScriptedMissionCatalog.NormandyTheatreId);
+            SelectOptionByMetadata(_missionEditAircraft, GameSettings.PlayerAircraft);
+            SelectOptionByMetadata(_missionEditWeather, "clear-summer");
+            _missionEditLat.Text = "49.268483";
+            _missionEditLon.Text = "-0.357798";
+            _missionEditAlt.Value = 1200.0;
+            _missionEditHeading.Value = 0.0;
+            _missionEditBandits.Value = 2;
+            _missionEditEscorts.Value = 1;
+            _missionEditBombers.Value = 0;
+            _missionEditTargets.Value = 0;
+            _missionEditTimeLimit.Value = 900;
+            _missionObjAirCombat.ButtonPressed = true;
+            _missionObjStrikeDump.ButtonPressed = false;
+            _missionObjInterceptBombers.ButtonPressed = false;
+            _missionObjReturnToBase.ButtonPressed = true;
+            _missionEditBriefing.Text = "Custom patrol sortie over Normandy.";
+        }
+        else
+        {
+            bool isCustom = FindSelectedMissionEntry()?.IsCustom == true;
+            _missionEditId.Text = isCustom ? template.Id : $"{template.Id}-custom";
+            _missionEditTitle.Text = isCustom ? template.Title : $"{template.Title} (Custom)";
+            SelectOptionByMetadata(_missionEditTheatre, template.Theatre);
+            SelectOptionByMetadata(_missionEditAircraft, template.Aircraft);
+            SelectOptionByMetadata(_missionEditWeather, template.Weather);
+            _missionEditLat.Text = template.SpawnLat.ToString("0.######", CultureInfo.InvariantCulture);
+            _missionEditLon.Text = template.SpawnLon.ToString("0.######", CultureInfo.InvariantCulture);
+            _missionEditAlt.Value = template.AltitudeM;
+            _missionEditHeading.Value = template.HeadingDeg;
+            _missionEditBandits.Value = template.Bandits;
+            _missionEditEscorts.Value = template.Escorts;
+            _missionEditBombers.Value = template.BomberCount;
+            _missionEditTargets.Value = template.StrikeTargets;
+            _missionEditTimeLimit.Value = template.TimeLimitS;
+            _missionObjAirCombat.ButtonPressed = template.Objectives.Contains(ScriptedObjectiveKind.AirCombat);
+            _missionObjStrikeDump.ButtonPressed = template.Objectives.Contains(ScriptedObjectiveKind.StrikeDump);
+            _missionObjInterceptBombers.ButtonPressed = template.Objectives.Contains(ScriptedObjectiveKind.InterceptBombers);
+            _missionObjReturnToBase.ButtonPressed = template.Objectives.Contains(ScriptedObjectiveKind.ReturnToBase);
+            _missionEditBriefing.Text = template.Briefing;
+        }
+
+        _missionEditorStatus.Text = "";
+        _missionPreviewPane.Visible = false;
+        _missionEditorPane.Visible = true;
+    }
+
+    private void CloseMissionEditor()
+    {
+        _missionEditorPane.Visible = false;
+        _missionPreviewPane.Visible = true;
+    }
+
+    private void SaveMissionFromEditor()
+    {
+        if (!double.TryParse(_missionEditLat.Text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double lat)
+            || !double.TryParse(_missionEditLon.Text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double lon))
+        {
+            _missionEditorStatus.Text = "Spawn Lat and Spawn Lon must be valid decimal coordinates.";
+            return;
+        }
+
+        var objectives = new List<ScriptedObjectiveKind>();
+        if (_missionObjAirCombat.ButtonPressed) objectives.Add(ScriptedObjectiveKind.AirCombat);
+        if (_missionObjStrikeDump.ButtonPressed) objectives.Add(ScriptedObjectiveKind.StrikeDump);
+        if (_missionObjInterceptBombers.ButtonPressed) objectives.Add(ScriptedObjectiveKind.InterceptBombers);
+        if (_missionObjReturnToBase.ButtonPressed) objectives.Add(ScriptedObjectiveKind.ReturnToBase);
+
+        var draft = new ScriptedMissionDefinition
+        {
+            Id = ScriptedMissionCatalog.SanitizeId(_missionEditId.Text),
+            Title = _missionEditTitle.Text.Trim(),
+            Theatre = SelectedMetadata(_missionEditTheatre, ScriptedMissionCatalog.NormandyTheatreId),
+            Aircraft = SelectedMetadata(_missionEditAircraft, AircraftCatalog.DefaultAircraftId),
+            Weather = SelectedMetadata(_missionEditWeather, "clear-summer"),
+            SpawnLat = lat,
+            SpawnLon = lon,
+            AltitudeM = _missionEditAlt.Value,
+            HeadingDeg = _missionEditHeading.Value,
+            Bandits = (int)_missionEditBandits.Value,
+            Escorts = (int)_missionEditEscorts.Value,
+            BomberCount = (int)_missionEditBombers.Value,
+            StrikeTargets = (int)_missionEditTargets.Value,
+            TimeLimitS = _missionEditTimeLimit.Value,
+            Briefing = _missionEditBriefing.Text.Trim(),
+            Objectives = objectives,
+        };
+
+        if (!MissionCatalogLoader.SaveCustomMission(draft, out ScriptedMissionDefinition saved, out string error))
+        {
+            _missionEditorStatus.Text = error;
+            return;
+        }
+
+        _selectedMissionId = saved.Id;
+        CloseMissionEditor();
+        RefreshMissionsOverlay();
+    }
+
+    private void DeleteSelectedCustomMission()
+    {
+        ScriptedMissionEntry? entry = FindSelectedMissionEntry();
+        if (entry is null || !entry.IsCustom)
+        {
+            return;
+        }
+
+        if (MissionCatalogLoader.DeleteCustomMission(entry.Definition.Id))
+        {
+            _selectedMissionId = "01-normandy-patrol";
+            RefreshMissionsOverlay();
+        }
+    }
+
+    private static void SelectOptionByMetadata(OptionButton option, string metadata)
+    {
+        for (int i = 0; i < option.ItemCount; i++)
+        {
+            if (string.Equals(option.GetItemMetadata(i).AsString(), metadata, StringComparison.Ordinal))
+            {
+                option.Selected = i;
+                return;
+            }
+        }
+
+        if (option.ItemCount > 0)
+        {
+            option.Selected = 0;
+        }
+    }
+
+    private static string SelectedMetadata(OptionButton option, string fallback)
+    {
+        int idx = option.Selected;
+        if (idx < 0 || idx >= option.ItemCount)
+        {
+            return fallback;
+        }
+
+        string value = option.GetItemMetadata(idx).AsString();
+        return string.IsNullOrEmpty(value) ? fallback : value;
+    }
+
+    private void StartSelectedScriptedMission()
+    {
+        ScriptedMissionEntry? entry = FindSelectedMissionEntry();
+        if (entry is null)
+        {
+            return;
+        }
+
+        ScriptedMissionDefinition m = entry.Definition;
+        LaunchConfig.Reset();
+        LaunchConfig.MissionId = m.Id;
+        LaunchConfig.Aircraft = m.Aircraft;
+        LaunchConfig.Weather = m.Weather;
+        LaunchConfig.Theatre = m.Theatre;
+        LoadingScreen.Go("res://scenes/Main.tscn", m.Title, SinglePlayerDetail());
     }
 
     private void StartMission(string mission)
     {
         LaunchConfig.Reset();
         LaunchConfig.Mission = mission;
-        LoadingScreen.Go("res://scenes/Main.tscn", MissionTitle(mission), SinglePlayerDetail);
+        LoadingScreen.Go("res://scenes/Main.tscn", MissionTitle(mission), SinglePlayerDetail());
     }
 
-    private const string SinglePlayerDetail = "Building terrain, structures and aircraft";
+    private static string SinglePlayerDetail() => LocalizationService.Tr("loading.building_world");
 
     private static string MissionTitle(string mission) => mission switch
     {
-        "bombers" => "Bomber Intercept",
-        "hunt" => "Free Hunt",
-        "strike" => "Strike",
-        "duel" => "Duel",
+        "bombers" => LocalizationService.Tr("missions.title.bombers"),
+        "hunt" => LocalizationService.Tr("missions.title.hunt"),
+        "strike" => LocalizationService.Tr("missions.title.strike"),
+        "duel" => LocalizationService.Tr("missions.title.duel"),
         _ => char.ToUpperInvariant(mission[0]) + mission[1..],
     };
 
     private void ShowMissions()
     {
+        RefreshWeatherPresets();
+        RefreshMissionsOverlay();
+        CloseMissionEditor();
         NavigateTo(LauncherScreen.Missions);
     }
 
@@ -1939,9 +2697,9 @@ public sealed partial class Launcher : Control
             AnchorRight = 0.5f,
             AnchorBottom = 0.5f,
             OffsetLeft = -340.0f,
-            OffsetTop = -310.0f,
+            OffsetTop = -330.0f,
             OffsetRight = 340.0f,
-            OffsetBottom = 310.0f,
+            OffsetBottom = 330.0f,
         };
         _overlayPanels.Add(panel);
         panel.AddThemeStyleboxOverride("panel",
@@ -1952,13 +2710,13 @@ public sealed partial class Launcher : Control
         outer.AddThemeConstantOverride("separation", 8);
         panel.AddChild(outer);
 
-        var title = new Label
+        _settingsTitleLabel = new Label
         {
-            Text = "SETTINGS",
+            Text = LocalizationService.Tr("settings.title"),
             HorizontalAlignment = HorizontalAlignment.Center,
         };
-        RegisterFontScale(title, 24);
-        outer.AddChild(title);
+        RegisterFontScale(_settingsTitleLabel, 24);
+        outer.AddChild(_settingsTitleLabel);
 
         var scroll = new ScrollContainer
         {
@@ -1988,9 +2746,13 @@ public sealed partial class Launcher : Control
         var volCol = MakeCol(slidersRow);
         var volHeader = new HBoxContainer();
         volCol.AddChild(volHeader);
-        var volLabel = new Label { Text = "Master volume", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        RegisterFontScale(volLabel, 13);
-        volHeader.AddChild(volLabel);
+        _settingsVolLabel = new Label
+        {
+            Text = LocalizationService.Tr("settings.master_volume"),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        RegisterFontScale(_settingsVolLabel, 13);
+        volHeader.AddChild(_settingsVolLabel);
         _volumeValueLabel = new Label { HorizontalAlignment = HorizontalAlignment.Right };
         RegisterFontScale(_volumeValueLabel, 13);
         volHeader.AddChild(_volumeValueLabel);
@@ -2015,9 +2777,13 @@ public sealed partial class Launcher : Control
         var hudCol = MakeCol(slidersRow);
         var hudHeader = new HBoxContainer();
         hudCol.AddChild(hudHeader);
-        var hudScaleLabel = new Label { Text = "HUD scale", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        RegisterFontScale(hudScaleLabel, 13);
-        hudHeader.AddChild(hudScaleLabel);
+        _settingsHudScaleLabel = new Label
+        {
+            Text = LocalizationService.Tr("settings.hud_scale"),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        RegisterFontScale(_settingsHudScaleLabel, 13);
+        hudHeader.AddChild(_settingsHudScaleLabel);
         _hudScaleValueLabel = new Label { HorizontalAlignment = HorizontalAlignment.Right };
         RegisterFontScale(_hudScaleValueLabel, 13);
         hudHeader.AddChild(_hudScaleValueLabel);
@@ -2045,7 +2811,7 @@ public sealed partial class Launcher : Control
 
         _fullscreenCheck = new CheckButton
         {
-            Text = "Fullscreen",
+            Text = LocalizationService.Tr("settings.fullscreen"),
             ButtonPressed = GameSettings.Fullscreen,
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
@@ -2061,7 +2827,7 @@ public sealed partial class Launcher : Control
 
         _invertPitchCheck = new CheckButton
         {
-            Text = "Invert pitch",
+            Text = LocalizationService.Tr("settings.invert_pitch"),
             ButtonPressed = GameSettings.InvertPitch,
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
@@ -2074,15 +2840,36 @@ public sealed partial class Launcher : Control
         };
         displayRow.AddChild(_invertPitchCheck);
 
+        // Row 2b: Graphics quality
+        var qualityLabel = new Label { Text = "Graphics quality" };
+        RegisterFontScale(qualityLabel, 13);
+        content.AddChild(qualityLabel);
+        _graphicsQualityOption = new OptionButton { CustomMinimumSize = new Vector2(0.0f, 30.0f) };
+        RegisterFontScale(_graphicsQualityOption, 14);
+        foreach (GraphicsQualityPreset preset in Enum.GetValues<GraphicsQualityPreset>())
+        {
+            int idx = _graphicsQualityOption.ItemCount;
+            _graphicsQualityOption.AddItem(GraphicsQualityModel.DisplayName(preset));
+            _graphicsQualityOption.SetItemMetadata(idx, (int)preset);
+        }
+        _graphicsQualityOption.ItemSelected += index =>
+        {
+            if (_syncingSettings) return;
+            GameSettings.GraphicsQuality =
+                (GraphicsQualityPreset)_graphicsQualityOption.GetItemMetadata((int)index).AsInt32();
+            GameSettings.Save();
+        };
+        content.AddChild(_graphicsQualityOption);
+
         // Row 3: Player aircraft | Loadout
         var aircraftRow = new HBoxContainer();
         aircraftRow.AddThemeConstantOverride("separation", 16);
         content.AddChild(aircraftRow);
 
         var acCol = MakeCol(aircraftRow);
-        var acLabel = new Label { Text = "Player aircraft" };
-        RegisterFontScale(acLabel, 13);
-        acCol.AddChild(acLabel);
+        _settingsAircraftLabel = new Label { Text = LocalizationService.Tr("settings.player_aircraft") };
+        RegisterFontScale(_settingsAircraftLabel, 13);
+        acCol.AddChild(_settingsAircraftLabel);
         _aircraftOption = new OptionButton { CustomMinimumSize = new Vector2(0.0f, 30.0f) };
         RegisterFontScale(_aircraftOption, 14);
         PopulateAircraftOption(_aircraftOption);
@@ -2098,9 +2885,9 @@ public sealed partial class Launcher : Control
         acCol.AddChild(_aircraftOption);
 
         var loadoutCol = MakeCol(aircraftRow);
-        var ldLabel = new Label { Text = "Loadout" };
-        RegisterFontScale(ldLabel, 13);
-        loadoutCol.AddChild(ldLabel);
+        _settingsLoadoutLabel = new Label { Text = LocalizationService.Tr("settings.loadout") };
+        RegisterFontScale(_settingsLoadoutLabel, 13);
+        loadoutCol.AddChild(_settingsLoadoutLabel);
         _loadoutOption = new OptionButton { CustomMinimumSize = new Vector2(0.0f, 30.0f) };
         RegisterFontScale(_loadoutOption, 14);
         _loadoutOption.ItemSelected += index =>
@@ -2119,26 +2906,12 @@ public sealed partial class Launcher : Control
         SyncAircraftPickers();
 
         // Row 4: Theatre
-        var theatreLabel = new Label { Text = "Theatre" };
-        RegisterFontScale(theatreLabel, 13);
-        content.AddChild(theatreLabel);
+        _settingsTheatreLabel = new Label { Text = LocalizationService.Tr("settings.theatre") };
+        RegisterFontScale(_settingsTheatreLabel, 13);
+        content.AddChild(_settingsTheatreLabel);
         _theatreOption = new OptionButton { CustomMinimumSize = new Vector2(0.0f, 30.0f) };
         RegisterFontScale(_theatreOption, 14);
-        int selectedTheatre = 0;
-        for (int i = 0; i < TheatreCatalog.All.Length; i++)
-        {
-            TheatreCatalog.Entry entry = TheatreCatalog.All[i];
-            bool installed = TheatreCatalog.IsInstalled(entry.Id);
-            _theatreOption.AddItem(
-                installed ? entry.Name : $"{entry.Name} (not installed)");
-            _theatreOption.SetItemMetadata(i, entry.Id);
-            if (entry.Id == GameSettings.Theatre)
-            {
-                selectedTheatre = i;
-            }
-        }
-
-        _theatreOption.Selected = selectedTheatre;
+        PopulateTheatreOptions();
         _theatreOption.ItemSelected += index =>
         {
             if (_syncingSettings) return;
@@ -2155,10 +2928,10 @@ public sealed partial class Launcher : Control
         RefreshTheatreStatus();
 
         // Section: ACCESSIBILITY
-        var accessHeader = new Label { Text = "ACCESSIBILITY" };
-        RegisterFontScale(accessHeader, 12);
-        accessHeader.AddThemeColorOverride("font_color", new Color(0.65f, 0.78f, 0.72f));
-        content.AddChild(accessHeader);
+        _settingsAccessHeader = new Label { Text = LocalizationService.Tr("settings.accessibility_section") };
+        RegisterFontScale(_settingsAccessHeader, 12);
+        _settingsAccessHeader.AddThemeColorOverride("font_color", new Color(0.65f, 0.78f, 0.72f));
+        content.AddChild(_settingsAccessHeader);
 
         // Row 5: Color vision mode | UI text scale
         var accessRow1 = new HBoxContainer();
@@ -2166,17 +2939,12 @@ public sealed partial class Launcher : Control
         content.AddChild(accessRow1);
 
         var cvCol = MakeCol(accessRow1);
-        var cvLabel = new Label { Text = "Color vision mode" };
-        RegisterFontScale(cvLabel, 13);
-        cvCol.AddChild(cvLabel);
+        _settingsCvLabel = new Label { Text = LocalizationService.Tr("settings.color_vision_mode") };
+        RegisterFontScale(_settingsCvLabel, 13);
+        cvCol.AddChild(_settingsCvLabel);
         _colorVisionOption = new OptionButton { CustomMinimumSize = new Vector2(0.0f, 30.0f) };
         RegisterFontScale(_colorVisionOption, 14);
-        foreach (ColorVisionMode mode in Enum.GetValues<ColorVisionMode>())
-        {
-            int idx = _colorVisionOption.ItemCount;
-            _colorVisionOption.AddItem(AccessibilityModel.DisplayName(mode));
-            _colorVisionOption.SetItemMetadata(idx, (int)mode);
-        }
+        PopulateColorVisionOptions();
         _colorVisionOption.ItemSelected += index =>
         {
             if (_syncingSettings) return;
@@ -2189,9 +2957,13 @@ public sealed partial class Launcher : Control
         var tsCol = MakeCol(accessRow1);
         var tsHeader = new HBoxContainer();
         tsCol.AddChild(tsHeader);
-        var tsLabel = new Label { Text = "UI text scale", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        RegisterFontScale(tsLabel, 13);
-        tsHeader.AddChild(tsLabel);
+        _settingsTsLabel = new Label
+        {
+            Text = LocalizationService.Tr("settings.ui_text_scale"),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        RegisterFontScale(_settingsTsLabel, 13);
+        tsHeader.AddChild(_settingsTsLabel);
         _uiTextScaleValueLabel = new Label { HorizontalAlignment = HorizontalAlignment.Right };
         RegisterFontScale(_uiTextScaleValueLabel, 13);
         tsHeader.AddChild(_uiTextScaleValueLabel);
@@ -2220,7 +2992,7 @@ public sealed partial class Launcher : Control
 
         _highContrastCheck = new CheckButton
         {
-            Text = "HUD high contrast",
+            Text = LocalizationService.Tr("settings.hud_high_contrast"),
             ButtonPressed = GameSettings.HudHighContrast,
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
@@ -2236,7 +3008,7 @@ public sealed partial class Launcher : Control
 
         _visualCaptionsCheck = new CheckButton
         {
-            Text = "Visual captions",
+            Text = LocalizationService.Tr("settings.visual_captions"),
             ButtonPressed = GameSettings.VisualCaptionsEnabled,
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
@@ -2249,14 +3021,45 @@ public sealed partial class Launcher : Control
         };
         accessRow2.AddChild(_visualCaptionsCheck);
 
-        // Row 7: Joystick / HOTAS | Key bindings
+        // Row 7: Language
+        var languageRow = new HBoxContainer();
+        languageRow.AddThemeConstantOverride("separation", 16);
+        content.AddChild(languageRow);
+
+        _settingsLanguageLabel = new Label
+        {
+            Text = LocalizationService.Tr("settings.language"),
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
+            CustomMinimumSize = new Vector2(120.0f, 0.0f),
+        };
+        RegisterFontScale(_settingsLanguageLabel, 13);
+        languageRow.AddChild(_settingsLanguageLabel);
+
+        _languageOption = new OptionButton
+        {
+            CustomMinimumSize = new Vector2(0.0f, 30.0f),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        RegisterFontScale(_languageOption, 14);
+        PopulateLanguageOptions();
+        _languageOption.ItemSelected += index =>
+        {
+            if (_syncingSettings) return;
+            string code = _languageOption.GetItemMetadata((int)index).AsString();
+            GameSettings.Language = LocalizationCatalog.NormalizeOrDefault(code);
+            GameSettings.Save();
+            LocalizationService.SetLanguage(GameSettings.Language);
+        };
+        languageRow.AddChild(_languageOption);
+
+        // Row 8: Joystick / HOTAS | Key bindings
         var bindingsRow = new HBoxContainer();
         bindingsRow.AddThemeConstantOverride("separation", 16);
         content.AddChild(bindingsRow);
 
         var hotasButton = new Button
         {
-            Text = "Joystick / HOTAS",
+            Text = LocalizationService.Tr("settings.hotas"),
             CustomMinimumSize = new Vector2(0.0f, 34.0f),
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
@@ -2267,7 +3070,7 @@ public sealed partial class Launcher : Control
 
         var keysButton = new Button
         {
-            Text = "Key bindings",
+            Text = LocalizationService.Tr("settings.key_bindings"),
             CustomMinimumSize = new Vector2(0.0f, 34.0f),
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
@@ -2276,10 +3079,14 @@ public sealed partial class Launcher : Control
         bindingsRow.AddChild(keysButton);
         _settingsKeysButton = keysButton;
 
-        var close = new Button { Text = "Back", CustomMinimumSize = new Vector2(0.0f, 38.0f) };
-        RegisterFontScale(close, 16);
-        close.Pressed += Back;
-        outer.AddChild(close);
+        _settingsBackButton = new Button
+        {
+            Text = LocalizationService.Tr("menu.back"),
+            CustomMinimumSize = new Vector2(0.0f, 38.0f),
+        };
+        RegisterFontScale(_settingsBackButton, 16);
+        _settingsBackButton.Pressed += Back;
+        outer.AddChild(_settingsBackButton);
 
         // Wire 2D focus navigation across SettingsMenu
         UiAccessibility.WireHorizontalChain(new Control[] { _volumeSlider, _hudScaleSlider });
@@ -2297,12 +3104,13 @@ public sealed partial class Launcher : Control
             _theatreOption,
             _colorVisionOption,
             _highContrastCheck,
+            _languageOption,
             _settingsHotasButton,
-            close,
+            _settingsBackButton,
         }, wrap: true);
 
         _hudScaleSlider.FocusMode = FocusModeEnum.All;
-        _hudScaleSlider.FocusNeighborTop = close.GetPath();
+        _hudScaleSlider.FocusNeighborTop = _settingsBackButton.GetPath();
         _hudScaleSlider.FocusNeighborBottom = _invertPitchCheck.GetPath();
 
         _invertPitchCheck.FocusMode = FocusModeEnum.All;
@@ -2319,11 +3127,11 @@ public sealed partial class Launcher : Control
 
         _visualCaptionsCheck.FocusMode = FocusModeEnum.All;
         _visualCaptionsCheck.FocusNeighborTop = _uiTextScaleSlider.GetPath();
-        _visualCaptionsCheck.FocusNeighborBottom = _settingsKeysButton.GetPath();
+        _visualCaptionsCheck.FocusNeighborBottom = _languageOption.GetPath();
 
         _settingsKeysButton.FocusMode = FocusModeEnum.All;
-        _settingsKeysButton.FocusNeighborTop = _visualCaptionsCheck.GetPath();
-        _settingsKeysButton.FocusNeighborBottom = close.GetPath();
+        _settingsKeysButton.FocusNeighborTop = _languageOption.GetPath();
+        _settingsKeysButton.FocusNeighborBottom = _settingsBackButton.GetPath();
     }
 
     private static void PopulateAircraftOption(OptionButton option)
@@ -2413,7 +3221,7 @@ public sealed partial class Launcher : Control
         }
 
         option.Clear();
-        option.AddItem("None");
+        option.AddItem(LocalizationService.Tr("single.loadout_none"));
         for (int i = 0; i < loadouts.Length; i++)
         {
             option.AddItem(loadouts[i].Name);
@@ -2421,6 +3229,178 @@ public sealed partial class Launcher : Control
         }
 
         option.Selected = selectedIndex;
+    }
+
+    private void PopulateTheatreOptions()
+    {
+        if (_theatreOption is null)
+        {
+            return;
+        }
+
+        _theatreOption.Clear();
+        int selectedTheatre = 0;
+        for (int i = 0; i < TheatreCatalog.All.Length; i++)
+        {
+            TheatreCatalog.Entry entry = TheatreCatalog.All[i];
+            bool installed = TheatreCatalog.IsInstalled(entry.Id);
+            _theatreOption.AddItem(
+                installed
+                    ? entry.Name
+                    : LocalizationService.Tr("settings.theatre_not_installed", entry.Name));
+            _theatreOption.SetItemMetadata(i, entry.Id);
+            if (entry.Id == GameSettings.Theatre)
+            {
+                selectedTheatre = i;
+            }
+        }
+
+        _theatreOption.Selected = selectedTheatre;
+    }
+
+    private void PopulateColorVisionOptions()
+    {
+        if (_colorVisionOption is null)
+        {
+            return;
+        }
+
+        _colorVisionOption.Clear();
+        foreach (ColorVisionMode mode in Enum.GetValues<ColorVisionMode>())
+        {
+            int idx = _colorVisionOption.ItemCount;
+            _colorVisionOption.AddItem(LocalizationService.ColorVisionDisplayName(mode));
+            _colorVisionOption.SetItemMetadata(idx, (int)mode);
+        }
+
+        _colorVisionOption.Selected = (int)GameSettings.ColorVision;
+    }
+
+    private void PopulateLanguageOptions()
+    {
+        if (_languageOption is null)
+        {
+            return;
+        }
+
+        _languageOption.Clear();
+        IReadOnlyList<LocaleDescriptor> locales = LocalizationService.AvailableLocales;
+        for (int i = 0; i < locales.Count; i++)
+        {
+            _languageOption.AddItem(locales[i].DisplayLabel);
+            _languageOption.SetItemMetadata(i, locales[i].Code);
+        }
+
+        SelectLanguageOption(LocalizationService.CurrentLanguage);
+    }
+
+    private void SelectLanguageOption(string languageCode)
+    {
+        if (_languageOption is null || _languageOption.ItemCount == 0)
+        {
+            return;
+        }
+
+        string resolved = LocalizationService.Catalog.ResolveAvailableCode(languageCode);
+        for (int i = 0; i < _languageOption.ItemCount; i++)
+        {
+            if (string.Equals(_languageOption.GetItemMetadata(i).AsString(), resolved, StringComparison.Ordinal))
+            {
+                _languageOption.Selected = i;
+                return;
+            }
+        }
+
+        _languageOption.Selected = 0;
+    }
+
+    private void OnLanguageChanged()
+    {
+        ApplyLocalizedTexts();
+    }
+
+    private void ApplyLocalizedTexts()
+    {
+        _syncingSettings = true;
+        try
+        {
+            if (_mainTitleLabel is not null) _mainTitleLabel.Text = LocalizationService.Tr("menu.title");
+            if (_mainSubtitleLabel is not null) _mainSubtitleLabel.Text = LocalizationService.Tr("menu.subtitle");
+            if (_mainSingleButton is not null) _mainSingleButton.Text = LocalizationService.Tr("menu.single_player");
+            if (_mainMissionsButton is not null) _mainMissionsButton.Text = LocalizationService.Tr("menu.missions");
+            if (_mainDuelButton is not null) _mainDuelButton.Text = LocalizationService.Tr("menu.duel");
+            if (_mainGalleryButton is not null) _mainGalleryButton.Text = LocalizationService.Tr("menu.aircraft_gallery");
+            if (_mainHostButton is not null) _mainHostButton.Text = LocalizationService.Tr("menu.host_and_play");
+            if (_mainHostWeatherLabel is not null) _mainHostWeatherLabel.Text = LocalizationService.Tr("menu.host_weather");
+            if (_mainLanLabel is not null) _mainLanLabel.Text = LocalizationService.Tr("menu.lan_servers");
+            if (_mainScanButton is not null) _mainScanButton.Text = LocalizationService.Tr("menu.scan_lan");
+            if (_address is not null) _address.PlaceholderText = LocalizationService.Tr("menu.address_placeholder");
+            if (_port is not null) _port.PlaceholderText = LocalizationService.Tr("menu.port_placeholder");
+            if (_password is not null) _password.PlaceholderText = LocalizationService.Tr("menu.password_placeholder");
+            if (_mainJoinButton is not null) _mainJoinButton.Text = LocalizationService.Tr("menu.join_server");
+            if (_mainSettingsButton is not null) _mainSettingsButton.Text = LocalizationService.Tr("menu.settings");
+            if (_mainQuitButton is not null) _mainQuitButton.Text = LocalizationService.Tr("menu.quit");
+            if (_mainHintLabel is not null) _mainHintLabel.Text = LocalizationService.Tr("menu.dedicated_hint");
+
+            if (_singleTitleLabel is not null) _singleTitleLabel.Text = LocalizationService.Tr("single.title");
+            if (_singleAircraftLabel is not null) _singleAircraftLabel.Text = LocalizationService.Tr("single.aircraft");
+            if (_singleLoadoutLabel is not null) _singleLoadoutLabel.Text = LocalizationService.Tr("single.loadout");
+            if (_singleWeatherLabel is not null) _singleWeatherLabel.Text = LocalizationService.Tr("single.weather");
+            if (_singleConditionsLabel is not null) _singleConditionsLabel.Text = LocalizationService.Tr("single.conditions");
+            if (_singleSearch is not null) _singleSearch.PlaceholderText = LocalizationService.Tr("single.search_placeholder");
+            if (_singleSearchClear is not null) _singleSearchClear.Text = LocalizationService.Tr("single.search_clear");
+            if (_singleCountryHeader is not null) _singleCountryHeader.Text = LocalizationService.Tr("single.countries");
+            if (_singleBackButton is not null) _singleBackButton.Text = LocalizationService.Tr("menu.back");
+            if (_singleSettingsButton is not null) _singleSettingsButton.Text = LocalizationService.Tr("single.settings_theatre");
+            if (_singleFlyButton is not null) _singleFlyButton.Text = LocalizationService.Tr("single.fly");
+
+            if (_missionsTitleLabel is not null) _missionsTitleLabel.Text = LocalizationService.Tr("missions.title");
+            if (_strikeDescLabel is not null) _strikeDescLabel.Text = LocalizationService.Tr("missions.strike_desc");
+            if (_missionFirstButton is Button missionStrikeButton) missionStrikeButton.Text = LocalizationService.Tr("missions.strike_start");
+            if (_huntDescLabel is not null) _huntDescLabel.Text = LocalizationService.Tr("missions.hunt_desc");
+            if (_huntStartButton is not null) _huntStartButton.Text = LocalizationService.Tr("missions.hunt_start");
+            if (_bomberDescLabel is not null) _bomberDescLabel.Text = LocalizationService.Tr("missions.bombers_desc");
+            if (_bomberStartButton is not null) _bomberStartButton.Text = LocalizationService.Tr("missions.bombers_start");
+            if (_missionsBackButton is not null) _missionsBackButton.Text = LocalizationService.Tr("menu.back");
+
+            if (_settingsTitleLabel is not null) _settingsTitleLabel.Text = LocalizationService.Tr("settings.title");
+            if (_settingsVolLabel is not null) _settingsVolLabel.Text = LocalizationService.Tr("settings.master_volume");
+            if (_settingsHudScaleLabel is not null) _settingsHudScaleLabel.Text = LocalizationService.Tr("settings.hud_scale");
+            if (_fullscreenCheck is not null) _fullscreenCheck.Text = LocalizationService.Tr("settings.fullscreen");
+            if (_invertPitchCheck is not null) _invertPitchCheck.Text = LocalizationService.Tr("settings.invert_pitch");
+            if (_settingsAircraftLabel is not null) _settingsAircraftLabel.Text = LocalizationService.Tr("settings.player_aircraft");
+            if (_settingsLoadoutLabel is not null) _settingsLoadoutLabel.Text = LocalizationService.Tr("settings.loadout");
+            if (_settingsTheatreLabel is not null) _settingsTheatreLabel.Text = LocalizationService.Tr("settings.theatre");
+            PopulateTheatreOptions();
+            if (_settingsAccessHeader is not null) _settingsAccessHeader.Text = LocalizationService.Tr("settings.accessibility_section");
+            if (_settingsCvLabel is not null) _settingsCvLabel.Text = LocalizationService.Tr("settings.color_vision_mode");
+            PopulateColorVisionOptions();
+            if (_settingsTsLabel is not null) _settingsTsLabel.Text = LocalizationService.Tr("settings.ui_text_scale");
+            if (_highContrastCheck is not null) _highContrastCheck.Text = LocalizationService.Tr("settings.hud_high_contrast");
+            if (_visualCaptionsCheck is not null) _visualCaptionsCheck.Text = LocalizationService.Tr("settings.visual_captions");
+            if (_settingsLanguageLabel is not null) _settingsLanguageLabel.Text = LocalizationService.Tr("settings.language");
+            SelectLanguageOption(LocalizationService.CurrentLanguage);
+            if (_settingsHotasButton is not null) _settingsHotasButton.Text = LocalizationService.Tr("settings.hotas");
+            if (_settingsKeysButton is not null) _settingsKeysButton.Text = LocalizationService.Tr("settings.key_bindings");
+            if (_settingsBackButton is not null) _settingsBackButton.Text = LocalizationService.Tr("menu.back");
+
+            if (_keysTitleLabel is not null) _keysTitleLabel.Text = LocalizationService.Tr("settings.keys_title");
+            if (_keysResetButton is not null) _keysResetButton.Text = LocalizationService.Tr("settings.reset_defaults");
+            if (_keysBackButton is not null) _keysBackButton.Text = LocalizationService.Tr("menu.back");
+
+            if (_hotasTitleLabel is not null) _hotasTitleLabel.Text = LocalizationService.Tr("settings.hotas_title");
+            if (_hotasRefreshButton is not null) _hotasRefreshButton.Text = LocalizationService.Tr("settings.hotas_refresh");
+            if (_hotasDeadzoneLabel is not null) _hotasDeadzoneLabel.Text = LocalizationService.Tr("settings.hotas_deadzone");
+            if (_hotasAxesLabel is not null) _hotasAxesLabel.Text = LocalizationService.Tr("settings.hotas_axes_section");
+        }
+        finally
+        {
+            _syncingSettings = false;
+        }
+
+        SyncAircraftPickers();
+        RefreshTheatreStatus();
+        RefreshSinglePlayerSummary();
     }
 
     private void ShowSettings()
@@ -2435,6 +3415,7 @@ public sealed partial class Launcher : Control
             _hudScaleSlider.Value = GameSettings.HudScale;
             _hudScaleValueLabel.Text = $"{Mathf.RoundToInt(GameSettings.HudScale * 100.0f)}%";
             _invertPitchCheck.ButtonPressed = GameSettings.InvertPitch;
+            _graphicsQualityOption.Selected = (int)GameSettings.GraphicsQuality;
             for (int i = 0; i < _theatreOption.ItemCount; i++)
             {
                 if (_theatreOption.GetItemMetadata(i).AsString() == GameSettings.Theatre)
@@ -2449,6 +3430,7 @@ public sealed partial class Launcher : Control
             _visualCaptionsCheck.ButtonPressed = GameSettings.VisualCaptionsEnabled;
             _uiTextScaleSlider.Value = GameSettings.UiTextScale;
             _uiTextScaleValueLabel.Text = $"{Mathf.RoundToInt(GameSettings.UiTextScale * 100.0f)}%";
+            SelectLanguageOption(LocalizationService.CurrentLanguage);
         }
         finally
         {
@@ -2542,14 +3524,14 @@ public sealed partial class Launcher : Control
 
         bool installed = TheatreCatalog.IsInstalled(GameSettings.Theatre);
         _theatreStatus.Text = !installed
-            ? "Not installed — build it with tools/mapgen (see README)."
+            ? LocalizationService.Tr("settings.theatre_status_missing")
             : GameSettings.Theatre == TheatreCatalog.EuropeId
                 ? (TheatreCatalog.IsInstalled(TheatreCatalog.LargeId)
-                    ? "Continental base + regional detail found."
-                    : "Continental base found; regional detail not installed.")
+                    ? LocalizationService.Tr("settings.theatre_status_europe_full")
+                    : LocalizationService.Tr("settings.theatre_status_europe_base"))
                 : GameSettings.Theatre == TheatreCatalog.LargeId
-                    ? "Regional terrain bundle found."
-                    : "Sample terrain bundle found.";
+                    ? LocalizationService.Tr("settings.theatre_status_regional")
+                    : LocalizationService.Tr("settings.theatre_status_sample");
         _theatreStatus.AddThemeColorOverride(
             "font_color",
             installed
@@ -2584,7 +3566,7 @@ public sealed partial class Launcher : Control
             _browserSocket = null;
             if (!_silentScan && _scanStatus is not null)
             {
-                _scanStatus.Text = "Could not open the discovery socket";
+                _scanStatus.Text = LocalizationService.Tr("menu.scan_error");
             }
 
             return;
@@ -2598,7 +3580,7 @@ public sealed partial class Launcher : Control
         _scanRemaining = 1.5;
         if (!_silentScan && _scanStatus is not null)
         {
-            _scanStatus.Text = "Scanning...";
+            _scanStatus.Text = LocalizationService.Tr("menu.scan_scanning");
         }
     }
 
@@ -2673,16 +3655,21 @@ public sealed partial class Launcher : Control
         foreach (FoundServer server in _found.Values)
         {
             int index = _servers.ItemCount;
-            _servers.AddItem(
-                $"{(server.HasPassword ? "[PW] " : "")}{server.Name}   " +
-                $"{server.Players}/{server.MaxPlayers}   " +
-                $"{server.Address}:{server.Port}");
+            string pwPrefix = server.HasPassword ? LocalizationService.Tr("mp.password_prefix") : "";
+            _servers.AddItem(LocalizationService.TrFormat(
+                "mp.server_list_entry",
+                pwPrefix,
+                server.Name,
+                server.Players,
+                server.MaxPlayers,
+                server.Address,
+                server.Port));
             _servers.SetItemMetadata(index, $"{server.Address}\n{server.Port}");
         }
 
         _scanStatus.Text = _found.Count == 0
-            ? "Scanning..."
-            : $"{_found.Count} server(s) found";
+            ? LocalizationService.Tr("menu.scan_scanning")
+            : LocalizationService.Tr("menu.scan_found", _found.Count);
     }
 
     private void SendQuery(string address, byte[] query)
@@ -2736,8 +3723,8 @@ public sealed partial class Launcher : Control
         }
 
         _scanStatus.Text = _found.Count == 0
-            ? "No LAN servers found"
-            : $"{_found.Count} server(s) found";
+            ? LocalizationService.Tr("menu.scan_none")
+            : LocalizationService.Tr("menu.scan_found", _found.Count);
     }
 
     private void CloseBrowserSocket()
@@ -2748,6 +3735,7 @@ public sealed partial class Launcher : Control
 
     public override void _ExitTree()
     {
+        LocalizationService.LanguageChanged -= OnLanguageChanged;
         CloseBrowserSocket();
     }
 
@@ -2765,13 +3753,15 @@ public sealed partial class Launcher : Control
         GetTree().Root.AddChild(_serverProcess);
         ServerProcessManager.Instance = _serverProcess;
 
-        LoadingScreen.Hold("Hosting a game", $"Starting the server on port {port}");
+        LoadingScreen.Hold(
+            LocalizationService.Tr("mp.hosting_title"),
+            LocalizationService.Tr("mp.hosting_starting", port));
         if (!_serverProcess.Start(port, HasFlag("--globe"), hostWeather))
         {
             LoadingScreen.Dismiss();
             if (_status is not null)
             {
-                _status.Text = "Could not start the host server.";
+                _status.Text = LocalizationService.Tr("mp.hosting_failed");
             }
 
             return;
@@ -2779,7 +3769,7 @@ public sealed partial class Launcher : Control
 
         if (_status is not null)
         {
-            _status.Text = $"Starting server on port {port}...";
+            _status.Text = LocalizationService.Tr("mp.hosting_status_starting", port);
         }
 
         await ToSignal(GetTree().CreateTimer(3.0), SceneTreeTimer.SignalName.Timeout);
@@ -2787,8 +3777,9 @@ public sealed partial class Launcher : Control
         LaunchConfig.Address = "127.0.0.1";
         LaunchConfig.Port = port;
         LaunchConfig.Weather = hostWeather;
-        LoadingScreen.Go("res://scenes/Multiplayer.tscn", "Hosting a game",
-            $"Joining your server on port {port}");
+        LoadingScreen.Go("res://scenes/Multiplayer.tscn",
+            LocalizationService.Tr("mp.hosting_title"),
+            LocalizationService.Tr("mp.hosting_joining", port));
     }
 
     private void RefreshWeatherPresets()
@@ -2893,7 +3884,8 @@ public sealed partial class Launcher : Control
             : _address.Text.Trim();
         LaunchConfig.Port = ParsePort();
         LaunchConfig.Password = _password?.Text ?? "";
-        LoadingScreen.Go("res://scenes/Multiplayer.tscn", "Joining server",
+        LoadingScreen.Go("res://scenes/Multiplayer.tscn",
+            LocalizationService.Tr("mp.joining_title"),
             $"{LaunchConfig.Address}:{LaunchConfig.Port}");
     }
 

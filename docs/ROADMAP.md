@@ -104,11 +104,11 @@ sortie with engine management; deterministic replays reproduce exactly.
 - [ ] Detail normals and 3D vegetation
 - Splat-blended ground, forests via MultiMesh, water, roads
 - [x] Airfield: marked 1.2 km strip, hangar, tower, windsock
-- [ ] Revetments and static props
+- [x] Revetments and static props
 - [x] Procedural cumulus cloud layer
-- [ ] Physical sky, sun/moon, SDFGI, volumetric fog, weather presets
+- [x] Physical sky, sun/moon, SDFGI, volumetric fog, weather presets
 - Scanned PBR material library; aircraft exterior + cockpit at final quality
-- Post-processing stack, quality presets, benchmark scene
+- [x] Post-processing stack, quality presets, benchmark scene
 - [x] Damage/impact effects, tracers, smoke, fire, fleet contrails and wingtip vortices (all 26 aircraft)
 
 **Acceptance:** 1080p/60 FPS on GTX 1060 6 GB at "high"; < 4 GB VRAM; no visible LOD
@@ -169,7 +169,7 @@ continuous streaming.
 - [x] Bomber intercept formation (placeholder Ju 88) and AI wingmen
 - [x] Multiple AI bandits (0-6) with per-aircraft damage and smoke
 - [x] Objective/mission framework with Supply Dump Strike and Free Hunt
-- [ ] Mission editor + 10 scripted missions; lightweight campaign
+- [x] Mission editor + 10 scripted missions; lightweight campaign
 - [x] Settings: master volume, fullscreen and persistence
 - [x] Key rebinding, HUD scale and invert-pitch accessibility
 - [x] UI/UX pass and broader accessibility
@@ -217,7 +217,7 @@ continuous streaming.
       aircraft is rebuilt or re-textured until the owner approves that type's data. Research lane:
       `docs/research/aircraft-photoreal/` (2026-12-06, Antigravity) — data completeness register
       and open-licence source audit for all 26 types: [`README.md`](research/aircraft-photoreal/README.md).
-- Localisation framework (English first)
+- [x] **Localisation framework (English first)**: engine-free `LocalizationCatalog` (`src/IronSkies.FlightModel/Control/LocalizationModel.cs`) with deterministic fallback (`requested -> fallback_code -> en -> key`), safe placeholder formatting, zero-allocation cached `Translate`, canonical `game/assets/locale/en.json`, `res://assets/locale/*.json` + `user://locale/` discovery (`LocalizationService.cs`), `GameSettings.Language` + `--lang` override, live Settings `Language` selector, and `17-localisation-settings.jpg` showcase (`LocalizationModelTests`).
 - Installer/archives, auto-update check (optional), crash reporting (opt-in)
 - Store pages (itch.io; Steam only if the project chooses to pay the fee)
 - Performance and stability hardening, 1.0 release notes

@@ -25,6 +25,9 @@
     <Content Include="../../game/assets/weather/**/*"
              Link="weather/%(RecursiveDir)%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../game/assets/locale/**/*"
+             Link="locale/%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../game/assets/stores/**/*"
              Link="stores/%(RecursiveDir)%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" />
@@ -39,6 +42,9 @@
              CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../game/assets/starts/**/*"
              Link="starts/%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../game/assets/missions/**/*"
+             Link="missions/%(RecursiveDir)%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
