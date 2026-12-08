@@ -4359,6 +4359,34 @@
       "globe_only": false
     },
     {
+      "id": "landmark-boyen-fortress",
+      "label": "Boyen Fortress, Gizycko",
+      "country": "Poland",
+      "kind": "landmark",
+      "lat": 54.009549,
+      "lon": 21.748585,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "poland-east-1944",
+      "globe_only": false
+    },
+    {
+      "id": "landmark-branicki-palace",
+      "label": "Branicki Palace, Bialystok",
+      "country": "Poland",
+      "kind": "landmark",
+      "lat": 53.108212,
+      "lon": 23.165384,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "poland-east-1944",
+      "globe_only": false
+    },
+    {
       "id": "landmark-brest-fortress",
       "label": "Brest Fortress — Kholm Gate and barracks ring",
       "country": "Poland",
@@ -4457,6 +4485,20 @@
       "globe_only": false
     },
     {
+      "id": "landmark-st-johns-warsaw",
+      "label": "St John's Archcathedral, Warsaw",
+      "country": "Poland",
+      "kind": "landmark",
+      "lat": 52.226413,
+      "lon": 21.013624,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "poland-east-1944",
+      "globe_only": false
+    },
+    {
       "id": "landmark-krakow-st-marys",
       "label": "St Mary's Basilica, Kraków",
       "country": "Poland",
@@ -4482,6 +4524,20 @@
       "airborne": true,
       "layer_id": "europe-1944",
       "region_id": "poland-west-1944",
+      "globe_only": false
+    },
+    {
+      "id": "landmark-warsaw-barbican",
+      "label": "Warsaw Barbican and Old Town Walls",
+      "country": "Poland",
+      "kind": "landmark",
+      "lat": 52.228127,
+      "lon": 21.010159,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "poland-east-1944",
       "globe_only": false
     },
     {
