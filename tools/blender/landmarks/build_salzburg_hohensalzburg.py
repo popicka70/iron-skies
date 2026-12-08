@@ -219,12 +219,17 @@ def _curtain_detail(m, pts_xy, z_top, *, lod, stone, stone_dark, rock,
                     rock_dark, void, dress, slate, bartizans=(),
                     bedrock=False, counterforts=True):
     """Counterforts, cordons, embrasures, crenellated walk and bartizans."""
-    # stepped limestone bedrock courses at the foot of the wall
+    # Stepped limestone bedrock courses at the foot of the wall.  These are
+    # measured DOWN from this bastion's own terrace top, never in absolute Z:
+    # the west, mid-east and far-east bastions sit at -4.5 / -16 / -40 m, so
+    # the old absolute -15..-3.5 m courses floated 25-36 m in mid-air above the
+    # two lower bastions.  Every course now stays below z_top - 2.0 m on the
+    # actual skirt and the deepest one never reaches the bedrock base (BASE).
     if bedrock and lod < 2:
-        for k, (zz, dep, mat) in enumerate((
-                (-15.0, 1.55, rock_dark), (-11.0, 1.25, rock),
-                (-7.0, 0.95, rock_dark), (-3.5, 0.65, rock))):
-            _band(m, pts_xy, zz, zz + 2.0, dep, mat)
+        for dz, dep, mat in ((-4.0, 0.65, rock), (-7.6, 0.95, rock_dark),
+                             (-11.2, 1.25, rock), (-14.8, 1.55, rock_dark)):
+            zz = z_top + dz
+            _band(m, pts_xy, zz, zz + 1.6, dep, mat)
     # battered counterforts at regular centres
     if counterforts and lod < 2:
         spacing = 8.0 if lod == 0 else 13.0
