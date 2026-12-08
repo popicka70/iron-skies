@@ -1446,86 +1446,65 @@ carry the type, so there is no period recognition card for a colour cross-check;
 the RLM 81/82/76 scheme is the documented late-war bomber scheme and the codes
 follow 8./KG 76 practice.
 
-## Messerschmitt Me 262 A-1a (2026-12-04)
+## Messerschmitt Me 262 A-1a (2026-12-08 photoreal exterior; 2026-12-04 data)
+
+### Exterior
 
 | Source | Use | Licence | Shipped |
 | --- | --- | --- | --- |
-| [Wikimedia Commons, "Messerschmitt Me 262 Schwalbe 3D drawing"](https://commons.wikimedia.org/wiki/File:Messerschmitt_Me_262_Schwalbe_3d_drawing.svg) (Voytek S, 2006) | Dimensioned three-view (side, plan, front): 18.5°-class swept outer leading edge, straight trailing edge, long under-wing nacelles, tapered rounded tailplane | **CC BY-SA 3.0 recorded exception** (rasterised/derived, same licence); committed with a sibling `.LICENSE` | Yes, `docs/art/reference/me262-a1a/` |
+| `art/reference-models/me262-a2a-mgg8/messerschmitt_me_262_a-2a.glb` (`mgg8` "airmuseums", Me 262 A-2a) | Photorealistic exterior mesh source rebuilt into the Me 262 A-1a fighter by `tools/blender/build_me262.py` | **CC0 1.0** | No (source GLB stays in `art/reference-models/`) |
+| [Wikimedia Commons, "Messerschmitt Me 262 Schwalbe 3D drawing"](https://commons.wikimedia.org/wiki/File:Messerschmitt_Me_262_Schwalbe_3d_drawing.svg) (Voytek S, 2006) | Legacy profile reference (`profiles.json`) and shared canopy framing datum for `me262-a1a_cockpit.glb`; **retired as exterior shape source** on 2026-12-08 | **CC BY-SA 3.0 recorded exception**; committed with sibling `.LICENSE` | Yes, `docs/art/reference/me262-a1a/` (for cockpit/reference, not shipped in builds) |
 | [Deutsches Museum, Me 262 A-1a W.Nr. 500071](https://digital.deutsches-museum.de/de/digital-catalogue/collection-object/73736) | Chosen airframe: "White 3", 9./JG 7, blue/red 9. Staffel fuselage band, RLM 81/82 over 76, four MK 108 and 24 R4M "Orkan" rockets; dimensions (12.56 m span, 10.60 m length, 3.60 m height, 6,100 kg take-off) | Factual/reference; museum record | No |
-| [Arma Hobby, W.Nr. 500071 history, camouflage and final flight](https://armahobbynews.pl/en/blog/2026/03/18/70083-messerschmitt-me-262-a-1a-wnr-500071-history-camouflage-and-final-flight) | The Regensburg/Obertraubling painting stages: RLM 81/82 upper pattern, wavy RLM 76 side demarcation, white Balkenkreuz, simplified lower cross; the airframe's R4M fit and 9./JG 7 band | Reference text; not shipped | No |
+| [Arma Hobby, W.Nr. 500071 history, camouflage and final flight](https://armahobbynews.pl/en/blog/2026/03/18/70083-messerschmitt-me-262-a-1a-wnr-500071-history-camouflage-and-final-flight) | The Regensburg/Obertraubling painting stages: RLM 81/82 upper pattern, wavy RLM 76 side demarcation, late-war puttied wing seams, bare Alclad lower fuselage/nacelle panels, white Balkenkreuz, simplified lower cross; the airframe's R4M fit and 9./JG 7 band | Reference text; not shipped | No |
 | [W. Radinger & W. Schick, *Me 262* (1996)](https://en.wikipedia.org/wiki/Messerschmitt_Me_262) | The 18.5° outer-panel sweep, the V6-onward swept inner leading edge and the production leading-edge extension; the AVA Göttingen data behind it | Factual/reference | No |
 | Kookaburra Technical Publications, *Messerschmitt Me 262 Described, Part 1* (1972), dimensions table | Published dimensions used for scale: root chord 8 ft 4 in (2.54 m), tip chord 2 ft 9¾ in (0.855 m), tailplane span 12 ft 3¾ in (3.75 m), fuselage maximum width 5 ft 6 in (1.68 m), dihedral 6°, main wheel track 7 ft 9 in (2.36 m) | Factual/reference | No |
 
-**Drawing licence (recorded CC BY-SA exception).** No public-domain dimensioned
-three-view of the production A-1a was found. The previous source, the U.S.
-Army-Navy *Journal of Recognition* panel of September–December 1944, is public
-domain but a **crude wartime sketch**: measured on its own flood-filled mask its
-outer wing leading edge sweeps only 0.92 m over 3.4 m (15°) and the root-to-tip
-line 9° over the 5.6 m semi-span, and it draws short nacelles and a rectangular
-tailplane. The orchestrator's round-1 review rejected the model built from it
-("a straight, almost constant-chord plank"), and a 0.932 IoU against that
-drawing was not acceptance. The Polish 1945 recognition card is also public
-domain but prints a 12.27 m span / 10.87 m length (2.5 % long) and is equally
-stylised. The USAAF *Me-262 A-1 Pilot's Handbook* F-SU-1111-ND (Wright Field,
-10 January 1946) is public domain and has no general-arrangement three-view;
-the T-2 *Evaluation of the Me-262* F-TR-1133-ND (Project NAD-29, February 1947,
-public domain) is not retrievable (DTIC serves an HTML consent page for
-ADA800524). German *Flugzeug-Handbuch* drawings are not public domain in the US
-(URAA restoration) and the project's licence rules do not cover German wartime
-corporate/government works, so they were not used. The Voytek S three-view
-(Wikimedia Commons, CC BY-SA 3.0) is therefore the traced shape source, on the
-same recorded-exception footing as the Bf 109 G-6 and the Ar 234 B-2; the model
-bundle ships CC BY-SA 4.0.
+**Exterior provenance & licence (ADR-0015).** On 2026-12-08 the exterior model
+(`me262-a1a_lod0.glb`, `lod1`, `lod2`) and 4K PBR textures were rebuilt from the
+CC0 1.0 `mgg8` Me 262 A-2a base mesh (`art/reference-models/me262-a2a-mgg8/`)
+and original procedural artwork (`tools/blender/build_me262.py`,
+`tools/blender/build_me262_skin.py`), placing the exterior bundle under
+**Protected (ADR-0015)** (`game/assets/aircraft/me262-a1a/LICENSE`). The hero
+cockpit (`me262-a1a_cockpit.glb`, built by `tools/blender/build_me262_cockpit.py`)
+keeps its recorded **CC BY-SA 4.0** exception because its canopy bow datum is
+shared with the Voytek S drawing.
 
-**Measured on the drawing** (`profiles.json`, `build/blueprint/me262-a1a/`):
-outer-panel leading-edge sweep **19.0°** (published 18.5° = 18°35', Radinger &
-Schick) from the tip to the nacelle; the inboard panel from the wing-root
-fairing to the nacelle is **straighter, ~12°** (LE 3.02 m at |x| 1.0 to 3.39 m
-at |x| 2.75), i.e. the A-1a's extended inner leading edge - the brief's
-"inboard straighter section"; the mask has no usable wing stations under the
-nacelle pod (x 1.85-2.74), so the loft interpolates the LE across it and the
-outer panel reappears at 3.65 m on the nacelle's outboard edge (the 0.26 m
-overlap is the drawn pod outline, hidden by the nacelle on the model);
-trailing edge 5.3°-ish, i.e. nearly straight
-(5.34 m at the nacelle station to 5.66 m at the tip); wing root chord 2.57 m,
-tip chord 0.96 m, drawn planform area 22.1 m² (+2 % against the published
-21.7 m², the ink is ~2 px thick on each edge); nacelle front 2.14 m, rear
-6.11 m aft of the nose tip = **3.97 m long**, intake lip **1.55 m ahead** of
-the wing leading edge at that station; horizontal tail semi-span 1.91 m
-(3.82 m, published 3.75 m) with a 1.38 m root chord and rounded tips.
+**Photoreal conversion notes (A-2a → Me 262 A-1a):**
 
-**Dimensions used for scale.** Span 12.60 m (12.51–12.65 m published), length
-10.60 m (34 ft 9 in), height 3.83 m to the fin top on the tricycle gear, wing
-area 21.7 m², empty 3,795 kg, normal loaded 6,473 kg, maximum 7,130 kg,
-dihedral 5.75° (5°45'). The side and plan views agree on length to 0.5 %; the
-drawn plan is 1.7 % short in span, so `views.top.span_m` restores the published
-span (lesson 46). The side sheet draws the landing gear extended; the wheels
-are erased below the belly for the score (gear-up render, lesson 49), as is the
-canopy-to-fin aerial wire that would otherwise close the spine triangle.
+- Aligned to the Iron Skies Me 262 frame (`NOSE_Y = 3.95`, `Z_SHIFT = -1.860`),
+  retractable gear extended (`MAIN_GEAR_STATIC_EXTEND_M = 0.065`,
+  `NOSE_GEAR_STATIC_EXTEND_M = 0.065`) so tricycle wheels sit cleanly on the
+  runway/apron, all 3D decals/swastikas stripped, and split into seamless
+  `FuselageFront/Center/Rear`, hinged `FlapL/R`, `AileronL/R`, `ElevatorL/R`,
+  `Rudder`, `GearMainL/R`, `GearOleoL/R`, `GearWheelL/R`, `GearTail`, and
+  `GearWheelTail`.
+- Converted to A-1a fighter nose armament: 4 × 30 mm MK 108 cannon ports/muzzles
+  and ventral shell-ejection chutes.
+- Jumo 004B nacelles rebuilt with 32-blade rotating `CompressorL/R` behind
+  `PropellerL/R`, Riedel starter intake cones, intake throat liners, and rear
+  `Zwiebel` variable-nozzle exhaust cones; carved recessed RLM 02 main and nose
+  wheel wells with ribs, retract jacks, hydraulic lines, and open bay doors.
+- Clear blown canopy split into fixed `Canopy` (windscreen + rear glazing, aligned
+  to `me262-a1a_cockpit.glb`) and hinged opening `CanopyHood` + `CanopyHoodFrame`,
+  plus PeilG 6 DF loop antenna and Morane mast.
+- Camouflage: 100% original procedural 4K PBR RLM 81/82 over RLM 76 + late-war
+  bare Alclad ventral belly/nacelle panels, subtle puttied wing seams, 9./JG 7
+  blue/red tail band, tactical "White 3", W.Nr. `500071` on both fin sides,
+  Balkenkreuze (zero swastikas), `Nicht betreten` walkways, J2/B4/Achtung Strahl
+  stencils, Jumo 004 heat tint/soot, and MK 108 cordite streaks.
 
-**Signature features drawn and modelled.** Triangular-section ("shark")
-fuselage with the flat bottom widening into the wing root (front view: 1.50 m
-wide at the canopy sill, 1.84 m over the wing root, published maximum 1.68 m
-before the root fairing); the A-1a production wing with the extended inner
-leading edge swept to the same 18.5° as the outer panels; full-span automatic
-leading-edge slats on the outer panels; two Jumo 004B nacelles under the wing
-with the Riedel starter intake bullet and the exhaust cone with the
-variable-nozzle bullet; tricycle gear with the nose leg retracting forward and
-the mains inward; four MK 108 muzzles in the nose with the ejection chutes and
-the nose gun-bay fairing; one-piece hinged-to-starboard centre-section canopy,
-armoured windscreen and fixed rear glazing; tall fin with the horn-balanced
-rudder; tailplane set high on the fin root.
+Measured with `tools/blender/validate_aircraft.py`: span **12.6616 m**, length
+**10.5976 m**, height **3.6517 m** (`bounds min [-6.3308, -6.6475, -1.9252],
+max [6.3308, 3.9501, 1.7264]`), **0 missing contract nodes / 0 warnings / 0
+failures**. LOD0 **55,954 tris**; LOD1 (45% decimate); LOD2 (16% decimate).
+Procedural 4K PBR textures: `me262_paint_albedo.png`, `me262_camo_normal.png`,
+`me262_camo_orm.png`, `me262_camo_ao.png`.
 
-**Paint.** Me 262 A-1a/R7 **W.Nr. 500071 "White 3"**, 9./JG 7,
-Fürstenfeldbruck, April 1945 (the aircraft flown by Oberfähnrich Hans-Guido
-Mutke to Dübendorf on 25 April 1945 and preserved at the Deutsches Museum):
-RLM 81/82 upper surfaces over RLM 76 sides/undersides with the wavy Regensburg
-demarcation and a soft side mottle; the blue/red 9. Staffel fuselage band;
-white "3" at fuselage centre height; **Werknummer 500071** on the fin; generic
-Balkenkreuz only, **no tail swastika** (repo rule; the real airframe carried a
-fin swastika, deliberately omitted). The R4M "Orkan" racks are part of the
-chosen airframe's Rüstsatz 7 and are offered as an S5 loadout, not as fixed
-airframe geometry.
+In-engine review (2026-12-08): reimported `docs/media/aircraft/snapshots/me262-a1a/`
+(all 9 views) plus `Main.tscn` runway/airborne/cockpit captures confirm clean
+tricycle apron stance, unobstructed Revi 16 B cockpit view with clear glazing,
+32-blade Jumo 004 compressors, and crisp 9./JG 7 "White 3" / W.Nr. 500071 markings
+with zero top-spine wrap and zero swastikas.
 
 ## de Havilland Mosquito FB Mk VI (2026-12-04)
 

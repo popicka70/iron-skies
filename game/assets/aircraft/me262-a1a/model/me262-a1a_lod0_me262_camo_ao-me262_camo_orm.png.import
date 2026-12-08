@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bnnmtt1pcwapf"
-path="res://.godot/imported/me262-a1a_lod0_me262_camo_ao.png-fd982c1c1e438e8c45131cd719cea663.ctex"
+uid="uid://sej5qld811wp"
+path="res://.godot/imported/me262-a1a_lod0_me262_camo_ao-me262_camo_orm.png-713811e84a171e3a6032de77417fefae.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "48fcf48e49acf3398ba5cd2eca8218b4"
+"md5": "e999267a17fb3ebed692f120d59b4297"
 }
 
 [deps]
 
-source_file="res://assets/aircraft/me262-a1a/model/me262-a1a_lod0_me262_camo_ao.png"
-dest_files=["res://.godot/imported/me262-a1a_lod0_me262_camo_ao.png-fd982c1c1e438e8c45131cd719cea663.ctex"]
+source_file="res://assets/aircraft/me262-a1a/model/me262-a1a_lod0_me262_camo_ao-me262_camo_orm.png"
+dest_files=["res://.godot/imported/me262-a1a_lod0_me262_camo_ao-me262_camo_orm.png-713811e84a171e3a6032de77417fefae.ctex"]
 
 [params]
 

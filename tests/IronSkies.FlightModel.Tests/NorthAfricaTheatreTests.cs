@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Math;
@@ -220,5 +221,112 @@ public sealed class NorthAfricaTheatreTests
         Assert.True(alameinKhamsin.VisibilityKm!.Value < 10.0);
         Assert.True(casablancaFlank.VisibilityKm!.Value > 40.0);
         Assert.True(alameinKhamsin.WindSpeedMs > casablancaFlank.WindSpeedMs);
+    }
+
+    [Fact]
+    public void SouthernCorridorStartsResolveGeodeticPagesAndDetailGridCells()
+    {
+        StartLocationEntry[] all = LoadMainStarts();
+        StartLocationEntry[] southern = all
+            .Where(e => e.Country is "Morocco" or "Egypt" && e.Latitude < 32.0)
+            .OrderBy(e => e.Id, StringComparer.Ordinal)
+            .ToArray();
+
+        string[] expectedSouthernIds =
+        {
+            "city-alexandria",
+            "city-cairo",
+            "city-el-alamein",
+            "city-marrakech",
+            "city-mersa-matruh",
+            "city-port-said",
+            "city-suez",
+        };
+        Assert.Equal(expectedSouthernIds, southern.Select(e => e.Id).ToArray());
+
+        foreach (StartLocationEntry entry in southern)
+        {
+            Assert.InRange(entry.Latitude, 26.0, 32.0);
+            Assert.InRange(entry.Longitude, -14.0, 42.0);
+
+            GeodeticDetailGrid.Corner corner = GeodeticDetailGrid.NearestCorner(entry.Longitude, entry.Latitude);
+            Assert.True(
+                GeodeticDetailGrid.TrySampleCell(
+                    corner, 0xF, entry.Longitude, entry.Latitude,
+                    out double u, out double v, out int col, out int row),
+                $"Failed to map '{entry.Id}' ({entry.Latitude}, {entry.Longitude}) into 2x2 detail window.");
+            Assert.InRange(u, 0.0, 1.0);
+            Assert.InRange(v, 0.0, 1.0);
+            Assert.InRange(col, 0, 1);
+            Assert.InRange(row, 0, 1);
+
+            GeodeticDetailGrid.Cell cell = GeodeticDetailGrid.WindowCell(corner, col, row);
+            int expectedWestHalf = (int)System.Math.Floor(entry.Longitude * GeodeticDetailGrid.SubdivisionsPerDegree);
+            int expectedSouthHalf = (int)System.Math.Floor(entry.Latitude * GeodeticDetailGrid.SubdivisionsPerDegree);
+            Assert.Equal(expectedWestHalf, cell.WestHalfDeg);
+            Assert.Equal(expectedSouthHalf, cell.SouthHalfDeg);
+        }
+    }
+
+    [Fact]
+    public void LocalGeodeticBundleCoversSouthernCorridorWhenInstalled()
+    {
+        string? repoRoot = TryFindRepoRoot();
+        if (repoRoot is null)
+            return;
+
+        string geodeticDir = Path.Combine(repoRoot, "game", "assets", "terrain", "europe-geodetic-1944");
+        string catalogPath = Path.Combine(geodeticDir, "catalog.json");
+        if (!File.Exists(catalogPath))
+            return;
+
+        using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(catalogPath));
+        JsonElement root = doc.RootElement;
+        Assert.Equal(1, root.GetProperty("version").GetInt32());
+        Assert.Equal("2024/Q3", root.GetProperty("quarter").GetString());
+        Assert.Equal("copernicus-glo90", root.GetProperty("dem").GetString());
+        int[] bounds = root.GetProperty("bounds").EnumerateArray().Select(e => e.GetInt32()).ToArray();
+        Assert.Equal(4, bounds.Length);
+        Assert.True(bounds[0] <= -14 && bounds[1] <= 26 && bounds[2] >= 42 && bounds[3] >= 64,
+            $"Expected geodetic bounds covering [-14, 26, 42, 64], got [{string.Join(", ", bounds)}].");
+
+        StartLocationEntry[] southern = LoadMainStarts()
+            .Where(e => e.Country is "Morocco" or "Egypt" && e.Latitude < 32.0)
+            .ToArray();
+
+        string detailDir = Path.Combine(repoRoot, "game", "assets", "terrain", "europe-geodetic-detail-1944", "rgb3600");
+        bool hasDetail = Directory.Exists(detailDir);
+
+        foreach (StartLocationEntry entry in southern)
+        {
+            int west = (int)System.Math.Floor(entry.Longitude);
+            int south = (int)System.Math.Floor(entry.Latitude);
+            foreach (string tier in new[] { "h75", "h300", "h1200", "rgb225", "rgb900" })
+            {
+                string pagePath = Path.Combine(geodeticDir, tier, $"{west}_{south}.bin");
+                Assert.True(File.Exists(pagePath), $"Missing {tier} page for '{entry.Id}': {pagePath}");
+            }
+
+            if (hasDetail)
+            {
+                int w2 = (int)System.Math.Floor(entry.Longitude * GeodeticDetailGrid.SubdivisionsPerDegree);
+                int s2 = (int)System.Math.Floor(entry.Latitude * GeodeticDetailGrid.SubdivisionsPerDegree);
+                string detailPath = Path.Combine(detailDir, $"{w2}_{s2}.jpg.bin");
+                Assert.True(File.Exists(detailPath), $"Missing rgb3600 detail page for '{entry.Id}': {detailPath}");
+            }
+        }
+    }
+
+    private static string? TryFindRepoRoot()
+    {
+        DirectoryInfo? dir = new(AppContext.BaseDirectory);
+        while (dir is not null)
+        {
+            if (Directory.Exists(Path.Combine(dir.FullName, "theatres"))
+                && Directory.Exists(Path.Combine(dir.FullName, "game")))
+                return dir.FullName;
+            dir = dir.Parent;
+        }
+        return null;
     }
 }

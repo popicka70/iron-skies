@@ -155,6 +155,18 @@ coverage 77 % (was 9 % with overlapping islands).
 
 ## Changelog
 
+- 2026-12-08 — Me 262 A-1a photorealistic exterior rebuild (`tools/blender/build_me262.py`,
+  `tools/blender/build_me262_skin.py`, Protected ADR-0015 exterior): adapted from CC0 1.0
+  `mgg8` Me 262 A-2a base mesh (`art/reference-models/me262-a2a-mgg8/messerschmitt_me_262_a-2a.glb`),
+  retired the Voytek S CC BY-SA dependency from the exterior (kept only on
+  `me262-a1a_cockpit.glb`), converted to A-1a fighter (4× MK 108 muzzles & ventral chutes,
+  Jumo 004B nacelles with Riedel cones, 32-blade `CompressorL/R`, Zwiebel exhaust cones,
+  carved RLM 02 main & nose wheel wells, clear `Canopy` + hinged `CanopyHood` aligned over
+  `me262-a1a_cockpit.glb`, 3D decals/swastikas stripped), and 4K procedural PBR RLM 81/82/76 +
+  Alclad belly + putty seams + 9./JG 7 "White 3" (W.Nr. 500071) skin. LOD0 **55,954 tris**,
+  LOD1 (45%), LOD2 (16%); `validate_aircraft.py` PASS (0 warnings, 0 missing nodes);
+  reimported gallery/runway/cockpit visual review complete.
+
 - 2026-12-08 — Fw 190 A-8 photorealistic exterior rebuild (`tools/blender/build_fw190.py`,
   `tools/blender/build_fw190_skin.py`, Protected ADR-0015): adapted from CC0 1.0 `mgg8`
   Fw 190 A-8/R6 mesh (`art/reference-models/fw190-a8r6-mgg8/focke-wulf_fw_190_a-8r6.glb`),
