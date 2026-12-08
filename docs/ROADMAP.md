@@ -104,7 +104,7 @@ sortie with engine management; deterministic replays reproduce exactly.
 - [ ] Detail normals and 3D vegetation
 - Splat-blended ground, forests via MultiMesh, water, roads
 - [x] Airfield: marked 1.2 km strip, hangar, tower, windsock
-- [ ] Revetments and static props
+- [x] Revetments and static props
 - [x] Procedural cumulus cloud layer
 - [ ] Physical sky, sun/moon, SDFGI, volumetric fog, weather presets
 - Scanned PBR material library; aircraft exterior + cockpit at final quality
