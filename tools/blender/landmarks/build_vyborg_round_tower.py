@@ -73,31 +73,65 @@ def _cap_disc(mesh, ring, mat, *, up=True):
 
 
 def _window_recess(mesh, theta, z0, z1, width, radius, depth, wall_mat, frame_mat, glass_mat):
-    """Recessed arched/segmental window box tangent to cylinder at angle theta."""
+    """Recessed arched/segmental embrasure with sill, jambs and voussoir head."""
     ct, st = math.cos(theta), math.sin(theta)
     tx, ty = -st, ct
     hw = width * 0.5
-    r_out = radius + 0.04
-    r_in = radius - depth
-    # Outer sill & lintel trim
-    sill_h = 0.14
-    for sz0, sz1, pr in ((z0 - sill_h, z0, 0.10), (z1, z1 + 0.10, 0.08)):
-        pts = [
-            ((r_out - 0.12) * ct - (hw + 0.08) * tx, (r_out - 0.12) * st - (hw + 0.08) * ty),
-            ((r_out + pr) * ct - (hw + 0.08) * tx, (r_out + pr) * st - (hw + 0.08) * ty),
-            ((r_out + pr) * ct + (hw + 0.08) * tx, (r_out + pr) * st + (hw + 0.08) * ty),
-            ((r_out - 0.12) * ct + (hw + 0.08) * tx, (r_out - 0.12) * st + (hw + 0.08) * ty),
-        ]
-        mesh.prism([(x, y, sz0) for x, y in pts], [(x, y, sz1) for x, y in pts], frame_mat)
-
-    # Dark recessed pane backing
+    r_out = radius + 0.02
+    r_pane0 = radius - depth
+    r_pane1 = radius - 0.05
+    # Deep dark reveal / pane.
     gpts = [
-        (r_in * ct - hw * tx, r_in * st - hw * ty),
-        (r_out * ct - hw * tx, r_out * st - hw * ty),
-        (r_out * ct + hw * tx, r_out * st + hw * ty),
-        (r_in * ct + hw * tx, r_in * st + hw * ty),
+        (r_pane0 * ct - hw * tx, r_pane0 * st - hw * ty),
+        (r_pane1 * ct - hw * tx, r_pane1 * st - hw * ty),
+        (r_pane1 * ct + hw * tx, r_pane1 * st + hw * ty),
+        (r_pane0 * ct + hw * tx, r_pane0 * st + hw * ty),
     ]
     mesh.prism([(x, y, z0) for x, y in gpts], [(x, y, z1) for x, y in gpts], glass_mat)
+
+    # Recessed jamb reveals returning to the outer face.
+    for s in (-1.0, 1.0):
+        _radial_box(mesh, theta + s * (hw + 0.07) / radius,
+                    radius - depth + 0.02, r_out + 0.02, z0 - 0.10, z1 + 0.04,
+                    0.16, frame_mat)
+    # Projecting sill and lintel course.
+    _radial_box(mesh, theta, radius - 0.02, radius + 0.14, z0 - 0.17, z0,
+                width + 0.30, frame_mat)
+    _radial_box(mesh, theta, radius - 0.02, radius + 0.12, z1, z1 + 0.12,
+                width + 0.24, frame_mat)
+    # Voussoir blocks around a semicircular arched head.
+    n = 5
+    for k in range(n):
+        phi = math.pi * (k + 0.5) / n
+        u = hw * math.cos(phi)
+        z = z1 + hw * math.sin(phi)
+        ang = theta + u / radius
+        _radial_box(mesh, ang, radius - 0.02, radius + 0.11, z - 0.075, z + 0.075,
+                    0.20, frame_mat)
+    # Keystone.
+    _radial_box(mesh, theta, radius - 0.02, radius + 0.16, z1 + hw - 0.06,
+                z1 + hw + 0.13, 0.24, frame_mat)
+
+
+def _dormer(mesh, theta, r, z0, z1, width, mat, hood_mat, glass_mat):
+    """Small gabled dormer sitting on the sloping dome."""
+    _radial_box(mesh, theta, r - 0.10, r + 0.38, z0, z1, width, mat)
+    _radial_box(mesh, theta, r + 0.36, r + 0.41, z0 + 0.12, z1 - 0.18,
+                width * 0.55, glass_mat)
+    ct, st = math.cos(theta), math.sin(theta)
+    tx, ty = -st, ct
+    hw = width * 0.62
+    for s in (-1.0, 1.0):
+        # Sloping hood cheeks converging to a ridge.
+        a = ((r + 0.30) * ct - hw * tx, (r + 0.30) * st - hw * ty, z1)
+        b = ((r + 0.30) * ct + hw * tx, (r + 0.30) * st + hw * ty, z1)
+        c = ((r + 0.10) * ct, (r + 0.10) * st, z1 + 0.55)
+        d = ((r - 0.15) * ct, (r - 0.15) * st, z1 + 0.42)
+        m = mesh
+        s0 = len(m.verts)
+        m.verts.extend([a, b, c, d])
+        m.add_faces(s0, [(0, 1, 2), (0, 2, 3)], hood_mat)
+
 
 
 def _radial_box(mesh, theta, r0, r1, z0, z1, width, mat):
@@ -111,6 +145,49 @@ def _radial_box(mesh, theta, r0, r1, z0, z1, width, mat):
         (r0 * ct + hw * tx, r0 * st + hw * ty),
     ]
     mesh.prism([(x, y, z0) for x, y in pts], [(x, y, z1) for x, y in pts], mat)
+
+
+def _bevel_stone(mesh, theta, r0, r1, z0, z1, width, mat, *, top=0.68):
+    """Single squared stone with chamfered top/bottom edges."""
+    ct, st = math.cos(theta), math.sin(theta)
+    tx, ty = -st, ct
+
+    def ring(z, scale):
+        hw = width * scale * 0.5
+        return [(r0 * ct - hw * tx, r0 * st - hw * ty, z),
+                (r1 * ct - hw * tx, r1 * st - hw * ty, z),
+                (r1 * ct + hw * tx, r1 * st + hw * ty, z),
+                (r0 * ct + hw * tx, r0 * st + hw * ty, z)]
+
+    mesh.prism(ring(z0, top), ring(z1, top), mat)
+
+
+def _stone_cluster(mesh, theta, r, z0, z1, width, mat, *, rows=3, cols=3):
+    """Sculpted multi-stone fieldstone patch (stepped, bevelled blocks)."""
+    for row in range(rows):
+        for col in range(cols):
+            seed = math.sin((row * 7 + col * 13) * 12.9898)
+            u = -width * 0.5 + (col + 0.5) * width / cols + seed * 0.06
+            ang = theta + u / r
+            zz0 = z0 + row * (z1 - z0) / rows
+            zz1 = zz0 + (z1 - z0) / rows * (0.78 + 0.10 * seed)
+            base = r + 0.015 + 0.03 * (0.5 + 0.5 * seed)
+            _bevel_stone(mesh, ang, base, base + 0.15, zz0, zz1,
+                         width / cols * 0.92, mat,
+                         top=0.55 + 0.15 * abs(seed))
+
+
+def _boulder_ring(mesh, r, z0, z1, n, mat, *, r_max=10.66):
+    for k in range(n):
+        theta = 2.0 * math.pi * k / n
+        seed = math.sin(k * 7.13)
+        zz0 = z0 + 0.10 * seed
+        zz1 = z1 + 0.12 * seed
+        rr = r + 0.06 * seed
+        _bevel_stone(mesh, theta, rr, r_max, zz0, zz1,
+                     2.0 * math.pi * r / n * 0.82, mat,
+                     top=0.5 + 0.12 * abs(seed))
+
 
 
 def build(mesh, lod):
@@ -128,20 +205,28 @@ def build(mesh, lod):
     window_glass = material("window_recess", (0.04, 0.04, 0.05), 0.22, metallic=0.10)
     trim_stone = material("trim_limestone", (0.52, 0.49, 0.44), 0.84)
     chimney_mat = material("chimney_red_brick", (0.34, 0.15, 0.11), 0.86)
+    corbel_timber = material("carved_corbel_timber", (0.16, 0.10, 0.06), 0.90)
 
     segs = 24 if lod == 0 else (16 if lod == 1 else 12)
 
     # 1. Ground-hugging battered granite plinth + main whitewashed cylindrical drum
     # Way/86924608 has radius ~10.67 m; plinth is 10.67 m, battering slightly to 10.32 m at eaves.
-    r_plinth = _circle_pts(10.67, 10.67, BASE, segs)
-    r_plinth_top = _circle_pts(10.64, 10.64, 1.35, segs)
-    r_mid = _circle_pts(10.50, 10.50, 5.50, segs)
-    r_top = _circle_pts(10.34, 10.34, 11.20, segs)
+    r_plinth = _circle_pts(10.60, 10.60, BASE, segs)
+    r_plinth_top = _circle_pts(10.57, 10.57, 1.35, segs)
+    r_mid = _circle_pts(10.46, 10.46, 5.50, segs)
+    r_top = _circle_pts(10.32, 10.32, 11.20, segs)
 
     _cap_disc(mesh, r_plinth, plinth_stone, up=False)
     _ring_strip(mesh, r_plinth, r_plinth_top, plinth_stone, smooth=True)
     _ring_strip(mesh, r_plinth_top, r_mid, limewash, smooth=True)
     _ring_strip(mesh, r_mid, r_top, limewash, smooth=True)
+
+    # Rough granite plinth boulder rings around the battered base.
+    if lod <= 1:
+        _boulder_ring(mesh, 10.30, BASE + 0.12, -0.55, 26 if lod == 0 else 16,
+                      plinth_stone, r_max=10.66)
+        _boulder_ring(mesh, 10.38, -0.75, 0.35, 22 if lod == 0 else 14,
+                      plinth_stone, r_max=10.63)
 
     # Projecting molded stone eaves cornice (z = 11.20..11.78 m)
     r_corn_b = _circle_pts(10.42, 10.42, 11.20, segs)
@@ -187,6 +272,21 @@ def build(mesh, lod):
     _ring_strip(mesh, c3, c4, cupola_dark, smooth=True)
     _ring_strip(mesh, c4, c5, cupola_dark, smooth=True)
     _cap_disc(mesh, c5, cupola_dark, up=True)
+
+    if lod == 0:
+        # Timber lantern posts, rail and balusters round the glazed cupola.
+        for k in range(8):
+            a = math.tau * k / 8
+            _radial_box(mesh, a, 1.90, 2.00, 18.55, 20.45, 0.16, cupola_dark)
+        _ring_strip(mesh, _circle_pts(2.00, 2.00, 18.72, cup_segs),
+                    _circle_pts(2.02, 2.02, 18.90, cup_segs), trim_stone,
+                    smooth=False)
+        _ring_strip(mesh, _circle_pts(2.00, 2.00, 20.28, cup_segs),
+                    _circle_pts(2.02, 2.02, 20.44, cup_segs), trim_stone,
+                    smooth=False)
+        _ring_strip(mesh, _circle_pts(2.34, 2.34, 18.42, cup_segs),
+                    _circle_pts(2.36, 2.36, 18.56, cup_segs), trim_stone,
+                    smooth=False)
 
     # Tall slender spire shaft & finial ball (z = 21.75..26.0 m)
     sp_segs = 8 if lod <= 1 else 6
@@ -238,6 +338,12 @@ def build(mesh, lod):
         _ring_strip(mesh, ob2, ob3, cornice_mat, smooth=True)
         _cap_disc(mesh, ob3, roof_red, up=True)
 
+        # Carved timber corbel brackets carrying the cantilevered oriel.
+        for k in range(5):
+            da = math.radians(-112.0 + (k - 2) * 5.2)
+            _radial_box(mesh, da, 10.16, 10.55, 3.55, 4.98, 0.24,
+                        corbel_timber)
+
         # Standing-seam vertical ribs around dome
         seam_step = 1 if lod == 0 else 2
         for i in range(0, segs, seam_step):
@@ -284,30 +390,37 @@ def build(mesh, lod):
         # Middle tier (z = 4.95..6.55 m)
         for deg in (-150, -78, -42, -8, 35, 85, 155):
             _window_recess(mesh, math.radians(deg), 4.95, 6.55, 1.20, 10.50, 0.25, limewash, trim_stone, window_glass)
-        # Ground tier (z = 1.45..2.85 m) outside the annex
+        # Ground tier (z = 1.45..2.85 m) outside the annex: narrow gun loops.
         for deg in (-162, -135, -35, 15, 70, 130, 175):
-            _window_recess(mesh, math.radians(deg), 1.45, 2.85, 1.15, 10.58, 0.25, limewash, trim_stone, window_glass)
+            _window_recess(mesh, math.radians(deg), 1.45, 2.85, 0.52, 10.58, 0.28, limewash, trim_stone, window_glass)
         # Annex front windows & dark central doorway along -Y facade
         mesh.block(0.0, -12.88, -0.2, 1.05, 0.16, 2.35, window_glass)
         for wx in (-3.3, -1.9, 1.9, 3.3):
             mesh.block(wx, -12.56, 0.85, 0.85, 0.16, 1.25, window_glass)
 
-        # 8. Mottled exposed fieldstone courses on the SW/W side (away from windows)
+        # 8. Sculpted multi-stone fieldstone clusters on the SW/W flank.
         for deg, z0, z1, w in (
-            (-128, 2.2, 3.3, 1.1),
-            (-136, 4.0, 5.1, 1.0),
-            (-123, 6.2, 7.3, 0.9),
-            (-144, 2.8, 3.8, 1.2),
-            (-156, 6.8, 8.0, 1.0),
-            (184, 3.1, 4.3, 1.1),
-            (168, 6.0, 7.2, 1.0),
+            (-128, 2.1, 3.5, 1.6),
+            (-136, 3.9, 5.3, 1.5),
+            (-123, 6.1, 7.5, 1.3),
+            (-144, 2.7, 4.0, 1.6),
+            (-156, 6.7, 8.1, 1.4),
+            (184, 3.0, 4.5, 1.6),
+            (168, 5.9, 7.3, 1.4),
+            (-118, 1.2, 2.4, 1.2),
         ):
-            _radial_box(mesh, math.radians(deg), 10.24, 10.57, z0, z1, w, fieldstone)
+            _stone_cluster(mesh, math.radians(deg), 10.38, z0, z1, w,
+                           fieldstone, rows=3, cols=3)
 
-        # 9. Small dormer/vent hoods around mid-dome
+        # 9. Gabled dormers with dark glazing around the mid-dome.
         for deg in (-90, 20, 135):
-            ang = math.radians(deg)
-            _radial_box(mesh, ang, 7.8, 9.1, 13.7, 14.7, 0.95, roof_seam)
+            _dormer(mesh, math.radians(deg), 9.0, 13.75, 14.55, 0.95,
+                    roof_red, roof_seam, window_glass)
+
+        # 10. Octagonal finial orb and collar below the spire.
+        _ring_strip(mesh, _circle_pts(0.30, 0.30, 21.62, sp_segs),
+                    _circle_pts(0.30, 0.30, 21.78, sp_segs), cupola_dark,
+                    smooth=False)
 
 
 export("vyborg-round-tower", SIZE, build)

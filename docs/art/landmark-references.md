@@ -2860,7 +2860,7 @@ GLB bytes, zero embedded textures, plan IoU and centroid delta):
 | `alexander-nevsky-sofia` | 10,742 / 6,764 / 1,496 | 833,032 | 0.8777 | (+1.142, +0.190) m |
 | `st-nedelya-sofia` | 8,608 / 5,882 / 1,208 | 618,060 | 0.9623 | (+0.146, −0.076) m |
 | `sofia-royal-palace` | 2,748 / 1,284 / 276 | 243,168 | 0.9591 | (+0.166, +0.102) m |
-| `rila-monastery` | 6,987 / 1,791 / 1,695 | 453,048 | 0.9886 | (+0.011, +0.184) m |
+| `rila-monastery` | 42,199 / 4,091 / 3,011 | 2,422,412 | 0.9980 | (−0.024, +0.104) m |
 | `ohrid-st-john-kaneo` | 2,859 / 2,539 / 857 | 315,784 | 0.9803 | (−0.052, −0.015) m |
 | `ohrid-samuel-fortress` | 3,088 / 2,792 / 1,492 | 397,520 | 0.9850 | (−0.177, −0.334) m |
 | `gjirokaster-castle` | 4,641 / 4,449 / 4,269 | 702,448 | 0.9384 | (−0.555, −1.213) m |
@@ -2902,21 +2902,21 @@ No CC BY-SA, CC BY-NC or CC BY-ND image was used for any model or precinct.
 
 Seven 1280×720 JPEG captures (`quality 82`, `--globe --theatre europe-1944
 --air-start --autopilot --bandits 0 --no-hud`, fixed camera with
-`--spawn-lat/--spawn-lon --altitude --heading`, GPU lock per run, isolated
-`XDG_DATA_HOME`), plus real-scale Blender v0/v3 model renders re-made against
-the final darkened GLBs. The four refreshed 2026-12-08 frames use
-`--screenshot-look`; the three unchanged models keep their earlier
-`--screenshot-target` frames. The worktree-local bundle copy was
-rewritten by the landmark-only pass (cells unchanged; only `landmarks.json` and
-`manifest.json` change): 36,549 cells, 2,357,870 records, 10,277 meshes, 7
+`--spawn-east/--spawn-north --altitude --heading`, GPU lock per run, isolated
+`XDG_DATA_HOME`), plus real-scale Blender model renders re-made against the
+final dark-toned GLBs. The wave-19A Rila frame uses `--screenshot-look` from the
+resolved `landmarks.json` local frame; the other six models keep their earlier
+`--screenshot-target` frames. The region bundle was **not** rebuilt in wave 19A:
+the landmark-only pass recorded 36,549 cells, 2,357,870 records, 10,277 meshes, 7
 landmarks, `check_structures.py` **0 issues**, digest
 `3b2948aa7cd5a80230fddaffc480a1adf2f101ca77898c1e50c80f94a371f8ff`
-(39,964 files). The runtime logs `7 authored precinct(s)` and loads all seven
-models (e.g. Samuel 7,372 resident tris, Gjirokastër 13,961, the Sofia palace
-4,308). The 2026-12-08 model-only polish changed **only** the four GLBs below;
+(39,964 files), and the four GLBs below load by their existing `model.id`.
 `landmarks.toml`, `precincts.tres`, `landmarks.json` and every cell/block are
-untouched, so the bundle digest and placement are unchanged. The region forest
-bundle was present for the Rila and town captures, as in the original pass.
+untouched, so placement is unchanged. The runtime logs `7 authored precinct(s)`
+and loads all seven models (e.g. Samuel 7,372 resident tris, Gjirokastër 13,961,
+the Sofia palace 4,308). This worktree's Balkans forest bundle is not installed,
+so the wave-19A Rila frame shows the bare GLO-90 slopes; the model, footprint and
+placement are what changed.
 
 Colour calibration: the first in-game pass read the pale limestone, travertine
 and stucco as near-white (the round-2 Amiens lesson). All stone/trim albedos
@@ -2941,7 +2941,7 @@ darker than the walls and no wall clipping to 255.
 | Alexander Nevsky Cathedral | [From the SW at 175 m](../media/structures/alexander-nevsky-sofia.jpg) ([model](../media/structures/alexander-nevsky-sofia-model.jpg)): after the wave-17A polish the 53 m belfry carries a true recessed open arcade of piers, arch rings and engaged colonnettes over a dark bell chamber; the 45 m gilded main dome, four copper quarter-domes clustered round the drum, two green-copper semi-domes, pitched aisle/transept roofs, the two side-chapel apses and the warm cream Sofia limestone walls read clearly against the low skyline; the gilding is unmistakably gold. Flaws: the real cathedral's clustered side domes and tent roofs are still simplified; the wall reads cream but not as golden as the photograph; the arcade is shallow at this range; the surrounding square is generic open ground (the 1944 burnt-out quarter is not reconstructed). |
 | St Nedelya | [From the SSW at 115 m](../media/structures/st-nedelya-sofia.jpg) ([model](../media/structures/st-nedelya-sofia-model.jpg)): after the wave-17A polish the cross-in-square mass carries warm grey-beige banded travertine courses; the smaller central drum and dome sit cleanly on the naos, with four copper quarter-domes round the drum and seven green domelets over the west portico; the recessed west portico, columns, entablature, raking pediment, tympanum and oculus, the recessed window reveals and the apse read as the rebuilt 1933 church. Flaws: the roof and outer vestibule damage from the 1944 raids is not modelled; the banding and column flutes are below reliable reading at 115 m; the plaza is a flat pale apron with generic blocks behind. |
 | Former Royal Palace | [From the SSW at 110 m](../media/structures/sofia-royal-palace.jpg) ([model](../media/structures/sofia-royal-palace-model.jpg)): after the noon calibration the long south range now reads in warm beige stucco rather than near-white, with the rusticated base, two window storeys, cornice, parapet, central projecting bay, low mansard roofs and the courtyard notch/north-east wing legible against the paler generic blocks; the slate reads dark and crisp. Flaws: a large generic white block crowds the right foreground and the palace's own courtyard is hidden from this angle; the mansards are shallow; the foreground is a broad empty pale square and generic blocks crowd the east side; the 1944 royal-residence state is plain (no flags or monograms, by design). |
-| Rila Monastery | [From the SSE at 330 m over the valley](../media/structures/rila-monastery.jpg) ([model](../media/structures/rila-monastery-model.jpg)): the walled pentagon, the four-storey residential ranges, the red-and-white banded Church of the Nativity with its green copper domes and the Hrelyo tower read in the forested Rila valley; the 50 m wall footings meet the valley floor and the uphill side, with no floating and no bright apron. The outer-wall roof is now a continuous inset ridge mitred inside the ring, so the sloping red tile no longer pokes outside the fortification corners. Flaws: the outer wall is a tall blank slab with sparse window dots, so the courtyard ranges read less richly than the photograph; the church is small relative to the 22-24 m walls; the dense generic forest hides the lower slopes and some of the wall base. |
+| Rila Monastery | [From the SSE at 330 m over the valley](../media/structures/rila-monastery.jpg) ([model](../media/structures/rila-monastery-model.jpg)): the walled pentagon now reads as articulated masonry rather than a blank slab — stepped stone-course plinth, vertical bay pilasters/buttresses, four tiers of projecting shuttered window bays, courtyard arcades with two timber galleries, tall roof chimneys, Hrelyo Tower corbelled machicolation and arched belfry, and the red-and-white Church of the Nativity with drum pilasters and arched windows, three eastern apses and a ribbed west porch. The 50 m wall footings meet the valley floor and the uphill slope, and the inset mitered ridge roofs stay inside the fortification corners. Flaws: the wall-head tile band is narrow where the clearance-capped inner ridge pinches at the concave gate wings, so parts of the wall head still read as flat stone from above; the church is small relative to the 22-24 m walls; this worktree's Balkans forest bundle is not installed, so the surrounding slopes read bare (the full install's dense forest would hide part of the wall base). |
 | St John at Kaneo | [From the SW at 42 m above the lake](../media/structures/ohrid-st-john-kaneo.jpg) ([model](../media/structures/ohrid-st-john-kaneo-model.jpg)): after the wave-17A polish the small cross-in-square church carries recessed blind brick-and-stone arcades on the west facade, a relief west entrance portal with a narthex gable and masonry cross, a serrated brick cornice frieze under the octagonal drum and recessed three-sided apse lancets; the red tile roofs and stone/brick banded walls sit on the ledge above Lake Ohrid, with the lake and the wooded far shore behind; the banding reads red-brown, not pink. Flaws: at 11 m the church is still small in the wide game FOV; the west-facade relief is subtle at 42 m; a large generic block (the restaurant/hotel above the church) dominates the upper left; the terrace and cliff are smooth terrain. |
 | Samuel's Fortress | [From the SW at 230 m](../media/structures/ohrid-samuel-fortress.jpg) ([model](../media/structures/ohrid-samuel-fortress-model.jpg)): the polygonal citadel circuit with 18 towers, jagged broken wall heads, gate gaps and open tower stumps reads as the pre-2000-03 ruin; after the noon calibration the walls read weathered grey-brown rather than pale grey, and the town and lake lie beyond. Flaws: the ruined heads are simplified; the interior is empty (no 1944 buildings are known/modelled); the 2000-03 reconstructed battlements are correctly absent but the model is therefore less photogenic than modern photographs. |
 | Gjirokastër Castle | [From the SSW at 450 m](../media/structures/gjirokaster-castle.jpg) ([model](../media/structures/gjirokaster-castle-model.jpg)): the 527 m long walled ridge with five bastions, the open wall heads, the 1932 prison block and the 1811-12 clock tower on the eastern prow read as Ali Pasha's castle; the long ridge and the town below are legible; the 1971 museum and 1983 stage are correctly absent. The walls now sit on a battered limestone/rock skirt that reaches 62 m below grade and stands just outside the ring, so the downhill base meets the ridge slope and the runtime `max_skirt` earth curtain no longer shows as black vertical faces or detached wall bases. Flaws: the wall still reads as a thin pale ribbon at this distance and the long ridge sits slightly right of centre over a large empty foreground slope; the battered wall faces are simplified; the interior is empty and the ridge terrain is smooth GLO-90. |
@@ -2966,24 +2966,24 @@ Measured assets (`tools/blender/landmarks/check_fit.py` against final GLBs and r
 | Model | LOD0 / LOD1 / LOD2 tris | GLB bytes | Textures | `plan_iou` | Centroid Δ (m) | Base–apex (m) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | `vyborg-castle` | 1,868 / 1,456 / 970 | 242,416 | 0 | 0.9992 | (−0.027, −0.038) | −12.00 to +48.60 |
-| `vyborg-round-tower` | 4,118 / 1,442 / 430 | 302,616 | 0 | 0.9240 | (+0.536, −0.491) | −1.80 to +26.00 |
+| `vyborg-round-tower` | 8,166 / 1,862 / 430 | 546,212 | 0 | 0.9242 | (+0.536, −0.490) | −1.80 to +26.00 |
 | `vyborg-clock-tower` | 1,186 / 718 / 370 | 126,140 | 0 | 0.9284 | (−0.010, −0.003) | −1.20 to +34.80 |
 | `vyborg-library` | 1,446 / 810 / 168 | 122,452 | 0 | 0.9886 | (−0.139, +0.099) | −2.20 to +11.72 |
-| `korela-fortress` | 1,355 / 725 / 525 | 145,296 | 0 | 0.9917 | (−0.495, 0.000) | −2.50 to +21.50 |
-| `alexander-svirsky-monastery` | 6,058 / 2,882 / 2,042 | 520,704 | 0 | 0.9999 | (+0.008, +0.011) | −15.00 to +34.50 |
+| `korela-fortress` | 5,831 / 1,445 / 1,245 | 460,692 | 0 | 0.9918 | (−0.490, −0.002) | −2.50 to +21.50 |
+| `alexander-svirsky-monastery` | 33,406 / 2,882 / 2,042 | 2,002,056 | 0 | 0.9999 | (+0.008, +0.011) | −15.00 to +34.50 |
 
 #### In-engine review (Karelian Isthmus & Svir)
 
-Six 1280×720 noon `--globe` JPEG captures (quality 82, `--theatre europe-1944 --weather calm --air-start --no-hud`, GPU lock per run, isolated `XDG_DATA_HOME`), plus real-scale Blender model renders at `<id>-model.jpg`. Both bundles rebuilt via `--landmarks-only` with **0 issues**: `karelia-isthmus-1944` (2,425 cells, 194,946 records, 485 meshes, 5.6 MiB, 5 landmarks, digest `5daca9fef164c3452bdd84b3a1180df1bde4bf1eaecaef6d8f4198a5ab867840`), `russia-svir-1944` (1,535 cells, 39,532 records, 110 meshes, 1.3 MiB, 1 landmark, digest `ee266863da72ae37e980445dcb6a28be5d63b303129452dcd0a69298a2abe771`).
+Six 1280×720 noon `--globe` JPEG captures (quality 82, `--theatre europe-1944 --weather calm --air-start --no-hud`, GPU lock per run, isolated `XDG_DATA_HOME`), plus real-scale Blender model renders at `<id>-model.jpg`. **No bundle rebuild was needed for wave 19A:** the three GLBs below load by their existing `model.id`, and `landmarks.toml`, `precincts.tres`, `landmarks.json` and every cell/block stay untouched; the recorded bundle baselines are `karelia-isthmus-1944` (2,425 cells, 194,946 records, 485 meshes, 5.6 MiB, 5 landmarks, digest `5daca9fef164c3452bdd84b3a1180df1bde4bf1eaecaef6d8f4198a5ab867840`) and `russia-svir-1944` (1,535 cells, 39,532 records, 110 meshes, 1.3 MiB, 1 landmark, digest `ee266863da72ae37e980445dcb6a28be5d63b303129452dcd0a69298a2abe771`). The Karelian forests bundle is not installed in this worktree, so the captures show bare terrain around the sites.
 
 | Site | In-game review and honest flaws |
 | --- | --- |
 | Vyborg Castle & St. Olaf's Tower | [From the SW at 240 m](../media/structures/vyborg-castle.jpg) ([model](../media/structures/vyborg-castle-model.jpg)): St. Olaf's white shaft and Baroque cupola, the granite main wings, seawall, green glacis, bridge, and Old Town read cleanly on Castle Island. Flaws: the 1944 island yard buildings inside the curtain are simplified to the main wings and Commandant's House; the bright outer grey terrain ring around the castle island is the 30 m DEM shoreline. |
-| Round Tower, Vyborg | [From the SE Market Square at 68 m](../media/structures/vyborg-round-tower.jpg) ([model](../media/structures/vyborg-round-tower-model.jpg)): unobstructed view of the limewashed fieldstone cylinder, cantilevered oriel, wartime Market Square vestibule, iron-red standing-seam dome with galvanized repair patches, lantern, and spire. Flaws: the exposed fieldstone patches read as flat dark squares at close range; neighbouring Market Square generic blocks remain large institutional slabs. |
+| Round Tower, Vyborg | [From the SE Market Square at 68 m](../media/structures/vyborg-round-tower.jpg) ([model](../media/structures/vyborg-round-tower-model.jpg)): the limewashed fieldstone cylinder now carries granite plinth boulder rings, sculpted bevelled multi-stone fieldstone clusters, and deeper arched window/gun-loop embrasures with projecting jambs, sills and voussoir heads; timber corbel brackets carry the cantilevered SE oriel, the steep iron-red standing-seam dome has vertical ribs, three gabled dormers and the 1941-44 galvanized repair patches, and the lantern cupola has posted timber rails and a finial collar. Flaws: the galvanized repair patches remain flat metal plates rather than wrinkled sheet; neighbouring Market Square generic blocks remain large institutional slabs. |
 | Vyborg Clock Tower | [From the SSW at 82 m](../media/structures/vyborg-clock-tower.jpg) ([model](../media/structures/vyborg-clock-tower-model.jpg)): granite base, chamfered octagonal shaft, circular black-and-gold dials, open neoclassical belfry, and verdigris dome rise cleanly above Old Town. Flaws: the adjacent Old Cathedral ruin sits as an open-courtyard generic box beside it, and the modern neighbouring infill blocks crowd its flanks. |
 | Vyborg Library | [From the NE at 130 m](../media/structures/vyborg-library.jpg) ([model](../media/structures/vyborg-library-model.jpg)): offset white Functionalist volumes, dark grey-slate portico, panoramic curtain glazing, and 21 conical skylights (5 wartime-patched) sit clearly in the park. Flaws: Esplanade Park trees in the foreground are sparse and the 120 m ground ortho looks flat grey around the plinth. |
-| Korela Fortress | [From the SSE at 230 m](../media/structures/korela-fortress.jpg) ([model](../media/structures/korela-fortress-model.jpg)): olive-turf star-fort ramparts blend naturally with the Vuoksi island grass, with granite retaining revetment, Round Gate Tower, Old Arsenal, and whitewashed New Arsenal reading clearly. Flaws: a tiny orange-roofed generic toilet shed (`way/825049139`) outside the SE bastion wall sits slightly close to the berm; individual fieldstone courses are solid PBR tones. |
-| Alexander-Svirsky Monastery | [From the SW at 385 m](../media/structures/alexander-svirsky-monastery.jpg) ([model](../media/structures/alexander-svirsky-monastery-model.jpg)): both cloisters sit grounded on the Roshchinskoye ridge — Transfiguration Cathedral, 1903 Bell Tower, and Holy Gate in foreground; five-domed Trinity Cathedral and Three-Tented Belfry on the uphill knoll behind. Flaws: the distant Trinity Cloister still reads bright pale cream in full noon sun, and the central orchard slope between cloisters is smooth grass without individual fruit trees. |
+| Korela Fortress | [From the SSE at 230 m](../media/structures/korela-fortress.jpg) ([model](../media/structures/korela-fortress-model.jpg)): olive-turf star-fort ramparts blend naturally with the Vuoksi island grass; the granite retaining revetment now has stepped masonry courses, salient corner quoining and stone coping, the Round Gate Tower has a corbelled eaves table, gun-slit embrasures, standing-seam conical roof ribs, a timber-posted lantern cupola and a recessed arched gate portal on the courtyard side, and the Old/New Arsenals carry plinths, recessed arch bays, pilasters, cornices and chimney stacks. Flaws: individual fieldstone courses are still solid PBR tones at this range; the tower's courtyard portal faces away from this SSE view; a tiny orange-roofed generic toilet shed (`way/825049139`) outside the SE bastion wall sits slightly close to the berm. |
+| Alexander-Svirsky Monastery | [From the SW at 385 m](../media/structures/alexander-svirsky-monastery.jpg) ([model](../media/structures/alexander-svirsky-monastery-model.jpg)): both cloisters sit grounded on the Roshchinskoye ridge — Transfiguration Cathedral, 1903 Bell Tower and Holy Gate in the foreground, the five-domed Trinity Cathedral and Three-Tented Belfry on the uphill knoll behind. The limewash albedo is lowered ~16 % to a warmer weathered off-white so the distant Trinity Cloister no longer washes out under noon sun; both cloisters now carry recessed window architraves, wall pilasters and string courses, the belfry and bell tower have cornice balustrades and open arched bays, the cathedrals have ribbed kokoshnik-gabled onion cupolas, and the Holy Gate has triangular pediments and flanking roof ridges. Flaws: at 385 m the architraves read mainly as shadow lines; the central orchard slope between the cloisters is still smooth grass without individual fruit trees; the upper Trinity walls still catch the noon sun but no longer clip pale cream. |
 
 ### Eastern Ukraine and Moldova batch (R30b Kharkiv, R30c Bender and Chișinău)
 
@@ -3180,6 +3180,38 @@ embrasures, brick course bands and stone coping. All four are colour-only PBR,
 the documented bearings and ranges; the Barbican model render is taken from the
 south-east so the four bridge arches are visible instead of being hidden by the
 western wall. The previews hide `LOD1`/`LOD2`.
+
+**Round 9 (model-only polish, wave 19A).** Four existing GLBs were rebuilt from
+their Blender builders with identical `size_m` frames, headings and pivots, so
+`theatres/*/landmarks.toml`, `precincts.tres`, the start locations, `landmarks.json`
+and every terrain bundle stay untouched (0 bundle rebuilds). Rila Monastery
+(`balkans-south-1944`): stepped stone-course plinth with vertical bay
+pilasters/buttresses, four tiers of projecting shuttered window bays, courtyard
+arcades of piers and arches with two timber galleries, tall roof chimneys, Hrelyo
+corbelled machicolation and arched belfry, and an articulated five-domed Church of
+the Nativity (drum pilasters and arched windows, three apses, ribbed west porch);
+6,987/1,791/1,695 → 42,199/4,091/3,011 tris, 453,048 → 2,422,412 B, plan IoU
+0.9886 → 0.9980, centroid magnitude 0.184 → 0.107 m. Round Tower, Vyborg
+(`karelia-isthmus-1944`): rough granite plinth boulder rings, bevelled multi-stone
+fieldstone clusters, arched window/gun-loop embrasures with jambs, sills and
+voussoir heads, timber corbel brackets under the oriel, gabled dome dormers and a
+posted timber lantern; 4,118/1,442/430 → 8,166/1,862/430 tris, 302,616 → 546,212 B,
+plan IoU 0.9240 → 0.9242, centroid magnitude 0.727 → 0.726 m. Korela Fortress
+(`karelia-isthmus-1944`): stepped masonry revetment courses with salient corner
+quoining and coping, a corbelled Round Gate Tower with a recessed arched portal and
+gun slits, dressed-arsenal plinths, arches, pilasters, cornices and chimneys, and an
+arched Powder Cellar portal; 1,355/725/525 → 5,831/1,445/1,245 tris, 145,296 →
+460,692 B, plan IoU 0.9917 → 0.9918, centroid magnitude 0.495 → 0.490 m.
+Alexander-Svirsky Monastery (`russia-svir-1944`): limewash albedo lowered ~16 % to a
+warmer weathered off-white, recessed window architraves/pilasters and string
+courses across both cloisters, balustraded Three-Tented Belfry and 1903 Bell Tower
+with open arched bays, ribbed kokoshnik-gabled onion cupolas on both cathedrals, and
+Holy Gate pediments with flanking roof ridges; 6,058/2,882/2,042 →
+33,406/2,882/2,042 tris, 520,704 → 2,002,056 B, plan IoU 0.9999 unchanged, centroid
+magnitude 0.014 m unchanged. All four are colour-only PBR, 0 textures, ≤ 2.42 MB,
+and keep `meshes/generate_lods=false`; the previews hide `LOD1`/`LOD2`. The in-game
+captures keep the documented bearings and ranges, with spawn altitudes raised clear
+of the local roofs and tree canopy.
 
 ### Switzerland (`switzerland-1944`)
 
