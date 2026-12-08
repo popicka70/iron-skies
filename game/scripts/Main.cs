@@ -6233,13 +6233,14 @@ public partial class Main : Node3D
         if (ReadUserOption("--sun-elevation") is { } elevation)
         {
             if (float.TryParse(elevation, CultureInfo.InvariantCulture, out float degrees)
-                && degrees is > 0.0f and <= 90.0f)
+                && degrees is >= -90.0f and <= 90.0f)
                 sunElevation = degrees;
             else
-                GD.PushError("--sun-elevation requires degrees in (0, 90]");
+                GD.PushError("--sun-elevation requires degrees in [-90, 90]");
         }
 
         _atmosphere = SkyAtmosphereModel.Evaluate(sunElevation);
+        float lightPitch = SkyAtmosphereModel.DirectionalLightElevationDegrees(sunElevation);
         _skyTop = SkyAtmosphereApplier.ToColor(_atmosphere.SkyTopColor);
         _skyHorizon = SkyAtmosphereApplier.ToColor(_atmosphere.SkyHorizonColor);
 
@@ -6288,7 +6289,7 @@ public partial class Main : Node3D
 
         var sun = new DirectionalLight3D
         {
-            RotationDegrees = new Vector3(-sunElevation, -35.0f, 0.0f),
+            RotationDegrees = new Vector3(-lightPitch, -35.0f, 0.0f),
             LightColor = SkyAtmosphereApplier.ToColor(_atmosphere.DirectionalLightColor),
             LightEnergy = _atmosphere.DirectionalLightEnergy,
             ShadowEnabled = true,
@@ -6379,7 +6380,7 @@ public partial class Main : Node3D
                 SkyAtmosphereApplier.ToColor(_atmosphere.SkySolarHorizonColor),
                 SkyAtmosphereApplier.ToColor(_atmosphere.SkyAntiSolarHorizonColor),
                 SkyAtmosphereApplier.ToColor(_atmosphere.FogLightColor),
-                _atmosphere.LowSunFactor,
+                _atmosphere.LowSunFactor * (1.0f - _atmosphere.NightFactor),
                 _environment?.FogSkyAffect ?? 0.30f);
         }
         _terrain.SetWind(
@@ -6426,11 +6427,13 @@ public partial class Main : Node3D
             _weatherPreset.SurfaceWindSpeedMs,
             _weatherPreset.SurfaceWindDirectionDeg,
             _weatherPreset.SurfaceTurbulence);
+        _forests.SetLighting(_atmosphere.SunElevationDegrees, _atmosphere.DirectionalLightEnergy);
         if (!HasUserFlag("--no-forest-detail"))
             _forests.SetCanopyMaterial(_terrain.ForestCanopyMaterial, _terrain.ForestCanopyLowlandMaterial);
         LoadingScreen.Step("Planting forests");
         _forests.Build(_heightmap, directory, !HasUserFlag("--no-forests"),
-            roadsideEnabled: !HasUserFlag("--no-roadside-trees"), waterMask: waterMask);
+            roadsideEnabled: !HasUserFlag("--no-roadside-trees"), waterMask: waterMask,
+            shadowsEnabled: !HasUserFlag("--no-forest-shadows"));
         _worldRoot.AddChild(_forests);
         if (_forests.Enabled)
         {

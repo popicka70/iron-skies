@@ -1044,12 +1044,13 @@ public sealed partial class MultiplayerMain : Node3D
         float sunElevation = SkyAtmosphereModel.DefaultMiddayElevationDeg;
         if (ReadOption("--sun-elevation") is { } elevation
             && float.TryParse(elevation, CultureInfo.InvariantCulture, out float degrees)
-            && degrees is > 0.0f and <= 90.0f)
+            && degrees is >= -90.0f and <= 90.0f)
         {
             sunElevation = degrees;
         }
 
         SkyAtmosphereState atmosphere = SkyAtmosphereModel.Evaluate(sunElevation);
+        float lightPitch = SkyAtmosphereModel.DirectionalLightElevationDegrees(sunElevation);
         Color skyTop = SkyAtmosphereApplier.ToColor(atmosphere.SkyTopColor);
         Color skyHorizon = SkyAtmosphereApplier.ToColor(atmosphere.SkyHorizonColor);
         Material skyMaterial = SkyAtmosphereApplier.CreateSkyMaterial(atmosphere, _globe);
@@ -1083,7 +1084,7 @@ public sealed partial class MultiplayerMain : Node3D
 
         var sun = new DirectionalLight3D
         {
-            RotationDegrees = new Vector3(-sunElevation, -35.0f, 0.0f),
+            RotationDegrees = new Vector3(-lightPitch, -35.0f, 0.0f),
             LightColor = SkyAtmosphereApplier.ToColor(atmosphere.DirectionalLightColor),
             LightEnergy = atmosphere.DirectionalLightEnergy,
             ShadowEnabled = true,
@@ -1113,7 +1114,7 @@ public sealed partial class MultiplayerMain : Node3D
                 SkyAtmosphereApplier.ToColor(atmosphere.SkySolarHorizonColor),
                 SkyAtmosphereApplier.ToColor(atmosphere.SkyAntiSolarHorizonColor),
                 SkyAtmosphereApplier.ToColor(atmosphere.FogLightColor),
-                atmosphere.LowSunFactor,
+                atmosphere.LowSunFactor * (1.0f - atmosphere.NightFactor),
                 environment.FogSkyAffect);
         }
         _worldRoot.AddChild(_terrain);

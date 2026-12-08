@@ -88,6 +88,32 @@ public sealed class SkyAtmosphereModelTests
     }
 
     [Fact]
+    public void NegativeElevationsTransitionThroughTwilightToMoonlitNight()
+    {
+        SkyAtmosphereState horizon = SkyAtmosphereModel.Evaluate(0.25f);
+        SkyAtmosphereState civil = SkyAtmosphereModel.Evaluate(-1.5f);
+        SkyAtmosphereState nautical = SkyAtmosphereModel.Evaluate(-4.0f);
+        SkyAtmosphereState night = SkyAtmosphereModel.Evaluate(-10.0f);
+
+        Assert.Equal(0.0f, horizon.NightFactor);
+        Assert.True(civil.NightFactor > 0.0f && civil.NightFactor < nautical.NightFactor);
+        Assert.True(nautical.NightFactor > 0.70f && nautical.NightFactor < night.NightFactor);
+        Assert.Equal(1.0f, night.NightFactor);
+
+        // Sky dims smoothly into dark blue night; moonlight is cooler (B > R) and softer than sun.
+        Assert.True(horizon.SkyHorizonColor.R > nautical.SkyHorizonColor.R);
+        Assert.True(nautical.SkyHorizonColor.B > nautical.SkyHorizonColor.R);
+        Assert.True(night.DirectionalLightColor.B > night.DirectionalLightColor.R);
+        Assert.InRange(nautical.DirectionalLightEnergy, 0.10f, 0.45f);
+        Assert.InRange(night.DirectionalLightEnergy, 0.10f, 0.25f);
+
+        // Directional light pitch stays above horizon across twilight/night for moonlight shadows.
+        Assert.Equal(18.0f, SkyAtmosphereModel.DirectionalLightElevationDegrees(18.0f));
+        Assert.True(SkyAtmosphereModel.DirectionalLightElevationDegrees(-4.0f) >= 15.0f);
+        Assert.True(SkyAtmosphereModel.DirectionalLightElevationDegrees(-10.0f) >= 20.0f);
+    }
+
+    [Fact]
     public void SeaHorizonHazeRampsSmoothlyToOneBeforeTangentOrOuterEdge()
     {
         // At 550 m altitude, geometric tangent horizon is ~83.7 km (< 100 km outer cap).
