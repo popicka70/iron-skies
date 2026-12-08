@@ -166,21 +166,27 @@ def _arch_trim(m, axis, sign, face, cu, z0, width, height, mat, *, segs=6):
             _box(m, cu + a0, cu + a1, face, face + sign * 0.14,
                  z0 + b0, z0 + b1, mat)
     for side in (-1.0, 1.0):
-        box(side * r - 0.16, side * r + 0.16, 0.0, h + 0.12)
-    box(-r - 0.18, r + 0.18, -0.18, 0.0)
+        box(side * r - 0.18, side * r + 0.18, 0.0, h + 0.12)
+    box(-r - 0.30, r + 0.30, -0.22, 0.0)
+    if axis == "x":
+        _box(m, face, face + sign * 0.18, cu - r - 0.34, cu + r + 0.34,
+             z0 - 0.20, z0 - 0.02, mat)
+    else:
+        _box(m, cu - r - 0.34, cu + r + 0.34, face, face + sign * 0.18,
+             z0 - 0.20, z0 - 0.02, mat)
     for i in range(segs):
         a0 = math.pi * i / segs
         a1 = math.pi * (i + 1) / segs
         p0 = (cu + r * math.cos(a0), z0 + h + r * math.sin(a0))
         p1 = (cu + r * math.cos(a1), z0 + h + r * math.sin(a1))
         if axis == "x":
-            m.beam((face + sign * 0.07, p0[0], p0[1]),
-                   (face + sign * 0.07, p1[0], p1[1]), 0.18, mat,
-                   depth=0.12, sides=4)
+            m.beam((face + sign * 0.09, p0[0], p0[1]),
+                   (face + sign * 0.09, p1[0], p1[1]), 0.18, mat,
+                   depth=0.16, sides=4)
         else:
-            m.beam((p0[0], face + sign * 0.07, p0[1]),
-                   (p1[0], face + sign * 0.07, p1[1]), 0.18, mat,
-                   depth=0.12, sides=4)
+            m.beam((p0[0], face + sign * 0.09, p0[1]),
+                   (p1[0], face + sign * 0.09, p1[1]), 0.18, mat,
+                   depth=0.16, sides=4)
 
 
 def _blind_arcade(m, axis, sign, face, a0, a1, z0, z1, n, stone, void, lod):
@@ -193,6 +199,23 @@ def _blind_arcade(m, axis, sign, face, a0, a1, z0, z1, n, stone, void, lod):
         if lod <= 1:
             _arch_trim(m, axis, sign, face, cu, z0, width * 0.62,
                        min(z1 - z0, width * 0.92), stone, segs=5)
+            if lod == 0:
+                spring = z0 + min(z1 - z0, width * 0.92) * 0.55
+                for side in (-1.0, 1.0):
+                    u = cu + side * (width * 0.62 * 0.5 + 0.22)
+                    if axis == "y":
+                        _cyl(m, u, face + sign * 0.16, 0.10, z0,
+                             spring, 6, stone)
+                    else:
+                        _cyl(m, face + sign * 0.16, u, 0.10, z0,
+                             spring, 6, stone)
+        if lod == 0 and i == n - 1:
+            if axis == "y":
+                _box(m, a0, a1, face, face + sign * 0.03,
+                     z1 + 0.02, z1 + 0.22, stone)
+            else:
+                _box(m, face, face + sign * 0.03, a0, a1,
+                     z1 + 0.02, z1 + 0.22, stone)
 
 
 def _belfry(m, tx, ty, stone, trim, void, bell, lod):
@@ -340,15 +363,47 @@ def _curved_drum_window(m, cx, cy, r, a, z0, z1, hw, void, trim, lod,
             m.beam(p0, p1, 0.28, trim, depth=0.22, sides=4)
 
 
+
+def _lunette(m, cx, cy, r, a, z0, width, height, void, trim, lod):
+    """Semicircular lunette on a circular drum, with a stone archivolt."""
+    ca, sa = math.cos(a), math.sin(a)
+    tx, ty = -sa, ca
+    hw = width * 0.5
+    spring = z0 + height - hw
+    segs = 7
+    pts = [(-hw, z0), (hw, z0), (hw, spring)]
+    for i in range(1, segs):
+        pts.append((hw * math.cos(math.pi * i / segs),
+                    spring + hw * math.sin(math.pi * i / segs)))
+    pts += [(-hw, spring), (-hw, z0)]
+    _plane(m, (cx + r * ca, cy + r * sa, 0.0), (tx, ty, 0.0),
+           (0.0, 0.0, 1.0), pts, void)
+    if lod == 0:
+        for side in (-1.0, 1.0):
+            px = cx + (r + 0.03) * ca + tx * side * (hw + 0.12)
+            py = cy + (r + 0.03) * sa + ty * side * (hw + 0.12)
+            _cyl(m, px, py, 0.06, z0, spring, 6, trim)
+        for i in range(segs):
+            a0 = math.pi * i / segs
+            a1 = math.pi * (i + 1) / segs
+            p0 = (cx + (r + 0.02) * ca + tx * hw * math.cos(a0),
+                  cy + (r + 0.02) * sa + ty * hw * math.cos(a0),
+                  spring + hw * math.sin(a0))
+            p1 = (cx + (r + 0.02) * ca + tx * hw * math.cos(a1),
+                  cy + (r + 0.02) * sa + ty * hw * math.cos(a1),
+                  spring + hw * math.sin(a1))
+            m.beam(p0, p1, 0.12, trim, depth=0.09, sides=4)
+
+
 def build(m, lod):
     # Neo-Byzantine palette: warm cream Sofia limestone, pale carved trim,
     # gilded main/belfry domes, weathered copper-green roofs and dark voids.
-    stone = material("Cream limestone", (0.50, 0.43, 0.31), 0.86)
-    stone_dark = material("Weathered limestone", (0.41, 0.35, 0.26), 0.90)
-    trim = material("Pale carved stone trim", (0.61, 0.54, 0.41), 0.80)
+    stone = material("Cream limestone", (0.520, 0.415, 0.245), 0.86)
+    stone_dark = material("Weathered limestone", (0.430, 0.345, 0.220), 0.90)
+    trim = material("Pale carved stone trim", (0.630, 0.520, 0.350), 0.80)
     gold = material("Gilded dome", (0.86, 0.63, 0.16), 0.34, 0.82)
-    copper = material("Weathered copper roof", (0.14, 0.31, 0.24), 0.72)
-    copper_dark = material("Dark copper roof", (0.10, 0.23, 0.19), 0.78)
+    copper = material("Weathered copper roof", (0.12, 0.27, 0.21), 0.72)
+    copper_dark = material("Dark copper roof", (0.09, 0.20, 0.17), 0.78)
     void = material("Window void", (0.035, 0.035, 0.033), 0.95)
     bell = material("Dark bronze bell", (0.09, 0.075, 0.06), 0.55, 0.35)
     door = material("Red-brown bronze door", (0.20, 0.09, 0.055), 0.70, 0.15)
@@ -391,11 +446,29 @@ def build(m, lod):
         for y in (-14.0, -7.0, 0.0, 7.0, 14.0):
             _box(m, 25.9, 26.35, y - 0.35, y + 0.35, z_base + 1.2,
                  z_eave - 1.1, trim)
+        # Horizontal golden-cream ashlar course bands with a real projection.
+        for z in (4.8, 9.4, 14.0):
+            _box(m, -30.06, 16.06, -20.06, 20.06, z, z + 0.16, trim)
+            _box(m, 15.94, 26.06, -24.06, 24.06, z, z + 0.16, trim)
+            for y0, y1 in ((20.0, 28.8), (-28.8, -20.0)):
+                _box(m, -2.06, 10.06, y0, y1, z, z + 0.16, trim)
+
+    # Corner buttresses on the west block close its ring lobes.
+    _box(m, -31.9, -30.0, 10.5, 12.1, z_base, 15.0, stone_dark)
+    _box(m, -31.9, -30.0, -12.1, -10.5, z_base, 15.0, stone_dark)
+    _box(m, -32.0, -29.9, 10.4, 12.2, 14.4, 15.0, trim)
+    _box(m, -32.0, -29.9, -12.2, -10.4, 14.4, 15.0, trim)
+
+    # West-end buttresses close the side-chapel ranges against the ring.
+    _box(m, -30.65, -29.9, 20.0, 23.1, z_base, z_aisle, stone_dark)
+    _box(m, -30.65, -29.9, -23.1, -20.0, z_base, z_aisle, stone_dark)
+    _box(m, -30.78, -29.9, 19.9, 23.2, z_aisle - 0.55, z_aisle, trim)
+    _box(m, -30.78, -29.9, -23.2, -19.9, z_aisle - 0.55, z_aisle, trim)
 
     # ---- 3. Arcaded wall detail (north/south aisle faces) ----
     if lod <= 1:
         for y, sgn in ((26.6, 1), (-26.6, -1)):
-            _blind_arcade(m, "y", sgn, y + 0.05 * sgn, -29.0, -7.0,
+            _blind_arcade(m, "y", sgn, y + 0.02 * sgn, -29.0, -7.0,
                           z_base + 3.5, z_aisle - 0.7, 9, stone_dark, void, lod)
         # upper nave windows over the aisle roofs, with pale surrounds
         for y, sgn in ((20.0, 1), (-20.0, -1)):
@@ -408,6 +481,28 @@ def build(m, lod):
             _arch_panel(m, "x", 1, 26.0, cy, 6.5, 2.4, 6.0, void,
                         depth=0.04, segs=5)
             _arch_trim(m, "x", 1, 26.0, cy, 6.5, 2.4, 6.0, trim, segs=5)
+        # deep transept arcade bays with colonnettes and a lunette frieze
+        for y, sgn in ((28.6, 1), (-28.6, -1)):
+            for cx in (-0.2, 4.0, 8.2):
+                _arch_panel(m, "y", sgn, y, cx, 1.2, 2.2, 9.4, void,
+                            depth=0.03, segs=6)
+                _arch_trim(m, "y", sgn, y, cx, 1.2, 2.2, 9.4, trim,
+                           segs=6)
+                if lod == 0:
+                    for side in (-1.0, 1.0):
+                        _cyl(m, cx + side * 1.48, y + sgn * 0.20, 0.10,
+                             1.6, 8.0, 6, trim)
+            for cx in (-0.2, 4.0, 8.2):
+                _arch_panel(m, "y", sgn, y, cx, 11.4, 1.5, 1.1,
+                            stone_dark, depth=0.03, segs=4)
+                _arch_trim(m, "y", sgn, y, cx, 11.4, 1.5, 1.1, stone,
+                           segs=4)
+            _box(m, -2.45, 10.45, y, y + sgn * 0.45, 13.1, 13.7, trim)
+            if lod == 0:
+                for i in range(7):
+                    u = -1.9 + i * 2.05
+                    _box(m, u - 0.12, u + 0.12, y, y + sgn * 0.55,
+                         13.7, 14.15, trim)
         # west entrance arcade (three arched portals on the tower front)
         for k in (-3.2, 0.0, 3.2):
             _arch_panel(m, "x", -1, -38.0, k, z_base + 1.0, 2.4, 7.5,
@@ -432,16 +527,69 @@ def build(m, lod):
                     aa = a + da
                     _cyl(m, dx + 9.9 * math.cos(aa), dy + 9.9 * math.sin(aa),
                          0.22, z_eave + 1.6, 29.9, 6, trim)
+    if lod == 0:
+        # Open gallery balustrade round the base of the gilded dome.
+        for i in range(16):
+            a = math.tau * i / 16
+            _cyl(m, dx + 10.15 * math.cos(a), dy + 10.15 * math.sin(a),
+                 0.13, 31.6, 32.35, 6, trim)
     # gilded hemispherical dome, 31.6 -> 45.0 m, plus cross to 46.5
     _dome(m, dx, dy, 9.8, 31.6, 13.4, segs_hi, 10 if lod == 0 else 6, gold)
     _cross(m, dx, dy, 45.0, 1.6, gold, thick=0.45, slant=lod == 0)
 
-    # ---- 5. Green copper quarter-domes clustered round the central drum ----
+    # ---- 5. Clustered side semi-domes, corner turret domes and tent roofs ----
     lobe_segs = 16 if lod == 0 else (10 if lod == 1 else 8)
-    for lx, ly in ((dx + 7.9, 0.0), (dx - 7.9, 0.0),
-                   (dx, 7.9), (dx, -7.9)):
-        _dome(m, lx, ly, 6.15, 17.9, 5.3, lobe_segs,
+    lobes = ((dx + 7.9, 0.0, 0.0), (dx - 7.9, 0.0, math.pi),
+             (dx, 7.9, 0.5 * math.pi), (dx, -7.9, -0.5 * math.pi))
+    for lx, ly, aout in lobes:
+        # Stone drum over the side semi-dome, with arched reveals facing out.
+        _cyl(m, lx, ly, 6.15, 17.6, 19.9, lobe_segs, stone)
+        _cyl(m, lx, ly, 6.50, 19.9, 20.45, lobe_segs, trim)
+        if lod <= 1:
+            for da in (-0.42, 0.0, 0.42):
+                _curved_drum_window(m, lx, ly, 6.17, aout + da,
+                                    18.0, 19.6, 0.52, void, trim, lod)
+        _dome(m, lx, ly, 6.05, 20.45, 4.3, lobe_segs,
               5 if lod == 0 else 3, copper)
+
+    # Four small copper-green corner turret domes on octagonal drums.  The
+    # drums overlap the central drum, so the cluster is one solid mass.
+    for sx, sy in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
+        cx = dx + sx * 8.4
+        cy = dy + sy * 8.4
+        _cyl(m, cx, cy, 2.65, 17.4, 23.9, 8, stone)
+        _cyl(m, cx, cy, 2.95, 23.9, 24.5, 8, trim)
+        if lod <= 1:
+            aout = math.atan2(sy, sx)
+            for da in (-0.55, 0.0, 0.55):
+                _curved_drum_window(m, cx, cy, 2.62, aout + da,
+                                    19.4, 23.3, 0.44, void, trim, lod)
+        _dome(m, cx, cy, 2.55, 24.5, 4.2, 8,
+              5 if lod == 0 else 3, copper_dark)
+        _cross(m, cx, cy, 28.7, 0.7, gold, thick=0.16)
+
+    # Copper tent roofs on the four corners of the crossing roof.
+    for sx, sy in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
+        cx = dx + sx * 12.4
+        cy = dy + sy * 12.0
+        _box(m, cx - 2.55, cx + 2.55, cy - 2.55, cy + 2.55,
+             17.0, 19.0, stone)
+        _box(m, cx - 2.85, cx + 2.85, cy - 2.85, cy + 2.85,
+             19.0, 19.45, trim)
+        lo = [(cx - 2.8, cy - 2.8, 19.45), (cx + 2.8, cy - 2.8, 19.45),
+              (cx + 2.8, cy + 2.8, 19.45), (cx - 2.8, cy + 2.8, 19.45)]
+        hi = [(cx - 0.30, cy - 0.30, 24.2), (cx + 0.30, cy - 0.30, 24.2),
+              (cx + 0.30, cy + 0.30, 24.2), (cx - 0.30, cy + 0.30, 24.2)]
+        m.prism(lo, hi, copper)
+        _cyl(m, cx, cy, 0.16, 24.2, 25.0, 6, gold)
+
+    # Drum lunette frieze above the tall windows.
+    if lod <= 1:
+        nl = 12 if lod == 0 else 8
+        for i in range(nl):
+            _lunette(m, dx, dy, 9.63, math.tau * i / nl, 28.15,
+                     1.20, 1.42, void, trim, lod)
+
     # East apse conch and the transept conches.
     _dome(m, 30.0, 0.0, 13.0, z_eave - 0.4, 7.0, segs_hi,
           6 if lod == 0 else 4, copper_dark)
@@ -479,6 +627,21 @@ def build(m, lod):
     _box(m, tx - 5.5, tx + 5.5, ty - 5.5, ty + 5.5, 30.2, 31.0, trim)
     # Tall shallow belfry-stage shaft, then the open arcade stage.
     _belfry(m, tx, ty, stone, trim, void, bell, lod)
+    # Corbelled gallery balustrade around the belfry top.
+    _box(m, tx - 5.55, tx + 5.55, ty - 5.55, ty + 5.55, 40.35, 40.75,
+         trim)
+    if lod <= 1:
+        for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1),
+                       (-1, 0), (1, 0), (0, -1), (0, 1)):
+            _box(m, tx + sx * 5.22 - 0.18, tx + sx * 5.22 + 0.18,
+                 ty + sy * 5.22 - 0.18, ty + sy * 5.22 + 0.18,
+                 41.1, 41.85, stone)
+        for sy in (-1, 1):
+            _box(m, tx - 5.4, tx + 5.4, ty + sy * 5.22 - 0.11,
+                 ty + sy * 5.22 + 0.11, 41.85, 42.05, trim)
+        for sx in (-1, 1):
+            _box(m, tx + sx * 5.22 - 0.11, tx + sx * 5.22 + 0.11,
+                 ty - 5.4, ty + 5.4, 41.85, 42.05, trim)
     _cyl(m, tx, ty, 4.6, 41.1, 42.1, 8, trim)
     _dome(m, tx, ty, 4.6, 42.1, 10.5, 12 if lod == 0 else 8,
           7 if lod == 0 else 4, gold)
