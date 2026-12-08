@@ -44,4 +44,11 @@ public static class HudMessagePolicy
         bool telemetryGraphsEnabled,
         bool paused) =>
         hudVisible && telemetryGraphsEnabled && !paused;
+
+    public static bool ShouldShowVisualCaptions(
+        bool hudVisible,
+        bool visualCaptionsEnabled,
+        bool paused,
+        int activeCaptionCount) =>
+        hudVisible && visualCaptionsEnabled && !paused && activeCaptionCount > 0;
 }

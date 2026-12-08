@@ -27,31 +27,34 @@ public sealed partial class HudTelemetryGraphPanel : Control
     private const float PlotOffsetY = 16.0f;
     private const float PlotHeight = 68.0f;
 
-    private static readonly Color BgColor = new(0.03f, 0.045f, 0.055f, 0.80f);
-    private static readonly Color CellBgColor = new(0.045f, 0.062f, 0.075f, 0.86f);
-    private static readonly Color BorderColor = new(0.26f, 0.36f, 0.33f, 0.90f);
-    private static readonly Color DividerColor = new(0.20f, 0.28f, 0.26f, 0.65f);
-    private static readonly Color GridColor = new(0.15f, 0.22f, 0.21f, 0.55f);
-    private static readonly Color TextColor = new(0.90f, 0.94f, 0.88f);
-    private static readonly Color MutedColor = new(0.62f, 0.70f, 0.66f);
-    private static readonly Color NormalColor = new(0.32f, 0.86f, 0.48f);
-    private static readonly Color CautionColor = new(0.98f, 0.76f, 0.22f);
-    private static readonly Color DangerColor = new(0.98f, 0.28f, 0.24f);
-    private static readonly Color IasColor = new(0.36f, 0.80f, 0.98f);
-    private static readonly Color VsColor = new(0.34f, 0.86f, 0.52f);
-    private static readonly Color AoaColor = new(0.98f, 0.76f, 0.22f);
-    private static readonly Color LoadColor = new(0.42f, 0.92f, 0.66f);
-    private static readonly Color RollColor = new(0.36f, 0.80f, 0.98f);
-    private static readonly Color PitchColor = new(0.98f, 0.74f, 0.24f);
-    private static readonly Color YawColor = new(0.74f, 0.56f, 0.98f);
-    private static readonly Color FrameColor = new(0.58f, 0.92f, 0.36f);
-    private static readonly Color GcColor = new(0.98f, 0.36f, 0.30f);
-    private static readonly Color ChunksColor = new(0.46f, 0.64f, 0.84f);
-    private static readonly Color RefVsColor = new(0.34f, 0.86f, 0.52f, 0.48f);
-    private static readonly Color RefAoaColor = new(0.98f, 0.76f, 0.22f, 0.48f);
-    private static readonly Color RefLoadColor = new(0.42f, 0.92f, 0.66f, 0.52f);
-    private static readonly Color RefRatesColor = new(0.62f, 0.70f, 0.66f, 0.45f);
-    private static readonly Color RefBudgetColor = new(0.98f, 0.52f, 0.24f, 0.72f);
+    private Color _bgColor = new(0.03f, 0.045f, 0.055f, 0.80f);
+    private Color _cellBgColor = new(0.045f, 0.062f, 0.075f, 0.86f);
+    private Color _borderColor = new(0.26f, 0.36f, 0.33f, 0.90f);
+    private Color _dividerColor = new(0.20f, 0.28f, 0.26f, 0.65f);
+    private Color _gridColor = new(0.15f, 0.22f, 0.21f, 0.55f);
+    private Color _textColor = new(0.90f, 0.94f, 0.88f);
+    private Color _mutedColor = new(0.62f, 0.70f, 0.66f);
+    private Color _normalColor = new(0.32f, 0.86f, 0.48f);
+    private Color _cautionColor = new(0.98f, 0.76f, 0.22f);
+    private Color _dangerColor = new(0.98f, 0.28f, 0.24f);
+    private Color _iasColor = new(0.36f, 0.80f, 0.98f);
+    private Color _vsColor = new(0.34f, 0.86f, 0.52f);
+    private Color _aoaColor = new(0.98f, 0.76f, 0.22f);
+    private Color _loadColor = new(0.42f, 0.92f, 0.66f);
+    private Color _rollColor = new(0.36f, 0.80f, 0.98f);
+    private Color _pitchColor = new(0.98f, 0.74f, 0.24f);
+    private Color _yawColor = new(0.74f, 0.56f, 0.98f);
+    private Color _frameColor = new(0.58f, 0.92f, 0.36f);
+    private Color _gcColor = new(0.98f, 0.36f, 0.30f);
+    private Color _chunksColor = new(0.46f, 0.64f, 0.84f);
+    private Color _refVsColor = new(0.34f, 0.86f, 0.52f, 0.48f);
+    private Color _refAoaColor = new(0.98f, 0.76f, 0.22f, 0.48f);
+    private Color _refLoadColor = new(0.42f, 0.92f, 0.66f, 0.52f);
+    private Color _refRatesColor = new(0.62f, 0.70f, 0.66f, 0.45f);
+    private Color _refBudgetColor = new(0.98f, 0.52f, 0.24f, 0.72f);
+    private ColorVisionMode _colorVisionMode = ColorVisionMode.Default;
+    private bool _hudHighContrast;
+    private bool _accessibilityInitialized;
 
     private readonly TelemetryGraphModel _model = new();
     private readonly Vector2[][] _tracePoints;
@@ -131,8 +134,8 @@ public sealed partial class HudTelemetryGraphPanel : Control
     private bool _showLoadOneG;
     private bool _showRatesZero;
     private bool _showFrameBudget;
-    private Color _headerAccent = IasColor;
-    private Color _frameLabelColor = FrameColor;
+    private Color _headerAccent = new(0.36f, 0.80f, 0.98f);
+    private Color _frameLabelColor = new(0.58f, 0.92f, 0.36f);
 
     public HudTelemetryGraphPanel()
     {
@@ -174,7 +177,9 @@ public sealed partial class HudTelemetryGraphPanel : Control
         in FlightTelemetry telemetry,
         in FrameTimingSample timing,
         float hudScale,
-        Vector2 viewportSize)
+        Vector2 viewportSize,
+        ColorVisionMode colorVisionMode = ColorVisionMode.Default,
+        bool hudHighContrast = false)
     {
         _model.PushSample(state, in telemetry, in timing);
         if (!Visible)
@@ -182,15 +187,77 @@ public sealed partial class HudTelemetryGraphPanel : Control
             return;
         }
 
-        RefreshPresentation(hudScale, viewportSize);
+        RefreshPresentation(hudScale, viewportSize, colorVisionMode, hudHighContrast);
+    }
+
+    public bool ApplyAccessibility(ColorVisionMode mode, bool highContrast)
+    {
+        if (_accessibilityInitialized && _colorVisionMode == mode && _hudHighContrast == highContrast)
+        {
+            return false;
+        }
+
+        _accessibilityInitialized = true;
+        _colorVisionMode = mode;
+        _hudHighContrast = highContrast;
+
+        AccessibilityPalette p = AccessibilityModel.PaletteFor(mode);
+        float bgAlpha = (float)AccessibilityModel.ComputeBackdropAlpha(0.80, highContrast);
+        float cellAlpha = (float)AccessibilityModel.ComputeBackdropAlpha(0.86, highContrast);
+        float borderAlpha = (float)AccessibilityModel.ComputeBorderAlpha(0.90, highContrast);
+
+        _bgColor = UiAccessibility.ToColor(p.PanelBackground, bgAlpha);
+        _cellBgColor = highContrast
+            ? new Color(0.020f, 0.030f, 0.040f, cellAlpha)
+            : new Color(0.045f, 0.062f, 0.075f, cellAlpha);
+        _borderColor = UiAccessibility.ToColor(p.PanelBorder, borderAlpha);
+        _dividerColor = UiAccessibility.ToColor(p.PanelBorder, highContrast ? 0.88f : 0.65f);
+        _gridColor = new Color(0.15f, 0.22f, 0.21f, highContrast ? 0.72f : 0.55f);
+        _textColor = highContrast ? new Color(0.98f, 0.99f, 0.98f) : UiAccessibility.ToColor(p.TextPrimary);
+        _mutedColor = highContrast ? new Color(0.82f, 0.88f, 0.84f) : UiAccessibility.ToColor(p.TextMuted);
+        _normalColor = UiAccessibility.ToColor(p.Friendly);
+        _cautionColor = UiAccessibility.ToColor(p.Caution);
+        _dangerColor = UiAccessibility.ToColor(p.Danger);
+
+        _iasColor = UiAccessibility.ToColor(p.Accent);
+        _vsColor = UiAccessibility.ToColor(p.Friendly);
+        _aoaColor = UiAccessibility.ToColor(p.Caution);
+        _loadColor = UiAccessibility.ToColor(p.Horizon);
+        _rollColor = UiAccessibility.ToColor(p.Accent);
+        _pitchColor = UiAccessibility.ToColor(p.Caution);
+        _yawColor = mode == ColorVisionMode.Default
+            ? new Color(0.74f, 0.56f, 0.98f)
+            : UiAccessibility.ToColor(p.Hostile);
+        _frameColor = UiAccessibility.ToColor(p.Friendly);
+        _gcColor = UiAccessibility.ToColor(p.Danger);
+        _chunksColor = UiAccessibility.ToColor(p.Horizon);
+
+        float refAlpha = highContrast ? 0.64f : 0.48f;
+        _refVsColor = new Color(_vsColor.R, _vsColor.G, _vsColor.B, refAlpha);
+        _refAoaColor = new Color(_aoaColor.R, _aoaColor.G, _aoaColor.B, refAlpha);
+        _refLoadColor = new Color(_loadColor.R, _loadColor.G, _loadColor.B, refAlpha);
+        _refRatesColor = new Color(_mutedColor.R, _mutedColor.G, _mutedColor.B, refAlpha);
+        _refBudgetColor = new Color(_dangerColor.R, _dangerColor.G, _dangerColor.B, highContrast ? 0.84f : 0.72f);
+
+        if (_hasSnapshot)
+        {
+            QueueRedraw();
+        }
+
+        return true;
     }
 
     /// <summary>
     /// Refreshes screen placement, polyline coordinates, and quantized label caches from
     /// the current ring buffer contents and requests a Canvas2D redraw.
     /// </summary>
-    public void RefreshPresentation(float hudScale, Vector2 viewportSize)
+    public void RefreshPresentation(
+        float hudScale,
+        Vector2 viewportSize,
+        ColorVisionMode colorVisionMode = ColorVisionMode.Default,
+        bool hudHighContrast = false)
     {
+        ApplyAccessibility(colorVisionMode, hudHighContrast);
         UpdatePlacement(hudScale, viewportSize);
         if (_model.Count == 0)
         {
@@ -243,76 +310,76 @@ public sealed partial class HudTelemetryGraphPanel : Control
         }
 
         // Card background, top status bar, and perimeter border
-        DrawRect(new Rect2(0.0f, 0.0f, PanelWidth, PanelHeight), BgColor);
+        DrawRect(new Rect2(0.0f, 0.0f, PanelWidth, PanelHeight), _bgColor);
         DrawRect(new Rect2(0.0f, 0.0f, PanelWidth, 2.0f), _headerAccent);
         DrawRect(new Rect2(0.5f, 0.5f, PanelWidth - 1.0f, PanelHeight - 1.0f),
-            BorderColor, filled: false, width: 1.0f);
+            _borderColor, filled: false, width: 1.0f);
 
         // Header bar
         DrawString(_font, new Vector2(10.0f, 16.0f), "TELEMETRY",
-            HorizontalAlignment.Left, -1, 11, TextColor);
+            HorizontalAlignment.Left, -1, 11, _textColor);
         DrawString(_font, new Vector2(84.0f, 15.0f), "18s @ 10Hz",
-            HorizontalAlignment.Left, -1, 9, MutedColor);
+            HorizontalAlignment.Left, -1, 9, _mutedColor);
 
         float badgeCursor = PanelWidth - 8.0f;
-        badgeCursor -= DrawBadge(badgeCursor, 4.0f, "F10", MutedColor) + 5.0f;
-        DrawBadge(badgeCursor, 4.0f, _chunksBadgeText, ChunksColor);
+        badgeCursor -= DrawBadge(badgeCursor, 4.0f, "F10", _mutedColor) + 5.0f;
+        DrawBadge(badgeCursor, 4.0f, _chunksBadgeText, _chunksColor);
         DrawLine(new Vector2(8.0f, HeaderHeight), new Vector2(PanelWidth - 8.0f, HeaderHeight),
-            DividerColor, 1.0f);
+            _dividerColor, 1.0f);
 
         // Strip 0: IAS (kt) & Vertical Speed (ft/min)
-        DrawStripFrame(0, refLineA: _showVsZero, _vsZeroY, RefVsColor, "0 fpm", refLeft: false,
+        DrawStripFrame(0, refLineA: _showVsZero, _vsZeroY, _refVsColor, "0 fpm", refLeft: false,
             refLineB: false, 0.0f, default, "", refBLeft: false);
         DrawString(_font, new Vector2(PlotX, StripStartY + 11.0f), _iasText,
-            HorizontalAlignment.Left, -1, 9, IasColor);
+            HorizontalAlignment.Left, -1, 9, _iasColor);
         DrawString(_font, new Vector2(PlotX, StripStartY + 11.0f), _vsText,
-            HorizontalAlignment.Right, PlotWidth, 9, VsColor);
-        DrawAxisPair(0, _iasMaxAxis, _iasMinAxis, IasColor, _vsMaxAxis, _vsMinAxis, VsColor);
-        DrawTrace(TelemetryChannel.VerticalSpeedFpm, VsColor, 1.4f);
-        DrawTrace(TelemetryChannel.AirspeedIasKt, IasColor, 1.7f);
+            HorizontalAlignment.Right, PlotWidth, 9, _vsColor);
+        DrawAxisPair(0, _iasMaxAxis, _iasMinAxis, _iasColor, _vsMaxAxis, _vsMinAxis, _vsColor);
+        DrawTrace(TelemetryChannel.VerticalSpeedFpm, _vsColor, 1.4f);
+        DrawTrace(TelemetryChannel.AirspeedIasKt, _iasColor, 1.7f);
 
         // Strip 1: AoA (deg) & Normal Load (G)
         DrawStripFrame(1,
-            refLineA: _showAoaZero, _aoaZeroY, RefAoaColor, "0 deg AoA", refLeft: true,
-            refLineB: _showLoadOneG, _loadOneGY, RefLoadColor, "1 G", refBLeft: false);
+            refLineA: _showAoaZero, _aoaZeroY, _refAoaColor, "0 deg AoA", refLeft: true,
+            refLineB: _showLoadOneG, _loadOneGY, _refLoadColor, "1 G", refBLeft: false);
         float s1Y = StripStartY + StripStrideY;
         DrawString(_font, new Vector2(PlotX, s1Y + 11.0f), _aoaText,
-            HorizontalAlignment.Left, -1, 9, AoaColor);
+            HorizontalAlignment.Left, -1, 9, _aoaColor);
         DrawString(_font, new Vector2(PlotX, s1Y + 11.0f), _loadText,
-            HorizontalAlignment.Right, PlotWidth, 9, LoadColor);
-        DrawAxisPair(1, _aoaMaxAxis, _aoaMinAxis, AoaColor, _loadMaxAxis, _loadMinAxis, LoadColor);
-        DrawTrace(TelemetryChannel.AoADeg, AoaColor, 1.5f);
-        DrawTrace(TelemetryChannel.LoadFactorG, LoadColor, 1.6f);
+            HorizontalAlignment.Right, PlotWidth, 9, _loadColor);
+        DrawAxisPair(1, _aoaMaxAxis, _aoaMinAxis, _aoaColor, _loadMaxAxis, _loadMinAxis, _loadColor);
+        DrawTrace(TelemetryChannel.AoADeg, _aoaColor, 1.5f);
+        DrawTrace(TelemetryChannel.LoadFactorG, _loadColor, 1.6f);
 
         // Strip 2: Pitch / Roll / Yaw Rates (deg/s)
-        DrawStripFrame(2, refLineA: _showRatesZero, _ratesZeroY, RefRatesColor, "0 deg/s", refLeft: true,
+        DrawStripFrame(2, refLineA: _showRatesZero, _ratesZeroY, _refRatesColor, "0 deg/s", refLeft: true,
             refLineB: false, 0.0f, default, "", refBLeft: false);
         float s2Y = StripStartY + 2.0f * StripStrideY;
         DrawString(_font, new Vector2(PlotX, s2Y + 11.0f), _rollRateText,
-            HorizontalAlignment.Left, -1, 9, RollColor);
+            HorizontalAlignment.Left, -1, 9, _rollColor);
         DrawString(_font, new Vector2(PlotX + 66.0f, s2Y + 11.0f), _pitchRateText,
-            HorizontalAlignment.Left, -1, 9, PitchColor);
+            HorizontalAlignment.Left, -1, 9, _pitchColor);
         DrawString(_font, new Vector2(PlotX + 132.0f, s2Y + 11.0f), _yawRateText,
-            HorizontalAlignment.Left, -1, 9, YawColor);
+            HorizontalAlignment.Left, -1, 9, _yawColor);
         DrawString(_font, new Vector2(PlotX, s2Y + 11.0f), _ratesRangeText,
-            HorizontalAlignment.Right, PlotWidth, 9, MutedColor);
-        DrawAxisPair(2, _ratesMaxAxis, _ratesMinAxis, MutedColor, null, null, MutedColor);
-        DrawTrace(TelemetryChannel.YawRateDegPerSec, YawColor, 1.3f);
-        DrawTrace(TelemetryChannel.RollRateDegPerSec, RollColor, 1.4f);
-        DrawTrace(TelemetryChannel.PitchRateDegPerSec, PitchColor, 1.5f);
+            HorizontalAlignment.Right, PlotWidth, 9, _mutedColor);
+        DrawAxisPair(2, _ratesMaxAxis, _ratesMinAxis, _mutedColor, null, null, _mutedColor);
+        DrawTrace(TelemetryChannel.YawRateDegPerSec, _yawColor, 1.3f);
+        DrawTrace(TelemetryChannel.RollRateDegPerSec, _rollColor, 1.4f);
+        DrawTrace(TelemetryChannel.PitchRateDegPerSec, _pitchColor, 1.5f);
 
         // Strip 3: Frame Time (ms, 16.7 ms 60 FPS target) & GC Pause / Active Chunks
-        DrawStripFrame(3, refLineA: _showFrameBudget, _frameBudgetY, RefBudgetColor, "16.7 ms", refLeft: true,
+        DrawStripFrame(3, refLineA: _showFrameBudget, _frameBudgetY, _refBudgetColor, "16.7 ms", refLeft: true,
             refLineB: false, 0.0f, default, "", refBLeft: false);
         float s3Y = StripStartY + 3.0f * StripStrideY;
         DrawString(_font, new Vector2(PlotX, s3Y + 11.0f), _frameText,
             HorizontalAlignment.Left, -1, 9, _frameLabelColor);
         DrawString(_font, new Vector2(PlotX, s3Y + 11.0f), _gcChunksText,
-            HorizontalAlignment.Right, PlotWidth, 9, GcColor);
-        DrawAxisPair(3, _frameMaxAxis, "0", FrameColor, _chunksMaxAxis, null, ChunksColor);
-        DrawTrace(TelemetryChannel.ActiveChunks, ChunksColor, 1.2f);
-        DrawTrace(TelemetryChannel.GcPauseMs, GcColor, 1.5f);
-        DrawTrace(TelemetryChannel.FrameTimeMs, FrameColor, 1.6f);
+            HorizontalAlignment.Right, PlotWidth, 9, _gcColor);
+        DrawAxisPair(3, _frameMaxAxis, "0", _frameColor, _chunksMaxAxis, null, _chunksColor);
+        DrawTrace(TelemetryChannel.ActiveChunks, _chunksColor, 1.2f);
+        DrawTrace(TelemetryChannel.GcPauseMs, _gcColor, 1.5f);
+        DrawTrace(TelemetryChannel.FrameTimeMs, _frameColor, 1.6f);
     }
 
     private void DrawStripFrame(
@@ -329,22 +396,22 @@ public sealed partial class HudTelemetryGraphPanel : Control
         bool refBLeft)
     {
         float py = StripStartY + stripIndex * StripStrideY + PlotOffsetY;
-        DrawRect(new Rect2(PlotX, py, PlotWidth, PlotHeight), CellBgColor);
+        DrawRect(new Rect2(PlotX, py, PlotWidth, PlotHeight), _cellBgColor);
         DrawRect(new Rect2(PlotX + 0.5f, py + 0.5f, PlotWidth - 1.0f, PlotHeight - 1.0f),
-            DividerColor, filled: false, width: 1.0f);
+            _dividerColor, filled: false, width: 1.0f);
 
         // Horizontal gridlines (25%, 50%, 75%)
         for (int i = 1; i <= 3; i++)
         {
             float gy = py + PlotHeight * (i * 0.25f);
-            DrawLine(new Vector2(PlotX + 1.0f, gy), new Vector2(PlotX + PlotWidth - 1.0f, gy), GridColor, 1.0f);
+            DrawLine(new Vector2(PlotX + 1.0f, gy), new Vector2(PlotX + PlotWidth - 1.0f, gy), _gridColor, 1.0f);
         }
 
         // Vertical time gridlines (3 s intervals across 18 s window)
         for (int i = 1; i < 6; i++)
         {
             float gx = PlotX + PlotWidth * (i / 6.0f);
-            DrawLine(new Vector2(gx, py + 1.0f), new Vector2(gx, py + PlotHeight - 1.0f), GridColor, 1.0f);
+            DrawLine(new Vector2(gx, py + 1.0f), new Vector2(gx, py + PlotHeight - 1.0f), _gridColor, 1.0f);
         }
 
         if (refLineA)
@@ -618,12 +685,12 @@ public sealed partial class HudTelemetryGraphPanel : Control
             _frameText = FormatFrame(qFrameCur, qFrameMin, qFrameMax, qFrameP95);
         }
 
-        _frameLabelColor = frame.Current > 33.3 ? DangerColor
-            : frame.Current > TelemetryGraphModel.FrameBudget60FpsMs ? CautionColor
-            : FrameColor;
-        _headerAccent = frame.P95 > 33.3 ? DangerColor
-            : frame.P95 > TelemetryGraphModel.FrameBudget60FpsMs ? CautionColor
-            : IasColor;
+        _frameLabelColor = frame.Current > 33.3 ? _dangerColor
+            : frame.Current > TelemetryGraphModel.FrameBudget60FpsMs ? _cautionColor
+            : _frameColor;
+        _headerAccent = frame.P95 > 33.3 ? _dangerColor
+            : frame.P95 > TelemetryGraphModel.FrameBudget60FpsMs ? _cautionColor
+            : _iasColor;
 
         int qGcCur = (int)Math.Round(gc.Current * 10.0);
         int qChunksCur = (int)Math.Round(chunks.Current);

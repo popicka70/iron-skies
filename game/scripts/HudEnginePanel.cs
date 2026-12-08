@@ -20,20 +20,23 @@ public sealed partial class HudEnginePanel : Control
     private const float MultiEngineHeight = 204.0f;
     private const float MarginPx = 18.0f;
 
-    private static readonly Color BgColor = new(0.03f, 0.045f, 0.055f, 0.80f);
-    private static readonly Color CellBgColor = new(0.055f, 0.075f, 0.09f, 0.85f);
-    private static readonly Color BorderColor = new(0.26f, 0.36f, 0.33f, 0.90f);
-    private static readonly Color DividerColor = new(0.20f, 0.28f, 0.26f, 0.65f);
-    private static readonly Color DialBgColor = new(0.025f, 0.035f, 0.042f, 0.94f);
-    private static readonly Color TrackColor = new(0.16f, 0.21f, 0.20f, 0.85f);
-    private static readonly Color TextColor = new(0.90f, 0.94f, 0.88f);
-    private static readonly Color MutedColor = new(0.62f, 0.70f, 0.66f);
-    private static readonly Color NormalColor = new(0.32f, 0.86f, 0.48f);
-    private static readonly Color CautionColor = new(0.98f, 0.76f, 0.22f);
-    private static readonly Color DangerColor = new(0.98f, 0.28f, 0.24f);
-    private static readonly Color WepColor = new(1.00f, 0.44f, 0.14f);
-    private static readonly Color DropTankColor = new(0.36f, 0.80f, 0.98f);
-    private static readonly Color NeedleColor = new(0.98f, 0.88f, 0.42f);
+    private Color _bgColor = new(0.03f, 0.045f, 0.055f, 0.80f);
+    private Color _cellBgColor = new(0.055f, 0.075f, 0.09f, 0.85f);
+    private Color _borderColor = new(0.26f, 0.36f, 0.33f, 0.90f);
+    private Color _dividerColor = new(0.20f, 0.28f, 0.26f, 0.65f);
+    private Color _dialBgColor = new(0.025f, 0.035f, 0.042f, 0.94f);
+    private Color _trackColor = new(0.16f, 0.21f, 0.20f, 0.85f);
+    private Color _textColor = new(0.90f, 0.94f, 0.88f);
+    private Color _mutedColor = new(0.62f, 0.70f, 0.66f);
+    private Color _normalColor = new(0.32f, 0.86f, 0.48f);
+    private Color _cautionColor = new(0.98f, 0.76f, 0.22f);
+    private Color _dangerColor = new(0.98f, 0.28f, 0.24f);
+    private Color _wepColor = new(1.00f, 0.44f, 0.14f);
+    private Color _dropTankColor = new(0.36f, 0.80f, 0.98f);
+    private Color _needleColor = new(0.98f, 0.88f, 0.42f);
+    private ColorVisionMode _colorVisionMode = ColorVisionMode.Default;
+    private bool _hudHighContrast;
+    private bool _accessibilityInitialized;
 
     private static readonly string[] PercentStrings = BuildPercentTable();
     private static readonly string[] EngineLabels = { "E1", "E2", "E3", "E4", "E5", "E6" };
@@ -74,7 +77,9 @@ public sealed partial class HudEnginePanel : Control
     private string _trimText = "E+0.00 A— R+0.00";
     private string _stageBadgeText = "M";
     private string _alertBadgeText = "";
-    private Color _alertBadgeColor = NormalColor;
+    private Color _alertBadgeColor = new(0.32f, 0.86f, 0.48f);
+
+    public HudEngineGaugeModel? GaugeModel => _model;
 
     private int _qThrottle = int.MinValue;
     private int _qRpm = int.MinValue;
@@ -158,21 +163,27 @@ public sealed partial class HudEnginePanel : Control
     /// <summary>
     /// Updates the underlying engine-free model, refreshes screen placement for the
     /// current <paramref name="hudScale"/>, and queues a redraw only when quantized
-    /// instrument values actually change.
+    /// instrument values or accessibility settings actually change.
     /// </summary>
     public void SyncFrom(
-        AircraftSimulator sim, in Controls controls, float hudScale, Vector2 viewportSize)
+        AircraftSimulator sim,
+        in Controls controls,
+        float hudScale,
+        Vector2 viewportSize,
+        ColorVisionMode colorVisionMode = ColorVisionMode.Default,
+        bool hudHighContrast = false)
     {
         if (_model is null)
         {
             Bind(sim.Definition);
         }
 
+        bool paletteDirty = ApplyAccessibility(colorVisionMode, hudHighContrast);
         HudEngineGaugeModel model = _model!;
         UpdatePlacement(hudScale, viewportSize);
         model.Update(sim, in controls);
 
-        bool dirty = !_hasSnapshot;
+        bool dirty = !_hasSnapshot || paletteDirty;
 
         int qThr = (int)Math.Round(model.ThrottlePercent);
         if (qThr != _qThrottle)
@@ -389,6 +400,54 @@ public sealed partial class HudEnginePanel : Control
         }
     }
 
+    public bool ApplyAccessibility(ColorVisionMode mode, bool highContrast)
+    {
+        if (_accessibilityInitialized && _colorVisionMode == mode && _hudHighContrast == highContrast)
+        {
+            return false;
+        }
+
+        _accessibilityInitialized = true;
+        _colorVisionMode = mode;
+        _hudHighContrast = highContrast;
+
+        AccessibilityPalette p = AccessibilityModel.PaletteFor(mode);
+        float bgAlpha = (float)AccessibilityModel.ComputeBackdropAlpha(0.80, highContrast);
+        float cellAlpha = (float)AccessibilityModel.ComputeBackdropAlpha(0.85, highContrast);
+        float borderAlpha = (float)AccessibilityModel.ComputeBorderAlpha(0.90, highContrast);
+
+        _bgColor = UiAccessibility.ToColor(p.PanelBackground, bgAlpha);
+        _cellBgColor = highContrast
+            ? new Color(0.025f, 0.035f, 0.045f, cellAlpha)
+            : new Color(0.055f, 0.075f, 0.09f, cellAlpha);
+        _borderColor = UiAccessibility.ToColor(p.PanelBorder, borderAlpha);
+        _dividerColor = UiAccessibility.ToColor(p.PanelBorder, highContrast ? 0.88f : 0.65f);
+        _dialBgColor = new Color(0.025f, 0.035f, 0.042f, highContrast ? 0.98f : 0.94f);
+        _trackColor = new Color(0.16f, 0.21f, 0.20f, highContrast ? 0.95f : 0.85f);
+        _textColor = highContrast ? new Color(0.98f, 0.99f, 0.98f) : UiAccessibility.ToColor(p.TextPrimary);
+        _mutedColor = highContrast ? new Color(0.82f, 0.88f, 0.84f) : UiAccessibility.ToColor(p.TextMuted);
+        _normalColor = UiAccessibility.ToColor(p.Friendly);
+        _cautionColor = UiAccessibility.ToColor(p.Caution);
+        _dangerColor = UiAccessibility.ToColor(p.Danger);
+        _wepColor = mode == ColorVisionMode.Default
+            ? new Color(1.00f, 0.44f, 0.14f)
+            : UiAccessibility.ToColor(p.Hostile);
+        _dropTankColor = UiAccessibility.ToColor(p.Accent);
+        _needleColor = UiAccessibility.ToColor(p.TargetReticle);
+
+        if (_model is not null)
+        {
+            UpdateAlertBadge(_model);
+        }
+
+        if (_hasSnapshot)
+        {
+            QueueRedraw();
+        }
+
+        return true;
+    }
+
     public override void _Draw()
     {
         if (_model is null || !_hasSnapshot)
@@ -400,14 +459,14 @@ public sealed partial class HudEnginePanel : Control
         float height = Size.Y;
 
         // Background card & perimeter border
-        DrawRect(new Rect2(0.0f, 0.0f, PanelWidth, height), BgColor);
-        Color accent = m.HasAnyWarning ? DangerColor : BandColor(m.OverallBand);
+        DrawRect(new Rect2(0.0f, 0.0f, PanelWidth, height), _bgColor);
+        Color accent = m.HasAnyWarning ? _dangerColor : BandColor(m.OverallBand);
         DrawRect(new Rect2(0.0f, 0.0f, PanelWidth, 2.0f), accent);
-        DrawRect(new Rect2(0.5f, 0.5f, PanelWidth - 1.0f, height - 1.0f), BorderColor, filled: false, width: 1.0f);
+        DrawRect(new Rect2(0.5f, 0.5f, PanelWidth - 1.0f, height - 1.0f), _borderColor, filled: false, width: 1.0f);
 
         // Header strip
         DrawString(_font, new Vector2(10.0f, 16.0f), _headerText,
-            HorizontalAlignment.Left, -1, 11, TextColor);
+            HorizontalAlignment.Left, -1, 11, _textColor);
 
         float rightCursor = PanelWidth - 8.0f;
         if (_alertBadgeText.Length > 0)
@@ -417,13 +476,13 @@ public sealed partial class HudEnginePanel : Control
 
         Color stageColor = m.SuperchargerStage switch
         {
-            SuperchargerStage.High => CautionColor,
-            SuperchargerStage.Medium => NormalColor,
-            _ => DropTankColor,
+            SuperchargerStage.High => _cautionColor,
+            SuperchargerStage.Medium => _normalColor,
+            _ => _dropTankColor,
         };
         DrawBadge(rightCursor, 4.0f, _stageBadgeText, stageColor);
 
-        DrawLine(new Vector2(8.0f, 22.0f), new Vector2(PanelWidth - 8.0f, 22.0f), DividerColor, 1.0f);
+        DrawLine(new Vector2(8.0f, 22.0f), new Vector2(PanelWidth - 8.0f, 22.0f), _dividerColor, 1.0f);
 
         // Left Arc Gauge: RPM
         DrawArcDial(
@@ -471,10 +530,10 @@ public sealed partial class HudEnginePanel : Control
 
         // 1. Throttle / WEP
         float thrFrac = (float)Math.Clamp(m.ThrottleFraction, 0.0, 1.0);
-        Color thrColor = m.IsWep ? WepColor : m.IsBoostActive ? CautionColor : NormalColor;
+        Color thrColor = m.IsWep ? _wepColor : m.IsBoostActive ? _cautionColor : _normalColor;
         DrawBarRow(barRowX, 34.0f, barX, barW, valX, "THR", thrFrac,
             m.IsWep ? (float)Math.Clamp((m.ThrottleFraction - 1.0) / 0.2, 0.0, 1.0) : 0.0f,
-            thrColor, _throttleText, TextColor);
+            thrColor, _throttleText, _textColor);
 
         if (!m.HasJetEngines)
         {
@@ -484,7 +543,7 @@ public sealed partial class HudEnginePanel : Control
                 : 0.0f;
             Color cltColor = BandColor(m.WorstCoolantBand);
             DrawBarRow(barRowX, 55.0f, barX, barW, valX, "CLT", cltFrac, 0.0f,
-                cltColor, _coolantText, m.WorstCoolantBand == GaugeBand.Normal ? TextColor : cltColor);
+                cltColor, _coolantText, m.WorstCoolantBand == GaugeBand.Normal ? _textColor : cltColor);
 
             // 3. Oil
             float oilFrac = m.OilMaxLimitC > 0.0
@@ -492,7 +551,7 @@ public sealed partial class HudEnginePanel : Control
                 : 0.0f;
             Color oilColor = BandColor(m.WorstOilBand);
             DrawBarRow(barRowX, 76.0f, barX, barW, valX, "OIL", oilFrac, 0.0f,
-                oilColor, _oilText, m.WorstOilBand == GaugeBand.Normal ? TextColor : oilColor);
+                oilColor, _oilText, m.WorstOilBand == GaugeBand.Normal ? _textColor : oilColor);
         }
         else
         {
@@ -500,18 +559,18 @@ public sealed partial class HudEnginePanel : Control
             float egtFrac = (float)Math.Clamp(m.MaxEgtC / 900.0, 0.0, 1.0);
             Color egtColor = BandColor(m.WorstEgtBand);
             DrawBarRow(barRowX, 55.0f, barX, barW, valX, "EGT", egtFrac, 0.0f,
-                egtColor, _egtDialText, m.WorstEgtBand == GaugeBand.Normal ? TextColor : egtColor);
+                egtColor, _egtDialText, m.WorstEgtBand == GaugeBand.Normal ? _textColor : egtColor);
 
             // 3. Spool %
-            Color splColor = m.FlamedOutEngineCount > 0 ? DangerColor : BandColor(m.PrimaryRpmBand);
+            Color splColor = m.FlamedOutEngineCount > 0 ? _dangerColor : BandColor(m.PrimaryRpmBand);
             DrawBarRow(barRowX, 76.0f, barX, barW, valX, "SPL",
                 (float)Math.Clamp(m.PrimaryRpmFraction, 0.0, 1.0), 0.0f,
-                splColor, _jetSpoolText, m.FlamedOutEngineCount > 0 ? DangerColor : TextColor);
+                splColor, _jetSpoolText, m.FlamedOutEngineCount > 0 ? _dangerColor : _textColor);
         }
 
         // 4. Fuel + Drop tank
-        Color fuelBarColor = m.IsFeedingDropTank ? DropTankColor : BandColor(m.FuelBand);
-        Color fuelValColor = m.IsLowFuel ? DangerColor : m.IsFeedingDropTank ? DropTankColor : TextColor;
+        Color fuelBarColor = m.IsFeedingDropTank ? _dropTankColor : BandColor(m.FuelBand);
+        Color fuelValColor = m.IsLowFuel ? _dangerColor : m.IsFeedingDropTank ? _dropTankColor : _textColor;
         DrawBarRow(barRowX, 97.0f, barX, barW, valX,
             m.IsFeedingDropTank ? "DRP" : "FUEL",
             (float)Math.Clamp(m.FuelRemainingFraction, 0.0, 1.0), 0.0f,
@@ -522,7 +581,7 @@ public sealed partial class HudEnginePanel : Control
         // Multi-engine strip (2..4 engines)
         if (m.EngineCount > 1)
         {
-            DrawLine(new Vector2(8.0f, nextY), new Vector2(PanelWidth - 8.0f, nextY), DividerColor, 1.0f);
+            DrawLine(new Vector2(8.0f, nextY), new Vector2(PanelWidth - 8.0f, nextY), _dividerColor, 1.0f);
             float stripTop = nextY + 4.0f;
             float stripHeight = 30.0f;
             int n = _engineRows.Length;
@@ -533,22 +592,22 @@ public sealed partial class HudEnginePanel : Control
             {
                 ref readonly EngineRowCache row = ref _engineRows[i];
                 float cx = 8.0f + i * (cellW + gap);
-                DrawRect(new Rect2(cx, stripTop, cellW, stripHeight), CellBgColor);
+                DrawRect(new Rect2(cx, stripTop, cellW, stripHeight), _cellBgColor);
 
                 GaugeBand cellBand = row.Abnormal ? GaugeBand.Danger
                     : (int)row.ThermalBand >= (int)row.RpmBand ? row.ThermalBand : row.RpmBand;
-                Color cellBorder = cellBand == GaugeBand.Normal ? DividerColor : BandColor(cellBand);
+                Color cellBorder = cellBand == GaugeBand.Normal ? _dividerColor : BandColor(cellBand);
                 DrawRect(new Rect2(cx + 0.5f, stripTop + 0.5f, cellW - 1.0f, stripHeight - 1.0f),
                     cellBorder, filled: false, width: 1.0f);
 
                 DrawString(_font, new Vector2(cx + 4.0f, stripTop + 11.0f), row.LabelText,
-                    HorizontalAlignment.Left, -1, 10, MutedColor);
+                    HorizontalAlignment.Left, -1, 10, _mutedColor);
 
-                Color statusColor = row.Abnormal ? DangerColor : BandColor(row.ThermalBand);
+                Color statusColor = row.Abnormal ? _dangerColor : BandColor(row.ThermalBand);
                 if (row.Abnormal)
                 {
                     DrawString(_font, new Vector2(cx + 24.0f, stripTop + 11.0f), row.StatusText,
-                        HorizontalAlignment.Left, -1, 9, DangerColor);
+                        HorizontalAlignment.Left, -1, 9, _dangerColor);
                 }
                 else
                 {
@@ -558,7 +617,7 @@ public sealed partial class HudEnginePanel : Control
                 // Mini RPM bar & readout
                 float miniBarW = cellW - 8.0f;
                 float miniBarY = stripTop + 15.0f;
-                DrawRect(new Rect2(cx + 4.0f, miniBarY, miniBarW, 4.0f), TrackColor);
+                DrawRect(new Rect2(cx + 4.0f, miniBarY, miniBarW, 4.0f), _trackColor);
                 float fillW = miniBarW * Math.Clamp(row.RpmFraction, 0.0f, 1.0f);
                 if (fillW > 0.5f)
                 {
@@ -566,37 +625,37 @@ public sealed partial class HudEnginePanel : Control
                 }
 
                 DrawString(_font, new Vector2(cx + 4.0f, stripTop + 28.0f), row.RpmText,
-                    HorizontalAlignment.Left, -1, 10, row.Abnormal ? DangerColor : TextColor);
+                    HorizontalAlignment.Left, -1, 10, row.Abnormal ? _dangerColor : _textColor);
             }
 
             nextY += 38.0f;
         }
 
         // Bottom Controls & Airframe Summary
-        DrawLine(new Vector2(8.0f, nextY), new Vector2(PanelWidth - 8.0f, nextY), DividerColor, 1.0f);
+        DrawLine(new Vector2(8.0f, nextY), new Vector2(PanelWidth - 8.0f, nextY), _dividerColor, 1.0f);
 
         float ctrlY = nextY + 17.0f;
-        DrawMiniControlBar(10.0f, ctrlY, "RAD", (float)(m.RadiatorPercent * 0.01), _radiatorText, NormalColor);
+        DrawMiniControlBar(10.0f, ctrlY, "RAD", (float)(m.RadiatorPercent * 0.01), _radiatorText, _normalColor);
         DrawMiniControlBar(122.0f, ctrlY, "PROP", (float)(m.PropPitchPercent * 0.01), _propText,
-            m.HasJetEngines ? MutedColor : DropTankColor);
-        DrawMiniControlBar(234.0f, ctrlY, "MIX", (float)(m.MixturePercent * 0.01), _mixText, CautionColor);
+            m.HasJetEngines ? _mutedColor : _dropTankColor);
+        DrawMiniControlBar(234.0f, ctrlY, "MIX", (float)(m.MixturePercent * 0.01), _mixText, _cautionColor);
 
         float airY = nextY + 37.0f;
-        DrawString(_font, new Vector2(10.0f, airY), "GEAR", HorizontalAlignment.Left, -1, 10, MutedColor);
+        DrawString(_font, new Vector2(10.0f, airY), "GEAR", HorizontalAlignment.Left, -1, 10, _mutedColor);
         Color gearColor = m.GearState switch
         {
-            GearIndicatorState.Down => NormalColor,
-            GearIndicatorState.Transit => CautionColor,
-            _ => MutedColor,
+            GearIndicatorState.Down => _normalColor,
+            GearIndicatorState.Transit => _cautionColor,
+            _ => _mutedColor,
         };
         DrawString(_font, new Vector2(40.0f, airY), _gearText, HorizontalAlignment.Left, -1, 11, gearColor);
 
-        DrawString(_font, new Vector2(72.0f, airY), "FLAP", HorizontalAlignment.Left, -1, 10, MutedColor);
-        Color flapColor = m.FlapsPercent > 1.0 ? DropTankColor : MutedColor;
+        DrawString(_font, new Vector2(72.0f, airY), "FLAP", HorizontalAlignment.Left, -1, 10, _mutedColor);
+        Color flapColor = m.FlapsPercent > 1.0 ? _dropTankColor : _mutedColor;
         DrawString(_font, new Vector2(102.0f, airY), _flapsText, HorizontalAlignment.Left, -1, 11, flapColor);
 
-        DrawString(_font, new Vector2(144.0f, airY), "TRIM", HorizontalAlignment.Left, -1, 10, MutedColor);
-        DrawString(_font, new Vector2(174.0f, airY), _trimText, HorizontalAlignment.Left, -1, 11, TextColor);
+        DrawString(_font, new Vector2(144.0f, airY), "TRIM", HorizontalAlignment.Left, -1, 10, _mutedColor);
+        DrawString(_font, new Vector2(174.0f, airY), _trimText, HorizontalAlignment.Left, -1, 11, _textColor);
     }
 
     private void DrawArcDial(
@@ -614,25 +673,25 @@ public sealed partial class HudEnginePanel : Control
         float startRad = Mathf.DegToRad(startDeg);
         float endRad = Mathf.DegToRad(startDeg + sweepDeg);
 
-        DrawCircle(center, radius, DialBgColor);
-        DrawArc(center, radius - 2.0f, startRad, endRad, 28, TrackColor, 3.5f, true);
+        DrawCircle(center, radius, _dialBgColor);
+        DrawArc(center, radius - 2.0f, startRad, endRad, 28, _trackColor, 3.5f, true);
 
         float cautionRad = Mathf.DegToRad(startDeg + sweepDeg * cautionStart);
         float dangerRad = Mathf.DegToRad(startDeg + sweepDeg * dangerStart);
-        DrawArc(center, radius - 2.0f, startRad, cautionRad, 18, NormalColor, 3.0f, true);
-        DrawArc(center, radius - 2.0f, cautionRad, dangerRad, 8, CautionColor, 3.0f, true);
-        DrawArc(center, radius - 2.0f, dangerRad, endRad, 6, DangerColor, 3.5f, true);
+        DrawArc(center, radius - 2.0f, startRad, cautionRad, 18, _normalColor, 3.0f, true);
+        DrawArc(center, radius - 2.0f, cautionRad, dangerRad, 8, _cautionColor, 3.0f, true);
+        DrawArc(center, radius - 2.0f, dangerRad, endRad, 6, _dangerColor, 3.5f, true);
 
         for (int i = 0; i <= 6; i++)
         {
             float angle = Mathf.DegToRad(startDeg + sweepDeg * i / 6.0f);
             Vector2 dir = new(Mathf.Cos(angle), Mathf.Sin(angle));
-            DrawLine(center + dir * (radius - 7.5f), center + dir * (radius - 3.5f), MutedColor, 1.2f, true);
+            DrawLine(center + dir * (radius - 7.5f), center + dir * (radius - 3.5f), _mutedColor, 1.2f, true);
         }
 
         float needleAngle = Mathf.DegToRad(startDeg + sweepDeg * Math.Clamp(fraction, 0.0f, 1.0f));
         Vector2 needleDir = new(Mathf.Cos(needleAngle), Mathf.Sin(needleAngle));
-        Color nColor = needleBand == GaugeBand.Normal ? NeedleColor : BandColor(needleBand);
+        Color nColor = needleBand == GaugeBand.Normal ? _needleColor : BandColor(needleBand);
         DrawLine(center - needleDir * 4.0f, center + needleDir * (radius - 7.0f), nColor, 2.2f, true);
         DrawCircle(center, 3.0f, nColor);
 
@@ -640,7 +699,7 @@ public sealed partial class HudEnginePanel : Control
         DrawString(_font, center + new Vector2(-halfTextW, 21.0f), valueText,
             HorizontalAlignment.Center, halfTextW * 2.0f, 10, nColor);
         DrawString(_font, center + new Vector2(-halfTextW, 33.0f), subText,
-            HorizontalAlignment.Center, halfTextW * 2.0f, 9, MutedColor);
+            HorizontalAlignment.Center, halfTextW * 2.0f, 9, _mutedColor);
     }
 
     private void DrawBarRow(
@@ -657,10 +716,10 @@ public sealed partial class HudEnginePanel : Control
         Color valueColor)
     {
         DrawString(_font, new Vector2(labelX, baselineY), label,
-            HorizontalAlignment.Left, -1, 10, MutedColor);
+            HorizontalAlignment.Left, -1, 10, _mutedColor);
 
         float barY = baselineY - 8.0f;
-        DrawRect(new Rect2(barX, barY, barW, 8.0f), TrackColor);
+        DrawRect(new Rect2(barX, barY, barW, 8.0f), _trackColor);
         float fill = barW * Math.Clamp(fraction, 0.0f, 1.0f);
         if (fill > 0.5f)
         {
@@ -670,7 +729,7 @@ public sealed partial class HudEnginePanel : Control
         if (wepExtraFraction > 0.0f)
         {
             float wepW = Math.Max(4.0f, 10.0f * Math.Clamp(wepExtraFraction, 0.0f, 1.0f));
-            DrawRect(new Rect2(barX + barW - wepW, barY - 1.0f, wepW, 10.0f), WepColor);
+            DrawRect(new Rect2(barX + barW - wepW, barY - 1.0f, wepW, 10.0f), _wepColor);
         }
 
         DrawString(_font, new Vector2(valX, baselineY), valueText,
@@ -680,11 +739,11 @@ public sealed partial class HudEnginePanel : Control
     private void DrawMiniControlBar(
         float x, float baselineY, string label, float fraction, string valueText, Color barColor)
     {
-        DrawString(_font, new Vector2(x, baselineY), label, HorizontalAlignment.Left, -1, 10, MutedColor);
+        DrawString(_font, new Vector2(x, baselineY), label, HorizontalAlignment.Left, -1, 10, _mutedColor);
         float barX = x + 34.0f;
         float barY = baselineY - 7.0f;
         const float barW = 32.0f;
-        DrawRect(new Rect2(barX, barY, barW, 6.0f), TrackColor);
+        DrawRect(new Rect2(barX, barY, barW, 6.0f), _trackColor);
         float fill = barW * Math.Clamp(fraction, 0.0f, 1.0f);
         if (fill > 0.5f)
         {
@@ -692,14 +751,14 @@ public sealed partial class HudEnginePanel : Control
         }
 
         DrawString(_font, new Vector2(barX + barW + 4.0f, baselineY), valueText,
-            HorizontalAlignment.Left, -1, 10, TextColor);
+            HorizontalAlignment.Left, -1, 10, _textColor);
     }
 
     private float DrawBadge(float rightEdgeX, float topY, string text, Color color)
     {
         float width = Math.Max(28.0f, text.Length * 6.5f + 10.0f);
         float x = rightEdgeX - width;
-        DrawRect(new Rect2(x, topY, width, 14.0f), new Color(color.R, color.G, color.B, 0.18f));
+        DrawRect(new Rect2(x, topY, width, 14.0f), new Color(color.R, color.G, color.B, _hudHighContrast ? 0.28f : 0.18f));
         DrawRect(new Rect2(x + 0.5f, topY + 0.5f, width - 1.0f, 13.0f), color, filled: false, width: 1.0f);
         DrawString(_font, new Vector2(x, topY + 11.0f), text,
             HorizontalAlignment.Center, width, 9, color);
@@ -727,47 +786,47 @@ public sealed partial class HudEnginePanel : Control
         if (m.FlamedOutEngineCount > 0)
         {
             _alertBadgeText = "FLAMEOUT";
-            _alertBadgeColor = DangerColor;
+            _alertBadgeColor = _dangerColor;
         }
         else if (m.FailedEngineCount > 0)
         {
             _alertBadgeText = "ENG FAIL";
-            _alertBadgeColor = DangerColor;
+            _alertBadgeColor = _dangerColor;
         }
         else if (m.IsOverheating)
         {
             _alertBadgeText = "OVERHEAT";
-            _alertBadgeColor = DangerColor;
+            _alertBadgeColor = _dangerColor;
         }
         else if (m.IsLowFuel)
         {
             _alertBadgeText = "LOW FUEL";
-            _alertBadgeColor = DangerColor;
+            _alertBadgeColor = _dangerColor;
         }
         else if (m.IsWep)
         {
             _alertBadgeText = "WEP";
-            _alertBadgeColor = WepColor;
+            _alertBadgeColor = _wepColor;
         }
         else if (m.IsBoostActive)
         {
             _alertBadgeText = "BOOST";
-            _alertBadgeColor = CautionColor;
+            _alertBadgeColor = _cautionColor;
         }
         else if (m.IsFeedingDropTank)
         {
             _alertBadgeText = "DROP";
-            _alertBadgeColor = DropTankColor;
+            _alertBadgeColor = _dropTankColor;
         }
         else if (m.HasEngineAsymmetry)
         {
             _alertBadgeText = "ASYM";
-            _alertBadgeColor = CautionColor;
+            _alertBadgeColor = _cautionColor;
         }
         else
         {
             _alertBadgeText = "";
-            _alertBadgeColor = NormalColor;
+            _alertBadgeColor = _normalColor;
         }
     }
 
@@ -782,11 +841,11 @@ public sealed partial class HudEnginePanel : Control
         : m.HasEngineAsymmetry ? 8
         : 0;
 
-    private static Color BandColor(GaugeBand band) => band switch
+    private Color BandColor(GaugeBand band) => band switch
     {
-        GaugeBand.Danger => DangerColor,
-        GaugeBand.Caution => CautionColor,
-        _ => NormalColor,
+        GaugeBand.Danger => _dangerColor,
+        GaugeBand.Caution => _cautionColor,
+        _ => _normalColor,
     };
 
     private void ResetQuantizedCache()
