@@ -402,8 +402,24 @@ and 423136,130018 (Ardennes), all `--altitude 3000 --air-start --bandits 0 --win
    `--no-roadside-trees` switches. Matched 150/600 m captures in
    `docs/media/forests/poplar-rows/`; 3-run median Normandy 150 m frame time
    `1.613 → 1.359 ms` (render-gpu `1.405 → 1.177 ms`, 0.000 ms forest CPU p50).
-4. Season/weather variants (leaf-off winter) and a wind strength uniform driven by the
-   weather system.
+4. ~~Season/weather variants (leaf-off winter) and a wind strength uniform driven by the
+   weather system.~~ **[done 2026-12-08]**
+   Deterministic engine-free `ForestVisualParams` (`ForestSeason` + `ForestWindState` +
+   `ForestCanopyAppearance` in `src/IronSkies.FlightModel/World/ForestVisualParams.cs`,
+   optional `WeatherPreset.Season` metadata, `ForestVisualParamsTests` 6/6 incl. 0 B
+   `AllocationProbe`), `--season summer|autumn|winter` override (`summer` default =
+   invariant to `main`), `autumn` linear-calibrated amber/russet foliage tinting on
+   deciduous broadleafs & poplars, `winter` bare-branch atlases (`leaf_winter_atlas.png`,
+   `impostor_winter_atlas.png` via `gen_forest_textures.py --winter-only`, `importer="keep"`)
+   keeping evergreen conifers (`spruce`, `pine`, `fir`) in foliage while thinning broadleafs
+   and poplars cleanly across near 3D, impostor, mid, and terrain canopy tiers, and
+   weather-driven directional wind sway/lean (`wind_dir`, `wind_strength`, `wind_lean`,
+   `wind_time`) across near crowns, trunks, impostors, and roadside poplars with zero
+   per-frame allocations. Matched 1280×720 JPEGs in `docs/media/forests/seasons-wind/`;
+   3-run median 150 m AGL `summer → winter` delta (`--globe-profile --globe-profile-stages`):
+   Normandy `frame p50` `2.181 → 2.265 ms` (`+0.084 ms`, `render-gpu p50` `1.920 → 2.013 ms`),
+   Ardennes `frame p50` `1.923 → 2.051 ms` (`+0.128 ms`, `render-gpu p50` `1.788 → 1.884 ms`),
+   both within `≤ +0.15 ms`.
 5. Night lighting and shadow casting for near trees once the shadow budget allows.
 6. [implemented; visual review pending] Sharpen the canopy at 1,000–4,000 m from the
    installed forest polygons. The 150 m Normandy and 3,000 m Ardennes telemetry
@@ -542,3 +558,18 @@ and 423136,130018 (Ardennes), all `--altitude 3000 --air-start --bandits 0 --win
   Normandy 150 m frame time (`--globe-profile --globe-profile-stages`): `frame p50`
   1.613 → 1.359 ms (≤ +0.15 ms gate PASS), `render-gpu p50` 1.405 → 1.177 ms,
   `forest` CPU p50 0.000 ms (max 3.645 ms).
+- 2026-12-08 — seasonal foliage variants & weather-driven wind sway — added
+  engine-free `ForestVisualParams` (`src/IronSkies.FlightModel/World/ForestVisualParams.cs`,
+  `WeatherPreset.Season`, `ForestVisualParamsTests` 6/6 with 0 B `AllocationProbe`),
+  `--season summer|autumn|winter` CLI override (`summer` + `calm` invariant to `main`),
+  winter bare-branch `leaf_winter_atlas.png` / `impostor_winter_atlas.png`
+  (`tools/textures/gen_forest_textures.py --winter-only`, `importer="keep"`),
+  per-instance `INSTANCE_CUSTOM.yz` deciduous/species tagging across near/mid/poplar
+  layers (`ForestStreamer.cs`, `ForestAssets.cs`), seasonal foliage & terrain canopy
+  shading (`tree.gdshader`, `tree_trunk.gdshader`, `tree_impostor.gdshader`,
+  `terrain_common.gdshaderinc`), and zero-alloc `WeatherPreset`-driven wind sway/lean
+  (`wind_dir`, `wind_strength`, `wind_lean`, `wind_time`). Matched 1280×720 JPEGs in
+  `docs/media/forests/seasons-wind/` (Normandy woods & poplar avenue + Ardennes mixed
+  forest across `summer`/`autumn`/`winter` and `stormy` wind). 3-run median 150 m AGL
+  `summer → winter` (`--globe-profile --globe-profile-stages`): Normandy `frame p50`
+  `2.181 → 2.265 ms` (`+0.084 ms`), Ardennes `frame p50` `1.923 → 2.051 ms` (`+0.128 ms`).
