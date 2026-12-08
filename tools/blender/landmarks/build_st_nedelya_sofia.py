@@ -251,15 +251,33 @@ def _curved_drum_window(m, cx, cy, r, a, z0, z1, hw, void, trim, lod):
                  z0 - 0.1, spring + 0.1, trim)
 
 
-def _column(m, cx, cy, z0, z1, r, stone, lod):
+def _column(m, cx, cy, z0, z1, r, stone, trim, lod):
     if lod == 2:
         _box(m, cx - r * 1.35, cx + r * 1.35, cy - r * 1.35,
              cy + r * 1.35, z0, z1, stone)
         return
     segs = 12 if lod == 0 else 8
-    _lathe(m, cx, cy, [(z0, r * 1.35), (z0 + 0.22, r * 1.15),
-                       (z0 + 0.42, r), (z1 - 0.42, r * 0.95),
-                       (z1 - 0.22, r * 1.15), (z1, r * 1.35)], segs, stone)
+    _box(m, cx - r * 1.42, cx + r * 1.42, cy - r * 1.42, cy + r * 1.42,
+         z0, z0 + .20, trim)
+    _lathe(m, cx, cy, [(z0 + .20, r * 1.24), (z0 + .34, r * 1.08),
+                       (z0 + .50, r * .98), (z1 - .60, r * .84),
+                       (z1 - .38, r * .94), (z1 - .22, r * 1.20),
+                       (z1, r * 1.24)], segs, stone)
+    if lod == 0:
+        for i in range(8):
+            a = math.tau * i / 8
+            _box(m, cx + math.cos(a) * r * .90 - .035,
+                 cx + math.cos(a) * r * .90 + .035,
+                 cy + math.sin(a) * r * .90 - .035,
+                 cy + math.sin(a) * r * .90 + .035,
+                 z0 + .58, z1 - .66, trim)
+        for sy in (-1, 1):
+            _box(m, cx - r * .55, cx + r * .55,
+                 cy + sy * r * .86 - r * .22,
+                 cy + sy * r * .86 + r * .22,
+                 z1 - .55, z1 - .18, stone)
+    _box(m, cx - r * 1.30, cx + r * 1.30, cy - r * 1.30, cy + r * 1.30,
+         z1 - .18, z1, trim)
 
 
 def _band_poly(m, pts, z0, z1, mat, offset=0.02):
@@ -278,6 +296,7 @@ def build(m, lod):
     stone = material("Warm grey travertine", (0.40, 0.36, 0.30), 0.86)
     stone_dark = material("Weathered travertine", (0.33, 0.30, 0.25), 0.90)
     band = material("Travertine course band", (0.45, 0.40, 0.33), 0.88)
+    brick_band = material("Travertine brick course", (0.30, 0.155, 0.105), 0.90)
     trim = material("Pale stone band", (0.52, 0.47, 0.39), 0.82)
     copper = material("Weathered copper dome", (0.13, 0.30, 0.23), 0.70)
     copper_dark = material("Dark copper roof", (0.10, 0.22, 0.18), 0.76)
@@ -302,16 +321,23 @@ def build(m, lod):
     _box(m, -23.2, 15.8, -13.8, 13.8, 8.2, 8.9, trim)
 
     # ---- 2. Warm banded courses and bay pilasters ----
-    for z in (2.2, 3.8, 5.4, 7.0, 9.6, 11.2, 12.8):
-        _box(m, -23.22, 15.62, -13.64, 13.64, z, z + 0.16, band)
-    _band_poly(m, apse, 2.2, 2.36, band)
-    _band_poly(m, apse, 5.4, 5.56, band)
-    _band_poly(m, apse, 8.8, 8.96, band)
+    z_bands = (2.2, 3.8, 5.4, 7.0, 9.6, 11.2, 12.8)
+    for i, z in enumerate(z_bands):
+        mat = brick_band if i % 2 else band
+        # project the course 0.07 m proud of the wall: real horizontal relief
+        _box(m, -23.24, 15.64, -13.675, 13.675, z, z + 0.20, mat)
+        _box(m, -23.27, -23.19, -13.675, 13.675, z, z + 0.20, mat)
+        _band_poly(m, apse, z, z + 0.20, mat, offset=0.05)
     if lod <= 1:
         for x in (-18.0, -14.0, -10.0, -6.0, -2.0, 2.0, 6.0, 10.0, 14.0):
             for y, sgn in ((13.6, 1), (-13.6, -1)):
                 _box(m, x - 0.16, x + 0.16, y - 0.03 * sgn, y + 0.14 * sgn,
                      1.6, z_eave - 0.9, stone_dark)
+                # moulded pilaster base and capital on the same footprint
+                _box(m, x - 0.16, x + 0.16, y - 0.03 * sgn, y + 0.14 * sgn,
+                     1.45, 1.72, trim)
+                _box(m, x - 0.16, x + 0.16, y - 0.03 * sgn, y + 0.14 * sgn,
+                     z_eave - 1.28, z_eave - 1.02, trim)
 
     # ---- 3. Arched windows with recessed reveals ----
     if lod <= 1:
@@ -325,13 +351,26 @@ def build(m, lod):
             _arch_panel(m, "x", -1, -23.2, k, 1.0, 2.0, 5.2, void,
                         depth=0.035)
             _arch_trim(m, "x", -1, -23.2, k, 1.0, 2.0, 5.2, trim)
+            if lod == 0:
+                # outer order: a second, deeper archivolt and a keystone
+                _arch_trim(m, "x", -1, -23.26, k, 1.0, 2.0, 5.2,
+                           stone_dark)
+                _box(m, -23.45, -23.26, k - .22, k + .22,
+                     6.05, 6.55, trim)
+                _box(m, -23.44, -23.27, k - .18, k + .18,
+                     1.0, 1.28, trim)
+    if lod == 0:
+        for i in range(25):
+            yy = -12.6 + i * (25.2 / 24.0)
+            _box(m, -24.02, -23.78, yy - .20, yy + .20,
+                 7.28, 7.56, trim)
 
     # ---- 4. West portico: columns, entablature, pediment and tympanum ----
     _box(m, -24.0, -23.2, -13.6, 13.6, 1.6, 2.1, trim)
     _box(m, -24.0, -23.0, -13.4, 13.4, 7.6, 9.2, trim)
     _box(m, -24.1, -22.9, -13.45, 13.45, 9.2, 9.55, stone_dark)
     for y in (-11.4, -8.1, -4.8, -1.5, 1.5, 4.8, 8.1, 11.4):
-        _column(m, -23.55, y, 2.1, 7.6, 0.44, stone, lod)
+        _column(m, -23.55, y, 2.1, 7.6, 0.44, stone, trim, lod)
     if lod <= 1:
         # Raking pediment beams and the recessed tympanum plane.
         for sy in (-1.0, 1.0):
@@ -372,8 +411,23 @@ def build(m, lod):
                 for da in (-0.15, 0.15):
                     aa = a + da
                     _cyl(m, dx + 6.40 * math.cos(aa),
-                         dy + 6.40 * math.sin(aa), 0.16,
+                         dy + 6.40 * math.sin(aa), 0.19,
                          z_eave + 1.0, 21.7, 6, trim)
+                    # colonnette base and capital
+                    _cyl(m, dx + 6.40 * math.cos(aa),
+                         dy + 6.40 * math.sin(aa), 0.27,
+                         z_eave + .92, z_eave + 1.12, 6, trim)
+                    _cyl(m, dx + 6.40 * math.cos(aa),
+                         dy + 6.40 * math.sin(aa), 0.27,
+                         21.55, 21.78, 6, trim)
+    if lod == 0:
+        # deep dentil course under the drum cornice
+        for i in range(36):
+            a = math.tau * i / 36
+            _box(m, dx + 6.62 * math.cos(a) - .12,
+                 dx + 6.62 * math.cos(a) + .12,
+                 dy + 6.62 * math.sin(a) - .12,
+                 dy + 6.62 * math.sin(a) + .12, 22.10, 22.38, trim)
     _cyl(m, dx, dy, 6.7, 22.4, 23.2, segs_hi, trim)
     _dome(m, dx, dy, 6.3, 23.2, 7.8, segs_hi, 9 if lod == 0 else 5, copper)
     _cross(m, dx, dy, 31.0, 1.4, copper, thick=0.30, slant=lod == 0)

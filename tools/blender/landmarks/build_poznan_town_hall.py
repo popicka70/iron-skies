@@ -72,6 +72,133 @@ def add_gable_prism_x(m, x0, x1, cy, z0, w, rise, mat):
             [(x1, cy - hw, z0), (x1, cy + hw, z0), (x1, cy, z0 + rise)], mat)
 
 
+def _box(m, x0, x1, y0, y1, z0, z1, mat):
+    xa, xb = sorted((x0, x1))
+    ya, yb = sorted((y0, y1))
+    za, zb = sorted((z0, z1))
+    m.block((xa + xb) / 2, (ya + yb) / 2, za, xb - xa, yb - ya,
+            zb - za, mat)
+
+
+def _cyl(m, cx, cy, r, z0, z1, segs, mat):
+    lo = [(cx + r * math.cos(math.tau * i / segs),
+           cy + r * math.sin(math.tau * i / segs), z0) for i in range(segs)]
+    hi = [(cx + r * math.cos(math.tau * i / segs),
+           cy + r * math.sin(math.tau * i / segs), z1) for i in range(segs)]
+    m.prism(lo, hi, mat)
+
+
+def _taper(m, cx, cy, z0, z1, r0, r1, segs, mat):
+    lo = [(cx + r0 * math.cos(math.tau * i / segs),
+           cy + r0 * math.sin(math.tau * i / segs), z0) for i in range(segs)]
+    hi = [(cx + r1 * math.cos(math.tau * i / segs),
+           cy + r1 * math.sin(math.tau * i / segs), z1) for i in range(segs)]
+    m.prism(lo, hi, mat)
+
+
+def _column(m, cx, cy, z0, z1, r, stone, trim, flute, lod):
+    """A tapered classical column: plinth, torus base, fluted shaft, capital."""
+    if lod == 2:
+        _box(m, cx - r * 1.3, cx + r * 1.3, cy - r * 1.3, cy + r * 1.3,
+             z0, z1, stone)
+        return
+    segs = 12 if lod == 0 else 8
+    _box(m, cx - r * 1.45, cx + r * 1.45, cy - r * 1.45, cy + r * 1.45,
+         z0, z0 + .18, trim)
+    _taper(m, cx, cy, z0 + .18, z0 + .34, r * 1.25, r * 1.04, segs, trim)
+    _taper(m, cx, cy, z0 + .34, z0 + .50, r * 1.04, r * .97, segs, trim)
+    _taper(m, cx, cy, z0 + .50, z1 - .55, r * .97, r * .84, segs, stone)
+    if lod == 0:
+        for i in range(8):
+            a = math.tau * i / 8
+            m.block(cx + math.cos(a) * r * .92,
+                    cy + math.sin(a) * r * .92, z0 + .62,
+                    .065, .065, z1 - z0 - 1.32, flute)
+    _taper(m, cx, cy, z1 - .55, z1 - .32, r * .90, r * 1.18, segs, trim)
+    _box(m, cx - r * 1.32, cx + r * 1.32, cy - r * 1.32, cy + r * 1.32,
+         z1 - .32, z1, trim)
+    if lod == 0:
+        for sy in (-1, 1):
+            m.block(cx, cy + sy * r * 1.02, z1 - .52,
+                    r * 1.15, .18, r * .45, stone)
+
+
+def _pinnacle(m, x, y, z0, h, stone, trim, gold, lod):
+    """A comb pinnacle with a moulded base, shaft, cornice and finial."""
+    m.block(x, y, z0, .95, .95, .28, stone)
+    m.block(x, y, z0 + .28, .66, .66, h * .52, trim)
+    m.block(x, y, z0 + .28 + h * .52, .84, .84, .15, stone)
+    lo = [(x + .38 * math.cos(math.tau * i / 8),
+           y + .38 * math.sin(math.tau * i / 8),
+           z0 + .43 + h * .52) for i in range(8)]
+    hi = [(x + .05 * math.cos(math.tau * i / 8),
+           y + .05 * math.sin(math.tau * i / 8), z0 + h) for i in range(8)]
+    m.prism(lo, hi, trim)
+    if lod == 0:
+        m.block(x, y, z0 + h, .13, .13, .24, gold)
+
+
+def _baluster(m, x, y, z, stone, trim):
+    m.block(x, y, z, .22, .22, .08, stone)
+    _taper(m, x, y, z + .08, z + .30, .07, .11, 6, trim)
+    m.block(x, y, z + .30, .26, .26, .07, stone)
+
+
+def _arcade_tier(m, z0, z1, bays, y0, y1, pier_w, x_face, x_back,
+                 stone, trim, sage, dark, flute, fresco, lod, *, paired=False):
+    """One loggia tier: piers/columns, arched openings and a curved spandrel."""
+    pitch = (y1 - y0) / bays
+    crown = z1 - .52
+    clear = pitch - pier_w
+    r = max(clear / 2.0, .18)
+    spring = crown - r
+    # deep dark portico back wall
+    m.block((x_back + x_face - 1.05) / 2, (y0 + y1) / 2, z0,
+            x_face - 1.05 - x_back, y1 - y0, z1 - z0, dark)
+    # piers and their sculpted columns
+    for i in range(bays + 1):
+        yp = y0 + i * pitch
+        m.block(17.95, yp, z0, .78, pier_w, crown - z0,
+                sage if paired else stone)
+        _column(m, x_face - .16, yp, z0 + .04, crown - .06,
+                .23 if not paired else .17, stone, trim,
+                flute if not paired else sage, lod)
+        if lod == 0:
+            m.block(18.26, yp, spring - .30, .26, pier_w * 1.35, .22, trim)
+    # curved haunch fill above each opening, leaving a real arched void
+    segs = 8
+    for i in range(bays):
+        yc = y0 + (i + .5) * pitch
+        dy = clear / segs
+        for k in range(segs):
+            ym = yc - r + dy * (k + .5)
+            d = min(abs(ym - yc), r * .999)
+            zb = spring + math.sqrt(max(0.0, r * r - d * d))
+            if crown - zb > .02:
+                m.block(17.95, ym, zb, .78, dy + .015, crown - zb,
+                        trim if k in (0, segs - 1) else stone)
+        # projecting archivolt following the intrados
+        if lod < 2:
+            for k in range(segs):
+                a0 = math.pi * k / segs
+                a1 = math.pi * (k + 1) / segs
+                p0 = (x_face, yc + r * math.cos(a0),
+                      spring + r * math.sin(a0))
+                p1 = (x_face, yc + r * math.cos(a1),
+                      spring + r * math.sin(a1))
+                m.beam(p0, p1, .14, trim, depth=.30, sides=4)
+            m.block(x_face, yc, crown - .16, .22, .42, .34, trim)
+        # spandrel medallion between the arches
+        if lod == 0 and crown + .35 < z1:
+            m.beam((x_face - .03, yc, crown + .34),
+                   (x_face + .03, yc, crown + .34), .46, fresco,
+                   sides=12)
+    # solid band above the crowns, up to the tier cornice
+    m.block(17.95, (y0 + y1) / 2, crown, .78, y1 - y0, z1 - crown,
+            sage if paired else stone)
+
+
+
 def build(m, lod):
     mats = make_materials()
     stone = mats["stone"]
@@ -114,17 +241,17 @@ def build(m, lod):
         for wy in (-6.0, -2.0, 2.0, 6.0):
             m.block(-17.48, wy, 6.8, 0.28, 1.6, 2.8, dark)
             m.block(-17.48, wy, 11.8, 0.28, 1.6, 2.8, dark)
-        # Side attic crenellation pinnacles
+        # Side attic crenellation pinnacles with moulded finials
         for px in range(-15, 13, 4):
-            m.block(px, 9.0, 20.1, 0.75, 0.65, 1.4, stone_lt, top=(0.25, 0.25))
-            m.block(px, -8.9, 20.1, 0.75, 0.65, 1.4, stone_lt, top=(0.25, 0.25))
+            _pinnacle(m, px, 8.85, 20.1, 1.9, stone_lt, stone_lt,
+                      gold, lod)
+            _pinnacle(m, px, -8.75, 20.1, 1.9, stone_lt, stone_lt,
+                      gold, lod)
 
     # --- 2. Iconic 3-Tier Renaissance East Loggia Frontispiece (x=+13.0..+18.35, y=-10.6..+10.6) ---
     # Solid lower foundation plinth (BASE..+0.8 m) and rear solid core (x=+13.0..+16.2)
     m.block(15.65, 0.0, BASE, 5.35, 21.2, -BASE + 0.8, stone)
     m.block(14.55, 0.0, 0.8, 3.2, 21.2, 14.2, stone)
-    # Shaded loggia back recess wall (x=+16.1..+17.6, y=-8.2..+8.2)
-    m.block(16.85, 0.0, 0.8, 1.6, 16.4, 14.0, dark)
     # Corner solid ashlar/frescoed piers framing the 3-tier loggia (y=-10.6..-8.0 & +8.0..+10.6)
     for cy_p in (-9.3, 9.3):
         m.block(16.85, cy_p, 0.8, 3.0, 2.6, 14.2, stone)
@@ -136,18 +263,24 @@ def build(m, lod):
     for zf, hf in ((5.0, 0.75), (10.0, 0.85), (14.4, 0.95)):
         m.block(17.1, 0.0, zf, 2.75, 21.5, hf, sage)
         m.block(17.1, 0.0, zf + hf - 0.15, 2.95, 21.7, 0.32, stone_lt)
-    # Arcade columns/piers across the three tiers (poznan_cc0.jpg: 5 bays ground & 1st, 10 bays 2nd!)
+        if lod == 0:
+            for i in range(15):
+                dy = -10.2 + i * (20.4 / 14.0)
+                m.block(18.25, dy, zf + hf - 0.32, 0.20, 0.42, 0.24,
+                        stone_lt)
+    # Three real arcaded tiers: 5 + 5 broad bays and 10 paired bays, each a
+    # vaulted portico bay with a dark 1 m deep back wall, fluted columns,
+    # capitals, arched archivolts, spandrel medallions and a curved haunch.
     if lod < 2:
-        # Ground & First floor: 6 classical piers creating 5 broad open arches
-        for i in range(6):
-            py = -7.8 + i * (15.6 / 5.0)
-            m.block(17.95, py, 0.8, 0.82, 0.62, 4.25, stone_lt)
-            m.block(17.95, py, 5.75, 0.72, 0.56, 4.30, sage)
-        # Second floor: 11 slender columns creating 10 paired Renaissance arches
-        for i in range(11):
-            py = -7.8 + i * (15.6 / 10.0)
-            m.block(17.98, py, 10.85, 0.52, 0.36, 3.60, sage)
+        _arcade_tier(m, 0.8, 5.0, 5, -8.2, 8.2, .62, 18.30, 16.10,
+                     stone, stone_lt, sage, dark, sage, fresco, lod)
+        _arcade_tier(m, 5.75, 10.0, 5, -8.2, 8.2, .56, 18.30, 16.10,
+                     stone, stone_lt, sage, dark, sage, fresco, lod)
+        _arcade_tier(m, 10.85, 14.4, 10, -8.2, 8.2, .36, 18.30, 16.10,
+                     stone, stone_lt, sage, dark, sage, fresco, lod,
+                     paired=True)
     else:
+        m.block(17.95, 0.0, 0.8, 0.78, 16.4, 13.6, stone)
         for i in (-7.8, -2.6, 2.6, 7.8):
             m.block(17.95, i, 0.8, 0.8, 0.65, 13.7, stone_lt)
 
@@ -157,13 +290,33 @@ def build(m, lod):
     m.block(18.38, 0.0, 15.2, 0.25, 16.0, 0.65, gold)
     m.block(18.36, 0.0, 16.2, 0.24, 15.6, 4.0, fresco)
     m.block(16.6, 0.0, 20.8, 3.85, 21.5, 0.60, stone_lt)
-    # Mannerist scroll comb parapet cresting (21.4..23.0 m)
+    # Mannerist comb parapet cresting (21.4..23.0 m) with sculpted finials
     if lod < 2:
         for i in range(13):
             cy_c = -7.6 + i * (15.2 / 12.0)
             if abs(cy_c) < 1.9:
                 continue  # space for central clock & goat-belfry turret
-            m.block(18.1, cy_c, 21.4, 0.55, 0.85, 1.55, stone_lt, top=(0.32, 0.32))
+            _pinnacle(m, 18.1, cy_c, 21.4, 1.75, stone_lt, stone_lt,
+                      gold, lod)
+        # continuous dentil course under the attic cornice
+        if lod == 0:
+            for i in range(26):
+                dy = -9.6 + i * (19.2 / 25.0)
+                m.block(18.25, dy, 20.46, 0.20, 0.30, 0.20, stone_lt)
+    # West and side Gothic gables above the hall parapet
+    if lod < 2:
+        add_gable_prism_x(m, -17.55, -17.05, 0.05, 20.4, 11.0, 3.1,
+                          stone_lt)
+        for gy in (8.95, -8.85):
+            m.prism([(-11.8, gy - .35, 20.4), (-2.4, gy - .35, 20.4),
+                     (-7.1, gy - .35, 22.6)],
+                    [(-11.8, gy + .35, 20.4), (-2.4, gy + .35, 20.4),
+                     (-7.1, gy + .35, 22.6)], stone_lt)
+        for gx, gy, rise in ((-11.0, 8.95, 22.0), (-3.2, 8.95, 22.0),
+                             (-11.0, -8.85, 22.0), (-3.2, -8.85, 22.0),
+                             (-16.85, 0.05, 23.0)):
+            _pinnacle(m, gx, gy, rise - .9, 1.5, stone_lt, stone_lt,
+                      gold, lod)
     # Central black-and-gold astronomical clock & royal shield on the east attic
     m.block(18.42, 0.0, 18.6, 0.38, 2.7, 2.7, dark)
     m.block(18.55, 0.0, 19.2, 0.22, 1.5, 1.5, gold)
@@ -204,10 +357,43 @@ def build(m, lod):
             m.block(tx + s, ty - 4.65, 18.0, 1.45, 0.26, 9.0, brick_dk)
     # Projecting cream-stone classical gallery cornice & balustrade (28.4..29.9 m)
     m.block(tx, ty, 28.4, 10.2, 10.2, 1.5, stone_lt)
+    if lod < 2:
+        for side in range(4):
+            for i in range(7):
+                t = -4.55 + i * (9.1 / 6.0)
+                if side == 0:
+                    bx, by = tx + 4.95, ty + t
+                elif side == 1:
+                    bx, by = tx - 4.95, ty + t
+                elif side == 2:
+                    bx, by = tx + t, ty + 4.95
+                else:
+                    bx, by = tx + t, ty - 4.95
+                _baluster(m, bx, by, 29.9, stone_lt, stone_lt)
+        for dx, dy, w, l in ((0, 5.05, 10.4, .24), (0, -5.05, 10.4, .24),
+                             (5.05, 0, .24, 10.4), (-5.05, 0, .24, 10.4)):
+            m.block(tx + dx, ty + dy, 30.27, w, l, .15, stone_lt)
 
     # Stage 2: Cream-limestone classical clock stage (29.8..37.4 m, 7.6 x 7.6 m)
     m.block(tx, ty, 29.8, 7.6, 7.6, 7.6, stone)
+    if lod < 2:
+        for px in (-3.62, 3.62):
+            for py in (-3.62, 3.62):
+                m.block(tx + px, ty + py, 30.0, .36, .36, 7.0, stone_lt)
+                m.block(tx + px, ty + py, 36.7, .55, .55, .35, stone_lt)
     m.block(tx, ty, 37.1, 8.5, 8.5, 0.85, stone_lt)
+    if lod == 0:
+        # dentil course under the main cornice
+        for face in range(4):
+            for i in range(11):
+                t = -3.7 + i * (7.4 / 10.0)
+                if face < 2:
+                    bx, by = tx + t, ty + (4.02 if face == 0 else -4.02)
+                    w, l = .34, .20
+                else:
+                    bx, by = tx + (4.02 if face == 2 else -4.02), ty + t
+                    w, l = .20, .34
+                m.block(bx, by, 36.82, w, l, .22, stone_lt)
     # Four prominent black-and-gold clock dials on all four faces (poznan_cc0.jpg & poznan_1929.jpg!)
     for dx, dy, cw, cd in ((3.85, 0, 0.28, 3.2), (-3.85, 0, 0.28, 3.2),
                            (0, 3.85, 3.2, 0.28), (0, -3.85, 3.2, 0.28)):
@@ -224,6 +410,22 @@ def build(m, lod):
         for dx, dy, bw, bd in ((3.05, 0, 0.28, 1.5), (-3.05, 0, 0.28, 1.5),
                                (0, 3.05, 1.5, 0.28), (0, -3.05, 1.5, 0.28)):
             m.block(tx + dx, ty + dy, 40.6, bw, bd, 3.5, dark)
+        # engaged columns between the belfry openings, with capitals
+        for i in range(8):
+            ang = math.tau * i / 8.0 + math.tau / 16.0
+            _column(m, tx + math.cos(ang) * 3.02,
+                    ty + math.sin(ang) * 3.02, 39.8, 44.9, .15,
+                    stone_lt, stone_lt, sage, lod)
+        # keystone and impost blocks over the cardinal openings
+        for ang in (0.0, .5 * math.pi, math.pi, 1.5 * math.pi):
+            kx = tx + math.cos(ang) * 3.18
+            ky = ty + math.sin(ang) * 3.18
+            m.block(kx, ky, 44.0, .40, .40, .45, stone_lt)
+            for da in (-.34, .34):
+                aa = ang + da
+                m.block(tx + math.cos(aa) * 3.16,
+                        ty + math.sin(aa) * 3.16, 40.4, .34, .34, .28,
+                        stone_lt)
     # Overhanging classical cornice + green-copper bell roof (45.0..48.2 m)
     section(m, tx, ty, [(45.0, 3.55), (45.7, 3.55)], stone_lt, n_t)
     section(m, tx, ty, [(45.7, 3.45), (47.2, 2.55), (48.2, 1.85)], copper, n_t)
@@ -233,9 +435,17 @@ def build(m, lod):
     if lod < 2:
         for i in range(8):
             ang = i * math.tau / 8.0
-            m.beam((tx + math.cos(ang) * 1.75, ty + math.sin(ang) * 1.75, 48.2),
-                   (tx + math.cos(ang) * 1.75, ty + math.sin(ang) * 1.75, 53.3),
-                   0.26, stone_lt, sides=4)
+            px = tx + math.cos(ang) * 1.75
+            py = ty + math.sin(ang) * 1.75
+            m.beam((px, py, 48.2), (px, py, 53.3), 0.26, stone_lt, sides=4)
+            m.block(px, py, 48.2, .40, .40, .22, stone_lt)
+            m.block(px, py, 53.05, .44, .44, .26, stone_lt)
+        for i in range(8):
+            a0 = math.tau * i / 8.0
+            a1 = math.tau * (i + 1) / 8.0
+            m.beam((tx + math.cos(a0) * 1.75, ty + math.sin(a0) * 1.75, 53.25),
+                   (tx + math.cos(a1) * 1.75, ty + math.sin(a1) * 1.75, 53.25),
+                   .18, stone_lt, depth=.22, sides=4)
     # Green-copper cupola cap (53.2..55.8 m) + slender needle spire & gilded finial to 61.0 m!
     section(m, tx, ty, [
         (53.2, 2.15), (54.4, 2.05), (55.6, 1.15), (56.4, 0.72), (59.2, 0.16),

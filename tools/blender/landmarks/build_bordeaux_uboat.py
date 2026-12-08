@@ -25,6 +25,15 @@ Fangrost beams are a two-chord truss with posts instead of flat rails; the
 3.6 m step to the rear servicing deck gets a parapet and a dark shadow face;
 staining, drip streaks and expansion joints break the monolithic albedo
 without lifting it (still inside the 245 x 162 m box).
+
+Round 16 (model-only polish, wave 26A): the Fangrost roof becomes the full
+intersecting concrete bomb-bursting grid (transverse primary girders plus
+longitudinal secondary struts and node blocks, so the aerial view reads as an
+open grid, not parallel ridges); each pen recess gains visible dry-dock side
+walls, two crane rails, keel-block cradles and jamb fenders; and the roof
+gains two armoured flak casemates, a round AA parapet, articulated ventilator
+housings and rear blast doors.  Footprint, heading, pivot and dark weathered
+concrete palette are unchanged.
 """
 
 import math
@@ -58,6 +67,45 @@ def face(m, a, b, c, d, mat):
     m.add([a, b, c, d], [(0, 1, 2, 3)], mat)
 
 
+def oct_ring(cx, cy, r, z, n=8, rot=math.pi / 8):
+    return [(cx + r * math.cos(rot + math.tau * i / n),
+             cy + r * math.sin(rot + math.tau * i / n), z) for i in range(n)]
+
+
+def casemate(m, cx, cy, r, h, concrete, dark):
+    """An armoured flak/ventilator casemate with a battered head."""
+    lo = oct_ring(cx, cy, r, HEIGHT)
+    hi = oct_ring(cx, cy, r * 0.92, HEIGHT + h * 0.62)
+    top = oct_ring(cx, cy, r * 0.60, HEIGHT + h)
+    m.prism(lo, hi, concrete)
+    m.prism(hi, top, concrete, )
+    # dark embrasure slots on four cardinal faces
+    for a in (0.0, .5 * math.pi, math.pi, 1.5 * math.pi):
+        fx, fy = math.cos(a), math.sin(a)
+        m.block(cx + fx * (r * 0.93), cy + fy * (r * 0.93),
+                HEIGHT + h * 0.42, 1.5, 1.5, 0.62, dark)
+    # roof hatch
+    m.block(cx, cy, HEIGHT + h, 1.6, 1.6, 0.35, concrete)
+
+
+def vent_housing(m, x, y, w, d, h, concrete, dark):
+    """A rooftop ventilator: square housing, louvres and a mushroom cap."""
+    box(m, x - w / 2, y - d / 2, x + w / 2, y + d / 2,
+        REAR_HEIGHT, REAR_HEIGHT + h, concrete)
+    for side in (-1, 1):
+        for k in range(3):
+            z = REAR_HEIGHT + .35 + k * (h - .7) / 3
+            box(m, x - w / 2 - .04, y + side * (d / 2 - .5),
+                x + w / 2 + .04, y + side * (d / 2 + .04),
+                z, z + .18, dark)
+    m.prism(oct_ring(x, y, max(w, d) * 0.62, REAR_HEIGHT + h, 8, 0.0),
+            oct_ring(x, y, max(w, d) * 0.46, REAR_HEIGHT + h + .45, 8, 0.0),
+            concrete)
+    m.prism(oct_ring(x, y, max(w, d) * 0.50, REAR_HEIGHT + h + .45, 8, 0.0),
+            oct_ring(x, y, max(w, d) * 0.50, REAR_HEIGHT + h + .62, 8, 0.0),
+            dark)
+
+
 def build(mesh, lod):
     concrete = material("Bordeaux bunker concrete", (.056, .054, .051), .97)
     concrete_mid = material("Bordeaux weathered concrete", (.046, .044, .041), .97)
@@ -67,6 +115,9 @@ def build(mesh, lod):
                      double_sided=True)
     wet = material("Bordeaux waterline", (.026, .025, .023), .98)
     deck = material("Bordeaux rear deck", (.042, .040, .038), .97)
+    steel = material("Bordeaux steel fittings", (.020, .021, .022), .62,
+                     metallic=.35)
+    timber = material("Bordeaux dock fenders", (.045, .036, .026), .93)
     m = mesh
 
     half_x, half_y = LENGTH / 2, DEPTH / 2
@@ -145,6 +196,51 @@ def build(mesh, lod):
                  (x1, front - .0, lintel),
                  (x0, front - .0, lintel), stain)
 
+            # Dry-dock interior: real concrete side walls, two crane rails,
+            # keel-block cradles and jamb fenders inside the 7 m recess.
+            wy0, wy1 = front + .18, mouth_back - .30
+            for sx0, sx1 in ((x0 + .18, x0 + .82), (x1 - .82, x1 - .18)):
+                box(m, sx0, wy0, sx1, wy1, MOUTH_SILL, lintel - .25,
+                    concrete_mid)
+                # a darker wall foot and a top ledge
+                box(m, sx0 - .02, wy0, sx1 + .02, wy1, MOUTH_SILL,
+                    MOUTH_SILL + .55, concrete_dark)
+                box(m, sx0 - .04, wy0, sx1 + .04, wy1, lintel - .55,
+                    lintel - .35, concrete_dark)
+            # crane rails either side of the keel line
+            for rx in (cx - 3.9, cx + 3.9):
+                box(m, rx - .09, wy0, rx + .09, wy1, MOUTH_SILL + .04,
+                    MOUTH_SILL + .17, steel)
+                for k in range(4):
+                    ry = wy0 + (wy1 - wy0) * (k + .5) / 4
+                    box(m, rx - .24, ry - .22, rx + .24, ry + .22,
+                        MOUTH_SILL, MOUTH_SILL + .07, concrete_dark)
+            # keel-block cradles
+            for k, ky in enumerate((front + 1.5, front + 3.5, front + 5.4)):
+                kl = 1.15 - k * .12
+                kw = 2.5 - k * .35
+                box(m, cx - kw / 2, ky - kl / 2, cx + kw / 2, ky + kl / 2,
+                    MOUTH_SILL + .05, MOUTH_SILL + .55, concrete_dark)
+                box(m, cx - kw * .30, ky - kl * .30, cx + kw * .30,
+                    ky + kl * .30, MOUTH_SILL + .55, MOUTH_SILL + .95,
+                    steel)
+                if lod == 0:
+                    box(m, cx - kw / 2 - .12, ky - .10, cx + kw / 2 + .12,
+                        ky + .10, MOUTH_SILL + .05, MOUTH_SILL + .42,
+                        concrete_mid)
+            # timber fenders on the jambs
+            for fx in (x0 + .14, x1 - .14):
+                for fy in (front + .55, mouth_back - .75):
+                    box(m, fx - .16, fy - .24, fx + .16, fy + .24,
+                        MOUTH_SILL + .55, MOUTH_SILL + 3.1, timber)
+            if lod == 0:
+                # a ceiling crane beam across the recess and its end brackets
+                box(m, x0 + .35, front + 2.4, x1 - .35, front + 2.75,
+                    lintel - 1.15, lintel - .85, steel)
+                for bx in (x0 + .35, x1 - .35):
+                    box(m, bx - .12, front + 2.3, bx + .12, front + 2.85,
+                        lintel - 1.2, lintel - .55, concrete_dark)
+
     # Concrete pier dividers: vertical construction joints and a shadowed
     # lintel/drip course break the monolithic 407 m basin face.
     if lod == 0:
@@ -165,40 +261,108 @@ def build(mesh, lod):
          (half_x, front - .0, HEIGHT - .10),
          (-half_x, front - .0, HEIGHT - .10), concrete_mid)
 
-    # Transverse Fangrost roof beams: a two-chord truss with posts over the
-    # pens, so the roof reads as the deep stepped grid of the aerial photo
-    # rather than a row of flat rails.
+    # Fangrost roof: the intersecting concrete bomb-bursting grid over the
+    # pens.  Transverse primary girders carry two chords with posts; six
+    # longitudinal secondary struts with nodes make the aerial view read as a
+    # true open grid rather than a row of parallel ridges.
+    y_beam0, y_beam1 = front + .8, split - .6
+    xs = []
+    for i in range(PENS + 1):
+        x = -half_x + min(LENGTH, max(0.0, pitch * i))
+        x = min(max(x, -half_x + .55), half_x - .55)
+        xs.append(x)
     if lod == 0:
-        y_beam0, y_beam1 = front + .8, split - .6
-        for i in range(PENS + 1):
-            x = -half_x + min(LENGTH, max(0.0, pitch * i))
-            x = min(max(x, -half_x + .55), half_x - .55)
-            bw = .9
-            box(m, x - bw / 2, y_beam0, x + bw / 2, y_beam1, HEIGHT,
+        n_sec = 6
+        sec_ys = [y_beam0 + (y_beam1 - y_beam0) * (k + .5) / n_sec
+                  for k in range(n_sec)]
+        for x in xs:
+            # primary lower/upper chords
+            box(m, x - .55, y_beam0, x + .55, y_beam1, HEIGHT,
+                HEIGHT + .34, concrete_dark)
+            box(m, x - .30, y_beam0, x + .30, y_beam1, HEIGHT + .92,
+                HEIGHT + 1.22, concrete_dark)
+            for k in range(7):
+                py = y_beam0 + (y_beam1 - y_beam0) * (k + .5) / 7
+                box(m, x - .16, py - .16, x + .16, py + .16, HEIGHT + .34,
+                    HEIGHT + .92, concrete_dark)
+        # longitudinal secondary struts and their posts
+        for y in sec_ys:
+            box(m, -half_x + .55, y - .28, half_x - .55, y + .28, HEIGHT,
                 HEIGHT + .30, concrete_dark)
-            box(m, x - .30, y_beam0, x + .30, y_beam1, HEIGHT + .95,
-                HEIGHT + 1.25, concrete_dark)
-            n_posts = 7
-            for k in range(n_posts):
-                py = y_beam0 + (y_beam1 - y_beam0) * (k + .5) / n_posts
-                box(m, x - .16, py - .16, x + .16, py + .16, HEIGHT + .30,
-                    HEIGHT + .95, concrete_dark)
-        # two longitudinal chords tying the truss row together
-        for y in (y_beam0 + .30, y_beam1 - .30):
-            box(m, -half_x, y - .28, half_x, y + .28, HEIGHT + .95,
-                HEIGHT + 1.25, concrete_dark)
-        # roof vents and stair housings on the rear deck
+            box(m, -half_x + .55, y - .19, half_x - .55, y + .19, HEIGHT + .86,
+                HEIGHT + 1.12, concrete_dark)
+            for k in range(PENS):
+                px = xs[k] + (xs[k + 1] - xs[k]) * .5
+                box(m, px - .14, y - .14, px + .14, y + .14, HEIGHT + .30,
+                    HEIGHT + .86, concrete_dark)
+        # node blocks at every primary/secondary crossing (kept inside the box)
+        for x in xs:
+            for y in sec_ys:
+                box(m, max(x - .72, -half_x), y - .72,
+                    min(x + .72, half_x), y + .72, HEIGHT + .84,
+                    HEIGHT + 1.30, concrete_mid)
+        # diagonal bracing in alternating bays of the outer rows
+        for k in range(0, PENS, 2):
+            xa, xb = xs[k], xs[k + 1]
+            ya, yb = sec_ys[0], sec_ys[1]
+            m.beam((xa + .4, ya, HEIGHT + .55), (xb - .4, yb, HEIGHT + .55),
+                   .20, concrete_dark, sides=4)
+        for y in (y_beam0 + .35, y_beam1 - .35):
+            box(m, -half_x, y - .20, half_x, y + .20, HEIGHT + .86,
+                HEIGHT + 1.16, concrete_dark)
+
+        # Armoured rooftop casemates / flak bunkers: two octagonal blocks with
+        # battered heads and dark embrasures, plus a round AA parapet.
+        casemate(m, -78.0, -26.0, 3.4, 2.9, concrete, mouth)
+        casemate(m, 64.0, -34.0, 3.0, 2.6, concrete, mouth)
+        ax, ay, ar = -8.0, -20.0, 3.6
+        ring_lo = oct_ring(ax, ay, ar, HEIGHT, 10, 0.0)
+        ring_hi = oct_ring(ax, ay, ar, HEIGHT + 1.05, 10, 0.0)
+        m.prism(ring_lo, ring_hi, concrete)
+        m.prism(oct_ring(ax, ay, ar, HEIGHT + 1.05, 10, 0.0),
+                oct_ring(ax, ay, ar * .72, HEIGHT + 1.15, 10, 0.0), concrete)
+        for k in range(10):
+            if k % 2:
+                continue
+            a0 = math.tau * k / 10
+            px = ax + math.cos(a0) * (ar - .3)
+            py = ay + math.sin(a0) * (ar - .3)
+            m.block(px, py, HEIGHT + .45, .55, .55, .45, mouth)
+        m.prism(oct_ring(ax, ay, .55, HEIGHT + .35, 8, 0.0),
+                oct_ring(ax, ay, .28, HEIGHT + 1.9, 8, 0.0), steel)
+
+        # Rear-deck ventilator housings / stair bunkers.
+        for x, y, w, d, h in ((-70.0, 55.0, 5.0, 4.0, 1.6),
+                              (12.0, 60.0, 6.0, 4.5, 1.9),
+                              (92.0, 52.0, 4.4, 4.0, 1.4),
+                              (-24.0, 48.0, 3.6, 3.4, 1.25),
+                              (48.0, 46.0, 4.2, 3.6, 1.5)):
+            vent_housing(m, x, y, w, d, h, concrete, mouth)
+
+        # Rear blast doors recessed into the inland face, in flush concrete
+        # frames (nothing projects past the 162 m box).
+        for bx in (-74.0, -12.0, 54.0):
+            box(m, bx - 2.7, back - .55, bx + 2.7, back, 0.0, 5.6,
+                concrete_mid)
+            box(m, bx - 2.15, back - .55, bx + 2.15, back - .34, .1, 5.1,
+                steel)
+            for k in range(4):
+                box(m, bx - 2.0, back - .34, bx + 2.0, back - .27,
+                    .7 + k * 1.05, .78 + k * 1.05, mouth)
+            box(m, bx - .07, back - .40, bx + .07, back - .26, .1, 5.1, mouth)
+    elif lod == 1:
+        for x in xs[::5]:
+            box(m, x - .6, y_beam0, x + .6, y_beam1, HEIGHT,
+                HEIGHT + .55, concrete_dark)
+        for y in (y_beam0 + (y_beam1 - y_beam0) / 3,
+                  y_beam0 + 2 * (y_beam1 - y_beam0) / 3):
+            box(m, -half_x, y - .35, half_x, y + .35, HEIGHT + .30,
+                HEIGHT + .60, concrete_dark)
         for x, y, w, d, h in ((-70.0, 55.0, 5.0, 4.0, 1.6),
                               (12.0, 60.0, 6.0, 4.5, 1.9),
                               (92.0, 52.0, 4.4, 4.0, 1.4)):
             box(m, x - w / 2, y - d / 2, x + w / 2, y + d / 2,
                 REAR_HEIGHT, REAR_HEIGHT + h, concrete_dark)
-    elif lod == 1:
-        for i in (0, PENS // 2, PENS):
-            x = -half_x + min(LENGTH, max(0.0, pitch * i))
-            x = min(max(x, -half_x + .6), half_x - .6)
-            box(m, x - .6, front + .8, x + .6, split - .6, HEIGHT,
-                HEIGHT + .55, concrete_dark)
 
     # The 3.6 m step to the rear servicing roof: a dark shadow face, a low
     # parapet on the deck and the water streak under the front roof edge.
@@ -251,6 +415,14 @@ def build(mesh, lod):
                      (sx * (half_x + .01), y + .35, REAR_HEIGHT - .8),
                      (sx * (half_x + .01), y - .35, REAR_HEIGHT - .8),
                      concrete_mid)
+        # damp streaks below the rear-deck parapet, worked into the face
+        # between the blast-door frames
+        for k in range(4):
+            x = -half_x + 26.0 + k * 41.0
+            face(m, (x - .40, back - .001, 1.1),
+                 (x + .40, back - .001, 1.1),
+                 (x + .40, back - .001, 5.0),
+                 (x - .40, back - .001, 5.0), concrete_mid)
 
     # A narrow roof parapet along the basin edge, as on the photographs.
     if lod < 2:
