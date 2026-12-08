@@ -11,6 +11,7 @@ using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Control;
+using IronSkies.FlightModel.Input;
 using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.Mission;
 using IronSkies.FlightModel.Replay;
@@ -277,6 +278,8 @@ public partial class Main : Node3D
     private double _telemetryTimer;
     private double _throttle = 0.75;
     private double _brake;
+    private double _brakeLeft;
+    private double _brakeRight;
     private double _radiator = 0.5;
     private double _flapTarget;
     private double _gearTarget = 1.0;
@@ -1934,6 +1937,8 @@ public partial class Main : Node3D
             Rudder: _rudder,
             Throttle: _throttle,
             Brake: _brake,
+            BrakeLeft: _brakeLeft,
+            BrakeRight: _brakeRight,
             Radiator: _radiator,
             Mixture: HotasInput.IsAxisAvailable(HotasAxis.Mixture)
                 ? HotasInput.GetAxis(HotasAxis.Mixture) : 0.85,
@@ -2107,6 +2112,8 @@ public partial class Main : Node3D
 
                 _throttle = frame.Throttle;
                 _brake = frame.Brake;
+                _brakeLeft = frame.BrakeLeft;
+                _brakeRight = frame.BrakeRight;
                 _fire = frame.Fire;
                 playerControls = frame;
                 if (_globeFlight is { } replayFlight && _replayData.GlobeInputs is { } inputs)
@@ -3517,7 +3524,7 @@ public partial class Main : Node3D
         AppendNumber(_hudText, _throttle * 100.0, "F0");
         _hudText.Append(" %\n");
         _hudText.Append("Brake     ");
-        AppendNumber(_hudText, _brake * 100.0, "F0");
+        AppendNumber(_hudText, System.Math.Max(_brake, 0.5 * (_brakeLeft + _brakeRight)) * 100.0, "F0");
         _hudText.Append(" %   ")
             .Append(_sim.Telemetry.OnGround ? "ON GROUND" : "AIRBORNE").Append('\n');
         _hudText.Append("Engine    ");
@@ -3806,6 +3813,8 @@ public partial class Main : Node3D
             _globeFlight?.ResetPoseFromGrid(_sim.State, _definition);
             _throttle = 0.0;
             _brake = 1.0;
+            _brakeLeft = 0.0;
+            _brakeRight = 0.0;
             _gearTarget = 1.0;
             _flapTarget = 1.0;
             // Airborne starts begin gear-up now; seed a landing configuration for
@@ -4934,7 +4943,31 @@ public partial class Main : Node3D
             brake = System.Math.Max(brake, HotasInput.GetAxis(HotasAxis.Brake));
         }
 
+        double brakeLeft = FlightInput.Pressed(FlightAction.BrakeLeft) ? 1.0 : 0.0;
+        if (HotasInput.Pressed(HotasButton.BrakeLeft))
+        {
+            brakeLeft = 1.0;
+        }
+
+        if (HotasInput.IsAxisAvailable(HotasAxis.BrakeLeft))
+        {
+            brakeLeft = System.Math.Max(brakeLeft, HotasInput.GetAxis(HotasAxis.BrakeLeft));
+        }
+
+        double brakeRight = FlightInput.Pressed(FlightAction.BrakeRight) ? 1.0 : 0.0;
+        if (HotasInput.Pressed(HotasButton.BrakeRight))
+        {
+            brakeRight = 1.0;
+        }
+
+        if (HotasInput.IsAxisAvailable(HotasAxis.BrakeRight))
+        {
+            brakeRight = System.Math.Max(brakeRight, HotasInput.GetAxis(HotasAxis.BrakeRight));
+        }
+
         _brake = brake;
+        _brakeLeft = brakeLeft;
+        _brakeRight = brakeRight;
         _fire = _autoFire || FlightInput.Pressed(FlightAction.Fire)
             || HotasInput.Pressed(HotasButton.Fire)
             || Input.IsMouseButtonPressed(MouseButton.Left);
@@ -5012,11 +5045,17 @@ public partial class Main : Node3D
             : Mathf.Clamp(
                 _trimRudder + trimRudderDelta * 0.6 * PhysicsDt, -1.0, 1.0);
 
-        // Simple first-order response stands in for stick forces until M1 input mapping.
-        double k = 4.0 * PhysicsDt;
-        _elevator += (pitch - _elevator) * k;
-        _aileron += (roll - _aileron) * k;
-        _rudder += (yaw - _rudder) * k;
+        // Axis-calibrated stick shaping (cubic expo for center precision) and 1-pole
+        // smoothing (spec 0023 phase 5); AI pilots bypass ReadControls completely.
+        double targetPitch = StickResponse.ApplyExpo(pitch, GameSettings.StickExpo);
+        double targetRoll = StickResponse.ApplyExpo(roll, GameSettings.StickExpo);
+        double targetYaw = StickResponse.ApplyExpo(yaw, GameSettings.StickExpo);
+        _elevator = StickResponse.FilterAxis(
+            _elevator, targetPitch, PhysicsDt, StickResponse.DefaultElevatorTauSeconds);
+        _aileron = StickResponse.FilterAxis(
+            _aileron, targetRoll, PhysicsDt, StickResponse.DefaultAileronTauSeconds);
+        _rudder = StickResponse.FilterAxis(
+            _rudder, targetYaw, PhysicsDt, StickResponse.DefaultRudderTauSeconds);
         // Store HUD remaining is applied in the fixed step loop (below), not here, so a
         // scripted release (strike test) and a keyboard release both update the per-kind
         // counts in lockstep with the StoreSystem release that happens inside _sim.Step.
@@ -5360,6 +5399,8 @@ public partial class Main : Node3D
             _replayIndex = 0;
             _throttle = 0.0;
             _brake = 0.0;
+            _brakeLeft = 0.0;
+            _brakeRight = 0.0;
             _fire = false;
             _tick = 0;
             _stepClock.Reset();
@@ -5702,6 +5743,8 @@ public partial class Main : Node3D
             _throttle = 1.0;
         }
         _brake = 0.0;
+        _brakeLeft = 0.0;
+        _brakeRight = 0.0;
         _radiator = 0.5;
         _flapTarget = 0.0;
         _gearTarget = airborne ? 0.0 : 1.0;

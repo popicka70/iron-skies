@@ -88,7 +88,7 @@
   "clRudderPerRad": 0.011,
   "groundEffectStrength": 1.0,
   "propwashLiftFactor": 0.3,
-  "propwashTailFactor": 0.16,
+  "propwashTailFactor": 0.25,
   "criticalMach": 0.74,
   "machTuckFactor": 0.25,
   "buffetStrength": 0.04,
@@ -150,12 +150,13 @@
         -1.4,
         1.55
       ],
-      "spring": 72000,
-      "damping": 23000,
-      "maxCompression": 0.42,
+      "spring": 105000,
+      "damping": 41000,
+      "maxCompression": 0.45,
       "rollingFriction": 0.03,
       "lateralFriction": 0.9,
-      "braked": true
+      "braked": true,
+      "reboundDampingMultiplier": 6.0
     },
     {
       "contact": [
@@ -163,12 +164,13 @@
         1.4,
         1.55
       ],
-      "spring": 72000,
-      "damping": 23000,
-      "maxCompression": 0.42,
+      "spring": 105000,
+      "damping": 41000,
+      "maxCompression": 0.45,
       "rollingFriction": 0.03,
       "lateralFriction": 0.9,
-      "braked": true
+      "braked": true,
+      "reboundDampingMultiplier": 6.0
     },
     {
       "contact": [
@@ -177,12 +179,13 @@
         0.45
       ],
       "spring": 50000,
-      "damping": 12000,
+      "damping": 14000,
       "maxCompression": 0.45,
       "rollingFriction": 0.05,
       "lateralFriction": 0.5,
       "braked": false,
-      "steerable": true
+      "steerable": true,
+      "reboundDampingMultiplier": 6.0
     }
   ],
   "enginePowerHp": [
@@ -371,5 +374,7 @@
   "wingDropBetaScaleDeg": 2.8,
   "stallAileronWashout": 0.68,
   "stallElevatorWashout": 0.3,
-  "cnAlphaSpin": 0.28
+  "cnAlphaSpin": 0.28,
+  "cmFlapsPerUnit": -0.0657,
+  "cmGear": -0.0165
 }

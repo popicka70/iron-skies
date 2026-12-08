@@ -7,6 +7,7 @@ using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Control;
+using IronSkies.FlightModel.Input;
 using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.Net;
 using IronSkies.FlightModel.World;
@@ -150,6 +151,8 @@ public sealed partial class MultiplayerMain : Node3D
     private double _aileron;
     private double _rudder;
     private double _brake;
+    private double _brakeLeft;
+    private double _brakeRight;
     private double _flapTarget;
     private double _gearTarget = 1.0;
     private double _trimElevator;
@@ -1887,10 +1890,15 @@ public sealed partial class MultiplayerMain : Node3D
             pitch = -pitch;
         }
 
-        double k = 4.0 * PhysicsDt;
-        _elevator += (pitch - _elevator) * k;
-        _aileron += (roll - _aileron) * k;
-        _rudder += (yaw - _rudder) * k;
+        double targetPitch = StickResponse.ApplyExpo(pitch, GameSettings.StickExpo);
+        double targetRoll = StickResponse.ApplyExpo(roll, GameSettings.StickExpo);
+        double targetYaw = StickResponse.ApplyExpo(yaw, GameSettings.StickExpo);
+        _elevator = StickResponse.FilterAxis(
+            _elevator, targetPitch, PhysicsDt, StickResponse.DefaultElevatorTauSeconds);
+        _aileron = StickResponse.FilterAxis(
+            _aileron, targetRoll, PhysicsDt, StickResponse.DefaultAileronTauSeconds);
+        _rudder = StickResponse.FilterAxis(
+            _rudder, targetYaw, PhysicsDt, StickResponse.DefaultRudderTauSeconds);
 
         double throttleDelta = (FlightInput.Pressed(FlightAction.ThrottleUp) ? 1.0 : 0.0)
             - (FlightInput.Pressed(FlightAction.ThrottleDown) ? 1.0 : 0.0)
@@ -1916,7 +1924,31 @@ public sealed partial class MultiplayerMain : Node3D
             brake = System.Math.Max(brake, HotasInput.GetAxis(HotasAxis.Brake));
         }
 
+        double brakeLeft = FlightInput.Pressed(FlightAction.BrakeLeft) ? 1.0 : 0.0;
+        if (HotasInput.Pressed(HotasButton.BrakeLeft))
+        {
+            brakeLeft = 1.0;
+        }
+
+        if (HotasInput.IsAxisAvailable(HotasAxis.BrakeLeft))
+        {
+            brakeLeft = System.Math.Max(brakeLeft, HotasInput.GetAxis(HotasAxis.BrakeLeft));
+        }
+
+        double brakeRight = FlightInput.Pressed(FlightAction.BrakeRight) ? 1.0 : 0.0;
+        if (HotasInput.Pressed(HotasButton.BrakeRight))
+        {
+            brakeRight = 1.0;
+        }
+
+        if (HotasInput.IsAxisAvailable(HotasAxis.BrakeRight))
+        {
+            brakeRight = System.Math.Max(brakeRight, HotasInput.GetAxis(HotasAxis.BrakeRight));
+        }
+
         _brake = brake;
+        _brakeLeft = brakeLeft;
+        _brakeRight = brakeRight;
         _fire = FlightInput.Pressed(FlightAction.Fire)
             || HotasInput.Pressed(HotasButton.Fire)
             || Input.IsMouseButtonPressed(MouseButton.Left);
@@ -2061,6 +2093,8 @@ public sealed partial class MultiplayerMain : Node3D
             Flaps: _flapTarget,
             GearDown: _gearTarget,
             Brake: _brake,
+            BrakeLeft: _brakeLeft,
+            BrakeRight: _brakeRight,
             Radiator: _radiator,
             TrimElevator: _trimElevator,
             TrimAileron: _trimAileron,

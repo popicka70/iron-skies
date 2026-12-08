@@ -60,6 +60,7 @@ public static class ReplayCodec
     private const byte Version3 = 3;
     private const byte Version4 = 4;
     private const byte Version5 = 5;
+    private const byte Version6 = 6;
     private const int GlobeControlsSize = 12 * sizeof(double) + 4 + 4 * sizeof(double);
 
     public static byte[] Encode(ReplayData replay)
@@ -75,15 +76,38 @@ public static class ReplayCodec
         if (replay.Globe is null && replay.GlobeInputs is not null)
             throw new ArgumentException("Globe inputs require globe metadata.");
 
+        bool hasBrakes = false;
+        for (int i = 0; i < replay.Frames.Length; i++)
+        {
+            if (replay.Frames[i].BrakeLeft != 0.0 || replay.Frames[i].BrakeRight != 0.0)
+            {
+                hasBrakes = true;
+                break;
+            }
+        }
+
+        byte version = hasBrakes
+            ? Version6
+            : replay.Globe is not null ? Version5 : hasEngines ? Version4 : Version3;
+
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
         writer.Write(Magic);
-        writer.Write(replay.Globe is not null ? Version5 : hasEngines ? Version4 : Version3);
+        writer.Write(version);
         writer.Write(replay.AircraftId);
         writer.Write(replay.Dt);
         writer.Write(replay.InitialHealth);
         WriteState(writer, replay.InitialState);
-        if (replay.Globe is { } globeFrame)
+        if (version == Version6)
+        {
+            writer.Write(replay.Globe is not null);
+            if (replay.Globe is { } globeFrame6)
+            {
+                WriteGlobe(writer, globeFrame6);
+            }
+            writer.Write(hasEngines);
+        }
+        else if (replay.Globe is { } globeFrame)
         {
             WriteGlobe(writer, globeFrame);
             writer.Write(hasEngines);
@@ -106,6 +130,11 @@ public static class ReplayCodec
             writer.Write(c.Mixture);
             writer.Write(c.Fire);
             writer.Write(c.Extinguish);
+            if (version == Version6)
+            {
+                writer.Write(c.BrakeLeft);
+                writer.Write(c.BrakeRight);
+            }
             if (replay.GlobeInputs is { } inputs)
             {
                 writer.Write(c.Release);
@@ -154,7 +183,8 @@ public static class ReplayCodec
 
             byte version = reader.ReadByte();
             if (version != Version1 && version != Version2
-                && version != Version3 && version != Version4 && version != Version5)
+                && version != Version3 && version != Version4
+                && version != Version5 && version != Version6)
             {
                 return false;
             }
@@ -163,9 +193,20 @@ public static class ReplayCodec
             double dt = reader.ReadDouble();
             double health = reader.ReadDouble();
             AircraftState state = ReadState(reader);
-            GlobeReplayFrame? globe = version == Version5 ? ReadGlobe(reader) : null;
-            bool engineData = globe is not null ? reader.ReadBoolean()
-                : version == Version2 || version == Version4;
+            GlobeReplayFrame? globe = null;
+            bool engineData;
+            if (version == Version6)
+            {
+                bool hasGlobe = reader.ReadBoolean();
+                globe = hasGlobe ? ReadGlobe(reader) : null;
+                engineData = reader.ReadBoolean();
+            }
+            else
+            {
+                globe = version == Version5 ? ReadGlobe(reader) : null;
+                engineData = globe is not null ? reader.ReadBoolean()
+                    : version == Version2 || version == Version4;
+            }
             int count = reader.ReadInt32();
             if (string.IsNullOrWhiteSpace(aircraftId) || dt <= 0.0
                 || !double.IsFinite(dt) || !double.IsFinite(health)
@@ -184,21 +225,44 @@ public static class ReplayCodec
                 : null;
             for (int i = 0; i < count; i++)
             {
+                double elevator = reader.ReadDouble();
+                double aileron = reader.ReadDouble();
+                double rudder = reader.ReadDouble();
+                double throttle = reader.ReadDouble();
+                double flaps = reader.ReadDouble();
+                double gearDown = reader.ReadDouble();
+                double radiator = reader.ReadDouble();
+                double brake = reader.ReadDouble();
+                double trimElevator = reader.ReadDouble();
+                double trimAileron = reader.ReadDouble();
+                double trimRudder = reader.ReadDouble();
+                double mixture = reader.ReadDouble();
+                bool fire = reader.ReadBoolean();
+                bool extinguish = reader.ReadBoolean();
+                double brakeLeft = version == Version6 ? reader.ReadDouble() : 0.0;
+                double brakeRight = version == Version6 ? reader.ReadDouble() : 0.0;
+                if (!double.IsFinite(brakeLeft) || !double.IsFinite(brakeRight))
+                {
+                    return false;
+                }
+
                 frames[i] = new Controls(
-                    Elevator: reader.ReadDouble(),
-                    Aileron: reader.ReadDouble(),
-                    Rudder: reader.ReadDouble(),
-                    Throttle: reader.ReadDouble(),
-                    Flaps: reader.ReadDouble(),
-                    GearDown: reader.ReadDouble(),
-                    Radiator: reader.ReadDouble(),
-                    Brake: reader.ReadDouble(),
-                    TrimElevator: reader.ReadDouble(),
-                    TrimAileron: reader.ReadDouble(),
-                    TrimRudder: reader.ReadDouble(),
-                    Mixture: reader.ReadDouble(),
-                    Fire: reader.ReadBoolean(),
-                    Extinguish: reader.ReadBoolean());
+                    Elevator: elevator,
+                    Aileron: aileron,
+                    Rudder: rudder,
+                    Throttle: throttle,
+                    Flaps: flaps,
+                    GearDown: gearDown,
+                    Radiator: radiator,
+                    Brake: brake,
+                    TrimElevator: trimElevator,
+                    TrimAileron: trimAileron,
+                    TrimRudder: trimRudder,
+                    Mixture: mixture,
+                    Fire: fire,
+                    Extinguish: extinguish,
+                    BrakeLeft: brakeLeft,
+                    BrakeRight: brakeRight);
 
                 if (globeInputs is not null)
                 {
@@ -243,7 +307,7 @@ public static class ReplayCodec
                 Globe = globe,
                 GlobeInputs = globeInputs,
             };
-            if (globe is not null && stream.Position != stream.Length)
+            if ((globe is not null || version == Version6) && stream.Position != stream.Length)
             {
                 replay = null;
                 return false;

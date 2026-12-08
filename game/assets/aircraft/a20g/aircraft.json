@@ -213,12 +213,13 @@
         -2.565,
         2.03
       ],
-      "spring": 300000,
-      "damping": 30000,
+      "spring": 340000,
+      "damping": 67000,
       "maxCompression": 0.4,
       "rollingFriction": 0.03,
       "lateralFriction": 0.9,
-      "braked": true
+      "braked": true,
+      "reboundDampingMultiplier": 2.6
     },
     {
       "contact": [
@@ -226,12 +227,13 @@
         2.565,
         2.03
       ],
-      "spring": 300000,
-      "damping": 30000,
+      "spring": 340000,
+      "damping": 67000,
       "maxCompression": 0.4,
       "rollingFriction": 0.03,
       "lateralFriction": 0.9,
-      "braked": true
+      "braked": true,
+      "reboundDampingMultiplier": 2.6
     },
     {
       "contact": [
@@ -239,13 +241,14 @@
         0.0,
         2.03
       ],
-      "spring": 120000,
-      "damping": 12000,
+      "spring": 140000,
+      "damping": 30000,
       "maxCompression": 0.4,
       "rollingFriction": 0.03,
       "lateralFriction": 0.7,
       "braked": false,
-      "steerable": true
+      "steerable": true,
+      "reboundDampingMultiplier": 2.6
     }
   ],
   "weapons": [
@@ -439,5 +442,8 @@
   "wingDropBetaScaleDeg": 3.5,
   "stallAileronWashout": 0.58,
   "stallElevatorWashout": 0.36,
-  "cnAlphaSpin": 0.2
+  "cnAlphaSpin": 0.2,
+  "propwashTailFactor": 0.2,
+  "cmFlapsPerUnit": -0.0413,
+  "cmGear": -0.018
 }

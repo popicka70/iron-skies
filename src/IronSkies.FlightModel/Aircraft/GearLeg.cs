@@ -27,6 +27,13 @@ public sealed class GearLeg
     /// <summary>Rudder input steers this nose or tail wheel while it is loaded.</summary>
     public bool Steerable { get; init; }
 
+    /// <summary>
+    /// Multiplier applied to <see cref="DampingNsPerMeter"/> during oleo extension
+    /// (<c>compressionRate &lt; 0</c>), modeling check-valve rebound restriction.
+    /// Default 1.0 preserves symmetric legacy behavior.
+    /// </summary>
+    public double ReboundDampingMultiplier { get; init; } = 1.0;
+
     public void Validate(string aircraftId, int index)
     {
         if (ContactBody.Z <= 0.0)
@@ -35,9 +42,19 @@ public sealed class GearLeg
                 $"{aircraftId}: gear leg {index} contact must be below the CoG (+Z).");
         }
 
-        if (SpringNPerMeter <= 0.0 || DampingNsPerMeter < 0.0 || MaxCompressionMeters <= 0.0)
+        if (!double.IsFinite(SpringNPerMeter) || SpringNPerMeter <= 0.0
+            || !double.IsFinite(DampingNsPerMeter) || DampingNsPerMeter < 0.0
+            || !double.IsFinite(MaxCompressionMeters) || MaxCompressionMeters <= 0.0)
         {
             throw new InvalidOperationException($"{aircraftId}: gear leg {index} has invalid spring data.");
+        }
+
+        if (!double.IsFinite(ReboundDampingMultiplier)
+            || ReboundDampingMultiplier < 0.0
+            || ReboundDampingMultiplier > 10.0)
+        {
+            throw new InvalidOperationException(
+                $"{aircraftId}: gear leg {index} reboundDampingMultiplier must be finite and in [0, 10].");
         }
     }
 }

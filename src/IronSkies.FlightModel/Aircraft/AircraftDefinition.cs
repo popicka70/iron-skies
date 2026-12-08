@@ -252,6 +252,12 @@ public sealed class AircraftDefinition
     /// <summary>Longitudinal downwash-lag pitch damping (∂C_m / ∂α̂̇, non-positive). Default 0 (off).</summary>
     public double CmAlphaDot { get; init; }
 
+    /// <summary>Pitching-moment coefficient delta per unit flap deflection (0..1). Default 0.0 (off, bit-identical).</summary>
+    public double CmFlapsPerUnit { get; init; }
+
+    /// <summary>Pitching-moment coefficient delta when landing gear is extended (0..1). Default 0.0 (off, bit-identical).</summary>
+    public double CmGear { get; init; }
+
     public double ClBetaPerRad { get; init; } = -0.08;
     public double ClAileronPerRad { get; init; } = 0.12;
     public double ClP { get; init; } = -0.40;
@@ -528,6 +534,18 @@ public sealed class AircraftDefinition
                 $"{Id}: cmAlphaDot must be finite and in [-30, 0].");
         }
 
+        if (!double.IsFinite(CmFlapsPerUnit) || CmFlapsPerUnit < -2.0 || CmFlapsPerUnit > 2.0)
+        {
+            throw new InvalidOperationException(
+                $"{Id}: cmFlapsPerUnit must be finite and in [-2, 2].");
+        }
+
+        if (!double.IsFinite(CmGear) || CmGear < -2.0 || CmGear > 2.0)
+        {
+            throw new InvalidOperationException(
+                $"{Id}: cmGear must be finite and in [-2, 2].");
+        }
+
         if (!IsValidStiffeningQPa(AileronStiffeningQPa)
             || !IsValidStiffeningQPa(ElevatorStiffeningQPa)
             || !IsValidStiffeningQPa(RudderStiffeningQPa))
@@ -702,7 +720,9 @@ public readonly record struct Controls(
     bool Fire = false,
     bool Extinguish = false,
     bool Release = false,
-    bool Jettison = false)
+    bool Jettison = false,
+    double BrakeLeft = 0.0,
+    double BrakeRight = 0.0)
 {
     // Explicit values: `new()` on a struct runs the zeroing constructor and would
     // ignore the primary constructor's optional defaults (e.g. gear down).
@@ -724,5 +744,7 @@ public readonly record struct Controls(
         Fire,
         Extinguish,
         Release,
-        Jettison);
+        Jettison,
+        DeterministicMath.Clamp(BrakeLeft, 0.0, 1.0),
+        DeterministicMath.Clamp(BrakeRight, 0.0, 1.0));
 }
