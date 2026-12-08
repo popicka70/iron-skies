@@ -67,6 +67,8 @@
   "maxManifoldPressureInHg": 46.7,
   "coolantMaxC": 250,
   "oilMaxC": 95,
+  "mixtureLeaningEnabled": true,
+  "autoMixtureControl": true,
   "takeoffPowerW": 1204306,
   "takeoffManifoldInHg": 46.7,
   "takeoffRpm": 2800,

@@ -139,8 +139,8 @@
     "pause.yes": "Yes",
     "pause.no": "No",
 
-    "hud.key_legend_sp": "W/S thr  B brk  SPACE fire  C cam  RMB look  PgUp/Dn seat  F flap  G gear  K/L rad  E/A/R trim ,/.  Z rst  X ext  T/Y stores  ↑/↓ pitch  ←/→ roll  A/D rud  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S thr  Space fire  C cam  F flap  G gear  B brk  E/A/R trim ,/.  Z rst  X ext  T/Y stores  H HUD  F9/F10",
+    "hud.key_legend_sp": "W/S thr  B brk  SPACE fire  C cam  RMB look  PgUp/Dn seat  F flap  G gear  K/L rad  I/O mix  U s/c  E/A/R trim ,/.  Z rst  X ext  T/Y stores  ↑/↓ pitch  ←/→ roll  A/D rud  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S thr  Space fire  C cam  F flap  G gear  B brk  I/O mix  E/A/R trim ,/.  Z rst  X ext  T/Y stores  H HUD  F9/F10",
     "hud.banner.mission_failed": "MISSION FAILED — R TO RETRY",
     "hud.banner.mission_complete": "MISSION COMPLETE  {0} — R TO FLY AGAIN",
     "hud.banner.takeoff_prompt": "HOLD W — EASE BACK AT 90-100 MPH",
@@ -156,6 +156,8 @@
     "hud.alert.boost": "BOOST",
     "hud.alert.drop": "DROP",
     "hud.alert.asym": "ASYM",
+    "hud.alert.mix_rich": "MIX RICH",
+    "hud.alert.mix_lean": "MIX LEAN",
 
     "caption.fire": "FIRE",
     "caption.stall": "STALL",

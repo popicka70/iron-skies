@@ -1,4 +1,5 @@
 using IronSkies.FlightModel.Atmosphere;
+using IronSkies.FlightModel.Control;
 
 namespace IronSkies.FlightModel.Propulsion;
 
@@ -56,6 +57,27 @@ public interface IEngineModel
 
     /// <summary>True while a turbojet is flamed out (no combustion; windmill rpm and drag).</summary>
     bool FlamedOut { get; }
+
+    /// <summary>Numeric supercharger stage (0 = NA/jet, 1 = MS/low, 2 = FS/high).</summary>
+    int SuperchargerStageIndex { get; }
+
+    /// <summary>Active supercharger stage enum matching HUD/telemetry.</summary>
+    SuperchargerStage ActiveSuperchargerStage { get; }
+
+    /// <summary>Power multiplier applied by fuel-air mixture leaning (0..1).</summary>
+    double MixturePowerFactor { get; }
+
+    /// <summary>Specific fuel consumption / fuel-flow multiplier from mixture leaning.</summary>
+    double MixtureFuelScale { get; }
+
+    /// <summary>True when this engine has automatic altitude mixture compensation.</summary>
+    bool IsAutoMixture { get; }
+
+    /// <summary>True when continuous mixture leaning physics are enabled on this engine.</summary>
+    bool IsMixtureLeaningEnabled { get; }
+
+    /// <summary>Supercharger gear selection mode (automatic crossover or manual override).</summary>
+    SuperchargerMode SuperchargerMode { get; set; }
 
     /// <summary>
     /// Advances the engine one fixed step. Controls are passed in so the caller can link one

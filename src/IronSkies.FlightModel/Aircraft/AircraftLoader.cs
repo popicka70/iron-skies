@@ -223,6 +223,12 @@ public static class AircraftLoader
             TakeoffManifoldPressureInHg = dto.TakeoffManifoldInHg ?? 0.0,
             TakeoffAltitudeLimitM = dto.TakeoffAltitudeLimitM ?? 0.0,
             TakeoffTimeLimitS = dto.TakeoffTimeLimitS ?? 0.0,
+            MixtureLeaningEnabled = dto.MixtureLeaningEnabled,
+            AutoMixtureControl = dto.AutoMixtureControl,
+            BestPowerMixture = dto.BestPowerMixture ?? 0.85,
+            BestEconomyMixture = dto.BestEconomyMixture ?? 0.65,
+            RichCutoutRatio = dto.RichCutoutRatio ?? 2.4,
+            LeanCutoutRatio = dto.LeanCutoutRatio ?? 0.45,
             StructuralHealth = dto.StructuralHealth > 0.0 ? dto.StructuralHealth : 1000.0,
             Weapons = weapons,
             Engines = engines,
@@ -420,6 +426,18 @@ public static class AircraftLoader
                     engine.TakeoffAltitudeLimitM ?? dto.TakeoffAltitudeLimitM ?? 0.0,
                 TakeoffTimeLimitS =
                     engine.TakeoffTimeLimitS ?? dto.TakeoffTimeLimitS ?? 0.0,
+                MixtureLeaningEnabled =
+                    engine.MixtureLeaningEnabled ?? dto.MixtureLeaningEnabled,
+                AutoMixtureControl =
+                    engine.AutoMixtureControl ?? dto.AutoMixtureControl,
+                BestPowerMixture =
+                    engine.BestPowerMixture ?? dto.BestPowerMixture ?? 0.85,
+                BestEconomyMixture =
+                    engine.BestEconomyMixture ?? dto.BestEconomyMixture ?? 0.65,
+                RichCutoutRatio =
+                    engine.RichCutoutRatio ?? dto.RichCutoutRatio ?? 2.4,
+                LeanCutoutRatio =
+                    engine.LeanCutoutRatio ?? dto.LeanCutoutRatio ?? 0.45,
             };
         }
 
@@ -599,6 +617,12 @@ internal sealed class AircraftDto
     public double? TakeoffManifoldInHg { get; init; }
     public double? TakeoffAltitudeLimitM { get; init; }
     public double? TakeoffTimeLimitS { get; init; }
+    public bool MixtureLeaningEnabled { get; init; }
+    public bool AutoMixtureControl { get; init; }
+    public double? BestPowerMixture { get; init; }
+    public double? BestEconomyMixture { get; init; }
+    public double? RichCutoutRatio { get; init; }
+    public double? LeanCutoutRatio { get; init; }
     public TakeoffDto? Takeoff { get; init; }
     public double StructuralHealth { get; init; } = 1000.0;
     public WeaponDto[]? Weapons { get; init; }
@@ -669,6 +693,12 @@ internal sealed class EngineDto
     public double? TakeoffManifoldInHg { get; init; }
     public double? TakeoffAltitudeLimitM { get; init; }
     public double? TakeoffTimeLimitS { get; init; }
+    public bool? MixtureLeaningEnabled { get; init; }
+    public bool? AutoMixtureControl { get; init; }
+    public double? BestPowerMixture { get; init; }
+    public double? BestEconomyMixture { get; init; }
+    public double? RichCutoutRatio { get; init; }
+    public double? LeanCutoutRatio { get; init; }
 }
 
 internal sealed class SuperchargerGearDto

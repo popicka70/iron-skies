@@ -1,5 +1,6 @@
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Atmosphere;
+using IronSkies.FlightModel.Control;
 using IronSkies.FlightModel.Math;
 
 namespace IronSkies.FlightModel.Propulsion;
@@ -60,6 +61,30 @@ public sealed class EngineModel : IEngineModel
 
     /// <summary>A piston engine never flames out.</summary>
     public bool FlamedOut => false;
+
+    /// <summary>Numeric supercharger stage (0 = NA/jet, 1 = MS/low, 2 = FS/high).</summary>
+    public int SuperchargerStageIndex => (int)ActiveSuperchargerStage;
+
+    /// <summary>Active supercharger stage enum matching HUD/telemetry.</summary>
+    public SuperchargerStage ActiveSuperchargerStage { get; private set; } = SuperchargerStage.Medium;
+
+    /// <summary>Power multiplier applied by fuel-air mixture leaning (0..1).</summary>
+    public double MixturePowerFactor { get; private set; } = 1.0;
+
+    /// <summary>Specific fuel consumption / fuel-flow multiplier from mixture leaning.</summary>
+    public double MixtureFuelScale { get; private set; } = 1.0;
+
+    /// <summary>True when this engine has automatic altitude mixture compensation.</summary>
+    public bool IsAutoMixture => _config.AutoMixtureControl;
+
+    /// <summary>True when continuous mixture leaning physics are enabled on this engine.</summary>
+    public bool IsMixtureLeaningEnabled => _config.MixtureLeaningEnabled;
+
+    /// <summary>Supercharger gear selection mode (automatic crossover or manual override).</summary>
+    public SuperchargerMode SuperchargerMode { get; set; } = SuperchargerMode.Auto;
+
+    public readonly record struct MixtureEvaluation(
+        double PowerFactor, double FuelScale, double ThermalFactor);
 
     /// <summary>Speed (m/s) below which the schedule thrust is fully blended to the static cap.</summary>
     private const double StaticBlendLowMs = 10.0;
@@ -124,9 +149,10 @@ public sealed class EngineModel : IEngineModel
             && throttle >= 1.0
             && atmosphere.AltitudeMeters < _config.TakeoffAltitudeLimitM
             && _takeoffSeconds < _config.TakeoffTimeLimitS;
+        double gearboxOrCurvePowerW = MaxPowerWatts(atmosphere.AltitudeMeters, atmosphere.DensityRatio);
         double maxPowerW = takeoffRatingActive
             ? _config.TakeoffPowerW
-            : MaxPowerWatts(atmosphere.AltitudeMeters, atmosphere.DensityRatio);
+            : gearboxOrCurvePowerW;
         double rpmScale = 0.55 + 0.45 * PowerScale;
         double ratedMaxRpm = takeoffRatingActive && _config.TakeoffRpm > 0.0
             ? _config.TakeoffRpm
@@ -142,6 +168,8 @@ public sealed class EngineModel : IEngineModel
             ManifoldPressureInHg = 0.0;
             PowerWatts = 0.0;
             FuelBurnKgPerSecond = 0.0;
+            MixturePowerFactor = 0.0;
+            MixtureFuelScale = 0.0;
             _coolantC += (0.0 - 0.020 * (_coolantC - ambientC)) * dt;
             _oilC += (0.0 - 0.010 * (_oilC - ambientC)) * dt;
             _coolantC = DeterministicMath.Clamp(_coolantC, ambientC, 250.0);
@@ -173,23 +201,145 @@ public sealed class EngineModel : IEngineModel
                 1.0 - (_coolantC - _config.CoolantMaxC) / 30.0, 0.25, 1.0);
         }
 
-        double mixture = mixtureInput > 0.1 ? 1.0 : 0.0;
-        PowerWatts = maxPowerW * throttle * mixture * boostDerate * PowerScale;
-
-        double heat = maxPowerW > 0.0 ? PowerWatts / maxPowerW : 0.0;
         double cooling = 0.020 + 0.060 * radiatorInput;
-        _coolantC += (4.25 * heat - cooling * (_coolantC - ambientC)) * dt;
-        _oilC += (2.0 * heat - (0.010 + 0.030 * radiatorInput) * (_oilC - ambientC)) * dt;
-        _coolantC = DeterministicMath.Clamp(_coolantC, ambientC, 250.0);
-        _oilC = DeterministicMath.Clamp(_oilC, ambientC, 200.0);
+        if (!_config.MixtureLeaningEnabled)
+        {
+            double mixture = mixtureInput > 0.1 ? 1.0 : 0.0;
+            MixturePowerFactor = mixture;
+            MixtureFuelScale = mixture > 0.0 ? 1.0 : 0.0;
+            PowerWatts = maxPowerW * throttle * mixture * boostDerate * PowerScale;
 
-        FuelBurnKgPerSecond =
-            _config.FuelBurnKgPerSecondAtFullThrottle * (0.05 + 0.95 * heat);
+            double heat = maxPowerW > 0.0 ? PowerWatts / maxPowerW : 0.0;
+            _coolantC += (4.25 * heat - cooling * (_coolantC - ambientC)) * dt;
+            _oilC += (2.0 * heat - (0.010 + 0.030 * radiatorInput) * (_oilC - ambientC)) * dt;
+            _coolantC = DeterministicMath.Clamp(_coolantC, ambientC, 250.0);
+            _oilC = DeterministicMath.Clamp(_oilC, ambientC, 200.0);
+
+            FuelBurnKgPerSecond =
+                _config.FuelBurnKgPerSecondAtFullThrottle * (0.05 + 0.95 * heat);
+        }
+        else
+        {
+            MixtureEvaluation mixEval = EvaluateMixture(
+                mixtureInput, atmosphere.DensityRatio, _config);
+            MixturePowerFactor = mixEval.PowerFactor;
+            MixtureFuelScale = mixEval.FuelScale;
+            PowerWatts = maxPowerW * throttle * mixEval.PowerFactor * boostDerate * PowerScale;
+
+            double heat = maxPowerW > 0.0 ? PowerWatts / maxPowerW : 0.0;
+            double thermalHeat = heat * mixEval.ThermalFactor;
+            _coolantC += (4.25 * thermalHeat - cooling * (_coolantC - ambientC)) * dt;
+            _oilC += (2.0 * thermalHeat - (0.010 + 0.030 * radiatorInput) * (_oilC - ambientC)) * dt;
+            _coolantC = DeterministicMath.Clamp(_coolantC, ambientC, 250.0);
+            _oilC = DeterministicMath.Clamp(_oilC, ambientC, 200.0);
+
+            FuelBurnKgPerSecond = mixEval.PowerFactor <= 0.0 || fuelKg <= 0.0
+                ? 0.0
+                : _config.FuelBurnKgPerSecondAtFullThrottle
+                    * (0.05 + 0.95 * heat) * mixEval.FuelScale;
+        }
 
         if (takeoffRatingActive)
         {
             _takeoffSeconds += dt;
         }
+    }
+
+    /// <summary>
+    /// Evaluates continuous altitude-aware fuel-air mixture effects for piston engines.
+    /// Guarantees exact (1.0, 1.0, 1.0) at sea level (sigma &gt;= 0.92) for mixture &gt;= 0.80.
+    /// </summary>
+    public static MixtureEvaluation EvaluateMixture(
+        double mixtureInput, double densityRatio, EngineDefinition config)
+    {
+        double mix = double.IsFinite(mixtureInput)
+            ? DeterministicMath.Clamp(mixtureInput, 0.0, 1.0)
+            : 0.0;
+        if (mix <= 0.10)
+        {
+            return new MixtureEvaluation(0.0, 0.0, 1.0);
+        }
+
+        if (config.AutoMixtureControl)
+        {
+            if (mix >= 0.80)
+            {
+                return new MixtureEvaluation(1.0, 1.0, 1.0);
+            }
+
+            if (mix >= 0.75)
+            {
+                double t = (mix - 0.75) / 0.05;
+                double s = t * t * (3.0 - 2.0 * t);
+                return new MixtureEvaluation(
+                    0.94 + 0.06 * s,
+                    0.85 + 0.15 * s,
+                    1.08 - 0.08 * s);
+            }
+
+            if (mix >= 0.50)
+            {
+                return new MixtureEvaluation(0.94, 0.85, 1.08);
+            }
+
+            if (mix <= 0.20)
+            {
+                return new MixtureEvaluation(0.0, 0.0, 1.0);
+            }
+
+            double tLean = (mix - 0.20) / 0.30;
+            double sLean = tLean * tLean * (3.0 - 2.0 * tLean);
+            return new MixtureEvaluation(
+                0.94 * sLean,
+                0.85 * sLean,
+                1.0 + 0.08 * sLean);
+        }
+
+        double sigma = double.IsFinite(densityRatio)
+            ? DeterministicMath.Max(0.20, densityRatio)
+            : 1.0;
+        double phiEq = mix / sigma;
+        double leanCut = config.LeanCutoutRatio;
+        double richCut = config.RichCutoutRatio;
+        if (phiEq <= leanCut || phiEq >= richCut)
+        {
+            return new MixtureEvaluation(0.0, 0.0, 1.0);
+        }
+
+        double plateauLow = DeterministicMath.Min(0.78, config.BestPowerMixture);
+        double plateauHigh = DeterministicMath.Max(1.30, config.BestPowerMixture + 0.45);
+        if (phiEq >= plateauLow && phiEq <= plateauHigh)
+        {
+            return new MixtureEvaluation(1.0, 1.0, 1.0);
+        }
+
+        if (phiEq < plateauLow)
+        {
+            double bestEcon = DeterministicMath.Min(config.BestEconomyMixture, plateauLow - 0.05);
+            if (phiEq >= bestEcon)
+            {
+                double t = (phiEq - bestEcon) / DeterministicMath.Max(0.05, plateauLow - bestEcon);
+                double s = t * t * (3.0 - 2.0 * t);
+                return new MixtureEvaluation(
+                    0.92 + 0.08 * s,
+                    0.85 + 0.15 * s,
+                    1.08 - 0.08 * s);
+            }
+
+            double tLean = (phiEq - leanCut) / DeterministicMath.Max(0.05, bestEcon - leanCut);
+            double sLean = tLean * tLean * (3.0 - 2.0 * tLean);
+            return new MixtureEvaluation(
+                0.92 * sLean,
+                0.85 * sLean,
+                1.0 + 0.08 * sLean);
+        }
+
+        double u = (phiEq - plateauHigh) / DeterministicMath.Max(0.10, richCut - plateauHigh);
+        double u4 = u * u * u * u;
+        double power = DeterministicMath.Max(0.0, 1.0 - 0.20 * u - 0.80 * u4);
+        double fuel = 1.0 + 0.80 * u;
+        double thermal = DeterministicMath.Max(0.88, 1.0 - 0.12 * u);
+        return new MixtureEvaluation(power, fuel, thermal);
     }
 
     private double MaxPowerWatts(double altitudeMeters, double densityRatio)
@@ -200,9 +350,26 @@ public sealed class EngineModel : IEngineModel
         // crossover. Absent the key the single EnginePower curve is used, byte-identical.
         if (_config.Gearbox is { } gearbox)
         {
+            if (SuperchargerMode == SuperchargerMode.Low)
+            {
+                ActiveSuperchargerStage = SuperchargerStage.Medium;
+                return gearbox.PowerWattsForGear(0, altitudeMeters, densityRatio);
+            }
+
+            if (SuperchargerMode == SuperchargerMode.High && gearbox.GearCount > 1)
+            {
+                ActiveSuperchargerStage = SuperchargerStage.High;
+                return gearbox.PowerWattsForGear(gearbox.GearCount - 1, altitudeMeters, densityRatio);
+            }
+
+            int activeGear = gearbox.ActiveGearIndexAt(altitudeMeters);
+            ActiveSuperchargerStage = activeGear >= 1
+                ? SuperchargerStage.High
+                : SuperchargerStage.Medium;
             return gearbox.PowerWattsAt(altitudeMeters, densityRatio);
         }
 
+        ActiveSuperchargerStage = SuperchargerStage.Medium;
         if (_config.EnginePower is { } table)
         {
             return table.PowerWattsAt(altitudeMeters);

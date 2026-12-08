@@ -73,6 +73,8 @@
   "boostLimitSeconds": 300,
   "coolantMaxC": 120,
   "oilMaxC": 95,
+  "mixtureLeaningEnabled": true,
+  "autoMixtureControl": false,
   "engines": [
     {
       "id": "left",

@@ -553,10 +553,11 @@ public sealed class HighSpeedAndEnvelopeTests
             Propulsion.IEngineModel eng = cfg.IsJet
                 ? new Propulsion.JetEngineModel(cfg)
                 : new Propulsion.EngineModel(cfg);
+            double mix = EnvelopeMixture(cfg, atm.DensityRatio);
             int engineSteps = (cfg.IsJet ? 28 : 8) * 240;
             for (int i = 0; i < engineSteps; i++)
             {
-                eng.Step(throttle, 0.85, 0.5, atm, Dt, d.FuelMassKg);
+                eng.Step(throttle, mix, 0.5, atm, Dt, d.FuelMassKg);
             }
             double t = eng.ThrustN(speedMs, atm);
             total += t;
@@ -565,4 +566,9 @@ public sealed class HighSpeedAndEnvelopeTests
         thrustVec = vec;
         return total;
     }
+
+    private static double EnvelopeMixture(EngineDefinition cfg, double densityRatio) =>
+        cfg.MixtureLeaningEnabled && !cfg.AutoMixtureControl
+            ? DeterministicMath.Clamp(cfg.BestPowerMixture * densityRatio, 0.15, 0.85)
+            : 0.85;
 }
