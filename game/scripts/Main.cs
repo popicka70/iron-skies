@@ -84,6 +84,7 @@ public partial class Main : Node3D
     private CombatVisual _combat = null!;
     private StoreVisual _storeVisual = null!;
     private CockpitPanel _cockpitPanel = null!;
+    private HudCompassPanel _compassPanel = null!;
     private HudEnginePanel _enginePanel = null!;
     private HudTelemetryGraphPanel _telemetryGraphPanel = null!;
     private HudVisualCaptionsPanel _visualCaptionsPanel = null!;
@@ -560,12 +561,17 @@ public partial class Main : Node3D
     private float _lookYaw;
     private float _lookPitch = -0.10f;
     private bool _lockCockpitLook;
-    private float _cockpitFov = 72.0f;
+    private readonly CockpitFovModel _cockpitFovModel = new();
+    private bool _prevFovWideKey;
+    private bool _prevFovNormalKey;
+    private bool _prevFovZoomKey;
     private float _chaseYaw;
     private float _chasePitch = 15.0f;
     private float _chaseDistance = 26.0f;
     private bool _prevHudKey;
     private bool _hudVisible = true;
+    private bool _debugHudTextVisible;
+    private bool _prevDebugHudTextKey;
     private bool _prevEnginePanelKey;
     private bool _enginePanelVisible = true;
     private bool _prevTelemetryGraphsKey;
@@ -1410,7 +1416,11 @@ public partial class Main : Node3D
 
         if (float.TryParse(ReadUserOption("--cockpit-fov"), out float cockpitFov) && float.IsFinite(cockpitFov))
         {
-            _cockpitFov = Mathf.Clamp(cockpitFov, 30.0f, 90.0f);
+            _cockpitFovModel.SetImmediate(Mathf.Clamp(cockpitFov, 30.0f, 90.0f));
+        }
+        if (HasUserFlag("--debug-hud-text"))
+        {
+            _debugHudTextVisible = true;
         }
 
         if (float.TryParse(ReadUserOption("--seat-height"), out float seatHeight))
@@ -1777,6 +1787,7 @@ public partial class Main : Node3D
             () => _weatherVisual?.LatestSample);
         BuildHud();
         _hud.Scale = new Vector2(GameSettings.HudScale, GameSettings.HudScale);
+        _hud.Visible = HudMessagePolicy.ShouldShowLegacyTelemetryText(_hudVisible, _debugHudTextVisible);
         ApplyHudAccessibilityStyle();
         BuildInGameMenu();
         // Pre-build the types this sortie can show (opponents, bomber/formation, perf-box
@@ -1826,6 +1837,7 @@ public partial class Main : Node3D
             _message.Visible = false;
             _crosshair.Visible = false;
             _cockpitPanel.Visible = false;
+            _compassPanel.Visible = false;
             _enginePanel.Visible = false;
             _telemetryGraphPanel.Visible = false;
             _visualCaptionsPanel.Visible = false;
@@ -2527,11 +2539,12 @@ public partial class Main : Node3D
                      + $"speed={_sim.Telemetry.SpeedMs:F1}");
         }
 
-        _hud.Visible = _hudVisible;
+        _hud.Visible = HudMessagePolicy.ShouldShowLegacyTelemetryText(_hudVisible, _debugHudTextVisible);
         _keyLegend.Visible = _hudVisible;
         if (!_hudVisible)
         {
             _message.Visible = false;
+            _compassPanel.Visible = false;
             _enginePanel.Visible = false;
             _telemetryGraphPanel.Visible = false;
             _visualCaptionsPanel.Visible = false;
@@ -3436,246 +3449,285 @@ public partial class Main : Node3D
 
     private void UpdateHud()
     {
-        FlightTelemetry t = _sim.Telemetry;
-        double ground = _ground.HeightAt(_sim.State.Position.X, _sim.State.Position.Y);
-        double agl = _sim.State.AltitudeMeters - ground;
-        _hudText.Clear();
-        _hudText.Append("Iron Skies — ").Append(_definition.DisplayName);
-        if (_replaying && _replayData is not null)
-        {
-            _hudText.Append("   REPLAY ")
-                .Append(Math.Min(_replayIndex, _replayData.Frames.Length))
-                .Append('/').Append(_replayData.Frames.Length);
-            if (_replayIndex >= _replayData.Frames.Length)
-            {
-                _hudText.Append(" ENDED");
-            }
-        }
+        Vector2 hudViewport = GetViewport().GetVisibleRect().Size;
+        bool paused = GetTree().Paused || (_inGameMenu is { IsOpen: true });
 
-        _hudText.Append('\n');
-        _hudText.Append("Theatre   ").Append(_heightmap.Meta.Name).Append('\n');
+        double compassHeadingDeg;
+        double? compassHomeBearingDeg = null;
+        GlobeGeodesic.Leg? globeHomeLeg = null;
+        GlobeGeodesic.Leg? globeDestLeg = null;
         if (_globeFlight is { } flight)
         {
-            var home = GlobeGeodesic.Inverse(flight.PositionMsl, _globeHome);
-            GlobeGeodesic.Leg? destination = _milanRoute
-                ? GlobeGeodesic.Inverse(flight.PositionMsl, GlobeNavigation.Milan) : null;
+            GlobeGeodesic.Leg home = GlobeGeodesic.Inverse(flight.PositionMsl, _globeHome);
+            globeHomeLeg = home;
+            globeDestLeg = _milanRoute
+                ? GlobeGeodesic.Inverse(flight.PositionMsl, GlobeNavigation.Milan)
+                : null;
             double heading = flight.TrueHeading;
-            _hudText.Append("Heading   ");
-            AppendNumber(_hudText, NavigationDegrees(heading), "000");
-            _hudText.Append("°T   Home ");
-            AppendNumber(_hudText, home.Metres / 1000, "F1");
-            _hudText.Append(" km");
-            if (home.Metres >= 1)
+            compassHeadingDeg = HudCompassModel.WrapDegrees(heading / GlobeGeodesy.Degrees);
+            if (home.Metres >= 1.0)
             {
-                _hudText.Append(" / ");
-                AppendNumber(_hudText, NavigationDegrees(home.InitialAzimuth), "000");
-                _hudText.Append("°T");
+                compassHomeBearingDeg = HudCompassModel.WrapDegrees(home.InitialAzimuth / GlobeGeodesy.Degrees);
             }
-            _hudText.Append('\n');
-            if (destination is { } leg)
-            {
-                _hudText.Append("Milan     ");
-                AppendNumber(_hudText, leg.Metres / 1000, "F1");
-                _hudText.Append(" km / ");
-                AppendNumber(_hudText, NavigationDegrees(leg.InitialAzimuth), "000");
-                _hudText.Append("°T\n");
-            }
+
             if (_navigationMap is { } map)
             {
                 map.Visible = _hudVisible && _navigationMapOpen;
                 if (map.Visible)
-                    map.UpdatePlot(heading, home, destination);
-            }
-        }
-        if (_mission is not null)
-        {
-            _hudText.Append(_mission.Name).Append("   ")
-                .Append(_mission.ElapsedText()).Append('\n');
-            foreach (MissionObjective objective in _mission.Objectives)
-            {
-                _hudText.Append(objective.Complete ? "[x] " : "[ ] ")
-                    .Append(objective.Label).Append("  ")
-                    .Append(objective.Progress).Append('/').Append(objective.Required)
-                    .Append('\n');
-            }
-        }
-        AppendNumber(_hudText, t.SpeedMs * 1.94384, "F1");
-        _hudText.Append(" kt   (");
-        AppendNumber(_hudText, t.SpeedMs, "F1");
-        _hudText.Append(" m/s)\n");
-        _hudText.Append("Altitude  ");
-        AppendNumber(_hudText, _sim.State.AltitudeMeters * 3.28084, "F0");
-        _hudText.Append(" ft MSL   ");
-        AppendNumber(_hudText, agl * 3.28084, "F0");
-        _hudText.Append(" ft AGL\n");
-        _hudText.Append("AoA       ");
-        AppendNumber(_hudText, t.AlphaRad * 57.2958, "F1");
-        _hudText.Append("°")
-            .Append(!t.OnGround && t.AlphaRad > _definition.AlphaStallRad ? "   ** STALL **" : "")
-            .Append('\n');
-        _hudText.Append("V/S       ");
-        AppendNumber(_hudText, _sim.State.VelocityEnu.Z * 196.85, "+0;-0;0");
-        _hudText.Append(" ft/min\n");
-        _hudText.Append("Mach      ");
-        AppendNumber(_hudText, t.Mach, "F3");
-        _hudText.Append('\n');
-        _hudText.Append("Load      ");
-        AppendNumber(_hudText, t.LoadFactorG, "F2");
-        _hudText.Append(" g\n");
-        _hudText.Append("Throttle  ");
-        AppendNumber(_hudText, _throttle * 100.0, "F0");
-        _hudText.Append(" %\n");
-        _hudText.Append("Brake     ");
-        AppendNumber(_hudText, System.Math.Max(_brake, 0.5 * (_brakeLeft + _brakeRight)) * 100.0, "F0");
-        _hudText.Append(" %   ")
-            .Append(_sim.Telemetry.OnGround ? "ON GROUND" : "AIRBORNE").Append('\n');
-        _hudText.Append("Engine    ");
-        if (_sim.EngineCount > 1)
-        {
-            _hudText.Append("RPM ");
-            for (int i = 0; i < _sim.EngineCount; i++)
-            {
-                if (i > 0)
                 {
-                    _hudText.Append(" / ");
+                    map.UpdatePlot(heading, home, globeDestLeg);
                 }
-
-                AppendNumber(_hudText, _sim.EngineRpmAt(i), "F0");
             }
-
-            _hudText.Append("   ");
         }
         else
         {
-            AppendNumber(_hudText, _sim.EngineRpm, "F0");
-            _hudText.Append(" RPM   ");
+            compassHeadingDeg = HudCompassModel.HeadingDegreesFromEnuOrientation(_sim.State.Orientation);
+            compassHomeBearingDeg = HudCompassModel.HomeBearingDegreesFromEnu(
+                _sim.State.Position, _resolvedStartEast, _resolvedStartNorth);
         }
-        AppendNumber(_hudText, _sim.ManifoldPressureInHg, "F1");
-        _hudText.Append(" inHg   ");
-        AppendNumber(_hudText, _sim.CoolantC, "F0");
-        _hudText.Append("°C   Fuel ");
-        AppendNumber(_hudText, _sim.State.FuelKg, "F0");
-        _hudText.Append(" kg\n");
-        _hudText.Append("Trim      E ");
-        AppendTrimAxis(_hudText, _definition.Trim.Elevator, _trimElevator);
-        _hudText.Append("  A ");
-        AppendTrimAxis(_hudText, _definition.Trim.Aileron, _trimAileron);
-        _hudText.Append("  R ");
-        AppendTrimAxis(_hudText, _definition.Trim.Rudder, _trimRudder);
-        _hudText.Append("   Flaps ");
-        AppendNumber(_hudText, _sim.FlapPosition * 100.0, "F0");
-        _hudText.Append("%   Gear ")
-            .Append(_sim.GearPosition > 0.95 ? "DOWN" : _sim.GearPosition < 0.05 ? "UP" : "MOVING")
-            .Append('\n');
-        int rangeTotal = 0;
-        int rangeAlive = 0;
-        IReadOnlyList<DamageTarget> targets = _sim.Weapons.Targets;
-        for (int i = 0; i < targets.Count; i++)
+
+        _compassPanel.SyncFrom(
+            compassHeadingDeg,
+            compassHomeBearingDeg,
+            GameSettings.HudScale,
+            hudViewport,
+            GameSettings.ColorVision,
+            GameSettings.HudHighContrast);
+        _compassPanel.Visible = HudMessagePolicy.ShouldShowCompassPanel(_hudVisible, paused);
+
+        if (_hud.Visible)
         {
-            DamageTarget target = targets[i];
-            if (!target.Static)
+            FlightTelemetry t = _sim.Telemetry;
+            double ground = _ground.HeightAt(_sim.State.Position.X, _sim.State.Position.Y);
+            double agl = _sim.State.AltitudeMeters - ground;
+            _hudText.Clear();
+            _hudText.Append("Iron Skies — ").Append(_definition.DisplayName);
+            if (_replaying && _replayData is not null)
             {
-                continue;
+                _hudText.Append("   REPLAY ")
+                    .Append(Math.Min(_replayIndex, _replayData.Frames.Length))
+                    .Append('/').Append(_replayData.Frames.Length);
+                if (_replayIndex >= _replayData.Frames.Length)
+                {
+                    _hudText.Append(" ENDED");
+                }
             }
 
-            rangeTotal++;
-            if (target.Alive)
+            _hudText.Append('\n');
+            _hudText.Append("Theatre   ").Append(_heightmap.Meta.Name).Append('\n');
+            if (_globeFlight is { } textFlight && globeHomeLeg is { } home)
             {
-                rangeAlive++;
+                double heading = textFlight.TrueHeading;
+                _hudText.Append("Heading   ");
+                AppendNumber(_hudText, NavigationDegrees(heading), "000");
+                _hudText.Append("°T   Home ");
+                AppendNumber(_hudText, home.Metres / 1000, "F1");
+                _hudText.Append(" km");
+                if (home.Metres >= 1)
+                {
+                    _hudText.Append(" / ");
+                    AppendNumber(_hudText, NavigationDegrees(home.InitialAzimuth), "000");
+                    _hudText.Append("°T");
+                }
+                _hudText.Append('\n');
+                if (globeDestLeg is { } leg)
+                {
+                    _hudText.Append("Milan     ");
+                    AppendNumber(_hudText, leg.Metres / 1000, "F1");
+                    _hudText.Append(" km / ");
+                    AppendNumber(_hudText, NavigationDegrees(leg.InitialAzimuth), "000");
+                    _hudText.Append("°T\n");
+                }
             }
-        }
+            if (_mission is not null)
+            {
+                _hudText.Append(_mission.Name).Append("   ")
+                    .Append(_mission.ElapsedText()).Append('\n');
+                foreach (MissionObjective objective in _mission.Objectives)
+                {
+                    _hudText.Append(objective.Complete ? "[x] " : "[ ] ")
+                        .Append(objective.Label).Append("  ")
+                        .Append(objective.Progress).Append('/').Append(objective.Required)
+                        .Append('\n');
+                }
+            }
+            AppendNumber(_hudText, t.SpeedMs * 1.94384, "F1");
+            _hudText.Append(" kt   (");
+            AppendNumber(_hudText, t.SpeedMs, "F1");
+            _hudText.Append(" m/s)\n");
+            _hudText.Append("Altitude  ");
+            AppendNumber(_hudText, _sim.State.AltitudeMeters * 3.28084, "F0");
+            _hudText.Append(" ft MSL   ");
+            AppendNumber(_hudText, agl * 3.28084, "F0");
+            _hudText.Append(" ft AGL\n");
+            _hudText.Append("AoA       ");
+            AppendNumber(_hudText, t.AlphaRad * 57.2958, "F1");
+            _hudText.Append("°")
+                .Append(!t.OnGround && t.AlphaRad > _definition.AlphaStallRad ? "   ** STALL **" : "")
+                .Append('\n');
+            _hudText.Append("V/S       ");
+            AppendNumber(_hudText, _sim.State.VelocityEnu.Z * 196.85, "+0;-0;0");
+            _hudText.Append(" ft/min\n");
+            _hudText.Append("Mach      ");
+            AppendNumber(_hudText, t.Mach, "F3");
+            _hudText.Append('\n');
+            _hudText.Append("Load      ");
+            AppendNumber(_hudText, t.LoadFactorG, "F2");
+            _hudText.Append(" g\n");
+            _hudText.Append("Throttle  ");
+            AppendNumber(_hudText, _throttle * 100.0, "F0");
+            _hudText.Append(" %\n");
+            _hudText.Append("Brake     ");
+            AppendNumber(_hudText, System.Math.Max(_brake, 0.5 * (_brakeLeft + _brakeRight)) * 100.0, "F0");
+            _hudText.Append(" %   ")
+                .Append(_sim.Telemetry.OnGround ? "ON GROUND" : "AIRBORNE").Append('\n');
+            _hudText.Append("Engine    ");
+            if (_sim.EngineCount > 1)
+            {
+                _hudText.Append("RPM ");
+                for (int i = 0; i < _sim.EngineCount; i++)
+                {
+                    if (i > 0)
+                    {
+                        _hudText.Append(" / ");
+                    }
 
-        _hudText.Append("Guns      ").Append(_sim.Weapons.TotalAmmo).Append(" rds   Range ")
-            .Append(rangeAlive).Append('/').Append(rangeTotal)
-            .Append("   Health ");
-        AppendNumber(_hudText, _sim.Health / _definition.StructuralHealth * 100.0, "F0");
-        _hudText.Append("%   Bandits ").Append(_enemies.Count - EnemiesDown())
-            .Append('/').Append(_enemies.Count);
-        foreach (Enemy enemy in _enemies)
-        {
-            _hudText.Append(' ');
-            AppendNumber(_hudText,
-                enemy.Target.Health / _aiDefinition.StructuralHealth * 100.0, "F0");
-            _hudText.Append('%');
-        }
+                    AppendNumber(_hudText, _sim.EngineRpmAt(i), "F0");
+                }
 
-        _hudText.Append("   Wingmen ").Append(_wingmen.Count).Append('\n');
-        _storeHud.AppendTo(_hudText);
+                _hudText.Append("   ");
+            }
+            else
+            {
+                AppendNumber(_hudText, _sim.EngineRpm, "F0");
+                _hudText.Append(" RPM   ");
+            }
+            AppendNumber(_hudText, _sim.ManifoldPressureInHg, "F1");
+            _hudText.Append(" inHg   ");
+            AppendNumber(_hudText, _sim.CoolantC, "F0");
+            _hudText.Append("°C   Fuel ");
+            AppendNumber(_hudText, _sim.State.FuelKg, "F0");
+            _hudText.Append(" kg\n");
+            _hudText.Append("Trim      E ");
+            AppendTrimAxis(_hudText, _definition.Trim.Elevator, _trimElevator);
+            _hudText.Append("  A ");
+            AppendTrimAxis(_hudText, _definition.Trim.Aileron, _trimAileron);
+            _hudText.Append("  R ");
+            AppendTrimAxis(_hudText, _definition.Trim.Rudder, _trimRudder);
+            _hudText.Append("   Flaps ");
+            AppendNumber(_hudText, _sim.FlapPosition * 100.0, "F0");
+            _hudText.Append("%   Gear ")
+                .Append(_sim.GearPosition > 0.95 ? "DOWN" : _sim.GearPosition < 0.05 ? "UP" : "MOVING")
+                .Append('\n');
+            int rangeTotal = 0;
+            int rangeAlive = 0;
+            IReadOnlyList<DamageTarget> targets = _sim.Weapons.Targets;
+            for (int i = 0; i < targets.Count; i++)
+            {
+                DamageTarget target = targets[i];
+                if (!target.Static)
+                {
+                    continue;
+                }
 
-        if (_bombers.Count > 0)
-        {
-            _hudText.Append("Bombers   ").Append(_bombers.Count - BombersDown())
-                .Append('/').Append(_bombers.Count);
-            foreach (Bomber bomber in _bombers)
+                rangeTotal++;
+                if (target.Alive)
+                {
+                    rangeAlive++;
+                }
+            }
+
+            _hudText.Append("Guns      ").Append(_sim.Weapons.TotalAmmo).Append(" rds   Range ")
+                .Append(rangeAlive).Append('/').Append(rangeTotal)
+                .Append("   Health ");
+            AppendNumber(_hudText, _sim.Health / _definition.StructuralHealth * 100.0, "F0");
+            _hudText.Append("%   Bandits ").Append(_enemies.Count - EnemiesDown())
+                .Append('/').Append(_enemies.Count);
+            foreach (Enemy enemy in _enemies)
             {
                 _hudText.Append(' ');
                 AppendNumber(_hudText,
-                    bomber.Target.Health / _bomberDefinition!.StructuralHealth * 100.0, "F0");
+                    enemy.Target.Health / _aiDefinition.StructuralHealth * 100.0, "F0");
                 _hudText.Append('%');
             }
 
-            _hudText.Append('\n');
-        }
+            _hudText.Append("   Wingmen ").Append(_wingmen.Count).Append('\n');
+            _storeHud.AppendTo(_hudText);
 
-        DamageModel damage = _sim.Damage;
-        if (damage.EnginePowerScale < 0.99 || damage.ControlScale < 0.99
-            || damage.FuelLeakKgPerSecond > 0.0)
-        {
-            _hudText.Append("Damage    Engine ");
-            AppendNumber(_hudText, damage.EnginePowerScale * 100.0, "F0");
-            _hudText.Append("%   Controls ");
-            AppendNumber(_hudText, damage.ControlScale * 100.0, "F0");
-            _hudText.Append('%');
-            if (damage.FuelLeakKgPerSecond > 0.0)
+            if (_bombers.Count > 0)
             {
-                _hudText.Append("   Fuel leak ");
-                AppendNumber(_hudText, damage.FuelLeakKgPerSecond, "F1");
-                _hudText.Append(" kg/s");
+                _hudText.Append("Bombers   ").Append(_bombers.Count - BombersDown())
+                    .Append('/').Append(_bombers.Count);
+                foreach (Bomber bomber in _bombers)
+                {
+                    _hudText.Append(' ');
+                    AppendNumber(_hudText,
+                        bomber.Target.Health / _bomberDefinition!.StructuralHealth * 100.0, "F0");
+                    _hudText.Append('%');
+                }
+
+                _hudText.Append('\n');
             }
 
-            _hudText.Append('\n');
-        }
-
-        if (damage.EngineSeized || damage.Fire > 0.15 || damage.TrimJammed
-            || damage.RudderJammed || damage.AileronJammed || damage.ElevatorJammed)
-        {
-            _hudText.Append("Status    ");
-            if (damage.EngineSeized)
+            DamageModel damage = _sim.Damage;
+            if (damage.EnginePowerScale < 0.99 || damage.ControlScale < 0.99
+                || damage.FuelLeakKgPerSecond > 0.0)
             {
-                _hudText.Append("ENGINE SEIZED   ");
+                _hudText.Append("Damage    Engine ");
+                AppendNumber(_hudText, damage.EnginePowerScale * 100.0, "F0");
+                _hudText.Append("%   Controls ");
+                AppendNumber(_hudText, damage.ControlScale * 100.0, "F0");
+                _hudText.Append('%');
+                if (damage.FuelLeakKgPerSecond > 0.0)
+                {
+                    _hudText.Append("   Fuel leak ");
+                    AppendNumber(_hudText, damage.FuelLeakKgPerSecond, "F1");
+                    _hudText.Append(" kg/s");
+                }
+
+                _hudText.Append('\n');
             }
 
-            if (damage.Fire > 0.15)
+            if (damage.EngineSeized || damage.Fire > 0.15 || damage.TrimJammed
+                || damage.RudderJammed || damage.AileronJammed || damage.ElevatorJammed)
             {
-                _hudText.Append("FIRE   ");
+                _hudText.Append("Status    ");
+                if (damage.EngineSeized)
+                {
+                    _hudText.Append("ENGINE SEIZED   ");
+                }
+
+                if (damage.Fire > 0.15)
+                {
+                    _hudText.Append("FIRE   ");
+                }
+
+                if (damage.TrimJammed) _hudText.Append("TRIM JAM   ");
+                if (damage.RudderJammed) _hudText.Append("RUDDER JAM   ");
+                if (damage.AileronJammed) _hudText.Append("AILERON JAM   ");
+                if (damage.ElevatorJammed) _hudText.Append("ELEVATOR JAM");
+                _hudText.Append('\n');
             }
 
-            if (damage.TrimJammed) _hudText.Append("TRIM JAM   ");
-            if (damage.RudderJammed) _hudText.Append("RUDDER JAM   ");
-            if (damage.AileronJammed) _hudText.Append("AILERON JAM   ");
-            if (damage.ElevatorJammed) _hudText.Append("ELEVATOR JAM");
-            _hudText.Append('\n');
-        }
-
-        if (_sim.Telemetry.OnGround && _sim.Telemetry.SpeedMs < 35.0 && !_replaying)
-        {
-            _hudText.Append("Takeoff   hold W for full throttle; ease back at 90-100 mph\n");
-        }
-
-        _hudText.Append("Camera    ")
-            .Append(_cameraMode switch
+            if (_sim.Telemetry.OnGround && _sim.Telemetry.SpeedMs < 35.0 && !_replaying)
             {
-                CameraMode.Chase => "Chase",
-                CameraMode.Cockpit => "Cockpit",
-                _ => "Top",
-            })
-            .Append("   C view  RMB look  wheel zoom  Home reset  H HUD  F9 eng  F10 graphs")
-            .Append("   Stick ").Append(HotasInput.Summary()).Append('\n');
-        _hudText.Append("Chunks    ").Append(_terrain.ResidentChunks).Append("   FPS ")
-            .Append(Engine.GetFramesPerSecond()).Append('\n');
-        _hudText.Append("Tick      ").Append(_tick);
-        _hud.Text = _hudText.ToString();
-        Vector2 hudViewport = GetViewport().GetVisibleRect().Size;
+                _hudText.Append("Takeoff   hold W for full throttle; ease back at 90-100 mph\n");
+            }
+
+            _hudText.Append("Camera    ")
+                .Append(_cameraMode switch
+                {
+                    CameraMode.Chase => "Chase",
+                    CameraMode.Cockpit => "Cockpit",
+                    _ => "Top",
+                })
+                .Append("   C view  RMB look  wheel zoom  Home reset  H HUD  F9 eng  F10 graphs  F11 debug")
+                .Append("   Stick ").Append(HotasInput.Summary()).Append('\n');
+            _hudText.Append("Chunks    ").Append(_terrain.ResidentChunks).Append("   FPS ")
+                .Append(Engine.GetFramesPerSecond()).Append('\n');
+            _hudText.Append("Tick      ").Append(_tick);
+            _hud.Text = _hudText.ToString();
+        }
         if (_keyLegend is not null)
         {
             float legendScale = Mathf.Clamp(GameSettings.HudScale, 0.8f, 1.3f);
@@ -3723,7 +3775,6 @@ public partial class Main : Node3D
             hudViewport,
             GameSettings.ColorVision,
             GameSettings.HudHighContrast);
-        bool paused = GetTree().Paused || (_inGameMenu is { IsOpen: true });
         _visualCaptionsPanel.Visible = HudMessagePolicy.ShouldShowVisualCaptions(
             _hudVisible, GameSettings.VisualCaptionsEnabled, paused, _visualCaptionsPanel.ActiveCount);
     }
@@ -4891,6 +4942,13 @@ public partial class Main : Node3D
         }
 
         _prevTelemetryGraphsKey = telemetryGraphsKey;
+        bool debugHudTextKey = Input.IsPhysicalKeyPressed(Key.F11);
+        if (debugHudTextKey && !_prevDebugHudTextKey)
+        {
+            _debugHudTextVisible = !_debugHudTextVisible;
+        }
+
+        _prevDebugHudTextKey = debugHudTextKey;
         if (_navigationMap is not null)
         {
             bool mapKey = Input.IsPhysicalKeyPressed(Key.M);
@@ -7177,11 +7235,10 @@ public partial class Main : Node3D
                 GD.PushError("--sun-elevation requires degrees in [-90, 90]");
         }
 
-        double? cliTimeOfDay = null;
+        double? cliTimeOfDay = LaunchConfig.TimeOfDayUtcHours;
         if (ReadUserOption("--time-of-day") is { } timeOpt)
         {
-            if (double.TryParse(timeOpt, NumberStyles.Float, CultureInfo.InvariantCulture, out double hours)
-                && double.IsFinite(hours) && hours >= 0.0 && hours <= 24.0)
+            if (TimeOfDayModel.TryParseUtcHours(timeOpt, out double hours))
                 cliTimeOfDay = hours;
             else
                 GD.PushError("--time-of-day requires UTC hours in [0, 24]");
@@ -8318,6 +8375,9 @@ public partial class Main : Node3D
         _cockpitPanel = new CockpitPanel();
         layer.AddChild(_cockpitPanel);
 
+        _compassPanel = new HudCompassPanel();
+        layer.AddChild(_compassPanel);
+
         _enginePanel = new HudEnginePanel();
         layer.AddChild(_enginePanel);
         _enginePanel.Bind(_definition);
@@ -8402,6 +8462,7 @@ public partial class Main : Node3D
         }
 
         _cockpitPanel?.ApplyAccessibility(GameSettings.ColorVision, GameSettings.HudHighContrast);
+        _compassPanel?.ApplyAccessibility(GameSettings.ColorVision, GameSettings.HudHighContrast);
         _enginePanel?.ApplyAccessibility(GameSettings.ColorVision, GameSettings.HudHighContrast);
         _telemetryGraphPanel?.ApplyAccessibility(GameSettings.ColorVision, GameSettings.HudHighContrast);
     }
@@ -8419,6 +8480,8 @@ public partial class Main : Node3D
         if (_sim is not null)
         {
             Vector2 viewport = GetViewport().GetVisibleRect().Size;
+            _compassPanel.RefreshPresentation(
+                GameSettings.HudScale, viewport, GameSettings.ColorVision, GameSettings.HudHighContrast);
             _enginePanel.SyncFrom(
                 _sim, in _lastPlayerControls, GameSettings.HudScale, viewport,
                 GameSettings.ColorVision, GameSettings.HudHighContrast);
@@ -8450,6 +8513,7 @@ public partial class Main : Node3D
     private void PauseForMenu()
     {
         _stepClock.SetPaused(true);
+        _compassPanel.Visible = false;
         _enginePanel.Visible = false;
         _telemetryGraphPanel.Visible = false;
         _visualCaptionsPanel.Visible = false;
@@ -8487,6 +8551,7 @@ public partial class Main : Node3D
     private void UpdateEnginePanelVisibility(bool inHeroCockpit)
     {
         bool paused = GetTree().Paused || (_inGameMenu is { IsOpen: true });
+        _compassPanel.Visible = HudMessagePolicy.ShouldShowCompassPanel(_hudVisible, paused);
         _enginePanel.Visible = HudMessagePolicy.ShouldShowEnginePanel(
             _hudVisible, _enginePanelVisible, paused, inHeroCockpit);
         bool showGraphs = HudMessagePolicy.ShouldShowTelemetryGraphs(
@@ -8731,7 +8796,16 @@ public partial class Main : Node3D
         UpdateEnginePanelVisibility(cockpit && heroCockpit);
         if (_cockpitLight is not null)
         {
-            _cockpitLight.Visible = cockpit && !heroCockpit;
+            bool showFallbackLight = cockpit && !heroCockpit;
+            _cockpitLight.Visible = showFallbackLight;
+            if (showFallbackLight)
+            {
+                bool night = SkyAtmosphereModel.Current.SunElevationDegrees <= 0.0f;
+                _cockpitLight.LightColor = night
+                    ? new Color(0.70f, 0.94f, 0.72f)
+                    : new Color(1.0f, 0.92f, 0.80f);
+                _cockpitLight.LightEnergy = night ? 0.50f : 0.30f;
+            }
         }
 
         // A scripted strike-test shot overrides the chase camera in the half second before
@@ -8814,7 +8888,31 @@ public partial class Main : Node3D
             return;
         }
 
-        _camera.Fov = cockpit ? _cockpitFov : 72.0f;
+        if (cockpit)
+        {
+            bool wideDown = FlightInput.Pressed(FlightAction.CockpitFovWide);
+            bool normalDown = FlightInput.Pressed(FlightAction.CockpitFovNormal);
+            bool zoomDown = FlightInput.Pressed(FlightAction.CockpitFovZoom);
+            _cockpitFovModel.Update(
+                GameSettings.CockpitFovControlMode,
+                wideJustPressed: wideDown && !_prevFovWideKey,
+                normalJustPressed: normalDown && !_prevFovNormalKey,
+                zoomJustPressed: zoomDown && !_prevFovZoomKey,
+                joystickAxisAvailable: HotasInput.IsAxisAvailable(HotasAxis.CockpitFov),
+                joystickAxisValue: HotasInput.GetAxis(HotasAxis.CockpitFov),
+                deltaSeconds: delta);
+            _prevFovWideKey = wideDown;
+            _prevFovNormalKey = normalDown;
+            _prevFovZoomKey = zoomDown;
+        }
+        else
+        {
+            _prevFovWideKey = false;
+            _prevFovNormalKey = false;
+            _prevFovZoomKey = false;
+        }
+
+        _camera.Fov = cockpit ? (float)_cockpitFovModel.CurrentFovDegrees : 72.0f;
 
         if (_cameraMode == CameraMode.Top)
         {
@@ -9041,6 +9139,7 @@ public partial class Main : Node3D
             _keyLegend.Visible = false;
             _crosshair.Visible = false;
             _cockpitPanel.Visible = false;
+            _compassPanel.Visible = false;
             _enginePanel.Visible = false;
             _telemetryGraphPanel.Visible = false;
             _visualCaptionsPanel.Visible = false;
@@ -9077,7 +9176,7 @@ public partial class Main : Node3D
                 _aircraft.Visible = true;
             }
 
-            _hud.Visible = _hudVisible;
+            _hud.Visible = HudMessagePolicy.ShouldShowLegacyTelemetryText(_hudVisible, _debugHudTextVisible);
             _keyLegend.Visible = _hudVisible;
             UpdateEnginePanelVisibility();
             Input.MouseMode = Input.MouseModeEnum.Captured;

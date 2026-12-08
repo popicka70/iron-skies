@@ -1,0 +1,148 @@
+{
+  "version": 2,
+  "name": "khamsin-dust",
+  "displayName": "Khamsin Dust Haze",
+  "summary": "Hot southerly Khamsin wind driving dense Saharan dust haze across Libya and Egypt (5–11 km vis, gusty boundary turbulence) with clearer Maghreb skies.",
+  "season": "summer",
+  "surfaceWindSpeedMs": 7.5,
+  "surfaceWindDirectionDeg": 175.0,
+  "shearExponent": 0.142857,
+  "gradientHeightM": 380.0,
+  "surfaceTurbulence": 0.25,
+  "turbulenceScaleHeightM": 200.0,
+  "turbulenceFloor": 0.05,
+  "visibilityKm": 32.0,
+  "hazeTopM": 3200.0,
+  "surfaceTemperatureOffsetC": 16.0,
+  "freezingLevelMslM": 4600.0,
+  "cloudLayers": [
+    {
+      "baseMslM": 5800.0,
+      "topMslM": 7200.0,
+      "coverage": 0.15,
+      "isStormCell": false
+    }
+  ],
+  "precipitationKind": "none",
+  "precipitationIntensity": 0.0,
+  "thunderstormActivity": 0.0,
+  "regions": [
+    {
+      "name": "libyan-desert-khamsin-core",
+      "latDeg": 30.8,
+      "lonDeg": 22.5,
+      "innerRadiusKm": 220.0,
+      "outerRadiusKm": 620.0,
+      "weight": 1.4,
+      "surfaceWindSpeedMs": 15.5,
+      "surfaceWindDirectionDeg": 185.0,
+      "shearExponent": 0.16,
+      "gradientHeightM": 480.0,
+      "surfaceTurbulence": 0.62,
+      "turbulenceScaleHeightM": 250.0,
+      "turbulenceFloor": 0.10,
+      "visibilityKm": 5.5,
+      "fogTopMslM": 2800.0,
+      "surfaceTemperatureOffsetC": 21.0,
+      "freezingLevelMslM": 4950.0,
+      "cloudLayers": [
+        {
+          "baseMslM": 6200.0,
+          "topMslM": 7600.0,
+          "coverage": 0.25,
+          "isStormCell": false
+        }
+      ],
+      "precipitationKind": "none",
+      "precipitationIntensity": 0.0,
+      "thunderstormActivity": 0.0
+    },
+    {
+      "name": "egypt-western-desert-dust",
+      "latDeg": 30.6,
+      "lonDeg": 29.8,
+      "innerRadiusKm": 200.0,
+      "outerRadiusKm": 550.0,
+      "weight": 1.3,
+      "surfaceWindSpeedMs": 14.0,
+      "surfaceWindDirectionDeg": 195.0,
+      "shearExponent": 0.155,
+      "gradientHeightM": 450.0,
+      "surfaceTurbulence": 0.55,
+      "turbulenceScaleHeightM": 240.0,
+      "turbulenceFloor": 0.08,
+      "visibilityKm": 6.5,
+      "fogTopMslM": 2600.0,
+      "surfaceTemperatureOffsetC": 20.0,
+      "freezingLevelMslM": 4900.0,
+      "cloudLayers": [
+        {
+          "baseMslM": 6000.0,
+          "topMslM": 7400.0,
+          "coverage": 0.22,
+          "isStormCell": false
+        }
+      ],
+      "precipitationKind": "none",
+      "precipitationIntensity": 0.0,
+      "thunderstormActivity": 0.0
+    },
+    {
+      "name": "tripolitania-ghibli-wind",
+      "latDeg": 32.4,
+      "lonDeg": 13.5,
+      "innerRadiusKm": 150.0,
+      "outerRadiusKm": 420.0,
+      "weight": 1.1,
+      "surfaceWindSpeedMs": 12.0,
+      "surfaceWindDirectionDeg": 170.0,
+      "gradientHeightM": 420.0,
+      "surfaceTurbulence": 0.45,
+      "turbulenceScaleHeightM": 220.0,
+      "turbulenceFloor": 0.06,
+      "visibilityKm": 11.0,
+      "fogTopMslM": 2400.0,
+      "surfaceTemperatureOffsetC": 18.0,
+      "freezingLevelMslM": 4750.0,
+      "cloudLayers": [
+        {
+          "baseMslM": 5900.0,
+          "topMslM": 7100.0,
+          "coverage": 0.18,
+          "isStormCell": false
+        }
+      ],
+      "precipitationKind": "none",
+      "precipitationIntensity": 0.0,
+      "thunderstormActivity": 0.0
+    },
+    {
+      "name": "maghreb-clear-flank",
+      "latDeg": 34.8,
+      "lonDeg": -3.5,
+      "innerRadiusKm": 280.0,
+      "outerRadiusKm": 650.0,
+      "weight": 1.0,
+      "surfaceWindSpeedMs": 5.0,
+      "surfaceWindDirectionDeg": 285.0,
+      "gradientHeightM": 320.0,
+      "surfaceTurbulence": 0.14,
+      "turbulenceFloor": 0.02,
+      "visibilityKm": 52.0,
+      "fogTopMslM": 2200.0,
+      "surfaceTemperatureOffsetC": 11.0,
+      "freezingLevelMslM": 4200.0,
+      "cloudLayers": [
+        {
+          "baseMslM": 2800.0,
+          "topMslM": 3900.0,
+          "coverage": 0.12,
+          "isStormCell": false
+        }
+      ],
+      "precipitationKind": "none",
+      "precipitationIntensity": 0.0,
+      "thunderstormActivity": 0.0
+    }
+  ]
+}

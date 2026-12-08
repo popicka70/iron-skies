@@ -39,6 +39,9 @@ public enum FlightAction
     Release,
     Jettison,
     Reset,
+    CockpitFovWide,
+    CockpitFovNormal,
+    CockpitFovZoom,
 }
 
 [Flags]
@@ -89,6 +92,9 @@ public static class FlightInput
         [FlightAction.Release] = Key.T,
         [FlightAction.Jettison] = Key.Y,
         [FlightAction.Reset] = Key.R,
+        [FlightAction.CockpitFovWide] = Key.Bracketleft,
+        [FlightAction.CockpitFovNormal] = Key.Backslash,
+        [FlightAction.CockpitFovZoom] = Key.Bracketright,
     };
 
     private static readonly Dictionary<FlightAction, Key> Keys = new();
@@ -261,6 +267,9 @@ public static class FlightInput
         FlightAction.Release => "Release store",
         FlightAction.Jettison => "Jettison stores",
         FlightAction.Reset => "Reset flight",
+        FlightAction.CockpitFovWide => "Cockpit FOV wide",
+        FlightAction.CockpitFovNormal => "Cockpit FOV normal",
+        FlightAction.CockpitFovZoom => "Cockpit FOV zoom",
         _ => action.ToString(),
     };
 }

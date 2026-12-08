@@ -55,10 +55,12 @@ internal sealed class FighterCockpit
     private readonly StandardMaterial3D _gearUp;
     private readonly StandardMaterial3D _gearDown;
     private readonly StandardMaterial3D[] _flapLamps;
+    private readonly SpitfireCockpit.CockpitLightingRig _lightingRig;
     private double _untilNextSample;
 
     private FighterCockpit(Node3D root, Fit fit, Dictionary<string, Node3D> moving, ShaderMaterial horizon,
-        StandardMaterial3D gearUp, StandardMaterial3D gearDown, StandardMaterial3D[] flapLamps)
+        StandardMaterial3D gearUp, StandardMaterial3D gearDown, StandardMaterial3D[] flapLamps,
+        SpitfireCockpit.CockpitLightingRig lightingRig)
     {
         Root = root;
         _fit = fit;
@@ -68,6 +70,7 @@ internal sealed class FighterCockpit
         _gearUp = gearUp;
         _gearDown = gearDown;
         _flapLamps = flapLamps;
+        _lightingRig = lightingRig;
     }
 
     public Node3D Root { get; }
@@ -164,7 +167,15 @@ internal sealed class FighterCockpit
             canopyShadow.CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly;
         }
         structure.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-        SpitfireCockpit.AddSkyBounce(root, hood, armour, reflector);
+        Vector3 floodPos = fit switch
+        {
+            Fit.Me262 => new Vector3(0.0f, Me262EyeHeight - 0.14f, Me262EyeAft - 0.28f),
+            Fit.Lightning => LightningEye + new Vector3(0.0f, -0.14f, -0.28f),
+            Fit.Mosquito => MosquitoEye + new Vector3(0.0f, -0.14f, -0.28f),
+            _ => new Vector3(0.0f, 0.58f, -0.16f),
+        };
+        SpitfireCockpit.CockpitLightingRig lightingRig =
+            SpitfireCockpit.AddSkyBounce(root, hood, armour, reflector, floodPos);
 
         var gearUp = CreateLamp(new Color("#b92b20"));
         var gearDown = CreateLamp(new Color("#3d995c"));
@@ -188,7 +199,7 @@ internal sealed class FighterCockpit
         root.Name = "CockpitInteriorHero";
         parent.AddChild(root);
         GD.Print($"[cockpit] {label} 3D panel active");
-        return new FighterCockpit(root, fit, moving, horizon, gearUp, gearDown, flapLamps);
+        return new FighterCockpit(root, fit, moving, horizon, gearUp, gearDown, flapLamps, lightingRig);
     }
 
     private static StandardMaterial3D CreateLamp(Color colour) => new()
@@ -216,6 +227,7 @@ internal sealed class FighterCockpit
             return;
         }
         _untilNextSample = Math.Max(0, _untilNextSample + 1.0 / 120.0);
+        _lightingRig.Update(World.SkyAtmosphereModel.Current.SunElevationDegrees);
 
         bool us = _fit is Fit.Mustang or Fit.Thunderbolt or Fit.Lightning;
         bool typhoon = _fit == Fit.Typhoon;
