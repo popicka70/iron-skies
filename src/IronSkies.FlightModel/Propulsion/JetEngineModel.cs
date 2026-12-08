@@ -54,6 +54,8 @@ public sealed class JetEngineModel : IEngineModel
     private const double RelightMaxAltitudeM = 4000.0;   // relight only below ~4,000 m
     private const double RelightMinSpeedMs = 50.0;       // needs airflow (~180 km/h)
     private const double RelightDelaySeconds = 3.0;
+    private const double ThrottleFilterTauSeconds = 0.20; // smooths 60 Hz HOTAS quantization spikes
+    private const double RunwaySafetySpeedMs = 25.0;      // guards idle/runway startup advances
 
     // --- temperature / abuse (turbine limit ~775 °C = 1,427 °F) ---
     private const double IdleEgtC = 400.0;
@@ -69,12 +71,13 @@ public sealed class JetEngineModel : IEngineModel
     private readonly double _tsfc; // kg per (N·s), from the data's full-flow / static-thrust
 
     private double _rpm;
-    private double _prevThrottle;
+    private double _filteredThrottle;
     private bool _started;
     private double _egtC;
     private double _abuseSeconds;
     private double _relightTimer;
     private double _airspeed;      // last airspeed seen by ThrustN (one step lag, for relight)
+    private bool _hasAirspeed;
     private bool _flamedOut;
     private bool _selfSeized;
 
@@ -127,11 +130,28 @@ public sealed class JetEngineModel : IEngineModel
 
         // --- flame-out from a fast throttle advance in the danger zone ---
         // The first step only establishes the throttle baseline (the game may start at a
-        // high throttle); the rate check runs from the second step on.
-        double rate = _started ? (throttle - _prevThrottle) / dt : 0.0;
-        _prevThrottle = throttle;
-        _started = true;
-        bool fastAdvance = rate > _config.JetFlameoutThrottleRatePerSec;
+        // high throttle); the rate check runs from the second step on using a short 1-pole
+        // filtered throttle so 60 Hz HOTAS quantization does not cause false spikes.
+        // Stationary/low-speed runway operation below relight altitude is guarded so idle
+        // takeoff advances do not flame out on the tarmac.
+        double rate = 0.0;
+        if (!_started)
+        {
+            _filteredThrottle = throttle;
+            _started = true;
+        }
+        else
+        {
+            double prevFiltered = _filteredThrottle;
+            double alpha = dt / (ThrottleFilterTauSeconds + dt);
+            _filteredThrottle += (throttle - _filteredThrottle) * alpha;
+            rate = (_filteredThrottle - prevFiltered) / dt;
+        }
+
+        bool runwaySafe = _hasAirspeed
+            && _airspeed < RunwaySafetySpeedMs
+            && altitude <= RelightMaxAltitudeM;
+        bool fastAdvance = !runwaySafe && rate > _config.JetFlameoutThrottleRatePerSec;
         bool dangerZone = _rpm < StallRpmThreshold || altitude > StallAltitudeThreshold;
         if (fastAdvance && dangerZone && !_flamedOut && !_selfSeized && hasFuel)
         {
@@ -190,13 +210,19 @@ public sealed class JetEngineModel : IEngineModel
         double egtTarget = IdleEgtC + (MaxEgtC - IdleEgtC) * throttle;
         _egtC += (egtTarget - _egtC) * DeterministicMath.Clamp(dt / 2.0, 0.0, 1.0);
 
-        double thrust = ThrustN(_airspeed, atmosphere);
+        double thrust = ComputeThrustN(_airspeed, atmosphere);
         FuelBurnKgPerSecond = _tsfc * thrust + IdleFuelKgPerSecond;
     }
 
     public double ThrustN(double airspeedMs, in AtmosphereSample atmosphere)
     {
         _airspeed = airspeedMs;
+        _hasAirspeed = true;
+        return ComputeThrustN(airspeedMs, atmosphere);
+    }
+
+    private double ComputeThrustN(double airspeedMs, in AtmosphereSample atmosphere)
+    {
         if (_selfSeized || _flamedOut)
         {
             // Windmill drag: the windmilling spool is a bluff body to the airflow.

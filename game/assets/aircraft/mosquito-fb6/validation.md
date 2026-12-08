@@ -10,7 +10,7 @@ The performance comparisons use HJ679, not MM417.
 | Mass | 6,500 kg empty and about 10,100 kg at maximum takeoff, nominal. The game uses 1,650 kg internal fuel (estimate), for 8,150 kg at clean spawn. Test weights below are separate. |
 | Propulsion | Two Merlin 25s, each with a three-bladed Hydromatic propeller ([A.P. 2019E & F](https://stephentaylorhistorian.com/wp-content/uploads/2020/04/mosqito-fb-6.pdf), §1). The model uses two same-hand propellers, 3.81 m diameter as lofted; a type survey lists 3.66 m, so the exact MM417 diameter is unverified. Both engine assets and the dynamic rotation use the same handedness. A.P. §40 reports little swing with the engines synchronized, not zero swing. |
 | Power | [A&AEE HJ679](https://www.wwiiaircraftperformance.org/mosquito/hj679.pdf), §§2–4: +18 lb/in² / 3,000 rpm all-out and takeoff; +9 / 2,850 rpm nominal climb. All-out full-throttle heights 4,700 ft MS (tanks on) and 12,000 ft FS (tanks off). The two modeled gears retain those heights and use fitted 1,620/1,510 hp plateaus and 0.65/0.47 density-decay exponents. The takeoff setting is 1,620 hp per engine, capped at 300 s and 304.8 m (the engine limit uses MSL, not height above the runway). |
-| Aero and mass properties | `tools/gen_mosquito_aero.py` produces the estimated clean polar (C_D0 0.0205, efficiency 0.82, C_Lmax 1.063); moment slopes, inertia, radiator drag, prop efficiency and gear spring/damping are estimates. Origin is the modeled CoG, 3.40 m aft of the nose; gear contacts and engine stations come from the mesh. |
+| Aero and mass properties | `tools/gen_mosquito_aero.py` produces the estimated clean polar (C_D0 0.0205, efficiency 0.82, C_Lmax 1.400); moment slopes, inertia, radiator drag, prop efficiency and gear spring/damping are estimates. Origin is the modeled CoG, 3.40 m aft of the nose; gear contacts and engine stations come from the mesh. |
 
 | Quantity | Reference and condition | Model | Difference |
 |---|---|---:|---:|
@@ -18,9 +18,9 @@ The performance comparisons use HJ679, not MM417.
 | Clean level speed, factory check | [Hatfield HJ679](https://www.wwiiaircraftperformance.org/mosquito/hj679-dh.pdf), Fig. 2 April 1943 no-tanks curve, approximately 383 mph TAS at 14,000 ft; 19,100 lb figure datum, FS | 374.0 mph | −2.3% |
 | MS climb | HJ679 Table I, 1,740 ft/min at 10,400 ft, 200 mph TAS, 21,020 lb, tanks on and radiators open | 1,747 ft/min | +0.4% |
 | FS climb | HJ679 Table I, 1,440 ft/min at 17,000 ft, 221 mph TAS, same loading | 1,485 ft/min | +3.1% |
-| Power-off clean stall | A.P. §43, 105 kt at 18,000 lb | 105.0 kt | <0.1% |
-| Feathered-engine handling | 20 s at 1,200 m, initial 85 m/s, 8,150 kg, feedback controls, each side in turn | 5.7/5.8 m maximum altitude loss; ≤1.6° heading and bank; 92.3/92.2 m/s final | Sanity check, not a measured OEI limit |
-| Takeoff | A.P. §40 allows flaps up or 15° down. No comparable measured distance at this weight and endpoint was located. | Flaps up, 8,150 kg: lift-off 489 m at 56.6 m/s; 15 m AGL at 738 m, 20 s, 66.2 m/s | Historical ±10% not verified |
+| Power-off clean stall | A.P. §43, ~105 mph (91.2 kt) at 18,000 lb (Spec 0023 Phase 3 corrected unit mix-up from 105 kt) | 91.5 kt (105.2 mph) | +0.3% |
+| Feathered-engine handling | 20 s at 1,200 m, initial 85 m/s, 8,150 kg, feedback controls, each side in turn | 5.9 m maximum altitude loss; ≤2.1° heading; ≤1.8° bank; 91.4 m/s final | Sanity check, not a measured OEI limit |
+| Takeoff | A.P. §40 allows flaps up or 15° down. No comparable measured distance at this weight and endpoint was located. | Flaps up, 8,150 kg (Normandy airfield): 15 m AGL at 816 m, 22 s, 64.3 m/s (tick 5,411, hash `39D694AF5BE13BF2`) | Historical ±10% not verified |
 
 The speed and climb rows are equilibrium calculations using the loaded polar
 and engine gears, not timed simulator climbs. The climb check selects the

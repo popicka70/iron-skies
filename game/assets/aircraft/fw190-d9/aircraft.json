@@ -25,7 +25,7 @@
   "cmElevatorPerRad": 0.34,
   "cmQ": -14.0,
   "clBetaPerRad": -0.07,
-  "clAileronPerRad": 0.05,
+  "clAileronPerRad": 0.078,
   "clP": -0.9,
   "cnBetaPerRad": 0.12,
   "cnRudderPerRad": 0.055,
@@ -242,9 +242,9 @@
   "slipstreamSwirlFactor": 0.6,
   "engineSideCantDeg": 0.8,
   "engineDownThrustDeg": 0.5,
-  "finOffsetDeg": 0.933,
-  "wingWashInDiffDeg": 0.4917,
-  "fixedElevatorTabBias": 0.0069,
+  "finOffsetDeg": 0.928,
+  "wingWashInDiffDeg": 0.4949,
+  "fixedElevatorTabBias": 0.00591,
   "cyR": 0.3,
   "cyP": -0.02,
   "cyRudderPerRad": 0.132,
@@ -252,5 +252,51 @@
   "clRPerCl": 0.24,
   "cnP": 0.015,
   "cnPPerCl": -0.075,
-  "cmAlphaDot": -3.75
+  "cmAlphaDot": -3.75,
+  "aileronStiffeningQPa": 30000.0,
+  "elevatorStiffeningQPa": 38000.0,
+  "rudderStiffeningQPa": 32000.0,
+  "machControlRolloff": 1.0,
+  "superchargerGears": [
+    {
+      "ratedPowerHp": 1860,
+      "fullThrottleHeightM": 3000.0,
+      "decayExponent": 1.0
+    },
+    {
+      "ratedPowerHp": 1440,
+      "fullThrottleHeightM": 6600.0,
+      "decayExponent": 1.45
+    }
+  ],
+  "propellerEfficiencySchedule": [
+    [
+      0.0,
+      0.01
+    ],
+    [
+      0.207,
+      0.448
+    ],
+    [
+      0.37,
+      0.656
+    ],
+    [
+      0.511,
+      0.739
+    ],
+    [
+      0.644,
+      0.797
+    ],
+    [
+      0.74,
+      0.83
+    ],
+    [
+      2.2,
+      0.83
+    ]
+  ]
 }
