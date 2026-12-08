@@ -57,13 +57,37 @@ def _quad(m, pts, z0, z1, mat):
     m.prism([(x, y, z0) for x, y in pts], [(x, y, z1) for x, y in pts], mat)
 
 
+def _skirt_band(m, x0, y0, x1, y1, ux, uy, ox, oy, ztop, otop, zbot,
+                obot, ext, mat):
+    """One battered skirt band outside a ring edge.
+
+    `ox, oy` is the outward normal. The band leans out from `otop` at
+    `ztop` to `obot` at `zbot`; both ends run `ext` past the ring vertices
+    at the bottom so adjacent bands overlap at corners instead of opening
+    a seam for the runtime earth curtain to show through.
+    """
+    top = [(x0 + ox * otop, y0 + oy * otop, ztop),
+           (x1 + ox * otop, y1 + oy * otop, ztop),
+           (x1, y1, ztop), (x0, y0, ztop)]
+    bottom = [(x0 - ux * ext + ox * obot, y0 - uy * ext + oy * obot, zbot),
+              (x1 + ux * ext + ox * obot, y1 + uy * ext + oy * obot, zbot),
+              (x1, y1, zbot), (x0, y0, zbot)]
+    m.prism(bottom, top, mat)
+
+
 def build(m, lod):
     stone = material("Grey limestone", (0.31, 0.29, 0.25), 0.93)
     stone_dark = material("Weathered limestone", (0.24, 0.22, 0.19), 0.95)
     rubble = material("Rubble core", (0.21, 0.19, 0.16), 0.96)
+    # Authored battered ridge skirt: it stands in front of the runtime
+    # max_skirt earth curtain (which is coplanar with the wall face) and
+    # reaches below the lowest ring sample (-44 m on the local GLO-90 ridge),
+    # so no black curtain or detached wall base shows on the downhill side.
+    rock = material("Ridge limestone skirt", (0.265, 0.235, 0.19), 0.97)
+    rock_dark = material("Shadowed ridge rock", (0.195, 0.17, 0.135), 0.98)
     tile = material("Red tile roof", (0.20, 0.075, 0.05), 0.86)
     void = material("Gate / window void", (0.05, 0.05, 0.048), 0.96)
-    z_base = -30.0
+    z_base = -62.0
 
     # Hidden fit fill, buried far below the ridge.
     for tri in FILL:
@@ -89,11 +113,16 @@ def build(m, lod):
                 (x1 + nx * depth, y1 + ny * depth),
                 (x0 + nx * depth, y0 + ny * depth)]
         _quad(m, quad, z_base, z_top, stone)
-        # battered outer face at the base
-        if lod <= 1:
-            _quad(m, [(x0, y0), (x1, y1),
-                      (x1 + nx * 0.9, y1 + ny * 0.9),
-                      (x0 + nx * 0.9, y0 + ny * 0.9)], z_base, 5.0, rubble)
+        # Battered rock skirt, outside the ring and below the lowest ridge
+        # sample. Two bands give a rock-to-shadow transition on the slope.
+        # Short ring edges get a proportionally shorter end overlap so their
+        # quads cannot fold through each other.
+        ext_top = min(0.30, 0.45 * length)
+        ext_bottom = min(1.20, 0.45 * length)
+        _skirt_band(m, x0, y0, x1, y1, ux, uy, -nx, -ny,
+                    0.8, 0.05, -20.0, 0.55, ext_top, rock)
+        _skirt_band(m, x0, y0, x1, y1, ux, uy, -nx, -ny,
+                    -20.0, 0.55, z_base, 1.15, ext_bottom, rock_dark)
 
     # Five large towers/bastions around the circuit (open tops).
     for idx, rr in [(4, 6.0), (22, 7.0), (46, 6.5), (62, 7.5), (88, 6.0),

@@ -13,8 +13,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "mapgen")
 
 from unittest import mock
 
-from build_waterways import (build_profiles, chain_names, connectivity, dem_source,
-                             engineered_edge, inland_tiles, round_dock, triangulate,
+from build_waterways import (build_profiles, chain_names, collect_extract_entries,
+                             connectivity, dem_source, engineered_edge,
+                             inland_tiles, round_dock, triangulate,
                              water_excluded, water_kind, waterway_excluded,
                              write_tiles)
 from check_water_seams import discover, edges, read_tile, seam, spans
@@ -281,3 +282,66 @@ class HydrographyTests(unittest.TestCase):
                 (water_dir / "0_0.water").write_bytes(b"WS01\x00\x00\x00\x00\x00\x00\x00\x00")
             tiles, _ = discover(root)
             self.assertEqual(tiles[(0, 0)], root / "water-b-1944" / "water" / "0_0.water")
+
+    def test_collect_extract_entries_includes_overlapping_neighbours_without_replacing_own_pins(self):
+        class FakeRegion:
+            def __init__(self, rid, bounds_m, lock):
+                self.id = rid
+                self.bounds_m = bounds_m
+                self.origin_e = 0.0
+                self.origin_n = 0.0
+                self._lock = lock
+
+            def read_lock(self):
+                return self._lock
+
+        target = FakeRegion(
+            "target-1944", (0.0, 0.0, 16000.0, 16000.0),
+            {"osm": [{"region": "state-a", "file": "state-a-pin1.osm.pbf", "bytes": 1, "sha256": "a"}]})
+        near = FakeRegion(
+            "near-1944", (8000.0, 0.0, 24000.0, 16000.0),
+            {"osm": [
+                {"region": "state-a", "file": "state-a-pin2.osm.pbf", "bytes": 2, "sha256": "b"},
+                {"region": "state-b", "file": "state-b-pin2.osm.pbf", "bytes": 3, "sha256": "c"},
+            ]})
+        far = FakeRegion(
+            "far-1944", (50000.0, 0.0, 66000.0, 16000.0),
+            {"osm": [{"region": "state-c", "file": "state-c.osm.pbf", "bytes": 4, "sha256": "d"}]})
+        theatres = {r.id: r for r in (target, near, far)}
+
+        with (mock.patch("build_waterways.load_registry", return_value=list(theatres)),
+              mock.patch("build_waterways.load_theatre", side_effect=lambda rid: theatres[rid])):
+            own_only = collect_extract_entries([target], box(*target.bounds_m), include_neighbours=False)
+            self.assertEqual(list(own_only), ["state-a-pin1.osm.pbf"])
+            with_neighbours = collect_extract_entries([target], box(*target.bounds_m), include_neighbours=True)
+            self.assertEqual(list(with_neighbours), ["state-a-pin1.osm.pbf", "state-b-pin2.osm.pbf"])
+
+    def test_cross_border_oxbow_with_shared_extracts_eliminates_tile_seam(self):
+        # Region West owns x < 8000 (tile 0,0) and West's extract stops at x = 8000,
+        # while a border lake crosses x = 8000 into tile (1,0) owned by East.
+        oxbow = box(7900, 1000, 8200, 1450)
+        east_channel = box(8100, 2000, 9000, 2100)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            west_dir, east_dir = root / "west", root / "east"
+            west_dir.mkdir()
+            east_dir.mkdir()
+            # Without neighbour extracts on East: East only sees east_channel, leaving a 450 m seam.
+            write_tiles(west_dir, box(0, 0, 16000, 8000), [], [oxbow], [50.0], [], [],
+                        lambda x, y: 50.0, ownership=box(0, 0, 8000, 8000))
+            write_tiles(east_dir, box(0, 0, 16000, 8000), [], [east_channel], [50.0], [], [],
+                        lambda x, y: 50.0, ownership=box(8000, 0, 16000, 8000))
+            left = edges(west_dir / "0_0.water")[0, 8000]
+            right = edges(east_dir / "1_0.water")[0, 0]
+            gaps = spans((a, b) for a, b, st, _ in seam(left, right, [(0, 8000)]) if st[0] != st[1])
+            self.assertEqual([round(g, 1) for g in gaps], [450.0])
+
+            # With neighbour extracts included on East: East has the full cross-border footprint.
+            east_fixed = root / "east_fixed"
+            east_fixed.mkdir()
+            write_tiles(east_fixed, box(0, 0, 16000, 8000), [], [oxbow, east_channel], [50.0, 50.0],
+                        [], [], lambda x, y: 50.0, ownership=box(8000, 0, 16000, 8000))
+            right_fixed = edges(east_fixed / "1_0.water")[0, 0]
+            sections = list(seam(left, right_fixed, [(0, 8000)]))
+            self.assertFalse(any(st[0] != st[1] for _, _, st, _ in sections))
+            self.assertEqual(max(dz for _, _, _, dz in sections), 0.0)

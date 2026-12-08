@@ -73,15 +73,120 @@ FILL = [[[-83.71, 65.71], [-83.77, 49.9], [-74.76, 62.71]],
         [[-55.04, -59.98], [-81.37, -56.06], [-62.49, -62.33]],
         [[-79.72, -16.46], [-77.61, -16.6], [-77.16, 49.61]]]
 
+OUTLINE = RING[:-1]
+N = len(OUTLINE)
+
+
+def _inside_outline(x, y, margin=0.12):
+    """Point-in-polygon with a small boundary margin (roof containment)."""
+    inside = False
+    nearest = math.inf
+    for i in range(N):
+        x1, y1 = OUTLINE[i]
+        x2, y2 = OUTLINE[(i + 1) % N]
+        if (y1 > y) != (y2 > y):
+            if x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
+                inside = not inside
+        dx, dy = x2 - x1, y2 - y1
+        length2 = dx * dx + dy * dy
+        t = 0.0 if length2 == 0.0 else max(
+            0.0, min(1.0, ((x - x1) * dx + (y - y1) * dy) / length2))
+        nearest = min(nearest, math.hypot(x - x1 - t * dx, y - y1 - t * dy))
+    return inside and nearest >= margin
+
+
+def _unit_edge(a, b):
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    length = math.hypot(dx, dy)
+    return (dx / length, dy / length), (-dy / length, dx / length), length
+
+
+def _point_segment(p, a, b):
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    length2 = dx * dx + dy * dy
+    t = 0.0 if length2 == 0.0 else max(
+        0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / length2))
+    return math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)
+
+
+def _miter_point(i, roof):
+    p0, p1, p2 = OUTLINE[(i - 1) % N], OUTLINE[i], OUTLINE[(i + 1) % N]
+    e1, n1, _ = _unit_edge(p0, p1)
+    e2, n2, _ = _unit_edge(p1, p2)
+    a1 = (p1[0] + n1[0] * roof, p1[1] + n1[1] * roof)
+    a2 = (p1[0] + n2[0] * roof, p1[1] + n2[1] * roof)
+    det = e1[0] * (-e2[1]) - e1[1] * (-e2[0])
+    if abs(det) < 1e-9:
+        miter = (0.5 * (a1[0] + a2[0]), 0.5 * (a1[1] + a2[1]))
+    else:
+        bx, by = a2[0] - a1[0], a2[1] - a1[1]
+        t = (bx * (-e2[1]) - by * (-e2[0])) / det
+        miter = (a1[0] + t * e1[0], a1[1] + t * e1[1])
+    dx, dy = miter[0] - p1[0], miter[1] - p1[1]
+    length = math.hypot(dx, dy)
+    limit = 2.2 * roof
+    if length > limit:
+        miter = (p1[0] + dx / length * limit, p1[1] + dy / length * limit)
+        length = limit
+    for frac in (1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.12,
+                 0.06, 0.03):
+        qx = p1[0] + (miter[0] - p1[0]) * frac
+        qy = p1[1] + (miter[1] - p1[1]) * frac
+        if _inside_outline(qx, qy):
+            return qx, qy, min(1.0, length * frac / roof)
+    return p1[0], p1[1], 0.0
+
+
+def _concave_point(i, roof):
+    p0, p1, p2 = OUTLINE[(i - 1) % N], OUTLINE[i], OUTLINE[(i + 1) % N]
+    _, n1, _ = _unit_edge(p0, p1)
+    _, n2, _ = _unit_edge(p1, p2)
+    bx, by = n1[0] + n2[0], n1[1] + n2[1]
+    length = math.hypot(bx, by)
+    if length < 1e-9:
+        return p1[0], p1[1], 0.0
+    bx, by = bx / length, by / length
+    for distance in (roof, 0.7 * roof, 0.4 * roof, 0.2 * roof, 0.3, 0.15):
+        for direction in (1.0, -1.0):
+            qx = p1[0] + direction * bx * distance
+            qy = p1[1] + direction * by * distance
+            if _inside_outline(qx, qy, 0.1):
+                return qx, qy, min(1.0, distance / roof)
+    return p1[0], p1[1], 0.0
+
+
+def _roof_inner_ring():
+    """Continuous inset ridge, kept inside the walled ring.
+
+    The plain 8.5 m offset folds through the narrow gate-wing recesses and
+    lifts the tiled roof outside the curtain corners (round-1 flaps). The
+    offset is capped by each vertex's clearance to a non-adjacent edge, then
+    mitred (convex) or stepped inward along the interior bisector (concave).
+    """
+    roof = 8.5
+    inner = []
+    for i in range(N):
+        clearance = min(_point_segment(OUTLINE[i], OUTLINE[j],
+                                      OUTLINE[(j + 1) % N])
+                        for j in range(N)
+                        if j not in ((i - 1) % N, i))
+        offset = min(roof, 0.55 * clearance)
+        ax, ay = OUTLINE[(i - 1) % N]
+        bx, by = OUTLINE[i]
+        cx, cy = OUTLINE[(i + 1) % N]
+        convex = (bx - ax) * (cy - by) - (by - ay) * (cx - bx) > 0.0
+        if convex:
+            inner.append(_miter_point(i, offset))
+        else:
+            inner.append(_concave_point(i, offset))
+    return inner
+
+
+ROOF_INNER = _roof_inner_ring()
+
 
 def _quad(m, pts, z0, z1, mat):
     m.prism([(x, y, z0) for x, y in pts], [(x, y, z1) for x, y in pts], mat)
-
-
-def _quad_z(m, pts3, mat):
-    start = len(m.verts)
-    m.verts.extend(pts3)
-    m.add_faces(start, [(0, 1, 2, 3)], mat)
 
 
 def _box(m, x0, x1, y0, y1, z0, z1, mat, *, top=None):
@@ -144,7 +249,8 @@ def build(m, lod):
     area2 = sum((RING[i][0] * RING[i + 1][1] - RING[i + 1][0] * RING[i][1])
                 for i in range(len(RING) - 1))
     sign = 1.0 if area2 > 0 else -1.0
-    for i in range(len(RING) - 1):
+    edge_count = len(RING) - 1
+    for i in range(edge_count):
         (x0, y0), (x1, y1) = RING[i], RING[i + 1]
         dx, dy = x1 - x0, y1 - y0
         length = math.hypot(dx, dy)
@@ -157,11 +263,17 @@ def build(m, lod):
                 (x1 + nx * depth, y1 + ny * depth),
                 (x0 + nx * depth, y0 + ny * depth)]
         _quad(m, quad, z_wall, 19.5, stone)
-        # pitched red-tile roof, rising inward from the wall head
-        _quad_z(m, [(x0, y0, 19.5), (x1, y1, 19.5),
-                    (x1 + nx * (depth - 1.5), y1 + ny * (depth - 1.5), 22.0),
-                    (x0 + nx * (depth - 1.5), y0 + ny * (depth - 1.5), 22.0)],
-                tile)
+        # Pitched red-tile roof, rising inward from the wall head. The inner
+        # ridge is precomputed inside the ring, so it cannot lift outside the
+        # fortification corner wings (the round-1 mitre protrusions).
+        ia = ROOF_INNER[i]
+        ib = ROOF_INNER[(i + 1) % edge_count]
+        za = 19.5 + 2.5 * ia[2]
+        zb = 19.5 + 2.5 * ib[2]
+        base = len(m.verts)
+        m.verts.extend([(x0, y0, 19.5), (x1, y1, 19.5),
+                        (ib[0], ib[1], zb), (ia[0], ia[1], za)])
+        m.add_faces(base, [(0, 1, 2), (0, 2, 3)], tile)
         if lod == 0 and length > 14.0:
             # two rows of small cell windows on the outer face
             n = max(1, int(length // 5))
