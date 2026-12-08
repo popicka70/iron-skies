@@ -56,6 +56,7 @@ public static class SkyAtmosphereApplier
         mat.SetShaderParameter("sun_angle_max", Mathf.DegToRad(30.0f));
         mat.SetShaderParameter("sun_curve", 0.12f);
         mat.SetShaderParameter("low_sun_weight", state.LowSunFactor);
+        mat.SetShaderParameter("night_weight", state.NightFactor);
         return mat;
     }
 

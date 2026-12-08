@@ -76,6 +76,7 @@ public sealed partial class NetworkServer : Node
     private IGroundSurface _map = null!;
     private IObstacleField _obstacles = NoObstacles.Instance;
     private StructureObstacleField? _structureObstacles;
+    private FrameProjectedObstacleField? _globeEcefObstacles;
     private WorldDestructionState _destructionState = null!;
     private StructureDamageResolver? _damageResolver;
     private IStructureImpactHandler? _impactHandler;
@@ -139,10 +140,19 @@ public sealed partial class NetworkServer : Node
             _structureObstacles.DamageReader = _destructionState;
             _sourcePinFingerprint = _structureObstacles.SourcePinFingerprint;
             _structureRegionCount = (ushort)System.Math.Min(_structureObstacles.RegionCount, ushort.MaxValue);
-            _damageResolver = new StructureDamageResolver(_structureObstacles, _destructionState);
-            _impactHandler = IsGlobe
-                ? new GlobeStructureImpactAdapter(_damageResolver, GlobeOrigin!)
-                : _damageResolver;
+            if (IsGlobe && GlobeOrigin is { } globeOrigin)
+            {
+                _globeEcefObstacles = new FrameProjectedObstacleField(
+                    _structureObstacles,
+                    new GlobeEcefObstacleMapper(
+                        globeOrigin.Easting, globeOrigin.Northing, GlobeRender.Datum));
+                _damageResolver = new StructureDamageResolver(_globeEcefObstacles, _destructionState);
+            }
+            else
+            {
+                _damageResolver = new StructureDamageResolver(_structureObstacles, _destructionState);
+            }
+            _impactHandler = _damageResolver;
             _destructionScheduler.RegisterLandmarkPositions(_structureObstacles.LandmarkPositions);
         }
 
@@ -446,7 +456,7 @@ public sealed partial class NetworkServer : Node
         ulong aircraftSeed = WeatherSeed.DeriveAircraftSeed(_weatherSeed, playerId);
         LoadoutDefinition? loadout = StoreCatalog.Find(definition.Id, _loadoutName);
         var sim = new AircraftSimulator(
-            definition, spawn, flight ?? _map, aircraftSeed, _obstacles,
+            definition, spawn, flight ?? _map, aircraftSeed, SimBridge.ObstaclesFor(_obstacles, flight),
             loadout: loadout, storeCatalogue: StoreCatalog.Catalogue);
         sim.Stores.StructureImpactHandler = _impactHandler;
         var player = new ServerPlayer
@@ -743,8 +753,15 @@ public sealed partial class NetworkServer : Node
         {
             foreach (ServerPlayer player in _players.Values)
             {
-                obstacleField.Prewarm(player.Sim.State.Position.X,
-                    player.Sim.State.Position.Y, 1000.0);
+                if (player.Globe is { } globe && _globeEcefObstacles is { } ecefObstacles)
+                {
+                    ecefObstacles.Prewarm(globe.PositionEcef, 1000.0);
+                }
+                else
+                {
+                    obstacleField.Prewarm(player.Sim.State.Position.X,
+                        player.Sim.State.Position.Y, 1000.0);
+                }
             }
         }
 
@@ -876,7 +893,8 @@ public sealed partial class NetworkServer : Node
             player.Definition.Id, _loadoutName);
         var newSim = new AircraftSimulator(
             player.Definition, spawn, player.Globe ?? ground,
-            WeatherSeed.DeriveAircraftSeed(_weatherSeed, player.Id), _obstacles,
+            WeatherSeed.DeriveAircraftSeed(_weatherSeed, player.Id),
+            SimBridge.ObstaclesFor(_obstacles, player.Globe),
             loadout: loadout, storeCatalogue: StoreCatalog.Catalogue);
         newSim.Stores.StructureImpactHandler = _impactHandler;
         // Keep this player's damage against other aircraft; only the respawned

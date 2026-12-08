@@ -273,18 +273,8 @@ public sealed partial class MultiplayerMain : Node3D
             ? GlobeNetworkGround.Create(pages, collisionRivers!, _waterMask).Surface
             : new AirfieldSurface(CarvedTerrain.GroundSurface(_map, _waterMask));
         LoadingScreen.Step("Indexing towns and structures");
-        if (!_globe)
-        {
-            _obstacles = StructureObstacleBootstrap.Build(_map, !HasFlag("--no-structures"));
-            _structureObstacles = _obstacles as StructureObstacleField;
-        }
-        else
-        {
-            // Spec 0022 D3.3: keep flight obstacles as NoObstacles in --globe mode, while
-            // discovering the structure bundle for the ECEF->UTM impact bridge & compat fingerprint.
-            _structureObstacles = StructureObstacleBootstrap.Build(
-                _map, !HasFlag("--no-structures")) as StructureObstacleField;
-        }
+        _obstacles = StructureObstacleBootstrap.Build(_map, !HasFlag("--no-structures"));
+        _structureObstacles = _obstacles as StructureObstacleField;
         bool extendedRoster = _globe || _destructionNetTest;
         _definitions = extendedRoster
             ? [LoadAircraft("spitfire-mk9"), LoadAircraft("bf109-g6"), LoadAircraft("spitfire-mk14"),
@@ -409,10 +399,20 @@ public sealed partial class MultiplayerMain : Node3D
             _viewRange.Tick(delta);
         }
 
-        if (_obstacles is StructureObstacleField obstacleField)
+        if (_structureObstacles is { } obstacleField)
         {
-            obstacleField.Prewarm(_localSim.State.Position.X, _localSim.State.Position.Y,
-                1000.0);
+            if (_localGlobe is { } localGlobe
+                && localGlobe.TryIntegrationLocalToObstacleSpace(
+                    Vec3.Zero, out Vec3 obsPos, out double scale))
+            {
+                obstacleField.Prewarm(obsPos.X, obsPos.Y,
+                    scale > 1.0 ? 1000.0 * scale : 1000.0);
+            }
+            else
+            {
+                obstacleField.Prewarm(_localSim.State.Position.X, _localSim.State.Position.Y,
+                    1000.0);
+            }
         }
 
         if (_headlessClient)
@@ -651,7 +651,8 @@ public sealed partial class MultiplayerMain : Node3D
             _weatherReceived
                 ? WeatherSeed.DeriveAircraftSeed(_weatherSessionSeed, playerId)
                 : 0xC0FFEE1234UL,
-            _obstacles, loadout: _loadout, storeCatalogue: StoreCatalog.Catalogue);
+            SimBridge.ObstaclesFor(_obstacles, _localGlobe),
+            loadout: _loadout, storeCatalogue: StoreCatalog.Catalogue);
         if (_globe)
             _netEngineDamage = new double[_localSim.EngineCount];
         _localSim.Health = state.Health;
@@ -1043,12 +1044,13 @@ public sealed partial class MultiplayerMain : Node3D
         float sunElevation = SkyAtmosphereModel.DefaultMiddayElevationDeg;
         if (ReadOption("--sun-elevation") is { } elevation
             && float.TryParse(elevation, CultureInfo.InvariantCulture, out float degrees)
-            && degrees is > 0.0f and <= 90.0f)
+            && degrees is >= -90.0f and <= 90.0f)
         {
             sunElevation = degrees;
         }
 
         SkyAtmosphereState atmosphere = SkyAtmosphereModel.Evaluate(sunElevation);
+        float lightPitch = SkyAtmosphereModel.DirectionalLightElevationDegrees(sunElevation);
         Color skyTop = SkyAtmosphereApplier.ToColor(atmosphere.SkyTopColor);
         Color skyHorizon = SkyAtmosphereApplier.ToColor(atmosphere.SkyHorizonColor);
         Material skyMaterial = SkyAtmosphereApplier.CreateSkyMaterial(atmosphere, _globe);
@@ -1082,7 +1084,7 @@ public sealed partial class MultiplayerMain : Node3D
 
         var sun = new DirectionalLight3D
         {
-            RotationDegrees = new Vector3(-sunElevation, -35.0f, 0.0f),
+            RotationDegrees = new Vector3(-lightPitch, -35.0f, 0.0f),
             LightColor = SkyAtmosphereApplier.ToColor(atmosphere.DirectionalLightColor),
             LightEnergy = atmosphere.DirectionalLightEnergy,
             ShadowEnabled = true,
@@ -1112,7 +1114,7 @@ public sealed partial class MultiplayerMain : Node3D
                 SkyAtmosphereApplier.ToColor(atmosphere.SkySolarHorizonColor),
                 SkyAtmosphereApplier.ToColor(atmosphere.SkyAntiSolarHorizonColor),
                 SkyAtmosphereApplier.ToColor(atmosphere.FogLightColor),
-                atmosphere.LowSunFactor,
+                atmosphere.LowSunFactor * (1.0f - atmosphere.NightFactor),
                 environment.FogSkyAffect);
         }
         _worldRoot.AddChild(_terrain);

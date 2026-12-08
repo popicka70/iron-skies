@@ -1,7 +1,7 @@
 # 0021 — Round-Earth world
 
 **Status:** active
-**Updated:** 2026-12-06
+**Updated:** 2026-12-08
 **Area:** world, rendering, simulation boundary, tools
 
 ## Goal
@@ -43,9 +43,14 @@ legacy continental and mountain layers. See
 The flat path has no reframe or external environment. Globe supports geodetic
 starts, true-north displays, formations, solo combat and opt-in authoritative
 multiplayer with versioned ECEF snapshots. Solo recordings carry globe frame
-and datum metadata. The Milan transit remains unarmed. Structure collision is
-not frame-aware. Gust axes, cloud placement, full-session multiplayer replay
-and starts outside the existing Europe bundle remain out of scope.
+and datum metadata. The Milan transit remains unarmed. Structure collision and
+ordnance impact/blast resolution are frame-aware via `FrameProjectedObstacleField`,
+projecting per-tick `GlobeFlight` local integration frames and ECEF coordinates
+into theatre-local extended UTM30 + EGM2008 orthometric MSL (accounting for origin
+offset, grid convergence, Earth curvature, geoid undulation `h = H + N`, and
+conformal horizontal scale `k` in `QueryRadius` and `Prewarm`). Gust axes, cloud
+placement, full-session multiplayer replay and starts outside the existing Europe
+bundle remain out of scope.
 
 ## Requirements and constraints
 
@@ -1173,6 +1178,14 @@ as production contact. Indicative developer-days, not measured duration:
 
 ## Changelog
 
+- 2026-12-08 — `feature/0021-globe-structure-collision` — Made structure obstacle
+  queries (`Intersects`, `SegmentHits`, `SegmentHitsBox`, `QueryRadius`, `Prewarm`)
+  and `StructureDamageResolver` frame-aware in `--globe` via engine-free
+  `FrameProjectedObstacleField` / `IObstacleCoordinateMapper` / `IScaledDestructibleObstacleField`
+  and `GlobeObstacleMapping` (`GlobeEcefObstacleMapper`, `GlobeTangentObstacleMapper`,
+  `GlobeFlight`), wired across solo (`Main.cs`), multiplayer client (`MultiplayerMain.cs`),
+  and server (`NetworkServer.cs`) with conformal scale `1/k` distance adjustment,
+  zero per-step allocations, and flat-mode bit-identity preserved.
 - 2026-12-06 — geodetic detail ortho (`rgb3600`) — added optional 0.5° half-degree
   Sentinel-2 Global Mosaic (`2024/Q3`, `1800²` JPEG per 0.5° = 3,600 px/deg ≈ 30.9 m
   N–S × 21 m E–W at Odessa) via `tools/build_globe_detail_ortho.py`,
