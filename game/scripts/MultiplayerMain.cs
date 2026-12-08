@@ -85,8 +85,10 @@ public sealed partial class MultiplayerMain : Node3D
     private DirectionalLight3D? _sun;
     private ViewRangeController _viewRange = null!;
     private Label _hud = null!;
+    private HudEnginePanel? _enginePanel;
     private InGameMenu _inGameMenu = null!;
     private Controls _lastControls = Controls.Neutral;
+    private Controls _lastAppliedControls = Controls.Neutral;
     private Controls _heldControls = Controls.Neutral;
     private long _menuOpenedTick;
     private bool _menuTest;
@@ -166,6 +168,8 @@ public sealed partial class MultiplayerMain : Node3D
     private bool _snapCamera = true;
     private bool _prevHudKey;
     private bool _hudVisible = true;
+    private bool _prevEnginePanelKey;
+    private bool _enginePanelVisible = true;
 
     private int _port = 7777;
     private string _serverAddress = "127.0.0.1";
@@ -233,6 +237,10 @@ public sealed partial class MultiplayerMain : Node3D
         _screenshotPath = ReadOption("--screenshot");
         _menuTest = HasFlag("--menu-test");
         _menuConfirmTest = HasFlag("--menu-confirm");
+        if (HasFlag("--no-hud"))
+        {
+            _hudVisible = false;
+        }
         if (int.TryParse(ReadOption("--screenshot-delay"), out int screenshotDelay))
         {
             _screenshotTicks = screenshotDelay * 240;
@@ -469,6 +477,7 @@ public sealed partial class MultiplayerMain : Node3D
             _lastControls = controls;
         }
         controls = TestControls(controls);
+        _lastAppliedControls = controls;
         _accumulator += delta;
         int steps = 0;
         double targetEvalNow = _remoteTargets.Count > 0 ? Time.GetTicksMsec() / 1000.0 : 0.0;
@@ -817,6 +826,7 @@ public sealed partial class MultiplayerMain : Node3D
         if (!_headlessClient)
         {
             _audio.Configure(_definition, HasFlag("--legacy-engine-audio"), HasFlag("--engine-roar-off"));
+            _enginePanel?.Bind(_definition);
             _playerVisual.Visible = true;
             _storeVisual = new StoreVisual();
             _storeVisual.Build(_loadout, StoreCatalog.Catalogue, _definition.Id);
@@ -1347,6 +1357,9 @@ public sealed partial class MultiplayerMain : Node3D
         _hud.AddThemeConstantOverride("shadow_offset_y", 1);
         layer.AddChild(_hud);
 
+        _enginePanel = new HudEnginePanel { Visible = false };
+        layer.AddChild(_enginePanel);
+
         _crosshair = new Label
         {
             Text = "+",
@@ -1396,6 +1409,10 @@ public sealed partial class MultiplayerMain : Node3D
     {
         _heldControls = _lastControls;
         _menuOpenedTick = _tick;
+        if (_enginePanel is not null)
+        {
+            _enginePanel.Visible = false;
+        }
         Input.MouseMode = Input.MouseModeEnum.Visible;
         GD.Print($"[menu] multiplayer opened paused={GetTree().Paused} " +
                  "controlsHeld=True");
@@ -1596,6 +1613,14 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         _prevHudKey = hudKey;
+
+        bool engineHudKey = Input.IsPhysicalKeyPressed(Key.F9);
+        if (engineHudKey && !_prevEnginePanelKey)
+        {
+            _enginePanelVisible = !_enginePanelVisible;
+        }
+
+        _prevEnginePanelKey = engineHudKey;
 
         double cameraYaw = HotasInput.IsAxisAvailable(HotasAxis.CameraYaw)
             ? HotasInput.GetAxis(HotasAxis.CameraYaw) : 0.0;
@@ -1802,6 +1827,13 @@ public sealed partial class MultiplayerMain : Node3D
         _playerVisual.SetCockpitView(_cameraMode == CameraMode.Cockpit);
         bool heroCockpit = _playerVisual.HasActiveHeroCockpit;
         _crosshair.Visible = _hudVisible && !heroCockpit;
+        if (_enginePanel is not null)
+        {
+            bool inHeroCockpit = _cameraMode == CameraMode.Cockpit && heroCockpit;
+            _enginePanel.Visible = _hasWelcome
+                && HudMessagePolicy.ShouldShowEnginePanel(
+                    _hudVisible, _enginePanelVisible, _inGameMenu.IsOpen || GetTree().Paused, inHeroCockpit);
+        }
 
         Vector3 position = SimBridge.ToGodot(
             _localSim.State.Position, _renderOrigin);
@@ -1865,6 +1897,10 @@ public sealed partial class MultiplayerMain : Node3D
 
         if (_client is null || !_client.Connected)
         {
+            if (_enginePanel is not null)
+            {
+                _enginePanel.Visible = false;
+            }
             _hudText.Append("Connecting to ").Append(_serverAddress).Append(':').Append(_port).Append("\n\n");
             _hudText.Append(
                 "W/S throttle   arrows pitch/roll   A/D rudder   Space fire   C view   X extinguish");
@@ -1874,6 +1910,10 @@ public sealed partial class MultiplayerMain : Node3D
 
         if (!_hasWelcome || _localSim is null)
         {
+            if (_enginePanel is not null)
+            {
+                _enginePanel.Visible = false;
+            }
             _hudText.Append("Connected; waiting for spawn...\n");
             _hud.Text = _hudText.ToString();
             return;
@@ -1941,8 +1981,10 @@ public sealed partial class MultiplayerMain : Node3D
                 .Append(": ").Append(remote.Current.Health.ToString("F0")).Append("   ");
         }
 
-        _hudText.Append("\n\nW/S throttle  Space fire  C view  F flaps  G gear  B brakes  E trim ,/.  A trim Shift+,/.  R trim Ctrl+,/.  Z reset  T release  Y jettison");
+        _hudText.Append("\n\nW/S throttle  Space fire  C view  F flaps  G gear  B brakes  E trim ,/.  A trim Shift+,/.  R trim Ctrl+,/.  Z reset  T release  Y jettison  H HUD  F9 eng");
         _hud.Text = _hudText.ToString();
+        _enginePanel?.SyncFrom(
+            _localSim, in _lastAppliedControls, GameSettings.HudScale, GetViewport().GetVisibleRect().Size);
 
         bool dead = _localSim.Health <= 0.0;
         _message.Visible = dead;

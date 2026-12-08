@@ -23,7 +23,7 @@ retrospective in `docs/retro/`. The playable M0 slice is written up in
 - [x] OSM roads/hedgerows + woods/buildings draped around the demo spawn
 - [x] Golden-replay determinism unit test (cross-platform CI replay pending)
 - [x] Multi-device HOTAS configuration: axes, buttons, calibration, deadzone, inversion
-- [ ] Basic HUD (speed, altitude, RPM) — done, expand with engine gauges
+- [x] Basic HUD (speed, altitude, RPM) — done, expand with engine gauges
 
 **Acceptance:** the test aircraft takes off, climbs, stalls, and lands without NaNs;
 simulation runs at 240 Hz with a stable 60 FPS render; CI is green on both OSes.
