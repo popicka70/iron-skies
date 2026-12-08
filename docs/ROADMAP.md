@@ -23,7 +23,7 @@ retrospective in `docs/retro/`. The playable M0 slice is written up in
 - [x] OSM roads/hedgerows + woods/buildings draped around the demo spawn
 - [x] Golden-replay determinism unit test (cross-platform CI replay pending)
 - [x] Multi-device HOTAS configuration: axes, buttons, calibration, deadzone, inversion
-- [ ] Basic HUD (speed, altitude, RPM) — done, expand with engine gauges
+- [x] Basic HUD (speed, altitude, RPM) — done, expand with engine gauges
 
 **Acceptance:** the test aircraft takes off, climbs, stalls, and lands without NaNs;
 simulation runs at 240 Hz with a stable 60 FPS render; CI is green on both OSes.
@@ -49,7 +49,7 @@ simulation runs at 240 Hz with a stable 60 FPS render; CI is green on both OSes.
 - [x] Per-surface control jams (trim, rudder, aileron, elevator)
 - [x] Fire growth, extinguishing and structural burn damage
 - [x] Damage smoke and fire effects
-- [ ] Impact effects, decals and contrails
+- [x] Impact effects, decals and fleet contrails (all 26 aircraft via `FleetContrailModel` / `FleetContrailFx`)
 - Wind, turbulence, gusts
 - Validation harness: compare climb/speed/turn/stall vs published data
 - [ ] **Advanced flight characteristics and stability ([spec 0023](specs/0023-flight-handling-and-stability.md)):**
@@ -83,7 +83,7 @@ simulation runs at 240 Hz with a stable 60 FPS render; CI is green on both OSes.
 - [x] Continental ortho coverage (full 120 m set + 30 m rings for all 17 ranges)
 - [x] Floating-origin rebasing (ADR-0006)
 - [x] Async terrain/ortho tile loading (remove 64 km transition hitches)
-- [ ] In-engine telemetry graphs
+- [x] In-engine telemetry graphs
 - Audio: procedural engine/prop sound driven by RPM and load; wind and gunfire
 
 **Acceptance:** both aircraft meet §7.4 tolerances; a pilot can complete a 30-minute
@@ -109,7 +109,7 @@ sortie with engine management; deterministic replays reproduce exactly.
 - [ ] Physical sky, sun/moon, SDFGI, volumetric fog, weather presets
 - Scanned PBR material library; aircraft exterior + cockpit at final quality
 - Post-processing stack, quality presets, benchmark scene
-- Damage/impact effects, tracers, smoke,fire, contrails
+- [x] Damage/impact effects, tracers, smoke, fire, fleet contrails and wingtip vortices (all 26 aircraft)
 
 **Acceptance:** 1080p/60 FPS on GTX 1060 6 GB at "high"; < 4 GB VRAM; no visible LOD
 popping in normal flight; an external art review calls it "convincing".

@@ -1,0 +1,937 @@
+using System;
+using System.Globalization;
+using System.Text;
+using Godot;
+using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Control;
+
+namespace IronSkies.Game;
+
+/// <summary>
+/// Compact procedural Canvas2D engine &amp; management instrument cluster for the 2D HUD.
+/// Displays throttle/WEP, RPM, boost/manifold (psi/inHg/ata) or jet EGT, coolant/oil
+/// danger bands, supercharger stage (M/S), fuel &amp; drop-tank status, multi-engine health,
+/// and radiator/prop/mixture/gear/flaps/trim controls with zero per-frame allocations.
+/// </summary>
+public sealed partial class HudEnginePanel : Control
+{
+    private const float PanelWidth = 348.0f;
+    private const float SingleEngineHeight = 166.0f;
+    private const float MultiEngineHeight = 204.0f;
+    private const float MarginPx = 18.0f;
+
+    private static readonly Color BgColor = new(0.03f, 0.045f, 0.055f, 0.80f);
+    private static readonly Color CellBgColor = new(0.055f, 0.075f, 0.09f, 0.85f);
+    private static readonly Color BorderColor = new(0.26f, 0.36f, 0.33f, 0.90f);
+    private static readonly Color DividerColor = new(0.20f, 0.28f, 0.26f, 0.65f);
+    private static readonly Color DialBgColor = new(0.025f, 0.035f, 0.042f, 0.94f);
+    private static readonly Color TrackColor = new(0.16f, 0.21f, 0.20f, 0.85f);
+    private static readonly Color TextColor = new(0.90f, 0.94f, 0.88f);
+    private static readonly Color MutedColor = new(0.62f, 0.70f, 0.66f);
+    private static readonly Color NormalColor = new(0.32f, 0.86f, 0.48f);
+    private static readonly Color CautionColor = new(0.98f, 0.76f, 0.22f);
+    private static readonly Color DangerColor = new(0.98f, 0.28f, 0.24f);
+    private static readonly Color WepColor = new(1.00f, 0.44f, 0.14f);
+    private static readonly Color DropTankColor = new(0.36f, 0.80f, 0.98f);
+    private static readonly Color NeedleColor = new(0.98f, 0.88f, 0.42f);
+
+    private static readonly string[] PercentStrings = BuildPercentTable();
+    private static readonly string[] EngineLabels = { "E1", "E2", "E3", "E4", "E5", "E6" };
+
+    private struct EngineRowCache
+    {
+        public int QuantizedRpm;
+        public string RpmText;
+        public string LabelText;
+        public string StatusText;
+        public float RpmFraction;
+        public GaugeBand RpmBand;
+        public GaugeBand ThermalBand;
+        public bool Abnormal;
+    }
+
+    private HudEngineGaugeModel? _model;
+    private Font _font = null!;
+    private readonly StringBuilder _sb = new(64);
+    private EngineRowCache[] _engineRows = Array.Empty<EngineRowCache>();
+
+    private bool _hasSnapshot;
+    private string _headerText = "ENGINE";
+    private string _rpmText = "0";
+    private string _boostText = "0.0 psi";
+    private string _manifoldSubText = "0\" / 0.0a";
+    private string _egtDialText = "0°C";
+    private string _throttleText = "0%";
+    private string _coolantText = "0°C";
+    private string _oilText = "0°C";
+    private string _jetSpoolText = "0%";
+    private string _fuelText = "100%";
+    private string _radiatorText = "50%";
+    private string _propText = "0%";
+    private string _mixText = "85%";
+    private string _flapsText = "0%";
+    private string _gearText = "DN";
+    private string _trimText = "E+0.00 A— R+0.00";
+    private string _stageBadgeText = "M";
+    private string _alertBadgeText = "";
+    private Color _alertBadgeColor = NormalColor;
+
+    private int _qThrottle = int.MinValue;
+    private int _qRpm = int.MinValue;
+    private int _qBoostTenths = int.MinValue;
+    private int _qManifoldInt = int.MinValue;
+    private int _qAtaTenths = int.MinValue;
+    private int _qCoolant = int.MinValue;
+    private int _qOil = int.MinValue;
+    private int _qEgt = int.MinValue;
+    private int _qJetSpool = int.MinValue;
+    private int _qFuelPct = int.MinValue;
+    private int _qFuelKg = int.MinValue;
+    private int _qDropKg = int.MinValue;
+    private bool _qDropFeeding;
+    private bool _qLowFuel;
+    private int _qRad = int.MinValue;
+    private int _qProp = int.MinValue;
+    private int _qMix = int.MinValue;
+    private int _qFlaps = int.MinValue;
+    private GearIndicatorState _qGear = (GearIndicatorState)(-1);
+    private int _qTrimE = int.MinValue;
+    private int _qTrimA = int.MinValue;
+    private int _qTrimR = int.MinValue;
+    private SuperchargerStage _qStage = (SuperchargerStage)(-1);
+    private int _qAlertCode = int.MinValue;
+    private int _qBandCode = int.MinValue;
+
+    private float _cachedScale = -1.0f;
+    private Vector2 _cachedViewport = new(-1.0f, -1.0f);
+
+    public override void _Ready()
+    {
+        MouseFilter = MouseFilterEnum.Ignore;
+        _font = ThemeDB.FallbackFont;
+        Size = new Vector2(PanelWidth, SingleEngineHeight);
+    }
+
+    public void Bind(AircraftDefinition definition)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        _model = new HudEngineGaugeModel(definition);
+        int count = _model.EngineCount;
+        float height = count > 1 ? MultiEngineHeight : SingleEngineHeight;
+        Size = new Vector2(PanelWidth, height);
+
+        bool anyJet = false;
+        EngineDefinition[] units = definition.EngineUnits;
+        for (int i = 0; i < units.Length; i++)
+        {
+            if (units[i].IsJet)
+            {
+                anyJet = true;
+                break;
+            }
+        }
+
+        _headerText = count switch
+        {
+            1 => anyJet ? "TURBOJET" : "ENGINE",
+            2 => anyJet ? "TURBOJETS ×2" : "ENGINES ×2",
+            3 => anyJet ? "TURBOJETS ×3" : "ENGINES ×3",
+            _ => anyJet ? "TURBOJETS ×4" : "ENGINES ×4",
+        };
+
+        _engineRows = new EngineRowCache[count];
+        for (int i = 0; i < count; i++)
+        {
+            _engineRows[i] = new EngineRowCache
+            {
+                QuantizedRpm = int.MinValue,
+                RpmText = "0",
+                LabelText = i < EngineLabels.Length ? EngineLabels[i] : "E",
+                StatusText = "OK",
+            };
+        }
+
+        ResetQuantizedCache();
+        _cachedScale = -1.0f;
+    }
+
+    /// <summary>
+    /// Updates the underlying engine-free model, refreshes screen placement for the
+    /// current <paramref name="hudScale"/>, and queues a redraw only when quantized
+    /// instrument values actually change.
+    /// </summary>
+    public void SyncFrom(
+        AircraftSimulator sim, in Controls controls, float hudScale, Vector2 viewportSize)
+    {
+        if (_model is null)
+        {
+            Bind(sim.Definition);
+        }
+
+        HudEngineGaugeModel model = _model!;
+        UpdatePlacement(hudScale, viewportSize);
+        model.Update(sim, in controls);
+
+        bool dirty = !_hasSnapshot;
+
+        int qThr = (int)Math.Round(model.ThrottlePercent);
+        if (qThr != _qThrottle)
+        {
+            _qThrottle = qThr;
+            _throttleText = model.IsWep
+                ? FormatIntSuffix(qThr, "% WEP")
+                : LookupPercent(qThr);
+            dirty = true;
+        }
+
+        int qRpm = (int)Math.Round(model.PrimaryRpm / 10.0) * 10;
+        if (qRpm != _qRpm)
+        {
+            _qRpm = qRpm;
+            _rpmText = FormatInt(qRpm);
+            dirty = true;
+        }
+
+        if (!model.HasJetEngines)
+        {
+            int qBoost = (int)Math.Round(model.PrimaryBoostPsi * 10.0);
+            if (qBoost != _qBoostTenths)
+            {
+                _qBoostTenths = qBoost;
+                _boostText = FormatSignedTenths(qBoost, " psi");
+                dirty = true;
+            }
+
+            int qMap = (int)Math.Round(model.PrimaryManifoldInHg);
+            int qAta = (int)Math.Round(model.PrimaryManifoldAta * 10.0);
+            if (qMap != _qManifoldInt || qAta != _qAtaTenths)
+            {
+                _qManifoldInt = qMap;
+                _qAtaTenths = qAta;
+                _manifoldSubText = FormatManifoldSub(qMap, qAta);
+                dirty = true;
+            }
+
+            int qClt = (int)Math.Round(model.MaxCoolantC);
+            if (qClt != _qCoolant)
+            {
+                _qCoolant = qClt;
+                _coolantText = FormatIntSuffix(qClt, "°C");
+                dirty = true;
+            }
+
+            int qOil = (int)Math.Round(model.MaxOilC);
+            if (qOil != _qOil)
+            {
+                _qOil = qOil;
+                _oilText = FormatIntSuffix(qOil, "°C");
+                dirty = true;
+            }
+        }
+        else
+        {
+            int qEgt = (int)Math.Round(model.MaxEgtC);
+            if (qEgt != _qEgt)
+            {
+                _qEgt = qEgt;
+                _egtDialText = FormatIntSuffix(qEgt, "°C");
+                dirty = true;
+            }
+
+            int qSpool = (int)Math.Round(model.PrimaryRpmFraction * 100.0);
+            if (qSpool != _qJetSpool)
+            {
+                _qJetSpool = qSpool;
+                _jetSpoolText = model.FlamedOutEngineCount > 0 ? "FLM" : LookupPercent(qSpool);
+                dirty = true;
+            }
+        }
+
+        int qFuelPct = (int)Math.Round(model.FuelRemainingPercent);
+        int qFuelKg = (int)Math.Round(model.MainFuelKg);
+        int qDropKg = (int)Math.Round(model.DropTankFuelKg);
+        if (qFuelPct != _qFuelPct || qFuelKg != _qFuelKg || qDropKg != _qDropKg
+            || model.IsFeedingDropTank != _qDropFeeding || model.IsLowFuel != _qLowFuel)
+        {
+            _qFuelPct = qFuelPct;
+            _qFuelKg = qFuelKg;
+            _qDropKg = qDropKg;
+            _qDropFeeding = model.IsFeedingDropTank;
+            _qLowFuel = model.IsLowFuel;
+            _fuelText = FormatFuelText(qFuelPct, qFuelKg, qDropKg, model.IsFeedingDropTank);
+            dirty = true;
+        }
+
+        int qRad = (int)Math.Round(model.RadiatorPercent);
+        if (qRad != _qRad)
+        {
+            _qRad = qRad;
+            _radiatorText = LookupPercent(qRad);
+            dirty = true;
+        }
+
+        int qProp = (int)Math.Round(model.PropPitchPercent);
+        if (qProp != _qProp)
+        {
+            _qProp = qProp;
+            _propText = model.HasJetEngines ? "—" : LookupPercent(qProp);
+            dirty = true;
+        }
+
+        int qMix = (int)Math.Round(model.MixturePercent);
+        if (qMix != _qMix)
+        {
+            _qMix = qMix;
+            _mixText = LookupPercent(qMix);
+            dirty = true;
+        }
+
+        int qFlaps = (int)Math.Round(model.FlapsPercent);
+        if (qFlaps != _qFlaps)
+        {
+            _qFlaps = qFlaps;
+            _flapsText = LookupPercent(qFlaps);
+            dirty = true;
+        }
+
+        if (model.GearState != _qGear)
+        {
+            _qGear = model.GearState;
+            _gearText = model.GearState switch
+            {
+                GearIndicatorState.Down => "DN",
+                GearIndicatorState.Up => "UP",
+                _ => "TR",
+            };
+            dirty = true;
+        }
+
+        int qTE = model.TrimElevatorFitted ? (int)Math.Round(model.TrimElevator * 100.0) : int.MinValue + 1;
+        int qTA = model.TrimAileronFitted ? (int)Math.Round(model.TrimAileron * 100.0) : int.MinValue + 1;
+        int qTR = model.TrimRudderFitted ? (int)Math.Round(model.TrimRudder * 100.0) : int.MinValue + 1;
+        if (qTE != _qTrimE || qTA != _qTrimA || qTR != _qTrimR)
+        {
+            _qTrimE = qTE;
+            _qTrimA = qTA;
+            _qTrimR = qTR;
+            _trimText = FormatTrimSummary(model);
+            dirty = true;
+        }
+
+        if (model.SuperchargerStage != _qStage)
+        {
+            _qStage = model.SuperchargerStage;
+            _stageBadgeText = model.SuperchargerStage switch
+            {
+                SuperchargerStage.High => "S/C S",
+                SuperchargerStage.Medium => "S/C M",
+                _ => "JET",
+            };
+            dirty = true;
+        }
+
+        int alertCode = ComputeAlertCode(model);
+        if (alertCode != _qAlertCode)
+        {
+            _qAlertCode = alertCode;
+            UpdateAlertBadge(model);
+            dirty = true;
+        }
+
+        int bandCode = ((int)model.OverallBand)
+            | ((int)model.PrimaryRpmBand << 2)
+            | ((int)model.WorstCoolantBand << 4)
+            | ((int)model.WorstOilBand << 6)
+            | ((int)model.WorstEgtBand << 8)
+            | ((int)model.FuelBand << 10)
+            | (model.IsWep ? 1 << 12 : 0)
+            | (model.IsBoostActive ? 1 << 13 : 0)
+            | (model.HasEngineAsymmetry ? 1 << 14 : 0);
+        if (bandCode != _qBandCode)
+        {
+            _qBandCode = bandCode;
+            dirty = true;
+        }
+
+        if (model.EngineCount > 1)
+        {
+            for (int i = 0; i < model.EngineCount && i < _engineRows.Length; i++)
+            {
+                EngineGaugeState eng = model.GetEngine(i);
+                int eRpm = (int)Math.Round(eng.Rpm / 10.0) * 10;
+                bool abnormal = eng.Failed || eng.Feathered || eng.FlamedOut || eng.Windmilling;
+                string status = eng.FlamedOut ? "FLM"
+                    : eng.Feathered ? "FTHR"
+                    : eng.Windmilling ? "WMIL"
+                    : eng.Failed ? "FAIL"
+                    : "OK";
+                if (eRpm != _engineRows[i].QuantizedRpm
+                    || _engineRows[i].StatusText != status
+                    || _engineRows[i].RpmBand != eng.RpmBand
+                    || _engineRows[i].ThermalBand != eng.ThermalBand)
+                {
+                    _engineRows[i].QuantizedRpm = eRpm;
+                    _engineRows[i].RpmText = FormatInt(eRpm);
+                    _engineRows[i].StatusText = status;
+                    _engineRows[i].RpmFraction = (float)eng.RpmFraction;
+                    _engineRows[i].RpmBand = eng.RpmBand;
+                    _engineRows[i].ThermalBand = eng.ThermalBand;
+                    _engineRows[i].Abnormal = abnormal;
+                    dirty = true;
+                }
+            }
+        }
+
+        _hasSnapshot = true;
+        if (dirty)
+        {
+            QueueRedraw();
+        }
+    }
+
+    public override void _Draw()
+    {
+        if (_model is null || !_hasSnapshot)
+        {
+            return;
+        }
+
+        HudEngineGaugeModel m = _model;
+        float height = Size.Y;
+
+        // Background card & perimeter border
+        DrawRect(new Rect2(0.0f, 0.0f, PanelWidth, height), BgColor);
+        Color accent = m.HasAnyWarning ? DangerColor : BandColor(m.OverallBand);
+        DrawRect(new Rect2(0.0f, 0.0f, PanelWidth, 2.0f), accent);
+        DrawRect(new Rect2(0.5f, 0.5f, PanelWidth - 1.0f, height - 1.0f), BorderColor, filled: false, width: 1.0f);
+
+        // Header strip
+        DrawString(_font, new Vector2(10.0f, 16.0f), _headerText,
+            HorizontalAlignment.Left, -1, 11, TextColor);
+
+        float rightCursor = PanelWidth - 8.0f;
+        if (_alertBadgeText.Length > 0)
+        {
+            rightCursor -= DrawBadge(rightCursor, 4.0f, _alertBadgeText, _alertBadgeColor) + 5.0f;
+        }
+
+        Color stageColor = m.SuperchargerStage switch
+        {
+            SuperchargerStage.High => CautionColor,
+            SuperchargerStage.Medium => NormalColor,
+            _ => DropTankColor,
+        };
+        DrawBadge(rightCursor, 4.0f, _stageBadgeText, stageColor);
+
+        DrawLine(new Vector2(8.0f, 22.0f), new Vector2(PanelWidth - 8.0f, 22.0f), DividerColor, 1.0f);
+
+        // Left Arc Gauge: RPM
+        DrawArcDial(
+            center: new Vector2(52.0f, 64.0f),
+            radius: 29.0f,
+            fraction: (float)Math.Clamp(m.PrimaryRpmFraction / 1.05, 0.0, 1.0),
+            cautionStart: 0.95f / 1.05f,
+            dangerStart: 1.00f / 1.05f,
+            needleBand: m.PrimaryRpmBand,
+            valueText: _rpmText,
+            subText: "RPM");
+
+        // Middle Arc Gauge: Boost/Manifold (Piston) or EGT (Jet)
+        if (!m.HasJetEngines)
+        {
+            DrawArcDial(
+                center: new Vector2(130.0f, 64.0f),
+                radius: 29.0f,
+                fraction: (float)Math.Clamp(m.PrimaryManifoldFraction, 0.0, 1.0),
+                cautionStart: 0.82f,
+                dangerStart: 0.96f,
+                needleBand: m.IsWep ? GaugeBand.Danger : m.IsBoostActive ? GaugeBand.Caution : GaugeBand.Normal,
+                valueText: _boostText,
+                subText: _manifoldSubText);
+        }
+        else
+        {
+            float egtFrac = (float)Math.Clamp(m.MaxEgtC / 900.0, 0.0, 1.0);
+            DrawArcDial(
+                center: new Vector2(130.0f, 64.0f),
+                radius: 29.0f,
+                fraction: egtFrac,
+                cautionStart: 675.0f / 900.0f,
+                dangerStart: 750.0f / 900.0f,
+                needleBand: m.WorstEgtBand,
+                valueText: _egtDialText,
+                subText: "EGT");
+        }
+
+        // Right-side compact bar gauges
+        float barRowX = 176.0f;
+        float barX = 208.0f;
+        float barW = 68.0f;
+        float valX = 281.0f;
+
+        // 1. Throttle / WEP
+        float thrFrac = (float)Math.Clamp(m.ThrottleFraction, 0.0, 1.0);
+        Color thrColor = m.IsWep ? WepColor : m.IsBoostActive ? CautionColor : NormalColor;
+        DrawBarRow(barRowX, 34.0f, barX, barW, valX, "THR", thrFrac,
+            m.IsWep ? (float)Math.Clamp((m.ThrottleFraction - 1.0) / 0.2, 0.0, 1.0) : 0.0f,
+            thrColor, _throttleText, TextColor);
+
+        if (!m.HasJetEngines)
+        {
+            // 2. Coolant
+            float cltFrac = m.CoolantMaxLimitC > 0.0
+                ? (float)Math.Clamp(m.MaxCoolantC / (m.CoolantMaxLimitC * 1.15), 0.0, 1.0)
+                : 0.0f;
+            Color cltColor = BandColor(m.WorstCoolantBand);
+            DrawBarRow(barRowX, 55.0f, barX, barW, valX, "CLT", cltFrac, 0.0f,
+                cltColor, _coolantText, m.WorstCoolantBand == GaugeBand.Normal ? TextColor : cltColor);
+
+            // 3. Oil
+            float oilFrac = m.OilMaxLimitC > 0.0
+                ? (float)Math.Clamp(m.MaxOilC / (m.OilMaxLimitC * 1.15), 0.0, 1.0)
+                : 0.0f;
+            Color oilColor = BandColor(m.WorstOilBand);
+            DrawBarRow(barRowX, 76.0f, barX, barW, valX, "OIL", oilFrac, 0.0f,
+                oilColor, _oilText, m.WorstOilBand == GaugeBand.Normal ? TextColor : oilColor);
+        }
+        else
+        {
+            // 2. EGT bar
+            float egtFrac = (float)Math.Clamp(m.MaxEgtC / 900.0, 0.0, 1.0);
+            Color egtColor = BandColor(m.WorstEgtBand);
+            DrawBarRow(barRowX, 55.0f, barX, barW, valX, "EGT", egtFrac, 0.0f,
+                egtColor, _egtDialText, m.WorstEgtBand == GaugeBand.Normal ? TextColor : egtColor);
+
+            // 3. Spool %
+            Color splColor = m.FlamedOutEngineCount > 0 ? DangerColor : BandColor(m.PrimaryRpmBand);
+            DrawBarRow(barRowX, 76.0f, barX, barW, valX, "SPL",
+                (float)Math.Clamp(m.PrimaryRpmFraction, 0.0, 1.0), 0.0f,
+                splColor, _jetSpoolText, m.FlamedOutEngineCount > 0 ? DangerColor : TextColor);
+        }
+
+        // 4. Fuel + Drop tank
+        Color fuelBarColor = m.IsFeedingDropTank ? DropTankColor : BandColor(m.FuelBand);
+        Color fuelValColor = m.IsLowFuel ? DangerColor : m.IsFeedingDropTank ? DropTankColor : TextColor;
+        DrawBarRow(barRowX, 97.0f, barX, barW, valX,
+            m.IsFeedingDropTank ? "DRP" : "FUEL",
+            (float)Math.Clamp(m.FuelRemainingFraction, 0.0, 1.0), 0.0f,
+            fuelBarColor, _fuelText, fuelValColor);
+
+        float nextY = 114.0f;
+
+        // Multi-engine strip (2..4 engines)
+        if (m.EngineCount > 1)
+        {
+            DrawLine(new Vector2(8.0f, nextY), new Vector2(PanelWidth - 8.0f, nextY), DividerColor, 1.0f);
+            float stripTop = nextY + 4.0f;
+            float stripHeight = 30.0f;
+            int n = _engineRows.Length;
+            float gap = 5.0f;
+            float cellW = (PanelWidth - 16.0f - gap * (n - 1)) / n;
+
+            for (int i = 0; i < n; i++)
+            {
+                ref readonly EngineRowCache row = ref _engineRows[i];
+                float cx = 8.0f + i * (cellW + gap);
+                DrawRect(new Rect2(cx, stripTop, cellW, stripHeight), CellBgColor);
+
+                GaugeBand cellBand = row.Abnormal ? GaugeBand.Danger
+                    : (int)row.ThermalBand >= (int)row.RpmBand ? row.ThermalBand : row.RpmBand;
+                Color cellBorder = cellBand == GaugeBand.Normal ? DividerColor : BandColor(cellBand);
+                DrawRect(new Rect2(cx + 0.5f, stripTop + 0.5f, cellW - 1.0f, stripHeight - 1.0f),
+                    cellBorder, filled: false, width: 1.0f);
+
+                DrawString(_font, new Vector2(cx + 4.0f, stripTop + 11.0f), row.LabelText,
+                    HorizontalAlignment.Left, -1, 10, MutedColor);
+
+                Color statusColor = row.Abnormal ? DangerColor : BandColor(row.ThermalBand);
+                if (row.Abnormal)
+                {
+                    DrawString(_font, new Vector2(cx + 24.0f, stripTop + 11.0f), row.StatusText,
+                        HorizontalAlignment.Left, -1, 9, DangerColor);
+                }
+                else
+                {
+                    DrawCircle(new Vector2(cx + cellW - 7.0f, stripTop + 7.5f), 3.0f, statusColor);
+                }
+
+                // Mini RPM bar & readout
+                float miniBarW = cellW - 8.0f;
+                float miniBarY = stripTop + 15.0f;
+                DrawRect(new Rect2(cx + 4.0f, miniBarY, miniBarW, 4.0f), TrackColor);
+                float fillW = miniBarW * Math.Clamp(row.RpmFraction, 0.0f, 1.0f);
+                if (fillW > 0.5f)
+                {
+                    DrawRect(new Rect2(cx + 4.0f, miniBarY, fillW, 4.0f), BandColor(row.RpmBand));
+                }
+
+                DrawString(_font, new Vector2(cx + 4.0f, stripTop + 28.0f), row.RpmText,
+                    HorizontalAlignment.Left, -1, 10, row.Abnormal ? DangerColor : TextColor);
+            }
+
+            nextY += 38.0f;
+        }
+
+        // Bottom Controls & Airframe Summary
+        DrawLine(new Vector2(8.0f, nextY), new Vector2(PanelWidth - 8.0f, nextY), DividerColor, 1.0f);
+
+        float ctrlY = nextY + 17.0f;
+        DrawMiniControlBar(10.0f, ctrlY, "RAD", (float)(m.RadiatorPercent * 0.01), _radiatorText, NormalColor);
+        DrawMiniControlBar(122.0f, ctrlY, "PROP", (float)(m.PropPitchPercent * 0.01), _propText,
+            m.HasJetEngines ? MutedColor : DropTankColor);
+        DrawMiniControlBar(234.0f, ctrlY, "MIX", (float)(m.MixturePercent * 0.01), _mixText, CautionColor);
+
+        float airY = nextY + 37.0f;
+        DrawString(_font, new Vector2(10.0f, airY), "GEAR", HorizontalAlignment.Left, -1, 10, MutedColor);
+        Color gearColor = m.GearState switch
+        {
+            GearIndicatorState.Down => NormalColor,
+            GearIndicatorState.Transit => CautionColor,
+            _ => MutedColor,
+        };
+        DrawString(_font, new Vector2(40.0f, airY), _gearText, HorizontalAlignment.Left, -1, 11, gearColor);
+
+        DrawString(_font, new Vector2(72.0f, airY), "FLAP", HorizontalAlignment.Left, -1, 10, MutedColor);
+        Color flapColor = m.FlapsPercent > 1.0 ? DropTankColor : MutedColor;
+        DrawString(_font, new Vector2(102.0f, airY), _flapsText, HorizontalAlignment.Left, -1, 11, flapColor);
+
+        DrawString(_font, new Vector2(144.0f, airY), "TRIM", HorizontalAlignment.Left, -1, 10, MutedColor);
+        DrawString(_font, new Vector2(174.0f, airY), _trimText, HorizontalAlignment.Left, -1, 11, TextColor);
+    }
+
+    private void DrawArcDial(
+        Vector2 center,
+        float radius,
+        float fraction,
+        float cautionStart,
+        float dangerStart,
+        GaugeBand needleBand,
+        string valueText,
+        string subText)
+    {
+        const float startDeg = 150.0f;
+        const float sweepDeg = 240.0f;
+        float startRad = Mathf.DegToRad(startDeg);
+        float endRad = Mathf.DegToRad(startDeg + sweepDeg);
+
+        DrawCircle(center, radius, DialBgColor);
+        DrawArc(center, radius - 2.0f, startRad, endRad, 28, TrackColor, 3.5f, true);
+
+        float cautionRad = Mathf.DegToRad(startDeg + sweepDeg * cautionStart);
+        float dangerRad = Mathf.DegToRad(startDeg + sweepDeg * dangerStart);
+        DrawArc(center, radius - 2.0f, startRad, cautionRad, 18, NormalColor, 3.0f, true);
+        DrawArc(center, radius - 2.0f, cautionRad, dangerRad, 8, CautionColor, 3.0f, true);
+        DrawArc(center, radius - 2.0f, dangerRad, endRad, 6, DangerColor, 3.5f, true);
+
+        for (int i = 0; i <= 6; i++)
+        {
+            float angle = Mathf.DegToRad(startDeg + sweepDeg * i / 6.0f);
+            Vector2 dir = new(Mathf.Cos(angle), Mathf.Sin(angle));
+            DrawLine(center + dir * (radius - 7.5f), center + dir * (radius - 3.5f), MutedColor, 1.2f, true);
+        }
+
+        float needleAngle = Mathf.DegToRad(startDeg + sweepDeg * Math.Clamp(fraction, 0.0f, 1.0f));
+        Vector2 needleDir = new(Mathf.Cos(needleAngle), Mathf.Sin(needleAngle));
+        Color nColor = needleBand == GaugeBand.Normal ? NeedleColor : BandColor(needleBand);
+        DrawLine(center - needleDir * 4.0f, center + needleDir * (radius - 7.0f), nColor, 2.2f, true);
+        DrawCircle(center, 3.0f, nColor);
+
+        const float halfTextW = 38.0f;
+        DrawString(_font, center + new Vector2(-halfTextW, 21.0f), valueText,
+            HorizontalAlignment.Center, halfTextW * 2.0f, 10, nColor);
+        DrawString(_font, center + new Vector2(-halfTextW, 33.0f), subText,
+            HorizontalAlignment.Center, halfTextW * 2.0f, 9, MutedColor);
+    }
+
+    private void DrawBarRow(
+        float labelX,
+        float baselineY,
+        float barX,
+        float barW,
+        float valX,
+        string label,
+        float fraction,
+        float wepExtraFraction,
+        Color barColor,
+        string valueText,
+        Color valueColor)
+    {
+        DrawString(_font, new Vector2(labelX, baselineY), label,
+            HorizontalAlignment.Left, -1, 10, MutedColor);
+
+        float barY = baselineY - 8.0f;
+        DrawRect(new Rect2(barX, barY, barW, 8.0f), TrackColor);
+        float fill = barW * Math.Clamp(fraction, 0.0f, 1.0f);
+        if (fill > 0.5f)
+        {
+            DrawRect(new Rect2(barX, barY, fill, 8.0f), barColor);
+        }
+
+        if (wepExtraFraction > 0.0f)
+        {
+            float wepW = Math.Max(4.0f, 10.0f * Math.Clamp(wepExtraFraction, 0.0f, 1.0f));
+            DrawRect(new Rect2(barX + barW - wepW, barY - 1.0f, wepW, 10.0f), WepColor);
+        }
+
+        DrawString(_font, new Vector2(valX, baselineY), valueText,
+            HorizontalAlignment.Left, -1, 10, valueColor);
+    }
+
+    private void DrawMiniControlBar(
+        float x, float baselineY, string label, float fraction, string valueText, Color barColor)
+    {
+        DrawString(_font, new Vector2(x, baselineY), label, HorizontalAlignment.Left, -1, 10, MutedColor);
+        float barX = x + 34.0f;
+        float barY = baselineY - 7.0f;
+        const float barW = 32.0f;
+        DrawRect(new Rect2(barX, barY, barW, 6.0f), TrackColor);
+        float fill = barW * Math.Clamp(fraction, 0.0f, 1.0f);
+        if (fill > 0.5f)
+        {
+            DrawRect(new Rect2(barX, barY, fill, 6.0f), barColor);
+        }
+
+        DrawString(_font, new Vector2(barX + barW + 4.0f, baselineY), valueText,
+            HorizontalAlignment.Left, -1, 10, TextColor);
+    }
+
+    private float DrawBadge(float rightEdgeX, float topY, string text, Color color)
+    {
+        float width = Math.Max(28.0f, text.Length * 6.5f + 10.0f);
+        float x = rightEdgeX - width;
+        DrawRect(new Rect2(x, topY, width, 14.0f), new Color(color.R, color.G, color.B, 0.18f));
+        DrawRect(new Rect2(x + 0.5f, topY + 0.5f, width - 1.0f, 13.0f), color, filled: false, width: 1.0f);
+        DrawString(_font, new Vector2(x, topY + 11.0f), text,
+            HorizontalAlignment.Center, width, 9, color);
+        return width;
+    }
+
+    private void UpdatePlacement(float hudScale, Vector2 viewportSize)
+    {
+        float s = Mathf.Clamp(hudScale, 0.8f, 1.6f);
+        if (Mathf.Abs(s - _cachedScale) < 0.001f && _cachedViewport == viewportSize)
+        {
+            return;
+        }
+
+        _cachedScale = s;
+        _cachedViewport = viewportSize;
+        Scale = new Vector2(s, s);
+        Position = new Vector2(
+            Mathf.Max(MarginPx, viewportSize.X - Size.X * s - MarginPx),
+            Mathf.Max(MarginPx, viewportSize.Y - Size.Y * s - MarginPx));
+    }
+
+    private void UpdateAlertBadge(HudEngineGaugeModel m)
+    {
+        if (m.FlamedOutEngineCount > 0)
+        {
+            _alertBadgeText = "FLAMEOUT";
+            _alertBadgeColor = DangerColor;
+        }
+        else if (m.FailedEngineCount > 0)
+        {
+            _alertBadgeText = "ENG FAIL";
+            _alertBadgeColor = DangerColor;
+        }
+        else if (m.IsOverheating)
+        {
+            _alertBadgeText = "OVERHEAT";
+            _alertBadgeColor = DangerColor;
+        }
+        else if (m.IsLowFuel)
+        {
+            _alertBadgeText = "LOW FUEL";
+            _alertBadgeColor = DangerColor;
+        }
+        else if (m.IsWep)
+        {
+            _alertBadgeText = "WEP";
+            _alertBadgeColor = WepColor;
+        }
+        else if (m.IsBoostActive)
+        {
+            _alertBadgeText = "BOOST";
+            _alertBadgeColor = CautionColor;
+        }
+        else if (m.IsFeedingDropTank)
+        {
+            _alertBadgeText = "DROP";
+            _alertBadgeColor = DropTankColor;
+        }
+        else if (m.HasEngineAsymmetry)
+        {
+            _alertBadgeText = "ASYM";
+            _alertBadgeColor = CautionColor;
+        }
+        else
+        {
+            _alertBadgeText = "";
+            _alertBadgeColor = NormalColor;
+        }
+    }
+
+    private static int ComputeAlertCode(HudEngineGaugeModel m) =>
+        m.FlamedOutEngineCount > 0 ? 1
+        : m.FailedEngineCount > 0 ? 2
+        : m.IsOverheating ? 3
+        : m.IsLowFuel ? 4
+        : m.IsWep ? 5
+        : m.IsBoostActive ? 6
+        : m.IsFeedingDropTank ? 7
+        : m.HasEngineAsymmetry ? 8
+        : 0;
+
+    private static Color BandColor(GaugeBand band) => band switch
+    {
+        GaugeBand.Danger => DangerColor,
+        GaugeBand.Caution => CautionColor,
+        _ => NormalColor,
+    };
+
+    private void ResetQuantizedCache()
+    {
+        _hasSnapshot = false;
+        _qThrottle = int.MinValue;
+        _qRpm = int.MinValue;
+        _qBoostTenths = int.MinValue;
+        _qManifoldInt = int.MinValue;
+        _qAtaTenths = int.MinValue;
+        _qCoolant = int.MinValue;
+        _qOil = int.MinValue;
+        _qEgt = int.MinValue;
+        _qJetSpool = int.MinValue;
+        _qFuelPct = int.MinValue;
+        _qFuelKg = int.MinValue;
+        _qDropKg = int.MinValue;
+        _qRad = int.MinValue;
+        _qProp = int.MinValue;
+        _qMix = int.MinValue;
+        _qFlaps = int.MinValue;
+        _qGear = (GearIndicatorState)(-1);
+        _qTrimE = int.MinValue;
+        _qTrimA = int.MinValue;
+        _qTrimR = int.MinValue;
+        _qStage = (SuperchargerStage)(-1);
+        _qAlertCode = int.MinValue;
+        _qBandCode = int.MinValue;
+    }
+
+    private string LookupPercent(int pct) =>
+        (uint)pct < (uint)PercentStrings.Length ? PercentStrings[pct] : FormatIntSuffix(pct, "%");
+
+    private string FormatInt(int value)
+    {
+        _sb.Clear();
+        AppendFormatted(_sb, value, "0");
+        return _sb.ToString();
+    }
+
+    private string FormatIntSuffix(int value, string suffix)
+    {
+        _sb.Clear();
+        AppendFormatted(_sb, value, "0");
+        _sb.Append(suffix);
+        return _sb.ToString();
+    }
+
+    private string FormatSignedTenths(int tenths, string suffix)
+    {
+        _sb.Clear();
+        if (tenths >= 0)
+        {
+            _sb.Append('+');
+        }
+        else
+        {
+            _sb.Append('-');
+            tenths = -tenths;
+        }
+
+        AppendFormatted(_sb, tenths / 10, "0");
+        _sb.Append('.');
+        AppendFormatted(_sb, tenths % 10, "0");
+        _sb.Append(suffix);
+        return _sb.ToString();
+    }
+
+    private string FormatManifoldSub(int inHgInt, int ataTenths)
+    {
+        _sb.Clear();
+        AppendFormatted(_sb, inHgInt, "0");
+        _sb.Append("\" ");
+        AppendFormatted(_sb, ataTenths / 10, "0");
+        _sb.Append('.');
+        AppendFormatted(_sb, ataTenths % 10, "0");
+        _sb.Append('a');
+        return _sb.ToString();
+    }
+
+    private string FormatFuelText(int pct, int mainKg, int dropKg, bool feedingDrop)
+    {
+        _sb.Clear();
+        if (feedingDrop)
+        {
+            AppendFormatted(_sb, pct, "0");
+            _sb.Append("% +");
+            AppendFormatted(_sb, dropKg, "0");
+            _sb.Append('k');
+        }
+        else
+        {
+            AppendFormatted(_sb, pct, "0");
+            _sb.Append("% ");
+            AppendFormatted(_sb, mainKg, "0");
+            _sb.Append('k');
+        }
+
+        return _sb.ToString();
+    }
+
+    private string FormatTrimSummary(HudEngineGaugeModel m)
+    {
+        _sb.Clear();
+        _sb.Append('E');
+        AppendTrimValue(_sb, m.TrimElevatorFitted, m.TrimElevator);
+        _sb.Append(" A");
+        AppendTrimValue(_sb, m.TrimAileronFitted, m.TrimAileron);
+        _sb.Append(" R");
+        AppendTrimValue(_sb, m.TrimRudderFitted, m.TrimRudder);
+        return _sb.ToString();
+    }
+
+    private static void AppendTrimValue(StringBuilder sb, bool fitted, double value)
+    {
+        if (!fitted)
+        {
+            sb.Append('—');
+            return;
+        }
+
+        Span<char> buffer = stackalloc char[16];
+        if (value.TryFormat(buffer, out int written, "+0.00;-0.00;0.00", CultureInfo.InvariantCulture))
+        {
+            sb.Append(buffer[..written]);
+        }
+    }
+
+    private static void AppendFormatted(StringBuilder sb, int value, ReadOnlySpan<char> format)
+    {
+        Span<char> buffer = stackalloc char[16];
+        if (value.TryFormat(buffer, out int written, format, CultureInfo.InvariantCulture))
+        {
+            sb.Append(buffer[..written]);
+        }
+    }
+
+    private static string[] BuildPercentTable()
+    {
+        var table = new string[131];
+        for (int i = 0; i < table.Length; i++)
+        {
+            table[i] = string.Create(CultureInfo.InvariantCulture, $"{i}%");
+        }
+
+        return table;
+    }
+}

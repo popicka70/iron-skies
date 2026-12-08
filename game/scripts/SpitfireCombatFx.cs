@@ -168,6 +168,9 @@ public sealed partial class SpitfireCombatFx : Node3D
     /// <summary>Optional relative humidity override (0..1; negative = derive from WeatherPreset).</summary>
     public double HumidityOverride { get; set; } = -1.0;
 
+    /// <summary>Enables/disables high-altitude exhaust contrails (set false by <c>--no-contrails</c>).</summary>
+    public bool ContrailsEnabled { get; set; } = true;
+
     /// <summary>Last active counts for telemetry/verification.</summary>
     public int ActiveMuzzleFlashes { get; private set; }
     public int ActiveCases { get; private set; }
@@ -945,14 +948,15 @@ public sealed partial class SpitfireCombatFx : Node3D
             }
         }
 
+        float contrailIntensity = ContrailsEnabled ? cond.ContrailIntensity : 0.0f;
         const float contrailLifetime = 16.0f;
         bool anyContrailAlive = AgeRing(_contrail, _contrailCount, dt / contrailLifetime, dt, buoyancyY: 0.25f, swayAmp: 0.40f);
-        if (!anyContrailAlive && cond.ContrailIntensity <= 0.005f)
+        if (!anyContrailAlive && contrailIntensity <= 0.005f)
         {
             _contrailCount = 0;
             _contrailHead = -1;
         }
-        else
+        else if (contrailIntensity > 0.005f)
         {
             _contrailSampleAccum += dt;
             if (_contrailSampleAccum >= 0.075f)
@@ -965,7 +969,7 @@ public sealed partial class SpitfireCombatFx : Node3D
                 {
                     Pos = cWorld,
                     Age = 0.0f,
-                    Intensity = cond.ContrailIntensity,
+                    Intensity = contrailIntensity,
                     DistU = _contrailDistU,
                     Valid = true,
                 };

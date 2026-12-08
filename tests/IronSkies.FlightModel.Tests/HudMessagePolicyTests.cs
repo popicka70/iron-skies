@@ -60,4 +60,34 @@ public sealed class HudMessagePolicyTests
         Assert.False(HudMessagePolicy.ShouldShowTakeoffPrompt(
             hudVisible: true, replaying: false, onGround: false, tick: 240));
     }
+
+    [Fact]
+    public void EnginePanelVisibilityRespectsNoHudPauseAndHeroCockpit()
+    {
+        Assert.True(HudMessagePolicy.ShouldShowEnginePanel(
+            hudVisible: true, enginePanelEnabled: true, paused: false, inHeroCockpit: false));
+
+        Assert.False(HudMessagePolicy.ShouldShowEnginePanel(
+            hudVisible: false, enginePanelEnabled: true, paused: false, inHeroCockpit: false));
+        Assert.False(HudMessagePolicy.ShouldShowEnginePanel(
+            hudVisible: true, enginePanelEnabled: false, paused: false, inHeroCockpit: false));
+        Assert.False(HudMessagePolicy.ShouldShowEnginePanel(
+            hudVisible: true, enginePanelEnabled: true, paused: true, inHeroCockpit: false));
+        Assert.False(HudMessagePolicy.ShouldShowEnginePanel(
+            hudVisible: true, enginePanelEnabled: true, paused: false, inHeroCockpit: true));
+    }
+
+    [Fact]
+    public void TelemetryGraphsVisibilityRespectsToggleNoHudAndPause()
+    {
+        Assert.True(HudMessagePolicy.ShouldShowTelemetryGraphs(
+            hudVisible: true, telemetryGraphsEnabled: true, paused: false));
+
+        Assert.False(HudMessagePolicy.ShouldShowTelemetryGraphs(
+            hudVisible: false, telemetryGraphsEnabled: true, paused: false));
+        Assert.False(HudMessagePolicy.ShouldShowTelemetryGraphs(
+            hudVisible: true, telemetryGraphsEnabled: false, paused: false));
+        Assert.False(HudMessagePolicy.ShouldShowTelemetryGraphs(
+            hudVisible: true, telemetryGraphsEnabled: true, paused: true));
+    }
 }
