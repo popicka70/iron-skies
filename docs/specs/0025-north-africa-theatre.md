@@ -36,7 +36,7 @@ Measured coverage across North Africa (`25.0°–37.5° N`, `10.0° W–35.0° E
 ## Plan
 
 1. [x] **Phase 0 — Audit & spec:** Measure exact North Africa (`25°–37.5° N`, `10° W–35° E`) coverage across flat UTM, tiled 90/30 m, geodetic `--globe`, datum, rivers, structures, forests, and starts; author `docs/specs/0025-north-africa-theatre.md` and register in `docs/specs/README.md`.
-2. [ ] **Phase 1 — North Africa starts, desert weather & `--globe` continuity (this branch):**
+2. [x] **Phase 1 — North Africa starts, desert weather & `--globe` continuity (this branch):**
    - Add `22` historical 1941–44 North African starts (`globe_only: true`, airborne `600 m` AGL) across `Morocco` (Casablanca, Rabat, Tangier, Marrakech), `Algeria` (Algiers, Oran, Constantine, Annaba), `Tunisia` (Tunis, Bizerte, Sfax, Gabès), `Libya` (Tripoli, Benghazi, Tobruk, Derna), and `Egypt` (El Alamein, Mersa Matruh, Alexandria, Cairo, Port Said, Suez) in `game/assets/starts/start_locations.json`, updating `StartLocationCatalogTests` latitude bounds (`[25.0, 71.0]` / `[26.0, 64.0]`).
    - Add two curated North Africa v2 regional weather presets in `game/assets/weather/presets/` (`desert-clear.json`, `khamsin-dust.json`) while keeping existing presets byte-identical.
    - Add `tests/IronSkies.FlightModel.Tests/NorthAfricaTheatreTests.cs` verifying coordinate bounds, unique IDs, `globe_only: true`, finite `--globe` WGS84/ECEF/local ENU projection, flight initialisation (`0` NaNs / `0` forbidden tokens), and North Africa weather preset validation + zero-alloc sampling.
@@ -69,10 +69,10 @@ python3 tools/check_takeoffs.py --globe --jobs 1
 
 ## Remaining work
 
-- Complete Phase 1 implementation and verification on `feature/0025-north-africa-expansion`.
-- Phase 2: generate `26°–32° N` geodetic terrain + detail ortho pages for Egypt and southern Morocco.
+- Phase 2: generate `26°–32° N` geodetic terrain + detail ortho pages (`tools/build_globe_terrain.py`, `tools/build_globe_detail_ortho.py`) for Egypt and southern Morocco (`< 32° N`).
 - Phase 3: Geofabrik Africa OSM extracts, desert/Mediterranean structure regions, airfields, and landmarks.
 
 ## Changelog
 
 - 2026-12-08 — `feature/0025-north-africa-expansion` — Phase 0 audit complete; created spec 0025 with exact measured North Africa terrain/geodetic/ortho/vector coverage and 3-phase expansion plan.
+- 2026-12-08 — `feature/0025-north-africa-expansion` — Phase 1 complete: added 22 historical North Africa starts (`Morocco`, `Algeria`, `Tunisia`, `Libya`, `Egypt`, `globe_only: true`) in `start_locations.json`, curated `desert-clear` and `khamsin-dust` weather presets, `NorthAfricaTheatreTests`, updated `StartLocationCatalogTests` latitude bounds, `docs/ROADMAP.md`, and 3 verified 1280×720 `--globe` captures in `docs/media/north-africa/`.

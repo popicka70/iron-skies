@@ -74,7 +74,7 @@ public sealed class StartLocationCatalogTests
             Assert.True(seen.Add(entry.Id), $"Duplicate start location id '{entry.Id}'.");
             Assert.False(string.IsNullOrWhiteSpace(entry.Label));
             Assert.False(string.IsNullOrWhiteSpace(entry.Country));
-            Assert.InRange(entry.Latitude, 34.0, 71.0);
+            Assert.InRange(entry.Latitude, 25.0, 71.0);
             Assert.InRange(entry.Longitude, -25.0, 42.0);
             Assert.InRange(entry.AltitudeMeters, 0.0, 6000.0);
             Assert.InRange(entry.HeadingDegrees, 0.0, 360.0);
@@ -131,9 +131,9 @@ public sealed class StartLocationCatalogTests
             if (entry.GlobeOnly)
             {
                 globeCount++;
-                // Globe-only entries sit inside the Europe geodetic terrain extent.
+                // Globe-only entries sit inside the Europe + North Africa geodetic extent (south >= 26 N).
                 Assert.InRange(entry.Longitude, -14.0, 42.0);
-                Assert.InRange(entry.Latitude, 32.0, 64.0);
+                Assert.InRange(entry.Latitude, 26.0, 64.0);
             }
             else
             {
