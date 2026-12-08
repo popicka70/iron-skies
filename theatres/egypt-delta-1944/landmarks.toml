@@ -1,0 +1,34 @@
+# Spec 0025 Phase 3b (egypt-delta-1944). Geometry anchors are from the pinned Egypt
+# extract (egypt-261207.osm.pbf). Globe-only (--globe) using europe-geodetic-1944
+# (Copernicus DEM GLO-90). See docs/art/north-africa-landmarks.md for mid-1944 state,
+# dimensions and licences.
+
+[[landmark]]
+id = "giza-great-pyramid"
+name = "Great Pyramid of Giza (Khufu)"
+kind = "castle"
+source = "osm"
+osm = "way/4420397"
+height_m = 138.8 # Current eroded flat summit height of Khufu's Great Pyramid (230.34 m core base, ~260 m OSM socket apron; missing pyramidion).
+model = "giza-great-pyramid"
+model_heading_deg = 0 # +X true North (341.10 deg UTM30N grid convergence); -Y East Mortuary Temple, -X Solar Boat Pits; Grade node on SW/W rim (~65.8 m MSL) bypasses GLO-90 centre hump.
+
+[[landmark]]
+id = "cairo-citadel"
+name = "Citadel of Cairo (Mosque of Muhammad Ali)"
+kind = "castle"
+source = "osm"
+osm = "way/24908286"
+height_m = 84.0 # Twin Ottoman pencil minarets of the Mosque of Muhammad Ali (84 m above citadel terrace; central lead dome 52 m; 1183 Ayyubid/Mamluk curtain & Bab al-Azab on Mokattam bluff).
+model = "cairo-citadel"
+model_heading_deg = 90 # +X ENE (75.37 deg grid); uses GRADE at Mosque of Muhammad Ali terrace + embedded 19x15 GLO-90 DEM across 48.1 m cliff relief + -14 m escarpment skirts.
+
+[[landmark]]
+id = "alexandria-qaitbay-citadel"
+name = "Citadel of Qaitbay, Alexandria"
+kind = "castle"
+source = "osm"
+osm = "relation/8410048"
+height_m = 25.0 # 1477 Mamluk coastal keep (18.2 m roof, 22.5 m turrets, 25 m mosque dome) inside crenellated outer bastion circuit on the Pharos headland (-12 m seawall skirt).
+model = "alexandria-qaitbay-citadel"
+model_heading_deg = 90 # +X ENE (64.23 deg grid); Mamluk keep anchored at way/602123355 (+23.39, +28.71 m).

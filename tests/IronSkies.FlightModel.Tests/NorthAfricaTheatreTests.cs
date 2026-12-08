@@ -416,6 +416,66 @@ public sealed class NorthAfricaTheatreTests
         Assert.Equal(8, paletteDoc.RootElement.GetProperty("roofs").GetArrayLength());
     }
 
+    private static readonly (string StartId, string Country, string RegionId, string Slug)[] ExpectedNorthAfricaLandmarks =
+    {
+        ("landmark-giza-great-pyramid", "Egypt", "egypt-delta-1944", "giza-great-pyramid"),
+        ("landmark-cairo-citadel", "Egypt", "egypt-delta-1944", "cairo-citadel"),
+        ("landmark-alexandria-qaitbay-citadel", "Egypt", "egypt-delta-1944", "alexandria-qaitbay-citadel"),
+        ("landmark-tripoli-red-castle", "Libya", "libya-1944", "tripoli-red-castle"),
+        ("landmark-tunis-zitouna-mosque", "Tunisia", "tunisia-1944", "tunis-zitouna-mosque"),
+        ("landmark-algiers-casbah-citadel", "Algeria", "algeria-morocco-1944", "algiers-casbah-citadel"),
+    };
+
+    [Fact]
+    public void NorthAfricaLandmarksHaveGlobeOnlyStartsAndValidAssets()
+    {
+        string landmarksStartsJson = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "starts", "start_locations_landmarks.json"));
+        StartLocationEntry[] landmarkStarts = StartLocationCatalog.ParseFile(landmarksStartsJson);
+        var byId = landmarkStarts.ToDictionary(e => e.Id, StringComparer.Ordinal);
+        string? repoRoot = TryFindRepoRoot();
+
+        foreach ((string startId, string country, string regionId, string slug) in ExpectedNorthAfricaLandmarks)
+        {
+            Assert.True(byId.TryGetValue(startId, out StartLocationEntry? entry),
+                $"Missing North Africa landmark start '{startId}'.");
+            Assert.Equal(StartLocationKind.Landmark, entry!.Kind);
+            Assert.Equal(country, entry.Country);
+            Assert.Equal(regionId, entry.RegionId);
+            Assert.True(entry.Airborne, $"{startId} must be airborne.");
+            Assert.True(entry.GlobeOnly, $"{startId} must be globe_only=true.");
+            Assert.Equal(StartLocationCatalog.EuropeLayerId, entry.LayerId);
+            Assert.InRange(entry.Latitude, 26.0, 37.5);
+            Assert.InRange(entry.Longitude, -10.0, 35.0);
+            Assert.InRange(entry.AltitudeMeters, 400.0, 600.0);
+
+            Geodetic geo = Geodetic.FromDegrees(entry.Latitude, entry.Longitude, entry.AltitudeMeters);
+            Assert.True(Datum.TryUndulation(geo.Latitude, geo.Longitude, out double undulation));
+            Assert.True(double.IsFinite(undulation));
+            Assert.True(GlobeGeodesy.TryProject(geo, out _));
+            (double east, double north) = entry.ToLocalMeters();
+            Assert.True(double.IsFinite(east) && double.IsFinite(north));
+
+            if (repoRoot is not null)
+            {
+                string tomlPath = Path.Combine(repoRoot, "theatres", regionId, "landmarks.toml");
+                Assert.True(File.Exists(tomlPath), $"Missing {tomlPath}");
+                string toml = File.ReadAllText(tomlPath);
+                Assert.Contains($"id = \"{slug}\"", toml);
+                Assert.Contains($"model = \"{slug}\"", toml);
+
+                string glbPath = Path.Combine(repoRoot, "game", "assets", "landmarks", $"{slug}.glb");
+                Assert.True(File.Exists(glbPath), $"Missing authored GLB {glbPath}");
+                long bytes = new FileInfo(glbPath).Length;
+                Assert.InRange(bytes, 1024L, 2_500_000L);
+
+                string importPath = glbPath + ".import";
+                Assert.True(File.Exists(importPath), $"Missing Godot .import file {importPath}");
+                Assert.Contains("meshes/generate_lods=false", File.ReadAllText(importPath));
+            }
+        }
+    }
+
     private static string? TryFindRepoRoot()
     {
         DirectoryInfo? dir = new(AppContext.BaseDirectory);

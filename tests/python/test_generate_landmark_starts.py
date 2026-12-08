@@ -24,6 +24,11 @@ class GenerateLandmarkStartsTests(unittest.TestCase):
         self.assertEqual(gen.country_from_extract("europe/bosnia-herzegovina"), "Bosnia and Herzegovina")
         self.assertEqual(gen.country_from_extract("europe/macedonia"), "North Macedonia")
         self.assertEqual(gen.country_from_extract("russia/northwestern-fed-district"), "Russia")
+        self.assertEqual(gen.country_from_extract("africa/egypt"), "Egypt")
+        self.assertEqual(gen.country_from_extract("africa/algeria"), "Algeria")
+        self.assertEqual(gen.country_from_extract("africa/morocco"), "Morocco")
+        self.assertEqual(gen.country_from_extract("africa/tunisia"), "Tunisia")
+        self.assertEqual(gen.country_from_extract("africa/libya"), "Libya")
         with self.assertRaises(ValueError):
             gen.country_from_extract("antarctica/unknown")
 

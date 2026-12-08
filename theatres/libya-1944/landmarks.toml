@@ -1,0 +1,14 @@
+# Spec 0025 Phase 3b (libya-1944). Geometry anchors are from the pinned Libya
+# extract (libya-261207.osm.pbf). Globe-only (--globe) using europe-geodetic-1944
+# (Copernicus DEM GLO-90). See docs/art/north-africa-landmarks.md for mid-1944 state,
+# dimensions and licences.
+
+[[landmark]]
+id = "tripoli-red-castle"
+name = "Red Castle (Assaraya al-Hamra), Tripoli"
+kind = "castle"
+source = "osm"
+osm = "way/100827834"
+height_m = 28.0 # Assaraya al-Hamra terracotta-ochre multi-courtyard bastioned citadel overlooking Tripoli waterfront (11-14.5 m outer bastions, domed Ottoman mosque & 28 m minaret turret, -10 m seawall skirt).
+model = "tripoli-red-castle"
+model_heading_deg = 90 # +X ESE seaward (123.58 deg grid).
