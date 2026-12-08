@@ -108,7 +108,11 @@ public sealed class TakeoffRatingTests
         var legacy = System.Text.Json.Nodes.JsonNode.Parse(
             File.ReadAllText(Path.Combine(dir, "aircraft.json")))!.AsObject();
         foreach (string key in new[] { "fuelTanks", "fixedPayloadKg", "propwashTailFactor",
-            "criticalMach", "machTuckFactor", "buffetStrength", "wingDropStrength" })
+            "criticalMach", "machTuckFactor", "buffetStrength", "wingDropStrength",
+            "propellerGearRatio", "pFactorStrength", "slipstreamSwirlFactor",
+            "engineSideCantDeg", "engineDownThrustDeg", "finOffsetDeg",
+            "wingWashInDiffDeg", "fixedAileronTabBias", "fixedRudderTabBias",
+            "fixedElevatorTabBias" })
             legacy.Remove(key);
         legacy["fuelMassKg"] = 812.0;
         AircraftDefinition definition = AircraftLoader.Parse(legacy.ToJsonString(),

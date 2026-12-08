@@ -77,7 +77,7 @@ public sealed class Ju88DataTests
 
         double trimElevator = 0.0;
         double trimAileron = 0.0;
-        const double rudderTrim = -0.225;
+        const double rudderTrim = -0.35;
         double maxAltitudeError = 0.0;
         for (int i = 0; i < 20 * 240; i++)
         {

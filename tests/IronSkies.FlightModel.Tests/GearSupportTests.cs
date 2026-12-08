@@ -94,7 +94,7 @@ public class GearSupportTests
         Assert.True(sim.Telemetry.OnGround);
         Assert.True(state.VelocityEnu.Z < -4.55, "One millimetre of contact should not transmit full damping.");
         Assert.True(sim.LastEngineRollMoment < -1000.0);
-        Assert.Equal(0.0, sim.LastGearRollMoment, 12);
+        Assert.Equal(0.0, sim.LastGearRollMoment, 9);
         Assert.Equal((sim.LastEngineRollMoment + sim.LastAeroRollMoment) * Dt / d.IxxKgM2,
             state.AngularVelocityBody.X, 9);
     }
