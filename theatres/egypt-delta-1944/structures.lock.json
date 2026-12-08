@@ -1,0 +1,32 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R5_C21": "3aec9edd08d6c7dc7facbbdab1e41f9a9f9b90607b52464f0e6a9dd7c9f42e27",
+      "R6_C21": "b8252746f4dffe6f48a08dd6430fb5f7ea1746ff7869a9bdf33757ff3bb63eca",
+      "R6_C22": "7ac3b99b60cd06367613e0792bac62542f4069b2758608b46bb9c53b7c6ee035"
+    },
+    "tiles": [
+      "R5_C21",
+      "R6_C21",
+      "R6_C22"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 179420897,
+      "file": "egypt-261207.osm.pbf",
+      "region": "africa/egypt",
+      "sha256": "4037445dc2f28b7dcb2878ebf5a6d8048c8644a7074eefc0bfff364099c361d2"
+    }
+  ],
+  "poly": [
+    {
+      "bytes": 1007,
+      "file": "egypt.poly",
+      "region": "africa/egypt",
+      "sha256": "7394c7e097587f370eb876d29a6365557da6d05e2961230ec60c6d6324862997"
+    }
+  ]
+}

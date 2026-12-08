@@ -1,0 +1,38 @@
+{
+  "ghsl": {
+    "product": "GHS_BUILT_S_E1975_GLOBE_R2023A_54009_100",
+    "sha256": {
+      "R5_C19": "ecb50f923a0e9e2e846c299618e99021f51a19fc41e65c787187a081efa45597",
+      "R5_C20": "e1ce29d8754263e9d5ceb3c4c9c69a5b34f70eeeeebc2de94042b1c8b79ac1c8",
+      "R5_C21": "3aec9edd08d6c7dc7facbbdab1e41f9a9f9b90607b52464f0e6a9dd7c9f42e27",
+      "R6_C19": "e4420579c88bff993cfdf1c4593aed8de9dfeb76cd1d13e5f4769bdec52fe64f",
+      "R6_C20": "a6cc24083ebe606d4ac05430c48e1e9e0695e73a1e4a924e9742880cd5514fc7",
+      "R6_C21": "b8252746f4dffe6f48a08dd6430fb5f7ea1746ff7869a9bdf33757ff3bb63eca"
+    },
+    "tiles": [
+      "R5_C19",
+      "R5_C20",
+      "R5_C21",
+      "R6_C19",
+      "R6_C20",
+      "R6_C21"
+    ],
+    "version": "V1-0"
+  },
+  "osm": [
+    {
+      "bytes": 76805932,
+      "file": "libya-261207.osm.pbf",
+      "region": "africa/libya",
+      "sha256": "9fb2578f6b9e687e40c4e4699575133b55ce43ea0c97ae92b3ea943991be7956"
+    }
+  ],
+  "poly": [
+    {
+      "bytes": 1317,
+      "file": "libya.poly",
+      "region": "africa/libya",
+      "sha256": "25f6f77fba9f4f6443dc8e69d90101b0625c32b16be943e7385d867d7bfd2aa4"
+    }
+  ]
+}

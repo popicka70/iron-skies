@@ -33,8 +33,8 @@ def projected_region_bounds(west: float, south: float, east: float, north: float
     """Snap a geographic region to the shared extended zone-30 block grid."""
     from rasterio.warp import transform_bounds
 
-    if not (-12 <= west < east <= 40 and 34 <= south < north <= 62):
-        raise ValueError("geographic region must fit the supported European theatre")
+    if not (-12 <= west < east <= 40 and 25 <= south < north <= 62):
+        raise ValueError("geographic region must fit the supported European and North African theatre")
     w, s, e, n = transform_bounds("EPSG:4326", CRS, west, south, east, north, densify_pts=255)
     step = BOUNDS_STEP_M
     return (math.floor((w - ORIGIN_EASTING) / step) * step,
