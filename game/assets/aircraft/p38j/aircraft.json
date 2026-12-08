@@ -34,7 +34,7 @@
   "clP": -0.9,
   "cnBetaPerRad": 0.12,
   "cnRudderPerRad": 0.055,
-  "cnR": -0.18,
+  "cnR": -0.435,
   "ixxKgM2": 22000.0,
   "iyyKgM2": 50000.0,
   "izzKgM2": 60000.0,
@@ -377,5 +377,13 @@
   "structuralHealth": 2800.0,
   "propellerGearRatio": 0.5,
   "pFactorStrength": 0.45,
-  "fixedElevatorTabBias": 0.00075
+  "fixedElevatorTabBias": 0.00075,
+  "cyR": 0.32,
+  "cyP": -0.02,
+  "cyRudderPerRad": 0.132,
+  "clR": 0.04,
+  "clRPerCl": 0.24,
+  "cnP": 0.015,
+  "cnPPerCl": -0.075,
+  "cmAlphaDot": -5.75
 }

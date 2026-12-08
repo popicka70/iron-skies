@@ -3,25 +3,25 @@
   "command": "godot --headless --path game scenes/Main.tscn -- --globe-takeoff-golden --aircraft <id>",
   "aircraft": {
     "spitfire-mk9": {
-      "distance_m": 1625.106,
-      "tick": 10721,
-      "hash": "78324125038A8309",
+      "distance_m": 611.743,
+      "tick": 5111,
+      "hash": "8775623FA1570443",
       "runway": "normandy-airfield-north",
       "terrain_sha256": "6f39cc8bdff978e8aad1f1a7d0bbf71c100a20afe1dc2f7da2c166a76c75e62b",
       "datum_sha256": "8f9e8d8ffefaf67e6d7f9a18bb9ffb0e4f509c0c150a7cc09881021cc4e7f674"
     },
     "c47": {
-      "distance_m": 702.073,
-      "tick": 6965,
-      "hash": "16EB768855195AC7",
+      "distance_m": 701.862,
+      "tick": 6964,
+      "hash": "98C1FC586881290A",
       "runway": "normandy-airfield-north",
       "terrain_sha256": "6f39cc8bdff978e8aad1f1a7d0bbf71c100a20afe1dc2f7da2c166a76c75e62b",
       "datum_sha256": "8f9e8d8ffefaf67e6d7f9a18bb9ffb0e4f509c0c150a7cc09881021cc4e7f674"
     },
     "p38j": {
-      "distance_m": 1144.859,
-      "tick": 7251,
-      "hash": "9BE851E3ACD7072D",
+      "distance_m": 1144.427,
+      "tick": 7249,
+      "hash": "CC1E686E08D6AD0B",
       "runway": "normandy-airfield-north",
       "terrain_sha256": "6f39cc8bdff978e8aad1f1a7d0bbf71c100a20afe1dc2f7da2c166a76c75e62b",
       "datum_sha256": "8f9e8d8ffefaf67e6d7f9a18bb9ffb0e4f509c0c150a7cc09881021cc4e7f674"

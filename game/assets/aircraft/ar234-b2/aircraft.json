@@ -24,7 +24,7 @@
   "cdGear": 0.025,
   "cdFlapsPerUnit": 0.05,
   "cdRadiator": 0.0,
-  "cyBetaPerRad": 0.35,
+  "cyBetaPerRad": 0.5,
   "cm0": 0.02,
   "cmAlphaPerRad": -0.58,
   "cmElevatorPerRad": 0.38,
@@ -34,7 +34,7 @@
   "clP": -0.65,
   "cnBetaPerRad": 0.12,
   "cnRudderPerRad": 0.05,
-  "cnR": -0.15,
+  "cnR": -0.855,
   "ixxKgM2": 55000.0,
   "iyyKgM2": 140000.0,
   "izzKgM2": 170000.0,
@@ -178,5 +178,13 @@
     }
   ],
   "structuralHealth": 3000.0,
-  "fixedElevatorTabBias": -0.02805
+  "fixedElevatorTabBias": -0.02805,
+  "cyR": 0.3,
+  "cyP": -0.02,
+  "cyRudderPerRad": 0.12,
+  "clR": 0.04,
+  "clRPerCl": 0.24,
+  "cnP": 0.015,
+  "cnPPerCl": -0.075,
+  "cmAlphaDot": -8.75
 }
