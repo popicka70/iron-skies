@@ -43,6 +43,7 @@ public sealed partial class HudVisualCaptionsPanel : Control
     private ColorVisionMode _colorVisionMode = ColorVisionMode.Default;
     private bool _hudHighContrast;
     private bool _accessibilityInitialized;
+    private string _cachedLanguage = string.Empty;
 
     private int _badgeCount;
     private int _cachedMask = -1;
@@ -148,11 +149,15 @@ public sealed partial class HudVisualCaptionsPanel : Control
             mask |= 1 << (int)_bannerModel.GetEntry(i).Kind;
         }
 
-        bool layoutChanged = mask != _cachedMask || fontSize != _cachedFontSize;
+        string activeLanguage = LocalizationService.CurrentLanguage;
+        bool layoutChanged = mask != _cachedMask
+            || fontSize != _cachedFontSize
+            || !string.Equals(activeLanguage, _cachedLanguage, StringComparison.Ordinal);
         if (layoutChanged)
         {
             _cachedMask = mask;
             _cachedFontSize = fontSize;
+            _cachedLanguage = activeLanguage;
             _badgeCount = count;
             float charWidth = fontSize * 0.62f;
             float totalWidth = HorizontalPaddingPx * 2.0f;
@@ -165,13 +170,14 @@ public sealed partial class HudVisualCaptionsPanel : Control
                     AlertSeverity.Warning => "^",
                     _ => "*",
                 };
-                float w = Mathf.Max(66.0f, (entry.Label.Length + 3) * charWidth + 16.0f);
+                string label = LocalizedCaptionLabel(entry);
+                float w = Mathf.Max(66.0f, (label.Length + 3) * charWidth + 16.0f);
                 _badges[i] = new CaptionBadgeCache
                 {
                     Kind = entry.Kind,
                     Severity = entry.Severity,
                     Glyph = glyph,
-                    Label = entry.Label,
+                    Label = label,
                     Width = w,
                 };
                 totalWidth += w;
@@ -261,6 +267,19 @@ public sealed partial class HudVisualCaptionsPanel : Control
             cursorX += badge.Width + BadgeGapPx;
         }
     }
+
+    private static string LocalizedCaptionLabel(in VisualCaptionEntry entry) => entry.Kind switch
+    {
+        VisualCaptionKind.Fire => LocalizationService.Tr("caption.fire"),
+        VisualCaptionKind.Stall => LocalizationService.Tr("caption.stall"),
+        VisualCaptionKind.EngineOverheat => LocalizationService.Tr("caption.engine_overheat"),
+        VisualCaptionKind.DamageHit => LocalizationService.Tr("caption.damage_hit"),
+        VisualCaptionKind.LowFuel => LocalizationService.Tr("caption.low_fuel"),
+        VisualCaptionKind.GearTransit => LocalizationService.Tr("caption.gear_transit"),
+        VisualCaptionKind.WepBoost => LocalizationService.Tr("caption.wep_boost"),
+        VisualCaptionKind.Flaps => LocalizationService.Tr("caption.flaps"),
+        _ => entry.Label,
+    };
 
     private Color SeverityColor(AlertSeverity severity) => severity switch
     {
