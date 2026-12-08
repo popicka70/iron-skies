@@ -46,6 +46,10 @@
   "groundEffectStrength": 1.0,
   "propwashLiftFactor": 0.25,
   "propwashTailFactor": 0.0,
+  "criticalMach": 0.67,
+  "machTuckFactor": 0.55,
+  "buffetStrength": 0.06,
+  "wingDropStrength": 0.13,
   "idleRpm": 600,
   "maxRpm": 3000,
   "engineSound": [
