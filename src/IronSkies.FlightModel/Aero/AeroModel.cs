@@ -135,7 +135,13 @@ public static class AeroModel
     /// (0) leaves the pre-spec path byte-identical.
     /// </param>
     public static double PitchMomentCoefficient(
-        AircraftDefinition d, double alpha, double elevator, double pitchRateHat, double mach = 0.0)
+        AircraftDefinition d, double alpha, double elevator, double pitchRateHat, double mach = 0.0) =>
+        PitchMomentCoefficient(d, alpha, elevator, pitchRateHat, mach, 0.0);
+
+    /// <summary>Pitch-moment coefficient from the table (or linear model) plus elevator and downwash lag.</summary>
+    public static double PitchMomentCoefficient(
+        AircraftDefinition d, double alpha, double elevator, double pitchRateHat, double mach,
+        double alphaDotHat)
     {
         double cm = d.Table is { } table
             ? table.CmAt(DeterministicMath.Clamp(alpha, table.MinAlphaRad, table.MaxAlphaRad), mach)
@@ -147,12 +153,38 @@ public static class AeroModel
         // M_cr, so the default path is byte-identical.
         cm += TuckIncrement(d, mach);
 
-        return cm + d.CmElevatorPerRad * elevator + d.CmQ * pitchRateHat;
+        double result = cm + d.CmElevatorPerRad * elevator + d.CmQ * pitchRateHat;
+        if (d.CmAlphaDot != 0.0)
+        {
+            result += d.CmAlphaDot * alphaDotHat;
+        }
+
+        return result;
     }
 
     /// <summary>Side-force coefficient; positive β produces a force to the left.</summary>
     public static double SideCoefficient(AircraftDefinition d, double beta) =>
         -d.CyBetaPerRad * beta;
+
+    /// <summary>Side-force coefficient including rudder, yaw-rate and roll-rate terms.</summary>
+    public static double SideCoefficient(
+        AircraftDefinition d, double beta, double rudder, double yawRateHat, double rollRateHat)
+    {
+        double cy = -d.CyBetaPerRad * beta;
+        if (d.CyRudderPerRad != 0.0)
+        {
+            cy -= d.CyRudderPerRad * rudder;
+        }
+        if (d.CyR != 0.0)
+        {
+            cy += d.CyR * yawRateHat;
+        }
+        if (d.CyP != 0.0)
+        {
+            cy += d.CyP * rollRateHat;
+        }
+        return cy;
+    }
 
     // ---- Compressibility (spec 0012 step 6 goal 2) -------------------------------
     // All three terms are gated on the per-aircraft critical/drAG-divergence Mach and are

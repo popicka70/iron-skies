@@ -112,8 +112,11 @@ public sealed class TakeoffRatingTests
             "propellerGearRatio", "pFactorStrength", "slipstreamSwirlFactor",
             "engineSideCantDeg", "engineDownThrustDeg", "finOffsetDeg",
             "wingWashInDiffDeg", "fixedAileronTabBias", "fixedRudderTabBias",
-            "fixedElevatorTabBias" })
+            "fixedElevatorTabBias",
+            "clR", "clRPerCl", "cnP", "cnPPerCl", "cyR", "cyP",
+            "cyRudderPerRad", "cmAlphaDot" })
             legacy.Remove(key);
+        legacy["cnR"] = -0.15;
         legacy["fuelMassKg"] = 812.0;
         AircraftDefinition definition = AircraftLoader.Parse(legacy.ToJsonString(),
             File.ReadAllText(Path.Combine(dir, "aero.csv")));

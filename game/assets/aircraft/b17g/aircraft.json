@@ -30,7 +30,7 @@
   "clP": -0.62,
   "cnBetaPerRad": 0.13,
   "cnRudderPerRad": 0.065,
-  "cnR": -0.16,
+  "cnR": -0.293,
   "ixxKgM2": 300000.0,
   "iyyKgM2": 800000.0,
   "izzKgM2": 900000.0,
@@ -346,5 +346,13 @@
   "pFactorStrength": 0.45,
   "finOffsetDeg": 0.021,
   "wingWashInDiffDeg": 0.1213,
-  "fixedElevatorTabBias": 0.00895
+  "fixedElevatorTabBias": 0.00895,
+  "cyR": 0.32,
+  "cyP": 0.02,
+  "cyRudderPerRad": 0.156,
+  "clR": 0.04,
+  "clRPerCl": 0.24,
+  "cnP": 0.015,
+  "cnPPerCl": -0.075,
+  "cmAlphaDot": -2.5
 }
