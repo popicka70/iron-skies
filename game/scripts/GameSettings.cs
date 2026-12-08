@@ -29,6 +29,7 @@ public static class GameSettings
     public static float UiTextScale { get; set; } = (float)AccessibilityModel.DefaultUiTextScale;
     public static string Language { get; set; } = LocalizationCatalog.CanonicalLocaleCode;
     public static GraphicsQualityPreset GraphicsQuality { get; set; } = GraphicsQualityModel.DefaultPreset;
+    public static string RegistryUrl { get; set; } = "";
 
     public static AccessibilityPalette CurrentPalette => AccessibilityModel.PaletteFor(ColorVision);
 
@@ -75,6 +76,7 @@ public static class GameSettings
             "graphics", "graphics_quality",
             GraphicsQualityModel.ToConfigString(GraphicsQualityModel.DefaultPreset));
         GraphicsQuality = GraphicsQualityModel.ParsePreset(qualityRaw);
+        RegistryUrl = ((string)config.GetValue("network", "registry_url", "")).Trim();
 
         FlightInput.Load(config);
         HotasInput.Load(config);
@@ -101,6 +103,7 @@ public static class GameSettings
         config.SetValue("general", "language", LocalizationCatalog.NormalizeOrDefault(Language));
         config.SetValue("graphics", "graphics_quality",
             GraphicsQualityModel.ToConfigString(GraphicsQuality));
+        config.SetValue("network", "registry_url", (RegistryUrl ?? "").Trim());
 
         FlightInput.Save(config);
         HotasInput.Save(config);
@@ -144,6 +147,10 @@ public static class GameSettings
             else if (arg == "--quality" && i + 1 < args.Length)
             {
                 GraphicsQuality = GraphicsQualityModel.ParsePreset(args[++i]);
+            }
+            else if (arg == "--registry-url" && i + 1 < args.Length)
+            {
+                RegistryUrl = args[++i].Trim();
             }
         }
     }

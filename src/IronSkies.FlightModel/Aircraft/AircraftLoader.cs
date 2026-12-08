@@ -134,17 +134,25 @@ public static class AircraftLoader
             CdFlapsPerUnit = dto.CdFlapsPerUnit,
             CdRadiator = dto.CdRadiator,
             CyBetaPerRad = dto.CyBetaPerRad,
+            CyR = dto.CyR,
+            CyP = dto.CyP,
+            CyRudderPerRad = dto.CyRudderPerRad,
             Cm0 = dto.Cm0,
             CmAlphaPerRad = dto.CmAlphaPerRad,
             CmElevatorPerRad = dto.CmElevatorPerRad,
             CmQ = dto.CmQ,
+            CmAlphaDot = dto.CmAlphaDot,
             ClBetaPerRad = dto.ClBetaPerRad,
             ClAileronPerRad = dto.ClAileronPerRad,
             ClP = dto.ClP,
+            ClR = dto.ClR,
+            ClRPerCl = dto.ClRPerCl,
             ClRudderPerRad = dto.ClRudderPerRad,
             CnBetaPerRad = dto.CnBetaPerRad,
             CnRudderPerRad = dto.CnRudderPerRad,
             CnR = dto.CnR,
+            CnP = dto.CnP,
+            CnPPerCl = dto.CnPPerCl,
             CnAileronPerRad = dto.CnAileronPerRad,
             WaveDragFactor = dto.WaveDragFactor ?? 20.0,
             CriticalMach = dto.CriticalMach,
@@ -491,18 +499,26 @@ internal sealed class AircraftDto
     public double CdFlapsPerUnit { get; init; } = 0.030;
     public double CdRadiator { get; init; } = 0.004;
     public double CyBetaPerRad { get; init; } = 0.30;
+    public double CyR { get; init; }
+    public double CyP { get; init; }
+    public double CyRudderPerRad { get; init; }
 
     public double Cm0 { get; init; } = 0.02;
     public double CmAlphaPerRad { get; init; } = -0.60;
     public double CmElevatorPerRad { get; init; } = 0.35;
     public double CmQ { get; init; } = -12.0;
+    public double CmAlphaDot { get; init; }
     public double ClBetaPerRad { get; init; } = -0.08;
     public double ClAileronPerRad { get; init; } = 0.045;
     public double ClP { get; init; } = -0.80;
+    public double ClR { get; init; }
+    public double ClRPerCl { get; init; }
     public double ClRudderPerRad { get; init; }
     public double CnBetaPerRad { get; init; } = 0.12;
     public double CnRudderPerRad { get; init; } = 0.05;
     public double CnR { get; init; } = -0.15;
+    public double CnP { get; init; }
+    public double CnPPerCl { get; init; }
     public double CnAileronPerRad { get; init; }
 
     public double? WaveDragFactor { get; init; }

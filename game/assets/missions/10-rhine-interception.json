@@ -1,0 +1,22 @@
+{
+  "id": "10-rhine-interception",
+  "title": "10 - Rhine Valley Interception",
+  "theatre": "europe-1944",
+  "aircraft": "bf109-k4",
+  "weather": "clear-summer",
+  "spawn_lat": 50.9188,
+  "spawn_lon": 6.9581,
+  "altitude_m": 3600.0,
+  "heading_deg": 275.0,
+  "bandits": 3,
+  "escorts": 2,
+  "bomber_count": 4,
+  "strike_targets": 0,
+  "time_limit_s": 1200.0,
+  "briefing": "High-altitude Reich defence above Cologne and the Rhine: climb into an inbound B-17G formation and escorting Spitfires in a Bf 109 K-4, then land safely.",
+  "objectives": [
+    "InterceptBombers",
+    "AirCombat",
+    "ReturnToBase"
+  ]
+}

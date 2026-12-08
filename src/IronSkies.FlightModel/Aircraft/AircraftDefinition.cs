@@ -190,14 +190,36 @@ public sealed class AircraftDefinition
     // Side force
     public double CyBetaPerRad { get; init; } = 0.30;
 
+    /// <summary>Side force due to yaw rate (∂C_Y / ∂r̂, vertical tail damping). Default 0 (off).</summary>
+    public double CyR { get; init; }
+
+    /// <summary>Side force due to roll rate (∂C_Y / ∂p̂). Default 0 (off).</summary>
+    public double CyP { get; init; }
+
+    /// <summary>
+    /// Rudder side force magnitude (∂C_Y / ∂δ_r, positive magnitude: positive nose-right rudder
+    /// pushes the tail left, producing a −Y side force, matching <see cref="CyBetaPerRad"/>). Default 0 (off).
+    /// </summary>
+    public double CyRudderPerRad { get; init; }
+
     // Moments
     public double Cm0 { get; init; } = 0.02;
     public double CmAlphaPerRad { get; init; } = -0.60;
     public double CmElevatorPerRad { get; init; } = 1.20;
     public double CmQ { get; init; } = -12.0;
+
+    /// <summary>Longitudinal downwash-lag pitch damping (∂C_m / ∂α̂̇, non-positive). Default 0 (off).</summary>
+    public double CmAlphaDot { get; init; }
+
     public double ClBetaPerRad { get; init; } = -0.08;
     public double ClAileronPerRad { get; init; } = 0.12;
     public double ClP { get; init; } = -0.40;
+
+    /// <summary>Base rolling moment due to yaw rate (∂C_l / ∂r̂ at C_L = 0). Default 0 (off).</summary>
+    public double ClR { get; init; }
+
+    /// <summary>Lift-dependent rolling moment due to yaw rate: C_l_r = ClR + ClRPerCl * C_L. Default 0 (off).</summary>
+    public double ClRPerCl { get; init; }
 
     /// <summary>Rolling moment from rudder (roll due to rudder), per rad. Default 0.</summary>
     public double ClRudderPerRad { get; init; } = 0.0;
@@ -205,6 +227,12 @@ public sealed class AircraftDefinition
     public double CnBetaPerRad { get; init; } = 0.10;
     public double CnRudderPerRad { get; init; } = 0.08;
     public double CnR { get; init; } = -0.15;
+
+    /// <summary>Base yawing moment due to roll rate (∂C_n / ∂p̂ at C_L = 0). Default 0 (off).</summary>
+    public double CnP { get; init; }
+
+    /// <summary>Lift-dependent yawing moment due to roll rate: C_n_p = CnP + CnPPerCl * C_L. Default 0 (off).</summary>
+    public double CnPPerCl { get; init; }
 
     /// <summary>Yawing moment from aileron (adverse yaw), per rad. Default 0.</summary>
     public double CnAileronPerRad { get; init; } = 0.0;
@@ -412,6 +440,29 @@ public sealed class AircraftDefinition
                 $"{Id}: pFactorStrength and slipstreamSwirlFactor must be finite and in [0, 5].");
         }
 
+        if (!IsValidDerivativeBound(ClR, 2.0)
+            || !IsValidDerivativeBound(ClRPerCl, 2.0)
+            || !IsValidDerivativeBound(CnP, 2.0)
+            || !IsValidDerivativeBound(CnPPerCl, 2.0)
+            || !IsValidDerivativeBound(CyR, 5.0)
+            || !IsValidDerivativeBound(CyP, 5.0))
+        {
+            throw new InvalidOperationException(
+                $"{Id}: dynamic cross/side derivatives (clR, clRPerCl, cnP, cnPPerCl, cyR, cyP) must be finite and within bounds.");
+        }
+
+        if (!double.IsFinite(CyRudderPerRad) || CyRudderPerRad < 0.0 || CyRudderPerRad > 2.0)
+        {
+            throw new InvalidOperationException(
+                $"{Id}: cyRudderPerRad must be finite and in [0, 2].");
+        }
+
+        if (!double.IsFinite(CmAlphaDot) || CmAlphaDot < -30.0 || CmAlphaDot > 0.0)
+        {
+            throw new InvalidOperationException(
+                $"{Id}: cmAlphaDot must be finite and in [-30, 0].");
+        }
+
         for (int i = 0; i < Weapons.Length; i++)
         {
             Weapons[i].Validate(Id, i);
@@ -431,6 +482,9 @@ public sealed class AircraftDefinition
 
     private static bool IsValidFixedTabBias(double value) =>
         double.IsFinite(value) && value >= -0.5 && value <= 0.5;
+
+    private static bool IsValidDerivativeBound(double value, double maxAbs) =>
+        double.IsFinite(value) && value >= -maxAbs && value <= maxAbs;
 
     internal static Vec3 ApplyThrustCant(Vec3 baseAxis, double sideCantDeg, double downThrustDeg)
     {

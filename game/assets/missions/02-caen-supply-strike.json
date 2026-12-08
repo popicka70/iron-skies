@@ -1,0 +1,21 @@
+{
+  "id": "02-caen-supply-strike",
+  "title": "02 - Caen Supply Convoy Strike",
+  "theatre": "normandy-1944",
+  "aircraft": "p47d-25",
+  "weather": "channel-front",
+  "spawn_lat": 49.225,
+  "spawn_lon": -0.36,
+  "altitude_m": 450.0,
+  "heading_deg": 185.0,
+  "bandits": 1,
+  "escorts": 1,
+  "bomber_count": 0,
+  "strike_targets": 3,
+  "time_limit_s": 900.0,
+  "briefing": "Overlord close support: attack the Wehrmacht supply convoy north of Caen in a P-47D-25 Thunderbolt, destroy all three trucks, and land at Carpiquet.",
+  "objectives": [
+    "StrikeDump",
+    "ReturnToBase"
+  ]
+}

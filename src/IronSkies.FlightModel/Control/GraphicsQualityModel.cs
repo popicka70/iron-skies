@@ -66,7 +66,15 @@ public readonly record struct GraphicsQualityProfile(
     bool FxaaEnabled,
     double TerrainLodScale,
     double VegetationDetailScale,
-    double CloudDetailScale);
+    double CloudDetailScale,
+    bool VolumetricFogEnabled = false,
+    int VolumetricFogDetail = 0,
+    double VolumetricFogLengthScale = 1.0,
+    bool SdfgiEnabled = false,
+    int SdfgiCascades = 4,
+    double SdfgiMinCellSize = 2.5,
+    double SdfgiBounceFeedback = 0.0,
+    double SdfgiEnergy = 0.0);
 
 /// <summary>
 /// Deterministic frame-time statistics collected across a fixed benchmark window.
@@ -124,7 +132,15 @@ public static class GraphicsQualityModel
         FxaaEnabled: false,
         TerrainLodScale: 0.65,
         VegetationDetailScale: 0.50,
-        CloudDetailScale: 0.50);
+        CloudDetailScale: 0.50,
+        VolumetricFogEnabled: false,
+        VolumetricFogDetail: 0,
+        VolumetricFogLengthScale: 1.0,
+        SdfgiEnabled: false,
+        SdfgiCascades: 4,
+        SdfgiMinCellSize: 2.5,
+        SdfgiBounceFeedback: 0.0,
+        SdfgiEnergy: 0.0);
 
     private static readonly GraphicsQualityProfile MediumProfile = new(
         Preset: GraphicsQualityPreset.Medium,
@@ -151,7 +167,15 @@ public static class GraphicsQualityModel
         FxaaEnabled: true,
         TerrainLodScale: 0.85,
         VegetationDetailScale: 0.75,
-        CloudDetailScale: 0.75);
+        CloudDetailScale: 0.75,
+        VolumetricFogEnabled: false,
+        VolumetricFogDetail: 0,
+        VolumetricFogLengthScale: 1.0,
+        SdfgiEnabled: false,
+        SdfgiCascades: 4,
+        SdfgiMinCellSize: 2.5,
+        SdfgiBounceFeedback: 0.0,
+        SdfgiEnergy: 0.0);
 
     private static readonly GraphicsQualityProfile HighProfile = new(
         Preset: GraphicsQualityPreset.High,
@@ -178,7 +202,15 @@ public static class GraphicsQualityModel
         FxaaEnabled: false,
         TerrainLodScale: 1.00,
         VegetationDetailScale: 1.00,
-        CloudDetailScale: 1.00);
+        CloudDetailScale: 1.00,
+        VolumetricFogEnabled: true,
+        VolumetricFogDetail: 1,
+        VolumetricFogLengthScale: 1.0,
+        SdfgiEnabled: true,
+        SdfgiCascades: 4,
+        SdfgiMinCellSize: 2.5,
+        SdfgiBounceFeedback: 0.40,
+        SdfgiEnergy: 0.82);
 
     private static readonly GraphicsQualityProfile UltraProfile = new(
         Preset: GraphicsQualityPreset.Ultra,
@@ -205,7 +237,15 @@ public static class GraphicsQualityModel
         FxaaEnabled: false,
         TerrainLodScale: 1.25,
         VegetationDetailScale: 1.25,
-        CloudDetailScale: 1.25);
+        CloudDetailScale: 1.25,
+        VolumetricFogEnabled: true,
+        VolumetricFogDetail: 2,
+        VolumetricFogLengthScale: 1.25,
+        SdfgiEnabled: true,
+        SdfgiCascades: 6,
+        SdfgiMinCellSize: 2.0,
+        SdfgiBounceFeedback: 0.48,
+        SdfgiEnergy: 0.90);
 
     public static GraphicsQualityProfile ProfileFor(GraphicsQualityPreset preset) => preset switch
     {

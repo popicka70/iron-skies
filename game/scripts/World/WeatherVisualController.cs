@@ -2,20 +2,23 @@ using System;
 using Godot;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Atmosphere;
+using IronSkies.FlightModel.Control;
 using IronSkies.FlightModel.World;
 
 namespace IronSkies.Game.World;
 
 /// <summary>
 /// Coordinates continuous runtime visual and audio updates from spatial
-/// <see cref="WeatherPreset.SampleAt"/> queries across sky, sun, fog, terrain/forest
-/// lighting, regional clouds, camera-local precipitation, and precipitation/thunder audio.
-/// Shared by <c>Main</c> and <c>MultiplayerMain</c>.
+/// <see cref="WeatherPreset.SampleAt"/> queries across sky, sun/moon directional lighting,
+/// volumetric fog, SDFGI, terrain/forest lighting, regional clouds, camera-local
+/// precipitation, and precipitation/thunder audio. Shared by <c>Main</c> and
+/// <c>MultiplayerMain</c>.
 /// </summary>
 internal sealed class WeatherVisualController
 {
     private readonly Godot.Environment _environment;
     private readonly DirectionalLight3D? _sun;
+    private readonly DirectionalLight3D? _moon;
     private readonly TerrainWorld _terrain;
     private readonly ForestStreamer? _forests;
     private readonly Cloudscape? _clouds;
@@ -23,6 +26,10 @@ internal sealed class WeatherVisualController
     private readonly PrecipitationAudio? _precipAudio;
     private readonly bool _globe;
     private readonly float _baseSunElevationDeg;
+    private double? _timeOfDayUtcHours;
+    private int _dayOfYear;
+    private readonly double _latitudeDeg;
+    private readonly double _longitudeDeg;
 
     private WeatherSample? _latestSample;
     private WeatherVisualParams _latestVisual;
@@ -32,6 +39,8 @@ internal sealed class WeatherVisualController
     private bool _hasPrevCamPos;
     private double _lastWindSpeed = double.NaN;
     private double _lastWindDir = double.NaN;
+    private double _lastCelestialSimTime = double.NaN;
+    private GraphicsQualityPreset? _lastQualityPreset;
 
     public WeatherVisualController(
         Godot.Environment environment,
@@ -42,10 +51,16 @@ internal sealed class WeatherVisualController
         PrecipitationController? precipitation,
         PrecipitationAudio? precipAudio,
         bool globe,
-        float baseSunElevationDeg)
+        float baseSunElevationDeg,
+        DirectionalLight3D? moon = null,
+        double? timeOfDayUtcHours = null,
+        int dayOfYear = CelestialEphemeris.DefaultSolsticeDayOfYear,
+        double latitudeDeg = CelestialEphemeris.DefaultNormandyLatitudeDeg,
+        double longitudeDeg = CelestialEphemeris.DefaultNormandyLongitudeDeg)
     {
         _environment = environment;
         _sun = sun;
+        _moon = moon;
         _terrain = terrain;
         _forests = forests;
         _clouds = clouds;
@@ -53,6 +68,10 @@ internal sealed class WeatherVisualController
         _precipAudio = precipAudio;
         _globe = globe;
         _baseSunElevationDeg = baseSunElevationDeg;
+        _timeOfDayUtcHours = timeOfDayUtcHours;
+        _dayOfYear = dayOfYear;
+        _latitudeDeg = latitudeDeg;
+        _longitudeDeg = longitudeDeg;
     }
 
     public WeatherSample? LatestSample => _latestSample;
@@ -61,6 +80,14 @@ internal sealed class WeatherVisualController
     public void ResetCameraVelocity()
     {
         _hasPrevCamPos = false;
+    }
+
+    public void SetCelestialTime(double? timeOfDayUtcHours, int dayOfYear)
+    {
+        _timeOfDayUtcHours = timeOfDayUtcHours;
+        _dayOfYear = dayOfYear;
+        _lastCelestialSimTime = double.NaN;
+        _hasAppliedOnce = false;
     }
 
     public void Update(
@@ -90,23 +117,79 @@ internal sealed class WeatherVisualController
             in sample, sessionSeed, simTimeSec);
         _latestVisual = visual;
 
-        if (!force && _hasAppliedOnce && !preset.HasRegions && visual.IsClearCalmBaseline && _wasClearBaseline)
+        bool hasTimeOfDay = _timeOfDayUtcHours.HasValue;
+        bool celestialTickDue = hasTimeOfDay && (force
+            || double.IsNaN(_lastCelestialSimTime)
+            || Math.Abs(simTimeSec - _lastCelestialSimTime) >= 0.5);
+        GraphicsQualityPreset currentPreset = GameSettings.GraphicsQuality;
+        bool qualityChanged = _lastQualityPreset != currentPreset;
+
+        if (!force
+            && _hasAppliedOnce
+            && !preset.HasRegions
+            && visual.IsClearCalmBaseline
+            && _wasClearBaseline
+            && !celestialTickDue
+            && !qualityChanged)
         {
             return;
         }
 
-        SkyAtmosphereState atmo = SkyAtmosphereModel.Evaluate(_baseSunElevationDeg, in visual);
+        SkyAtmosphereState atmo;
+        Vector3 sunDir;
+        Vector3 moonDir;
+        float moonIllum;
+
+        if (hasTimeOfDay)
+        {
+            _lastCelestialSimTime = simTimeSec;
+            double utcHours = _timeOfDayUtcHours!.Value + simTimeSec / 3600.0;
+            CelestialBodyState celestial = CelestialEphemeris.Evaluate(
+                utcHours, _latitudeDeg, _longitudeDeg, _dayOfYear);
+            atmo = SkyAtmosphereModel.Evaluate(in celestial, in visual);
+            sunDir = new Vector3(
+                (float)celestial.SunDirX, (float)celestial.SunDirY, (float)celestial.SunDirZ);
+            moonDir = new Vector3(
+                (float)celestial.MoonDirX, (float)celestial.MoonDirY, (float)celestial.MoonDirZ);
+            moonIllum = (float)celestial.LunarIllumination;
+        }
+        else
+        {
+            atmo = SkyAtmosphereModel.Evaluate(_baseSunElevationDeg, in visual);
+            if (_baseSunElevationDeg >= 0.0f)
+            {
+                sunDir = _sun is not null
+                    ? _sun.GlobalTransform.Basis.Z.Normalized()
+                    : new Vector3(-0.426f, 0.669f, 0.609f);
+                moonDir = new Vector3(0.350f, 0.410f, -0.842f);
+            }
+            else
+            {
+                (double sx, double sy, double sz) =
+                    CelestialEphemeris.DirectionFromAzimuthElevation(215.0, _baseSunElevationDeg);
+                sunDir = new Vector3((float)sx, (float)sy, (float)sz);
+                float moonPitch = SkyAtmosphereModel.DirectionalLightElevationDegrees(_baseSunElevationDeg);
+                (double mx, double my, double mz) =
+                    CelestialEphemeris.DirectionFromAzimuthElevation(215.0, moonPitch);
+                moonDir = new Vector3((float)mx, (float)my, (float)mz);
+            }
+
+            moonIllum = atmo.MoonIllumination;
+        }
+
         bool atmoNeedsUpdate = force
             || !_hasAppliedOnce
             || !visual.IsClearCalmBaseline
-            || !_wasClearBaseline;
-
-        Vector3 sunDir = _sun is not null
-            ? _sun.GlobalTransform.Basis.Z.Normalized()
-            : new Vector3(-0.426f, 0.669f, 0.609f);
+            || !_wasClearBaseline
+            || celestialTickDue
+            || qualityChanged;
 
         if (atmoNeedsUpdate)
         {
+            _lastQualityPreset = currentPreset;
+            SkyAtmosphereApplier.PublishCurrent(
+                atmo, sunDir, moonDir, moonIllum, (float)simTimeSec);
+
             if (_environment.Sky is not null)
             {
                 Material nextMat = SkyAtmosphereApplier.EnsureAndApplySkyMaterial(
@@ -120,16 +203,32 @@ internal sealed class WeatherVisualController
             _environment.AmbientLightSkyContribution = atmo.AmbientSkyContribution;
             _environment.FogLightColor = SkyAtmosphereApplier.ToColor(atmo.FogLightColor);
 
-            if (_sun is not null)
-            {
-                _sun.LightColor = SkyAtmosphereApplier.ToColor(atmo.DirectionalLightColor);
-                _sun.LightEnergy = atmo.DirectionalLightEnergy;
-            }
+            SkyAtmosphereApplier.ApplyCelestialLights(
+                _sun, _moon, atmo, sunDir, moonDir,
+                useExactSunDirection: hasTimeOfDay,
+                useExactMoonDirection: hasTimeOfDay);
 
-            SkyAtmosphereApplier.PublishCurrent(atmo, sunDir);
+            GraphicsQualityProfile qualityProfile = GraphicsQualityModel.ProfileFor(currentPreset);
+            double hazeTopM = sample.FogTopMslM is double fogTopMsl
+                ? Math.Max(200.0, fogTopMsl - (sample.AltitudeMslM - sample.AltitudeAglM))
+                : (preset.HazeTopM ?? 2500.0);
+            VolumetricAtmosphereState vol = VolumetricAtmosphereModel.Compute(
+                atmo.SunElevationDegrees,
+                visual.EffectiveVisibilityKm,
+                hazeTopM,
+                atmo.OvercastFactor,
+                visual.PrecipitationIntensity,
+                qualityProfile.VolumetricFogEnabled,
+                qualityProfile.SdfgiEnabled);
+            GraphicsQualityApplier.ApplyVolumetricAndSdfgi(
+                _environment, in qualityProfile, in vol);
+
+            Vector3 activeLightDir = atmo.SunElevationDegrees < 0.0f && _moon is { Visible: true }
+                ? _moon.GlobalTransform.Basis.Z.Normalized()
+                : sunDir;
 
             _terrain.SetSkyAndSun(
-                sunDir,
+                activeLightDir,
                 SkyAtmosphereApplier.ToColor(atmo.SunDiscColor),
                 atmo.DirectionalLightEnergy,
                 SkyAtmosphereApplier.ToColor(atmo.SkyTopColor),
@@ -140,8 +239,11 @@ internal sealed class WeatherVisualController
                 atmo.LowSunFactor * (1.0f - atmo.NightFactor),
                 _environment.FogSkyAffect);
 
-            _forests?.SetLighting(atmo.SunElevationDegrees, atmo.DirectionalLightEnergy);
-            _clouds?.UpdateAtmosphere(atmo, sunDir, atmo.LightningFlash);
+            float activeDirectionalEnergy = atmo.SunElevationDegrees < 0.0f && _moon is not null
+                ? _moon.LightEnergy
+                : atmo.DirectionalLightEnergy;
+            _forests?.SetLighting(atmo.SunElevationDegrees, activeDirectionalEnergy);
+            _clouds?.UpdateAtmosphere(atmo, activeLightDir, atmo.LightningFlash);
 
             if (force
                 || double.IsNaN(_lastWindSpeed)

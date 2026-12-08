@@ -1,0 +1,21 @@
+{
+  "id": "08-antwerp-air-defense",
+  "title": "08 - Antwerp Port Air Defence",
+  "theatre": "europe-1944",
+  "aircraft": "p38j",
+  "weather": "autumn-fog-and-squalls",
+  "spawn_lat": 51.1978,
+  "spawn_lon": 4.4013,
+  "altitude_m": 2500.0,
+  "heading_deg": 85.0,
+  "bandits": 2,
+  "escorts": 2,
+  "bomber_count": 4,
+  "strike_targets": 0,
+  "time_limit_s": 1200.0,
+  "briefing": "Autumn 1944: defend the Antwerp port approaches in a P-38J Lightning against medium bombers emerging from Channel and Low Countries squalls.",
+  "objectives": [
+    "InterceptBombers",
+    "ReturnToBase"
+  ]
+}

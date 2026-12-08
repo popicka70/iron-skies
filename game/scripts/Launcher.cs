@@ -1,10 +1,15 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Threading;
+using System.Threading.Tasks;
 using Godot;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Control;
+using IronSkies.FlightModel.Mission;
 using IronSkies.FlightModel.Net;
+using IronSkies.Game.Net;
 using IronSkies.Game.World;
 
 namespace IronSkies.Game;
@@ -52,6 +57,45 @@ public sealed partial class Launcher : Control
     private Button _mainScanButton = null!;
     private Button _mainJoinButton = null!;
     private Button _mainSettingsButton = null!;
+    private Control _missionFirstButton = null!;
+    private Label _campaignSummaryLabel = null!;
+    private ItemList _missionList = null!;
+    private Control _missionPreviewPane = null!;
+    private Control _missionEditorPane = null!;
+    private Label _missionDetailTitle = null!;
+    private Label _missionDetailRecord = null!;
+    private Label _missionDetailMeta = null!;
+    private Label _missionDetailForces = null!;
+    private Label _missionDetailObjectives = null!;
+    private Label _missionDetailBriefing = null!;
+    private Label _missionStatusLabel = null!;
+    private Button _missionNewButton = null!;
+    private Button _missionEditButton = null!;
+    private Button _missionDeleteButton = null!;
+    private Button _missionFlyButton = null!;
+    private LineEdit _missionEditId = null!;
+    private LineEdit _missionEditTitle = null!;
+    private OptionButton _missionEditTheatre = null!;
+    private OptionButton _missionEditAircraft = null!;
+    private OptionButton _missionEditWeather = null!;
+    private LineEdit _missionEditLat = null!;
+    private LineEdit _missionEditLon = null!;
+    private SpinBox _missionEditAlt = null!;
+    private SpinBox _missionEditHeading = null!;
+    private SpinBox _missionEditBandits = null!;
+    private SpinBox _missionEditEscorts = null!;
+    private SpinBox _missionEditBombers = null!;
+    private SpinBox _missionEditTargets = null!;
+    private SpinBox _missionEditTimeLimit = null!;
+    private CheckBox _missionObjAirCombat = null!;
+    private CheckBox _missionObjStrikeDump = null!;
+    private CheckBox _missionObjInterceptBombers = null!;
+    private CheckBox _missionObjReturnToBase = null!;
+    private LineEdit _missionEditBriefing = null!;
+    private Label _missionEditorStatus = null!;
+    private readonly List<ScriptedMissionEntry> _missionEntries = new();
+    private CampaignProgressModel _campaignProgress = new();
+    private string _selectedMissionId = "01-normandy-patrol";
     private Button _mainQuitButton = null!;
     private Label _mainTitleLabel = null!;
     private Label _mainSubtitleLabel = null!;
@@ -64,14 +108,13 @@ public sealed partial class Launcher : Control
     private Label _singleWeatherLabel = null!;
     private Label _singleConditionsLabel = null!;
     private Label _singleCountryHeader = null!;
-    private Label _missionsTitleLabel = null!;
-    private Label _strikeDescLabel = null!;
-    private Label _huntDescLabel = null!;
-    private Label _bomberDescLabel = null!;
-    private Button _missionFirstButton = null!;
-    private Button _huntStartButton = null!;
-    private Button _bomberStartButton = null!;
-    private Button _missionsBackButton = null!;
+    private Label? _missionsTitleLabel;
+    private Label? _strikeDescLabel;
+    private Label? _huntDescLabel;
+    private Label? _bomberDescLabel;
+    private Button? _huntStartButton;
+    private Button? _bomberStartButton;
+    private Button? _missionsBackButton;
     private Label _settingsTitleLabel = null!;
     private Label _settingsVolLabel = null!;
     private Label _settingsHudScaleLabel = null!;
@@ -147,10 +190,27 @@ public sealed partial class Launcher : Control
 
     private PacketPeerUdp? _browserSocket;
     private double _scanRemaining;
+    private bool _lanScanActive;
     private bool _silentScan;
+    private LineEdit _registryUrlInput = null!;
+    private OptionButton _serverSourceFilterOption = null!;
+    private ServerSourceFilter _serverSourceFilter = ServerSourceFilter.All;
+    private CancellationTokenSource? _registryCts;
+    private Task<RegistryFetchResult>? _registryFetchTask;
+    private bool _registryFetchError;
+    private bool _registryInvalidUrl;
     private sealed record FoundServer(
-        string Name, string Address, int Port, int Players, int MaxPlayers,
-        bool HasPassword);
+        string Name,
+        string Address,
+        int Port,
+        int Players,
+        int MaxPlayers,
+        bool HasPassword,
+        bool Whitelist,
+        string Theatre,
+        string WeatherPreset,
+        string Version,
+        ServerSource Source);
 
     private readonly Dictionary<string, FoundServer> _found = new();
 
@@ -217,6 +277,10 @@ public sealed partial class Launcher : Control
         else if (HasFlag("--open-missions"))
         {
             ShowMissions();
+            if (HasFlag("--open-mission-builder"))
+            {
+                OpenMissionEditor(newMission: true);
+            }
         }
         else if (HasFlag("--open-keys"))
         {
@@ -316,13 +380,13 @@ public sealed partial class Launcher : Control
             AnchorTop = 0.5f,
             AnchorRight = 0.5f,
             AnchorBottom = 0.5f,
-            OffsetLeft = -260.0f,
-            OffsetTop = -350.0f,
-            OffsetRight = 260.0f,
-            OffsetBottom = 350.0f,
+            OffsetLeft = -270.0f,
+            OffsetTop = -425.0f,
+            OffsetRight = 270.0f,
+            OffsetBottom = 425.0f,
             Alignment = BoxContainer.AlignmentMode.Center,
         };
-        box.AddThemeConstantOverride("separation", 8);
+        box.AddThemeConstantOverride("separation", 5);
         AddChild(box);
 
         _mainTitleLabel = new Label
@@ -350,9 +414,9 @@ public sealed partial class Launcher : Control
             var button = new Button
             {
                 Text = text,
-                CustomMinimumSize = new Vector2(440.0f, 40.0f),
+                CustomMinimumSize = new Vector2(440.0f, 36.0f),
             };
-            RegisterFontScale(button, 18);
+            RegisterFontScale(button, 17);
             box.AddChild(button);
             return button;
         }
@@ -412,14 +476,48 @@ public sealed partial class Launcher : Control
 
         _mainLanLabel = new Label
         {
-            Text = LocalizationService.Tr("menu.lan_servers"),
+            Text = LocalizationService.Tr("menu.servers"),
             HorizontalAlignment = HorizontalAlignment.Center,
         };
         RegisterFontScale(_mainLanLabel, 12);
         _mainLanLabel.AddThemeColorOverride("font_color", new Color(0.55f, 0.62f, 0.58f));
         box.AddChild(_mainLanLabel);
 
-        _servers = new ItemList { CustomMinimumSize = new Vector2(440.0f, 64.0f) };
+        var registryRow = new HBoxContainer();
+        registryRow.AddThemeConstantOverride("separation", 8);
+        box.AddChild(registryRow);
+
+        _registryUrlInput = new LineEdit
+        {
+            Text = GameSettings.RegistryUrl,
+            PlaceholderText = LocalizationService.Tr("menu.registry_url_placeholder"),
+            CustomMinimumSize = new Vector2(0.0f, 32.0f),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        RegisterFontScale(_registryUrlInput, 13);
+        _registryUrlInput.TextSubmitted += _ =>
+        {
+            CommitRegistryUrlSetting();
+            StartScan();
+        };
+        _registryUrlInput.FocusExited += CommitRegistryUrlSetting;
+        registryRow.AddChild(_registryUrlInput);
+
+        _serverSourceFilterOption = new OptionButton
+        {
+            CustomMinimumSize = new Vector2(108.0f, 32.0f),
+        };
+        RegisterFontScale(_serverSourceFilterOption, 13);
+        PopulateServerSourceFilterOptions();
+        _serverSourceFilterOption.ItemSelected += index =>
+        {
+            _serverSourceFilter = (ServerSourceFilter)_serverSourceFilterOption.GetItemMetadata((int)index).AsInt32();
+            RebuildServerList();
+            UpdateScanStatusLabel();
+        };
+        registryRow.AddChild(_serverSourceFilterOption);
+
+        _servers = new ItemList { CustomMinimumSize = new Vector2(520.0f, 76.0f) };
         RegisterFontScale(_servers, 13);
         _servers.ItemSelected += OnServerSelected;
         box.AddChild(_servers);
@@ -430,8 +528,8 @@ public sealed partial class Launcher : Control
 
         _mainScanButton = new Button
         {
-            Text = LocalizationService.Tr("menu.scan_lan"),
-            CustomMinimumSize = new Vector2(140.0f, 30.0f),
+            Text = LocalizationService.Tr("menu.refresh_servers"),
+            CustomMinimumSize = new Vector2(160.0f, 30.0f),
         };
         RegisterFontScale(_mainScanButton, 14);
         _mainScanButton.Pressed += StartScan;
@@ -454,7 +552,8 @@ public sealed partial class Launcher : Control
         {
             Text = "127.0.0.1",
             PlaceholderText = LocalizationService.Tr("menu.address_placeholder"),
-            CustomMinimumSize = new Vector2(300.0f, 36.0f),
+            CustomMinimumSize = new Vector2(300.0f, 34.0f),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
         RegisterFontScale(_address, 14);
         row.AddChild(_address);
@@ -463,7 +562,7 @@ public sealed partial class Launcher : Control
         {
             Text = LaunchConfig.DefaultPort.ToString(),
             PlaceholderText = LocalizationService.Tr("menu.port_placeholder"),
-            CustomMinimumSize = new Vector2(132.0f, 36.0f),
+            CustomMinimumSize = new Vector2(132.0f, 34.0f),
         };
         RegisterFontScale(_port, 14);
         row.AddChild(_port);
@@ -514,6 +613,7 @@ public sealed partial class Launcher : Control
             _mainGalleryButton,
             _mainHostButton,
             _hostWeatherOption,
+            _registryUrlInput,
             _servers,
             _mainScanButton,
             _address,
@@ -522,6 +622,10 @@ public sealed partial class Launcher : Control
             _mainSettingsButton,
             _mainQuitButton,
         }, wrap: true);
+        UiAccessibility.WireHorizontalChain(new Control[] { _registryUrlInput, _serverSourceFilterOption }, wrap: false);
+        _serverSourceFilterOption.FocusMode = FocusModeEnum.All;
+        _serverSourceFilterOption.FocusNeighborTop = _hostWeatherOption.GetPath();
+        _serverSourceFilterOption.FocusNeighborBottom = _servers.GetPath();
         UiAccessibility.WireHorizontalChain(new Control[] { _address, _port }, wrap: false);
         _port.FocusMode = FocusModeEnum.All;
         _port.FocusNeighborTop = _mainScanButton.GetPath();
@@ -796,6 +900,15 @@ public sealed partial class Launcher : Control
         configure.Pressed += ShowSettings;
         actions.AddChild(configure);
         _singleSettingsButton = configure;
+
+        var missionsShortcut = new Button
+        {
+            Text = "Missions & Builder",
+            CustomMinimumSize = new Vector2(160.0f, 36.0f),
+        };
+        RegisterFontScale(missionsShortcut, 14);
+        missionsShortcut.Pressed += ShowMissions;
+        actions.AddChild(missionsShortcut);
 
         _singleFlyButton = new Button
         {
@@ -1853,76 +1966,715 @@ public sealed partial class Launcher : Control
     private void BuildMissionsOverlay()
     {
         _missionsOverlay = BuildOverlay();
-        var content = (VBoxContainer)_missionsOverlay.GetChild(1).GetChild(0);
+        var panel = (PanelContainer)_missionsOverlay.GetChild(1);
+        panel.OffsetLeft = -540.0f;
+        panel.OffsetRight = 540.0f;
+        panel.OffsetTop = -355.0f;
+        panel.OffsetBottom = 355.0f;
+        var content = (VBoxContainer)panel.GetChild(0);
+        content.AddThemeConstantOverride("separation", 8);
 
-        _missionsTitleLabel = new Label
+        var title = new Label
         {
-            Text = LocalizationService.Tr("missions.title"),
+            Text = "MISSIONS & BUILDER",
             HorizontalAlignment = HorizontalAlignment.Center,
         };
-        RegisterFontScale(_missionsTitleLabel, 24);
-        content.AddChild(_missionsTitleLabel);
-        _strikeDescLabel = new Label
+        RegisterFontScale(title, 22);
+        content.AddChild(title);
+
+        _campaignSummaryLabel = new Label
         {
-            Text = LocalizationService.Tr("missions.strike_desc"),
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            Text = "Campaign: 0 / 10 completed  ·  Total score: 0",
+            HorizontalAlignment = HorizontalAlignment.Center,
         };
-        RegisterFontScale(_strikeDescLabel, 14);
-        content.AddChild(_strikeDescLabel);
-        var strike = new Button
+        RegisterFontScale(_campaignSummaryLabel, 13);
+        _campaignSummaryLabel.AddThemeColorOverride("font_color", new Color(0.76f, 0.88f, 0.78f));
+        content.AddChild(_campaignSummaryLabel);
+
+        // Quick instant-action sorties (classic strike / hunt / bombers).
+        var quickRow = new HBoxContainer();
+        quickRow.AddThemeConstantOverride("separation", 8);
+        content.AddChild(quickRow);
+        var quickLabel = new Label
         {
-            Text = LocalizationService.Tr("missions.strike_start"),
-            CustomMinimumSize = new Vector2(0.0f, 40.0f),
+            Text = "Quick Sortie:",
+            VerticalAlignment = VerticalAlignment.Center,
         };
-        RegisterFontScale(strike, 16);
+        RegisterFontScale(quickLabel, 12);
+        quickLabel.AddThemeColorOverride("font_color", new Color(0.70f, 0.76f, 0.72f));
+        quickRow.AddChild(quickLabel);
+
+        var strike = new Button { Text = "Quick Strike", CustomMinimumSize = new Vector2(130.0f, 30.0f) };
+        RegisterFontScale(strike, 13);
         strike.Pressed += () => StartMission("strike");
-        content.AddChild(strike);
-        _missionFirstButton = strike;
+        quickRow.AddChild(strike);
 
-        _huntDescLabel = new Label
+        var hunt = new Button { Text = "Quick Free Hunt", CustomMinimumSize = new Vector2(145.0f, 30.0f) };
+        RegisterFontScale(hunt, 13);
+        hunt.Pressed += () => StartMission("hunt");
+        quickRow.AddChild(hunt);
+
+        var bomber = new Button { Text = "Quick Bombers", CustomMinimumSize = new Vector2(145.0f, 30.0f) };
+        RegisterFontScale(bomber, 13);
+        bomber.Pressed += () => StartMission("bombers");
+        quickRow.AddChild(bomber);
+
+        var split = new HBoxContainer
         {
-            Text = LocalizationService.Tr("missions.hunt_desc"),
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+        };
+        split.AddThemeConstantOverride("separation", 12);
+        content.AddChild(split);
+
+        var leftPane = new VBoxContainer
+        {
+            CustomMinimumSize = new Vector2(420.0f, 0.0f),
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+        };
+        leftPane.AddThemeConstantOverride("separation", 4);
+        split.AddChild(leftPane);
+
+        var listHeader = new Label { Text = "HISTORICAL CAMPAIGN & CUSTOM SORTIES" };
+        RegisterFontScale(listHeader, 12);
+        listHeader.AddThemeColorOverride("font_color", new Color(0.65f, 0.76f, 0.68f));
+        leftPane.AddChild(listHeader);
+
+        _missionList = new ItemList
+        {
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+            AllowRmbSelect = false,
+        };
+        _missionList.AddThemeFontSizeOverride("font_size", 13);
+        _missionList.ItemSelected += OnMissionListSelected;
+        _missionList.ItemActivated += _ => StartSelectedScriptedMission();
+        leftPane.AddChild(_missionList);
+        _missionFirstButton = _missionList;
+
+        var rightPane = new VBoxContainer
+        {
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+        };
+        rightPane.AddThemeConstantOverride("separation", 6);
+        split.AddChild(rightPane);
+
+        // Preview pane.
+        var previewPane = new VBoxContainer
+        {
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+        };
+        previewPane.AddThemeConstantOverride("separation", 8);
+        rightPane.AddChild(previewPane);
+        _missionPreviewPane = previewPane;
+
+        _missionDetailTitle = new Label
+        {
+            Text = "Select a mission",
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
         };
-        RegisterFontScale(_huntDescLabel, 14);
-        content.AddChild(_huntDescLabel);
-        _huntStartButton = new Button
-        {
-            Text = LocalizationService.Tr("missions.hunt_start"),
-            CustomMinimumSize = new Vector2(0.0f, 40.0f),
-        };
-        RegisterFontScale(_huntStartButton, 16);
-        _huntStartButton.Pressed += () => StartMission("hunt");
-        content.AddChild(_huntStartButton);
+        RegisterFontScale(_missionDetailTitle, 18);
+        previewPane.AddChild(_missionDetailTitle);
 
-        _bomberDescLabel = new Label
+        _missionDetailRecord = new Label
         {
-            Text = LocalizationService.Tr("missions.bombers_desc"),
+            Text = "",
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
         };
-        RegisterFontScale(_bomberDescLabel, 14);
-        content.AddChild(_bomberDescLabel);
-        _bomberStartButton = new Button
-        {
-            Text = LocalizationService.Tr("missions.bombers_start"),
-            CustomMinimumSize = new Vector2(0.0f, 40.0f),
-        };
-        RegisterFontScale(_bomberStartButton, 16);
-        _bomberStartButton.Pressed += () => StartMission("bombers");
-        content.AddChild(_bomberStartButton);
+        RegisterFontScale(_missionDetailRecord, 13);
+        _missionDetailRecord.AddThemeColorOverride("font_color", new Color(0.84f, 0.94f, 0.78f));
+        previewPane.AddChild(_missionDetailRecord);
 
-        _missionsBackButton = new Button
+        _missionDetailMeta = new Label
         {
-            Text = LocalizationService.Tr("menu.back"),
-            CustomMinimumSize = new Vector2(0.0f, 34.0f),
+            Text = "",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
         };
-        RegisterFontScale(_missionsBackButton, 15);
-        _missionsBackButton.Pressed += Back;
-        content.AddChild(_missionsBackButton);
+        RegisterFontScale(_missionDetailMeta, 13);
+        _missionDetailMeta.AddThemeColorOverride("font_color", new Color(0.75f, 0.84f, 0.78f));
+        previewPane.AddChild(_missionDetailMeta);
 
-        UiAccessibility.WireVerticalChain(
-            new Control[] { strike, _huntStartButton, _bomberStartButton, _missionsBackButton },
-            wrap: true);
+        _missionDetailForces = new Label
+        {
+            Text = "",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+        };
+        RegisterFontScale(_missionDetailForces, 13);
+        previewPane.AddChild(_missionDetailForces);
+
+        _missionDetailObjectives = new Label
+        {
+            Text = "",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+        };
+        RegisterFontScale(_missionDetailObjectives, 13);
+        _missionDetailObjectives.AddThemeColorOverride("font_color", new Color(0.80f, 0.88f, 0.96f));
+        previewPane.AddChild(_missionDetailObjectives);
+
+        _missionDetailBriefing = new Label
+        {
+            Text = "",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+        };
+        RegisterFontScale(_missionDetailBriefing, 14);
+        previewPane.AddChild(_missionDetailBriefing);
+
+        _missionStatusLabel = new Label
+        {
+            Text = "",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+        };
+        RegisterFontScale(_missionStatusLabel, 12);
+        _missionStatusLabel.AddThemeColorOverride("font_color", new Color(0.92f, 0.72f, 0.45f));
+        previewPane.AddChild(_missionStatusLabel);
+
+        var builderButtons = new HBoxContainer();
+        builderButtons.AddThemeConstantOverride("separation", 8);
+        previewPane.AddChild(builderButtons);
+
+        _missionNewButton = new Button { Text = "New Custom Mission", CustomMinimumSize = new Vector2(160.0f, 32.0f) };
+        RegisterFontScale(_missionNewButton, 13);
+        _missionNewButton.Pressed += () => OpenMissionEditor(newMission: true);
+        builderButtons.AddChild(_missionNewButton);
+
+        _missionEditButton = new Button { Text = "Edit / Clone", CustomMinimumSize = new Vector2(130.0f, 32.0f) };
+        RegisterFontScale(_missionEditButton, 13);
+        _missionEditButton.Pressed += () => OpenMissionEditor(newMission: false);
+        builderButtons.AddChild(_missionEditButton);
+
+        _missionDeleteButton = new Button { Text = "Delete Custom", CustomMinimumSize = new Vector2(130.0f, 32.0f) };
+        RegisterFontScale(_missionDeleteButton, 13);
+        _missionDeleteButton.Pressed += DeleteSelectedCustomMission;
+        builderButtons.AddChild(_missionDeleteButton);
+
+        // Inline Create / Edit Mission Builder pane.
+        var editorPane = new VBoxContainer
+        {
+            Visible = false,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+        };
+        editorPane.AddThemeConstantOverride("separation", 6);
+        rightPane.AddChild(editorPane);
+        _missionEditorPane = editorPane;
+
+        var editorHeader = new Label { Text = "CREATE / EDIT CUSTOM MISSION" };
+        RegisterFontScale(editorHeader, 15);
+        editorHeader.AddThemeColorOverride("font_color", new Color(0.84f, 0.94f, 0.78f));
+        editorPane.AddChild(editorHeader);
+
+        var grid = new GridContainer { Columns = 4 };
+        grid.AddThemeConstantOverride("h_separation", 8);
+        grid.AddThemeConstantOverride("v_separation", 6);
+        editorPane.AddChild(grid);
+
+        _missionEditId = AddEditorLineField(grid, "Id", "custom-normandy-sortie");
+        _missionEditTitle = AddEditorLineField(grid, "Title", "Custom Normandy Sortie");
+
+        _missionEditTheatre = AddEditorOptionField(grid, "Theatre");
+        _missionEditTheatre.AddItem("Normandy — 40 km detail (normandy-1944)");
+        _missionEditTheatre.SetItemMetadata(0, ScriptedMissionCatalog.NormandyTheatreId);
+        _missionEditTheatre.AddItem("Europe — 4,000 km (europe-1944)");
+        _missionEditTheatre.SetItemMetadata(1, ScriptedMissionCatalog.EuropeTheatreId);
+
+        _missionEditAircraft = AddEditorOptionField(grid, "Aircraft");
+        PopulateAircraftOption(_missionEditAircraft);
+
+        _missionEditWeather = AddEditorOptionField(grid, "Weather");
+        RefreshMissionEditorWeatherOptions();
+
+        _missionEditTimeLimit = AddEditorSpinField(grid, "Time Limit (s)", 0, 7200, 30, 900);
+        _missionEditLat = AddEditorLineField(grid, "Spawn Lat", "49.268483");
+        _missionEditLon = AddEditorLineField(grid, "Spawn Lon", "-0.357798");
+        _missionEditAlt = AddEditorSpinField(grid, "Altitude (m)", 0, 12000, 50, 1200);
+        _missionEditHeading = AddEditorSpinField(grid, "Heading (deg)", 0, 359, 5, 0);
+        _missionEditBandits = AddEditorSpinField(grid, "Bandits (0-6)", 0, ScriptedMissionCatalog.MaxBandits, 1, 2);
+        _missionEditEscorts = AddEditorSpinField(grid, "Escorts (0-3)", 0, ScriptedMissionCatalog.MaxEscorts, 1, 1);
+        _missionEditBombers = AddEditorSpinField(grid, "Bombers", 0, ScriptedMissionCatalog.MaxBombers, 1, 0);
+        _missionEditTargets = AddEditorSpinField(grid, "Targets", 0, ScriptedMissionCatalog.MaxStrikeTargets, 1, 0);
+
+        var objRow = new HBoxContainer();
+        objRow.AddThemeConstantOverride("separation", 10);
+        editorPane.AddChild(objRow);
+        var objLabel = new Label { Text = "Objectives:" };
+        RegisterFontScale(objLabel, 12);
+        objRow.AddChild(objLabel);
+        _missionObjAirCombat = new CheckBox { Text = "AirCombat", ButtonPressed = true };
+        _missionObjStrikeDump = new CheckBox { Text = "StrikeDump" };
+        _missionObjInterceptBombers = new CheckBox { Text = "InterceptBombers" };
+        _missionObjReturnToBase = new CheckBox { Text = "ReturnToBase", ButtonPressed = true };
+        objRow.AddChild(_missionObjAirCombat);
+        objRow.AddChild(_missionObjStrikeDump);
+        objRow.AddChild(_missionObjInterceptBombers);
+        objRow.AddChild(_missionObjReturnToBase);
+
+        var briefRow = new HBoxContainer();
+        briefRow.AddThemeConstantOverride("separation", 8);
+        editorPane.AddChild(briefRow);
+        var briefLabel = new Label { Text = "Briefing", CustomMinimumSize = new Vector2(70.0f, 0.0f) };
+        RegisterFontScale(briefLabel, 12);
+        briefRow.AddChild(briefLabel);
+        _missionEditBriefing = new LineEdit
+        {
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            PlaceholderText = "Enter sortie briefing...",
+        };
+        briefRow.AddChild(_missionEditBriefing);
+
+        _missionEditorStatus = new Label
+        {
+            Text = "",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+        };
+        RegisterFontScale(_missionEditorStatus, 12);
+        _missionEditorStatus.AddThemeColorOverride("font_color", new Color(0.95f, 0.72f, 0.45f));
+        editorPane.AddChild(_missionEditorStatus);
+
+        var editorActions = new HBoxContainer();
+        editorActions.AddThemeConstantOverride("separation", 8);
+        editorPane.AddChild(editorActions);
+        var saveCustom = new Button { Text = "Save Mission (user://missions)", CustomMinimumSize = new Vector2(230.0f, 32.0f) };
+        RegisterFontScale(saveCustom, 13);
+        saveCustom.Pressed += SaveMissionFromEditor;
+        editorActions.AddChild(saveCustom);
+        var cancelEdit = new Button { Text = "Cancel", CustomMinimumSize = new Vector2(100.0f, 32.0f) };
+        RegisterFontScale(cancelEdit, 13);
+        cancelEdit.Pressed += CloseMissionEditor;
+        editorActions.AddChild(cancelEdit);
+
+        var actions = new HBoxContainer();
+        actions.AddThemeConstantOverride("separation", 8);
+        content.AddChild(actions);
+
+        var close = new Button { Text = "Back", CustomMinimumSize = new Vector2(120.0f, 36.0f) };
+        RegisterFontScale(close, 15);
+        close.Pressed += Back;
+        actions.AddChild(close);
+
+        _missionFlyButton = new Button
+        {
+            Text = "Fly Selected Mission",
+            CustomMinimumSize = new Vector2(0.0f, 36.0f),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        RegisterFontScale(_missionFlyButton, 16);
+        _missionFlyButton.Pressed += StartSelectedScriptedMission;
+        actions.AddChild(_missionFlyButton);
+
+        UiAccessibility.WireHorizontalChain(new Control[] { strike, hunt, bomber });
+        UiAccessibility.WireHorizontalChain(new Control[] { close, _missionFlyButton }, wrap: true);
+    }
+
+    private LineEdit AddEditorLineField(GridContainer grid, string labelText, string initial)
+    {
+        var label = new Label { Text = labelText };
+        RegisterFontScale(label, 12);
+        grid.AddChild(label);
+        var edit = new LineEdit
+        {
+            Text = initial,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            CustomMinimumSize = new Vector2(140.0f, 28.0f),
+        };
+        grid.AddChild(edit);
+        return edit;
+    }
+
+    private OptionButton AddEditorOptionField(GridContainer grid, string labelText)
+    {
+        var label = new Label { Text = labelText };
+        RegisterFontScale(label, 12);
+        grid.AddChild(label);
+        var option = new OptionButton
+        {
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            CustomMinimumSize = new Vector2(140.0f, 28.0f),
+        };
+        grid.AddChild(option);
+        return option;
+    }
+
+    private SpinBox AddEditorSpinField(
+        GridContainer grid, string labelText, double min, double max, double step, double value)
+    {
+        var label = new Label { Text = labelText };
+        RegisterFontScale(label, 12);
+        grid.AddChild(label);
+        var spin = new SpinBox
+        {
+            MinValue = min,
+            MaxValue = max,
+            Step = step,
+            Value = value,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            CustomMinimumSize = new Vector2(110.0f, 28.0f),
+        };
+        grid.AddChild(spin);
+        return spin;
+    }
+
+    private void RefreshMissionEditorWeatherOptions()
+    {
+        if (_missionEditWeather is null)
+        {
+            return;
+        }
+
+        _missionEditWeather.Clear();
+        WeatherLoadResult wx = _weatherLoadResult ?? WeatherPresetDiscovery.Load(logDiagnostics: false);
+        IReadOnlyList<WeatherPreset> presets = wx.Library.Presets;
+        for (int i = 0; i < presets.Count; i++)
+        {
+            _missionEditWeather.AddItem(presets[i].DisplayName);
+            _missionEditWeather.SetItemMetadata(i, presets[i].Name);
+        }
+    }
+
+    private void RefreshMissionsOverlay()
+    {
+        _missionEntries.Clear();
+        _missionEntries.AddRange(MissionCatalogLoader.LoadAll(includeCustom: true));
+        _campaignProgress = MissionCatalogLoader.LoadCampaignProgress();
+
+        int builtInTotal = 0;
+        int builtInCompleted = 0;
+        for (int i = 0; i < _missionEntries.Count; i++)
+        {
+            if (!_missionEntries[i].IsCustom)
+            {
+                builtInTotal++;
+                if (_campaignProgress.IsCompleted(_missionEntries[i].Definition.Id))
+                {
+                    builtInCompleted++;
+                }
+            }
+        }
+
+        _campaignSummaryLabel.Text =
+            $"Campaign: {builtInCompleted} / {builtInTotal} completed  ·  Total score: {_campaignProgress.TotalScore()}";
+
+        _missionList.Clear();
+        bool addedHistoricalHeader = false;
+        bool addedCustomHeader = false;
+        int selectIndex = -1;
+        int firstSelectable = -1;
+
+        for (int i = 0; i < _missionEntries.Count; i++)
+        {
+            ScriptedMissionEntry entry = _missionEntries[i];
+            if (!entry.IsCustom && !addedHistoricalHeader)
+            {
+                addedHistoricalHeader = true;
+                int hdr = _missionList.AddItem("── HISTORICAL CAMPAIGN ──", selectable: false);
+                _missionList.SetItemCustomFgColor(hdr, new Color(0.62f, 0.78f, 0.68f));
+                _missionList.SetItemMetadata(hdr, "");
+            }
+            else if (entry.IsCustom && !addedCustomHeader)
+            {
+                addedCustomHeader = true;
+                int hdr = _missionList.AddItem("── USER CUSTOM MISSIONS ──", selectable: false);
+                _missionList.SetItemCustomFgColor(hdr, new Color(0.76f, 0.86f, 0.96f));
+                _missionList.SetItemMetadata(hdr, "");
+            }
+
+            string badge = _campaignProgress.TryGetRecord(entry.Definition.Id, out MissionCompletionRecord rec) && rec.Completed
+                ? $"[✓ {rec.BestGrade} {CampaignProgressModel.FormatElapsed(rec.BestTimeSeconds)}] "
+                : entry.IsCustom ? "[Custom] " : "[ ] ";
+            string aircraftName = AircraftRegistry.DisplayNameFor(entry.Definition.Aircraft);
+            int idx = _missionList.AddItem($"{badge}{entry.Definition.Title}  ({aircraftName})");
+            _missionList.SetItemMetadata(idx, entry.Definition.Id);
+            if (rec.Completed)
+            {
+                _missionList.SetItemCustomFgColor(idx, new Color(0.84f, 0.96f, 0.78f));
+            }
+
+            if (firstSelectable < 0)
+            {
+                firstSelectable = idx;
+            }
+
+            if (string.Equals(entry.Definition.Id, _selectedMissionId, StringComparison.Ordinal))
+            {
+                selectIndex = idx;
+            }
+        }
+
+        int targetIdx = selectIndex >= 0 ? selectIndex : firstSelectable;
+        if (targetIdx >= 0)
+        {
+            _missionList.Select(targetIdx);
+            _missionList.EnsureCurrentIsVisible();
+            OnMissionListSelected(targetIdx);
+        }
+        else
+        {
+            UpdateMissionDetail(null);
+        }
+    }
+
+    private ScriptedMissionEntry? FindSelectedMissionEntry()
+    {
+        for (int i = 0; i < _missionEntries.Count; i++)
+        {
+            if (string.Equals(_missionEntries[i].Definition.Id, _selectedMissionId, StringComparison.Ordinal))
+            {
+                return _missionEntries[i];
+            }
+        }
+
+        return null;
+    }
+
+    private void OnMissionListSelected(long index)
+    {
+        if (index < 0 || index >= _missionList.ItemCount)
+        {
+            UpdateMissionDetail(null);
+            return;
+        }
+
+        string id = _missionList.GetItemMetadata((int)index).AsString();
+        if (string.IsNullOrEmpty(id))
+        {
+            return;
+        }
+
+        _selectedMissionId = id;
+        UpdateMissionDetail(FindSelectedMissionEntry());
+    }
+
+    private void UpdateMissionDetail(ScriptedMissionEntry? entry)
+    {
+        if (entry is null)
+        {
+            _missionDetailTitle.Text = "No mission selected";
+            _missionDetailRecord.Text = "";
+            _missionDetailMeta.Text = "";
+            _missionDetailForces.Text = "";
+            _missionDetailObjectives.Text = "";
+            _missionDetailBriefing.Text = "";
+            _missionStatusLabel.Text = "";
+            _missionFlyButton.Disabled = true;
+            _missionEditButton.Disabled = true;
+            _missionDeleteButton.Disabled = true;
+            return;
+        }
+
+        ScriptedMissionDefinition d = entry.Definition;
+        string kindTag = entry.IsCustom ? "Custom Sortie" : "Historical Sortie";
+        _missionDetailTitle.Text = $"{d.Title}  [{kindTag}]";
+
+        if (_campaignProgress.TryGetRecord(d.Id, out MissionCompletionRecord rec) && rec.Completed)
+        {
+            _missionDetailRecord.Text =
+                $"Best Sortie: Grade {rec.BestGrade}  ·  Time {CampaignProgressModel.FormatElapsed(rec.BestTimeSeconds)}  ·  Score {rec.BestScore}  ({rec.Completions}/{rec.Attempts} won)";
+        }
+        else
+        {
+            _missionDetailRecord.Text = rec.Attempts > 0
+                ? $"Not yet completed ({rec.Attempts} attempt{(rec.Attempts == 1 ? "" : "s")})"
+                : "Not yet flown";
+        }
+
+        string latDir = d.SpawnLat >= 0 ? "N" : "S";
+        string lonDir = d.SpawnLon >= 0 ? "E" : "W";
+        string aircraftName = AircraftRegistry.DisplayNameFor(d.Aircraft);
+        _missionDetailMeta.Text =
+            $"Theatre: {TheatreCatalog.Name(d.Theatre)}  ·  Aircraft: {aircraftName}  ·  Weather: {d.Weather}\n" +
+            $"Spawn: {Math.Abs(d.SpawnLat):F3}°{latDir}, {Math.Abs(d.SpawnLon):F3}°{lonDir}  ·  " +
+            $"{d.AltitudeM:0} m AGL  ·  Heading {d.HeadingDeg:000}°T";
+
+        string timeText = d.TimeLimitS > 0.0 ? $"{d.TimeLimitS:0} s" : "No limit";
+        _missionDetailForces.Text =
+            $"Bandits: {d.Bandits}  ·  Wingmen: {d.Escorts}  ·  Bombers: {d.BomberCount}  ·  Targets: {d.StrikeTargets}  ·  Limit: {timeText}";
+
+        var objLabels = new List<string>(d.Objectives.Count);
+        for (int i = 0; i < d.Objectives.Count; i++)
+        {
+            objLabels.Add($"• {ScriptedMissionCatalog.ObjectiveLabel(d.Objectives[i], d)}");
+        }
+        _missionDetailObjectives.Text = "Objectives:\n" + string.Join("\n", objLabels);
+        _missionDetailBriefing.Text = d.Briefing;
+
+        bool theatreInstalled = TheatreCatalog.IsInstalled(d.Theatre);
+        _missionStatusLabel.Text = theatreInstalled
+            ? ""
+            : $"Theatre '{d.Theatre}' bundle is not installed; fallback terrain will be used.";
+
+        _missionFlyButton.Disabled = false;
+        _missionFlyButton.Text = $"Fly {d.Title}";
+        _missionEditButton.Disabled = false;
+        _missionDeleteButton.Disabled = !entry.IsCustom;
+    }
+
+    private void OpenMissionEditor(bool newMission)
+    {
+        RefreshMissionEditorWeatherOptions();
+        ScriptedMissionDefinition? template = newMission ? null : FindSelectedMissionEntry()?.Definition;
+        if (template is null)
+        {
+            _missionEditId.Text = $"custom-sortie-{_missionEntries.Count + 1}";
+            _missionEditTitle.Text = "Custom Normandy Patrol";
+            SelectOptionByMetadata(_missionEditTheatre, ScriptedMissionCatalog.NormandyTheatreId);
+            SelectOptionByMetadata(_missionEditAircraft, GameSettings.PlayerAircraft);
+            SelectOptionByMetadata(_missionEditWeather, "clear-summer");
+            _missionEditLat.Text = "49.268483";
+            _missionEditLon.Text = "-0.357798";
+            _missionEditAlt.Value = 1200.0;
+            _missionEditHeading.Value = 0.0;
+            _missionEditBandits.Value = 2;
+            _missionEditEscorts.Value = 1;
+            _missionEditBombers.Value = 0;
+            _missionEditTargets.Value = 0;
+            _missionEditTimeLimit.Value = 900;
+            _missionObjAirCombat.ButtonPressed = true;
+            _missionObjStrikeDump.ButtonPressed = false;
+            _missionObjInterceptBombers.ButtonPressed = false;
+            _missionObjReturnToBase.ButtonPressed = true;
+            _missionEditBriefing.Text = "Custom patrol sortie over Normandy.";
+        }
+        else
+        {
+            bool isCustom = FindSelectedMissionEntry()?.IsCustom == true;
+            _missionEditId.Text = isCustom ? template.Id : $"{template.Id}-custom";
+            _missionEditTitle.Text = isCustom ? template.Title : $"{template.Title} (Custom)";
+            SelectOptionByMetadata(_missionEditTheatre, template.Theatre);
+            SelectOptionByMetadata(_missionEditAircraft, template.Aircraft);
+            SelectOptionByMetadata(_missionEditWeather, template.Weather);
+            _missionEditLat.Text = template.SpawnLat.ToString("0.######", CultureInfo.InvariantCulture);
+            _missionEditLon.Text = template.SpawnLon.ToString("0.######", CultureInfo.InvariantCulture);
+            _missionEditAlt.Value = template.AltitudeM;
+            _missionEditHeading.Value = template.HeadingDeg;
+            _missionEditBandits.Value = template.Bandits;
+            _missionEditEscorts.Value = template.Escorts;
+            _missionEditBombers.Value = template.BomberCount;
+            _missionEditTargets.Value = template.StrikeTargets;
+            _missionEditTimeLimit.Value = template.TimeLimitS;
+            _missionObjAirCombat.ButtonPressed = template.Objectives.Contains(ScriptedObjectiveKind.AirCombat);
+            _missionObjStrikeDump.ButtonPressed = template.Objectives.Contains(ScriptedObjectiveKind.StrikeDump);
+            _missionObjInterceptBombers.ButtonPressed = template.Objectives.Contains(ScriptedObjectiveKind.InterceptBombers);
+            _missionObjReturnToBase.ButtonPressed = template.Objectives.Contains(ScriptedObjectiveKind.ReturnToBase);
+            _missionEditBriefing.Text = template.Briefing;
+        }
+
+        _missionEditorStatus.Text = "";
+        _missionPreviewPane.Visible = false;
+        _missionEditorPane.Visible = true;
+    }
+
+    private void CloseMissionEditor()
+    {
+        _missionEditorPane.Visible = false;
+        _missionPreviewPane.Visible = true;
+    }
+
+    private void SaveMissionFromEditor()
+    {
+        if (!double.TryParse(_missionEditLat.Text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double lat)
+            || !double.TryParse(_missionEditLon.Text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double lon))
+        {
+            _missionEditorStatus.Text = "Spawn Lat and Spawn Lon must be valid decimal coordinates.";
+            return;
+        }
+
+        var objectives = new List<ScriptedObjectiveKind>();
+        if (_missionObjAirCombat.ButtonPressed) objectives.Add(ScriptedObjectiveKind.AirCombat);
+        if (_missionObjStrikeDump.ButtonPressed) objectives.Add(ScriptedObjectiveKind.StrikeDump);
+        if (_missionObjInterceptBombers.ButtonPressed) objectives.Add(ScriptedObjectiveKind.InterceptBombers);
+        if (_missionObjReturnToBase.ButtonPressed) objectives.Add(ScriptedObjectiveKind.ReturnToBase);
+
+        var draft = new ScriptedMissionDefinition
+        {
+            Id = ScriptedMissionCatalog.SanitizeId(_missionEditId.Text),
+            Title = _missionEditTitle.Text.Trim(),
+            Theatre = SelectedMetadata(_missionEditTheatre, ScriptedMissionCatalog.NormandyTheatreId),
+            Aircraft = SelectedMetadata(_missionEditAircraft, AircraftCatalog.DefaultAircraftId),
+            Weather = SelectedMetadata(_missionEditWeather, "clear-summer"),
+            SpawnLat = lat,
+            SpawnLon = lon,
+            AltitudeM = _missionEditAlt.Value,
+            HeadingDeg = _missionEditHeading.Value,
+            Bandits = (int)_missionEditBandits.Value,
+            Escorts = (int)_missionEditEscorts.Value,
+            BomberCount = (int)_missionEditBombers.Value,
+            StrikeTargets = (int)_missionEditTargets.Value,
+            TimeLimitS = _missionEditTimeLimit.Value,
+            Briefing = _missionEditBriefing.Text.Trim(),
+            Objectives = objectives,
+        };
+
+        if (!MissionCatalogLoader.SaveCustomMission(draft, out ScriptedMissionDefinition saved, out string error))
+        {
+            _missionEditorStatus.Text = error;
+            return;
+        }
+
+        _selectedMissionId = saved.Id;
+        CloseMissionEditor();
+        RefreshMissionsOverlay();
+    }
+
+    private void DeleteSelectedCustomMission()
+    {
+        ScriptedMissionEntry? entry = FindSelectedMissionEntry();
+        if (entry is null || !entry.IsCustom)
+        {
+            return;
+        }
+
+        if (MissionCatalogLoader.DeleteCustomMission(entry.Definition.Id))
+        {
+            _selectedMissionId = "01-normandy-patrol";
+            RefreshMissionsOverlay();
+        }
+    }
+
+    private static void SelectOptionByMetadata(OptionButton option, string metadata)
+    {
+        for (int i = 0; i < option.ItemCount; i++)
+        {
+            if (string.Equals(option.GetItemMetadata(i).AsString(), metadata, StringComparison.Ordinal))
+            {
+                option.Selected = i;
+                return;
+            }
+        }
+
+        if (option.ItemCount > 0)
+        {
+            option.Selected = 0;
+        }
+    }
+
+    private static string SelectedMetadata(OptionButton option, string fallback)
+    {
+        int idx = option.Selected;
+        if (idx < 0 || idx >= option.ItemCount)
+        {
+            return fallback;
+        }
+
+        string value = option.GetItemMetadata(idx).AsString();
+        return string.IsNullOrEmpty(value) ? fallback : value;
+    }
+
+    private void StartSelectedScriptedMission()
+    {
+        ScriptedMissionEntry? entry = FindSelectedMissionEntry();
+        if (entry is null)
+        {
+            return;
+        }
+
+        ScriptedMissionDefinition m = entry.Definition;
+        LaunchConfig.Reset();
+        LaunchConfig.MissionId = m.Id;
+        LaunchConfig.Aircraft = m.Aircraft;
+        LaunchConfig.Weather = m.Weather;
+        LaunchConfig.Theatre = m.Theatre;
+        LoadingScreen.Go("res://scenes/Main.tscn", m.Title, SinglePlayerDetail());
     }
 
     private void StartMission(string mission)
@@ -1945,6 +2697,9 @@ public sealed partial class Launcher : Control
 
     private void ShowMissions()
     {
+        RefreshWeatherPresets();
+        RefreshMissionsOverlay();
+        CloseMissionEditor();
         NavigateTo(LauncherScreen.Missions);
     }
 
@@ -2637,8 +3392,10 @@ public sealed partial class Launcher : Control
             if (_mainGalleryButton is not null) _mainGalleryButton.Text = LocalizationService.Tr("menu.aircraft_gallery");
             if (_mainHostButton is not null) _mainHostButton.Text = LocalizationService.Tr("menu.host_and_play");
             if (_mainHostWeatherLabel is not null) _mainHostWeatherLabel.Text = LocalizationService.Tr("menu.host_weather");
-            if (_mainLanLabel is not null) _mainLanLabel.Text = LocalizationService.Tr("menu.lan_servers");
-            if (_mainScanButton is not null) _mainScanButton.Text = LocalizationService.Tr("menu.scan_lan");
+            if (_mainLanLabel is not null) _mainLanLabel.Text = LocalizationService.Tr("menu.servers");
+            if (_mainScanButton is not null) _mainScanButton.Text = LocalizationService.Tr("menu.refresh_servers");
+            if (_registryUrlInput is not null) _registryUrlInput.PlaceholderText = LocalizationService.Tr("menu.registry_url_placeholder");
+            PopulateServerSourceFilterOptions();
             if (_address is not null) _address.PlaceholderText = LocalizationService.Tr("menu.address_placeholder");
             if (_port is not null) _port.PlaceholderText = LocalizationService.Tr("menu.port_placeholder");
             if (_password is not null) _password.PlaceholderText = LocalizationService.Tr("menu.password_placeholder");
@@ -2661,7 +3418,7 @@ public sealed partial class Launcher : Control
 
             if (_missionsTitleLabel is not null) _missionsTitleLabel.Text = LocalizationService.Tr("missions.title");
             if (_strikeDescLabel is not null) _strikeDescLabel.Text = LocalizationService.Tr("missions.strike_desc");
-            if (_missionFirstButton is not null) _missionFirstButton.Text = LocalizationService.Tr("missions.strike_start");
+            if (_missionFirstButton is Button missionStrikeButton) missionStrikeButton.Text = LocalizationService.Tr("missions.strike_start");
             if (_huntDescLabel is not null) _huntDescLabel.Text = LocalizationService.Tr("missions.hunt_desc");
             if (_huntStartButton is not null) _huntStartButton.Text = LocalizationService.Tr("missions.hunt_start");
             if (_bomberDescLabel is not null) _bomberDescLabel.Text = LocalizationService.Tr("missions.bombers_desc");
@@ -2860,29 +3617,94 @@ public sealed partial class Launcher : Control
         }
     }
 
+    private void PopulateServerSourceFilterOptions()
+    {
+        if (_serverSourceFilterOption is null)
+        {
+            return;
+        }
+
+        _serverSourceFilterOption.Clear();
+        _serverSourceFilterOption.AddItem(LocalizationService.Tr("menu.server_source_all"));
+        _serverSourceFilterOption.SetItemMetadata(0, (int)ServerSourceFilter.All);
+        _serverSourceFilterOption.AddItem(LocalizationService.Tr("menu.server_source_lan"));
+        _serverSourceFilterOption.SetItemMetadata(1, (int)ServerSourceFilter.Lan);
+        _serverSourceFilterOption.AddItem(LocalizationService.Tr("menu.server_source_internet"));
+        _serverSourceFilterOption.SetItemMetadata(2, (int)ServerSourceFilter.Internet);
+        _serverSourceFilterOption.Selected = (int)_serverSourceFilter;
+    }
+
+    private void CommitRegistryUrlSetting()
+    {
+        if (_syncingSettings || _registryUrlInput is null)
+        {
+            return;
+        }
+
+        string normalized = _registryUrlInput.Text.Trim();
+        if (!string.Equals(normalized, GameSettings.RegistryUrl, StringComparison.Ordinal))
+        {
+            GameSettings.RegistryUrl = normalized;
+            GameSettings.Save();
+        }
+    }
+
     private void StartScan()
     {
         CloseBrowserSocket();
+        CancelRegistryFetch();
         _found.Clear();
         _servers?.Clear();
+        _registryFetchError = false;
+        _registryInvalidUrl = false;
+        _lanScanActive = false;
+
         _browserSocket = new PacketPeerUdp();
-        if (!BindBrowserSocket(_browserSocket))
+        if (BindBrowserSocket(_browserSocket))
+        {
+            _browserSocket.SetBroadcastEnabled(true);
+            byte[] query = DiscoveryProtocol.EncodeQuery();
+            SendQuery("255.255.255.255", query);
+            SendQuery("127.0.0.1", query);
+            _scanRemaining = 1.5;
+            _lanScanActive = true;
+        }
+        else
         {
             _browserSocket = null;
+        }
+
+        string rawRegistryUrl = (_registryUrlInput?.Text ?? GameSettings.RegistryUrl ?? "").Trim();
+        if (!string.IsNullOrEmpty(rawRegistryUrl))
+        {
+            if (ServerRegistryHttpClient.TryNormalizeRegistryBaseUrl(rawRegistryUrl, out Uri? baseUri)
+                && baseUri is not null)
+            {
+                _registryCts = new CancellationTokenSource();
+                _registryFetchTask = ServerRegistryHttpClient.FetchServersAsync(baseUri, ct: _registryCts.Token);
+            }
+            else
+            {
+                _registryInvalidUrl = true;
+            }
+        }
+
+        if (!_lanScanActive && _registryFetchTask is null)
+        {
             if (!_silentScan && _scanStatus is not null)
             {
-                _scanStatus.Text = LocalizationService.Tr("menu.scan_error");
+                _scanStatus.Text = _registryInvalidUrl
+                    ? LocalizationService.Tr("menu.scan_invalid_registry")
+                    : LocalizationService.Tr("menu.scan_error");
+            }
+            else if (_silentScan)
+            {
+                FinishScan();
             }
 
             return;
         }
 
-        _browserSocket.SetBroadcastEnabled(true);
-        byte[] query = DiscoveryProtocol.EncodeQuery();
-        SendQuery("255.255.255.255", query);
-        SendQuery("127.0.0.1", query);
-
-        _scanRemaining = 1.5;
         if (!_silentScan && _scanStatus is not null)
         {
             _scanStatus.Text = LocalizationService.Tr("menu.scan_scanning");
@@ -2904,7 +3726,18 @@ public sealed partial class Launcher : Control
             }
         }
 
-        if (_browserSocket is null)
+        if (_registryFetchTask is { IsCompleted: true } completedFetch)
+        {
+            _registryFetchTask = null;
+            RegistryFetchResult fetchResult = completedFetch.GetAwaiter().GetResult();
+            HandleRegistryFetchResult(fetchResult);
+            if (!_lanScanActive)
+            {
+                FinishScan();
+            }
+        }
+
+        if (!_lanScanActive || _browserSocket is null)
         {
             return;
         }
@@ -2917,23 +3750,28 @@ public sealed partial class Launcher : Control
                 packet, out string name, out int port, out int players, out int maxPlayers,
                 out bool hasPassword))
             {
-                AddServer(ip, name, port, players, maxPlayers, hasPassword);
+                AddLanServer(ip, name, port, players, maxPlayers, hasPassword);
             }
         }
 
         _scanRemaining -= delta;
         if (_scanRemaining <= 0.0)
         {
-            FinishScan();
+            _lanScanActive = false;
+            CloseBrowserSocket();
+            if (_registryFetchTask is null || _silentScan == false)
+            {
+                FinishScan();
+            }
         }
     }
 
-    private void AddServer(
+    private void AddLanServer(
         string ip, string name, int port, int players, int maxPlayers, bool hasPassword)
     {
         // The same local server can answer both the broadcast and the loopback probe.
         // Prefer the non-loopback address when both arrive.
-        string key = $"{name}|{port}";
+        string key = $"LAN|{name}|{port}";
         bool loopback = ip is "127.0.0.1" or "::1" or "::ffff:127.0.0.1";
         if (_found.TryGetValue(key, out FoundServer? existing))
         {
@@ -2945,36 +3783,160 @@ public sealed partial class Launcher : Control
             }
         }
 
-        _found[key] = new FoundServer(name, ip, port, players, maxPlayers, hasPassword);
+        _found[key] = new FoundServer(
+            name,
+            ip,
+            port,
+            players,
+            maxPlayers,
+            hasPassword,
+            Whitelist: false,
+            Theatre: "",
+            WeatherPreset: "",
+            Version: ServerRegistryModel.CurrentServerVersion,
+            ServerSource.Lan);
         if (_silentScan)
         {
             return;
         }
 
         RebuildServerList();
+        UpdateScanStatusLabel();
+    }
+
+    private void HandleRegistryFetchResult(RegistryFetchResult result)
+    {
+        if (!result.Ok)
+        {
+            _registryFetchError = true;
+            if (!_silentScan)
+            {
+                UpdateScanStatusLabel();
+            }
+            return;
+        }
+
+        for (int i = 0; i < result.Servers.Count; i++)
+        {
+            ServerRegistryEntry s = result.Servers[i];
+            string key = $"INET|{s.Host}|{s.Port}";
+            _found[key] = new FoundServer(
+                s.Name,
+                s.Host,
+                s.Port,
+                s.Players,
+                s.MaxPlayers,
+                s.HasPassword,
+                s.Whitelist,
+                s.Theatre,
+                s.WeatherPreset,
+                s.Version,
+                ServerSource.Internet);
+        }
+
+        if (_silentScan)
+        {
+            return;
+        }
+
+        RebuildServerList();
+        UpdateScanStatusLabel();
+    }
+
+    private List<FoundServer> GetFilteredSortedServers()
+    {
+        var list = new List<FoundServer>(_found.Count);
+        foreach (FoundServer server in _found.Values)
+        {
+            if (_serverSourceFilter == ServerSourceFilter.Lan && server.Source != ServerSource.Lan)
+            {
+                continue;
+            }
+
+            if (_serverSourceFilter == ServerSourceFilter.Internet && server.Source != ServerSource.Internet)
+            {
+                continue;
+            }
+
+            list.Add(server);
+        }
+
+        list.Sort((a, b) =>
+        {
+            int cmp = b.Players.CompareTo(a.Players);
+            if (cmp != 0) return cmp;
+            cmp = string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);
+            if (cmp != 0) return cmp;
+            cmp = a.Source.CompareTo(b.Source);
+            if (cmp != 0) return cmp;
+            cmp = string.Compare(a.Address, b.Address, StringComparison.OrdinalIgnoreCase);
+            if (cmp != 0) return cmp;
+            return a.Port.CompareTo(b.Port);
+        });
+        return list;
     }
 
     private void RebuildServerList()
     {
-        _servers.Clear();
-        foreach (FoundServer server in _found.Values)
+        if (_servers is null)
         {
-            int index = _servers.ItemCount;
-            string pwPrefix = server.HasPassword ? LocalizationService.Tr("mp.password_prefix") : "";
-            _servers.AddItem(LocalizationService.TrFormat(
-                "mp.server_list_entry",
-                pwPrefix,
-                server.Name,
-                server.Players,
-                server.MaxPlayers,
-                server.Address,
-                server.Port));
-            _servers.SetItemMetadata(index, $"{server.Address}\n{server.Port}");
+            return;
         }
 
-        _scanStatus.Text = _found.Count == 0
-            ? LocalizationService.Tr("menu.scan_scanning")
-            : LocalizationService.Tr("menu.scan_found", _found.Count);
+        _servers.Clear();
+        List<FoundServer> visible = GetFilteredSortedServers();
+        for (int i = 0; i < visible.Count; i++)
+        {
+            FoundServer server = visible[i];
+            int index = _servers.ItemCount;
+            string line = ServerRegistryModel.FormatBrowserEntry(
+                server.Source,
+                server.Name,
+                server.Address,
+                server.Port,
+                server.Players,
+                server.MaxPlayers,
+                server.HasPassword,
+                server.Whitelist,
+                server.Source == ServerSource.Internet ? server.Theatre : null);
+            _servers.AddItem(line);
+            _servers.SetItemMetadata(index, $"{server.Address}\n{server.Port}");
+        }
+    }
+
+    private void UpdateScanStatusLabel()
+    {
+        if (_scanStatus is null)
+        {
+            return;
+        }
+
+        int visibleCount = _servers?.ItemCount ?? 0;
+        if (_registryInvalidUrl)
+        {
+            _scanStatus.Text = LocalizationService.Tr("menu.scan_invalid_registry");
+            return;
+        }
+
+        if (_lanScanActive || _registryFetchTask is not null)
+        {
+            _scanStatus.Text = visibleCount == 0
+                ? LocalizationService.Tr("menu.scan_scanning")
+                : LocalizationService.Tr("menu.scan_found", visibleCount);
+            return;
+        }
+
+        if (_registryFetchError)
+        {
+            _scanStatus.Text = visibleCount == 0
+                ? LocalizationService.Tr("menu.scan_none_registry_err")
+                : LocalizationService.Tr("menu.scan_found_registry_err", visibleCount);
+            return;
+        }
+
+        _scanStatus.Text = visibleCount == 0
+            ? LocalizationService.Tr("menu.scan_none")
+            : LocalizationService.Tr("menu.scan_found", visibleCount);
     }
 
     private void SendQuery(string address, byte[] query)
@@ -3015,38 +3977,58 @@ public sealed partial class Launcher : Control
         CloseBrowserSocket();
         if (_silentScan)
         {
-            foreach (FoundServer server in _found.Values)
+            if (_registryFetchTask is not null)
             {
-                GD.Print($"[scan] {(server.HasPassword ? "[PW] " : "")}{server.Name} | " +
-                         $"{server.Address}:{server.Port} | " +
-                         $"{server.Players}/{server.MaxPlayers}");
+                return;
             }
 
-            GD.Print($"[scan] {_found.Count} server(s) found");
+            List<FoundServer> sorted = GetFilteredSortedServers();
+            for (int i = 0; i < sorted.Count; i++)
+            {
+                FoundServer server = sorted[i];
+                string srcTag = server.Source == ServerSource.Lan ? "[LAN]" : "[INET]";
+                string pwTag = server.HasPassword ? "[PW] " : "";
+                string wlTag = server.Whitelist ? "[WL] " : "";
+                GD.Print($"[scan] {srcTag} {pwTag}{wlTag}{server.Name} | " +
+                         $"{server.Address}:{server.Port} | " +
+                         $"{server.Players}/{server.MaxPlayers}" +
+                         (string.IsNullOrEmpty(server.Theatre) ? "" : $" | {server.Theatre}"));
+            }
+
+            GD.Print($"[scan] {sorted.Count} server(s) found");
             GetTree().Quit();
             return;
         }
 
-        _scanStatus.Text = _found.Count == 0
-            ? LocalizationService.Tr("menu.scan_none")
-            : LocalizationService.Tr("menu.scan_found", _found.Count);
+        UpdateScanStatusLabel();
     }
 
     private void CloseBrowserSocket()
     {
+        _lanScanActive = false;
         _browserSocket?.Close();
         _browserSocket = null;
+    }
+
+    private void CancelRegistryFetch()
+    {
+        _registryCts?.Cancel();
+        _registryCts?.Dispose();
+        _registryCts = null;
+        _registryFetchTask = null;
     }
 
     public override void _ExitTree()
     {
         LocalizationService.LanguageChanged -= OnLanguageChanged;
         CloseBrowserSocket();
+        CancelRegistryFetch();
     }
 
     private async void OnHostPressed()
     {
         CloseBrowserSocket();
+        CancelRegistryFetch();
         int port = HostPort();
         string hostWeather = ReadOption("--weather") ?? _selectedHostWeather;
         if (string.IsNullOrWhiteSpace(hostWeather))
@@ -3061,7 +4043,13 @@ public sealed partial class Launcher : Control
         LoadingScreen.Hold(
             LocalizationService.Tr("mp.hosting_title"),
             LocalizationService.Tr("mp.hosting_starting", port));
-        if (!_serverProcess.Start(port, HasFlag("--globe"), hostWeather))
+        if (!_serverProcess.Start(
+                port,
+                HasFlag("--globe"),
+                hostWeather,
+                ReadOption("--registry-url"),
+                ReadOption("--public-host"),
+                ReadOption("--registry-token")))
         {
             LoadingScreen.Dismiss();
             if (_status is not null)
@@ -3184,6 +4172,7 @@ public sealed partial class Launcher : Control
     private void OnJoinPressed()
     {
         CloseBrowserSocket();
+        CancelRegistryFetch();
         LaunchConfig.Address = string.IsNullOrWhiteSpace(_address.Text)
             ? "127.0.0.1"
             : _address.Text.Trim();

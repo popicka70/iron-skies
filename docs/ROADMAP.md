@@ -106,7 +106,7 @@ sortie with engine management; deterministic replays reproduce exactly.
 - [x] Airfield: marked 1.2 km strip, hangar, tower, windsock
 - [x] Revetments and static props
 - [x] Procedural cumulus cloud layer
-- [ ] Physical sky, sun/moon, SDFGI, volumetric fog, weather presets
+- [x] Physical sky, sun/moon, SDFGI, volumetric fog, weather presets
 - Scanned PBR material library; aircraft exterior + cockpit at final quality
 - [x] Post-processing stack, quality presets, benchmark scene
 - [x] Damage/impact effects, tracers, smoke, fire, fleet contrails and wingtip vortices (all 26 aircraft)
@@ -131,7 +131,7 @@ popping in normal flight; an external art review calls it "convincing".
 - [x] Lag-compensated hitboxes: 240 Hz pose history + view-delay rewind
 - [x] LAN server discovery and browser, direct connect, `--name`
 - [x] Password challenge/response and `[PW]` browser marker
-- [ ] Internet server registry, whitelist and admin commands
+- [x] Internet server registry, whitelist and admin commands
 - [x] Load test: 16 players at ~120 KB/s outbound, 0.9 ms/tick
 - [x] Finer relevance tiers to cut below ~17 KB/s/client
 - [x] Input validation (finite controls, sequence, rate limit) and divergence recovery
@@ -149,10 +149,10 @@ within one tick; server CPU < 50% of one core per 16 players; 8-hour soak test c
 **Goal:** a real-world theatre that survives restarts and can be edited.
 
 - Geodata pipeline: Copernicus DEM + OSM + Sentinel-2 → 40 × 40 km theatre bundle
-- Persistence: SQLite world DB, CAS chunk store, delta journal, backup/restore
+- [x] Persistence: SQLite world DB, CAS chunk store, delta journal, backup/restore
 - In-engine map editor: place/remove objects, paint ground, save deltas
 - Airfields and landmarks for the Normandy map; mission spawn points
-- Weather/time-of-day persistence per session
+- [x] Weather/time-of-day persistence per session
 - Streaming performance pass for a 40 km traversal
 
 **Acceptance:** rebuild the theatre from pinned sources reproducibly; server restart
@@ -169,7 +169,7 @@ continuous streaming.
 - [x] Bomber intercept formation (placeholder Ju 88) and AI wingmen
 - [x] Multiple AI bandits (0-6) with per-aircraft damage and smoke
 - [x] Objective/mission framework with Supply Dump Strike and Free Hunt
-- [ ] Mission editor + 10 scripted missions; lightweight campaign
+- [x] Mission editor + 10 scripted missions; lightweight campaign
 - [x] Settings: master volume, fullscreen and persistence
 - [x] Key rebinding, HUD scale and invert-pitch accessibility
 - [x] UI/UX pass and broader accessibility

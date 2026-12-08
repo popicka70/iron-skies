@@ -103,6 +103,7 @@ class ExportPresetTests(unittest.TestCase):
         common_runtime_files.extend(_tracked_files("game/assets/weather/*.json"))
         common_runtime_files.extend(_tracked_files("game/assets/weather/presets/*.json"))
         common_runtime_files.extend(_tracked_files("game/assets/locale/*.json"))
+        common_runtime_files.extend(_tracked_files("game/assets/missions/*.json"))
         common_runtime_files.extend(_tracked_files("game/assets/geodesy/*"))
         common_runtime_files.extend(_tracked_files("game/assets/water/*"))
         for pattern in (

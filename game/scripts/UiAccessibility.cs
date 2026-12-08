@@ -153,8 +153,10 @@ public static class UiAccessibility
         theme.SetFontSize("font_size", "LineEdit", bodySize);
 
         // ItemList
+        StyleBoxFlat itemListFocus = MakeBox(new Color(0.0f, 0.0f, 0.0f, 0.0f), focus, 2, 6.0f, 6.0f);
+        itemListFocus.DrawCenter = false;
         theme.SetStylebox("panel", "ItemList", MakeBox(new Color(0.05f, 0.07f, 0.085f), border, 1, 6.0f, 6.0f));
-        theme.SetStylebox("focus", "ItemList", MakeBox(new Color(0.05f, 0.07f, 0.085f), focus, 2, 6.0f, 6.0f));
+        theme.SetStylebox("focus", "ItemList", itemListFocus);
         theme.SetStylebox("selected", "ItemList",
             MakeBox(new Color(accent.R, accent.G, accent.B, 0.25f), accent, 1, 6.0f, 3.0f));
         theme.SetStylebox("selected_focus", "ItemList",

@@ -43,6 +43,9 @@
     <Content Include="../../game/assets/starts/**/*"
              Link="starts/%(RecursiveDir)%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../game/assets/missions/**/*"
+             Link="missions/%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

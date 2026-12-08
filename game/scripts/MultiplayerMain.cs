@@ -69,6 +69,9 @@ public sealed partial class MultiplayerMain : Node3D
     private PrecipitationAudio? _precipAudio;
     private WeatherVisualController? _weatherVisual;
     private float _sunElevationDeg = SkyAtmosphereModel.DefaultMiddayElevationDeg;
+    private double? _timeOfDayUtcHours;
+    private int _monthDay = CelestialEphemeris.DefaultSolsticeDayOfYear;
+    private DirectionalLight3D? _moon;
     private Node3D _worldRoot = null!;
     private readonly RenderOrigin _renderOrigin = new();
     private MountainPatchManager? _patchManager;
@@ -335,6 +338,61 @@ public sealed partial class MultiplayerMain : Node3D
                 ReadOption("--destruction-compat-version"), out byte parsedVer)
                 ? parsedVer
                 : null;
+            string? sessionDbDir = ReadOption("--session-db");
+            string sessionId = ReadOption("--session-id") ?? "default";
+            string? restoreSessionDir = ReadOption("--restore-session");
+            string? backupSessionDir = ReadOption("--backup-session");
+            double quitAfterSec = double.TryParse(
+                ReadOption("--quit-after"), NumberStyles.Float, CultureInfo.InvariantCulture, out double qa) && qa > 0.0
+                ? qa
+                : -1.0;
+            bool sessionSmokeMutate = HasFlag("--session-smoke-mutate");
+            double? cliTimeOfDay = ReadOption("--time-of-day") is { } todStr
+                && double.TryParse(todStr, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsedTod)
+                && double.IsFinite(parsedTod) && parsedTod >= 0.0 && parsedTod <= 24.0
+                ? parsedTod
+                : null;
+            int? cliDayOfYear = ReadOption("--month-day") is { } dayStr
+                && int.TryParse(dayStr, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedDay)
+                && parsedDay is >= 1 and <= 365
+                ? parsedDay
+                : null;
+
+            DestructionConfig destructionConfig = LoadDestructionConfig();
+            SessionPersistenceHost? persistence = null;
+            WeatherPreset weather;
+            ulong weatherSeed = WeatherSeed.DefaultSessionSeed;
+            double? serverTimeOfDay = cliTimeOfDay;
+            int serverDayOfYear = cliDayOfYear ?? CelestialEphemeris.DefaultSolsticeDayOfYear;
+
+            if (!string.IsNullOrWhiteSpace(sessionDbDir))
+            {
+                persistence = SessionPersistenceHost.Open(
+                    sessionDbDir,
+                    sessionId,
+                    theatreId,
+                    restoreFromDir: restoreSessionDir,
+                    destructionMaxTrackedPerCell: destructionCap,
+                    destructionConfig: destructionConfig);
+                WeatherLibrary library;
+                try
+                {
+                    library = WeatherPresetDiscovery.Load().Library;
+                }
+                catch (Exception error)
+                {
+                    GD.PushError($"Could not load weather presets: {error.Message}; using calm");
+                    library = new WeatherLibrary(new[] { WeatherPresetLoader.CreateFallbackCalmPreset() });
+                }
+
+                persistence.ResolveWeather(library, ReadOption, out weather, out weatherSeed);
+                persistence.ResolveTimeOfDay(cliTimeOfDay, cliDayOfYear, out serverTimeOfDay, out serverDayOfYear);
+            }
+            else
+            {
+                weather = LoadWeatherPreset();
+            }
+
             _server = new NetworkServer
             {
                 GlobeGroundFactory = groundFactory,
@@ -346,24 +404,32 @@ public sealed partial class MultiplayerMain : Node3D
                 DestructionNetTest = _destructionNetTest,
                 DestructionMaxTrackedPerCell = destructionCap,
                 DestructionCompatVersionOverride = compatVersionOverride,
+                Persistence = persistence,
+                BackupSessionDest = backupSessionDir,
+                TimeOfDayUtcHours = serverTimeOfDay,
+                DayOfYear = serverDayOfYear,
+                QuitAfterSeconds = quitAfterSec,
+                SessionSmokeMutate = sessionSmokeMutate,
             };
             AddChild(_server);
-            WeatherPreset weather = LoadWeatherPreset();
-            DestructionConfig destructionConfig = LoadDestructionConfig();
             NetAccessControl? accessControl = LoadServerAccessControl();
             if (accessControl is null)
             {
+                persistence?.Dispose();
                 GetTree().Quit(2);
                 return;
             }
             bool adminConsole = HasFlag("--admin-console");
+            ServerRegistryConfig? registryConfig = LoadServerRegistryConfig(
+                serverName, theatreId, weather, password, accessControl);
             _server.Start(
                 _port, _ground, _definitions, hosted, serverName, discoveryPort, password,
-                _obstacles, weather, loadoutName: _loadoutName,
+                _obstacles, weather, weatherSeed: weatherSeed, loadoutName: _loadoutName,
                 structureObstacles: _structureObstacles,
                 destructionConfig: destructionConfig,
                 accessControl: accessControl,
-                adminConsole: adminConsole);
+                adminConsole: adminConsole,
+                registryConfig: registryConfig);
             return;
         }
 
@@ -395,6 +461,7 @@ public sealed partial class MultiplayerMain : Node3D
         _client.ServerNoticeReceived += OnServerNotice;
         _client.WeatherReceived += OnWeather;
         _client.WeatherMapReceived += OnWeatherMap;
+        _client.SessionTimeReceived += OnSessionTime;
         _client.GunnerFireReceived += OnGunnerFire;
         _client.StructureCompatReceived += OnStructureCompat;
         _client.DestructionPacketReceived += OnDestructionPacket;
@@ -748,6 +815,52 @@ public sealed partial class MultiplayerMain : Node3D
         return ac;
     }
 
+    private ServerRegistryConfig? LoadServerRegistryConfig(
+        string serverName,
+        string theatreId,
+        WeatherPreset weather,
+        string? password,
+        NetAccessControl accessControl)
+    {
+        string? rawUrl = ReadOption("--registry-url");
+        if (string.IsNullOrWhiteSpace(rawUrl))
+        {
+            return null;
+        }
+
+        if (!ServerRegistryHttpClient.TryNormalizeRegistryBaseUrl(rawUrl, out Uri? baseUri) || baseUri is null)
+        {
+            GD.PushWarning($"[registry] ignoring invalid --registry-url '{rawUrl}'");
+            return null;
+        }
+
+        string? publicHost = ReadOption("--public-host");
+        string? token = ReadOption("--registry-token");
+        int interval = int.TryParse(
+            ReadOption("--registry-interval-s"),
+            NumberStyles.Integer,
+            CultureInfo.InvariantCulture,
+            out int parsedInterval)
+            ? ServerRegistryModel.ClampHeartbeatIntervalSeconds(parsedInterval)
+            : ServerRegistryModel.DefaultHeartbeatIntervalSeconds;
+
+        return new ServerRegistryConfig
+        {
+            BaseUri = baseUri,
+            ServerName = serverName,
+            Port = _port,
+            PublicHost = string.IsNullOrWhiteSpace(publicHost) ? null : publicHost.Trim(),
+            Theatre = theatreId,
+            WeatherPreset = weather.Name,
+            MaxPlayers = NetworkServer.MaxPlayers,
+            HasPassword = !string.IsNullOrEmpty(password),
+            InitialWhitelist = accessControl.WhitelistEnabled,
+            ServerVersion = _globe ? $"{ServerRegistryModel.CurrentServerVersion}-globe" : ServerRegistryModel.CurrentServerVersion,
+            BearerToken = string.IsNullOrWhiteSpace(token) ? null : token.Trim(),
+            IntervalSeconds = interval,
+        };
+    }
+
     private void OnWeather(NetWeather weather)
     {
         if (_weatherMapReceived)
@@ -762,6 +875,24 @@ public sealed partial class MultiplayerMain : Node3D
     {
         _weatherMapReceived = true;
         ApplyReceivedWeather(weatherMap.ToPreset(), weatherMap.SessionSeed, isRegionalMap: true);
+    }
+
+    private void OnSessionTime(NetProtocol.NetSessionTime sessionTime)
+    {
+        if (ReadOption("--time-of-day") is not null)
+        {
+            return;
+        }
+
+        if (sessionTime.HasTimeOfDay)
+        {
+            _timeOfDayUtcHours = sessionTime.UtcHours;
+            _monthDay = sessionTime.DayOfYear;
+            _weatherVisual?.SetCelestialTime(_timeOfDayUtcHours, _monthDay);
+        }
+
+        GD.Print(FormattableString.Invariant(
+            $"[mp] session-time: hasTime={sessionTime.HasTimeOfDay} utc={sessionTime.UtcHours:F4} day={sessionTime.DayOfYear}"));
     }
 
     private void ApplyReceivedWeather(WeatherPreset preset, ulong sessionSeed, bool isRegionalMap)
@@ -1252,9 +1383,62 @@ public sealed partial class MultiplayerMain : Node3D
             sunElevation = degrees;
         }
 
+        if (ReadOption("--time-of-day") is { } timeOpt
+            && double.TryParse(timeOpt, NumberStyles.Float, CultureInfo.InvariantCulture, out double hours)
+            && double.IsFinite(hours) && hours >= 0.0 && hours <= 24.0)
+        {
+            _timeOfDayUtcHours = hours;
+        }
+
+        if (ReadOption("--month-day") is { } dayOpt
+            && int.TryParse(dayOpt, NumberStyles.Integer, CultureInfo.InvariantCulture, out int day)
+            && day is >= 1 and <= 365)
+        {
+            _monthDay = day;
+        }
+
+        bool useExactCelestial = _timeOfDayUtcHours.HasValue;
+        SkyAtmosphereState atmosphere;
+        Vector3 sunDir;
+        Vector3 moonDir;
+        float lightPitch;
+
+        if (useExactCelestial)
+        {
+            CelestialBodyState celestial = CelestialEphemeris.Evaluate(
+                _timeOfDayUtcHours!.Value,
+                CelestialEphemeris.DefaultNormandyLatitudeDeg,
+                CelestialEphemeris.DefaultNormandyLongitudeDeg,
+                _monthDay);
+            sunElevation = (float)celestial.SolarElevationDeg;
+            atmosphere = SkyAtmosphereModel.Evaluate(in celestial);
+            sunDir = new Vector3(
+                (float)celestial.SunDirX, (float)celestial.SunDirY, (float)celestial.SunDirZ);
+            moonDir = new Vector3(
+                (float)celestial.MoonDirX, (float)celestial.MoonDirY, (float)celestial.MoonDirZ);
+            lightPitch = SkyAtmosphereModel.DirectionalLightElevationDegrees(sunElevation);
+        }
+        else
+        {
+            atmosphere = SkyAtmosphereModel.Evaluate(sunElevation);
+            lightPitch = SkyAtmosphereModel.DirectionalLightElevationDegrees(sunElevation);
+            if (sunElevation >= 0.0f)
+            {
+                moonDir = new Vector3(0.350f, 0.410f, -0.842f);
+                sunDir = Vector3.Zero;
+            }
+            else
+            {
+                (double sx, double sy, double sz) =
+                    CelestialEphemeris.DirectionFromAzimuthElevation(215.0, sunElevation);
+                sunDir = new Vector3((float)sx, (float)sy, (float)sz);
+                (double mx, double my, double mz) =
+                    CelestialEphemeris.DirectionFromAzimuthElevation(215.0, lightPitch);
+                moonDir = new Vector3((float)mx, (float)my, (float)mz);
+            }
+        }
+
         _sunElevationDeg = sunElevation;
-        SkyAtmosphereState atmosphere = SkyAtmosphereModel.Evaluate(sunElevation);
-        float lightPitch = SkyAtmosphereModel.DirectionalLightElevationDegrees(sunElevation);
         Color skyTop = SkyAtmosphereApplier.ToColor(atmosphere.SkyTopColor);
         Color skyHorizon = SkyAtmosphereApplier.ToColor(atmosphere.SkyHorizonColor);
         Material skyMaterial = SkyAtmosphereApplier.CreateSkyMaterial(atmosphere, _globe);
@@ -1296,7 +1480,37 @@ public sealed partial class MultiplayerMain : Node3D
         };
         _sun = sun;
         AddChild(sun);
-        SkyAtmosphereApplier.PublishCurrent(atmosphere, sun.Transform.Basis.Z.Normalized());
+
+        var moon = new DirectionalLight3D
+        {
+            ShadowEnabled = false,
+            Visible = false,
+            LightEnergy = 0.0f,
+            DirectionalShadowMaxDistance = 8000.0f,
+        };
+        _moon = moon;
+        AddChild(moon);
+
+        if (!useExactCelestial && sunElevation >= 0.0f)
+        {
+            sunDir = sun.Transform.Basis.Z.Normalized();
+            SkyAtmosphereApplier.PublishCurrent(atmosphere, sunDir);
+        }
+        else
+        {
+            SkyAtmosphereApplier.PublishCurrent(
+                atmosphere, sunDir, moonDir, atmosphere.MoonIllumination, 0.0f);
+            if (_environment.Sky.SkyMaterial is ShaderMaterial)
+            {
+                SkyAtmosphereApplier.EnsureAndApplySkyMaterial(
+                    _environment.Sky.SkyMaterial, atmosphere, _globe);
+            }
+        }
+
+        SkyAtmosphereApplier.ApplyCelestialLights(
+            _sun, _moon, atmosphere, sunDir, moonDir,
+            useExactSunDirection: useExactCelestial,
+            useExactMoonDirection: useExactCelestial);
 
         _worldRoot = new Node3D { Name = "WorldRoot" };
         AddChild(_worldRoot);
@@ -1402,7 +1616,10 @@ public sealed partial class MultiplayerMain : Node3D
         _precipAudio.Build();
         _weatherVisual = new WeatherVisualController(
             _environment, _sun, _terrain, null, _clouds,
-            _precipitation, _precipAudio, _globe, _sunElevationDeg);
+            _precipitation, _precipAudio, _globe, _sunElevationDeg,
+            moon: _moon,
+            timeOfDayUtcHours: _timeOfDayUtcHours,
+            dayOfYear: _monthDay);
 
         _viewRange = new ViewRangeController(
             _environment, _camera, _terrain,
@@ -1562,7 +1779,8 @@ public sealed partial class MultiplayerMain : Node3D
             GetViewport(),
             _sun,
             GameSettings.GraphicsQuality,
-            clouds: _clouds);
+            clouds: _clouds,
+            moon: _moon);
     }
 
     private void OnInGameSettingsChanged()
