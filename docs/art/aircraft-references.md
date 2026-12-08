@@ -525,7 +525,8 @@ no photographs or manual textures are reproduced.
 
 | Source | Use | Licence | Shipped | Notes |
 | --- | --- | --- | --- | --- |
-| US War Department FM 30-30 / Navy Department BUAER 3, *Recognition Pictorial Manual — Aircraft*, April 1943, page 116 ("Focke-Wulf F.W. 190", labelled F.W.190A-3) — <https://www.ibiblio.org/hyperwar/NHC/NewPDFs/USN/ONI%20Recognition%20Manuals%20and%20other%20material/ONI%20FM%2030-30.Recognition.Pictorial.Manual.Aircraft.pdf> | 3-view recognition card (front, top, side) traced into `profiles.json` | **Public domain** (US federal government work) | drawing committed in `docs/art/reference/fw190-a8/FW190_A-3_FM30-30_p116.png`; models CC BY 4.0 | 1976×1177 grayscale scan at ~200 ppi; solid silhouettes. The card is an A-3; the profiles are stretched +0.15 m ahead of the wing to the A-8's 9.00 m (the A-5+ forward-fuselage lengthening). |
+| `art/reference-models/fw190-a8r6-mgg8/focke-wulf_fw_190_a-8r6.glb` (`mgg8` "airmuseums", Fw 190 A-8/R6) | Photorealistic exterior mesh source rebuilt by `tools/blender/build_fw190.py` | **CC0 1.0** | no (source GLB stays in `art/reference-models/`) | Levelled from +11.84° 3-point attitude (`NOSE_Y = 3.85`, `THRUST_Z = -0.02`), 20 3D decal/swastika islands stripped, split into contract nodes (`FuselageFront/Center/Rear`, hinged control surfaces, 3-blade `Propeller` + 12-blade `CoolingFan`, blown `CanopyHood` under `Canopy`, `GearMainL/R` & `GearTail` with sliding oleos and detailed wheels), recessed wheel wells carved, and repacked into a 4K UV atlas. All textures (`tools/blender/build_fw190_skin.py`) are 100% original procedural PBR. |
+| US War Department FM 30-30 / Navy Department BUAER 3, *Recognition Pictorial Manual — Aircraft*, April 1943, page 116 ("Focke-Wulf F.W. 190", labelled F.W.190A-3) — <https://www.ibiblio.org/hyperwar/NHC/NewPDFs/USN/ONI%20Recognition%20Manuals%20and%20other%20material/ONI%20FM%2030-30.Recognition.Pictorial.Manual.Aircraft.pdf> | Original blueprint profile trace (`profiles.json`) and span/length cross-check | **Public domain** (US federal government work) | drawing committed in `docs/art/reference/fw190-a8/FW190_A-3_FM30-30_p116.png` | 1976×1177 grayscale scan at ~200 ppi; solid silhouettes retained for blueprint reference (`art/aircraft/fw190-a8/profiles.json`). |
 | Wikimedia Commons, `File:Focke-Wulf Fw 190 A-8 3Seiten Wiki2.JPG` (B. Huber) — <https://commons.wikimedia.org/wiki/File:FW190_A8_3Seiten_Wiki2.JPG> | visual cross-check of the A-8 canopy/rack; **not traced** | CC BY-SA 3.0 | no | The only detailed A-8 3-views found on Commons are CC BY-SA; not used for the profiles. |
 | Wikimedia Commons, `File:Focke-Wulf Fw 190 A-3 profile line drawing.jpg` (B. Huber) — <https://commons.wikimedia.org/wiki/File:Focke-Wulf_Fw_190_A-3_profile_line_drawing.jpg> | visual cross-check of the A-3 nose/canopy | CC BY-SA 3.0 | no | not traced |
 | Focke-Wulf *Flugleistungen Normaljäger Fw 190 A-8*, 25 Oct 1944; Flugbericht 733705, 20 Mar 1945 — <https://www.wwiiaircraftperformance.org/fw190/fw190a8.html> | performance anchors (not shape) | public data / reference | no | 555 km/h at sea level, 645 km/h at 6,200 m, climb chart |
@@ -533,40 +534,35 @@ no photographs or manual textures are reproduced.
 
 Shape notes:
 
-- Short, blunt BMW 801 radial cowl with the cooling fan and annular oil cooler
-  visible in the mouth; large spinner; three exhaust stacks per side.
-- Low wing with 5° dihedral and a thick NACA 23015.3/23009 section; wing-root
-  MG 151/20 fairings; ETC 501 centreline rack under the belly.
-- Bubble canopy with the A-8 head armour; wide-track main gear retracting
-  inboard; short tail with a tall fin and a low-set tailplane.
-- Camouflage: RLM 74/75/76, fuselage-side mottle; III./JG 2, Normandy, June
-  1944, white 4 with the III. Gruppe bar and a representative Werknummer
-  `170393`; no Geschwader code, no tail swastika, no yellow cowl (the coloured
-  cowl marking was being deleted from mid-June 1944 and no June 1944 III./JG 2
-  airframe is documented with it here).
+- Short, blunt BMW 801 radial cowl with the 12-blade cooling fan and annular oil
+  cooler visible in the mouth; spiral-painted spinner over 3 VDM 9-12176A paddle
+  blades; 4 cowl cooling louvers and upper/lower exhaust stacks per side.
+- Low wing with 5° dihedral, gun-root/outer MG 151/20 fairings, pitot tube,
+  nav lenses, swept FuG 16ZY Morane whip, and carved recessed wheel wells with
+  interior ribs/liners; ETC 501 centreline rack under the belly.
+- Blown Fw 190 A-8 sliding canopy (`CanopyHood`) aligned over `fw190-a8_cockpit.glb`
+  (`HoodPane`), aerial wire from canopy apex to vertical fin tip, wide-track
+  main gear with upper/lower doors, sliding chrome oleos, and 8-rib Luftwaffe hubs.
+- Camouflage: 4K procedural RLM 74/75/76 splinter upper surfaces and fuselage-side
+  mottle (`tools/blender/build_fw190_skin.py`); III./JG 2, Normandy, June 1944,
+  "White 4" with III. Gruppe vertical bar `|` and Werknummer `170393`; C3/MW 50/
+  walkway stencils; BMW 801 exhaust soot, cordite, oil trails, and port wing-root
+  boarding wear; no Geschwader code, no tail swastika, no yellow cowl.
 
-Measured with `tools/blender/validate_aircraft.py` (gear down, prop disc):
-span **10.51 m**, length **8.976 m** (0.3 % short), height **3.05 m** over the
-wheels with the prop disc (the published 3.95 m is not reachable with the
-3.3 m propeller on the sim gear stance; recorded, not bent). Side/top IoU
-**0.934 / 0.951**, front **0.965** (5 cm tolerance; the card's front view is
-drawn almost flat, so the model keeps 5° dihedral). LOD0 **18,418 tris**,
-GLB **10.9 MB**. Blueprint config: `art/aircraft/fw190-a8/blueprint.json`;
-profiles: `art/aircraft/fw190-a8/profiles.json`.
+Measured with `tools/blender/validate_aircraft.py`: span **10.5078 m**, length
+**8.9519 m**, height **3.5347 m** (`bounds min [-5.2539, -5.1019, -1.8951],
+max [5.2539, 3.85, 1.6396]`), **0 missing contract nodes / 0 warnings / 0
+failures**. LOD0 **57,972 tris** (15 MB GLB); LOD1 (955 KB GLB); LOD2 (412 KB
+GLB). Procedural 4K PBR textures: `fw190_paint_albedo.png` (5.1 MB),
+`fw190_camo_normal.png` (4.5 MB), `fw190_camo_orm.png` (2.2 MB),
+`fw190_camo_ao.png` (1.3 MB).
 
-In-engine review (2026-12-01): the nine gallery views in
-`docs/media/aircraft/snapshots/fw190-a8/` show a recognisable A-8 — radial cowl
-with the dark fan/oil-cooler mouth, three exhausts per side, wide-track gear,
-bubble canopy, short tail — and the RLM 74/75/76 mottle and JG 2 markings read
-from both sides. The first pass exposed two obvious defects: the bare-metal gear
-door reflected the sky as a blue slab, and the III. Gruppe bar was low-contrast
-and too far aft. The door was repainted with the airframe material, the bar was
-moved closer to the cross with a black outline, and the wing tips were rounded.
-Remaining accepted limitations: the canopy reads as a bright shell (shared with
-the Bf 109), the wing tips are a little more tapered than the drawing, and the
-2D HUD panel has no German-unit variant. In-flight shots:
-`docs/media/aircraft/snapshots/inflight/fw190-a8-chase.jpg` and
-`...-cockpit.jpg`.
+In-engine review (2026-12-08): all nine reimported gallery views in
+`docs/media/aircraft/snapshots/fw190-a8/`, close-up gear/canopy gallery views,
+runway `Main.tscn` captures, and cockpit view confirm clean ground stance,
+clear blown glazing (zero opaque haze), full exterior canopy hiding in cockpit
+view, recessed wheel wells, 12-blade cooling fan behind the spiral spinner, and
+crisp III./JG 2 "White 4" / W.Nr. 170393 markings without swastikas.
 
 ## Republic P-47D-25-RE Thunderbolt
 

@@ -155,6 +155,16 @@ coverage 77 % (was 9 % with overlapping islands).
 
 ## Changelog
 
+- 2026-12-08 — Fw 190 A-8 photorealistic exterior rebuild (`tools/blender/build_fw190.py`,
+  `tools/blender/build_fw190_skin.py`, Protected ADR-0015): adapted from CC0 1.0 `mgg8`
+  Fw 190 A-8/R6 mesh (`art/reference-models/fw190-a8r6-mgg8/focke-wulf_fw_190_a-8r6.glb`),
+  levelled from 11.84° 3-point stance, 20 3D decal/swastika islands stripped, split into
+  contract nodes with exact hinge/oleo/gear/prop pivots, carved recessed wheel wells, blown
+  `CanopyHood` parented under `Canopy` (aligned over `fw190-a8_cockpit.glb`), and 4K
+  procedural PBR RLM 74/75/76 + III./JG 2 "White 4" (W.Nr. 170393) skin. LOD0 **57,972 tris**
+  (15 MB GLB), LOD1 (955 KB), LOD2 (412 KB); `validate_aircraft.py` PASS (0 warnings, 0
+  missing nodes); reimported gallery/runway/cockpit visual review complete.
+
 - 2026-12-07 — `fb07fdc5`, `16a0f9c8`, `8502e687`, `9cced71a` — Spitfire LF Mk IXc showcase
   round 3 (pilot, local canopy reflections, clean `--no-hud`, Merlin 66 exhaust, README showcase):
   (1) Seated 1944 RAF fighter pilot (`tools/blender/build_spitfire_pilot.py`, Protected ADR-0015)
