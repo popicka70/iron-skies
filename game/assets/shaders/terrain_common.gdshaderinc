@@ -38,6 +38,9 @@ uniform vec3 canopy_floor_broadleaf_tint = vec3(0.36, 0.47, 0.28);
 uniform vec3 canopy_floor_conifer_tint = vec3(0.24, 0.36, 0.24);
 uniform float canopy_broadleaf_cov_scale = 1.0;
 uniform float canopy_floor_broadleaf_scale = 1.0;
+uniform float canopy_night_desat = 0.0;
+uniform float canopy_night_gain = 1.0;
+uniform vec3 canopy_night_tint = vec3(1.0, 1.0, 1.0);
 // Sea/water correction mask (spec 0010): R = land below sea level,
 // G = 1944 water override. Nearest filtering keeps classes from blending.
 uniform sampler2D mask_tex : filter_nearest_mipmap, repeat_disable;
@@ -470,7 +473,12 @@ void fragment() {
                             0.55 * canopy_winter_amount * (1.0 - needles));
                     }
                     // Keep the underlying photograph's colour and higher-resolution detail.
-                    detailed = mix(albedo, canopy_base * tint, season_cov);
+                    vec3 canopy_shaded = canopy_base * tint;
+                    if (canopy_night_desat > 0.001 || canopy_night_gain < 0.999) {
+                        float c_lum = dot(canopy_shaded, vec3(0.24, 0.66, 0.10));
+                        canopy_shaded = mix(canopy_shaded, vec3(c_lum), canopy_night_desat) * canopy_night_tint * canopy_night_gain;
+                    }
+                    detailed = mix(albedo, canopy_shaded, season_cov);
                     float footprint2 = max(dot(forest_dx, forest_dx), dot(forest_dy, forest_dy))
                         * (16000.0 * 16000.0 / (14.0 * 14.0));
                     float crown_weight = season_cov * (1.0 - smoothstep(0.20, 2.10, footprint2));
@@ -516,7 +524,12 @@ void fragment() {
                 coarse_base = mix(albedo, vec3(grey) * vec3(1.06, 0.98, 0.88),
                     0.55 * canopy_winter_amount * (1.0 - canopy.b));
             }
-            albedo = mix(albedo, coarse_base * tint, canopy_edge * 0.90);
+            vec3 coarse_shaded = coarse_base * tint;
+            if (canopy_night_desat > 0.001 || canopy_night_gain < 0.999) {
+                float cc_lum = dot(coarse_shaded, vec3(0.24, 0.66, 0.10));
+                coarse_shaded = mix(coarse_shaded, vec3(cc_lum), canopy_night_desat) * canopy_night_tint * canopy_night_gain;
+            }
+            albedo = mix(albedo, coarse_shaded, canopy_edge * 0.90);
         }
         albedo = mix(albedo, detailed, forest_weight);
         canopy_edge = mix(canopy_edge, detail_coverage, forest_weight);
@@ -552,7 +565,12 @@ void fragment() {
                     floor_base = mix(albedo, vec3(grey) * vec3(1.12, 1.02, 0.90),
                         0.78 * canopy_winter_amount * (1.0 - needles));
                 }
-                albedo = mix(albedo, floor_base * floor_tint * dapple, under_w);
+                vec3 floor_shaded = floor_base * floor_tint * dapple;
+                if (canopy_night_desat > 0.001 || canopy_night_gain < 0.999) {
+                    float fl_lum = dot(floor_shaded, vec3(0.24, 0.66, 0.10));
+                    floor_shaded = mix(floor_shaded, vec3(fl_lum), canopy_night_desat) * canopy_night_tint * canopy_night_gain;
+                }
+                albedo = mix(albedo, floor_shaded, under_w);
                 canopy_edge = max(canopy_edge, under_w);
             }
         }
@@ -624,7 +642,7 @@ void fragment() {
     // Sample the pack's bank footprint on the actual terrain surface, so it
     // cannot float over, or be buried by, the coarser curved far mesh.
     if (river_mask_enabled) {
-        vec2 map_pos = (world_pos.xz + river_mask_origin) * vec2(1.0, -1.0) / 32000.0;
+        vec2 map_pos = (source_pos + river_mask_origin) * vec2(1.0, -1.0) / 32000.0;
         vec2 grad_x = dFdx(map_pos) * (512.0 / 520.0);
         vec2 grad_y = dFdy(map_pos) * (512.0 / 520.0);
         vec2 page = floor(map_pos);
@@ -659,7 +677,7 @@ void fragment() {
                         albedo = mix(albedo, vec3(grey) * vec3(0.63, 0.76, 0.80),
                             photo_water * smoothstep(0.02, 0.35, channel) * 0.45 * (1.0 - far_blend));
                     }
-                    float floor_weight = smoothstep(22000.0, 36000.0, horizontal);
+                    float floor_weight = smoothstep(20000.0, 36000.0, horizontal);
                     // Pale, warm imagery (exposed sediment, fields) can sit at
                     // the same brightness as the fogged sheen. Keep a cooler
                     // hue and a little more partial coverage there, without
@@ -667,11 +685,13 @@ void fragment() {
                     float pale = smoothstep(0.035, 0.13, photo_luma)
                         * smoothstep(0.005, 0.048, photo.r - photo.b) * floor_weight;
                     float pixel_coverage = max(sqrt(channel),
-                        (0.50 * floor_weight + 0.14 * pale) * smoothstep(0.01, 0.07, channel));
+                        (0.68 * floor_weight + 0.12 * pale) * smoothstep(0.006, 0.036, channel));
                     float amount = far_blend * pixel_coverage;
                     vec3 view_dir = normalize(to_camera);
-                    vec3 up = normalize(vec3(-to_camera.x * curvature / EARTH_RADIUS,
-                        1.0, -to_camera.z * curvature / EARTH_RADIUS));
+                    vec3 up = globe_grid.z > 0.5
+                        ? normalize(vec3(world_pos.x / EARTH_RADIUS, 1.0, world_pos.z / EARTH_RADIUS))
+                        : normalize(vec3(-to_camera.x * curvature / EARTH_RADIUS,
+                            1.0, -to_camera.z * curvature / EARTH_RADIUS));
                     float reflectance = river_fresnel(dot(up, view_dir));
                     vec3 reflected = reflect(-view_dir, up);
                     // Integrate unresolved ripples into a broad glint rather than
@@ -681,8 +701,8 @@ void fragment() {
                     vec3 body = vec3(0.018, 0.042, 0.049) + vec3(photo_luma * 0.06);
                     albedo = mix(albedo, body * (1.0 - reflectance), amount);
                     vec3 sky = river_sky(reflected) * (1.0 + 0.10 * floor_weight)
-                        * mix(vec3(1.0), vec3(0.82, 1.03, 1.20), pale);
-                    EMISSION = amount * (sky * reflectance * 0.85
+                        * mix(vec3(1.0), vec3(0.84, 1.02, 1.18), max(pale, floor_weight * 0.40));
+                    EMISSION = amount * (sky * reflectance * mix(0.85, 1.00, floor_weight)
                         + sun_color * glint * sun_energy);
                     ROUGHNESS = mix(ROUGHNESS, 0.45, amount);
                 }

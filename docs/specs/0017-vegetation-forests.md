@@ -315,11 +315,15 @@ and 423136,130018 (Ardennes), all `--altitude 3000 --air-start --bandits 0 --win
   filtered 14 m world-space crown field varies albedo and lighting normals without
   changing terrain heights. Unmapped cuts and sufficiently subpixel cuts still do
   not read; the rest of the landscape retains its existing imagery.
-- **Trees are visual only.** No per-tree collision; the aircraft does not collide with
-  trunks or canopy. A low-level crash into a forest therefore still ends at the terrain
-  surface, not at the canopy. A cheap canopy-surface crash test using
-  `ForestStreamer.CanopyHeightAt` is noted for later (see Remaining work) rather than
-  guessed now, because it changes crash semantics outside this lane.
+- **Canopy-aware collision (updated 2026-12-08):** trees still have no per-trunk
+  collision shapes, but `AircraftSimulator` now queries `IForestCanopyQuery`
+  (`ground + canopyHeight`) when airborne and above minimum flight speed
+  (`MinCanopyStrikeSpeedMs`). Deep plunges (> 3.0 m into canopy) trigger fatal
+  `Crashed` / `CrashedIntoCanopy` impact; shallow upper-canopy brushing (≤ 3.0 m)
+  deals progressive airframe structural damage, canopy drag, and asymmetric wingtip
+  snag roll/yaw. `ForestStreamer.CanopyHeightAt` provides O(1) tiled 16 m grid lookup
+  with airfield clear-zone, landmark precinct, and water exclusions; `--no-forests`
+  passes `null` for bit-identical legacy behaviour.
 - **Modern forest extent** is used (OSM today). Clearings, roads, rivers and airfields
   are respected; a 1944-specific thinning is limited to dated tags. The alternative (a
   1944 land-cover reconstruction) has no open, per-region source at this quality.
@@ -388,8 +392,18 @@ and 423136,130018 (Ardennes), all `--altitude 3000 --air-start --bandits 0 --win
    upload decision) and install it through `fetch_assets.py` for clients and the server.
    The builder also supports the other theatre ids (`--theatre <region>`); measure their
    pack sizes before publishing.
-2. Canopy-aware crash: treat `ground + canopyHeight` as a collision surface for an
-   aircraft below tree-top height, with a suitable damage model.
+2. ~~Canopy-aware crash: treat `ground + canopyHeight` as a collision surface for an
+   aircraft below tree-top height, with a suitable damage model.~~ **[done 2026-12-08]**
+   Engine-free `IForestCanopyQuery`, `NoForestCanopy`, and `ForestCanopyHeights` in
+   `src/IronSkies.FlightModel/World/ForestCanopyQuery.cs`; deterministic 5-point
+   airframe canopy check in `AircraftSimulator.Step` (`CanopySkimThresholdMeters = 3.0`
+   m: shallow upper-crown skim deals progressive structural damage, drag deceleration,
+   and wingtip snag roll/yaw; deep plunge > 3.0 m triggers fatal `Crashed` +
+   `CrashedIntoCanopy`; zero false strikes on ground, below takeoff speed, over water,
+   or inside clearings/airfields; `null` = bit-identical legacy; 0 B heap allocation);
+   O(1) thread-safe 16 m grid `ForestStreamer.CanopyHeightAt` + `SimBridge.ForestCanopyFor`
+   (flat + `--globe` via `GlobeFlight.IntegrationLocalToGrid`) wired in `Main.cs` with
+   `SyncTargetHealthAfterStep`; 12 unit tests in `ForestCanopyCrashTests`.
 3. ~~Poplar rows along French roads/rivers as a separate row-geometry pass.~~ **[done 2026-12-08]**
    Runtime visual-only Lombardy poplar avenue rows sampled deterministically from
    streamed `StructureCell.Line` `Primary`/`Secondary`/`Tertiary` polylines
@@ -420,7 +434,31 @@ and 423136,130018 (Ardennes), all `--altitude 3000 --air-start --bandits 0 --win
    Normandy `frame p50` `2.181 → 2.265 ms` (`+0.084 ms`, `render-gpu p50` `1.920 → 2.013 ms`),
    Ardennes `frame p50` `1.923 → 2.051 ms` (`+0.128 ms`, `render-gpu p50` `1.788 → 1.884 ms`),
    both within `≤ +0.15 ms`.
-5. Night lighting and shadow casting for near trees once the shadow budget allows.
+5. ~~Night lighting and shadow casting for near trees once the shadow budget allows.~~ **[done 2026-12-08]**
+   - **Night & twilight lighting calibration:** `--sun-elevation` extended to `[-90, 90]`
+     with smooth civil/nautical twilight into moonlit night (`SkyAtmosphereModel`,
+     `sky_atmosphere.gdshader` `night_weight` + lunar disc, `Cloudscape` / `water_plane`
+     glow attenuation), keeping `≥ 0.25°` bit-identical. Pure zero-allocation
+     `ForestVisualParams.ComputeLighting` calibrates foliage desaturation, cool moonlit
+     tinting, linearized `tree_trunk.gdshader` bark albedo, and attenuated
+     `NearImpostor`/`Mid`/`terrain_common` canopy gains so near 3D, impostors, mid
+     billboards, trunks, and terrain match cohesively at `--sun-elevation -4` without
+     glowing green impostors or bright trunks (`ForestVisualParamsTests` +
+     `SkyAtmosphereModelTests`, `AllocationProbe == 0 B`).
+   - **Bounded near-tree shadow casting:** pure `ForestVisualParams.ComputeShadowParams`
+     gates shadows to `≤ 1,200 m` AGL and `≤ 480 m` range (`--no-forest-shadows` A/B
+     switch) using three opaque, back-face culled `ShadowsOnly` archetype proxies
+     (`broadleaf`, `conifer`, `poplar` via `tree_shadow.gdshader`, Split-0 cascade only,
+     `NearImpostor`/`Mid` `CastShadow = Off`). Matched 1280×720 JPEGs under
+     `docs/media/forests/shadows-night/`.
+   - **3-run 150 m AGL `1280×720` benchmark (`--globe --sun-elevation 18 --globe-profile --globe-profile-stages`):**
+
+     | Site | Baseline `frame` / `gpu` p50 | `--no-forest-shadows` `frame` / `gpu` p50 | Shadows ON `frame` / `gpu` p50 | Delta vs baseline | Delta vs `--no-forest-shadows` |
+     | --- | --- | --- | --- | --- | --- |
+     | Ardennes (`413000, 119000`) | `1.898 / 1.819 ms` | `1.814 / 1.560 ms` | `1.913 / 1.699 ms` | `+0.015 / -0.120 ms` | `+0.099 / +0.139 ms` |
+     | Normandy (`1000, -19000`) | `1.866 / 1.712 ms` | `1.909 / 1.717 ms` | `1.975 / 1.809 ms` | `+0.109 / +0.097 ms` | `+0.066 / +0.092 ms` |
+
+     All `frame p50` and `render-gpu p50` deltas stay within `≤ +0.15 ms` (`forest` CPU p50 `0.000 ms`).
 6. [implemented; visual review pending] Sharpen the canopy at 1,000–4,000 m from the
    installed forest polygons. The 150 m Normandy and 3,000 m Ardennes telemetry
    gates passed; the final Ardennes frame-time delta was +2.88%. See the
@@ -573,3 +611,25 @@ and 423136,130018 (Ardennes), all `--altitude 3000 --air-start --bandits 0 --win
   forest across `summer`/`autumn`/`winter` and `stormy` wind). 3-run median 150 m AGL
   `summer → winter` (`--globe-profile --globe-profile-stages`): Normandy `frame p50`
   `2.181 → 2.265 ms` (`+0.084 ms`), Ardennes `frame p50` `1.923 → 2.051 ms` (`+0.128 ms`).
+- 2026-12-08 — canopy-aware crash — added engine-free `IForestCanopyQuery` and
+  `ForestCanopyHeights` (`src/IronSkies.FlightModel/World/ForestCanopyQuery.cs`),
+  deterministic `AircraftSimulator.CheckForestCanopy` (`CanopySkimThresholdMeters = 3.0` m
+  shallow skim damage/drag/snag vs fatal deep plunge `CrashedIntoCanopy`, 0 B step
+  allocation, `null` bit-identity), O(1) thread-safe `ForestStreamer.CanopyHeightAt`
+  using resident 16 m tile coverage/leaf/swamp grids with airfield/precinct/water
+  exclusions, `SimBridge.ForestCanopyFor` (flat + `--globe` via
+  `GlobeFlight.IntegrationLocalToGrid`), `Main.cs` wiring + `SyncTargetHealthAfterStep`,
+  and `ForestCanopyCrashTests` (12/12 passing incl. 0 B `AllocationProbe`).
+- 2026-12-08 — night lighting & near-tree shadow casting — extended `--sun-elevation`
+  to `[-90, 90]` with smooth `SkyAtmosphereModel` twilight/moonlight transitions and
+  `sky_atmosphere.gdshader` lunar disc/glow attenuation (`>= 0.25 deg` invariant), added
+  zero-alloc `ForestVisualParams.ComputeLighting` and `ComputeShadowParams`
+  (`ForestVisualParamsTests`, `SkyAtmosphereModelTests`, `AllocationProbe == 0 B`),
+  linearized `tree_trunk.gdshader` bark albedo and calibrated near/impostor/mid/canopy
+  night desaturation & gains, and added Split-0 opaque `ShadowsOnly` near-tree & poplar
+  shadow proxies (`tree_shadow.gdshader`, `≤ 480 m`, `--no-forest-shadows`). Matched
+  1280×720 JPEGs in `docs/media/forests/shadows-night/`. 3-run median 150 m AGL deltas:
+  Ardennes `frame p50 +0.015 ms` (`+0.099 ms` vs `--no-forest-shadows`), `render-gpu p50
+  -0.120 ms` (`+0.139 ms` vs `--no-forest-shadows`); Normandy `frame p50 +0.109 ms`
+  (`+0.066 ms` vs `--no-forest-shadows`), `render-gpu p50 +0.097 ms` (`+0.092 ms` vs
+  `--no-forest-shadows`), all within `≤ +0.15 ms`.

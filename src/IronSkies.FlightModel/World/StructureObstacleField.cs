@@ -16,7 +16,7 @@ namespace IronSkies.FlightModel.World;
 /// claims a cell owns it. Cells are decoded lazily around query points into a small
 /// LRU; landmark hulls are loaded once per region.
 /// </summary>
-public sealed class StructureObstacleField : IDestructibleObstacleField
+public sealed class StructureObstacleField : IScaledDestructibleObstacleField
 {
     public const int DefaultMaxCells = 48;
 
@@ -548,24 +548,33 @@ public sealed class StructureObstacleField : IDestructibleObstacleField
     /// <paramref name="maxRadius"/> metres of <paramref name="centre"/> (spec 0022 D2.1/D2.2).
     /// Call <see cref="Prewarm"/> around active combat zones to keep the simulation tick free of I/O.
     /// </summary>
-    public int QueryRadius(Vec3 centre, double maxRadius, Span<ObstacleRadiusHit> results)
+    public int QueryRadius(Vec3 centre, double maxRadius, Span<ObstacleRadiusHit> results) =>
+        QueryRadius(centre, maxRadius, 1.0, results);
+
+    public int QueryRadius(
+        Vec3 centre,
+        double maxRadius,
+        double horizontalScale,
+        Span<ObstacleRadiusHit> results)
     {
-        if (results.Length == 0 || !double.IsFinite(maxRadius) || maxRadius < 0.0)
+        if (results.Length == 0 || !double.IsFinite(maxRadius) || maxRadius < 0.0
+            || !double.IsFinite(horizontalScale) || !(horizontalScale > 0.0))
         {
             return 0;
         }
 
         IBuildingDamageReader? reader = DamageReader;
-        int written = _landmarks.QueryRadius(centre, maxRadius, results, reader);
+        int written = _landmarks.QueryRadius(centre, maxRadius, horizontalScale, results, reader);
         if (written >= results.Length)
         {
             return written;
         }
 
-        int minX = CellX(centre.X - maxRadius);
-        int maxX = CellX(centre.X + maxRadius);
-        int minY = CellY(centre.Y - maxRadius);
-        int maxY = CellY(centre.Y + maxRadius);
+        double searchRadius = horizontalScale > 1.0 ? maxRadius * horizontalScale : maxRadius;
+        int minX = CellX(centre.X - searchRadius);
+        int maxX = CellX(centre.X + searchRadius);
+        int minY = CellY(centre.Y - searchRadius);
+        int maxY = CellY(centre.Y + searchRadius);
         for (int y = minY; y <= maxY; y++)
         {
             for (int x = minX; x <= maxX; x++)
@@ -576,7 +585,8 @@ public sealed class StructureObstacleField : IDestructibleObstacleField
                     continue;
                 }
 
-                written += Cell(key).QueryRadius(centre, maxRadius, results[written..], reader);
+                written += Cell(key).QueryRadius(
+                    centre, maxRadius, horizontalScale, results[written..], reader);
                 if (written >= results.Length)
                 {
                     return written;

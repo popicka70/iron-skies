@@ -24,10 +24,13 @@ uniform vec3 sun_disc_color : source_color = vec3(1.0, 0.94, 0.82);
 uniform float sun_angle_max = 0.5235988; // 30 deg in radians
 uniform float sun_curve = 0.12;
 uniform float low_sun_weight : hint_range(0.0, 1.0) = 0.0;
+uniform float night_weight : hint_range(0.0, 1.0) = 0.0;
 
 void sky() {
     float v_angle = acos(clamp(EYEDIR.y, -1.0, 1.0));
     float c = 1.0 - v_angle / (PI * 0.5);
+    float twilight_fade = 1.0 - night_weight;
+    float solar_glow = low_sun_weight * twilight_fade;
 
     // Azimuthal horizon colour: warm golden-amber toward the sun, peach-gold across the
     // flanks, and cool dusty twilight slate-blue opposite the sun.
@@ -52,24 +55,23 @@ void sky() {
     float eff_curve = mix(sky_curve, 0.135, low_sun_weight);
     float zenith_t = clamp(1.0 - pow(1.0 - clamp(c, 0.0, 1.0), 1.0 / eff_curve), 0.0, 1.0);
     // Clean pale-blue mid-sky bridge avoids muddy brown between orange horizon and blue zenith.
-    vec3 mid_sky = mix(sky_top_color * vec3(1.35, 1.45, 1.38) + vec3(0.08, 0.09, 0.10), horizon_col, 0.35);
-    float mid_band = sin(zenith_t * PI) * low_sun_weight * 0.42;
+    vec3 mid_sky = mix(sky_top_color * vec3(1.35, 1.45, 1.38) + vec3(0.08, 0.09, 0.10) * twilight_fade, horizon_col, 0.35);
+    float mid_band = sin(zenith_t * PI) * solar_glow * 0.42;
     vec3 sky = mix(horizon_col, sky_top_color, zenith_t);
     sky = mix(sky, mid_sky, mid_band);
 
-    // Solar Mie forward-scattering glow and luminous sun disc (strictly additive/max so the
-    // sun centre is always brighter than its surrounding aureole — zero dark core dimple).
+    // Solar Mie forward-scattering glow and luminous sun/moon disc.
     vec3 horizon_sky = horizon_col;
     if (LIGHT0_ENABLED) {
         float sun_dot = clamp(dot(LIGHT0_DIRECTION, EYEDIR), -1.0, 1.0);
         float sun_angle = acos(sun_dot);
 
-        if (low_sun_weight > 0.001) {
+        if (solar_glow > 0.001) {
             float elev_band = exp(-pow(max(EYEDIR.y, 0.0) / 0.16, 1.5));
             float mie_broad = pow(max(sun_dot, 0.0), 3.0) * 0.38 + pow(max(sun_dot, 0.0), 14.0) * 0.60;
             float mie_corona = pow(max(sun_dot, 0.0), 110.0) * 1.45;
-            sky += sky_solar_horizon_color * elev_band * mie_broad * low_sun_weight * 0.80;
-            sky += sun_disc_color * mie_corona * low_sun_weight * 1.10;
+            sky += sky_solar_horizon_color * elev_band * mie_broad * solar_glow * 0.80;
+            sky += sun_disc_color * mie_corona * solar_glow * 1.10;
 
             // Exact horizon-level Mie glow for seamless continuity across the curved-horizon dip.
             float h_len = length(EYEDIR.xz);
@@ -77,15 +79,21 @@ void sky() {
             float sun_dot_h = clamp(dot(LIGHT0_DIRECTION, h_dir), 0.0, 1.0);
             float mie_broad_h = pow(sun_dot_h, 3.0) * 0.38 + pow(sun_dot_h, 14.0) * 0.60;
             float mie_corona_h = pow(sun_dot_h, 110.0) * 1.45;
-            horizon_sky += sky_solar_horizon_color * mie_broad_h * low_sun_weight * 0.80;
-            horizon_sky += sun_disc_color * mie_corona_h * low_sun_weight * 1.10;
+            horizon_sky += sky_solar_horizon_color * mie_broad_h * solar_glow * 0.80;
+            horizon_sky += sun_disc_color * mie_corona_h * solar_glow * 1.10;
+        } else if (night_weight > 0.01) {
+            // Subtle cool lunar halo around the moon at night.
+            float moon_halo = pow(max(sun_dot, 0.0), 48.0) * 0.045 * night_weight;
+            sky += sun_disc_color * moon_halo;
         }
 
-        // Crisp HDR solar disc (ACES naturally rolls intense warm gold to incandescent white-gold).
-        float disc_radius = max(LIGHT0_SIZE, 0.011);
+        // Crisp HDR solar disc (or soft silver lunar disc at night).
+        float disc_radius = mix(max(LIGHT0_SIZE, 0.011), 0.010, night_weight);
         float disc_edge = 1.0 - smoothstep(disc_radius * 0.72, disc_radius * 1.15, sun_angle);
-        vec3 core_hdr = mix(LIGHT0_COLOR * LIGHT0_ENERGY, sun_disc_color * (5.2 * LIGHT0_ENERGY), low_sun_weight);
-        if (low_sun_weight > 0.001) {
+        vec3 solar_core = mix(LIGHT0_COLOR * LIGHT0_ENERGY, sun_disc_color * (5.2 * LIGHT0_ENERGY), low_sun_weight);
+        vec3 lunar_core = sun_disc_color * (4.5 * LIGHT0_ENERGY + 0.35);
+        vec3 core_hdr = mix(solar_core, lunar_core, night_weight);
+        if (low_sun_weight > 0.001 || night_weight > 0.001) {
             sky = max(sky, mix(sky, core_hdr, disc_edge));
         } else if (sun_angle < LIGHT0_SIZE) {
             sky = LIGHT0_COLOR * LIGHT0_ENERGY;

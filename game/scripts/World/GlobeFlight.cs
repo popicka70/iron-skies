@@ -75,10 +75,18 @@ internal sealed class GlobeFlight : ICurvedGroundSurface
     internal double HeightAboveGround => _diagnostics.FlatContact
         ? -ContactAt(Vec3.Zero).DepthAt(Vec3.Zero)
         : -_ground.AtEcef(_position).DepthAt(_position);
+    internal TerrainOrigin Origin => _origin;
+    internal GlobeDatum Datum => _datum;
     internal Geodetic PositionMsl { get; private set; }
+    internal Geodetic GeodeticPosition => _geodetic;
+    internal double Convergence => _convergence;
+    internal Frame Axes => _integrationFrame;
     internal Vec3 PositionEcef => _position;
     internal Vec3 VelocityEcef => _velocity;
     internal Quat OrientationEcef => AttitudeIn(new Frame(Vec3.Zero, Vec3.UnitX, Vec3.UnitY, Vec3.UnitZ));
+
+    internal Vec3 TrueEnuToLocal(Vec3 trueEnu) =>
+        GlobeWindMapping.TrueEnuToFrame(trueEnu, _geodetic, _integrationFrame);
 
     internal void SetNetworkPose(AircraftState state, Vec3 position, Vec3 velocity, Quat orientation)
     {
@@ -190,6 +198,7 @@ internal sealed class GlobeFlight : ICurvedGroundSurface
         Utm grid = Project(_geodetic);
         _convergence = grid.Convergence;
         _gridFrame = Tangent(_geodetic, grid.Convergence);
+        _integrationFrame = _gridFrame with { Origin = _position };
         PositionMsl = _geodetic with { Height = _datum.OrthometricHeight(_geodetic) };
         state.Position = new Vec3(grid.East - _origin.Easting, grid.North - _origin.Northing,
             PositionMsl.Height);
@@ -234,6 +243,21 @@ internal sealed class GlobeFlight : ICurvedGroundSurface
     }
 
     double IGroundSurface.HeightAt(double east, double north) => ContactAt(new Vec3(east, north, 0)).Point.Z;
+
+    internal (double East, double North) IntegrationLocalToGrid(double localEast, double localNorth)
+    {
+        Utm grid = Project(FromEcef(_integrationFrame.ToEcef(new Vec3(localEast, localNorth, 0.0))));
+        return (grid.East - _origin.Easting, grid.North - _origin.Northing);
+    }
+
+    internal bool TryIntegrationLocalToObstacleSpace(
+        Vec3 localPoint, out Vec3 obstaclePoint, out double horizontalScale)
+    {
+        Vec3 ecef = _integrationFrame.ToEcef(localPoint);
+        return GlobeObstacleMapping.TryEcefToObstacleSpace(
+            ecef, _origin.Easting, _origin.Northing, _datum,
+            out obstaclePoint, out horizontalScale);
+    }
 
     private GroundContact FlatContactAt(Vec3 point)
     {

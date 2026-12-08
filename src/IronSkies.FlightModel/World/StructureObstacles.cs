@@ -197,6 +197,44 @@ public readonly struct ObstacleBox
     }
 
     /// <summary>
+    /// Shortest physical 3D Euclidean distance from <paramref name="point"/> to this oriented box
+    /// when horizontal map coordinates are scaled by <paramref name="horizontalScale"/>
+    /// (conformal map units per physical metre) while vertical heights remain in physical metres.
+    /// </summary>
+    public double DistanceToScaled(Vec3 point, double effectiveTopZ, double horizontalScale)
+    {
+        if (!(horizontalScale > 0.0) || !double.IsFinite(horizontalScale) || horizontalScale == 1.0)
+        {
+            return DistanceTo(point, effectiveTopZ);
+        }
+
+        double top = effectiveTopZ > BaseZ ? effectiveTopZ : BaseZ;
+        double c = Cos, s = Sin;
+        double de = point.X - CentreEast;
+        double dn = point.Y - CentreNorth;
+        double along = de * c + dn * s;
+        double across = -de * s + dn * c;
+
+        double invScale = 1.0 / horizontalScale;
+        double dx = (along < -HalfLength
+            ? -HalfLength - along
+            : (along > HalfLength ? along - HalfLength : 0.0)) * invScale;
+        double dy = (across < -HalfWidth
+            ? -HalfWidth - across
+            : (across > HalfWidth ? across - HalfWidth : 0.0)) * invScale;
+        double dz = point.Z < BaseZ
+            ? BaseZ - point.Z
+            : (point.Z > top ? point.Z - top : 0.0);
+
+        if (dx == 0.0 && dy == 0.0 && dz == 0.0)
+        {
+            return 0.0;
+        }
+
+        return DeterministicMath.Sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    /// <summary>
     /// Slab test in the box's local frame. Returns the smallest segment parameter
     /// in [0, 1] at which the segment enters the box, or false.
     /// </summary>
@@ -334,6 +372,45 @@ public interface IDestructibleObstacleField : IObstacleField
     int QueryRadius(Vec3 centre, double maxRadius, Span<ObstacleRadiusHit> results);
 }
 
+/// <summary>
+/// Destructible obstacle field supporting conformal horizontal map scale adjustment during
+/// physical radius queries (spec 0021).
+/// </summary>
+public interface IScaledDestructibleObstacleField : IDestructibleObstacleField
+{
+    /// <summary>
+    /// Zero-allocation radius query where <paramref name="maxRadius"/> and returned
+    /// <see cref="ObstacleRadiusHit.DistanceM"/> values are in physical metres while
+    /// <paramref name="centre"/> and stored boxes use horizontal conformal map scale
+    /// <paramref name="horizontalScale"/> (map metres per physical metre).
+    /// </summary>
+    int QueryRadius(Vec3 centre, double maxRadius, double horizontalScale, Span<ObstacleRadiusHit> results);
+}
+
+/// <summary>
+/// Maps coordinates from a caller's simulation frame (such as globe ECEF or a per-tick
+/// local tangent integration frame) into flat theatre-local obstacle space.
+/// Implementations must be deterministic and allocation-free.
+/// </summary>
+public interface IObstacleCoordinateMapper
+{
+    /// <summary>
+    /// Converts <paramref name="callerPoint"/> into theatre-local (east, north, msl) metres
+    /// and returns the horizontal conformal map scale <paramref name="horizontalScale"/>
+    /// (map metres per physical metre). Returns false outside the supported projection domain.
+    /// </summary>
+    bool TryToObstacleSpace(Vec3 callerPoint, out Vec3 obstaclePoint, out double horizontalScale);
+}
+
+/// <summary>
+/// Destructible obstacle field whose caller coordinates live in a different frame from
+/// the underlying flat theatre-local boxes (spec 0021).
+/// </summary>
+public interface IProjectedObstacleField : IDestructibleObstacleField
+{
+    bool TryToObstacleSpace(Vec3 callerPoint, out Vec3 obstaclePoint, out double horizontalScale);
+}
+
 /// <summary>No structures: the default field for tests, training and theatres without bundles.</summary>
 public sealed class NoObstacles : IObstacleField
 {
@@ -354,7 +431,7 @@ public sealed class NoObstacles : IObstacleField
 /// Mutable query stamps keep <see cref="SegmentHits"/> and <see cref="QueryRadius"/>
 /// allocation-free after the index is built. Single-threaded by contract (the simulation tick).
 /// </summary>
-public sealed class ObstacleIndex : IDestructibleObstacleField
+public sealed class ObstacleIndex : IScaledDestructibleObstacleField
 {
     public static readonly ObstacleIndex Empty = new(Array.Empty<ObstacleBox>());
 
@@ -677,7 +754,14 @@ public sealed class ObstacleIndex : IDestructibleObstacleField
     }
 
     public int QueryRadius(Vec3 centre, double maxRadius, Span<ObstacleRadiusHit> results) =>
-        QueryRadius(centre, maxRadius, results, DamageReader);
+        QueryRadius(centre, maxRadius, 1.0, results, DamageReader);
+
+    public int QueryRadius(
+        Vec3 centre,
+        double maxRadius,
+        double horizontalScale,
+        Span<ObstacleRadiusHit> results) =>
+        QueryRadius(centre, maxRadius, horizontalScale, results, DamageReader);
 
     /// <summary>
     /// Zero-allocation radius/OBB query: writes every box whose shortest 3D OBB distance to
@@ -688,25 +772,35 @@ public sealed class ObstacleIndex : IDestructibleObstacleField
         Vec3 centre,
         double maxRadius,
         Span<ObstacleRadiusHit> results,
+        IBuildingDamageReader? damageReader) =>
+        QueryRadius(centre, maxRadius, 1.0, results, damageReader);
+
+    public int QueryRadius(
+        Vec3 centre,
+        double maxRadius,
+        double horizontalScale,
+        Span<ObstacleRadiusHit> results,
         IBuildingDamageReader? damageReader)
     {
-        if (_boxes.Length == 0 || results.Length == 0 || !double.IsFinite(maxRadius) || maxRadius < 0.0)
+        if (_boxes.Length == 0 || results.Length == 0 || !double.IsFinite(maxRadius) || maxRadius < 0.0
+            || !double.IsFinite(horizontalScale) || !(horizontalScale > 0.0))
         {
             return 0;
         }
 
-        if (centre.X + maxRadius < _minEast || centre.X - maxRadius > _maxEast
-            || centre.Y + maxRadius < _minNorth || centre.Y - maxRadius > _maxNorth
+        double searchRadius = horizontalScale > 1.0 ? maxRadius * horizontalScale : maxRadius;
+        if (centre.X + searchRadius < _minEast || centre.X - searchRadius > _maxEast
+            || centre.Y + searchRadius < _minNorth || centre.Y - searchRadius > _maxNorth
             || centre.Z - maxRadius > MaxTopZ)
         {
             return 0;
         }
 
         NextQuery();
-        int x0 = ClampColumn((int)DeterministicMath.Floor((centre.X - maxRadius - _minEast) / _cellSize));
-        int y0 = ClampRow((int)DeterministicMath.Floor((centre.Y - maxRadius - _minNorth) / _cellSize));
-        int x1 = ClampColumn((int)DeterministicMath.Floor((centre.X + maxRadius - _minEast) / _cellSize));
-        int y1 = ClampRow((int)DeterministicMath.Floor((centre.Y + maxRadius - _minNorth) / _cellSize));
+        int x0 = ClampColumn((int)DeterministicMath.Floor((centre.X - searchRadius - _minEast) / _cellSize));
+        int y0 = ClampRow((int)DeterministicMath.Floor((centre.Y - searchRadius - _minNorth) / _cellSize));
+        int x1 = ClampColumn((int)DeterministicMath.Floor((centre.X + searchRadius - _minEast) / _cellSize));
+        int y1 = ClampRow((int)DeterministicMath.Floor((centre.Y + searchRadius - _minNorth) / _cellSize));
 
         int written = 0;
         for (int y = y0; y <= y1; y++)
@@ -732,7 +826,9 @@ public sealed class ObstacleIndex : IDestructibleObstacleField
                         continue;
                     }
 
-                    double dist = box.DistanceTo(centre, effectiveTopZ);
+                    double dist = horizontalScale == 1.0
+                        ? box.DistanceTo(centre, effectiveTopZ)
+                        : box.DistanceToScaled(centre, effectiveTopZ, horizontalScale);
                     if (dist <= maxRadius)
                     {
                         ResolveCellCoords(in box, out int cx, out int cy, out double localE, out double localN);

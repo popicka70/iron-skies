@@ -63,6 +63,7 @@ public sealed partial class MultiplayerMain : Node3D
 
     private TerrainWorld _terrain = null!;
     private OsmDetail _osm = null!;
+    private Cloudscape? _clouds;
     private Node3D _worldRoot = null!;
     private readonly RenderOrigin _renderOrigin = new();
     private MountainPatchManager? _patchManager;
@@ -273,18 +274,8 @@ public sealed partial class MultiplayerMain : Node3D
             ? GlobeNetworkGround.Create(pages, collisionRivers!, _waterMask).Surface
             : new AirfieldSurface(CarvedTerrain.GroundSurface(_map, _waterMask));
         LoadingScreen.Step("Indexing towns and structures");
-        if (!_globe)
-        {
-            _obstacles = StructureObstacleBootstrap.Build(_map, !HasFlag("--no-structures"));
-            _structureObstacles = _obstacles as StructureObstacleField;
-        }
-        else
-        {
-            // Spec 0022 D3.3: keep flight obstacles as NoObstacles in --globe mode, while
-            // discovering the structure bundle for the ECEF->UTM impact bridge & compat fingerprint.
-            _structureObstacles = StructureObstacleBootstrap.Build(
-                _map, !HasFlag("--no-structures")) as StructureObstacleField;
-        }
+        _obstacles = StructureObstacleBootstrap.Build(_map, !HasFlag("--no-structures"));
+        _structureObstacles = _obstacles as StructureObstacleField;
         bool extendedRoster = _globe || _destructionNetTest;
         _definitions = extendedRoster
             ? [LoadAircraft("spitfire-mk9"), LoadAircraft("bf109-g6"), LoadAircraft("spitfire-mk14"),
@@ -407,12 +398,27 @@ public sealed partial class MultiplayerMain : Node3D
         if (_weatherReceived && _viewRange is not null)
         {
             _viewRange.Tick(delta);
+            if (_renderOrigin.Globe is { } rangeGlobe)
+            {
+                _clouds?.SetOuterRange(
+                    rangeGlobe, _renderOrigin.East, _renderOrigin.North, _viewRange.OuterMeters);
+            }
         }
 
-        if (_obstacles is StructureObstacleField obstacleField)
+        if (_structureObstacles is { } obstacleField)
         {
-            obstacleField.Prewarm(_localSim.State.Position.X, _localSim.State.Position.Y,
-                1000.0);
+            if (_localGlobe is { } localGlobe
+                && localGlobe.TryIntegrationLocalToObstacleSpace(
+                    Vec3.Zero, out Vec3 obsPos, out double scale))
+            {
+                obstacleField.Prewarm(obsPos.X, obsPos.Y,
+                    scale > 1.0 ? 1000.0 * scale : 1000.0);
+            }
+            else
+            {
+                obstacleField.Prewarm(_localSim.State.Position.X, _localSim.State.Position.Y,
+                    1000.0);
+            }
         }
 
         if (_headlessClient)
@@ -614,6 +620,12 @@ public sealed partial class MultiplayerMain : Node3D
         {
             _viewRange.UpdateViewRange(force: true);
         }
+        if (_clouds is not null && _renderOrigin.Globe is { } weatherGlobe)
+        {
+            _clouds.SetWeather(
+                _weatherPreset, weatherGlobe,
+                _viewRange?.OuterMeters ?? TerrainWorld.DefaultViewRangeMeters);
+        }
     }
 
     private void OnWelcome(byte playerId, NetPlayerState state)
@@ -651,7 +663,8 @@ public sealed partial class MultiplayerMain : Node3D
             _weatherReceived
                 ? WeatherSeed.DeriveAircraftSeed(_weatherSessionSeed, playerId)
                 : 0xC0FFEE1234UL,
-            _obstacles, loadout: _loadout, storeCatalogue: StoreCatalog.Catalogue);
+            SimBridge.ObstaclesFor(_obstacles, _localGlobe),
+            loadout: _loadout, storeCatalogue: StoreCatalog.Catalogue);
         if (_globe)
             _netEngineDamage = new double[_localSim.EngineCount];
         _localSim.Health = state.Health;
@@ -665,6 +678,11 @@ public sealed partial class MultiplayerMain : Node3D
             // Weather arrived before the welcome: apply the range now that the local
             // simulator exists (spec 0015). The headless client has no world.
             _viewRange.UpdateViewRange(force: true);
+            if (_renderOrigin.Globe is { } welcomeGlobe)
+            {
+                _clouds?.UpdateGlobe(
+                    welcomeGlobe, _renderOrigin.East, _renderOrigin.North, _viewRange.OuterMeters);
+            }
         }
         if (!_headlessClient)
         {
@@ -1043,12 +1061,13 @@ public sealed partial class MultiplayerMain : Node3D
         float sunElevation = SkyAtmosphereModel.DefaultMiddayElevationDeg;
         if (ReadOption("--sun-elevation") is { } elevation
             && float.TryParse(elevation, CultureInfo.InvariantCulture, out float degrees)
-            && degrees is > 0.0f and <= 90.0f)
+            && degrees is >= -90.0f and <= 90.0f)
         {
             sunElevation = degrees;
         }
 
         SkyAtmosphereState atmosphere = SkyAtmosphereModel.Evaluate(sunElevation);
+        float lightPitch = SkyAtmosphereModel.DirectionalLightElevationDegrees(sunElevation);
         Color skyTop = SkyAtmosphereApplier.ToColor(atmosphere.SkyTopColor);
         Color skyHorizon = SkyAtmosphereApplier.ToColor(atmosphere.SkyHorizonColor);
         Material skyMaterial = SkyAtmosphereApplier.CreateSkyMaterial(atmosphere, _globe);
@@ -1082,7 +1101,7 @@ public sealed partial class MultiplayerMain : Node3D
 
         var sun = new DirectionalLight3D
         {
-            RotationDegrees = new Vector3(-sunElevation, -35.0f, 0.0f),
+            RotationDegrees = new Vector3(-lightPitch, -35.0f, 0.0f),
             LightColor = SkyAtmosphereApplier.ToColor(atmosphere.DirectionalLightColor),
             LightEnergy = atmosphere.DirectionalLightEnergy,
             ShadowEnabled = true,
@@ -1112,7 +1131,7 @@ public sealed partial class MultiplayerMain : Node3D
                 SkyAtmosphereApplier.ToColor(atmosphere.SkySolarHorizonColor),
                 SkyAtmosphereApplier.ToColor(atmosphere.SkyAntiSolarHorizonColor),
                 SkyAtmosphereApplier.ToColor(atmosphere.FogLightColor),
-                atmosphere.LowSunFactor,
+                atmosphere.LowSunFactor * (1.0f - atmosphere.NightFactor),
                 environment.FogSkyAffect);
         }
         _worldRoot.AddChild(_terrain);
@@ -1129,12 +1148,15 @@ public sealed partial class MultiplayerMain : Node3D
         _worldRoot.AddChild(airfield);
         if (_renderOrigin.Globe is { } globe)
             airfield.ProjectRunway(globe);
-        var clouds = new Cloudscape();
-        clouds.Build(
+        _clouds = new Cloudscape();
+        _clouds.Build(
+            clouds: 180,
             tint: SkyAtmosphereApplier.ToColor(atmosphere.CloudTint, 0.90f),
             atmosphere: atmosphere,
-            sunDirection: _sun?.GlobalTransform.Basis.Z.Normalized());
-        _worldRoot.AddChild(clouds);
+            sunDirection: _sun?.GlobalTransform.Basis.Z.Normalized(),
+            globe: _renderOrigin.Globe,
+            weather: _weatherPreset);
+        _worldRoot.AddChild(_clouds);
 
         var rivers = new RiverNetwork { Globe = _renderOrigin.Globe };
         _worldRoot.AddChild(rivers);
@@ -1627,6 +1649,9 @@ public sealed partial class MultiplayerMain : Node3D
         if (_renderOrigin.Globe is { } globe)
         {
             globe.Rebase(_renderOrigin.East, _renderOrigin.North);
+            _clouds?.UpdateGlobe(
+                globe, _renderOrigin.East, _renderOrigin.North,
+                _viewRange?.OuterMeters ?? TerrainWorld.DefaultViewRangeMeters);
             _snapCamera = true;
         }
         _terrain?.SetRenderOrigin(_renderOrigin);
@@ -2027,11 +2052,26 @@ public sealed partial class MultiplayerMain : Node3D
             return;
         }
 
-        double agl = WeatherPreset.WindAltitudeAgl(
-            _localSim.State.AltitudeMeters,
-            _ground.HeightAt(_localSim.State.Position.X, _localSim.State.Position.Y));
-        _localSim.WindVelocityEnu = _weatherPreset.WindAt(agl);
-        _localSim.TurbulenceIntensity = _weatherPreset.TurbulenceAt(agl);
+        if (_weatherPreset.SurfaceWindSpeedMs <= 0.0
+            && _weatherPreset.SurfaceTurbulence <= 0.0
+            && _weatherPreset.TurbulenceFloor <= 0.0)
+        {
+            _localSim.WindVelocityEnu = Vec3.Zero;
+            _localSim.TurbulenceIntensity = 0.0;
+        }
+        else
+        {
+            double agl = _localGlobe is { } localGlobe
+                ? localGlobe.HeightAboveGround
+                : WeatherPreset.WindAltitudeAgl(
+                    _localSim.State.AltitudeMeters,
+                    _ground.HeightAt(_localSim.State.Position.X, _localSim.State.Position.Y));
+            Vec3 wind = _weatherPreset.WindAt(agl);
+            _localSim.WindVelocityEnu = _localGlobe is { } globe
+                ? globe.TrueEnuToLocal(wind)
+                : wind;
+            _localSim.TurbulenceIntensity = _weatherPreset.TurbulenceAt(agl);
+        }
         // Water ripples follow the same surface wind (visual only).
         _terrain?.SetWind(
             _weatherPreset.SurfaceWindSpeedMs, _weatherPreset.SurfaceWindDirectionDeg);

@@ -73,14 +73,54 @@ def signed_area(ring):
     return 0.5 * sum(a[0]*b[1] - b[0]*a[1] for a, b in zip(ring, ring[1:] + ring[:1]))
 
 
+def crenellate_inner(m, ring, z, mat, *, pitch=2.7, height=1.45, inset=.18,
+                     lod=0):
+    """Battlements set inside the ring so they add relief, not plan area."""
+    n = len(ring)
+    for i in range(n):
+        j = (i + 1) % n
+        ax, ay = ring[i]
+        bx, by = ring[j]
+        dx, dy = bx - ax, by - ay
+        length = math.hypot(dx, dy)
+        if length < pitch * 0.8:
+            continue
+        ux, uy = dx / length, dy / length
+        ox, oy = uy, -ux              # inward normal for a CW ring
+        zi = z[i] if isinstance(z, (list, tuple)) else z
+        zj = z[j] if isinstance(z, (list, tuple)) else z
+        count = max(1, round(length / pitch))
+        step = length / count
+        for k in range(count):
+            t = (k + .5) * step
+            cx, cy = ax + ux * t, ay + uy * t
+            zc = zi + (zj - zi) * t / length
+            w = min(2.2, step * .64)
+            d = .85 if lod == 0 else 1.1
+            o = inset
+            lo = [(cx + ux * s * w / 2 + ox * (o + q * d),
+                   cy + uy * s * w / 2 + oy * (o + q * d))
+                  for s, q in ((-1, 0), (1, 0), (1, 1), (-1, 1))]
+            m.prism([(x, y, zc) for x, y in lo],
+                    [(x, y, zc + height) for x, y in lo], mat)
+            if lod == 0:
+                # weathered top cap, slightly battered
+                hi = [(cx + ux * s * (w / 2 - .12) + ox * (o + q * (d - .12)),
+                       cy + uy * s * (w / 2 - .12) + oy * (o + q * (d - .12)))
+                      for s, q in ((-1, 0), (1, 0), (1, 1), (-1, 1))]
+                m.prism([(x, y, zc + height) for x, y in lo],
+                        [(x, y, zc + height + .20) for x, y in hi], mat)
+
+
 def build(mesh, lod):
-    brick = material("Novgorod weathered red-brown brick", (0.135, 0.052, 0.035), 0.95)
-    brick_dark = material("Soot-dark brick and breach", (0.07, 0.03, 0.022), 0.96)
-    stone = material("Limestone and rubble base", (0.25, 0.245, 0.23), 0.93)
-    trim = material("Stone coping", (0.215, 0.205, 0.19), 0.93)
-    roof = material("Weathered tower roofs", (0.045, 0.052, 0.05), 0.82, 0.05,
+    brick = material("Novgorod weathered red-brown brick", (0.092, 0.036, 0.026), 0.96)
+    brick_mid = material("Novgorod brick course", (0.064, 0.026, 0.020), 0.97)
+    brick_dark = material("Soot-dark brick and breach", (0.036, 0.016, 0.013), 0.98)
+    stone = material("Limestone and rubble base", (0.195, 0.188, 0.172), 0.94)
+    trim = material("Stone coping", (0.165, 0.158, 0.146), 0.94)
+    roof = material("Weathered tower roofs", (0.040, 0.046, 0.045), 0.84, 0.05,
                     double_sided=True)
-    dark = material("Open tower tops and embrasures", (0.025, 0.026, 0.028), 0.98,
+    dark = material("Open tower tops and embrasures", (0.016, 0.017, 0.019), 0.99,
                     double_sided=True)
     earth = material("Hidden yard earth", (0.105, 0.09, 0.07), 0.98)
     m = mesh
@@ -93,7 +133,15 @@ def build(mesh, lod):
     dz = rawz if signed_area(raw) < 0 else list(reversed(rawz))
     n = len(ring)
     inner = offset_equal(ring, WALL_W)
-    tops = [z + WALL_H for z in dz]
+    # Level runs of 8-15 m walls (cited) instead of one flat 11.5 m ribbon:
+    # the height drifts slowly with a quantised step so the circuit reads as
+    # separate curtain runs from the river.
+    heights = []
+    for i in range(n):
+        h = 10.8 + 2.6 * (0.5 + 0.5 * math.sin(i * 0.37 + 0.9))
+        heights.append(round(h * 2.0) / 2.0)
+    tops = [z + h for z, h in zip(dz, heights)]
+    stone_top = [z + 2.4 for z in dz]
     itops = tops
 
     # Hidden yard slab below the lowest terrain.
@@ -101,49 +149,195 @@ def build(mesh, lod):
           [(i, (i+1) % n, n+(i+1) % n, n+i) for i in range(n)]
           + [tuple(reversed(range(n))), tuple(range(n, 2*n))], earth)
 
-    # Curtain wall with the south-west breach left open.
+    # Curtain wall with the south-west breach left open: a rubble-stone base
+    # under the brick body.
+    def wall_quad(a, b, za0, za1, zb0, zb1, mat, flip=False):
+        v = [(a[0], a[1], za0), (b[0], b[1], zb0),
+             (b[0], b[1], zb1), (a[0], a[1], za1)]
+        m.add(v, [(3, 2, 1, 0) if flip else (0, 1, 2, 3)], mat)
+
     for i in range(n):
         if i in BREACH:
             continue
         j = (i+1) % n
-        v = [(ring[i][0], ring[i][1], BASE), (ring[j][0], ring[j][1], BASE),
-             (ring[j][0], ring[j][1], tops[j]), (ring[i][0], ring[i][1], tops[i])]
-        v2 = [(inner[j][0], inner[j][1], BASE), (inner[i][0], inner[i][1], BASE),
-              (inner[i][0], inner[i][1], itops[i]), (inner[j][0], inner[j][1], itops[j])]
-        m.add(v, [(3, 2, 1, 0)], brick)
-        m.add(v2, [(0, 1, 2, 3)], brick)
+        wall_quad(ring[i], ring[j], BASE, stone_top[i], BASE, stone_top[j],
+                  stone, flip=True)
+        wall_quad(ring[i], ring[j], stone_top[i], tops[i], stone_top[j],
+                  tops[j], brick, flip=True)
+        wall_quad(inner[j], inner[i], BASE, stone_top[j], BASE,
+                  stone_top[i], stone, flip=False)
+        wall_quad(inner[j], inner[i], stone_top[j], tops[j], stone_top[i],
+                  tops[i], brick, flip=False)
         # wall walk cap
         m.add([(ring[i][0], ring[i][1], tops[i]), (ring[j][0], ring[j][1], tops[j]),
                (inner[j][0], inner[j][1], itops[j]), (inner[i][0], inner[i][1], itops[i])],
               [(3, 2, 1, 0)], trim)
+
+        dx, dy = ring[j][0] - ring[i][0], ring[j][1] - ring[i][1]
+        length = math.hypot(dx, dy)
+        ux, uy = (dx / length, dy / length) if length > 1e-6 else (1.0, 0.0)
+        ox, oy = uy, -ux          # inward normal
+
+        if lod == 0:
+            # brick coursing on both faces: thin dark lines that give the wall
+            # a readable scale and break the flat albedo at 300 m
+            if length > 6.0:
+                for k in range(1, 7):
+                    za = stone_top[i] + (tops[i] - stone_top[i]) * k / 7.0
+                    zb = stone_top[j] + (tops[j] - stone_top[j]) * k / 7.0
+                    # outer face line
+                    m.add([(ring[i][0] - ox * .025, ring[i][1] - oy * .025, za),
+                           (ring[j][0] - ox * .025, ring[j][1] - oy * .025, zb),
+                           (ring[j][0] - ox * .025, ring[j][1] - oy * .025, zb + .10),
+                           (ring[i][0] - ox * .025, ring[i][1] - oy * .025, za + .10)],
+                          [(3, 2, 1, 0)], brick_mid)
+                    # inner face line
+                    m.add([(inner[j][0] + ox * .025, inner[j][1] + oy * .025, zb),
+                           (inner[i][0] + ox * .025, inner[i][1] + oy * .025, za),
+                           (inner[i][0] + ox * .025, inner[i][1] + oy * .025, za + .10),
+                           (inner[j][0] + ox * .025, inner[j][1] + oy * .025, zb + .10)],
+                          [(0, 1, 2, 3)], brick_mid)
+            # shadow line under the parapet (outer face, no plan protrusion)
+            m.add([(ring[i][0] - ox * .025, ring[i][1] - oy * .025, tops[i] - .95),
+                   (ring[j][0] - ox * .025, ring[j][1] - oy * .025, tops[j] - .95),
+                   (ring[j][0] - ox * .025, ring[j][1] - oy * .025, tops[j] - .55),
+                   (ring[i][0] - ox * .025, ring[i][1] - oy * .025, tops[i] - .55)],
+                  [(3, 2, 1, 0)], brick_dark)
+        # white-stone string course over the rubble base
+        if lod < 2:
+            m.add([(ring[i][0] - ox * .025, ring[i][1] - oy * .025, stone_top[i] - .12),
+                   (ring[j][0] - ox * .025, ring[j][1] - oy * .025, stone_top[j] - .12),
+                   (ring[j][0] - ox * .025, ring[j][1] - oy * .025, stone_top[j] + .10),
+                   (ring[i][0] - ox * .025, ring[i][1] - oy * .025, stone_top[i] + .10)],
+                  [(3, 2, 1, 0)], trim)
+
     if lod < 2:
-        crenellate(m, ring, tops, brick_dark, pitch=3.4, height=1.05)
+        crenellate_inner(m, ring, tops, brick_dark, pitch=2.7, height=1.45,
+                         inset=.18, lod=lod)
 
-    # Rubble in the breach.
-    for k in range(5):
-        x = (ring[28][0] + ring[29][0]) / 2 + (k-2)*4.0
-        y = (ring[28][1] + ring[29][1]) / 2 + (k-2)*1.5
-        m.block(x, y, dz[28]-3.0, 5.0, 4.0, 2.5 + (k % 2), brick_dark)
+    # Rubble in the breach: broken wall stubs at both ends, a talus of tumbled
+    # blocks and a dark scorched base.
+    for k in range(9):
+        x = (ring[28][0] + ring[29][0]) / 2 + (k - 4) * 3.1
+        y = (ring[28][1] + ring[29][1]) / 2 + (k - 4) * 1.2
+        m.block(x, y, dz[28] - 3.4 + (k % 3) * .5, 4.6, 3.8,
+                2.4 + (k % 4) * .6, brick_dark)
+    # ragged stubs: short lengths of the missing curtain at partial height
+    for a, b, h in ((26, 7.0, 4.2), (30, 10.0, 5.4)):
+        i, j = a, (a + 1) % n
+        f = h / math.dist(ring[i], ring[j])
+        ax, ay = ring[i]
+        bx, by = ring[i][0] + (ring[j][0] - ring[i][0]) * f, ring[i][1] + (ring[j][1] - ring[i][1]) * f
+        m.prism([(ax, ay, dz[i] - .5), (bx, by, dz[j] - .5),
+                 (bx, by, dz[j] + h), (ax, ay, dz[i] + h)],
+                [(ax + .8, ay + .8, dz[i] - .5), (bx + .8, by + .8, dz[j] - .5),
+                 (bx + .8, by + .8, dz[j] + h), (ax + .8, ay + .8, dz[i] + h)],
+                brick_dark)
 
-    # Nine towers on their pinned OSM centres.
+    # Nine towers on their pinned OSM centres, with a rubble plinth, string
+    # courses and a set-back upper stage so each reads as masonry tiers rather
+    # than a plain box.
     for name, tx, ty, side, apex, kind in TOWERS:
         ci = min(range(n), key=lambda k: math.dist(ring[k], (tx, ty)))
         z0 = dz[ci]
-        h = side/2
-        m.prism([(tx-h, ty-h, z0-4.0), (tx+h, ty-h, z0-4.0), (tx+h, ty+h, z0-4.0), (tx-h, ty+h, z0-4.0)],
-                [(tx-h, ty-h, z0+apex), (tx+h, ty-h, z0+apex), (tx+h, ty+h, z0+apex), (tx-h, ty+h, z0+apex)],
-                brick)
-        m.add([(tx-h-0.3, ty-h-0.3, z0+apex-0.3), (tx+h+0.3, ty-h-0.3, z0+apex-0.3),
-               (tx+h+0.3, ty+h+0.3, z0+apex-0.3), (tx-h-0.3, ty+h+0.3, z0+apex-0.3)],
-              [(3, 2, 1, 0)], trim)
+        h = side / 2
+        ruined = name == "Spasskaya"
+        # rubble plinth
+        ph = h + .05
+        m.prism([(tx-ph, ty-ph, z0-4.5), (tx+ph, ty-ph, z0-4.5),
+                 (tx+ph, ty+ph, z0-4.5), (tx-ph, ty+ph, z0-4.5)],
+                [(tx-ph, ty-ph, z0+1.3), (tx+ph, ty-ph, z0+1.3),
+                 (tx+ph, ty+ph, z0+1.3), (tx-ph, ty+ph, z0+1.3)], brick_dark)
+        tiers = ((0.0, .46, 0.0, brick), (.46, .80, -.50, brick_mid))
+        if kind != "open":
+            tiers += ((.80, 1.0, -1.15, brick),)
+        for t0, t1, shrink, mat in tiers:
+            q = h + shrink
+            zlo, zhi = z0 + apex * t0, z0 + apex * t1
+            m.prism([(tx-q, ty-q, zlo), (tx+q, ty-q, zlo),
+                     (tx+q, ty+q, zlo), (tx-q, ty+q, zlo)],
+                    [(tx-q, ty-q, zhi), (tx+q, ty-q, zhi),
+                     (tx+q, ty+q, zhi), (tx-q, ty+q, zhi)], mat)
+            # corbelled string course at the tier head
+            q2 = q + .50
+            m.prism([(tx-q2, ty-q2, zhi - .42), (tx+q2, ty-q2, zhi - .42),
+                     (tx+q2, ty+q2, zhi - .42), (tx-q2, ty+q2, zhi - .42)],
+                    [(tx-q2, ty-q2, zhi), (tx+q2, ty-q2, zhi),
+                     (tx+q2, ty+q2, zhi), (tx-q2, ty+q2, zhi)], trim)
         if kind == "open":
-            m.add([(tx-h+0.9, ty-h+0.9, z0+apex-0.25), (tx+h-0.9, ty-h+0.9, z0+apex-0.25),
-                   (tx+h-0.9, ty+h-0.9, z0+apex-0.25), (tx-h+0.9, ty+h-0.9, z0+apex-0.25)],
+            # A real open top: four parapet walls up to the apex over a dark
+            # shaft floor, not a solid block with a painted top.
+            q = h - .95
+            zlo, zhi = z0 + apex * .78, z0 + apex
+            tw = .95
+            m.block(tx, ty + q - tw / 2, zlo, 2 * q, tw, zhi - zlo, brick)
+            m.block(tx, ty - q + tw / 2, zlo, 2 * q, tw, zhi - zlo, brick)
+            m.block(tx - q + tw / 2, ty, zlo, tw, 2 * q - 2 * tw,
+                    zhi - zlo, brick)
+            m.block(tx + q - tw / 2, ty, zlo, tw, 2 * q - 2 * tw,
+                    zhi - zlo, brick)
+            m.add([(tx-q+tw, ty-q+tw, zlo + .15),
+                   (tx+q-tw, ty-q+tw, zlo + .15),
+                   (tx+q-tw, ty+q-tw, zlo + .15),
+                   (tx-q+tw, ty+q-tw, zlo + .15)],
                   [(0, 1, 2, 3)], dark)
-            # broken merlons
-            for s in (-1, 1):
-                m.block(tx+s*(h-0.5), ty, z0+apex-0.2, 1.0, side-1.0, 1.2, brick_dark)
-                m.block(tx, ty+s*(h-0.5), z0+apex-0.2, side-1.0, 1.0, 1.2, brick_dark)
+        # dark window slits / embrasures on every face
+        if lod == 0:
+            for level, wh in ((.24, 1.5), (.56, 1.9)):
+                zz = z0 + apex * level
+                qw = h if level < .46 else h - .50
+                for s in (-1, 1):
+                    for off in (-qw * .42, qw * .42):
+                        m.add([(tx-qw-.03, ty+s*off-.45, zz),
+                               (tx-qw-.03, ty+s*off+.45, zz),
+                               (tx-qw-.03, ty+s*off+.45, zz+wh),
+                               (tx-qw-.03, ty+s*off-.45, zz+wh)],
+                              [(0, 1, 2, 3) if s > 0 else (3, 2, 1, 0)], dark)
+                        m.add([(tx+qw+.03, ty+s*off+.45, zz),
+                               (tx+qw+.03, ty+s*off-.45, zz),
+                               (tx+qw+.03, ty+s*off-.45, zz+wh),
+                               (tx+qw+.03, ty+s*off+.45, zz+wh)],
+                              [(0, 1, 2, 3) if s > 0 else (3, 2, 1, 0)], dark)
+                        m.add([(tx+s*off+.45, ty-qw-.03, zz),
+                               (tx+s*off-.45, ty-qw-.03, zz),
+                               (tx+s*off-.45, ty-qw-.03, zz+wh),
+                               (tx+s*off+.45, ty-qw-.03, zz+wh)],
+                              [(0, 1, 2, 3) if s > 0 else (3, 2, 1, 0)], dark)
+                        m.add([(tx+s*off-.45, ty+qw+.03, zz),
+                               (tx+s*off+.45, ty+qw+.03, zz),
+                               (tx+s*off+.45, ty+qw+.03, zz+wh),
+                               (tx+s*off-.45, ty+qw+.03, zz+wh)],
+                              [(0, 1, 2, 3) if s > 0 else (3, 2, 1, 0)], dark)
+        if name == "Spasskaya":
+            # half-ruined: a broken upper stage with a jagged crest and a
+            # dark breach through the north-west corner of the tower
+            m.add([(tx-h+.55, ty-h+.55, z0+apex-1.1),
+                   (tx-h+.55, ty+h-.55, z0+apex-1.1),
+                   (tx+h-.55, ty+h-.55, z0+apex-1.5),
+                   (tx+h-.55, ty-h+.55, z0+apex-.55)],
+                  [(0, 1, 2, 3)], dark)
+            m.add([(tx-h-.04, ty-h+.8, z0+apex*.72),
+                   (tx-h-.04, ty+h*.15, z0+apex*.72),
+                   (tx-h-.04, ty+h*.15, z0+apex*.94),
+                   (tx-h-.04, ty-h+.8, z0+apex*.86)],
+                  [(0, 1, 2, 3)], brick_dark)
+            for k in range(7):
+                bx = tx - h + 1.4 + k * (side - 2.8) / 6
+                m.block(bx, ty - h + .55, z0 + apex - .2, 1.5, .9,
+                        .5 + (k % 3) * .45, brick_dark)
+        if kind == "open":
+            crenel_count = 5
+            for k in range(crenel_count):
+                off = -h + 1.2 + k * (side - 2.4) / (crenel_count - 1)
+                hh = 1.0 + ((k * 3 + ci) % 3) * .4
+                for sx, sy, w, d in ((0, -1, 1.6, .7), (0, 1, 1.6, .7),
+                                     (-1, 0, .7, 1.6), (1, 0, .7, 1.6)):
+                    if sx:
+                        m.block(tx + sx * (h - .35), ty + off, z0 + apex,
+                                d, w, hh, brick_dark)
+                    else:
+                        m.block(tx + off, ty + sy * (h - .35), z0 + apex,
+                                w, d, hh, brick_dark)
         elif kind == "tent":
             m.add([(tx-h, ty-h, z0+apex), (tx+h, ty-h, z0+apex), (tx+h, ty+h, z0+apex),
                    (tx-h, ty+h, z0+apex), (tx, ty, z0+apex+side*0.85)],
@@ -153,12 +347,6 @@ def build(mesh, lod):
                    (tx-h, ty+h, z0+apex), (tx-h+2.2, ty, z0+apex+side*0.55),
                    (tx+h-2.2, ty, z0+apex+side*0.55)],
                   [(0, 1, 5, 4), (1, 2, 5), (2, 3, 4, 5), (3, 0, 4)], roof)
-        # dark window bands
-        if lod == 0:
-            for s in (-1, 1):
-                m.add([(tx-h-0.05, ty+s*2.6-0.6, z0+7.0), (tx-h-0.05, ty+s*2.6+0.6, z0+7.0),
-                       (tx-h-0.05, ty+s*2.6+0.6, z0+9.2), (tx-h-0.05, ty+s*2.6-0.6, z0+9.2)],
-                      [(0, 1, 2, 3) if s > 0 else (3, 2, 1, 0)], dark)
 
 
 if __name__ == "__main__":

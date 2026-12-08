@@ -1,5 +1,6 @@
 using Godot;
 using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.World;
 using IronSkies.Game.World;
 
 namespace IronSkies.Game;
@@ -42,4 +43,76 @@ public static class SimBridge
         Quat orientation, Vec3 position, RenderOrigin origin) =>
         new(origin.Globe?.Orientation(position, ToGodot(orientation)) ?? ToGodot(orientation),
             ToGodot(position, origin));
+
+    /// <summary>
+    /// Returns the active <see cref="IObstacleField"/>, wrapping <see cref="GlobeFlight"/>'s
+    /// per-tick local tangent integration frame when running in round-Earth mode so
+    /// aircraft crash queries project into theatre-local UTM + orthometric MSL space.
+    /// </summary>
+    internal static IObstacleField ObstaclesFor(
+        IObstacleField obstacles, GlobeFlight? globe = null)
+    {
+        if (globe is null || obstacles is NoObstacles)
+        {
+            return obstacles;
+        }
+
+        if (obstacles is IDestructibleObstacleField destructible)
+        {
+            return new FrameProjectedObstacleField(
+                destructible, new GlobeFlightObstacleMapper(globe));
+        }
+
+        return obstacles;
+    }
+
+    private sealed class GlobeFlightObstacleMapper : IObstacleCoordinateMapper
+    {
+        private readonly GlobeFlight _globe;
+
+        public GlobeFlightObstacleMapper(GlobeFlight globe)
+        {
+            _globe = globe;
+        }
+
+        public bool TryToObstacleSpace(
+            Vec3 callerPoint, out Vec3 obstaclePoint, out double horizontalScale) =>
+            _globe.TryIntegrationLocalToObstacleSpace(
+                callerPoint, out obstaclePoint, out horizontalScale);
+    }
+
+    /// <summary>
+    /// Returns the active <see cref="IForestCanopyQuery"/> when forests are enabled,
+    /// wrapping <see cref="GlobeFlight"/>'s local integration frame when running in
+    /// round-Earth mode, or <c>null</c> when forests are disabled (<c>--no-forests</c>
+    /// or missing bundle).
+    /// </summary>
+    internal static IForestCanopyQuery? ForestCanopyFor(
+        ForestStreamer? forests, GlobeFlight? globe = null)
+    {
+        if (forests is null || !forests.Enabled)
+        {
+            return null;
+        }
+
+        return globe is null ? forests : new GlobeForestCanopyQuery(forests, globe);
+    }
+
+    private sealed class GlobeForestCanopyQuery : IForestCanopyQuery
+    {
+        private readonly ForestStreamer _forests;
+        private readonly GlobeFlight _globe;
+
+        public GlobeForestCanopyQuery(ForestStreamer forests, GlobeFlight globe)
+        {
+            _forests = forests;
+            _globe = globe;
+        }
+
+        public double CanopyHeightAt(double eastMeters, double northMeters)
+        {
+            (double east, double north) = _globe.IntegrationLocalToGrid(eastMeters, northMeters);
+            return _forests.CanopyHeightAt(east, north);
+        }
+    }
 }

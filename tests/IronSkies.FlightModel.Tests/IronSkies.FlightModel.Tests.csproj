@@ -63,6 +63,8 @@
     <Compile Include="..\..\game\scripts\World\GlobeGeodesy.cs" Link="GlobeGeodesy.cs" />
     <Compile Include="..\..\game\scripts\World\GlobeGeodesic.cs" Link="GlobeGeodesic.cs" />
     <Compile Include="..\..\game\scripts\World\GlobeDatum.cs" Link="GlobeDatum.cs" />
+    <Compile Include="..\..\game\scripts\World\GlobeObstacleMapping.cs" Link="GlobeObstacleMapping.cs" />
+    <Compile Include="..\..\game\scripts\World\GlobeWindMapping.cs" Link="GlobeWindMapping.cs" />
     <Compile Include="..\..\game\scripts\World\GlobeContactSurface.cs" Link="GlobeContactSurface.cs" />
     <Compile Include="..\..\game\scripts\World\ForestCanopyManifest.cs" Link="ForestCanopyManifest.cs" />
     <Compile Include="..\..\game\scripts\World\GeodeticDetailGrid.cs" Link="GeodeticDetailGrid.cs" />

@@ -61,8 +61,39 @@ public readonly record struct ForestCanopyAppearance(
     float FloorBroadleafWeightScale);
 
 /// <summary>
-/// Engine-free, zero-allocation season and weather-wind visual parameter mapping for
-/// forest trees, roadside poplars, and terrain canopy shading (spec 0017 remaining work #4).
+/// Pure, deterministic near-tree directional shadow casting policy (spec 0017 remaining work #5).
+/// Keeps directional shadows bounded to close 3D near trees below the altitude gate.
+/// </summary>
+public readonly record struct ForestShadowParams(
+    bool Enabled,
+    float FadeStartMeters,
+    float FadeEndMeters,
+    float ShadowCullDistanceMeters,
+    float AlphaScissor);
+
+/// <summary>
+/// Pure, deterministic low-sun, twilight, and moonlit-night calibration across near crowns,
+/// trunks, impostors, mid billboards, and terrain canopy shading (spec 0017 remaining work #5).
+/// Daylight elevations (&gt;= 16 deg) evaluate to exact identity so midday and golden-hour
+/// captures remain bit-identical.
+/// </summary>
+public readonly record struct ForestLightingState(
+    float LowSunAmount,
+    float NightAmount,
+    float FoliageDesaturation,
+    float FoliageTintR,
+    float FoliageTintG,
+    float FoliageTintB,
+    float NearCrownGain,
+    float NearImpostorGain,
+    float MidBillboardGain,
+    float TrunkGain,
+    float CanopyNightDesat,
+    float CanopyNightGain);
+
+/// <summary>
+/// Engine-free, zero-allocation season, weather-wind, night-lighting, and near-shadow visual
+/// parameter mapping for forest trees, roadside poplars, and terrain canopy shading (spec 0017).
 /// Visual only — never read by <c>AircraftSimulator.Step</c>.
 /// </summary>
 public static class ForestVisualParams
@@ -75,6 +106,27 @@ public static class ForestVisualParams
 
     /// <summary>Baseline calm ambient sway strength matching <c>tree_impostor.gdshader</c> on main.</summary>
     public const float DefaultMidWindStrength = 0.035f;
+
+    public const float DefaultShadowFadeStartMeters = 380.0f;
+    public const float DefaultShadowFadeEndMeters = 520.0f;
+    public const float DefaultShadowCullDistanceMeters = 480.0f;
+    public const float DefaultShadowAlphaScissor = 0.44f;
+    public const double MaxShadowAglMeters = 1200.0;
+    public const float DaylightThresholdDegrees = 16.0f;
+
+    public static readonly ForestLightingState DaylightLighting = new(
+        LowSunAmount: 0.0f,
+        NightAmount: 0.0f,
+        FoliageDesaturation: 0.0f,
+        FoliageTintR: 1.0f,
+        FoliageTintG: 1.0f,
+        FoliageTintB: 1.0f,
+        NearCrownGain: 1.0f,
+        NearImpostorGain: 1.0f,
+        MidBillboardGain: 1.0f,
+        TrunkGain: 1.0f,
+        CanopyNightDesat: 0.0f,
+        CanopyNightGain: 1.0f);
 
     public static readonly ForestWindState CalmWind = new(
         WindDirX: 0.0f,
@@ -258,5 +310,84 @@ public static class ForestVisualParams
             MidWindStrength: (float)mid,
             LeanStrength: (float)lean,
             GustFrequency: (float)freq);
+    }
+
+    /// <summary>
+    /// Evaluates near-tree shadow casting parameters for a given CLI/settings toggle,
+    /// camera height AGL, and active directional light energy.
+    /// </summary>
+    public static ForestShadowParams ComputeShadowParams(
+        bool shadowsEnabled,
+        double aglMeters,
+        float directionalLightEnergy)
+    {
+        if (!shadowsEnabled
+            || !double.IsFinite(aglMeters)
+            || aglMeters > MaxShadowAglMeters
+            || !float.IsFinite(directionalLightEnergy)
+            || directionalLightEnergy <= 0.01f)
+        {
+            return new ForestShadowParams(
+                Enabled: false,
+                FadeStartMeters: DefaultShadowFadeStartMeters,
+                FadeEndMeters: DefaultShadowFadeEndMeters,
+                ShadowCullDistanceMeters: 0.0f,
+                AlphaScissor: 0.40f);
+        }
+
+        return new ForestShadowParams(
+            Enabled: true,
+            FadeStartMeters: DefaultShadowFadeStartMeters,
+            FadeEndMeters: DefaultShadowFadeEndMeters,
+            ShadowCullDistanceMeters: DefaultShadowCullDistanceMeters,
+            AlphaScissor: DefaultShadowAlphaScissor);
+    }
+
+    /// <summary>
+    /// Computes deterministic, allocation-free twilight/night foliage and canopy calibration
+    /// across solar elevation in degrees. Elevations &gt;= 16 deg return <see cref="DaylightLighting"/>.
+    /// </summary>
+    public static ForestLightingState ComputeLighting(float sunElevationDegrees)
+    {
+        if (!float.IsFinite(sunElevationDegrees) || sunElevationDegrees >= DaylightThresholdDegrees)
+        {
+            return DaylightLighting;
+        }
+
+        double deg = DeterministicMath.Clamp(sunElevationDegrees, -90.0, DaylightThresholdDegrees);
+        double lowSun = SmoothDown(16.0, 2.0, deg);
+        double night = SmoothDown(1.5, -6.0, deg);
+
+        double foliageDesat = 0.10 * lowSun + 0.54 * night;
+        double tintR = 1.0 - 0.28 * night;
+        double tintG = 1.0 - 0.14 * night;
+        double tintB = 1.0 + 0.08 * night;
+
+        double nearCrownGain = 1.0 - 0.16 * night;
+        double nearImpostorGain = 1.0 - 0.08 * lowSun - 0.24 * night;
+        double midBillboardGain = 1.0 - 0.10 * lowSun - 0.28 * night;
+        double trunkGain = 1.0 - 0.06 * lowSun - 0.18 * night;
+        double canopyDesat = 0.08 * lowSun + 0.52 * night;
+        double canopyGain = 1.0 - 0.10 * night;
+
+        return new ForestLightingState(
+            LowSunAmount: (float)lowSun,
+            NightAmount: (float)night,
+            FoliageDesaturation: (float)foliageDesat,
+            FoliageTintR: (float)tintR,
+            FoliageTintG: (float)tintG,
+            FoliageTintB: (float)tintB,
+            NearCrownGain: (float)nearCrownGain,
+            NearImpostorGain: (float)nearImpostorGain,
+            MidBillboardGain: (float)midBillboardGain,
+            TrunkGain: (float)trunkGain,
+            CanopyNightDesat: (float)canopyDesat,
+            CanopyNightGain: (float)canopyGain);
+    }
+
+    private static double SmoothDown(double highEdge, double lowEdge, double x)
+    {
+        double t = DeterministicMath.Clamp((highEdge - x) / (highEdge - lowEdge), 0.0, 1.0);
+        return t * t * (3.0 - 2.0 * t);
     }
 }

@@ -80,3 +80,299 @@ def rotated(mesh, start, x, y, degrees, *, z=0):
     co, si = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
     mesh.verts[start:] = [(x+u*co-v*si, y+u*si+v*co, h+z)
                           for u, v, h in mesh.verts[start:]]
+
+
+def _open_box(m, f, u0, u1, z0, z1, p0, p1, mat):
+    """5-face protruding plate on face f (omits buried back face at p0)."""
+    v = [
+        f(u0, z0, p0), f(u1, z0, p0), f(u1, z1, p0), f(u0, z1, p0),
+        f(u0, z0, p1), f(u1, z0, p1), f(u1, z1, p1), f(u0, z1, p1),
+    ]
+    m.add(v, (
+        (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)
+    ), mat)
+
+
+def _strip(m, a, b, n_dir, half_w, depth, mat):
+    """3-face open-back rib along segment a->b projecting along n_dir by depth."""
+    dx, dy, dz = b[0] - a[0], b[1] - a[1], b[2] - a[2]
+    nx, ny = n_dir
+    # tangent perpendicular to segment in face plane
+    lx, ly, lz = ny * dz, -nx * dz, nx * dy - ny * dx
+    ll = math.sqrt(lx * lx + ly * ly + lz * lz)
+    if ll < 1e-6:
+        return
+    sx, sy, sz = lx / ll * half_w, ly / ll * half_w, lz / ll * half_w
+    px, py = nx * depth, ny * depth
+    v = [
+        (a[0] - sx, a[1] - sy, a[2] - sz),
+        (a[0] + sx, a[1] + sy, a[2] + sz),
+        (b[0] + sx, b[1] + sy, b[2] + sz),
+        (b[0] - sx, b[1] - sy, b[2] - sz),
+        (a[0] - sx + px, a[1] - sy + py, a[2] - sz),
+        (a[0] + sx + px, a[1] + sy + py, a[2] + sz),
+        (b[0] + sx + px, b[1] + sy + py, b[2] + sz),
+        (b[0] - sx + px, b[1] - sy + py, b[2] - sz),
+    ]
+    m.add(v, ((4, 5, 6, 7), (0, 1, 5, 4), (2, 3, 7, 6)), mat)
+
+
+class PragueMasonry(CzechMasonry):
+    """Lean, high-detail Baroque/Renaissance/Gothic helpers for Prague landmarks."""
+
+    def __init__(self, mesh, lod, *, base=-8, stone=(.29, .258, .211),
+                 trim=(.37, .328, .264), roof=(.061, .075, .075)):
+        super().__init__(mesh, lod, stone=stone, trim=trim, roof=roof, base=base)
+        self.brick = material("Prague chimney brick", (.265, .088, .048), .95)
+        self.slate = material("Prague dark slate", (.062, .068, .072), .86, .06)
+        self.iron = material("Wrought iron", (.045, .048, .052), .55, .65)
+        self.gold = material("Gilded mosaic and dials", (.420, .275, .065), .55, .45)
+
+    def wall_plate(self, f, u, z, w, h, depth, mat, *, p0=-0.02):
+        _open_box(self.m, f, u - w / 2, u + w / 2, z, z + h, p0, depth, mat)
+
+    def pediment_cap(self, f, u, z, w, rise, depth, mat, *, style="tri"):
+        m, lod = self.m, self.lod
+        hw = w / 2
+        if style == "seg" and lod == 0:
+            n = 2
+            pts = [(-hw + w * i / n, z + rise * math.sin(math.pi * i / n))
+                   for i in range(n + 1)]
+            back = [f(uu, zz, -0.02) for uu, zz in pts]
+            front = [f(uu, zz, depth) for uu, zz in pts]
+            faces = [tuple(range(n + 1, 2 * (n + 1)))]
+            for i in range(n):
+                faces.append((i, i + 1, n + 2 + i, n + 1 + i))
+            faces.append((n, 0, n + 1, 2 * n + 1))
+            m.add([*back, *front], faces, mat)
+        else:
+            back = [f(-hw, z, -0.02), f(hw, z, -0.02), f(0, z + rise, -0.02)]
+            front = [f(-hw, z, depth), f(hw, z, depth), f(0, z + rise, depth)]
+            m.add([*back, *front], ((3, 4, 5), (0, 1, 4, 3), (1, 2, 5, 4), (2, 0, 3, 5)), mat)
+
+    def recessed_window(self, f, u, z, w, h, *, pediment_kind="none",
+                        mullions=True, pane=None, trim=None, sill=True):
+        lod = self.lod
+        if lod == 2:
+            return
+        pane = pane or self.glass
+        trim = trim or self.trim
+        m = self.m
+        hw = w / 2
+        if lod == 1:
+            m.add([f(u - hw, z, .05), f(u + hw, z, .05),
+                   f(u + hw, z + h, .05), f(u - hw, z + h, .05)],
+                  [(0, 1, 2, 3)], pane)
+            return
+        jw = max(.11, min(.17, w * .10))
+        # Extruded stone casing backing plate + glass inset on front + optional sill
+        _open_box(m, f, u - hw - jw, u + hw + jw, z, z + h + .12, -0.01, .09, trim)
+        m.add([f(u - hw, z + .02, .105), f(u + hw, z + .02, .105),
+               f(u + hw, z + h, .105), f(u - hw, z + h, .105)],
+              [(0, 1, 2, 3)], pane)
+        if sill:
+            _open_box(m, f, u - hw - jw * 1.3, u + hw + jw * 1.3, z - .15, z + .02, -0.01, .16, trim)
+        if mullions and h >= 1.75:
+            m.add([f(u - .04, z + .02, .118), f(u + .04, z + .02, .118),
+                   f(u + .04, z + h, .118), f(u - .04, z + h, .118)], [(0, 1, 2, 3)], trim)
+            tz = z + h * .55
+            m.add([f(u - hw, tz - .04, .118), f(u + hw, tz - .04, .118),
+                   f(u + hw, tz + .04, .118), f(u - hw, tz + .04, .118)], [(0, 1, 2, 3)], trim)
+        if pediment_kind != "none":
+            self.pediment_cap(f, u, z + h + .12, w + jw * 2.4, min(.54, w * .34), .16,
+                              trim, style=pediment_kind)
+
+    def hip_or_mansard_roof(self, x, y, length, width, eave, ridge, mat, *,
+                            style="hip", dormers=0, chimneys=0, brick_mat=None):
+        m, lod = self.m, self.lod
+        hl, hw = length / 2, width / 2
+        if style == "mansard" and ridge > eave + 2.5:
+            mid_z = eave + (ridge - eave) * .58
+            inset = min(hw * .26, hl * .18, 2.2)
+            hips = min((hw - inset) * .78, (hl - inset) * .45)
+            lo = [(x - hl, y - hw, eave), (x + hl, y - hw, eave),
+                  (x + hl, y + hw, eave), (x - hl, y + hw, eave)]
+            mid = [(x - hl + inset, y - hw + inset, mid_z),
+                   (x + hl - inset, y - hw + inset, mid_z),
+                   (x + hl - inset, y + hw - inset, mid_z),
+                   (x - hl + inset, y + hw - inset, mid_z)]
+            ra = (x - hl + inset + hips, y, ridge)
+            rb = (x + hl - inset - hips, y, ridge)
+            m.add([*lo, *mid, ra, rb], [
+                (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7),
+                (4, 5, 9, 8), (5, 6, 9), (6, 7, 8, 9), (7, 4, 8),
+            ], mat)
+            if lod < 2:
+                m.beam(ra, rb, .16, self.seam)
+            dormer_z = eave + (mid_z - eave) * .30
+            dormer_in = inset * .28
+        else:
+            hips = min(hw * .88, hl * .44) if style == "hip" else 0.0
+            lo = [(x - hl, y - hw, eave), (x + hl, y - hw, eave),
+                  (x + hl, y + hw, eave), (x - hl, y + hw, eave)]
+            ra, rb = (x - hl + hips, y, ridge), (x + hl - hips, y, ridge)
+            m.add([*lo, ra, rb], [(0, 1, 5, 4), (2, 3, 4, 5)], mat)
+            m.add([*lo, ra, rb], [(1, 2, 5), (3, 0, 4)], mat if hips > .1 else self.wall)
+            if lod < 2:
+                m.beam(ra, rb, .18, self.seam)
+            dormer_z = eave + (ridge - eave) * .28
+            dormer_in = hw * .26
+
+        if lod == 0 and dormers > 0 and length > 14:
+            for k in range(dormers):
+                dx = x + (length - 8) * ((k + .5) / dormers - .5)
+                for side in (-1, 1):
+                    dy = y + side * (hw - dormer_in)
+                    m.block(dx, dy, dormer_z, 1.35, 1.4, 1.4, mat, top=(.15, 1.2))
+                    fd = face(dx, dy + side * .72, 0, 0, side)
+                    m.add([fd(-.38, dormer_z + .15, .04), fd(.38, dormer_z + .15, .04),
+                           fd(.38, dormer_z + .85, .04), fd(-.38, dormer_z + .85, .04)],
+                          [(0, 1, 2, 3)], self.dark)
+
+        if lod == 0 and chimneys > 0 and length > 12:
+            bmat = brick_mat or self.brick
+            for k in range(chimneys):
+                cx = x + (length * .58) * ((k + .5) / chimneys - .5)
+                cy = y + (.9 if k % 2 == 0 else -.9)
+                m.block(cx, cy, ridge - 1.2, .95, .85, 2.7, bmat)
+                m.block(cx, cy, ridge + 1.5, 1.15, 1.05, .20, self.trim)
+
+    def palace_wing(self, x, y, length, width, yaw, floor, eave, ridge, plaster, *,
+                    roof=None, basement=12, plinth_h=3.0, floors=3, bay_pitch=7.2,
+                    sides="NSEW", roof_style="mansard", pediments="alt",
+                    pilasters=True, dormers=0, chimneys=0, dormer_density=14.0):
+        """Articulated Baroque/Renaissance palace wing placed around (x, y) rotated by yaw."""
+        m, lod = self.m, self.lod
+        start = len(m.verts)
+        roof_mat = roof or self.tile
+        plinth_top = floor + min(plinth_h, (eave - floor) * .30)
+        if lod == 2:
+            m.block(0, 0, floor - basement, length, width, eave - (floor - basement), plaster)
+        else:
+            m.block(0, 0, floor - basement, length, width, plinth_top - (floor - basement), self.wall)
+            m.block(0, 0, plinth_top, length, width, eave - plinth_top, plaster)
+            m.block(0, 0, eave - .45, length + .42, width + .42, .45, self.trim)
+            if lod == 0:
+                m.block(0, 0, plinth_top - .16, length + .32, width + .32, .28, self.trim)
+                if floors >= 3:
+                    belt_z = plinth_top + (eave - plinth_top) * .54
+                    m.block(0, 0, belt_z - .12, length + .24, width + .24, .22, self.trim)
+
+        if dormers is True:
+            dormers = max(0, int(length / dormer_density))
+        self.hip_or_mansard_roof(0, 0, length + .5, width + .5, eave, ridge, roof_mat,
+                                 style=roof_style, dormers=dormers, chimneys=chimneys)
+
+        if lod < 2 and bay_pitch is not None:
+            side_defs = {
+                "N": (0, width / 2, 0, 1, length),
+                "S": (0, -width / 2, 0, -1, length),
+                "E": (length / 2, 0, 1, 0, width),
+                "W": (-length / 2, 0, -1, 0, width),
+            }
+            for key in sides:
+                px, py, nx, ny, span = side_defs[key]
+                if span < 5.0:
+                    continue
+                f = face(px, py, 0, nx, ny)
+                bays = max(2 if span > 9.0 else 1,
+                           round((span - 2.0) / (bay_pitch if lod == 0 else bay_pitch * 1.8)))
+                if pilasters and lod == 0:
+                    pil_step = 1 if bays <= 3 else 2
+                    for bi in range(0, bays + 1, pil_step):
+                        pu = (span - 1.2) * (bi / bays - .5)
+                        _strip(m, f(pu, plinth_top, .01), f(pu, eave - .45, .01),
+                               (nx, ny), .22, .10, self.trim)
+                for bi in range(bays):
+                    u = (span - 2.2) * ((bi + .5) / bays - .5) if bays > 1 else 0.0
+                    if lod == 0 and pediments != "none" and plinth_top - floor >= 2.2:
+                        gh = min(1.5, plinth_top - floor - 1.2)
+                        m.add([f(u - .56, floor + .85, .04), f(u + .56, floor + .85, .04),
+                               f(u + .56, floor + .85 + gh, .04), f(u - .56, floor + .85 + gh, .04)],
+                              [(0, 1, 2, 3)], self.dark)
+                    upper_floors = max(1, floors - 1)
+                    avail = eave - plinth_top - .6
+                    for uf in range(upper_floors):
+                        fz = plinth_top + .65 + avail * (uf / upper_floors)
+                        wh = min(2.25 if uf == 0 else 1.50, avail / upper_floors - .95)
+                        if wh < .75:
+                            continue
+                        ped = "none"
+                        if lod == 0 and uf == 0 and pediments != "none":
+                            ped = ("tri", "seg")[bi % 2] if pediments == "alt" else pediments
+                        self.recessed_window(f, u, fz, 1.28, wh, pediment_kind=ped,
+                                             mullions=(uf == 0 and wh >= 1.9 and pediments != "none"),
+                                             sill=(uf == 0))
+
+        rotated(m, start, x, y, yaw)
+
+    def lean_lancet(self, f, u, z, w, h, *, lights=3, pane=None):
+        m, lod = self.m, self.lod
+        pane = pane or self.glass
+        r = w / 2
+        spring = h - min(r * .85, h * .29)
+        n = (4, 2, 1)[lod]
+        prof = [(-r, 0), (r, 0), (r, spring)]
+        prof += [(r * (1 - t * t), spring + (h - spring) * t)
+                 for t in (i / n for i in range(1, n))]
+        prof += [(0, h), *((-uu, zz) for uu, zz in reversed(prof[2:]))]
+        m.add([f(u + uu, z + zz, .04) for uu, zz in prof], [tuple(range(len(prof)))], pane)
+        # Normal direction of face f
+        p0, p1 = f(0, 0, 0), f(0, 0, 1)
+        n_dir = (p1[0] - p0[0], p1[1] - p0[1])
+        hw = max(.08, w * .045)
+        for a, b in zip(prof, prof[1:] + prof[:1]):
+            _strip(m, f(u + a[0], z + a[1], .03), f(u + b[0], z + b[1], .03), n_dir, hw, .11, self.trim)
+        if lod < 2 and lights > 1:
+            for i in range(1, lights):
+                mu = u + w * (i / lights - .5)
+                _strip(m, f(mu, z, .03), f(mu, z + h - w * .18, .03), n_dir, .065, .09, self.trim)
+            _strip(m, f(u - r, z + h * .55, .03), f(u + r, z + h * .55, .03), n_dir, .065, .09, self.trim)
+
+    def lean_rose(self, f, u, z, r):
+        m, lod = self.m, self.lod
+        n = (36, 18, 10)[lod]
+        p0, p1 = f(0, 0, 0), f(0, 0, 1)
+        n_dir = (p1[0] - p0[0], p1[1] - p0[1])
+
+        def pt(rad, i, depth):
+            a = math.tau * i / n
+            return f(u + rad * math.cos(a), z + rad * math.sin(a), depth)
+
+        for i in range(n):
+            m.add([f(u, z, .045), pt(r, i, .045), pt(r, i + 1, .045)], [(0, 1, 2)],
+                  self.blue if (i // 2) % 3 else self.glass)
+            for t in (1.0, .78, .44, .18)[:(4, 3, 2)[lod]]:
+                _strip(m, pt(t * r, i, .05), pt(t * r, i + 1, .05), n_dir, .035 * r, .14, self.trim)
+            if i % (3 if lod == 0 else 2) == 0:
+                _strip(m, pt(r * .16, i, .05), pt(r * .97, i, .05), n_dir, .032 * r, .15, self.trim)
+
+    def lean_pinnacle(self, x, y, z, w, h, *, ornate=True):
+        m, lod = self.m, self.lod
+        m.block(x, y, z, w, w, h * .40, self.trim, top=(w * .74, w * .74))
+        self.round_stage(x, y, [
+            (z + h * .40, w * .48), (z + h * .52, w * .46),
+            (z + h * .88, w * .12), (z + h, .04),
+        ], self.trim, sides=(6, 5, 4)[lod], phase=math.pi / 4)
+        if lod == 0 and ornate:
+            for k in range(4):
+                a = math.tau * k / 4 + math.pi / 4
+                ux, uy = math.cos(a), math.sin(a)
+                for lv in (.58, .72):
+                    rr = w * (.95 - lv)
+                    m.block(x + ux * rr, y + uy * rr, z + h * lv, w * .18, w * .18, w * .26, self.trim,
+                            top=(w * .06, w * .06))
+
+    def lean_flyers(self, start, end, outer, *, h1, h2, width=2.2):
+        m, lod = self.m, self.lod
+        x, y = end
+        m.block(x, y, self.base, width, width * 1.22, outer - self.base, self.wall,
+                top=(width * .72, width * .80))
+        m.block(x, y, outer - .5, width * .84, width * .94, .60, self.trim)
+        self.lean_pinnacle(x, y, outer, width * .72, 5.4, ornate=(lod == 0))
+        n = (7, 4, 2)[lod]
+        for low, high in ((outer * .62, h1), (outer - .9, h2)):
+            pts = [(x + (start[0] - x) * t, y + (start[1] - y) * t, low + (high - low) * t ** .65)
+                   for t in (i / n for i in range(n + 1))]
+            for a, b in zip(pts, pts[1:]):
+                m.beam(a, b, width * .36, self.wall, depth=1.25)
