@@ -6603,13 +6603,12 @@ public partial class Main : Node3D
     {
         try
         {
-            _weatherLibrary = WeatherLibrary.Load(
-                FileAccess.GetFileAsString("res://assets/weather/presets.json"));
+            _weatherLibrary = WeatherPresetDiscovery.Load().Library;
         }
         catch (Exception error)
         {
             GD.PushError($"Could not load weather presets: {error.Message}; using calm");
-            _weatherLibrary = new WeatherLibrary(new[] { CalmPreset() });
+            _weatherLibrary = new WeatherLibrary(new[] { WeatherPresetLoader.CreateFallbackCalmPreset() });
             _weatherPreset = _weatherLibrary.Default;
             _season = ResolveSeasonOption(_weatherPreset.Season);
             return;
@@ -6622,7 +6621,7 @@ public partial class Main : Node3D
             preset = _weatherLibrary.Default;
         }
 
-        _weatherPreset = ApplyWeatherOverrides(preset);
+        _weatherPreset = WeatherPresetDiscovery.ApplyCliOverrides(preset, ReadUserOption);
         _season = ResolveSeasonOption(_weatherPreset.Season);
         LaunchConfig.Weather = _weatherPreset.Name;
         GD.Print($"Weather: {_weatherPreset.Name} "
@@ -6630,6 +6629,7 @@ public partial class Main : Node3D
             + $"from {_weatherPreset.SurfaceWindDirectionDeg:F0} deg "
             + $"turbulence={_weatherPreset.SurfaceTurbulence:F2} "
             + $"visibility={(_weatherPreset.VisibilityKm is double v ? $"{v:0} km" : "alt")}"
+            + (_weatherPreset.Regions.Count > 0 ? $" regions={_weatherPreset.Regions.Count}" : "")
             + (_season != ForestSeason.Summer ? $" season={_season.ToString().ToLowerInvariant()}" : ""));
     }
 
@@ -6644,107 +6644,20 @@ public partial class Main : Node3D
         return ForestVisualParams.ResolveSeason(seasonOpt, presetSeason);
     }
 
-    /// <summary>Applies the optional <c>--wind &lt;kmh&gt;@&lt;deg&gt;</c> and <c>--turbulence</c> overrides.</summary>
-    private static WeatherPreset ApplyWeatherOverrides(WeatherPreset preset)
-    {
-        double? windSpeed = null;
-        double? windDirection = null;
-        double? turbulence = null;
-        double? visibility = null;
-
-        string? wind = ReadUserOption("--wind");
-        if (wind is not null)
-        {
-            string[] parts = wind.Split('@');
-            if (parts.Length == 2
-                && double.TryParse(parts[0], NumberStyles.Float,
-                    CultureInfo.InvariantCulture, out double kmh)
-                && double.TryParse(parts[1], NumberStyles.Float,
-                    CultureInfo.InvariantCulture, out double degrees))
-            {
-                windSpeed = kmh / 3.6;
-                windDirection = degrees;
-            }
-            else
-            {
-                GD.PushError($"Invalid --wind '{wind}' (expected <kmh>@<deg>); ignoring");
-            }
-        }
-
-        if (double.TryParse(ReadUserOption("--turbulence"), NumberStyles.Float,
-                CultureInfo.InvariantCulture, out double turbulenceValue))
-        {
-            turbulence = DeterministicMath.Clamp(turbulenceValue, 0.0, 1.0);
-        }
-
-        string? visibilityArg = ReadUserOption("--visibility");
-        if (visibilityArg is not null)
-        {
-            if (double.TryParse(visibilityArg, NumberStyles.Float,
-                    CultureInfo.InvariantCulture, out double visibilityKm)
-                && visibilityKm > 0.0)
-            {
-                visibility = visibilityKm;
-            }
-            else
-            {
-                GD.PushError(
-                    $"Invalid --visibility '{visibilityArg}' (expected a positive km); ignoring");
-            }
-        }
-
-        if (windSpeed is null && turbulence is null && visibility is null)
-        {
-            return preset;
-        }
-
-        double surfaceTurbulence = turbulence ?? preset.SurfaceTurbulence;
-        double floor = DeterministicMath.Min(preset.TurbulenceFloor, surfaceTurbulence);
-        return new WeatherPreset(
-            preset.Name,
-            windSpeed ?? preset.SurfaceWindSpeedMs,
-            windDirection ?? preset.SurfaceWindDirectionDeg,
-            preset.ShearExponent,
-            preset.GradientHeightM,
-            surfaceTurbulence,
-            preset.TurbulenceScaleHeightM,
-            floor,
-            visibility ?? preset.VisibilityKm,
-            preset.HazeTopM,
-            preset.Season);
-    }
-
-    private static WeatherPreset CalmPreset() =>
-        new("calm", 0.0, 0.0, 1.0 / 7.0, 200.0, 0.0, 100.0, 0.0);
-
     /// <summary>
-    /// Samples the selected preset at the aircraft's height above the terrain and feeds
-    /// the air-relative airflow (spec 0012 step 7). Calm leaves both at zero. In
-    /// <c>--globe</c> mode, transforms the true-north meteorological wind into
+    /// Samples the selected preset at the aircraft's geodetic position and altitude above
+    /// terrain (spec 0012 step 7 + spec 0024 regional weather). Calm leaves both at zero.
+    /// In <c>--globe</c> mode, transforms the true-north meteorological wind into
     /// <see cref="GlobeFlight.Axes"/> using the aircraft's geodetic position and curved AGL.
     /// </summary>
-    private void ApplyWeather(AircraftSimulator sim, GlobeFlight? globe = null)
-    {
-        if (_weatherPreset.SurfaceWindSpeedMs <= 0.0
-            && _weatherPreset.SurfaceTurbulence <= 0.0
-            && _weatherPreset.TurbulenceFloor <= 0.0)
-        {
-            sim.WindVelocityEnu = Vec3.Zero;
-            sim.TurbulenceIntensity = 0.0;
-            return;
-        }
-
-        double agl = globe is not null
-            ? globe.HeightAboveGround
-            : WeatherPreset.WindAltitudeAgl(
-                sim.State.AltitudeMeters,
-                _ground.HeightAt(sim.State.Position.X, sim.State.Position.Y));
-        Vec3 wind = _weatherPreset.WindAt(agl);
-        sim.WindVelocityEnu = globe is not null
-            ? globe.TrueEnuToLocal(wind)
-            : wind;
-        sim.TurbulenceIntensity = _weatherPreset.TurbulenceAt(agl);
-    }
+    private void ApplyWeather(AircraftSimulator sim, GlobeFlight? globe = null) =>
+        WeatherPresetDiscovery.ApplyWeatherToSim(
+            sim,
+            _weatherPreset,
+            _ground,
+            _heightmap.Meta.Origin,
+            _tick * PhysicsDt,
+            globe);
 
     private void BuildAircraft()
     {

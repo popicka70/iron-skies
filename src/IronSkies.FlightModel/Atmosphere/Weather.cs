@@ -1,14 +1,15 @@
-using System.Text.Json;
 using System.Text.Json.Serialization;
 using IronSkies.FlightModel.Math;
 
 namespace IronSkies.FlightModel.Atmosphere;
 
 /// <summary>
-/// One named weather preset (spec 0012): a surface wind, a power-law wind-shear
-/// profile with altitude, a gradient-wind height above which the wind is constant,
-/// and a turbulence-intensity profile that is strongest in the boundary layer and
-/// fades above it. Immutable and allocation-free to evaluate.
+/// One named weather preset (spec 0012, extended by spec 0024): a surface wind, a
+/// power-law wind-shear profile with altitude, a gradient-wind height above which the
+/// wind is constant, a turbulence-intensity profile that is strongest in the boundary
+/// layer and fades above it, optional Koschmieder visibility/haze, and optional
+/// continental <see cref="WeatherRegion"/> cells for spatially varying European weather.
+/// Immutable and allocation-free to evaluate.
 ///
 /// <para><b>Conventions.</b> The wind direction is the meteorological <i>from</i>
 /// direction in degrees clockwise from true north (0 = wind from the north, 90 = from
@@ -36,15 +37,10 @@ namespace IronSkies.FlightModel.Atmosphere;
 /// far-mesh range, never the simulator. See <see cref="WeatherVisibility"/> for the
 /// Koschmieder mapping.</para>
 ///
-/// <para><b>Determinism.</b> <see cref="WindAt"/> and <see cref="TurbulenceAt"/> are
-/// evaluated once per tick in the game layer (not in the 240 Hz
-/// <c>AircraftSimulator.Step</c>); the resulting double is stored on the simulator as
-/// <c>WindVelocityEnu</c> / <c>TurbulenceIntensity</c>. Every call is deterministic and
-/// allocation-free: the power law uses <see cref="DeterministicMath.Pow"/> and the
-/// turbulence decay uses <see cref="DeterministicMath.Exp"/>, both project-owned
-/// polynomial implementations (no <c>System.Math</c> transcendentals, no FMA), so a
-/// Linux server and a Windows client compute the same wind from the same preset. The
-/// simulation step itself stays free of transcendentals.</para>
+/// <para><b>Determinism.</b> <see cref="WindAt"/>, <see cref="TurbulenceAt"/>, and
+/// <see cref="SampleAt"/> are deterministic and allocation-free, using
+/// <see cref="DeterministicMath"/> exclusively (no <c>System.Math</c> transcendentals,
+/// no <c>float</c>, no FMA), so a Linux server and a Windows client agree bit-for-bit.</para>
 /// </summary>
 public sealed class WeatherPreset
 {
@@ -74,74 +70,44 @@ public sealed class WeatherPreset
         double turbulenceFloor,
         double? visibilityKm = null,
         double? hazeTopM = null,
-        string? season = null)
+        string? season = null,
+        string? displayName = null,
+        string? summary = null,
+        double surfaceTemperatureOffsetC = 0.0,
+        double? freezingLevelMslM = null,
+        CloudLayerSpec[]? cloudLayers = null,
+        PrecipitationKind? precipitationKind = null,
+        double precipitationIntensity = 0.0,
+        double thunderstormActivity = 0.0,
+        WeatherRegion[]? regions = null)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
             throw new ArgumentException("A weather preset needs a name.", nameof(name));
         }
 
-        if (surfaceWindSpeedMs < 0.0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(surfaceWindSpeedMs),
-                "Surface wind speed must be non-negative.");
-        }
+        WeatherRegion.ValidateAtmosphericParameters(
+            surfaceWindSpeedMs,
+            surfaceWindDirectionDeg,
+            shearExponent,
+            gradientHeightM,
+            surfaceTurbulence,
+            turbulenceScaleHeightM,
+            turbulenceFloor,
+            visibilityKm,
+            hazeTopM,
+            surfaceTemperatureOffsetC,
+            freezingLevelMslM,
+            precipitationKind,
+            precipitationIntensity,
+            thunderstormActivity);
 
-        if (shearExponent < 0.0 || shearExponent > 1.0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(shearExponent),
-                "Shear exponent must be in [0, 1] (the Hellmann 1/7 ≈ 0.143 is typical).");
-        }
-
-        if (gradientHeightM <= 0.0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(gradientHeightM),
-                "Gradient height must be positive.");
-        }
-
-        if (surfaceTurbulence < 0.0 || surfaceTurbulence > 1.0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(surfaceTurbulence),
-                "Surface turbulence must be in [0, 1].");
-        }
-
-        if (turbulenceScaleHeightM <= 0.0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(turbulenceScaleHeightM),
-                "Turbulence scale height must be positive.");
-        }
-
-        if (turbulenceFloor < 0.0 || turbulenceFloor > 1.0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(turbulenceFloor),
-                "Turbulence floor must be in [0, 1].");
-        }
-
-        if (turbulenceFloor > surfaceTurbulence)
-        {
-            throw new ArgumentOutOfRangeException(nameof(turbulenceFloor),
-                "Turbulence floor must not exceed the surface turbulence.");
-        }
-
-        if (visibilityKm is not null
-            && (double.IsNaN(visibilityKm.Value) || double.IsInfinity(visibilityKm.Value)
-                || visibilityKm.Value <= 0.0))
-        {
-            throw new ArgumentOutOfRangeException(nameof(visibilityKm),
-                "Visibility must be finite and positive (kilometres).");
-        }
-
-        if (hazeTopM is not null
-            && (double.IsNaN(hazeTopM.Value) || double.IsInfinity(hazeTopM.Value)
-                || hazeTopM.Value <= 0.0))
-        {
-            throw new ArgumentOutOfRangeException(nameof(hazeTopM),
-                "Haze top must be finite and positive (metres AGL).");
-        }
-
-        Name = name;
+        string trimmedName = name.Trim();
+        Name = trimmedName;
+        DisplayName = string.IsNullOrWhiteSpace(displayName) ? trimmedName : displayName.Trim();
+        Summary = string.IsNullOrWhiteSpace(summary) ? null : summary.Trim();
         SurfaceWindSpeedMs = surfaceWindSpeedMs;
-        SurfaceWindDirectionDeg = NormalizeDirection(surfaceWindDirectionDeg);
+        SurfaceWindDirectionDeg = WeatherRegion.NormalizeDirection(surfaceWindDirectionDeg);
         ShearExponent = shearExponent;
         GradientHeightM = gradientHeightM;
         SurfaceTurbulence = surfaceTurbulence;
@@ -150,9 +116,34 @@ public sealed class WeatherPreset
         VisibilityKm = visibilityKm;
         HazeTopM = hazeTopM;
         Season = string.IsNullOrWhiteSpace(season) ? null : season.Trim();
+        SurfaceTemperatureOffsetC = surfaceTemperatureOffsetC;
+        FreezingLevelMslM = freezingLevelMslM;
+        ExplicitPrecipitationKind = precipitationKind;
+        PrecipitationIntensity = precipitationIntensity;
+        ThunderstormActivity = thunderstormActivity;
+
+        RegionalMap = new RegionalWeatherMap(
+            SurfaceWindSpeedMs,
+            SurfaceWindDirectionDeg,
+            ShearExponent,
+            GradientHeightM,
+            SurfaceTurbulence,
+            TurbulenceScaleHeightM,
+            TurbulenceFloor,
+            VisibilityKm,
+            HazeTopM,
+            SurfaceTemperatureOffsetC,
+            FreezingLevelMslM,
+            cloudLayers,
+            ExplicitPrecipitationKind,
+            PrecipitationIntensity,
+            ThunderstormActivity,
+            regions);
     }
 
     public string Name { get; }
+    public string DisplayName { get; }
+    public string? Summary { get; }
 
     /// <summary>Mean wind speed at <see cref="ReferenceHeightM"/> AGL (m/s).</summary>
     public double SurfaceWindSpeedMs { get; }
@@ -192,57 +183,84 @@ public sealed class WeatherPreset
     /// <summary>Optional visual season name (<c>summer</c>/<c>autumn</c>/<c>winter</c>); <see langword="null"/> when absent.</summary>
     public string? Season { get; }
 
+    /// <summary>Baseline surface temperature offset relative to ISA sea level (°C).</summary>
+    public double SurfaceTemperatureOffsetC { get; }
+
+    /// <summary>Optional explicit freezing level (m MSL); <see langword="null"/> derives from ISA + offset.</summary>
+    public double? FreezingLevelMslM { get; }
+
+    public double EffectiveFreezingLevelMslM =>
+        FreezingLevelMslM ?? WeatherRegion.DeriveFreezingLevelMslM(SurfaceTemperatureOffsetC);
+
+    public IReadOnlyList<CloudLayerSpec> CloudLayers => RegionalMap.BaselineCloudLayers;
+
+    /// <summary>
+    /// Explicit baseline precipitation phase override, or <see langword="null"/> when
+    /// auto-resolved from altitude vs freezing level.
+    /// </summary>
+    public PrecipitationKind? ExplicitPrecipitationKind { get; }
+
+    public PrecipitationKind PrecipitationKind =>
+        PrecipitationIntensity <= 0.0
+            ? PrecipitationKind.None
+            : ExplicitPrecipitationKind ?? (EffectiveFreezingLevelMslM <= 0.0
+                ? PrecipitationKind.Snow
+                : PrecipitationKind.Rain);
+
+    public bool AutoResolvePrecipitationPhase =>
+        ExplicitPrecipitationKind is null && PrecipitationIntensity > 0.0;
+
+    public double PrecipitationIntensity { get; }
+    public double ThunderstormActivity { get; }
+
+    /// <summary>Regional weather cells blended on top of the baseline preset.</summary>
+    public IReadOnlyList<WeatherRegion> Regions => RegionalMap.Regions;
+
+    public RegionalWeatherMap RegionalMap { get; }
+
     /// <summary>
     /// Mean wind velocity in the ENU frame (m/s) at the given height above ground level.
     /// The direction is constant with height (no Ekman veer); the speed follows the
     /// Hellmann power law up to <see cref="GradientHeightM"/> and is constant above it.
     /// </summary>
-    public Vec3 WindAt(double altitudeAglMeters)
-    {
-        if (SurfaceWindSpeedMs <= 0.0)
-        {
-            return Vec3.Zero;
-        }
-
-        double height = altitudeAglMeters > 0.0 ? altitudeAglMeters : 0.0;
-        double effective = height < GradientHeightM ? height : GradientHeightM;
-        double speed = SurfaceWindSpeedMs
-            * DeterministicMath.Pow(effective / ReferenceHeightM, ShearExponent);
-
-        double directionRad = SurfaceWindDirectionDeg * DeterministicMath.DegToRad;
-        double east = -speed * DeterministicMath.Sin(directionRad);
-        double north = -speed * DeterministicMath.Cos(directionRad);
-        return new Vec3(east, north, 0.0);
-    }
+    public Vec3 WindAt(double altitudeAglMeters) =>
+        WeatherRegion.EvaluateWindAt(
+            SurfaceWindSpeedMs,
+            SurfaceWindDirectionDeg,
+            ShearExponent,
+            GradientHeightM,
+            altitudeAglMeters);
 
     /// <summary>
     /// Turbulence intensity (0 … 1) at the given height above ground level: the surface
     /// value decaying exponentially to <see cref="TurbulenceFloor"/> with scale height
     /// <see cref="TurbulenceScaleHeightM"/>.
     /// </summary>
-    public double TurbulenceAt(double altitudeAglMeters)
-    {
-        if (SurfaceTurbulence <= 0.0 && TurbulenceFloor <= 0.0)
-        {
-            return 0.0;
-        }
+    public double TurbulenceAt(double altitudeAglMeters) =>
+        WeatherRegion.EvaluateTurbulenceAt(
+            SurfaceTurbulence,
+            TurbulenceScaleHeightM,
+            TurbulenceFloor,
+            altitudeAglMeters);
 
-        double height = altitudeAglMeters > 0.0 ? altitudeAglMeters : 0.0;
-        double decay = DeterministicMath.Exp(-height / TurbulenceScaleHeightM);
-        double value = TurbulenceFloor + (SurfaceTurbulence - TurbulenceFloor) * decay;
-        return DeterministicMath.Clamp(value, 0.0, 1.0);
-    }
-
-    private static double NormalizeDirection(double degrees)
-    {
-        double normalized = degrees % 360.0;
-        return normalized < 0.0 ? normalized + 360.0 : normalized;
-    }
+    /// <summary>
+    /// Samples the continental weather field at (<paramref name="latDeg"/>,
+    /// <paramref name="lonDeg"/>, <paramref name="altM"/>) and simulation time
+    /// <paramref name="simTimeSec"/>. Deterministic and zero-allocation.
+    /// </summary>
+    public WeatherSample SampleAt(
+        double latDeg,
+        double lonDeg,
+        double altM,
+        double simTimeSec,
+        double groundHeightM = 0.0) =>
+        RegionalMap.SampleAt(latDeg, lonDeg, altM, simTimeSec, groundHeightM);
 }
 
 /// <summary>
 /// A loaded set of <see cref="WeatherPreset"/>s. The game and the dedicated server
-/// load the same <c>presets.json</c>; the default preset is <c>calm</c>, which leaves
+/// load the same <c>presets.json</c> (plus optional layered preset files via
+/// <see cref="WeatherPresetLoader"/>); the default preset is <c>calm</c>, which leaves
 /// the wind and turbulence at zero so the pre-spec trajectory is byte-identical.
 /// </summary>
 public sealed class WeatherLibrary
@@ -273,37 +291,28 @@ public sealed class WeatherLibrary
         Presets = list;
     }
 
-    /// <summary>Parses the <c>presets.json</c> text (the same file the game ships).</summary>
+    /// <summary>
+    /// Parses a manifest (<c>presets.json</c>) or single-preset JSON string, throwing
+    /// <see cref="InvalidDataException"/> if the document is malformed or invalid.
+    /// </summary>
     public static WeatherLibrary Load(string json)
     {
-        WeatherFileDto? file = JsonSerializer.Deserialize(
-            json, WeatherJsonContext.Default.WeatherFileDto);
-        if (file?.Presets is null || file.Presets.Length == 0)
+        var diagnostics = new List<WeatherLoadDiagnostic>();
+        if (!WeatherPresetLoader.TryParsePresets(json, "presets.json", out WeatherPreset[] presets, diagnostics)
+            || presets.Length == 0)
         {
-            throw new InvalidDataException("presets.json has no presets.");
+            string message = diagnostics.Count > 0
+                ? diagnostics[0].Message
+                : "presets.json has no presets.";
+            throw new InvalidDataException(message);
         }
 
-        var presets = new WeatherPreset[file.Presets.Length];
-        for (int i = 0; i < file.Presets.Length; i++)
+        for (int i = 0; i < diagnostics.Count; i++)
         {
-            WeatherPresetDto dto = file.Presets[i];
-            if (string.IsNullOrWhiteSpace(dto.Name))
+            if (diagnostics[i].Severity == WeatherDiagnosticSeverity.Error)
             {
-                throw new InvalidDataException($"presets.json preset #{i} has no name.");
+                throw new InvalidDataException(diagnostics[i].Message);
             }
-
-            presets[i] = new WeatherPreset(
-                dto.Name,
-                dto.SurfaceWindSpeedMs,
-                dto.SurfaceWindDirectionDeg,
-                dto.ShearExponent,
-                dto.GradientHeightM,
-                dto.SurfaceTurbulence,
-                dto.TurbulenceScaleHeightM,
-                dto.TurbulenceFloor,
-                dto.VisibilityKm,
-                dto.HazeTopM,
-                dto.Season);
         }
 
         return new WeatherLibrary(presets);
@@ -345,20 +354,23 @@ public static class WeatherSeed
 
 internal sealed class WeatherFileDto
 {
-    public int Version { get; init; }
+    public int? Version { get; init; }
     public WeatherPresetDto[]? Presets { get; init; }
 }
 
 internal sealed class WeatherPresetDto
 {
+    public int? Version { get; init; }
     public string? Name { get; init; }
-    public double SurfaceWindSpeedMs { get; init; }
-    public double SurfaceWindDirectionDeg { get; init; }
-    public double ShearExponent { get; init; }
-    public double GradientHeightM { get; init; }
-    public double SurfaceTurbulence { get; init; }
-    public double TurbulenceScaleHeightM { get; init; }
-    public double TurbulenceFloor { get; init; }
+    public string? DisplayName { get; init; }
+    public string? Summary { get; init; }
+    public double? SurfaceWindSpeedMs { get; init; }
+    public double? SurfaceWindDirectionDeg { get; init; }
+    public double? ShearExponent { get; init; }
+    public double? GradientHeightM { get; init; }
+    public double? SurfaceTurbulence { get; init; }
+    public double? TurbulenceScaleHeightM { get; init; }
+    public double? TurbulenceFloor { get; init; }
 
     /// <summary>Optional meteorological visibility (km); absent → <see langword="null"/>.</summary>
     public double? VisibilityKm { get; init; }
@@ -366,10 +378,55 @@ internal sealed class WeatherPresetDto
     /// <summary>Optional haze-layer top (m AGL); absent → <see langword="null"/>.</summary>
     public double? HazeTopM { get; init; }
 
+    /// <summary>Optional fog/haze top alias when <see cref="HazeTopM"/> is omitted.</summary>
+    public double? FogTopMslM { get; init; }
+
     /// <summary>Optional visual season name; absent → <see langword="null"/>.</summary>
     public string? Season { get; init; }
+
+    public double? SurfaceTemperatureOffsetC { get; init; }
+    public double? FreezingLevelMslM { get; init; }
+    public CloudLayerDto[]? CloudLayers { get; init; }
+    public string? PrecipitationKind { get; init; }
+    public double? PrecipitationIntensity { get; init; }
+    public double? ThunderstormActivity { get; init; }
+    public WeatherRegionDto[]? Regions { get; init; }
+}
+
+internal sealed class WeatherRegionDto
+{
+    public string? Name { get; init; }
+    public double? LatDeg { get; init; }
+    public double? LonDeg { get; init; }
+    public double? InnerRadiusKm { get; init; }
+    public double? OuterRadiusKm { get; init; }
+    public double? Weight { get; init; }
+    public double? SurfaceWindSpeedMs { get; init; }
+    public double? SurfaceWindDirectionDeg { get; init; }
+    public double? ShearExponent { get; init; }
+    public double? GradientHeightM { get; init; }
+    public double? SurfaceTurbulence { get; init; }
+    public double? TurbulenceScaleHeightM { get; init; }
+    public double? TurbulenceFloor { get; init; }
+    public double? VisibilityKm { get; init; }
+    public double? FogTopMslM { get; init; }
+    public double? SurfaceTemperatureOffsetC { get; init; }
+    public double? FreezingLevelMslM { get; init; }
+    public CloudLayerDto[]? CloudLayers { get; init; }
+    public string? PrecipitationKind { get; init; }
+    public double? PrecipitationIntensity { get; init; }
+    public double? ThunderstormActivity { get; init; }
+}
+
+internal sealed class CloudLayerDto
+{
+    public double? BaseMslM { get; init; }
+    public double? TopMslM { get; init; }
+    public double? Coverage { get; init; }
+    public bool? IsStormCell { get; init; }
 }
 
 [JsonSerializable(typeof(WeatherFileDto))]
+[JsonSerializable(typeof(WeatherPresetDto))]
 [JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true)]
 internal partial class WeatherJsonContext : JsonSerializerContext;
