@@ -23,6 +23,7 @@ public static class GameSettings
     public static bool InvertPitch { get; set; }
     public static float HotasDeadzone { get; set; } = 0.08f;
     public static float StickExpo { get; set; } = (float)IronSkies.FlightModel.Input.StickResponse.DefaultStickExpo;
+    public static CockpitFovMode CockpitFovControlMode { get; set; } = CockpitFovMode.Presets;
 
     public static ColorVisionMode ColorVision { get; set; } = ColorVisionMode.Default;
     public static bool HudHighContrast { get; set; }
@@ -66,6 +67,9 @@ public static class GameSettings
         StickExpo = Mathf.Clamp(
             (float)config.GetValue("game", "stick_expo",
                 (float)IronSkies.FlightModel.Input.StickResponse.DefaultStickExpo), 0.0f, 0.75f);
+        CockpitFovControlMode = CockpitFovModel.ParseMode(
+            (string)config.GetValue("controls", "cockpit_fov_mode",
+                CockpitFovModel.ToConfigString(CockpitFovMode.Presets)));
 
         string colorVisionRaw = (string)config.GetValue("accessibility", "color_vision_mode", "default");
         ColorVision = AccessibilityModel.ParseColorVisionMode(colorVisionRaw);
@@ -103,6 +107,8 @@ public static class GameSettings
         config.SetValue("game", "invert_pitch", InvertPitch);
         config.SetValue("game", "hotas_deadzone", HotasDeadzone);
         config.SetValue("game", "stick_expo", StickExpo);
+        config.SetValue("controls", "cockpit_fov_mode",
+            CockpitFovModel.ToConfigString(CockpitFovControlMode));
 
         config.SetValue("accessibility", "color_vision_mode", AccessibilityModel.ToConfigString(ColorVision));
         config.SetValue("accessibility", "visual_captions_enabled", VisualCaptionsEnabled);
@@ -178,6 +184,10 @@ public static class GameSettings
             else if (arg == "--no-auto-update-check")
             {
                 AutoUpdateCheckEnabled = false;
+            }
+            else if (arg == "--cockpit-fov-mode" && i + 1 < args.Length)
+            {
+                CockpitFovControlMode = CockpitFovModel.ParseMode(args[++i]);
             }
         }
     }

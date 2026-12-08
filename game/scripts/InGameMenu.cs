@@ -43,6 +43,8 @@ public sealed partial class InGameMenu : CanvasLayer
     private HSlider _volumeSlider = null!;
     private CheckButton _fullscreenCheck = null!;
     private OptionButton _graphicsQualityOption = null!;
+    private Label _cockpitFovModeLabel = null!;
+    private OptionButton _cockpitFovModeOption = null!;
     private HSlider _hudScaleSlider = null!;
     private OptionButton _colorVisionOption = null!;
     private CheckButton _highContrastCheck = null!;
@@ -388,6 +390,24 @@ public sealed partial class InGameMenu : CanvasLayer
         body.AddChild(_graphicsQualityOption);
         _settingsFocusControls.Add(_graphicsQualityOption);
 
+        // Cockpit FOV control mode
+        _cockpitFovModeLabel = new Label { Text = LocalizationService.Tr("settings.cockpit_fov_control") };
+        RegisterFontScale(_cockpitFovModeLabel, 14);
+        body.AddChild(_cockpitFovModeLabel);
+        _cockpitFovModeOption = new OptionButton { CustomMinimumSize = new Vector2(0.0f, 32.0f) };
+        RegisterFontScale(_cockpitFovModeOption, 14);
+        PopulateCockpitFovModeOptions();
+        _cockpitFovModeOption.ItemSelected += index =>
+        {
+            if (_syncingSettings) return;
+            GameSettings.CockpitFovControlMode =
+                (CockpitFovMode)_cockpitFovModeOption.GetItemMetadata((int)index).AsInt32();
+            GameSettings.Save();
+            SettingsChanged?.Invoke();
+        };
+        body.AddChild(_cockpitFovModeOption);
+        _settingsFocusControls.Add(_cockpitFovModeOption);
+
         // HUD scale
         var hudScaleRow = new HBoxContainer();
         _hudScaleLabel = new Label
@@ -664,6 +684,7 @@ public sealed partial class InGameMenu : CanvasLayer
             _volumeValueLabel.Text = $"{Mathf.RoundToInt(GameSettings.MasterVolume * 100.0f)}%";
             _fullscreenCheck.ButtonPressed = GameSettings.Fullscreen;
             _graphicsQualityOption.Selected = (int)GameSettings.GraphicsQuality;
+            _cockpitFovModeOption.Selected = (int)GameSettings.CockpitFovControlMode;
             _hudScaleSlider.Value = GameSettings.HudScale;
             _hudScaleValueLabel.Text = $"{Mathf.RoundToInt(GameSettings.HudScale * 100.0f)}%";
             _colorVisionOption.Selected = (int)GameSettings.ColorVision;
@@ -698,6 +719,21 @@ public sealed partial class InGameMenu : CanvasLayer
         }
 
         _colorVisionOption.Selected = (int)GameSettings.ColorVision;
+    }
+
+    private void PopulateCockpitFovModeOptions()
+    {
+        if (_cockpitFovModeOption is null)
+        {
+            return;
+        }
+
+        _cockpitFovModeOption.Clear();
+        _cockpitFovModeOption.AddItem(LocalizationService.Tr("settings.cockpit_fov_presets"));
+        _cockpitFovModeOption.SetItemMetadata(0, (int)CockpitFovMode.Presets);
+        _cockpitFovModeOption.AddItem(LocalizationService.Tr("settings.cockpit_fov_axis"));
+        _cockpitFovModeOption.SetItemMetadata(1, (int)CockpitFovMode.JoystickAxis);
+        _cockpitFovModeOption.Selected = (int)GameSettings.CockpitFovControlMode;
     }
 
     private void PopulateLanguageOptions()
@@ -791,6 +827,8 @@ public sealed partial class InGameMenu : CanvasLayer
             _settingsTitleLabel.Text = LocalizationService.Tr("settings.pause_title");
             _volLabel.Text = LocalizationService.Tr("settings.master_volume");
             _fullscreenCheck.Text = LocalizationService.Tr("settings.fullscreen");
+            _cockpitFovModeLabel.Text = LocalizationService.Tr("settings.cockpit_fov_control");
+            PopulateCockpitFovModeOptions();
             _hudScaleLabel.Text = LocalizationService.Tr("settings.hud_scale");
             _colorVisionLabel.Text = LocalizationService.Tr("settings.color_vision_mode");
             PopulateColorVisionOptions();
