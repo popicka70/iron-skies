@@ -74,6 +74,8 @@ public sealed partial class Airfield : Node3D
     private static AirfieldProfileLibrary? _cachedProfileLibrary;
 
     private AirfieldPlacementSpec _placement = AirfieldCatalog.DefaultNormandyPlacement;
+    private ApronBay[] _activeBays = DefaultWestApronBays;
+    internal AirfieldPlacementSpec Placement => _placement;
     private readonly List<WindsockSwivel> _windsockSwivels = new(2);
     private ShaderMaterial? _windsockMaterial;
     private Func<WeatherPreset?>? _weatherProvider;
@@ -213,6 +215,7 @@ public sealed partial class Airfield : Node3D
         Position = new Vector3((float)placement.CenterEast, 0.0f, (float)-placement.CenterNorth);
         AirfieldSurfaceProfile active = profile ?? AirfieldSurfaceProfile.NormandyAlg;
         ApronBay[] bays = ApronBaysFor(active);
+        _activeBays = bays;
         BuildStrip(map, active, bays, terrainOrtho);
         BuildAprons(map, active, bays, terrainOrtho);
         BuildPerimeterTrack(map, active, bays, terrainOrtho);
@@ -717,6 +720,9 @@ public sealed partial class Airfield : Node3D
 
         return System.Math.Max(shoulderLift, apronLift);
     }
+
+    internal double SampleVisualGroundHeight(ITerrainSource map, double east, double north) =>
+        VisualGroundHeightAt(map, _activeBays, east, north);
 
     private double VisualGroundHeightAt(ITerrainSource map, ApronBay[] bays, double east, double north)
     {

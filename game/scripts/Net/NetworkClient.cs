@@ -33,6 +33,9 @@ public sealed partial class NetworkClient : Node
     /// <summary>Server operator notice or kick/ban reason text (type 27).</summary>
     public event Action<string>? ServerNoticeReceived;
 
+    /// <summary>Server authoritative celestial time-of-day and day-of-year (type 28).</summary>
+    public event Action<NetProtocol.NetSessionTime>? SessionTimeReceived;
+
     public bool Connected { get; private set; }
     public bool Failed { get; private set; }
     public bool Joined { get; private set; }
@@ -255,6 +258,11 @@ public sealed partial class NetworkClient : Node
             case NetProtocol.TypeWeatherMap when NetProtocol.TryDecodeWeatherMap(
                 packet, out NetWeatherMap weatherMap):
                 WeatherMapReceived?.Invoke(weatherMap);
+                break;
+
+            case NetProtocol.TypeSessionTime when NetProtocol.TryDecodeSessionTime(
+                packet, out NetProtocol.NetSessionTime sessionTime):
+                SessionTimeReceived?.Invoke(sessionTime);
                 break;
 
             case NetProtocol.TypeGunnerFire when NetProtocol.TryDecodeGunnerFire(

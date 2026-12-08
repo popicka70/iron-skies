@@ -20,7 +20,13 @@ public sealed partial class ServerProcessManager : Node
 
     public bool Start(int port) => Start(port, globe: false, weather: null);
 
-    internal bool Start(int port, bool globe, string? weather = null)
+    internal bool Start(
+        int port,
+        bool globe,
+        string? weather = null,
+        string? registryUrl = null,
+        string? publicHost = null,
+        string? registryToken = null)
     {
         if (_pid > 0)
         {
@@ -45,6 +51,12 @@ public sealed partial class ServerProcessManager : Node
             args = [.. args, "--globe"];
         if (!string.IsNullOrWhiteSpace(weather))
             args = [.. args, "--weather", weather];
+        if (!string.IsNullOrWhiteSpace(registryUrl))
+            args = [.. args, "--registry-url", registryUrl.Trim()];
+        if (!string.IsNullOrWhiteSpace(publicHost))
+            args = [.. args, "--public-host", publicHost.Trim()];
+        if (!string.IsNullOrWhiteSpace(registryToken))
+            args = [.. args, "--registry-token", registryToken.Trim()];
 
         _pid = OS.CreateProcess(executable, args, false);
         if (_pid <= 0)

@@ -62,6 +62,25 @@ public sealed partial class AirfieldStreamer : Node3D
 
     public int TotalCount => _airfields.Length;
 
+    /// <summary>
+    /// Samples the visual ground surface height (including active airfield runway/apron lifts
+    /// and the 0.35 m terrain visual chunk lift) at absolute ENU metres.
+    /// </summary>
+    public double VisualGroundHeightAt(double east, double north)
+    {
+        foreach (Airfield airfield in _active.Values)
+        {
+            double de = east - airfield.Placement.CenterEast;
+            double dn = north - airfield.Placement.CenterNorth;
+            if (de * de + dn * dn <= 9_000_000.0)
+            {
+                return airfield.SampleVisualGroundHeight(_terrain, east, north);
+            }
+        }
+
+        return _terrain.HeightAt(east, north) + 0.35;
+    }
+
     public void SetWeatherProvider(Func<WeatherPreset?>? weatherProvider)
     {
         _weatherProvider = weatherProvider;

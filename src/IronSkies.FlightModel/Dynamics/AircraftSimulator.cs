@@ -76,6 +76,13 @@ public sealed class AircraftSimulator
     // (step 6 goal 3, spec 0012). A single double, so the step stays allocation-free.
     private double _simTime;
 
+    // 1-pole filtered angle-of-attack rate for downwash-lag pitch damping (CmAlphaDot,
+    // spec 0023 phase 2). Stored as scalar primitives so Step remains zero-allocation.
+    private const double AlphaDotFilterTauSeconds = 0.02;
+    private double _prevAlphaRad;
+    private double _alphaDotFiltered;
+    private bool _hasPrevAlpha;
+
     public AircraftDefinition Definition { get; }
     public AircraftState State { get; }
     public FlightTelemetry Telemetry { get; private set; }
@@ -377,6 +384,7 @@ public sealed class AircraftSimulator
             // A caller can replace the pose without a physical sweep (reset/reconciliation).
             // Recover invalid overlap before handing it to the spring.
             PreventTunnel(State.Position, State.Orientation, externalPose: true);
+            ResetAlphaDotState();
         }
 
         double authority = Damage.ControlScale;
@@ -439,13 +447,33 @@ public sealed class AircraftSimulator
 
         double alpha = 0.0;
         double beta = 0.0;
+        double alphaDot = 0.0;
         if (airspeed > MinSpeedForAero)
         {
             alpha = DeterministicMath.Atan2(airVelocityBody.Z, airVelocityBody.X);
             double horizontal = DeterministicMath.Sqrt(
                 airVelocityBody.X * airVelocityBody.X + airVelocityBody.Z * airVelocityBody.Z);
             beta = DeterministicMath.Atan2(airVelocityBody.Y, horizontal);
+            if (_hasPrevAlpha)
+            {
+                double rawAlphaDot = (alpha - _prevAlphaRad) / dt;
+                double filterGain = dt / (AlphaDotFilterTauSeconds + dt);
+                _alphaDotFiltered += (rawAlphaDot - _alphaDotFiltered) * filterGain;
+                alphaDot = _alphaDotFiltered;
+            }
+            _prevAlphaRad = alpha;
+            _hasPrevAlpha = true;
         }
+        else
+        {
+            ResetAlphaDotState();
+        }
+
+        Vec3 omega = State.AngularVelocityBody;
+        double qhat = airspeed > MinSpeedForAero ? omega.Y * d.MeanChordM / (2.0 * airspeed) : 0.0;
+        double phat = airspeed > MinSpeedForAero ? omega.X * d.WingSpanM / (2.0 * airspeed) : 0.0;
+        double rhat = airspeed > MinSpeedForAero ? omega.Z * d.WingSpanM / (2.0 * airspeed) : 0.0;
+        double alphaDotHat = airspeed > MinSpeedForAero ? alphaDot * d.MeanChordM / (2.0 * airspeed) : 0.0;
 
         double qbar = 0.5 * atm.DensityKgM3 * airspeed * airspeed;
 
@@ -479,7 +507,9 @@ public sealed class AircraftSimulator
         double cl = AeroModel.LiftCoefficient(d, alpha, elevator, _flapPosition, heightOverSpan, mach);
         double cd = AeroModel.DragCoefficient(
             d, alpha, elevator, _flapPosition, _gearPosition, c.Radiator, heightOverSpan, mach);
-        double cy = AeroModel.SideCoefficient(d, beta);
+        double cy = d.CyRudderPerRad == 0.0 && d.CyR == 0.0 && d.CyP == 0.0
+            ? AeroModel.SideCoefficient(d, beta)
+            : AeroModel.SideCoefficient(d, beta, rudder, rhat, phat);
         if (d.FinOffsetDeg != 0.0)
         {
             cy -= d.CyBetaPerRad * (d.FinOffsetDeg * DeterministicMath.DegToRad);
@@ -637,14 +667,16 @@ public sealed class AircraftSimulator
         double gravityMagnitude = environment?.GravityMagnitude ?? Isa.Gravity;
         forceBody += q.InverseRotate(acceleration) * State.MassKg;
 
-        Vec3 omega = State.AngularVelocityBody;
-        double qhat = airspeed > MinSpeedForAero ? omega.Y * d.MeanChordM / (2.0 * airspeed) : 0.0;
-        double phat = airspeed > MinSpeedForAero ? omega.X * d.WingSpanM / (2.0 * airspeed) : 0.0;
-        double rhat = airspeed > MinSpeedForAero ? omega.Z * d.WingSpanM / (2.0 * airspeed) : 0.0;
-
-        double cm = AeroModel.PitchMomentCoefficient(d, alpha, elevator, qhat, mach);
+        double cm = d.CmAlphaDot == 0.0
+            ? AeroModel.PitchMomentCoefficient(d, alpha, elevator, qhat, mach)
+            : AeroModel.PitchMomentCoefficient(d, alpha, elevator, qhat, mach, alphaDotHat);
         double rollCoef = d.ClBetaPerRad * beta + d.ClAileronPerRad * aileron
             + d.ClRudderPerRad * rudder + d.ClP * phat;
+        double clR = d.ClR + d.ClRPerCl * cl;
+        if (clR != 0.0)
+        {
+            rollCoef += clR * rhat;
+        }
         if (d.WingWashInDiffDeg != 0.0)
         {
             rollCoef += 0.125 * d.ClAlphaPerRad
@@ -653,6 +685,11 @@ public sealed class AircraftSimulator
 
         double yawCoef = d.CnBetaPerRad * beta + d.CnRudderPerRad * rudder
             + d.CnAileronPerRad * aileron + d.CnR * rhat;
+        double cnP = d.CnP + d.CnPPerCl * cl;
+        if (cnP != 0.0)
+        {
+            yawCoef += cnP * phat;
+        }
         if (d.FinOffsetDeg != 0.0)
         {
             yawCoef += d.CnBetaPerRad * (d.FinOffsetDeg * DeterministicMath.DegToRad);
@@ -1134,6 +1171,13 @@ public sealed class AircraftSimulator
     /// wing-mounted engine far out on the wing largely misses the tail and is excluded
     /// (spec 0012 remaining work 4). The synthesized single engine sits at y = 0.
     /// </summary>
+    private void ResetAlphaDotState()
+    {
+        _prevAlphaRad = 0.0;
+        _alphaDotFiltered = 0.0;
+        _hasPrevAlpha = false;
+    }
+
     private static bool SlipstreamReachesTail(EngineDefinition engine) =>
         DeterministicMath.Abs(engine.PositionBody.Y) <= 0.5 * engine.PropellerDiameterM;
 
