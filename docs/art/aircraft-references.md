@@ -1571,6 +1571,24 @@ on 28 February 1944 from starboard by RAF photographer S. A. Devon,
 [IWM 205126988](https://www.iwm.org.uk/collections/item/object/205126988).
 The date precedes the invasion stripes. Use RAF Dark Green/Ocean Grey over
 Medium Sea Grey; the historical photograph is a reference, not a texture.
+
+**Photoreal exterior mesh adaptation (2026-12-08).** Evaluated both verified
+open-licence reference meshes in `art/reference-models/`: `mosquito-panko10.blend`
+(CC BY 4.0 by `panko10`, Blend Swap 27207, ~58k tris) exhibited spiked flap
+geometry, shorter nacelles, overhanging box intakes, and a 0.812 m canopy narrower
+than `mosquito-fb6_cockpit.glb`, whereas `mosquito-jpo1703/source/mos.zip`
+(`mos.dae`, CC BY 4.0 by `jpo1703`, Sketchfab `05e8d41fbeda48159a78d19ac13ccf52`)
+matched the FB Mk VI 16.51 m span, 12.34 m length, ±2.49 m nacelle axes, swept
+wing-root radiator intakes with splitter vanes, solid nose + belly guns, and
+~1.09 m canopy width cleanly. Adapted `mos.dae` into `mosquito-fb6_lod0/1/2.glb`
+(54,403 tris LOD0) via `tools/blender/build_mosquito_fb6.py` (preserving `COG_S`/`y(s)`
+compatibility for untouched `mosquito-fb6_cockpit.glb`) and synthesized an original
+4K/2K procedural PBR skin via `tools/blender/build_mosquito_fb6_skin.py` depicting
+mid-1944 No. 487 (RNZAF) Sqn `EG-F`, serial `HX922` (Dark Green / Ocean Grey over
+Medium Sea Grey, 18 in Sky tail band, Sky spinners w/ Dull Red tips, Dull Red nose
+band, Type B upperwing & Type C1 fuselage roundels, Type C fin flash, `NO STEP`
+stencils, moulded-plywood scarf seams, doped-linen weave, cowling Dzus fasteners,
+Merlin exhaust soot & gun cordite; zero third-party textures).
 ## Lockheed P-38J-25-LO Lightning (`p38j`, W2-04)
 
 **Column 1 source and licence.** The side and plan masks are now traced from
