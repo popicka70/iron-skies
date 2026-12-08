@@ -19,6 +19,9 @@ uniform float fade_in_end = 520.0;
 uniform float fade_out_start = 5400.0;
 uniform float fade_out_end = 6000.0;
 uniform float colour_gain = 0.90;
+uniform float foliage_desaturate = 0.0;
+uniform vec3 foliage_tint = vec3(1.0, 1.0, 1.0);
+uniform float night_gain = 1.0;
 uniform bool lod_debug = false;
 uniform vec3 lod_debug_color = vec3(1.0, 0.0, 0.85);
 
@@ -125,6 +128,10 @@ void fragment() {
         col = mix(col, vec3(grey) * vec3(0.96, 0.92, 0.86), winter_amount * 0.25);
     }
     col *= colour_gain;
+    if (foliage_desaturate > 0.001 || night_gain < 0.999) {
+        float lum = dot(col, vec3(0.24, 0.66, 0.10));
+        col = mix(col, vec3(lum), foliage_desaturate) * foliage_tint * night_gain;
+    }
     ALBEDO = lod_debug ? lod_debug_color : col;
     ROUGHNESS = 0.90;
 }
