@@ -127,6 +127,11 @@ public sealed partial class Launcher : Control
     private Label _settingsTsLabel = null!;
     private Label _settingsLanguageLabel = null!;
     private OptionButton _languageOption = null!;
+    private Label _settingsDiagHeader = null!;
+    private CheckButton _crashReportingCheck = null!;
+    private CheckButton _autoUpdateCheck = null!;
+    private Button _exportDiagnosticButton = null!;
+    private Label _diagnosticStatusLabel = null!;
     private Button _settingsBackButton = null!;
     private Label _keysTitleLabel = null!;
     private Label _hotasTitleLabel = null!;
@@ -198,6 +203,7 @@ public sealed partial class Launcher : Control
     private ServerSourceFilter _serverSourceFilter = ServerSourceFilter.All;
     private CancellationTokenSource? _registryCts;
     private Task<RegistryFetchResult>? _registryFetchTask;
+    private Task<UpdateCheckResult>? _updateCheckCliTask;
     private bool _registryFetchError;
     private bool _registryInvalidUrl;
     private sealed record FoundServer(
@@ -221,9 +227,39 @@ public sealed partial class Launcher : Control
         SetAnchorsPreset(LayoutPreset.FullRect);
         GameSettings.Load();
         GameSettings.ApplyCommandLineOverrides(OS.GetCmdlineUserArgs());
+        CrashReporterService.Initialize();
         LocalizationService.ApplyFromSettings();
         GameSettings.ApplyAudio();
         GameSettings.ApplyDisplay();
+
+        string? diagnosticBundleDir = ReadOption("--write-diagnostic-bundle");
+        if (diagnosticBundleDir is not null)
+        {
+            CrashReporterService.RecordEvent(0.0, DiagnosticSeverity.Info, "cli", "write_diagnostic_bundle");
+            DiagnosticExportResult exportResult = CrashReporterService.ExportDiagnosticBundle(
+                diagnosticBundleDir,
+                reason: "cli_diagnostic_bundle",
+                mode: "cli");
+            if (exportResult.Ok)
+            {
+                GD.Print($"[diagnostics] status=ok json={exportResult.JsonPath} summary={exportResult.SummaryPath}");
+                GetTree().Quit(0);
+            }
+            else
+            {
+                GD.PushError($"[diagnostics] status=error error={exportResult.ErrorMessage}");
+                GetTree().Quit(1);
+            }
+
+            return;
+        }
+
+        string? updateCheckUrl = ReadOption("--check-update-url");
+        if (updateCheckUrl is not null)
+        {
+            _updateCheckCliTask = CrashReporterService.FetchAndEvaluateUpdateAsync(updateCheckUrl);
+            return;
+        }
 
         // Command-line dispatch (exported builds use the same executable).
         if (HasFlag("--server") || ReadOption("--connect") is not null)
@@ -3123,6 +3159,62 @@ public sealed partial class Launcher : Control
         };
         languageRow.AddChild(_languageOption);
 
+        // Section: DIAGNOSTICS & UPDATES (opt-in only)
+        _settingsDiagHeader = new Label { Text = LocalizationService.Tr("settings.diagnostics_section") };
+        RegisterFontScale(_settingsDiagHeader, 12);
+        _settingsDiagHeader.AddThemeColorOverride("font_color", new Color(0.65f, 0.78f, 0.72f));
+        content.AddChild(_settingsDiagHeader);
+
+        var diagRow = new HBoxContainer();
+        diagRow.AddThemeConstantOverride("separation", 16);
+        content.AddChild(diagRow);
+
+        _crashReportingCheck = new CheckButton
+        {
+            Text = LocalizationService.Tr("settings.crash_reporting"),
+            ButtonPressed = GameSettings.CrashReportingEnabled,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        RegisterFontScale(_crashReportingCheck, 14);
+        _crashReportingCheck.Toggled += pressed =>
+        {
+            if (_syncingSettings) return;
+            GameSettings.CrashReportingEnabled = pressed;
+            GameSettings.Save();
+        };
+        diagRow.AddChild(_crashReportingCheck);
+
+        _autoUpdateCheck = new CheckButton
+        {
+            Text = LocalizationService.Tr("settings.auto_update_check"),
+            ButtonPressed = GameSettings.AutoUpdateCheckEnabled,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        RegisterFontScale(_autoUpdateCheck, 14);
+        _autoUpdateCheck.Toggled += pressed =>
+        {
+            if (_syncingSettings) return;
+            GameSettings.AutoUpdateCheckEnabled = pressed;
+            GameSettings.Save();
+        };
+        diagRow.AddChild(_autoUpdateCheck);
+
+        _exportDiagnosticButton = new Button
+        {
+            Text = LocalizationService.Tr("settings.export_diagnostic_bundle"),
+            CustomMinimumSize = new Vector2(0.0f, 32.0f),
+        };
+        RegisterFontScale(_exportDiagnosticButton, 14);
+        _exportDiagnosticButton.Pressed += OnExportDiagnosticBundlePressed;
+        content.AddChild(_exportDiagnosticButton);
+
+        _diagnosticStatusLabel = new Label
+        {
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+        };
+        RegisterFontScale(_diagnosticStatusLabel, 12);
+        content.AddChild(_diagnosticStatusLabel);
+
         // Row 8: Joystick / HOTAS | Key bindings
         var bindingsRow = new HBoxContainer();
         bindingsRow.AddThemeConstantOverride("separation", 16);
@@ -3165,6 +3257,7 @@ public sealed partial class Launcher : Control
         UiAccessibility.WireHorizontalChain(new Control[] { _aircraftOption, _loadoutOption });
         UiAccessibility.WireHorizontalChain(new Control[] { _colorVisionOption, _uiTextScaleSlider });
         UiAccessibility.WireHorizontalChain(new Control[] { _highContrastCheck, _visualCaptionsCheck });
+        UiAccessibility.WireHorizontalChain(new Control[] { _crashReportingCheck, _autoUpdateCheck });
         UiAccessibility.WireHorizontalChain(new Control[] { _settingsHotasButton, _settingsKeysButton });
 
         UiAccessibility.WireVerticalChain(new Control[]
@@ -3176,6 +3269,8 @@ public sealed partial class Launcher : Control
             _colorVisionOption,
             _highContrastCheck,
             _languageOption,
+            _crashReportingCheck,
+            _exportDiagnosticButton,
             _settingsHotasButton,
             _settingsBackButton,
         }, wrap: true);
@@ -3201,8 +3296,12 @@ public sealed partial class Launcher : Control
         _visualCaptionsCheck.FocusNeighborBottom = _languageOption.GetPath();
 
         _settingsKeysButton.FocusMode = FocusModeEnum.All;
-        _settingsKeysButton.FocusNeighborTop = _languageOption.GetPath();
+        _settingsKeysButton.FocusNeighborTop = _exportDiagnosticButton.GetPath();
         _settingsKeysButton.FocusNeighborBottom = _settingsBackButton.GetPath();
+
+        _autoUpdateCheck.FocusMode = FocusModeEnum.All;
+        _autoUpdateCheck.FocusNeighborTop = _languageOption.GetPath();
+        _autoUpdateCheck.FocusNeighborBottom = _exportDiagnosticButton.GetPath();
     }
 
     private static void PopulateAircraftOption(OptionButton option)
@@ -3454,6 +3553,10 @@ public sealed partial class Launcher : Control
             if (_visualCaptionsCheck is not null) _visualCaptionsCheck.Text = LocalizationService.Tr("settings.visual_captions");
             if (_settingsLanguageLabel is not null) _settingsLanguageLabel.Text = LocalizationService.Tr("settings.language");
             SelectLanguageOption(LocalizationService.CurrentLanguage);
+            if (_settingsDiagHeader is not null) _settingsDiagHeader.Text = LocalizationService.Tr("settings.diagnostics_section");
+            if (_crashReportingCheck is not null) _crashReportingCheck.Text = LocalizationService.Tr("settings.crash_reporting");
+            if (_autoUpdateCheck is not null) _autoUpdateCheck.Text = LocalizationService.Tr("settings.auto_update_check");
+            if (_exportDiagnosticButton is not null) _exportDiagnosticButton.Text = LocalizationService.Tr("settings.export_diagnostic_bundle");
             if (_settingsHotasButton is not null) _settingsHotasButton.Text = LocalizationService.Tr("settings.hotas");
             if (_settingsKeysButton is not null) _settingsKeysButton.Text = LocalizationService.Tr("settings.key_bindings");
             if (_settingsBackButton is not null) _settingsBackButton.Text = LocalizationService.Tr("menu.back");
@@ -3505,6 +3608,9 @@ public sealed partial class Launcher : Control
             _uiTextScaleSlider.Value = GameSettings.UiTextScale;
             _uiTextScaleValueLabel.Text = $"{Mathf.RoundToInt(GameSettings.UiTextScale * 100.0f)}%";
             SelectLanguageOption(LocalizationService.CurrentLanguage);
+            _crashReportingCheck.ButtonPressed = GameSettings.CrashReportingEnabled;
+            _autoUpdateCheck.ButtonPressed = GameSettings.AutoUpdateCheckEnabled;
+            _diagnosticStatusLabel.Text = "";
         }
         finally
         {
@@ -3587,6 +3693,21 @@ public sealed partial class Launcher : Control
                 _hotasRefreshButton?.CallDeferred(Control.MethodName.GrabFocus);
                 break;
         }
+    }
+
+    private void OnExportDiagnosticBundlePressed()
+    {
+        DiagnosticExportResult result = CrashReporterService.ExportDiagnosticBundle(
+            reason: "launcher_settings_export",
+            mode: "launcher");
+        if (_diagnosticStatusLabel is null)
+        {
+            return;
+        }
+
+        _diagnosticStatusLabel.Text = result.Ok
+            ? LocalizationService.Tr("settings.diagnostic_exported", System.IO.Path.GetFileName(result.JsonPath))
+            : LocalizationService.Tr("settings.diagnostic_export_failed");
     }
 
     private void RefreshTheatreStatus()
@@ -3725,6 +3846,19 @@ public sealed partial class Launcher : Control
 
     public override void _Process(double delta)
     {
+        if (_updateCheckCliTask is { IsCompleted: true } completedUpdate)
+        {
+            _updateCheckCliTask = null;
+            UpdateCheckResult updateResult = completedUpdate.GetAwaiter().GetResult();
+            string latest = string.IsNullOrEmpty(updateResult.LatestVersion)
+                ? "none"
+                : updateResult.LatestVersion;
+            GD.Print($"[update-check] status={updateResult.Status} current={updateResult.CurrentVersion} latest={latest}"
+                     + (string.IsNullOrEmpty(updateResult.ErrorMessage) ? "" : $" error={updateResult.ErrorMessage}"));
+            GetTree().Quit(updateResult.Status == UpdateCheckStatus.Invalid ? 1 : 0);
+            return;
+        }
+
         if (_calibratingAxis is not null
             && HotasInput.ReadRawAxis(_calibratingAxis.Value, out double raw))
         {
