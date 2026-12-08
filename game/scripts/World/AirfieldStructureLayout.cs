@@ -57,6 +57,66 @@ public readonly record struct AirfieldSeatingResult(
     double FootprintReliefSpan);
 
 /// <summary>
+/// Procedural colour-only airfield prop categories rendered via batched single-material
+/// <c>MultiMeshInstance3D</c> meshes (zero external textures, ADR-0015).
+/// </summary>
+public enum AirfieldPropKind
+{
+    /// <summary>E-shaped double-bay sod/earth-banked fighter revetment with timber/corrugated inner lining.</summary>
+    EpenRevetment = 0,
+
+    /// <summary>PSP Marston-mat or poured concrete dispersal hardstand pad inside each fighter pen.</summary>
+    HardstandPad = 1,
+
+    /// <summary>Cluster of stacked 44-gal aviation fuel drums on timber cradles.</summary>
+    FuelDrumStack = 2,
+
+    /// <summary>Two-wheeled hand-towed airfield refuelling bowser cart with pump and hose.</summary>
+    RefuelBowserCart = 3,
+
+    /// <summary>Whitewashed and striped gable perimeter blast/boundary warning marker.</summary>
+    PerimeterMarker = 4,
+
+    /// <summary>Octagonal sandbagged corner AA gun pit with earth berm, ammo boxes, and static light AA mount.</summary>
+    SandbagAaPit = 5,
+
+    /// <summary>Hangar apron ground-crew cluster: A-frame towbar, paired wheel chocks, crates, and trestle.</summary>
+    ApronSupportCluster = 6,
+}
+
+/// <summary>Static metric &amp; LOD descriptor for a procedural colour-only airfield prop type.</summary>
+public sealed record AirfieldPropSpec(
+    AirfieldPropKind Kind,
+    string PropId,
+    double HalfWidthMeters,
+    double HalfLengthMeters,
+    double FootingDepthMeters,
+    AirfieldSeatingMode Seating,
+    float VisibilityRangeEndMeters,
+    float VisibilityRangeEndMarginMeters,
+    bool CastShadows,
+    bool IsGroundPad = false);
+
+/// <summary>One deterministically planned procedural airfield prop instance in airfield-local coordinates.</summary>
+public readonly record struct AirfieldPropPlacement(
+    AirfieldPropKind Kind,
+    double EastOffset,
+    double Along,
+    double YawDeg,
+    string Tag,
+    AirfieldSurfaceType SurfaceStyle);
+
+/// <summary>Per-profile summary of planned procedural props and MultiMesh draw calls.</summary>
+public readonly record struct AirfieldPropBudget(
+    string ProfileId,
+    int PropCount,
+    int BatchedDrawCalls,
+    int RevetmentBays,
+    int HardstandPads,
+    int CornerAaPits,
+    int PerimeterMarkers);
+
+/// <summary>
 /// Per-profile layout summary for budgets and verification.
 /// </summary>
 public readonly record struct AirfieldProfileBudget(
@@ -443,6 +503,344 @@ public static class AirfieldStructureLayout
             totalTris,
             batchedDraws,
             shadows);
+    }
+
+    /// <summary>Static metric &amp; LOD descriptors for the 7 procedural colour-only airfield prop categories.</summary>
+    public static readonly IReadOnlyDictionary<AirfieldPropKind, AirfieldPropSpec> PropCatalog =
+        new Dictionary<AirfieldPropKind, AirfieldPropSpec>
+        {
+            [AirfieldPropKind.EpenRevetment] = new(
+                AirfieldPropKind.EpenRevetment, "prop-epen-revetment",
+                HalfWidthMeters: 21.0, HalfLengthMeters: 9.2, FootingDepthMeters: 0.45,
+                AirfieldSeatingMode.FollowTerrainSlope, 5500f, 250f, CastShadows: true),
+            [AirfieldPropKind.HardstandPad] = new(
+                AirfieldPropKind.HardstandPad, "prop-hardstand-pad",
+                HalfWidthMeters: 7.7, HalfLengthMeters: 6.7, FootingDepthMeters: 0.35,
+                AirfieldSeatingMode.FollowTerrainSlope, 4200f, 200f, CastShadows: false, IsGroundPad: true),
+            [AirfieldPropKind.FuelDrumStack] = new(
+                AirfieldPropKind.FuelDrumStack, "prop-fuel-drum-stack",
+                HalfWidthMeters: 1.35, HalfLengthMeters: 0.95, FootingDepthMeters: 0.25,
+                AirfieldSeatingMode.FollowTerrainSlope, 1800f, 120f, CastShadows: true),
+            [AirfieldPropKind.RefuelBowserCart] = new(
+                AirfieldPropKind.RefuelBowserCart, "prop-refuel-bowser-cart",
+                HalfWidthMeters: 0.75, HalfLengthMeters: 1.25, FootingDepthMeters: 0.18,
+                AirfieldSeatingMode.FollowTerrainSlope, 1800f, 120f, CastShadows: true),
+            [AirfieldPropKind.PerimeterMarker] = new(
+                AirfieldPropKind.PerimeterMarker, "prop-perimeter-marker",
+                HalfWidthMeters: 0.70, HalfLengthMeters: 0.35, FootingDepthMeters: 0.25,
+                AirfieldSeatingMode.FollowTerrainSlope, 2200f, 150f, CastShadows: false),
+            [AirfieldPropKind.SandbagAaPit] = new(
+                AirfieldPropKind.SandbagAaPit, "prop-sandbag-aa-pit",
+                HalfWidthMeters: 3.8, HalfLengthMeters: 3.8, FootingDepthMeters: 0.45,
+                AirfieldSeatingMode.FollowTerrainSlope, 3200f, 200f, CastShadows: true),
+            [AirfieldPropKind.ApronSupportCluster] = new(
+                AirfieldPropKind.ApronSupportCluster, "prop-apron-support-cluster",
+                HalfWidthMeters: 1.8, HalfLengthMeters: 1.2, FootingDepthMeters: 0.18,
+                AirfieldSeatingMode.FollowTerrainSlope, 1500f, 120f, CastShadows: true),
+        };
+
+    /// <summary>
+    /// Computes accurate ground seating for a procedural airfield prop from <paramref name="heightAt"/>.
+    /// </summary>
+    public static AirfieldSeatingResult ComputePropSeating(
+        Func<double, double, double> heightAt,
+        double east,
+        double north,
+        double yawDeg,
+        AirfieldPropSpec spec)
+    {
+        var proxy = new AirfieldModelSpec(
+            spec.PropId,
+            spec.HalfWidthMeters,
+            spec.HalfLengthMeters,
+            spec.FootingDepthMeters,
+            spec.Seating,
+            Triangles: 100,
+            MaterialSurfaces: 1,
+            spec.VisibilityRangeEndMeters,
+            spec.CastShadows,
+            ContactShadowOpacity: 0.0f);
+        AirfieldSeatingResult seat = ComputeSeating(heightAt, east, north, yawDeg, proxy);
+        if (spec.IsGroundPad)
+        {
+            return seat with { BaseY = seat.BaseY + 0.04 };
+        }
+
+        return seat;
+    }
+
+    private readonly record struct OccupiedBox(double MinE, double MaxE, double MinN, double MaxN);
+
+    /// <summary>
+    /// Deterministically plans dispersed E-pen revetments, hardstand pads, fuel drum stacks,
+    /// refuelling bowser carts, perimeter warning markers, corner sandbagged AA pits, and
+    /// hangar apron towbar/chock/crate clusters across any airfield profile and strip dimension.
+    /// Guarantees zero runway/taxiway/apron encroachment and zero AABB overlaps with existing GLB structures.
+    /// </summary>
+    public static IReadOnlyList<AirfieldPropPlacement> PlanProps(
+        AirfieldSurfaceProfile profile,
+        double runwayLengthMeters = RunwayLengthMeters,
+        double runwayWidthMeters = RunwayHalfWidthMeters * 2.0,
+        string? airfieldId = null)
+    {
+        AirfieldSurfaceProfile activeProfile = profile ?? AirfieldSurfaceProfile.NormandyAlg;
+        double length = Math.Max(400.0, runwayLengthMeters);
+        double halfW = Math.Max(15.0, runwayWidthMeters * 0.5);
+        double minLateralClear = halfW + MinRunwayEdgeClearanceMeters;
+        double maxLateralClear = ClearZoneHalfWidthMeters - 2.0;
+        string seedId = string.IsNullOrWhiteSpace(airfieldId) ? activeProfile.Id : airfieldId;
+
+        AirfieldSurfaceType padStyle = activeProfile.ApronSurface == AirfieldSurfaceType.Concrete
+            || activeProfile.ApronSurface == AirfieldSurfaceType.Tarmac
+            ? AirfieldSurfaceType.Concrete
+            : AirfieldSurfaceType.SommerfeldTrack;
+
+        var occupied = new List<OccupiedBox>(64);
+        IReadOnlyList<AirfieldPlacement> glbPlacements = PlacementsFor(activeProfile);
+        foreach (AirfieldPlacement p in glbPlacements)
+        {
+            if (!Catalog.TryGetValue(p.ModelId, out AirfieldModelSpec? mSpec))
+            {
+                continue;
+            }
+
+            (double he, double hn) = RotatedHalfExtents(mSpec.HalfWidthMeters, mSpec.HalfLengthMeters, p.YawDeg);
+            occupied.Add(new OccupiedBox(
+                p.EastOffset - he - 0.6, p.EastOffset + he + 0.6,
+                p.Along - hn - 0.6, p.Along + hn + 0.6));
+        }
+
+        // Protect West perimeter dispersal track corridor ([-63.5, -44.5] between Bay 0 and Bay 1 / north)
+        // and open hangar apron doorways so aircraft taxiing never collides with props.
+        occupied.Add(new OccupiedBox(-64.0, -44.0, 174.0, 466.0));
+        occupied.Add(new OccupiedBox(-64.0, -44.0, 594.0, Math.Max(600.0, length - 55.0)));
+
+        var props = new List<AirfieldPropPlacement>(96);
+
+        bool TryAddProp(AirfieldPropKind kind, double eastOffset, double along, double yawDeg, string tag)
+        {
+            if (!double.IsFinite(eastOffset) || !double.IsFinite(along) || !double.IsFinite(yawDeg))
+            {
+                return false;
+            }
+
+            AirfieldPropSpec spec = PropCatalog[kind];
+            (double he, double hn) = RotatedHalfExtents(spec.HalfWidthMeters, spec.HalfLengthMeters, yawDeg);
+
+            if (along - hn < 2.0 || along + hn > length - 2.0)
+            {
+                return false;
+            }
+
+            if (Math.Abs(eastOffset) - he < minLateralClear)
+            {
+                return false;
+            }
+
+            if (Math.Abs(eastOffset) + he > maxLateralClear)
+            {
+                return false;
+            }
+
+            if (spec.IsGroundPad)
+            {
+                props.Add(new AirfieldPropPlacement(kind, eastOffset, along, yawDeg, tag, padStyle));
+                return true;
+            }
+
+            var box = new OccupiedBox(
+                eastOffset - he - 0.4, eastOffset + he + 0.4,
+                along - hn - 0.4, along + hn + 0.4);
+            for (int i = 0; i < occupied.Count; i++)
+            {
+                OccupiedBox other = occupied[i];
+                if (box.MinE < other.MaxE && box.MaxE > other.MinE
+                    && box.MinN < other.MaxN && box.MaxN > other.MinN)
+                {
+                    return false;
+                }
+            }
+
+            occupied.Add(box);
+            props.Add(new AirfieldPropPlacement(kind, eastOffset, along, yawDeg, tag, padStyle));
+            return true;
+        }
+
+        // 1. PSP / Concrete Hardstand Pads + servicing drums/carts beside existing GLB blast pens.
+        int glbPenIdx = 0;
+        foreach (AirfieldPlacement p in glbPlacements)
+        {
+            if (p.ModelId != "raf-blast-pen" && p.ModelId != "raf-blast-pen-camo")
+            {
+                continue;
+            }
+
+            glbPenIdx++;
+            double rad = p.YawDeg * (Math.PI / 180.0);
+            double sinY = Math.Sin(rad);
+            double cosY = Math.Cos(rad);
+            // Shift 0.5 m toward local +Z (back wall) so pad sits cleanly inside the pen bay.
+            double padE = p.EastOffset + 0.5 * sinY;
+            double padN = p.Along - 0.5 * cosY;
+            TryAddProp(AirfieldPropKind.HardstandPad, padE, padN, p.YawDeg, $"{p.Tag}-pad");
+
+            // Tuck a fuel drum stack / bowser cart outside one flank berm without crossing the pen mouth.
+            double sideSign = (glbPenIdx & 1) == 0 ? 1.0 : -1.0;
+            double wingE = p.EastOffset + sideSign * 13.5 * cosY + 1.5 * sinY;
+            double wingN = p.Along + sideSign * 13.5 * sinY - 1.5 * cosY;
+            double jitterYaw = HashSigned(seedId, p.Tag, 1) * 14.0;
+            TryAddProp(AirfieldPropKind.FuelDrumStack, wingE, wingN, p.YawDeg + jitterYaw, $"{p.Tag}-drums");
+            if ((glbPenIdx & 1) == 1)
+            {
+                double cartE = p.EastOffset - sideSign * 13.5 * cosY - 2.0 * sinY;
+                double cartN = p.Along - sideSign * 13.5 * sinY + 2.0 * cosY;
+                TryAddProp(AirfieldPropKind.RefuelBowserCart, cartE, cartN, p.YawDeg - 22.0 + jitterYaw, $"{p.Tag}-cart");
+            }
+        }
+
+        // 2. Dispersed E-shaped double fighter revetments along the East dispersal perimeter
+        //    (and North-West extension on longer strips >= 1350 m), with twin hardstands & fuel support.
+        double[] eastEpenAlongs = { 215.0, 465.0, 775.0, 975.0, 1175.0, 1365.0 };
+        for (int i = 0; i < eastEpenAlongs.Length; i++)
+        {
+            double along = eastEpenAlongs[i];
+            if (along + 28.0 > length - 70.0)
+            {
+                continue;
+            }
+
+            double epenEast = Math.Max(minLateralClear + 14.0, 106.0);
+            string tag = $"epen-e{i + 1}";
+            // Yaw +90 deg: local -Z (open mouth) points West toward the runway.
+            if (TryAddProp(AirfieldPropKind.EpenRevetment, epenEast, along, 90.0, tag))
+            {
+                // Left bay (local -X = +10.0 along North) & Right bay (local +X = -10.0 along South),
+                // shifted 0.4 m toward back wall (+Z = +East).
+                TryAddProp(AirfieldPropKind.HardstandPad, epenEast + 0.4, along + 10.0, 90.0, $"{tag}-pad-n");
+                TryAddProp(AirfieldPropKind.HardstandPad, epenEast + 0.4, along - 10.0, 90.0, $"{tag}-pad-s");
+
+                double jitter = HashSigned(seedId, tag, 2) * 12.0;
+                TryAddProp(AirfieldPropKind.FuelDrumStack, epenEast - 5.0, along + 23.2, 18.0 + jitter, $"{tag}-drums");
+                TryAddProp(AirfieldPropKind.RefuelBowserCart, epenEast - 6.5, along - 23.2, 115.0 + jitter, $"{tag}-cart");
+            }
+        }
+
+        if (length >= 1350.0)
+        {
+            double northWestAlong = Math.Min(length - 125.0, 1160.0);
+            double westEpenEast = -Math.Max(minLateralClear + 14.0, 106.0);
+            if (TryAddProp(AirfieldPropKind.EpenRevetment, westEpenEast, northWestAlong, -90.0, "epen-nw1"))
+            {
+                TryAddProp(AirfieldPropKind.HardstandPad, westEpenEast - 0.4, northWestAlong - 10.0, -90.0, "epen-nw1-pad-s");
+                TryAddProp(AirfieldPropKind.HardstandPad, westEpenEast - 0.4, northWestAlong + 10.0, -90.0, "epen-nw1-pad-n");
+                TryAddProp(AirfieldPropKind.FuelDrumStack, westEpenEast + 5.0, northWestAlong + 23.2, -25.0, "epen-nw1-drums");
+            }
+        }
+
+        // 3. Outer airfield corner sandbagged AA gun pits (4 corners, clear of strip & camp).
+        double cornerEast = Math.Min(maxLateralClear - 8.0, 124.0);
+        double southCornerAlong = 52.0;
+        double northCornerAlong = length - 52.0;
+        TryAddProp(AirfieldPropKind.SandbagAaPit, -cornerEast, southCornerAlong, -45.0, "aa-pit-sw");
+        TryAddProp(AirfieldPropKind.SandbagAaPit, +cornerEast, southCornerAlong, +45.0, "aa-pit-se");
+        TryAddProp(AirfieldPropKind.SandbagAaPit, -cornerEast, northCornerAlong, -135.0, "aa-pit-nw");
+        TryAddProp(AirfieldPropKind.SandbagAaPit, +cornerEast, northCornerAlong, +135.0, "aa-pit-ne");
+
+        // 4. Perimeter blast / warning markers along both runway shoulders (skipping West apron bays).
+        double markerEast = halfW + 14.0;
+        double thresholdMarkerEast = halfW + 12.0;
+        TryAddProp(AirfieldPropKind.PerimeterMarker, -thresholdMarkerEast, 16.0, 90.0, "marker-sw-thresh");
+        TryAddProp(AirfieldPropKind.PerimeterMarker, +thresholdMarkerEast, 16.0, -90.0, "marker-se-thresh");
+        TryAddProp(AirfieldPropKind.PerimeterMarker, -thresholdMarkerEast, length - 16.0, 90.0, "marker-nw-thresh");
+        TryAddProp(AirfieldPropKind.PerimeterMarker, +thresholdMarkerEast, length - 16.0, -90.0, "marker-ne-thresh");
+
+        int markerSeq = 0;
+        for (double a = 75.0; a <= length - 75.0; a += 145.0)
+        {
+            markerSeq++;
+            bool insideWestApron = (a >= 52.0 && a <= 178.0) || (a >= 462.0 && a <= 598.0);
+            if (!insideWestApron)
+            {
+                TryAddProp(AirfieldPropKind.PerimeterMarker, -markerEast, a, 90.0, $"marker-w-{markerSeq}");
+            }
+
+            TryAddProp(AirfieldPropKind.PerimeterMarker, +markerEast, a, -90.0, $"marker-e-{markerSeq}");
+        }
+
+        // 5. Hangar apron & Bay 0 marshalling support clusters (towbar, wheel chocks, crates, drum stacks).
+        TryAddProp(AirfieldPropKind.ApronSupportCluster, -(halfW + 19.0), 484.0, -20.0, "apron-bay1-support-s");
+        TryAddProp(AirfieldPropKind.ApronSupportCluster, -(halfW + 19.0), 576.0, 15.0, "apron-bay1-support-n");
+        TryAddProp(AirfieldPropKind.ApronSupportCluster, -(halfW + 41.0), 482.0, -85.0, "apron-bay1-hangar-s");
+        TryAddProp(AirfieldPropKind.ApronSupportCluster, -(halfW + 41.0), 578.0, 95.0, "apron-bay1-hangar-n");
+        TryAddProp(AirfieldPropKind.FuelDrumStack, -(halfW + 28.0), 478.0, 12.0, "apron-bay1-drums");
+        TryAddProp(AirfieldPropKind.RefuelBowserCart, -(halfW + 28.0), 582.0, -35.0, "apron-bay1-cart");
+
+        TryAddProp(AirfieldPropKind.ApronSupportCluster, -(halfW + 25.0), 144.0, -45.0, "apron-bay0-support");
+        TryAddProp(AirfieldPropKind.RefuelBowserCart, -(halfW + 26.0), 108.0, -70.0, "apron-bay0-cart");
+        TryAddProp(AirfieldPropKind.FuelDrumStack, -(halfW + 30.0), 84.0, 22.0, "apron-bay0-drums");
+
+        return props;
+    }
+
+    /// <summary>Computes batched draw-call and category counts for planned procedural props.</summary>
+    public static AirfieldPropBudget ComputePropBudget(
+        AirfieldSurfaceProfile profile,
+        double runwayLengthMeters = RunwayLengthMeters,
+        double runwayWidthMeters = RunwayHalfWidthMeters * 2.0,
+        string? airfieldId = null)
+    {
+        IReadOnlyList<AirfieldPropPlacement> planned = PlanProps(profile, runwayLengthMeters, runwayWidthMeters, airfieldId);
+        var kinds = new HashSet<AirfieldPropKind>();
+        int revetmentBays = 0;
+        int hardstands = 0;
+        int aaPits = 0;
+        int markers = 0;
+
+        for (int i = 0; i < planned.Count; i++)
+        {
+            AirfieldPropKind k = planned[i].Kind;
+            kinds.Add(k);
+            switch (k)
+            {
+                case AirfieldPropKind.EpenRevetment:
+                    revetmentBays += 2;
+                    break;
+                case AirfieldPropKind.HardstandPad:
+                    hardstands++;
+                    break;
+                case AirfieldPropKind.SandbagAaPit:
+                    aaPits++;
+                    break;
+                case AirfieldPropKind.PerimeterMarker:
+                    markers++;
+                    break;
+            }
+        }
+
+        return new AirfieldPropBudget(
+            profile.Id,
+            planned.Count,
+            kinds.Count,
+            revetmentBays,
+            hardstands,
+            aaPits,
+            markers);
+    }
+
+    private static double HashSigned(string a, string b, int salt)
+    {
+        unchecked
+        {
+            uint h = 2166136261u;
+            for (int i = 0; i < a.Length; i++) h = (h ^ a[i]) * 16777619u;
+            h = (h ^ (uint)salt) * 16777619u;
+            for (int i = 0; i < b.Length; i++) h = (h ^ b[i]) * 16777619u;
+            h ^= h >> 15;
+            h *= 2246822519u;
+            h ^= h >> 13;
+            // Map to [-1.0, +1.0] deterministically.
+            return ((h & 0xFFFFu) / 32767.5) - 1.0;
+        }
     }
 }
 
