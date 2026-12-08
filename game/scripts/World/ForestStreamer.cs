@@ -7,6 +7,7 @@ using System.IO.Compression;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Godot;
+using IronSkies.FlightModel.World;
 using FileAccess = Godot.FileAccess;
 
 namespace IronSkies.Game.World;
@@ -32,6 +33,9 @@ public sealed partial class ForestStreamer : Node3D
     private const int MaxNearPerTile = 24000;
     private const int MaxNearTotal = 50000;
     private const int MaxMidTotal = 420000;
+    private const int MaxPoplarNear0 = 4096;
+    private const int MaxPoplarNear1 = 8192;
+    private const int MaxPoplarMid = 24576;
     private const double NearLod0Radius = 920.0;
     private const double NearImpostorMinRadius = 0.0;
     private const double WorkBudgetMs = 3.0;
@@ -201,6 +205,18 @@ public sealed partial class ForestStreamer : Node3D
         public int UploadIndex;
     }
 
+    private sealed class RoadsideJob
+    {
+        public GlobeGeodesy.Frame? Anchor;
+        public double East, North, Agl;
+        public double MidBuildRadius;
+        public int BlockIndex;
+        public int CandidateIndex;
+        public bool Uploading;
+        public int UploadLayer;
+        public int UploadIndex;
+    }
+
     private readonly Dictionary<int, ForestTileEntry> _catalog = new();
     internal GlobeRender? Globe { get; init; }
     private readonly Dictionary<int, ForestTile> _tiles = new();
@@ -216,10 +232,27 @@ public sealed partial class ForestStreamer : Node3D
     private readonly List<Instance>[] _midLists = new List<Instance>[SpeciesCount];
     private readonly ForestLayer[,] _nearLayers = new ForestLayer[SpeciesCount, 2];
     private readonly ForestLayer[] _midLayers = new ForestLayer[SpeciesCount];
+    private ForestLayer? _poplarNear0;
+    private ForestLayer? _poplarNear1;
+    private ForestLayer? _poplarMid;
+    private readonly List<RoadsideBlockData> _roadsideBlocksScratch = new(16);
+    private readonly List<Instance> _poplarNear0List = new(1024);
+    private readonly List<Instance> _poplarNear1List = new(2048);
+    private readonly List<Instance> _poplarMidList = new(4096);
     private ForestAssets? _assets;
     private ITerrainSource _map = null!;
+    private CarvedTerrain? _carvedTerrain;
+    private WaterwayData? _waterways;
+    private WaterMask? _waterMask;
+    private StructureStreamer? _structures;
     private string _directory = "";
     private bool _enabled;
+    private bool _roadsideEnabled;
+    private bool _roadsideDirty;
+    private int _lastRoadsideRevision = -1;
+    private double _roadsideEast;
+    private double _roadsideNorth;
+    private double _roadsideAgl;
     private bool _initialised;
     private bool _nearDirty;
     private bool _midDirty;
@@ -238,6 +271,7 @@ public sealed partial class ForestStreamer : Node3D
     private int _midTotal;
     private NearJob? _nearJob;
     private MidJob? _midJob;
+    private RoadsideJob? _roadsideJob;
     private long _workFrames;
     private double _worstBuildMs;
     private double _buildMsSum;
@@ -251,17 +285,71 @@ public sealed partial class ForestStreamer : Node3D
     private ForestTile? _canopyPending;
     private float _canopyStrength;
     private int _canopyVisible;
+    private ForestSeason _season = ForestSeason.Summer;
+    private ForestWindState _windState = ForestVisualParams.CalmWind;
+    private double _windTime = 0.001;
+
+    private static readonly StringName ParamCanopyAutumnAmount = "canopy_autumn_amount";
+    private static readonly StringName ParamCanopyWinterAmount = "canopy_winter_amount";
+    private static readonly StringName ParamCanopyBroadleafTint = "canopy_broadleaf_tint";
+    private static readonly StringName ParamCanopyConiferTint = "canopy_conifer_tint";
+    private static readonly StringName ParamCanopyCoarseBroadleafTint = "canopy_coarse_broadleaf_tint";
+    private static readonly StringName ParamCanopyCoarseConiferTint = "canopy_coarse_conifer_tint";
+    private static readonly StringName ParamCanopyFloorBroadleafTint = "canopy_floor_broadleaf_tint";
+    private static readonly StringName ParamCanopyFloorConiferTint = "canopy_floor_conifer_tint";
+    private static readonly StringName ParamCanopyBroadleafCovScale = "canopy_broadleaf_cov_scale";
+    private static readonly StringName ParamCanopyFloorBroadleafScale = "canopy_floor_broadleaf_scale";
 
     internal void SetCanopyMaterial(ShaderMaterial? material, ShaderMaterial? lowlandMaterial = null)
     {
         _canopyMaterial = material;
         _canopyLowlandMaterial = lowlandMaterial;
+        ApplySeasonToCanopy();
     }
 
     private void SetCanopyParam(StringName name, Variant value)
     {
         _canopyMaterial?.SetShaderParameter(name, value);
         _canopyLowlandMaterial?.SetShaderParameter(name, value);
+    }
+
+    public void SetSeason(ForestSeason season)
+    {
+        _season = season;
+        _assets?.SetSeason(season);
+        ApplySeasonToCanopy();
+    }
+
+    public void SetWind(double speedMetresPerSecond, double fromDirectionDegrees, double turbulence)
+    {
+        _windState = ForestVisualParams.ComputeWind(speedMetresPerSecond, fromDirectionDegrees, turbulence);
+        _assets?.SetWind(in _windState);
+    }
+
+    private void ApplySeasonToCanopy()
+    {
+        if (_canopyMaterial is null && _canopyLowlandMaterial is null)
+        {
+            return;
+        }
+
+        ForestCanopyAppearance canopy = ForestVisualParams.GetCanopyAppearance(_season);
+        SetCanopyParam(ParamCanopyAutumnAmount, canopy.AutumnAmount);
+        SetCanopyParam(ParamCanopyWinterAmount, canopy.WinterAmount);
+        SetCanopyParam(ParamCanopyBroadleafTint,
+            new Vector3(canopy.BroadleafTintR, canopy.BroadleafTintG, canopy.BroadleafTintB));
+        SetCanopyParam(ParamCanopyConiferTint,
+            new Vector3(canopy.ConiferTintR, canopy.ConiferTintG, canopy.ConiferTintB));
+        SetCanopyParam(ParamCanopyCoarseBroadleafTint,
+            new Vector3(canopy.CoarseBroadleafTintR, canopy.CoarseBroadleafTintG, canopy.CoarseBroadleafTintB));
+        SetCanopyParam(ParamCanopyCoarseConiferTint,
+            new Vector3(canopy.CoarseConiferTintR, canopy.CoarseConiferTintG, canopy.CoarseConiferTintB));
+        SetCanopyParam(ParamCanopyFloorBroadleafTint,
+            new Vector3(canopy.FloorBroadleafTintR, canopy.FloorBroadleafTintG, canopy.FloorBroadleafTintB));
+        SetCanopyParam(ParamCanopyFloorConiferTint,
+            new Vector3(canopy.FloorConiferTintR, canopy.FloorConiferTintG, canopy.FloorConiferTintB));
+        SetCanopyParam(ParamCanopyBroadleafCovScale, canopy.BroadleafCoverageScale);
+        SetCanopyParam(ParamCanopyFloorBroadleafScale, canopy.FloorBroadleafWeightScale);
     }
 
     /// <summary>Toggles LOD debug tinting (cyan = near 3D, magenta = near impostor, amber = mid) for --forest-lod-pair.</summary>
@@ -274,29 +362,41 @@ public sealed partial class ForestStreamer : Node3D
 
     public bool HasData { get; private set; }
     public bool Enabled => _enabled && HasData;
+    public bool RoadsideEnabled => _roadsideEnabled && _poplarMid is not null;
     public int ResidentTiles => _tiles.Count;
     public double ResidentMegabytes { get; private set; }
     public int NearInstances { get; private set; }
     public int MidInstances { get; private set; }
     public int PendingCount => _loadQueue.Count + _loadingTasks.Count
         + (_nearJob is null ? 0 : 1) + (_midJob is null ? 0 : 1)
-        + (_canopyWorker is null ? 0 : 1);
+        + (_canopyWorker is null ? 0 : 1)
+        + (_roadsideJob is null && !(RoadsideEnabled && _roadsideDirty) ? 0 : 1);
     public double WorstBuildMilliseconds => _worstBuildMs;
     private LandmarkPrecincts? _precincts;
 
     public override void _Ready()
     {
-        _precincts = GetParent().GetNodeOrNull<StructureStreamer>("Structures")?.Precincts;
+        _structures = GetParent().GetNodeOrNull<StructureStreamer>("Structures");
+        _precincts = _structures?.Precincts;
     }
     public double AverageBuildMilliseconds =>
         _workFrameCount == 0 ? 0.0 : _buildMsSum / _workFrameCount;
     public long WorkFrames => _workFrames;
 
-    public void Build(ITerrainSource map, string directory, bool enabled)
+    public void Build(
+        ITerrainSource map,
+        string directory,
+        bool enabled,
+        bool roadsideEnabled = true,
+        WaterMask? waterMask = null)
     {
         _map = map;
+        _carvedTerrain = map as CarvedTerrain;
+        _waterways = _carvedTerrain?.Waterways;
+        _waterMask = waterMask;
         _directory = $"{directory.TrimEnd('/')}/forests";
         _enabled = enabled;
+        _roadsideEnabled = enabled && roadsideEnabled;
         if (!enabled)
         {
             GD.Print("Forests: disabled (--no-forests)");
@@ -355,9 +455,25 @@ public sealed partial class ForestStreamer : Node3D
                     $"ForestMid_{species}", _assets.Mid(species)!, 70000);
             }
 
+            if (_roadsideEnabled
+                && _assets.PoplarNearLod0 is { } poplarNear0
+                && _assets.PoplarNearImpostor is { } poplarNear1
+                && _assets.PoplarMid is { } poplarMid)
+            {
+                _poplarNear0 = new ForestLayer(this, "RoadsidePoplarNear0", poplarNear0, MaxPoplarNear0);
+                _poplarNear1 = new ForestLayer(this, "RoadsidePoplarNear1", poplarNear1, MaxPoplarNear1);
+                _poplarMid = new ForestLayer(this, "RoadsidePoplarMid", poplarMid, MaxPoplarMid);
+            }
+
+            _assets.SetSeason(_season);
+            _assets.SetWind(in _windState);
+            _assets.UpdateWindTime((float)_windTime);
+            ApplySeasonToCanopy();
+
             HasData = true;
             GD.Print($"Forests: {_catalog.Count} tiles, 6 species, "
-                     + $"near ≤{NearRadius / 1000.0:0} km, mid ≤{MidRadius / 1000.0:0} km");
+                     + $"near ≤{NearRadius / 1000.0:0} km, mid ≤{MidRadius / 1000.0:0} km"
+                     + (RoadsideEnabled ? ", roadside poplars ON" : ", roadside poplars OFF"));
         }
         catch (Exception error)
         {
@@ -440,6 +556,15 @@ public sealed partial class ForestStreamer : Node3D
             StepMid(long.MaxValue);
         }
 
+        if (RoadsideEnabled)
+        {
+            StartRoadsideJob();
+            while (_roadsideJob is not null)
+            {
+                StepRoadside(long.MaxValue);
+            }
+        }
+
         // Move the one-time Gen2 collection caused by the decoded tiles, canopy
         // image and first MultiMesh uploads into the loading screen instead of
         // the first seconds of flight (the telemetry GC budget is runtime only).
@@ -478,6 +603,7 @@ public sealed partial class ForestStreamer : Node3D
             QueueRequiredTiles();
             _midDirty = true;
             _nearDirty = true;
+            _roadsideDirty = RoadsideEnabled;
         }
         else
         {
@@ -492,10 +618,18 @@ public sealed partial class ForestStreamer : Node3D
             {
                 _midDirty = true;
             }
+
+            if (RoadsideEnabled
+                && (DistanceSquared(east, north, _roadsideEast, _roadsideNorth)
+                    > NearRefocus * NearRefocus
+                    || Math.Abs(_agl - _roadsideAgl) > 400.0))
+            {
+                _roadsideDirty = true;
+            }
         }
 
-        if (_nearJob is null && _midJob is null && _loadQueue.Count == 0
-            && _loadingTasks.Count == 0)
+        if (_nearJob is null && _midJob is null && _roadsideJob is null
+            && _loadQueue.Count == 0 && _loadingTasks.Count == 0)
         {
             TryStartJobs();
         }
@@ -508,6 +642,9 @@ public sealed partial class ForestStreamer : Node3D
             return;
         }
 
+        _windTime += delta * _windState.GustFrequency;
+        _assets?.UpdateWindTime((float)_windTime);
+
         PollLoads();
         StartLoads();
         if (_canopyMaterial is not null && StreamBudget.RemainingMilliseconds >= 0.5)
@@ -517,10 +654,28 @@ public sealed partial class ForestStreamer : Node3D
                 RecordWork(canopyStart);
         }
         _frameBudgetMs = StreamBudget.Clamp(WorkBudgetMs);
+        if (RoadsideEnabled && _structures is not null
+            && _structures.RoadsideRevision != _lastRoadsideRevision)
+        {
+            _roadsideDirty = true;
+        }
+
         if (_loadQueue.Count == 0 && _loadingTasks.Count == 0
             && _nearJob is null && _midJob is null)
         {
             TryStartJobs();
+        }
+
+        if (RoadsideEnabled && _roadsideDirty && _nearJob is null && _midJob is null
+            && _roadsideJob is null && StreamBudget.RemainingMilliseconds >= 0.3)
+        {
+            StartRoadsideJob();
+        }
+
+        if (RoadsideEnabled && _structures is not null
+            && _structures.RoadsideRevision != _lastRoadsideRevision)
+        {
+            _roadsideDirty = true;
         }
 
         long start = Stopwatch.GetTimestamp();
@@ -533,6 +688,11 @@ public sealed partial class ForestStreamer : Node3D
         else if (_midJob is not null)
         {
             StepMid(start);
+            worked = true;
+        }
+        else if (_roadsideJob is not null)
+        {
+            StepRoadside(start);
             worked = true;
         }
 
@@ -560,6 +720,10 @@ public sealed partial class ForestStreamer : Node3D
         else if (_midDirty)
         {
             StartMidJob();
+        }
+        else if (RoadsideEnabled && _roadsideDirty && _roadsideJob is null)
+        {
+            StartRoadsideJob();
         }
     }
 
@@ -901,6 +1065,10 @@ public sealed partial class ForestStreamer : Node3D
                 {
                     _tiles[key] = task.Result;
                     RecomputeResidentMegabytes();
+                    if (RoadsideEnabled)
+                    {
+                        _roadsideDirty = true;
+                    }
                 }
                 else if (task.Exception is not null)
                 {
@@ -1200,8 +1368,11 @@ public sealed partial class ForestStreamer : Node3D
                 var instance = new Instance
                 {
                     Transform = TreeTransform(job.Anchor, east, north, ground, basis),
-                    Custom = new Color(HashRange(tile.X, tile.Y, job.PolygonIndex,
-                        gridX, gridY, 6), 0.0f, 0.0f, 0.0f),
+                    Custom = new Color(
+                        HashRange(tile.X, tile.Y, job.PolygonIndex, gridX, gridY, 6),
+                        ForestVisualParams.IsDeciduousSpecies(species) ? 1.0f : 0.0f,
+                        species / (float)SpeciesCount,
+                        0.0f),
                 };
 
                 bool placedAny = false;
@@ -1461,8 +1632,11 @@ public sealed partial class ForestStreamer : Node3D
             list.Add(new Instance
             {
                 Transform = TreeTransform(job.Anchor, east, north, ground, basis),
-                Custom = new Color(HashRange(tile.X, tile.Y, cell, 0, 0, 16),
-                    0.0f, 0.0f, 0.0f),
+                Custom = new Color(
+                    HashRange(tile.X, tile.Y, cell, 0, 0, 16),
+                    ForestVisualParams.IsDeciduousSpecies(species) ? 1.0f : 0.0f,
+                    species / (float)SpeciesCount,
+                    0.0f),
             });
             job.Placed++;
             _midTotal++;
@@ -1540,6 +1714,244 @@ public sealed partial class ForestStreamer : Node3D
             layer.Begin(buffer, new Vector3((float)_focusEast, 0, -(float)_focusNorth));
     }
 
+    private void StartRoadsideJob()
+    {
+        if (!RoadsideEnabled)
+        {
+            return;
+        }
+
+        _roadsideDirty = false;
+        _roadsideEast = _focusEast;
+        _roadsideNorth = _focusNorth;
+        _roadsideAgl = _agl;
+        _lastRoadsideRevision = _structures?.RoadsideRevision ?? -1;
+
+        _poplarNear0List.Clear();
+        _poplarNear1List.Clear();
+        _poplarMidList.Clear();
+        _roadsideBlocksScratch.Clear();
+        if (_agl <= 2000.0 && _structures is { IsEnabled: true })
+        {
+            _structures.CopyRoadsideBlocks(_roadsideBlocksScratch);
+        }
+
+        double midRadius = _agl < 450.0 ? 6000.0 : MidRadius;
+        _roadsideJob = new RoadsideJob
+        {
+            Anchor = Globe?.UnitAt(_focusEast, _focusNorth).Basis,
+            East = _focusEast,
+            North = _focusNorth,
+            Agl = _agl,
+            MidBuildRadius = midRadius + 200.0,
+        };
+    }
+
+    private void StepRoadside(long start)
+    {
+        RoadsideJob job = _roadsideJob!;
+        if (job.Uploading)
+        {
+            StepRoadsideUpload(job, start);
+            return;
+        }
+
+        double midMaxSq = job.MidBuildRadius * job.MidBuildRadius;
+        double nearMaxSq = NearRadius * NearRadius;
+        double lod0MaxSq = NearLod0Radius * NearLod0Radius;
+        double midMinSq = MidMinRadius * MidMinRadius;
+        int budgetCounter = 0;
+
+        while (job.BlockIndex < _roadsideBlocksScratch.Count)
+        {
+            RoadsideBlockData block = _roadsideBlocksScratch[job.BlockIndex];
+            if (job.CandidateIndex == 0)
+            {
+                if (block.Candidates.Length == 0)
+                {
+                    job.BlockIndex++;
+                    continue;
+                }
+
+                double bMinE = block.BlockX * block.BlockSize;
+                double bMinN = block.BlockY * block.BlockSize;
+                double dxBox = Math.Max(0.0, Math.Max(bMinE - job.East, job.East - (bMinE + block.BlockSize)));
+                double dnBox = Math.Max(0.0, Math.Max(bMinN - job.North, job.North - (bMinN + block.BlockSize)));
+                if (dxBox * dxBox + dnBox * dnBox > midMaxSq)
+                {
+                    job.BlockIndex++;
+                    continue;
+                }
+            }
+
+            RoadsideTreeCandidate[] candidates = block.Candidates;
+            while (job.CandidateIndex < candidates.Length)
+            {
+                RoadsideTreeCandidate c = candidates[job.CandidateIndex++];
+                double dx = c.East - job.East;
+                double dn = c.North - job.North;
+                double distSq = dx * dx + dn * dn;
+                if (distSq <= midMaxSq)
+                {
+                    bool wantNear = distSq <= nearMaxSq
+                        && (job.Agl <= 1500.0 || distSq <= 300.0 * 300.0);
+                    bool wantMid = distSq >= midMinSq;
+                    if ((wantNear || wantMid)
+                        && !Airfield.IsInClearZone(c.East, c.North, 40.0)
+                        && _precincts?.Contains(c.East, c.North) != true
+                        && _structures?.IsRoadsideBlocked(c.East, c.North) != true
+                        && !IsInResidentForest(c.East, c.North))
+                    {
+                        double ground = _map.HeightAt(c.East, c.North);
+                        if (!IsWaterAt(c.East, c.North, ground))
+                        {
+                            var basis = Basis.Identity.Rotated(Vector3.Up, c.Yaw)
+                                .Scaled(new Vector3(c.Scale, c.Scale, c.Scale));
+                            var instance = new Instance
+                            {
+                                Transform = TreeTransform(job.Anchor, c.East, c.North, (float)ground, basis),
+                                Custom = new Color(
+                                    c.Phase,
+                                    1.0f,
+                                    ForestAssets.PoplarAtlasColumn / (float)SpeciesCount,
+                                    0.0f),
+                            };
+
+                            if (wantNear)
+                            {
+                                if (distSq <= lod0MaxSq && _poplarNear0List.Count < MaxPoplarNear0)
+                                {
+                                    _poplarNear0List.Add(instance);
+                                }
+
+                                if (_poplarNear1List.Count < MaxPoplarNear1)
+                                {
+                                    _poplarNear1List.Add(instance);
+                                }
+                            }
+
+                            if (wantMid && _poplarMidList.Count < MaxPoplarMid)
+                            {
+                                _poplarMidList.Add(instance);
+                            }
+                        }
+                    }
+                }
+
+                if ((++budgetCounter & 31) == 0 && Exceeded(start))
+                {
+                    return;
+                }
+            }
+
+            job.BlockIndex++;
+            job.CandidateIndex = 0;
+        }
+
+        job.Uploading = true;
+        job.UploadLayer = 0;
+        job.UploadIndex = 0;
+    }
+
+    private void StepRoadsideUpload(RoadsideJob job, long start)
+    {
+        while (job.UploadLayer < 3)
+        {
+            ForestLayer layer = job.UploadLayer switch
+            {
+                0 => _poplarNear0!,
+                1 => _poplarNear1!,
+                _ => _poplarMid!,
+            };
+            List<Instance> list = job.UploadLayer switch
+            {
+                0 => _poplarNear0List,
+                1 => _poplarNear1List,
+                _ => _poplarMidList,
+            };
+            int buffer = layer.Inactive;
+            if (job.UploadIndex == 0)
+            {
+                BeginUpload(layer, buffer, job.East, job.North);
+            }
+
+            while (job.UploadIndex < list.Count)
+            {
+                layer.Set(buffer, job.UploadIndex, list[job.UploadIndex]);
+                job.UploadIndex++;
+                if ((job.UploadIndex & 255) == 0 && Exceeded(start))
+                {
+                    return;
+                }
+            }
+
+            layer.Commit(buffer, list.Count);
+            job.UploadLayer++;
+            job.UploadIndex = 0;
+            if (Exceeded(start))
+            {
+                return;
+            }
+        }
+
+        NearInstances = SumNearInstances();
+        MidInstances = SumMidInstances();
+        _roadsideJob = null;
+    }
+
+    private bool IsInResidentForest(double east, double north)
+    {
+        const double edgeClearance = 10.0;
+        return IsForestCellCovered(east, north)
+            || IsForestCellCovered(east + edgeClearance, north)
+            || IsForestCellCovered(east - edgeClearance, north)
+            || IsForestCellCovered(east, north + edgeClearance)
+            || IsForestCellCovered(east, north - edgeClearance);
+    }
+
+    private bool IsForestCellCovered(double east, double north)
+    {
+        int tx = TileIndex(east);
+        int ty = TileIndex(north);
+        if (!_tiles.TryGetValue(Key(tx, ty), out ForestTile? tile) || tile.Coverage.Length == 0)
+        {
+            return false;
+        }
+
+        int cx = Math.Clamp((int)Math.Floor((east - tx * (double)TileMeters) / MidCell), 0, tile.MaskWidth - 1);
+        int cy = Math.Clamp((int)Math.Floor((north - ty * (double)TileMeters) / MidCell), 0, tile.MaskHeight - 1);
+        return tile.Covered(cy * tile.MaskWidth + cx);
+    }
+
+    private bool IsWaterAt(double east, double north, double ground)
+    {
+        if (_waterMask is not null)
+        {
+            WaterClass wc = _waterMask.ClassAt(east, north);
+            if (wc == WaterClass.Water)
+            {
+                return true;
+            }
+
+            if (wc == WaterClass.Unknown && ground <= 0.5)
+            {
+                return true;
+            }
+        }
+        else if (ground <= 0.5)
+        {
+            return true;
+        }
+
+        if (_waterways is not null && _waterways.Covers(east, north)
+            && double.IsFinite(_waterways.SurfaceAt(east, north, 6.0, out _)))
+        {
+            return true;
+        }
+
+        return _carvedTerrain is not null && _carvedTerrain.IsNearRiver(east, north, 4.0);
+    }
+
     private int SumNearInstances()
     {
         int total = 0;
@@ -1555,6 +1967,16 @@ public sealed partial class ForestStreamer : Node3D
             }
         }
 
+        if (_poplarNear0 is { Active: >= 0 })
+        {
+            total += _poplarNear0.Buffers[_poplarNear0.Active].VisibleInstanceCount;
+        }
+
+        if (_poplarNear1 is { Active: >= 0 })
+        {
+            total += _poplarNear1.Buffers[_poplarNear1.Active].VisibleInstanceCount;
+        }
+
         return total;
     }
 
@@ -1568,6 +1990,11 @@ public sealed partial class ForestStreamer : Node3D
             {
                 total += layer.Buffers[layer.Active].VisibleInstanceCount;
             }
+        }
+
+        if (_poplarMid is { Active: >= 0 })
+        {
+            total += _poplarMid.Buffers[_poplarMid.Active].VisibleInstanceCount;
         }
 
         return total;

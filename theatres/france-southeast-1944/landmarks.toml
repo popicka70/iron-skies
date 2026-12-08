@@ -1,0 +1,183 @@
+# R34 (spec 0010). South-east France: authored 1944-state landmarks.
+#
+# Period and dimensional references, licences and the footprint-source notes
+# are in docs/art/landmark-references.md; the measured-asset table there lists
+# tris/bytes/fit per model. The models and precinct polygons are protected
+# project assets (ADR-0015).
+#
+# OSM objects: © OpenStreetMap contributors (ODbL 1.0). Ids were found by name
+# and tag with pyosmium over the pinned 2026-11-27 France extract, not on the
+# website. Heights are metres above the landmark's ground. Every entry is the
+# standing June 1944 exterior; no regime flags, banners or insignia are
+# modelled. Each landmark uses replace_generic = false and a precinct polygon
+# in game/assets/landmarks/precincts.tres so adding it never rewrites the
+# region's cells (the --landmarks-only path).
+
+[[landmark]]
+id = "fourviere"
+name = "Basilique Notre-Dame de Fourviere, Lyon"
+kind = "church"
+source = "osm"
+# `way/29179429` (building=church, amenity=place_of_worship, heritage=2,
+# wikidata Q1516) is the Romano-Byzantine basilica by Pierre Bossan, built
+# 1872-1896 on the Fourviere hill. 86 m long and 35 m wide with four main
+# octagonal towers and an apse (en.wikipedia infobox; fr.wikipedia); the OSM
+# ring's oriented envelope is 75.67 x 31.95 m and maps the church body with
+# its tower bays, not the parvis. The four towers reach about 48 m (estimated
+# from the 86 m length and the tower bays; no published height is quoted) and
+# the apse has its lead half-dome. The basilica stood in June 1944; the
+# wartime Petain stained-glass window and the 1960s museum block are not part
+# of this exterior. The 30 m tile set samples 284.4-296.0 m over the ring
+# (11.6 m on the hill crest), so the model opts into max_skirt.
+osm = "way/29179429"
+height_m = 35.0 # nave roof ridge; the 48 m tower apices are set separately.
+west_towers_m = 48.0 # the four octagonal corner towers.
+west_spire = true
+ground_fit = "max_skirt" # Fourviere hill crest, 11.6 m of relief across the ring.
+model = "fourviere"
+model_heading_deg = 90.7326 # +X towards the apse (east); OSM envelope heading.
+replace_generic = false
+
+[[landmark]]
+id = "lyon-cathedral"
+name = "Cathedrale Saint-Jean-Baptiste de Lyon"
+kind = "cathedral"
+source = "osm"
+# `way/136200148` (building=cathedral, amenity=place_of_worship, heritage=2,
+# wikidata Q1521) is the Gothic cathedral on the right bank of the Saone.
+# 80 m long, 34 m wide, 32 m nave vault and 44 m west towers (fr.wikipedia,
+# "Cathedrale Saint-Jean de Lyon"); the 12th-15th century Gothic rebuild stood
+# in June 1944. The mapped ring's oriented envelope is 88.74 x 50.90 m and
+# includes the buttresses, side chapels and the south cloister range; the
+# authored model is the cathedral proper on a below-grade yard slab. The two
+# west towers are flat-topped with parapets (west_spire = false). The
+# five-sided chevet with its four Romanesque turrets faces the river.
+osm = "way/136200148"
+height_m = 40.0 # nave roof ridge above the 32 m vault, from the buttress bays.
+west_towers_m = 44.0 # the two west towers (fr.wikipedia).
+west_spire = false # flat parapets, no spires.
+model = "lyon-cathedral"
+model_heading_deg = 105.3577 # +X towards the apse (ESE); OSM envelope heading.
+replace_generic = false
+
+[[landmark]]
+id = "hospices-beaune"
+name = "Hospices de Beaune (Hotel-Dieu)"
+kind = "chateau"
+source = "osm"
+# `relation/1681385` (building=yes, historic=building, tourism=museum,
+# heritage=2, wikidata Q1284848) is the 15th-century Hotel-Dieu founded in
+# 1443 by Nicolas Rolin and Guigone de Salins. The flamboyant Gothic courtyard
+# ranges, the great Salle des Pauvres (about 50 x 14 x 16 m, with its inverted
+# ship's-hull timber roof) and the polychrome glazed-tile roofs are the 1944
+# exterior; the 1875 furniture and the museum fittings are interior. The
+# relation's oriented envelope is 98.17 x 56.73 m; the authored model is the
+# four courtyard ranges, their steep tiles, dormers, chimneys and the chapel
+# flèche at about 46 m. The 30 m tile set samples 217.2-223.3 m over the ring
+# (6.1 m), so the model opts into max_skirt.
+osm = "relation/1681385"
+height_m = 48.0 # flèche apex (the courtyard roof ridges are at 24 m).
+ground_fit = "max_skirt" # 6.1 m of relief across the walled complex.
+model = "hospices-beaune"
+model_heading_deg = 147.7831 # +X towards the south-south-east.
+replace_generic = false
+
+[[landmark]]
+id = "besancon-citadelle"
+name = "Citadelle de Besancon"
+kind = "castle"
+source = "osm"
+# `way/678700046` (historic=castle, castle_type=citadel, heritage=2,
+# wikidata Q1329976) is the Vauban enceinte on mont Saint-Etienne. The citadel
+# covers 11 ha about 130 m above the Doubs; the ramparts are 15-20 m high and
+# 5-6 m thick (fr.wikipedia "Citadelle de Besancon"). The 1668-1711 works, the
+# Front Royal, the bastioned fronts, the chapel Saint-Etienne and the barracks
+# all stood in 1944 (the site was then a military prison and depot). The
+# ring's oriented envelope is 652.22 x 288.30 m and follows the outer wall
+# line; the authored model is that wall band, five projecting bastions, three
+# bastion towers, the Front Royal gatehouse, the chapel and bell tower, two
+# barracks ranges and the parade ground. The ring samples 315-365 m MSL, so
+# the walls are carried 100 m down and the hidden plan slab sits below the
+# lowest interior ground; the grade point is the highest ring vertex and the
+# terrain hides the lower scarp, as the rock does.
+osm = "way/678700046"
+height_m = 31.0 # chapel bell tower apex; the curtain wall is 18 m.
+model = "besancon-citadelle"
+model_heading_deg = 321.6336 # +X along the ridge (NW); OSM envelope heading.
+replace_generic = false
+
+[[landmark]]
+id = "clermont-cathedral"
+name = "Cathedrale Notre-Dame-de-l'Assomption de Clermont-Ferrand"
+kind = "cathedral"
+source = "osm"
+# `way/67517840` (building=cathedral, amenity=place_of_worship, heritage=2,
+# wikidata Q1032205) is the Gothic cathedral begun in 1248 and built in Volvic
+# lava stone; the west facade and the twin spires were completed by
+# Viollet-le-Duc's pupil Anatole de Baudot in 1884. The twin spires are 96.1 m
+# and the transept's tour de la Bayette is the other high tower
+# (en.wikipedia). The near-black Volvic stone is the defining exterior. The
+# ring's oriented envelope is 91.44 x 45.41 m; the authored model is the
+# cathedral proper on a below-grade yard slab. The 30 m tile set samples
+# 404.2-416.8 m over the ring (12.7 m on the Clermont mound), so the model
+# opts into max_skirt.
+osm = "way/67517840"
+height_m = 42.0 # nave roof ridge above the dark vessel.
+west_towers_m = 96.1 # the two west spires (en.wikipedia).
+west_spire = true
+ground_fit = "max_skirt" # 12.7 m across the cathedral mound.
+model = "clermont-cathedral"
+model_heading_deg = 89.5531 # +X towards the apse (east); OSM envelope heading.
+replace_generic = false
+
+[[landmark]]
+id = "bastille"
+name = "Fort de la Bastille, Grenoble"
+kind = "castle"
+source = "manual"
+# OSM `relation/6842208` ("Ouvrages militaires de la Bastille (ensemble)",
+# heritage=3, wikidata Q545992) is a site relation of the mapped city walls
+# and the Cavalier du Donjon (way/66621162); the fort has no closed OSM
+# polygon. The fort occupies the glacial shoulder 264 m above the Isere, at
+# about 476-491 m MSL (fr.wikipedia "Bastille (Grenoble)"); the first bastille
+# of 1592 was replaced by the 19th-century fort (barracks 1827-1838, powder
+# magazine 1836), and the 1934 cable car reaches the upper station on the
+# plateau. This landmark is therefore a measured manual box over the upper
+# plateau: 160 x 80 m at heading 50 deg, centre 45.198820, 5.724920, which
+# contains both the cable-car station and the cavalier. June 1944: the fort
+# was a military establishment and the 1934 upper station stood; no regime
+# flags or insignia are modelled. The 30 m tile set samples about 435-489 m
+# across the box, so the landmark opts into max_skirt.
+lat = 45.198820
+lon = 5.724920
+heading_deg = 50.0
+length_m = 160.0
+width_m = 80.0
+height_m = 15.0 # powder-magazine roof above the terrace; the walls are 8 m.
+ground_fit = "max_skirt" # steep rocky ridge, about 52 m of relief across the box.
+model = "bastille"
+model_heading_deg = 50.0 # +X towards the north-east cavalier.
+replace_generic = false
+
+[[landmark]]
+id = "vichy-opera"
+name = "Palais des Congres - Opera de Vichy"
+kind = "chateau"
+source = "osm"
+# `way/90594931` (building=yes, historic=building, ref:mhs=PA00093344,
+# alt_name "Theatre et Grand Casino", wikidata Q118369258) is the Belle Epoque
+# complex: the former Grand Casino of 1865 and Charles Lecoeur's opera house of
+# 1901, which form one architectural continuation (fr.wikipedia "Palais des
+# congres-opera de Vichy"). The west front with the curved pediment, the Art
+# Nouveau marquise, the two side pavilions, the arched windows and the dark
+# mansard/dome are the 1944 exterior; the 1995 congress-centre conversion is
+# interior. Vichy was the seat of the French government in 1944; the building
+# was in use and no regime flags or insignia are modelled. The ring's oriented
+# envelope is 62.84 x 123.27 m; the 30 m tile set samples 259.0-267.1 m over
+# the ring (8.1 m), so the landmark opts into max_skirt.
+osm = "way/90594931"
+height_m = 26.0 # dome apex above the forecourt; the ranges are 14 m to the eave.
+ground_fit = "max_skirt" # 8.1 m of relief across the long block.
+model = "vichy-opera"
+model_heading_deg = 339.5606 # +X towards the park front (NNW).
+replace_generic = false
