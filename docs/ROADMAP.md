@@ -218,9 +218,9 @@ continuous streaming.
       `docs/research/aircraft-photoreal/` (2026-12-06, Antigravity) — data completeness register
       and open-licence source audit for all 26 types: [`README.md`](research/aircraft-photoreal/README.md).
 - [x] **Localisation framework (English first)**: engine-free `LocalizationCatalog` (`src/IronSkies.FlightModel/Control/LocalizationModel.cs`) with deterministic fallback (`requested -> fallback_code -> en -> key`), safe placeholder formatting, zero-allocation cached `Translate`, canonical `game/assets/locale/en.json`, `res://assets/locale/*.json` + `user://locale/` discovery (`LocalizationService.cs`), `GameSettings.Language` + `--lang` override, live Settings `Language` selector, and `17-localisation-settings.jpg` showcase (`LocalizationModelTests`).
-- Installer/archives, auto-update check (optional), crash reporting (opt-in)
+- [x] **Installer/archives, auto-update check (optional), crash reporting (opt-in)**: Linux/Windows release & minimal exports (`tools/export_builds.sh`), SHA-256 terrain pack installer (`tools/fetch_assets.py`), engine-free SemVer 2.0.0 manifest verifier (`UpdateCheckModel`), privacy-scrubbed diagnostic exporter (`CrashReportBundle`, `DiagnosticEventRing`, `CrashReporterService`), strictly opt-in settings (`CrashReportingEnabled`/`AutoUpdateCheckEnabled` default `false`), and offline CLI verification (`--write-diagnostic-bundle`, `--check-update-url`).
 - Store pages (itch.io; Steam only if the project chooses to pay the fee)
-- Performance and stability hardening, 1.0 release notes
+- [x] **Performance and stability hardening, 1.0 release notes**: `StabilityHealthReport` (`NaN`/`Inf`, frame-time, heap/GC invariants), zero-allocation ring buffer and 10,000-step deterministic `AircraftSimulator` soak test (`DiagnosticsAndUpdateTests`, `tools/diagnostics_smoke_test.sh`), and [`docs/RELEASE-NOTES-1.0.md`](RELEASE-NOTES-1.0.md).
 
 **Acceptance:** a new player installs, configures a joystick, and completes a first
 mission without reading documentation; 64-player official server stable for a week.
