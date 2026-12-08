@@ -18,7 +18,7 @@ columns that any agent can resume from this file.
 | Id | Aircraft | Role | Status |
 | --- | --- | --- | --- |
 | `spitfire-mk9` | Supermarine Spitfire LF Mk IX | fighter | flyable (spec 0006); MK392 JE-J exterior, 36,437 triangles; side/top IoU 0.9687/0.9773, worst cockpit pane distance 4.662 mm. [Matched captures, review rework and measurements](../media/aircraft/spitfire-mk9-astra/README.md); owner sign-off pending. |
-| `bf109-g6` | Messerschmitt Bf 109 G-6 | fighter | flyable (CC BY-SA 4.0 model) |
+| `bf109-g6` | Messerschmitt Bf 109 G-6 | fighter | flyable (photoreal exterior pass, 2026-12-08: CC BY 4.0 `GRIP420` F-2 mesh adapted to G-6 in `build_bf109.py` + Protected ADR-0015 4K PBR RLM 74/75/76 II./JG 3 `"Yellow 7"` `412358` skin in `build_bf109_skin.py`; LOD0 46,438 tris, LOD1 20,829 / LOD2 7,399 tris; untouched CC BY-SA 4.0 `bf109-g6_cockpit.glb`) |
 | `p51d-25` | North American P-51D-25 | fighter | flyable (photoreal exterior pass, 2026-12-08: CC BY 3.0 `lp41` mesh adapted in `build_p51d.py` + Protected ADR-0015 4K PBR bare-Alclad 352nd FG `PE-H` `473108` skin in `build_p51d_skin.py`; LOD0 54,211 tris, LOD1/2, `p51d-25_cockpit.glb` untouched) |
 | `ju88-a4` | Junkers Ju 88 A-4 | bomber | model + data; single engine model, no gunners |
 

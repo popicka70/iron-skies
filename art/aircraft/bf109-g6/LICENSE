@@ -1,18 +1,22 @@
-Iron Skies Bf 109 G-6 model and textures
-========================================
+Iron Skies Messerschmitt Bf 109 G-6 Blender source (`art/aircraft/bf109-g6/`)
+=============================================================================
 
-The glTF models, textures and Blender source under game/assets/aircraft/bf109-g6/
-and art/aircraft/bf109-g6/ are an adaptation: their outlines are traced from
+Combined provenance notice (CC BY 4.0 adapted mesh + Protected ADR-0015 textures; hero cockpit remains CC BY-SA 4.0):
+----------------------------------------------------------------------------------------------------------------------
 
-  "Messerschmitt Bf 109 G-5 3-seiten neu" by Björn Huber (B. Huber at de.wikipedia),
-  https://commons.wikimedia.org/wiki/File:Messerschmitt_Bf_109_G-5_3-seiten_neu.jpg
-  licensed CC BY-SA 2.0 de (https://creativecommons.org/licenses/by-sa/2.0/de/).
+- Exterior 3D mesh geometry in `art/aircraft/bf109-g6/bf109-g6.blend` is adapted
+  from "Messerschmitt Bf 109 F-2" ("BF-109_F2_Grounded.fbx") by GRIP420
+  (Sketchfab `e48914913f2140158bee87495916d64e`, local reference
+  `art/reference-models/bf109-f2-grip420/source/BF-109_F2_Grounded.fbx`),
+  CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). See
+  `game/assets/aircraft/bf109-g6/LICENSE` for the full modification summary.
 
-Licence: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
-https://creativecommons.org/licenses/by-sa/4.0/
+- The 4K/2K procedural PBR textures (`bf109_paint_albedo.png`,
+  `bf109_camo_normal.png`, `bf109_camo_orm.png`, `bf109_camo_ao.png`) packed or
+  referenced from the exterior scene and `tools/blender/build_bf109_skin.py` are
+  **Protected** (all rights reserved; `LICENSE-ASSETS.md` per ADR-0015).
 
-Attribution: "Iron Skies contributors, CC BY-SA 4.0; outlines after Björn Huber,
-CC BY-SA 2.0 de."
-
-This is the only aircraft not under CC BY 4.0 (owner decision 2026-11-28, ADR-0010):
-no public-domain or CC0 Bf 109 G 3-view was available.
+- `game/assets/aircraft/bf109-g6/model/bf109-g6_cockpit.glb` and
+  `tools/blender/build_bf109_cockpit.py` remain a recorded CC BY-SA 4.0
+  exception (Attribution-ShareAlike 4.0 International; cockpit canopy datum
+  after Björn Huber, CC BY-SA 2.0 de).
