@@ -18,9 +18,9 @@ public sealed partial class ServerProcessManager : Node
         GetTree().Root.TreeExiting += Stop;
     }
 
-    public bool Start(int port) => Start(port, globe: false);
+    public bool Start(int port) => Start(port, globe: false, weather: null);
 
-    internal bool Start(int port, bool globe)
+    internal bool Start(int port, bool globe, string? weather = null)
     {
         if (_pid > 0)
         {
@@ -43,6 +43,8 @@ public sealed partial class ServerProcessManager : Node
             : new[] { "--headless", "--", "--server", "--hosted", "--port", port.ToString() };
         if (globe)
             args = [.. args, "--globe"];
+        if (!string.IsNullOrWhiteSpace(weather))
+            args = [.. args, "--weather", weather];
 
         _pid = OS.CreateProcess(executable, args, false);
         if (_pid <= 0)

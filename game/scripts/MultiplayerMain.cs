@@ -109,6 +109,7 @@ public sealed partial class MultiplayerMain : Node3D
     private WeatherPreset? _weatherPreset;
     private ulong _weatherSessionSeed;
     private bool _weatherReceived;
+    private bool _weatherMapReceived;
     private byte[]? _pendingSnapshotPacket;
     private readonly Dictionary<uint, NetSnapshot> _snapshotHistory = new();
     private uint _lastSnapshotTick;
@@ -356,6 +357,7 @@ public sealed partial class MultiplayerMain : Node3D
         _client.SnapshotPacketReceived += OnSnapshotPacket;
         _client.AuthenticationFailed += OnAuthenticationFailed;
         _client.WeatherReceived += OnWeather;
+        _client.WeatherMapReceived += OnWeatherMap;
         _client.GunnerFireReceived += OnGunnerFire;
         _client.StructureCompatReceived += OnStructureCompat;
         _client.DestructionPacketReceived += OnDestructionPacket;
@@ -593,8 +595,24 @@ public sealed partial class MultiplayerMain : Node3D
 
     private void OnWeather(NetWeather weather)
     {
-        _weatherPreset = weather.ToPreset();
-        _weatherSessionSeed = weather.SessionSeed;
+        if (_weatherMapReceived)
+        {
+            return;
+        }
+
+        ApplyReceivedWeather(weather.ToPreset(), weather.SessionSeed, isRegionalMap: false);
+    }
+
+    private void OnWeatherMap(NetWeatherMap weatherMap)
+    {
+        _weatherMapReceived = true;
+        ApplyReceivedWeather(weatherMap.ToPreset(), weatherMap.SessionSeed, isRegionalMap: true);
+    }
+
+    private void ApplyReceivedWeather(WeatherPreset preset, ulong sessionSeed, bool isRegionalMap)
+    {
+        _weatherPreset = preset;
+        _weatherSessionSeed = sessionSeed;
         _weatherReceived = true;
 
         // If the predicted simulator already exists (weather arrived just after the
@@ -606,11 +624,13 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         string visibility = _weatherPreset.VisibilityKm is double v ? $"{v:0} km" : "alt";
-        GD.Print($"[mp] weather: {_weatherPreset.Name} "
+        string prefix = isRegionalMap ? "[mp] weather-map" : "[mp] weather";
+        GD.Print($"{prefix}: {_weatherPreset.Name} "
             + $"wind={_weatherPreset.SurfaceWindSpeedMs * 3.6:F0} km/h "
             + $"from {_weatherPreset.SurfaceWindDirectionDeg:F0} deg "
             + $"turbulence={_weatherPreset.SurfaceTurbulence:F2} "
-            + $"visibility={visibility}");
+            + $"visibility={visibility}"
+            + (_weatherPreset.Regions.Count > 0 ? $" regions={_weatherPreset.Regions.Count}" : ""));
 
         // Apply the received visibility to the far terrain / haze now (spec 0015) so the
         // client logs the same [view] line as the single-player client. The local
@@ -1943,107 +1963,36 @@ public sealed partial class MultiplayerMain : Node3D
         WeatherLibrary library;
         try
         {
-            library = WeatherLibrary.Load(
-                FileAccess.GetFileAsString("res://assets/weather/presets.json"));
+            library = WeatherPresetDiscovery.Load().Library;
         }
         catch (Exception error)
         {
             GD.PushError($"Could not load weather presets: {error.Message}; using calm");
-            return CalmPreset();
+            return WeatherPresetLoader.CreateFallbackCalmPreset();
         }
 
-        string name = ReadOption("--weather") ?? "calm";
+        string name = ReadOption("--weather") ?? LaunchConfig.Weather;
         if (!library.TryResolve(name, out WeatherPreset preset))
         {
             GD.PushError($"Unknown weather preset '{name}'; using calm");
             preset = library.Default;
         }
 
-        WeatherPreset resolved = ApplyWeatherOverrides(preset);
+        WeatherPreset resolved = WeatherPresetDiscovery.ApplyCliOverrides(preset, ReadOption);
         string visibility = resolved.VisibilityKm is double v ? $"{v:0} km" : "alt";
         GD.Print($"Weather: {resolved.Name} "
             + $"wind={resolved.SurfaceWindSpeedMs * 3.6:F0} km/h "
             + $"from {resolved.SurfaceWindDirectionDeg:F0} deg "
             + $"turbulence={resolved.SurfaceTurbulence:F2} "
-            + $"visibility={visibility}");
+            + $"visibility={visibility}"
+            + (resolved.Regions.Count > 0 ? $" regions={resolved.Regions.Count}" : ""));
         return resolved;
     }
 
-    private static WeatherPreset ApplyWeatherOverrides(WeatherPreset preset)
-    {
-        double? windSpeed = null;
-        double? windDirection = null;
-        double? turbulence = null;
-        double? visibility = null;
-
-        string? wind = ReadOption("--wind");
-        if (wind is not null)
-        {
-            string[] parts = wind.Split('@');
-            if (parts.Length == 2
-                && double.TryParse(parts[0], System.Globalization.NumberStyles.Float,
-                    System.Globalization.CultureInfo.InvariantCulture, out double kmh)
-                && double.TryParse(parts[1], System.Globalization.NumberStyles.Float,
-                    System.Globalization.CultureInfo.InvariantCulture, out double degrees))
-            {
-                windSpeed = kmh / 3.6;
-                windDirection = degrees;
-            }
-            else
-            {
-                GD.PushError($"Invalid --wind '{wind}' (expected <kmh>@<deg>); ignoring");
-            }
-        }
-
-        if (double.TryParse(ReadOption("--turbulence"), System.Globalization.NumberStyles.Float,
-                System.Globalization.CultureInfo.InvariantCulture, out double turbulenceValue))
-        {
-            turbulence = DeterministicMath.Clamp(turbulenceValue, 0.0, 1.0);
-        }
-
-        string? visibilityArg = ReadOption("--visibility");
-        if (visibilityArg is not null)
-        {
-            if (double.TryParse(visibilityArg, System.Globalization.NumberStyles.Float,
-                    System.Globalization.CultureInfo.InvariantCulture, out double visibilityKm)
-                && visibilityKm > 0.0)
-            {
-                visibility = visibilityKm;
-            }
-            else
-            {
-                GD.PushError(
-                    $"Invalid --visibility '{visibilityArg}' (expected a positive km); ignoring");
-            }
-        }
-
-        if (windSpeed is null && turbulence is null && visibility is null)
-        {
-            return preset;
-        }
-
-        double surfaceTurbulence = turbulence ?? preset.SurfaceTurbulence;
-        double floor = DeterministicMath.Min(preset.TurbulenceFloor, surfaceTurbulence);
-        return new WeatherPreset(
-            preset.Name,
-            windSpeed ?? preset.SurfaceWindSpeedMs,
-            windDirection ?? preset.SurfaceWindDirectionDeg,
-            preset.ShearExponent,
-            preset.GradientHeightM,
-            surfaceTurbulence,
-            preset.TurbulenceScaleHeightM,
-            floor,
-            visibility ?? preset.VisibilityKm,
-            preset.HazeTopM);
-    }
-
-    private static WeatherPreset CalmPreset() =>
-        new("calm", 0.0, 0.0, 1.0 / 7.0, 200.0, 0.0, 100.0, 0.0);
-
     /// <summary>
-    /// Samples the server-sent preset at the predicted aircraft's height above the
-    /// terrain and feeds the air-relative airflow (spec 0012 step 7). No-op until the
-    /// weather message arrives (calm is the default anyway).
+    /// Samples the server-sent preset at the predicted aircraft's geodetic position and
+    /// height above terrain (spec 0012 step 7 + spec 0024 regional weather). No-op until
+    /// the weather message arrives (calm is the default anyway).
     /// </summary>
     private void ApplyLocalWeather()
     {
@@ -2052,29 +2001,23 @@ public sealed partial class MultiplayerMain : Node3D
             return;
         }
 
-        if (_weatherPreset.SurfaceWindSpeedMs <= 0.0
-            && _weatherPreset.SurfaceTurbulence <= 0.0
-            && _weatherPreset.TurbulenceFloor <= 0.0)
-        {
-            _localSim.WindVelocityEnu = Vec3.Zero;
-            _localSim.TurbulenceIntensity = 0.0;
-        }
-        else
-        {
-            double agl = _localGlobe is { } localGlobe
-                ? localGlobe.HeightAboveGround
-                : WeatherPreset.WindAltitudeAgl(
-                    _localSim.State.AltitudeMeters,
-                    _ground.HeightAt(_localSim.State.Position.X, _localSim.State.Position.Y));
-            Vec3 wind = _weatherPreset.WindAt(agl);
-            _localSim.WindVelocityEnu = _localGlobe is { } globe
-                ? globe.TrueEnuToLocal(wind)
-                : wind;
-            _localSim.TurbulenceIntensity = _weatherPreset.TurbulenceAt(agl);
-        }
-        // Water ripples follow the same surface wind (visual only).
-        _terrain?.SetWind(
-            _weatherPreset.SurfaceWindSpeedMs, _weatherPreset.SurfaceWindDirectionDeg);
+        double simTimeSec = _tick * PhysicsDt;
+        WeatherPresetDiscovery.ApplyWeatherToSim(
+            _localSim,
+            _weatherPreset,
+            _ground,
+            _map.Meta.Origin,
+            simTimeSec,
+            _localGlobe);
+        // Water ripples follow the same local surface wind (visual only).
+        (double windSpeedMs, double windDirectionDeg) = WeatherPresetDiscovery.SampleSurfaceWind(
+            _weatherPreset,
+            _localSim,
+            _ground,
+            _map.Meta.Origin,
+            simTimeSec,
+            _localGlobe);
+        _terrain?.SetWind(windSpeedMs, windDirectionDeg);
     }
 
     private static DestructionConfig LoadDestructionConfig()

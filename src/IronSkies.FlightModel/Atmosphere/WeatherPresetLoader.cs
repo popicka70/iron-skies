@@ -266,6 +266,41 @@ public static class WeatherPresetLoader
         return new WeatherLoadResult(library, diagnostics.ToArray(), presetSources);
     }
 
+    /// <summary>
+    /// Guarantees that <paramref name="fallbackPreset"/> (default <c>calm</c>) exists in the
+    /// loaded library even when a primary manifest failed to load alongside valid custom files.
+    /// </summary>
+    public static WeatherLoadResult EnsureFallbackPreset(
+        WeatherLoadResult result,
+        WeatherPreset? fallbackPreset = null)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        WeatherPreset fallback = fallbackPreset ?? CreateFallbackCalmPreset();
+        if (result.Library.TryResolve(fallback.Name, out _))
+        {
+            return result;
+        }
+
+        var merged = new WeatherPreset[result.Library.Presets.Count + 1];
+        merged[0] = fallback;
+        for (int i = 0; i < result.Library.Presets.Count; i++)
+        {
+            merged[i + 1] = result.Library.Presets[i];
+        }
+
+        var sources = new Dictionary<string, string>(result.PresetSources, StringComparer.Ordinal)
+        {
+            [fallback.Name] = "<fallback>",
+        };
+        var diagnostics = new WeatherLoadDiagnostic[result.Diagnostics.Count];
+        for (int i = 0; i < result.Diagnostics.Count; i++)
+        {
+            diagnostics[i] = result.Diagnostics[i];
+        }
+
+        return new WeatherLoadResult(new WeatherLibrary(merged), diagnostics, sources);
+    }
+
     public static bool TryParsePresets(
         string json,
         string sourceName,
