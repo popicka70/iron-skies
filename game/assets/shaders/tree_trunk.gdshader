@@ -73,9 +73,9 @@ void fragment() {
     }
     vec3 col = COLOR.rgb;
     if (season_mode == 2 && v_is_deciduous > 0.5) {
-        // BarkColour() vertex colours are authored in sRGB-like 0..1 values; convert
-        // exposed winter trunks/limbs to linear albedo to match impostor_winter_atlas.
-        vec3 linear_bark = pow(max(col, vec3(0.0)), vec3(2.2));
+        // BarkColour() vertex colours are authored in sRGB-like 0..1 values; square to
+        // approximate linear albedo without pow() cost, matching impostor_winter_atlas.
+        vec3 linear_bark = col * col;
         float grey = dot(linear_bark, vec3(0.33, 0.50, 0.17));
         vec3 winter_bark = mix(linear_bark, vec3(grey) * vec3(0.95, 0.93, 0.89), 0.20);
         col = mix(col, winter_bark, winter_amount);

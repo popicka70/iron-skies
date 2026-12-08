@@ -162,7 +162,7 @@ public sealed class ForestAssets
             _nearImpostorMaterial.SetShaderParameter(ParamAutumnAmount, autumn);
             _nearImpostorMaterial.SetShaderParameter(ParamWinterAmount, winter);
             _nearImpostorMaterial.SetShaderParameter(ParamAlphaScissor,
-                season == ForestSeason.Winter ? 0.30f : 0.38f);
+                season == ForestSeason.Winter ? 0.36f : 0.38f);
         }
 
         if (_midImpostorMaterial is not null)
@@ -176,7 +176,7 @@ public sealed class ForestAssets
             _midImpostorMaterial.SetShaderParameter(ParamAutumnAmount, autumn);
             _midImpostorMaterial.SetShaderParameter(ParamWinterAmount, winter);
             _midImpostorMaterial.SetShaderParameter(ParamAlphaScissor,
-                season == ForestSeason.Winter ? 0.22f : 0.28f);
+                season == ForestSeason.Winter ? 0.26f : 0.28f);
         }
     }
 
