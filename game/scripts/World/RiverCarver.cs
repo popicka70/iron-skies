@@ -107,6 +107,28 @@ public sealed class RiverCarver
         return -best;
     }
 
+    public bool IsNearRiver(double eastMeters, double northMeters, double marginMeters)
+    {
+        long key = Key(
+            (int)Math.Floor(eastMeters / CellSize),
+            (int)Math.Floor(northMeters / CellSize));
+        if (!_cells.TryGetValue(key, out List<Segment>? segments))
+        {
+            return false;
+        }
+
+        foreach (Segment segment in segments)
+        {
+            if (DistanceToSegment(eastMeters, northMeters, segment.A, segment.B)
+                <= segment.HalfWidth + marginMeters)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static long Key(int x, int y) =>
         ((long)x << 32) ^ (uint)y;
 

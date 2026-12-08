@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using Godot;
+using IronSkies.FlightModel.World;
 
 namespace IronSkies.Game.World;
 
@@ -31,6 +32,7 @@ public sealed class ForestSpecies
 public sealed class ForestAssets
 {
     public const int SpeciesCount = 6;
+    public const int PoplarAtlasColumn = 6;
 
     // Cross-fade ranges shared between ForestAssets materials and ForestStreamer.
     public const float NearFadeStart = 380.0f;
@@ -51,19 +53,38 @@ public sealed class ForestAssets
     private readonly List<ForestSpecies> _species = new();
     private Texture2D? _leafAtlas;
     private Texture2D? _impostorAtlas;
+    private Texture2D? _leafWinterAtlas;
+    private Texture2D? _impostorWinterAtlas;
     private ShaderMaterial? _trunkMaterial;
     private ShaderMaterial? _leafMaterial;
     private ShaderMaterial? _nearImpostorMaterial;
     private ShaderMaterial? _midImpostorMaterial;
+
+    private static readonly StringName ParamAlbedoTex = "albedo_tex";
+    private static readonly StringName ParamAlphaScissor = "alpha_scissor";
+    private static readonly StringName ParamWindDir = "wind_dir";
+    private static readonly StringName ParamWindStrength = "wind_strength";
+    private static readonly StringName ParamWindLean = "wind_lean";
+    private static readonly StringName ParamWindTime = "wind_time";
+    private static readonly StringName ParamSeasonMode = "season_mode";
+    private static readonly StringName ParamAutumnAmount = "autumn_amount";
+    private static readonly StringName ParamWinterAmount = "winter_amount";
     private ArrayMesh?[] _nearLod0 = Array.Empty<ArrayMesh?>();
     private ArrayMesh?[] _nearImpostor = Array.Empty<ArrayMesh?>();
     private ArrayMesh?[] _mid = Array.Empty<ArrayMesh?>();
+    private ArrayMesh? _poplarNearLod0;
+    private ArrayMesh? _poplarNearImpostor;
+    private ArrayMesh? _poplarMid;
+    private int _impostorColumns = SpeciesCount;
 
     public IReadOnlyList<ForestSpecies> Species => _species;
     public ShaderMaterial? TrunkMaterial => _trunkMaterial;
     public ShaderMaterial? LeafMaterial => _leafMaterial;
     public ShaderMaterial? NearImpostorMaterial => _nearImpostorMaterial;
     public ShaderMaterial? MidImpostorMaterial => _midImpostorMaterial;
+    public ArrayMesh? PoplarNearLod0 => _poplarNearLod0;
+    public ArrayMesh? PoplarNearImpostor => _poplarNearImpostor;
+    public ArrayMesh? PoplarMid => _poplarMid;
 
     public ArrayMesh? NearLod0(int species) =>
         species >= 0 && species < _nearLod0.Length ? _nearLod0[species] : null;
@@ -91,6 +112,112 @@ public sealed class ForestAssets
         _leafMaterial?.SetShaderParameter("lod_debug", enabled);
         _nearImpostorMaterial?.SetShaderParameter("lod_debug", enabled);
         _midImpostorMaterial?.SetShaderParameter("lod_debug", enabled);
+    }
+
+    public void SetSeason(ForestSeason season)
+    {
+        int mode = (int)season;
+        float autumn = season == ForestSeason.Autumn ? 1.0f : 0.0f;
+        float winter = season == ForestSeason.Winter ? 1.0f : 0.0f;
+
+        if (season == ForestSeason.Winter)
+        {
+            _leafWinterAtlas ??= LoadPng("res://assets/forest/textures/leaf_winter_atlas.png");
+            _impostorWinterAtlas ??= LoadPng("res://assets/forest/textures/impostor_winter_atlas.png");
+        }
+
+        Texture2D? leafTex = season == ForestSeason.Winter && _leafWinterAtlas is not null
+            ? _leafWinterAtlas
+            : _leafAtlas;
+        Texture2D? impTex = season == ForestSeason.Winter && _impostorWinterAtlas is not null
+            ? _impostorWinterAtlas
+            : _impostorAtlas;
+
+        if (_trunkMaterial is not null)
+        {
+            _trunkMaterial.SetShaderParameter(ParamSeasonMode, mode);
+            _trunkMaterial.SetShaderParameter(ParamWinterAmount, winter);
+        }
+
+        if (_leafMaterial is not null)
+        {
+            if (leafTex is not null)
+            {
+                _leafMaterial.SetShaderParameter(ParamAlbedoTex, leafTex);
+            }
+
+            _leafMaterial.SetShaderParameter(ParamSeasonMode, mode);
+            _leafMaterial.SetShaderParameter(ParamAutumnAmount, autumn);
+            _leafMaterial.SetShaderParameter(ParamWinterAmount, winter);
+        }
+
+        if (_nearImpostorMaterial is not null)
+        {
+            if (impTex is not null)
+            {
+                _nearImpostorMaterial.SetShaderParameter(ParamAlbedoTex, impTex);
+            }
+
+            _nearImpostorMaterial.SetShaderParameter(ParamSeasonMode, mode);
+            _nearImpostorMaterial.SetShaderParameter(ParamAutumnAmount, autumn);
+            _nearImpostorMaterial.SetShaderParameter(ParamWinterAmount, winter);
+            _nearImpostorMaterial.SetShaderParameter(ParamAlphaScissor,
+                season == ForestSeason.Winter ? 0.36f : 0.38f);
+        }
+
+        if (_midImpostorMaterial is not null)
+        {
+            if (impTex is not null)
+            {
+                _midImpostorMaterial.SetShaderParameter(ParamAlbedoTex, impTex);
+            }
+
+            _midImpostorMaterial.SetShaderParameter(ParamSeasonMode, mode);
+            _midImpostorMaterial.SetShaderParameter(ParamAutumnAmount, autumn);
+            _midImpostorMaterial.SetShaderParameter(ParamWinterAmount, winter);
+            _midImpostorMaterial.SetShaderParameter(ParamAlphaScissor,
+                season == ForestSeason.Winter ? 0.26f : 0.28f);
+        }
+    }
+
+    public void SetWind(in ForestWindState wind)
+    {
+        var dir = new Vector2(wind.WindDirX, wind.WindDirZ);
+        if (_trunkMaterial is not null)
+        {
+            _trunkMaterial.SetShaderParameter(ParamWindDir, dir);
+            _trunkMaterial.SetShaderParameter(ParamWindStrength, wind.NearWindStrength);
+            _trunkMaterial.SetShaderParameter(ParamWindLean, wind.LeanStrength);
+        }
+
+        if (_leafMaterial is not null)
+        {
+            _leafMaterial.SetShaderParameter(ParamWindDir, dir);
+            _leafMaterial.SetShaderParameter(ParamWindStrength, wind.NearWindStrength);
+            _leafMaterial.SetShaderParameter(ParamWindLean, wind.LeanStrength);
+        }
+
+        if (_nearImpostorMaterial is not null)
+        {
+            _nearImpostorMaterial.SetShaderParameter(ParamWindDir, dir);
+            _nearImpostorMaterial.SetShaderParameter(ParamWindStrength, wind.MidWindStrength);
+            _nearImpostorMaterial.SetShaderParameter(ParamWindLean, wind.LeanStrength);
+        }
+
+        if (_midImpostorMaterial is not null)
+        {
+            _midImpostorMaterial.SetShaderParameter(ParamWindDir, dir);
+            _midImpostorMaterial.SetShaderParameter(ParamWindStrength, wind.MidWindStrength);
+            _midImpostorMaterial.SetShaderParameter(ParamWindLean, wind.LeanStrength);
+        }
+    }
+
+    public void UpdateWindTime(float windTime)
+    {
+        _trunkMaterial?.SetShaderParameter(ParamWindTime, windTime);
+        _leafMaterial?.SetShaderParameter(ParamWindTime, windTime);
+        _nearImpostorMaterial?.SetShaderParameter(ParamWindTime, windTime);
+        _midImpostorMaterial?.SetShaderParameter(ParamWindTime, windTime);
     }
 
     public bool Load()
@@ -156,6 +283,7 @@ public sealed class ForestAssets
             _nearLod0 = new ArrayMesh?[SpeciesCount];
             _nearImpostor = new ArrayMesh?[SpeciesCount];
             _mid = new ArrayMesh?[SpeciesCount];
+            _impostorColumns = Math.Max(SpeciesCount, _impostorAtlas.GetWidth() / 256);
             for (int i = 0; i < SpeciesCount; i++)
             {
                 _nearLod0[i] = BuildNear(_species[i], i);
@@ -163,8 +291,8 @@ public sealed class ForestAssets
                 // (6 tris) so steep angles never read as X-planes; Mid (1800-8000 m)
                 // is viewed at shallow angles and drops the cap (4 tris) to save
                 // ~130k triangles with identical spherical crown lighting.
-                _nearImpostor[i] = BuildMid(_species[i], i, _nearImpostorMaterial, sidePlanes: 2, topCap: true);
-                _mid[i] = BuildMid(_species[i], i, _midImpostorMaterial, sidePlanes: 2, topCap: false);
+                _nearImpostor[i] = BuildMid(_species[i], i, _impostorColumns, _nearImpostorMaterial, sidePlanes: 2, topCap: true);
+                _mid[i] = BuildMid(_species[i], i, _impostorColumns, _midImpostorMaterial, sidePlanes: 2, topCap: false);
                 if (_nearLod0[i] is not null)
                 {
                     if (_nearLod0[i]!.GetSurfaceCount() > 0)
@@ -177,6 +305,23 @@ public sealed class ForestAssets
                         _nearLod0[i]!.SurfaceSetMaterial(1, _leafMaterial);
                     }
                 }
+            }
+
+            if (_impostorColumns > PoplarAtlasColumn)
+            {
+                _poplarNearLod0 = BuildPoplarNear();
+                if (_poplarNearLod0.GetSurfaceCount() > 0)
+                {
+                    _poplarNearLod0.SurfaceSetMaterial(0, _trunkMaterial);
+                }
+
+                if (_poplarNearLod0.GetSurfaceCount() > 1)
+                {
+                    _poplarNearLod0.SurfaceSetMaterial(1, _leafMaterial);
+                }
+
+                _poplarNearImpostor = BuildPoplarMid(_nearImpostorMaterial, sidePlanes: 2, topCap: true);
+                _poplarMid = BuildPoplarMid(_midImpostorMaterial, sidePlanes: 2, topCap: false);
             }
 
             return true;
@@ -215,6 +360,7 @@ public sealed class ForestAssets
         "birch" => new Color(0.74f, 0.72f, 0.67f),
         "pine" => new Color(0.45f, 0.30f, 0.19f),
         "spruce" or "fir" => new Color(0.28f, 0.21f, 0.15f),
+        "poplar" => new Color(0.30f, 0.27f, 0.23f),
         _ => new Color(0.32f, 0.25f, 0.19f),
     };
 
@@ -421,10 +567,138 @@ public sealed class ForestAssets
         }
     }
 
+    /// <summary>
+    /// Procedural Lombardy poplar (Populus nigra 'Italica') near volumetric mesh:
+    /// tall narrow columnar flame silhouette (~25 m tall, ~4.2 m crown width),
+    /// short bole, steeply ascending limbs, and warm olive-green foliage reusing
+    /// leaf_atlas.png (spec 0017).
+    /// </summary>
+    private static ArrayMesh BuildPoplarNear()
+    {
+        var trunk = new SurfaceTool();
+        trunk.Begin(Mesh.PrimitiveType.Triangles);
+        var leaves = new SurfaceTool();
+        leaves.Begin(Mesh.PrimitiveType.Triangles);
+
+        var random = new Rng(0x7F4A7C15u);
+        const float height = 25.0f;
+        const float crownWidth = 4.2f;
+        const float halfW = crownWidth * 0.5f;
+        const float trunkHeight = height * 0.14f;
+        const float crownHeight = height - trunkHeight;
+        const float trunkRadius = 0.34f;
+        Color bark = BarkColour("poplar");
+        Color barkBase = new Color(bark.R * 0.72f, bark.G * 0.72f, bark.B * 0.72f);
+
+        AddTaperedCylinder(trunk, Vector3.Zero, new Vector3(0.0f, height * 0.88f, 0.0f),
+            trunkRadius, trunkRadius * 0.28f, 5, barkBase, bark);
+
+        // Steeply ascending fastigiate limbs tucked inside the narrow column.
+        for (int i = 0; i < 4; i++)
+        {
+            float angle = Mathf.Tau * (i + 0.25f * random.NextFloat()) / 4.0f;
+            float y0 = trunkHeight + crownHeight * (0.04f + 0.16f * i);
+            float reach = halfW * (0.36f + 0.12f * random.NextFloat());
+            var start = new Vector3(0.0f, y0, 0.0f);
+            var end = start + new Vector3(
+                Mathf.Cos(angle) * reach,
+                4.5f + 2.5f * random.NextFloat(),
+                Mathf.Sin(angle) * reach);
+            AddTaperedCylinder(trunk, start, end,
+                trunkRadius * 0.28f, trunkRadius * 0.10f, 3, bark, bark);
+        }
+
+        var crownCenter = new Vector3(0.0f, trunkHeight + crownHeight * 0.45f, 0.0f);
+        var tint = new Color(1.08f, 1.07f, 0.89f);
+
+        // Five stacked narrow vertical crown lobes forming the tapering flame column.
+        (float elevFrac, float widthFrac, float heightFrac)[] lobeSpecs =
+        {
+            (0.16f, 0.86f, 0.20f),
+            (0.36f, 1.00f, 0.22f),
+            (0.56f, 0.92f, 0.22f),
+            (0.76f, 0.72f, 0.20f),
+            (0.90f, 0.44f, 0.14f),
+        };
+        for (int i = 0; i < lobeSpecs.Length; i++)
+        {
+            (float elevFrac, float widthFrac, float heightFrac) = lobeSpecs[i];
+            float ang = i * 2.3999632f + random.NextFloat() * 0.3f;
+            float offR = halfW * 0.12f * widthFrac;
+            var center = new Vector3(
+                Mathf.Cos(ang) * offR,
+                trunkHeight + crownHeight * elevFrac,
+                Mathf.Sin(ang) * offR);
+            float rx = halfW * widthFrac * (0.94f + 0.12f * random.NextFloat());
+            float ry = crownHeight * heightFrac;
+            float rz = halfW * widthFrac * (0.94f + 0.12f * random.NextFloat());
+            int cell = i == 4 ? 0 : (i & 1);
+            AddVolumetricLobe(leaves, center, rx, ry, rz, crownCenter,
+                trunkHeight, height, halfW, cell, ref random, tint);
+        }
+
+        // Outer foliage tufts breaking the columnar outline while keeping narrow proportions.
+        const int tuftCount = 10;
+        for (int f = 0; f < tuftCount; f++)
+        {
+            float frac = (f + 0.5f) / tuftCount;
+            float elevFrac = 0.08f + 0.84f * frac;
+            float profile = MathF.Pow(MathF.Sin(MathF.PI * (0.14f + 0.84f * elevFrac)), 0.72f)
+                * (1.0f - 0.30f * elevFrac * elevFrac);
+            float ang = f * 2.3999632f + random.NextFloat() * 0.35f;
+            float rad = halfW * (0.52f + 0.36f * profile);
+            var pos = new Vector3(
+                Mathf.Cos(ang) * rad,
+                trunkHeight + crownHeight * elevFrac,
+                Mathf.Sin(ang) * rad);
+            Vector3 outDir = (pos - crownCenter).Normalized();
+            Vector3 cardNormal = (outDir * 0.78f + Vector3.Up * 0.48f).Normalized();
+            float cardSize = crownWidth * (0.68f - 0.22f * frac) * (0.92f + 0.16f * random.NextFloat());
+            int cell = (f & 1) == 0 ? 0 : 1;
+            AddCrownTuftCard(leaves, pos, cardNormal, cardSize, cardSize * 1.15f,
+                crownCenter, trunkHeight, height, halfW, cell,
+                random.NextFloat() * Mathf.Tau, tint);
+        }
+
+        var mesh = new ArrayMesh();
+        AddSurface(mesh, trunk, null);
+        AddSurface(mesh, leaves, null);
+        return mesh;
+    }
+
+    private ArrayMesh BuildPoplarMid(Material? material, int sidePlanes, bool topCap)
+    {
+        var tool = new SurfaceTool();
+        tool.Begin(Mesh.PrimitiveType.Triangles);
+        const float height = 25.0f;
+        const float width = 6.0f;
+        const float trunkHeight = height * 0.14f;
+        const float crownHeight = height - trunkHeight;
+        var crownCenter = new Vector3(0.0f, trunkHeight + crownHeight * 0.45f, 0.0f);
+
+        for (int p = 0; p < sidePlanes; p++)
+        {
+            float angle = p * (Mathf.Pi / sidePlanes);
+            var rightAxis = new Vector3(Mathf.Cos(angle), 0.0f, Mathf.Sin(angle));
+            AddImpostorSideQuad(tool, rightAxis, height, width, crownCenter, crownHeight,
+                PoplarAtlasColumn, _impostorColumns, view: p & 1);
+        }
+
+        if (topCap)
+        {
+            AddImpostorTopCap(tool, trunkHeight + crownHeight * 0.50f, 4.6f,
+                crownCenter, crownHeight, PoplarAtlasColumn, _impostorColumns);
+        }
+
+        var mesh = new ArrayMesh();
+        AddSurface(mesh, tool, material);
+        return mesh;
+    }
+
     private static void AddVolumetricLobe(
         SurfaceTool tool, Vector3 center, float rx, float ry, float rz,
         Vector3 crownCenter, float trunkHeight, float treeHeight, float crownHalfW,
-        int atlasCell, ref Rng random)
+        int atlasCell, ref Rng random, Color? tint = null)
     {
         const int sides = 5;
         (float uMin, float vMin, float uMax, float vMax) = AtlasCellUv(atlasCell, coreOnly: true);
@@ -452,13 +726,13 @@ public sealed class ForestAssets
         for (int i = 0; i < sides; i++)
         {
             int next = (i + 1) % sides;
-            EmitCrownVertex(tool, top, poleUv, crownCenter, trunkHeight, treeHeight, crownH, crownHalfW);
-            EmitCrownVertex(tool, ring[next], ringUv[next], crownCenter, trunkHeight, treeHeight, crownH, crownHalfW);
-            EmitCrownVertex(tool, ring[i], ringUv[i], crownCenter, trunkHeight, treeHeight, crownH, crownHalfW);
+            EmitCrownVertex(tool, top, poleUv, crownCenter, trunkHeight, treeHeight, crownH, crownHalfW, tint);
+            EmitCrownVertex(tool, ring[next], ringUv[next], crownCenter, trunkHeight, treeHeight, crownH, crownHalfW, tint);
+            EmitCrownVertex(tool, ring[i], ringUv[i], crownCenter, trunkHeight, treeHeight, crownH, crownHalfW, tint);
 
-            EmitCrownVertex(tool, bot, poleUv, crownCenter, trunkHeight, treeHeight, crownH, crownHalfW);
-            EmitCrownVertex(tool, ring[i], ringUv[i], crownCenter, trunkHeight, treeHeight, crownH, crownHalfW);
-            EmitCrownVertex(tool, ring[next], ringUv[next], crownCenter, trunkHeight, treeHeight, crownH, crownHalfW);
+            EmitCrownVertex(tool, bot, poleUv, crownCenter, trunkHeight, treeHeight, crownH, crownHalfW, tint);
+            EmitCrownVertex(tool, ring[i], ringUv[i], crownCenter, trunkHeight, treeHeight, crownH, crownHalfW, tint);
+            EmitCrownVertex(tool, ring[next], ringUv[next], crownCenter, trunkHeight, treeHeight, crownH, crownHalfW, tint);
         }
     }
 
@@ -501,7 +775,7 @@ public sealed class ForestAssets
         SurfaceTool tool, Vector3 centre, Vector3 cardNormal,
         float width, float height, Vector3 crownCenter,
         float trunkHeight, float treeHeight, float crownHalfW,
-        int atlasCell, float roll)
+        int atlasCell, float roll, Color? tint = null)
     {
         Vector3 helper = Mathf.Abs(cardNormal.Y) > 0.92f ? Vector3.Right : Vector3.Up;
         Vector3 right0 = cardNormal.Cross(helper).Normalized();
@@ -517,22 +791,25 @@ public sealed class ForestAssets
         Vector3 d = centre - right * (width * 0.5f) + up * (height * 0.5f);
 
         float crownH = treeHeight - trunkHeight;
-        EmitCrownVertex(tool, a, new Vector2(u0, v1), crownCenter, trunkHeight, treeHeight, crownH, crownHalfW);
-        EmitCrownVertex(tool, b, new Vector2(u1, v1), crownCenter, trunkHeight, treeHeight, crownH, crownHalfW);
-        EmitCrownVertex(tool, c, new Vector2(u1, v0), crownCenter, trunkHeight, treeHeight, crownH, crownHalfW);
-        EmitCrownVertex(tool, a, new Vector2(u0, v1), crownCenter, trunkHeight, treeHeight, crownH, crownHalfW);
-        EmitCrownVertex(tool, c, new Vector2(u1, v0), crownCenter, trunkHeight, treeHeight, crownH, crownHalfW);
-        EmitCrownVertex(tool, d, new Vector2(u0, v0), crownCenter, trunkHeight, treeHeight, crownH, crownHalfW);
+        EmitCrownVertex(tool, a, new Vector2(u0, v1), crownCenter, trunkHeight, treeHeight, crownH, crownHalfW, tint);
+        EmitCrownVertex(tool, b, new Vector2(u1, v1), crownCenter, trunkHeight, treeHeight, crownH, crownHalfW, tint);
+        EmitCrownVertex(tool, c, new Vector2(u1, v0), crownCenter, trunkHeight, treeHeight, crownH, crownHalfW, tint);
+        EmitCrownVertex(tool, a, new Vector2(u0, v1), crownCenter, trunkHeight, treeHeight, crownH, crownHalfW, tint);
+        EmitCrownVertex(tool, c, new Vector2(u1, v0), crownCenter, trunkHeight, treeHeight, crownH, crownHalfW, tint);
+        EmitCrownVertex(tool, d, new Vector2(u0, v0), crownCenter, trunkHeight, treeHeight, crownH, crownHalfW, tint);
     }
 
     private static void EmitCrownVertex(
         SurfaceTool tool, Vector3 pos, Vector2 uv, Vector3 crownCenter,
-        float trunkHeight, float treeHeight, float crownHeight, float crownHalfW)
+        float trunkHeight, float treeHeight, float crownHeight, float crownHalfW, Color? tint = null)
     {
         Vector3 normal = CrownNormal(pos, crownCenter, crownHeight);
         float radialFrac = MathF.Sqrt(pos.X * pos.X + pos.Z * pos.Z) / MathF.Max(1.0f, crownHalfW);
         float ao = CrownAo(pos.Y, trunkHeight, treeHeight, radialFrac);
-        AddVertex(tool, pos, normal, uv, new Color(ao, ao, ao));
+        Color c = tint is { } t
+            ? new Color(ao * t.R, ao * t.G, ao * t.B)
+            : new Color(ao, ao, ao);
+        AddVertex(tool, pos, normal, uv, c);
     }
 
     private static (float u0, float v0, float u1, float v1) AtlasCellUv(int atlasCell, bool coreOnly)
@@ -555,7 +832,7 @@ public sealed class ForestAssets
     /// lighting matches across the handover and steep top-down views read as round
     /// crowns rather than X-shaped crossed planes.
     /// </summary>
-    private static ArrayMesh BuildMid(ForestSpecies species, int speciesIndex,
+    private static ArrayMesh BuildMid(ForestSpecies species, int speciesIndex, int impostorColumns,
         Material? material, int sidePlanes, bool topCap)
     {
         var tool = new SurfaceTool();
@@ -575,7 +852,7 @@ public sealed class ForestAssets
             float angle = p * (Mathf.Pi / sidePlanes);
             var rightAxis = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle));
             AddImpostorSideQuad(tool, rightAxis, height, width, crownCenter, crownHeight,
-                speciesIndex, view: p & 1);
+                speciesIndex, impostorColumns, view: p & 1);
         }
 
         if (topCap)
@@ -583,7 +860,7 @@ public sealed class ForestAssets
             // Top-down horizontal crown cap (eliminates X-cross look and matches fuller 3D crowns).
             float capY = trunkHeight + crownHeight * (species.Id is "spruce" or "fir" ? 0.42f : 0.56f);
             float capSize = effectiveCrown * (species.Id is "spruce" or "fir" ? 1.12f : 1.22f);
-            AddImpostorTopCap(tool, capY, capSize, crownCenter, crownHeight, speciesIndex);
+            AddImpostorTopCap(tool, capY, capSize, crownCenter, crownHeight, speciesIndex, impostorColumns);
         }
 
         var mesh = new ArrayMesh();
@@ -593,14 +870,14 @@ public sealed class ForestAssets
 
     private static void AddImpostorSideQuad(
         SurfaceTool tool, Vector3 rightAxis, float height, float width,
-        Vector3 crownCenter, float crownHeight, int speciesIndex, int view)
+        Vector3 crownCenter, float crownHeight, int speciesIndex, int impostorColumns, int view)
     {
         Vector3 right = rightAxis * (width * 0.5f);
         Vector3 up = new Vector3(0, height, 0);
-        // Atlas layout: 1536 x 1280 = 6 cols x (512 side0 + 512 side1 + 256 top).
+        // Atlas layout: (impostorColumns * 256) x 1280 = N cols x (512 side0 + 512 side1 + 256 top).
         const float uPad = 0.002f;
-        float u0 = speciesIndex / (float)SpeciesCount + uPad;
-        float u1 = (speciesIndex + 1) / (float)SpeciesCount - uPad;
+        float u0 = speciesIndex / (float)impostorColumns + uPad;
+        float u1 = (speciesIndex + 1) / (float)impostorColumns - uPad;
         float v0 = view * 0.4f + 0.001f;
         float v1 = (view + 1) * 0.4f - 0.001f;
 
@@ -628,12 +905,12 @@ public sealed class ForestAssets
 
     private static void AddImpostorTopCap(
         SurfaceTool tool, float y, float size,
-        Vector3 crownCenter, float crownHeight, int speciesIndex)
+        Vector3 crownCenter, float crownHeight, int speciesIndex, int impostorColumns)
     {
         float h = size * 0.5f;
         const float uPad = 0.002f;
-        float u0 = speciesIndex / (float)SpeciesCount + uPad;
-        float u1 = (speciesIndex + 1) / (float)SpeciesCount - uPad;
+        float u0 = speciesIndex / (float)impostorColumns + uPad;
+        float u1 = (speciesIndex + 1) / (float)impostorColumns - uPad;
         const float v0 = 0.801f;
         const float v1 = 0.999f;
 
