@@ -85,10 +85,14 @@ public partial class Main : Node3D
     private CockpitPanel _cockpitPanel = null!;
     private HudEnginePanel _enginePanel = null!;
     private HudTelemetryGraphPanel _telemetryGraphPanel = null!;
+    private HudVisualCaptionsPanel _visualCaptionsPanel = null!;
     private Label _crosshair = null!;
     private Label _message = null!;
     private Camera3D _camera = null!;
     private Label _hud = null!;
+    private int _prevPlayerHitTotal;
+    private double _prevPlayerHealth = double.NaN;
+    private double _captionDeltaAccum;
 
     // Cockpit eye point, adjustable with PageUp/PageDown (metres above the CoG).
     private float _seatHeight = 0.72f;
@@ -591,6 +595,7 @@ public partial class Main : Node3D
         // Fewer full blocking collections while flying; the hot path allocates nothing.
         GCSettings.LatencyMode = GCLatencyMode.SustainedLowLatency;
         GameSettings.Load();
+        GameSettings.ApplyCommandLineOverrides(OS.GetCmdlineUserArgs());
         GameSettings.ApplyAudio();
         // Evidence captures run windowed even when the user normally plays fullscreen;
         // --resolution then decides the render size instead of the monitor. The flag
@@ -1503,6 +1508,7 @@ public partial class Main : Node3D
             () => _weatherVisual?.LatestSample);
         BuildHud();
         _hud.Scale = new Vector2(GameSettings.HudScale, GameSettings.HudScale);
+        ApplyHudAccessibilityStyle();
         BuildInGameMenu();
         // Pre-build the types this sortie can show (opponents, bomber/formation, perf-box
         // escort) so the first real instance is a cache hit, not a mid-flight hitch. The
@@ -1543,6 +1549,7 @@ public partial class Main : Node3D
             _cockpitPanel.Visible = false;
             _enginePanel.Visible = false;
             _telemetryGraphPanel.Visible = false;
+            _visualCaptionsPanel.Visible = false;
             TerrainLodCapture.Run(
                 this, terrainLodPlan, _terrain, _heightmap, _renderOrigin, _worldRoot, _camera,
                 (east, north) =>
@@ -2231,6 +2238,7 @@ public partial class Main : Node3D
             _message.Visible = false;
             _enginePanel.Visible = false;
             _telemetryGraphPanel.Visible = false;
+            _visualCaptionsPanel.Visible = false;
         }
         _viewRange.Tick(delta);
         if (_renderOrigin.Globe is { } rangeGlobe)
@@ -2715,6 +2723,7 @@ public partial class Main : Node3D
         EmitTelemetry(delta);
 
         // The HUD is not a hot path: update it at 10 Hz and reuse one builder.
+        _captionDeltaAccum += delta;
         _hudTimer += delta;
         if (_hudTimer < 0.1)
         {
@@ -2733,35 +2742,36 @@ public partial class Main : Node3D
         _message.Visible = HudMessagePolicy.ShouldShowBanner(
             _hudVisible, _playerDown, allBanditsDown, allBombersDown, missionOver,
             _replaying, _sim.Telemetry.OnGround, _tick);
+        AccessibilityPalette palette = GameSettings.CurrentPalette;
         if (_mission is { Failed: true })
         {
             _message.Text = "MISSION FAILED — R TO RETRY";
-            _message.AddThemeColorOverride("font_color", new Color(1.0f, 0.4f, 0.3f));
+            _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Danger));
         }
         else if (_mission is { Complete: true })
         {
             _message.Text = $"MISSION COMPLETE  {_mission.ElapsedText()} — R TO FLY AGAIN";
-            _message.AddThemeColorOverride("font_color", new Color(0.55f, 1.0f, 0.55f));
+            _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Friendly));
         }
         else if (!_replaying && _sim.Telemetry.OnGround && _tick > 30)
         {
             _message.Text = "HOLD W — EASE BACK AT 90-100 MPH";
-            _message.AddThemeColorOverride("font_color", new Color(0.95f, 0.86f, 0.55f));
+            _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Caution));
         }
         else if (_playerDown)
         {
             _message.Text = "SHOT DOWN — RESETTING";
-            _message.AddThemeColorOverride("font_color", new Color(1.0f, 0.4f, 0.3f));
+            _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Danger));
         }
         else if (allBombersDown)
         {
             _message.Text = "BOMBERS DOWN";
-            _message.AddThemeColorOverride("font_color", new Color(0.55f, 1.0f, 0.55f));
+            _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Friendly));
         }
         else if (allBanditsDown)
         {
             _message.Text = "ALL BANDITS DOWN";
-            _message.AddThemeColorOverride("font_color", new Color(0.55f, 1.0f, 0.55f));
+            _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Friendly));
         }
 
         UpdateHud();
@@ -3209,7 +3219,12 @@ public partial class Main : Node3D
         _hud.Text = _hudText.ToString();
         Vector2 hudViewport = GetViewport().GetVisibleRect().Size;
         _enginePanel.SyncFrom(
-            _sim, in _lastPlayerControls, GameSettings.HudScale, hudViewport);
+            _sim,
+            in _lastPlayerControls,
+            GameSettings.HudScale,
+            hudViewport,
+            GameSettings.ColorVision,
+            GameSettings.HudHighContrast);
         double frameMs = _graphMaxFrameMs > 0.0 ? _graphMaxFrameMs : _graphLastFrameMs;
         _graphMaxFrameMs = 0.0;
         TimeSpan gcTotal = GC.GetTotalPauseDuration();
@@ -3220,7 +3235,31 @@ public partial class Main : Node3D
             _sim.Telemetry,
             new FrameTimingSample(frameMs, _terrain.ResidentChunks, gcPauseMs),
             GameSettings.HudScale,
-            hudViewport);
+            hudViewport,
+            GameSettings.ColorVision,
+            GameSettings.HudHighContrast);
+
+        int currentHits = _playerTarget?.HitPointTotal ?? 0;
+        bool healthDropped = !double.IsNaN(_prevPlayerHealth) && _sim.Health < _prevPlayerHealth - 0.5;
+        bool damageHitTriggered = currentHits > _prevPlayerHitTotal || healthDropped;
+        _prevPlayerHitTotal = currentHits;
+        _prevPlayerHealth = _sim.Health;
+
+        double captionDt = _captionDeltaAccum;
+        _captionDeltaAccum = 0.0;
+        _visualCaptionsPanel.SyncFrom(
+            _sim,
+            _enginePanel.GaugeModel,
+            damageHitTriggered,
+            captionDt,
+            GameSettings.HudScale,
+            GameSettings.UiTextScale,
+            hudViewport,
+            GameSettings.ColorVision,
+            GameSettings.HudHighContrast);
+        bool paused = GetTree().Paused || (_inGameMenu is { IsOpen: true });
+        _visualCaptionsPanel.Visible = HudMessagePolicy.ShouldShowVisualCaptions(
+            _hudVisible, GameSettings.VisualCaptionsEnabled, paused, _visualCaptionsPanel.ActiveCount);
     }
 
     private static void AppendTrimAxis(
@@ -4744,6 +4783,10 @@ public partial class Main : Node3D
     {
         long handoffStart = Stopwatch.GetTimestamp();
         _structureCrashLogged = false;
+        _prevPlayerHitTotal = 0;
+        _prevPlayerHealth = double.NaN;
+        _captionDeltaAccum = 0.0;
+        _visualCaptionsPanel?.Reset();
         _aircraft?.ResetCombatFx();
         _fleetContrails?.ResetState();
         if (_replaying && _replayData is not null)
@@ -7382,6 +7425,9 @@ public partial class Main : Node3D
         _telemetryGraphPanel = new HudTelemetryGraphPanel();
         layer.AddChild(_telemetryGraphPanel);
 
+        _visualCaptionsPanel = new HudVisualCaptionsPanel();
+        layer.AddChild(_visualCaptionsPanel);
+
         _message = new Label
         {
             Text = "",
@@ -7397,6 +7443,68 @@ public partial class Main : Node3D
         layer.AddChild(_message);
     }
 
+    private void ApplyHudAccessibilityStyle()
+    {
+        AccessibilityPalette palette = GameSettings.CurrentPalette;
+        if (_hud is not null)
+        {
+            _hud.Scale = new Vector2(GameSettings.HudScale, GameSettings.HudScale);
+            _hud.AddThemeColorOverride(
+                "font_color",
+                GameSettings.HudHighContrast
+                    ? new Color(0.99f, 1.00f, 0.99f)
+                    : UiAccessibility.ToColor(palette.TextPrimary));
+            if (GameSettings.HudHighContrast)
+            {
+                _hud.AddThemeStyleboxOverride(
+                    "normal", UiAccessibility.CreateHudBackdropStyle(palette, highContrast: true, 8.0f, 5.0f));
+            }
+            else
+            {
+                _hud.RemoveThemeStyleboxOverride("normal");
+            }
+        }
+
+        if (_crosshair is not null)
+        {
+            _crosshair.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.TargetReticle));
+        }
+
+        if (_message is not null)
+        {
+            if (GameSettings.HudHighContrast)
+            {
+                _message.AddThemeStyleboxOverride(
+                    "normal", UiAccessibility.CreateHudBackdropStyle(palette, highContrast: true, 12.0f, 6.0f));
+            }
+            else
+            {
+                _message.RemoveThemeStyleboxOverride("normal");
+            }
+        }
+
+        _cockpitPanel?.ApplyAccessibility(GameSettings.ColorVision, GameSettings.HudHighContrast);
+        _enginePanel?.ApplyAccessibility(GameSettings.ColorVision, GameSettings.HudHighContrast);
+        _telemetryGraphPanel?.ApplyAccessibility(GameSettings.ColorVision, GameSettings.HudHighContrast);
+    }
+
+    private void OnInGameSettingsChanged()
+    {
+        ApplyHudAccessibilityStyle();
+        if (_sim is not null)
+        {
+            Vector2 viewport = GetViewport().GetVisibleRect().Size;
+            _enginePanel.SyncFrom(
+                _sim, in _lastPlayerControls, GameSettings.HudScale, viewport,
+                GameSettings.ColorVision, GameSettings.HudHighContrast);
+            _telemetryGraphPanel.RefreshPresentation(
+                GameSettings.HudScale, viewport, GameSettings.ColorVision, GameSettings.HudHighContrast);
+            _visualCaptionsPanel.RefreshPresentation(
+                GameSettings.HudScale, GameSettings.UiTextScale, viewport,
+                GameSettings.ColorVision, GameSettings.HudHighContrast);
+        }
+    }
+
     private void BuildInGameMenu()
     {
         _inGameMenu = new InGameMenu();
@@ -7410,6 +7518,7 @@ public partial class Main : Node3D
             ExitGame);
         _inGameMenu.Opened += PauseForMenu;
         _inGameMenu.Continued += ResumeFromMenu;
+        _inGameMenu.SettingsChanged += OnInGameSettingsChanged;
     }
 
     private void PauseForMenu()
@@ -7417,6 +7526,7 @@ public partial class Main : Node3D
         _stepClock.SetPaused(true);
         _enginePanel.Visible = false;
         _telemetryGraphPanel.Visible = false;
+        _visualCaptionsPanel.Visible = false;
         Input.MouseMode = Input.MouseModeEnum.Visible;
         GetTree().Paused = true;
     }
@@ -7453,12 +7563,18 @@ public partial class Main : Node3D
         {
             _telemetryGraphPanel.Visible = true;
             _telemetryGraphPanel.RefreshPresentation(
-                GameSettings.HudScale, GetViewport().GetVisibleRect().Size);
+                GameSettings.HudScale,
+                GetViewport().GetVisibleRect().Size,
+                GameSettings.ColorVision,
+                GameSettings.HudHighContrast);
         }
         else
         {
             _telemetryGraphPanel.Visible = showGraphs;
         }
+
+        _visualCaptionsPanel.Visible = HudMessagePolicy.ShouldShowVisualCaptions(
+            _hudVisible, GameSettings.VisualCaptionsEnabled, paused, _visualCaptionsPanel.ActiveCount);
     }
 
     private void RestartMission()

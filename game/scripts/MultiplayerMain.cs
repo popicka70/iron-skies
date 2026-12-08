@@ -90,7 +90,10 @@ public sealed partial class MultiplayerMain : Node3D
     private Label _hud = null!;
     private HudEnginePanel? _enginePanel;
     private HudTelemetryGraphPanel? _telemetryGraphPanel;
+    private HudVisualCaptionsPanel? _visualCaptionsPanel;
     private InGameMenu _inGameMenu = null!;
+    private double _prevLocalHealth = double.NaN;
+    private double _captionDeltaAccum;
     private Controls _lastControls = Controls.Neutral;
     private Controls _lastAppliedControls = Controls.Neutral;
     private Controls _heldControls = Controls.Neutral;
@@ -210,6 +213,7 @@ public sealed partial class MultiplayerMain : Node3D
     public override void _Ready()
     {
         GameSettings.Load();
+        GameSettings.ApplyCommandLineOverrides(OS.GetCmdlineUserArgs());
         GameSettings.ApplyAudio();
         if (!HasFlag("--server") && !HasFlag("--headless-client"))
         {
@@ -365,6 +369,7 @@ public sealed partial class MultiplayerMain : Node3D
         {
             BuildWorld();
             _hud.Scale = new Vector2(GameSettings.HudScale, GameSettings.HudScale);
+            ApplyHudAccessibilityStyle();
         }
 
         _clientDestructionState = new WorldDestructionState(LoadDestructionConfig());
@@ -618,6 +623,7 @@ public sealed partial class MultiplayerMain : Node3D
             _graphMaxFrameMs = _graphLastFrameMs;
         }
 
+        _captionDeltaAccum += delta;
         _hudTimer += delta;
         if (_hudTimer > 0.1)
         {
@@ -635,7 +641,9 @@ public sealed partial class MultiplayerMain : Node3D
                     _localSim.Telemetry,
                     new FrameTimingSample(frameMs, _terrain?.ResidentChunks ?? 0, gcPauseMs),
                     GameSettings.HudScale,
-                    GetViewport().GetVisibleRect().Size);
+                    GetViewport().GetVisibleRect().Size,
+                    GameSettings.ColorVision,
+                    GameSettings.HudHighContrast);
             }
         }
 
@@ -1423,6 +1431,9 @@ public sealed partial class MultiplayerMain : Node3D
         _telemetryGraphPanel = new HudTelemetryGraphPanel { Visible = false };
         layer.AddChild(_telemetryGraphPanel);
 
+        _visualCaptionsPanel = new HudVisualCaptionsPanel { Visible = false };
+        layer.AddChild(_visualCaptionsPanel);
+
         _crosshair = new Label
         {
             Text = "+",
@@ -1462,6 +1473,69 @@ public sealed partial class MultiplayerMain : Node3D
             ExitGame);
         _inGameMenu.Opened += OnInGameMenuOpened;
         _inGameMenu.Continued += OnInGameMenuContinued;
+        _inGameMenu.SettingsChanged += OnInGameSettingsChanged;
+    }
+
+    private void ApplyHudAccessibilityStyle()
+    {
+        AccessibilityPalette palette = GameSettings.CurrentPalette;
+        if (_hud is not null)
+        {
+            _hud.Scale = new Vector2(GameSettings.HudScale, GameSettings.HudScale);
+            _hud.AddThemeColorOverride(
+                "font_color",
+                GameSettings.HudHighContrast
+                    ? new Color(0.99f, 1.00f, 0.99f)
+                    : UiAccessibility.ToColor(palette.TextPrimary));
+            if (GameSettings.HudHighContrast)
+            {
+                _hud.AddThemeStyleboxOverride(
+                    "normal", UiAccessibility.CreateHudBackdropStyle(palette, highContrast: true, 8.0f, 5.0f));
+            }
+            else
+            {
+                _hud.RemoveThemeStyleboxOverride("normal");
+            }
+        }
+
+        if (_crosshair is not null)
+        {
+            _crosshair.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.TargetReticle));
+        }
+
+        if (_message is not null)
+        {
+            _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Danger));
+            if (GameSettings.HudHighContrast)
+            {
+                _message.AddThemeStyleboxOverride(
+                    "normal", UiAccessibility.CreateHudBackdropStyle(palette, highContrast: true, 12.0f, 6.0f));
+            }
+            else
+            {
+                _message.RemoveThemeStyleboxOverride("normal");
+            }
+        }
+
+        _enginePanel?.ApplyAccessibility(GameSettings.ColorVision, GameSettings.HudHighContrast);
+        _telemetryGraphPanel?.ApplyAccessibility(GameSettings.ColorVision, GameSettings.HudHighContrast);
+    }
+
+    private void OnInGameSettingsChanged()
+    {
+        ApplyHudAccessibilityStyle();
+        if (_localSim is not null)
+        {
+            Vector2 viewport = GetViewport().GetVisibleRect().Size;
+            _enginePanel?.SyncFrom(
+                _localSim, in _lastAppliedControls, GameSettings.HudScale, viewport,
+                GameSettings.ColorVision, GameSettings.HudHighContrast);
+            _telemetryGraphPanel?.RefreshPresentation(
+                GameSettings.HudScale, viewport, GameSettings.ColorVision, GameSettings.HudHighContrast);
+            _visualCaptionsPanel?.RefreshPresentation(
+                GameSettings.HudScale, GameSettings.UiTextScale, viewport,
+                GameSettings.ColorVision, GameSettings.HudHighContrast);
+        }
     }
 
     private static void ResumeNoOp()
@@ -1479,6 +1553,10 @@ public sealed partial class MultiplayerMain : Node3D
         if (_telemetryGraphPanel is not null)
         {
             _telemetryGraphPanel.Visible = false;
+        }
+        if (_visualCaptionsPanel is not null)
+        {
+            _visualCaptionsPanel.Visible = false;
         }
         Input.MouseMode = Input.MouseModeEnum.Visible;
         GD.Print($"[menu] multiplayer opened paused={GetTree().Paused} " +
@@ -1918,12 +1996,22 @@ public sealed partial class MultiplayerMain : Node3D
             {
                 _telemetryGraphPanel.Visible = true;
                 _telemetryGraphPanel.RefreshPresentation(
-                    GameSettings.HudScale, GetViewport().GetVisibleRect().Size);
+                    GameSettings.HudScale,
+                    GetViewport().GetVisibleRect().Size,
+                    GameSettings.ColorVision,
+                    GameSettings.HudHighContrast);
             }
             else
             {
                 _telemetryGraphPanel.Visible = showGraphs;
             }
+        }
+        if (_visualCaptionsPanel is not null)
+        {
+            _visualCaptionsPanel.Visible = _hasWelcome
+                && HudMessagePolicy.ShouldShowVisualCaptions(
+                    _hudVisible, GameSettings.VisualCaptionsEnabled,
+                    _inGameMenu.IsOpen || GetTree().Paused, _visualCaptionsPanel.ActiveCount);
         }
 
         Vector3 position = SimBridge.ToGodot(
@@ -1996,6 +2084,10 @@ public sealed partial class MultiplayerMain : Node3D
             {
                 _telemetryGraphPanel.Visible = false;
             }
+            if (_visualCaptionsPanel is not null)
+            {
+                _visualCaptionsPanel.Visible = false;
+            }
             _hudText.Append("Connecting to ").Append(_serverAddress).Append(':').Append(_port).Append("\n\n");
             _hudText.Append(
                 "W/S throttle   arrows pitch/roll   A/D rudder   Space fire   C view   X extinguish");
@@ -2012,6 +2104,10 @@ public sealed partial class MultiplayerMain : Node3D
             if (_telemetryGraphPanel is not null)
             {
                 _telemetryGraphPanel.Visible = false;
+            }
+            if (_visualCaptionsPanel is not null)
+            {
+                _visualCaptionsPanel.Visible = false;
             }
             _hudText.Append("Connected; waiting for spawn...\n");
             _hud.Text = _hudText.ToString();
@@ -2081,15 +2177,44 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         _hudText.Append("\n\nW/S throttle  Space fire  C view  F flaps  G gear  B brakes  E trim ,/.  A trim Shift+,/.  R trim Ctrl+,/.  Z reset  T release  Y jettison  H HUD  F9 eng  F10 graphs");
+        Vector2 viewport = GetViewport().GetVisibleRect().Size;
         _hud.Text = _hudText.ToString();
         _enginePanel?.SyncFrom(
-            _localSim, in _lastAppliedControls, GameSettings.HudScale, GetViewport().GetVisibleRect().Size);
+            _localSim,
+            in _lastAppliedControls,
+            GameSettings.HudScale,
+            viewport,
+            GameSettings.ColorVision,
+            GameSettings.HudHighContrast);
+
+        if (_visualCaptionsPanel is not null)
+        {
+            bool healthDropped = !double.IsNaN(_prevLocalHealth) && _localSim.Health < _prevLocalHealth - 0.5;
+            _prevLocalHealth = _localSim.Health;
+            double captionDt = _captionDeltaAccum;
+            _captionDeltaAccum = 0.0;
+            _visualCaptionsPanel.SyncFrom(
+                _localSim,
+                _enginePanel?.GaugeModel,
+                healthDropped,
+                captionDt,
+                GameSettings.HudScale,
+                GameSettings.UiTextScale,
+                viewport,
+                GameSettings.ColorVision,
+                GameSettings.HudHighContrast);
+            _visualCaptionsPanel.Visible = _hasWelcome
+                && HudMessagePolicy.ShouldShowVisualCaptions(
+                    _hudVisible, GameSettings.VisualCaptionsEnabled,
+                    _inGameMenu.IsOpen || GetTree().Paused, _visualCaptionsPanel.ActiveCount);
+        }
 
         bool dead = _localSim.Health <= 0.0;
-        _message.Visible = dead;
+        _message.Visible = _hudVisible && dead;
         if (dead)
         {
             _message.Text = "SHOT DOWN — respawning";
+            _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(GameSettings.CurrentPalette.Danger));
         }
     }
 
