@@ -1,38 +1,48 @@
 Iron Skies Messerschmitt Me 262 A-1a model and textures
 =======================================================
 
-The glTF models, textures and Blender source under
-game/assets/aircraft/me262-a1a/ and art/aircraft/me262-a1a/ are an adaptation:
-their outlines are traced from
+Exterior model and textures (Protected — ADR-0015):
+----------------------------------------------------
+The exterior glTF models (`me262-a1a_lod0.glb`, `me262-a1a_lod1.glb`,
+`me262-a1a_lod2.glb`), `imposter.png`, 4K procedural PBR textures
+(`me262_paint_albedo.png`, `me262_camo_normal.png`, `me262_camo_orm.png`,
+`me262_camo_ao.png`), and Blender exterior source/scripts
+(`art/aircraft/me262-a1a/me262-a1a.blend`, `tools/blender/build_me262.py`,
+`tools/blender/build_me262_skin.py`) are **Protected** (all rights reserved;
+see `LICENSE-ASSETS.md` per ADR-0015).
+
+Base mesh provenance:
+The exterior geometry is adapted by Iron Skies (`tools/blender/build_me262.py`)
+from the CC0 1.0 Public Domain Dedication Messerschmitt Me 262 A-2a base mesh:
+
+  "Messerschmitt Me 262 A-2a" by mgg8 ("airmuseums")
+  `art/reference-models/me262-a2a-mgg8/messerschmitt_me_262_a-2a.glb`
+  Licence: CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)
+
+Modifications: converted to the Me 262 A-1a fighter configuration (4 × 30 mm
+MK 108 cannon ports/muzzles and ventral ejection chutes, Jumo 004B nacelles
+with Riedel starter cones, 32-blade compressor faces and Zwiebel exhaust
+cones, recessed RLM 02 main and nose wheel wells, clear blown canopy split
+into fixed `Canopy` + opening `CanopyHood`), 3D decals/swastikas stripped,
+aligned to the Iron Skies Me 262 A-1a datum and `me262-a1a_cockpit.glb`,
+and repacked into an original 4K UV atlas. All textures and markings are 100%
+original procedural PBR artwork (`tools/blender/build_me262_skin.py`) for
+Me 262 A-1a/R7 W.Nr. 500071 "White 3", 9./JG 7, April 1945 (generic
+Balkenkreuz only, zero swastikas).
+
+Hero cockpit (`me262-a1a_cockpit.glb`, recorded CC BY-SA 4.0 exception):
+------------------------------------------------------------------------
+`game/assets/aircraft/me262-a1a/model/me262-a1a_cockpit.glb` and its builder
+`tools/blender/build_me262_cockpit.py` remain licensed under Creative Commons
+Attribution-ShareAlike 4.0 International (CC BY-SA 4.0,
+https://creativecommons.org/licenses/by-sa/4.0/) because the cockpit canopy
+frame datum derives from:
 
   "Messerschmitt Me 262 Schwalbe 3D drawing" by Voytek S,
   https://commons.wikimedia.org/wiki/File:Messerschmitt_Me_262_Schwalbe_3d_drawing.svg
   licensed CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/)
   and multi-licensed GFDL 1.2 or later / CC BY-SA 2.5, 2.0, 1.0.
 
-Licence: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
-https://creativecommons.org/licenses/by-sa/4.0/
-
-Attribution: "Iron Skies contributors, CC BY-SA 4.0; outlines after Voytek S,
-Wikimedia Commons, CC BY-SA 3.0."
-
-This is a recorded licence exception (spec 0011 W2-07 rework): no public-domain
-dimensioned three-view of the production Me 262 A-1a was usable. The U.S.
-Army-Navy Journal of Recognition panel of September-December 1944 (public
-domain) is a crude wartime sketch - measured on its own mask its outer wing
-leading edge sweeps 0.92 m over 3.4 m (15 deg) against the published 18.5 deg,
-with short nacelles and a rectangular tailplane, and a model built from it reads
-as a straight-winged plank. The Polish 1945 recognition card (public domain,
-Polona) prints span 12.27 m / length 10.87 m and is equally stylised. The USAAF
-Me-262 A-1 Pilot's Handbook F-SU-1111-ND (Wright Field, 10 January 1946, public
-domain) has no general-arrangement three-view, and the T-2 Evaluation of the
-Me-262 F-TR-1133-ND (Project NAD-29, February 1947, public domain) is not
-retrievable from DTIC (ADA800524 serves an HTML consent page). German
-Flugzeug-Handbuch drawings (1944-45) are not public domain in the United States
-(URAA restoration) and the project's licence rules do not cover German wartime
-corporate/government works. The reference drawing itself is kept in
-docs/art/reference/me262-a1a/ with its own .LICENSE and is not shipped.
-
-Paint is original data (art/aircraft/me262-a1a/scheme.json) for Me 262 A-1a/R7
-W.Nr. 500071 "White 3", 9./JG 7, April 1945; generic Balkenkreuz only, no tail
-swastika (repo rule).
+Attribution: "Iron Skies contributors, CC BY-SA 4.0; cockpit canopy datum
+after Voytek S, Wikimedia Commons, CC BY-SA 3.0."
+The reference drawing in `docs/art/reference/me262-a1a/` is not shipped.
