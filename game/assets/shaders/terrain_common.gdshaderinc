@@ -38,6 +38,9 @@ uniform vec3 canopy_floor_broadleaf_tint = vec3(0.36, 0.47, 0.28);
 uniform vec3 canopy_floor_conifer_tint = vec3(0.24, 0.36, 0.24);
 uniform float canopy_broadleaf_cov_scale = 1.0;
 uniform float canopy_floor_broadleaf_scale = 1.0;
+uniform float canopy_night_desat = 0.0;
+uniform float canopy_night_gain = 1.0;
+uniform vec3 canopy_night_tint = vec3(1.0, 1.0, 1.0);
 // Sea/water correction mask (spec 0010): R = land below sea level,
 // G = 1944 water override. Nearest filtering keeps classes from blending.
 uniform sampler2D mask_tex : filter_nearest_mipmap, repeat_disable;
@@ -470,7 +473,12 @@ void fragment() {
                             0.55 * canopy_winter_amount * (1.0 - needles));
                     }
                     // Keep the underlying photograph's colour and higher-resolution detail.
-                    detailed = mix(albedo, canopy_base * tint, season_cov);
+                    vec3 canopy_shaded = canopy_base * tint;
+                    if (canopy_night_desat > 0.001 || canopy_night_gain < 0.999) {
+                        float c_lum = dot(canopy_shaded, vec3(0.24, 0.66, 0.10));
+                        canopy_shaded = mix(canopy_shaded, vec3(c_lum), canopy_night_desat) * canopy_night_tint * canopy_night_gain;
+                    }
+                    detailed = mix(albedo, canopy_shaded, season_cov);
                     float footprint2 = max(dot(forest_dx, forest_dx), dot(forest_dy, forest_dy))
                         * (16000.0 * 16000.0 / (14.0 * 14.0));
                     float crown_weight = season_cov * (1.0 - smoothstep(0.20, 2.10, footprint2));
@@ -516,7 +524,12 @@ void fragment() {
                 coarse_base = mix(albedo, vec3(grey) * vec3(1.06, 0.98, 0.88),
                     0.55 * canopy_winter_amount * (1.0 - canopy.b));
             }
-            albedo = mix(albedo, coarse_base * tint, canopy_edge * 0.90);
+            vec3 coarse_shaded = coarse_base * tint;
+            if (canopy_night_desat > 0.001 || canopy_night_gain < 0.999) {
+                float cc_lum = dot(coarse_shaded, vec3(0.24, 0.66, 0.10));
+                coarse_shaded = mix(coarse_shaded, vec3(cc_lum), canopy_night_desat) * canopy_night_tint * canopy_night_gain;
+            }
+            albedo = mix(albedo, coarse_shaded, canopy_edge * 0.90);
         }
         albedo = mix(albedo, detailed, forest_weight);
         canopy_edge = mix(canopy_edge, detail_coverage, forest_weight);
@@ -552,7 +565,12 @@ void fragment() {
                     floor_base = mix(albedo, vec3(grey) * vec3(1.12, 1.02, 0.90),
                         0.78 * canopy_winter_amount * (1.0 - needles));
                 }
-                albedo = mix(albedo, floor_base * floor_tint * dapple, under_w);
+                vec3 floor_shaded = floor_base * floor_tint * dapple;
+                if (canopy_night_desat > 0.001 || canopy_night_gain < 0.999) {
+                    float fl_lum = dot(floor_shaded, vec3(0.24, 0.66, 0.10));
+                    floor_shaded = mix(floor_shaded, vec3(fl_lum), canopy_night_desat) * canopy_night_tint * canopy_night_gain;
+                }
+                albedo = mix(albedo, floor_shaded, under_w);
                 canopy_edge = max(canopy_edge, under_w);
             }
         }

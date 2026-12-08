@@ -72,7 +72,7 @@ public sealed partial class Cloudscape : Node3D
         material.SetShaderParameter("sky_horizon", SkyAtmosphereApplier.ToColor(state.SkyHorizonColor));
         material.SetShaderParameter("sky_solar_horizon", SkyAtmosphereApplier.ToColor(state.SkySolarHorizonColor));
         material.SetShaderParameter("sky_antisolar_horizon", SkyAtmosphereApplier.ToColor(state.SkyAntiSolarHorizonColor));
-        material.SetShaderParameter("low_sun_weight", state.LowSunFactor);
+        material.SetShaderParameter("low_sun_weight", state.LowSunFactor * (1.0f - state.NightFactor));
         return material;
     }
 

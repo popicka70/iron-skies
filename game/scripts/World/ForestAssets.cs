@@ -69,6 +69,12 @@ public sealed class ForestAssets
     private static readonly StringName ParamSeasonMode = "season_mode";
     private static readonly StringName ParamAutumnAmount = "autumn_amount";
     private static readonly StringName ParamWinterAmount = "winter_amount";
+    private static readonly StringName ParamFoliageDesat = "foliage_desaturate";
+    private static readonly StringName ParamFoliageTint = "foliage_tint";
+    private static readonly StringName ParamNightGain = "night_gain";
+    private static readonly StringName ParamShadowFadeStart = "shadow_fade_start";
+    private static readonly StringName ParamShadowFadeEnd = "shadow_fade_end";
+    private static readonly StringName ParamShadowAlphaScissor = "shadow_alpha_scissor";
     private ArrayMesh?[] _nearLod0 = Array.Empty<ArrayMesh?>();
     private ArrayMesh?[] _nearImpostor = Array.Empty<ArrayMesh?>();
     private ArrayMesh?[] _mid = Array.Empty<ArrayMesh?>();
@@ -218,6 +224,54 @@ public sealed class ForestAssets
         _leafMaterial?.SetShaderParameter(ParamWindTime, windTime);
         _nearImpostorMaterial?.SetShaderParameter(ParamWindTime, windTime);
         _midImpostorMaterial?.SetShaderParameter(ParamWindTime, windTime);
+    }
+
+    public void SetLighting(in ForestLightingState lighting)
+    {
+        var tint = new Vector3(lighting.FoliageTintR, lighting.FoliageTintG, lighting.FoliageTintB);
+        if (_trunkMaterial is not null)
+        {
+            _trunkMaterial.SetShaderParameter(ParamFoliageDesat, lighting.FoliageDesaturation);
+            _trunkMaterial.SetShaderParameter(ParamFoliageTint, tint);
+            _trunkMaterial.SetShaderParameter(ParamNightGain, lighting.TrunkGain);
+        }
+
+        if (_leafMaterial is not null)
+        {
+            _leafMaterial.SetShaderParameter(ParamFoliageDesat, lighting.FoliageDesaturation);
+            _leafMaterial.SetShaderParameter(ParamFoliageTint, tint);
+            _leafMaterial.SetShaderParameter(ParamNightGain, lighting.NearCrownGain);
+        }
+
+        if (_nearImpostorMaterial is not null)
+        {
+            _nearImpostorMaterial.SetShaderParameter(ParamFoliageDesat, lighting.FoliageDesaturation);
+            _nearImpostorMaterial.SetShaderParameter(ParamFoliageTint, tint);
+            _nearImpostorMaterial.SetShaderParameter(ParamNightGain, lighting.NearImpostorGain);
+        }
+
+        if (_midImpostorMaterial is not null)
+        {
+            _midImpostorMaterial.SetShaderParameter(ParamFoliageDesat, lighting.FoliageDesaturation);
+            _midImpostorMaterial.SetShaderParameter(ParamFoliageTint, tint);
+            _midImpostorMaterial.SetShaderParameter(ParamNightGain, lighting.MidBillboardGain);
+        }
+    }
+
+    public void SetShadowParams(in ForestShadowParams shadows)
+    {
+        if (_trunkMaterial is not null)
+        {
+            _trunkMaterial.SetShaderParameter(ParamShadowFadeStart, shadows.FadeStartMeters);
+            _trunkMaterial.SetShaderParameter(ParamShadowFadeEnd, shadows.ShadowCullDistanceMeters);
+        }
+
+        if (_leafMaterial is not null)
+        {
+            _leafMaterial.SetShaderParameter(ParamShadowFadeStart, shadows.FadeStartMeters);
+            _leafMaterial.SetShaderParameter(ParamShadowFadeEnd, shadows.ShadowCullDistanceMeters);
+            _leafMaterial.SetShaderParameter(ParamShadowAlphaScissor, shadows.AlphaScissor);
+        }
     }
 
     public bool Load()

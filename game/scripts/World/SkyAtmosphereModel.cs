@@ -118,17 +118,17 @@ public static class SkyAtmosphereModel
 
     // Moonlit night anchor (<= -5.5 deg solar elevation).
     private static readonly Rgb NightLightColor = new(0.64f, 0.77f, 1.00f);
-    private const float NightLightEnergy = 0.16f;
-    private static readonly Rgb NightMoonDisc = new(0.82f, 0.88f, 1.00f);
-    private static readonly Rgb NightSkyTop = new(0.014f, 0.024f, 0.064f);
-    private static readonly Rgb NightSkyHorizon = new(0.044f, 0.064f, 0.122f);
-    private static readonly Rgb NightSolarHorizon = new(0.056f, 0.070f, 0.128f);
-    private static readonly Rgb NightAntiSolarHorizon = new(0.030f, 0.044f, 0.088f);
-    private static readonly Rgb NightGroundBottom = new(0.012f, 0.015f, 0.022f);
-    private static readonly Rgb NightGroundHorizon = new(0.038f, 0.054f, 0.100f);
-    private static readonly Rgb NightFogColor = new(0.040f, 0.058f, 0.108f);
-    private static readonly Rgb NightCloudTint = new(0.22f, 0.27f, 0.38f);
-    private const float NightAmbientContribution = 0.84f;
+    private const float NightLightEnergy = 0.22f;
+    private static readonly Rgb NightMoonDisc = new(0.84f, 0.90f, 1.00f);
+    private static readonly Rgb NightSkyTop = new(0.022f, 0.036f, 0.092f);
+    private static readonly Rgb NightSkyHorizon = new(0.062f, 0.088f, 0.165f);
+    private static readonly Rgb NightSolarHorizon = new(0.072f, 0.092f, 0.168f);
+    private static readonly Rgb NightAntiSolarHorizon = new(0.044f, 0.064f, 0.125f);
+    private static readonly Rgb NightGroundBottom = new(0.018f, 0.024f, 0.038f);
+    private static readonly Rgb NightGroundHorizon = new(0.054f, 0.076f, 0.138f);
+    private static readonly Rgb NightFogColor = new(0.056f, 0.078f, 0.145f);
+    private static readonly Rgb NightCloudTint = new(0.26f, 0.32f, 0.44f);
+    private const float NightAmbientContribution = 0.86f;
 
     /// <summary>
     /// Active scene atmosphere state (updated by Main / MultiplayerMain / Gallery so

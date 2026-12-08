@@ -107,9 +107,9 @@ public static class ForestVisualParams
     /// <summary>Baseline calm ambient sway strength matching <c>tree_impostor.gdshader</c> on main.</summary>
     public const float DefaultMidWindStrength = 0.035f;
 
-    public const float DefaultShadowFadeStartMeters = 380.0f;
+    public const float DefaultShadowFadeStartMeters = 320.0f;
     public const float DefaultShadowFadeEndMeters = 520.0f;
-    public const float DefaultShadowCullDistanceMeters = 480.0f;
+    public const float DefaultShadowCullDistanceMeters = 420.0f;
     public const float DefaultShadowAlphaScissor = 0.44f;
     public const double MaxShadowAglMeters = 1200.0;
     public const float DaylightThresholdDegrees = 16.0f;
@@ -363,12 +363,12 @@ public static class ForestVisualParams
         double tintG = 1.0 - 0.14 * night;
         double tintB = 1.0 + 0.08 * night;
 
-        double nearCrownGain = 1.0 - 0.24 * night;
-        double nearImpostorGain = 1.0 - 0.08 * lowSun - 0.34 * night;
-        double midBillboardGain = 1.0 - 0.10 * lowSun - 0.38 * night;
-        double trunkGain = 1.0 - 0.06 * lowSun - 0.22 * night;
+        double nearCrownGain = 1.0 - 0.16 * night;
+        double nearImpostorGain = 1.0 - 0.08 * lowSun - 0.24 * night;
+        double midBillboardGain = 1.0 - 0.10 * lowSun - 0.28 * night;
+        double trunkGain = 1.0 - 0.06 * lowSun - 0.18 * night;
         double canopyDesat = 0.08 * lowSun + 0.52 * night;
-        double canopyGain = 1.0 - 0.18 * night;
+        double canopyGain = 1.0 - 0.10 * night;
 
         return new ForestLightingState(
             LowSunAmount: (float)lowSun,

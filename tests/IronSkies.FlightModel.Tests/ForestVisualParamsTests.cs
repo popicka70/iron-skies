@@ -223,8 +223,8 @@ public sealed class ForestVisualParamsTests
         Assert.True(lowDay.Enabled);
         Assert.InRange(lowDay.ShadowCullDistanceMeters, 400.0f, 600.0f);
         Assert.InRange(lowDay.AlphaScissor, 0.35f, 0.55f);
-        Assert.Equal(380.0f, lowDay.FadeStartMeters);
-        Assert.Equal(520.0f, lowDay.FadeEndMeters);
+        Assert.Equal(ForestVisualParams.DefaultShadowFadeStartMeters, lowDay.FadeStartMeters);
+        Assert.Equal(ForestVisualParams.DefaultShadowFadeEndMeters, lowDay.FadeEndMeters);
 
         ForestShadowParams lowMoon = ForestVisualParams.ComputeShadowParams(true, 150.0, 0.16f);
         Assert.True(lowMoon.Enabled);
