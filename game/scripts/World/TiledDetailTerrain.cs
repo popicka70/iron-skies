@@ -362,28 +362,11 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
         int tileX = TileIndexEast(eastMeters);
         int tileY = TileIndexNorth(northMeters);
         double weight;
-        if (_full)
-        {
-            weight = 1.0;
-        }
-        else
-        {
-            if (_focusTileX < 0)
-            {
-                return _base.HeightAt(eastMeters, northMeters);
-            }
-
-            weight = RingWeight(eastMeters, northMeters);
-            if (weight <= 0.0)
-            {
-                return _base.HeightAt(eastMeters, northMeters);
-            }
-        }
-
         int key = Key(tileX, tileY);
         Tile? tile;
         if (_full)
         {
+            weight = 1.0;
             _fullLock.EnterReadLock();
             try
             {
@@ -428,9 +411,26 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
                 }
             }
         }
-        else if (!_tiles.TryGetValue(key, out tile))
+        else
         {
-            return _base.HeightAt(eastMeters, northMeters);
+            _fullLock.EnterReadLock();
+            try
+            {
+                if (_focusTileX < 0)
+                {
+                    return _base.HeightAt(eastMeters, northMeters);
+                }
+
+                weight = RingWeight(eastMeters, northMeters);
+                if (weight <= 0.0 || !_tiles.TryGetValue(key, out tile))
+                {
+                    return _base.HeightAt(eastMeters, northMeters);
+                }
+            }
+            finally
+            {
+                _fullLock.ExitReadLock();
+            }
         }
 
         double tileHeight = SampleTile(tile, tileX, tileY, eastMeters, northMeters);
@@ -470,8 +470,17 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
         int tileY = TileIndexNorth(northMeters);
         if (tileX != _focusTileX || tileY != _focusTileY)
         {
-            _focusTileX = tileX;
-            _focusTileY = tileY;
+            _fullLock.EnterWriteLock();
+            try
+            {
+                _focusTileX = tileX;
+                _focusTileY = tileY;
+            }
+            finally
+            {
+                _fullLock.ExitWriteLock();
+            }
+
             FocusTileChanged = true;
             RebuildDesired();
             RequestOrtho(tileX, tileY);
@@ -532,19 +541,35 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
                         continue;
                     }
 
-                    _tiles[key] = new Tile
+                    _fullLock.EnterWriteLock();
+                    try
                     {
-                        Samples = decoded[idx]!,
-                        Entry = entry,
-                        LastUsed = _clock,
-                    };
+                        _tiles[key] = new Tile
+                        {
+                            Samples = decoded[idx]!,
+                            Entry = entry,
+                            LastUsed = _clock,
+                        };
+                    }
+                    finally
+                    {
+                        _fullLock.ExitWriteLock();
+                    }
                     _pendingHeight.Remove(key);
                     _changes.Add(new DetailTileChange(entry.X, entry.Y, true));
                 }
             }
             else if (missing.Count == 1)
             {
-                LoadTile(missing[0]);
+                _fullLock.EnterWriteLock();
+                try
+                {
+                    LoadTile(missing[0]);
+                }
+                finally
+                {
+                    _fullLock.ExitWriteLock();
+                }
             }
 
             return _changes.Count > 0 || FocusTileChanged || DetailOrthoChanged;
@@ -963,7 +988,15 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
                 Entry = result.Entry,
                 LastUsed = _clock,
             };
-            _tiles[key] = tile;
+            _fullLock.EnterWriteLock();
+            try
+            {
+                _tiles[key] = tile;
+            }
+            finally
+            {
+                _fullLock.ExitWriteLock();
+            }
 
             double latency = ElapsedMilliseconds(result.QueuedTimestamp);
             if (needed)
@@ -1188,12 +1221,23 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
             }
         }
 
-        foreach (int key in _unload)
+        if (_unload.Count > 0)
         {
-            if (_tiles.Remove(key, out Tile? tile))
+            _fullLock.EnterWriteLock();
+            try
             {
-                _changes.Add(new DetailTileChange(
-                    tile.Entry.X, tile.Entry.Y, false));
+                foreach (int key in _unload)
+                {
+                    if (_tiles.Remove(key, out Tile? tile))
+                    {
+                        _changes.Add(new DetailTileChange(
+                            tile.Entry.X, tile.Entry.Y, false));
+                    }
+                }
+            }
+            finally
+            {
+                _fullLock.ExitWriteLock();
             }
         }
     }

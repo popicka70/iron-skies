@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using Godot;
 using IronSkies.FlightModel.Math;
@@ -36,6 +38,8 @@ public sealed partial class TerrainWorld : Node3D
     private const float ChunkLiftMeters = 0.35f;
     public const double DefaultViewRangeMeters = 100_000.0;
     private const int BuildsPerUpdate = 8;
+    private const int MaxInFlightChunks = 6;
+    private const double ChunkApplyBudgetMilliseconds = 2.5;
     private const double HitchThresholdSeconds = 0.05;
     private const double SlowFocusUpdateMilliseconds = 16.0;
 
@@ -57,6 +61,13 @@ public sealed partial class TerrainWorld : Node3D
     private readonly List<Vector2I> _removals = new(64);
     private readonly List<Inset> _insets = new();
     private readonly Dictionary<string, Inset> _insetCache = new();
+    private readonly Dictionary<string, (TerrainLayer Layer, Task<Image?> Task)> _pendingInsets = new();
+    private readonly BlockingCollection<ChunkJob> _chunkWork = new();
+    private readonly ConcurrentQueue<BuiltChunkResult> _chunkResults = new();
+    private readonly HashSet<Vector2I> _inFlightChunks = new();
+    private Thread? _chunkWorker;
+    private volatile bool _chunkStopping;
+    private long _chunkGeneration;
 
     private ITerrainSource _map = null!;
     private ShaderMaterial _material = null!;
@@ -223,6 +234,12 @@ public sealed partial class TerrainWorld : Node3D
         if (Globe is not null && _farTerrain is not null)
             _farTerrain.GlobeSea = _seaNode;
         _startedTimestamp = Stopwatch.GetTimestamp();
+        _chunkWorker = new Thread(ChunkWorkerLoop)
+        {
+            IsBackground = true,
+            Name = "TerrainChunkWorker",
+        };
+        _chunkWorker.Start();
         _ready = true;
     }
 
@@ -233,6 +250,11 @@ public sealed partial class TerrainWorld : Node3D
 
     public override void _ExitTree()
     {
+        _chunkStopping = true;
+        _chunkWork.CompleteAdding();
+        _chunkWorker?.Join();
+        _chunkWorker = null;
+        _chunkWork.Dispose();
         _farTerrain?.Shutdown();
         _farTerrain = null;
         if (GeographicTerrain is { } geographic)
@@ -242,6 +264,14 @@ public sealed partial class TerrainWorld : Node3D
         _geodeticImagery?.Dispose();
         _patchManager?.Detail?.Dispose();
         _patchManager = null;
+    }
+
+    private readonly record struct ChunkJob(Vector2I Key, int Lod, long Generation);
+
+    private sealed class BuiltChunkResult
+    {
+        public required BuiltChunkData Data { get; init; }
+        public required long Generation { get; init; }
     }
 
     private sealed class BuiltChunkData
@@ -276,6 +306,11 @@ public sealed partial class TerrainWorld : Node3D
 
         _pendingChunks.Clear();
         _nextPendingChunk = 0;
+        Interlocked.Increment(ref _chunkGeneration);
+        _inFlightChunks.Clear();
+        while (_chunkResults.TryDequeue(out _))
+        {
+        }
         ComputeDesired();
 
         var toBuild = new List<(Vector2I Key, int Lod)>(_desired.Count);
@@ -498,7 +533,7 @@ public sealed partial class TerrainWorld : Node3D
     }
 
     public int ResidentChunks => _chunks.Count;
-    public int PendingChunkCount => Math.Max(0, _pendingChunks.Count - _nextPendingChunk) + (_farTerrain?.IsPending == true ? 1 : 0);
+    public int PendingChunkCount => Math.Max(0, _pendingChunks.Count - _nextPendingChunk) + _inFlightChunks.Count + (_farTerrain?.IsPending == true ? 1 : 0);
     public int PendingWaterCount => (_waterways?.IsPending == true ? 1 : 0) + (_farWater?.IsPending == true ? 1 : 0);
     public int PendingOrthoCount => (_patchManager?.Detail?.HasPendingOrtho == true ? 1 : 0) + (_geodeticImagery?.HasPending == true ? 1 : 0);
 
@@ -675,6 +710,8 @@ public sealed partial class TerrainWorld : Node3D
     /// </summary>
     private void MarkChunksStale(double east, double north, double radius)
     {
+        Interlocked.Increment(ref _chunkGeneration);
+        _inFlightChunks.Clear();
         foreach ((Vector2I key, Chunk chunk) in _chunks)
         {
             double chunkEast = -_mapHalfMeters + (key.X + 0.5) * ChunkSizeMeters;
@@ -692,6 +729,8 @@ public sealed partial class TerrainWorld : Node3D
     /// </summary>
     private void InvalidatePatchArea(MountainPatch patch)
     {
+        Interlocked.Increment(ref _chunkGeneration);
+        _inFlightChunks.Clear();
         if (_chunks.Count == 0)
         {
             return;
@@ -780,6 +819,7 @@ public sealed partial class TerrainWorld : Node3D
         }
 
         _geodeticImagery?.Update();
+        DrainPendingInsets();
         _updateTimer += delta;
         if (_updateTimer >= 0.75)
         {
@@ -816,7 +856,8 @@ public sealed partial class TerrainWorld : Node3D
         _nextPendingChunk = 0;
         foreach ((Vector2I key, int lod) in _desired)
         {
-            if (!_chunks.TryGetValue(key, out Chunk? existing) || existing.Lod != lod)
+            if ((!_chunks.TryGetValue(key, out Chunk? existing) || existing.Lod != lod)
+                && !_inFlightChunks.Contains(key))
                 _pendingChunks.Add(key);
         }
         // A stale mesh still covers the ground. Rebuilding it ahead of a missing
@@ -826,23 +867,105 @@ public sealed partial class TerrainWorld : Node3D
 
     private void UpdateChunks()
     {
-        // Refresh the desired ring on the slower timer, but spend the shared
-        // budget each frame so a full ring invalidation can drain during flight.
-        for (int built = 0;
-            built < BuildsPerUpdate && _nextPendingChunk < _pendingChunks.Count;
-            built++)
+        long currentGen = Interlocked.Read(ref _chunkGeneration);
+        while (_inFlightChunks.Count < MaxInFlightChunks && _nextPendingChunk < _pendingChunks.Count)
         {
-            if (StreamBudget.RemainingMilliseconds < 0.5)
+            Vector2I key = _pendingChunks[_nextPendingChunk++];
+            if (!_desired.TryGetValue(key, out int lod))
+            {
+                continue;
+            }
+
+            if (_chunks.TryGetValue(key, out Chunk? existing) && existing.Lod == lod)
+            {
+                continue;
+            }
+
+            if (!_inFlightChunks.Add(key))
+            {
+                continue;
+            }
+
+            try
+            {
+                _chunkWork.Add(new ChunkJob(key, lod, currentGen));
+            }
+            catch (InvalidOperationException)
+            {
+                _inFlightChunks.Remove(key);
+                break;
+            }
+        }
+
+        if (_chunkResults.IsEmpty)
+        {
+            return;
+        }
+
+        long buildStart = Stopwatch.GetTimestamp();
+        double budget = StreamBudget.Clamp(ChunkApplyBudgetMilliseconds);
+        int applied = 0;
+        while (applied < BuildsPerUpdate && _chunkResults.TryDequeue(out BuiltChunkResult? result))
+        {
+            if (result.Generation == currentGen)
+            {
+                _inFlightChunks.Remove(result.Data.Key);
+                if (_desired.TryGetValue(result.Data.Key, out int desiredLod)
+                    && desiredLod == result.Data.Lod
+                    && (!_chunks.TryGetValue(result.Data.Key, out Chunk? existing)
+                        || existing.Lod != result.Data.Lod))
+                {
+                    ApplyChunkData(result.Data);
+                    applied++;
+                }
+            }
+
+            if (ElapsedMilliseconds(buildStart) >= budget || StreamBudget.RemainingMilliseconds < 0.5)
+            {
+                break;
+            }
+        }
+
+        double buildMs = ElapsedMilliseconds(buildStart);
+        StreamBudget.Consume(buildMs);
+        PerfTrace.AddTerrain(buildMs);
+    }
+
+    private void ChunkWorkerLoop()
+    {
+        while (!_chunkStopping)
+        {
+            ChunkJob job;
+            try
+            {
+                job = _chunkWork.Take();
+            }
+            catch (ObjectDisposedException)
+            {
+                break;
+            }
+            catch (InvalidOperationException)
             {
                 break;
             }
 
-            Vector2I key = _pendingChunks[_nextPendingChunk++];
-            long buildStart = Stopwatch.GetTimestamp();
-            ApplyChunk(key, _desired[key]);
-            double buildMs = ElapsedMilliseconds(buildStart);
-            StreamBudget.Consume(buildMs);
-            PerfTrace.AddTerrain(buildMs);
+            if (job.Generation != Interlocked.Read(ref _chunkGeneration))
+            {
+                continue;
+            }
+
+            try
+            {
+                double east = -_mapHalfMeters + job.Key.X * ChunkSizeMeters;
+                double north = -_mapHalfMeters + job.Key.Y * ChunkSizeMeters;
+                BuiltChunkData data = BuildChunkData(
+                    job.Key, job.Lod, east, north, ChunkSizeMeters, 25 << job.Lod);
+                _chunkResults.Enqueue(new BuiltChunkResult { Data = data, Generation = job.Generation });
+            }
+            catch (Exception error)
+            {
+                GD.PushError($"Terrain chunk build failed {job.Key}: {error}");
+            }
         }
     }
 
@@ -2026,6 +2149,16 @@ public sealed partial class TerrainWorld : Node3D
                 continue;
             }
 
+            if (_ready)
+            {
+                if (!_pendingInsets.ContainsKey(id))
+                {
+                    string asyncPath = path;
+                    _pendingInsets[id] = (layer, Task.Run(() => DecodeImage(asyncPath)));
+                }
+                continue;
+            }
+
             Texture2D? texture = LoadTexture(path);
             if (texture is null)
             {
@@ -2049,6 +2182,61 @@ public sealed partial class TerrainWorld : Node3D
             _insetCache.Remove(id);
         }
 
+        var stalePending = new List<string>();
+        foreach (string id in _pendingInsets.Keys)
+        {
+            if (!wanted.Contains(id))
+            {
+                stalePending.Add(id);
+            }
+        }
+
+        foreach (string id in stalePending)
+        {
+            _pendingInsets.Remove(id);
+        }
+
+        _insets.Clear();
+        _insets.AddRange(_insetCache.Values);
+        _insetKey = "";
+        UpdateInsets();
+    }
+
+    private void DrainPendingInsets()
+    {
+        if (_pendingInsets.Count == 0)
+        {
+            return;
+        }
+
+        string? finishedId = null;
+        foreach ((string id, (TerrainLayer _, Task<Image?> task)) in _pendingInsets)
+        {
+            if (task.IsCompleted)
+            {
+                finishedId = id;
+                break;
+            }
+        }
+
+        if (finishedId is null)
+        {
+            return;
+        }
+
+        (TerrainLayer layer, Task<Image?> doneTask) = _pendingInsets[finishedId];
+        _pendingInsets.Remove(finishedId);
+        using Image? image = doneTask.IsCompletedSuccessfully ? doneTask.Result : null;
+        if (image is null)
+        {
+            return;
+        }
+
+        _insetCache[finishedId] = new Inset
+        {
+            Layer = layer,
+            Texture = ImageTexture.CreateFromImage(image),
+        };
         _insets.Clear();
         _insets.AddRange(_insetCache.Values);
         _insetKey = "";
@@ -2186,6 +2374,12 @@ public sealed partial class TerrainWorld : Node3D
 
     private static Texture2D? LoadTexture(string path)
     {
+        using Image? image = DecodeImage(path);
+        return image is null ? null : ImageTexture.CreateFromImage(image);
+    }
+
+    private static Image? DecodeImage(string path)
+    {
         // Plain .bin buffers are used instead of imported images so the source survives
         // export (imported .jpg/.png originals are not shipped in the PCK).
         string global = ProjectSettings.GlobalizePath(path);
@@ -2211,7 +2405,7 @@ public sealed partial class TerrainWorld : Node3D
         }
 
         image.GenerateMipmaps();
-        return ImageTexture.CreateFromImage(image);
+        return image;
     }
 
     private void AddWaterPlane()
