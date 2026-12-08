@@ -1,0 +1,15 @@
+# Spec 0025 Phase 3b (tunisia-1944). Geometry anchors are from the pinned Tunisia
+# extract (tunisia-261207.osm.pbf). Globe-only (--globe) using europe-geodetic-1944
+# (Copernicus DEM GLO-90). See docs/art/north-africa-landmarks.md for mid-1944 state,
+# dimensions and licences.
+
+[[landmark]]
+id = "tunis-zitouna-mosque"
+name = "Al-Zaytuna Mosque, Tunis Medina"
+kind = "church"
+source = "osm"
+osm = "relation/1552764"
+height_m = 18.0 # Courtyard riwaqs, hipped terracotta portico roofs and ribbed Qubbat al-Bahw dome in the Tunis Medina (-7 m plinth).
+west_towers_m = 43.0 # 1894 Almohad-style square stone minaret (way/521318798, OSM height=43 m, crowned with three-sphere jamur finial).
+model = "tunis-zitouna-mosque"
+model_heading_deg = 90 # +X NE toward prayer hall (46.68 deg grid); minaret at (-27.41, +35.02 m).
