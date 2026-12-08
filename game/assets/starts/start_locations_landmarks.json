@@ -19,6 +19,20 @@
       "globe_only": false
     },
     {
+      "id": "landmark-algiers-casbah-citadel",
+      "label": "Citadel of Algiers (Casbah)",
+      "country": "Algeria",
+      "kind": "landmark",
+      "lat": 36.761583,
+      "lon": 3.055154,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "algeria-morocco-1944",
+      "globe_only": true
+    },
+    {
       "id": "landmark-salzburg-hohensalzburg",
       "label": "Hohensalzburg Fortress, Salzburg",
       "country": "Austria",
@@ -815,6 +829,48 @@
       "layer_id": "europe-1944",
       "region_id": "denmark-norway-1944",
       "globe_only": false
+    },
+    {
+      "id": "landmark-cairo-citadel",
+      "label": "Citadel of Cairo (Mosque of Muhammad Ali)",
+      "country": "Egypt",
+      "kind": "landmark",
+      "lat": 30.007282,
+      "lon": 31.261467,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "egypt-delta-1944",
+      "globe_only": true
+    },
+    {
+      "id": "landmark-alexandria-qaitbay-citadel",
+      "label": "Citadel of Qaitbay, Alexandria",
+      "country": "Egypt",
+      "kind": "landmark",
+      "lat": 31.191189,
+      "lon": 29.885394,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "egypt-delta-1944",
+      "globe_only": true
+    },
+    {
+      "id": "landmark-giza-great-pyramid",
+      "label": "Great Pyramid of Giza (Khufu)",
+      "country": "Egypt",
+      "kind": "landmark",
+      "lat": 29.956616,
+      "lon": 31.134212,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "egypt-delta-1944",
+      "globe_only": true
     },
     {
       "id": "landmark-narva-hermann-castle",
@@ -3995,6 +4051,20 @@
       "globe_only": false
     },
     {
+      "id": "landmark-tripoli-red-castle",
+      "label": "Red Castle (Assaraya al-Hamra), Tripoli",
+      "country": "Libya",
+      "kind": "landmark",
+      "lat": 32.873567,
+      "lon": 13.180423,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "libya-1944",
+      "globe_only": true
+    },
+    {
       "id": "landmark-vilnius-gediminas-tower",
       "label": "Gediminas Tower (Vilnius Upper Castle)",
       "country": "Lithuania",
@@ -5281,6 +5351,20 @@
       "layer_id": "europe-1944",
       "region_id": "switzerland-1944",
       "globe_only": false
+    },
+    {
+      "id": "landmark-tunis-zitouna-mosque",
+      "label": "Al-Zaytuna Mosque, Tunis Medina",
+      "country": "Tunisia",
+      "kind": "landmark",
+      "lat": 36.774761,
+      "lon": 10.171314,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "tunisia-1944",
+      "globe_only": true
     },
     {
       "id": "landmark-annunciation-cathedral-kharkiv",

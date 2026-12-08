@@ -47,6 +47,7 @@ _WGS84_A = 6378137.0
 _WGS84_E2 = 0.0066943799901413165
 
 EXTRACT_COUNTRY_MAP: dict[str, str] = {
+    "algeria": "Algeria",
     "albania": "Albania",
     "andorra": "Andorra",
     "austria": "Austria",
@@ -58,6 +59,7 @@ EXTRACT_COUNTRY_MAP: dict[str, str] = {
     "cyprus": "Cyprus",
     "czech-republic": "Czechia",
     "denmark": "Denmark",
+    "egypt": "Egypt",
     "estonia": "Estonia",
     "faroe-islands": "Denmark",
     "finland": "Finland",
@@ -72,6 +74,7 @@ EXTRACT_COUNTRY_MAP: dict[str, str] = {
     "italy": "Italy",
     "kosovo": "Kosovo",
     "latvia": "Latvia",
+    "libya": "Libya",
     "liechtenstein": "Liechtenstein",
     "lithuania": "Lithuania",
     "luxembourg": "Luxembourg",
@@ -80,6 +83,7 @@ EXTRACT_COUNTRY_MAP: dict[str, str] = {
     "moldova": "Moldova",
     "monaco": "Monaco",
     "montenegro": "Montenegro",
+    "morocco": "Morocco",
     "netherlands": "Netherlands",
     "norway": "Norway",
     "poland": "Poland",
@@ -93,6 +97,7 @@ EXTRACT_COUNTRY_MAP: dict[str, str] = {
     "spain": "Spain",
     "sweden": "Sweden",
     "switzerland": "Switzerland",
+    "tunisia": "Tunisia",
     "turkey": "Turkey",
     "ukraine": "Ukraine",
     "united-kingdom": "United Kingdom",
@@ -106,7 +111,7 @@ def country_from_extract(extract: str) -> str:
         raise ValueError(f"Empty extract path: {extract!r}")
     if parts[0] == "russia":
         return "Russia"
-    if parts[0] == "europe" and len(parts) >= 2:
+    if parts[0] in ("europe", "africa") and len(parts) >= 2:
         slug = parts[1]
         if slug in EXTRACT_COUNTRY_MAP:
             return EXTRACT_COUNTRY_MAP[slug]
@@ -325,6 +330,7 @@ def build_landmark_starts(
                 or abs(spawn_north) > FLAT_SQUARE_HALF_EXTENT_M
                 or abs(target_east) > FLAT_SQUARE_HALF_EXTENT_M
                 or abs(target_north) > FLAT_SQUARE_HALF_EXTENT_M
+                or any(ext.startswith("africa/") for ext in extracts)
             )
             country = resolve_country(
                 target_lat, target_lon, extracts, lock, poly_cache, poly_dir
