@@ -66,6 +66,23 @@ class GeodeticHeightSourceTests(unittest.TestCase):
         self.assertEqual(projected_region_bounds(35, 44, 36, 45),
                          (2784000, 168000, 2928000, 328000))
 
+    def test_north_africa_southern_latitude_clamp_allows_25N(self):
+        # Spec 0025 Phase 3: southern latitude clamp lifted from 34 N to 25 N.
+        bounds = projected_region_bounds(24.5, 25.0, 34.5, 32.0)
+        self.assertEqual(len(bounds), 4)
+        self.assertTrue(all(v % 8000 == 0 for v in bounds))
+        self.assertLess(bounds[0], bounds[2])
+        self.assertLess(bounds[1], bounds[3])
+        # Tunisia / Maghreb corridor fits on the shared 8 km grid.
+        tunisia = projected_region_bounds(7.5, 30.0, 12.0, 37.5)
+        self.assertTrue(all(v % 8000 == 0 for v in tunisia))
+        self.assertLess(tunisia[1], -1_184_000)
+        # Below 25 N or outside [-12, 40] E raises ValueError.
+        with self.assertRaises(ValueError):
+            projected_region_bounds(24.5, 24.9, 34.5, 32.0)
+        with self.assertRaises(ValueError):
+            projected_region_bounds(-12.5, 28.0, 0.0, 35.0)
+
 
 def shifted(tiles, offset):
     return {key: [[value + offset for value in row] for row in rows]
