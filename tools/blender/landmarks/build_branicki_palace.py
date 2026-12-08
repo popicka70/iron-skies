@@ -99,25 +99,28 @@ def _x_facade_grid(m: Mesh, y0: float, y1: float, x_face: float, normal_x: float
 
 
 def build(m: Mesh, lod: int) -> None:
-    cream = material("Branicki Cream Stucco", (.77, .72, .54), .90)
-    trim = material("Baroque White Trim", (.79, .77, .71), .88)
-    zinc = material("Standing-Seam Zinc", (.35, .38, .42), .62, metallic=0.25)
-    copper = material("Patina Copper Dome", (.23, .44, .34), .58, metallic=0.20)
-    tile = material("Wing Clay Tile", (.55, .25, .13), .86)
-    dark = material("Palace Casements", (.10, .11, .13), .35)
-    terrace = material("Garden Retaining Terrace", (.55, .53, .48), .95)
-    gravel = material("Courtyard Gravel", (.64, .60, .51), .96)
-    lawn = material("Parterre Grass", (.25, .34, .19), .95)
-    basin = material("Reflecting Basin", (.20, .29, .31), .25)
+    cream = material("Branicki Cream Stucco", (.65, .60, .44), .90)
+    trim = material("Baroque White Trim", (.69, .67, .60), .88)
+    zinc = material("Standing-Seam Zinc", (.32, .35, .40), .62, metallic=0.25)
+    copper = material("Patina Copper Dome", (.22, .42, .32), .58, metallic=0.20)
+    tile = material("Wing Clay Tile", (.52, .23, .12), .86)
+    dark = material("Palace Casements", (.09, .10, .12), .35)
+    terrace = material("Garden Retaining Terrace", (.39, .37, .33), .95)
+    gravel = material("Courtyard Gravel", (.48, .44, .36), .96)
+    lawn = material("Parterre Grass", (.19, .27, .14), .95)
+    basin = material("Reflecting Basin", (.18, .26, .29), .25)
 
-    # 1. Ground-hugging plinth & retaining courtyard terrace (prevents slope drop inside U-court).
-    concave_cap.prism_ring(m, RING, BASE, 0.1, terrace)
-    m.block(13.5, 1.5, BASE, 74.0, 82.0, -BASE - 0.12, terrace)
-    m.block(13.5, 1.5, -0.12, 73.6, 81.6, 0.16, gravel)
+    # 1. Ground-hugging plinth & stepped retaining terrace (inner upper deck + lower forecourt apron).
+    concave_cap.prism_ring(m, RING, BASE, 0.05, terrace)
+    m.block(5.5, 1.5, BASE, 58.0, 82.0, -BASE - 0.12, terrace)
+    m.block(5.5, 1.5, -0.12, 57.6, 81.6, 0.16, gravel)
+    # Lower forecourt apron (x = +34..+51) stepping 2.8 m down toward the Grand Gate slope.
+    m.block(42.5, 1.5, BASE, 17.0, 82.0, -BASE - 2.9, terrace)
+    m.block(42.5, 1.5, -2.9, 16.6, 81.6, 0.16, gravel)
     if lod < 2:
         for by in (-19.0, 22.0):
-            m.block(26.0, by, 0.04, 24.0, 14.0, 0.08, lawn)
-            m.block(26.0, by, 0.12, 18.0, 9.5, 0.04, basin)
+            m.block(16.0, by, 0.04, 22.0, 13.5, 0.08, lawn)
+            m.block(16.0, by, 0.12, 16.5, 9.0, 0.04, basin)
 
     # 2. Central Corps de Logis (x = -46.6..-24.0, y = -13.0..+17.5, y_mid = +2.25).
     m.block(-35.3, 2.25, 0.0, 22.6, 30.5, 14.2, cream)

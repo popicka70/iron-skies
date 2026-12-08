@@ -158,8 +158,8 @@ def _add_west_facade(m: Mesh, lod: int, cream, trim, dark, roof_m) -> None:
 
 
 def build(m: Mesh, lod: int) -> None:
-    cream = material("Idzkowski Cream Stucco", (.70, .65, .55), .92)
-    trim = material("Limestone Trim", (.75, .71, .63), .90)
+    cream = material("Idzkowski Cream Stucco", (.58, .53, .44), .92)
+    trim = material("Limestone Trim", (.63, .59, .51), .90)
     brick = material("Warsaw Gothic Brick", (.48, .21, .16), .93)
     roof_cu = material("Weathered Nave Copper", (.27, .37, .32), .68, metallic=0.15)
     roof_tile = material("Chapel Red Tile", (.52, .22, .14), .88)

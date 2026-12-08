@@ -193,7 +193,7 @@ def build(m: Mesh, lod: int) -> None:
     stone = material("Boyen Granite Plinth", (.43, .41, .37), .95)
     brick = material("Prussian Red Brick", (.53, .25, .18), .92)
     tile = material("Weathered Clay Tile", (.27, .12, .10), .88)
-    turf = material("Masurian Rampart Turf", (.24, .32, .18), .96)
+    turf = material("Masurian Rampart Turf", (.17, .24, .13), .96)
     trim = material("Limestone Eave Cornice", (.72, .68, .60), .90)
     dark = material("Window Ribbon Dark", (.12, .11, .11), .65)
 

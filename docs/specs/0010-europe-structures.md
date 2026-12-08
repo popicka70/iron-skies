@@ -860,9 +860,10 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
   Fortress falls inside the Geofabrik Ukraine border buffer, which
   `ukraine-west-1944` owns before `moldova-1944`; add them to that lane (or
   fix the ownership rule) rather than forcing them into these regions.
-- [ ] R23 column 4 follow-ups from the region notes: St John's Archcathedral
-  and the Warsaw Old Town fabric (R16b rebuild territory), Kraków Wawel under
-  the R16b rebuild, and the Giżycko Boyen fortress.
+- [x] R23 column 4 follow-ups from the region notes: St John's Archcathedral
+  and the Warsaw Old Town Barbican/defensive walls (mid-June 1944 pre-Uprising
+  state), Kraków Wawel under `poland-west-1944`, Giżycko Boyen Fortress, and
+  Białystok Branicki Palace (`poland-east-1944`).
 
 1. Pipeline P1–P8 and P12 done; R01 + R02 stream together. Next: R02 columns 4–8
    (landmarks running), era tuning (modern industrial halls near Bayeux pass the
@@ -873,6 +874,7 @@ lines, bridges, MiB, KiB/km², perf), JPEGs committed.
 
 ## Changelog
 
+- 2026-12-08 — R23 (`poland-east-1944`) follow-up landmarks: authored `st-johns-warsaw` (1837–42 Idźkowski Neo-Gothic facade, pre-Uprising state), `warsaw-barbican` (1937–38 Zachwatowicz partial restoration + western walls & Baszta Prochowa), `boyen-fortress` (6-bastion star perimeter + 18 interior buildings on 25 m geodetic terrain grid), and `branicki-palace` (intact mid-June 1944 Baroque complex), with precincts/silhouettes in `precincts.tres`, `--landmarks-only` bundle rebuild (`9` landmarks, digest `c70c19f3…`, `0 issue(s)`), regenerated starts (`404` total / `19` Poland), `--globe` noon captures in `docs/media/structures/`, and ADR-0015 / PD-CC0-CC BY citations.
 - 2026-12-06 — R31 north-west Russia (Leningrad, Kronstadt, Novgorod, Pskov, Velikiye Luki, the Volkhov/Svir fronts): columns 1–3 and 5. `russia-northwest-1944` + companion `russia-svir-1944` (two bundles, one registry row) from `russia/northwestern-fed-district` (629.6 MiB, `ownership = "extracts"`), 235,677.0 km² owned; new `ingrian` era/palette from `baltic` + `ruthenian` (22 archetypes, eight variants), 23 post-war circles, sparse fill, Neva/Volkhov bridge rules. Main 1.21 M footprints, 81.4 % kept, 19,196 cells, 2,521 blocks, 30.1 MiB, 2,054 s; Svir 45.5 k, 83.9 %, 1,535 cells, 1.3 MiB, 513 s; digests `1f1e7663…`/`663e6e48…`, checker 0 issues, 9/9+3/3 controls 0.0 %, registry 39 regions/0 duplicate ids. Water pack `water-russia-northwest-1944` (4,889 tiles, 230.9 MiB; Neva/Volkhov/Svir 0 mismatches, Velikaya 5 cross-provider/542 m Lake Pskov seam). Review `r31-{leningrad,neva,kronstadt,pulkovo,novgorod,pskov,shlisselburg,village-fill}.jpg`. No landmarks; Velikiye Luki fortress is a node (post-war rebuild dropped by design).
 - 2026-12-05 — `620a3f8d` — P9 Round 2: retained estate streets and perimeter
   blocks, restore historically occupied Athens commercial sites, compare
