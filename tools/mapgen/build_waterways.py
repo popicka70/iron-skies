@@ -267,6 +267,10 @@ def build_profiles(nodes, ways, lakes, sample):
     for k, lake in enumerate(lakes):
         p = lake.representative_point()
         lake_dem = max(0.32, sample(p.x, p.y) + 0.12)
+        if lake_members[k]:
+            # A small pond's representative point can hit a bridge/building DEM spike;
+            # never let it lift intersecting channels by more than 1 m above their profile.
+            lake_dem = min(lake_dem, max(heights[i] for i in lake_members[k]) + 1.0)
         station = len(heights)
         heights.append(lake_dem)
         lake_stations.append(station)

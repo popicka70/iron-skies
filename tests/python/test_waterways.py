@@ -386,3 +386,16 @@ class HydrographyTests(unittest.TestCase):
                 lake_heights = [float(h) for x, _, h in v if x < 2100.0]
                 self.assertTrue(lake_heights)
                 self.assertTrue(all(abs(h - 100.12) < 1e-3 for h in lake_heights))
+
+    def test_lake_dem_spike_does_not_lift_intersecting_lowland_channel(self):
+        nodes = {1: (0, 0), 2: (100, 0), 3: (200, 0)}
+        ways = [([1, 2], "Canal", 12), ([2, 3], "Canal", 12)]
+        pond = box(80, -50, 120, 50)
+
+        def dem(x, y):
+            # Pond centre hits a 16.5 m bridge/building spike while the canal is 1 m.
+            return 16.5 if 90 <= x <= 110 else 1.0
+
+        chains, heights, lakes = build_profiles(nodes, ways, [pond], dem)
+        self.assertLessEqual(lakes[0], 2.2)
+        self.assertLessEqual(max(heights[i] for i in chains[0][5]), 2.2)
