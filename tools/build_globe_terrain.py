@@ -21,10 +21,9 @@ from rasterio.crs import CRS
 from rasterio.transform import from_origin
 from rasterio.warp import Resampling, reproject
 
-from mapgen import mapgen
 import ortho_s2gm as s2
 
-BOUNDS = (-14, 32, 42, 64)
+BOUNDS = (-14, 26, 42, 64)
 DEM = "copernicus-glo90"
 QUARTER = s2.DEFAULT_QUARTER
 HEIGHT = (75, 300, 1200)
@@ -32,11 +31,59 @@ PHOTO = (225, 900)
 FREE_BYTES = 200 * 1024**3
 WGS84 = CRS.from_epsg(4326)
 RGB = ("B04", "B03", "B02")
+USER_AGENT = "IronSkies-ortho-fetch/1.0 (open-source flight sim; contact via repo)"
 
 
 def pages(bounds):
     w, s, e, n = bounds
     return [(x, y) for y in range(s, n) for x in range(w, e)]
+
+
+def build_catalog_metadata(bounds) -> dict:
+    return dict(version=1, bounds=list(bounds), quarter=QUARTER,
+                dem=DEM, imagery=s2.S2GM_SOURCE)
+
+
+def union_contiguous_bounds(existing_bounds, new_bounds) -> list[int]:
+    """Return the union of two integer [W, S, E, N] boxes if they form a gap-free rectangle."""
+    if len(existing_bounds) != 4 or len(new_bounds) != 4:
+        raise ValueError("bounds must have 4 integer coordinates [W, S, E, N]")
+    ew, es, ee, en = (int(v) for v in existing_bounds)
+    w, s, e, n = (int(v) for v in new_bounds)
+    if not (ew < ee and es < en and w < e and s < n):
+        raise ValueError("bounds must satisfy west < east and south < north")
+    contained = (w >= ew and e <= ee and s >= es and n <= en) or (
+        ew >= w and ee <= e and es >= s and en <= n)
+    ns_contiguous = (w == ew and e == ee and not (n < es or s > en))
+    we_contiguous = (s == es and n == en and not (e < ew or w > ee))
+    if not (contained or ns_contiguous or we_contiguous):
+        raise ValueError(
+            f"bounds {list(new_bounds)} cannot extend {list(existing_bounds)} without leaving a gap"
+        )
+    return [min(ew, w), min(es, s), max(ee, e), max(en, n)]
+
+
+def resolve_catalog_metadata(manifest_path: Path, bounds, extend: bool = False) -> dict:
+    """Validate or extend an existing catalog.json and return the resulting metadata."""
+    desired = build_catalog_metadata(bounds)
+    if not manifest_path.exists():
+        return desired
+    existing = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if not extend:
+        if existing != desired:
+            raise ValueError("output already contains a different catalog (pass --extend to union bounds)")
+        return desired
+    for field in ("version", "quarter", "dem", "imagery"):
+        if existing.get(field) != desired[field]:
+            raise ValueError(f"output catalog {field} mismatch; cannot extend")
+    union_bounds = union_contiguous_bounds(existing.get("bounds", ()), bounds)
+    return {**desired, "bounds": union_bounds}
+
+
+def required_free_bytes(page_count: int, extend: bool) -> int:
+    if not extend and page_count >= 1000:
+        return FREE_BYTES
+    return min(FREE_BYTES, max(2 * 1024**3, page_count * 50 * 1024**2))
 
 
 def atomic(path, data):
@@ -45,7 +92,17 @@ def atomic(path, data):
     tmp.replace(path)
 
 
+def _load_mapgen():
+    try:
+        from mapgen import mapgen as mod
+        return mod
+    except ImportError:
+        import mapgen as mod
+        return mod
+
+
 def build_heights(out, scratch, keys, workers):
+    mapgen = _load_mapgen()
     n = HEIGHT[-1]
     step = 1 / n
     core = scratch / "height-core"
@@ -56,6 +113,9 @@ def build_heights(out, scratch, keys, workers):
         (out / f"h{level}").mkdir(exist_ok=True)
     todo = [(x, y) for x, y in keys if not all(
         (out / f"h{level}" / f"{x}_{y}.bin").exists() for level in HEIGHT)]
+    if not todo:
+        print("Heights: all requested pages already exist", flush=True)
+        return
     required = sorted({(x + dx, y - dy) for x, y in todo for dx in (0, 1) for dy in (0, 1)})
 
     def normalize(key):
@@ -137,6 +197,7 @@ def build_imagery(out, scratch, keys, workers):
         bands = []
         with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR",
                           CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".tif",
+                          GDAL_HTTP_USERAGENT=USER_AGENT,
                           GDAL_HTTP_MAX_RETRY=3, GDAL_HTTP_TIMEOUT=60):
             for band in RGB:
                 url = s2._band_url(QUARTER, tile, band)
@@ -161,6 +222,9 @@ def build_imagery(out, scratch, keys, workers):
 
     todo = [(x, y) for x, y in keys if not all(
         (out / f"rgb{level}" / f"{x}_{y}.bin").exists() for level in PHOTO)]
+    if not todo:
+        print("Sentinel-2: all requested imagery pages already exist", flush=True)
+        return
     candidates = {(x, y): s2.intersecting_tiles(x - .03, y - .03, x + 1.03, y + 1.03, samples=7)
                   for x, y in todo}
     tiles = sorted({tile for ids in candidates.values() for tile in ids})
@@ -205,21 +269,24 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--bounds", type=int, nargs=4, default=BOUNDS)
     parser.add_argument("--workers", type=int, default=6)
+    parser.add_argument("--extend", action="store_true",
+                        help="extend an existing catalog with matching metadata by taking the contiguous bounds union")
     args = parser.parse_args()
     w, s, e, n = args.bounds
     if not (-50 <= w < e <= 50 and 26 <= s < n <= 71 and args.workers > 0):
         parser.error("bounds must fit the EGM2008 crop and workers must be positive")
+    keys = pages(args.bounds)
+    min_free = required_free_bytes(len(keys), args.extend)
     for path in (args.scratch, args.output):
         path.mkdir(parents=True, exist_ok=True)
-        if shutil.disk_usage(path).free < FREE_BYTES:
-            parser.error(f"{path}: less than 200 GiB free")
+        if shutil.disk_usage(path).free < min_free:
+            parser.error(f"{path}: less than {min_free / 1024**3:.1f} GiB free")
     manifest = args.output / "catalog.json"
-    metadata = dict(version=1, bounds=list(args.bounds), quarter=QUARTER,
-                    dem=DEM, imagery=s2.S2GM_SOURCE)
-    if manifest.exists() and json.loads(manifest.read_text()) != metadata:
-        parser.error("output already contains a different catalog")
+    try:
+        metadata = resolve_catalog_metadata(manifest, args.bounds, extend=args.extend)
+    except ValueError as err:
+        parser.error(str(err))
     start = time.monotonic()
-    keys = pages(args.bounds)
     build_heights(args.output, args.scratch, keys, args.workers)
     print(f"Height pages finished after {time.monotonic() - start:.1f} s", flush=True)
     build_imagery(args.output, args.scratch, keys, args.workers)
@@ -230,9 +297,10 @@ def main():
         f"({s2.S2GM_SOURCE['licence']}).\n"
     ).encode())
     atomic(manifest, (json.dumps(metadata, indent=2) + "\n").encode())
+    summary_keys = pages(metadata["bounds"])
     for layer in [*(f"h{n}" for n in HEIGHT), *(f"rgb{n}" for n in PHOTO)]:
-        print(f"{layer}: {len(keys)} pages, "
-              f"{sum((args.output / layer / f'{x}_{y}.bin').stat().st_size for x, y in keys)} bytes")
+        print(f"{layer}: {len(summary_keys)} total pages ({len(keys)} requested), "
+              f"{sum((args.output / layer / f'{x}_{y}.bin').stat().st_size for x, y in summary_keys)} bytes")
     print(f"Total elapsed: {time.monotonic() - start:.1f} s")
 
 
