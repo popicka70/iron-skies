@@ -9569,6 +9569,7 @@ public partial class Main : Node3D
                 "tempest-v" when heroCockpit => (0.18f, 0.737f),
                 "bf110-g4" when heroCockpit => (FighterCockpit.Bf110Eye.Z, FighterCockpit.Bf110Eye.Y),
                 "a20g" when heroCockpit => (FighterCockpit.HavocEye.Z, FighterCockpit.HavocEye.Y),
+                "ju88-a4" when heroCockpit => (FighterCockpit.Ju88Eye.Z, FighterCockpit.Ju88Eye.Y),
                 _ => (heroCockpit ? 0.05f : -0.05f, 0.72f),
             };
             Vector3 eye = aircraft + cockpitBasis.Y * (eyeHeight + (_seatHeight - 0.72f))
@@ -9576,6 +9577,10 @@ public partial class Main : Node3D
             if (_definition.Id == "mosquito-fb6")
             {
                 eye += cockpitBasis.X * (heroCockpit ? FighterCockpit.MosquitoEye.X : -0.24f);
+            }
+            else if (_definition.Id == "ju88-a4" && heroCockpit)
+            {
+                eye += cockpitBasis.X * FighterCockpit.Ju88Eye.X;
             }
 
             bool cockpitLifeActive = heroCockpit
