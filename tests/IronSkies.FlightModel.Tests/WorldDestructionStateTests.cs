@@ -685,4 +685,72 @@ public sealed class WorldDestructionStateTests
         Assert.True(allocated == 0,
             $"WorldDestructionState hot cycle allocated {allocated} bytes across 50 full saturation/fire/hash cycles.");
     }
+
+    [Fact]
+    public void CellUpdatedAndLandmarksUpdated_FireOnLocalApplyAndFireTransitions_ZeroAlloc()
+    {
+        DestructionConfig cfg = MakeConfigWithFixedFireChance(1.0, activeFireSeconds: 10, smoulderingSeconds: 20);
+        var state = new WorldDestructionState(cfg, maxTrackedPerCell: 8, maxTrackedGlobal: 64, ticksPerSecond: 10);
+        state.Prewarm(cellCount: 4, entriesPerCell: 16, landmarkCount: 8);
+
+        int cellEvents = 0;
+        uint lastCellRev = 0;
+        int lmEvents = 0;
+        uint lastLmRev = 0;
+        state.CellUpdated += (cx, cy, rev) =>
+        {
+            if (cx == 0 && cy == 0)
+            {
+                cellEvents++;
+                lastCellRev = rev;
+            }
+        };
+        state.LandmarksUpdated += rev =>
+        {
+            lmEvents++;
+            lastLmRev = rev;
+        };
+
+        var req1 = MakeRequest(0, 0, 10UL << 3, 200.0, 200.0, TownhouseArchetype, 250.0, 1, 1);
+        DamageApplyResult r1 = state.ApplyBuildingDamage(in req1);
+        Assert.True(r1.WireStateChanged);
+        Assert.Equal(1, cellEvents);
+        Assert.Equal(state.GetCellRevision(0, 0), lastCellRev);
+
+        // Burn-down triggers StepFire notification.
+        int fireTransitions = state.StepFire(150); // 15s > 10s ActiveFire -> Smouldering
+        Assert.True(fireTransitions >= 1);
+        Assert.Equal(2, cellEvents);
+        Assert.Equal(state.GetCellRevision(0, 0), lastCellRev);
+
+        // Landmark create + burn-down trigger LandmarksUpdated.
+        ulong lmKey = StructureIdentity.LandmarkKeyBase | 0xBEEFUL;
+        BuildingArchetypeHardness cathedralHardness = cfg.GetHardness("cathedral");
+        _ = state.ApplyLandmarkDamage(lmKey, cathedralHardness, 2500.0, 2, 10);
+        Assert.Equal(1, lmEvents);
+        Assert.Equal(state.LandmarkRevision, lastLmRev);
+
+        _ = state.StepFire(160);
+        Assert.Equal(2, lmEvents);
+        Assert.Equal(state.LandmarkRevision, lastLmRev);
+
+        // Allocation-free when events are subscribed.
+        var reqHot = MakeRequest(0, 0, 11UL << 3, 220.0, 220.0, TownhouseArchetype, 250.0, 0, 200);
+        for (int i = 0; i < 10; i++)
+        {
+            state.Reset();
+            _ = state.ApplyBuildingDamage(in reqHot);
+            _ = state.ApplyLandmarkDamage(lmKey, cathedralHardness, 2500.0, 1, 200);
+            _ = state.StepFire(400);
+        }
+
+        long allocated = AllocationProbe.MinAllocatedBytes(() =>
+        {
+            state.Reset();
+            _ = state.ApplyBuildingDamage(in reqHot);
+            _ = state.ApplyLandmarkDamage(lmKey, cathedralHardness, 2500.0, 1, 200);
+            _ = state.StepFire(400);
+        });
+        Assert.Equal(0L, allocated);
+    }
 }

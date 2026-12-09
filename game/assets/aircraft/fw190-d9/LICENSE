@@ -1,17 +1,56 @@
-Iron Skies Fw 190 D-9 model, cockpit and textures
-==================================================
+Iron Skies Focke-Wulf Fw 190 D-9 ("Dora") model and textures
+================================================================
 
-The glTF models, textures and Blender source under game/assets/aircraft/fw190-d9/
-and art/aircraft/fw190-d9/ are an adaptation: their outlines are traced from
+Exterior model and textures (Protected — ADR-0015):
+----------------------------------------------------
+The exterior glTF models (`fw190-d9_lod0.glb`, `fw190-d9_lod1.glb`,
+`fw190-d9_lod2.glb`), `imposter.png`, 4K/2K procedural PBR textures
+(`fw190d_paint_albedo.png`, `fw190d_camo_normal.png`, `fw190d_camo_orm.png`,
+`fw190d_camo_ao.png`), and Blender exterior source/scripts
+(`art/aircraft/fw190-d9/fw190-d9.blend`, `tools/blender/build_fw190d.py`,
+`tools/blender/build_fw190d_skin.py`) are **Protected** (all rights reserved;
+see `LICENSE-ASSETS.md` per ADR-0015).
+
+Base mesh provenance:
+The exterior geometry is adapted by Iron Skies (`tools/blender/build_fw190d.py`)
+from the CC0 1.0 Public Domain Dedication Focke-Wulf Fw 190 A-8/R6 base mesh:
+
+  "Focke-Wulf Fw 190 A-8/R6" by mgg8 ("airmuseums")
+  `art/reference-models/fw190-a8r6-mgg8/focke-wulf_fw_190_a-8r6.glb`
+  Licence: CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)
+
+Modifications: third-party materials/textures and 20 old 3D decal/swastika
+islands stripped; levelled from its 11.84 deg three-point ground stance and
+aligned strictly to the Iron Skies Fw 190 D-9 datum (`10.50 m` span, `10.20 m`
+length, cockpit-eye origin `4.35 m` aft of spinner tip) and untouched
+`fw190-d9_cockpit.glb`; converted to the Fw 190 D-9 ("Dora") configuration
+(elongated Jumo 213A-1 inline nose cowling with circular annular radiator,
+12 curved cooling gills, recessed radial matrix + 18 cooling vanes, 6+6 side
+exhaust stubs in recessed troughs, starboard supercharger scoop, twin upper
+MG 131 breech bulges & gun troughs + muzzles; +0.55 m rear fuselage extension
+plug and enlarged Ta 152-type `Fin` and `Rudder`; long conical `Spinner` and
+3.50 m wide-blade VS 111 `Propeller`; open cockpit bay with tapered `SillSkirt`
+and sliding blown `Canopy`/`CanopyHood` + `CanopyFrameLegacy`; flush wing-root
+20 mm MG 151/20 cannon barrels; carved RLM 02 wheel wells with ribs/jacks/lines
+and articulated `GearMainL/R`/`GearOleoL/R`/`GearWheelL/R`/`GearDoorsL/R`
+and `GearTail`/`GearWheelTail`; ETC 504 rack, pitot, aerials, and nav lights);
+decimated to LOD0/1/2 and repacked into a single 4K UV atlas. All 4K/2K PBR
+textures and markings (`tools/blender/build_fw190d_skin.py`) are 100% original
+procedural artwork for Fw 190 D-9 "Red 1" (`W.Nr. 600424`), JV 44
+Platzschutzstaffel ("Papageienstaffel"), May 1945 (RLM 81/82/76 with red/white
+underside stripes, red-white-red RV band, generic Balkenkreuz, zero swastikas).
+
+Hero cockpit (`fw190-d9_cockpit.glb`, recorded CC BY-SA 4.0 exception):
+------------------------------------------------------------------------
+`game/assets/aircraft/fw190-d9/model/fw190-d9_cockpit.glb` and its builder
+`tools/blender/build_fw190d9_cockpit.py` remain licensed under Creative Commons
+Attribution-ShareAlike 4.0 International (CC BY-SA 4.0,
+https://creativecommons.org/licenses/by-sa/4.0/) because the cockpit canopy
+datum derives from:
 
   B. Huber, Fw 190 D-9 three-view, Wikimedia Commons File:FW190_D9_3Seiten_Wiki.JPG
   (kept as docs/art/reference/fw190-d9/FW190_D9_3Seiten_Huber.jpg), licensed CC BY-SA 3.0.
 
-Licence: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
-https://creativecommons.org/licenses/by-sa/4.0/
-
-Attribution: "Iron Skies (Pavel Opička and contributors), CC BY-SA 4.0; outlines
-after B. Huber, CC BY-SA 3.0."
-
-A recorded licence exception (spec 0011 W2): this folder is not covered by
-LICENSE-ASSETS.md (ADR-0015) because share-alike inputs require share-alike output.
+Attribution: "Iron Skies (Pavel Opička and contributors), CC BY-SA 4.0; cockpit
+canopy datum after B. Huber, CC BY-SA 3.0."
+The reference drawing in `docs/art/reference/fw190-d9/` is not shipped.

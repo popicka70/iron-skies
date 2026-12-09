@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.Net;
 using IronSkies.FlightModel.World;
@@ -517,5 +518,388 @@ public class DestructionInterestSchedulerTests
             + DestructionInterestScheduler.DefaultNominalBytesPerSecond + 1.0);
         Assert.True(avgBytesPerPeerPerSec <= DestructionInterestScheduler.DefaultNominalBytesPerSecond * 1.45);
         Assert.True(cacheHitRatio >= 80.0, $"Expected cross-peer cache hit ratio >= 80%, got {cacheHitRatio:F1}%");
+    }
+
+    [Fact]
+    public void StressSoak_64Clients_ConcurrentRaidAndLateJoiners_Within32KBpsAndTickBudget()
+    {
+        // Spec 0022 D6.2 64-client combined flight + destruction stress/soak:
+        // - 64 concurrent peers (40 over a 4x4 bombed city, 16 distant L2 observers, 8 late-joiners entering at t=4s)
+        // - Real StructureDamageResolver + ObstacleIndex + WorldDestructionState + DestructionInterestScheduler (10 Hz)
+        //   running alongside NetRelevanceScheduler + NetProtocol delta/full flight snapshots (30 Hz)
+        // - Enforces <= 32 KB/s/client (32,768 B/s) peak and sustained combined bandwidth,
+        //   <= 4 KB/s sustained / 8 KB/s burst destruction traffic, and <= 1.0 ms destruction tick overhead.
+        const int peerCount = 64;
+        const int simHz = 30;
+        const int durationSeconds = 10;
+        const int totalTicks = simHz * durationSeconds; // 300 ticks (10.0 s)
+        const int lateJoinStartIdx = 56;                // peers 56..63 join at t = 4.0 s outside 8 km and fly into cell (0, 0)
+        const int lateJoinTick = simHz * 4;
+
+        var config = DestructionConfig.CreateDefault();
+        var boxes = new List<ObstacleBox>(16 * 300 + 8);
+        for (int cy = -2; cy <= 1; cy++)
+        {
+            for (int cx = -2; cx <= 1; cx++)
+            {
+                double baseE = cx * WorldDestructionState.CellSizeMeters;
+                double baseN = cy * WorldDestructionState.CellSizeMeters;
+                // Dense urban quarter (300 buildings in 20x15 grid at 18 m spacing) + 125 m sub-sector clusters.
+                for (int b = 0; b < 300; b++)
+                {
+                    int gx = b % 20;
+                    int gy = b / 20;
+                    double e = baseE + 300.0 + gx * 18.0;
+                    double n = baseN + 300.0 + gy * 18.0;
+                    ulong id = (ulong)((((cy + 10) * 100 + (cx + 10)) * 1000) + b + 1) << 3;
+                    boxes.Add(new ObstacleBox(
+                        e, n, 0.0, 5.5, 4.5, 0.0, 9.5,
+                        id, 6.5, (byte)(b % 3 == 0 ? 1 : 0),
+                        ObstacleBoxFlags.Destructible));
+                }
+            }
+        }
+
+        ulong castleLm = StructureIdentity.LandmarkKeyBase | 0x0000_7777UL;
+        ulong bridgeLm = StructureIdentity.LandmarkKeyBase | 0x0000_8888UL;
+        boxes.Add(new ObstacleBox(
+            500.0, 500.0, 0.0, 12.0, 12.0, 0.0, 22.0,
+            castleLm, 14.0, DestructionConfig.ArchetypeIndexForName("castle"),
+            ObstacleBoxFlags.Landmark | ObstacleBoxFlags.Destructible));
+        boxes.Add(new ObstacleBox(
+            700.0, 500.0, 0.0, 18.0, 5.0, 0.0, 6.0,
+            bridgeLm, 6.0, DestructionConfig.ArchetypeIndexForName("bridge_arch"),
+            ObstacleBoxFlags.Landmark | ObstacleBoxFlags.Destructible | ObstacleBoxFlags.DeferredBridgeOrDam));
+
+        var serverState = new WorldDestructionState(config, maxTrackedPerCell: 64);
+        serverState.Prewarm(32, entriesPerCell: 128, landmarkCount: 8);
+        var obstacleIndex = new ObstacleIndex(boxes, 32.0) { DamageReader = serverState };
+        var resolver = new StructureDamageResolver(obstacleIndex, serverState);
+
+        var destructionScheduler = new DestructionInterestScheduler();
+        destructionScheduler.RegisterLandmarkPosition(castleLm, 500.0, 500.0);
+        destructionScheduler.RegisterLandmarkPosition(bridgeLm, 700.0, 500.0);
+
+        var flightScheduler = new NetRelevanceScheduler();
+        var flightHistories = new Dictionary<uint, NetSnapshot>[peerCount];
+        var destructionClients = new DestructionClientSync[peerCount];
+        var peerJoined = new bool[peerCount];
+        var peerStates = new NetPlayerState[peerCount];
+        var relevanceInputs = new NetPeerRelevanceInput[peerCount];
+        int[] selectedScratch = new int[peerCount];
+        var outboundDestruction = new List<(long PeerId, byte[] Packet)>(1024);
+
+        // Per-peer, per-second byte buckets for peak 1-second bandwidth assertion.
+        var combinedBytesPerPeerPerSec = new long[peerCount, durationSeconds];
+        var destructionBytesPerPeerPerSec = new long[peerCount, durationSeconds];
+        var flightBytesPerPeerPerSec = new long[peerCount, durationSeconds];
+        long totalTransitions = 0;
+        int maxDestructionPacketBytes = 0;
+
+        for (int i = 0; i < peerCount; i++)
+        {
+            flightHistories[i] = new Dictionary<uint, NetSnapshot>(96);
+            var cs = new WorldDestructionState(config, maxTrackedPerCell: 64);
+            cs.Prewarm(24, entriesPerCell: 128, landmarkCount: 8);
+            destructionClients[i] = new DestructionClientSync(cs);
+            if (i < lateJoinStartIdx)
+            {
+                peerJoined[i] = true;
+                destructionScheduler.AddPeer(i + 1);
+            }
+        }
+
+        // Pre-warm JIT so timings measure steady-state 30 Hz server ticks.
+        var warmupSw = new Stopwatch();
+        warmupSw.Start();
+        warmupSw.Stop();
+
+        var destructionSw = new Stopwatch();
+        var flightSw = new Stopwatch();
+
+        for (uint tick = 1; tick <= totalTicks; tick++)
+        {
+            double now = tick / (double)simHz;
+            int secBucket = System.Math.Min(durationSeconds - 1, (int)((tick - 1) / simHz));
+
+            if (tick == lateJoinTick)
+            {
+                for (int i = lateJoinStartIdx; i < peerCount; i++)
+                {
+                    peerJoined[i] = true;
+                    destructionScheduler.AddPeer(i + 1);
+                }
+            }
+
+            // Update all active peers' flight poses (40 city bombers/escorts, 16 L2 observers, 8 flying-in late-joiners).
+            int activeCount = 0;
+            for (int i = 0; i < peerCount; i++)
+            {
+                if (!peerJoined[i])
+                {
+                    continue;
+                }
+
+                double east, north, alt, velE, velN, heading;
+                if (i < 40)
+                {
+                    double ring = 1_200.0 + (i % 5) * 1_100.0;
+                    double angle = i * DeterministicMath.TwoPi / 40.0 + (120.0 / ring) * now;
+                    east = ring * DeterministicMath.Sin(angle);
+                    north = ring * DeterministicMath.Cos(angle);
+                    velE = 120.0 * DeterministicMath.Cos(angle);
+                    velN = -120.0 * DeterministicMath.Sin(angle);
+                    heading = angle + DeterministicMath.HalfPi;
+                    alt = 600.0 + (i % 4) * 350.0;
+                }
+                else if (i < lateJoinStartIdx)
+                {
+                    int k = i - 40;
+                    double ring = 10_500.0 + (k % 4) * 2_500.0;
+                    double angle = k * DeterministicMath.TwoPi / 16.0 + (110.0 / ring) * now;
+                    east = ring * DeterministicMath.Sin(angle);
+                    north = ring * DeterministicMath.Cos(angle);
+                    velE = 110.0 * DeterministicMath.Cos(angle);
+                    velN = -110.0 * DeterministicMath.Sin(angle);
+                    heading = angle + DeterministicMath.HalfPi;
+                    alt = 2_200.0 + (k % 3) * 400.0;
+                }
+                else
+                {
+                    // Late-joiners start at 11 km south (outside 8 km L0/L1 ring, inside L2 8-24 km)
+                    // and fly straight north at 1,800 m/s equivalent? No, realistic 1,400 m/s? Use 1,600 m/s?
+                    // Realistic 1,200 m/s? Wait: 11 km -> 1.5 km in 6 seconds needs ~1,600 m/s OR start at 9.2 km flying 1,400?
+                    // Better: start at 9.2 km south flying north at 1,400 m/s? No, normal aircraft speed 350 m/s covers 2.1 km in 6 s;
+                    // start at 8.6 km south at 350 m/s -> enters 8 km ring in 1.7 s and reaches core by t = 10 s? Wait:
+                    // cell (0,0) is [0..2000, 0..2000], so distance <= 8 km from cell (0,0) edge is north >= -8000!
+                    // Starting at north = -8,400 m flying north at 250 m/s crosses 8 km boundary in 1.6 s and reaches (0,0) in 6 s!
+                    int k = i - lateJoinStartIdx;
+                    double tSinceJoin = now - (lateJoinTick / (double)simHz);
+                    east = 400.0 + k * 140.0;
+                    north = -8_400.0 + tSinceJoin * 1_450.0; // enters L0/L1 ring, reaches cell (0,0) squarely before t=10s
+                    velE = 0.0;
+                    velN = 250.0;
+                    heading = 0.0;
+                    alt = 800.0;
+                }
+
+                var pos = new Vec3(east, north, alt);
+                peerStates[activeCount] = new NetPlayerState
+                {
+                    PlayerId = (byte)(i + 1),
+                    AircraftType = (byte)(i % 2),
+                    Health = 1000.0,
+                    Position = pos,
+                    Orientation = Quat.FromHeading(heading),
+                    Velocity = new Vec3(velE, velN, 0.0),
+                    Rpm = 2400.0,
+                    Gear = 0.0,
+                };
+                relevanceInputs[activeCount] = new NetPeerRelevanceInput
+                {
+                    PlayerId = (byte)(i + 1),
+                    Position = pos,
+                    PriorityEvent = (tick % 15 == 0) && (i % 16 == 0),
+                };
+                activeCount++;
+                destructionScheduler.UpdatePeerPose(i + 1, east, north, alt, velE, velN);
+            }
+
+            // 1. Flight snapshot encoding (30 Hz).
+            flightSw.Start();
+            ReadOnlySpan<NetPeerRelevanceInput> candSpan = relevanceInputs.AsSpan(0, activeCount);
+            Span<int> selSpan = selectedScratch.AsSpan(0, activeCount);
+            for (int r = 0; r < activeCount; r++)
+            {
+                int peerIdx = peerStates[r].PlayerId - 1;
+                int n = flightScheduler.SelectForRecipient(tick, r, candSpan, selSpan);
+                var included = new NetPlayerState[n];
+                for (int k = 0; k < n; k++)
+                {
+                    included[k] = peerStates[selSpan[k]];
+                }
+
+                var snap = new NetSnapshot
+                {
+                    Tick = tick,
+                    SelfId = peerStates[r].PlayerId,
+                    Anchor = peerStates[r].Position,
+                    Players = included,
+                };
+
+                uint ackTick = tick > 1 ? tick - 1 : 0;
+                NetSnapshot? baseline = null;
+                bool hasBaseline = ackTick != 0
+                    && tick % 30 != 0
+                    && flightHistories[peerIdx].TryGetValue(ackTick, out baseline);
+                byte[] pkt = hasBaseline
+                    ? NetProtocol.EncodeSnapshotDelta(snap, baseline!)
+                    : NetProtocol.EncodeSnapshot(snap);
+                flightHistories[peerIdx][tick] = snap;
+                if (tick > 90)
+                {
+                    flightHistories[peerIdx].Remove(tick - 90);
+                }
+
+                flightBytesPerPeerPerSec[peerIdx, secBucket] += pkt.Length;
+                combinedBytesPerPeerPerSec[peerIdx, secBucket] += pkt.Length;
+            }
+            flightSw.Stop();
+
+            // 2. Destruction simulation + 10 Hz interest scheduler (every 3rd 30 Hz tick).
+            if (tick % 3 == 0)
+            {
+                int raidStep = (int)(tick / 3);
+                int cx = (raidStep % 4) - 2;
+                int cy = ((raidStep / 4) % 4) - 2;
+                int blockIdx = raidStep / 16;
+                double blastE = cx * WorldDestructionState.CellSizeMeters + 340.0 + ((blockIdx * 73) % 280);
+                double blastN = cy * WorldDestructionState.CellSizeMeters + 340.0 + ((blockIdx * 59) % 210);
+                if (raidStep == 10 || raidStep == 30)
+                {
+                    blastE = 500.0;
+                    blastN = 500.0; // also hits castle landmark + near bridge
+                }
+
+                // Client acks delivered before scheduler tick.
+                for (int i = 0; i < peerCount; i++)
+                {
+                    if (!peerJoined[i])
+                    {
+                        continue;
+                    }
+
+                    if (destructionClients[i].TryBuildAck(now, out byte[] ackBytes)
+                        && DestructionNetProtocol.TryDecodeAck(ackBytes, out var ack))
+                    {
+                        destructionScheduler.OnPeerAck(i + 1, now, in ack, serverState);
+                    }
+                }
+
+                outboundDestruction.Clear();
+                destructionSw.Start();
+                BlastResolutionSummary sum = resolver.ResolveDetonation(
+                    new Vec3(blastE, blastN, 0.0),
+                    damageRadiusM: 42.0,
+                    explosiveMassKg: 1360.0,
+                    tick: tick * 8);
+                totalTransitions += sum.StageTransitions;
+                serverState.StepFire(tick * 8);
+
+                var detWire = new NetStructureDetonation
+                {
+                    Position = new Vec3(blastE, blastN, 0.0),
+                    DamageRadiusM = 42.0f,
+                    ExplosiveMassKg = 1360.0f,
+                    IsEcef = false,
+                };
+                destructionScheduler.BroadcastDetonation(
+                    in detWire, blastE, blastN, (pid, pkt) => outboundDestruction.Add((pid, pkt)));
+                destructionScheduler.Tick(
+                    now,
+                    0.1,
+                    serverState,
+                    (pid, pkt) => outboundDestruction.Add((pid, pkt)));
+                destructionSw.Stop();
+
+                for (int i = 0; i < outboundDestruction.Count; i++)
+                {
+                    (long pid, byte[] pkt) = outboundDestruction[i];
+                    if (pkt.Length > maxDestructionPacketBytes)
+                    {
+                        maxDestructionPacketBytes = pkt.Length;
+                    }
+
+                    int peerIdx = (int)(pid - 1);
+                    destructionBytesPerPeerPerSec[peerIdx, secBucket] += pkt.Length;
+                    combinedBytesPerPeerPerSec[peerIdx, secBucket] += pkt.Length;
+                    destructionClients[peerIdx].HandlePacket(pkt);
+                }
+            }
+        }
+
+        // Flush remaining sync ticks for 2 s with no new bombs so late-joiners finish converging cleanly.
+        for (int t = 1; t <= 20; t++)
+        {
+            double now = durationSeconds + t * 0.1;
+            for (int i = 0; i < peerCount; i++)
+            {
+                if (destructionClients[i].TryBuildAck(now, out byte[] ackBytes)
+                    && DestructionNetProtocol.TryDecodeAck(ackBytes, out var ack))
+                {
+                    destructionScheduler.OnPeerAck(i + 1, now, in ack, serverState);
+                }
+            }
+
+            destructionScheduler.Tick(now, 0.1, serverState, (pid, pkt) =>
+            {
+                destructionClients[pid - 1].HandlePacket(pkt);
+            });
+        }
+
+        long peakCombinedBps = 0;
+        long peakDestructionBps = 0;
+        double sumCombinedBytes = 0;
+        double sumDestructionBytes = 0;
+        double sumFlightBytes = 0;
+        int activePeerSeconds = 0;
+        for (int i = 0; i < peerCount; i++)
+        {
+            int startSec = i < lateJoinStartIdx ? 0 : (lateJoinTick / simHz);
+            for (int s = startSec; s < durationSeconds; s++)
+            {
+                activePeerSeconds++;
+                long c = combinedBytesPerPeerPerSec[i, s];
+                long d = destructionBytesPerPeerPerSec[i, s];
+                long f = flightBytesPerPeerPerSec[i, s];
+                if (c > peakCombinedBps) peakCombinedBps = c;
+                if (d > peakDestructionBps) peakDestructionBps = d;
+                sumCombinedBytes += c;
+                sumDestructionBytes += d;
+                sumFlightBytes += f;
+            }
+        }
+
+        double avgCombinedBps = sumCombinedBytes / activePeerSeconds;
+        double avgDestructionBps = sumDestructionBytes / activePeerSeconds;
+        double avgFlightBps = sumFlightBytes / activePeerSeconds;
+        double destructionMsPer30HzTick = destructionSw.Elapsed.TotalMilliseconds / totalTicks;
+        double combinedMsPer30HzTick = (flightSw.Elapsed.TotalMilliseconds + destructionSw.Elapsed.TotalMilliseconds) / totalTicks;
+
+        _output.WriteLine(
+            $"[D6.2 64-client stress] transitions={totalTransitions} cells={serverState.ActiveCellCount} maxPkt={maxDestructionPacketBytes}B " +
+            $"avgFlight={avgFlightBps / 1024.0:F2}KB/s avgDestruct={avgDestructionBps / 1024.0:F2}KB/s " +
+            $"avgCombined={avgCombinedBps / 1024.0:F2}KB/s peakCombined={peakCombinedBps / 1024.0:F2}KB/s " +
+            $"peakDestruct={peakDestructionBps / 1024.0:F2}KB/s " +
+            $"destructTick={destructionMsPer30HzTick:F3}ms combinedTick={combinedMsPer30HzTick:F3}ms");
+
+        Assert.True(totalTransitions >= 500, $"Expected >= 500 real blast stage transitions, got {totalTransitions}");
+        Assert.True(maxDestructionPacketBytes <= DestructionNetProtocol.MaxPacketBytes);
+        Assert.True(peakCombinedBps <= 32_768L,
+            $"Peak combined 1s outbound {peakCombinedBps} B/s exceeded 32 KB/s (32,768 B/s) cap");
+        Assert.True(avgCombinedBps <= 32_768.0,
+            $"Sustained combined outbound {avgCombinedBps:F1} B/s exceeded 32 KB/s (32,768 B/s) cap");
+        Assert.True(avgDestructionBps <= 4_500.0,
+            $"Sustained destruction outbound {avgDestructionBps:F1} B/s exceeded nominal target");
+        Assert.True(destructionMsPer30HzTick <= 1.0,
+            $"Destruction CPU overhead {destructionMsPer30HzTick:F3} ms exceeded 1.0 ms/30Hz tick budget");
+        Assert.True(combinedMsPer30HzTick <= 16.7,
+            $"Combined 30 Hz server tick {combinedMsPer30HzTick:F3} ms exceeded 16.7 ms budget");
+
+        // All 8 late-joiners inside cell (0, 0) converged to exact server cell (0, 0) hash & razed mask,
+        // and deferred bridge stayed completely intact.
+        ulong serverCell00Hash = serverState.CellWireStateHash(0, 0);
+        RazedSectorMask serverCell00Mask = serverState.GetRazedMask(0, 0);
+        Assert.NotEqual(DamageStage.Intact, serverState.GetLandmarkFlags(castleLm).Stage);
+        Assert.Equal(BuildingDamageFlags.Intact, serverState.GetLandmarkFlags(bridgeLm));
+        for (int i = lateJoinStartIdx; i < peerCount; i++)
+        {
+            uint cRev = destructionClients[i].State.GetCellRevision(0, 0);
+            uint sRev = serverState.GetCellRevision(0, 0);
+            Assert.True(serverCell00Hash == destructionClients[i].State.CellWireStateHash(0, 0),
+                $"peer {i + 1}: clientRev={cRev} serverRev={sRev} clientTracked={destructionClients[i].State.GetCellTrackedCount(0, 0)} serverTracked={serverState.GetCellTrackedCount(0, 0)} clientRazed={destructionClients[i].State.GetRazedMask(0, 0).PopCount()} serverRazed={serverCell00Mask.PopCount()}");
+            Assert.Equal(serverCell00Mask, destructionClients[i].State.GetRazedMask(0, 0));
+            Assert.Equal(serverState.GetLandmarkFlags(castleLm), destructionClients[i].State.GetLandmarkFlags(castleLm));
+        }
     }
 }

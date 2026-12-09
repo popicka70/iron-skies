@@ -375,6 +375,14 @@ baked fuselage panel lines because the bake produced a false diagonal X, uses a
 normal-map-free airframe material on the three fuselage lofts, and keeps the
 wing/tail surface lines.
 
+### Photoreal exterior rebuild (2026-12-09)
+
+| Source | Use | Licence | Shipped | Notes |
+| --- | --- | --- | --- | --- |
+| `art/reference-models/bf109-f2-grip420/source/BF-109_F2_Grounded.fbx` (GRIP420, Sketchfab `e48914913f2140158bee87495916d64e`) | F-2 base mesh adapted into Bf 109 K-4 exterior (`tools/blender/build_bf109_k4.py`) | **CC BY 4.0** | yes (adapted geometry in `bf109-k4_lod0..2.glb`, attribution in `bf109-k4/LICENSE`) | level-flight REST pose, third-party textures/birdcage/wing-LE stubs/shorter F-2 dorsal fin stripped; converted to K-4 with smooth DB 605DC cowl (no G-6 Beulen), elongated DB 605D supercharger scoop, deepened Fo 987 oil cooler, tall broad wooden `Fin` + large `Rudder` with dual Flettner tabs, retractable `GearTail` with clamshell doors, outer + inboard main gear doors, enlarged kidney `Radbeulen` for 660×190 tyres, 12× exhausts, VDM 9-12159A wide-blade prop + hollow 30 mm MK 108 spinner bore, clear Erla-Haube canopy, carved RLM 02 wheel wells |
+
+Adapted strictly to the Iron Skies datum (`9.92 m` span, `9.0197 m` measured length, `3.2253 m` height) and aligned to the untouched `bf109-k4_cockpit.glb` hero canopy/eye (`bf109-k4_cockpit_parts.json`) plus the `aircraft.json` landing gear contacts (`[1.00, ±1.20, 1.50]` / `[-4.00, 0.0, 0.35]`). LOD0 **47,132 tris** (12.2 MiB GLB), LOD1 **21,140 tris** (769 KiB), LOD2 **7,507 tris** (349 KiB), 951 px `imposter.png`. Original 4K procedural PBR textures (`tools/blender/build_bf109_k4_skin.py`, Protected ADR-0015): late-war RLM 81/82/76 upper splinter + fuselage & fin mottle, RLM 25 green Reichsverteidigung fuselage band, RLM 70 spinner with white spiral, pure-vector III./JG 27 `"Green 1"` (`W.Nr. 330204`) tactical markings with III. Gruppe wavy bar, panel seams, rivets, and DB 605DC exhaust/oil weathering (zero swastikas). Verified across all 9 Gallery snapshots, 4 detail snapshots, and `Main.tscn` cockpit capture.
+
 ## Junkers Ju 88 A-4
 
 | Source | Use | Licence | Shipped | Notes |
@@ -1323,13 +1331,23 @@ Shape notes:
   and lofted a belly 0.3 m too deep; the part bounding boxes and the rear
   snapshot caught it before the score did.
 
-## Focke-Wulf Fw 190 D-9 (2026-12-03)
+## Focke-Wulf Fw 190 D-9 (2026-12-03; Photoreal Rebuild 2026-12-09)
 
-**Recorded licence exception.** No public-domain or CC0 three-view of the D-9
+### Photorealistic exterior rebuild (2026-12-09)
+
+Rebuilt from the **CC0 1.0** Fw 190 A-8/R6 base mesh (`art/reference-models/fw190-a8r6-mgg8/focke-wulf_fw_190_a-8r6.glb` by `mgg8` / "airmuseums") via `tools/blender/build_fw190d.py` and newly painted at 4K PBR via `tools/blender/build_fw190d_skin.py` (Protected, ADR-0015). CC BY-SA 4.0 is retired from the exterior (`fw190-d9_lod{0,1,2}.glb`, `imposter.png`, 4K/2K textures) and retained only on the untouched `fw190-d9_cockpit.glb` and `tools/blender/build_fw190d9_cockpit.py`.
+
+- **Audit vs authoritative dimensions (`aircraft.json`):** span **10.500 m** vs 10.50 m (0.00%), length **10.201 m** vs 10.20 m (+0.01%), level height **3.780 m** (`Z` from `-2.170 m` main wheel bottom to `+1.610 m` fin top), tail wheel bottom **`-1.020 m`**, origin at cockpit eye `4.35 m` aft of spinner tip; LOD0 **49,956 tris** (14 MiB GLB), LOD1 **828 KiB**, LOD2 **352 KiB**, 951 px `imposter.png`.
+- **D-9 conversions:** elongated Jumo 213A-1 inline nose cowling with circular annular radiator lip, 12 curved hinged cooling gills, recessed radial matrix + 18 cooling vanes, 6+6 side exhaust stubs in recessed manifold troughs, starboard supercharger air scoop, twin MG 131 breech bulges & gun troughs + muzzles; +0.55 m rear fuselage extension plug and enlarged Ta 152-type `Fin` and `Rudder`; long conical `Spinner` and 3.50 m wide-blade VS 111 3-blade `Propeller`; open cockpit bay + tapered `SillSkirt` aligned to `fw190-d9_cockpit.glb` (zero poke-through), blown sliding `Canopy`/`CanopyHood` + `CanopyFrameLegacy`; flush wing-root 20 mm MG 151/20 barrels (outboard A-8 cannon blisters removed); carved RLM 02 circular wheel wells + leg troughs + articulated `GearMainL/R`/`GearOleoL/R`/`GearWheelL/R`/`GearDoorsL/R` & `GearTail`/`GearWheelTail`; ETC 504 centreline rack.
+- **Scheme & markings:** JV 44 Platzschutzstaffel ("Papageienstaffel") `"Red 1"` (`W.Nr. 600424`), Ainring / München-Riem, May 1945 — RLM 81 Braunviolett / RLM 82 Hellgrün upper camouflage over RLM 76 Lichtblau sides & fin with sprayed 81/82 mottle, RLM 23 Rot undersides with white "Papagei" identification stripes, red-white-red RV band, RLM 70 spinner with 1/3 white spiral, generic Balkenkreuz, and zero swastikas.
+
+### Legacy loft & cockpit datum record (2026-12-03)
+
+**Recorded licence exception (cockpit datum).** No public-domain or CC0 three-view of the D-9
 exists (section 1 of `game/assets/aircraft/fw190-d9/validation.md` lists the four
-PD sources checked and why each was rejected). The exterior is therefore traced
-from a **CC BY-SA 3.0** drawing, exactly as the Bf 109 G-6 was (spec 0006, owner
-decision 2026-11-28), and the aircraft bundle ships **CC BY-SA 4.0**.
+PD sources checked and why each was rejected). The untouched cockpit canopy datum
+(`fw190-d9_cockpit.glb`, `build_fw190d9_cockpit.py`) remains licensed **CC BY-SA 4.0**
+from B. Huber's **CC BY-SA 3.0** drawing.
 
 | Source | Use | Licence | Shipped | Notes |
 | --- | --- | --- | --- | --- |

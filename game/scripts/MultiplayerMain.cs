@@ -65,6 +65,7 @@ public sealed partial class MultiplayerMain : Node3D
 
     private TerrainWorld _terrain = null!;
     private StructureStreamer? _structures;
+    private StructureDamageFx? _structureDamageFx;
     private OsmDetail _osm = null!;
     private Cloudscape? _clouds;
     private PrecipitationController? _precipitation;
@@ -471,6 +472,9 @@ public sealed partial class MultiplayerMain : Node3D
         _structures?.SetDestructionState(_clientDestructionState);
 
         _clientDestructionSync = new DestructionClientSync(_clientDestructionState);
+        _structures?.SetDestructionSync(_clientDestructionSync);
+        _structureDamageFx?.Bind(
+            _structures, _clientDestructionState, _clientDestructionSync, _map, _renderOrigin);
         if (_destructionNetTest)
         {
             _clientDestructionSync.CellSynced += OnClientCellSynced;
@@ -626,6 +630,8 @@ public sealed partial class MultiplayerMain : Node3D
         _osm.SetFocus(
             _localSim.State.Position.X, _localSim.State.Position.Y);
         _structures?.SetFocus(
+            _localSim.State.Position.X, _localSim.State.Position.Y);
+        _structureDamageFx?.SetFocus(
             _localSim.State.Position.X, _localSim.State.Position.Y);
         double osmMilliseconds = (Time.GetTicksUsec() - osmStart) / 1000.0;
         if (osmMilliseconds > 16.0)
@@ -925,6 +931,8 @@ public sealed partial class MultiplayerMain : Node3D
         _weatherPreset = preset;
         _weatherSessionSeed = sessionSeed;
         _weatherReceived = true;
+        _structureDamageFx?.SetWind(
+            _weatherPreset.SurfaceWindSpeedMs, _weatherPreset.SurfaceWindDirectionDeg);
 
         // If the predicted simulator already exists (weather arrived just after the
         // welcome), re-seed its gust stream so it matches the server's copy from here on.
@@ -1053,6 +1061,8 @@ public sealed partial class MultiplayerMain : Node3D
                 localState.Position.X, localState.Position.Y, immediate: true);
             _structures?.SetFocus(
                 localState.Position.X, localState.Position.Y, immediate: true);
+            _structureDamageFx?.SetFocus(
+                localState.Position.X, localState.Position.Y);
             _camera.GlobalPosition = _playerVisual.GlobalPosition
                 + new Vector3(0, 12, 40);
             _snapCamera = true;
@@ -1573,6 +1583,14 @@ public sealed partial class MultiplayerMain : Node3D
             _structures.Build(_map);
         }
         _worldRoot.AddChild(_structures);
+        _structureDamageFx = new StructureDamageFx
+        {
+            Name = "StructureDamageFx",
+            Globe = _renderOrigin.Globe,
+        };
+        _worldRoot.AddChild(_structureDamageFx);
+        _structureDamageFx.SetMap(_map);
+        _structureDamageFx.SetRenderOrigin(_renderOrigin);
         _osm = new OsmDetail
         {
             SkipBuildings = _structures.IsEnabled,
@@ -2831,24 +2849,8 @@ public sealed partial class MultiplayerMain : Node3D
         _terrain?.SetWind(windSpeedMs, windDirectionDeg);
     }
 
-    private static DestructionConfig LoadDestructionConfig()
-    {
-        const string path = "res://assets/structures/destruction.json";
-        if (!FileAccess.FileExists(path))
-        {
-            return DestructionConfig.CreateDefault();
-        }
-
-        try
-        {
-            return DestructionConfigLoader.Parse(FileAccess.GetFileAsString(path));
-        }
-        catch (Exception error)
-        {
-            GD.PushError($"Could not load {path}: {error.Message}; using defaults");
-            return DestructionConfig.CreateDefault();
-        }
-    }
+    private static DestructionConfig LoadDestructionConfig() =>
+        StructureObstacleBootstrap.LoadDestructionConfig();
 
     private void OnStructureCompat(NetStructureCompat compat)
     {

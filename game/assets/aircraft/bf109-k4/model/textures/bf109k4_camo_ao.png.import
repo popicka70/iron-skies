@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bfvhtvnxk5rcl"
-path="res://.godot/imported/bf109-k4_lod0_bf109_camo_normal.png-f53c3f982b7ddd49b22d1abc3f1e85fa.ctex"
+uid="uid://cyhdg0muqiqae"
+path="res://.godot/imported/bf109k4_camo_ao.png-1defb14aea4b82841e0fe735b3375b00.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "c951985ba06514fb823fc5e797178b82"
 }
 
 [deps]
 
-source_file="res://assets/aircraft/bf109-k4/model/bf109-k4_lod0_bf109_camo_normal.png"
-dest_files=["res://.godot/imported/bf109-k4_lod0_bf109_camo_normal.png-f53c3f982b7ddd49b22d1abc3f1e85fa.ctex"]
+source_file="res://assets/aircraft/bf109-k4/model/textures/bf109k4_camo_ao.png"
+dest_files=["res://.godot/imported/bf109k4_camo_ao.png-1defb14aea4b82841e0fe735b3375b00.ctex"]
 
 [params]
 
@@ -26,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

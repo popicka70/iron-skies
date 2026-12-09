@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bvb7pmtqvqxat"
-path="res://.godot/imported/bf109_camo_orm.png-9eb2adafb982067d7e11c57e5d922e3d.ctex"
+uid="uid://be3i1xslw2aox"
+path="res://.godot/imported/bf109k4_camo_normal.png-e5e7746f77083dc1d89cebc4ad98f739.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/aircraft/bf109-k4/model/textures/bf109_camo_orm.png"
-dest_files=["res://.godot/imported/bf109_camo_orm.png-9eb2adafb982067d7e11c57e5d922e3d.ctex"]
+source_file="res://assets/aircraft/bf109-k4/model/textures/bf109k4_camo_normal.png"
+dest_files=["res://.godot/imported/bf109k4_camo_normal.png-e5e7746f77083dc1d89cebc4ad98f739.ctex"]
 
 [params]
 

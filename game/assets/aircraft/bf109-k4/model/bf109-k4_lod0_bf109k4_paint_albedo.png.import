@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://u7yd635rmr1y"
-path="res://.godot/imported/fw190-d9_lod0_fw190d_camo_ao.png-0bdb7bbad5807d83af51174ca607d6b8.ctex"
+uid="uid://b5rscs5s86l5l"
+path="res://.godot/imported/bf109-k4_lod0_bf109k4_paint_albedo.png-f3e5b45f425e5de1da325e9733d4b3b0.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "3cda773f15d383e61060b05002f3539b"
+"md5": "beb4ac04c2373e0be7565bb977f15d8b"
 }
 
 [deps]
 
-source_file="res://assets/aircraft/fw190-d9/model/fw190-d9_lod0_fw190d_camo_ao.png"
-dest_files=["res://.godot/imported/fw190-d9_lod0_fw190d_camo_ao.png-0bdb7bbad5807d83af51174ca607d6b8.ctex"]
+source_file="res://assets/aircraft/bf109-k4/model/bf109-k4_lod0_bf109k4_paint_albedo.png"
+dest_files=["res://.godot/imported/bf109-k4_lod0_bf109k4_paint_albedo.png-f3e5b45f425e5de1da325e9733d4b3b0.ctex"]
 
 [params]
 

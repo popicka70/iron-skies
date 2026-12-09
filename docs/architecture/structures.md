@@ -449,8 +449,37 @@ that silently loses a part is visible in the console.
   sweeps nose/tail/wingtips/gear points each tick and treats a hit as destroyed.
   `Main` and the server build the field from the installed bundles. See "Obstacle
   query" below.
-- **Destruction (later):** stable record IDs feed the delta journal of ADR-0003; a
-  destroyed instance swaps to a ruin archetype.
+- **Destruction (spec 0022, [ADR-0016](../adr/0016-destructible-buildings-sync.md)):**
+  - **Engine-free state & damage resolution (`src/IronSkies.FlightModel/`):** `StructureIdentity`
+    normalises whole-building canonical IDs (`id & ~7`, church towers `| 7`, procedural fill
+    bit-63 intact, landmarks `0xF000...`). `WorldDestructionState` stores sparse per-2 km-cell
+    1-byte `BuildingDamageFlags` (`DamageStage` `Intact`/`Light`/`Gutted`/`Rubble`, `FireState`,
+    breach quadrant) with monotonic revisions, a 64-entry delta ring, deterministic integer-tick
+    fire burn-down (`StepFire`), and a `1,024`/cell cap (`65,536` global) backed by a 32-byte
+    `16 × 16` `RazedSectorMask` (125 m sub-sectors); named landmarks live in an uncapped table.
+    `StructureDamageResolver` (`IStructureImpactHandler`) hooks into `StoreSystem` for bombs
+    and rockets only (OBB blast falloff and direct roof/wall hits; `WeaponSystem` guns never
+    damage buildings; bridges and dams are tagged `DeferredBridgeOrDam` and skipped until
+    Phase 7). `StructureObstacleField.DamageReader` lowers swept collision bounds to eave×0.85
+    (`Gutted`), `RubbleHeightM` (`Rubble`, ~2.0–2.5 m), and clears `UpperPart` spires/masts.
+  - **Single-player & multiplayer hookup:** `Main.cs` wires `_sessionDestructionState`,
+    `_sessionDamageResolver` (wrapping `StructureObstacleField` with `FrameProjectedObstacleField`
+    + `GlobeEcefObstacleMapper` in `--globe` mode), `_structures.SetDestructionState(...)`, and
+    `_structureDamageFx` for both flat and `--globe` sorties (zero allocations in `Step`).
+    Multiplayer uses `DestructionNetProtocol` (types `18..24`, Channel 2, `<= 1,100 B`/packet)
+    and `DestructionInterestScheduler` (`4 KB/s` nominal, `8 KB/s` burst, `<= 32 KB/s/client`
+    total); see [`docs/multiplayer.md`](../multiplayer.md#destructible-buildings-sync-spec-0022-adr-0016).
+  - **L0/L1, L2, landmarks & FX (`game/scripts/World/`):** `StructureKit.BuildDamagedAll()`
+    provides `GuttedShell`, `RubbleMound`, and `RuinedTower`; `structure.gdshader` applies
+    `INSTANCE_CUSTOM.y`/`UV2.y` soot scorching and broken windows. `StructureCellDamageIndex`
+    and `StructureStreamer` mutate L0/L1 instances, extruded slices, and lazy `DamageOverlay`
+    MultiMeshes inside the 1.5 ms frame budget. `StructureBlockDamageMask` rasterises lazy
+    `256 × 256 R8` L2 block masks and hides destroyed L2 church towers; `LandmarkKit` renders
+    `Light`/`Gutted`/`Rubble` states (plus optional `<id>_ruin.glb` overrides).
+    `StructureDamageFx` + `StructureDamageFxPlanner` coalesce burning/smouldering ruins into
+    `<= 24` emitters per 2 km cell across two pooled `MultiMeshInstance3D` draw calls.
+  - **Verification:** `godot --headless --path game scenes/Main.tscn -- --destruction-test`
+    (also `tools/run_gates.sh --only destruction`) and `./tools/net_destruction_test.sh 7805`.
 - **Missions:** landmarks and bridges are addressable targets by ID.
 
 ### Obstacle query (spec 0009 step 15)

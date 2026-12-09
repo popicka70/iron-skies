@@ -70,6 +70,7 @@ public partial class Main : Node3D
     private OsmDetail _osm = null!;
     private ForestStreamer _forests = null!;
     private StructureStreamer _structures = null!;
+    private StructureDamageFx? _structureDamageFx;
     private AirfieldStreamer _airfields = null!;
     private Cloudscape? _clouds;
     private PrecipitationController? _precipitation;
@@ -527,6 +528,21 @@ public partial class Main : Node3D
     private string? _backupSessionDest;
     private WorldDestructionState? _sessionDestructionState;
     private StructureDamageResolver? _sessionDamageResolver;
+    private const double DestructionTestStartEast = 385.0;
+    private const double DestructionTestStartNorth = -4900.0;
+    private const double DestructionTestAgl = 150.0;
+    private const double DestructionTestSpeed = 120.0;
+    private bool _destructionTest;
+    private bool _destructionTestGunChecked;
+    private readonly List<(Vec3 Pos, double Radius, double ExplosiveKg, uint Tick)> _destructionTestDetonations = new();
+    private bool _destructionTestReleased;
+    private bool _destructionTestDetonated;
+    private bool _destructionTestDone;
+    private int _destructionTestPostDetTicks;
+    private double _destructionTestHoldAltitude;
+    private double _destructionTestTrackIntegral;
+    private double _destructionTestAileronTrim;
+    private ulong _destructionEmptyHash;
     private MapEditorController? _mapEditor;
     private bool _mapEditorMode;
     private bool _mapEditorSmoke;
@@ -831,6 +847,7 @@ public partial class Main : Node3D
         }
 
         _strikeTest = HasUserFlag("--strike-test") || _strikeShotsDir is not null;
+        _destructionTest = HasUserFlag("--destruction-test");
         _damageTest = HasUserFlag("--damage-test");
         _takeoffTest = HasUserFlag("--takeoff-test");
 
@@ -1150,7 +1167,8 @@ public partial class Main : Node3D
         bool allowScriptedMission = requestedMissionId is not null
             && !_takeoffTest && !_missionTest && !_strikeTest && !_gunnerTest
             && !_formationTest && !_warmupTest && !_benchmarkMode && !_perfBox
-            && !_replaying && !_structuresTest && !_forestsTest && !_traversalTest;
+            && !_replaying && !_structuresTest && !_forestsTest && !_traversalTest
+            && !_destructionTest;
         if (allowScriptedMission)
         {
             ScriptedMissionEntry? scriptedEntry = MissionCatalogLoader.FindById(requestedMissionId);
@@ -1277,7 +1295,7 @@ public partial class Main : Node3D
         _banditCount = _replaying ? 0 : int.TryParse(
             ReadUserOption("--bandits"), out int bandits)
             ? System.Math.Clamp(bandits, 0, 6)
-            : _strikeTest || _gunnerTest || _warmupTest || _benchmarkMode ? 0
+            : _strikeTest || _gunnerTest || _warmupTest || _benchmarkMode || _destructionTest ? 0
             : _scriptedMission is not null ? System.Math.Clamp(_scriptedMission.Bandits, 0, ScriptedMissionCatalog.MaxBandits)
             : _strikeStart || _huntStart ? 2 : 1;
         if (_huntStart && _scriptedMission is null && _banditCount < 1)
@@ -1291,9 +1309,20 @@ public partial class Main : Node3D
         {
             _wingmanCount = int.TryParse(ReadUserOption("--wingmen"), out int wingmen)
                 ? System.Math.Clamp(wingmen, 0, 3)
-                : _duel || _strikeTest || _gunnerTest || _warmupTest || _benchmarkMode ? 0
+                : _duel || _strikeTest || _gunnerTest || _warmupTest || _benchmarkMode || _destructionTest ? 0
                 : _scriptedMission is not null ? System.Math.Clamp(_scriptedMission.Escorts, 0, ScriptedMissionCatalog.MaxEscorts)
                 : 2;
+        }
+
+        if (_destructionTest)
+        {
+            _missionKind = MissionKind.None;
+            _strikeStart = false;
+            _huntStart = false;
+            _bomberStart = false;
+            _missionTest = false;
+            _airStart = true;
+            _duel = false;
         }
 
         if (_takeoffTest)
@@ -1550,7 +1579,7 @@ public partial class Main : Node3D
             && !_structuresTest && !_forestsTest && !_traversalTest
             && !_formationTest && !_gunnerTest && !_warmupTest && !_benchmarkMode
             && !_strikeStart && !_huntStart && !_bomberStart && !_duel
-            && !_milanRoute && _replayData is null;
+            && !_milanRoute && !_destructionTest && _replayData is null;
 
         string? requestedTheatre = ReadUserOption("--theatre") ?? _scriptedMission?.Theatre;
         StartLocationResolver.TheatreSelection theatreSelection =
@@ -1631,21 +1660,49 @@ public partial class Main : Node3D
         {
             ConfigureTraversalPath();
         }
-        if (_sessionPersistence is not null)
+        if (_structures.IsEnabled || _obstacles is StructureObstacleField || _sessionPersistence is not null || _destructionTest)
         {
-            _sessionPersistence.World.Metadata.TheatreId = _theatreRequest;
-            _sessionDestructionState = new WorldDestructionState();
-            _sessionPersistence.AttachDestructionState(_sessionDestructionState, () => (uint)_tick);
-            if (HasUserFlag("--session-smoke-mutate"))
+            DestructionConfig destructionConfig = StructureObstacleBootstrap.LoadDestructionConfig();
+            _sessionDestructionState = new WorldDestructionState(destructionConfig);
+            _sessionDestructionState.Prewarm(32, entriesPerCell: 128, landmarkCount: 16);
+            _destructionEmptyHash = _sessionDestructionState.StateHash();
+
+            if (_sessionPersistence is not null)
             {
-                _sessionPersistence.ApplySmokeMutations(_sessionDestructionState, tick: 1u);
+                _sessionPersistence.World.Metadata.TheatreId = _theatreRequest;
+                _sessionPersistence.AttachDestructionState(_sessionDestructionState, () => (uint)_tick);
+                if (HasUserFlag("--session-smoke-mutate"))
+                {
+                    _sessionPersistence.ApplySmokeMutations(_sessionDestructionState, tick: 1u);
+                }
             }
 
             if (_obstacles is StructureObstacleField field)
             {
                 field.DamageReader = _sessionDestructionState;
-                _sessionDamageResolver = new StructureDamageResolver(field, _sessionDestructionState);
+                if (_globe)
+                {
+                    var globeEcefObstacles = new FrameProjectedObstacleField(
+                        field,
+                        new GlobeEcefObstacleMapper(
+                            _heightmap.Meta.Origin.Easting,
+                            _heightmap.Meta.Origin.Northing,
+                            GlobeRender.Datum));
+                    _sessionDamageResolver = new StructureDamageResolver(
+                        globeEcefObstacles, _sessionDestructionState);
+                }
+                else
+                {
+                    _sessionDamageResolver = new StructureDamageResolver(
+                        field, _sessionDestructionState);
+                }
             }
+
+            _structures.SetDestructionState(_sessionDestructionState);
+            _structureDamageFx?.Bind(
+                _structures, _sessionDestructionState, sync: null, _heightmap, _renderOrigin);
+            _structureDamageFx?.SetWind(
+                _weatherPreset.SurfaceWindSpeedMs, _weatherPreset.SurfaceWindDirectionDeg);
         }
         ApplyGraphicsQuality();
         if (_replayData?.Globe is { } recordedFrame && recordedFrame.TerrainIdentity != _replayTerrainIdentity)
@@ -1720,12 +1777,18 @@ public partial class Main : Node3D
             playerAircraft = "bf109-g6";
         }
 
+        if (_destructionTest)
+        {
+            playerAircraft = "typhoon-1b";
+        }
+
         // Any data bundle under game/assets/aircraft/<id>/ is loadable; the
         // mission only needs to know which id to spawn.
         LoadingScreen.Step("Fuelling and arming aircraft");
         _definition = LoadAircraft(playerAircraft);
         _loadoutName = _replayData?.Globe?.Loadout ?? (_strikeTest
             ? "2x500lb+108gal"
+            : _destructionTest ? "2x1000lb"
             : ReadUserOption("--loadout") ?? LaunchConfig.CurrentLoadout);
         if (_scriptedMission is { StrikeTargets: > 0 }
             && string.IsNullOrWhiteSpace(_loadoutName)
@@ -1945,6 +2008,11 @@ public partial class Main : Node3D
             RunGunnerTest();
         }
 
+        if (_destructionTest)
+        {
+            RunDestructionTestControls();
+        }
+
         var playerControls = new Controls(
             Elevator: _elevator,
             Aileron: _aileron,
@@ -2050,7 +2118,7 @@ public partial class Main : Node3D
         // Godot normally calls _PhysicsProcess once per fixed tick, but feeding the
         // variable callback delta through an accumulator also permits stale controls
         // when it catches up more than one step. Keep the test at exactly one step.
-        bool forceSingleStep = _takeoffTest || _strikeTest || _gunnerTest;
+        bool forceSingleStep = _takeoffTest || _strikeTest || _gunnerTest || _destructionTest;
         _stepClock.BeginFrame(delta, PhysicsDt, forceSingleStep);
         int steps = 0;
 
@@ -2086,10 +2154,13 @@ public partial class Main : Node3D
 
         while (steps < 8 && _stepClock.TryTakeStep(PhysicsDt))
         {
-            if (_sessionDamageResolver is not null)
+            if (_sessionDestructionState is not null)
             {
-                _sessionDamageResolver.CurrentTick = (uint)_tick;
-                _sessionDestructionState?.StepFire((uint)_tick);
+                if (_sessionDamageResolver is not null)
+                {
+                    _sessionDamageResolver.CurrentTick = (uint)_tick;
+                }
+                _sessionDestructionState.StepFire((uint)_tick);
             }
 
             if (_structuresTest)
@@ -2386,6 +2457,19 @@ public partial class Main : Node3D
             }
             if (_globe)
                 _storeVisual.CaptureGlobeDetonations(_sim, _renderOrigin);
+            if (_destructionTest && _sim.Stores.DetonationCount > 0)
+            {
+                for (int i = 0; i < _sim.Stores.DetonationCount; i++)
+                {
+                    DetonationEvent det = _sim.Stores.DetonationAt(i);
+                    _destructionTestDetonations.Add((det.Position, det.Radius, det.ExplosiveKg, (uint)_tick));
+                }
+                if (!_destructionTestDetonated)
+                {
+                    _destructionTestDetonated = true;
+                    _destructionTestPostDetTicks = 0;
+                }
+            }
             SyncTargetHealthAfterStep(_sim, _playerTarget, playerHealthBefore);
 
             // Defensive gunners (spec 0011 S2b): step every mount after all aircraft have
@@ -2562,6 +2646,7 @@ public partial class Main : Node3D
         _forests.SetFocus(_sim.State.Position.X, _sim.State.Position.Y,
             _sim.State.Position.Z);
         _structures.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
+        _structureDamageFx?.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
         _airfields.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
         double osmMilliseconds =
             (Stopwatch.GetTimestamp() - osmStart) * 1000.0 / Stopwatch.Frequency;
@@ -2652,6 +2737,32 @@ public partial class Main : Node3D
         if (_missionTest)
         {
             RunMissionTest();
+        }
+
+        if (_destructionTest && !_destructionTestDone)
+        {
+            if (_destructionTestDetonated && _sim.Stores.FallingCount == 0)
+            {
+                _destructionTestPostDetTicks++;
+                StructureStreamer.DestructionRenderDiagnostics diag = _structures.GetDestructionDiagnostics();
+                if ((_destructionTestPostDetTicks >= 60
+                     && diag.DirtyCellQueue == 0
+                     && diag.DirtyBlockQueue == 0
+                     && diag.ResidentCellsWithOverlays > 0
+                     && diag.ResidentBlocksWithMask > 0)
+                    || _tick >= 240 * 15)
+                {
+                    VerifyAndQuitDestructionTest();
+                }
+            }
+            else if (_tick >= 240 * 15)
+            {
+                _destructionTestDone = true;
+                GD.PushError("[destruction-test] FAIL: timed out waiting for bomb detonation over Caen.");
+                _quitAfterInit = true;
+                GetTree().Quit(1);
+                return;
+            }
         }
 
         if (_playerDown)
@@ -4015,6 +4126,380 @@ public partial class Main : Node3D
         }
 
         return angle;
+    }
+
+    private void RunDestructionTestControls()
+    {
+        Vec3 forward = _sim.State.Orientation.Rotate(Vec3.UnitX);
+        Vec3 right = _sim.State.Orientation.Rotate(Vec3.UnitY);
+        Vec3 up = -_sim.State.Orientation.Rotate(Vec3.UnitZ);
+        double pitch = DeterministicMath.Atan2(forward.Z, DeterministicMath.Sqrt(
+            forward.X * forward.X + forward.Y * forward.Y));
+        double bank = DeterministicMath.Atan2(-right.Z, up.Z);
+        double crossTrack = DestructionTestStartEast - _sim.State.Position.X;
+        _destructionTestTrackIntegral = DeterministicMath.Clamp(
+            _destructionTestTrackIntegral + crossTrack * (1.0 / 240.0), -400.0, 400.0);
+        double desiredHeading = DeterministicMath.Clamp(
+            crossTrack / 400.0 + _destructionTestTrackIntegral * 0.0004, -0.15, 0.15);
+        double course = DeterministicMath.Atan2(
+            _sim.State.VelocityEnu.X, _sim.State.VelocityEnu.Y);
+        double headingError = NormalizeAngle(desiredHeading - course);
+        double altitudeError = _destructionTestHoldAltitude - _sim.State.Position.Z;
+        double desiredPitch = DeterministicMath.Clamp(altitudeError * 0.008, -0.11, 0.11);
+        double bankError = headingError * 1.1 - bank;
+        _destructionTestAileronTrim = DeterministicMath.Clamp(
+            _destructionTestAileronTrim + bankError * 3.0 * (1.0 / 240.0), -0.3, 0.3);
+        _aileron = DeterministicMath.Clamp(
+            bankError * 1.4 + _destructionTestAileronTrim - _sim.State.AngularVelocityBody.X * 0.30,
+            -1.0, 1.0);
+        _elevator = DeterministicMath.Clamp(
+            (desiredPitch - pitch) * 2.2 - _sim.State.AngularVelocityBody.Y * 0.45,
+            -1.0, 1.0);
+        _rudder = DeterministicMath.Clamp(
+            headingError * 0.12 - _sim.State.AngularVelocityBody.Z * 0.30, -0.5, 0.5);
+        _throttle = 0.75;
+        _gearTarget = 0.0;
+        _flapTarget = 0.0;
+
+        // Ticks 10..69: fire 20mm cannons over Caen and assert zero building damage.
+        _fire = _tick is >= 10 and < 70;
+        if (!_destructionTestGunChecked && _tick >= 75 && _sessionDestructionState is not null)
+        {
+            _destructionTestGunChecked = true;
+            if (_sessionDestructionState.TotalTrackedBuildings != 0
+                || _sessionDestructionState.StateHash() != _destructionEmptyHash)
+            {
+                _destructionTestDone = true;
+                GD.PushError("[destruction-test] FAIL: gun/cannon fire damaged buildings (must be bombs/rockets only).");
+                _quitAfterInit = true;
+                GetTree().Quit(1);
+                return;
+            }
+        }
+
+        if (!_destructionTestReleased && _tick >= 80)
+        {
+            _release = true;
+            _destructionTestReleased = true;
+        }
+        else if (_destructionTestReleased && _tick > 82)
+        {
+            _release = false;
+        }
+    }
+
+    private void VerifyAndQuitDestructionTest()
+    {
+        _destructionTestDone = true;
+        _quitAfterInit = true;
+
+        bool Fail(string msg)
+        {
+            GD.PushError($"[destruction-test] FAIL: {msg}");
+            GetTree().Quit(1);
+            return false;
+        }
+
+        if (_obstacles is not StructureObstacleField field)
+        {
+            Fail("StructureObstacleField not loaded (normandy-1944 bundle required).");
+            return;
+        }
+
+        if (_sessionDestructionState is null || _sessionDamageResolver is null)
+        {
+            Fail("Single-player destruction state/resolver was not initialized.");
+            return;
+        }
+
+        if (!_structures.IsEnabled)
+        {
+            Fail("StructureStreamer is disabled.");
+            return;
+        }
+
+        if (!_destructionTestGunChecked || _destructionTestDetonations.Count == 0)
+        {
+            Fail("Missing gun-immunity check or bomb detonation.");
+            return;
+        }
+
+        (Vec3 rawDetPos, double detRadius, double detExplosiveKg, uint detTick) = _destructionTestDetonations[0];
+        Vec3 localDetPos = rawDetPos;
+        if (_globe && !GlobeStructureImpactAdapter.TryEcefToTheatreLocal(
+                rawDetPos, _heightmap.Meta.Origin, GlobeRender.Datum, out localDetPos))
+        {
+            Fail("Could not map --globe detonation back to theatre-local coordinates.");
+            return;
+        }
+
+        int detCellX = (int)System.Math.Floor(localDetPos.X / WorldDestructionState.CellSizeMeters);
+        int detCellY = (int)System.Math.Floor(localDetPos.Y / WorldDestructionState.CellSizeMeters);
+        if (detCellX != 0 || detCellY != -3)
+        {
+            Fail($"Expected Caen detonation in cell (0,-3), got ({detCellX},{detCellY}) at ({localDetPos.X:F1},{localDetPos.Y:F1}).");
+            return;
+        }
+
+        uint cellRev = _sessionDestructionState.GetCellRevision(detCellX, detCellY);
+        int tracked = _sessionDestructionState.GetCellTrackedCount(detCellX, detCellY);
+        if (cellRev < 1 || tracked < 3)
+        {
+            Fail($"Expected cell (0,-3) rev>=1 and tracked>=3, got rev={cellRev} tracked={tracked}.");
+            return;
+        }
+
+        Span<CellBuildingDamageSample> samples = stackalloc CellBuildingDamageSample[WorldDestructionState.DefaultMaxTrackedPerCell];
+        int sampleCount = _sessionDestructionState.CopyCellBuildingDamageSamples(detCellX, detCellY, samples);
+        int lightCount = 0;
+        int guttedCount = 0;
+        int rubbleCount = 0;
+        int fireCount = 0;
+        for (int i = 0; i < sampleCount; i++)
+        {
+            switch (samples[i].Flags.Stage)
+            {
+                case DamageStage.Light: lightCount++; break;
+                case DamageStage.Gutted: guttedCount++; break;
+                case DamageStage.Rubble: rubbleCount++; break;
+            }
+            if (samples[i].Flags.Fire is FireState.ActiveFire or FireState.Smouldering)
+            {
+                fireCount++;
+            }
+        }
+
+        if (lightCount < 1 || guttedCount < 1 || rubbleCount < 1)
+        {
+            Fail($"Expected Light>=1, Gutted>=1, Rubble>=1 in Caen cell (0,-3), got Light={lightCount} Gutted={guttedCount} Rubble={rubbleCount}.");
+            return;
+        }
+
+        // Verify StructureStreamer L0/L1 overlay + L2 block mask rendering hooks updated.
+        StructureStreamer.DestructionRenderDiagnostics renderDiag = _structures.GetDestructionDiagnostics();
+        if (_structures.ResidentCells < 1 || renderDiag.ResidentCellsWithOverlays < 1 || renderDiag.OverlayInstanceCount < 1)
+        {
+            Fail($"Expected StructureStreamer L0/L1 overlays committed, got tick={_tick} postDet={_destructionTestPostDetTicks} det=({detCellX},{detCellY}) rev={cellRev} tracked={tracked} light={lightCount} gutted={guttedCount} rubble={rubbleCount} cells={_structures.ResidentCells} blocks={_structures.ResidentBlocks} pending={_structures.PendingCount} dirtyCell={renderDiag.DirtyCellQueue} dirtyBlock={renderDiag.DirtyBlockQueue} overlayCells={renderDiag.ResidentCellsWithOverlays} overlays={renderDiag.OverlayInstanceCount} blocksWithMask={renderDiag.ResidentBlocksWithMask}.");
+            return;
+        }
+        if (renderDiag.ResidentBlocksWithMask < 1)
+        {
+            Fail($"Expected L2 block damage mask applied, got blocksWithMask={renderDiag.ResidentBlocksWithMask}.");
+            return;
+        }
+
+        // Find a Rubble building in the blast radius to verify swept fly-through above 2.2 m passes & below 2.2 m crashes.
+        ObstacleRadiusHit[] hitScratch = new ObstacleRadiusHit[256];
+        field.DamageReader = null;
+        int nearBoxes = field.QueryRadius(localDetPos, detRadius * 2.2, hitScratch);
+        field.DamageReader = _sessionDestructionState;
+
+        bool foundFlyThroughBox = false;
+        ObstacleBox targetBox = default;
+        for (int i = 0; i < nearBoxes; i++)
+        {
+            ref readonly ObstacleBox candidate = ref hitScratch[i].Box;
+            if (candidate.IsLandmark || candidate.IsDeferredBridgeOrDam || !candidate.IsDestructible)
+            {
+                continue;
+            }
+            if (candidate.TopZ - candidate.BaseZ < 7.0)
+            {
+                continue;
+            }
+
+            BuildingDamageFlags f = _sessionDestructionState.GetBuildingFlags(
+                hitScratch[i].CellX, hitScratch[i].CellY, candidate.BuildingId,
+                hitScratch[i].LocalEastM, hitScratch[i].LocalNorthM);
+            if (f.Stage != DamageStage.Rubble)
+            {
+                continue;
+            }
+
+            double cClearAlt = candidate.BaseZ + 4.5;
+            double cImpactAlt = candidate.BaseZ + 1.0;
+            double halfSpan = System.Math.Max(candidate.HalfLength, candidate.HalfWidth) + 2.0;
+            var cFrom = new Vec3(candidate.CentreEast, candidate.CentreNorth - halfSpan, cClearAlt);
+            var cTo = new Vec3(candidate.CentreEast, candidate.CentreNorth + halfSpan, cClearAlt);
+            var cLowFrom = new Vec3(candidate.CentreEast, candidate.CentreNorth - halfSpan, cImpactAlt);
+            var cLowTo = new Vec3(candidate.CentreEast, candidate.CentreNorth + halfSpan, cImpactAlt);
+            field.DamageReader = null;
+            bool intactHit = field.SegmentHits(cFrom, cTo, out _);
+            field.DamageReader = _sessionDestructionState;
+            bool ruinClear = !field.SegmentHits(cFrom, cTo, out _);
+            bool ruinLowHit = field.SegmentHits(cLowFrom, cLowTo, out _);
+            if (intactHit && ruinClear && ruinLowHit)
+            {
+                targetBox = candidate;
+                foundFlyThroughBox = true;
+                break;
+            }
+        }
+
+        if (!foundFlyThroughBox)
+        {
+            Fail("Could not find a Rubble building >= 7 m tall in Caen blast zone passing intact/ruin segment checks.");
+            return;
+        }
+
+        double clearAlt = targetBox.BaseZ + 4.5;
+        double impactAlt = targetBox.BaseZ + 1.0;
+        var ruinIndex = new ObstacleIndex(new[] { targetBox }, 32.0)
+        {
+            DamageReader = _sessionDestructionState,
+        };
+        var levelGround = new ConstantGroundSurface(targetBox.BaseZ - 5.0);
+        AircraftDefinition trainer = AircraftDefinition.TrainingAircraft;
+        var flyHigh = new AircraftSimulator(
+            trainer,
+            AircraftState.CreateAirborne(trainer, clearAlt, 120.0, 0.0, targetBox.CentreEast, targetBox.CentreNorth - 30.0),
+            levelGround,
+            obstacles: ruinIndex);
+        var flyLow = new AircraftSimulator(
+            trainer,
+            AircraftState.CreateAirborne(trainer, impactAlt, 120.0, 0.0, targetBox.CentreEast, targetBox.CentreNorth - 30.0),
+            levelGround,
+            obstacles: ruinIndex);
+        for (int s = 0; s < 120; s++)
+        {
+            flyHigh.Step(new Controls(Throttle: 0.8, GearDown: 0.0), PhysicsDt);
+            flyLow.Step(new Controls(Throttle: 0.8, GearDown: 0.0), PhysicsDt);
+        }
+
+        if (flyHigh.Crashed)
+        {
+            Fail($"Fly-through above 2.2 m rubble crashed unexpectedly at agl={clearAlt - targetBox.BaseZ:F1}m.");
+            return;
+        }
+        if (!flyLow.Crashed)
+        {
+            Fail($"Fly-through below 2.2 m rubble did not crash at agl={impactAlt - targetBox.BaseZ:F1}m.");
+            return;
+        }
+
+        // Verify deterministic StateHash & CellWireStateHash across independent replay of all recorded detonations.
+        ulong liveStateHash = _sessionDestructionState.StateHash();
+        ulong liveCellHash = _sessionDestructionState.CellWireStateHash(detCellX, detCellY);
+        DestructionConfig cfg = StructureObstacleBootstrap.LoadDestructionConfig();
+        var replayState = new WorldDestructionState(cfg);
+        replayState.Prewarm(16, entriesPerCell: 128, landmarkCount: 16);
+        field.DamageReader = replayState;
+        IDestructibleObstacleField replayField = _globe
+            ? new FrameProjectedObstacleField(
+                field,
+                new GlobeEcefObstacleMapper(
+                    _heightmap.Meta.Origin.Easting,
+                    _heightmap.Meta.Origin.Northing,
+                    GlobeRender.Datum))
+            : field;
+        var replayResolver = new StructureDamageResolver(replayField, replayState);
+        foreach ((Vec3 pos, double rad, double expKg, uint t) in _destructionTestDetonations)
+        {
+            replayResolver.ResolveDetonation(pos, rad, expKg, t);
+        }
+        replayState.StepFire((uint)_tick);
+        ulong replayStateHash = replayState.StateHash();
+        ulong replayCellHash = replayState.CellWireStateHash(detCellX, detCellY);
+        if (replayStateHash != liveStateHash || replayCellHash != liveCellHash)
+        {
+            field.DamageReader = _sessionDestructionState;
+            Fail($"Hash mismatch: live={liveStateHash:X16}/{liveCellHash:X16} vs replay={replayStateHash:X16}/{replayCellHash:X16}.");
+            return;
+        }
+
+        // Verify landmark progression (caen-castle Intact -> Light -> Gutted -> Rubble while pegasus-bridge stays Intact).
+        ulong castleKey = 0;
+        (double East, double North) castlePos = default;
+        ulong bridgeKey = 0;
+        (double East, double North) bridgePos = default;
+        foreach ((ulong key, (double East, double North) pos) in field.LandmarkPositions)
+        {
+            if (castleKey == 0 && pos.East is > 650 and < 850 && pos.North is > -3750 and < -3550)
+            {
+                castleKey = key;
+                castlePos = pos;
+            }
+            if (bridgeKey == 0 && pos.East is > 6800 and < 7000 && pos.North is > 2650 and < 2850)
+            {
+                bridgeKey = key;
+                bridgePos = pos;
+            }
+        }
+
+        if (castleKey == 0 || bridgeKey == 0)
+        {
+            field.DamageReader = _sessionDestructionState;
+            Fail($"Missing normandy landmark positions (castle={castleKey:X16}, bridge={bridgeKey:X16}).");
+            return;
+        }
+
+        var lmState = new WorldDestructionState(cfg);
+        field.DamageReader = lmState;
+        var lmResolver = new StructureDamageResolver(field, lmState);
+        double castleGround = _ground.HeightAt(castlePos.East, castlePos.North);
+        double bridgeGround = _ground.HeightAt(bridgePos.East, bridgePos.North);
+
+        // Multiple 500 lb hits on caen-castle advance Intact -> Light -> Gutted -> Rubble; pegasus-bridge stays Intact.
+        bool sawLmLight = false, sawLmGutted = false, sawLmRubble = false;
+        for (int hit = 1; hit <= 8; hit++)
+        {
+            lmResolver.ResolveDetonation(new Vec3(castlePos.East, castlePos.North, castleGround), 17.0, 102.0, (uint)hit);
+            DamageStage st = lmState.GetLandmarkFlags(castleKey).Stage;
+            if (st == DamageStage.Light) sawLmLight = true;
+            if (st == DamageStage.Gutted) sawLmGutted = true;
+            if (st == DamageStage.Rubble) { sawLmRubble = true; break; }
+        }
+        lmResolver.ResolveDetonation(new Vec3(bridgePos.East, bridgePos.North, bridgeGround), 42.0, 1360.0, 20u);
+        if (!sawLmLight || !sawLmGutted || !sawLmRubble || lmState.GetLandmarkFlags(bridgeKey) != BuildingDamageFlags.Intact)
+        {
+            field.DamageReader = _sessionDestructionState;
+            Fail($"Landmark progression/bridge check failed: light={sawLmLight} gutted={sawLmGutted} rubble={sawLmRubble} bridge={lmState.GetLandmarkFlags(bridgeKey)}.");
+            return;
+        }
+
+        // Verify --globe ECEF impact adapter parity against the real StructureObstacleField.
+        var globeState = new WorldDestructionState(cfg);
+        field.DamageReader = globeState;
+        var globeField = new FrameProjectedObstacleField(
+            field,
+            new GlobeEcefObstacleMapper(
+                _heightmap.Meta.Origin.Easting,
+                _heightmap.Meta.Origin.Northing,
+                GlobeRender.Datum));
+        var globeResolver = new StructureDamageResolver(globeField, globeState);
+        GlobeGeodesy.Geodetic detGeo = GlobeRender.Datum.ToEllipsoidal(
+            GlobeGeodesy.Unproject(
+                _heightmap.Meta.Origin.Easting + localDetPos.X,
+                _heightmap.Meta.Origin.Northing + localDetPos.Y,
+                localDetPos.Z));
+        Vec3 detEcef = GlobeGeodesy.ToEcef(detGeo);
+        globeResolver.ResolveDetonation(detEcef, detRadius, detExplosiveKg, detTick);
+        if (globeState.GetCellTrackedCount(detCellX, detCellY) < 1)
+        {
+            field.DamageReader = _sessionDestructionState;
+            Fail("Globe ECEF impact bridge produced zero damaged buildings.");
+            return;
+        }
+
+        // Verify Reset() cleanup restores empty state & hash.
+        lmState.Reset();
+        if (lmState.ActiveCellCount != 0 || lmState.TotalTrackedBuildings != 0
+            || lmState.TrackedLandmarkCount != 0 || lmState.StateHash() != _destructionEmptyHash)
+        {
+            field.DamageReader = _sessionDestructionState;
+            Fail("WorldDestructionState.Reset() did not restore clean empty state.");
+            return;
+        }
+
+        field.DamageReader = _sessionDestructionState;
+        GD.Print(FormattableString.Invariant(
+            $"[destruction-test] PASS cell=({detCellX},{detCellY}) rev={cellRev} tracked={tracked} light={lightCount} gutted={guttedCount} rubble={rubbleCount} fires={fireCount} overlays={renderDiag.OverlayInstanceCount} blocksWithMask={renderDiag.ResidentBlocksWithMask} fxEmitters={_structureDamageFx?.ActiveEmitterCount ?? 0} flyHighCrashed={flyHigh.Crashed} flyLowCrashed={flyLow.Crashed} hash={liveStateHash:X16} cellHash={liveCellHash:X16}"));
+        GetTree().Quit(0);
+    }
+
+    private sealed class ConstantGroundSurface(double heightM) : IGroundSurface
+    {
+        public double HeightAt(double eastMeters, double northMeters) => heightM;
     }
 
     /// <summary>The current "STORES ..." HUD line (or a placeholder when there is none).</summary>
@@ -5508,7 +5993,7 @@ public partial class Main : Node3D
             && !_structuresTest && !_forestsTest
             && !_formationTest && !_gunnerTest && !_warmupTest
             && !_strikeStart && !_huntStart && !_bomberStart && !_duel
-            && !_milanRoute;
+            && !_milanRoute && !_destructionTest;
 
         bool dataStartApplied = false;
         double startEast = 0.0;
@@ -5578,8 +6063,11 @@ public partial class Main : Node3D
                 dataStartApplied,
                 startEast,
                 startNorth,
-                _strikeTest ? StrikeEast : _strikeStart ? 900.0 : Airfield.East,
+                _strikeTest ? StrikeEast
+                    : _destructionTest ? DestructionTestStartEast
+                    : _strikeStart ? 900.0 : Airfield.East,
                 _strikeTest ? StrikeStartNorth
+                    : _destructionTest ? DestructionTestStartNorth
                     : _strikeStart ? 7000.0 : Airfield.SouthThreshold + 120.0);
         double east = spawn.East;
         double north = spawn.North;
@@ -5638,7 +6126,7 @@ public partial class Main : Node3D
 
         double ground = _ground.HeightAt(east, north);
         bool airborne = _airStart || (dataStartApplied && startAirborne) || structuresStart
-            || _strikeStart || _huntStart || _bomberStart || _duel
+            || _strikeStart || _huntStart || _bomberStart || _duel || _destructionTest
             || (_scriptedMission is { AltitudeM: > 0.5 });
         double structuresHeading = structuresStart
             ? _structuresPaths[0].Sample(0.0).HeadingRad : 0.0;
@@ -5652,11 +6140,13 @@ public partial class Main : Node3D
                         : _scriptedMission is not null ? _scriptedMission.AltitudeM
                         : dataStartApplied ? startAltitudeAgl
                         : _strikeStart ? 250.0
+                        : _destructionTest ? DestructionTestAgl
                         : _benchmarkMode ? 800.0
                         : _huntStart || _bomberStart || _duel ? 1500.0
                         : 2000.0),
                 speedMs: structuresStart ? _structuresSpeed
-                    : _strikeStart ? 90.0 : 120.0,
+                    : _strikeStart ? 90.0
+                    : _destructionTest ? DestructionTestSpeed : 120.0,
                 headingRad: structuresStart ? structuresHeading
                     : dataStartApplied ? startHeadingRad : _spawnHeadingRad,
                 eastMeters: east, northMeters: north)
@@ -5708,6 +6198,15 @@ public partial class Main : Node3D
 
         // The strike test holds the release altitude for the whole level pass.
         _strikeHoldAltitude = _strikeTest ? state.Position.Z : 0.0;
+        _destructionTestHoldAltitude = _destructionTest ? state.Position.Z : 0.0;
+        _destructionTestGunChecked = false;
+        _destructionTestReleased = false;
+        _destructionTestDetonated = false;
+        _destructionTestDone = false;
+        _destructionTestPostDetTicks = 0;
+        _destructionTestDetonations.Clear();
+        _destructionTestTrackIntegral = 0.0;
+        _destructionTestAileronTrim = 0.0;
         _strikeReleaseTick = -1;
         _strikeReleased = false;
         _strikeTrackIntegral = 0.0;
@@ -5875,6 +6374,7 @@ public partial class Main : Node3D
             _sim.State.Position.Z);
         _structures.SetFocus(
             _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
+        _structureDamageFx?.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
         _airfields.SetFocus(
             _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
         _terrain.CollectCompletedDetail();
@@ -7554,6 +8054,14 @@ public partial class Main : Node3D
         _obstacles = StructureObstacleBootstrap.Build(_heightmap, structuresEnabled);
 
         _worldRoot.AddChild(_structures);
+        _structureDamageFx = new StructureDamageFx
+        {
+            Name = "StructureDamageFx",
+            Globe = _renderOrigin.Globe,
+        };
+        _worldRoot.AddChild(_structureDamageFx);
+        _structureDamageFx.SetMap(_heightmap);
+        _structureDamageFx.SetRenderOrigin(_renderOrigin);
         _osm = new OsmDetail
         {
             SkipBuildings = _structures.IsEnabled,
