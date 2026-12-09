@@ -42,6 +42,11 @@ public enum FlightAction
     CockpitFovWide,
     CockpitFovNormal,
     CockpitFovZoom,
+    LookLeft,
+    LookRight,
+    LookUp,
+    LookDown,
+    LookCenter,
 }
 
 [Flags]
@@ -95,6 +100,11 @@ public static class FlightInput
         [FlightAction.CockpitFovWide] = Key.Bracketleft,
         [FlightAction.CockpitFovNormal] = Key.Backslash,
         [FlightAction.CockpitFovZoom] = Key.Bracketright,
+        [FlightAction.LookLeft] = Key.Kp4,
+        [FlightAction.LookRight] = Key.Kp6,
+        [FlightAction.LookUp] = Key.Kp8,
+        [FlightAction.LookDown] = Key.Kp2,
+        [FlightAction.LookCenter] = Key.Kp5,
     };
 
     private static readonly Dictionary<FlightAction, Key> Keys = new();
@@ -270,6 +280,11 @@ public static class FlightInput
         FlightAction.CockpitFovWide => "Cockpit FOV wide",
         FlightAction.CockpitFovNormal => "Cockpit FOV normal",
         FlightAction.CockpitFovZoom => "Cockpit FOV zoom",
+        FlightAction.LookLeft => "Look left",
+        FlightAction.LookRight => "Look right",
+        FlightAction.LookUp => "Look up",
+        FlightAction.LookDown => "Look down",
+        FlightAction.LookCenter => "Center cockpit view",
         _ => action.ToString(),
     };
 }

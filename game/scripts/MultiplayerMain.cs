@@ -178,8 +178,7 @@ public sealed partial class MultiplayerMain : Node3D
     }
 
     private CameraMode _cameraMode = CameraMode.Chase;
-    private float _lookYaw;
-    private float _lookPitch;
+    private readonly CockpitLookModel _cockpitLook = new();
     private readonly CockpitFovModel _cockpitFovModel = new();
     private bool _prevFovWideKey;
     private bool _prevFovNormalKey;
@@ -2108,7 +2107,9 @@ public sealed partial class MultiplayerMain : Node3D
 
         _prevCamera = cameraKey;
 
-        if (Input.IsPhysicalKeyPressed(Key.Home))
+        if (FlightInput.Pressed(FlightAction.LookCenter)
+            || Input.IsPhysicalKeyPressed(Key.Home)
+            || HotasInput.JustPressed(HotasButton.CameraCenter))
         {
             ResetView();
         }
@@ -2163,9 +2164,13 @@ public sealed partial class MultiplayerMain : Node3D
         double cameraPitch = HotasInput.IsAxisAvailable(HotasAxis.CameraPitch)
             ? HotasInput.GetAxis(HotasAxis.CameraPitch) : 0.0;
         cameraYaw += (HotasInput.Pressed(HotasButton.CameraLeft) ? 1.0 : 0.0)
-            - (HotasInput.Pressed(HotasButton.CameraRight) ? 1.0 : 0.0);
+            - (HotasInput.Pressed(HotasButton.CameraRight) ? 1.0 : 0.0)
+            + (FlightInput.Pressed(FlightAction.LookLeft) ? 1.0 : 0.0)
+            - (FlightInput.Pressed(FlightAction.LookRight) ? 1.0 : 0.0);
         cameraPitch += (HotasInput.Pressed(HotasButton.CameraUp) ? 1.0 : 0.0)
-            - (HotasInput.Pressed(HotasButton.CameraDown) ? 1.0 : 0.0);
+            - (HotasInput.Pressed(HotasButton.CameraDown) ? 1.0 : 0.0)
+            + (FlightInput.Pressed(FlightAction.LookUp) ? 1.0 : 0.0)
+            - (FlightInput.Pressed(FlightAction.LookDown) ? 1.0 : 0.0);
         ApplyCameraLook(cameraYaw, cameraPitch);
 
         return new Controls(
@@ -2230,10 +2235,7 @@ public sealed partial class MultiplayerMain : Node3D
         {
             if (_cameraMode == CameraMode.Cockpit)
             {
-                _lookYaw = Mathf.Clamp(
-                    _lookYaw - motion.Relative.X * 0.0025f, -1.35f, 1.35f);
-                _lookPitch = Mathf.Clamp(
-                    _lookPitch - motion.Relative.Y * 0.0025f, -0.9f, 0.9f);
+                _cockpitLook.ApplyMouseDelta(motion.Relative.X, motion.Relative.Y);
             }
             else if (_cameraMode == CameraMode.Chase)
             {
@@ -2285,8 +2287,10 @@ public sealed partial class MultiplayerMain : Node3D
 
     private void ResetView()
     {
-        _lookYaw = 0.0f;
-        _lookPitch = 0.0f;
+        _cockpitLook.Reset(
+            _cameraMode == CameraMode.Cockpit
+                ? CockpitLookModel.DefaultCockpitPitchRadians
+                : 0.0);
         _chaseYaw = 0.0f;
         _chasePitch = 15.0f;
         _chaseDistance = 30.0f;
@@ -2296,10 +2300,7 @@ public sealed partial class MultiplayerMain : Node3D
     {
         if (_cameraMode == CameraMode.Cockpit)
         {
-            _lookYaw = Mathf.Clamp(
-                _lookYaw + (float)(yaw * 1.5 * PhysicsDt), -1.35f, 1.35f);
-            _lookPitch = Mathf.Clamp(
-                _lookPitch + (float)(pitch * 1.1 * PhysicsDt), -0.9f, 0.9f);
+            _cockpitLook.ApplyPanInput(yaw, pitch, PhysicsDt);
         }
         else if (_cameraMode == CameraMode.Chase)
         {
@@ -2462,8 +2463,8 @@ public sealed partial class MultiplayerMain : Node3D
                 _ => new(0, 0.66f, -0.05f),
             };
             Vector3 eye = position + basis * eyeOffset;
-            Basis look = basis.Rotated(Vector3.Up, _lookYaw);
-            look = look.Rotated(look.X, _lookPitch);
+            Basis look = basis.Rotated(basis.Y, (float)_cockpitLook.YawRadians);
+            look = look.Rotated(look.X, (float)_cockpitLook.PitchRadians);
             _camera.GlobalTransform = new Transform3D(look, eye);
             return;
         }

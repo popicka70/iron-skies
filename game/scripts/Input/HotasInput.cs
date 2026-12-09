@@ -37,6 +37,7 @@ public enum HotasButton
     CameraRight,
     CameraUp,
     CameraDown,
+    CameraCenter,
     ThrottleUp,
     ThrottleDown,
     RadiatorUp,
@@ -163,6 +164,7 @@ public static class HotasInput
         HotasButton.CameraRight => "Camera look right",
         HotasButton.CameraUp => "Camera look up",
         HotasButton.CameraDown => "Camera look down",
+        HotasButton.CameraCenter => "Center cockpit view",
         HotasButton.ThrottleUp => "Throttle up",
         HotasButton.ThrottleDown => "Throttle down",
         HotasButton.RadiatorUp => "Radiator open",
@@ -331,6 +333,21 @@ public static class HotasInput
                 pressed = device >= 0
                     && Input.IsJoyButtonPressed(device, (JoyButton)binding.ButtonIndex);
             }
+            else if (_padCount > 0 && TryGetDefaultHatButton(action, out JoyButton dpadButton))
+            {
+                // Out-of-the-box POV HAT fallback when CameraLeft/Right/Up/Down are unbound,
+                // skipping any (device, dpad) explicitly claimed by another HotasButton.
+                for (int i = 0; i < _padCount; i++)
+                {
+                    int device = _padIndices[i];
+                    if (!IsDpadButtonBound(device, dpadButton)
+                        && Input.IsJoyButtonPressed(device, dpadButton))
+                    {
+                        pressed = true;
+                        break;
+                    }
+                }
+            }
 
             JustPressedStates[action] = pressed && !PreviousStates[action];
             PreviousStates[action] = pressed;
@@ -477,7 +494,15 @@ public static class HotasInput
         bool connected = Resolve(
             binding.DeviceGuid, binding.DeviceName, binding.DeviceIndex) >= 0;
         string suffix = connected ? "" : " (disconnected)";
-        return $"{name} · button {binding.ButtonIndex + 1}{suffix}";
+        string buttonLabel = (JoyButton)binding.ButtonIndex switch
+        {
+            JoyButton.DpadUp => "HAT Up",
+            JoyButton.DpadDown => "HAT Down",
+            JoyButton.DpadLeft => "HAT Left",
+            JoyButton.DpadRight => "HAT Right",
+            _ => $"button {binding.ButtonIndex + 1}",
+        };
+        return $"{name} · {buttonLabel}{suffix}";
     }
 
     public static bool ReadRawAxis(HotasAxis action, out double raw)
@@ -598,5 +623,46 @@ public static class HotasInput
         }
 
         return -1;
+    }
+
+    private static bool TryGetDefaultHatButton(HotasButton action, out JoyButton dpadButton)
+    {
+        switch (action)
+        {
+            case HotasButton.CameraLeft:
+                dpadButton = JoyButton.DpadLeft;
+                return true;
+            case HotasButton.CameraRight:
+                dpadButton = JoyButton.DpadRight;
+                return true;
+            case HotasButton.CameraUp:
+                dpadButton = JoyButton.DpadUp;
+                return true;
+            case HotasButton.CameraDown:
+                dpadButton = JoyButton.DpadDown;
+                return true;
+            default:
+                dpadButton = default;
+                return false;
+        }
+    }
+
+    private static bool IsDpadButtonBound(int device, JoyButton dpadButton)
+    {
+        int targetIndex = (int)dpadButton;
+        foreach (HotasButtonBinding other in Buttons.Values)
+        {
+            if (!other.Bound || other.ButtonIndex != targetIndex)
+            {
+                continue;
+            }
+
+            if (Resolve(other.DeviceGuid, other.DeviceName, other.DeviceIndex) == device)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
