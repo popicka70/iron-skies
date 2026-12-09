@@ -9,12 +9,13 @@ namespace IronSkies.Game;
 /// <summary>Render-only telemetry for individual fighter instrument fits.</summary>
 internal sealed class FighterCockpit
 {
-    private enum Fit { Bf109, Fw190, Mustang, Thunderbolt, Typhoon, Me262, Lightning, Mosquito }
+    private enum Fit { Bf109, Fw190, Mustang, Thunderbolt, Typhoon, Me262, Lightning, Mosquito, Bf110 }
 
     internal const float Me262EyeAft = 0.56f;
     internal const float Me262EyeHeight = 0.747f;
     internal static readonly Vector3 LightningEye = new(0, 0.74f, -0.27f);
     internal static readonly Vector3 MosquitoEye = new(-0.238f, 0.85f, -0.905f);
+    internal static readonly Vector3 Bf110Eye = new(0.0f, 0.905f, -1.040f);
 
     private static readonly double[] SpeedMarks = [100, 150, 200, 300, 400, 500, 600, 700, 750];
     private static readonly float[] SpeedAngles = [-144, -132, -110, -60, -8, 44, 94, 132, 150];
@@ -117,6 +118,7 @@ internal sealed class FighterCockpit
             "me262-a1a" => (Fit.Me262, "Me 262 A-1a"),
             "p38j" => (Fit.Lightning, "P-38J-25"),
             "mosquito-fb6" => (Fit.Mosquito, "Mosquito FB VI"),
+            "bf110-g4" => (Fit.Bf110, "Bf 110 G-4"),
             _ => throw new ArgumentOutOfRangeException(nameof(aircraftId), aircraftId, "No fighter cockpit fit"),
         };
         string path = $"res://assets/aircraft/{aircraftId}/model/{aircraftId}_cockpit.glb";
@@ -135,7 +137,7 @@ internal sealed class FighterCockpit
             Fit.Thunderbolt => [.. CommonMovingNodes, .. ThunderboltMovingNodes],
             Fit.Typhoon => [.. CommonMovingNodes, .. TyphoonMovingNodes],
             Fit.Me262 => Me262MovingNodes,
-            Fit.Lightning or Fit.Mosquito => PistonTwinMovingNodes,
+            Fit.Lightning or Fit.Mosquito or Fit.Bf110 => PistonTwinMovingNodes,
             _ => CommonMovingNodes,
         };
         foreach (string name in required)
@@ -211,6 +213,7 @@ internal sealed class FighterCockpit
             Fit.Me262 => new Vector3(0.0f, Me262EyeHeight - 0.14f, Me262EyeAft - 0.28f),
             Fit.Lightning => LightningEye + new Vector3(0.0f, -0.14f, -0.28f),
             Fit.Mosquito => MosquitoEye + new Vector3(0.0f, -0.14f, -0.28f),
+            Fit.Bf110 => Bf110Eye + new Vector3(0.0f, -0.14f, -0.28f),
             _ => new Vector3(0.0f, 0.58f, -0.16f),
         };
         SpitfireCockpit.CockpitLightingRig lightingRig =
@@ -402,7 +405,7 @@ internal sealed class FighterCockpit
             return;
         }
 
-        if (_fit is Fit.Lightning or Fit.Mosquito)
+        if (_fit is Fit.Lightning or Fit.Mosquito or Fit.Bf110)
         {
             UpdatePistonEngine(sim, 0, "Left");
             UpdatePistonEngine(sim, 1, "Right");
@@ -518,12 +521,16 @@ internal sealed class FighterCockpit
     private void UpdatePistonEngine(AircraftSimulator sim, int index, string side)
     {
         bool mosquito = _fit == Fit.Mosquito;
+        bool bf110 = _fit == Fit.Bf110;
         double map = sim.EngineManifoldPressureAt(index);
-        SetAngle("NeedleRpm" + side, Linear(sim.EngineRpmAt(index), 0, mosquito ? 4000 : 3500));
-        SetAngle("NeedleBoost" + side, mosquito
-            ? Linear((map - 29.92126) * 0.491154, -4, 20)
-            : Linear(map, 10, 80));
-        SetAngle("NeedleCoolant" + side, Linear(sim.EngineCoolantAt(index), 0, mosquito ? 150 : 140));
+        SetAngle("NeedleRpm" + side, Linear(sim.EngineRpmAt(index), bf110 ? 500 : 0, mosquito ? 4000 : 3500));
+        SetAngle("NeedleBoost" + side, _fit switch
+        {
+            Fit.Mosquito => Linear((map - 29.92126) * 0.491154, -4, 20),
+            Fit.Bf110 => Linear(map * (3386.389 / 98066.5), 0.6, 1.8),
+            _ => Linear(map, 10, 80),
+        });
+        SetAngle("NeedleCoolant" + side, Linear(sim.EngineCoolantAt(index), bf110 ? 40 : 0, mosquito ? 150 : 140));
         SetAngle("NeedleOilTemp" + side, Linear(sim.EngineOilAt(index), 0, 120));
     }
 
