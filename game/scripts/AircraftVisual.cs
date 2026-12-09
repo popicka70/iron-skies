@@ -622,7 +622,7 @@ public sealed partial class AircraftVisual : Node3D
         {
             _twinSkin = _model?.FindChild("ExteriorSkin", true, false) as MeshInstance3D;
         }
-        else if (_aircraftId is "bf110-g4" or "a20g" or "ju88-a4" or "b25j")
+        else if (_aircraftId is "bf110-g4" or "a20g" or "ju88-a4" or "b25j" or "b26b")
         {
             _twinSkin = _model?.FindChild("ExteriorStatic", true, false) as MeshInstance3D;
         }
@@ -1956,7 +1956,7 @@ public sealed partial class AircraftVisual : Node3D
                     this, "res://assets/aircraft/spitfire-mk14/model/spitfire-mk14_cockpit.glb");
             }
             else if (_aircraftId is "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9"
-                     or "p51d-25" or "p47d-25" or "typhoon-1b" or "me262-a1a" or "p38j" or "mosquito-fb6" or "bf110-g4" or "ar234-b2" or "a20g" or "ju88-a4" or "b25j")
+                     or "p51d-25" or "p47d-25" or "typhoon-1b" or "me262-a1a" or "p38j" or "mosquito-fb6" or "bf110-g4" or "ar234-b2" or "a20g" or "ju88-a4" or "b25j" or "b26b")
             {
                 _fighterCockpit = FighterCockpit.Load(this, _aircraftId);
             }
@@ -1988,7 +1988,7 @@ public sealed partial class AircraftVisual : Node3D
                 fitting.Visible = !HasActiveHeroCockpit;
             }
         }
-        if (_aircraftId is "p38j" or "mosquito-fb6" or "bf110-g4" or "ar234-b2" or "a20g" or "ju88-a4" or "b25j")
+        if (_aircraftId is "p38j" or "mosquito-fb6" or "bf110-g4" or "ar234-b2" or "a20g" or "ju88-a4" or "b25j" or "b26b")
         {
             bool hero = HasActiveHeroCockpit;
             if (_aircraftId == "mosquito-fb6" && _canopy is not null)
@@ -2185,6 +2185,41 @@ public sealed partial class AircraftVisual : Node3D
                             continue;
                         }
                     }
+                    else if (_aircraftId == "b26b")
+                    {
+                        bool dropB26b = false;
+                        // Godot Z = -Blender Y, Godot Y = Blender Z.
+                        // Cut only the flight-deck bulbous greenhouse glazing, exterior canopy/windscreen
+                        // frames, painted CockpitWindow side boxes, and quad-aligned upper fuselage crown
+                        // above the razor-straight meridian j=19/23 (Blender Y in [1.436, 2.310]),
+                        // leaving the bombardier nose glazing, package guns, nacelles, and exterior
+                        // Olive Drab fuselage shoulders 100% smooth and unbroken.
+                        if (matName.Equals("glass", StringComparison.OrdinalIgnoreCase))
+                        {
+                            dropB26b = mid.Z >= -2.90f && mid.Z <= -1.30f && mid.Y > 0.90f;
+                        }
+                        else if (matName.Equals("frame", StringComparison.OrdinalIgnoreCase))
+                        {
+                            dropB26b = mid.Z >= -2.90f && mid.Z <= -1.30f && mid.Y > 0.90f;
+                        }
+                        else if (matName.Equals("dark", StringComparison.OrdinalIgnoreCase))
+                        {
+                            dropB26b = mid.Z >= -2.45f && mid.Z <= -1.20f && mid.Y > 0.65f && span < 1.05f;
+                        }
+                        else if (matName.Equals("airframe", StringComparison.OrdinalIgnoreCase))
+                        {
+                            float minZ = Mathf.Min(a.Z, Mathf.Min(b.Z, c.Z));
+                            float maxZ = Mathf.Max(a.Z, Mathf.Max(b.Z, c.Z));
+                            bool aboveSill = a.Y >= B26bCockpitSillY(a.Z) - 0.015f
+                                && b.Y >= B26bCockpitSillY(b.Z) - 0.015f
+                                && c.Y >= B26bCockpitSillY(c.Z) - 0.015f;
+                            dropB26b = minZ >= -2.315f && maxZ <= -1.430f && aboveSill;
+                        }
+                        if (dropB26b)
+                        {
+                            continue;
+                        }
+                    }
                     else if (_aircraftId == "ar234-b2")
                     {
                         // Cut whole loft quads above the lower glazing sill meridian (Godot Z in
@@ -2257,5 +2292,19 @@ public sealed partial class AircraftVisual : Node3D
         if (y <= 3.315f) return Mathf.Lerp(0.968f, 0.882f, (y - 3.117f) / 0.198f);
         if (y <= 3.513f) return Mathf.Lerp(0.882f, 0.778f, (y - 3.315f) / 0.198f);
         return 0.778f;
+    }
+
+    /// <summary>Piecewise-linear upper fuselage shoulder sill height (Godot Y) along the B-26B flight deck (Godot Z).</summary>
+    private static float B26bCockpitSillY(float zGodot)
+    {
+        // Matches exact ExteriorStatic fuselage ring meridian [j=18/24] (Blender Y = -zGodot -> Z_sill, |X| ~ 0.823):
+        // (1.436, 0.902), (1.654, 0.898), (1.873, 0.891), (2.091, 0.886), (2.310, 0.874)
+        float y = -zGodot;
+        if (y <= 1.436f) return 0.902f;
+        if (y <= 1.654f) return Mathf.Lerp(0.902f, 0.898f, (y - 1.436f) / 0.218f);
+        if (y <= 1.873f) return Mathf.Lerp(0.898f, 0.891f, (y - 1.654f) / 0.219f);
+        if (y <= 2.091f) return Mathf.Lerp(0.891f, 0.886f, (y - 1.873f) / 0.218f);
+        if (y <= 2.310f) return Mathf.Lerp(0.886f, 0.874f, (y - 2.091f) / 0.219f);
+        return 0.874f;
     }
 }
