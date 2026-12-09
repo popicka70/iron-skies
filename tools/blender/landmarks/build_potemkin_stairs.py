@@ -83,9 +83,80 @@ def add_lamp(m, x, y, z, iron, lantern_mat, lod):
     """Period Odessa cast-iron boulevard streetlamp on the cheek parapet."""
     if lod > 0:
         return
-    m.beam((x, y, z), (x, y, z + 3.2), 0.14, iron, sides=6, end_width=0.07)
+    # moulded cast-iron base and fluted shaft
+    m.block(x, y, z, 0.42, 0.42, 0.30, iron)
+    m.beam((x, y, z + 0.30), (x, y, z + 3.2), 0.14, iron, sides=6, end_width=0.07)
+    # scroll brackets under the lantern
+    for sy in (-1, 1):
+        m.beam((x, y, z + 2.55), (x, y + sy * 0.34, z + 2.95), 0.07, iron, sides=4,
+               end_width=0.04)
     m.block(x, y, z + 3.2, 0.36, 0.36, 0.55, lantern_mat, top=(0.44, 0.44))
+    # iron lantern cage ribs
+    for dx, dy in ((0.16, 0.16), (-0.16, 0.16), (0.16, -0.16), (-0.16, -0.16)):
+        m.beam((x + dx, y + dy, z + 3.2), (x + dx, y + dy, z + 3.75), 0.04, iron, sides=4)
     m.block(x, y, z + 3.75, 0.46, 0.46, 0.22, iron, top=(0.10, 0.10))
+
+
+def add_balustrade_x(m, x0, x1, y, z, stone, lod, *, spacing=0.60):
+    """Classical stone balustrade running along X at a fixed Y."""
+    if lod > 1:
+        return
+    m.beam((x0, y, z + 0.08), (x1, y, z + 0.08), 0.30, stone, sides=4)
+    m.beam((x0, y, z + 1.02), (x1, y, z + 1.02), 0.34, stone, sides=4)
+    n = max(2, int(abs(x1 - x0) / spacing))
+    for i in range(n + 1):
+        x = x0 + (x1 - x0) * i / n
+        m.beam((x, y, z + 0.18), (x, y, z + 0.94), 0.15, stone, sides=4,
+               end_width=0.10)
+    if lod == 0:
+        # heavier pedestal piers at the ends and middle
+        for x in (x0, (x0 + x1) / 2, x1):
+            m.block(x, y, z, 0.52, 0.52, 1.20, stone, top=(0.42, 0.42))
+            m.block(x, y, z + 1.18, 0.62, 0.62, 0.18, stone)
+
+
+def add_arch_voussoirs(m, ax_mid, y_out, side, slope_y, aw, z_arch_base, spring, r,
+                       n_a, stone, lod):
+    if lod > 1:
+        return
+    rr = r + 0.24
+    ring = [(-rr, z_arch_base), (-rr, spring)]
+    ring += [(rr * math.cos(i * math.pi / n_a),
+              spring + rr * math.sin(i * math.pi / n_a)) for i in range(n_a + 1)]
+    ring += [(rr, z_arch_base)]
+    for a, b in zip(ring, ring[1:] + ring[:1]):
+        pa = (ax_mid + a[0], y_out + side * 0.10 + a[0] * slope_y, a[1])
+        pb = (ax_mid + b[0], y_out + side * 0.10 + b[0] * slope_y, b[1])
+        m.beam(pa, pb, 0.26, stone, sides=4)
+    # keystone at the crown
+    m.block(ax_mid, y_out + side * 0.14, spring + r - 0.20, 0.42, 0.62, 0.80, stone)
+
+
+def add_buttress(m, x, y_face, side, z_bottom, z_top, stone, lod):
+    """Projecting stone buttress pilaster on the tapered outer retaining flank."""
+    if lod > 1:
+        return
+    m.block(x, y_face + side * 0.16, z_bottom, 0.58, 0.52, z_top - z_bottom, stone,
+            top=(0.46, 0.42))
+    m.block(x, y_face + side * 0.16, z_top - 0.30, 0.72, 0.62, 0.34, stone)
+    m.block(x, y_face + side * 0.16, z_bottom, 0.70, 0.60, 0.34, stone)
+
+
+def add_balustrade_y(m, y0, y1, x, z, stone, lod, *, spacing=0.60):
+    """Classical stone balustrade running along Y at a fixed X."""
+    if lod > 1:
+        return
+    m.beam((x, y0, z + 0.08), (x, y1, z + 0.08), 0.30, stone, sides=4)
+    m.beam((x, y0, z + 1.02), (x, y1, z + 1.02), 0.34, stone, sides=4)
+    n = max(2, int(abs(y1 - y0) / spacing))
+    for i in range(n + 1):
+        y = y0 + (y1 - y0) * i / n
+        m.beam((x, y, z + 0.18), (x, y, z + 0.94), 0.15, stone, sides=4,
+               end_width=0.10)
+    if lod == 0:
+        for y in (y0, (y0 + y1) / 2, y1):
+            m.block(x, y, z, 0.52, 0.52, 1.20, stone, top=(0.42, 0.42))
+            m.block(x, y, z + 1.18, 0.62, 0.62, 0.18, stone)
 
 
 def build_richelieu(m, lod, paving, granite, pink_granite, bronze, sub_wall):
@@ -109,6 +180,10 @@ def build_richelieu(m, lod, paving, granite, pink_granite, bronze, sub_wall):
     for side in (-1, 1):
         add_cheek_block(m, side, -65.0, X_TOP, w_plaza - 1.5, W_TOP * 0.5, 1.5,
                         Z_TOP - 2.0, Z_PLAZA + 0.3, granite)
+        # Classical stone balustrade framing the Primorsky Boulevard terrace
+        add_balustrade_x(m, X_BACK + 0.7, -65.0, side * 7.6, Z_PLAZA + 0.04,
+                         granite, lod)
+    add_balustrade_y(m, -7.6, 7.6, X_BACK + 0.7, Z_PLAZA + 0.04, granite, lod)
 
     # Duc de Richelieu Monument (1828, Ivan Martos) at (X_RIC, 0, Z_PLAZA)
     z0 = Z_PLAZA - 0.22
@@ -134,6 +209,33 @@ def build_richelieu(m, lod, paving, granite, pink_granite, bronze, sub_wall):
     # Outstretched right arm pointing downhill toward the harbour
     m.beam((X_RIC + 0.15, -0.35, z0 + 7.95), (X_RIC + 1.15, -0.45, z0 + 8.35),
            0.18, bronze, sides=6, end_width=0.12)
+    if lod < 2:
+        # Bronze laurel wreath on the downhill face of the pedestal
+        wz = z0 + 3.15
+        for i in range(10):
+            a0 = math.tau * i / 10
+            a1 = math.tau * (i + 1) / 10
+            m.beam((X_RIC + 1.50, 0.52 * math.cos(a0), wz + 0.52 * math.sin(a0)),
+                   (X_RIC + 1.50, 0.52 * math.cos(a1), wz + 0.52 * math.sin(a1)),
+                   0.09, bronze, sides=4)
+        # Bronze sword hung at the statue's left side
+        m.beam((X_RIC - 0.55, 0.30, z0 + 6.2), (X_RIC - 0.75, 0.42, z0 + 8.05),
+               0.10, bronze, sides=4, end_width=0.05)
+        m.beam((X_RIC - 0.70, 0.40, z0 + 8.0), (X_RIC - 0.95, 0.40, z0 + 8.0),
+               0.14, bronze, sides=4, end_width=0.06)
+        # Cloak folds falling from the shoulders to the pedestal
+        for s in (-0.35, 0.35):
+            m.beam((X_RIC - 0.15, s, z0 + 7.2), (X_RIC - 0.70, s * 1.25, z0 + 5.95),
+                   0.30, bronze, sides=4, end_width=0.42)
+    # Low cast-iron bollards and chains around the monument court
+    if lod == 0:
+        posts = [(X_RIC + 3.9, -3.9), (X_RIC + 3.9, 3.9),
+                 (X_RIC - 3.9, -3.9), (X_RIC - 3.9, 3.9)]
+        for px, py in posts:
+            m.block(px, py, Z_PLAZA, 0.22, 0.22, 0.90, bronze, top=(0.15, 0.15))
+        for (x0, y0), (x1, y1) in zip(posts, posts[1:] + posts[:1]):
+            m.beam((x0, y0, Z_PLAZA + 0.78), (x1, y1, Z_PLAZA + 0.78), 0.06,
+                   bronze, sides=4, end_width=0.04)
 
 
 def build(mesh, lod):
@@ -141,12 +243,12 @@ def build(mesh, lod):
     # Deliberately muted mid-tones (no glaring bright white slab!) with strong
     # value separation between light landings, medium treads, and dark risers so
     # the 10-band striped staircase reads unmistakably from the air.
-    landing_mat = material("Potemkin granite landings", (0.57, 0.54, 0.48), 0.90)
-    tread_mat = material("Potemkin step treads", (0.37, 0.36, 0.33), 0.93)
-    riser_mat = material("Potemkin step risers", (0.16, 0.15, 0.14), 0.96)
-    coping_mat = material("Stepped parapet coping", (0.63, 0.60, 0.54), 0.87)
-    cheek_mat = material("Granite cheek wall", (0.45, 0.42, 0.37), 0.92)
-    sub_wall = material("Vaulted bluff substructure", (0.34, 0.32, 0.28), 0.96)
+    landing_mat = material("Potemkin granite landings", (0.52, 0.47, 0.38), 0.90)
+    tread_mat = material("Potemkin step treads", (0.35, 0.33, 0.28), 0.93)
+    riser_mat = material("Potemkin step risers", (0.15, 0.14, 0.13), 0.96)
+    coping_mat = material("Stepped parapet coping", (0.58, 0.54, 0.45), 0.87)
+    cheek_mat = material("Granite cheek wall", (0.42, 0.38, 0.32), 0.92)
+    sub_wall = material("Vaulted bluff substructure", (0.32, 0.30, 0.26), 0.96)
     vault_dark = material("Substructure arch shadow", (0.08, 0.075, 0.07), 0.98, double_sided=True)
     paving = material("Boulevard granite paving", (0.31, 0.30, 0.27), 0.95)
     pink_granite = material("Richelieu pink granite", (0.49, 0.40, 0.36), 0.78)
@@ -257,8 +359,31 @@ def build(mesh, lod):
                 if side < 0:
                     v_pts.reverse()
                 mesh.add(v_pts, [tuple(range(len(v_pts)))], vault_dark)
+                add_arch_voussoirs(mesh, ax_mid, y_out, side, slope_y, aw,
+                                   z_arch_base, spring, r, n_a, coping_mat, lod)
+                # Projecting buttress pilaster at the module boundary
+                xb = x_f0
+                add_buttress(mesh, xb, side * (half_width(xb) + CHEEK_W), side,
+                             z_lo - 5.8, z_hi + 1.05, coping_mat, lod)
+            # Stone cornice band under the cheek parapet along the outer flank
+            if lod < 2:
+                xc = (x_f0 + x_l1) / 2.0
+                yc = side * (half_width(xc) + CHEEK_W + 0.07)
+                mesh.block(xc, yc, z_lo + 0.62, mod_len - 0.35, 0.30, 0.34,
+                           coping_mat)
+                # recessed blind panel on the landing's outer cheek face
+                xlp = (x_l0 + x_l1) / 2.0
+                ylp = side * (half_width(xlp) + CHEEK_W + 0.01)
+                mesh.block(xlp, ylp, z_lo - 0.58, (x_l1 - x_l0) - 1.1, 0.14, 1.15,
+                           riser_mat)
+        if lod < 2:
+            # paving joints across each wide landing
+            for j in (1, 2, 3):
+                xj = x_l0 + (x_l1 - x_l0) * j / 4.0
+                mesh.add([(xj - 0.035, -wl1, z_lo + 0.05), (xj + 0.035, -wl1, z_lo + 0.05),
+                          (xj + 0.035, wl1, z_lo + 0.05), (xj - 0.035, wl1, z_lo + 0.05)],
+                         [(0, 1, 2, 3)], riser_mat)
 
-    # Bottom stone abutment piers flanking the foot of flight 10
     for side in (-1, 1):
         add_cheek_block(mesh, side, X_BOT, X_BOT + 1.8, half_width(X_BOT), half_width(X_BOT),
                         CHEEK_W + 0.4, Z_BOT - SKIRT_DEPTH, Z_BOT + 1.45, coping_mat)
