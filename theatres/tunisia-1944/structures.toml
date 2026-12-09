@@ -19,6 +19,25 @@ palette = "northafrica"
 ownership = "extracts"
 height_source = "geodetic"
 
+# Water pack (spec 0025 Phase 3c): Medjerda, Oued Miliane, Oued Siliana,
+# natural lakes/sebkhas (Lake Tunis, Lake Ichkeul, Sebkha El Kalbia, Sidi El Hani,
+# Chott el Djerid/Fejej/Rharsa, Sebkhet el Kourzia) and the 1925 Oued El Kebir
+# Zaghouan dam. Post-1944 reservoirs (Sidi Salem 1981, Sidi Saad 1982,
+# Sidi El Barrak 1999, Sejnane, Bou Heurtma, Nebhana, Bir M'cherga, Kasseb,
+# Beni M'tir, Siliana, Mellegue, Lebna, El Haouareb) are dropped.
+[water]
+drop_reservoirs = true
+keep_reservoir_names = ["سد الكبير", "Barrage el Kebir", "سبخة الكورزية"]
+exclude_names = [
+  "الهوارب", "Al-Hawarib", "لبنة", "Lebna",
+  "سيدي سالم", "Sidi Salem", "نبهانة", "Nebhana",
+  "سيدي سعد", "Sidi Saad", "سيدي البراق", "Sidi El Barrak",
+  "بوهرتمة", "Bou Heurtma", "بئر مشارقة", "Bir M'cherga",
+  "سجنان", "Sejnane", "جومين", "Joumine",
+  "Barrage Siliana", "كساب", "Kasseb",
+  "بني مطير", "Beni-Mtir", "سد ملاق", "Mellègue",
+]
+
 [osm]
 provider = "geofabrik"
 extracts = ["africa/tunisia"]

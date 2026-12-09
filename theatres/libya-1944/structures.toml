@@ -20,6 +20,21 @@ ownership = "extracts"
 ownership_clip_deg = [9.0, 27.0, 25.5, 33.5]
 height_source = "geodetic"
 
+# Water pack (spec 0025 Phase 3c): coastal sebkhas and wadi channels; all
+# post-1944 dams and Great Man-Made River reservoirs (Qardabiyah, Ajdabiya,
+# Wadi Ka'am, Wadi Ghan, Wadi Mjeneen, Al-Washka) are dropped.
+[water]
+drop_reservoirs = true
+keep_reservoir_names = []
+exclude_names = [
+  "سد وادي غان", "Ghan Lake",
+  "الوشكة", "الوشــكة", "Al-Washka",
+  "سد وادي المجينين", "Dam Wadi Mjineen",
+  "القرضابية", "Qardabiyah",
+  "سد وادي كعام",
+  "اجدابيا", "Ajdabiya",
+]
+
 [osm]
 provider = "geofabrik"
 extracts = ["africa/libya"]

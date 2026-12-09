@@ -314,6 +314,14 @@ class HeightSource:
             parts.append(self.mask.describe())
         return ", ".join(parts) if parts else "none (constant 0 m)"
 
+    def raw_sample(self, x: float, y: float) -> float:
+        """Sample the first covering DEM source without clamping negative heights."""
+        for source in self.sources:
+            height = source.sample(x, y)
+            if height is not None:
+                return height
+        return 0.0
+
     def __call__(self, x: float, y: float) -> float:
         for source in self.sources:
             height = source.sample(x, y)
