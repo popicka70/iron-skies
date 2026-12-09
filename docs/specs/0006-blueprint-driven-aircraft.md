@@ -155,6 +155,27 @@ coverage 77 % (was 9 % with overlapping islands).
 
 ## Changelog
 
+- 2026-12-09 — Hawker Tempest Mk V photorealistic exterior rebuild (`tools/blender/build_tempest.py`,
+  `tools/blender/build_tempest_skin.py`): exterior geometry adapted from CC BY 4.0 *"Hawker Tempest V"* by
+  **manilov.ap** (`art/reference-models/tempest-manilov/source/tempest.zip`, `tempest.WRL`, Sketchfab
+  `534490e7624d41f791cad16fd6a1a7b8`; attribution & modification notice recorded in
+  `game/assets/aircraft/tempest-v/LICENSE`), parsed directly from gzipped 3ds Max VRML97 and aligned to the Iron
+  Skies datum (`12.5001 m` span, `10.2596 m` length) and untouched `tempest-v_cockpit.glb` (preserving the
+  `build_tempest_cockpit.py` compatibility exports, flared flanks and tapered sill collar with zero interior
+  poke-through), split into contract nodes (`FuselageFront/Center/Rear`, `AileronL/R` + flush trim tabs,
+  `FlapL/R`, `ElevatorL/R` + flush trim tabs, horn-balanced `Rudder`, 4-blade de Havilland `Propeller` +
+  bulbous spinner, Dowty levered wide-track `GearMainL/R`/`GearOleoL/R`/`GearWheelL/R`/`GearDoorsL/R`,
+  `GearTail`/`GearWheelTail`, clear flat armoured windscreen + framed sliding bubble `Canopy`/`CanopyHood` +
+  `CanopyFrameLegacy`, Sabre IIA chin radiator bath with recessed intake grille/core/exit flap, 12× recessed
+  exhaust stubs, 4× flush 20 mm Hispano Mk V muzzles + breech blisters, carved RAF Interior Grey-Green wheel
+  wells with ribs/jacks/brass lines, pitot, aerials, nav lights); packed into a 4K UV atlas (LOD0 `44,908` tris,
+  LOD1/LOD2 + refreshed 951 px `imposter.png`), paired with an original 4K/2K procedural PBR skin
+  (`tempest_v_paint_albedo.png`, `tempest_v_camo_normal.png`, `tempest_v_camo_orm.png`, `tempest_v_camo_ao.png`)
+  depicting No. 3 Squadron `JF-E` (`JN751`, June 1944 2nd TAF Day Fighter Scheme w/ under-wing & under-fuselage
+  Normandy stripes, zero third-party textures); refreshed gallery/closeup/cockpit snapshots in
+  `docs/media/aircraft/snapshots/tempest-v/` and checked off the final item in `docs/ROADMAP.md` §Photorealistic
+  exterior aircraft.
+
 - 2026-12-08 — de Havilland Mosquito FB Mk VI photorealistic exterior rebuild (`tools/blender/build_mosquito_fb6.py`,
   `tools/blender/build_mosquito_fb6_skin.py`): exterior geometry adapted from CC BY 4.0 *"de Havilland Mosquito"*
   by **jpo1703** (`art/reference-models/mosquito-jpo1703/source/mos.zip`, Sketchfab
