@@ -9549,6 +9549,7 @@ public partial class Main : Node3D
                 // Tier B has no interior. Place the fallback eye just ahead of the opaque glazing.
                 "b24j" when heroCockpit => (FighterCockpit.LiberatorEye.Z, FighterCockpit.LiberatorEye.Y),
                 "b24j" => (-4.35f, 1.39f),
+                "halifax-b3" when heroCockpit => (FighterCockpit.HalifaxEye.Z, FighterCockpit.HalifaxEye.Y),
                 "halifax-b3" => (-5.14f, 1.37f),
                 "mosquito-fb6" when heroCockpit => (FighterCockpit.MosquitoEye.Z, FighterCockpit.MosquitoEye.Y),
                 "mosquito-fb6" => (-1.17f, 0.87f),
@@ -9616,6 +9617,10 @@ public partial class Main : Node3D
             else if (_definition.Id == "lancaster-b1" && heroCockpit)
             {
                 eye += cockpitBasis.X * FighterCockpit.LancasterEye.X;
+            }
+            else if (_definition.Id == "halifax-b3" && heroCockpit)
+            {
+                eye += cockpitBasis.X * FighterCockpit.HalifaxEye.X;
             }
 
             bool cockpitLifeActive = heroCockpit
