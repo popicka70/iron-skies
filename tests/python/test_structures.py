@@ -706,6 +706,81 @@ class DropOsmIdTests(unittest.TestCase):
         self.assertIsNone(bs.drop_reason(obelisk, without))
 
 
+class NorthAfricaAncientAndPlateauTests(unittest.TestCase):
+    """Opt-in ancient/ruin drops, Giza/Saqqara plateau exclusions, and pyramid safeguard."""
+
+    @staticmethod
+    def way_fp(way_id: int, tags: dict, *, side: float = 40.0, **kwargs):
+        kwargs.setdefault("ghsl", 1.0)
+        fp = footprint(rect(0, 0, side, side), tags, **kwargs)
+        fp.id = (way_id << 1) << 3
+        return fp
+
+    def test_northafrica_drops_unauthored_pyramids_ruins_temples_and_sites(self):
+        era = copy.deepcopy(sc.load_era("northafrica"))
+        era["drop"].pop("post_war_estates", None)
+        cases = [
+            ("historic", {"building": "yes", "historic": "archaeological_site"}, "drop_historic:archaeological_site"),
+            ("temple", {"building": "temple", "historic": "temple"}, "drop_historic:temple"),
+            ("ruins", {"building": "ruins", "historic": "ruins"}, "drop_historic:ruins"),
+            ("pyramide", {"building": "pyramide", "roof:shape": "pyramidal"}, "drop_building:pyramide"),
+            ("sphinx", {"building": "sphinx", "historic": "monument"}, "drop_building:sphinx"),
+            ("tomb_pyramid", {"building": "yes", "historic": "tomb", "tomb": "pyramid"}, "drop_tomb:pyramid"),
+            ("ancient_civ", {"building": "yes", "historic": "tomb", "historic:civilization": "ancient_egyptian"}, "drop_civ:ancient_egyptian"),
+        ]
+        for label, tags, expected in cases:
+            with self.subTest(label=label):
+                self.assertEqual(
+                    bs.drop_reason(self.way_fp(123, tags), era), expected)
+                # Absent keys in European reference era keep historic/ruins unchanged.
+                self.assertIsNone(bs.drop_reason(self.way_fp(123, tags), ERA))
+
+    def test_northafrica_preserves_cairo_qarafa_historic_tombs(self):
+        era = copy.deepcopy(sc.load_era("northafrica"))
+        era["drop"].pop("post_war_estates", None)
+        qarafa = self.way_fp(1255595054, {"building": "yes", "historic": "tomb"}, side=10.0)
+        self.assertIsNone(bs.drop_reason(qarafa, era))
+
+    def test_northafrica_drops_giza_plateau_post_war_intruders_but_keeps_nazlet(self):
+        from rasterio.warp import transform
+        era = copy.deepcopy(sc.load_era("northafrica"))
+        theatre = sc.load_theatre("egypt-delta-1944")
+        bs.prepare_era_sites(era, theatre)
+
+        def proj_fp(way_id: int, lat: float, lon: float, tags: dict):
+            xs, ys = transform("EPSG:4326", theatre.crs, [lon], [lat])
+            east, north = xs[0] - theatre.origin_e, ys[0] - theatre.origin_n
+            fp = footprint(rect(east, north, 20.0, 20.0), tags, ghsl=1.0, settlement="city")
+            fp.id = (way_id << 1) << 3
+            return fp
+
+        # Explicit osm_ways tourist/modern intruders
+        self.assertEqual(bs.drop_reason(proj_fp(906925189, 29.97545, 31.14084, {"building": "yes"}), era), "osm_way")
+        self.assertEqual(bs.drop_reason(proj_fp(1000072213, 29.96774, 31.13189, {"building": "yes"}), era), "osm_way")
+        self.assertEqual(bs.drop_reason(proj_fp(1475159065, 29.97355, 31.14079, {"building": "hotel"}), era), "osm_way")
+        self.assertEqual(bs.drop_reason(proj_fp(1496517907, 29.97608, 31.14193, {"building": "yes"}), era), "osm_way")
+        # Plateau modern utility/barracks inside the Giza Plateau estate circle
+        self.assertEqual(bs.drop_reason(proj_fp(688577396, 29.98138, 31.12182, {"building": "yes"}), era), "estate")
+        # Pre-1944 Nazlet El-Samman village east of the Sphinx survives
+        self.assertIsNone(bs.drop_reason(proj_fp(999999001, 29.9750, 31.1425, {"building": "yes"}), era))
+
+    def test_pyramid_from_ground_safeguard(self):
+        era = sc.load_era("northafrica")
+        defaults, roof_tags = bs.archetype_defaults(era)
+        box = bs.Box(0.0, 0.0, 240.0, 240.0, 0.0)
+        fp = self.way_fp(4420396, {
+            "building": "yes", "historic": "tomb", "tomb": "pyramid",
+            "roof:shape": "pyramidal", "height": "136",
+        }, side=240.0)
+        eave, roof, pitch = bs.heights_and_roof(fp, "barn", box, defaults, roof_tags, era)
+        self.assertEqual(roof, "pyramid")
+        self.assertLessEqual(eave, 2.5)
+        self.assertGreaterEqual(pitch, 45)
+        # Without the opt-in key (e.g. Normandy), old behaviour is untouched.
+        eave_eu, _, _ = bs.heights_and_roof(fp, "barn", box, DEFAULTS, ROOF_TAGS, ERA)
+        self.assertGreater(eave_eu, 50.0)
+
+
 class CoreDistanceTests(unittest.TestCase):
     """The historic-core test uses the nearest city/town node (spec 0009 item 5)."""
 

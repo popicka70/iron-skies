@@ -14,6 +14,146 @@ model = "giza-great-pyramid"
 model_heading_deg = 0 # +X true North (341.10 deg UTM30N grid convergence); -Y East Mortuary Temple, -X Solar Boat Pits; Grade node on SW/W rim (~65.8 m MSL) bypasses GLO-90 centre hump.
 
 [[landmark]]
+id = "giza-khafre-pyramid"
+name = "Pyramid of Khafre, Giza"
+kind = "castle"
+source = "osm"
+osm = "way/4420396"
+height_m = 136.4 # 53.1 deg stepped nummulitic limestone core crowned by smooth pale cream Tura limestone apex cap + pink-grey granite lower courses & east Mortuary Temple ruin stub.
+model = "giza-khafre-pyramid"
+model_heading_deg = 0 # +X true North (341.04 deg UTM30N); Grade at West rim (0.0, 120.0 m; 76.71 m MSL) bypasses central GLO-90 radar hump.
+
+[[landmark]]
+id = "giza-menkaure-pyramid"
+name = "Pyramid of Menkaure, Giza"
+kind = "castle"
+source = "osm"
+osm = "way/4420398"
+height_m = 65.5 # Stepped limestone upper courses over 16 reddish-brown Aswan granite lower courses, 1196 CE north-face breach gash, east Mortuary Temple stub.
+model = "giza-menkaure-pyramid"
+model_heading_deg = 0 # +X true North (341.51 deg UTM30N); Grade at West rim (0.0, 54.4 m; 79.22 m MSL).
+
+[[landmark]]
+id = "giza-sphinx"
+name = "Great Sphinx of Giza"
+kind = "castle"
+source = "osm"
+osm = "way/540058405"
+height_m = 20.2 # Reclining sandstone-banded limestone lion (~73 m long), extended forepaws, Dream Stele, flaring nemes headdress inside sunken quarry basin.
+model = "giza-sphinx"
+model_heading_deg = 90 # +X ENE head/paws (71.53 deg UTM30N); Grade at West quarry rim (-42.5, 0.0 m; 29.09 m MSL).
+
+[[landmark]]
+id = "giza-queen-g1a-hetepheres"
+name = "Queen's Pyramid G1-a (Hetepheres I), Giza"
+kind = "castle"
+source = "osm"
+osm = "way/198032492"
+height_m = 30.25 # Eastern satellite pyramid of Khufu's necropolis (stepped nummulitic limestone).
+model = "giza-queen-g1a-hetepheres"
+model_heading_deg = 0
+
+[[landmark]]
+id = "giza-queen-g1b-meritites"
+name = "Queen's Pyramid G1-b (Meritites I), Giza"
+kind = "castle"
+source = "osm"
+osm = "way/219797724"
+height_m = 30.0 # Central eastern queen's pyramid of Khufu (stepped nummulitic limestone).
+model = "giza-queen-g1b-meritites"
+model_heading_deg = 0
+
+[[landmark]]
+id = "giza-queen-g1c-henutsen"
+name = "Queen's Pyramid G1-c (Henutsen), Giza"
+kind = "castle"
+source = "osm"
+osm = "way/219797726"
+height_m = 29.6 # Southern eastern queen's pyramid of Khufu with east chapel/Isis temple stub.
+model = "giza-queen-g1c-henutsen"
+model_heading_deg = 0
+
+[[landmark]]
+id = "giza-queen-g3a"
+name = "Queen's Pyramid G3-a (Menkaure), Giza"
+kind = "castle"
+source = "osm"
+osm = "way/25416060"
+height_m = 28.4 # Eastern queen's pyramid of Menkaure (stepped/cased limestone with granite base).
+model = "giza-queen-g3a"
+model_heading_deg = 0
+
+[[landmark]]
+id = "giza-queen-g3b"
+name = "Queen's Pyramid G3-b (Menkaure), Giza"
+kind = "castle"
+source = "osm"
+osm = "way/25416067"
+height_m = 17.5 # Central 4-stepped unfinished mastaba pyramid south of Menkaure.
+model = "giza-queen-g3b"
+model_heading_deg = 0
+
+[[landmark]]
+id = "giza-queen-g3c"
+name = "Queen's Pyramid G3-c (Menkaure), Giza"
+kind = "castle"
+source = "osm"
+osm = "way/25416093"
+height_m = 17.5 # Western 4-stepped unfinished mastaba pyramid south of Menkaure.
+model = "giza-queen-g3c"
+model_heading_deg = 0
+
+[[landmark]]
+id = "giza-khentkawes-pyramid"
+name = "Tomb of Queen Khentkawes I, Giza"
+kind = "castle"
+source = "osm"
+osm = "way/73174154"
+height_m = 18.5 # Two-stage stepped monument (squared carved bedrock pedestal + upper limestone mastaba).
+model = "giza-khentkawes-pyramid"
+model_heading_deg = 0
+
+[[landmark]]
+id = "saqqara-step-pyramid"
+name = "Step Pyramid of Djoser, Saqqara"
+kind = "castle"
+source = "osm"
+osm = "way/33909574"
+height_m = 62.5 # 6-stepped rectangular Saqqara limestone mastaba pyramid with north Serdab & mortuary court stub.
+model = "saqqara-step-pyramid"
+model_heading_deg = 0
+
+[[landmark]]
+id = "dahshur-red-pyramid"
+name = "Red Pyramid of Sneferu, Dahshur"
+kind = "castle"
+source = "osm"
+osm = "way/39918835"
+height_m = 104.4 # Shallower 43.3 deg iron-oxide reddish-ochre limestone pyramid at Dahshur.
+model = "dahshur-red-pyramid"
+model_heading_deg = 0
+
+[[landmark]]
+id = "dahshur-bent-pyramid"
+name = "Bent Pyramid of Sneferu, Dahshur"
+kind = "castle"
+source = "osm"
+osm = "way/39918834"
+height_m = 101.1 # Iconic 54.5 deg -> 43.4 deg two-slope pyramid with surviving pale cream Tura casing.
+model = "dahshur-bent-pyramid"
+model_heading_deg = 0
+
+[[landmark]]
+id = "meidum-pyramid"
+name = "Meidum Pyramid"
+kind = "castle"
+source = "osm"
+osm = "way/89034641"
+height_m = 65.0 # Tall 3-stepped limestone tower rising out of its conical rubble talus mound.
+model = "meidum-pyramid"
+model_heading_deg = 0
+
+[[landmark]]
 id = "cairo-citadel"
 name = "Citadel of Cairo (Mosque of Muhammad Ali)"
 kind = "castle"
