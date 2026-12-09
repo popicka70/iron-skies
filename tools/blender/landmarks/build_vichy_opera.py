@@ -583,7 +583,7 @@ def build(mesh, lod):
                 m.beam((13.9, y, 19.55), (13.9, y, 20.25), .08, zinc,
                        depth=.08, sides=4)
         # flat-top skylight and roof seams break the large mansard plateau
-        box(m, -4.6, -18.0, 4.6, 18.0, 22.04, 22.10, glass)
+        box(m, -4.6, -18.0, 4.6, 18.0, 22.10, 22.18, glass)
         for sy in (-1, 1):
             m.beam((-4.8, sy * 18.0, 22.12), (4.8, sy * 18.0, 22.12), .16,
                    zinc, depth=.10)
@@ -599,7 +599,7 @@ def build(mesh, lod):
             x0 = 24.6 if sx > 0 else -28.4
             x1 = 28.4 if sx > 0 else -24.6
             y0 = sy * 46.0
-            y1 = sy * 56.0
+            y1 = sy * 56.18
             lo, hi = min(y0, y1), max(y0, y1)
             cx, cy = (x0 + x1) / 2, (lo + hi) / 2
             box(m, x0, lo, x1, hi, BASE, 16.4, stone)

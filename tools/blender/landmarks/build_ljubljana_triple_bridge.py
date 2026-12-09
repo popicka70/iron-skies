@@ -251,12 +251,14 @@ def _build_arched_span(m, cx: float, cy: float, ang: float, length: float,
             for k, (z, t) in enumerate(((-6.4, .10), (-4.8, .14), (-3.2, .18),
                                         (-1.6, .22), (0.0, .26))):
                 bp = [_rot(cx, cy, ang, x, y) for x, y in
-                      ((u0, -hw - t), (u1, -hw - t), (u1, hw + t), (u0, hw + t))]
+                      ((u0 - .06, -hw - t), (u1 + .06, -hw - t),
+                       (u1 + .06, hw + t), (u0 - .06, hw + t))]
                 m.prism([(x, y, z) for x, y in bp],
                         [(x, y, z + .30) for x, y in bp], stone)
         # abutment cap moulding under the deck
         cp = [_rot(cx, cy, ang, x, y) for x, y in
-              ((u0, -hw - .26), (u1, -hw - .26), (u1, hw + .26), (u0, hw + .26))]
+              ((u0 - .06, -hw - .26), (u1 + .06, -hw - .26),
+               (u1 + .06, hw + .26), (u0 - .06, hw + .26))]
         m.prism([(x, y, DECK_Z - .62) for x, y in cp],
                 [(x, y, DECK_Z - .48) for x, y in cp], trim)
 
@@ -418,12 +420,9 @@ def build(m, lod: int):
         m.prism([(x, y, BASE) for x, y in q_pts],
                 [(x, y, DECK_Z - 0.08) for x, y in q_pts], mats["stone_dark"])
         if lod < 2:
-            # paved quay courses and a low parapet along the square edge
-            for k in range(9):
-                t = (k + .5) / 9
-                xa = 13.1 - 6.3 * t
-                ya = sy * (5.2 + 8.5 * t)
-                m.block(xa, ya, DECK_Z - .06, .9, 5.2, .05, mats["stone"])
+            # paved quay stone cap (non-overlapping prism) and low parapet along the square edge
+            m.prism([(x, y, DECK_Z - 0.08) for x, y in q_pts],
+                    [(x, y, DECK_Z - 0.02) for x, y in q_pts], mats["stone"])
             _balustrade(m, (13.0, sy * 5.3), (6.8, sy * 13.4), DECK_Z, mats, lod,
                         lamps=False, pedestal_every=4.8)
             # stair down from the square terrace to the quay

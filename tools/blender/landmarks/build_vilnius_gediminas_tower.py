@@ -348,7 +348,7 @@ def build(m, lod):
         for t in (-0.23, 0.23):
             cx = mx + tx * length * t
             cy = my + ty * length * t
-            oriented_box(m, cx, cy, tx, ty, nx, ny, 19.90, 20.25, 0.31, 0.60,
+            oriented_box(m, cx, cy, tx, ty, nx, ny, 19.90, 20.14, 0.31, 0.60,
                          brick)
             # dressed stone coping on every merlon
             oriented_box(m, cx, cy, tx, ty, nx, ny, 20.14, 20.25, 0.36, 0.66,
