@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://i0sojs011tbr"
-path="res://.godot/imported/c47_lod0_c47_camo_ao.png-1e83220aed296f5af60a7feafad31562.ctex"
+uid="uid://8uribn13u0jr"
+path="res://.godot/imported/c47_camo_orm.png-f8b4d8b007476efa98a076a82ef33d5c.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "99c7e01f69ee2603710cc9a6c8a9d84c"
 }
 
 [deps]
 
-source_file="res://assets/aircraft/c47/model/c47_lod0_c47_camo_ao.png"
-dest_files=["res://.godot/imported/c47_lod0_c47_camo_ao.png-1e83220aed296f5af60a7feafad31562.ctex"]
+source_file="res://assets/aircraft/c47/model/textures/c47_camo_orm.png"
+dest_files=["res://.godot/imported/c47_camo_orm.png-f8b4d8b007476efa98a076a82ef33d5c.ctex"]
 
 [params]
 
@@ -26,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""
