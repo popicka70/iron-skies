@@ -28,5 +28,6 @@ headings are 35°/215° against the fixed -35° sun yaw.
 - Sun ahead/behind: the clear quarters no longer show a displaced pane or
   opaque triangular sill wedge. Backlit gauge marks remain the accepted
   low-contrast limitation.
-- Exterior front, front-3/4 and starboard side retain the Series-2 bubble
-  canopy and unchanged exterior silhouette.
+- Exterior: the old blueprint-lofted `tempest-v-exterior-*` renders with the
+  exaggerated dome canopy were dropped; current 3D-model-only exterior renders
+  live under `docs/media/aircraft/snapshots/tempest-v/`.

@@ -1,17 +1,21 @@
-"""Build the photoreal Hawker Tempest Mk V exterior from the CC BY 4.0 manilov.ap base mesh.
+"""Build the photoreal Hawker Tempest Mk V exterior solely from the CC BY 4.0 manilov.ap base mesh.
 
-Reproducible pipeline:
+Reproducible pipeline (3D-model driven — no blueprint/card tracing):
   1. Imports the CC BY 4.0 Hawker Tempest base mesh by `manilov.ap`
      (`art/reference-models/tempest-manilov/source/tempest.zip` -> `tempest.WRL`),
-     strips all third-party VRML materials/textures, duplicate canopy mesh, and
-     pilot placeholder, and transforms from VRML (+Z nose, +Y up, +X port) into
-     the Iron Skies Blender frame (+Y nose, +X starboard, +Z up, origin at eye/CoG),
-     scaled to exact 12.50 m wingspan and 10.26 m length.
-  2. Sculpts the fuselage cockpit opening cleanly around untouched
-     `tempest-v_cockpit.glb` (`Y in [-1.05, +0.78]`, `|X| <= 0.430`), restores the
-     forward Napier Sabre cowling deck, applies sharp-crease-preserving Catmull-Clark
-     subdivision across fuselage, wings, chin radiator, fin, and tailplanes, and
-     slices `FuselageFront` / `FuselageCenter` / `FuselageRear` with `DATA_TRANSFER`
+     strips all third-party VRML materials/textures and pilot placeholder, and
+     transforms from VRML (+Z nose, +Y up, +X port) into the Iron Skies Blender
+     frame (+Y nose, +X starboard, +Z up, origin at eye/CoG), scaled to exact
+     12.50 m wingspan and 10.26 m length.
+  2. Derives the sleek teardrop canopy profile (`CANOPY_TOP_POINTS`,
+     `CANOPY_WIDTH_POINTS`, `FUSELAGE_TOP`, `SILL_Z`, and compatibility exports
+     imported by untouched `build_tempest_cockpit.py`) directly from `tempest.WRL`
+     (`kab_G_G01` & `fuz_L_L02`, ~0.47 m bubble above raw sill), sculpts the
+     fuselage cockpit opening cleanly around `tempest-v_cockpit.glb`
+     (`Y in [-1.05, +0.78]`, `|X| <= 0.430`), restores the forward Napier Sabre
+     cowling deck, applies sharp-crease-preserving Catmull-Clark subdivision
+     across fuselage, wings, chin radiator, fin, and tailplanes, and slices
+     `FuselageFront` / `FuselageCenter` / `FuselageRear` with `DATA_TRANSFER`
      boundary normals.
   3. Separates and refines authentic Hawker Tempest Mk V Series 2 details & contract nodes:
      - Bulbous Sky Type S `Spinner` + 4-blade de Havilland `Propeller` (4.27 m dia)
@@ -29,9 +33,10 @@ Reproducible pipeline:
        `GearWheelTail` at exact `aircraft.json` runway heights (`Z = -2.55`, `-1.52`)
      - Split hinged `FlapL/R`, `AileronL/R` (with trim tabs), `ElevatorL/R` (with
        trim tabs), and horn-balanced `Rudder` (preserving the dorsal fin fillet)
-     - Clear flat armoured windscreen (`Canopy`) + framed sliding bubble `CanopyHood`
-       (`CanopyHoodGlass` + `CanopyHoodFrame` + armour headrest + rear-view mirror)
-       aligned strictly to `tempest-v_cockpit.glb`, plus `CanopyFrameLegacy`
+     - Clear flat armoured windscreen (`Canopy`) + sleek 3D-model sliding bubble
+       `CanopyHood` (`CanopyHoodGlass` + `CanopyHoodFrame` + armour headrest +
+       rear-view mirror) aligned strictly to `tempest-v_cockpit.glb`, plus
+       `CanopyFrameLegacy` with seated 1944 RAF Tempest pilot figure
      - Port outer-wing Pitot tube, dorsal whip aerial + wire, ventral IFF whip,
        fuel filler caps, and wingtip/tail navigation lights.
   4. Packs all `airframe` surfaces into a single 4K UV atlas, bakes 2K Cycles AO
@@ -72,7 +77,6 @@ from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from aircraft_blueprint import Blueprint  # noqa: E402
 from aircraft_common import (  # noqa: E402
     attach_occlusion,
     box,
@@ -128,7 +132,7 @@ TAIL_WHEEL_RADIUS = 0.160
 TAIL_WHEEL_WIDTH = 0.105
 
 # ---------------------------------------------------------------------------
-# Compatibility exports for build_tempest_cockpit.py (preserved untouched)
+# Compatibility exports for build_tempest_cockpit.py (3D-model derived, no blueprint)
 # ---------------------------------------------------------------------------
 
 SPINNER_TIP_Y = 4.60
@@ -136,64 +140,63 @@ THRUST_Z = 0.00
 WINDSCREEN_S = 3.82
 CANOPY_REAR_S = 5.65
 
-_LEGACY_BP = None
-_LEGACY_FUSELAGE_TOP = None
-SILL_Z = 0.705  # _pz(0.42) = 0.42 + 0.285
+SILL_Z = 0.665
 
-CANOPY_TOP_POINTS = [
-    (3.82, 0.44), (4.00, 0.58), (4.20, 0.66), (4.40, 0.70),
-    (4.60, 0.68), (4.80, 0.66), (5.00, 0.62), (5.20, 0.53),
-    (5.40, 0.42), (5.65, 0.30),
+# Fuselage spine top (metres in model frame) sampled from tempest.WRL `fuz_L_L02`
+_FUSELAGE_TOP_POINTS = [
+    (0.67, 0.415),
+    (0.82, 0.460),
+    (1.04, 0.498),
+    (2.00, 0.572),
+    (3.37, 0.626),
+    (3.68, 0.689),  # forward cowling crest Y = +0.92
+    (3.82, 0.685),  # windscreen foot Y = +0.78
+    (4.10, 0.656),  # windscreen bow Y = +0.50
+    (4.60, 0.635),  # cockpit mid Y = 0.00
+    (5.10, 0.623),  # Y = -0.50
+    (5.65, 0.595),  # canopy rear Y = -1.05
+    (6.14, 0.574),  # Y = -1.54
+    (7.50, 0.480),
+    (9.43, 0.359),
+    (9.61, 0.308),
+    (10.26, 0.250),
 ]
+
+# Sleek low-profile teardrop canopy (~0.47 m above raw sill, peaking at +0.967 m)
+# derived directly from tempest.WRL `kab_G_G01` (s = SPINNER_TIP_Y - y), aligned
+# around tempest-v_cockpit.glb.
+CANOPY_TOP_POINTS = [
+    (3.82, 0.715),  # y = +0.78 (windscreen foot)
+    (3.96, 0.805),  # y = +0.64
+    (4.10, 0.920),  # y = +0.50 (windscreen bow)
+    (4.25, 0.948),  # y = +0.35
+    (4.45, 0.967),  # y = +0.15 (teardrop peak)
+    (4.60, 0.954),  # y =  0.00
+    (4.80, 0.921),  # y = -0.20 (above eye +0.737)
+    (5.00, 0.874),  # y = -0.40
+    (5.20, 0.817),  # y = -0.60
+    (5.40, 0.747),  # y = -0.80
+    (5.65, 0.625),  # y = -1.05 (rear taper)
+]
+
 CANOPY_WIDTH_POINTS = [
-    (3.82, 0.18), (4.00, 0.30), (4.20, 0.38), (4.40, 0.42),
-    (4.60, 0.42), (4.80, 0.40), (5.00, 0.36), (5.20, 0.30),
-    (5.40, 0.23), (5.65, 0.14),
+    (3.82, 0.180),
+    (3.96, 0.250),
+    (4.10, 0.340),
+    (4.25, 0.375),
+    (4.45, 0.375),
+    (4.60, 0.375),
+    (4.80, 0.375),
+    (5.00, 0.375),
+    (5.20, 0.362),
+    (5.40, 0.322),
+    (5.65, 0.197),
 ]
 
 
 def _y(s: float) -> float:
     """Model Y of a station measured aft of the spinner tip."""
     return SPINNER_TIP_Y - s
-
-
-def _ensure_legacy_bp() -> None:
-    global _LEGACY_BP, _LEGACY_FUSELAGE_TOP, SILL_Z
-    if _LEGACY_BP is None:
-        _LEGACY_BP = Blueprint("tempest-v", nose_y=SPINNER_TIP_Y, thrust_z=THRUST_Z)
-        SILL_Z = 0.42 + _LEGACY_BP.dz
-        _LEGACY_FUSELAGE_TOP = _LEGACY_BP.top_curve(
-            windows=[
-                (_y(3.75), _y(CANOPY_REAR_S + 0.05)),
-                (_y(6.15), _y(6.55)),
-                (_y(7.66 - 0.10), _y(10.26 + 0.30)),
-            ],
-            anchors=[
-                (_y(0.62), 0.06 + _LEGACY_BP.dz),
-                (_y(0.90), 0.20 + _LEGACY_BP.dz),
-                (_y(1.20), 0.27 + _LEGACY_BP.dz),
-                (_y(1.70), 0.30 + _LEGACY_BP.dz),
-                (_y(2.30), 0.33 + _LEGACY_BP.dz),
-                (_y(3.00), 0.36 + _LEGACY_BP.dz),
-                (_y(3.60), 0.39 + _LEGACY_BP.dz),
-                (_y(3.74), 0.41 + _LEGACY_BP.dz),
-                (_y(5.70), 0.30 + _LEGACY_BP.dz),
-                (_y(6.00), 0.26 + _LEGACY_BP.dz),
-                (_y(6.15), 0.24 + _LEGACY_BP.dz),
-                (_y(6.55), 0.22 + _LEGACY_BP.dz),
-                (_y(7.00), 0.20 + _LEGACY_BP.dz),
-                (_y(7.60), 0.17 + _LEGACY_BP.dz),
-                (_y(8.00), 0.15 + _LEGACY_BP.dz),
-                (_y(9.00), 0.10 + _LEGACY_BP.dz),
-                (_y(10.26), 0.02 + _LEGACY_BP.dz),
-            ],
-            radius=2,
-        )
-
-
-def FUSELAGE_TOP(y: float) -> float:
-    _ensure_legacy_bp()
-    return _LEGACY_FUSELAGE_TOP(y)
 
 
 def _interp(points, s: float) -> float:
@@ -205,6 +208,10 @@ def _interp(points, s: float) -> float:
         if s0 <= s <= s1:
             return v0 + (v1 - v0) * (s - s0) / (s1 - s0)
     raise AssertionError("unreachable")
+
+
+def FUSELAGE_TOP(y: float) -> float:
+    return _interp(_FUSELAGE_TOP_POINTS, SPINNER_TIP_Y - y)
 
 
 def canopy_ring(y: float, width: float, top: float, base: float, count: int = 25, exponent: float = 2.1):
@@ -220,11 +227,10 @@ def canopy_ring(y: float, width: float, top: float, base: float, count: int = 25
 
 
 def canopy_profile(y: float) -> tuple[float, float]:
-    _ensure_legacy_bp()
-    s = _LEGACY_BP.s(y)
+    s = SPINNER_TIP_Y - y
     width = _interp(CANOPY_WIDTH_POINTS, s)
-    top = _interp(CANOPY_TOP_POINTS, s) + _LEGACY_BP.dz
-    top = max(top, FUSELAGE_TOP(y) + 0.04)
+    top = _interp(CANOPY_TOP_POINTS, s)
+    top = max(top, FUSELAGE_TOP(y) + 0.03)
     return width, top
 
 
@@ -348,7 +354,7 @@ def _parse_vrml_shapes(zip_path: str) -> dict[str, list[dict]]:
             for ch in node.get("children", []):
                 walk(ch, m2, name)
         elif t == "Shape":
-            if prefix.startswith("pilot") or prefix in ("kab_G_G01", "kab_G_G09"):
+            if prefix.startswith("pilot"):
                 return
             geom = node.get("geometry")
             if isinstance(geom, dict) and geom.get("type") == "IndexedFaceSet":
@@ -380,6 +386,62 @@ def _parse_vrml_shapes(zip_path: str) -> dict[str, list[dict]]:
     for r in roots:
         walk(r, Matrix.Identity(4))
     return shapes
+
+
+def _sync_canopy_profile_from_vrml(shapes: dict[str, list[dict]]) -> None:
+    """Derive CANOPY_TOP_POINTS and CANOPY_WIDTH_POINTS directly from tempest.WRL `kab_G_G01`."""
+    canopy_list = shapes.get("kab_G_G01") or shapes.get("kab_G_G09")
+    if not canopy_list:
+        return
+    pts = [v for sh in canopy_list for v in sh["verts"]]
+    if not pts:
+        return
+    w_max_vrml = max(abs(p.x) for p in pts)
+    scale_x = max(1.18, 0.375 / max(w_max_vrml, 0.25))
+
+    ys_sorted = sorted(set(round(p.y, 2) for p in pts))
+    slices: list[tuple[float, float, float]] = []
+    for yv in ys_sorted:
+        ring = [p for p in pts if abs(p.y - yv) < 0.015]
+        if ring:
+            slices.append((yv, max(p.z for p in ring), max(abs(p.x) for p in ring)))
+    if len(slices) < 2:
+        return
+
+    def _interp_slice(yq: float) -> tuple[float, float]:
+        if yq <= slices[0][0]:
+            return slices[0][1], slices[0][2]
+        if yq >= slices[-1][0]:
+            return slices[-1][1], slices[-1][2]
+        for (y0, z0, w0), (y1, z1, w1) in zip(slices, slices[1:]):
+            if y0 <= yq <= y1:
+                t = (yq - y0) / max(1e-6, y1 - y0)
+                return z0 + (z1 - z0) * t, w0 + (w1 - w0) * t
+        return slices[-1][1], slices[-1][2]
+
+    front_y = _y(WINDSCREEN_S)
+    bow_y = _y(WINDSCREEN_S + 0.28)
+    rear_y = _y(CANOPY_REAR_S)
+    sampled_top: list[tuple[float, float]] = []
+    sampled_w: list[tuple[float, float]] = []
+    for (s, fallback_top), (_, fallback_w) in zip(CANOPY_TOP_POINTS, CANOPY_WIDTH_POINTS):
+        y_t = _y(s)
+        if y_t >= bow_y:
+            u = max(0.0, min(1.0, (y_t - bow_y) / max(1e-6, front_y - bow_y)))
+            y_raw = 0.720 + u * (1.040 - 0.720)
+        else:
+            u = max(0.0, min(1.0, (y_t - rear_y) / max(1e-6, bow_y - rear_y)))
+            y_raw = -0.650 + u * (0.720 - (-0.650))
+        zt, wt = _interp_slice(y_raw)
+        if 4.05 <= s <= 5.55:
+            sampled_top.append((s, max(FUSELAGE_TOP(y_t) + 0.03, zt + THRUST_Z)))
+            w_cap = fallback_w if s <= 4.15 else 0.375
+            sampled_w.append((s, max(fallback_w if s <= 4.15 else 0.180, min(w_cap, wt * scale_x))))
+        else:
+            sampled_top.append((s, max(fallback_top, FUSELAGE_TOP(y_t) + 0.03)))
+            sampled_w.append((s, fallback_w))
+    CANOPY_TOP_POINTS[:] = sampled_top
+    CANOPY_WIDTH_POINTS[:] = sampled_w
 
 
 # ---------------------------------------------------------------------------
@@ -590,6 +652,10 @@ def create_materials(texture_dir: str) -> dict[str, bpy.types.Material]:
         "cockpit_dark": material("cockpit_dark", (0.018, 0.019, 0.018), roughness=0.78, metallic=0.08),
         "leather": material("leather", (0.075, 0.032, 0.018), roughness=0.66, metallic=0.02),
         "harness": material("harness", (0.22, 0.19, 0.11), roughness=0.90, metallic=0.0),
+        "pilot_suit": material("pilot_suit", (0.082, 0.095, 0.115), roughness=0.86, metallic=0.0),
+        "pilot_mae_west": material("pilot_mae_west", (0.58, 0.44, 0.12), roughness=0.76, metallic=0.0),
+        "pilot_skin": material("pilot_skin", (0.42, 0.27, 0.20), roughness=0.62, metallic=0.0),
+        "pilot_scarf": material("pilot_scarf", (0.68, 0.66, 0.58), roughness=0.72, metallic=0.0),
         "gauge_face": material("gauge_face", (0.32, 0.32, 0.30), roughness=0.55, metallic=0.05),
         "needle": material("needle", (0.82, 0.82, 0.76), roughness=0.45, metallic=0.10),
     }
@@ -1367,7 +1433,8 @@ def build_tempest_canopy(
         wf_parts.append(cylinder_between(f"WindQuarterSill_{s:+.0f}", foot_pt, sill_bow, 0.015, exterior, mats["airframe"], vertices=10))
         wf_parts.append(cylinder_between(f"WindQuarterArch_{s:+.0f}", sill_bow, sh_pt, 0.014, exterior, mats["airframe"], vertices=10))
     # Rear-view mirror blister on top of windscreen bow
-    wf_parts.append(box("WindscreenMirror", (0.0, bow_y - 0.01, 0.915), (0.11, 0.055, 0.045), exterior, mats["airframe"], rotation=(math.radians(-10.0), 0.0, 0.0)))
+    bow_top = canopy_profile(bow_y)[1]
+    wf_parts.append(box("WindscreenMirror", (0.0, bow_y - 0.01, bow_top + 0.012), (0.10, 0.050, 0.036), exterior, mats["airframe"], rotation=(math.radians(-10.0), 0.0, 0.0)))
     # Rear solid spine fairing behind bubble hood (Y in [-1.14, -1.05])
     rear_ring = _section(rear_y)
     rear_end = [(x * 0.92, -1.14, min(z, 0.61)) for x, _, z in rear_ring]
@@ -1411,7 +1478,7 @@ def build_tempest_canopy(
 
 
 def build_exterior_cockpit_legacy(mats: dict[str, bpy.types.Material], exterior: bpy.types.Collection) -> bpy.types.Object:
-    """Exterior cockpit tub, seat, Gyro sight & panel visible through clear bubble glazing (hidden in hero view)."""
+    """Exterior cockpit tub, seat, Gyro sight, panel & seated 1944 RAF pilot (hidden in hero view)."""
     parts = [
         box("ExtCockpitFloor", (0.0, -0.05, -0.06), (0.64, 1.45, 0.04), exterior, mats["interior"]),
         box("ExtCockpitWallL", (-0.33, -0.05, 0.21), (0.04, 1.45, 0.50), exterior, mats["interior"]),
@@ -1431,6 +1498,38 @@ def build_exterior_cockpit_legacy(mats: dict[str, bpy.types.Material], exterior:
     ]
     for side in (-1.0, 1.0):
         parts.append(box(f"ExtHarness_{side:+.0f}", (side * 0.10, -0.42, 0.32), (0.042, 0.022, 0.36), exterior, mats["harness"], rotation=(math.radians(14.0), 0.0, 0.0)))
+
+    # Seated 1944 RAF Tempest V Pilot Figure (proportioned cleanly inside sleek 3D-model canopy)
+    parts.append(clean_tube("PilotTorso", [(0.0, -0.36, 0.11), (0.0, -0.38, 0.32), (0.0, -0.39, 0.52)], 0.145, exterior, mats["pilot_suit"], resolution=1))
+    parts.append(box("PilotShoulders", (0.0, -0.39, 0.50), (0.36, 0.16, 0.11), exterior, mats["pilot_suit"]))
+    parts.append(box("PilotMaeWestCollar", (0.0, -0.37, 0.56), (0.22, 0.16, 0.06), exterior, mats["pilot_mae_west"]))
+    for s in (-1.0, 1.0):
+        parts.append(box(f"PilotMaeWestLobe_{s:+.0f}", (s * 0.082, -0.29, 0.37), (0.105, 0.085, 0.23), exterior, mats["pilot_mae_west"], rotation=(math.radians(-6.0), 0.0, 0.0)))
+        parts.append(box(f"PilotHarness_{s:+.0f}", (s * 0.088, -0.27, 0.37), (0.035, 0.025, 0.32), exterior, mats["harness"], rotation=(math.radians(-6.0), 0.0, 0.0)))
+        parts.append(cylinder_between(f"PilotThigh_{s:+.0f}", (s * 0.10, -0.32, 0.12), (s * 0.11, -0.02, 0.10), 0.064, exterior, mats["pilot_suit"], vertices=10))
+        parts.append(cylinder_between(f"PilotShin_{s:+.0f}", (s * 0.11, -0.02, 0.10), (s * 0.11, 0.24, 0.00), 0.050, exterior, mats["pilot_suit"], vertices=10))
+    parts.append(cylinder_between("PilotArmR_Upper", (0.17, -0.37, 0.49), (0.15, -0.15, 0.32), 0.045, exterior, mats["pilot_suit"], vertices=10))
+    parts.append(cylinder_between("PilotArmR_Fore", (0.15, -0.15, 0.32), (0.03, 0.16, 0.30), 0.038, exterior, mats["pilot_suit"], vertices=10))
+    parts.append(cylinder("PilotGloveR", (0.02, 0.18, 0.30), 0.036, 0.07, exterior, mats["leather"], axis=(0.0, 1.0, 0.0), vertices=10))
+    parts.append(cylinder_between("PilotArmL_Upper", (-0.17, -0.37, 0.49), (-0.23, -0.16, 0.33), 0.045, exterior, mats["pilot_suit"], vertices=10))
+    parts.append(cylinder_between("PilotArmL_Fore", (-0.23, -0.16, 0.33), (-0.27, 0.12, 0.36), 0.038, exterior, mats["pilot_suit"], vertices=10))
+    parts.append(cylinder("PilotGloveL", (-0.27, 0.12, 0.36), 0.035, 0.07, exterior, mats["leather"], axis=(0.0, 1.0, 0.0), vertices=10))
+    parts.append(cylinder("PilotScarf", (0.0, -0.38, 0.58), 0.078, 0.055, exterior, mats["pilot_scarf"], axis=(0.0, 0.0, 1.0), vertices=14))
+    parts.append(cylinder("PilotNeck", (0.0, -0.37, 0.62), 0.052, 0.060, exterior, mats["pilot_skin"], axis=(0.0, 0.0, 1.0), vertices=12))
+    head_rings = []
+    for hz, rx, ry in (
+        (0.625, 0.070, 0.082), (0.670, 0.092, 0.105), (0.720, 0.096, 0.112),
+        (0.768, 0.086, 0.102), (0.802, 0.056, 0.068), (0.816, 0.020, 0.025),
+    ):
+        head_rings.append([(rx * math.cos(a), -0.34 + ry * math.sin(a), hz) for a in (math.tau * i / 16 for i in range(16))])
+    parts.append(loft("PilotHelmet", head_rings, exterior, mats["leather"], cap_start=True, cap_end=True, split_angle_deg=45.0))
+    for s in (-1.0, 1.0):
+        parts.append(cylinder(f"PilotGoggleLens_{s:+.0f}", (s * 0.030, -0.238, 0.735), 0.021, 0.022, exterior, mats["cockpit_dark"], axis=(0.0, 1.0, 0.0), vertices=12))
+    parts.append(loft("PilotOxygenMask", [
+        [(0.042 * math.cos(a), -0.238, 0.668 + 0.040 * math.sin(a)) for a in (math.tau * i / 12 for i in range(12))],
+        [(0.026 * math.cos(a), -0.195, 0.656 + 0.024 * math.sin(a)) for a in (math.tau * i / 12 for i in range(12))],
+    ], exterior, mats["cockpit_dark"], cap_start=True, cap_end=True, split_angle_deg=45.0))
+    parts.append(clean_tube("PilotOxyHose", [(0.0, -0.200, 0.650), (0.04, -0.200, 0.54), (0.06, -0.25, 0.44)], 0.011, exterior, mats["cockpit_dark"], resolution=1))
     return join_meshes("CanopyFrameLegacy", parts, exterior)
 
 
@@ -1771,8 +1870,9 @@ def main() -> None:
     texture_dir.mkdir(parents=True, exist_ok=True)
     source_dir.mkdir(parents=True, exist_ok=True)
 
-    # 1. Extract verified CC BY 4.0 manilov.ap Tempest shapes
+    # 1. Extract verified CC BY 4.0 manilov.ap Tempest shapes (including kab_G_G01 canopy)
     shapes = _parse_vrml_shapes(str(zip_path))
+    _sync_canopy_profile_from_vrml(shapes)
 
     # 2. Rebuild cleanly into Iron Skies collections & contract nodes
     reset_scene()
