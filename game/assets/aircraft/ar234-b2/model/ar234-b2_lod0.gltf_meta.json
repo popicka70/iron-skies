@@ -5,7 +5,7 @@
     "min": [
       -7.205,
       -7.58,
-      -1.8577
+      -1.86
     ],
     "max": [
       7.205,
@@ -15,26 +15,39 @@
     "size": [
       14.41,
       12.61,
-      4.2877
+      4.29
     ]
   },
   "expected_span_m": 14.41,
   "expected_length_m": 12.64,
-  "triangles": 21336,
-  "objects": 39,
-  "meshes": 31,
+  "triangles": 39052,
+  "objects": 38,
+  "meshes": 30,
   "materials": [
     "airframe",
+    "chrome",
     "cockpit",
+    "compressor_blade",
     "dark",
     "exhaust",
+    "exhaust_bore",
     "frame",
-    "metal",
+    "gun_metal",
+    "hot_steel",
+    "hydraulic_brass",
+    "metal_hub",
+    "metal_strut",
     "perspex",
-    "tyre"
+    "port_lens",
+    "starboard_lens",
+    "tail_lens",
+    "tyre",
+    "tyre_tread",
+    "wheel_well_rib"
   ],
   "images": [
-    "ar234_camo_ao",
+    "ar234_camo_ao-ar234_camo_orm",
+    "ar234_camo_normal",
     "ar234_paint_albedo"
   ],
   "nodes": [
@@ -53,22 +66,21 @@
     "DamageSmokeAnchor",
     "ElevatorL",
     "ElevatorR",
-    "ExteriorDark",
-    "ExteriorExhaust",
     "ExteriorFrame",
     "ExteriorGlass",
-    "ExteriorMetal",
+    "ExteriorHardware",
     "ExteriorSkin",
     "FlapL",
     "FlapR",
     "FuselageCenter",
-    "GearAxleL",
-    "GearAxleR",
     "GearLegL",
     "GearLegR",
+    "GearMainDoorL",
+    "GearMainDoorR",
     "GearMainL",
     "GearMainR",
-    "GearNoseAxle",
+    "GearNoseDoorL",
+    "GearNoseDoorR",
     "GearNoseLeg",
     "GearNoseWheel",
     "GearTail",
