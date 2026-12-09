@@ -1,91 +1,436 @@
+using System;
 using Godot;
+using IronSkies.Game.World;
 
 namespace IronSkies.Game;
 
 /// <summary>
-/// Smoke and fire emitters attached to an aircraft. The battle-damage model drives them,
-/// so a damaged engine visibly trails smoke and a badly hit aircraft catches fire.
+/// Volumetric battle-damage smoke and fire emitters attached to an aircraft (via
+/// <see cref="AircraftVisual.GetSmokeAnchor"/>) or vehicle wreck. Renders domain-warped
+/// FBM spherical-billboard plumes with sunward directional shading, smooth severity
+/// progression (glycol/coolant mist to dense oily soot and cowling fire), depth-fade
+/// against airframe geometry, and zero per-frame managed heap allocations.
 /// </summary>
 public sealed partial class DamageSmoke : Node3D
 {
-    private static GradientTexture2D? _softCircle;
+    private const int MaxSmoke = 96;
+    private const int MaxFire = 32;
+    private const int MaxPuffs = MaxSmoke + MaxFire;
+    private const float EmitThreshold = 0.015f;
 
-    private CpuParticles3D _smoke = null!;
-    private CpuParticles3D _fire = null!;
+    private static readonly StringName SunDirParam = "sun_dir";
+    private static readonly StringName SunColorParam = "sun_color";
+    private static readonly StringName SunEnergyParam = "sun_energy";
+    private static readonly StringName SkyHorizonParam = "sky_horizon";
+    private static readonly StringName SkyTopParam = "sky_top";
+    private static readonly Aabb WorldFxBounds = new(
+        new Vector3(-50_000.0f, -50_000.0f, -50_000.0f),
+        new Vector3(100_000.0f, 100_000.0f, 100_000.0f));
+
+    private struct PlumePuff
+    {
+        public bool Active;
+        public Vector3 Pos;
+        public Vector3 Vel;
+        public float Age;
+        public float Lifetime;
+        public float StartScale;
+        public float EndScale;
+        public float Kind;      // <1.5: smoke severity (0..1); >=1.5: fire (2.0 + intensity)
+        public float Seed;
+        public float Opacity;
+        public float Buoyancy;
+        public float FireSpill; // 0..1 warm fire glow inside fresh soot puffs
+    }
+
+    private readonly PlumePuff[] _smokePuffs = new PlumePuff[MaxSmoke];
+    private readonly PlumePuff[] _firePuffs = new PlumePuff[MaxFire];
+    private int _smokeCursor;
+    private int _fireCursor;
+    private int _activeSmokeCount;
+    private int _activeFireCount;
+
+    private MultiMesh _puffMm = null!;
+    private MultiMeshInstance3D _puffNode = null!;
+    private ShaderMaterial? _material;
+    private bool _built;
+
+    private float _smokeLevel;
+    private float _fireLevel;
+    private float _smokeDistAccum;
+    private float _fireAccum;
+    private bool _hasPrevPos;
+    private Vector3 _prevEmitterPos;
+    private uint _rng = 0x6D2B79F5u;
 
     public void Build()
     {
-        Position = new Vector3(0.0f, 0.45f, -1.5f);
-        _smoke = Create(
-            new Color(0.08f, 0.08f, 0.08f), amount: 64, lifetime: 3.0f,
-            velocity: 2.0f, rise: 2.4f, scaleMin: 1.2f, scaleMax: 3.8f, opacity: 0.70f);
-        _fire = Create(
-            new Color(1.0f, 0.42f, 0.06f), amount: 12, lifetime: 0.32f,
-            velocity: 1.8f, rise: 1.2f, scaleMin: 0.18f, scaleMax: 0.55f, opacity: 0.85f);
-        AddChild(_smoke);
-        AddChild(_fire);
+        // Emit directly from the parent anchor (e.g. DamageSmokeAnchor on aircraft).
+        Position = Vector3.Zero;
+        _rng = 0x6D2B79F5u ^ (uint)GetInstanceId();
+        if (_rng == 0)
+        {
+            _rng = 0x6D2B79F5u;
+        }
+
+        Shader? shader = ResourceLoader.Load<Shader>("res://assets/shaders/aircraft_damage_smoke.gdshader");
+        var quad = new QuadMesh { Size = Vector2.One };
+        if (shader is not null)
+        {
+            _material = new ShaderMaterial
+            {
+                Shader = shader,
+                RenderPriority = 1,
+            };
+            UpdateLightingUniforms();
+        }
+
+        _puffMm = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseColors = true,
+            UseCustomData = true,
+            InstanceCount = MaxPuffs,
+            VisibleInstanceCount = 0,
+            Mesh = quad,
+        };
+        _puffNode = new MultiMeshInstance3D
+        {
+            Name = "AircraftDamageSmoke",
+            TopLevel = true,
+            GlobalTransform = Transform3D.Identity,
+            Multimesh = _puffMm,
+            MaterialOverride = _material,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            GIMode = GeometryInstance3D.GIModeEnum.Disabled,
+            CustomAabb = WorldFxBounds,
+            ExtraCullMargin = 16_384.0f,
+            Visible = false,
+        };
+        AddChild(_puffNode);
+        _built = true;
     }
 
     public void Update(double smokeLevel, double fireLevel = 0.0)
     {
-        _smoke.Emitting = Mathf.Clamp(smokeLevel, 0.0, 1.0) > 0.08;
-        _fire.Emitting = Mathf.Clamp(fireLevel, 0.0, 1.0) > 0.15;
+        _smokeLevel = Mathf.Clamp((float)smokeLevel, 0.0f, 1.0f);
+        _fireLevel = Mathf.Clamp((float)fireLevel, 0.0f, 1.0f);
     }
 
-    private static CpuParticles3D Create(
-        Color color, int amount, float lifetime, float velocity, float rise,
-        float scaleMin, float scaleMax, float opacity)
+    public override void _Process(double delta)
     {
-        var material = new StandardMaterial3D
+        if (!_built)
         {
-            AlbedoTexture = SoftCircle(),
-            AlbedoColor = new Color(1.0f, 1.0f, 1.0f, opacity),
-            BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            VertexColorUseAsAlbedo = true,
-        };
-        var mesh = new QuadMesh { Material = material, Size = new Vector2(1.6f, 1.6f) };
-
-        return new CpuParticles3D
-        {
-            Mesh = mesh,
-            Amount = amount,
-            Lifetime = lifetime,
-            Emitting = false,
-            LocalCoords = false,
-            Direction = new Vector3(0.0f, 1.0f, 0.0f),
-            Spread = 14.0f,
-            InitialVelocityMin = velocity * 0.5f,
-            InitialVelocityMax = velocity,
-            Gravity = new Vector3(0.0f, rise, 0.0f),
-            ScaleAmountMin = scaleMin,
-            ScaleAmountMax = scaleMax,
-            Color = color,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        };
-    }
-
-    private static GradientTexture2D SoftCircle()
-    {
-        if (_softCircle is not null)
-        {
-            return _softCircle;
+            return;
         }
 
-        _softCircle = new GradientTexture2D
+        float dt = (float)Math.Min(delta, 0.1);
+        if (dt <= 0.0f || !float.IsFinite(dt))
         {
-            Gradient = new Gradient
+            return;
+        }
+
+        float effectiveSmoke = MathF.Max(_smokeLevel, _fireLevel * 0.85f);
+        bool wantsEmit = IsVisibleInTree()
+            && (effectiveSmoke > EmitThreshold || _fireLevel > EmitThreshold);
+
+        if (!wantsEmit && _activeSmokeCount == 0 && _activeFireCount == 0)
+        {
+            _hasPrevPos = false;
+            if (_puffNode.Visible)
             {
-                Colors = new[] { Colors.White, new Color(1.0f, 1.0f, 1.0f, 0.0f) },
-                Offsets = new[] { 0.0f, 1.0f },
-            },
-            Width = 64,
-            Height = 64,
-            Fill = GradientTexture2D.FillEnum.Radial,
-            FillFrom = new Vector2(0.5f, 0.5f),
-            FillTo = new Vector2(0.5f, 0.0f),
-        };
-        return _softCircle;
+                _puffMm.VisibleInstanceCount = 0;
+                _puffNode.Visible = false;
+            }
+            return;
+        }
+
+        Vector3 emitterPos = GlobalPosition;
+        Vector3 prevPos;
+        Vector3 displacement;
+        if (!_hasPrevPos)
+        {
+            _hasPrevPos = true;
+            _prevEmitterPos = emitterPos;
+            prevPos = emitterPos;
+            displacement = Vector3.Zero;
+        }
+        else
+        {
+            displacement = emitterPos - _prevEmitterPos;
+            float distSq = displacement.LengthSquared();
+            if (distSq > 250_000.0f)
+            {
+                // Single-frame jump > 500 m: preserve trail across 4 km / --globe rebases
+                // (<= 6.3 km), or clear old puffs on teleports / respawns.
+                if (distSq <= 40_000_000.0f)
+                {
+                    ShiftPuffs(_smokePuffs, displacement);
+                    ShiftPuffs(_firePuffs, displacement);
+                }
+                else
+                {
+                    Array.Clear(_smokePuffs);
+                    Array.Clear(_firePuffs);
+                    _activeSmokeCount = 0;
+                    _activeFireCount = 0;
+                }
+                prevPos = emitterPos;
+                displacement = Vector3.Zero;
+            }
+            else
+            {
+                prevPos = _prevEmitterPos;
+            }
+            _prevEmitterPos = emitterPos;
+        }
+
+        Vector3 emitterVel = displacement / dt;
+        float speed = emitterVel.Length();
+        float dist = displacement.Length();
+
+        AdvancePuffs(_smokePuffs, dt, dragRate: 2.6f, swayScale: 1.15f, ref _activeSmokeCount);
+        AdvancePuffs(_firePuffs, dt, dragRate: 4.2f, swayScale: 0.45f, ref _activeFireCount);
+
+        if (wantsEmit)
+        {
+            if (effectiveSmoke > EmitThreshold)
+            {
+                EmitSmoke(prevPos, emitterPos, emitterVel, dist, dt, effectiveSmoke);
+            }
+            if (_fireLevel > EmitThreshold)
+            {
+                EmitFire(prevPos, emitterPos, emitterVel, speed, dt, _fireLevel);
+            }
+        }
+
+        int visible = 0;
+        UploadRing(_smokePuffs, _smokeCursor, ref visible);
+        UploadRing(_firePuffs, _fireCursor, ref visible);
+
+        _puffMm.VisibleInstanceCount = visible;
+        bool show = visible > 0 && IsVisibleInTree();
+        _puffNode.Visible = show;
+        if (show)
+        {
+            UpdateLightingUniforms();
+        }
+    }
+
+    private void EmitSmoke(
+        Vector3 prevPos, Vector3 currPos, Vector3 emitterVel, float dist, float dt, float smoke)
+    {
+        float spacing = Mathf.Lerp(1.85f, 0.95f, smoke);
+        float temporalRate = Mathf.Lerp(5.0f, 15.0f, smoke);
+        _smokeDistAccum += dist + temporalRate * spacing * dt;
+
+        int toSpawn = (int)(_smokeDistAccum / spacing);
+        if (toSpawn <= 0)
+        {
+            return;
+        }
+
+        _smokeDistAccum -= toSpawn * spacing;
+        if (toSpawn > 5)
+        {
+            toSpawn = 5;
+            _smokeDistAccum = 0.0f;
+        }
+
+        float severity = Mathf.Clamp(smoke * 0.90f + _fireLevel * 0.35f, 0.0f, 1.0f);
+        float opacity = Mathf.Lerp(0.24f, 0.84f, MathF.Pow(smoke, 0.72f));
+        float startScale = Mathf.Lerp(0.78f, 1.48f, smoke);
+        float endScale = Mathf.Lerp(2.85f, 6.20f, smoke);
+        float baseLifetime = Mathf.Lerp(0.85f, 1.25f, smoke);
+        float buoyancy = Mathf.Lerp(1.8f, 3.4f, severity);
+
+        for (int i = 0; i < toSpawn; i++)
+        {
+            float t = (i + 0.5f) / toSpawn;
+            Vector3 spawnPos = prevPos.Lerp(currPos, t) + new Vector3(
+                (NextFloat() - 0.5f) * 0.32f,
+                (NextFloat() - 0.5f) * 0.24f,
+                (NextFloat() - 0.5f) * 0.32f);
+            Vector3 vel = emitterVel * 0.62f + new Vector3(
+                (NextFloat() - 0.5f) * 2.2f,
+                0.45f + NextFloat() * 0.85f,
+                (NextFloat() - 0.5f) * 2.2f);
+
+            int idx = _smokeCursor;
+            _smokeCursor = (_smokeCursor + 1) % MaxSmoke;
+            if (!_smokePuffs[idx].Active)
+            {
+                _activeSmokeCount++;
+            }
+
+            _smokePuffs[idx] = new PlumePuff
+            {
+                Active = true,
+                Pos = spawnPos,
+                Vel = vel,
+                Age = 0.0f,
+                Lifetime = baseLifetime * (0.90f + NextFloat() * 0.20f),
+                StartScale = startScale * (0.92f + NextFloat() * 0.16f),
+                EndScale = endScale * (0.88f + NextFloat() * 0.24f),
+                Kind = severity,
+                Seed = NextFloat(),
+                Opacity = opacity,
+                Buoyancy = buoyancy,
+                FireSpill = _fireLevel,
+            };
+        }
+    }
+
+    private void EmitFire(
+        Vector3 prevPos, Vector3 currPos, Vector3 emitterVel, float speed, float dt, float fire)
+    {
+        float rate = Mathf.Lerp(22.0f, 58.0f, fire) + MathF.Min(speed, 160.0f) * 0.24f * fire;
+        _fireAccum += rate * dt;
+        int toSpawn = (int)_fireAccum;
+        if (toSpawn <= 0)
+        {
+            return;
+        }
+
+        _fireAccum -= toSpawn;
+        if (toSpawn > 4)
+        {
+            toSpawn = 4;
+            _fireAccum = 0.0f;
+        }
+
+        float opacity = Mathf.Lerp(0.48f, 0.96f, MathF.Pow(fire, 0.65f));
+        float startScale = Mathf.Lerp(0.46f, 0.98f, fire);
+        float endScale = Mathf.Lerp(0.95f, 1.85f, fire);
+
+        for (int i = 0; i < toSpawn; i++)
+        {
+            float t = (i + 0.5f) / toSpawn;
+            Vector3 spawnPos = prevPos.Lerp(currPos, t) + new Vector3(
+                (NextFloat() - 0.5f) * 0.20f,
+                (NextFloat() - 0.5f) * 0.16f,
+                (NextFloat() - 0.5f) * 0.20f);
+            Vector3 vel = emitterVel * 0.91f + new Vector3(
+                (NextFloat() - 0.5f) * 1.1f,
+                0.45f + NextFloat() * 0.70f,
+                (NextFloat() - 0.5f) * 1.1f);
+
+            int idx = _fireCursor;
+            _fireCursor = (_fireCursor + 1) % MaxFire;
+            if (!_firePuffs[idx].Active)
+            {
+                _activeFireCount++;
+            }
+
+            _firePuffs[idx] = new PlumePuff
+            {
+                Active = true,
+                Pos = spawnPos,
+                Vel = vel,
+                Age = 0.0f,
+                Lifetime = 0.13f + NextFloat() * 0.07f,
+                StartScale = startScale * (0.90f + NextFloat() * 0.20f),
+                EndScale = endScale * (0.90f + NextFloat() * 0.20f),
+                Kind = 2.0f + fire,
+                Seed = NextFloat(),
+                Opacity = opacity,
+                Buoyancy = 2.4f,
+                FireSpill = 0.0f,
+            };
+        }
+    }
+
+    private static void AdvancePuffs(
+        PlumePuff[] puffs, float dt, float dragRate, float swayScale, ref int activeCount)
+    {
+        if (activeCount == 0)
+        {
+            return;
+        }
+
+        float drag = MathF.Exp(-dragRate * dt);
+        int alive = 0;
+        for (int i = 0; i < puffs.Length; i++)
+        {
+            if (!puffs[i].Active)
+            {
+                continue;
+            }
+
+            puffs[i].Age += dt;
+            if (puffs[i].Age >= puffs[i].Lifetime)
+            {
+                puffs[i].Active = false;
+                continue;
+            }
+
+            float normAge = puffs[i].Age / puffs[i].Lifetime;
+            float phase = puffs[i].Seed * 6.2831853f + normAge * 4.5f;
+            puffs[i].Vel *= drag;
+            puffs[i].Vel.Y += puffs[i].Buoyancy * dt;
+            puffs[i].Vel.X += MathF.Sin(phase) * swayScale * dt;
+            puffs[i].Vel.Z += MathF.Cos(phase * 1.13f) * swayScale * dt;
+            puffs[i].Pos += puffs[i].Vel * dt;
+            alive++;
+        }
+        activeCount = alive;
+    }
+
+    private static void ShiftPuffs(PlumePuff[] puffs, Vector3 shift)
+    {
+        for (int i = 0; i < puffs.Length; i++)
+        {
+            if (puffs[i].Active)
+            {
+                puffs[i].Pos += shift;
+            }
+        }
+    }
+
+    private void UploadRing(PlumePuff[] puffs, int cursor, ref int visible)
+    {
+        int len = puffs.Length;
+        for (int k = 0; k < len && visible < MaxPuffs; k++)
+        {
+            // Oldest to newest so fresh cowling puffs layer cleanly over trailing haze.
+            int idx = (cursor + k) % len;
+            if (!puffs[idx].Active)
+            {
+                continue;
+            }
+
+            float normAge = puffs[idx].Age / puffs[idx].Lifetime;
+            float scale = Mathf.Lerp(puffs[idx].StartScale, puffs[idx].EndScale, MathF.Sqrt(normAge));
+            _puffMm.SetInstanceTransform(visible, new Transform3D(Basis.FromScale(Vector3.One * scale), puffs[idx].Pos));
+            _puffMm.SetInstanceColor(visible, new Color(puffs[idx].FireSpill, 0.0f, 0.0f, 1.0f));
+            _puffMm.SetInstanceCustomData(visible, new Color(normAge, puffs[idx].Kind, puffs[idx].Seed, puffs[idx].Opacity));
+            visible++;
+        }
+    }
+
+    private void UpdateLightingUniforms()
+    {
+        if (_material is null)
+        {
+            return;
+        }
+
+        SkyAtmosphereState state = SkyAtmosphereModel.Current;
+        (float sx, float sy, float sz) = SkyAtmosphereModel.CurrentSunDirection;
+        _material.SetShaderParameter(SunDirParam, new Vector3(sx, sy, sz));
+        _material.SetShaderParameter(SunColorParam, SkyAtmosphereApplier.ToColor(state.DirectionalLightColor));
+        _material.SetShaderParameter(SunEnergyParam, state.DirectionalLightEnergy);
+        _material.SetShaderParameter(SkyHorizonParam, SkyAtmosphereApplier.ToColor(state.SkyHorizonColor));
+        _material.SetShaderParameter(SkyTopParam, SkyAtmosphereApplier.ToColor(state.SkyTopColor));
+    }
+
+    private float NextFloat()
+    {
+        uint x = _rng;
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+        _rng = x;
+        return (x & 0x00FFFFFFu) * (1.0f / 16777216.0f);
     }
 }
