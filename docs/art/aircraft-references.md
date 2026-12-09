@@ -674,65 +674,25 @@ shots: `docs/media/aircraft/snapshots/inflight/p47d-25-chase.jpg` and
 The cockpit uses the shipped sliding-hood loft and a representative RAF Mk II
 reflector, not a reconstruction of MN304. Geometry and dial art are original.
 
-### Exterior
+### Exterior (Photoreal Rebuild 2026-12-09)
+
+> **2026-12-09 3D-only photoreal exterior rebuild (`feature/0006-typhoon-1b-photoreal`):** the exterior base mesh adapts the CC BY 4.0 `manilov.ap` *"Hawker Tempest V"* (`art/reference-models/tempest-manilov/source/tempest.zip` -> `tempest.WRL`, Sketchfab `534490e7624d41f791cad16fd6a1a7b8`) in `tools/blender/build_typhoon.py` into authentic **Hawker Typhoon Mk Ib** proportions (`12.674 × 9.732 m`, `THRUST_Z = -0.050 m`), deriving the sleek low-profile teardrop bubble canopy (`CANOPY_TOP_POINTS` peaking at `Z = +0.910 m`) directly from `tempest.WRL`'s 3D `kab_G_G01` geometry and rebuilding `typhoon-1b_cockpit.glb` via untouched `tools/blender/build_typhoon_cockpit.py` for zero interior poke-through. The old FM 30-30 early-Typhoon recognition card (`FM30-30_p85_typhoon.png`) and exaggerated `blueprint.json`/`profiles.json` dome are dropped. Replaces the Tempest elliptical wing and dorsal-strake tail with thick NACA 2219→2213 straight-tapered wings (`1°` inner anhedral / `5.5°` outer dihedral), 4× protruding 20 mm Hispano Mk II cannons with tapered fairings & coiled recoil springs, deep Sabre IIA chin radiator bath with recessed oil-cooler matrix & louvers, 12× recessed exhaust stubs, shorter rounded Typhoon tailplane & vertical fin, carved RAF Interior Grey-Green wheel wells + wide-track 4.14 m Dowty gear, clear windscreen & sliding bubble `Canopy`/`CanopyHood`, and `CanopyFrameLegacy` with seated 1944 RAF pilot, paired with 100% original 4K/2K procedural PBR textures (`tools/blender/build_typhoon_skin.py`, Protected ADR-0015) depicting No. 198 Sqn `TP-V`, serial `MN526` in June 1944 2nd TAF Day Fighter Scheme with D-Day invasion stripes; see `game/assets/aircraft/typhoon-1b/LICENSE`.
 
 | Source | Use | Licence | Shipped | Notes |
 | --- | --- | --- | --- | --- |
-| US War Department FM 30-30 / Navy Department BUAER 3, *Recognition Pictorial Manual — Aircraft*, April 1943, page 85 ("TYPHOON", R.A.F. F.A.A.: Typhoon I, Hawker) — <https://www.ibiblio.org/hyperwar/NHC/NewPDFs/USN/ONI%20Recognition%20Manuals%20and%20other%20material/ONI%20FM%2030-30.Recognition.Pictorial.Manual.Aircraft.pdf> | front/top/side recognition card traced into `profiles.json` | **Public domain** (US federal government work, 17 U.S.C. § 105) | drawing committed in `docs/art/reference/typhoon-1b/FM30-30_p85_typhoon.png` with sibling `.LICENSE`; model CC BY 4.0 | The 1969×1189 @200 ppi scan's right-hand page, a solid-silhouette recognition card. Its own figures: span 41 ft 7 in, length 31 ft 8½ in (9.665 m), April 1943 "Typhoon I". |
+| Sketchfab `534490e7624d41f791cad16fd6a1a7b8` (*"Hawker Tempest V"* by `manilov.ap`, `tempest.WRL` inside `tempest.zip`) — `art/reference-models/tempest-manilov/source/tempest.zip` | **Photoreal exterior base mesh & 3D bubble canopy (2026-12-09):** adapted in `tools/blender/build_typhoon.py` (converted from 3ds Max VRML97, third-party materials/textures stripped, aligned to Iron Skies `12.674 × 9.732 m` Typhoon Mk Ib datum, `kab_G_G01` sleek teardrop canopy adapted directly to `SILL_Z = +0.460 m`, cockpit flanks/sill sculpted, `typhoon-1b_cockpit.glb` rebuilt from untouched `build_typhoon_cockpit.py`, combined with thick NACA 2219 Typhoon wing, 4× protruding 20 mm Hispano Mk II cannons + recoil springs, deep Sabre IIA chin radiator + louvers + `RadiatorFlap`, 12× Sabre exhausts, shorter rounded Typhoon tailplane & vertical fin, carved wheel wells, Dowty wide-track gear, seated pilot) | **CC BY 4.0** (adapted base mesh geometry; see `game/assets/aircraft/typhoon-1b/LICENSE`); textures, skin builder & hero cockpit **Protected** (ADR-0015) | Adapted mesh (`typhoon-1b_lod{0,1,2}.glb`) ships with attribution & modification notice in `game/assets/aircraft/typhoon-1b/LICENSE`; original source archive does not ship | Paired with 100% original 4K/2K procedural PBR textures (`tools/blender/build_typhoon_skin.py`) in June 1944 D-Day RAF 2nd TAF No. 198 Sqn `TP-V` `MN526` scheme (`Dark Green` / `Ocean Grey` / `Medium Sea Grey`, Sky spinner & tail band, yellow LE strips, red gun patches, June 1944 under-wing/under-fuselage Normandy stripes). |
 | Hawker Typhoon Mk Ib Pilot's Notes (AP 1804B, 1944) and the A&AEE/AFDU Typhoon trials summarised on `wwiiaircraftperformance.org` | variant identification, weights, power ratings and speed/climb anchors (not shape) | public data / Crown Copyright expired (pre-1974 published work) | no | See `validation.md` for the exact figures and citations. |
 
-Shape notes and the drawing delta:
+Shape notes (3D-model-only rebuild):
 
-- The April 1943 card is an early **Typhoon I**: car-door canopy, three-blade
-  propeller, small tailplane. The target late-1943/44 Mk Ib has the bubble
-  (teardrop) sliding canopy, the four-blade de Havilland propeller (4.27 m) and
-  the enlarged Tempest-type tailplane. The wing, chin radiator, fin, fuselage
-  and span are unchanged. The card is used for those unchanged outlines; the
-  canopy band and the tailplane enlargement are documented deltas, not bent
-  back to the drawing.
-- Card length 31 ft 8½ in (9.665 m) against the late Mk Ib 31 ft 11½ in
-  (9.732 m): the profiles are stretched +0.067 m ahead of the wing.
-- The wing is thick with an inverted-gull centre section (anhedral at the root,
-  dihedral outboard), a deep chin radiator fed by the big oval intake under the
-  nose, six exhaust stubs per side, four 20 mm Hispano barrels in the leading
-  edge and wide-track gear retracting inboard.
-- Paint: RAF day-fighter Ocean Grey / Dark Green disruptive upper over Medium
-  Sea Grey, Sky spinner and 18 in rear-fuselage band; June 1944 2nd TAF Typhoon
-  wing (245 Sqn, 198 Sqn, 609 Sqn); full-wrap invasion stripes as data.
+- Span 12.674 m (41 ft 7 in), length 9.732 m (31 ft 11½ in), thick NACA 2219→2213 wing with inverted-gull centre section (`1°` anhedral inboard, `5.5°` dihedral outboard), deep chin radiator fed by the big oval intake under the nose, six exhaust stubs per side, four protruding 20 mm Hispano Mk II barrels + recoil springs in the leading edge, wide-track 4.14 m Dowty gear retracting inboard, shorter rounded Typhoon tailplane and vertical fin without dorsal strake, and sleek `kab_G_G01` 3D-model teardrop bubble canopy (`Z = +0.910 m` peak above `SILL_Z = +0.460 m`).
+- Paint: RAF Day Fighter Scheme Ocean Grey / Dark Green disruptive upper over Medium Sea Grey undersides, Sky spinner and 18 in rear-fuselage band; June 1944 2nd TAF No. 198 Sqn `TP-V` `MN526` with under-wing and under-fuselage Normandy invasion stripes, yellow LE fighter strips, red doped gun patches, stressed-skin panel seams, Dzus fasteners, Sabre exhaust soot, and 20 mm cordite fouling.
 
 Measured with `tools/blender/validate_aircraft.py` (gear down, propeller disc):
-span **12.674 m**, length **9.716 m** (0.16 % short), height **3.385 m** over the
-wheels with the propeller disc; the published 4.66 m is to the propeller tip and
-is recorded, not bent into the stance; the model spinner sits 1.77 m above the
-ground (the 45-degree blade pose clears, a vertical blade would not), the same
-stance compromise as the Fw 190/P-47. The honest flood-fill masks (side/top/
-front, no typed polygon) give side **0.896 raw / 0.948** with the documented
-2.20 x 1.10 m car-door-to-bubble canopy band excluded, top **0.944**, and front
-**0.930** (5 cm tolerance; the card's front view is drawn almost flat, so the
-model keeps the published inverted-gull bend). The mask-on-source proofs are
-`build/blueprint/typhoon-1b/typhoon-1b-mask-on-source-{side,top}.png`. LOD0
-**20,588 tris**, GLB **7.2 MB**, bundle **21 MB** (masters + extracted copies).
-Blueprint config: `art/aircraft/typhoon-1b/blueprint.json`; profiles:
-`art/aircraft/typhoon-1b/profiles.json`; full results in
-`game/assets/aircraft/typhoon-1b/validation.md`.
-
-In-engine review (2026-12-02): the nine gallery views in
-`docs/media/aircraft/snapshots/typhoon-1b/` show a recognisable late Typhoon —
-Sabre cowl with the deep chin radiator, six exhaust stubs per side, four-blade
-de Havilland propeller, bubble canopy, wide-track gear, enlarged tailplane and
-the drawing's fin — in Ocean Grey/Dark Green over Medium Sea Grey. The port side
-reads TP ahead of the roundel and V aft; the starboard side reads V ahead and TP
-aft without mirrored glyphs. The serial MN526 is on the rear fuselage over the
-invasion stripes (black with a pale outline so it reads on both bands) and is
-legible in the zoomed side crops. The upper wing Type B roundels and the five
-chordwise bands are inboard of the roundels; the fuselage bands wrap the rear
-fuselage between the codes and the tailplane and stop at the fin so the red/
-white/blue fin flash survives. Remaining accepted limitations: the canopy is a
-simple grey dome (the shared bright-shell issue), the reflector sight glass
-renders as an opaque block (shared with the P-47), the main gear has no doors,
-and the 2D panel stays imperial. In-flight shots:
-`docs/media/aircraft/snapshots/inflight/typhoon-1b-chase.jpg` and
-`...-cockpit.jpg` (Type G sight, RAF-style panel, imperial HUD).
+span **12.674 m**, length **9.7407 m** (`+0.09%`), height **3.93 m** over wheels and
+propeller disc, LOD0 **42,320 tris**. Full results in
+`game/assets/aircraft/typhoon-1b/validation.md` and gallery snapshots in
+`docs/media/aircraft/snapshots/typhoon-1b/`.
 
 ## Douglas C-47A-DL/-DK Skytrain
 

@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cwxu78noi1prm"
-path="res://.godot/imported/typhoon-1b_lod0_typhoon_camo_ao.png-fe036153525bfa29fece614dc30a9dfe.ctex"
+uid="uid://dvepl7ms0ryo2"
+path="res://.godot/imported/typhoon_camo_orm.png-4bb897a91cb7264d52759da94b255f72.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "eb29b218b6263cf7fd1c8ee2e8d8c7a3"
 }
 
 [deps]
 
-source_file="res://assets/aircraft/typhoon-1b/model/typhoon-1b_lod0_typhoon_camo_ao.png"
-dest_files=["res://.godot/imported/typhoon-1b_lod0_typhoon_camo_ao.png-fe036153525bfa29fece614dc30a9dfe.ctex"]
+source_file="res://assets/aircraft/typhoon-1b/model/textures/typhoon_camo_orm.png"
+dest_files=["res://.godot/imported/typhoon_camo_orm.png-4bb897a91cb7264d52759da94b255f72.ctex"]
 
 [params]
 
@@ -26,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""
