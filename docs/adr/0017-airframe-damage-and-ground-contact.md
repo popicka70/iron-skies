@@ -8,7 +8,8 @@
   [ADR-0015](0015-open-code-protected-assets.md), [ADR-0016](0016-destructible-buildings-sync.md),
   [damage model](../damage.md), [flight model §6–7](../architecture/flight-model.md),
   [combat](../architecture/combat.md), specs [0012](../specs/0012-flight-model-realism.md) and
-  [0023](../specs/0023-flight-handling-and-stability.md)
+  [0023](../specs/0023-flight-handling-and-stability.md); rollout in
+  [spec 0027](../specs/0027-airframe-damage-and-ground-contact.md)
 
 ## Context
 
@@ -358,8 +359,9 @@ override them later.
 
 ## Rollout
 
-On acceptance, a new spec (the next free number) owns the steps. Each phase merges on its
-own and is opt-in per type.
+[Spec 0027](../specs/0027-airframe-damage-and-ground-contact.md) owns the steps. Phase 1 (bug
+fixes and test scaffolding) opened on 2026-12-09, ahead of acceptance; phases 2–8 start on
+acceptance. Each phase merges on its own and is opt-in per type.
 
 1. **Safety net and quick fixes:** probe-derived tests for G1–G5; fix the G7 health
    authority; `retractable: false`; record the crash cause.
