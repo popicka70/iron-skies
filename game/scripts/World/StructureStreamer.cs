@@ -10,6 +10,7 @@ using System.Threading;
 using Godot;
 using FileAccess = Godot.FileAccess;
 using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.Net;
 using IronSkies.FlightModel.World;
 
 namespace IronSkies.Game.World;
@@ -317,6 +318,10 @@ public sealed partial class StructureStreamer : Node3D
         public MeshInstance3D? CoarseDeck;
         public bool Queued;
         public bool Built;
+        public bool HasSilhouette;
+        public DamageStage AppliedStage;
+        public byte AppliedScorch;
+        public byte AppliedBreach;
         public int GeometryInstances;
         public long Triangles;
         public long Bytes;
@@ -406,6 +411,8 @@ public sealed partial class StructureStreamer : Node3D
         public List<InitialOverlayItem>[]? InitialOverlays;
         public List<(bool IsExtruded, int ItemIndex, DamageStage Stage, byte Scorch, DamagedMeshKind Kind, int OverlaySlot)>? InitialStates;
         public DamageOverlayLayer?[]? InitialOverlayLayers;
+        public List<BlockTowerRef>? BlockTowers;
+        public List<MeshInstance3D>? BlockMeshInstances;
         public Vector4 CommitFade;
         public float CommitRangeEnd;
     }
@@ -423,6 +430,34 @@ public sealed partial class StructureStreamer : Node3D
         public long Bytes;
         public bool Shadows;
         public List<CellGeometryBatch>? Batches;
+        public List<BlockGeometryBatch>? BlockBatches;
+    }
+
+    private sealed class BlockTowerRef
+    {
+        public ulong CanonicalId;
+        public byte Roof;
+        public int Slot;
+        public float EastInBlockM;
+        public float NorthInBlockM;
+        public bool Hidden;
+    }
+
+    private sealed class BlockGeometryBatch
+    {
+        public required int BlockX { get; init; }
+        public required int BlockY { get; init; }
+        public required PaletteSet Palette { get; init; }
+        public required MultiMeshInstance3D?[] RoofInstances { get; init; }
+        public required float[][] RoofBuffers { get; init; }
+        public required List<MeshInstance3D> BlockMeshInstances { get; init; }
+        public required List<BlockTowerRef> Towers { get; init; }
+        public byte[]? MaskBytes;
+        public Image? MaskImage;
+        public ImageTexture? MaskTexture;
+        public ShaderMaterial? DamagedMaterial;
+        public bool HasMaskApplied;
+        public uint AppliedSummaryRev;
     }
 
     private readonly record struct OverlayBackRef(bool IsExtruded, int Index);
@@ -501,10 +536,17 @@ public sealed partial class StructureStreamer : Node3D
     private ArrayMesh[] _damagedKit = Array.Empty<ArrayMesh>();
     private int[] _damagedKitTriangles = Array.Empty<int>();
     private WorldDestructionState? _destructionState;
+    private DestructionClientSync? _destructionSync;
+    private StructureDamageFx? _ownedDamageFx;
     private readonly Queue<(int CellX, int CellY, long Key)> _dirtyDamageQueue = new();
     private readonly HashSet<long> _dirtyDamageSet = new();
+    private readonly Queue<(int BlockX, int BlockY, long Key)> _dirtyBlockQueue = new();
+    private readonly HashSet<long> _dirtyBlockSet = new();
     private BuildingWireEntry[]? _wireScratch;
     private int[]? _razedSectorScratch;
+    private byte[]? _blockMaskScratch;
+    private CellBuildingDamageSample[]? _blockSampleScratch;
+    private readonly List<ResidentBlockBuildingDamage> _residentBlockDamageScratch = new();
     private bool _visualProof;
     private static readonly Transform3D ZeroTransform =
         new(new Basis(Vector3.Zero, Vector3.Zero, Vector3.Zero), Vector3.Zero);
@@ -814,6 +856,15 @@ public sealed partial class StructureStreamer : Node3D
             {
                 SetDestructionState(new WorldDestructionState());
             }
+
+            ApplyVisualProofLandmarksAndBlocks();
+            _ownedDamageFx = new StructureDamageFx
+            {
+                Name = "VisualProofDamageFx",
+                Globe = Globe,
+            };
+            AddChild(_ownedDamageFx);
+            _ownedDamageFx.Bind(this, _destructionState, _destructionSync, _map, origin: null);
         }
 
         InitSurfaceLayout();
@@ -1158,19 +1209,26 @@ public sealed partial class StructureStreamer : Node3D
         if (_destructionState is not null)
         {
             _destructionState.CellUpdated -= OnDestructionCellUpdated;
+            _destructionState.LandmarksUpdated -= OnDestructionLandmarksUpdated;
             _destructionState = null;
+        }
+        if (_destructionSync is not null)
+        {
+            _destructionSync.BlockSummarySynced -= OnDestructionBlockSummarySynced;
+            _destructionSync = null;
         }
         _dirtyDamageQueue.Clear();
         _dirtyDamageSet.Clear();
+        _dirtyBlockQueue.Clear();
+        _dirtyBlockSet.Clear();
         _requests.CompleteAdding();
         _worker?.Join(500);
     }
 
     /// <summary>
     /// Binds an authoritative or client-synced <see cref="WorldDestructionState"/> so
-    /// L0/L1 buildings render live damage transitions (<c>Light</c> scorch,
-    /// <c>Gutted</c> shells, <c>Rubble</c> mounds, and 125 m razed sectors). Passing
-    /// <c>null</c> keeps intact streaming with zero overhead and zero allocations.
+    /// L0/L1 buildings, L2 block masks/towers, and landmarks render live damage transitions.
+    /// Passing <c>null</c> keeps intact streaming with zero overhead and zero allocations.
     /// </summary>
     public void SetDestructionState(WorldDestructionState? state)
     {
@@ -1182,10 +1240,13 @@ public sealed partial class StructureStreamer : Node3D
         if (_destructionState is not null)
         {
             _destructionState.CellUpdated -= OnDestructionCellUpdated;
+            _destructionState.LandmarksUpdated -= OnDestructionLandmarksUpdated;
         }
 
         _dirtyDamageQueue.Clear();
         _dirtyDamageSet.Clear();
+        _dirtyBlockQueue.Clear();
+        _dirtyBlockSet.Clear();
         _destructionState = state;
 
         if (_destructionState is null)
@@ -1195,21 +1256,74 @@ public sealed partial class StructureStreamer : Node3D
 
         _wireScratch ??= new BuildingWireEntry[WorldDestructionState.DefaultMaxTrackedPerCell];
         _razedSectorScratch ??= new int[RazedSectorMask.SectorCount];
+        _blockMaskScratch ??= new byte[StructureBlockDamageMask.MaskByteCount];
+        _blockSampleScratch ??= new CellBuildingDamageSample[WorldDestructionState.DefaultMaxTrackedPerCell];
         _destructionState.CellUpdated += OnDestructionCellUpdated;
+        _destructionState.LandmarksUpdated += OnDestructionLandmarksUpdated;
 
-        // Enqueue any already-resident cells that have non-default damage in the new state.
+        // Enqueue any already-resident cells and blocks that have non-default damage in the new state.
         foreach ((long key, Resident resident) in _resident)
         {
-            if (resident.Kind != Kind.Cell || resident.Batches is null)
+            if (resident.Kind == Kind.Cell && resident.Batches is not null)
+            {
+                (int cx, int cy) = Unkey(key);
+                if (_destructionState.GetCellRevision(cx, cy) > 0
+                    || !_destructionState.GetRazedMask(cx, cy).IsEmpty)
+                {
+                    EnqueueDirtyCell(cx, cy, key);
+                }
+            }
+            else if (resident.Kind == Kind.Block && resident.BlockBatches is not null)
+            {
+                (int bx, int by) = Unkey(key);
+                if (HasAnyBlockDamage(bx, by))
+                {
+                    EnqueueDirtyBlock(bx, by, key);
+                }
+            }
+        }
+
+        OnDestructionLandmarksUpdated(_destructionState.LandmarkRevision);
+    }
+
+    /// <summary>
+    /// Binds a client network sync receiver so 8 km L2 block summaries
+    /// (<see cref="DestructionClientSync.BlockSummarySynced"/>) update distant L2 block masks
+    /// and hide destroyed L2 church towers before L0/L1 cells stream in (spec 0022 D5.1).
+    /// </summary>
+    public void SetDestructionSync(DestructionClientSync? sync)
+    {
+        if (ReferenceEquals(_destructionSync, sync))
+        {
+            return;
+        }
+
+        if (_destructionSync is not null)
+        {
+            _destructionSync.BlockSummarySynced -= OnDestructionBlockSummarySynced;
+        }
+
+        _destructionSync = sync;
+        if (_destructionSync is null)
+        {
+            return;
+        }
+
+        _blockMaskScratch ??= new byte[StructureBlockDamageMask.MaskByteCount];
+        _blockSampleScratch ??= new CellBuildingDamageSample[WorldDestructionState.DefaultMaxTrackedPerCell];
+        _destructionSync.BlockSummarySynced += OnDestructionBlockSummarySynced;
+
+        foreach ((long key, Resident resident) in _resident)
+        {
+            if (resident.Kind != Kind.Block || resident.BlockBatches is null)
             {
                 continue;
             }
 
-            (int cx, int cy) = Unkey(key);
-            if (_destructionState.GetCellRevision(cx, cy) > 0
-                || !_destructionState.GetRazedMask(cx, cy).IsEmpty)
+            (int bx, int by) = Unkey(key);
+            if (_destructionSync.BlockSummaries.ContainsKey(StructureIdentity.PackCellKey(bx, by)))
             {
-                EnqueueDirtyCell(cx, cy, key);
+                EnqueueDirtyBlock(bx, by, key);
             }
         }
     }
@@ -1217,12 +1331,59 @@ public sealed partial class StructureStreamer : Node3D
     private void OnDestructionCellUpdated(int cellX, int cellY, uint rev)
     {
         long key = Key(Kind.Cell, cellX, cellY);
-        if (!_resident.ContainsKey(key) && !JobPending(key))
+        if (_resident.ContainsKey(key) || JobPending(key))
+        {
+            EnqueueDirtyCell(cellX, cellY, key);
+        }
+
+        StructureBlockDamageMask.CellToBlock(cellX, cellY, out int bx, out int by, out _, out _);
+        long bKey = Key(Kind.Block, bx, by);
+        if (_resident.ContainsKey(bKey) || JobPending(bKey))
+        {
+            EnqueueDirtyBlock(bx, by, bKey);
+        }
+    }
+
+    private void OnDestructionBlockSummarySynced(NetStructureBlockSummary summary)
+    {
+        long bKey = Key(Kind.Block, summary.BlockX, summary.BlockY);
+        if (_resident.ContainsKey(bKey) || JobPending(bKey))
+        {
+            EnqueueDirtyBlock(summary.BlockX, summary.BlockY, bKey);
+        }
+    }
+
+    private void OnDestructionLandmarksUpdated(uint rev)
+    {
+        if (_destructionState is null || !_enabled)
         {
             return;
         }
 
-        EnqueueDirtyCell(cellX, cellY, key);
+        foreach (Landmark landmark in _landmarks)
+        {
+            if (!landmark.Built || DestructionConfig.IsDeferredStructureKind(landmark.Kind))
+            {
+                continue;
+            }
+
+            BuildingDamageFlags flags = _destructionState.GetLandmarkFlags(landmark.Key);
+            byte scorch = StructureDestructionMapping.QuantizeScorch(
+                StructureDestructionMapping.ScorchFactor(flags));
+            if (flags.Stage == landmark.AppliedStage
+                && scorch == landmark.AppliedScorch
+                && flags.BreachVariant == landmark.AppliedBreach)
+            {
+                continue;
+            }
+
+            ResetLandmarkVisual(landmark);
+            if (DistanceToFocus(landmark.Centre) <= landmark.BuildRadius && !landmark.Queued)
+            {
+                landmark.Queued = true;
+                _pendingLandmarks.Enqueue(landmark);
+            }
+        }
     }
 
     private void EnqueueDirtyCell(int cellX, int cellY, long key)
@@ -1230,6 +1391,14 @@ public sealed partial class StructureStreamer : Node3D
         if (_dirtyDamageSet.Add(key))
         {
             _dirtyDamageQueue.Enqueue((cellX, cellY, key));
+        }
+    }
+
+    private void EnqueueDirtyBlock(int blockX, int blockY, long key)
+    {
+        if (_dirtyBlockSet.Add(key))
+        {
+            _dirtyBlockQueue.Enqueue((blockX, blockY, key));
         }
     }
 
@@ -1281,6 +1450,13 @@ public sealed partial class StructureStreamer : Node3D
 
         UpdateShadows();
         RefreshLandmarks(immediate);
+        if (immediate)
+        {
+            long immStart = Stopwatch.GetTimestamp();
+            ProcessDirtyDamageQueue(immStart, double.MaxValue);
+            ProcessDirtyBlockQueue(immStart, double.MaxValue);
+        }
+        _ownedDamageFx?.SetFocus(east, north);
     }
 
     public override void _Process(double delta)
@@ -1360,6 +1536,14 @@ public sealed partial class StructureStreamer : Node3D
         if (_dirtyDamageQueue.Count > 0 && Elapsed(start) < budget)
         {
             if (ProcessDirtyDamageQueue(start, budget))
+            {
+                worked = true;
+            }
+        }
+
+        if (_dirtyBlockQueue.Count > 0 && Elapsed(start) < budget)
+        {
+            if (ProcessDirtyBlockQueue(start, budget))
             {
                 worked = true;
             }
@@ -1455,7 +1639,19 @@ public sealed partial class StructureStreamer : Node3D
             Resident resident = _resident[key];
             resident.Batches?.Clear();
             resident.Batches = null;
+            if (resident.BlockBatches is not null)
+            {
+                foreach (BlockGeometryBatch bb in resident.BlockBatches)
+                {
+                    bb.MaskTexture?.Dispose();
+                    bb.MaskImage?.Dispose();
+                    bb.DamagedMaterial?.Dispose();
+                }
+                resident.BlockBatches.Clear();
+                resident.BlockBatches = null;
+            }
             _dirtyDamageSet.Remove(key);
+            _dirtyBlockSet.Remove(key);
             resident.Node.QueueFree();
             _resident.Remove(key);
             if (resident.Kind == Kind.Cell)
@@ -1677,6 +1873,36 @@ public sealed partial class StructureStreamer : Node3D
         UpdateLandmarkShadows();
     }
 
+    private void ResetLandmarkVisual(Landmark landmark)
+    {
+        if (landmark.HasSilhouette && landmark.Coarse is not null)
+        {
+            MeshInstance3D coarseRef = landmark.Coarse;
+            _silhouettes.RemoveAll(s => ReferenceEquals(s.Mesh, coarseRef));
+            landmark.HasSilhouette = false;
+        }
+
+        if (landmark.Node is not null)
+        {
+            landmark.Node.QueueFree();
+            landmark.Node = null;
+        }
+
+        _landmarkBytes -= landmark.Bytes;
+        ResidentGeometryInstances -= landmark.GeometryInstances;
+        ResidentTrianglesBaked -= landmark.Triangles;
+
+        landmark.Near = null;
+        landmark.Mid = null;
+        landmark.NearDeck = null;
+        landmark.Coarse = null;
+        landmark.CoarseDeck = null;
+        landmark.GeometryInstances = 0;
+        landmark.Triangles = 0;
+        landmark.Bytes = 0;
+        landmark.Built = false;
+    }
+
     private void BuildLandmark(Landmark landmark)
     {
         if (landmark.Built)
@@ -1685,7 +1911,25 @@ public sealed partial class StructureStreamer : Node3D
         }
 
         long start = Stopwatch.GetTimestamp();
-        if (landmark.Model is { } model && TryBuildLandmarkModel(landmark, model))
+        BuildingDamageFlags dmgFlags = _destructionState is not null
+            && !DestructionConfig.IsDeferredStructureKind(landmark.Kind)
+            ? _destructionState.GetLandmarkFlags(landmark.Key)
+            : BuildingDamageFlags.Intact;
+        float scorchF = StructureDestructionMapping.ScorchFactor(dmgFlags);
+        landmark.AppliedStage = dmgFlags.Stage;
+        landmark.AppliedScorch = StructureDestructionMapping.QuantizeScorch(scorchF);
+        landmark.AppliedBreach = dmgFlags.BreachVariant;
+
+        bool hasRuinGlb = landmark.Model is { } m
+            && ResourceLoader.Exists($"res://assets/landmarks/{m.Id}_ruin.glb", "PackedScene");
+        LandmarkVisualMode visualMode = LandmarkDamageSelector.SelectVisualMode(
+            landmark.Kind, landmark.Model is not null, hasRuinGlb, dmgFlags.Stage);
+
+        if (landmark.Model is { } model
+            && (visualMode is LandmarkVisualMode.AuthoredIntact
+                or LandmarkVisualMode.AuthoredScorched
+                or LandmarkVisualMode.AuthoredRuinGlb)
+            && TryBuildLandmarkModel(landmark, model, visualMode, scorchF))
         {
             return;
         }
@@ -1742,16 +1986,23 @@ public sealed partial class StructureStreamer : Node3D
             WaterDegrees = landmark.WaterDegrees,
             Key = landmark.Key,
         };
+        byte archIdx = DestructionConfig.ArchetypeIndexForName(landmark.Kind);
+        float rubbleHeightM = _destructionState is not null
+            ? (float)_destructionState.GetRubbleHeightM(archIdx)
+            : 2.6f;
+        DamageStage procStage = DestructionConfig.IsDeferredStructureKind(landmark.Kind)
+            ? DamageStage.Intact
+            : dmgFlags.Stage;
         var nearParts = new Dictionary<string, int>();
         var coarseParts = new Dictionary<string, int>();
         var nearDeck = new NetMesh(1024);
         var coarseDeck = new NetMesh(256);
         NetMesh near = LandmarkKit.Build(landmark.Kind, landmark.Ring, landmark.Height,
             landmark.Style, parameters, palette, coarse: false, ground, nearParts,
-            nearDeck);
+            nearDeck, procStage, dmgFlags.BreachVariant, rubbleHeightM);
         NetMesh coarse = LandmarkKit.Build(landmark.Kind, landmark.Ring, landmark.Height,
             landmark.Style, parameters, palette, coarse: true, ground, coarseParts,
-            coarseDeck);
+            coarseDeck, procStage, dmgFlags.BreachVariant, rubbleHeightM);
         (float nearBottom, float nearTop) = Bounds(near);
 
         var node = new Node3D
@@ -1806,7 +2057,11 @@ public sealed partial class StructureStreamer : Node3D
         && model.Offset is [_, _] && Array.TrueForAll(model.Offset, float.IsFinite)
         && model.Heading >= 0 && model.Heading < 360;
 
-    private bool TryBuildLandmarkModel(Landmark landmark, LandmarkModel model)
+    private bool TryBuildLandmarkModel(
+        Landmark landmark,
+        LandmarkModel model,
+        LandmarkVisualMode visualMode,
+        float scorchFactor)
     {
         if (!ValidModelPlacement(model))
         {
@@ -1815,7 +2070,9 @@ public sealed partial class StructureStreamer : Node3D
         }
 
         // ResourceLoader (not FileAccess) resolves imported GLBs in exported PCKs.
-        string path = $"res://assets/landmarks/{model.Id}.glb";
+        string path = visualMode == LandmarkVisualMode.AuthoredRuinGlb
+            ? $"res://assets/landmarks/{model.Id}_ruin.glb"
+            : $"res://assets/landmarks/{model.Id}.glb";
         var scene = ResourceLoader.Exists(path, "PackedScene")
             ? ResourceLoader.Load<PackedScene>(path) : null;
         Node3D? root = scene?.Instantiate<Node3D>();
@@ -1876,6 +2133,12 @@ public sealed partial class StructureStreamer : Node3D
         ConfigureModelLod(far, LandmarkNearFadeEnd, LandmarkFarFadeEnd);
         far.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         ApplyFarContrastMaterials(far, farMesh);
+        if (visualMode == LandmarkVisualMode.AuthoredScorched && scorchFactor > 0.001f)
+        {
+            ApplyModelScorchMaterials(near, nearMesh, scorchFactor);
+            ApplyModelScorchMaterials(mid, midMesh, scorchFactor);
+            ApplyModelScorchMaterials(far, farMesh, scorchFactor);
+        }
         AddChild(root);
         if (Globe is { } globe)
         {
@@ -1889,6 +2152,7 @@ public sealed partial class StructureStreamer : Node3D
                 && float.IsFinite(farHeight) && farHeight > 0)
             {
                 _silhouettes.Add((far, profile.X, farHeight, profile.Y));
+                landmark.HasSilhouette = true;
             }
             else
             {
@@ -2074,6 +2338,28 @@ public sealed partial class StructureStreamer : Node3D
                 linear.R, linear.G, linear.B);
             adjusted.AlbedoColor = new Color(r, g, b, linear.A).LinearToSrgb();
             far.SetSurfaceOverrideMaterial(i, adjusted);
+        }
+    }
+
+    private static void ApplyModelScorchMaterials(MeshInstance3D instance, ArrayMesh mesh, float scorch)
+    {
+        float s = Math.Clamp(scorch, 0.0f, 1.0f);
+        for (int i = 0; i < mesh.GetSurfaceCount(); i++)
+        {
+            Material? baseMat = instance.GetSurfaceOverrideMaterial(i) ?? mesh.SurfaceGetMaterial(i);
+            if (baseMat is not StandardMaterial3D source)
+            {
+                continue;
+            }
+
+            var scorched = (StandardMaterial3D)source.Duplicate();
+            Color col = source.AlbedoColor;
+            float luma = col.R * 0.299f + col.G * 0.587f + col.B * 0.114f;
+            var sootTarget = new Color(luma * 0.34f + 0.04f, luma * 0.32f + 0.036f, luma * 0.30f + 0.034f, col.A);
+            scorched.AlbedoColor = col.Lerp(sootTarget, Math.Clamp(s * 0.85f, 0.25f, 0.88f));
+            scorched.Roughness = MathF.Max(source.Roughness, 0.95f);
+            scorched.MetallicSpecular = MathF.Min(source.MetallicSpecular, 0.05f);
+            instance.SetSurfaceOverrideMaterial(i, scorched);
         }
     }
 
@@ -2496,7 +2782,9 @@ public sealed partial class StructureStreamer : Node3D
             return null;
         }
 
-        bool trackDestruction = _destructionState is not null && decoded.Request.Kind == Kind.Cell;
+        bool isCell = decoded.Request.Kind == Kind.Cell;
+        bool trackDestruction = _destructionState is not null && isCell;
+        bool trackBlock = !isCell;
         uint initRev = 0;
         RazedSectorMask initRazed = default;
         bool initHasDamage = false;
@@ -2528,7 +2816,9 @@ public sealed partial class StructureStreamer : Node3D
             ExtrudedSlices = trackDestruction && decoded.Data.Meshes.Length > 0
                 ? new List<ResidentExtrudedSlice>(decoded.Data.Meshes.Length)
                 : null,
-            RoofInstances = trackDestruction ? new MultiMeshInstance3D?[StructureCell.RoofCount] : null,
+            RoofInstances = (trackDestruction || trackBlock)
+                ? new MultiMeshInstance3D?[StructureCell.RoofCount]
+                : null,
             ExtrudedInstances = trackDestruction && decoded.Data.Meshes.Length > 0
                 ? new List<MeshInstance3D>()
                 : null,
@@ -2537,6 +2827,8 @@ public sealed partial class StructureStreamer : Node3D
                 ? new List<(bool, int, DamageStage, byte, DamagedMeshKind, int)>()
                 : null,
             InitialOverlayLayers = initHasDamage ? new DamageOverlayLayer?[4] : null,
+            BlockTowers = trackBlock ? new List<BlockTowerRef>() : null,
+            BlockMeshInstances = trackBlock ? new List<MeshInstance3D>(2) : null,
         };
     }
 
@@ -2749,6 +3041,21 @@ public sealed partial class StructureStreamer : Node3D
             Array.Clear(buffer, slot * FloatsPerInstance, FloatsPerInstance);
             job.Filled[roof] = slot + 1;
             return;
+        }
+        else if (job.BlockTowers is not null)
+        {
+            canonicalId = StructureIdentity.CanonicalId(in record);
+            if (StructureIdentity.IsChurchTower(canonicalId))
+            {
+                job.BlockTowers.Add(new BlockTowerRef
+                {
+                    CanonicalId = canonicalId,
+                    Roof = (byte)roof,
+                    Slot = slot,
+                    EastInBlockM = record.East,
+                    NorthInBlockM = record.North,
+                });
+            }
         }
 
         float c = MathF.Cos(record.Yaw), s = MathF.Sin(record.Yaw);
@@ -3208,7 +3515,10 @@ public sealed partial class StructureStreamer : Node3D
                 };
                 instance.SetInstanceShaderParameter("fade", fade);
                 if (!network && job.Decoded.Request.Kind == Kind.Block)
+                {
                     instance.SetInstanceShaderParameter("merged_block", true);
+                    job.BlockMeshInstances?.Add(instance);
+                }
                 if (!network && job.Decoded.Request.Kind == Kind.Cell && job.ExtrudedInstances is not null)
                     job.ExtrudedInstances.Add(instance);
                 job.Node!.AddChild(instance);
@@ -3502,13 +3812,432 @@ public sealed partial class StructureStreamer : Node3D
                 {
                     EnqueueDirtyCell(request.X, request.Y, job.Key);
                 }
+
+                if (_destructionState is not null || _destructionSync is not null)
+                {
+                    StructureBlockDamageMask.CellToBlock(request.X, request.Y, out int bx, out int by, out _, out _);
+                    long bKey = Key(Kind.Block, bx, by);
+                    if (_resident.ContainsKey(bKey) && HasAnyBlockDamage(bx, by))
+                    {
+                        EnqueueDirtyBlock(bx, by, bKey);
+                    }
+                }
             }
 
             UpdateShadows();
         }
+        else if (job.BlockMeshInstances is not null && job.BlockTowers is not null)
+        {
+            var blockBatch = new BlockGeometryBatch
+            {
+                BlockX = request.X,
+                BlockY = request.Y,
+                Palette = PaletteOf(request),
+                RoofInstances = job.RoofInstances!,
+                RoofBuffers = job.Buffers,
+                BlockMeshInstances = job.BlockMeshInstances,
+                Towers = job.BlockTowers,
+            };
+            resident.BlockBatches ??= new List<BlockGeometryBatch>(1);
+            resident.BlockBatches.Add(blockBatch);
+
+            if (HasAnyBlockDamage(request.X, request.Y))
+            {
+                EnqueueDirtyBlock(request.X, request.Y, job.Key);
+            }
+        }
     }
 
     // ------------------------------------------------------------------ destruction mutation
+
+    internal bool TryGetFocus(out double east, out double north)
+    {
+        if (double.IsNaN(_focusEast) || double.IsNaN(_focusNorth))
+        {
+            east = 0.0;
+            north = 0.0;
+            return false;
+        }
+
+        east = _focusEast;
+        north = _focusNorth;
+        return true;
+    }
+
+    internal int CollectSmokeCandidates(
+        double focusEastM,
+        double focusNorthM,
+        double maxRangeM,
+        Span<SmokeCandidate> dest)
+    {
+        if (_destructionState is null || dest.Length == 0)
+        {
+            return 0;
+        }
+
+        _blockSampleScratch ??= new CellBuildingDamageSample[WorldDestructionState.DefaultMaxTrackedPerCell];
+        int written = 0;
+        double maxRangeSq = maxRangeM * maxRangeM;
+
+        foreach ((long key, Resident resident) in _resident)
+        {
+            if (resident.Kind != Kind.Cell || resident.Batches is null)
+            {
+                continue;
+            }
+
+            (int cx, int cy) = Unkey(key);
+            if (_destructionState.GetCellRevision(cx, cy) == 0)
+            {
+                continue;
+            }
+
+            double originE = cx * _cellSize;
+            double originN = cy * _cellSize;
+            double centreE = originE + _cellSize * 0.5;
+            double centreN = originN + _cellSize * 0.5;
+            double dce = centreE - focusEastM;
+            double dcn = centreN - focusNorthM;
+            if (dce * dce + dcn * dcn > (maxRangeM + _cellSize) * (maxRangeM + _cellSize))
+            {
+                continue;
+            }
+
+            int sampleCount = _destructionState.CopyCellBuildingDamageSamples(cx, cy, _blockSampleScratch);
+            if (sampleCount == 0)
+            {
+                continue;
+            }
+
+            for (int b = 0; b < resident.Batches.Count && written < dest.Length; b++)
+            {
+                CellGeometryBatch batch = resident.Batches[b];
+                StructureCellDamageIndex? index = batch.DamageIndex;
+                for (int i = 0; i < sampleCount && written < dest.Length; i++)
+                {
+                    CellBuildingDamageSample sample = _blockSampleScratch[i];
+                    if (sample.Flags.Fire != FireState.ActiveFire && sample.Flags.Fire != FireState.Smouldering)
+                    {
+                        continue;
+                    }
+
+                    if (index is not null && index.FindRecordRange(sample.CanonicalId, out int rStart, out int rCount) && rCount > 0)
+                    {
+                        int recIdx = index.GetIdSortedRecordIndex(rStart);
+                        ref readonly ResidentRecordRef rec = ref index.GetRecord(recIdx);
+                        if (rec.IsSkipped)
+                        {
+                            continue;
+                        }
+
+                        index.GetRecordState(recIdx, out DamageStage curStage, out _, out DamagedMeshKind overlayKind, out int overlaySlot);
+                        Vector3 origin;
+                        float topH;
+                        if (curStage >= DamageStage.Gutted
+                            && overlayKind != DamagedMeshKind.None
+                            && overlaySlot >= 0
+                            && batch.Overlays[(int)overlayKind] is { } layer
+                            && overlaySlot < layer.Count)
+                        {
+                            ReadBufferInstance(layer.Buffer, overlaySlot * FloatsPerInstance,
+                                out _, out Vector3 yAxis, out _, out origin, out _);
+                            topH = MathF.Max(2.0f, MathF.Abs(yAxis.Y));
+                        }
+                        else
+                        {
+                            ReadBufferInstance(batch.RoofBuffers[rec.Roof], rec.Slot * FloatsPerInstance,
+                                out _, out Vector3 yAxis, out _, out origin, out _);
+                            topH = MathF.Max(2.0f, MathF.Abs(yAxis.Y));
+                        }
+
+                        double e = centreE + origin.X;
+                        double n = centreN - origin.Z;
+                        dest[written++] = new SmokeCandidate(
+                            cx, cy, rec.SubSector, e, n, origin.Y, topH,
+                            sample.Flags.Stage, sample.Flags.Fire, sample.CanonicalId, IsLandmark: false);
+                        continue;
+                    }
+
+                    if (index is not null && index.FindExtrudedRange(sample.CanonicalId, out int eStart, out int eCount) && eCount > 0)
+                    {
+                        int extIdx = index.GetIdSortedExtrudedIndex(eStart);
+                        ref readonly ResidentExtrudedSlice slice = ref index.GetExtrudedSlice(extIdx);
+                        double e = centreE + slice.CentreEastOffset;
+                        double n = centreN + slice.CentreNorthOffset;
+                        dest[written++] = new SmokeCandidate(
+                            cx, cy, slice.SubSector, e, n, slice.BaseY, slice.BodyTop,
+                            sample.Flags.Stage, sample.Flags.Fire, sample.CanonicalId, IsLandmark: false);
+                        continue;
+                    }
+
+                    if (sample.HasLocalSubSector)
+                    {
+                        int sx = sample.SubSector & 0x0F;
+                        int sy = (sample.SubSector >> 4) & 0x0F;
+                        double e = originE + (sx + 0.5) * WorldDestructionState.SubSectorSizeMeters;
+                        double n = originN + (sy + 0.5) * WorldDestructionState.SubSectorSizeMeters;
+                        double g = _map.HeightAt(e, n);
+                        dest[written++] = new SmokeCandidate(
+                            cx, cy, sample.SubSector, e, n, g, 8.0f,
+                            sample.Flags.Stage, sample.Flags.Fire, sample.CanonicalId, IsLandmark: false);
+                    }
+                }
+            }
+        }
+
+        if (_destructionState.LandmarkRevision > 0)
+        {
+            for (int i = 0; i < _landmarks.Count && written < dest.Length; i++)
+            {
+                Landmark lm = _landmarks[i];
+                if (DestructionConfig.IsDeferredStructureKind(lm.Kind))
+                {
+                    continue;
+                }
+
+                BuildingDamageFlags lmFlags = _destructionState.GetLandmarkFlags(lm.Key);
+                if (lmFlags.Fire != FireState.ActiveFire && lmFlags.Fire != FireState.Smouldering)
+                {
+                    continue;
+                }
+
+                double de = lm.Centre.X - focusEastM;
+                double dn = lm.Centre.Y - focusNorthM;
+                if (de * de + dn * dn > maxRangeSq)
+                {
+                    continue;
+                }
+
+                double g = _map.HeightAt(lm.Centre.X, lm.Centre.Y);
+                float topH = lmFlags.Stage == DamageStage.Rubble ? 3.0f : MathF.Max(6.0f, lm.Height * 0.72f);
+                dest[written++] = new SmokeCandidate(
+                    0, 0, 0, lm.Centre.X, lm.Centre.Y, g, topH,
+                    lmFlags.Stage, lmFlags.Fire, lm.Key, IsLandmark: true);
+            }
+        }
+
+        return written;
+    }
+
+    private bool HasAnyBlockDamage(int blockX, int blockY)
+    {
+        if (_destructionSync is not null
+            && _destructionSync.BlockSummaries.ContainsKey(StructureIdentity.PackCellKey(blockX, blockY)))
+        {
+            return true;
+        }
+
+        return _destructionState is not null && _destructionState.HasAnyCellDamageInBlock(blockX, blockY);
+    }
+
+    private bool ProcessDirtyBlockQueue(long frameStart, double budgetMs)
+    {
+        if (_dirtyBlockQueue.Count == 0 || (_destructionState is null && _destructionSync is null))
+        {
+            return false;
+        }
+
+        _blockMaskScratch ??= new byte[StructureBlockDamageMask.MaskByteCount];
+        _blockSampleScratch ??= new CellBuildingDamageSample[WorldDestructionState.DefaultMaxTrackedPerCell];
+
+        bool didWork = false;
+        while (_dirtyBlockQueue.Count > 0)
+        {
+            if (Elapsed(frameStart) >= budgetMs)
+            {
+                break;
+            }
+
+            (int bx, int by, long key) = _dirtyBlockQueue.Dequeue();
+            _dirtyBlockSet.Remove(key);
+
+            if (!_resident.TryGetValue(key, out Resident? resident) || resident.BlockBatches is null)
+            {
+                continue;
+            }
+
+            for (int b = 0; b < resident.BlockBatches.Count; b++)
+            {
+                ApplyBlockBatchDamage(resident.BlockBatches[b], bx, by);
+                didWork = true;
+            }
+        }
+
+        return didWork;
+    }
+
+    private void ApplyBlockBatchDamage(BlockGeometryBatch batch, int blockX, int blockY)
+    {
+        NetStructureBlockSummary summary = default;
+        bool hasSummary = _destructionSync is not null
+            && _destructionSync.BlockSummaries.TryGetValue(
+                StructureIdentity.PackCellKey(blockX, blockY), out summary);
+
+        // Collect exact resident building damage footprints from loaded 2 km cells inside this block.
+        _residentBlockDamageScratch.Clear();
+        double blockOriginE = blockX * _blockSize;
+        double blockOriginN = blockY * _blockSize;
+        int baseCx = blockX * 4;
+        int baseCy = blockY * 4;
+        if (_destructionState is not null)
+        {
+            for (int ly = 0; ly < 4; ly++)
+            {
+                for (int lx = 0; lx < 4; lx++)
+                {
+                    int cx = baseCx + lx;
+                    int cy = baseCy + ly;
+                    if (_destructionState.GetCellRevision(cx, cy) == 0)
+                    {
+                        continue;
+                    }
+
+                    long cellKey = Key(Kind.Cell, cx, cy);
+                    if (!_resident.TryGetValue(cellKey, out Resident? cellRes) || cellRes.Batches is null)
+                    {
+                        continue;
+                    }
+
+                    int sampleCount = _destructionState.CopyCellBuildingDamageSamples(cx, cy, _blockSampleScratch!);
+                    if (sampleCount == 0)
+                    {
+                        continue;
+                    }
+
+                    double cellCentreE = cx * _cellSize + _cellSize * 0.5;
+                    double cellCentreN = cy * _cellSize + _cellSize * 0.5;
+                    for (int cb = 0; cb < cellRes.Batches.Count; cb++)
+                    {
+                        CellGeometryBatch cellBatch = cellRes.Batches[cb];
+                        StructureCellDamageIndex? idx = cellBatch.DamageIndex;
+                        if (idx is null)
+                        {
+                            continue;
+                        }
+
+                        for (int i = 0; i < sampleCount; i++)
+                        {
+                            CellBuildingDamageSample sample = _blockSampleScratch![i];
+                            if (sample.Flags.Stage == DamageStage.Intact)
+                            {
+                                continue;
+                            }
+
+                            if (idx.FindRecordRange(sample.CanonicalId, out int rStart, out int rCount) && rCount > 0)
+                            {
+                                int recIdx = idx.GetIdSortedRecordIndex(rStart);
+                                ref readonly ResidentRecordRef rec = ref idx.GetRecord(recIdx);
+                                if (!rec.IsSkipped)
+                                {
+                                    idx.GetRecordState(recIdx, out DamageStage st, out _, out DamagedMeshKind oKind, out int oSlot);
+                                    Vector3 origin;
+                                    if (st >= DamageStage.Gutted && oKind != DamagedMeshKind.None && oSlot >= 0
+                                        && cellBatch.Overlays[(int)oKind] is { } layer && oSlot < layer.Count)
+                                    {
+                                        ReadBufferInstance(layer.Buffer, oSlot * FloatsPerInstance,
+                                            out _, out _, out _, out origin, out _);
+                                    }
+                                    else
+                                    {
+                                        ReadBufferInstance(cellBatch.RoofBuffers[rec.Roof], rec.Slot * FloatsPerInstance,
+                                            out _, out _, out _, out origin, out _);
+                                    }
+
+                                    float eInBlock = (float)(cellCentreE + origin.X - blockOriginE);
+                                    float nInBlock = (float)(cellCentreN - origin.Z - blockOriginN);
+                                    _residentBlockDamageScratch.Add(new ResidentBlockBuildingDamage(
+                                        eInBlock, nInBlock, 12.0f, sample.Flags.Stage));
+                                }
+                            }
+                            else if (idx.FindExtrudedRange(sample.CanonicalId, out int eStart, out int eCount) && eCount > 0)
+                            {
+                                ref readonly ResidentExtrudedSlice slice = ref idx.GetExtrudedSlice(
+                                    idx.GetIdSortedExtrudedIndex(eStart));
+                                float eInBlock = (float)(cellCentreE + slice.CentreEastOffset - blockOriginE);
+                                float nInBlock = (float)(cellCentreN + slice.CentreNorthOffset - blockOriginN);
+                                float rad = MathF.Max(slice.Length, slice.Width) * 0.5f;
+                                _residentBlockDamageScratch.Add(new ResidentBlockBuildingDamage(
+                                    eInBlock, nInBlock, rad, sample.Flags.Stage));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        ReadOnlySpan<ResidentBlockBuildingDamage> residentSpan =
+            System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_residentBlockDamageScratch);
+        bool hasMask = StructureBlockDamageMask.RasterizeBlockMask(
+            blockX,
+            blockY,
+            _destructionState,
+            in summary,
+            hasSummary,
+            residentSpan,
+            _blockMaskScratch!,
+            _blockSampleScratch!);
+
+        if (hasMask)
+        {
+            batch.MaskBytes ??= new byte[StructureBlockDamageMask.MaskByteCount];
+            Buffer.BlockCopy(_blockMaskScratch!, 0, batch.MaskBytes, 0, StructureBlockDamageMask.MaskByteCount);
+            if (batch.MaskImage is null)
+            {
+                batch.MaskImage = Image.CreateFromData(
+                    StructureBlockDamageMask.MaskSize,
+                    StructureBlockDamageMask.MaskSize,
+                    useMipmaps: false,
+                    Image.Format.R8,
+                    batch.MaskBytes);
+                batch.MaskTexture = ImageTexture.CreateFromImage(batch.MaskImage);
+                batch.DamagedMaterial = (ShaderMaterial)batch.Palette.BakedMaterial.Duplicate();
+                batch.DamagedMaterial.SetShaderParameter("has_damage_mask", true);
+                batch.DamagedMaterial.SetShaderParameter("block_damage_mask", batch.MaskTexture);
+                for (int i = 0; i < batch.BlockMeshInstances.Count; i++)
+                {
+                    batch.BlockMeshInstances[i].MaterialOverride = batch.DamagedMaterial;
+                }
+            }
+            else
+            {
+                batch.MaskImage.SetData(
+                    StructureBlockDamageMask.MaskSize,
+                    StructureBlockDamageMask.MaskSize,
+                    useMipmaps: false,
+                    Image.Format.R8,
+                    batch.MaskBytes);
+                batch.MaskTexture!.Update(batch.MaskImage);
+            }
+
+            batch.HasMaskApplied = true;
+        }
+
+        // Hide any destroyed L2 church towers inside this 8 km block.
+        for (int i = 0; i < batch.Towers.Count; i++)
+        {
+            BlockTowerRef tower = batch.Towers[i];
+            if (tower.Hidden)
+            {
+                continue;
+            }
+
+            if (StructureBlockDamageMask.IsL2ChurchTowerDestroyed(
+                    blockX, blockY, tower.CanonicalId,
+                    tower.EastInBlockM, tower.NorthInBlockM,
+                    _destructionState, in summary, hasSummary))
+            {
+                int o = tower.Slot * FloatsPerInstance;
+                Array.Clear(batch.RoofBuffers[tower.Roof], o, 12);
+                batch.RoofInstances[tower.Roof]?.Multimesh?.SetInstanceTransform(tower.Slot, ZeroTransform);
+                tower.Hidden = true;
+            }
+        }
+
+        if (hasSummary)
+        {
+            batch.AppliedSummaryRev = summary.BlockRev;
+        }
+    }
 
     private bool ProcessDirtyDamageQueue(long frameStart, double budgetMs)
     {
@@ -3700,6 +4429,14 @@ public sealed partial class StructureStreamer : Node3D
         FlushRoofMutations(batch, roofMutations, singleRoofSlot);
         batch.DirtyWireCursor = 0;
         batch.AppliedRevision = targetRev;
+
+        StructureBlockDamageMask.CellToBlock(cellX, cellY, out int bx, out int by, out _, out _);
+        long bKey = Key(Kind.Block, bx, by);
+        if (_resident.ContainsKey(bKey))
+        {
+            EnqueueDirtyBlock(bx, by, bKey);
+        }
+
         return true;
     }
 
@@ -4189,9 +4926,69 @@ public sealed partial class StructureStreamer : Node3D
 
     /// <summary>
     /// Visual review helper invoked only when <c>--destruction-visual-proof</c> is passed:
+    /// seeds Caen landmark damage states (procedural castle/church/abbey + authored GLB) and
+    /// bombed Caen sector masks so L2 8 km blocks and pooled smoke render even from distant views.
+    /// </summary>
+    private void ApplyVisualProofLandmarksAndBlocks()
+    {
+        if (_destructionState is null)
+        {
+            return;
+        }
+
+        var lmEntries = new List<BuildingWireEntry>();
+        for (int i = 0; i < _landmarks.Count; i++)
+        {
+            Landmark lm = _landmarks[i];
+            BuildingDamageFlags? flags = lm.Id switch
+            {
+                "caen-castle" => new BuildingDamageFlags(DamageStage.Gutted, FireState.ActiveFire, 1),
+                "eglise-saint-pierre-caen" => new BuildingDamageFlags(DamageStage.Rubble, FireState.Smouldering, 0),
+                "abbaye-aux-dames" => new BuildingDamageFlags(DamageStage.Gutted, FireState.ActiveFire, 2),
+                "abbaye-aux-hommes" => new BuildingDamageFlags(DamageStage.Light, FireState.Smouldering, 0),
+                _ => null,
+            };
+
+            if (flags is { } f)
+            {
+                lmEntries.Add(new BuildingWireEntry(lm.Key, f));
+            }
+        }
+
+        if (lmEntries.Count > 0)
+        {
+            _destructionState.ApplyWireLandmarks(1U, isFullSnapshot: true,
+                System.Runtime.InteropServices.CollectionsMarshal.AsSpan(lmEntries));
+        }
+
+        // Seed bombed Caen L2 swath in cell (0, -3) and cell (0, -2) around castle/abbey
+        // so distant L2 views (8-12 km away) show the 256x256 R8 mask before L0/L1 cells load.
+        var mask03 = default(RazedSectorMask);
+        for (int sy = 10; sy <= 15; sy++)
+        {
+            for (int sx = 4; sx <= 14; sx++)
+            {
+                mask03.Set(sx, sy);
+            }
+        }
+        _destructionState.ApplyWireCellFull(0, -3, 1U, in mask03, ReadOnlySpan<BuildingWireEntry>.Empty);
+
+        var mask02 = default(RazedSectorMask);
+        for (int sy = 0; sy <= 4; sy++)
+        {
+            for (int sx = 3; sx <= 13; sx++)
+            {
+                mask02.Set(sx, sy);
+            }
+        }
+        _destructionState.ApplyWireCellFull(0, -2, 1U, in mask02, ReadOnlySpan<BuildingWireEntry>.Empty);
+    }
+
+    /// <summary>
+    /// Visual review helper invoked only when <c>--destruction-visual-proof</c> is passed:
     /// paints side-by-side Intact, Light, Gutted (including RuinedTower), and Rubble bands
     /// across downtown Caen cell (0, -3) using the real <see cref="WorldDestructionState"/>
-    /// wire-apply path so all Phase 4 states are directly verifiable in one screenshot.
+    /// wire-apply path, plus active WWII fire/smoke clusters.
     /// </summary>
     private void ApplyVisualProofPattern(StructureCell.Data data, int cellX, int cellY)
     {
@@ -4202,6 +4999,7 @@ public sealed partial class StructureStreamer : Node3D
 
         var entries = new List<BuildingWireEntry>();
         var seen = new HashSet<ulong>();
+        int fireClusterCount = 0;
         foreach (StructureCell.Record rec in data.Records)
         {
             if (rec.North < 1380.0f || rec.North > 1920.0f || rec.East < 980.0f || rec.East >= 1250.0f)
@@ -4225,10 +5023,25 @@ public sealed partial class StructureStreamer : Node3D
                 : rec.East < 1125.0f ? DamageStage.Gutted
                 : DamageStage.Rubble;
 
+            FireState fire = FireState.BurnedOut;
+            if (stage == DamageStage.Gutted && rec.North >= 1500.0f && rec.North < 1625.0f && fireClusterCount < 7)
+            {
+                fire = FireState.ActiveFire;
+                fireClusterCount++;
+            }
+            else if (stage == DamageStage.Gutted && (id & 15UL) == 3UL)
+            {
+                fire = FireState.ActiveFire;
+            }
+            else if (stage == DamageStage.Rubble && (id & 31UL) == 5UL)
+            {
+                fire = FireState.Smouldering;
+            }
+
             if (entries.Count < WorldDestructionState.DefaultMaxTrackedPerCell)
             {
                 entries.Add(new BuildingWireEntry(id,
-                    new BuildingDamageFlags(stage, FireState.BurnedOut, (byte)(id & 3UL))));
+                    new BuildingDamageFlags(stage, fire, (byte)(id & 3UL))));
             }
         }
 
@@ -4258,20 +5071,28 @@ public sealed partial class StructureStreamer : Node3D
             DamageStage stage = ce < 1045.0f ? DamageStage.Light
                 : ce < 1125.0f ? DamageStage.Gutted
                 : DamageStage.Rubble;
+            FireState fire = stage == DamageStage.Gutted && (id & 7UL) == 1UL
+                ? FireState.ActiveFire
+                : FireState.BurnedOut;
 
             if (entries.Count < WorldDestructionState.DefaultMaxTrackedPerCell)
             {
                 entries.Add(new BuildingWireEntry(id,
-                    new BuildingDamageFlags(stage, FireState.BurnedOut, (byte)(id & 3UL))));
+                    new BuildingDamageFlags(stage, fire, (byte)(id & 3UL))));
             }
         }
 
         var razedMask = default(RazedSectorMask);
-        razedMask.Set(10, 13); // [1250..1375] x [1625..1750]
-        razedMask.Set(10, 12); // [1250..1375] x [1500..1625]
+        for (int sy = 12; sy <= 14; sy++)
+        {
+            for (int sx = 10; sx <= 13; sx++)
+            {
+                razedMask.Set(sx, sy);
+            }
+        }
         if (entries.Count > 0)
         {
-            _destructionState.ApplyWireCellFull(cellX, cellY, 1U, in razedMask,
+            _destructionState.ApplyWireCellFull(cellX, cellY, 2U, in razedMask,
                 System.Runtime.InteropServices.CollectionsMarshal.AsSpan(entries));
         }
     }
