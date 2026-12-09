@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bljkg3e83pw2e"
-path="res://.godot/imported/lancaster-b1_lod0_lancaster-b1_camo_ao.png-fa0c5fee1d7d2d6d8b9a56f0ee006bf7.ctex"
+uid="uid://c1vmeri2uy2dl"
+path="res://.godot/imported/lancaster-b1_lod0_lancaster-b1_camo_ao-lancaster-b1_camo_orm.png-606cdfc2d256946dc514aa9d86bceeee.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "dc462f75b9b350ce0deae81360a6c336"
+"md5": "435084e427361a3ab66c1d2bf20c2427"
 }
 
 [deps]
 
-source_file="res://assets/aircraft/lancaster-b1/model/lancaster-b1_lod0_lancaster-b1_camo_ao.png"
-dest_files=["res://.godot/imported/lancaster-b1_lod0_lancaster-b1_camo_ao.png-fa0c5fee1d7d2d6d8b9a56f0ee006bf7.ctex"]
+source_file="res://assets/aircraft/lancaster-b1/model/lancaster-b1_lod0_lancaster-b1_camo_ao-lancaster-b1_camo_orm.png"
+dest_files=["res://.godot/imported/lancaster-b1_lod0_lancaster-b1_camo_ao-lancaster-b1_camo_orm.png-606cdfc2d256946dc514aa9d86bceeee.ctex"]
 
 [params]
 
