@@ -81,6 +81,78 @@ landuse_keep_name_contains = [
   "Port", "Gare", "Hangar", "Arsenal", "Dock", "Silo", "Usine",
   "Porto", "Stazione", "Station", "Harbour", "Depot", "Moulin", "Mina",
 ]
+# Opt-in ancient/archaeological monument drops (runs before [keep] so unauthored
+# pyramids, sphinxes, mastabas, temples and ruins render as clean GLO-90 desert
+# terrain rather than boxy modern buildings, while Cairo's City of the Dead
+# `building=yes, historic=tomb` mausolea stay intact).
+historic = ["archaeological_site", "temple", "ruins"]
+building = ["pyramid", "pyramide", "sphinx", "ruins", "temple"]
+tomb = ["pyramid"]
+historic_civilization = ["ancient_egyptian"]
+# Post-1944 Giza & Saqqara plateau tourist/visitor structures outside Nazlet El-Samman.
+osm_ways = [
+  906925189,   # Giza Pyramids Ticket Checkpoint
+  1000072213,  # 9 Pyramids Lounge
+  1044737936,  # Pyramids View Inn
+  1475159065,  # Tutankhamun Hotel Pyramids View
+  1496517907,  # Mamlouk Pyramids Hotel
+  1133024374,  # Panorama Pyramids apartments
+  201039918,   # Modern school west of Giza plateau
+  201039919,   # Modern school west of Giza plateau
+  201039920,   # Modern school west of Giza plateau
+  201039921,   # Modern school west of Giza plateau
+  1465279202,  # Modern Giza plateau shelter roof
+  1465279214,  # Modern Sphinx entrance roof
+  1470431877,  # Modern Sound & Light / gift pavilion at Sphinx
+  219797722,   # Giza Plateau Visitor Information Center
+  1238308541,  # Giza Plateau ticket/info booth
+  1564933101,  # Giza Plateau NE edge modern structure
+  219797715,   # King Farouk's Pyramids House (built 1946)
+  1238041029,  # Sphinx modern hut/kiosk east of Sphinx
+  1081889483,  # Modern plateau building south of Khentkawes/Sphinx
+  1379866128,  # Modern visitor structure north of Great Pyramid
+  372014477,   # Giza Plateau West modern complex
+  484080985,   # Giza Plateau West modern complex
+  484080987,   # Giza Plateau West modern complex
+  484080989,   # Giza Plateau West modern complex
+  484080990,   # Giza Plateau West modern complex
+  1474009298,  # Giza Plateau West visitor terminal
+  1474009299,  # Giza Plateau West visitor terminal
+  1474009308,  # Giza Plateau West visitor terminal
+  1474009309,  # Giza Plateau West visitor terminal
+  1474009314,  # Giza Plateau West modern apartments
+  1474009320,  # Giza Plateau West modern apartments
+  1580327477,  # Giza Plateau West modern complex
+  1580327478,  # Giza Plateau West modern complex
+  34068277,    # Imhotep Museum, Saqqara
+  1014594211,  # Saqqara modern visitor complex NW of Step Pyramid
+  1232743179,  # Saqqara main gate entrance
+  1319207037,  # Mansouriya Monorail station (2020s construction)
+]
+
+[drop.post_war_estates]
+# Modern visitor/tourist/utility buildings on the Giza and Saqqara plateaus,
+# bounded west of pre-1944 Nazlet El-Samman (lon >= 31.1392) and Saqqara village.
+[[drop.post_war_estates.site]]
+name = "Giza Plateau West and Central"
+lat = 29.9756
+lon = 31.1270
+radius_m = 1165
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Giza Plateau Khufu and East Necropolis"
+lat = 29.9788
+lon = 31.1325
+radius_m = 625
+keep_core_m = 0
+
+[[drop.post_war_estates.site]]
+name = "Saqqara Archaeological Plateau"
+lat = 29.8715
+lon = 31.2165
+radius_m = 550
+keep_core_m = 0
 
 [drop.modern_slabs]
 # Post-war concrete slab blocks and high-rise towers outside historic cores.
@@ -272,3 +344,8 @@ saltbox = "gable"
 dome = "pyramid"
 onion = "spire"
 cone = "spire"
+
+[heights]
+# Opt-in safeguard: any pyramidal tomb/monument that reaches heights_and_roof()
+# keeps a ground-level plinth (eave <= 2.5 m) and full-height slope pitch.
+pyramid_from_ground = true

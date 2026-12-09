@@ -1051,6 +1051,32 @@ def is_modern_hall(fp: Footprint, era: dict) -> bool:
     return not _hall_kept(fp, era, halls)
 
 
+def tag_drop_reason(fp: Footprint, era: dict) -> str | None:
+    """Drop footprints matching opt-in ``[drop]`` tag lists before ``[keep]``.
+
+    Absent or empty lists are off, so earlier regions stay byte-identical.
+    Used in North Africa to drop unauthored ancient pyramids, ruins, temples,
+    archaeological sites and ancient tombs so GLO-90 desert mounds show cleanly
+    instead of generic boxy buildings while preserving period Islamic tombs
+    (Cairo's City of the Dead).
+    """
+    drop = era["drop"]
+    tags = fp.tags
+    historic_drop = drop.get("historic")
+    if historic_drop and tags.get("historic") in historic_drop:
+        return f"drop_historic:{tags['historic']}"
+    building_drop = drop.get("building")
+    if building_drop and tags.get("building") in building_drop:
+        return f"drop_building:{tags['building']}"
+    tomb_drop = drop.get("tomb")
+    if tomb_drop and tags.get("tomb") in tomb_drop:
+        return f"drop_tomb:{tags['tomb']}"
+    civ_drop = drop.get("historic_civilization")
+    if civ_drop and tags.get("historic:civilization") in civ_drop:
+        return f"drop_civ:{tags['historic:civilization']}"
+    return None
+
+
 def drop_reason(fp: Footprint, era: dict) -> str | None:
     """Return why a footprint is dropped, or None to keep it."""
     tags = fp.tags
@@ -1073,6 +1099,9 @@ def drop_reason(fp: Footprint, era: dict) -> str | None:
     heritage = post_war_heritage_reason(fp, era)
     if heritage:
         return heritage
+    tag_drop = tag_drop_reason(fp, era)
+    if tag_drop:
+        return tag_drop
     if keep_reason(tags, era, fp.id):
         return None
     year = parse_year(tags.get("start_date") or tags.get("building:start_date"))
@@ -1244,7 +1273,8 @@ def archetype_defaults(era: dict) -> tuple[dict, dict]:
 
 
 def heights_and_roof(fp: Footprint, archetype: str, box: Box,
-                     defaults: dict, roof_tags: dict) -> tuple[float, str, int]:
+                     defaults: dict, roof_tags: dict,
+                     era: dict | None = None) -> tuple[float, str, int]:
     eave_default, roofs, (pitch_lo, pitch_hi) = defaults[archetype]
     t = fp.tags
     seed = fp.id
@@ -1260,6 +1290,23 @@ def heights_and_roof(fp: Footprint, archetype: str, box: Box,
         pitch = 0
     height = parse_metres(t.get("height"))
     levels = parse_metres(t.get("building:levels"))
+    pyramid_from_ground = bool(
+        (era or {}).get("heights", {}).get("pyramid_from_ground", False))
+    is_pyramid_monument = (
+        roof == "pyramid"
+        and (t.get("roof:shape") == "pyramidal"
+             or t.get("tomb") == "pyramid"
+             or t.get("building") in ("pyramid", "pyramide"))
+    )
+    if pyramid_from_ground and is_pyramid_monument:
+        if height is not None and 2.0 <= height <= 160.0:
+            eave = min(2.5, height)
+            half_span = max(min(box.width, box.length) * 0.5, 0.5)
+            pitch = min(max(int(round(math.degrees(
+                math.atan2(max(height - eave, 0.5), half_span)))), 15), 75)
+        else:
+            eave = min(2.5, eave_default)
+        return min(eave, 127.0), roof, pitch
     if height is not None and 2.0 <= height <= 160.0:
         roof_height = 0.0 if roof == "flat" else min(
             box.width * 0.5 * math.tan(math.radians(pitch)), height * 0.45)
@@ -2145,7 +2192,8 @@ def generate_margin_towers(theatre: Theatre, footprints: list[Footprint],
 
 
 def generate_records(theatre: Theatre, kept: list[Footprint], defaults: dict,
-                     roof_tags: dict, sample_height) -> tuple:
+                     roof_tags: dict, sample_height,
+                     era: dict | None = None) -> tuple:
     """Classify kept footprints and fit oriented boxes (or keep extrusions).
 
     Returns ``(cells, archetypes, fits, fit_first, towers)``. Cell record order
@@ -2171,7 +2219,7 @@ def generate_records(theatre: Theatre, kept: list[Footprint], defaults: dict,
         variant = footprint_variant(fp)
         elevation = sample_height(c.x, c.y)
         main_box = max(boxes, key=lambda b: b.length * b.width)
-        eave, roof, pitch = heights_and_roof(fp, archetype, main_box, defaults, roof_tags)
+        eave, roof, pitch = heights_and_roof(fp, archetype, main_box, defaults, roof_tags, era)
         fp.eave = eave
         cell = cells[key]
         # A footprint that no ≤3-box decomposition fits within the checker's
@@ -2513,7 +2561,7 @@ def build_single(theatre: Theatre, osm_file, ghsl_files, sample_height,
               "footprint(s) suppressed")
 
     cells, archetypes, fits, _fit_first, towers = generate_records(
-        theatre, kept, defaults, roof_tags, sample_height)
+        theatre, kept, defaults, roof_tags, sample_height, era=era)
 
     out = out_dir
     clean_output(out)
@@ -3088,7 +3136,7 @@ def build_tile(theatre: Theatre, tile: tuple[int, int], payload: dict,
         reasons["landmark"] = suppressed
 
     cells, archetypes, fits, fit_first, towers = generate_records(
-        theatre, kept, defaults, roof_tags, sample_height)
+        theatre, kept, defaults, roof_tags, sample_height, era=era)
     # A footprint in the read margin may own a tower whose block belongs to
     # this tile (spec 0010 P4c). Generate those towers here so exactly the
     # block owner writes them; owned footprints already produced theirs.
