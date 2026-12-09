@@ -73,17 +73,17 @@ def _stepped_gable(m, x0, x1, y0, y1, z0, mats, *, steps=4, rise=4.4,
     half = 0.5 * (y1 - y0)
     step_h = rise / steps
     if z_brick is not None:
-        base_bottom = min(z0 - 2.5, z_brick - 3.15)
-        m.block(cx, ym, base_bottom, x1 - x0, y1 - y0,
+        base_bottom = z0 - 0.55
+        m.block(cx, ym, base_bottom, x1 - x0 - 0.22, y1 - y0 - 0.22,
                 z0 - base_bottom, mats["brick"])
-        m.block(cx, ym, z0 - 0.26, x1 - x0 + 0.08, y1 - y0 + 0.08,
+        m.block(cx, ym, z0 - 0.26, x1 - x0 + 0.14, y1 - y0 + 0.14,
                 0.26, mats["step"])
     for k in range(steps):
         w = half * (1.0 - k / (steps + 1.0))
         z = z0 + step_h * k
-        m.block(cx, ym, z - 0.05, x1 - x0, 2.0 * w, step_h + 0.10,
+        m.block(cx, ym, z, x1 - x0 - 0.22, 2.0 * w, step_h,
                 mats["brick"])
-        m.block(cx, ym, z + step_h, x1 - x0 + 0.10, 2.0 * w + 0.10,
+        m.block(cx, ym, z + step_h, x1 - x0 + 0.12, 2.0 * w + 0.12,
                 0.22, mats["step"])
 
 
@@ -173,25 +173,29 @@ def add_ruin_wall(m, x0, y0, x1, y1, z_stone, z_brick, thick, n_bays, mats, *,
         seg(u0, u0 + pw, sill, top_h, mats["brick"])
         seg(u1 - pw, u1, sill, top_h, mats["brick"])
         if keep and top_h > sill + 6.5:
-            seg(u0, u1, sill + 3.2, sill + 5.6, mats["brick"])
+            seg(u0 + pw, u1 - pw, sill + 3.2, sill + 5.6, mats["brick"])
         if top_h > sill + 4.0:
-            seg(u0, u1, top_h - 1.4, top_h, mats["brick"])
+            seg(u0 + pw, u1 - pw, top_h - 1.4, top_h, mats["brick"])
         seg(u0, u1, top_h, top_h + 0.45, mats["ruin_top"])
         if lod == 0:
             # Stepped broken-brick corbels / interior pier ribs at bay divisions
-            seg(u0, u0 + pw * 0.65, z_stone, sill + 0.35, mats["ruin_top"])
-            seg(u1 - pw * 0.65, u1, z_stone, sill + 0.35, mats["ruin_top"])
-            # Flemish-bond tone bands across the brick face.
+            seg(u0, u0 + pw * 0.65, z_stone, sill + 0.35, mats["ruin_top"], extra=0.06)
+            seg(u1 - pw * 0.65, u1, z_stone, sill + 0.35, mats["ruin_top"], extra=0.06)
+            # Flemish-bond tone bands across solid wall sections (never spanning open windows).
             for kb in range(3):
                 zb = z_stone + (top_h - z_stone) * (0.18 + 0.27 * kb)
                 if zb + 0.12 < top_h:
                     mat = mats["brick_light"] if (b + kb) % 2 else mats["brick_dark"]
-                    seg(u0, u1, zb, zb + 0.12, mat, extra=0.035)
-            # broken brick merlon stubs along the crest (palace walls only;
+                    if zb + 0.12 <= sill:
+                        seg(u0, u1, zb, zb + 0.12, mat, extra=0.035)
+                    else:
+                        seg(u0, u0 + pw, zb, zb + 0.12, mat, extra=0.035)
+                        seg(u1 - pw, u1, zb, zb + 0.12, mat, extra=0.035)
+            # broken brick merlon stubs on top of ruin_top crest (palace walls only;
             # the donjon crest stays at its documented ~24.5 m stump)
             if b % 3 == 1 and not keep:
                 seg(u0 + 0.15 * (u1 - u0), u0 + 0.42 * (u1 - u0),
-                    top_h, top_h + 0.55, mats["brick_dark"])
+                    top_h + 0.45, top_h + 0.90, mats["brick_dark"])
 
         # --- Pointed Brick-Gothic lancet head ----------------------------
         # Solid full-thickness brick head above the springing line, with the
@@ -291,14 +295,14 @@ def build(m, lod):
     mats = make_materials()
 
     # --- 1. Broken Roofless Square Donjon Keep (x = -18.4..-4.9, y = -5.4..+6.7) ---
-    add_ruin_wall(m, -18.3, -5.4, -18.3, +6.7, 6.0, 23.5, 2.1, 2, mats,
+    add_ruin_wall(m, -18.3, -6.45, -18.3, +7.75, 6.0, 23.5, 2.1, 2, mats,
                   lod=lod, seed=1, keep=True, quoins=True)
-    add_ruin_wall(m, -5.0, -5.4, -5.0, +6.7, 6.0, 21.5, 2.1, 2, mats,
+    add_ruin_wall(m, -5.0, -6.45, -5.0, +7.75, 6.0, 21.5, 2.1, 2, mats,
                   lod=lod, seed=3, keep=True, quoins=True)
-    add_ruin_wall(m, -18.3, -5.4, -5.0, -5.4, 6.0, 24.2, 2.1, 2, mats,
-                  lod=lod, seed=5, keep=True, quoins=True)
-    add_ruin_wall(m, -18.3, +6.7, -5.0, +6.7, 6.0, 22.0, 2.1, 2, mats,
-                  lod=lod, seed=7, keep=True, quoins=True)
+    add_ruin_wall(m, -17.24, -5.4, -6.06, -5.4, 6.0, 24.2, 2.1, 2, mats,
+                  lod=lod, seed=5, keep=True, quoins=False)
+    add_ruin_wall(m, -17.24, +6.7, -6.06, +6.7, 6.0, 22.0, 2.1, 2, mats,
+                  lod=lod, seed=7, keep=True, quoins=False)
     # Donjon interior rubble base
     m.block(-11.6, +0.6, BASE, 11.2, 10.0, -BASE + 2.4, mats["rubble"])
     if lod == 0:
@@ -307,14 +311,14 @@ def build(m, lod):
     _donjon_detail(m, mats, lod)
 
     # --- 2. North Ducal Palace Wing Ruin (x = -10.8..+18.3, y = +4.4..+19.8) ---
-    add_ruin_wall(m, -10.8, +19.5, +18.3, +19.5, 5.8, 14.5, 1.8, 5, mats,
+    add_ruin_wall(m, -11.4, +19.5, +18.9, +19.5, 5.8, 14.5, 1.8, 5, mats,
                   lod=lod, seed=11, quoins=True)
-    add_ruin_wall(m, -10.8, +4.7, +12.8, +4.7, 5.2, 11.8, 1.6, 4, mats,
+    add_ruin_wall(m, -9.59, +4.7, +12.8, +4.7, 5.2, 11.8, 1.6, 4, mats,
                   lod=lod, seed=13)
-    add_ruin_wall(m, -10.5, +4.7, -10.5, +19.5, 5.8, 15.2, 1.8, 2, mats,
-                  lod=lod, seed=15, quoins=True)
-    add_ruin_wall(m, +18.0, +4.7, +18.0, +19.5, 5.8, 13.8, 1.8, 2, mats,
-                  lod=lod, seed=17, quoins=True)
+    add_ruin_wall(m, -10.5, +3.9, -10.5, +18.59, 5.8, 15.2, 1.8, 2, mats,
+                  lod=lod, seed=15, quoins=False)
+    add_ruin_wall(m, +18.0, +4.7, +18.0, +18.59, 5.8, 13.8, 1.8, 2, mats,
+                  lod=lod, seed=17, quoins=False)
     _palace_buttresses(m, mats, lod, (-7.0, 0.0, 7.0, 14.0), 20.15, +1)
     # Collapsed vault rubble floor inside roofless north wing
     m.block(+3.8, +12.1, BASE, 27.0, 13.5, -BASE + 1.8, mats["rubble"])
@@ -329,14 +333,14 @@ def build(m, lod):
                 top=(4.0, 0.32))
 
     # --- 3. South Ducal Palace Wing Ruin (x = -9.4..+18.4, y = -19.8..-3.1) ---
-    add_ruin_wall(m, -9.4, -19.5, +18.4, -19.5, 5.8, 13.5, 1.8, 5, mats,
+    add_ruin_wall(m, -10.1, -19.5, +19.0, -19.5, 5.8, 13.5, 1.8, 5, mats,
                   lod=lod, seed=19, quoins=True)
-    add_ruin_wall(m, -9.4, -3.4, +12.8, -3.4, 5.2, 11.2, 1.6, 4, mats,
+    add_ruin_wall(m, -8.29, -3.4, +12.8, -3.4, 5.2, 11.2, 1.6, 4, mats,
                   lod=lod, seed=21)
-    add_ruin_wall(m, -9.2, -19.5, -9.2, -3.4, 5.8, 14.8, 1.8, 2, mats,
-                  lod=lod, seed=23, quoins=True)
-    add_ruin_wall(m, +18.1, -19.5, +18.1, -3.4, 5.8, 12.8, 1.8, 2, mats,
-                  lod=lod, seed=25, quoins=True)
+    add_ruin_wall(m, -9.2, -18.59, -9.2, -2.6, 5.8, 14.8, 1.8, 2, mats,
+                  lod=lod, seed=23, quoins=False)
+    add_ruin_wall(m, +18.1, -18.59, +18.1, -3.4, 5.8, 12.8, 1.8, 2, mats,
+                  lod=lod, seed=25, quoins=False)
     _palace_buttresses(m, mats, lod, (-6.0, 1.0, 8.0, 14.5), -20.15, -1)
     m.block(+4.5, -11.5, BASE, 25.8, 14.6, -BASE + 1.8, mats["rubble"])
     if lod < 2:
