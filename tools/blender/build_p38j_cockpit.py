@@ -1373,16 +1373,17 @@ def build_canopy(c: LightningShowcaseCockpit) -> None:
 
 
 def build_cabin(c: LightningShowcaseCockpit) -> None:
-    # 1. Main Watertight Central Nacelle Inner Liner (Y = -1.04 .. +0.86)
-    # Follows exact ExteriorSkin superellipse strictly inset by 14 mm from FLOOR_Z up to Z = 0.485
-    # so ZERO exterior skin penetration occurs AND 100% of the _twinCockpitSkin cutaway is sealed!
-    ys = [-1.04 + i * (0.86 - (-1.04)) / 30.0 for i in range(31)]
+    # 1. Main Watertight Central Nacelle Inner Liner (Y = -0.570 .. +0.850)
+    # Follows ExteriorSkin superellipse strictly inset inward (26..32 mm) and capped inside the
+    # wing-root / cutaway clearance envelope (|X| <= 0.365 for z >= 0.22 in the cockpit bay) so
+    # ZERO liner geometry clips the wing root or protrudes past the white fairing in 04-canopy-sill!
+    ys = [-0.570 + i * (0.850 - (-0.570)) / 26.0 for i in range(27)]
 
     def tub_ring(yy: float) -> list[tuple[float, float, float]]:
         top_z = FUSELAGE_TOP(yy)
-        # Keep the cockpit opening (-0.56 <= yy <= 0.62) open above Z=0.405 so no overhanging
-        # shelf blocks the side consoles; blend smoothly higher only in the closed nose/tail!
-        z_hi = 0.405 if (-0.58 <= yy <= 0.64) else min(0.468, top_z - 0.026)
+        # Keep the cockpit opening (-0.570 <= yy <= 0.66) open above Z=0.405 so no overhanging
+        # shelf blocks the side consoles; blend smoothly higher only in the closed forward nose!
+        z_hi = 0.405 if (yy <= 0.66) else min(0.455, top_z - 0.032)
         z_levels = [
             FLOOR_Z - 0.045,
             FLOOR_Z + 0.035,
@@ -1396,7 +1397,11 @@ def build_cabin(c: LightningShowcaseCockpit) -> None:
         sb = [(0.0, yy, FLOOR_Z - 0.055)]
         for zz in z_levels:
             ox = nacelle_outer_x(yy, zz)
-            x = max(0.015, ox - 0.018)
+            inset = 0.024 if zz <= 0.100 else (0.028 if zz <= 0.220 else 0.030)
+            x = max(0.015, ox - inset)
+            # Keep upper cockpit tub strictly inboard of the wing-root / cutaway lip (|x| <= 0.365)
+            if yy <= 0.64 and zz >= 0.220:
+                x = min(x, 0.365 if zz <= 0.250 else 0.352)
             sb.append((x, yy, zz))
         port = [(-x, y0, z0) for x, y0, z0 in reversed(sb[1:])]
         return port + sb
@@ -1404,11 +1409,12 @@ def build_cabin(c: LightningShowcaseCockpit) -> None:
     tub_rings = [tub_ring(yy) for yy in ys]
     c.skin("Central nacelle liner", tub_rings, "paint", thickness=0.005, smooth=True, offset=-1.0)
 
-    # 2. Seamless Side Roll-Up Window Wells & Canopy Sill Fairing Skirts (Y = -0.60 .. +0.76)
-    # Bridges cleanly from the nacelle liner shoulder (Z = 0.405, strictly inside ExteriorSkin)
-    # up into the Canopy bottom sill (Z = 0.505..0.535, strictly inside Canopy!) so ZERO sky/ground
-    # daylight leaks through at the panel corners, side windows, or 04-canopy-sill!
-    well_ys = [-0.60 + i * (0.76 - (-0.60)) / 22.0 for i in range(23)]
+    # 2. Seamless Side Roll-Up Window Wells & Canopy Sill Fairing Skirts (Y = -0.555 .. +0.605)
+    # Tucked strictly inside both the white exterior nacelle fairing contour (nacelle_outer_x) and
+    # the lower canopy rail (canopy_outer_x), with strictly inward solidify (offset=-1.0) and a smooth
+    # monotonic outward flare (zero inward pinch across the Altimeter bezel), so ZERO green flange
+    # protrudes outside the white fuselage pod fairing in 04-canopy-sill while sealing 01..03!
+    well_ys = [-0.555 + i * (0.605 - (-0.555)) / 22.0 for i in range(23)]
     for side in (-1, 1):
         w_rings = []
         roll_pts = []
@@ -1417,31 +1423,33 @@ def build_cabin(c: LightningShowcaseCockpit) -> None:
         for wy in well_ys:
             can_w, _, can_base = canopy_section_params(wy)
             # Inner bottom embeds cleanly onto nacelle liner top edge at Z = 0.402
-            x_in_lo = max(0.20, nacelle_outer_x(wy, 0.402) - 0.020)
-            # Mid curve stays strictly inside ExteriorSkin at Z = 0.440 without blocking console sightlines
-            x_in_hi = max(0.18, nacelle_outer_x(wy, 0.440) - 0.010)
-            # Sill shelf flares out strictly ABOVE can_base (inside Canopy!) to meet Inner window sill rail
+            x_in_lo = max(0.20, nacelle_outer_x(wy, 0.402) - 0.030)
+            # Sill well rises smoothly inside both the nacelle fairing shoulder & lower canopy rail
             z_sill_lo = can_base + 0.004
-            z_sill_hi = can_base + 0.028
-            x_sill_in = max(x_in_hi + 0.012, can_w - 0.056)
-            x_sill_out = max(x_sill_in + 0.012, can_w - 0.010)
-            # Clamp every point above sill strictly inside Canopy
-            x_sill_out = min(x_sill_out, canopy_outer_x(wy, z_sill_hi) - 0.008)
-            x_sill_in = min(x_sill_in, x_sill_out - 0.008)
+            z_sill_hi = can_base + 0.038
+            x_sill_out = min(
+                nacelle_outer_x(wy, 0.36) - 0.018,
+                canopy_outer_x(wy, z_sill_hi) - 0.016,
+                can_w - 0.018,
+            )
+            x_sill_out = max(x_in_lo + 0.022, x_sill_out)
+            # Smooth monotonic transition from x_in_lo to x_sill_out (clears Altimeter & side gauges!)
+            x_in_hi = min(x_sill_out - 0.022, x_in_lo + 0.014)
+            x_sill_in = min(x_sill_out - 0.012, max(x_in_hi + 0.010, x_sill_out - 0.026))
             row = [
                 (side * x_in_lo, wy, 0.402),
-                (side * x_in_hi, wy, 0.440),
+                (side * x_in_hi, wy, 0.452),
                 (side * x_sill_in, wy, z_sill_lo),
-                (side * x_sill_out, wy, z_sill_lo + 0.006),
+                (side * x_sill_out, wy, z_sill_lo + 0.008),
                 (side * x_sill_out, wy, z_sill_hi),
             ]
             w_rings.append(row if side > 0 else list(reversed(row)))
-            roll_pts.append((side * (x_sill_out - 0.006), wy, z_sill_hi + 0.002))
+            roll_pts.append((side * (x_sill_out - 0.004), wy, z_sill_hi + 0.002))
             if -0.40 <= wy <= 0.52:
-                track_pts_f.append((side * (x_sill_out - 0.010), wy, z_sill_hi - 0.004))
-                track_pts_a.append((side * (x_sill_out - 0.018), wy, z_sill_hi - 0.006))
+                track_pts_f.append((side * (x_sill_out - 0.009), wy, z_sill_hi - 0.004))
+                track_pts_a.append((side * (x_sill_out - 0.017), wy, z_sill_hi - 0.006))
 
-        c.skin(f"Formed window well {'R' if side > 0 else 'L'}", w_rings, "paint", thickness=0.005, smooth=True)
+        c.skin(f"Formed window well {'R' if side > 0 else 'L'}", w_rings, "paint", thickness=0.005, smooth=True, offset=-1.0)
         # Rolled black rubber window sill weatherstrip & brushed aluminum roll-up window slot rails
         c.tube(f"Window sill weatherstrip {'R' if side > 0 else 'L'}", roll_pts, .0068, "rubber", 3)
         c.tube(f"Window slot rail outer {'R' if side > 0 else 'L'}", track_pts_f, .0042, "alloy", 2)
@@ -1497,18 +1505,18 @@ def build_cabin(c: LightningShowcaseCockpit) -> None:
     for side in (-1, 1):
         cheek_xz = [
             (side * 0.275, 0.250),
-            (side * 0.375, 0.250),
-            (side * 0.365, 0.355),
-            (side * 0.270, 0.415),
-            (side * 0.255, 0.480),
-            (side * 0.340, 0.510),
-            (side * 0.330, 0.595),
-            (side * 0.265, 0.640),
+            (side * 0.360, 0.250),
+            (side * 0.345, 0.355),
+            (side * 0.265, 0.415),
+            (side * 0.245, 0.480),
+            (side * 0.330, 0.510),
+            (side * 0.320, 0.595),
+            (side * 0.260, 0.640),
         ]
         # Clamp every cheek point strictly inside envelope
         cheek_clamped = []
         for cx, cz in cheek_xz:
-            p_c = _clamp_inside_nacelle(cx, PANEL_Y + 0.006, cz, margin=0.012)
+            p_c = _clamp_inside_nacelle(cx, PANEL_Y + 0.006, cz, margin=0.022 if cz < 0.50 else 0.016)
             cheek_clamped.append((p_c[0], p_c[2]))
         c.plate(f"Panel side closeout cheek {'R' if side > 0 else 'L'}", cheek_clamped, PANEL_Y + 0.006, .022, "frame", .003)
 
@@ -1519,11 +1527,11 @@ def build_cabin(c: LightningShowcaseCockpit) -> None:
     # Aft bulkhead directly behind pilot seat (Y = -0.565, strictly inside ExteriorSkin below Z=0.51 and Canopy above)
     y_aft = -0.565
     aft_zs = (FLOOR_Z, -0.08, 0.10, 0.26, 0.38, 0.45)
-    aft_sb = [(nacelle_outer_x(y_aft, z) - 0.018, z) for z in aft_zs]
+    aft_sb = [(nacelle_outer_x(y_aft, z) - 0.030, z) for z in aft_zs]
     for z_hi in (0.52, 0.59, 0.66, 0.71):
         ox_c = canopy_outer_x(y_aft, z_hi)
         if ox_c > 0.06:
-            aft_sb.append((ox_c - 0.018, z_hi))
+            aft_sb.append((ox_c - 0.020, z_hi))
     aft_poly = [(-x, z) for x, z in reversed(aft_sb)] + aft_sb
     c.plate("Nacelle aft armour bulkhead", aft_poly, y_aft, .024, "paint", .005)
 
@@ -1554,14 +1562,17 @@ def build_cabin(c: LightningShowcaseCockpit) -> None:
     c.box("SCR-522 rear transceiver", (0.0, -0.70, 0.608), (.172, .154, .078), "black", .008)
 
     # 5. Pressed Aluminum Nacelle Formers, Zinc Chromate Webs, Brushed Longerons & Wiring Conduits
-    # Tucked strictly inward of liner inner surface (ox - 0.028) so ZERO hardware pokes out in 04-canopy-sill!
+    # Tucked strictly inward of liner inner surface so ZERO hardware pokes out in 04-canopy-sill!
     for yf in (-0.42, -0.22, -0.02, 0.18, 0.38, 0.56, 0.72):
         for side in (-1, 1):
             z_lim = 0.245 if (0.00 <= yf <= 0.58) else 0.365
             pts = []
             for z in (FLOOR_Z + 0.03, -0.06, 0.08, 0.18, z_lim):
                 ox = nacelle_outer_x(yf, z)
-                pts.append((side * max(0.18, ox - 0.029), yf, z))
+                fx = max(0.18, ox - 0.041)
+                if yf <= 0.64 and z >= 0.220:
+                    fx = min(fx, 0.348 if z <= 0.250 else 0.336)
+                pts.append((side * fx, yf, z))
             c.tube("Pressed nacelle former", pts, .0065, "alloy", 3)
             for px, _, pz in pts[1::2]:
                 c.rivet("Former flush rivet", (px - side * .006, yf, pz), (-side, 0, .20), .0022, "zinc")
@@ -1572,18 +1583,21 @@ def build_cabin(c: LightningShowcaseCockpit) -> None:
             pts = []
             for yf in (-0.54, -0.32, -0.10, 0.12, 0.34, 0.56, 0.78):
                 ox = nacelle_outer_x(yf, z_str)
-                pts.append((side * max(0.18, ox - 0.030), yf, z_str))
+                lx = max(0.18, ox - 0.040)
+                if yf <= 0.64 and z_str >= 0.200:
+                    lx = min(lx, 0.352 if z_str <= 0.250 else 0.338)
+                pts.append((side * lx, yf, z_str))
             c.tube("Nacelle fuselage longeron", pts, .0050, mkey, 3)
 
         # Lower hydraulic & electrical conduit loom + steel saddle clamps (strictly inside cabin liner)
         for j, mkey in enumerate(("rubber", "rubber", "copper" if side < 0 else "optic")):
             zc = -0.020 + j * 0.022
-            pts = [(side * (nacelle_outer_x(yf, zc) - 0.030), yf, zc)
+            pts = [(side * (nacelle_outer_x(yf, zc) - 0.036), yf, zc)
                    for yf in (-0.48, -0.22, 0.04, 0.30, 0.56, 0.78)]
             c.tube("Sidewall electrical conduit", pts, .0052, mkey, 2)
         for yf in (-0.36, -0.08, 0.20, 0.48):
             ox = nacelle_outer_x(yf, 0.002)
-            c.box("Conduit saddle clamp", (side * (ox - 0.028), yf, 0.002), (.016, .018, .064), "steel", .002)
+            c.box("Conduit saddle clamp", (side * (ox - 0.034), yf, 0.002), (.016, .018, .064), "steel", .002)
 
     # 6. Stiffened Cockpit Floor Deck, Zinc Chromate Floor Stringers & Ribbed Rubber Heel Trays
     floor_rings = []
@@ -1954,8 +1968,8 @@ def build_consoles(c: LightningShowcaseCockpit) -> None:
         top_rings = []
         front_rings = []
         for cy in con_ys:
-            ox_t = nacelle_outer_x(cy, z_top) - 0.022
-            ox_b = nacelle_outer_x(cy, z_bot) - 0.022
+            ox_t = min(nacelle_outer_x(cy, z_top) - 0.035, 0.350)
+            ox_b = nacelle_outer_x(cy, z_bot) - 0.032
             ix = 0.238
             if side < 0:
                 top_rings.append([(-ox_t, cy, z_top), (-ix, cy, z_top)])
@@ -1966,8 +1980,8 @@ def build_consoles(c: LightningShowcaseCockpit) -> None:
         c.skin(f"{prefix} console deck", top_rings, "black", thickness=0.008, smooth=False)
         c.skin(f"{prefix} console carcass", front_rings, "paint", thickness=0.008, smooth=False)
         for cy in (0.02, 0.58):
-            ox_t = nacelle_outer_x(cy, z_top) - 0.022
-            ox_b = nacelle_outer_x(cy, z_bot) - 0.022
+            ox_t = min(nacelle_outer_x(cy, z_top) - 0.035, 0.350)
+            ox_b = nacelle_outer_x(cy, z_bot) - 0.032
             pts = [(side * 0.238, z_bot), (side * ox_b, z_bot), (side * ox_t, z_top), (side * 0.238, z_top)]
             c.plate(f"{prefix} console bulkhead", pts if side > 0 else list(reversed(pts)), cy, .009, "frame", .0015)
 
@@ -2026,8 +2040,8 @@ def build_consoles(c: LightningShowcaseCockpit) -> None:
         p_end = p_ctr + (p_rim - p_ctr) * 1.05
         c.rod("Elevator trim spoke", tuple(p_ctr), tuple(p_end), .0048, "black", 12)
 
-    c.box("Fuel selector valve box", (-0.305, 0.072, 0.276), (.112, .086, .036), "black", .006)
-    for fx in (-0.332, -0.278):
+    c.box("Fuel selector valve box", (-0.296, 0.072, 0.276), (.106, .086, .036), "black", .006)
+    for fx in (-0.322, -0.272):
         c.disk("Fuel valve collar", (fx, 0.072, 0.296), .016, .008, "alloy", 20, (0, 0, 1))
         c.box("Fuel selector pointer", (fx, 0.072, 0.305), (.009, .034, .010), "red", .002, (0, 0, 0.45))
     c.placard_console("FuelSelector", -0.256, 0.072, 0.295, 0.080, 0.024, side=-1)
