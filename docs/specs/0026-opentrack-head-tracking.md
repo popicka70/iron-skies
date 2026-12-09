@@ -1,6 +1,6 @@
 # 0026 — OpenTrack 6-DOF Head Tracking
 
-**Status:** active
+**Status:** done
 **Updated:** 2026-12-09
 **Area:** flight-model, input, rendering, ui, tools, docs
 
@@ -79,7 +79,7 @@ offsetting the eye along `cockpitBasis`:
 2. [x] Implement engine-free `HeadTrackingModel.cs` (`HeadTrackingRawSample`, `CockpitHeadBox`, `HeadTrackingPose`, `HeadTrackingPacketParser`, `HeadTrackingModel`) and `HeadTrackingModelTests.cs`.
 3. [x] Implement zero-alloc `OpenTrackUdpReceiver.cs`, `GameSettings`, `FlightInput`, `HotasInput`, locale strings, and `Launcher.cs` / `InGameMenu.cs` UI controls.
 4. [x] Integrate 6-DOF cockpit camera, hotkeys, and determinism bypass in `Main.cs` and `MultiplayerMain.cs`.
-5. [ ] Add `tools/test_opentrack_udp.py`, capture and inspect the 3 proof JPEGs under `docs/media/cockpits/opentrack/`, and run all required gates.
+5. [x] Add `tools/test_opentrack_udp.py`, capture and inspect the 3 proof JPEGs under `docs/media/cockpits/opentrack/`, and run all required gates.
 
 ## Acceptance and verification
 
@@ -100,8 +100,11 @@ offsetting the eye along `cockpitBasis`:
 
 ## Remaining work
 
-- Implement steps 2–5 and verify all gates and visual proof JPEGs.
+- Phase 2 (Windows `FreeTrack 2.0` shared-memory bridge `FT_SharedMem`) and Phase 3 (full 10-cockpit corner audit sweep) in `docs/research/head-tracking-trackir.md` remain future work.
 
 ## Changelog
 
-- 2026-12-09 — initial — Spec 0026 created for OpenTrack UDP 6-DOF head tracking.
+- 2026-12-09 — `4bf45b25` — Spec 0026 created; `HeadTrackingModel` + `HeadTrackingModelTests` added.
+- 2026-12-09 — `7bb23b85` — `OpenTrackUdpReceiver`, `[head_tracking]` settings/CLI, `F8` toggle, `en.json`, and `Launcher`/`InGameMenu` UI.
+- 2026-12-09 — `8e015245` — Single-player (`Main`) and multiplayer (`MultiplayerMain`) 6-DOF cockpit camera integration.
+- 2026-12-09 — final — Added `tools/test_opentrack_udp.py`, 3 verified `1280x720` visual proof JPEGs (`docs/media/cockpits/opentrack/`), and passed all gates.

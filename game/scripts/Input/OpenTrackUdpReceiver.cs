@@ -26,11 +26,13 @@ public sealed class OpenTrackUdpReceiver : IDisposable
     private int _running;
     private int _configuredPort;
     private long _seq;
+    private long _packetsReceived;
     private HeadTrackingRawSample _latestSample;
 
     public string? LastError { get; private set; }
     public bool IsRunning => Volatile.Read(ref _running) != 0;
     public int Port => Volatile.Read(ref _configuredPort);
+    public long PacketsReceived => Volatile.Read(ref _packetsReceived);
 
     public static int ClampPort(int port) =>
         port < MinPort ? MinPort : port > MaxPort ? MaxPort : port;
@@ -57,6 +59,7 @@ public sealed class OpenTrackUdpReceiver : IDisposable
             StopLocked();
             LastError = null;
             Volatile.Write(ref _seq, 0);
+            Volatile.Write(ref _packetsReceived, 0);
             Volatile.Write(ref _configuredPort, clampedPort);
 
             Socket sock = new(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
@@ -200,6 +203,7 @@ public sealed class OpenTrackUdpReceiver : IDisposable
             _latestSample = sample;
             Thread.MemoryBarrier();
             Volatile.Write(ref _seq, nextOdd + 1);
+            Volatile.Write(ref _packetsReceived, Volatile.Read(ref _packetsReceived) + 1);
         }
     }
 }
