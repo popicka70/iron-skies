@@ -4,9 +4,11 @@
 // half-timbering; normals are flat from screen-space derivatives. LOD bands
 // cross-fade per pixel by camera distance with a dither (no transparent pass).
 //
-// Instanced:  INSTANCE_CUSTOM.x = roof height (m); COLOR = (wall, roof, style, seed)/15.
-//             UV2 = (inset half-widths, rise) for roof vertices, 0 for walls.
-// Baked:      UV = (metres along wall, metres above base); UV2.x = body top (m);
+// Instanced:  INSTANCE_CUSTOM.x = roof height (m); INSTANCE_CUSTOM.y = scorch [0..1];
+//             COLOR = (wall, roof, style, seed)/15.
+//             UV2 = (inset half-widths, rise) for roof vertices, 0 for intact walls,
+//                   negative UV2.x = interior/ash char factor for damaged kit meshes.
+// Baked:      UV = (metres along wall, metres above base); UV2 = (body top m, scorch [0..1]);
 //             COLOR as above.
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
@@ -42,6 +44,8 @@ varying vec2 facade;          // metres along the wall, metres above base
 varying flat float body_top;  // eave height above base, metres
 varying flat vec4 palette;
 varying vec3 world_pos;
+varying flat float scorch;
+varying float interior_char;
 
 vec3 srgb_to_linear(vec3 c) {
 	return pow(max(c, vec3(0.0)), vec3(2.2));
@@ -51,6 +55,17 @@ float hash12(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
 	p3 += dot(p3, p3.yzx + 33.33);
 	return fract((p3.x + p3.y) * p3.z);
+}
+
+float value_noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	float a = hash12(i);
+	float b = hash12(i + vec2(1.0, 0.0));
+	float c = hash12(i + vec2(0.0, 1.0));
+	float d = hash12(i + vec2(1.0, 1.0));
+	return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
 void vertex() {
@@ -73,9 +88,13 @@ void vertex() {
 		float along = abs(NORMAL.z) > abs(NORMAL.x) ? v.x * size_x : v.z * size_z;
 		facade = vec2(along, v.y * size_y);
 		body_top = size_y;
+		scorch = clamp(INSTANCE_CUSTOM.y, 0.0, 1.0);
+		interior_char = clamp(-UV2.x, 0.0, 1.0);
 	} else {
 		facade = UV;
 		body_top = UV2.x;
+		scorch = clamp(UV2.y, 0.0, 1.0);
+		interior_char = 0.0;
 	}
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -111,6 +130,8 @@ void fragment() {
 	bool is_roof = facade.y > body_top - 0.05 && n_world.y > 0.05;
 	vec3 colour;
 	float roughness = 0.92;
+	float broken_window_spec = 1.0;
+	float win_soot = 0.0;
 
 	if (merged_block) {
 		// True wall and roof colours of the dominant member building (the builder
@@ -153,7 +174,8 @@ void fragment() {
 		colour *= 0.94 + 0.12 * seed;
 		float near = 1.0 - smoothstep(window_fade_distance * 0.55, window_fade_distance, d);
 		float y = facade.y;
-		bool below_eave = y < body_top - 0.6;
+		float win_top_limit = scorch > 0.74 ? body_top * 0.56 : body_top - 0.6;
+		bool below_eave = y < win_top_limit;
 		if (style == 5 && near > 0.0 && below_eave && y > 0.4) {
 			// Normandy half-timbering (colombage): close studs and floor rails.
 			float stud = step(0.82, fract(facade.x / 0.75));
@@ -167,7 +189,8 @@ void fragment() {
 			float band = step(0.90, fract(facade.x / 8.0));
 			colour = mix(colour, srgb_to_linear(vec3(0.30, 0.20, 0.16)), band * near);
 		}
-		if (style > 0 && style != 5 && style != 7 && near > 0.0 && below_eave && y > 0.7) {
+		if (style > 0 && style != 5 && style != 7 && near > 0.0 && below_eave && y > 0.7
+				&& interior_char <= 0.1 && !(scorch > 0.65 && body_top < 3.2)) {
 			float floor_h = style == 2 ? 3.4 : 3.0;
 			float bay = style == 4 ? 4.5 : style == 3 ? 4.0 : 3.1;
 			vec2 cell = vec2(facade.x / bay, (y - 0.5) / floor_h);
@@ -185,17 +208,61 @@ void fragment() {
 			if (style == 1 && h > 0.72) {
 				glass = srgb_to_linear(vec3(0.3, 0.38, 0.33));   // closed shutters
 			}
+			float win_roughness = 0.25;
+			if (scorch > 0.001) {
+				float brk = hash12(floor(cell) + seed * 73.1 + 19.3);
+				if (brk < mix(0.25, 0.88, scorch)) {
+					glass = srgb_to_linear(vec3(0.025, 0.024, 0.026));
+					win_roughness = 0.96;
+					broken_window_spec = mix(broken_window_spec, 0.15, inside * near);
+					float plume_x = smoothstep(lo.x - 0.08, lo.x + 0.06, f.x)
+						* (1.0 - smoothstep(hi.x - 0.06, hi.x + 0.08, f.x));
+					float plume_y = step(lo.y + 0.08, f.y)
+						* (1.0 - smoothstep(hi.y + 0.04, 0.98, f.y));
+					win_soot = max(win_soot, plume_x * plume_y * near * scorch);
+				}
+			}
 			colour = mix(colour, glass, inside * near);
-			roughness = mix(roughness, 0.25, inside * near);
+			roughness = mix(roughness, win_roughness, inside * near);
 		}
 		// Ground contact darkening and a soft eave shadow line.
 		colour *= mix(0.72, 1.0, clamp(y / 2.5, 0.0, 1.0));
 		colour *= mix(1.0, 0.82, smoothstep(body_top - 0.9, body_top, y) * step(y, body_top + 0.01));
 	}
 
+	if (scorch > 0.001 || interior_char > 0.001) {
+		vec2 soot_uv = facade * 0.45 + vec2(seed * 37.0, seed * 53.0);
+		float mottle = value_noise(soot_uv) * 0.65 + value_noise(soot_uv * 2.7 + 11.3) * 0.35;
+		float luma = dot(colour, vec3(0.299, 0.587, 0.114));
+		colour = mix(colour, vec3(luma * 0.72), scorch * 0.55);
+		float upper_start = scorch > 0.74 ? body_top * 0.38 : body_top - 2.4;
+		float upper_end = scorch > 0.74 ? body_top * 0.85 : body_top;
+		float eave_char = (!is_roof && !merged_block)
+			? smoothstep(upper_start, upper_end, facade.y) * step(facade.y, body_top + 0.02)
+			: 0.0;
+		float base_char = (!is_roof && !merged_block)
+			? (1.0 - smoothstep(0.0, 2.2, facade.y))
+			: 0.0;
+		float roof_char = is_roof ? (0.38 + 0.55 * mottle) : 0.0;
+		float soot = clamp(
+			scorch * (0.42 + 0.48 * mottle + 0.36 * eave_char + 0.25 * base_char + roof_char)
+			+ win_soot * 0.60,
+			0.0, 0.94);
+		vec3 char_col = srgb_to_linear(vec3(0.048, 0.044, 0.042));
+		colour = mix(colour, char_col, soot);
+		if (interior_char > 0.001) {
+			vec3 ash_col = srgb_to_linear(vec3(0.036, 0.033, 0.031)) * (0.75 + 0.50 * mottle);
+			colour = mix(colour, ash_col, clamp(interior_char, 0.0, 1.0));
+		}
+		roughness = mix(roughness, 0.97, clamp(max(scorch * 0.85, interior_char), 0.0, 1.0));
+	}
+
 	ALBEDO = colour;
 	ROUGHNESS = roughness;
-	SPECULAR = is_roof ? 0.18 : 0.12;
+	float base_spec = is_roof ? 0.18 : 0.12;
+	SPECULAR = (scorch > 0.001 || interior_char > 0.001)
+		? mix(base_spec * broken_window_spec, 0.03, clamp(max(scorch * 0.75, interior_char), 0.0, 1.0))
+		: base_spec;
 	if (lod_debug) {
 		ALBEDO = vec3(0.0);
 		EMISSION = merged_block ? vec3(0.8, 0.08, 0.58)
