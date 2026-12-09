@@ -1,3 +1,4 @@
+using System;
 using System.Globalization;
 using Godot;
 using IronSkies.FlightModel.Control;
@@ -24,6 +25,10 @@ public static class GameSettings
     public static float HotasDeadzone { get; set; } = 0.08f;
     public static float StickExpo { get; set; } = (float)IronSkies.FlightModel.Input.StickResponse.DefaultStickExpo;
     public static CockpitFovMode CockpitFovControlMode { get; set; } = CockpitFovMode.Presets;
+    public static bool HeadTrackingEnabled { get; set; }
+    public static int HeadTrackingUdpPort { get; set; } = OpenTrackUdpReceiver.DefaultPort;
+    public static bool HeadTrackingTranslationEnabled { get; set; } = true;
+    public static bool HeadTrackingRollEnabled { get; set; } = true;
 
     public static ColorVisionMode ColorVision { get; set; } = ColorVisionMode.Default;
     public static bool HudHighContrast { get; set; }
@@ -70,6 +75,11 @@ public static class GameSettings
         CockpitFovControlMode = CockpitFovModel.ParseMode(
             (string)config.GetValue("controls", "cockpit_fov_mode",
                 CockpitFovModel.ToConfigString(CockpitFovMode.Presets)));
+        HeadTrackingEnabled = (bool)config.GetValue("head_tracking", "enabled", false);
+        HeadTrackingUdpPort = OpenTrackUdpReceiver.ClampPort(
+            (int)config.GetValue("head_tracking", "udp_port", OpenTrackUdpReceiver.DefaultPort));
+        HeadTrackingTranslationEnabled = (bool)config.GetValue("head_tracking", "translation_enabled", true);
+        HeadTrackingRollEnabled = (bool)config.GetValue("head_tracking", "roll_enabled", true);
 
         string colorVisionRaw = (string)config.GetValue("accessibility", "color_vision_mode", "default");
         ColorVision = AccessibilityModel.ParseColorVisionMode(colorVisionRaw);
@@ -109,6 +119,10 @@ public static class GameSettings
         config.SetValue("game", "stick_expo", StickExpo);
         config.SetValue("controls", "cockpit_fov_mode",
             CockpitFovModel.ToConfigString(CockpitFovControlMode));
+        config.SetValue("head_tracking", "enabled", HeadTrackingEnabled);
+        config.SetValue("head_tracking", "udp_port", OpenTrackUdpReceiver.ClampPort(HeadTrackingUdpPort));
+        config.SetValue("head_tracking", "translation_enabled", HeadTrackingTranslationEnabled);
+        config.SetValue("head_tracking", "roll_enabled", HeadTrackingRollEnabled);
 
         config.SetValue("accessibility", "color_vision_mode", AccessibilityModel.ToConfigString(ColorVision));
         config.SetValue("accessibility", "visual_captions_enabled", VisualCaptionsEnabled);
@@ -188,6 +202,36 @@ public static class GameSettings
             else if (arg == "--cockpit-fov-mode" && i + 1 < args.Length)
             {
                 CockpitFovControlMode = CockpitFovModel.ParseMode(args[++i]);
+            }
+            else if (arg == "--head-tracking")
+            {
+                if (i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal))
+                {
+                    string next = args[++i];
+                    if (string.Equals(next, "off", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(next, "false", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(next, "0", StringComparison.Ordinal))
+                    {
+                        HeadTrackingEnabled = false;
+                    }
+                    else
+                    {
+                        HeadTrackingEnabled = true;
+                    }
+                }
+                else
+                {
+                    HeadTrackingEnabled = true;
+                }
+            }
+            else if (arg == "--no-head-tracking")
+            {
+                HeadTrackingEnabled = false;
+            }
+            else if (arg == "--opentrack-port" && i + 1 < args.Length
+                     && int.TryParse(args[++i], NumberStyles.Integer, CultureInfo.InvariantCulture, out int otPort))
+            {
+                HeadTrackingUdpPort = OpenTrackUdpReceiver.ClampPort(otPort);
             }
         }
     }

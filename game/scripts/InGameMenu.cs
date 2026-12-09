@@ -45,6 +45,10 @@ public sealed partial class InGameMenu : CanvasLayer
     private OptionButton _graphicsQualityOption = null!;
     private Label _cockpitFovModeLabel = null!;
     private OptionButton _cockpitFovModeOption = null!;
+    private CheckBox _headTrackingEnabledCheck = null!;
+    private Label _headTrackingPortLabel = null!;
+    private SpinBox _headTrackingPortSpin = null!;
+    private CheckBox _headTracking6DofCheck = null!;
     private HSlider _hudScaleSlider = null!;
     private OptionButton _colorVisionOption = null!;
     private CheckButton _highContrastCheck = null!;
@@ -408,6 +412,69 @@ public sealed partial class InGameMenu : CanvasLayer
         body.AddChild(_cockpitFovModeOption);
         _settingsFocusControls.Add(_cockpitFovModeOption);
 
+        // Head tracking (OpenTrack UDP)
+        _headTrackingEnabledCheck = new CheckBox
+        {
+            Text = LocalizationService.Tr("settings.head_tracking_enabled"),
+            ButtonPressed = GameSettings.HeadTrackingEnabled,
+        };
+        RegisterFontScale(_headTrackingEnabledCheck, 14);
+        _headTrackingEnabledCheck.Toggled += pressed =>
+        {
+            if (_syncingSettings) return;
+            GameSettings.HeadTrackingEnabled = pressed;
+            GameSettings.Save();
+            SettingsChanged?.Invoke();
+        };
+        body.AddChild(_headTrackingEnabledCheck);
+        _settingsFocusControls.Add(_headTrackingEnabledCheck);
+
+        var headTrackPortRow = new HBoxContainer();
+        headTrackPortRow.AddThemeConstantOverride("separation", 8);
+        _headTrackingPortLabel = new Label
+        {
+            Text = LocalizationService.Tr("settings.head_tracking_port"),
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+        };
+        RegisterFontScale(_headTrackingPortLabel, 14);
+        headTrackPortRow.AddChild(_headTrackingPortLabel);
+        _headTrackingPortSpin = new SpinBox
+        {
+            MinValue = OpenTrackUdpReceiver.MinPort,
+            MaxValue = OpenTrackUdpReceiver.MaxPort,
+            Step = 1,
+            Rounded = true,
+            Value = GameSettings.HeadTrackingUdpPort,
+            CustomMinimumSize = new Vector2(96.0f, 32.0f),
+        };
+        _headTrackingPortSpin.ValueChanged += value =>
+        {
+            if (_syncingSettings) return;
+            GameSettings.HeadTrackingUdpPort = OpenTrackUdpReceiver.ClampPort(Mathf.RoundToInt((float)value));
+            GameSettings.Save();
+            SettingsChanged?.Invoke();
+        };
+        headTrackPortRow.AddChild(_headTrackingPortSpin);
+        body.AddChild(headTrackPortRow);
+        _settingsFocusControls.Add(_headTrackingPortSpin);
+
+        _headTracking6DofCheck = new CheckBox
+        {
+            Text = LocalizationService.Tr("settings.head_tracking_6dof"),
+            ButtonPressed = GameSettings.HeadTrackingTranslationEnabled,
+        };
+        RegisterFontScale(_headTracking6DofCheck, 14);
+        _headTracking6DofCheck.Toggled += pressed =>
+        {
+            if (_syncingSettings) return;
+            GameSettings.HeadTrackingTranslationEnabled = pressed;
+            GameSettings.Save();
+            SettingsChanged?.Invoke();
+        };
+        body.AddChild(_headTracking6DofCheck);
+        _settingsFocusControls.Add(_headTracking6DofCheck);
+
         // HUD scale
         var hudScaleRow = new HBoxContainer();
         _hudScaleLabel = new Label
@@ -685,6 +752,9 @@ public sealed partial class InGameMenu : CanvasLayer
             _fullscreenCheck.ButtonPressed = GameSettings.Fullscreen;
             _graphicsQualityOption.Selected = (int)GameSettings.GraphicsQuality;
             _cockpitFovModeOption.Selected = (int)GameSettings.CockpitFovControlMode;
+            _headTrackingEnabledCheck.ButtonPressed = GameSettings.HeadTrackingEnabled;
+            _headTrackingPortSpin.Value = GameSettings.HeadTrackingUdpPort;
+            _headTracking6DofCheck.ButtonPressed = GameSettings.HeadTrackingTranslationEnabled;
             _hudScaleSlider.Value = GameSettings.HudScale;
             _hudScaleValueLabel.Text = $"{Mathf.RoundToInt(GameSettings.HudScale * 100.0f)}%";
             _colorVisionOption.Selected = (int)GameSettings.ColorVision;
@@ -829,6 +899,9 @@ public sealed partial class InGameMenu : CanvasLayer
             _fullscreenCheck.Text = LocalizationService.Tr("settings.fullscreen");
             _cockpitFovModeLabel.Text = LocalizationService.Tr("settings.cockpit_fov_control");
             PopulateCockpitFovModeOptions();
+            _headTrackingEnabledCheck.Text = LocalizationService.Tr("settings.head_tracking_enabled");
+            _headTrackingPortLabel.Text = LocalizationService.Tr("settings.head_tracking_port");
+            _headTracking6DofCheck.Text = LocalizationService.Tr("settings.head_tracking_6dof");
             _hudScaleLabel.Text = LocalizationService.Tr("settings.hud_scale");
             _colorVisionLabel.Text = LocalizationService.Tr("settings.color_vision_mode");
             PopulateColorVisionOptions();

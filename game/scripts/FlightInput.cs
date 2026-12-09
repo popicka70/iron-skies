@@ -47,6 +47,7 @@ public enum FlightAction
     LookUp,
     LookDown,
     LookCenter,
+    HeadTrackToggle,
 }
 
 [Flags]
@@ -105,6 +106,7 @@ public static class FlightInput
         [FlightAction.LookUp] = Key.Kp8,
         [FlightAction.LookDown] = Key.Kp2,
         [FlightAction.LookCenter] = Key.Kp5,
+        [FlightAction.HeadTrackToggle] = Key.F8,
     };
 
     private static readonly Dictionary<FlightAction, Key> Keys = new();
@@ -285,6 +287,7 @@ public static class FlightInput
         FlightAction.LookUp => "Look up",
         FlightAction.LookDown => "Look down",
         FlightAction.LookCenter => "Center cockpit view",
+        FlightAction.HeadTrackToggle => "Toggle head tracking",
         _ => action.ToString(),
     };
 }

@@ -169,6 +169,10 @@ public sealed partial class Launcher : Control
     private CheckButton _invertPitchCheck = null!;
     private Label _settingsFovModeLabel = null!;
     private OptionButton _cockpitFovModeOption = null!;
+    private CheckBox _headTrackingEnabledCheck = null!;
+    private Label _headTrackingPortLabel = null!;
+    private SpinBox _headTrackingPortSpin = null!;
+    private CheckBox _headTracking6DofCheck = null!;
     private OptionButton _graphicsQualityOption = null!;
     private OptionButton _colorVisionOption = null!;
     private CheckButton _highContrastCheck = null!;
@@ -3071,10 +3075,15 @@ public sealed partial class Launcher : Control
         };
         displayRow.AddChild(_invertPitchCheck);
 
-        // Row 2b: Graphics quality
+        // Row 2b: Graphics quality | Cockpit FOV control mode
+        var qualityFovRow = new HBoxContainer();
+        qualityFovRow.AddThemeConstantOverride("separation", 16);
+        content.AddChild(qualityFovRow);
+
+        var qualityCol = MakeCol(qualityFovRow);
         var qualityLabel = new Label { Text = "Graphics quality" };
         RegisterFontScale(qualityLabel, 13);
-        content.AddChild(qualityLabel);
+        qualityCol.AddChild(qualityLabel);
         _graphicsQualityOption = new OptionButton { CustomMinimumSize = new Vector2(0.0f, 30.0f) };
         RegisterFontScale(_graphicsQualityOption, 14);
         foreach (GraphicsQualityPreset preset in Enum.GetValues<GraphicsQualityPreset>())
@@ -3090,12 +3099,12 @@ public sealed partial class Launcher : Control
                 (GraphicsQualityPreset)_graphicsQualityOption.GetItemMetadata((int)index).AsInt32();
             GameSettings.Save();
         };
-        content.AddChild(_graphicsQualityOption);
+        qualityCol.AddChild(_graphicsQualityOption);
 
-        // Row 2c: Cockpit FOV control mode
+        var fovCol = MakeCol(qualityFovRow);
         _settingsFovModeLabel = new Label { Text = LocalizationService.Tr("settings.cockpit_fov_control") };
         RegisterFontScale(_settingsFovModeLabel, 13);
-        content.AddChild(_settingsFovModeLabel);
+        fovCol.AddChild(_settingsFovModeLabel);
         _cockpitFovModeOption = new OptionButton { CustomMinimumSize = new Vector2(0.0f, 30.0f) };
         RegisterFontScale(_cockpitFovModeOption, 14);
         PopulateCockpitFovModeOptions(_cockpitFovModeOption);
@@ -3106,7 +3115,69 @@ public sealed partial class Launcher : Control
                 (CockpitFovMode)_cockpitFovModeOption.GetItemMetadata((int)index).AsInt32();
             GameSettings.Save();
         };
-        content.AddChild(_cockpitFovModeOption);
+        fovCol.AddChild(_cockpitFovModeOption);
+
+        // Row 2c: Head tracking (OpenTrack UDP) | Port
+        var headTrackRow = new HBoxContainer();
+        headTrackRow.AddThemeConstantOverride("separation", 16);
+        content.AddChild(headTrackRow);
+
+        _headTrackingEnabledCheck = new CheckBox
+        {
+            Text = LocalizationService.Tr("settings.head_tracking_enabled"),
+            ButtonPressed = GameSettings.HeadTrackingEnabled,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        RegisterFontScale(_headTrackingEnabledCheck, 14);
+        _headTrackingEnabledCheck.Toggled += pressed =>
+        {
+            if (_syncingSettings) return;
+            GameSettings.HeadTrackingEnabled = pressed;
+            GameSettings.Save();
+        };
+        headTrackRow.AddChild(_headTrackingEnabledCheck);
+
+        var headTrackPortBox = new HBoxContainer();
+        headTrackPortBox.AddThemeConstantOverride("separation", 8);
+        headTrackRow.AddChild(headTrackPortBox);
+        _headTrackingPortLabel = new Label
+        {
+            Text = LocalizationService.Tr("settings.head_tracking_port"),
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
+        };
+        RegisterFontScale(_headTrackingPortLabel, 13);
+        headTrackPortBox.AddChild(_headTrackingPortLabel);
+        _headTrackingPortSpin = new SpinBox
+        {
+            MinValue = OpenTrackUdpReceiver.MinPort,
+            MaxValue = OpenTrackUdpReceiver.MaxPort,
+            Step = 1,
+            Rounded = true,
+            Value = GameSettings.HeadTrackingUdpPort,
+            CustomMinimumSize = new Vector2(96.0f, 30.0f),
+        };
+        _headTrackingPortSpin.ValueChanged += value =>
+        {
+            if (_syncingSettings) return;
+            GameSettings.HeadTrackingUdpPort = OpenTrackUdpReceiver.ClampPort(Mathf.RoundToInt((float)value));
+            GameSettings.Save();
+        };
+        headTrackPortBox.AddChild(_headTrackingPortSpin);
+
+        // Row 2d: 6-DOF head translation
+        _headTracking6DofCheck = new CheckBox
+        {
+            Text = LocalizationService.Tr("settings.head_tracking_6dof"),
+            ButtonPressed = GameSettings.HeadTrackingTranslationEnabled,
+        };
+        RegisterFontScale(_headTracking6DofCheck, 14);
+        _headTracking6DofCheck.Toggled += pressed =>
+        {
+            if (_syncingSettings) return;
+            GameSettings.HeadTrackingTranslationEnabled = pressed;
+            GameSettings.Save();
+        };
+        content.AddChild(_headTracking6DofCheck);
 
         // Row 3: Player aircraft | Loadout
         var aircraftRow = new HBoxContainer();
@@ -3394,6 +3465,8 @@ public sealed partial class Launcher : Control
         // Wire 2D focus navigation across SettingsMenu
         UiAccessibility.WireHorizontalChain(new Control[] { _volumeSlider, _hudScaleSlider });
         UiAccessibility.WireHorizontalChain(new Control[] { _fullscreenCheck, _invertPitchCheck });
+        UiAccessibility.WireHorizontalChain(new Control[] { _graphicsQualityOption, _cockpitFovModeOption });
+        UiAccessibility.WireHorizontalChain(new Control[] { _headTrackingEnabledCheck, _headTrackingPortSpin });
         UiAccessibility.WireHorizontalChain(new Control[] { _aircraftOption, _loadoutOption });
         UiAccessibility.WireHorizontalChain(new Control[] { _colorVisionOption, _uiTextScaleSlider });
         UiAccessibility.WireHorizontalChain(new Control[] { _highContrastCheck, _visualCaptionsCheck });
@@ -3405,7 +3478,8 @@ public sealed partial class Launcher : Control
             _volumeSlider,
             _fullscreenCheck,
             _graphicsQualityOption,
-            _cockpitFovModeOption,
+            _headTrackingEnabledCheck,
+            _headTracking6DofCheck,
             _aircraftOption,
             _theatreOption,
             _colorVisionOption,
@@ -3423,10 +3497,18 @@ public sealed partial class Launcher : Control
 
         _invertPitchCheck.FocusMode = FocusModeEnum.All;
         _invertPitchCheck.FocusNeighborTop = _hudScaleSlider.GetPath();
-        _invertPitchCheck.FocusNeighborBottom = _graphicsQualityOption.GetPath();
+        _invertPitchCheck.FocusNeighborBottom = _cockpitFovModeOption.GetPath();
+
+        _cockpitFovModeOption.FocusMode = FocusModeEnum.All;
+        _cockpitFovModeOption.FocusNeighborTop = _invertPitchCheck.GetPath();
+        _cockpitFovModeOption.FocusNeighborBottom = _headTrackingPortSpin.GetPath();
+
+        _headTrackingPortSpin.FocusMode = FocusModeEnum.All;
+        _headTrackingPortSpin.FocusNeighborTop = _cockpitFovModeOption.GetPath();
+        _headTrackingPortSpin.FocusNeighborBottom = _headTracking6DofCheck.GetPath();
 
         _loadoutOption.FocusMode = FocusModeEnum.All;
-        _loadoutOption.FocusNeighborTop = _cockpitFovModeOption.GetPath();
+        _loadoutOption.FocusNeighborTop = _headTracking6DofCheck.GetPath();
         _loadoutOption.FocusNeighborBottom = _theatreOption.GetPath();
 
         _uiTextScaleSlider.FocusMode = FocusModeEnum.All;
@@ -3691,6 +3773,9 @@ public sealed partial class Launcher : Control
             if (_invertPitchCheck is not null) _invertPitchCheck.Text = LocalizationService.Tr("settings.invert_pitch");
             if (_settingsFovModeLabel is not null) _settingsFovModeLabel.Text = LocalizationService.Tr("settings.cockpit_fov_control");
             if (_cockpitFovModeOption is not null) PopulateCockpitFovModeOptions(_cockpitFovModeOption);
+            if (_headTrackingEnabledCheck is not null) _headTrackingEnabledCheck.Text = LocalizationService.Tr("settings.head_tracking_enabled");
+            if (_headTrackingPortLabel is not null) _headTrackingPortLabel.Text = LocalizationService.Tr("settings.head_tracking_port");
+            if (_headTracking6DofCheck is not null) _headTracking6DofCheck.Text = LocalizationService.Tr("settings.head_tracking_6dof");
             if (_settingsAircraftLabel is not null) _settingsAircraftLabel.Text = LocalizationService.Tr("settings.player_aircraft");
             if (_settingsLoadoutLabel is not null) _settingsLoadoutLabel.Text = LocalizationService.Tr("settings.loadout");
             if (_settingsTheatreLabel is not null) _settingsTheatreLabel.Text = LocalizationService.Tr("settings.theatre");
@@ -3744,6 +3829,9 @@ public sealed partial class Launcher : Control
             _invertPitchCheck.ButtonPressed = GameSettings.InvertPitch;
             _graphicsQualityOption.Selected = (int)GameSettings.GraphicsQuality;
             _cockpitFovModeOption.Selected = (int)GameSettings.CockpitFovControlMode;
+            _headTrackingEnabledCheck.ButtonPressed = GameSettings.HeadTrackingEnabled;
+            _headTrackingPortSpin.Value = GameSettings.HeadTrackingUdpPort;
+            _headTracking6DofCheck.ButtonPressed = GameSettings.HeadTrackingTranslationEnabled;
             for (int i = 0; i < _theatreOption.ItemCount; i++)
             {
                 if (_theatreOption.GetItemMetadata(i).AsString() == GameSettings.Theatre)
