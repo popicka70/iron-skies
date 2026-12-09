@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
-# Headless multiplayer destructible-buildings sync test (spec 0022 Phase 3):
+# Headless multiplayer destructible-buildings sync & 64-client stress test (spec 0022 Phases 3 & 6):
 #   1. Dedicated server + compat version hard-reject & source-pin mismatch warning checks.
 #   2. Client A drops a real 500 lb bomb onto downtown Caen cell (0, -3) -> Client B nearby
 #      receives the matching cell revision, razed mask & wire hash within 500 ms.
 #   3. Client C joins late outside the 8 km L0/L1 ring (receives L2 block summary first),
 #      flies into the cell, and receives the full cell state + razed mask matching the server.
-#   4. Verifies per-client destruction traffic <= 8 KB/s burst and <= 4 KB/s sustained.
+#   4. Verifies per-client destruction traffic <= 8 KB/s burst / 4 KB/s sustained AND total
+#      server outbound <= 32 KB/s/client + tick time within 30 Hz budget.
+#   5. Runs the 64-client concurrent raid + late-joiner soak/stress test verifying combined
+#      flight + destruction traffic <= 32 KB/s/client and <= 1.0 ms destruction tick budget.
 #
-# Usage: ./tools/net_destruction_test.sh [port]
+# Usage: ./tools/net_destruction_test.sh [port] [--clients N] [--skip-dotnet]
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -21,7 +24,21 @@ if [ ! -f "game/assets/terrain/normandy-1944/structures/manifest.json" ]; then
   exit 2
 fi
 
-port="${1:-7807}"
+port="7807"
+extra_clients=0
+skip_dotnet=0
+if [ $# -ge 1 ] && [[ "$1" != --* ]]; then
+  port="$1"
+  shift
+fi
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --clients) extra_clients="${2:-0}"; shift 2 ;;
+    --skip-dotnet) skip_dotnet=1; shift ;;
+    *) echo "unknown option: $1" >&2; exit 2 ;;
+  esac
+done
+
 workdir="$(mktemp -d)"
 server_log="$workdir/server.log"
 client_badver_log="$workdir/client_badver.log"
@@ -140,9 +157,31 @@ timeout 35s godot --headless --path game scenes/Multiplayer.tscn -- \
 client_c_pid=$!
 pids+=("$client_c_pid")
 
+extra_pids=()
+if [ "$extra_clients" -gt 3 ]; then
+  extra_count=$((extra_clients - 3))
+  for i in $(seq 1 "$extra_count"); do
+    ac="bf109"
+    if [ $((i % 2)) -eq 0 ]; then
+      ac="spitfire-mk9"
+    fi
+    timeout 35s godot --headless --path game scenes/Multiplayer.tscn -- \
+      --connect 127.0.0.1 --port "$port" --theatre normandy-1944 \
+      --headless-client --net-test 12 --aircraft "$ac" \
+      --destruction-net-test >"$workdir/extra-$i.log" 2>&1 &
+    extra_pids+=("$!")
+    pids+=("${extra_pids[-1]}")
+  done
+fi
+
 wait "$client_a_pid"
 wait "$client_b_pid"
 wait "$client_c_pid"
+if [ "${#extra_pids[@]}" -gt 0 ]; then
+  for pid in "${extra_pids[@]}"; do
+    wait "$pid" || true
+  done
+fi
 
 # ---------------------------------------------------------------------------
 # 4. Verify all assertions
@@ -261,10 +300,62 @@ for name, s in [("client_a", sum_a), ("client_b", sum_b), ("client_c", sum_c)]:
     if s["avgBps"] > 4096.0:
         fail(f"{name}: avgBps={s['avgBps']:.1f} exceeded 4096 B/s sustained cap")
 
+# Server-wide total outbound (flight + destruction) must stay <= 32 KB/s per client and within 30 Hz tick.
+srv_stats = re.findall(
+    r"\[server\] players=(\d+) tick=(\d+) outKBps=([0-9.]+) avgTick=([0-9.]+)ms",
+    srv,
+)
+max_srv_per_client_kbps = 0.0
+max_srv_tick_ms = 0.0
+for p_str, _t, kbps_str, tick_str in srv_stats:
+    players = int(p_str)
+    if players > 0:
+        per_client_kbps = float(kbps_str) / players
+        if per_client_kbps > max_srv_per_client_kbps:
+            max_srv_per_client_kbps = per_client_kbps
+        if per_client_kbps > 32.0:
+            fail(f"server total outbound {per_client_kbps:.2f} KB/s/client (players={players}) exceeded 32.0 KB/s cap")
+    tick_ms = float(tick_str)
+    if tick_ms > max_srv_tick_ms:
+        max_srv_tick_ms = tick_ms
+    if tick_ms > 33.3:
+        fail(f"server avgTick={tick_ms:.2f} ms exceeded 33.3 ms 30 Hz tick budget")
+
 print(
-    f"net_destruction_test PASSED: server cell=(0,-3) rev={srv_rev} tracked={srv_tracked} razed={srv_razed} hash={srv_cell_hash}; "
+    f"net_destruction_test PASSED: server cell=(0,-3) rev={srv_rev} tracked={srv_tracked} razed={srv_razed} hash={srv_cell_hash} "
+    f"(srvMaxOut={max_srv_per_client_kbps:.2f}KB/s/client srvMaxTick={max_srv_tick_ms:.2f}ms); "
     f"client_b sync={b_latency_ms}ms (peak={sum_b['peakBps']}B/s avg={sum_b['avgBps']:.1f}B/s det={sum_b['detonations']}); "
     f"client_c late-join fullCells={sum_c['fullCells']} blocks={sum_c['blocks']} rev={sum_c['targetCellRev']} razed={sum_c['targetRazed']} hash={sum_c['targetCellHash']} (peak={sum_c['peakBps']}B/s avg={sum_c['avgBps']:.1f}B/s); "
     f"compat version reject + fingerprint warn OK."
 )
 PY
+
+if [ "$extra_clients" -gt 3 ]; then
+  extra_count=$((extra_clients - 3))
+  welcome_extra=0
+  for i in $(seq 1 "$extra_count"); do
+    if grep -q "welcome=True" "$workdir/extra-$i.log"; then
+      welcome_extra=$((welcome_extra + 1))
+    else
+      echo "extra client $i failed to welcome" >&2
+      tail -n 5 "$workdir/extra-$i.log" >&2 || true
+      exit 1
+    fi
+  done
+  echo "live multi-client soak PASSED: extra_welcome=$welcome_extra/$extra_count"
+fi
+
+if [ "$skip_dotnet" -eq 0 ]; then
+  stress_log="$workdir/stress64.log"
+  dotnet test tests/IronSkies.FlightModel.Tests/IronSkies.FlightModel.Tests.csproj \
+    --filter "StressSoak_64Clients_ConcurrentRaidAndLateJoiners_Within32KBpsAndTickBudget" \
+    --nologo --logger "console;verbosity=detailed" >"$stress_log" 2>&1 || {
+      cat "$stress_log" >&2
+      exit 1
+    }
+  grep "\[D6.2 64-client stress\]" "$stress_log" || {
+    echo "missing [D6.2 64-client stress] output" >&2
+    cat "$stress_log" >&2
+    exit 1
+  }
+fi
