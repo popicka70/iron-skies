@@ -1290,7 +1290,9 @@ Shape notes:
   so the three-point stance comes from the published gear and a stated
   origin-height compromise; see `validation.md`.
 
-## Supermarine Spitfire F Mk XIV (2026-12-03)
+## Supermarine Spitfire F Mk XIV (2026-12-03; photoreal exterior rebuild 2026-12-09)
+
+> **2026-12-09 photoreal exterior rebuild (`feature/0006-spitfire-mk14-photoreal`):** the exterior mesh (`tools/blender/build_spitfire_mk14.py`) was rebuilt by adapting the verified **CC0 1.0** `mgg8` Spitfire LF Mk IXc MH434 base mesh (`art/reference-models/spitfire-mk9-mh434-mgg8/source/supermarine-spitfire.glb`) into authentic Griffon 65 Spitfire F Mk XIVe proportions (`11.2296 × 9.969 m`, untouched `spitfire-mk14_cockpit.glb` preserved, 49,254 tris LOD0 / 22,091 LOD1 / 7,843 LOD2) paired with an original 4K/2K procedural PBR skin (`tools/blender/build_spitfire_mk14_skin.py`, Protected ADR-0015) depicting No. 610 (County of Chester) Sqn `DW-D`, serial `RB159` in mid-1944 2nd TAF Day Fighter Scheme with June 1944 under-wing and under-fuselage D-Day stripes; see `game/assets/aircraft/spitfire-mk14/LICENSE`.
 
 | Source | Use | Licence | Shipped | Notes |
 | --- | --- | --- | --- | --- |

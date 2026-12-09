@@ -155,6 +155,30 @@ coverage 77 % (was 9 % with overlapping islands).
 
 ## Changelog
 
+- 2026-12-09 — Supermarine Spitfire F Mk XIVe photorealistic exterior rebuild (`tools/blender/build_spitfire_mk14.py`,
+  `tools/blender/build_spitfire_mk14_skin.py`, Protected ADR-0015): exterior mesh adapted from the verified
+  **CC0 1.0** `mgg8` Spitfire LF Mk IXc MH434 base mesh
+  (`art/reference-models/spitfire-mk9-mh434-mgg8/source/supermarine-spitfire.glb`; third-party materials and
+  MH434/ZD-B 3D decals stripped, provenance recorded in `game/assets/aircraft/spitfire-mk14/LICENSE`), aligned
+  strictly to the Iron Skies F Mk XIVe datum (`11.2296 m` span, `9.969 m` length) and untouched
+  `spitfire-mk14_cockpit.glb` (preserving all 8 `build_spitfire_mk14_cockpit.py` compatibility exports, flush
+  flank/sill collar with 0 cockpit pokes), converted to Griffon 65 Mk XIVe (elongated Griffon cowling with twin
+  upper cylinder-head rocker blisters, chin intake + radiator core, 12× recessed exhaust stubs, pointed Sky
+  spinner + 5-blade 3.18 m Rotol `Propeller`, symmetrical twin deep underwing radiator baths + `RadiatorFlapL/R`,
+  enlarged broad high-aspect `Fin` + horn-balanced `Rudder`, cut-down rear spine, clear armoured windscreen +
+  sliding bubble `Canopy`/`CanopyHood` + `CanopyFrameLegacy`, E-wing outboard 2× 20 mm Hispano Mk II barrels +
+  teardrop breech blisters + inboard 2× .50 cal M2 ports, carved RAF Interior Grey-Green wheel wells +
+  articulated `GearMainL/R`/`GearOleoL/R`/`GearWheelL/R`/`GearDoorsL/R` at `Z_min = -1.500 m` and retractable
+  `GearTail`/`GearWheelTail` at `Z_min = -0.410 m`, split `FlapL/R`, `AileronL/R`, `ElevatorL/R`); packed into a
+  4K UV atlas (LOD0 **49,254 tris**, LOD1 **22,091 tris**, LOD2 **7,843 tris** + refreshed 951 px `imposter.png`),
+  paired with an original 4K/2K procedural PBR skin (`spitfire_mk14_paint_albedo.png`,
+  `spitfire_mk14_camo_normal.png`, `spitfire_mk14_camo_orm.png`, `spitfire_mk14_camo_ao.png`) depicting No. 610
+  (County of Chester) Squadron `DW-D` / serial `RB159` (mid-1944 RAF 2nd TAF Day Fighter Scheme with Sky
+  spinner/band, yellow LE strips, Type B/C/C1 roundels, Type C fin flash, under-wing & under-fuselage D-Day
+  stripes cleanly below codes, `NO STEP` stencils, Griffon exhaust soot & E-wing cordite); `validate_aircraft.py`
+  PASS (0 missing contract nodes, 0 warnings, 0 failures) and refreshed 13 gallery/closeup snapshots + `cockpit.jpg`
+  in `docs/media/aircraft/snapshots/spitfire-mk14/`.
+
 - 2026-12-09 — Hawker Tempest Mk V photorealistic exterior rebuild (`tools/blender/build_tempest.py`,
   `tools/blender/build_tempest_skin.py`): exterior geometry adapted from CC BY 4.0 *"Hawker Tempest V"* by
   **manilov.ap** (`art/reference-models/tempest-manilov/source/tempest.zip`, `tempest.WRL`, Sketchfab
