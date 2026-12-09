@@ -211,9 +211,36 @@ def add_parapet_ring_poly(bm, pts_xy, z0, z1, inset_m, mat_side, mat_top):
         add_quad(bm, ot[i], ot[j], it[j], it[i], mat_top)
 
 
+def add_merlons_along_poly(bm, pts_xy, z, mat, trim, spacing=3.0):
+    """Crenellated parapet ring around a fort/bastion polygon."""
+    pts = _ensure_ccw(pts_xy)
+    n = len(pts)
+    cx = sum(p[0] for p in pts) / n
+    cy = sum(p[1] for p in pts) / n
+    for i in range(n):
+        p0, p1 = pts[i], pts[(i + 1) % n]
+        dx, dy = p1[0] - p0[0], p1[1] - p0[1]
+        L = math.hypot(dx, dy)
+        if L < 1.4:
+            continue
+        yaw = math.atan2(dy, dx)
+        cnt = max(1, int(L / spacing))
+        for k in range(cnt):
+            t = (k + 0.5) / cnt
+            mx = p0[0] + dx * t
+            my = p0[1] + dy * t
+            # set the merlon inboard of the outer rim so it welds to the parapet
+            ddx, ddy = cx - mx, cy - my
+            dd = math.hypot(ddx, ddy) or 1.0
+            mx += ddx / dd * 0.85
+            my += ddy / dd * 0.85
+            add_box(bm, mx, my, z - 0.55, z + 1.05,
+                    min(1.0, L / cnt * 0.55), 1.05, yaw, mat, trim)
+
+
 def sweep_curtain_wall(bm, chain, height_fn, half_thick, batter_out,
                        mat_main, mat_dark, mat_trim, add_parapet=True,
-                       add_cordon=True, footing_fn=None):
+                       add_cordon=True, footing_fn=None, mat_emb=None):
     """Sweep a terrain-following battered stone curtain wall along an outward-oriented 3D chain."""
     pts = _orient_outward(chain)
     n = len(pts)
@@ -291,6 +318,42 @@ def sweep_curtain_wall(bm, chain, height_fn, half_thick, batter_out,
     an = ring_verts[-1]
     add_poly_face(bm, [an[6], an[5], an[4], an[3], an[2], an[1], an[0]], mat_main)
 
+    # Crenellated merlons and dark cannon embrasures along the wall-walk parapet
+    if add_parapet:
+        emb = mat_emb if mat_emb is not None else mat_dark
+        for i in range(n - 1):
+            x0, y0, zg0 = pts[i]
+            x1, y1, zg1 = pts[i + 1]
+            dx, dy = x1 - x0, y1 - y0
+            L = math.hypot(dx, dy)
+            if L < 1.5:
+                continue
+            yaw = math.atan2(dy, dx)
+            nx0, ny0 = norms[i]
+            nx1, ny1 = norms[i + 1]
+            cnt = max(1, int(L / 3.2))
+            for k in range(cnt):
+                t = (k + 0.5) / cnt
+                mx = x0 + dx * t
+                my = y0 + dy * t
+                nxm = nx0 + (nx1 - nx0) * t
+                nym = ny0 + (ny1 - ny0) * t
+                zpar = (height_fn(x0, y0, zg0) + (height_fn(x1, y1, zg1) -
+                        height_fn(x0, y0, zg0)) * t) + 1.6
+                add_box(bm, mx + nxm * (half_thick - 0.55),
+                        my + nym * (half_thick - 0.55), zpar - 0.30,
+                        zpar + 1.0, min(1.05, L / cnt * 0.58), 1.05, yaw,
+                        mat_main, mat_trim)
+            if i % 2 == 0:
+                mx = 0.5 * (x0 + x1)
+                my = 0.5 * (y0 + y1)
+                nxm = 0.5 * (nx0 + nx1)
+                nym = 0.5 * (ny0 + ny1)
+                zpar = height_fn(mx, my, 0.5 * (zg0 + zg1)) + 1.6
+                add_box(bm, mx + nxm * (half_thick + 0.02),
+                        my + nym * (half_thick + 0.02), zpar - 1.05,
+                        zpar - 0.25, 0.06, 0.70, yaw, emb)
+
     # Subtle continuous torus cordon moulding along outer face (LOD0 only)
     if add_cordon:
         c_bot, c_top = [], []
@@ -340,12 +403,12 @@ def build_minceta(bm, lod, m_main, m_dark, m_trim, m_emb):
         add_quad(bm, it[i], it[j], ib[j], ib[i], m_main)
         add_quad(bm, ot[i], ot[j], it[j], it[i], m_trim)
 
-    # Deep square cannon embrasures around lower parapet (LOD0)
-    if lod == 0:
+    # Recessed dark cannon embrasures around the lower parapet (LOD0)
+    if lod <= 1:
         for k in range(10):
             a = math.radians(15.0 + k * 22.0)  # N/NW/NE/W outer arc
-            ex, ey = 17.02 * math.cos(a), 17.02 * math.sin(a)
-            add_box(bm, ex, ey, 11.6, 13.1, 0.5, 1.5, a, m_emb)
+            ex, ey = 17.055 * math.cos(a), 17.055 * math.sin(a)
+            add_box(bm, ex, ey, 11.6, 13.1, 0.045, 1.45, a, m_emb)
 
     # Two domed cylindrical sentry bartizans on lower drum rim (matching ref_0 & ref_2)
     if lod <= 1:
@@ -358,6 +421,15 @@ def build_minceta(bm, lod, m_main, m_dark, m_trim, m_emb):
     # 3. Upper tall cylindrical tower (offset slightly SW cityward, z = 11.4 to 22.2 m)
     ux, uy = 0.3, -1.2
     add_frustum(bm, ux, uy, 11.2, 22.2, 9.7, 9.5, segs_hi, m_main, cap_top=True, top_mat=m_trim)
+    # stone string courses and recessed arrow slits on the upper drum
+    if lod <= 1:
+        for zc in (14.6, 18.0):
+            add_frustum(bm, ux, uy, zc - 0.18, zc + 0.18, 9.62, 9.62,
+                        segs_hi, m_trim, cap_top=False)
+        for k in range(8):
+            a = math.radians(20.0 + k * 45.0)
+            add_box(bm, ux + 9.58 * math.cos(a), uy + 9.58 * math.sin(a),
+                    15.6, 17.6, 0.045, 0.55, a, m_emb)
 
     # Overhanging Gothic machicolated corbel ring (z = 21.8 to 23.2 m)
     add_frustum(bm, ux, uy, 21.6, 22.5, 9.5, 10.65, segs_hi, m_dark, cap_top=False)
@@ -405,20 +477,25 @@ def build_lovrijenac(bm, lod, m_main, m_dark, m_trim, m_cliff, m_emb):
     add_prism_poly(bm, pts, SEA_FOOTING, -26.0, m_cliff, m_cliff, scale_bot=1.52, scale_top=1.24, cap_top=False)
     add_prism_poly(bm, pts, -26.0, -15.5, m_cliff, m_cliff, scale_bot=1.24, scale_top=1.08, cap_top=True)
 
-    # 2. Fortress lower battered masonry plinth (-17.0 m to -8.5 m)
-    add_prism_poly(bm, pts, -17.0, -8.5, m_dark, m_trim, scale_bot=1.04, scale_top=0.98, cap_top=True)
+    # 2. Fortress lower battered masonry plinth (-18.2 m to -8.5 m); its flared
+    #    base is wider than the cliff cap so the two surfaces weld together.
+    add_prism_poly(bm, pts, -18.2, -8.5, m_dark, m_trim, scale_bot=1.10, scale_top=0.98, cap_top=True)
 
-    # 3. Main fortress walls (-8.5 m to -1.2 m = 35.0 m MSL) + thick parapet to +0.8 m (37.0 m MSL)
-    add_prism_poly(bm, pts, -8.5, -1.2, m_main, m_trim, scale_bot=0.98, scale_top=0.95, cap_top=True)
+    # 3. Main fortress walls (-9.4 m to -1.2 m = 35.0 m MSL) + thick parapet to +1.0 m
+    add_prism_poly(bm, pts, -9.4, -1.2, m_main, m_trim, scale_bot=0.99, scale_top=0.95, cap_top=True)
     if lod <= 1:
         top_pts = [(cx + (p[0] - cx) * 0.95, cy + (p[1] - cy) * 0.95) for p in pts]
-        add_parapet_ring_poly(bm, top_pts, -1.2, 1.0, 2.8, m_main, m_trim)
-        # Higher seaward western terrace bastion (Lovrijenac's iconic 3-tier profile)
-        add_box(bm, cx - 8.5, cy + 5.0, -1.2, 3.2, 18.0, 15.0, math.radians(-28.0), m_main, m_trim)
-        # Recessed arched gunports on seaward face
-        if lod == 0:
-            for k in range(3):
-                add_box(bm, cx - 14.0 - k * 2.2, cy + 10.0 - k * 7.0, -5.5, -3.5, 1.8, 1.4, math.radians(-28.0), m_emb)
+        add_parapet_ring_poly(bm, top_pts, -1.7, 1.0, 2.8, m_main, m_trim)
+        add_merlons_along_poly(bm, top_pts, 1.0, m_main, m_trim, 2.8)
+        # higher seaward western terrace bastion (Lovrijenac's iconic 3-tier profile)
+        add_box(bm, cx - 8.5, cy + 5.0, -1.7, 3.2, 18.0, 15.0, math.radians(-28.0), m_main, m_trim)
+        add_box(bm, cx - 8.5, cy + 5.0, 3.2, 4.4, 17.4, 14.4, math.radians(-28.0), m_main, m_trim)
+        # recessed arched gunports on the seaward face
+        for k in range(3):
+            add_box(bm, cx - 14.0 - k * 2.2, cy + 10.0 - k * 7.0, -5.5, -3.5, 0.05, 1.4, math.radians(-28.0), m_emb)
+        # weathered string course on the terrace bastion face
+        add_box(bm, cx - 8.5, cy + 5.0, 1.8, 2.15, 18.2, 15.2,
+                math.radians(-28.0), m_trim, m_trim)
 
 
 def build_bokar(bm, lod, m_main, m_dark, m_trim, m_cliff, m_emb):
@@ -436,8 +513,11 @@ def build_bokar(bm, lod, m_main, m_dark, m_trim, m_cliff, m_emb):
     if lod <= 1:
         top_pts = [(cx + (p[0] - cx) * 0.97, cy + (p[1] - cy) * 0.97) for p in pts]
         add_parapet_ring_poly(bm, top_pts, -13.5, -11.6, 2.2, m_main, m_trim)
+        add_merlons_along_poly(bm, top_pts, -11.6, m_main, m_trim, 2.6)
         # Upper inner artillery platform
         add_frustum(bm, cx + 2.0, cy + 1.0, -13.5, -10.8, 6.2, 6.0, 12 if lod == 0 else 8, m_main, cap_top=True, top_mat=m_trim)
+        # upper casemate parapet band
+        add_box(bm, cx, cy, -13.5, -13.2, 13.0, 12.0, 0.0, m_trim, m_trim)
 
 
 def build_sv_ivan(bm, lod, m_main, m_dark, m_trim, m_roof):
@@ -455,6 +535,7 @@ def build_sv_ivan(bm, lod, m_main, m_dark, m_trim, m_roof):
     if lod <= 1:
         top_pts = [(cx + (p[0] - cx) * 0.98, cy + (p[1] - cy) * 0.98) for p in pts]
         add_parapet_ring_poly(bm, top_pts, -16.2, -14.4, 2.4, m_main, m_trim)
+        add_merlons_along_poly(bm, top_pts, -14.4, m_main, m_trim, 2.8)
     # Characteristic pitched terracotta garrison roof on the west/harbour wing of Sv. Ivan
     gx, gy = cx - 4.0, cy + 6.0
     add_box(bm, gx, gy, -16.2, -12.8, 12.0, 26.0, math.radians(-10.0), m_main, m_main)
@@ -482,6 +563,7 @@ def build_revelin(bm, lod, m_main, m_dark, m_trim):
     if lod <= 1:
         top_pts = [(cx + (p[0] - cx) * 0.98, cy + (p[1] - cy) * 0.98) for p in pts]
         add_parapet_ring_poly(bm, top_pts, -13.0, -11.2, 2.6, m_main, m_trim)
+        add_merlons_along_poly(bm, top_pts, -11.2, m_main, m_trim, 2.8)
         # Stone bridge causeway connecting Revelin SW face toward Ploče Gate
         add_box(bm, 314.0, -43.0, -34.0, -22.5, 22.0, 5.5, math.radians(38.0), m_main, m_trim)
 
@@ -497,10 +579,17 @@ def build_sv_margarita_and_kase(bm, lod, m_main, m_dark, m_trim, m_cliff):
         cy = sum(p[1] for p in pts_m) / len(pts_m)
         top_pts = [(cx + (p[0] - cx) * 0.98, cy + (p[1] - cy) * 0.98) for p in pts_m]
         add_parapet_ring_poly(bm, top_pts, -14.2, -12.4, 2.0, m_main, m_trim)
+        add_merlons_along_poly(bm, top_pts, -12.4, m_main, m_trim, 2.6)
 
     # Kaše breakwater (way/37407537, 1484, low masonry mole sheltering Old Port)
     pts_k = _ensure_ccw([(p[0], p[1]) for p in FORTS["Kaše"]])
     add_prism_poly(bm, pts_k, SEA_FOOTING, -32.2, m_dark, m_trim, scale_bot=1.12, scale_top=0.98, cap_top=True)
+    if lod <= 1:
+        # low parapet on the seaward rim of the mole
+        kcx = sum(p[0] for p in pts_k) / len(pts_k)
+        kcy = sum(p[1] for p in pts_k) / len(pts_k)
+        ktop = [(kcx + (p[0] - kcx) * 0.985, kcy + (p[1] - kcy) * 0.985) for p in pts_k]
+        add_merlons_along_poly(bm, ktop, -32.2, m_main, m_trim, 4.0)
 
 
 def build_curtain_towers(bm, lod, m_main, m_dark, m_trim, m_roof):
@@ -551,7 +640,19 @@ def build_curtain_towers(bm, lod, m_main, m_dark, m_trim, m_roof):
                 add_poly_face(bm, [v2, v3, va], m_roof)
                 add_poly_face(bm, [v3, v0, va], m_roof)
             elif lod <= 1:
-                add_box(bm, x, y, zt, zt + 1.3, w + 0.3, l + 0.3, yaw, m_trim, m_trim)
+                c, s = math.cos(yaw), math.sin(yaw)
+
+                def tp(lx, ly):
+                    return (x + lx * c - ly * s, y + lx * s + ly * c)
+
+                for lx, ly, wx, wy in (
+                        (0.0, -l * 0.5 + 0.30, w * 0.92, 0.55),
+                        (0.0, l * 0.5 - 0.30, w * 0.92, 0.55),
+                        (-w * 0.5 + 0.30, 0.0, 0.55, l * 0.92),
+                        (w * 0.5 - 0.30, 0.0, 0.55, l * 0.92)):
+                    px, py = tp(lx, ly)
+                    add_box(bm, px, py, zt - 0.30, zt + 1.0, wx, wy, yaw,
+                            m_main, m_trim)
 
 
 def build(mesh, lod):
@@ -580,7 +681,7 @@ def build(mesh, lod):
             half_thick=2.5, batter_out=0.14,
             mat_main=m_main, mat_dark=m_dark, mat_trim=m_trim,
             add_parapet=parapet, add_cordon=cordon,
-            footing_fn=lambda x, y, zg: zg - 18.0,
+            footing_fn=lambda x, y, zg: zg - 18.0, mat_emb=m_emb,
         )
 
     # 2. Lower Outer Landward Forewall / Predziđe (L04 NW, L08 N, L09 NE, L01 & L00 Pile->Bokar)
@@ -594,7 +695,7 @@ def build(mesh, lod):
                 half_thick=1.6, batter_out=0.16,
                 mat_main=m_main, mat_dark=m_dark, mat_trim=m_trim,
                 add_parapet=parapet, add_cordon=False,
-                footing_fn=lambda x, y, zg: zg - 18.0,
+                footing_fn=lambda x, y, zg: zg - 18.0, mat_emb=m_emb,
             )
 
     # 3. Main Seaward Cliff Curtain & Old Port Harbour Wall (L02: Bokar -> South Cliffs -> Sv. Ivan -> Old Port)
@@ -608,7 +709,7 @@ def build(mesh, lod):
         half_thick=2.4, batter_out=0.16,
         mat_main=m_main, mat_dark=m_dark, mat_trim=m_trim,
         add_parapet=parapet, add_cordon=cordon,
-        footing_fn=lambda x, y, zg: SEA_FOOTING,
+        footing_fn=lambda x, y, zg: SEA_FOOTING, mat_emb=m_emb,
     )
 
     # 4. Old Port / St Luke's Bastion Eastern Quay Walls (L10, L11)
@@ -620,7 +721,7 @@ def build(mesh, lod):
             half_thick=1.9, batter_out=0.10,
             mat_main=m_main, mat_dark=m_dark, mat_trim=m_trim,
             add_parapet=parapet, add_cordon=False,
-            footing_fn=lambda x, y, zg: SEA_FOOTING,
+            footing_fn=lambda x, y, zg: SEA_FOOTING, mat_emb=m_emb,
         )
 
     # 5. Monumental Fortresses & Towers

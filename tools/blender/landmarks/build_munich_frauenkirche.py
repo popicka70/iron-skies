@@ -53,11 +53,26 @@ def _gable_roof_x(m, x0, x1, y0, y1, z_eave, z_ridge, mat_roof, mat_gable):
     m.add_faces(st, [(0, 3, 5, 2), (2, 5, 4, 1), (1, 4, 3, 0)], mat_roof)
 
 
-def _pointed_window(m, cx, cy, z0, w, h, nx, ny, mat_void, mat_trim, lod):
+def _face_box(m, cx, cy, z0, z1, u0, u1, nx, ny, depth, mat,
+              top_scale=1.0):
+    """A box projecting from a wall face; (u, z, n) is right-handed."""
+    tx, ty = -ny, nx
+
+    def ring(d, a, b):
+        return [(cx + tx * a + nx * d, cy + ty * a + ny * d, z0),
+                (cx + tx * b + nx * d, cy + ty * b + ny * d, z0),
+                (cx + tx * b + nx * d, cy + ty * b + ny * d, z1),
+                (cx + tx * a + nx * d, cy + ty * a + ny * d, z1)]
+
+    m.prism(ring(0.0, u0, u1),
+            ring(depth, u0 * top_scale, u1 * top_scale), mat)
+
+
+def _pointed_window(m, cx, cy, z0, w, h, nx, ny, mat_void, mat_trim, lod,
+                    off=0.08):
     tx, ty = -ny, nx
     hw = w * 0.5
     spring = z0 + h * 0.80
-    off = 0.08
     pts = [
         (cx - tx * hw + nx * off, cy - ty * hw + ny * off, z0),
         (cx + tx * hw + nx * off, cy + ty * hw + ny * off, z0),
@@ -68,26 +83,79 @@ def _pointed_window(m, cx, cy, z0, w, h, nx, ny, mat_void, mat_trim, lod):
         (cx - tx * hw + nx * off, cy - ty * hw + ny * off, spring),
     ]
     m.add(pts, [(0, 1, 2, 3, 4, 5, 6)], mat_void)
-    if lod == 0:
-        m.beam((cx + nx * 0.12, cy + ny * 0.12, z0),
-               (cx + nx * 0.12, cy + ny * 0.12, z0 + h * 0.94), 0.15, mat_trim, sides=4)
-
-
-def _clock_face(m, cx, cy, cz, r, nx, ny, mat_dial, mat_dark, lod):
-    """Distinctive pale circular tower clock dial with dark inner ring (ref_6.jpg & ref_7.jpg)."""
-    tx, ty = -ny, nx
-    n = (16, 10, 6)[lod]
-    off = 0.10
-    pts = [(cx + nx * off + tx * r * math.cos(math.tau * i / n),
-            cy + ny * off + ty * r * math.cos(math.tau * i / n),
-            cz + r * math.sin(math.tau * i / n)) for i in range(n)]
-    m.add(pts, [tuple(range(n))], mat_dial)
     if lod < 2:
-        r2 = r * 0.62
-        off2 = 0.16
-        pts2 = [(cx + nx * off2 + tx * r2 * math.cos(math.tau * i / n),
-                 cy + ny * off2 + ty * r2 * math.cos(math.tau * i / n),
-                 cz + r2 * math.sin(math.tau * i / n)) for i in range(n)]
+        # moulded stone sill, jambs, mullion and a simple traceried head
+        _face_box(m, cx, cy, z0 - 0.20, z0 + 0.06, -hw - 0.18, hw + 0.18,
+                  nx, ny, 0.24, mat_trim)
+        for s in (-1, 1):
+            _face_box(m, cx, cy, z0, spring, s * hw - 0.02,
+                      s * hw + (0.10 if s > 0 else -0.10), nx, ny, 0.13,
+                      mat_trim)
+        _face_box(m, cx, cy, z0 + 0.04, z0 + h * 0.78, -0.07, 0.07,
+                  nx, ny, 0.10, mat_trim)
+        # hood mould along the two head slopes
+        for s in (-1, 1):
+            a = (cx + tx * s * hw * 0.94 + nx * 0.06,
+                 cy + ty * s * hw * 0.94 + ny * 0.06, spring)
+            b = (cx + nx * 0.06, cy + ny * 0.06, z0 + h + 0.12)
+            m.beam(a, b, 0.18, mat_trim, depth=0.16)
+        if lod == 0:
+            # quatrefoil/oculus tracery block at the head
+            r = max(0.14, hw * 0.20)
+            cz = z0 + h * 0.86
+            ring = [(cx + tx * r * math.cos(math.tau * i / 8) + nx * 0.10,
+                     cy + ty * r * math.cos(math.tau * i / 8) + ny * 0.10,
+                     cz + r * math.sin(math.tau * i / 8)) for i in range(8)]
+            m.add(ring, [tuple(range(8))], mat_trim)
+
+
+def _buttress(m, x, y, nx, ny, z0, z1, width, depth, mat, trim, lod):
+    """Stepped Gothic buttress with two weatherings."""
+    h = z1 - z0
+    _face_box(m, x, y, z0, z0 + h * 0.55, -width * 0.5, width * 0.5,
+              nx, ny, depth, mat)
+    _face_box(m, x, y, z0 + h * 0.55, z0 + h * 0.82, -width * 0.38,
+              width * 0.38, nx, ny, depth * 0.72, mat)
+    _face_box(m, x, y, z0 + h * 0.82, z1, -width * 0.27, width * 0.27,
+              nx, ny, depth * 0.48, mat)
+    if lod < 2:
+        _face_box(m, x, y, z0 + h * 0.53, z0 + h * 0.58, -width * 0.56,
+                  width * 0.56, nx, ny, depth + 0.10, trim)
+        _face_box(m, x, y, z0 + h * 0.80, z0 + h * 0.85, -width * 0.43,
+                  width * 0.43, nx, ny, depth * 0.80, trim)
+
+
+def _clock_face(m, cx, cy, cz, r, nx, ny, mat_dial, mat_dark, mat_gold, lod):
+    """Gilded/patinated clock dial with chapter ring, hands and dark centre."""
+    tx, ty = -ny, nx
+    n = (20, 12, 8)[lod]
+    off = 0.10
+
+    def ring(rr, zoff, off2):
+        return [(cx + nx * off2 + tx * rr * math.cos(math.tau * i / n),
+                 cy + ny * off2 + ty * rr * math.cos(math.tau * i / n),
+                 cz + zoff + rr * math.sin(math.tau * i / n)) for i in range(n)]
+
+    m.add(ring(r, 0.0, off), [tuple(range(n))], mat_dial)
+    if lod < 2:
+        # gold chapter ring (annulus)
+        outer = ring(r, 0.0, off + 0.04)
+        inner = ring(r * 0.80, 0.0, off + 0.04)
+        st = len(m.verts)
+        m.verts.extend(outer + inner)
+        m.add_faces(st, [(i, (i + 1) % n, n + (i + 1) % n, n + i)
+                         for i in range(n)], mat_gold)
+        # hands: hour to 10 o'clock, minute to 2 o'clock
+        for ang, ln in ((math.radians(120), 0.62), (math.radians(60), 0.78)):
+            a = (cx + tx * r * 0.07 * math.cos(ang) + nx * (off + 0.08),
+                 cy + ty * r * 0.07 * math.cos(ang) + ny * (off + 0.08),
+                 cz + r * 0.07 * math.sin(ang))
+            b = (cx + tx * r * ln * math.cos(ang) + nx * (off + 0.08),
+                 cy + ty * r * ln * math.cos(ang) + ny * (off + 0.08),
+                 cz + r * ln * math.sin(ang))
+            m.beam(a, b, 0.16, mat_gold, depth=0.10)
+        r2 = r * 0.52
+        pts2 = ring(r2, 0.0, off + 0.05)
         m.add(pts2, [tuple(range(n))], mat_dark)
 
 
@@ -164,12 +232,31 @@ def _build_tower(m, cx, cy, apex_m, mats, lod):
             for sy in (-1, 1):
                 _box(m, cx + sx * (hw - 1.6) - 0.9, cx + sx * (hw - 1.6) + 0.9,
                      cy + sy * (hw - 1.6) - 0.9, cy + sy * (hw - 1.6) + 0.9, 3.0, 59.0, brick_d)
+        # stepped corner buttresses with two weatherings
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                bx = cx + sx * (hw + 0.12)
+                by = cy + sy * (hw + 0.12)
+                _box(m, bx - 0.62, bx + 0.62, by - 0.62, by + 0.62, 3.0, 23.0, brick)
+                _box(m, bx - 0.50, bx + 0.50, by - 0.50, by + 0.50, 23.0, 37.0, brick)
+                _box(m, bx - 0.39, bx + 0.39, by - 0.39, by + 0.39, 37.0, 58.8, brick)
+                for sz in (22.7, 36.7):
+                    _box(m, bx - 0.66, bx + 0.66, by - 0.66, by + 0.66, sz, sz + 0.30, trim)
 
     # Small arched tower shaft openings on lower faces
     if lod < 2:
         for nx, ny in ((-1, 0), (0, -1), (0, 1)):
             for wz in (18.5, 30.0, 41.5, 52.0):
                 _pointed_window(m, cx + nx * hw, cy + ny * hw, wz, 1.5, 3.2, nx, ny, void, trim, lod)
+        # blind trefoil/pointed arcading bands on the brick shaft
+        for nx, ny in ((-1, 0), (0, -1), (0, 1)):
+            for tier in (5.0, 33.5, 46.0):
+                for k in (-1, 0, 1):
+                    tx, ty = -ny, nx
+                    px = cx + nx * hw + tx * k * 3.9
+                    py = cy + ny * hw + ty * k * 3.9
+                    _pointed_window(m, px, py, tier, 1.45, 3.7, nx, ny,
+                                    brick_d, trim, lod)
 
     # Octagonal upper brick belfry stage (z = 59.2 .. 81.4 m) with sloped corner broaches
     r_oct = 6.75
@@ -182,7 +269,8 @@ def _build_tower(m, cx, cy, apex_m, mats, lod):
     # Four circular clock dials at z = 64.0 m + tall pointed belfry windows + small attic arched windows (ref_7.jpg)
     ap = r_oct * math.cos(math.pi / 8.0)
     for nx, ny in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-        _clock_face(m, cx + nx * ap, cy + ny * ap, 63.8, 2.35, nx, ny, mats["clock_dial"], mats["clock_face"], lod)
+        _clock_face(m, cx + nx * ap, cy + ny * ap, 63.8, 2.35, nx, ny,
+                    mats["clock_dial"], mats["clock_face"], mats["gold"], lod)
         if lod < 2:
             _pointed_window(m, cx + nx * (ap - 0.08), cy + ny * (ap - 0.08), 69.2, 2.5, 6.8, nx, ny, void, trim, lod)
             # Pair of small arched gallery openings right below the dome
@@ -210,12 +298,13 @@ def build(m, lod):
         "brick_dark": material("FrauenkircheBrickDark", (0.16, 0.05, 0.02), 0.94),
         "trim": material("FrauenkircheStoneTrim", (0.36, 0.32, 0.26), 0.89),
         "tile": material("FrauenkircheRoofTile", (0.30, 0.075, 0.022), 0.87),
+        "tile_dark": material("FrauenkircheRoofCourse", (0.19, 0.048, 0.016), 0.91),
         "patch": material("FrauenkirchePatch1944", (0.11, 0.095, 0.08), 0.94),
         "copper": material("FrauenkircheCopperDome", (0.10, 0.27, 0.20), 0.50, metallic=0.38),
         "copper_rib": material("FrauenkircheCopperRib", (0.07, 0.19, 0.14), 0.56, metallic=0.35),
-        "clock_dial": material("FrauenkircheClockDial", (0.60, 0.57, 0.51), 0.78),
+        "clock_dial": material("FrauenkircheClockDial", (0.42, 0.40, 0.355), 0.78),
         "clock_face": material("FrauenkircheClockCenter", (0.08, 0.09, 0.11), 0.75),
-        "gold": material("FrauenkircheGoldOrb", (0.76, 0.58, 0.18), 0.28, metallic=0.86),
+        "gold": material("FrauenkircheGoldOrb", (0.42, 0.315, 0.095), 0.30, metallic=0.84),
         "void": material("FrauenkircheWindow", (0.04, 0.04, 0.05), 0.85),
     }
     brick = mats["brick"]
@@ -230,9 +319,30 @@ def build(m, lod):
 
     # --- 2. Central West Bay between Towers (x = -56.34..-42.1, y = -9.0..+2.8) ---
     _box(m, -56.34, -42.1, -9.0, 2.8, BASE, 36.8, brick)
-    # Recessed west pointed portal + tall central lancet window
-    _pointed_window(m, -56.34, YC, 0.2, 5.4, 9.8, -1, 0, void, trim, lod)
+    # Recessed west pointed portal with stepped archivolts + central lancet
+    if lod < 2:
+        _pointed_window(m, -56.34, YC, 0.1, 6.9, 10.7, -1, 0, brick_d, trim,
+                        lod, off=0.02)
+        _pointed_window(m, -56.34, YC, 0.15, 6.1, 10.2, -1, 0, trim, trim,
+                        lod, off=0.08)
+    _pointed_window(m, -56.34, YC, 0.2, 5.4, 9.8, -1, 0, void, trim, lod,
+                    off=0.14)
     _pointed_window(m, -56.34, YC, 12.8, 4.6, 17.5, -1, 0, void, trim, lod)
+    if lod < 2:
+        # west rose/oculus above the tall lancet
+        cz = 32.2
+        rr = 2.05
+        ring = [(-56.34 - 0.10, YC + rr * math.cos(math.tau * i / 20), cz + rr * math.sin(math.tau * i / 20)) for i in range(20)]
+        ring.reverse()
+        m.add(ring, [tuple(range(20))], mats["gold"])
+        ring2 = [(-56.34 - 0.16, YC + rr * 0.72 * math.cos(math.tau * i / 20), cz + rr * 0.72 * math.sin(math.tau * i / 20)) for i in range(20)]
+        ring2.reverse()
+        m.add(ring2, [tuple(range(20))], void)
+        for k in range(12):
+            a = math.tau * k / 12
+            m.beam((-56.34 - 0.18, YC, cz),
+                   (-56.34 - 0.18, YC + rr * 0.70 * math.cos(a),
+                    cz + rr * 0.70 * math.sin(a)), 0.10, trim, depth=0.09)
     # Steep red-brick west gable rising cleanly between the twin towers to meet the 57.5 m roof ridge
     g_pts = [
         (-56.34, -9.2, 36.6), (-56.34, 2.9, 36.6), (-56.34, YC, 57.5),
@@ -276,6 +386,24 @@ def build(m, lod):
             (16.5, y1p, z1p + 0.14), (2.0, y1p, z1p + 0.14),
         ], [(0, 1, 2, 3)], mats["patch"])
 
+    # Weathered tile courses and ridge cresting on the steep hall roof
+    if lod < 2:
+        tile_d = mats["tile_dark"]
+        for k in range(1, 10):
+            t = k / 10.0
+            ys = -23.60 + t * (YC + 23.60)
+            yn = 17.35 + t * (YC - 17.35)
+            zs = 36.9 + t * (57.5 - 36.9)
+            m.beam((-42.7, ys, zs + 0.05), (35.9, ys, zs + 0.05),
+                   0.17, tile_d, depth=0.11)
+            m.beam((-42.7, yn, zs + 0.05), (35.9, yn, zs + 0.05),
+                   0.17, tile_d, depth=0.11)
+        bx = -41.0
+        while bx < 35.2:
+            m.block(bx, YC, 57.45, 0.62, 0.55, 0.40, trim)
+            m.block(bx, YC, 57.85, 0.30, 0.30, 0.55, trim, top=(0.05, 0.05))
+            bx += 3.1
+
     # Tall slender Gothic pointed windows (22 m tall!) along North & South hall flanks (10 bays)
     if lod < 2:
         for bx in (-36.0, -28.0, -20.0, -12.0, -4.0, 4.0, 12.0, 20.0, 28.0):
@@ -295,6 +423,25 @@ def build(m, lod):
             nx, ny = dy / seg, -dx / seg
             mx, my = 0.5 * (p0[0] + p1[0]), 0.5 * (p0[1] + p1[1])
             _pointed_window(m, mx, my, 10.0, min(3.2, seg * 0.42), 21.5, nx, ny, void, trim, lod)
+
+    # Deep stepped buttresses with weatherings along the hall flanks and apse
+    if lod < 2:
+        for bx in (-40.0, -32.0, -24.0, -16.0, -8.0, 0.0, 8.0, 16.0, 24.0, 32.0):
+            _buttress(m, bx, -23.18, 0, -1, BASE, 35.0, 1.55, 1.05,
+                      brick, trim, lod)
+        for bx in (-40.0, -32.0, -24.0, -16.0, -8.0, 0.0, 8.0):
+            _buttress(m, bx, 16.92, 0, 1, BASE, 35.0, 1.55, 1.05,
+                      brick, trim, lod)
+        for i in range(len(apse_pts) - 1):
+            p0, p1 = apse_pts[i], apse_pts[i + 1]
+            dx, dy = p1[0] - p0[0], p1[1] - p0[1]
+            seg = math.hypot(dx, dy)
+            if seg < 2.0:
+                continue
+            nx, ny = dy / seg, -dx / seg
+            _buttress(m, 0.5 * (p0[0] + p1[0]), 0.5 * (p0[1] + p1[1]),
+                      nx, ny, BASE, 35.5, min(1.4, seg * 0.65), 0.60,
+                      brick, trim, lod)
 
     # --- 4. North-East Sacristy & Annex Wing (matching OSM vertices 28..33: x = +13..+56, y = +16.9..+23.19) ---
     sac_pts = [

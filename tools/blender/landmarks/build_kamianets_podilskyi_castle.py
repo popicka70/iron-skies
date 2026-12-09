@@ -154,6 +154,72 @@ def _poly_centroid(pts):
     return (sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts))
 
 
+def add_oriented_box(m, cx, cy, z0, z1, wx, wy, yaw, mat, taper=1.0):
+    """Axis-oriented box in the horizontal plane (yaw rotates local +X)."""
+    c, s = math.cos(yaw), math.sin(yaw)
+    hx, hy = wx * 0.5, wy * 0.5
+    corners = [(-hx, -hy), (hx, -hy), (hx, hy), (-hx, hy)]
+    bot = [(cx + x * c - y * s, cy + x * s + y * c, z0) for x, y in corners]
+    top = [(cx + (x * c - y * s) * taper, cy + (x * s + y * c) * taper, z1)
+           for x, y in corners]
+    m.prism(bot, top, mat)
+
+
+def add_corbel_ring(m, cx, cy, z0, z1, r, n, mat, lod):
+    """Projecting masonry corbels under a machicolation drum."""
+    if lod >= 2:
+        return
+    for k in range(n):
+        a = math.tau * k / n
+        add_oriented_box(m, cx + math.cos(a) * r, cy + math.sin(a) * r,
+                         z0, z1, 0.95, 0.5, a, mat)
+
+
+def add_shingle_rings(m, cx, cy, r0, z0, z1, segs, mat, lod, rings=4):
+    """Thin overlapping shingle courses up a conical spire."""
+    if lod >= 2:
+        return
+    for k in range(1, rings):
+        z = z0 + (z1 - z0) * k / rings
+        r = r0 * (z1 - z) / (z1 - z0)
+        add_frustum(m, cx, cy, max(0.05, r - 0.04), r + 0.10, z, z + 0.10,
+                    segs, mat, cap_top=False)
+
+
+def add_poly_band(m, pts, z0, z1, mat, scale0=0.972, scale1=1.02):
+    pts = _ensure_ccw(pts)
+    cx, cy = _poly_centroid(pts)
+    lo = [(cx + (x - cx) * scale0, cy + (y - cy) * scale0) for x, y in pts]
+    hi = [(cx + (x - cx) * scale1, cy + (y - cy) * scale1) for x, y in pts]
+    # explicit ring from the inner lower ring to the outer upper ring
+    n = len(pts)
+    for i in range(n):
+        j = (i + 1) % n
+        _quad(m, (lo[i][0], lo[i][1], z0), (lo[j][0], lo[j][1], z0),
+              (hi[j][0], hi[j][1], z1), (hi[i][0], hi[i][1], z1), mat)
+
+
+def add_poly_merlons(m, pts, z_top, mat, lod, count=None):
+    """Open crenellated parapet around a polygonal bastion rim."""
+    if lod >= 2:
+        return
+    pts = _ensure_ccw(pts)
+    for i in range(len(pts)):
+        p0, p1 = pts[i], pts[(i + 1) % len(pts)]
+        dx, dy = p1[0] - p0[0], p1[1] - p0[1]
+        seg = math.hypot(dx, dy)
+        if seg < 1.5:
+            continue
+        n = count or max(2, int(seg // 2.8))
+        yaw = math.atan2(dy, dx)
+        for k in range(n):
+            t = (k + 0.5) / n
+            x = p0[0] + dx * t
+            y = p0[1] + dy * t
+            add_oriented_box(m, x, y, z_top - 0.10, z_top + 1.05,
+                             seg / n * 0.62, 0.55, yaw, mat)
+
+
 def _ensure_ccw(pts):
     area = 0.0
     for i in range(len(pts)):
@@ -217,6 +283,15 @@ def add_pitched_box(m, cx, cy, length, width, yaw_deg, z_bot, z_eave, roof_h,
     for i in range(4):
         j = (i + 1) % 4
         _quad(m, bot[i], bot[j], top[j], top[i], wall_mat)
+    # battered stone plinth at grade and a moulded eaves band
+    pl0 = [to_w(x + (0.35 if x > 0 else -0.35),
+                y + (0.35 if y > 0 else -0.35), z_bot + 8.0)
+           for x, y in corners]
+    pl1 = [to_w(x, y, z_bot + 9.1) for x, y in corners]
+    for i in range(4):
+        j = (i + 1) % 4
+        _quad(m, pl0[i], pl0[j], pl1[j], pl1[i], wall_mat)
+    _quad(m, top[0], top[1], top[2], top[3], wall_mat)
 
     # Pitched hipped/gabled roof with modest eave overhang
     oh = 0.45
@@ -249,6 +324,19 @@ def add_pitched_box(m, cx, cy, length, width, yaw_deg, z_bot, z_eave, roof_h,
                         _quad(m, p0, p1, p2, p3, dark_mat)
                     else:
                         _quad(m, p1, p0, p3, p2, dark_mat)
+                    # pale stone sill and lintel around each window
+                    sxp, syp, _ = to_w(wx, side * (hw + 0.15), 0.0)
+                    add_oriented_box(m, sxp, syp, wz0 - 0.20, wz0 - 0.02,
+                                     1.55, 0.30, rad, wall_mat)
+                    add_oriented_box(m, sxp, syp, wz1 + 0.04, wz1 + 0.24,
+                                     1.55, 0.30, rad, wall_mat)
+        # stone ridge and a chimney on each long roof
+        m.beam(r0, r1, 0.36, wall_mat, depth=0.34)
+        chx, chy, _ = to_w(-hl * 0.55, hw * 0.32, 0.0)
+        add_oriented_box(m, chx, chy, z_eave + roof_h * 0.55,
+                         z_eave + roof_h + 1.35, 0.78, 0.78, rad, wall_mat)
+        add_oriented_box(m, chx, chy, z_eave + roof_h + 1.35,
+                         z_eave + roof_h + 1.55, 0.95, 0.95, rad, wall_mat)
 
 
 def add_frustum(m, cx, cy, r0, r1, z0, z1, segs, mat, cap_top=True):
@@ -296,6 +384,14 @@ def add_round_tower(m, x, y, dz, r, wall_h, style, roof_h, lod,
     shaft_mat = stucco if style == "cone_white" else stone
     add_frustum(m, x, y, r * 1.04, r * 0.96, z_plinth, z_top, segs, shaft_mat, cap_top=(style != "brick_open"))
 
+    # Weathered ashlar string courses up the shaft (straddle the tapered face)
+    if lod < 2:
+        for frac in (0.30, 0.58, 0.84):
+            z = z_plinth + (z_top - z_plinth) * frac
+            rs = r * (1.04 - 0.08 * frac)
+            add_frustum(m, x, y, rs - 0.06, rs + 0.12, z, z + 0.28,
+                        segs, stone_dark, cap_top=False)
+
     # Subtle stone string course / arrow slits at LOD0
     if lod == 0:
         n_slits = 6 if r >= 5.0 else 4
@@ -319,7 +415,14 @@ def add_round_tower(m, x, y, dz, r, wall_h, style, roof_h, lod,
         z_corb = z_top + 0.9
         z_drum = z_corb + 3.1
         add_frustum(m, x, y, r * 0.96, r * 1.12, z_top, z_corb, segs, stone_dark, cap_top=False)
+        add_corbel_ring(m, x, y, z_top - 0.15, z_corb + 0.1, r * 1.02,
+                        max(10, segs), stone_dark, lod)
         add_frustum(m, x, y, r * 1.12, r * 1.14, z_corb, z_drum, segs, brick, cap_top=True)
+        # red-brick machicolation band and stone cordon under the spire
+        add_frustum(m, x, y, r * 1.145, r * 1.145, z_drum - 0.45,
+                    z_drum - 0.10, segs, brick, cap_top=False)
+        add_frustum(m, x, y, r * 1.20, r * 1.20, z_drum, z_drum + 0.22,
+                    segs, stone_dark, cap_top=False)
         # Arched embrasures around red-brick drum (LOD0/LOD1)
         if lod <= 1:
             n_emb = 12 if lod == 0 else 8
@@ -337,13 +440,17 @@ def add_round_tower(m, x, y, dz, r, wall_h, style, roof_h, lod,
         # Tall concave-bell-flared steep conical shingle spire (2 stages for crisp flair)
         z_mid = z_drum + roof_h * 0.20
         z_apex = z_drum + roof_h
+        # stone soffit plugs the drum-to-spire gap so the roof is welded on
+        add_frustum(m, x, y, r * 1.10, r * 1.24, z_drum - 0.35, z_drum - 0.20,
+                    segs, stone_dark, cap_top=False)
         add_frustum(m, x, y, r * 1.24, r * 0.84, z_drum - 0.2, z_mid, segs, roof_slate, cap_top=False)
         add_cone(m, x, y, r * 0.84, z_mid, z_apex, segs, roof_slate)
-        # Finial mast + weathervane flag
+        add_shingle_rings(m, x, y, r * 0.84, z_mid, z_apex, segs,
+                          roof_slate, lod, rings=4)
+        # Finial mast (no flags or banners in the mid-1944 state)
         if lod <= 1:
             add_frustum(m, x, y, 0.14, 0.06, z_apex - 0.3, z_apex + 3.2, 6, iron)
-            _quad(m, (x, y, z_apex + 2.2), (x + 1.3, y, z_apex + 2.4),
-                   (x + 1.3, y, z_apex + 3.0), (x, y, z_apex + 2.9), iron)
+            add_frustum(m, x, y, 0.20, 0.20, z_apex + 1.3, z_apex + 1.55, 6, iron)
 
     elif style == "brick_open":
         # Small watch-turret with projecting red-brick corbelled parapet (roofless)
@@ -356,7 +463,12 @@ def add_round_tower(m, x, y, dz, r, wall_h, style, roof_h, lod,
 
     elif style in ("cone_stone", "cone_white"):
         oh = 1.26 if style == "cone_white" else 1.18
+        # sloped stone soffit grounds the cone on the shaft, then shingle courses
+        add_frustum(m, x, y, r * 0.94, r * oh + 0.08,
+                    z_top - 0.45, z_top - 0.25, segs, stone_dark, cap_top=False)
         add_cone(m, x, y, r * oh, z_top - 0.25, z_top + roof_h, segs, roof_slate)
+        add_shingle_rings(m, x, y, r * oh, z_top - 0.25, z_top + roof_h,
+                          segs, roof_slate, lod, rings=3)
         if lod == 0:
             add_frustum(m, x, y, 0.12, 0.05, z_top + roof_h - 0.2, z_top + roof_h + 1.6, 6, iron)
 
@@ -424,6 +536,30 @@ def add_wall_chain(m, pts, wall_h, wall_w, roofed, lod,
             # Flat stone wall walk top (+z normal: CCW around a_r -> b_r -> b_l -> a_l)
             _quad(m, (ax - nx * hw, ay - ny * hw, zt0), (bx - nx * hw, by - ny * hw, zt1),
                   (bx + nx * hw, by + ny * hw, zt1), (ax + nx * hw, ay + ny * hw, zt0), stone_dark)
+            # crenellated merlons on the open outer parapet
+            if lod < 2:
+                n_mer = max(2, int(seg // 3.4))
+                myaw = math.atan2(dy, dx)
+                for k in range(n_mer):
+                    t = (k + 0.5) / n_mer
+                    zc = z0 + (z1 - z0) * t + wall_h
+                    add_oriented_box(m, x0 + dx * t, y0 + dy * t, zc - 0.10,
+                                     zc + 1.05, seg / n_mer * 0.60, 0.55,
+                                     myaw, stone)
+            # protruding weathered string course on both wall faces
+            if lod < 2:
+                off = hw + 0.07
+                for side in (-1.0, 1.0):
+                    z0m = z0 + wall_h * 0.55
+                    z1m = z1 + wall_h * 0.55
+                    q0 = (ax + nx * off * side, ay + ny * off * side, z0m - 0.16)
+                    q1 = (bx + nx * off * side, by + ny * off * side, z1m - 0.16)
+                    q2 = (bx + nx * off * side, by + ny * off * side, z1m + 0.16)
+                    q3 = (ax + nx * off * side, ay + ny * off * side, z0m + 0.16)
+                    if side < 0:
+                        _quad(m, q0, q1, q2, q3, stone_dark)
+                    else:
+                        _quad(m, q1, q0, q3, q2, stone_dark)
 
         # Loopholes / gunports along longer segments (LOD0)
         if lod == 0 and seg > 8.0:
@@ -512,6 +648,39 @@ def add_zamkovyi_bridge(m, lod, stone, stone_dark, road_mat, dark):
               (ax + nx * (hw_top - parapet_w), ay + ny * (hw_top - parapet_w), zd0),
               road_mat)
 
+        # Recessed tall relieving / flood arches on the battered outer faces
+        if lod <= 1 and seg > 8.0:
+            mx, my = (x0 + x1) * 0.5, (y0 + y1) * 0.5
+            zd_m = (zd0 + zd1) * 0.5
+            aw = min(seg * 0.30, 7.5)
+            z_bot = zd_m - 15.0
+            z_spring = zd_m - 8.0
+            z_top = zd_m - 2.6
+            if z_bot > z_river_foot + 6.0:
+                for side in (-1.0, 1.0):
+                    pts = [(-aw, z_bot), (aw, z_bot), (aw, z_spring),
+                           (0.0, z_top), (-aw, z_spring)]
+                    if side > 0:
+                        pts = list(reversed(pts))
+                    poly = []
+                    for u, zz in pts:
+                        t = (zz - z_river_foot) / max(1.0, zd_m - z_river_foot)
+                        w = hw_bot + (hw_top - hw_bot) * t + 0.07
+                        poly.append((mx + ux * u + nx * w * side,
+                                     my + uy * u + ny * w * side, zz))
+                    m.add(poly, [tuple(range(len(poly)))], dark)
+                    if lod == 0:
+                        for (ua, za), (ub, zb) in zip(pts, pts[1:] + pts[:1]):
+                            ta = (za - z_river_foot) / max(1.0, zd_m - z_river_foot)
+                            tb = (zb - z_river_foot) / max(1.0, zd_m - z_river_foot)
+                            wa = hw_bot + (hw_top - hw_bot) * ta + 0.14
+                            wb = hw_bot + (hw_top - hw_bot) * tb + 0.14
+                            m.beam((mx + ux * ua + nx * wa * side,
+                                    my + uy * ua + ny * wa * side, za),
+                                   (mx + ux * ub + nx * wb * side,
+                                    my + uy * ub + ny * wb * side, zb),
+                                   0.24, stone, depth=0.34)
+
         # Heavy masonry buttress piers + recessed relieving arches (LOD0/LOD1)
         if lod <= 1:
             bw = 1.6
@@ -540,35 +709,50 @@ def add_zamkovyi_bridge(m, lod, stone, stone_dark, road_mat, dark):
                     _quad(m, i1, f1, f2, i2, stone_dark)
                     _quad(m, i3, i2, f2, f3, stone)
 
-            # Flush recessed relieving-arch shadow panel along the battered face (LOD0)
-            if lod == 0 and seg > 12.0:
-                mx, my = (x0 + x1) * 0.5, (y0 + y1) * 0.5
-                zd_m = (zd0 + zd1) * 0.5
-                mz_top = zd_m - 3.2
-                mz_bot = (zg0 + zg1) * 0.5 - 1.5
-                if mz_top > mz_bot + 3.0:
-                    aw = seg * 0.25
-                    # Compute exact wall surface offset at mz_top and mz_bot + 0.12 m proud
-                    t_top = (mz_top - z_river_foot) / max(1.0, zd_m - z_river_foot)
-                    t_bot = (mz_bot - z_river_foot) / max(1.0, zd_m - z_river_foot)
-                    w_top = hw_bot + (hw_top - hw_bot) * t_top + 0.12
-                    w_bot = hw_bot + (hw_top - hw_bot) * t_bot + 0.12
-                    for side in (-1.0, 1.0):
-                        a0 = (mx - ux * aw + nx * w_bot * side, my - uy * aw + ny * w_bot * side, mz_bot)
-                        a1 = (mx + ux * aw + nx * w_bot * side, my + uy * aw + ny * w_bot * side, mz_bot)
-                        a2 = (mx + ux * (aw * 0.80) + nx * w_top * side, my + uy * (aw * 0.80) + ny * w_top * side, mz_top)
-                        a3 = (mx - ux * (aw * 0.80) + nx * w_top * side, my - uy * (aw * 0.80) + ny * w_top * side, mz_top)
-                        if side < 0:
-                            _quad(m, a0, a1, a2, a3, dark)
-                        else:
-                            _quad(m, a1, a0, a3, a2, dark)
+    # Fortified gatehouse where the bridge meets the Smotrych barbican
+    gx, gy = 123.6, 62.6
+    yaw = math.atan2(66.4 - 58.5, 130.7 - 116.2)
+    gz = -14.4
+    add_oriented_box(m, gx, gy, z_river_foot, gz + 1.0, 10.4, 9.8, yaw,
+                     stone, taper=0.88)
+    add_oriented_box(m, gx, gy, gz + 1.0, gz + 8.6, 9.4, 8.8, yaw, stone)
+    if lod < 2:
+        add_oriented_box(m, gx, gy, gz + 2.8, gz + 3.1, 9.6, 9.0, yaw, stone_dark)
+        add_oriented_box(m, gx, gy, gz + 7.9, gz + 8.4, 9.9, 9.3, yaw, stone_dark)
+        cu, su = math.cos(yaw), math.sin(yaw)
+        nu, nv = -su, cu
+        # pointed carriage passage on both faces
+        for side in (-1.0, 1.0):
+            pts = [(-3.4, gz + 0.10), (3.4, gz + 0.10), (3.4, gz + 3.9),
+                   (0.0, gz + 5.1), (-3.4, gz + 3.9)]
+            if side > 0:
+                pts = list(reversed(pts))
+            poly = [(gx + cu * u + nu * 4.55 * side,
+                     gy + su * u + nv * 4.55 * side, zz) for u, zz in pts]
+            m.add(poly, [tuple(range(len(poly)))], dark)
+        # merlons and corbels around the crown
+        for side in (-1.0, 1.0):
+            for k in range(4):
+                u = -3.4 + (k + 0.5) * 1.7
+                add_oriented_box(m, gx + cu * u + nu * 4.55 * side,
+                                 gy + su * u + nv * 4.55 * side,
+                                 gz + 8.6, gz + 9.8, 0.95, 0.6, yaw, stone)
+                v = -3.4 + (k + 0.5) * 1.7
+                add_oriented_box(m, gx + nu * 4.55 * side + cu * v,
+                                 gy + nv * 4.55 * side + su * v,
+                                 gz + 8.6, gz + 9.8, 0.95, 0.6, yaw, stone)
+            for k in range(5):
+                u = -3.8 + k * 1.9
+                add_oriented_box(m, gx + cu * u + nu * 4.75 * side,
+                                 gy + su * u + nv * 4.75 * side,
+                                 gz + 7.9, gz + 8.4, 0.6, 0.7, yaw, stone_dark)
 
 
 def build(m, lod):
     # Linear RGB tuned for midday Godot PBR sun (avoids bright chalky stone)
     stone      = material("PodolianLimestone", (0.27, 0.24, 0.18), roughness=0.92)
     stone_dark = material("CanyonFootStone",   (0.18, 0.16, 0.13), roughness=0.95)
-    stucco     = material("BarracksStucco",    (0.50, 0.48, 0.44), roughness=0.88)
+    stucco     = material("BarracksStucco",    (0.40, 0.38, 0.345), roughness=0.88)
     brick      = material("MachicolationBrick",(0.29, 0.10, 0.06), roughness=0.88)
     roof_slate = material("ShingleSpireRoof",  (0.11, 0.105, 0.10), roughness=0.84)
     roof_brown = material("BastionTileRoof",   (0.19, 0.10, 0.065), roughness=0.86)
@@ -585,12 +769,20 @@ def build(m, lod):
     # Denna Tower (open crenellated masonry, dz = +0.07, h = 15.5 m)
     add_extruded_poly(m, POLY_DENNA, 0.07 - FOOTING, 0.07 + 2.5, stone_dark, cap_top=False)
     add_extruded_poly(m, POLY_DENNA, 0.07 + 2.5, 0.07 + 15.5, stone, cap_top=True, taper=0.97)
+    add_poly_band(m, POLY_DENNA, 0.07 + 7.0, 0.07 + 7.3, stone_dark)
+    add_poly_band(m, POLY_DENNA, 0.07 + 12.0, 0.07 + 12.3, stone_dark)
+    add_poly_merlons(m, POLY_DENNA, 0.07 + 15.5, stone, lod)
     # Nova Zakhidna bastion-tower (open massive D-shaped bastion, dz = +1.11, h = 14.0 m)
     add_extruded_poly(m, POLY_NOVA_ZAKHIDNA, 1.11 - FOOTING, 1.11 + 2.8, stone_dark, cap_top=False)
     add_extruded_poly(m, POLY_NOVA_ZAKHIDNA, 1.11 + 2.8, 1.11 + 14.0, stone, cap_top=True, taper=0.96)
+    add_poly_band(m, POLY_NOVA_ZAKHIDNA, 1.11 + 6.5, 1.11 + 6.8, stone_dark)
+    add_poly_band(m, POLY_NOVA_ZAKHIDNA, 1.11 + 10.8, 1.11 + 11.1, stone_dark)
+    add_poly_merlons(m, POLY_NOVA_ZAKHIDNA, 1.11 + 14.0, stone, lod)
     # Nova Skhidna (Black) Tower (5-sided bastion with hipped brown-shingle roof, dz = -5.59)
     add_extruded_poly(m, POLY_NOVA_SKHIDNA, -5.59 - FOOTING, -5.59 + 2.5, stone_dark, cap_top=False)
     add_extruded_poly(m, POLY_NOVA_SKHIDNA, -5.59 + 2.5, -5.59 + 14.5, stone, cap_top=False, taper=0.97)
+    add_poly_band(m, POLY_NOVA_SKHIDNA, -5.59 + 7.5, -5.59 + 7.8, stone_dark)
+    add_poly_band(m, POLY_NOVA_SKHIDNA, -5.59 + 12.0, -5.59 + 12.3, stone_dark)
     add_poly_roof(m, POLY_NOVA_SKHIDNA, -5.59 + 14.4, -5.59 + 19.6, roof_brown, overhang=0.6)
 
     # 3. Inner curtain walls (roofed wall-walk)
