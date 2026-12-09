@@ -112,32 +112,45 @@ def _win(m, cx, cy, ang, side, u, z0, ww, wh, mats, face_off, *, paired=False, l
 
 
 def _timber_gable_end(m, cx, cy, ang, end_sign, length, width, z_eave, z_ridge,
-                      mats, lod):
-    """Dark Fachwerk framing on a plastered gable end."""
-    if lod > 1:
+                      mats, lod, *, hip=0.0, overhang=0.45):
+    """Dark Fachwerk framing on a true (gabled, never hipped) plaster end wall.
+
+    Every piece is clipped to the triangular gable face so nothing can jut out
+    past the roof slope or the eaves; a hipped roof has no gable end at all.
+    """
+    if lod > 1 or hip > 0.5:
         return
-    r = math.radians(ang)
-    ca, sa = math.cos(r), math.sin(r)
-    ux, uy = ca * end_sign, sa * end_sign
-    nx, ny = -sa * end_sign, ca * end_sign
-    u0 = end_sign * (length * 0.5 + 0.20)
+    hw = width * 0.5 + overhang          # gable-face half-width at the eaves
+    dz = z_ridge - z_eave
+    face_u = end_sign * (length * 0.5 + overhang + 0.02)
+    # vertical studs, shortened so their 0.32 m section stays inside the slope
     for k in (-0.42, -0.14, 0.14, 0.42):
-        px, py = _rot_pt(cx, cy, u0, width * k, ang)
-        ztop = z_eave + (z_ridge - z_eave) * (1.0 - abs(k) / 0.5) * 0.94
-        _rot_box(m, px + nx * 0.10, py + ny * 0.10, 0.32, 0.32, z_eave, ztop,
-                 ang, mats["timber"])
+        y = width * k
+        f_top = 1.0 - (abs(y) + 0.26) / hw
+        if f_top <= 0.02:
+            continue
+        px, py = _rot_pt(cx, cy, face_u, y, ang)
+        _rot_box(m, px, py, 0.32, 0.32, z_eave,
+                 z_eave + dz * min(0.90, f_top), ang, mats["timber"])
+    # horizontal belts span exactly the gable width at their own head height
     for f in (0.30, 0.58):
-        pz = z_eave + (z_ridge - z_eave) * f
-        px, py = _rot_pt(cx, cy, u0, 0.0, ang)
-        _rot_box(m, px + nx * 0.10, py + ny * 0.10, 0.30, width * 0.94,
-                 pz, pz + 0.28, ang, mats["timber"])
+        f_top = f + 0.28 / dz
+        half = hw * (1.0 - f_top) - 0.18
+        if half <= 0.20:
+            continue
+        px, py = _rot_pt(cx, cy, face_u, 0.0, ang)
+        _rot_box(m, px, py, 0.30, half * 2.0, z_eave + dz * f,
+                 z_eave + dz * f + 0.28, ang, mats["timber"])
     if lod == 0:
         for sgn in (-1, 1):
-            p0 = _rot_pt(cx, cy, u0, -width * 0.28 * sgn, ang)
-            p1 = _rot_pt(cx, cy, u0, width * 0.28 * sgn, ang)
-            m.beam((p0[0] + nx * 0.10, p0[1] + ny * 0.10, z_eave + 0.4),
-                   (p1[0] + nx * 0.10, p1[1] + ny * 0.10,
-                    z_eave + (z_ridge - z_eave) * 0.52),
+            y = width * 0.28
+            f_top = min(0.52, 1.0 - (y + 0.30) / hw)
+            if f_top <= 0.05:
+                continue
+            p0 = _rot_pt(cx, cy, face_u, -y * sgn, ang)
+            p1 = _rot_pt(cx, cy, face_u, y * sgn, ang)
+            m.beam((p0[0], p0[1], z_eave + 0.4),
+                   (p1[0], p1[1], z_eave + dz * f_top),
                    0.26, mats["timber"], depth=0.22, sides=4)
 
 
@@ -228,7 +241,7 @@ def _rot_gable_wing(m, cx, cy, length, width, z_base, z_eave, z_ridge, ang_deg,
     if mat_gable is mats["plaster"]:
         for end_sign in (-1, 1):
             _timber_gable_end(m, cx, cy, ang_deg, end_sign, length, width,
-                              z_eave, z_ridge, mats, lod)
+                              z_eave, z_ridge, mats, lod, hip=hip)
 
 
 def _curtain_wall(m, pts_xy, z_top, thickness, mats, *, lod=0):
@@ -251,7 +264,8 @@ def _curtain_wall(m, pts_xy, z_top, thickness, mats, *, lod=0):
             # crenellated battlements: individual merlons with embrasure gaps
             n = max(1, int(seg / 2.6))
             for k in range(n):
-                u = -0.5 + (k + 0.5) / n
+                # every merlon sits between (x0, y0) and (x1, y1), never before
+                u = (k + 0.5) / n
                 px, py = x0 + dx * u, y0 + dy * u
                 _rot_box(m, px, py, 1.35, thickness + 0.62, z_top + 0.75, z_top + 1.75,
                          ang, mats["stone_dark"])

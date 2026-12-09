@@ -381,19 +381,64 @@ def build(m, lod):
         ]
         m.prism(c_low, c_mid, cliff)
         m.prism(c_mid, c_top, stone)
+
+        # battered offsets of the two skirt stages (negative = into the rock)
+        def inner_off(z):
+            if z <= -4.0:
+                return -0.8 + 0.2 * (z - BASE) / (-4.0 - BASE)
+            return -0.6 + 0.2 * (z + 4.0) / 6.0
+
+        def outer_off(z):
+            if z <= -4.0:
+                return 1.6 - 0.7 * (z - BASE) / (-4.0 - BASE)
+            return 0.9 - 0.4 * (z + 4.0) / 6.0
+
+        # lod0 bastion buttresses: buried 0.35 m in the rock, 0.55 m proud of
+        # its face so no buttress plane can ever graze the bastion surface
+        buttresses = []
+        if lod == 0 and L >= 12.0:
+            bw0 = min(1.9, 0.30 * L - 0.25)
+            bw1 = min(1.25, bw0 * 0.68)
+            for u in (0.3, 0.7):
+                buttresses.append((u, bw0, bw1))
+
+        # strata bands stop short of each buttress (clean step, no coplanar)
+        # and 0.25 m short of the segment ends so no band end face shares a
+        # vertical plane with the curtain prism end faces at a corner
+        edge = 0.25 / L
+        spans = [(edge, 1.0 - edge)]
+        if buttresses:
+            spans = []
+            cursor = edge
+            for u, bw0, _bw1 in buttresses:
+                t0 = max(edge, u - (bw0 + 0.30) / L)
+                t1 = min(1.0 - edge, u + (bw0 + 0.30) / L)
+                if t0 > cursor + 0.05:
+                    spans.append((cursor, t0))
+                cursor = max(cursor, t1)
+            if cursor < 1.0 - edge - 0.05:
+                spans.append((cursor, 1.0 - edge))
+
         if lod < 2:
             # weathered granite strata bands and a low embrasured sea-wall parapet
-            for zz in (-15.0, -11.0, -7.0, -3.0):
-                band0 = [
-                    (p0[0] - nx * (0.8 - 0.16 * (zz - BASE) / 16.0) - nx * 0.02,
-                     p0[1] - ny * (0.8 - 0.16 * (zz - BASE) / 16.0) - ny * 0.02, zz),
-                    (p1[0] - nx * (0.8 - 0.16 * (zz - BASE) / 16.0) - nx * 0.02,
-                     p1[1] - ny * (0.8 - 0.16 * (zz - BASE) / 16.0) - ny * 0.02, zz),
-                    (p1[0] + nx * 1.5, p1[1] + ny * 1.5, zz),
-                    (p0[0] + nx * 1.5, p0[1] + ny * 1.5, zz),
-                ]
-                band1 = [(x, y, zz + (0.55 if lod == 0 else 0.45)) for x, y, _ in band0]
-                m.prism(band0, band1, mats["cliff_pale"] if (zz // 4) % 2 else cliff)
+            band_zs = (-15.0, -11.0, -7.0, -3.0) if lod == 0 else (-17.0, -9.0)
+            band_h = 0.55 if lod == 0 else 0.45
+            for zz in band_zs:
+                mid = zz + band_h * 0.5
+                bi = inner_off(mid) + 0.25      # buried inside the skirt
+                bo = outer_off(mid) + 0.32      # >= 0.30 m proud of its face
+                for ta, tb in spans:
+                    ax, ay = p0[0] + dx * ta, p0[1] + dy * ta
+                    bx2, by2 = p0[0] + dx * tb, p0[1] + dy * tb
+                    band0 = [
+                        (ax + nx * bi, ay + ny * bi, zz),
+                        (bx2 + nx * bi, by2 + ny * bi, zz),
+                        (bx2 + nx * bo, by2 + ny * bo, zz),
+                        (ax + nx * bo, ay + ny * bo, zz),
+                    ]
+                    band1 = [(x, y, zz + band_h) for x, y, _ in band0]
+                    m.prism(band0, band1,
+                            mats["cliff_pale"] if (zz // 4) % 2 else cliff)
             if lod == 0:
                 # sea-wall gun embrasures along the fjord (+Y) face
                 for k in range(1, 4):
@@ -402,19 +447,20 @@ def build(m, lod):
                     _window(m, px, py, dx / L, dy / L, nx, ny, 0.1, 0.7, 1.5, mats,
                             mullion=False)
                 # battered bastion buttresses projecting from the cliff face
-                if L > 3.0:
-                    for u in (0.3, 0.7):
-                        bx, by = p0[0] + dx * u + nx * 0.7, p0[1] + dy * u + ny * 0.7
-                        m.prism(
-                            [(bx - (dx / L) * 1.9 - nx * 0.6, by - (dy / L) * 1.9 - ny * 0.6, -14.0),
-                             (bx + (dx / L) * 1.9 - nx * 0.6, by + (dy / L) * 1.9 - ny * 0.6, -14.0),
-                             (bx + (dx / L) * 1.9 + nx * 1.1, by + (dy / L) * 1.9 + ny * 1.1, -14.0),
-                             (bx - (dx / L) * 1.9 + nx * 1.1, by - (dy / L) * 1.9 + ny * 1.1, -14.0)],
-                            [(bx - (dx / L) * 1.2 - nx * 0.1, by - (dy / L) * 1.2 - ny * 0.1, 0.8),
-                             (bx + (dx / L) * 1.2 - nx * 0.1, by + (dy / L) * 1.2 - ny * 0.1, 0.8),
-                             (bx + (dx / L) * 1.2 + nx * 0.5, by + (dy / L) * 1.2 + ny * 0.5, 0.8),
-                             (bx - (dx / L) * 1.2 + nx * 0.5, by - (dy / L) * 1.2 + ny * 0.5, 0.8)],
-                            mats["cliff"])
+                for u, bw0, bw1 in buttresses:
+                    bx, by = p0[0] + dx * u, p0[1] + dy * u
+
+                    def bring(z, w):
+                        bi = inner_off(z) + 0.35
+                        bo = outer_off(z) + 0.55
+                        return [
+                            (bx - dx / L * w + nx * bi, by - dy / L * w + ny * bi, z),
+                            (bx + dx / L * w + nx * bi, by + dy / L * w + ny * bi, z),
+                            (bx + dx / L * w + nx * bo, by + dy / L * w + ny * bo, z),
+                            (bx - dx / L * w + nx * bo, by - dy / L * w + ny * bo, z),
+                        ]
+
+                    m.prism(bring(-14.0, bw0), bring(0.8, bw1), mats["cliff"])
 
     # courtyard paved floor slab at z = 0.0 (keeps headland solid beneath courtyard)
     m.block(5.0, 2.0, -4.0, 54.0, 28.0, 4.1, stone)
