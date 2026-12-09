@@ -9,13 +9,14 @@ namespace IronSkies.Game;
 /// <summary>Render-only telemetry for individual fighter instrument fits.</summary>
 internal sealed class FighterCockpit
 {
-    private enum Fit { Bf109, Fw190, Mustang, Thunderbolt, Typhoon, Me262, Lightning, Mosquito, Bf110 }
+    private enum Fit { Bf109, Fw190, Mustang, Thunderbolt, Typhoon, Me262, Lightning, Mosquito, Bf110, Ar234 }
 
     internal const float Me262EyeAft = 0.56f;
     internal const float Me262EyeHeight = 0.747f;
     internal static readonly Vector3 LightningEye = new(0, 0.74f, -0.27f);
     internal static readonly Vector3 MosquitoEye = new(-0.238f, 0.85f, -0.905f);
     internal static readonly Vector3 Bf110Eye = new(0.0f, 0.905f, -1.040f);
+    internal static readonly Vector3 Ar234Eye = new(0.0f, 0.160f, -3.250f);
 
     private static readonly double[] SpeedMarks = [100, 150, 200, 300, 400, 500, 600, 700, 750];
     private static readonly float[] SpeedAngles = [-144, -132, -110, -60, -8, 44, 94, 132, 150];
@@ -119,6 +120,7 @@ internal sealed class FighterCockpit
             "p38j" => (Fit.Lightning, "P-38J-25"),
             "mosquito-fb6" => (Fit.Mosquito, "Mosquito FB VI"),
             "bf110-g4" => (Fit.Bf110, "Bf 110 G-4"),
+            "ar234-b2" => (Fit.Ar234, "Ar 234 B-2"),
             _ => throw new ArgumentOutOfRangeException(nameof(aircraftId), aircraftId, "No fighter cockpit fit"),
         };
         string path = $"res://assets/aircraft/{aircraftId}/model/{aircraftId}_cockpit.glb";
@@ -136,7 +138,7 @@ internal sealed class FighterCockpit
             Fit.Mustang => [.. CommonMovingNodes, .. MustangMovingNodes],
             Fit.Thunderbolt => [.. CommonMovingNodes, .. ThunderboltMovingNodes],
             Fit.Typhoon => [.. CommonMovingNodes, .. TyphoonMovingNodes],
-            Fit.Me262 => Me262MovingNodes,
+            Fit.Me262 or Fit.Ar234 => Me262MovingNodes,
             Fit.Lightning or Fit.Mosquito or Fit.Bf110 => PistonTwinMovingNodes,
             _ => CommonMovingNodes,
         };
@@ -214,6 +216,7 @@ internal sealed class FighterCockpit
             Fit.Lightning => LightningEye + new Vector3(0.0f, -0.14f, -0.28f),
             Fit.Mosquito => MosquitoEye + new Vector3(0.0f, -0.14f, -0.28f),
             Fit.Bf110 => Bf110Eye + new Vector3(0.0f, -0.14f, -0.28f),
+            Fit.Ar234 => Ar234Eye + new Vector3(0.0f, -0.14f, -0.28f),
             _ => new Vector3(0.0f, 0.58f, -0.16f),
         };
         SpitfireCockpit.CockpitLightingRig lightingRig =
@@ -357,6 +360,7 @@ internal sealed class FighterCockpit
             Fit.Mosquito => Interpolate(ias * 1.94384449, RafSpeedMarks, RafSpeedAngles),
             Fit.Fw190 => Linear(ias * 3.6, 0, 900, 0, 432),
             Fit.Me262 => Linear(ias * 3.6, 0, 1000, -150, 150),
+            Fit.Ar234 => Linear(ias * 3.6, 0, 900, -150, 150),
             _ => Interpolate(ias * 3.6, SpeedMarks, SpeedAngles),
         });
         const double FeetPerMetre = 3.280839895;
@@ -383,6 +387,26 @@ internal sealed class FighterCockpit
 
         _gearUp.EmissionEnabled = sim.GearPosition <= 0.005;
         _gearDown.EmissionEnabled = sim.GearPosition >= 0.995;
+        if (_fit == Fit.Ar234)
+        {
+            SetAngle("NeedleRpmLeft", Linear(sim.EngineRpmAt(0), 0, 10000));
+            SetAngle("NeedleRpmRight", Linear(sim.EngineRpmAt(1), 0, 10000));
+            if (sim.EngineExhaustGasTempAt(0) is double left)
+            {
+                SetAngle("NeedleGasTempLeft", Linear(left, 0, 1000));
+            }
+            if (sim.EngineExhaustGasTempAt(1) is double right)
+            {
+                SetAngle("NeedleGasTempRight", Linear(right, 0, 1000));
+            }
+            float fractionAngle = Linear(sim.State.FuelKg / sim.Definition.FuelMassKg, 0, 1);
+            SetAngle("NeedleFuelFront", fractionAngle);
+            SetAngle("NeedleFuelRear", fractionAngle);
+            SetAngle("NeedleStabiliser", Linear(controls.TrimElevator, -1, 1, -65, 65));
+            SetAngle("NeedleRudderTrim", Linear(controls.TrimRudder, -1, 1, -65, 65));
+            return;
+        }
+
         if (_fit == Fit.Me262)
         {
             SetAngle("NeedleRpmLeft", Linear(sim.EngineRpmAt(0), 0, 12000));
