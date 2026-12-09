@@ -64,6 +64,7 @@ public sealed partial class MultiplayerMain : Node3D
     private bool _prevJettison;
 
     private TerrainWorld _terrain = null!;
+    private StructureStreamer? _structures;
     private OsmDetail _osm = null!;
     private Cloudscape? _clouds;
     private PrecipitationController? _precipitation;
@@ -467,6 +468,7 @@ public sealed partial class MultiplayerMain : Node3D
         {
             _structureObstacles.DamageReader = _clientDestructionState;
         }
+        _structures?.SetDestructionState(_clientDestructionState);
 
         _clientDestructionSync = new DestructionClientSync(_clientDestructionState);
         if (_destructionNetTest)
@@ -622,6 +624,8 @@ public sealed partial class MultiplayerMain : Node3D
         _terrain.SetFocus(SimBridge.ToGodot(_localSim.State.Position));
         ulong osmStart = Time.GetTicksUsec();
         _osm.SetFocus(
+            _localSim.State.Position.X, _localSim.State.Position.Y);
+        _structures?.SetFocus(
             _localSim.State.Position.X, _localSim.State.Position.Y);
         double osmMilliseconds = (Time.GetTicksUsec() - osmStart) / 1000.0;
         if (osmMilliseconds > 16.0)
@@ -1046,6 +1050,8 @@ public sealed partial class MultiplayerMain : Node3D
                 _combat.Bind(_localSim);
             _terrain.Prewarm(SimBridge.ToGodot(localState.Position));
             _osm.SetFocus(
+                localState.Position.X, localState.Position.Y, immediate: true);
+            _structures?.SetFocus(
                 localState.Position.X, localState.Position.Y, immediate: true);
             _camera.GlobalPosition = _playerVisual.GlobalPosition
                 + new Vector3(0, 12, 40);
@@ -1557,7 +1563,23 @@ public sealed partial class MultiplayerMain : Node3D
                 environment.FogSkyAffect);
         }
         _worldRoot.AddChild(_terrain);
-        _osm = new OsmDetail { Globe = _renderOrigin.Globe };
+        _structures = new StructureStreamer
+        {
+            Name = "Structures",
+            Globe = _renderOrigin.Globe,
+        };
+        if (!HasFlag("--no-structures"))
+        {
+            _structures.Build(_map);
+        }
+        _worldRoot.AddChild(_structures);
+        _osm = new OsmDetail
+        {
+            SkipBuildings = _structures.IsEnabled,
+            SkipRoads = _structures.HasNetwork,
+            SkipWoods = _globe,
+            Globe = _renderOrigin.Globe,
+        };
         LoadingScreen.Step("Laying roads and railways");
         _osm.Build(_map, _terrainOsmPath);
         _worldRoot.AddChild(_osm);

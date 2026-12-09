@@ -27,19 +27,34 @@ public static class StructureKit
     private readonly struct V
     {
         public readonly float X;
+        public readonly float Y;
         public readonly float Z;
         public readonly Level Level;
         public readonly float Inset;
         public readonly float Rise;
+        public readonly bool Custom;
 
         public V(float x, float z, Level level = Level.Eave, float inset = 0.0f,
             float rise = 0.0f)
         {
             X = x;
+            Y = level == Level.Ground ? 0.0f : 1.0f;
             Z = z;
             Level = level;
             Inset = inset;
             Rise = rise;
+            Custom = false;
+        }
+
+        private V(float x, float y, float z, float uv2X)
+        {
+            X = x;
+            Y = y;
+            Z = z;
+            Level = y <= 0.0f ? Level.Ground : Level.Eave;
+            Inset = uv2X;
+            Rise = 0.0f;
+            Custom = true;
         }
 
         public static V Roof(float x, float z, float rise, float inset = 0.0f) =>
@@ -47,13 +62,18 @@ public static class StructureKit
 
         public static V Ground(float x, float z) => new(x, z, Level.Ground);
 
-        public Vector3 Position => new(X, Level == Level.Ground ? 0.0f : 1.0f, Z);
+        public static V At(float x, float y, float z, float uv2X = 0.0f) =>
+            new(x, y, z, uv2X);
+
+        public Vector3 Position => new(X, Y, Z);
 
         // Placeholder shape (roof height 0.5, inset 0.25) to get face normals.
-        public Vector3 Preview => new(
-            Inset > 0.0f ? Math.Sign(X) * Math.Max(Math.Abs(X) - Inset * 0.25f, 0.0f) : X,
-            Level == Level.Ground ? 0.0f : 1.0f + Rise * 0.5f,
-            Z);
+        public Vector3 Preview => Custom
+            ? new Vector3(X, Y, Z)
+            : new Vector3(
+                Inset > 0.0f ? Math.Sign(X) * Math.Max(Math.Abs(X) - Inset * 0.25f, 0.0f) : X,
+                Level == Level.Ground ? 0.0f : 1.0f + Rise * 0.5f,
+                Z);
     }
 
     private sealed class Builder
@@ -248,5 +268,227 @@ public static class StructureKit
             StructureCell.Roof.Barrel => Math.Min(width * 0.32f, 14.0f),
             _ => 0.0f,
         };
+    }
+
+    /// <summary>
+    /// Builds all project-original procedural damaged unit kit meshes (spec 0022 D4.1),
+    /// indexed by <see cref="DamagedMeshKind"/> (slot 0 unused, 1..3 populated).
+    /// </summary>
+    public static ArrayMesh[] BuildDamagedAll()
+    {
+        var meshes = new ArrayMesh[4];
+        meshes[(int)DamagedMeshKind.GuttedShell] = BuildDamaged(DamagedMeshKind.GuttedShell);
+        meshes[(int)DamagedMeshKind.RubbleMound] = BuildDamaged(DamagedMeshKind.RubbleMound);
+        meshes[(int)DamagedMeshKind.RuinedTower] = BuildDamaged(DamagedMeshKind.RuinedTower);
+        return meshes;
+    }
+
+    public static ArrayMesh BuildDamaged(DamagedMeshKind kind)
+    {
+        var b = new Builder();
+        switch (kind)
+        {
+            case DamagedMeshKind.GuttedShell:
+                BuildGuttedShell(b);
+                break;
+            case DamagedMeshKind.RubbleMound:
+                BuildRubbleMound(b);
+                break;
+            case DamagedMeshKind.RuinedTower:
+                BuildRuinedTower(b);
+                break;
+            default:
+                b.Walls();
+                break;
+        }
+
+        return b.Commit();
+    }
+
+    private static void BuildGuttedShell(Builder b)
+    {
+        // Roofless hollow masonry shell with stepped horizontal brick-course parapets
+        // (max y = 0.84 to match ObstacleBox gutted collision height) and a blown-out
+        // breach on the +Z side.
+        ReadOnlySpan<(float t, float h)> side0 = stackalloc (float, float)[] // -Z
+        {
+            (-1.00f, 0.78f), (-0.42f, 0.78f), (-0.30f, 0.58f), (0.32f, 0.58f), (0.44f, 0.74f), (1.00f, 0.74f),
+        };
+        ReadOnlySpan<(float t, float h)> side1 = stackalloc (float, float)[] // +X
+        {
+            (-1.00f, 0.74f), (-0.45f, 0.74f), (-0.32f, 0.84f), (0.28f, 0.84f), (0.40f, 0.60f), (1.00f, 0.60f),
+        };
+        ReadOnlySpan<(float t, float h)> side2 = stackalloc (float, float)[] // +Z (breach)
+        {
+            (-1.00f, 0.60f), (-0.65f, 0.60f), (-0.50f, 0.28f), (0.45f, 0.26f), (0.60f, 0.56f), (1.00f, 0.56f),
+        };
+        ReadOnlySpan<(float t, float h)> side3 = stackalloc (float, float)[] // -X
+        {
+            (-1.00f, 0.56f), (-0.38f, 0.56f), (-0.25f, 0.80f), (0.35f, 0.80f), (0.48f, 0.78f), (1.00f, 0.78f),
+        };
+        BuildSteppedHollowShell(b, outerHalf: 0.50f, innerHalf: 0.41f, floorY: 0.14f,
+            centerHumpY: 0.24f, rimUv2X: -0.60f, side0, side1, side2, side3);
+    }
+
+    private static void BuildRuinedTower(Builder b)
+    {
+        // Shattered truncated church/clock tower stub with stepped masonry top (max y = 0.56).
+        ReadOnlySpan<(float t, float h)> side0 = stackalloc (float, float)[]
+        {
+            (-1.00f, 0.54f), (-0.30f, 0.54f), (-0.15f, 0.42f), (0.45f, 0.42f), (0.60f, 0.48f), (1.00f, 0.48f),
+        };
+        ReadOnlySpan<(float t, float h)> side1 = stackalloc (float, float)[]
+        {
+            (-1.00f, 0.48f), (-0.40f, 0.48f), (-0.25f, 0.32f), (0.35f, 0.32f), (0.50f, 0.38f), (1.00f, 0.38f),
+        };
+        ReadOnlySpan<(float t, float h)> side2 = stackalloc (float, float)[]
+        {
+            (-1.00f, 0.38f), (-0.35f, 0.38f), (-0.20f, 0.46f), (0.35f, 0.46f), (0.50f, 0.40f), (1.00f, 0.40f),
+        };
+        ReadOnlySpan<(float t, float h)> side3 = stackalloc (float, float)[]
+        {
+            (-1.00f, 0.40f), (-0.45f, 0.40f), (-0.30f, 0.56f), (0.40f, 0.56f), (0.55f, 0.54f), (1.00f, 0.54f),
+        };
+        BuildSteppedHollowShell(b, outerHalf: 0.50f, innerHalf: 0.36f, floorY: 0.18f,
+            centerHumpY: 0.26f, rimUv2X: -0.65f, side0, side1, side2, side3);
+    }
+
+    private static void BuildSteppedHollowShell(Builder b, float outerHalf, float innerHalf,
+        float floorY, float centerHumpY, float rimUv2X,
+        ReadOnlySpan<(float t, float h)> side0,
+        ReadOnlySpan<(float t, float h)> side1,
+        ReadOnlySpan<(float t, float h)> side2,
+        ReadOnlySpan<(float t, float h)> side3)
+    {
+        for (int side = 0; side < 4; side++)
+        {
+            ReadOnlySpan<(float t, float h)> prof = side switch
+            {
+                0 => side0,
+                1 => side1,
+                2 => side2,
+                _ => side3,
+            };
+            for (int s = 0; s < prof.Length - 1; s++)
+            {
+                float t0 = prof[s].t;
+                float t1 = prof[s + 1].t;
+                float h0 = prof[s].h;
+                float h1 = prof[s + 1].h;
+
+                (float ox0, float oz0, float ix0, float iz0) = ShellPoint(side, t0, outerHalf, innerHalf);
+                (float ox1, float oz1, float ix1, float iz1) = ShellPoint(side, t1, outerHalf, innerHalf);
+
+                // Outer wall (top edge slightly charred via -0.25 at high vertices? No, keep 0.0
+                // for clean palette; shader applies parapet soot directly from scorch).
+                b.Quad(
+                    V.At(ox0, 0.0f, oz0, 0.0f),
+                    V.At(ox1, 0.0f, oz1, 0.0f),
+                    V.At(ox1, h1, oz1, 0.0f),
+                    V.At(ox0, h0, oz0, 0.0f));
+
+                // Inner wall (UV2.x = -1 chars the burned-out interior).
+                b.Quad(
+                    V.At(ix1, floorY, iz1, -1.0f),
+                    V.At(ix0, floorY, iz0, -1.0f),
+                    V.At(ix0, h0, iz0, -1.0f),
+                    V.At(ix1, h1, iz1, -1.0f));
+
+                // Fractured masonry parapet top rim.
+                b.Quad(
+                    V.At(ox0, h0, oz0, rimUv2X),
+                    V.At(ox1, h1, oz1, rimUv2X),
+                    V.At(ix1, h1, iz1, rimUv2X),
+                    V.At(ix0, h0, iz0, rimUv2X));
+            }
+        }
+
+        // Charred rubble floor inside the hollow core.
+        V c = V.At(0.0f, centerHumpY, 0.0f, -1.0f);
+        V f0 = V.At(-innerHalf, floorY, -innerHalf, -1.0f);
+        V f1 = V.At(innerHalf, floorY, -innerHalf, -1.0f);
+        V f2 = V.At(innerHalf, floorY, innerHalf, -1.0f);
+        V f3 = V.At(-innerHalf, floorY, innerHalf, -1.0f);
+        b.Triangle(f0, f1, c);
+        b.Triangle(f1, f2, c);
+        b.Triangle(f2, f3, c);
+        b.Triangle(f3, f0, c);
+    }
+
+    private static (float ox, float oz, float ix, float iz) ShellPoint(
+        int side, float t, float outerHalf, float innerHalf)
+    {
+        // Clamp inner coordinates so corner segments never overlap or pinch.
+        float it = Math.Clamp(t * outerHalf, -innerHalf, innerHalf);
+        float ot = t * outerHalf;
+        return side switch
+        {
+            0 => (ot, -outerHalf, it, -innerHalf),
+            1 => (outerHalf, ot, innerHalf, it),
+            2 => (-ot, outerHalf, -it, innerHalf),
+            _ => (-outerHalf, -ot, -innerHalf, -it),
+        };
+    }
+
+    private static void BuildRubbleMound(Builder b)
+    {
+        // Multi-faceted low bevelled rubble mound with outer ash skirt + integrated corner wall stubs.
+        ReadOnlySpan<(float x, float z)> skirt = stackalloc (float, float)[]
+        {
+            (-0.50f, -0.50f), (0.00f, -0.50f), (0.50f, -0.50f), (0.50f, 0.00f),
+            (0.50f, 0.50f), (0.00f, 0.50f), (-0.50f, 0.50f), (-0.50f, 0.00f),
+        };
+        ReadOnlySpan<(float x, float y, float z)> mid = stackalloc (float, float, float)[]
+        {
+            (-0.44f, 0.28f, -0.44f), (0.02f, 0.36f, -0.45f), (0.44f, 0.26f, -0.44f), (0.45f, 0.38f, -0.02f),
+            (0.44f, 0.30f, 0.44f), (-0.02f, 0.34f, 0.45f), (-0.44f, 0.28f, 0.44f), (-0.45f, 0.36f, 0.02f),
+        };
+        ReadOnlySpan<(float x, float y, float z)> ridge = stackalloc (float, float, float)[]
+        {
+            (-0.30f, 0.66f, -0.28f), (0.04f, 0.80f, -0.32f), (0.30f, 0.60f, -0.26f), (0.30f, 0.74f, 0.04f),
+            (0.28f, 0.68f, 0.30f), (-0.04f, 0.58f, 0.32f), (-0.30f, 0.76f, 0.28f), (-0.30f, 0.64f, -0.02f),
+        };
+        V peak = V.At(0.04f, 0.94f, -0.04f, -0.15f);
+
+        for (int i = 0; i < 8; i++)
+        {
+            int j = (i + 1) % 8;
+            V s0 = V.At(skirt[i].x, 0.0f, skirt[i].z, -0.55f);
+            V s1 = V.At(skirt[j].x, 0.0f, skirt[j].z, -0.55f);
+            V m0 = V.At(mid[i].x, mid[i].y, mid[i].z, -0.35f);
+            V m1 = V.At(mid[j].x, mid[j].y, mid[j].z, -0.35f);
+            V r0 = V.At(ridge[i].x, ridge[i].y, ridge[i].z, -0.15f);
+            V r1 = V.At(ridge[j].x, ridge[j].y, ridge[j].z, -0.15f);
+            b.Quad(s0, s1, m1, m0);
+            b.Quad(m0, m1, r1, r0);
+            b.Triangle(r0, r1, peak);
+        }
+
+        // Two broken corner masonry stubs anchored directly into the rubble shoulders.
+        AddCornerStub(b, +0.43f, +0.43f, -0.20f, -0.18f, cornerH: 0.96f, legAH: 0.64f, legBH: 0.56f, thick: 0.07f);
+        AddCornerStub(b, -0.43f, -0.43f, +0.18f, +0.20f, cornerH: 0.88f, legAH: 0.54f, legBH: 0.60f, thick: 0.07f);
+    }
+
+    private static void AddCornerStub(Builder b, float cx, float cz, float dx, float dz,
+        float cornerH, float legAH, float legBH, float thick)
+    {
+        float sx = MathF.Sign(dx);
+        float sz = MathF.Sign(dz);
+        float ix = cx + sx * thick;
+        float iz = cz + sz * thick;
+        float ax = cx + dx;
+        float bz = cz + dz;
+
+        // Leg along X
+        b.Quad(V.At(cx, 0.0f, cz, 0.0f), V.At(ax, 0.0f, cz, 0.0f), V.At(ax, legAH, cz, 0.0f), V.At(cx, cornerH, cz, 0.0f));
+        b.Quad(V.At(ax, 0.0f, iz, -0.65f), V.At(cx, 0.0f, iz, -0.65f), V.At(cx, cornerH, iz, -0.65f), V.At(ax, legAH, iz, -0.65f));
+        b.Quad(V.At(cx, cornerH, cz, -0.55f), V.At(ax, legAH, cz, -0.55f), V.At(ax, legAH, iz, -0.55f), V.At(cx, cornerH, iz, -0.55f));
+        b.Quad(V.At(ax, 0.0f, cz, -0.55f), V.At(ax, 0.0f, iz, -0.55f), V.At(ax, legAH, iz, -0.55f), V.At(ax, legAH, cz, -0.55f));
+
+        // Leg along Z
+        b.Quad(V.At(cx, 0.0f, bz, 0.0f), V.At(cx, 0.0f, cz, 0.0f), V.At(cx, cornerH, cz, 0.0f), V.At(cx, legBH, bz, 0.0f));
+        b.Quad(V.At(ix, 0.0f, cz, -0.65f), V.At(ix, 0.0f, bz, -0.65f), V.At(ix, legBH, bz, -0.65f), V.At(ix, cornerH, cz, -0.65f));
+        b.Quad(V.At(cx, legBH, bz, -0.55f), V.At(cx, cornerH, cz, -0.55f), V.At(ix, cornerH, cz, -0.55f), V.At(ix, legBH, bz, -0.55f));
+        b.Quad(V.At(cx, 0.0f, bz, -0.55f), V.At(ix, 0.0f, bz, -0.55f), V.At(ix, legBH, bz, -0.55f), V.At(cx, legBH, bz, -0.55f));
     }
 }
