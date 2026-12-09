@@ -71,7 +71,7 @@ public sealed partial class CombatVisual : Node3D
     /// <see cref="ImmediateMesh"/> rebuild + per-round pool rescans cost ~6x frame time).
     /// </summary>
     private MultiMesh _tracers = null!;
-    private StandardMaterial3D _tracerMaterial = null!;
+    private MultiMeshInstance3D _tracersNode = null!;
     private MultiMesh? _spitfireTracers;
     private MultiMeshInstance3D? _spitfireTracersNode;
     private int _tracerCount;
@@ -82,40 +82,65 @@ public sealed partial class CombatVisual : Node3D
     /// <summary>Pool capacity (instances); the visible count is set per frame.</summary>
     private const int MaxTracers = 4096;
 
-    /// <summary>Tracer streak thickness (m) — visible at the 250-300 m gunner-shot range.</summary>
-    private const float TracerThickness = 0.30f;
+    /// <summary>Tracer streak thickness (m) — tapered glow core + amber halo visible at 250-900 m gunner range.</summary>
+    private const float TracerThickness = 0.40f;
 
     /// <summary>
-    /// Draw a tracer for every Nth round (period belt practice: USAAF .50 belts were
-    /// typically 1 tracer in 5, RAF .303 1 in 4-5; German MG 131 per belt). The rounds of
-    /// one burst share the id counter, so this is every Nth round of the stream.
-    /// </summary>
+     /// Draw a tracer for every Nth round (period belt practice: USAAF .50 belts were
+     /// typically 1 tracer in 5, RAF .303 1 in 4-5; German MG 131 per belt). The rounds of
+     /// one burst share the id counter, so this is every Nth round of the stream.
+     /// </summary>
     private const int TracerEveryNth = 5;
 
     public void Build()
     {
-        var mesh = new BoxMesh { Size = Vector3.One };
-        _tracerMaterial = new StandardMaterial3D
+        ArrayMesh tracerMesh = BuildCrossedTracerMesh();
+        Shader? tracerShader = ResourceLoader.Load<Shader>("res://assets/shaders/combat_tracer.gdshader");
+        Material tracerMaterial;
+        bool useCustomData;
+        Mesh mesh;
+        if (tracerShader is not null)
         {
-            AlbedoColor = new Color(1.0f, 0.62f, 0.18f),
-            EmissionEnabled = true,
-            Emission = new Color(1.0f, 0.55f, 0.15f),
-            EmissionEnergyMultiplier = 2.0f,
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-        };
+            tracerMaterial = new ShaderMaterial
+            {
+                Shader = tracerShader,
+                RenderPriority = 2,
+            };
+            mesh = tracerMesh;
+            useCustomData = true;
+        }
+        else
+        {
+            mesh = new BoxMesh { Size = Vector3.One };
+            tracerMaterial = new StandardMaterial3D
+            {
+                AlbedoColor = new Color(1.0f, 0.62f, 0.18f),
+                EmissionEnabled = true,
+                Emission = new Color(1.0f, 0.55f, 0.15f),
+                EmissionEnergyMultiplier = 2.0f,
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            };
+            useCustomData = false;
+        }
+
         _tracers = new MultiMesh
         {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseCustomData = useCustomData,
             InstanceCount = MaxTracers,
+            VisibleInstanceCount = 0,
             Mesh = mesh,
         };
-        AddChild(new MultiMeshInstance3D
+        _tracersNode = new MultiMeshInstance3D
         {
             Name = "Tracers",
             Multimesh = _tracers,
-            MaterialOverride = _tracerMaterial,
+            MaterialOverride = tracerMaterial,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        });
+            CustomAabb = new Aabb(new Vector3(-50_000f, -50_000f, -50_000f), new Vector3(100_000f, 100_000f, 100_000f)),
+            Visible = false,
+        };
+        AddChild(_tracersNode);
 
         Shader? spitfireTracerShader = ResourceLoader.Load<Shader>("res://assets/shaders/spitfire_tracer.gdshader");
         if (spitfireTracerShader is not null)
@@ -131,7 +156,7 @@ public sealed partial class CombatVisual : Node3D
                 UseCustomData = true,
                 InstanceCount = 512,
                 VisibleInstanceCount = 0,
-                Mesh = BuildSpitfireTracerMesh(),
+                Mesh = tracerMesh,
             };
             _spitfireTracersNode = new MultiMeshInstance3D
             {
@@ -305,9 +330,15 @@ public sealed partial class CombatVisual : Node3D
                 }
 
                 Vector3 gHead = CombatPosition(projectile.Position);
+                double gTailSec = System.Math.Min(projectile.Age, 0.02);
+                if (gTailSec < 0.002)
+                {
+                    continue;
+                }
                 Vector3 gTail = CombatPosition(
-                    projectile.Position - projectile.Velocity * 0.02);
-                AddTracer(gHead, gTail, ref count);
+                    projectile.Position - projectile.Velocity * gTailSec);
+                float phase = (projectile.RoundIndex * 0.37f) % 1.0f;
+                AddTracer(gHead, gTail, ref count, phase, (float)projectile.Age, 1.0f);
             }
         }
 
@@ -333,7 +364,8 @@ public sealed partial class CombatVisual : Node3D
 
                 Vector3 head = CombatPosition(position);
                 Vector3 tail = CombatPosition(position - velocity * 0.02);
-                AddTracer(head, tail, ref count);
+                float phase = ((id / TracerEveryNth) * 0.37f) % 1.0f;
+                AddTracer(head, tail, ref count, phase, 0.0f, 1.0f);
             }
         }
 
@@ -341,7 +373,9 @@ public sealed partial class CombatVisual : Node3D
         // each shot; the client draws the same head+tail streak from the event alone.
         for (int t = 0; t < _transients.Count; t++)
         {
-            AddTracer(_transients[t].Head, _transients[t].Tail, ref count);
+            float fade = Mathf.Clamp((float)(_transients[t].Timer / 0.12), 0.0f, 1.0f);
+            float phase = (t * 0.37f) % 1.0f;
+            AddTracer(_transients[t].Head, _transients[t].Tail, ref count, phase, 0.0f, fade);
         }
 
         if (Globe is { } globe && _netStores is { } stores)
@@ -355,7 +389,10 @@ public sealed partial class CombatVisual : Node3D
                     Vec3 position = entity.Position + entity.Velocity * System.Math.Min(_netAge, 1 / 30.0);
                     Vector3 head = globe.EcefPosition(position);
                     if (entity.Kind == NetGlobeEntityKind.Round)
-                        AddTracer(head, globe.EcefPosition(position - entity.Velocity * 0.02), ref count);
+                    {
+                        float phase = (count * 0.37f) % 1.0f;
+                        AddTracer(head, globe.EcefPosition(position - entity.Velocity * 0.02), ref count, phase, (float)_netAge, 1.0f);
+                    }
                     else if (entity.Kind == NetGlobeEntityKind.Store && entity.Owner != _netLocalPlayer)
                     {
                         Vector3 y = globe.EcefVector(entity.Velocity).Normalized();
@@ -369,6 +406,7 @@ public sealed partial class CombatVisual : Node3D
             stores.VisibleInstanceCount = activeStores;
         }
         _tracers.VisibleInstanceCount = count;
+        _tracersNode.Visible = count > 0;
         if (_spitfireTracers is not null && _spitfireTracersNode is not null)
         {
             _spitfireTracers.VisibleInstanceCount = spitfireCount;
@@ -377,7 +415,7 @@ public sealed partial class CombatVisual : Node3D
         _tracerCount = count + spitfireCount;
     }
 
-    private static ArrayMesh BuildSpitfireTracerMesh()
+    private static ArrayMesh BuildCrossedTracerMesh()
     {
         // Unit crossed-quad streak along +Z (-0.5 head -> +0.5 tail), width 1.0 across X/Y.
         var st = new SurfaceTool();
@@ -441,12 +479,14 @@ public sealed partial class CombatVisual : Node3D
     }
 
     /// <summary>
-    /// Writes one tracer instance (a box stretched from <paramref name="head"/> to
-    /// <paramref name="tail"/>) at slot <paramref name="count"/>; the transform is set in
-    /// place (no allocation). The instance is hidden by the caller through
-    /// <see cref="MultiMesh.VisibleInstanceCount"/>.
+    /// Writes one tracer instance (crossed-quad tapered glow streak stretched from
+    /// <paramref name="head"/> to <paramref name="tail"/>) at slot <paramref name="count"/>;
+    /// the transform and custom data are set in place (zero allocation). The instance is
+    /// hidden by the caller through <see cref="MultiMesh.VisibleInstanceCount"/>.
     /// </summary>
-    private void AddTracer(Vector3 head, Vector3 tail, ref int count)
+    private void AddTracer(
+        Vector3 head, Vector3 tail, ref int count,
+        float phase = 0.0f, float age = 0.0f, float opacity = 1.0f)
     {
         if (count >= MaxTracers)
         {
@@ -466,6 +506,10 @@ public sealed partial class CombatVisual : Node3D
         Vector3 y = z.Cross(x);
         var basis = new Basis(x * TracerThickness, y * TracerThickness, z * len);
         _tracers.SetInstanceTransform(count, new Transform3D(basis, (head + tail) * 0.5f));
+        if (_tracers.UseCustomData)
+        {
+            _tracers.SetInstanceCustomData(count, new Color(phase, age, opacity, 1.0f));
+        }
         count++;
     }
 
