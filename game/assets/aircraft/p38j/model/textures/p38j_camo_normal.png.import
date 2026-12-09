@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://l8lkgsjs8gkh"
-path="res://.godot/imported/p38j_lod0_p38j_camo_ao.png-cea9f329375a4953cf3f7cc1a7438cdd.ctex"
+uid="uid://7ve1evp4jlr6"
+path="res://.godot/imported/p38j_camo_normal.png-fb1cf3637252069d7ab04de644b4718d.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "b467ef5a0b71194a833bcae647d1d80a"
 }
 
 [deps]
 
-source_file="res://assets/aircraft/p38j/model/p38j_lod0_p38j_camo_ao.png"
-dest_files=["res://.godot/imported/p38j_lod0_p38j_camo_ao.png-cea9f329375a4953cf3f7cc1a7438cdd.ctex"]
+source_file="res://assets/aircraft/p38j/model/textures/p38j_camo_normal.png"
+dest_files=["res://.godot/imported/p38j_camo_normal.png-fb1cf3637252069d7ab04de644b4718d.ctex"]
 
 [params]
 
@@ -26,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""
