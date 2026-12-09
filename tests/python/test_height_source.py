@@ -62,6 +62,28 @@ class GeodeticHeightSourceTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "outside geodetic coverage"):
                     at(37.25, 44.75)
 
+    def test_geodetic_raw_sample_preserves_negative_depression_while_floor_clamps(self):
+        from rasterio.warp import transform
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            region = root / "egypt-dep"
+            region.mkdir()
+            (region / "structures.toml").write_text('[region]\nheight_source = "geodetic"\n')
+            bundle = root / "europe-geodetic-1944"
+            (bundle / "h2").mkdir(parents=True)
+            (bundle / "catalog.json").write_text(json.dumps({
+                "version": 1, "dem": "copernicus-glo90", "bounds": [30, 29, 31, 30],
+            }))
+            grid = np.full((3, 3), -44, dtype="<i2")
+            (bundle / "h2" / "30_29.bin").write_bytes(zlib.compress(grid.tobytes()))
+            east, north = transform("EPSG:4326", hs.CRS, [30.5], [29.5])
+            x, y = east[0] - hs.ORIGIN_EASTING, north[0] - hs.ORIGIN_NORTHING
+            with patch.object(hs, "THEATRES", root), patch.object(hs._GeodeticSet, "density", 2):
+                height = hs.HeightSource("egypt-dep", root, sea_level_floor=True)
+                self.assertEqual(height(x, y), 0.0)
+                self.assertAlmostEqual(height.raw_sample(x, y), -44.0)
+
     def test_region_rectangle_snaps_outward_beyond_the_old_square(self):
         self.assertEqual(projected_region_bounds(35, 44, 36, 45),
                          (2784000, 168000, 2928000, 328000))

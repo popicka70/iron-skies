@@ -229,6 +229,68 @@ def read_extracts(entries, extent, work, water_config=None):
             [edges[k] for k in sorted(edges)], [cities[k] for k in sorted(cities)])
 
 
+def surface_height(sample, x, y):
+    if getattr(sample, "handles_floor", False):
+        return sample(x, y)
+    return max(0.32, sample(x, y) + 0.12)
+
+
+class DepressionAwareSampler:
+    """Preserve real below-sea-level inland depression elevations (e.g. Lake Qarun -44 m).
+
+    Coastal tiles within ``coast_buffer_m`` of mapped coastlines keep the
+    ``>= 0.32 m`` sea-level floor so estuaries and coastal lagoons sit above the
+    0.30 m sea plane. Inland endorheic basins (``raw <= -3.0 m`` on inland tiles)
+    keep ``raw + 0.12`` so their water sits on the depression floor instead of
+    floating above it.
+    """
+
+    handles_floor = True
+
+    def __init__(self, dem, coastlines, coast_buffer_m):
+        self._dem = dem
+        self._coast = STRtree(coastlines)
+        self._margin = max(int(coast_buffer_m), 0)
+
+    def __call__(self, x, y):
+        tx, ty = math.floor(x / TILE), math.floor(y / TILE)
+        tile_coast_box = box(
+            tx * TILE - self._margin, ty * TILE - self._margin,
+            (tx + 1) * TILE + self._margin, (ty + 1) * TILE + self._margin)
+        if self._coast.query(tile_coast_box, predicate="intersects").size:
+            return max(0.32, self._dem(x, y) + 0.12)
+        raw = self._dem.raw_sample(x, y)
+        if raw <= -3.0:
+            return raw + 0.12
+        return max(0.32, self._dem(x, y) + 0.12)
+
+
+def merge_water_configs(regions):
+    """Combine opt-in ``[water]`` tables across ``regions``.
+
+    When zero or one region defines ``[water]``, the result is identical to
+    reading that table directly so earlier single-region packs stay unchanged.
+    """
+    configs = [r.config["water"] for r in regions if r.config.get("water")]
+    if not configs:
+        return {}
+    if len(configs) == 1:
+        return dict(configs[0])
+    merged = {}
+    for flag in ("drop_reservoirs", "include_salt_ponds", "allow_depressions"):
+        if any(cfg.get(flag) for cfg in configs):
+            merged[flag] = True
+    for key in ("keep_reservoir_names", "exclude_names", "exclude_way_names"):
+        seen = []
+        for cfg in configs:
+            for item in cfg.get(key, ()):
+                if item not in seen:
+                    seen.append(item)
+        if seen:
+            merged[key] = seen
+    return merged
+
+
 def build_profiles(nodes, ways, lakes, sample):
     heights, edges, shared, chains = [], [], {}, []
     lake_index = STRtree(lakes)
@@ -238,7 +300,7 @@ def build_profiles(nodes, ways, lakes, sample):
         points = smooth_line([nodes[node] for node in ids], width)
         if not points:
             continue
-        raw_samples = [max(0.32, sample(*p) + 0.12) for p in points]
+        raw_samples = [surface_height(sample, *p) for p in points]
         h = smooth_profile(raw_samples)
         indices = []
         linked_lakes = set()
@@ -266,7 +328,7 @@ def build_profiles(nodes, ways, lakes, sample):
     lake_dem_levels = []
     for k, lake in enumerate(lakes):
         p = lake.representative_point()
-        lake_dem = max(0.32, sample(p.x, p.y) + 0.12)
+        lake_dem = surface_height(sample, p.x, p.y)
         if lake_members[k]:
             # A small pond's representative point can hit a bridge/building DEM spike;
             # never let it lift intersecting channels by more than 1 m above their profile.
@@ -488,7 +550,7 @@ def write_tiles(output, extent, banks, lakes, lake_heights, chains, heights, sam
                 elif i is not None and lines[i].distance(q) <= 1500:
                     h = segment_height(p, *segments[i])
                 else:
-                    h = max(0.32, sample(*p) + 0.12)
+                    h = surface_height(sample, *p)
                 payload.extend(struct.pack("<fff", p[0] - ox, p[1] - oy, h))
             payload.extend(np.asarray(indices, dtype="<u4").tobytes())
             (output / f"{x}_{y}.water").write_bytes(payload)
@@ -600,11 +662,7 @@ def main():
     if not 0 <= args.coast_buffer_m <= TILE:
         parser.error("--coast-buffer-m must be in [0, 8000]")
     regions = [load_theatre(name) for name in args.region]
-    water_config = {}
-    for region in regions:
-        if region.config.get("water"):
-            water_config = region.config["water"]
-            break
+    water_config = merge_water_configs(regions)
     if args.bounds:
         areas = []
         for w, s, e, n in args.bounds:
@@ -630,21 +688,27 @@ def main():
     args.output.mkdir(parents=True, exist_ok=False)
     if args.scratch is not None:
         args.scratch.mkdir(parents=True, exist_ok=True)
+    read_extent = extent.intersection(ownership.buffer(TILE)) if ownership is not None else extent
     nodes, ways, areas, coastlines, engineered, cities = read_extracts(
-        paths, extent.buffer(3000), args.scratch or args.output, water_config)
+        paths, read_extent.buffer(3000), args.scratch or args.output, water_config)
     # A geodetic region samples its own catalog; every other region keeps the
     # legacy Europe stack, where the 2 km overview must be the last fallback.
     dem = dem_source(regions)
     if not dem.sources:
         parser.error("no installed Europe DEM")
     print(f"Height sources: {dem.describe()}", flush=True)
+    surface_sample = (
+        DepressionAwareSampler(dem, coastlines, args.coast_buffer_m)
+        if water_config.get("allow_depressions")
+        else dem
+    )
     lakes = [p for kind, p in areas if kind == "lake"]
     banks = [p for kind, p in areas if kind == "bank"]
     docks = [round_dock(p) for kind, p in areas if kind == "dock"]
     ports = [p.buffer(10) for kind, p in areas if kind == "port"]
     bars = [p for kind, p in areas if kind == "bar"]
     lakes.extend(docks)
-    chains, heights, lake_heights = build_profiles(nodes, ways, lakes, dem)
+    chains, heights, lake_heights = build_profiles(nodes, ways, lakes, surface_sample)
     if args.list_names:
         for metres, count, name in chain_names(chains)[:args.list_names]:
             print(f"name {metres:>8} m {count:>4}  {name}")
@@ -654,7 +718,7 @@ def main():
         print(json.dumps(topology))
         return
     tiles, size = write_tiles(args.output, extent, banks, lakes, lake_heights, chains, heights,
-                              dem, docks=docks, engineered=[*engineered, *ports], cities=cities,
+                              surface_sample, docks=docks, engineered=[*engineered, *ports], cities=cities,
                               bars=bars, ownership=ownership)
     manifest = {
         "version": 1, "crs": CRS, "origin": [ORIGIN_EASTING, ORIGIN_NORTHING],
