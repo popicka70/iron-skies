@@ -14,6 +14,7 @@ uniform vec3 sun_color : source_color = vec3(1.0, 1.0, 1.0);
 uniform float sun_energy = 1.4;
 uniform vec3 sky_horizon : source_color = vec3(0.68, 0.76, 0.84);
 uniform vec3 sky_top : source_color = vec3(0.15, 0.32, 0.62);
+uniform bool steady_plume = false;
 
 varying vec4 v_custom;
 varying float v_sun_shade;
@@ -107,7 +108,7 @@ void fragment() {
 		discard;
 	}
 
-	float radial = pow(smoothstep(1.02, 0.08, r), 1.35);
+	float radial = 1.0 - smoothstep(0.06, 1.02, r);
 
 	// Directional lobe relief: 1 noise tap offset toward sun gives self-shadowed cloud crevices.
 	float w_sun = vnoise(nuv + v_sun_2d * 0.34);
@@ -121,8 +122,8 @@ void fragment() {
 
 	// Age-based noise erosion: fat coalescing lobes early, ragged wispy tendrils late.
 	float fade_in = smoothstep(0.0, 0.035, age);
-	float fade_out = smoothstep(1.0, 0.22, age);
-	float erode_lo = mix(0.10, 0.58, pow(age, 1.30));
+	float fade_out = 1.0 - smoothstep(steady_plume ? 0.62 : 0.22, 1.0, age);
+	float erode_lo = mix(steady_plume ? 0.04 : 0.10, steady_plume ? 0.30 : 0.58, age);
 	float wisp = smoothstep(erode_lo, erode_lo + 0.36, fbm * 0.65 + radial * 0.55);
 	float shape = radial * wisp;
 
@@ -130,14 +131,18 @@ void fragment() {
 	float alpha;
 
 	if (kind < 0.5) {
-		// 0: Detonation smoke column (dense dark amatol soot -> thinning grey wisps).
+		// 0: Smoke column (steady WWII timber/oil soot or HE detonation soot).
 		float age_shift = smoothstep(0.18, 0.92, age);
-		vec3 soot_shadow = mix(vec3(0.022, 0.021, 0.023), vec3(0.11, 0.115, 0.125), age_shift);
-		vec3 soot_lit = mix(vec3(0.21, 0.20, 0.19), vec3(0.35, 0.355, 0.365), age_shift);
+		vec3 soot_shadow = steady_plume
+			? mix(vec3(0.008, 0.007, 0.008), vec3(0.035, 0.036, 0.040), age_shift)
+			: mix(vec3(0.022, 0.021, 0.023), vec3(0.11, 0.115, 0.125), age_shift);
+		vec3 soot_lit = steady_plume
+			? mix(vec3(0.032, 0.030, 0.028), vec3(0.105, 0.105, 0.112), age_shift)
+			: mix(vec3(0.21, 0.20, 0.19), vec3(0.35, 0.355, 0.365), age_shift);
 		vec3 shadow_col = soot_shadow * (0.45 + 0.55 * sky_amb * 2.2);
 		vec3 lit_col = soot_lit * sun_light + soot_lit * sky_amb * 0.45;
 		col = mix(shadow_col, lit_col, sunlit);
-		alpha = shape * fade_in * fade_out * op_scale * 0.84;
+		alpha = shape * fade_in * fade_out * op_scale * (steady_plume ? 1.45 : 0.84);
 	} else if (kind < 1.5) {
 		// 1: Earth dust & debris skirt.
 		vec3 dust_shadow = vec3(0.085, 0.072, 0.058);
@@ -145,7 +150,7 @@ void fragment() {
 		vec3 shadow_col = dust_shadow * (0.45 + 0.55 * sky_amb * 2.2);
 		vec3 lit_col = dust_lit * sun_light + dust_lit * sky_amb * 0.45;
 		col = mix(shadow_col, lit_col, sunlit);
-		alpha = shape * fade_in * smoothstep(1.0, 0.18, age) * op_scale * 0.72;
+		alpha = shape * fade_in * (1.0 - smoothstep(0.18, 1.0, age)) * op_scale * 0.72;
 	} else {
 		// 2: Core fireball cooling rapidly into dense dark blast soot.
 		float cool = smoothstep(0.05, 0.48, age);
@@ -154,10 +159,10 @@ void fragment() {
 		vec3 shadow_col = soot_shadow * (0.45 + 0.55 * sky_amb * 2.2);
 		vec3 lit_col = soot_lit * sun_light + soot_lit * sky_amb * 0.45;
 		vec3 base_col = mix(shadow_col, lit_col, sunlit);
-		float core_heat = (1.0 - cool) * smoothstep(0.85, 0.15, r) * smoothstep(0.28, 0.82, fbm);
+		float core_heat = (1.0 - cool) * (1.0 - smoothstep(0.15, 0.85, r)) * smoothstep(0.28, 0.82, fbm);
 		vec3 fire_col = mix(vec3(0.95, 0.24, 0.03), vec3(1.85, 0.85, 0.22), core_heat);
 		col = mix(base_col, fire_col, clamp(core_heat * 1.15, 0.0, 1.0));
-		alpha = shape * smoothstep(0.0, 0.04, age) * smoothstep(1.0, 0.28, age) * op_scale * 0.88;
+		alpha = shape * smoothstep(0.0, 0.04, age) * (1.0 - smoothstep(0.28, 1.0, age)) * op_scale * 0.88;
 	}
 
 	// Soft ground/target intersection fade using the opaque depth buffer.
@@ -174,5 +179,5 @@ void fragment() {
 		discard;
 	}
 	ALBEDO = col;
-	ALPHA = clamp(alpha, 0.0, 0.92);
+	ALPHA = clamp(alpha, 0.0, 0.94);
 }

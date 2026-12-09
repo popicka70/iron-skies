@@ -181,16 +181,31 @@ public static class LandmarkKit
         public ulong Key { get; init; }
     }
 
+    [ThreadStatic]
+    private static bool t_gutted;
+
+    [ThreadStatic]
+    private static byte t_breachVariant;
+
     /// <summary>
-    /// Builds one landmark recipe. <paramref name="road"/> is an optional
-    /// network-style mesh filled by <c>bridge_bascule</c> with the deck's road
-    /// surface (network shader colour/material rules); the rest of the bridge
-    /// goes into the returned structure mesh.
+    /// Builds one landmark recipe at <see cref="DamageStage.Intact"/>.
     /// </summary>
     public static NetMesh Build(string kind, IReadOnlyList<Vector2> ring, float height,
         string style, in Params parameters, Color palette, bool coarse,
         GroundHeight? ground = null, Dictionary<string, int>? parts = null,
-        NetMesh? road = null)
+        NetMesh? road = null) =>
+        Build(kind, ring, height, style, parameters, palette, coarse, ground, parts, road,
+            DamageStage.Intact, breachVariant: 0, rubbleHeightM: 2.6f);
+
+    /// <summary>
+    /// Builds one landmark recipe in the requested <paramref name="damageStage"/>
+    /// (spec 0022 D5.2). Deferred bridges and dams (<c>bridge_*</c>, <c>dam</c>)
+    /// always build intact in v1.
+    /// </summary>
+    public static NetMesh Build(string kind, IReadOnlyList<Vector2> ring, float height,
+        string style, in Params parameters, Color palette, bool coarse,
+        GroundHeight? ground, Dictionary<string, int>? parts,
+        NetMesh? road, DamageStage damageStage, byte breachVariant = 0, float rubbleHeightM = 2.6f)
     {
         if (ring.Count < 3)
         {
@@ -199,29 +214,192 @@ public static class LandmarkKit
 
         ground ??= Flat;
         parts ??= new Dictionary<string, int>();
-        return kind switch
+
+        if (DestructionConfig.IsDeferredStructureKind(kind))
         {
-            "castle" => Castle(ring, height, style, parameters, palette, coarse, ground, parts),
-            "chateau" => Chateau(ring, height, style, parameters, palette, coarse, ground, parts),
-            "church" => Church(ring, height, style, parameters, palette, coarse, ground, parts),
-            "abbey" => Abbey(ring, height, style, parameters, palette, coarse, ground, parts),
-            "cathedral" => Cathedral(ring, height, style, parameters, palette, coarse, ground, parts),
-            "lighthouse" => Lighthouse(ring, height, style, parameters, palette, coarse, ground, parts),
-            "works" => Works(ring, height, style, parameters, palette, coarse, ground, parts),
-            "bridge_bascule" => Bascule(ring, height, style, parameters, palette,
-                coarse, ground, parts, road),
-            "bridge_arch" => ArchBridge(ring, height, style, parameters, palette,
-                coarse, ground, parts, road),
-            "dam" => Dam(ring, height, style, parameters, palette, coarse, ground,
-                parts),
-            "tower" => Tower(ring, height, style, parameters, palette, coarse,
-                ground, parts),
-            "belfry" => Belfry(ring, height, style, parameters, palette, coarse,
-                ground, parts),
-            "pen" => Pen(ring, height, style, parameters, palette, coarse,
-                ground, parts),
-            _ => new NetMesh(),
-        };
+            damageStage = DamageStage.Intact;
+        }
+
+        if (damageStage == DamageStage.Rubble)
+        {
+            return BuildRubblePlinth(ring, rubbleHeightM, ground, palette, coarse, breachVariant, parts);
+        }
+
+        bool prevGutted = t_gutted;
+        byte prevBreach = t_breachVariant;
+        t_gutted = damageStage == DamageStage.Gutted;
+        t_breachVariant = breachVariant;
+        try
+        {
+            NetMesh mesh = kind switch
+            {
+                "castle" => Castle(ring, height, style, parameters, palette, coarse, ground, parts),
+                "chateau" => Chateau(ring, height, style, parameters, palette, coarse, ground, parts),
+                "church" => Church(ring, height, style, parameters, palette, coarse, ground, parts),
+                "abbey" => Abbey(ring, height, style, parameters, palette, coarse, ground, parts),
+                "cathedral" => Cathedral(ring, height, style, parameters, palette, coarse, ground, parts),
+                "lighthouse" => Lighthouse(ring, height, style, parameters, palette, coarse, ground, parts),
+                "works" => Works(ring, height, style, parameters, palette, coarse, ground, parts),
+                "bridge_bascule" => Bascule(ring, height, style, parameters, palette,
+                    coarse, ground, parts, road),
+                "bridge_arch" => ArchBridge(ring, height, style, parameters, palette,
+                    coarse, ground, parts, road),
+                "dam" => Dam(ring, height, style, parameters, palette, coarse, ground,
+                    parts),
+                "tower" => Tower(ring, height, style, parameters, palette, coarse,
+                    ground, parts),
+                "belfry" => Belfry(ring, height, style, parameters, palette, coarse,
+                    ground, parts),
+                "pen" => Pen(ring, height, style, parameters, palette, coarse,
+                    ground, parts),
+                _ => new NetMesh(),
+            };
+
+            if (damageStage == DamageStage.Light)
+            {
+                ApplyScorch(mesh, 0.58f);
+            }
+            else if (damageStage == DamageStage.Gutted)
+            {
+                AddGuttedInteriorFloor(mesh, ring, ground, palette, coarse);
+            }
+
+            return mesh;
+        }
+        finally
+        {
+            t_gutted = prevGutted;
+            t_breachVariant = prevBreach;
+        }
+    }
+
+    public static void ApplyScorch(NetMesh mesh, float scorch)
+    {
+        float s = Math.Clamp(scorch, 0.0f, 1.0f);
+        for (int i = 0; i < mesh.Uv2.Count; i++)
+        {
+            Vector2 uv2 = mesh.Uv2[i];
+            mesh.Uv2[i] = new Vector2(uv2.X, Math.Max(uv2.Y, s));
+        }
+    }
+
+    /// <summary>
+    /// Grounded collapsed masonry plinth and central rubble heap for any destructible
+    /// landmark at <see cref="DamageStage.Rubble"/> (spec 0022 D5.2).
+    /// </summary>
+    public static NetMesh BuildRubblePlinth(
+        IReadOnlyList<Vector2> ring,
+        float rubbleHeightM,
+        GroundHeight ground,
+        Color palette,
+        bool coarse,
+        byte breachVariant,
+        Dictionary<string, int>? parts = null)
+    {
+        parts ??= new Dictionary<string, int>();
+        var b = new Builder(512, parts, gutted: false, breachVariant: breachVariant, defaultScorch: 0.88f);
+        if (ring.Count < 3)
+        {
+            return b.Mesh;
+        }
+
+        b.Begin("rubble");
+        float h = Math.Clamp(rubbleHeightM, 1.8f, 4.5f);
+        IReadOnlyList<Vector2> outer;
+        if (coarse && ring.Count > 8)
+        {
+            Obb obb = FitObb(ring);
+            outer = BoxRing(obb.Centre, obb.U, obb.V, obb.Length * 0.48f, obb.Width * 0.48f);
+        }
+        else
+        {
+            outer = ring;
+        }
+
+        Vector2 centre = PolygonCentroid(outer);
+        float cGround = ground(centre.X, centre.Y);
+        float along = 0.0f;
+
+        // Low broken perimeter wall stubs + inner sloped debris mound to centre peak.
+        for (int i = 0; i < outer.Count; i++)
+        {
+            Vector2 p0 = outer[i];
+            Vector2 p1 = outer[(i + 1) % outer.Count];
+            float len = p0.DistanceTo(p1);
+            if (len < 0.25f)
+            {
+                continue;
+            }
+
+            float g0 = ground(p0.X, p0.Y);
+            float g1 = ground(p1.X, p1.Y);
+            float base0 = g0 - WallFooting;
+            float base1 = g1 - WallFooting;
+            float stub0 = g0 + h * (0.45f + 0.45f * (((i + breachVariant) % 3) == 0 ? 1.0f : 0.25f));
+            float stub1 = g1 + h * (0.45f + 0.45f * (((i + 1 + breachVariant) % 3) == 0 ? 1.0f : 0.25f));
+            float stoneTop = Math.Max(stub0, stub1) + 0.8f;
+
+            Vector3 A0 = Builder.P(p0, base0), B0 = Builder.P(p1, base1);
+            Vector3 A1 = Builder.P(p0, stub0), B1 = Builder.P(p1, stub1);
+            b.Quad(A0, B0, B1, A1,
+                new Vector2(along, 0.0f), new Vector2(along + len, 0.0f),
+                new Vector2(along + len, stub1 - base1), new Vector2(along, stub0 - base0),
+                stoneTop, palette);
+
+            // Sloped rubble facet from perimeter stub up to central debris mound apex.
+            Vector3 apex = Builder.P(centre, cGround + h);
+            b.Tri(A1, B1, apex,
+                new Vector2(along, stub0 - base0), new Vector2(along + len, stub1 - base1),
+                new Vector2(along + len * 0.5f, h), stoneTop + 1.0f, palette);
+
+            along += len;
+        }
+
+        return b.Mesh;
+    }
+
+    private static void AddGuttedInteriorFloor(
+        NetMesh mesh,
+        IReadOnlyList<Vector2> ring,
+        GroundHeight ground,
+        Color palette,
+        bool coarse)
+    {
+        if (ring.Count < 3)
+        {
+            return;
+        }
+
+        Obb obb = FitObb(ring);
+        Vector2 centre = PolygonCentroid(ring);
+        float cGround = ground(centre.X, centre.Y);
+        IReadOnlyList<Vector2> slab = coarse || ring.Count > 12
+            ? BoxRing(obb.Centre, obb.U, obb.V, obb.Length * 0.40f, obb.Width * 0.40f)
+            : ring;
+        float floorY = cGround + 0.90f;
+        Vector3 centerPt = Builder.P(centre, floorY + 0.25f);
+        float stoneTop = floorY + 2.0f;
+        for (int i = 0; i < slab.Count; i++)
+        {
+            Vector2 a = slab[i], c = slab[(i + 1) % slab.Count];
+            float len = a.DistanceTo(c);
+            float ga = Math.Max(floorY, ground(a.X, a.Y) + 0.45f);
+            float gc = Math.Max(floorY, ground(c.X, c.Y) + 0.45f);
+            mesh.Vertices.Add(centerPt);
+            mesh.Uv.Add(new Vector2(0.0f, 0.5f));
+            mesh.Uv2.Add(new Vector2(stoneTop, 0.94f));
+            mesh.Colors.Add(palette);
+
+            mesh.Vertices.Add(Builder.P(a, ga));
+            mesh.Uv.Add(new Vector2(0.0f, 0.5f));
+            mesh.Uv2.Add(new Vector2(stoneTop, 0.94f));
+            mesh.Colors.Add(palette);
+
+            mesh.Vertices.Add(Builder.P(c, gc));
+            mesh.Uv.Add(new Vector2(len, 0.5f));
+            mesh.Uv2.Add(new Vector2(stoneTop, 0.94f));
+            mesh.Colors.Add(palette);
+        }
     }
 
     private static float Flat(float east, float north) => 0.0f;
@@ -416,6 +594,11 @@ public static class LandmarkKit
     private static void CrenellateWall(Builder b, Vector2 start, Vector2 direction,
         Vector2 inward, float length, float top, float bodyTop, Color palette)
     {
+        if (b.IsGutted)
+        {
+            return;
+        }
+
         const float spacing = 2.6f, width = 1.3f, depth = 0.75f, rise = 1.0f;
         for (float at = width * 0.5f; at + width * 0.5f <= length; at += spacing)
         {
@@ -432,6 +615,11 @@ public static class LandmarkKit
     private static void CrenellateRect(Builder b, IReadOnlyList<Vector2> rect, float top,
         float bodyTop, Color palette)
     {
+        if (b.IsGutted)
+        {
+            return;
+        }
+
         const float spacing = 2.8f, width = 1.3f, depth = 0.6f, rise = 0.9f;
         for (int i = 0; i < rect.Count; i++)
         {
@@ -2804,7 +2992,12 @@ public static class LandmarkKit
     {
         private readonly NetMesh _mesh;
         private readonly Dictionary<string, int> _parts;
+        private readonly bool _gutted;
+        private readonly byte _breach;
+        private readonly float _scorch;
+        private readonly Vector2 _breachDir;
         private string _part = "misc";
+        public bool IsGutted => _gutted;
         private int _partTriangles;
 
         /// <summary>Flushes the open part's counter, then returns the mesh.</summary>
@@ -2818,9 +3011,24 @@ public static class LandmarkKit
         }
 
         public Builder(int capacity, Dictionary<string, int> parts)
+            : this(capacity, parts, t_gutted, t_breachVariant, t_gutted ? 0.84f : 0.0f)
+        {
+        }
+
+        public Builder(int capacity, Dictionary<string, int> parts, bool gutted, byte breachVariant, float defaultScorch)
         {
             _mesh = new NetMesh(capacity);
             _parts = parts;
+            _gutted = gutted;
+            _breach = breachVariant;
+            _scorch = defaultScorch;
+            _breachDir = (breachVariant & 3) switch
+            {
+                0 => new Vector2(0.0f, 1.0f),
+                1 => new Vector2(1.0f, 0.0f),
+                2 => new Vector2(0.0f, -1.0f),
+                _ => new Vector2(-1.0f, 0.0f),
+            };
         }
 
         public void Begin(string part)
@@ -2863,14 +3071,45 @@ public static class LandmarkKit
         {
             _mesh.Vertices.Add(position);
             _mesh.Uv.Add(uv);
-            _mesh.Uv2.Add(new Vector2(bodyTop, 0.0f));
+            _mesh.Uv2.Add(new Vector2(bodyTop, _scorch));
             _mesh.Colors.Add(colour);
+        }
+
+        private float GuttedTop(Vector2 midpoint, float y0, float y1)
+        {
+            if (!_gutted)
+            {
+                return y1;
+            }
+
+            float h = y1 - y0;
+            if (h <= 2.5f)
+            {
+                return y1;
+            }
+
+            float len = midpoint.Length();
+            bool breachedSide = len > 0.5f && Dot(midpoint / len, _breachDir) > 0.25f;
+            float frac = breachedSide ? 0.48f : 0.83f;
+            return y0 + h * frac;
         }
 
         /// <summary>Vertical wall quad from a to b with facade UVs.</summary>
         public void Wall(Vector2 a, Vector2 b, float y0, float y1, float along,
             float bodyTop, Color colour)
         {
+            if (_gutted && (_part == "mast" || _part == "roof"))
+            {
+                return;
+            }
+
+            if (_gutted)
+            {
+                float gy1 = GuttedTop((a + b) * 0.5f, y0, y1);
+                bodyTop = Math.Max(gy1 + 0.5f, bodyTop - (y1 - gy1));
+                y1 = gy1;
+            }
+
             float length = a.DistanceTo(b);
             Quad(P(a, y0), P(b, y0), P(b, y1), P(a, y1),
                 new Vector2(along, y0), new Vector2(along + length, y0),
@@ -2897,6 +3136,11 @@ public static class LandmarkKit
 
         public void Cap(IReadOnlyList<Vector2> ring, float y, float bodyTop, Color colour)
         {
+            if (_gutted && _part != "platforms")
+            {
+                return;
+            }
+
             Vector2 centre = Average(ring);
             float along = 0.0f;
             for (int i = 0; i < ring.Count; i++)
@@ -3007,6 +3251,11 @@ public static class LandmarkKit
         public void HippedRoof(Vector2 centre, Vector2 u, Vector2 v, float halfU, float halfV,
             float eave, float rise, Color colour, bool hip)
         {
+            if (_gutted)
+            {
+                return;
+            }
+
             rise = Math.Max(rise, 0.2f);
             Vector2 a2 = centre - u * halfU - v * halfV;
             Vector2 b2 = centre + u * halfU - v * halfV;
@@ -3051,6 +3300,11 @@ public static class LandmarkKit
         public void PyramidRoof(Vector2 centre, Vector2 u, Vector2 v, float halfU, float halfV,
             float eave, float rise, Color colour)
         {
+            if (_gutted)
+            {
+                return;
+            }
+
             rise = Math.Max(rise, 0.2f);
             Vector2 a2 = centre - u * halfU - v * halfV;
             Vector2 b2 = centre + u * halfU - v * halfV;
@@ -3071,6 +3325,11 @@ public static class LandmarkKit
         public void MansardRoof(Vector2 centre, Vector2 u, Vector2 v, float halfU, float halfV,
             float eave, float rise, Color colour)
         {
+            if (_gutted)
+            {
+                return;
+            }
+
             float lower = Math.Min(rise * 0.55f, 4.0f);
             float top = eave + lower;
             float insetU = halfU * 0.06f, insetV = halfV * 0.24f;
@@ -3100,6 +3359,11 @@ public static class LandmarkKit
         public void ConeRoof(Vector2 centre, float radius, float eave, float rise, int sides,
             Color colour)
         {
+            if (_gutted)
+            {
+                return;
+            }
+
             sides = Math.Max(sides, 4);
             rise = Math.Max(rise, 0.5f);
             Vector3 apex = P(centre, eave + rise);
@@ -3137,6 +3401,11 @@ public static class LandmarkKit
                 along += points[i - 1].DistanceTo(points[i]);
             }
 
+            if (_gutted)
+            {
+                return;
+            }
+
             Vector2 apex = centre + outward * (radius * 0.35f);
             Vector3 top = P(apex, eave + rise);
             for (int i = 1; i < points.Count; i++)
@@ -3158,6 +3427,17 @@ public static class LandmarkKit
         public void Frustum(Vector2 centre, float radius0, float radius1, int sides,
             float y0, float y1, Color colour, bool cap = false)
         {
+            if (_gutted && _part == "mast")
+            {
+                return;
+            }
+
+            if (_gutted && y1 - y0 > 3.5f)
+            {
+                y1 = y0 + (y1 - y0) * 0.83f;
+                cap = false;
+            }
+
             sides = Math.Max(sides, 4);
             Vector2[] ring0 = Circle(centre, radius0, sides);
             Vector2[] ring1 = Circle(centre, radius1, sides);
