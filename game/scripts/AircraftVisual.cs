@@ -622,7 +622,7 @@ public sealed partial class AircraftVisual : Node3D
         {
             _twinSkin = _model?.FindChild("ExteriorSkin", true, false) as MeshInstance3D;
         }
-        else if (_aircraftId == "bf110-g4")
+        else if (_aircraftId is "bf110-g4" or "a20g")
         {
             _twinSkin = _model?.FindChild("ExteriorStatic", true, false) as MeshInstance3D;
         }
@@ -1956,7 +1956,7 @@ public sealed partial class AircraftVisual : Node3D
                     this, "res://assets/aircraft/spitfire-mk14/model/spitfire-mk14_cockpit.glb");
             }
             else if (_aircraftId is "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9"
-                     or "p51d-25" or "p47d-25" or "typhoon-1b" or "me262-a1a" or "p38j" or "mosquito-fb6" or "bf110-g4" or "ar234-b2")
+                     or "p51d-25" or "p47d-25" or "typhoon-1b" or "me262-a1a" or "p38j" or "mosquito-fb6" or "bf110-g4" or "ar234-b2" or "a20g")
             {
                 _fighterCockpit = FighterCockpit.Load(this, _aircraftId);
             }
@@ -1988,7 +1988,7 @@ public sealed partial class AircraftVisual : Node3D
                 fitting.Visible = !HasActiveHeroCockpit;
             }
         }
-        if (_aircraftId is "p38j" or "mosquito-fb6" or "bf110-g4" or "ar234-b2")
+        if (_aircraftId is "p38j" or "mosquito-fb6" or "bf110-g4" or "ar234-b2" or "a20g")
         {
             bool hero = HasActiveHeroCockpit;
             if (_aircraftId == "mosquito-fb6" && _canopy is not null)
@@ -2084,6 +2084,32 @@ public sealed partial class AircraftVisual : Node3D
                             dropBf110 = roofCut || wingCut;
                         }
                         if (dropBf110)
+                        {
+                            continue;
+                        }
+                    }
+                    else if (_aircraftId == "a20g")
+                    {
+                        bool dropA20g = false;
+                        if (matName.Equals("glass", StringComparison.OrdinalIgnoreCase))
+                        {
+                            dropA20g = mid.Z <= -0.78f;
+                        }
+                        else if (matName.Equals("frame", StringComparison.OrdinalIgnoreCase))
+                        {
+                            dropA20g = mid.Z <= -0.78f;
+                        }
+                        else if (matName.Equals("airframe", StringComparison.OrdinalIgnoreCase))
+                        {
+                            // ExteriorStatic has a +0.2104 m world-Y shift (COG_Z_SHIFT), so mesh-local
+                            // mid.Y = worldY - 0.2104. Cut only the upper fuselage crown strictly inside
+                            // the A-20G pilot canopy sill (local mid.Y in (0.695, 0.850) -> world Y ~0.91..1.06,
+                            // span < 0.365), leaving the entire exterior Olive Drab fuselage shoulder and
+                            // aft Martin 250CE dorsal turret (local Y >= 1.00) 100% smooth and unbroken.
+                            dropA20g = mid.Z >= -2.18f && mid.Z <= -1.03f
+                                && mid.Y > 0.695f && mid.Y < 0.850f && span < 0.365f;
+                        }
+                        if (dropA20g)
                         {
                             continue;
                         }

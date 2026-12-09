@@ -9568,6 +9568,7 @@ public partial class Main : Node3D
                 "typhoon-1b" when heroCockpit => (0.27f, 0.660f),
                 "tempest-v" when heroCockpit => (0.18f, 0.737f),
                 "bf110-g4" when heroCockpit => (FighterCockpit.Bf110Eye.Z, FighterCockpit.Bf110Eye.Y),
+                "a20g" when heroCockpit => (FighterCockpit.HavocEye.Z, FighterCockpit.HavocEye.Y),
                 _ => (heroCockpit ? 0.05f : -0.05f, 0.72f),
             };
             Vector3 eye = aircraft + cockpitBasis.Y * (eyeHeight + (_seatHeight - 0.72f))

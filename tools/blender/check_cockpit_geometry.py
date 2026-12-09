@@ -36,6 +36,7 @@ AIRCRAFT = (
     "mosquito-fb6",
     "bf110-g4",
     "ar234-b2",
+    "a20g",
 )
 
 
