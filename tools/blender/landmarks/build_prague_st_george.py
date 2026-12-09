@@ -14,6 +14,74 @@ SIZE = (49.790, 25.597)
 GRADE = (-24.7, 1.1)
 
 
+def _bifora(a, f, u, z, w, h, *, lod_bias=0):
+    """Twin round-arched belfry opening with a central colonnette and hood."""
+    m, lod = a.m, a.lod
+    gap = w * 0.10
+    half = (w - gap) / 2
+    for side in (-1, 1):
+        cu = u + side * (half / 2 + gap / 2)
+        _round_arch_window(a, f, cu, z, half, h, lights=1)
+    if lod == 2:
+        return
+    p0, p1 = f(0, 0, 0), f(0, 0, 1)
+    n_dir = (p1[0] - p0[0], p1[1] - p0[1])
+    # Central stone colonnette between the two lights.
+    _strip(m, f(u, z, .04), f(u, z + h - half * .5, .04), n_dir, .075, .11,
+           a.trim)
+    _strip(m, f(u - .13, z, .13), f(u + .13, z, .13), n_dir, .09, .12, a.trim)
+    # Shared enclosing hood mould over both arches.
+    r = w / 2
+    spring = z + h - r * 0.55
+    pts = [(r * math.cos(math.pi * i / 4),
+            spring + r * 0.55 * math.sin(math.pi * i / 4)) for i in range(5)]
+    for pa, pb in zip(pts, pts[1:]):
+        _strip(m, f(u + pa[0], pa[1], .035), f(u + pb[0], pb[1], .035),
+               n_dir, .075, .12, a.trim)
+
+
+def _oval_window(a, f, u, z, rx, rz):
+    """Small Baroque oval/oculus window with a stone surround."""
+    m, lod = a.m, a.lod
+    n = 10 if lod == 0 else 6
+    pts = [(rx * math.cos(math.tau * i / n),
+            rz * math.sin(math.tau * i / n)) for i in range(n)]
+    m.add([f(u + x, z + y, .035) for x, y in pts], [tuple(range(n))], a.dark)
+    if lod == 2:
+        return
+    p0, p1 = f(0, 0, 0), f(0, 0, 1)
+    n_dir = (p1[0] - p0[0], p1[1] - p0[1])
+    for pa, pb in zip(pts, pts[1:] + pts[:1]):
+        _strip(m, f(u + pa[0], z + pa[1], .03), f(u + pb[0], z + pb[1], .03),
+               n_dir, .07, .11, a.trim)
+    if lod == 0:
+        # Keystone at the crown and a sill apron under the oculus.
+        _strip(m, f(u, z + rz, .03), f(u, z + rz + .20, .03), n_dir, .10,
+               .13, a.trim)
+        _strip(m, f(u - rx * .8, z - rz - .12, .03),
+               f(u + rx * .8, z - rz - .12, .03), n_dir, .07, .12, a.trim)
+
+
+def _relief_panel(m, f, u, z, w, h, mat, *, blocks=4):
+    """Recessed tympanum panel with a simple low-relief figure group."""
+    m.add([f(u - w / 2, z, .025), f(u + w / 2, z, .025),
+           f(u + w / 2, z + h, .025), f(u - w / 2, z + h, .025)],
+          [(0, 1, 2, 3)], mat)
+    for k in range(blocks):
+        cu = u - w * .34 + w * .68 * (k / max(1, blocks - 1))
+        # Low-relief standing figures as slim proud blocks in the panel plane.
+        m.beam(f(cu, z + .08, .04), f(cu, z + h * .82, .04), w * .055, mat,
+               depth=.06)
+
+
+def _corbel_table(m, f, u0, u1, z, mat, *, step=1.1, depth=.16):
+    """Lombard corbel band under an eaves line."""
+    t = u0 + step * 0.5
+    while t < u1:
+        m.beam(f(t, z, 0), f(t, z + .24, depth), .16, mat, depth=.10)
+        t += step
+
+
 def _round_arch_window(a, f, u, z, w, h, *, lights=2):
     m, lod = a.m, a.lod
     r = w / 2
@@ -56,7 +124,15 @@ def _romanesque_tower(a, x, y, w, apex):
                               13.2, 32.5, -0.01, .11, a.trim)
             _round_arch_window(a, f, 0, 14.3, tw * .34, 3.0, lights=2)
             _round_arch_window(a, f, 0, 19.3, tw * .40, 3.4, lights=2)
-            _round_arch_window(a, f, 0, 24.8, tw * .48, 3.2, lights=3)
+            _bifora(a, f, 0, 24.8, tw * .70, 3.6)
+            if lod == 0:
+                _oval_window(a, f, 0, 30.2, tw * .16, tw * .18)
+                # Lombard corbel table below the eaves band.
+                _corbel_table(m, f, -tw * .44, tw * .44, 32.1, a.trim,
+                              step=tw * .19, depth=.14)
+        # Stone string courses wrapping the belfry stage.
+        m.block(x, y, 24.2, tw + .34, tw + .34, .26, a.trim)
+        m.block(x, y, 29.4, tw + .30, tw + .30, .24, a.trim)
 
     # Four small corner turrets + slender faceted octagonal stone spire
     tw = w * .94
@@ -75,21 +151,38 @@ def _romanesque_tower(a, x, y, w, apex):
 
 
 def build(m, lod):
-    a = PragueMasonry(m, lod, base=-6, stone=(.432, .381, .278),
-                      trim=(.566, .489, .351), roof=(.110, .096, .073))
-    red = material("Baroque red ochre limewash", (.355, .095, .048), .94)
+    a = PragueMasonry(m, lod, base=-6, stone=(.420, .372, .270),
+                      trim=(.428, .392, .318), roof=(.110, .096, .073))
+    red = material("Baroque red ochre limewash", (.340, .092, .048), .94)
+    red_light = material("Baroque sunlit ochre", (.395, .130, .070), .93)
+    relief_stone = material("Pediment relief sandstone", (.405, .360, .290), .90)
 
     # Romanesque basilica aisles, tall clerestory nave, side chapels & apse
     a.body(-24.1, 13.5, 1.2, 15.6, 11.4)
     a.body(-23.6, 15.7, .1, 9.9, 15.2)
-    a.hip_or_mansard_roof(-3.95, .1, 39.6, 10.4, 15.2, 21.0, a.tile, style="hip", chimneys=0)
+    a.hip_or_mansard_roof(-3.95, .1, 39.6, 10.4, 15.2, 21.0, a.tile, style="hip", dormers=2, chimneys=0)
     a.apse(13.2, .1, 10.1, 5.15, 12.6, 16.8, mat=a.wall)
     if lod < 2:
-        for ang_deg in (-48, 0, 48):
+        for ang_deg in (-60, -30, 0, 30, 60):
             r = math.radians(ang_deg)
             fa = face(13.2 + 10.1 * math.cos(r), .1 + 5.15 * math.sin(r), 0,
                       math.cos(r), math.sin(r))
-            _round_arch_window(a, fa, 0, 6.8, 1.05, 2.8, lights=1)
+            _round_arch_window(a, fa, 0, 6.3, .95, 3.0, lights=1)
+        if lod == 0:
+            # Apse lesenes between the windows and a corbel band under the eaves.
+            for ang_deg in (-75, -45, -15, 15, 45, 75):
+                r = math.radians(ang_deg)
+                fa = face(13.2 + 10.1 * math.cos(r), .1 + 5.15 * math.sin(r), 0,
+                          math.cos(r), math.sin(r))
+                _open_box(m, fa, -.24, .24, 2.4, 12.2, -0.01, .13, a.trim)
+                _corbel_table(m, fa, -.52, .52, 11.9, a.trim, step=.36,
+                              depth=.12)
+        # Apse eaves cornice ring.
+        for ang_deg in range(-70, 71, 10):
+            r = math.radians(ang_deg)
+            fa = face(13.2 + 10.1 * math.cos(r), .1 + 5.15 * math.sin(r), 0,
+                      math.cos(r), math.sin(r))
+            _open_box(m, fa, -.55, .55, 12.15, 12.55, -0.01, .22, a.trim)
 
     # St John of Nepomuk chapel (SW) and St Ludmila south wing (SE)
     a.palace_wing(-20.1, -8.6, 7.8, 8.3, 0, -4.0, 10.3, 13.6, a.wall,
@@ -109,6 +202,26 @@ def build(m, lod):
             f = face(-3.9, .1 + sign * 4.95, 0, 0, sign)
             for k in range(18):
                 _open_box(m, f, -18.0 + k * 2.0, -17.5 + k * 2.0, 14.2, 14.7, -0.01, .14, a.trim)
+
+    # Aisle windows, wall pilasters and a corbel table on the long north face.
+    if lod < 2:
+        for x in (-21.2, -16.4, -11.6, -6.8, -2.0, 2.8, 7.6, 12.2):
+            f = face(x, 9.0, 0, 0, 1)
+            _round_arch_window(a, f, 0, 5.4, 1.0, 2.7, lights=1)
+            if lod == 0:
+                for side in (-1, 1):
+                    if abs(x - side * 2.3) > 13.2:
+                        continue
+                    _open_box(m, f, side * 2.3 - .20, side * 2.3 + .20, 1.2,
+                              10.5, -0.01, .12, a.trim)
+        for x in (-14.6, -10.6, -6.6, -2.6, 1.4):
+            f = face(x, -6.6, 0, 0, -1)
+            _round_arch_window(a, f, 0, 5.4, 1.0, 2.7, lights=1)
+        if lod == 0:
+            for sign in (-1, 1):
+                f = face(-3.9, .1 + sign * 6.6, 0, 0, sign)
+                u0, u1 = (-19.0, 6.6) if sign < 0 else (-17.0, 19.6)
+                _corbel_table(m, f, u0, u1, 10.7, a.trim, step=1.3, depth=.14)
 
     # Twin Romanesque marlstone towers: Adam (south, broader) and Eve (north)
     _romanesque_tower(a, 9.6, -8.2, 7.3, 41.2)
@@ -149,10 +262,35 @@ def build(m, lod):
     # West portal, paired Baroque pilasters, niches & upper order windows
     _round_arch_window(a, f, 0, .2, 2.7, 5.3, lights=1)
     if lod < 2:
+        # Deeper portal: jambs, stepped archivolt and panelled timber leaves.
+        for side in (-1, 1):
+            _open_box(m, f, side * 1.49, side * 1.72, .2, 5.35, -0.02, .34,
+                      a.trim)
+        for k in range(5):
+            ang = math.pi * (k + .5) / 5
+            u = 1.62 * math.cos(ang)
+            z = 5.35 + 1.62 * math.sin(ang)
+            _open_box(m, f, u - .22, u + .22, z - .18, z + .18, -0.02, .36,
+                      a.trim)
+        _open_box(m, f, -.22, .22, 6.75, 7.10, -0.02, .40, a.trim)
+        # Dark double doors with raised panels and a central mullion.
+        for side in (-1, 1):
+            m.add([f(side * .10, .35, .10), f(side * 1.26, .35, .10),
+                   f(side * 1.26, 4.95, .10), f(side * .10, 4.95, .10)],
+                  [(0, 1, 2, 3)], a.timber)
+            for pz in (1.45, 3.05):
+                _open_box(m, f, side * .28, side * 1.06, pz, pz + 1.26, .10,
+                          .16, a.iron)
         a.pediment_cap(f, 0, 5.75, 3.6, 1.25, .36, a.trim, style="tri")
         _round_arch_window(a, f, 0, 11.4, 1.7, 3.8, lights=2)
     for u in (-7.4, -4.1, 4.1, 7.4):
         _open_box(m, f, u - .36, u + .36, 1.7, 10.1, -0.01, .24, a.trim)
+        if lod == 0:
+            # Attic bases and moulded capitals on the giant pilasters.
+            _open_box(m, f, u - .47, u + .47, 1.34, 1.70, -0.01, .31, a.trim)
+            _open_box(m, f, u - .47, u + .47, 10.10, 10.52, -0.01, .33, a.trim)
+            _open_box(m, f, u - .30, u + .30, 10.32, 10.42, -0.01, .40,
+                      relief_stone)
         if lod < 2:
             a.recessed_window(f, u * .78, 2.6, 1.15, 2.3, pediment_kind="seg", mullions=False, pane=a.dark)
             a.recessed_window(f, u * .78, 6.4, 1.10, 1.8, pediment_kind="none", mullions=False, pane=a.dark)
@@ -161,6 +299,29 @@ def build(m, lod):
             _open_box(m, f, u - .30, u + .30, 10.75, 17.0, -0.01, .22, a.trim)
         for u in (-3.65, 3.65):
             a.recessed_window(f, u, 11.8, 1.05, 2.3, pediment_kind="tri", mullions=False, pane=a.dark)
+        # Pediment tympanum relief and oval oculus (on the gable front plane).
+        fg = lambda u, v, p=0.0: f(u, v, p + 0.57)
+        _relief_panel(m, fg, 0, 18.15, 6.2, 1.25, relief_stone, blocks=5)
+        _oval_window(a, fg, 0, 20.55, 1.05, 1.30)
+        # Carved stone rosettes on the volute-scroll wings (wing face x = -24.30).
+        fw = face(-24.30, 1.1, 0, -1, 0)
+        for ctr in (-7.4, 7.4):
+            n = 8
+            pts = [(ctr + .52 * math.cos(math.tau * i / n),
+                    14.2 + .52 * math.sin(math.tau * i / n)) for i in range(n)]
+            p0, p1 = fw(0, 0, 0), fw(0, 0, 1)
+            n_dir = (p1[0] - p0[0], p1[1] - p0[1])
+            for pa, pb in zip(pts, pts[1:] + pts[:1]):
+                _strip(m, fw(*pa, .06), fw(*pb, .06), n_dir, .10, .16, a.trim)
+            _open_box(m, fw, ctr - .14, ctr + .14, 14.06, 14.34, .04, .20,
+                      a.trim)
+        # Small shell-headed niches between the portal and the outer bays.
+        for u in (-2.55, 2.55):
+            _oval_window(a, f, u, 2.2, .38, .72)
+        # Warm sunlit ochre panels on the volute wings break the flat field.
+        for side in (-1, 1):
+            _open_box(m, fw, side * 5.65, side * 8.95, 11.0, 12.1, -0.02, .05,
+                      red_light)
 
 
 if __name__ == "__main__":
