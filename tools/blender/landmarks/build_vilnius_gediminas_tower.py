@@ -56,6 +56,9 @@ def make_materials():
         "rubble": material("GediminasFieldstone", (0.135, 0.120, 0.100), 0.96),
         "rubble_light": material("GediminasFieldstoneLight", (0.185, 0.168, 0.140), 0.95),
         "rubble_dark": material("GediminasFieldstoneDark", (0.090, 0.080, 0.068), 0.97),
+        # Dressed grey limestone quoins/copings of the 1933 Borowski restoration
+        "stone": material("GediminasDressedStone", (0.255, 0.235, 0.200), 0.92),
+        "stone_light": material("GediminasDressedStoneLight", (0.300, 0.278, 0.238), 0.91),
         "timber": material("GediminasOak", (0.120, 0.076, 0.042), 0.90),
         "deck": material("GediminasDeck", (0.100, 0.090, 0.078), 0.95),
         "dark": material("GediminasWindow", (0.030, 0.032, 0.038), 0.86),
@@ -88,6 +91,30 @@ def oct_lathe(m, ring, levels, mat):
     top = (len(levels) - 1) * n
     faces.append(tuple(top + i for i in range(n)))
     m.add(verts, faces, mat)
+
+
+def oct_lathe_bands(m, ring, levels, band_mats):
+    """Continuous octagonal lathe with per-course material changes (no seams)."""
+    n = len(ring)
+    verts = []
+    for z, sc in levels:
+        verts.extend(scale_ring(ring, sc, z))
+    faces = []
+    mats_idx = []
+    for k in range(len(levels) - 1):
+        for i in range(n):
+            j = (i + 1) % n
+            faces.append((k * n + i, k * n + j, (k + 1) * n + j, (k + 1) * n + i))
+            mats_idx.append(band_mats[k])
+    faces.append(tuple(reversed(range(n))))
+    mats_idx.append(band_mats[0])
+    top = (len(levels) - 1) * n
+    faces.append(tuple(top + i for i in range(n)))
+    mats_idx.append(band_mats[-1])
+    start = len(m.verts)
+    m.verts.extend(verts)
+    for face, mat in zip(faces, mats_idx):
+        m.add_faces(start, [face], mat)
 
 
 def course_band(m, ring, z0, z1, s_in, s_out, mat):
@@ -143,9 +170,12 @@ def pointed_outline(w, h):
     return [(-hw, 0.0), (hw, 0.0), (hw, h * 0.72), (0.0, h), (-hw, h * 0.72)]
 
 
-def face_opening(m, ring, i, scale, z0, w, h, frame_w, void_mat, frame_mat):
+def face_opening(m, ring, i, scale, z0, w, h, frame_w, void_mat, frame_mat,
+                 *, u0=0.0):
     """Splayed pointed-arch opening: embedded shadow void plus proud archivolt."""
     mx, my, nx, ny, tx, ty, _ = face_basis(ring, i, scale)
+    mx += tx * u0
+    my += ty * u0
     outline = pointed_outline(w, h)
     # Dark recessed panel, slightly embedded and extruded so it is never a bare plane.
     inner = [(mx + nx * (-0.02) + tx * u, my + ny * (-0.02) + ty * u, z0 + v)
@@ -173,6 +203,8 @@ def build(m, lod):
     rubble = mats["rubble"]
     rubble_light = mats["rubble_light"]
     rubble_dark = mats["rubble_dark"]
+    stone = mats["stone"]
+    stone_light = mats["stone_light"]
     timber = mats["timber"]
     deck = mats["deck"]
     dark = mats["dark"]
@@ -200,17 +232,78 @@ def build(m, lod):
                         rubble_light if light else rubble_dark,
                         top=(w * 0.80, w * 0.80))
 
-    # 2. Three-storey octagonal red-brick shaft (3.2 .. 18.8 m) with stringcourses
-    oct_lathe(m, ring, [(3.20, 1.00), (8.30, 0.994)], brick)
-    course_band(m, ring, 8.30, 8.64, 0.990, 1.030, brick_dark)
-    oct_lathe(m, ring, [(8.64, 0.992), (13.90, 0.984)], brick)
-    course_band(m, ring, 13.90, 14.24, 0.980, 1.022, brick_dark)
-    oct_lathe(m, ring, [(14.24, 0.982), (18.60, 0.968)], brick)
+    # 2. Three-storey octagonal red-brick shaft (3.2 .. 18.8 m), laid in visible
+    #    Gothic courses with kiln-varied brick tones and stone stringcourses.
+    def s_at(z):
+        return 1.0 - 0.032 * (z - 3.20) / 15.40
 
-    # 2b. Stepped brick angle pilasters on all eight corners (LOD0/1)
+    levels = []
+    z = 3.20
+    while z < 18.60 - 1e-6:
+        levels.append((z, s_at(z)))
+        z += 0.52
+    levels.append((18.60, s_at(18.60)))
+    tones = []
+    for k in range(len(levels) - 1):
+        if k % 7 == 3:
+            tones.append(brick_dark)
+        elif k % 3 == 0:
+            tones.append(brick_light)
+        else:
+            tones.append(brick)
+    oct_lathe_bands(m, ring, levels, tones)
+    course_band(m, ring, 8.30, 8.64, 0.990, 1.030, brick_dark)
+    course_band(m, ring, 13.90, 14.24, 0.980, 1.022, brick_dark)
+
+    # 2a. Staggered proud brick headers and dark closers give the wall real
+    #     coursed relief instead of one flat brick colour.
+    if lod == 0:
+        for i in range(8):
+            for k in range(15):
+                z = 3.72 + 1.04 * k
+                sc = s_at(z + .05)
+                mx, my, nx, ny, tx, ty, length = face_basis(ring, i, sc)
+                ts = ((-0.30, -0.02, 0.26, 0.40) if k % 2 == 0
+                      else (-0.36, -0.10, 0.16, 0.34))
+                for j, t in enumerate(ts):
+                    cx = mx + nx * 0.005 + tx * t
+                    cy = my + ny * 0.005 + ty * t
+                    oriented_box(m, cx, cy, tx, ty, nx, ny, z, z + 0.11,
+                                 0.115, 0.035,
+                                 brick_light if (k + j) % 3 == 0 else brick_dark)
+    # extra boulders and rubble bedded into the plinth apron
     if lod < 2:
         for i in range(8):
-            angle_pilaster(m, ring, i, 3.4, 18.5, brick_light)
+            mx, my, nx, ny, tx, ty, length = face_basis(ring, i, 1.028)
+            for t, zc, w, h, light in ((-0.24, -1.15, 0.52, 0.30, True),
+                                       (0.18, -1.55, 0.44, 0.26, False),
+                                       (0.30, 0.28, 0.38, 0.24, True)):
+                cx = mx + tx * length * t - nx * 0.16
+                cy = my + ty * length * t - ny * 0.16
+                m.block(cx, cy, zc, w, w, h,
+                        rubble_light if light else rubble_dark,
+                        top=(w * 0.82, w * 0.82))
+
+    # 2b. Dressed stone quoins alternating down all eight corners (LOD0/1)
+    if lod < 2:
+        step = 1.04 if lod == 0 else 1.56
+        zc = 3.55
+        k = 0
+        while zc < 18.30:
+            sc = s_at(zc + .22)
+            for i in range(8):
+                p = ring[i]
+                length = math.hypot(p[0], p[1])
+                nx, ny = p[0] / length, p[1] / length
+                tx, ty = -ny, nx
+                cx = p[0] * sc - nx * 0.10
+                cy = p[1] * sc - ny * 0.10
+                half_t = 0.30 if k % 2 == 0 else 0.20
+                oriented_box(m, cx, cy, tx, ty, nx, ny, zc, zc + 0.40,
+                             half_t, 0.20,
+                             stone_light if k % 2 == 0 else stone)
+            zc += step
+            k += 1
 
     # 3. Corbelled cornice, sunken machicolation/blind-arcade frieze and crenellated parapet
     course_band(m, ring, 17.55, 17.95, 0.990, 1.035, brick_dark)
@@ -253,11 +346,34 @@ def build(m, lod):
     for i in range(8):
         mx, my, nx, ny, tx, ty, length = face_basis(ring, i, 0.9325)
         for t in (-0.23, 0.23):
-            oriented_box(m, mx + tx * length * t, my + ty * length * t,
-                         tx, ty, nx, ny, 19.90, 20.25, 0.31, 0.60, brick)
+            cx = mx + tx * length * t
+            cy = my + ty * length * t
+            oriented_box(m, cx, cy, tx, ty, nx, ny, 19.90, 20.25, 0.31, 0.60,
+                         brick)
+            # dressed stone coping on every merlon
+            oriented_box(m, cx, cy, tx, ty, nx, ny, 20.14, 20.25, 0.36, 0.66,
+                         stone_light)
+            if lod == 0:
+                # dark machicolation slot under the merlon
+                oriented_box(m, cx, cy, tx, ty, nx, ny, 19.40, 19.86, 0.24, 0.64,
+                             dark)
+        if lod < 2:
+            # stone corbels framing the machicolation openings
+            for t in (-0.36, 0.0, 0.36):
+                oriented_box(m, mx + tx * length * t, my + ty * length * t,
+                             tx, ty, nx, ny, 19.55, 19.90, 0.11, 0.62,
+                             brick_dark)
 
     # Recessed timber wall-walk deck and central watch platform (visible from above)
     oct_lathe(m, ring, [(19.30, 0.855), (19.42, 0.845)], deck)
+    if lod < 2:
+        course_band(m, ring, 19.28, 19.36, 0.845, 0.880, stone)
+        for i in range(16):
+            a0 = math.tau * i / 16
+            a1 = math.tau * (i + 1) / 16
+            m.beam((0.62 * math.cos(a0), 0.62 * math.sin(a0), 19.435),
+                   (0.62 * math.cos(a1), 0.62 * math.sin(a1), 19.435),
+                   0.07, stone, depth=0.04)
     if lod == 0:
         for i in range(16):
             a0 = math.tau * i / 16
@@ -282,11 +398,37 @@ def build(m, lod):
             if i not in (0, 4):
                 face_opening(m, ring, i, 1.018, 4.30, 0.34, 1.35, 0.17,
                              dark, brick_dark)
-            face_opening(m, ring, i, 0.990, 9.35, 0.92, 1.75, 0.20,
-                         dark, brick_dark)
+            if lod == 0:
+                face_opening(m, ring, i, 0.990, 9.35, 0.38, 1.72, 0.14,
+                             dark, brick_dark, u0=-0.27)
+                face_opening(m, ring, i, 0.990, 9.35, 0.38, 1.72, 0.14,
+                             dark, brick_dark, u0=+0.27)
+                mx, my, nx, ny, tx, ty, _ = face_basis(ring, i, 0.990)
+                oriented_box(m, mx + nx * 0.05, my + ny * 0.05, tx, ty, nx, ny,
+                             9.25, 11.20, 0.11, 0.18, brick_dark)
+            else:
+                face_opening(m, ring, i, 0.990, 9.35, 0.92, 1.75, 0.20,
+                             dark, brick_dark)
             if not (lod == 1 and i % 2):
                 face_opening(m, ring, i, 0.974, 15.20, 0.78, 2.25, 0.19,
                              dark, brick_dark)
+                if lod == 0:
+                    mx, my, nx, ny, tx, ty, _ = face_basis(ring, i, 0.974)
+                    # dressed stone hood mould over the pointed head
+                    pts2 = [(-0.52, 17.35), (-0.28, 17.82), (0.0, 17.98),
+                            (0.28, 17.82), (0.52, 17.35)]
+                    for a, b in zip(pts2, pts2[1:]):
+                        m.beam((mx + nx * 0.12 + tx * a[0] + 0.0,
+                                my + ny * 0.12 + ty * a[0], a[1]),
+                               (mx + nx * 0.12 + tx * b[0],
+                                my + ny * 0.12 + ty * b[0], b[1]),
+                               0.16, stone_light, depth=0.16)
+                    # stone sill
+                    m.beam((mx + nx * 0.10 - tx * 0.58,
+                            my + ny * 0.10 - ty * 0.58, 15.02),
+                           (mx + nx * 0.10 + tx * 0.58,
+                            my + ny * 0.10 + ty * 0.58, 15.02),
+                           0.26, stone_light, depth=0.26)
 
         oak = timber
         for i in (0, 4):
@@ -302,6 +444,21 @@ def build(m, lod):
                         m.block(mx + nx * 0.14 + tx * side * 0.48,
                                 my + ny * 0.14 + ty * side * 0.48,
                                 zz, 0.06, 0.62, 0.07, brick_dark)
+                    for zz in (0.82, 1.52, 2.22):
+                        for u in (-0.30, 0.30):
+                            m.block(mx + nx * 0.16 + tx * (side * 0.48 + u),
+                                    my + ny * 0.16 + ty * (side * 0.48 + u),
+                                    zz, 0.05, 0.05, 0.06, brick_dark)
+            # dressed stone hood mould over the portal
+            if lod == 0:
+                pts3 = [(-0.86, 3.35), (-0.52, 3.85), (0.0, 4.02),
+                        (0.52, 3.85), (0.86, 3.35)]
+                for a, b in zip(pts3, pts3[1:]):
+                    m.beam((mx + nx * 0.12 + tx * a[0],
+                            my + ny * 0.12 + ty * a[0], a[1]),
+                           (mx + nx * 0.12 + tx * b[0],
+                            my + ny * 0.12 + ty * b[0], b[1]),
+                           0.20, stone_light, depth=0.20)
             m.block(mx + nx * 0.14, my + ny * 0.14, 0.42, 0.10, 0.16, 2.55,
                     brick_dark)
             m.block(mx + nx * 0.02, my + ny * 0.02, 0.22, 2.55, 0.72, 0.20,
