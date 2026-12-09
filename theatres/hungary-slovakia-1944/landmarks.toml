@@ -46,3 +46,27 @@ height_m = 15 # Surviving wall band eave after the 28 May 1811 fire.
 keep_m = 23 # South-west Crown Tower stump top, read off the c. 1870 photochrome.
 model = "bratislava-ruin"
 model_heading_deg = 80 # +X along the long edge (ring bearing 79.6 deg).
+
+[[landmark]]
+id = "spis-castle"
+name = "Spiš Castle (1944 ruin)"
+kind = "castle"
+source = "osm"
+osm = "way/219698596"
+height_m = 10 # Curtain walkway band; the C13-C15 walls stood 8-10.5 m in ruin.
+keep_m = 22 # Romanesque donjon (way/427851572) after the 1780 fire; the Upper Castle summit.
+model = "spis-castle"
+model_heading_deg = 14 # +X towards the Upper Castle (ring long edge bears 13.7 deg).
+# replace_generic stays on: the mapped pub, toilets and viewing platform are post-war.
+
+[[landmark]]
+id = "devin-castle"
+name = "Devín Castle (1944 ruin)"
+kind = "castle"
+source = "osm"
+osm = "way/722938329"
+height_m = 8 # Roofless curtain and palace walls left after Napoleon's 1809 demolition.
+keep_m = 15 # Upper Castle keep stump on the Danube-Morava cliff spur.
+model = "devin-castle"
+model_heading_deg = 301 # +X towards the Upper Castle and Maiden Tower (ring long edge 300.8 deg).
+# replace_generic stays on: the mapped museum shop and exhibition hall are modern.
