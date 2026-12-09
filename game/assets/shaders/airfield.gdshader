@@ -277,10 +277,10 @@ void fragment() {
 
         float psp_detail = (1.0 - smoothstep(0.018, 0.075, footprint))
             * (1.0 - smoothstep(12.0, 42.0, cam_dist));
-        float plank_var_fade = (1.0 - smoothstep(0.055, 0.24, fp_along))
-            * (1.0 - smoothstep(22.0, 95.0, cam_dist));
-        float seam_x_fade = (1.0 - smoothstep(0.12, 0.55, fp_across))
-            * (1.0 - smoothstep(30.0, 140.0, cam_dist));
+        float plank_var_fade = (1.0 - smoothstep(0.040, 0.16, fp_along))
+            * (1.0 - smoothstep(16.0, 65.0, cam_dist));
+        float seam_x_fade = (1.0 - smoothstep(0.10, 0.45, fp_across))
+            * (1.0 - smoothstep(25.0, 115.0, cam_dist));
 
         float seam_aa_x = max(0.012, fp_across * 0.85);
         float seam_aa_y = max(0.010, fp_along * 0.85);
@@ -305,21 +305,24 @@ void fragment() {
             : 0.0;
 
         // Large-scale wartime ALG variation (readable at 50 m .. 2 km, zero aliasing):
-        // (a) Replaced / relaid PSP mat bays (~12 m x 44 m and ~22 m x 85 m soft-edged sections).
-        vec2 bay_a_uv = vec2((across + 30.0) / 12.0, along / 44.0);
+        // (a) Replaced / relaid PSP mat bays (~12 m x 44 m and ~22 m x 85 m soft-edged sections)
+        //     with organic domain warp so bays never read as a regular grid from altitude.
+        vec2 bay_warp = vec2(macro_n - 0.5, mid_n - 0.5) * 0.28;
+        vec2 bay_a_uv = vec2((across + 30.0) / 12.0, along / 44.0) + bay_warp;
         vec2 bay_a_id = floor(bay_a_uv);
         vec2 bay_a_f = fract(bay_a_uv);
-        float bay_a_edge = smoothstep(0.0, 0.08, min(bay_a_f.x, 1.0 - bay_a_f.x))
-            * smoothstep(0.0, 0.06, min(bay_a_f.y, 1.0 - bay_a_f.y));
+        float bay_a_edge = smoothstep(0.0, 0.14, min(bay_a_f.x, 1.0 - bay_a_f.x))
+            * smoothstep(0.0, 0.12, min(bay_a_f.y, 1.0 - bay_a_f.y));
         float bay_a_tone = (hash12(bay_a_id + vec2(5.1, 13.7)) - 0.5) * bay_a_edge;
         float bay_a_rust = hash12(bay_a_id + vec2(29.3, 4.1)) * bay_a_edge;
 
-        vec2 bay_b_uv = vec2((across + 44.0) / 22.0, along / 85.0);
+        vec2 bay_b_uv = vec2((across + 44.0) / 22.0, along / 85.0) + bay_warp * 0.5;
         vec2 bay_b_id = floor(bay_b_uv);
         vec2 bay_b_f = fract(bay_b_uv);
-        float bay_b_edge = smoothstep(0.0, 0.12, min(bay_b_f.x, 1.0 - bay_b_f.x))
-            * smoothstep(0.0, 0.08, min(bay_b_f.y, 1.0 - bay_b_f.y));
+        float bay_b_edge = smoothstep(0.0, 0.18, min(bay_b_f.x, 1.0 - bay_b_f.x))
+            * smoothstep(0.0, 0.14, min(bay_b_f.y, 1.0 - bay_b_f.y));
         float bay_b_tone = (hash12(bay_b_id + vec2(41.7, 19.2)) - 0.5) * bay_b_edge;
+        float oil_mottle = smoothstep(0.44, 0.78, fbm3(p * 0.085 + vec2(12.4, 27.9)));
 
         // (b) Longitudinal wear lanes: prop-wash scoured centre corridor + worn gear tracks
         //     + dusty Normandy ochre-clay verge accumulation along the outer 6-8 m of the deck.
@@ -379,7 +382,8 @@ void fragment() {
         // Darker worn main-gear track lanes, touchdown rubber, and apron oil/exhaust pads.
         float track_dark = clamp(tyre_wear * 0.56 + gear_tracks * (0.20 + 0.32 * td_zone), 0.0, 0.72);
         surf_col = mix(surf_col, vec3(0.044, 0.042, 0.038), track_dark);
-        surf_col = mix(surf_col, vec3(0.036, 0.032, 0.026), clamp(oil_stain * 0.62 + apron_pad * 0.24, 0.0, 0.72));
+        surf_col = mix(surf_col, vec3(0.036, 0.032, 0.026),
+            clamp(oil_stain * 0.62 + apron_pad * 0.24 + oil_mottle * runway_body * 0.16, 0.0, 0.72));
 
         // Subtle dusty-steel metallic sheen (stronger in scoured wear lanes, matte on mud).
         float clean_steel = (1.0 - hole_or_seam) * (1.0 - mud_patch * 0.76) * (1.0 - oil_stain * 0.5);
