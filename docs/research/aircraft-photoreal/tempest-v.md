@@ -2,7 +2,7 @@
 
 - **Target variant (`game/assets/aircraft/tempest-v/aircraft.json`):** Hawker Tempest Mk V Series 2 (Napier Sabre IIA/IIB/IIC H-24, 4-blade de Havilland/Rotol 14 ft prop, thin H.14/14/37.5 laminar elliptical wing with flush **short-barrel 4 × 20 mm Hispano Mk V** cannons, deep chin radiator, bubble canopy, enlarged fin with **dorsal fin fillet**, wide-track Dowty levered main gear; current repo scheme: `JN766` `SA-N`, No. 486 (RNZAF) Sqn, 150 Wing, Newchurch, June 1944, RAF Day Fighter Scheme + June 1944 invasion stripes).
 - **Authoritative dimensions:** Span 12.50 m (41 ft 0 in), length 10.26 m (33 ft 8 in), height 4.90 m (16 ft 1 in, rigging prop tip) / 4.52 m (14 ft 10 in, tail-down fin), wing area 28.06 m² (302 ft²).
-- **Current repo state:** Lofted from low-res (~23 px/m) PD FM 30-30 Supplement Two sheet 201 (side/top/front IoU 0.939/0.937/0.878, 21,140 tris); chin radiator mouth, thin elliptical laminar wing root fairing, Sabre exhaust shrouds, and PBR surface finish are simplified.
+- **Current repo state:** Rebuilt solely from the CC BY 4.0 `manilov.ap` 3D base mesh (`art/reference-models/tempest-manilov/source/tempest.zip` -> `tempest.WRL`) in `tools/blender/build_tempest.py` + `tools/blender/build_tempest_skin.py` (3D-model-only pipeline; FM 30-30 recognition card and old `blueprint.json`/`profiles.json` dome dropped), deriving the sleek `kab_G_G01` 3D bubble canopy (~0.47 m above raw sill) and fuselage spine directly from `tempest.WRL`, rebuilding `tempest-v_cockpit.glb` via untouched `tools/blender/build_tempest_cockpit.py`, adding a seated 1944 RAF pilot inside `CanopyFrameLegacy`, and pairing with 4K/2K procedural PBR textures (`No. 3 Sqn` `JF-E` `JN751`).
 
 ## Completeness Scores (0–3)
 
@@ -33,7 +33,7 @@
 
 | Source | URL | Licence / Copyright Status | Views / Coverage & Reliability |
 | --- | --- | --- | --- |
-| US War Dept **FM 30-30 / BUAER 3 Supplement Two** (Aug 1944), Sheet 201 `"TEMPEST V"` | <https://www.maritime.org/doc/id/fm30-30-air/img/sheet201.jpg> (committed in `docs/art/reference/tempest-v/`) | **Public domain** (US federal work, 17 U.S.C. § 105) | Exact Series 2 Tempest V solid silhouette card, **but only 1000×648 px (~23 px/m)** — ~4 cm edge quantisation and zero fuselage cross-sections. |
+| US War Dept **FM 30-30 / BUAER 3 Supplement Two** (Aug 1944), Sheet 201 `"TEMPEST V"` | <https://www.maritime.org/doc/id/fm30-30-air/img/sheet201.jpg> | **Public domain** (US federal work, 17 U.S.C. § 105) | Historical reference only (dropped from repo in favour of 3D-model-only `tempest.WRL` rebuild): 1000×648 px (~23 px/m) Series 2 solid silhouette card with zero fuselage cross-sections. |
 | *Hawker Tempest Mk II 3-view.svg* (Wikimedia Commons) | <https://commons.wikimedia.org/wiki/File:Hawker_Tempest_Mk_II_3-view.svg> | **CC0 1.0 Universal** | 1750×1250 vector 3-view of the **Tempest Mk II** (radial nose differs; useful cross-check for thin laminar wing planform, wide-track gear, bubble canopy, and dorsal-fillet fin!). |
 | Air Ministry **A.P. 2458C-P.N.** (*Pilot's Notes for Tempest V*, July 1944) | Partial excerpts linked in `aircraft-references.md` (commercial full re-hosts excluded) | **Public domain** (UK Crown Copyright expired 31 Dec 1994, CDPA 1988 §163) | Cockpit layout, Sabre IIA/IIB systems, weights, limits; no exterior orthographic 3-views. |
 
