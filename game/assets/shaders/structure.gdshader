@@ -39,6 +39,8 @@ uniform float merged_roof_view_tilt = 0.55;
 // x,y: fade-in band (start, end); z,w: fade-out band (start, end), metres.
 instance uniform vec4 fade = vec4(-2.0, -1.0, 1.0e9, 2.0e9);
 instance uniform bool merged_block = false;
+uniform bool has_damage_mask = false;
+uniform sampler2D block_damage_mask : filter_linear, repeat_disable;
 
 varying vec2 facade;          // metres along the wall, metres above base
 varying flat float body_top;  // eave height above base, metres
@@ -46,6 +48,7 @@ varying flat vec4 palette;
 varying vec3 world_pos;
 varying flat float scorch;
 varying float interior_char;
+varying vec2 block_mask_uv;
 
 vec3 srgb_to_linear(vec3 c) {
 	return pow(max(c, vec3(0.0)), vec3(2.2));
@@ -90,11 +93,25 @@ void vertex() {
 		body_top = size_y;
 		scorch = clamp(INSTANCE_CUSTOM.y, 0.0, 1.0);
 		interior_char = clamp(-UV2.x, 0.0, 1.0);
+		block_mask_uv = vec2(0.0);
 	} else {
 		facade = UV;
 		body_top = UV2.x;
 		scorch = clamp(UV2.y, 0.0, 1.0);
 		interior_char = 0.0;
+		if (merged_block && has_damage_mask) {
+			vec2 mask_uv = clamp(vec2(VERTEX.x, -VERTEX.z) * (1.0 / 8000.0) + 0.5, vec2(0.0), vec2(1.0));
+			block_mask_uv = mask_uv;
+			float blk_dmg = textureLod(block_damage_mask, mask_uv, 0.0).r;
+			if (blk_dmg > 0.02 && body_top > 0.1) {
+				float collapsed_h = min(body_top, max(3.8, body_top * 0.24));
+				float collapse_t = smoothstep(0.18, 0.90, blk_dmg);
+				float h_scale = mix(1.0, collapsed_h / body_top, collapse_t);
+				VERTEX.y -= max(facade.y * (1.0 - h_scale), 0.0);
+			}
+		} else {
+			block_mask_uv = vec2(0.0);
+		}
 	}
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -139,6 +156,7 @@ void fragment() {
 		bool flat_top = n_world.y > 0.7;
 		vec3 roof_lin = srgb_to_linear(roof_colors[roof_index]);
 		vec3 wall_lin = srgb_to_linear(wall_colors[wall_index]);
+		float blk_dmg = has_damage_mask ? texture(block_damage_mask, block_mask_uv).r : 0.0;
 		if (flat_top) {
 			float view_up = clamp(to_cam.y / max(d, 1.0), 0.0, 1.0);
 			float wall_peek = merged_roof_wall_mix * (1.0 - view_up * 0.5);
@@ -147,7 +165,8 @@ void fragment() {
 			vec3 to_cam_xz = vec3(to_cam.x, 0.0, to_cam.z);
 			float horiz = length(to_cam_xz);
 			if (merged_roof_view_tilt > 0.0 && horiz > 1.0) {
-				float tilt = merged_roof_view_tilt * (1.0 - view_up);
+				float tilt = merged_roof_view_tilt * (1.0 - view_up)
+					* (1.0 - smoothstep(0.10, 0.85, blk_dmg));
 				vec3 tilted = normalize(n_world + (to_cam_xz / horiz) * tilt);
 				NORMAL = normalize((VIEW_MATRIX * vec4(tilted, 0.0)).xyz);
 			}
@@ -161,6 +180,16 @@ void fragment() {
 		if (merged_normal_up > 0.0) {
 			vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 			NORMAL = normalize(mix(NORMAL, up, merged_normal_up));
+		}
+		if (blk_dmg > 0.01) {
+			vec2 rubble_uv = block_mask_uv * 220.0 + vec2(seed * 19.0, seed * 37.0);
+			float mottle = value_noise(rubble_uv) * 0.65 + value_noise(rubble_uv * 2.7 + 7.1) * 0.35;
+			float luma = dot(colour, vec3(0.299, 0.587, 0.114));
+			colour = mix(colour, vec3(luma * 0.65), smoothstep(0.05, 0.55, blk_dmg) * 0.72);
+			vec3 rubble_col = srgb_to_linear(vec3(0.095, 0.088, 0.082)) * (0.65 + 0.65 * mottle);
+			colour = mix(colour, rubble_col, smoothstep(0.08, 0.92, blk_dmg) * 0.88);
+			roughness = mix(roughness, 0.97, blk_dmg);
+			broken_window_spec = mix(broken_window_spec, 0.20, blk_dmg);
 		}
 	} else if (is_roof) {
 		colour = srgb_to_linear(roof_colors[roof_index]);
@@ -262,7 +291,7 @@ void fragment() {
 	float base_spec = is_roof ? 0.18 : 0.12;
 	SPECULAR = (scorch > 0.001 || interior_char > 0.001)
 		? mix(base_spec * broken_window_spec, 0.03, clamp(max(scorch * 0.75, interior_char), 0.0, 1.0))
-		: base_spec;
+		: base_spec * broken_window_spec;
 	if (lod_debug) {
 		ALBEDO = vec3(0.0);
 		EMISSION = merged_block ? vec3(0.8, 0.08, 0.58)

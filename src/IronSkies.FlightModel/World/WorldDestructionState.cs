@@ -222,6 +222,17 @@ public readonly struct BuildingWireEntry : IEquatable<BuildingWireEntry>
     public static bool operator !=(BuildingWireEntry left, BuildingWireEntry right) => !left.Equals(right);
 }
 
+/// <summary>
+/// Allocation-free Phase 5 sample for one non-default building inside a 2 km cell,
+/// indicating whether <see cref="SubSector"/> was resolved locally (<c>MaxHp &gt; 0</c>)
+/// rather than arriving as a wire-only entry without coordinates.
+/// </summary>
+public readonly record struct CellBuildingDamageSample(
+    ulong CanonicalId,
+    BuildingDamageFlags Flags,
+    byte SubSector,
+    bool HasLocalSubSector);
+
 /// <summary>Lightweight summary of one active 2 km cell in <see cref="WorldDestructionState"/>.</summary>
 public readonly record struct ActiveCellSnapshotInfo(
     int CellX,
@@ -1226,6 +1237,65 @@ public sealed class WorldDestructionState : IBuildingDamageReader
         }
 
         return written;
+    }
+
+    /// <summary>
+    /// Copies non-default cell entries with their local sub-sector metadata into
+    /// <paramref name="destination"/> (allocation-free, consumed by Phase 5 L2 masks and FX).
+    /// </summary>
+    public int CopyCellBuildingDamageSamples(int cellX, int cellY, Span<CellBuildingDamageSample> destination)
+    {
+        if (!_cellMap.TryGetValue(StructureIdentity.PackCellKey(cellX, cellY), out int idx))
+        {
+            return 0;
+        }
+
+        CellState cell = _cells[idx];
+        int written = 0;
+        int count = cell.Count;
+        for (int i = 0; i < count && written < destination.Length; i++)
+        {
+            ref BuildingEntry e = ref cell.EntryRef(i);
+            if (e.Flags.Raw != 0)
+            {
+                destination[written++] = new CellBuildingDamageSample(
+                    e.CanonicalId,
+                    e.Flags,
+                    e.SubSector,
+                    e.MaxHp > 0);
+            }
+        }
+
+        return written;
+    }
+
+    /// <summary>
+    /// True when any of the 4×4 constituent 2 km cells inside 8 km block
+    /// <c>(blockX, blockY)</c> has non-default damage or razed sectors (allocation-free).
+    /// </summary>
+    public bool HasAnyCellDamageInBlock(int blockX, int blockY)
+    {
+        int baseCellX = blockX * 4;
+        int baseCellY = blockY * 4;
+        for (int ly = 0; ly < 4; ly++)
+        {
+            for (int lx = 0; lx < 4; lx++)
+            {
+                long key = StructureIdentity.PackCellKey(baseCellX + lx, baseCellY + ly);
+                if (!_cellMap.TryGetValue(key, out int idx))
+                {
+                    continue;
+                }
+
+                CellState cell = _cells[idx];
+                if (cell.Revision > 0 || !cell.RazedMask.IsEmpty)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     // ------------------------------------------------------------------ M4 session persistence export/restore
