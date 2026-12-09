@@ -46,6 +46,14 @@ public sealed partial class Cloudscape : Node3D
     private static readonly StringName ParamSkySolarHorizon = new("sky_solar_horizon");
     private static readonly StringName ParamSkyAntiSolarHorizon = new("sky_antisolar_horizon");
     private static readonly StringName ParamLowSunWeight = new("low_sun_weight");
+    private static readonly StringName ParamOvercastWeight = new("overcast_weight");
+    private static readonly StringName ParamFogLightColor = new("fog_light_color");
+    private static readonly StringName ParamFogSkyAffect = new("fog_sky_affect");
+    private static readonly StringName ParamFogAerialPerspective = new("fog_aerial_perspective");
+    private static readonly StringName ParamFogBegin = new("fog_begin");
+    private static readonly StringName ParamFogEnd = new("fog_end");
+    private static readonly StringName ParamFogCurve = new("fog_curve");
+    private static readonly StringName ParamFogDensity = new("fog_density");
     private static readonly StringName ParamGlobeFadeInBegin = new("globe_fade_in_begin");
     private static readonly StringName ParamGlobeFadeInEnd = new("globe_fade_in_end");
     private static readonly StringName ParamGlobeFadeOutBegin = new("globe_fade_out_begin");
@@ -280,7 +288,44 @@ public sealed partial class Cloudscape : Node3D
         material.SetShaderParameter(ParamSkySolarHorizon, SkyAtmosphereApplier.ToColor(state.SkySolarHorizonColor));
         material.SetShaderParameter(ParamSkyAntiSolarHorizon, SkyAtmosphereApplier.ToColor(state.SkyAntiSolarHorizonColor));
         material.SetShaderParameter(ParamLowSunWeight, state.LowSunFactor * (1.0f - state.NightFactor));
+        material.SetShaderParameter(ParamOvercastWeight, state.OvercastFactor);
+        material.SetShaderParameter(ParamFogLightColor, SkyAtmosphereApplier.ToColor(state.FogLightColor));
         material.SetShaderParameter(ParamLightningFlash, lightningFlash);
+    }
+
+    internal void SetFogParameters(
+        float fogBegin,
+        float fogEnd,
+        float fogCurve,
+        float fogDensity,
+        float fogSkyAffect,
+        float fogAerialPerspective)
+    {
+        ApplyFogToMaterial(_nearMaterial, fogBegin, fogEnd, fogCurve, fogDensity, fogSkyAffect, fogAerialPerspective);
+        ApplyFogToMaterial(_farMaterial, fogBegin, fogEnd, fogCurve, fogDensity, fogSkyAffect, fogAerialPerspective);
+        ApplyFogToMaterial(_flatMaterial, fogBegin, fogEnd, fogCurve, fogDensity, fogSkyAffect, fogAerialPerspective);
+    }
+
+    private static void ApplyFogToMaterial(
+        ShaderMaterial? material,
+        float fogBegin,
+        float fogEnd,
+        float fogCurve,
+        float fogDensity,
+        float fogSkyAffect,
+        float fogAerialPerspective)
+    {
+        if (material is null)
+        {
+            return;
+        }
+
+        material.SetShaderParameter(ParamFogBegin, fogBegin);
+        material.SetShaderParameter(ParamFogEnd, fogEnd);
+        material.SetShaderParameter(ParamFogCurve, fogCurve);
+        material.SetShaderParameter(ParamFogDensity, fogDensity);
+        material.SetShaderParameter(ParamFogSkyAffect, fogSkyAffect);
+        material.SetShaderParameter(ParamFogAerialPerspective, fogAerialPerspective);
     }
 
     internal void UpdateGlobe(
@@ -972,6 +1017,8 @@ public sealed partial class Cloudscape : Node3D
         material.SetShaderParameter(ParamSkySolarHorizon, SkyAtmosphereApplier.ToColor(state.SkySolarHorizonColor));
         material.SetShaderParameter(ParamSkyAntiSolarHorizon, SkyAtmosphereApplier.ToColor(state.SkyAntiSolarHorizonColor));
         material.SetShaderParameter(ParamLowSunWeight, state.LowSunFactor * (1.0f - state.NightFactor));
+        material.SetShaderParameter(ParamOvercastWeight, state.OvercastFactor);
+        material.SetShaderParameter(ParamFogLightColor, SkyAtmosphereApplier.ToColor(state.FogLightColor));
         material.SetShaderParameter(ParamLightningFlash, state.LightningFlash);
         material.SetShaderParameter(ParamUseVertexColor, useVertexColor);
         return material;

@@ -63,4 +63,17 @@ public sealed class CloudLightingModelTests
         float dawn = SkyAtmosphereModel.Evaluate(4.5f).LowSunFactor;
         Assert.InRange(CloudLightingModel.ForwardScatterWeight(0.85f, dawn), 0.60f, 0.80f);
     }
+
+    [Fact]
+    public void BacklitWrapTintLiftsDarkFrontalCloudsAtDawnWhileStayingMiddayInvariant()
+    {
+        // Midday (lowSunWeight == 0): exact core tint preservation.
+        Assert.Equal(0.32f, CloudLightingModel.BacklitWrapTint(0.32f, 0.90f, 0.0f));
+        Assert.Equal(0.95f, CloudLightingModel.BacklitWrapTint(0.95f, -0.50f, 0.0f));
+
+        // Dawn (4.5 deg): darkened frontal clouds get lifted toward natural backlit glow.
+        float dawn = SkyAtmosphereModel.Evaluate(4.5f).LowSunFactor;
+        float lifted = CloudLightingModel.BacklitWrapTint(0.32f, 0.85f, dawn);
+        Assert.True(lifted > 0.50f, $"Expected dawn backlit wrap lift > 0.50, got {lifted}");
+    }
 }

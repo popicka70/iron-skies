@@ -232,6 +232,8 @@ public sealed class ViewRangeController
             _environment.FogDensity = (float)fogDensity;
             _environment.FogSkyAffect = fogSkyAffect;
             _environment.FogAerialPerspective = fogAerialPerspective;
+            _terrain.SetSeaFogParameters(
+                fogBegin, fogEnd, fogCurve, fogDensity, fogSkyAffect, fogAerialPerspective);
         }
 
         if (rangeChanged)
