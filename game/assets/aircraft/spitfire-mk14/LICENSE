@@ -1,0 +1,36 @@
+All files in `game/assets/aircraft/spitfire-mk14/` are **All Rights Reserved**
+(Protected under ADR-0015; see `LICENSE-ASSETS.md` in the repository root).
+
+## Provenance notes
+
+- Exterior 3D mesh (`model/spitfire-mk14_lod{0,1,2}.glb`) is adapted from the
+  **CC0 1.0** *"Supermarine Spitfire"* (`MH434`, `ZD-B`) mesh by `mgg8`
+  ("airmuseums", Sketchfab `c6ff47dfb3b245c69edf68850a95133d`, stored in
+  `art/reference-models/spitfire-mk9-mh434-mgg8/source/supermarine-spitfire.glb`).
+  Modifications performed by Iron Skies (`tools/blender/build_spitfire_mk14.py`):
+  third-party materials/textures and MH434/ZD-B 3D decal meshes stripped;
+  levelled from tail-down stance and aligned strictly to the Iron Skies
+  Spitfire F Mk XIVe datum (`11.23 m` span, `9.96 m` length) and untouched
+  `model/spitfire-mk14_cockpit.glb`; nose elongated for the Griffon 65 cowling
+  with twin upper cylinder-head rocker blisters, chin intake, and 12× recessed
+  exhaust stubs; pointed Griffon spinner and 5-blade Rotol `Propeller`
+  (`3.18 m` diameter); symmetrical twin deep underwing radiator baths with
+  hinged `RadiatorFlapL/R`; enlarged broad high-aspect `Fin` and
+  horn-balanced `Rudder`; cut-down rear fuselage spine with clear armoured
+  windscreen + sliding `Canopy`/`CanopyHood` + `CanopyFrameLegacy`; E-wing
+  outboard 20 mm Hispano Mk II cannon barrels + teardrop breech blisters +
+  inboard .50 cal Browning M2 ports; carved RAF Interior Grey-Green wheel
+  wells; split `FlapL/R`, `AileronL/R`, `ElevatorL/R`, `GearMainL/R`,
+  `GearOleoL/R`, `GearWheelL/R`, `GearDoorsL/R`, `GearTail`, and
+  `GearWheelTail`; decimated to LOD0/1/2 and repacked into a 4K UV atlas.
+- All 4K/2K PBR textures (`spitfire_mk14_paint_albedo.png`,
+  `spitfire_mk14_camo_normal.png`, `spitfire_mk14_camo_orm.png`,
+  `spitfire_mk14_camo_ao.png`) and pure-vector No. 610 (County of Chester)
+  Squadron (`DW-D`, `RB159`, mid-1944 2nd TAF Day Fighter Scheme with June 1944
+  under-wing/under-fuselage D-Day stripes) markings (`tools/blender/build_spitfire_mk14_skin.py`),
+  `model/imposter.png`, and `model/spitfire-mk14_cockpit.glb` are 100% original
+  Iron Skies procedural/in-house output (All Rights Reserved, ADR-0015). No
+  third-party textures or photographs ship.
+- Flight data (`aircraft.json`, `aero.csv`, `validation.md`) is Iron Skies
+  project work (Protected / repository code & data licences as recorded in
+  `docs/assets-and-licensing.md`).
