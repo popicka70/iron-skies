@@ -574,8 +574,7 @@ public partial class Main : Node3D
 
     private CameraMode _cameraMode = CameraMode.Chase;
     private bool _prevCameraKey;
-    private float _lookYaw;
-    private float _lookPitch = -0.10f;
+    private readonly CockpitLookModel _cockpitLook = new();
     private bool _lockCockpitLook;
     private readonly CockpitFovModel _cockpitFovModel = new();
     private bool _prevFovWideKey;
@@ -1433,14 +1432,22 @@ public partial class Main : Node3D
         }
         _demoAudioSequence = ReadUserOption("--demo-audio-sequence");
 
-        if (float.TryParse(ReadUserOption("--look-yaw"), out float lookYaw))
+        if (double.TryParse(
+                ReadUserOption("--look-yaw"),
+                System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture,
+                out double lookYaw))
         {
-            _lookYaw = Mathf.Clamp(lookYaw, -1.35f, 1.35f);
+            _cockpitLook.SetImmediate(lookYaw, _cockpitLook.PitchRadians);
         }
 
-        if (float.TryParse(ReadUserOption("--look-pitch"), out float lookPitch))
+        if (double.TryParse(
+                ReadUserOption("--look-pitch"),
+                System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture,
+                out double lookPitch))
         {
-            _lookPitch = Mathf.Clamp(lookPitch, -0.9f, 0.9f);
+            _cockpitLook.SetImmediate(_cockpitLook.YawRadians, lookPitch);
         }
 
         if (float.TryParse(ReadUserOption("--cockpit-fov"), out float cockpitFov) && float.IsFinite(cockpitFov))
@@ -5355,7 +5362,9 @@ public partial class Main : Node3D
     private void ReadControls()
     {
         if (FlightInput.Pressed(FlightAction.Reset)
-            || Input.IsPhysicalKeyPressed(Key.Home))
+            || FlightInput.Pressed(FlightAction.LookCenter)
+            || Input.IsPhysicalKeyPressed(Key.Home)
+            || HotasInput.JustPressed(HotasButton.CameraCenter))
         {
             ResetView();
         }
@@ -5460,9 +5469,13 @@ public partial class Main : Node3D
         double cameraPitch = HotasInput.IsAxisAvailable(HotasAxis.CameraPitch)
             ? HotasInput.GetAxis(HotasAxis.CameraPitch) : 0.0;
         cameraYaw += (HotasInput.Pressed(HotasButton.CameraLeft) ? 1.0 : 0.0)
-            - (HotasInput.Pressed(HotasButton.CameraRight) ? 1.0 : 0.0);
+            - (HotasInput.Pressed(HotasButton.CameraRight) ? 1.0 : 0.0)
+            + (FlightInput.Pressed(FlightAction.LookLeft) ? 1.0 : 0.0)
+            - (FlightInput.Pressed(FlightAction.LookRight) ? 1.0 : 0.0);
         cameraPitch += (HotasInput.Pressed(HotasButton.CameraUp) ? 1.0 : 0.0)
-            - (HotasInput.Pressed(HotasButton.CameraDown) ? 1.0 : 0.0);
+            - (HotasInput.Pressed(HotasButton.CameraDown) ? 1.0 : 0.0)
+            + (FlightInput.Pressed(FlightAction.LookUp) ? 1.0 : 0.0)
+            - (FlightInput.Pressed(FlightAction.LookDown) ? 1.0 : 0.0);
         ApplyCameraLook(cameraYaw, cameraPitch);
         double throttleDelta = (FlightInput.Pressed(FlightAction.ThrottleUp) ? 1.0 : 0.0)
             - (FlightInput.Pressed(FlightAction.ThrottleDown) ? 1.0 : 0.0)
@@ -9210,10 +9223,7 @@ public partial class Main : Node3D
             {
                 if (!_lockCockpitLook)
                 {
-                    _lookYaw = Mathf.Clamp(
-                        _lookYaw - motion.Relative.X * 0.0025f, -1.35f, 1.35f);
-                    _lookPitch = Mathf.Clamp(
-                        _lookPitch - motion.Relative.Y * 0.0025f, -0.9f, 0.9f);
+                    _cockpitLook.ApplyMouseDelta(motion.Relative.X, motion.Relative.Y);
                 }
             }
             else if (_cameraMode == CameraMode.Chase)
@@ -9232,8 +9242,10 @@ public partial class Main : Node3D
     {
         if (!_lockCockpitLook || _cameraMode != CameraMode.Cockpit)
         {
-            _lookYaw = 0.0f;
-            _lookPitch = _cameraMode == CameraMode.Cockpit ? -0.10f : 0.0f;
+            _cockpitLook.Reset(
+                _cameraMode == CameraMode.Cockpit
+                    ? CockpitLookModel.DefaultCockpitPitchRadians
+                    : 0.0);
         }
         _chaseYaw = 0.0f;
         _chasePitch = 15.0f;
@@ -9249,10 +9261,7 @@ public partial class Main : Node3D
             {
                 return;
             }
-            _lookYaw = Mathf.Clamp(
-                _lookYaw + (float)(yaw * 1.5 * PhysicsDt), -1.35f, 1.35f);
-            _lookPitch = Mathf.Clamp(
-                _lookPitch + (float)(pitch * 1.1 * PhysicsDt), -0.9f, 0.9f);
+            _cockpitLook.ApplyPanInput(yaw, pitch, PhysicsDt);
         }
         else if (_cameraMode == CameraMode.Chase)
         {
@@ -9492,8 +9501,8 @@ public partial class Main : Node3D
                 _aircraft.SetCockpitPanelOffset(Vector3.Zero);
             }
 
-            Basis look = cockpitBasis.Rotated(Vector3.Up, _lookYaw);
-            look = look.Rotated(look.X, _lookPitch + life.EyePitchRad);
+            Basis look = cockpitBasis.Rotated(cockpitBasis.Y, (float)_cockpitLook.YawRadians);
+            look = look.Rotated(look.X, (float)_cockpitLook.PitchRadians + life.EyePitchRad);
             if (cockpitLifeActive && life.EyeRollRad != 0.0f)
             {
                 look = look.Rotated(look.Z, life.EyeRollRad);
