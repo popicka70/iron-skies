@@ -1,0 +1,63 @@
+Iron Skies Hawker Tempest Mk V model and textures
+=================================================
+
+Combined provenance notice (CC BY 4.0 adapted mesh + Protected ADR-0015 textures & hero cockpit):
+-------------------------------------------------------------------------------------------------
+
+1. Exterior base mesh & adapted 3D geometry (CC BY 4.0):
+   The 3D exterior mesh geometry in `tempest-v_lod0.glb`, `tempest-v_lod1.glb`,
+   `tempest-v_lod2.glb`, and `art/aircraft/tempest-v/tempest-v.blend` is adapted from:
+
+     "Hawker Tempest V" (`tempest.WRL` inside `tempest.zip`) by manilov.ap
+     Source: Sketchfab `534490e7624d41f791cad16fd6a1a7b8`
+     Local reference: `art/reference-models/tempest-manilov/source/tempest.zip`
+     Licence: Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/)
+
+   Attribution: "Exterior mesh adapted from 'Hawker Tempest V' by manilov.ap
+   (Sketchfab 534490e7624d41f791cad16fd6a1a7b8) under Creative Commons Attribution
+   4.0 (CC BY 4.0)."
+
+   Summary of modifications made by Iron Skies (`tools/blender/build_tempest.py`):
+   stripped all third-party textures and materials; converted coordinates from
+   3ds Max VRML97 (`-X_v, Z_v, Y_v`) and aligned to the Iron Skies Tempest Mk V
+   datum (`12.50 m` span, `10.26 m` length, CoG origin, gear ground contacts matching
+   `aircraft.json`, cockpit framing aligned around untouched `tempest-v_cockpit.glb`
+   while preserving the compatibility constants/functions imported by
+   `build_tempest_cockpit.py`); sculpted fuselage flanks and tapered sill collar
+   around `CockpitStructure` with zero interior poke-through; split into
+   articulated contract nodes (`FuselageFront`, `FuselageCenter`, `FuselageRear`,
+   `AileronL/R` with flush trim tabs, `FlapL/R`, `ElevatorL/R` with flush trim
+   tabs, `Rudder` with horn balance & trim tab, `GearMainL/R`, `GearOleoL/R`,
+   `GearWheelL/R`, `GearDoorsL/R`, `GearTail`, `GearWheelTail`, `Propeller`
+   4-blade de Havilland 4.27 m prop + bulbous spinner); detailed signature
+   Napier Sabre IIA chin radiator bath with intake grille, cylindrical honeycomb
+   core, and exit flap, 12x recessed side exhaust stubs (6 per side), 4x flush
+   20 mm Hispano Mk V wing cannon muzzles + breech blisters, carved RAF Interior
+   Grey-Green recessed wheel wells with ribs/retract jacks/brass lines, wide-track
+   4.88 m Dowty levered main gear, clear flat armoured windscreen + framed sliding
+   bubble `Canopy` / `CanopyHood` + armour headrest + `CanopyFrameLegacy`,
+   pitot probe, dorsal/ventral aerials, and wingtip/tail nav lights; decimated
+   to LOD0 (`44,908` tris) / LOD1 / LOD2 and repacked into an original 4K UV atlas.
+
+2. Original 4K procedural PBR textures, imposter, and skin builder (Protected — ADR-0015):
+   The 4K/2K procedural PBR textures (`tempest_v_paint_albedo.png`,
+   `tempest_v_camo_normal.png`, `tempest_v_camo_orm.png`, `tempest_v_camo_ao.png`
+   and their extracted GLB images), `imposter.png`, and
+   `tools/blender/build_tempest_skin.py` are 100% original Iron Skies assets and
+   are **Protected** (all rights reserved; see `LICENSE-ASSETS.md` per ADR-0015).
+   Skin artwork depicts a mid-1944 RAF 2nd TAF Hawker Tempest Mk V Series 2
+   (No. 3 Squadron, codes `JF-E`, serial `JN751`) in Day Fighter Scheme
+   (`Dark Green` / `Ocean Grey` over `Medium Sea Grey` undersides), Sky Type S
+   spinner and 18-inch tail band, yellow wing leading-edge fighter strips,
+   June 1944 Normandy under-wing and under-fuselage black-and-white invasion
+   stripes, pure-vector Type B upperwing, Type C underwing, and Type C1 fuselage
+   roundels, Type C fin flash, `NO STEP` stencils, stressed-skin panel seams,
+   Dzus cowl fasteners, Sabre exhaust staining, and 20 mm cordite fouling; no
+   third-party textures or photographs ship.
+
+3. Hero Cockpit (`tempest-v_cockpit.glb`, Protected — ADR-0015):
+   `tempest-v_cockpit.glb`, `tempest-v_cockpit_parts.json`, and
+   `tools/blender/build_tempest_cockpit.py` remain untouched and are
+   **Protected** (all rights reserved; see `LICENSE-ASSETS.md` per ADR-0015).
+   A.P. 2458C-P.N. and photographs are layout references, not texture inputs;
+   cockpit labels rasterize Pillow's CC0 Aileron Regular font.
