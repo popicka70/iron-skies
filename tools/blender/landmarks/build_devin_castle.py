@@ -34,8 +34,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import devin_castle_data as D  # noqa: E402
 from landmark_mesh import export, material  # noqa: E402
-from ruin_kit import (Site, _box, ccw, centroid, hash01, make_crest, merlons, poly,  # noqa: E402
-                      ring_distance, shell, smooth, strip_wall)
+from ruin_kit import (Site, ccw, hash01, make_crest, merlons, poly, ring_distance,  # noqa: E402
+                      shell, smooth, strip_wall, vnoise)
 
 SIZE = D.SIZE
 GRADE = D.GRADE
@@ -57,17 +57,12 @@ def uplift(x, y):
 def raw_plate(x, y):
     d, inside = ring_distance(RING, x, y)
     base = 2.0 + 1.4 + 6.0 * hill(x, y)
-    lip = base * (0.8 + 0.4 * vnoise_(x, y))
+    lip = base * (0.8 + 0.4 * vnoise(x, y, 23.0, 9))
     fill = smooth((1.0 - math.hypot(x - CITADEL[0], y - CITADEL[1]) / 52.0) * 2.0)
     if inside:
         return max(base * fill, lip * smooth(1.0 - d / RIM_W))
     span = min(max(1.25 * lip + 3.0, 8.0), 30.0)
     return lip * (1.0 - smooth(d / span))
-
-
-def vnoise_(x, y):
-    from ruin_kit import vnoise
-    return vnoise(x, y, 23.0, 9)
 
 
 SITE = Site(D, raw_plate, uplift)
@@ -90,17 +85,17 @@ ALL_WALLS = UPPER_WALLS + MIDDLE_WALLS + LOWER_WALLS
 class K:
     def __init__(self, m, lod):
         self.m, self.lod = m, lod
-        self.wall = (material("Devin weathered limestone ashlar", (.57, .54, .45), .94),
-                     material("Devin sun-bleached limestone", (.62, .59, .50), .94),
-                     material("Devin grey rubble masonry", (.51, .49, .42), .95))
-        self.trim = material("Devin dressed limestone reveals", (.66, .63, .54), .90)
-        self.top = material("Devin weathered wall head", (.43, .41, .34), .97)
-        self.soot = material("Devin fire-blackened stone", (.15, .14, .125), .97)
-        self.turf = material("Devin hill turf", (.26, .30, .15), .98)
-        self.ledge = material("Devin limestone ledge", (.52, .50, .43), .97)
-        self.light = material("Devin pale limestone strata", (.61, .59, .52), .95)
-        self.dark = material("Devin shadowed limestone strata", (.42, .40, .35), .98)
-        self.rubble = material("Devin fallen masonry", (.48, .45, .38), .97)
+        self.wall = (material("Devin weathered limestone ashlar", (.36, .34, .28), .94),
+                     material("Devin sun-bleached limestone", (.41, .39, .32), .94),
+                     material("Devin grey rubble masonry", (.31, .29, .25), .95))
+        self.trim = material("Devin dressed limestone reveals", (.44, .41, .34), .90)
+        self.top = material("Devin weathered wall head", (.27, .25, .21), .97)
+        self.soot = material("Devin fire-blackened stone", (.11, .105, .095), .97)
+        self.turf = material("Devin hill turf", (.17, .20, .10), .98)
+        self.ledge = material("Devin limestone ledge", (.28, .26, .22), .97)
+        self.light = material("Devin pale limestone strata", (.34, .32, .27), .95)
+        self.dark = material("Devin shadowed limestone strata", (.21, .20, .17), .98)
+        self.rubble = material("Devin fallen masonry", (.29, .27, .22), .97)
         self.mats = (self.wall, self.top, self.trim)
 
 
@@ -109,32 +104,36 @@ def rock(k):
               steps=(5.0, 10.0, 22.0), salt=5)
 
 
+SHELL_IDS = (60846890,)
+
+
 def walls(k):
-    SITE.prisms(k, UPPER_WALLS, 9.5, 0.35, 0.40, 0.9, True, 13)
-    SITE.prisms(k, MIDDLE_WALLS, 7.5, 0.35, 0.45, 0.9, True, 29)
-    SITE.prisms(k, LOWER_WALLS, 4.5, 0.30, 0.60, 0.8, False, 43)
-    SITE.prisms(k, LOW_WALLS, 2.2, 0.30, 0.30, 0.5, False, 57)
+    avoid = [SITE.plain_ring(w) for w in SHELL_IDS]
+    SITE.prisms(k, UPPER_WALLS, 9.5, 0.35, 0.40, 0.9, True, 13, avoid=avoid)
+    SITE.prisms(k, MIDDLE_WALLS, 7.5, 0.35, 0.45, 0.9, True, 29, avoid=avoid)
+    SITE.prisms(k, LOWER_WALLS, 4.5, 0.30, 0.60, 0.8, False, 43, avoid=avoid)
+    SITE.prisms(k, LOW_WALLS, 2.2, 0.30, 0.30, 0.5, False, 57, avoid=avoid)
     # the long curtain that ran down the south-west cliff to the Maiden Tower
-    SITE.prisms(k, (60846901,), 5.0, 0.45, 0.55, 0.8, False, 71)
+    SITE.prisms(k, (60846901,), 5.0, 0.45, 0.55, 0.8, False, 71, avoid=avoid)
 
 
 def pinnacle(k):
     """The isolated limestone pinnacle under the Maiden Tower: a stratified, terraced column."""
     cx, cy = MAIDEN
     g = GROUND.dem(cx, cy)
-    tiers = ((-6.0, 12.5), (3.0, 9.6), (6.5, 10.0), (11.0, 7.0), (14.0, 7.4), (19.0, 5.0),
-             (21.0, 5.1))
-    n = 9
+    tiers = ((-8.0, 11.5), (0.0, 8.4), (4.0, 8.9), (8.0, 6.3), (12.0, 6.9), (16.0, 4.7),
+             (19.5, 5.1), (22.0, 3.8), (23.2, 3.8))
+    n = 11
     rings = []
     for t, (dz, r) in enumerate(tiers):
         pts = []
         for i in range(n):
-            a = math.tau * i / n + 0.35
-            rr = r * (0.82 + 0.34 * hash01(t * 17 + i * 3 + 9))
+            a = math.tau * i / n + 0.35 + 0.18 * (hash01(t * 5 + i * 11 + 2) - 0.5)
+            rr = r * (0.68 + 0.5 * hash01(t * 17 + i * 3 + 9))
             pts.append((cx + rr * math.cos(a), cy + rr * math.sin(a), g + dz))
         rings.append(pts)
     lod = k.lod
-    use = (range(len(tiers)), (0, 1, 3, 5, 6), (0, 3, 6))[lod]
+    use = (range(len(tiers)), (0, 1, 3, 5, 8), (0, 3, 8))[lod]
     use = list(use)
     for a_, b_ in zip(use, use[1:]):
         mat = k.light if a_ % 2 == 0 else k.dark
@@ -153,16 +152,16 @@ def pinnacle(k):
 def maiden_tower(k, z_top):
     cx, cy = MAIDEN
     n = 8
-    R = 2.15
+    R = 1.55                  # 2.8-3 m across (hrady-zamky.sk / Bratislava City Museum: 2.8 m x 4.88 m)
     ring = [(cx + R * math.cos(math.tau * (i + 0.5) / n), cy + R * math.sin(math.tau * (i + 0.5) / n))
             for i in range(n)]
     ring = ccw(ring)
     fz = z_top
-    H = 7.8
+    H = 5.0
 
     def top_fn(x, y):
         a = math.atan2(y - cy, x - cx)
-        return fz + H - 0.9 * smooth(0.5 + 0.5 * math.sin(3 * a + 1.0)) - 0.35 * hash01(int(a * 9) + 3)
+        return fz + H - 0.45 * smooth(0.5 + 0.5 * math.sin(3 * a + 1.0)) - 0.2 * hash01(int(a * 9) + 3)
 
     def base(x, y):
         return z_top - 2.0           # keyed into the pinnacle's top plate
@@ -170,14 +169,14 @@ def maiden_tower(k, z_top):
     extra = {}
     if k.lod < 2:
         L = math.dist(ring[2], ring[3])
-        extra[2] = [{"u": L / 2, "w": 0.5, "sill": fz + 3.4, "head": fz + 5.0,
-                     "kind": "pointed", "rise": 0.45, "lintel": True}]
-        extra[6] = [{"u": L / 2, "w": 0.5, "sill": fz + 2.6, "head": fz + 4.0, "kind": "rect"}]
-    shell(k.m, ring, 0.7, base, top_fn, k.mats, floor_z=fz, storeys=(), lod=k.lod, seed=211,
-          extra=extra, sockets=(fz + 3.0,), min_edge=99.0)
+        extra[2] = [{"u": L / 2, "w": 0.42, "sill": fz + 2.4, "head": fz + 3.7,
+                     "kind": "pointed", "rise": 0.35, "lintel": True}]
+        extra[6] = [{"u": L / 2, "w": 0.36, "sill": fz + 1.8, "head": fz + 3.0, "kind": "rect"}]
+    shell(k.m, ring, 0.55, base, top_fn, k.mats, floor_z=fz, storeys=(), lod=k.lod, seed=211,
+          extra=extra, sockets=(), min_edge=99.0)
     if k.lod == 0:
-        merlons(k.m, ring, top_fn, k.top, spacing=1.25, w=0.62, h=0.8, d=0.42, keep=0.75,
-                seed=19, min_height=0.0, min_edge=1.0)
+        merlons(k.m, ring, top_fn, k.top, spacing=0.9, w=0.5, h=0.65, d=0.34, keep=0.8,
+                seed=19, min_height=0.0, min_edge=0.8)
 
 
 def citadel(k):
@@ -232,12 +231,8 @@ def morava_gate(k):
     top = make_crest(surf, 8.5, 241, broken=0.45, ragged=0.9)
     extra = {}
     if k.lod < 2:
-        # passage along X: openings on the two short (y-constant) edges
-        for e in range(4):
-            a, b = ring[e], ring[(e + 1) % 4]
-            if abs(b[0] - a[0]) < abs(b[1] - a[1]):
-                continue
-        # ring is CCW starting lower-left: edge 0 faces -Y, 1 faces +X, 2 +Y, 3 -X
+        # passage along X; the ring is CCW from the lower-left corner, so edge 0 faces -Y,
+        # edge 1 faces +X, edge 2 +Y and edge 3 -X
         for e in (1, 3):
             L = math.dist(ring[e], ring[(e + 1) % 4])
             extra[e] = [{"u": L / 2, "w": 3.2, "sill": fz + 0.02, "head": fz + 4.4,

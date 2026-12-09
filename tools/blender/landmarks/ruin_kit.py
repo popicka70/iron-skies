@@ -144,6 +144,10 @@ def fill_top(m, ring, zs, mat):
         return
     tris = tessellate_polygon([[Vector((x, y, 0.0)) for x, y in ring]])
     for a, b, c in tris:
+        area = ((ring[b][0] - ring[a][0]) * (ring[c][1] - ring[a][1])
+                - (ring[c][0] - ring[a][0]) * (ring[b][1] - ring[a][1])) / 2
+        if abs(area) < 2e-3:
+            continue            # collinear plan vertices at different heights: a vertical sliver
         poly(m, [(ring[a][0], ring[a][1], zs[a]), (ring[b][0], ring[b][1], zs[b]),
                  (ring[c][0], ring[c][1], zs[c])], mat, (0, 0, 1))
 
@@ -209,7 +213,7 @@ def rock_field(m, ground, plate, bounds, step, mats, lod, *, salt=0):
             zavg = sum(zs) / 4
             h = hash01(i * 13 + j * 7 + salt)
             if tslope > 1.0:
-                mat = dark if h < 0.22 else light          # crevices in sheer faces
+                mat = dark if h < 0.14 else light          # crevices in sheer faces
             elif tslope > 0.55 or pslope > 0.45:
                 mat = light if h < 0.28 else ledge
             elif avg_plate > 1.0:
@@ -241,7 +245,7 @@ def _box(m, cx, cy, ang, w, d, z0, z1, mat):
 
 
 def merlons(m, ring, top_fn, mat, *, spacing=2.6, w=1.15, h=1.1, d=0.62, keep=0.65,
-            seed=0, min_height=3.0, ground=None, min_edge=3.0):
+            seed=0, min_height=3.0, ground=None, min_edge=3.0, avoid=()):
     """Surviving merlon stubs along a CCW wall ring's edges (LOD0 only).
 
     A stub is only placed when its four footing corners lie inside the wall footprint, and it
@@ -250,6 +254,7 @@ def merlons(m, ring, top_fn, mat, *, spacing=2.6, w=1.15, h=1.1, d=0.62, keep=0.
     """
     pts = subdivide(ring, 99.0)
     n = len(pts)
+    placed = []
     for i in range(n):
         ax, ay = pts[i]
         bx, by = pts[(i + 1) % n]
@@ -264,16 +269,21 @@ def merlons(m, ring, top_fn, mat, *, spacing=2.6, w=1.15, h=1.1, d=0.62, keep=0.
             if hash01(i * 53 + k * 7 + seed) > keep:
                 continue
             # left of travel is inward for a CCW ring: seat the stub inside the wall head.
-            px, py = ax + tx * s - ty * (d / 2 + 0.2), ay + ty * s + tx * (d / 2 + 0.2)
+            px, py = ax + tx * s - ty * (d / 2 + 0.32), ay + ty * s + tx * (d / 2 + 0.32)
             co, si = tx, ty
             corners = [(px + u * co - v * si, py + u * si + v * co)
                        for u in (-w / 2, w / 2) for v in (-d / 2, d / 2)]
             if any(not ring_distance(ring, cx_, cy_)[1] or ring_distance(ring, cx_, cy_)[0] < 0.06
                    for cx_, cy_ in corners):
                 continue
+            if any(ring_distance(a_, px, py)[0] < 1.2 or ring_distance(a_, px, py)[1] for a_ in avoid):
+                continue                      # inside / against a taller shell
+            if any(math.hypot(px - qx, py - qy) < w * 0.95 for qx, qy in placed):
+                continue                      # one row of stubs: no two ever overlap
             z = min(top_fn(cx_, cy_) for cx_, cy_ in corners)
             if ground is not None and z - ground(px, py) < min_height:
                 continue
+            placed.append((px, py))
             _box(m, px, py, ang, w, d, z - 0.7, z + h, mat)
 
 
@@ -539,11 +549,12 @@ def rubble(m, cx, cy, r, h, base_fn, mat, mat2, *, seed=0, lod=0):
                        base_fn(cx, cy) + h * (0.75 + 0.5 * hash01(seed + k * 5))))
     m.prism([p for p in pts_lo], [p for p in pts_hi], mat)
     if lod == 0 and r > 1.4:
-        for q in range(2):
-            a = hash01(seed + q * 11) * math.tau
-            bx, by = cx + 0.45 * r * math.cos(a), cy + 0.45 * r * math.sin(a)
-            _box(m, bx, by, a, 0.9 + 0.5 * hash01(seed + q), 0.7, base_fn(bx, by) + h * 0.35,
-                 base_fn(bx, by) + h * 0.35 + 0.7, mat2)
+        a0 = hash01(seed + 5) * math.tau
+        for q in range(2 if r >= 2.2 else 1):
+            a = a0 + q * math.pi            # opposite sides of the heap, never overlapping
+            bx, by = cx + 0.32 * r * math.cos(a), cy + 0.32 * r * math.sin(a)
+            z0 = base_fn(cx, cy) + h * 0.55  # seated inside the heap, whose crown is >= 0.75 h
+            _box(m, bx, by, a, 0.9 + 0.3 * hash01(seed + q), 0.7, z0, z0 + 0.9 + 0.4 * q, mat2)
 
 
 # ------------------------------------------------------------------ plan helpers
@@ -731,20 +742,21 @@ class Site:
         rock_field(k.m, self.lifted, self.plate, bounds, steps[k.lod], mats, k.lod, salt=salt)
 
     def prisms(self, k, ids, H, g, broken, ragged, mer, seed, *, steps=(2.6, 5.0, 9.0),
-               min_lod2=4.0, line_w=1.3, tols=(0.0, 0.7, 1.8)):
+               min_lod2=4.0, line_w=1.3, tols=(0.0, 0.7, 1.8), avoid=()):
         if k.lod == 2 and H < min_lod2:
             return
         for wid in ids:
             ring = simplify_ring(self.ring_of(wid, g, line_w), tols[k.lod])
             if len(ring) < 3:
                 continue
-            top = make_crest(self.surf, H, seed + wid % 29, broken=broken, ragged=ragged)
-            lift = (wid % 5) * 0.31          # overlapping footprints never share a crest plane
-            tf = lambda x, y, top=top, lift=lift: top(x, y) + lift
+            # one crest function per group: overlapping footprints of a group then share the
+            # very same crest plane (identical colour and shading, nothing to fight over)
+            top = make_crest(self.surf, H, seed, broken=broken, ragged=ragged)
+            tf = top
             prism_poly(k.m, ring, self.base_fn, tf, k.wall, k.top, step=steps[k.lod])
             if mer and k.lod == 0:
                 merlons(k.m, ring, tf, k.top, seed=wid % 97, ground=self.surf,
-                        min_height=H * 0.55)
+                        min_height=H * 0.55, avoid=avoid)
 
     def shell_at(self, k, wid, thick, H, storeys, seed, *, broken=0.5, ragged=1.0,
                  extra=None, sockets=(), grow_by=0.0, scale=14.0, min_edge=5.0, ring=None):
@@ -797,7 +809,7 @@ class Site:
             h = 4.2 + 4.5 * hash01(q * 7 + seed)
             z = self.surf(px, py)
             _box(k.m, px, py, 0.3 * q, 1.7, 1.7, self.base_fn(px, py), z + h, pick(k.wall, q))
-            _box(k.m, px, py, 0.3 * q, 2.0, 2.0, z + h - 0.32, z + h, k.soot)
+            _box(k.m, px, py, 0.3 * q, 2.25, 2.25, z + h - 0.32, z + h, k.soot)
 
     def rubble_in(self, k, ring, count, seed, avoid=(), r0=1.6, r1=2.8):
         if k.lod == 2:
@@ -805,6 +817,7 @@ class Site:
         count = count if k.lod == 0 else max(2, count // 3)
         xs, ys = [p[0] for p in ring], [p[1] for p in ring]
         placed, i = 0, 0
+        taken = []
         while placed < count and i < 800:
             i += 1
             x = min(xs) + (max(xs) - min(xs)) * hash01(i * 3 + seed)

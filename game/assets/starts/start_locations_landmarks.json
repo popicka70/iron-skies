@@ -5199,6 +5199,34 @@
       "globe_only": false
     },
     {
+      "id": "landmark-devin-castle",
+      "label": "Devín Castle (1944 ruin)",
+      "country": "Slovakia",
+      "kind": "landmark",
+      "lat": 48.150739,
+      "lon": 16.979874,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "hungary-slovakia-1944",
+      "globe_only": false
+    },
+    {
+      "id": "landmark-spis-castle",
+      "label": "Spiš Castle (1944 ruin)",
+      "country": "Slovakia",
+      "kind": "landmark",
+      "lat": 48.976905,
+      "lon": 20.767516,
+      "altitude_m": 450.0,
+      "heading_deg": 0.0,
+      "airborne": true,
+      "layer_id": "europe-1944",
+      "region_id": "hungary-slovakia-1944",
+      "globe_only": false
+    },
+    {
       "id": "landmark-bled-castle",
       "label": "Bled Castle (Blejski grad)",
       "country": "Slovenia",

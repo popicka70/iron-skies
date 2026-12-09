@@ -32,7 +32,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import spis_castle_data as D  # noqa: E402
 from landmark_mesh import export, material  # noqa: E402
-from ruin_kit import (Site, _box, centroid, hash01, make_crest, offset_inward, ring_distance,  # noqa: E402
+from ruin_kit import (Site, _box, hash01, make_crest, offset_inward, ring_distance,  # noqa: E402
                       smooth, strip_wall, vnoise)
 
 SIZE = D.SIZE
@@ -76,17 +76,17 @@ ALL_WALLS = LOWER + MIDDLE + UPPER
 class K:
     def __init__(self, m, lod):
         self.m, self.lod = m, lod
-        self.wall = (material("Spis weathered travertine ashlar", (.60, .56, .45), .94),
-                     material("Spis sun-bleached travertine ashlar", (.65, .61, .50), .94),
-                     material("Spis grey-cream limestone ashlar", (.56, .53, .44), .94))
-        self.trim = material("Spis dressed limestone reveals", (.68, .64, .53), .90)
-        self.top = material("Spis weathered wall head", (.45, .42, .34), .97)
-        self.soot = material("Spis fire-blackened stone", (.16, .145, .125), .97)
-        self.turf = material("Spis hill turf", (.25, .28, .14), .98)
-        self.ledge = material("Spis travertine ledge", (.54, .50, .41), .97)
-        self.light = material("Spis pale travertine strata", (.62, .58, .48), .95)
-        self.dark = material("Spis shadowed travertine strata", (.43, .40, .33), .98)
-        self.rubble = material("Spis fallen masonry", (.50, .46, .37), .97)
+        self.wall = (material("Spis weathered travertine ashlar", (.39, .36, .28), .94),
+                     material("Spis sun-bleached travertine ashlar", (.44, .41, .33), .94),
+                     material("Spis grey-cream limestone ashlar", (.35, .33, .27), .94))
+        self.trim = material("Spis dressed limestone reveals", (.47, .44, .35), .90)
+        self.top = material("Spis weathered wall head", (.29, .27, .21), .97)
+        self.soot = material("Spis fire-blackened stone", (.12, .11, .095), .97)
+        self.turf = material("Spis hill turf", (.17, .20, .10), .98)
+        self.ledge = material("Spis travertine ledge", (.32, .29, .23), .97)
+        self.light = material("Spis pale travertine strata", (.38, .35, .28), .95)
+        self.dark = material("Spis shadowed travertine strata", (.25, .23, .18), .98)
+        self.rubble = material("Spis fallen masonry", (.31, .28, .22), .97)
         self.mats = (self.wall, self.top, self.trim)
 
 
@@ -95,11 +95,16 @@ def rock(k):
               steps=(5.0, 10.0, 22.0), salt=3)
 
 
+SHELL_IDS = (1559841229, 112672636, 112672665, 112672676, 1559841227, 1559841228, 1559860581,
+             1559860587, 1559870000, 112672671, 112672638, 1559860598, 427851572)
+
+
 def walls(k):
-    SITE.prisms(k, LOWER, 8.0, 0.0, 0.55, 1.0, True, 11)
-    SITE.prisms(k, MIDDLE, 9.0, 0.30, 0.50, 1.0, True, 23)
-    SITE.prisms(k, UPPER, 10.5, 0.40, 0.40, 0.9, True, 37)
-    SITE.prisms(k, LOW, 2.4, 0.30, 0.30, 0.5, False, 51)
+    avoid = [SITE.plain_ring(w) for w in SHELL_IDS]
+    SITE.prisms(k, LOWER, 8.0, 0.0, 0.55, 1.0, True, 11, avoid=avoid)
+    SITE.prisms(k, MIDDLE, 9.0, 0.30, 0.50, 1.0, True, 23, avoid=avoid)
+    SITE.prisms(k, UPPER, 10.5, 0.40, 0.40, 0.9, True, 37, avoid=avoid)
+    SITE.prisms(k, LOW, 2.4, 0.30, 0.30, 0.5, False, 51, avoid=avoid)
 
 
 def towers_and_gates(k):
@@ -125,9 +130,10 @@ def iskra_fort(k):
     for wid in (1559870001, 1559870002):
         SITE.low_prism(k, wid, 3.6, 71 + wid % 13, broken=0.7, ragged=0.7, grow_by=0.2,
                        plain=False, steps=(2.2, 4.0, 8.0))
-    if k.lod < 2:
-        SITE.low_prism(k, 1559870003, 1.0, 83, broken=0.5, ragged=0.35, min_h=0.7, lift=0.4,
-                       top_mat=k.soot, steps=(2.4, 5.0, 9.0))
+    # the mapped 1445 fort footprint (way/1559870003) is the courtyard inside those wall rings:
+    # it carries fallen masonry only, so no second prism overlaps the rings
+    ring = SITE.plain_ring(1559870003)
+    SITE.rubble_in(k, ring, 6, 17, [], r0=1.2, r1=2.2)
 
 
 def donjon(k):

@@ -32,7 +32,7 @@ sys.path.insert(0, str(ROOT / "tools" / "mapgen"))
 
 import landmarks as L  # noqa: E402
 from height_source import HeightSource  # noqa: E402
-from structures_common import load_theatre, pbf_paths  # noqa: E402
+from structures_common import load_theatre  # noqa: E402
 
 
 def frame_of(ring, heading_deg):

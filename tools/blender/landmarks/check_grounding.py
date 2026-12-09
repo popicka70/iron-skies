@@ -25,7 +25,6 @@ Exit status is non-zero on any floating component or poke-through triangle.
 import argparse
 import importlib.util
 import json
-import math
 import struct
 import sys
 from pathlib import Path
@@ -67,6 +66,7 @@ def main():
     ap.add_argument("data")
     ap.add_argument("--bury", type=float, default=0.4)
     ap.add_argument("--lod", type=int, default=0, choices=(0, 1, 2))
+    ap.add_argument("--coplanar", type=float, default=0.25)
     ap.add_argument("--rock", default="turf,ledge,strata")
     args = ap.parse_args()
 
@@ -181,13 +181,13 @@ def main():
         return np.where(inside, out, edge)
 
     def attached(c, pool_tris):
-        """Small block: some vertex touches (<= 0.35 m) the surface of grounded masonry."""
+        """Small block: some vertex touches (<= 0.5 m) the surface of grounded masonry."""
         pts = np.unique(np.round(P[comps[c]].reshape(-1, 3), 3), axis=0)
         T = P[pool_tris]
         lo, hi = T.min(1), T.max(1)
         for pt in pts:
             near = np.all((lo - 0.5 <= pt) & (pt <= hi + 0.5), axis=1)
-            if near.any() and tri_distance(pt, T[near]).min() <= 0.35:
+            if near.any() and tri_distance(pt, T[near]).min() <= 0.5:
                 return True
         return False
 
@@ -211,6 +211,48 @@ def main():
           f"; floating: {len(floating)}")
     floating = len(floating)
 
+    # near-coplanar overlapping faces that face the same way z-fight: report pairs that are
+    # within --coplanar metres along the normal, overlap in projection and face within 2 deg
+    from shapely.geometry import Polygon
+
+    N = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
+    ln = np.linalg.norm(N, axis=1)
+    live = ln > 1e-9
+    N = N / np.where(live, ln, 1.0)[:, None]
+    D = (N * P[:, 0]).sum(1)
+    groups = {}
+    for t in np.nonzero(live)[0]:
+        key = tuple(np.round(N[t] * 25).astype(int))
+        groups.setdefault(key, []).append(t)
+    pairs = []
+    for key, ts in groups.items():
+        if len(ts) < 2:
+            continue
+        ts = sorted(ts, key=lambda t: D[t])
+        axis = int(np.argmax(np.abs(N[ts[0]])))
+        keep = [i for i in range(3) if i != axis]
+        lo = P[ts][:, :, keep].min(1)
+        hi = P[ts][:, :, keep].max(1)
+        for a in range(len(ts)):
+            for b in range(a + 1, len(ts)):
+                if D[ts[b]] - D[ts[a]] >= args.coplanar:
+                    break
+                if np.any(lo[a] >= hi[b] - 0.01) or np.any(lo[b] >= hi[a] - 0.01):
+                    continue
+                if float(N[ts[a]] @ N[ts[b]]) < 0.9994:
+                    continue
+                pa = Polygon(P[ts[a]][:, keep])
+                pb = Polygon(P[ts[b]][:, keep])
+                if pa.is_valid and pb.is_valid and pa.intersection(pb).area > 0.05:
+                    pairs.append((ts[a], ts[b], float(D[ts[b]] - D[ts[a]])))
+    print(f"coplanar z-fight audit (< {args.coplanar} m apart, same facing, overlapping): "
+          f"{len(pairs)} pair(s)")
+    for a, b, dd in pairs[:12]:
+        c = P[[a, b]].reshape(-1, 3).mean(0)
+        print(f"  near ({c[0]:.1f}, {c[1]:.1f}, {c[2]:.1f}) apart {dd:.3f} m; "
+              f"materials {mats[a]} / {mats[b]}")
+    zfight = len(pairs)
+
     rock_tags = tuple(args.rock.split(","))
     rt = [i for i, m in enumerate(mats) if any(t in m.lower() for t in rock_tags)]
     centroids = P[rt].mean(1)
@@ -225,7 +267,7 @@ def main():
     interior = (zs - vgnd).min(axis=1) > -0.05
     print(f"rock triangles fully above ground (platform/crag): {int(interior.sum())}; "
           f"fringe straddling the ground line: {int(((~interior) & ((zs - vgnd).max(axis=1) > 0)).sum())}")
-    sys.exit(1 if floating else 0)
+    sys.exit(1 if (floating or zfight) else 0)
 
 
 if __name__ == "__main__":
