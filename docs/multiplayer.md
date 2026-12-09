@@ -67,7 +67,7 @@ Smoke tests:
 ./tools/net_auth_test.sh         # correct + wrong password, runs in CI
 ./tools/net_admin_test.sh        # ban/whitelist reject + live kick/say/persistence
 ./tools/net_registry_test.sh     # HTTP/1.1 registry register, --scan-servers, DELETE & TTL
-./tools/net_destruction_test.sh  # live bomb sync + late-join full cell + compat checks
+./tools/net_destruction_test.sh  # live bomb sync + late-join + server caps + 64-client stress soak
 ./tools/net_load_test.sh 16      # 16 lightweight clients, manual
 ```
 
@@ -97,6 +97,7 @@ In-process deterministic snapshot load benchmarks (`NetRelevanceSchedulerTests`)
 | 64 players (`--globe` ECEF, 0–14 km turning) | 28.25 KB/s/client | 11.20 KB/s/client | 1.058 ms |
 | 64 players (dense 2.4 km turning furball) | — | 15.59 KB/s/client | 1.753 ms |
 | 64 players (0–14 km + periodic combat promos) | — | 11.09 KB/s/client | 0.963 ms |
+| 64 players (combined flight + carpet-bomb raid + 8 late-joiners, `DestructionInterestSchedulerTests`) | — | 13.19 KB/s/client avg (17.53 KB/s peak; 1.52 KB/s destruction) | 1.354 ms (0.138 ms destruction) |
 
 Ack-based delta snapshots cut the 64-client worst case from 2.45 MB/s to ~1.5 MB/s
 (1.6×) while carrying aircraft type and component damage; 96-97% of snapshots are
@@ -318,9 +319,19 @@ types `18..24`, with every packet capped at **≤ 1,100 bytes** (MTU-safe):
   caching across peers sharing the same cell/block revision pair.
 - Cells outside `10 km` (`8 km + 2 km` hysteresis) and blocks outside `27 km` are evicted
   and any in-flight chunks cancelled immediately; re-entry triggers a fresh `CellFull` sync.
-- In `--globe` mode, `GlobeStructureImpactAdapter` maps ECEF store segments/detonations
-  once into theatre-local UTM/orthometric metres via `GlobeGeodesy`/`GlobeDatum`; wire
-  messages remain coordinate-frame agnostic.
+  When a 125 m razed sub-sector promotes on the server (`1,024` tracked building cap),
+  `DestructionInterestScheduler` falls back to a clean chunked `CellFull` snapshot so
+  clients drop the purged sub-sector entries and converge bit-identically.
+- In `--globe` mode, `NetworkServer` wraps `StructureObstacleField` in
+  `FrameProjectedObstacleField` + `GlobeEcefObstacleMapper` (and `GlobeStructureImpactAdapter`
+  maps cosmetic `TypeStructDetonation` coordinates into theatre-local ENU); wire messages
+  remain coordinate-frame agnostic.
+- Verification: `./tools/net_destruction_test.sh 7805` verifies protocol compat rejection/warn,
+  live 2-client bombing sync (`<= 500 ms`), late-joiner L2 block + full-cell convergence,
+  per-client destruction (`<= 4 KB/s` sustained / `<= 8 KB/s` burst) and server total
+  outbound (`<= 32 KB/s/client`), plus the 64-client concurrent raid & late-joiner soak
+  (`StressSoak_64Clients_ConcurrentRaidAndLateJoiners_Within32KBpsAndTickBudget`; pass
+  `--clients 64` to spawn 64 live headless Godot clients).
 
 ## Prediction and correction
 

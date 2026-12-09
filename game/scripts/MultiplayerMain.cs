@@ -2849,24 +2849,8 @@ public sealed partial class MultiplayerMain : Node3D
         _terrain?.SetWind(windSpeedMs, windDirectionDeg);
     }
 
-    private static DestructionConfig LoadDestructionConfig()
-    {
-        const string path = "res://assets/structures/destruction.json";
-        if (!FileAccess.FileExists(path))
-        {
-            return DestructionConfig.CreateDefault();
-        }
-
-        try
-        {
-            return DestructionConfigLoader.Parse(FileAccess.GetFileAsString(path));
-        }
-        catch (Exception error)
-        {
-            GD.PushError($"Could not load {path}: {error.Message}; using defaults");
-            return DestructionConfig.CreateDefault();
-        }
-    }
+    private static DestructionConfig LoadDestructionConfig() =>
+        StructureObstacleBootstrap.LoadDestructionConfig();
 
     private void OnStructureCompat(NetStructureCompat compat)
     {

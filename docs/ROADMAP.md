@@ -196,7 +196,7 @@ continuous streaming.
       photo-accurate, but rocky. **Order (orchestrator):** (1) first — rock detail on a shape-shifting surface would make the
       change more visible; (2) after (1) merges. (1) starts when an agy slot frees after the airfield round 2 merge
       (2026-12-07); nothing else touches terrain code then. *Step (1) done 2026-12-07: CDLOD clipmap + crest-preserving far levels + geomorphing — far pops 31/32 → 0/32, peak error 4–14× smaller (`tools/check_terrain_lod.py`). Step (2) done 2026-12-07: procedural triplanar rock/scree/snow-ledge material with detail normals (`docs/media/terrain/rock-*.jpg`).*
-- [ ] **Destructible buildings with online sync** (owner, 2026-12-07): any building destructible, a few damaged
+- [x] **Destructible buildings with online sync** (owner, 2026-12-07): any building destructible, a few damaged
       states per building type, per-area limits, server-authoritative state synced online with delay tolerated —
       prioritise nearby aircraft, sync only players in the vicinity, catch up on the next area load; single-player
       uses the same world state. Research done and reviewed (2026-12-07, Antigravity):
@@ -205,7 +205,11 @@ continuous streaming.
       then 125 m razed-sector promotion, a separate paced channel (4 KB/s per client, cell-revision acks,
       interest rings 3/8/24/42 km), procedural gutted/rubble kit meshes and an L2 damage mask; 6 phases in
       [spec 0022](specs/0022-destructible-buildings.md). Owner decisions 2026-12-07: 1,024 tracked buildings
-      per cell, bridges/dams later, session-only state, bombs and rockets only (no gun damage).
+      per cell, bridges/dams later, session-only state, bombs and rockets only (no gun damage). — *Phases 1–6
+      complete (2026-12-09): engine-free `WorldDestructionState` + `StructureDamageResolver` + `ObstacleIndex`
+      ruin clearance, ENet Channel 2 `DestructionNetProtocol`/`DestructionInterestScheduler`, L0/L1/L2/landmark
+      visual ruins + `StructureDamageFx`, single-player flat & `--globe` integration, `--destruction-test` gate,
+      and 64-client stress/soak verification (`tools/net_destruction_test.sh`).*
 - [x] **Photorealistic exterior aircraft — redo types with reference models in repo** (owner, 2026-12-06; owner go-ahead 2026-12-08 for types with open-licensed models in `art/reference-models/`): all 7 aircraft with verified CC0/CC BY 3D base models in `art/reference-models/` are rebuilt end-to-end (`spitfire-mk9` (`mgg8` CC0), `fw190-a8` (`mgg8` CC0), `me262-a1a` (`mgg8` CC0), `p51d-25` (`lp41` CC BY 3.0), `bf109-g6` (`GRIP420` CC BY 4.0), `mosquito-fb6` (`jpo1703` CC BY 4.0), and `tempest-v` (`manilov.ap` CC BY 4.0)), matching the showcase pipeline (`build_*.py`, split control surfaces/gear/canopy, 4K PBR skins, gallery snapshots, `check_licenses.py`, `validate_aircraft.py`). Full 26-type source register: [`docs/research/aircraft-photoreal/README.md`](research/aircraft-photoreal/README.md).
 - [x] **HUD cleanup & graphical compass** (owner, 2026-12-08): top-left legacy telemetry label `_hud` hidden by default via `HudMessagePolicy.ShouldShowLegacyTelemetryText` (debug toggle on `F11` / `--debug-hud-text`), and zero-allocation top-center `HudCompassPanel` / `HudCompassModel` (`5°`/`10°` ticks, cardinals/`30°` labels, `000°`..`359°` readout, home bearing bug) wired for flat and `--globe` true headings in SP/MP (`docs/media/ui/hud-compass.jpg`).
 - [x] **Cockpit FOV zoom control** (owner, 2026-12-08): `CockpitFovModel` (`Wide 88°`, `Normal 72°`, `Zoom 42°`) with critically-damped smoothing in cockpit camera mode only; default `[` / `\` / `]` rebindable `FlightAction` presets or `HotasAxis.CockpitFov` selectable in Settings (`Launcher.cs` + `InGameMenu.cs`, `GameSettings.CockpitFovControlMode`; `docs/media/ui/cockpit-fov-zoom.jpg`).

@@ -673,6 +673,73 @@ public sealed partial class StructureStreamer : Node3D
 
     public int PendingCount => _requested.Count + _jobs.Count + _pendingLandmarks.Count;
 
+    internal readonly record struct DestructionRenderDiagnostics(
+        int ResidentCellsWithOverlays,
+        int OverlayInstanceCount,
+        int ResidentBlocksWithMask,
+        int BuiltDamagedLandmarks,
+        int DirtyCellQueue,
+        int DirtyBlockQueue);
+
+    internal DestructionRenderDiagnostics GetDestructionDiagnostics()
+    {
+        int cellsWithOverlays = 0;
+        int overlayInstances = 0;
+        int blocksWithMask = 0;
+        foreach (Resident res in _resident.Values)
+        {
+            if (res.Kind == Kind.Cell && res.Batches is { } cellBatches)
+            {
+                bool anyOverlay = false;
+                for (int b = 0; b < cellBatches.Count; b++)
+                {
+                    CellGeometryBatch cb = cellBatches[b];
+                    for (int k = 0; k < cb.Overlays.Length; k++)
+                    {
+                        if (cb.Overlays[k] is { Count: > 0 } layer)
+                        {
+                            anyOverlay = true;
+                            overlayInstances += layer.Count;
+                        }
+                    }
+                }
+                if (anyOverlay)
+                {
+                    cellsWithOverlays++;
+                }
+            }
+            else if (res.Kind == Kind.Block && res.BlockBatches is { } blockBatches)
+            {
+                for (int b = 0; b < blockBatches.Count; b++)
+                {
+                    if (blockBatches[b].HasMaskApplied)
+                    {
+                        blocksWithMask++;
+                        break;
+                    }
+                }
+            }
+        }
+
+        int damagedLandmarks = 0;
+        for (int i = 0; i < _landmarks.Count; i++)
+        {
+            Landmark lm = _landmarks[i];
+            if (lm.Built && (lm.AppliedStage != DamageStage.Intact || lm.AppliedScorch > 0))
+            {
+                damagedLandmarks++;
+            }
+        }
+
+        return new DestructionRenderDiagnostics(
+            cellsWithOverlays,
+            overlayInstances,
+            blocksWithMask,
+            damagedLandmarks,
+            _dirtyDamageQueue.Count,
+            _dirtyBlockQueue.Count);
+    }
+
     /// <summary>
     /// Worst main-thread streaming frame from spawn, excluding runtime GC pause
     /// time. A stop-the-world collection stalls every subsystem, so it is not
