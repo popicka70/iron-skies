@@ -127,6 +127,7 @@ class PragueMasonry(CzechMasonry):
         self.slate = material("Prague dark slate", (.062, .068, .072), .86, .06)
         self.iron = material("Wrought iron", (.045, .048, .052), .55, .65)
         self.gold = material("Gilded mosaic and dials", (.420, .275, .065), .55, .45)
+        self.timber = material("Dark weathered timber", (.115, .078, .048), .92)
 
     def wall_plate(self, f, u, z, w, h, depth, mat, *, p0=-0.02):
         _open_box(self.m, f, u - w / 2, u + w / 2, z, z + h, p0, depth, mat)
@@ -136,7 +137,7 @@ class PragueMasonry(CzechMasonry):
         hw = w / 2
         if style == "seg" and lod == 0:
             n = 2
-            pts = [(-hw + w * i / n, z + rise * math.sin(math.pi * i / n))
+            pts = [(u - hw + w * i / n, z + rise * math.sin(math.pi * i / n))
                    for i in range(n + 1)]
             back = [f(uu, zz, -0.02) for uu, zz in pts]
             front = [f(uu, zz, depth) for uu, zz in pts]
@@ -146,12 +147,13 @@ class PragueMasonry(CzechMasonry):
             faces.append((n, 0, n + 1, 2 * n + 1))
             m.add([*back, *front], faces, mat)
         else:
-            back = [f(-hw, z, -0.02), f(hw, z, -0.02), f(0, z + rise, -0.02)]
-            front = [f(-hw, z, depth), f(hw, z, depth), f(0, z + rise, depth)]
+            back = [f(u - hw, z, -0.02), f(u + hw, z, -0.02), f(u, z + rise, -0.02)]
+            front = [f(u - hw, z, depth), f(u + hw, z, depth), f(u, z + rise, depth)]
             m.add([*back, *front], ((3, 4, 5), (0, 1, 4, 3), (1, 2, 5, 4), (2, 0, 3, 5)), mat)
 
     def recessed_window(self, f, u, z, w, h, *, pediment_kind="none",
-                        mullions=True, pane=None, trim=None, sill=True):
+                        mullions=True, pane=None, trim=None, sill=True,
+                        keystone=False, apron=False):
         lod = self.lod
         if lod == 2:
             return
@@ -165,13 +167,25 @@ class PragueMasonry(CzechMasonry):
                   [(0, 1, 2, 3)], pane)
             return
         jw = max(.11, min(.17, w * .10))
+        # Compact 2-tri stone surround + recessed dark pane for secondary/attic windows
+        if (h < 1.65 or not mullions) and pediment_kind == "none" and not sill and not keystone:
+            m.add([f(u - hw - jw, z - .06, .035), f(u + hw + jw, z - .06, .035),
+                   f(u + hw + jw, z + h + .10, .035), f(u - hw - jw, z + h + .10, .035)],
+                  [(0, 1, 2, 3)], trim)
+            m.add([f(u - hw, z, .062), f(u + hw, z, .062),
+                   f(u + hw, z + h, .062), f(u - hw, z + h, .062)],
+                  [(0, 1, 2, 3)], pane)
+            return
         # Extruded stone casing backing plate + glass inset on front + optional sill
-        _open_box(m, f, u - hw - jw, u + hw + jw, z, z + h + .12, -0.01, .09, trim)
+        z_bot = z - (.22 if apron else .0)
+        _open_box(m, f, u - hw - jw, u + hw + jw, z_bot, z + h + .12, -0.02, .09, trim)
         m.add([f(u - hw, z + .02, .105), f(u + hw, z + .02, .105),
                f(u + hw, z + h, .105), f(u - hw, z + h, .105)],
               [(0, 1, 2, 3)], pane)
         if sill:
-            _open_box(m, f, u - hw - jw * 1.3, u + hw + jw * 1.3, z - .15, z + .02, -0.01, .16, trim)
+            _open_box(m, f, u - hw - jw * 1.3, u + hw + jw * 1.3, z - .14, z + .02, -0.02, .16, trim)
+        if keystone and pediment_kind == "none":
+            _open_box(m, f, u - .13, u + .13, z + h - .02, z + h + .22, -0.02, .13, trim)
         if mullions and h >= 1.75:
             m.add([f(u - .04, z + .02, .118), f(u + .04, z + .02, .118),
                    f(u + .04, z + h, .118), f(u - .04, z + h, .118)], [(0, 1, 2, 3)], trim)
@@ -181,6 +195,80 @@ class PragueMasonry(CzechMasonry):
         if pediment_kind != "none":
             self.pediment_cap(f, u, z + h + .12, w + jw * 2.4, min(.54, w * .34), .16,
                               trim, style=pediment_kind)
+
+    def arched_opening(self, f, u, z, w, h, *, trim=None, pane=None, depth=.18,
+                       arch_h=None, n_seg=4, keystone=True):
+        """Framed semicircular/segmental arched portal or ground-floor blind arcade."""
+        m, lod = self.m, self.lod
+        trim = trim or self.trim
+        pane = pane or self.dark
+        hw = w / 2
+        ah = arch_h if arch_h is not None else min(hw * .85, h * .35)
+        spring = z + h - ah
+        if lod == 2:
+            return
+        if lod == 1:
+            m.add([f(u - hw, z, .05), f(u + hw, z, .05),
+                   f(u + hw, spring, .05), f(u, z + h, .05), f(u - hw, spring, .05)],
+                  [(0, 1, 2, 3, 4)], pane)
+            return
+        jw = max(.15, w * .11)
+        if depth <= .15 and not keystone:
+            m.add([f(u - hw - jw, z, .035), f(u + hw + jw, z, .035),
+                   f(u + hw + jw, z + h + .16, .035), f(u - hw - jw, z + h + .16, .035)],
+                  [(0, 1, 2, 3)], trim)
+            p_pane = .065
+        else:
+            _open_box(m, f, u - hw - jw, u + hw + jw, z, z + h + .22, -0.04, depth * .6, trim)
+            p_pane = depth * .6 + .02
+        pts = [(u - hw, z), (u + hw, z), (u + hw, spring)]
+        pts += [(u + hw * math.cos(math.pi * i / n_seg),
+                 spring + ah * math.sin(math.pi * i / n_seg))
+                for i in range(1, n_seg)]
+        pts.append((u - hw, spring))
+        m.add([f(uu, zz, p_pane) for uu, zz in pts], [tuple(range(len(pts)))], pane)
+        if keystone:
+            _open_box(m, f, u - .16, u + .16, z + h - .06, z + h + .28, -0.02, depth, trim)
+
+    def arcade_gallery(self, x, y, length, depth, yaw, z0, z_top, bays, plaster,
+                       trim=None, *, back_mat=None, second_tier=False):
+        """Renaissance/Baroque open-feeling arcaded courtyard loggia gallery."""
+        m, lod = self.m, self.lod
+        trim = trim or self.trim
+        back = back_mat or self.dark
+        start = len(m.verts)
+        # Solid structural backing core + recessed shadow backing
+        m.block(0, 0, z0 - 2.0, length, depth, z_top - z0 + 2.0, plaster)
+        bay_w = (length - 1.2) / max(1, bays)
+        f = face(0, -depth / 2, 0, 0, -1)
+        if lod < 2:
+            # Ground floor arcade
+            t1_h = (z_top - z0) * (.48 if second_tier else .85)
+            # Impost cornice band
+            _open_box(m, f, -length / 2 - .1, length / 2 + .1, z0 + t1_h - .22, z0 + t1_h + .14,
+                      -0.04, .28, trim)
+            for bi in range(bays):
+                u = -length / 2 + .6 + (bi + .5) * bay_w
+                self.arched_opening(f, u, z0 + .1, bay_w * .68, t1_h - .55,
+                                    trim=trim, pane=back, depth=.24)
+            # Piers between bays
+            if lod == 0:
+                for bi in range(bays + 1):
+                    pu = -length / 2 + .6 + bi * bay_w
+                    _open_box(m, f, pu - .24, pu + .24, z0, z0 + t1_h, -0.04, .22, trim)
+            if second_tier:
+                z1 = z0 + t1_h + .14
+                t2_h = z_top - z1 - .3
+                _open_box(m, f, -length / 2 - .1, length / 2 + .1, z_top - .35, z_top + .05,
+                          -0.04, .28, trim)
+                for bi in range(bays):
+                    u = -length / 2 + .6 + (bi + .5) * bay_w
+                    self.arched_opening(f, u, z1 + .45, bay_w * .62, max(1.6, t2_h - .75),
+                                        trim=trim, pane=back, depth=.20)
+                    if lod == 0:
+                        _open_box(m, f, u - bay_w * .36, u + bay_w * .36, z1, z1 + .55,
+                                  -0.04, .18, trim)
+        rotated(m, start, x, y, yaw)
 
     def hip_or_mansard_roof(self, x, y, length, width, eave, ridge, mat, *,
                             style="hip", dormers=0, chimneys=0, brick_mat=None):
@@ -204,8 +292,8 @@ class PragueMasonry(CzechMasonry):
             ], mat)
             if lod < 2:
                 m.beam(ra, rb, .16, self.seam)
-            dormer_z = eave + (mid_z - eave) * .30
-            dormer_in = inset * .28
+            dormer_z = eave + (mid_z - eave) * .25
+            dormer_in = inset * .24
         else:
             hips = min(hw * .88, hl * .44) if style == "hip" else 0.0
             lo = [(x - hl, y - hw, eave), (x + hl, y - hw, eave),
@@ -215,18 +303,19 @@ class PragueMasonry(CzechMasonry):
             m.add([*lo, ra, rb], [(1, 2, 5), (3, 0, 4)], mat if hips > .1 else self.wall)
             if lod < 2:
                 m.beam(ra, rb, .18, self.seam)
-            dormer_z = eave + (ridge - eave) * .28
-            dormer_in = hw * .26
+            dormer_z = eave + (ridge - eave) * .24
+            dormer_in = hw * .24
 
         if lod == 0 and dormers > 0 and length > 14:
             for k in range(dormers):
                 dx = x + (length - 8) * ((k + .5) / dormers - .5)
                 for side in (-1, 1):
                     dy = y + side * (hw - dormer_in)
-                    m.block(dx, dy, dormer_z, 1.35, 1.4, 1.4, mat, top=(.15, 1.2))
-                    fd = face(dx, dy + side * .72, 0, 0, side)
-                    m.add([fd(-.38, dormer_z + .15, .04), fd(.38, dormer_z + .15, .04),
-                           fd(.38, dormer_z + .85, .04), fd(-.38, dormer_z + .85, .04)],
+                    m.block(dx, dy, dormer_z - .35, 1.32, 1.55, 1.45, self.trim)
+                    m.block(dx, dy, dormer_z + 1.10, 1.56, 1.85, .88, mat, top=(.18, 1.55))
+                    fd = face(dx, dy + side * .79, 0, 0, side)
+                    m.add([fd(-.42, dormer_z + .14, .04), fd(.42, dormer_z + .14, .04),
+                           fd(.42, dormer_z + .92, .04), fd(-.42, dormer_z + .92, .04)],
                           [(0, 1, 2, 3)], self.dark)
 
         if lod == 0 and chimneys > 0 and length > 12:
@@ -234,29 +323,39 @@ class PragueMasonry(CzechMasonry):
             for k in range(chimneys):
                 cx = x + (length * .58) * ((k + .5) / chimneys - .5)
                 cy = y + (.9 if k % 2 == 0 else -.9)
-                m.block(cx, cy, ridge - 1.2, .95, .85, 2.7, bmat)
-                m.block(cx, cy, ridge + 1.5, 1.15, 1.05, .20, self.trim)
+                m.block(cx, cy, ridge - 1.4, 1.15, .90, 3.0, bmat)
+                m.block(cx, cy, ridge + 1.6, 1.38, 1.12, .24, self.trim)
+                m.block(cx, cy, ridge + 1.84, .82, .42, .36, bmat)
 
     def palace_wing(self, x, y, length, width, yaw, floor, eave, ridge, plaster, *,
                     roof=None, basement=12, plinth_h=3.0, floors=3, bay_pitch=7.2,
                     sides="NSEW", roof_style="mansard", pediments="alt",
-                    pilasters=True, dormers=0, chimneys=0, dormer_density=14.0):
+                    pilasters=True, dormers=0, chimneys=0, dormer_density=14.0,
+                    rustication=False, frieze=False, attic_windows=False, risalit=False):
         """Articulated Baroque/Renaissance palace wing placed around (x, y) rotated by yaw."""
         m, lod = self.m, self.lod
         start = len(m.verts)
         roof_mat = roof or self.tile
-        plinth_top = floor + min(plinth_h, (eave - floor) * .30)
+        plinth_top = floor + min(plinth_h, max(1.0, (eave - floor) * .60))
         if lod == 2:
             m.block(0, 0, floor - basement, length, width, eave - (floor - basement), plaster)
         else:
             m.block(0, 0, floor - basement, length, width, plinth_top - (floor - basement), self.wall)
             m.block(0, 0, plinth_top, length, width, eave - plinth_top, plaster)
-            m.block(0, 0, eave - .45, length + .42, width + .42, .45, self.trim)
+            m.block(0, 0, eave - .48, length + .46, width + .46, .48, self.trim)
             if lod == 0:
-                m.block(0, 0, plinth_top - .16, length + .32, width + .32, .28, self.trim)
+                m.block(0, 0, plinth_top - .18, length + .34, width + .34, .30, self.trim)
                 if floors >= 3:
                     belt_z = plinth_top + (eave - plinth_top) * .54
                     m.block(0, 0, belt_z - .12, length + .24, width + .24, .22, self.trim)
+                if frieze and eave - plinth_top > 5.0:
+                    m.block(0, 0, eave - 1.05, length + .20, width + .20, .57, self.trim)
+                if rustication:
+                    # Horizontal banded stone ashlar courses on ground-floor plinth
+                    rz = floor + .85
+                    while rz < plinth_top - .35:
+                        m.block(0, 0, rz, length + .16, width + .16, .16, self.trim)
+                        rz += 1.05
 
         if dormers is True:
             dormers = max(0, int(length / dormer_density))
@@ -277,32 +376,57 @@ class PragueMasonry(CzechMasonry):
                 f = face(px, py, 0, nx, ny)
                 bays = max(2 if span > 9.0 else 1,
                            round((span - 2.0) / (bay_pitch if lod == 0 else bay_pitch * 1.8)))
+                has_ris = risalit and lod == 0 and span >= 28.0 and bays >= 7
+                rw = min(span * .28, 13.5) if has_ris else 0.0
+                if has_ris:
+                    _open_box(m, f, -rw / 2, rw / 2, plinth_top, eave - .45, -0.02, .32, plaster)
+                    _open_box(m, f, -rw / 2 - .15, rw / 2 + .15, eave - .48, eave, -0.02, .46, self.trim)
+                    self.pediment_cap(f, 0, eave, rw + .4, min(2.6, rw * .20), .46, self.trim, style="tri")
                 if pilasters and lod == 0:
-                    pil_step = 1 if bays <= 3 else 2
+                    pil_step = 1 if bays <= 4 else 2
+                    pil_top = eave - (1.05 if frieze else .45)
                     for bi in range(0, bays + 1, pil_step):
                         pu = (span - 1.2) * (bi / bays - .5)
-                        _strip(m, f(pu, plinth_top, .01), f(pu, eave - .45, .01),
-                               (nx, ny), .22, .10, self.trim)
+                        p_off = .32 if (has_ris and abs(pu) <= rw * .52) else 0.0
+                        _strip(m, f(pu, plinth_top, p_off), f(pu, pil_top, p_off),
+                               (nx, ny), .22, .11, self.trim)
                 for bi in range(bays):
                     u = (span - 2.2) * ((bi + .5) / bays - .5) if bays > 1 else 0.0
+                    in_ris = has_ris and abs(u) <= rw * .46
+                    fr = face(px + nx * (.32 if in_ris else 0.0),
+                              py + ny * (.32 if in_ris else 0.0), 0, nx, ny)
                     if lod == 0 and pediments != "none" and plinth_top - floor >= 2.2:
-                        gh = min(1.5, plinth_top - floor - 1.2)
-                        m.add([f(u - .56, floor + .85, .04), f(u + .56, floor + .85, .04),
-                               f(u + .56, floor + .85 + gh, .04), f(u - .56, floor + .85 + gh, .04)],
-                              [(0, 1, 2, 3)], self.dark)
+                        gh = min(1.65, plinth_top - floor - 1.05)
+                        if rustication:
+                            self.arched_opening(f, u, floor + .55, 1.30, gh + .35,
+                                                trim=self.trim, pane=self.dark,
+                                                depth=.13, n_seg=2, keystone=False)
+                        else:
+                            m.add([f(u - .64, floor + .80, .035), f(u + .64, floor + .80, .035),
+                                   f(u + .64, floor + .88 + gh, .035), f(u - .64, floor + .88 + gh, .035)],
+                                  [(0, 1, 2, 3)], self.trim)
+                            m.add([f(u - .52, floor + .85, .065), f(u + .52, floor + .85, .065),
+                                   f(u + .52, floor + .82 + gh, .065), f(u - .52, floor + .82 + gh, .065)],
+                                  [(0, 1, 2, 3)], self.dark)
                     upper_floors = max(1, floors - 1)
-                    avail = eave - plinth_top - .6
+                    top_lim = eave - (1.45 if attic_windows and floors >= 3 else .6)
+                    avail = top_lim - plinth_top
                     for uf in range(upper_floors):
-                        fz = plinth_top + .65 + avail * (uf / upper_floors)
-                        wh = min(2.25 if uf == 0 else 1.50, avail / upper_floors - .95)
+                        fz = plinth_top + .62 + avail * (uf / upper_floors)
+                        wh = min(2.35 if uf == 0 else 1.55, avail / upper_floors - .88)
                         if wh < .75:
                             continue
                         ped = "none"
                         if lod == 0 and uf == 0 and pediments != "none":
                             ped = ("tri", "seg")[bi % 2] if pediments == "alt" else pediments
-                        self.recessed_window(f, u, fz, 1.28, wh, pediment_kind=ped,
-                                             mullions=(uf == 0 and wh >= 1.9 and pediments != "none"),
-                                             sill=(uf == 0))
+                        hero_bay = (uf == 0 and pediments != "none")
+                        self.recessed_window(fr, u, fz, 1.28, wh, pediment_kind=ped,
+                                             mullions=(hero_bay and wh >= 1.85),
+                                             sill=hero_bay, keystone=(lod == 0 and hero_bay),
+                                             apron=(lod == 0 and hero_bay and wh >= 2.0))
+                    if lod == 0 and attic_windows and floors >= 3 and eave - plinth_top > 6.5:
+                        self.recessed_window(fr, u, eave - 1.48, 1.05, .62, pediment_kind="none",
+                                             mullions=False, sill=False)
 
         rotated(m, start, x, y, yaw)
 
