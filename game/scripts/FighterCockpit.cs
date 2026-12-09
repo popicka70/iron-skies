@@ -9,7 +9,7 @@ namespace IronSkies.Game;
 /// <summary>Render-only telemetry for individual fighter instrument fits.</summary>
 internal sealed class FighterCockpit
 {
-    private enum Fit { Bf109, Fw190, Mustang, Thunderbolt, Typhoon, Me262, Lightning, Mosquito, Bf110, Ar234, Havoc, Ju88, Mitchell }
+    private enum Fit { Bf109, Fw190, Mustang, Thunderbolt, Typhoon, Me262, Lightning, Mosquito, Bf110, Ar234, Havoc, Ju88, Mitchell, Marauder }
 
     internal const float Me262EyeAft = 0.56f;
     internal const float Me262EyeHeight = 0.747f;
@@ -20,6 +20,7 @@ internal sealed class FighterCockpit
     internal static readonly Vector3 HavocEye = new(0.0f, 1.120f, -1.520f);
     internal static readonly Vector3 Ju88Eye = new(-0.215f, 1.845f, -1.960f);
     internal static readonly Vector3 MitchellEye = new(-0.270f, 1.135f, -2.550f);
+    internal static readonly Vector3 MarauderEye = new(-0.270f, 1.198f, -1.750f);
 
     private static readonly double[] SpeedMarks = [100, 150, 200, 300, 400, 500, 600, 700, 750];
     private static readonly float[] SpeedAngles = [-144, -132, -110, -60, -8, 44, 94, 132, 150];
@@ -127,6 +128,7 @@ internal sealed class FighterCockpit
             "a20g" => (Fit.Havoc, "A-20G Havoc"),
             "ju88-a4" => (Fit.Ju88, "Ju 88 A-4"),
             "b25j" => (Fit.Mitchell, "B-25J Mitchell"),
+            "b26b" => (Fit.Marauder, "B-26B Marauder"),
             _ => throw new ArgumentOutOfRangeException(nameof(aircraftId), aircraftId, "No fighter cockpit fit"),
         };
         string path = $"res://assets/aircraft/{aircraftId}/model/{aircraftId}_cockpit.glb";
@@ -145,7 +147,7 @@ internal sealed class FighterCockpit
             Fit.Thunderbolt => [.. CommonMovingNodes, .. ThunderboltMovingNodes],
             Fit.Typhoon => [.. CommonMovingNodes, .. TyphoonMovingNodes],
             Fit.Me262 or Fit.Ar234 => Me262MovingNodes,
-            Fit.Lightning or Fit.Mosquito or Fit.Bf110 or Fit.Havoc or Fit.Ju88 or Fit.Mitchell => PistonTwinMovingNodes,
+            Fit.Lightning or Fit.Mosquito or Fit.Bf110 or Fit.Havoc or Fit.Ju88 or Fit.Mitchell or Fit.Marauder => PistonTwinMovingNodes,
             _ => CommonMovingNodes,
         };
         foreach (string name in required)
@@ -226,6 +228,7 @@ internal sealed class FighterCockpit
             Fit.Havoc => HavocEye + new Vector3(0.0f, -0.14f, -0.28f),
             Fit.Ju88 => Ju88Eye + new Vector3(0.0f, -0.14f, -0.28f),
             Fit.Mitchell => MitchellEye + new Vector3(0.0f, -0.14f, -0.28f),
+            Fit.Marauder => MarauderEye + new Vector3(0.0f, -0.14f, -0.28f),
             _ => new Vector3(0.0f, 0.58f, -0.16f),
         };
         SpitfireCockpit.CockpitLightingRig lightingRig =
@@ -358,7 +361,7 @@ internal sealed class FighterCockpit
         _untilNextSample = Math.Max(0, _untilNextSample + 1.0 / 120.0);
         _lightingRig.Update(World.SkyAtmosphereModel.Current.SunElevationDegrees);
 
-        bool us = _fit is Fit.Mustang or Fit.Thunderbolt or Fit.Lightning or Fit.Havoc or Fit.Mitchell;
+        bool us = _fit is Fit.Mustang or Fit.Thunderbolt or Fit.Lightning or Fit.Havoc or Fit.Mitchell or Fit.Marauder;
         bool typhoon = _fit == Fit.Typhoon;
         bool fw190 = _fit == Fit.Fw190;
         double ias = Math.Sqrt(2.0 * sim.Telemetry.DynamicPressurePa / Isa.SeaLevelDensityKgM3);
@@ -366,7 +369,7 @@ internal sealed class FighterCockpit
         {
             Fit.Mustang or Fit.Thunderbolt or Fit.Lightning => Linear(ias * 2.23693629, 0, 600, -144, 144),
             Fit.Havoc => Linear(ias * 2.23693629, 0, 450, -144, 144),
-            Fit.Mitchell => Linear(ias * 2.23693629, 0, 400, -144, 144),
+            Fit.Mitchell or Fit.Marauder => Linear(ias * 2.23693629, 0, 400, -144, 144),
             Fit.Typhoon => Interpolate(ias * 2.23693629, RafSpeedMarks, RafSpeedAngles),
             Fit.Mosquito => Interpolate(ias * 1.94384449, RafSpeedMarks, RafSpeedAngles),
             Fit.Fw190 => Linear(ias * 3.6, 0, 900, 0, 432),
@@ -381,7 +384,7 @@ internal sealed class FighterCockpit
         double fpm = sim.State.VelocityEnu.Z * FeetPerMetre * 60;
         SetAngle("NeedleClimb", _fit switch
         {
-            Fit.Mustang or Fit.Thunderbolt or Fit.Lightning or Fit.Mosquito or Fit.Havoc or Fit.Mitchell => Interpolate(fpm, UsClimbMarks, ClimbAngles),
+            Fit.Mustang or Fit.Thunderbolt or Fit.Lightning or Fit.Mosquito or Fit.Havoc or Fit.Mitchell or Fit.Marauder => Interpolate(fpm, UsClimbMarks, ClimbAngles),
             Fit.Typhoon => Linear(fpm, -3000, 3000),
             _ => Interpolate(sim.State.VelocityEnu.Z, ClimbMarks, ClimbAngles),
         });
@@ -440,7 +443,7 @@ internal sealed class FighterCockpit
             return;
         }
 
-        if (_fit is Fit.Lightning or Fit.Mosquito or Fit.Bf110 or Fit.Havoc or Fit.Ju88 or Fit.Mitchell)
+        if (_fit is Fit.Lightning or Fit.Mosquito or Fit.Bf110 or Fit.Havoc or Fit.Ju88 or Fit.Mitchell or Fit.Marauder)
         {
             UpdatePistonEngine(sim, 0, "Left");
             UpdatePistonEngine(sim, 1, "Right");
@@ -565,10 +568,10 @@ internal sealed class FighterCockpit
             Fit.Mosquito => Linear((map - 29.92126) * 0.491154, -4, 20),
             Fit.Bf110 => Linear(map * (3386.389 / 98066.5), 0.6, 1.8),
             Fit.Ju88 => Linear(map * (3386.389 / 98066.5), 0.6, 1.6),
-            Fit.Havoc or Fit.Mitchell => Linear(map, 10, 60),
+            Fit.Havoc or Fit.Mitchell or Fit.Marauder => Linear(map, 10, 60),
             _ => Linear(map, 10, 80),
         });
-        SetAngle("NeedleCoolant" + side, _fit is Fit.Havoc or Fit.Mitchell
+        SetAngle("NeedleCoolant" + side, _fit is Fit.Havoc or Fit.Mitchell or Fit.Marauder
             ? Linear(sim.EngineCoolantAt(index) * 2.15, 0, 300)
             : Linear(sim.EngineCoolantAt(index), bf110 || ju88 ? 40 : 0, mosquito ? 150 : 140));
         SetAngle("NeedleOilTemp" + side, Linear(sim.EngineOilAt(index), 0, 120));
