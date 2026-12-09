@@ -52,14 +52,55 @@ def _quad(m, pts, z0, z1, mat):
     m.prism([(x, y, z0) for x, y in pts], [(x, y, z1) for x, y in pts], mat)
 
 
+
+def _cylin(m, cx, cy, r, z0, z1, segs, mat):
+    _cyl(m, cx, cy, r, z0, z1, segs, mat)
+
+
+def _arch(m, x0, y0, x1, y1, z0, r, mat, lod, *, span=2.4):
+    """A broken semicircular voussoir arch standing in the gate face."""
+    n = 5 if lod == 0 else 3
+    for i in range(n):
+        a0 = math.pi * i / n
+        a1 = math.pi * (i + 1) / n
+        p0 = (x0 + span * 0.5 * math.cos(a0), z0 + r * math.sin(a0))
+        p1 = (x0 + span * 0.5 * math.cos(a1), z0 + r * math.sin(a1))
+        m.beam((x0 + (p0[0] - x0), y0, p0[1]), (x0 + (p1[0] - x0), y0, p1[1]),
+               0.30, mat)
+    # Jambs.
+    m.beam((x0 - span * 0.5, y0, z0), (x0 - span * 0.5, y0, z0 - 3.0), 0.30, mat)
+    m.beam((x0 + span * 0.5, y0, z0), (x0 + span * 0.5, y0, z0 - 3.0), 0.30, mat)
+
+
+def _ruin_stub(m, x0, y0, x1, y1, z0, h, thick, mat, lod, *, jag=0.35):
+    """A ground-attached low ruined wall/foundation stub inside the citadel."""
+    dx, dy = x1 - x0, y1 - y0
+    length = math.hypot(dx, dy)
+    if length < 0.5:
+        return
+    ux, uy = dx / length, dy / length
+    nx, ny = -uy * thick * 0.5, ux * thick * 0.5
+    n = max(1, int(length / 2.2)) if lod < 2 else 1
+    for k in range(n):
+        t0, t1 = k / n, (k + 1) / n
+        ax, ay = x0 + dx * t0, y0 + dy * t0
+        bx, by = x0 + dx * t1, y0 + dy * t1
+        zz = h + (jag if (k * 3 + int(length)) % 4 == 0 else 0.0)
+        m.prism([(ax - nx, ay - ny, z0), (bx - nx, by - ny, z0),
+                 (bx + nx, by + ny, z0), (ax + nx, ay + ny, z0)],
+                [(ax - nx, ay - ny, zz), (bx - nx, by - ny, zz),
+                 (bx + nx, by + ny, zz), (ax + nx, ay + ny, zz)], mat)
+
+
 def build(m, lod):
-    # Weathered grey-brown masonry, calibrated for noon: the first R28 pass at
-    # 0.27 still read as a pale grey band from the west; this is ~24 % lower
-    # and slightly warmer, matching the Dinaric limestone calibration.
-    stone = material("Weathered grey-brown stone", (0.205, 0.180, 0.145), 0.94)
-    stone_dark = material("Shadowed stone", (0.145, 0.126, 0.102), 0.96)
-    rubble = material("Rubble core", (0.168, 0.150, 0.120), 0.96)
-    void = material("Gate void", (0.05, 0.05, 0.048), 0.96)
+    # Weathered grey-ochre Byzantine/Bulgarian limestone with flat-brick bands.
+    stone = material("Weathered grey-ochre limestone", (0.225, 0.195, 0.145), 0.94)
+    stone_light = material("Sun-bleached limestone", (0.286, 0.250, 0.184), 0.93)
+    stone_dark = material("Shadowed rubble stone", (0.150, 0.130, 0.102), 0.96)
+    brick = material("Flat Byzantine brick band", (0.268, 0.148, 0.098), 0.95)
+    rubble = material("Rubble core", (0.176, 0.154, 0.118), 0.96)
+    earth = material("Citadel earth and scree", (0.158, 0.142, 0.100), 0.98)
+    void = material("Gate void", (0.040, 0.040, 0.037), 0.96)
     z_base = -25.0
 
     # Hidden fit fill, buried far below the hill (keeps the plan comparison honest).
@@ -81,10 +122,18 @@ def build(m, lod):
         if length < 1.0:
             continue
         ux, uy = dx / length, dy / length
-        nx, ny = -uy * sign, ux * sign
+        nx, ny = -uy * sign, ux * sign      # inward
+        ox, oy = -nx, -ny                  # outward
         depth = 3.0
-        # leave two breaches in the circuit (the 1944 ruin)
+        # Leave two breaches in the circuit (the 1944 ruin).
         if i in (17, 43):
+            if lod < 2:
+                # Fallen rubble at the breach feet.
+                mx, my = 0.5 * (x0 + x1), 0.5 * (y0 + y1)
+                for k in range(5):
+                    m.block(mx + (k - 2) * 1.1, my + (k % 2) * 0.6 - 0.3,
+                            z_base, 2.0, 1.8, 26.0 + (k % 3) * 0.6, rubble,
+                            top=(1.5, 1.3))
             continue
         z_top = heights[i % len(heights)]
         if length < 4.0:
@@ -93,36 +142,155 @@ def build(m, lod):
                 (x1 + nx * depth, y1 + ny * depth),
                 (x0 + nx * depth, y0 + ny * depth)]
         _quad(m, quad, z_base, z_top, stone)
-        # inner battered face / walk, and a darker broken top band
+        # Inner battered face / walk, and a darker broken top band.
         if lod <= 1:
             _quad(m, [(x0 + nx * depth, y0 + ny * depth),
-                  (x1 + nx * depth, y1 + ny * depth),
-                  (x1 + nx * (depth + 1.2), y1 + ny * (depth + 1.2)),
-                  (x0 + nx * (depth + 1.2), y0 + ny * (depth + 1.2))],
+                      (x1 + nx * depth, y1 + ny * depth),
+                      (x1 + nx * (depth + 1.2), y1 + ny * (depth + 1.2)),
+                      (x0 + nx * (depth + 1.2), y0 + ny * (depth + 1.2))],
                   z_base, max(z_base + 1.0, z_top - 2.0), rubble)
-        if lod == 0 and length > 16.0 and i % 5 == 2:
-            # one irregular broken masonry block on some ruined wall heads
-            t = 0.33 + 0.12 * (i % 3)
-            cx = x0 + dx * t
-            cy = y0 + dy * t
-            _box(m, cx - 1.6, cx + 1.6, cy - 1.6, cy + 1.6,
-                 z_top, z_top + 1.3, rubble)
+        # Multi-course jagged / stepped ruined wall heads.
+        if lod < 2:
+            pieces = max(2, int(length / 2.6))
+            for k in range(pieces):
+                t0, t1 = k / pieces, (k + 1) / pieces
+                ax, ay = x0 + dx * t0, y0 + dy * t0
+                bx, by = x0 + dx * t1, y0 + dy * t1
+                delta = ((k * 7 + i * 5) % 4) * 0.22 - 0.18
+                mat = stone_dark if (k + i) % 3 == 0 else stone
+                zt = min(16.2, z_top + delta)
+                m.prism([(ax, ay, z_top - 1.4), (bx, by, z_top - 1.4),
+                         (bx + nx * depth, by + ny * depth, z_top - 1.4),
+                         (ax + nx * depth, ay + ny * depth, z_top - 1.4)],
+                        [(ax, ay, zt), (bx, by, zt),
+                         (bx + nx * depth, by + ny * depth, zt),
+                         (ax + nx * depth, ay + ny * depth, zt)], mat)
+            # Coursed face bands: pale limestone with flat-brick banded courses.
+            band_i = 0
+            for z in (2.4, 4.8, 7.2, 9.6, 12.0):
+                if z > z_top - 0.6:
+                    break
+                band = brick if band_i % 3 == 1 else stone_light
+                m.beam((x0 + ox * 0.0, y0 + oy * 0.0, z),
+                       (x1 + ox * 0.0, y1 + oy * 0.0, z),
+                       0.56, band, depth=0.18)
+                band_i += 1
+            # Occasional proud weathered course block.
+            if lod == 0 and length > 10.0 and i % 4 == 1:
+                t = 0.42
+                cx, cy = x0 + dx * t, y0 + dy * t
+                m.block(cx + ox * 0.20, cy + oy * 0.20,
+                        z_top * 0.55 + (i % 3) * 0.06,
+                        1.2, 0.7, 0.55, stone_dark)
+        # Foundation bedrock outcrops on the downslope flanks.
+        if lod == 0 and i % 5 == 0 and length > 8.0:
+            mx, my = 0.5 * (x0 + x1), 0.5 * (y0 + y1)
+            _cyl(m, mx + ox * 0.9, my + oy * 0.9, 1.9, -10.0, 1.4,
+                 (7, 5, 4)[lod], stone_dark)
 
-    # Five tower stumps at sharp corners (open tops, no rebuilt battlements).
+    # Ruined tower stumps at sharp corners: open, jagged crowns, no battlements.
     towers = [(0, 63), (3, 52), (13, -55), (26, 28), (57, -58), (80, 30)]
     for idx, _ in towers:
         x, y = RING[idx]
-        _cyl(m, x, y, 4.2, z_base, 13.5 + (idx % 3), (14, 10, 6)[lod], stone)
-        _cyl(m, x, y, 3.0, 13.5 + (idx % 3), 14.2 + (idx % 3),
-             (14, 10, 6)[lod], rubble)
+        r = 4.2
+        segs = (14, 10, 6)[lod]
+        z_top = 13.5 + (idx % 3)
+        _cyl(m, x, y, r, z_base, z_top, segs, stone)
+        if lod < 2:
+            # Dressed string course and flat-brick bands.
+            _cyl(m, x, y, r + 0.30, z_top - 1.35, z_top - 1.05, segs, stone_light)
+            for z in (3.0, 6.0, 9.0, 12.0):
+                if z < z_top - 0.8:
+                    _cyl(m, x, y, r + 0.30, z, z + 0.16, segs,
+                         brick if z in (6.0, 12.0) else stone_light)
+            # Broken, jagged crown teeth around a dark hollow interior.
+            teeth = 10 if lod == 0 else 6
+            for k in range(teeth):
+                a = math.tau * k / teeth
+                tx = x + (r - 0.55) * math.cos(a)
+                ty = y + (r - 0.55) * math.sin(a)
+                delta = 0.55 if k % 3 == 0 else 0.25
+                zz = min(16.15, z_top + delta)
+                m.block(tx, ty, z_top - 0.35, 1.05, 0.95, zz - (z_top - 0.35),
+                        stone if k % 2 else stone_dark)
+            _cyl(m, x, y, r - 1.35, z_top - 0.30, z_top + 0.03,
+                 max(6, segs // 2), void)
+            # One surviving broken fang keeps the original 16.2 m tower envelope.
+            fang_h = min(16.2, z_top + 0.9)
+            m.block(x + (r - 0.75), y - 0.35, z_top - 0.35, 0.72, 0.72,
+                    fang_h - (z_top - 0.35), stone)
+            # Beam-socket / putlog holes on the outer shell.
+            if lod == 0:
+                for z in (5.0, 8.5, 11.8):
+                    for k in range(4):
+                        a = math.tau * (k + 0.5) / 4
+                        m.block(x + (r + 0.02) * math.cos(a),
+                                y + (r + 0.02) * math.sin(a), z,
+                                0.30, 0.30, 0.38, void)
+                # Fallen rubble apron at the foot.
+                for k in range(4):
+                    a = math.tau * (k + 0.25) / 4
+                    m.block(x + (r + 0.8) * math.cos(a),
+                            y + (r + 0.8) * math.sin(a), z_base,
+                            1.5, 1.3, 24.2 + 0.5 * (k % 2), rubble,
+                            top=(1.1, 0.9))
 
-    # Main gate: two semicircular towers with a gap, at the mapped south cluster.
+    # Ruined gatehouse: two semicircular towers with a broken arch between them.
     gx = 30.0
     for gy in (-60.0, -50.0):
         _cyl(m, gx, gy, 3.2, z_base, 14.0, (16, 11, 7)[lod], stone)
-        _cyl(m, gx, gy, 2.2, 14.0, 14.8, (16, 11, 7)[lod], rubble)
+        if lod < 2:
+            _cyl(m, gx, gy, 3.5, 13.15, 13.45, (16, 11, 7)[lod], stone_light)
+            for k in range(8 if lod == 0 else 5):
+                a = math.tau * k / (8 if lod == 0 else 5)
+                m.block(gx + 2.7 * math.cos(a), gy + 2.7 * math.sin(a),
+                        13.45, 0.9, 0.8, 0.55 + 0.25 * (k % 2),
+                        stone if k % 2 else stone_dark)
+            _cyl(m, gx, gy, 1.9, 13.35, 13.70, max(6, (16, 11, 7)[lod] // 2), void)
     _box(m, gx - 3.0, gx + 3.0, -60.0, -50.0, z_base, 9.5, stone)
     _box(m, gx - 0.9, gx + 0.9, -56.5, -53.5, z_base, 6.5, void)
+    if lod < 2:
+        # Recessed arched portals on both gate faces with broken crowns.
+        for yy in (-59.9, -50.1):
+            _box(m, gx - 1.7, gx + 1.7, yy - 0.18, yy + 0.18, 0.0, 4.6, void)
+            _arch(m, gx, yy, gx, yy, 4.6, 1.7, stone_light, lod, span=3.4)
+        add = 0.45
+        for k in range(3):
+            m.block(gx - 2.0 + k * 2.0, -55.0, 9.5, 1.6, 6.0, add, stone_dark)
+        # Rubble spilled through the passage.
+        for k in range(5):
+            m.block(gx - 2.0 + k * 1.0, -55.0 + (k % 2) * 1.2, -0.1,
+                    1.4, 1.2, 1.5 + 0.3 * (k % 2), rubble)
+
+    # Subtle inner ruin wall / foundation stubs on the citadel earth floor.
+    if lod < 2:
+        stub_mat = stone_dark if lod == 0 else stone
+        # A small ruined chapel/foundation near the centre.
+        _ruin_stub(m, 4.0, 5.0, 17.0, 5.0, -0.2, 1.35, 0.9, stub_mat, lod)
+        _ruin_stub(m, 4.0, 13.0, 17.0, 13.0, -0.2, 1.1, 0.9, stub_mat, lod)
+        _ruin_stub(m, 4.0, 5.0, 4.0, 13.0, -0.2, 0.95, 0.9, stub_mat, lod)
+        _ruin_stub(m, 17.0, 5.0, 17.0, 13.0, -0.2, 1.6, 0.9, stone, lod)
+        _ruin_stub(m, 17.0, 8.5, 21.0, 6.5, -0.2, 1.2, 0.9, stub_mat, lod)
+        _ruin_stub(m, 17.0, 10.5, 21.0, 12.0, -0.2, 0.9, 0.9, stub_mat, lod)
+        # Scattered cross-wall stubs and yard walls.
+        for x0, y0, x1, y1, h in ((-26.0, -2.0, -14.0, -4.0, 0.95),
+                                  (-30.0, 18.0, -22.0, 24.0, 0.80),
+                                  (22.0, -18.0, 30.0, -13.0, 1.10),
+                                  (34.0, 8.0, 41.0, 12.0, 0.90),
+                                  (-8.0, -26.0, 4.0, -22.0, 0.75)):
+            _ruin_stub(m, x0, y0, x1, y1, -0.2, h, 0.8, stub_mat, lod)
+        if lod == 0:
+            # Low earth/scree mounds and fallen ashlar blocks.
+            for k in range(7):
+                px = -32.0 + k * 9.0
+                py = -8.0 + (k % 3) * 7.0
+                m.block(px, py, -0.25, 1.8, 1.3, 0.55, earth,
+                        top=(1.3, 0.9))
+            for k in range(6):
+                px = -20.0 + k * 7.0
+                py = 2.0 - (k % 2) * 4.0
+                m.block(px, py, -0.15, 0.9, 0.7, 0.65, stone_dark,
+                        top=(0.6, 0.5))
 
 
 if __name__ == "__main__":
