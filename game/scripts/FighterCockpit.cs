@@ -56,11 +56,27 @@ internal sealed class FighterCockpit
     private readonly StandardMaterial3D _gearDown;
     private readonly StandardMaterial3D[] _flapLamps;
     private readonly SpitfireCockpit.CockpitLightingRig _lightingRig;
+    private readonly Node3D? _controlColumn;
+    private readonly Node3D? _pedalLeft;
+    private readonly Node3D? _pedalRight;
+    private readonly Vector3 _pedalLeftRest;
+    private readonly Vector3 _pedalRightRest;
+    private readonly Node3D? _throttleLever;
+    private readonly Node3D? _propLever;
+    private readonly Node3D? _mixtureLever;
+    private readonly Node3D? _elevatorTrimWheel;
+    private readonly Node3D? _rudderTrimWheel;
+    private readonly Node3D? _flapLever;
+    private readonly Node3D? _gearLever;
     private double _untilNextSample;
 
     private FighterCockpit(Node3D root, Fit fit, Dictionary<string, Node3D> moving, ShaderMaterial horizon,
         StandardMaterial3D gearUp, StandardMaterial3D gearDown, StandardMaterial3D[] flapLamps,
-        SpitfireCockpit.CockpitLightingRig lightingRig)
+        SpitfireCockpit.CockpitLightingRig lightingRig,
+        Node3D? controlColumn = null, Node3D? pedalLeft = null, Node3D? pedalRight = null,
+        Node3D? throttleLever = null, Node3D? propLever = null, Node3D? mixtureLever = null,
+        Node3D? elevatorTrimWheel = null, Node3D? rudderTrimWheel = null,
+        Node3D? flapLever = null, Node3D? gearLever = null)
     {
         Root = root;
         _fit = fit;
@@ -71,6 +87,18 @@ internal sealed class FighterCockpit
         _gearDown = gearDown;
         _flapLamps = flapLamps;
         _lightingRig = lightingRig;
+        _controlColumn = controlColumn;
+        _pedalLeft = pedalLeft;
+        _pedalRight = pedalRight;
+        _pedalLeftRest = pedalLeft?.Position ?? Vector3.Zero;
+        _pedalRightRest = pedalRight?.Position ?? Vector3.Zero;
+        _throttleLever = throttleLever;
+        _propLever = propLever;
+        _mixtureLever = mixtureLever;
+        _elevatorTrimWheel = elevatorTrimWheel;
+        _rudderTrimWheel = rudderTrimWheel;
+        _flapLever = flapLever;
+        _gearLever = gearLever;
     }
 
     public Node3D Root { get; }
@@ -151,7 +179,18 @@ internal sealed class FighterCockpit
         }
         SetPassiveGlazing(gauges, passiveGlass, 0.013f, 1);
         SpitfireCockpit.SetGlass(reflector, 0.045f, true, 2, gyroPattern: fit == Fit.Mustang);
-        SpitfireCockpit.SetFinishes(structure, microNormal: false);
+        if (fit == Fit.Mustang)
+        {
+            if (Mesh("QuarterPanes") is { } quarter)
+            {
+                SetPassiveGlazing(quarter, passiveGlass, 0.014f, 0);
+            }
+            SetMustangShowcaseFinishes(structure);
+        }
+        else
+        {
+            SpitfireCockpit.SetFinishes(structure, microNormal: false);
+        }
         foreach (string name in ShadowNodes)
         {
             if (Mesh(name) is not { } proxy)
@@ -199,7 +238,82 @@ internal sealed class FighterCockpit
         root.Name = "CockpitInteriorHero";
         parent.AddChild(root);
         GD.Print($"[cockpit] {label} 3D panel active");
+        if (fit == Fit.Mustang)
+        {
+            MeshInstance3D? BindMustangControl(string name)
+            {
+                if (Mesh(name) is not { } node)
+                    return null;
+                node.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                SetMustangShowcaseFinishes(node);
+                return node;
+            }
+            return new FighterCockpit(
+                root, fit, moving, horizon, gearUp, gearDown, flapLamps, lightingRig,
+                BindMustangControl("ControlColumn"),
+                BindMustangControl("RudderPedalLeft"),
+                BindMustangControl("RudderPedalRight"),
+                BindMustangControl("ThrottleLever"),
+                BindMustangControl("PropLever"),
+                BindMustangControl("MixtureLever"),
+                BindMustangControl("ElevatorTrimWheel"),
+                BindMustangControl("RudderTrimWheel"),
+                BindMustangControl("FlapLever"),
+                BindMustangControl("GearLever"));
+        }
         return new FighterCockpit(root, fit, moving, horizon, gearUp, gearDown, flapLamps, lightingRig);
+    }
+
+    /// <summary>Showcase-only physically-based cockpit finishes for P-51D-25 Mustang.
+    /// Leaves all other aircraft completely unchanged.</summary>
+    private static void SetMustangShowcaseFinishes(MeshInstance3D meshInstance)
+    {
+        Shader shader = GD.Load<Shader>("res://assets/shaders/spitfire_cockpit_finish.gdshader");
+        for (int i = 0; i < meshInstance.Mesh.GetSurfaceCount(); i++)
+        {
+            var finish = meshInstance.Mesh.SurfaceGetMaterial(i)?.ResourceName.ToString() switch
+            {
+                // (paint, wear, roughness, metalness, wrinkle, grainScale, wearAmount, grimeStrength, weave, brushed)
+                "CockpitCrackle" => (new Color("#242624"), new Color("#90948c"), 0.58f, 0.08f, 0.48f, 640.0f, 0.22f, 0.28f, 0.0f, 0.0f),
+                "CockpitBlind" => (new Color("#1b1d1b"), new Color("#848880"), 0.64f, 0.06f, 0.50f, 680.0f, 0.20f, 0.24f, 0.0f, 0.0f),
+                // Authentic USAAF Interior Green (FS 34151)
+                "CockpitPaint" => (new Color("#55683f"), new Color("#aeb4a0"), 0.56f, 0.12f, 0.16f, 420.0f, 0.34f, 0.44f, 0.0f, 0.0f),
+                "CockpitFrame" => (new Color("#4a5c36"), new Color("#bcc2ae"), 0.38f, 0.24f, 0.10f, 440.0f, 0.52f, 0.42f, 0.0f, 0.0f),
+                "CockpitFrameFlange" => (new Color("#384629"), new Color("#aeb4a0"), 0.36f, 0.28f, 0.10f, 460.0f, 0.50f, 0.50f, 0.0f, 0.0f),
+                // ANA 613 Olive Drab forward anti-glare cowling & Alclad 24S-T fuselage shoulders
+                "CockpitOliveDrab" => (new Color("#44482e"), new Color("#8c9078"), 0.72f, 0.06f, 0.18f, 400.0f, 0.28f, 0.36f, 0.0f, 0.0f),
+                "CockpitAlclad" => (new Color("#babfc4"), new Color("#dde2e6"), 0.28f, 0.84f, 0.06f, 420.0f, 0.24f, 0.20f, 0.0f, 0.68f),
+                "CockpitBakelite" => (new Color("#26221e"), new Color("#564a3e"), 0.36f, 0.02f, 0.14f, 520.0f, 0.20f, 0.34f, 0.0f, 0.0f),
+                "CockpitBakeliteBrown" => (new Color("#4a2d1e"), new Color("#725440"), 0.38f, 0.03f, 0.12f, 520.0f, 0.18f, 0.32f, 0.0f, 0.0f),
+                "CockpitAlloy" => (new Color("#a6aca4"), new Color("#d6dad4"), 0.34f, 0.78f, 0.08f, 440.0f, 0.50f, 0.40f, 0.0f, 0.82f),
+                "CockpitResin" => (new Color("#4c5c38"), new Color("#9ca48a"), 0.48f, 0.20f, 0.16f, 400.0f, 0.36f, 0.40f, 0.0f, 0.0f),
+                "CockpitLeather" => (new Color("#362418"), new Color("#604836"), 0.62f, 0.00f, 0.38f, 540.0f, 0.22f, 0.34f, 0.0f, 0.0f),
+                "CockpitWebbing" => (new Color("#9a8862"), new Color("#cab88e"), 0.84f, 0.00f, 0.22f, 480.0f, 0.10f, 0.30f, 0.65f, 0.0f),
+                "CockpitSteel" => (new Color("#727670"), new Color("#c2c6c0"), 0.40f, 0.74f, 0.10f, 460.0f, 0.58f, 0.60f, 0.0f, 0.80f),
+                "CockpitFasteners" => (new Color("#80847c"), new Color("#ccd0c8"), 0.42f, 0.66f, 0.12f, 480.0f, 0.64f, 0.62f, 0.0f, 0.85f),
+                "CockpitBrass" => (new Color("#966c38"), new Color("#d6ac66"), 0.38f, 0.78f, 0.08f, 420.0f, 0.40f, 0.50f, 0.0f, 0.55f),
+                "CockpitRubber" => (new Color("#222422"), new Color("#484640"), 0.82f, 0.00f, 0.32f, 620.0f, 0.18f, 0.54f, 0.0f, 0.0f),
+                "CockpitRed" => (new Color("#9c2418"), new Color("#c8785e"), 0.36f, 0.04f, 0.14f, 480.0f, 0.22f, 0.34f, 0.0f, 0.0f),
+                "CockpitYellow" => (new Color("#b88218"), new Color("#e2b64e"), 0.42f, 0.04f, 0.14f, 480.0f, 0.20f, 0.32f, 0.0f, 0.0f),
+                _ => default,
+            };
+            if (finish.Item3 == 0.0f)
+            {
+                continue;
+            }
+            var material = new ShaderMaterial { Shader = shader };
+            material.SetShaderParameter("paint", finish.Item1);
+            material.SetShaderParameter("wear", finish.Item2);
+            material.SetShaderParameter("roughness", finish.Item3);
+            material.SetShaderParameter("metalness", finish.Item4);
+            material.SetShaderParameter("wrinkle", finish.Item5);
+            material.SetShaderParameter("grain_scale", finish.Item6);
+            material.SetShaderParameter("wear_amount", finish.Item7);
+            material.SetShaderParameter("grime_strength", finish.Item8);
+            material.SetShaderParameter("weave", finish.Item9);
+            material.SetShaderParameter("brushed", finish.Item10);
+            meshInstance.SetSurfaceOverrideMaterial(i, material);
+        }
     }
 
     private static StandardMaterial3D CreateLamp(Color colour) => new()
@@ -341,6 +455,62 @@ internal sealed class FighterCockpit
             if (_fit is Fit.Bf109 or Fit.Mustang)
             {
                 SetAngle("NeedleCoolant", Linear(sim.CoolantC, us ? 0 : 40, 140));
+            }
+        }
+
+        if (_fit == Fit.Mustang)
+        {
+            SpitfireCockpitMotionModel.StickAngles stick =
+                SpitfireCockpitMotionModel.ComputeStickAnglesDeg(controls.Elevator, controls.Aileron);
+            if (_controlColumn is not null)
+            {
+                _controlColumn.RotationDegrees = new Vector3(stick.ColumnPitchDeg, 0.0f, stick.SpadeRollDeg * 0.6f);
+            }
+            SpitfireCockpitMotionModel.RudderPedalOffsets pedals =
+                SpitfireCockpitMotionModel.ComputeRudderPedalOffsetsM(controls.Rudder);
+            if (_pedalLeft is not null)
+            {
+                _pedalLeft.Position = _pedalLeftRest + new Vector3(0.0f, 0.0f, pedals.LeftDeltaZ);
+            }
+            if (_pedalRight is not null)
+            {
+                _pedalRight.Position = _pedalRightRest + new Vector3(0.0f, 0.0f, pedals.RightDeltaZ);
+            }
+            SpitfireCockpitMotionModel.EngineLeverAngles levers =
+                SpitfireCockpitMotionModel.ComputeEngineLeversDeg(
+                    controls.Throttle, sim.EngineRpm,
+                    sim.Definition.IdleRpm, sim.Definition.MaxRpm,
+                    controls.Mixture);
+            if (_throttleLever is not null)
+            {
+                _throttleLever.RotationDegrees = new Vector3(levers.ThrottlePitchDeg, 0.0f, 0.0f);
+            }
+            if (_propLever is not null)
+            {
+                _propLever.RotationDegrees = new Vector3(levers.PropPitchDeg, 0.0f, 0.0f);
+            }
+            if (_mixtureLever is not null)
+            {
+                _mixtureLever.RotationDegrees = new Vector3(levers.MixturePitchDeg, 0.0f, 0.0f);
+            }
+            SpitfireCockpitMotionModel.TrimAngles trim =
+                SpitfireCockpitMotionModel.ComputeTrimAnglesDeg(controls.TrimElevator, controls.TrimRudder);
+            if (_elevatorTrimWheel is not null)
+            {
+                _elevatorTrimWheel.RotationDegrees = new Vector3(trim.ElevatorWheelDeg, 0.0f, 0.0f);
+            }
+            if (_rudderTrimWheel is not null)
+            {
+                _rudderTrimWheel.RotationDegrees = new Vector3(trim.RudderWheelDeg, 0.0f, 0.0f);
+            }
+            if (_flapLever is not null)
+            {
+                _flapLever.RotationDegrees = new Vector3(
+                    SpitfireCockpitMotionModel.ComputeFlapLeverDeg(sim.FlapPosition), 0.0f, 0.0f);
+            }
+            if (_gearLever is not null)
+            {
+                _gearLever.RotationDegrees = new Vector3((float)(sim.GearPosition * 50.0 - 25.0), 0.0f, 0.0f);
             }
         }
     }
