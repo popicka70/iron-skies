@@ -55,6 +55,70 @@ def _cyl(mesh: lm.Mesh, cx: float, cy: float, z0: float, z1: float,
     mesh.prism(lo, hi, mat)
 
 
+def _fluted_cyl(mesh: lm.Mesh, cx: float, cy: float, z0: float, z1: float,
+                r0: float, r1: float, segs: int, flutes: int, mat,
+                *, depth: float = 0.10) -> None:
+    rings = []
+    for z, r in ((z0, r0), (z1, r1)):
+        ring = []
+        for i in range(segs):
+            a = math.tau * i / segs
+            rr = r * (1.0 - depth * 0.5 * (1.0 + math.cos(flutes * a))) if flutes else r
+            ring.append((cx + rr * math.cos(a), cy + rr * math.sin(a), z))
+        rings.append(ring)
+    start = len(mesh.verts)
+    for ring in rings:
+        mesh.verts.extend(ring)
+    faces = []
+    for k in range(len(rings) - 1):
+        for i in range(segs):
+            j = (i + 1) % segs
+            faces.append((k * segs + i, k * segs + j,
+                          (k + 1) * segs + j, (k + 1) * segs + i))
+    faces.append(tuple(reversed(range(segs))))
+    top = segs
+    faces.append(tuple(top + i for i in range(segs)))
+    mesh.add_faces(start, faces, mat, smooth=True)
+
+
+def _lancet(mesh: lm.Mesh, axis: str, sign: float, face: float, cu: float,
+            z0: float, w: float, h: float, frame, glass, *,
+            depth: float = 0.03, mullion: bool = True) -> None:
+    """A recessed Gothic lancet: dark glazing plus a moulded stone frame."""
+    spring = z0 + h * 0.55
+    outline = [(-w * 0.5, z0), (w * 0.5, z0), (w * 0.5, spring),
+               (0.0, z0 + h), (-w * 0.5, spring)]
+
+    def pt(u: float, z: float, d: float):
+        if axis == "x":
+            return (face + sign * d, cu + u, z)
+        return (cu + u, face + sign * d, z)
+
+    verts = [pt(u, z, depth + 0.012) for u, z in outline]
+    n = len(verts)
+    # orient the panel outward along the signed face normal
+    if axis == "x":
+        nx = sign
+    else:
+        nx = sign
+    p0, p1, p2 = verts[0], verts[1], verts[2]
+    cx = (p1[1] - p0[1]) * (p2[2] - p0[2]) - (p1[2] - p0[2]) * (p2[1] - p0[1])
+    cy = (p1[2] - p0[2]) * (p2[0] - p0[0]) - (p1[0] - p0[0]) * (p2[2] - p0[2])
+    cz = (p1[0] - p0[0]) * (p2[1] - p0[1]) - (p1[1] - p0[1]) * (p2[0] - p0[0])
+    dot = (cx, cy, cz)[0 if axis == "x" else 1] * nx
+    faces = [tuple(range(n))] if dot > 0 else [tuple(reversed(range(n)))]
+    mesh.add(verts, faces, glass)
+    # moulded frame and central mullion
+    edges = outline + [outline[0]]
+    for (ua, za), (ub, zb) in zip(edges, edges[1:]):
+        mesh.beam(pt(ua, za, depth + 0.055), pt(ub, zb, depth + 0.055),
+                  0.13 if abs(ua - ub) > 1e-6 or abs(za - zb) > 1e-6 else 0.1,
+                  frame, depth=0.09)
+    if mullion:
+        mesh.beam(pt(0.0, z0 + 0.2, depth + 0.07),
+                  pt(0.0, z0 + h * 0.70, depth + 0.07), 0.07, frame, depth=0.06)
+
+
 def _pediment(mesh: lm.Mesh, xf: float, xb: float, y0: float, y1: float,
               z0: float, apex: float, mat, tympanum, trim) -> None:
     """Triangular west-facing pediment with a recessed tympanum."""
@@ -115,15 +179,18 @@ def _build_portico(mesh: lm.Mesh, mats: dict, lod: int) -> None:
         mesh.block(-35.4, cy, 1.4, 1.42, 1.42, 0.52, trim)
         _cyl(mesh, -35.4, cy, 1.92, 2.42, 0.62, 0.80, col_segs, trim)
         _cyl(mesh, -35.4, cy, 2.42, 2.72, 0.80, 0.60, col_segs, trim)
-        # tapered shaft with a slight entasis
-        _cyl(mesh, -35.4, cy, 2.72, 13.35, 0.61, 0.52, col_segs, trim)
+        # tapered shaft with a slight entasis, cut with 12 Corinthian flutes
+        _fluted_cyl(mesh, -35.4, cy, 2.72, 13.35, 0.61, 0.52,
+                    24 if lod == 0 else (16 if lod == 1 else 8),
+                    12 if lod == 0 else (8 if lod == 1 else 0),
+                    trim, depth=0.11)
         if lod == 0:
-            # flutes as four subtle vertical shadow strips
-            for k in range(4):
-                a = math.tau * k / 4 + math.pi / 8
-                mesh.block(-35.4 + 0.58 * math.cos(a),
-                           cy + 0.58 * math.sin(a), 3.1,
-                           0.10, 0.10, 9.9, shadow)
+            # acanthus collar leaves under the Corinthian bell
+            for k in range(8):
+                a = math.tau * k / 8.0 + math.pi / 8
+                mesh.block(-35.4 + 0.46 * math.cos(a),
+                           cy + 0.46 * math.sin(a), 13.10,
+                           0.17, 0.17, 0.85, trim)
         # Corinthian capital: bell, acanthus collar, corner volutes and abacus
         _cyl(mesh, -35.4, cy, 13.35, 14.15, 0.53, 0.80, col_segs, trim)
         _cyl(mesh, -35.4, cy, 13.55, 13.80, 0.66, 0.74, col_segs, shadow)
@@ -133,7 +200,7 @@ def _build_portico(mesh: lm.Mesh, mats: dict, lod: int) -> None:
                     mesh.block(-35.4 + sx * 0.36, cy + sy * 0.36, 13.75,
                                0.30, 0.30, 0.60, trim)
         mesh.block(-35.4, cy, 14.15, 1.32, 1.32, 0.60, trim)
-        mesh.block(-35.4, cy, 15.05, 1.18, 1.18, 0.55, trim)
+        mesh.block(-35.4, cy, 14.75, 1.18, 1.18, 0.85, trim)
     # Outer pilasters on north/south portico wings
     for sy in (-11.0, 14.2):
         mesh.block(-35.0, sy, 1.4, 1.8, 1.8, 13.8, trim)
@@ -142,6 +209,17 @@ def _build_portico(mesh: lm.Mesh, mats: dict, lod: int) -> None:
     # Entablature & classical triangular pediment (X=[-36.5..-28.5], Y=[-11.8..+15.0])
     mesh.block(-32.5, 1.6, 16.0, 8.2, 26.8, 1.5, trim)
     mesh.block(-32.5, 1.6, 17.4, 8.2, 26.8, 0.45, trim)
+    if lod <= 1:
+        # three-fascia architrave and a dentil cornice on the west front
+        for zz in (16.32, 16.86):
+            mesh.block(-36.58, 1.6, zz, 0.22, 26.7, 0.20, shadow)
+        n_dent = 32 if lod == 0 else 16
+        for i in range(n_dent):
+            yy = -11.4 + 26.2 * (i + 0.5) / n_dent
+            mesh.block(-36.62, yy, 17.18, 0.30, 0.24, 0.26, trim)
+        # carved relief panels in the tympanum
+        for yy, hh in ((-8.0, 0.9), (-4.0, 1.1), (0.0, 1.2), (4.0, 1.1), (8.0, 0.9)):
+            mesh.block(-36.58, yy, 19.20, 0.20, 0.55, hh, trim)
     if lod <= 1:
         _pediment(mesh, -36.5, -28.5, -11.8, 15.0, 17.85, 24.1,
                   trim, mats["tympanum"], trim)
@@ -155,9 +233,19 @@ def _build_portico(mesh: lm.Mesh, mats: dict, lod: int) -> None:
     dcx, dcy = -25.6, 1.6
     d_segs = 14 if lod <= 1 else 8
     _cyl(mesh, dcx, dcy, 17.5, 20.4, 7.0, 6.8, d_segs, trim)
-    for (za, ra), (zb, rb) in (((20.4, 6.6), (22.6, 5.5)), ((22.6, 5.5), (24.4, 3.3)),
-                                ((24.4, 3.3), (25.4, 0.6))):
+    prof = [(20.4, 6.6), (22.6, 5.5), (24.4, 3.3), (25.4, 0.6)]
+    for (za, ra), (zb, rb) in zip(prof, prof[1:]):
         _cyl(mesh, dcx, dcy, za, zb, ra, rb, d_segs, slate)
+    if lod <= 1:
+        for j in range(12 if lod == 0 else 8):
+            a = math.tau * j / (12 if lod == 0 else 8)
+            ca, sa = math.cos(a), math.sin(a)
+            for (za, ra), (zb, rb) in zip(prof, prof[1:]):
+                mesh.beam((dcx + (ra + 0.05) * ca, dcy + (ra + 0.05) * sa, za),
+                          (dcx + (rb + 0.05) * ca, dcy + (rb + 0.05) * sa, zb),
+                          0.12, slate, depth=0.10)
+        mesh.prism(_oct_ring(dcx, dcy, 0.35, 25.35),
+                   _oct_ring(dcx, dcy, 0.04, 26.3), trim)
 
 
 def _build_tower(mesh: lm.Mesh, mats: dict, x0: float, x1: float,
@@ -172,23 +260,62 @@ def _build_tower(mesh: lm.Mesh, mats: dict, x0: float, x1: float,
         mesh.block(cx, cy, z, w + 0.04, l + 0.04, 0.35, mats["trim"])
     mesh.block(cx, cy, eave_z - 0.5, w + 0.5, l + 0.5, 0.8, mats["trim"])
     if lod <= 1:
+        # Dressed quoins at all four corners.
+        for sx in (-1.0, 1.0):
+            for sy in (-1.0, 1.0):
+                for k in range(8):
+                    zz = 2.2 + k * 2.0
+                    mesh.block(cx + sx * (w * 0.5 + 0.05),
+                               cy + sy * (l * 0.5 + 0.05), zz,
+                               0.28, 0.55, 0.55, mats["trim"])
+                    mesh.block(cx + sx * (w * 0.5 + 0.05),
+                               cy + sy * (l * 0.5 - 0.25), zz + 1.0,
+                               0.28, 0.55, 0.55, mats["trim"])
+        # Lower windows and the great louvred belfry openings on all four faces.
         for dx in (-w * 0.5, w * 0.5):
-            mesh.block(cx + dx, cy, 23.6, 0.32, 3.2, 6.4, mats["dark"])
             mesh.block(cx + dx, cy, 15.0, 0.28, 2.2, 4.4, mats["dark"])
         for dy in (-l * 0.5, l * 0.5):
-            mesh.block(cx, cy + dy, 23.6, 3.2, 0.32, 6.4, mats["dark"])
             mesh.block(cx, cy + dy, 15.0, 2.2, 0.28, 4.4, mats["dark"])
+        faces = []
+        for sx in (-1.0, 1.0):
+            faces.append(("x", sx, cx + sx * w * 0.5, cy, 2.6))
+        for sy in (-1.0, 1.0):
+            faces.append(("y", sy, cy + sy * l * 0.5, cx, 2.4))
+        for axis, sign, face, cu, ww in faces:
+            _lancet(mesh, axis, sign, face, cu, 23.7, ww, 6.3,
+                    mats["trim"], mats["dark"], depth=0.05, mullion=False)
+            for k in range(6):
+                zz = 24.2 + k * 0.95
+                if axis == "x":
+                    mesh.block(face + sign * 0.09, cu, zz, 0.10, ww * 0.92, 0.16,
+                               mats["shadow"])
+                else:
+                    mesh.block(cu, face + sign * 0.09, zz, ww * 0.92, 0.10, 0.16,
+                               mats["shadow"])
     # Steep pyramidal slate roof + optional 4 corner pinnacles (Tour Nord ref4)
     mesh.prism([(x0 - 0.2, y0 - 0.2, eave_z + 0.3), (x1 + 0.2, y0 - 0.2, eave_z + 0.3),
                 (x1 + 0.2, y1 + 0.2, eave_z + 0.3), (x0 - 0.2, y1 + 0.2, eave_z + 0.3)],
                [(cx - 0.3, cy - 0.3, apex_z), (cx + 0.3, cy - 0.3, apex_z),
                 (cx + 0.3, cy + 0.3, apex_z), (cx - 0.3, cy + 0.3, apex_z)], mats["slate"])
-    if has_pinnacles and lod == 0:
+    if lod <= 1:
+        # Four corner pinnacles with square bases, shafts and small orbs.
         for sx in (-1.0, 1.0):
             for sy in (-1.0, 1.0):
                 px, py = cx + sx * (w * 0.44), cy + sy * (l * 0.44)
-                mesh.prism(_oct_ring(px, py, 0.55, eave_z + 0.2),
-                           _oct_ring(px, py, 0.12, eave_z + 5.2), mats["trim"])
+                mesh.block(px, py, eave_z + 0.15, 1.25, 1.25, 0.8, mats["stone"])
+                mesh.prism(_oct_ring(px, py, 0.62, eave_z + 0.85),
+                           _oct_ring(px, py, 0.50, eave_z + 3.6), mats["trim"])
+                mesh.prism(_oct_ring(px, py, 0.58, eave_z + 3.6),
+                           _oct_ring(px, py, 0.08, eave_z + 5.8), mats["slate"])
+    if lod < 2:
+        # Slate roof seams.
+        n_seam = 12 if lod == 0 else 6
+        for i in range(n_seam):
+            xx = x0 + (x1 - x0) * (i + 0.5) / n_seam
+            for sy in (-1.0, 1.0):
+                mesh.beam((xx, cy + sy * l * 0.5, eave_z + 0.35),
+                          (cx, cy + sy * 0.3, apex_z), 0.06, mats["trim"],
+                          depth=0.04)
 
 
 def _gable_dormer(mesh: lm.Mesh, fx: float, fy: float, ang_deg: float,
@@ -246,6 +373,14 @@ def build(mesh: lm.Mesh, lod: int) -> None:
     mesh.prism([(-23.0, -7.2, 21.1), (31.2, -7.2, 21.1), (31.2, 7.2, 21.1), (-23.0, 7.2, 21.1)],
                [(-22.5, -0.3, 28.8), (27.5, -0.3, 28.8), (27.5, 0.3, 28.8), (-22.5, 0.3, 28.8)],
                mats["tile"])
+    if lod < 2:
+        n_tile = 26 if lod == 0 else 12
+        for i in range(n_tile):
+            xx = -22.6 + 49.8 * (i + 0.5) / n_tile
+            for s in (-1.0, 1.0):
+                mesh.beam((xx, s * 7.0, 21.18), (xx, s * 0.30, 28.72), 0.07,
+                          mats["tile"], depth=0.045)
+        mesh.block(2.5, 0.0, 28.72, 50.2, 0.50, 0.20, mats["tile"])
 
     # 3. North & South Side Aisles (way/206261034 N, way/206261033 S)
     mesh.block(-6.4, 10.1, BASE, 34.4, 6.6, -BASE + 12.6, mats["stone"])
@@ -331,20 +466,51 @@ def build(mesh: lm.Mesh, lod: int) -> None:
                            _oct_ring(fx, fy, r + 0.08, z + 0.20), mats["copper_dark"])
     mesh.prism(_oct_ring(fx, fy, 0.22, 69.2), _oct_ring(fx, fy, 0.04, 71.0), mats["gold"])
 
-    # 8. Buttress Piers & Clerestory/Aisle Windows
+    # 8. Buttress piers, flyers, clerestory/aisle lancets and apse
     if lod <= 1:
-        for bx in (-16.1, -13.1, -6.1, -4.3, 2.8, 4.7):
-            mesh.block(bx, 14.4, BASE, 1.5, 2.2, -BASE + 14.5, mats["trim"])
+        _pil = (-16.1, -13.1, -6.1, -4.3, 2.8, 4.7)
+        for bx in _pil:
+            for s in (-1.0, 1.0):
+                mesh.block(bx, s * 14.4, BASE, 1.5, 2.2, -BASE + 14.5, mats["trim"])
+                # Flying-buttress flyer from the pier head to the clerestory.
+                mesh.beam((bx, s * 14.1, 15.4), (bx, s * 7.55, 18.35), 0.85,
+                          mats["trim"], depth=0.65)
+                mesh.beam((bx, s * 14.1, 14.6), (bx, s * 9.0, 16.15), 0.34,
+                          mats["trim"], depth=0.28)
+                # Crocketed pinnacle over the pier.
+                mesh.block(bx, s * 14.45, 14.3, 1.1, 1.1, 0.7, mats["stone"])
+                mesh.prism(_oct_ring(bx, s * 14.45, 0.55, 15.0),
+                           _oct_ring(bx, s * 14.45, 0.42, 18.2), mats["trim"])
+                mesh.prism(_oct_ring(bx, s * 14.45, 0.48, 18.2),
+                           _oct_ring(bx, s * 14.45, 0.06, 20.6), mats["slate"])
         # Maccabees Chapel west window & south lancets
-        mesh.block(-36.25, -15.5, 4.5, 0.35, 3.2, 7.2, mats["dark"])
+        _lancet(mesh, "x", -1.0, -36.25, -15.5, 4.6, 2.6, 6.6,
+                mats["trim"], mats["dark"], depth=0.10)
         for mx in (-31.0, -25.0, -19.0):
-            mesh.block(mx, -21.6, 5.2, 1.5, 0.32, 6.2, mats["dark"])
+            _lancet(mesh, "y", -1.0, -21.55, mx, 4.9, 2.0, 6.0,
+                    mats["trim"], mats["dark"], depth=0.10)
+        # Nave clerestory: paired traceried lancets in every bay.
         for bx in (-22.0, -17.5, -13.0, -8.5, -4.0, 1.0):
-            mesh.block(bx, 7.1, 17.5, 1.3, 0.28, 2.6, mats["dark"])
-            mesh.block(bx, -7.1, 17.5, 1.3, 0.28, 2.6, mats["dark"])
-        # Radiating east choir buttresses (X=34..37)
+            for s in (-1.0, 1.0):
+                _lancet(mesh, "y", s, s * 7.05, bx - 0.80, 17.45, 1.15, 2.75,
+                        mats["trim"], mats["dark"], depth=0.035)
+                _lancet(mesh, "y", s, s * 7.05, bx + 0.80, 17.45, 1.15, 2.75,
+                        mats["trim"], mats["dark"], depth=0.035)
+        # Aisle lancets on both flanks.
+        for bx in (-21.0, -15.5, -10.0, -4.5, 1.0, 6.5):
+            for s in (-1.0, 1.0):
+                face = 13.40 if s > 0 else -12.90
+                _lancet(mesh, "y", s, face, bx, 6.2, 1.5, 4.2,
+                        mats["trim"], mats["dark"], depth=0.035)
+        # East choir lancets and radiating buttresses with pinnacles.
+        for yy, fx in ((-3.6, 34.35), (-1.2, 35.36), (1.2, 35.36), (3.6, 34.35)):
+            _lancet(mesh, "x", 1.0, fx, yy, 7.0, 1.35, 5.4,
+                    mats["trim"], mats["dark"], depth=0.04)
         for by, ang in ((4.8, 35.0), (1.4, 12.0), (-2.2, -14.0), (-5.5, -38.0)):
             mesh.block(34.8, by, BASE, 3.6, 1.1, -BASE + 16.5, mats["trim"])
+            mesh.block(35.0, by, 15.9, 2.2, 1.0, 0.6, mats["trim"])
+            mesh.prism(_oct_ring(35.0, by, 0.5, 16.5),
+                       _oct_ring(35.0, by, 0.06, 19.6), mats["slate"])
 
 
 if __name__ == "__main__":
