@@ -233,6 +233,15 @@ def _ring_shrink(ring, distance):
     return out
 
 
+def _ridge_cap(mesh, cx, cy, length, angle_deg, ridge_z, mat):
+    a = math.radians(angle_deg)
+    ca, sa = math.cos(a), math.sin(a)
+    hl = length * 0.30
+    mesh.beam((cx - hl * ca, cy - hl * sa, ridge_z + 0.02),
+              (cx + hl * ca, cy + hl * sa, ridge_z + 0.02),
+              0.26, mat, depth=0.20, sides=4)
+
+
 def _hall_details(mesh, cx, cy, length, width, angle_deg, z_bot, eaves_z, ridge_z,
                   plinth_mat, trim_mat, brick_mat, window_mat, *, arcade=3):
     a = math.radians(angle_deg)
@@ -283,12 +292,28 @@ def _hall_details(mesh, cx, cy, length, width, angle_deg, z_bot, eaves_z, ridge_
                     _face_box(mesh, cx, cy, angle_deg, u + du,
                               side * (hw + 0.06), 0.24, 0.14,
                               dzz - 0.09, dzz + 0.09, brick_mat)
-    # Upper-floor windows.
+    # Upper-floor multi-pane windows with cross mullions and stone sills.
     for side in (-1.0, 1.0):
         for k in range(3):
             u = -hl * 0.62 + k * (hl * 1.24 / 2)
             _face_box(mesh, cx, cy, angle_deg, u, side * (hw + 0.02),
                       0.9, 0.10, 3.55, 4.15, window_mat)
+            _face_box(mesh, cx, cy, angle_deg, u, side * (hw + 0.05),
+                      0.06, 0.12, 3.55, 4.15, trim_mat)
+            _face_box(mesh, cx, cy, angle_deg, u, side * (hw + 0.05),
+                      0.9, 0.12, 3.82, 3.88, trim_mat)
+            _face_box(mesh, cx, cy, angle_deg, u, side * (hw + 0.03),
+                      1.02, 0.20, 3.42, 3.54, plinth_mat)
+    # Dressed corner quoins.
+    for u in (-hl + 0.35, hl - 0.35):
+        for side in (-1.0, 1.0):
+            for j in range(6):
+                zz = z_bot + 0.9 + j * 0.9
+                if zz > eaves_z - 0.4:
+                    break
+                _face_box(mesh, cx, cy, angle_deg, u, side * (hw + 0.04),
+                          0.7 if j % 2 == 0 else 0.55, 0.16, zz, zz + 0.82,
+                          trim_mat)
     # Chimney stacks above the ridge.
     for u in (-hl * 0.35, hl * 0.35):
         _face_box(mesh, cx, cy, angle_deg, u, 0.0, 1.05, 1.05,
@@ -308,7 +333,7 @@ def build(mesh, lod):
     roof_seam = material("roof_seam_dark", (0.16, 0.045, 0.035), 0.60, metallic=0.22)
     cupola_timber = material("cupola_weathered_timber", (0.24, 0.19, 0.15), 0.86)
     cupola_cap = material("cupola_oxidized_iron", (0.13, 0.14, 0.14), 0.48, metallic=0.45)
-    arsenal_white = material("new_arsenal_plaster", (0.68, 0.65, 0.59), 0.86)
+    arsenal_white = material("new_arsenal_plaster", (0.54, 0.515, 0.465), 0.87)
     brick_trim = material("brick_embrasure", (0.38, 0.16, 0.11), 0.88)
     window_dark = material("window_dark", (0.04, 0.04, 0.05), 0.30, metallic=0.10)
 
@@ -337,6 +362,41 @@ def build(mesh, lod):
                 mat = coping_stone
             _ring_strip(mesh, prev_ring, ring, mat, smooth=False)
         prev_ring = ring
+    # Battered boulder relief on the lower revetment courses (LOD0).
+    if lod == 0:
+        for i in range(len(ring_ordered)):
+            x0, y0, dz0 = ring_ordered[i]
+            x1, y1, dz1 = ring_ordered[(i + 1) % len(ring_ordered)]
+            dx, dy = x1 - x0, y1 - y0
+            seg = math.hypot(dx, dy)
+            if seg < 2.4:
+                continue
+            ang = math.degrees(math.atan2(dy, dx))
+            n = int(seg // 2.6)
+            for k in range(n):
+                t = (k + 0.5) / n
+                px, py = x0 + dx * t, y0 + dy * t
+                l = math.hypot(px, py) or 1.0
+                ox, oy = px / l, py / l
+                for zr, hh in ((-1.55, 0.70), (-0.55, 0.62), (0.45, 0.66)):
+                    _face_box(mesh, px + ox * 0.12, py + oy * 0.12, ang, 0.0, 0.0,
+                              0.95, 0.22, zr - hh * 0.5, zr + hh * 0.5,
+                              granite_light if (i + k) % 2 else granite_wall)
+    # Stone curb and low turf parapet along the outer rampart crest.
+    if lod < 2:
+        for i in range(len(CREST_OUT)):
+            x0, y0 = CREST_OUT[i]
+            x1, y1 = CREST_OUT[(i + 1) % len(CREST_OUT)]
+            seg = math.hypot(x1 - x0, y1 - y0)
+            if seg < 1.2:
+                continue
+            mesh.beam((x0, y0, 3.92), (x1, y1, 3.92), 0.36,
+                      coping_stone, depth=0.26, sides=4)
+        _tessellate_band(mesh, [(x, y, 3.85) for x, y in CREST_OUT],
+                         [(x - x / max(1e-6, math.hypot(x, y)) * 0.18,
+                           y - y / max(1e-6, math.hypot(x, y)) * 0.18, 4.30)
+                          for x, y in CREST_OUT], earth_turf)
+
     # Salient corner quoining: stacked dressed blocks on the bastion noses.
     for idx in (0, 1, 11, 14, 26, 39):
         x, y, dz = ring_ordered[idx]
@@ -374,6 +434,36 @@ def build(mesh, lod):
     _ring_strip(mesh, t_b, t_t, granite_wall, smooth=True)
     _cap_disc(mesh, t_t, granite_wall, up=True)
 
+    if lod == 0:
+        # Rubble-masonry relief: protruding weathered fieldstones on the drum.
+        for band, (zc, rr) in enumerate(((0.4, 9.44), (1.8, 9.40), (3.2, 9.32))):
+            for k in range(t_segs):
+                ang = math.tau * (k + 0.5) / t_segs
+                cx0 = tx + rr * math.cos(ang)
+                cy0 = ty + rr * math.sin(ang)
+                _radial_box(mesh, tx, ty, ang, rr - 0.10, rr + 0.16,
+                            zc - 0.24, zc + 0.24, 0.78,
+                            granite_light if (k + band) % 3 else granite_wall)
+        # Timber overhang gallery carried on radial brackets under the eaves.
+        for k in range(12):
+            ang = math.tau * k / 12
+            _radial_box(mesh, tx, ty, ang, 9.30, 10.28, 3.55, 5.30, 0.30,
+                        cupola_timber)
+        _ring_strip(mesh, _circle_pts(9.24, 5.14, 24, cx=tx, cy=ty),
+                    _circle_pts(10.18, 5.14, 24, cx=tx, cy=ty),
+                    cupola_timber, smooth=False)
+        _ring_strip(mesh, _circle_pts(9.24, 5.34, 24, cx=tx, cy=ty),
+                    _circle_pts(10.18, 5.34, 24, cx=tx, cy=ty),
+                    cupola_timber, smooth=False)
+        for k in range(12):
+            ang = math.tau * k / 12
+            _radial_box(mesh, tx, ty, ang, 10.02, 10.16, 5.34, 6.55, 0.16,
+                        cupola_timber)
+        for zz in (5.75, 6.35):
+            _ring_strip(mesh, _circle_pts(10.12, zz, 24, cx=tx, cy=ty),
+                        _circle_pts(10.16, zz + 0.10, 24, cx=tx, cy=ty),
+                        cupola_timber, smooth=False)
+
     # Steep conical standing-seam iron-red roof (z = 5.55 .. 12.85 m)
     r_b = _circle_pts(9.65, 5.55, t_segs, cx=tx, cy=ty)
     r_m = _circle_pts(5.75, 9.20, t_segs, cx=tx, cy=ty)
@@ -382,6 +472,12 @@ def build(mesh, lod):
     _ring_strip(mesh, r_b, r_m, roof_iron_red, smooth=True)
     _ring_strip(mesh, r_m, r_t, roof_iron_red, smooth=True)
     _cap_disc(mesh, r_t, roof_iron_red, up=True)
+    if lod == 0:
+        # standing-seam bands and horizontal iron collars
+        for zz, rr in ((6.4, 9.02), (8.6, 6.55), (10.8, 3.9)):
+            _ring_strip(mesh, _circle_pts(rr + 0.05, zz, t_segs, cx=tx, cy=ty),
+                        _circle_pts(rr + 0.10, zz + 0.18, t_segs, cx=tx, cy=ty),
+                        roof_seam, smooth=True)
 
     # Octagonal timber lantern cupola, oxidized iron cap & slender finial (z = 12.8..21.5 m)
     c_segs = 8
@@ -452,6 +548,8 @@ def build(mesh, lod):
         granite_wall, roof_iron_red, brick_trim, window_dark,
         hip_end=3.8, windows=4 if lod == 0 else 0,
     )
+    if lod < 2:
+        _ridge_cap(mesh, -11.4, 16.5, 27.0, 14.3, 9.25, roof_seam)
     if lod == 0:
         _hall_details(mesh, -11.4, 16.5, 27.0, 12.2, 14.3, -0.5, 4.35,
                       9.25, granite_wall, granite_light, brick_trim,
@@ -484,12 +582,16 @@ def build(mesh, lod):
         arsenal_white, roof_iron_red, brick_trim, window_dark,
         hip_end=2.0, windows=5 if lod == 0 else 0,
     )
+    if lod < 2:
+        _ridge_cap(mesh, 17.5, 2.5, 26.8, -75.5, 8.35, roof_seam)
     # Short east wing of New Arsenal
     _oriented_hall(
         mesh, 23.4, -3.2, 10.6, 8.6, 14.5, -0.5, 4.65, 8.15,
         arsenal_white, roof_iron_red, brick_trim, window_dark,
         hip_end=1.8, windows=2 if lod == 0 else 0,
     )
+    if lod < 2:
+        _ridge_cap(mesh, 23.4, -3.2, 10.6, 14.5, 8.15, roof_seam)
     if lod == 0:
         _hall_details(mesh, 17.5, 2.5, 26.8, 9.0, -75.5, -0.5, 4.65,
                       8.35, brick_trim, arsenal_white, brick_trim,
