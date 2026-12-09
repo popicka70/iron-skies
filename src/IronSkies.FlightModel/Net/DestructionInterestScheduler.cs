@@ -1082,14 +1082,16 @@ public sealed class DestructionInterestScheduler
             return null;
         }
 
-        bool hasRazedChange = false;
         int entryCount = 0;
         for (int i = 0; i < deltaCount; i++)
         {
             CellDeltaEntry d = _deltaRingScratch[i];
             if (d.IsRazedSector)
             {
-                hasRazedChange = true;
+                // Razed-sector promotion purges the promoted 125 m sub-sector's entries
+                // server-side; fall back to CellFull so clients drop the purged IDs cleanly.
+                _deltaCache[cacheKey] = null;
+                return null;
             }
             else
             {
@@ -1097,9 +1099,9 @@ public sealed class DestructionInterestScheduler
             }
         }
 
-        RazedSectorMask mask = hasRazedChange ? state.GetRazedMask(cellX, cellY) : default;
+        RazedSectorMask mask = default;
         if (DestructionNetProtocol.TryEncodeCellDelta(
-                cellX, cellY, fromRev, toRev, hasRazedChange, in mask,
+                cellX, cellY, fromRev, toRev, hasRazedMask: false, in mask,
                 _wireEntryScratch.AsSpan(0, entryCount), out byte[] encoded))
         {
             _deltaCache[cacheKey] = encoded;

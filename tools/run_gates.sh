@@ -16,7 +16,8 @@
 #      python unittest discover, check_licenses.py, check_takeoffs.py
 #      (--jobs 2), --mission-test (landed=1), --formation-test (pass=True),
 #      --strike-test (hits=3/3), --gunner-test (rounds=6693 hits=37,
-#      deterministic), net_smoke_test.sh on an automatically picked free
+#      deterministic), --destruction-test (PASS + deterministic hash),
+#      net_smoke_test.sh on an automatically picked free
 #      port. At most --jobs Godot processes at once (default 4): every
 #      Godot-heavy check acquires slots from a semaphore (takeoffs=2,
 #      net=3, the single-run tests=1).
@@ -36,7 +37,7 @@
 #   tools/run_gates.sh --jobs 6         # at most 6 concurrent Godot processes
 #
 # Checks: build unittest python licenses takeoffs mission formation strike
-# gunner net. `--only` runs exactly the named checks (no implicit build — the
+# gunner destruction net. `--only` runs exactly the named checks (no implicit build — the
 # Godot checks use the compiled assembly in game/.godot/mono, so rebuild or
 # include `build` after code changes). `--skip` removes checks from whatever
 # set is selected. Exit codes: 0 all selected checks passed, 1 any failed,
@@ -47,7 +48,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$ROOT" || exit 2
 
-ALL_CHECKS=(build unittest python licenses takeoffs mission formation strike gunner net)
+ALL_CHECKS=(build unittest python licenses takeoffs mission formation strike gunner destruction net)
 QUICK_CHECKS=(build unittest python takeoffs)
 JOBS=4
 ONLY=""
@@ -184,7 +185,7 @@ slots_for() {  # <check> -> Godot processes the check runs at once
   case "$1" in
     takeoffs) echo 2 ;;  # check_takeoffs.py --jobs 2
     net) echo 3 ;;       # server + 2 clients
-    mission|formation|strike|gunner) echo 1 ;;
+    mission|formation|strike|gunner|destruction) echo 1 ;;
     *) echo 0 ;;
   esac
 }
@@ -354,6 +355,18 @@ gate_gunner() {
     finish PASS "${key:-ok} deterministic"
   else
     finish FAIL "exit=$rc ${key:-no rounds= line}"
+  fi
+}
+
+gate_destruction() {
+  local log="$1" rc=0 key
+  run_timed "$log" 900 godot --headless --path game scenes/Main.tscn \
+    -- --destruction-test || rc=$?
+  key="$(last_match "$log" 'hash=[0-9A-F]+')"
+  if [ "$rc" -eq 0 ] && grep -q '\[destruction-test\] PASS' "$log"; then
+    finish PASS "${key:-ok}"
+  else
+    finish FAIL "exit=$rc ${key:-no PASS line}"
   fi
 }
 

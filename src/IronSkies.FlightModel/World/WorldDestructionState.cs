@@ -616,6 +616,7 @@ public sealed class WorldDestructionState : IBuildingDamageReader
                 entry.Flags = newFlags;
                 entry.LastChangedRev = newRev;
                 cell.PushDelta(new CellDeltaEntry(newRev, request.CanonicalId, newFlags));
+                CellUpdated?.Invoke(request.CellX, request.CellY, newRev);
             }
 
             BuildingMutated?.Invoke(
@@ -763,6 +764,7 @@ public sealed class WorldDestructionState : IBuildingDamageReader
         if (createdFlags.Raw != 0)
         {
             cell.PushDelta(new CellDeltaEntry(createdRev, request.CanonicalId, createdFlags));
+            CellUpdated?.Invoke(request.CellX, request.CellY, createdRev);
         }
 
         BuildingMutated?.Invoke(
@@ -873,6 +875,7 @@ public sealed class WorldDestructionState : IBuildingDamageReader
             {
                 entry.Flags = newFlags;
                 LandmarkRevision++;
+                LandmarksUpdated?.Invoke(LandmarkRevision);
             }
 
             LandmarkMutated?.Invoke(
@@ -933,6 +936,7 @@ public sealed class WorldDestructionState : IBuildingDamageReader
         if (changed)
         {
             LandmarkRevision++;
+            LandmarksUpdated?.Invoke(LandmarkRevision);
         }
 
         LandmarkMutated?.Invoke(
@@ -980,6 +984,7 @@ public sealed class WorldDestructionState : IBuildingDamageReader
             }
 
             int count = cell.Count;
+            bool cellChanged = false;
             for (int i = 0; i < count; i++)
             {
                 ref BuildingEntry entry = ref cell.EntryRef(i);
@@ -1006,6 +1011,7 @@ public sealed class WorldDestructionState : IBuildingDamageReader
                 entry.Flags = updated;
                 entry.LastChangedRev = newRev;
                 cell.PushDelta(new CellDeltaEntry(newRev, entry.CanonicalId, updated));
+                cellChanged = true;
 
                 if (nextFire == FireState.BurnedOut)
                 {
@@ -1026,10 +1032,16 @@ public sealed class WorldDestructionState : IBuildingDamageReader
 
                 transitions++;
             }
+
+            if (cellChanged)
+            {
+                CellUpdated?.Invoke(cell.CellX, cell.CellY, cell.Revision);
+            }
         }
 
         if (_landmarkActiveFireCount > 0)
         {
+            bool landmarksChanged = false;
             for (int i = 0; i < _landmarkCount; i++)
             {
                 ref LandmarkEntry entry = ref _landmarks[i];
@@ -1053,6 +1065,7 @@ public sealed class WorldDestructionState : IBuildingDamageReader
 
                 entry.Flags = entry.Flags.WithFire(nextFire);
                 LandmarkRevision++;
+                landmarksChanged = true;
 
                 if (nextFire == FireState.BurnedOut)
                 {
@@ -1069,6 +1082,11 @@ public sealed class WorldDestructionState : IBuildingDamageReader
                     entry.FireStartTick);
 
                 transitions++;
+            }
+
+            if (landmarksChanged)
+            {
+                LandmarksUpdated?.Invoke(LandmarkRevision);
             }
         }
 
@@ -2245,6 +2263,7 @@ public sealed class WorldDestructionState : IBuildingDamageReader
         {
             uint newRev = ++cell.Revision;
             cell.PushDelta(new CellDeltaEntry(newRev, removed.CanonicalId, BuildingDamageFlags.Intact));
+            CellUpdated?.Invoke(cell.CellX, cell.CellY, newRev);
         }
     }
 
@@ -2312,6 +2331,7 @@ public sealed class WorldDestructionState : IBuildingDamageReader
         uint newRev = ++cell.Revision;
         cell.PushDelta(new CellDeltaEntry(newRev, 0UL, BuildingDamageFlags.Intact, (short)bestSector));
         RazedSectorMutated?.Invoke(cell.CellX, cell.CellY, newRev, in cell.RazedMask);
+        CellUpdated?.Invoke(cell.CellX, cell.CellY, newRev);
         return bestSector;
     }
 
