@@ -9552,6 +9552,7 @@ public partial class Main : Node3D
                 "mosquito-fb6" when heroCockpit => (FighterCockpit.MosquitoEye.Z, FighterCockpit.MosquitoEye.Y),
                 "mosquito-fb6" => (-1.17f, 0.87f),
                 // Ar 234 B-2: the glazed nose cockpit sits ~3.55 m ahead of the CoG.
+                "ar234-b2" when heroCockpit => (FighterCockpit.Ar234Eye.Z, FighterCockpit.Ar234Eye.Y),
                 "ar234-b2" => (-3.55f, 0.55f),
                 "me262-a1a" when heroCockpit => (FighterCockpit.Me262EyeAft, FighterCockpit.Me262EyeHeight),
                 // Me 262 A-1a fallback eye for --legacy-cockpit: the fallback

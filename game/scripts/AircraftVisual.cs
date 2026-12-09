@@ -156,6 +156,7 @@ public sealed partial class AircraftVisual : Node3D
     private Mesh? _twinExteriorSkin;
     private Mesh? _twinCockpitSkin;
     private readonly List<Node3D> _lightningCanopyFittings = new();
+    private readonly List<Node3D> _ar234NoseFittings = new();
     private IHeroCockpit? _heroCockpit;
     private FighterCockpit? _fighterCockpit;
     private bool _heroCockpitTried;
@@ -412,6 +413,7 @@ public sealed partial class AircraftVisual : Node3D
 
             // Keep the animated contract nodes and the runtime prop discs separate.
             if (ContractNodes.Contains(mesh.Name) || mesh == _twinSkin || _lightningCanopyFittings.Contains(mesh)
+                || _ar234NoseFittings.Contains(mesh)
                 || mesh.Name.ToString().StartsWith("PropDisc_", StringComparison.Ordinal))
             {
                 continue;
@@ -616,13 +618,23 @@ public sealed partial class AircraftVisual : Node3D
         _legacyCanopyFrame = FindChild("CanopyFrameLegacy", true, false) as Node3D;
         _fuselageCentre = FindChild("FuselageCenter", true, false) as Node3D;
         _cockpitInterior = FindChild("CockpitInterior", true, false) as Node3D;
-        if (_aircraftId is "p38j" or "mosquito-fb6")
+        if (_aircraftId is "p38j" or "mosquito-fb6" or "ar234-b2")
         {
             _twinSkin = _model?.FindChild("ExteriorSkin", true, false) as MeshInstance3D;
         }
         else if (_aircraftId == "bf110-g4")
         {
             _twinSkin = _model?.FindChild("ExteriorStatic", true, false) as MeshInstance3D;
+        }
+        if (_aircraftId == "ar234-b2" && _model is not null)
+        {
+            foreach (string fittingName in new[] { "ExteriorGlass", "ExteriorFrame" })
+            {
+                if (_model.FindChild(fittingName, true, false) is Node3D fitting)
+                {
+                    _ar234NoseFittings.Add(fitting);
+                }
+            }
         }
         if (_aircraftId == "p38j")
         {
@@ -1944,7 +1956,7 @@ public sealed partial class AircraftVisual : Node3D
                     this, "res://assets/aircraft/spitfire-mk14/model/spitfire-mk14_cockpit.glb");
             }
             else if (_aircraftId is "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9"
-                     or "p51d-25" or "p47d-25" or "typhoon-1b" or "me262-a1a" or "p38j" or "mosquito-fb6" or "bf110-g4")
+                     or "p51d-25" or "p47d-25" or "typhoon-1b" or "me262-a1a" or "p38j" or "mosquito-fb6" or "bf110-g4" or "ar234-b2")
             {
                 _fighterCockpit = FighterCockpit.Load(this, _aircraftId);
             }
@@ -1969,7 +1981,14 @@ public sealed partial class AircraftVisual : Node3D
                 fitting.Visible = !HasActiveHeroCockpit;
             }
         }
-        if (_aircraftId is "p38j" or "mosquito-fb6" or "bf110-g4")
+        if (_aircraftId == "ar234-b2")
+        {
+            foreach (Node3D fitting in _ar234NoseFittings)
+            {
+                fitting.Visible = !HasActiveHeroCockpit;
+            }
+        }
+        if (_aircraftId is "p38j" or "mosquito-fb6" or "bf110-g4" or "ar234-b2")
         {
             bool hero = HasActiveHeroCockpit;
             if (_aircraftId == "mosquito-fb6" && _canopy is not null)
@@ -2069,6 +2088,20 @@ public sealed partial class AircraftVisual : Node3D
                             continue;
                         }
                     }
+                    else if (_aircraftId == "ar234-b2")
+                    {
+                        // Cut whole loft quads above the lower glazing sill meridian (Godot Z in
+                        // [-4.94, -2.67]) using quad-invariant minY/minZ/maxZ bounds so the sill
+                        // and aft bow cutaway seams stay razor-straight with zero sawtooth triangles.
+                        float minZ = Mathf.Min(a.Z, Mathf.Min(b.Z, c.Z));
+                        float maxZ = Mathf.Max(a.Z, Mathf.Max(b.Z, c.Z));
+                        float minY = Mathf.Min(a.Y, Mathf.Min(b.Y, c.Y));
+                        if (minZ >= -4.94f && maxZ <= -2.67f
+                            && minY > Ar234NoseSillY(0.5f * (minZ + maxZ)) - 0.045f)
+                        {
+                            continue;
+                        }
+                    }
                     else
                     {
                         // The sliced exterior has coplanar closing faces down its centre.
@@ -2099,5 +2132,20 @@ public sealed partial class AircraftVisual : Node3D
         {
             _twinSkin.Mesh = active ? _twinCockpitSkin : _twinExteriorSkin;
         }
+    }
+
+    /// <summary>Piecewise-linear lower glazing sill height (Godot Y) along the Ar 234 B-2 nose (Godot Z).</summary>
+    private static float Ar234NoseSillY(float zGodot)
+    {
+        // Matches ExteriorGlass lower edge (Blender Y = -zGodot -> Z_sill):
+        // (-2.63, -0.036), (-3.09, -0.035), (-3.55, -0.059), (-4.01, -0.044), (-4.47, -0.171), (-4.93, -0.348)
+        float y = -zGodot;
+        if (y <= 2.63f) return -0.036f;
+        if (y <= 3.09f) return Mathf.Lerp(-0.036f, -0.035f, (y - 2.63f) / 0.46f);
+        if (y <= 3.55f) return Mathf.Lerp(-0.035f, -0.059f, (y - 3.09f) / 0.46f);
+        if (y <= 4.01f) return Mathf.Lerp(-0.059f, -0.044f, (y - 3.55f) / 0.46f);
+        if (y <= 4.47f) return Mathf.Lerp(-0.044f, -0.171f, (y - 4.01f) / 0.46f);
+        if (y <= 4.93f) return Mathf.Lerp(-0.171f, -0.348f, (y - 4.47f) / 0.46f);
+        return -0.348f;
     }
 }
