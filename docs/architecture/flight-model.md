@@ -515,6 +515,10 @@ radiators, pilot. Each component has HP, a failure threshold and effects:
 
 Damage is applied by the server from projectile hits and over-g/overspeed conditions.
 
+This is the design target, not the shipped model (see [`../damage.md`](../damage.md)). The
+decision is [ADR-0017](../adr/0017-airframe-damage-and-ground-contact.md) (proposed) and
+the rollout is [spec 0027](../specs/0027-airframe-damage-and-ground-contact.md).
+
 ## 8. Determinism rules
 
 - No `System.Math` in the sim assembly; CI enforces this with an assembly-scan test.

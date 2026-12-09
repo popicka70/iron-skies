@@ -59,6 +59,11 @@ simulation runs at 240 Hz with a stable 60 FPS render; CI is green on both OSes.
       pre-stall buffet/wing-drop/spin dynamics, and flap/gear trim + differential braking across all
       26 aircraft (`FleetEnvelopeTests` 184/184 green). Research audit in
       [`docs/research/flight-handling-and-stability.md`](research/flight-handling-and-stability.md).
+- [ ] **Airframe damage and ground contact ([ADR-0017](adr/0017-airframe-damage-and-ground-contact.md),
+      [spec 0027](specs/0027-airframe-damage-and-ground-contact.md)):** component damage with part
+      separation, engine/control systems and structural limits; airframe ground contacts, gear failure,
+      wheel modes and surface materials. *Phase 1 (ground-contact baseline, single multiplayer health
+      authority, fixed gear as data, crash cause) opened 2026-12-09.*
 - [x] **Regional variable weather and continental weather maps ([spec 0024](specs/0024-regional-variable-weather.md)):**
       continental weather maps across Europe (wind, clouds, thunderstorms, fog, rain, snowstorms)
       loaded from standalone external drop-in preset files without rebuilding, selectable in the

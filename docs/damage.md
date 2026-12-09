@@ -4,6 +4,11 @@ Iron Skies tracks both **structural health** and three component systems. A proj
 tested against the aircraft's hit sphere; the entry point is rotated into the target's body
 frame to decide which system was hit (body +X forward, +Y right, +Z down).
 
+> **Planned replacement:** [ADR-0017](adr/0017-airframe-damage-and-ground-contact.md)
+> (proposed) replaces this hit-zone model with component damage, structural limits and
+> airframe ground contact. The rollout is [spec 0027](specs/0027-airframe-damage-and-ground-contact.md).
+> This page describes the shipped behaviour until a phase changes it.
+
 | Hit area | Local coordinates | Component |
 | --- | --- | --- |
 | Nose / engine | `X > 1.2`, `abs(Y) < 3` | engine |
