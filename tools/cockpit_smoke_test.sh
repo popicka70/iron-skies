@@ -76,6 +76,7 @@ case "$aircraft" in
   mosquito-fb6) hero="Mosquito FB VI" ;;
   bf110-g4) hero="Bf 110 G-4" ;;
   ar234-b2) hero="Ar 234 B-2" ;;
+  a20g) hero="A-20G Havoc" ;;
 esac
 if [ -n "$hero" ]; then
   if ! grep -Fq "[cockpit] $hero 3D panel active" "$log" \
