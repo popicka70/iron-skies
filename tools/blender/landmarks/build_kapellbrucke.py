@@ -129,17 +129,91 @@ def _bridge_span(mesh: lm.Mesh, ax: float, ay: float, bx: float, by: float,
                            z_deck + 0.95, eave_z + 0.05, mats["wood"])
             for side in (-1.0, 1.0):
                 pv = side * (hw - 0.55)
-                plan = [(u - 0.32, pv), (u, pv - side * 0.55),
-                        (u + 0.32, pv), (u, pv + side * 0.55)]
-                plan_prism(plan, BASE, -2.2, mats["stone_dark"])
-                plan = [(u - 0.26, pv), (u, pv - side * 0.45),
-                        (u + 0.26, pv), (u, pv + side * 0.45)]
-                plan_prism(plan, -2.2, z_deck - 0.55, mats["stone"])
-                span_prism(u - 0.22, u + 0.22, pv - 0.30, pv + 0.30,
-                           z_deck - 0.55, z_deck - 0.45, mats["stone_dark"])
+                base_plan = [(u - 0.30, pv), (u, pv - side * 0.52),
+                             (u + 0.30, pv), (u, pv + side * 0.52)]
+
+                def pier_plan(s: float):
+                    return [(u + (x - u) * s, pv + (y - pv) * s)
+                            for x, y in base_plan]
+
+                # battered cutwater pier with three coursed stone stages
+                plan_prism(pier_plan(0.94), BASE, -2.2, mats["stone_dark"])
+                plan_prism(pier_plan(0.97), -2.2, -0.9, mats["stone_dark"])
+                plan_prism(pier_plan(1.00), -0.9, 0.7, mats["stone"])
+                plan_prism(pier_plan(0.98), 0.7, z_deck - 0.55, mats["stone_course"])
+                plan_prism(pier_plan(1.06), -0.18, 0.12, mats["stone_dark"])
+                plan_prism(pier_plan(1.15), z_deck - 0.65, z_deck - 0.46,
+                           mats["stone_course"])
+                # oak pile cluster braced alongside each stone cutwater
+                for pv2 in (-hw * 0.84, hw * 0.84):
+                    span_prism(u - 0.13, u + 0.13, pv2 - 0.13, pv2 + 0.13,
+                               BASE, z_deck - 0.60, mats["pile"])
                 # Short timber post from the pier cap to the deck underside.
                 span_prism(u - 0.12, u + 0.12, pv - 0.12, pv + 0.12,
                            z_deck - 0.45, z_deck - 0.05, mats["wood"])
+
+        # Exposed oak pile bent cross-bracing under the deck.
+        for i in range(bents - 1):
+            u0 = -hl + 1.5 + i * (length - 3.0) / max(1, bents - 1)
+            u1 = -hl + 1.5 + (i + 1) * (length - 3.0) / max(1, bents - 1)
+            for s in (-1.0, 1.0):
+                mesh.beam(at(u0, -s * hw * 0.84, BASE + 0.9),
+                          at(u1, s * hw * 0.84, z_deck - 0.75), 0.11, mats["wood"])
+                mesh.beam(at(u1, -s * hw * 0.84, BASE + 0.9),
+                          at(u0, s * hw * 0.84, z_deck - 0.75), 0.11, mats["wood"])
+
+        # Planked walkway parapets: closely spaced posts, top rail and capitals.
+        n_posts = max(6, int(length / (2.2 if lod == 0 else 3.6)))
+        for i in range(n_posts + 1):
+            u = -hl + 0.35 + i * (length - 0.7) / n_posts
+            for pv in (-hw + 0.13, hw - 0.13):
+                span_prism(u - 0.085, u + 0.085, pv - 0.085, pv + 0.085,
+                           z_deck, z_deck + 1.03, mats["plank"])
+                span_prism(u - 0.15, u + 0.15, pv - 0.15, pv + 0.15,
+                           z_deck + 0.90, z_deck + 1.04, mats["wood"])
+        for pv in (-hw + 0.13, hw - 0.13):
+            # longitudinal top plate and a mid rail read as a covered gallery
+            span_prism(-hl + 0.2, hl - 0.2, pv - 0.10, pv + 0.10,
+                       z_deck + 1.02, z_deck + 1.16, mats["wood"])
+            span_prism(-hl + 0.2, hl - 0.2, pv - 0.07, pv + 0.07,
+                       z_deck + 0.50, z_deck + 0.60, mats["plank"])
+
+        # Open timber gallery: posts, capitals, architrave and tie beams.
+        for i in range(bents):
+            u = -hl + 1.5 + i * (length - 3.0) / max(1, bents - 1)
+            for pv in (-hw + 0.15, hw - 0.15):
+                span_prism(u - 0.135, u + 0.135, pv - 0.135, pv + 0.135,
+                           z_deck + 0.95, eave_z + 0.05, mats["wood"])
+                span_prism(u - 0.22, u + 0.22, pv - 0.22, pv + 0.22,
+                           eave_z - 0.34, eave_z - 0.18, mats["plank"])
+            span_prism(u - 0.10, u + 0.10, -hw + 0.15, hw - 0.15,
+                       z_deck + 2.10, z_deck + 2.28, mats["wood"])
+            # exposed rafter pair under the roof slopes
+            for side in (-1.0, 1.0):
+                mesh.beam(at(u, 0.0, ridge_z - 0.06),
+                          at(u, side * (over_w - 0.05), eave_z + 0.02),
+                          0.10, mats["roof_dark"])
+        for pv in (-hw + 0.15, hw - 0.15):
+            span_prism(-hl + 0.2, hl - 0.2, pv - 0.12, pv + 0.12,
+                       eave_z - 0.42, eave_z - 0.20, mats["wood"])
+
+        # Weathered terracotta shingle courses, ridge cap and purlin rows.
+        for side in (-1.0, 1.0):
+            for f, mat in ((0.16, mats["roof_dark"]), (0.32, mats["roof"]),
+                           (0.48, mats["roof_dark"]), (0.64, mats["roof"]),
+                           (0.80, mats["roof_dark"])):
+                vv = side * over_w * (1.0 - f)
+                zz = eave_z + (ridge_z - eave_z) * ((over_w - abs(vv)) / (over_w - 0.14))
+                span_prism(-hl + 0.15, hl - 0.15, vv - 0.07, vv + 0.07,
+                           zz - 0.045, zz + 0.045, mat)
+            for f, mat in ((0.22, mats["roof"]), (0.44, mats["roof"]),
+                           (0.66, mats["roof"]), (0.86, mats["roof"])):
+                vv = side * over_w * (1.0 - f)
+                zz = eave_z + (ridge_z - eave_z) * ((over_w - abs(vv)) / (over_w - 0.14))
+                mesh.beam(at(-hl + 0.3, vv, zz), at(hl - 0.3, vv, zz),
+                          0.075, mats["roof_dark"], depth=0.055)
+        span_prism(-hl - 0.1, hl + 0.1, -0.10, 0.10,
+                   ridge_z - 0.02, ridge_z + 0.10, mats["roof_dark"])
     else:
         for i in range(max(3, n_bents // 2)):
             u = -hl + 1.5 + i * (length - 3.0) / max(1, max(3, n_bents // 2) - 1)
@@ -229,6 +303,63 @@ def _build_wasserturm(mesh: lm.Mesh, mats: dict, lod: int) -> None:
             mesh.block(cx + 7.2 * math.cos(a), cy + 7.2 * math.sin(a),
                        14.6, 0.7, 0.7, 2.5, mats["dark"])
 
+        # Rubble-coursed masonry joints: short vertical beds on selected courses.
+        for ci in (1, 3, 5, 7, 8):
+            z0 = 2.2 + ci * course
+            z1 = z0 + course
+            s = 0.994 if ci % 2 else 1.0
+            for vi in range(0, len(ring), 2):
+                px, py = scaled(s)[vi]
+                mesh.beam((px, py, z0 + 0.06), (px, py, z1 - 0.06),
+                          0.055, mats["stone_dark"], depth=0.055, sides=4)
+
+        # Narrow stone-framed water/window openings on two faces.
+        for vi, z0, h in ((1, 8.7, 1.7), (6, 12.0, 1.4)):
+            p0, p1 = ring[vi], ring[(vi + 1) % len(ring)]
+            mx, my = 0.5 * (p0[0] + p1[0]), 0.5 * (p0[1] + p1[1])
+            mesh.beam((mx, my, z0), (mx, my, z0 + h), 0.48, mats["dark"],
+                      depth=0.25, sides=4)
+            mesh.beam((mx, my, z0 - 0.12), (mx, my, z0 + 0.04), 0.72,
+                      mats["stone_course"], depth=0.30, sides=4)
+            mesh.beam((mx, my, z0 + h - 0.04), (mx, my, z0 + h + 0.14), 0.72,
+                      mats["stone_course"], depth=0.30, sides=4)
+        # Water gate at the base of the river face.
+        p0, p1 = ring[8], ring[9]
+        mx, my = 0.5 * (p0[0] + p1[0]), 0.5 * (p0[1] + p1[1])
+        mesh.beam((mx, my, 0.95), (mx, my, 3.05), 1.05, mats["dark"],
+                  depth=0.28, sides=4)
+        mesh.beam((mx, my, 3.05), (mx, my, 3.28), 1.45, mats["stone_course"],
+                  depth=0.34, sides=4)
+
+        # Second, shorter row of corbels under the timber hoarding.
+        for i in range(len(ring)):
+            p = scaled(1.04)[i]
+            q = scaled(0.98)[i]
+            mesh.beam((q[0], q[1], 17.75), (p[0], p[1], 18.25),
+                      0.16, mats["wood"], depth=0.18)
+
+        # Weathered shingle courses following the conical roof (separate
+        # facet ticks so every piece stays welded to the roof surface).
+        roof_z0, roof_z1 = 20.8, 34.2
+        for fi, f in enumerate((0.14, 0.30, 0.46, 0.62, 0.78)):
+            s = 1.10 + (0.06 - 1.10) * f
+            zz = roof_z0 + (roof_z1 - roof_z0) * f
+            ring_f = scaled(s)
+            mat = mats["roof_dark"] if fi % 2 else mats["roof"]
+            for i in range(len(ring_f)):
+                a = ring_f[i]
+                b = ring_f[(i + 1) % len(ring_f)]
+                t0, t1 = 0.18, 0.82
+                p = (a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0, zz)
+                q = (a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1, zz)
+                mesh.beam(p, q, 0.085, mat, depth=0.095, sides=4)
+
+        # Gilded finial rod and cross above the shingled pyramid.
+        mesh.beam((cx, cy, 34.15), (cx, cy, 35.2), 0.075, mats["roof_dark"],
+                  sides=6)
+        mesh.beam((cx, cy - 0.45, 34.95), (cx, cy + 0.45, 34.95), 0.07,
+                  mats["roof_dark"], sides=4)
+
 
 def _abutment(mesh: lm.Mesh, ax: float, ay: float, bx: float, by: float,
               width: float, mats: dict, *, at_start: bool) -> None:
@@ -253,6 +384,10 @@ def _abutment(mesh: lm.Mesh, ax: float, ay: float, bx: float, by: float,
     quad(u0 + 0.15, u1 - 0.15, -hw + 0.22, hw - 0.22, 0.9, 1.8, inset=0.04)
     quad(u0 + 0.30, u1 - 0.30, -hw + 0.35, hw - 0.35, 1.8, Z_DECK - 0.02,
          inset=0.05)
+    # projecting coping course and low kerb at the deck seat
+    quad(u0 + 0.08, u1 - 0.08, -hw + 0.01, hw - 0.01, Z_DECK - 0.20,
+         Z_DECK - 0.04)
+    quad(u0 + 0.20, u1 - 0.20, -hw + 0.01, hw - 0.01, BASE, 0.55)
 
 
 def build(mesh: lm.Mesh, lod: int) -> None:
@@ -293,6 +428,29 @@ def build(mesh: lm.Mesh, lod: int) -> None:
     if lod <= 1:
         mesh.prism([(x, y, z_deck) for x, y in pav_ring],
                    [(x, y, z_deck + 0.18) for x, y in pav_ring], mats["stone_dark"])
+        # open corner posts and a framed entrance bay
+        for x, y in pav_ring:
+            mesh.beam((x, y, z_deck), (x, y, z_deck + 2.2), 0.22, mats["wood"],
+                      depth=0.22, sides=4)
+        p0, p1 = pav_ring[3], pav_ring[0]
+        mx, my = 0.5 * (p0[0] + p1[0]), 0.5 * (p0[1] + p1[1])
+        mesh.beam((mx, my, z_deck + 0.10), (mx, my, z_deck + 1.75), 1.05,
+                  mats["dark"], depth=0.16, sides=4)
+        # shingle courses on the hipped pavilion roof
+        for f, mat in ((0.22, mats["roof"]), (0.44, mats["roof_dark"]),
+                       (0.66, mats["roof"])):
+            s = 1.0 - (1.0 - 0.15) * f
+            zz = z_deck + 2.2 + 2.7 * f
+            rp = [(pxc + (x - pxc) * s, pyc + (y - pyc) * s) for x, y in pav_ring]
+            for i in range(4):
+                a, b = rp[i], rp[(i + 1) % 4]
+                p = (a[0] + (b[0] - a[0]) * 0.15, a[1] + (b[1] - a[1]) * 0.15, zz)
+                q = (a[0] + (b[0] - a[0]) * 0.85, a[1] + (b[1] - a[1]) * 0.85, zz)
+                mesh.beam(p, q, 0.08, mat, depth=0.09, sides=4)
+        mesh.beam((pxc, pyc, z_deck + 4.85), (pxc, pyc, z_deck + 5.45), 0.08,
+                  mats["wood"], sides=6)
+        mesh.beam((pxc - 0.30, pyc, z_deck + 5.18),
+                  (pxc + 0.30, pyc, z_deck + 5.18), 0.07, mats["wood"], sides=4)
 
     # 5. Short Covered Link Gallery to Wasserturm ((-48.07..-39.34, -10.57..-5.25))
     _bridge_span(mesh, -45.5, -5.6, -42.5, -10.2, 4.2, z_deck, mats, lod, n_bents=2)
