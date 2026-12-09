@@ -19,6 +19,17 @@ MSL over the ring (7.85 m span); a Grade marker at the west portal seats the
 church and deep -10 m footings bury the skirt. The hidden plan-fill slab at
 BASE is below grade and never renders (Carcassonne precedent).
 
+Wave 43G (model-only): inside the unchanged frame, Grade marker, -10 m footings,
+nave ridge and 91 m apex the facades gain pilasters, string courses, plinths,
+moulded eaves, traceried chapel and clerestory windows and a portal with
+archivolts and an oculus; the brick choir gains stepped corner buttresses, tall
+traceried lancets and a corbelled cornice under its three conch roofs; the
+steep tile roof gains dormers and ridge cresting; the tower gains a corbelled
+57 m gallery with a balustrade, an enriched belfry with arched louvres and
+gilded dials, an octagonal lantern, and a ribbed Welsche Haube with a gilded
+orb and patriarchal cross. Plaster and limestone trim stay <= 0.43 linear RGB;
+0 textures.
+
 Reference photographs consulted (shape/state only, none embedded): CC BY 2.5
 `Alter-peter vom-rathaus.jpg` (Softeis) and CC BY 4.0
 `München, St. Peter, Blick zur Kreuzkirche.jpg` (Dguendel). Model and precinct
@@ -63,64 +74,59 @@ def _ring_prism(m, ring, z0, z1, mat):
     m.prism(lo, hi, mat)
 
 
-def _gable_roof_y(m, x0, x1, y0, y1, z_eave, z_ridge, mat_roof, mat_gable):
-    """Gable roof with the ridge along Y (nave axis)."""
+def _sill(m, cx, cy, z, w, nx, ny, mat):
+    if abs(nx) >= abs(ny):
+        _box(m, cx - 0.13, cx + 0.13, cy - w / 2, cy + w / 2, z, z + 0.20, mat)
+    else:
+        _box(m, cx - w / 2, cx + w / 2, cy - 0.13, cy + 0.13, z, z + 0.20, mat)
+
+
+def _gable_roof_y(m, x0, x1, y0, y1, z_eave, z_ridge, mat_roof, mat_gable,
+                  *, overhang=0.35, crest=None):
+    """Gable roof with the ridge along Y (nave axis) and tile ridge cresting."""
     xm = 0.5 * (x0 + x1)
+    ax0, ax1 = x0 - overhang, x1 + overhang
     verts = [
-        (x0, y0, z_eave), (x1, y0, z_eave), (xm, y0, z_ridge),
-        (x0, y1, z_eave), (x1, y1, z_eave), (xm, y1, z_ridge),
+        (ax0, y0, z_eave - 0.15), (ax1, y0, z_eave - 0.15), (xm, y0, z_ridge),
+        (ax0, y1, z_eave - 0.15), (ax1, y1, z_eave - 0.15), (xm, y1, z_ridge),
     ]
     st = len(m.verts)
     m.verts.extend(verts)
     m.add_faces(st, [(0, 1, 2), (3, 5, 4)], mat_gable)
     m.add_faces(st, [(0, 2, 5, 3), (2, 1, 4, 5), (1, 0, 3, 4)], mat_roof)
-
-
-def _half_dome(m, cx, cy, z0, r, mat, *, segs=12, hscale=0.55):
-    """Half-dome/rounded conch roof opening toward -Y (east)."""
-    rings = [(z0, r), (z0 + r * hscale * 0.55, r * 0.86), (z0 + r * hscale, 0.0)]
-    verts = []
-    for zz, rr in rings:
-        for i in range(segs + 1):
-            a = math.pi * i / segs  # 0..pi, half circle over +X/-X, opening -Y
-            verts.append((cx + rr * math.cos(a), cy + rr * math.sin(a) * 0.55
-                          if rr else cy, zz))
-    faces = []
-    for k in range(len(rings) - 1):
-        for i in range(segs):
-            faces.append((k * (segs + 1) + i, k * (segs + 1) + i + 1,
-                          (k + 1) * (segs + 1) + i + 1, (k + 1) * (segs + 1) + i))
-    st = len(m.verts)
-    m.verts.extend(verts)
-    m.add_faces(st, faces, mat)
+    if crest is not None and z_ridge > z_eave:
+        y = y0 + 0.6
+        while y < y1 - 0.4:
+            m.block(xm, y, z_ridge - 0.02, 0.20, 0.24, 0.36, crest)
+            y += 1.4
 
 
 def _round_window(m, cx, cy, z, r, nx, ny, mat_void, mat_trim, lod):
     tx, ty = -ny, nx
-    n = (12, 8, 6)[lod]
+    n = (16, 10, 8)[lod]
     pts = [(cx + nx * 0.10 + tx * r * math.cos(math.tau * i / n),
             cy + ny * 0.10 + ty * r * math.cos(math.tau * i / n),
             z + r * math.sin(math.tau * i / n)) for i in range(n)]
     m.add(pts, [tuple(range(n))], mat_void)
     if lod == 0:
-        # thin raised stone surround, drawn as a ring of four short beams
         for i in range(n):
             a0 = math.tau * i / n
             a1 = math.tau * (i + 1) / n
-            p = (cx + nx * 0.16 + tx * (r + 0.22) * math.cos(a0),
-                 cy + ny * 0.16 + ty * (r + 0.22) * math.cos(a0),
-                 z + (r + 0.22) * math.sin(a0))
-            q = (cx + nx * 0.16 + tx * (r + 0.22) * math.cos(a1),
-                 cy + ny * 0.16 + ty * (r + 0.22) * math.cos(a1),
-                 z + (r + 0.22) * math.sin(a1))
-            m.beam(p, q, 0.10, mat_trim, sides=4)
+            p = (cx + nx * 0.18 + tx * (r + 0.24) * math.cos(a0),
+                 cy + ny * 0.18 + ty * (r + 0.24) * math.cos(a0),
+                 z + (r + 0.24) * math.sin(a0))
+            q = (cx + nx * 0.18 + tx * (r + 0.24) * math.cos(a1),
+                 cy + ny * 0.18 + ty * (r + 0.24) * math.cos(a1),
+                 z + (r + 0.24) * math.sin(a1))
+            m.beam(p, q, 0.12, mat_trim, sides=4)
 
 
-def _pointed_window(m, cx, cy, z0, w, h, nx, ny, mat_void, mat_trim, lod):
+def _pointed_window(m, cx, cy, z0, w, h, nx, ny, mat_void, mat_trim, lod,
+                    *, tracery=True):
     tx, ty = -ny, nx
     hw = w * 0.5
-    spring = z0 + h * 0.72
-    off = 0.08
+    spring = z0 + h * 0.70
+    off = 0.09
     pts = [
         (cx - tx * hw + nx * off, cy - ty * hw + ny * off, z0),
         (cx + tx * hw + nx * off, cy + ty * hw + ny * off, z0),
@@ -129,45 +135,61 @@ def _pointed_window(m, cx, cy, z0, w, h, nx, ny, mat_void, mat_trim, lod):
         (cx - tx * hw + nx * off, cy - ty * hw + ny * off, spring),
     ]
     m.add(pts, [(0, 1, 2, 3, 4)], mat_void)
-    if lod == 0:
-        m.beam((cx + nx * 0.12, cy + ny * 0.12, z0),
-               (cx + nx * 0.12, cy + ny * 0.12, z0 + h), 0.16, mat_trim, sides=4)
+    for a, b in ((pts[0], pts[4]), (pts[4], pts[3]), (pts[3], pts[2]),
+                 (pts[2], pts[1])):
+        m.beam((a[0] + nx * 0.06, a[1] + ny * 0.06, a[2] + 0.02),
+               (b[0] + nx * 0.06, b[1] + ny * 0.06, b[2] + 0.02),
+               0.17, mat_trim, sides=4)
+    _sill(m, cx + nx * 0.13, cy + ny * 0.13, z0 - 0.14, w + 0.42, nx, ny,
+          mat_trim)
+    if lod == 0 and tracery:
+        m.beam((cx + nx * 0.15, cy + ny * 0.15, z0 + 0.15),
+               (cx + nx * 0.15, cy + ny * 0.15, spring + 0.30),
+               0.13, mat_trim, sides=4)
+        m.beam((cx - tx * hw + nx * 0.15, cy - ty * hw + ny * 0.15,
+                z0 + h * 0.42),
+               (cx + tx * hw + nx * 0.15, cy + ty * hw + ny * 0.15,
+                z0 + h * 0.42), 0.11, mat_trim, sides=4)
 
 
 def _clock_face(m, cx, cy, cz, r, nx, ny, mat_dial, mat_dark, lod):
     tx, ty = -ny, nx
-    n = (16, 10, 6)[lod]
-    off = 0.10
+    n = (20, 12, 8)[lod]
+    off = 0.11
     pts = [(cx + nx * off + tx * r * math.cos(math.tau * i / n),
             cy + ny * off + ty * r * math.cos(math.tau * i / n),
             cz + r * math.sin(math.tau * i / n)) for i in range(n)]
     m.add(pts, [tuple(range(n))], mat_dial)
     if lod < 2:
-        r2 = r * 0.64
-        pts2 = [(cx + nx * 0.16 + tx * r2 * math.cos(math.tau * i / n),
-                 cy + ny * 0.16 + ty * r2 * math.cos(math.tau * i / n),
-                 cz + r2 * math.sin(math.tau * i / n)) for i in range(n)]
-        m.add(pts2, [tuple(range(n))], mat_dark)
+        for a, b in (((0, -r * 0.72), (0, r * 0.30)),
+                     ((-r * 0.52, 0), (r * 0.44, 0))):
+            p0 = (cx + nx * 0.16 + tx * a[0], cy + ny * 0.16 + ty * a[0],
+                  cz + a[1])
+            p1 = (cx + nx * 0.16 + tx * b[0], cy + ny * 0.16 + ty * b[0],
+                  cz + b[1])
+            m.beam(p0, p1, 0.09, mat_dark, sides=4)
 
 
-def _onion_dome(m, cx, cy, z0, z_top, r_base, r_max, mat, mat_rib, lod):
+def _onion_dome(m, cx, cy, z0, z_top, r_base, mat, mat_rib, mat_orb, lod):
+    """Bulbous Welsche Haube with a narrow neck, ribs, orb and spike."""
     segs = (32, 20, 12)[lod]
-    rings = (14, 9, 6)[lod]
+    rings = (18, 11, 7)[lod]
     h = z_top - z0
+    r_max = r_base * 1.22
     profile = []
     for k in range(rings + 1):
         t = k / rings
         zz = z0 + h * t
-        if t < 0.32:
-            u = t / 0.32
+        if t < 0.42:
+            u = t / 0.42
             rr = r_base + (r_max - r_base) * math.sin(u * math.pi * 0.5)
-        elif t < 0.93:
-            u = (t - 0.32) / 0.61
-            rr = r_max * (math.cos(u * math.pi * 0.49) ** 0.62)
+        elif t < 0.90:
+            u = (t - 0.42) / 0.48
+            rr = r_max * (math.cos(u * math.pi * 0.47) ** 0.66)
         else:
-            u = (t - 0.93) / 0.07
-            r93 = r_max * (math.cos(0.49 * math.pi) ** 0.62)
-            rr = max(0.26, r93 * (1.0 - u) + 0.26 * u)
+            u = (t - 0.90) / 0.10
+            r90 = r_max * (math.cos(0.47 * math.pi) ** 0.66)
+            rr = max(0.20, r90 * (1.0 - u) + 0.20 * u)
         profile.append((zz, rr))
     verts = []
     for zz, rr in profile:
@@ -186,155 +208,334 @@ def _onion_dome(m, cx, cy, z0, z_top, r_base, r_max, mat, mat_rib, lod):
     m.verts.extend(verts)
     m.add_faces(st, faces, mat, smooth=True)
     if lod == 0:
-        for j in range(12):
-            a = math.tau * j / 12
+        for j in range(8):
+            a = math.tau * j / 8
             ca, sa = math.cos(a), math.sin(a)
             pts = [(cx + (rr + 0.05) * ca, cy + (rr + 0.05) * sa, zz)
                    for zz, rr in profile[:-1]]
             for p, q in zip(pts, pts[1:]):
-                m.beam(p, q, 0.12, mat_rib, depth=0.09, sides=4)
+                m.beam(p, q, 0.15, mat_rib, depth=0.10, sides=4)
+    section(m, cx, cy, [(z_top - 0.02, 0.24), (z_top + 0.25, 0.52),
+                        (z_top + 0.55, 0.24)], mat_orb, 10)
+    m.block(cx, cy, z_top + 0.50, 0.18, 0.18, 0.55, mat_rib)
 
 
-def _double_cross(m, cx, cy, z0, z_top, mat, mat_orb, lod):
-    """Vertical mast with two horizontal bars: Alter Peter's patriarchal cross."""
+def _double_cross(m, cx, cy, z0, z_top, mat, lod):
+    """Patriarchal double cross, mast split at each bar so the joint welds."""
     h = z_top - z0
-    m.block(cx, cy, z0, 0.24, 0.24, h, mat)
-    # gilded orb at the base of the cross
-    section(m, cx, cy, [(z0 + 0.3, 0.0), (z0 + 0.3, 0.55), (z0 + 1.1, 0.55),
-                        (z0 + 1.35, 0.0)], mat_orb, 10)
-    # lower bar (long) and upper bar (short)
-    m.block(cx, cy, z0 + h * 0.50, 2.10, 0.16, 0.16, mat)
-    m.block(cx, cy, z0 + h * 0.70, 1.35, 0.16, 0.16, mat)
-    m.block(cx, cy, z0 + h - 0.18, 0.32, 0.32, 0.18, mat, top=(0.0, 0.0))
+    z1 = z0 + h * 0.50
+    z2 = z0 + h * 0.72
+    m.block(cx, cy, z0, 0.24, 0.24, z1 - z0, mat)
+    m.block(cx, cy, z1 + 0.16, 0.24, 0.24, z2 - z1 - 0.16, mat)
+    m.block(cx, cy, z2 + 0.16, 0.24, 0.24, z0 + h - 0.16 - (z2 + 0.16), mat)
+    m.block(cx, cy, z1, 2.10, 0.16, 0.16, mat)
+    m.block(cx, cy, z2, 1.35, 0.16, 0.16, mat)
+    if lod < 2:
+        for dx in (-1.0, 1.0):
+            m.block(cx + dx * 1.02, cy, z1 - 0.11, 0.12, 0.12, 0.38, mat)
+    m.block(cx, cy, z0 + h - 0.16, 0.30, 0.30, 0.16, mat)
+
+
+def _balustrade(m, x0, x1, y0, y1, z, mat_rail, mat_post, lod, *, step=1.9):
+    """Straight parapet rail with posts along one edge."""
+    _box(m, x0, x1, y0, y1, z, z + 0.12, mat_rail)
+    _box(m, x0, x1, y0, y1, z + 0.52, z + 0.62, mat_rail)
+    if lod == 0:
+        if x1 - x0 >= y1 - y0:
+            n = max(2, int((x1 - x0) / step))
+            for i in range(n + 1):
+                x = x0 + (x1 - x0) * i / n
+                m.block(x, 0.5 * (y0 + y1), z + 0.12, 0.16, 0.16, 0.40,
+                        mat_post)
+        else:
+            n = max(2, int((y1 - y0) / step))
+            for i in range(n + 1):
+                y = y0 + (y1 - y0) * i / n
+                m.block(0.5 * (x0 + x1), y, z + 0.12, 0.16, 0.16, 0.40,
+                        mat_post)
+
+
+def _lean_to(m, x_in, x_out, y0, y1, z_low, z_high, mat):
+    """Sloping shed roof: high at x_in (nave wall), low at x_out."""
+    lo = [(x_out, y0, z_low), (x_out, y1, z_low),
+          (x_in, y1, z_high - 0.20), (x_in, y0, z_high - 0.20)]
+    hi = [(x_out, y0, z_low + 0.22), (x_out, y1, z_low + 0.22),
+          (x_in, y1, z_high), (x_in, y0, z_high)]
+    if x_out < x_in:
+        lo.reverse()
+        hi.reverse()
+    m.prism(lo, hi, mat)
+
+
+def _conch(m, cx, cy, z_base, r, segs, mat):
+    """Half-dome roof surface over the eastern (-Y) half of an apse drum."""
+    rings = [(z_base, r), (z_base + r * 0.45, r * 0.82),
+             (z_base + r * 0.78, 0.02)]
+    verts = []
+    for zz, rr in rings:
+        for i in range(segs + 1):
+            a = math.pi + math.pi * i / segs
+            verts.append((cx + rr * math.cos(a), cy + rr * math.sin(a), zz))
+    faces = []
+    for k in range(len(rings) - 1):
+        for i in range(segs):
+            faces.append((k * (segs + 1) + i, k * (segs + 1) + i + 1,
+                          (k + 1) * (segs + 1) + i + 1,
+                          (k + 1) * (segs + 1) + i))
+    st = len(m.verts)
+    m.verts.extend(verts)
+    m.add_faces(st, faces, mat)
+
+
+def _half_drum(m, cx, cy, r, z0, z1, segs, mat):
+    """Half-cylinder apse drum projecting east (-Y) of the choir wall."""
+    verts = []
+    for z in (z0, z1):
+        for i in range(segs + 1):
+            a = math.pi + math.pi * i / segs
+            verts.append((cx + r * math.cos(a), cy + r * math.sin(a), z))
+    stride = segs + 1
+    faces = []
+    for i in range(segs):
+        faces.append((i, i + 1, stride + i + 1, stride + i))
+    # top and bottom caps as fans around the centre
+    for z, base, flip in ((z1, 0, False), (z0, stride, True)):
+        c = len(verts)
+        verts.append((cx, cy, z))
+        for i in range(segs):
+            tri = (c, base + i, base + i + 1)
+            faces.append(tuple(reversed(tri)) if flip else tri)
+    # flat back wall (against the choir face)
+    b = len(verts)
+    verts += [(cx - r, cy, z0), (cx + r, cy, z0), (cx + r, cy, z1),
+              (cx - r, cy, z1)]
+    faces += [(b + 3, b + 2, b + 1, b)]
+    m.add(verts, faces, mat)
+
+
+def _radial_window(m, cx, cy, r, ang, z0, z1, w, mat_void, mat_trim, lod):
+    """Tall window applied to a faceted circular apse wall."""
+    ca, sa = math.cos(ang), math.sin(ang)
+    tx, ty = -sa * (w / 2.0), ca * (w / 2.0)
+    ox, oy = cx + r * ca, cy + r * sa
+    pts = [(ox - tx, oy - ty, z0), (ox + tx, oy + ty, z0),
+           (ox + tx, oy + ty, z1), (ox - tx, oy - ty, z1)]
+    m.add(pts, [(0, 1, 2, 3)], mat_void)
+    for a, b in ((pts[0], pts[1]), (pts[1], pts[2]), (pts[2], pts[3]),
+                 (pts[3], pts[0])):
+        m.beam((a[0] + ca * 0.06, a[1] + sa * 0.06, a[2] + 0.02),
+               (b[0] + ca * 0.06, b[1] + sa * 0.06, b[2] + 0.02),
+               0.15, mat_trim, sides=4)
 
 
 def build(m, lod):
-    plaster = material("AlterPeterPlaster", (0.80, 0.77, 0.68), 0.90)
-    plaster_d = material("AlterPeterPlasterShade", (0.66, 0.63, 0.55), 0.93)
-    brick = material("AlterPeterBrick", (0.52, 0.29, 0.21), 0.92)
-    brick_d = material("AlterPeterBrickDark", (0.42, 0.23, 0.17), 0.94)
-    trim = material("AlterPeterStoneTrim", (0.70, 0.67, 0.58), 0.88)
-    roof = material("AlterPeterTileRoof", (0.44, 0.19, 0.115), 0.93)
-    roof_d = material("AlterPeterDarkRoof", (0.12, 0.14, 0.13), 0.93)
-    copper = material("AlterPeterCopper", (0.13, 0.20, 0.17), 0.80, 0.15)
-    copper_rib = material("AlterPeterCopperRib", (0.09, 0.14, 0.12), 0.78, 0.20)
-    void = material("AlterPeterWindowVoid", (0.028, 0.030, 0.034), 0.97)
-    dial = material("AlterPeterClockDial", (0.86, 0.84, 0.76), 0.80)
-    dial_dark = material("AlterPeterClockDark", (0.08, 0.08, 0.08), 0.85)
-    gold = material("AlterPeterGilt", (0.56, 0.43, 0.18), 0.55, 0.45)
+    plaster = material("AlterPeterPlaster", (0.395, 0.378, 0.335), 0.90)
+    plaster_d = material("AlterPeterPlasterShade", (0.305, 0.292, 0.258), 0.93)
+    trim = material("AlterPeterStoneTrim", (0.415, 0.398, 0.360), 0.88)
+    trim_d = material("AlterPeterStoneShade", (0.335, 0.320, 0.288), 0.90)
+    brick = material("AlterPeterBrick", (0.285, 0.140, 0.094), 0.92)
+    brick_d = material("AlterPeterBrickDark", (0.215, 0.108, 0.074), 0.94)
+    roof = material("AlterPeterTileRoof", (0.330, 0.138, 0.078), 0.93)
+    roof_d = material("AlterPeterDarkRoof", (0.115, 0.125, 0.115), 0.92)
+    copper = material("AlterPeterCopper", (0.085, 0.155, 0.128), 0.78, 0.15)
+    copper_rib = material("AlterPeterCopperRib", (0.060, 0.112, 0.092), 0.76,
+                          0.20)
+    void = material("AlterPeterWindowVoid", (0.026, 0.028, 0.032), 0.97)
+    dial = material("AlterPeterClockDial", (0.405, 0.350, 0.150), 0.55, 0.45)
+    dial_dark = material("AlterPeterClockDark", (0.055, 0.050, 0.038), 0.85)
+    gold = material("AlterPeterGilt", (0.520, 0.400, 0.160), 0.42, 0.62)
 
     # Hidden below-grade plan fill: matches the OSM ring for the plan check only.
-    _ring_prism(m, RING, BASE, BASE + 1.0, brick_d)
+    _ring_prism(m, RING, BASE + 0.2, BASE + 0.8, brick_d)
 
     # ---- 1. Nave (x -15..+15, y -20..+27), side chapels and buttresses ----
     nx0, nx1 = -15.0, 15.0
     ny0, ny1 = -20.0, 27.0
-    _box(m, nx0 - 0.8, nx1 + 0.8, ny0 - 0.6, ny1 + 0.6, BASE, 2.2, plaster_d)
+    _box(m, nx0 - 0.85, nx1 + 0.85, ny0 - 0.04, ny1 + 0.65, BASE, 2.2,
+         plaster_d)
     _box(m, nx0, nx1, ny0, ny1, 2.2, 18.0, plaster)
-    # side chapels project between the buttresses
-    for sy0, sy1 in ((-17.0, -9.5), (-7.0, 0.5), (2.0, 9.5), (11.0, 18.5), (20.0, 25.5)):
-        _box(m, nx1 - 1.4, nx1 + 1.3, sy0, sy1, 2.2, 12.8, plaster)
-        _box(m, nx0 - 1.3, nx0 + 1.4, sy0, sy1, 2.2, 12.8, plaster)
-    # buttresses and a stone plinth band
+
+    chapel_bays = ((-18.2, -11.3), (-10.7, -3.3), (-2.7, 4.7),
+                   (5.3, 12.7), (13.3, 20.7), (21.3, 25.8))
+    for sy0, sy1 in chapel_bays:
+        for sgn in (-1, 1):
+            x_in = sgn * 15.0
+            x_out = sgn * 16.35
+            if sgn > 0:
+                _box(m, x_in, x_out, sy0, sy1, 2.2, 12.8, plaster)
+            else:
+                _box(m, x_out, x_in, sy0, sy1, 2.2, 12.8, plaster)
+            _lean_to(m, x_in, x_out + sgn * 0.26, sy0 - 0.2, sy1 + 0.2,
+                     12.95, 14.55, roof)
+            _box(m, x_out - 0.16, x_out + 0.16, sy0 - 0.15, sy1 + 0.15,
+                 12.8, 13.65, trim_d)
+            if lod < 2:
+                _pointed_window(m, sgn * 16.36, 0.5 * (sy0 + sy1), 3.0, 1.95,
+                                5.6, sgn, 0.0, void, trim, lod)
+
     for yy in (-18.5, -11.0, -3.0, 5.0, 13.0, 21.0, 26.0):
         for sgn in (-1, 1):
-            x = sgn * 16.1
-            _box(m, x - 0.75, x + 0.75, yy - 0.75, yy + 0.75, 2.2, 17.6, trim)
-    _box(m, nx0 - 0.25, nx1 + 0.25, ny0 - 0.25, ny1 + 0.25, 2.2, 2.8, trim)
-    # clerestory round windows and lower side windows
-    if lod < 2:
-        for yy in (-14.5, -6.5, 1.5, 9.5, 17.5, 24.0):
-            for nx, sgn in ((-1.0, -1), (1.0, 1)):
-                _round_window(m, sgn * 16.35, yy, 10.8, 1.25, nx, 0.0,
-                              void, trim, lod)
-                _pointed_window(m, sgn * 15.0, yy, 3.2, 1.6, 5.6, nx, 0.0,
-                                void, trim, lod)
-    # steep red-tile Gothic nave roof (ridge along Y)
+            x = sgn * 16.15
+            _box(m, x - 0.80, x + 0.80, yy - 0.80, yy + 0.80, 2.0, 8.4, trim)
+            _box(m, x - 0.58, x + 0.58, yy - 0.58, yy + 0.58, 8.4, 15.4, trim)
+            _box(m, x - 0.44, x + 0.44, yy - 0.44, yy + 0.44, 15.4, 17.3,
+                 trim_d)
+            m.block(x, yy, 17.3, 0.95, 0.95, 0.55, trim, top=(0.30, 0.30))
+    _box(m, nx0 - 0.28, nx1 + 0.28, ny0 - 0.10, ny1 + 0.28, 1.85, 3.05, trim)
+    _box(m, nx0 - 0.42, nx1 + 0.42, ny0 - 0.42, ny1 + 0.42, 17.55, 18.15,
+         trim_d)
+
+
     _gable_roof_y(m, nx0 - 0.35, nx1 + 0.35, ny0 - 0.35, ny1 + 0.35,
-                  18.0, 27.6, roof, plaster)
+                  18.0, 27.6, roof, plaster, crest=trim_d)
+    if lod == 0:
+        for yy in (-15.0, -8.0, -1.0, 6.0, 13.0, 20.0):
+            for sgn in (-1, 1):
+                dx = sgn * 6.6
+                _box(m, dx - 0.95, dx + 0.95, yy - 1.05, yy + 1.05,
+                     22.5, 24.5, plaster_d)
+                m.block(dx, yy, 24.5, 2.0, 2.2, 1.1, roof, top=(0.2, 1.0))
+                _box(m, dx + sgn * 0.92, dx + sgn * 1.00, yy - 0.55, yy + 0.55,
+                     23.1, 24.1, void)
 
     # ---- 2. Three-conch brick choir at the east (-Y) end ----
     cx0, cx1 = -15.0, 15.0
     cy0, cy1 = -30.0, -20.0
-    _box(m, cx0 - 0.9, cx1 + 0.9, cy0 - 0.7, cy1 + 0.5, BASE, 2.2, brick_d)
-    _box(m, cx0, cx1, cy0, cy1, 2.2, 16.2, brick)
-    _box(m, cx0 - 0.25, cx1 + 0.25, cy0 - 0.25, cy1 + 0.25, 2.2, 2.8, trim)
-    # central polygonal apse
-    section(m, 0.0, -30.0, [(2.2, 7.9), (16.2, 7.9)], brick, 8, math.pi / 8.0)
-    # two side conches
+    _box(m, cx0 - 0.95, cx1 + 0.95, cy0 - 0.75, cy1 + 0.04, BASE + 0.1, 2.0,
+         brick_d)
+    _box(m, cx0, cx1, cy0, cy1, 2.0, 16.2, brick)
+    _box(m, cx0 - 0.34, cx1 + 0.34, cy0 - 0.30, cy1 - 0.08, 1.95, 2.90, trim)
+    drum = (16, 12, 10)[lod]
+    _half_drum(m, 0.0, -30.0, 7.9, 2.0, 16.2, drum, brick)
     for sx in (-10.5, 10.5):
-        section(m, sx, -30.5, [(2.2, 4.4), (14.6, 4.4)], brick, 10)
-    # three half-dome roofs over the conches
-    _half_dome(m, 0.0, -31.0, 16.2, 7.7, roof_d, segs=16, hscale=0.70)
+        _half_drum(m, sx, -30.5, 4.4, 2.0, 14.6, drum, brick)
+    _half_drum(m, 0.0, -29.95, 8.35, 15.9, 16.5, drum, brick_d)
     for sx in (-10.5, 10.5):
-        _half_dome(m, sx, -31.0, 14.6, 4.2, roof_d, segs=12, hscale=0.70)
+        _half_drum(m, sx, -30.45, 4.85, 14.3, 14.9, drum, brick_d)
+    # stepped corner buttresses on the choir's east corners
+    for sx in (-15.3, 15.3):
+        _box(m, sx - 0.5, sx + 0.5, -30.6, -29.0, 2.2, 6.8, brick)
+        _box(m, sx - 0.38, sx + 0.38, -30.4, -29.2, 6.8, 12.6, brick)
+        _box(m, sx - 0.26, sx + 0.26, -30.2, -29.4, 12.6, 15.4, brick_d)
+    _conch(m, 0.0, -30.0, 16.0, 7.9, drum, roof_d)
+    _conch(m, -10.5, -30.5, 14.4, 4.4, drum, roof_d)
+    _conch(m, 10.5, -30.5, 14.4, 4.4, drum, roof_d)
     if lod < 2:
-        for sx in (-10.5, 0.0, 10.5):
-            _pointed_window(m, sx, -37.4, 6.0, 1.7, 6.2, 0.0, -1.0,
-                            void, trim, lod)
+        for k in (-1, 0, 1):
+            ang = -0.5 * math.pi + 0.40 * k
+            _radial_window(m, 0.0, -30.0, 7.90 * math.cos(math.pi / drum),
+                           ang, 5.6, 12.2, 2.1, void, trim, lod)
+        for sx in (-10.5, 10.5):
+            for k in (-1, 0, 1):
+                ang = -0.5 * math.pi + 0.36 * k
+                _radial_window(m, sx, -30.5, 4.45 * math.cos(math.pi / drum),
+                               ang, 6.0, 11.8, 1.3, void, trim, lod)
+        for sx in (-15.09, 15.09):
+            _pointed_window(m, sx, -25.2, 6.4, 1.6, 6.0,
+                            1.0 if sx > 0 else -1.0, 0.0, void, trim, lod)
 
     # ---- 3. West front block and the two early-Gothic tower stumps ----
-    _box(m, -13.0, 13.0, 26.5, 31.5, BASE, 2.2, plaster_d)
-    _box(m, -13.0, 13.0, 26.5, 31.5, 2.2, 20.5, plaster)
-    _gable_roof_y(m, -13.2, 13.2, 26.5, 31.6, 20.5, 26.0, roof, plaster)
+    _box(m, -13.0, 13.0, ny1 + 0.65, 31.6, BASE, 2.4, plaster_d)
+    _box(m, -13.0, 13.0, 26.5, 31.5, 2.4, 20.5, plaster)
+    _gable_roof_y(m, -13.2, 13.2, 26.62, 31.6, 20.5, 26.0, roof, plaster,
+                  crest=trim_d)
+    for sx in (-11.6, -6.0, 6.0, 11.6):
+        _box(m, sx - 0.55, sx + 0.55, 31.45, 32.05, 2.2, 19.6, trim)
+        _box(m, sx - 0.70, sx + 0.70, 31.40, 32.15, 19.6, 20.1, trim_d)
+    _box(m, -13.3, 13.3, 31.45, 31.95, 19.9, 20.6, trim_d)
+    _box(m, -2.0, 2.0, 31.45, 32.05, 2.2, 8.4, void)
+    for k in range(3):
+        yy = 32.10 + 0.10 * k
+        top = 8.10 + 0.06 * k
+        inner = 1.58 - 0.06 * k
+        z0 = 2.2 + 0.04 * k
+        _box(m, -2.35 - 0.28 * k, -inner, yy, yy + 0.28, z0, top, trim)
+        _box(m, inner, 2.35 + 0.28 * k, yy, yy + 0.28, z0, top, trim)
+        m.block(0.0, yy + 0.14, top - 0.05, 4.9 + 0.56 * k, 0.40, 0.55, trim)
+    m.block(0.0, 32.0, 8.55, 3.9, 0.5, 1.0, trim_d, top=(2.4, 0.45))
+    _round_window(m, 0.0, 32.02, 13.4, 1.35, 0.0, 1.0, void, trim, lod)
+    m.block(0.0, 31.75, 26.0, 0.30, 0.30, 1.32, trim_d)
+    m.block(0.0, 31.75, 27.44, 0.30, 0.30, 0.96, trim_d)
+    m.block(0.0, 31.75, 27.30, 1.10, 0.16, 0.16, trim_d)
+    m.block(0.0, 31.75, 27.18, 0.62, 0.42, 0.40, trim_d)
     for sx in (-9.8, 9.8):
-        _box(m, sx - 2.3, sx + 2.3, 26.8, 31.2, 2.2, 29.0, plaster)
+        _box(m, sx - 2.3, sx + 2.3, 26.8, 31.2, 2.5, 29.0, plaster)
         _box(m, sx - 2.55, sx + 2.55, 26.55, 31.45, 28.3, 29.1, trim)
-    # west portal, framed by small polygonal corner turrets
-    _box(m, -1.8, 1.8, 31.4, 32.0, 2.2, 8.0, void)
-    _box(m, -2.15, 2.15, 31.35, 32.05, 7.8, 8.7, trim)
+        section(m, sx, 29.0, [(29.0, 2.5), (29.6, 2.35), (30.4, 1.7)], brick,
+                8, math.pi / 8.0)
+        m.beam((sx, 29.0, 30.3), (sx, 29.0, 31.2), 0.14, trim_d, sides=4)
     for sx in (-5.2, 5.2):
-        section(m, sx, 31.8, [(2.2, 1.25), (17.0, 1.25)], trim, 8, math.pi / 8.0)
+        section(m, sx, 31.8, [(2.0, 1.25), (17.0, 1.25)], trim, 8,
+                math.pi / 8.0)
         section(m, sx, 31.8, [(17.0, 1.15), (18.6, 0.55)], copper, 8,
                 math.pi / 8.0)
 
     # ---- 4. Alter Peter tower (91 m total apex) ----
     tx, ty = 0.0, 35.4
-    # battered white-plaster shaft to the 57 m gallery
-    _box(m, tx - 7.0, tx + 7.0, ty - 7.0, ty + 7.0, BASE, 1.5, plaster_d)
-    _box(m, tx - 6.3, tx + 6.3, ty - 6.3, ty + 6.3, 1.5, 57.0, plaster)
-    # corner pilasters and string courses
+    _box(m, tx - 7.05, tx + 7.05, ty - 7.05, ty + 7.05, BASE + 0.5, 1.5,
+         plaster_d)
+    _box(m, tx - 6.8, tx + 6.8, ty - 6.8, ty + 6.8, 1.5, 3.4, plaster_d)
+    _box(m, tx - 6.3, tx + 6.3, ty - 6.3, ty + 6.3, 3.4, 57.0, plaster)
+    _pointed_window(m, tx, ty + 6.34, 3.9, 2.2, 6.2, 0.0, 1.0, void, trim, lod,
+                    tracery=False)
     for sx in (-1, 1):
         for sy in (-1, 1):
-            _box(m, tx + sx * 6.3 - 0.55, tx + sx * 6.3 + 0.55,
-                 ty + sy * 6.3 - 0.55, ty + sy * 6.3 + 0.55, 1.5, 56.4, trim)
-    for zz in (14.0, 28.0, 42.0, 55.6):
-        _box(m, tx - 6.55, tx + 6.55, ty - 6.55, ty + 6.55, zz, zz + 0.7, trim)
-    # gallery at 57 m with balustrade posts
-    _box(m, tx - 7.1, tx + 7.1, ty - 7.1, ty + 7.1, 57.0, 57.7, trim)
+            _box(m, tx + sx * 6.3 - 0.58, tx + sx * 6.3 + 0.58,
+                 ty + sy * 6.3 - 0.58, ty + sy * 6.3 + 0.58, 2.8, 56.4, trim)
+    for zz in (6.0, 14.0, 28.0, 42.0, 50.0, 55.6):
+        _box(m, tx - 6.48, tx + 6.48, ty - 6.48, ty + 6.48, zz, zz + 0.7, trim)
     if lod < 2:
-        for i in range(12):
-            a = math.tau * i / 12
-            bx, by = tx + 6.9 * math.cos(a), ty + 6.9 * math.sin(a)
-            m.block(bx, by, 57.7, 0.30, 0.30, 0.95, trim)
-        _box(m, tx - 7.2, tx + 7.2, ty - 7.2, ty + 7.2, 58.65, 59.05, trim)
-        # sound openings on the shaft just below the gallery
-        for nx, ny in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-            _pointed_window(m, tx + nx * 6.3, ty + ny * 6.3, 49.0, 2.0, 6.6,
-                            nx, ny, void, trim, lod)
-    # square belfry stage, slightly set back
-    _box(m, tx - 5.6, tx + 5.6, ty - 5.6, ty + 5.6, 57.7, 72.6, plaster)
-    _box(m, tx - 5.85, tx + 5.85, ty - 5.85, ty + 5.85, 72.0, 72.8, trim)
-    if lod < 2:
-        for nx, ny in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-            _clock_face(m, tx + nx * 5.6, ty + ny * 5.6, 66.0, 2.1, nx, ny,
-                        dial, dial_dark, lod)
-            _pointed_window(m, tx + nx * 5.6, ty + ny * 5.6, 60.4, 2.4, 7.6,
-                            nx, ny, void, trim, lod)
-    # octagonal lantern, onion dome and double cross
-    section(m, tx, ty, [(72.6, 4.6), (73.2, 4.2), (78.4, 4.2), (79.0, 3.5)],
+        for zz0, hh in ((16.0, 6.0), (30.0, 6.4), (44.0, 5.6)):
+            for nx, ny in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                _pointed_window(m, tx + nx * 6.34, ty + ny * 6.34, zz0, 1.5, hh,
+                                nx, ny, void, trim, lod)
+    # corbelled gallery at 57 m with a balustrade
+    for i in range(24):
+        a = math.tau * i / 24
+        m.block(tx + 6.5 * math.cos(a), ty + 6.5 * math.sin(a), 55.7,
+                0.55, 0.55, 1.15, trim_d)
+    m.block(tx, ty, 57.0, 12.3, 12.3, 0.75, trim, top=(14.6, 14.6))
+    _balustrade(m, tx - 7.05, tx + 7.05, ty - 7.05, ty - 6.85, 57.75,
+                trim, trim_d, lod, step=1.6)
+    _balustrade(m, tx - 7.05, tx + 7.05, ty + 6.85, ty + 7.05, 57.75,
+                trim, trim_d, lod, step=1.6)
+    _balustrade(m, tx - 7.05, tx - 6.85, ty - 7.05, ty + 7.05, 57.75,
+                trim, trim_d, lod, step=1.6)
+    _balustrade(m, tx + 6.85, tx + 7.05, ty - 7.05, ty + 7.05, 57.75,
+                trim, trim_d, lod, step=1.6)
+    # square belfry stage with arched louvres and gilded dials
+    _box(m, tx - 5.6, tx + 5.6, ty - 5.6, ty + 5.6, 57.75, 72.6, plaster)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            _box(m, tx + sx * 5.6 - 0.5, tx + sx * 5.6 + 0.5,
+                 ty + sy * 5.6 - 0.5, ty + sy * 5.6 + 0.5, 57.2, 72.3, trim_d)
+    for zz in (58.1, 71.9):
+        _box(m, tx - 5.85, tx + 5.85, ty - 5.85, ty + 5.85, zz, zz + 0.55, trim)
+    for nx, ny in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+        cx = tx + nx * 5.62
+        cy = ty + ny * 5.62
+        txv, tyv = -ny, nx
+        for s in (-1.6, 1.6):
+            _pointed_window(m, cx + txv * s, cy + tyv * s, 58.9, 1.9, 7.2,
+                            nx, ny, void, trim, lod, tracery=False)
+        if lod < 2:
+            _clock_face(m, cx, cy, 69.4, 1.9, nx, ny, dial, dial_dark, lod)
+    # octagonal lantern with dials, openings and a cornice
+    section(m, tx, ty, [(72.61, 4.75), (72.75, 4.6), (79.0, 4.6), (79.6, 3.9)],
             plaster, 8, math.pi / 8.0)
-    for zz in (73.4, 78.2):
-        section(m, tx, ty, [(zz, 4.45), (zz + 0.45, 4.45)], trim, 8,
-                math.pi / 8.0)
+    section(m, tx, ty, [(72.9, 4.9), (73.5, 4.9)], trim, 8, math.pi / 8.0)
+    section(m, tx, ty, [(78.9, 4.75), (79.45, 4.75)], trim, 8, math.pi / 8.0)
     if lod < 2:
-        for i in range(8):
-            a = math.tau * i / 8
+        for k in range(8):
+            a = math.tau * k / 8 + math.pi / 8.0
             nx, ny = math.cos(a), math.sin(a)
-            _pointed_window(m, tx + nx * 4.2, ty + ny * 4.2, 74.2, 1.05, 3.2,
-                            nx, ny, void, trim, lod)
-    _onion_dome(m, tx, ty, 79.0, 87.2, 3.35, 4.35, copper, copper_rib, lod)
-    _double_cross(m, tx, ty, 87.2, 91.0, copper_rib, gold, lod)
+            if lod == 0:
+                _clock_face(m, tx + 4.58 * nx, ty + 4.58 * ny, 74.2, 0.90,
+                            nx, ny, dial, dial_dark, lod)
+            _pointed_window(m, tx + 4.56 * nx, ty + 4.56 * ny, 75.0, 1.3, 3.3,
+                            nx, ny, void, trim, lod, tracery=False)
+    _onion_dome(m, tx, ty, 79.6, 87.0, 4.05, copper, copper_rib, gold, lod)
+    _double_cross(m, tx, ty, 87.7, 91.0, copper_rib, lod)
 
 
 if __name__ == "__main__":

@@ -1,4 +1,16 @@
-"""Author Boyen Fortress (Twierdza Boyen), Gizycko (mid-June 1944 intact state)."""
+"""Author Boyen Fortress (Twierdza Boyen), Gizycko (mid-June 1944 intact state).
+
+Wave 43G (model-only): inside the unchanged OSM Carnot-wall ring way/175612582,
+the baked 25 m geodetic seating, single-contact origin and 662.97 x 627.332 m
+frame the six-bastion star fortress gains loopholed brick Carnot walls with
+shallow buttresses, bastion watchrooms and moat caponiers with artillery
+embrasures, a raised turf parapet with traverses on the terreplein, two arched
+brick gatehouses (the mapped Gizycko gate and an estimated Ketrzyn gate on the
+south-west curtain), and the 18 interior barracks/arsenal/granaries/halls/
+shelters with multi-pane windows, pale stone lintels and sills, brick cornices,
+chimneys and pitched clay-tile roofs. All masonry is seated on the baked
+terrain grid so nothing floats.
+"""
 
 from __future__ import annotations
 
@@ -24,6 +36,8 @@ CAPONIER_IDX = (4, 12, 20, 35, 47, 58)
 
 # All 18 pinned OSM interior buildings (barracks, arsenal, granaries, workshops, casemates, gate).
 BUILDINGS = [('way/244325967', 'barracks', [(273.6, 2.52), (248.97, 40.76), (238.56, 56.92), (219.89, 44.93), (254.93, -9.48)]), ('way/244325978', 'arsenal', [(-27.76, -44.31), (-23.82, -28.36), (-102.94, -8.62), (-106.89, -24.58)]), ('way/244325966', 'barracks', [(115.47, 224.37), (92.78, 230.21), (76.97, 168.19), (99.68, 162.36)]), ('way/244325973', 'barracks', [(-160.1, -43.78), (-158.06, -21.42), (-194.82, -17.99), (-194.47, -14.1), (-200.95, -13.49), (-201.37, -18.08), (-246.06, -13.9), (-247.79, -32.76), (-245.27, -32.99), (-245.53, -35.79)]), ('way/601390594', 'shelter', [(-5.33, -132.75), (-5.16, -144.41), (-18.57, -144.57), (-18.72, -133.56), (-33.3, -133.76), (-32.88, -162.22), (-17.14, -162.02), (-17.29, -151.33), (-5.12, -151.18), (-4.96, -162.1), (10.31, -161.91), (9.87, -132.57)]), ('way/601390597', 'shelter', [(156.38, -259.25), (159.43, -266.91), (171.99, -260.31), (179.92, -251.22), (183.41, -244.08), (184.82, -234.47), (183.84, -227.49), (179.5, -218.16), (174.13, -212.13), (169.12, -217.66), (173.71, -223.79), (174.73, -227.78), (175.94, -232.08), (175.85, -235.99), (174.75, -242.3), (171.75, -247.57), (169.2, -250.87), (165.05, -254.28)]), ('way/601390578', 'shelter', [(-64.57, -236.28), (-63.85, -249.87), (-53.19, -249.34), (32.76, -245.0), (36.57, -244.8), (35.85, -231.21), (24.63, -231.78), (-51.12, -235.6)]), ('way/601390592', 'shelter', [(-37.92, -211.82), (-37.27, -228.08), (17.12, -226.03), (16.47, -209.76)]), ('way/601390593', 'shelter', [(29.7, -262.21), (38.52, -282.73), (48.57, -284.64), (47.16, -274.1), (40.0, -259.21)]), ('way/244325970', 'hall', [(-20.17, 50.91), (-34.59, 54.52), (-45.97, 8.62), (-31.54, 5.01)]), ('way/244325968', 'hall', [(1.63, 69.94), (25.27, 63.77), (28.44, 76.03), (4.8, 82.2)]), ('way/244325972', 'hall', [(-66.33, 13.58), (-55.15, 56.9), (-63.58, 59.1), (-74.76, 15.77)]), ('way/244325975', 'granary', [(115.03, -56.2), (123.84, -61.99), (136.73, -42.38), (127.92, -36.58)]), ('way/256784580', 'hall', [(-37.18, 69.28), (-43.73, 76.88), (-56.29, 66.04), (-49.74, 58.45)]), ('way/692610138', 'granary', [(137.18, -78.81), (122.53, -72.74), (114.94, -91.11), (129.59, -97.19)]), ('way/692610142', 'gate', [(286.79, 114.88), (282.11, 113.91), (269.39, 109.58), (267.72, 109.0), (269.34, 102.86), (271.28, 96.45), (272.62, 96.88), (276.97, 98.27), (288.75, 101.7), (291.07, 103.28), (291.73, 104.7), (292.5, 106.02), (292.98, 108.07), (292.73, 110.04), (292.15, 111.5), (290.56, 113.21), (289.04, 114.19)]), ('way/244325979', 'hall', [(-163.68, -10.95), (-117.72, 18.58), (-124.69, 29.41), (-127.5, 27.6), (-129.28, 30.37), (-172.44, 2.63)]), ('way/1175287866', 'hall', [(28.79, -156.09), (34.38, -138.1), (27.17, -135.83), (21.64, -153.88)])]
+
+
 
 
 def _terr(x: float, y: float) -> float:
@@ -66,25 +80,20 @@ def _inward_offsets(ring: list[tuple[float, float]]) -> list[tuple[float, float,
     return out
 
 
-def _offset_pt(ring: list[tuple[float, float]], miters: list[tuple[float, float, float]],
-               i: int, dist: float) -> tuple[float, float]:
+def _offset_pt(ring, miters, i: int, dist: float) -> tuple[float, float]:
     x, y = ring[i]
     mx, my, sc = miters[i]
     return x + mx * sc * dist, y + my * sc * dist
 
 
-def _strip_quad(m: Mesh, pts_a: list[tuple[float, float, float]],
-                pts_b: list[tuple[float, float, float]], mat) -> None:
-    """Stitch closed loop of quads between 3D rings pts_a -> pts_b (CCW top)."""
+def _strip_quad(m: Mesh, pts_a, pts_b, mat) -> None:
     n = len(pts_a)
     for i in range(n):
         j = (i + 1) % n
         m.add([pts_a[i], pts_a[j], pts_b[j], pts_b[i]], [(0, 1, 2, 3)], mat)
 
 
-def _extrude_wall_loop(m: Mesh, outer: list[tuple[float, float]],
-                       inner: list[tuple[float, float]],
-                       z_lo: list[float], z_hi: list[float], mat) -> None:
+def _extrude_wall_loop(m: Mesh, outer, inner, z_lo, z_hi, mat) -> None:
     n = len(outer)
     for i in range(n):
         j = (i + 1) % n
@@ -99,32 +108,159 @@ def _extrude_wall_loop(m: Mesh, outer: list[tuple[float, float]],
         m.prism(lo, hi, mat)
 
 
-def _build_perimeter(m: Mesh, lod: int, stone, brick, tile, turf) -> None:
+def _ring_ccw(ring) -> bool:
+    area = 0.0
+    for i in range(len(ring)):
+        x0, y0 = ring[i]
+        x1, y1 = ring[(i + 1) % len(ring)]
+        area += x0 * y1 - x1 * y0
+    return area > 0
+
+
+def _edge_outward(p0, p1, ccw):
+    ux, uy = p1[0] - p0[0], p1[1] - p0[1]
+    ll = math.hypot(ux, uy) or 1.0
+    ux, uy = ux / ll, uy / ll
+    if ccw:
+        return ux, uy, uy, -ux
+    return ux, uy, -uy, ux
+
+
+def _oriented_box(m, cx, cy, ux, uy, ox, oy, z0, h, width, depth, mat):
+    """Box with `width` along the edge tangent and `depth` along the outward normal."""
+    def ring(z):
+        return [(cx + ux * a * width / 2 + ox * b * depth / 2,
+                 cy + uy * a * width / 2 + oy * b * depth / 2, z)
+                for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    m.prism(ring(z0), ring(z0 + h), mat)
+
+
+def _flat_quad(m, px, py, ux, uy, ox, oy, z0, z1, w, mat, off=0.06):
+    """Outward-facing applied plate (normal = outward) at an offset off."""
+    ax = px + ox * off
+    ay = py + oy * off
+    hw = w / 2
+    m.add([(ax - ux * hw, ay - uy * hw, z0),
+           (ax - ux * hw, ay - uy * hw, z1),
+           (ax + ux * hw, ay + uy * hw, z1),
+           (ax + ux * hw, ay + uy * hw, z0)],
+          [(0, 1, 2, 3)], mat)
+
+
+def _wall_embrasures(m, outer_ring, ccw, terrains, levels, sill, dark, trim):
+    """Loopholes distributed along the Carnot wall's outer face."""
+    n = len(outer_ring)
+    for i in range(n):
+        j = (i + 1) % n
+        p0, p1 = outer_ring[i], outer_ring[j]
+        ux, uy, ox, oy = _edge_outward(p0, p1, ccw)
+        L = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
+        count = max(1, int(L / 10.0))
+        for k in range(count):
+            t = (k + 0.5) / count
+            px = p0[0] + (p1[0] - p0[0]) * t
+            py = p0[1] + (p1[1] - p0[1]) * t
+            tz = terrains[i] * (1.0 - t) + terrains[j] * t
+            z0 = tz + levels[0]
+            z1 = tz + levels[1]
+            _flat_quad(m, px, py, ux, uy, ox, oy, z0, z1, 0.85, dark)
+            _oriented_box(m, px - ox * 0.02, py - oy * 0.02, ux, uy, ox, oy,
+                          z0 - sill, sill, 1.15, 0.24, trim)
+
+
+def _parapet(m, base_ring, miters, terrains, turf, traverse):
+    """Raised turf parapet on the terreplein crest with periodic traverses."""
+    n = len(base_ring)
+    inner_base = [(*_offset_pt(base_ring, miters, i, 12.1), terrains[i] + 8.58)
+                  for i in range(n)]
+    crest = [(*_offset_pt(base_ring, miters, i, 11.4), terrains[i] + 9.55)
+             for i in range(n)]
+    outer_base = [(*_offset_pt(base_ring, miters, i, 10.45), terrains[i] + 8.58)
+                  for i in range(n)]
+    _strip_quad(m, inner_base, crest, turf)
+    _strip_quad(m, crest, outer_base, turf)
+    # traverses (cross banks) every fifth ring vertex
+    for i in range(0, n, 5):
+        if miters[i][2] > 1.08:
+            continue
+        j = (i + 1) % n
+        p0, p1 = base_ring[i], base_ring[j]
+        ux, uy, ox, oy = _edge_outward(p0, p1, True)
+        cx, cy = _offset_pt(base_ring, miters, i, 12.5)
+        tz = terrains[i]
+        _oriented_box(m, cx, cy, ux, uy, ox, oy, tz + 8.55, 0.75, 1.8, 3.4,
+                      traverse)
+
+
+def _window_row(m, pts, z_levels, dark, trim, ccw, *, spacing=3.6, w=1.05,
+                h=1.65):
+    n = len(pts)
+    for i in range(n):
+        j = (i + 1) % n
+        p0, p1 = pts[i], pts[j]
+        ux, uy, ox, oy = _edge_outward(p0, p1, ccw)
+        L = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
+        if L < 2.6:
+            continue
+        count = max(1, int(L / spacing))
+        for k in range(count):
+            t = (k + 0.55) / count
+            px = p0[0] + (p1[0] - p0[0]) * t
+            py = p0[1] + (p1[1] - p0[1]) * t
+            for z0 in z_levels:
+                _flat_quad(m, px, py, ux, uy, ox, oy, z0, z0 + h, w, dark,
+                           0.10)
+                _oriented_box(m, px + ox * 0.04, py + oy * 0.04, ux, uy, ox, oy,
+                              z0 - 0.18, 0.18, w + 0.36, 0.18, trim)
+                _oriented_box(m, px + ox * 0.04, py + oy * 0.04, ux, uy, ox, oy,
+                              z0 + h, 0.16, w + 0.30, 0.16, trim)
+
+
+def _build_perimeter(m: Mesh, lod: int, stone, brick, brick_d, tile, turf,
+                     trim, dark) -> None:
     miters = _inward_offsets(STAR_RING)
     n = len(STAR_RING)
     tz = [_terr(x, y) for x, y in STAR_RING]
+    ccw = _ring_ccw(STAR_RING)
 
-    # 1. Fieldstone foundation plinth + Prussian red-brick Carnot wall + tile coping.
+    # 1. Fieldstone foundation plinth + Prussian red-brick Carnot wall + coping.
     p_out = [_offset_pt(STAR_RING, miters, i, -1.2) for i in range(n)]
     p_in = [_offset_pt(STAR_RING, miters, i, 0.9) for i in range(n)]
-    _extrude_wall_loop(m, p_out, p_in, [z - 8.0 for z in tz], [z + 1.8 for z in tz], stone)
+    _extrude_wall_loop(m, p_out, p_in, [z - 8.0 for z in tz],
+                       [z + 1.8 for z in tz], stone)
 
     w_out = [_offset_pt(STAR_RING, miters, i, -0.95) for i in range(n)]
     w_in = [_offset_pt(STAR_RING, miters, i, 0.75) for i in range(n)]
-    _extrude_wall_loop(m, w_out, w_in, [z + 1.8 for z in tz], [z + 5.8 for z in tz], brick)
+    _extrude_wall_loop(m, w_out, w_in, [z + 1.8 for z in tz],
+                       [z + 5.8 for z in tz], brick)
+
+    # shallow brick buttresses on the outer face
+    for i in range(0, n, 3):
+        j = (i + 1) % n
+        p0, p1 = STAR_RING[i], STAR_RING[j]
+        ux, uy, ox, oy = _edge_outward(p0, p1, ccw)
+        bx, by = _offset_pt(STAR_RING, miters, i, -1.05)
+        _oriented_box(m, bx, by, ux, uy, ox, oy, tz[i] + 1.6, 3.9, 1.15, 0.55,
+                      brick)
+        _oriented_box(m, bx - ox * 0.02, by - oy * 0.02, ux, uy, ox, oy,
+                      tz[i] + 5.45, 0.30, 1.35, 0.72, trim)
 
     if lod == 0:
         c_out = [_offset_pt(STAR_RING, miters, i, -1.1) for i in range(n)]
         c_in = [_offset_pt(STAR_RING, miters, i, 0.9) for i in range(n)]
-        _extrude_wall_loop(m, c_out, c_in, [z + 5.8 for z in tz], [z + 6.25 for z in tz], tile)
+        _extrude_wall_loop(m, c_out, c_in, [z + 5.8 for z in tz],
+                           [z + 6.25 for z in tz], tile)
+    # loopholes along the brick face
+    if lod == 0:
+        _wall_embrasures(m, w_out, ccw, tz, (4.15, 4.95), 0.16, dark, trim)
 
-    # 2. Continuous green earthen rampart & chemin-de-ronde berm inside the Carnot wall.
+    # 2. Continuous green earthen rampart & chemin-de-ronde berm inside the wall.
     r0 = [(*_offset_pt(STAR_RING, miters, i, 0.7), tz[i] + 1.2) for i in range(n)]
+    r1 = [(*_offset_pt(STAR_RING, miters, i, 4.2), tz[i] + 1.2) for i in range(n)]
     r2 = [(*_offset_pt(STAR_RING, miters, i, 10.5), tz[i] + 8.6) for i in range(n)]
     r3 = [(*_offset_pt(STAR_RING, miters, i, 15.2), tz[i] + 8.6) for i in range(n)]
     r4 = [(*_offset_pt(STAR_RING, miters, i, 24.5), tz[i] - 3.0) for i in range(n)]
     if lod < 2:
-        r1 = [(*_offset_pt(STAR_RING, miters, i, 4.2), tz[i] + 1.2) for i in range(n)]
         _strip_quad(m, r0, r1, turf)
         _strip_quad(m, r1, r2, turf)
         _strip_quad(m, r2, r3, turf)
@@ -132,73 +268,148 @@ def _build_perimeter(m: Mesh, lod: int, stone, brick, tile, turf) -> None:
     else:
         _strip_quad(m, r0, r2, turf)
         _strip_quad(m, r2, r4, turf)
+    if lod == 0:
+        _parapet(m, STAR_RING, miters, tz, turf, turf)
 
-    # 3. Six bastion corner watchrooms (Narozniki) and six moat caponiers (Kaponiery).
+    # 3. Six bastion corner watchrooms (Narozniki) and six moat caponiers.
     if lod == 0:
         for idx in BASTION_TIPS:
             vx, vy = _offset_pt(STAR_RING, miters, idx, 3.2)
             vz = _terr(vx, vy)
             m.block(vx, vy, vz - 3.0, 9.5, 9.5, 9.8, brick)
             m.block(vx, vy, vz + 6.8, 10.0, 10.0, 1.4, turf, top=(6.0, 6.0))
+            m.block(vx, vy, vz + 6.55, 10.3, 10.3, 0.30, trim)
+            for sx in (-1, 1):
+                m.block(vx + sx * 4.78, vy, vz + 4.4, 0.14, 3.4, 0.9, dark)
+                m.block(vx, vy + sx * 4.78, vz + 4.4, 3.4, 0.14, 0.9, dark)
         for idx in CAPONIER_IDX:
             vx, vy = _offset_pt(STAR_RING, miters, idx, -3.5)
             vz = _terr(vx, vy)
             m.block(vx, vy, vz - 4.0, 8.5, 8.5, 9.2, brick)
             m.block(vx, vy, vz + 5.2, 8.8, 8.8, 1.2, turf, top=(5.5, 5.5))
+            m.block(vx, vy, vz + 5.05, 9.3, 9.3, 0.25, trim)
+            for sx in (-1, 1):
+                m.block(vx + sx * 4.28, vy, vz + 2.9, 0.14, 3.6, 0.8, dark)
+                m.block(vx, vy + sx * 4.28, vz + 2.9, 3.6, 0.14, 0.8, dark)
 
 
-def _build_interiors(m: Mesh, lod: int, brick, tile, turf, trim, dark) -> None:
+def _build_gatehouses(m: Mesh, lod: int, brick, brick_d, tile, trim, dark) -> None:
+    """Two arched brick gatehouses: the mapped Gizycko gate and a SW Ketrzyn gate."""
+    miters = _inward_offsets(STAR_RING)
+    ccw = _ring_ccw(STAR_RING)
+    idx = 28
+    j = (idx + 1) % len(STAR_RING)
+    p0, p1 = STAR_RING[idx], STAR_RING[j]
+    ux, uy, ox, oy = _edge_outward(p0, p1, ccw)
+    cx = p0[0] + (p1[0] - p0[0]) * 0.5
+    cy = p0[1] + (p1[1] - p0[1]) * 0.5
+    gz = _terr(cx, cy)
+    bcx, bcy = cx + ox * 3.0, cy + oy * 3.0
+    # solid brick gate block straddling the Carnot wall and rampart
+    _oriented_box(m, bcx, bcy, ux, uy, ox, oy, gz - 3.0, 12.0, 12.0, 9.0, brick)
+    _oriented_box(m, bcx, bcy, ux, uy, ox, oy, gz + 9.0, 0.42, 12.6, 9.6, trim)
+    # stepped gable rising over the block
+    _oriented_box(m, bcx, bcy, ux, uy, ox, oy, gz + 9.42, 1.15, 11.6, 8.6,
+                  brick)
+    _oriented_box(m, bcx, bcy, ux, uy, ox, oy, gz + 10.57, 1.0, 9.4, 6.8,
+                  brick)
+    _oriented_box(m, bcx, bcy, ux, uy, ox, oy, gz + 11.57, 0.85, 6.2, 4.8,
+                  brick)
+    _oriented_box(m, bcx, bcy, ux, uy, ox, oy, gz + 12.42, 0.55, 2.8, 3.0,
+                  tile)
+    # arched passage on the outer (-o) and inner (+o) faces
+    for out, face in (((-ox, -oy), -1.5), ((ox, oy), 7.5)):
+        fx = cx + ox * face
+        fy = cy + oy * face
+        _flat_quad(m, fx, fy, ux, uy, out[0], out[1], gz + 0.55, gz + 4.3,
+                   3.4, dark, 0.08)
+        _flat_quad(m, fx + ux * 1.55, fy + uy * 1.55, ux, uy, out[0], out[1],
+                   gz + 4.3, gz + 5.5, 0.62, dark, 0.08)
+        _flat_quad(m, fx - ux * 1.55, fy - uy * 1.55, ux, uy, out[0], out[1],
+                   gz + 4.3, gz + 5.5, 0.62, dark, 0.08)
+        _oriented_box(m, fx - ux * 2.0, fy - uy * 2.0, ux, uy, out[0], out[1],
+                      gz + 0.45, 3.90, 0.50, 0.30, trim)
+        _oriented_box(m, fx + ux * 2.0, fy + uy * 2.0, ux, uy, out[0], out[1],
+                      gz + 0.45, 3.90, 0.50, 0.30, trim)
+        _oriented_box(m, fx, fy, ux, uy, out[0], out[1], gz + 4.35, 0.35,
+                      4.2, 0.35, trim)
+
+
+def _build_interiors(m: Mesh, lod: int, brick, brick_d, tile, turf, trim,
+                     dark) -> None:
     """All 18 pinned OSM interior barracks, arsenal, granaries, workshops & casemates."""
     heights = {
-        "barracks": (11.5, 4.6, "tile"),
-        "arsenal": (9.0, 3.8, "tile"),
-        "granary": (8.5, 3.6, "tile"),
-        "hall": (6.2, 2.8, "tile"),
-        "gate": (7.8, 2.2, "tile"),
-        "shelter": (4.8, 1.4, "turf"),
+        "barracks": (11.5, 4.6, "tile", 2),
+        "arsenal": (9.0, 3.8, "tile", 2),
+        "granary": (8.5, 3.6, "tile", 2),
+        "hall": (6.2, 2.8, "tile", 1),
+        "gate": (8.6, 2.2, "tile", 1),
+        "shelter": (4.8, 1.4, "turf", 0),
     }
     for _wid, kind, pts in BUILDINGS:
-        wall_h, roof_h, rmat_kind = heights[kind]
+        wall_h, roof_h, rmat_kind, levels = heights[kind]
         zs = [_terr(x, y) for x, y in pts]
         z_bot = min(zs) - 8.0
         z_eave = max(zs) + wall_h
         concave_cap.prism_ring(m, pts, z_bot, z_eave, brick)
         rmat = tile if rmat_kind == "tile" else turf
         if len(pts) <= 6:
-            inner = concave_cap.shrink(pts, 0.28 if kind in ("barracks", "arsenal", "granary") else 0.18)
-            concave_cap.hip_ring(m, pts, inner, z_eave, z_eave + roof_h, rmat)
+            inner = concave_cap.shrink(pts, 0.86 if kind in (
+                "barracks", "arsenal", "granary") else 0.92)
+            concave_cap.hip_ring(m, pts, inner, z_eave + 0.12,
+                                 z_eave + roof_h + 0.12, rmat)
         else:
-            # Complex casemate/shelter polygons: flat earth-berm cap avoids concave hip pinch.
-            concave_cap.prism_ring(m, pts, z_eave, z_eave + roof_h, rmat)
-        if lod == 0 and kind in ("barracks", "arsenal", "granary"):
-            # Pale masonry eave cornice + dark window bands strictly outward of wall face.
-            area = sum(pts[i][0] * pts[(i + 1) % len(pts)][1] -
-                       pts[(i + 1) % len(pts)][0] * pts[i][1] for i in range(len(pts)))
-            sign = 1.0 if area > 0 else -1.0
+            concave_cap.prism_ring(m, pts, z_eave + 0.12, z_eave + roof_h + 0.12,
+                                   rmat)
+        if lod == 0 and levels:
+            ccw = _ring_ccw(pts)
+            lv = ((z_eave - 6.4, z_eave - 3.6) if levels == 2
+                  else (z_eave - 3.2,))
+            _window_row(m, pts, lv, dark, trim, ccw,
+                        spacing=4.2 if levels == 2 else 5.0)
+            # pale masonry eave cornice
+            cornice = []
             cx = sum(p[0] for p in pts) / len(pts)
             cy = sum(p[1] for p in pts) / len(pts)
-            def _out_ring(d: float) -> list[tuple[float, float]]:
-                return [(x + ((x - cx) / max(1.0, math.hypot(x - cx, y - cy))) * d,
-                         y + ((y - cy) / max(1.0, math.hypot(x - cx, y - cy))) * d)
-                        for x, y in pts]
-            cornice = _out_ring(0.22 if sign != 0 else 0.22)
-            concave_cap.prism_ring(m, cornice, z_eave - 0.6, z_eave + 0.05, trim)
-            win = _out_ring(0.08)
-            for wz in (z_eave - 3.6, z_eave - 7.2):
-                if wz > max(zs) + 1.0:
-                    concave_cap.prism_ring(m, win, wz, wz + 1.15, dark)
+            for x, y in pts:
+                dx, dy = x - cx, y - cy
+                ll = max(1.0, math.hypot(dx, dy))
+                cornice.append((x + dx / ll * 0.22, y + dy / ll * 0.22))
+            concave_cap.prism_ring(m, cornice, z_eave - 0.55, z_eave + 0.10,
+                                   trim)
+            # chimneys on the ridge line of the main buildings
+            if kind in ("barracks", "arsenal", "granary") and len(pts) == 4:
+                best = 0
+                bd = (0.0, 0.0)
+                for k in range(4):
+                    a, b = pts[k], pts[(k + 1) % 4]
+                    d = math.hypot(b[0] - a[0], b[1] - a[1])
+                    if d > best:
+                        best = d
+                        bd = ((b[0] - a[0]) / d, (b[1] - a[1]) / d)
+                gx = sum(p[0] for p in pts) / 4.0
+                gy = sum(p[1] for p in pts) / 4.0
+                for t in (-0.24, 0.24):
+                    chx = gx + bd[0] * best * t
+                    chy = gy + bd[1] * best * t
+                    m.block(chx, chy, z_eave + roof_h - 0.5, 0.85, 0.85, 1.9,
+                            brick_d)
+                    m.block(chx, chy, z_eave + roof_h + 1.35, 1.05, 1.05,
+                            0.22, trim)
 
 
 def build(m: Mesh, lod: int) -> None:
-    stone = material("Boyen Granite Plinth", (.43, .41, .37), .95)
-    brick = material("Prussian Red Brick", (.53, .25, .18), .92)
-    tile = material("Weathered Clay Tile", (.27, .12, .10), .88)
-    turf = material("Masurian Rampart Turf", (.17, .24, .13), .96)
-    trim = material("Limestone Eave Cornice", (.72, .68, .60), .90)
-    dark = material("Window Ribbon Dark", (.12, .11, .11), .65)
+    stone = material("Boyen Granite Plinth", (.42, .40, .36), .95)
+    brick = material("Prussian Red Brick", (.27, .102, .066), .92)
+    brick_d = material("Boyen Dark Brick", (.21, .082, .055), .93)
+    tile = material("Weathered Clay Tile", (.24, .092, .062), .88)
+    turf = material("Masurian Rampart Turf", (.125, .175, .095), .96)
+    trim = material("Limestone Dressings", (.425, .405, .365), .90)
+    dark = material("Window and Loophole Void", (.045, .043, .040), .65)
 
-    _build_perimeter(m, lod, stone, brick, tile, turf)
-    _build_interiors(m, lod, brick, tile, turf, trim, dark)
+    _build_perimeter(m, lod, stone, brick, brick_d, tile, turf, trim, dark)
+    _build_interiors(m, lod, brick, brick_d, tile, turf, trim, dark)
+    _build_gatehouses(m, lod, brick, brick_d, tile, trim, dark)
 
 
 if __name__ == "__main__":
