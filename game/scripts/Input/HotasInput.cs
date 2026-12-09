@@ -56,6 +56,7 @@ public enum HotasButton
     Release,
     Jettison,
     Reset,
+    HeadTrackToggle,
 }
 
 public sealed class HotasAxisBinding
@@ -183,6 +184,7 @@ public static class HotasInput
         HotasButton.Release => "Release store",
         HotasButton.Jettison => "Jettison stores",
         HotasButton.Reset => "Reset flight",
+        HotasButton.HeadTrackToggle => "Toggle head tracking",
         _ => action.ToString(),
     };
 

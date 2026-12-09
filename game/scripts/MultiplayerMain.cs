@@ -179,6 +179,12 @@ public sealed partial class MultiplayerMain : Node3D
 
     private CameraMode _cameraMode = CameraMode.Chase;
     private readonly CockpitLookModel _cockpitLook = new();
+    private bool _lockCockpitLook;
+    private readonly OpenTrackUdpReceiver _headTrackingReceiver = new();
+    private readonly HeadTrackingModel _headTrackingModel = new();
+    private bool _prevHeadTrackToggleKey;
+    private Label? _headTrackStatusLabel;
+    private double _headTrackStatusRemaining;
     private readonly CockpitFovModel _cockpitFovModel = new();
     private bool _prevFovWideKey;
     private bool _prevFovNormalKey;
@@ -282,6 +288,7 @@ public sealed partial class MultiplayerMain : Node3D
             _cockpitFovModel.SetImmediate(Mathf.Clamp(mpCockpitFov, 30.0f, 90.0f));
         }
         _telemetryGraphsVisible = HasFlag("--telemetry-graphs");
+        _lockCockpitLook = HasFlag("--lock-cockpit-look");
         if (int.TryParse(ReadOption("--screenshot-delay"), out int screenshotDelay))
         {
             _screenshotTicks = screenshotDelay * 240;
@@ -1753,7 +1760,25 @@ public sealed partial class MultiplayerMain : Node3D
         _message.AddThemeFontSizeOverride("font_size", 30);
         _message.AddThemeColorOverride("font_color", new Color(1.0f, 0.4f, 0.3f));
         layer.AddChild(_message);
+
+        _headTrackStatusLabel = new Label
+        {
+            Text = "",
+            Size = new Vector2(360.0f, 28.0f),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Visible = false,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        _headTrackStatusLabel.AddThemeFontSizeOverride("font_size", 16);
+        _headTrackStatusLabel.AddThemeColorOverride("font_color", new Color(0.75f, 0.96f, 0.80f));
+        _headTrackStatusLabel.AddThemeColorOverride("font_shadow_color", new Color(0.0f, 0.0f, 0.0f, 0.9f));
+        _headTrackStatusLabel.AddThemeConstantOverride("shadow_offset_x", 1);
+        _headTrackStatusLabel.AddThemeConstantOverride("shadow_offset_y", 1);
+        layer.AddChild(_headTrackStatusLabel);
+
         BuildInGameMenu();
+        SyncHeadTrackingConfig();
     }
 
     private void BuildInGameMenu()
@@ -1856,6 +1881,7 @@ public sealed partial class MultiplayerMain : Node3D
 
         ApplyGraphicsQuality();
         ApplyHudAccessibilityStyle();
+        SyncHeadTrackingConfig();
         if (_localSim is not null)
         {
             Vector2 viewport = GetViewport().GetVisibleRect().Size;
@@ -2093,6 +2119,19 @@ public sealed partial class MultiplayerMain : Node3D
             : Mathf.Clamp(
                 _trimRudder + trimRudderDelta * 0.6 * PhysicsDt, -1.0, 1.0);
 
+        bool headTrackKey = FlightInput.Pressed(FlightAction.HeadTrackToggle);
+        if ((headTrackKey && !_prevHeadTrackToggleKey)
+            || HotasInput.JustPressed(HotasButton.HeadTrackToggle))
+        {
+            if (GameSettings.HeadTrackingEnabled && !IsHeadTrackingBypassed())
+            {
+                bool paused = _headTrackingModel.TogglePaused();
+                ShowHeadTrackStatus(LocalizationService.Tr(
+                    paused ? "hud.head_tracking_paused" : "hud.head_tracking_resumed"));
+            }
+        }
+        _prevHeadTrackToggleKey = headTrackKey;
+
         bool cameraKey = FlightInput.Pressed(FlightAction.Camera)
             || HotasInput.Pressed(HotasButton.Camera);
         if (cameraKey && !_prevCamera)
@@ -2235,7 +2274,10 @@ public sealed partial class MultiplayerMain : Node3D
         {
             if (_cameraMode == CameraMode.Cockpit)
             {
-                _cockpitLook.ApplyMouseDelta(motion.Relative.X, motion.Relative.Y);
+                if (!_lockCockpitLook)
+                {
+                    _cockpitLook.ApplyMouseDelta(motion.Relative.X, motion.Relative.Y);
+                }
             }
             else if (_cameraMode == CameraMode.Chase)
             {
@@ -2287,19 +2329,67 @@ public sealed partial class MultiplayerMain : Node3D
 
     private void ResetView()
     {
-        _cockpitLook.Reset(
-            _cameraMode == CameraMode.Cockpit
-                ? CockpitLookModel.DefaultCockpitPitchRadians
-                : 0.0);
+        if (!IsHeadTrackingBypassed())
+        {
+            _headTrackingModel.Recenter();
+            if (GameSettings.HeadTrackingEnabled
+                && _headTrackingModel.HasSample
+                && !_headTrackingModel.IsPaused)
+            {
+                ShowHeadTrackStatus(LocalizationService.Tr("hud.head_tracking_recentered"));
+            }
+        }
+
+        if (!_lockCockpitLook || _cameraMode != CameraMode.Cockpit)
+        {
+            _cockpitLook.Reset(
+                _cameraMode == CameraMode.Cockpit
+                    ? CockpitLookModel.DefaultCockpitPitchRadians
+                    : 0.0);
+        }
         _chaseYaw = 0.0f;
         _chasePitch = 15.0f;
         _chaseDistance = 30.0f;
+    }
+
+    private bool IsHeadTrackingBypassed() =>
+        _serverMode
+        || _headlessClient
+        || _lockCockpitLook
+        || _netTestRemaining > 0.0
+        || _globeNetTest
+        || _destructionNetTest;
+
+    private void SyncHeadTrackingConfig()
+    {
+        bool active = GameSettings.HeadTrackingEnabled && !IsHeadTrackingBypassed();
+        _headTrackingReceiver.Configure(active, GameSettings.HeadTrackingUdpPort);
+        if (!active)
+        {
+            _headTrackingModel.Reset();
+        }
+    }
+
+    private void ShowHeadTrackStatus(string text)
+    {
+        if (_headTrackStatusLabel is null)
+        {
+            return;
+        }
+
+        _headTrackStatusLabel.Text = text;
+        _headTrackStatusRemaining = 2.0;
+        _headTrackStatusLabel.Visible = _hudVisible;
     }
 
     private void ApplyCameraLook(double yaw, double pitch)
     {
         if (_cameraMode == CameraMode.Cockpit)
         {
+            if (_lockCockpitLook)
+            {
+                return;
+            }
             _cockpitLook.ApplyPanInput(yaw, pitch, PhysicsDt);
         }
         else if (_cameraMode == CameraMode.Chase)
@@ -2356,6 +2446,21 @@ public sealed partial class MultiplayerMain : Node3D
 
     private void UpdateCamera(double delta)
     {
+        if (_headTrackStatusLabel is not null && _headTrackStatusRemaining > 0.0)
+        {
+            _headTrackStatusRemaining -= delta;
+            if (_headTrackStatusRemaining <= 0.0 || !_hudVisible)
+            {
+                _headTrackStatusLabel.Visible = false;
+            }
+            else
+            {
+                Vector2 vp = GetViewport().GetVisibleRect().Size;
+                _headTrackStatusLabel.Position = new Vector2(vp.X * 0.5f - 180.0f, vp.Y - 84.0f);
+                _headTrackStatusLabel.Visible = true;
+            }
+        }
+
         if (_localSim is null)
         {
             return;
@@ -2463,8 +2568,36 @@ public sealed partial class MultiplayerMain : Node3D
                 _ => new(0, 0.66f, -0.05f),
             };
             Vector3 eye = position + basis * eyeOffset;
-            Basis look = basis.Rotated(basis.Y, (float)_cockpitLook.YawRadians);
-            look = look.Rotated(look.X, (float)_cockpitLook.PitchRadians);
+            HeadTrackingPose headPose = default;
+            if (GameSettings.HeadTrackingEnabled && !IsHeadTrackingBypassed())
+            {
+                if (_headTrackingReceiver.TryCopyLatestSample(out HeadTrackingRawSample rawSample))
+                {
+                    _headTrackingModel.UpdateSample(in rawSample);
+                }
+
+                headPose = _headTrackingModel.Evaluate(
+                    OpenTrackUdpReceiver.GetTimestampSeconds(),
+                    CockpitHeadBox.ForAircraftId(_localSim.Definition.Id),
+                    GameSettings.HeadTrackingTranslationEnabled,
+                    GameSettings.HeadTrackingRollEnabled);
+            }
+
+            if (headPose.IsActive)
+            {
+                eye += basis.X * (float)headPose.OffsetXM
+                    + basis.Y * (float)headPose.OffsetYM
+                    + basis.Z * (float)headPose.OffsetZM;
+            }
+
+            float cockpitYawRad = headPose.IsActive ? (float)headPose.YawRad : (float)_cockpitLook.YawRadians;
+            float cockpitPitchRad = headPose.IsActive ? (float)headPose.PitchRad : (float)_cockpitLook.PitchRadians;
+            Basis look = basis.Rotated(basis.Y, cockpitYawRad);
+            look = look.Rotated(look.X, cockpitPitchRad);
+            if (headPose.IsActive && headPose.RollRad != 0.0)
+            {
+                look = look.Rotated(look.Z, (float)headPose.RollRad);
+            }
             _camera.GlobalTransform = new Transform3D(look, eye);
             return;
         }
@@ -2761,6 +2894,7 @@ public sealed partial class MultiplayerMain : Node3D
 
     public override void _ExitTree()
     {
+        _headTrackingReceiver.Dispose();
         ServerProcessManager.Instance?.Stop();
     }
 

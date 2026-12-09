@@ -1,6 +1,6 @@
 # Head-Tracking & TrackIR Integration Research
 
-Date: 2026-12-09. Research & architecture proposal — no head-tracking runtime code implemented yet (builds on `CockpitLookModel` in `src/IronSkies.FlightModel/Control/CockpitLookModel.cs`).
+Date: 2026-12-09. Phase 1 (OpenTrack UDP 6-DOF head tracking) is implemented under [Spec 0026](../specs/0026-opentrack-head-tracking.md) (`HeadTrackingModel` in `src/IronSkies.FlightModel/Control/HeadTrackingModel.cs`, `OpenTrackUdpReceiver` in `game/scripts/Input/OpenTrackUdpReceiver.cs`, built on `CockpitLookModel` in `src/IronSkies.FlightModel/Control/CockpitLookModel.cs`). Phase 2 (Windows FreeTrack 2.0 shared memory) and Phase 3 (per-aircraft corner audits) remain future work.
 
 ## 1. Purpose & Scope
 
