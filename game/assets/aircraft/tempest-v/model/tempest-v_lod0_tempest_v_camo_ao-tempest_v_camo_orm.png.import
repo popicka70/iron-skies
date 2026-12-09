@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bsqg0sq5fovnx"
-path="res://.godot/imported/tempest-v_lod0_tempest_v_camo_ao.png-f2b3a81b5d3b636ff8fc6bbacb6aaae0.ctex"
+uid="uid://c2wxl11nnbbui"
+path="res://.godot/imported/tempest-v_lod0_tempest_v_camo_ao-tempest_v_camo_orm.png-a6514cf089dc9a8fe61b3c0948661cc1.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "0c8a67579c95cc30f21a8d978aa4439a"
+"md5": "c47c02b19e70fb176d799144e204a04f"
 }
 
 [deps]
 
-source_file="res://assets/aircraft/tempest-v/model/tempest-v_lod0_tempest_v_camo_ao.png"
-dest_files=["res://.godot/imported/tempest-v_lod0_tempest_v_camo_ao.png-f2b3a81b5d3b636ff8fc6bbacb6aaae0.ctex"]
+source_file="res://assets/aircraft/tempest-v/model/tempest-v_lod0_tempest_v_camo_ao-tempest_v_camo_orm.png"
+dest_files=["res://.godot/imported/tempest-v_lod0_tempest_v_camo_ao-tempest_v_camo_orm.png-a6514cf089dc9a8fe61b3c0948661cc1.ctex"]
 
 [params]
 
