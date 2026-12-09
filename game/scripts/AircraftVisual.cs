@@ -620,6 +620,10 @@ public sealed partial class AircraftVisual : Node3D
         {
             _twinSkin = _model?.FindChild("ExteriorSkin", true, false) as MeshInstance3D;
         }
+        else if (_aircraftId == "bf110-g4")
+        {
+            _twinSkin = _model?.FindChild("ExteriorStatic", true, false) as MeshInstance3D;
+        }
         if (_aircraftId == "p38j")
         {
             foreach (Node child in _canopy?.GetParent().GetChildren() ?? [])
@@ -1940,7 +1944,7 @@ public sealed partial class AircraftVisual : Node3D
                     this, "res://assets/aircraft/spitfire-mk14/model/spitfire-mk14_cockpit.glb");
             }
             else if (_aircraftId is "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9"
-                     or "p51d-25" or "p47d-25" or "typhoon-1b" or "me262-a1a" or "p38j" or "mosquito-fb6")
+                     or "p51d-25" or "p47d-25" or "typhoon-1b" or "me262-a1a" or "p38j" or "mosquito-fb6" or "bf110-g4")
             {
                 _fighterCockpit = FighterCockpit.Load(this, _aircraftId);
             }
@@ -1965,7 +1969,7 @@ public sealed partial class AircraftVisual : Node3D
                 fitting.Visible = !HasActiveHeroCockpit;
             }
         }
-        if (_aircraftId is "p38j" or "mosquito-fb6")
+        if (_aircraftId is "p38j" or "mosquito-fb6" or "bf110-g4")
         {
             bool hero = HasActiveHeroCockpit;
             if (_aircraftId == "mosquito-fb6" && _canopy is not null)
@@ -2030,28 +2034,64 @@ public sealed partial class AircraftVisual : Node3D
                 var vertices = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
                 var indices = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
                 var retained = new List<int>(indices.Length);
+                string matName = source.SurfaceGetMaterial(surface)?.ResourceName.ToString() ?? string.Empty;
                 for (int i = 0; i < indices.Length; i += 3)
                 {
                     Vector3 a = vertices[indices[i]];
                     Vector3 b = vertices[indices[i + 1]];
                     Vector3 c = vertices[indices[i + 2]];
+                    Vector3 mid = (a + b + c) / 3.0f;
                     // Do not drop long wing-root polygons that only cross the aperture.
                     float span = Mathf.Max(Mathf.Abs(a.X), Mathf.Max(Mathf.Abs(b.X), Mathf.Abs(c.X)));
-                    // The sliced exterior has coplanar closing faces down its centre.
-                    bool centreCap = _aircraftId == "mosquito-fb6" && span < 0.001f
-                        && Mathf.Max(a.Z, Mathf.Max(b.Z, c.Z)) > -1.69f
-                        && Mathf.Min(a.Z, Mathf.Min(b.Z, c.Z)) < -0.31f;
-                    if (centreCap || (roof.HasPoint((a + b + c) / 3) && span < 0.62f))
+                    if (_aircraftId == "bf110-g4")
                     {
-                        continue;
+                        bool dropBf110 = false;
+                        if (matName.Equals("glass", StringComparison.OrdinalIgnoreCase))
+                        {
+                            dropBf110 = mid.Z >= -2.16f && mid.Z <= -0.42f;
+                        }
+                        else if (matName.Equals("frame", StringComparison.OrdinalIgnoreCase))
+                        {
+                            dropBf110 = mid.Z >= -2.14f && mid.Z <= -0.43f;
+                        }
+                        else if (matName.Equals("airframe", StringComparison.OrdinalIgnoreCase))
+                        {
+                            // Cut only the top crown strictly inside the canopy sill (Y > 0.66, span < 0.305)
+                            // and the internal wing carry-through box aft of the instrument panel (Z >= -1.62, Y < 0.58),
+                            // leaving the entire exterior fuselage shoulder 100% smooth and unbroken.
+                            bool roofCut = mid.Z >= -1.78f && mid.Z <= -0.45f && mid.Y > 0.66f && span < 0.305f;
+                            bool wingCut = mid.Z >= -1.62f && mid.Z <= -0.45f
+                                && mid.Y > -0.05f && mid.Y < 0.58f && Mathf.Abs(mid.X) < 0.33f && span < 0.49f;
+                            dropBf110 = roofCut || wingCut;
+                        }
+                        if (dropBf110)
+                        {
+                            continue;
+                        }
+                    }
+                    else
+                    {
+                        // The sliced exterior has coplanar closing faces down its centre.
+                        bool centreCap = _aircraftId == "mosquito-fb6" && span < 0.001f
+                            && Mathf.Max(a.Z, Mathf.Max(b.Z, c.Z)) > -1.69f
+                            && Mathf.Min(a.Z, Mathf.Min(b.Z, c.Z)) < -0.31f;
+                        if (centreCap || (roof.HasPoint(mid) && span < 0.62f))
+                        {
+                            continue;
+                        }
                     }
                     retained.Add(indices[i]);
                     retained.Add(indices[i + 1]);
                     retained.Add(indices[i + 2]);
                 }
+                if (retained.Count == 0)
+                {
+                    continue;
+                }
                 arrays[(int)Mesh.ArrayType.Index] = retained.ToArray();
+                int outSurface = cutaway.GetSurfaceCount();
                 cutaway.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-                cutaway.SurfaceSetMaterial(surface, source.SurfaceGetMaterial(surface));
+                cutaway.SurfaceSetMaterial(outSurface, source.SurfaceGetMaterial(surface));
             }
             _twinCockpitSkin = cutaway;
         }
