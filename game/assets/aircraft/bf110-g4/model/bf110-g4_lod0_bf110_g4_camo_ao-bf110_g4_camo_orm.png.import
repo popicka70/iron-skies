@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bdl5d8rkbbjqt"
-path="res://.godot/imported/bf110-g4_lod0_bf110_g4_camo_ao.png-e282ffc593b0014147ed662d68a73afa.ctex"
+uid="uid://c5g2b046mgv18"
+path="res://.godot/imported/bf110-g4_lod0_bf110_g4_camo_ao-bf110_g4_camo_orm.png-0c1caa8b0218a3114c2a3833729f4f8a.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "ccf54cceaeaa539c432e80052042b446"
+"md5": "8e503aa391c4a16beede40541a8521e7"
 }
 
 [deps]
 
-source_file="res://assets/aircraft/bf110-g4/model/bf110-g4_lod0_bf110_g4_camo_ao.png"
-dest_files=["res://.godot/imported/bf110-g4_lod0_bf110_g4_camo_ao.png-e282ffc593b0014147ed662d68a73afa.ctex"]
+source_file="res://assets/aircraft/bf110-g4/model/bf110-g4_lod0_bf110_g4_camo_ao-bf110_g4_camo_orm.png"
+dest_files=["res://.godot/imported/bf110-g4_lod0_bf110_g4_camo_ao-bf110_g4_camo_orm.png-0c1caa8b0218a3114c2a3833729f4f8a.ctex"]
 
 [params]
 
