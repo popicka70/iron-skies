@@ -77,8 +77,8 @@ offsetting the eye along `cockpitBasis`:
 
 1. [x] Author Spec 0026 and register in `docs/specs/README.md`, `docs/ROADMAP.md`, and `docs/research/head-tracking-trackir.md`.
 2. [x] Implement engine-free `HeadTrackingModel.cs` (`HeadTrackingRawSample`, `CockpitHeadBox`, `HeadTrackingPose`, `HeadTrackingPacketParser`, `HeadTrackingModel`) and `HeadTrackingModelTests.cs`.
-3. [ ] Implement zero-alloc `OpenTrackUdpReceiver.cs`, `GameSettings`, `FlightInput`, `HotasInput`, locale strings, and `Launcher.cs` / `InGameMenu.cs` UI controls.
-4. [ ] Integrate 6-DOF cockpit camera, hotkeys, and determinism bypass in `Main.cs` and `MultiplayerMain.cs`.
+3. [x] Implement zero-alloc `OpenTrackUdpReceiver.cs`, `GameSettings`, `FlightInput`, `HotasInput`, locale strings, and `Launcher.cs` / `InGameMenu.cs` UI controls.
+4. [x] Integrate 6-DOF cockpit camera, hotkeys, and determinism bypass in `Main.cs` and `MultiplayerMain.cs`.
 5. [ ] Add `tools/test_opentrack_udp.py`, capture and inspect the 3 proof JPEGs under `docs/media/cockpits/opentrack/`, and run all required gates.
 
 ## Acceptance and verification
