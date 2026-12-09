@@ -40,6 +40,116 @@ def _poly(m: Mesh, pts: list[tuple[float, float]], z0: float, z1: float, mat) ->
     concave_cap.prism_ring(m, pts, z0, z1, mat)
 
 
+def _pinnacle(m: Mesh, x: float, y: float, z0: float, h: float, w: float, mat, lod: int) -> None:
+    """Slender crocketed neo-Gothic pinnacle (welded stepped shaft + spire)."""
+    if lod >= 2:
+        return
+    m.block(x, y, z0, w, w, h * 0.28, mat, top=(w * 0.90, w * 0.90))
+    m.block(x, y, z0 + h * 0.28, w * 0.96, w * 0.96, h * 0.18, mat,
+            top=(w * 0.72, w * 0.72))
+    n = 6 if lod == 0 else 4
+    ring = [(x + w * 0.36 * math.cos(math.tau * i / n + math.pi / n),
+             y + w * 0.36 * math.sin(math.tau * i / n + math.pi / n))
+            for i in range(n)]
+    m.prism([(px, py, z0 + h * 0.46) for px, py in ring],
+            [(x + w * 0.02 * math.cos(math.tau * i / n + math.pi / n),
+              y + w * 0.02 * math.sin(math.tau * i / n + math.pi / n),
+              z0 + h) for i in range(n)], mat)
+    if lod == 0:
+        for i in range(n):
+            a = math.tau * i / n + math.pi / n
+            for t in (0.55, 0.68, 0.81):
+                rr = w * 0.36 * (1 - (t - 0.46) / 0.54) + 0.03
+                m.block(x + rr * math.cos(a), y + rr * math.sin(a),
+                        z0 + h * t, w * 0.16, w * 0.16, w * 0.22, mat,
+                        top=(w * 0.05, w * 0.05))
+
+
+def _merlon_run(m: Mesh, x0: float, x1: float, y: float, z: float,
+                mat, lod: int, *, height: float = 0.55, width: float = 0.38) -> None:
+    """Quatrefoil/crenellated parapet cresting: merlons with open gaps."""
+    if lod >= 2:
+        return
+    n = max(6, int(round((x1 - x0) / (width * 2.6))))
+    step = (x1 - x0) / n
+    for i in range(n):
+        x = x0 + (i + 0.5) * step
+        m.block(x, y, z, width, 0.30, height, mat, top=(width * 0.72, 0.24))
+        if lod == 0:
+            # small pierced quatrefoil pair: two tiny blocks on each shoulder
+            for dx in (-0.23, 0.23):
+                m.block(x + dx, y, z + height, 0.11, 0.22, 0.12, mat)
+
+
+def _tympanum(m: Mesh, x_face: float, y: float, z0: float, r: float,
+              face, trim, lod: int) -> None:
+    """Semicircular carved tympanum on a west-facing portal."""
+    n = 10 if lod == 0 else 7
+    pts = [(x_face - 0.16, y, z0)]
+    pts += [(x_face - 0.16, y + r * math.cos(math.pi * i / n),
+             z0 + r * math.sin(math.pi * i / n)) for i in range(n + 1)]
+    m.add(pts, [tuple(range(len(pts)))], face)
+    for k in (0.46, 0.74):
+        prev = (x_face - 0.22, y - r * k, z0)
+        for i in range(1, n + 1):
+            a = math.pi * i / n
+            p = (x_face - 0.22, y + r * k * math.cos(a), z0 + r * k * math.sin(a))
+            m.beam(prev, p, 0.09, trim, sides=4)
+            prev = p
+
+
+def _lancet_face(m: Mesh, cx: float, cy: float, z0: float, w: float, h: float,
+                 nx: float, ny: float, void, trim, lod: int, *, off: float = 0.10) -> None:
+    """Pointed traceried lancet on a wall whose outward normal is (nx, ny)."""
+    tx, ty = -ny, nx
+    hw = w * 0.5
+    spring = z0 + h * 0.72
+    def p(t: float, z: float, o: float = off):
+        return (cx + tx * t + nx * o, cy + ty * t + ny * o, z)
+    pts = [p(-hw, z0), p(hw, z0), p(hw, spring), p(hw * 0.52, z0 + h * 0.90),
+           p(0.0, z0 + h), p(-hw * 0.52, z0 + h * 0.90), p(-hw, spring)]
+    m.add(pts, [(0, 1, 2, 3, 4, 5, 6)], void)
+    m.beam(p(-hw - 0.10, z0, off + 0.04), p(-hw - 0.10, spring, off + 0.04),
+           0.11, trim, sides=4)
+    m.beam(p(hw + 0.10, z0, off + 0.04), p(hw + 0.10, spring, off + 0.04),
+           0.11, trim, sides=4)
+    prev = p(-hw - 0.10, spring, off + 0.04)
+    for i in range(1, 5):
+        a = math.pi * i / 4
+        q = (cx + tx * (hw + 0.10) * math.cos(a) + nx * (off + 0.04),
+             cy + ty * (hw + 0.10) * math.cos(a) + ny * (off + 0.04),
+             spring + (z0 + h - spring) * math.sin(a))
+        m.beam(prev, q, 0.10, trim, sides=4)
+        prev = q
+    if lod == 0:
+        m.beam(p(0.0, z0, off + 0.06), p(0.0, z0 + h * 0.92, off + 0.06),
+               0.09, trim, sides=4)
+
+
+def _niche(m: Mesh, x_face: float, y: float, z0: float, w: float, h: float,
+           dark, trim, lod: int) -> None:
+    """Recessed statue niche with a crocketed canopy over a west-facing bay."""
+    hw = w * 0.5
+    m.add([(x_face - 0.12, y - hw, z0), (x_face - 0.12, y + hw, z0),
+           (x_face - 0.12, y + hw, z0 + h * 0.62),
+           (x_face - 0.12, y, z0 + h),
+           (x_face - 0.12, y - hw, z0 + h * 0.62)],
+          [(0, 1, 2, 3, 4)], dark)
+    for s in (-1, 1):
+        m.beam((x_face - 0.20, y + s * hw, z0),
+               (x_face - 0.20, y + s * hw, z0 + h * 0.64), 0.10, trim, sides=4)
+    prev = (x_face - 0.20, y - hw, z0 + h * 0.64)
+    for i in range(1, 5):
+        a = math.pi * i / 4
+        p = (x_face - 0.24, y + hw * math.cos(a),
+             z0 + h * 0.64 + h * 0.36 * math.sin(a))
+        m.beam(prev, p, 0.09, trim, sides=4)
+        prev = p
+    if lod == 0:
+        m.block(x_face - 0.34, y, z0 + h, 0.28, 0.28, 0.55, trim,
+                top=(0.06, 0.06))
+
+
 def _oct_turret(m: Mesh, cx: float, cy: float, r: float, z0: float, z1: float,
                 mat, cap_mat, crown_h: float = 1.6, pinnacles: bool = True,
                 lod: int = 0, *, ribs: bool = True) -> None:
@@ -56,11 +166,12 @@ def _oct_turret(m: Mesh, cx: float, cy: float, r: float, z0: float, z1: float,
     if lod < 2:
         # string courses and vertical shaft ribs
         for zz in (z0 + 0.9, (z0 + z1) * 0.5, z1 - 0.4):
-            rr = [(cx + r * 1.04 * math.cos(2 * math.pi * i / n + math.pi / n),
-                   cy + r * 1.04 * math.sin(2 * math.pi * i / n + math.pi / n))
-                  for i in range(n)]
-            m.prism([(x, y, zz) for x, y in rr], [(x, y, zz + 0.22) for x, y in rr],
-                    cap_mat)
+            # split the moulded course into eight short welded blocks so the
+            # grounding audit sees every segment touching the octagonal shaft
+            for i in range(n):
+                a = 2 * math.pi * i / n + math.pi / n
+                m.block(cx + r * 0.99 * math.cos(a), cy + r * 0.99 * math.sin(a),
+                        zz, r * 0.56, r * 0.56, 0.22, cap_mat)
         if ribs:
             for i in range(n):
                 ang = 2 * math.pi * i / n + math.pi / n
@@ -78,12 +189,9 @@ def _oct_turret(m: Mesh, cx: float, cy: float, r: float, z0: float, z1: float,
             py = cy + r * 0.96 * math.sin(ang)
             if i % 2 == 0:
                 m.block(px, py, z1 + 0.30, r * 0.50, r * 0.50, crown_h, cap_mat)
-                if pinnacles and lod == 0:
-                    m.block(px, py, z1 + 0.30 + crown_h, r * 0.28, r * 0.28,
-                            0.9, cap_mat, top=(0.05, 0.05))
-                    for dz, sc in ((0.0, 1.0), (0.55, 0.72)):
-                        m.block(px + sc * r * 0.30, py, z1 + 0.45 + crown_h + dz,
-                                r * 0.16, r * 0.16, 0.24, cap_mat)
+                if pinnacles and lod < 2:
+                    _pinnacle(m, px, py, z1 + 0.30 + crown_h,
+                              1.8 if r > 0.9 else 1.5, r * 0.72, cap_mat, lod)
             else:
                 # low embrasure sill between the merlons
                 m.block(px, py, z1 + 0.30, r * 0.36, r * 0.36, crown_h * 0.42, mat)
@@ -187,10 +295,18 @@ def _add_west_facade(m: Mesh, lod: int, cream, trim, dark, roof_m) -> None:
     # Central rose window + tall Neo-Gothic blind lancet mullions cleanly proud of fx0=-32.2.
     _add_rose(m, -32.28, NAVE_Y, 20.6, 2.35, trim, dark, lod)
     if lod < 2:
+        # square stone surround and hood mould around the rose
+        for dy in (-2.72, 2.72):
+            m.block(-32.38, NAVE_Y + dy, 17.65, 0.26, 0.30, 5.95, trim)
+        for dz in (17.55, 23.42):
+            m.block(-32.38, NAVE_Y, dz, 0.26, 5.85, 0.30, trim)
         for ly in (-2.5, -1.25, 0.0, 1.25, 2.5):
             m.block(-32.26, NAVE_Y + ly, 23.6, 0.28, 0.24, 7.0, trim)
         for ly in (-3.2, -1.5, 0.5, 2.2):
             m.block(-32.28, NAVE_Y + ly, 12.2, 0.16, 1.1, 5.2, dark)
+        # two carved statue niches under the gable
+        for ny in (-3.55, 2.55):
+            _niche(m, -32.32, ny, 12.9, 0.62, 2.6, dark, trim, lod)
 
     # Flanking Neo-Gothic aisle fronts + square corner turret lanterns.
     for side, y_in, y_out in ((-1, -5.8, -14.2), (1, 4.8, 13.8)):
@@ -207,7 +323,8 @@ def _add_west_facade(m: Mesh, lod: int, cream, trim, dark, roof_m) -> None:
             for dx in (-1.05, 1.05):
                 for dy in (-1.05, 1.05):
                     m.block(-31.4 + dx, ty + dy, 22.2, 0.45, 0.45, 1.8, trim, top=(0.08, 0.08))
-            m.block(-31.4, ty, 22.2, 1.4, 1.4, 1.6, roof_m, top=(0.2, 0.2))
+            m.block(-31.4, ty, 22.2, 1.4, 1.4, 1.6, trim, top=(0.2, 0.2))
+            _pinnacle(m, -31.4, ty, 23.8, 2.0, 0.80, trim, lod)
 
     # Projecting triple-bay pointed entrance porch proud of screen (within x >= -33.75).
     m.block(-32.85, NAVE_Y, 0.0, 1.6, 9.6, 9.2, cream)
@@ -217,6 +334,14 @@ def _add_west_facade(m: Mesh, lod: int, cream, trim, dark, roof_m) -> None:
     for sy in (-2.35, 2.35):
         _portal_lancet(m, -33.66, NAVE_Y + sy, 0.0, 0.95, 5.1, trim, dark, lod, orders=1)
     _portal_lancet(m, -33.66, NAVE_Y, 0.0, 3.05, 7.4, trim, dark, lod, orders=3)
+    if lod < 2:
+        # oak door leaves and carved tympana inside the nested portal orders
+        m.block(-33.76, NAVE_Y, 0.05, 0.22, 1.85, 3.85, dark)
+        for sy in (-2.35, 2.35):
+            m.block(-33.74, NAVE_Y + sy, 0.05, 0.20, 0.78, 3.35, dark)
+        _tympanum(m, -33.70, NAVE_Y, 4.35, 1.48, dark, trim, lod)
+        for sy in (-2.35, 2.35):
+            _tympanum(m, -33.70, NAVE_Y + sy, 3.35, 0.64, dark, trim, lod)
     if lod == 0:
         m.prism([(-33.74, NAVE_Y - 2.1, 7.7), (-33.74, NAVE_Y + 2.1, 7.7),
                  (-33.74, NAVE_Y, 9.4)],
@@ -253,12 +378,13 @@ def _roof_seams(m: Mesh, x0: float, x1: float, cy: float, half_w: float,
 
 
 def build(m: Mesh, lod: int) -> None:
-    cream = material("Idzkowski Cream Stucco", (.455, .400, .315), .92)
-    trim = material("Limestone Trim", (.505, .450, .365), .90)
-    brick = material("Warsaw Gothic Brick", (.48, .21, .16), .93)
-    roof_cu = material("Weathered Nave Copper", (.27, .37, .32), .68, metallic=0.15)
-    roof_tile = material("Chapel Red Tile", (.52, .22, .14), .88)
-    dark = material("Lancet Glazing", (.10, .10, .11), .45)
+    cream = material("Idzkowski Sand-Buff Stucco", (.418, .365, .285), .92)
+    trim = material("Limestone Trim", (.425, .385, .315), .90)
+    brick = material("Warsaw Gothic Brick", (.400, .190, .145), .93)
+    stone_dark = material("Weathered Stone Course", (.255, .225, .185), .93)
+    roof_cu = material("Weathered Nave Copper", (.270, .370, .320), .68, metallic=0.15)
+    roof_tile = material("Chapel Red Tile", (.420, .200, .130), .88)
+    dark = material("Lancet Glazing", (.100, .100, .110), .45)
 
     # 1. Lower aisle & chapel envelope extruded cleanly on pinned way/404052334 ring.
     _poly(m, RING, BASE, 10.0, cream if lod < 2 else brick)
@@ -267,6 +393,28 @@ def build(m: Mesh, lod: int) -> None:
     m.block(-9.0, NAVE_Y, 0.0, 43.0, 10.6, 17.2, brick)
     _gable_prism(m, -30.5, 12.5, NAVE_Y, 5.45, 17.2, 28.6, roof_cu, brick)
     _roof_seams(m, -30.4, 12.4, NAVE_Y, 5.45, 17.2, 28.6, roof_cu, lod, n=16)
+    if lod < 2:
+        for i in range(15 if lod == 0 else 8):
+            x = -29.5 + i * (41.0 / (14 if lod == 0 else 7))
+            m.block(x, NAVE_Y, 28.62, 0.30, 0.30, 0.48, trim,
+                    top=(0.10, 0.10))
+        for side in (-1, 1):
+            for i in range(3):
+                x = -20.0 + i * 12.0
+                y = NAVE_Y + side * 2.6
+                t = 1.0 - abs(y - NAVE_Y) / 5.45
+                zr = 17.2 + t * (28.6 - 17.2)
+                m.block(x, y, zr - 0.45, 1.7, 1.25, 1.55, cream)
+                lo = [(x - 0.95, y - 0.68, zr + 1.05),
+                      (x + 0.95, y - 0.68, zr + 1.05),
+                      (x + 0.95, y + 0.68, zr + 1.05),
+                      (x - 0.95, y + 0.68, zr + 1.05)]
+                hi = [(x - 0.05, y - 0.68, zr + 1.85),
+                      (x + 0.05, y - 0.68, zr + 1.85),
+                      (x + 0.05, y + 0.68, zr + 1.85),
+                      (x - 0.05, y + 0.68, zr + 1.85)]
+                m.prism(lo, hi, roof_tile)
+                m.block(x - 0.48, y + side * 0.66, zr + 0.15, 0.75, 0.12, 1.0, dark)
     # Clean solid east nave separating brick gable peaking 0.8 m above nave ridge.
     m.add(
         [
@@ -285,9 +433,28 @@ def build(m: Mesh, lod: int) -> None:
                (x1, y_in, 15.8), (x0, y_in, 15.8)]
         m.add(pts, [(0, 1, 2, 3)] if side == -1 else [(3, 2, 1, 0)], roof_tile)
 
+    if lod < 2:
+        # crenellated/quatrefoil parapet cresting along both aisle eaves
+        for side, y_out in ((-1, -14.2), (1, 13.6)):
+            m.block(-8.85, y_out, 9.86, 42.7, 0.36, 0.20, trim)
+            _merlon_run(m, -30.0, 12.3, y_out, 10.06, cream, lod,
+                        height=0.55, width=0.40)
+            # weathered stone banding on the aisle walls
+            for zz in (3.6, 6.6):
+                m.block(-8.85, y_out, zz, 42.7, 0.18, 0.14, trim)
+
     # North side chapels / Jesuit-facing aisle annexes roofed cleanly (no flat grey plateau).
     m.block(2.0, 15.6, BASE, 41.0, 4.8, 9.8 - BASE, cream)
     _gable_prism(m, -18.5, 22.5, 15.6, 2.5, 9.8, 12.4, roof_tile, cream)
+    if lod < 2:
+        for bx in (-15.0, -9.0, -3.0, 3.0, 9.0):
+            m.block(bx, 18.08, BASE, 1.0, 0.85, 9.8 - BASE, cream)
+            m.block(bx, 18.18, 9.8, 1.25, 0.95, 0.55, trim,
+                    top=(0.9, 0.7))
+            _pinnacle(m, bx, 18.12, 10.35, 1.8, 0.52, trim, lod)
+        for wx in (-12.0, -6.0, 0.0, 6.0):
+            _lancet_face(m, wx, 18.10, 4.15, 1.20, 5.15, 0, 1,
+                         dark, trim, lod)
     # North-east sacristy terrace bridging choir (y=+3.6) to Baryczka range (y=+17.8).
     m.add(
         [(12.5, 17.8, 9.9), (32.5, 17.8, 9.9), (32.5, 3.6, 13.4), (12.5, 3.6, 13.4)],
@@ -316,13 +483,29 @@ def build(m: Mesh, lod: int) -> None:
     m.block(19.3, -1.1, 13.2, 13.8, 9.8, 0.55, trim)
     _gable_prism(m, 12.5, 33.4, -1.1, 4.9, 13.75, 23.2, roof_cu, east_hip=True)
     _roof_seams(m, 12.6, 27.6, -1.1, 4.9, 13.75, 23.2, roof_cu, lod, n=11)
+    if lod < 2:
+        for i in range(7):
+            x = 13.2 + i * 2.25
+            m.block(x, -1.1, 23.22, 0.30, 0.30, 0.44, trim, top=(0.10, 0.10))
 
     # Radial east apse buttresses + tall east lancets (Kanonia view).
     if lod < 2:
         for bx, by in ((30.6, -5.4), (33.5, -2.3), (33.5, 0.1), (30.6, 3.2)):
-            m.block(bx, by, BASE, 1.1, 1.1, 13.6 - BASE, brick)
-        for ax, ay in ((28.5, -5.6), (32.2, -3.7), (33.5, -1.1), (32.2, 1.5), (28.5, 3.4)):
-            m.block(ax, ay, 4.5, 0.4, 0.4, 7.2, dark)
+            m.block(bx, by, BASE, 1.35, 1.35, 13.6 - BASE, brick)
+            m.block(bx, by, 9.4, 1.55, 1.55, 0.35, trim)
+            _pinnacle(m, bx, by, 13.6, 2.2, 0.58, trim, lod)
+        for ax, ay in ((28.5, -5.6), (32.2, -3.7), (33.5, -1.1),
+                       (32.2, 1.5), (28.5, 3.4)):
+            dx, dy = ax - 30.5, ay + 1.1
+            ll = math.hypot(dx, dy) or 1.0
+            _lancet_face(m, ax, ay, 4.35, 1.20, 6.75, dx / ll, dy / ll,
+                         dark, trim, lod)
+        # stone string courses around the polygonal apse
+        apse_pts = [(26.2, -5.8), (30.5, -5.2), (33.4, -2.3),
+                    (33.4, 0.1), (30.5, 3.0), (26.2, 3.6)]
+        for zz in (4.2, 9.35):
+            for a, b in zip(apse_pts, apse_pts[1:] + apse_pts[:1]):
+                m.beam((a[0], a[1], zz), (b[0], b[1], zz), 0.18, trim, sides=4)
 
     # Copper-green lantern fleche rising above east choir roof (signature Kanonia detail).
     fx, fy = 22.8, -1.1
@@ -371,7 +554,7 @@ def build(m: Mesh, lod: int) -> None:
     _gable_prism(m, 7.6, 26.0, -17.0, 3.3, 10.6, 13.8, roof_tile, cream, east_hip=True)
     m.block(23.8, -21.0, BASE, 4.6, 5.8, 13.8 - BASE, cream)
     m.block(23.8, -21.0, 13.8, 4.8, 6.0, 5.2, roof_tile, top=(0.35, 0.35))
-    m.block(23.8, -21.0, 19.0, 1.5, 1.5, 2.2, roof_tile, top=(0.1, 0.1))
+    m.block(23.8, -21.0, 18.55, 1.5, 1.5, 2.65, roof_tile, top=(0.1, 0.1))
 
     # 5. North-east Baryczka Chapel & sacristy wings (Kanonia corner).
     m.block(24.2, 19.8, BASE, 16.5, 7.2, 9.8 - BASE, brick)
