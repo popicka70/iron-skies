@@ -9547,6 +9547,7 @@ public partial class Main : Node3D
             (float aft, float eyeHeight) = _definition.Id switch
             {
                 // Tier B has no interior. Place the fallback eye just ahead of the opaque glazing.
+                "b24j" when heroCockpit => (FighterCockpit.LiberatorEye.Z, FighterCockpit.LiberatorEye.Y),
                 "b24j" => (-4.35f, 1.39f),
                 "halifax-b3" => (-5.14f, 1.37f),
                 "mosquito-fb6" when heroCockpit => (FighterCockpit.MosquitoEye.Z, FighterCockpit.MosquitoEye.Y),
@@ -9606,6 +9607,10 @@ public partial class Main : Node3D
             else if (_definition.Id == "b17g" && heroCockpit)
             {
                 eye += cockpitBasis.X * FighterCockpit.FortressEye.X;
+            }
+            else if (_definition.Id == "b24j" && heroCockpit)
+            {
+                eye += cockpitBasis.X * FighterCockpit.LiberatorEye.X;
             }
 
             bool cockpitLifeActive = heroCockpit
