@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://4bbnhgydfst3"
-path="res://.godot/imported/he111-h16_lod0_he111-h16_camo_ao.png-03018e310123a52d2aead708998910fe.ctex"
+uid="uid://br3ba5lmw0fg8"
+path="res://.godot/imported/he111-h16_lod0_he111-h16_camo_ao-he111-h16_camo_orm.png-b1cf103869c625bad30bb27e79162134.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "9441fa2288204fb78d7e5ac8bda98b39"
+"md5": "4debdd07979d38663807b23fc70b39d7"
 }
 
 [deps]
 
-source_file="res://assets/aircraft/he111-h16/model/he111-h16_lod0_he111-h16_camo_ao.png"
-dest_files=["res://.godot/imported/he111-h16_lod0_he111-h16_camo_ao.png-03018e310123a52d2aead708998910fe.ctex"]
+source_file="res://assets/aircraft/he111-h16/model/he111-h16_lod0_he111-h16_camo_ao-he111-h16_camo_orm.png"
+dest_files=["res://.godot/imported/he111-h16_lod0_he111-h16_camo_ao-he111-h16_camo_orm.png-b1cf103869c625bad30bb27e79162134.ctex"]
 
 [params]
 
