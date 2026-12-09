@@ -62,6 +62,26 @@ uniform float shore_fade_depth = 1.4;
 varying vec3 world_pos;
 varying vec2 source_pos;
 
+float sea_hash12(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
+
+float sea_noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    vec2 i0 = mod(i, 2048.0);
+    vec2 i1 = mod(i + vec2(1.0, 0.0), 2048.0);
+    vec2 i2 = mod(i + vec2(0.0, 1.0), 2048.0);
+    vec2 i3 = mod(i + vec2(1.0, 1.0), 2048.0);
+    return mix(
+        mix(sea_hash12(i0), sea_hash12(i1), u.x),
+        mix(sea_hash12(i2), sea_hash12(i3), u.x),
+        u.y);
+}
+
 // Exact azimuthal horizon colour + low-sun Mie glow matching sky_atmosphere.gdshader
 // at EYEDIR.y = 0, so grazing reflections and the curved-horizon fade blend seamlessly
 // into the sky on both the solar and antisolar sides.
@@ -140,15 +160,28 @@ void fragment() {
     vec2 across = vec2(-flow.y, flow.x);
     float drift = max(wind_speed, 1.0) * 0.28;
     vec2 p = world_pos.xz;
-    vec2 uv_a = vec2(dot(p, across), dot(p, flow) - TIME * drift) * wave_scale_a;
+    vec2 p_sea = globe_grid.z > 0.5 ? source_pos : world_pos.xz;
+    float camera_distance = length(CAMERA_POSITION_WORLD - world_pos);
+
+    float wind_norm = clamp(wind_speed / 16.0, 0.0, 1.0);
+    float swell_noise = (wind_speed > 3.0 && camera_distance < 24000.0)
+        ? sea_noise(p_sea * 0.0045 - flow * (TIME * 0.012))
+        : 0.5 + 0.5 * sin(world_pos.x * 0.0009 + world_pos.z * 0.0013);
+    vec2 uv_warp = (wind_speed > 3.0 && camera_distance < 18000.0)
+        ? vec2(swell_noise - 0.5, sea_noise(p_sea * 0.0061 + vec2(17.3, 9.7)) - 0.5) * (0.28 * wind_norm)
+        : vec2(0.0);
+
+    vec2 uv_a = vec2(dot(p, across), dot(p, flow) - TIME * drift) * wave_scale_a + uv_warp * 0.45;
     vec2 flow_b = normalize(flow + across * 0.55);
     vec2 across_b = vec2(-flow_b.y, flow_b.x);
     vec2 uv_b = vec2(dot(p, across_b), dot(p, flow_b) - TIME * drift * 0.7)
-        * wave_scale_b;
+        * wave_scale_b + uv_warp;
     vec3 n_a = texture(normal_a, uv_a).xyz * 2.0 - 1.0;
     vec3 n_b = texture(normal_b, uv_b).xyz * 2.0 - 1.0;
 
-    float swell = 0.75 + 0.35 * sin(world_pos.x * 0.0009 + world_pos.z * 0.0013);
+    float swell = wind_speed > 3.0
+        ? (0.68 + 0.56 * swell_noise)
+        : (0.75 + 0.35 * sin(world_pos.x * 0.0009 + world_pos.z * 0.0013));
     float strength = wave_strength * swell
         * (0.45 + 0.55 * clamp(wind_speed / 8.0, 0.0, 1.0));
     vec2 slope = (n_a.xy * 1.2 + n_b.xy) * strength;
@@ -157,7 +190,6 @@ void fragment() {
     NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 
     vec3 view_dir = normalize(CAMERA_POSITION_WORLD - world_pos);
-    float camera_distance = length(CAMERA_POSITION_WORLD - world_pos);
     float fresnel = 0.02 + 0.98 * pow(1.0 - clamp(dot(n, view_dir), 0.0, 1.0), 5.0);
 
     float water_depth = 8.0;
@@ -186,6 +218,62 @@ void fragment() {
     glint *= (0.3 + 0.7 * fresnel) * (0.35 + 0.65 * clamp(wind_speed / 8.0, 0.0, 1.0));
     vec3 glint_colour = sun_color * glint * sun_energy * 3.6;
 
+    // Coastal breaking surf (0.04..2.4 m vertical depth, < 5500 m) and wind-driven open-ocean whitecaps.
+    float vertical_depth = water_depth * clamp(abs(view_dir.y), 0.16, 1.0);
+    float surf_foam = 0.0;
+    if (camera_distance < 5500.0 && vertical_depth > 0.03 && vertical_depth < 3.4) {
+        float surf_dist = 1.0 - smoothstep(1800.0, 5500.0, camera_distance);
+        float surf_detail = 1.0 - smoothstep(500.0, 2200.0, camera_distance);
+        float n_macro = sea_noise(p_sea * 0.018);
+        float n_med = sea_noise(p_sea * 0.068 + vec2(3.7, 9.1));
+        float n_fine = sea_noise(p_sea * 0.24 - vec2(TIME * 0.06, TIME * 0.04));
+        float n_lace = sea_noise(p_sea * 0.58 + vec2(n_med * 1.4, n_fine * 1.4));
+        float lacy = mix(n_med * 0.60 + n_fine * 0.40, n_fine * 0.52 + n_lace * 0.48, surf_detail);
+
+        float d_warp = vertical_depth + (n_macro - 0.5) * 0.78 + (n_med - 0.5) * 0.34;
+        float swash_zone = smoothstep(0.04, 0.16, vertical_depth) * (1.0 - smoothstep(0.30, 0.95, d_warp));
+        float swash_pulse = 0.74 + 0.26 * sin(TIME * 0.72 + n_macro * 6.283);
+        float swash_foam = swash_zone * smoothstep(0.22, 0.66, lacy * swash_pulse + 0.20 * swash_zone);
+
+        float crest_phase = d_warp * 5.80 + TIME * 0.65 + n_macro * 4.2 + n_med * 1.6;
+        float wave_arc = pow(0.5 + 0.5 * sin(crest_phase), 2.6);
+        float breaker_zone = smoothstep(0.14, 0.42, vertical_depth)
+            * (1.0 - smoothstep(1.35, 2.40, vertical_depth))
+            * (1.0 - smoothstep(1.40, 2.45, d_warp));
+        float breaker_breakup = smoothstep(0.20, 0.70, lacy * 0.65 + n_med * 0.38 + wave_arc * 0.28);
+        float breaker_foam = breaker_zone * wave_arc * breaker_breakup;
+
+        float surf_wind = mix(0.62, 1.0, smoothstep(1.5, 13.0, wind_speed));
+        surf_foam = clamp((swash_foam * 0.90 + breaker_foam * 1.25) * surf_wind * surf_dist, 0.0, 0.94);
+    }
+
+    float whitecap_foam = 0.0;
+    float wc_wind = smoothstep(3.2, 14.5, wind_speed);
+    if (wc_wind > 0.001 && camera_distance < 7800.0 && vertical_depth > 0.35) {
+        float wc_dist = (1.0 - smoothstep(1800.0, 7500.0, camera_distance))
+            * smoothstep(0.35, 1.35, vertical_depth);
+        float wc_detail = 1.0 - smoothstep(650.0, 2600.0, camera_distance);
+        vec2 p_w = vec2(dot(p_sea, across), dot(p_sea, flow) - TIME * drift * 0.85);
+        float gust = sea_noise(p_sea * 0.0055 - flow * (TIME * 0.015));
+        vec2 slope_wc = mix(n_b.xy * 1.35, n_a.xy * 1.15 + n_b.xy, wc_detail);
+        float raw_steep = length(slope_wc) * (0.75 + 0.45 * swell_noise);
+        float crest_warp = sea_noise(p_w * vec2(0.014, 0.022));
+        float crest_noise = sea_noise(p_w * vec2(0.024, 0.088) + vec2(crest_warp * 1.8, -crest_warp * 1.2));
+        float streak_noise = sea_noise(p_w * vec2(0.11, 0.016) + vec2(0.0, crest_warp * 1.5));
+        float foam_tex = mix(0.62, sea_noise(p_sea * 0.26 + flow * (TIME * 0.12)), wc_detail);
+
+        float crest_field = raw_steep * 0.48 + crest_noise * 0.56 + gust * 0.34;
+        float thresh = mix(1.06, 0.78, wc_wind);
+        float soft_band = mix(0.38, 0.24, wc_detail);
+        float crest_foam = smoothstep(thresh, thresh + soft_band, crest_field)
+            * smoothstep(0.24, 0.72, foam_tex + 0.24);
+        float spindrift = smoothstep(thresh - 0.06, thresh + soft_band + 0.06, crest_field * 0.72 + streak_noise * 0.48)
+            * (0.42 * wc_wind) * smoothstep(0.28, 0.76, foam_tex);
+        whitecap_foam = clamp((crest_foam + spindrift) * wc_wind * wc_dist, 0.0, 0.90);
+    }
+
+    float foam = clamp(max(surf_foam, whitecap_foam), 0.0, 0.94);
+
     float fade = 0.0;
     if (ortho_enabled > 0.5) {
         vec2 uv_raw = (source_pos - ortho_rect.xy) / ortho_rect.zw;
@@ -203,16 +291,31 @@ void fragment() {
         }
     }
 
+    vec3 foam_scatter = vec3(0.0);
+    if (foam > 0.001) {
+        vec3 foam_albedo = mix(vec3(0.84, 0.88, 0.90), vec3(0.86, 0.87, 0.85), surf_foam / max(foam, 1e-4));
+        body = mix(body, foam_albedo, foam);
+        reflection *= 1.0 - foam * 0.88;
+        glint_colour *= 1.0 - foam * 0.92;
+        vec3 sky_amb = mix(sky_horizon, sky_top, 0.45);
+        float sun_scatter = clamp(dot(n, light) * 0.55 + 0.45, 0.0, 1.0);
+        foam_scatter = foam_albedo * (
+            sun_color * (sun_energy * 0.14 * sun_scatter)
+            + sky_amb * (0.10 * clamp(sun_energy, 0.02, 1.2))
+        ) * foam;
+    }
+
     // Wind chop breaks up the horizon a little; a flat plane at range reads
     // like painted paper, so keep some normal variation at distance too.
     ALBEDO = body;
-    ROUGHNESS = 0.9;
+    ROUGHNESS = mix(0.9, 0.98, foam);
     METALLIC = 0.0;
     SPECULAR = 0.0;
-    EMISSION = reflection + glint_colour;
+    EMISSION = reflection + glint_colour + foam_scatter;
 
     float shore = smoothstep(0.02, shore_fade_depth, water_depth);
     float alpha = clamp(surface_alpha * mix(0.08, 1.0, shore), 0.0, 1.0);
+    alpha = max(alpha, surf_foam * 0.85);
     // Beyond the shallow shoreline shelf (1.2..4.0 m) or 9 km depth-texture cutoff,
     // the open sea is fully opaque so underwater terrain/chunk boundaries never bleed through.
     float deep_opaque = max(

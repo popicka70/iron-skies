@@ -53,10 +53,10 @@ float value_noise(vec2 p) {
     vec2 i = floor(p);
     vec2 f = fract(p);
     vec2 u = f * f * (3.0 - 2.0 * f);
-    float a = hash12(i);
-    float b = hash12(i + vec2(1.0, 0.0));
-    float c = hash12(i + vec2(0.0, 1.0));
-    float d = hash12(i + vec2(1.0, 1.0));
+    float a = hash12(mod(i, 2048.0));
+    float b = hash12(mod(i + vec2(1.0, 0.0), 2048.0));
+    float c = hash12(mod(i + vec2(0.0, 1.0), 2048.0));
+    float d = hash12(mod(i + vec2(1.0, 1.0), 2048.0));
     return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
@@ -190,17 +190,76 @@ void fragment() {
         }
     }
 
+    // Distance-faded bank-edge froth & fast-water ripple foam (speed > 1.2 m/s),
+    // keyed to source-grid coordinates so floating-origin rebases never swim/pop.
+    float river_foam = 0.0;
+    vec3 river_foam_scatter = vec3(0.0);
+    if (camera_distance < 1800.0 && speed > 0.55 && flow_length > 0.45 && width > 18.0) {
+        float foam_dist = (1.0 - smoothstep(450.0, 1600.0, camera_distance))
+            * smoothstep(18.0, 55.0, width);
+        float foam_detail = 1.0 - smoothstep(120.0, 500.0, camera_distance);
+        float flow_activity = smoothstep(0.55, 1.30, speed);
+        float fast_factor = smoothstep(1.20, 1.95, speed);
+
+        vec2 adv_a = p - (6.0 * phase_a) * UV2 * 0.85;
+        vec2 adv_b = p - (6.0 * phase_b) * UV2 * 0.85;
+        float n_bank_macro = value_noise(p * 0.032);
+        float n_edge_a = value_noise(adv_a * 0.09);
+        float n_edge_b = value_noise(adv_b * 0.09);
+        float n_edge = mix(n_edge_b, n_edge_a, flow_blend);
+        float n_lace = mix(0.58, value_noise(mix(adv_b, adv_a, flow_blend) * 0.22), foam_detail);
+
+        float bank_froth = 0.0;
+        if (mapped_surface) {
+            float d_bank = bank_distance + (n_bank_macro - 0.5) * 0.95;
+            float bank_band = smoothstep(0.22, 0.70, bank_distance)
+                * (1.0 - smoothstep(0.85, 2.20, d_bank));
+            bank_froth = bank_band * natural_shore
+                * smoothstep(0.30, 0.78, n_edge * 0.60 + n_lace * 0.40)
+                * (0.32 * flow_activity + 0.28 * fast_factor);
+        }
+
+        float rapid_foam = 0.0;
+        if (fast_factor > 0.001) {
+            vec2 across_f = vec2(-flow.y, flow.x);
+            vec2 r_a = vec2(dot(adv_a, across_f) * 0.055, dot(adv_a, flow) * 0.018);
+            vec2 r_b = vec2(dot(adv_b, across_f) * 0.055, dot(adv_b, flow) * 0.018);
+            float riffle_a = value_noise(r_a + vec2(n_bank_macro * 1.4, 0.0));
+            float riffle_b = value_noise(r_b + vec2(n_bank_macro * 1.4, 0.0));
+            float riffle = mix(riffle_b, riffle_a, flow_blend);
+            float steep_slope = clamp(length(slope) * 1.1, 0.0, 1.0);
+            float patch_env = smoothstep(0.35, 0.80, n_bank_macro);
+            rapid_foam = smoothstep(0.60, 0.94, riffle * 0.62 + steep_slope * 0.24 + patch_env * 0.20)
+                * smoothstep(0.24, 0.76, n_lace + 0.24)
+                * fast_factor * 0.42;
+        }
+
+        river_foam = clamp(max(bank_froth, rapid_foam) * foam_dist, 0.0, 0.58);
+        if (river_foam > 0.001) {
+            vec3 river_foam_albedo = vec3(0.76, 0.80, 0.78);
+            body = mix(body, river_foam_albedo, river_foam);
+            reflection *= 1.0 - river_foam * 0.85;
+            glint_colour *= 1.0 - river_foam * 0.90;
+            vec3 sky_amb = mix(sky_horizon, sky_top, 0.40);
+            river_foam_scatter = river_foam_albedo * (
+                sun_color * (sun_energy * 0.10)
+                + sky_amb * (0.08 * clamp(sun_energy, 0.02, 1.2))
+            ) * river_foam;
+        }
+    }
+
     ALBEDO = body;
-    ROUGHNESS = 0.92;
+    ROUGHNESS = mix(0.92, 0.98, river_foam);
     METALLIC = 0.0;
     SPECULAR = 0.0;
-    EMISSION = reflection + glint_colour;
+    EMISSION = reflection + glint_colour + river_foam_scatter;
 
     // Keep narrow centreline rivers legible even when the terrain beneath
     // them is coarser than their width.
     float blend_depth = mapped_surface ? mix(0.35, 1.10, wide) : shore_fade_depth;
     float shore = smoothstep(0.02, blend_depth, bank_depth);
     float alpha = surface_alpha * mix(0.10, 1.0, shore) * (1.0 - 0.42 * natural_shore);
+    alpha = max(alpha, river_foam * 0.72 * smoothstep(0.02, 0.12, bank_depth));
     // Still water reflects more sky and reads slightly more transparent.
     float geometry = fade_to_bank_mask ? 1.0 - smoothstep(4500.0, 7800.0, horizontal) : 1.0;
     ALPHA = clamp(alpha * mix(0.94, 1.0, fresnel) * geometry * bank_coverage, 0.0, 1.0);
