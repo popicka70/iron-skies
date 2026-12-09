@@ -21,11 +21,11 @@ OUT_DIR = ROOT / "game" / "assets" / "airfields" / "models"
 
 def build_blister_hangar(m: MeshBuilder) -> None:
     """RAF Extra-Over Blister Hangar: 69 ft x 45 ft x 20 ft (21.0 x 13.7 x 6.1 m).
-    Front sliding doors face +Y (open 11.5 m clear mouth)."""
-    steel = material("BlisterSteel", (0.24, 0.27, 0.21), 0.78, 0.22)
-    rib_mat = material("BlisterRib", (0.18, 0.20, 0.16), 0.72, 0.30)
-    interior = material("BlisterInterior", (0.08, 0.085, 0.08), 0.94, 0.05)
-    concrete = material("BlisterConcrete", (0.42, 0.41, 0.38), 0.90, 0.0)
+    Front sliding doors face +Y (open 12.8 m clear mouth)."""
+    steel = material("BlisterSteel", (0.24, 0.27, 0.21), 0.74, 0.26)
+    rib_mat = material("BlisterRib", (0.17, 0.19, 0.15), 0.70, 0.32)
+    interior = material("BlisterInterior", (0.09, 0.095, 0.09), 0.94, 0.05)
+    concrete = material("BlisterConcrete", (0.29, 0.28, 0.25), 0.90, 0.0)
 
     span = 21.0
     length = 13.7
@@ -43,10 +43,10 @@ def build_blister_hangar(m: MeshBuilder) -> None:
 
     # 3 interior steel portal roof chords visible through open doorway
     for yk in (-3.2, 0.0, 3.2):
-        m.beam((-8.6, yk, 3.2), (8.6, yk, 3.2), 0.10, rib_mat, sides=4)
-        m.beam((0.0, yk, 3.2), (0.0, yk, 5.75), 0.08, rib_mat, sides=4)
-        m.beam((-4.4, yk, 3.2), (-2.2, yk, 5.35), 0.07, rib_mat, sides=4)
-        m.beam((4.4, yk, 3.2), (2.2, yk, 5.35), 0.07, rib_mat, sides=4)
+        m.beam((-8.6, yk, 3.2), (8.6, yk, 3.2), 0.11, rib_mat, sides=4)
+        m.beam((0.0, yk, 3.2), (0.0, yk, 5.75), 0.09, rib_mat, sides=4)
+        m.beam((-4.4, yk, 3.2), (-2.2, yk, 5.35), 0.08, rib_mat, sides=4)
+        m.beam((4.4, yk, 3.2), (2.2, yk, 5.35), 0.08, rib_mat, sides=4)
 
     # Side dwarf concrete thrust walls / buttresses with -1.0 m below-grade footings
     for side in (-1.0, 1.0):
@@ -55,8 +55,8 @@ def build_blister_hangar(m: MeshBuilder) -> None:
             yk = -hy + 1.0 + k * ((length - 2.0) / 4.0)
             m.box(side * (rx + 0.72), yk, -1.0, 0.65, 0.65, 2.05, concrete, top_sx=0.35)
 
-    # Dark interior concrete floor slab & rear footing
-    m.box(0.0, 0.0, -0.95, span - 0.6, length - 0.4, 1.00, interior)
+    # Concrete interior floor slab & apron threshold lip (gives clear depth inside open bay)
+    m.box(0.0, 0.25, -0.95, span - 0.6, length + 0.5, 1.01, concrete)
 
     # Rear closed corrugated gable bulkhead (y = -hy + 0.22)
     segs = 16
@@ -71,39 +71,34 @@ def build_blister_hangar(m: MeshBuilder) -> None:
     # Rear personnel door + frame
     m.box(0.0, y_back - 0.08, 0.0, 1.4, 0.16, 2.25, rib_mat)
 
-    # Front header apron above door opening (z = 4.35..6.1 m) + overhead door track beam
+    # Front header fascia above door opening (z = 4.45..6.1 m) + overhead door track beam
     y_front = hy - 0.12
-    door_h = 4.35
+    door_h = 4.45
     for i in range(segs):
         x0, z0 = pts[i]
         x1, z1 = pts[i + 1]
         if max(z0, z1) <= door_h:
             continue
-        zb0 = max(door_h, min(z0, door_h))
-        zb1 = max(door_h, min(z1, door_h))
         if z0 >= door_h and z1 >= door_h:
             m.quad((x0, y_front, door_h), (x0, y_front, z0), (x1, y_front, z1), (x1, y_front, door_h), steel)
             m.quad((x0, y_front - 0.18, door_h), (x1, y_front - 0.18, door_h), (x1, y_front - 0.18, z1), (x0, y_front - 0.18, z0), interior)
-    m.box(0.0, y_front + 0.12, door_h - 0.12, 16.4, 0.32, 0.28, rib_mat)
+    m.box(0.0, y_front + 0.12, door_h - 0.12, 16.8, 0.34, 0.32, rib_mat)
 
-    # Parted corrugated sliding doors (leaving 11.4 m clear centre mouth: x in [-5.7, +5.7])
+    # Parted corrugated sliding doors (leaving 12.8 m clear centre mouth: x in [-6.4, +6.4])
     for side in (-1.0, 1.0):
-        # Outer fixed cheek triangle/quad from x = 5.7..10.3
-        x_in = side * 5.7
+        x_in = side * 6.4
         x_out = side * 10.2
         m.box(0.5 * (x_in + x_out), y_front + 0.05, 0.0, abs(x_out - x_in), 0.22, 3.25, steel)
-        # Sliding leaf slightly proud of cheek
-        m.box(side * 6.9, y_front + 0.20, 0.0, 2.5, 0.18, door_h - 0.05, rib_mat)
-        # Vertical stiffener stile
-        m.box(side * 5.75, y_front + 0.24, 0.0, 0.18, 0.24, door_h, rib_mat)
+        m.box(side * 7.4, y_front + 0.20, 0.0, 2.1, 0.18, door_h - 0.05, rib_mat)
+        m.box(side * 6.45, y_front + 0.24, 0.0, 0.18, 0.24, door_h, rib_mat)
 
 
 def build_nissen_hut(m: MeshBuilder) -> None:
     """RAF Standard 16 ft x 36 ft Nissen Hut (4.88 x 11.0 x 2.66 m). Door faces +Y."""
-    iron = material("NissenIron", (0.25, 0.27, 0.23), 0.78, 0.24)
-    brick = material("NissenBrick", (0.40, 0.24, 0.19), 0.90, 0.0)
-    trim = material("NissenTrim", (0.16, 0.15, 0.13), 0.80, 0.18)
-    glass = material("NissenGlass", (0.10, 0.14, 0.17), 0.16, 0.20)
+    iron = material("NissenIron", (0.25, 0.27, 0.23), 0.74, 0.28)
+    brick = material("NissenBrick", (0.27, 0.15, 0.12), 0.90, 0.0)
+    trim = material("NissenTrim", (0.14, 0.13, 0.11), 0.78, 0.20)
+    glass = material("NissenGlass", (0.14, 0.24, 0.20), 0.12, 0.26)
 
     span = 4.88
     length = 11.0
@@ -111,19 +106,19 @@ def build_nissen_hut(m: MeshBuilder) -> None:
     z_plinth = 0.22
     arch_h = 2.44
 
-    # Brick dwarf foundation plinth (-0.90..+0.25 m)
-    m.box(0.0, 0.0, -0.90, span + 0.10, length - 0.30, 1.15, brick)
+    # Recessed dark brick dwarf foundation plinth (-0.90..+0.24 m, tucked inside steel barrel)
+    m.box(0.0, 0.0, -0.90, span - 0.14, length - 0.34, 1.14, brick)
 
     # Semi-cylindrical corrugated steel barrel
-    m.arch_shell(0.0, 0.0, z_plinth, span, length, arch_h, 0.14, 12, iron, inner_mat=trim, smooth=True)
+    m.arch_shell(0.0, 0.0, z_plinth, span, length, arch_h, 0.14, 16, iron, inner_mat=trim, smooth=True)
 
     # 7 raised rib bands at 6 ft (1.83 m) bay intervals
     for k in range(7):
         yk = -hy + 0.15 + k * ((length - 0.30) / 6.0)
-        m.arch_shell(0.0, yk, z_plinth, span + 0.10, 0.11, arch_h + 0.05, 0.10, 12, trim, smooth=False)
+        m.arch_shell(0.0, yk, z_plinth, span + 0.10, 0.11, arch_h + 0.05, 0.10, 16, trim, smooth=False)
 
-    # Recessed front & rear brick end walls (set 0.24 m inside the curved shell eaves)
-    segs = 12
+    # Recessed front & rear dark brick end walls (set 0.24 m inside the curved shell eaves)
+    segs = 16
     rx = span * 0.5 - 0.08
     pts = [(rx * math.cos(math.pi * i / segs), z_plinth + (arch_h - 0.06) * math.sin(math.pi * i / segs)) for i in range(segs + 1)]
     for end_sign in (-1.0, 1.0):
@@ -135,11 +130,13 @@ def build_nissen_hut(m: MeshBuilder) -> None:
                 m.quad((x0, ye, 0.0), (x0, ye, z0), (x1, ye, z1), (x1, ye, 0.0), brick)
             else:
                 m.quad((x0, ye, 0.0), (x1, ye, 0.0), (x1, ye, z1), (x0, ye, z0), brick)
-        # Central timber door + flanking casement windows
-        m.box(0.0, ye + end_sign * 0.05, 0.0, 0.96, 0.10, 1.98, trim)
-        for sx in (-1.28, 1.28):
-            m.box(sx, ye + end_sign * 0.05, 0.85, 0.72, 0.10, 0.86, trim)
-            m.box(sx, ye + end_sign * 0.08, 0.92, 0.58, 0.06, 0.72, glass)
+        # Recessed central timber door with raised lintel & jamb surround
+        m.box(0.0, ye + end_sign * 0.04, 0.0, 1.12, 0.10, 2.08, trim)
+        m.box(0.0, ye + end_sign * 0.01, 0.0, 0.88, 0.06, 1.94, trim)
+        # Flanking recessed casement windows
+        for sx in (-1.30, 1.30):
+            m.box(sx, ye + end_sign * 0.05, 0.84, 0.78, 0.10, 0.90, trim)
+            m.box(sx, ye + end_sign * 0.07, 0.92, 0.58, 0.06, 0.72, glass)
 
     # Two side casement dormer windows on each flank (signature RAF Nissen silhouette)
     for side in (-1.0, 1.0):
@@ -148,9 +145,10 @@ def build_nissen_hut(m: MeshBuilder) -> None:
             m.box(side * 2.49, yw, 0.96, 0.06, 0.78, 0.76, glass)
             m.box(side * 2.22, yw, 1.82, 0.62, 1.08, 0.12, iron)
 
-    # Sheet-iron stove chimney flue + rain cap
-    m.cylinder(0.55, -1.6, 2.40, 3.55, 0.10, 0.09, 8, trim)
-    m.cylinder(0.55, -1.6, 3.55, 3.70, 0.22, 0.03, 8, trim)
+    # Brick stove chimney base + sheet-iron flue & rain cap
+    m.box(0.65, -1.6, 1.85, 0.44, 0.44, 1.05, brick)
+    m.cylinder(0.65, -1.6, 2.85, 3.65, 0.10, 0.09, 8, trim)
+    m.cylinder(0.65, -1.6, 3.65, 3.80, 0.22, 0.03, 8, trim)
 
 
 def build_bell_tent(m: MeshBuilder) -> None:

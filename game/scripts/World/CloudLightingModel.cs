@@ -71,4 +71,27 @@ public static class CloudLightingModel
         float middayNearSun = t * t * (3.0f - 2.0f * t) * 0.24f;
         return middayNearSun + (0.78f - middayNearSun) * low;
     }
+
+    /// <summary>
+    /// Lifts darkened storm/frontal cloud core tint on backlit rims and sky-wrapped undersides
+    /// when <paramref name="lowSunWeight"/> &gt; 0 so dawn backlit decks glow naturally instead
+    /// of collapsing to black silhouettes, while preserving <paramref name="coreTint"/> identically
+    /// at midday (<paramref name="lowSunWeight"/> == 0).
+    /// </summary>
+    public static float BacklitWrapTint(float coreTint, float cosTheta, float lowSunWeight)
+    {
+        float core = Math.Clamp(coreTint, 0.0f, 1.0f);
+        float low = Math.Clamp(lowSunWeight, 0.0f, 1.0f);
+        if (low <= 0.0f)
+        {
+            return core;
+        }
+
+        float mu = Math.Clamp(cosTheta, -1.0f, 1.0f);
+        float bt = Math.Clamp((mu - (-0.25f)) / (0.65f - (-0.25f)), 0.0f, 1.0f);
+        float backlit = bt * bt * (3.0f - 2.0f * bt);
+        float liftFloor = MathF.Max(core, 0.60f);
+        float blend = low * (0.48f + 0.38f * backlit);
+        return core + (liftFloor - core) * blend;
+    }
 }

@@ -43,6 +43,9 @@ public sealed partial class Airfield : Node3D
     private static ShaderMaterial? _sandbagMaterial;
     private static ShaderMaterial? _sodMaterial;
     private static ShaderMaterial? _earthMaterial;
+    private static ShaderMaterial? _nissenCorrugatedMaterial;
+    private static ShaderMaterial? _blisterCorrugatedMaterial;
+    private static ShaderMaterial? _t2CorrugatedMaterial;
     private static ArrayMesh? _windsockConeMesh;
 
     // Pre-cached StringName uniform keys so live windsock updates allocate 0 bytes per frame.
@@ -1125,6 +1128,57 @@ public sealed partial class Airfield : Node3D
 
                 copy.SurfaceSetMaterial(s, _earthMaterial);
             }
+            else if (matName.StartsWith("NissenIron", StringComparison.OrdinalIgnoreCase))
+            {
+                if (_nissenCorrugatedMaterial is null)
+                {
+                    _nissenCorrugatedMaterial = new ShaderMaterial
+                    {
+                        Shader = GD.Load<Shader>("res://assets/shaders/airfield_corrugated.gdshader"),
+                    };
+                    _nissenCorrugatedMaterial.SetShaderParameter("base_tint", new Color(0.115f, 0.130f, 0.102f));
+                    _nissenCorrugatedMaterial.SetShaderParameter("base_roughness", 0.72f);
+                    _nissenCorrugatedMaterial.SetShaderParameter("base_metallic", 0.30f);
+                    _nissenCorrugatedMaterial.SetShaderParameter("rib_pitch_m", 0.13f);
+                    _nissenCorrugatedMaterial.SetShaderParameter("arch_mode", 1.0f);
+                }
+
+                copy.SurfaceSetMaterial(s, _nissenCorrugatedMaterial);
+            }
+            else if (matName.StartsWith("BlisterSteel", StringComparison.OrdinalIgnoreCase))
+            {
+                if (_blisterCorrugatedMaterial is null)
+                {
+                    _blisterCorrugatedMaterial = new ShaderMaterial
+                    {
+                        Shader = GD.Load<Shader>("res://assets/shaders/airfield_corrugated.gdshader"),
+                    };
+                    _blisterCorrugatedMaterial.SetShaderParameter("base_tint", new Color(0.102f, 0.125f, 0.090f));
+                    _blisterCorrugatedMaterial.SetShaderParameter("base_roughness", 0.72f);
+                    _blisterCorrugatedMaterial.SetShaderParameter("base_metallic", 0.28f);
+                    _blisterCorrugatedMaterial.SetShaderParameter("rib_pitch_m", 0.16f);
+                    _blisterCorrugatedMaterial.SetShaderParameter("arch_mode", 1.0f);
+                }
+
+                copy.SurfaceSetMaterial(s, _blisterCorrugatedMaterial);
+            }
+            else if (matName.StartsWith("T2Cladding", StringComparison.OrdinalIgnoreCase))
+            {
+                if (_t2CorrugatedMaterial is null)
+                {
+                    _t2CorrugatedMaterial = new ShaderMaterial
+                    {
+                        Shader = GD.Load<Shader>("res://assets/shaders/airfield_corrugated.gdshader"),
+                    };
+                    _t2CorrugatedMaterial.SetShaderParameter("base_tint", new Color(0.102f, 0.118f, 0.102f));
+                    _t2CorrugatedMaterial.SetShaderParameter("base_roughness", 0.76f);
+                    _t2CorrugatedMaterial.SetShaderParameter("base_metallic", 0.26f);
+                    _t2CorrugatedMaterial.SetShaderParameter("rib_pitch_m", 0.18f);
+                    _t2CorrugatedMaterial.SetShaderParameter("arch_mode", 0.0f);
+                }
+
+                copy.SurfaceSetMaterial(s, _t2CorrugatedMaterial);
+            }
         }
 
         return copy;
@@ -1140,7 +1194,10 @@ public sealed partial class Airfield : Node3D
         return matName.StartsWith("CamoNetting", StringComparison.OrdinalIgnoreCase)
             || matName.StartsWith("PenSandbag", StringComparison.OrdinalIgnoreCase)
             || matName.StartsWith("PenSod", StringComparison.OrdinalIgnoreCase)
-            || matName.StartsWith("PenEarth", StringComparison.OrdinalIgnoreCase);
+            || matName.StartsWith("PenEarth", StringComparison.OrdinalIgnoreCase)
+            || matName.StartsWith("NissenIron", StringComparison.OrdinalIgnoreCase)
+            || matName.StartsWith("BlisterSteel", StringComparison.OrdinalIgnoreCase)
+            || matName.StartsWith("T2Cladding", StringComparison.OrdinalIgnoreCase);
     }
 
     private static Mesh? FindFirstMesh(Node node)

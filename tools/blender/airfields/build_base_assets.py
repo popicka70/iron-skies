@@ -88,23 +88,23 @@ def build_t2_hangar(m: MeshBuilder) -> None:
 
 def build_watch_office_12779(m: MeshBuilder) -> None:
     """RAF Watch Office / Control Tower (Air Ministry Drawing 12779/41, 1943-44 modified).
-    10.5 m front (X) x 11.2 m deep (Y) x 7.6 m roof parapet (+3.8 m roof greenhouse & mast).
+    10.5 m front (X) x 11.2 m deep (Y) x 7.6 m roof parapet (+4.8 m octagonal glass cab & mast).
     Front airfield-facing elevation faces +Y."""
-    render = material("TowerRender", (0.49, 0.47, 0.42), 0.90, 0.0)
-    brick = material("TowerBrick", (0.38, 0.23, 0.18), 0.90, 0.0)
-    asphalt = material("TowerAsphalt", (0.18, 0.18, 0.17), 0.88, 0.0)
-    glass = material("TowerGlass", (0.11, 0.16, 0.20), 0.14, 0.22)
-    steel = material("TowerSteel", (0.22, 0.23, 0.22), 0.58, 0.42)
+    render = material("TowerRender", (0.48, 0.46, 0.41), 0.88, 0.0)
+    brick = material("TowerBrick", (0.29, 0.16, 0.13), 0.90, 0.0)
+    asphalt = material("TowerAsphalt", (0.17, 0.17, 0.16), 0.88, 0.0)
+    glass = material("TowerGlass", (0.14, 0.28, 0.23), 0.08, 0.34)
+    steel = material("TowerSteel", (0.20, 0.21, 0.20), 0.56, 0.44)
 
     w, d = 10.5, 11.2
     hw, hd = w * 0.5, d * 0.5
     z_roof = 7.45
     z_foot = -1.25
 
-    # Exposed brick plinth (-1.25..+0.45 m)
-    m.box(0.0, 0.0, z_foot, w + 0.22, d + 0.22, 0.45 - z_foot, brick)
-    # Main 2-storey sand-cement rendered block (0.45..7.45 m)
-    m.box(0.0, 0.0, 0.45, w, d, z_roof - 0.45, render)
+    # Exposed weathered brick plinth (-1.25..+0.55 m)
+    m.box(0.0, 0.0, z_foot, w + 0.22, d + 0.22, 0.55 - z_foot, brick)
+    # Main 2-storey sand-cement rendered block (0.55..7.45 m)
+    m.box(0.0, 0.0, 0.55, w, d, z_roof - 0.55, render)
     # Flat asphalt roof & concrete parapet coping (7.45..7.85 m)
     m.box(0.0, 0.0, z_roof, w + 0.26, d + 0.26, 0.22, render)
     m.box(0.0, 0.0, z_roof + 0.22, w - 0.18, d - 0.18, 0.14, asphalt)
@@ -122,26 +122,26 @@ def build_watch_office_12779(m: MeshBuilder) -> None:
         m.box(side * (hw + 0.85), 1.95, z_bal, 1.75, 7.6, 0.24, render)
         # Tubular iron columns supporting balcony
         for yb in (-1.3, 2.5, hd + 1.72):
-            m.cylinder(side * (hw + 1.52), yb, z_foot, z_bal + 0.02, 0.08, 0.08, 8, steel)
+            m.cylinder(side * (hw + 1.52), yb, z_foot, z_bal + 0.02, 0.09, 0.09, 8, steel)
     for xb in (-2.4, 2.4):
-        m.cylinder(xb, hd + 1.72, z_foot, z_bal + 0.02, 0.08, 0.08, 8, steel)
+        m.cylinder(xb, hd + 1.72, z_foot, z_bal + 0.02, 0.09, 0.09, 8, steel)
 
-    # Tubular steel balcony safety railing (top & mid rails + stanchions)
+    # Tubular steel balcony safety railing (crisp top & mid rails + stanchions)
     for zr in (z_bal + 0.62, z_bal + 1.05):
-        m.beam((-(hw + 1.62), hd + 1.88, zr), (hw + 1.62, hd + 1.88, zr), 0.032, steel, sides=6)
+        m.beam((-(hw + 1.62), hd + 1.88, zr), (hw + 1.62, hd + 1.88, zr), 0.042, steel, sides=6)
         for side in (-1.0, 1.0):
-            m.beam((side * (hw + 1.62), -1.72, zr), (side * (hw + 1.62), hd + 1.88, zr), 0.032, steel, sides=6)
+            m.beam((side * (hw + 1.62), -1.72, zr), (side * (hw + 1.62), hd + 1.88, zr), 0.042, steel, sides=6)
     for xp in (-6.8, -4.0, -1.3, 1.3, 4.0, 6.8):
-        m.cylinder(xp, hd + 1.88, z_bal + 0.22, z_bal + 1.08, 0.028, 0.028, 6, steel)
+        m.cylinder(xp, hd + 1.88, z_bal + 0.22, z_bal + 1.08, 0.036, 0.036, 6, steel)
     for side in (-1.0, 1.0):
         for yp in (-1.6, 1.0, 3.6, 6.2):
-            m.cylinder(side * (hw + 1.62), yp, z_bal + 0.22, z_bal + 1.08, 0.028, 0.028, 6, steel)
+            m.cylinder(side * (hw + 1.62), yp, z_bal + 0.22, z_bal + 1.08, 0.036, 0.036, 6, steel)
 
     # Front Watch Office (ground) & Control Room (1st floor) wrap-around steel casement windows
-    # Ground floor (half-height 1943/44 343/43 blackout-modified openings)
     m.box(0.0, hd + 0.04, 1.75, 7.8, 0.12, 1.35, steel)
     m.box(0.0, hd + 0.08, 1.83, 7.5, 0.08, 1.18, glass)
-    # 1st-floor Control Room front panoramic window band + mullions
+    for xm in (-2.5, 0.0, 2.5):
+        m.box(xm, hd + 0.10, 1.75, 0.10, 0.12, 1.35, steel)
     m.box(0.0, hd + 0.04, 5.10, 8.4, 0.12, 1.65, steel)
     m.box(0.0, hd + 0.08, 5.18, 8.1, 0.08, 1.48, glass)
     for xm in (-2.7, 0.0, 2.7):
@@ -152,7 +152,6 @@ def build_watch_office_12779(m: MeshBuilder) -> None:
         m.box(side * (hw + 0.08), 2.8, 5.18, 0.08, 3.55, 1.38, glass)
         m.box(side * (hw + 0.04), 2.8, 1.75, 0.12, 3.2, 1.30, steel)
         m.box(side * (hw + 0.08), 2.8, 1.83, 0.08, 2.95, 1.12, glass)
-        # Rear Met/Signals rooms smaller windows
         m.box(side * (hw + 0.04), -2.6, 5.20, 0.12, 2.0, 1.25, glass)
         m.box(side * (hw + 0.04), -2.6, 1.85, 0.12, 2.0, 1.15, glass)
 
@@ -165,19 +164,28 @@ def build_watch_office_12779(m: MeshBuilder) -> None:
     # External steel staircase from west balcony up to flat roof
     for sx in (-hw - 0.55, -hw - 1.35):
         m.beam((sx, -1.6, z_bal + 0.24), (sx, -4.8, z_roof + 0.25), 0.06, steel, sides=4)
-        m.beam((sx, -1.6, z_bal + 1.10), (sx, -4.8, z_roof + 1.12), 0.03, steel, sides=4)
+        m.beam((sx, -1.6, z_bal + 1.10), (sx, -4.8, z_roof + 1.12), 0.035, steel, sides=4)
     for step in range(9):
         t = (step + 0.5) / 9.0
         m.box(-hw - 0.95, -1.6 - 3.2 * t, z_bal + 0.24 + (z_roof - z_bal) * t, 0.82, 0.26, 0.06, steel)
 
-    # Rooftop visual control greenhouse / Aldis cabin (z = 7.75..9.95 m) + brick chimney + met mast
-    m.box(0.0, 2.2, z_roof + 0.30, 3.6, 3.0, 1.10, render)
-    m.box(0.0, 2.2, z_roof + 1.40, 3.45, 2.85, 1.05, glass, top_sx=3.65, top_sy=3.05)
-    m.box(0.0, 2.2, z_roof + 2.45, 3.85, 3.25, 0.18, asphalt)
-    m.box(-3.1, -3.4, z_roof + 0.25, 0.85, 0.85, 1.75, brick)
-    # Signals & anemometer mast
-    m.cylinder(3.2, -2.8, z_roof + 0.25, z_roof + 4.05, 0.075, 0.045, 8, steel)
-    m.beam((2.3, -2.8, z_roof + 3.55), (4.1, -2.8, z_roof + 3.55), 0.03, steel, sides=6)
+    # Rooftop glazed green-tinted octagonal observation cab (z = 7.75..10.25 m) + brick chimney + aerial mast
+    cab_y = 2.0
+    m.cylinder(0.0, cab_y, z_roof + 0.28, z_roof + 1.28, 2.15, 2.15, 8, render, smooth=False)
+    m.cylinder(0.0, cab_y, z_roof + 1.28, z_roof + 2.48, 2.02, 2.22, 8, glass, smooth=False)
+    for k in range(8):
+        ang = math.tau * k / 8.0
+        ca, sa = math.cos(ang), math.sin(ang)
+        m.beam((2.04 * ca, cab_y + 2.04 * sa, z_roof + 1.26), (2.24 * ca, cab_y + 2.24 * sa, z_roof + 2.50),
+               0.065, steel, sides=4, smooth=False)
+    m.cylinder(0.0, cab_y, z_roof + 2.48, z_roof + 2.68, 2.42, 2.38, 8, render, smooth=False)
+    m.cylinder(0.0, cab_y, z_roof + 2.68, z_roof + 2.78, 2.22, 2.18, 8, asphalt, smooth=False)
+    # Brick chimney stack
+    m.box(-3.1, -3.4, z_roof + 0.25, 0.88, 0.88, 1.95, brick)
+    # Rooftop signals & aerial mast with cross-arms
+    m.cylinder(3.2, -2.8, z_roof + 0.25, z_roof + 4.85, 0.085, 0.045, 8, steel)
+    m.beam((2.2, -2.8, z_roof + 4.25), (4.2, -2.8, z_roof + 4.25), 0.035, steel, sides=6)
+    m.beam((2.6, -2.8, z_roof + 3.45), (3.8, -2.8, z_roof + 3.45), 0.030, steel, sides=6)
 
 
 def build_lw_hangar(m: MeshBuilder) -> None:

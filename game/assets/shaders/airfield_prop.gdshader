@@ -62,16 +62,20 @@ void fragment() {
     vec2 wp = v_world_pos.xz;
     vec2 dpx = dFdx(v_local_pos.xz);
     vec2 dpy = dFdy(v_local_pos.xz);
-    float fp = max(sqrt(dot(dpx, dpx)), sqrt(dot(dpy, dpy)));
-    float fine_aa = 1.0 - smoothstep(0.03, 0.22, fp);
-    float mid_aa = 1.0 - smoothstep(0.15, 0.90, fp);
+    float fp_across = sqrt(dpx.x * dpx.x + dpy.x * dpy.x);
+    float fp_along = sqrt(dpx.y * dpx.y + dpy.y * dpy.y);
+    float fp = max(fp_across, fp_along);
+    float cam_dist = length(CAMERA_POSITION_WORLD - v_world_pos);
+    float fine_aa = (1.0 - smoothstep(0.03, 0.22, fp)) * (1.0 - smoothstep(14.0, 48.0, cam_dist));
+    float mid_aa = (1.0 - smoothstep(0.15, 0.90, fp)) * (1.0 - smoothstep(35.0, 140.0, cam_dist));
 
     float broad_n = value_noise(wp * 0.35);
     float fine_n = fine_aa > 0.001 ? value_noise(v_local_pos.xz * 6.5 + v_local_pos.yy * 4.2) : 0.5;
 
     if (v_mode > 0.5 && v_mode < 1.5) {
         // PSP Marston-Mat steel planking matching airfield.gdshader SommerfeldTrack palette:
-        // 3.05 m x 0.38 m staggered steel planks, 3 rows of punched holes over dark compacted earth.
+        // 3.05 m x 0.38 m staggered steel planks, 3 rows of punched holes over dark compacted earth,
+        // with distance + anisotropic footprint anti-waffle modulation into the area-averaged far tone.
         vec2 p = v_local_pos.xz;
         float row_idx = floor((p.y + 12.0) / 0.38);
         float stagger = mod(row_idx, 2.0) * 0.5;
@@ -81,25 +85,48 @@ void fragment() {
         float plank_var = hash12(plank_id);
         float plank_rust = hash12(plank_id + vec2(7.3, 23.1));
 
-        float seam_x = (1.0 - smoothstep(0.012, 0.045, min(plank_f.x, 1.0 - plank_f.x) * 3.05)) * mid_aa;
-        float seam_y = (1.0 - smoothstep(0.010, 0.035, min(plank_f.y, 1.0 - plank_f.y) * 0.38)) * fine_aa;
+        float psp_detail = (1.0 - smoothstep(0.018, 0.075, fp))
+            * (1.0 - smoothstep(12.0, 40.0, cam_dist));
+        float plank_var_fade = (1.0 - smoothstep(0.040, 0.16, fp_along))
+            * (1.0 - smoothstep(16.0, 62.0, cam_dist));
+        float seam_x_fade = (1.0 - smoothstep(0.10, 0.45, fp_across))
+            * (1.0 - smoothstep(25.0, 110.0, cam_dist));
+
+        float seam_x = (1.0 - smoothstep(0.012, 0.012 + max(0.015, fp_across * 0.85),
+            min(plank_f.x, 1.0 - plank_f.x) * 3.05)) * seam_x_fade;
+        float seam_y = (1.0 - smoothstep(0.010, 0.010 + max(0.012, fp_along * 0.85),
+            min(plank_f.y, 1.0 - plank_f.y) * 0.38)) * psp_detail;
 
         // 3 rows of 24 punched holes per 3.05 m x 0.38 m plank.
         vec2 hole_uv = vec2(plank_f.x * 24.0, plank_f.y * 3.0);
         float hole_d = length(fract(hole_uv) - 0.5);
-        float hole = (1.0 - smoothstep(0.18, 0.28, hole_d)) * fine_aa;
+        float hole_edge_aa = max(0.045, fp * 2.4);
+        float hole = psp_detail > 0.001
+            ? (1.0 - smoothstep(0.21 - hole_edge_aa, 0.21 + hole_edge_aa, hole_d)) * psp_detail
+            : 0.0;
 
-        float mud = smoothstep(0.38, 0.78, value_noise(p * 0.45 + vec2(4.1, 9.7)));
+        float mud = smoothstep(0.32, 0.78, value_noise(p * 0.42 + vec2(4.1, 9.7)) * 0.65
+            + value_noise(p * 0.16 + vec2(17.3, 2.9)) * 0.35);
+        float oil = (1.0 - smoothstep(1.0, 3.8, length(p * vec2(1.0, 0.8))))
+            * smoothstep(0.35, 0.75, value_noise(p * 0.85 + vec2(3.3, 8.1))) * 0.42 * v_detail;
         vec3 steel_dark = vec3(0.095, 0.092, 0.085);
         vec3 rust_col = vec3(0.155, 0.112, 0.076);
         vec3 mud_col = vec3(0.088, 0.074, 0.052);
 
-        vec3 steel_col = mix(steel_dark, rust_col, 0.22 + 0.36 * plank_rust);
-        steel_col *= 0.88 + 0.24 * plank_var;
-        col = mix(steel_col, mud_col, clamp(hole * 0.86 + mud * 0.38 * v_detail, 0.0, 0.90));
-        col *= 1.0 - max(seam_x * 0.45, seam_y * 0.55);
-        rough = clamp(mix(0.76, 0.95, hole * 0.75 + mud * 0.55), 0.68, 0.98);
-        metal = mix(0.28, 0.0, clamp(hole * 0.90 + mud * 0.65, 0.0, 1.0));
+        float p_var_eff = mix(0.5, plank_var, plank_var_fade);
+        float p_rust_eff = mix(0.5, plank_rust, plank_var_fade);
+        vec3 steel_col = mix(steel_dark, rust_col, 0.22 + 0.36 * p_rust_eff);
+        steel_col *= 0.88 + 0.24 * p_var_eff;
+        steel_col = mix(steel_col, mud_col, mud * 0.42 * v_detail);
+        steel_col *= 1.0 - oil;
+
+        vec3 far_avg = mix(steel_col, mud_col, 0.18);
+        float hole_or_seam = clamp(max(hole, max(seam_x * 0.45, seam_y * 0.55)), 0.0, 1.0);
+        vec3 near_psp = mix(steel_col, mud_col, hole_or_seam * 0.86);
+        col = mix(far_avg, near_psp, psp_detail);
+        col = mix(col, mud_col, seam_x * 0.28 * (1.0 - psp_detail));
+        rough = clamp(mix(0.84 + mud * 0.10, 0.76 + hole * 0.18 + mud * 0.12, psp_detail) - oil * 0.20, 0.60, 0.98);
+        metal = mix(0.10 * (1.0 - mud * 0.7), 0.28 * (1.0 - clamp(hole * 0.90 + mud * 0.65, 0.0, 1.0)), psp_detail);
     } else if (v_mode >= 1.5 && v_mode < 2.5) {
         // Poured concrete dispersal hardstand: 4.5 m slab grid + tyre/oil darkening.
         vec2 p = v_local_pos.xz;

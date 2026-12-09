@@ -306,13 +306,13 @@ public static class AirfieldPspFadeModel
         InvSmoothstep(0.018f, 0.075f, maxFootprintMeters)
         * InvSmoothstep(12.0f, 42.0f, distanceMeters);
 
-    /// <summary>Per-plank 0.38 m tonal/rust variation weight in [0, 1] (fades out by 95 m / 0.24 m along-footprint).</summary>
+    /// <summary>Per-plank 0.38 m tonal/rust variation weight in [0, 1] (fades out by 65 m / 0.16 m along-footprint).</summary>
     public static float PlankVariationWeight(float alongFootprintMeters, float distanceMeters) =>
-        InvSmoothstep(0.055f, 0.24f, alongFootprintMeters)
-        * InvSmoothstep(22.0f, 95.0f, distanceMeters);
+        InvSmoothstep(0.040f, 0.16f, alongFootprintMeters)
+        * InvSmoothstep(16.0f, 65.0f, distanceMeters);
 
-    /// <summary>Transverse 3.05 m plank end-seam weight in [0, 1] (fades out by 140 m / 0.55 m across-footprint).</summary>
+    /// <summary>Transverse 3.05 m plank end-seam weight in [0, 1] (fades out by 115 m / 0.45 m across-footprint).</summary>
     public static float CrossSeamWeight(float acrossFootprintMeters, float distanceMeters) =>
-        InvSmoothstep(0.12f, 0.55f, acrossFootprintMeters)
-        * InvSmoothstep(30.0f, 140.0f, distanceMeters);
+        InvSmoothstep(0.10f, 0.45f, acrossFootprintMeters)
+        * InvSmoothstep(25.0f, 115.0f, distanceMeters);
 }

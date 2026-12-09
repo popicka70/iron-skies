@@ -150,7 +150,7 @@ public static class AirfieldStructureLayout
         {
             // RAF / 2nd TAF Normandy ALG kit (14 models)
             ["raf-blister-hangar"] = new("raf-blister-hangar", 11.2, 7.1, 1.0, AirfieldSeatingMode.PlumbWithFootings, 1764, 4, 6500f, true, 0.52f),
-            ["raf-nissen-hut"] = new("raf-nissen-hut", 2.6, 5.6, 0.9, AirfieldSeatingMode.PlumbWithFootings, 1148, 4, 4500f, true, 0.50f),
+            ["raf-nissen-hut"] = new("raf-nissen-hut", 2.6, 5.6, 0.9, AirfieldSeatingMode.PlumbWithFootings, 1456, 4, 4500f, true, 0.50f),
             ["raf-bell-tent"] = new("raf-bell-tent", 2.3, 2.3, 0.10, AirfieldSeatingMode.FollowTerrainSlope, 196, 2, 2400f, true, 0.44f),
             ["raf-ridge-tent"] = new("raf-ridge-tent", 2.3, 2.3, 0.10, AirfieldSeatingMode.FollowTerrainSlope, 146, 2, 2400f, true, 0.44f),
             ["raf-control-caravan"] = new("raf-control-caravan", 1.3, 2.9, 0.0, AirfieldSeatingMode.FollowTerrainSlope, 1092, 5, 3200f, true, 0.55f),
@@ -166,7 +166,7 @@ public static class AirfieldStructureLayout
 
             // RAF Bomber Command Class-A Concrete Station additions (2 models)
             ["raf-t2-hangar"] = new("raf-t2-hangar", 21.8, 37.2, 1.4, AirfieldSeatingMode.PlumbWithFootings, 922, 5, 8000f, true, 0.56f),
-            ["raf-watch-office-12779"] = new("raf-watch-office-12779", 7.0, 7.2, 1.25, AirfieldSeatingMode.PlumbWithFootings, 1284, 5, 6500f, true, 0.54f),
+            ["raf-watch-office-12779"] = new("raf-watch-office-12779", 7.0, 7.2, 1.25, AirfieldSeatingMode.PlumbWithFootings, 1512, 5, 6500f, true, 0.54f),
 
             // Generic Luftwaffe Fliegerhorst / Feldflugplatz additions (3 models; zero insignia)
             ["lw-hangar"] = new("lw-hangar", 23.2, 18.8, 1.4, AirfieldSeatingMode.PlumbWithFootings, 454, 5, 7500f, true, 0.56f),

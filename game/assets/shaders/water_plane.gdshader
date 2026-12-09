@@ -43,7 +43,13 @@ uniform vec3 sky_solar_horizon : source_color = vec3(0.68, 0.76, 0.84);
 uniform vec3 sky_antisolar_horizon : source_color = vec3(0.68, 0.76, 0.84);
 uniform vec3 fog_light_color : source_color = vec3(0.65, 0.72, 0.80);
 uniform float fog_sky_affect = 0.30;
+uniform float fog_aerial_perspective = 0.65;
+uniform float fog_begin = 55000.0;
+uniform float fog_end = 100000.0;
+uniform float fog_curve = 2.0;
+uniform float fog_density = 1.0;
 uniform float low_sun_weight = 0.0;
+uniform float overcast_weight = 0.0;
 
 uniform vec2 wind_dir = vec2(-0.707, 0.707);
 uniform float wind_speed = 2.5;
@@ -62,6 +68,7 @@ varying vec2 source_pos;
 vec3 azimuthal_horizon(vec3 ray_dir) {
     vec3 horizon_col = sky_horizon;
     if (low_sun_weight > 0.001) {
+        float solar_glow = low_sun_weight * (1.0 - overcast_weight * 0.85);
         vec2 ray_h = ray_dir.xz;
         vec2 sun_h = sun_direction.xz;
         float ray_len = length(ray_h);
@@ -78,8 +85,8 @@ vec3 azimuthal_horizon(vec3 ray_dir) {
         float sun_dot_h = clamp(dot(normalize(sun_direction), h_dir), 0.0, 1.0);
         float mie_broad = pow(sun_dot_h, 3.0) * 0.38 + pow(sun_dot_h, 14.0) * 0.60;
         float mie_corona = pow(sun_dot_h, 110.0) * 1.45;
-        horizon_col += sky_solar_horizon * mie_broad * low_sun_weight * 0.80;
-        horizon_col += sun_color * mie_corona * low_sun_weight * 1.10;
+        horizon_col += sky_solar_horizon * mie_broad * solar_glow * 0.80;
+        horizon_col += sun_color * mie_corona * solar_glow * 1.10;
     }
     return horizon_col;
 }
@@ -98,7 +105,7 @@ void vertex() {
     if (curvature > 0.0) {
         vec2 delta = world.xz - CAMERA_POSITION_WORLD.xz;
         float distance = length(delta);
-        float ramp = smoothstep(8000.0, 16000.0, distance);
+        float ramp = smoothstep(10500.0, 18500.0, distance);
         float drop = dot(delta, delta) / (2.0 * EARTH_RADIUS) * ramp * curvature;
         VERTEX.y -= drop;
         world.y -= drop;
@@ -181,12 +188,14 @@ void fragment() {
 
     float fade = 0.0;
     if (ortho_enabled > 0.5) {
-        fade = smoothstep(ortho_fade_start, ortho_fade_end, camera_distance);
+        vec2 uv_raw = (source_pos - ortho_rect.xy) / ortho_rect.zw;
+        float ortho_margin = smoothstep(0.0, 0.08, uv_raw.x) * (1.0 - smoothstep(0.92, 1.0, uv_raw.x))
+            * smoothstep(0.0, 0.08, uv_raw.y) * (1.0 - smoothstep(0.92, 1.0, uv_raw.y));
+        fade = smoothstep(ortho_fade_start, ortho_fade_end, camera_distance) * ortho_margin;
         if (fade > 0.001) {
-            vec2 uv = clamp((source_pos - ortho_rect.xy) / ortho_rect.zw,
-                vec2(0.0), vec2(1.0));
+            vec2 uv = clamp(uv_raw, vec2(0.0), vec2(1.0));
             vec3 photo = texture(ortho_tex, uv).rgb;
-            body = mix(body, photo * vec3(0.82, 0.96, 1.04), fade);
+            body = mix(body, photo * vec3(0.82, 0.96, 1.04), fade * 0.72);
             // Preserve grazing Fresnel sky reflection at distance so the far sea never
             // collapses into a dark band before reaching the curved horizon.
             reflection *= 1.0 - fade * 0.55 * (1.0 - fresnel);
@@ -204,17 +213,20 @@ void fragment() {
 
     float shore = smoothstep(0.02, shore_fade_depth, water_depth);
     float alpha = clamp(surface_alpha * mix(0.08, 1.0, shore), 0.0, 1.0);
+    // Beyond the shallow shoreline shelf (1.2..4.0 m) or 9 km depth-texture cutoff,
+    // the open sea is fully opaque so underwater terrain/chunk boundaries never bleed through.
+    float deep_opaque = max(
+        smoothstep(1.2, 4.0, water_depth),
+        smoothstep(8000.0, 9500.0, camera_distance));
+    alpha = mix(alpha, 1.0, deep_opaque);
 
     if (globe_grid.z > 0.5 || curvature > 0.5) {
-        // The curved sea ends at either its geometric tangent or the outer view cap.
-        // Fade smoothly into the exact azimuthal horizon sky (including FogSkyAffect)
-        // in both flat curved-sea and --globe modes so no horizon skirt band forms.
+        vec3 view_ray = normalize(world_pos - CAMERA_POSITION_WORLD);
+        vec3 sky_h = azimuthal_horizon(view_ray);
+        vec3 horizon_sky = mix(sky_h, fog_light_color, fog_sky_affect);
         float height = max(CAMERA_POSITION_WORLD.y - 0.3, 1.0);
         float tangent = sqrt(height * (2.0 * EARTH_RADIUS + height));
-        float horizon = min(tangent, globe_outer_m);
-        float haze = smoothstep(0.55 * horizon, 0.96 * horizon, camera_distance);
-        vec3 view_ray = normalize(world_pos - CAMERA_POSITION_WORLD);
-        vec3 horizon_sky = mix(azimuthal_horizon(view_ray), fog_light_color, fog_sky_affect);
+        float haze = smoothstep(0.55 * tangent, 0.96 * tangent, camera_distance);
         ALBEDO *= 1.0 - haze;
         EMISSION = mix(EMISSION, horizon_sky, haze);
         alpha = mix(alpha, 1.0, haze);

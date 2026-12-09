@@ -102,7 +102,13 @@ public sealed partial class TerrainWorld : Node3D
     private Color _skyAntiSolarHorizon = new(0.68f, 0.76f, 0.84f);
     private Color _fogLightColor = new(0.65f, 0.72f, 0.80f);
     private float _fogSkyAffect = 0.30f;
+    private float _fogAerialPerspective = 0.65f;
+    private float _fogBegin = (float)(DefaultViewRangeMeters * 0.55);
+    private float _fogEnd = (float)DefaultViewRangeMeters;
+    private float _fogCurve = 2.0f;
+    private float _fogDensity = 1.0f;
     private float _lowSunWeight;
+    private float _overcastWeight;
     private double _windSpeedMs = 2.5;
     private double _windFromDegrees = 225.0;
     private (ImageTexture Texture, Vector4 Rect)? _inlandMask;
@@ -1976,7 +1982,8 @@ public sealed partial class TerrainWorld : Node3D
         Vector3 sunDirection, Color sunColour, float sunEnergy,
         Color skyTop, Color skyHorizon,
         Color? skySolarHorizon = null, Color? skyAntiSolarHorizon = null,
-        Color? fogLightColor = null, float lowSunWeight = 0.0f, float fogSkyAffect = 0.30f)
+        Color? fogLightColor = null, float lowSunWeight = 0.0f, float fogSkyAffect = 0.30f,
+        float overcastWeight = 0.0f)
     {
         _sunDirection = sunDirection.Normalized();
         _sunColour = sunColour;
@@ -1987,6 +1994,7 @@ public sealed partial class TerrainWorld : Node3D
         _skyAntiSolarHorizon = skyAntiSolarHorizon ?? skyHorizon;
         _fogLightColor = fogLightColor ?? skyHorizon;
         _lowSunWeight = lowSunWeight;
+        _overcastWeight = overcastWeight;
         _fogSkyAffect = Globe?.ShowHorizon == true ? 0.0f : fogSkyAffect;
         if (_riverMaterial is not null)
             ApplyWaterEnvironment(_riverMaterial);
@@ -1997,6 +2005,37 @@ public sealed partial class TerrainWorld : Node3D
         }
         if (_seaMaterial is not null)
             ApplyWaterEnvironment(_seaMaterial);
+    }
+
+    /// <summary>Synchronizes live depth-fog uniforms on the curved sea shader with <see cref="ViewRangeController"/>.</summary>
+    public void SetSeaFogParameters(
+        double fogBeginMeters,
+        double fogEndMeters,
+        float fogCurve,
+        double fogDensity,
+        float fogSkyAffect,
+        float fogAerialPerspective)
+    {
+        _fogBegin = (float)fogBeginMeters;
+        _fogEnd = (float)fogEndMeters;
+        _fogCurve = fogCurve;
+        _fogDensity = (float)fogDensity;
+        _fogSkyAffect = Globe?.ShowHorizon == true ? 0.0f : fogSkyAffect;
+        _fogAerialPerspective = fogAerialPerspective;
+        if (_seaMaterial is not null)
+        {
+            ApplySeaFogUniforms(_seaMaterial);
+        }
+    }
+
+    private void ApplySeaFogUniforms(ShaderMaterial material)
+    {
+        material.SetShaderParameter("fog_begin", _fogBegin);
+        material.SetShaderParameter("fog_end", _fogEnd);
+        material.SetShaderParameter("fog_curve", _fogCurve);
+        material.SetShaderParameter("fog_density", _fogDensity);
+        material.SetShaderParameter("fog_sky_affect", _fogSkyAffect);
+        material.SetShaderParameter("fog_aerial_perspective", _fogAerialPerspective);
     }
 
     private void ApplyWaterLighting(ShaderMaterial material)
@@ -2011,9 +2050,10 @@ public sealed partial class TerrainWorld : Node3D
             material.SetShaderParameter("sky_solar_horizon", _skySolarHorizon);
             material.SetShaderParameter("sky_antisolar_horizon", _skyAntiSolarHorizon);
             material.SetShaderParameter("fog_light_color", _fogLightColor);
-            material.SetShaderParameter("fog_sky_affect", _fogSkyAffect);
             material.SetShaderParameter("low_sun_weight", _lowSunWeight);
+            material.SetShaderParameter("overcast_weight", _overcastWeight);
             material.SetShaderParameter("globe_outer_m", (float)_outerViewMeters);
+            ApplySeaFogUniforms(material);
         }
     }
 
@@ -2443,7 +2483,10 @@ public sealed partial class TerrainWorld : Node3D
     /// </summary>
     private PlaneMesh BuildSeaMesh()
     {
-        float size = (float)(2.0 * (_outerViewMeters + 30_000.0));
+        // Always extend past the curved-Earth tangent horizon (107 km at 900 m, 195 km at 3 km)
+        // even when reduced visibility shrinks _outerViewMeters to 30 km.
+        double radius = Math.Max(_outerViewMeters + 30_000.0, 220_000.0);
+        float size = (float)(2.0 * radius);
         return new PlaneMesh
         {
             Size = new Vector2(size, size),

@@ -41,6 +41,9 @@ internal sealed class WeatherVisualController
     private double _lastWindDir = double.NaN;
     private double _lastCelestialSimTime = double.NaN;
     private GraphicsQualityPreset? _lastQualityPreset;
+    private float _lastCloudFogBegin = float.NaN;
+    private float _lastCloudFogEnd = float.NaN;
+    private float _lastCloudFogDensity = float.NaN;
 
     public WeatherVisualController(
         Godot.Environment environment,
@@ -237,7 +240,8 @@ internal sealed class WeatherVisualController
                 SkyAtmosphereApplier.ToColor(atmo.SkyAntiSolarHorizonColor),
                 SkyAtmosphereApplier.ToColor(atmo.FogLightColor),
                 atmo.LowSunFactor * (1.0f - atmo.NightFactor),
-                _environment.FogSkyAffect);
+                _environment.FogSkyAffect,
+                atmo.OvercastFactor);
 
             float activeDirectionalEnergy = atmo.SunElevationDegrees < 0.0f && _moon is not null
                 ? _moon.LightEnergy
@@ -275,5 +279,22 @@ internal sealed class WeatherVisualController
 
         _hasAppliedOnce = true;
         _wasClearBaseline = visual.IsClearCalmBaseline;
+
+        if (_clouds is not null
+            && (_lastCloudFogBegin != _environment.FogDepthBegin
+                || _lastCloudFogEnd != _environment.FogDepthEnd
+                || _lastCloudFogDensity != _environment.FogDensity))
+        {
+            _lastCloudFogBegin = _environment.FogDepthBegin;
+            _lastCloudFogEnd = _environment.FogDepthEnd;
+            _lastCloudFogDensity = _environment.FogDensity;
+            _clouds.SetFogParameters(
+                _environment.FogDepthBegin,
+                _environment.FogDepthEnd,
+                _environment.FogDepthCurve,
+                _environment.FogDensity,
+                _environment.FogSkyAffect,
+                _environment.FogAerialPerspective);
+        }
     }
 }
