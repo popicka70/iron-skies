@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b2nnfhr455kxw"
-path="res://.godot/imported/b26b_lod0_b26b_camo_ao.png-291f8e2e846e7a10899300cdf09dcde0.ctex"
+uid="uid://d1wjd7ec1g6s5"
+path="res://.godot/imported/b26b_camo_orm.png-8008d5dfff50f37351e8766c2eea5958.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "d915bb98330bad330d2a8fa99d6cc0bf"
 }
 
 [deps]
 
-source_file="res://assets/aircraft/b26b/model/b26b_lod0_b26b_camo_ao.png"
-dest_files=["res://.godot/imported/b26b_lod0_b26b_camo_ao.png-291f8e2e846e7a10899300cdf09dcde0.ctex"]
+source_file="res://assets/aircraft/b26b/model/textures/b26b_camo_orm.png"
+dest_files=["res://.godot/imported/b26b_camo_orm.png-8008d5dfff50f37351e8766c2eea5958.ctex"]
 
 [params]
 
@@ -26,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

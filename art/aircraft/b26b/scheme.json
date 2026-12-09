@@ -2000,85 +2000,85 @@
  "codes": [
   {
    "view": "side_starboard",
-   "text": "PN",
+   "text": "X2",
    "at": [
-    -2.4,
-    0.28
+    -2.29,
+    0.42
    ],
-   "height_m": 0.32,
+   "height_m": 0.36,
    "color": "white",
    "tracking_m": 0.05
   },
   {
    "view": "side_port",
-   "text": "PN",
+   "text": "X2",
    "at": [
-    -2.4,
-    0.28
+    -2.29,
+    0.42
    ],
-   "height_m": 0.32,
+   "height_m": 0.36,
    "color": "white",
    "tracking_m": 0.05,
    "mirror": true
   },
   {
    "view": "side_starboard",
-   "text": "O",
+   "text": "A",
    "at": [
-    -5.35,
-    0.28
+    -5.30,
+    0.42
    ],
-   "height_m": 0.32,
+   "height_m": 0.35,
    "color": "white"
   },
   {
    "view": "side_port",
-   "text": "O",
+   "text": "A",
    "at": [
-    -5.35,
-    0.28
+    -5.30,
+    0.42
    ],
-   "height_m": 0.32,
+   "height_m": 0.35,
    "color": "white",
    "mirror": true
   },
   {
    "view": "side_starboard",
-   "text": "131773",
+   "text": "296142",
    "at": [
-    -8.6,
-    2.45
+    -8.94,
+    2.48
    ],
-   "height_m": 0.15,
+   "height_m": 0.20,
    "color": "yellow",
    "tracking_m": 0.015
   },
   {
    "view": "side_port",
-   "text": "131773",
+   "text": "296142",
    "at": [
-    -8.6,
-    2.45
+    -8.94,
+    2.48
    ],
-   "height_m": 0.15,
+   "height_m": 0.20,
    "color": "yellow",
    "tracking_m": 0.015,
    "mirror": true
   },
   {
    "view": "side_port",
-   "text": "FLAK-BAIT",
+   "text": "DEE-FEATER",
    "at": [
-    4.55,
-    -0.25
+    4.62,
+    -0.14
    ],
-   "height_m": 0.19,
+   "height_m": 0.185,
    "color": "yellow",
    "tracking_m": 0.012,
    "mirror": true
   }
  ],
- "codes_note": "Martin B-26B-25-MA 41-31773 \"Flak-Bait\", 449th Bomb Squadron, 322nd Bomb Group (9th Air Force), the closest documented B-26B block to the -55 and the aircraft the National Air and Space Museum records as flying missions on D-Day. NASM object record nasm_A19600297000 gives the serial and the fuselage codes \"PN-O\"; IWM Roger Freeman Collection photographs FRE 7083 and FRE 7086 show the port side with the yellow fin serial painted 131773 (USAAF practice drops the first digit of the fiscal year) and the 322nd BG order PN forward of the star, O aft (the 322nd practice is 40 in codes; the flat side band between the nacelle top (z 0.19 m) and the shoulder (z 0.42 m) is only 0.23 m, so the model uses 0.32 m cap height centred at z 0.28 m rather than the 0.50 m first pass, which lost its top to the shoulder and its foot to the nacelle). The codes are centred at z 0.28 m on the flat fuselage side, not at the shoulder. Olive Drab 41 upper surfaces and sides over Neutral Gray 43 undersides; star-and-bar 1943-47 on both fuselage sides, moved aft to s 10.7 (behind the wing trailing edge) so its forward bar is not over the wing root/nacelle; the wing insignia is upper port / lower starboard; full-wrap June 1944 invasion stripes, five 18 in bands, around the rear fuselage at the same s 12.3-14.6 stations in the side and plan views (ahead of the tailplane) and chordwise on both wings (x 6.2-8.5, outboard of the nacelles). No 322nd BG group tail band is documented, so none is painted. The nose name is on the port side only.",
+ "codes_note": "Martin B-26B-55-MA Marauder 42-96142 \"Dee-Feater\", codes X2-A, 596th Bomb Squadron / 397th Bomb Group (9th Air Force), June 1944. Weathered USAAF Olive Drab 41 upper surfaces and flanks over Neutral Gray 43 undersides; full-wrap June 1944 D-Day five-band 18 in black/white invasion stripes around rear fuselage (Y -5.595..-7.885) and chordwise on both wings (|X| 6.20..8.49); Spec AN-I-9b USAAF Star-and-Bar on both fuselage flanks, upper port wing and lower starboard wing; non-mirrored white X2 forward and A aft of fuselage insignia, yellow fin serial 296142 on both sides of vertical fin, and yellow DEE-FEATER nose art on the port forward nose only.",
  "side_outboard": {
   "attribute": "paint_side",
   "max_abs_x_m": 1.35,
