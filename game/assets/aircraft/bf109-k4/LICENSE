@@ -1,19 +1,71 @@
-Iron Skies Bf 109 K-4 model and textures
-=========================================
+Iron Skies Messerschmitt Bf 109 K-4 ("Kurfürst") model and textures
+====================================================================
 
-The glTF models, textures and Blender source under game/assets/aircraft/bf109-k4/
-and art/aircraft/bf109-k4/ are an adaptation: their outlines are traced from
+Combined provenance notice (CC BY 4.0 adapted mesh + Protected ADR-0015 textures + CC BY-SA 4.0 untouched cockpit):
+--------------------------------------------------------------------------------------------------------------------
 
-  "Messerschmitt Bf 109 K-4 3-seiten neu" by Björn Huber (B. Huber at de.wikipedia),
-  https://commons.wikimedia.org/wiki/File:Messerschmitt_Bf_109_K-4_3-seiten_neu.jpg
-  licensed CC BY-SA 2.0 de (https://creativecommons.org/licenses/by-sa/2.0/de/).
+1. Exterior base mesh & adapted 3D geometry (CC BY 4.0):
+   The 3D exterior mesh geometry in `bf109-k4_lod0.glb`, `bf109-k4_lod1.glb`,
+   `bf109-k4_lod2.glb`, and `art/aircraft/bf109-k4/bf109-k4.blend` is adapted from:
 
-Licence: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
-https://creativecommons.org/licenses/by-sa/4.0/
+     "Messerschmitt Bf 109 F-2" ("BF-109_F2_Grounded.fbx") by GRIP420
+     Source: Sketchfab `e48914913f2140158bee87495916d64e`
+     Local reference: `art/reference-models/bf109-f2-grip420/source/BF-109_F2_Grounded.fbx`
+     Licence: Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/)
 
-Attribution: "Iron Skies contributors, CC BY-SA 4.0; outlines after Björn Huber,
-CC BY-SA 2.0 de."
+   Attribution: "Exterior mesh adapted from 'Messerschmitt Bf 109 F-2' by
+   GRIP420 (Sketchfab e48914913f2140158bee87495916d64e), CC BY 4.0."
 
-This is the second aircraft under the Bf 109 licence exception (owner decision
-2026-11-28, ADR-0010): no public-domain or CC0 Bf 109 K-4 3-view was available,
-so the model ships under the same CC BY-SA terms as the G-6.
+   Summary of modifications made by Iron Skies (`tools/blender/build_bf109_k4.py`):
+   stripped rig empties, camera/prop blur placeholders, third-party textures,
+   and all F-2 wing-LE stubs/birdcage glazing/shorter F-2 dorsal fin; scaled
+   and aligned to the Iron Skies Bf 109 K-4 datum (span 9.92 m, length 9.02 m)
+   and untouched `bf109-k4_cockpit.glb`; converted F-2 exterior into authentic
+   late-war Bf 109 K-4 configuration with smooth streamlined DB 605DC nose
+   cowling (long low faired MG 131 breech cheek streamlines without G-6 Beulen,
+   recessed blast troughs & barrels), elongated DB 605D/DC port supercharger
+   intake scoop, deepened Fo 987 chin oil-cooler duct/matrix/exit flap,
+   underwing coolant radiator ducts and `RadiatorFlapL/R`, 12x DB 605 exhaust
+   stubs + shields, enlarged kidney-shaped upper-wing wheel bulges (Radbeulen)
+   over carved RLM 02 wheel wells for wider 660x190 late-war tyres, outer
+   leg fairing doors + inboard hinged wheel-well cover doors, wide-blade
+   VDM 9-12159A 3-blade `Propeller` with hollow 30 mm MK 108 motor-cannon
+   spinner bore, tall broad wooden vertical tail `Fin` and large `Rudder` with
+   dual Flettner trim tabs, high-set retractable `GearTail` with recessed bay
+   and open clamshell `TailWheelDoorL/R`, clear split Erla-Haube canopy
+   (`Canopy` windscreen + hinged `CanopyHood` + Galland-Panzer armoured glass
+   headrest + `CanopyRearDeck` + `CanopyFrameLegacy`), dorsal radio mast +
+   aerial wire, Peilrahmen PR 16 `DfLoop`, underwing port FuG 16ZY `MoraneWhip`,
+   MW 50 filler cap, pitot, Handley-Page slat seams, nav lights, hinged
+   `FlapL/R`, `AileronL/R`, `ElevatorL/R`, `Rudder`, splayed articulated landing
+   gear (`GearMainL/R`, `GearOleoL/R`, `GearWheelL/R`, `GearTail`,
+   `GearWheelTail`), decimated to LOD0/1/2, and repacked into an original 4K
+   UV atlas.
+
+2. Original 4K procedural PBR textures, imposter, and skin builder (Protected — ADR-0015):
+   The 4K/2K procedural PBR textures (`bf109k4_paint_albedo.png`,
+   `bf109k4_camo_normal.png`, `bf109k4_camo_orm.png`, `bf109k4_camo_ao.png` and
+   their extracted GLB images), `imposter.png`, and
+   `tools/blender/build_bf109_k4_skin.py` are 100% original Iron Skies assets
+   and are **Protected** (all rights reserved; see `LICENSE-ASSETS.md` per
+   ADR-0015). Skin artwork represents a late-1944 / 1945 Bf 109 K-4 of
+   III./JG 27 ("Green 1", W.Nr. 330204) in RLM 81/82/76 splinter + fuselage &
+   fin mottle with RLM 25 green Reichsverteidigung fuselage band and III. Gruppe
+   wavy bar, RLM 70 spinner with white spiral, pure-vector Balkenkreuze, panel
+   seams, rivets, and DB 605DC exhaust/oil weathering (zero third-party textures,
+   zero swastikas).
+
+3. Hero cockpit (`bf109-k4_cockpit.glb`, recorded CC BY-SA 4.0 exception):
+   `game/assets/aircraft/bf109-k4/model/bf109-k4_cockpit.glb`,
+   `bf109-k4_cockpit_parts.json`, and its builder
+   `tools/blender/build_bf109_k4_cockpit.py` remain licensed under Creative
+   Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0,
+   https://creativecommons.org/licenses/by-sa/4.0/) because the cockpit canopy
+   datum derives from:
+
+     "Messerschmitt Bf 109 K-4 3-seiten neu" by Björn Huber (B. Huber at de.wikipedia),
+     https://commons.wikimedia.org/wiki/File:Messerschmitt_Bf_109_K-4_3-seiten_neu.jpg
+     licensed CC BY-SA 2.0 de (https://creativecommons.org/licenses/by-sa/2.0/de/).
+
+   Attribution: "Iron Skies contributors, CC BY-SA 4.0; cockpit canopy datum
+   after Björn Huber, CC BY-SA 2.0 de."
