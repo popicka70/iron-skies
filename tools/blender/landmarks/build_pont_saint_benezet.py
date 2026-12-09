@@ -74,6 +74,14 @@ def arch_segment(m, x0, x1, z0, z1, y0, y1, mat):
     # a ring in the XZ plane is CCW about -Y; reverse it so the +Y extrusion
     # has outward side faces (otherwise the arch soffit renders black)
     m.prism(list(reversed(lower)), list(reversed(upper)), mat)
+    # explicit proud face plates for the same reason on the steep springings
+    off = 0.05
+    south = [(x0, y0 - off, z0), (x0, y0 - off, z0 + ARCH_T),
+             (x1, y0 - off, z1 + ARCH_T), (x1, y0 - off, z1)]
+    north = [(x0, y1 + off, z0), (x1, y1 + off, z1),
+             (x1, y1 + off, z1 + ARCH_T), (x0, y1 + off, z0 + ARCH_T)]
+    m.add(south, [(0, 1, 2, 3)], mat)
+    m.add(north, [(0, 1, 2, 3)], mat)
 
 
 def spandrel_segment(m, x0, x1, z0, z1, y0, y1, mat):
@@ -82,6 +90,111 @@ def spandrel_segment(m, x0, x1, z0, z1, y0, y1, mat):
     upper = [(x0, y1, z0 + ARCH_T), (x1, y1, z1 + ARCH_T),
              (x1, y1, DECK), (x0, y1, DECK)]
     m.prism(list(reversed(lower)), list(reversed(upper)), mat)
+    # explicit 5 cm proud face plates guarantee the spandrel never renders
+    # black on the narrow piers where the arch curve turns steeply
+    off = 0.05
+    south = [(x0, y0 - off, z0 + ARCH_T), (x0, y0 - off, DECK),
+             (x1, y0 - off, DECK), (x1, y0 - off, z1 + ARCH_T)]
+    north = [(x0, y1 + off, z0 + ARCH_T), (x1, y1 + off, z1 + ARCH_T),
+             (x1, y1 + off, DECK), (x0, y1 + off, DECK)]
+    m.add(south, [(0, 1, 2, 3)], mat)
+    m.add(north, [(0, 1, 2, 3)], mat)
+
+
+def arch_voussoirs(m, prof, y, mat, lod):
+    """Individual ashlar voussoir blocks along one visible arch face."""
+    if lod >= 2:
+        return
+    for (x0, z0), (x1, z1) in zip(prof, prof[1:]):
+        dx, dz = x1 - x0, z1 - z0
+        length = math.hypot(dx, dz)
+        if length < 0.30:
+            continue
+        ux, uz = dx / length, dz / length
+        # radial outward normal of the extrados (points away from the arch)
+        nx, nz = uz, -ux
+        if nz < 0:
+            nx, nz = -nx, -nz
+        cx0 = 0.5 * (x0 + x1) + nx * 0.16
+        cz0 = 0.5 * (z0 + z1) + nz * 0.16
+        half = 0.5 * length * 0.72
+        m.beam((cx0 - ux * half, y, cz0 - uz * half),
+               (cx0 + ux * half, y, cz0 + uz * half),
+               0.26, mat, depth=0.52, sides=4)
+
+
+def arch_keystone(m, x, z, y, mat):
+    """Wedge keystone at each arch crown on both visible faces."""
+    m.block(x, y, z - 0.55, 0.62, 0.30, 1.25, mat, top=(0.34, 0.30))
+
+
+def arch_soffit_ribs(m, prof, mat, lod):
+    """Recessed transverse joints on the arch soffit (dark vault ribs)."""
+    if lod >= 2:
+        return
+    for i in range(1, len(prof) - 1, 2):
+        x, z = prof[i]
+        m.beam((x, CY - WIDTH / 2 + 0.12, z - 0.025),
+               (x, CY + WIDTH / 2 - 0.12, z - 0.025), 0.22, mat,
+               depth=0.07, sides=4)
+
+
+def cutwater_flood_arch(m, x, s, depth, dark, trim):
+    """Truncated cutwater nose with a recessed pointed flood-relief arch."""
+    tip = CY + s * (depth / 2 + 3.2)
+    face = tip - s * 0.34
+    # squared nose block so the flood arch has a real face to sit in
+    m.block(x, face - s * 0.16, 0.5, 1.02, 0.72, CROWN - 0.5, trim)
+    y = tip - s * 0.02
+    panel = [(-0.46, 0.9), (0.46, 0.9), (0.46, 1.95),
+             (0.0, 2.45), (-0.46, 1.95)]
+    if s < 0:
+        panel = [(px, pz) for px, pz in reversed(panel)]
+    lo = [(x + px, y - s * 0.02, pz) for px, pz in panel]
+    hi = [(x + px, y - s * 0.16, pz) for px, pz in panel]
+    m.prism(list(reversed(lo)), list(reversed(hi)), dark)
+    for px, pz in panel:
+        m.block(x + px, y - s * 0.06, pz - 0.10, 0.16, 0.24, 0.30, trim)
+
+
+def chatelet_gatehouse(m, stone, trim, course, dark, lod):
+    """Crenellated Tour du Chatelet gatehouse on the Avignon bank abutment."""
+    gx, gy = 80.0, CY
+    half, hy = 2.8, 2.3
+    top = DECK + 11.5
+    m.block(gx, gy, BASE, 2 * half, 2 * hy, DECK + 1.6 - BASE, stone)
+    m.block(gx, gy, DECK + 1.6, 2 * half - 0.5, 2 * hy - 0.4,
+            top - DECK - 1.6, stone)
+    for z in (DECK + 3.8, DECK + 7.4, top - 0.7):
+        m.block(gx, gy, z, 2 * half - 0.05, 2 * hy - 0.05, 0.30, trim)
+    # pointed carriage passage through the tower on both X faces
+    if lod < 2:
+        for sx in (-1, 1):
+            x = gx + sx * (half + 0.02)
+            panel = [(-1.35, DECK + 0.05), (1.35, DECK + 0.05),
+                     (1.35, DECK + 4.0), (0.0, DECK + 5.1),
+                     (-1.35, DECK + 4.0)]
+            pts = [(x, gy + px, pz) for px, pz in panel]
+            m.add(pts, [tuple(range(len(pts)))], dark)
+            for px, pz in panel:
+                m.block(x - sx * 0.10, gy + px, pz - 0.10, 0.26, 0.20, 0.28,
+                        trim)
+    # machicolated corbels and merlons
+    if lod < 2:
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                for k in range(3):
+                    m.block(gx + sx * (half - 0.30),
+                            gy + sy * (hy - 0.35 - 0.75 * k), top,
+                            0.50, 0.40, 0.55, trim)
+        n = 4
+        for i in range(n):
+            u = -half + (i + 0.5) * (2 * half / n)
+            m.block(gx + u, gy - hy - 0.03, top, 0.58, 0.55, 1.2, stone)
+            m.block(gx + u, gy + hy + 0.03, top, 0.58, 0.55, 1.2, stone)
+            v = -hy + (i + 0.5) * (2 * hy / n)
+            m.block(gx - half - 0.03, gy + v, top, 0.55, 0.58, 1.2, stone)
+            m.block(gx + half + 0.03, gy + v, top, 0.55, 0.58, 1.2, stone)
 
 
 def pier(m, x, mat, *, top=CROWN, w=7.6, depth=8.0, cutwaters=True):
@@ -149,16 +262,18 @@ def pointed_frame(m, cx, cy, z0, w, h, face_y, mat, *, out=1):
 
 
 def build(m, lod):
-    stone = material("Benezet ochre limestone", (.505, .385, .195), .94,
+    # Warm Provencal limestone capped at <=0.43 linear RGB so noon never clips
+    stone = material("Benezet ochre limestone", (.420, .320, .162), .94,
                      double_sided=True)
-    trim = material("Benezet dressings", (.565, .455, .265), .92,
+    trim = material("Benezet dressings", (.400, .322, .188), .92,
                     double_sided=True)
-    course = material("Benezet weathered courses", (.355, .270, .145), .95,
+    course = material("Benezet weathered courses", (.300, .228, .122), .95,
                       double_sided=True)
-    rubble = material("Broken pier core", (.405, .315, .165), .95,
+    rubble = material("Broken pier core", (.345, .270, .140), .95,
                       double_sided=True)
-    dark = material("Chapel shadow", (.05, .048, .045), .96)
-    roof = material("Chapel stone roof", (.255, .225, .185), .93,
+    dark = material("Chapel shadow", (.045, .043, .040), .96,
+                    double_sided=True)
+    roof = material("Chapel stone roof", (.240, .212, .176), .93,
                     double_sided=True)
     wood = material("Weathered chapel timber", (.095, .072, .050), .94)
 
@@ -166,7 +281,7 @@ def build(m, lod):
     m.prism([(x, y, BASE) for x, y in RING],
             [(x, y, BASE + .4) for x, y in RING], stone)
 
-    segs = 10 if lod == 0 else (6 if lod == 1 else 3)
+    segs = 14 if lod == 0 else (8 if lod == 1 else 4)
     # piers and arches
     for i in range(len(SUPPORTS) - 1):
         xa, xb = SUPPORTS[i], SUPPORTS[i + 1]
@@ -178,11 +293,14 @@ def build(m, lod):
                 spandrel_segment(m, x0, x1, z0, z1, CY - WIDTH / 2,
                                  CY + WIDTH / 2, stone)
         if lod < 2:
-            # voussoirs / arch outline on the visible faces
-            for (x0, z0), (x1, z1) in zip(prof, prof[1:]):
-                for y in (CY - WIDTH / 2 - .02, CY + WIDTH / 2 + .02):
-                    m.beam((x0, y, z0 + ARCH_T), (x1, y, z1 + ARCH_T),
-                           .22, trim, sides=4)
+            # ashlar voussoir rings on the two visible faces
+            for y in (CY - WIDTH / 2 - .01, CY + WIDTH / 2 + .01):
+                arch_voussoirs(m, prof, y, trim, lod)
+            arch_soffit_ribs(m, prof, course, lod)
+            arch_keystone(m, 0.5 * (xa + xb), CROWN + ARCH_T + .16,
+                          CY - WIDTH / 2 - .02, trim)
+            arch_keystone(m, 0.5 * (xa + xb), CROWN + ARCH_T + .16,
+                          CY + WIDTH / 2 + .02, trim)
     for x in SUPPORTS:
         # the mapped bulges carry cutwaters at the west piers and the chapel
         # pier only; the two eastern supports sit in the narrow mapped deck
@@ -192,6 +310,8 @@ def build(m, lod):
         if lod < 2 and wide:
             pier_courses(m, x, stone, course, trim, depth=depth,
                          cutwaters=True, protrude=.10)
+            for s in (-1, 1):
+                cutwater_flood_arch(m, x, s, depth, dark, trim)
 
     # deck slab and parapets.  The west end is broken at the last pier; the
     # east abutment runs into the Avignon bank.
@@ -224,13 +344,25 @@ def build(m, lod):
     # a jagged fallen voussoir at the water line
     m.block(-74.3, CY + 1.2, BASE + 1.2, 1.4, 1.0, .8, rubble)
 
+    # --- Broken western cantilever spur of the lost six arches ------------
+    if lod < 2:
+        for i in (-1, 0, 1):
+            m.block(-80.3, CY + i * 1.45, DECK - 1.7, 3.4, 0.72, 0.62, course)
+        m.block(-80.2, CY, DECK - 1.05, 3.1, 3.3, 0.55, rubble)
+        m.block(-81.4, CY + 0.2, DECK - 1.3, 1.5, 2.2, 1.0, rubble)
+
     # --- East abutment entering the Avignon bank ---------------------------
     m.block(81.4, CY - .22, BASE, 2.8, 4.0, DECK + 1.0 - BASE, stone)
     m.block(81.4, CY - .22, DECK + 1.0, 3.1, 4.2, .45, course)
+    chatelet_gatehouse(m, stone, trim, course, dark, lod)
 
     # --- Chapel of Saint Nicholas on the second pier, upstream side -------
     cx, cy = 6.0, 5.3
     body_top = DECK + 9.1
+    # Broad chapel pier extension grounds the two-tier chapel on the cutwater
+    m.block(cx, cy + 0.1, BASE, 8.8, 5.8, DECK - BASE, stone)
+    if lod < 2:
+        m.block(cx, cy + 0.1, DECK - 1.2, 9.0, 6.0, 0.30, course)
     # plinth, body, corner pilasters, string course and eaves cornice
     m.block(cx, cy, DECK, 10.4, 6.4, .55, trim)
     m.block(cx, cy, DECK + .55, 10.0, 6.0, body_top - DECK - .55, stone)
@@ -279,6 +411,27 @@ def build(m, lod):
     pointed_panel(m, [(cx + x, pz + z) for x, z in por],
                   cy - 3.14, cy - 2.96, dark)
     pointed_frame(m, cx, cy - 3.02, pz, 2.10, 3.40, True, trim)
+    # two-tier chapel articulation: lower blind arcade + upper lancet pair
+    if lod < 2:
+        for sx in (-1, 1):
+            nx = cx + sx * 2.7
+            # lower round-arched niche (Chapel of St Nicholas lower tier)
+            arch = [(-0.58, DECK + 0.95), (0.58, DECK + 0.95),
+                    (0.58, DECK + 2.25), (0.0, DECK + 2.95),
+                    (-0.58, DECK + 2.25)]
+            pts = [(nx + px, cy - 3.10, pz2) for px, pz2 in arch]
+            m.add(pts, [tuple(range(len(pts)))], dark)
+            for px, pz2 in arch:
+                m.block(nx + px, cy - 3.03, pz2 - 0.10, 0.16, 0.24, 0.26,
+                        trim)
+            # upper pointed lancet
+            wz2 = DECK + 5.65
+            win2 = [(-0.46, 0.0), (0.46, 0.0), (0.46, 1.55), (0.0, 2.15),
+                    (-0.46, 1.55)]
+            pointed_panel(m, [(nx + x, wz2 + z) for x, z in win2],
+                          cy - 3.14, cy - 2.98, dark)
+            pointed_frame(m, nx, cy - 3.02, wz2, 0.92, 2.15, True, trim)
+            m.block(nx, cy - 3.08, wz2 - 0.20, 1.35, 0.30, 0.22, trim)
     # small bell gable with an arched opening and a cross
     m.block(cx, cy, DECK + 12.2, 1.7, .62, 1.45, stone)
     m.block(cx, cy - .02, DECK + 12.35, .85, .20, 1.05, dark)
@@ -286,8 +439,8 @@ def build(m, lod):
     m.block(cx, cy, DECK + 13.87, .16, .16, 1.05, trim)
     m.block(cx, cy, DECK + 14.55, .70, .14, .14, trim)
     if lod == 0:
-        # a few voussoir joints on the cutwaters
-        for x in SUPPORTS[1:-1]:
+        # a few voussoir joints on the wide cutwater piers only
+        for x in (5.0, -36.0):
             for y in (-4.8, 4.8):
                 m.block(x, y, CROWN - 1.2, .5, 3.2, .3, trim)
         # timber centring scar and chain slot under the chapel arch
