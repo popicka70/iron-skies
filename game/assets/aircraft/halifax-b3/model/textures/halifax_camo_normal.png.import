@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d06hiy16jg213"
-path="res://.godot/imported/halifax-b3_lod0_halifax_camo_ao.png-e4957e364c165b8326e4140f5eb3e0b4.ctex"
+uid="uid://dmxgykoud1uge"
+path="res://.godot/imported/halifax_camo_normal.png-26f959cf6ebc36e68da2fc4ca032802f.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "00e7b2b2638ff24b4325be4e04cc351f"
 }
 
 [deps]
 
-source_file="res://assets/aircraft/halifax-b3/model/halifax-b3_lod0_halifax_camo_ao.png"
-dest_files=["res://.godot/imported/halifax-b3_lod0_halifax_camo_ao.png-e4957e364c165b8326e4140f5eb3e0b4.ctex"]
+source_file="res://assets/aircraft/halifax-b3/model/textures/halifax_camo_normal.png"
+dest_files=["res://.godot/imported/halifax_camo_normal.png-26f959cf6ebc36e68da2fc4ca032802f.ctex"]
 
 [params]
 
@@ -26,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""
