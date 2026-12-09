@@ -9,7 +9,7 @@ namespace IronSkies.Game;
 /// <summary>Render-only telemetry for individual fighter instrument fits.</summary>
 internal sealed class FighterCockpit
 {
-    private enum Fit { Bf109, Fw190, Mustang, Thunderbolt, Typhoon, Me262, Lightning, Mosquito, Bf110, Ar234, Havoc, Ju88, Mitchell, Marauder, He111, Skytrain }
+    private enum Fit { Bf109, Fw190, Mustang, Thunderbolt, Typhoon, Me262, Lightning, Mosquito, Bf110, Ar234, Havoc, Ju88, Mitchell, Marauder, He111, Skytrain, Fortress }
 
     internal const float Me262EyeAft = 0.56f;
     internal const float Me262EyeHeight = 0.747f;
@@ -23,6 +23,7 @@ internal sealed class FighterCockpit
     internal static readonly Vector3 MarauderEye = new(-0.270f, 1.198f, -1.750f);
     internal static readonly Vector3 He111Eye = new(-0.320f, 0.440f, -2.150f);
     internal static readonly Vector3 SkytrainEye = new(-0.340f, 1.220f, -4.480f);
+    internal static readonly Vector3 FortressEye = new(-0.420f, 0.345f, -2.250f);
 
     private static readonly double[] SpeedMarks = [100, 150, 200, 300, 400, 500, 600, 700, 750];
     private static readonly float[] SpeedAngles = [-144, -132, -110, -60, -8, 44, 94, 132, 150];
@@ -51,6 +52,16 @@ internal sealed class FighterCockpit
         "NeedleAirspeed", "NeedleAltitude", "NeedleAltitudeThousands", "NeedleClimb", "SlipBall",
         "DirectionCard", "NeedleRpmLeft", "NeedleRpmRight", "NeedleBoostLeft", "NeedleBoostRight",
         "NeedleCoolantLeft", "NeedleCoolantRight", "NeedleOilTempLeft", "NeedleOilTempRight",
+        "NeedlePitchTrim", "NeedleRollTrim", "NeedleYawTrim",
+    ];
+    private static readonly string[] PistonQuadMovingNodes =
+    [
+        "NeedleAirspeed", "NeedleAltitude", "NeedleAltitudeThousands", "NeedleClimb", "SlipBall",
+        "DirectionCard",
+        "NeedleRpm1", "NeedleRpm2", "NeedleRpm3", "NeedleRpm4",
+        "NeedleBoost1", "NeedleBoost2", "NeedleBoost3", "NeedleBoost4",
+        "NeedleCoolant1", "NeedleCoolant2", "NeedleCoolant3", "NeedleCoolant4",
+        "NeedleOilTemp1", "NeedleOilTemp2", "NeedleOilTemp3", "NeedleOilTemp4",
         "NeedlePitchTrim", "NeedleRollTrim", "NeedleYawTrim",
     ];
     private static readonly string[] Fw190FlapNodes = ["FlapRetracted", "FlapTakeoff", "FlapLanding"];
@@ -133,6 +144,7 @@ internal sealed class FighterCockpit
             "b26b" => (Fit.Marauder, "B-26B Marauder"),
             "he111-h16" => (Fit.He111, "He 111 H-16"),
             "c47" => (Fit.Skytrain, "C-47A Skytrain"),
+            "b17g" => (Fit.Fortress, "B-17G Flying Fortress"),
             _ => throw new ArgumentOutOfRangeException(nameof(aircraftId), aircraftId, "No fighter cockpit fit"),
         };
         string path = $"res://assets/aircraft/{aircraftId}/model/{aircraftId}_cockpit.glb";
@@ -152,6 +164,7 @@ internal sealed class FighterCockpit
             Fit.Typhoon => [.. CommonMovingNodes, .. TyphoonMovingNodes],
             Fit.Me262 or Fit.Ar234 => Me262MovingNodes,
             Fit.Lightning or Fit.Mosquito or Fit.Bf110 or Fit.Havoc or Fit.Ju88 or Fit.Mitchell or Fit.Marauder or Fit.He111 or Fit.Skytrain => PistonTwinMovingNodes,
+            Fit.Fortress => PistonQuadMovingNodes,
             _ => CommonMovingNodes,
         };
         foreach (string name in required)
@@ -194,9 +207,9 @@ internal sealed class FighterCockpit
             SetPassiveGlazing(rearArmour, passiveGlass, 0.038f, 1);
         }
         SetPassiveGlazing(gauges, passiveGlass, 0.013f, 1);
-        if (fit == Fit.Skytrain)
+        if (fit is Fit.Skytrain or Fit.Fortress)
         {
-            // Unarmed troop carrier: no reflector gunsight; keep eye-line reference quad hidden at runtime.
+            // Unarmed transport / heavy bomber without forward pilot guns: keep eye-line reference quad hidden at runtime.
             reflector.Visible = false;
         }
         else
@@ -243,6 +256,7 @@ internal sealed class FighterCockpit
             Fit.Marauder => MarauderEye + new Vector3(0.0f, -0.14f, -0.28f),
             Fit.He111 => He111Eye + new Vector3(0.0f, -0.14f, -0.28f),
             Fit.Skytrain => SkytrainEye + new Vector3(0.0f, -0.14f, -0.28f),
+            Fit.Fortress => FortressEye + new Vector3(0.0f, -0.14f, -0.28f),
             _ => new Vector3(0.0f, 0.58f, -0.16f),
         };
         SpitfireCockpit.CockpitLightingRig lightingRig =
@@ -375,7 +389,7 @@ internal sealed class FighterCockpit
         _untilNextSample = Math.Max(0, _untilNextSample + 1.0 / 120.0);
         _lightingRig.Update(World.SkyAtmosphereModel.Current.SunElevationDegrees);
 
-        bool us = _fit is Fit.Mustang or Fit.Thunderbolt or Fit.Lightning or Fit.Havoc or Fit.Mitchell or Fit.Marauder or Fit.Skytrain;
+        bool us = _fit is Fit.Mustang or Fit.Thunderbolt or Fit.Lightning or Fit.Havoc or Fit.Mitchell or Fit.Marauder or Fit.Skytrain or Fit.Fortress;
         bool typhoon = _fit == Fit.Typhoon;
         bool fw190 = _fit == Fit.Fw190;
         double ias = Math.Sqrt(2.0 * sim.Telemetry.DynamicPressurePa / Isa.SeaLevelDensityKgM3);
@@ -385,6 +399,7 @@ internal sealed class FighterCockpit
             Fit.Havoc => Linear(ias * 2.23693629, 0, 450, -144, 144),
             Fit.Mitchell or Fit.Marauder => Linear(ias * 2.23693629, 0, 400, -144, 144),
             Fit.Skytrain => Linear(ias * 2.23693629, 0, 300, -144, 144),
+            Fit.Fortress => Linear(ias * 2.23693629, 0, 350, -144, 144),
             Fit.Typhoon => Interpolate(ias * 2.23693629, RafSpeedMarks, RafSpeedAngles),
             Fit.Mosquito => Interpolate(ias * 1.94384449, RafSpeedMarks, RafSpeedAngles),
             Fit.Fw190 => Linear(ias * 3.6, 0, 900, 0, 432),
@@ -399,7 +414,7 @@ internal sealed class FighterCockpit
         double fpm = sim.State.VelocityEnu.Z * FeetPerMetre * 60;
         SetAngle("NeedleClimb", _fit switch
         {
-            Fit.Mustang or Fit.Thunderbolt or Fit.Lightning or Fit.Mosquito or Fit.Havoc or Fit.Mitchell or Fit.Marauder or Fit.Skytrain => Interpolate(fpm, UsClimbMarks, ClimbAngles),
+            Fit.Mustang or Fit.Thunderbolt or Fit.Lightning or Fit.Mosquito or Fit.Havoc or Fit.Mitchell or Fit.Marauder or Fit.Skytrain or Fit.Fortress => Interpolate(fpm, UsClimbMarks, ClimbAngles),
             Fit.Typhoon => Linear(fpm, -3000, 3000),
             _ => Interpolate(sim.State.VelocityEnu.Z, ClimbMarks, ClimbAngles),
         });
@@ -462,6 +477,18 @@ internal sealed class FighterCockpit
         {
             UpdatePistonEngine(sim, 0, "Left");
             UpdatePistonEngine(sim, 1, "Right");
+            SetAngle("NeedlePitchTrim", Linear(controls.TrimElevator, -1, 1, -65, 65));
+            SetAngle("NeedleRollTrim", Linear(controls.TrimAileron, -1, 1, -65, 65));
+            SetAngle("NeedleYawTrim", Linear(controls.TrimRudder, -1, 1, -65, 65));
+            return;
+        }
+
+        if (_fit == Fit.Fortress)
+        {
+            UpdatePistonEngine(sim, 0, "1");
+            UpdatePistonEngine(sim, 1, "2");
+            UpdatePistonEngine(sim, 2, "3");
+            UpdatePistonEngine(sim, 3, "4");
             SetAngle("NeedlePitchTrim", Linear(controls.TrimElevator, -1, 1, -65, 65));
             SetAngle("NeedleRollTrim", Linear(controls.TrimAileron, -1, 1, -65, 65));
             SetAngle("NeedleYawTrim", Linear(controls.TrimRudder, -1, 1, -65, 65));
@@ -584,10 +611,10 @@ internal sealed class FighterCockpit
             Fit.Mosquito => Linear((map - 29.92126) * 0.491154, -4, 20),
             Fit.Bf110 => Linear(map * (3386.389 / 98066.5), 0.6, 1.8),
             Fit.Ju88 or Fit.He111 => Linear(map * (3386.389 / 98066.5), 0.6, 1.6),
-            Fit.Havoc or Fit.Mitchell or Fit.Marauder or Fit.Skytrain => Linear(map, 10, 60),
+            Fit.Havoc or Fit.Mitchell or Fit.Marauder or Fit.Skytrain or Fit.Fortress => Linear(map, 10, 60),
             _ => Linear(map, 10, 80),
         });
-        SetAngle("NeedleCoolant" + side, _fit is Fit.Havoc or Fit.Mitchell or Fit.Marauder or Fit.Skytrain
+        SetAngle("NeedleCoolant" + side, _fit is Fit.Havoc or Fit.Mitchell or Fit.Marauder or Fit.Skytrain or Fit.Fortress
             ? Linear(sim.EngineCoolantAt(index) * 2.15, 0, 300)
             : Linear(sim.EngineCoolantAt(index), bf110 || ju88 || he111 ? 40 : 0, mosquito ? 150 : 140));
         SetAngle("NeedleOilTemp" + side, Linear(sim.EngineOilAt(index), 0, 120));

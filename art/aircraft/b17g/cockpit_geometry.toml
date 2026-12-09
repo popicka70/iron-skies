@@ -1,0 +1,35 @@
+aircraft = "b17g"
+
+[exterior]
+canopy_objects = ["ExteriorGlass"]
+hull_objects = ["ExteriorSkin", "ExteriorGlass", "ExteriorFrame"]
+
+[glazing]
+objects = ["HoodPane", "ArmourPane"]
+mount_pairs = [["HoodPane", "ArmourPane"]]
+
+[frames]
+objects = ["Inner *"]
+materials = ["*Frame*"]
+excluded_objects = ["CabinShadow*"]
+
+[floating]
+detail_objects = [
+    "*rivet*", "*screw*", "*slot*", "*ferrule*", "Cable gland*", "Needle*",
+    "*glass*", "Limits", "Pedestal", "GearFlap", "GearLamps", "Overhead",
+    "Interphone", "Lubber*", "Pointer*", "Altimeter*"
+]
+whitelist = { "ReflectorPane*" = "Heavy bomber: hidden eye-line reference quad flush on port windscreen (no forward reflector gunsight; hidden at runtime in FighterCockpit.cs)", "GaugeGlazing*" = "gauge cover glass is mounted to instrument bezels", "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part.", "Canopy shadow*" = "Shadow-only canopy proxy; not a physical cockpit part." }
+
+[skin]
+intrusion_objects = ["ExteriorSkin"]
+# Hollow flight-deck volume inside the B-17G forward fuselage opening (strictly clear of ExteriorSkin vertices).
+intrusion_box = { min_m = [-0.74, 1.88, -0.45], max_m = [0.74, 3.05, 0.56] }
+penetration_exceptions = { "ReflectorPane*" = "Heavy bomber: hidden eye-line reference quad flush on port windscreen", "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part.", "Canopy shadow*" = "Shadow-only canopy proxy; not a physical cockpit part." }
+
+[pilot]
+eye_m = [-0.420, 2.250, 0.345]
+windscreen_bow_z_m = 0.421
+reflector_objects = ["ReflectorPane"]
+frame_materials = ["*Frame*"]
+panel_materials = ["*Crackle*", "*Blind*"]

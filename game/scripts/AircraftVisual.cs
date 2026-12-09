@@ -161,6 +161,8 @@ public sealed partial class AircraftVisual : Node3D
     private readonly List<(MeshInstance3D Node, Mesh Exterior, Mesh? Cockpit)> _he111Cutaways = new();
     private readonly List<Node3D> _c47HiddenFittings = new();
     private readonly List<(MeshInstance3D Node, Mesh Exterior, Mesh? Cockpit)> _c47Cutaways = new();
+    private readonly List<Node3D> _b17gHiddenFittings = new();
+    private readonly List<(MeshInstance3D Node, Mesh Exterior, Mesh? Cockpit)> _b17gCutaways = new();
     private IHeroCockpit? _heroCockpit;
     private FighterCockpit? _fighterCockpit;
     private bool _heroCockpitTried;
@@ -419,6 +421,7 @@ public sealed partial class AircraftVisual : Node3D
             if (ContractNodes.Contains(mesh.Name) || mesh == _twinSkin || _lightningCanopyFittings.Contains(mesh)
                 || _ar234NoseFittings.Contains(mesh) || _he111HiddenFittings.Contains(mesh)
                 || IsHe111Cutaway(mesh) || _c47HiddenFittings.Contains(mesh) || IsC47Cutaway(mesh)
+                || _b17gHiddenFittings.Contains(mesh) || IsB17gCutaway(mesh)
                 || mesh.Name.ToString().StartsWith("PropDisc_", StringComparison.Ordinal))
             {
                 continue;
@@ -687,6 +690,31 @@ public sealed partial class AircraftVisual : Node3D
                 if (_model.FindChild(cutName, true, false) is MeshInstance3D cutMesh && cutMesh.Mesh is Mesh extMesh)
                 {
                     _c47Cutaways.Add((cutMesh, extMesh, null));
+                }
+            }
+        }
+        if (_aircraftId == "b17g" && _model is not null)
+        {
+            foreach (string fittingName in new[]
+                     {
+                         "ExteriorInterior", "ExteriorPilotJacket",
+                         "ExteriorPilotMaeWest", "ExteriorPilotSkin",
+                     })
+            {
+                if (_model.FindChild(fittingName, true, false) is Node3D fitting)
+                {
+                    _b17gHiddenFittings.Add(fitting);
+                }
+            }
+            foreach (string cutName in new[]
+                     {
+                         "ExteriorGlass", "ExteriorFrame", "ExteriorCockpitDark",
+                         "ExteriorDark", "ExteriorLeather", "ExteriorMetalHub", "ExteriorMetalStrut",
+                     })
+            {
+                if (_model.FindChild(cutName, true, false) is MeshInstance3D cutMesh && cutMesh.Mesh is Mesh extMesh)
+                {
+                    _b17gCutaways.Add((cutMesh, extMesh, null));
                 }
             }
         }
@@ -2010,7 +2038,7 @@ public sealed partial class AircraftVisual : Node3D
                     this, "res://assets/aircraft/spitfire-mk14/model/spitfire-mk14_cockpit.glb");
             }
             else if (_aircraftId is "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9"
-                     or "p51d-25" or "p47d-25" or "typhoon-1b" or "me262-a1a" or "p38j" or "mosquito-fb6" or "bf110-g4" or "ar234-b2" or "a20g" or "ju88-a4" or "b25j" or "b26b" or "he111-h16" or "c47")
+                     or "p51d-25" or "p47d-25" or "typhoon-1b" or "me262-a1a" or "p38j" or "mosquito-fb6" or "bf110-g4" or "ar234-b2" or "a20g" or "ju88-a4" or "b25j" or "b26b" or "he111-h16" or "c47" or "b17g")
             {
                 _fighterCockpit = FighterCockpit.Load(this, _aircraftId);
             }
@@ -2059,6 +2087,15 @@ public sealed partial class AircraftVisual : Node3D
                 fitting.Visible = !heroC47;
             }
             SetC47Cutaways(heroC47);
+        }
+        if (_aircraftId == "b17g")
+        {
+            bool heroB17g = HasActiveHeroCockpit;
+            foreach (Node3D fitting in _b17gHiddenFittings)
+            {
+                fitting.Visible = !heroB17g;
+            }
+            SetB17gCutaways(heroB17g);
         }
         if (_aircraftId is "p38j" or "mosquito-fb6" or "bf110-g4" or "ar234-b2" or "a20g" or "ju88-a4" or "b25j" or "b26b" or "he111-h16" or "c47")
         {
@@ -2508,6 +2545,81 @@ public sealed partial class AircraftVisual : Node3D
                 }
                 entry = (entry.Node, entry.Exterior, cutaway);
                 _c47Cutaways[idx] = entry;
+            }
+            entry.Node.Mesh = active ? entry.Cockpit : entry.Exterior;
+        }
+    }
+
+    private bool IsB17gCutaway(MeshInstance3D mesh)
+    {
+        for (int i = 0; i < _b17gCutaways.Count; i++)
+        {
+            if (_b17gCutaways[i].Node == mesh)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>Cockpit-only cutaway for Boeing B-17G Flying Fortress flight-deck exterior glazing, framing,
+    /// and flight-deck placeholder hardware (Blender Y in [1.80, 3.60] / Godot Z in [-3.60, -1.80], |X| <= 1.16).
+    /// Leaves the blown bombardier nose/Norden bombsight, all 4 Wright Cyclone engine nacelles/hubs/pushrods,
+    /// chin/dorsal/ball/waist/tail turrets, cabin windows, chase/external views, and all other aircraft 100% untouched.</summary>
+    private void SetB17gCutaways(bool active)
+    {
+        for (int idx = 0; idx < _b17gCutaways.Count; idx++)
+        {
+            var entry = _b17gCutaways[idx];
+            if (active && entry.Cockpit is null)
+            {
+                string nodeName = entry.Node.Name;
+                Transform3D xform = entry.Node.Transform;
+                Mesh source = entry.Exterior;
+                var cutaway = new ArrayMesh();
+                for (int surface = 0; surface < source.GetSurfaceCount(); surface++)
+                {
+                    var arrays = source.SurfaceGetArrays(surface);
+                    var vertices = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                    var indices = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+                    var retained = new List<int>(indices.Length);
+                    for (int i = 0; i < indices.Length; i += 3)
+                    {
+                        Vector3 a = xform * vertices[indices[i]];
+                        Vector3 b = xform * vertices[indices[i + 1]];
+                        Vector3 c = xform * vertices[indices[i + 2]];
+                        Vector3 mid = (a + b + c) / 3.0f;
+                        bool inDeckBand = mid.Z >= -3.60f && mid.Z <= -1.80f && Mathf.Abs(mid.X) <= 1.16f;
+                        bool drop = inDeckBand && nodeName switch
+                        {
+                            "ExteriorGlass" => true,
+                            "ExteriorFrame" => true,
+                            "ExteriorCockpitDark" => true,
+                            "ExteriorDark" => true,
+                            "ExteriorLeather" => true,
+                            "ExteriorMetalHub" => true,
+                            "ExteriorMetalStrut" => true,
+                            _ => false,
+                        };
+                        if (drop)
+                        {
+                            continue;
+                        }
+                        retained.Add(indices[i]);
+                        retained.Add(indices[i + 1]);
+                        retained.Add(indices[i + 2]);
+                    }
+                    if (retained.Count == 0)
+                    {
+                        continue;
+                    }
+                    arrays[(int)Mesh.ArrayType.Index] = retained.ToArray();
+                    int outSurface = cutaway.GetSurfaceCount();
+                    cutaway.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+                    cutaway.SurfaceSetMaterial(outSurface, source.SurfaceGetMaterial(surface));
+                }
+                entry = (entry.Node, entry.Exterior, cutaway);
+                _b17gCutaways[idx] = entry;
             }
             entry.Node.Mesh = active ? entry.Cockpit : entry.Exterior;
         }
