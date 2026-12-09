@@ -4,6 +4,20 @@ Built 1106-1108 over the main western gate of the Kyiv Pechersk Lavra, adorned i
 Ukrainian Baroque in the 1720s-1730s (scrolled gables, gilded pear-shaped dome,
 pale sky-blue/white stucco and painted fresco panels). Survived WWII intact.
 
+Round 35 (Wave 35A, model-only, no bundle rebuild): the intact 1944 Holy Gate
+and Trinity Gate Church are deepened. The gatehouse keeps its vaulted Holy Gate
+portal, now a semicircular stone archivolt with quoined jambs, a gilded icon
+panel and iron-bound doors, and both flanking monastery-wall wings carry
+recessed embrasures under hipped terracotta-tiled parapets. The cream-and-
+whitewash Baroque upper church gains coupled Corinthian pilasters with bases,
+fluted shafts and volute capitals, sculpted arched window surrounds with
+keystones and hood moulds, framed fresco panels, crisp entablatures and
+double-curved Mazepa/Cossack scrolled gables with gilded volutes and finials.
+The tall octagonal drum is blind-arcaded with lancets and corbel bands, and the
+richly ribbed gilded bulbous Ukrainian Baroque pear dome carries a moulded
+neck, an arcaded lantern and the Orthodox cross to 30.5 m. A deep stepped
+-8 m limestone foundation skirt seats the whole gate on the monastery wall.
+
 OSM anchor: way/81247718 in pinned ukraine-261204.osm.pbf (area 245.97 m2,
 envelope 17.775 x 16.032 m, heading 124.5012 deg: +X SE along the monastery wall,
 +Y NE inward through the Holy Gate toward the Great Lavra Bell Tower; GLO-90
@@ -23,7 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from landmark_mesh import export, material
 
 SIZE = (17.775, 16.032)
-BASE = -3.0
+BASE = -8.0
 
 
 def _box(m, x0, x1, y0, y1, z0, z1, mat):
@@ -57,32 +71,172 @@ def _lathe(m, cx, cy, profile, segs, mat, *, phase=0.0, smooth=True):
     m.add_faces(start, [tuple(reversed(range(segs))), tuple(range(top, top + segs))], mat)
 
 
-def _baroque_gable_y(m, y_face, half_w, z_base, z_peak, thick, mat_wall, mat_gold, sgn=1.0):
-    """Undulating Ukrainian Baroque scrolled fronton facing +/-Y with gilded coping."""
-    # Profile across X: (-half_w .. +half_w)
+def _pilaster(m, x, y, z0, z1, w, white, gold, *, axis="y", side=1.0):
+    """Coupled Corinthian pilaster: base, fluted shaft, volute capital."""
+    depth = 0.24
+    if axis == "y":
+        x0, x1 = x - w * 0.5, x + w * 0.5
+        y0, y1 = y, y + side * depth
+    else:
+        x0, x1 = x, x + side * depth
+        y0, y1 = y - w * 0.5, y + w * 0.5
+    _box(m, x0, x1, y0, y1, z0, z0 + 0.34, white)
+    _box(m, x0 - 0.03, x1 + 0.03, y0 - 0.02, y1 + 0.02, z0 + 0.30, z1 - 0.42, white)
+    if axis == "y":
+        for f in (-0.22, 0.22):
+            _box(m, x + f * w - 0.035, x + f * w + 0.035,
+                 y + side * 0.01, y + side * (depth + 0.015),
+                 z0 + 0.40, z1 - 0.50, gold)
+    else:
+        for f in (-0.22, 0.22):
+            _box(m, x + side * 0.01, x + side * (depth + 0.015),
+                 y + f * w - 0.035, y + f * w + 0.035,
+                 z0 + 0.40, z1 - 0.50, gold)
+    _box(m, x0 - 0.06, x1 + 0.06, y0 - 0.04, y1 + 0.05, z1 - 0.44, z1 - 0.16, white)
+    _box(m, x0 - 0.10, x1 + 0.10, y0 - 0.06, y1 + 0.08, z1 - 0.18, z1, white)
+    # volutes
+    for q in (-1, 1):
+        if axis == "y":
+            vx = x + q * w * 0.47
+            vy = y + side * (depth + 0.05)
+        else:
+            vx = x + side * (depth + 0.05)
+            vy = y + q * w * 0.47
+        _box(m, vx - 0.055, vx + 0.055, vy - 0.055, vy + 0.055,
+             z1 - 0.40, z1 - 0.16, gold)
+
+
+def _window(m, x, y, z0, z1, w, white, void, dark_gold, *, axis="y", side=1.0,
+            lod=0, hood=True):
+    """Sculpted Baroque window: arched dark opening, frame, sill, keystone."""
+    r = w * 0.5
+    spring = z1 - r
+    if axis == "y":
+        x0, x1 = x - w * 0.5, x + w * 0.5
+        fy = y + side * 0.06
+        _box(m, x0, x1, y, fy, spring - 0.10, spring + 0.10, white)
+        arch = [(x + r * math.cos(math.pi * k / 6.0), fy,
+                 spring + r * math.sin(math.pi * k / 6.0)) for k in range(7)]
+        pts = [(x0, fy, z0), (x1, fy, z0)] + list(reversed(arch))
+        m.add(pts, [tuple(range(len(pts)))], void)
+        _box(m, x0 - 0.10, x1 + 0.10, y, y + side * 0.20, z0 - 0.18, z0, white)
+        _box(m, x0 - 0.12, x1 + 0.12, y + side * 0.01, y + side * 0.10,
+             z0, z0 + 0.10, white)
+        for q in (-1, 1):
+            _box(m, x + q * (r + 0.10) - 0.09, x + q * (r + 0.10) + 0.09,
+                 y, y + side * 0.16, z0, z1 - r * 0.15, white)
+        _box(m, x - 0.13, x + 0.13, y, y + side * 0.16,
+             spring + r - 0.28, spring + r + 0.12, white)
+        if hood:
+            _box(m, x0 - 0.28, x1 + 0.28, y, y + side * 0.13,
+                 spring + r, spring + r + 0.22, white)
+            for q in (-1, 1):
+                _box(m, x + q * (r + 0.26) - 0.10, x + q * (r + 0.26) + 0.10,
+                     y, y + side * 0.18, spring + r - 0.30, spring + r + 0.22,
+                     white)
+    else:
+        y0, y1 = y - w * 0.5, y + w * 0.5
+        fx = x + side * 0.06
+        _box(m, x, fx, y0, y1, spring - 0.10, spring + 0.10, white)
+        arch = [(fx, y + r * math.cos(math.pi * k / 6.0),
+                 spring + r * math.sin(math.pi * k / 6.0)) for k in range(7)]
+        pts = [(fx, y0, z0), (fx, y1, z0)] + list(reversed(arch))
+        m.add(pts, [tuple(range(len(pts)))], void)
+        _box(m, x, x + side * 0.20, y0 - 0.10, y1 + 0.10, z0 - 0.18, z0, white)
+        for q in (-1, 1):
+            _box(m, x, x + side * 0.16, y + q * (r + 0.10) - 0.09,
+                 y + q * (r + 0.10) + 0.09, z0, z1 - r * 0.15, white)
+        _box(m, x, x + side * 0.16, y - 0.13, y + 0.13,
+             spring + r - 0.28, spring + r + 0.12, white)
+
+
+def _baroque_gable_y(m, y_face, half_w, z_base, z_peak, thick, mat_wall,
+                     mat_gold, sgn=1.0):
+    """Double-curved Ukrainian Baroque scrolled fronton facing +/-Y with
+    gilded coping, volute scrolls and finials."""
     pts_2d = [
-        (-half_w,        z_base),
-        (-half_w * 0.85, z_base + (z_peak - z_base) * 0.45),
-        (-half_w * 0.55, z_base + (z_peak - z_base) * 0.35),
-        (-half_w * 0.28, z_base + (z_peak - z_base) * 0.82),
-        ( 0.0,           z_peak),
-        ( half_w * 0.28, z_base + (z_peak - z_base) * 0.82),
-        ( half_w * 0.55, z_base + (z_peak - z_base) * 0.35),
-        ( half_w * 0.85, z_base + (z_peak - z_base) * 0.45),
-        ( half_w,        z_base),
+        (-half_w, z_base),
+        (-half_w * 0.94, z_base + (z_peak - z_base) * 0.22),
+        (-half_w * 0.86, z_base + (z_peak - z_base) * 0.46),
+        (-half_w * 0.68, z_base + (z_peak - z_base) * 0.38),
+        (-half_w * 0.54, z_base + (z_peak - z_base) * 0.60),
+        (-half_w * 0.28, z_base + (z_peak - z_base) * 0.83),
+        (0.0, z_peak),
+        (half_w * 0.28, z_base + (z_peak - z_base) * 0.83),
+        (half_w * 0.54, z_base + (z_peak - z_base) * 0.60),
+        (half_w * 0.68, z_base + (z_peak - z_base) * 0.38),
+        (half_w * 0.86, z_base + (z_peak - z_base) * 0.46),
+        (half_w * 0.94, z_base + (z_peak - z_base) * 0.22),
+        (half_w, z_base),
     ]
     y0 = y_face - thick * 0.5
     y1 = y_face + thick * 0.5
-    # Extrude gable slab cleanly via vertical columns to avoid concave polygon issues
     for i in range(len(pts_2d) - 1):
         xa, za = pts_2d[i]
         xb, zb = pts_2d[i + 1]
         lo = [(xa, y0, z_base), (xb, y0, z_base), (xb, y1, z_base), (xa, y1, z_base)]
         hi = [(xa, y0, za), (xb, y0, zb), (xb, y1, zb), (xa, y1, za)]
         m.prism(lo, hi, mat_wall)
-        # Gilded wavy coping trim along crest
-        m.beam((xa, y_face + sgn * 0.12, za + 0.12),
-               (xb, y_face + sgn * 0.12, zb + 0.12), 0.24, mat_gold, depth=0.34, sides=4)
+        m.beam((xa, y_face + sgn * 0.12, za + 0.10),
+               (xb, y_face + sgn * 0.12, zb + 0.10), 0.20, mat_gold,
+               depth=0.30, sides=4)
+    # paired volute scrolls on the shoulders and gold finials at the crest
+    for q in (-1, 1):
+        for k in range(3):
+            sx = q * half_w * (0.74 - 0.10 * k)
+            sz = z_base + (z_peak - z_base) * (0.46 + 0.06 * k)
+            _box(m, sx - 0.10, sx + 0.10, y_face - 0.02, y_face + sgn * 0.16,
+                 sz, sz + 0.16, mat_gold)
+        m.beam((q * half_w * 0.56, y_face + sgn * 0.12, z_peak - 0.55),
+               (q * half_w * 0.56, y_face + sgn * 0.12, z_peak + 0.35),
+               0.10, mat_gold, sides=4)
+    m.beam((0.0, y_face + sgn * 0.12, z_peak - 0.10),
+           (0.0, y_face + sgn * 0.12, z_peak + 0.55), 0.12, mat_gold, sides=4)
+    m.block(0.0, y_face, z_peak + 0.52, 0.20, 0.20, 0.20, mat_gold)
+
+
+def _baroque_gable_x(m, x_face, half_w, z_base, z_peak, thick, mat_wall,
+                     mat_gold, sgn=1.0):
+    """Ukrainian Baroque fronton facing +/-X (flank gable)."""
+    pts_2d = [
+        (-half_w, z_base),
+        (-half_w * 0.90, z_base + (z_peak - z_base) * 0.34),
+        (-half_w * 0.60, z_base + (z_peak - z_base) * 0.56),
+        (-half_w * 0.30, z_base + (z_peak - z_base) * 0.82),
+        (0.0, z_peak),
+        (half_w * 0.30, z_base + (z_peak - z_base) * 0.82),
+        (half_w * 0.60, z_base + (z_peak - z_base) * 0.56),
+        (half_w * 0.90, z_base + (z_peak - z_base) * 0.34),
+        (half_w, z_base),
+    ]
+    x0 = x_face - thick * 0.5
+    x1 = x_face + thick * 0.5
+    for i in range(len(pts_2d) - 1):
+        ya, za = pts_2d[i]
+        yb, zb = pts_2d[i + 1]
+        lo = [(x0, ya, z_base), (x1, ya, z_base), (x1, yb, z_base), (x0, yb, z_base)]
+        hi = [(x0, ya, za), (x1, ya, za), (x1, yb, zb), (x0, yb, zb)]
+        m.prism(lo, hi, mat_wall)
+        m.beam((x_face + sgn * 0.12, ya, za + 0.10),
+               (x_face + sgn * 0.12, yb, zb + 0.10), 0.20, mat_gold,
+               depth=0.30, sides=4)
+    m.beam((x_face + sgn * 0.12, 0.0, z_peak - 0.10),
+           (x_face + sgn * 0.12, 0.0, z_peak + 0.45), 0.12, mat_gold, sides=4)
+    m.block(x_face, 0.0, z_peak + 0.42, 0.20, 0.20, 0.20, mat_gold)
+
+
+def _cartouche(m, y_face, z_c, w, h, gold, mat, sgn=1.0, *, axis="y", x_face=0.0):
+    """Gilded framed Baroque cartouche on a gable field."""
+    if axis == "y":
+        _box(m, -w * 0.5, w * 0.5, y_face, y_face + sgn * 0.12,
+             z_c - h * 0.5, z_c + h * 0.5, gold)
+        _box(m, -w * 0.5 + 0.14, w * 0.5 - 0.14, y_face + sgn * 0.03,
+             y_face + sgn * 0.16, z_c - h * 0.5 + 0.14, z_c + h * 0.5 - 0.14, mat)
+    else:
+        _box(m, x_face, x_face + sgn * 0.12, -w * 0.5, w * 0.5,
+             z_c - h * 0.5, z_c + h * 0.5, gold)
+        _box(m, x_face + sgn * 0.03, x_face + sgn * 0.16, -w * 0.5 + 0.14,
+             w * 0.5 - 0.14, z_c - h * 0.5 + 0.14, z_c + h * 0.5 - 0.14, mat)
 
 
 def build(m, lod):
@@ -90,31 +244,35 @@ def build(m, lod):
     # Powder-blue/grey-blue stucco ground, crisp off-white Baroque pilasters & relief,
     # muted ochre-umber painted fresco panels, emerald-green sheet-metal roof,
     # and gilded Ukrainian Baroque pear dome + lantern + cross.
-    plinth = material("Lavra stone plinth", (0.28, 0.27, 0.25), 0.94)
+    plinth = material("Lavra stone plinth", (0.26, 0.25, 0.23), 0.94)
     blue_wall = material("Trinity Gate powder-blue stucco", (0.40, 0.50, 0.54), 0.84)
     white = material("Trinity Gate white stucco trim", (0.65, 0.63, 0.59), 0.80)
     fresco = material("Trinity Gate fresco panels", (0.36, 0.26, 0.17), 0.88)
     roof_green = material("Ukrainian Baroque green iron", (0.11, 0.24, 0.14), 0.62, 0.18)
+    roof_tile = material("Monastery wall terracotta", (0.30, 0.12, 0.065), 0.90)
     gold = material("Trinity Gate gilded dome", (0.85, 0.66, 0.20), 0.32, 0.72)
     gold_rib = material("Trinity Gate gilded trim", (0.76, 0.57, 0.16), 0.38, 0.68)
     void = material("Gatehouse vault and window void", (0.042, 0.040, 0.038), 0.96, double_sided=True)
+    iron = material("Gate ironwork", (0.055, 0.050, 0.045), 0.80)
 
     # ------------------------------------------------------------------
-    # 1. MAIN GATEHOUSE BODY (matching way/81247718: x = -8.8..+8.8, y = -5.8..+7.5)
-    #    Open Holy Gate vaulted passage through the middle along Y
+    # 1. DEEP STEPPED FOUNDATION SKIRT (to -8 m) AND MAIN GATEHOUSE BODY
+    #    (way/81247718: x = -8.8..+8.8, y = -5.8..+7.5)
     # ------------------------------------------------------------------
     hw = 8.75
     y0, y1 = -5.80, 7.50
     yc = 0.5 * (y0 + y1)
-    # Left & right lower piers flanking the vaulted Holy Gate passage (passage x = -2.15..+2.15, z = 0..4.8)
-    _box(m, -hw, -2.15, y0, y1, BASE, 1.0, plinth)
-    _box(m,  2.15,  hw, y0, y1, BASE, 1.0, plinth)
-    _box(m, -hw, -2.15, y0, y1, 1.0, 5.2, blue_wall)
-    _box(m,  2.15,  hw, y0, y1, 1.0, 5.2, blue_wall)
+    _box(m, -8.82, 8.82, -8.00, 7.55, BASE, BASE + 1.4, plinth)
+    _box(m, -8.80, 8.80, -7.98, 7.52, BASE + 1.4, 1.05, plinth)
+    # Left & right lower piers flanking the vaulted Holy Gate passage
+    _box(m, -hw, -2.15, y0, y1, 0.9, 1.35, plinth)
+    _box(m, 2.15, hw, y0, y1, 0.9, 1.35, plinth)
+    _box(m, -hw, -2.15, y0, y1, 1.35, 5.2, blue_wall)
+    _box(m, 2.15, hw, y0, y1, 1.35, 5.2, blue_wall)
     # Dark interior passage walls & semicircular arch spandrel over the Holy Gate
-    _box(m, -2.20, 2.20, y0 + 0.15, y1 - 0.15, BASE, 4.75, void)
+    _box(m, -2.20, 2.20, y0 + 0.15, y1 - 0.15, BASE + 1.2, 4.75, void)
     for yf_arch, d_a in ((y0, 0.35), (y1 - 0.35, 0.35)):
-        n_a = 8 if lod == 0 else 5
+        n_a = 10 if lod == 0 else 5
         for k in range(n_a):
             a0 = math.pi * (k / n_a)
             a1 = math.pi * ((k + 1) / n_a)
@@ -123,15 +281,74 @@ def build(m, lod):
             lo = [(xb, yf_arch, zb), (xa, yf_arch, za), (xa, yf_arch + d_a, za), (xb, yf_arch + d_a, zb)]
             hi = [(xb, yf_arch, 5.1), (xa, yf_arch, 5.1), (xa, yf_arch + d_a, 5.1), (xb, yf_arch + d_a, 5.1)]
             m.prism(lo, hi, white)
+        # stone archivolt around the Holy Gate portal
+        if lod < 2:
+            for k in range(8 if lod == 0 else 5):
+                a0 = math.pi * (k / (8 if lod == 0 else 5))
+                a1 = math.pi * ((k + 1) / (8 if lod == 0 else 5))
+                xa, za = 2.55 * math.cos(a0), 2.75 + 2.38 * math.sin(a0)
+                xb, zb = 2.55 * math.cos(a1), 2.75 + 2.38 * math.sin(a1)
+                m.beam((xa, yf_arch + (0.30 if yf_arch == y0 else -0.05), za),
+                       (xb, yf_arch + (0.30 if yf_arch == y0 else -0.05), zb),
+                       0.26, white, depth=0.42, sides=4)
+            # quoined jambs
+            for q in (-1, 1):
+                for zz in (0.6, 1.55, 2.50, 3.45, 4.40):
+                    xj = q * 2.42
+                    _box(m, xj - 0.26, xj + 0.26,
+                         yf_arch + (0.02 if yf_arch == y0 else -0.05),
+                         yf_arch + (0.30 if yf_arch == y0 else 0.23),
+                         zz, zz + 0.78, white)
+            # gilded icon panel over the outer portal
+            if yf_arch == y0 and lod == 0:
+                _box(m, -0.75, 0.75, y0 - 0.10, y0 + 0.02, 6.30, 7.35, gold_rib)
+                _box(m, -0.55, 0.55, y0 - 0.13, y0 + 0.02, 6.47, 7.18, fresco)
+        # iron-bound door leaves, folded open against the outer passage reveal
+        if lod == 0 and yf_arch == y0:
+            for q in (-1, 1):
+                _box(m, q * 2.02, q * 2.12, yf_arch + 0.1, yf_arch + 2.9,
+                     0.05, 4.45, iron)
+                for zz in (0.8, 1.8, 2.8, 3.8):
+                    _box(m, q * 1.99, q * 2.15, yf_arch + 0.08, yf_arch + 2.95,
+                         zz, zz + 0.12, gold_rib)
+
     # Upper church sanctuary above the gate vault (z = 4.9..13.2 m)
     _box(m, -hw, hw, y0, y1, 4.9, 13.2, blue_wall)
-    # Projecting white Baroque cornices
+    # Projecting white Baroque entablatures
     _box(m, -hw - 0.35, hw + 0.35, y0 - 0.35, y1 + 0.35, 4.7, 5.25, white)
-    _box(m, -hw - 0.45, hw + 0.45, y0 - 0.45, y1 + 0.45, 12.6, 13.35, white)
+    _box(m, -hw - 0.45, hw + 0.45, y0 - 0.45, y1 + 0.45, 12.55, 13.10, white)
+    _box(m, -hw - 0.55, hw + 0.55, y0 - 0.55, y1 + 0.55, 13.05, 13.40, white)
 
-    # Matching NW flanking monastery-wall wing stub (way/81247718 corner: x=-8.8..-5.2, y=-8.0..-5.8)
-    _box(m, -8.80, -5.20, -7.95, y0, BASE, 5.0, white)
-    _box(m, -8.85, -5.15, -8.00, y0, 4.95, 5.35, roof_green)
+    # ------------------------------------------------------------------
+    # 2. FLANKING MONASTERY-WALL WINGS (+X and -X curtain stubs) with
+    #    recessed embrasures and hipped terracotta-tiled parapets
+    # ------------------------------------------------------------------
+    for sx0, sx1 in ((-8.80, -5.20), (5.20, 8.80)):
+        _box(m, sx0, sx1, -7.95, y0, BASE, 0.7, plinth)
+        _box(m, sx0, sx1, -7.95, y0, 0.7, 4.35, white)
+        # recessed embrasure on the outer (-Y) face
+        if lod < 2:
+            ex = 0.5 * (sx0 + sx1)
+            _box(m, ex - 0.75, ex + 0.75, -7.98, -7.70, 1.5, 3.7, void)
+            _box(m, ex - 0.95, ex + 0.95, -8.02, -7.88, 3.6, 3.95, white)
+            _box(m, ex - 0.95, ex + 0.95, -8.02, -7.88, 1.25, 1.55, white)
+        # hipped terracotta-tiled parapet cap
+        lo_r = [(sx0 - 0.15, -8.10, 4.35), (sx1 + 0.15, -8.10, 4.35),
+                (sx1 + 0.15, y0 + 0.15, 4.35), (sx0 - 0.15, y0 + 0.15, 4.35)]
+        hi_r = [(sx0 + 0.30, -7.35, 5.05), (sx1 - 0.30, -7.35, 5.05),
+                (sx1 - 0.30, y0 - 0.25, 5.05), (sx0 + 0.30, y0 - 0.25, 5.05)]
+        m.prism(lo_r, hi_r, roof_tile)
+        if lod == 0:
+            # tile courses / ridge ribs
+            for k in range(3):
+                f = (k + 0.5) / 3
+                xa = sx0 + (sx1 - sx0) * f
+                m.beam((xa, -8.05, 4.40), (xa, y0 + 0.10, 4.40), 0.10,
+                       roof_tile, depth=0.22, sides=4)
+            xm = (sx0 + sx1) * 0.5
+            m.beam((xm, -7.60, 5.02), (xm, y0 - 0.4, 5.02),
+                   0.13, roof_tile, sides=4)
+
     # Outer (-Y) gate porch & curved Baroque entrance canopy
     _box(m, -3.5, 3.5, y0 - 0.70, y0, 4.6, 5.4, white)
     _baroque_gable_y(m, y0 - 0.45, 3.4, 5.3, 7.1, 0.55, white, gold, sgn=-1.0)
@@ -142,48 +359,67 @@ def build(m, lod):
     # Ornate Baroque undulating gables on outer (-Y) and inner (+Y) faces + hipped green metal roof
     _baroque_gable_y(m, y0 - 0.05, hw - 0.2, 13.2, 15.6, 0.55, white, gold, sgn=-1.0)
     _baroque_gable_y(m, y1 + 0.05, hw - 0.2, 13.2, 15.6, 0.55, white, gold, sgn=1.0)
+    _baroque_gable_x(m, -hw + 0.1, 4.6, 13.2, 15.3, 0.50, white, gold, sgn=-1.0)
+    _baroque_gable_x(m, hw - 0.1, 4.6, 13.2, 15.3, 0.50, white, gold, sgn=1.0)
+    if lod < 2:
+        _cartouche(m, y0 - 0.33, 14.45, 1.7, 1.05, gold_rib, blue_wall, -1.0)
+        _cartouche(m, y1 + 0.33, 14.45, 1.7, 1.05, gold_rib, blue_wall, 1.0)
     # Main emerald-green hipped roof (z = 13.3..15.7 m)
     lo_r = [(-hw - 0.2, y0 - 0.2, 13.3), (hw + 0.2, y0 - 0.2, 13.3),
-            (hw + 0.2,  y1 + 0.2, 13.3), (-hw - 0.2,  y1 + 0.2, 13.3)]
+            (hw + 0.2, y1 + 0.2, 13.3), (-hw - 0.2, y1 + 0.2, 13.3)]
     hi_r = [(-3.8, yc - 3.3, 15.7), (3.8, yc - 3.3, 15.7), (3.8, yc + 3.3, 15.7), (-3.8, yc + 3.3, 15.7)]
     m.prism(lo_r, hi_r, roof_green)
+    if lod == 0:
+        for k in range(5):
+            f = (k + 0.5) / 5
+            xa = -hw + 2 * hw * f
+            m.beam((xa, y0 - 0.1, 13.35), (xa, y1 + 0.1, 13.35), 0.09,
+                   roof_green, depth=0.18, sides=4)
+        m.beam((-3.8, yc, 15.65), (3.8, yc, 15.65), 0.12, roof_green, sides=4)
 
     # Facade articulation on outer (-Y) and inner (+Y) Baroque fronts:
-    # White vertical pilasters, ochre fresco panels, and arched church windows (ref_07.jpg)
+    # coupled Corinthian pilasters, framed fresco panels, arched church windows
     if lod < 2:
         for sgn, yf in ((-1.0, y0), (1.0, y1)):
-            for px in (-8.3, -4.4, -2.1, 2.1, 4.4, 8.3):
-                _box(m, px - 0.34, px + 0.34, yf - 0.15, yf + sgn * 0.28, 1.0, 12.8, white)
-            # Three tall upper arched windows + central gilded icon panel
-            for wx in (-6.3, 0.0, 6.3):
-                _box(m, wx - 0.85, wx + 0.85, yf - 0.10, yf + sgn * 0.16, 7.6, 11.1, void)
-                _box(m, wx - 1.05, wx + 1.05, yf - 0.05, yf + sgn * 0.22, 7.3, 7.65, white)
-                _box(m, wx - 1.05, wx + 1.05, yf - 0.05, yf + sgn * 0.22, 11.05, 11.45, white)
-            # Muted ochre-brown vertical fresco panels between pilasters
+            # coupled pilasters at the corners and flanking the central bay
+            for px in (-8.25, -4.8, -4.35, -2.0, -1.62, 1.62, 2.0, 4.35, 4.8, 8.25):
+                _pilaster(m, px, yf, 1.35, 12.6, 0.62, white, gold_rib,
+                          axis="y", side=sgn)
+            # three tall upper arched windows + central gilded icon panel
+            for wx in (-6.8, 0.0, 6.8):
+                _window(m, wx, yf, 7.6, 12.0, 1.55, white, void, gold_rib,
+                        axis="y", side=sgn, lod=lod)
+            # framed ochre-brown vertical fresco panels between pilasters
             if lod == 0:
-                for fx in (-3.25, 3.25):
-                    _box(m, fx - 0.72, fx + 0.72, yf - 0.05, yf + sgn * 0.10, 5.6, 12.0, fresco)
-                for fx in (-6.3, 6.3):
-                    _box(m, fx - 0.80, fx + 0.80, yf - 0.05, yf + sgn * 0.10, 11.5, 12.6, fresco)
-                # Finial sunburst rods at gable corners
+                for fx, fz0, fz1 in ((-3.15, 5.6, 12.0), (3.15, 5.6, 12.0),
+                                     (-7.4, 11.5, 12.6), (7.4, 11.5, 12.6)):
+                    _box(m, fx - 0.62, fx + 0.62, yf - 0.05, yf + sgn * 0.10,
+                         fz0, fz1, fresco)
+                    _box(m, fx - 0.70, fx + 0.70, yf - 0.06, yf + sgn * 0.12,
+                         fz1 - 0.10, fz1, white)
+                # finial rods at gable corners
                 for cx_f in (-7.4, 7.4):
                     m.beam((cx_f, yf, 14.4), (cx_f, yf, 16.5), 0.10, gold, sides=4)
 
         # East/west flank walls (-X, +X) pilasters & windows
         for sgn, xf in ((-1.0, -hw), (1.0, hw)):
             for py in (yc - 4.4, yc, yc + 4.4):
-                _box(m, xf - 0.15, xf + sgn * 0.24, py - 0.32, py + 0.32, 1.0, 12.8, white)
-            for wy in (yc - 2.2, yc + 2.2):
-                _box(m, xf - 0.10, xf + sgn * 0.16, wy - 0.75, wy + 0.75, 7.6, 10.9, void)
+                _pilaster(m, xf, py, 1.35, 12.6, 0.58, white, gold_rib,
+                          axis="x", side=sgn)
+            for wy, wz0, wz1 in ((yc - 2.2, 7.6, 11.6), (yc + 2.2, 7.6, 11.6)):
+                _window(m, xf, wy, wz0, wz1, 1.40, white, void, gold_rib,
+                        axis="x", side=sgn, lod=lod)
 
     # ------------------------------------------------------------------
-    # 2. CROWNING OCTAGONAL DRUM, GILDED PEAR DOME, LANTERN & CROSS (z = 15.2..30.5 m)
+    # 3. CROWNING OCTAGONAL DRUM, GILDED PEAR DOME, LANTERN & CROSS
+    #    (z = 15.2..30.5 m)
     # ------------------------------------------------------------------
     phase = math.pi / 8.0
     drum_r = 3.35
-    _oct_prism(m, 0.0, yc, drum_r + 0.28, drum_r + 0.28, 15.2, 15.8, white, 8, phase)
-    _oct_prism(m, 0.0, yc, drum_r, drum_r, 15.8, 19.2, blue_wall, 8, phase)
-    _oct_prism(m, 0.0, yc, drum_r + 0.36, drum_r + 0.44, 19.1, 19.65, white, 8, phase)
+    _oct_prism(m, 0.0, yc, drum_r + 0.34, drum_r + 0.34, 15.2, 15.85, white, 8, phase)
+    _oct_prism(m, 0.0, yc, drum_r, drum_r, 15.85, 19.2, blue_wall, 8, phase)
+    _oct_prism(m, 0.0, yc, drum_r + 0.30, drum_r + 0.38, 19.05, 19.55, white, 8, phase)
+    _oct_prism(m, 0.0, yc, drum_r + 0.42, drum_r + 0.46, 19.50, 19.78, white, 8, phase)
 
     if lod < 2:
         ap = drum_r * math.cos(math.pi / 8.0)
@@ -191,21 +427,55 @@ def build(m, lod):
             a = math.tau * i / 8.0
             nx, ny = math.cos(a), math.sin(a)
             tx, ty = -ny, nx
-            wx, wy = nx * (ap + 0.04), yc + ny * (ap + 0.04)
-            hw_d = 0.62
+            # tall lancet
+            wx, wy = nx * (ap + 0.05), yc + ny * (ap + 0.05)
+            hw_d = 0.36 if lod == 0 else 0.30
             pts = [
                 (wx - tx * hw_d, wy - ty * hw_d),
                 (wx + tx * hw_d, wy + ty * hw_d),
-                (wx + tx * hw_d + nx * 0.15, wy + ty * hw_d + ny * 0.15),
-                (wx - tx * hw_d + nx * 0.15, wy - ty * hw_d + ny * 0.15),
+                (wx + tx * hw_d + nx * 0.14, wy + ty * hw_d + ny * 0.14),
+                (wx - tx * hw_d + nx * 0.14, wy - ty * hw_d + ny * 0.14),
             ]
-            m.prism([(x, y, 16.3) for x, y in pts], [(x, y, 18.6) for x, y in pts], void)
+            m.prism([(x, y, 16.2) for x, y in pts],
+                    [(x, y, 18.5) for x, y in pts], void)
+            # arched dark head and white surround
+            if lod == 0:
+                m.add([(wx - tx * hw_d, wy - ty * hw_d, 18.45),
+                       (wx + tx * hw_d, wy + ty * hw_d, 18.45),
+                       (wx + tx * hw_d - nx * 0.02, wy + ty * hw_d - ny * 0.02, 18.85),
+                       (wx - tx * hw_d - nx * 0.02, wy - ty * hw_d - ny * 0.02, 18.85)],
+                      [(0, 1, 2, 3)], void)
+                for q in (-1, 1):
+                    _box(m, wx + tx * q * (hw_d + 0.12) - 0.06,
+                         wx + tx * q * (hw_d + 0.12) + 0.06,
+                         wy + ty * q * (hw_d + 0.12) - 0.06,
+                         wy + ty * q * (hw_d + 0.12) + 0.06,
+                         16.2, 18.5, white)
+            # blind arcade between the lancets
+            if lod == 0:
+                a2 = math.tau * (i + 0.5) / 8.0
+                bx, by = math.cos(a2) * (ap + 0.03), yc + math.sin(a2) * (ap + 0.03)
+                btx, bty = -math.sin(a2), math.cos(a2)
+                m.add([(bx - btx * 0.32, by - bty * 0.32, 16.4),
+                       (bx + btx * 0.32, by + bty * 0.32, 16.4),
+                       (bx + btx * 0.32, by + bty * 0.32, 17.7),
+                       (bx - btx * 0.32, by - bty * 0.32, 17.7)],
+                      [(0, 1, 2, 3)], void)
+                m.beam((bx - btx * 0.42, by - bty * 0.42, 17.65),
+                       (bx + btx * 0.42, by + bty * 0.42, 17.65), 0.12, white,
+                       sides=4)
+        # corbel table under the drum cornice
+        for i in range(16):
+            a = math.tau * i / 16.0
+            m.block(math.cos(a) * (drum_r + 0.20),
+                    yc + math.sin(a) * (drum_r + 0.20), 19.05,
+                    0.26, 0.26, 0.18, white)
 
     # Smooth gilded Ukrainian Baroque pear dome (z = 19.6..24.4 m)
     segs = 24 if lod == 0 else (16 if lod == 1 else 10)
     dome_prof = [
-        (19.55, 3.40),
-        (20.15, 3.88),
+        (19.72, 3.42),
+        (20.20, 3.86),
         (21.05, 3.92),
         (22.05, 3.40),
         (23.00, 2.45),
@@ -213,16 +483,27 @@ def build(m, lod):
         (24.40, 1.25),
     ]
     _lathe(m, 0.0, yc, dome_prof, segs, gold, phase=phase, smooth=True)
+    if lod < 2:
+        # gilded ribs following the pear profile
+        n_rib = 8 if lod == 0 else 4
+        for j in range(n_rib):
+            a = phase + math.tau * j / 8.0
+            for (z0, r0), (z1, r1) in zip(dome_prof, dome_prof[1:]):
+                m.beam((math.cos(a) * r0, yc + math.sin(a) * r0, z0),
+                       (math.cos(a) * r1, yc + math.sin(a) * r1, z1),
+                       0.10, gold_rib, depth=0.12, sides=4)
+        # neck moulding
+        _oct_prism(m, 0.0, yc, 1.36, 1.36, 24.30, 24.50, gold_rib, 8, phase)
 
     # Gilded octagonal lantern (z = 24.35..26.5 m)
-    _oct_prism(m, 0.0, yc, 1.38, 1.38, 24.35, 24.65, gold_rib, 8, phase)
-    _oct_prism(m, 0.0, yc, 1.15, 1.15, 24.65, 26.25, void, 8, phase)
+    _oct_prism(m, 0.0, yc, 1.38, 1.38, 24.45, 24.72, gold_rib, 8, phase)
+    _oct_prism(m, 0.0, yc, 1.15, 1.15, 24.72, 26.25, void, 8, phase)
     for i in range(8):
         a = phase + math.tau * i / 8.0
-        _oct_prism(m, 1.18 * math.cos(a), yc + 1.18 * math.sin(a), 0.12, 0.12, 24.6, 26.3, gold, 6)
+        _oct_prism(m, 1.18 * math.cos(a), yc + 1.18 * math.sin(a), 0.12, 0.12, 24.66, 26.3, gold, 6)
     _oct_prism(m, 0.0, yc, 1.45, 1.52, 26.25, 26.60, gold_rib, 8, phase)
 
-    # Upper small gilded pear cupola + slender spire + cross (z = 26.55..30.5 m)
+    # Upper small gilded pear cupola + slender spire + Orthodox cross
     cup_prof = [
         (26.55, 1.22),
         (27.05, 1.36),
