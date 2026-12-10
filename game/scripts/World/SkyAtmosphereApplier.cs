@@ -33,6 +33,18 @@ public static class SkyAtmosphereApplier
     private static readonly StringName ParamMoonDiscColor = new("moon_disc_color");
     private static readonly StringName ParamTimeSec = new("time_sec");
 
+    // Cached canopy shader parameter keys (zero allocations in ApplyToCanopyMaterial).
+    private static readonly StringName ParamCanopySkyZenith = new("env_sky_zenith");
+    private static readonly StringName ParamCanopySkyHorizon = new("env_sky_horizon");
+    private static readonly StringName ParamCanopySolarHorizon = new("env_solar_horizon");
+    private static readonly StringName ParamCanopyGroundCol = new("env_ground_col");
+    private static readonly StringName ParamCanopySunDir = new("env_sun_dir");
+    private static readonly StringName ParamCanopySunColor = new("env_sun_color");
+    private static readonly StringName ParamCanopyLowSun = new("env_low_sun");
+    private static readonly StringName ParamCanopyNight = new("env_night");
+    private static readonly StringName ParamCanopyMoonDir = new("env_moon_dir");
+    private static readonly StringName ParamCanopyMoonIllum = new("env_moon_illum");
+
     private static readonly Color DefaultMoonDiscColor = new(0.84f, 0.90f, 1.00f);
 
     private static Shader? _skyShader;
@@ -280,19 +292,29 @@ public static class SkyAtmosphereApplier
 
     /// <summary>
     /// Binds the current scene atmosphere uniforms to a <c>spitfire_canopy_glass.gdshader</c>
-    /// material so curved Perspex reflections pick up the low-sun golden/dawn horizon and
-    /// solar glint while remaining bit-identical at midday.
+    /// material so curved Perspex reflections pick up golden/dawn horizons, dim cleanly into
+    /// dark moonlit Perspex at night, and remain bit-identical at midday. Zero allocations.
     /// </summary>
     public static void ApplyToCanopyMaterial(ShaderMaterial material)
     {
         SkyAtmosphereState state = SkyAtmosphereModel.Current;
         (float sx, float sy, float sz) = SkyAtmosphereModel.CurrentSunDirection;
-        material.SetShaderParameter("env_sky_zenith", ToColor(state.SkyTopColor));
-        material.SetShaderParameter("env_sky_horizon", ToColor(state.SkyHorizonColor));
-        material.SetShaderParameter("env_solar_horizon", ToColor(state.SkySolarHorizonColor));
-        material.SetShaderParameter("env_ground_col", ToColor(state.GroundBottomColor));
-        material.SetShaderParameter("env_sun_dir", new Vector3(sx, sy, sz));
-        material.SetShaderParameter("env_sun_color", ToColor(state.SunDiscColor));
-        material.SetShaderParameter("env_low_sun", state.LowSunFactor);
+        (float mx, float my, float mz) = SkyAtmosphereModel.CurrentMoonDirection;
+        float nightFactor = FleetCanopyGlassModel.ComputeCanopyNightFactor(
+            state.SunElevationDegrees,
+            state.NightFactor);
+        float moonIllum = nightFactor > 0.0f
+            ? System.Math.Clamp(SkyAtmosphereModel.CurrentMoonIllumination, 0.0f, 1.0f)
+            : 0.0f;
+        material.SetShaderParameter(ParamCanopySkyZenith, ToColor(state.SkyTopColor));
+        material.SetShaderParameter(ParamCanopySkyHorizon, ToColor(state.SkyHorizonColor));
+        material.SetShaderParameter(ParamCanopySolarHorizon, ToColor(state.SkySolarHorizonColor));
+        material.SetShaderParameter(ParamCanopyGroundCol, ToColor(state.GroundBottomColor));
+        material.SetShaderParameter(ParamCanopySunDir, new Vector3(sx, sy, sz));
+        material.SetShaderParameter(ParamCanopySunColor, ToColor(state.SunDiscColor));
+        material.SetShaderParameter(ParamCanopyLowSun, state.LowSunFactor);
+        material.SetShaderParameter(ParamCanopyNight, nightFactor);
+        material.SetShaderParameter(ParamCanopyMoonDir, new Vector3(mx, my, mz));
+        material.SetShaderParameter(ParamCanopyMoonIllum, moonIllum);
     }
 }

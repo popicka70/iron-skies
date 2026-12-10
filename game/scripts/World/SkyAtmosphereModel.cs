@@ -138,20 +138,78 @@ public static class SkyAtmosphereModel
     private static readonly Rgb NightCloudTint = new(0.26f, 0.32f, 0.44f);
     private const float NightAmbientContribution = 0.86f;
 
+    private static SkyAtmosphereState s_current = Evaluate(DefaultMiddayElevationDeg);
+    private static (float X, float Y, float Z) s_currentSunDirection = (-0.426f, 0.669f, 0.609f);
+    private static (float X, float Y, float Z) s_currentMoonDirection = (0.350f, 0.410f, -0.842f);
+    private static float s_currentMoonIllumination = 0.85f;
+    private static int s_currentRevision = 1;
+
+    /// <summary>
+    /// Monotonic revision counter incremented whenever <see cref="Current"/>,
+    /// <see cref="CurrentSunDirection"/>, <see cref="CurrentMoonDirection"/>, or
+    /// <see cref="CurrentMoonIllumination"/> changes. Allows shaders (e.g. fleet canopy glass)
+    /// to dirty-check with a single integer compare and zero steady-state cost.
+    /// </summary>
+    public static int CurrentRevision => s_currentRevision;
+
     /// <summary>
     /// Active scene atmosphere state (updated by Main / MultiplayerMain / Gallery so
     /// aircraft canopy shaders pick up the same sky without hardcoding cool midday blue).
     /// </summary>
-    public static SkyAtmosphereState Current { get; set; } = Evaluate(DefaultMiddayElevationDeg);
+    public static SkyAtmosphereState Current
+    {
+        get => s_current;
+        set
+        {
+            if (s_current != value)
+            {
+                s_current = value;
+                unchecked { s_currentRevision++; }
+            }
+        }
+    }
 
     /// <summary>Active scene sun direction (pointing toward the sun, unit length in Godot world space).</summary>
-    public static (float X, float Y, float Z) CurrentSunDirection { get; set; } = (-0.426f, 0.669f, 0.609f);
+    public static (float X, float Y, float Z) CurrentSunDirection
+    {
+        get => s_currentSunDirection;
+        set
+        {
+            if (s_currentSunDirection != value)
+            {
+                s_currentSunDirection = value;
+                unchecked { s_currentRevision++; }
+            }
+        }
+    }
 
     /// <summary>Active scene moon direction (pointing toward the moon, unit length in Godot world space).</summary>
-    public static (float X, float Y, float Z) CurrentMoonDirection { get; set; } = (0.350f, 0.410f, -0.842f);
+    public static (float X, float Y, float Z) CurrentMoonDirection
+    {
+        get => s_currentMoonDirection;
+        set
+        {
+            if (s_currentMoonDirection != value)
+            {
+                s_currentMoonDirection = value;
+                unchecked { s_currentRevision++; }
+            }
+        }
+    }
 
     /// <summary>Active scene lunar illumination phase in [0, 1].</summary>
-    public static float CurrentMoonIllumination { get; set; } = 0.85f;
+    public static float CurrentMoonIllumination
+    {
+        get => s_currentMoonIllumination;
+        set
+        {
+            if (s_currentMoonIllumination != value)
+            {
+                s_currentMoonIllumination = value;
+                unchecked { s_currentRevision++; }
+            }
+        }
+    }
 
     /// <summary>Active scene simulation time in seconds for subtle star twinkle.</summary>
     public static float CurrentSimTimeSec { get; set; } = 0.0f;

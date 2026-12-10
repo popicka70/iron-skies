@@ -19,8 +19,8 @@ uniform bool reflector = false;
 uniform bool exterior_mode = false;
 uniform sampler2D local_refl_tex : source_color, filter_linear, repeat_enable;
 uniform float local_refl_strength = 0.0;
-// Optional scene sky/sun reflection uniforms (populated by SkyAtmosphereApplier).
-// Defaults keep midday (env_low_sun == 0.0) bit-identical to the pre-existing cool sky.
+// Optional scene sky/sun/night reflection uniforms (populated by SkyAtmosphereApplier).
+// Defaults keep midday (env_low_sun == 0.0, env_night == 0.0) bit-identical to the pre-existing cool sky.
 uniform vec3 env_sky_zenith : source_color = vec3(0.15, 0.32, 0.62);
 uniform vec3 env_sky_horizon : source_color = vec3(0.68, 0.76, 0.84);
 uniform vec3 env_solar_horizon : source_color = vec3(0.68, 0.76, 0.84);
@@ -28,6 +28,9 @@ uniform vec3 env_ground_col : source_color = vec3(0.34, 0.34, 0.33);
 uniform vec3 env_sun_dir = vec3(-0.426, 0.669, 0.609);
 uniform vec3 env_sun_color : source_color = vec3(1.0, 0.94, 0.82);
 uniform float env_low_sun = 0.0;
+uniform float env_night = 0.0;
+uniform vec3 env_moon_dir = vec3(0.350, 0.410, -0.842);
+uniform float env_moon_illum = 0.0;
 
 varying vec3 vertex_local;
 varying vec3 eye_local;
@@ -81,7 +84,9 @@ void fragment() {
 	vec3 ground_col = vec3(0.18, 0.21, 0.19);
 	vec3 horiz_glint_col = vec3(0.88, 0.92, 0.98);
 	float sun_glint = 0.0;
-	if (env_low_sun > 0.001) {
+	float moon_glint = 0.0;
+	if (env_low_sun > 0.001 || env_night > 0.001) {
+		float atmo_blend = max(env_low_sun, env_night);
 		vec3 sun_n = normalize(env_sun_dir);
 		vec2 rh = refl_world.xz;
 		vec2 sh = sun_n.xz;
@@ -89,20 +94,30 @@ void fragment() {
 		float sl = length(sh);
 		float cos_az = (rl > 1e-4 && sl > 1e-4) ? dot(rh / rl, sh / sl) : 0.0;
 		float solar_az = smoothstep(-0.35, 0.90, cos_az);
-		vec3 warm_horizon = mix(env_sky_horizon, env_solar_horizon, solar_az * 0.85) * 1.48;
-		sky_zenith = mix(sky_zenith, env_sky_zenith * 1.55, env_low_sun);
-		sky_horizon = mix(sky_horizon, warm_horizon, env_low_sun);
-		ground_col = mix(ground_col, env_ground_col * 0.78, env_low_sun);
-		horiz_glint_col = mix(horiz_glint_col, env_solar_horizon * 1.65, env_low_sun);
+		float horizon_gain = mix(1.48, 0.62, env_night);
+		float zenith_gain = mix(1.55, 0.68, env_night);
+		float ground_gain = mix(0.78, 0.50, env_night);
+		float glint_gain = mix(1.65, 0.45, env_night);
+		vec3 warm_horizon = mix(env_sky_horizon, env_solar_horizon, solar_az * 0.85) * horizon_gain;
+		sky_zenith = mix(sky_zenith, env_sky_zenith * zenith_gain, atmo_blend);
+		sky_horizon = mix(sky_horizon, warm_horizon, atmo_blend);
+		ground_col = mix(ground_col, env_ground_col * ground_gain, atmo_blend);
+		horiz_glint_col = mix(horiz_glint_col, env_solar_horizon * glint_gain, atmo_blend);
 		float sdot = max(dot(refl_world, sun_n), 0.0);
-		sun_glint = (pow(sdot, 36.0) * 0.65 + pow(sdot, 6.0) * 0.22) * env_low_sun;
+		float day_sun_weight = env_low_sun * (1.0 - env_night);
+		sun_glint = (pow(sdot, 36.0) * 0.65 + pow(sdot, 6.0) * 0.22) * day_sun_weight;
+		if (env_night > 0.001 && env_moon_illum > 0.001) {
+			vec3 moon_n = normalize(env_moon_dir);
+			float mdot = max(dot(refl_world, moon_n), 0.0);
+			moon_glint = (pow(mdot, 64.0) * 0.22 + pow(mdot, 12.0) * 0.035) * env_night * env_moon_illum;
+		}
 	}
 	vec3 env_col = elev >= 0.0
 		? mix(sky_horizon, sky_zenith, pow(clamp(elev, 0.0, 1.0), 0.55))
 		: mix(sky_horizon * 0.72, ground_col, pow(clamp(-elev, 0.0, 1.0), 0.45));
 	// Soft horizon glint band along curved Perspex dome
-	float horiz_band = exp(-pow(elev / 0.16, 2.0)) * (0.22 + 0.16 * env_low_sun);
-	env_col += horiz_glint_col * horiz_band + env_sun_color * sun_glint;
+	float horiz_band = exp(-pow(elev / 0.16, 2.0)) * (0.22 + 0.16 * env_low_sun) * mix(1.0, 0.28, env_night);
+	env_col += horiz_glint_col * horiz_band + env_sun_color * sun_glint + vec3(0.76, 0.84, 0.98) * moon_glint;
 
 	// Aircraft-local reflection of the Spitfire's cowling, camo wings, roundels, and
 	// cockpit instrument panel/coaming (baked 512x256 RGBA equirectangular panorama in
@@ -115,8 +130,10 @@ void fragment() {
 		float theta = asin(clamp(refl_local.y, -1.0, 1.0));
 		vec2 env_uv = vec2(0.5 + phi * 0.15915494, 0.5 - theta * 0.31830989);
 		vec4 local_sample = texture(local_refl_tex, env_uv);
-		local_hit = clamp(local_sample.a * local_refl_strength, 0.0, 1.0);
-		vec3 local_col = local_sample.rgb * (exterior_mode ? 1.45 : 1.75);
+		float local_night_strength = mix(1.0, 0.40, env_night);
+		float local_night_luma = mix(1.0, 0.07, env_night);
+		local_hit = clamp(local_sample.a * local_refl_strength * local_night_strength, 0.0, 1.0);
+		vec3 local_col = local_sample.rgb * (exterior_mode ? 1.45 : 1.75) * local_night_luma;
 		env_col = mix(env_col, local_col, local_hit);
 	}
 
@@ -186,7 +203,7 @@ void fragment() {
 	// Because ALPHA already scales by Fresnel reflectance R(theta), avoid multiplying
 	// EMISSION by R(theta) a second time (which squared reflections away to R^2).
 	if (reflector) {
-		float dawn_dim = mix(1.0, 0.72, env_low_sun);
+		float dawn_dim = mix(1.0, 0.72, env_low_sun) * mix(1.0, 0.72, env_night);
 		float alpha_comb = 0.005 + 0.060 * fresnel + edge * 0.34;
 		// Translucent optical tungsten reflection (not an opaque solid HUD sticker)
 		ALPHA = clamp(max(alpha_comb, mark * 0.72 * dawn_dim), 0.0, 0.88);
