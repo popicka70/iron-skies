@@ -2649,7 +2649,7 @@ public partial class Main : Node3D
         {
             _structureCrashLogged = true;
             double ground = _ground.HeightAt(_sim.State.Position.X, _sim.State.Position.Y);
-            string cause = _sim.CrashedIntoCanopy ? "forest canopy" : "structure";
+            string cause = AircraftSimulator.CrashCauseLabel(_sim.CrashCause);
             GD.Print($"[crash] {cause} impact east={_sim.State.Position.X:F1} "
                      + $"north={_sim.State.Position.Y:F1} "
                      + $"altitude={_sim.State.Position.Z:F1} "

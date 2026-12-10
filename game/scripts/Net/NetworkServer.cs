@@ -66,6 +66,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         public int InputsThisSecond;
         public readonly ServerHealthLedger HealthLedger = new();
         public double DeadSeconds;
+        public bool CrashLogged;
         public double PrevHealth;
         public byte PrevFire;
         public int PrevFallingCount;
@@ -1245,6 +1246,19 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
                 Respawn(victim);
             }
 
+            if (victim.Sim.Crashed && !victim.CrashLogged)
+            {
+                victim.CrashLogged = true;
+                string cause = AircraftSimulator.CrashCauseLabel(victim.Sim.CrashCause);
+                Vec3 pos = victim.Sim.State.Position;
+                IGroundSurface surface = victim.GlobeGround?.Surface ?? _map;
+                double agl = pos.Z - surface.HeightAt(pos.X, pos.Y);
+                GD.Print($"[crash] player={victim.Id} cause={cause} "
+                         + $"east={pos.X:F1} north={pos.Y:F1} "
+                         + $"altitude={pos.Z:F1} agl={agl:F1} "
+                         + $"speed={victim.Sim.Telemetry.SpeedMs:F1}");
+            }
+
             if (victim.Sim.Destroyed)
             {
                 victim.DeadSeconds += dt;
@@ -1292,6 +1306,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         player.Poses.Clear();
         player.HealthLedger.Reset();
         player.DeadSeconds = 0.0;
+        player.CrashLogged = false;
         player.PrevHealth = newSim.Health;
         player.PrevFire = 0;
         player.PrevFallingCount = newSim.Stores.FallingCount;
