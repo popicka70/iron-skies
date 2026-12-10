@@ -295,6 +295,9 @@ public sealed partial class AircraftVisual : Node3D
     /// <summary>True when this visual drives its own showcase vortices/contrails (<see cref="SpitfireCombatFx"/>).</summary>
     public bool HandlesOwnCondensation => _spitfireCombatFx is not null;
 
+    /// <summary>True when the aircraft's pooled muzzle-flash / fire dynamic OmniLight3D is currently active.</summary>
+    public bool CombatLightVisible => _spitfireCombatFx?.CombatLightVisible ?? false;
+
     public void Build(string aircraftId, Color? tint = null)
     {
         _aircraftId = aircraftId;

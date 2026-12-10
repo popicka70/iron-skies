@@ -18,6 +18,7 @@ public sealed partial class StructureDamageFx : Node3D
     public const int MaxPlumePuffs = 1792;
     public const int MaxFlashQuads = 192;
     public const int MaxDetonationBursts = 32;
+    public const int MaxFireLights = 4;
     public const double PlumeRangeMeters = 16_000.0;
 
     private const int FloatsPerInstance = 20; // 12 transform + 4 colour + 4 custom
@@ -123,6 +124,13 @@ void fragment() {
     private MultiMeshInstance3D? _flashNode;
     private float[] _flashBuffer = Array.Empty<float>();
 
+    // Fixed pool of 4 non-shadow-casting OmniLight3D nodes for dusk/night burning ruin glow.
+    // Strictly Visible = false at midday (>= +5 deg) or when no burning plumes are within 600 m.
+    private readonly OmniLight3D?[] _fireLights = new OmniLight3D?[MaxFireLights];
+    private readonly int[] _nearestFireIndices = new int[MaxFireLights];
+    private readonly float[] _nearestFireDistSq = new float[MaxFireLights];
+    private bool _anyFireLightVisible;
+
     private uint _rng = 0x51A9_23C7u;
 
     internal GlobeRender? Globe { get; set; }
@@ -130,6 +138,7 @@ void fragment() {
     public int ActiveEmitterCount => _emitterCount;
     public int VisiblePlumePuffs { get; private set; }
     public int VisibleFlashQuads { get; private set; }
+    public int ActiveFireLights { get; private set; }
 
     public override void _Ready()
     {
@@ -332,6 +341,8 @@ void fragment() {
         {
             _flashNode.Visible = false;
         }
+
+        UpdateBuildingFireLights(SkyAtmosphereModel.Current.SunElevationDegrees);
     }
 
     private void RebuildPlan()
@@ -672,6 +683,22 @@ void fragment() {
             Visible = false,
         };
         AddChild(_flashNode);
+
+        for (int i = 0; i < MaxFireLights; i++)
+        {
+            var light = new OmniLight3D
+            {
+                Name = $"StructureFireLight{i}",
+                LightColor = new Color(1.0f, 0.45f, 0.10f),
+                LightEnergy = 0.0f,
+                OmniRange = 48.0f,
+                OmniAttenuation = 1.35f,
+                ShadowEnabled = false,
+                Visible = false,
+            };
+            AddChild(light);
+            _fireLights[i] = light;
+        }
     }
 
     private void UpdatePlumeLighting()
@@ -690,12 +717,156 @@ void fragment() {
         _smokeMaterial.SetShaderParameter(SkyTopParam, SkyAtmosphereApplier.ToColor(state.SkyTopColor));
     }
 
+    private void UpdateBuildingFireLights(float sunElevationDeg)
+    {
+        if (CombatLightingModel.ComputeNightFactor(sunElevationDeg) <= 0.0f || _emitterCount == 0)
+        {
+            HideFireLights();
+            return;
+        }
+
+        Camera3D? cam = GetViewport()?.GetCamera3D();
+        if (cam is null)
+        {
+            HideFireLights();
+            return;
+        }
+
+        Vector3 camPos = cam.GlobalPosition;
+        float maxDistSq = CombatLightingModel.BuildingFireMaxRangeM * CombatLightingModel.BuildingFireMaxRangeM;
+        int selected = 0;
+        for (int s = 0; s < MaxFireLights; s++)
+        {
+            _nearestFireIndices[s] = -1;
+            _nearestFireDistSq[s] = maxDistSq;
+        }
+
+        for (int i = 0; i < _emitterCount; i++)
+        {
+            ref readonly PlannedSmokeEmitter em = ref _emitterBuffer[i];
+            if (em.Fire != FireState.ActiveFire)
+            {
+                continue;
+            }
+
+            ref readonly EmitterFrameCache frame = ref _emitterFrames[i];
+            if (!frame.Valid)
+            {
+                continue;
+            }
+
+            float baseH = MathF.Max(1.5f, em.TopHeightM * 0.58f);
+            Vector3 lightPos = frame.BasePos + frame.UpAxis * (baseH + 4.5f * em.Scale);
+            float distSq = camPos.DistanceSquaredTo(lightPos);
+            if (distSq >= maxDistSq)
+            {
+                continue;
+            }
+
+            int insertAt = -1;
+            if (selected < MaxFireLights)
+            {
+                insertAt = selected++;
+            }
+            else if (distSq < _nearestFireDistSq[MaxFireLights - 1])
+            {
+                insertAt = MaxFireLights - 1;
+            }
+
+            if (insertAt >= 0)
+            {
+                while (insertAt > 0 && distSq < _nearestFireDistSq[insertAt - 1])
+                {
+                    _nearestFireIndices[insertAt] = _nearestFireIndices[insertAt - 1];
+                    _nearestFireDistSq[insertAt] = _nearestFireDistSq[insertAt - 1];
+                    insertAt--;
+                }
+                _nearestFireIndices[insertAt] = i;
+                _nearestFireDistSq[insertAt] = distSq;
+            }
+        }
+
+        int activeCount = 0;
+        for (int s = 0; s < MaxFireLights; s++)
+        {
+            OmniLight3D? light = _fireLights[s];
+            if (light is null)
+            {
+                continue;
+            }
+
+            if (s < selected)
+            {
+                int emIdx = _nearestFireIndices[s];
+                ref readonly PlannedSmokeEmitter em = ref _emitterBuffer[emIdx];
+                ref readonly EmitterFrameCache frame = ref _emitterFrames[emIdx];
+                float distM = MathF.Sqrt(_nearestFireDistSq[s]);
+                float seed = ((em.SeedId ^ (em.SeedId >> 27)) & 0xFFFFUL) / 65535.0f;
+                float fireIntensity = em.IsLandmark
+                    ? 1.0f
+                    : (em.IsCoalesced ? 0.92f : Math.Clamp(0.68f * em.Scale + 0.14f, 0.55f, 0.90f));
+                CombatLightingModel.CombatLightSample sample = CombatLightingModel.ComputeBuildingFireLight(
+                    sunElevationDeg,
+                    fireIntensity,
+                    distM,
+                    _time + seed * 17.3);
+
+                if (sample.Active)
+                {
+                    float baseH = MathF.Max(1.5f, em.TopHeightM * 0.58f);
+                    light.Position = frame.BasePos + frame.UpAxis * (baseH + 4.5f * em.Scale);
+                    light.LightColor = new Color(sample.R, sample.G, sample.B);
+                    light.LightEnergy = sample.Energy;
+                    light.OmniRange = sample.RangeM * Math.Clamp(em.Scale, 0.85f, 1.45f);
+                    if (!light.Visible)
+                    {
+                        light.Visible = true;
+                    }
+                    activeCount++;
+                    continue;
+                }
+            }
+
+            if (light.Visible)
+            {
+                light.Visible = false;
+                light.LightEnergy = 0.0f;
+            }
+        }
+
+        ActiveFireLights = activeCount;
+        _anyFireLightVisible = activeCount > 0;
+    }
+
+    private void HideFireLights()
+    {
+        if (!_anyFireLightVisible)
+        {
+            ActiveFireLights = 0;
+            return;
+        }
+
+        for (int i = 0; i < MaxFireLights; i++)
+        {
+            OmniLight3D? light = _fireLights[i];
+            if (light is not null && light.Visible)
+            {
+                light.Visible = false;
+                light.LightEnergy = 0.0f;
+            }
+        }
+
+        ActiveFireLights = 0;
+        _anyFireLightVisible = false;
+    }
+
     private void HideNodes()
     {
         VisiblePlumePuffs = 0;
         VisibleFlashQuads = 0;
         if (_smokeNode is not null) _smokeNode.Visible = false;
         if (_flashNode is not null) _flashNode.Visible = false;
+        HideFireLights();
     }
 
     private void UnbindEvents()
