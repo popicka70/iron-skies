@@ -89,6 +89,7 @@ internal sealed class FighterCockpit
     private readonly StandardMaterial3D _gearDown;
     private readonly StandardMaterial3D[] _flapLamps;
     private readonly SpitfireCockpit.CockpitLightingRig _lightingRig;
+    private readonly SpitfireCockpit.CanopyWeatherRig _weatherRig;
     private readonly Node3D? _controlColumn;
     private readonly Node3D? _pedalLeft;
     private readonly Node3D? _pedalRight;
@@ -106,6 +107,7 @@ internal sealed class FighterCockpit
     private FighterCockpit(Node3D root, Fit fit, Dictionary<string, Node3D> moving, ShaderMaterial horizon,
         StandardMaterial3D gearUp, StandardMaterial3D gearDown, StandardMaterial3D[] flapLamps,
         SpitfireCockpit.CockpitLightingRig lightingRig,
+        SpitfireCockpit.CanopyWeatherRig weatherRig,
         Node3D? controlColumn = null, Node3D? pedalLeft = null, Node3D? pedalRight = null,
         Node3D? throttleLever = null, Node3D? propLever = null, Node3D? mixtureLever = null,
         Node3D? elevatorTrimWheel = null, Node3D? rudderTrimWheel = null,
@@ -120,6 +122,7 @@ internal sealed class FighterCockpit
         _gearDown = gearDown;
         _flapLamps = flapLamps;
         _lightingRig = lightingRig;
+        _weatherRig = weatherRig;
         _controlColumn = controlColumn;
         _pedalLeft = pedalLeft;
         _pedalRight = pedalRight;
@@ -215,8 +218,12 @@ internal sealed class FighterCockpit
         horizonMesh.MaterialOverride = horizon;
         horizonMesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         Shader passiveGlass = GD.Load<Shader>("res://assets/shaders/cockpit_passive_glass.gdshader");
-        SetPassiveGlazing(hood, passiveGlass, 0.014f, 0);
-        SetPassiveGlazing(armour, passiveGlass, 0.038f, 1);
+        // Exterior-facing canopy glazing only (GaugeGlazing, ReflectorPane, RearArmourPane stay strictly dry).
+        var weatherGlassList = new List<ShaderMaterial>(3)
+        {
+            SetPassiveGlazing(hood, passiveGlass, 0.014f, 0),
+            SetPassiveGlazing(armour, passiveGlass, 0.038f, 1),
+        };
         if (Mesh("ArmourEdge") is { } armourEdge)
         {
             SetPassiveGlazing(armourEdge, passiveGlass, 0.11f, 1);
@@ -239,7 +246,7 @@ internal sealed class FighterCockpit
         {
             if (Mesh("QuarterPanes") is { } quarter)
             {
-                SetPassiveGlazing(quarter, passiveGlass, 0.014f, 0);
+                weatherGlassList.Add(SetPassiveGlazing(quarter, passiveGlass, 0.014f, 0));
             }
             SetMustangShowcaseFinishes(structure);
         }
@@ -310,6 +317,8 @@ internal sealed class FighterCockpit
         root.Name = "CockpitInteriorHero";
         parent.AddChild(root);
         GD.Print($"[cockpit] {label} 3D panel active");
+        var weatherRig = new SpitfireCockpit.CanopyWeatherRig(
+            weatherGlassList.ToArray(), eyePos, updatePassiveLightColor: true);
         if (fit == Fit.Mustang)
         {
             MeshInstance3D? BindMustangControl(string name)
@@ -321,7 +330,7 @@ internal sealed class FighterCockpit
                 return node;
             }
             return new FighterCockpit(
-                root, fit, moving, horizon, gearUp, gearDown, flapLamps, lightingRig,
+                root, fit, moving, horizon, gearUp, gearDown, flapLamps, lightingRig, weatherRig,
                 BindMustangControl("ControlColumn"),
                 BindMustangControl("RudderPedalLeft"),
                 BindMustangControl("RudderPedalRight"),
@@ -333,7 +342,7 @@ internal sealed class FighterCockpit
                 BindMustangControl("FlapLever"),
                 BindMustangControl("GearLever"));
         }
-        return new FighterCockpit(root, fit, moving, horizon, gearUp, gearDown, flapLamps, lightingRig);
+        return new FighterCockpit(root, fit, moving, horizon, gearUp, gearDown, flapLamps, lightingRig, weatherRig);
     }
 
     /// <summary>Showcase-only physically-based cockpit finishes for P-51D-25 Mustang.
@@ -396,12 +405,13 @@ internal sealed class FighterCockpit
         EmissionEnergyMultiplier = 0.62f,
     };
 
-    internal static void SetPassiveGlazing(MeshInstance3D mesh, Shader shader, float opacity, int priority)
+    internal static ShaderMaterial SetPassiveGlazing(MeshInstance3D mesh, Shader shader, float opacity, int priority)
     {
         var material = new ShaderMaterial { Shader = shader, RenderPriority = priority };
         material.SetShaderParameter("opacity", opacity);
         mesh.MaterialOverride = material;
         mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        return material;
     }
 
     public void SyncAtmosphere() =>
@@ -429,6 +439,7 @@ internal sealed class FighterCockpit
         }
         _untilNextSample = Math.Max(0, _untilNextSample + 1.0 / 120.0);
         _lightingRig.Update(World.SkyAtmosphereModel.Current.SunElevationDegrees);
+        _weatherRig.Update(sim);
 
         bool us = _fit is Fit.Mustang or Fit.Thunderbolt or Fit.Lightning or Fit.Havoc or Fit.Mitchell or Fit.Marauder or Fit.Skytrain or Fit.Fortress or Fit.Liberator;
         bool typhoon = _fit == Fit.Typhoon;

@@ -90,6 +90,7 @@
     <Compile Include="..\..\game\scripts\CombatLightingModel.cs" Link="CombatLightingModel.cs" />
     <Compile Include="..\..\game\scripts\TurbulentFireFxModel.cs" Link="TurbulentFireFxModel.cs" />
     <Compile Include="..\..\game\scripts\FleetExhaustAndPropModel.cs" Link="FleetExhaustAndPropModel.cs" />
+    <Compile Include="..\..\game\scripts\CanopyWeatherFxModel.cs" Link="CanopyWeatherFxModel.cs" />
     <Compile Include="..\..\game\scripts\FleetCanopyGlassModel.cs" Link="FleetCanopyGlassModel.cs" />
     <Compile Include="..\..\game\scripts\FleetExteriorKinematicsModel.cs" Link="FleetExteriorKinematicsModel.cs" />
     <Compile Include="..\..\game\scripts\SpitfireAudioMath.cs" Link="SpitfireAudioMath.cs" />

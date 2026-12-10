@@ -13,6 +13,19 @@ namespace IronSkies.Game.World;
 /// </summary>
 public sealed partial class PrecipitationController : Node3D
 {
+    /// <summary>
+    /// Zero-allocation snapshot of the active precipitation state published for cockpit
+    /// canopy weather FX. Cleared cleanly whenever precipitation is inactive or on scene exit.
+    /// </summary>
+    public readonly record struct PrecipitationSnapshot(
+        float RainIntensity,
+        float SnowIntensity,
+        float LightningFlash,
+        double ElapsedTimeSec,
+        bool Active);
+
+    public static PrecipitationSnapshot Current { get; private set; }
+
     private const int ParticleCount = 2_000;
     private static readonly Vector3 BoxSize = new(40.0f, 25.0f, 40.0f);
 
@@ -43,6 +56,7 @@ public sealed partial class PrecipitationController : Node3D
 
         _built = true;
         Visible = false;
+        Current = default;
         TopLevel = true;
         GlobalTransform = Transform3D.Identity;
 
@@ -89,6 +103,12 @@ public sealed partial class PrecipitationController : Node3D
         AddChild(_meshInstance);
     }
 
+    public override void _ExitTree()
+    {
+        Current = default;
+        base._ExitTree();
+    }
+
     public void UpdateFrom(
         in WeatherVisualParams visual,
         in SkyAtmosphereState atmosphere,
@@ -99,6 +119,7 @@ public sealed partial class PrecipitationController : Node3D
     {
         if (!_built || _material is null)
         {
+            Current = default;
             return;
         }
 
@@ -108,6 +129,7 @@ public sealed partial class PrecipitationController : Node3D
             {
                 Visible = false;
             }
+            Current = default;
             return;
         }
 
@@ -155,6 +177,13 @@ public sealed partial class PrecipitationController : Node3D
         _material.SetShaderParameter(ParamRainColor, rainCol);
         _material.SetShaderParameter(ParamSnowColor, snowCol);
         _material.SetShaderParameter(ParamLightningFlash, (float)visual.LightningFlash);
+
+        Current = new PrecipitationSnapshot(
+            RainIntensity: (float)Math.Clamp(visual.RainIntensity, 0.0, 1.0),
+            SnowIntensity: (float)Math.Clamp(visual.SnowIntensity, 0.0, 1.0),
+            LightningFlash: (float)Math.Clamp(visual.LightningFlash, 0.0, 1.0),
+            ElapsedTimeSec: _elapsedTime,
+            Active: true);
     }
 
     private static float WrapMod(float value, float period)
