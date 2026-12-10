@@ -1,6 +1,6 @@
 # 0027 — Airframe damage and ground contact
 
-**Status:** active. Phase 1 opened by the owner on 2026-12-09; phases 2–8 wait for
+**Status:** active. Phase 1 (steps 1–6) complete on 2026-12-10; phases 2–8 wait for
 [ADR-0017](../adr/0017-airframe-damage-and-ground-contact.md) to be accepted.
 **Updated:** 2026-12-10
 **Area:** flight-model, combat, net, aircraft data
@@ -123,9 +123,7 @@ The paths phase 1 touches:
    - `CrashedIntoCanopy` stays, derived from `CrashCause == CrashCause.ForestCanopy`.
    - `[crash]` log in `Main.cs` and new `[crash]` line in `NetworkServer.cs` print the cause.
    - `CrashCauseTests` (5 tests, including 0 B `AllocationProbe` verification).
-6. [ ] **Close phase 1:** run `tools/run_gates.sh` on the merged tree, update this spec
-   (numbers, changelog, next phase), merge with `--no-ff`, and record the merge in
-   `docs/agent-orchestration.md`.
+6. [x] **Close phase 1:** `ju52-3m` `cdGear: 0.018 → 0.0` double-counted fixed-gear drag removed (all 245 cruise/envelope/Ju52 unit tests PASS, `ju52-3m` takeoff golden updated `413 m / 4811 / 2FCACCA6352A530F` → `398 m / 4657 / 33BBC1D70F9E9505`), `tools/run_gates.sh` PASS on the merged tree, merged `--no-ff`, and recorded in `docs/agent-orchestration.md`.
 
 ## Acceptance and verification
 
@@ -161,8 +159,7 @@ Phase 1 is done when:
 
 ## Remaining work
 
-1. Phase 1, step 6 (decide Ju 52 `cdGear: 0.0` + golden update vs `cdGear: 0.018`, merge with
-   `--no-ff`, closeout). **Next: step 6.**
+1. **Decision gate:** Accept (or amend) [ADR-0017](../adr/0017-airframe-damage-and-ground-contact.md) before starting Phases 2–8 (Phase 1 steps 1–6 are complete).
 2. Phase 2: structure contacts (keel, wingtips, nose, propeller disc, tail), the terrain
    impact rule, belly skid, and prop and wingtip strikes.
 3. Phase 3: gear — oleo/tyre law, strut limits and collapse, downlock, VLE/VLO, wheel modes
@@ -186,3 +183,4 @@ Phase 1 is done when:
 - 2026-12-10 — `328dfccc` — step 3: G7 confirmed (~999.997/1000 health overwrite on structure crash); added zero-alloc `ServerHealthLedger` + `NetworkServer` wiring + `ServerHealthLedgerTests` (5/5 PASS).
 - 2026-12-10 — `ad61619d` — step 4: per-leg `GearLeg.Retractable` (default `true`), pinned `GearPosition = 1.0` when all legs are fixed, Ju 52 `retractable: false` (drop `gearTravelSeconds: 999`), `FixedGearTests` (6/6 PASS). Unmasked pre-existing Ju 52 `cdGear: 0.018` double-counting in `CruiseStabilityTests` and `FleetEnvelopeTests.Category1` (documented in Current state for step 6 sign-off).
 - 2026-12-10 — `2ccbd44c` — step 5: `CrashCause` enum on `AircraftSimulator`, derived `CrashedIntoCanopy`, `[crash]` cause logs in `Main.cs` and `NetworkServer.cs`, `CrashCauseTests` (5/5 PASS, 0 B Step alloc).
+- 2026-12-10 — step 6 closeout: set `ju52-3m` `"cdGear": 0.0` (per `ju52-3m/validation.md`, `cd0 = 0.0416` already includes fixed-gear drag; eliminates double counting when `retractable: false` pins `GearPosition = 1.0`), fixing `CruiseStabilityTests` + `FleetEnvelopeTests.Category1` (`245/245 PASS`), updating only `ju52-3m` in `tests/data/takeoff_goldens.json` (`413 m / 4811 / 2FCACCA6352A530F` → `398 m / 4657 / 33BBC1D70F9E9505`), and closing Phase 1.

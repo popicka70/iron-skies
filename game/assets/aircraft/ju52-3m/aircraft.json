@@ -20,7 +20,7 @@
   "stallBlendDeg": 3.0,
   "cd0": 0.0416,
   "oswaldEfficiency": 0.75,
-  "cdGear": 0.018,
+  "cdGear": 0.0,
   "cdFlapsPerUnit": 0.045,
   "cdRadiator": 0.006,
   "cyBetaPerRad": 0.35,
