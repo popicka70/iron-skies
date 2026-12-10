@@ -31,11 +31,15 @@ public sealed partial class StoreVisual : Node3D
     private const float AttachedVisibleEnd = 160.0f;
 
     private const int MaxPlumesPerEffect = 320;
+    private const int FireTonguesPerEffect = 3;
     private static readonly StringName SunDirParam = "sun_dir";
     private static readonly StringName SunColorParam = "sun_color";
     private static readonly StringName SunEnergyParam = "sun_energy";
     private static readonly StringName SkyHorizonParam = "sky_horizon";
     private static readonly StringName SkyTopParam = "sky_top";
+    private static readonly StringName FireUnderGlowParam = "fire_underglow";
+    private static readonly StringName FireTimeParam = "fire_time";
+    private static readonly StringName NightFactorParam = "night_factor";
 
     private struct PlumeParticle
     {
@@ -59,8 +63,8 @@ public sealed partial class StoreVisual : Node3D
     private sealed class Effect
     {
         public Node3D Root = null!;
-        public MeshInstance3D Flash = null!;
-        public MeshInstance3D FlashCore = null!;
+        public MultiMeshInstance3D FireNode = null!;
+        public MultiMesh FireMm = null!;
         public OmniLight3D FlashLight = null!;
         public MultiMeshInstance3D PlumesNode = null!;
         public MultiMesh PlumesMm = null!;
@@ -68,6 +72,7 @@ public sealed partial class StoreVisual : Node3D
         public int PlumeCursor;
         public float EmitAccum;
         public float BlastScale;
+        public float FireSeed;
         public Vec3 SimPosition;
         public CpuParticles3D Embers = null!;
         public double Age;
@@ -88,9 +93,12 @@ public sealed partial class StoreVisual : Node3D
     private StandardMaterial3D _flareMaterial = null!;
     private ShaderMaterial? _plumeMaterial;
     private QuadMesh? _plumeQuad;
+    private ShaderMaterial? _fireMaterial;
+    private QuadMesh? _fireQuad;
     private StandardMaterial3D? _scorchMaterial;
     private Mesh? _scorchMesh;
     private int _seenDetonations;
+    private double _fxTime;
     private uint _rng = 0x7A4D3E19u;
 
     public void Build(
@@ -485,13 +493,13 @@ public sealed partial class StoreVisual : Node3D
         }
     }
 
-    // Detonation effect (spec 0011 S5b rework 3 + visual polish): the 500 lb GP bomb
-    // effect is a short bright flash (~13 m, 0.16 s), an immediate fireball-to-soot core,
-    // an outward-billowing earth dust/debris skirt, and a turbulent rising smoke column
-    // (6 s tapered emission, ~12 s puff lifetime, fading cleanly over ~18-20 s), plus
-    // embers and a ground scorch. Entirely presentation: no sim state is touched.
-    private const float FlashSeconds = 0.16f;
-    private const float FlashDiameterM = 13.0f;
+    // Detonation effect (spec 0011 S5b rework 3 + turbulent fire/smoke polish):
+    // dynamic multi-layered turbulent fireball/flame tongues (structure_fire.gdshader, 2.6 s),
+    // blast flash light (0.75 s), immediate fireball-to-soot core, outward earth dust skirt,
+    // and a cohesive billowing rising smoke column under-lit by the blast fire (6 s tapered
+    // emission, ~12 s puff lifetime), plus embers and ground scorch. Presentation-only.
+    private const float FlashLightSeconds = 0.75f;
+    private const float FireballSeconds = 2.60f;
     private const float SmokeEmitSeconds = 6.0f;
     private const float EffectLifeSeconds = 20.0f;
 
@@ -524,9 +532,11 @@ public sealed partial class StoreVisual : Node3D
             }
         }
 
+        _fxTime += Math.Clamp(delta, 0.0, 0.1);
+        float sunElev = SkyAtmosphereModel.Current.SunElevationDegrees;
         if (anyAlive)
         {
-            UpdatePlumeLighting();
+            UpdatePlumeLighting(sunElev);
         }
 
         float fdt = (float)delta;
@@ -545,22 +555,17 @@ public sealed partial class StoreVisual : Node3D
 
             e.Age += delta;
             double t = e.Age;
-            if (t < FlashSeconds)
+            UpdateFireball(e, (float)t, sunElev);
+
+            if (t < FlashLightSeconds)
             {
-                float k = (float)(t / FlashSeconds);
-                float bs = e.BlastScale;
-                e.Flash.Visible = true;
-                e.Flash.Scale = Vector3.One * (0.65f + k * 0.60f) * bs;
-                e.Flash.Transparency = k * 0.62f;
-                e.FlashCore.Visible = true;
-                e.FlashCore.Scale = Vector3.One * (0.70f + k * 0.75f) * bs;
-                e.FlashCore.Transparency = k * k * 0.85f;
-                e.FlashLight.LightEnergy = 7.0f * (1.0f - k) * bs;
+                float k = (float)(t / FlashLightSeconds);
+                float falloff = (1.0f - k) * (1.0f - k);
+                float nightBoost = 1.0f + 0.85f * CombatLightingModel.ComputeNightFactor(sunElev);
+                e.FlashLight.LightEnergy = 7.5f * falloff * nightBoost * e.BlastScale;
             }
-            else if (e.Flash.Visible)
+            else if (e.FlashLight.LightEnergy > 0.0f)
             {
-                e.Flash.Visible = false;
-                e.FlashCore.Visible = false;
                 e.FlashLight.LightEnergy = 0.0f;
             }
 
@@ -569,16 +574,65 @@ public sealed partial class StoreVisual : Node3D
                 EmitColumnSmoke(e, (float)t, fdt);
             }
 
-            int visiblePlumes = UpdatePlumes(e, fdt);
+            int visiblePlumes = UpdatePlumes(e, fdt, sunElev);
 
             if (t > EffectLifeSeconds || (t > SmokeEmitSeconds && visiblePlumes == 0 && t > 2.0))
             {
                 e.Embers.Emitting = false;
+                e.FireNode.Visible = false;
                 e.PlumesNode.Visible = false;
+                e.FlashLight.LightEnergy = 0.0f;
                 e.Root.Visible = false;
                 e.Alive = false;
             }
         }
+    }
+
+    private void UpdateFireball(Effect slot, float elapsedSec, float sunElev)
+    {
+        if (elapsedSec >= FireballSeconds)
+        {
+            if (slot.FireNode.Visible)
+            {
+                slot.FireNode.Visible = false;
+                slot.FireMm.VisibleInstanceCount = 0;
+            }
+            return;
+        }
+
+        float ageFrac = Math.Clamp(elapsedSec / FireballSeconds, 0.0f, 1.0f);
+        int visible = 0;
+        for (int layer = 0; layer < FireTonguesPerEffect; layer++)
+        {
+            TurbulentFireFxModel.FlameTongueSample flame = TurbulentFireFxModel.ComputeFlameTongue(
+                slot.BlastScale, 0.0f, sunElev, slot.FireSeed, _fxTime,
+                isDetonation: true, detonationAgeFrac: ageFrac, tongueLayer: layer);
+            if (!flame.Active)
+            {
+                continue;
+            }
+
+            Vector3 localPos = new(0.0f, flame.CenterOffsetYM, 0.0f);
+            if (layer > 0)
+            {
+                float ang = slot.FireSeed * Mathf.Tau + (layer == 1 ? 1.15f : 3.85f);
+                float rad = (1.6f + 1.4f * ageFrac) * slot.BlastScale * (layer == 1 ? 1.0f : 1.25f);
+                localPos.X = MathF.Cos(ang) * rad;
+                localPos.Z = MathF.Sin(ang) * rad;
+            }
+
+            slot.FireMm.SetInstanceTransform(
+                visible,
+                new Transform3D(Basis.FromScale(new Vector3(flame.WidthM, flame.HeightM, flame.WidthM)), localPos));
+            slot.FireMm.SetInstanceColor(visible, Colors.White);
+            slot.FireMm.SetInstanceCustomData(
+                visible,
+                new Color(flame.BurstAgeFrac, flame.AspectStretch, flame.PhaseSeed, flame.Intensity));
+            visible++;
+        }
+
+        slot.FireMm.VisibleInstanceCount = visible;
+        slot.FireNode.Visible = visible > 0;
     }
 
     private void SpawnEffect(DetonationEvent evt, RenderOrigin origin)
@@ -626,7 +680,9 @@ public sealed partial class StoreVisual : Node3D
         }
 
         float blastScale = Mathf.Clamp((float)(evt.Radius / 15.0), 0.55f, 1.8f);
+        float sunElev = SkyAtmosphereModel.Current.SunElevationDegrees;
         slot.BlastScale = blastScale;
+        slot.FireSeed = NextFloat();
         slot.SimPosition = evt.Position;
         Array.Clear(slot.Plumes);
         slot.PlumeCursor = 0;
@@ -635,16 +691,12 @@ public sealed partial class StoreVisual : Node3D
         root.Visible = true;
         slot.Age = 0.0;
         slot.Alive = true;
-        slot.Flash.Visible = true;
-        slot.Flash.Transparency = 0.0f;
-        slot.Flash.Scale = Vector3.One * (0.65f * blastScale);
-        slot.FlashCore.Visible = true;
-        slot.FlashCore.Transparency = 0.0f;
-        slot.FlashCore.Scale = Vector3.One * (0.70f * blastScale);
-        slot.FlashLight.LightEnergy = 7.0f * blastScale;
+        UpdatePlumeLighting(sunElev);
+        UpdateFireball(slot, 0.0f, sunElev);
+        slot.FlashLight.LightEnergy = 7.5f * blastScale * (1.0f + 0.85f * CombatLightingModel.ComputeNightFactor(sunElev));
 
         SpawnDetonationBurst(slot, blastScale);
-        slot.PlumesMm.VisibleInstanceCount = UpdatePlumes(slot, 0.0f);
+        slot.PlumesMm.VisibleInstanceCount = UpdatePlumes(slot, 0.0f, sunElev);
         slot.Embers.Emitting = true;
         slot.Embers.Restart();
 
@@ -661,29 +713,46 @@ public sealed partial class StoreVisual : Node3D
         _plumeMaterial = new ShaderMaterial
         {
             Shader = GD.Load<Shader>("res://assets/shaders/smoke_plume.gdshader"),
+            RenderPriority = 2,
         };
+        _plumeMaterial.SetShaderParameter(FireUnderGlowParam, TurbulentFireFxModel.MaxUnderGlow);
         _plumeQuad = new QuadMesh
         {
             Size = Vector2.One,
             Material = _plumeMaterial,
         };
-        UpdatePlumeLighting();
+
+        _fireMaterial = new ShaderMaterial
+        {
+            Shader = GD.Load<Shader>("res://assets/shaders/structure_fire.gdshader"),
+            RenderPriority = 3,
+        };
+        _fireQuad = new QuadMesh
+        {
+            Size = Vector2.One,
+            Material = _fireMaterial,
+        };
+        UpdatePlumeLighting(SkyAtmosphereModel.Current.SunElevationDegrees);
     }
 
-    private void UpdatePlumeLighting()
+    private void UpdatePlumeLighting(float sunElevationDeg)
     {
-        if (_plumeMaterial is null)
+        if (_plumeMaterial is not null)
         {
-            return;
+            SkyAtmosphereState state = SkyAtmosphereModel.Current;
+            (float sx, float sy, float sz) = SkyAtmosphereModel.CurrentSunDirection;
+            _plumeMaterial.SetShaderParameter(SunDirParam, new Vector3(sx, sy, sz));
+            _plumeMaterial.SetShaderParameter(SunColorParam, SkyAtmosphereApplier.ToColor(state.DirectionalLightColor));
+            _plumeMaterial.SetShaderParameter(SunEnergyParam, state.DirectionalLightEnergy);
+            _plumeMaterial.SetShaderParameter(SkyHorizonParam, SkyAtmosphereApplier.ToColor(state.SkyHorizonColor));
+            _plumeMaterial.SetShaderParameter(SkyTopParam, SkyAtmosphereApplier.ToColor(state.SkyTopColor));
         }
 
-        SkyAtmosphereState state = SkyAtmosphereModel.Current;
-        (float sx, float sy, float sz) = SkyAtmosphereModel.CurrentSunDirection;
-        _plumeMaterial.SetShaderParameter(SunDirParam, new Vector3(sx, sy, sz));
-        _plumeMaterial.SetShaderParameter(SunColorParam, SkyAtmosphereApplier.ToColor(state.DirectionalLightColor));
-        _plumeMaterial.SetShaderParameter(SunEnergyParam, state.DirectionalLightEnergy);
-        _plumeMaterial.SetShaderParameter(SkyHorizonParam, SkyAtmosphereApplier.ToColor(state.SkyHorizonColor));
-        _plumeMaterial.SetShaderParameter(SkyTopParam, SkyAtmosphereApplier.ToColor(state.SkyTopColor));
+        if (_fireMaterial is not null)
+        {
+            _fireMaterial.SetShaderParameter(FireTimeParam, (float)(_fxTime % 1000.0));
+            _fireMaterial.SetShaderParameter(NightFactorParam, CombatLightingModel.ComputeNightFactor(sunElevationDeg));
+        }
     }
 
     private void BuildEffectNode(Effect slot)
@@ -692,62 +761,42 @@ public sealed partial class StoreVisual : Node3D
         slot.Root = new Node3D();
         AddChild(slot.Root);
 
-        slot.Flash = new MeshInstance3D
+        slot.FireMm = new MultiMesh
         {
-            Mesh = new QuadMesh
-            {
-                Size = new Vector2(FlashDiameterM, FlashDiameterM),
-                Material = new StandardMaterial3D
-                {
-                    AlbedoTexture = SoftCircle(),
-                    AlbedoColor = new Color(1.0f, 0.70f, 0.32f),
-                    BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
-                    ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                    Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-                    BlendMode = BaseMaterial3D.BlendModeEnum.Add,
-                    CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-                },
-            },
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseColors = true,
+            UseCustomData = true,
+            InstanceCount = FireTonguesPerEffect,
+            VisibleInstanceCount = 0,
+            Mesh = _fireQuad,
         };
-        slot.Flash.Position = new Vector3(0.0f, 5.0f, 0.0f);
-        slot.Root.AddChild(slot.Flash);
-
-        slot.FlashCore = new MeshInstance3D
+        slot.FireNode = new MultiMeshInstance3D
         {
-            Mesh = new QuadMesh
-            {
-                Size = new Vector2(6.0f, 6.0f),
-                Material = new StandardMaterial3D
-                {
-                    AlbedoTexture = SoftCircle(),
-                    AlbedoColor = new Color(1.0f, 0.88f, 0.62f),
-                    BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
-                    ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                    Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-                    BlendMode = BaseMaterial3D.BlendModeEnum.Add,
-                    CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-                },
-            },
+            Multimesh = slot.FireMm,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            Position = new Vector3(0.0f, 5.0f, 0.0f),
+            GIMode = GeometryInstance3D.GIModeEnum.Disabled,
+            CustomAabb = new Aabb(
+                new Vector3(-45.0f, -10.0f, -45.0f),
+                new Vector3(90.0f, 100.0f, 90.0f)),
+            Visible = false,
         };
-        slot.Root.AddChild(slot.FlashCore);
+        slot.Root.AddChild(slot.FireNode);
 
         slot.FlashLight = new OmniLight3D
         {
-            LightColor = new Color(1.0f, 0.66f, 0.30f),
-            OmniRange = 45.0f,
+            LightColor = new Color(1.0f, 0.54f, 0.16f),
+            OmniRange = 54.0f,
             LightEnergy = 0.0f,
             ShadowEnabled = false,
         };
-        slot.FlashLight.Position = new Vector3(0.0f, 4.0f, 0.0f);
+        slot.FlashLight.Position = new Vector3(0.0f, 5.0f, 0.0f);
         slot.Root.AddChild(slot.FlashLight);
 
         slot.Plumes = new PlumeParticle[MaxPlumesPerEffect];
         slot.PlumesMm = new MultiMesh
         {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseColors = true,
             UseCustomData = true,
             InstanceCount = MaxPlumesPerEffect,
             VisibleInstanceCount = 0,
@@ -833,34 +882,34 @@ public sealed partial class StoreVisual : Node3D
                 opacity: 0.68f + NextFloat() * 0.20f);
         }
 
-        // 3. Initial rising mushroom/cauliflower cap (kind = 0): 48 dense soot lobes.
-        for (int i = 0; i < 48; i++)
+        // 3. Initial rising mushroom/cauliflower cap (kind = 0): 56 dense overlapping soot lobes.
+        for (int i = 0; i < 56; i++)
         {
             float theta = NextFloat() * Mathf.Tau;
-            float r = (0.3f + NextFloat() * 2.2f) * blastScale;
-            Vector3 pos = new(MathF.Cos(theta) * r, (1.4f + NextFloat() * 2.4f) * blastScale, MathF.Sin(theta) * r);
-            float lat = (1.3f + NextFloat() * 2.9f) * blastScale;
-            float up = (7.8f + NextFloat() * 4.4f) * blastScale;
+            float r = (0.3f + NextFloat() * 2.6f) * blastScale;
+            Vector3 pos = new(MathF.Cos(theta) * r, (1.4f + NextFloat() * 2.8f) * blastScale, MathF.Sin(theta) * r);
+            float lat = (1.4f + NextFloat() * 3.1f) * blastScale;
+            float up = (7.4f + NextFloat() * 4.8f) * blastScale;
             SpawnPlumeParticle(
                 slot,
                 pos,
                 new Vector3(MathF.Cos(theta) * lat, up, MathF.Sin(theta) * lat),
-                lifetime: 9.5f + NextFloat() * 3.5f,
-                startScale: (3.8f + NextFloat() * 1.8f) * blastScale,
-                endScale: (12.0f + NextFloat() * 5.0f) * blastScale,
-                drag: 0.66f,
-                buoyancy: 1.35f,
-                curlFreq: 0.65f + NextFloat() * 0.65f,
-                curlAmp: (0.9f + NextFloat() * 1.2f) * blastScale,
+                lifetime: 10.0f + NextFloat() * 3.8f,
+                startScale: (4.8f + NextFloat() * 2.2f) * blastScale,
+                endScale: (14.5f + NextFloat() * 6.0f) * blastScale,
+                drag: 0.64f,
+                buoyancy: 1.32f,
+                curlFreq: 0.72f + NextFloat() * 0.70f,
+                curlAmp: (1.1f + NextFloat() * 1.4f) * blastScale,
                 kind: 0.0f,
-                opacity: 0.76f + NextFloat() * 0.16f);
+                opacity: 0.80f + NextFloat() * 0.14f);
         }
     }
 
     private void EmitColumnSmoke(Effect slot, float elapsed, float dt)
     {
         float emitFrac = Mathf.Clamp(elapsed / SmokeEmitSeconds, 0.0f, 1.0f);
-        float rate = Mathf.Lerp(38.0f, 14.0f, emitFrac);
+        float rate = Mathf.Lerp(46.0f, 18.0f, emitFrac);
         slot.EmitAccum += dt * rate;
         float blastScale = slot.BlastScale;
 
@@ -868,17 +917,17 @@ public sealed partial class StoreVisual : Node3D
         {
             slot.EmitAccum -= 1.0f;
             float theta = NextFloat() * Mathf.Tau;
-            float r = (0.3f + NextFloat() * 2.0f) * blastScale;
+            float r = (0.3f + NextFloat() * 2.3f) * blastScale;
             Vector3 pos = new(
                 MathF.Cos(theta) * r,
-                (0.6f + NextFloat() * 1.3f) * blastScale,
+                (0.8f + NextFloat() * 1.8f) * blastScale,
                 MathF.Sin(theta) * r);
-            float up = Mathf.Lerp(8.8f, 4.6f, emitFrac) * (0.82f + NextFloat() * 0.36f) * blastScale;
-            float lat = (0.7f + NextFloat() * 1.6f) * blastScale;
-            float life = Mathf.Lerp(11.0f, 8.2f, emitFrac) * (0.88f + NextFloat() * 0.24f);
-            float s0 = (3.4f + NextFloat() * 1.8f) * blastScale;
-            float s1 = Mathf.Lerp(13.5f, 9.5f, emitFrac) * (0.85f + NextFloat() * 0.30f) * blastScale;
-            float op = Mathf.Lerp(0.86f, 0.45f, emitFrac * emitFrac) * (0.88f + NextFloat() * 0.12f);
+            float up = Mathf.Lerp(8.4f, 4.4f, emitFrac) * (0.80f + NextFloat() * 0.40f) * blastScale;
+            float lat = (0.8f + NextFloat() * 1.8f) * blastScale;
+            float life = Mathf.Lerp(11.5f, 8.6f, emitFrac) * (0.88f + NextFloat() * 0.24f);
+            float s0 = (4.4f + NextFloat() * 2.2f) * blastScale;
+            float s1 = Mathf.Lerp(15.5f, 11.2f, emitFrac) * (0.85f + NextFloat() * 0.30f) * blastScale;
+            float op = Mathf.Lerp(0.88f, 0.48f, emitFrac * emitFrac) * (0.88f + NextFloat() * 0.12f);
 
             SpawnPlumeParticle(
                 slot,
@@ -887,10 +936,10 @@ public sealed partial class StoreVisual : Node3D
                 lifetime: life,
                 startScale: s0,
                 endScale: s1,
-                drag: 0.58f,
-                buoyancy: 1.20f,
-                curlFreq: 0.70f + NextFloat() * 0.75f,
-                curlAmp: (0.80f + NextFloat() * 1.15f) * blastScale,
+                drag: 0.56f,
+                buoyancy: 1.18f,
+                curlFreq: 0.78f + NextFloat() * 0.82f,
+                curlAmp: (1.00f + NextFloat() * 1.35f) * blastScale,
                 kind: 0.0f,
                 opacity: op);
         }
@@ -932,10 +981,11 @@ public sealed partial class StoreVisual : Node3D
         };
     }
 
-    private static int UpdatePlumes(Effect slot, float dt)
+    private static int UpdatePlumes(Effect slot, float dt, float sunElev)
     {
         int visible = 0;
         PlumeParticle[] plumes = slot.Plumes;
+        float effectAge = (float)slot.Age;
         for (int i = 0; i < plumes.Length; i++)
         {
             if (!plumes[i].Active)
@@ -956,13 +1006,18 @@ public sealed partial class StoreVisual : Node3D
                 plumes[i].Vel *= damp;
                 plumes[i].Vel.Y += plumes[i].Buoyancy * dt;
 
-                float curlWeight = MathF.Min(1.0f, plumes[i].Age * 0.70f) * plumes[i].CurlAmp;
-                float swirlAngle = plumes[i].Age * plumes[i].CurlFreq + plumes[i].CurlPhase;
-                float wind = plumes[i].Kind < 0.5f ? 0.45f * MathF.Min(plumes[i].Age * 0.25f, 1.0f) : 0.12f;
+                // 2-octave turbulent eddy advection breaks up linear stacked-puff alignment.
+                float curlWeight = MathF.Min(1.0f, plumes[i].Age * 0.75f) * plumes[i].CurlAmp;
+                float swirl1 = plumes[i].Age * plumes[i].CurlFreq + plumes[i].CurlPhase;
+                float swirl2 = plumes[i].Age * (plumes[i].CurlFreq * 2.13f) - plumes[i].Seed * Mathf.Tau;
+                float wind = plumes[i].Kind < 0.5f ? 0.55f * MathF.Min(plumes[i].Age * 0.25f, 1.0f) : 0.12f;
 
-                plumes[i].Pos.X += (plumes[i].Vel.X + MathF.Cos(swirlAngle) * curlWeight + wind) * dt;
+                float curlX = MathF.Cos(swirl1) * curlWeight + MathF.Sin(swirl2) * (curlWeight * 0.42f);
+                float curlZ = MathF.Sin(swirl1) * curlWeight + MathF.Cos(swirl2) * (curlWeight * 0.42f);
+
+                plumes[i].Pos.X += (plumes[i].Vel.X + curlX + wind) * dt;
                 plumes[i].Pos.Y += plumes[i].Vel.Y * dt;
-                plumes[i].Pos.Z += (plumes[i].Vel.Z + MathF.Sin(swirlAngle) * curlWeight + wind * 0.4f) * dt;
+                plumes[i].Pos.Z += (plumes[i].Vel.Z + curlZ + wind * 0.4f) * dt;
 
                 // Keep dust skirt rolling outward above the ground plane rather than sinking under terrain.
                 if (plumes[i].Kind > 0.5f && plumes[i].Kind < 1.5f && plumes[i].Pos.Y < 0.35f)
@@ -977,9 +1032,17 @@ public sealed partial class StoreVisual : Node3D
 
             float normAge = plumes[i].Age / plumes[i].Lifetime;
             float scale = Mathf.Lerp(plumes[i].StartScale, plumes[i].EndScale, MathF.Pow(normAge, 0.55f));
+            float underGlow = plumes[i].Kind < 0.5f
+                ? Math.Clamp(
+                    TurbulentFireFxModel.ComputeDetonationSmokeUnderGlow(sunElev, effectAge, normAge)
+                    / TurbulentFireFxModel.MaxUnderGlow, 0.0f, 1.0f)
+                : 0.0f;
             slot.PlumesMm.SetInstanceTransform(
                 visible,
                 new Transform3D(Basis.FromScale(Vector3.One * scale), plumes[i].Pos));
+            slot.PlumesMm.SetInstanceColor(
+                visible,
+                new Color(underGlow, 1.0f, 1.0f, 1.0f));
             slot.PlumesMm.SetInstanceCustomData(
                 visible,
                 new Color(normAge, plumes[i].Kind, plumes[i].Seed, plumes[i].Opacity));

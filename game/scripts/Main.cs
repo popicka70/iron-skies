@@ -7673,26 +7673,24 @@ public partial class Main : Node3D
         smoke.Position = new Vector3(0.0f, 2.3f, -1.4f);
         smoke.Visible = false;
 
-        // A small additive flame over the cargo bed so a wreck reads as burning at
-        // ~150 m (the 0.2-0.5 m fire particles in DamageSmoke are only a few pixels).
+        // Turbulent licking flame tongues over the cargo bed so a wreck reads as burning
+        // cleanly at both close-up and ~150 m without any circular glow blob.
+        var truckFireMat = new ShaderMaterial
+        {
+            Shader = GD.Load<Shader>("res://assets/shaders/structure_fire.gdshader"),
+            RenderPriority = 3,
+        };
+        float truckSeed = MathF.Abs((float)Math.Sin(position.X * 0.13 + position.Y * 0.07));
+        truckFireMat.SetShaderParameter("fallback_custom", new Vector4(0.0f, 1.50f, truckSeed, 0.95f));
         var fire = new MeshInstance3D
         {
             Mesh = new QuadMesh
             {
-                Size = new Vector2(4.0f, 4.0f),
-                Material = new StandardMaterial3D
-                {
-                    AlbedoTexture = StoreVisual.SoftCircle(),
-                    AlbedoColor = new Color(1.0f, 0.46f, 0.12f, 0.85f),
-                    BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
-                    ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                    Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-                    BlendMode = BaseMaterial3D.BlendModeEnum.Add,
-                    CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-                },
+                Size = new Vector2(3.8f, 5.6f),
+                Material = truckFireMat,
             },
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            Position = new Vector3(0.0f, 2.6f, 0.8f),
+            Position = new Vector3(0.0f, 3.6f, 0.8f),
             Visible = false,
         };
         root.AddChild(fire);
