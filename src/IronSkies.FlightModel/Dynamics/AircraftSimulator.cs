@@ -64,6 +64,8 @@ public sealed class AircraftSimulator
     private readonly FuelMassModel? _fuelMassModel;
     private readonly double[] _lastGearCompressionM;
     private readonly double[] _lastGearNormalLoadN;
+    private readonly bool _hasRetractableGear;
+    private readonly bool _hasFixedGear;
     private double _flapPosition;
     private double _gearPosition = 1.0;
 
@@ -120,8 +122,8 @@ public sealed class AircraftSimulator
     /// <summary>Seeds the gear/flap positions for airborne starts or replay setup.</summary>
     public void SetGearAndFlaps(double gearDown, double flapDown)
     {
-        _gearPosition = System.Math.Clamp(gearDown, 0.0, 1.0);
-        _flapPosition = System.Math.Clamp(flapDown, 0.0, 1.0);
+        _gearPosition = _hasRetractableGear ? DeterministicMath.Clamp(gearDown, 0.0, 1.0) : 1.0;
+        _flapPosition = DeterministicMath.Clamp(flapDown, 0.0, 1.0);
     }
 
     public double EngineRpm => _engineModels[0].Rpm;
@@ -401,6 +403,21 @@ public sealed class AircraftSimulator
         _fuelMassModel = definition.FuelTanks is null ? null : new FuelMassModel(definition);
         _lastGearCompressionM = new double[definition.GearLegs.Length];
         _lastGearNormalLoadN = new double[definition.GearLegs.Length];
+        bool hasRetractable = false;
+        bool hasFixed = false;
+        for (int i = 0; i < definition.GearLegs.Length; i++)
+        {
+            if (definition.GearLegs[i].Retractable)
+            {
+                hasRetractable = true;
+            }
+            else
+            {
+                hasFixed = true;
+            }
+        }
+        _hasRetractableGear = hasRetractable;
+        _hasFixedGear = hasFixed;
         _turbulence = new DrydenTurbulence(randomSeed);
         Health = definition.StructuralHealth;
 
@@ -448,7 +465,9 @@ public sealed class AircraftSimulator
         }
 
         _flapPosition = MoveToward(_flapPosition, c.Flaps, dt, d.FlapTravelSeconds);
-        _gearPosition = MoveToward(_gearPosition, c.GearDown, dt, d.GearTravelSeconds);
+        _gearPosition = _hasRetractableGear
+            ? MoveToward(_gearPosition, c.GearDown, dt, d.GearTravelSeconds)
+            : 1.0;
         LastTunnelCorrectionMeters = 0.0;
         if (!Crashed && (State.Position != _lastStepPosition || !State.Orientation.Equals(_lastStepOrientation)))
         {
@@ -1140,7 +1159,7 @@ public sealed class AircraftSimulator
             _lastGearCompressionM[i] = 0.0;
             _lastGearNormalLoadN[i] = 0.0;
         }
-        if (_gearPosition <= 0.95)
+        if (_gearPosition <= 0.95 && !_hasFixedGear)
         {
             return false;
         }
@@ -1153,6 +1172,10 @@ public sealed class AircraftSimulator
         for (int legIndex = 0; legIndex < Definition.GearLegs.Length; legIndex++)
         {
             GearLeg leg = Definition.GearLegs[legIndex];
+            if (leg.Retractable && _gearPosition <= 0.95)
+            {
+                continue;
+            }
             Vec3 rWorld = q.Rotate(leg.ContactBody);
             Vec3 point = State.Position + rWorld;
             double penetration;
@@ -1322,10 +1345,14 @@ public sealed class AircraftSimulator
         }
 
         double correction = 0.0;
-        if (_gearPosition > 0.95 && State.Orientation.Rotate(Vec3.UnitZ).Z < 0.0)
+        if ((_gearPosition > 0.95 || _hasFixedGear) && State.Orientation.Rotate(Vec3.UnitZ).Z < 0.0)
         {
             foreach (GearLeg leg in Definition.GearLegs)
             {
+                if (leg.Retractable && _gearPosition <= 0.95)
+                {
+                    continue;
+                }
                 Vec3 point = State.Position + State.Orientation.Rotate(leg.ContactBody);
                 double depth = _ground.HeightAt(point.X, point.Y) - point.Z;
                 // The stop is elastic: the nominal strut travel is not a rigid boundary.
@@ -1377,10 +1404,14 @@ public sealed class AircraftSimulator
         GroundContact body = ground.ContactAt(State.Position);
         Vec3 normal = body.Normal;
         double correction = 0;
-        if (_gearPosition > 0.95 && State.Orientation.Rotate(Vec3.UnitZ).Dot(normal) < 0)
+        if ((_gearPosition > 0.95 || _hasFixedGear) && State.Orientation.Rotate(Vec3.UnitZ).Dot(normal) < 0)
         {
             foreach (GearLeg leg in Definition.GearLegs)
             {
+                if (leg.Retractable && _gearPosition <= 0.95)
+                {
+                    continue;
+                }
                 Vec3 point = State.Position + State.Orientation.Rotate(leg.ContactBody);
                 GroundContact contact = ground.ContactAt(point);
                 double depth = contact.DepthAt(point);

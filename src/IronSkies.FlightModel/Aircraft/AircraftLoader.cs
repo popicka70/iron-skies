@@ -72,6 +72,7 @@ public static class AircraftLoader
                     LateralFriction = leg.LateralFriction,
                     Braked = leg.Braked,
                     Steerable = leg.Steerable,
+                    Retractable = leg.Retractable ?? true,
                     ReboundDampingMultiplier = leg.ReboundDampingMultiplier ?? 1.0,
                 };
             }
@@ -79,6 +80,16 @@ public static class AircraftLoader
         else
         {
             gear = AircraftDefinition.DefaultGear();
+        }
+
+        bool hasRetractableGear = false;
+        for (int i = 0; i < gear.Length; i++)
+        {
+            if (gear[i].Retractable)
+            {
+                hasRetractableGear = true;
+                break;
+            }
         }
 
         WeaponDefinition[] weapons;
@@ -209,7 +220,7 @@ public static class AircraftLoader
             TrimAileronAuthority = dto.TrimAileronAuthority ?? 0.10,
             TrimRudderAuthority = dto.TrimRudderAuthority ?? 0.20,
             FlapTravelSeconds = dto.FlapTravelSeconds,
-            GearTravelSeconds = dto.GearTravelSeconds,
+            GearTravelSeconds = dto.GearTravelSeconds ?? (hasRetractableGear ? 12.0 : 0.0),
             IdleRpm = dto.IdleRpm,
             MaxRpm = dto.MaxRpm,
             RpmLagSeconds = dto.RpmLagSeconds,
@@ -604,7 +615,7 @@ internal sealed class AircraftDto
     public double? TrimAileronAuthority { get; init; }
     public double? TrimRudderAuthority { get; init; }
     public double FlapTravelSeconds { get; init; } = 8.0;
-    public double GearTravelSeconds { get; init; } = 12.0;
+    public double? GearTravelSeconds { get; init; }
     public double IdleRpm { get; init; } = 700.0;
     public double MaxRpm { get; init; } = 3000.0;
     public double RpmLagSeconds { get; init; } = 1.0;
@@ -733,6 +744,7 @@ internal sealed class GearDto
     public double LateralFriction { get; init; } = 0.90;
     public bool Braked { get; init; } = true;
     public bool Steerable { get; init; }
+    public bool? Retractable { get; init; }
     public double? ReboundDampingMultiplier { get; init; }
 }
 

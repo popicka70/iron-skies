@@ -358,6 +358,23 @@ public sealed class AircraftDefinition
     // Landing gear (taildragger by default). Override per aircraft.
     public GearLeg[] GearLegs { get; init; } = DefaultGear();
 
+    /// <summary>True when at least one landing-gear leg is retractable.</summary>
+    public bool HasRetractableGear
+    {
+        get
+        {
+            for (int i = 0; i < GearLegs.Length; i++)
+            {
+                if (GearLegs[i].Retractable)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
     // Trim authority as a fraction of full control deflection.
     public TrimFit Trim { get; init; } = TrimFit.ElevatorOnly;
     public double TrimElevatorAuthority { get; init; } = 0.30;

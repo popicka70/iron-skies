@@ -277,7 +277,6 @@
   "trimAileronAuthority": 0.1,
   "trimRudderAuthority": 0.2,
   "flapTravelSeconds": 14.0,
-  "gearTravelSeconds": 999.0,
   "gear": [
     {
       "contact": [
@@ -291,6 +290,7 @@
       "rollingFriction": 0.03,
       "lateralFriction": 0.9,
       "braked": true,
+      "retractable": false,
       "reboundDampingMultiplier": 2.8
     },
     {
@@ -305,6 +305,7 @@
       "rollingFriction": 0.03,
       "lateralFriction": 0.9,
       "braked": true,
+      "retractable": false,
       "reboundDampingMultiplier": 2.8
     },
     {
@@ -320,6 +321,7 @@
       "lateralFriction": 0.5,
       "braked": false,
       "steerable": true,
+      "retractable": false,
       "reboundDampingMultiplier": 2.8
     }
   ],
