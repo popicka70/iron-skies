@@ -217,6 +217,22 @@ public static class SingleMissionScenarioModel
         return index >= 0 && index < All.Length ? All[index] : Default;
     }
 
+    /// <summary>Returns the canonical localization key for a scenario's display name.</summary>
+    public static string GetDisplayNameKey(SingleMissionScenarioSpec spec) =>
+        $"single.scenario.{spec.Key}.name";
+
+    /// <summary>Returns the canonical localization key for a scenario's display name.</summary>
+    public static string GetDisplayNameKey(SingleMissionScenarioId id) =>
+        GetDisplayNameKey(Get(id));
+
+    /// <summary>Returns the canonical localization key for a scenario's one-line summary.</summary>
+    public static string GetSummaryKey(SingleMissionScenarioSpec spec) =>
+        $"single.scenario.{spec.Key}.summary";
+
+    /// <summary>Returns the canonical localization key for a scenario's one-line summary.</summary>
+    public static string GetSummaryKey(SingleMissionScenarioId id) =>
+        GetSummaryKey(Get(id));
+
     /// <summary>
     /// Parses a scenario key (case-insensitive, trimmed). Supports canonical CLI keys
     /// (<c>free-flight</c>, <c>takeoff</c>, <c>approach</c>, <c>bomber-intercept</c>,
