@@ -640,6 +640,9 @@ public partial class Main : Node3D
     private double _humidityOverride = -1.0;
     private (double StructuralLoss, double Engine, double Fuel, double Fire)? _demoDamage;
     private double? _demoGLoadOverride;
+    private string? _demoStrafeImpactsMode;
+    private readonly DemoStrafeImpactSpec[] _demoStrafeScratch = new DemoStrafeImpactSpec[16];
+    private WaterMask? _waterMask;
     private string? _recordAudioPath;
     private double _recordAudioSeconds = 7.0;
     private string? _demoAudioSequence;
@@ -1529,6 +1532,7 @@ public partial class Main : Node3D
             _demoGLoadOverride = System.Math.Clamp(
                 demoG, PilotGVisionModel.MinSafeG, PilotGVisionModel.MaxSafeG);
         }
+        _demoStrafeImpactsMode = ReadUserOption("--demo-strafe-impacts");
         _recordAudioPath = ReadUserOption("--record-audio");
         if (ReadUserOption("--record-audio-seconds") is { } recSecOpt
             && double.TryParse(recSecOpt, System.Globalization.NumberStyles.Float,
@@ -1939,6 +1943,7 @@ public partial class Main : Node3D
         BuildAircraft();
         _combat = new CombatVisual();
         _combat.Build();
+        _combat.SetSurfaceQueries(IsImpactOverWater, ImpactGroundHeightAt);
         _worldRoot.AddChild(_combat);
         _gunnerVisual = new GunnerVisual();
         _gunnerVisual.Build();
@@ -2871,6 +2876,11 @@ public partial class Main : Node3D
             double normalG = _demoGLoadOverride ?? _sim.Telemetry.LoadFactorG;
             bool inCockpit = _cameraMode == CameraMode.Cockpit && _audioFlybyCamEnu is null;
             _pilotGVisionOverlay.Step(normalG, delta, inCockpit);
+        }
+
+        if (_demoStrafeImpactsMode is not null && !ShouldSuppressDemoStrafeImpacts())
+        {
+            UpdateDemoStrafeImpacts();
         }
 
         UpdateAudioFromScene(delta);
@@ -4119,6 +4129,112 @@ public partial class Main : Node3D
         || HasUserFlag("--globe-profile")
         || ReadUserOption("--terrain-lod-capture") is not null
         || ReadUserOption("--menu-shot") is not null;
+
+    private bool ShouldSuppressDemoStrafeImpacts() => ShouldSuppressPilotGVision();
+
+    private bool IsImpactOverWater(Vec3 combatPosition)
+    {
+        double east, north, impactHeight;
+        if (_renderOrigin.Globe is { } globe)
+        {
+            Vec3 grid = globe.GridAt(GlobeGeodesy.FromEcef(combatPosition));
+            east = grid.X;
+            north = grid.Y;
+            impactHeight = grid.Z;
+        }
+        else
+        {
+            east = combatPosition.X;
+            north = combatPosition.Y;
+            impactHeight = combatPosition.Z;
+        }
+
+        if (_heightmap is CarvedTerrain carved)
+        {
+            if (carved.Waterways is { } waterways && waterways.Covers(east, north))
+            {
+                double riverSurface = waterways.SurfaceAt(east, north);
+                if (double.IsFinite(riverSurface))
+                {
+                    return true;
+                }
+
+                return waterways.IsInland(east, north)
+                    ? _waterMask?.ClassAt(east, north) == WaterClass.Water
+                    : _waterMask?.IsWater(east, north, carved.UncarvedHeightAt(east, north)) ?? impactHeight <= 0.5;
+            }
+
+            if (carved.IsNearRiver(east, north, 0.0))
+            {
+                return true;
+            }
+        }
+
+        double surfaceH = _heightmap is not null ? _heightmap.HeightAt(east, north) : impactHeight;
+        return _waterMask?.IsWater(east, north, surfaceH) ?? surfaceH <= 0.5;
+    }
+
+    private double ImpactGroundHeightAt(Vec3 combatPosition) =>
+        _ground is not null ? _ground.HeightAt(combatPosition.X, combatPosition.Y) : 0.0;
+
+    private void UpdateDemoStrafeImpacts()
+    {
+        int count = BallisticImpactFxModel.FillDemoPattern(_demoStrafeImpactsMode, _demoStrafeScratch);
+        _combat.ClearImpacts();
+        if (count <= 0)
+        {
+            return;
+        }
+
+        if (string.Equals(_demoStrafeImpactsMode, "armor", StringComparison.OrdinalIgnoreCase))
+        {
+            Vec3 anchorGridPos = _sim.State.Position;
+            Quat anchorOri = _sim.State.Orientation;
+            if (_enemies.Count > 0
+                && (_enemies[0].Sim.State.Position - _sim.State.Position).Length <= 250.0)
+            {
+                Enemy e = _enemies[0];
+                anchorGridPos = e.Sim.State.Position;
+                anchorOri = e.Sim.State.Orientation;
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                DemoStrafeImpactSpec spec = _demoStrafeScratch[i];
+                Vec3 localOffset = new(spec.ForwardMeters, spec.LateralMeters, -spec.VerticalOffsetMeters);
+                Vec3 gridOffset = anchorOri.Rotate(localOffset);
+                Vec3 gridImpact = anchorGridPos + gridOffset;
+                Vec3 pos = _renderOrigin.Globe is { } g
+                    ? g.SurfaceAt(gridImpact.X, gridImpact.Y).ToEcef(new Vec3(0.0, 0.0, gridImpact.Z))
+                    : gridImpact;
+                _combat.SpawnDemoImpact(pos, spec.Kind, spec.AgeSeconds, spec.CaliberMm, spec.Explosive, spec.Seed);
+            }
+            return;
+        }
+
+        bool waterMode = string.Equals(_demoStrafeImpactsMode, "water", StringComparison.OrdinalIgnoreCase);
+        Vec3 gridPos = _sim.State.Position;
+        Vec3 noseEnu = _sim.State.Orientation.Rotate(Vec3.UnitX);
+        double horizLen = System.Math.Sqrt(noseEnu.X * noseEnu.X + noseEnu.Y * noseEnu.Y);
+        double fwdE = horizLen > 1e-4 ? noseEnu.X / horizLen : 0.0;
+        double fwdN = horizLen > 1e-4 ? noseEnu.Y / horizLen : 1.0;
+        double rightE = fwdN;
+        double rightN = -fwdE;
+
+        for (int i = 0; i < count; i++)
+        {
+            DemoStrafeImpactSpec spec = _demoStrafeScratch[i];
+            double east = gridPos.X + fwdE * spec.ForwardMeters + rightE * spec.LateralMeters;
+            double north = gridPos.Y + fwdN * spec.ForwardMeters + rightN * spec.LateralMeters;
+            double surfaceZ = waterMode
+                ? 0.0
+                : (_ground is not null ? _ground.HeightAt(east, north) : 0.0);
+            Vec3 simPos = _renderOrigin.Globe is { } globe
+                ? globe.SurfaceAt(east, north).ToEcef(new Vec3(0.0, 0.0, surfaceZ))
+                : new Vec3(east, north, surfaceZ);
+            _combat.SpawnDemoImpact(simPos, spec.Kind, spec.AgeSeconds, spec.CaliberMm, spec.Explosive, spec.Seed);
+        }
+    }
 
     private void InitializeKneeboardCatalog(KneeboardMapPanel panel)
     {
@@ -8621,6 +8737,7 @@ public partial class Main : Node3D
         GD.Print($"Theatre: {theatreId}");
         var timer = Stopwatch.StartNew();
         WaterMask? waterMask = WaterMaskLoader.Load(_heightmap.Meta.WaterMaskFile);
+        _waterMask = waterMask;
         _ground = new AirfieldSurface(CarvedTerrain.GroundSurface(_heightmap, waterMask), resolvedAirfields);
         ITerrainSource airfieldTerrain = _heightmap;
         if (_globe)
