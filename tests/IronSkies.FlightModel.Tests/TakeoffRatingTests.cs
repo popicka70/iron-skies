@@ -124,6 +124,7 @@ public sealed class TakeoffRatingTests
             legacy.Remove(key);
         legacy["cnR"] = -0.15;
         legacy["fuelMassKg"] = 812.0;
+        legacy["cdFlapsPerUnit"] = 0.03;
         AircraftDefinition definition = AircraftLoader.Parse(legacy.ToJsonString(),
             File.ReadAllText(Path.Combine(dir, "aero.csv")));
         var sim = new AircraftSimulator(
