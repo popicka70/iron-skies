@@ -32,7 +32,9 @@ public readonly record struct SpitfireAudioFrameState(
     Vec3 AircraftVel,
     Vec3 ListenerPos,
     Vec3 ListenerVel,
-    Vec3 ListenerRight);
+    Vec3 ListenerRight,
+    double BrakeFraction = 0.0,
+    double TailwheelLoadFraction = 0.0);
 
 /// <summary>Snapshot of one nearby AI/remote aircraft for exterior flyby Doppler audio.</summary>
 public readonly record struct RemoteAircraftAudioState(
@@ -167,6 +169,7 @@ internal sealed class SpitfireSoundscapeSynth
     private struct RemoteVoice
     {
         public bool Active;
+        public bool IsJet;
         public double Gain;
         public double TargetGain;
         public double PanL;
@@ -182,6 +185,13 @@ internal sealed class SpitfireSoundscapeSynth
     }
 
     private readonly EngineSynth _engineSynth;
+    private readonly SpitfireAudioMath.FleetSoundscapeProfile _profile;
+    private readonly int _engineCount;
+    private readonly double[] _enginePans;
+    private readonly bool[] _prevEngineSeized;
+    private readonly bool[] _prevEngineBurning;
+    private bool _engineTrackerInit;
+
     private readonly GunVoice[] _guns = new GunVoice[MaxGunVoices];
     private readonly ImpactVoice[] _impacts = new ImpactVoice[MaxImpactVoices];
     private readonly MechImpulse[] _mechImpulses = new MechImpulse[MaxMechImpulses];
@@ -208,6 +218,8 @@ internal sealed class SpitfireSoundscapeSynth
     private bool _prevCanopyMoving;
     private bool _prevSeized;
     private bool _prevBurning;
+    private bool _prevOnGround;
+    private double _prevTailwheelLoad;
 
     // Smoothed block parameters.
     private double _cockpitMix;
@@ -264,6 +276,7 @@ internal sealed class SpitfireSoundscapeSynth
 
     private double _buffetGain;
     private double _buffetPhase;
+    private double _buffetStep;
     private double _buffetLp;
     private double _gStressGain;
     private double _gGroanPhase;
@@ -276,6 +289,32 @@ internal sealed class SpitfireSoundscapeSynth
     private double _diveSvfLow;
     private double _diveSvfBand;
     private double _diveSvfF;
+
+    // Fleet-only propulsion & ground DSP states (strictly bypassed when _profile.IsSpitfireShowcase == true).
+    private double _multiHarmonicGain;
+    private double _multiHarmonicStep;
+    private double _multiHarmonicPhase;
+    private double _multiBeatStep;
+    private double _multiBeatPhase;
+    private double _jetWhineGain;
+    private double _jetWhineStep;
+    private double _jetWhinePhase;
+    private double _jetShaftStep;
+    private double _jetShaftPhase;
+    private double _jetEffluxGain;
+    private double _jetEffluxLpAlpha;
+    private double _jetEffluxLp;
+    private double _jetEffluxHp;
+    private double _jetStallSeverity;
+    private double _jetStallEnv;
+    private double _groundRollGain;
+    private double _groundRollStep;
+    private double _groundRollPhase;
+    private double _groundRollLp;
+    private double _brakeSquealGain;
+    private double _brakeSquealStep;
+    private double _brakeSquealPhase;
+    private double _brakeSquealLp;
 
     // Mechanism continuous DSP states.
     private double _gearPumpGain;
@@ -318,20 +357,40 @@ internal sealed class SpitfireSoundscapeSynth
 
     public SpitfireSoundscapeSynth(EngineSoundData?[] data, double[] diameters, double[] pans, double[] ratedRpms,
         bool roarEnabled = true)
+        : this(data, diameters, pans, ratedRpms, SpitfireAudioMath.FleetSoundscapeProfile.SpitfireShowcase, roarEnabled)
     {
+    }
+
+    public SpitfireSoundscapeSynth(EngineSoundData?[] data, double[] diameters, double[] pans, double[] ratedRpms,
+        in SpitfireAudioMath.FleetSoundscapeProfile profile, bool roarEnabled = true)
+    {
+        _profile = profile;
+        _engineCount = Math.Max(1, data.Length);
+        _enginePans = new double[_engineCount];
+        for (int i = 0; i < _engineCount; i++)
+        {
+            _enginePans[i] = i < pans.Length ? Math.Clamp(pans[i], -0.85, 0.85) : 0.0;
+        }
+        _prevEngineSeized = new bool[_engineCount];
+        _prevEngineBurning = new bool[_engineCount];
+
         _engineSynth = new EngineSynth(data, diameters, pans, ratedRpms, roarEnabled);
         for (int i = 0; i < MaxRemoteVoices; i++)
         {
             _remotes[i].Rng = unchecked(0x9E3779B9u + 0x85EBCA77u * (uint)(i + 1));
         }
-        _engineLpAlpha = SpitfireAudioMath.OnePoleAlpha(650.0);
+        _engineLpAlpha = SpitfireAudioMath.OnePoleAlpha(profile.IsSpitfireShowcase ? 650.0 : profile.CockpitCutoffClosedHz);
         _wepMuffleAlpha = SpitfireAudioMath.OnePoleAlpha(1100.0);
         _windLpAlpha = SpitfireAudioMath.OnePoleAlpha(900.0);
-        _gGroanStep = 215.0 * InvRate;
+        _buffetStep = (profile.IsSpitfireShowcase ? 19.5 : profile.BuffetFreqHz) * InvRate;
+        _gGroanStep = 215.0 * (profile.IsSpitfireShowcase ? 1.0 : profile.GCreakFreqScale) * InvRate;
         _diveStep = 1000.0 * InvRate;
         _diveSvfF = 2.0 * Math.Sin(Math.PI * 1000.0 * InvRate);
+        _jetEffluxLpAlpha = SpitfireAudioMath.OnePoleAlpha(420.0);
     }
 
+    public SpitfireAudioMath.FleetSoundscapeProfile Profile => _profile;
+    public int EngineCount => _engineCount;
     public bool StartupActive => _startupActive;
     public bool ShutdownActive => _shutdownActive;
     public AudioMixMeter Meter => _meter;
@@ -346,13 +405,14 @@ internal sealed class SpitfireSoundscapeSynth
         _startupSolenoidFired = false;
     }
 
-    /// <summary>Starts the Merlin 66 idle cut-off shut-down sequence (presentation only).</summary>
+    /// <summary>Starts the engine idle cut-off / fuel-cock shut-down sequence (presentation only).</summary>
     public void BeginShutdownSequence(double initialRpm = 700.0)
     {
         _startupActive = false;
         _shutdownActive = true;
         _shutdownElapsed = 0.0;
-        _shutdownStartRpm = Math.Clamp(initialRpm, 250.0, 3000.0);
+        double maxRpm = _profile.IsJet && _profile.JetRatedRpm > 3000.0 ? _profile.JetRatedRpm : 3000.0;
+        _shutdownStartRpm = Math.Clamp(initialRpm, 250.0, maxRpm);
         SpawnMechImpulse(delaySec: 0.02, durationSec: 0.14, lowHz: 92.0, clickHz: 340.0, amplitude: 0.24, pan: 0.0);
     }
 
@@ -362,9 +422,14 @@ internal sealed class SpitfireSoundscapeSynth
         _shutdownActive = false;
     }
 
-    /// <summary>Triggers one fixed wing-gun shot synced to <c>WeaponSystem.SlotFiredCount</c>.</summary>
+    /// <summary>Triggers one fixed wing/nose-gun shot synced to <c>WeaponSystem.SlotFiredCount</c>.</summary>
     public void TriggerGunShot(SpitfireAudioMath.GunCalibre calibre, double pan, double strength = 1.0)
     {
+        if (!_profile.HasForwardGuns)
+        {
+            return;
+        }
+
         ref GunVoice v = ref _guns[_gunCursor];
         _gunCursor = (_gunCursor + 1) % MaxGunVoices;
         uint seed = NextUInt(ref _rng);
@@ -373,7 +438,23 @@ internal sealed class SpitfireSoundscapeSynth
         double gainScale = Math.Clamp(strength, 0.2, 1.5);
 
         double startHz, endHz, thumpDecaySec, crackDecaySec, durSec;
-        if (calibre == SpitfireAudioMath.GunCalibre.Hispano20mm)
+        double caseHz1 = 5400.0;
+        double caseHz2 = 7850.0;
+        if (calibre == SpitfireAudioMath.GunCalibre.Cannon30mm)
+        {
+            // 30 mm MK 108 heavy low-frequency blast & deep mechanical bolt thump.
+            startHz = 112.0 * jitter;
+            endHz = 36.0 * jitter;
+            thumpDecaySec = 0.044;
+            crackDecaySec = 0.038;
+            durSec = 0.165;
+            v.CrackCut = 0.24;
+            v.ThumpEnv = 0.68;
+            v.CrackEnv = 0.56;
+            caseHz1 = 3400.0;
+            caseHz2 = 5100.0;
+        }
+        else if (calibre == SpitfireAudioMath.GunCalibre.Hispano20mm)
         {
             startHz = 165.0 * jitter;
             endHz = 56.0 * jitter;
@@ -419,8 +500,8 @@ internal sealed class SpitfireSoundscapeSynth
         v.CrackDecay = Math.Exp(-InvRate / crackDecaySec);
         v.CaseEnv = 0.032;
         v.CaseDecay = Math.Exp(-InvRate / 0.014);
-        v.CaseStep1 = 5400.0 * jitter * InvRate;
-        v.CaseStep2 = 7850.0 * jitter * InvRate;
+        v.CaseStep1 = caseHz1 * jitter * InvRate;
+        v.CaseStep2 = caseHz2 * jitter * InvRate;
         v.PanL = stereo.Left * gainScale;
         v.PanR = stereo.Right * gainScale;
         v.ThumpPhase = 0.0;
@@ -430,7 +511,11 @@ internal sealed class SpitfireSoundscapeSynth
         v.CasePhase2 = 0.0;
         v.Rng = seed | 1u;
 
-        double recoilBoost = calibre == SpitfireAudioMath.GunCalibre.Hispano20mm ? 0.28 : 0.14;
+        double recoilBoost = calibre == SpitfireAudioMath.GunCalibre.Cannon30mm
+            ? 0.42
+            : calibre == SpitfireAudioMath.GunCalibre.Hispano20mm
+                ? 0.28
+                : 0.14;
         _recoilRattleEnv = Math.Min(1.0, _recoilRattleEnv + recoilBoost);
     }
 
@@ -498,15 +583,26 @@ internal sealed class SpitfireSoundscapeSynth
 
         double cockpitScale = listener.CockpitView ? (0.28 + 0.52 * listener.CanopyOpenFraction) : 1.0;
         v.Active = true;
+        v.IsJet = remote.Blades <= 0 || remote.Cylinders <= 0;
         v.TargetGain = atten * cockpitScale * (0.35 + 0.65 * Math.Clamp(remote.Load, 0.0, 1.0)) * 0.48;
         v.PanL = stereo.Left;
         v.PanR = stereo.Right;
-        double cyl = Math.Clamp(remote.Cylinders, 6, 24);
-        double firingHz = EngineSynth.FiringHz(remote.Rpm, (int)cyl) * doppler;
-        double propHz = EngineSynth.PropHz(remote.Rpm, remote.PropRatio > 0 ? remote.PropRatio : 0.477,
-            Math.Clamp(remote.Blades, 2, 5)) * doppler;
-        v.CycleStep = Math.Clamp(firingHz * InvRate, 0.0002, 0.42);
-        v.PropStep = Math.Clamp(propHz * InvRate, 0.0002, 0.42);
+        if (v.IsJet)
+        {
+            double whineHz = Math.Clamp((remote.Rpm / 60.0) * 16.0 * doppler, 320.0, 6200.0);
+            double shaftHz = Math.Clamp((remote.Rpm / 60.0) * doppler, 25.0, 300.0);
+            v.CycleStep = Math.Clamp(whineHz * InvRate, 0.0005, 0.42);
+            v.PropStep = Math.Clamp(shaftHz * InvRate, 0.0002, 0.20);
+        }
+        else
+        {
+            double cyl = Math.Clamp(remote.Cylinders, 6, 24);
+            double firingHz = EngineSynth.FiringHz(remote.Rpm, (int)cyl) * doppler;
+            double propHz = EngineSynth.PropHz(remote.Rpm, remote.PropRatio > 0 ? remote.PropRatio : 0.477,
+                Math.Clamp(remote.Blades, 2, 5)) * doppler;
+            v.CycleStep = Math.Clamp(firingHz * InvRate, 0.0002, 0.42);
+            v.PropStep = Math.Clamp(propHz * InvRate, 0.0002, 0.42);
+        }
         double airHz = SpitfireAudioMath.ComputeAirAbsorptionCutoffHz(dist);
         if (listener.CockpitView)
         {
@@ -532,9 +628,29 @@ internal sealed class SpitfireSoundscapeSynth
         }
     }
 
+    /// <summary>
+    /// Updates all synthesis parameters for multi-engine or single-engine fleet aircraft (zero allocations).
+    /// Delegates <c>spitfire-mk9</c> verbatim to <see cref="SetState(in SpitfireAudioFrameState, double)"/>.
+    /// </summary>
+    public void SetState(in SpitfireAudioFrameState s, ReadOnlySpan<EngineSoundInput> engines, double dt)
+    {
+        if (_profile.IsSpitfireShowcase)
+        {
+            SetState(s, dt);
+            return;
+        }
+        SetStateFleet(s, engines, dt);
+    }
+
     /// <summary>Updates all synthesis parameters from read-only flight/camera state (zero allocations).</summary>
     public void SetState(in SpitfireAudioFrameState s, double dt)
     {
+        if (!_profile.IsSpitfireShowcase)
+        {
+            SetStateFleet(s, ReadOnlySpan<EngineSoundInput>.Empty, dt);
+            return;
+        }
+
         double clampedDt = double.IsFinite(dt) && dt > 0.0 ? Math.Min(dt, 0.1) : 1.0 / 60.0;
         double smooth = 1.0 - Math.Exp(-18.0 * clampedDt);
 
@@ -692,6 +808,272 @@ internal sealed class SpitfireSoundscapeSynth
         _oxygenGain += (targetOxygen - _oxygenGain) * smooth;
     }
 
+    private void SetStateFleet(in SpitfireAudioFrameState s, ReadOnlySpan<EngineSoundInput> engines, double dt)
+    {
+        double clampedDt = double.IsFinite(dt) && dt > 0.0 ? Math.Min(dt, 0.1) : 1.0 / 60.0;
+        double smooth = 1.0 - Math.Exp(-18.0 * clampedDt);
+
+        double canopyOpen = Math.Clamp(s.CanopyOpenFraction, 0.0, 1.0);
+        _canopyOpen += (canopyOpen - _canopyOpen) * smooth;
+        _cockpitMix += ((s.CockpitView ? 1.0 : 0.0) - _cockpitMix) * smooth;
+
+        double c = SpitfireAudioMath.SpeedOfSoundMs(s.AltitudeM);
+        double targetDoppler = 1.0;
+        double targetAtten = 1.0;
+        double targetAirHz = 18_000.0;
+        double targetPanL = 0.70710678;
+        double targetPanR = 0.70710678;
+
+        if (!s.CockpitView)
+        {
+            double dist = (s.AircraftPos - s.ListenerPos).Length;
+            targetDoppler = SpitfireAudioMath.ComputeDopplerRatio(
+                s.AircraftPos, s.AircraftVel, s.ListenerPos, s.ListenerVel, c);
+            targetAtten = SpitfireAudioMath.ComputeDistanceAttenuation(dist);
+            targetAirHz = SpitfireAudioMath.ComputeAirAbsorptionCutoffHz(dist);
+            if (dist > 3.0)
+            {
+                var stereo = SpitfireAudioMath.ComputeStereoPan(
+                    s.AircraftPos, s.ListenerPos, s.ListenerRight, out _);
+                targetPanL = stereo.Left;
+                targetPanR = stereo.Right;
+            }
+        }
+        _dopplerRatio += (targetDoppler - _dopplerRatio) * smooth;
+        _extAttenuation += (targetAtten - _extAttenuation) * smooth;
+        _extAirLpAlpha = SpitfireAudioMath.OnePoleAlpha(targetAirHz);
+        _extPanL += (targetPanL - _extPanL) * smooth;
+        _extPanR += (targetPanR - _extPanR) * smooth;
+
+        bool overrideSeq = false;
+        double seqRpm = s.Rpm;
+        double seqLoad = s.Load;
+        double seqMap = s.ManifoldInHg;
+        bool seqBurning = s.Burning;
+        _starterMotorGain = 0.0;
+        _boosterBuzzGain = 0.0;
+        _chugGain = 0.0;
+        _coughFactor = 0.0;
+        _coastWhineGain = 0.0;
+
+        if (_startupActive)
+        {
+            overrideSeq = true;
+            _startupElapsed += clampedDt;
+            var env = _profile.IsJet
+                ? SpitfireAudioMath.EvaluateJetStartupPhase(_startupElapsed, _profile.JetRatedRpm)
+                : SpitfireAudioMath.EvaluateStartupPhase(_startupElapsed);
+            seqRpm = env.EffectiveRpm;
+            seqLoad = env.Load;
+            seqBurning = env.Burning;
+            seqMap = env.Burning ? 14.0 + env.Load * 24.0 : 12.0;
+            _boosterBuzzGain = env.BoosterBuzzGain * (s.CockpitView ? 0.14 : 0.05);
+            _starterMotorGain = env.StarterMotorGain * (s.CockpitView ? 0.18 : 0.14);
+            _starterMotorStep = env.StarterMotorHz * _dopplerRatio * InvRate;
+            _chugGain = _profile.IsJet ? 0.0 : env.CompressionChugGain * 0.24;
+            _chugStep = Math.Max(1.8, env.EffectiveRpm / 60.0 * 3.0) * InvRate;
+            _coughFactor = _profile.IsJet ? 0.0 : env.CoughFactor;
+            if (!_startupSolenoidFired && env.SolenoidClickTrigger > 0.5)
+            {
+                _startupSolenoidFired = true;
+                SpawnMechImpulse(0.0, 0.055, lowHz: 210.0, clickHz: 2100.0, amplitude: 0.28, pan: -0.25);
+            }
+            if (_startupElapsed >= SpitfireAudioMath.StartupSequenceDurationSec)
+            {
+                _startupActive = false;
+            }
+        }
+        else if (_shutdownActive)
+        {
+            overrideSeq = true;
+            _shutdownElapsed += clampedDt;
+            var env = _profile.IsJet
+                ? SpitfireAudioMath.EvaluateJetShutdownPhase(_shutdownElapsed, _shutdownStartRpm, _profile.JetRatedRpm)
+                : SpitfireAudioMath.EvaluateShutdownPhase(_shutdownElapsed, _shutdownStartRpm);
+            seqRpm = env.EffectiveRpm;
+            seqLoad = 0.0;
+            seqMap = 10.0;
+            seqBurning = false;
+            _coastWhineGain = env.CoastWhineGain * (_profile.IsJet ? 0.14 : 0.11);
+            _coastWhineStep = env.CoastWhineHz * _dopplerRatio * InvRate;
+            _chugGain = _profile.IsJet ? 0.0 : env.CompressionStopGain * 0.16;
+            _chugStep = Math.Max(1.2, env.EffectiveRpm / 60.0 * 2.5) * InvRate;
+            if (_shutdownElapsed >= SpitfireAudioMath.ShutdownSequenceDurationSec)
+            {
+                _shutdownActive = false;
+            }
+        }
+
+        _engineSynth.SetEnvironment(0.0, cockpit: false, clampedDt);
+
+        double rpmSum = 0.0;
+        double loadSum = 0.0;
+        double minRunningRpm = double.MaxValue;
+        double maxRunningRpm = 0.0;
+        int runningCount = 0;
+        double maxDamage = s.EngineDamage;
+        double maxBurningDamage = 0.0;
+        bool anyBurning = false;
+
+        for (int i = 0; i < _engineCount; i++)
+        {
+            EngineSoundInput ei;
+            bool unitSeized;
+            if (overrideSeq)
+            {
+                ei = new EngineSoundInput(seqRpm, seqLoad, s.EngineDamage, seqBurning, s.Feathered, s.ShiftAltitudeM, seqMap, _dopplerRatio);
+                unitSeized = s.EngineSeized;
+            }
+            else if (i < engines.Length)
+            {
+                EngineSoundInput src = engines[i];
+                ei = src with { DopplerRatio = _dopplerRatio };
+                unitSeized = src.Damage >= 0.98 || (s.EngineSeized && _engineCount == 1);
+            }
+            else
+            {
+                ei = new EngineSoundInput(s.Rpm, s.Load, s.EngineDamage, s.Burning, s.Feathered, s.ShiftAltitudeM, s.ManifoldInHg, _dopplerRatio);
+                unitSeized = s.EngineSeized;
+            }
+
+            _engineSynth.SetEngine(i, ei, s.SpeedMs, s.AltitudeM, clampedDt);
+
+            double unitRpm = double.IsFinite(ei.Rpm) ? Math.Max(0.0, ei.Rpm) : 0.0;
+            double unitLoad = double.IsFinite(ei.Load) ? Math.Clamp(ei.Load, 0.0, 1.0) : 0.0;
+            rpmSum += unitRpm;
+            loadSum += unitLoad;
+            if (ei.Damage > maxDamage) maxDamage = ei.Damage;
+            if (ei.Burning)
+            {
+                anyBurning = true;
+                if (ei.Damage > maxBurningDamage) maxBurningDamage = ei.Damage;
+            }
+            if (unitRpm > 120.0)
+            {
+                runningCount++;
+                if (unitRpm < minRunningRpm) minRunningRpm = unitRpm;
+                if (unitRpm > maxRunningRpm) maxRunningRpm = unitRpm;
+            }
+
+            if (_engineTrackerInit)
+            {
+                double pan = _enginePans[i];
+                if (!_prevEngineSeized[i] && unitSeized)
+                {
+                    _seizureEnv = 1.0;
+                    SpawnMechImpulse(0.0, 0.24, lowHz: _profile.IsJet ? 115.0 : 75.0,
+                        clickHz: _profile.IsJet ? 1850.0 : 1150.0, amplitude: 0.45, pan: pan);
+                }
+                if (_prevEngineBurning[i] && !ei.Burning && !_shutdownActive && !_startupActive && unitRpm > 400.0)
+                {
+                    SpawnMechImpulse(0.0, 0.14, lowHz: _profile.IsJet ? 130.0 : 96.0,
+                        clickHz: _profile.IsJet ? 680.0 : 320.0, amplitude: 0.22, pan: pan);
+                }
+            }
+            _prevEngineSeized[i] = unitSeized;
+            _prevEngineBurning[i] = ei.Burning;
+        }
+        _engineTrackerInit = true;
+
+        double avgRpm = rpmSum / _engineCount;
+        double avgLoad = loadSum / _engineCount;
+
+        // Axial turbojet (Jumo 004B) vs multi-engine piston harmonic layers.
+        if (_profile.IsJet)
+        {
+            var jet = SpitfireAudioMath.ComputeJetAcousticParams(
+                avgRpm, avgLoad, anyBurning, maxBurningDamage, _dopplerRatio, _profile);
+            _jetWhineGain += (jet.CompressorWhineGain - _jetWhineGain) * smooth;
+            _jetWhineStep = jet.CompressorWhineHz * InvRate;
+            _jetShaftStep = Math.Clamp((avgRpm / 60.0) * _dopplerRatio, 5.0, 300.0) * InvRate;
+            _jetEffluxGain += (jet.EffluxRoarGain - _jetEffluxGain) * smooth;
+            _jetEffluxLpAlpha = SpitfireAudioMath.OnePoleAlpha(jet.EffluxCutoffHz);
+            _jetStallSeverity = jet.CompressorStallSeverity;
+            _multiHarmonicGain = 0.0;
+            _roughSeverity = 0.0; // Piston cylinder misfire/knock suppressed on axial turbojets
+        }
+        else
+        {
+            _jetWhineGain = 0.0;
+            _jetEffluxGain = 0.0;
+            _jetStallSeverity = 0.0;
+            _roughSeverity = SpitfireAudioMath.ComputeRoughRunningSeverity(maxBurningDamage, anyBurning);
+
+            if (_engineCount > 1 && runningCount >= 1 && _profile.MultiEngineHarmonicScale > 0.0)
+            {
+                double runningFrac = runningCount / (double)_engineCount;
+                double targetHarm = _profile.MultiEngineHarmonicScale * runningFrac * (0.45 + 0.55 * avgLoad);
+                _multiHarmonicGain += (targetHarm - _multiHarmonicGain) * smooth;
+                double fundHz = Math.Clamp((avgRpm / 60.0) * 1.5 * _dopplerRatio, 24.0, 120.0);
+                double beatHz = runningCount >= 2
+                    ? Math.Clamp(1.6 + Math.Abs(maxRunningRpm - minRunningRpm) * 0.04, 1.4, 7.5)
+                    : 1.5;
+                _multiHarmonicStep = fundHz * InvRate;
+                _multiBeatStep = beatHz * InvRate;
+            }
+            else
+            {
+                _multiHarmonicGain += (0.0 - _multiHarmonicGain) * smooth;
+            }
+        }
+
+        var cockpitAcoustics = SpitfireAudioMath.ComputeCockpitFilterParams(s.CockpitView, _canopyOpen, _profile);
+        _engineLpAlpha = SpitfireAudioMath.OnePoleAlpha(cockpitAcoustics.LowPassCutoffHz);
+        _engineDryLeak = cockpitAcoustics.DryLeakage;
+        _wepMuffleAlpha = SpitfireAudioMath.OnePoleAlpha(1100.0 + _canopyOpen * 3200.0);
+
+        double idleShake = !_profile.IsJet && avgRpm > 250.0
+            ? Math.Clamp(1.0 - (avgRpm - 650.0) / 850.0, 0.0, 1.0) * 0.55
+            : 0.0;
+        double groundRollRattle = s.OnGround ? Math.Clamp(s.SpeedMs / 40.0, 0.0, 1.0) * 0.50 * _profile.GroundRollScale : 0.0;
+        double targetRattle = cockpitAcoustics.PanelRattleBaseGain
+            * (0.30 + idleShake + 0.55 * avgLoad + groundRollRattle + 1.15 * s.BuffetIntensity + 1.40 * _recoilRattleEnv);
+        _panelRattleGain += (targetRattle - _panelRattleGain) * smooth;
+
+        var wind = SpitfireAudioMath.ComputeWindProfile(s.SpeedMs, s.DensityKgM3, _canopyOpen, s.CockpitView, _profile);
+        double windExtScale = s.CockpitView ? 1.0 : _extAttenuation * 0.45;
+        _windClosedGain += (wind.ClosedBoundaryGain * windExtScale - _windClosedGain) * smooth;
+        _windOpenGain += (wind.OpenTurbulenceGain * windExtScale - _windOpenGain) * smooth;
+        _windRumbleGain += (wind.LowRumbleGain * windExtScale - _windRumbleGain) * smooth;
+        _windLpAlpha = SpitfireAudioMath.OnePoleAlpha(s.CockpitView ? wind.HighHissCutoffHz : Math.Min(wind.HighHissCutoffHz, targetAirHz));
+
+        double targetBuffet = SpitfireAudioMath.ComputeStallBuffetGain(s.BuffetIntensity, s.SpeedMs, s.OnGround);
+        _buffetGain += (targetBuffet - _buffetGain) * smooth;
+        _buffetStep = _profile.BuffetFreqHz * InvRate;
+
+        double targetGStress = SpitfireAudioMath.ComputeGStressGain(s.LoadFactorG, s.DynamicPressurePa, s.OnGround, _profile);
+        _gStressGain += (targetGStress - _gStressGain) * smooth;
+        _gGroanStep = (215.0 + 95.0 * _gStressGain) * _profile.GCreakFreqScale * InvRate;
+
+        var dive = SpitfireAudioMath.ComputeDiveWhistle(s.SpeedMs, s.Mach, s.CriticalMach, s.OnGround, _profile);
+        double diveAtten = s.CockpitView ? (0.45 + 0.55 * _canopyOpen) : _extAttenuation;
+        _diveGain += (dive.Gain * 0.14 * diveAtten - _diveGain) * smooth;
+        double diveHz = Math.Clamp(dive.FrequencyHz * _dopplerRatio, 300.0, 4500.0);
+        _diveStep = diveHz * InvRate;
+        _diveSvfF = 2.0 * Math.Sin(Math.PI * _diveStep);
+
+        UpdateMechanisms(s, clampedDt, smooth);
+
+        double glycolTarget = _profile.HasLiquidCoolant
+            ? SpitfireAudioMath.ComputeGlycolHissGain(maxDamage, s.CoolantC)
+                * (s.CockpitView ? (0.14 + 0.20 * _canopyOpen) : 0.28 * _extAttenuation)
+            : 0.0;
+        _glycolGain += (glycolTarget - _glycolGain) * smooth;
+        double fireTarget = Math.Clamp(s.FireIntensity, 0.0, 1.0)
+            * (s.CockpitView ? (0.20 + 0.16 * _canopyOpen) : 0.30 * _extAttenuation);
+        _fireGain += (fireTarget - _fireGain) * smooth;
+
+        _prevSeized = s.EngineSeized;
+        _prevBurning = anyBurning;
+
+        double targetRadio = s.CockpitView ? 0.0055 : 0.0;
+        double targetOxygen = s.CockpitView && s.AltitudeM > 3000.0
+            ? Math.Clamp((s.AltitudeM - 3000.0) / 3000.0, 0.0, 1.0) * 0.012
+            : 0.0;
+        _radioGain += (targetRadio - _radioGain) * smooth;
+        _oxygenGain += (targetOxygen - _oxygenGain) * smooth;
+    }
+
     private void UpdateMechanisms(in SpitfireAudioFrameState s, double dt, double smooth)
     {
         if (!_mechInitialized)
@@ -703,6 +1085,8 @@ internal sealed class SpitfireSoundscapeSynth
             _prevGearMoving = false;
             _prevFlapMoving = false;
             _prevCanopyMoving = false;
+            _prevOnGround = s.OnGround;
+            _prevTailwheelLoad = s.TailwheelLoadFraction;
             return;
         }
 
@@ -711,28 +1095,59 @@ internal sealed class SpitfireSoundscapeSynth
         double dFlap = (s.FlapPosition - _prevFlapPos) * invDt;
         double dCanopy = (s.CanopyOpenFraction - _prevCanopyOpen) * invDt;
 
-        bool gearMoving = Math.Abs(dGear) > 0.004;
+        bool gearMoving = _profile.HasRetractableGear && Math.Abs(dGear) > 0.004;
         bool flapMoving = Math.Abs(dFlap) > 0.004;
         bool canopyMoving = Math.Abs(dCanopy) > 0.015;
         double mechScale = s.CockpitView ? 1.0 : 0.72 * _extAttenuation;
 
-        if (gearMoving && !_prevGearMoving)
+        if (_profile.HasRetractableGear)
         {
-            SpawnMechImpulse(0.0, 0.06, lowHz: 185.0, clickHz: 1650.0, amplitude: 0.24 * mechScale, pan: 0.35);
+            if (gearMoving && !_prevGearMoving)
+            {
+                SpawnMechImpulse(0.0, 0.06, lowHz: 185.0, clickHz: 1650.0, amplitude: 0.24 * mechScale, pan: 0.35);
+            }
+            bool lockedDown = _prevGearPos < 0.99 && s.GearPosition >= 0.99;
+            bool lockedUp = _prevGearPos > 0.01 && s.GearPosition <= 0.01;
+            if (lockedDown || lockedUp)
+            {
+                double lockAmp = (lockedDown ? 0.52 : 0.44) * mechScale;
+                SpawnMechImpulse(0.000, 0.20, lowHz: 68.0, clickHz: 980.0, amplitude: lockAmp, pan: -0.32);
+                SpawnMechImpulse(0.085, 0.22, lowHz: 62.0, clickHz: 890.0, amplitude: lockAmp * 0.92, pan: +0.32);
+            }
+
+            double targetGearGain = gearMoving ? 0.16 * mechScale : 0.0;
+            double gearPitchHz = dGear < 0.0 ? 415.0 : 335.0;
+            _gearPumpGain += (targetGearGain - _gearPumpGain) * smooth;
+            _gearPumpStep = gearPitchHz * _dopplerRatio * InvRate;
         }
-        bool lockedDown = _prevGearPos < 0.99 && s.GearPosition >= 0.99;
-        bool lockedUp = _prevGearPos > 0.01 && s.GearPosition <= 0.01;
-        if (lockedDown || lockedUp)
+        else
         {
-            double lockAmp = (lockedDown ? 0.52 : 0.44) * mechScale;
-            SpawnMechImpulse(0.000, 0.20, lowHz: 68.0, clickHz: 980.0, amplitude: lockAmp, pan: -0.32);
-            SpawnMechImpulse(0.085, 0.22, lowHz: 62.0, clickHz: 890.0, amplitude: lockAmp * 0.92, pan: +0.32);
+            // Fixed undercarriage (e.g. Ju 52/3m): strictly suppress retractable hydraulic pump whine and uplocks.
+            _gearPumpGain = 0.0;
         }
 
-        double targetGearGain = gearMoving ? 0.16 * mechScale : 0.0;
-        double gearPitchHz = dGear < 0.0 ? 415.0 : 335.0;
-        _gearPumpGain += (targetGearGain - _gearPumpGain) * smooth;
-        _gearPumpStep = gearPitchHz * _dopplerRatio * InvRate;
+        if (!_profile.IsSpitfireShowcase)
+        {
+            // Oleo ground-roll rumble & wheel brake squeal (preserved on fixed-gear and retractable types alike).
+            double targetRoll = SpitfireAudioMath.ComputeGroundRollGain(s.SpeedMs, s.OnGround, _profile) * mechScale;
+            _groundRollGain += (targetRoll - _groundRollGain) * smooth;
+            _groundRollStep = (6.0 + 0.45 * Math.Clamp(s.SpeedMs, 0.0, 60.0)) * InvRate;
+
+            double targetBrake = SpitfireAudioMath.ComputeBrakeSquealGain(s.SpeedMs, s.BrakeFraction, s.OnGround) * mechScale;
+            _brakeSquealGain += (targetBrake - _brakeSquealGain) * smooth;
+            _brakeSquealStep = (1850.0 + 380.0 * Math.Clamp(s.BrakeFraction, 0.0, 1.0)) * _dopplerRatio * InvRate;
+
+            // Tailwheel clunk on taildraggers only (strictly suppressed on tricycle gear aircraft).
+            if (!_profile.IsTricycleGear && s.OnGround)
+            {
+                bool touchdown = !_prevOnGround && s.SpeedMs > 4.0;
+                bool tailSettle = _prevTailwheelLoad < 0.05 && s.TailwheelLoadFraction >= 0.05;
+                if (touchdown || tailSettle)
+                {
+                    SpawnMechImpulse(0.0, 0.14, lowHz: 78.0, clickHz: 520.0, amplitude: 0.28 * mechScale, pan: 0.0);
+                }
+            }
+        }
 
         if (flapMoving && !_prevFlapMoving)
         {
@@ -767,6 +1182,8 @@ internal sealed class SpitfireSoundscapeSynth
         _prevGearMoving = gearMoving;
         _prevFlapMoving = flapMoving;
         _prevCanopyMoving = canopyMoving;
+        _prevOnGround = s.OnGround;
+        _prevTailwheelLoad = s.TailwheelLoadFraction;
     }
 
     private void SpawnMechImpulse(double delaySec, double durationSec, double lowHz, double clickHz, double amplitude, double pan)
@@ -860,6 +1277,58 @@ internal sealed class SpitfireSoundscapeSynth
 
         engL += startAux;
         engR += startAux;
+
+        if (!_profile.IsSpitfireShowcase)
+        {
+            if (_profile.IsJet)
+            {
+                double jetAdd = 0.0;
+                if (_jetWhineGain > 1e-5)
+                {
+                    _jetWhinePhase = Wrap(_jetWhinePhase + _jetWhineStep);
+                    _jetShaftPhase = Wrap(_jetShaftPhase + _jetShaftStep);
+                    double shaftMod = 0.90 + 0.10 * Sin(_jetShaftPhase);
+                    double whine = (Sin(_jetWhinePhase) * 0.62
+                        + Sin(2.0 * _jetWhinePhase) * 0.28
+                        + Sin(3.0 * _jetWhinePhase) * 0.10) * shaftMod;
+                    jetAdd += whine * _jetWhineGain;
+                }
+                if (_jetEffluxGain > 1e-5)
+                {
+                    _jetEffluxLp += _jetEffluxLpAlpha * (white - _jetEffluxLp);
+                    _jetEffluxHp += 0.006 * (_jetEffluxLp - _jetEffluxHp);
+                    double efflux = (_jetEffluxLp - _jetEffluxHp) * _jetEffluxGain;
+                    jetAdd += efflux;
+                }
+                if (_jetStallSeverity > 0.01)
+                {
+                    if (white > 0.9988 - _jetStallSeverity * 0.0022)
+                    {
+                        _jetStallEnv = Math.Min(1.0, _jetStallEnv + 0.55 * _jetStallSeverity);
+                    }
+                    _jetStallEnv *= 0.9978;
+                    double surge = _jetStallEnv * 0.20 * (_jetEffluxLp + 0.35 * Sin(_jetShaftPhase * 2.0));
+                    engL = engL * (1.0 - 0.30 * _jetStallEnv) + surge;
+                    engR = engR * (1.0 - 0.30 * _jetStallEnv) + surge;
+                }
+                else
+                {
+                    _jetStallEnv = 0.0;
+                }
+                engL += jetAdd * 0.97;
+                engR += jetAdd * 1.03;
+            }
+            else if (_multiHarmonicGain > 1e-5)
+            {
+                _multiHarmonicPhase = Wrap(_multiHarmonicPhase + _multiHarmonicStep);
+                _multiBeatPhase = Wrap(_multiBeatPhase + _multiBeatStep);
+                double beat = 0.72 + 0.28 * Sin(_multiBeatPhase);
+                double rumble = (Sin(_multiHarmonicPhase) * 0.65 + Sin(2.0 * _multiHarmonicPhase) * 0.35)
+                    * beat * _multiHarmonicGain;
+                engL += rumble * 0.96;
+                engR += rumble * 1.04;
+            }
+        }
 
         _cabinLpL += _engineLpAlpha * (engL - _cabinLpL);
         _cabinLpR += _engineLpAlpha * (engR - _cabinLpR);
@@ -978,7 +1447,7 @@ internal sealed class SpitfireSoundscapeSynth
 
         if (_buffetGain > 1e-4)
         {
-            _buffetPhase = Wrap(_buffetPhase + 19.5 * InvRate);
+            _buffetPhase = Wrap(_buffetPhase + (_profile.IsSpitfireShowcase ? 19.5 * InvRate : _buffetStep));
             double mod = 0.45 + 0.55 * Sin(_buffetPhase) * Sin(_buffetPhase * 0.63);
             _buffetLp += 0.032 * (wNoise - _buffetLp);
             double shudder = _buffetLp * _buffetGain * 0.58 * mod;
@@ -1039,6 +1508,28 @@ internal sealed class SpitfireSoundscapeSynth
                 * (0.65 + 0.35 * Sin(_canopyRollerPhase)) * _canopySlideGain * 1.25;
             airL += scrape;
             airR += scrape;
+        }
+
+        if (!_profile.IsSpitfireShowcase)
+        {
+            if (_groundRollGain > 1e-4)
+            {
+                _groundRollPhase = Wrap(_groundRollPhase + _groundRollStep);
+                _groundRollLp += 0.025 * (wNoise - _groundRollLp);
+                double oleoMod = 0.65 + 0.35 * Sin(_groundRollPhase) * Sin(_groundRollPhase * 1.37);
+                double roll = _groundRollLp * _groundRollGain * oleoMod;
+                airL += roll * 0.95;
+                airR += roll * 1.05;
+            }
+            if (_brakeSquealGain > 1e-4)
+            {
+                _brakeSquealPhase = Wrap(_brakeSquealPhase + _brakeSquealStep);
+                _brakeSquealLp += 0.20 * (wNoise - _brakeSquealLp);
+                double squealTone = Sin(_brakeSquealPhase) * 0.68 + Sin(1.48 * _brakeSquealPhase) * 0.32;
+                double squeal = squealTone * (0.55 + 0.45 * Math.Abs(_brakeSquealLp)) * _brakeSquealGain;
+                airL += squeal * 0.92;
+                airR += squeal * 1.08;
+            }
         }
 
         for (int i = 0; i < MaxMechImpulses; i++)
@@ -1157,9 +1648,12 @@ internal sealed class SpitfireSoundscapeSynth
             rv.PropPhase = Wrap(rv.PropPhase + rv.PropStep);
             double rWhite = NextNoise(ref rv.Rng);
             rv.RoarLpState += 0.18 * (rWhite - rv.RoarLpState);
-            double raw = 0.42 * Sin(rv.PropPhase) + 0.24 * Sin(2.0 * rv.PropPhase)
-                + 0.28 * Sin(rv.CyclePhase) + 0.14 * Sin(2.0 * rv.CyclePhase)
-                + 0.36 * rv.RoarLpState;
+            double raw = rv.IsJet
+                ? (0.30 * Sin(rv.CyclePhase) + 0.14 * Sin(2.0 * rv.CyclePhase)) * (0.90 + 0.10 * Sin(rv.PropPhase))
+                    + 0.62 * rv.RoarLpState
+                : 0.42 * Sin(rv.PropPhase) + 0.24 * Sin(2.0 * rv.PropPhase)
+                    + 0.28 * Sin(rv.CyclePhase) + 0.14 * Sin(2.0 * rv.CyclePhase)
+                    + 0.36 * rv.RoarLpState;
             rv.AirLpState += rv.AirLpAlpha * (raw - rv.AirLpState);
             double sig = rv.AirLpState * rv.Gain;
             ambL += sig * rv.PanL;

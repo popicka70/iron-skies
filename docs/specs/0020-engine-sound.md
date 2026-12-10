@@ -1,7 +1,7 @@
 # 0020 — Engine sound
 
 **Status:** done\
-**Updated:** 2026-12-05\
+**Updated:** 2026-12-10\
 **Area:** audio, aircraft data, tools
 
 ## Goal
@@ -57,3 +57,4 @@ A licensed authentic Jumo 004 recording would be needed to validate its rotor or
 - 2026-12-05 (`44f18a7`) — calibrated to six open references and batched playback.
 - 2026-12-05 (`5aed362`) — added the in-repo comparison and passed all local gates.
 - 2026-12-05 (`6d91fb1`) — added piston exhaust roar and 0020 A/B; both spectral bands improved on all five piston references.
+- 2026-12-10 — enabled fleet-wide procedural showcase soundscape across all 26 flyable aircraft (`EngineAudio.UsesShowcaseSoundscape`, data-driven `FleetSoundscapeProfile` in `SpitfireAudioMath.cs` & `SpitfireSoundscapeSynth.cs`) with 7.7/12.7/20/30 mm gun calibre mapping, unarmed/turret-only suppression, single/twin/tri/quad harmonic & per-engine damage/seizure cues, axial turbojet Jumo 004 whine + efflux roar, fixed-gear hydraulic suppression with oleo roll & brake squeal, tricycle tailwheel suppression, 0 B steady-state allocation (`AllocationProbe`), and bit-identical `spitfire-mk9` output. Verified: 5/5 `run_gates.sh` PASS (1,993 .NET + 633 Python + licenses + destruction `DF8418CF94B7A721`), 5/5 takeoff goldens OK, 4 offline `--record-audio` WAV captures (0 clipped, finite), and `--globe-profile` 3-run median p50 delta `+0.036 ms` on both `p51d-25` and `b17g` (<= +0.15 ms gate).

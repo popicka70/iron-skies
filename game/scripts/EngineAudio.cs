@@ -21,7 +21,7 @@ public sealed partial class EngineAudio : AudioStreamPlayer
 
     /// <summary>Per-aircraft opt-in for the full showcase soundscape (guns, airflow, mechanisms, damage, Doppler).</summary>
     public static bool UsesShowcaseSoundscape(string aircraftId) =>
-        string.Equals(aircraftId, "spitfire-mk9", StringComparison.Ordinal);
+        SpitfireAudioMath.IsShowcaseAircraftId(aircraftId);
 
     private AudioStreamGeneratorPlayback? _playback;
     private EngineSynth? _synth;
@@ -42,14 +42,19 @@ public sealed partial class EngineAudio : AudioStreamPlayer
     private double _noiseFiltered;
 
     // Soundscape read-only edge trackers (preallocated, zero per-frame allocations).
-    private readonly int[] _lastSlotFired = new int[8];
-    private readonly SpitfireAudioMath.GunCalibre[] _slotCalibres = new SpitfireAudioMath.GunCalibre[8];
+    private readonly int[] _lastSlotFired = new int[16];
+    private readonly SpitfireAudioMath.GunCalibre[] _slotCalibres = new SpitfireAudioMath.GunCalibre[16];
+    private readonly double[] _slotPans = new double[16];
     private bool _weaponTrackerInit;
     private int _lastHitTotal;
     private double _lastPlayerHealth = -1.0;
     private SpitfireAudioFrameState _soundscapeState;
     private bool _haveSoundscapeState;
+    private bool _haveSoundscapeEngines;
     private bool _headlessSilent;
+    private int _tailwheelLegIndex = -1;
+    private double _prevGroundSpeedMs;
+    private bool _hasPrevGroundSpeed;
 
     // Optional deterministic WAV recorder (for --record-audio showcase captures; never touches OS audio).
     private FileStream? _wavStream;
@@ -85,9 +90,13 @@ public sealed partial class EngineAudio : AudioStreamPlayer
         _soundscape = null;
         _haveInputs = false;
         _haveSoundscapeState = false;
+        _haveSoundscapeEngines = false;
         _weaponTrackerInit = false;
         _lastHitTotal = 0;
         _lastPlayerHealth = -1.0;
+        _tailwheelLegIndex = -1;
+        _hasPrevGroundSpeed = false;
+        _prevGroundSpeedMs = 0.0;
         string path = $"res://assets/aircraft/{aircraft.Id}/aircraft.json";
         if (legacy || !FileAccess.FileExists(path))
             return;
@@ -119,13 +128,28 @@ public sealed partial class EngineAudio : AudioStreamPlayer
             _shiftAltitudes = shifts;
             _buffer = new Vector2[4096];
 
-            if (allowShowcaseSoundscape && UsesShowcaseSoundscape(aircraft.Id) && engines.Length == 1)
+            if (allowShowcaseSoundscape && UsesShowcaseSoundscape(aircraft.Id) && engines.Length >= 1)
             {
-                _soundscape = new SpitfireSoundscapeSynth(data, diameters, pans, ratedRpms, roarEnabled: !roarOff);
+                SpitfireAudioMath.FleetSoundscapeProfile profile = SpitfireAudioMath.BuildFleetProfile(aircraft, data);
+                _soundscape = new SpitfireSoundscapeSynth(data, diameters, pans, ratedRpms, in profile, roarEnabled: !roarOff);
                 int slotCount = Math.Min(aircraft.Weapons.Length, _slotCalibres.Length);
                 for (int s = 0; s < slotCount; s++)
                 {
-                    _slotCalibres[s] = SpitfireAudioMath.ClassifyGunCalibre(s, aircraft.Weapons[s].Name);
+                    WeaponDefinition w = aircraft.Weapons[s];
+                    _slotCalibres[s] = SpitfireAudioMath.ClassifyGunCalibre(s, w.Name, w.ProjectileMassKg);
+                    _slotPans[s] = SpitfireAudioMath.ComputeWeaponSlotPan(
+                        aircraft.Id, s, w.MuzzleOffsetBody.Y, aircraft.WingSpanM);
+                }
+                if (!profile.IsTricycleGear)
+                {
+                    for (int g = 0; g < aircraft.GearLegs.Length; g++)
+                    {
+                        if (!aircraft.GearLegs[g].Braked)
+                        {
+                            _tailwheelLegIndex = g;
+                            break;
+                        }
+                    }
                 }
             }
             else
@@ -237,33 +261,37 @@ public sealed partial class EngineAudio : AudioStreamPlayer
         }
 
         // 1. Sync weapon shot audio 1:1 to authoritative round spawns (read-only).
+        // Skip cleanly on unarmed / turret-only aircraft with no pilot-fired forward guns.
         WeaponSystem weapons = sim.Weapons;
-        int slots = Math.Min(weapons.SlotCount, _lastSlotFired.Length);
-        if (!_weaponTrackerInit)
+        int slots = _soundscape.Profile.HasForwardGuns ? Math.Min(weapons.SlotCount, _lastSlotFired.Length) : 0;
+        if (slots > 0)
         {
-            for (int s = 0; s < slots; s++)
+            if (!_weaponTrackerInit)
             {
-                _lastSlotFired[s] = weapons.SlotFiredCount(s);
+                for (int s = 0; s < slots; s++)
+                {
+                    _lastSlotFired[s] = weapons.SlotFiredCount(s);
+                }
+                _weaponTrackerInit = true;
             }
-            _weaponTrackerInit = true;
-        }
-        else
-        {
-            for (int s = 0; s < slots; s++)
+            else
             {
-                int now = weapons.SlotFiredCount(s);
-                int deltaShots = now - _lastSlotFired[s];
-                if (deltaShots < 0)
+                for (int s = 0; s < slots; s++)
                 {
+                    int now = weapons.SlotFiredCount(s);
+                    int deltaShots = now - _lastSlotFired[s];
+                    if (deltaShots < 0)
+                    {
+                        _lastSlotFired[s] = now;
+                        continue;
+                    }
+                    int emit = Math.Min(deltaShots, 2); // Cap catch-up on frame hitch to avoid burst stack
+                    for (int k = 0; k < emit; k++)
+                    {
+                        _soundscape.TriggerGunShot(_slotCalibres[s], _slotPans[s]);
+                    }
                     _lastSlotFired[s] = now;
-                    continue;
                 }
-                int emit = Math.Min(deltaShots, 2); // Cap catch-up on frame hitch to avoid burst stack
-                for (int k = 0; k < emit; k++)
-                {
-                    _soundscape.TriggerGunShot(_slotCalibres[s], SpitfireAudioMath.GunPanForSlot(s));
-                }
-                _lastSlotFired[s] = now;
             }
         }
 
@@ -297,20 +325,122 @@ public sealed partial class EngineAudio : AudioStreamPlayer
         _lastPlayerHealth = sim.Health;
 
         // 3. Snapshot read-only flight, mechanism, damage, and propagation state.
-        EngineDefinition engine = _engines[0];
-        double maxMap = Math.Max(engine.MaxManifoldPressureInHg, engine.TakeoffManifoldPressureInHg);
-        double manifold = sim.EngineManifoldPressureAt(0);
-        double load = maxMap > 12 && _soundData[0] is { IsJet: false }
-            ? Math.Clamp((manifold - 12) / (maxMap - 12), 0, 1)
-            : throttle;
-        bool burning = !sim.EngineFailedAt(0) && !sim.EngineFlamedOutAt(0)
-            && !sim.EngineWindmillingAt(0) && sim.State.FuelKg > 0;
-
         FlightTelemetry tel = sim.Telemetry;
+        if (_soundscape.Profile.IsSpitfireShowcase)
+        {
+            EngineDefinition engine = _engines[0];
+            double maxMap = Math.Max(engine.MaxManifoldPressureInHg, engine.TakeoffManifoldPressureInHg);
+            double manifold = sim.EngineManifoldPressureAt(0);
+            double load = maxMap > 12 && _soundData[0] is { IsJet: false }
+                ? Math.Clamp((manifold - 12) / (maxMap - 12), 0, 1)
+                : throttle;
+            bool burning = !sim.EngineFailedAt(0) && !sim.EngineFlamedOutAt(0)
+                && !sim.EngineWindmillingAt(0) && sim.State.FuelKg > 0;
+
+            _soundscapeState = new SpitfireAudioFrameState(
+                Rpm: sim.EngineRpmAt(0),
+                Load: load,
+                ManifoldInHg: manifold,
+                SpeedMs: tel.SpeedMs,
+                AltitudeM: sim.State.Position.Z,
+                DensityKgM3: tel.DensityKgM3,
+                Mach: tel.Mach,
+                CriticalMach: sim.Definition.CriticalMach,
+                LoadFactorG: tel.LoadFactorG,
+                DynamicPressurePa: tel.DynamicPressurePa,
+                BuffetIntensity: tel.BuffetIntensity,
+                EngineDamage: sim.Damage.EngineDamageAt(0),
+                FireIntensity: sim.Damage.Fire,
+                CoolantC: sim.CoolantC,
+                Burning: burning,
+                Feathered: sim.EngineFeatheredAt(0),
+                EngineSeized: sim.Damage.EngineSeized,
+                OnGround: tel.OnGround,
+                CockpitView: cockpit,
+                CanopyOpenFraction: canopyOpenFraction,
+                GearPosition: sim.GearPosition,
+                FlapPosition: sim.FlapPosition,
+                ShiftAltitudeM: _shiftAltitudes[0],
+                AircraftPos: sim.State.Position,
+                AircraftVel: sim.State.VelocityEnu,
+                ListenerPos: listenerPosEnu,
+                ListenerVel: listenerVelEnu,
+                ListenerRight: listenerRightEnu);
+            _haveSoundscapeEngines = false;
+            _haveSoundscapeState = true;
+            return;
+        }
+
+        // Fleet multi-engine / jet / single-engine showcase snapshot (zero allocations).
+        double rpmSum = 0.0;
+        double loadSum = 0.0;
+        double mapSum = 0.0;
+        double maxDamage = 0.0;
+        double maxCoolant = 0.0;
+        bool anyBurning = false;
+        bool anySeized = sim.Damage.EngineSeized;
+        bool allFeathered = true;
+        int engineCount = _engines.Length;
+        for (int i = 0; i < engineCount; i++)
+        {
+            EngineDefinition eng = _engines[i];
+            double maxMap = Math.Max(eng.MaxManifoldPressureInHg, eng.TakeoffManifoldPressureInHg);
+            double manifold = sim.EngineManifoldPressureAt(i);
+            double load = maxMap > 12 && _soundData[i] is { IsJet: false }
+                ? Math.Clamp((manifold - 12) / (maxMap - 12), 0, 1)
+                : throttle;
+            bool burning = !sim.EngineFailedAt(i) && !sim.EngineFlamedOutAt(i)
+                && !sim.EngineWindmillingAt(i) && sim.State.FuelKg > 0;
+            bool feathered = sim.EngineFeatheredAt(i);
+            double dmg = sim.Damage.EngineDamageAt(i);
+            double rpm = sim.EngineRpmAt(i);
+            double coolant = sim.EngineCoolantAt(i);
+
+            if (_inputs is not null && i < _inputs.Length)
+            {
+                _inputs[i] = new EngineSoundInput(rpm, load, dmg, burning, feathered, _shiftAltitudes[i], manifold);
+            }
+
+            rpmSum += rpm;
+            loadSum += load;
+            mapSum += manifold;
+            if (dmg > maxDamage) maxDamage = dmg;
+            if (coolant > maxCoolant) maxCoolant = coolant;
+            if (burning) anyBurning = true;
+            if (sim.EngineFailedAt(i) || sim.Damage.EngineSeizedFor(i)) anySeized = true;
+            if (!feathered) allFeathered = false;
+        }
+
+        double brakeFraction = 0.0;
+        if (tel.OnGround && tel.SpeedMs > 1.2)
+        {
+            if (_hasPrevGroundSpeed)
+            {
+                double decelProxy = _prevGroundSpeedMs - tel.SpeedMs;
+                if (decelProxy > 0.03)
+                {
+                    brakeFraction = Math.Clamp((decelProxy - 0.03) / 0.14, 0.0, 1.0);
+                }
+            }
+            _prevGroundSpeedMs = tel.SpeedMs;
+            _hasPrevGroundSpeed = true;
+        }
+        else
+        {
+            _hasPrevGroundSpeed = false;
+        }
+
+        double tailwheelLoad = 0.0;
+        if (_tailwheelLegIndex >= 0 && _tailwheelLegIndex < sim.GearLegCount && tel.OnGround)
+        {
+            double refLoadN = Math.Max(1000.0, sim.Definition.MassKg * 1.5);
+            tailwheelLoad = Math.Clamp(sim.LastGearNormalLoadAt(_tailwheelLegIndex) / refLoadN, 0.0, 1.0);
+        }
+
         _soundscapeState = new SpitfireAudioFrameState(
-            Rpm: sim.EngineRpmAt(0),
-            Load: load,
-            ManifoldInHg: manifold,
+            Rpm: rpmSum / engineCount,
+            Load: loadSum / engineCount,
+            ManifoldInHg: mapSum / engineCount,
             SpeedMs: tel.SpeedMs,
             AltitudeM: sim.State.Position.Z,
             DensityKgM3: tel.DensityKgM3,
@@ -319,12 +449,12 @@ public sealed partial class EngineAudio : AudioStreamPlayer
             LoadFactorG: tel.LoadFactorG,
             DynamicPressurePa: tel.DynamicPressurePa,
             BuffetIntensity: tel.BuffetIntensity,
-            EngineDamage: sim.Damage.EngineDamageAt(0),
+            EngineDamage: maxDamage,
             FireIntensity: sim.Damage.Fire,
-            CoolantC: sim.CoolantC,
-            Burning: burning,
-            Feathered: sim.EngineFeatheredAt(0),
-            EngineSeized: sim.Damage.EngineSeized,
+            CoolantC: maxCoolant,
+            Burning: anyBurning,
+            Feathered: allFeathered,
+            EngineSeized: anySeized,
             OnGround: tel.OnGround,
             CockpitView: cockpit,
             CanopyOpenFraction: canopyOpenFraction,
@@ -335,7 +465,10 @@ public sealed partial class EngineAudio : AudioStreamPlayer
             AircraftVel: sim.State.VelocityEnu,
             ListenerPos: listenerPosEnu,
             ListenerVel: listenerVelEnu,
-            ListenerRight: listenerRightEnu);
+            ListenerRight: listenerRightEnu,
+            BrakeFraction: brakeFraction,
+            TailwheelLoadFraction: tailwheelLoad);
+        _haveSoundscapeEngines = _inputs is not null;
         _haveSoundscapeState = true;
     }
 
@@ -401,13 +534,20 @@ public sealed partial class EngineAudio : AudioStreamPlayer
             return;
         }
 
-        // Showcase soundscape path (Spitfire LF Mk IX).
+        // Showcase soundscape path (all 26 fleet aircraft; Spitfire LF Mk IX bit-identical).
         if (_soundscape is { } soundscape && _buffer is { } ssBuffer)
         {
             long started = _profileMs is null ? 0 : Stopwatch.GetTimestamp();
             if (_haveSoundscapeState)
             {
-                soundscape.SetState(_soundscapeState, delta);
+                if (!soundscape.Profile.IsSpitfireShowcase && _haveSoundscapeEngines && _inputs is { } ssInputs)
+                {
+                    soundscape.SetState(_soundscapeState, ssInputs, delta);
+                }
+                else
+                {
+                    soundscape.SetState(_soundscapeState, delta);
+                }
             }
 
             // Deterministic WAV capture driven directly by simulation frame delta when --record-audio is active.
