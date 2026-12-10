@@ -35,6 +35,7 @@ internal sealed class WeatherVisualController
     private WeatherVisualParams _latestVisual;
     private bool _hasAppliedOnce;
     private bool _wasClearBaseline = true;
+    private bool _wasCloudShadowActive;
     private Vector3 _prevCamPos;
     private bool _hasPrevCamPos;
     private double _lastWindSpeed = double.NaN;
@@ -127,11 +128,15 @@ internal sealed class WeatherVisualController
         GraphicsQualityPreset currentPreset = GameSettings.GraphicsQuality;
         bool qualityChanged = _lastQualityPreset != currentPreset;
 
+        bool cloudShadowCandidate = sample.TotalCloudCoverage > CloudShadowModel.MinCloudCoverage;
+
         if (!force
             && _hasAppliedOnce
             && !preset.HasRegions
             && visual.IsClearCalmBaseline
             && _wasClearBaseline
+            && !cloudShadowCandidate
+            && !_wasCloudShadowActive
             && !celestialTickDue
             && !qualityChanged)
         {
@@ -260,6 +265,21 @@ internal sealed class WeatherVisualController
                 _forests?.SetWind(sample.WindSpeedMs, sample.WindDirectionDeg, sample.TurbulenceIntensity);
             }
         }
+
+        float cloudBaseM = sample.LowestCloudBaseMslM > 0.0
+            ? (float)sample.LowestCloudBaseMslM
+            : CloudShadowModel.DefaultCloudBaseMeters;
+        _terrain.SetCloudShadows(
+            (float)sample.TotalCloudCoverage,
+            atmo.SunElevationDegrees,
+            sunDir,
+            (float)sample.WindSpeedMs,
+            (float)sample.WindDirectionDeg,
+            cloudBaseM,
+            simTimeSec,
+            force: force);
+        _wasCloudShadowActive = cloudShadowCandidate
+            && atmo.SunElevationDegrees > CloudShadowModel.MinSunElevationDeg;
 
         Vector3 camPos = camera.GlobalPosition;
         Vector3 camVel = Vector3.Zero;
