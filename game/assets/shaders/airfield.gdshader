@@ -26,10 +26,24 @@ uniform sampler2D ortho_tex : source_color, filter_linear_mipmap_anisotropic, re
 uniform vec4 ortho_rect = vec4(-20000.0, -20000.0, 40000.0, 40000.0);
 uniform float ortho_enabled = 0.0;
 
+// Weather-reactive wet surface, puddles, ripples & snow dusting (0 = dry baseline invariant).
+uniform float weather_wetness = 0.0;
+uniform float weather_puddles = 0.0;
+uniform float weather_ripples = 0.0;
+uniform float weather_snow = 0.0;
+uniform float weather_flash = 0.0;
+uniform float weather_time = 0.0;
+uniform float weather_night = 0.0;
+uniform vec3 weather_sun_dir = vec3(-0.426, 0.669, 0.609);
+uniform vec3 weather_sky_horizon : source_color = vec3(0.68, 0.76, 0.84);
+uniform vec3 weather_sky_top : source_color = vec3(0.15, 0.32, 0.62);
+uniform vec3 weather_sun_color : source_color = vec3(1.0, 1.0, 1.0);
+
 varying vec2 metric_uv;
 varying vec2 enu_pos;
 varying vec3 world_pos;
 varying vec3 v_flags;
+varying vec3 v_world_nrm;
 
 float hash12(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -64,6 +78,47 @@ void vertex() {
     enu_pos = UV2;
     v_flags = COLOR.rgb;
     world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+    v_world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
+
+// Multi-scale concentric raindrop ring gradient in metric runway coordinates.
+// Uses a 2x2 neighborhood across two incommensurate raindrop scales (~20-35 cm rings)
+// so impacts expand seamlessly across cell borders without clipping or oversized rings.
+vec2 compute_rain_ripples(vec2 pos_m, float t) {
+    vec2 grad = vec2(0.0);
+    for (int layer = 0; layer < 2; layer++) {
+        float scale = (layer == 0) ? 1.50 : 2.65;
+        float speed = (layer == 0) ? 1.35 : 1.90;
+        vec2 uv = pos_m * scale + vec2(float(layer) * 23.7, float(layer) * 11.3);
+        vec2 base_cell = floor(uv);
+        vec2 local_f = fract(uv);
+        vec2 step_dir = vec2(local_f.x < 0.5 ? -1.0 : 1.0, local_f.y < 0.5 ? -1.0 : 1.0);
+
+        for (int iy = 0; iy < 2; iy++) {
+            for (int ix = 0; ix < 2; ix++) {
+                vec2 cell = base_cell + vec2(ix == 0 ? 0.0 : step_dir.x, iy == 0 ? 0.0 : step_dir.y);
+                float seed = hash12(cell + vec2(float(layer) * 7.1, 13.7));
+                float raw_phase = t * speed + seed;
+                float cycle = floor(raw_phase);
+                float phase = fract(raw_phase);
+                vec2 drop_off = vec2(
+                    hash12(cell + vec2(cycle * 17.3, 5.1)),
+                    hash12(cell + vec2(3.7, cycle * 29.7))
+                ) * 0.74 + 0.13;
+                vec2 d = (cell + drop_off) - uv;
+                float r = length(d);
+                float ring_r = phase * 0.72;
+                float wave_dist = r - ring_r;
+                float env = exp(-abs(wave_dist) * 13.0)
+                    * (1.0 - phase) * (1.0 - phase * 0.35)
+                    * smoothstep(0.0, 0.08, phase)
+                    * (1.0 - smoothstep(0.38, 0.80, r));
+                float wave = sin(wave_dist * 30.0) * env;
+                grad += (d / max(r, 1e-4)) * wave * (layer == 0 ? 0.58 : 0.42);
+            }
+        }
+    }
+    return grad;
 }
 
 void fragment() {
@@ -118,6 +173,9 @@ void fragment() {
     float surf_rough = 0.88;
     float surf_metal = 0.0;
     vec2 slope = vec2(0.0);
+    float surf_joint = 0.0;
+    float surf_rut = 0.0;
+    float surf_steel = 0.0;
 
     // Broad, natural runway touchdown & wheel-track envelope (active on runway, not apron).
     float runway_body = (1.0 - is_apron) * smoothstep(0.0, 24.0, along)
@@ -170,6 +228,7 @@ void fragment() {
         float jy = 1.0 - smoothstep(0.010, 0.010 + j_width, dist_jy - j_wobble);
         float joint_wear = 0.55 + 0.45 * mid_n;
         float joint = max(jx, jy) * mid_aa * joint_wear;
+        surf_joint = joint;
 
         surf_col = mix(surf_col, vec3(0.065, 0.062, 0.056), joint * 0.55);
         // Dust and sparse grass tufts collecting in outer-slab joints.
@@ -197,6 +256,7 @@ void fragment() {
         float lane_var = hash12(vec2(lane_id, 3.1));
         float lane_seam = (1.0 - smoothstep(0.012, 0.012 + max(0.025, footprint * 0.85),
             min(lane_f, 1.0 - lane_f) * 3.8)) * mid_aa;
+        surf_joint = lane_seam;
 
         vec3 dark_tar = vec3(0.082, 0.085, 0.088);
         vec3 worn_tar = vec3(0.142, 0.145, 0.140);
@@ -244,6 +304,7 @@ void fragment() {
         ) * (0.40 + 0.60 * streak_n);
         float apron_dirt = is_apron * smoothstep(0.28, 0.74, macro_n) * 0.68;
         float dirt_wear = clamp(rut_tracks * (0.45 + 0.55 * td_zone) + apron_dirt, 0.0, 0.85);
+        surf_rut = clamp(rut_tracks, 0.0, 1.0);
         surf_col = mix(surf_col, earth_col, dirt_wear);
         surf_col = mix(surf_col, vec3(0.055, 0.048, 0.036), oil_stain * 0.52);
 
@@ -387,6 +448,8 @@ void fragment() {
 
         // Subtle dusty-steel metallic sheen (stronger in scoured wear lanes, matte on mud).
         float clean_steel = (1.0 - hole_or_seam) * (1.0 - mud_patch * 0.76) * (1.0 - oil_stain * 0.5);
+        surf_joint = max(hole_or_seam, seam_x * 0.45);
+        surf_steel = clean_steel;
         float far_metal = clamp(0.08 + 0.08 * centre_corridor - 0.05 * mud_patch, 0.02, 0.16);
         surf_metal = mix(far_metal, 0.20 * clean_steel, psp_detail);
         surf_rough = clamp(
@@ -455,10 +518,283 @@ void fragment() {
     float final_rough = mix(0.96, surf_rough, deck_blend);
     float final_metal = mix(0.0, surf_metal, deck_blend);
 
+    float final_spec = mix(0.30, 0.46, deck_blend);
+    vec2 final_slope = slope * deck_blend;
+    vec3 wx_emission = vec3(0.0);
+    vec3 wx_normal_w = vec3(0.0);
+    bool has_wx_normal = false;
+
+    // ---- WEATHER-REACTIVE WETNESS, PUDDLES, RIPPLES & WINTER SNOW DUSTING ----
+    // Strictly bypassed when weather_wetness <= 0.001 && weather_snow <= 0.001 so calm/clear/desert
+    // runs stay 100% bit-identical to the dry baseline.
+    if (weather_wetness > 0.001 || weather_snow > 0.001) {
+        vec3 base_up_w = normalize(v_world_nrm);
+        vec3 ref_axis = abs(base_up_w.y) < 0.92 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+        vec3 t_w = normalize(cross(ref_axis, base_up_w));
+        vec3 b_w = normalize(cross(base_up_w, t_w));
+        vec3 view_dir = normalize(CAMERA_POSITION_WORLD - world_pos);
+        float dist_fade = 1.0 - smoothstep(450.0, 1500.0, cam_dist);
+
+        float puddle_mask = 0.0;
+        vec2 ripple_grad = vec2(0.0);
+
+        if (weather_wetness > 0.001) {
+            float wet_surface = weather_wetness * mix(0.55, 1.0, deck_blend);
+
+            // Multi-scale domain-warped organic drainage basins (zero grid tiling at any altitude).
+            vec2 p_warp = vec2(broad_n - 0.5, macro_n - 0.5) * 6.5;
+            float basin_macro = fbm3((p + p_warp) * 0.022 + vec2(9.4, 21.7));
+            float basin_med = fbm3((p + p_warp * 0.4) * 0.085 + vec2(31.2, 5.8));
+            float basin_fine = value_noise(p * 0.36 + vec2(14.7, 38.3));
+            float puddle_h = basin_macro * 0.52 + basin_med * 0.34 + basin_fine * 0.14;
+
+            float hard_deck = 1.0;
+            if (surface_type == 0) {
+                // Concrete: pools in worn wheel tracks, subtle slab hollows, and along 4.5 m joints.
+                float edge_drain = smoothstep(4.0, max(5.0, runway_half_width - 2.0), abs_x) * 0.05;
+                puddle_h += track_band * 0.09 + surf_joint * 0.15 + edge_drain + is_apron * 0.04;
+            } else if (surface_type == 1) {
+                // Tarmac: longitudinal wheel-track depressions and subtle macadam sags.
+                float edge_drain = smoothstep(5.0, max(6.0, runway_half_width - 2.0), abs_x) * 0.05;
+                puddle_h += track_band * 0.13 + surf_joint * 0.09 + edge_drain + is_apron * 0.04;
+            } else if (surface_type == 2) {
+                // Grass: strictly localized to compacted muddy wheel ruts — never a glassy sheet on turf.
+                hard_deck = 0.08;
+                puddle_h = puddle_h * 0.52 + surf_rut * 0.48 - 0.18;
+            } else {
+                // SommerfeldTrack / PSP: muddy hollows & perforated channels gleam between steel ribs.
+                puddle_h += track_band * 0.09 + surf_joint * 0.17 - surf_steel * 0.06 * (1.0 - weather_puddles * 0.45);
+            }
+
+            float p_thresh = mix(0.84, 0.50, weather_puddles);
+            float puddle_raw = smoothstep(p_thresh - 0.055, p_thresh + 0.045, puddle_h);
+            float puddle_area = (surface_type == 2)
+                ? deck_blend * smoothstep(0.28, 0.72, surf_rut) * weather_puddles
+                : mix(shoulder_w * 0.16, 1.0, deck_blend) * smoothstep(0.02, 0.14, weather_puddles);
+            puddle_mask = clamp(puddle_raw * puddle_area, 0.0, 1.0);
+
+            // Wet porosity darkening & surface-specific moisture tint.
+            vec3 wet_darken = vec3(0.46, 0.47, 0.50);
+            float damp_rough_target = 0.28;
+            float puddle_rough_target = 0.055;
+            if (surface_type == 1) {
+                wet_darken = vec3(0.42, 0.43, 0.46);
+                damp_rough_target = 0.23;
+                puddle_rough_target = 0.045;
+            } else if (surface_type == 2) {
+                wet_darken = vec3(0.58, 0.63, 0.56);
+                damp_rough_target = 0.76;
+                puddle_rough_target = 0.34;
+            } else if (surface_type == 3) {
+                // Saturate Normandy ochre clay/earth into dark wet muddy brown-slate.
+                wet_darken = vec3(0.46, 0.43, 0.40);
+                damp_rough_target = mix(0.38, 0.21, surf_steel);
+                puddle_rough_target = 0.065;
+                final_metal = mix(final_metal, min(final_metal + 0.06 * surf_steel, 0.28), wet_surface * deck_blend);
+            }
+
+            // Markings darken more modestly than raw concrete/asphalt so runway cues stay readable.
+            vec3 eff_darken = mix(wet_darken, vec3(0.70, 0.71, 0.73), paint * 0.75);
+            final_col *= mix(vec3(1.0), eff_darken, wet_surface);
+            final_col *= mix(1.0, 0.72, puddle_mask * hard_deck);
+
+            // Damp matte-sheen -> mirror-smooth standing water roughness.
+            final_rough = mix(final_rough, damp_rough_target, wet_surface * mix(0.35, 1.0, deck_blend));
+            final_rough = mix(final_rough, puddle_rough_target, puddle_mask);
+            final_spec = mix(final_spec, 0.68, puddle_mask * hard_deck);
+            final_metal *= 1.0 - puddle_mask * 0.85;
+
+            // Standing water levels out underlying aggregate / slab micro-relief.
+            final_slope *= 1.0 - puddle_mask * 0.90;
+
+            // Animated concentric raindrop ripples strictly inside pooled puddle regions.
+            if (puddle_mask > 0.15 && weather_ripples > 0.001 && cam_dist < 90.0) {
+                float ripple_fade = (1.0 - smoothstep(18.0, 74.0, cam_dist))
+                    * (1.0 - smoothstep(0.045, 0.22, footprint))
+                    * smoothstep(0.15, 0.42, puddle_mask);
+                if (ripple_fade > 0.001) {
+                    ripple_grad = compute_rain_ripples(p, weather_time) * weather_ripples * ripple_fade;
+                    float ripple_amp = length(ripple_grad);
+                    final_rough = clamp(final_rough + ripple_amp * 0.06, 0.04, 0.96);
+                }
+            }
+
+            // World-space perturbed water normal (supports both flat mode and curved --globe).
+            vec2 n_pert = final_slope * 0.32 + ripple_grad * 0.20;
+            vec3 surf_nrm_w = normalize(base_up_w + t_w * n_pert.x + b_w * n_pert.y);
+            wx_normal_w = surf_nrm_w;
+            has_wx_normal = (length(ripple_grad) > 1e-4);
+
+            // Physically based Schlick Fresnel sky, sun/moon, and lightning puddle reflections.
+            float ndotv = clamp(dot(surf_nrm_w, view_dir), 0.001, 1.0);
+            float fresnel = 0.02 + 0.98 * pow(1.0 - ndotv, 4.2);
+            vec3 refl_dir = reflect(-view_dir, surf_nrm_w);
+            float refl_up = clamp(dot(refl_dir, base_up_w), 0.0, 1.0);
+
+            vec3 sky_refl = mix(weather_sky_horizon, weather_sky_top, pow(refl_up, 0.46));
+            float cloud_mottle = value_noise(
+                refl_dir.xz / max(refl_up + 0.22, 0.22) * 1.4
+                + vec2(weather_time * 0.008, -weather_time * 0.005));
+            sky_refl *= 0.84 + 0.28 * cloud_mottle;
+
+            vec3 sun_n = normalize(weather_sun_dir);
+            float sun_align = max(dot(refl_dir, sun_n), 0.0);
+            float ripple_sparkle = 1.0 + clamp(length(ripple_grad) * 1.6, 0.0, 0.45);
+            float sun_glint = (pow(sun_align, 210.0) * 1.35 + pow(sun_align, 26.0) * 0.14)
+                * (1.0 - 0.55 * weather_night) * ripple_sparkle;
+            vec3 glint_col = weather_sun_color * sun_glint;
+            vec3 flash_refl = vec3(0.76, 0.86, 1.00) * weather_flash * (0.45 + 0.85 * fresnel);
+
+            float refl_w = puddle_mask * hard_deck * clamp(0.18 + 0.82 * fresnel, 0.0, 0.94);
+            float damp_sheen = wet_surface * deck_blend * (1.0 - puddle_mask) * hard_deck
+                * pow(1.0 - ndotv, 3.8) * 0.30;
+            // Subtle sky-highlight sparkle on concentric raindrop ripple crests inside puddles.
+            float ripple_rim = clamp(length(ripple_grad) * 0.55, 0.0, 0.24) * puddle_mask * hard_deck;
+
+            final_col *= 1.0 - refl_w * 0.50;
+            wx_emission += (
+                sky_refl * (refl_w * 0.94 + damp_sheen + ripple_rim * (0.45 + 0.55 * fresnel))
+                + (glint_col + flash_refl) * (refl_w + damp_sheen * 0.45)
+            ) * dist_fade;
+
+            // Rainy Night Reflection Bonus: restrained warm amber-orange gooseneck flare glints &
+            // threshold/stop-bar specular streaks along wet runway edges and puddles (strictly
+            // localized to lit flare pots so unlit corners and dark shoulders stay pitch-dark).
+            if (weather_night > 0.01) {
+                float wet_flare_gain = (0.14 * wet_surface * deck_blend + 0.86 * puddle_mask)
+                    * mix(0.18, 1.0, hard_deck);
+                if (is_apron < 0.5 && along >= -35.0 && along <= runway_length + 30.0) {
+                    float nearest_a = clamp(round(along / 60.0) * 60.0, 60.0, max(60.0, runway_length - 60.0));
+                    float dx_flare = abs(abs_x - (runway_half_width + 2.8));
+                    float da_flare = abs(along - nearest_a);
+                    float flicker = 0.85 + 0.15 * sin(
+                        weather_time * 7.2 + nearest_a * 0.43 + hash12(vec2(nearest_a, sign(across))) * 6.28);
+
+                    // Tight warm reflection pool beside each flare pot + grazing specular streak on outer wet deck.
+                    float flare_near = exp(-dx_flare * 0.34) * exp(-da_flare * 0.18);
+                    float flare_corridor = exp(-pow((abs_x - (runway_half_width - 2.6)) / 4.4, 2.0))
+                        * exp(-da_flare * 0.085) * (0.28 + 0.72 * fresnel);
+                    // Subtle secondary amber shimmer strictly inside standing puddles along main tyre lanes.
+                    float tyre_echo = exp(-pow((abs_x - 3.6) / 4.2, 2.0))
+                        * exp(-da_flare * 0.070) * puddle_mask * (0.20 + 0.65 * fresnel) * 0.14;
+                    float on_runway_span = smoothstep(24.0, 52.0, along)
+                        * (1.0 - smoothstep(runway_length - 52.0, runway_length - 24.0, along));
+
+                    vec3 amber_flare = vec3(1.00, 0.40, 0.07);
+                    wx_emission += amber_flare
+                        * (flare_near * 0.46 + flare_corridor * 0.28 + tyre_echo)
+                        * on_runway_span * wet_flare_gain * flicker * ripple_sparkle * weather_night * dist_fade;
+
+                    // Green south approach threshold bar & red far stop bar reflections.
+                    float in_bar_x = 1.0 - smoothstep(runway_half_width + 1.5, runway_half_width + 6.0, abs_x);
+                    float thresh_g = exp(-abs(along + 2.0) * 0.16) * in_bar_x;
+                    float stop_r = exp(-abs(along - runway_length) * 0.14) * in_bar_x;
+                    wx_emission += (vec3(0.10, 0.94, 0.28) * thresh_g * 0.34
+                        + vec3(0.98, 0.10, 0.06) * stop_r * 0.38)
+                        * wet_flare_gain * (0.45 + 0.55 * fresnel) * ripple_sparkle * weather_night * dist_fade;
+                } else if (is_apron >= 0.5) {
+                    // Dim discrete blue dispersal marker glint right beside Bay 0/Bay 1 corner lamps only.
+                    float dx_blue = abs(across + (runway_half_width + 9.0));
+                    float d_bay0 = min(abs(along - 64.0), abs(along - 166.0));
+                    float d_bay1 = min(abs(along - 474.0), abs(along - 586.0));
+                    float d_marker = min(d_bay0, d_bay1);
+                    float blue_pool = exp(-dx_blue * 0.38) * exp(-d_marker * 0.18)
+                        * puddle_mask * (0.30 + 0.70 * fresnel);
+                    wx_emission += vec3(0.12, 0.36, 0.95) * blue_pool * 0.14 * weather_night * dist_fade;
+                }
+            }
+        }
+
+        // ---- WINTER SNOW DUSTING (shoulders, apron perimeters, patchy joints & windblown drifts) ----
+        if (weather_snow > 0.001) {
+            // Organic feathered skirt mask so snowbanks melt naturally into the surrounding winter verge
+            // instead of ending in a straight hard white border against the outer terrain mesh.
+            float skirt_noise = (broad_n - 0.5) * 0.42 + (macro_n - 0.5) * 0.24 + (mid_n - 0.5) * 0.14;
+            float skirt_fade = smoothstep(0.14, 0.82, shoulder_w + skirt_noise);
+
+            // Anisotropic windblown snow drifts angled gently across the runway.
+            float drift_macro = fbm3(vec2(across * 0.044 + along * 0.016, along * 0.014) + vec2(4.1, 13.7));
+            float drift_med = fbm3(vec2(across * 0.11 + along * 0.045, along * 0.04) + vec2(27.4, 9.1));
+            float drift_fine = fbm3(vec2(across * 0.24 + along * 0.09, along * 0.09) + vec2(19.3, 6.2));
+            float drift_field = drift_macro * 0.52 + drift_med * 0.30 + drift_fine * 0.18;
+
+            // Plowed / wind-piled snowbanks concentrated along the runway & apron shoulders (deck_w < 0.88),
+            // breaking up organically into patchy drifts on the outer grassy verge.
+            float inner_berm = (1.0 - smoothstep(0.55, 0.90, deck_w + (macro_n - 0.5) * 0.16))
+                * smoothstep(0.20, 0.72, shoulder_w + (macro_n - 0.5) * 0.20);
+            float outer_verge_patches = (1.0 - deck_blend) * skirt_fade
+                * smoothstep(0.28, 0.72, drift_macro * 0.65 + mid_n * 0.35);
+            float shoulder_snow = clamp(
+                inner_berm * (0.68 + 0.32 * drift_med) + outer_verge_patches * 0.72,
+                0.0, 0.94);
+
+            float deck_snow = 0.0;
+            if (is_apron >= 0.5) {
+                // Apron perimeter banks + patchy windblown drifts outside parked/oiled areas.
+                float apron_drift = smoothstep(0.46, 0.80, drift_field) * (1.0 - oil_stain * 0.72) * 0.56;
+                float apron_joint = surf_joint * smoothstep(0.36, 0.76, drift_field) * 0.46;
+                deck_snow = max(apron_drift, apron_joint);
+            } else if (surface_type == 2) {
+                // Grass strip: snow blankets rolled turf while compacted muddy wheel tracks cut through.
+                float turf_snow = smoothstep(0.26, 0.70, drift_field) * (0.82 - surf_rut * 0.58);
+                deck_snow = turf_snow;
+            } else {
+                // Paved / PSP runway: snow drifts encroach irregularly from outer shoulders and pack
+                // into windblown patches of joints/seams, while the swept central strip stays dark & readable.
+                float edge_encroach = smoothstep(runway_half_width * 0.46, runway_half_width - 0.3, abs_x);
+                float edge_drift = edge_encroach * smoothstep(0.28, 0.70, drift_field) * 0.82;
+                float cross_wisps = smoothstep(0.60, 0.86, drift_field)
+                    * (1.0 - tyre_wear * 0.70) * (1.0 - track_band * 0.45) * 0.28;
+                // Break up joint/seam snow organically so tarmac lanes never read as solid white stripes.
+                float joint_gate = smoothstep(0.40, 0.80, drift_field)
+                    * (surface_type == 1 ? (0.14 + 0.52 * edge_encroach) : (0.26 + 0.50 * edge_encroach));
+                float joint_snow = surf_joint * (surface_type == 3 ? 0.58 : 0.70) * joint_gate;
+                deck_snow = max(max(edge_drift, cross_wisps), joint_snow);
+            }
+
+            float raw_snow = max(shoulder_snow, deck_snow * deck_blend);
+            // Smooth onset from snow cover strength; rain puddles melt loose snow.
+            float snow_mask = clamp(raw_snow * weather_snow * 1.12, 0.0, 0.94) * (1.0 - puddle_mask * 0.75);
+            // Keep runway markings partially legible through light windblown powder.
+            snow_mask *= 1.0 - paint * 0.38 * deck_blend;
+
+            if (snow_mask > 0.001) {
+                // Natural textured winter snow (cool blue-grey shadows, soft wind-sculpted highlights,
+                // slight slushy earth tint where thin powder meets the outer shoulder).
+                float drift_tex = clamp(0.35 + 0.40 * drift_fine + 0.25 * fine_n, 0.0, 1.0);
+                vec3 snow_col = mix(vec3(0.54, 0.60, 0.69), vec3(0.76, 0.79, 0.84), drift_tex);
+                vec3 sky_tint = clamp(weather_sky_horizon * 1.12 + vec3(0.18), vec3(0.55), vec3(1.08));
+                snow_col *= mix(vec3(1.0), sky_tint, 0.26);
+                // Subtle slushy grime right along the plowed runway-edge transition.
+                float edge_slush = (1.0 - smoothstep(0.0, 0.55, snow_mask)) * deck_blend * 0.30;
+                snow_col = mix(snow_col, final_col * 1.35 + vec3(0.10, 0.11, 0.12), edge_slush);
+
+                final_col = mix(final_col, snow_col, snow_mask);
+                final_rough = mix(final_rough, 0.80 + (fine_n - 0.5) * 0.12, snow_mask);
+                final_metal *= 1.0 - snow_mask;
+                final_spec = mix(final_spec, 0.28, snow_mask);
+                wx_emission *= 1.0 - snow_mask * 0.90;
+                // Subtle snow drift wind-ripple micro-relief.
+                final_slope = mix(final_slope, vec2(drift_fine - 0.5, fine_n - 0.5) * 0.16, snow_mask);
+                // Brief winter-storm lightning bounce off snowbanks.
+                if (weather_flash > 0.001) {
+                    wx_emission += snow_col * weather_flash * 0.18 * snow_mask * dist_fade;
+                }
+            }
+        }
+    }
+
     // Perturb vertex normal in view space (preserves draped hill slope and fades
     // cleanly across the outer shoulder to match the bare terrain chunks).
-    vec2 final_slope = slope * deck_blend;
-    if (dot(final_slope, final_slope) > 1e-6) {
+    if (has_wx_normal) {
+        vec3 n_view = normalize((VIEW_MATRIX * vec4(wx_normal_w, 0.0)).xyz);
+        if (dot(final_slope, final_slope) > 1e-6) {
+            vec3 slope_v = (VIEW_MATRIX * vec4(final_slope.x, 0.0, -final_slope.y, 0.0)).xyz;
+            NORMAL = normalize(n_view + slope_v * 0.35);
+        } else {
+            NORMAL = n_view;
+        }
+    } else if (dot(final_slope, final_slope) > 1e-6) {
         vec3 slope_v = (VIEW_MATRIX * vec4(final_slope.x, 0.0, -final_slope.y, 0.0)).xyz;
         NORMAL = normalize(NORMAL + slope_v);
     }
@@ -466,5 +802,8 @@ void fragment() {
     ALBEDO = final_col;
     ROUGHNESS = final_rough;
     METALLIC = final_metal;
-    SPECULAR = mix(0.30, 0.46, deck_blend);
+    SPECULAR = final_spec;
+    if (dot(wx_emission, wx_emission) > 1e-8) {
+        EMISSION = wx_emission;
+    }
 }
