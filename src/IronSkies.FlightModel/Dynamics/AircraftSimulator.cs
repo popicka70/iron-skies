@@ -79,8 +79,16 @@ public sealed class AircraftSimulator
     private readonly FuelMassModel? _fuelMassModel;
     private readonly double[] _lastGearCompressionM;
     private readonly double[] _lastGearNormalLoadN;
+    private readonly bool[] _gearLegCollapsed;
+    private readonly double[] _gearLegPeakLoadN;
+    private readonly bool[] _propStruck;
+    private readonly AirframeContactModel _contactModel;
     private readonly bool _hasRetractableGear;
     private readonly bool _hasFixedGear;
+    private bool _wasOnGround;
+    private bool _wasOnGear;
+    private bool _hasBeenOnGround;
+    private bool _hasLiftedOff;
     private double _flapPosition;
     private double _gearPosition = 1.0;
 
@@ -388,6 +396,25 @@ public sealed class AircraftSimulator
     public double LastGearNormalLoadAt(int index) =>
         (uint)index < (uint)_lastGearNormalLoadN.Length ? _lastGearNormalLoadN[index] : 0.0;
 
+    /// <summary>True when landing-gear leg <paramref name="legIndex"/> has structurally collapsed (spec 0027 phase 3).</summary>
+    public bool IsGearLegCollapsed(int legIndex) =>
+        (uint)legIndex < (uint)_gearLegCollapsed.Length && _gearLegCollapsed[legIndex];
+
+    /// <summary>True when at least one landing-gear leg has collapsed.</summary>
+    public bool AnyGearCollapsed { get; private set; }
+
+    /// <summary>True once any piston propeller disc has struck terrain.</summary>
+    public bool PropellerStruck { get; private set; }
+
+    /// <summary>True once either wingtip has scraped terrain.</summary>
+    public bool WingtipStruck { get; private set; }
+
+    /// <summary>Vertical sink rate (m/s, positive downward) recorded on the most recent touchdown.</summary>
+    public double LastTouchdownSinkRateMs { get; private set; }
+
+    /// <summary>Precomputed airframe contact points and gear overload limits for this aircraft.</summary>
+    public AirframeContactModel ContactModel => _contactModel;
+
     public void AddTarget(DamageTarget target)
     {
         _weapons.AddTarget(target);
@@ -432,6 +459,10 @@ public sealed class AircraftSimulator
         _fuelMassModel = definition.FuelTanks is null ? null : new FuelMassModel(definition);
         _lastGearCompressionM = new double[definition.GearLegs.Length];
         _lastGearNormalLoadN = new double[definition.GearLegs.Length];
+        _gearLegCollapsed = new bool[definition.GearLegs.Length];
+        _gearLegPeakLoadN = new double[definition.GearLegs.Length];
+        _propStruck = new bool[_engineConfigs.Length];
+        _contactModel = AirframeContactModel.FromDefinition(definition);
         bool hasRetractable = false;
         bool hasFixed = false;
         for (int i = 0; i < definition.GearLegs.Length; i++)
@@ -491,6 +522,31 @@ public sealed class AircraftSimulator
         {
             _engineModels[i].PowerScale = Damage.EnginePowerScaleFor(i);
             _engineModels[i].Seized = _engineFailed[i] || Damage.EngineSeizedFor(i);
+        }
+
+        if (Crashed)
+        {
+            // A fatally crashed aircraft remains halted at the impact site while active
+            // projectiles, stores, engines and fires continue to tick deterministically.
+            Health = 0.0;
+            State.VelocityEnu = Vec3.Zero;
+            State.AngularVelocityBody = Vec3.Zero;
+            AtmosphereSample crashedAtm = Isa.Sample(environment?.GeopotentialAltitude ?? State.AltitudeMeters);
+            for (int i = 0; i < _engineModels.Length; i++)
+            {
+                _engineModels[i].Seized = true;
+                _engineModels[i].Step(0.0, 0.0, c.Radiator, crashedAtm, dt, 0.0);
+            }
+
+            _lastThrust = 0.0;
+            _lastStepPosition = State.Position;
+            _lastStepOrientation = State.Orientation;
+            _weapons.Step(false, State.Orientation, State.Position, Vec3.Zero, _ground, dt, combatFrame);
+            _stores.Step(false, false, State.Orientation, State.Position, Vec3.Zero, _ground, dt, combatFrame);
+            bool crashedOnGround = CrashCause == CrashCause.Terrain || CrashCause == CrashCause.GearCollapse;
+            Telemetry = new FlightTelemetry(
+                0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, crashedAtm.DensityKgM3, crashedOnGround, 0.0);
+            return;
         }
 
         _flapPosition = MoveToward(_flapPosition, c.Flaps, dt, d.FlapTravelSeconds);
@@ -901,58 +957,97 @@ public sealed class AircraftSimulator
         bool useSymmetricBrake = c.BrakeLeft == 0.0 && c.BrakeRight == 0.0;
         double brakeLeft = useSymmetricBrake ? c.Brake : DeterministicMath.Max(c.Brake, c.BrakeLeft);
         double brakeRight = useSymmetricBrake ? c.Brake : DeterministicMath.Max(c.Brake, c.BrakeRight);
-        bool onGround = ApplyGearForces(
-            ref forceBody, ref momentBody, brakeLeft, brakeRight, rudder, q, omega, center);
+        bool isTakeoffRoll = _hasBeenOnGround
+            && !_hasLiftedOff
+            && !AnyGearCollapsed
+            && (_gearPosition > 0.95 || _hasFixedGear)
+            && c.Throttle >= 0.50
+            && (-q.Rotate(Vec3.UnitZ)).Z > 0.75
+            && (-q.Rotate(Vec3.UnitX)).Z < 0.30;
+        bool gearOnGround = ApplyGearForces(
+            ref forceBody, ref momentBody, brakeLeft, brakeRight, rudder, q, omega, center, airspeed,
+            c.Throttle, isTakeoffRoll);
         LastGearRollMoment = momentBody.X - momentBeforeGear;
-
-        // Integrate the mass centre, but publish the fixed datum pose used by gear,
-        // muzzle/station placement, sweeps, rendering and snapshots.
-        if (_fuelMassModel is not null)
-            vBody += Vec3.Cross(omega, center);
-        Vec3 accelBody = forceBody / State.MassKg - Vec3.Cross(omega, vBody);
-        vBody += accelBody * dt;
-
-        State.VelocityEnu = q.Rotate(vBody);
-        State.Position += State.VelocityEnu * dt;
-
-        // I·ω̇ = M − ω × (I·ω + L_prop).
-        Vec3 angularMomentum = _fuelMassModel is null
-            ? new Vec3(d.IxxKgM2 * omega.X, d.IyyKgM2 * omega.Y, d.IzzKgM2 * omega.Z)
-            : massProperties.Inertia.Multiply(omega);
-        angularMomentum += propAngularMomentum;
-        Vec3 gyroscopic = Vec3.Cross(omega, angularMomentum);
-        LastGyroRollMoment = -gyroscopic.X;
-        omega += _fuelMassModel is null
-            ? new Vec3(
-                (momentBody.X - gyroscopic.X) / d.IxxKgM2 * dt,
-                (momentBody.Y - gyroscopic.Y) / d.IyyKgM2 * dt,
-                (momentBody.Z - gyroscopic.Z) / d.IzzKgM2 * dt)
-            : massProperties.Inertia.Solve(momentBody - gyroscopic) * dt;
-        State.AngularVelocityBody = omega;
-        State.Orientation = Quat.Integrate(q, omega, dt);
-        if (_fuelMassModel is not null)
+        bool airframeOnGround = !Crashed && !isTakeoffRoll && ApplyAirframeContacts(
+            ref forceBody, ref momentBody, q, omega, center, dt, gearOnGround);
+        bool onGround = gearOnGround || airframeOnGround;
+        if (onGround && !_wasOnGround)
         {
-            State.Position += q.Rotate(center) - State.Orientation.Rotate(center);
-            State.VelocityEnu -= State.Orientation.Rotate(Vec3.Cross(omega, center));
+            Vec3 groundUp = _ground is ICurvedGroundSurface curvedGround
+                ? curvedGround.ContactAt(State.Position).Normal
+                : Vec3.UnitZ;
+            double sink = -State.VelocityEnu.Dot(groundUp);
+            if (sink > 0.0)
+            {
+                LastTouchdownSinkRateMs = sink;
+            }
         }
-        CheckObstacles(previousPosition, q, State.Orientation);
-        CheckForestCanopy(onGround, dt);
+        if (onGround)
+        {
+            _hasBeenOnGround = true;
+        }
+        else if (_hasBeenOnGround && !_hasLiftedOff && HeightAboveSurface(State.Position) >= 10.0)
+        {
+            _hasLiftedOff = true;
+        }
+        _wasOnGround = onGround;
+        _wasOnGear = gearOnGround;
 
-        BurnFuel(dt);
         if (!Crashed)
         {
-            PreventTunnel(previousPosition, q);
+            // Integrate the mass centre, but publish the fixed datum pose used by gear,
+            // muzzle/station placement, sweeps, rendering and snapshots.
+            if (_fuelMassModel is not null)
+                vBody += Vec3.Cross(omega, center);
+            Vec3 accelBody = forceBody / State.MassKg - Vec3.Cross(omega, vBody);
+            vBody += accelBody * dt;
+
+            State.VelocityEnu = q.Rotate(vBody);
+            State.Position += State.VelocityEnu * dt;
+
+            // I·ω̇ = M − ω × (I·ω + L_prop).
+            Vec3 angularMomentum = _fuelMassModel is null
+                ? new Vec3(d.IxxKgM2 * omega.X, d.IyyKgM2 * omega.Y, d.IzzKgM2 * omega.Z)
+                : massProperties.Inertia.Multiply(omega);
+            angularMomentum += propAngularMomentum;
+            Vec3 gyroscopic = Vec3.Cross(omega, angularMomentum);
+            LastGyroRollMoment = -gyroscopic.X;
+            omega += _fuelMassModel is null
+                ? new Vec3(
+                    (momentBody.X - gyroscopic.X) / d.IxxKgM2 * dt,
+                    (momentBody.Y - gyroscopic.Y) / d.IyyKgM2 * dt,
+                    (momentBody.Z - gyroscopic.Z) / d.IzzKgM2 * dt)
+                : massProperties.Inertia.Solve(momentBody - gyroscopic) * dt;
+            State.AngularVelocityBody = omega;
+            State.Orientation = Quat.Integrate(q, omega, dt);
+            if (_fuelMassModel is not null)
+            {
+                State.Position += q.Rotate(center) - State.Orientation.Rotate(center);
+                State.VelocityEnu -= State.Orientation.Rotate(Vec3.Cross(omega, center));
+            }
+            CheckObstacles(previousPosition, q, State.Orientation);
+            CheckForestCanopy(onGround, dt);
+
+            BurnFuel(dt);
+            if (!Crashed)
+            {
+                PreventTunnel(previousPosition, q);
+            }
+        }
+        else
+        {
+            LastGyroRollMoment = 0.0;
         }
         _lastStepPosition = State.Position;
         _lastStepOrientation = State.Orientation;
-        _weapons.Step(c.Fire, State.Orientation, State.Position, State.VelocityEnu, _ground, dt, combatFrame);
-        _stores.Step(c.Release, c.Jettison, State.Orientation, State.Position,
+        _weapons.Step(c.Fire && !Crashed, State.Orientation, State.Position, State.VelocityEnu, _ground, dt, combatFrame);
+        _stores.Step(c.Release && !Crashed, c.Jettison && !Crashed, State.Orientation, State.Position,
             State.VelocityEnu, _ground, dt, combatFrame);
 
         // Weapon recoil: the fired projectiles carry momentum forward, so the airframe is
         // pushed back and, for an off-centre gun, yawed/rolled (spec 0012 step 4).
         RecoilImpulse recoil = _weapons.Recoil;
-        if (recoil.LinearBody.LengthSquared > 0.0 || recoil.AngularBody.LengthSquared > 0.0)
+        if (!Crashed && (recoil.LinearBody.LengthSquared > 0.0 || recoil.AngularBody.LengthSquared > 0.0))
         {
             if (_fuelMassModel is null)
             {
@@ -1172,13 +1267,28 @@ public sealed class AircraftSimulator
 
     private const double BumpStopTravelFraction = 0.25;
 
+    // Ground-contact impact and gear overload constants (ADR-0017 §1, spec 0027 phases 2-3).
+    private const double FatalNormalClosingSpeedMs = 8.5;
+    private const double FatalWingtipClosingSpeedMs = 6.5;
+    private const double FatalNoseDiveSin = 0.37460659341591203; // sin(22 deg)
+    private const double FatalNoseDiveMinSpeedMs = 25.0;
+    private const double FatalInvertedUprightDot = 0.25;
+    private const double FatalInvertedMinSpeedMs = 15.0;
+    private const double FatalWingtipCartwheelUprightDot = 0.50;
+    private const double FatalWingtipCartwheelMinSpeedMs = 35.0;
+    private const double CatastrophicGearSinkRateMs = 8.8;
+    private const double CatastrophicGearUltimateFactor = 1.45;
+    private const double FastTouchdownStallMultiplier = 1.35;
+    private const double FastTouchdownReboundMultiplier = 0.45;
+
     /// <summary>
     /// Spring-damper gear contacts against the terrain heightfield. Each leg produces a
-    /// normal force and a moment, plus rolling/lateral friction and tail-wheel steering.
+    /// normal force and a moment, plus rolling/lateral friction, tail-wheel steering,
+    /// limit-load structural damage, and ultimate-load strut collapse (spec 0027 phase 3).
     /// </summary>
     private bool ApplyGearForces(
         ref Vec3 forceBody, ref Vec3 momentBody, double brakeLeft, double brakeRight, double rudder, Quat q, Vec3 omega,
-        Vec3 center)
+        Vec3 center, double airspeed, double throttle, bool isTakeoffRoll)
     {
         LastGearVerticalRollMoment = 0.0;
         LastGearLateralRollMoment = 0.0;
@@ -1190,31 +1300,55 @@ public sealed class AircraftSimulator
         }
         if (_gearPosition <= 0.95 && !_hasFixedGear)
         {
+            for (int i = 0; i < _gearLegPeakLoadN.Length; i++)
+            {
+                _gearLegPeakLoadN[i] = 0.0;
+            }
             return false;
         }
 
         Vec3 omegaWorld = q.Rotate(omega);
         Vec3 centerWorld = _fuelMassModel is null ? Vec3.Zero : q.Rotate(center);
         Vec3 bodyForward = q.Rotate(Vec3.UnitX);
+        double groundSpeedSq = State.VelocityEnu.LengthSquared;
+        bool isMoving = groundSpeedSq >= 0.25;
+        double effectiveStallSpeed = _contactModel.ReferenceCleanStallSpeedMs
+            + (_contactModel.ReferenceFlappedStallSpeedMs - _contactModel.ReferenceCleanStallSpeedMs) * _flapPosition;
+        bool fastTouchdownBounce = !isTakeoffRoll
+            && throttle < 0.50
+            && airspeed > FastTouchdownStallMultiplier * effectiveStallSpeed
+            && LastTouchdownSinkRateMs >= 1.5
+            && LastTouchdownSinkRateMs <= 3.6;
         bool anyContact = false;
 
         for (int legIndex = 0; legIndex < Definition.GearLegs.Length; legIndex++)
         {
+            if (_gearLegCollapsed[legIndex])
+            {
+                _gearLegPeakLoadN[legIndex] = 0.0;
+                continue;
+            }
+
             GearLeg leg = Definition.GearLegs[legIndex];
             if (leg.Retractable && _gearPosition <= 0.95)
             {
+                _gearLegPeakLoadN[legIndex] = 0.0;
                 continue;
             }
             Vec3 rWorld = q.Rotate(leg.ContactBody);
             Vec3 point = State.Position + rWorld;
             double penetration;
             Vec3 up;
+            bool isTerrainStep = false;
             if (_ground is ICurvedGroundSurface curved)
             {
                 GroundContact contact = curved.ContactAt(point);
                 penetration = contact.DepthAt(point);
                 if (penetration <= 0.0)
+                {
+                    _gearLegPeakLoadN[legIndex] = 0.0;
                     continue;
+                }
                 up = contact.Normal;
             }
             else
@@ -1222,9 +1356,13 @@ public sealed class AircraftSimulator
                 double ground = _ground.HeightAt(point.X, point.Y);
                 double depth = ground - point.Z;
                 if (depth <= 0.0)
+                {
+                    _gearLegPeakLoadN[legIndex] = 0.0;
                     continue;
+                }
                 up = GearSurfaceNormal(point);
                 penetration = depth * up.Z;
+                isTerrainStep = IsVerticalTerrainStep(leg.ContactBody, point, ground);
             }
             double travel = leg.MaxCompressionMeters;
             double stopStroke = BumpStopTravelFraction * travel;
@@ -1235,10 +1373,15 @@ public sealed class AircraftSimulator
             double compressionRate = -(State.VelocityEnu + Vec3.Cross(omegaWorld, rWorld)).Dot(up);
             double engagement = DeterministicMath.Min(penetration / (0.1 * travel), 1.0);
             // Jounce rubber dissipates additional energy as it compresses; rebound multiplier
-            // restricts oleo extension rate during unloading (spec 0023 phase 5).
+            // restricts oleo extension rate during unloading (spec 0023 phase 5). During a
+            // too-fast flat touchdown (>1.35 Vs), elastic tyre rebound reduces check-valve
+            // suppression so the aircraft bounces realistically instead of sticking.
+            double reboundMult = fastTouchdownBounce
+                ? DeterministicMath.Min(leg.ReboundDampingMultiplier, FastTouchdownReboundMultiplier)
+                : leg.ReboundDampingMultiplier;
             double jounceDamping = compressionRate > 0.0
                 ? 1.0 + ramp / stopStroke
-                : leg.ReboundDampingMultiplier;
+                : reboundMult;
             double normalLoad = leg.SpringNPerMeter * (penetration + bump)
                 + engagement * jounceDamping * leg.DampingNsPerMeter * compressionRate;
             if (normalLoad <= 0.0)
@@ -1246,16 +1389,11 @@ public sealed class AircraftSimulator
                 continue;
             }
 
-            _lastGearCompressionM[legIndex] = penetration;
-            _lastGearNormalLoadN[legIndex] = normalLoad;
-
             // Friction acts at the compressed contact, not at the buried reference point.
             rWorld += up * penetration;
             Vec3 momentArm = _fuelMassModel is null ? rWorld : rWorld - centerWorld;
             Vec3 velocityPoint = State.VelocityEnu + Vec3.Cross(omegaWorld, rWorld);
             Vec3 normal = up * normalLoad;
-            LastGearVerticalRollMoment += q.InverseRotate(
-                Vec3.Cross(momentArm, normal)).X;
 
             Vec3 forward = (bodyForward - up * bodyForward.Dot(up)).NormalizedOrZero();
             if (forward.LengthSquared < 0.5)
@@ -1294,6 +1432,87 @@ public sealed class AircraftSimulator
             double dragForce = (longitudinal * leg.RollingFriction + braking * 0.60 * scale)
                 * normalLoad;
             double sideForce = cornering * leg.LateralFriction * normalLoad * scale;
+
+            // Strut overload, hard-landing damage, ultimate collapse, and catastrophic gear slam.
+            if (isMoving && !isTerrainStep && !isTakeoffRoll)
+            {
+                GearLegLimits lim = _contactModel.GearLimits[legIndex];
+                double noseDiveSin = -bodyForward.Dot(up);
+                double cgSinkMs = -State.VelocityEnu.Dot(up);
+                double horizSpeedSq = groundSpeedSq - cgSinkMs * cgSinkMs;
+                bool diveWithGearDown = noseDiveSin > FatalNoseDiveSin
+                    && cgSinkMs > 4.0
+                    && groundSpeedSq > FatalNoseDiveMinSpeedMs * FatalNoseDiveMinSpeedMs;
+                // Evaluate structural strut load using oleo compression without the numerical
+                // bump-stop jounce multiplier spike so single-wheel elastic overtravel does not
+                // falsely trip ultimate failure below the 6 m/s slam regime.
+                double strutLoadN = leg.SpringNPerMeter * (penetration + 0.25 * bump)
+                    + engagement * leg.DampingNsPerMeter * DeterministicMath.Max(0.0, compressionRate);
+                double strutSideLoadN = DeterministicMath.Abs(cornering) * leg.LateralFriction * strutLoadN * scale;
+                // Stationary / low-speed tail-drop settling (e.g. CreateOnGround spawn) must not
+                // collapse a tailwheel.
+                bool isLowSpeedTailSettle = !leg.Braked && horizSpeedSq < 64.0 && cgSinkMs < 4.0;
+                bool catastrophicSlam = diveWithGearDown
+                    || (leg.Braked && (strutLoadN >= lim.UltimateLoadN * CatastrophicGearUltimateFactor
+                        || (compressionRate >= CatastrophicGearSinkRateMs && penetration > 0.04 * travel)))
+                    || (cgSinkMs >= CatastrophicGearSinkRateMs && penetration > 0.04 * travel);
+                if (catastrophicSlam)
+                {
+                    CollapseGearLeg(legIndex);
+                    MarkCrashed(State.Position, diveWithGearDown ? CrashCause.Terrain : CrashCause.GearCollapse);
+                    Damage.Update(Health, Definition.StructuralHealth);
+                    return true;
+                }
+
+                if (!isLowSpeedTailSettle)
+                {
+                    bool overVle = groundSpeedSq > lim.MaxLandingSpeedMs * lim.MaxLandingSpeedMs
+                        && strutLoadN > lim.StaticShareN * 0.5;
+                    bool overSideUlt = (strutSideLoadN >= lim.SideUltimateLoadN && DeterministicMath.Abs(vLateral) > 8.0)
+                        || (DeterministicMath.Abs(vLateral) > 16.0 && strutLoadN > lim.LimitLoadN * 0.75);
+                    bool overVertUlt = leg.Braked
+                        ? ((strutLoadN >= lim.UltimateLoadN && (compressionRate >= 4.8 || cgSinkMs >= 4.8))
+                            || strutLoadN >= lim.UltimateLoadN * 1.25
+                            || (penetration > 1.35 * travel && compressionRate >= 5.5))
+                        : (strutLoadN >= lim.UltimateLoadN && cgSinkMs >= 5.5);
+                    if (overVertUlt || overSideUlt || overVle)
+                    {
+                        CollapseGearLeg(legIndex);
+                        double collapseLoss = Definition.StructuralHealth * (leg.Braked ? 0.14 : 0.08);
+                        Health = DeterministicMath.Max(0.0, Health - collapseLoss);
+                        Damage.Update(Health, Definition.StructuralHealth);
+                        if (Health <= 0.0)
+                        {
+                            MarkCrashed(State.Position, CrashCause.GearCollapse);
+                            return true;
+                        }
+                        continue;
+                    }
+
+                    if (strutLoadN > lim.LimitLoadN && strutLoadN > _gearLegPeakLoadN[legIndex])
+                    {
+                        double prevExcess = DeterministicMath.Max(0.0, _gearLegPeakLoadN[legIndex] - lim.LimitLoadN);
+                        double newExcess = strutLoadN - lim.LimitLoadN;
+                        double span = DeterministicMath.Max(1.0, lim.UltimateLoadN - lim.LimitLoadN);
+                        double deltaFraction = DeterministicMath.Clamp((newExcess - prevExcess) / span, 0.0, 1.0);
+                        double limitLoss = Definition.StructuralHealth * 0.18 * deltaFraction;
+                        Health = DeterministicMath.Max(0.0, Health - limitLoss);
+                        _gearLegPeakLoadN[legIndex] = strutLoadN;
+                        Damage.Update(Health, Definition.StructuralHealth);
+                        if (Health <= 0.0)
+                        {
+                            MarkCrashed(State.Position, CrashCause.GearCollapse);
+                            return true;
+                        }
+                    }
+                }
+            }
+
+            _lastGearCompressionM[legIndex] = penetration;
+            _lastGearNormalLoadN[legIndex] = normalLoad;
+            LastGearVerticalRollMoment += q.InverseRotate(
+                Vec3.Cross(momentArm, normal)).X;
+
             Vec3 tyre = wheelForward * dragForce + wheelRight * sideForce;
             Vec3 lateral = right * sideForce;
             LastGearLateralRollMoment += q.InverseRotate(
@@ -1311,6 +1530,206 @@ public sealed class AircraftSimulator
         }
 
         return anyContact;
+    }
+
+    /// <summary>
+    /// Evaluates airframe structure contacts (belly keel, aft keel, nose, wingtips and
+    /// propeller blade tips) against the terrain when CoG AGL is below the aircraft's
+    /// bounding radius. Zero allocations in <see cref="Step"/> (spec 0027 phase 2).
+    /// </summary>
+    private bool ApplyAirframeContacts(
+        ref Vec3 forceBody, ref Vec3 momentBody, Quat q, Vec3 omega, Vec3 center, double dt, bool gearOnGround)
+    {
+        if (Crashed)
+        {
+            return false;
+        }
+
+        double cgAgl = HeightAboveSurface(State.Position);
+        if (cgAgl >= _contactModel.BoundingRadiusMeters)
+        {
+            return false;
+        }
+
+        double cgGroundHeight = _ground is ICurvedGroundSurface
+            ? 0.0
+            : _ground.HeightAt(State.Position.X, State.Position.Y);
+
+        Vec3 omegaWorld = q.Rotate(omega);
+        Vec3 centerWorld = _fuelMassModel is null ? Vec3.Zero : q.Rotate(center);
+        Vec3 bodyForward = q.Rotate(Vec3.UnitX);
+        Vec3 bodyUp = -q.Rotate(Vec3.UnitZ);
+        double speedSq = State.VelocityEnu.LengthSquared;
+        double speed = speedSq > 1e-12 ? DeterministicMath.Sqrt(speedSq) : 0.0;
+        bool isMoving = speed >= 0.5;
+        bool anySupportContact = false;
+
+        AirframeContactPoint[] points = _contactModel.Points;
+        for (int i = 0; i < points.Length; i++)
+        {
+            AirframeContactPoint pt = points[i];
+            Vec3 rWorld = q.Rotate(pt.PositionBody);
+            Vec3 point = State.Position + rWorld;
+            double penetration;
+            Vec3 up;
+            if (_ground is ICurvedGroundSurface curved)
+            {
+                GroundContact contact = curved.ContactAt(point);
+                penetration = contact.DepthAt(point);
+                if (penetration <= 0.0)
+                {
+                    continue;
+                }
+                up = contact.Normal;
+            }
+            else
+            {
+                double ground = _ground.HeightAt(point.X, point.Y);
+                double depth = ground - point.Z;
+                if (depth <= 0.0)
+                {
+                    continue;
+                }
+                if (IsVerticalTerrainStep(pt.PositionBody, point, ground)
+                    || ((gearOnGround || (_gearPosition > 0.95 || _hasFixedGear))
+                        && bodyUp.Z > 0.85
+                        && DeterministicMath.Abs(State.VelocityEnu.Z) < 2.0
+                        && (ground - cgGroundHeight) > 0.8))
+                {
+                    continue;
+                }
+                up = GearSurfaceNormal(point);
+                penetration = depth * up.Z;
+            }
+
+            Vec3 velocityPoint = State.VelocityEnu + Vec3.Cross(omegaWorld, rWorld);
+            double closingSpeedNormal = -velocityPoint.Dot(up);
+            double uprightDot = bodyUp.Dot(up);
+            double noseDiveSin = -bodyForward.Dot(up);
+            bool isWingtip = pt.Kind == AirframeContactKind.WingtipLeft
+                || pt.Kind == AirframeContactKind.WingtipRight;
+
+            if (isMoving)
+            {
+                bool fatalImpact = closingSpeedNormal >= FatalNormalClosingSpeedMs
+                    || (noseDiveSin > FatalNoseDiveSin && speed > FatalNoseDiveMinSpeedMs)
+                    || (uprightDot < FatalInvertedUprightDot && speed > FatalInvertedMinSpeedMs)
+                    || (isWingtip && (closingSpeedNormal >= FatalWingtipClosingSpeedMs
+                        || (uprightDot < FatalWingtipCartwheelUprightDot && speed > FatalWingtipCartwheelMinSpeedMs)));
+                if (fatalImpact)
+                {
+                    MarkCrashed(State.Position, CrashCause.Terrain);
+                    Damage.Update(Health, Definition.StructuralHealth);
+                    return true;
+                }
+            }
+
+            if (pt.Kind == AirframeContactKind.Propeller)
+            {
+                int engIdx = pt.EngineIndex;
+                if ((uint)engIdx < (uint)_engineModels.Length
+                    && !_propStruck[engIdx]
+                    && (isMoving || _engineModels[engIdx].Rpm > 50.0))
+                {
+                    _propStruck[engIdx] = true;
+                    _engineFailed[engIdx] = true;
+                    _engineModels[engIdx].Seized = true;
+                    PropellerStruck = true;
+
+                    double dragSpeedDrop = DeterministicMath.Min(1.2, speed * 0.08);
+                    if (dragSpeedDrop > 0.0)
+                    {
+                        forceBody += new Vec3(-State.MassKg * dragSpeedDrop / dt, 0.0, 0.0);
+                    }
+                    double pitchKickRadS = _engineModels.Length > 1 ? -0.05 : -0.10;
+                    momentBody += new Vec3(0.0, Definition.IyyKgM2 * pitchKickRadS / dt, 0.0);
+
+                    double propDamage = Definition.StructuralHealth
+                        * (0.08 / DeterministicMath.Max(1, _engineModels.Length));
+                    Health = DeterministicMath.Max(0.0, Health - propDamage);
+                    Damage.Update(Health, Definition.StructuralHealth);
+                    if (Health <= 0.0)
+                    {
+                        MarkCrashed(State.Position, CrashCause.Terrain);
+                        return true;
+                    }
+                }
+                continue;
+            }
+
+            double engagement = DeterministicMath.Min(penetration / 0.02, 1.0);
+            double normalLoad = pt.SpringNPerMeter * penetration
+                + engagement * pt.DampingNsPerMeter * closingSpeedNormal;
+            if (normalLoad <= 0.0)
+            {
+                continue;
+            }
+
+            anySupportContact = true;
+            if (isWingtip)
+            {
+                WingtipStruck = true;
+            }
+
+            Vec3 rContact = rWorld + up * penetration;
+            Vec3 momentArm = _fuelMassModel is null ? rContact : rContact - centerWorld;
+            Vec3 vTang = velocityPoint - up * velocityPoint.Dot(up);
+            double vTangSpeed = vTang.Length;
+            double frictionScale = DeterministicMath.Min(vTangSpeed / 0.5, 1.0);
+            Vec3 frictionForce = vTangSpeed > 1e-6
+                ? vTang * (-pt.SkidFriction * normalLoad * frictionScale / vTangSpeed)
+                : Vec3.Zero;
+
+            Vec3 totalForce = up * normalLoad + frictionForce;
+            forceBody += q.InverseRotate(totalForce);
+            momentBody += q.InverseRotate(Vec3.Cross(momentArm, totalForce));
+
+            if (isMoving)
+            {
+                double skidEnergy = pt.SkidFriction * normalLoad * vTangSpeed * dt;
+                double massRef = DeterministicMath.Max(100.0, State.MassKg) * 1012.5;
+                double damageMult = isWingtip ? 0.55 : 0.30;
+                double healthLoss = Definition.StructuralHealth * damageMult * (skidEnergy / massRef);
+                if (isWingtip && vTangSpeed > 5.0)
+                {
+                    healthLoss += Definition.StructuralHealth * 0.10 * dt;
+                }
+                if (closingSpeedNormal > 2.5)
+                {
+                    healthLoss += Definition.StructuralHealth * 0.04 * (closingSpeedNormal - 2.5) * (dt / 0.04);
+                }
+
+                if (healthLoss > 0.0)
+                {
+                    Health = DeterministicMath.Max(0.0, Health - healthLoss);
+                    Damage.Update(Health, Definition.StructuralHealth);
+                    if (Health <= 0.0)
+                    {
+                        MarkCrashed(State.Position, CrashCause.Terrain);
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return anySupportContact;
+    }
+
+    private void CollapseGearLeg(int legIndex)
+    {
+        _gearLegCollapsed[legIndex] = true;
+        _gearLegPeakLoadN[legIndex] = 0.0;
+        _lastGearCompressionM[legIndex] = 0.0;
+        _lastGearNormalLoadN[legIndex] = 0.0;
+        AnyGearCollapsed = true;
+    }
+
+    private bool IsVerticalTerrainStep(Vec3 localBody, Vec3 currentWorldPoint, double currentGroundHeight)
+    {
+        Vec3 prevPoint = _lastStepPosition + _lastStepOrientation.Rotate(localBody);
+        double sweep = (currentWorldPoint - prevPoint).Length;
+        double prevGround = _ground.HeightAt(prevPoint.X, prevPoint.Y);
+        return (currentGroundHeight - prevGround) > sweep * 1.5 + 0.25;
     }
 
     private Vec3 GearSurfaceNormal(Vec3 point)
@@ -1376,8 +1795,13 @@ public sealed class AircraftSimulator
         double correction = 0.0;
         if ((_gearPosition > 0.95 || _hasFixedGear) && State.Orientation.Rotate(Vec3.UnitZ).Z < 0.0)
         {
-            foreach (GearLeg leg in Definition.GearLegs)
+            for (int legIndex = 0; legIndex < Definition.GearLegs.Length; legIndex++)
             {
+                if (_gearLegCollapsed[legIndex])
+                {
+                    continue;
+                }
+                GearLeg leg = Definition.GearLegs[legIndex];
                 if (leg.Retractable && _gearPosition <= 0.95)
                 {
                     continue;
@@ -1411,6 +1835,13 @@ public sealed class AircraftSimulator
         double bodyDepth = _ground.HeightAt(State.Position.X, State.Position.Y) - State.Position.Z;
         if (bodyDepth > DeterministicMath.Max(0.0, previousPosition.Z - State.Position.Z))
         {
+            if (!externalPose && -State.VelocityEnu.Z >= FatalNormalClosingSpeedMs
+                && State.VelocityEnu.LengthSquared > FatalInvertedMinSpeedMs * FatalInvertedMinSpeedMs)
+            {
+                MarkCrashed(State.Position + Vec3.UnitZ * bodyDepth, CrashCause.Terrain);
+                Damage.Update(Health, Definition.StructuralHealth);
+                return;
+            }
             correction = DeterministicMath.Max(correction, bodyDepth);
             State.VelocityEnu = new Vec3(State.VelocityEnu.X, State.VelocityEnu.Y,
                 DeterministicMath.Max(0.0, State.VelocityEnu.Z));
@@ -1435,8 +1866,13 @@ public sealed class AircraftSimulator
         double correction = 0;
         if ((_gearPosition > 0.95 || _hasFixedGear) && State.Orientation.Rotate(Vec3.UnitZ).Dot(normal) < 0)
         {
-            foreach (GearLeg leg in Definition.GearLegs)
+            for (int legIndex = 0; legIndex < Definition.GearLegs.Length; legIndex++)
             {
+                if (_gearLegCollapsed[legIndex])
+                {
+                    continue;
+                }
+                GearLeg leg = Definition.GearLegs[legIndex];
                 if (leg.Retractable && _gearPosition <= 0.95)
                 {
                     continue;
@@ -1463,12 +1899,19 @@ public sealed class AircraftSimulator
         double bodyDepth = body.DepthAt(State.Position);
         if (bodyDepth > DeterministicMath.Max(0.0, (previousPosition - State.Position).Dot(body.Normal)))
         {
+            double inwardSpeed = State.VelocityEnu.Dot(body.Normal);
+            if (!externalPose && -inwardSpeed >= FatalNormalClosingSpeedMs
+                && State.VelocityEnu.LengthSquared > FatalInvertedMinSpeedMs * FatalInvertedMinSpeedMs)
+            {
+                MarkCrashed(State.Position + body.Normal * bodyDepth, CrashCause.Terrain);
+                Damage.Update(Health, Definition.StructuralHealth);
+                return;
+            }
             if (bodyDepth > correction)
             {
                 correction = bodyDepth;
                 normal = body.Normal;
             }
-            double inwardSpeed = State.VelocityEnu.Dot(body.Normal);
             if (inwardSpeed < 0)
                 State.VelocityEnu -= body.Normal * inwardSpeed;
         }

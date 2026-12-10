@@ -1,7 +1,9 @@
 # 0027 — Airframe damage and ground contact
 
-**Status:** active. Phase 1 (steps 1–6) complete on 2026-12-10; phases 2–8 wait for
-[ADR-0017](../adr/0017-airframe-damage-and-ground-contact.md) to be accepted.
+**Status:** active. Phase 1 (steps 1–6) complete; ADR-0017 Ground Contact §1 (Phases 2–4)
+accepted on 2026-12-10; Phases 2–3 core implementation (airframe structure contacts, terrain
+impact crash, belly skid, prop/wingtip strike, high-speed bounce, gear limit-load damage and
+ultimate-load collapse) implemented on `feature/0027-ground-contact-and-crash-realism`.
 **Updated:** 2026-12-10
 **Area:** flight-model, combat, net, aircraft data
 
@@ -29,10 +31,34 @@ Phase 1 is independent of ADR-0017's acceptance: it is bug fixes plus test scaff
 The findings, with measurements at `5b3a4629`, are in ADR-0017 §Context (G1–G7, D1–D8).
 The paths phase 1 touches:
 
-- **Ground contact:** `src/IronSkies.FlightModel/Dynamics/AircraftSimulator.cs`
-  (`ApplyGearForces`, `PreventTunnel`, `MarkCrashed`, `CheckObstacles`) and
-  `Aircraft/GearLeg.cs`. Tests: `GroundHandlingTests`, `LandingAndGroundTests`,
-  `GearSupportTests`, `ForestCanopyCrashTests`, `StructureObstacleTests`.
+- **Ground contact (Phases 2–3 core):**
+  - `src/IronSkies.FlightModel/Aircraft/AirframeContactModel.cs` derives fixed-capacity
+    per-aircraft airframe contact points (`ForwardBelly`, `MidBelly` L/R, `AftKeel`, `Nose`,
+    `WingtipLeft`, `WingtipRight`, and per-piston-engine `Propeller` blade-tip points) plus
+    calibrated per-leg structural load/speed limits (`LimitLoadN`, `UltimateLoadN`,
+    `SideUltimateLoadN`, `MaxLandingSpeedMs`) once at simulator construction (`0 B` in `Step`).
+  - `src/IronSkies.FlightModel/Aircraft/GearLeg.cs` adds optional per-leg structural override
+    properties (`LimitLoadFactor`, `UltimateLoadFactor`, `MaxSideLoadFactor`, `MaxLandingSpeedMs`,
+    default `0.0` = geometry-derived defaults).
+  - `src/IronSkies.FlightModel/Dynamics/AircraftSimulator.cs`:
+    - `ApplyAirframeContacts` (AGL-gated by `BoundingRadiusMeters`, zero overhead in flight):
+      enforces fatal `CrashCause.Terrain` on steep/high-energy/inverted impacts (`closingSpeedNormal >= 8.5 m/s`,
+      `> 22°` nose dive above `25 m/s`, inverted `bodyUp.Dot(up) < 0.25` above `15 m/s`, or
+      severe wingtip cartwheel), survivable belly skid support (`μ_skid = 0.50`, `OnGround = true`,
+      halting `< 450 m` from `45 m/s` with proportional structural damage), propeller strike
+      (seizes engine, sets `PropellerStruck`, applies drag/pitch jolt + damage), and wingtip
+      scrape (yaw drag, restoring roll kick, progressive damage).
+    - `ApplyGearForces` tracks per-leg collapse (`IsGearLegCollapsed`, `AnyGearCollapsed`),
+      `LastTouchdownSinkRateMs`, elastic high-speed bounce (`> 1.35 × V_stall`), limit-load
+      hard-landing damage (`~3.8–5.8 m/s` sink), ultimate-load strut collapse (`>= 6.0 m/s`,
+      severe crabbed side-load, or touchdown above VLE), and catastrophic slam failure
+      (`>= 9.0 m/s` / gear-down dive -> `CrashCause.GearCollapse` / `CrashCause.Terrain`).
+    - `PreventTunnel` skips collapsed gear legs so collapsed aircraft drop onto airframe
+      structure contacts.
+  - Tests: `GroundContactBaselineTests` (G1/G2/G3 rows replaced with Phase 2/3 acceptance
+    assertions; upright G5 ground-roll rows kept ±1%), `GroundContactRealismTests` (all-26
+    fleet sweep, 58 m/s bounce, 4.5 m/s hard landing, 7.5 m/s collapse, 12 m/s fatal slam,
+    wingtip scrape, VLE collapse, severe crab collapse, inverted crash, 0 B `AllocationProbe`).
 - **Multiplayer health:** `src/IronSkies.FlightModel/Net/ServerHealthLedger.cs` now composes
   attacker damage, cumulative fire burn damage, and per-step health loss
   (`max(0, healthBeforeStep − Sim.Health)`) with 0 B allocation and bit-identical output when
@@ -124,6 +150,20 @@ The paths phase 1 touches:
    - `[crash]` log in `Main.cs` and new `[crash]` line in `NetworkServer.cs` print the cause.
    - `CrashCauseTests` (5 tests, including 0 B `AllocationProbe` verification).
 6. [x] **Close phase 1:** `ju52-3m` `cdGear: 0.018 → 0.0` double-counted fixed-gear drag removed (all 245 cruise/envelope/Ju52 unit tests PASS, `ju52-3m` takeoff golden updated `413 m / 4811 / 2FCACCA6352A530F` → `398 m / 4657 / 33BBC1D70F9E9505`), `tools/run_gates.sh` PASS on the merged tree, merged `--no-ff`, and recorded in `docs/agent-orchestration.md`.
+7. [x] **Phase 2 — Airframe structure contacts & terrain impact.**
+   - `AirframeContactModel` derives keel/belly, aft keel, nose, wingtip, and per-piston-engine
+     propeller contact points once at construction (`0 B` in `Step`).
+   - Fatal terrain impact (`CrashCause.Terrain`), survivable belly skid (`OnGround = true`,
+     `< 450 m` from `45 m/s`), propeller strike (seizes engine + `PropellerStruck`), and
+     wingtip scrape (yaw drag, roll kick, progressive damage).
+8. [x] **Phase 3 (core) — Gear absorption, high-speed bounce, limit-load damage & strut collapse.**
+   - Per-leg `IsGearLegCollapsed` / `AnyGearCollapsed`, `LastTouchdownSinkRateMs`, optional
+     `GearLeg` load/VLE override fields, calibrated dashpot overload thresholds across all 26
+     types, high-speed flat-touchdown bounce (`> 1.35 × V_stall`), hard-landing damage
+     (`~3.8–5.8 m/s`), ultimate collapse (`>= 6.0 m/s`, severe crab, > VLE), catastrophic
+     gear slam (`>= 9.0 m/s` -> `CrashCause.GearCollapse`).
+   - Replaced Phase 1 G1/G2/G3 baseline rows in `GroundContactBaselineTests` with Phase 2/3
+     acceptance assertions and added `GroundContactRealismTests` (91 tests, 0 B Step alloc).
 
 ## Acceptance and verification
 
@@ -147,8 +187,15 @@ Phase 1 is done when:
 
 ## Risks and decisions
 
-- **ADR-0017 is still Proposed.** Phase 1 does not depend on its decisions. Phases 2–8
-  start only after it is accepted (or amended).
+- **ADR-0017 Ground Contact §1 accepted (2026-12-10).** Phases 2–4 are approved;
+  Battle Damage §2 (Phases 5–8) remains Proposed.
+- **Unmasked legacy test assumption (`StructureDamageResolverTests`):** Now that terrain
+  impacts fatally destroy aircraft (fixing G1),
+  `StructureDamageResolverTests.HeadlessScenario_BombStickOverSyntheticBlock_ReproducibleHashAndRuinFlyThrough`
+  (outside this branch's file ownership) fails at `Assert.False(bomber.Crashed)` because its
+  untrimmed, hands-off P-47 carrying 4 × 1,000 lb bombs from 220 m dives into `FlatGround`
+  before its 14 s loop finishes (previously bounced intact by `PreventTunnel`). Orchestrator
+  follow-up: trim/hold altitude on `bomber` or assert `bomber.CrashCause != CrashCause.Structure`.
 - **Baselines on purpose.** Pinning known-wrong numbers makes every later behaviour change
   visible and deliberate. This is the same pattern as the take-off goldens.
 - **`retractable` per leg, not per aircraft.** This is how JSBSim does it, and it lets the
@@ -159,21 +206,18 @@ Phase 1 is done when:
 
 ## Remaining work
 
-1. **Decision gate:** Accept (or amend) [ADR-0017](../adr/0017-airframe-damage-and-ground-contact.md) before starting Phases 2–8 (Phase 1 steps 1–6 are complete).
-2. Phase 2: structure contacts (keel, wingtips, nose, propeller disc, tail), the terrain
-   impact rule, belly skid, and prop and wingtip strikes.
-3. Phase 3: gear — oleo/tyre law, strut limits and collapse, downlock, VLE/VLO, wheel modes
-   (`steered`, `castering`, `lockable`) and the lock control (new input type and replay
-   version).
-4. Phase 4: surface materials — airfield profiles and water/ditching first, then landcover
+1. Phase 3 (remaining): nonlinear oleo/tyre shock law (`oleo` JSON block), downlock/hydraulics
+   failure, wheel modes (`steered`, `castering`, `lockable`) and tailwheel lock control (new
+   input type and replay version).
+2. Phase 4: surface materials — airfield profiles and water/ditching first, then landcover
    and wetness.
-5. Phase 5: damage state and hits — `damage.json` generator, narrow phase, ammunition and
+3. Phase 5: damage state and hits — `damage.json` generator, narrow phase, ammunition and
    belts, single writer, wire message (next free type).
-6. Phase 6: consequences — aero shares, per-surface controls, engine systems, fire zones,
+4. Phase 6: consequences — aero shares, per-surface controls, engine systems, fire zones,
    mass properties; then structural limits.
-7. Phase 7: presentation — break pieces (owner gate per type), debris, HUD/cockpit damage
+5. Phase 7: presentation — break pieces (owner gate per type), debris, HUD/cockpit damage
    report, audio.
-8. Phase 8: fleet data pass and ADR-0017 acceptance targets across all 26 types.
+6. Phase 8: fleet data pass and ADR-0017 acceptance targets across all 26 types.
 
 ## Changelog
 
@@ -184,3 +228,4 @@ Phase 1 is done when:
 - 2026-12-10 — `ad61619d` — step 4: per-leg `GearLeg.Retractable` (default `true`), pinned `GearPosition = 1.0` when all legs are fixed, Ju 52 `retractable: false` (drop `gearTravelSeconds: 999`), `FixedGearTests` (6/6 PASS). Unmasked pre-existing Ju 52 `cdGear: 0.018` double-counting in `CruiseStabilityTests` and `FleetEnvelopeTests.Category1` (documented in Current state for step 6 sign-off).
 - 2026-12-10 — `2ccbd44c` — step 5: `CrashCause` enum on `AircraftSimulator`, derived `CrashedIntoCanopy`, `[crash]` cause logs in `Main.cs` and `NetworkServer.cs`, `CrashCauseTests` (5/5 PASS, 0 B Step alloc).
 - 2026-12-10 — step 6 closeout: set `ju52-3m` `"cdGear": 0.0` (per `ju52-3m/validation.md`, `cd0 = 0.0416` already includes fixed-gear drag; eliminates double counting when `retractable: false` pins `GearPosition = 1.0`), fixing `CruiseStabilityTests` + `FleetEnvelopeTests.Category1` (`245/245 PASS`), updating only `ju52-3m` in `tests/data/takeoff_goldens.json` (`413 m / 4811 / 2FCACCA6352A530F` → `398 m / 4657 / 33BBC1D70F9E9505`), and closing Phase 1.
+- 2026-12-10 — Phases 2–3 core (`feature/0027-ground-contact-and-crash-realism`): accepted ADR-0017 §1 (Ground Contact); added zero-alloc `AirframeContactModel` (belly keel, aft keel, nose, wingtips, per-piston-engine propeller blade tips, calibrated gear overload/VLE limits), optional `GearLeg` structural limit overrides, fatal `CrashCause.Terrain` / `CrashCause.GearCollapse`, survivable belly skid (`OnGround = true`, `< 450 m` from `45 m/s`), prop strike engine seizure (`PropellerStruck`), wingtip scrape yaw/roll/damage, high-speed flat-touchdown bounce (`> 1.35 × V_stall`), hard-landing damage (`~3.8–5.8 m/s`), and ultimate-load strut collapse (`>= 6.0 m/s`, severe crab, > VLE); updated `GroundContactBaselineTests` and added `GroundContactRealismTests` (91/91 PASS, 0 B Step alloc across flight/rolling/belly/impact). Verified: 27/27 `check_takeoffs.py` bit-identical OK, `run_gates.sh` (`build`, `python` 633 tests, `licenses`, `mission landed=1`, `strike hits=3/3`, `gunner rounds=6055 hits=72 deterministic`, `formation pass=True`) all PASS, 2,464/2,465 `dotnet test` PASS (only unowned `StructureDamageResolverTests` hands-off 14 s dive into `FlatGround` unmasked by G1 fix).
