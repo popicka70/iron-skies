@@ -18,6 +18,17 @@ relief on the hill crest), so the landmark opts into ground_fit = max_skirt;
 the model footings reach -10 m.  Colours are an interpretation of the white
 "pierre du Midi" limestone and dark slate/lead roofs; no third-party art is
 embedded.
+
+Wave 43T (model-only): pale Lyon limestone is capped at 0.428 linear RGB
+(dressings 0.428, slate 0.18-0.21), the ring now carries a stepped granite
+terrace podium with retaining walls and a west stair, the four octagonal
+corner towers gain crenellated galleries under ribbed slate spires with
+gilded finials, the west front is a sculpted entrance portico with an
+entablature and triangular pediment over a stepped arcade, the nave and
+clerestory bays are deep recessed arched windows between stepped buttresses,
+and the eastern apse carries an arcade gallery of engaged columns, a cornice
+and a ribbed faceted lead roof.  No footprint, placement or silhouette datum
+changes.
 """
 
 import math
@@ -26,6 +37,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from concave_cap import prism_ring
+from gothic import face
 from landmark_mesh import export, material
 
 SIZE = (75.67, 31.948)
@@ -44,6 +56,7 @@ TOWER_TOP = 40.0
 TOWER_ROOF = 48.0
 FRONT = -34.0
 APSE_X = 36.0
+PODIUM = 0.55
 
 RING = [
     (15.9, -12.0), (15.9, -10.8), (17.9, -8.5), (22.0, -8.5),
@@ -105,20 +118,20 @@ def spire(m, cx, cy, z, r, h, mat, sides=8, phase=math.pi / 8):
           + [tuple(reversed(range(sides)))], mat)
 
 
-def panel(m, cx, cy, ux, uy, nx, ny, z, w, h, mat, depth=0.10):
-    plan = [(cx + ux * s * w / 2 + nx * e * depth,
-             cy + uy * s * w / 2 + ny * e * depth)
-            for s, e in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-    m.add([(x, y, z) for x, y in plan] + [(x, y, z + h) for x, y in plan],
-          [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], mat)
-
-
 def ellipse_spire(m, cx, cy, z, rx, ry, h, mat, sides=8, phase=math.pi / 8):
     ring = [(cx + rx * math.cos(phase + math.tau * i / sides),
              cy + ry * math.sin(phase + math.tau * i / sides)) for i in range(sides)]
     m.add([(x, y, z) for x, y in ring] + [(cx, cy, z + h)],
           [(i, (i + 1) % sides, sides) for i in range(sides)]
           + [tuple(reversed(range(sides)))], mat)
+
+
+def panel(m, cx, cy, ux, uy, nx, ny, z, w, h, mat, depth=0.10):
+    plan = [(cx + ux * s * w / 2 + nx * e * depth,
+             cy + uy * s * w / 2 + ny * e * depth)
+            for s, e in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    m.add([(x, y, z) for x, y in plan] + [(x, y, z + h) for x, y in plan],
+          [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], mat)
 
 
 def dentils(m, x0, x1, y, z, depth, stone, *, step=0.7, sy=1):
@@ -131,11 +144,52 @@ def dentils(m, x0, x1, y, z, depth, stone, *, step=0.7, sy=1):
             z, z + 0.34, stone)
 
 
-def gable_face(m, x0, x1, xc, y, z_eave, z_apex, mat, *, north=True):
-    if north:
-        m.add([(x1, y, z_eave), (x0, y, z_eave), (xc, y, z_apex)], [(0, 1, 2)], mat)
+def wall_box(m, f, u0, u1, v0, v1, p0, p1, mat):
+    lo = [f(u0, v0, p0), f(u1, v0, p0), f(u1, v1, p0), f(u0, v1, p0)]
+    hi = [f(u0, v0, p1), f(u1, v0, p1), f(u1, v1, p1), f(u0, v1, p1)]
+    m.prism(lo, hi, mat)
+
+
+def reveal_window(m, f, u, z0, w, h, glass, stone, lod, *, depth=.24, jw=.17,
+                  segs=4, sill=True, arch=True, keystone=True):
+    """Deep arched/rectangular opening: pane, jambs, sill, arch ring and key."""
+    r = w / 2
+    spring = h - r if arch else h
+    if arch:
+        n = segs if lod == 0 else 3
+        prof = [(-r, 0.0), (r, 0.0), (r, spring)]
+        prof += [(r * math.cos(math.pi * i / n),
+                  spring + r * math.sin(math.pi * i / n)) for i in range(1, n)]
+        prof.append((-r, spring))
     else:
-        m.add([(x0, y, z_eave), (x1, y, z_eave), (xc, y, z_apex)], [(0, 1, 2)], mat)
+        prof = [(-r, 0.0), (r, 0.0), (r, h), (-r, h)]
+    m.add([f(u + a, z0 + b, .055) for a, b in prof],
+          [tuple(range(len(prof)))], glass)
+    if lod >= 2:
+        return
+    for s in (-1.0, 1.0):
+        uu = s * (r + jw / 2)
+        wall_box(m, f, u + uu - jw / 2, u + uu + jw / 2, z0, z0 + spring + .02,
+                 -.06, depth, stone)
+    if sill:
+        wall_box(m, f, u - r - jw, u + r + jw, z0 - .16, z0 + .02,
+                 -.06, depth * .92, stone)
+    if arch:
+        n = segs if lod == 0 else 2
+        for i in range(n):
+            a0 = math.pi * i / n
+            a1 = math.pi * (i + 1) / n
+            m.beam(f(u + r * math.cos(a0), z0 + spring + r * math.sin(a0),
+                     depth * .70),
+                   f(u + r * math.cos(a1), z0 + spring + r * math.sin(a1),
+                     depth * .70), .18, stone)
+        if keystone:
+            wall_box(m, f, u - jw * .55, u + jw * .55,
+                     z0 + spring + r - jw * .3, z0 + spring + r + jw * .9,
+                     -.06, depth + .06, stone)
+    else:
+        wall_box(m, f, u - r - jw, u + r + jw, z0 + h, z0 + h + jw,
+                 -.06, depth * .92, stone)
 
 
 def arch(m, cx, cy, ux, uy, nx, ny, z, w, h, glass, stone, lod, *, depth=.1):
@@ -168,149 +222,345 @@ def rose(m, cx, cy, ux, uy, nx, ny, z, r, glass, stone, lod):
                 cy + uy * r * math.cos(a) + ny * .11, z + r * math.sin(a)),
                (cx + ux * r * math.cos(b) + nx * .11,
                 cy + uy * r * math.cos(b) + ny * .11, z + r * math.sin(b)),
-               .26, stone)
+               .24, stone)
 
 
-def build(mesh, lod):
-    stone = material("Fourviere limestone", (.54, .51, .445), .92)
-    dress = material("Carved limestone dressings", (.63, .595, .52), .89)
-    roof = material("Dark slate", (.185, .195, .215), .86)
-    lead = material("Apse lead", (.29, .31, .33), .74)
-    glass = material("Mosaic and glazing", (.055, .060, .065), .94,
-                     double_sided=True)
-    gold = material("Gilded accents", (.86, .64, .18), .40, .20)
-    yard = material("Basilica yard", (.31, .29, .25), .97)
-    m = mesh
-
-    prism_ring(m, RING, BASE, -0.10, yard)
-
-    # Main vessel, aisles and the long slate roof.
-    box(m, NAVE_X0, -6.5, NAVE_X1, 6.5, BASE, EAVE, stone)
-    for sy in (-1, 1):
-        box(m, NAVE_X0, sy * 6.5, NAVE_X1, sy * OUTER, BASE, EAVE - 4.0, stone)
-        box(m, NAVE_X0 + .5, sy * 9.0, NAVE_X1 - .5, sy * 10.8,
-            EAVE - 4.4, EAVE - 3.6, roof)
-    gable_x(m, NAVE_X0, NAVE_X1, -OUTER, OUTER, EAVE, RIDGE, roof)
-    box(m, NAVE_X0 - .2, -OUTER - .2, NAVE_X1 + .2, OUTER + .2, 0.0, 1.2, dress)
-
-    # West front: a four-column portico with a rose and three portals.
-    box(m, FRONT, -OUTER, FRONT + 2.2, OUTER, BASE, 30.0, stone)
-    gable_x(m, FRONT - .3, FRONT + 2.5, -OUTER - .3, OUTER + .3, 29.8, RIDGE,
-            roof)
+def tower(m, c, cx, cy, lod):
+    """Octagonal corner tower: shaft, crenellated gallery, ribbed slate spire."""
+    stone, dress, roof, glass, gold = c.stone, c.dress, c.roof, c.glass, c.gold
+    octagon(m, cx, cy, BASE, TOWER_TOP, 4.2, stone)
+    # Plinth and string courses, each proud of the shaft.
+    octagon(m, cx, cy, BASE, PODIUM + .9, 4.45, dress)
+    for z in (12.0, 20.0, 28.5):
+        octagon(m, cx, cy, z, z + .40, 4.36, dress)
+    octagon(m, cx, cy, TOWER_TOP - .8, TOWER_TOP, 4.62, dress)
+    # Belfry stage: arched openings on the four cardinal faces with reveals.
     if lod < 2:
-        for cy in (-7.5, 0.0, 7.5):
-            arch(m, FRONT - .05, cy, 0, 1, -1, 0, 0.4, 3.4, 6.2, glass, dress,
-                 lod)
-        rose(m, FRONT - .05, 0, 0, 1, -1, 0, 24.0, 4.4, glass, dress, lod)
-    for cy in (-8.5, -3.0, 3.0, 8.5):
-        octagon(m, FRONT - .5, cy, BASE, 22.0, .9, dress, 8, math.pi / 8)
-        if lod < 2:
-            box(m, FRONT - 1.5, cy - .9, FRONT - 1.35, cy + .9,
-                21.4, 22.0, dress)
+        for i in range(8):
+            a = math.pi / 8 + math.tau * i / 8
+            nx, ny = math.cos(a), math.sin(a)
+            f = face(cx + 4.16 * nx, cy + 4.16 * ny, 0.0, nx, ny)
+            reveal_window(m, f, 0.0, TOWER_TOP - 12.0, 1.9, 7.4, glass, dress,
+                          lod, depth=.26, jw=.15, segs=4 if lod == 0 else 3)
+            if lod == 0:
+                for k in range(4):
+                    zz = TOWER_TOP - 10.2 + k * 1.15
+                    wall_box(m, f, -0.85, 0.85, zz, zz + .14, .12, .22, dress)
+    # Machicolated gallery and crenellated parapet.
+    for i in range(8 if lod == 0 else 4):
+        a = math.tau * i / (8 if lod == 0 else 4) + math.pi / 8
+        dx, dy = math.cos(a), math.sin(a)
+        box(m, cx + 4.32 * dx - .34, cy + 4.32 * dy - .34,
+            cx + 4.32 * dx + .34, cy + 4.32 * dy + .34,
+            33.9, 35.3, dress)
+    octagon(m, cx, cy, 35.3, 36.15, 4.62, stone)
+    ring = [(cx + 4.42 * math.cos(math.pi / 8 + math.tau * i / 8),
+             cy + 4.42 * math.sin(math.pi / 8 + math.tau * i / 8))
+            for i in range(8)]
+    for i in range(8):
+        (ax, ay), (bx, by) = ring[i], ring[(i + 1) % 8]
+        mx, my = (ax + bx) / 2, (ay + by) / 2
+        ux, uy = (bx - ax) / math.hypot(bx - ax, by - ay), \
+                 (by - ay) / math.hypot(bx - ax, by - ay)
+        nx, ny = ux * 0 + (mx - cx) / 4.42, (my - cy) / 4.42
+        # merlons under their own coping
+        panel(m, mx, my, ux, uy, nx, ny, 36.15, 1.45, 1.05, dress, .28)
+        box(m, mx + ux * .62 - .30, my + uy * .62 - .30,
+            mx + ux * .62 + .30, my + uy * .62 + .30, 37.2, 37.5, dress)
+    # Ribbed octagonal slate spire with eight ribs and a gilded finial.
+    spire(m, cx, cy, TOWER_TOP, 4.35, TOWER_ROOF - TOWER_TOP, roof, 8,
+          math.pi / 8)
+    if lod < 2:
+        for i in range(8):
+            a = math.pi / 8 + math.tau * i / 8
+            px = cx + 4.30 * math.cos(a) * .72
+            py = cy + 4.30 * math.sin(a) * .72
+            m.beam((cx + 4.28 * math.cos(a), cy + 4.28 * math.sin(a),
+                    TOWER_TOP + .10), (px, py, TOWER_ROOF - 3.4), .12, roof)
+    if lod == 0:
+        for i in range(4):
+            a = math.tau * i / 4 + math.pi / 4
+            px, py = cx + 3.55 * math.cos(a), cy + 3.55 * math.sin(a)
+            box(m, px - .42, py - .42, px + .42, py + .42,
+                TOWER_TOP - 1.2, TOWER_TOP + 1.5, dress)
+    box(m, cx - .08, cy - .08, cx + .08, cy + .08, TOWER_ROOF - 1.1,
+        TOWER_ROOF, gold)
+    box(m, cx - .50, cy - .06, cx + .50, cy + .06, TOWER_ROOF - .62,
+        TOWER_ROOF - .44, gold)
 
-    # --- Sculpted Romano-Byzantine apse (round 13) -------------------------
-    # Seven polygonal bays with slender engaged shafts, a blind arcade, a
-    # carved eaves cornice and a faceted lead apse roof replace the plain
-    # five-sided half-dome.  The apse stays inside the mapped ring.
-    apse = []
+
+def apse(m, lod, c):
+    """Seven-bay Romano-Byzantine apse with an arcade gallery and lead roof."""
+    stone, dress, lead, glass, gold = (c.stone, c.dress, c.lead, c.glass,
+                                       c.gold)
     apse_rx, apse_ry = 5.0, 6.9
-    for i in range(7):
+    bays = 7
+    ring = []
+    for i in range(bays):
         a = -math.pi / 2 + math.pi * i / 6
-        apse.append((APSE_X - 2.0 + apse_rx * math.cos(a),
+        ring.append((APSE_X - 2.0 + apse_rx * math.cos(a),
                      apse_ry * math.sin(a)))
-    m.prism([(x, y, BASE) for x, y in apse],
-            [(x, y, 18.0) for x, y in apse], stone)
-
-    # Blind arcade: one recessed round-headed bay per facet, with a stone
-    # archivolt and a dark reveal.  The engaged shafts sit on the joints.
-    for i in range(6):
-        (x0, y0), (x1, y1) = apse[i], apse[i + 1]
+    m.prism([(x, y, PODIUM) for x, y in ring],
+            [(x, y, 18.0) for x, y in ring], stone)
+    # Plinth band.
+    out_ring = [(APSE_X - 2.0 + (x - (APSE_X - 2.0)) * 1.02, y * 1.02)
+                for x, y in ring]
+    m.prism([(x, y, PODIUM) for x, y in out_ring],
+            [(x, y, PODIUM + 1.2) for x, y in out_ring], dress)
+    # Arcade gallery: one recessed round-headed bay per facet, an archivolt and
+    # engaged columns on the joints.
+    for i in range(bays - 1):
+        (x0, y0), (x1, y1) = ring[i], ring[i + 1]
         mx, my = (x0 + x1) / 2, (y0 + y1) / 2
         tx, ty = x1 - x0, y1 - y0
         ln = math.hypot(tx, ty)
         tx, ty = tx / ln, ty / ln
         nx, ny = ty, -tx          # outward normal for a CCW apse ring
-        if lod < 2:
-            arch(m, mx + nx * .05, my + ny * .05, tx, ty, nx, ny,
-                 7.0, min(2.4, ln * .58), 7.2, glass, dress, lod, depth=.06)
+        f = face(mx, my, 0.0, nx, ny)
+        reveal_window(m, f, 0.0, 6.6, min(2.5, ln * .60), 7.6, glass, dress,
+                      lod, depth=.26, jw=.18, segs=4 if lod == 0 else 3)
         # carved eaves cornice band, proud of the wall
-        c0 = (x0 + nx * .12, y0 + ny * .12)
-        c1 = (x1 + nx * .12, y1 + ny * .12)
+        c0 = (x0 + nx * .16, y0 + ny * .16)
+        c1 = (x1 + nx * .16, y1 + ny * .16)
         m.add([(x0, y0, 22.2), (x1, y1, 22.2), (c1[0], c1[1], 22.2),
-               (c0[0], c0[1], 22.2), (x0, y0, 22.8), (x1, y1, 22.8),
-               (c1[0], c1[1], 22.8), (c0[0], c0[1], 22.8)],
+               (c0[0], c0[1], 22.2), (x0, y0, 22.9), (x1, y1, 22.9),
+               (c1[0], c1[1], 22.9), (c0[0], c0[1], 22.9)],
               [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7),
                (4, 5, 6, 7)], dress)
-    # Slender shafts on the facet joints, with base and capital.
-    for i in range(7):
-        px, py = apse[i]
-        r = 0.28
-        octagon(m, px, py, 5.4, 16.6, r, dress, 8, math.pi / 8)
-        box(m, px - r * 1.5, py - r * 1.5, px + r * 1.5, py + r * 1.5,
-            5.0, 5.7, dress)
-        box(m, px - r * 1.5, py - r * 1.5, px + r * 1.5, py + r * 1.5,
-            16.6, 17.2, dress)
-
-    # Upper apse stage: a set-back clerestory with small arched windows.
-    upper = [(APSE_X - 2.0 + (x - (APSE_X - 2.0)) * .88,
-              y * .88) for x, y in apse]
+    # Engaged columns on the facet joints, base to capital.
+    for i in range(bays):
+        px, py = ring[i]
+        r = 0.30
+        octagon(m, px, py, 5.3, 16.6, r, dress, 8, math.pi / 8)
+        box(m, px - r * 1.6, py - r * 1.6, px + r * 1.6, py + r * 1.6,
+            4.9, 5.6, dress)
+        box(m, px - r * 1.6, py - r * 1.6, px + r * 1.6, py + r * 1.6,
+            16.6, 17.3, dress)
+    # Upper clerestory stage with small arched windows.
+    upper = [(APSE_X - 2.0 + (x - (APSE_X - 2.0)) * .88, y * .88)
+             for x, y in ring]
     m.prism([(x, y, 18.0) for x, y in upper],
             [(x, y, EAVE - 1.5) for x, y in upper], stone)
     if lod < 2:
-        for i in range(6):
+        for i in range(bays - 1):
             (x0, y0), (x1, y1) = upper[i], upper[i + 1]
             mx, my = (x0 + x1) / 2, (y0 + y1) / 2
             tx, ty = x1 - x0, y1 - y0
             ln = math.hypot(tx, ty)
             tx, ty = tx / ln, ty / ln
             nx, ny = ty, -tx
-            arch(m, mx + nx * .05, my + ny * .05, tx, ty, nx, ny,
-                 18.6, min(1.7, ln * .5), 2.9, glass, dress, lod, depth=.05)
-
-    # Faceted lead apse roof with seven radial ribs.
-    ellipse_spire(m, APSE_X - 2.0, 0.0, EAVE - 1.5, apse_rx + .02,
-                  apse_ry + .02, 30.2 - (EAVE - 1.5), lead, 7, -math.pi / 2)
+            f = face(mx, my, 0.0, nx, ny)
+            reveal_window(m, f, 0.0, 18.7, min(1.7, ln * .52), 3.1, glass,
+                          dress, lod, depth=.22, jw=.13, segs=3, sill=False,
+                          keystone=False)
+    # Ribbed faceted lead roof.
+    ellipse_spire(m, APSE_X - 2.0, 0.0, EAVE - 1.5, apse_rx + .04,
+                  apse_ry + .04, 30.2 - (EAVE - 1.5), lead, 7, -math.pi / 2)
     if lod < 2:
         for i in range(7):
             a = -math.pi / 2 + math.tau * i / 7
-            box(m, APSE_X - 2.0 + 0.9 * math.cos(a) - .10,
-                0.9 * math.sin(a) - .10,
-                APSE_X - 2.0 + 0.9 * math.cos(a) + .10,
-                0.9 * math.sin(a) + .10,
-                29.3, 30.3, gold)
+            box(m, APSE_X - 2.0 + 0.95 * math.cos(a) - .10,
+                0.95 * math.sin(a) - .10,
+                APSE_X - 2.0 + 0.95 * math.cos(a) + .10,
+                0.95 * math.sin(a) + .10, 29.3, 30.3, gold)
 
-    # --- Gabled transept pediments fill the mapped transept bays ----------
+
+def west_front(m, lod, c):
+    """Sculpted entrance portico, pediment arcade, rose and triple portal."""
+    stone, dress, roof, glass, gold = (c.stone, c.dress, c.roof, c.glass,
+                                       c.gold)
+    # Front block, its west gable wall and the gable roof behind it.
+    box(m, FRONT, -OUTER, FRONT + 2.2, OUTER, PODIUM, 29.8, stone)
+    m.add([(FRONT - .02, -OUTER - .3, 29.8), (FRONT - .02, OUTER + .3, 29.8),
+           (FRONT - .02, 0.0, RIDGE)], [(0, 1, 2)], stone)
+    gable_x(m, FRONT + .08, FRONT + 2.5, -OUTER - .3, OUTER + .3, 29.8, RIDGE,
+            roof)
+    # Raking cornice up the gable and the cross at its apex.
+    m.beam((FRONT - .34, -OUTER - .3, 29.9), (FRONT - .34, 0.0, RIDGE),
+           .30, dress)
+    m.beam((FRONT - .34, OUTER + .3, 29.9), (FRONT - .34, 0.0, RIDGE),
+           .30, dress)
+    # Corner buttresses and string courses across the front.
+    for sy in (-1, 1):
+        box(m, FRONT - .35, sy * (OUTER - .5), FRONT + .2, sy * (OUTER + .55),
+            PODIUM, 24.0, dress)
+        box(m, FRONT - .45, sy * (OUTER - .5), FRONT + .2, sy * (OUTER + .65),
+            8.2, 8.75, dress)
+    for z in (8.2, 17.6):
+        box(m, FRONT - .22, -OUTER + .1, FRONT + .2, OUTER - .1, z, z + .42,
+            dress)
+    # Stepped entrance stair, its cheeks and the granite threshold.
+    for k in range(6):
+        x0 = FRONT - .30 - .60 * k
+        top = 1.55 - .24 * k
+        box(m, x0 - .60, -9.6, x0 + .04, 9.6, BASE + .30, top + .14,
+            c.dress if k % 2 else c.podium)
+    for sy in (-1, 1):
+        box(m, FRONT - 2.7, sy * 9.9, FRONT + .2, sy * (9.9 + .65),
+            .30, 1.55, c.podium)
+        box(m, FRONT - 2.7, sy * 9.9, FRONT + .2, sy * (9.9 + .75),
+            1.55, 1.75, dress)
+    # Four-column entrance portico on the stylobate, with entablature.
+    if lod < 2:
+        for cy in (-7.5, -2.6, 2.6, 7.5):
+            octagon(m, FRONT - .55, cy, 1.70, 12.6, .78, dress, 10 if lod == 0 else 8)
+            box(m, FRONT - 1.45, cy - .95, FRONT + .35, cy + .95, 1.70, 2.10,
+                dress)
+            box(m, FRONT - 1.45, cy - .98, FRONT + .35, cy + .98, 12.6, 13.1,
+                dress)
+        box(m, FRONT - 1.55, -8.8, FRONT + .35, 8.8, 13.1, 14.6, dress)
+        # Pediment over the portico.
+        prof = [(FRONT - 1.55, -9.0, 14.6), (FRONT - 1.55, 9.0, 14.6),
+                (FRONT - 1.55, 0.0, 18.1)]
+        m.prism([(x, y, z) for x, y, z in prof],
+                [(x + .5, y, z) for x, y, z in prof], stone)
+        m.beam((FRONT - 1.55, -9.0, 14.6), (FRONT - 1.55, 0.0, 18.1),
+               .34, dress)
+        m.beam((FRONT - 1.55, 9.0, 14.6), (FRONT - 1.55, 0.0, 18.1),
+               .34, dress)
+        m.beam((FRONT - 1.55, -9.4, 14.55), (FRONT - 1.55, 9.4, 14.55),
+               .30, dress)
+        # Tympanum relief: three shallow carved masses.
+        for u in (-3.4, 0.0, 3.4):
+            box(m, FRONT - 1.62, u - .55, FRONT - 1.55, u + .55, 14.9,
+                16.4, dress)
+    # Portal and flanking arches in deep reveals, with blind arcading beside.
+    if lod < 2:
+        f = face(FRONT, 0.0, 0.0, -1.0, 0.0)
+        for u in (-10.0, -8.2, 8.2, 10.0):
+            arch(m, FRONT - .05, u, 0, 1, -1, 0, 2.0, 1.3, 4.6, glass, dress,
+                 lod, depth=.05)
+        for cy, w, h in ((0.0, 3.6, 6.4), (-6.6, 2.6, 4.8), (6.6, 2.6, 4.8)):
+            reveal_window(m, f, -cy, 1.2, w, h, glass, dress, lod,
+                          depth=.34, jw=.22, segs=4)
+        rose(m, FRONT - .05, 0, 0, 1, -1, 0, 23.6, 4.4, glass, dress, lod)
+        # Blind pediment arcade across the gable field.
+        for u in (-8.6, -4.4, 4.4, 8.6):
+            arch(m, FRONT - .05, u, 0, 1, -1, 0, 25.9, 2.4, 3.4, glass, dress,
+                 lod, depth=.05)
+    if lod == 0:
+        # Raking cornice on the west gable and a small cross finial.
+        m.beam((FRONT - .30, -OUTER - .3, 29.8), (FRONT - .30, 0.0, RIDGE),
+               .26, dress)
+        m.beam((FRONT - .30, OUTER + .3, 29.8), (FRONT - .30, 0.0, RIDGE),
+               .26, dress)
+        box(m, FRONT - .38, -.10, FRONT - .22, .10, RIDGE + .3, RIDGE + 2.0,
+            gold)
+
+
+def build(mesh, lod):
+    class Palette:
+        pass
+
+    c = Palette()
+    # Pale Lyon "pierre du Midi" limestone 0.428 linear, carved dressings
+    # 0.428, dark slate 0.18-0.21 and patinated gilt 0.42.
+    c.stone = material("Fourviere limestone", (.400, .372, .312), .93)
+    c.dress = material("Carved limestone dressings", (.428, .400, .338), .89)
+    c.podium = material("Terrace retaining stone", (.300, .282, .248), .96)
+    c.roof = material("Dark slate", (.180, .190, .212), .86)
+    c.lead = material("Apse lead", (.272, .286, .300), .74)
+    c.glass = material("Mosaic and glazing", (.048, .052, .058), .94,
+                       double_sided=True)
+    c.gold = material("Gilded accents", (.420, .330, .120), .40, .20)
+    m = mesh
+
+    # --- Hillside terrace podium and its retaining walls --------------------
+    prism_ring(m, RING, BASE, 0.20, c.podium)
+    prism_ring(m, [(x * .995, y * .995) for x, y in RING], 0.20, PODIUM,
+               c.podium)
+    # Cornice around the podium top, following the ring.
+    rim = [(x * .995, y * .995) for x, y in RING]
+    for i in range(len(rim)):
+        (ax, ay), (bx, by) = rim[i - 1], rim[i]
+        ln = math.hypot(bx - ax, by - ay)
+        m.beam((ax, ay, PODIUM + .04), (bx, by, PODIUM + .04), .30, c.dress,
+               depth=.42)
+    if lod < 2:
+        # Battered retaining buttresses along the ring's long faces.
+        for x in (-24.0, -12.0, 0.0, 12.0, 24.0):
+            for yy, sgn in ((-11.9, -1), (11.9, 1)):
+                box(m, x - 1.1, yy, x + 1.1, yy + sgn * 1.5, BASE, .95,
+                    c.podium)
+                box(m, x - 1.25, yy, x + 1.25, yy + sgn * 1.7, .95, PODIUM,
+                    c.dress)
+
+    # --- Main vessel, aisles and the long slate roof ------------------------
+    box(m, NAVE_X0, -6.5, NAVE_X1, 6.5, PODIUM, EAVE, c.stone)
+    for sy in (-1, 1):
+        box(m, NAVE_X0, sy * 6.5, NAVE_X1, sy * OUTER, PODIUM, EAVE - 4.0,
+            c.stone)
+        box(m, NAVE_X0 + .5, sy * 9.0, NAVE_X1 - .5, sy * 10.8,
+            EAVE - 4.4, EAVE - 3.6, c.roof)
+    gable_x(m, NAVE_X0, NAVE_X1, -OUTER, OUTER, EAVE, RIDGE, c.roof)
+    box(m, NAVE_X0 - .2, -OUTER - .2, NAVE_X1 + .2, OUTER + .2, 0.0, 1.2,
+        c.dress)
+    if lod == 0:
+        # Standing seams and ridge cresting on the slate.
+        for x in range(-31, 30, 3):
+            m.beam((x, -OUTER, EAVE), (x, 0, RIDGE), .10, c.dress)
+            m.beam((x, OUTER, EAVE), (x, 0, RIDGE), .10, c.dress)
+        for x in range(-31, 30, 2):
+            box(m, x - .09, -.09, x + .09, .09, RIDGE, RIDGE + .85, c.lead)
+            box(m, x - .16, -.16, x + .16, .16, RIDGE + .85, RIDGE + 1.05,
+                c.gold)
+        box(m, NAVE_X0 + .5, -.40, NAVE_X1 - .5, .40, RIDGE + .42,
+            RIDGE + .58, c.lead)
+        for sy in (-1, 1):
+            box(m, NAVE_X0 - .2, sy * OUTER, NAVE_X1 + .2,
+                sy * (OUTER + .10), 23.45, 24.0, c.dress)
+            dentils(m, NAVE_X0, NAVE_X1, sy * (OUTER + .02), 23.05, .10,
+                    c.dress, step=1.1, sy=sy)
+
+    # --- Nave bays: stepped buttresses and deep arched windows ---------------
+    if lod < 2:
+        for x in range(-30, 29, 5):
+            for sy in (-1, 1):
+                # stepped buttress between the bays
+                box(m, x - .55, sy * (OUTER - .1), x + .55,
+                    sy * (OUTER + 1.35), PODIUM, 9.0, c.dress)
+                box(m, x - .45, sy * (OUTER - .1), x + .45,
+                    sy * (OUTER + 1.15), 9.0, 15.5, c.dress)
+                box(m, x - .48, sy * (OUTER - .1), x + .48,
+                    sy * (OUTER + 1.45), 9.6, 10.1, c.dress)
+                # aisle window
+                fi = face(x + 2.5, sy * OUTER, 0.0, 0, sy)
+                reveal_window(m, fi, 0.0, 3.2, 1.8, 5.4, c.glass, c.dress, lod,
+                              depth=.26, jw=.16, segs=4 if lod == 0 else 3)
+                # clerestory window above the aisle roof
+                fc = face(x + 2.5, sy * 6.5, 0.0, 0, sy)
+                reveal_window(m, fc, 0.0, 17.4, 1.5, 4.4, c.glass, c.dress,
+                              lod, depth=.24, jw=.15,
+                              segs=4 if lod == 0 else 3, keystone=False)
+
+    # --- Gabled transept pediments fill the mapped transept bays ------------
     for x0, x1 in ((11.6, 15.7), (-3.6, 1.1)):
         for sy in (-1, 1):
             y_in, y_out = sy * OUTER, sy * (13.1 if sy > 0 else 11.4)
-            box(m, x0, min(y_in, y_out), x1, max(y_in, y_out),
-                BASE, 23.4, stone)
-            gable_face(m, x0, x1, (x0 + x1) / 2, y_out, 23.4, 29.4,
-                       stone, north=(sy > 0))
-            if sy > 0:
-                m.add([(x0, y_in, 23.4), (x0, y_out, 23.4),
-                       ((x0 + x1) / 2, y_out, 29.4),
-                       ((x0 + x1) / 2, y_in, 29.4)], [(0, 3, 2, 1)], roof)
-                m.add([(x1, y_in, 23.4), (x1, y_out, 23.4),
-                       ((x0 + x1) / 2, y_out, 29.4),
-                       ((x0 + x1) / 2, y_in, 29.4)], [(0, 1, 2, 3)], roof)
-            else:
-                m.add([(x0, y_in, 23.4), (x0, y_out, 23.4),
-                       ((x0 + x1) / 2, y_out, 29.4),
-                       ((x0 + x1) / 2, y_in, 29.4)], [(0, 1, 2, 3)], roof)
-                m.add([(x1, y_in, 23.4), (x1, y_out, 23.4),
-                       ((x0 + x1) / 2, y_out, 29.4),
-                       ((x0 + x1) / 2, y_in, 29.4)], [(0, 3, 2, 1)], roof)
+            box(m, x0, min(y_in, y_out), x1, max(y_in, y_out), PODIUM, 23.4,
+                c.stone)
+            m.add([(x0 if sy > 0 else x1, y_out, 23.4),
+                   (x1 if sy > 0 else x0, y_out, 23.4),
+                   ((x0 + x1) / 2, y_out, 29.4)],
+                  [(0, 1, 2)], c.stone)
+            m.add([(x0, y_in, 23.4), (x0, y_out, 23.4),
+                   ((x0 + x1) / 2, y_out, 29.4),
+                   ((x0 + x1) / 2, y_in, 29.4)],
+                  [(0, 3, 2, 1)], c.roof)
+            m.add([(x1, y_in, 23.4), (x1, y_out, 23.4),
+                   ((x0 + x1) / 2, y_out, 29.4),
+                   ((x0 + x1) / 2, y_in, 29.4)],
+                  [(0, 1, 2, 3)], c.roof)
             if lod < 2:
-                arch(m, (x0 + x1) / 2 + 0 * 0.01, y_out + .04 * sy,
-                     1, 0, 0, sy, 24.4, 2.6, 3.6, glass, dress, lod)
+                f = face((x0 + x1) / 2, y_out + .04 * sy, 0.0, 0, sy)
+                reveal_window(m, f, 0.0, 24.0, 2.4, 4.0, c.glass, c.dress,
+                              lod, depth=.24, jw=.16, segs=4 if lod == 0 else 3)
             if lod == 0:
-                # raking cornice over the pediment and a small cross finial
                 for a, b in (((x0, y_out, 23.4), ((x0 + x1) / 2, y_out, 29.4)),
                              ((x1, y_out, 23.4), ((x0 + x1) / 2, y_out, 29.4))):
-                    m.beam(a, b, .22, dress)
+                    m.beam(a, b, .22, c.dress)
                 box(m, (x0 + x1) / 2 - .07, y_out - .07,
-                    (x0 + x1) / 2 + .07, y_out + .07, 29.4, 30.6, gold)
+                    (x0 + x1) / 2 + .07, y_out + .07, 29.4, 30.6, c.gold)
 
     # --- Roofscape: hipped dormer vents and ridge cresting -----------------
     for x in (-24.0, -16.0, -8.0, 0.0, 8.0, 16.0, 24.0):
@@ -318,97 +568,37 @@ def build(mesh, lod):
             yb = sy * 6.8
             yf = sy * 8.3
             box(m, x - .80, min(yb, yf), x + .80, max(yb, yf), 25.4, 28.4,
-                stone)
+                c.stone)
             box(m, x - .55, yf - .06, x + .55, yf + .06, 26.4, 27.9,
-                glass if lod < 2 else stone)
+                c.glass if lod < 2 else c.stone)
             if lod < 2:
                 box(m, x - .92, min(yb, yf) - .04, x + .92,
-                    max(yb, yf) + .04, 28.4, 28.65, dress)
-                # hipped little roof
+                    max(yb, yf) + .04, 28.4, 28.65, c.dress)
                 gable_y(m, x - .95, x + .95, min(yb, yf), max(yb, yf),
-                        28.4, 29.5, roof)
-    if lod == 0:
-        for x in range(-31, 30, 2):
-            box(m, x - .09, -.09, x + .09, .09, RIDGE, RIDGE + .85, lead)
-            box(m, x - .16, -.16, x + .16, .16, RIDGE + .85, RIDGE + 1.05, gold)
-        box(m, NAVE_X0 + .5, -.40, NAVE_X1 - .5, .40, RIDGE + .42,
-            RIDGE + .58, lead)
-        # carved eaves cornice and dentils along both flanks
-        for sy in (-1, 1):
-            box(m, NAVE_X0 - .2, sy * OUTER, NAVE_X1 + .2,
-                sy * (OUTER + .10), 23.45, 24.0, dress)
-            dentils(m, NAVE_X0, NAVE_X1, sy * (OUTER + .02),
-                    23.05, .10, dress, step=.9, sy=sy)
+                        28.4, 29.5, c.roof)
 
-    # --- Four octagonal corner towers -------------------------------------
-    # 48 m to the roof apex (estimated from the 86 m length and the tower
-    # bays: no published height is quoted).
+    # --- Four octagonal crenellated corner towers ---------------------------
     for cx in (-30.0, 30.0):
         for cy in (-7.5, 7.5):
-            octagon(m, cx, cy, BASE, TOWER_TOP, 4.2, stone)
-            octagon(m, cx, cy, TOWER_TOP - .8, TOWER_TOP, 4.55, dress)
-            # Machicolated gallery balustrade around the belfry stage.
-            if lod < 2:
-                for i in range(8):
-                    a = math.tau * i / 8 + math.pi / 8
-                    dx, dy = math.cos(a), math.sin(a)
-                    px, py = cx + 4.35 * dx, cy + 4.35 * dy
-                    box(m, px - .30, py - .30, px + .30, py + .30,
-                        34.1, 35.2, dress)
-                    px, py = cx + 4.55 * dx, cy + 4.55 * dy
-                    box(m, px - .20, py - .20, px + .20, py + .20,
-                        35.2, 36.1, stone)
-                octagon(m, cx, cy, 36.1, 36.35, 4.58, dress)
-            if lod < 2:
-                for i in range(8):
-                    a = math.tau * i / 8
-                    if i % 2 == 0:
-                        px = cx + 4.25 * math.cos(a)
-                        py = cy + 4.25 * math.sin(a)
-                        arch(m, px, py, -math.sin(a), math.cos(a),
-                             math.cos(a), math.sin(a), TOWER_TOP - 12.0,
-                             1.8, 7.0, glass, dress, lod)
-                        # fine belfry louvres across the open bell stage
-                        ux, uy = -math.sin(a), math.cos(a)
-                        nx, ny = math.cos(a), math.sin(a)
-                        for k in range(4):
-                            zz = TOWER_TOP - 10.4 + k * 1.05
-                            m.beam((px + ux * .82 + nx * .14,
-                                    py + uy * .82 + ny * .14, zz),
-                                   (px - ux * .82 + nx * .14,
-                                    py - uy * .82 + ny * .14, zz),
-                                   .16, dress, depth=.12)
-            spire(m, cx, cy, TOWER_TOP, 4.35, TOWER_ROOF - TOWER_TOP, roof, 8,
-                  math.pi / 8)
-            # corner pinnacles at the tower foot
-            if lod == 0:
-                for i in range(4):
-                    a = math.tau * i / 4 + math.pi / 4
-                    px, py = cx + 3.3 * math.cos(a), cy + 3.3 * math.sin(a)
-                    box(m, px - .4, py - .4, px + .4, py + .4,
-                        TOWER_TOP - 1.0, TOWER_TOP + 1.4, dress)
+            tower(m, c, cx, cy, lod)
 
-    # Low central lantern over the crossing.
-    octagon(m, 0.0, 0.0, RIDGE - 1.5, RIDGE + 3.0, 2.6, stone)
-    spire(m, 0.0, 0.0, RIDGE + 3.0, 2.2, 5.0, lead, 8, math.pi / 8)
-    if lod == 0:
-        box(m, -.12, -.12, .12, .12, RIDGE + 7.8, RIDGE + 9.6, gold)
-        box(m, -.7, -.10, .7, .10, RIDGE + 8.9, RIDGE + 9.1, gold)
+    # --- Semicircular eastern apse arcade gallery ---------------------------
+    apse(m, lod, c)
 
-    if lod < 2:
-        # bay rhythm: pilasters and arched windows along both flanks
-        for x in range(-30, 29, 5):
-            for sy in (-1, 1):
-                box(m, x - .5, sy * (OUTER + .0), x + .5,
-                    sy * (OUTER + 1.1), BASE, EAVE - 1.0, stone)
-                arch(m, x + 2.5, sy * (OUTER + .05), 1, 0, 0, sy, 3.0,
-                     1.8, 6.0, glass, dress, lod)
+    # --- Sculpted west entrance portico and pediment arcade -----------------
+    west_front(m, lod, c)
+
+    # --- Low central lantern over the crossing -----------------------------
+    octagon(m, 0.0, 0.0, RIDGE - 1.5, RIDGE + 3.0, 2.6, c.stone)
+    spire(m, 0.0, 0.0, RIDGE + 3.0, 2.2, 5.0, c.lead, 8, math.pi / 8)
     if lod == 0:
-        # string course and a pale mosaic frieze band under the eaves
-        box(m, NAVE_X0 - .2, -OUTER - .2, NAVE_X1 + .2, OUTER + .2,
-            20.0, 20.5, dress)
-        box(m, FRONT - .3, -OUTER - .3, FRONT + 2.5, OUTER + .3,
-            27.0, 27.4, dress)
+        for i in range(8):
+            a = math.pi / 8 + math.tau * i / 8
+            m.beam((2.55 * math.cos(a), 2.55 * math.sin(a), RIDGE - 1.4),
+                   (2.15 * math.cos(a), 2.15 * math.sin(a), RIDGE + 2.9),
+                   .12, c.dress)
+        box(m, -.12, -.12, .12, .12, RIDGE + 7.8, RIDGE + 9.6, c.gold)
+        box(m, -.7, -.10, .7, .10, RIDGE + 8.9, RIDGE + 9.1, c.gold)
 
     m.verts = [(x - OX, y - OY, z) for x, y, z in m.verts]
 

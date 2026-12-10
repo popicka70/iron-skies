@@ -189,6 +189,14 @@ def _arch_trim(m, axis, sign, face, cu, z0, width, height, mat, *, segs=6):
                    depth=0.16, sides=4)
 
 
+def _nested_orders(m, axis, sign, face, cu, z0, width, height, trim, lod,
+                   *, orders=2):
+    """Stack concentric projecting stone arch orders (Neo-Byzantine practice)."""
+    for o in range(1, orders + 1):
+        _arch_trim(m, axis, sign, face + sign * 0.17 * o, cu, z0,
+                   width + o * 0.64, height + o * 0.36, trim, segs=4)
+
+
 def _blind_arcade(m, axis, sign, face, a0, a1, z0, z1, n, stone, void, lod):
     """A row of shallow blind arches with a brick/stone frame."""
     width = (a1 - a0) / n
@@ -199,6 +207,9 @@ def _blind_arcade(m, axis, sign, face, a0, a1, z0, z1, n, stone, void, lod):
         if lod <= 1:
             _arch_trim(m, axis, sign, face, cu, z0, width * 0.62,
                        min(z1 - z0, width * 0.92), stone, segs=5)
+            _nested_orders(m, axis, sign, face, cu, z0, width * 0.62,
+                           min(z1 - z0, width * 0.92), stone, lod,
+                           orders=1 if lod == 0 else 0)
             if lod == 0:
                 spring = z0 + min(z1 - z0, width * 0.92) * 0.55
                 for side in (-1.0, 1.0):
@@ -244,6 +255,8 @@ def _belfry(m, tx, ty, stone, trim, void, bell, lod):
     if lod == 0:
         _lathe(m, tx, ty, [(38.9, 0.22), (38.2, 0.55), (37.1, 0.95),
                            (36.1, 1.05), (35.9, 0.72)], 10, bell)
+        # Headstock: a timber yoke tying the bell to the chamber walls.
+        _box(m, tx - 4.2, tx + 4.2, ty - 0.16, ty + 0.16, 38.75, 39.05, trim)
 
     # Corner piers.
     for sx in (-1.0, 1.0):
@@ -322,6 +335,9 @@ def _barrel_x(m, x0, x1, yc, r, z0, segs, mat, base_z):
     n = len(pts)
     verts = [(x0, y, z) for y, z in pts] + [(x1, y, z) for y, z in pts]
     faces = [(i, i + 1, n + i + 1, n + i) for i in range(n - 1)]
+    # Close both ends so the single-skin vault never shows an open black rim.
+    faces.append(tuple(range(n)))
+    faces.append(tuple(reversed(range(n, 2 * n))))
     m.add(verts, faces, mat)
 
 
@@ -398,15 +414,16 @@ def _lunette(m, cx, cy, r, a, z0, width, height, void, trim, lod):
 def build(m, lod):
     # Neo-Byzantine palette: warm cream Sofia limestone, pale carved trim,
     # gilded main/belfry domes, weathered copper-green roofs and dark voids.
-    stone = material("Cream limestone", (0.520, 0.415, 0.245), 0.86)
-    stone_dark = material("Weathered limestone", (0.430, 0.345, 0.220), 0.90)
-    trim = material("Pale carved stone trim", (0.630, 0.520, 0.350), 0.80)
-    gold = material("Gilded dome", (0.86, 0.63, 0.16), 0.34, 0.82)
-    copper = material("Weathered copper roof", (0.12, 0.27, 0.21), 0.72)
-    copper_dark = material("Dark copper roof", (0.09, 0.20, 0.17), 0.78)
-    void = material("Window void", (0.035, 0.035, 0.033), 0.95)
-    bell = material("Dark bronze bell", (0.09, 0.075, 0.06), 0.55, 0.35)
-    door = material("Red-brown bronze door", (0.20, 0.09, 0.055), 0.70, 0.15)
+    stone = material("Sofia Vratsa limestone", (0.420, 0.398, 0.330), 0.88)
+    stone_dark = material("Weathered limestone", (0.368, 0.348, 0.292), 0.91)
+    trim = material("Pale carved stone trim", (0.428, 0.406, 0.340), 0.82)
+    gold = material("Patinated bronze-gold dome", (0.412, 0.332, 0.128), 0.34,
+                    0.80)
+    copper = material("Weathered copper roof", (0.128, 0.232, 0.180), 0.72)
+    copper_dark = material("Dark copper roof", (0.100, 0.186, 0.148), 0.78)
+    void = material("Window void", (0.032, 0.032, 0.030), 0.95)
+    bell = material("Dark bronze bell", (0.090, 0.075, 0.060), 0.55, 0.35)
+    door = material("Red-brown bronze door", (0.180, 0.085, 0.052), 0.70, 0.15)
 
     z_eave = 17.5
     z_aisle = 12.5
@@ -476,11 +493,15 @@ def build(m, lod):
                 _arch_panel(m, "y", sgn, y, cx, 13.6, 2.8, 3.4, void,
                             depth=0.04, segs=5)
                 _arch_trim(m, "y", sgn, y, cx, 13.6, 2.8, 3.4, trim, segs=5)
+                _nested_orders(m, "y", sgn, y, cx, 13.6, 2.8, 3.4, trim, lod,
+                               orders=1)
         # east block windows
         for cy in (-16.0, -8.0, 0.0, 8.0, 16.0):
             _arch_panel(m, "x", 1, 26.0, cy, 6.5, 2.4, 6.0, void,
                         depth=0.04, segs=5)
             _arch_trim(m, "x", 1, 26.0, cy, 6.5, 2.4, 6.0, trim, segs=5)
+            _nested_orders(m, "x", 1, 26.0, cy, 6.5, 2.4, 6.0, trim, lod,
+                           orders=1)
         # deep transept arcade bays with colonnettes and a lunette frieze
         for y, sgn in ((28.6, 1), (-28.6, -1)):
             for cx in (-0.2, 4.0, 8.2):
@@ -488,6 +509,8 @@ def build(m, lod):
                             depth=0.03, segs=6)
                 _arch_trim(m, "y", sgn, y, cx, 1.2, 2.2, 9.4, trim,
                            segs=6)
+                _nested_orders(m, "y", sgn, y, cx, 1.2, 2.2, 9.4, trim,
+                               lod, orders=2 if lod == 0 else 1)
                 if lod == 0:
                     for side in (-1.0, 1.0):
                         _cyl(m, cx + side * 1.48, y + sgn * 0.20, 0.10,
@@ -503,18 +526,56 @@ def build(m, lod):
                     u = -1.9 + i * 2.05
                     _box(m, u - 0.12, u + 0.12, y, y + sgn * 0.55,
                          13.7, 14.15, trim)
-        # west entrance arcade (three arched portals on the tower front)
+        # west entrance arcade: three stepped arched portals with concentric
+        # archivolts, mullion piers and a projecting entrance order.
         for k in (-3.2, 0.0, 3.2):
-            _arch_panel(m, "x", -1, -38.0, k, z_base + 1.0, 2.4, 7.5,
+            hh = 7.5 if k == 0.0 else 6.6
+            ww = 2.4 if k == 0.0 else 2.1
+            _arch_panel(m, "x", -1, -38.0, k, z_base + 1.0, ww, hh,
                         void, depth=0.04, segs=5)
-            _arch_trim(m, "x", -1, -38.0, k, z_base + 1.0, 2.4, 7.5,
-                       trim, segs=5)
+            _arch_trim(m, "x", -1, -38.0, k, z_base + 1.0, ww, hh, trim,
+                       segs=5)
+            _nested_orders(m, "x", -1, -38.0, k, z_base + 1.0, ww, hh,
+                           trim, lod, orders=2 if lod == 0 else 1)
+            # stepped threshold in front of each portal
+            for st in range(2):
+                _box(m, -38.0 - 0.34 * (st + 1), -38.0 - 0.34 * st,
+                     k - ww * 0.72, k + ww * 0.72,
+                     z_base + 0.30 + 0.16 * (1 - st), z_base + 0.62,
+                     trim if st else stone)
 
     # ---- 4. Central drum and gilded main dome (45 m apex) ----
     dx, dy = 2.0, 0.0
     _cyl(m, dx, dy, 10.6, z_eave, z_eave + 1.4, segs_hi, trim)
     _cyl(m, dx, dy, 9.6, z_eave + 1.4, 30.4, segs_hi, stone)
     _cyl(m, dx, dy, 10.1, 30.4, 31.6, segs_hi, trim)
+    # Blind arcade band round the drum base (Neo-Byzantine gallery).
+    if lod <= 1:
+        nb = 16 if lod == 0 else 8
+        for i in range(nb):
+            a = math.tau * (i + 0.5) / nb
+            nx, ny = math.cos(a), math.sin(a)
+            tx, ty = -ny, nx
+            cx = dx + nx * 9.63
+            cy = dy + ny * 9.63
+            hw = 9.6 * math.tau / nb * 0.26
+            pts = [(-hw, -0.95), (hw, -0.95), (hw, 0.10)]
+            for k in range(1, 4):
+                aa = math.pi * k / 4
+                pts.append((hw * math.cos(aa), 0.10 + hw * math.sin(aa)))
+            pts.append((-hw, 0.10))
+            m.add([(cx + tx * u, cy + ty * u, z_eave + 1.9 + v)
+                   for u, v in pts], [tuple(range(len(pts)))], void)
+            for k in range(4):
+                a0 = math.pi * k / 4
+                a1 = math.pi * (k + 1) / 4
+                m.beam((cx + tx * hw * math.cos(a0), cy + ty * hw * math.cos(a0),
+                        z_eave + 2.0 + hw * math.sin(a0)),
+                       (cx + tx * hw * math.cos(a1), cy + ty * hw * math.cos(a1),
+                        z_eave + 2.0 + hw * math.sin(a1)), 0.16, trim)
+            _box(m, cx - 0.19, cx + 0.19, cy - 0.19, cy + 0.19,
+                 z_eave + 0.95, z_eave + 2.0, trim)
+
     # twelve tall arched drum windows, split by slim colonnettes
     if lod <= 1:
         n = 12 if lod == 0 else 10
@@ -590,6 +651,30 @@ def build(m, lod):
             _lunette(m, dx, dy, 9.63, math.tau * i / nl, 28.15,
                      1.20, 1.42, void, trim, lod)
 
+    # East apse: blind niches between the facet piers and a carved cornice.
+    if lod <= 1:
+        for px, py in apse:
+            _box(m, px - 0.34, px + 0.34, py - 0.34, py + 0.34,
+                 z_base + 1.1, z_eave - 1.4, trim)
+        for i in range(1, 6):
+            (x0, y0), (x1, y1) = apse[i], apse[i + 1]
+            mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+            tx, ty = x1 - x0, y1 - y0
+            ln = math.hypot(tx, ty)
+            tx, ty = tx / ln, ty / ln
+            nseg = 5 if lod == 0 else 3
+            for k in range(nseg):
+                a0 = math.pi * k / nseg
+                a1 = math.pi * (k + 1) / nseg
+                cx0 = mx - tx * 0.0
+                m.beam((mx + tx * (min(2.0, ln * 0.40)) * math.cos(a0),
+                        my + ty * (min(2.0, ln * 0.40)) * math.cos(a0),
+                        z_base + 4.6 + min(2.0, ln * 0.40) * math.sin(a0)),
+                       (mx + tx * (min(2.0, ln * 0.40)) * math.cos(a1),
+                        my + ty * (min(2.0, ln * 0.40)) * math.cos(a1),
+                        z_base + 4.6 + min(2.0, ln * 0.40) * math.sin(a1)),
+                       0.22, trim)
+
     # East apse conch and the transept conches.
     _dome(m, 30.0, 0.0, 13.0, z_eave - 0.4, 7.0, segs_hi,
           6 if lod == 0 else 4, copper_dark)
@@ -599,18 +684,20 @@ def build(m, lod):
           6 if lod == 0 else 4, copper)
 
     # ---- 6. Pitched copper roofs over the nave, transepts and side chapels ----
-    _box(m, -29.0, 15.0, -19.0, 19.0, z_eave, z_eave + 2.6, copper_dark,
-         top=(22.0, 4.0))
-    _box(m, 17.0, 25.0, -22.0, 22.0, z_eave, z_eave + 2.2, copper_dark,
-         top=(10.0, 10.0))
-    _box(m, -1.5, 9.5, 20.0, 28.0, z_eave, z_eave + 1.9, copper,
+    _box(m, -30.4, 16.4, -20.4, 20.4, z_eave, z_eave + 2.6, copper_dark,
+         top=(23.0, 5.0))
+    _box(m, 15.7, 26.3, -24.3, 24.3, z_eave, z_eave + 2.2, copper_dark,
+         top=(9.0, 10.0))
+    _box(m, -2.3, 10.3, 19.7, 28.9, z_eave, z_eave + 1.9, copper,
          top=(6.0, 6.0))
-    _box(m, -1.5, 9.5, -28.0, -20.0, z_eave, z_eave + 1.9, copper,
+    _box(m, -2.3, 10.3, -28.9, -19.7, z_eave, z_eave + 1.9, copper,
          top=(6.0, 6.0))
-    # Low hipped roofs over the lower side chapels (previously flat).
-    _box(m, -29.5, -6.5, 20.0, 26.6, z_aisle, z_aisle + 2.6, copper,
+    # Hipped roof over the west narthex block and the lower side chapels.
+    _box(m, -38.3, -29.7, -10.8, 10.8, 15.0, 16.8, copper_dark,
+         top=(4.0, 16.0))
+    _box(m, -30.8, -6.2, 19.7, 26.9, z_aisle, z_aisle + 2.6, copper,
          top=(19.0, 4.2))
-    _box(m, -29.5, -6.5, -26.6, -20.0, z_aisle, z_aisle + 2.6, copper,
+    _box(m, -30.8, -6.2, -26.9, -19.7, z_aisle, z_aisle + 2.6, copper,
          top=(19.0, 4.2))
     # Two shallow barrel-vaulted chapel roofs set inside the east body.
     _barrel_x(m, 16.5, 25.2, 14.0, 3.3, 17.9, (12, 8, 5)[lod],
