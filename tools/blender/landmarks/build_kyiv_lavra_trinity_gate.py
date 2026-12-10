@@ -239,20 +239,72 @@ def _cartouche(m, y_face, z_c, w, h, gold, mat, sgn=1.0, *, axis="y", x_face=0.0
              w * 0.5 - 0.14, z_c - h * 0.5 + 0.14, z_c + h * 0.5 - 0.14, mat)
 
 
+def _corner_drum(m, cx, cy, z0, lod, lime, white, gold, gold_rib, void):
+    """Small octagonal corner drum with a ribbed warm-gilt pear dome and cross."""
+    r = 1.18
+    _oct_prism(m, cx, cy, r + 0.26, r + 0.26, z0, z0 + 0.55, white, 8, math.pi / 8.0)
+    _oct_prism(m, cx, cy, r, r, z0 + 0.55, z0 + 3.55, lime, 8, math.pi / 8.0)
+    _oct_prism(m, cx, cy, r + 0.26, r + 0.30, z0 + 3.45, z0 + 3.80, white, 8, math.pi / 8.0)
+    if lod < 2:
+        ap = r * math.cos(math.pi / 8.0)
+        for i in range(4):
+            a = math.tau * i / 4.0
+            nx, ny = math.cos(a), math.sin(a)
+            tx, ty = -ny, nx
+            wx, wy = cx + nx * (ap + 0.04), cy + ny * (ap + 0.04)
+            hw = 0.27 if lod == 0 else 0.34
+            pts = [(wx - tx * hw, wy - ty * hw), (wx + tx * hw, wy + ty * hw),
+                   (wx + tx * hw + nx * 0.12, wy + ty * hw + ny * 0.12),
+                   (wx - tx * hw + nx * 0.12, wy - ty * hw + ny * 0.12)]
+            m.prism([(x, y, z0 + 1.05) for x, y in pts],
+                    [(x, y, z0 + 2.75) for x, y in pts], void)
+    # pear dome
+    dome_top = z0 + 7.25
+    prof = [
+        (z0 + 3.75, 1.48),
+        (z0 + 4.10, 1.66),
+        (z0 + 4.75, 1.62),
+        (z0 + 5.45, 1.26),
+        (z0 + 6.20, 0.72),
+        (z0 + 6.90, 0.30),
+        (dome_top, 0.17),
+    ]
+    segs = 16 if lod == 0 else (12 if lod == 1 else 8)
+    _lathe(m, cx, cy, prof, segs, gold, phase=math.pi / 8.0, smooth=True)
+    if lod < 2:
+        for j in range(8 if lod == 0 else 4):
+            a = math.pi / 8.0 + math.tau * j / 8.0
+            for (za, ra), (zb, rb) in zip(prof, prof[1:]):
+                m.beam((cx + ra * math.cos(a), cy + ra * math.sin(a), za),
+                       (cx + rb * math.cos(a), cy + rb * math.sin(a), zb),
+                       0.075, gold_rib, depth=0.09, sides=4)
+    # small lantern + cupola + cross
+    _oct_prism(m, cx, cy, 1.20, 1.20, dome_top - 0.10, dome_top + 0.18, gold_rib, 8, math.pi / 8.0)
+    _oct_prism(m, cx, cy, 0.86, 0.86, dome_top + 0.18, dome_top + 0.88, void, 8, math.pi / 8.0)
+    _oct_prism(m, cx, cy, 1.02, 1.08, dome_top + 0.86, dome_top + 1.08, gold_rib, 8, math.pi / 8.0)
+    _lathe(m, cx, cy, [(dome_top + 1.06, 0.92), (dome_top + 1.38, 0.78),
+                       (dome_top + 1.86, 0.30), (dome_top + 2.08, 0.10)],
+           10 if lod == 0 else 7, gold, phase=math.pi / 8.0, smooth=True)
+    top = dome_top + 2.80
+    m.beam((cx, cy, top - 1.55), (cx, cy, top), 0.085, gold, sides=4)
+    m.beam((cx - 0.42, cy, top - 0.72), (cx + 0.42, cy, top - 0.72), 0.075, gold, sides=4)
+    m.beam((cx - 0.24, cy, top - 0.35), (cx + 0.24, cy, top - 0.35), 0.060, gold, sides=4)
+
+
 def build(m, lod):
     # Verified from lavra/ref_04.jpg, ref_05.jpg, ref_06.jpg, ref_07.jpg:
     # Powder-blue/grey-blue stucco ground, crisp off-white Baroque pilasters & relief,
     # muted ochre-umber painted fresco panels, emerald-green sheet-metal roof,
     # and gilded Ukrainian Baroque pear dome + lantern + cross.
-    plinth = material("Lavra stone plinth", (0.26, 0.25, 0.23), 0.94)
-    blue_wall = material("Trinity Gate powder-blue stucco", (0.40, 0.50, 0.54), 0.84)
-    white = material("Trinity Gate white stucco trim", (0.65, 0.63, 0.59), 0.80)
-    fresco = material("Trinity Gate fresco panels", (0.36, 0.26, 0.17), 0.88)
-    roof_green = material("Ukrainian Baroque green iron", (0.11, 0.24, 0.14), 0.62, 0.18)
-    roof_tile = material("Monastery wall terracotta", (0.30, 0.12, 0.065), 0.90)
-    gold = material("Trinity Gate gilded dome", (0.85, 0.66, 0.20), 0.32, 0.72)
-    gold_rib = material("Trinity Gate gilded trim", (0.76, 0.57, 0.16), 0.38, 0.68)
-    void = material("Gatehouse vault and window void", (0.042, 0.040, 0.038), 0.96, double_sided=True)
+    plinth = material("Lavra stone plinth", (0.22, 0.21, 0.19), 0.94)
+    lime = material("Trinity Gate weathered lime stucco", (0.42, 0.40, 0.36), 0.86)
+    white = material("Trinity Gate warm lime trim", (0.43, 0.42, 0.38), 0.82)
+    fresco = material("Trinity Gate fresco panels", (0.30, 0.21, 0.14), 0.90)
+    roof_green = material("Ukrainian Baroque green iron", (0.09, 0.20, 0.12), 0.62, 0.18)
+    roof_tile = material("Monastery wall terracotta", (0.28, 0.11, 0.06), 0.90)
+    gold = material("Trinity Gate muted warm-gilt dome", (0.43, 0.31, 0.10), 0.34, 0.70)
+    gold_rib = material("Trinity Gate muted gilded trim", (0.38, 0.27, 0.085), 0.40, 0.66)
+    void = material("Gatehouse vault and window void", (0.040, 0.038, 0.036), 0.96, double_sided=True)
     iron = material("Gate ironwork", (0.055, 0.050, 0.045), 0.80)
 
     # ------------------------------------------------------------------
@@ -264,56 +316,73 @@ def build(m, lod):
     yc = 0.5 * (y0 + y1)
     _box(m, -8.82, 8.82, -8.00, 7.55, BASE, BASE + 1.4, plinth)
     _box(m, -8.80, 8.80, -7.98, 7.52, BASE + 1.4, 1.05, plinth)
-    # Left & right lower piers flanking the vaulted Holy Gate passage
-    _box(m, -hw, -2.15, y0, y1, 0.9, 1.35, plinth)
-    _box(m, 2.15, hw, y0, y1, 0.9, 1.35, plinth)
-    _box(m, -hw, -2.15, y0, y1, 1.35, 5.2, blue_wall)
-    _box(m, 2.15, hw, y0, y1, 1.35, 5.2, blue_wall)
-    # Dark interior passage walls & semicircular arch spandrel over the Holy Gate
-    _box(m, -2.20, 2.20, y0 + 0.15, y1 - 0.15, BASE + 1.2, 4.75, void)
+    # Lower piers flanking the TWIN vaulted defensive gate passages.  The
+    # 17th-century Holy Gate is a pair of deep arched carriage passages split
+    # by a broad central pier, not one central opening.
+    pass_c = (-2.85, 2.85)
+    pass_r = 1.45
+    pier = 0.95
+    _box(m, -hw, pass_c[0] - pass_r - 0.15, y0, y1, 0.9, 1.35, plinth)
+    _box(m, pass_c[1] + pass_r + 0.15, hw, y0, y1, 0.9, 1.35, plinth)
+    _box(m, -pier, pier, y0, y1, 0.9, 1.35, plinth)
+    _box(m, -hw, pass_c[0] - pass_r - 0.15, y0, y1, 1.35, 5.2, lime)
+    _box(m, pass_c[1] + pass_r + 0.15, hw, y0, y1, 1.35, 5.2, lime)
+    _box(m, -pier, pier, y0, y1, 1.35, 5.2, lime)
+    # Dark interior vaults & semicircular arch spandrels over each passage
+    for cx in pass_c:
+        _box(m, cx - pass_r, cx + pass_r, y0 + 0.15, y1 - 0.15,
+             BASE + 1.2, 4.75, void)
     for yf_arch, d_a in ((y0, 0.35), (y1 - 0.35, 0.35)):
         n_a = 10 if lod == 0 else 5
-        for k in range(n_a):
-            a0 = math.pi * (k / n_a)
-            a1 = math.pi * ((k + 1) / n_a)
-            xa, za = 2.15 * math.cos(a0), 2.75 + 2.05 * math.sin(a0)
-            xb, zb = 2.15 * math.cos(a1), 2.75 + 2.05 * math.sin(a1)
-            lo = [(xb, yf_arch, zb), (xa, yf_arch, za), (xa, yf_arch + d_a, za), (xb, yf_arch + d_a, zb)]
-            hi = [(xb, yf_arch, 5.1), (xa, yf_arch, 5.1), (xa, yf_arch + d_a, 5.1), (xb, yf_arch + d_a, 5.1)]
-            m.prism(lo, hi, white)
-        # stone archivolt around the Holy Gate portal
+        for cx in pass_c:
+            for k in range(n_a):
+                a0 = math.pi * (k / n_a)
+                a1 = math.pi * ((k + 1) / n_a)
+                xa, za = cx + pass_r * math.cos(a0), 2.75 + 1.55 * math.sin(a0)
+                xb, zb = cx + pass_r * math.cos(a1), 2.75 + 1.55 * math.sin(a1)
+                lo = [(xb, yf_arch, zb), (xa, yf_arch, za),
+                      (xa, yf_arch + d_a, za), (xb, yf_arch + d_a, zb)]
+                hi = [(xb, yf_arch, 5.1), (xa, yf_arch, 5.1),
+                      (xa, yf_arch + d_a, 5.1), (xb, yf_arch + d_a, 5.1)]
+                m.prism(lo, hi, white)
+        # stone archivolts around both passages
         if lod < 2:
-            for k in range(8 if lod == 0 else 5):
-                a0 = math.pi * (k / (8 if lod == 0 else 5))
-                a1 = math.pi * ((k + 1) / (8 if lod == 0 else 5))
-                xa, za = 2.55 * math.cos(a0), 2.75 + 2.38 * math.sin(a0)
-                xb, zb = 2.55 * math.cos(a1), 2.75 + 2.38 * math.sin(a1)
-                m.beam((xa, yf_arch + (0.30 if yf_arch == y0 else -0.05), za),
-                       (xb, yf_arch + (0.30 if yf_arch == y0 else -0.05), zb),
-                       0.26, white, depth=0.42, sides=4)
-            # quoined jambs
-            for q in (-1, 1):
-                for zz in (0.6, 1.55, 2.50, 3.45, 4.40):
-                    xj = q * 2.42
-                    _box(m, xj - 0.26, xj + 0.26,
-                         yf_arch + (0.02 if yf_arch == y0 else -0.05),
-                         yf_arch + (0.30 if yf_arch == y0 else 0.23),
-                         zz, zz + 0.78, white)
-            # gilded icon panel over the outer portal
+            for cx in pass_c:
+                for k in range(8 if lod == 0 else 5):
+                    a0 = math.pi * (k / (8 if lod == 0 else 5))
+                    a1 = math.pi * ((k + 1) / (8 if lod == 0 else 5))
+                    xa = cx + (pass_r + 0.30) * math.cos(a0)
+                    za = 2.75 + 1.80 * math.sin(a0)
+                    xb = cx + (pass_r + 0.30) * math.cos(a1)
+                    zb = 2.75 + 1.80 * math.sin(a1)
+                    m.beam((xa, yf_arch + (0.30 if yf_arch == y0 else -0.05), za),
+                           (xb, yf_arch + (0.30 if yf_arch == y0 else -0.05), zb),
+                           0.26, white, depth=0.42, sides=4)
+            # quoined jambs on both sides of each passage
+            for cx in pass_c:
+                for q in (-1, 1):
+                    xj = cx + q * (pass_r + 0.22)
+                    for zz in (0.6, 1.55, 2.50, 3.45, 4.40):
+                        _box(m, xj - 0.24, xj + 0.24,
+                             yf_arch + (0.02 if yf_arch == y0 else -0.05),
+                             yf_arch + (0.30 if yf_arch == y0 else 0.23),
+                             zz, zz + 0.78, white)
+            # gilded icon panel on the central defensive pier
             if yf_arch == y0 and lod == 0:
-                _box(m, -0.75, 0.75, y0 - 0.10, y0 + 0.02, 6.30, 7.35, gold_rib)
-                _box(m, -0.55, 0.55, y0 - 0.13, y0 + 0.02, 6.47, 7.18, fresco)
-        # iron-bound door leaves, folded open against the outer passage reveal
+                _box(m, -0.62, 0.62, y0 - 0.10, y0 + 0.02, 2.45, 4.25, gold_rib)
+                _box(m, -0.45, 0.45, y0 - 0.13, y0 + 0.02, 2.62, 4.08, fresco)
+        # iron-bound door leaves folded open against each passage reveal
         if lod == 0 and yf_arch == y0:
-            for q in (-1, 1):
-                _box(m, q * 2.02, q * 2.12, yf_arch + 0.1, yf_arch + 2.9,
-                     0.05, 4.45, iron)
+            for cx, q in ((pass_c[0], -1), (pass_c[1], 1)):
+                xd = cx + q * (pass_r - 0.05)
+                _box(m, xd - 0.10, xd + 0.10, yf_arch + 0.1, yf_arch + 2.6,
+                     0.05, 4.15, iron)
                 for zz in (0.8, 1.8, 2.8, 3.8):
-                    _box(m, q * 1.99, q * 2.15, yf_arch + 0.08, yf_arch + 2.95,
+                    _box(m, xd - 0.06, xd + 0.14, yf_arch + 0.08, yf_arch + 2.65,
                          zz, zz + 0.12, gold_rib)
 
     # Upper church sanctuary above the gate vault (z = 4.9..13.2 m)
-    _box(m, -hw, hw, y0, y1, 4.9, 13.2, blue_wall)
+    _box(m, -hw, hw, y0, y1, 4.9, 13.2, lime)
     # Projecting white Baroque entablatures
     _box(m, -hw - 0.35, hw + 0.35, y0 - 0.35, y1 + 0.35, 4.7, 5.25, white)
     _box(m, -hw - 0.45, hw + 0.45, y0 - 0.45, y1 + 0.45, 12.55, 13.10, white)
@@ -362,8 +431,8 @@ def build(m, lod):
     _baroque_gable_x(m, -hw + 0.1, 4.6, 13.2, 15.3, 0.50, white, gold, sgn=-1.0)
     _baroque_gable_x(m, hw - 0.1, 4.6, 13.2, 15.3, 0.50, white, gold, sgn=1.0)
     if lod < 2:
-        _cartouche(m, y0 - 0.33, 14.45, 1.7, 1.05, gold_rib, blue_wall, -1.0)
-        _cartouche(m, y1 + 0.33, 14.45, 1.7, 1.05, gold_rib, blue_wall, 1.0)
+        _cartouche(m, y0 - 0.33, 14.45, 1.7, 1.05, gold_rib, lime, -1.0)
+        _cartouche(m, y1 + 0.33, 14.45, 1.7, 1.05, gold_rib, lime, 1.0)
     # Main emerald-green hipped roof (z = 13.3..15.7 m)
     lo_r = [(-hw - 0.2, y0 - 0.2, 13.3), (hw + 0.2, y0 - 0.2, 13.3),
             (hw + 0.2, y1 + 0.2, 13.3), (-hw - 0.2, y1 + 0.2, 13.3)]
@@ -376,6 +445,14 @@ def build(m, lod):
             m.beam((xa, y0 - 0.1, 13.35), (xa, y1 + 0.1, 13.35), 0.09,
                    roof_green, depth=0.18, sides=4)
         m.beam((-3.8, yc, 15.65), (3.8, yc, 15.65), 0.12, roof_green, sides=4)
+
+    # ------------------------------------------------------------------
+    # 2b. FOUR TALL CORNER OCTAGONAL DRUMS WITH PEAR DOMES AND CROSSES
+    #     (the gate church reads as a central-domed five-drum composition)
+    # ------------------------------------------------------------------
+    for cx, cy in ((-5.75, y0 + 2.15), (5.75, y0 + 2.15),
+                   (-5.75, y1 - 2.15), (5.75, y1 - 2.15)):
+        _corner_drum(m, cx, cy, 12.80, lod, lime, white, gold, gold_rib, void)
 
     # Facade articulation on outer (-Y) and inner (+Y) Baroque fronts:
     # coupled Corinthian pilasters, framed fresco panels, arched church windows
@@ -417,7 +494,7 @@ def build(m, lod):
     phase = math.pi / 8.0
     drum_r = 3.35
     _oct_prism(m, 0.0, yc, drum_r + 0.34, drum_r + 0.34, 15.2, 15.85, white, 8, phase)
-    _oct_prism(m, 0.0, yc, drum_r, drum_r, 15.85, 19.2, blue_wall, 8, phase)
+    _oct_prism(m, 0.0, yc, drum_r, drum_r, 15.85, 19.2, lime, 8, phase)
     _oct_prism(m, 0.0, yc, drum_r + 0.30, drum_r + 0.38, 19.05, 19.55, white, 8, phase)
     _oct_prism(m, 0.0, yc, drum_r + 0.42, drum_r + 0.46, 19.50, 19.78, white, 8, phase)
 

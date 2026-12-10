@@ -134,6 +134,60 @@ def _arched_recess(m, cx, cy, nx, ny, z0, z1, half_w, depth_out, mat, trim, lod)
             m.beam(p0, p1, 0.24, trim, depth=0.22, sides=4)
 
 
+def _balustrade(m, r, z, mat, lod, *, height=0.92):
+    """Cornice balustrade: octagonal rails and posts along the cornice edges."""
+    phase = math.pi / 8.0
+    corners = [(r * math.cos(phase + math.tau * i / 8.0),
+                r * math.sin(phase + math.tau * i / 8.0)) for i in range(8)]
+    n_post = 4 if lod < 2 else 2
+    for i in range(8):
+        ax, ay = corners[i]
+        bx, by = corners[(i + 1) % 8]
+        for zz in (z + 0.12, z + height - 0.12):
+            m.beam((ax, ay, zz), (bx, by, zz), 0.20, mat, depth=0.22, sides=4)
+        for k in range(1, n_post):
+            t = k / n_post
+            px, py = ax + (bx - ax) * t, ay + (by - ay) * t
+            _cyl(m, px, py, 0.13 if lod < 2 else 0.16, 0.10 if lod < 2 else 0.13,
+                 z + 0.08, z + height - 0.08, 5, mat)
+            if lod == 0:
+                _cyl(m, px, py, 0.17, 0.17, z + height * 0.36, z + height * 0.60,
+                     5, mat)
+
+
+def _clock_dial(m, cx, cy, nx, ny, z, r, mat_rim, mat_face, mat_hand):
+    """Projecting clock dial: pale rim, dark chapter face and gilded hands."""
+    tx, ty = -ny, nx
+    n = 24
+    face = [(cx + tx * r * math.cos(math.tau * i / n) + nx * 0.10,
+             cy + ty * r * math.cos(math.tau * i / n) + ny * 0.10,
+             z + r * math.sin(math.tau * i / n)) for i in range(n)]
+    m.add(face, [tuple(range(n))], mat_face)
+    for i in range(n):
+        a0 = math.tau * i / n
+        a1 = math.tau * (i + 1) / n
+        p0 = (cx + tx * (r + 0.13) * math.cos(a0) + nx * 0.13,
+              cy + ty * (r + 0.13) * math.cos(a0) + ny * 0.13,
+              z + (r + 0.13) * math.sin(a0))
+        p1 = (cx + tx * (r + 0.13) * math.cos(a1) + nx * 0.13,
+              cy + ty * (r + 0.13) * math.cos(a1) + ny * 0.13,
+              z + (r + 0.13) * math.sin(a1))
+        m.beam(p0, p1, 0.20, mat_rim, depth=0.20, sides=4)
+    # Hour marks and two hands, proud of the dial face.
+    for i in range(12):
+        a = math.tau * i / 12
+        u, v = r * 0.80 * math.cos(a), r * 0.80 * math.sin(a)
+        m.beam((cx + tx * u + nx * 0.14, cy + ty * u + ny * 0.14, z + v),
+               (cx + tx * u * 1.13 + nx * 0.14, cy + ty * u * 1.13 + ny * 0.14,
+                z + v * 1.13), 0.10, mat_rim, depth=0.10, sides=4)
+    m.beam((cx + nx * 0.15, cy + ny * 0.15, z - r * 0.50),
+           (cx + nx * 0.15, cy + ny * 0.15, z + r * 0.66),
+           0.105, mat_hand, depth=0.10, sides=4)
+    m.beam((cx - tx * r * 0.42 + nx * 0.16, cy - ty * r * 0.42 + ny * 0.16, z),
+           (cx + tx * r * 0.55 + nx * 0.16, cy + ty * r * 0.55 + ny * 0.16, z),
+           0.085, mat_hand, depth=0.10, sides=4)
+
+
 def _cornice_band(m, r_wall, z_bot, z_top, mat_white, mat_teal, mat_roof, lod, *, roof_h=1.8, r_next=None):
     """Multi-stepped Baroque octagonal entablature with teal dentil frieze + sloped metal collar."""
     h = z_top - z_bot
@@ -149,23 +203,24 @@ def _cornice_band(m, r_wall, z_bot, z_top, mat_white, mat_teal, mat_roof, lod, *
             _cyl(m, px, py, 0.72, 0.85, z_bot + h * 0.25, z_top + 0.05, 6, mat_white)
     if roof_h > 0 and r_next is not None:
         _poly_prism(m, r_wall + 1.12, r_next + 0.25, z_top, z_top + roof_h, mat_roof)
+    _balustrade(m, r_wall + 0.82, z_top, mat_white, lod)
 
 
 def build(m, lod):
-    # Palette tuned for bright noon sun in Godot:
-    # Off-white columns/trim (avoids noon glare), rich golden-ochre stucco walls,
-    # distinctive Lavra teal-blue frieze bands, emerald-green sheet-metal collars,
-    # and metallic warm gold dome/lantern/cross.
-    plinth = material("Lavra granite plinth", (0.28, 0.27, 0.25), 0.94)
-    ochre = material("Lavra golden ochre stucco", (0.54, 0.35, 0.11), 0.86)
-    ochre_rustic = material("Lavra rusticated ochre", (0.48, 0.31, 0.10), 0.90)
-    white = material("Lavra off-white stucco", (0.64, 0.62, 0.57), 0.82)
-    teal = material("Lavra blue-green frieze", (0.12, 0.26, 0.30), 0.78)
-    roof_green = material("Ukrainian Baroque green iron", (0.11, 0.24, 0.14), 0.62, 0.18)
-    void = material("Belfry arch void", (0.045, 0.042, 0.040), 0.96, double_sided=True)
-    gold = material("Lavra gilded copper dome", (0.85, 0.66, 0.20), 0.32, 0.72)
-    gold_rib = material("Lavra gilded seam", (0.76, 0.57, 0.16), 0.38, 0.68)
-    bronze = material("Hanging bell bronze", (0.20, 0.16, 0.10), 0.52, 0.55)
+    # Palette calibrated for bright noon sun in Godot: weathered warm-ochre
+    # stucco, dressed dark granite, warm limestone trim, dark teal friezes,
+    # patinated green metal collars and a muted warm-gilt ribbed onion cupola.
+    # Every linear RGB base colour is <= 0.43 so the tower never reads chalky.
+    plinth = material("Lavra dressed granite plinth", (0.24, 0.23, 0.21), 0.94)
+    ochre = material("Lavra golden ochre stucco", (0.38, 0.26, 0.10), 0.88)
+    ochre_rustic = material("Lavra rusticated ochre", (0.34, 0.22, 0.08), 0.92)
+    white = material("Lavra warm limestone trim", (0.42, 0.40, 0.36), 0.84)
+    teal = material("Lavra blue-green frieze", (0.10, 0.22, 0.26), 0.78)
+    roof_green = material("Ukrainian Baroque green iron", (0.09, 0.20, 0.12), 0.62, 0.18)
+    void = material("Belfry arch void", (0.040, 0.038, 0.036), 0.96, double_sided=True)
+    gold = material("Lavra muted warm-gilt cupola", (0.43, 0.31, 0.10), 0.34, 0.70)
+    gold_rib = material("Lavra muted gilded seam", (0.38, 0.27, 0.085), 0.40, 0.66)
+    bronze = material("Hanging bell bronze", (0.18, 0.14, 0.09), 0.52, 0.55)
 
     col_segs = 10 if lod == 0 else (7 if lod == 1 else 6)
     phase = math.pi / 8.0
@@ -221,10 +276,11 @@ def build(m, lod):
         fcx, fcy = nx * apothem2, ny * apothem2
         # Central arched window bay per face
         _arched_recess(m, fcx, fcy, nx, ny, z2_0 + 5.2, z2_1 - 4.2, 1.55, 0.22, void, white, lod)
-        # 4 engaged Roman Doric columns per face (2 pairs flanking the window) = 32 columns total
+        # Rhythmic engaged Roman Doric colonnette range (six per face at LOD0).
         if lod < 2:
-            col_offsets = (-3.6, -2.1, 2.1, 3.6) if lod == 0 else (-2.9, 2.9)
-            col_r = 0.62 if lod == 0 else 0.78
+            col_offsets = ((-4.45, -2.95, -1.70, 1.70, 2.95, 4.45) if lod == 0
+                           else (-3.6, -2.1, 2.1, 3.6))
+            col_r = 0.56 if lod == 0 else 0.74
             for off in col_offsets:
                 px = fcx + tx * off + nx * 0.52
                 py = fcy + ty * off + ny * 0.52
@@ -233,6 +289,10 @@ def build(m, lod):
             # LOD2: corner pilaster strips preserve silhouette
             for off in (-3.2, 3.2):
                 _face_quad_box(m, fcx + tx * off, fcy + ty * off, nx, ny, z2_0 + 1.4, z2_1, 0.7, 0.65, white)
+        # Clock dials on the four cardinal faces below the tier cornice.
+        if lod < 2 and i % 2 == 0:
+            _clock_dial(m, fcx, fcy, nx, ny, z2_1 - 2.3, 1.42,
+                        white, teal, gold)
 
     _cornice_band(m, r2 + 0.65, 41.2, 44.0, white, teal, roof_green, lod, roof_h=1.1, r_next=9.9)
 
@@ -256,6 +316,9 @@ def build(m, lod):
     # Hanging central bronze bell silhouette visible inside arches (LOD0/1)
     if lod < 2:
         _lathe(m, 0.0, 0.0, [(50.5, 2.1), (51.8, 1.6), (54.2, 1.1), (55.2, 0.45)], 12, bronze, smooth=True)
+        # Bell yoke and rope up to the belfry spandrel: keeps the bell attached.
+        m.beam((0.0, 0.0, 55.0), (0.0, 0.0, 62.7), 0.16, bronze, sides=4)
+        m.beam((-1.35, 0.0, 55.1), (1.35, 0.0, 55.1), 0.20, bronze, sides=4)
 
     # Paired white Ionic columns flanking each of the 8 arches (16 columns) + white arch surrounds
     for i in range(8):
@@ -267,10 +330,11 @@ def build(m, lod):
         _face_quad_box(m, fcx, fcy, nx, ny, z3_0 + 1.6, z3_0 + 2.9, 2.3, 0.25, white)
         # Paired Ionic columns
         if lod < 2:
-            for off in (-2.55, 2.55):
+            for off in ((-3.55, -2.55, 2.55, 3.55) if lod == 0 else (-2.55, 2.55)):
                 px = fcx + tx * off + nx * 0.45
                 py = fcy + ty * off + ny * 0.45
-                _column(m, px, py, z3_0 + 1.6, z3_1, 0.56, col_segs, white, white, plinth)
+                _column(m, px, py, z3_0 + 1.6, z3_1, 0.50 if lod == 0 else 0.56,
+                        col_segs, white, white, plinth)
         # White arch hood over the opening
         if lod == 0:
             n_arc = 6
@@ -309,10 +373,11 @@ def build(m, lod):
         tx, ty = -ny, nx
         fcx, fcy = nx * apothem4, ny * apothem4
         if lod < 2:
-            for off in (-1.75, 1.75):
+            for off in ((-2.65, -1.75, 1.75, 2.65) if lod == 0 else (-1.75, 1.75)):
                 cx_c = fcx + tx * off + nx * 0.38
                 cy_c = fcy + ty * off + ny * 0.38
-                _column(m, cx_c, cy_c, z4_0 + 1.3, z4_1, 0.44, col_segs, white, white, plinth)
+                _column(m, cx_c, cy_c, z4_0 + 1.3, z4_1, 0.40 if lod == 0 else 0.44,
+                        col_segs, white, white, plinth)
                 if lod == 0:
                     # Subtle gilded capital accent (imperial eagles / volutes on Tier 4)
                     _cyl(m, cx_c + nx * 0.25, cy_c + ny * 0.25, 0.30, 0.38, z4_1 - 1.15, z4_1 - 0.35, 6, gold)
@@ -322,16 +387,19 @@ def build(m, lod):
     # ------------------------------------------------------------------
     # CROWNING GILDED DOME, OCTAGONAL LANTERN, CUPOLA & CROSS (z = 81.9..96.5 m)
     # ------------------------------------------------------------------
-    # Smooth non-folding gilded cupola (slightly faceted Baroque profile)
+    # Smooth non-folding gilded onion cupola (bulged Ukrainian Baroque profile)
     dome_segs = 24 if lod == 0 else (16 if lod == 1 else 12)
     dome_profile = [
-        (81.8, 6.45),
-        (82.4, 6.38),
-        (83.6, 5.95),
-        (85.0, 5.15),
-        (86.4, 4.05),
-        (87.6, 2.85),
-        (88.5, 2.05),
+        (81.8, 6.35),
+        (82.18, 6.80),
+        (82.90, 6.95),
+        (83.62, 6.55),
+        (84.62, 5.70),
+        (85.70, 4.55),
+        (86.70, 3.25),
+        (87.55, 2.15),
+        (88.20, 1.55),
+        (88.55, 1.40),
     ]
     _lathe(m, 0.0, 0.0, dome_profile, dome_segs, gold, phase=phase, smooth=True)
     # 8 subtle standing ribs on the gilded dome

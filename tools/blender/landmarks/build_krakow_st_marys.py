@@ -46,16 +46,16 @@ BASE = -10.0
 
 def make_materials():
     return {
-        # Rich dark Polish Gothic brick (low G/B in linear RGB so it never reads pink)
-        "brick": material("MariackiBrick", (0.23, 0.082, 0.052), 0.91),
-        "brick_dk": material("MariackiBrickDark", (0.16, 0.058, 0.038), 0.93),
-        "brick_lt": material("MariackiBrickWarm", (0.265, 0.100, 0.062), 0.90),
+        # Warm aged crimson Polish Gothic brick (linear RGB, all <= 0.43)
+        "brick": material("MariackiBrick", (0.235, 0.085, 0.055), 0.91),
+        "brick_dk": material("MariackiBrickDark", (0.155, 0.052, 0.034), 0.93),
+        "brick_lt": material("MariackiBrickWarm", (0.275, 0.105, 0.065), 0.90),
         "stone": material("MariackiStoneTrim", (0.42, 0.40, 0.36), 0.89),
         "stone_dk": material("MariackiStoneDark", (0.32, 0.30, 0.27), 0.90),
         "roof": material("MariackiLeadRoof", (0.075, 0.125, 0.118), 0.62, metallic=0.28),
         "copper": material("MariackiPatinaCopper", (0.09, 0.25, 0.19), 0.50, metallic=0.38),
-        "copper_dk": material("MariackiDarkCopper", (0.08, 0.12, 0.11), 0.56, metallic=0.45),
-        "gold": material("MariackiCrownGold", (0.78, 0.58, 0.14), 0.25, metallic=0.86),
+        "copper_dk": material("MariackiDarkCopper", (0.075, 0.115, 0.105), 0.56, metallic=0.45),
+        "gold": material("MariackiCrownGold", (0.43, 0.31, 0.09), 0.27, metallic=0.82),
         "dark": material("MariackiWindowGlass", (0.028, 0.032, 0.042), 0.72),
     }
 
@@ -144,9 +144,28 @@ def add_blind_arcade(m, cx, cy, z0, n_bays, bay_w, h, normal, stone, dark, lod):
                      h * 0.55 + (h - h * 0.55) * math.sin(math.pi * t / (2 * n)))
                     for t in range(n, -1, -1)]
         outline += [(u + r, 0.0)]
-        pts = [f(uu, zz, 0.10) for uu, zz in outline]
+        clean = []
+        for uu, zz in outline:
+            if not clean or abs(uu - clean[-1][0]) > 1e-6 or abs(zz - clean[-1][1]) > 1e-6:
+                clean.append((uu, zz))
+        pts = [f(uu, zz, 0.10) for uu, zz in clean]
         for a, b in zip(pts, pts[1:] + pts[:1]):
             m.beam(a, b, 0.14, stone, sides=4)
+
+
+def add_wall_buttress(m, x, y_face, sign, z0, z_mid, z_top, brick_dk, stone, lod):
+    """Two-stage stepped nave/choir buttress with stone weatherings."""
+    d1, w1 = 1.65, 1.65
+    d2, w2 = 1.15, 1.15
+    m.block(x, y_face + sign * d1 * 0.5, z0, w1, d1, z_mid - z0, brick_dk)
+    m.block(x, y_face + sign * d1 * 0.52, z_mid - 0.42, w1 + 0.24, d1 + 0.26, 0.52, stone)
+    m.block(x, y_face + sign * d2 * 0.5, z_mid + 0.10, w2, d2, z_top - z_mid - 0.10, brick_dk)
+    m.block(x, y_face + sign * d2 * 0.52, z_top - 0.40, w2 + 0.28, d2 + 0.28, 0.50, stone)
+    if lod == 0:
+        for u in (-0.30, 0.30):
+            m.beam((x + u, y_face + sign * (d2 + 0.12), z_mid + 0.4),
+                   (x + u, y_face + sign * (d2 + 0.12), z_top - 0.5),
+                   0.11, stone, sides=4)
 
 
 def add_ridge_cresting(m, x0, x1, y, z, mat, lod, *, spacing=2.4, height=1.0):
@@ -237,9 +256,10 @@ def build(m, lod):
             for sy in (-1, 1):
                 y_wall = (-7.18 if sy < 0 else 8.92) if bx < 8.0 else (
                     -9.22 if sy < 0 else 8.42)
-                m.block(bx, y_wall, 12.6, 1.3, 1.3, 11.5, brick_dk)
-                m.block(bx, y_wall, 24.0, 1.55, 1.55, 0.55, stone)
-                add_pinnacle(m, bx, y_wall, 24.5, 1.2, 3.6, brick_dk, stone, lod)
+                add_wall_buttress(m, bx, y_wall, sy, 12.6, 18.8, 23.8,
+                                  brick_dk, stone, lod)
+                add_pinnacle(m, bx, y_wall + sy * 0.86, 23.85, 1.15, 3.6,
+                             brick_dk, stone, lod)
                 # Two-light traceried clerestory lancet above the aisle roof
                 wx = bx + 3.2
                 if wx < 38.0:
@@ -266,13 +286,17 @@ def build(m, lod):
                    lights=3)
             lancet(m, face(wx + 1.5, 20.72, 3.2, 0, 1), 2.9, 8.2, dark, stone, lod,
                    lights=3)
-        # Aisle buttresses with stone caps
+        # Stepped aisle buttresses with stone weatherings and caps
         for bx in (-30.5, -23.5, -16.5, -9.5, -2.5, 4.5, 7.5):
-            m.block(bx, -20.05, BASE, 0.95, 0.9, -BASE + 12.5, brick_dk)
-            m.block(bx, -20.05, 12.35, 1.1, 1.05, 0.55, stone)
+            m.block(bx, -20.05, BASE, 1.15, 1.05, 7.15 - BASE, brick_dk)
+            m.block(bx, -20.05, 7.10, 1.35, 1.25, 0.48, stone)
+            m.block(bx, -20.05, 7.58, 0.86, 0.82, 4.78, brick_dk)
+            m.block(bx, -20.05, 12.32, 1.08, 1.02, 0.55, stone)
         for bx in (-29.0, -22.0, -15.0, -8.0, -1.0, 5.0):
-            m.block(bx, 20.70, BASE, 0.95, 0.9, -BASE + 12.5, brick_dk)
-            m.block(bx, 20.70, 12.35, 1.1, 1.05, 0.55, stone)
+            m.block(bx, 20.70, BASE, 1.15, 1.05, 7.15 - BASE, brick_dk)
+            m.block(bx, 20.70, 7.10, 1.35, 1.25, 0.48, stone)
+            m.block(bx, 20.70, 7.58, 0.86, 0.82, 4.78, brick_dk)
+            m.block(bx, 20.70, 12.32, 1.08, 1.02, 0.55, stone)
 
     # --- 4. Baroque South Porch (Kruchta, x=-20.5..-15.0, y=-20.1..-22.6) ---
     add_south_porch(m, -17.7, -21.2, stone, stone_dk, copper, copper_dk, dark, lod)
@@ -345,8 +369,14 @@ def build(m, lod):
     # Tall central octagonal spire (61.0 .. 78.2 m) + finial orb & cross (81.0 m)
     section(m, nx, ny, [(61.0, 2.55), (72.5, 0.85), (78.2, 0.16)], copper_dk, 8,
             math.pi / 8)
-    # 1666 Gilded royal crown encircling the spire at z = 72.5 .. 74.2 m!
+    # 1666 Gilded royal crown collar encircling the spire (72.2 .. 74.8 m)
+    section(m, nx, ny, [(71.9, 1.18), (72.2, 1.34), (72.4, 1.38)], gold, 16)
     section(m, nx, ny, [(72.4, 1.35), (73.4, 1.65), (74.1, 1.45)], gold, 12)
+    if lod < 2:
+        for k in range(8 if lod == 0 else 4):
+            a = math.tau * k / 8 + math.pi / 8
+            m.block(nx + 1.56 * math.cos(a), ny + 1.56 * math.sin(a), 73.85,
+                    0.38, 0.38, 0.85, gold, top=(0.10, 0.10))
     m.beam((nx, ny, 78.0), (nx, ny, 81.0), 0.14, gold, sides=4, end_width=0.05)
     # Eight slender Gothic corner spirelets (61.0 .. 70.5 m) with gilded finials!
     n_sp = 8 if lod < 2 else 4
@@ -365,37 +395,43 @@ def build(m, lod):
             m.block(px, py, 57.4, 0.9, 0.9, 4.2, stone, top=(0.5, 0.5))
             m.beam((px, py, 61.6), (px, py, 64.4), 0.22, stone, sides=4, end_width=0.04)
 
-    # --- 7. SOUTH BELL TOWER (69.0 m, cx=-34.6, cy=-8.9) ---
+    # --- 7. SOUTH BELL TOWER (lower flat-roofed tower, 69.0 m, cx=-34.6, cy=-8.9) ---
     sx, sy = -34.6, -8.9
-    # Square Gothic brick shaft (0 .. 49.5 m)
-    m.block(sx, sy, BASE, 8.8, 8.5, -BASE + 49.5, brick)
-    m.block(sx, sy, 49.2, 9.4, 9.1, 0.8, stone)
+    # Square Gothic brick shaft (0 .. 54.8 m)
+    m.block(sx, sy, BASE, 8.8, 8.5, -BASE + 44.8, brick)
+    m.block(sx, sy, 54.4, 9.4, 9.1, 0.8, stone)
     if lod < 2:
-        for zs in (8.0, 20.0, 31.0, 43.0):
+        for zs in (8.0, 20.0, 31.0, 43.0, 50.0):
             m.block(sx, sy, zs, 8.9, 8.6, 0.9, brick_lt)
-    add_corner_buttresses(m, sx, sy, 8.8, 8.5, BASE, 27.0, 49.3,
+    add_corner_buttresses(m, sx, sy, 8.8, 8.5, BASE, 27.0, 54.3,
                           brick, brick_dk, stone, lod)
-    add_tower_niches(m, sx, sy, 8.6, (16.5, 25.0, 34.0, 42.5), stone, dark, lod)
+    add_tower_niches(m, sx, sy, 8.6, (16.5, 25.0, 34.0, 42.5, 49.0), stone, dark, lod)
     if lod < 2:
         add_blind_arcade(m, sx, sy - 4.31, 15.5, 2, 3.0, 9.0, (0, -1), stone, dark, lod)
         add_blind_arcade(m, sx - 4.46, sy, 15.5, 2, 3.0, 9.0, (-1, 0), stone, dark, lod)
-    # 1592 Renaissance dark-copper bulbous helmet + double lantern (50.0 .. 69.0 m)
-    n_r = (20, 14, 8)[lod]
-    add_smooth_revolve(m, sx, sy, 50.0, [
-        (0.0, 4.1), (2.2, 4.25), (4.6, 3.2), (6.4, 1.85),
-        (9.5, 2.05), (11.2, 1.75), (12.8, 2.15), (14.4, 1.25),
-        (16.2, 0.60), (17.4, 0.14),
-    ], copper_dk, n_r)
-    m.beam((sx, sy, 67.2), (sx, sy, 69.2), 0.14, gold, sides=4, end_width=0.05)
-    # Four small Renaissance corner domed turrets around the South Tower helmet (50..56.5 m)
+    # Flat-topped belfry stage, stone cornice, roof deck and crenellated parapet
+    m.block(sx, sy, 55.2, 8.0, 7.8, 10.4, brick)
+    m.block(sx, sy, 65.6, 8.6, 8.4, 0.72, stone)
+    m.block(sx, sy, 66.32, 7.9, 7.7, 0.28, stone_dk)
     if lod < 2:
-        for dx in (-3.3, 3.3):
-            for dy in (-3.1, 3.1):
-                section(m, sx + dx, sy + dy, [
-                    (50.0, 1.15), (52.5, 1.10), (54.2, 0.72), (55.8, 0.14),
-                ], copper_dk, 8)
-                m.beam((sx + dx, sy + dy, 55.6), (sx + dx, sy + dy, 57.0), 0.08, gold,
-                       sides=4)
+        for z in (57.2, 61.6):
+            m.block(sx, sy, z, 8.15, 7.95, 0.42, stone)
+        for wx, wy, nxx, nyy in ((sx, sy - 3.96, 0, -1), (sx, sy + 3.96, 0, 1),
+                                  (sx - 4.05, sy, -1, 0), (sx + 4.05, sy, 1, 0)):
+            lancet(m, face(wx, wy, 56.4, nxx, nyy), 3.0, 7.4, dark, stone, lod, lights=2)
+    # low crenellated parapet (top 69.0 m)
+    m.block(sx, sy - 3.75, 66.6, 8.2, 0.46, 1.04, stone)
+    m.block(sx, sy + 3.75, 66.6, 8.2, 0.46, 1.04, stone)
+    m.block(sx - 3.87, sy, 66.6, 0.46, 7.3, 1.04, stone)
+    m.block(sx + 3.87, sy, 66.6, 0.46, 7.3, 1.04, stone)
+    if lod < 2:
+        for i in range(5):
+            ux = ((i + 0.5) / 5.0 - 0.5) * 7.7
+            uy = ((i + 0.5) / 5.0 - 0.5) * 7.3
+            for mx, my in ((sx + ux, sy - 3.85), (sx + ux, sy + 3.85),
+                           (sx - 3.97, sy + uy), (sx + 3.97, sy + uy)):
+                m.block(mx, my, 67.64, 0.72, 0.52, 1.36, brick_dk)
+                m.block(mx, my, 68.98, 0.82, 0.62, 0.30, stone)
 
 
 def add_south_porch(m, cx, cy, stone, stone_dk, copper, copper_dk, dark, lod):

@@ -101,24 +101,68 @@ def smooth_loop(pts, iters=4, w=.5):
     return out
 
 
-def band_walls(m, outer, inner, z0, z1, mat):
+def band_walls(m, outer, inner, z0, z1, mat, batter=0.0):
     v, f = [], []
 
     def quad(a, b, c, d):
         base = len(v)
         v.extend([a, b, c, d])
         f.append((base, base+1, base+2, base+3))
-    for loop, flip in ((outer, False), (inner, True)):
-        n = len(loop)
+
+    outer_z0 = offset_ring(outer, batter) if batter else outer
+    for i in range(len(outer)):
+        p, q = outer_z0[i], outer_z0[(i+1) % len(outer)]
+        pt, qt = outer[i], outer[(i+1) % len(outer)]
+        quad((p[0], p[1], z0), (q[0], q[1], z0),
+             (qt[0], qt[1], z1), (pt[0], pt[1], z1))
+    n = len(inner)
+    for i in range(n):
+        p, q = inner[i], inner[(i+1) % n]
+        quad((q[0], q[1], z0), (p[0], p[1], z0),
+             (p[0], p[1], z1), (q[0], q[1], z1))
+    m.add(v, f, mat)
+
+
+def ashlar_courses(m, ring, z0, z1, batter, mat, *, course=1.15, lod=0):
+    """Thin proud ashlar course bands on the battered outer wall face."""
+    if lod >= 2:
+        return
+    n = len(ring)
+    z = z0 + course
+    while z < z1 - 0.4:
+        t = (z - z0) / (z1 - z0)
+        d = batter * (1.0 - t) + 0.055
+        loop = offset_ring(ring, d)
+        v, f = [], []
         for i in range(n):
             p, q = loop[i], loop[(i+1) % n]
-            if flip:
-                quad((q[0], q[1], z0), (p[0], p[1], z0),
-                     (p[0], p[1], z1), (q[0], q[1], z1))
-            else:
-                quad((p[0], p[1], z0), (q[0], q[1], z0),
-                     (q[0], q[1], z1), (p[0], p[1], z1))
-    m.add(v, f, mat)
+            base = len(v)
+            v.extend([(p[0], p[1], z), (q[0], q[1], z),
+                      (q[0], q[1], z + 0.16), (p[0], p[1], z + 0.16)])
+            f.append((base, base+1, base+2, base+3))
+        m.add(v, f, mat)
+        z += course
+
+
+def wall_buttresses(m, ring, z0, z1, mat, *, step=4, width=1.05, proud=0.38):
+    """Dressed ashlar buttress tabs on selected bays of the curtain wall."""
+    n = len(ring)
+    for i in range(0, n, step):
+        p = ring[i]
+        q = ring[(i+1) % n]
+        dx, dy = q[0]-p[0], q[1]-p[1]
+        ln = math.hypot(dx, dy)
+        if ln < 3.0:
+            continue
+        nx, ny = -dy / ln, dx / ln
+        ux, uy = dx / ln, dy / ln
+        cx = p[0] + ux * ln * 0.5 + nx * proud * 0.5
+        cy = p[1] + uy * ln * 0.5 + ny * proud * 0.5
+        # axis-aligned approximation is fine for the short tab; use a tangent box
+        lo = [(cx + ux * s * width/2 + nx * e * proud/2,
+               cy + uy * s * width/2 + ny * e * proud/2) for s, e in
+              ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        m.prism([(x, y, z0) for x, y in lo], [(x, y, z1) for x, y in lo], mat)
 
 
 def ring_merlons(m, ring, z, mat, *, pitch=2.0, height=MERLON):
@@ -151,16 +195,56 @@ def pyramid(m, x, y, w, d, z, apex, mat):
                                      (1, 2, 4), (2, 3, 4), (3, 0, 4)], mat)
 
 
+def timber_gallery(m, p, q, z, depth, timber, roof_mat, lod):
+    """Hanging timber/stone defensive gallery on one curtain-wall edge."""
+    dx, dy = q[0]-p[0], q[1]-p[1]
+    ln = math.hypot(dx, dy)
+    if ln < 3.0:
+        return
+    ux, uy = dx / ln, dy / ln
+    nx, ny = -uy, ux
+
+    def at(s, t, dz=0.0):
+        return (p[0] + ux * s + nx * t, p[1] + uy * s + ny * t, z + dz)
+
+    # cantilevered floor
+    lo = [at(0, 0), at(ln, 0), at(ln, depth), at(0, depth)]
+    m.prism([(x, y, zz) for x, y, zz in lo],
+            [(x, y, zz + 0.16) for x, y, zz in lo], timber)
+    # posts and rails
+    bays = max(2, round(ln / 2.1))
+    for k in range(bays + 1):
+        s = ln * k / bays
+        m.beam(at(s, depth * 0.88, 0.16), at(s, depth * 0.70, 2.35),
+               0.15, timber, sides=4)
+        m.beam(at(s, 0.02, 0.20), at(s, depth * 0.86, 2.30), 0.11, timber, sides=4)
+    m.beam(at(0, depth * 0.84, 1.02), at(ln, depth * 0.84, 1.02), 0.10, timber, sides=4)
+    m.beam(at(0, depth * 0.84, 1.68), at(ln, depth * 0.84, 1.68), 0.10, timber, sides=4)
+    # lean-to shingle roof
+    ro = [at(0, -0.05, 2.52), at(ln, -0.05, 2.52),
+          at(ln, depth + 0.10, 2.16), at(0, depth + 0.10, 2.16)]
+    m.prism([(x, y, zz) for x, y, zz in ro],
+            [(x, y, zz + 0.16) for x, y, zz in ro], roof_mat)
+    if lod == 0:
+        for k in range(1, bays):
+            s = ln * k / bays
+            m.beam(at(s, 0.02, 2.48), at(s, depth + 0.08, 2.13), 0.08,
+                   roof_mat, depth=0.20, sides=4)
+
+
 def build(m, lod):
     a = CzechMasonry(m, lod, base=BASE,
-                     stone=(.72, .68, .60), trim=(.78, .70, .52),
-                     roof=(.45, .13, .07))
-    tile = material("Kokorin red tile", (.38, .10, .05), .92, double_sided=True)
-    zinc = material("Kokorin zinc cone", (.45, .47, .50), .55, .25,
+                     stone=(.28, .25, .21), trim=(.32, .28, .21),
+                     roof=(.22, .08, .05))
+    tile = material("Kokorin weathered red tile", (.26, .085, .048), .92,
                     double_sided=True)
-    rock = material("Kokorin sandstone rock", (.55, .45, .31), .95)
-    court = material("Kokorin court paving", (.50, .46, .38), .95)
-    shell = material("Kokorin wall shell", (.72, .68, .60), .93,
+    slate = material("Kokorin dark slate helm", (.12, .13, .15), .62, .12,
+                     double_sided=True)
+    timber = material("Kokorin tarred timber gallery", (.20, .13, .075), .88)
+    rock = material("Kokorin sandstone crag", (.27, .215, .155), .95)
+    rock_dark = material("Kokorin weathered crag bed", (.19, .15, .11), .96)
+    court = material("Kokorin court paving", (.24, .21, .17), .95)
+    shell = material("Kokorin dressed ashlar shell", (.28, .25, .21), .93,
                      double_sided=True)
     render, dressing = shell, a.trim
 
@@ -168,22 +252,41 @@ def build(m, lod):
     ring = (base_ring, simplify(base_ring, .8), simplify(base_ring, 2.4))[lod]
     inner = smooth_loop(offset_ring(ring, -DEPTH))
 
-    # ---- sandstone rock the castle stands on -------------------------------
-    # The cliff face sits on the ring line so the white curtain wall reads as
-    # masonry rising straight off the outcrop (as in the checked photos); it
-    # stays inside the ring so the fit IoU keeps the OSM footprint.  Mesh.prism
-    # wants a CCW lower ring, and the model ring is CW, so reverse it.
-    cliff = list(reversed(offset_ring(ring, -.4)))
-    m.prism([(x, y, BASE) for x, y in cliff],
-            [(x, y, 0.0) for x, y in cliff], rock)
+    # ---- layered sandstone crag the castle stands on ----------------------
+    # Three stepped, slightly offset strata bands read as the natural outcrop
+    # under the battered curtain wall.  Mesh.prism wants a CCW lower ring, and
+    # the model ring is CW, so reverse it.
+    for z0, z1, off, mat in (
+        (BASE, -10.0, -0.95, rock_dark),
+        (-10.0, -5.0, -0.58, rock),
+        (-5.0, -1.4, -0.32, rock_dark),
+        (-1.4, 0.0, -0.14, rock),
+    ):
+        loop = list(reversed(offset_ring(ring, off)))
+        m.prism([(x, y, z0) for x, y in loop],
+                [(x, y, z1) for x, y in loop], mat)
 
-    # ---- curtain wall band + crenellated parapet ---------------------------
-    band_walls(m, ring, inner, -2, WALL_TOP, render)
+    # ---- battered dressed-ashlar curtain wall clinging to the plinth ------
+    band_walls(m, ring, inner, -2, WALL_TOP, render, batter=0.55)
+    plinth = list(reversed(offset_ring(ring, 0.62)))
+    m.prism([(x, y, -2.0) for x, y in plinth],
+            [(x, y, -0.55) for x, y in plinth], dressing)
+    ashlar_courses(m, ring, -2.0, WALL_TOP, 0.55, dressing, lod=lod)
+    wall_buttresses(m, ring, -2.0, 5.2, dressing, step=4)
+    m.prism([(x, y, WALL_TOP - .95) for x, y in offset_ring(ring, .34)],
+            [(x, y, WALL_TOP - .55) for x, y in offset_ring(ring, .34)],
+            dressing)
     m.prism([(x, y, WALL_TOP - .6) for x, y in offset_ring(ring, .25)],
             [(x, y, WALL_TOP + .05) for x, y in offset_ring(ring, .25)],
             dressing)
     if lod < 2:
         ring_merlons(m, offset_ring(ring, .25), WALL_TOP + .05, render)
+        # hanging timber/stone defensive galleries on the long curtain runs
+        for p, q in (((30.0, -12.0), (12.5, -6.7)),
+                     ((-22.5, -11.5), (-8.0, -4.6)),
+                     ((18.5, 11.6), (30.5, 7.0))):
+            if lod == 0 or math.dist(p, q) > 12.0:
+                timber_gallery(m, p, q, 4.75, 1.62, timber, tile, lod)
 
     # courtyard floor at grade: centroid fan keeps the projected plan solid
     ccx = sum(p[0] for p in inner) / len(inner)
@@ -203,10 +306,13 @@ def build(m, lod):
     m.add(v, f, court)
 
     # ---- round keep at the -X (east/ENE) end on the outcrop: shaft, corbel,
-    # parapet, zinc cone (the aerial photos put the keep at the east tip) ----
+    # parapet and dark slate helm (the aerial photos put the keep at the east
+    # tip) -------------------------------------------------------------------
     kx, ky = -30.5, -1.5
     ksides = (16, 12, 8)[lod]
     a.round_stage(kx, ky, [(BASE, 5.6), (24, 4.9), (27, 4.7)], render, ksides)
+    for zc in (7.5, 15.0, 22.0):
+        a.round_stage(kx, ky, [(zc, 4.95), (zc + 0.32, 4.95)], dressing, ksides)
     a.round_stage(kx, ky, [(27, 4.7), (29.0, 5.3)], dressing, ksides)   # corbel
     a.round_stage(kx, ky, [(29.0, 4.7), (31.4, 4.7)], render, ksides)
     if lod < 2:
@@ -214,32 +320,36 @@ def build(m, lod):
             ang = math.tau * i / 10
             m.block(kx + 4.4 * math.cos(ang), ky + 4.4 * math.sin(ang), 31.4,
                     .7, .7, 1.3, render)
-    a.round_stage(kx, ky, [(31.4, 4.6), (38.5, .1)], zinc, ksides)  # cone
+    a.round_stage(kx, ky, [(31.4, 4.6), (38.3, .10)], slate, ksides)  # slate helm
+    m.beam((kx, ky, 38.1), (kx, ky, 39.2), 0.11, a.metal, sides=4)
     if lod == 0:
-        kf = face(kx, ky - 4.7, 0, 0, -1)
-        a.arch(kf, 0, 12.0, 1.2, 2.6)
-        a.arch(kf, 0, 20.0, 1.2, 2.6)
-        a.arch(kf, 0, 24.5, 1.0, 2.0)
+        # slit windows and a small entrance on the keep faces
+        for nx, ny in ((0, -1), (1, 0), (0, 1), (-1, 0)):
+            kf = face(kx + nx * 4.75, ky + ny * 4.75, 0, nx, ny)
+            for zz in (5.0, 9.5, 14.0, 18.5, 23.0):
+                a.arch(kf, 0, zz, 0.85, 1.7, pane=a.dark)
+        kf = face(kx, ky - 4.75, 0, 0, -1)
+        a.arch(kf, 0, 0.4, 1.8, 3.2, pane=a.dark)
 
-    # ---- palace range at the +X (west/WSW) end: block + square tower, red
-    # roofs (the aerial photos put the palace at the west tip) ---------------
-    a.stage(26.0, -1.0, 18.0, 9.0, -2, 12.0, window=(4.5, 2.6, 2),
+    # ---- palace range at the +X (west/WSW) end: a long pitched red-tile
+    # wing and a square slate-capped tower (the aerial photos put the palace
+    # at the west tip) -------------------------------------------------------
+    a.stage(28.0, -1.0, 14.0, 9.0, -2, 12.0, window=(4.5, 2.6, 2),
             bands=(6.5,), stone=render)
-    pyramid(m, 26.0, -1.0, 18.8, 9.8, 12.0, 18.0, tile)
-    a.stage(17.5, -2.0, 6.5, 6.5, -2, 16.0, window=(5.5, 2.4, 2),
+    a.gable(20.8, 35.2, -1.0, 9.8, 12.0, 17.8, mat=tile)
+    a.stage(17.8, -2.0, 6.8, 6.8, -2, 16.0, window=(5.5, 2.4, 2),
             bands=(8.5, 12.5), stone=render)
-    pyramid(m, 17.5, -2.0, 7.3, 7.3, 16.0, 24.0, tile)
-    for sx, sy in ((1, -1), (1, 1), (-1, 1)):       # corner gablets
-        a.stage(26.0 + sx * 8.6, -1.0 + sy * 4.2, 2.4, 2.4, 11.0, 14.0,
-                stone=render)
-        pyramid(m, 26.0 + sx * 8.6, -1.0 + sy * 4.2, 2.9, 2.9, 14.0, 17.5,
-                tile)
+    pyramid(m, 17.8, -2.0, 7.6, 7.6, 16.0, 23.2, slate)
+    m.beam((17.8, -2.0, 23.0), (17.8, -2.0, 24.1), 0.10, a.metal, sides=4)
+    for sy in (-1, 1):                              # east-end roof gablets
+        a.stage(34.1, -1.0 + sy * 3.95, 2.0, 2.0, 11.0, 14.2, stone=render)
+        pyramid(m, 34.1, -1.0 + sy * 3.95, 2.4, 2.4, 14.2, 17.4, tile)
     if lod == 0:
-        pf = face(26.0, -1.0 - 4.5, 0, 0, -1)
-        for u in (-6.0, -2.0, 2.0, 6.0):
+        pf = face(28.0, -1.0 - 4.5, 0, 0, -1)
+        for u in (-5.0, -1.7, 1.7, 5.0):
             a.arch(pf, u, 3.0, 1.3, 2.8, pane=a.glass)
             a.arch(pf, u, 7.6, 1.3, 2.4, pane=a.glass)
-        tf = face(17.5, -2.0 - 3.25, 0, 0, -1)
+        tf = face(17.8, -2.0 - 3.4, 0, 0, -1)
         a.arch(tf, 0, 8.0, 1.2, 2.6, pane=a.glass)
         a.arch(tf, 0, 12.0, 1.2, 2.2, pane=a.glass)
         a.arch(tf, 0, 1.0, 1.6, 3.4, pane=a.dark)
@@ -250,15 +360,32 @@ def build(m, lod):
     a.round_stage(6.0, 0.0, [(9.5, 1.8), (10.3, 2.1)], dressing, ts)
     a.round_stage(6.0, 0.0, [(10.3, 1.7), (14.5, .1)], tile, ts)
 
-    # ---- gate house on the valley side (game +Y) ----------------------------
-    m.block(-12.0, 8.5, -2, 6.0, 4.0, 10.0, render)
-    m.block(-12.0, 8.5, 8.0, 6.4, 4.4, .5, dressing)
+    # ---- barbican gatehouse on the valley side (game +Y) -------------------
+    # Inner gate body, projecting outer forebuilding and two flanking towers,
+    # all keyed into the curtain wall so the entrance reads as a barbican.
+    m.block(-12.0, 8.2, -2, 6.4, 4.6, 11.0, render)
+    m.block(-12.0, 8.2, 8.6, 6.9, 5.1, .55, dressing)
+    m.block(-12.0, 11.8, -2, 7.2, 3.4, 8.4, render)
+    m.block(-12.0, 11.8, 7.6, 7.7, 3.9, .55, dressing)
+    for cx in (-15.4, -8.6):
+        ts = (12, 8, 6)[lod]
+        a.round_stage(cx, 11.8, [(BASE, 1.55), (11.6, 1.40)], render, ts)
+        a.round_stage(cx, 11.8, [(11.6, 1.40), (12.2, 1.65)], dressing, ts)
+        a.round_stage(cx, 11.8, [(12.2, 1.32), (15.8, .10)], slate, ts)
+        if lod < 2:
+            for i in range(8):
+                ang = math.tau * i / 8
+                m.block(cx + 1.30 * math.cos(ang), 11.8 + 1.30 * math.sin(ang),
+                        12.0, .45, .45, .9, render)
     if lod < 2:
+        for i in range(4):
+            m.block(-14.6 + i * 1.75, 11.8, 8.2, .9, 1.0, 1.05, render)
         for i in range(3):
-            m.block(-14.0 + i * 2.0, 8.5, 8.5, .9, 1.0, 1.0, render)
+            m.block(-13.6 + i * 1.6, 8.2, 8.9, .9, 1.0, 1.05, render)
     if lod == 0:
-        gf = face(-12.0, 10.5, 0, 0, 1)
-        a.arch(gf, 0, .4, 2.2, 4.6, pane=a.dark)
+        gf = face(-12.0, 13.5, 0, 0, 1)
+        a.arch(gf, 0, .2, 2.6, 4.6, pane=a.dark)
+        a.arch(face(-12.0, 10.4, 0, 0, 1), 0, .2, 2.2, 4.0, pane=a.dark)
 
     # ---- window slits on the curtain wall outer face -----------------------
     if lod < 2:
