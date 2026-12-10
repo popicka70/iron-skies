@@ -1,8 +1,11 @@
 aircraft = "p51d-25"
 
 [exterior]
-canopy_objects = ["Canopy"]
-hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Canopy"]
+# The rebuilt LOD0 splits the windscreen (Canopy) from the sliding bubble
+# (CanopyHoodGlass + CanopyHoodFrame): the hood volume needs both glazings and
+# the exterior hull needs the hood glass and frame.
+canopy_objects = ["Canopy", "CanopyHoodGlass"]
+hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Canopy", "CanopyHoodGlass", "CanopyHoodFrame"]
 
 [glazing]
 objects = ["HoodPane", "ArmourPane"]
@@ -23,7 +26,7 @@ intrusion_box = { min_m = [-0.39, -0.74, -0.02], max_m = [0.39, 0.92, 0.88] }
 penetration_exceptions = { "CabinShadow*" = "non-visible shadow proxy" }
 
 [pilot]
-eye_m = [0.0, -0.10, 0.748]
+eye_m = [0.0, 0.08, 0.748]
 windscreen_bow_z_m = 0.84
 reflector_objects = ["ReflectorPane"]
 frame_materials = ["*Frame*"]

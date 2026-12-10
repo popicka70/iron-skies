@@ -10827,7 +10827,7 @@ public partial class Main : Node3D
                 "p38j" when heroCockpit => (FighterCockpit.LightningEye.Z, FighterCockpit.LightningEye.Y),
                 // Retain the original eye for fallback and A/B runs.
                 "p38j" => (-0.25f, 0.70f),
-                "p51d-25" when heroCockpit => (0.10f, 0.748f),
+                "p51d-25" when heroCockpit => (-0.08f, 0.748f),
                 "p47d-25" when heroCockpit => (0.16f, 0.485f),
                 "typhoon-1b" when heroCockpit => (0.27f, 0.660f),
                 "tempest-v" when heroCockpit => (0.18f, 0.737f),
