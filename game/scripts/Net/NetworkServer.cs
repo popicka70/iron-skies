@@ -64,7 +64,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         public int LagSteps;
         public bool HasAck;
         public int InputsThisSecond;
-        public double BurnDamage;
+        public readonly ServerHealthLedger HealthLedger = new();
         public double DeadSeconds;
         public double PrevHealth;
         public byte PrevFire;
@@ -1162,10 +1162,12 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
                 }
 
                 ApplyWeather(player.Sim, player.GlobeGround?.Surface ?? _map, player.Globe);
+                double healthBeforeStep = player.Sim.Health;
                 if (player.Globe is { } flight)
                     flight.Step(player.Sim, player.Controls, 1.0 / 240.0);
                 else
                     player.Sim.Step(player.Controls, 1.0 / 240.0);
+                player.HealthLedger.RecordStepLoss(healthBeforeStep, player.Sim.Health);
 
                 if (player.Controls.Fire || player.Controls.Release || player.Controls.Jettison)
                 {
@@ -1221,10 +1223,11 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
                 }
             }
 
-            victim.BurnDamage += victim.Sim.Damage.StructuralBurnPerSecond * dt;
-            victim.Sim.Health = DeterministicMath.Clamp(
-                victim.Definition.StructuralHealth - damage - victim.BurnDamage, 0.0,
-                victim.Definition.StructuralHealth);
+            victim.Sim.Health = victim.HealthLedger.ComposeHealth(
+                victim.Definition.StructuralHealth,
+                damage,
+                victim.Sim.Damage.StructuralBurnPerSecond,
+                dt);
 
             byte fireByte = (byte)System.Math.Round(
                 System.Math.Clamp(victim.Sim.Damage.Fire, 0.0, 1.0) * 255.0);
@@ -1287,7 +1290,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
 
         player.Sim = newSim;
         player.Poses.Clear();
-        player.BurnDamage = 0.0;
+        player.HealthLedger.Reset();
         player.DeadSeconds = 0.0;
         player.PrevHealth = newSim.Health;
         player.PrevFire = 0;
