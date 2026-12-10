@@ -798,6 +798,92 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         }
     }
 
+    public void SyncAtmosphere()
+    {
+        _lightingRig.Update(World.SkyAtmosphereModel.Current.SunElevationDegrees);
+        int atmoRev = World.SkyAtmosphereModel.CurrentRevision;
+        if (_lastCanopyAtmosphereRevision != atmoRev)
+        {
+            _lastCanopyAtmosphereRevision = atmoRev;
+            for (int i = 0; i < _canopyGlassMaterials.Length; i++)
+            {
+                World.SkyAtmosphereApplier.ApplyToCanopyMaterial(_canopyGlassMaterials[i]);
+            }
+        }
+        if (_mirrorViewport is not null && _mirrorCamera is not null && _cockpitActive && Root.Visible)
+        {
+            _mirrorCamera.GlobalTransform = Root.GlobalTransform * MirrorCameraLocalTransform;
+            _mirrorViewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
+        }
+    }
+
+    public void UpdateShowcaseIndicators(
+        double elevator, double aileron, double rudder,
+        double throttle, double rpm, double flapPosition, double gearPosition)
+    {
+        SpitfireCockpitMotionModel.StickAngles stick =
+            SpitfireCockpitMotionModel.ComputeStickAnglesDeg(elevator, aileron);
+        if (_controlColumn is not null)
+        {
+            _controlColumn.RotationDegrees = new Vector3(stick.ColumnPitchDeg, 0.0f, 0.0f);
+        }
+        if (_spadeGrip is not null)
+        {
+            _spadeGrip.RotationDegrees = new Vector3(0.0f, 0.0f, stick.SpadeRollDeg);
+        }
+        SpitfireCockpitMotionModel.RudderPedalOffsets pedals =
+            SpitfireCockpitMotionModel.ComputeRudderPedalOffsetsM(rudder);
+        if (_pedalLeft is not null)
+        {
+            _pedalLeft.Position = _pedalLeftRest + new Vector3(0.0f, 0.0f, pedals.LeftDeltaZ);
+        }
+        if (_pedalRight is not null)
+        {
+            _pedalRight.Position = _pedalRightRest + new Vector3(0.0f, 0.0f, pedals.RightDeltaZ);
+        }
+        SpitfireCockpitMotionModel.EngineLeverAngles levers =
+            SpitfireCockpitMotionModel.ComputeEngineLeversDeg(throttle, rpm, 600.0, 3000.0, 1.0);
+        if (_throttleLever is not null)
+        {
+            _throttleLever.RotationDegrees = new Vector3(levers.ThrottlePitchDeg, 0.0f, 0.0f);
+        }
+        if (_propLever is not null)
+        {
+            _propLever.RotationDegrees = new Vector3(levers.PropPitchDeg, 0.0f, 0.0f);
+        }
+        SpitfireCockpitMotionModel.UndercarriageState gear =
+            SpitfireCockpitMotionModel.ComputeUndercarriageState(gearPosition);
+        if (_chassisSelector is not null)
+        {
+            _chassisSelector.RotationDegrees = new Vector3(gear.SelectorPitchDeg, 0.0f, 0.0f);
+        }
+        int lampStateCode = (int)gear.LampState;
+        if (lampStateCode != _lastGearLampState)
+        {
+            _lastGearLampState = lampStateCode;
+            if (_gearUpLampMat is not null)
+            {
+                _gearUpLampMat.EmissionEnabled = gear.UpLit;
+                _gearUpLampMat.AlbedoColor = gear.UpLit
+                    ? new Color(1.0f, 0.92f, 0.88f)
+                    : new Color(0.14f, 0.12f, 0.12f);
+            }
+            if (_gearDownLampMat is not null)
+            {
+                _gearDownLampMat.EmissionEnabled = gear.DownLit;
+                _gearDownLampMat.AlbedoColor = gear.DownLit
+                    ? new Color(0.88f, 1.0f, 0.90f)
+                    : new Color(0.11f, 0.13f, 0.11f);
+            }
+        }
+        if (_flapLever is not null)
+        {
+            _flapLever.RotationDegrees = new Vector3(
+                SpitfireCockpitMotionModel.ComputeFlapLeverDeg(flapPosition), 0.0f, 0.0f);
+        }
+        SetAngle("NeedleRpm", Linear(rpm, 0, 3500));
+    }
+
     public void UpdateFrom(AircraftSimulator sim, double? trueHeadingDegrees) =>
         UpdateFrom(sim, 0.0, Controls.Neutral, trueHeadingDegrees);
 

@@ -1916,7 +1916,9 @@ public sealed partial class AircraftVisual : Node3D
             }
         }
 
-        float sunSin = _sceneSun is not null ? _sceneSun.GlobalTransform.Basis.Z.Y : 0.5f;
+        float sunSin = _sceneSun is not null
+            ? _sceneSun.GlobalTransform.Basis.Z.Y
+            : SkyAtmosphereModel.CurrentSunDirection.Y;
         int engineCount = _propellers.Count > 0 ? _propellers.Count : _exhaustProfile.ExpectedEngineCount;
         FleetExhaustAndPropModel.ExhaustFrameOutput output = FleetExhaustAndPropModel.StepExhaust(
             _aircraftId,
@@ -2618,6 +2620,96 @@ public sealed partial class AircraftVisual : Node3D
                 gearRightLoadN: 0.0,
                 gearThirdLoadN: 0.0,
                 delta: delta);
+        }
+    }
+
+    /// <summary>
+    /// Synchronizes any active hero cockpit's night-lighting rig, interior canopy shader
+    /// uniforms, and Spitfire rear-view mirror with <see cref="SkyAtmosphereModel.Current"/>.
+    /// Zero allocations in steady state.
+    /// </summary>
+    public void SyncCockpitAtmosphere()
+    {
+        _heroCockpit?.SyncAtmosphere();
+        _fighterCockpit?.SyncAtmosphere();
+    }
+
+    /// <summary>
+    /// Showcase update driven by the interactive Aircraft Gallery (living demo, flaps/gear
+    /// toggles, and cockpit night/day lighting sync). Leaves <see cref="UpdateExternal"/>
+    /// bit-identical for batch snapshot capture and multiplayer callers.
+    /// </summary>
+    public void UpdateShowcaseExternal(
+        double rpm,
+        double flapPosition,
+        double gearPosition,
+        double elevator,
+        double aileron,
+        double rudder,
+        double radiator,
+        double throttle,
+        double delta)
+    {
+        UpdateEngines(rpm, rpm, rpm, rpm, flapPosition, gearPosition, delta);
+        double clampedRad = System.Math.Clamp(radiator, 0.0, 1.0);
+        double manualRad = 0.5 + 0.5 * clampedRad;
+        double coolantC = 70.0 + 38.0 * clampedRad;
+
+        if (_useShowcaseExterior)
+        {
+            UpdateShowcaseExterior(
+                elevator: elevator,
+                aileron: aileron,
+                rudder: rudder,
+                flapPosition: flapPosition,
+                gearPosition: gearPosition,
+                coolantC: coolantC,
+                onGround: false,
+                speedMs: 100.0,
+                forwardSpeedMs: 0.0,
+                engineRpm: rpm,
+                feathered: false,
+                manualRadiator: manualRad,
+                brake: 0.0,
+                gearLeftCompM: SpitfireExteriorMotionModel.OleoStaticReferenceM,
+                gearLeftLoadN: SpitfireExteriorMotionModel.OleoStaticReferenceLoadN,
+                gearRightCompM: SpitfireExteriorMotionModel.OleoStaticReferenceM,
+                gearRightLoadN: SpitfireExteriorMotionModel.OleoStaticReferenceLoadN,
+                gearTailLoadN: 0.0,
+                delta: delta);
+        }
+        else if (_useFleetLivingExterior)
+        {
+            UpdateFleetLivingExterior(
+                elevator: elevator,
+                aileron: aileron,
+                rudder: rudder,
+                gearPosition: gearPosition,
+                coolantC: coolantC,
+                onGround: false,
+                speedMs: 100.0,
+                forwardSpeedMs: 0.0,
+                engineRpm: rpm,
+                manualRadiator: manualRad,
+                brake: 0.0,
+                gearLeftLoadN: 0.0,
+                gearRightLoadN: 0.0,
+                gearThirdLoadN: 0.0,
+                delta: delta);
+        }
+
+        if (_cockpitView)
+        {
+            SyncCockpitAtmosphere();
+            if (_heroCockpit is SpitfireCockpit spitfireCockpit)
+            {
+                spitfireCockpit.UpdateShowcaseIndicators(
+                    elevator, aileron, rudder, throttle, rpm, flapPosition, gearPosition);
+            }
+            else if (_fighterCockpit is not null)
+            {
+                _fighterCockpit.UpdateShowcaseIndicators(gearPosition, flapPosition);
+            }
         }
     }
 

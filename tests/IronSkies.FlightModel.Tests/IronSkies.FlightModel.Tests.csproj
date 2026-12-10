@@ -91,6 +91,7 @@
     <Compile Include="..\..\game\scripts\FleetExteriorKinematicsModel.cs" Link="FleetExteriorKinematicsModel.cs" />
     <Compile Include="..\..\game\scripts\SpitfireAudioMath.cs" Link="SpitfireAudioMath.cs" />
     <Compile Include="..\..\game\scripts\SpitfireSoundscapeSynth.cs" Link="SpitfireSoundscapeSynth.cs" />
+    <Compile Include="..\..\game\scripts\GalleryShowcaseModel.cs" Link="GalleryShowcaseModel.cs" />
   </ItemGroup>
 
   <ItemGroup>

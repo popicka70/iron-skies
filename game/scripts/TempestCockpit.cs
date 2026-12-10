@@ -101,6 +101,9 @@ internal sealed class TempestCockpit : IHeroCockpit
         return new TempestCockpit(root, moving, horizon, lightingRig);
     }
 
+    public void SyncAtmosphere() =>
+        _lightingRig.Update(World.SkyAtmosphereModel.Current.SunElevationDegrees);
+
     public void UpdateFrom(AircraftSimulator sim, double? trueHeadingDegrees)
     {
         _lightingRig.Update(World.SkyAtmosphereModel.Current.SunElevationDegrees);

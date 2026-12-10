@@ -145,6 +145,9 @@ internal sealed class SpitfireMk14Cockpit : IHeroCockpit
         }
     }
 
+    public void SyncAtmosphere() =>
+        _lightingRig.Update(World.SkyAtmosphereModel.Current.SunElevationDegrees);
+
     public void UpdateFrom(AircraftSimulator sim, double? trueHeadingDegrees)
     {
         _lightingRig.Update(World.SkyAtmosphereModel.Current.SunElevationDegrees);
