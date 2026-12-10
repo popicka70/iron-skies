@@ -103,6 +103,7 @@
     <Compile Include="..\..\game\scripts\GalleryShowcaseModel.cs" Link="GalleryShowcaseModel.cs" />
     <Compile Include="..\..\game\scripts\FlakAndSearchlightModel.cs" Link="FlakAndSearchlightModel.cs" />
     <Compile Include="..\..\game\scripts\PilotGVisionModel.cs" Link="PilotGVisionModel.cs" />
+    <Compile Include="..\..\game\scripts\BallisticImpactFxModel.cs" Link="BallisticImpactFxModel.cs" />
   </ItemGroup>
 
   <ItemGroup>

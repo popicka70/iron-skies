@@ -16,9 +16,14 @@ public sealed class WeaponSystem
     /// <summary>Radius around a declared engine position that counts as an engine hit.</summary>
     private const double EngineHitRadiusM = 1.5;
 
+    /// <summary>Capacity of the fixed-size observational impact ring buffer.</summary>
+    public const int MaxImpactEvents = 256;
+
     private sealed class Slot
     {
         public required WeaponDefinition Definition { get; init; }
+        public required double CaliberMm { get; init; }
+        public required bool Explosive { get; init; }
         public int Ammo;
         public double Cooldown;
         public int FiredCount;
@@ -27,6 +32,10 @@ public sealed class WeaponSystem
     private readonly List<Slot> _slots = new();
     private readonly List<Projectile> _projectiles = new();
     private readonly List<DamageTarget> _targets = new();
+    private readonly ProjectileImpactEvent[] _impacts = new ProjectileImpactEvent[MaxImpactEvents];
+    private readonly ulong _initialSeed;
+    private int _impactCount;
+    private long _impactTotal;
     private DeterministicRandom _random;
     private RecoilImpulse _recoil;
 
@@ -39,10 +48,18 @@ public sealed class WeaponSystem
 
     public WeaponSystem(AircraftDefinition definition, ulong randomSeed)
     {
+        _initialSeed = randomSeed;
         foreach (WeaponDefinition weapon in definition.Weapons)
         {
             weapon.Validate(definition.Id, _slots.Count);
-            _slots.Add(new Slot { Definition = weapon, Ammo = weapon.Ammo });
+            double caliberMm = InferCaliberMm(weapon);
+            _slots.Add(new Slot
+            {
+                Definition = weapon,
+                CaliberMm = caliberMm,
+                Explosive = caliberMm >= 20.0,
+                Ammo = weapon.Ammo,
+            });
         }
 
         _random = new DeterministicRandom(randomSeed);
@@ -50,6 +67,72 @@ public sealed class WeaponSystem
 
     public IReadOnlyList<Projectile> Projectiles => _projectiles;
     public IReadOnlyList<DamageTarget> Targets => _targets;
+
+    /// <summary>
+    /// Number of observational projectile impacts retained in the ring buffer (up to
+    /// <see cref="MaxImpactEvents"/>). Presentation-only; never read by simulation physics.
+    /// </summary>
+    public int ImpactEventCount => _impactCount;
+
+    /// <summary>
+    /// Monotonic total count of projectile impacts recorded since construction or
+    /// <see cref="Reset"/>. Presentation-only; never read by simulation physics.
+    /// </summary>
+    public long ImpactEventTotal => _impactTotal;
+
+    /// <summary>
+    /// Returns the <paramref name="index"/>-th retained observational impact event in
+    /// chronological order (<c>0</c> = oldest retained, <c>ImpactEventCount - 1</c> = newest).
+    /// </summary>
+    public ProjectileImpactEvent ImpactEventAt(int index)
+    {
+        if ((uint)index >= (uint)_impactCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(index));
+        }
+
+        long oldest = _impactTotal - _impactCount;
+        return _impacts[(int)((oldest + index) % MaxImpactEvents)];
+    }
+
+    /// <summary>
+    /// Retrieves the observational impact event for monotonic <paramref name="sequence"/>
+    /// if it is still within the retained ring buffer window. Zero allocations.
+    /// </summary>
+    public bool TryGetImpactEvent(long sequence, out ProjectileImpactEvent impact)
+    {
+        long oldest = _impactTotal - _impactCount;
+        if (sequence < oldest || sequence >= _impactTotal)
+        {
+            impact = default;
+            return false;
+        }
+
+        impact = _impacts[(int)(sequence % MaxImpactEvents)];
+        return true;
+    }
+
+    /// <summary>
+    /// Clears in-flight projectiles, observational impact events, and recoil, and restores
+    /// gun slot ammunition, cooldowns, fired counts, and RNG state.
+    /// </summary>
+    public void Reset()
+    {
+        _projectiles.Clear();
+        _recoil = default;
+        _impactCount = 0;
+        _impactTotal = 0;
+        Array.Clear(_impacts);
+        for (int s = 0; s < _slots.Count; s++)
+        {
+            Slot slot = _slots[s];
+            slot.Ammo = slot.Definition.Ammo;
+            slot.Cooldown = 0.0;
+            slot.FiredCount = 0;
+        }
+
+        _random = new DeterministicRandom(_initialSeed);
+    }
 
     /// <summary>Number of fixed-gun installations (read-only presentation telemetry).</summary>
     public int SlotCount => _slots.Count;
@@ -135,10 +218,20 @@ public sealed class WeaponSystem
                 : projectile.Velocity + frame.Acceleration(previous, projectile.Velocity, out _) * dt;
             projectile.Position += projectile.Velocity * dt;
 
-            if (frame is null
-                ? projectile.Position.Z <= ground.HeightAt(projectile.Position.X, projectile.Position.Y)
-                : frame.TryGroundContact(projectile.Position, out _))
+            if (frame is null)
             {
+                double groundZ = ground.HeightAt(projectile.Position.X, projectile.Position.Y);
+                if (projectile.Position.Z <= groundZ)
+                {
+                    Vec3 surfacePos = InterpolateGroundImpact(previous, projectile.Position, groundZ);
+                    RecordImpact(surfacePos, projectile.Velocity, projectile.SlotIndex, ProjectileImpactKind.Ground);
+                    _projectiles.RemoveAt(i);
+                    continue;
+                }
+            }
+            else if (frame.TryGroundContact(projectile.Position, out Vec3 contact))
+            {
+                RecordImpact(contact, projectile.Velocity, projectile.SlotIndex, ProjectileImpactKind.Ground);
                 _projectiles.RemoveAt(i);
                 continue;
             }
@@ -165,6 +258,7 @@ public sealed class WeaponSystem
                         target.Health = 0.0;
                     }
 
+                    RecordImpact(impact, projectile.Velocity, projectile.SlotIndex, ProjectileImpactKind.Target);
                     hit = true;
                     break;
                 }
@@ -308,6 +402,82 @@ public sealed class WeaponSystem
         return best;
     }
 
+    private void RecordImpact(Vec3 position, Vec3 velocity, int slotIndex, ProjectileImpactKind kind)
+    {
+        double caliberMm = 7.7;
+        bool explosive = false;
+        if ((uint)slotIndex < (uint)_slots.Count)
+        {
+            Slot slot = _slots[slotIndex];
+            caliberMm = slot.CaliberMm;
+            explosive = slot.Explosive;
+        }
+
+        _impacts[(int)(_impactTotal % MaxImpactEvents)] = new ProjectileImpactEvent(
+            position, velocity, caliberMm, explosive, kind);
+        _impactTotal++;
+        if (_impactCount < MaxImpactEvents)
+        {
+            _impactCount++;
+        }
+    }
+
+    private static Vec3 InterpolateGroundImpact(Vec3 previous, Vec3 current, double groundZ)
+    {
+        double dz = previous.Z - current.Z;
+        if (dz > 1e-9 && previous.Z >= groundZ)
+        {
+            double t = DeterministicMath.Clamp((previous.Z - groundZ) / dz, 0.0, 1.0);
+            return new Vec3(
+                previous.X + (current.X - previous.X) * t,
+                previous.Y + (current.Y - previous.Y) * t,
+                groundZ);
+        }
+
+        return new Vec3(current.X, current.Y, groundZ);
+    }
+
+    private static double InferCaliberMm(WeaponDefinition weapon)
+    {
+        double massKg = weapon.ProjectileMassKg;
+        if (massKg > 0.0)
+        {
+            if (massKg >= 0.250)
+            {
+                return 30.0;
+            }
+
+            if (massKg >= 0.080)
+            {
+                return 20.0;
+            }
+
+            if (massKg >= 0.025)
+            {
+                return 12.7;
+            }
+
+            return 7.7;
+        }
+
+        if (weapon.Damage >= 18.0)
+        {
+            return 30.0;
+        }
+
+        if (weapon.Damage >= 8.0)
+        {
+            return 20.0;
+        }
+
+        if (weapon.Damage >= 3.0)
+        {
+            return 12.7;
+        }
+
+        return 7.7;
+    }
+
     private static double DistanceSquaredToSegment(
         Vec3 a, Vec3 b, Vec3 point, out Vec3 closest)
     {
@@ -331,3 +501,22 @@ public sealed class WeaponSystem
 /// impulse (N·s) and the angular impulse (N·m·s) about the CoG (spec 0012 step 4).
 /// </summary>
 public readonly record struct RecoilImpulse(Vec3 LinearBody, Vec3 AngularBody);
+
+/// <summary>Observational classification of what a ballistic projectile struck.</summary>
+public enum ProjectileImpactKind : byte
+{
+    Ground = 0,
+    Target = 1,
+}
+
+/// <summary>
+/// Immutable observational record of a projectile impact on terrain or a damageable target.
+/// Stored in a fixed-size ring buffer on <see cref="WeaponSystem"/> for presentation FX only;
+/// never affects projectile flight, hit resolution, or damage.
+/// </summary>
+public readonly record struct ProjectileImpactEvent(
+    Vec3 Position,
+    Vec3 Velocity,
+    double CaliberMm,
+    bool Explosive,
+    ProjectileImpactKind Kind);
