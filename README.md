@@ -6,112 +6,137 @@
 
 **An open-code WW2 combat flight simulator for Linux and Windows, built on Godot 4.7 and .NET 10.**
 
-Iron Skies pairs a deterministic, zero-allocation 240 Hz 6-DOF flight model with a
-4,000 km European theatre and an opt-in WGS84 round-Earth globe mode generated from real,
-openly licensed geodata: Copernicus elevation, Sentinel-2 imagery, era-filtered 1944
-OpenStreetMap settlements, authored European landmarks, multi-species forests and wooded
-swamps, bank-bounded rivers, hero 3D cockpits, physics-driven procedural engine sound,
-and authoritative multiplayer load-tested with 64 clients.
+Iron Skies pairs a deterministic, zero-allocation 240 Hz 6-DOF flight model with **26
+flyable WW2 aircraft** (blueprint-scored 4K PBR exteriors, 26/26 hero 3D cockpits,
+historically authentic night lighting, and zero-sample procedural engine sound) over a
+**4,000+ km Europe and North Africa theatre** in flat or WGS84 round-Earth `--globe` mode
+built from real, openly licensed geodata: Copernicus elevation, Sentinel-2 imagery,
+era-filtered destructible 1944 settlements across 49 regions, 297 authored landmarks,
+multi-species volumetric forests and wooded swamps, bank-bounded rivers, 1944 night
+operations, continental drop-in weather maps, OpenTrack 6-DOF head tracking, and
+authoritative multiplayer load-tested to 64 players.
 
-![Spitfire LF Mk IX over the Normandy coast](docs/media/showcase/06-three-quarter-closeup.jpg)
+![P-51D-25 Mustang over the Normandy coast](docs/media/readme/01-hero-p51d-normandy.jpg)
 
-*Supermarine Spitfire LF Mk IX (`MK392 JE-J`) over the Normandy coast — the current
-photorealistic showcase airframe ([more showcase frames](docs/media/showcase/README.md)).*
+*North American P-51D-25 Mustang (`PE-H`) over the Normandy coast — 4K bare-metal PBR
+exterior, sky-coupled Fresnel bubble canopy and motion-blur propeller disc
+([more showcase frames & procedural audio](docs/media/showcase/README.md)).*
 
 ---
 
 ## The world and the flight experience
 
-All frames below are unedited 1280×720 in-game captures from the current build
-([exact regeneration commands and honest notes](docs/media/readme/README.md)). Exterior
-views show only the Spitfire LF Mk IX showcase model while the rest of the fleet awaits
-its photorealistic rebuild.
+All frames below are unedited 1280×720 in-game captures from the current build across
+eight flyable types ([exact regeneration commands and honest notes](docs/media/readme/README.md)).
 
-### Cities, era-filtered 1944 structures and authored landmarks
-Forty-four regional bundles stream 1944-filtered settlements, road/rail networks,
-bridges and 60+ authored European monuments across the theatre
-([architecture](docs/architecture/structures.md)).
+### 26 flyable WW2 aircraft, 4K PBR exteriors and 6-DOF aerodynamics
+All **26/26 flyable RAF, USAAF and Luftwaffe aircraft** — single-engine fighters, twin-engine
+heavy fighters and bombers, four-engine heavy bombers, transports and twin turbojets — ship
+blueprint-scored 4K PBR exteriors ([spec 0006](docs/specs/0006-blueprint-driven-aircraft.md)),
+sky/night-coupled Fresnel Perspex canopies (`docs/media/showcase/fleet-glass/`), motion-blur
+propeller discs, exhaust and jet-plume FX (`docs/media/showcase/fleet-prop-exhaust/`),
+contrails, wingtip vortices, and physics-driven procedural engine/airframe/weapon soundscapes
+([spec 0020](docs/specs/0020-engine-sound.md), [engine sound guide](docs/audio/engine-sound.md)).
+The engine-free 6-DOF flight model adds wind/Dryden turbulence, propeller gyroscopics,
+asymmetric rigging, MIL-F-8785C Level 1 turn damping, high-speed control stiffening and
+stall/spin dynamics across the fleet ([spec 0012](docs/specs/0012-flight-model-realism.md),
+[spec 0023](docs/specs/0023-flight-handling-and-stability.md)).
 
-![Paris with the Eiffel Tower, Les Invalides and the Seine](docs/media/readme/01-paris-landmarks.jpg)
+### 26/26 hero 3D cockpits, night lighting and OpenTrack 6-DOF
+Every flyable aircraft includes a dedicated 3D hero cockpit with 2K dial atlases, live
+instruments, collimated gunsights, RPM/G-inertia cockpit motion and damped FOV zoom
+([spec 0016](docs/specs/0016-photoreal-cockpits.md)). After dusk, historically calibrated
+night lighting activates smoothly across the fleet — **RAF crimson flood + radium**,
+**USAAF amber-red + yellow-green fluorescent**, and **Luftwaffe UV *Schwarzlicht* +
+*Leuchtfarbe*** — paired with clean-room **OpenTrack UDP 6-DOF head tracking** and
+per-aircraft canopy clamping ([spec 0026](docs/specs/0026-opentrack-head-tracking.md)).
 
-*Paris at ~490 m MSL: authored Tour Eiffel and Les Invalides, the Seine with bridges,
-and era-filtered Haussmann blocks stretching to the horizon.*
+![Spitfire LF Mk IX hero 3D cockpit over the Alps](docs/media/readme/06-cockpit-day-spitfire.jpg)
 
-### Rivers, valleys and coastal water
-Per-region hydrography packs render bank-bounded, height-profiled rivers and lakes with
-flow-aligned ripples, Fresnel sky reflections and a far water mask that stays legible
-from altitude ([spec 0014](docs/specs/0014-water-and-rivers.md)).
+*Daylight hero cockpit: Spitfire LF Mk IX over the Alps with live 2K gauges, collimated
+Mk II\* reflector sight, Perspex reflections and wing-mounted Hispano cannons.*
 
-![Rhine valley near the Siebengebirge](docs/media/readme/02-rhine-valley.jpg)
+![Bf 110 G-4 night-fighter cockpit with UV Schwarzlicht over blackout Caen](docs/media/readme/07-cockpit-night-bf110.jpg)
 
-*The Rhine curving between wooded Siebengebirge slopes and red-roofed riverside towns.*
+*Night hero cockpit: Messerschmitt Bf 110 G-4 with Luftwaffe UV Schwarzlicht lighting,
+self-illuminated Leuchtfarbe dials and Revi 16 B gunsight over 1944 blackout Caen.*
 
-### Multi-species forests and wooded swamps
-Over 20,700 streamed forest tiles (8.8 million OSM polygons) place six European tree
-species across volumetric near meshes, dithered impostors and a far terrain canopy,
-including lower, open wooded swamps (`wetland=swamp`) across Eastern and Northern Europe
+### 1944 night operations: flare-lit airfields and blackout towns
+Twilight and night flights (`--time-of-day` or Launcher time presets) light 1944 airfields
+with gooseneck paraffin runway flare paths, green approach thresholds, red stop bars,
+blackout-shielded blue dispersal markers, illuminated windsocks and warm Watch Office
+windows alongside fleet-wide port/starboard/tail navigation lights, gear-down landing beams,
+moonlit Perspex canopies and sparse warm-amber 1944 blackout-curtain towns.
+
+![Spitfire LF Mk IX on the flare-lit Normandy ALG at dusk](docs/media/readme/08-night-airfield-flares.jpg)
+
+*Normandy ALG at dusk/night: Spitfire LF Mk IX landing light raking across PSP matting,
+red/green nav lights, gooseneck paraffin flares, green threshold bar and Watch Office glow.*
+
+![Me 262 A-1a night patrol over 1944 blackout Caen](docs/media/readme/09-night-blackout-me262.jpg)
+
+*Messerschmitt Me 262 A-1a patrolling over 1944 blackout-curtain Caen with wingtip/tail
+navigation lights and sparse warm tungsten window slits beneath a starry sky.*
+
+### Destructible 1944 cities, landmarks, rivers and volumetric forests
+Forty-nine regional structure bundles (45 European + 4 North African) stream 1944-filtered
+settlements, road/rail networks, bridges and **297 authored landmarks**
+([architecture](docs/architecture/structures.md)), with bomb- and rocket-destructible
+buildings synced over multiplayer ([spec 0022](docs/specs/0022-destructible-buildings.md)).
+Per-region hydrography packs render bank-bounded rivers and lakes with flow-aligned ripples
+and sky Fresnel reflections ([spec 0014](docs/specs/0014-water-and-rivers.md)), while over
+20,700 forest tiles (8.8 million OSM polygons) stream six European tree species and wooded
+swamps across volumetric near meshes, impostors and a far canopy
 ([spec 0017](docs/specs/0017-vegetation-forests.md)).
 
-![Low pass over volumetric Siebengebirge forest](docs/media/readme/03-forest-low-pass.jpg)
+![B-17G Flying Fortress over Paris with the Eiffel Tower, Les Invalides and the Seine](docs/media/readme/02-b17g-paris-landmarks.jpg)
 
-*Volumetric beech, oak and conifer crowns along the Siebengebirge ridges and forest tracks.*
+*Boeing B-17G Flying Fortress over Paris: unobstructed Tour Eiffel, golden dome of Les
+Invalides, the Seine with bridges and era-filtered Haussmann blocks to the horizon.*
 
-![Pripyat wooded swamp and braided river in globe mode](docs/media/readme/04-pripyat-swamp.jpg)
+![Spitfire LF Mk IX over the Rhine valley and volumetric Siebengebirge forest](docs/media/readme/03-spitfire-rhine-forest.jpg)
 
-*Stunted alder/birch wooded swamps and braided river meanders near Pinsk in `--globe` mode.*
+*Spitfire LF Mk IX (`JE-J`) banking between volumetric Siebengebirge beech/oak/conifer
+forests, red-roofed riverside villages and the Fresnel-reflective Rhine.*
 
-### Continental Europe, mountain ranges and WGS84 globe mode
-A composite height stack (30 m GLO-30 tiles, 17 high-resolution mountain patches,
-Sentinel-2 mosaics) pairs with altitude-dependent far terrain (up to 200 km in clear air)
-and an opt-in WGS84/EGM2008 round-Earth mode (`--globe`) with ECEF physics, geodesic
-navigation and globe multiplayer ([spec 0021](docs/specs/0021-round-earth-world.md)).
+### 4,000+ km round-Earth Europe & North Africa theatre
+A composite height stack (30 m GLO-30 tiles, 17 high-resolution mountain patches with
+crest-preserving CDLOD geomorphing and procedural triplanar rock/scree, Sentinel-2 mosaics)
+pairs with altitude- and weather-coupled far terrain up to 200 km
+([spec 0015](docs/specs/0015-view-range.md)) and an opt-in **WGS84/EGM2008 round-Earth
+mode (`--globe`)** covering Europe and **North Africa** (`26°–64° N`, `14° W–42° E`) with
+22 North African city starts, 8 desert ALGs, 4 Africa OSM structure bundles, 20 authored
+landmarks (Giza, Saqqara, Dahshur, Cairo, Alexandria, Tripoli, Tunis, Algiers) and
+`water-north-africa-1944` ([spec 0021](docs/specs/0021-round-earth-world.md),
+[spec 0025](docs/specs/0025-north-africa-theatre.md)).
 
-![Round-Earth globe view at 8,500 m over northern Italy and the Alps](docs/media/readme/05-globe-high-altitude.jpg)
+![Bf 109 G-6 over the Alps in round-Earth globe mode](docs/media/readme/04-bf109-alps-globe.jpg)
 
-*8,500 m MSL over northern Italy (`--globe`): Lake Como, valley settlements, aerial
-perspective and the curved Alpine chain.*
+*Messerschmitt Bf 109 G-6 at 5,200 m MSL in `--globe` mode above Alpine valleys,
+snow-capped Bernina/Engadin ridges and curved Earth aerial perspective.*
 
-![Bernina and Engadin Alps at 4,200 m](docs/media/readme/06-alps-peaks.jpg)
+![He 111 H-16 over the Giza Pyramids and Nile valley in North Africa](docs/media/readme/05-north-africa-giza-globe.jpg)
 
-*Snow-capped Alpine ridges at 4,200 m MSL combining Copernicus GLO-30 relief with 30 m
-Sentinel-2 imagery.*
+*Heinkel He 111 H-16 (`A1+AF`) in `--globe` mode (`desert-clear`) passing the authored
+Giza Pyramids and Sphinx with Cairo and the Nile valley stretching behind.*
 
-### Hero 3D cockpits and procedural engine audio
-Ten flyable aircraft ship measured 3D hero cockpits with 2K dial atlases, live gauges and
-reflector sights ([spec 0016](docs/specs/0016-photoreal-cockpits.md)). Every engine —
-V12, radial, H-24 and turbojet — is synthesised at runtime with zero audio samples from
-combustion firing orders, propeller blade-pass acoustics, supercharger whine and exhaust
-mass flow ([engine sound guide](docs/audio/engine-sound.md)).
-
-![Spitfire LF Mk IX hero 3D cockpit over the Alps](docs/media/readme/07-cockpit-alps.jpg)
-
-*Spitfire LF Mk IX cockpit over the Alps: live instruments, glowing Mk II reflector sight
-and wing-mounted Hispano cannons.*
-
-### Missions, formations, replays and multiplayer
-Single-player includes free flight from airfields, capitals and mountain ranges, scripted
+### Formations, missions, continental weather and multiplayer
+Single-player ships free flight from 215 cities/airfields and 440 landmark starts, scripted
 sorties (Strike, Free Hunt, Bomber Intercept, Duel; [docs/missions.md](docs/missions.md)),
-formation AI ([spec 0013](docs/specs/0013-formation-ai.md)) and bit-exact deterministic
-replays ([docs/replay.md](docs/replay.md)). Dedicated headless servers run authoritative
-240 Hz physics with 30 Hz ack-based delta snapshots, lag-compensated hitboxes and LAN
-discovery, load-tested to 64 players ([docs/multiplayer.md](docs/multiplayer.md)).
+formation AI ([spec 0013](docs/specs/0013-formation-ai.md)), bit-exact replays
+([docs/replay.md](docs/replay.md)), and seven regional continental weather maps
+(`clear-summer`, `channel-front`, `alpine-winter-snowstorm`, `autumn-fog-and-squalls`,
+`north-sea-gale`, `desert-clear`, `khamsin-dust`, plus external drop-in JSON presets;
+[spec 0024](docs/specs/0024-regional-variable-weather.md),
+[docs/weather-presets.md](docs/weather-presets.md)). Dedicated headless Linux servers run
+authoritative 240 Hz physics with 30 Hz ack-based delta snapshots, lag-compensated hitboxes,
+destruction sync, LAN/internet browser and Docker deployment, load-tested to 64 players
+([docs/multiplayer.md](docs/multiplayer.md)).
 
-![Spitfire LF Mk IX formation patrol over Normandy](docs/media/readme/08-formation-sortie.jpg)
+![P-47D-25 Thunderbolt formation patrol over Normandy](docs/media/readme/10-formation-weather-p47d.jpg)
 
-*Spitfire LF Mk IX patrol over 1944 Normandy fields, villages and scattered cumulus clouds.*
-
-### Dynamic atmosphere and golden-hour lighting
-Regional weather maps (`clear-summer`, `channel-front`, `alpine-winter-snowstorm`,
-`autumn-fog-and-squalls`, `north-sea-gale`, plus drop-in custom JSON presets in
-[docs/weather-presets.md](docs/weather-presets.md)) drive spatially blended wind shear,
-turbulence, Koschmieder visibility, multi-layer clouds, fog, rain, snowstorms and
-lightning across Europe ([spec 0024](docs/specs/0024-regional-variable-weather.md)),
-paired with sun-elevation-coupled twilight/golden-hour sky lighting and shaded 1944
-airfield surfaces.
-
-![Normandy coast at golden hour](docs/media/readme/09-coast-golden-hour.jpg)
-
-*Normandy bay at golden hour (`--sun-elevation 7.5`) over the continental Europe theatre.*
+*Republic P-47D-25 Thunderbolts in `clear-summer` continental weather over Normandy,
+with a banking wingman trailing wingtip condensation vortices overhead.*
 
 ---
 
@@ -123,7 +148,7 @@ and tests without Godot). Full build, export and server instructions live in
 [docs/building.md](docs/building.md) and [docs/dedicated-server.md](docs/dedicated-server.md).
 
 A fresh clone includes the committed 40 km Normandy sample and the continental overview.
-Download the optional continental terrain and world-structures packs (~8.4 GiB packed,
+Download the optional continental terrain and world-structures packs (~8.3 GiB packed,
 SHA-256 verified and incrementally updated via `content/manifest.json`):
 
 ```bash
@@ -135,14 +160,14 @@ python3 tools/fetch_assets.py --profile europe  # or: minimal, normandy
 Build, test and fly:
 
 ```bash
-dotnet test                                     # pure .NET 6-DOF sim core (no Godot needed)
+dotnet test                                     # 2,143 pure .NET sim/world tests (no Godot needed)
 dotnet build game/IronSkies.Game.csproj
 godot --path game                               # launcher (Single Player / Host & Play / Join)
 
-# Fly directly over Paris, or launch round-Earth globe mode over the Alps
-godot --path game scenes/Main.tscn -- --theatre europe-1944 --start-location capital-paris
-godot --path game scenes/Main.tscn -- --globe --theatre europe-1944 --air-start \
-  --spawn-lat 45.80 --spawn-lon 9.60 --altitude 5000 --heading 335
+# Fly directly over Paris, North Africa (Giza) in --globe mode, or Normandy at night
+godot --path game scenes/Main.tscn -- --theatre europe-1944 --aircraft b17g --start-location capital-paris
+godot --path game scenes/Main.tscn -- --globe --theatre europe-1944 --aircraft he111-h16 --weather desert-clear --start-location landmark-giza-great-pyramid
+godot --path game scenes/Main.tscn -- --theatre europe-1944 --aircraft bf110-g4 --time-of-day 23.5 --start-location city-caen
 
 # Dedicated headless server + client
 godot --headless --path game scenes/Multiplayer.tscn -- --server --port 7777
@@ -153,43 +178,48 @@ godot --path game scenes/Multiplayer.tscn -- --connect 127.0.0.1 --port 7777
 
 Every flight key and multi-device **Joystick / HOTAS** axis or button (with calibration,
 deadzone and inversion) can be rebound under **Settings** ([UI & navigation](docs/ui.md),
-[per-aircraft trim fits](docs/trim.md)).
+[per-aircraft trim fits](docs/trim.md), [OpenTrack 6-DOF guide](docs/specs/0026-opentrack-head-tracking.md)).
 
 | Input | Action |
 | --- | --- |
 | `W` / `S` · `↑` `↓` `←` `→` · `A` / `D` | Throttle · Pitch & Roll · Rudder |
 | `B` · `F` · `G` · `K` / `L` | Brakes · Flaps · Gear · Radiator |
 | `,` / `.` (`Shift` / `Ctrl`, `Z`) | Elevator (aileron / rudder) trim, reset trim |
-| `C` · `RMB` · `Wheel` · `Home` | Cycle camera · Orbit / look · Zoom · Reset view |
+| `C` · `RMB` · `Wheel` · `[` `\` `]` | Cycle camera · Orbit / look · Zoom · Cockpit FOV presets |
+| `F8` · `Kp5` / `Home` | Toggle OpenTrack 6-DOF head tracking · Recenter view |
 | `Space` / `LMB` · `H` · `M` · `F12` · `Esc` | Fire · Toggle HUD · Globe nav plot · Screenshot · Pause |
 
 ## Project status
 
 Tracked in [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/specs/](docs/specs/README.md):
 
-- **M0 Bootstrap & M1 Flight core** — complete: engine-free 6-DOF deterministic core
-  (`0.125 µs`/step, zero allocations), engine/damage/trim/formation systems, replays,
-  continental terrain streaming, floating origin, procedural engine audio.
-- **M2 Photoreal vertical slice** — in progress: 44 European structure regions, 60+
-  authored landmarks, multi-species forests/swamps, bank-bounded rivers, altitude-coupled
-  view range, ten hero 3D cockpits and the Spitfire LF Mk IX showcase exterior are in.
-  Remaining exterior airframes are awaiting a blueprint-audited photoreal art rebuild.
-- **M3 Multiplayer** — vertical slice & 64-player load tests passing (authoritative
-  server, delta snapshots, lag compensation, LAN browser, Docker); internet registry and
-  admin tools remain open.
-- **M4 Persistence & M5 Content / 1.0** — opt-in round-Earth WGS84 globe mode (`--globe`),
-  scripted sorties and game icon are in; SQLite world persistence, in-engine editor,
-  campaign and 1.0 polish are ahead.
+- **M0 Bootstrap & M1 Flight core** — complete: engine-free deterministic 6-DOF core
+  (zero allocations, 2,143 unit tests), MIL-F-8785C stability & asymmetric rigging across all
+  26 aircraft, regional weather maps, replays, continental terrain streaming, floating origin,
+  and fleet-wide procedural showcase soundscape.
+- **M2 Photoreal vertical slice** — complete for Waves 1–2: all 26/26 blueprint-scored 4K PBR
+  exteriors + 26/26 hero 3D cockpits + night lighting + Fresnel Perspex glass + prop/exhaust FX,
+  49 Europe/North Africa structure regions, 297 authored landmarks, destructible buildings,
+  20,700+ forest/swamp tiles, bank-bounded waterways, CDLOD rock terrain, and 1944 night ops;
+  ongoing landmark polish and Wave 3 Eastern/Mediterranean types remain in
+  [spec 0010](docs/specs/0010-europe-structures.md) / [0011](docs/specs/0011-aircraft-roster.md).
+- **M3 Multiplayer & M4 Persistence** — authoritative headless server (64-player load tests,
+  delta snapshots, lag compensation, online destruction sync, LAN/internet browser, admin tools,
+  Docker), SQLite world persistence and in-engine map editor are in.
+- **M5 Content & active work** — round-Earth `--globe` Europe & North Africa theatre, OpenTrack
+  6-DOF head tracking, localisation framework, scripted sorties and opt-in diagnostics are in;
+  component airframe damage & ground contact ([spec 0027](docs/specs/0027-airframe-damage-and-ground-contact.md))
+  is active.
 
 ## How it is built
 
 Iron Skies uses a spec-driven, ADR-backed workflow documented in [AGENTS.md](AGENTS.md),
 [docs/SPEC.md](docs/SPEC.md) and [docs/agent-orchestration.md](docs/agent-orchestration.md).
 Living specifications in [docs/specs/](docs/specs/README.md) define budgets and acceptance
-criteria, irreversible choices live in [docs/adr/](docs/adr/), and parallel AI coding
-lanes work in isolated git worktrees verified against `tools/run_gates.sh` (builds, unit
-and Python tests, licence checks, deterministic take-off goldens, mission/formation/strike/
-gunner tests and multiplayer smoke tests) before merge.
+criteria, irreversible choices live in [docs/adr/](docs/adr/), and parallel coding lanes work
+in isolated git worktrees verified against `tools/run_gates.sh` (builds, unit and Python tests,
+licence checks, deterministic take-off goldens, mission/formation/strike/gunner/destruction
+tests and multiplayer smoke tests) before merge.
 
 ## Licences and credits
 
@@ -204,5 +234,5 @@ gunner tests and multiplayer smoke tests) before merge.
 - **Copernicus DEM (GLO-30 / GLO-90) & Water Body Mask:** © DLR e.V. 2010–2014 and © Airbus DS GmbH 2017–2021.
 - **Copernicus Sentinel-2 L2A & Global Mosaic (`S2MSI_L3__MCQ`):** Contains modified Copernicus Sentinel data 2017–2025.
 - **GHSL built-up era mask:** GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA (CC BY 4.0; modified: thresholded into an era mask).
-- **Other open datasets & assets:** Natural Earth 1:10m, NOAA ETOPO1, NASA Blue Marble, NGA EGM2008 via PROJ-data (public domain); Poly Haven / ambientCG materials (CC0); Black Ops One font (SIL OFL 1.1); Spitfire LF Mk IXc MH434 base mesh by `mgg8` / airmuseums (CC0 1.0, adapted).
+- **Other open datasets & assets:** Natural Earth 1:10m, NOAA ETOPO1, NASA Blue Marble, NGA EGM2008 via PROJ-data (public domain); Poly Haven / ambientCG materials (CC0); Black Ops One font (SIL OFL 1.1); adapted CC0/CC BY reference airframes (`spitfire-mk9`, `fw190-a8`, `me262-a1a`, `p51d-25`, `bf109-g6`, `mosquito-fb6`, `tempest-v` — full author credits in [docs/assets-and-licensing.md](docs/assets-and-licensing.md)).
 - **Engine & runtime:** Godot Engine 4.7, .NET 10, Jolt Physics, ENet (MIT). Full per-path register: [docs/assets-and-licensing.md](docs/assets-and-licensing.md).
