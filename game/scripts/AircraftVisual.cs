@@ -247,6 +247,24 @@ public sealed partial class AircraftVisual : Node3D
     // must be the same objects for every instance, or the merged-mesh cache keyed by
     // material would never hit for LOD1/2.
     private static readonly Dictionary<string, Material> _lodOverrides = new();
+    private static Shader? s_canopyGlassShader;
+    private static Texture2D? s_spitfireExtReflTex;
+    private static readonly Dictionary<string, ShaderMaterial> s_exteriorCanopyMaterials =
+        new(StringComparer.Ordinal);
+    private static readonly List<ShaderMaterial> s_exteriorCanopyMaterialList = new();
+    private static int s_lastCanopyAtmosphereRevision = -1;
+    private static readonly StringName GlassParamOpticalTint = new("optical_tint");
+    private static readonly StringName GlassParamBaseOpacity = new("base_opacity");
+    private static readonly StringName GlassParamFresnelGain = new("fresnel_gain");
+    private static readonly StringName GlassParamEnvReflStrength = new("env_refl_strength");
+    private static readonly StringName GlassParamRoughness = new("glass_roughness");
+    private static readonly StringName GlassParamEdgeStrength = new("edge_strength");
+    private static readonly StringName GlassParamGrimeStrength = new("grime_strength");
+    private static readonly StringName GlassParamReflector = new("reflector");
+    private static readonly StringName GlassParamExteriorMode = new("exterior_mode");
+    private static readonly StringName GlassParamLocalReflTex = new("local_refl_tex");
+    private static readonly StringName GlassParamLocalReflStrength = new("local_refl_strength");
+    private ShaderMaterial? _exteriorCanopyMaterial;
     private Sprite3D? _imposter;
     private WheelContactShadows? _contactShadows;
     private bool _cockpitView;
@@ -950,8 +968,84 @@ public sealed partial class AircraftVisual : Node3D
         }
     }
 
+    private static ShaderMaterial GetOrCreateExteriorCanopyMaterial(string aircraftId)
+    {
+        if (s_exteriorCanopyMaterials.TryGetValue(aircraftId, out ShaderMaterial? cached))
+        {
+            SyncExteriorCanopyAtmosphere();
+            return cached;
+        }
+
+        s_canopyGlassShader ??= GD.Load<Shader>("res://assets/shaders/spitfire_canopy_glass.gdshader");
+        FleetCanopyGlassModel.ExteriorGlassProfile profile =
+            FleetCanopyGlassModel.GetExteriorGlassParams(aircraftId);
+
+        var extGlass = new ShaderMaterial
+        {
+            Shader = s_canopyGlassShader,
+            ResourceName = string.Equals(aircraftId, "spitfire-mk9", StringComparison.Ordinal)
+                ? "spitfire_exterior_glass"
+                : $"fleet_exterior_glass_{aircraftId}",
+        };
+        extGlass.SetShaderParameter(
+            GlassParamOpticalTint,
+            new Color(profile.OpticalTintR, profile.OpticalTintG, profile.OpticalTintB));
+        extGlass.SetShaderParameter(GlassParamBaseOpacity, profile.BaseOpacity);
+        extGlass.SetShaderParameter(GlassParamFresnelGain, profile.FresnelGain);
+        extGlass.SetShaderParameter(GlassParamEnvReflStrength, profile.EnvReflectionStrength);
+        extGlass.SetShaderParameter(GlassParamRoughness, profile.GlassRoughness);
+        extGlass.SetShaderParameter(GlassParamEdgeStrength, profile.EdgeStrength);
+        extGlass.SetShaderParameter(GlassParamGrimeStrength, profile.GrimeStrength);
+        extGlass.SetShaderParameter(GlassParamReflector, false);
+        extGlass.SetShaderParameter(GlassParamExteriorMode, true);
+        if (profile.UseSpitfireLocalReflectionTex && profile.LocalReflectionStrength > 0.0f)
+        {
+            s_spitfireExtReflTex ??= ResourceLoader.Load<Texture2D>(
+                "res://assets/aircraft/spitfire-mk9/model/textures/spitfire_canopy_refl_ext.png");
+            if (s_spitfireExtReflTex is not null)
+            {
+                extGlass.SetShaderParameter(GlassParamLocalReflTex, s_spitfireExtReflTex);
+                extGlass.SetShaderParameter(GlassParamLocalReflStrength, profile.LocalReflectionStrength);
+            }
+        }
+        else
+        {
+            extGlass.SetShaderParameter(GlassParamLocalReflStrength, 0.0f);
+        }
+
+        World.SkyAtmosphereApplier.ApplyToCanopyMaterial(extGlass);
+        s_exteriorCanopyMaterials[aircraftId] = extGlass;
+        s_exteriorCanopyMaterialList.Add(extGlass);
+        if (s_lastCanopyAtmosphereRevision != World.SkyAtmosphereModel.CurrentRevision)
+        {
+            SyncExteriorCanopyAtmosphere();
+        }
+        return extGlass;
+    }
+
+    /// <summary>
+    /// Synchronizes all active fleet exterior Fresnel canopy materials whenever
+    /// <see cref="World.SkyAtmosphereModel.CurrentRevision"/> advances. Zero cost and
+    /// zero allocations in steady state.
+    /// </summary>
+    public static void SyncExteriorCanopyAtmosphere()
+    {
+        int rev = World.SkyAtmosphereModel.CurrentRevision;
+        if (s_lastCanopyAtmosphereRevision == rev)
+        {
+            return;
+        }
+
+        s_lastCanopyAtmosphereRevision = rev;
+        for (int i = 0; i < s_exteriorCanopyMaterialList.Count; i++)
+        {
+            World.SkyAtmosphereApplier.ApplyToCanopyMaterial(s_exteriorCanopyMaterialList[i]);
+        }
+    }
+
     private void ConfigureMaterials()
     {
+        _exteriorCanopyMaterial = null;
         if (_model is null)
         {
             return;
@@ -964,10 +1058,14 @@ public sealed partial class AircraftVisual : Node3D
                 continue;
             }
 
-            for (int surface = 0; surface < meshInstance.Mesh.GetSurfaceCount(); surface++)
+            int surfaceCount = meshInstance.Mesh.GetSurfaceCount();
+            bool anySurfaceCanopyGlass = false;
+            bool allSurfacesCanopyGlass = surfaceCount > 0;
+            for (int surface = 0; surface < surfaceCount; surface++)
             {
                 if (meshInstance.GetActiveMaterial(surface) is not BaseMaterial3D material)
                 {
+                    allSurfacesCanopyGlass = false;
                     continue;
                 }
 
@@ -977,36 +1075,35 @@ public sealed partial class AircraftVisual : Node3D
                     // maps, so the material must sample UVs. Triplanar would
                     // misalign those UV-space maps (it was a blockout shortcut).
                     material.CullMode = BaseMaterial3D.CullModeEnum.Back;
+                    allSurfacesCanopyGlass = false;
                 }
-                else if (_aircraftId == "spitfire-mk9"
-                    && string.Equals(material.ResourceName, "glass", StringComparison.OrdinalIgnoreCase))
+                else if (FleetCanopyGlassModel.IsExteriorCanopyGlassMaterial(_aircraftId, material.ResourceName))
                 {
-                    // Showcase-only exterior Fresnel Perspex shader for Spitfire LF Mk IX
-                    // (leaves every other aircraft's canopy material untouched).
-                    var extGlass = new ShaderMaterial
-                    {
-                        Shader = GD.Load<Shader>("res://assets/shaders/spitfire_canopy_glass.gdshader"),
-                        ResourceName = "spitfire_exterior_glass",
-                    };
-                    extGlass.SetShaderParameter("base_opacity", 0.055f);
-                    extGlass.SetShaderParameter("fresnel_gain", 0.64f);
-                    extGlass.SetShaderParameter("env_refl_strength", 0.72f);
-                    extGlass.SetShaderParameter("glass_roughness", 0.024f);
-                    extGlass.SetShaderParameter("edge_strength", 0.0f);
-                    extGlass.SetShaderParameter("grime_strength", 0.012f);
-                    extGlass.SetShaderParameter("reflector", false);
-                    extGlass.SetShaderParameter("exterior_mode", true);
-                    World.SkyAtmosphereApplier.ApplyToCanopyMaterial(extGlass);
-                    Texture2D? extRefl = ResourceLoader.Load<Texture2D>(
-                        "res://assets/aircraft/spitfire-mk9/model/textures/spitfire_canopy_refl_ext.png");
-                    if (extRefl is not null)
-                    {
-                        extGlass.SetShaderParameter("local_refl_tex", extRefl);
-                        extGlass.SetShaderParameter("local_refl_strength", 0.95f);
-                    }
+                    ShaderMaterial extGlass = GetOrCreateExteriorCanopyMaterial(_aircraftId);
+                    _exteriorCanopyMaterial = extGlass;
                     meshInstance.SetSurfaceOverrideMaterial(surface, extGlass);
-                    meshInstance.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                    anySurfaceCanopyGlass = true;
                 }
+                else
+                {
+                    allSurfacesCanopyGlass = false;
+                }
+            }
+
+            if (anySurfaceCanopyGlass && allSurfacesCanopyGlass && _exteriorCanopyMaterial is not null)
+            {
+                // Dedicated glazing mesh (Canopy, CanopyHoodGlass, ExteriorGlass, turrets):
+                // bind MaterialOverride so bomber cockpit cutaway mesh swaps preserve the shader
+                // and disable shadow casting on pure glass domes.
+                meshInstance.MaterialOverride = _exteriorCanopyMaterial;
+                meshInstance.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            }
+            else if (anySurfaceCanopyGlass
+                && string.Equals(_aircraftId, "spitfire-mk9", StringComparison.Ordinal)
+                && string.Equals(meshInstance.Name, "CanopyFrameLegacy", StringComparison.Ordinal))
+            {
+                // Preserve exact Spitfire LF Mk IX legacy shadow-casting parity.
+                meshInstance.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
             }
         }
     }
@@ -1084,11 +1181,12 @@ public sealed partial class AircraftVisual : Node3D
                     ? cached : _airframeMaterial;
                 if (material is not null)
                 {
-                    mesh.MaterialOverride = material;
-                }
-                if (material is not null)
-                {
                     mesh.MaterialOverride = LodMaterial(material);
+                    if (_exteriorCanopyMaterial is not null
+                        && ReferenceEquals(material, _exteriorCanopyMaterial))
+                    {
+                        mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                    }
                 }
                 ApplyLodRange(mesh, begin, end);
             }
@@ -1098,11 +1196,16 @@ public sealed partial class AircraftVisual : Node3D
     /// <summary>
     /// The decimated LOD meshes have inconsistent winding, so their shared
     /// material must not back-cull; duplicate it once per material and keep the
-    /// textures. The duplicates are shared across instances (static cache) so the
-    /// merged-mesh cache (keyed by material) hits for LOD1/2 too.
+    /// textures. Shader materials (such as the fleet exterior Fresnel canopy shader,
+    /// which already sets <c>cull_disabled</c>) are returned directly so LOD0/1/2
+    /// share the exact live instance for atmosphere updates and merged-mesh caching.
     /// </summary>
     private static Material LodMaterial(Material source)
     {
+        if (source is ShaderMaterial)
+        {
+            return source;
+        }
         string key = source.ResourceName;
         if (_lodOverrides.TryGetValue(key, out Material? cached))
         {
@@ -2523,6 +2626,8 @@ public sealed partial class AircraftVisual : Node3D
         double rpm0, double rpm1, double rpm2, double rpm3,
         double flapPosition, double gearPosition, double delta)
     {
+        SyncExteriorCanopyAtmosphere();
+
         if (_fallbackPlane is not null)
         {
             _fallbackPlane.UpdateExternal(rpm0, flapPosition, gearPosition, delta);

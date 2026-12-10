@@ -49,6 +49,8 @@ internal sealed class SpitfireCockpit : IHeroCockpit
     private readonly SubViewport? _mirrorViewport;
     private readonly Camera3D? _mirrorCamera;
     private readonly CockpitLightingRig _lightingRig;
+    private readonly ShaderMaterial[] _canopyGlassMaterials;
+    private int _lastCanopyAtmosphereRevision;
     private int _lastGearLampState = -1;
     private bool _cockpitActive = true;
     private bool _mirrorForceImmediate = true;
@@ -76,7 +78,8 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         StandardMaterial3D? gearDownLampMat,
         SubViewport? mirrorViewport,
         Camera3D? mirrorCamera,
-        CockpitLightingRig lightingRig)
+        CockpitLightingRig lightingRig,
+        ShaderMaterial[] canopyGlassMaterials)
     {
         Root = root;
         _moving = moving;
@@ -105,6 +108,8 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         _mirrorViewport = mirrorViewport;
         _mirrorCamera = mirrorCamera;
         _lightingRig = lightingRig;
+        _canopyGlassMaterials = canopyGlassMaterials;
+        _lastCanopyAtmosphereRevision = World.SkyAtmosphereModel.CurrentRevision;
     }
 
     public Node3D Root { get; }
@@ -155,16 +160,19 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         horizonMesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         Texture2D? localRefl = ResourceLoader.Load<Texture2D>(
             "res://assets/aircraft/spitfire-mk9/model/textures/spitfire_canopy_refl_int.png");
-        SetSpitfireShowcaseGlass(hood, baseOpacity: 0.010f, fresnelGain: 0.32f, envRefl: 0.48f, roughness: 0.036f, edgeStrength: 0.0f, grimeStrength: 0.014f, reflector: false, priority: 0, localRefl: localRefl, localReflStrength: 0.90f);
-        SetSpitfireShowcaseGlass(armour, baseOpacity: 0.014f, fresnelGain: 0.34f, envRefl: 0.40f, roughness: 0.028f, edgeStrength: 0.32f, grimeStrength: 0.010f, reflector: false, priority: 1, localRefl: localRefl, localReflStrength: 0.55f);
-        SetSpitfireShowcaseGlass(reflector, baseOpacity: 0.004f, fresnelGain: 0.055f, envRefl: 0.14f, roughness: 0.020f, edgeStrength: 0.36f, grimeStrength: 0.0f, reflector: true, priority: 2, localRefl: null, localReflStrength: 0.0f);
+        var canopyGlassList = new List<ShaderMaterial>(5)
+        {
+            SetSpitfireShowcaseGlass(hood, baseOpacity: 0.010f, fresnelGain: 0.32f, envRefl: 0.48f, roughness: 0.036f, edgeStrength: 0.0f, grimeStrength: 0.014f, reflector: false, priority: 0, localRefl: localRefl, localReflStrength: 0.90f),
+            SetSpitfireShowcaseGlass(armour, baseOpacity: 0.014f, fresnelGain: 0.34f, envRefl: 0.40f, roughness: 0.028f, edgeStrength: 0.32f, grimeStrength: 0.010f, reflector: false, priority: 1, localRefl: localRefl, localReflStrength: 0.55f),
+            SetSpitfireShowcaseGlass(reflector, baseOpacity: 0.004f, fresnelGain: 0.055f, envRefl: 0.14f, roughness: 0.020f, edgeStrength: 0.36f, grimeStrength: 0.0f, reflector: true, priority: 2, localRefl: null, localReflStrength: 0.0f),
+        };
         if (root.FindChild("QuarterPanes", true, false) is MeshInstance3D quarter)
         {
-            SetSpitfireShowcaseGlass(quarter, baseOpacity: 0.012f, fresnelGain: 0.34f, envRefl: 0.52f, roughness: 0.040f, edgeStrength: 0.0f, grimeStrength: 0.018f, reflector: false, priority: 0, localRefl: localRefl, localReflStrength: 0.92f);
+            canopyGlassList.Add(SetSpitfireShowcaseGlass(quarter, baseOpacity: 0.012f, fresnelGain: 0.34f, envRefl: 0.52f, roughness: 0.040f, edgeStrength: 0.0f, grimeStrength: 0.018f, reflector: false, priority: 0, localRefl: localRefl, localReflStrength: 0.92f));
         }
         if (root.FindChild("GaugeGlazing", true, false) is MeshInstance3D gauges)
         {
-            SetSpitfireShowcaseGlass(gauges, baseOpacity: 0.012f, fresnelGain: 0.24f, envRefl: 0.34f, roughness: 0.025f, edgeStrength: 0.0f, grimeStrength: 0.005f, reflector: false, priority: 1, localRefl: localRefl, localReflStrength: 0.40f);
+            canopyGlassList.Add(SetSpitfireShowcaseGlass(gauges, baseOpacity: 0.012f, fresnelGain: 0.24f, envRefl: 0.34f, roughness: 0.025f, edgeStrength: 0.0f, grimeStrength: 0.005f, reflector: false, priority: 1, localRefl: localRefl, localReflStrength: 0.40f));
         }
         SetSpitfireShowcaseFinishes(structure);
         Node3D? hoodFrame = BindAnimatedControl(root, "CockpitHoodFrame");
@@ -201,7 +209,8 @@ internal sealed class SpitfireCockpit : IHeroCockpit
             chassisSelector, flapLever,
             gearUpLampMat, gearDownLampMat,
             mirrorViewport, mirrorCamera,
-            lightingRig);
+            lightingRig,
+            canopyGlassList.ToArray());
     }
 
     private static (SubViewport? Viewport, Camera3D? Camera, MeshInstance3D? Pane) BindRearViewMirror(Node3D root)
@@ -649,7 +658,7 @@ internal sealed class SpitfireCockpit : IHeroCockpit
 
     /// <summary>Showcase-only optical Perspex &amp; Mk II combiner glass for Spitfire LF Mk IX.
     /// Leaves shared <see cref="SetGlass"/> untouched for all other aircraft.</summary>
-    private static void SetSpitfireShowcaseGlass(
+    private static ShaderMaterial SetSpitfireShowcaseGlass(
         MeshInstance3D mesh,
         float baseOpacity,
         float fresnelGain,
@@ -684,6 +693,7 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         }
         mesh.MaterialOverride = material;
         mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        return material;
     }
 
     internal static void SetGlass(MeshInstance3D mesh, float opacity, bool reflector, int priority,
@@ -794,6 +804,15 @@ internal sealed class SpitfireCockpit : IHeroCockpit
     public void UpdateFrom(AircraftSimulator sim, double delta, Controls controls, double? trueHeadingDegrees)
     {
         _lightingRig.Update(World.SkyAtmosphereModel.Current.SunElevationDegrees);
+        int atmoRev = World.SkyAtmosphereModel.CurrentRevision;
+        if (_lastCanopyAtmosphereRevision != atmoRev)
+        {
+            _lastCanopyAtmosphereRevision = atmoRev;
+            for (int i = 0; i < _canopyGlassMaterials.Length; i++)
+            {
+                World.SkyAtmosphereApplier.ApplyToCanopyMaterial(_canopyGlassMaterials[i]);
+            }
+        }
         // Use dynamic pressure rather than true airspeed; no pitot compressibility or instrument error.
         SetAngle("NeedleAirspeed", AirspeedAngle(
             Math.Sqrt(2.0 * sim.Telemetry.DynamicPressurePa / Isa.SeaLevelDensityKgM3) * 2.23693629));
