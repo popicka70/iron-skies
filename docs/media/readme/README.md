@@ -1,112 +1,145 @@
 # README Screenshot Set (1280×720)
 
-Nine unedited in-game frames captured directly from `scenes/Main.tscn` at
-1280×720 (`--no-fullscreen`, `--no-hud`, `--autopilot`, `--weather calm`,
-AMD Radeon RX 9060 XT RADV, `europe-1944` theatre with installed regional
-structures, waterways, forests/swamps, and geodetic globe bundles) for the
-top-level [`README.md`](../../../README.md). The README hero image uses the
-Spitfire LF Mk IX close-up from [`../showcase/06-three-quarter-closeup.jpg`](../showcase/06-three-quarter-closeup.jpg).
+Ten unedited in-game frames captured directly from `scenes/Main.tscn` at
+1280×720 (`--no-fullscreen`, `--no-hud`, AMD Radeon RX 9060 XT RADV,
+`europe-1944` theatre with installed regional structures, waterways,
+forests/swamps, and WGS84 `--globe` Europe & North Africa bundles) for the
+top-level [`README.md`](../../../README.md).
 
-All exterior shots show only the **Spitfire LF Mk IX** showcase model
-(`MK392 JE-J`); no other aircraft exterior appears in this set. Every frame is
-compressed from the raw `--screenshot` PNG to 1280×720 JPEG quality 88
-(108–253 KB) and can be regenerated with the commands below.
+The set spans **eight flyable WW2 aircraft** across RAF, USAAF and Luftwaffe
+roles (`p51d-25`, `b17g`, `spitfire-mk9`, `bf109-g6`, `he111-h16`, `bf110-g4`,
+`me262-a1a`, `p47d-25`), daylight and night hero 3D cockpits, 1944 flare-lit
+night airfield operations, wartime blackout towns, volumetric European forests
+and waterways, and round-Earth `--globe` flight over both the Alps and North
+Africa. Every frame is compressed from the raw `--screenshot` PNG to 1280×720
+JPEG quality 88 (101–295 KB) and can be regenerated with the exact commands
+below.
 
 ## Index and honest notes
 
-| # | File | Delay | Size | What the frame shows |
-| --- | --- | ---: | ---: | --- |
-| 1 | [`01-paris-landmarks.jpg`](01-paris-landmarks.jpg) | 8 s | 253 KB | Paris from ~490 m MSL: authored Tour Eiffel unobstructed left of the Spitfire, golden dome of Les Invalides in mid-ground, the Seine with bridges and barges, and era-filtered Haussmann blocks to the horizon. Ground under the Champ-de-Mars is soft 120 m imagery. |
-| 2 | [`02-rhine-valley.jpg`](02-rhine-valley.jpg) | 8 s | 179 KB | Rhine valley near the Siebengebirge (~480 m MSL): bank-bounded flowing river with sky Fresnel reflection curving between red-roofed riverside towns and densely wooded hills; settled near/mid trees and structures. |
-| 3 | [`03-forest-low-pass.jpg`](03-forest-low-pass.jpg) | 8 s | 185 KB | Low pass (~230 m AGL) over the wooded Siebengebirge slopes: volumetric 3D beech, oak and conifer crowns right beneath the wings, dirt forest tracks, smooth handover into mid-distance wooded ridges, and the Rhine valley in the background. |
-| 4 | [`04-pripyat-swamp.jpg`](04-pripyat-swamp.jpg) | 12 s | 108 KB | Low pass (~146 m AGL) in `--globe` mode over the Pripyat marshes near Pinsk: stunted, lower-density wooded swamp (`wetland=swamp`, birch/alder/oak mix), braided river meanders on the right, and a distant village on the left horizon. |
-| 5 | [`05-globe-high-altitude.jpg`](05-globe-high-altitude.jpg) | 10 s | 113 KB | High-altitude `--globe` view (8,500 m MSL) over northern Italy looking northwest across Lake Como and the curved Alpine chain on the WGS84 ellipsoid, with aerial perspective and valley settlements visible below. |
-| 6 | [`06-alps-peaks.jpg`](06-alps-peaks.jpg) | 8 s | 126 KB | Bernina/Engadin Alps at 4,200 m MSL: Copernicus GLO-30 relief with 30 m Sentinel-2 snow and rock ridges, shadowed valleys with small villages, and far terrain blending into atmospheric haze. |
-| 7 | [`07-cockpit-alps.jpg`](07-cockpit-alps.jpg) | 8 s | 144 KB | Spitfire LF Mk IX hero 3D cockpit in flight at 3,800 m MSL over the Alps: sunlit 2K instrument dial atlas with live needles, glowing Mk II reflector sight, weathered canopy framing and wing-mounted Hispano cannons. |
-| 8 | [`08-formation-sortie.jpg`](08-formation-sortie.jpg) | 2 s | 127 KB | Two Spitfire LF Mk IX fighters (`--wingmen 2`, one wingman banking ahead against the sun and cumulus clouds) patrolling over Normandy fields and villages (`--bandits 1` is spawned 1.5 km north behind the tail and is out of frame; 2 s delay keeps the wingman close). |
-| 9 | [`09-coast-golden-hour.jpg`](09-coast-golden-hour.jpg) | 8 s | 153 KB | Normandy coast at golden hour (`--sun-elevation 7.5`) over `europe-1944`: low-sun warm sky coupling, sweeping sunset-lit bay with full continental horizon, coastal town, golden wing leading-edge glint and faint Merlin exhaust glow. |
+| # | File | Aircraft | Delay | Size | What the frame shows |
+| --- | --- | --- | ---: | ---: | --- |
+| 1 | [`01-hero-p51d-normandy.jpg`](01-hero-p51d-normandy.jpg) | `p51d-25` | 6 s | 159 KB | Bare-metal P-51D-25 Mustang (`PE-H`) over the Normandy coast at late afternoon (`--sun-elevation 15`): 4K PBR finish, sky-coupled Fresnel bubble canopy with seated pilot, motion-blur propeller disc, red-roofed coastal town, English Channel and cumulus clouds. |
+| 2 | [`02-b17g-paris-landmarks.jpg`](02-b17g-paris-landmarks.jpg) | `b17g` | 8 s | 295 KB | B-17G Flying Fortress (`231909 OR`) over Paris at ~540 m MSL: authored Tour Eiffel unobstructed left of the port wingtip, golden dome of Les Invalides in mid-ground, the Seine with bridges, and era-filtered Haussmann blocks to the horizon. Ground under the Champ-de-Mars uses 120 m regional imagery. |
+| 3 | [`03-spitfire-rhine-forest.jpg`](03-spitfire-rhine-forest.jpg) | `spitfire-mk9` | 8 s | 206 KB | Spitfire LF Mk IX (`JE-J`) low over the Siebengebirge and Rhine (~410 m MSL): volumetric 3D beech/oak/conifer forest slopes on the left, red-roofed riverside villages in the foreground/distance, and the bank-bounded Fresnel-reflective Rhine curving north-west. |
+| 4 | [`04-bf109-alps-globe.jpg`](04-bf109-alps-globe.jpg) | `bf109-g6` | 10 s | 161 KB | Messerschmitt Bf 109 G-6 (`Yellow 7`) at 5,200 m MSL in `--globe` mode over the Italian/Swiss Alps: verdant Alpine valleys with riverside settlements below, snow-capped Bernina/Engadin ridges with procedural rock detail, and curved Earth aerial perspective. |
+| 5 | [`05-north-africa-giza-globe.jpg`](05-north-africa-giza-globe.jpg) | `he111-h16` | 10 s | 132 KB | Heinkel He 111 H-16 (`A1+AF`) in `--globe` mode (`--weather desert-clear`, `--sun-elevation 13.5`) passing the Giza Plateau: authored Great Pyramid, Khafre, Menkaure, Queen pyramids and Sphinx on the left, with Cairo structures and the Nile valley stretching across the background. A modern straight road edge crosses the bottom-right desert floor. |
+| 6 | [`06-cockpit-day-spitfire.jpg`](06-cockpit-day-spitfire.jpg) | `spitfire-mk9` | 8 s | 166 KB | Spitfire LF Mk IX hero 3D cockpit in sunlit flight at 3,800 m MSL over the Alps (`--no-cockpit-life`): 2K instrument dial atlas with live needles, collimated Mk II\* reflector sight, Perspex reflections, RAF Interior Grey-Green framing and wing-mounted Hispano cannons. |
+| 7 | [`07-cockpit-night-bf110.jpg`](07-cockpit-night-bf110.jpg) | `bf110-g4` | 6 s | 104 KB | Messerschmitt Bf 110 G-4 hero 3D night-fighter cockpit at night (`--sun-elevation -10`, `--no-cockpit-life`) over Caen: Luftwaffe UV *Schwarzlicht* flood lighting, self-illuminated pale-green *Leuchtfarbe* twin-engine dials, dimmed Revi 16 B gunsight, starry sky, and 1944 blackout-curtain Caen outside the starboard panes without unshaded town glare. |
+| 8 | [`08-night-airfield-flares.jpg`](08-night-airfield-flares.jpg) | `spitfire-mk9` | 4 s | 101 KB | Spitfire LF Mk IX on the 1944 Normandy ALG at dusk/night (`--sun-elevation -2.5`): warm-white gear-down landing light beam illuminating the PSP steel matting, glowing port red / starboard green nav lights, moonlit Perspex canopy, gooseneck paraffin runway flares, green approach threshold bar, blue dispersal marker, warm Watch Office windows, ruby roof beacon and illuminated windsock. |
+| 9 | [`09-night-blackout-me262.jpg`](09-night-blackout-me262.jpg) | `me262-a1a` | 6 s | 168 KB | Messerschmitt Me 262 A-1a (`White 3`) night patrol (`--sun-elevation -3.8`) over Caen: port red and tail white navigation lights, moonlit fuselage/canopy, and era-filtered 1944 Caen buildings showing sparse warm tungsten-amber blackout-curtain window slits and shaded moonlit rooftops. |
+| 10 | [`10-formation-weather-p47d.jpg`](10-formation-weather-p47d.jpg) | `p47d-25` | 1 s | 122 KB | Republic P-47D-25 Thunderbolt (`42-26641 K-AB`, D-Day invasion stripes) in `clear-summer` continental weather over the Normandy coast (`--wingmen 2 --bandits 1`): spinning 4-blade motion-blur prop disc, seated pilot under the bubble canopy, and a banking P-47D wingman trailing twin translucent wingtip condensation vortices overhead (`--bandits 1` is spawned out of frame). |
 
 ## Regeneration commands
 
-Run from the repository root. Wrap each windowed Godot call with
-`flock /tmp/iron-skies-gpu.lock` when other GPU jobs may be running, and use
-an isolated `XDG_DATA_HOME` so user settings are untouched.
+Run from the repository root. Remove any stray `game/assets/terrain/rock/rock`
+symlink before running Godot, wrap each GPU capture with
+`flock --no-fork /tmp/iron-skies-gpu.lock`, and use an isolated
+`XDG_DATA_HOME` so user settings remain untouched.
 
 ```bash
-export XDG_DATA_HOME="$HOME/.cache/iron-skies/agy-readme/xdg"
-RAW="$HOME/.cache/iron-skies/agy-readme/raw"
+export XDG_DATA_HOME=/tmp/readme-refresh-xdg
+RAW=/tmp/readme-refresh-raw
 mkdir -p "$XDG_DATA_HOME" "$RAW"
 
-capture() {
+capture_auto() {
   local out="$1"; shift
-  flock -w 300 /tmp/iron-skies-gpu.lock timeout 120s \
+  rm -f game/assets/terrain/rock/rock
+  flock --no-fork -w 300 /tmp/iron-skies-gpu.lock timeout 120s \
     godot --path game --resolution 1280x720 scenes/Main.tscn -- --no-fullscreen \
-      --theatre europe-1944 --aircraft spitfire-mk9 --air-start --autopilot \
-      --no-hud --weather calm "$@" --screenshot "$RAW/$out.png"
+      --air-start --autopilot --no-hud "$@" --screenshot "$RAW/$out.png"
   magick "$RAW/$out.png" -quality 88 "docs/media/readme/$out.jpg"
 }
 
-# 1. Paris landmarks (delay 8 s)
-capture 01-paris-landmarks --bandits 0 --wingmen 0 \
-  --spawn-east 195100 --spawn-north -30550 --altitude 490 --heading 76 \
-  --sun-elevation 24 --camera chase --chase-yaw -28 --chase-pitch 16 --chase-distance 15 \
+# 1. Hero: P-51D-25 Mustang over Normandy coast (delay 6 s)
+capture_auto 01-hero-p51d-normandy \
+  --theatre europe-1944 --aircraft p51d-25 --weather calm \
+  --bandits 0 --wingmen 0 \
+  --spawn-east 1400 --spawn-north 10400 --altitude 260 --heading 285 \
+  --sun-elevation 15 --camera chase --chase-yaw -134 --chase-pitch 12 --chase-distance 9.2 \
+  --screenshot-delay 6
+
+# 2. Cities & landmarks: B-17G Flying Fortress over Paris (delay 8 s)
+capture_auto 02-b17g-paris-landmarks \
+  --theatre europe-1944 --aircraft b17g --weather calm \
+  --bandits 0 --wingmen 0 \
+  --spawn-east 195180 --spawn-north -30820 --altitude 540 --heading 72 \
+  --sun-elevation 24 --camera chase --chase-yaw -34 --chase-pitch 15 --chase-distance 27 \
   --screenshot-delay 8
 
-# 2. Rhine valley (delay 8 s)
-capture 02-rhine-valley --bandits 0 --wingmen 0 \
-  --spawn-east 527400 --spawn-north 209600 --altitude 480 --heading 155 \
-  --sun-elevation 18 --camera chase --chase-yaw 20 --chase-pitch 16 --chase-distance 14 \
+# 3. Rivers & volumetric forests: Spitfire LF Mk IX over Rhine & Siebengebirge (delay 8 s)
+capture_auto 03-spitfire-rhine-forest \
+  --theatre europe-1944 --aircraft spitfire-mk9 --weather calm \
+  --bandits 0 --wingmen 0 \
+  --spawn-east 527700 --spawn-north 209350 --altitude 410 --heading 152 \
+  --sun-elevation 22 --camera chase --chase-yaw 18 --chase-pitch 16 --chase-distance 12.0 \
   --screenshot-delay 8
 
-# 3. Forest low pass (delay 8 s)
-capture 03-forest-low-pass --bandits 0 --wingmen 0 \
-  --spawn-east 529200 --spawn-north 208800 --altitude 380 --heading 135 \
-  --sun-elevation 19 --camera chase --chase-yaw -18 --chase-pitch 18 --chase-distance 12 \
-  --screenshot-delay 8
-
-# 4. Pripyat wooded swamp in globe mode (delay 12 s)
-capture 04-pripyat-swamp --globe --bandits 0 --wingmen 0 \
-  --spawn-lat 52.11 --spawn-lon 26.20 --altitude 280 --heading 68 \
-  --sun-elevation 20 --camera chase --chase-yaw 26 --chase-pitch 16 --chase-distance 13 \
-  --screenshot-delay 12
-
-# 5. Round-Earth globe view from high altitude (delay 10 s)
-capture 05-globe-high-altitude --globe --bandits 0 --wingmen 0 \
-  --spawn-lat 45.80 --spawn-lon 9.60 --altitude 8500 --heading 335 \
-  --sun-elevation 22 --camera chase --chase-yaw -25 --chase-pitch 8 --chase-distance 13 \
+# 4. Round-Earth globe & Alps: Bf 109 G-6 at 5,200 m (delay 10 s)
+capture_auto 04-bf109-alps-globe \
+  --theatre europe-1944 --globe --aircraft bf109-g6 --weather calm \
+  --bandits 0 --wingmen 0 \
+  --spawn-lat 46.02 --spawn-lon 9.48 --altitude 5200 --heading 22 \
+  --sun-elevation 22 --camera chase --chase-yaw -26 --chase-pitch 11 --chase-distance 10.5 \
   --screenshot-delay 10
 
-# 6. The Alps (delay 8 s)
-capture 06-alps-peaks --bandits 0 --wingmen 0 \
-  --spawn-east 785000 --spawn-north -214000 --altitude 4200 --heading 60 \
-  --sun-elevation 22 --camera chase --chase-yaw -28 --chase-pitch 10 --chase-distance 14 \
-  --screenshot-delay 8
+# 5. North Africa (--globe): He 111 H-16 over Giza Pyramids & Nile valley (delay 10 s)
+capture_auto 05-north-africa-giza-globe \
+  --theatre europe-1944 --globe --aircraft he111-h16 --weather desert-clear \
+  --bandits 0 --wingmen 0 \
+  --spawn-lat 29.954 --spawn-lon 31.116 --altitude 410 --heading 42 \
+  --sun-elevation 13.5 --camera chase --chase-yaw -22 --chase-pitch 13 --chase-distance 17.0 \
+  --screenshot-delay 10
 
-# 7. Hero 3D cockpit in flight over the Alps (delay 8 s)
-capture 07-cockpit-alps --bandits 0 --wingmen 0 \
+# 6. Hero 3D cockpit (day): Spitfire LF Mk IX over the Alps (delay 8 s)
+capture_auto 06-cockpit-day-spitfire \
+  --theatre europe-1944 --aircraft spitfire-mk9 --weather calm \
+  --bandits 0 --wingmen 0 \
   --spawn-east 785000 --spawn-north -214000 --altitude 3800 --heading 60 \
   --sun-elevation 24 --camera cockpit --look-yaw 0.04 --look-pitch -0.08 --cockpit-fov 68 \
-  --screenshot-delay 8
+  --no-cockpit-life --screenshot-delay 8
 
-# 8. Spitfire formation sortie (delay 2 s; bandit spawns 1.5 km north, behind the tail)
-capture 08-formation-sortie --bandits 1 --wingmen 2 \
-  --spawn-east 1800 --spawn-north 10400 --altitude 700 --heading 245 \
-  --sun-elevation 24 --camera chase --chase-yaw 26 --chase-pitch -2 --chase-distance 12 \
-  --screenshot-delay 2
+# 7. Hero 3D cockpit (night): Bf 110 G-4 UV Schwarzlicht over blackout Caen (delay 6 s)
+capture_auto 07-cockpit-night-bf110 \
+  --theatre europe-1944 --aircraft bf110-g4 --weather calm \
+  --bandits 0 --wingmen 0 \
+  --spawn-east -300 --spawn-north -4800 --altitude 480 --heading 12 \
+  --sun-elevation -10 --camera cockpit --look-yaw 0.0 --look-pitch -0.10 --cockpit-fov 72 \
+  --no-cockpit-life --screenshot-delay 6
 
-# 9. Normandy coast at golden hour (delay 8 s)
-capture 09-coast-golden-hour --bandits 0 --wingmen 0 \
-  --spawn-east 1400 --spawn-north 10400 --altitude 340 --heading 285 \
-  --sun-elevation 7.5 --camera chase --chase-yaw -138 --chase-pitch 10 --chase-distance 12 \
-  --screenshot-delay 8
+# 8. 1944 Night airfield ops: Spitfire LF Mk IX on flare-lit Normandy ALG (delay 4 s, ground start)
+rm -f game/assets/terrain/rock/rock
+flock --no-fork -w 300 /tmp/iron-skies-gpu.lock timeout 120s \
+  godot --path game --resolution 1280x720 scenes/Main.tscn -- --no-fullscreen \
+    --theatre europe-1944 --aircraft spitfire-mk9 --weather calm \
+    --bandits 0 --wingmen 0 --no-hud --sun-elevation -2.5 \
+    --camera chase --chase-yaw -150 --chase-pitch 12 --chase-distance 11.5 \
+    --screenshot "$RAW/08-night-airfield-flares.png" --screenshot-delay 4
+magick "$RAW/08-night-airfield-flares.png" -quality 88 docs/media/readme/08-night-airfield-flares.jpg
+
+# 9. 1944 Night blackout patrol: Me 262 A-1a over Caen (delay 6 s)
+capture_auto 09-night-blackout-me262 \
+  --theatre europe-1944 --aircraft me262-a1a --weather calm \
+  --bandits 0 --wingmen 0 \
+  --spawn-east -320 --spawn-north -4850 --altitude 380 --heading 15 \
+  --sun-elevation -3.8 --camera chase --chase-yaw -26 --chase-pitch 8 --chase-distance 11.0 \
+  --screenshot-delay 6
+
+# 10. Formation patrol & continental weather: P-47D-25 over Normandy (delay 1 s)
+capture_auto 10-formation-weather-p47d \
+  --theatre europe-1944 --aircraft p47d-25 --weather clear-summer \
+  --bandits 1 --wingmen 2 \
+  --spawn-east -2000 --spawn-north 9200 --altitude 820 --heading 95 \
+  --sun-elevation 16 --camera chase --chase-yaw 62 --chase-pitch -2 --chase-distance 13.5 \
+  --screenshot-delay 1
 ```
 
 ## Licensing
 
-These screenshots show protected Iron Skies assets (the Spitfire LF Mk IX
-exterior/cockpit and authored landmarks) alongside scenery derived from
-© OpenStreetMap contributors (ODbL 1.0) and Copernicus DEM / Sentinel-2
-imagery. Under [`LICENSE-ASSETS.md`](../../../LICENSE-ASSETS.md) §3
+These screenshots show protected Iron Skies assets (flyable WW2 aircraft
+exteriors/cockpits, 1944 airfield props and authored landmarks) alongside
+scenery derived from © OpenStreetMap contributors (ODbL 1.0) and Copernicus DEM
+/ Sentinel-2 imagery. Under [`LICENSE-ASSETS.md`](../../../LICENSE-ASSETS.md) §3
 ([ADR-0015](../../adr/0015-open-code-protected-assets.md)), the images may be
 shared unmodified for news, reviews and community posts with credit to
 "Iron Skies".
