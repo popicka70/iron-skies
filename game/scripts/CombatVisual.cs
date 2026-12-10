@@ -154,7 +154,7 @@ public sealed partial class CombatVisual : Node3D
             {
                 TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
                 UseCustomData = true,
-                InstanceCount = 512,
+                InstanceCount = 2048,
                 VisibleInstanceCount = 0,
                 Mesh = tracerMesh,
             };
@@ -277,21 +277,26 @@ public sealed partial class CombatVisual : Node3D
         int count = 0;
         int spitfireCount = 0;
 
-        // Fixed-gun rounds: Spitfire LF Mk IX uses opt-in 1944 RAF tracer belting
-        // (1-in-4 20 mm yellow-white, 1-in-5 Browning crimson-orange) with luminous crossed-quad
-        // streaks blended cleanly from the C-wing barrels onto the authoritative ballistic path.
-        // Every other aircraft keeps the original BoxMesh tracer path byte-for-byte unchanged.
+        // Fixed-gun rounds: all aircraft using Showcase Combat FX use period-calibrated
+        // tracer belting (1-in-4 cannon yellow-white, 1-in-5 MG crimson-orange) with luminous
+        // crossed-quad streaks. Spitfire LF Mk IX additionally preserves its exact C-wing
+        // barrel muzzle-origin blend onto the authoritative ballistic path.
         for (int s = 0; s < _sims.Count; s++)
         {
             AircraftSimulator sim = _sims[s];
-            bool spitfireFx = _spitfireTracers is not null
+            bool showcaseFx = _spitfireTracers is not null
                 && AircraftVisual.UsesShowcaseCombatFx(sim.Definition.Id);
+            bool isSpitfireMk9 = string.Equals(sim.Definition.Id, "spitfire-mk9", System.StringComparison.Ordinal);
             for (int p = 0; p < sim.Weapons.Projectiles.Count; p++)
             {
                 Projectile projectile = sim.Weapons.Projectiles[p];
-                if (spitfireFx)
+                if (showcaseFx)
                 {
-                    var style = SpitfireCombatFxModel.ClassifyTracer(projectile.SlotIndex, projectile.RoundIndex);
+                    double projMassKg = projectile.SlotIndex >= 0 && projectile.SlotIndex < sim.Weapons.SlotCount
+                        ? sim.Weapons.SlotDefinition(projectile.SlotIndex).ProjectileMassKg
+                        : 0.046;
+                    var style = FleetCombatFxModel.ClassifyTracer(
+                        sim.Definition.Id, projectile.SlotIndex, projectile.RoundIndex, projMassKg);
                     if (style.Kind == SpitfireCombatFxModel.TracerKind.None)
                     {
                         continue;
@@ -306,18 +311,21 @@ public sealed partial class CombatVisual : Node3D
                     }
                     Vector3 tail = CombatPosition(
                         projectile.Position - projectile.Velocity * tailSec);
-                    float blend = SpitfireCombatFxModel.ComputeMuzzleBlendWeight(projectile.Age);
-                    if (blend > 0.001f && projectile.SlotIndex >= 0 && projectile.SlotIndex < sim.Weapons.SlotCount)
+                    if (isSpitfireMk9)
                     {
-                        // Smoothly blend visual origin from C-wing barrel tip to authoritative ballistic path.
-                        var visMuzzle = SpitfireCombatFxModel.GetVisualMuzzleGodot(projectile.SlotIndex, projectile.RoundIndex);
-                        Vec3 visBody = new(-visMuzzle.Z, visMuzzle.X, -visMuzzle.Y);
-                        Vec3 simBody = sim.Weapons.SlotDefinition(projectile.SlotIndex).MuzzleOffsetBody;
-                        Vec3 deltaWorld = sim.State.Orientation.Rotate(visBody - simBody);
-                        Vector3 shift = (CombatPosition(sim.State.Position + deltaWorld)
-                            - CombatPosition(sim.State.Position)) * blend;
-                        head += shift;
-                        tail += shift;
+                        float blend = SpitfireCombatFxModel.ComputeMuzzleBlendWeight(projectile.Age);
+                        if (blend > 0.001f && projectile.SlotIndex >= 0 && projectile.SlotIndex < sim.Weapons.SlotCount)
+                        {
+                            // Smoothly blend visual origin from C-wing barrel tip to authoritative ballistic path.
+                            var visMuzzle = SpitfireCombatFxModel.GetVisualMuzzleGodot(projectile.SlotIndex, projectile.RoundIndex);
+                            Vec3 visBody = new(-visMuzzle.Z, visMuzzle.X, -visMuzzle.Y);
+                            Vec3 simBody = sim.Weapons.SlotDefinition(projectile.SlotIndex).MuzzleOffsetBody;
+                            Vec3 deltaWorld = sim.State.Orientation.Rotate(visBody - simBody);
+                            Vector3 shift = (CombatPosition(sim.State.Position + deltaWorld)
+                                - CombatPosition(sim.State.Position)) * blend;
+                            head += shift;
+                            tail += shift;
+                        }
                     }
                     AddSpitfireTracer(
                         head,

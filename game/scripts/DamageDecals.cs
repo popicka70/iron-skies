@@ -76,10 +76,12 @@ public sealed partial class DamageDecals : Node3D
             return;
         }
 
-        // Spitfire opt-in: place bullet holes at exact ballistic impact points recorded on
-        // DamageTarget (projected onto the MH434 airframe surface) before falling back to anchors.
+        // Showcase combat FX: place bullet holes at ballistic impact points recorded on
+        // DamageTarget (exact MH434 projection for spitfire-mk9; nearest calibrated surface
+        // anchor zone with deterministic tangent jitter for all other 25 aircraft).
         if (target is not null && AircraftVisual.UsesShowcaseCombatFx(_aircraftId))
         {
+            bool isSpitfireMk9 = string.Equals(_aircraftId, "spitfire-mk9", StringComparison.Ordinal);
             int total = target.HitPointTotal;
             if (total < _processedHitTotal)
             {
@@ -91,11 +93,18 @@ public sealed partial class DamageDecals : Node3D
                 if (idx < target.HitPointCount)
                 {
                     Vec3 bodyPt = target.HitPointBody(idx);
-                    var projected = SpitfireCombatFxModel.ProjectHitPointToAirframe(bodyPt.X, bodyPt.Y, bodyPt.Z);
-                    SpawnHoleAt(
-                        new Vector3(projected.PositionGodot.X, projected.PositionGodot.Y, projected.PositionGodot.Z),
-                        new Vector3(projected.NormalGodot.X, projected.NormalGodot.Y, projected.NormalGodot.Z),
-                        projected.SizeM);
+                    if (isSpitfireMk9)
+                    {
+                        var projected = SpitfireCombatFxModel.ProjectHitPointToAirframe(bodyPt.X, bodyPt.Y, bodyPt.Z);
+                        SpawnHoleAt(
+                            new Vector3(projected.PositionGodot.X, projected.PositionGodot.Y, projected.PositionGodot.Z),
+                            new Vector3(projected.NormalGodot.X, projected.NormalGodot.Y, projected.NormalGodot.Z),
+                            projected.SizeM);
+                    }
+                    else
+                    {
+                        SpawnHoleNearBodyHit(bodyPt, _spawned);
+                    }
                     _spawned++;
                 }
                 _processedHitTotal++;
@@ -116,6 +125,39 @@ public sealed partial class DamageDecals : Node3D
         {
             SpawnScorch();
         }
+    }
+
+    private void SpawnHoleNearBodyHit(Vec3 bodyPt, int index)
+    {
+        // Convert sim body (+X fwd, +Y right, +Z down) -> Godot (+X right, +Y up, -Z fwd)
+        // and snap onto the nearest calibrated skin anchor for this airframe so decals
+        // sit flush on the real hull/wing skin without floating or clipping.
+        Vector3 hitGodot = new(
+            float.IsFinite((float)bodyPt.Y) ? (float)bodyPt.Y : 0.0f,
+            float.IsFinite((float)-bodyPt.Z) ? (float)-bodyPt.Z : 0.25f,
+            float.IsFinite((float)-bodyPt.X) ? (float)-bodyPt.X : 0.0f);
+
+        int bestIdx = 0;
+        float bestDistSq = float.PositiveInfinity;
+        for (int i = 0; i < _anchors.Count; i++)
+        {
+            float dSq = _anchors[i].Position.DistanceSquaredTo(hitGodot);
+            if (dSq < bestDistSq)
+            {
+                bestDistSq = dSq;
+                bestIdx = i;
+            }
+        }
+
+        Anchor anchor = _anchors[bestIdx];
+        Vector3 tangent = anchor.Normal.Cross(Vector3.Up);
+        if (tangent.LengthSquared() < 0.01f)
+        {
+            tangent = anchor.Normal.Cross(Vector3.Right);
+        }
+        tangent = tangent.Normalized();
+        float jitter = ((index * 37) % 9 - 4) * 0.032f;
+        SpawnHoleAt(anchor.Position + tangent * jitter, anchor.Normal, anchor.Size);
     }
 
     private void SpawnHoleAt(Vector3 position, Vector3 normal, float size)

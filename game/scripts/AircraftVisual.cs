@@ -59,11 +59,15 @@ public sealed partial class AircraftVisual : Node3D
         "spitfire-mk9",
     };
 
-    // Per-aircraft opt-in for Spitfire showcase pilot-eye life (engine-RPM vibration
-    // of the eye point & panel + G-induced head offset). Leaves all other aircraft unchanged.
+    // Fleet-wide pilot-eye and panel life (engine-RPM vibration calibrated per airframe
+    // class + G-induced head inertia across all 26 hero cockpits).
     private static readonly HashSet<string> ShowcaseCockpitLifeAircraft = new(StringComparer.Ordinal)
     {
-        "spitfire-mk9",
+        "a20g", "ar234-b2", "b17g", "b24j", "b25j", "b26b",
+        "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
+        "halifax-b3", "he111-h16", "ju52-3m", "ju88-a4", "lancaster-b1", "me262-a1a",
+        "mosquito-fb6", "p38j", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk9",
+        "tempest-v", "typhoon-1b",
     };
 
     public static bool UsesShowcaseCockpitLife(string aircraftId) =>
@@ -84,17 +88,24 @@ public sealed partial class AircraftVisual : Node3D
     public static bool UsesShowcaseExterior(string aircraftId) =>
         ShowcaseExteriorAircraft.Contains(aircraftId);
 
-    // Per-aircraft opt-in for Spitfire showcase combat, battle-damage, and atmospheric
-    // condensation effects (wing gun flashes, 1944 RAF tracer belting, falling brass cases,
-    // gun-bay smoke, hit-point decals/sparks, radiator glycol/oil/fire plumes, wingtip
-    // vortices, contrails, humid prop-tip vapour). Leaves all other aircraft unchanged.
+    // Fleet-wide showcase combat, battle-damage, and atmospheric condensation effects
+    // (data-driven gun flashes/chutes/belting, hit-point decals/sparks, coolant/oil/fire
+    // damage plumes, real-span wingtip vortices, 1-4 engine contrails, and piston humid
+    // prop-tip condensation rings across all 26 aircraft).
     private static readonly HashSet<string> ShowcaseCombatFxAircraft = new(StringComparer.Ordinal)
     {
-        "spitfire-mk9",
+        "a20g", "ar234-b2", "b17g", "b24j", "b25j", "b26b",
+        "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
+        "halifax-b3", "he111-h16", "ju52-3m", "ju88-a4", "lancaster-b1", "me262-a1a",
+        "mosquito-fb6", "p38j", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk9",
+        "tempest-v", "typhoon-1b",
     };
 
     public static bool UsesShowcaseCombatFx(string aircraftId) =>
         ShowcaseCombatFxAircraft.Contains(aircraftId);
+
+    private static readonly Dictionary<string, FleetCombatFxModel.AirframeFxBounds> s_fxBoundsCache =
+        new(StringComparer.Ordinal);
 
     private static Vector3 ToGodotAxis(SpitfireExteriorMotionModel.Axis3 a) =>
         new Vector3(a.X, a.Y, a.Z).Normalized();
@@ -261,9 +272,22 @@ public sealed partial class AircraftVisual : Node3D
                 BuildShowcaseExhaust();
                 if (_useShowcaseCombatFx)
                 {
+                    FleetCombatFxModel.AirframeFxBounds fxBounds = ComputeOrGetFxBounds();
+                    Span<Vector3> propLocalPositions = stackalloc Vector3[4];
+                    int propCount = Math.Min(_propellers.Count, 4);
+                    for (int p = 0; p < propCount; p++)
+                    {
+                        propLocalPositions[p] = GetLocalPositionInVisual(_propellers[p]);
+                    }
                     _spitfireCombatFx = new SpitfireCombatFx();
                     AddChild(_spitfireCombatFx);
-                    _spitfireCombatFx.Build();
+                    _spitfireCombatFx.Build(
+                        _aircraftId,
+                        fxBounds,
+                        propLocalPositions[..propCount],
+                        _isJet,
+                        GetPropellerRadius(_aircraftId),
+                        hasModelBounds: fxBounds.WingtipX > 0.5f);
                 }
                 _damageDecals = new DamageDecals();
                 _damageDecals.Build(aircraftId);
@@ -1155,41 +1179,140 @@ public sealed partial class AircraftVisual : Node3D
         AddChild(_imposter);
     }
 
+    private static float GetPropellerRadius(string aircraftId) => aircraftId switch
+    {
+        "bf109-g6" => 1.54f,
+        "bf109-k4" => 1.52f,
+        "ju88-a4" => 1.70f,
+        "c47" => 1.7525f,
+        "b26b" => 2.055f,
+        "b25j" => 1.92f,
+        "a20g" => 1.755f,
+        "b17g" => 1.765f,
+        "b24j" => 1.765f,
+        "lancaster-b1" => 1.98f,
+        "halifax-b3" => 1.98f,
+        "mosquito-fb6" => 1.905f,
+        "he111-h16" => 1.75f,
+        "bf110-g4" => 1.70f,
+        "ju52-3m" => 1.45f,
+        "p51d-25" => 1.70f,
+        "fw190-a8" => 1.65f,
+        "fw190-d9" => 1.75f,
+        "p47d-25" => 1.855f,
+        "typhoon-1b" => 2.135f,
+        "tempest-v" => 2.135f,
+        "spitfire-mk14" => 1.59f,
+        "spitfire-mk9" => 1.642f,
+        "ar234-b2" => 0.0f,
+        "me262-a1a" => 0.0f,
+        "p38j" => 1.755f,
+        _ => 1.65f,
+    };
+
+    private Vector3 GetLocalPositionInVisual(Node3D node)
+    {
+        Transform3D xform = node.Transform;
+        Node? parent = node.GetParent();
+        while (parent is Node3D p3d && p3d != this)
+        {
+            xform = p3d.Transform * xform;
+            parent = p3d.GetParent();
+        }
+        return xform.Origin;
+    }
+
+    private FleetCombatFxModel.AirframeFxBounds ComputeOrGetFxBounds()
+    {
+        if (s_fxBoundsCache.TryGetValue(_aircraftId, out FleetCombatFxModel.AirframeFxBounds cached))
+        {
+            return cached;
+        }
+
+        if (_model is null)
+        {
+            return default;
+        }
+
+        float minX = float.PositiveInfinity, maxX = float.NegativeInfinity;
+        float minY = float.PositiveInfinity, maxY = float.NegativeInfinity;
+        float minZ = float.PositiveInfinity, maxZ = float.NegativeInfinity;
+        float tipX = 0.0f, tipY = 0.0f, tipZ = 0.0f;
+
+        void Walk(Node3D node, Transform3D parentXform)
+        {
+            string nName = node.Name.ToString();
+            if (nName.StartsWith("PropDisc_", StringComparison.Ordinal)
+                || nName.StartsWith("Gear", StringComparison.Ordinal)
+                || nName.StartsWith("Needle", StringComparison.Ordinal)
+                || nName.Equals("CockpitInterior", StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            Transform3D cur = parentXform * node.Transform;
+            if (node is MeshInstance3D mi && mi.Mesh is Mesh mesh)
+            {
+                int surfCount = mesh.GetSurfaceCount();
+                for (int s = 0; s < surfCount; s++)
+                {
+                    Godot.Collections.Array arrays = mesh.SurfaceGetArrays(s);
+                    if (arrays.Count <= (int)Mesh.ArrayType.Vertex) continue;
+                    Vector3[] verts = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                    for (int v = 0; v < verts.Length; v++)
+                    {
+                        Vector3 w = cur * verts[v];
+                        if (w.X < minX) minX = w.X;
+                        if (w.X > maxX) maxX = w.X;
+                        if (w.Y < minY) minY = w.Y;
+                        if (w.Y > maxY) maxY = w.Y;
+                        if (w.Z < minZ) minZ = w.Z;
+                        if (w.Z > maxZ) maxZ = w.Z;
+
+                        if (w.X > tipX + 0.06f)
+                        {
+                            tipX = w.X;
+                            tipY = w.Y;
+                            tipZ = w.Z;
+                        }
+                        else if (w.X >= tipX - 0.06f && w.Z > tipZ)
+                        {
+                            tipX = MathF.Max(tipX, w.X);
+                            tipY = w.Y;
+                            tipZ = w.Z;
+                        }
+                    }
+                }
+            }
+
+            foreach (Node child in node.GetChildren())
+            {
+                if (child is Node3D c3d)
+                {
+                    Walk(c3d, cur);
+                }
+            }
+        }
+
+        Walk(_model, Transform3D.Identity);
+        if (!float.IsFinite(minX) || tipX <= 0.5f)
+        {
+            return default;
+        }
+
+        var measured = new FleetCombatFxModel.AirframeFxBounds(
+            minX, maxX, minY, maxY, minZ, maxZ, tipX, tipY, tipZ);
+        s_fxBoundsCache[_aircraftId] = measured;
+        return measured;
+    }
+
     private void BuildPropDisc()
     {
         if (_isJet)
         {
             return;
         }
-        float radius = _aircraftId switch
-        {
-            "bf109-g6" => 1.54f,
-            "bf109-k4" => 1.52f,
-            "ju88-a4" => 1.70f,
-            "c47" => 1.7525f,
-            "b26b" => 2.055f,
-            "b25j" => 1.92f,
-            "a20g" => 1.755f,
-            "b17g" => 1.765f,
-            "b24j" => 1.765f,
-            "lancaster-b1" => 1.98f,
-            "halifax-b3" => 1.98f,
-            "mosquito-fb6" => 1.905f,
-            "he111-h16" => 1.75f,
-            "bf110-g4" => 1.70f,
-            "ju52-3m" => 1.45f,
-            "p51d-25" => 1.70f,
-            "fw190-a8" => 1.65f,
-            "fw190-d9" => 1.75f,
-            "p47d-25" => 1.855f,
-            "typhoon-1b" => 2.135f,
-            "tempest-v" => 2.135f,
-            "spitfire-mk14" => 1.59f,
-            "ar234-b2" => 0.0f,
-            "me262-a1a" => 0.0f,
-            "p38j" => 1.755f,
-            _ => 1.65f,
-        };
+        float radius = GetPropellerRadius(_aircraftId);
 
         if (_useShowcasePropBlur)
         {
@@ -2092,6 +2215,14 @@ public sealed partial class AircraftVisual : Node3D
         {
             spitfireCockpit.SetPanelOffset(offset);
         }
+        else if (_heroCockpit is not null)
+        {
+            _heroCockpit.Root.Position = _cockpitView && _heroCockpit.Root.Visible ? offset : Vector3.Zero;
+        }
+        else if (_fighterCockpit is not null)
+        {
+            _fighterCockpit.Root.Position = _cockpitView && _fighterCockpit.Root.Visible ? offset : Vector3.Zero;
+        }
     }
 
     public void SetExternalTransform(FlightModel.Math.Vec3 position, FlightModel.Math.Quat orientation) =>
@@ -2166,10 +2297,19 @@ public sealed partial class AircraftVisual : Node3D
             {
                 spitfireCockpit.SetActive(heroVisible);
             }
+            else if (!heroVisible)
+            {
+                _heroCockpit.Root.Position = Vector3.Zero;
+            }
         }
         if (_fighterCockpit is not null)
         {
-            _fighterCockpit.Root.Visible = active && useHeroCockpit;
+            bool fighterVisible = active && useHeroCockpit;
+            _fighterCockpit.Root.Visible = fighterVisible;
+            if (!fighterVisible)
+            {
+                _fighterCockpit.Root.Position = Vector3.Zero;
+            }
         }
         if (_aircraftId == "p38j")
         {
