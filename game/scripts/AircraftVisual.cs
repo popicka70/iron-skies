@@ -273,6 +273,7 @@ public sealed partial class AircraftVisual : Node3D
     private ShaderMaterial? _exteriorCanopyMaterial;
     private Sprite3D? _imposter;
     private WheelContactShadows? _contactShadows;
+    private WheelGroundFx? _wheelGroundFx;
     private bool _cockpitView;
     private bool _isPlayerAircraft;
     private FleetExhaustAndPropModel.NavLightAnchors _navAnchors;
@@ -373,6 +374,9 @@ public sealed partial class AircraftVisual : Node3D
                 _contactShadows = new WheelContactShadows { Name = "WheelContactShadows" };
                 _contactShadows.Build(this, _gearMainLeft, _gearMainRight, _gearTail);
                 AddChild(_contactShadows);
+                _wheelGroundFx = new WheelGroundFx { Name = "WheelGroundFx" };
+                _wheelGroundFx.Build(this, _aircraftId, _gearMainLeft, _gearMainRight, _gearTail, _isJet, fxBounds);
+                AddChild(_wheelGroundFx);
                 CacheLodMaterials();
                 LoadLods();
                 LoadPilot();
@@ -398,6 +402,9 @@ public sealed partial class AircraftVisual : Node3D
         _contactShadows = new WheelContactShadows { Name = "WheelContactShadows" };
         _contactShadows.Build(this, null, null, null, _fallbackPlane as Node3D ?? _fallbackBomber);
         AddChild(_contactShadows);
+        _wheelGroundFx = new WheelGroundFx { Name = "WheelGroundFx" };
+        _wheelGroundFx.Build(this, _aircraftId, null, null, null, _isJet, default, _fallbackPlane as Node3D ?? _fallbackBomber);
+        AddChild(_wheelGroundFx);
     }
 
     // Contract nodes the runtime animates (UpdateEngines / SetCockpitView): these stay
@@ -2475,6 +2482,10 @@ public sealed partial class AircraftVisual : Node3D
         {
             _spitfireCombatFx.UpdateFrom(sim, GlobalTransform, delta, damageTarget, relativeHumidity);
         }
+        if (_wheelGroundFx is not null)
+        {
+            _wheelGroundFx.UpdateFrom(sim, GlobalTransform, delta, controls.Throttle);
+        }
         UpdateEngines(rpm0, rpm1, rpm2, rpm3, sim.FlapPosition, sim.GearPosition, delta);
         if (_useShowcaseExterior)
         {
@@ -2653,6 +2664,7 @@ public sealed partial class AircraftVisual : Node3D
         double throttle,
         double delta)
     {
+        _wheelGroundFx?.HideAndClear(disableForGallery: true);
         UpdateEngines(rpm, rpm, rpm, rpm, flapPosition, gearPosition, delta);
         double clampedRad = System.Math.Clamp(radiator, 0.0, 1.0);
         double manualRad = 0.5 + 0.5 * clampedRad;
@@ -2735,6 +2747,7 @@ public sealed partial class AircraftVisual : Node3D
     public void ResetCombatFx()
     {
         _spitfireCombatFx?.ResetState();
+        _wheelGroundFx?.ResetState();
         _wheelLeftSpin.Reset();
         _wheelRightSpin.Reset();
         _wheelTailSpin.Reset();
@@ -2762,19 +2775,22 @@ public sealed partial class AircraftVisual : Node3D
     public void UpdateGroundContact(
         IGroundSurface ground, World.RenderOrigin origin, IronSkies.FlightModel.Math.Vec3 positionEnu, double gearPosition)
     {
+        double aglMeters = positionEnu.Z - ground.HeightAt(positionEnu.X, positionEnu.Y);
+        _wheelGroundFx?.UpdateGroundContext(ground, origin, positionEnu, aglMeters);
+
         if (!Visible || gearPosition <= World.WheelContactShadowModel.MinGearForShadow)
         {
             _contactShadows?.HideAll();
             return;
         }
 
-        double aglMeters = positionEnu.Z - ground.HeightAt(positionEnu.X, positionEnu.Y);
         _contactShadows?.UpdateTerrainGround(GlobalTransform, ground, origin, gearPosition, aglMeters);
     }
 
     /// <summary>Updates per-wheel ground contact shadows against a flat plane (e.g. Gallery apron).</summary>
     public void UpdateGroundContactFlat(double groundElevationY, double gearPosition)
     {
+        _wheelGroundFx?.HideAndClear(disableForGallery: true);
         _contactShadows?.UpdateFlatGround(GlobalTransform, groundElevationY, gearPosition);
     }
 

@@ -96,6 +96,7 @@
     <Compile Include="..\..\game\scripts\CanopyWeatherFxModel.cs" Link="CanopyWeatherFxModel.cs" />
     <Compile Include="..\..\game\scripts\FleetCanopyGlassModel.cs" Link="FleetCanopyGlassModel.cs" />
     <Compile Include="..\..\game\scripts\FleetExteriorKinematicsModel.cs" Link="FleetExteriorKinematicsModel.cs" />
+    <Compile Include="..\..\game\scripts\WheelGroundFxModel.cs" Link="WheelGroundFxModel.cs" />
     <Compile Include="..\..\game\scripts\SpitfireAudioMath.cs" Link="SpitfireAudioMath.cs" />
     <Compile Include="..\..\game\scripts\SpitfireSoundscapeSynth.cs" Link="SpitfireSoundscapeSynth.cs" />
     <Compile Include="..\..\game\scripts\GalleryShowcaseModel.cs" Link="GalleryShowcaseModel.cs" />
