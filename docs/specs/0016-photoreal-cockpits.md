@@ -1,8 +1,8 @@
 # 0016 — Photorealistic cockpits
 
-**Status:** active
+**Status:** active (26/26 fleet hero cockpits + fleet cockpit life & FX complete)
 
-**Updated:** 2026-12-06
+**Updated:** 2026-12-10
 
 **Area:** aircraft art, rendering, tools
 
@@ -24,12 +24,29 @@ and replaces the legacy canopy frame with a slim hood, framed front armour and
 curved Perspex quarters. Small fasteners, seams and harness stitches are
 geometry; the finish shader derives micro-normal detail from procedural relief.
 
-`AircraftVisual` loads that asset on entry to cockpit view. `SpitfireCockpit`
-binds the instruments, glass and reflector. Single player accepts
-`--cockpit-overlay` to restore the overlay and `--legacy-cockpit` for A/B review.
-The Bf 109 G-6, Fw 190 A-8, P-51D-25, P-47D-25 and Typhoon Mk Ib use the same visibility
-and overlay switches. Unconverted aircraft retain their existing interiors
-and overlays.
+`AircraftVisual` loads each hero asset on entry to cockpit view; **all 26/26 flyable
+aircraft now ship dedicated 3D hero cockpits** (through `ju52-3m`, merge `c32d412b`).
+`SpitfireCockpit`, `SpitfireMk14Cockpit`, `TempestCockpit`, and `FighterCockpit` bind
+the live instruments, glazing, controls, and sights across single-seat fighters,
+twins, tri-motors, four-engine heavy bombers, and turbojets. Single player accepts
+`--cockpit-overlay` to restore the 2D overlay, `--legacy-cockpit` for A/B review, and
+`--no-cockpit-life` to opt out of engine-RPM / G-inertia cockpit life.
+
+Fleet-wide **Showcase Cockpit Life** (`FleetCockpitLifeModel.cs`, enabled via
+`AircraftVisual.UsesShowcaseCockpitLife` across all 26 aircraft) drives calibrated
+panel and pilot-eye harmonic vibration plus G-induced head inertia with zero per-frame
+allocations: crisp piston fighter rumble/buzz (`spitfire-mk9` bit-identical to
+`SpitfireCockpitMotionModel`), damped lower-frequency heavy bomber/transport vibration
+keeping quad/tri engine clusters sharp, and smooth low-amplitude high-frequency turbine
+hum on turbojets (`me262-a1a`, `ar234-b2`). Fleet-wide **Showcase Combat & Atmospheric
+FX** (`SpitfireCombatFx.cs` + `FleetCombatFxModel.cs`, enabled across all 26 aircraft)
+derives real-wingspan wingtip vortices, 1–4 engine contrails from real propeller/nacelle
+positions (clearing centerlines behind the tailplane on single-engine fighters and
+`ju52-3m`), per-propeller humid piston prop-tip condensation rings (skipped on jets),
+data-driven weapon muzzle flashes/chutes/belting (skipped on unarmed transports and
+heavy bombers without pilot forward guns), ballistic hit sparks/impact decals, and
+coolant/oil/fire damage plumes. Visual proofs live in
+[`docs/media/cockpits/fleet-fx-compare/`](../media/cockpits/fleet-fx-compare/).
 
 | Type | Detailed fit | Review |
 | --- | --- | --- |
@@ -46,6 +63,19 @@ and overlays.
 | Me 262 A-1a | W.Nr. 500071 / R7 fit: faceted fixed windscreen, right-hinged centre hood, Revi 16 B and paired Jumo instruments; 62,362 triangles, 40 GLB surfaces, one 2K atlas | Geometry gate: 0 defects; frame time 1.04 → 1.04 ms; [pilot-eye and gallery proof](../media/cockpits/me262/README.md); owner review pending |
 | P-38J-25 | Central nacelle, open control wheel, N-3B reflector, paired Allison instruments, main switch box and three trim controls; 52,255 triangles, 41 surfaces, one 2K atlas | Geometry gate: 0 defects; frame time 1.04 → 1.08 ms; [pilot-eye and gallery proof](../media/cockpits/p38j/README.md); owner review pending |
 | Mosquito FB VI | Side-by-side crew, Mk II reflector and flat armoured screen, paired Merlin instruments; 55,167 triangles, 42 surfaces, one 2K atlas | Geometry gate: 0 defects; frame time 1.14 → 1.12 ms; [pilot-eye and gallery proof](../media/cockpits/mosquito-fb6/README.md); owner review pending |
+| Bf 110 G-4 | Two-seat night-fighter greenhouse, Revi 16 B, paired DB 605 instruments (`0fab0aea`) | Showcase 3D hero cockpit merged; cockpit smoke & geometry verified |
+| Ar 234 B-2 | Glazed nose cabin, paired Jumo 004B turbine instruments (`9f6b0d27`) | Showcase 3D hero cockpit merged; cockpit smoke & geometry verified |
+| A-20G-25 Havoc | Single-pilot greenhouse, paired R-2600 instruments & forward gun bay (`fd78409b`) | Showcase 3D hero cockpit merged; cockpit smoke & geometry verified |
+| Ju 88 A-4 | Stepped Kanzel glazed cockpit & paired Jumo 211 instruments (`400fad83`) | Showcase 3D hero cockpit merged; cockpit smoke & geometry verified |
+| B-25J Mitchell | Dual-pilot flight deck, paired R-2600 instruments & central pedestal (`c2a4de9e`) | Showcase 3D hero cockpit merged; cockpit smoke & geometry verified |
+| B-26B Marauder | Dual-pilot flight deck, paired R-2800 instruments & windscreen framing (`f5f62af1`) | Showcase 3D hero cockpit merged; cockpit smoke & geometry verified |
+| He 111 H-16 | Asymmetric glazed nose cockpit & paired Jumo 211 instruments (`58fb9ea0`) | Showcase 3D hero cockpit merged; cockpit smoke & geometry verified |
+| C-47A Skytrain | Dual-pilot transport flight deck, paired R-1830 instruments & pedestal (`b351618e`) | Showcase 3D hero cockpit merged; cockpit smoke & geometry verified |
+| B-17G Flying Fortress | Dual-pilot heavy bomber flight deck, quad R-1820 cluster & throttle quadrant (`5925c8f1`) | Showcase 3D hero cockpit merged; cockpit smoke & geometry verified |
+| B-24J Liberator | Dual-pilot heavy bomber flight deck, quad R-1830 cluster & wide greenhouse (`91a6fe2f`) | Showcase 3D hero cockpit merged; cockpit smoke & geometry verified |
+| Lancaster B Mk I | RAF single-pilot flight deck, blind-flying six-pack & 12-dial quad Merlin cluster (`0c775c4d`) | Showcase 3D hero cockpit merged; cockpit smoke & live cockpit-life proof verified |
+| Halifax B Mk III | RAF heavy bomber flight deck, quad Hercules engine cluster & greenhouse (`3703ef5c`) | Showcase 3D hero cockpit merged; cockpit smoke & geometry verified |
+| Ju 52/3m | Dual-pilot corrugated transport flight deck & tri-motor BMW 132 cluster (`c32d412b`, **26/26 complete**) | Showcase 3D hero cockpit merged; 26/26 fleet hero cockpits complete |
 
 ## Requirements and constraints
 
@@ -95,6 +125,16 @@ and overlays.
     roster column 7 stays open pending owner review.
 13. [x] Fit and verify the P-38J-25 and Mosquito FB VI hero cockpits
     (spec 0011 W2-04 and W2-03); leave roster column 7 for owner review.
+14. [x] Complete the remaining 13 multi-engine, jet, heavy bomber, and transport
+    3D hero cockpits (`bf110-g4`, `ar234-b2`, `a20g`, `ju88-a4`, `b25j`, `b26b`,
+    `he111-h16`, `c47`, `b17g`, `b24j`, `lancaster-b1`, `halifax-b3`, `ju52-3m`)
+    — **26/26 all-fleet hero cockpits complete** (`c32d412b`).
+15. [x] Roll out calibrated **Showcase Cockpit Life** (engine-RPM vibration +
+    G-induced head inertia per airframe class) and data-driven **Showcase Combat
+    & Atmospheric FX** (real-span wingtip vortices, 1–4 engine contrails, piston
+    humid prop-tip condensation rings, weapon muzzle flashes/chutes/belting, hit
+    sparks/decals, and coolant/oil/fire damage plumes) across all 26 aircraft
+    while keeping `spitfire-mk9` 100% preserved and deterministic gates bit-identical.
 
 ## Me 262 A-1a — 2026-12-05
 
@@ -910,3 +950,25 @@ come from the sun, and the dials do not emit light.
   pick up dawn/golden-hour warmth while staying bit-identical at midday; upgraded 1944
   airfields/aprons and per-wheel ground contact AO; regenerated all six showcase frames in
   `docs/media/showcase/` (+0.072 ms cockpit dawn, −0.173 ms ground mean at 1280×720).
+- 2026-12-08–10 — `0fab0aea`..`c32d412b` — **26/26 ALL FLEET HERO COCKPITS COMPLETE**:
+  merged the remaining 13 showcase 3D hero cockpits (`bf110-g4`, `ar234-b2`, `a20g`,
+  `ju88-a4`, `b25j`, `b26b`, `he111-h16`, `c47`, `b17g`, `b24j`, `lancaster-b1`,
+  `halifax-b3`, `ju52-3m`).
+- 2026-12-10 — `feature/0016-fleet-cockpit-life-and-fx` — rolled out calibrated **Showcase
+  Cockpit Life** (`FleetCockpitLifeModel.cs`, enabled across all 26 hero cockpits in
+  `AircraftVisual.cs` + `Main.cs` with zero per-frame allocations: single/twin piston
+  fighters, damped lower-frequency heavy bombers/transports, smooth high-frequency
+  low-amplitude turbojet hum on `me262-a1a` & `ar234-b2`, and bit-identical `spitfire-mk9`)
+  and data-driven **Showcase Combat & Atmospheric FX** (`SpitfireCombatFx.cs`,
+  `FleetCombatFxModel.cs`, `CombatVisual.cs`, `DamageDecals.cs`: real-span GLB wingtip
+  vortices, 1–4 engine contrails from real propeller/nacelle positions clearing centreline
+  fuselages on single-engine types & `ju52-3m`, per-propeller humid piston prop-tip vapour
+  rings skipped on jets, data-driven `AircraftDefinition.Weapons` muzzle flashes/chutes/belting
+  skipped on unarmed transports & bombers, hit sparks/decals, and engine damage plumes).
+  Added 8 unit tests in `FleetCockpitLifeAndFxTests.cs` (`1,977/1,977` .NET tests, `633`
+  Python tests, `licenses` PASS, `destruction` `DF8418CF94B7A721`, 5 takeoff goldens OK,
+  `p51d-25`/`b17g`/`me262-a1a` cockpit smoke PASS). 3-run `--globe-profile` 1280×720 median
+  `p50` delta: `p51d-25` `0.885 → 0.862 ms` (`−0.023 ms`), `b17g` `1.030 → 0.976 ms`
+  (`−0.054 ms`), well inside `<= +0.15 ms`. Visual proofs saved in
+  `docs/media/cockpits/fleet-fx-compare/` (`01-b17g-contrails.jpg`, `02-me262-contrails.jpg`,
+  `03-p51d-vortices-fire.jpg`, `04-lancaster-cockpit-life.jpg`).

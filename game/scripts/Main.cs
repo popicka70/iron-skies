@@ -2570,12 +2570,19 @@ public partial class Main : Node3D
         }
         foreach (Enemy enemy in _enemies)
         {
-            enemy.Smoke.Update(enemy.Sim.Damage.Smoke, enemy.Sim.Damage.Fire);
+            if (AircraftVisual.UsesShowcaseCombatFx(enemy.Sim.Definition.Id))
+            {
+                enemy.Smoke.Update(0.0, 0.0);
+            }
+            else
+            {
+                enemy.Smoke.Update(enemy.Sim.Damage.Smoke, enemy.Sim.Damage.Fire);
+            }
             Transform3D enemyXform = SimBridge.ToGodot(
                 enemy.Sim.State.Orientation, enemy.Sim.State.Position,
                 _renderOrigin);
             enemy.Visual.GlobalTransform = enemyXform;
-            enemy.Visual.UpdateFrom(enemy.Sim, delta, relativeHumidity: relHumidity);
+            enemy.Visual.UpdateFrom(enemy.Sim, delta, damageTarget: enemy.Target, relativeHumidity: relHumidity);
             _fleetContrails?.UpdateAircraft(enemy.Sim, enemy.Visual, _renderOrigin, enemyXform);
             enemy.Visual.Visible = !enemy.Sim.Destroyed
                 || enemy.Sim.State.Position.Z > _heightmap.HeightAt(
@@ -2590,12 +2597,19 @@ public partial class Main : Node3D
 
         foreach (Bomber bomber in _bombers)
         {
-            bomber.Smoke.Update(bomber.Sim.Damage.Smoke, bomber.Sim.Damage.Fire);
+            if (AircraftVisual.UsesShowcaseCombatFx(bomber.Sim.Definition.Id))
+            {
+                bomber.Smoke.Update(0.0, 0.0);
+            }
+            else
+            {
+                bomber.Smoke.Update(bomber.Sim.Damage.Smoke, bomber.Sim.Damage.Fire);
+            }
             Transform3D bomberXform = SimBridge.ToGodot(
                 bomber.Sim.State.Orientation, bomber.Sim.State.Position,
                 _renderOrigin);
             bomber.Visual.GlobalTransform = bomberXform;
-            bomber.Visual.UpdateFrom(bomber.Sim, delta, relativeHumidity: relHumidity);
+            bomber.Visual.UpdateFrom(bomber.Sim, delta, damageTarget: bomber.Target, relativeHumidity: relHumidity);
             _fleetContrails?.UpdateAircraft(bomber.Sim, bomber.Visual, _renderOrigin, bomberXform);
             bomber.Visual.Visible = !bomber.Sim.Destroyed
                 || bomber.Sim.State.Position.Z > _heightmap.HeightAt(
@@ -2610,7 +2624,14 @@ public partial class Main : Node3D
 
         foreach (Wingman wingman in _wingmen)
         {
-            wingman.Smoke.Update(wingman.Sim.Damage.Smoke, wingman.Sim.Damage.Fire);
+            if (AircraftVisual.UsesShowcaseCombatFx(wingman.Sim.Definition.Id))
+            {
+                wingman.Smoke.Update(0.0, 0.0);
+            }
+            else
+            {
+                wingman.Smoke.Update(wingman.Sim.Damage.Smoke, wingman.Sim.Damage.Fire);
+            }
             Transform3D wingmanXform = SimBridge.ToGodot(
                 wingman.Sim.State.Orientation, wingman.Sim.State.Position,
                 _renderOrigin);
@@ -6594,6 +6615,8 @@ public partial class Main : Node3D
 
             var visual = new AircraftVisual();
             visual.Build(_bomberDefinition.Id, new Color(0.32f, 0.34f, 0.31f));
+            visual.SetHumidityOverride(_humidityOverride);
+            visual.SetContrailsEnabled(!_noContrails);
             AddChild(visual);
             var smoke = new DamageSmoke();
             visual.GetSmokeAnchor().AddChild(smoke);
@@ -6761,6 +6784,8 @@ public partial class Main : Node3D
 
                 var visual = new AircraftVisual();
                 visual.Build(_formationTypeId, new Color(0.32f, 0.34f, 0.31f));
+                visual.SetHumidityOverride(_humidityOverride);
+                visual.SetContrailsEnabled(!_noContrails);
                 AddChild(visual);
                 var smoke = new DamageSmoke();
                 visual.GetSmokeAnchor().AddChild(smoke);
@@ -7437,6 +7462,8 @@ public partial class Main : Node3D
             visual.Build(_aiDefinition.Id, _aiDefinition.Id is "bf109-g6" or "bf109-k4"
                 ? new Color(0.42f, 0.44f, 0.42f)
                 : new Color(0.20f, 0.27f, 0.17f));
+            visual.SetHumidityOverride(_humidityOverride);
+            visual.SetContrailsEnabled(!_noContrails);
             AddChild(visual);
             var smoke = new DamageSmoke();
             visual.GetSmokeAnchor().AddChild(smoke);
@@ -9339,12 +9366,12 @@ public partial class Main : Node3D
 
     private void ApplyCameraLook(double yaw, double pitch)
     {
+        if (_lockCockpitLook || _screenshotPath is not null)
+        {
+            return;
+        }
         if (_cameraMode == CameraMode.Cockpit)
         {
-            if (_lockCockpitLook)
-            {
-                return;
-            }
             _cockpitLook.ApplyPanInput(yaw, pitch, PhysicsDt);
         }
         else if (_cameraMode == CameraMode.Chase)
@@ -9633,14 +9660,37 @@ public partial class Main : Node3D
                 && !_cockpitLifeOptOut
                 && !_lockCockpitLook
                 && !_takeoffTest && !_missionTest && !_strikeTest && !_gunnerTest
-                && !_formationTest && !_structuresTest && !_perfBox;
-            SpitfireCockpitMotionModel.PilotLifeOffsets life = SpitfireCockpitMotionModel.StepPilotLife(
+                && !_formationTest && !_structuresTest && !_perfBox
+                && !_destructionTest && !_damageTest
+                && DisplayServer.GetName() != "headless";
+            int totalEngines = Math.Max(1, _sim.EngineCount);
+            int runningEngines = 0;
+            double rpmSum = 0.0;
+            for (int e = 0; e < totalEngines; e++)
+            {
+                double eRpm = _sim.EngineRpmAt(e);
+                if (eRpm > SpitfireCockpitMotionModel.EngineOffRpmThreshold
+                    && !_sim.EngineFailedAt(e) && !_sim.EngineFeatheredAt(e) && !_sim.EngineFlamedOutAt(e))
+                {
+                    rpmSum += eRpm;
+                    runningEngines++;
+                }
+            }
+            double avgRpm = runningEngines > 0 ? rpmSum / runningEngines : _sim.EngineRpm;
+            double maxEngineRpm = _definition.Engines.Length > 0
+                ? _definition.Engines[0].MaxRpm
+                : _definition.MaxRpm;
+            SpitfireCockpitMotionModel.PilotLifeOffsets life = FleetCockpitLifeModel.StepPilotLife(
                 ref _cockpitLifeState,
+                _definition.Id,
                 delta,
-                _sim.EngineRpm,
+                avgRpm,
+                maxEngineRpm,
                 _sim.Telemetry.LoadFactorG,
                 _sim.Telemetry.BetaRad,
-                cockpitLifeActive);
+                cockpitLifeActive,
+                runningEngines,
+                totalEngines);
             if (cockpitLifeActive)
             {
                 eye += cockpitBasis.X * life.EyeOffsetX
