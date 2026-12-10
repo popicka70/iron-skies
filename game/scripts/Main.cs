@@ -71,6 +71,9 @@ public partial class Main : Node3D
     private ForestStreamer _forests = null!;
     private StructureStreamer _structures = null!;
     private StructureDamageFx? _structureDamageFx;
+    private FlakAndSearchlightFx? _flakFx;
+    private bool _flakFlag;
+    private bool _searchlightsFlag;
     private AirfieldStreamer _airfields = null!;
     private Cloudscape? _clouds;
     private PrecipitationController? _precipitation;
@@ -1414,6 +1417,8 @@ public partial class Main : Node3D
         _cockpitLifeOptOut = HasUserFlag("--no-cockpit-life");
         _wingmenTrail = HasUserFlag("--wingmen-trail");
         _seedGearFlaps = HasUserFlag("--seed-gear-flaps");
+        _flakFlag = HasUserFlag("--flak");
+        _searchlightsFlag = HasUserFlag("--searchlights");
         if (ReadUserOption("--canopy") is { } canopyOpt)
         {
             if (string.Equals(canopyOpt, "open", StringComparison.OrdinalIgnoreCase))
@@ -2776,6 +2781,7 @@ public partial class Main : Node3D
         _structures.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
         _structureDamageFx?.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
         _airfields.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
+        UpdateFlakAndSearchlightFx(delta);
         double osmMilliseconds =
             (Stopwatch.GetTimestamp() - osmStart) * 1000.0 / Stopwatch.Frequency;
         if (osmMilliseconds > 16.0)
@@ -8288,6 +8294,16 @@ public partial class Main : Node3D
         _worldRoot.AddChild(_structureDamageFx);
         _structureDamageFx.SetMap(_heightmap);
         _structureDamageFx.SetRenderOrigin(_renderOrigin);
+        _flakFx = new FlakAndSearchlightFx
+        {
+            Name = "FlakAndSearchlightFx",
+            Globe = _renderOrigin.Globe,
+        };
+        _worldRoot.AddChild(_flakFx);
+        _flakFx.SetMap(_heightmap);
+        _flakFx.SetRenderOrigin(_renderOrigin);
+        _flakFx.SetWind(
+            _weatherPreset.SurfaceWindSpeedMs, _weatherPreset.SurfaceWindDirectionDeg);
         _osm = new OsmDetail
         {
             SkipBuildings = _structures.IsEnabled,
@@ -10144,5 +10160,159 @@ public partial class Main : Node3D
                 CaptureScreenshot(_screenshotPath);
             }
         }
+    }
+
+    private void UpdateFlakAndSearchlightFx(double delta)
+    {
+        if (_flakFx is null)
+        {
+            return;
+        }
+
+        if (_takeoffTest || _missionTest || _strikeTest || _formationTest || _gunnerTest
+            || _destructionTest || _warmupTest || _benchmarkMode || _perfBox
+            || _replaying || _structuresTest || _forestsTest || _traversalTest
+            || _damageTest || _mapEditorMode)
+        {
+            _flakFx.HideAll();
+            return;
+        }
+
+        bool flakEnabled = _flakFlag
+            || _missionKind == MissionKind.Bomber
+            || _missionKind == MissionKind.Strike;
+        bool searchlightsEnabled = _searchlightsFlag
+            || _missionKind == MissionKind.Bomber
+            || _missionKind == MissionKind.Strike
+            || _airfields.ActiveCount > 0
+            || _structures.IsEnabled;
+
+        double playerE = _sim.State.Position.X;
+        double playerN = _sim.State.Position.Y;
+        double playerAlt = _sim.State.Position.Z;
+
+        bool hasTarget = false;
+        double tgtE = playerE;
+        double tgtN = playerN;
+        double tgtAlt = playerAlt;
+        double focusE = playerE;
+        double focusN = playerN;
+
+        int aliveBombers = 0;
+        double sumBE = 0.0;
+        double sumBN = 0.0;
+        double sumBAlt = 0.0;
+        for (int i = 0; i < _bombers.Count; i++)
+        {
+            Bomber b = _bombers[i];
+            if (b.Down || b.Sim.Destroyed)
+            {
+                continue;
+            }
+
+            aliveBombers++;
+            sumBE += b.Sim.State.Position.X;
+            sumBN += b.Sim.State.Position.Y;
+            sumBAlt += b.Sim.State.Position.Z;
+        }
+
+        if (aliveBombers > 0)
+        {
+            hasTarget = true;
+            tgtE = sumBE / aliveBombers;
+            tgtN = sumBN / aliveBombers;
+            tgtAlt = sumBAlt / aliveBombers;
+            focusE = 0.5 * (playerE + tgtE);
+            focusN = 0.5 * (playerN + tgtN);
+        }
+        else if (_missionKind == MissionKind.Strike && _missionTargets.Count > 0)
+        {
+            double se = 0.0;
+            double sn = 0.0;
+            double sa = 0.0;
+            for (int i = 0; i < _missionTargets.Count; i++)
+            {
+                Vec3 p = CombatGridPosition(_missionTargets[i].Position);
+                se += p.X;
+                sn += p.Y;
+                sa += p.Z;
+            }
+
+            double inv = 1.0 / _missionTargets.Count;
+            hasTarget = true;
+            tgtE = se * inv;
+            tgtN = sn * inv;
+            tgtAlt = Math.Max(sa * inv + 220.0, playerAlt);
+            focusE = 0.5 * (playerE + tgtE);
+            focusN = 0.5 * (playerN + tgtN);
+        }
+        else if (!_sim.Telemetry.OnGround)
+        {
+            hasTarget = true;
+            tgtE = playerE;
+            tgtN = playerN;
+            tgtAlt = playerAlt;
+        }
+
+        if (flakEnabled)
+        {
+            _flakFx.ClearFlakAnchors();
+            if (aliveBombers > 0)
+            {
+                int stride = Math.Max(1, _bombers.Count / 6);
+                int added = 0;
+                for (int i = 0; i < _bombers.Count && added < 6; i += stride)
+                {
+                    Bomber b = _bombers[i];
+                    if (b.Down || b.Sim.Destroyed)
+                    {
+                        continue;
+                    }
+
+                    Vec3 bp = b.Sim.State.Position;
+                    Vec3 bv = b.Sim.State.VelocityEnu;
+                    _flakFx.AddFlakAnchor(
+                        bp.X, bp.Y, bp.Z,
+                        bv.X, bv.Y, bv.Z,
+                        radiusScale: 1.0f,
+                        seed: unchecked((uint)(i + 1) * 0x9E3779B9u));
+                    added++;
+                }
+            }
+            else if (_missionKind == MissionKind.Strike && _missionTargets.Count > 0)
+            {
+                _flakFx.AddFlakAnchor(
+                    tgtE, tgtN, tgtAlt,
+                    0.0, 0.0, 0.0,
+                    radiusScale: 1.2f,
+                    seed: 0x57A1CE01u);
+            }
+            else if (_flakFlag)
+            {
+                Vec3 vel = _sim.State.VelocityEnu;
+                double hSpeed = Math.Sqrt(vel.X * vel.X + vel.Y * vel.Y);
+                double fwdE = hSpeed > 5.0 ? vel.X / hSpeed : 0.0;
+                double fwdN = hSpeed > 5.0 ? vel.Y / hSpeed : 1.0;
+                _flakFx.AddFlakAnchor(
+                    playerE + fwdE * 520.0,
+                    playerN + fwdN * 520.0,
+                    Math.Max(playerAlt, _heightmap.HeightAt(playerE, playerN) + 250.0),
+                    vel.X, vel.Y, vel.Z,
+                    radiusScale: 1.0f,
+                    seed: 0xF1AC0001u);
+            }
+        }
+
+        _flakFx.StepFx(
+            _tick * PhysicsDt,
+            delta,
+            focusE,
+            focusN,
+            flakEnabled,
+            searchlightsEnabled,
+            hasTarget,
+            tgtE,
+            tgtN,
+            tgtAlt);
     }
 }
