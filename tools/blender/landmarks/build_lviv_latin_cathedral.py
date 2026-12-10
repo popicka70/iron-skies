@@ -23,6 +23,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from landmark_mesh import export, material
 from masonry import figure
+from gothic import pinnacle
 
 SIZE = (70.591, 53.615)
 BASE = -7.0   # solid podium skirt covering the 4.5 m Katedralna Square relief
@@ -106,31 +107,68 @@ def _end_frame(u_face, v_centre=0.0, sgn=1):
     return lambda across, z, out=0.0: _tw(u_face + sgn * out, v_centre + across, z)
 
 
+def _wall_frame(p0, p1, out_shift=0.0):
+    """Face frame on the outward side of the choir wall segment p0 -> p1 (u, v)."""
+    du, dv = p1[0] - p0[0], p1[1] - p0[1]
+    ln = math.hypot(du, dv)
+    nx, ny = dv / ln, -du / ln
+    tx, ty = du / ln, dv / ln
+    mx, my = (p0[0] + p1[0]) * 0.5, (p0[1] + p1[1]) * 0.5
+
+    def fr(across, z, p=0.0):
+        rr = out_shift + p
+        return _tw(mx + tx * across + nx * rr, my + ty * across + ny * rr, z)
+    return fr
+
+
 def _lancet_pts(width, z0, z_spring, n=5):
-    """Equilateral pointed-arch outline in (across, z), closed at the sill."""
+    """Equilateral pointed-arch outline in (across, z), closed at the sill.
+
+    Two-centre construction: the right flank is struck from the left springing
+    point and the left flank from the right one, so the outline never
+    self-intersects at the springing (the old single-centre arcs did).
+    """
     w = 0.5 * width
     pts = [(-w, z0), (w, z0), (w, z_spring)]
-    r = 2.0 * w
     for i in range(1, n):
-        t = (math.pi / 3.0) * i / n
-        pts.append((-w + r * math.cos(t), z_spring + r * math.sin(t)))
-    for i in range(n - 1, -1, -1):
-        t = (math.pi / 3.0) * i / n
-        pts.append((w - r * math.cos(t), z_spring + r * math.sin(t)))
+        t = math.pi - math.pi / 3.0 * i / n
+        pts.append((-w - 2.0 * w * math.cos(t), z_spring + 2.0 * w * math.sin(t)))
+    pts.append((0.0, z_spring + 2.0 * w * math.sin(2.0 * math.pi / 3.0)))
+    for i in range(n - 1, 0, -1):
+        t = math.pi - math.pi / 3.0 * i / n
+        pts.append((w + 2.0 * w * math.cos(t), z_spring + 2.0 * w * math.sin(t)))
+    pts.append((-w, z_spring))
     return pts
 
 
 def _lancet(m, frame, across, z0, z_spring, width, mat_void, mat_trim, lod, *, tracery=True):
     """Tall pointed Gothic lancet: dark glazing, projecting stone surround + tracery."""
-    outline = _lancet_pts(width, z0, z_spring)
+    # `across` shifts the whole opening along the face; without it every
+    # window anchored on the same frame stack on one another at the frame
+    # origin (the twin belfry and chapel bays did exactly that before 43V).
+    outline = [(across + u, z) for u, z in _lancet_pts(width, z0, z_spring)]
+    if lod == 1:
+        # Mid LOD: a flat stone backing plate frames the opening for ~1/10 the
+        # triangles of the full archivolt order (the far LOD keeps only glazing).
+        back = [(across + u, z) for u, z in _lancet_pts(width + 0.46, z0 - 0.22, z_spring)]
+        m.add([frame(a, z, 0.05) for a, z in back], [tuple(range(len(back)))], mat_trim)
+        m.add([frame(a, z, 0.12) for a, z in outline], [tuple(range(len(outline)))], mat_void)
+        return
     p3 = [frame(a, z, 0.03) for a, z in outline]
     m.add(p3, [tuple(range(len(p3)))], mat_void)
     # Projecting stone jambs, sill and archivolts make the glazing read recessed.
-    beam_w = 0.30 if lod == 0 else 0.38
+    beam_w = 0.30
     ring = outline + [outline[0]]
     for a, b in zip(ring, ring[1:]):
         m.beam(frame(a[0], a[1], 0.10), frame(b[0], b[1], 0.10), beam_w, mat_trim, depth=0.32)
-    if tracery and lod < 2:
+    # Hood mould following the arch head and a projecting sill band.
+    hood = [pt for pt in outline if pt[1] > z_spring + 0.02][::2]
+    for a, b in zip(hood, hood[1:]):
+        m.beam(frame(a[0], a[1], 0.16), frame(b[0], b[1], 0.16), 0.20, mat_trim,
+               depth=0.24)
+    m.beam(frame(across - 0.5 * width - 0.28, z0 - 0.16, 0.14),
+           frame(across + 0.5 * width + 0.28, z0 - 0.16, 0.14), 0.22, mat_trim, depth=0.28)
+    if tracery:
         # Central mullion + transom + cusped oculus at the head.
         m.beam(frame(across, z0 + 0.15, 0.11), frame(across, z_spring - 0.25, 0.11), 0.16, mat_trim, depth=0.26)
         m.beam(frame(-0.5 * width + 0.18, z_spring + 0.30, 0.11),
@@ -141,24 +179,87 @@ def _lancet(m, frame, across, z0, z_spring, width, mat_void, mat_trim, lod, *, t
         m.add(pts, [tuple(range(n))], mat_void)
 
 
+def _flat_arch_window(m, frame, w, z0, zs, mat_void, mat_trim, *, out=0.045):
+    """Cheap framed pointed window: stone backing plate plus recessed glazing."""
+    outline = _lancet_pts(w, z0, zs, n=4)
+    back = _lancet_pts(w + 0.38, z0 - 0.18, zs, n=4)
+    m.add([frame(u, z, out) for u, z in back], [tuple(range(len(back)))], mat_trim)
+    m.add([frame(u, z, out + 0.075) for u, z in outline],
+          [tuple(range(len(outline)))], mat_void)
+
+
+def _rose(m, frame, u, z, r, mat_glass, mat_trim, lod):
+    """Twelve-spoke traceried rose window on a flat gable face."""
+    n = (24, 12, 8)[lod]
+    m.add([frame(u + r * math.cos(math.tau * i / n),
+                 z + r * math.sin(math.tau * i / n), 0.05) for i in range(n)],
+          [tuple(range(n))], mat_glass)
+    rim0 = [frame(u + r * math.cos(math.tau * i / n),
+                  z + r * math.sin(math.tau * i / n), 0.10) for i in range(n)]
+    rim1 = [frame(u + (r + 0.20) * math.cos(math.tau * i / n),
+                  z + (r + 0.20) * math.sin(math.tau * i / n), 0.10) for i in range(n)]
+    m.add([*rim0, *rim1],
+          [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], mat_trim)
+    if lod == 0:
+        spokes = 12
+        for i in range(spokes):
+            a = math.tau * i / spokes
+            m.beam(frame(u, z, 0.13),
+                   frame(u + r * 0.94 * math.cos(a), z + r * 0.94 * math.sin(a), 0.13),
+                   0.09, mat_trim, depth=0.12, sides=4)
+        for rr in (r * 0.34, r * 0.66):
+            for i in range(spokes):
+                a0, a1 = math.tau * i / spokes, math.tau * (i + 1) / spokes
+                m.beam(frame(u + rr * math.cos(a0), z + rr * math.sin(a0), 0.13),
+                       frame(u + rr * math.cos(a1), z + rr * math.sin(a1), 0.13),
+                       0.07, mat_trim, depth=0.10, sides=4)
+
+
+def _oct_face(cu, cv, ang, radius, out=0.0):
+    """Face-local frame on an octagonal chapel face at world angle `ang`."""
+    ca, sa = math.cos(ang), math.sin(ang)
+
+    def fr(u, z, p=0.0):
+        rr = radius + out + p
+        return _tw(cu + ca * rr - sa * u, cv + sa * rr + ca * u, z)
+    return fr
+
+
 def _clock_dial(m, frame, across, z, r, mat_dial, mat_dark, mat_hand, lod):
     n = 14 if lod == 0 else 10
-    pts = [frame(across + r * math.cos(math.tau * i / n), z + r * math.sin(math.tau * i / n), 0.10)
+    # dark dial face, stone rim annulus and a raised chapter ring, on a depth
+    # ladder so no two same-facing plates share a plane
+    pts = [frame(across + r * math.cos(math.tau * i / n), z + r * math.sin(math.tau * i / n), 0.05)
            for i in range(n)]
     m.add(pts, [tuple(range(n))], mat_dark)
-    rim0, rim1 = [], []
+    rim = []
     for i in range(n):
         a = math.tau * i / n
-        rim0.append(frame(across + r * math.cos(a), z + r * math.sin(a), 0.12))
-        rim1.append(frame(across + (r + 0.16) * math.cos(a), z + (r + 0.16) * math.sin(a), 0.12))
-    m.prism(rim0, rim1, mat_dial)
-    m.add([frame(across + (r - 0.12) * math.cos(math.tau * i / n),
-                 z + (r - 0.12) * math.sin(math.tau * i / n), 0.14) for i in range(n)],
-          [tuple(range(n))], mat_dial)
+        rim.append(frame(across + r * math.cos(a), z + r * math.sin(a), 0.09))
+        rim.append(frame(across + (r + 0.16) * math.cos(a), z + (r + 0.16) * math.sin(a), 0.09))
+    m.add(rim, [(2 * i, 2 * ((i + 1) % n), 2 * ((i + 1) % n) + 1, 2 * i + 1) for i in range(n)],
+          mat_dial)
+    ring = []
+    for i in range(n):
+        a = math.tau * i / n
+        ring.append(frame(across + (r - 0.24) * math.cos(a), z + (r - 0.24) * math.sin(a), 0.14))
+        ring.append(frame(across + (r - 0.13) * math.cos(a), z + (r - 0.13) * math.sin(a), 0.14))
+    m.add(ring, [(2 * i, 2 * ((i + 1) % n), 2 * ((i + 1) % n) + 1, 2 * i + 1) for i in range(n)],
+          mat_dial)
     if lod == 0:
-        m.beam(frame(across, z, 0.17), frame(across, z + r * 0.72, 0.17), 0.09, mat_hand, sides=4)
-        m.beam(frame(across, z, 0.17),
-               frame(across + r * 0.55, z + r * 0.20, 0.17), 0.09, mat_hand, sides=4)
+        for i in range(12):
+            a = math.tau * i / 12
+            px, pz = across + r * 0.80 * math.cos(a), z + r * 0.80 * math.sin(a)
+            sx, sz = 0.06 * math.cos(a), 0.06 * math.sin(a)
+            tx, tz = -0.10 * math.sin(a), 0.10 * math.cos(a)
+            m.add([frame(px - sx - tx, pz - sz - tz, 0.19),
+                   frame(px + sx - tx, pz + sz - tz, 0.19),
+                   frame(px + sx + tx, pz + sz + tz, 0.19),
+                   frame(px - sx + tx, pz - sz + tz, 0.19)],
+                  [(0, 1, 2, 3)], mat_dark)
+        m.beam(frame(across, z, 0.23), frame(across, z + r * 0.72, 0.23), 0.09, mat_hand, sides=4)
+        m.beam(frame(across, z, 0.23),
+               frame(across + r * 0.55, z + r * 0.20, 0.23), 0.09, mat_hand, sides=4)
 
 
 def _buttress(m, u, v_wall, v_far, z_base, z_top, depth, mat_stone, mat_cap, lod):
@@ -193,7 +294,7 @@ def _domed_chapel(m, cu, cv, r, z_eave, dome_h, mat_wall, mat_trim, mat_dome, ma
               cv + r * math.sin(phase + math.tau * i / n), z_eave) for i in range(n)]
     m.prism(lo, hi, mat_wall)
     # Corner pilasters and a moulded cornice/parapet.
-    if lod < 2:
+    if lod == 0:
         for i in range(n):
             a = phase + math.tau * i / n
             _ubox(m, cu + (r - 0.2) * math.cos(a) - 0.34, cu + (r - 0.2) * math.cos(a) + 0.34,
@@ -204,6 +305,28 @@ def _domed_chapel(m, cu, cv, r, z_eave, dome_h, mat_wall, mat_trim, mat_dome, ma
     chi = [_tw(cu + (r + 0.42) * math.cos(phase + math.tau * i / n),
                cv + (r + 0.42) * math.sin(phase + math.tau * i / n), z_eave + 0.25) for i in range(n)]
     m.prism(clo, chi, mat_trim)
+    if lod == 0:
+        # Renaissance attic parapet with obelisk finials on the domed chapels
+        plo = [_tw(cu + (r + 0.44) * math.cos(phase + math.tau * i / n),
+                   cv + (r + 0.44) * math.sin(phase + math.tau * i / n), z_eave + 0.25)
+               for i in range(n)]
+        phi = [_tw(cu + (r + 0.36) * math.cos(phase + math.tau * i / n),
+                   cv + (r + 0.36) * math.sin(phase + math.tau * i / n), z_eave + 1.05)
+               for i in range(n)]
+        m.prism(plo, phi, mat_trim)
+        for i in range(n):
+            a = phase + math.tau * i / n
+            px = cu + (r + 0.40) * math.cos(a)
+            py = cv + (r + 0.40) * math.sin(a)
+            m.block(px, py, z_eave + 1.05, 0.62, 0.62, 0.24, mat_trim)
+            _ulathe(m, px, py, [(z_eave + 1.29, 0.30), (z_eave + 2.05, 0.08)],
+                    6, mat_trim, smooth=True)
+    if lod == 0:
+        # framed pointed chapel windows between the corner pilasters
+        for i in range(n):
+            a = phase + math.tau * (i + 0.5) / n
+            _flat_arch_window(m, _oct_face(cu, cv, a, r), 1.15, z_eave - 6.6,
+                              z_eave - 3.1, mat_void, mat_trim)
     # Smooth hemispherical dark copper dome + raised ribs.
     segs = 18 if lod == 0 else (12 if lod == 1 else 8)
     prof = [(z_eave + 0.2 + dome_h * math.sin(math.pi * 0.46 * k / 6),
@@ -226,19 +349,18 @@ def _domed_chapel(m, cu, cv, r, z_eave, dome_h, mat_wall, mat_trim, mat_dome, ma
 
 
 def build(m, lod):
-    # Authentic Lviv Latin Cathedral palette (lviv_latin/ref_02.jpg, Public Domain):
-    # Warm pale cream-buff stuccoed Gothic masonry, darker stone plinth/buttress caps,
-    # weathered dark grey-green patinated sheet-copper/zinc roofs & side chapel domes,
-    # rich dark verdigris-patinated Baroque tower helmet + gilded cross.
-    plinth = material("Gothic sandstone plinth", (0.20, 0.18, 0.15), 0.94)
-    wall = material("Latin Cathedral cream-buff stucco", (0.38, 0.34, 0.27), 0.88)
-    trim = material("Sandstone Gothic trim", (0.30, 0.27, 0.21), 0.90)
-    roof = material("Weathered dark zinc-copper roof", (0.11, 0.13, 0.13), 0.68, 0.20)
-    copper_dome = material("Patinated copper chapel dome", (0.11, 0.18, 0.15), 0.56, 0.26)
-    helmet_green = material("Baroque verdigris copper helmet", (0.10, 0.22, 0.17), 0.50, 0.30)
-    gold = material("Gilded finial cross", (0.84, 0.65, 0.20), 0.32, 0.72)
+    # Palette capped at <= 0.420 linear RGB (wave 43V cap 0.43): warm weathered
+    # brick-stucco walls, carved limestone trim, dark zinc-slate roofs and a
+    # patinated verdigris Baroque helmet.
+    plinth = material("Gothic sandstone plinth", (0.175, 0.158, 0.130), 0.94)
+    wall = material("Latin Cathedral warm weathered masonry", (0.345, 0.305, 0.248), 0.88)
+    trim = material("Carved limestone trim", (0.408, 0.380, 0.318), 0.90)
+    roof = material("Weathered dark zinc-slate roof", (0.105, 0.122, 0.126), 0.68, 0.20)
+    copper_dome = material("Patinated copper chapel dome", (0.105, 0.172, 0.143), 0.56, 0.26)
+    helmet_green = material("Baroque verdigris copper helmet", (0.093, 0.205, 0.162), 0.50, 0.30)
+    gold = material("Gilded finial and clock trim", (0.420, 0.322, 0.096), 0.32, 0.72)
     void = material("Gothic lancet glazing", (0.045, 0.045, 0.048), 0.48, 0.12, double_sided=True)
-    dial = material("Tower clock dial", (0.62, 0.58, 0.46), 0.82)
+    dial = material("Tower clock dial", (0.400, 0.382, 0.308), 0.82)
     hand = material("Clock hand iron", (0.03, 0.03, 0.035), 0.70, 0.35)
 
     # ------------------------------------------------------------------
@@ -256,13 +378,20 @@ def build(m, lod):
             m.beam(_tw(u, -15.5, 17.9), _tw(u, 0.0, 29.2), 0.10, trim, depth=0.13, sides=4)
             m.beam(_tw(u, 15.5, 17.9), _tw(u, 0.0, 29.2), 0.10, trim, depth=0.13, sides=4)
 
-    # Clerestory buttress pilasters above the chapel roofs on both nave flanks.
+    # Stepped clerestory buttresses above the chapel roofs on both nave flanks.
     if lod < 2:
         for bu in (-27.0, -22.0, -17.0, -12.0, -7.0, -2.0, 3.2):
             for sv in (-1.0, 1.0):
-                _ubox(m, bu - 0.55, bu + 0.55, sv * 15.5, sv * 16.1, 12.8, 17.1, trim)
-                _ubox(m, bu - 0.66, bu + 0.66, sv * 15.5, sv * 16.2, 17.1, 17.5, wall)
-        # Clerestory lancets between the pilasters.
+                if lod == 0:
+                    _ubox(m, bu - 0.58, bu + 0.58, sv * 15.5, sv * 16.55, 12.4, 14.55, trim)
+                    _ubox(m, bu - 0.66, bu + 0.66, sv * 15.5, sv * 16.80, 14.55, 15.0, wall)
+                if lod == 0:
+                    _ubox(m, bu - 0.52, bu + 0.52, sv * 15.5, sv * 16.15, 15.0, 17.1, trim)
+                    _ubox(m, bu - 0.60, bu + 0.60, sv * 15.5, sv * 16.26, 17.1, 17.42, wall)
+                    tri = [(bu - 0.60, 17.42), (bu + 0.60, 17.42), (bu, 18.35)]
+                    m.prism([(u, sv * 15.5, z) for u, z in tri],
+                            [(u, sv * 16.12, z) for u, z in tri], trim)
+        # Clerestory lancets between the buttresses.
         for wu in (-24.5, -19.5, -14.5, -9.5, -4.5):
             for sv in (-1.0, 1.0):
                 _lancet(m, _side_frame(sv * 15.5, 0.0, sv), wu, 13.1, 15.4, 1.7,
@@ -295,14 +424,28 @@ def build(m, lod):
             fz = 23.2 if fv != 0 else 30.8
             _ubox(m, 3.7, 4.5, fv - 0.4, fv + 0.4, fz, fz + 1.5, trim)
 
-    # West entrance portal & Baroque fronton gable at u = -29.0
-    _ubox(m, -33.6, -28.8, -6.5, 4.5, BASE, 11.5, wall)
-    _ugable(m, -33.7, -28.8, -6.6, 4.6, 11.5, 14.5, roof, wall)
-    # Recessed pointed portal frame with archivolt and jamb order.
-    _lancet(m, _end_frame(-33.6, 0.0, -1.0), 0.0, 0.0, 5.2, 5.0, void, trim, lod, tracery=False)
+    # West entrance bay: raised Gothic frontispiece, stepped corner buttresses,
+    # a rose window in the gable and the Baroque portal.
+    _ubox(m, -33.6, -28.8, -6.5, 4.5, BASE, 13.2, wall)
+    _ugable(m, -33.7, -28.8, -6.6, 4.6, 13.2, 20.6, roof, wall)
+    _ubox(m, -33.75, -28.8, -6.7, 4.7, 12.9, 13.5, trim)
+    _rose(m, _end_frame(-33.7, 0.0, -1.0), 0.0, 15.7, 1.6, void, trim, lod)
+    # Recessed pointed portal frame with archivolt and flanking lancets.
+    _lancet(m, _end_frame(-33.6, 0.0, -1.0), 0.0, 0.0, 6.0, 5.0, void, trim, lod,
+            tracery=False)
     if lod < 2:
         for fv in (-5.4, 5.4):
-            _lancet(m, _end_frame(-33.6, 0.0, -1.0), fv, 2.6, 7.4, 1.5, void, trim, lod, tracery=False)
+            _lancet(m, _end_frame(-33.6, 0.0, -1.0), fv, 2.6, 7.4, 1.5, void, trim,
+                    lod, tracery=False)
+    if lod < 2:
+        for sv in (-1.0, 1.0):
+            _ubox(m, -33.9, -33.2, sv * 5.0, sv * 6.6, BASE, 9.4, trim)
+            _ubox(m, -33.98, -33.15, sv * 5.0, sv * 6.7, 9.4, 9.8, wall)
+            _ubox(m, -33.95, -33.25, sv * 5.05, sv * 6.55, 9.8, 13.4, trim)
+            _ubox(m, -34.0, -33.2, sv * 5.05, sv * 6.6, 13.4, 13.7, wall)
+            if lod == 0:
+                pinnacle(m, _tw(-33.55, sv * 5.8)[0], _tw(-33.55, sv * 5.8)[1],
+                         13.7, 0.62, 2.4, trim, lod)
         # Pedestal figures flanking the west portal.
         for fv in (-6.2, 6.2):
             _ubox(m, -33.9, -32.8, fv - 0.7, fv + 0.7, 8.4, 9.6, trim)
@@ -340,12 +483,15 @@ def build(m, lod):
             _ubox(m, bu - 0.85, bu + 0.85, bv - 0.85, bv + 0.85, BASE, 15.8, trim)
             _ubox(m, bu - 0.92, bu + 0.92, bv - 0.92, bv + 0.92, 9.8, 10.4, wall)
             _ugable(m, bu - 0.85, bu + 0.85, bv - 0.85, bv + 0.85, 15.8, 17.0, roof, trim)
+            if lod == 0:
+                pinnacle(m, bu, bv, 17.0, 0.62, 2.5, trim, lod)
         for wu in (7.2, 13.7, 20.2, 24.8):
             for sv in (-1.0, 1.0):
                 _lancet(m, _side_frame(sv * 9.5, 0.0, sv), wu, 3.5, 12.8, 2.2, void, trim, lod)
-        # Apse face lancets (three faces of the polygonal chevet).
-        for fv, fu in ((0.0, 34.8), (-4.5, 33.2), (4.5, 33.2)):
-            _lancet(m, _end_frame(fu, fv, 1.0), 0.0, 3.5, 12.6, 2.4, void, trim, lod)
+        # Apse face lancets, each on its own face of the polygonal chevet.
+        for i in (1, 2, 3):
+            _lancet(m, _wall_frame(choir_pts[i], choir_pts[i + 1]), 0.0, 3.5, 12.6,
+                    2.2, void, trim, lod)
 
     # ------------------------------------------------------------------
     # 3. ATTACHED RENAISSANCE/BAROQUE SIDE CHAPELS & SACRISTIES (matching way/40793095!)
@@ -494,25 +640,34 @@ def build(m, lod):
             path = [ _tw(tu + r * math.cos(a), tv + r * math.sin(a), z) for z, r in helmet_prof ]
             for p, q in zip(path, path[1:]):
                 m.beam(p, q, 0.16, trim, depth=0.18, sides=4)
-    # Open octagonal lantern (55.4..59.5 m)
-    _ulathe(m, tu, tv, [(55.3, 2.05), (55.8, 2.05)], 8, helmet_green, phase=phase, smooth=False)
-    _ulathe(m, tu, tv, [(55.8, 1.65), (59.2, 1.65)], 8, void, phase=phase, smooth=False)
+    # Open octagonal lantern, two stages with a moulded cornice between them
+    _ulathe(m, tu, tv, [(55.3, 2.05), (55.85, 2.05)], 8, helmet_green, phase=phase, smooth=False)
+    _ulathe(m, tu, tv, [(55.85, 1.62), (59.0, 1.62)], 8, void, phase=phase, smooth=False)
     for i in range(8):
         a = phase + math.tau * i / 8.0
-        m.beam(_tw(tu + 1.68 * math.cos(a), tv + 1.68 * math.sin(a), 55.7),
-               _tw(tu + 1.68 * math.cos(a), tv + 1.68 * math.sin(a), 59.3), 0.18, helmet_green, sides=5)
+        m.beam(_tw(tu + 1.68 * math.cos(a), tv + 1.68 * math.sin(a), 55.75),
+               _tw(tu + 1.68 * math.cos(a), tv + 1.68 * math.sin(a), 59.05), 0.18, helmet_green, sides=5)
+    _ulathe(m, tu, tv, [(59.0, 2.02), (59.32, 2.02), (59.38, 1.80)], 8, trim,
+            phase=phase, smooth=False)
+    # second, smaller open lantern stage
+    _ulathe(m, tu, tv, [(59.38, 1.12), (61.25, 1.12)], 8, void, phase=phase, smooth=False)
+    for i in range(8):
+        a = phase + math.tau * i / 8.0
+        m.beam(_tw(tu + 1.20 * math.cos(a), tv + 1.20 * math.sin(a), 59.44),
+               _tw(tu + 1.20 * math.cos(a), tv + 1.20 * math.sin(a), 61.2), 0.14,
+               helmet_green, sides=5)
     # Upper Baroque ogee cap + finial orb + cross to exact 67.0 m
     cap_prof = [
-        (59.2, 2.05),
-        (60.2, 1.90),
-        (61.4, 1.25),
-        (62.5, 0.55),
-        (63.4, 0.18),
+        (61.2, 1.55),
+        (61.9, 1.42),
+        (62.7, 0.98),
+        (63.4, 0.45),
+        (64.0, 0.14),
     ]
     _ulathe(m, tu, tv, cap_prof, 14 if lod == 0 else 8, helmet_green, phase=phase, smooth=True)
-    _ulathe(m, tu, tv, [(63.4, 0.18), (63.7, 0.42), (64.0, 0.16)], 8, gold, smooth=True)
-    m.beam(_tw(tu, tv, 63.9), _tw(tu, tv, 67.0), 0.12, gold, sides=4)
-    m.beam(_tw(tu - 0.85, tv, 65.8), _tw(tu + 0.85, tv, 65.8), 0.11, gold, sides=4)
+    _ulathe(m, tu, tv, [(64.0, 0.16), (64.35, 0.40), (64.7, 0.14)], 8, gold, smooth=True)
+    m.beam(_tw(tu, tv, 64.6), _tw(tu, tv, 67.0), 0.12, gold, sides=4)
+    m.beam(_tw(tu - 0.85, tv, 66.1), _tw(tu + 0.85, tv, 66.1), 0.11, gold, sides=4)
 
 
 if __name__ == "__main__":

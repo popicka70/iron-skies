@@ -171,6 +171,18 @@ def convex_hull(points):
     return lower[:-1] + upper[:-1]
 
 
+def wall_ring(m, ring, z0, z1, mat):
+    """Open vertical band round a clockwise ring (no caps: the courtyard stays open)."""
+    v, f = [], []
+    n = len(ring)
+    for i in range(n):
+        p, q = ring[i], ring[(i + 1) % n]
+        b = len(v)
+        v.extend([(p[0], p[1], z0), (q[0], q[1], z0), (q[0], q[1], z1), (p[0], p[1], z1)])
+        f.append((b, b + 1, b + 2, b + 3))
+    m.add(v, f, mat)
+
+
 def band_walls(m, outer, inner, z0, z1, mat):
     """Closed wall band: outer face on `outer`, inner face on `inner`.
 
@@ -262,6 +274,42 @@ def turret(m, a, cx, cy, radius, top, mat, lod, *, cone=None):
             ring_crown(m, cx, cy, radius - .2, top, mat)
 
 
+def ring_machicolation(m, ring, z, mat, lod, *, pitch=2.6, proj=.42):
+    """Corbel brackets carrying a machicolated parapet along every ring edge."""
+    if lod != 0:
+        return
+    for i in range(len(ring)):
+        ax, ay = ring[i]
+        bx, by = ring[(i + 1) % len(ring)]
+        dx, dy = bx - ax, by - ay
+        length = math.hypot(dx, dy)
+        if length < pitch * .8:
+            continue
+        ux, uy = dx / length, dy / length
+        nx, ny = -uy, ux                      # outward for the clockwise ring
+        count = max(1, round(length / pitch))
+        step = length / count
+        for k in range(count):
+            t = (k + .5) * step
+            cx, cy = ax + ux * t + nx * (proj * .52), ay + uy * t + ny * (proj * .52)
+            m.block(cx, cy, z - proj, .44, .44, proj, mat, top=(.30, .34))
+
+
+def bartizan(m, a, x, y, z0, radius, top, mat, lod, *, cone=None):
+    """Corbelled corner bartizan turret with a crenellated or conical crown."""
+    sides = (10, 8, 6)[lod]
+    a.round_stage(x, y, [(z0 - 1.5, radius * .40), (z0, radius * .95)], mat, sides)
+    a.round_stage(x, y, [(z0, radius * .95), (top - 1.2, radius)], mat, sides)
+    a.round_stage(x, y, [(top - 1.2, radius + .18), (top - .58, radius + .18)],
+                  a.trim, sides)
+    if cone is not None and lod < 2:
+        a.round_stage(x, y, [(top - .58, radius + .06), (cone, .10)], a.copper, sides)
+    else:
+        a.round_stage(x, y, [(top - .58, radius + .06), (top, radius + .06)], mat, sides)
+        if lod < 2:
+            ring_crown(m, x, y, radius - .10, top, mat, 8)
+
+
 def mini_turret(m, a, x, y, radius, top, mat, lod, *, cone=None):
     """Slender crenellated accent turret standing on the eave line."""
     sides = (10, 8, 6)[lod]
@@ -277,17 +325,21 @@ def mini_turret(m, a, x, y, radius, top, mat, lod, *, cone=None):
 
 
 def build(m, lod):
+    # Palette capped at <= 0.418 linear RGB (wave 43V): bright cream/ivory
+    # stucco that never glares white, carved sandstone dressings and dark slate
+    # roofs (the 1871 exterior).
     a = CzechMasonry(m, lod, base=BASE,
-                     stone=(.80, .775, .70), trim=(.70, .60, .44),
-                     roof=(.30, .46, .40))
-    a.copper = material("Verdigris copper roof", (.30, .46, .40), .62, .12,
+                     stone=(.418, .400, .352), trim=(.398, .340, .256),
+                     roof=(.088, .104, .116))
+    a.copper = material("Hluboka dark slate roofs", (.088, .104, .116), .70, .10,
                         double_sided=True)
-    a.shell = material("Hluboka wall shell", (.80, .775, .70), .93,
+    a.shell = material("Hluboka cream stucco shell", (.418, .400, .352), .93,
                        double_sided=True)
+    a.iron = material("Conservatory wrought iron", (.150, .152, .150), .55, .55)
     render, dressing = a.shell, a.trim
-    tan = material("Hluboka shutter panels", (.60, .42, .24), .9)
-    terrace = material("Terrace ashlar", (.46, .43, .37), .95)
-    court = material("Courtyard paving", (.52, .48, .40), .95)
+    tan = material("Hluboka shutter panels", (.372, .262, .152), .9)
+    terrace = material("Terrace ashlar", (.392, .368, .312), .95)
+    court = material("Courtyard paving", (.404, .376, .318), .95)
 
     base_ring = dedupe(RING)
     ring = (base_ring, simplify(base_ring, .8), simplify(base_ring, 2.6))[lod]
@@ -301,12 +353,19 @@ def build(m, lod):
 
     # ---- wall band + pitched roof over an open courtyard -------------------
     band_walls(m, ring, inner, -2, EAVE, a.shell)
+    # battered stone footing / terrace base on the downhill side (the terrain
+    # covers it on the uphill side, so the -12 m footings never read as a
+    # blank wall)
+    foot = offset_ring(ring, .55)
+    wall_ring(m, foot, BASE, 0.55, render)
+    wall_ring(m, offset_ring(ring, .42), 0.55, 0.95, dressing)
     roof_band(m, eave_ring, ridge, inner, EAVE, RISE, a.copper)
 
     # cornice and crenellated parapet at the eave
     m.prism([(x, y, EAVE - .7) for x, y in offset_ring(ring, .3)],
             [(x, y, EAVE + .05) for x, y in offset_ring(ring, .3)], dressing)
     if lod < 2:
+        ring_machicolation(m, offset_ring(ring, .42), EAVE - .72, dressing, lod)
         ring_merlons(m, offset_ring(ring, .3), EAVE + .05, render)
 
     # courtyard floor at grade: a centroid fan over the inner loop keeps the
@@ -348,6 +407,19 @@ def build(m, lod):
                     .8, .8, 31, dressing)
     a.round_stage(tx, ty, [(34, 5.9), (35.6, 5.9)], dressing, tsides)  # corbel
     a.round_stage(tx, ty, [(35.6, 4.7), (46, 4.6)], render, tsides)
+    # moulded string courses and the corbelled machicolation under the crown
+    a.round_stage(tx, ty, [(35.6, 4.78), (36.0, 4.78)], dressing, tsides)
+    a.round_stage(tx, ty, [(44.9, 4.66), (45.2, 4.66)], dressing, tsides)
+    if lod < 2:
+        for i in range(16):
+            ang = math.tau * i / 16 + math.pi / 16
+            m.block(tx + 4.72 * math.cos(ang), ty + 4.72 * math.sin(ang),
+                    44.9, .42, .42, .95, dressing, top=(.30, .30))
+        for i in range(4):
+            ang = math.pi / 4 + math.tau * i / 4
+            a.arch(face(tx + 4.35 * math.cos(ang), ty + 4.35 * math.sin(ang), 0,
+                        math.cos(ang), math.sin(ang)), 0, 38.2, 1.2, 3.0,
+                   pane=a.glass)
     if lod == 0:
         tower_face = face(tx, ty - 4.7, 0, 0, -1)
         a.arch(tower_face, 0, 37.5, 1.5, 3.4)
@@ -362,6 +434,17 @@ def build(m, lod):
             for j in (-1, 1):
                 pinnacle(m, tx + i * 4.4, ty + j * 4.4, 50.6, .9, 3.4,
                          dressing, lod)
+        # four corner bartizan turrets around the watchtower crown
+        for i in range(4):
+            ang = math.pi / 4 + math.tau * i / 4
+            bartizan(m, a, tx + 4.95 * math.cos(ang), ty + 4.95 * math.sin(ang),
+                     45.0, .62, 50.3, render, lod, cone=52.6)
+        # open watch gallery windows on the crown stage
+        for i in range(8):
+            ang = math.tau * i / 8 + math.pi / 8
+            a.arch(face(tx + 4.95 * math.cos(ang), ty + 4.95 * math.sin(ang), 0,
+                        math.cos(ang), math.sin(ang)), 0, 47.9, .95, 2.2,
+                   pane=a.dark)
 
     # ---- west front: gate bay, portal, oriel, coat of arms -----------------
     m.block(-5, -30.5, BASE, 14, 7, 21.5 - BASE, render)
@@ -383,6 +466,54 @@ def build(m, lod):
     if lod == 0:
         for u in (-3.6, 3.6):
             m.block(-5 + u, -34.15, 8.2, 1.5, .35, 2.6, tan)
+
+    # ---- Gothic oriel bays flanking the gate front -------------------------
+    if lod < 2:
+        for ox in (-10.4, 0.4):
+            m.block(ox, -34.0, 7.4, 2.4, 1.0, 1.0, dressing, top=(1.9, .8))
+            m.block(ox, -34.5, 8.4, 2.9, 1.7, 4.9, render)
+            m.block(ox, -34.5, 13.1, 3.4, 2.1, .45, dressing)
+            for nx, ny in ((0, -1), (-1, 0), (1, 0)):
+                a.arch(face(ox + nx * 1.45, -34.5 + ny * .85, 0, nx, ny), 0, 9.0,
+                       1.15, 2.9, pane=a.glass)
+            m.add([(ox - 1.85, -35.7, 13.55), (ox + 1.85, -35.7, 13.55),
+                   (ox + 1.85, -33.3, 13.55), (ox - 1.85, -33.3, 13.55),
+                   (ox - 0.6, -34.5, 15.6), (ox + 0.6, -34.5, 15.6)],
+                  [(0, 1, 5, 4), (1, 2, 5), (2, 3, 4, 5), (3, 0, 4)], a.copper)
+            if lod == 0:
+                m.block(ox, -34.5, 15.5, .34, .34, .9, dressing)
+
+    # ---- courtyard wing and the glazed ironwork conservatory ---------------
+    if lod < 2:
+        a.range(-15, 4, 24, 7.2, 0, 11.2, 16.0, render, roof=a.copper,
+                bay_pitch=4.2)
+        if lod == 0:
+            for px in (-25.0, -19.0, -13.0, -7.0, -1.0):
+                m.block(px, 7.9, 11.2, 1.0, 1.0, 2.2, dressing)
+                m.block(px, 7.9, 13.4, 1.2, 1.2, .22, dressing)
+        # glazed conservatory: stone base, iron posts, glass walls and roof
+        m.block(34, 4, 0, 13.6, 6.8, .85, terrace)
+        m.block(34, 4, .85, 14.0, 7.2, .28, dressing)
+        for px in (27.4, 30.8, 34.0, 37.2, 40.6):
+            for py in (0.8, 7.2):
+                m.block(px, py, 1.13, .26, .26, 4.9, a.iron)
+        for px in (27.4, 40.6):
+            m.block(px, 4.0, 1.13, .26, 6.6, 4.9, a.iron)
+        for nx, ny, span in ((0, -1, 13.4), (0, 1, 13.4), (-1, 0, 6.6), (1, 0, 6.6)):
+            f = face(34 + nx * 6.9, 4 + ny * 3.4, 0, nx, ny)
+            m.add([f(-span / 2, 1.13, .02), f(span / 2, 1.13, .02),
+                   f(span / 2, 5.9, .02), f(-span / 2, 5.9, .02)],
+                  [(0, 1, 2, 3)], a.glass)
+            for k in range(1, 4):
+                fz = 1.13 + 4.77 * k / 4
+                m.beam(f(-span / 2, fz, .06), f(span / 2, fz, .06), .12, a.iron,
+                       sides=4)
+        m.add([(27.3, 0.6, 6.0), (40.7, 0.6, 6.0), (40.7, 7.4, 6.0),
+               (27.3, 7.4, 6.0), (34.0, 4.0, 8.4)],
+              [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], a.glass)
+        m.beam((27.3, 0.6, 6.0), (40.7, 0.6, 6.0), .16, a.iron, sides=4)
+        m.beam((27.3, 7.4, 6.0), (40.7, 7.4, 6.0), .16, a.iron, sides=4)
+        m.beam((34.0, 4.0, 8.35), (34.0, 4.0, 8.4), .16, a.iron, sides=4)
 
     # ---- window bays on the ring's outer front and rear faces --------------
     if lod < 2:

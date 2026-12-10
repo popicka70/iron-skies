@@ -102,11 +102,17 @@ def add_window_row(m, fx, fy, nx, ny, span, z0, wh, count, glass, trim, lod, *, 
 
 def add_tudor_chimney(m, x, y, z0, h, mat, trim, lod):
     """Clustered English Tudor octagonal stone chimney stack (iconic Blore skyline!)."""
-    m.block(x, y, z0, 1.5, 1.0, h * 0.45, mat)
-    for dx in (-0.36, 0.36):
-        section(m, x + dx, y,
-                [(z0 + h * 0.42, 0.26), (z0 + h * 0.90, 0.24),
-                 (z0 + h, 0.33)], trim, (8, 6, 4)[lod])
+    m.block(x, y, z0, 1.95, 1.15, h * 0.52, mat)
+    m.block(x, y, z0 + h * 0.48, 1.74, 0.98, 0.30, trim)
+    m.block(x, y, z0 + h * 0.70, 1.88, 1.12, 0.20, trim)
+    flues = [(-0.44, 0.00), (0.44, 0.00), (0.00, 0.33)]
+    if lod < 2:
+        flues.append((0.00, -0.33))
+    for dx, dy in flues:
+        section(m, x + dx, y + dy,
+                [(z0 + h * 0.50, 0.27), (z0 + h * 0.88, 0.25),
+                 (z0 + h * 0.94, 0.31), (z0 + h, 0.33)],
+                trim, (8, 6, 4)[lod])
 
 
 def add_minaret_turret(m, x, y, z0, shaft_h, r, stone, trim, lod):
@@ -148,18 +154,57 @@ def add_onion_dome_tower(m, x, y, z0, w, shaft_h, dome_h, stone, trim, roof, lod
     ], roof, sides)
 
 
+def _horseshoe_arch(r, zc, n, rscale=1.0, amp=0.0, lobes=9, ogee=0.55):
+    """Alhambra horseshoe outline in (x, z); amp > 0 makes a scalloped soffit."""
+    pts = []
+    for i in range(n + 1):
+        t = i / n
+        ang = math.radians(-18.0 + 216.0 * t)
+        rr = r * rscale * (1.0 + amp * math.sin(lobes * t * math.pi) ** 2)
+        px = rr * math.cos(ang)
+        pz = zc + rr * 1.10 * math.sin(ang)
+        pz += ogee * (1.0 - abs(t - 0.5) * 2.0) ** 3
+        pts.append((px, pz))
+    return pts
+
+
+def add_bartizan(m, x, y, z0, r, h, stone, trim, lod):
+    """Corbelled round Scottish-Baronial bartizan with a crenellated crown."""
+    section(m, x, y, [(z0 - r * 1.9, r * 0.42), (z0 - r * 0.35, r * 0.92),
+                      (z0, r), (z0 + h * 0.62, r)], stone, (12, 8, 6)[lod])
+    m.block(x, y, z0 + h * 0.62, r * 2.25, r * 2.25, 0.28, trim)
+    if lod < 2:
+        for k in range(8):
+            a = math.tau * k / 8.0 + math.pi / 8.0
+            m.block(x + r * 0.92 * math.cos(a), y + r * 0.92 * math.sin(a),
+                    z0 + h * 0.90, r * 0.42, r * 0.42, h * 0.26, trim)
+    m.block(x, y, z0 + h * 0.62, r * 1.55, r * 1.55, 0.30, stone,
+            top=(r * 1.35, r * 1.35))
+
+
 def add_marble_lion(m, x, y, z, side, marble, diabase, lod):
     """Sculpted white Carrara marble lion resting on a dark diabase pedestal."""
-    # Dark diabase pedestal flanking the staircase
-    m.block(x, y, z - 2.0, 2.4, 3.6, 2.9, diabase)
+    # Dark diabase pedestal with a moulded plinth and cap (flanking the stairs)
+    m.block(x, y, z - 2.1, 2.6, 3.8, 3.0, diabase)
+    m.block(x, y, z - 0.2, 2.75, 3.95, 0.22, diabase)
     m.block(x, y, z + 0.9, 2.6, 3.8, 0.25, marble)
-    # Reclining / sitting white marble lion silhouette (gleaming white in ref_00.jpg!)
+    # Reclining white marble lion: haunches, body, chest, mane, head, paws
     zl = z + 1.15
-    m.block(x, y, zl, 1.25, 2.5, 0.95, marble, top=(1.05, 2.2))
-    # Raised chest, mane and head facing downhill (-Y)
-    m.block(x, y - 0.75, zl + 0.55, 1.15, 1.10, 0.95, marble, top=(0.85, 0.85))
+    m.block(x, y + 0.55, zl, 1.20, 1.45, 0.82, marble, top=(1.02, 1.18))
+    m.block(x, y - 0.35, zl - 0.02, 1.10, 1.15, 0.90, marble, top=(0.94, 0.92))
+    m.block(x, y - 0.92, zl + 0.55, 1.06, 1.00, 0.88, marble, top=(0.80, 0.78))
     if lod < 2:
-        m.block(x, y - 1.15, zl + 0.85, 0.78, 0.65, 0.55, marble)
+        # head, muzzle, forepaws and tail
+        m.block(x, y - 1.28, zl + 1.16, 0.80, 0.62, 0.62, marble, top=(0.62, 0.50))
+        m.block(x, y - 1.55, zl + 1.14, 0.52, 0.30, 0.38, marble)
+        for sx in (-1, 1):
+            m.block(x + sx * 0.40, y - 1.28, zl + 0.14, 0.30, 1.05, 0.22, marble)
+        m.block(x, y + 1.10, zl + 0.30, 0.26, 0.72, 0.72, marble)
+        if lod == 0:
+            # mane ridge and a raised tail
+            m.block(x, y - 1.02, zl + 1.02, 0.96, 0.24, 0.72, marble)
+            m.beam((x + side * 0.44, y + 0.92, zl + 0.30),
+                   (x + side * 0.44, y + 0.20, zl + 0.86), 0.20, marble, sides=5)
 
 
 def build_main_building(m, lod, diabase, trim, stucco, roof, iron, glass, dark):
@@ -213,6 +258,27 @@ def build_main_building(m, lod, diabase, trim, stucco, roof, iron, glass, dark):
             m.prism(lo, hi, diabase)
         # Bold carved Moorish archivolt moulding rim around the horseshoe arch
         m.beam(f_s(ax, az, 0.14), f_s(bx, bz, 0.14), 0.34, trim)
+    # Scalloped multifoil inner archivolt and the muqarnas hood of the Alhambra
+    # lobby: two carved stucco orders over a lobed soffit, then corbel rows.
+    if lod < 2:
+        f_n = face(0.0, -13.24, 0.0, 0, -1)
+        n_l = 36 if lod == 0 else 20
+        inner = _horseshoe_arch(r_arch, 5.4, n_l, rscale=0.84, amp=0.06, lobes=11)
+        for a, b in zip(inner, inner[1:]):
+            m.beam(f_n(a[0], a[1], 0.03), f_n(b[0], b[1], 0.03), 0.18, stucco,
+                   depth=0.14, sides=4)
+        if lod == 0:
+            # three corbelled muqarnas rows stepping up inside the niche
+            for rz, rw, nrow in ((0.0, 0.62, 5), (0.95, 0.52, 4), (1.85, 0.42, 3)):
+                for k in range(nrow):
+                    px = (k - (nrow - 1) / 2.0) * (rw + 0.30)
+                    yy = f_n(px, 6.2 + rz, 0.24)[1]
+                    m.block(px, yy, 6.2 + rz, rw, 0.52, 0.42, trim,
+                            top=(rw * 0.76, 0.32))
+        # carved inscription band above the arch on the front face
+        m.block(0.0, -14.60, 10.78, 7.0, 0.32, 0.48, stucco)
+        for i in range(9):
+            m.block(-3.0 + i * 0.75, -14.38, 10.90, 0.34, 0.24, 0.24, trim)
     # Deep dark arched doorway & shadowed inner vault inside the alcove (y = -13.28)
     f_in = face(0.0, -13.28, 0.0, 0, -1)
     m.add([f_in(px * 0.92, pz * 0.94, 0.04) for px, pz in [(-r_arch * 0.78, 0.0), (r_arch * 0.78, 0.0)] + arch_pts],
@@ -270,6 +336,9 @@ def build_main_building(m, lod, diabase, trim, stucco, roof, iron, glass, dark):
     if lod < 2:
         for px, py in ((-17.5, 11.7), (17.5, 11.7), (-17.5, -11.7), (17.5, -11.7)):
             pinnacle(m, px, py, 12.5, 0.8, 2.8, trim, lod)
+        # corbelled Scottish-Baronial bartizans at the four roof corners
+        for px, py in ((-16.0, -10.4), (16.0, -10.4), (-16.0, 10.4), (16.0, 10.4)):
+            add_bartizan(m, px, py, 12.5, 1.05, 3.1, diabase, trim, lod)
 
 
 def build_west_wings_and_clock_tower(m, lod, diabase, trim, roof, glass, dark):
@@ -393,6 +462,28 @@ def build_lion_terrace(m, lod, diabase, trim, marble, terrace_stone, garden_gree
             # Dark Mediterranean garden parterre lawn/hedge inset on each terrace
             m.block(sx * 15.2, ym + 0.3, z_t + 0.02, 13.5, yl - 1.8, 0.35, garden_green)
 
+    # Stepped balustraded cheeks and newel urns flanking the Grand Staircase
+    if lod < 2:
+        for sx in (-1, 1):
+            for i in range(n_tiers):
+                ya = y_s0 + i * dy
+                yb = ya + dy
+                zt = z_s0 + i * dz
+                m.block(sx * 6.45, (ya + yb) / 2.0, zt - 0.1, 0.62, abs(dy) + 0.02,
+                        1.02, trim)
+            for yy, zz in ((y_s0 + 0.5, z_s0 + 1.0), (y_s1 - 0.5, z_s1 + 1.0)):
+                m.block(sx * 6.45, yy, zz - 1.3, 0.92, 0.92, 2.2, trim,
+                        top=(0.70, 0.70))
+                section(m, sx * 6.45, yy, [(zz + 0.9, 0.16), (zz + 1.25, 0.34),
+                                          (zz + 1.85, 0.12)], trim, (8, 6, 4)[lod])
+    # Retaining-wall pilasters and copings on the stepped garden terraces
+    for y0, y1, z_t in ((-29.0, -21.5, -3.2), (-36.5, -29.0, -5.9), (-44.5, -36.5, -8.6)):
+        for sx in (-1, 1):
+            if lod < 2:
+                for yy in (y0 + 1.2, (y0 + y1) / 2.0, y1 - 1.2):
+                    m.block(sx * 23.05, yy, z_t - 5.2, 0.55, 0.75, 5.2, trim)
+                m.block(sx * 23.0, (y0 + y1) / 2.0, z_t - 0.55, 0.85, y1 - y0, 0.42, trim)
+
     # Three pairs of iconic white Carrara marble lions flanking the Grand Staircase!
     # (Upper sitting/roaring pair, middle waking pair, lower sleeping pair — ref_00.jpg)
     for y_lion, z_lion in ((-22.8, -1.4), (-31.5, -4.5), (-40.2, -7.6)):
@@ -401,15 +492,16 @@ def build_lion_terrace(m, lod, diabase, trim, marble, terrace_stone, garden_gree
 
 
 def build(mesh, lod):
-    # Authentic dark greenish-grey Crimean diabase palette (deepened for sunlit game rendering)
-    diabase = material("Alupka greenish diabase", (0.16, 0.18, 0.13), 0.93)
-    trim = material("Carved diabase dressings", (0.26, 0.28, 0.22), 0.87)
-    stucco = material("Moorish iwan carved stone", (0.42, 0.41, 0.34), 0.84)
-    roof = material("Weathered slate metal roof", (0.13, 0.16, 0.14), 0.70, 0.18)
-    iron = material("Verandah cast iron", (0.42, 0.44, 0.42), 0.56, 0.30)
-    marble = material("Carrara marble lions", (0.81, 0.79, 0.75), 0.58)
-    terrace_stone = material("Diabase terrace steps", (0.22, 0.24, 0.19), 0.94)
-    garden_green = material("Alupka terraced greenery", (0.11, 0.19, 0.09), 0.95)
+    # Palette capped at <= 0.420 linear RGB (wave 43V cap 0.43): olive-grey
+    # Crimean diabase ashlar, pale ochre-cream plasterwork, slate/lead roofs.
+    diabase = material("Alupka olive-grey diabase", (0.150, 0.168, 0.132), 0.93)
+    trim = material("Carved diabase dressings", (0.238, 0.258, 0.212), 0.87)
+    stucco = material("Moorish iwan pale ochre plaster", (0.408, 0.392, 0.318), 0.84)
+    roof = material("Weathered slate-lead roof", (0.118, 0.138, 0.146), 0.70, 0.18)
+    iron = material("Verandah cast iron", (0.402, 0.416, 0.402), 0.56, 0.30)
+    marble = material("Carrara marble lions", (0.420, 0.406, 0.372), 0.58)
+    terrace_stone = material("Diabase terrace steps", (0.205, 0.222, 0.178), 0.94)
+    garden_green = material("Alupka terraced greenery", (0.108, 0.178, 0.088), 0.95)
     glass = material("Palace glazing", (0.06, 0.08, 0.09), 0.34, 0.14, double_sided=True)
     dark = material("Iwan and arch shadow", (0.04, 0.045, 0.04), 0.97, double_sided=True)
 
