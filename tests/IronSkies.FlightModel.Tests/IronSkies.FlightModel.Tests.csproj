@@ -81,6 +81,7 @@
     <Compile Include="..\..\game\scripts\World\AirfieldStructureLayout.cs" Link="AirfieldStructureLayout.cs" />
     <Compile Include="..\..\game\scripts\World\AirfieldWeatherSurfaceModel.cs" Link="AirfieldWeatherSurfaceModel.cs" />
     <Compile Include="..\..\game\scripts\World\SkyAtmosphereModel.cs" Link="SkyAtmosphereModel.cs" />
+    <Compile Include="..\..\game\scripts\World\AuroraSkyModel.cs" Link="AuroraSkyModel.cs" />
     <Compile Include="..\..\game\scripts\World\CloudLightingModel.cs" Link="CloudLightingModel.cs" />
     <Compile Include="..\..\game\scripts\World\CloudShadowModel.cs" Link="CloudShadowModel.cs" />
     <Compile Include="..\..\game\scripts\World\WheelContactShadowModel.cs" Link="WheelContactShadowModel.cs" />

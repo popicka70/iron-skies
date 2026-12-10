@@ -36,6 +36,9 @@ internal sealed class WeatherVisualController
     private bool _hasAppliedOnce;
     private bool _wasClearBaseline = true;
     private bool _wasCloudShadowActive;
+    private bool _wasAuroraActive;
+    private bool _hasLastCelestial;
+    private CelestialBodyState _lastCelestial;
     private Vector3 _prevCamPos;
     private bool _hasPrevCamPos;
     private double _lastWindSpeed = double.NaN;
@@ -91,6 +94,7 @@ internal sealed class WeatherVisualController
         _timeOfDayUtcHours = timeOfDayUtcHours;
         _dayOfYear = dayOfYear;
         _lastCelestialSimTime = double.NaN;
+        _hasLastCelestial = false;
         _hasAppliedOnce = false;
     }
 
@@ -128,7 +132,12 @@ internal sealed class WeatherVisualController
         GraphicsQualityPreset currentPreset = GameSettings.GraphicsQuality;
         bool qualityChanged = _lastQualityPreset != currentPreset;
 
+        double observerLatDeg = ResolveObserverLatitudeDeg(sim, origin, globe);
         bool cloudShadowCandidate = sample.TotalCloudCoverage > CloudShadowModel.MinCloudCoverage;
+        bool auroraCandidate = observerLatDeg >= AuroraSkyModel.MinLatitudeDeg
+            && (hasTimeOfDay
+                ? (!_hasLastCelestial || _lastCelestial.SolarElevationDeg < AuroraSkyModel.MaxSunElevationDeg)
+                : _baseSunElevationDeg < AuroraSkyModel.MaxSunElevationDeg);
 
         if (!force
             && _hasAppliedOnce
@@ -137,6 +146,8 @@ internal sealed class WeatherVisualController
             && _wasClearBaseline
             && !cloudShadowCandidate
             && !_wasCloudShadowActive
+            && !auroraCandidate
+            && !_wasAuroraActive
             && !celestialTickDue
             && !qualityChanged)
         {
@@ -150,10 +161,21 @@ internal sealed class WeatherVisualController
 
         if (hasTimeOfDay)
         {
-            _lastCelestialSimTime = simTimeSec;
-            double utcHours = _timeOfDayUtcHours!.Value + simTimeSec / 3600.0;
-            CelestialBodyState celestial = CelestialEphemeris.Evaluate(
-                utcHours, _latitudeDeg, _longitudeDeg, _dayOfYear);
+            CelestialBodyState celestial;
+            if (celestialTickDue || !_hasLastCelestial)
+            {
+                _lastCelestialSimTime = simTimeSec;
+                double utcHours = _timeOfDayUtcHours!.Value + simTimeSec / 3600.0;
+                celestial = CelestialEphemeris.Evaluate(
+                    utcHours, _latitudeDeg, _longitudeDeg, _dayOfYear);
+                _lastCelestial = celestial;
+                _hasLastCelestial = true;
+            }
+            else
+            {
+                celestial = _lastCelestial;
+            }
+
             atmo = SkyAtmosphereModel.Evaluate(in celestial, in visual);
             sunDir = new Vector3(
                 (float)celestial.SunDirX, (float)celestial.SunDirY, (float)celestial.SunDirZ);
@@ -184,6 +206,14 @@ internal sealed class WeatherVisualController
 
             moonIllum = atmo.MoonIllumination;
         }
+
+        AuroraSkyModel.AuroraSkyParams aurora = AuroraSkyModel.Compute(
+            observerLatDeg,
+            atmo.SunElevationDegrees,
+            atmo.OvercastFactor,
+            moonIllum,
+            simTimeSec);
+        AuroraSkyModel.Current = aurora;
 
         bool atmoNeedsUpdate = force
             || !_hasAppliedOnce
@@ -266,6 +296,10 @@ internal sealed class WeatherVisualController
             }
         }
 
+        SkyAtmosphereApplier.ApplyAuroraParameters(
+            _environment.Sky?.SkyMaterial, in aurora, force: force);
+        _wasAuroraActive = aurora.Active;
+
         float cloudBaseM = sample.LowestCloudBaseMslM > 0.0
             ? (float)sample.LowestCloudBaseMslM
             : CloudShadowModel.DefaultCloudBaseMeters;
@@ -316,5 +350,25 @@ internal sealed class WeatherVisualController
                 _environment.FogSkyAffect,
                 _environment.FogAerialPerspective);
         }
+    }
+
+    private double ResolveObserverLatitudeDeg(
+        AircraftSimulator? sim,
+        TerrainOrigin origin,
+        GlobeFlight? globe)
+    {
+        if (globe is not null)
+        {
+            return globe.GeodeticPosition.Latitude / GlobeGeodesy.Degrees;
+        }
+
+        if (origin.Easting != 0.0 || origin.Northing != 0.0)
+        {
+            double east = sim is not null ? origin.Easting + sim.State.Position.X : origin.Easting;
+            double north = sim is not null ? origin.Northing + sim.State.Position.Y : origin.Northing;
+            return GlobeGeodesy.Unproject(east, north).Latitude / GlobeGeodesy.Degrees;
+        }
+
+        return _latitudeDeg;
     }
 }
