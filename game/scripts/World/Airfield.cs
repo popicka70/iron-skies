@@ -46,13 +46,24 @@ public sealed partial class Airfield : Node3D
     private static ShaderMaterial? _nissenCorrugatedMaterial;
     private static ShaderMaterial? _blisterCorrugatedMaterial;
     private static ShaderMaterial? _t2CorrugatedMaterial;
+    private static StandardMaterial3D? _towerGlassNightMaterial;
+    private static StandardMaterial3D? _caravanGlassNightMaterial;
+    private static StandardMaterial3D? _lwCtrlGlassNightMaterial;
+    private static StandardMaterial3D? _hutGlassNightMaterial;
     private static ArrayMesh? _windsockConeMesh;
+    private static ArrayMesh? _flareQuadMesh;
+    private static ArrayMesh? _gooseneckPotMesh;
 
-    // Pre-cached StringName uniform keys so live windsock updates allocate 0 bytes per frame.
+    // Pre-cached StringName uniform keys so live windsock and night flare updates allocate 0 bytes per frame.
     private static readonly StringName ParamWindFill = "wind_fill";
     private static readonly StringName ParamWindSpeedMs = "wind_speed_ms";
     private static readonly StringName ParamWindTurbulence = "wind_turbulence";
     private static readonly StringName ParamWindTime = "wind_time";
+    private static readonly StringName ParamNightFactor = "night_factor";
+    private static readonly StringName ParamFlareTime = "flare_time";
+    private static readonly StringName ParamDistanceScaleGain = "distance_scale_gain";
+    private static readonly StringName ParamMaxDistanceBoostM = "max_distance_boost_m";
+    private static readonly StringName ParamDistanceAttenuation = "distance_attenuation";
 
     private readonly struct WindsockSwivel
     {
@@ -84,6 +95,15 @@ public sealed partial class Airfield : Node3D
     private Func<WeatherPreset?>? _weatherProvider;
     private double _windsockTime;
     private double _globeConvergenceRad;
+    private MultiMeshInstance3D? _nightFlaresMesh;
+    private MultiMeshInstance3D? _nightPotsMesh;
+    private ShaderMaterial? _nightFlareMaterial;
+    private OmniLight3D? _controlBalconyLight;
+    private double _controlBalconyEast;
+    private double _controlBalconyNorth;
+    private double _controlBalconyHeightM;
+    private double _nightTime;
+    private float _lastNightFactor = -1.0f;
 
     // West-side dispersal apron bays (exact multiples of the 10 m runway longitudinal grid
     // so the Runway and Apron meshes share a watertight, zero-overlap seam at x = -22 m).
@@ -227,8 +247,10 @@ public sealed partial class Airfield : Node3D
         {
             BuildProceduralProps(map, active, bays);
         }
-        SetProcess(_windsockSwivels.Count > 0);
+        BuildNightLighting(map, active, bays);
+        SetProcess(_windsockSwivels.Count > 0 || _nightFlaresMesh is not null);
         UpdateWindsocks(0.0);
+        UpdateNightLighting(0.0);
     }
 
     /// <summary>Binds or updates the live weather source driving the animated airfield windsock(s).</summary>
@@ -240,12 +262,15 @@ public sealed partial class Airfield : Node3D
 
     public override void _Process(double delta)
     {
-        if (_windsockSwivels.Count == 0)
+        if (_windsockSwivels.Count > 0)
         {
-            return;
+            UpdateWindsocks(delta);
         }
 
-        UpdateWindsocks(delta);
+        if (_nightFlaresMesh is not null)
+        {
+            UpdateNightLighting(delta);
+        }
     }
 
     private void UpdateWindsocks(double delta)
@@ -341,6 +366,16 @@ public sealed partial class Airfield : Node3D
                 mi.Transform = ProjectLocalTransform(globe, anchor, mi.Transform);
                 globe.Place(mi, _placement.CenterEast, _placement.CenterNorth, exactMesh: true);
             }
+        }
+
+        if (_controlBalconyLight is not null)
+        {
+            globe.Place(
+                _controlBalconyLight,
+                _controlBalconyEast,
+                _controlBalconyNorth,
+                lift: _controlBalconyHeightM,
+                exactMesh: true);
         }
     }
 
@@ -1008,6 +1043,351 @@ public sealed partial class Airfield : Node3D
         GD.Print($"Airfield props: {_placement.Id} ({profile.Id}, {planned.Count} instances in {batchDrawCalls} MultiMesh draws)");
     }
 
+    private void BuildNightLighting(ITerrainSource map, AirfieldSurfaceProfile profile, ApronBay[] bays)
+    {
+        IReadOnlyList<AirfieldNightLightPlacement> planned = AirfieldNightLightingModel.PlanNightLights(
+            profile, _placement.LengthMeters, _placement.WidthMeters, _placement.Id);
+        if (planned.Count == 0)
+        {
+            return;
+        }
+
+        Shader? flareShader = GD.Load<Shader>("res://assets/shaders/airfield_flare.gdshader");
+        if (flareShader is null)
+        {
+            return;
+        }
+
+        EnsureFlareQuadMesh();
+        EnsureGooseneckPotMesh();
+
+        var flareMulti = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseColors = true,
+            UseCustomData = true,
+            InstanceCount = planned.Count,
+            Mesh = _flareQuadMesh,
+        };
+
+        var potTransforms = new List<Transform3D>(planned.Count);
+        Func<double, double, double> heightAt = (e, n) => VisualGroundHeightAt(map, bays, e, n);
+        double headingDeg = _placement.GridHeadingRad * (180.0 / System.Math.PI);
+
+        var potProxySpec = new AirfieldModelSpec(
+            "gooseneck-flare-pot",
+            HalfWidthMeters: 0.25,
+            HalfLengthMeters: 0.25,
+            FootingDepthMeters: 0.12,
+            AirfieldSeatingMode.FollowTerrainSlope,
+            Triangles: 48,
+            MaterialSurfaces: 1,
+            VisibilityRangeEndMeters: 1600f,
+            CastShadows: false,
+            ContactShadowOpacity: 0.0f);
+
+        bool hasControlBalconyLight = false;
+
+        for (int i = 0; i < planned.Count; i++)
+        {
+            AirfieldNightLightPlacement item = planned[i];
+            (double east, double north) = LocalToWorld(item.EastOffset, item.Along);
+            double groundY = VisualGroundHeightAt(map, bays, east, north);
+            double lightY = groundY + item.HeightAboveGroundMeters;
+            float relX = (float)(east - _placement.CenterEast);
+            float relZ = (float)-(north - _placement.CenterNorth);
+
+            flareMulti.SetInstanceTransform(i, new Transform3D(Basis.Identity, new Vector3(relX, (float)lightY, relZ)));
+
+            (Color hue, float kindCode) = item.Kind switch
+            {
+                AirfieldNightLightKind.RunwayGooseneckFlare => (new Color(1.00f, 0.44f, 0.08f, 1.0f), 0.00f),
+                AirfieldNightLightKind.ApproachThresholdGreen => (new Color(0.10f, 1.00f, 0.30f, 1.0f), 0.25f),
+                AirfieldNightLightKind.StopBarRed => (new Color(1.00f, 0.09f, 0.05f, 1.0f), 0.25f),
+                AirfieldNightLightKind.TaxiDispersalBlue => (new Color(0.14f, 0.42f, 1.00f, 1.0f), 0.50f),
+                AirfieldNightLightKind.ControlObstructionBeacon => (new Color(1.00f, 0.08f, 0.05f, 1.0f), 0.75f),
+                AirfieldNightLightKind.ControlWindowGlow => (new Color(1.00f, 0.68f, 0.28f, 1.0f), 1.00f),
+                _ => (new Color(1.00f, 0.74f, 0.36f, 1.0f), 1.00f),
+            };
+
+            flareMulti.SetInstanceColor(i, hue);
+            flareMulti.SetInstanceCustomData(i, new Color(item.SizeMeters, kindCode, item.PhaseSeed, item.Intensity));
+
+            if (item.HasGroundPot)
+            {
+                double worldYawDeg = item.PhaseSeed * 360.0 - headingDeg;
+                AirfieldSeatingResult seat = AirfieldStructureLayout.ComputeSeating(
+                    heightAt, east, north, worldYawDeg, potProxySpec);
+                potTransforms.Add(BuildPlacementTransform(
+                    east - _placement.CenterEast, north - _placement.CenterNorth, worldYawDeg, seat));
+            }
+
+            if (!hasControlBalconyLight && item.Kind == AirfieldNightLightKind.ControlWindowGlow)
+            {
+                hasControlBalconyLight = true;
+                _controlBalconyEast = east;
+                _controlBalconyNorth = north;
+                _controlBalconyHeightM = lightY;
+                _controlBalconyLight = new OmniLight3D
+                {
+                    Name = "AirfieldControlBalconyLight",
+                    Position = new Vector3(relX, (float)lightY, relZ),
+                    LightColor = new Color(1.00f, 0.72f, 0.34f),
+                    LightEnergy = 0.0f,
+                    OmniRange = 12.0f,
+                    OmniAttenuation = 1.6f,
+                    ShadowEnabled = false,
+                    Visible = false,
+                };
+                AddChild(_controlBalconyLight);
+            }
+        }
+
+        _nightFlareMaterial = new ShaderMaterial
+        {
+            Shader = flareShader,
+            RenderPriority = 3,
+        };
+        _nightFlareMaterial.SetShaderParameter(ParamNightFactor, 0.0f);
+        _nightFlareMaterial.SetShaderParameter(ParamFlareTime, 0.0f);
+        _nightFlareMaterial.SetShaderParameter(ParamDistanceScaleGain, 0.0038f);
+        _nightFlareMaterial.SetShaderParameter(ParamMaxDistanceBoostM, 3.4f);
+        _nightFlareMaterial.SetShaderParameter(ParamDistanceAttenuation, 0.00014f);
+
+        _nightFlaresMesh = new MultiMeshInstance3D
+        {
+            Name = "AirfieldNightFlares",
+            Multimesh = flareMulti,
+            MaterialOverride = _nightFlareMaterial,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            VisibilityRangeEnd = 9000.0f,
+            VisibilityRangeEndMargin = 400.0f,
+            VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Self,
+            ExtraCullMargin = 20.0f,
+            Visible = false,
+        };
+        AddChild(_nightFlaresMesh);
+
+        if (potTransforms.Count > 0)
+        {
+            var potMulti = new MultiMesh
+            {
+                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+                InstanceCount = potTransforms.Count,
+                Mesh = _gooseneckPotMesh,
+            };
+            for (int i = 0; i < potTransforms.Count; i++)
+            {
+                potMulti.SetInstanceTransform(i, potTransforms[i]);
+            }
+
+            _nightPotsMesh = new MultiMeshInstance3D
+            {
+                Name = "AirfieldNightFlarePots",
+                Multimesh = potMulti,
+                MaterialOverride = AirfieldPropMeshes.SharedMaterial,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                VisibilityRangeEnd = 900.0f,
+                VisibilityRangeEndMargin = 80.0f,
+                VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Self,
+                Visible = false,
+            };
+            AddChild(_nightPotsMesh);
+        }
+    }
+
+    private void UpdateNightLighting(double delta)
+    {
+        if (_nightFlaresMesh is null || _nightFlareMaterial is null)
+        {
+            return;
+        }
+
+        float sunElev = SkyAtmosphereModel.Current.SunElevationDegrees;
+        AirfieldNightLightFrame frame = AirfieldNightLightingModel.EvaluateFrame(sunElev);
+
+        if (!frame.Active)
+        {
+            if (_lastNightFactor != 0.0f)
+            {
+                _lastNightFactor = 0.0f;
+                _nightFlaresMesh.Visible = false;
+                if (_nightPotsMesh is not null)
+                {
+                    _nightPotsMesh.Visible = false;
+                }
+                if (_controlBalconyLight is not null)
+                {
+                    _controlBalconyLight.Visible = false;
+                    _controlBalconyLight.LightEnergy = 0.0f;
+                }
+                _nightFlareMaterial.SetShaderParameter(ParamNightFactor, 0.0f);
+                ApplyWindowGlowEnergies(0.0f, 0.0f);
+            }
+            return;
+        }
+
+        _nightTime = (_nightTime + delta) % 1000.0;
+        if (!_nightFlaresMesh.Visible)
+        {
+            _nightFlaresMesh.Visible = true;
+        }
+        if (_nightPotsMesh is not null && !_nightPotsMesh.Visible)
+        {
+            _nightPotsMesh.Visible = true;
+        }
+
+        _nightFlareMaterial.SetShaderParameter(ParamFlareTime, (float)_nightTime);
+
+        if (MathF.Abs(frame.NightFactor - _lastNightFactor) > 1e-4f)
+        {
+            _lastNightFactor = frame.NightFactor;
+            _nightFlareMaterial.SetShaderParameter(ParamNightFactor, frame.NightFactor);
+            if (_controlBalconyLight is not null)
+            {
+                _controlBalconyLight.Visible = true;
+                _controlBalconyLight.LightEnergy = frame.BalconyLightEnergy;
+            }
+            ApplyWindowGlowEnergies(frame.TowerWindowEnergy, frame.HutWindowEnergy);
+        }
+    }
+
+    private static void ApplyWindowGlowEnergies(float towerEnergy, float hutEnergy)
+    {
+        if (_towerGlassNightMaterial is not null)
+        {
+            _towerGlassNightMaterial.EmissionEnergyMultiplier = towerEnergy;
+        }
+        if (_caravanGlassNightMaterial is not null)
+        {
+            _caravanGlassNightMaterial.EmissionEnergyMultiplier = towerEnergy * 0.92f;
+        }
+        if (_lwCtrlGlassNightMaterial is not null)
+        {
+            _lwCtrlGlassNightMaterial.EmissionEnergyMultiplier = towerEnergy;
+        }
+        if (_hutGlassNightMaterial is not null)
+        {
+            _hutGlassNightMaterial.EmissionEnergyMultiplier = hutEnergy;
+        }
+    }
+
+    private static void EnsureFlareQuadMesh()
+    {
+        if (_flareQuadMesh is not null)
+        {
+            return;
+        }
+
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        Vector3 n = new(0.0f, 0.0f, 1.0f);
+
+        void Emit(float x, float y, float u, float v)
+        {
+            st.SetNormal(n);
+            st.SetUV(new Vector2(u, v));
+            st.AddVertex(new Vector3(x, y, 0.0f));
+        }
+
+        Emit(-0.5f, -0.5f, 0.0f, 1.0f);
+        Emit(0.5f, -0.5f, 1.0f, 1.0f);
+        Emit(0.5f, 0.5f, 1.0f, 0.0f);
+        Emit(-0.5f, -0.5f, 0.0f, 1.0f);
+        Emit(0.5f, 0.5f, 1.0f, 0.0f);
+        Emit(-0.5f, 0.5f, 0.0f, 0.0f);
+
+        _flareQuadMesh = st.Commit();
+    }
+
+    private static void EnsureGooseneckPotMesh()
+    {
+        if (_gooseneckPotMesh is not null)
+        {
+            return;
+        }
+
+        // Compact 1944 RAF/USAAF cast-iron gooseneck paraffin flare pot (~0.24 m wide, 0.30 m tall,
+        // colour-only attributes compatible with AirfieldPropMeshes.SharedMaterial).
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+
+        var ironBody = new Color(0.055f, 0.052f, 0.048f, 0.85f);
+        var ironSoot = new Color(0.032f, 0.030f, 0.028f, 0.72f);
+        var uvMat = new Vector2(0.84f, 0.25f);
+        var uvMode = new Vector2(0.0f, 0.55f);
+
+        void Emit(Vector3 pos, Vector3 nrm, Color col)
+        {
+            st.SetNormal(nrm);
+            st.SetUV(uvMat);
+            st.SetUV2(uvMode);
+            st.SetColor(col);
+            st.AddVertex(pos);
+        }
+
+        // 1. Squat octagonal paraffin reservoir can (y = -0.06..0.19 m, r = 0.125 m -> 0.105 m)
+        const int sides = 8;
+        const float yBot = -0.06f;
+        const float yTop = 0.19f;
+        const float rBot = 0.130f;
+        const float rTop = 0.108f;
+        for (int i = 0; i < sides; i++)
+        {
+            float a0 = MathF.Tau * i / sides;
+            float a1 = MathF.Tau * (i + 1) / sides;
+            float c0 = MathF.Cos(a0), s0 = MathF.Sin(a0);
+            float c1 = MathF.Cos(a1), s1 = MathF.Sin(a1);
+            var n0 = new Vector3(c0, 0.12f, s0).Normalized();
+            var n1 = new Vector3(c1, 0.12f, s1).Normalized();
+
+            var p00 = new Vector3(rBot * c0, yBot, rBot * s0);
+            var p10 = new Vector3(rBot * c1, yBot, rBot * s1);
+            var p11 = new Vector3(rTop * c1, yTop, rTop * s1);
+            var p01 = new Vector3(rTop * c0, yTop, rTop * s0);
+
+            Emit(p00, n0, ironSoot);
+            Emit(p10, n1, ironSoot);
+            Emit(p11, n1, ironBody);
+            Emit(p00, n0, ironSoot);
+            Emit(p11, n1, ironBody);
+            Emit(p01, n0, ironBody);
+
+            // Top cap triangle
+            Emit(new Vector3(0.0f, yTop + 0.015f, 0.0f), Vector3.Up, ironBody);
+            Emit(p01, Vector3.Up, ironBody);
+            Emit(p11, Vector3.Up, ironBody);
+        }
+
+        // 2. Angled gooseneck wick spout rising from (0, 0.19, 0.02) to burner mouth (0, 0.31, -0.03)
+        const int spoutSides = 6;
+        Vector3 sA = new(0.0f, 0.18f, 0.02f);
+        Vector3 sB = new(0.0f, 0.30f, -0.02f);
+        for (int i = 0; i < spoutSides; i++)
+        {
+            float a0 = MathF.Tau * i / spoutSides;
+            float a1 = MathF.Tau * (i + 1) / spoutSides;
+            float c0 = MathF.Cos(a0), s0 = MathF.Sin(a0);
+            float c1 = MathF.Cos(a1), s1 = MathF.Sin(a1);
+            var n0 = new Vector3(c0, 0.0f, s0);
+            var n1 = new Vector3(c1, 0.0f, s1);
+
+            var p00 = sA + new Vector3(0.036f * c0, 0.0f, 0.036f * s0);
+            var p10 = sA + new Vector3(0.036f * c1, 0.0f, 0.036f * s1);
+            var p11 = sB + new Vector3(0.028f * c1, 0.0f, 0.028f * s1);
+            var p01 = sB + new Vector3(0.028f * c0, 0.0f, 0.028f * s0);
+
+            Emit(p00, n0, ironBody);
+            Emit(p10, n1, ironBody);
+            Emit(p11, n1, ironSoot);
+            Emit(p00, n0, ironBody);
+            Emit(p11, n1, ironSoot);
+            Emit(p01, n0, ironSoot);
+        }
+
+        _gooseneckPotMesh = st.Commit();
+    }
+
     private static Transform3D BuildPlacementTransform(
         double east, double north, double yawDeg, AirfieldSeatingResult seat)
     {
@@ -1179,9 +1559,49 @@ public sealed partial class Airfield : Node3D
 
                 copy.SurfaceSetMaterial(s, _t2CorrugatedMaterial);
             }
+            else if (matName.StartsWith("TowerGlass", StringComparison.OrdinalIgnoreCase))
+            {
+                _towerGlassNightMaterial ??= CreateNightWindowMaterial(
+                    copy.SurfaceGetMaterial(s), new Color(1.0f, 0.72f, 0.34f));
+                copy.SurfaceSetMaterial(s, _towerGlassNightMaterial);
+            }
+            else if (matName.StartsWith("CaravanGlass", StringComparison.OrdinalIgnoreCase))
+            {
+                _caravanGlassNightMaterial ??= CreateNightWindowMaterial(
+                    copy.SurfaceGetMaterial(s), new Color(1.0f, 0.70f, 0.32f));
+                copy.SurfaceSetMaterial(s, _caravanGlassNightMaterial);
+            }
+            else if (matName.StartsWith("LwCtrlGlass", StringComparison.OrdinalIgnoreCase))
+            {
+                _lwCtrlGlassNightMaterial ??= CreateNightWindowMaterial(
+                    copy.SurfaceGetMaterial(s), new Color(1.0f, 0.72f, 0.34f));
+                copy.SurfaceSetMaterial(s, _lwCtrlGlassNightMaterial);
+            }
+            else if (matName.StartsWith("HutGlass", StringComparison.OrdinalIgnoreCase))
+            {
+                _hutGlassNightMaterial ??= CreateNightWindowMaterial(
+                    copy.SurfaceGetMaterial(s), new Color(1.0f, 0.64f, 0.24f));
+                copy.SurfaceSetMaterial(s, _hutGlassNightMaterial);
+            }
         }
 
         return copy;
+    }
+
+    private static StandardMaterial3D CreateNightWindowMaterial(Material? source, Color emissionTint)
+    {
+        StandardMaterial3D mat = source is StandardMaterial3D src
+            ? (StandardMaterial3D)src.Duplicate()
+            : new StandardMaterial3D
+            {
+                AlbedoColor = new Color(0.14f, 0.18f, 0.20f, 1.0f),
+                Roughness = 0.22f,
+                Metallic = 0.10f,
+            };
+        mat.EmissionEnabled = true;
+        mat.Emission = emissionTint;
+        mat.EmissionEnergyMultiplier = 0.0f;
+        return mat;
     }
 
     private static bool IsCustomShaderSurface(string? matName)
@@ -1197,7 +1617,11 @@ public sealed partial class Airfield : Node3D
             || matName.StartsWith("PenEarth", StringComparison.OrdinalIgnoreCase)
             || matName.StartsWith("NissenIron", StringComparison.OrdinalIgnoreCase)
             || matName.StartsWith("BlisterSteel", StringComparison.OrdinalIgnoreCase)
-            || matName.StartsWith("T2Cladding", StringComparison.OrdinalIgnoreCase);
+            || matName.StartsWith("T2Cladding", StringComparison.OrdinalIgnoreCase)
+            || matName.StartsWith("TowerGlass", StringComparison.OrdinalIgnoreCase)
+            || matName.StartsWith("CaravanGlass", StringComparison.OrdinalIgnoreCase)
+            || matName.StartsWith("LwCtrlGlass", StringComparison.OrdinalIgnoreCase)
+            || matName.StartsWith("HutGlass", StringComparison.OrdinalIgnoreCase);
     }
 
     private static Mesh? FindFirstMesh(Node node)

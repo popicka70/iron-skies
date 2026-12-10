@@ -1035,4 +1035,320 @@ public static class FleetExhaustAndPropModel
             ? new Vec3F(v.X / len, v.Y / len, v.Z / len)
             : new Vec3F(0.0f, 0.0f, 1.0f);
     }
+
+    // -------------------------------------------------------------------------
+    // Fleet-wide aircraft navigation lights (Port RED, Starboard GREEN, Tail WHITE)
+    // and player gear-down landing light (SpotLight3D + forward lens flare).
+    // Pure, engine-free, 0 B steady-state allocation.
+    // -------------------------------------------------------------------------
+
+    /// <summary>Solar elevation (deg) at or above which aircraft nav lights stay strictly off.</summary>
+    public const float NavLightTwilightStartDeg = 5.0f;
+
+    /// <summary>Solar elevation (deg) at or below which aircraft nav lights reach full intensity.</summary>
+    public const float NavLightFullNightDeg = -5.0f;
+
+    /// <summary>Minimum gear extension required before the landing light begins illuminating.</summary>
+    public const double LandingLightGearThreshold = 0.70;
+
+    /// <summary>Gear extension at which the landing light reaches full extension gain.</summary>
+    public const double LandingLightGearFull = 0.95;
+
+    /// <summary>Solar elevation (deg) at or above which the landing light remains strictly off.</summary>
+    public const float LandingLightSunStartDeg = 3.0f;
+
+    /// <summary>Solar elevation (deg) at or below which the landing light reaches full night gain.</summary>
+    public const float LandingLightSunFullDeg = -4.0f;
+
+    public static readonly RgbF NavPortRedColor = new(1.00f, 0.08f, 0.04f);
+    public static readonly RgbF NavStarboardGreenColor = new(0.06f, 1.00f, 0.30f);
+    public static readonly RgbF NavTailWhiteColor = new(1.00f, 0.95f, 0.82f);
+    public static readonly RgbF LandingLightWarmWhiteColor = new(1.00f, 0.92f, 0.74f);
+
+    public readonly record struct NavLightAnchors(
+        Vec3F PortPosition,
+        Vec3F StarboardPosition,
+        Vec3F TailPosition,
+        Vec3F LandingLightPosition,
+        float BulbRadiusM,
+        float HaloDiameterM,
+        float LandingLightPitchDeg,
+        float LandingLightRangeM,
+        float LandingLightAngleDeg);
+
+    public readonly record struct NavAndLandingLightState(
+        bool NavVisible,
+        float NavIntensity,
+        bool LandingLightVisible,
+        float LandingLightFactor,
+        float LandingSpotEnergy);
+
+    /// <summary>
+    /// Smooth C1 dusk/night navigation-light activation curve: exact <c>0.0</c> at
+    /// <c>sunElevationDegrees &gt;= +5°</c> (midday invariant), ramping monotonically to
+    /// <c>1.0</c> at <c>&lt;= -5°</c>. Zero allocations.
+    /// </summary>
+    public static float ComputeNavLightFactor(float sunElevationDegrees)
+    {
+        if (!float.IsFinite(sunElevationDegrees) || sunElevationDegrees >= NavLightTwilightStartDeg)
+        {
+            return 0.0f;
+        }
+
+        if (sunElevationDegrees <= NavLightFullNightDeg)
+        {
+            return 1.0f;
+        }
+
+        float t = (NavLightTwilightStartDeg - sunElevationDegrees)
+            / (NavLightTwilightStartDeg - NavLightFullNightDeg);
+        return t * t * (3.0f - 2.0f * t);
+    }
+
+    /// <summary>
+    /// Smooth gear-down &amp; low-sun landing-light activation factor: strictly <c>0.0</c>
+    /// whenever <c>gearPosition &lt;= 0.70</c> or <c>sunElevationDegrees &gt;= 3.0°</c>.
+    /// Zero allocations.
+    /// </summary>
+    public static float ComputeLandingLightFactor(double gearPosition, float sunElevationDegrees)
+    {
+        if (!double.IsFinite(gearPosition) || gearPosition <= LandingLightGearThreshold
+            || !float.IsFinite(sunElevationDegrees) || sunElevationDegrees >= LandingLightSunStartDeg)
+        {
+            return 0.0f;
+        }
+
+        float tg = (float)Math.Clamp(
+            (gearPosition - LandingLightGearThreshold) / (LandingLightGearFull - LandingLightGearThreshold),
+            0.0, 1.0);
+        float gearSmooth = tg * tg * (3.0f - 2.0f * tg);
+
+        float ts = Math.Clamp(
+            (LandingLightSunStartDeg - sunElevationDegrees) / (LandingLightSunStartDeg - LandingLightSunFullDeg),
+            0.0f, 1.0f);
+        float sunSmooth = ts * ts * (3.0f - 2.0f * ts);
+
+        return gearSmooth * sunSmooth;
+    }
+
+    /// <summary>
+    /// Evaluates per-frame aircraft navigation-light and player landing-light state with 0 B allocation.
+    /// </summary>
+    public static NavAndLandingLightState EvaluateNavAndLandingLights(
+        float sunElevationDegrees,
+        double gearPosition,
+        bool isPlayerAircraft)
+    {
+        float nav = ComputeNavLightFactor(sunElevationDegrees);
+        float landing = isPlayerAircraft ? ComputeLandingLightFactor(gearPosition, sunElevationDegrees) : 0.0f;
+        return new NavAndLandingLightState(
+            NavVisible: nav > 0.0f,
+            NavIntensity: nav,
+            LandingLightVisible: landing > 0.0f,
+            LandingLightFactor: landing,
+            LandingSpotEnergy: 30.0f * landing);
+    }
+
+    /// <summary>
+    /// Returns the GLB-verified canonical port/starboard/tail navigation-light and landing-light
+    /// anchors for all 26 aircraft (Godot local metres: +X starboard, +Y up, -Z forward).
+    /// </summary>
+    public static bool TryGetCanonicalNavLightAnchors(string aircraftId, out NavLightAnchors anchors)
+    {
+        switch (aircraftId)
+        {
+            // Single-engine fighters (taildraggers: -11.0 deg landing beam pitch)
+            case "spitfire-mk9":
+                anchors = new(new(-5.500f, 0.266f, -1.494f), new(5.500f, 0.266f, -1.494f), new(0.0f, 0.422f, 5.137f),
+                    new(-2.350f, -0.220f, -1.680f), 0.032f, 0.52f, -11.5f, 175.0f, 33.0f);
+                return true;
+            case "spitfire-mk14":
+                anchors = new(new(-5.500f, 0.186f, -1.748f), new(5.500f, 0.186f, -1.748f), new(0.0f, 0.420f, 5.095f),
+                    new(-2.350f, -0.240f, -1.880f), 0.032f, 0.52f, -11.5f, 175.0f, 33.0f);
+                return true;
+            case "p51d-25":
+                anchors = new(new(-5.625f, -0.212f, -1.360f), new(5.625f, -0.212f, -1.360f), new(0.0f, 0.100f, 5.090f),
+                    new(-2.450f, -0.520f, -1.720f), 0.032f, 0.52f, -11.0f, 175.0f, 33.0f);
+                return true;
+            case "p47d-25":
+                anchors = new(new(-6.170f, -0.407f, -1.182f), new(6.170f, -0.407f, -1.182f), new(0.0f, -0.350f, 6.480f),
+                    new(-4.250f, -0.580f, -1.550f), 0.034f, 0.54f, -11.0f, 175.0f, 33.0f);
+                return true;
+            case "tempest-v":
+                anchors = new(new(-6.220f, -0.390f, -1.750f), new(6.220f, -0.390f, -1.750f), new(0.0f, 0.159f, 5.650f),
+                    new(-2.850f, -0.520f, -2.020f), 0.034f, 0.54f, -11.0f, 175.0f, 33.0f);
+                return true;
+            case "typhoon-1b":
+                anchors = new(new(-6.280f, -0.161f, -1.963f), new(6.280f, -0.161f, -1.963f), new(0.0f, 0.161f, 5.325f),
+                    new(-2.850f, -0.360f, -2.180f), 0.034f, 0.54f, -11.0f, 175.0f, 33.0f);
+                return true;
+            case "bf109-g6":
+                anchors = new(new(-4.910f, 0.210f, -0.720f), new(4.910f, 0.210f, -0.720f), new(0.0f, 0.443f, 5.352f),
+                    new(-2.300f, -0.100f, -1.150f), 0.030f, 0.50f, -11.5f, 165.0f, 32.0f);
+                return true;
+            case "bf109-k4":
+                anchors = new(new(-4.910f, 0.210f, -0.720f), new(4.910f, 0.210f, -0.720f), new(0.0f, 0.445f, 5.417f),
+                    new(-2.300f, -0.100f, -1.150f), 0.030f, 0.50f, -11.5f, 165.0f, 32.0f);
+                return true;
+            case "fw190-a8":
+                anchors = new(new(-5.213f, 0.131f, -1.289f), new(5.213f, 0.131f, -1.289f), new(0.0f, 0.530f, 5.080f),
+                    new(-2.550f, -0.120f, -1.580f), 0.031f, 0.52f, -11.5f, 170.0f, 32.0f);
+                return true;
+            case "fw190-d9":
+                anchors = new(new(-5.209f, 0.151f, -1.068f), new(5.209f, 0.151f, -1.068f), new(0.0f, 0.460f, 5.842f),
+                    new(-2.550f, -0.100f, -1.380f), 0.031f, 0.52f, -11.5f, 170.0f, 32.0f);
+                return true;
+
+            // Twin-engine fighters, bombers & transports
+            case "bf110-g4":
+                anchors = new(new(-8.095f, 0.653f, -0.216f), new(8.095f, 0.653f, -0.216f), new(0.0f, 0.560f, 8.028f),
+                    new(-4.350f, 0.482f, -1.049f), 0.038f, 0.62f, -10.5f, 185.0f, 32.0f);
+                return true;
+            case "mosquito-fb6":
+                anchors = new(new(-8.220f, 0.430f, -0.500f), new(8.220f, 0.430f, -0.500f), new(0.0f, 0.440f, 8.810f),
+                    new(-4.150f, 0.180f, -1.180f), 0.038f, 0.62f, -10.5f, 185.0f, 32.0f);
+                return true;
+            case "p38j":
+                anchors = new(new(-7.860f, 0.780f, 0.303f), new(7.860f, 0.780f, 0.303f), new(0.0f, 0.850f, 7.740f),
+                    new(-3.900f, 0.500f, -0.480f), 0.038f, 0.62f, -6.5f, 185.0f, 32.0f);
+                return true;
+            case "a20g":
+                anchors = new(new(-9.307f, 1.316f, -0.170f), new(9.307f, 1.316f, -0.170f), new(0.0f, 0.800f, 9.280f),
+                    new(-4.100f, 0.920f, -0.820f), 0.040f, 0.66f, -6.5f, 190.0f, 32.0f);
+                return true;
+            case "b25j":
+                anchors = new(new(-10.250f, 0.124f, 0.339f), new(10.250f, 0.124f, 0.339f), new(0.0f, 0.586f, 10.300f),
+                    new(-4.650f, 0.080f, -0.780f), 0.042f, 0.70f, -6.5f, 195.0f, 32.0f);
+                return true;
+            case "b26b":
+                anchors = new(new(-10.760f, 0.127f, 0.963f), new(10.760f, 0.127f, 0.963f), new(0.0f, 0.117f, 10.980f),
+                    new(-5.450f, 0.060f, -0.350f), 0.042f, 0.70f, -6.5f, 195.0f, 32.0f);
+                return true;
+            case "c47":
+                anchors = new(new(-14.475f, 0.478f, 1.957f), new(14.475f, 0.478f, 1.957f), new(0.0f, 0.220f, 12.390f),
+                    new(-5.200f, -0.220f, -1.250f), 0.046f, 0.76f, -10.0f, 205.0f, 34.0f);
+                return true;
+            case "he111-h16":
+                anchors = new(new(-11.160f, 0.139f, 0.333f), new(11.160f, 0.139f, 0.333f), new(0.0f, 0.440f, 11.355f),
+                    new(-4.950f, -0.140f, -1.150f), 0.042f, 0.70f, -10.0f, 195.0f, 32.0f);
+                return true;
+            case "ju88-a4":
+                anchors = new(new(-10.024f, 1.686f, 0.597f), new(10.024f, 1.686f, 0.597f), new(0.0f, 1.480f, 10.340f),
+                    new(-4.650f, 1.150f, -0.820f), 0.042f, 0.70f, -10.0f, 195.0f, 32.0f);
+                return true;
+            case "ju52-3m":
+                anchors = new(new(-14.545f, 0.643f, 0.575f), new(14.545f, 0.643f, 0.575f), new(0.0f, 0.180f, 13.860f),
+                    new(-6.100f, -0.150f, -0.950f), 0.046f, 0.76f, -10.0f, 200.0f, 34.0f);
+                return true;
+
+            // Quad-engine heavy bombers
+            case "b17g":
+                anchors = new(new(-15.710f, 0.385f, 1.247f), new(15.710f, 0.385f, 1.247f), new(0.0f, -0.680f, 16.443f),
+                    new(-5.150f, -0.350f, -2.050f), 0.050f, 0.82f, -10.0f, 220.0f, 34.0f);
+                return true;
+            case "b24j":
+                anchors = new(new(-16.680f, 1.233f, 0.117f), new(16.680f, 1.233f, 0.117f), new(0.0f, 0.740f, 12.210f),
+                    new(-5.650f, 0.850f, -1.450f), 0.050f, 0.82f, -6.5f, 220.0f, 34.0f);
+                return true;
+            case "halifax-b3":
+                anchors = new(new(-15.760f, 0.759f, 0.965f), new(15.760f, 0.759f, 0.965f), new(0.0f, 1.155f, 13.540f),
+                    new(-5.800f, 0.050f, -1.750f), 0.050f, 0.82f, -10.0f, 220.0f, 34.0f);
+                return true;
+            case "lancaster-b1":
+                anchors = new(new(-15.425f, 1.278f, 0.554f), new(15.425f, 1.278f, 0.554f), new(0.0f, 0.200f, 13.931f),
+                    new(-5.600f, 0.250f, -1.850f), 0.050f, 0.82f, -10.0f, 220.0f, 34.0f);
+                return true;
+
+            // Twin axial turbojets (tricycle gear: -6.5 deg landing beam pitch)
+            case "me262-a1a":
+                anchors = new(new(-6.300f, -0.161f, 1.085f), new(6.300f, -0.161f, 1.085f), new(0.0f, -0.264f, 6.612f),
+                    new(-3.250f, -0.380f, -0.250f), 0.034f, 0.56f, -6.5f, 185.0f, 31.0f);
+                return true;
+            case "ar234-b2":
+                anchors = new(new(-7.160f, 0.335f, 0.338f), new(7.160f, 0.335f, 0.338f), new(0.0f, 0.386f, 7.510f),
+                    new(-3.350f, 0.050f, -0.650f), 0.036f, 0.58f, -6.5f, 185.0f, 31.0f);
+                return true;
+
+            default:
+                anchors = default;
+                return false;
+        }
+    }
+
+    /// <summary>
+    /// Resolves navigation-light and landing-light anchors in Godot local coordinates,
+    /// preferring explicit GLB lens node/surface measurements when valid, falling back
+    /// to verified per-aircraft canonical anchors, and finally to data-driven airframe
+    /// bounds / <c>AircraftDefinition</c> wingspan and length.
+    /// </summary>
+    public static NavLightAnchors ResolveNavLightAnchors(
+        string aircraftId,
+        Vec3F? measuredPort = null,
+        Vec3F? measuredStarboard = null,
+        Vec3F? measuredTail = null,
+        Vec3F? measuredLanding = null,
+        float boundsWingtipX = 0.0f,
+        float boundsWingtipY = 0.0f,
+        float boundsWingtipZ = 0.0f,
+        float boundsTailY = 0.0f,
+        float boundsMaxZ = 0.0f,
+        float boundsMinZ = 0.0f,
+        double wingspanMeters = 0.0,
+        double lengthMeters = 0.0)
+    {
+        bool hasCanonical = TryGetCanonicalNavLightAnchors(aircraftId, out NavLightAnchors fallback);
+        if (!hasCanonical)
+        {
+            float halfSpan = float.IsFinite(boundsWingtipX) && boundsWingtipX > 1.0f
+                ? boundsWingtipX
+                : (double.IsFinite(wingspanMeters) && wingspanMeters > 2.0 ? (float)(wingspanMeters * 0.5) : 5.6f);
+            float tipY = float.IsFinite(boundsWingtipY) ? boundsWingtipY : 0.15f;
+            float tipZ = float.IsFinite(boundsWingtipZ) && boundsWingtipX > 1.0f ? boundsWingtipZ : -0.6f;
+            float tailZ = float.IsFinite(boundsMaxZ) && boundsMaxZ > 2.0f
+                ? boundsMaxZ
+                : (double.IsFinite(lengthMeters) && lengthMeters > 3.0 ? (float)(lengthMeters * 0.56) : 5.2f);
+            float tailY = float.IsFinite(boundsTailY) ? boundsTailY : 0.35f;
+            float noseZ = float.IsFinite(boundsMinZ) && boundsMinZ < -1.0f
+                ? boundsMinZ
+                : (double.IsFinite(lengthMeters) && lengthMeters > 3.0 ? -(float)(lengthMeters * 0.44) : -4.2f);
+            float spanScale = Math.Clamp(halfSpan / 5.6f, 0.85f, 1.75f);
+
+            fallback = new NavLightAnchors(
+                PortPosition: new(-halfSpan, tipY, tipZ),
+                StarboardPosition: new(halfSpan, tipY, tipZ),
+                TailPosition: new(0.0f, tailY, tailZ),
+                LandingLightPosition: new(-halfSpan * 0.44f, tipY - 0.18f, noseZ * 0.36f),
+                BulbRadiusM: 0.036f * MathF.Sqrt(spanScale),
+                HaloDiameterM: 0.90f * MathF.Sqrt(spanScale),
+                LandingLightPitchDeg: -10.0f,
+                LandingLightRangeM: 155.0f + (spanScale - 1.0f) * 60.0f,
+                LandingLightAngleDeg: 30.0f);
+        }
+
+        Vec3F port = measuredPort is { } mp && IsValidVec3(mp) && mp.X < -1.0f
+            ? mp
+            : fallback.PortPosition;
+        Vec3F stbd = measuredStarboard is { } ms && IsValidVec3(ms) && ms.X > 1.0f
+            ? ms
+            : fallback.StarboardPosition;
+        Vec3F tail = measuredTail is { } mt && IsValidVec3(mt) && mt.Z > 2.0f && MathF.Abs(mt.X) < 1.2f
+            ? mt
+            : fallback.TailPosition;
+        Vec3F landing = measuredLanding is { } ml && IsValidVec3(ml) && ml.Z < 2.0f
+            ? ml
+            : fallback.LandingLightPosition;
+
+        return fallback with
+        {
+            PortPosition = port,
+            StarboardPosition = stbd,
+            TailPosition = tail,
+            LandingLightPosition = landing,
+        };
+    }
+
+    private static bool IsValidVec3(Vec3F v) =>
+        float.IsFinite(v.X)
+        && float.IsFinite(v.Y)
+        && float.IsFinite(v.Z);
 }
