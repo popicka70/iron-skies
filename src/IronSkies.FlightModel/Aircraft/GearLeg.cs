@@ -41,6 +41,30 @@ public sealed class GearLeg
     /// </summary>
     public double ReboundDampingMultiplier { get; init; } = 1.0;
 
+    /// <summary>
+    /// Optional strut vertical limit load factor (multiples of static leg weight).
+    /// 0 (default) derives a calibrated limit from the leg's oleo/spring geometry.
+    /// </summary>
+    public double LimitLoadFactor { get; init; }
+
+    /// <summary>
+    /// Optional strut vertical ultimate load factor above which the leg collapses
+    /// (multiples of static leg weight). 0 (default) derives 1.5x limit / calibrated ultimate.
+    /// </summary>
+    public double UltimateLoadFactor { get; init; }
+
+    /// <summary>
+    /// Optional maximum lateral side-load factor before strut collapse
+    /// (multiples of static leg weight). 0 (default) derives 0.65x ultimate vertical load.
+    /// </summary>
+    public double MaxSideLoadFactor { get; init; }
+
+    /// <summary>
+    /// Optional maximum gear-extended landing speed VLE (m/s) before touchdown overload collapse.
+    /// 0 (default) derives VLE from the aircraft's flapped stall speed.
+    /// </summary>
+    public double MaxLandingSpeedMs { get; init; }
+
     public void Validate(string aircraftId, int index)
     {
         if (ContactBody.Z <= 0.0)
@@ -62,6 +86,15 @@ public sealed class GearLeg
         {
             throw new InvalidOperationException(
                 $"{aircraftId}: gear leg {index} reboundDampingMultiplier must be finite and in [0, 10].");
+        }
+
+        if (!double.IsFinite(LimitLoadFactor) || LimitLoadFactor < 0.0
+            || !double.IsFinite(UltimateLoadFactor) || UltimateLoadFactor < 0.0
+            || !double.IsFinite(MaxSideLoadFactor) || MaxSideLoadFactor < 0.0
+            || !double.IsFinite(MaxLandingSpeedMs) || MaxLandingSpeedMs < 0.0)
+        {
+            throw new InvalidOperationException(
+                $"{aircraftId}: gear leg {index} structural load/speed limits must be finite and non-negative.");
         }
     }
 }

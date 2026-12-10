@@ -40,26 +40,47 @@ public static class GroundContactScenarios
         double PeakTotalGearLoadW,
         double PeakStrokePercent,
         double HealthAfter,
-        bool Crashed);
+        bool Crashed,
+        bool AnyGearCollapsed = false,
+        CrashCause CrashCause = CrashCause.None);
 
     public readonly record struct TerrainImpactResult(
         double FinalSpeedMs,
         double PeakTotalGearLoadW,
         double FinalHealth,
         bool Crashed,
-        bool OnGroundEver);
+        bool OnGroundEver,
+        CrashCause CrashCause = CrashCause.None);
 
     public readonly record struct BellyLandingResult(
         double SlideDistanceMeters,
         double FinalSpeedMs,
         double FinalHealth,
         bool Crashed,
-        bool OnGroundEver);
+        bool OnGroundEver,
+        bool PropellerStruck = false,
+        CrashCause CrashCause = CrashCause.None);
 
     public readonly record struct GroundRollResult(
         double HeadingChangeDeg,
         double FinalSpeedMs,
         double MaxBankDeg,
+        bool Crashed,
+        bool WingtipStruck = false,
+        bool AnyGearCollapsed = false);
+
+    public readonly record struct FastBounceResult(
+        bool TouchedDown,
+        double MaxReboundHeightMeters,
+        double HealthAfter,
+        bool Crashed,
+        bool AnyGearCollapsed);
+
+    public readonly record struct WingtipScrapeResult(
+        bool WingtipStruck,
+        double HeadingChangeDeg,
+        double MaxYawRateDegS,
+        double HealthAfter,
         bool Crashed);
 
     public static AircraftDefinition LoadAircraft(string id) =>
@@ -203,7 +224,9 @@ public static class GroundContactScenarios
             peakLoadW,
             peakStrokePct,
             sim.Health,
-            sim.Crashed);
+            sim.Crashed,
+            sim.AnyGearCollapsed,
+            sim.CrashCause);
     }
 
     /// <summary>
@@ -263,7 +286,8 @@ public static class GroundContactScenarios
             peakLoadW,
             sim.Health,
             sim.Crashed,
-            onGroundEver);
+            onGroundEver,
+            sim.CrashCause);
     }
 
     /// <summary>
@@ -304,7 +328,9 @@ public static class GroundContactScenarios
             sim.State.VelocityEnu.Length,
             sim.Health,
             sim.Crashed,
-            onGroundEver);
+            onGroundEver,
+            sim.PropellerStruck,
+            sim.CrashCause);
     }
 
     /// <summary>
@@ -357,6 +383,146 @@ public static class GroundContactScenarios
             DeterministicMath.Abs(cumulativeHeadingRad * RadToDeg),
             sim.State.VelocityEnu.Length,
             maxBankDeg,
+            sim.Crashed,
+            sim.WingtipStruck,
+            sim.AnyGearCollapsed);
+    }
+
+    /// <summary>
+    /// Touches down flat at excessive speed (e.g. 58 m/s on Spitfire IX, &gt; 1.35 x V_stall)
+    /// with firm sink to verify authentic elastic + aerodynamic bounce without false destruction.
+    /// </summary>
+    public static FastBounceResult RunFastFlatTouchdown(
+        AircraftDefinition d, double speedMs, double sinkRateMs = 2.4, double durationSeconds = 4.0)
+    {
+        double vy = DeterministicMath.Sqrt(
+            DeterministicMath.Max(1.0, speedMs * speedMs - sinkRateMs * sinkRateMs));
+        Quat tdOrient = Quat.FromHeading(0.0)
+            * Quat.FromAxisAngle(Vec3.UnitY, 2.0 * DeterministicMath.DegToRad);
+        double lowestRelativeZ = double.MaxValue;
+        for (int i = 0; i < d.GearLegs.Length; i++)
+        {
+            double rz = tdOrient.Rotate(d.GearLegs[i].ContactBody).Z;
+            if (rz < lowestRelativeZ)
+            {
+                lowestRelativeZ = rz;
+            }
+        }
+
+        double startZ = -lowestRelativeZ + 0.03;
+        var state = new AircraftState
+        {
+            Position = new Vec3(0.0, 0.0, startZ),
+            VelocityEnu = new Vec3(0.0, vy, -sinkRateMs),
+            Orientation = tdOrient,
+            AngularVelocityBody = Vec3.Zero,
+            MassKg = d.MassKg,
+            FuelKg = d.FuelMassKg,
+        };
+
+        var sim = new AircraftSimulator(d, state, FlatGround.Instance);
+        sim.SetGearAndFlaps(1.0, 1.0);
+
+        bool touched = false;
+        double maxReboundM = 0.0;
+        int steps = (int)System.Math.Round(durationSeconds * 240.0);
+        for (int i = 0; i < steps; i++)
+        {
+            Vec3 right = sim.State.Orientation.Rotate(Vec3.UnitY);
+            double bankRad = DeterministicMath.Asin(DeterministicMath.Clamp(right.Z, -1.0, 1.0));
+            double aileron = DeterministicMath.Clamp(bankRad * 2.5 - sim.State.AngularVelocityBody.X * 0.5, -0.35, 0.35);
+            sim.Step(new Controls(
+                Elevator: 0.0,
+                Aileron: aileron,
+                Rudder: 0.0,
+                Throttle: 0.0,
+                Flaps: 1.0,
+                GearDown: 1.0), Dt);
+
+            if (sim.Telemetry.OnGround)
+            {
+                touched = true;
+            }
+            else if (touched)
+            {
+                double minWheelZ = double.MaxValue;
+                for (int leg = 0; leg < d.GearLegs.Length; leg++)
+                {
+                    double wz = sim.State.Position.Z + sim.State.Orientation.Rotate(d.GearLegs[leg].ContactBody).Z;
+                    if (wz < minWheelZ)
+                    {
+                        minWheelZ = wz;
+                    }
+                }
+                if (minWheelZ > maxReboundM)
+                {
+                    maxReboundM = minWheelZ;
+                }
+            }
+        }
+
+        return new FastBounceResult(
+            touched,
+            maxReboundM,
+            sim.Health,
+            sim.Crashed,
+            sim.AnyGearCollapsed);
+    }
+
+    /// <summary>
+    /// Scrapes the right wingtip along flat terrain in a banked low pass to verify yawing
+    /// drag moment, restoring roll kick, and progressive structural damage without fatal crash.
+    /// </summary>
+    public static WingtipScrapeResult RunWingtipScrape(
+        AircraftDefinition d, double speedMs = 42.0, double bankDeg = 22.0, double durationSeconds = 1.0)
+    {
+        Quat orient = Quat.FromHeading(0.0)
+            * Quat.FromAxisAngle(Vec3.UnitX, bankDeg * DeterministicMath.DegToRad);
+        var model = AirframeContactModel.FromDefinition(d);
+        Vec3 rightTip = Vec3.Zero;
+        for (int i = 0; i < model.Points.Length; i++)
+        {
+            if (model.Points[i].Kind == AirframeContactKind.WingtipRight)
+            {
+                rightTip = model.Points[i].PositionBody;
+                break;
+            }
+        }
+
+        double tipRelativeZ = orient.Rotate(rightTip).Z;
+        double startZ = -tipRelativeZ - 0.12;
+        var state = new AircraftState
+        {
+            Position = new Vec3(0.0, 0.0, startZ),
+            VelocityEnu = new Vec3(0.0, speedMs, 0.0),
+            Orientation = orient,
+            AngularVelocityBody = Vec3.Zero,
+            MassKg = d.MassKg,
+            FuelKg = d.FuelMassKg,
+        };
+
+        var sim = new AircraftSimulator(d, state, FlatGround.Instance);
+        sim.SetGearAndFlaps(0.0, 0.0);
+
+        double maxYawRateDegS = 0.0;
+        int steps = (int)System.Math.Round(durationSeconds * 240.0);
+        for (int i = 0; i < steps; i++)
+        {
+            sim.Step(new Controls(Throttle: 0.0, GearDown: 0.0), Dt);
+            double yawRateDegS = sim.State.AngularVelocityBody.Z * RadToDeg;
+            if (yawRateDegS > maxYawRateDegS)
+            {
+                maxYawRateDegS = yawRateDegS;
+            }
+        }
+
+        Vec3 fwd = sim.State.Orientation.Rotate(Vec3.UnitX);
+        double headingDeg = DeterministicMath.Atan2(fwd.X, fwd.Y) * RadToDeg;
+        return new WingtipScrapeResult(
+            sim.WingtipStruck,
+            headingDeg,
+            maxYawRateDegS,
+            sim.Health,
             sim.Crashed);
     }
 
