@@ -22,6 +22,15 @@ Frame: model_placement's oriented-envelope frame, origin = envelope centre,
 (NE, the side chapels).  The nave runs from x=-25 (SE apse) to x=+17.2; the
 tower occupies x=+17.2..+26.1, y=-4.6..+4.5.
 
+Round 43S (wave 43S, model-only): the Provencal polychrome is capped at 0.43
+linear RGB (warm cream 0.415, dark olive-grey green stone 0.145-0.165, carved
+trim 0.430, patinated gilt Virgin 0.400), the striped courses are modelled as
+proud dark bands/recessed light bands, every nave/transept/apse opening is a
+deep arched reveal with an arch ring and jamb returns, the nave gains two
+drummed cupolas beside the crossing drum, the square western belfry carries
+tall arched louvered bell openings on all four faces, and the fort terrace
+gains a stepped north ramp and battered corner bastions.
+
 Run:
   flock /tmp/iron-skies-blender.lock blender -b --threads 6 --python-exit-code 1 \
       --python tools/blender/landmarks/build_notre_dame_de_la_garde.py
@@ -33,6 +42,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from gothic import face
 from landmark_mesh import export, material
 
 SIZE = (52.20, 17.53)
@@ -72,14 +82,17 @@ def offset_ring(ring, d):
 
 
 def banded_box(m, x0, x1, y0, y1, z0, z1, light, dark, *, band=1.0,
-               phase=0.0):
-    """Stack alternating light/dark masonry courses (the striped stone)."""
+               phase=0.0, relief=0.04):
+    """Stack alternating light/dark masonry courses; dark bands stand proud by
+    `relief` so the polychrome reads as real coursed relief, not a flat skin."""
     n = max(1, int(round((z1 - z0) / band)))
     step = (z1 - z0) / n
     for i in range(n):
-        mat = light if (i + phase) % 2 == 0 else dark
+        dark_i = (i + phase) % 2 == 1
+        mat = dark if dark_i else light
+        grow = relief if dark_i else 0.0
         m.block((x0 + x1) / 2, (y0 + y1) / 2, z0 + i * step,
-                x1 - x0, y1 - y0, step, mat)
+                x1 - x0 + 2 * grow, y1 - y0 + 2 * grow, step, mat)
 
 
 def cylinder(m, cx, cy, z0, z1, r0, r1, segs, mat, *, phase=0.0):
@@ -121,24 +134,21 @@ def oriented_box(m, cx, cy, ux, uy, z0, z1, length, width, mat):
     m.prism(pts, [(x, y, z1) for x, y, _ in pts], mat)
 
 
-def parapet_edge(m, a, b, z, mat, *, wall=0.72, thick=0.46, pitch=1.35,
-                 merlon_h=0.55, merlon_t=0.58):
-    """Crenellated parapet along one ring edge."""
-    ax, ay = a
-    bx, by = b
-    dx, dy = bx - ax, by - ay
-    length = math.hypot(dx, dy)
-    if length < 0.5:
-        return
-    ux, uy = dx / length, dy / length
-    mx, my = (ax + bx) / 2, (ay + by) / 2
-    oriented_box(m, mx, my, ux, uy, z, z + wall, length, thick, mat)
-    n = max(1, int(length / pitch))
-    step = length / n
-    for i in range(n):
-        t = (i + .5) * step - length / 2
-        oriented_box(m, mx + ux * t, my + uy * t, ux, uy, z + wall,
-                     z + wall + merlon_h, step * .46, merlon_t, mat)
+def wall_box(m, f, u0, u1, v0, v1, p0, p1, mat):
+    """A rectangular prism in wall-face coordinates (u along, v up, p out)."""
+    lo = [f(u0, v0, p0), f(u1, v0, p0), f(u1, v1, p0), f(u0, v1, p0)]
+    hi = [f(u0, v0, p1), f(u1, v0, p1), f(u1, v1, p1), f(u0, v1, p1)]
+    m.prism(lo, hi, mat)
+
+
+def arch_profile(w, h, ah, n=5):
+    """Rectangular shaft closed by a semicircular head, CCW in (u, v)."""
+    spring = h - ah
+    pts = [(-w / 2, 0.0), (w / 2, 0.0), (w / 2, spring)]
+    pts += [(w / 2 * math.cos(math.pi * i / n),
+             spring + ah * math.sin(math.pi * i / n)) for i in range(1, n)]
+    pts.append((-w / 2, spring))
+    return pts
 
 
 def arch_band_panel(m, ox, oy, zspring, ux, uy, r, thick, depth, mat,
@@ -159,16 +169,96 @@ def arch_band_panel(m, ox, oy, zspring, ux, uy, r, thick, depth, mat,
         m.prism(lo, hi, mat)
 
 
-def belfry_arch(m, ccx, ccy, ang, zspring, r, thick, depth, mat, segs=6):
-    """Arch head between two colonnettes of the circular campanile."""
-    nx, ny = math.cos(ang), math.sin(ang)
-    ox = ccx + 3.05 * nx
-    oy = ccy + 3.05 * ny
-    arch_band_panel(m, ox, oy, zspring, nx, ny, r, thick, depth, mat, segs)
-    # keystone at the crown
-    ux, uy = -ny, nx
-    oriented_box(m, ox, oy, ux, uy, zspring + r - .05, zspring + r + .34,
-                 .28, .26, mat)
+def arched_window(m, cx, cy, z0, w, h, nx, ny, void, trim, *, depth=.24,
+                  jw=.20, lod=0, segs=5):
+    """Deep arched window: dark pane 0.04 out, jamb returns and an arch ring."""
+    f = face(cx, cy, 0, nx, ny)
+    spring = z0 + h - w / 2
+    prof = arch_profile(w, h, w / 2, segs)
+    # dark pane just proud of the wall so it cannot be lost inside the solid
+    m.add([f(u, z0 + v, .04) for u, v in prof], [tuple(range(len(prof)))], void)
+    if lod >= 2:
+        return
+    # jambs
+    for s in (-1, 1):
+        u = s * (w / 2 + jw / 2)
+        wall_box(m, f, u - jw / 2, u + jw / 2, z0, z0 + h - w / 2 + .02,
+                 0.0, depth, trim)
+    # sill
+    wall_box(m, f, -w / 2 - jw, w / 2 + jw, z0 - .16, z0 + .02,
+             0.0, depth * .92, trim)
+    # semicircular arch ring in the wall plane, extruded outward
+    arch_band_panel(m, cx, cy, spring, nx, ny, w / 2, jw, depth, trim,
+                    segs if lod == 0 else 4)
+    # keystone
+    wall_box(m, f, -jw * .55, jw * .55, z0 + h - jw * .55, z0 + h + jw * .85,
+             0.0, depth + .06, trim)
+
+
+def rect_window(m, cx, cy, z0, w, h, nx, ny, void, trim, *, depth=.20,
+                jw=.18, lod=0, sill=True, hood=False):
+    """Rectangle window with jamb returns, sill and an optional hood mould."""
+    f = face(cx, cy, 0, nx, ny)
+    m.add([f(-w / 2, z0, .04), f(w / 2, z0, .04),
+           f(w / 2, z0 + h, .04), f(-w / 2, z0 + h, .04)],
+          [(0, 1, 2, 3)], void)
+    if lod >= 2:
+        return
+    for s in (-1, 1):
+        u = s * (w / 2 + jw / 2)
+        wall_box(m, f, u - jw / 2, u + jw / 2, z0 - .06, z0 + h + .06,
+                 0.0, depth, trim)
+    if sill:
+        wall_box(m, f, -w / 2 - jw, w / 2 + jw, z0 - .18, z0 + .02,
+                 0.0, depth * .90, trim)
+    wall_box(m, f, -w / 2 - jw, w / 2 + jw, z0 + h, z0 + h + jw,
+             0.0, depth * .90, trim)
+    if hood and lod == 0:
+        wall_box(m, f, -w / 2 - jw * 1.4, w / 2 + jw * 1.4, z0 + h + jw,
+                 z0 + h + jw + .14, 0.0, depth + .10, trim)
+
+
+def louvered_opening(m, cx, cy, z0, w, h, nx, ny, void, trim, dark, *,
+                     depth=.30, lod=0, slats=3):
+    """Tall arched bell opening with an arched head and dark louvre slats."""
+    arched_window(m, cx, cy, z0, w, h, nx, ny, void, trim, depth=depth,
+                  jw=.22, lod=lod, segs=5 if lod == 0 else 3)
+    if lod >= 2:
+        return
+    f = face(cx, cy, 0, nx, ny)
+    for k in range(slats):
+        v = z0 + h * (k + .55) / (slats + .1)
+        wall_box(m, f, -w / 2, w / 2, v, v + .11, .12, .18, dark)
+
+
+def drum_windows(m, cx, cy, z0, z1, r, void, n=8, w=.8, h=1.5):
+    for i in range(n):
+        a = math.tau * (i + .5) / n
+        nx, ny = math.cos(a), math.sin(a)
+        f = face(cx + r * nx, cy + r * ny, 0, nx, ny)
+        m.add([f(-w / 2, z0, .03), f(w / 2, z0, .03),
+               f(w / 2, z1, .03), f(-w / 2, z1, .03)],
+              [(0, 1, 2, 3)], void)
+
+
+def parapet_edge(m, a, b, z, mat, *, wall=0.72, thick=0.46, pitch=1.35,
+                 merlon_h=0.55, merlon_t=0.58):
+    """Crenellated parapet along one ring edge."""
+    ax, ay = a
+    bx, by = b
+    dx, dy = bx - ax, by - ay
+    length = math.hypot(dx, dy)
+    if length < 0.5:
+        return
+    ux, uy = dx / length, dy / length
+    mx, my = (ax + bx) / 2, (ay + by) / 2
+    oriented_box(m, mx, my, ux, uy, z, z + wall, length, thick, mat)
+    n = max(1, int(length / pitch))
+    step = length / n
+    for i in range(n):
+        t = (i + .5) * step - length / 2
+        oriented_box(m, mx + ux * t, my + uy * t, ux, uy, z + wall,
+                     z + wall + merlon_h, step * .46, merlon_t, mat)
 
 
 def gable_roof(m, x0, x1, y0, y1, z_eave, z_ridge, mat):
@@ -182,54 +272,41 @@ def gable_roof(m, x0, x1, y0, y1, z_eave, z_ridge, mat):
                         (0, 3, 5, 2), (2, 5, 4, 1)], mat)
 
 
-def arch_recess(m, x, y, z0, w, h, depth, mat, *, face_y=True, outward=1):
-    """A dark arched opening on a wall face, as a shallow recess box."""
-    # rectangle with a semicircular head, built as a shallow prism
-    n = 6
-    pts = [(-w / 2, z0), (w / 2, z0), (w / 2, z0 + h - w / 2)]
-    pts += [(w / 2 * math.cos(math.pi * i / n),
-             z0 + h - w / 2 + w / 2 * math.sin(math.pi * i / n))
-            for i in range(1, n)]
-    pts += [(-w / 2, z0 + h - w / 2)]
-    if face_y:
-        lower = [(x + u, y, z) for u, z in pts]
-        upper = [(x + u, y + outward * depth, z) for u, z in pts]
-    else:
-        lower = [(x, y + u, z) for u, z in pts]
-        upper = [(x + outward * depth, y + u, z) for u, z in pts]
-    m.prism(lower, upper, mat)
-
-
-def tower_face_windows(m, x0, x1, y0, y1, z, void, frame, *, along_x):
-    """Two rows of five arched openings on each tower face."""
+def tower_face_windows(m, x0, x1, y0, y1, z, void, frame, *, along_x, lod):
+    """Two rows of five shallow arcatures on each tower face."""
     for level in (0.30, 0.64):
         zz = z + level * (TOWER_TOP - TERRACE)
         if along_x:
             for i in range(5):
                 xx = x0 + (x1 - x0) * (i + .5) / 5
                 for yy, out in ((y0, -1), (y1, 1)):
-                    arch_recess(m, xx, yy, zz, 1.15, 4.6, .35, void,
-                                face_y=True, outward=out)
+                    arched_window(m, xx, yy, zz, 1.15, 4.4, 0, out, void,
+                                  frame, depth=.20, jw=.14, lod=lod)
         else:
             for i in range(5):
                 yy = y0 + (y1 - y0) * (i + .5) / 5
                 for xx, out in ((x0, -1), (x1, 1)):
-                    arch_recess(m, xx, yy, zz, 1.15, 4.6, .35, void,
-                                face_y=False, outward=out)
+                    arched_window(m, xx, yy, zz, 1.15, 4.4, out, 0, void,
+                                  frame, depth=.20, jw=.14, lod=lod)
 
 
 def build(m, lod):
-    # Warm Provencal honey-cream limestone & olive-greenstone bands + warm buff-tan
-    # fort masonry (CC0 Notre-Dame de la Garde Basilica in Marseille.jpg).
-    light = material("Notre-Dame warm cream limestone", (.43, .355, .205), .93)
-    dark = material("Notre-Dame green stone band", (.10, .12, .075), .91)
-    fort = material("Fort/terrace rubble limestone", (.30, .240, .150), .96)
-    trim = material("Carved stone dressings", (.49, .405, .255), .90)
-    roof = material("Weathered lead roof", (.14, .145, .138), .82, .10)
-    void = material("Window void", (.040, .038, .035), .96)
-    gold = material("Gilded copper Virgin", (.96, .70, .11), .35, 0.0)
-    pink = material("Pink sandstone columns", (.57, .435, .315), .88)
-    wood = material("Weathered drawbridge timber", (.095, .070, .048), .94)
+    # Warm Provencal cream limestone (0.415 linear) alternating with dark
+    # olive-grey green stone (0.145-0.165) and warm buff fort masonry, all
+    # capped at 0.43 linear RGB (CC0 Notre-Dame de la Garde Basilica in
+    # Marseille.jpg).
+    light = material("Notre-Dame warm cream limestone", (.415, .365, .258), .93)
+    dark = material("Notre-Dame green stone band", (.145, .165, .112), .91)
+    fort = material("Fort/terrace rubble limestone", (.300, .252, .174), .96)
+    trim = material("Carved stone dressings", (.430, .392, .286), .90)
+    roof = material("Weathered lead roof", (.140, .145, .138), .82, .10)
+    void = material("Window void", (.038, .036, .033), .96)
+    gold = material("Patinated gilt copper Virgin", (.400, .292, .098), .36)
+    patina = material("Patinated bronze", (.148, .222, .180), .55, .18)
+    pink = material("Pink sandstone columns", (.402, .336, .252), .88)
+    wood = material("Weathered drawbridge timber", (.135, .098, .062), .94)
+
+    relief = .045 if lod < 2 else 0.0
 
     # --- Fort substructure / terrace (147.4 m -> 161.9 m) -------------------
     # The plan must not exceed the OSM ring: the wall batters inward, and the
@@ -244,6 +321,19 @@ def build(m, lod):
     # terrace cornice, flush with the ring so no plinth reads as an apron
     m.prism([(x, y, TERRACE - .55) for x, y in RING],
             [(x, y, TERRACE) for x, y in RING], trim)
+
+    # battered corner bastions at the apse end (inside the ring)
+    for bx, by, ux, uy in ((-23.4, -6.4, -1.0, -0.35),
+                           (-23.4, 6.4, -1.0, 0.35)):
+        n = 4
+        lo = [(bx + ux * dx + (-uy) * dy, by + uy * dx + ux * dy, BASE)
+              for dx, dy in ((-1.8, -1.8), (1.8, -1.8), (1.8, 1.8), (-1.8, 1.8))]
+        hi = [(bx + ux * dx * .65 + (-uy) * dy * .65,
+               by + uy * dx * .65 + ux * dy * .65, TERRACE - .9)
+              for dx, dy in ((-1.8, -1.8), (1.8, -1.8), (1.8, 1.8), (-1.8, 1.8))]
+        m.prism(lo, hi, fort)
+        m.prism([(x, y, TERRACE - .9) for x, y, _ in hi],
+                [(x, y, TERRACE - .2) for x, y, _ in hi], trim)
 
     # stepped, battered buttress courses on the long flanks (kept inside the
     # ring so the fit plan is honest; the outer faces meet the OSM wall line)
@@ -261,12 +351,32 @@ def build(m, lod):
             m.block(x, y - out * 1.18, TERRACE - .7, 2.05, 2.35, .7, trim)
     # arched niches in the terrace wall (west/south flanks)
     if lod == 0:
+        def south_y(x):
+            return -8.3 - (8.6 - 8.3) * (x + 25.0) / (17.1 + 25.0)
+
+        def north_y(x):
+            return 7.9 + (8.6 - 7.9) * (x + 24.9) / (17.2 + 24.9)
+
         for x in (-19.0, -9.0, 1.0):
-            arch_recess(m, x, -8.6, BASE + 3.0, 2.4, 5.2, .5, void,
-                        face_y=True, outward=1)
+            arched_window(m, x, south_y(x) + .34, BASE + 3.0, 2.4, 5.2,
+                          0, -1, void, trim, depth=.34, jw=.20, lod=0, segs=4)
         for x in (-19.0, -9.0, 1.0):
-            arch_recess(m, x, 8.6, BASE + 3.0, 2.4, 5.2, .5, void,
-                        face_y=True, outward=-1)
+            arched_window(m, x, north_y(x) - .34, BASE + 3.0, 2.4, 5.2,
+                          0, 1, void, trim, depth=.34, jw=.20, lod=0, segs=4)
+
+    # --- Stepped north entry ramp (terrace podium access) ------------------
+    ramp_n = 12 if lod < 2 else 6
+    ramp_x0, ramp_x1 = 5.5, 15.5
+    for k in range(ramp_n):
+        xa = ramp_x0 + (ramp_x1 - ramp_x0) * k / ramp_n
+        xb = ramp_x0 + (ramp_x1 - ramp_x0) * (k + 1) / ramp_n
+        z = BASE + 2.4 + (TERRACE - BASE - 2.4) * (k + 1) / ramp_n
+        m.block((xa + xb) / 2, 7.75, z - .36, xb - xa + .02, 1.10, .36,
+                fort if k % 2 else trim)
+    # ramp cheek walls, rising with the steps
+    for xx in (ramp_x0 - .18, ramp_x1 + .18):
+        m.block(xx, 7.75, BASE + 2.2, .32, 1.20, TERRACE - BASE - 2.2, fort)
+        m.block(xx, 7.75, TERRACE - .18, .40, 1.28, .18, trim)
 
     # --- Terrace parapet and fort gate -------------------------------------
     # A crenellated parapet follows the terrace rim; the nave/aisle walls hide
@@ -278,8 +388,8 @@ def build(m, lod):
     # chain slots and a corbelled machicolation above
     gx, gy = -6.0, -8.6
     m.block(gx, gy + .85, .3, 4.7, 1.70, 6.2, fort)
-    arch_recess(m, gx, gy + .04, .9, 2.5, 4.9, .55, void,
-                face_y=True, outward=1)
+    arched_window(m, gx, gy + .04, .9, 2.5, 4.9, 0, -1, void, trim,
+                  depth=.42, jw=.22, lod=lod, segs=5 if lod == 0 else 3)
     for s in (-1, 1):
         m.block(gx + s * 1.48, gy + .19, .9, .34, .30, 5.0, trim)
     # raised drawbridge leaf between its chains
@@ -297,11 +407,11 @@ def build(m, lod):
     # --- Nave and side chapels ---------------------------------------------
     # central vessel, striped courses; the aisle roofs sit against it
     banded_box(m, -25.0, 17.2, -6.0, 6.0, TERRACE, EAVE, light, dark,
-               band=1.05, phase=0)
+               band=1.05, phase=0, relief=relief)
     # aisle walls (lower, striped) and lean-to roofs
     for y0, y1 in ((-8.6, -6.0), (6.0, 8.6)):
         banded_box(m, -25.0, 17.2, y0, y1, TERRACE, AISLE_EAVE, light, dark,
-                   band=1.05, phase=1)
+                   band=1.05, phase=1, relief=relief)
         # lean-to from the aisle eave up to the nave wall
         ymid = (y0 + y1) / 2
         m.prism([(-24.8, y0, AISLE_EAVE), (-24.8, y1, AISLE_EAVE),
@@ -319,12 +429,12 @@ def build(m, lod):
     if lod < 2:
         for x in (-20.5, -14.5, -8.5, -2.5, 3.5, 9.5):
             for y, out in ((6.0, 1), (-6.0, -1)):
-                arch_recess(m, x, y, 22.4, 1.15, 3.7, .38, void,
-                            face_y=True, outward=out)
+                arched_window(m, x, y, 22.4, 1.15, 3.7, 0, out, void, trim,
+                              depth=.30, jw=.16, lod=lod)
         for x in (-20.0, -12.0, -4.0, 4.0, 12.0):
             for y, out in ((8.6, 1), (-8.6, -1)):
-                arch_recess(m, x, y, 16.9, 1.45, 3.3, .38, void,
-                            face_y=True, outward=out)
+                arched_window(m, x, y, 16.9, 1.45, 3.3, 0, out, void, trim,
+                              depth=.30, jw=.16, lod=lod)
     # rose window on the entrance front, below the first arcature stage
     if lod < 2:
         n = 14 if lod == 0 else 8
@@ -355,11 +465,22 @@ def build(m, lod):
     m.verts.append(apex)
     ai = len(half)
     m.add_faces(start, [(i, i + 1, ai) for i in range(10)] + [(10, 0, ai)], roof)
+    # three tall apse windows in deep arched reveals
+    if lod < 2:
+        for ang in (-math.pi * .36, 0.0, math.pi * .36):
+            nx, ny = -math.cos(ang), math.sin(ang)
+            cx = apse_x - 2.50 * math.cos(ang) * .98
+            cy = 7.60 * math.sin(ang) * .98
+            arched_window(m, cx, cy, 18.0, 1.55, 6.4, nx, ny, void, trim,
+                          depth=.34, jw=.18, lod=lod)
 
-    # --- Crossing dome ------------------------------------------------------
+    # --- Crossing dome (cupola drum + ribbed dome) -------------------------
     drum_z = RIDGE - 1.2
     cylinder(m, -11.0, 0.0, drum_z, 36.0, 4.8, 4.8, 20 if lod == 0 else 12,
              light)
+    if lod < 2:
+        drum_windows(m, -11.0, 0.0, 33.4, 35.4, 4.82, void,
+                     n=10 if lod == 0 else 6)
     cylinder(m, -11.0, 0.0, 36.0, 36.6, 5.2, 5.2, 20 if lod == 0 else 12, trim)
     dome(m, -11.0, 0.0, 36.6, 5.0, 7.8, roof, 20 if lod == 0 else 12,
          7 if lod == 0 else 5)
@@ -367,10 +488,25 @@ def build(m, lod):
     m.block(-11.0, 0.0, 44.4, .22, .22, 2.1, gold)
     m.block(-11.0, 0.0, 45.0, 1.15, .2, .2, gold)
 
-    # --- Entrance tower -----------------------------------------------------
+    # --- Two smaller nave cupolas (multi-domed silhouette) -----------------
+    for nx in (-19.5, -3.0):
+        z0 = 30.2
+        cylinder(m, nx, 0.0, z0, 32.4, 3.05, 3.05,
+                 16 if lod == 0 else 10, light)
+        cylinder(m, nx, 0.0, 32.4, 32.8, 3.30, 3.30,
+                 16 if lod == 0 else 10, trim)
+        dome(m, nx, 0.0, 32.8, 3.18, 4.6, roof, 16 if lod == 0 else 10,
+             5 if lod == 0 else 3)
+        m.block(nx, 0.0, 37.6, .16, .16, 1.2, gold)
+        m.block(nx, 0.0, 38.1, .62, .14, .14, gold)
+        if lod < 2:
+            drum_windows(m, nx, 0.0, 30.9, 32.1, 3.07, void,
+                         n=8 if lod == 0 else 5, w=.62, h=1.1)
+
+    # --- Entrance tower (square western belfry) -----------------------------
     tx0, tx1, ty0, ty1 = 17.2, 26.1, -4.6, 4.5
     banded_box(m, tx0, tx1, ty0, ty1, TERRACE, TOWER_TOP, light, dark,
-               band=1.0, phase=0)
+               band=1.0, phase=0, relief=relief)
     # corner buttresses / pilasters
     for xx in (tx0, tx1):
         for yy in (ty0, ty1):
@@ -381,14 +517,20 @@ def build(m, lod):
         m.block((tx0 + tx1) / 2, (ty0 + ty1) / 2, z,
                 tx1 - tx0 + .7, ty1 - ty0 + .7, .55, trim)
     # two stages of five arcatures on each face
-    if lod < 2:
-        tower_face_windows(m, tx0, tx1, ty0, ty1, TERRACE, void, trim,
-                           along_x=False)
-        tower_face_windows(m, tx0, tx1, ty0, ty1, TERRACE, void, trim,
-                           along_x=True)
+    tower_face_windows(m, tx0, tx1, ty0, ty1, TERRACE, void, trim,
+                       along_x=False, lod=lod)
+    tower_face_windows(m, tx0, tx1, ty0, ty1, TERRACE, void, trim,
+                       along_x=True, lod=lod)
+    # tall arched louvered bell openings on all four belfry faces
+    for (cx, cy, nx, ny) in ((tx0, 0.0, -1, 0), (tx1, 0.0, 1, 0),
+                             (0.0, ty0, 0, -1), (0.0, ty1, 0, 1)):
+        ccx = (tx0 + tx1) / 2 if nx == 0 else cx
+        ccy = (ty0 + ty1) / 2 if ny == 0 else cy
+        louvered_opening(m, ccx, ccy, 44.2, 2.05, 6.6, nx, ny, void, trim,
+                         wood, depth=.34, lod=lod, slats=4)
     # great west portal (the NW face, +X end of the tower)
-    arch_recess(m, tx1, 0.0, TERRACE, 4.8, 10.0, .6, void,
-                face_y=False, outward=1)
+    arched_window(m, tx1, 0.0, TERRACE, 4.8, 10.0, 1, 0, void, trim,
+                  depth=.55, jw=.28, lod=lod, segs=5 if lod == 0 else 3)
     m.block(tx1 + .15, 0.0, TERRACE + 10.2, .6, 6.6, 1.0, trim)
     # parapet with corner pinnacles
     m.block((tx0 + tx1) / 2, (ty0 + ty1) / 2, TOWER_TOP - .9,
@@ -433,6 +575,8 @@ def build(m, lod):
 
     # --- Gilded Virgin and Child (11.2 m from the campanile top) ----------
     sz = CAMPANILE_TOP
+    # patinated bronze crescent under the feet
+    cylinder(m, ccx, ccy, sz - .35, sz + .15, 1.7, 1.55, 12, patina)
     # robe: tapered body, 7.5 m
     cylinder(m, ccx, ccy, sz, sz + 7.5, 1.78, 1.02, 12 if lod == 0 else 8, gold)
     # shoulders and head, 1.8 + 1.3 m
@@ -452,9 +596,20 @@ def build(m, lod):
           + [(ccx + 1.1, ccy + .55, sz + 8.4)],
           [(i, (i + 1) % 6, 6) for i in range(6)], gold)
     if lod == 0:
-        # crescent under the feet and a slim crown/halo to the cited 11.2 m
-        cylinder(m, ccx, ccy, sz - .35, sz + .15, 1.7, 1.55, 12, gold)
+        # slim crown/halo to the cited 11.2 m
         cylinder(m, ccx, ccy, sz + 10.6, sz + 11.2, .80, .72, 12, gold)
+
+
+def belfry_arch(m, ccx, ccy, ang, zspring, r, thick, depth, mat, segs=6):
+    """Arch head between two colonnettes of the circular campanile."""
+    nx, ny = math.cos(ang), math.sin(ang)
+    ox = ccx + 3.05 * nx
+    oy = ccy + 3.05 * ny
+    arch_band_panel(m, ox, oy, zspring, nx, ny, r, thick, depth, mat, segs)
+    # keystone at the crown
+    ux, uy = -ny, nx
+    oriented_box(m, ox, oy, ux, uy, zspring + r - .05, zspring + r + .34,
+                 .28, .26, mat)
 
 
 if __name__ == "__main__":
