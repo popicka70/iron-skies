@@ -618,6 +618,9 @@ public partial class Main : Node3D
     private float _chaseYaw;
     private float _chasePitch = 15.0f;
     private float _chaseDistance = 26.0f;
+    private float _flybyYawRad;
+    private float _flybyPitchDeg;
+    private float _flybyFovOffsetDeg;
     private bool _prevHudKey;
     private bool _hudVisible = true;
     private bool _debugHudTextVisible;
@@ -4161,7 +4164,7 @@ public partial class Main : Node3D
                     CameraMode.Track => "Target Track",
                     _ => "Top",
                 })
-                .Append("   C view  F1-F5 cam  RMB look  wheel zoom  Home reset  H HUD  F9 eng  F10 graphs  F11 debug")
+                .Append("   C cockpit/chase  F1-F4 cam  F5 top  RMB look  wheel zoom  Home reset  H HUD  F9 eng  F10 graphs  F11 debug")
                 .Append("   Stick ").Append(HotasInput.Summary()).Append('\n');
             _hudText.Append("Chunks    ").Append(_terrain.ResidentChunks).Append("   FPS ")
                 .Append(Engine.GetFramesPerSecond()).Append('\n');
@@ -6237,7 +6240,6 @@ public partial class Main : Node3D
             _cameraMode = _cameraMode switch
             {
                 CameraMode.Chase => CameraMode.Cockpit,
-                CameraMode.Cockpit => CameraMode.Top,
                 _ => CameraMode.Chase,
             };
         }
@@ -6263,6 +6265,9 @@ public partial class Main : Node3D
         {
             _cameraMode = CameraMode.Flyby;
             _flybyState.Reset();
+            _flybyYawRad = 0.0f;
+            _flybyPitchDeg = 0.0f;
+            _flybyFovOffsetDeg = 0.0f;
         }
         _prevCamF3Key = camF3Key;
 
@@ -10377,12 +10382,28 @@ public partial class Main : Node3D
 
             if (button.ButtonIndex == MouseButton.WheelUp)
             {
-                _chaseDistance = Mathf.Clamp(_chaseDistance - 2.0f, 8.0f, 90.0f);
+                if (_cameraMode == CameraMode.Flyby)
+                {
+                    _flybyFovOffsetDeg = Mathf.Clamp(_flybyFovOffsetDeg - 3.0f, -24.0f, 36.0f);
+                }
+                else
+                {
+                    _chaseDistance = Mathf.Clamp(_chaseDistance - 2.0f, 8.0f, 90.0f);
+                }
+
                 GetViewport().SetInputAsHandled();
             }
             else if (button.ButtonIndex == MouseButton.WheelDown)
             {
-                _chaseDistance = Mathf.Clamp(_chaseDistance + 2.0f, 8.0f, 90.0f);
+                if (_cameraMode == CameraMode.Flyby)
+                {
+                    _flybyFovOffsetDeg = Mathf.Clamp(_flybyFovOffsetDeg + 3.0f, -24.0f, 36.0f);
+                }
+                else
+                {
+                    _chaseDistance = Mathf.Clamp(_chaseDistance + 2.0f, 8.0f, 90.0f);
+                }
+
                 GetViewport().SetInputAsHandled();
             }
 
@@ -10405,6 +10426,13 @@ public partial class Main : Node3D
                     _chaseYaw - motion.Relative.X * 0.004f, -Mathf.Pi, Mathf.Pi);
                 _chasePitch = Mathf.Clamp(
                     _chasePitch + motion.Relative.Y * 0.15f, -12.0f, 85.0f);
+            }
+            else if (_cameraMode == CameraMode.Flyby)
+            {
+                _flybyYawRad = Mathf.Wrap(
+                    _flybyYawRad - motion.Relative.X * 0.004f, -Mathf.Pi, Mathf.Pi);
+                _flybyPitchDeg = Mathf.Clamp(
+                    _flybyPitchDeg + motion.Relative.Y * 0.15f, -35.0f, 75.0f);
             }
 
             GetViewport().SetInputAsHandled();
@@ -10436,6 +10464,9 @@ public partial class Main : Node3D
         _chaseDistance = 26.0f;
         _seatHeight = 0.72f;
         _flybyState.Reset();
+        _flybyYawRad = 0.0f;
+        _flybyPitchDeg = 0.0f;
+        _flybyFovOffsetDeg = 0.0f;
         _trackState.Reset();
     }
 
@@ -10491,6 +10522,13 @@ public partial class Main : Node3D
                 _chaseYaw + (float)(yaw * 1.5 * PhysicsDt), -Mathf.Pi, Mathf.Pi);
             _chasePitch = Mathf.Clamp(
                 _chasePitch + (float)(pitch * 40.0 * PhysicsDt), -12.0f, 85.0f);
+        }
+        else if (_cameraMode == CameraMode.Flyby)
+        {
+            _flybyYawRad = Mathf.Wrap(
+                _flybyYawRad + (float)(yaw * 1.5 * PhysicsDt), -Mathf.Pi, Mathf.Pi);
+            _flybyPitchDeg = Mathf.Clamp(
+                _flybyPitchDeg + (float)(pitch * 40.0 * PhysicsDt), -35.0f, 75.0f);
         }
     }
 
@@ -10706,6 +10744,13 @@ public partial class Main : Node3D
 
             CameraCinemaPose pose = CameraCinemaModel.StepFlyby(
                 ref _flybyState, in acInput, anchorGroundH, delta, in flyCfg);
+            pose = CameraCinemaModel.ApplyFlybyMouseControl(
+                in pose,
+                _flybyYawRad,
+                Mathf.DegToRad(_flybyPitchDeg),
+                _flybyFovOffsetDeg,
+                anchorGroundH,
+                flyCfg.MinTerrainClearanceM);
             ApplyCinemaCameraPose(in pose);
             return;
         }

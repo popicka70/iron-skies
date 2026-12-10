@@ -547,6 +547,70 @@ public static class CameraCinemaModel
     }
 
     /// <summary>
+    /// Applies interactive right-mouse orbit (yaw/pitch around target) and mouse-wheel
+    /// FOV zoom on top of a stepped Fly-By camera pose while keeping terrain clearance
+    /// and deterministic zero-allocation execution.
+    /// </summary>
+    public static CameraCinemaPose ApplyFlybyMouseControl(
+        in CameraCinemaPose basePose,
+        double yawOffsetRad,
+        double pitchOffsetRad,
+        double fovOffsetDeg,
+        double anchorGroundHeightM,
+        double minTerrainClearanceM)
+    {
+        double fov = Clamp(
+            SanitizeDouble(basePose.FovDegrees, 38.0) + SanitizeDouble(fovOffsetDeg, 0.0),
+            18.0,
+            75.0);
+        double yaw = SanitizeDouble(yawOffsetRad, 0.0);
+        double pitch = SanitizeDouble(pitchOffsetRad, 0.0);
+        if (DeterministicMath.Abs(yaw) <= 1e-9 && DeterministicMath.Abs(pitch) <= 1e-9)
+        {
+            return basePose with { FovDegrees = fov };
+        }
+
+        Vec3 rel = basePose.PositionEnu - basePose.LookTargetEnu;
+        double dist = rel.Length;
+        if (!IsFiniteVec(rel) || dist < 1e-3)
+        {
+            return basePose with { FovDegrees = fov };
+        }
+
+        double horiz = DeterministicMath.Sqrt(rel.X * rel.X + rel.Y * rel.Y);
+        double baseAzim = horiz > 1e-6 ? DeterministicMath.Atan2(rel.Y, rel.X) : 0.0;
+        double baseElev = DeterministicMath.Atan2(rel.Z, horiz);
+
+        double minPitchRad = -35.0 * DeterministicMath.DegToRad;
+        double maxPitchRad = 75.0 * DeterministicMath.DegToRad;
+        double newAzim = baseAzim + yaw;
+        double newElev = Clamp(baseElev + pitch, minPitchRad, maxPitchRad);
+        double cosElev = DeterministicMath.Cos(newElev);
+
+        Vec3 orbitedRel = new(
+            dist * cosElev * DeterministicMath.Cos(newAzim),
+            dist * cosElev * DeterministicMath.Sin(newAzim),
+            dist * DeterministicMath.Sin(newElev));
+        Vec3 newPos = basePose.LookTargetEnu + orbitedRel;
+
+        if (double.IsFinite(anchorGroundHeightM) && double.IsFinite(minTerrainClearanceM))
+        {
+            double clearance = minTerrainClearanceM > 0.0 ? minTerrainClearanceM : 0.0;
+            double floorZ = anchorGroundHeightM + clearance;
+            if (newPos.Z < floorZ)
+            {
+                newPos = new Vec3(newPos.X, newPos.Y, floorZ);
+            }
+        }
+
+        return basePose with
+        {
+            PositionEnu = newPos,
+            FovDegrees = fov,
+        };
+    }
+
+    /// <summary>
     /// Computes a safe, non-degenerate unit up-hint vector for LookAt in either flat or
     /// round-Earth WGS84 (--globe) render frames, preventing horizon flips when an aircraft
     /// passes near-vertically overhead or underneath the camera.
@@ -615,7 +679,7 @@ public static class CameraCinemaModel
     {
         if (isFlyby)
         {
-            return "CAM: FLY-BY (F3)\nF1 Cockpit · F2 Chase · F3 Fly-By · F4 Track · F5 Top · C";
+            return "CAM: FLY-BY (F3) · RMB orbit · Wheel zoom\nF1 Cockpit · F2 Chase · F3 Fly-By · F4 Track · F5 Top · C";
         }
 
         string targetLabel = targetKind switch
