@@ -976,10 +976,7 @@ public sealed class AircraftSimulator
         bool onGround = gearOnGround || airframeOnGround;
         if (onGround && !_wasOnGround)
         {
-            Vec3 groundUp = _ground is ICurvedGroundSurface curvedGround
-                ? curvedGround.ContactAt(State.Position).Normal
-                : Vec3.UnitZ;
-            double sink = -State.VelocityEnu.Dot(groundUp);
+            double sink = -State.VelocityEnu.Z;
             if (sink > 0.0)
             {
                 LastTouchdownSinkRateMs = sink;
@@ -1281,8 +1278,8 @@ public sealed class AircraftSimulator
     private const double FatalWingtipCartwheelMinSpeedMs = 35.0;
     private const double CatastrophicGearSinkRateMs = 8.8;
     private const double CatastrophicGearUltimateFactor = 1.45;
-    private const double FastTouchdownStallMultiplier = 1.35;
-    private const double FastTouchdownReboundMultiplier = 0.45;
+    private const double FastTouchdownStallMultiplier = 1.52;
+    private const double FastTouchdownReboundMultiplier = 0.68;
 
     /// <summary>
     /// Spring-damper gear contacts against the terrain heightfield. Each leg produces a
@@ -1320,7 +1317,7 @@ public sealed class AircraftSimulator
         bool fastTouchdownBounce = !isTakeoffRoll
             && throttle < 0.50
             && airspeed > FastTouchdownStallMultiplier * effectiveStallSpeed
-            && LastTouchdownSinkRateMs >= 1.5
+            && LastTouchdownSinkRateMs >= 1.85
             && LastTouchdownSinkRateMs <= 3.6;
         bool anyContact = false;
 
@@ -1353,6 +1350,16 @@ public sealed class AircraftSimulator
                     continue;
                 }
                 up = contact.Normal;
+                Vec3 prevPoint = _lastStepPosition + _lastStepOrientation.Rotate(leg.ContactBody);
+                GroundContact prevContact = curved.ContactAt(prevPoint);
+                double sweep = (point - prevPoint).Length;
+                double surfaceStepUp = (contact.Point - prevContact.Point).Z;
+                isTerrainStep = surfaceStepUp > sweep * 0.45 + 0.15
+                    || (up.Z < 0.90 && (-q.Rotate(Vec3.UnitZ)).Z > 0.85 && State.VelocityEnu.Z > -3.5);
+                if (isTerrainStep)
+                {
+                    up = Vec3.UnitZ;
+                }
             }
             else
             {
@@ -1366,18 +1373,32 @@ public sealed class AircraftSimulator
                 up = GearSurfaceNormal(point);
                 penetration = depth * up.Z;
                 isTerrainStep = IsVerticalTerrainStep(leg.ContactBody, point, ground);
+                if (isTerrainStep && !isTakeoffRoll)
+                {
+                    up = Vec3.UnitZ;
+                }
             }
             double travel = leg.MaxCompressionMeters;
             double stopStroke = BumpStopTravelFraction * travel;
-            double stopCompression = DeterministicMath.Max(0.0, penetration - (travel - stopStroke));
+            bool clampStepImpulse = isTerrainStep && !isTakeoffRoll && (-q.Rotate(Vec3.UnitZ)).Z > 0.85;
+            double stepPen = clampStepImpulse
+                ? DeterministicMath.Min(penetration, 0.55 * travel)
+                : penetration;
+            double stopCompression = clampStepImpulse
+                ? 0.0
+                : DeterministicMath.Max(0.0, stepPen - (travel - stopStroke));
             double ramp = DeterministicMath.Min(stopCompression, stopStroke);
             // Quadratic bump rubber, continued at its terminal tangent for numerical overtravel.
-            double bump = 4.0 * ramp * ramp / stopStroke + 8.0 * (stopCompression - ramp);
-            double compressionRate = -(State.VelocityEnu + Vec3.Cross(omegaWorld, rWorld)).Dot(up);
-            double engagement = DeterministicMath.Min(penetration / (0.1 * travel), 1.0);
+            double bump = clampStepImpulse
+                ? 0.0
+                : 4.0 * ramp * ramp / stopStroke + 8.0 * (stopCompression - ramp);
+            double compressionRate = clampStepImpulse
+                ? -(State.VelocityEnu + Vec3.Cross(omegaWorld, rWorld)).Z
+                : -(State.VelocityEnu + Vec3.Cross(omegaWorld, rWorld)).Dot(up);
+            double engagement = DeterministicMath.Min(stepPen / (0.1 * travel), 1.0);
             // Jounce rubber dissipates additional energy as it compresses; rebound multiplier
             // restricts oleo extension rate during unloading (spec 0023 phase 5). During a
-            // too-fast flat touchdown (>1.35 Vs), elastic tyre rebound reduces check-valve
+            // too-fast flat touchdown (>1.52 Vs), elastic tyre rebound reduces check-valve
             // suppression so the aircraft bounces realistically instead of sticking.
             double reboundMult = fastTouchdownBounce
                 ? DeterministicMath.Min(leg.ReboundDampingMultiplier, FastTouchdownReboundMultiplier)
@@ -1385,7 +1406,7 @@ public sealed class AircraftSimulator
             double jounceDamping = compressionRate > 0.0
                 ? 1.0 + ramp / stopStroke
                 : reboundMult;
-            double normalLoad = leg.SpringNPerMeter * (penetration + bump)
+            double normalLoad = leg.SpringNPerMeter * (stepPen + bump)
                 + engagement * jounceDamping * leg.DampingNsPerMeter * compressionRate;
             if (normalLoad <= 0.0)
             {
@@ -1442,23 +1463,30 @@ public sealed class AircraftSimulator
                 GearLegLimits lim = _contactModel.GearLimits[legIndex];
                 double noseDiveSin = -bodyForward.Dot(up);
                 double cgSinkMs = -State.VelocityEnu.Dot(up);
+                double verticalSinkMs = -State.VelocityEnu.Z;
+                double wheelVertRate = -(State.VelocityEnu + Vec3.Cross(omegaWorld, rWorld)).Z;
+                double effectiveRateForLoad = up.Z > 0.94
+                    ? DeterministicMath.Max(0.0, wheelVertRate)
+                    : DeterministicMath.Max(0.0, compressionRate);
+                double effectiveCgSink = up.Z > 0.94 ? verticalSinkMs : cgSinkMs;
                 double horizSpeedSq = groundSpeedSq - cgSinkMs * cgSinkMs;
                 bool diveWithGearDown = noseDiveSin > FatalNoseDiveSin
-                    && cgSinkMs > 4.0
+                    && effectiveCgSink > 4.0
                     && groundSpeedSq > FatalNoseDiveMinSpeedMs * FatalNoseDiveMinSpeedMs;
                 // Evaluate structural strut load using oleo compression without the numerical
                 // bump-stop jounce multiplier spike so single-wheel elastic overtravel does not
-                // falsely trip ultimate failure below the 6 m/s slam regime.
+                // falsely trip ultimate failure below the 6 m/s slam regime, and exclude runway
+                // grade tangential projection along gravity-up on gentle slopes.
                 double strutLoadN = leg.SpringNPerMeter * (penetration + 0.25 * bump)
-                    + engagement * leg.DampingNsPerMeter * DeterministicMath.Max(0.0, compressionRate);
+                    + engagement * leg.DampingNsPerMeter * effectiveRateForLoad;
                 double strutSideLoadN = DeterministicMath.Abs(cornering) * leg.LateralFriction * strutLoadN * scale;
                 // Stationary / low-speed tail-drop settling (e.g. CreateOnGround spawn) must not
                 // collapse a tailwheel.
-                bool isLowSpeedTailSettle = !leg.Braked && horizSpeedSq < 64.0 && cgSinkMs < 4.0;
+                bool isLowSpeedTailSettle = !leg.Braked && horizSpeedSq < 64.0 && effectiveCgSink < 4.0;
                 bool catastrophicSlam = diveWithGearDown
                     || (leg.Braked && (strutLoadN >= lim.UltimateLoadN * CatastrophicGearUltimateFactor
-                        || (compressionRate >= CatastrophicGearSinkRateMs && penetration > 0.04 * travel)))
-                    || (cgSinkMs >= CatastrophicGearSinkRateMs && penetration > 0.04 * travel);
+                        || (effectiveRateForLoad >= CatastrophicGearSinkRateMs && penetration > 0.04 * travel)))
+                    || (effectiveCgSink >= CatastrophicGearSinkRateMs && penetration > 0.04 * travel);
                 if (catastrophicSlam)
                 {
                     CollapseGearLeg(legIndex);
@@ -1474,10 +1502,10 @@ public sealed class AircraftSimulator
                     bool overSideUlt = (strutSideLoadN >= lim.SideUltimateLoadN && DeterministicMath.Abs(vLateral) > 8.0)
                         || (DeterministicMath.Abs(vLateral) > 16.0 && strutLoadN > lim.LimitLoadN * 0.75);
                     bool overVertUlt = leg.Braked
-                        ? ((strutLoadN >= lim.UltimateLoadN && (compressionRate >= 4.8 || cgSinkMs >= 4.8))
+                        ? ((strutLoadN >= lim.UltimateLoadN && (effectiveRateForLoad >= 4.8 || effectiveCgSink >= 4.8))
                             || strutLoadN >= lim.UltimateLoadN * 1.25
-                            || (penetration > 1.35 * travel && compressionRate >= 5.5))
-                        : (strutLoadN >= lim.UltimateLoadN && cgSinkMs >= 5.5);
+                            || (penetration > 1.35 * travel && effectiveRateForLoad >= 5.5))
+                        : (strutLoadN >= lim.UltimateLoadN && effectiveCgSink >= 5.5);
                     if (overVertUlt || overSideUlt || overVle)
                     {
                         CollapseGearLeg(legIndex);
@@ -1492,7 +1520,9 @@ public sealed class AircraftSimulator
                         continue;
                     }
 
-                    if (strutLoadN > lim.LimitLoadN && strutLoadN > _gearLegPeakLoadN[legIndex])
+                    bool exceedsSafeTouchSink = effectiveRateForLoad >= 3.3
+                        || effectiveCgSink >= 3.3;
+                    if (exceedsSafeTouchSink && strutLoadN > lim.LimitLoadN && strutLoadN > _gearLegPeakLoadN[legIndex])
                     {
                         double prevExcess = DeterministicMath.Max(0.0, _gearLegPeakLoadN[legIndex] - lim.LimitLoadN);
                         double newExcess = strutLoadN - lim.LimitLoadN;
@@ -1554,8 +1584,8 @@ public sealed class AircraftSimulator
             return false;
         }
 
-        double cgGroundHeight = _ground is ICurvedGroundSurface
-            ? 0.0
+        double cgGroundHeight = _ground is ICurvedGroundSurface curvedSurface
+            ? curvedSurface.ContactAt(State.Position).Point.Z
             : _ground.HeightAt(State.Position.X, State.Position.Y);
 
         Vec3 omegaWorld = q.Rotate(omega);
@@ -1580,6 +1610,17 @@ public sealed class AircraftSimulator
                 GroundContact contact = curved.ContactAt(point);
                 penetration = contact.DepthAt(point);
                 if (penetration <= 0.0)
+                {
+                    continue;
+                }
+                Vec3 prevPoint = _lastStepPosition + _lastStepOrientation.Rotate(pt.PositionBody);
+                GroundContact prevContact = curved.ContactAt(prevPoint);
+                double sweep = (point - prevPoint).Length;
+                if ((gearOnGround || _gearPosition > 0.95 || _hasFixedGear)
+                    && bodyUp.Z > 0.85
+                    && DeterministicMath.Abs(State.VelocityEnu.Z) < 2.5
+                    && ((contact.Point - prevContact.Point).Z > sweep * 0.45 + 0.15
+                        || (contact.Point.Z - cgGroundHeight) > 0.65))
                 {
                     continue;
                 }
@@ -1629,6 +1670,14 @@ public sealed class AircraftSimulator
 
             if (pt.Kind == AirframeContactKind.Propeller)
             {
+                bool intactGearUpright = !AnyGearCollapsed
+                    && (_gearPosition > 0.95 || _hasFixedGear)
+                    && bodyUp.Z > 0.90
+                    && bodyForward.Z > -0.10;
+                if (intactGearUpright)
+                {
+                    continue;
+                }
                 int engIdx = pt.EngineIndex;
                 if ((uint)engIdx < (uint)_engineModels.Length
                     && !_propStruck[engIdx]

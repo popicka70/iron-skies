@@ -60,7 +60,7 @@
   "cd0": 0.0215,
   "oswaldEfficiency": 0.65,
   "cdGear": 0.024,
-  "cdFlapsPerUnit": 0.034,
+  "cdFlapsPerUnit": 0.075,
   "cdRadiator": 0.004,
   "cyBetaPerRad": 0.3,
   "cm0": 0.0,

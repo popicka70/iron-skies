@@ -1,4 +1,7 @@
+using IronSkies.FlightModel.Aero;
 using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Atmosphere;
+using IronSkies.FlightModel.Control;
 using IronSkies.FlightModel.Math;
 using Xunit.Abstractions;
 
@@ -389,5 +392,231 @@ public sealed class GroundContactRealismTests
             Assert.True(sim.Crashed);
             Assert.Equal(CrashCause.Terrain, sim.CrashCause);
         }
+    }
+
+    private sealed class SlopedSteppedCurvedGround : ICurvedGroundSurface
+    {
+        private const double SlopeTan = 0.02618592156586066; // tan(1.5 deg)
+
+        public double HeightAt(double eastMeters, double northMeters) =>
+            GroundElevation(northMeters);
+
+        public GroundContact ContactAt(Vec3 point)
+        {
+            double z = GroundElevation(point.Y);
+            // Simulate a 1 m quantized DEM wall between north = 20 m and 21 m (local tilt ~27 deg)
+            // followed by a steady 1.5-degree runway upslope.
+            Vec3 normal = point.Y >= 20.0 && point.Y <= 21.0
+                ? new Vec3(0.0, -0.45, 0.893).NormalizedOrZero()
+                : new Vec3(0.0, -SlopeTan, 1.0).NormalizedOrZero();
+            return new GroundContact(new Vec3(point.X, point.Y, z), normal);
+        }
+
+        private static double GroundElevation(double northMeters)
+        {
+            double baseSlope = northMeters * SlopeTan;
+            return northMeters >= 20.5 ? baseSlope + 0.25 : baseSlope;
+        }
+    }
+
+    [Theory]
+    [InlineData(35.5, 0.8, 9.5, 0.0)]
+    [InlineData(36.0, 1.5, 9.5, 2.0)]
+    public void Spitfire_GentleThreePointLandings_ZeroDamageAndNoBounce(
+        double speedMs, double sinkRateMs, double pitchDeg, double rollDeg)
+    {
+        AircraftDefinition d = Load("spitfire-mk9");
+        double vy = DeterministicMath.Sqrt(DeterministicMath.Max(1.0, speedMs * speedMs - sinkRateMs * sinkRateMs));
+        double tdPitchRad = pitchDeg * DeterministicMath.DegToRad;
+        Quat tdOrient = Quat.FromHeading(0.0)
+            * Quat.FromAxisAngle(Vec3.UnitY, tdPitchRad)
+            * Quat.FromAxisAngle(Vec3.UnitX, rollDeg * DeterministicMath.DegToRad);
+        double lowestZ = d.GearLegs.Min(l => tdOrient.Rotate(l.ContactBody).Z);
+        var state = new AircraftState
+        {
+            Position = new Vec3(0.0, 0.0, -lowestZ + 0.02),
+            VelocityEnu = new Vec3(0.0, vy, -sinkRateMs),
+            Orientation = tdOrient,
+            AngularVelocityBody = Vec3.Zero,
+            MassKg = d.MassKg,
+            FuelKg = d.FuelMassKg,
+        };
+
+        double cmAtTd = AeroModel.PitchMomentCoefficient(d, tdPitchRad, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0);
+        double flareElev = DeterministicMath.Clamp(-cmAtTd / d.CmElevatorPerRad, 0.0, 0.65);
+
+        var sim = new AircraftSimulator(d, state, FlatGround.Instance);
+        sim.SetGearAndFlaps(1.0, 1.0);
+        bool touched = false;
+        double maxReboundZ = 0.0;
+        for (int i = 0; i < 4 * 240; i++)
+        {
+            Vec3 fwd = sim.State.Orientation.Rotate(Vec3.UnitX);
+            Vec3 right = sim.State.Orientation.Rotate(Vec3.UnitY);
+            double headingRad = DeterministicMath.Atan2(fwd.X, fwd.Y);
+            double bankRad = DeterministicMath.Asin(DeterministicMath.Clamp(right.Z, -1.0, 1.0));
+            double p = sim.State.AngularVelocityBody.X;
+            double r = sim.State.AngularVelocityBody.Z;
+            double aileron = DeterministicMath.Clamp(bankRad * 2.5 - p * 0.5, -0.35, 0.35);
+            double rudder = DeterministicMath.Clamp(-headingRad * 3.0 - r * 1.5, -0.6, 0.6);
+
+            sim.Step(new Controls(
+                Elevator: flareElev, Aileron: aileron, Rudder: rudder,
+                Throttle: 0.0, Flaps: 1.0, GearDown: 1.0), Dt);
+            if (sim.Telemetry.OnGround)
+            {
+                touched = true;
+            }
+            else if (touched)
+            {
+                double minClearance = double.MaxValue;
+                for (int leg = 0; leg < d.GearLegs.Length; leg++)
+                {
+                    double z = (sim.State.Position + sim.State.Orientation.Rotate(d.GearLegs[leg].ContactBody)).Z;
+                    if (z < minClearance)
+                    {
+                        minClearance = z;
+                    }
+                }
+                if (minClearance > maxReboundZ)
+                {
+                    maxReboundZ = minClearance;
+                }
+            }
+        }
+
+        Assert.True(touched, "Gentle landing must make gear contact");
+        Assert.False(sim.Crashed);
+        Assert.False(sim.AnyGearCollapsed);
+        Assert.False(sim.PropellerStruck);
+        Assert.Equal(d.StructuralHealth, sim.Health, 9);
+        Assert.True(maxReboundZ < 0.15,
+            $"Gentle landing ({speedMs} m/s, {sinkRateMs} m/s sink) bounced {maxReboundZ:F3} m");
+    }
+
+    [Fact]
+    public void Spitfire_GentleLanding_OnSlopedAndSteppedCurvedSurface_ZeroDamageAndNoBounce()
+    {
+        AircraftDefinition d = Load("spitfire-mk9");
+        var surface = new SlopedSteppedCurvedGround();
+        const double speedMs = 35.5;
+        const double sinkRateMs = 0.8;
+        double tdPitchRad = 9.5 * DeterministicMath.DegToRad;
+        Quat tdOrient = Quat.FromHeading(0.0)
+            * Quat.FromAxisAngle(Vec3.UnitY, tdPitchRad);
+        double lowestZ = d.GearLegs.Min(l => tdOrient.Rotate(l.ContactBody).Z);
+        var state = new AircraftState
+        {
+            Position = new Vec3(0.0, 0.0, -lowestZ + 0.02),
+            VelocityEnu = new Vec3(0.0, speedMs, -sinkRateMs),
+            Orientation = tdOrient,
+            AngularVelocityBody = Vec3.Zero,
+            MassKg = d.MassKg,
+            FuelKg = d.FuelMassKg,
+        };
+
+        double cmAtTd = AeroModel.PitchMomentCoefficient(d, tdPitchRad, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0);
+        double flareElev = DeterministicMath.Clamp(-cmAtTd / d.CmElevatorPerRad, 0.0, 0.65);
+
+        var sim = new AircraftSimulator(d, state, surface);
+        sim.SetGearAndFlaps(1.0, 1.0);
+        bool touched = false;
+        double maxClearanceAfterTouchM = 0.0;
+        for (int i = 0; i < 3 * 240; i++)
+        {
+            Vec3 fwd = sim.State.Orientation.Rotate(Vec3.UnitX);
+            Vec3 right = sim.State.Orientation.Rotate(Vec3.UnitY);
+            double headingRad = DeterministicMath.Atan2(fwd.X, fwd.Y);
+            double bankRad = DeterministicMath.Asin(DeterministicMath.Clamp(right.Z, -1.0, 1.0));
+            double p = sim.State.AngularVelocityBody.X;
+            double r = sim.State.AngularVelocityBody.Z;
+            double aileron = DeterministicMath.Clamp(bankRad * 2.5 - p * 0.5, -0.35, 0.35);
+            double rudder = DeterministicMath.Clamp(-headingRad * 3.0 - r * 1.5, -0.6, 0.6);
+
+            sim.Step(new Controls(
+                Elevator: flareElev, Aileron: aileron, Rudder: rudder,
+                Throttle: 0.0, Flaps: 1.0, GearDown: 1.0), Dt);
+            if (sim.Telemetry.OnGround)
+            {
+                touched = true;
+            }
+            else if (touched)
+            {
+                double minClearance = double.MaxValue;
+                for (int leg = 0; leg < d.GearLegs.Length; leg++)
+                {
+                    Vec3 wp = sim.State.Position + sim.State.Orientation.Rotate(d.GearLegs[leg].ContactBody);
+                    double clearance = wp.Z - surface.HeightAt(wp.X, wp.Y);
+                    if (clearance < minClearance)
+                    {
+                        minClearance = clearance;
+                    }
+                }
+                if (minClearance > maxClearanceAfterTouchM)
+                {
+                    maxClearanceAfterTouchM = minClearance;
+                }
+            }
+        }
+
+        Assert.True(touched, "Spitfire must touch down on curved sloped/stepped surface");
+        Assert.False(sim.Crashed);
+        Assert.False(sim.AnyGearCollapsed);
+        Assert.False(sim.PropellerStruck);
+        Assert.Equal(d.StructuralHealth, sim.Health, 9);
+        Assert.True(maxClearanceAfterTouchM < 0.25,
+            $"DEM step/slope launched aircraft {maxClearanceAfterTouchM:F3} m above strip");
+    }
+
+    [Fact]
+    public void Spitfire_FullFlaps_ProduceRealisticSplitFlapDragAndDeceleration()
+    {
+        AircraftDefinition d = Load("spitfire-mk9");
+        double qbar = 0.5 * Isa.SeaLevelDensityKgM3 * 52.0 * 52.0;
+        double clTarget = (d.MassKg * Isa.Gravity) / (qbar * d.WingAreaM2);
+        double alphaApprox = (clTarget - d.Cl0 - d.ClFlapsPerUnit) / d.ClAlphaPerRad;
+
+        double cdCleanFlapsUp = AeroModel.DragCoefficient(d, alphaApprox, 0.0, flaps: 0.0, gear: 1.0, radiator: 0.5);
+        double cdFullFlaps = AeroModel.DragCoefficient(d, alphaApprox, 0.0, flaps: 1.0, gear: 1.0, radiator: 0.5);
+        double clFullFlaps = AeroModel.LiftCoefficient(d, alphaApprox, 0.0, flaps: 1.0);
+        double ldRatio = clFullFlaps / cdFullFlaps;
+        double flapDragDelta = cdFullFlaps - cdCleanFlapsUp;
+
+        _output.WriteLine(
+            $"Spitfire 52 m/s gear down: CD(0%)={cdCleanFlapsUp:F4} CD(100%)={cdFullFlaps:F4} delta={flapDragDelta:F4} L/D={ldRatio:F2}:1");
+
+        Assert.True(flapDragDelta >= 0.095, $"Expected split-flap drag delta >= 0.095, got {flapDragDelta:F4}");
+        Assert.InRange(ldRatio, 4.5, 5.8);
+
+        static (double EndSpeedMs, double EnergyDropJPerKg) RunPowerOffApproachCut(AircraftDefinition def, double flaps)
+        {
+            var sim = new AircraftSimulator(def, AircraftState.CreateAirborne(def, 500.0, 58.0), FlatGround.Instance);
+            AirborneTrimResult trim = AirborneSpawnTrimmer.SolveAndSettle(
+                sim, headingRad: 0.0, speedMs: 58.0, flightPathAngleRad: -0.066, gearDown: 1.0, flaps: flaps);
+            double initialEnergy = 0.5 * 58.0 * 58.0 + Isa.Gravity * 500.0;
+            for (int i = 0; i < 10 * 240; i++)
+            {
+                sim.Step(new Controls(
+                    Throttle: 0.0,
+                    Flaps: flaps,
+                    GearDown: 1.0,
+                    TrimElevator: trim.TrimElevator,
+                    TrimAileron: trim.TrimAileron,
+                    TrimRudder: trim.TrimRudder), Dt);
+            }
+            double finalSpeed = sim.Telemetry.SpeedMs;
+            double finalEnergy = 0.5 * finalSpeed * finalSpeed + Isa.Gravity * sim.State.Position.Z;
+            return (finalSpeed, initialEnergy - finalEnergy);
+        }
+
+        var (vNoFlaps, energyDropNoFlaps) = RunPowerOffApproachCut(d, flaps: 0.0);
+        var (vFullFlaps, energyDropFullFlaps) = RunPowerOffApproachCut(d, flaps: 1.0);
+
+        _output.WriteLine(
+            $"Spitfire 10 s power-off approach from 58 m/s: flaps=0% -> v={vNoFlaps:F1} m/s dE={energyDropNoFlaps:F0} J/kg, flaps=100% -> v={vFullFlaps:F1} m/s dE={energyDropFullFlaps:F0} J/kg");
+        Assert.True(energyDropFullFlaps > energyDropNoFlaps * 1.65,
+            $"Expected full split flaps to dissipate >1.65x specific energy of flaps-up (full={energyDropFullFlaps:F0} J/kg, zero={energyDropNoFlaps:F0} J/kg)");
+        Assert.True(vFullFlaps < vNoFlaps - 2.0,
+            $"Expected full split flaps approach speed to bleed >2.0 m/s more than flaps-up (full={vFullFlaps:F1} m/s, zero={vNoFlaps:F1} m/s)");
     }
 }

@@ -23,7 +23,7 @@
   "groundEffectStrength": 0.25,
   "oswaldEfficiency": 0.82,
   "cdGear": 0.024,
-  "cdFlapsPerUnit": 0.045,
+  "cdFlapsPerUnit": 0.072,
   "cdRadiator": 0.004,
   "cyBetaPerRad": 0.35,
   "cm0": 0.02,
