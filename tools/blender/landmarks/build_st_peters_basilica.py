@@ -14,6 +14,14 @@ Mid-1944 state:
 - Bernini's Colonnade is authored as a separate second landmark entry
   (``st-peters-colonnade``) per brief and playbook §4.9 rule 8.
 
+Wave 43U (model-only polish): warm Roman travertine is capped at <= 0.43 linear
+RGB (0.415 body, 0.425 trim, 0.350 attic) with the lead dome and terracotta
+roofs unchanged; Maderno's facade gains giant Corinthian pilasters between the
+round columns, a dentilled pediment base with a tympanum roundel, a turned-post
+attic balustrade, and thirteen modelled apostle/Christ silhouettes behind it;
+the paired-column drum colonnade is kept on LOD1 as well; the dome, lantern and
+minor cupolas keep their exact 136.6 m apex and every footing datum.
+
 Terrain height source note:
 - Runtime europe-1944 uses the 50 m ``apennines-north-1944`` mountain patch
   over ``europe-30m-tiles-1944``. Across way/244159210, apennines-north-1944
@@ -95,6 +103,38 @@ def _lathe(m, cx, cy, profile, segs, mat, *, phase=0.0, smooth=True):
     m.add_faces(start, faces, mat, smooth=smooth)
     top = (len(profile) - 1) * segs
     m.add_faces(start, [tuple(reversed(range(segs))), tuple(range(top, top + segs))], mat)
+
+
+def _balustrade_run(m, x0, x1, y, z, mat, lod, *, axis="x", height=1.15):
+    """Turned-post attic balustrade: plinth, balusters and a moulded top rail."""
+    for z0, z1, thick in ((z, z + 0.18, 0.50), (z + height - 0.18, z + height, 0.56)):
+        if axis == "x":
+            _box(m, x0, x1, y - thick * 0.5, y + thick * 0.5, z0, z1, mat)
+        else:
+            _box(m, x0 - thick * 0.5, x0 + thick * 0.5, y[0], y[1], z0, z1, mat)
+    if lod == 2:
+        return
+    step = 1.9 if lod == 0 else 3.2
+    n = max(2, int(abs(x1 - x0) / step) if axis == "x" else int(abs(y[1] - y[0]) / step))
+    for k in range(1, n):
+        t = k / n
+        if axis == "x":
+            bx = x0 + (x1 - x0) * t
+            _box(m, bx - 0.13, bx + 0.13, y - 0.13, y + 0.13, z + 0.18, z + height - 0.18, mat)
+        else:
+            by = y[0] + (y[1] - y[0]) * t
+            _box(m, x0 - 0.13, x0 + 0.13, by - 0.13, by + 0.13, z + 0.18, z + height - 0.18, mat)
+
+
+def _rooftop_figure(m, x, y, z0, h, mat, lod, *, wide=1.35):
+    """Simplified standing apostle/Christ silhouette (plinth, robe, shoulders, head)."""
+    _box(m, x - wide * 0.55, x + wide * 0.55, y - wide * 0.4, y + wide * 0.4, z0 - 0.25, z0 + 0.30, mat)
+    _box(m, x - wide * 0.42, x + wide * 0.42, y - wide * 0.30, y + wide * 0.30, z0 + 0.30, z0 + h * 0.70, mat)
+    if lod < 2:
+        _box(m, x - wide * 0.58, x + wide * 0.58, y - wide * 0.33, y + wide * 0.33,
+             z0 + h * 0.66, z0 + h * 0.82, mat)
+        _box(m, x - wide * 0.20, x + wide * 0.20, y - wide * 0.20, y + wide * 0.20,
+             z0 + h * 0.82, z0 + h, mat)
 
 
 def _semicircular_apse(m, cx, cy, r, ang_start, z_eave, z_ridge, lod,
@@ -228,11 +268,10 @@ def _michelangelo_dome(m, cx, cy, lod, trav, trav_warm, trim, lead, lead_rib, go
                 (bx - tx * 1.4 + ca * 1.4, by - ty * 1.4 + sa * 1.4),
             ]
             m.prism([(x, y, 54.5) for x, y in bpts], [(x, y, 73.5) for x, y in bpts], trav_warm)
-            if lod == 0:
-                for side in (-1.0, 1.0):
-                    ccx = cx + (r_drum + 2.5) * ca + tx * side * 0.95
-                    ccy = cy + (r_drum + 2.5) * sa + ty * side * 0.95
-                    section(m, ccx, ccy, [(54.5, 0.56), (73.2, 0.48)], trim, col_s)
+            for side in (-1.0, 1.0):
+                ccx = cx + (r_drum + 2.5) * ca + tx * side * 0.95
+                ccy = cy + (r_drum + 2.5) * sa + ty * side * 0.95
+                section(m, ccx, ccy, [(54.5, 0.56), (73.2, 0.48)], trim, col_s)
             # Tall arched drum window centered between buttress spurs
             aw = a + math.pi / n_but
             caw, saw = math.cos(aw), math.sin(aw)
@@ -343,6 +382,14 @@ def _maderno_facade(m, lod, trav, trav_warm, trim, void, footing):
     m.add_faces(st, [(0, 2, 1)], trav)
     m.add_faces(st, [(0, 3, 5, 2), (2, 5, 4, 1)], trim)
     m.add_faces(st, [(1, 4, 3, 0)], trim)
+    if lod < 2:
+        # dentil course under the pediment base and a shallow tympanum roundel
+        for k in range(26 if lod == 0 else 13):
+            y_d = py0 + (py1 - py0) * (k + 0.5) / (26 if lod == 0 else 13)
+            _box(m, xf + 2.18, xf + 2.40, y_d - 0.22, y_d + 0.22, 37.58, 37.84, trim)
+        _box(m, xf + 2.22, xf + 2.48, ym - 1.45, ym + 1.45, 40.10, 43.35, trim)
+        _box(m, xf + 2.44, xf + 2.58, ym - 1.05, ym + 1.05, 40.55, 42.90, trav_warm)
+        _box(m, xf + 2.54, xf + 2.62, ym - 0.38, ym + 0.38, 41.10, 42.35, void)
 
     # Twin Valadier Clock Gables flanking the ends of Maderno's facade (piazza_cc0.jpg!)
     for cy_clk in (y0 + 10.5, y1 - 10.5):
@@ -358,6 +405,11 @@ def _maderno_facade(m, lod, trav, trav_warm, trim, void, footing):
         col_ys = [-56.0, -44.0, -35.0, -24.0, -14.5, -6.5, 3.5, 11.5, 21.0, 32.0, 41.0, 53.0]
         for cy_c in col_ys:
             section(m, xf + 1.1, cy_c, [(1.5, 1.35), (34.5, 1.18)], trim, col_s)
+        # Giant Corinthian pilasters between the round columns, on the same order
+        for cy_p in (-50.0, -39.5, -29.5, -19.2, -10.5, -1.5, 7.5, 16.2, 26.5, 36.5, 47.0):
+            _box(m, xf + 0.35, xf + 1.06, cy_p - 0.56, cy_p + 0.56, 1.45, 34.45, trim)
+            _box(m, xf + 0.30, xf + 1.18, cy_p - 0.68, cy_p + 0.68, 33.75, 34.45, trav_warm)
+            _box(m, xf + 0.32, xf + 1.14, cy_p - 0.64, cy_p + 0.64, 1.45, 2.05, trav_warm)
         # 5 main recessed dark entrance portals + Benediction Loggia balcony openings
         for by in (-29.5, -19.2, -10.5, -1.5, 7.5, 16.2, 26.5):
             bw = 2.6 if abs(by + 1.5) < 1.0 else 2.0
@@ -371,27 +423,29 @@ def _maderno_facade(m, lod, trav, trav_warm, trim, void, footing):
         for ay in (-39.5, -29.5, -19.2, 16.2, 26.5, 36.5):
             _box(m, xf + 0.2, xf + 0.75, ay - 1.5, ay + 1.5, 39.6, 43.2, void)
 
-    # 13 Colossal Rooftop Statues (Christ, St John the Baptist, 11 Apostles, 5.7 m tall!)
+    # 13 Colossal Rooftop Statues behind a turned-post attic balustrade
+    _balustrade_run(m, xf + 1.46, None, (y0 - 0.1, y1 + 0.1), 45.80, trim, lod,
+                    axis="y", height=1.22)
     if lod < 2:
         statue_ys = [-35.0, -29.0, -23.0, -17.0, -11.0, -6.0, -1.5, 3.0, 8.0, 14.0, 20.0, 26.0, 32.0]
         for sy in statue_ys:
             h_s = 6.2 if abs(sy + 1.5) < 1.0 else 5.5
-            _box(m, xf - 0.3, xf + 1.1, sy - 0.8, sy + 0.8, 45.6, 45.6 + h_s, trim)
+            _rooftop_figure(m, xf + 0.28, sy, 45.60, h_s, trim, lod, wide=1.30)
 
 
 def build(m, lod):
     # Warm honey-cream Roman travertine + pale silver-grey lead dome + weathered
     # Roman terracotta roofs + gilded bronze orb/cross (calibrated from dome_cc0.jpg
     # & piazza_cc0.jpg, toned for noon-sun game lighting).
-    trav = material("Roman Vatican travertine", (0.42, 0.37, 0.28), 0.86)
-    trav_warm = material("Weathered travertine attic", (0.35, 0.30, 0.23), 0.88)
-    trim = material("Travertine cornice and columns", (0.48, 0.43, 0.34), 0.82)
-    lead = material("St Peters lead dome", (0.27, 0.28, 0.30), 0.62, 0.24)
-    lead_rib = material("Dome travertine-lead ribs", (0.37, 0.35, 0.31), 0.66, 0.14)
-    roof = material("Roman terracotta basilica roof", (0.31, 0.135, 0.070), 0.90)
-    gold = material("Papal bronze-gold orb and cross", (0.82, 0.63, 0.18), 0.32, 0.76)
+    trav = material("Roman Vatican travertine", (0.415, 0.368, 0.280), 0.86)
+    trav_warm = material("Weathered travertine attic", (0.350, 0.300, 0.230), 0.88)
+    trim = material("Travertine cornice and columns", (0.425, 0.392, 0.320), 0.82)
+    lead = material("St Peters lead dome", (0.270, 0.280, 0.300), 0.62, 0.24)
+    lead_rib = material("Dome travertine-lead ribs", (0.370, 0.350, 0.310), 0.66, 0.14)
+    roof = material("Roman terracotta basilica roof", (0.310, 0.135, 0.070), 0.90)
+    gold = material("Papal patinated bronze-gold orb and cross", (0.420, 0.322, 0.100), 0.44, 0.70)
     void = material("Window and loggia shadow", (0.042, 0.040, 0.038), 0.97, double_sided=True)
-    footing = material("Vatican travertine footings", (0.28, 0.25, 0.21), 0.96)
+    footing = material("Vatican travertine footings", (0.280, 0.250, 0.210), 0.96)
 
     # 1. CENTRAL GREEK-CROSS SQUARE MASS (supporting the Great Dome & 4 corner chapels)
     #    x = -84.0..+28.0, y = -54.5..+54.5 (matches way/244159210 shoulders!)

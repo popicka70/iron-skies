@@ -17,6 +17,14 @@ Mid-1944 state:
   already been opened in 1936-37, removing the medieval Spina di Borgo).
 - Authored as a separate second landmark entry alongside ``st-peters-basilica``.
 
+Wave 43U (model-only polish): the travertine is capped at <= 0.43 linear RGB
+(0.415 body, 0.425 trim) matching the basilica, the twin hemicycles keep their
+four-row LOD0 / two-row LOD1 Tuscan orders while the solid parapet becomes a
+turned-post balustrade with a continuous top rail at LOD0/1, the 140 rooftop
+saints gain pedestal/robe/head silhouettes, a dark passage ceiling deepens the
+shadow between the column rows, and the twin fountains gain upper bowls and jet
+finials. Obelisk, hemicycle radii, heading and every footing datum are unchanged.
+
 Terrain height source note:
 - Runtime europe-1944 uses 50 m ``apennines-north-1944``. Across Piazza San
   Pietro, the centre obelisk sits at 20.96 m MSL and the north hemicycle at
@@ -65,7 +73,7 @@ def _arc_quad(m, cx, cy, r_in, r_out, a0, a1, z0, z1, mat):
     m.prism(lo, hi, mat)
 
 
-def _hemicycle(m, cx, cy, sign_y, lod, trav, trav_warm, trim, roof, footing):
+def _hemicycle(m, cx, cy, sign_y, lod, trav, trav_warm, trim, roof, footing, void):
     """One sweeping Bernini 4-row Tuscan colonnade hemicycle (north: +1, south: -1)."""
     r_in, r_out = 75.5, 95.8
     # Arc angle in radians: north runs from 21 deg to 159 deg; south from -159 deg to -21 deg
@@ -94,10 +102,29 @@ def _hemicycle(m, cx, cy, sign_y, lod, trav, trav_warm, trim, roof, footing):
         # Continuous curved entablature (architrave + frieze + bold projecting cornice)
         _arc_quad(m, cx, cy, r_in - 0.4, r_out + 0.4, a0, a1, zl + 14.6, zl + 17.6, trav)
         _arc_quad(m, cx, cy, r_in - 1.1, r_out + 1.1, a0, a1, zl + 17.2, zl + 18.2, trim)
-        # Parapet balustrade & low hidden roof deck
-        _arc_quad(m, cx, cy, r_in - 0.3, r_in + 1.2, a0, a1, zl + 18.2, zl + 19.6, trim)
-        _arc_quad(m, cx, cy, r_out - 1.2, r_out + 0.3, a0, a1, zl + 18.2, zl + 19.6, trim)
-        _arc_quad(m, cx, cy, r_in + 1.0, r_out - 1.0, a0, a1, zl + 17.8, zl + 19.2, roof)
+        if lod < 2:
+            # Open turned-post parapet balustrade with a continuous top rail
+            _arc_quad(m, cx, cy, r_in - 0.3, r_in + 1.1, a0, a1, zl + 18.2, zl + 18.46, trim)
+            _arc_quad(m, cx, cy, r_out - 1.1, r_out + 0.3, a0, a1, zl + 18.2, zl + 18.46, trim)
+            _arc_quad(m, cx, cy, r_in - 0.3, r_in + 1.1, a0, a1, zl + 19.28, zl + 19.6, trim)
+            _arc_quad(m, cx, cy, r_out - 1.1, r_out + 0.3, a0, a1, zl + 19.28, zl + 19.6, trim)
+            nb = 3 if lod == 0 else 2
+            for kb in range(nb):
+                ab = a0 + da * (kb + 0.5) / nb
+                cb, sb = math.cos(ab), math.sin(ab)
+                for rb in (r_in + 0.38, r_out - 0.38):
+                    bx, by = cx + rb * cb, cy + rb * sb
+                    _box(m, bx - 0.14, bx + 0.14, by - 0.14, by + 0.14,
+                         zl + 18.46, zl + 19.28, trim)
+            _arc_quad(m, cx, cy, r_in + 1.0, r_out - 1.0, a0, a1, zl + 18.0, zl + 18.32, roof)
+        else:
+            # Solid parapet for the far LOD
+            _arc_quad(m, cx, cy, r_in - 0.3, r_in + 1.2, a0, a1, zl + 18.2, zl + 19.6, trim)
+            _arc_quad(m, cx, cy, r_out - 1.2, r_out + 0.3, a0, a1, zl + 18.2, zl + 19.6, trim)
+            _arc_quad(m, cx, cy, r_in + 1.0, r_out - 1.0, a0, a1, zl + 17.8, zl + 19.2, roof)
+        # Deep shadowed passage ceiling behind the column rows
+        if lod < 2:
+            _arc_quad(m, cx, cy, r_in + 1.0, r_out - 1.0, a0, a1, zl + 13.9, zl + 14.12, void)
 
     # 2. Four concentric radial rows of colossal Tuscan travertine columns (LOD0: 4 rows,
     #    LOD1: 2 outer/inner rows, LOD2: solid inner/outer colonnade piers)
@@ -119,7 +146,11 @@ def _hemicycle(m, cx, cy, sign_y, lod, trav, trav_warm, trim, roof, footing):
         # Rooftop travertine saint statues crowning the inner balustrade (Bernini's 140 saints!)
         if lod < 2 and (lod == 0 or k % 2 == 0):
             sx, sy = cx + (r_in + 0.35) * ca, cy + (r_in + 0.35) * sa
-            _box(m, sx - 0.55, sx + 0.55, sy - 0.55, sy + 0.55, zl + 19.6, zl + 22.8, trim)
+            _box(m, sx - 0.58, sx + 0.58, sy - 0.58, sy + 0.58, zl + 19.60, zl + 20.05, trim)
+            _box(m, sx - 0.36, sx + 0.36, sy - 0.30, sy + 0.30, zl + 20.05, zl + 22.05, trim)
+            if lod == 0:
+                _box(m, sx - 0.48, sx + 0.48, sy - 0.34, sy + 0.34, zl + 22.05, zl + 22.45, trim)
+                _box(m, sx - 0.19, sx + 0.19, sy - 0.19, sy + 0.19, zl + 22.45, zl + 22.80, trim)
 
     # 3. Monumental pedimented end pavilions at both tips of the hemicycle (piazza_cc0.jpg left!)
     for a_tip in (a_start, a_end):
@@ -209,23 +240,27 @@ def _obelisk_and_fountains(m, cx, cy, lod, trav, trim, granite, bronze, gold):
         section(m, cx, fy, [(fz + 1.2, 6.2), (fz + 1.8, 6.2)], trim, f_segs)
         section(m, cx, fy, [(fz + 1.6, 1.4), (fz + 4.4, 1.2), (fz + 5.2, 4.2), (fz + 5.8, 3.8)], trim, f_segs)
         section(m, cx, fy, [(fz + 5.6, 0.9), (fz + 7.4, 0.6), (fz + 8.0, 2.0), (fz + 8.3, 0.4)], trav, f_segs)
+        # upper bowl, rim and jet finial
+        section(m, cx, fy, [(fz + 8.2, 1.10), (fz + 8.6, 2.05), (fz + 9.2, 1.90),
+                            (fz + 9.5, 0.55)], trav, f_segs)
+        section(m, cx, fy, [(fz + 9.45, 0.34), (fz + 11.0, 0.20)], bronze, 6)
 
 
 def build(m, lod):
     # Matched to st-peters-basilica travertine palette (piazza_cc0.jpg & colonnade_ccby2.jpg)
-    trav = material("Bernini colonnade travertine", (0.42, 0.37, 0.28), 0.86)
-    trav_warm = material("Weathered colonnade plinth", (0.35, 0.30, 0.23), 0.90)
-    trim = material("Travertine columns and statues", (0.48, 0.43, 0.34), 0.82)
-    roof = material("Colonnade terracotta roof", (0.32, 0.14, 0.072), 0.90)
-    granite = material("Vatican obelisk red granite", (0.44, 0.34, 0.28), 0.82)
-    bronze = material("Weathered Roman bronze", (0.14, 0.17, 0.14), 0.58, 0.48)
-    gold = material("Obelisk cross finial", (0.80, 0.62, 0.18), 0.34, 0.74)
+    trav = material("Bernini colonnade travertine", (0.415, 0.368, 0.280), 0.86)
+    trav_warm = material("Weathered colonnade plinth", (0.350, 0.300, 0.230), 0.90)
+    trim = material("Travertine columns and statues", (0.425, 0.392, 0.320), 0.82)
+    roof = material("Colonnade terracotta roof", (0.320, 0.140, 0.072), 0.90)
+    granite = material("Vatican obelisk red granite", (0.420, 0.335, 0.280), 0.82)
+    bronze = material("Weathered Roman bronze", (0.140, 0.170, 0.140), 0.58, 0.48)
+    gold = material("Obelisk patinated bronze-gold finial", (0.420, 0.322, 0.100), 0.44, 0.70)
     void = material("Braccio window shadow", (0.042, 0.040, 0.038), 0.97, double_sided=True)
-    footing = material("Colonnade retaining footings", (0.28, 0.25, 0.21), 0.96)
+    footing = material("Colonnade retaining footings", (0.280, 0.250, 0.210), 0.96)
 
     # 1. Twin 4-row Tuscan colonnade hemicycles matching way/149958437 & relation/12043628!
-    _hemicycle(m, -8.5, 24.5, +1, lod, trav, trav_warm, trim, roof, footing)
-    _hemicycle(m, -8.5, -24.5, -1, lod, trav, trav_warm, trim, roof, footing)
+    _hemicycle(m, -8.5, 24.5, +1, lod, trav, trav_warm, trim, roof, footing, void)
+    _hemicycle(m, -8.5, -24.5, -1, lod, trav, trav_warm, trim, roof, footing, void)
 
     # 2. Diverging corridor arms linking hemicycles west to St Peter's facade
     _braccio_wing(m, +1, lod, trav, trav_warm, trim, roof, void, footing)
