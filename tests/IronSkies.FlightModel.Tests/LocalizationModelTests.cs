@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using IronSkies.FlightModel.Control;
+using IronSkies.Game;
 
 namespace IronSkies.FlightModel.Tests;
 
@@ -434,6 +435,125 @@ public sealed class LocalizationModelTests
             Assert.Equal(expectedSingleTitles[code], catalog.Translate("single.title"));
             Assert.Equal("IRON SKIES", catalog.Translate("menu.title"));
             Assert.False(string.IsNullOrWhiteSpace(catalog.Format("single.locations_country_count", "France", 12)));
+        }
+    }
+
+    [Fact]
+    public void ScenariosTimePresetsGraphicsQualityAndLauncherKeysAreCoveredAcrossAllFiveLocales()
+    {
+        LocalizationCatalog catalog = LocalizationCatalog.LoadFromSources(
+            new[] { LocalizationSource.FromDirectory(BuiltInLocaleDir) });
+
+        Assert.False(catalog.HasErrors);
+        Assert.Empty(catalog.Diagnostics);
+
+        string[] launcherKeys =
+        {
+            "single.missions_builder",
+            "single.fly_from",
+            "single.fly_from_globe",
+            "single.fly_scenario",
+            "single.fly_scenario_globe",
+            "single.unavailable",
+            "single.detail_runway_start",
+            "single.detail_airborne",
+            "single.detail_select_prompt",
+            "single.kind_group.airfield",
+            "single.kind_group.city",
+            "single.kind_group.landmark",
+            "single.kind_group.mountain",
+            "single.tag_current",
+            "single.tag_globe",
+            "single.disabled.europe_not_installed",
+            "single.disabled.globe_not_installed",
+            "single.disabled.layer_not_installed",
+            "single.disabled.region_not_installed",
+            "weather.preset.calm",
+            "weather.cond.calm",
+            "weather.cond.vis_km",
+            "theatre.normandy-1944",
+            "theatre.europe-1944",
+            "missions.builder_title",
+            "missions.campaign_summary",
+            "missions.fly_mission",
+            "settings.graphics_quality",
+            "settings.graphics_quality.low",
+            "settings.graphics_quality.medium",
+            "settings.graphics_quality.high",
+            "settings.graphics_quality.ultra",
+            "settings.hotas.buttons_section",
+            "settings.hotas.reset",
+            "settings.keys.press_key",
+        };
+
+        var expectedGraphicsQualityLabel = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["en"] = "Graphics quality",
+            ["cs"] = "Kvalita grafiky",
+            ["de"] = "Grafikqualität",
+            ["fr"] = "Qualité graphique",
+            ["pl"] = "Jakość grafiki",
+        };
+
+        foreach (string code in new[] { "cs", "de", "fr", "pl", "en" })
+        {
+            Assert.True(catalog.SetLanguage(code), $"Expected language switch to '{code}' to succeed");
+            Assert.Equal(code, catalog.ActiveLanguage);
+            Assert.Equal(expectedGraphicsQualityLabel[code], catalog.Translate("settings.graphics_quality"));
+
+            foreach (string key in launcherKeys)
+            {
+                Assert.True(catalog.ContainsKey(key), $"Missing key '{key}' in '{code}'");
+                string val = catalog.Translate(key);
+                Assert.False(string.IsNullOrWhiteSpace(val), $"Blank translation for '{key}' in '{code}'");
+                Assert.NotEqual(key, val);
+            }
+
+            foreach (SingleMissionScenarioSpec spec in SingleMissionScenarioModel.All)
+            {
+                string nameKey = SingleMissionScenarioModel.GetDisplayNameKey(spec);
+                string summaryKey = SingleMissionScenarioModel.GetSummaryKey(spec);
+                Assert.Equal(nameKey, SingleMissionScenarioModel.GetDisplayNameKey(spec.Id));
+                Assert.Equal(summaryKey, SingleMissionScenarioModel.GetSummaryKey(spec.Id));
+
+                Assert.True(catalog.ContainsKey(nameKey), $"Missing scenario name key '{nameKey}' in '{code}'");
+                Assert.True(catalog.ContainsKey(summaryKey), $"Missing scenario summary key '{summaryKey}' in '{code}'");
+                string nameVal = catalog.Translate(nameKey);
+                string summaryVal = catalog.Translate(summaryKey);
+                Assert.False(string.IsNullOrWhiteSpace(nameVal));
+                Assert.False(string.IsNullOrWhiteSpace(summaryVal));
+                if (code == "en")
+                {
+                    Assert.Equal(spec.DisplayName, nameVal);
+                    Assert.Equal(spec.Summary, summaryVal);
+                }
+                else
+                {
+                    Assert.NotEqual(spec.DisplayName, nameVal);
+                    Assert.NotEqual(spec.Summary, summaryVal);
+                }
+            }
+
+            foreach (TimeOfDayPreset preset in TimeOfDayModel.Presets)
+            {
+                string key = $"single.time_preset.{preset.Id}";
+                Assert.True(catalog.ContainsKey(key), $"Missing time preset key '{key}' in '{code}'");
+                string val = catalog.Translate(key);
+                Assert.False(string.IsNullOrWhiteSpace(val));
+                if (code == "en")
+                {
+                    Assert.Equal(preset.DisplayName, val);
+                }
+                else
+                {
+                    Assert.NotEqual(preset.DisplayName, val);
+                }
+            }
+
+            // Dynamic formatting checks
+            Assert.Contains("Carpiquet", catalog.Format("single.fly_from", "Carpiquet"));
+            Assert.Contains("med-islands-1944", catalog.Format("single.disabled.region_not_installed", "med-islands-1944"));
+            Assert.Contains("80", catalog.Format("weather.cond.vis_km", "80"));
         }
     }
 
