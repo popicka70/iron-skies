@@ -1,0 +1,91 @@
+Iron Skies — European Summer Ground Micro-Detail Atlas (Geodata-Derived Textures)
+=================================================================================
+
+Directory: game/assets/terrain/detail/
+Generator: tools/textures/build_ground_detail_atlas.py
+Reference: docs/research/europe-aerial-ground-detail.md (Approach A)
+
+These 16 PNG files (8 seamless 512x512 RGBA8 high-pass detail+roughness maps and
+8 matching 512x512 RGB8 Sobel tangent-space normal maps) are derived from audited,
+road-free, building-free natural sub-crops of open-licensed European national
+summer orthophoto services collected via tools/fetch_europe_aerial_samples.py.
+Each swatch is synthesized via deterministic toroidal stochastic patch splatting
+and periodic FFT high-pass DC normalization (mean RGB = 0.500).
+
+Derived Files and Upstream Sample Provenance
+--------------------------------------------
+0. ground_detail_0_temperate_pasture{,_normal}.png
+   - normandy_bayeux_pastures  (fr_ign;      box 416,472..596,592)
+   - cz_bohemia_village_pond   (cz_cuzk;     box 464,336..720,480)
+   - nl_friesland_meadows      (nl_pdok_2024; box 608,16..704,112)
+
+1. ground_detail_1_arable_furrows{,_normal}.png
+   - cz_polabi_strip_fields    (cz_cuzk;     box 304,608..784,912)
+   - pl_wielkopolska_grain     (pl_gugik;    box 608,224..864,416)
+   - fr_beauce_loire_grain     (fr_ign;      box 368,424..520,560)
+
+2. ground_detail_2_bocage_verge{,_normal}.png
+   - normandy_bayeux_pastures  (fr_ign;      box 416,472..596,592)
+   - normandy_villers_bocage   (fr_ign;      box 448,416..688,480)
+   - de_nrw_niederrhein_fields (de_nrw;      box 808,520..960,672)
+
+3. ground_detail_3_forest_floor_temperate{,_normal}.png
+   - nl_veluwe_heath_wood      (nl_pdok_2024; box 512,32..960,480)
+   - de_by_bavarian_forest     (de_bayern;   box 560,64..880,384)
+   - fr_ardennes_meuse_woods   (fr_ign;      box 512,368..864,720)
+
+4. ground_detail_4_alpine_meadow_scree{,_normal}.png
+   - ch_engadin_scree_rock     (ch_swisstopo; box 464,24..856,336 & 48,64..376,336)
+   - de_by_karwendel_foothills (de_bayern;   box 64,224..384,544)
+
+5. ground_detail_5_mediterranean_dry{,_normal}.png
+   - fr_provence_luberon_scrub (fr_ign;      box 32,160..480,544 & 512,160..944,544)
+   - es_aragon_foothills       (es_pnoa;     box 88,448..248,592)
+
+6. ground_detail_6_coastal_dune_marsh{,_normal}.png
+   - nl_texel_dunes_coast      (nl_pdok_2024; box 16,16..352,336)
+   - fr_somme_estuary_saltmarsh (fr_ign;     box 640,24..960,288)
+
+7. ground_detail_7_rural_soil_track{,_normal}.png
+   - fr_normandy_rural_village (fr_ign;      box 256,784..424,968)
+   - cz_bohemia_village_pond   (cz_cuzk;     box 576,672..816,864)
+   - de_by_franconia_village   (de_bayern;   box 0,864..116,1016)
+
+Upstream Open-Data Licences & Required Attributions
+---------------------------------------------------
+- France (fr_ign — IGN Géoplateforme BD ORTHO, ORTHOIMAGERY.ORTHOPHOTOS):
+  Licence: Etalab Licence Ouverte 2.0
+  Attribution: IGN - Géoplateforme (BD ORTHO), Licence Ouverte 2.0
+
+- Netherlands (nl_pdok_2024 — PDOK Luchtfoto 2024 25cm RGB, 2024_ortho25):
+  Licence: Creative Commons Attribution 4.0 International (CC BY 4.0)
+  Attribution: Beeldmateriaal.nl / PDOK (Luchtfoto 2024 25cm RGB), CC BY 4.0
+
+- Czechia (cz_cuzk — ČÚZK Ortofoto ČR):
+  Licence: Creative Commons Attribution 4.0 International (CC BY 4.0)
+  Attribution: ČÚZK – Ortofoto ČR, CC BY 4.0
+
+- Poland (pl_gugik — GUGiK Geoportal Ortofotomapa StandardResolution):
+  Licence: Polish Open Data (Prawo geodezyjne i kartograficzne 2020)
+  Attribution: Źródło danych: Geoportal.gov.pl / GUGiK
+
+- Germany — North Rhine-Westphalia (de_nrw — Geobasis NRW DOP20, nw_dop_rgb):
+  Licence: Datenlizenz Deutschland – Zero – Version 2.0 (dl-de/zero-2-0)
+  Attribution: Geobasis NRW (Bezirksregierung Köln), dl-de/zero-2-0
+
+- Germany — Bavaria (de_bayern — Bayerische Vermessungsverwaltung DOP20, by_dop20c):
+  Licence: Creative Commons Attribution 4.0 International (CC BY 4.0)
+  Attribution: Datenquelle: Bayerische Vermessungsverwaltung – www.geodaten.bayern.de, CC BY 4.0
+
+- Switzerland (ch_swisstopo — SWISSIMAGE, ch.swisstopo.swissimage):
+  Licence: swisstopo Open Government Data (OGD)
+  Attribution: © swisstopo (SWISSIMAGE)
+
+- Spain (es_pnoa — IGN Spain PNOA Máxima Actualidad, OI.OrthoimageCoverage):
+  Licence: Creative Commons Attribution 4.0 International (CC BY 4.0)
+  Attribution: PNOA cedido por © Instituto Geográfico Nacional (scne.es), CC BY 4.0
+
+All modifications: cropped to uniform natural areas, blended into 512x512 seamless
+toroidal swatches, high-pass filtered to DC-neutral micro-detail, and converted to
+tangent-space normal/roughness maps. No share-alike (SA), non-commercial (NC), or
+no-derivatives (ND) source material was used.

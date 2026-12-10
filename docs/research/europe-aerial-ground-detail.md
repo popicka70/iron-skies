@@ -184,3 +184,55 @@ Build a compact `sampler2DArray` ground micro-detail pack in `game/assets/terrai
 3. **Step 3 — Shader & `TerrainWorld.cs` binding:** add `ground_detail_albedo` / `ground_detail_normal` `Texture2DArray` uniforms to [`game/assets/shaders/terrain_common.gdshaderinc`](../../game/assets/shaders/terrain_common.gdshaderinc) (and expose `rock_origin_wrap` unconditionally as `terrain_origin_wrap`) and bind in `TerrainWorld.cs` (skipping on headless servers just like `ApplyRockTextures`).
 4. **Step 4 — Visual A/B & Gate Verification:** capture before/after screenshots at `100 m`, `400 m`, and `1,200 m` AGL across Normandy, Flevoland polders, Czech/Polish grain plains, Bavarian/Swiss Alps, and Provence scrub; run `tools/run_gates.sh --quick` and verify `--takeoff-test` (`642 m`, hash `158A6D94A28E7DF9`) and `--precision-test` remain unchanged.
 5. **Step 5 (Optional Phase 2b) — Local `4 m/px` airfield pack builder:** add an opt-in `tools/build_airfield_ortho.py` targeting `16×16 km` airfields in the 9 open-portal countries feeding `local_tex`.
+
+---
+
+## 5. Phase 2 Approach A — Implementation & Verification Results
+
+**Status:** Implemented (`feature/europe-ground-detail-atlas`, 2026-12-10)
+
+### 5.1 Atlas Generator & Texture Verification
+
+[`tools/textures/build_ground_detail_atlas.py`](../../tools/textures/build_ground_detail_atlas.py) deterministically extracts visually audited, road-free and building-free natural sub-crops from 19 verified samples across 8 open European national portals, synthesizes 8 toroidally seamless `512×512` swatches via Heitz–Neyret variance-preserving stochastic patch splatting + periodic FFT high-pass DC normalization + YCbCr chroma denoising, and derives Sobel tangent-space normal maps (`game/assets/terrain/detail/`):
+
+| Slice | Biome | Mean RGB | Std | Seam Excess | Smoothed Seam | Roughness `[min,max]` | Normal Err | PNG Size (Alb + Nrm) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | `temperate_pasture` | `(0.500, 0.500, 0.500)` | `0.090` | `+0.05/255` | `2.69/255` | `[177, 243]` | `0.0066` | `602 + 585 KiB` |
+| 1 | `arable_furrows` | `(0.500, 0.500, 0.500)` | `0.099` | `-0.65/255` | `3.36/255` | `[175, 246]` | `0.0065` | `586 + 579 KiB` |
+| 2 | `bocage_verge` | `(0.500, 0.500, 0.500)` | `0.100` | `+1.83/255` | `3.57/255` | `[192, 248]` | `0.0064` | `589 + 600 KiB` |
+| 3 | `forest_floor_temperate` | `(0.500, 0.500, 0.500)` | `0.104` | `+1.85/255` | `3.86/255` | `[181, 248]` | `0.0065` | `593 + 586 KiB` |
+| 4 | `alpine_meadow_scree` | `(0.500, 0.500, 0.500)` | `0.110` | `+1.32/255` | `3.68/255` | `[185, 248]` | `0.0065` | `631 + 610 KiB` |
+| 5 | `mediterranean_dry` | `(0.500, 0.500, 0.500)` | `0.107` | `-0.18/255` | `3.26/255` | `[175, 244]` | `0.0066` | `653 + 642 KiB` |
+| 6 | `coastal_dune_marsh` | `(0.500, 0.500, 0.500)` | `0.098` | `+1.81/255` | `3.22/255` | `[175, 243]` | `0.0065` | `635 + 616 KiB` |
+| 7 | `rural_soil_track` | `(0.500, 0.500, 0.500)` | `0.091` | `-1.77/255` | `1.85/255` | `[175, 247]` | `0.0065` | `646 + 617 KiB` |
+
+- **Total on-disk footprint:** `9.54 MiB` across all 16 PNGs.
+- **Licensing:** Upstream open-data provenance and attributions recorded in [`game/assets/terrain/detail/LICENSE-DATA.txt`](../../game/assets/terrain/detail/LICENSE-DATA.txt) and `## Geodata` of [`docs/assets-and-licensing.md`](../assets-and-licensing.md); `python3 tools/check_licenses.py` passes with 0 ADR-0015 violations.
+
+### 5.2 Runtime & Shader Integration
+
+- **`TerrainWorld.cs` + `Main.cs`:** Added `--no-ground-detail` A/B opt-out flag (`EnableGroundDetail`, default `true`), static cached `Texture2DArray` upload with guaranteed RGBA8 mipmaps (skipped cleanly on headless servers), and `ground_detail_origin_wrap` (`10,240 m` exact wrap period) bound to **both** `terrain.gdshader` and `terrain_lowland.gdshader` across `CreateMaterials` and `SetRenderOrigin`.
+- **`terrain_common.gdshaderinc`:**
+  - Early-outs with 0 texture taps when `ground_detail_enabled < 0.5` (falling back bit-identically to legacy `value_noise`), `crown_grain >= 0.99`, `water >= 0.95`, or `cam_dist > 3,500 m`.
+  - Routes existing shader inputs (`photo` sRGB greenness/warmth/luma/sat, `canopy_edge`, `landcover`, `water`, elevation MSL, slope, and latitude) to the top 1–2 dominant slices with C1-continuous dual-slice blending across transitions.
+  - Dual world-locked octaves (`32.0 m` near + `136.533 m` mid rotated by the exact 3–4–5 Pythagorean `36.87°` matrix so both wrap cleanly with zero swim across `10,240 m` origin wraps), with `transpose(ROT_MID)` normal-tangent unrotation, view-space orthogonal normal perturbation, roughness modulation, and clean attenuation over alpine/winter snow, night scenes, water edges, and concrete runways inside `local_tex`.
+
+### 5.3 Performance (`--globe-profile` A/B Benchmark)
+
+Measured on AMD Radeon RX 9060 XT (RADV Vulkan Forward+, `1280×720`, vsync off, `--globe`, `270 m` AGL over open Czechia plains `50.165, 15.145` for 8 s — worst-case low-altitude full-screen ground coverage):
+
+| Metric | Before (`--no-ground-detail`) | After (Ground Detail ON) | Delta |
+| --- | --- | --- | --- |
+| `render-cpu` p50 / p95 / p99 | `0.408 / 0.602 / 0.759 ms` | `0.408 / 0.603 / 0.755 ms` | `+0.000 ms` p50 |
+| `render-gpu` p50 / p95 / p99 | `1.595 / 2.481 / 2.938 ms` | `1.824 / 2.729 / 3.309 ms` | `+0.229 ms` p50 |
+| Total frame p50 / p95 / p99 | `1.843 / 3.083 / 4.129 ms` | `2.091 / 3.344 / 4.283 ms` | **`+0.248 ms` p50** (budget `<= +0.35 ms`) |
+
+### 5.4 Visual A/B Evidence (`1280×720`)
+
+All matched before (`--no-ground-detail`) vs after captures live under [`docs/media/terrain/europe-ground-detail/`](../media/terrain/europe-ground-detail/):
+
+- **Normandy farmland & bocage (`49.242, -0.730`, ~264 m AGL):** [before](../media/terrain/europe-ground-detail/normandy_before.png) vs [after](../media/terrain/europe-ground-detail/normandy_after.png), plus [1,500 m AGL anti-tiling check](../media/terrain/europe-ground-detail/normandy_1500m_after.png)
+- **Netherlands Flevoland polders (`52.685, 5.790`, ~280 m AGL):** [before](../media/terrain/europe-ground-detail/nl_polders_before.png) vs [after](../media/terrain/europe-ground-detail/nl_polders_after.png)
+- **Czechia Polabí strip plains (`50.165, 15.145`, ~270 m AGL):** [before](../media/terrain/europe-ground-detail/czechia_before.png) vs [after](../media/terrain/europe-ground-detail/czechia_after.png)
+- **Alps Karwendel foothills (`47.615, 11.435`, ~420 m AGL):** [before](../media/terrain/europe-ground-detail/alps_before.png) vs [after](../media/terrain/europe-ground-detail/alps_after.png)
+- **Provence Luberon dry hills (`43.735, 5.380`, ~250 m AGL):** [before](../media/terrain/europe-ground-detail/provence_before.png) vs [after](../media/terrain/europe-ground-detail/provence_after.png)

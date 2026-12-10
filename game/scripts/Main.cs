@@ -9091,6 +9091,7 @@ public partial class Main : Node3D
             GeographicCollision = geographicCollision,
             EnableForestCanopy = !HasUserFlag("--no-forests")
                 && !HasUserFlag("--no-canopy"),
+            EnableGroundDetail = !HasUserFlag("--no-ground-detail"),
         };
         LoadingScreen.Step("Building the landscape");
         _terrain.Build(
