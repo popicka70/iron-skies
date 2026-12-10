@@ -21,6 +21,16 @@ round-headed belfry archivolts with hung bronze bells, a faceted/ribbed gilded
 pear cupola with an open arcaded lantern drum, and a solid -8.0 m foundation
 skirt. Footprint, heading, pivot and 76.0 m apex are unchanged.
 
+Wave 43U (model-only polish): the pale Ukrainian Baroque turquoise/blue-grey
+plaster and warm white stucco are capped at <= 0.43 linear RGB (deep turquoise
+0.405, warm white 0.428, patinated gilt 0.420); the four diminishing storeys
+gain true pilaster pairs flanking every bay, projecting cornice mouldings with
+a second dentil row, pedimented gablets and scrolled finials on each roof step,
+steeper stepped archivolts with inner relief rings and balustraded bell-chamber
+sills around the hung bronze bells, and a ribbed gilded lantern cupola with an
+open arcade and collar. Footprint, heading, pivot, Grade point and 76.0 m apex
+are unchanged.
+
 Run:
   flock /tmp/iron-skies-blender.lock blender -b --threads 4 --python-exit-code 1 \
       --python tools/blender/landmarks/build_kyiv_st_sophia_bell_tower.py \
@@ -169,9 +179,69 @@ def _bell(m, cx, cy, z_top, mat, segs):
                  1.0, 1.0, segs, mat, smooth=True)
 
 
-def _bell_bay_y(m, y_face, sgn, xc, z0, z1, hw, void, white, bronze, lod):
+def _inner_arch_y(m, y_face, sgn, xc, z0, z1, hw, mat, lod):
+    """Inner relief archivolt ring standing proud of the dark bell opening."""
+    spring = z1 - hw * 0.9
+    y0, y1 = y_face + sgn * 0.10, y_face + sgn * 0.19
+    _box(m, xc - hw - 0.13, xc - hw, y0, y1, z0, spring, mat)
+    _box(m, xc + hw, xc + hw + 0.13, y0, y1, z0, spring, mat)
+    n = 8 if lod == 0 else 5
+    for i in range(n + 1):
+        a = math.pi * i / n
+        px = xc + hw * math.cos(a)
+        pz = spring + (z1 - spring) * math.sin(a)
+        _box(m, px - 0.14, px + 0.14, y0, y1, pz - 0.14, pz + 0.14, mat)
+    _box(m, xc - 0.16, xc + 0.16, y0, y1, z1 - 0.10, z1 + 0.22, mat)
+
+
+def _inner_arch_x(m, x_face, sgn, yc, z0, z1, hw, mat, lod):
+    """Inner relief archivolt ring standing proud of a +/-X bell opening."""
+    spring = z1 - hw * 0.9
+    x0, x1 = x_face + sgn * 0.10, x_face + sgn * 0.19
+    _box(m, x0, x1, yc - hw - 0.13, yc - hw, z0, spring, mat)
+    _box(m, x0, x1, yc + hw, yc + hw + 0.13, z0, spring, mat)
+    n = 8 if lod == 0 else 5
+    for i in range(n + 1):
+        a = math.pi * i / n
+        py = yc + hw * math.cos(a)
+        pz = spring + (z1 - spring) * math.sin(a)
+        _box(m, x0, x1, py - 0.14, py + 0.14, pz - 0.14, pz + 0.14, mat)
+    _box(m, x0, x1, yc - 0.16, yc + 0.16, z1 - 0.10, z1 + 0.22, mat)
+
+
+def _bell_sill_y(m, y_face, sgn, xc, z0, hw, white, shade, lod):
+    """Balustraded sill across the foot of a bell-chamber opening."""
+    _box(m, xc - hw, xc + hw, y_face - 0.02, y_face + sgn * 0.22, z0, z0 + 0.14, white)
+    if lod != 0:
+        return
+    n = 4
+    for k in range(1, n):
+        px = xc - hw + 2 * hw * k / n
+        _box(m, px - 0.075, px + 0.075, y_face - 0.01, y_face + sgn * 0.20,
+             z0 + 0.14, z0 + 0.62, shade)
+    _box(m, xc - hw * 0.92, xc + hw * 0.92, y_face - 0.01, y_face + sgn * 0.23,
+         z0 + 0.62, z0 + 0.76, white)
+
+
+def _bell_sill_x(m, x_face, sgn, yc, z0, hw, white, shade, lod):
+    _box(m, x_face - 0.02, x_face + sgn * 0.22, yc - hw, yc + hw, z0, z0 + 0.14, white)
+    if lod != 0:
+        return
+    n = 4
+    for k in range(1, n):
+        py = yc - hw + 2 * hw * k / n
+        _box(m, x_face - 0.01, x_face + sgn * 0.20, py - 0.075, py + 0.075,
+             z0 + 0.14, z0 + 0.62, shade)
+    _box(m, x_face - 0.01, x_face + sgn * 0.23, yc - hw * 0.92, yc + hw * 0.92,
+         z0 + 0.62, z0 + 0.76, white)
+
+
+def _bell_bay_y(m, y_face, sgn, xc, z0, z1, hw, void, white, bronze, lod, shade):
     _arched_void_y(m, y_face, sgn, xc, z0, z1, hw, void, lod)
     _arch_band_y(m, y_face, sgn, xc, z0, z1, hw, 0.30, 0.30, white, lod)
+    if lod == 0:
+        _inner_arch_y(m, y_face, sgn, xc, z0, z1, hw, shade, lod)
+    _bell_sill_y(m, y_face, sgn, xc, z0, hw, white, shade, lod)
     if lod < 2:
         z_bell = z1 - 0.72
         _bell(m, xc, y_face + sgn * 0.03, z_bell, bronze, 10 if lod == 0 else 8)
@@ -182,9 +252,12 @@ def _bell_bay_y(m, y_face, sgn, xc, z0, z1, hw, void, white, bronze, lod):
                (xc + hw * 0.8, y_face + sgn * 0.12, z1 - 0.20), 0.16, white, sides=4)
 
 
-def _bell_bay_x(m, x_face, sgn, yc, z0, z1, hw, void, white, bronze, lod):
+def _bell_bay_x(m, x_face, sgn, yc, z0, z1, hw, void, white, bronze, lod, shade):
     _arched_void_x(m, x_face, sgn, yc, z0, z1, hw, void, lod)
     _arch_band_x(m, x_face, sgn, yc, z0, z1, hw, 0.30, 0.30, white, lod)
+    if lod == 0:
+        _inner_arch_x(m, x_face, sgn, yc, z0, z1, hw, shade, lod)
+    _bell_sill_x(m, x_face, sgn, yc, z0, hw, white, shade, lod)
     if lod < 2:
         z_bell = z1 - 0.72
         _bell(m, x_face + sgn * 0.03, yc, z_bell, bronze, 10 if lod == 0 else 8)
@@ -251,6 +324,55 @@ def _relief_bay_x(m, x_face, sgn, yc, z0, z1, white):
                (x_face + sgn * 0.12, yc + 0.55, z), 0.10, white, sides=4)
 
 
+def _gablet_y(m, y_face, sgn, xc, z0, hw, height, white, shade, lod, *, oculus=True):
+    """Pedimented Baroque gablet proud of a +/-Y face (tympanum, raking cornice)."""
+    _box(m, xc - hw, xc + hw, y_face - 0.04, y_face + sgn * 0.22, z0, z0 + 0.26, shade)
+    _box(m, xc - hw * 0.74, xc + hw * 0.74, y_face - 0.04,
+         y_face + sgn * 0.30, z0 + 0.26, z0 + 0.40, white)
+    m.beam((xc - hw, y_face + sgn * 0.20, z0 + 0.34),
+           (xc, y_face + sgn * 0.20, z0 + height), 0.20, white, depth=0.34, sides=4)
+    m.beam((xc + hw, y_face + sgn * 0.20, z0 + 0.34),
+           (xc, y_face + sgn * 0.20, z0 + height), 0.20, white, depth=0.34, sides=4)
+    if oculus and lod == 0:
+        _box(m, xc - 0.30, xc + 0.30, y_face - 0.05, y_face + sgn * 0.30,
+             z0 + 0.52, z0 + 0.96, white)
+        _box(m, xc - 0.18, xc + 0.18, y_face - 0.02, y_face + sgn * 0.34,
+             z0 + 0.60, z0 + 0.88, shade)
+
+
+def _gablet_x(m, x_face, sgn, yc, z0, hw, height, white, shade, lod, *, oculus=True):
+    """Pedimented Baroque gablet proud of a +/-X face."""
+    _box(m, x_face - 0.04, x_face + sgn * 0.22, yc - hw, yc + hw, z0, z0 + 0.26, shade)
+    _box(m, x_face - 0.04, x_face + sgn * 0.30, yc - hw * 0.74, yc + hw * 0.74,
+         z0 + 0.26, z0 + 0.40, white)
+    m.beam((x_face + sgn * 0.20, yc - hw, z0 + 0.34),
+           (x_face + sgn * 0.20, yc, z0 + height), 0.20, white, depth=0.34, sides=4)
+    m.beam((x_face + sgn * 0.20, yc + hw, z0 + 0.34),
+           (x_face + sgn * 0.20, yc, z0 + height), 0.20, white, depth=0.34, sides=4)
+    if oculus and lod == 0:
+        _box(m, x_face - 0.05, x_face + sgn * 0.30, yc - 0.30, yc + 0.30,
+             z0 + 0.52, z0 + 0.96, white)
+        _box(m, x_face - 0.02, x_face + sgn * 0.34, yc - 0.18, yc + 0.18,
+             z0 + 0.60, z0 + 0.88, shade)
+
+
+def _finial(m, cx, cy, z0, z1, gold, gold_rib):
+    """Small gilded Baroque obelisk finial on a cornice corner."""
+    _box(m, cx - 0.25, cx + 0.25, cy - 0.25, cy + 0.25, z0, z0 + 0.30, gold_rib)
+    _oct_prism(m, cx, cy, 0.20, 0.05, z0 + 0.30, z1, gold, 6)
+    _oct_prism(m, cx, cy, 0.12, 0.12, z0 + 0.22, z0 + 0.34, gold_rib, 6)
+
+
+def _paired_pilaster_y(m, y_face, sgn, xc, z0, z1, width, depth, mat, cap, gap=0.34):
+    for off in (-gap, gap):
+        _pilaster_y(m, y_face, sgn, xc + off, z0, z1, width, depth, mat, cap)
+
+
+def _paired_pilaster_x(m, x_face, sgn, yc, z0, z1, width, depth, mat, cap, gap=0.34):
+    for off in (-gap, gap):
+        _pilaster_x(m, x_face, sgn, yc + off, z0, z1, width, depth, mat, cap)
+
+
 def _dentils(m, hx, hy, z, white, lod, ch=0.0):
     if lod != 0:
         return
@@ -272,15 +394,15 @@ def build(m, lod):
     # framed by abundant bright white Baroque stucco pilasters, mouldings and
     # broad projecting cornices, crowned by a gilded pear dome with a glazed
     # arcaded lantern and Orthodox cross at 76.0 m.
-    plinth = material("St Sophia stone plinth", (0.26, 0.25, 0.23), 0.95)
-    turquoise = material("St Sophia deep turquoise plaster", (0.165, 0.305, 0.350), 0.86)
-    turquoise_dark = material("St Sophia shaded turquoise plaster", (0.130, 0.250, 0.290), 0.88)
-    white = material("St Sophia bright white stucco trim", (0.735, 0.715, 0.650), 0.78)
-    white_shade = material("St Sophia stucco relief shade", (0.600, 0.590, 0.540), 0.83)
-    roof_tin = material("St Sophia weathered grey-green tin", (0.345, 0.405, 0.380), 0.68, 0.16)
-    gold = material("St Sophia gilded pear dome", (0.880, 0.690, 0.205), 0.30, 0.75)
-    gold_rib = material("St Sophia gilded trim", (0.735, 0.545, 0.140), 0.36, 0.68)
-    bronze = material("St Sophia bronze bell", (0.400, 0.285, 0.135), 0.46, 0.62)
+    plinth = material("St Sophia stone plinth", (0.235, 0.228, 0.205), 0.95)
+    turquoise = material("St Sophia pale turquoise plaster", (0.225, 0.390, 0.405), 0.86)
+    turquoise_dark = material("St Sophia shaded blue-grey plaster", (0.165, 0.300, 0.320), 0.88)
+    white = material("St Sophia warm white stucco trim", (0.428, 0.418, 0.388), 0.78)
+    white_shade = material("St Sophia stucco relief shade", (0.352, 0.343, 0.315), 0.83)
+    roof_tin = material("St Sophia weathered grey-green tin", (0.285, 0.335, 0.318), 0.68, 0.16)
+    gold = material("St Sophia patinated gilt pear dome", (0.420, 0.325, 0.105), 0.42, 0.70)
+    gold_rib = material("St Sophia patinated gilt trim", (0.345, 0.258, 0.082), 0.46, 0.64)
+    bronze = material("St Sophia bronze bell", (0.300, 0.210, 0.100), 0.48, 0.60)
     void = material("Belfry arch and gate void", (0.035, 0.033, 0.032), 0.96, double_sided=True)
 
     # ------------------------------------------------------------------
@@ -329,15 +451,23 @@ def build(m, lod):
     # Tier 1 embossed pilasters, cartouches and relief ribs on the upper storey
     if lod < 2:
         for sgn, yf in ((1.0, hy1), (-1.0, -hy1)):
-            for px in (-10.4, -7.9, -4.9, -2.8, 2.8, 4.9, 7.9, 10.4):
+            for px in (-10.4, 10.4):
                 _pilaster_y(m, yf, sgn, px, 5.55, 12.05, 0.40, 0.22, white, white_shade)
+            for px in (-7.9, -4.9, -2.8, 2.8, 4.9, 7.9):
+                _paired_pilaster_y(m, yf, sgn, px, 5.55, 12.05, 0.32, 0.22,
+                                   white, white_shade, gap=0.36)
             for xc in (-9.15, -6.35, -3.85, 0.0, 3.85, 6.35, 9.15):
                 if abs(xc) > 1.2:
                     _cartouche_y(m, yf, sgn, xc, 8.45, white, turquoise_dark)
+                    _gablet_y(m, yf, sgn, xc, 9.14, 0.66, 0.46, white, turquoise_dark,
+                              lod, oculus=False)
                     _relief_bay_y(m, yf, sgn, xc, 9.85, 11.55, white)
         for sgn, xf in ((1.0, hx1), (-1.0, -hx1)):
-            for py in (-9.1, -6.3, -2.5, 2.5, 6.3, 9.1):
+            for py in (-9.1, 9.1):
                 _pilaster_x(m, xf, sgn, py, 5.55, 12.05, 0.40, 0.22, white, white_shade)
+            for py in (-6.3, -2.5, 2.5, 6.3):
+                _paired_pilaster_x(m, xf, sgn, py, 5.55, 12.05, 0.32, 0.22,
+                                   white, white_shade, gap=0.36)
             _box(m, xf - 0.05, xf + sgn * 0.20, -1.6, 1.6, 2.5, 7.4, void)
 
     # Bold stepped white cornice + sloped tin flashing (12.0..13.45 m)
@@ -349,6 +479,11 @@ def build(m, lod):
              (hx1 + 0.64, hy1 + 0.64, 13.20), (-hx1 - 0.64, hy1 + 0.64, 13.20)],
             [(-9.8, -8.6, 14.4), (9.8, -8.6, 14.4), (9.8, 8.6, 14.4), (-9.8, 8.6, 14.4)], roof_tin)
     _box(m, -hx1 - 0.22, hx1 + 0.22, -hy1 - 0.22, hy1 + 0.22, 13.15, 13.45, white)
+    if lod < 2:
+        for sgn, yf in ((1.0, hy1 + 0.22), (-1.0, -hy1 - 0.22)):
+            _gablet_y(m, yf, sgn, 0.0, 13.44, 1.95, 1.02, white, white_shade, lod)
+        for sgn, xf in ((1.0, hx1 + 0.22), (-1.0, -hx1 - 0.22)):
+            _gablet_x(m, xf, sgn, 0.0, 13.44, 1.95, 1.02, white, white_shade, lod)
 
     # ------------------------------------------------------------------
     # TIER 2: tall rectangular belfry tier (14.4..28.8 m, 19.6 x 17.2 m)
@@ -357,18 +492,24 @@ def build(m, lod):
     _box(m, -hx2 - 0.22, hx2 + 0.22, -hy2 - 0.22, hy2 + 0.22, 14.30, 15.65, white)
     _box(m, -hx2, hx2, -hy2, hy2, 15.65, 26.8, turquoise)
     for sgn, yf in ((1.0, hy2), (-1.0, -hy2)):
-        _bell_bay_y(m, yf, sgn, 0.0, 16.35, 25.15, 2.15, void, white, bronze, lod)
+        _bell_bay_y(m, yf, sgn, 0.0, 16.35, 25.15, 2.15, void, white, bronze, lod, white_shade)
         if lod < 2:
-            for px in (-9.7, -7.2, -4.4, -2.7, 2.7, 4.4, 7.2, 9.7):
+            for px in (-9.7, 9.7):
                 _pilaster_y(m, yf, sgn, px, 15.65, 26.8, 0.40, 0.22, white, white_shade)
+            for px in (-7.2, -4.4, -2.7, 2.7, 4.4, 7.2):
+                _paired_pilaster_y(m, yf, sgn, px, 15.65, 26.8, 0.32, 0.22,
+                                   white, white_shade, gap=0.34)
             for nx_n in (-5.9, 5.9):
                 _cartouche_y(m, yf, sgn, nx_n, 20.2, white, turquoise_dark)
                 _relief_bay_y(m, yf, sgn, nx_n, 22.0, 25.2, white)
     for sgn, xf in ((1.0, hx2), (-1.0, -hx2)):
-        _bell_bay_x(m, xf, sgn, 0.0, 16.35, 25.15, 1.95, void, white, bronze, lod)
+        _bell_bay_x(m, xf, sgn, 0.0, 16.35, 25.15, 1.95, void, white, bronze, lod, white_shade)
         if lod < 2:
-            for py in (-8.5, -5.8, -2.5, 2.5, 5.8, 8.5):
+            for py in (-8.5, 8.5):
                 _pilaster_x(m, xf, sgn, py, 15.65, 26.8, 0.40, 0.22, white, white_shade)
+            for py in (-5.8, -2.5, 2.5, 5.8):
+                _paired_pilaster_x(m, xf, sgn, py, 15.65, 26.8, 0.32, 0.22,
+                                   white, white_shade, gap=0.34)
 
     # Stepped cornice + tin step (26.6..28.8 m)
     _box(m, -hx2 - 0.36, hx2 + 0.36, -hy2 - 0.36, hy2 + 0.36, 26.55, 26.90, white)
@@ -379,6 +520,15 @@ def build(m, lod):
              (hx2 + 0.82, hy2 + 0.82, 27.70), (-hx2 + 0.82, hy2 + 0.82, 27.70)],
             [(-8.6, -7.6, 28.75), (8.6, -7.6, 28.75), (8.6, 7.6, 28.75), (-8.6, 7.6, 28.75)], roof_tin)
     _box(m, -hx2 - 0.24, hx2 + 0.24, -hy2 - 0.24, hy2 + 0.24, 28.35, 28.65, white)
+    if lod < 2:
+        for sgn, yf in ((1.0, hy2 + 0.24), (-1.0, -hy2 - 0.24)):
+            _gablet_y(m, yf, sgn, 0.0, 28.66, 1.70, 0.92, white, white_shade, lod)
+        for sgn, xf in ((1.0, hx2 + 0.24), (-1.0, -hx2 - 0.24)):
+            _gablet_x(m, xf, sgn, 0.0, 28.66, 1.70, 0.92, white, white_shade, lod)
+        for sx in (-1.0, 1.0):
+            for sy in (-1.0, 1.0):
+                _finial(m, sx * (hx2 + 0.55), sy * (hy2 + 0.55), 27.72, 28.98,
+                        gold, gold_rib)
 
     # ------------------------------------------------------------------
     # TIER 3: chamfered/octagonal tier with oval oculi (29.1..40.8 m)
@@ -387,17 +537,23 @@ def build(m, lod):
     _chamfer_prism(m, hx3 + 0.22, hy3 + 0.22, ch3, 29.05, 30.05, white)
     _chamfer_prism(m, hx3, hy3, ch3, 30.05, 38.8, turquoise)
     for sgn, yf in ((1.0, hy3), (-1.0, -hy3)):
-        _bell_bay_y(m, yf, sgn, 0.0, 33.30, 36.75, 1.35, void, white, bronze, lod)
+        _bell_bay_y(m, yf, sgn, 0.0, 33.30, 36.75, 1.35, void, white, bronze, lod, white_shade)
         if lod < 2:
-            for px in (-6.6, -4.3, -2.1, 2.1, 4.3, 6.6):
+            for px in (-6.6, 6.6):
                 _pilaster_y(m, yf, sgn, px, 30.05, 38.8, 0.34, 0.20, white, white_shade)
+            for px in (-4.3, -2.1, 2.1, 4.3):
+                _paired_pilaster_y(m, yf, sgn, px, 30.05, 38.8, 0.28, 0.20,
+                                   white, white_shade, gap=0.30)
             for nx_n in (-5.3, 5.3):
                 _cartouche_y(m, yf, sgn, nx_n, 35.0, white, turquoise_dark)
     for sgn, xf in ((1.0, hx3), (-1.0, -hx3)):
-        _bell_bay_x(m, xf, sgn, 0.0, 33.30, 36.75, 1.25, void, white, bronze, lod)
+        _bell_bay_x(m, xf, sgn, 0.0, 33.30, 36.75, 1.25, void, white, bronze, lod, white_shade)
         if lod < 2:
-            for py in (-5.4, -3.5, -1.9, 1.9, 3.5, 5.4):
+            for py in (-5.4, 5.4):
                 _pilaster_x(m, xf, sgn, py, 30.05, 38.8, 0.34, 0.20, white, white_shade)
+            for py in (-3.5, -1.9, 1.9, 3.5):
+                _paired_pilaster_x(m, xf, sgn, py, 30.05, 38.8, 0.28, 0.20,
+                                   white, white_shade, gap=0.30)
 
     _chamfer_prism(m, hx3 + 0.40, hy3 + 0.40, ch3 + 0.05, 38.65, 39.05, white)
     _dentils(m, hx3 + 0.36, hy3 + 0.36, 38.42, white_shade, lod)
@@ -406,6 +562,11 @@ def build(m, lod):
     _chamfer_prism(m, hx3 + 0.84, hy3 + 0.84, ch3 + 0.15, 39.85, 40.65, roof_tin,
                    hx_top=7.4, hy_top=6.6, ch_top=2.45)
     _chamfer_prism(m, hx3 + 0.22, hy3 + 0.22, ch3, 40.55, 40.85, white)
+    if lod == 0:
+        for sgn, yf in ((1.0, hy3 + 0.22), (-1.0, -hy3 - 0.22)):
+            _gablet_y(m, yf, sgn, 0.0, 40.84, 1.35, 0.78, white, white_shade, lod)
+        for sgn, xf in ((1.0, hx3 + 0.22), (-1.0, -hx3 - 0.22)):
+            _gablet_x(m, xf, sgn, 0.0, 40.84, 1.35, 0.78, white, white_shade, lod)
 
     # ------------------------------------------------------------------
     # TIER 4: 1851-52 chamfered octagonal top tier (40.8..52.8 m)
@@ -414,22 +575,33 @@ def build(m, lod):
     _chamfer_prism(m, hx4 + 0.22, hy4 + 0.22, ch4, 40.75, 41.65, white)
     _chamfer_prism(m, hx4, hy4, ch4, 41.65, 51.6, turquoise)
     for sgn, yf in ((1.0, hy4), (-1.0, -hy4)):
-        _bell_bay_y(m, yf, sgn, 0.0, 44.15, 49.55, 1.50, void, white, bronze, lod)
+        _bell_bay_y(m, yf, sgn, 0.0, 44.15, 49.55, 1.50, void, white, bronze, lod, white_shade)
         if lod < 2:
-            for px in (-4.7, -2.3, 2.3, 4.7):
+            for px in (-4.7, 4.7):
                 _pilaster_y(m, yf, sgn, px, 41.65, 51.6, 0.32, 0.19, white, white_shade)
+            for px in (-2.3, 2.3):
+                _paired_pilaster_y(m, yf, sgn, px, 41.65, 51.6, 0.26, 0.19,
+                                   white, white_shade, gap=0.27)
             for nx_n in (-3.5, 3.5):
                 _cartouche_y(m, yf, sgn, nx_n, 43.0, white, turquoise_dark)
     for sgn, xf in ((1.0, hx4), (-1.0, -hx4)):
-        _bell_bay_x(m, xf, sgn, 0.0, 44.15, 49.55, 1.40, void, white, bronze, lod)
+        _bell_bay_x(m, xf, sgn, 0.0, 44.15, 49.55, 1.40, void, white, bronze, lod, white_shade)
         if lod < 2:
-            for py in (-3.8, -1.9, 1.9, 3.8):
+            for py in (-3.8, 3.8):
                 _pilaster_x(m, xf, sgn, py, 41.65, 51.6, 0.32, 0.19, white, white_shade)
+            for py in (-1.9, 1.9):
+                _paired_pilaster_x(m, xf, sgn, py, 41.65, 51.6, 0.26, 0.19,
+                                   white, white_shade, gap=0.27)
 
     _chamfer_prism(m, hx4 + 0.36, hy4 + 0.36, ch4 + 0.06, 51.45, 51.85, white)
     _dentils(m, hx4 + 0.32, hy4 + 0.32, 51.22, white_shade, lod)
     _chamfer_prism(m, hx4 + 0.60, hy4 + 0.60, ch4 + 0.12, 51.80, 52.25, white)
     _chamfer_prism(m, hx4 + 0.78, hy4 + 0.78, ch4 + 0.16, 52.20, 52.65, white_shade)
+    if lod < 2:
+        for sx in (-1.0, 1.0):
+            for sy in (-1.0, 1.0):
+                _finial(m, sx * (hx4 + 0.55), sy * (hy4 + 0.55), 52.62, 53.80,
+                        gold, gold_rib)
 
     # ------------------------------------------------------------------
     # CROWNING GILDED BAROQUE PEAR DOME, LANTERN, CUPOLA & CROSS (52.7..76.0 m)
@@ -467,6 +639,12 @@ def build(m, lod):
             a = phase + math.tau * i / 8.0
             _oct_prism(m, 1.62 * math.cos(a), 1.62 * math.sin(a), 0.11, 0.11, 65.05, 65.55, gold_rib, 6)
         _oct_prism(m, 0.0, 0.0, 1.80, 1.80, 66.35, 66.52, gold_rib, 8, phase)
+        # gilded balustrade ring and ogee collar at the lantern foot
+        for i in range(16 if lod == 0 else 8):
+            a = math.tau * i / (16 if lod == 0 else 8)
+            _oct_prism(m, 1.96 * math.cos(a), 1.96 * math.sin(a), 0.075, 0.075,
+                       64.52, 64.94, gold_rib, 6)
+        _oct_prism(m, 0.0, 0.0, 2.02, 2.02, 64.90, 65.04, gold_rib, 8, phase)
     _oct_prism(m, 0.0, 0.0, 2.18, 2.30, 67.65, 68.15, gold_rib, 8, phase)
     _oct_prism(m, 0.0, 0.0, 2.34, 2.30, 68.15, 68.32, gold, 8, phase)
 

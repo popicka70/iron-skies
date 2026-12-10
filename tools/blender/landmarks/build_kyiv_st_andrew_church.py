@@ -17,6 +17,15 @@ Uses ground_fit = "max_skirt" in landmarks.toml so z = 0 sits at the uphill
 street grade (175.9 m MSL) while the two-storey stylobate walls plunge deep
 down the steep Podil hillside (BASE = -14.0 m) with zero burial or floating.
 
+Wave 43U (model-only polish): the Rastrelli emerald/turquoise stucco, warm
+white trim and patinated gilt domes are capped at <= 0.43 linear RGB (turquoise
+0.405, white 0.428, gilt 0.415); the ceremonial flight is broadened with stepped
+white parapets, a mid landing and newel urns, the church body gains engaged
+Corinthian column pairs on the transept, nave and west faces and deeply
+recessed window/portal reveals with jambs, sills, hoods and keystones, and the
+five-dome cluster gains open baroque lantern drums on each corner turret cupola
+and on the central crown, with the 50.0 m apex and every footing datum unchanged.
+
 Run:
   flock /tmp/iron-skies-blender.lock blender -b --threads 6 --python-exit-code 1 \
       --python tools/blender/landmarks/build_kyiv_st_andrew_church.py
@@ -75,6 +84,50 @@ def _column(m, cx, cy, z0, z1, r, segs, mat_white, mat_gold):
     _cyl(m, cx, cy, r * 1.24, r * 1.12, z0, z0 + bh, segs, mat_white)
     _cyl(m, cx, cy, r, r * 0.88, z0 + bh, z1 - ch, segs, mat_white)
     _cyl(m, cx, cy, r * 0.94, r * 1.32, z1 - ch, z1, segs, mat_gold)
+
+
+def _engaged_pair_y(m, y_face, sgn, xc, gap, z0, z1, r, segs, white, gold):
+    """Pair of engaged Corinthian columns half-sunk into a +/-Y wall face."""
+    for off in (-gap, gap):
+        _column(m, xc + off, y_face + sgn * 0.10, z0, z1, r, segs, white, gold)
+
+
+def _engaged_pair_x(m, x_face, sgn, yc, gap, z0, z1, r, segs, white, gold):
+    """Pair of engaged Corinthian columns half-sunk into a +/-X wall face."""
+    for off in (-gap, gap):
+        _column(m, x_face + sgn * 0.10, yc + off, z0, z1, r, segs, white, gold)
+
+
+def _window_y(m, y_face, sgn, xc, z0, z1, hw, white, shade, void, lod, *, hood=True):
+    """Deeply recessed arched opening with jambs, sill, hood and keystone."""
+    _box(m, xc - hw, xc + hw, y_face - 0.02, y_face + sgn * 0.12, z0, z1, void)
+    if lod == 2:
+        return
+    _box(m, xc - hw - 0.17, xc - hw, y_face - 0.06, y_face + sgn * 0.20, z0, z1, white)
+    _box(m, xc + hw, xc + hw + 0.17, y_face - 0.06, y_face + sgn * 0.20, z0, z1, white)
+    _box(m, xc - hw - 0.21, xc + hw + 0.21, y_face - 0.06, y_face + sgn * 0.24,
+         z0 - 0.16, z0, shade)
+    if hood:
+        _box(m, xc - hw - 0.24, xc + hw + 0.24, y_face - 0.06, y_face + sgn * 0.27,
+             z1, z1 + 0.20, white)
+        _box(m, xc - 0.17, xc + 0.17, y_face - 0.05, y_face + sgn * 0.31,
+             z1 - 0.02, z1 + 0.34, shade)
+
+
+def _window_x(m, x_face, sgn, yc, z0, z1, hw, white, shade, void, lod, *, hood=True):
+    """Deeply recessed arched opening on a +/-X face."""
+    _box(m, x_face - 0.02, x_face + sgn * 0.12, yc - hw, yc + hw, z0, z1, void)
+    if lod == 2:
+        return
+    _box(m, x_face - 0.06, x_face + sgn * 0.20, yc - hw - 0.17, yc - hw, z0, z1, white)
+    _box(m, x_face - 0.06, x_face + sgn * 0.20, yc + hw, yc + hw + 0.17, z0, z1, white)
+    _box(m, x_face - 0.06, x_face + sgn * 0.24, yc - hw - 0.21, yc + hw + 0.21,
+         z0 - 0.16, z0, shade)
+    if hood:
+        _box(m, x_face - 0.06, x_face + sgn * 0.27, yc - hw - 0.24, yc + hw + 0.24,
+             z1, z1 + 0.20, white)
+        _box(m, x_face - 0.05, x_face + sgn * 0.31, yc - 0.17, yc + 0.17,
+             z1 - 0.02, z1 + 0.34, shade)
 
 
 def _lathe(m, cx, cy, profile, segs, mat, *, phase=0.0, smooth=True):
@@ -156,16 +209,28 @@ def _corner_turret(m, cx, cy, z_base, mat_turq, mat_white, mat_green, mat_gold, 
             _box(m, cx - 0.55, cx + 0.55, cy + sy * 1.70, cy + sy * 1.86, z_base + 3.4, z_base + 7.6, mat_void)
     # Bold projecting white Baroque cornice with curved pediments (z_base + 9.1 .. 10.3)
     _box(m, cx - 2.45, cx + 2.45, cy - 2.45, cy + 2.45, z_base + 9.1, z_base + 10.1, mat_white)
-    # Smooth green & gold-ribbed bulbous Baroque cupola + spirelet + cross
+    # Open baroque lantern stage: white collar, eight gilded colonnettes, dark void
     z_d = z_base + 10.1
+    _cyl(m, cx, cy, 1.62, 1.55, z_d, z_d + 0.42, 8, mat_white)
+    if lod < 2:
+        _cyl(m, cx, cy, 1.34, 1.34, z_d + 0.16, z_d + 1.30, 8, mat_void)
+        for i in range(8):
+            a = math.tau * i / 8.0 + math.pi / 8.0
+            _cyl(m, cx + 1.48 * math.cos(a), cy + 1.48 * math.sin(a), 0.10, 0.10,
+                 z_d + 0.38, z_d + 1.34, 6, mat_gold)
+    else:
+        _cyl(m, cx, cy, 1.20, 1.20, z_d + 0.36, z_d + 1.34, 8, mat_gold)
+    _cyl(m, cx, cy, 1.58, 1.66, z_d + 1.30, z_d + 1.58, 8, mat_white)
+    z_l = z_d + 1.55
+    # Smooth green & gold-ribbed bulbous Baroque cupola + spirelet + cross
     prof = [
-        (z_d,       1.65),
-        (z_d + 0.7, 2.10),
-        (z_d + 1.6, 2.08),
-        (z_d + 2.5, 1.55),
-        (z_d + 3.4, 0.88),
-        (z_d + 4.3, 0.42),
-        (z_d + 5.1, 0.16),
+        (z_l,       1.62),
+        (z_l + 0.55, 2.06),
+        (z_l + 1.25, 2.04),
+        (z_l + 1.95, 1.52),
+        (z_l + 2.55, 0.88),
+        (z_l + 3.10, 0.42),
+        (z_l + 3.55, 0.16),
     ]
     _ribbed_cupola(m, cx, cy, prof, 18 if lod == 0 else (12 if lod == 1 else 8),
                    mat_green, mat_gold, lod, ribs=8)
@@ -183,11 +248,11 @@ def build(m, lod):
     # Baroque cupolas with gilded ribs/capitals/crosses, dark cast-iron railings.
     footing = material("Hillside earth footing", (0.24, 0.23, 0.20), 0.96)
     terrace_deck = material("Weathered brick-stone terrace", (0.36, 0.33, 0.28), 0.92)
-    turquoise = material("Rastrelli turquoise stucco", (0.28, 0.50, 0.50), 0.84)
-    white = material("Rastrelli off-white stucco", (0.65, 0.64, 0.60), 0.80)
+    turquoise = material("Rastrelli pale turquoise stucco", (0.235, 0.400, 0.405), 0.84)
+    white = material("Rastrelli warm off-white stucco", (0.428, 0.422, 0.390), 0.80)
     green_dome = material("St Andrew emerald-teal dome", (0.055, 0.21, 0.16), 0.46, 0.26)
     roof_green = material("St Andrew green iron roof", (0.09, 0.23, 0.16), 0.62, 0.18)
-    gold = material("Rastrelli gilded ornament", (0.86, 0.67, 0.20), 0.30, 0.72)
+    gold = material("Rastrelli patinated gilt ornament", (0.415, 0.320, 0.100), 0.44, 0.68)
     iron = material("Cast iron terrace railing", (0.10, 0.11, 0.12), 0.58, 0.45)
     void = material("Church window glazing", (0.048, 0.052, 0.055), 0.42, 0.10, double_sided=True)
 
@@ -248,14 +313,29 @@ def build(m, lod):
     # Grand ceremonial stepped staircase descending from terrace (TERRACE_Z) to street (z = 0)
     # on the west/Andriivskyi Descent approach (-X = -25.5 side; ref_06.jpg)
     n_steps = 10 if lod == 0 else (6 if lod == 1 else 4)
+    stair_hw = 5.2
     for k in range(n_steps):
         t0, t1 = k / n_steps, (k + 1) / n_steps
         sx0 = -25.6 - 7.5 * t1
         sx1 = -25.6 - 7.5 * t0
         sz = TERRACE_Z * (1.0 - t1)
-        _box(m, sx0, sx1, -4.5, 4.5, BASE, sz + 0.65, terrace_deck)
+        _box(m, sx0, sx1, -stair_hw, stair_hw, BASE, sz + 0.65, terrace_deck)
+        if lod < 2:
+            for sy in (-stair_hw - 0.28, stair_hw + 0.28):
+                _box(m, sx0, sx1, sy - 0.26, sy + 0.26, sz + 0.65, sz + 1.05, white)
+    if lod < 2:
+        # broad mid landing with a stone kerb
+        _box(m, -29.55, -27.95, -stair_hw, stair_hw, TERRACE_Z * 0.45, TERRACE_Z * 0.45 + 0.62,
+             terrace_deck)
+        _box(m, -29.55, -27.95, -stair_hw, stair_hw, TERRACE_Z * 0.45 + 0.62,
+             TERRACE_Z * 0.45 + 0.80, white)
+        # bottom newel piers and urns flanking the ceremonial flight
+        for sy in (-stair_hw - 0.28, stair_hw + 0.28):
+            _box(m, -33.55, -32.75, sy - 0.48, sy + 0.48, 0.0, 1.55, white)
+            _cyl(m, -33.15, sy, 0.46, 0.28, 1.55, 2.05, 8, white)
+            _cyl(m, -33.15, sy, 0.30, 0.18, 2.05, 2.35, 8, gold)
     # Flanking white balustrade cheeks along the staircase
-    for sy in (-4.8, 4.8):
+    for sy in (-5.5, 5.5):
         m.beam((-25.5, sy, TERRACE_Z + 0.9), (-33.1, sy, 0.9), 0.75, white, depth=1.2, sides=4)
 
     # ------------------------------------------------------------------
@@ -310,16 +390,28 @@ def build(m, lod):
     # Tall arched windows + upper gilded oval oculus windows on the 4 cross arms (ref_04, ref_05)
     if lod < 2:
         for sgn, yf in ((1.0, cy0 + 12.5), (-1.0, cy0 - 12.5)):
-            _box(m, cx0 - 1.3, cx0 + 1.3, yf - 0.1, yf + sgn * 0.18, z0 + 3.6, z0 + 8.6, void)
+            _window_y(m, yf, sgn, cx0, z0 + 3.6, z0 + 8.6, 1.30, white, turquoise, void, lod)
             _box(m, cx0 - 1.2, cx0 + 1.2, yf - 0.05, yf + sgn * 0.25, z0 + 10.2, z0 + 12.6, gold)
             _box(m, cx0 - 0.85, cx0 + 0.85, yf - 0.02, yf + sgn * 0.30, z0 + 10.55, z0 + 12.25, void)
             for px in (-4.8, -3.5, 3.5, 4.8):
                 _box(m, cx0 + px - 0.38, cx0 + px + 0.38, yf - 0.1, yf + sgn * 0.35, z0 + 1.8, z_eave - 1.1, white)
+            # paired engaged Corinthian columns framing the transept front
+            for px in (-7.1, -5.9, 5.9, 7.1):
+                _engaged_pair_y(m, yf, sgn, cx0 + px, 0.0, z0 + 1.8, z_eave - 1.1,
+                                0.34, c_segs, white, gold)
         for sgn, xf in ((-1.0, cx0 - 15.0),):
             # West main entrance portal + upper oculus
-            _box(m, xf - 0.18, xf + 0.1, cy0 - 1.9, cy0 + 1.9, z0 + 0.2, z0 + 6.2, void)
+            _window_x(m, xf, sgn, cy0, z0 + 0.2, z0 + 6.2, 1.9, white, turquoise, void, lod)
             _box(m, xf - 0.25, xf + 0.05, cy0 - 1.3, cy0 + 1.3, z0 + 9.8, z0 + 12.4, gold)
             _box(m, xf - 0.30, xf + 0.02, cy0 - 0.9, cy0 + 0.9, z0 + 10.15, z0 + 12.05, void)
+            for py in (-3.4, -2.2, 2.2, 3.4):
+                _engaged_pair_x(m, xf, sgn, cy0 + py, 0.0, z0 + 1.8, z_eave - 1.1,
+                                0.34, c_segs, white, gold)
+        # engaged pairs on the long nave walls, between the framed bays
+        for sgn, yf in ((1.0, cy0 + 7.4), (-1.0, cy0 - 7.4)):
+            for px in (-12.6, -11.4, -7.0, -5.8, 5.8, 7.0, 11.4, 12.6):
+                _engaged_pair_y(m, yf, sgn, cx0 + px, 0.0, z0 + 1.8, z_eave - 1.1,
+                                0.30, c_segs, white, gold)
 
     # ------------------------------------------------------------------
     # 3. FOUR SLENDER CORNER TURRETS (z = 22.1..39.6 m)
@@ -392,14 +484,26 @@ def build(m, lod):
 
     # Slender upper pear-shaped green & gold-ribbed crown cupola + orb + cross (40.5..50.0 m)
     zu = zd + 8.2
+    # open baroque lantern drum on the dome crown (eight gilded colonnettes)
+    _cyl(m, cx0, cy0, 1.62, 1.54, zu, zu + 0.42, 8, gold)
+    if lod < 2:
+        _cyl(m, cx0, cy0, 1.28, 1.28, zu + 0.18, zu + 1.18, 8, void)
+        for i in range(8):
+            a = math.tau * i / 8.0 + math.pi / 8.0
+            _column(m, cx0 + 1.44 * math.cos(a), cy0 + 1.44 * math.sin(a),
+                    zu + 0.40, zu + 1.26, 0.11, 6, gold, gold)
+    else:
+        _cyl(m, cx0, cy0, 1.20, 1.20, zu + 0.36, zu + 1.34, 8, gold)
+    _cyl(m, cx0, cy0, 1.56, 1.66, zu + 1.20, zu + 1.48, 8, gold)
+    z_l = zu + 1.45
     upper_prof = [
-        (zu,       1.55),
-        (zu + 0.7, 2.45),
-        (zu + 1.7, 2.55),
-        (zu + 2.8, 1.95),
-        (zu + 3.9, 1.05),
-        (zu + 5.0, 0.44),
-        (zu + 6.0, 0.18),
+        (z_l,       1.50),
+        (z_l + 0.55, 2.30),
+        (z_l + 1.35, 2.40),
+        (z_l + 2.20, 1.85),
+        (z_l + 3.05, 1.00),
+        (z_l + 3.75, 0.42),
+        (z_l + 4.55, 0.18),
     ]
     _ribbed_cupola(m, cx0, cy0, upper_prof, 20 if lod == 0 else (12 if lod == 1 else 8),
                    green_dome, gold, lod, ribs=8)
