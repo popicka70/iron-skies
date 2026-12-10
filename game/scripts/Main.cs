@@ -2986,6 +2986,11 @@ public partial class Main : Node3D
                         $"[globe-takeoff] runway={GlobePhase2.NormandyRunway} datum={GlobeDatum.PayloadHash} distance={flight.GroundTrackMetres:F3}m tick={_tick} hash={flight.StateHash(_sim.State):X16} reanchors={flight.Reanchors} maxRoundTrip={flight.MaxRebaseError * 1000:F6}mm"));
                 GetTree().Quit();
             }
+            else if (_sim.Crashed)
+            {
+                GD.Print($"[takeoff] fail: crashed ({AircraftSimulator.CrashCauseLabel(_sim.CrashCause)}) at {seconds}s");
+                GetTree().Quit();
+            }
             else if (_sim.Telemetry.OnGround
                 && _sim.State.Position.Y > Airfield.SouthThreshold + Airfield.LengthMeters + 150.0)
             {

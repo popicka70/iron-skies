@@ -197,6 +197,7 @@ public static class AircraftLoader
             PropellerGearRatio = dto.PropellerGearRatio ?? 1.0,
             PFactorStrength = dto.PFactorStrength,
             SlipstreamSwirlFactor = dto.SlipstreamSwirlFactor,
+            SlipstreamTorqueRecovery = dto.SlipstreamTorqueRecovery,
             EngineSideCantDeg = dto.EngineSideCantDeg,
             EngineDownThrustDeg = dto.EngineDownThrustDeg,
             FinOffsetDeg = dto.FinOffsetDeg,
@@ -398,6 +399,7 @@ public static class AircraftLoader
                 PropellerGearRatio = engine.PropellerGearRatio ?? dto.PropellerGearRatio ?? 1.0,
                 PFactorStrength = engine.PFactorStrength ?? dto.PFactorStrength,
                 SlipstreamSwirlFactor = engine.SlipstreamSwirlFactor ?? dto.SlipstreamSwirlFactor,
+                SlipstreamTorqueRecovery = engine.SlipstreamTorqueRecovery ?? dto.SlipstreamTorqueRecovery,
                 MaxStaticThrustN = engine.MaxStaticThrustN ?? dto.MaxStaticThrustN,
                 FuelBurnKgPerSecondAtFullThrottle =
                     engine.FuelBurnKgPerSecondAtFullThrottle
@@ -597,6 +599,7 @@ internal sealed class AircraftDto
     public double? PropellerGearRatio { get; init; }
     public double PFactorStrength { get; init; }
     public double SlipstreamSwirlFactor { get; init; }
+    public double SlipstreamTorqueRecovery { get; init; }
     public double EngineSideCantDeg { get; init; }
     public double EngineDownThrustDeg { get; init; }
     public double FinOffsetDeg { get; init; }
@@ -682,6 +685,7 @@ internal sealed class EngineDto
     public double? PropellerGearRatio { get; init; }
     public double? PFactorStrength { get; init; }
     public double? SlipstreamSwirlFactor { get; init; }
+    public double? SlipstreamTorqueRecovery { get; init; }
     public double[][]? EnginePowerHp { get; init; }
     public SuperchargerGearDto[]? SuperchargerGears { get; init; }
     public double[][]? PropellerEfficiencySchedule { get; init; }

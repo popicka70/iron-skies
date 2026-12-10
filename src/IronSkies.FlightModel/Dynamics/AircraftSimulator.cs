@@ -780,7 +780,10 @@ public sealed class AircraftSimulator
                 double omegaProp = DeterministicMath.Max(propRpm, 1.0)
                     * DeterministicMath.TwoPi / 60.0;
                 double torque = engine.PowerWatts / omegaProp;
-                engineMomentBody += config.ThrustAxisBody * (-rotationSign * torque);
+                double torqueRollScale = DeterministicMath.Clamp(
+                    1.0 - config.SlipstreamTorqueRecovery, 0.0, 1.0);
+                double netRollTorque = torque * torqueRollScale;
+                engineMomentBody += config.ThrustAxisBody * (-rotationSign * netRollTorque);
             }
 
             // Propeller angular momentum: a spinning prop resists axis changes, so a

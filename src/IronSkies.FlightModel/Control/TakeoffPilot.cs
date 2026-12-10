@@ -98,16 +98,17 @@ public sealed class TakeoffPilot
         }
 
         double rudderLimit = telemetry.OnGround
-            ? DeterministicMath.Clamp(0.25 + 0.60 * (telemetry.SpeedMs - 8.0) / 22.0, 0.25, 0.85)
+            ? DeterministicMath.Clamp(0.25 + 0.70 * (telemetry.SpeedMs - 8.0) / 18.0, 0.25, 0.95)
             : 1.0;
         double aileron = DeterministicMath.Clamp(
             bank * 7.5 + _bankIntegral * 2.8 - state.AngularVelocityBody.X * 2.0,
             -1.0, 1.0);
-        // Balanced heading PID with strong yaw-rate damping across crest skips.
-        double headingGain = telemetry.OnGround ? 2.8 : 3.2;
+        // Proactive taildragger heading PID with strong yaw-rate damping across crest skips
+        // so slip stays inside the 7-degree tire linear cornering regime.
+        double headingGain = telemetry.OnGround ? 5.2 : 4.2;
         double rudder = DeterministicMath.Clamp(
-            headingError * headingGain + _headingIntegral * 1.4
-                - state.AngularVelocityBody.Z * 2.3,
+            headingError * headingGain + _headingIntegral * 2.0
+                - state.AngularVelocityBody.Z * 3.6,
             -rudderLimit, rudderLimit);
         double pitchRate = state.AngularVelocityBody.Y;
         double speed = telemetry.SpeedMs;

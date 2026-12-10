@@ -74,6 +74,14 @@ public sealed class EngineDefinition
     /// </summary>
     public double SlipstreamSwirlFactor { get; init; }
 
+    /// <summary>
+    /// Fraction of propeller shaft reaction torque recovered aerodynamically by the
+    /// airframe (wing roots, fuselage, nacelles, empennage) acting as a stator in the
+    /// swirling slipstream, in [0, 0.85]. Default 0.0 keeps legacy 100% raw shaft
+    /// reaction torque bit-identical.
+    /// </summary>
+    public double SlipstreamTorqueRecovery { get; init; }
+
     public double MaxStaticThrustN { get; init; } = 8000.0;
     public double FuelBurnKgPerSecondAtFullThrottle { get; init; } = 0.05;
     public double PropellerEfficiency { get; init; } = 0.85;
@@ -284,6 +292,13 @@ public sealed class EngineDefinition
         {
             throw new InvalidOperationException(
                 $"{aircraftId}: engine '{Id}' slipstreamSwirlFactor must be finite and in [0, 5].");
+        }
+
+        if (!double.IsFinite(SlipstreamTorqueRecovery)
+            || SlipstreamTorqueRecovery < 0.0 || SlipstreamTorqueRecovery > 0.85)
+        {
+            throw new InvalidOperationException(
+                $"{aircraftId}: engine '{Id}' slipstreamTorqueRecovery must be finite and in [0, 0.85].");
         }
 
         if (!string.Equals(Type, "piston", StringComparison.OrdinalIgnoreCase)
