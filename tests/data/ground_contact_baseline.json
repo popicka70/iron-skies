@@ -1,0 +1,976 @@
+{
+  "measuredCommit": "ab88442c",
+  "dtSeconds": 0.004166666666666667,
+  "tolerancePercent": 1,
+  "notes": "Spec 0027 Phase 1 ground-contact baseline reproducing ADR-0017 probe (G1-G5) on FlatGround at 240 Hz. Records known-wrong pre-phase-2 behaviour; later phases replace rows with acceptance assertions.",
+  "aircraft": {
+    "spitfire-mk9": {
+      "touchdowns": [
+        {
+          "sinkRateMs": 3,
+          "touchdownSpeedMs": 36.7237,
+          "peakTotalGearLoadW": 4.2069,
+          "peakStrokePercent": 43.5716,
+          "healthAfter": 1000,
+          "crashed": false
+        },
+        {
+          "sinkRateMs": 4.5,
+          "touchdownSpeedMs": 36.7237,
+          "peakTotalGearLoadW": 6.4444,
+          "peakStrokePercent": 60.7938,
+          "healthAfter": 1000,
+          "crashed": false
+        },
+        {
+          "sinkRateMs": 6,
+          "touchdownSpeedMs": 36.7237,
+          "peakTotalGearLoadW": 9.0029,
+          "peakStrokePercent": 78.5762,
+          "healthAfter": 1000,
+          "crashed": false
+        },
+        {
+          "sinkRateMs": 9,
+          "touchdownSpeedMs": 36.7237,
+          "peakTotalGearLoadW": 14.0393,
+          "peakStrokePercent": 101.1491,
+          "healthAfter": 1000,
+          "crashed": false
+        },
+        {
+          "sinkRateMs": 12,
+          "touchdownSpeedMs": 36.7237,
+          "peakTotalGearLoadW": 19.7934,
+          "peakStrokePercent": 117.3568,
+          "healthAfter": 1000,
+          "crashed": false
+        }
+      ],
+      "terrainImpacts": [
+        {
+          "diveAngleDeg": 30,
+          "speedMs": 120,
+          "gearDown": false,
+          "finalSpeedMs": 101.9896,
+          "peakTotalGearLoadW": 0,
+          "finalHealth": 1000,
+          "crashed": false,
+          "onGroundEver": false
+        },
+        {
+          "diveAngleDeg": 30,
+          "speedMs": 120,
+          "gearDown": true,
+          "finalSpeedMs": 81.1371,
+          "peakTotalGearLoadW": 166.1134,
+          "finalHealth": 1000,
+          "crashed": false,
+          "onGroundEver": true
+        },
+        {
+          "diveAngleDeg": 60,
+          "speedMs": 150,
+          "gearDown": false,
+          "finalSpeedMs": 65.2968,
+          "peakTotalGearLoadW": 0,
+          "finalHealth": 1000,
+          "crashed": false,
+          "onGroundEver": false
+        },
+        {
+          "diveAngleDeg": 60,
+          "speedMs": 150,
+          "gearDown": true,
+          "finalSpeedMs": 13.9449,
+          "peakTotalGearLoadW": 390.7724,
+          "finalHealth": 1000,
+          "crashed": false,
+          "onGroundEver": true
+        }
+      ],
+      "bellyLanding": {
+        "initialSpeedMs": 45,
+        "durationSeconds": 60,
+        "slideDistanceMeters": 1938.4003,
+        "finalSpeedMs": 24.057,
+        "finalHealth": 1000,
+        "crashed": false,
+        "onGroundEver": false
+      },
+      "groundRolls": [
+        {
+          "initialSpeedMs": 5,
+          "durationSeconds": 3,
+          "headingChangeDeg": 71.9436,
+          "finalSpeedMs": 2.9333,
+          "maxBankDeg": 7.2566,
+          "crashed": false
+        },
+        {
+          "initialSpeedMs": 15,
+          "durationSeconds": 3,
+          "headingChangeDeg": 81.4433,
+          "finalSpeedMs": 9.1764,
+          "maxBankDeg": 81.9106,
+          "crashed": false
+        },
+        {
+          "initialSpeedMs": 30,
+          "durationSeconds": 3,
+          "headingChangeDeg": 55.2117,
+          "finalSpeedMs": 14.2242,
+          "maxBankDeg": 19.4292,
+          "crashed": false
+        }
+      ]
+    },
+    "p51d-25": {
+      "touchdowns": [
+        {
+          "sinkRateMs": 3,
+          "touchdownSpeedMs": 40.257,
+          "peakTotalGearLoadW": 5.5031,
+          "peakStrokePercent": 35.5384,
+          "healthAfter": 1200,
+          "crashed": false
+        },
+        {
+          "sinkRateMs": 4.5,
+          "touchdownSpeedMs": 40.257,
+          "peakTotalGearLoadW": 8.5959,
+          "peakStrokePercent": 49.1682,
+          "healthAfter": 1200,
+          "crashed": false
+        },
+        {
+          "sinkRateMs": 6,
+          "touchdownSpeedMs": 40.257,
+          "peakTotalGearLoadW": 12.3689,
+          "peakStrokePercent": 63.1812,
+          "healthAfter": 1200,
+          "crashed": false
+        },
+        {
+          "sinkRateMs": 9,
+          "touchdownSpeedMs": 40.257,
+          "peakTotalGearLoadW": 18.1931,
+          "peakStrokePercent": 87.9686,
+          "healthAfter": 1200,
+          "crashed": false
+        },
+        {
+          "sinkRateMs": 12,
+          "touchdownSpeedMs": 40.257,
+          "peakTotalGearLoadW": 26.2057,
+          "peakStrokePercent": 102.4169,
+          "healthAfter": 1200,
+          "crashed": false
+        }
+      ],
+      "terrainImpacts": [
+        {
+          "diveAngleDeg": 30,
+          "speedMs": 120,
+          "gearDown": false,
+          "finalSpeedMs": 103.017,
+          "peakTotalGearLoadW": 0,
+          "finalHealth": 1200,
+          "crashed": false,
+          "onGroundEver": false
+        },
+        {
+          "diveAngleDeg": 30,
+          "speedMs": 120,
+          "gearDown": true,
+          "finalSpeedMs": 49.013,
+          "peakTotalGearLoadW": 207.6569,
+          "finalHealth": 1200,
+          "crashed": false,
+          "onGroundEver": true
+        },
+        {
+          "diveAngleDeg": 60,
+          "speedMs": 150,
+          "gearDown": false,
+          "finalSpeedMs": 66.1432,
+          "peakTotalGearLoadW": 0,
+          "finalHealth": 1200,
+          "crashed": false,
+          "onGroundEver": false
+        },
+        {
+          "diveAngleDeg": 60,
+          "speedMs": 150,
+          "gearDown": true,
+          "finalSpeedMs": 13.3803,
+          "peakTotalGearLoadW": 503.971,
+          "finalHealth": 1200,
+          "crashed": false,
+          "onGroundEver": true
+        }
+      ],
+      "bellyLanding": {
+        "initialSpeedMs": 45,
+        "durationSeconds": 60,
+        "slideDistanceMeters": 1974.598,
+        "finalSpeedMs": 25.0412,
+        "finalHealth": 1200,
+        "crashed": false,
+        "onGroundEver": false
+      },
+      "groundRolls": [
+        {
+          "initialSpeedMs": 5,
+          "durationSeconds": 3,
+          "headingChangeDeg": 83.2177,
+          "finalSpeedMs": 2.6746,
+          "maxBankDeg": 2.2395,
+          "crashed": false
+        },
+        {
+          "initialSpeedMs": 15,
+          "durationSeconds": 3,
+          "headingChangeDeg": 94.7923,
+          "finalSpeedMs": 6.235,
+          "maxBankDeg": 3.3081,
+          "crashed": false
+        },
+        {
+          "initialSpeedMs": 30,
+          "durationSeconds": 3,
+          "headingChangeDeg": 91.057,
+          "finalSpeedMs": 15.7599,
+          "maxBankDeg": 3.7356,
+          "crashed": false
+        }
+      ]
+    },
+    "bf109-g6": {
+      "touchdowns": [
+        {
+          "sinkRateMs": 3,
+          "touchdownSpeedMs": 41.3805,
+          "peakTotalGearLoadW": 4.181,
+          "peakStrokePercent": 52.1432,
+          "healthAfter": 1000,
+          "crashed": false
+        },
+        {
+          "sinkRateMs": 4.5,
+          "touchdownSpeedMs": 41.3805,
+          "peakTotalGearLoadW": 6.3938,
+          "peakStrokePercent": 71.1802,
+          "healthAfter": 1000,
+          "crashed": false
+        },
+        {
+          "sinkRateMs": 6,
+          "touchdownSpeedMs": 41.3805,
+          "peakTotalGearLoadW": 8.9514,
+          "peakStrokePercent": 88.6235,
+          "healthAfter": 1000,
+          "crashed": false
+        },
+        {
+          "sinkRateMs": 9,
+          "touchdownSpeedMs": 41.3805,
+          "peakTotalGearLoadW": 14.1192,
+          "peakStrokePercent": 107.8251,
+          "healthAfter": 1000,
+          "crashed": false
+        },
+        {
+          "sinkRateMs": 12,
+          "touchdownSpeedMs": 41.3805,
+          "peakTotalGearLoadW": 21.141,
+          "peakStrokePercent": 124.9606,
+          "healthAfter": 1000,
+          "crashed": false
+        }
+      ],
+      "terrainImpacts": [
+        {
+          "diveAngleDeg": 30,
+          "speedMs": 120,
+          "gearDown": false,
+          "finalSpeedMs": 103.06,
+          "peakTotalGearLoadW": 0,
+          "finalHealth": 1000,
+          "crashed": false,
+          "onGroundEver": false
+        },
+        {
+          "diveAngleDeg": 30,
+          "speedMs": 120,
+          "gearDown": true,
+          "finalSpeedMs": 74.5251,
+          "peakTotalGearLoadW": 171.3552,
+          "finalHealth": 1000,
+          "crashed": false,
+          "onGroundEver": true
+        },
+        {
+          "diveAngleDeg": 60,
+          "speedMs": 150,
+          "gearDown": false,
+          "finalSpeedMs": 67.589,
+          "peakTotalGearLoadW": 0,
+          "finalHealth": 1000,
+          "crashed": false,
+          "onGroundEver": false
+        },
+        {
+          "diveAngleDeg": 60,
+          "speedMs": 150,
+          "gearDown": true,
+          "finalSpeedMs": 25.212,
+          "peakTotalGearLoadW": 392.3059,
+          "finalHealth": 1000,
+          "crashed": false,
+          "onGroundEver": true
+        }
+      ],
+      "bellyLanding": {
+        "initialSpeedMs": 45,
+        "durationSeconds": 60,
+        "slideDistanceMeters": 2110.5531,
+        "finalSpeedMs": 28.5508,
+        "finalHealth": 1000,
+        "crashed": false,
+        "onGroundEver": false
+      },
+      "groundRolls": [
+        {
+          "initialSpeedMs": 5,
+          "durationSeconds": 3,
+          "headingChangeDeg": 80.7975,
+          "finalSpeedMs": 2.7091,
+          "maxBankDeg": 3.3978,
+          "crashed": false
+        },
+        {
+          "initialSpeedMs": 15,
+          "durationSeconds": 3,
+          "headingChangeDeg": 102.069,
+          "finalSpeedMs": 6.2072,
+          "maxBankDeg": 22.5822,
+          "crashed": false
+        },
+        {
+          "initialSpeedMs": 30,
+          "durationSeconds": 3,
+          "headingChangeDeg": 94.5034,
+          "finalSpeedMs": 16.1995,
+          "maxBankDeg": 6.521,
+          "crashed": false
+        }
+      ]
+    },
+    "fw190-a8": {
+      "touchdowns": [
+        {
+          "sinkRateMs": 3,
+          "touchdownSpeedMs": 46.8585,
+          "peakTotalGearLoadW": 4.2409,
+          "peakStrokePercent": 48.4034,
+          "healthAfter": 1100,
+          "crashed": false
+        },
+        {
+          "sinkRateMs": 4.5,
+          "touchdownSpeedMs": 46.8585,
+          "peakTotalGearLoadW": 6.5061,
+          "peakStrokePercent": 66.6425,
+          "healthAfter": 1100,
+          "crashed": false
+        },
+        {
+          "sinkRateMs": 6,
+          "touchdownSpeedMs": 46.8585,
+          "peakTotalGearLoadW": 9.0693,
+          "peakStrokePercent": 84.2675,
+          "healthAfter": 1100,
+          "crashed": false
+        },
+        {
+          "sinkRateMs": 9,
+          "touchdownSpeedMs": 46.8585,
+          "peakTotalGearLoadW": 13.9104,
+          "peakStrokePercent": 104.8186,
+          "healthAfter": 1100,
+          "crashed": false
+        },
+        {
+          "sinkRateMs": 12,
+          "touchdownSpeedMs": 46.8585,
+          "peakTotalGearLoadW": 21.313,
+          "peakStrokePercent": 121.8156,
+          "healthAfter": 1100,
+          "crashed": false
+        }
+      ],
+      "terrainImpacts": [
+        {
+          "diveAngleDeg": 30,
+          "speedMs": 120,
+          "gearDown": false,
+          "finalSpeedMs": 103.9158,
+          "peakTotalGearLoadW": 0,
+          "finalHealth": 1100,
+          "crashed": false,
+          "onGroundEver": false
+        },
+        {
+          "diveAngleDeg": 30,
+          "speedMs": 120,
+          "gearDown": true,
+          "finalSpeedMs": 81.6243,
+          "peakTotalGearLoadW": 163.1484,
+          "finalHealth": 1100,
+          "crashed": false,
+          "onGroundEver": true
+        },
+        {
+          "diveAngleDeg": 60,
+          "speedMs": 150,
+          "gearDown": false,
+          "finalSpeedMs": 69.5578,
+          "peakTotalGearLoadW": 0,
+          "finalHealth": 1100,
+          "crashed": false,
+          "onGroundEver": false
+        },
+        {
+          "diveAngleDeg": 60,
+          "speedMs": 150,
+          "gearDown": true,
+          "finalSpeedMs": 19.6675,
+          "peakTotalGearLoadW": 380.2534,
+          "finalHealth": 1100,
+          "crashed": false,
+          "onGroundEver": true
+        }
+      ],
+      "bellyLanding": {
+        "initialSpeedMs": 45,
+        "durationSeconds": 60,
+        "slideDistanceMeters": 2199.5669,
+        "finalSpeedMs": 31.2225,
+        "finalHealth": 1100,
+        "crashed": false,
+        "onGroundEver": false
+      },
+      "groundRolls": [
+        {
+          "initialSpeedMs": 5,
+          "durationSeconds": 3,
+          "headingChangeDeg": 117.3346,
+          "finalSpeedMs": 1.4186,
+          "maxBankDeg": 1.9148,
+          "crashed": false
+        },
+        {
+          "initialSpeedMs": 15,
+          "durationSeconds": 3,
+          "headingChangeDeg": 91.0406,
+          "finalSpeedMs": 6.1988,
+          "maxBankDeg": 2.7064,
+          "crashed": false
+        },
+        {
+          "initialSpeedMs": 30,
+          "durationSeconds": 3,
+          "headingChangeDeg": 87.9902,
+          "finalSpeedMs": 16.9523,
+          "maxBankDeg": 2.685,
+          "crashed": false
+        }
+      ]
+    },
+    "b17g": {
+      "touchdowns": [
+        {
+          "sinkRateMs": 3,
+          "touchdownSpeedMs": 39.9927,
+          "peakTotalGearLoadW": 3.8183,
+          "peakStrokePercent": 38.7984,
+          "healthAfter": 6500,
+          "crashed": false
+        },
+        {
+          "sinkRateMs": 4.5,
+          "touchdownSpeedMs": 39.9927,
+          "peakTotalGearLoadW": 5.7643,
+          "peakStrokePercent": 52.2937,
+          "healthAfter": 6500,
+          "crashed": false
+        },
+        {
+          "sinkRateMs": 6,
+          "touchdownSpeedMs": 39.9927,
+          "peakTotalGearLoadW": 7.6467,
+          "peakStrokePercent": 65.442,
+          "healthAfter": 6500,
+          "crashed": false
+        },
+        {
+          "sinkRateMs": 9,
+          "touchdownSpeedMs": 39.9927,
+          "peakTotalGearLoadW": 11.6861,
+          "peakStrokePercent": 88.9559,
+          "healthAfter": 6500,
+          "crashed": false
+        },
+        {
+          "sinkRateMs": 12,
+          "touchdownSpeedMs": 39.9927,
+          "peakTotalGearLoadW": 15.4036,
+          "peakStrokePercent": 103.8378,
+          "healthAfter": 6500,
+          "crashed": false
+        }
+      ],
+      "terrainImpacts": [
+        {
+          "diveAngleDeg": 30,
+          "speedMs": 120,
+          "gearDown": false,
+          "finalSpeedMs": 97.5366,
+          "peakTotalGearLoadW": 0,
+          "finalHealth": 6500,
+          "crashed": false,
+          "onGroundEver": false
+        },
+        {
+          "diveAngleDeg": 30,
+          "speedMs": 120,
+          "gearDown": true,
+          "finalSpeedMs": 53.442,
+          "peakTotalGearLoadW": 148.0255,
+          "finalHealth": 6500,
+          "crashed": false,
+          "onGroundEver": true
+        },
+        {
+          "diveAngleDeg": 60,
+          "speedMs": 150,
+          "gearDown": false,
+          "finalSpeedMs": 49.4205,
+          "peakTotalGearLoadW": 0,
+          "finalHealth": 6500,
+          "crashed": false,
+          "onGroundEver": false
+        },
+        {
+          "diveAngleDeg": 60,
+          "speedMs": 150,
+          "gearDown": true,
+          "finalSpeedMs": 15.6213,
+          "peakTotalGearLoadW": 330.878,
+          "finalHealth": 6500,
+          "crashed": false,
+          "onGroundEver": true
+        }
+      ],
+      "bellyLanding": {
+        "initialSpeedMs": 45,
+        "durationSeconds": 60,
+        "slideDistanceMeters": 2088.2929,
+        "finalSpeedMs": 27.4686,
+        "finalHealth": 6500,
+        "crashed": false,
+        "onGroundEver": false
+      },
+      "groundRolls": [
+        {
+          "initialSpeedMs": 5,
+          "durationSeconds": 3,
+          "headingChangeDeg": 9.601,
+          "finalSpeedMs": 3.8794,
+          "maxBankDeg": 0.3212,
+          "crashed": false
+        },
+        {
+          "initialSpeedMs": 15,
+          "durationSeconds": 3,
+          "headingChangeDeg": 18.0598,
+          "finalSpeedMs": 13.3128,
+          "maxBankDeg": 1.836,
+          "crashed": false
+        },
+        {
+          "initialSpeedMs": 30,
+          "durationSeconds": 3,
+          "headingChangeDeg": 32.4425,
+          "finalSpeedMs": 23.9047,
+          "maxBankDeg": 2.6068,
+          "crashed": false
+        }
+      ]
+    },
+    "lancaster-b1": {
+      "touchdowns": [
+        {
+          "sinkRateMs": 3,
+          "touchdownSpeedMs": 44.9246,
+          "peakTotalGearLoadW": 3.9941,
+          "peakStrokePercent": 40.9392,
+          "healthAfter": 8000,
+          "crashed": false
+        },
+        {
+          "sinkRateMs": 4.5,
+          "touchdownSpeedMs": 44.9246,
+          "peakTotalGearLoadW": 6.1563,
+          "peakStrokePercent": 54.0598,
+          "healthAfter": 8000,
+          "crashed": false
+        },
+        {
+          "sinkRateMs": 6,
+          "touchdownSpeedMs": 44.9246,
+          "peakTotalGearLoadW": 8.0678,
+          "peakStrokePercent": 67.216,
+          "healthAfter": 8000,
+          "crashed": false
+        },
+        {
+          "sinkRateMs": 9,
+          "touchdownSpeedMs": 44.9246,
+          "peakTotalGearLoadW": 12.276,
+          "peakStrokePercent": 90.6329,
+          "healthAfter": 8000,
+          "crashed": false
+        },
+        {
+          "sinkRateMs": 12,
+          "touchdownSpeedMs": 44.9246,
+          "peakTotalGearLoadW": 16.4611,
+          "peakStrokePercent": 104.9708,
+          "healthAfter": 8000,
+          "crashed": false
+        }
+      ],
+      "terrainImpacts": [
+        {
+          "diveAngleDeg": 30,
+          "speedMs": 120,
+          "gearDown": false,
+          "finalSpeedMs": 99.0358,
+          "peakTotalGearLoadW": 0,
+          "finalHealth": 8000,
+          "crashed": false,
+          "onGroundEver": false
+        },
+        {
+          "diveAngleDeg": 30,
+          "speedMs": 120,
+          "gearDown": true,
+          "finalSpeedMs": 59.0493,
+          "peakTotalGearLoadW": 160.6862,
+          "finalHealth": 8000,
+          "crashed": false,
+          "onGroundEver": true
+        },
+        {
+          "diveAngleDeg": 60,
+          "speedMs": 150,
+          "gearDown": false,
+          "finalSpeedMs": 52.918,
+          "peakTotalGearLoadW": 0,
+          "finalHealth": 8000,
+          "crashed": false,
+          "onGroundEver": false
+        },
+        {
+          "diveAngleDeg": 60,
+          "speedMs": 150,
+          "gearDown": true,
+          "finalSpeedMs": 35.2057,
+          "peakTotalGearLoadW": 359.66,
+          "finalHealth": 8000,
+          "crashed": false,
+          "onGroundEver": true
+        }
+      ],
+      "bellyLanding": {
+        "initialSpeedMs": 45,
+        "durationSeconds": 60,
+        "slideDistanceMeters": 2222.7281,
+        "finalSpeedMs": 30.887,
+        "finalHealth": 8000,
+        "crashed": false,
+        "onGroundEver": false
+      },
+      "groundRolls": [
+        {
+          "initialSpeedMs": 5,
+          "durationSeconds": 3,
+          "headingChangeDeg": 15.4428,
+          "finalSpeedMs": 3.6546,
+          "maxBankDeg": 0.2312,
+          "crashed": false
+        },
+        {
+          "initialSpeedMs": 15,
+          "durationSeconds": 3,
+          "headingChangeDeg": 24.3852,
+          "finalSpeedMs": 12.8177,
+          "maxBankDeg": 1.2105,
+          "crashed": false
+        },
+        {
+          "initialSpeedMs": 30,
+          "durationSeconds": 3,
+          "headingChangeDeg": 36.2567,
+          "finalSpeedMs": 23.1939,
+          "maxBankDeg": 1.3405,
+          "crashed": false
+        }
+      ]
+    },
+    "me262-a1a": {
+      "touchdowns": [
+        {
+          "sinkRateMs": 3,
+          "touchdownSpeedMs": 46.3284,
+          "peakTotalGearLoadW": 4.0888,
+          "peakStrokePercent": 34.7871,
+          "healthAfter": 3000,
+          "crashed": false
+        },
+        {
+          "sinkRateMs": 4.5,
+          "touchdownSpeedMs": 46.3284,
+          "peakTotalGearLoadW": 6.096,
+          "peakStrokePercent": 48.1721,
+          "healthAfter": 3000,
+          "crashed": false
+        },
+        {
+          "sinkRateMs": 6,
+          "touchdownSpeedMs": 46.3284,
+          "peakTotalGearLoadW": 8.2466,
+          "peakStrokePercent": 61.839,
+          "healthAfter": 3000,
+          "crashed": false
+        },
+        {
+          "sinkRateMs": 9,
+          "touchdownSpeedMs": 46.3284,
+          "peakTotalGearLoadW": 13.3882,
+          "peakStrokePercent": 87.8455,
+          "healthAfter": 3000,
+          "crashed": false
+        },
+        {
+          "sinkRateMs": 12,
+          "touchdownSpeedMs": 46.3284,
+          "peakTotalGearLoadW": 19.3473,
+          "peakStrokePercent": 103.6341,
+          "healthAfter": 3000,
+          "crashed": false
+        }
+      ],
+      "terrainImpacts": [
+        {
+          "diveAngleDeg": 30,
+          "speedMs": 120,
+          "gearDown": false,
+          "finalSpeedMs": 100.9764,
+          "peakTotalGearLoadW": 0,
+          "finalHealth": 3000,
+          "crashed": false,
+          "onGroundEver": false
+        },
+        {
+          "diveAngleDeg": 30,
+          "speedMs": 120,
+          "gearDown": true,
+          "finalSpeedMs": 60.2759,
+          "peakTotalGearLoadW": 214.2653,
+          "finalHealth": 3000,
+          "crashed": false,
+          "onGroundEver": true
+        },
+        {
+          "diveAngleDeg": 60,
+          "speedMs": 150,
+          "gearDown": false,
+          "finalSpeedMs": 62.4558,
+          "peakTotalGearLoadW": 0,
+          "finalHealth": 3000,
+          "crashed": false,
+          "onGroundEver": false
+        },
+        {
+          "diveAngleDeg": 60,
+          "speedMs": 150,
+          "gearDown": true,
+          "finalSpeedMs": 39.054,
+          "peakTotalGearLoadW": 385.808,
+          "finalHealth": 3000,
+          "crashed": false,
+          "onGroundEver": true
+        }
+      ],
+      "bellyLanding": {
+        "initialSpeedMs": 45,
+        "durationSeconds": 60,
+        "slideDistanceMeters": 1885.3567,
+        "finalSpeedMs": 21.5524,
+        "finalHealth": 3000,
+        "crashed": false,
+        "onGroundEver": false
+      },
+      "groundRolls": [
+        {
+          "initialSpeedMs": 5,
+          "durationSeconds": 3,
+          "headingChangeDeg": 60.2278,
+          "finalSpeedMs": 3.1986,
+          "maxBankDeg": 5.0191,
+          "crashed": false
+        },
+        {
+          "initialSpeedMs": 15,
+          "durationSeconds": 3,
+          "headingChangeDeg": 33.7574,
+          "finalSpeedMs": 14.0788,
+          "maxBankDeg": 72.9551,
+          "crashed": false
+        },
+        {
+          "initialSpeedMs": 30,
+          "durationSeconds": 3,
+          "headingChangeDeg": 17.1868,
+          "finalSpeedMs": 29.2362,
+          "maxBankDeg": 74.4806,
+          "crashed": false
+        }
+      ]
+    },
+    "p38j": {
+      "touchdowns": [
+        {
+          "sinkRateMs": 3,
+          "touchdownSpeedMs": 48.3375,
+          "peakTotalGearLoadW": 4.4677,
+          "peakStrokePercent": 28.3738,
+          "healthAfter": 2800,
+          "crashed": false
+        },
+        {
+          "sinkRateMs": 4.5,
+          "touchdownSpeedMs": 48.3375,
+          "peakTotalGearLoadW": 6.6644,
+          "peakStrokePercent": 38.8095,
+          "healthAfter": 2800,
+          "crashed": false
+        },
+        {
+          "sinkRateMs": 6,
+          "touchdownSpeedMs": 48.3375,
+          "peakTotalGearLoadW": 9.2536,
+          "peakStrokePercent": 49.2227,
+          "healthAfter": 2800,
+          "crashed": false
+        },
+        {
+          "sinkRateMs": 9,
+          "touchdownSpeedMs": 48.3375,
+          "peakTotalGearLoadW": 15.3211,
+          "peakStrokePercent": 70.5161,
+          "healthAfter": 2800,
+          "crashed": false
+        },
+        {
+          "sinkRateMs": 12,
+          "touchdownSpeedMs": 48.3375,
+          "peakTotalGearLoadW": 21.2214,
+          "peakStrokePercent": 90.7009,
+          "healthAfter": 2800,
+          "crashed": false
+        }
+      ],
+      "terrainImpacts": [
+        {
+          "diveAngleDeg": 30,
+          "speedMs": 120,
+          "gearDown": false,
+          "finalSpeedMs": 101.434,
+          "peakTotalGearLoadW": 0,
+          "finalHealth": 2800,
+          "crashed": false,
+          "onGroundEver": false
+        },
+        {
+          "diveAngleDeg": 30,
+          "speedMs": 120,
+          "gearDown": true,
+          "finalSpeedMs": 27.2577,
+          "peakTotalGearLoadW": 168.5207,
+          "finalHealth": 2800,
+          "crashed": false,
+          "onGroundEver": true
+        },
+        {
+          "diveAngleDeg": 60,
+          "speedMs": 150,
+          "gearDown": false,
+          "finalSpeedMs": 62.0903,
+          "peakTotalGearLoadW": 0,
+          "finalHealth": 2800,
+          "crashed": false,
+          "onGroundEver": false
+        },
+        {
+          "diveAngleDeg": 60,
+          "speedMs": 150,
+          "gearDown": true,
+          "finalSpeedMs": 15.19,
+          "peakTotalGearLoadW": 368.0483,
+          "finalHealth": 2800,
+          "crashed": false,
+          "onGroundEver": true
+        }
+      ],
+      "bellyLanding": {
+        "initialSpeedMs": 45,
+        "durationSeconds": 60,
+        "slideDistanceMeters": 2181.6637,
+        "finalSpeedMs": 29.7216,
+        "finalHealth": 2800,
+        "crashed": false,
+        "onGroundEver": false
+      },
+      "groundRolls": [
+        {
+          "initialSpeedMs": 5,
+          "durationSeconds": 3,
+          "headingChangeDeg": 88.9116,
+          "finalSpeedMs": 2.039,
+          "maxBankDeg": 1.3354,
+          "crashed": false
+        },
+        {
+          "initialSpeedMs": 15,
+          "durationSeconds": 3,
+          "headingChangeDeg": 72.4293,
+          "finalSpeedMs": 11.8557,
+          "maxBankDeg": 44.4269,
+          "crashed": false
+        },
+        {
+          "initialSpeedMs": 30,
+          "durationSeconds": 3,
+          "headingChangeDeg": 45.6946,
+          "finalSpeedMs": 23.4946,
+          "maxBankDeg": 33.7519,
+          "crashed": false
+        }
+      ]
+    }
+  }
+}
