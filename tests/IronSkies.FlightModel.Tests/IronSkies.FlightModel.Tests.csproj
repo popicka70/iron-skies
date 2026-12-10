@@ -97,6 +97,9 @@
     <Content Include="..\data\structures\obstacle-fixture.bin"
              Link="structures\obstacle-fixture.bin"
              CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\data\ground_contact_baseline.json"
+             Link="data\ground_contact_baseline.json"
+             CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\data\aircraft\**\*"
              Link="aircraft-legacy\%(RecursiveDir)%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" />

@@ -28,6 +28,13 @@ public sealed class GearLeg
     public bool Steerable { get; init; }
 
     /// <summary>
+    /// Whether this leg retracts with the landing-gear actuator (default <c>true</c>,
+    /// matching JSBSim's <c>retractable</c>). A fixed leg (<c>false</c>) carries load
+    /// at any gear position.
+    /// </summary>
+    public bool Retractable { get; init; } = true;
+
+    /// <summary>
     /// Multiplier applied to <see cref="DampingNsPerMeter"/> during oleo extension
     /// (<c>compressionRate &lt; 0</c>), modeling check-valve rebound restriction.
     /// Default 1.0 preserves symmetric legacy behavior.

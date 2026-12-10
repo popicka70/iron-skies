@@ -26,6 +26,21 @@ public readonly record struct FlightTelemetry(
     double BuffetIntensity = 0.0);
 
 /// <summary>
+/// Cause of a fatal crash recorded once on <see cref="AircraftSimulator"/>
+/// (spec 0027 phase 1, step 5). <see cref="Terrain"/>, <see cref="Water"/>, and
+/// <see cref="GearCollapse"/> are reserved for phase 2.
+/// </summary>
+public enum CrashCause
+{
+    None = 0,
+    Structure = 1,
+    ForestCanopy = 2,
+    Terrain = 3,
+    Water = 4,
+    GearCollapse = 5,
+}
+
+/// <summary>
 /// Integrated 6-DOF aircraft. The caller advances it with a fixed timestep
 /// (240 Hz in the game). No engine dependency, no allocation in <see cref="Step"/>.
 /// </summary>
@@ -64,6 +79,8 @@ public sealed class AircraftSimulator
     private readonly FuelMassModel? _fuelMassModel;
     private readonly double[] _lastGearCompressionM;
     private readonly double[] _lastGearNormalLoadN;
+    private readonly bool _hasRetractableGear;
+    private readonly bool _hasFixedGear;
     private double _flapPosition;
     private double _gearPosition = 1.0;
 
@@ -120,8 +137,8 @@ public sealed class AircraftSimulator
     /// <summary>Seeds the gear/flap positions for airborne starts or replay setup.</summary>
     public void SetGearAndFlaps(double gearDown, double flapDown)
     {
-        _gearPosition = System.Math.Clamp(gearDown, 0.0, 1.0);
-        _flapPosition = System.Math.Clamp(flapDown, 0.0, 1.0);
+        _gearPosition = _hasRetractableGear ? DeterministicMath.Clamp(gearDown, 0.0, 1.0) : 1.0;
+        _flapPosition = DeterministicMath.Clamp(flapDown, 0.0, 1.0);
     }
 
     public double EngineRpm => _engineModels[0].Rpm;
@@ -313,14 +330,28 @@ public sealed class AircraftSimulator
     public bool Destroyed => Health <= 0.0;
 
     /// <summary>
-    /// True after an airframe point hit a world structure (spec 0009 step 15).
+    /// True after a fatal crash (structure or forest canopy in phase 1).
     /// The crash uses the same terminal state as a destroyed aircraft: health zero,
     /// velocity and rotation stopped, so the game's down/respawn paths fire.
     /// </summary>
     public bool Crashed { get; private set; }
 
+    /// <summary>Cause of the fatal crash, set once when the aircraft crashes.</summary>
+    public CrashCause CrashCause { get; private set; } = CrashCause.None;
+
     /// <summary>True when the fatal crash was caused by hitting forest canopy (spec 0017).</summary>
-    public bool CrashedIntoCanopy { get; private set; }
+    public bool CrashedIntoCanopy => CrashCause == CrashCause.ForestCanopy;
+
+    /// <summary>Canonical log label for a <see cref="CrashCause"/> value.</summary>
+    public static string CrashCauseLabel(CrashCause cause) => cause switch
+    {
+        CrashCause.Structure => "structure",
+        CrashCause.ForestCanopy => "forest canopy",
+        CrashCause.Terrain => "terrain",
+        CrashCause.Water => "water",
+        CrashCause.GearCollapse => "gear collapse",
+        _ => "none",
+    };
 
     /// <summary>Canopy penetration depth (m) from the last step, 0 when clear.</summary>
     public double LastCanopyPenetrationMeters { get; private set; }
@@ -401,6 +432,21 @@ public sealed class AircraftSimulator
         _fuelMassModel = definition.FuelTanks is null ? null : new FuelMassModel(definition);
         _lastGearCompressionM = new double[definition.GearLegs.Length];
         _lastGearNormalLoadN = new double[definition.GearLegs.Length];
+        bool hasRetractable = false;
+        bool hasFixed = false;
+        for (int i = 0; i < definition.GearLegs.Length; i++)
+        {
+            if (definition.GearLegs[i].Retractable)
+            {
+                hasRetractable = true;
+            }
+            else
+            {
+                hasFixed = true;
+            }
+        }
+        _hasRetractableGear = hasRetractable;
+        _hasFixedGear = hasFixed;
         _turbulence = new DrydenTurbulence(randomSeed);
         Health = definition.StructuralHealth;
 
@@ -448,7 +494,9 @@ public sealed class AircraftSimulator
         }
 
         _flapPosition = MoveToward(_flapPosition, c.Flaps, dt, d.FlapTravelSeconds);
-        _gearPosition = MoveToward(_gearPosition, c.GearDown, dt, d.GearTravelSeconds);
+        _gearPosition = _hasRetractableGear
+            ? MoveToward(_gearPosition, c.GearDown, dt, d.GearTravelSeconds)
+            : 1.0;
         LastTunnelCorrectionMeters = 0.0;
         if (!Crashed && (State.Position != _lastStepPosition || !State.Orientation.Equals(_lastStepOrientation)))
         {
@@ -969,7 +1017,7 @@ public sealed class AircraftSimulator
                 continue;
             }
 
-            MarkCrashed(from + (to - from) * t);
+            MarkCrashed(from + (to - from) * t, CrashCause.Structure);
             return;
         }
     }
@@ -1024,7 +1072,7 @@ public sealed class AircraftSimulator
 
         if (maxPenetration > CanopySkimThresholdMeters)
         {
-            MarkCrashed(State.Position, canopy: true);
+            MarkCrashed(State.Position, CrashCause.ForestCanopy);
             Damage.Update(Health, Definition.StructuralHealth);
             return;
         }
@@ -1040,7 +1088,7 @@ public sealed class AircraftSimulator
 
         if (Health <= 0.0)
         {
-            MarkCrashed(State.Position, canopy: true);
+            MarkCrashed(State.Position, CrashCause.ForestCanopy);
             return;
         }
 
@@ -1073,13 +1121,13 @@ public sealed class AircraftSimulator
         return canopy > 0.0 && agl < canopy ? canopy - agl : 0.0;
     }
 
-    private void MarkCrashed(Vec3 position, bool canopy = false)
+    private void MarkCrashed(Vec3 position, CrashCause cause)
     {
-        Crashed = true;
-        if (canopy)
+        if (!Crashed)
         {
-            CrashedIntoCanopy = true;
+            CrashCause = cause;
         }
+        Crashed = true;
         Health = 0.0;
         State.Position = position;
         State.VelocityEnu = Vec3.Zero;
@@ -1140,7 +1188,7 @@ public sealed class AircraftSimulator
             _lastGearCompressionM[i] = 0.0;
             _lastGearNormalLoadN[i] = 0.0;
         }
-        if (_gearPosition <= 0.95)
+        if (_gearPosition <= 0.95 && !_hasFixedGear)
         {
             return false;
         }
@@ -1153,6 +1201,10 @@ public sealed class AircraftSimulator
         for (int legIndex = 0; legIndex < Definition.GearLegs.Length; legIndex++)
         {
             GearLeg leg = Definition.GearLegs[legIndex];
+            if (leg.Retractable && _gearPosition <= 0.95)
+            {
+                continue;
+            }
             Vec3 rWorld = q.Rotate(leg.ContactBody);
             Vec3 point = State.Position + rWorld;
             double penetration;
@@ -1322,10 +1374,14 @@ public sealed class AircraftSimulator
         }
 
         double correction = 0.0;
-        if (_gearPosition > 0.95 && State.Orientation.Rotate(Vec3.UnitZ).Z < 0.0)
+        if ((_gearPosition > 0.95 || _hasFixedGear) && State.Orientation.Rotate(Vec3.UnitZ).Z < 0.0)
         {
             foreach (GearLeg leg in Definition.GearLegs)
             {
+                if (leg.Retractable && _gearPosition <= 0.95)
+                {
+                    continue;
+                }
                 Vec3 point = State.Position + State.Orientation.Rotate(leg.ContactBody);
                 double depth = _ground.HeightAt(point.X, point.Y) - point.Z;
                 // The stop is elastic: the nominal strut travel is not a rigid boundary.
@@ -1377,10 +1433,14 @@ public sealed class AircraftSimulator
         GroundContact body = ground.ContactAt(State.Position);
         Vec3 normal = body.Normal;
         double correction = 0;
-        if (_gearPosition > 0.95 && State.Orientation.Rotate(Vec3.UnitZ).Dot(normal) < 0)
+        if ((_gearPosition > 0.95 || _hasFixedGear) && State.Orientation.Rotate(Vec3.UnitZ).Dot(normal) < 0)
         {
             foreach (GearLeg leg in Definition.GearLegs)
             {
+                if (leg.Retractable && _gearPosition <= 0.95)
+                {
+                    continue;
+                }
                 Vec3 point = State.Position + State.Orientation.Rotate(leg.ContactBody);
                 GroundContact contact = ground.ContactAt(point);
                 double depth = contact.DepthAt(point);
