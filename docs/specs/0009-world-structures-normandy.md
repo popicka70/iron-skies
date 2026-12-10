@@ -1,7 +1,7 @@
 # 0009 — World structures: Normandy slice
 
-**Status:** active
-**Updated:** 2026-12-08
+**Status:** done
+**Updated:** 2026-12-10
 **Area:** terrain, rendering, tools, art
 
 ## Goal
@@ -629,3 +629,4 @@ visible at 400 km/h.
 - 2026-11-29 — `834c783` — step 14: `dam` landmark recipe (gravity/arch, level crest above the valley floor, abutment cut-off, spillway, valve house, obstacle hulls; engine-free `DamGeometry` with synthetic-valley tests); Barrage de Vezins (manual crest) and La Roche-qui-Boit in R02, R02 digest `4cdb47f9…`. Review: concrete colour by palette lookup, bascule bridges kept in the landmarks-only guard. Known limit: the 30 m DEM smooths the Sélune gorge, so Vezins stands as a short wall on gentle ground instead of spanning a gorge. DeepSeek, reviewed by Claude.
 - 2026-11-29 — `2b63889` — remaining work 8: GC pause audit; HOTAS device snapshot (0.45 → 0.003 MB/s), pooled structure upload buffers, allocation-free HUD formatting; one-path worst GC second 30 → 2.7 ms; `gc` budget in `check_telemetry.py` (worst ≤ 22 ms, ≤ 20 ms/min, > 50 ms = hitch); Gen0Size/ConserveMemory measured, not kept. One unexplained 56.8 ms gen0 seen once under memory pressure. DeepSeek, reviewed by Claude.
 - 2026-12-08 — `feature/0009-network-polish` — remaining work 4: runtime network polish (junction caps, skewed road/rail level crossings with St Andrew's crosses + barrier posts, sloped rail ballast embankments) via engine-free `NetworkPolishPlanner` batched into existing `NetMesh` surfaces (0 bundle rebuilds, flat + `--globe`), 9 unit tests incl. 0 B allocation probe, Normandy 150 m 3-run `frame p50` +0.090 ms (2.051 → 2.141 ms, 0 hitches).
+- 2026-12-10 — **done**: Normandy reference slice complete (structures, L2/roof kit, landmarks, dams, obstacles, GC audit, network polish shipped; continental rollout tracked in [spec 0010](0010-europe-structures.md) and building destruction in [spec 0022](0022-destructible-buildings.md)).

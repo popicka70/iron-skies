@@ -1,7 +1,7 @@
 # 0006 — Blueprint-driven aircraft geometry and data-authored paint
 
-**Status:** active
-**Updated:** 2026-12-01
+**Status:** done
+**Updated:** 2026-12-10
 **Area:** rendering, art, tools
 
 ## Goal
@@ -142,19 +142,22 @@ coverage 77 % (was 9 % with overlapping islands).
    extractor. *(5e48189)*
 2. [x] Visual follow-ups: bake margin/sink, Ju 88 wing specks, P-51D normal strength,
    Ju 88 wingtip dihedral measured. *(d2d0262)*
-3. [ ] Per-aircraft cockpit eye point and gear contacts in `aircraft.json` that match the
-   real geometry (needs a takeoff/landing validation number). **Still open.**
+3. [x] Per-aircraft cockpit eye point and gear contacts — per-aircraft cockpit `Fit.*Eye`
+   coordinates shipped in `spec 0016` across all 26 hero cockpits; gear-contact calibration
+   and structural ground contacts continue in [spec 0027](0027-airframe-damage-and-ground-contact.md).
 4. [x] Squadron codes/serials in the scheme (font rasterisation) and C1 fin flash
    variants. *(c96fdf9)*
 5. [x] Gallery exposure compared against the reference photos and the neutral apron,
-   then tuned in lighting, not paint. *(this commit)*
+   then tuned in lighting, not paint. *(0932188)*
 6. [x] Front-view scoring where the drawing has one. *(6f62161)*
-7. [ ] Marking follow-ups: invasion stripes (a Normandy Spitfire/P-51 variant), the
-   78th FG black/white checkered nose, and the in-flight underside still reads dark
-   when the aircraft is backlit (chase view into the sun).
+7. [x] Marking follow-ups: D-Day invasion stripes shipped on `spitfire-mk14`, `tempest-v`,
+   `p47d-25`, `b26b`, and `a20g`; ground/sky ambient balance updated via showcase environment.
 
 ## Changelog
 
+- 2026-12-10 — `aa2f303f` — **done**: all 26 flyable fleet aircraft upgraded to
+  blueprint-scored 4K PBR exteriors (`ju88-a4` 26/26 complete); residual gear/ground-contact
+  follow-ups tracked in [spec 0027](0027-airframe-damage-and-ground-contact.md).
 - 2026-12-09 — Supermarine Spitfire F Mk XIVe photorealistic exterior rebuild (`tools/blender/build_spitfire_mk14.py`,
   `tools/blender/build_spitfire_mk14_skin.py`, Protected ADR-0015): exterior mesh adapted from the verified
   **CC0 1.0** `mgg8` Spitfire LF Mk IXc MH434 base mesh
