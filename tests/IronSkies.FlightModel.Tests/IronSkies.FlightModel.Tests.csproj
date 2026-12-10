@@ -58,6 +58,7 @@
     <Compile Include="..\..\game\scripts\StoreHudState.cs" Link="StoreHudState.cs" />
     <Compile Include="..\..\game\scripts\HudMessagePolicy.cs" Link="HudMessagePolicy.cs" />
     <Compile Include="..\..\game\scripts\KneeboardMapModel.cs" Link="KneeboardMapModel.cs" />
+    <Compile Include="..\..\game\scripts\CameraCinemaModel.cs" Link="CameraCinemaModel.cs" />
     <Compile Include="..\..\game\scripts\FixedStepClock.cs" Link="FixedStepClock.cs" />
     <Compile Include="..\..\game\scripts\EngineSoundData.cs" Link="EngineSoundData.cs" />
     <Compile Include="..\..\game\scripts\EngineSynth.cs" Link="EngineSynth.cs" />
