@@ -60,6 +60,12 @@ public sealed partial class Cloudscape : Node3D
     private static readonly StringName ParamGlobeFadeOutEnd = new("globe_fade_out_end");
     private static readonly StringName ParamLightningFlash = new("lightning_flash");
     private static readonly StringName ParamUseVertexColor = new("use_vertex_color");
+    private static readonly StringName ParamNightCloudWeight = new("night_cloud_weight");
+    private static readonly StringName ParamMoonDirection = new("moon_direction");
+    private static readonly StringName ParamMoonIllumination = new("moon_illumination");
+    private static readonly StringName ParamMoonSilverStrength = new("moon_silver_strength");
+    private static readonly StringName ParamAuroraCloudGlow = new("aurora_cloud_glow");
+    private static readonly StringName ParamNightLightningCore = new("night_lightning_core");
 
     private readonly record struct TileKey(long Tx, long Ty, int Tier);
 
@@ -106,6 +112,16 @@ public sealed partial class Cloudscape : Node3D
     private double _lastOuterMeters = double.NaN;
     private double _lastCenterEast = double.NaN;
     private double _lastCenterNorth = double.NaN;
+    private bool _hasAppliedNightLighting;
+    private bool _lastNightActive;
+    private float _lastNightWeight = float.NaN;
+    private float _lastMoonDirX = float.NaN;
+    private float _lastMoonDirY = float.NaN;
+    private float _lastMoonDirZ = float.NaN;
+    private float _lastMoonIllum = float.NaN;
+    private float _lastMoonSilver = float.NaN;
+    private float _lastAuroraGlow = float.NaN;
+    private float _lastNightLightningCore = float.NaN;
 
     public void Build(
         int clouds = 180,
@@ -166,6 +182,7 @@ public sealed partial class Cloudscape : Node3D
             _quad = quad;
             _nearMaterial = BuildMaterial(texture, modulate, state, sunDir, _regionalClouds);
             _farMaterial = BuildMaterial(texture, modulate, state, sunDir, _regionalClouds);
+            _hasAppliedNightLighting = false;
             TopLevel = true;
             GlobalTransform = Transform3D.Identity;
             return;
@@ -173,6 +190,7 @@ public sealed partial class Cloudscape : Node3D
 
         ShaderMaterial material = BuildMaterial(texture, modulate, state, sunDir, _regionalClouds);
         _flatMaterial = material;
+        _hasAppliedNightLighting = false;
 
         if (_regionalClouds && weather is not null)
         {
@@ -291,6 +309,125 @@ public sealed partial class Cloudscape : Node3D
         material.SetShaderParameter(ParamOvercastWeight, state.OvercastFactor);
         material.SetShaderParameter(ParamFogLightColor, SkyAtmosphereApplier.ToColor(state.FogLightColor));
         material.SetShaderParameter(ParamLightningFlash, lightningFlash);
+    }
+
+    /// <summary>
+    /// Applies nocturnal cloud scattering uniforms (lunar silver lining, high-latitude aurora
+    /// bounce, and volumetric storm sheet-lightning core lift) across flat and globe cloud
+    /// materials with dirty-checking and zero per-frame managed heap allocations.
+    /// </summary>
+    internal void UpdateNightLighting(
+        in CloudLightingModel.NightCloudLightingParams night,
+        bool force = false)
+    {
+        if (_nearMaterial is null && _farMaterial is null && _flatMaterial is null)
+        {
+            return;
+        }
+
+        if (!night.Active)
+        {
+            if (!force && _hasAppliedNightLighting && !_lastNightActive)
+            {
+                return;
+            }
+
+            ApplyInactiveNightToMaterial(_nearMaterial);
+            ApplyInactiveNightToMaterial(_farMaterial);
+            ApplyInactiveNightToMaterial(_flatMaterial);
+            _hasAppliedNightLighting = true;
+            _lastNightActive = false;
+            _lastNightWeight = 0.0f;
+            _lastMoonIllum = 0.0f;
+            _lastMoonSilver = 0.0f;
+            _lastAuroraGlow = 0.0f;
+            _lastNightLightningCore = 0.0f;
+            return;
+        }
+
+        bool writeAll = force || !_hasAppliedNightLighting || !_lastNightActive;
+        bool writeNightWeight = writeAll || MathF.Abs(night.NightWeight - _lastNightWeight) > 1e-4f;
+        bool writeMoonDir = writeAll
+            || MathF.Abs(night.MoonDirX - _lastMoonDirX) > 1e-4f
+            || MathF.Abs(night.MoonDirY - _lastMoonDirY) > 1e-4f
+            || MathF.Abs(night.MoonDirZ - _lastMoonDirZ) > 1e-4f;
+        bool writeMoonIllum = writeAll || MathF.Abs(night.MoonIllumination - _lastMoonIllum) > 1e-4f;
+        bool writeMoonSilver = writeAll || MathF.Abs(night.MoonSilverStrength - _lastMoonSilver) > 1e-4f;
+        bool writeAurora = writeAll || MathF.Abs(night.AuroraCloudGlow - _lastAuroraGlow) > 1e-4f;
+        bool writeLightning = writeAll || MathF.Abs(night.LightningCoreGlow - _lastNightLightningCore) > 1e-4f;
+
+        if (!writeNightWeight
+            && !writeMoonDir
+            && !writeMoonIllum
+            && !writeMoonSilver
+            && !writeAurora
+            && !writeLightning)
+        {
+            return;
+        }
+
+        Vector3 moonDir = new(night.MoonDirX, night.MoonDirY, night.MoonDirZ);
+        ApplyNightToMaterial(
+            _nearMaterial, in night, moonDir,
+            writeNightWeight, writeMoonDir, writeMoonIllum, writeMoonSilver, writeAurora, writeLightning);
+        ApplyNightToMaterial(
+            _farMaterial, in night, moonDir,
+            writeNightWeight, writeMoonDir, writeMoonIllum, writeMoonSilver, writeAurora, writeLightning);
+        ApplyNightToMaterial(
+            _flatMaterial, in night, moonDir,
+            writeNightWeight, writeMoonDir, writeMoonIllum, writeMoonSilver, writeAurora, writeLightning);
+
+        _hasAppliedNightLighting = true;
+        _lastNightActive = true;
+        if (writeNightWeight) _lastNightWeight = night.NightWeight;
+        if (writeMoonDir)
+        {
+            _lastMoonDirX = night.MoonDirX;
+            _lastMoonDirY = night.MoonDirY;
+            _lastMoonDirZ = night.MoonDirZ;
+        }
+        if (writeMoonIllum) _lastMoonIllum = night.MoonIllumination;
+        if (writeMoonSilver) _lastMoonSilver = night.MoonSilverStrength;
+        if (writeAurora) _lastAuroraGlow = night.AuroraCloudGlow;
+        if (writeLightning) _lastNightLightningCore = night.LightningCoreGlow;
+    }
+
+    private static void ApplyInactiveNightToMaterial(ShaderMaterial? material)
+    {
+        if (material is null)
+        {
+            return;
+        }
+
+        material.SetShaderParameter(ParamNightCloudWeight, 0.0f);
+        material.SetShaderParameter(ParamMoonIllumination, 0.0f);
+        material.SetShaderParameter(ParamMoonSilverStrength, 0.0f);
+        material.SetShaderParameter(ParamAuroraCloudGlow, 0.0f);
+        material.SetShaderParameter(ParamNightLightningCore, 0.0f);
+    }
+
+    private static void ApplyNightToMaterial(
+        ShaderMaterial? material,
+        in CloudLightingModel.NightCloudLightingParams night,
+        Vector3 moonDir,
+        bool writeNightWeight,
+        bool writeMoonDir,
+        bool writeMoonIllum,
+        bool writeMoonSilver,
+        bool writeAurora,
+        bool writeLightning)
+    {
+        if (material is null)
+        {
+            return;
+        }
+
+        if (writeNightWeight) material.SetShaderParameter(ParamNightCloudWeight, night.NightWeight);
+        if (writeMoonDir) material.SetShaderParameter(ParamMoonDirection, moonDir);
+        if (writeMoonIllum) material.SetShaderParameter(ParamMoonIllumination, night.MoonIllumination);
+        if (writeMoonSilver) material.SetShaderParameter(ParamMoonSilverStrength, night.MoonSilverStrength);
+        if (writeAurora) material.SetShaderParameter(ParamAuroraCloudGlow, night.AuroraCloudGlow);
+        if (writeLightning) material.SetShaderParameter(ParamNightLightningCore, night.LightningCoreGlow);
     }
 
     internal void SetFogParameters(
@@ -1021,6 +1158,34 @@ public sealed partial class Cloudscape : Node3D
         material.SetShaderParameter(ParamFogLightColor, SkyAtmosphereApplier.ToColor(state.FogLightColor));
         material.SetShaderParameter(ParamLightningFlash, state.LightningFlash);
         material.SetShaderParameter(ParamUseVertexColor, useVertexColor);
+
+        CloudLightingModel.NightCloudLightingParams initialNight =
+            CloudLightingModel.EvaluateNightCloudLighting(
+                sunElevationDeg: state.SunElevationDegrees,
+                moonDirection: SkyAtmosphereModel.CurrentMoonDirection,
+                moonIllumination: state.MoonIllumination > 0.0f
+                    ? state.MoonIllumination
+                    : SkyAtmosphereModel.CurrentMoonIllumination,
+                auroraStrength: AuroraSkyModel.Current.Strength,
+                overcastWeight: state.OvercastFactor,
+                lightningFlash: state.LightningFlash);
+        if (initialNight.Active)
+        {
+            Vector3 initialMoonDir = new(initialNight.MoonDirX, initialNight.MoonDirY, initialNight.MoonDirZ);
+            ApplyNightToMaterial(
+                material, in initialNight, initialMoonDir,
+                writeNightWeight: true,
+                writeMoonDir: true,
+                writeMoonIllum: true,
+                writeMoonSilver: true,
+                writeAurora: true,
+                writeLightning: true);
+        }
+        else
+        {
+            ApplyInactiveNightToMaterial(material);
+        }
+
         return material;
     }
 
