@@ -41,6 +41,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from landmark_mesh import export, material
+from masonry import pediment
 
 SIZE = (69.515, 53.294)
 BASE = -8.0
@@ -89,7 +90,8 @@ def _panel(m, cx, cy, nx, ny, u, z, w, h, mat, *, off=0.06, thick=0.05):
                z, z + h, mat)
 
 
-def _hip_roof(m, x0, x1, y0, y1, z_eave, z_ridge, mat, *, ridge_along="x", inset=0.10):
+def _hip_roof(m, x0, x1, y0, y1, z_eave, z_ridge, mat, *, ridge_along="x",
+              inset=0.10, seam=None):
     """Hipped roof with a short ridge; ridge_along = "x" or "y"."""
     ym, xm = 0.5 * (y0 + y1), 0.5 * (x0 + x1)
     if ridge_along == "x":
@@ -105,6 +107,24 @@ def _hip_roof(m, x0, x1, y0, y1, z_eave, z_ridge, mat, *, ridge_along="x", inset
     st = len(m.verts)
     m.verts.extend(verts)
     m.add_faces(st, faces, mat)
+    if seam is not None:
+        # slate coursing and a capped ridge
+        m.beam((r0, ym, z_ridge + 0.05) if ridge_along == "x" else (xm, r0, z_ridge + 0.05),
+               (r1, ym, z_ridge + 0.05) if ridge_along == "x" else (xm, r1, z_ridge + 0.05),
+               0.34, seam, depth=0.14)
+        for t in (0.30, 0.60, 0.85):
+            if ridge_along == "x":
+                ya, yb = ym + (y0 - ym) * t, ym + (y1 - ym) * t
+                zz = z_ridge + (z_eave - z_ridge) * t
+                xa, xb = r0 + (x0 - r0) * t, r1 + (x1 - r1) * t
+                m.beam((xa, ya, zz + 0.03), (xb, ya, zz + 0.03), 0.10, seam, depth=0.07)
+                m.beam((xa, yb, zz + 0.03), (xb, yb, zz + 0.03), 0.10, seam, depth=0.07)
+            else:
+                xa, xb = xm + (x0 - xm) * t, xm + (x1 - xm) * t
+                zz = z_ridge + (z_eave - z_ridge) * t
+                ya, yb = r0 + (y0 - r0) * t, r1 + (y1 - r1) * t
+                m.beam((xa, ya, zz + 0.03), (xa, yb, zz + 0.03), 0.10, seam, depth=0.07)
+                m.beam((xb, ya, zz + 0.03), (xb, yb, zz + 0.03), 0.10, seam, depth=0.07)
 
 
 def _gable_end(m, x0, x1, y, z_eave, z_ridge, mat, *, axis="x"):
@@ -120,41 +140,45 @@ def _gable_end(m, x0, x1, y, z_eave, z_ridge, mat, *, axis="x"):
     m.add_faces(st, [(0, 1, 2)], mat)
 
 
-def _window(m, cx, cy, z, w, h, nx, ny, void, trim, lod, *, shutters=None):
+def _window(m, cx, cy, z, w, h, nx, ny, void, trim, lod, *, shutters=None,
+            sill=None, pediment_rise=0.0):
+    """Symmetric two-light window: recessed glazing, stone architrave, sill,
+    mullion and transom, optional shutters and pedimented head."""
     tx, ty = -ny, nx
     hw = w * 0.5
-    off = 0.07
+    off = 0.05
     m.add([(cx - tx * hw + nx * off, cy - ty * hw + ny * off, z),
            (cx + tx * hw + nx * off, cy + ty * hw + ny * off, z),
            (cx + tx * hw + nx * off, cy + ty * hw + ny * off, z + h),
            (cx - tx * hw + nx * off, cy - ty * hw + ny * off, z + h)],
           [(0, 1, 2, 3)], void)
+
+    def wb(u, z0, du, dz, depth, mat):
+        px = cx + tx * u + nx * (off + depth / 2)
+        py = cy + ty * u + ny * (off + depth / 2)
+        if abs(nx) > abs(ny):
+            m.block(px, py, z0, depth, du, dz, mat)
+        else:
+            m.block(px, py, z0, du, depth, dz, mat)
+
     if lod == 0:
-        # Vertical jambs sit only 40 mm proud of the facade with a thin normal
-        # section, so they read as trim instead of pegs sticking into the air.
-        if abs(nx) > abs(ny):
-            tw, td = 0.10, 0.12
-        else:
-            tw, td = 0.12, 0.10
         for side in (-1.0, 1.0):
-            ux = cx + tx * side * (hw + 0.12) + nx * 0.04
-            uy = cy + ty * side * (hw + 0.12) + ny * 0.04
-            m.beam((ux, uy, z - 0.1), (ux, uy, z + h + 0.1),
-                   tw, trim, depth=td, sides=4)
-        # Sill: 0.14 m thick along the wall normal, spanning the window width
-        # plus a small reveal; centred on the facade so it projects <= 0.09 m.
-        if abs(nx) > abs(ny):
-            _box(m, cx - 0.07, cx + 0.07, cy - (w + 0.60) * 0.5,
-                 cy + (w + 0.60) * 0.5, z - 0.12, z + 0.02, trim)
-        else:
-            _box(m, cx - (w + 0.60) * 0.5, cx + (w + 0.60) * 0.5,
-                 cy - 0.07, cy + 0.07, z - 0.12, z + 0.02, trim)
+            wb(side * (hw + 0.075), z - 0.10, 0.15, h + 0.22, 0.10, trim)
+        wb(0.0, z + h + 0.02, w + 0.30, 0.13, 0.11, trim)
+        wb(0.0, z - 0.13, w + 0.34, 0.15, 0.13, sill or trim)
+        wb(0.0, z, 0.07, h, 0.07, trim)
+        wb(0.0, z + h * 0.62, w, 0.06, 0.07, trim)
         if shutters is not None:
             for side in (-1.0, 1.0):
-                u = side * (hw + 0.34)
-                _panel(m, cx, cy, nx, ny, u, z - 0.05, 0.56, h + 0.10, shutters)
-                _panel(m, cx, cy, nx, ny, u, z + h * 0.46, 0.56, 0.05, trim,
-                       off=0.09)
+                _panel(m, cx, cy, nx, ny, side * (hw + 0.36), z, 0.52, h + 0.06,
+                       shutters)
+                _panel(m, cx, cy, nx, ny, side * (hw + 0.36), z + h * 0.46,
+                       0.52, 0.05, trim, off=0.09)
+    if pediment_rise and lod < 2:
+        def fr(u, v, p):
+            return (cx - ny * u + nx * p, cy + nx * u + ny * p, v)
+        pediment(m, fr, hw + 0.26, z + h + 0.16, pediment_rise, trim, trim,
+                 depth=0.20)
 
 
 def _weatherboards(m, x0, x1, y0, y1, z0, z1, mat, *, face, spacing=0.9):
@@ -189,14 +213,25 @@ def _slate_eave(m, x0, x1, y0, y1, z, mat):
 
 def _manor_wing(m, x0, x1, y0, y1, z_eave, z_ridge, mats, lod, *,
                 ridge_along="x", storeys=2, face="south", dormers=0, dz=0.0,
-                detail=False, boards=False):
+                detail=False, boards=False, pediments=False):
     wall, wall_d, sill, roof, void, trim = (mats["wall"], mats["wall_d"], mats["sill"],
                                             mats["roof"], mats["void"], mats["trim"])
     _box(m, x0 - 0.35, x1 + 0.35, y0 - 0.35, y1 + 0.35, BASE + dz, 0.8 + dz, mats["stone"])
+    if lod == 0:
+        # dressed granite foundation: proud alternating blocks on the long faces
+        n = max(2, int((x1 - x0) / 1.9))
+        for i in range(n):
+            xx = x0 + (x1 - x0) * (i + 0.5) / n
+            wt = 1.55 if i % 2 == 0 else 1.15
+            for yy, ny in ((y0 - 0.36, -1), (y1 + 0.36, 1)):
+                _box(m, xx - wt / 2, xx + wt / 2, yy - 0.07 if ny < 0 else yy,
+                     yy if ny < 0 else yy + 0.07, 0.10 + dz, 0.78 + dz,
+                     mats["stone"])
     _box(m, x0, x1, y0, y1, 0.8 + dz, z_eave + dz, wall)
     _box(m, x0 - 0.18, x1 + 0.18, y0 - 0.18, y1 + 0.18, 0.8 + dz, 1.5 + dz, sill)
     _hip_roof(m, x0 - 0.45, x1 + 0.45, y0 - 0.45, y1 + 0.45,
-              z_eave + dz, z_ridge + dz, roof, ridge_along=ridge_along)
+              z_eave + dz, z_ridge + dz, roof, ridge_along=ridge_along,
+              seam=(mats["slate"] if lod < 2 else None))
     # eaves fascia
     _box(m, x0 - 0.5, x1 + 0.5, y0 - 0.5, y0 - 0.35, z_eave - 0.35 + dz, z_eave + dz, trim)
     _box(m, x0 - 0.5, x1 + 0.5, y1 + 0.35, y1 + 0.5, z_eave - 0.35 + dz, z_eave + dz, trim)
@@ -226,32 +261,36 @@ def _manor_wing(m, x0, x1, y0, y1, z_eave, z_ridge, mats, lod, *,
             for i in range(n):
                 xx = x0 + (x1 - x0) * (i + 0.5) / n
                 shutters = mats["shutter"] if (detail and lod == 0) else None
+                ped = (0.46 if pediments else 0.0)
                 if face in ("south", "both"):
                     if row1:
                         _window(m, xx, y0 - 0.02, 1.6 + dz, 1.35, 1.9, 0.0, -1.0,
-                                void, trim, lod, shutters=shutters)
+                                void, trim, lod, shutters=shutters,
+                                sill=sill, pediment_rise=ped)
                     if row2:
                         _window(m, xx, y0 - 0.02, 5.0 + dz, 1.35, 1.9, 0.0, -1.0,
-                                void, trim, lod, shutters=shutters)
+                                void, trim, lod, shutters=shutters, sill=sill)
                 if face in ("north", "both"):
                     if row1:
                         _window(m, xx, y1 + 0.02, 1.6 + dz, 1.35, 1.9, 0.0, 1.0,
-                                void, trim, lod, shutters=shutters)
+                                void, trim, lod, shutters=shutters, sill=sill)
                     if row2:
                         _window(m, xx, y1 + 0.02, 5.0 + dz, 1.35, 1.9, 0.0, 1.0,
-                                void, trim, lod, shutters=shutters)
+                                void, trim, lod, shutters=shutters, sill=sill)
         else:
             n = max(3, int((y1 - y0) / 3.2))
             for i in range(n):
                 yy = y0 + (y1 - y0) * (i + 0.5) / n
                 shutters = mats["shutter"] if (detail and lod == 0) else None
+                ped = (0.46 if pediments else 0.0)
                 for xx, nxx in ((x0 - 0.02, -1.0), (x1 + 0.02, 1.0)):
                     if row1:
                         _window(m, xx, yy, 1.6 + dz, 1.35, 1.9, nxx, 0.0, void,
-                                trim, lod, shutters=shutters)
+                                trim, lod, shutters=shutters, sill=sill,
+                                pediment_rise=ped)
                     if row2:
                         _window(m, xx, yy, 5.0 + dz, 1.35, 1.9, nxx, 0.0, void,
-                                trim, lod, shutters=shutters)
+                                trim, lod, shutters=shutters, sill=sill)
     if dormers and lod == 0:
         n = dormers
         for i in range(n):
@@ -292,20 +331,22 @@ def _planter(m, x0, x1, y0, y1, z, mats, *, hedge=0.55):
 
 
 def build(m, lod):
-    wall = material("KommandantWhiteTimber", (0.78, 0.77, 0.72), 0.88)
-    wall_d = material("KommandantTimberShade", (0.62, 0.61, 0.57), 0.91)
-    trim = material("KommandantDarkTrim", (0.18, 0.13, 0.095), 0.82)
-    sill = material("KommandantStoneSill", (0.52, 0.50, 0.46), 0.90)
-    stone = material("KommandantGranite", (0.36, 0.35, 0.33), 0.95)
-    roof = material("KommandantTileRoof", (0.42, 0.20, 0.14), 0.93)
-    void = material("KommandantWindow", (0.03, 0.04, 0.05), 0.95)
-    door = material("KommandantDoor", (0.14, 0.10, 0.07), 0.85)
-    shutter = material("KommandantShutter", (0.30, 0.34, 0.30), 0.90)
-    slate = material("KommandantSlateEdge", (0.115, 0.115, 0.12), 0.86)
-    cobble = material("KommandantCobble", (0.30, 0.285, 0.255), 0.94)
-    kerb = material("KommandantKerb", (0.44, 0.43, 0.40), 0.92)
-    soil = material("KommandantSoil", (0.16, 0.125, 0.09), 0.96)
-    hedge = material("KommandantHedge", (0.10, 0.16, 0.07), 0.94)
+    # Warm Norwegian ochre lime plaster over a dressed granite foundation,
+    # weathered dark slate roofs; every colour <= 0.42 linear RGB.
+    wall = material("KommandantOchrePlaster", (0.400, 0.310, 0.198), 0.90)
+    wall_d = material("KommandantPlasterShade", (0.330, 0.252, 0.158), 0.92)
+    trim = material("KommandantCreamStone", (0.420, 0.402, 0.360), 0.88)
+    sill = material("KommandantStoneSill", (0.330, 0.320, 0.296), 0.90)
+    stone = material("KommandantGranite", (0.205, 0.198, 0.186), 0.95)
+    roof = material("KommandantSlateRoof", (0.108, 0.115, 0.128), 0.82)
+    void = material("KommandantWindow", (0.030, 0.040, 0.050), 0.95)
+    door = material("KommandantDoor", (0.145, 0.095, 0.058), 0.86)
+    shutter = material("KommandantShutter", (0.210, 0.235, 0.205), 0.90)
+    slate = material("KommandantSlateEdge", (0.095, 0.100, 0.112), 0.86)
+    cobble = material("KommandantCobble", (0.245, 0.232, 0.210), 0.94)
+    kerb = material("KommandantKerb", (0.320, 0.310, 0.290), 0.92)
+    soil = material("KommandantSoil", (0.150, 0.118, 0.085), 0.96)
+    hedge = material("KommandantHedge", (0.095, 0.150, 0.068), 0.94)
     mat = dict(wall=wall, wall_d=wall_d, trim=trim, sill=sill, stone=stone,
                roof=roof, void=void, door=door, shutter=shutter, slate=slate,
                cobble=cobble, kerb=kerb, soil=soil, hedge=hedge)
@@ -315,14 +356,38 @@ def build(m, lod):
 
     # ---- 1. Main manor wing along the harbour (SW) edge -------------------
     _manor_wing(m, -23.0, 21.5, -24.0, -11.0, 9.5, 13.8, mat, lod,
-                ridge_along="x", face="south", dormers=4, detail=True, boards=True)
-    # central entrance bay and door on the harbour facade
-    _box(m, -1.9, 1.9, -24.3, -23.7, 0.8, 4.6, trim)
-    _box(m, -1.2, 1.2, -24.35, -23.65, 0.8, 3.2, door)
-    _box(m, -2.4, 2.4, -24.55, -23.55, 4.6, 5.2, trim)
-    if lod == 0:
-        _box(m, -2.5, 2.5, -24.62, -24.50, 5.2, 5.8, wall_d)
-        _box(m, -2.7, 2.7, -24.7, -24.45, 5.8, 6.0, slate)
+                ridge_along="x", face="south", dormers=4, detail=True,
+                boards=True, pediments=True)
+    # Ceremonial portico: two columns on a stepped stylobate, entablature and
+    # pediment over the double door on the harbour facade.
+    _box(m, -1.5, 1.5, -24.10, -23.60, 0.80, 3.30, door)
+    _box(m, -2.0, 2.0, -24.20, -23.55, 3.30, 3.75, trim)
+    if lod < 2:
+        # stylobate and steps down to the courtyard
+        _box(m, -2.9, 2.9, -26.10, -23.80, 0.55, 0.85, stone)
+        _box(m, -3.2, 3.2, -26.35, -23.80, 0.30, 0.55, stone)
+        _box(m, -3.5, 3.5, -26.60, -23.80, 0.05, 0.30, stone)
+        for sx in (-1, 1):
+            x = sx * 2.05
+            _box(m, x - 0.30, x + 0.30, -25.85, -25.25, 0.85, 1.05, trim)
+            m.block(x, -25.55, 1.05, 0.46, 0.46, 4.55, trim)
+            _box(m, x - 0.34, x + 0.34, -25.90, -25.20, 5.60, 5.90, trim)
+        if lod == 0:
+            for x in (-2.05, 2.05):
+                m.block(x, -25.55, 5.05, 0.62, 0.62, 0.24, wall_d)
+        _box(m, -2.75, 2.75, -26.00, -24.90, 5.90, 6.85, trim)
+        _box(m, -2.55, 2.55, -25.95, -24.95, 6.85, 7.05, wall_d)
+        # triangular entablature pediment (profile in the facade plane)
+        prof = [(-2.75, 7.05), (2.75, 7.05), (0.0, 8.65)]
+        f = lambda u, v, p: (u, -25.95 + p, v)
+        m.prism([f(u, v, 0.0) for u, v in prof],
+                [f(u, v, 0.85) for u, v in prof], trim)
+        for a, b in zip(prof, prof[1:] + prof[:1]):
+            m.beam(f(*a, 0.87), f(*b, 0.87), 0.22, wall_d)
+        if lod == 0:
+            # pediment tympanum band and a small gilded cartouche
+            m.beam(f(-1.6, 7.22, 0.86), f(1.6, 7.22, 0.86), 0.10, trim)
+            _box(m, -0.35, 0.35, -26.02, -25.92, 7.30, 7.85, stone)
 
     # ---- 2. West return wing, forming an L around the courtyard ----------
     _manor_wing(m, -25.0, -14.0, -11.0, 22.0, 8.6, 12.4, mat, lod,
@@ -365,8 +430,11 @@ def build(m, lod):
             continue
         z0 = min(a[2], b[2]) - 1.0
         z1 = max(a[2], b[2]) + 1.35
-        m.beam((a[0], a[1], 0.5 * (z0 + z1)), (b[0], b[1], 0.5 * (z0 + z1)),
-               0.55, stone, depth=(z1 - z0), sides=4)
+        m.beam((a[0], a[1], z0 + 0.9), (b[0], b[1], z0 + 0.9),
+               0.62, stone, depth=(z1 - z0) * 0.45, sides=4)
+        m.beam((a[0], a[1], z0 + 0.45 * (z1 - z0) + 0.75),
+               (b[0], b[1], z0 + 0.45 * (z1 - z0) + 0.75),
+               0.50, wall, depth=(z1 - z0) * 0.8, sides=4)
         if lod < 2:
             # Stone-capped wall: a grey coping over a whitewashed band. The
             # lakeward (west) run keeps the full coping so the plan centroid
@@ -398,17 +466,16 @@ def build(m, lod):
         _box(m, gx - 0.68, gx + 0.68, -25.35, -23.95, 1.8, 2.05, wall)
 
     # ---- 5. Cobbled courtyard paths and raised planter terraces ----------
+    # Every path and planter abuts a range or the garden wall, so nothing
+    # rests on the runtime terrain alone (the GLB carries no courtyard slab).
     if lod == 0:
-        _courtyard_path(m, -20.5, 19.0, -10.6, -8.9, 0.02, mat, cross=16)
-        _courtyard_path(m, -13.6, -11.9, -8.0, 13.0, 1.22, mat, along="y", cross=8)
-        _courtyard_path(m, -13.8, -10.6, 8.0, 14.6, 1.22, mat, along="y", cross=4)
-        _courtyard_path(m, -4.4, 4.4, -23.6, -10.8, 0.02, mat, along="y", cross=5)
-        _courtyard_path(m, 4.0, 15.0, 13.6, 15.2, 2.92, mat, cross=6)
-        _planter(m, -12.6, -9.4, 1.0, 6.4, 1.22, mat)
-        _planter(m, -12.6, -9.4, 9.6, 13.8, 1.22, mat)
-        _planter(m, -8.6, -4.2, 12.4, 14.4, 1.22, mat)
-        _planter(m, 6.0, 9.0, -9.4, -7.2, 0.02, mat, hedge=0.45)
-        _planter(m, 12.0, 15.0, -9.4, -7.2, 0.02, mat, hedge=0.45)
+        _courtyard_path(m, -22.0, 21.0, -10.95, -10.35, 0.02, mat, cross=16)
+        _courtyard_path(m, -13.9, -13.3, -10.8, 14.0, 1.22, mat, along="y", cross=8)
+        _courtyard_path(m, 1.2, 20.8, 15.5, 16.1, 2.92, mat, cross=6)
+        _planter(m, -13.9, -12.4, 1.0, 6.4, 1.22, mat)
+        _planter(m, -13.9, -12.4, 9.6, 13.8, 1.22, mat)
+        _planter(m, 1.4, 3.2, 15.5, 20.5, 2.92, mat, hedge=0.45)
+        _planter(m, 13.0, 20.0, 15.5, 16.6, 2.92, mat, hedge=0.45)
 
     # ---- 6. Chimneys and minor roof details ------------------------------
     for cx, cy, dz in ((-18.0, -17.5, 0.0), (-6.0, -17.5, 0.0),
