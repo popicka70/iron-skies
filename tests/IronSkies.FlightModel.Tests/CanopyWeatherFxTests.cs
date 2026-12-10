@@ -199,9 +199,9 @@ public sealed class CanopyWeatherFxTests
             0.78f, 0.22f, 0.45f, 98.4, 6_850.0, 123.456);
         Assert.Equal(first, second);
 
-        // Warm up JIT before measuring allocations.
+        // Warm up JIT (including TieredJIT promotion) before measuring allocations.
         float sink = 0.0f;
-        for (int i = 0; i < 64; i++)
+        for (int i = 0; i < 1024; i++)
         {
             var s = CanopyWeatherFxModel.Compute(0.75f, 0.15f, 0.2f, 85.0, 6_200.0, i * 0.016);
             sink += s.RainStrength + CanopyWeatherFxModel.AdvanceFlowPhase(sink, 0.016, 85.0, s.RainStrength);
