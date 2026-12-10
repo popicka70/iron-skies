@@ -90,6 +90,15 @@ public sealed partial class AirfieldStreamer : Node3D
         }
     }
 
+    /// <summary>Synchronizes weather surface uniforms on all currently streamed airfields (0 B alloc).</summary>
+    public void RefreshWeatherSurfaces()
+    {
+        foreach (Airfield airfield in _active.Values)
+        {
+            airfield.SyncWeatherSurfaces();
+        }
+    }
+
     public void SetFocus(double focusEast, double focusNorth, bool immediate = false)
     {
         if (_globe is not null)
@@ -137,6 +146,10 @@ public sealed partial class AirfieldStreamer : Node3D
             if (_globe is not null)
             {
                 airfield.ProjectRunway(_globe);
+            }
+            else
+            {
+                airfield.SyncWeatherSurfaces();
             }
 
             _active[idx] = airfield;
