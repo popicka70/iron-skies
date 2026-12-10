@@ -8,15 +8,17 @@ namespace IronSkies.Game.World;
 
 /// <summary>
 /// Pooled, coalesced WWII fire/smoke plume and detonation flash renderer (spec 0022 D5.2).
-/// Reuses <c>smoke_plume.gdshader</c> and a procedural additive glow shader across just two
-/// <see cref="MultiMeshInstance3D"/> draw calls, enforcing <c>&lt;= 24</c> emitters per 2 km
-/// cell via <see cref="StructureDamageFxPlanner"/> with zero per-frame allocations.
+/// Combines <c>smoke_plume.gdshader</c> (billowing cauliflower smoke with warm amber throat
+/// under-lighting) and <c>structure_fire.gdshader</c> (domain-warped licking flame tongues
+/// and rising ember sparks) across just two <see cref="MultiMeshInstance3D"/> draw calls,
+/// enforcing <c>&lt;= 24</c> emitters per 2 km cell via <see cref="StructureDamageFxPlanner"/>
+/// with zero per-frame allocations.
 /// </summary>
 public sealed partial class StructureDamageFx : Node3D
 {
     public const int MaxVisibleEmitters = 128;
-    public const int MaxPlumePuffs = 1792;
-    public const int MaxFlashQuads = 192;
+    public const int MaxPlumePuffs = 2304;
+    public const int MaxFlashQuads = 384;
     public const int MaxDetonationBursts = 32;
     public const int MaxFireLights = 4;
     public const double PlumeRangeMeters = 16_000.0;
@@ -24,48 +26,17 @@ public sealed partial class StructureDamageFx : Node3D
     private const int FloatsPerInstance = 20; // 12 transform + 4 colour + 4 custom
     private const double RefocusPlanMeters = 150.0;
     private const float BurstDurationSeconds = 5.5f;
+    private const float BurstFireballSeconds = 1.65f;
 
     private static readonly StringName SunDirParam = "sun_dir";
     private static readonly StringName SunColorParam = "sun_color";
     private static readonly StringName SunEnergyParam = "sun_energy";
     private static readonly StringName SkyHorizonParam = "sky_horizon";
     private static readonly StringName SkyTopParam = "sky_top";
-
-    private const string RadialFlashShaderCode = @"
-shader_type spatial;
-render_mode blend_add, depth_draw_never, cull_disabled, unshaded, shadows_disabled;
-
-varying vec4 v_col;
-
-void vertex() {
-	v_col = COLOR;
-	float scale = length(MODEL_MATRIX[0].xyz);
-	vec3 cam_right = INV_VIEW_MATRIX[0].xyz;
-	vec3 cam_up = INV_VIEW_MATRIX[1].xyz;
-	vec3 cam_fwd = INV_VIEW_MATRIX[2].xyz;
-	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(
-		vec4(cam_right * scale, 0.0),
-		vec4(cam_up * scale, 0.0),
-		vec4(cam_fwd * scale, 0.0),
-		MODEL_MATRIX[3]);
-	NORMAL = vec3(0.0, 0.0, 1.0);
-}
-
-void fragment() {
-	vec2 p = (UV - vec2(0.5)) * 2.0;
-	float r2 = dot(p, p);
-	if (r2 >= 1.0) {
-		discard;
-	}
-	float glow = exp(-r2 * 4.2) * (1.0 - r2);
-	float alpha = glow * v_col.a;
-	if (alpha <= 0.004) {
-		discard;
-	}
-	ALBEDO = v_col.rgb * glow * 1.4;
-	ALPHA = clamp(alpha, 0.0, 1.0);
-}
-";
+    private static readonly StringName FireUnderGlowParam = "fire_underglow";
+    private static readonly StringName FireTimeParam = "fire_time";
+    private static readonly StringName NightFactorParam = "night_factor";
+    private static readonly StringName WindLeanParam = "wind_lean";
 
     private struct DetonationBurst
     {
@@ -254,7 +225,8 @@ void fragment() {
 
         _time += Math.Clamp(delta, 0.0, 0.1);
         float dt = (float)Math.Clamp(delta, 0.0, 0.1);
-        UpdatePlumeLighting();
+        float sunElev = SkyAtmosphereModel.Current.SunElevationDegrees;
+        UpdatePlumeLighting(sunElev);
 
         int puffCount = 0;
         int flashCount = 0;
@@ -280,10 +252,10 @@ void fragment() {
                 frame.Valid = true;
             }
 
-            EmitSteadyPlume(in em, in frame, ref puffCount, ref flashCount);
+            EmitSteadyPlume(in em, in frame, sunElev, ref puffCount, ref flashCount);
         }
 
-        // 2. Cosmetic detonation flashes & dust/soot bursts.
+        // 2. Cosmetic detonation fireballs & dust/soot bursts.
         for (int b = 0; b < _bursts.Length; b++)
         {
             if (!_bursts[b].Active)
@@ -298,7 +270,7 @@ void fragment() {
                 continue;
             }
 
-            EmitDetonationBurst(in _bursts[b], originE, originN, ref puffCount, ref flashCount);
+            EmitDetonationBurst(in _bursts[b], originE, originN, sunElev, ref puffCount, ref flashCount);
         }
 
         VisiblePlumePuffs = puffCount;
@@ -312,6 +284,8 @@ void fragment() {
                 float s = _smokeBuffer[o + 0];
                 var pos = new Vector3(_smokeBuffer[o + 3], _smokeBuffer[o + 7], _smokeBuffer[o + 11]);
                 _smokeMm.SetInstanceTransform(i, new Transform3D(Basis.FromScale(new Vector3(s, s, s)), pos));
+                _smokeMm.SetInstanceColor(i, new Color(
+                    _smokeBuffer[o + 12], _smokeBuffer[o + 13], _smokeBuffer[o + 14], _smokeBuffer[o + 15]));
                 _smokeMm.SetInstanceCustomData(i, new Color(
                     _smokeBuffer[o + 16], _smokeBuffer[o + 17], _smokeBuffer[o + 18], _smokeBuffer[o + 19]));
             }
@@ -328,11 +302,16 @@ void fragment() {
             for (int i = 0; i < flashCount; i++)
             {
                 int o = i * FloatsPerInstance;
-                float s = _flashBuffer[o + 0];
+                var basis = new Basis(
+                    new Vector3(_flashBuffer[o + 0], _flashBuffer[o + 1], _flashBuffer[o + 2]),
+                    new Vector3(_flashBuffer[o + 4], _flashBuffer[o + 5], _flashBuffer[o + 6]),
+                    new Vector3(_flashBuffer[o + 8], _flashBuffer[o + 9], _flashBuffer[o + 10]));
                 var pos = new Vector3(_flashBuffer[o + 3], _flashBuffer[o + 7], _flashBuffer[o + 11]);
-                _flashMm.SetInstanceTransform(i, new Transform3D(Basis.FromScale(new Vector3(s, s, s)), pos));
+                _flashMm.SetInstanceTransform(i, new Transform3D(basis, pos));
                 _flashMm.SetInstanceColor(i, new Color(
                     _flashBuffer[o + 12], _flashBuffer[o + 13], _flashBuffer[o + 14], _flashBuffer[o + 15]));
+                _flashMm.SetInstanceCustomData(i, new Color(
+                    _flashBuffer[o + 16], _flashBuffer[o + 17], _flashBuffer[o + 18], _flashBuffer[o + 19]));
             }
             _flashMm.VisibleInstanceCount = flashCount;
             _flashNode.Visible = true;
@@ -342,7 +321,7 @@ void fragment() {
             _flashNode.Visible = false;
         }
 
-        UpdateBuildingFireLights(SkyAtmosphereModel.Current.SunElevationDegrees);
+        UpdateBuildingFireLights(sunElev);
     }
 
     private void RebuildPlan()
@@ -417,22 +396,63 @@ void fragment() {
     private void EmitSteadyPlume(
         in PlannedSmokeEmitter em,
         in EmitterFrameCache frame,
+        float sunElev,
         ref int puffCount,
         ref int flashCount)
     {
         float seed = ((em.SeedId ^ (em.SeedId >> 27)) & 0xFFFFUL) / 65535.0f;
         bool activeFire = em.Fire == FireState.ActiveFire;
+        bool richPlume = em.IsCoalesced || em.IsLandmark;
         int steps = activeFire
-            ? (em.IsLandmark ? 22 : (em.IsCoalesced ? 18 : 14))
-            : (em.IsLandmark ? 12 : 8);
+            ? (em.IsLandmark ? 26 : (em.IsCoalesced ? 22 : 18))
+            : (em.IsLandmark ? 14 : 10);
 
-        float baseH = MathF.Max(1.5f, em.TopHeightM * 0.58f);
+        float smokeBaseH = MathF.Max(1.5f, em.TopHeightM * 0.44f);
+        if (activeFire)
+        {
+            // Grounded multi-layered turbulent licking flame tongues inside the ruined footprint.
+            int tongueCount = richPlume ? 3 : 2;
+            float primaryWidth = 7.6f * em.Scale;
+            for (int layer = 0; layer < tongueCount && flashCount < MaxFlashQuads; layer++)
+            {
+                TurbulentFireFxModel.FlameTongueSample flame = TurbulentFireFxModel.ComputeFlameTongue(
+                    em.Scale, em.TopHeightM, sunElev, seed, _time,
+                    isDetonation: false, detonationAgeFrac: 0.0f, tongueLayer: layer);
+                if (!flame.Active)
+                {
+                    continue;
+                }
+
+                if (layer == 0)
+                {
+                    primaryWidth = flame.WidthM;
+                    // Anchor smoke throat directly inside the upper flame tips so smoke billows out seamlessly.
+                    smokeBaseH = MathF.Max(1.8f, flame.CenterOffsetYM + flame.HeightM * 0.08f);
+                }
+
+                Vector3 lateralOffset = Vector3.Zero;
+                if (layer > 0)
+                {
+                    float ang = seed * 6.2831853f + (layer == 1 ? 0.9f : 3.9f);
+                    float rad = primaryWidth * (layer == 1 ? 0.24f : 0.28f);
+                    lateralOffset = frame.EastAxis * (MathF.Cos(ang) * rad)
+                        + frame.NorthAxis * (MathF.Sin(ang) * rad);
+                }
+
+                Vector3 flamePos = frame.BasePos + lateralOffset + frame.UpAxis * flame.CenterOffsetYM;
+                WriteOrientedInstance(
+                    _flashBuffer, ref flashCount, flamePos,
+                    frame.EastAxis * flame.WidthM,
+                    frame.UpAxis * flame.HeightM,
+                    frame.NorthAxis * flame.WidthM,
+                    Colors.White,
+                    flame.BurstAgeFrac, flame.AspectStretch, flame.PhaseSeed, flame.Intensity);
+            }
+        }
+
         float colHeight = activeFire
-            ? em.Scale * (em.IsLandmark ? 220.0f : (em.IsCoalesced ? 175.0f : 115.0f))
-            : em.Scale * 80.0f;
-        float period = 8.5f + seed * 3.5f;
-        float startScale = (activeFire ? 8.5f : 5.5f) * em.Scale;
-        float endScale = (activeFire ? 34.0f : 22.0f) * em.Scale;
+            ? em.Scale * (em.IsLandmark ? 220.0f : (em.IsCoalesced ? 175.0f : 120.0f))
+            : em.Scale * 82.0f;
 
         for (int k = 0; k < steps; k++)
         {
@@ -441,68 +461,20 @@ void fragment() {
                 break;
             }
 
-            float phase = (float)(_time / period) + seed * 3.17f + k / (float)steps;
-            float t = phase - MathF.Floor(phase);
-            float rise = baseH + colHeight * MathF.Pow(t, 0.86f);
-            float driftTime = t * 14.0f * em.Scale;
-            float driftE = _windEastMs * MathF.Pow(t, 1.35f) * 8.5f * em.Scale;
-            float driftN = _windNorthMs * MathF.Pow(t, 1.35f) * 8.5f * em.Scale;
-
-            float swirlAngle = t * 7.2f + seed * 6.28318f + k * 1.13f;
-            float swirlAmp = (1.6f + t * 10.5f) * em.Scale;
-            driftE += MathF.Cos(swirlAngle) * swirlAmp;
-            driftN += MathF.Sin(swirlAngle) * swirlAmp;
+            TurbulentFireFxModel.SmokePuffSample puff = TurbulentFireFxModel.ComputeSteadySmokePuff(
+                k, steps, em.Scale, smokeBaseH, colHeight, seed, _time,
+                _windEastMs, _windNorthMs, activeFire, richPlume, sunElev);
 
             Vector3 pos = frame.BasePos
-                + frame.EastAxis * driftE
-                + frame.NorthAxis * driftN
-                + frame.UpAxis * rise;
+                + frame.EastAxis * puff.DriftEastM
+                + frame.NorthAxis * puff.DriftNorthM
+                + frame.UpAxis * puff.RiseM;
 
-            float scale = Mathf.Lerp(startScale, endScale, MathF.Pow(t, 0.62f));
-            float puffSeed = Fract(seed * 13.37f + k * 0.618034f);
-            float shaderAge = activeFire ? t : 0.24f + t * 0.74f;
-            float opacity = activeFire
-                ? (em.IsCoalesced || em.IsLandmark ? 0.90f : 0.82f)
-                : 0.54f;
-
+            float underGlowNorm = Math.Clamp(puff.UnderGlow / TurbulentFireFxModel.MaxUnderGlow, 0.0f, 1.0f);
             WriteInstance(
-                _smokeBuffer, ref puffCount, pos, scale,
-                Color.Color8(255, 255, 255, 255),
-                shaderAge, customG: 0.0f, puffSeed, opacity);
-        }
-
-        if (activeFire)
-        {
-            // Base fire / ember plumes (kind = 2 cooling fireball core) right above ruined roof.
-            int flamePuffs = em.IsCoalesced || em.IsLandmark ? 3 : 2;
-            for (int f = 0; f < flamePuffs && puffCount < MaxPlumePuffs; f++)
-            {
-                float fPhase = (float)(_time * 1.25) + seed * 5.0f + f * 0.37f;
-                float ft = fPhase - MathF.Floor(fPhase);
-                float fRise = baseH + ft * 12.0f * em.Scale + f * 1.8f;
-                float fOff = (f - 0.5f) * 2.2f * em.Scale;
-                Vector3 pos = frame.BasePos
-                    + frame.EastAxis * (fOff * MathF.Cos(seed * 6.28f))
-                    + frame.NorthAxis * (fOff * MathF.Sin(seed * 6.28f))
-                    + frame.UpAxis * fRise;
-                float fScale = (4.2f + f * 1.1f) * em.Scale * (0.85f + 0.25f * ft);
-                float shaderAge = 0.05f + ft * 0.19f;
-                WriteInstance(
-                    _smokeBuffer, ref puffCount, pos, fScale,
-                    Color.Color8(255, 255, 255, 255),
-                    shaderAge, customG: 2.0f, Fract(seed + f * 0.29f), 0.92f);
-            }
-
-            if (flashCount < MaxFlashQuads)
-            {
-                float flicker = 0.78f + 0.22f * MathF.Sin((float)_time * 11.0f + seed * 29.0f);
-                Vector3 glowPos = frame.BasePos + frame.UpAxis * (baseH + 4.0f * em.Scale);
-                float glowScale = 22.0f * em.Scale * flicker;
-                WriteInstance(
-                    _flashBuffer, ref flashCount, glowPos, glowScale,
-                    new Color(1.0f, 0.44f, 0.08f, 0.72f * flicker),
-                    0.0f, 0.0f, seed, 1.0f);
-            }
+                _smokeBuffer, ref puffCount, pos, puff.ScaleM,
+                new Color(underGlowNorm, 1.0f, 1.0f, 1.0f),
+                puff.ShaderAge, customG: 0.0f, puff.PuffSeed, puff.Opacity);
         }
     }
 
@@ -510,6 +482,7 @@ void fragment() {
         in DetonationBurst burst,
         double originE,
         double originN,
+        float sunElev,
         ref int puffCount,
         ref int flashCount)
     {
@@ -519,24 +492,43 @@ void fragment() {
         float t = Math.Clamp(burst.Age / BurstDurationSeconds, 0.0f, 1.0f);
         float s = burst.BlastScale;
 
-        // Brief bright detonation flash (0..0.42 s).
-        if (burst.Age < 0.42f && flashCount < MaxFlashQuads)
+        // Turbulent blast fireball & licking flame tongues (0..1.65 s).
+        if (burst.Age < BurstFireballSeconds)
         {
-            float fFrac = burst.Age / 0.42f;
-            float alpha = (1.0f - fFrac) * (1.0f - fFrac);
-            float scale = Mathf.Lerp(14.0f, 38.0f, fFrac) * s;
-            WriteInstance(
-                _flashBuffer, ref flashCount,
-                basePos + upAxis * (4.0f * s),
-                scale,
-                new Color(1.0f, 0.72f, 0.30f, 0.95f * alpha),
-                fFrac, 0.0f, burst.Seed, 1.0f);
+            float fFrac = burst.Age / BurstFireballSeconds;
+            for (int layer = 0; layer < 2 && flashCount < MaxFlashQuads; layer++)
+            {
+                TurbulentFireFxModel.FlameTongueSample flame = TurbulentFireFxModel.ComputeFlameTongue(
+                    s, 0.0f, sunElev, burst.Seed, _time,
+                    isDetonation: true, detonationAgeFrac: fFrac, tongueLayer: layer);
+                if (!flame.Active)
+                {
+                    continue;
+                }
+
+                Vector3 offset = Vector3.Zero;
+                if (layer > 0)
+                {
+                    float ang = burst.Seed * 6.2831853f + 1.9f;
+                    float rad = 2.6f * s;
+                    offset = eastAxis * (MathF.Cos(ang) * rad) + northAxis * (MathF.Sin(ang) * rad);
+                }
+
+                WriteOrientedInstance(
+                    _flashBuffer, ref flashCount,
+                    basePos + offset + upAxis * flame.CenterOffsetYM,
+                    eastAxis * flame.WidthM,
+                    upAxis * flame.HeightM,
+                    northAxis * flame.WidthM,
+                    Colors.White,
+                    flame.BurstAgeFrac, flame.AspectStretch, flame.PhaseSeed, flame.Intensity);
+            }
         }
 
-        // Fireball cooling into soot + outward dust ring + rising mushroom puffs.
+        // Outward dust/debris skirt.
         for (int i = 0; i < 6 && puffCount < MaxPlumePuffs; i++)
         {
-            float ang = burst.Seed * 6.28318f + i * 1.0472f;
+            float ang = burst.Seed * 6.2831853f + i * 1.0472f;
             float r = (1.5f + t * 14.0f) * s;
             Vector3 pos = basePos
                 + eastAxis * (MathF.Cos(ang) * r)
@@ -544,25 +536,31 @@ void fragment() {
                 + upAxis * ((1.2f + t * 4.5f) * s);
             WriteInstance(
                 _smokeBuffer, ref puffCount, pos,
-                Mathf.Lerp(4.5f, 14.0f, MathF.Sqrt(t)) * s,
-                Color.Color8(255, 255, 255, 255),
+                Mathf.Lerp(4.8f, 15.0f, MathF.Sqrt(t)) * s,
+                new Color(0.0f, 1.0f, 1.0f, 1.0f),
                 t, customG: 1.0f, Fract(burst.Seed + i * 0.17f), 0.78f);
         }
 
-        for (int i = 0; i < 4 && puffCount < MaxPlumePuffs; i++)
+        // Rising turbulent soot mushroom column with warm throat under-lighting.
+        for (int i = 0; i < 6 && puffCount < MaxPlumePuffs; i++)
         {
-            float ang = burst.Seed * 12.56f + i * 1.57f;
-            float spread = (1.0f + t * 6.0f) * s;
-            float rise = (2.0f + t * 46.0f + i * 4.0f) * s;
+            float ang = burst.Seed * 12.56f + i * 1.0472f;
+            float spread = (1.2f + t * 7.0f) * s;
+            float rise = (2.0f + t * 48.0f + i * 3.2f) * s;
             Vector3 pos = basePos
                 + eastAxis * (MathF.Cos(ang) * spread + _windEastMs * t * 3.0f)
                 + northAxis * (MathF.Sin(ang) * spread + _windNorthMs * t * 3.0f)
                 + upAxis * rise;
-            float kind = (i < 2 && t < 0.35f) ? 2.0f : 0.0f;
+            float kind = (i < 2 && t < 0.30f) ? 2.0f : 0.0f;
+            float ug = kind < 0.5f
+                ? Math.Clamp(
+                    TurbulentFireFxModel.ComputeDetonationSmokeUnderGlow(sunElev, burst.Age, t * 0.65f)
+                    / TurbulentFireFxModel.MaxUnderGlow, 0.0f, 1.0f)
+                : 0.0f;
             WriteInstance(
                 _smokeBuffer, ref puffCount, pos,
-                Mathf.Lerp(5.5f, 18.0f, MathF.Pow(t, 0.6f)) * s,
-                Color.Color8(255, 255, 255, 255),
+                Mathf.Lerp(6.2f, 20.0f, MathF.Pow(t, 0.6f)) * s,
+                new Color(ug, 1.0f, 1.0f, 1.0f),
                 t, kind, Fract(burst.Seed + 0.5f + i * 0.23f), 0.88f);
         }
     }
@@ -615,6 +613,28 @@ void fragment() {
         count++;
     }
 
+    private static void WriteOrientedInstance(
+        float[] buffer,
+        ref int count,
+        Vector3 pos,
+        Vector3 col0,
+        Vector3 col1,
+        Vector3 col2,
+        Color color,
+        float customR,
+        float customG,
+        float customB,
+        float customA)
+    {
+        int o = count * FloatsPerInstance;
+        buffer[o + 0] = col0.X; buffer[o + 1] = col0.Y; buffer[o + 2] = col0.Z; buffer[o + 3] = pos.X;
+        buffer[o + 4] = col1.X; buffer[o + 5] = col1.Y; buffer[o + 6] = col1.Z; buffer[o + 7] = pos.Y;
+        buffer[o + 8] = col2.X; buffer[o + 9] = col2.Y; buffer[o + 10] = col2.Z; buffer[o + 11] = pos.Z;
+        buffer[o + 12] = color.R; buffer[o + 13] = color.G; buffer[o + 14] = color.B; buffer[o + 15] = color.A;
+        buffer[o + 16] = customR; buffer[o + 17] = customG; buffer[o + 18] = customB; buffer[o + 19] = customA;
+        count++;
+    }
+
     private void EnsureResources()
     {
         if (_smokeNode is not null)
@@ -625,8 +645,10 @@ void fragment() {
         _smokeMaterial = new ShaderMaterial
         {
             Shader = GD.Load<Shader>("res://assets/shaders/smoke_plume.gdshader"),
+            RenderPriority = 2,
         };
         _smokeMaterial.SetShaderParameter("steady_plume", true);
+        _smokeMaterial.SetShaderParameter(FireUnderGlowParam, TurbulentFireFxModel.MaxUnderGlow);
         var smokeQuad = new QuadMesh
         {
             Size = Vector2.One,
@@ -655,8 +677,11 @@ void fragment() {
         };
         AddChild(_smokeNode);
 
-        var flashShader = new Shader { Code = RadialFlashShaderCode };
-        _flashMaterial = new ShaderMaterial { Shader = flashShader };
+        _flashMaterial = new ShaderMaterial
+        {
+            Shader = GD.Load<Shader>("res://assets/shaders/structure_fire.gdshader"),
+            RenderPriority = 3,
+        };
         var flashQuad = new QuadMesh
         {
             Size = Vector2.One,
@@ -701,20 +726,25 @@ void fragment() {
         }
     }
 
-    private void UpdatePlumeLighting()
+    private void UpdatePlumeLighting(float sunElevationDeg)
     {
-        if (_smokeMaterial is null)
+        if (_smokeMaterial is not null)
         {
-            return;
+            SkyAtmosphereState state = SkyAtmosphereModel.Current;
+            (float sx, float sy, float sz) = SkyAtmosphereModel.CurrentSunDirection;
+            _smokeMaterial.SetShaderParameter(SunDirParam, new Vector3(sx, sy, sz));
+            _smokeMaterial.SetShaderParameter(SunColorParam, SkyAtmosphereApplier.ToColor(state.DirectionalLightColor));
+            _smokeMaterial.SetShaderParameter(SunEnergyParam, state.DirectionalLightEnergy);
+            _smokeMaterial.SetShaderParameter(SkyHorizonParam, SkyAtmosphereApplier.ToColor(state.SkyHorizonColor));
+            _smokeMaterial.SetShaderParameter(SkyTopParam, SkyAtmosphereApplier.ToColor(state.SkyTopColor));
         }
 
-        SkyAtmosphereState state = SkyAtmosphereModel.Current;
-        (float sx, float sy, float sz) = SkyAtmosphereModel.CurrentSunDirection;
-        _smokeMaterial.SetShaderParameter(SunDirParam, new Vector3(sx, sy, sz));
-        _smokeMaterial.SetShaderParameter(SunColorParam, SkyAtmosphereApplier.ToColor(state.DirectionalLightColor));
-        _smokeMaterial.SetShaderParameter(SunEnergyParam, state.DirectionalLightEnergy);
-        _smokeMaterial.SetShaderParameter(SkyHorizonParam, SkyAtmosphereApplier.ToColor(state.SkyHorizonColor));
-        _smokeMaterial.SetShaderParameter(SkyTopParam, SkyAtmosphereApplier.ToColor(state.SkyTopColor));
+        if (_flashMaterial is not null)
+        {
+            _flashMaterial.SetShaderParameter(FireTimeParam, (float)(_time % 1000.0));
+            _flashMaterial.SetShaderParameter(NightFactorParam, CombatLightingModel.ComputeNightFactor(sunElevationDeg));
+            _flashMaterial.SetShaderParameter(WindLeanParam, new Vector2(_windEastMs, _windNorthMs));
+        }
     }
 
     private void UpdateBuildingFireLights(float sunElevationDeg)
