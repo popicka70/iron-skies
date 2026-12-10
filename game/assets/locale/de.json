@@ -228,6 +228,7 @@
     "settings.head_tracking_enabled": "Headtracking (OpenTrack UDP)",
     "settings.head_tracking_port": "UDP-Port",
     "settings.head_tracking_6dof": "6-DOF-Kopfversatz",
+    "settings.cockpit_camera_shake": "Cockpit-Kamerawackeln",
     "settings.head_tracking_roll": "Kopfneigung",
     "settings.player_aircraft": "Spielerflugzeug",
     "settings.loadout": "Bewaffnung",

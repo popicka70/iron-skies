@@ -190,6 +190,7 @@ public sealed partial class Launcher : Control
     private Label _headTrackingPortLabel = null!;
     private SpinBox _headTrackingPortSpin = null!;
     private CheckBox _headTracking6DofCheck = null!;
+    private CheckBox _cockpitCameraShakeCheck = null!;
     private OptionButton _graphicsQualityOption = null!;
     private OptionButton _colorVisionOption = null!;
     private CheckButton _highContrastCheck = null!;
@@ -3496,11 +3497,16 @@ public sealed partial class Launcher : Control
         };
         headTrackPortBox.AddChild(_headTrackingPortSpin);
 
-        // Row 2d: 6-DOF head translation
+        // Row 2d: 6-DOF head translation | Cockpit camera shake
+        var headTrackOptionsRow = new HBoxContainer();
+        headTrackOptionsRow.AddThemeConstantOverride("separation", 16);
+        content.AddChild(headTrackOptionsRow);
+
         _headTracking6DofCheck = new CheckBox
         {
             Text = LocalizationService.Tr("settings.head_tracking_6dof"),
             ButtonPressed = GameSettings.HeadTrackingTranslationEnabled,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
         RegisterFontScale(_headTracking6DofCheck, 14);
         _headTracking6DofCheck.Toggled += pressed =>
@@ -3509,7 +3515,22 @@ public sealed partial class Launcher : Control
             GameSettings.HeadTrackingTranslationEnabled = pressed;
             GameSettings.Save();
         };
-        content.AddChild(_headTracking6DofCheck);
+        headTrackOptionsRow.AddChild(_headTracking6DofCheck);
+
+        _cockpitCameraShakeCheck = new CheckBox
+        {
+            Text = LocalizationService.Tr("settings.cockpit_camera_shake"),
+            ButtonPressed = GameSettings.CockpitCameraShakeEnabled,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        RegisterFontScale(_cockpitCameraShakeCheck, 14);
+        _cockpitCameraShakeCheck.Toggled += pressed =>
+        {
+            if (_syncingSettings) return;
+            GameSettings.CockpitCameraShakeEnabled = pressed;
+            GameSettings.Save();
+        };
+        headTrackOptionsRow.AddChild(_cockpitCameraShakeCheck);
 
         // Row 3: Player aircraft | Loadout
         var aircraftRow = new HBoxContainer();
@@ -3799,6 +3820,7 @@ public sealed partial class Launcher : Control
         UiAccessibility.WireHorizontalChain(new Control[] { _fullscreenCheck, _invertPitchCheck });
         UiAccessibility.WireHorizontalChain(new Control[] { _graphicsQualityOption, _cockpitFovModeOption });
         UiAccessibility.WireHorizontalChain(new Control[] { _headTrackingEnabledCheck, _headTrackingPortSpin });
+        UiAccessibility.WireHorizontalChain(new Control[] { _headTracking6DofCheck, _cockpitCameraShakeCheck });
         UiAccessibility.WireHorizontalChain(new Control[] { _aircraftOption, _loadoutOption });
         UiAccessibility.WireHorizontalChain(new Control[] { _colorVisionOption, _uiTextScaleSlider });
         UiAccessibility.WireHorizontalChain(new Control[] { _highContrastCheck, _visualCaptionsCheck });
@@ -3837,10 +3859,14 @@ public sealed partial class Launcher : Control
 
         _headTrackingPortSpin.FocusMode = FocusModeEnum.All;
         _headTrackingPortSpin.FocusNeighborTop = _cockpitFovModeOption.GetPath();
-        _headTrackingPortSpin.FocusNeighborBottom = _headTracking6DofCheck.GetPath();
+        _headTrackingPortSpin.FocusNeighborBottom = _cockpitCameraShakeCheck.GetPath();
+
+        _cockpitCameraShakeCheck.FocusMode = FocusModeEnum.All;
+        _cockpitCameraShakeCheck.FocusNeighborTop = _headTrackingPortSpin.GetPath();
+        _cockpitCameraShakeCheck.FocusNeighborBottom = _loadoutOption.GetPath();
 
         _loadoutOption.FocusMode = FocusModeEnum.All;
-        _loadoutOption.FocusNeighborTop = _headTracking6DofCheck.GetPath();
+        _loadoutOption.FocusNeighborTop = _cockpitCameraShakeCheck.GetPath();
         _loadoutOption.FocusNeighborBottom = _theatreOption.GetPath();
 
         _uiTextScaleSlider.FocusMode = FocusModeEnum.All;
@@ -4151,6 +4177,7 @@ public sealed partial class Launcher : Control
             if (_headTrackingEnabledCheck is not null) _headTrackingEnabledCheck.Text = LocalizationService.Tr("settings.head_tracking_enabled");
             if (_headTrackingPortLabel is not null) _headTrackingPortLabel.Text = LocalizationService.Tr("settings.head_tracking_port");
             if (_headTracking6DofCheck is not null) _headTracking6DofCheck.Text = LocalizationService.Tr("settings.head_tracking_6dof");
+            if (_cockpitCameraShakeCheck is not null) _cockpitCameraShakeCheck.Text = LocalizationService.Tr("settings.cockpit_camera_shake");
             if (_settingsAircraftLabel is not null) _settingsAircraftLabel.Text = LocalizationService.Tr("settings.player_aircraft");
             if (_settingsLoadoutLabel is not null) _settingsLoadoutLabel.Text = LocalizationService.Tr("settings.loadout");
             if (_settingsTheatreLabel is not null) _settingsTheatreLabel.Text = LocalizationService.Tr("settings.theatre");
@@ -4237,6 +4264,7 @@ public sealed partial class Launcher : Control
             _headTrackingEnabledCheck.ButtonPressed = GameSettings.HeadTrackingEnabled;
             _headTrackingPortSpin.Value = GameSettings.HeadTrackingUdpPort;
             _headTracking6DofCheck.ButtonPressed = GameSettings.HeadTrackingTranslationEnabled;
+            _cockpitCameraShakeCheck.ButtonPressed = GameSettings.CockpitCameraShakeEnabled;
             for (int i = 0; i < _theatreOption.ItemCount; i++)
             {
                 if (_theatreOption.GetItemMetadata(i).AsString() == GameSettings.Theatre)

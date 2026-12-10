@@ -228,6 +228,7 @@
     "settings.head_tracking_enabled": "Śledzenie głowy (OpenTrack UDP)",
     "settings.head_tracking_port": "Port UDP",
     "settings.head_tracking_6dof": "Przesuw głowy 6-DOF",
+    "settings.cockpit_camera_shake": "Drgania kamery w kokpicie",
     "settings.head_tracking_roll": "Przechył głowy",
     "settings.player_aircraft": "Samolot gracza",
     "settings.loadout": "Uzbrojenie",

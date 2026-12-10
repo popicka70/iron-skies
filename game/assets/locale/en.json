@@ -228,6 +228,7 @@
     "settings.head_tracking_enabled": "Head tracking (OpenTrack UDP)",
     "settings.head_tracking_port": "UDP port",
     "settings.head_tracking_6dof": "6-DOF head translation",
+    "settings.cockpit_camera_shake": "Cockpit camera shake",
     "settings.head_tracking_roll": "Head roll",
     "settings.player_aircraft": "Player aircraft",
     "settings.loadout": "Loadout",
