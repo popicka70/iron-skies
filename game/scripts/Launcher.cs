@@ -191,6 +191,7 @@ public sealed partial class Launcher : Control
     private SpinBox _headTrackingPortSpin = null!;
     private CheckBox _headTracking6DofCheck = null!;
     private CheckBox _cockpitCameraShakeCheck = null!;
+    private CheckBox _armoredGlassRefractionCheck = null!;
     private OptionButton _graphicsQualityOption = null!;
     private OptionButton _colorVisionOption = null!;
     private CheckButton _highContrastCheck = null!;
@@ -3497,7 +3498,7 @@ public sealed partial class Launcher : Control
         };
         headTrackPortBox.AddChild(_headTrackingPortSpin);
 
-        // Row 2d: 6-DOF head translation | Cockpit camera shake
+        // Row 2d: 6-DOF head translation | Cockpit camera shake | Armoured glass refraction
         var headTrackOptionsRow = new HBoxContainer();
         headTrackOptionsRow.AddThemeConstantOverride("separation", 16);
         content.AddChild(headTrackOptionsRow);
@@ -3531,6 +3532,21 @@ public sealed partial class Launcher : Control
             GameSettings.Save();
         };
         headTrackOptionsRow.AddChild(_cockpitCameraShakeCheck);
+
+        _armoredGlassRefractionCheck = new CheckBox
+        {
+            Text = LocalizationService.Tr("settings.armored_glass_refraction"),
+            ButtonPressed = GameSettings.ArmoredGlassRefractionEnabled,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        RegisterFontScale(_armoredGlassRefractionCheck, 14);
+        _armoredGlassRefractionCheck.Toggled += pressed =>
+        {
+            if (_syncingSettings) return;
+            GameSettings.ArmoredGlassRefractionEnabled = pressed;
+            GameSettings.Save();
+        };
+        headTrackOptionsRow.AddChild(_armoredGlassRefractionCheck);
 
         // Row 3: Player aircraft | Loadout
         var aircraftRow = new HBoxContainer();
@@ -3820,7 +3836,7 @@ public sealed partial class Launcher : Control
         UiAccessibility.WireHorizontalChain(new Control[] { _fullscreenCheck, _invertPitchCheck });
         UiAccessibility.WireHorizontalChain(new Control[] { _graphicsQualityOption, _cockpitFovModeOption });
         UiAccessibility.WireHorizontalChain(new Control[] { _headTrackingEnabledCheck, _headTrackingPortSpin });
-        UiAccessibility.WireHorizontalChain(new Control[] { _headTracking6DofCheck, _cockpitCameraShakeCheck });
+        UiAccessibility.WireHorizontalChain(new Control[] { _headTracking6DofCheck, _cockpitCameraShakeCheck, _armoredGlassRefractionCheck });
         UiAccessibility.WireHorizontalChain(new Control[] { _aircraftOption, _loadoutOption });
         UiAccessibility.WireHorizontalChain(new Control[] { _colorVisionOption, _uiTextScaleSlider });
         UiAccessibility.WireHorizontalChain(new Control[] { _highContrastCheck, _visualCaptionsCheck });
@@ -3864,6 +3880,10 @@ public sealed partial class Launcher : Control
         _cockpitCameraShakeCheck.FocusMode = FocusModeEnum.All;
         _cockpitCameraShakeCheck.FocusNeighborTop = _headTrackingPortSpin.GetPath();
         _cockpitCameraShakeCheck.FocusNeighborBottom = _loadoutOption.GetPath();
+
+        _armoredGlassRefractionCheck.FocusMode = FocusModeEnum.All;
+        _armoredGlassRefractionCheck.FocusNeighborTop = _headTrackingPortSpin.GetPath();
+        _armoredGlassRefractionCheck.FocusNeighborBottom = _loadoutOption.GetPath();
 
         _loadoutOption.FocusMode = FocusModeEnum.All;
         _loadoutOption.FocusNeighborTop = _cockpitCameraShakeCheck.GetPath();
@@ -4178,6 +4198,7 @@ public sealed partial class Launcher : Control
             if (_headTrackingPortLabel is not null) _headTrackingPortLabel.Text = LocalizationService.Tr("settings.head_tracking_port");
             if (_headTracking6DofCheck is not null) _headTracking6DofCheck.Text = LocalizationService.Tr("settings.head_tracking_6dof");
             if (_cockpitCameraShakeCheck is not null) _cockpitCameraShakeCheck.Text = LocalizationService.Tr("settings.cockpit_camera_shake");
+            if (_armoredGlassRefractionCheck is not null) _armoredGlassRefractionCheck.Text = LocalizationService.Tr("settings.armored_glass_refraction");
             if (_settingsAircraftLabel is not null) _settingsAircraftLabel.Text = LocalizationService.Tr("settings.player_aircraft");
             if (_settingsLoadoutLabel is not null) _settingsLoadoutLabel.Text = LocalizationService.Tr("settings.loadout");
             if (_settingsTheatreLabel is not null) _settingsTheatreLabel.Text = LocalizationService.Tr("settings.theatre");
@@ -4265,6 +4286,7 @@ public sealed partial class Launcher : Control
             _headTrackingPortSpin.Value = GameSettings.HeadTrackingUdpPort;
             _headTracking6DofCheck.ButtonPressed = GameSettings.HeadTrackingTranslationEnabled;
             _cockpitCameraShakeCheck.ButtonPressed = GameSettings.CockpitCameraShakeEnabled;
+            _armoredGlassRefractionCheck.ButtonPressed = GameSettings.ArmoredGlassRefractionEnabled;
             for (int i = 0; i < _theatreOption.ItemCount; i++)
             {
                 if (_theatreOption.GetItemMetadata(i).AsString() == GameSettings.Theatre)

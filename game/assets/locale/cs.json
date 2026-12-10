@@ -229,6 +229,7 @@
     "settings.head_tracking_port": "UDP port",
     "settings.head_tracking_6dof": "6-DOF posun hlavy",
     "settings.cockpit_camera_shake": "Otřesy kamery v kokpitu",
+    "settings.armored_glass_refraction": "Lom světla v pancéřovém skle",
     "settings.head_tracking_roll": "Náklon hlavy",
     "settings.player_aircraft": "Letadlo hráče",
     "settings.loadout": "Výzbroj",

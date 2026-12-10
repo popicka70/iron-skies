@@ -1,0 +1,470 @@
+using IronSkies.FlightModel.Math;
+
+namespace IronSkies.FlightModel.Control;
+
+/// <summary>How the flat bullet-resistant panel sits in the windscreen.</summary>
+public enum ArmoredGlassMounting
+{
+    /// <summary>The flat front panel of the windscreen is itself the armoured laminate.</summary>
+    Integral = 0,
+    /// <summary>A separate armoured slab behind (inside) a thin outer screen.</summary>
+    SeparateInternal = 1,
+}
+
+/// <summary>How well the thickness figure is sourced (see docs/research/armored-windscreen-refraction.md).</summary>
+public enum ArmoredGlassSourceConfidence
+{
+    /// <summary>Period primary document (pilot's manual, intelligence report).</summary>
+    High = 0,
+    /// <summary>Reputable secondary source (measured museum airframe, monograph).</summary>
+    Medium = 1,
+    /// <summary>Inferred from a sister type or a contemporary national standard.</summary>
+    Low = 2,
+}
+
+/// <summary>
+/// Per-aircraft armoured windscreen data. Thicknesses are historical; the rake is the
+/// lean of the flat panel from vertical as authored in the shipped cockpit GLB
+/// (<c>tools/measure_windscreen_geometry.py</c>) and is a cross-check only — at run time
+/// the pane plane is measured from the <c>ArmourPane</c> mesh itself.
+/// </summary>
+public readonly struct ArmoredWindscreenSpec
+{
+    public ArmoredWindscreenSpec(
+        string aircraftId,
+        double glassThicknessM,
+        double glassIndex,
+        double outerPlyThicknessM,
+        double outerPlyIndex,
+        double referenceRakeDeg,
+        ArmoredGlassMounting mounting,
+        ArmoredGlassSourceConfidence confidence)
+    {
+        AircraftId = aircraftId;
+        GlassThicknessM = glassThicknessM;
+        GlassIndex = glassIndex;
+        OuterPlyThicknessM = outerPlyThicknessM;
+        OuterPlyIndex = outerPlyIndex;
+        ReferenceRakeDeg = referenceRakeDeg;
+        Mounting = mounting;
+        Confidence = confidence;
+    }
+
+    public string AircraftId { get; }
+    /// <summary>Laminated armour glass thickness (all glass plies plus PVB/gelatine interlayers), metres.</summary>
+    public double GlassThicknessM { get; }
+    /// <summary>Refractive index of the laminate (soda-lime plate glass, n_d ≈ 1.52).</summary>
+    public double GlassIndex { get; }
+    /// <summary>Optional parallel outer ply separated by an air gap (e.g. Bf 109 G ¼ in Plexiglas), metres; 0 if none.</summary>
+    public double OuterPlyThicknessM { get; }
+    public double OuterPlyIndex { get; }
+    /// <summary>Lean of the flat panel from vertical in the shipped cockpit model, degrees.</summary>
+    public double ReferenceRakeDeg { get; }
+    public ArmoredGlassMounting Mounting { get; }
+    public ArmoredGlassSourceConfidence Confidence { get; }
+}
+
+/// <summary>Snell's-law transmission of one ray through a plane-parallel slab.</summary>
+public readonly struct SlabTransmission
+{
+    public SlabTransmission(
+        double incidenceRad, double refractionRad, double lateralShiftM,
+        double geometricPathM, double opticalPathM, double fresnelTransmittance)
+    {
+        IncidenceRad = incidenceRad;
+        RefractionRad = refractionRad;
+        LateralShiftM = lateralShiftM;
+        GeometricPathM = geometricPathM;
+        OpticalPathM = opticalPathM;
+        FresnelTransmittance = fresnelTransmittance;
+    }
+
+    /// <summary>Angle between the ray and the slab normal in air (α).</summary>
+    public double IncidenceRad { get; }
+    /// <summary>Angle between the ray and the slab normal inside the glass (β, sin β = sin α / n).</summary>
+    public double RefractionRad { get; }
+    /// <summary>Perpendicular distance between the entering and the exiting ray (they are parallel).</summary>
+    public double LateralShiftM { get; }
+    /// <summary>Path length inside the glass, t / cos β.</summary>
+    public double GeometricPathM { get; }
+    /// <summary>Optical path length, n · t / cos β.</summary>
+    public double OpticalPathM { get; }
+    /// <summary>Unpolarised two-face Fresnel transmittance with incoherent multiple reflections (no absorption).</summary>
+    public double FresnelTransmittance { get; }
+}
+
+/// <summary>
+/// The flat armoured pane as a rectangle in the aircraft frame: centre, outward unit normal
+/// (pointing away from the pilot), in-plane unit axes and half extents.
+/// </summary>
+public readonly struct ArmoredWindscreenPane
+{
+    public ArmoredWindscreenPane(Vec3 centre, Vec3 outwardNormal, Vec3 axisU, Vec3 axisV, double halfU, double halfV)
+    {
+        Centre = centre;
+        OutwardNormal = outwardNormal;
+        AxisU = axisU;
+        AxisV = axisV;
+        HalfU = halfU;
+        HalfV = halfV;
+    }
+
+    public Vec3 Centre { get; }
+    public Vec3 OutwardNormal { get; }
+    public Vec3 AxisU { get; }
+    public Vec3 AxisV { get; }
+    public double HalfU { get; }
+    public double HalfV { get; }
+    public bool IsValid => HalfU > 0.0 && HalfV > 0.0 && OutwardNormal.LengthSquared > 0.5;
+
+    /// <summary>Lean of the pane from vertical for a frame whose up axis is <paramref name="up"/>, degrees.</summary>
+    public double RakeFromVerticalDeg(Vec3 up) =>
+        DeterministicMath.Asin(DeterministicMath.Clamp(OutwardNormal.Dot(up), -1.0, 1.0)) / DeterministicMath.DegToRad;
+}
+
+/// <summary>Result of <see cref="ArmoredWindscreenOptics.ComputeEyeShift"/>.</summary>
+public readonly struct ArmoredWindscreenEyeShift
+{
+    public ArmoredWindscreenEyeShift(Vec3 offset, double weight, double incidenceRad, double lateralShiftM)
+    {
+        Offset = offset;
+        Weight = weight;
+        IncidenceRad = incidenceRad;
+        LateralShiftM = lateralShiftM;
+    }
+
+    public static ArmoredWindscreenEyeShift None => default;
+
+    /// <summary>Weighted eye displacement in the aircraft frame (metres).</summary>
+    public Vec3 Offset { get; }
+    /// <summary>0 when the view centre misses the pane, 1 well inside it.</summary>
+    public double Weight { get; }
+    public double IncidenceRad { get; }
+    /// <summary>Unweighted perpendicular ray shift for the view-centre ray (metres).</summary>
+    public double LateralShiftM { get; }
+}
+
+/// <summary>
+/// Engine-free geometric optics of the flat armoured windscreen. A plane-parallel slab
+/// never changes a ray's direction; it displaces it sideways by
+/// <c>d = t·sin(α−β)/cos β</c> toward the outward normal. Seen through the slab, the
+/// world is exactly what a bare eye displaced by <c>d·ê</c> would see (ê = component of
+/// the outward normal perpendicular to the ray): for a raked-back windscreen that is
+/// up, so the pilot sees further down over the cowling. Distant targets do not move
+/// (<c>d/R</c> ≈ 0.1 mrad at 200 m), so reflector-sight collimation is unaffected.
+/// <para>Pure <c>double</c> and <see cref="DeterministicMath"/>; no allocation.</para>
+/// </summary>
+public static class ArmoredWindscreenOptics
+{
+    /// <summary>Soda-lime plate glass, n_d ≈ 1.52 (PVB/gelatine interlayers are index-matched).</summary>
+    public const double PlateGlassIndex = 1.52;
+    /// <summary>Cast PMMA (Plexiglas), n_d ≈ 1.49.</summary>
+    public const double AcrylicIndex = 1.49;
+    /// <summary>Default soft edge for <see cref="ComputeEyeShift"/>, metres in the pane plane.</summary>
+    public const double DefaultEdgeBlendM = 0.10;
+
+    private const double Inch = 0.0254;
+
+    private static readonly string[] Ids =
+    [
+        "fw190-a8", "fw190-d9", "bf109-g6", "bf109-k4", "spitfire-mk9", "spitfire-mk14", "p51d-25",
+        "p47d-25", "typhoon-1b", "tempest-v", "me262-a1a", "p38j", "bf110-g4", "mosquito-fb6",
+    ];
+
+    /// <summary>All aircraft with a modelled armoured windscreen, in database order.</summary>
+    public static IReadOnlyList<string> AircraftIds => Ids;
+
+    /// <summary>Looks up the armoured windscreen of <paramref name="aircraftId"/>; false if it has none modelled.</summary>
+    public static bool TryGetSpec(string? aircraftId, out ArmoredWindscreenSpec spec)
+    {
+        const double Glass = PlateGlassIndex;
+        const ArmoredGlassMounting Integral = ArmoredGlassMounting.Integral;
+        const ArmoredGlassSourceConfidence High = ArmoredGlassSourceConfidence.High;
+        const ArmoredGlassSourceConfidence Medium = ArmoredGlassSourceConfidence.Medium;
+        const ArmoredGlassSourceConfidence Low = ArmoredGlassSourceConfidence.Low;
+        spec = aircraftId switch
+        {
+            // 50 mm measured on the IWM Fw 190 A-8/R6 (IPMS Stockholm); D-9 inherits the screen.
+            "fw190-a8" => new("fw190-a8", 0.050, Glass, 0.0, 1.0, 55.5, Integral, Medium),
+            "fw190-d9" => new("fw190-d9", 0.050, Glass, 0.0, 1.0, 58.0, Integral, Low),
+            // 2½ in armour glass behind a ¼ in Plexiglas plate (Tactical & Technical Trends No. 23, 1943).
+            "bf109-g6" => new("bf109-g6", 2.5 * Inch, Glass, 0.25 * Inch, AcrylicIndex, 50.7, Integral, Medium),
+            "bf109-k4" => new("bf109-k4", 2.5 * Inch, Glass, 0.25 * Inch, AcrylicIndex, 36.0, Integral, Low),
+            // 1½ in is the RAF/USAAF fighter standard; Spitfire figure unsourced (internal panel from Mk Vc).
+            "spitfire-mk9" => new("spitfire-mk9", 1.5 * Inch, Glass, 0.0, 1.0, 60.3, Integral, Low),
+            "spitfire-mk14" => new("spitfire-mk14", 1.5 * Inch, Glass, 0.0, 1.0, 56.8, Integral, Low),
+            // AN 01-60JE-1 / AN 01-65BC-1A armour diagrams: 1½ in bullet-resistant glass.
+            "p51d-25" => new("p51d-25", 1.5 * Inch, Glass, 0.0, 1.0, 60.4, Integral, High),
+            "p47d-25" => new("p47d-25", 1.5 * Inch, Glass, 0.0, 1.0, 41.9, Integral, High),
+            "typhoon-1b" => new("typhoon-1b", 1.5 * Inch, Glass, 0.0, 1.0, 52.1, Integral, Low),
+            // 1.5 in + 0.25 in glass, 1.75 in total (Ovčáčík & Susa, Hawker Tempest).
+            "tempest-v" => new("tempest-v", 1.75 * Inch, Glass, 0.0, 1.0, 52.0, Integral, Medium),
+            "me262-a1a" => new("me262-a1a", 0.090, Glass, 0.0, 1.0, 64.9, Integral, Low),
+            "p38j" => new("p38j", 1.5 * Inch, Glass, 0.0, 1.0, 62.8, Integral, Low),
+            "bf110-g4" => new("bf110-g4", 0.050, Glass, 0.0, 1.0, 56.9, Integral, Low),
+            "mosquito-fb6" => new("mosquito-fb6", 1.5 * Inch, Glass, 0.0, 1.0, 57.3, Integral, Low),
+            _ => default,
+        };
+        return spec.GlassThicknessM > 0.0;
+    }
+
+    /// <summary>Refraction angle β inside the glass: sin β = sin α / n.</summary>
+    public static double RefractionAngle(double incidenceRad, double index) =>
+        DeterministicMath.Asin(DeterministicMath.Sin(incidenceRad) / index);
+
+    /// <summary>
+    /// Perpendicular lateral shift of a ray through a plane-parallel slab:
+    /// <c>t·sin(α−β)/cos β = t·sin α·(1 − cos α / (n·cos β))</c>. Zero at normal incidence,
+    /// for <c>t = 0</c> and for <c>n = 1</c>; tends to <c>t</c> at grazing incidence.
+    /// </summary>
+    public static double LateralShift(double thicknessM, double incidenceRad, double index)
+    {
+        if (thicknessM <= 0.0 || index <= 0.0)
+        {
+            return 0.0;
+        }
+
+        double sinA = DeterministicMath.Sin(incidenceRad);
+        double cosA = DeterministicMath.Cos(incidenceRad);
+        return LateralShiftFromCosine(thicknessM, cosA, sinA, index);
+    }
+
+    /// <summary>Total shift of the armour laminate plus the optional parallel outer ply.</summary>
+    public static double LateralShift(in ArmoredWindscreenSpec spec, double incidenceRad) =>
+        LateralShift(spec.GlassThicknessM, incidenceRad, spec.GlassIndex)
+        + LateralShift(spec.OuterPlyThicknessM, incidenceRad, spec.OuterPlyIndex);
+
+    /// <summary>Full single-slab transmission record for one ray.</summary>
+    public static SlabTransmission Transmit(double thicknessM, double incidenceRad, double index)
+    {
+        double sinA = DeterministicMath.Sin(incidenceRad);
+        double cosA = DeterministicMath.Cos(incidenceRad);
+        double sinB = sinA / index;
+        double cosB = DeterministicMath.Sqrt(DeterministicMath.Max(0.0, 1.0 - sinB * sinB));
+        double path = cosB > 0.0 ? thicknessM / cosB : 0.0;
+        return new SlabTransmission(
+            incidenceRad,
+            DeterministicMath.Asin(sinB),
+            LateralShiftFromCosine(thicknessM, cosA, sinA, index),
+            path,
+            index * path,
+            FresnelSlabTransmittance(cosA, cosB, index));
+    }
+
+    /// <summary>Vertical distance between the entering and exiting ray for a ray at <paramref name="elevationRad"/> above the horizontal.</summary>
+    public static double VerticalLift(double lateralShiftM, double elevationRad) =>
+        lateralShiftM / DeterministicMath.Cos(elevationRad);
+
+    /// <summary>Apparent angular displacement of an object at <paramref name="distanceM"/> caused by a parallel ray shift.</summary>
+    public static double ApparentAngularShiftRad(double lateralShiftM, double distanceM) =>
+        distanceM > 0.0 ? DeterministicMath.Atan(lateralShiftM / distanceM) : 0.0;
+
+    /// <summary>
+    /// Displacement vector of a ray with unit direction <paramref name="rayDirection"/> through a slab of
+    /// unit outward normal <paramref name="outwardNormal"/>: magnitude = lateral shift, direction = the
+    /// normal's component perpendicular to the ray (Snell bends the ray toward the normal inside the glass).
+    /// </summary>
+    public static Vec3 ShiftVector(Vec3 rayDirection, Vec3 outwardNormal, in ArmoredWindscreenSpec spec)
+    {
+        double cosA = rayDirection.Dot(outwardNormal);
+        if (cosA <= 0.0)
+        {
+            return Vec3.Zero;
+        }
+
+        Vec3 perpendicular = outwardNormal - rayDirection * cosA;
+        double sinA = perpendicular.Length;
+        if (sinA < 1e-12)
+        {
+            return Vec3.Zero;
+        }
+
+        double shift = LateralShiftFromCosine(spec.GlassThicknessM, cosA, sinA, spec.GlassIndex)
+            + LateralShiftFromCosine(spec.OuterPlyThicknessM, cosA, sinA, spec.OuterPlyIndex);
+        return perpendicular * (shift / sinA);
+    }
+
+    /// <summary>
+    /// Equivalent eye displacement for the view-centre ray: the world seen through the slab is the world
+    /// seen from <c>eye + Offset</c>. The weight fades from 1 to 0 across a soft band of
+    /// <paramref name="edgeBlendM"/> centred on the pane border, so looking away from the windscreen
+    /// smoothly returns to the bare eye. All vectors share one aircraft frame.
+    /// </summary>
+    public static ArmoredWindscreenEyeShift ComputeEyeShift(
+        in ArmoredWindscreenPane pane,
+        in ArmoredWindscreenSpec spec,
+        Vec3 eye,
+        Vec3 lookDirection,
+        double edgeBlendM = DefaultEdgeBlendM)
+    {
+        if (!pane.IsValid || spec.GlassThicknessM <= 0.0)
+        {
+            return ArmoredWindscreenEyeShift.None;
+        }
+
+        double lookLength = lookDirection.Length;
+        if (lookLength < 1e-12)
+        {
+            return ArmoredWindscreenEyeShift.None;
+        }
+
+        Vec3 ray = lookDirection / lookLength;
+        double cosA = ray.Dot(pane.OutwardNormal);
+        if (cosA <= 1e-6)
+        {
+            return ArmoredWindscreenEyeShift.None;
+        }
+
+        double distance = (pane.Centre - eye).Dot(pane.OutwardNormal) / cosA;
+        if (distance <= 0.0)
+        {
+            return ArmoredWindscreenEyeShift.None;
+        }
+
+        Vec3 hit = eye + ray * distance - pane.Centre;
+        double qu = DeterministicMath.Abs(hit.Dot(pane.AxisU)) - pane.HalfU;
+        double qv = DeterministicMath.Abs(hit.Dot(pane.AxisV)) - pane.HalfV;
+        double outsideU = DeterministicMath.Max(qu, 0.0);
+        double outsideV = DeterministicMath.Max(qv, 0.0);
+        double signedDistance = DeterministicMath.Sqrt(outsideU * outsideU + outsideV * outsideV)
+            + DeterministicMath.Min(DeterministicMath.Max(qu, qv), 0.0);
+        double weight = edgeBlendM > 0.0
+            ? 1.0 - SmoothStep(-0.5 * edgeBlendM, 0.5 * edgeBlendM, signedDistance)
+            : signedDistance <= 0.0 ? 1.0 : 0.0;
+        if (weight <= 0.0)
+        {
+            return ArmoredWindscreenEyeShift.None;
+        }
+
+        Vec3 shift = ShiftVector(ray, pane.OutwardNormal, spec);
+        double shiftLength = shift.Length;
+        double incidence = DeterministicMath.Acos(DeterministicMath.Clamp(cosA, -1.0, 1.0));
+        return new ArmoredWindscreenEyeShift(shift * weight, weight, incidence, shiftLength);
+    }
+
+    /// <summary>
+    /// Fits the pane rectangle to a triangle soup (3 vertices per triangle, e.g. Godot <c>Mesh.GetFaces()</c>).
+    /// Face normals are oriented along <paramref name="forward"/> and area-weighted; a slab's thin edge faces
+    /// are rejected by a second pass, so single-sheet and two-face slab meshes give the same plane.
+    /// <paramref name="lateral"/> fixes the in-plane U axis (aircraft right).
+    /// </summary>
+    public static ArmoredWindscreenPane FitPane(ReadOnlySpan<Vec3> triangles, Vec3 forward, Vec3 lateral)
+    {
+        int count = triangles.Length - triangles.Length % 3;
+        if (count < 3)
+        {
+            return default;
+        }
+
+        Vec3 normal = AccumulateNormal(triangles, count, forward, Vec3.Zero);
+        double length = normal.Length;
+        if (length < 1e-12)
+        {
+            return default;
+        }
+
+        normal = AccumulateNormal(triangles, count, forward, normal / length);
+        length = normal.Length;
+        if (length < 1e-12)
+        {
+            return default;
+        }
+
+        normal /= length;
+        Vec3 sum = Vec3.Zero;
+        for (int i = 0; i < count; i++)
+        {
+            sum += triangles[i];
+        }
+
+        Vec3 centroid = sum / count;
+        Vec3 axisU = lateral - normal * lateral.Dot(normal);
+        double uLength = axisU.Length;
+        if (uLength < 1e-12)
+        {
+            return default;
+        }
+
+        axisU /= uLength;
+        Vec3 axisV = Vec3.Cross(axisU, normal);
+        double minU = double.MaxValue, maxU = double.MinValue, minV = double.MaxValue, maxV = double.MinValue;
+        double minN = double.MaxValue, maxN = double.MinValue;
+        for (int i = 0; i < count; i++)
+        {
+            Vec3 d = triangles[i] - centroid;
+            double u = d.Dot(axisU);
+            double v = d.Dot(axisV);
+            double n = d.Dot(normal);
+            minU = DeterministicMath.Min(minU, u);
+            maxU = DeterministicMath.Max(maxU, u);
+            minV = DeterministicMath.Min(minV, v);
+            maxV = DeterministicMath.Max(maxV, v);
+            minN = DeterministicMath.Min(minN, n);
+            maxN = DeterministicMath.Max(maxN, n);
+        }
+
+        Vec3 centre = centroid + axisU * (0.5 * (minU + maxU)) + axisV * (0.5 * (minV + maxV))
+            + normal * (0.5 * (minN + maxN));
+        return new ArmoredWindscreenPane(centre, normal, axisU, axisV, 0.5 * (maxU - minU), 0.5 * (maxV - minV));
+    }
+
+    private static Vec3 AccumulateNormal(ReadOnlySpan<Vec3> triangles, int count, Vec3 forward, Vec3 reference)
+    {
+        bool filter = reference.LengthSquared > 0.0;
+        Vec3 sum = Vec3.Zero;
+        for (int i = 0; i + 2 < count; i += 3)
+        {
+            Vec3 n = Vec3.Cross(triangles[i + 1] - triangles[i], triangles[i + 2] - triangles[i]);
+            if (n.Dot(forward) < 0.0)
+            {
+                n = -n;
+            }
+
+            if (filter)
+            {
+                double area2 = n.Length;
+                if (area2 <= 0.0 || n.Dot(reference) < 0.8 * area2)
+                {
+                    continue;
+                }
+            }
+
+            sum += n;
+        }
+
+        return sum;
+    }
+
+    private static double LateralShiftFromCosine(double thicknessM, double cosA, double sinA, double index)
+    {
+        if (thicknessM <= 0.0 || index <= 0.0)
+        {
+            return 0.0;
+        }
+
+        double sinB = sinA / index;
+        double cosB = DeterministicMath.Sqrt(DeterministicMath.Max(0.0, 1.0 - sinB * sinB));
+        if (cosB <= 0.0)
+        {
+            return thicknessM * sinA;
+        }
+
+        return thicknessM * (sinA - cosA * sinB / cosB);
+    }
+
+    private static double FresnelSlabTransmittance(double cosA, double cosB, double index)
+    {
+        double rsAmp = (cosA - index * cosB) / (cosA + index * cosB);
+        double rpAmp = (index * cosA - cosB) / (index * cosA + cosB);
+        double rs = rsAmp * rsAmp;
+        double rp = rpAmp * rpAmp;
+        // Incoherent multiple reflections between the two faces: T = (1 − R) / (1 + R) per polarisation.
+        return 0.5 * ((1.0 - rs) / (1.0 + rs) + (1.0 - rp) / (1.0 + rp));
+    }
+
+    private static double SmoothStep(double edge0, double edge1, double x)
+    {
+        double t = DeterministicMath.Clamp((x - edge0) / (edge1 - edge0), 0.0, 1.0);
+        return t * t * (3.0 - 2.0 * t);
+    }
+}

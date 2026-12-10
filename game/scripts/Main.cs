@@ -612,6 +612,7 @@ public partial class Main : Node3D
     private Label? _cinemaCameraBadge;
     private string _lastCinemaBadgeText = "";
     private readonly CockpitLookModel _cockpitLook = new();
+    private readonly ArmoredWindscreenView _armoredWindscreenView = new();
     private bool _lockCockpitLook;
     private readonly OpenTrackUdpReceiver _headTrackingReceiver = new();
     private readonly HeadTrackingModel _headTrackingModel = new();
@@ -10927,16 +10928,13 @@ public partial class Main : Node3D
                 cockpitLifeActive,
                 runningEngines,
                 totalEngines);
+            Vector3 panelOffset = Vector3.Zero;
             if (cockpitLifeActive)
             {
                 eye += cockpitBasis.X * life.EyeOffsetX
                     + cockpitBasis.Y * life.EyeOffsetY
                     + cockpitBasis.Z * life.EyeOffsetZ;
-                _aircraft.SetCockpitPanelOffset(new Vector3(life.PanelOffsetX, life.PanelOffsetY, life.PanelOffsetZ));
-            }
-            else
-            {
-                _aircraft.SetCockpitPanelOffset(Vector3.Zero);
+                panelOffset = new Vector3(life.PanelOffsetX, life.PanelOffsetY, life.PanelOffsetZ);
             }
 
             HeadTrackingPose headPose = default;
@@ -10971,6 +10969,14 @@ public partial class Main : Node3D
             {
                 look = look.Rotated(look.Z, totalRollRad);
             }
+
+            // Armoured windscreen periscope lift: view the world from the optically displaced eye
+            // and carry the cockpit interior along, so only what lies beyond the glass shifts.
+            Basis toLocal = cockpitBasis.Transposed();
+            Vector3 glassOffset = _armoredWindscreenView.Evaluate(
+                _aircraft, _definition.Id, toLocal * (eye - aircraft), toLocal * -look.Z);
+            eye += cockpitBasis * glassOffset;
+            _aircraft.SetCockpitPanelOffset(panelOffset + glassOffset);
 
             CockpitCameraImpulseSample impulse = StepCockpitCameraImpulse(delta, inCockpit: true);
             if (impulse.Active)
