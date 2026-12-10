@@ -35,6 +35,13 @@ uniform float globe_fade_out_end = 0.0;
 uniform float lightning_flash = 0.0;
 uniform bool use_vertex_color = false;
 
+uniform float night_cloud_weight = 0.0;
+uniform vec3 moon_direction = vec3(0.350, 0.410, -0.842);
+uniform float moon_illumination = 0.0;
+uniform float moon_silver_strength = 0.0;
+uniform float aurora_cloud_glow = 0.0;
+uniform float night_lightning_core = 0.0;
+
 varying vec3 v_world_pos;
 varying vec4 v_instance_modulate;
 
@@ -159,6 +166,90 @@ void fragment() {
         emission += vec3(0.75, 0.86, 1.00) * lightning_flash * storm_body * (0.28 + 0.32 * tex.a);
     }
 
+    // Nocturnal moonlit silver lining, high-latitude aurora sky-ambient bounce, and
+    // volumetric storm sheet-lightning internal core glow. Strictly skipped when
+    // night_cloud_weight <= 0.001 (sun >= +1 deg) for zero daytime ALU impact.
+    if (night_cloud_weight > 0.001) {
+        float puff_top = clamp(1.0 - UV.y, 0.0, 1.0);
+        float puff_bottom = 1.0 - puff_top;
+        float density = tex.a;
+        vec2 uv_c = UV - vec2(0.5);
+        float edge = 1.0 - smoothstep(0.18, 0.88, density);
+        // Smooth optical-depth rim curve peaking naturally on wispy cloud edges without
+        // hard contour rings or visible quad borders (vanishes smoothly as density -> 0).
+        float soft_rim = edge * sqrt(density);
+        float body_soft = sqrt(density);
+
+        // Subtle night sky-dome ambient tie-in so nocturnal clouds harmonize with twilight/airglow.
+        vec3 night_sky_amb = mix(sky_horizon, sky_top, 0.25 + 0.45 * puff_top);
+        emission += night_sky_amb * local_tint * (0.14 + 0.22 * soft_rim) * night_cloud_weight;
+
+        // 1. Moonlit silver lining: dual-lobe Henyey-Greenstein forward scattering coupled to
+        // thin-edge transmittance around moon_direction, with directional moon-facing rim
+        // highlights so clouds near the moon glow crisp cool silver-blue while distant clouds
+        // stay moody dark slate-indigo.
+        if (moon_silver_strength > 0.001) {
+            vec3 m_dir = normalize(moon_direction);
+            float cos_moon = clamp(dot(view_dir, m_dir), -1.0, 1.0);
+            float mp_broad = hg_isotropic_norm(cos_moon, 0.50);
+            float mp_peak_raw = hg_isotropic_norm(cos_moon, 0.82);
+            float mp_peak = mp_peak_raw / (1.0 + 0.14 * mp_peak_raw);
+
+            // Screen-plane tangent direction from cloud toward moon for crisp directional rim lining.
+            vec3 tangent_to_moon = m_dir - view_dir * cos_moon;
+            float tan_len = length(tangent_to_moon);
+            float moon_side = 1.0;
+            if (tan_len > 1e-3) {
+                vec3 t_dir = tangent_to_moon / tan_len;
+                vec2 moon_2d = vec2(dot(t_dir, INV_VIEW_MATRIX[0].xyz), -dot(t_dir, INV_VIEW_MATRIX[1].xyz));
+                float side_dot = dot(uv_c * 2.0, moon_2d);
+                moon_side = mix(smoothstep(-0.35, 0.55, side_dot), 1.0, smoothstep(0.95, 0.995, cos_moon));
+            }
+
+            float near_moon = smoothstep(0.60, 0.97, cos_moon);
+            float tight_corona = smoothstep(0.84, 0.995, cos_moon);
+            float rim_factor = soft_rim * (0.25 + 0.75 * moon_side);
+            float moon_phase = (0.042 * mp_broad * near_moon + 0.15 * mp_peak * (0.15 + 0.85 * near_moon))
+                * (0.18 + 0.82 * rim_factor);
+
+            vec3 moon_silver_col = vec3(0.76, 0.86, 1.00);
+            vec3 silver_rim = moon_silver_col * (
+                moon_phase * (0.24 + 1.05 * rim_factor)
+                + tight_corona * (0.05 + 0.42 * rim_factor));
+
+            float moon_top_lit = (0.20 + 0.80 * puff_top) * (0.40 + 0.60 * clamp(m_dir.y * 1.4 + 0.25, 0.0, 1.0));
+            vec3 moon_wrap = vec3(0.24, 0.34, 0.56) * (0.012 * moon_top_lit * body_soft + 0.020 * rim_factor * near_moon);
+
+            emission += (silver_rim + moon_wrap) * moon_silver_strength;
+        }
+
+        // 2. High-latitude Arctic aurora sky-ambient bounce (exact zero below 55 deg N).
+        if (aurora_cloud_glow > 0.001) {
+            float north_bias = 0.55 + 0.45 * smoothstep(-0.35, 0.65, -view_dir.z);
+            float elev_vis = 0.12 + 0.88 * smoothstep(0.01, 0.16, view_dir.y);
+            vec3 aurora_emerald = vec3(0.09, 0.82, 0.48);
+            vec3 aurora_teal = vec3(0.08, 0.56, 0.58);
+            vec3 aurora_tint = mix(aurora_teal, aurora_emerald, 0.40 + 0.60 * puff_top);
+            float billow_wrap = (0.38 + 0.36 * puff_top + 0.26 * puff_bottom) * body_soft;
+            emission += aurora_tint * aurora_cloud_glow * north_bias * elev_vis
+                * (0.052 * billow_wrap + 0.058 * soft_rim);
+        }
+
+        // 3. Volumetric storm sheet-lightning internal core scattering at night.
+        if (night_lightning_core > 0.001) {
+            float radial_core = clamp(1.0 - length(uv_c) * 2.0, 0.0, 1.0);
+            float regional_storm = use_vertex_color
+                ? clamp(1.25 - v_instance_modulate.r * 0.80, 0.45, 1.0)
+                : 0.90;
+            float core_density = smoothstep(0.10, 0.80, density);
+            float internal_core = (0.38 + 0.62 * radial_core * radial_core) * (0.35 + 0.65 * core_density);
+            float vertical_belly = 0.62 + 0.38 * (1.0 - abs(puff_top - 0.42) * 1.3);
+            vec3 core_col = mix(vec3(0.56, 0.74, 1.00), vec3(0.90, 0.96, 1.00), internal_core);
+            emission += core_col * night_lightning_core * regional_storm
+                * (0.28 + 0.24 * soft_rim + 1.25 * internal_core * vertical_belly) * (0.45 + 0.55 * body_soft);
+        }
+    }
+
     // Analytical distance haze (fog_disabled prevents Godot VolumetricFog + flat FogLightColor
     // from crushing distant backlit dawn clouds to black silhouettes). At midday (low_sun_weight == 0)
     // this reproduces standard DepthFog aerial perspective; at low sun it blends toward the
@@ -172,8 +263,13 @@ void fragment() {
         vec3 dawn_hor = mix(azimuthal_sky_horizon(view_dir), fog_light_color, fog_sky_affect * 0.45);
         vec3 horizon_col = mix(clear_hor, dawn_hor, low_sun_weight);
         vec3 depth_col = mix(fog_light_color, horizon_col, mix(fog_aerial_perspective, 1.0, low_sun_weight * 0.85));
-        ALBEDO *= 1.0 - depth_fog;
-        emission = mix(emission, depth_col, depth_fog);
+        float eff_fog = depth_fog;
+        if (night_lightning_core > 0.001) {
+            depth_col += vec3(0.62, 0.76, 1.00) * night_lightning_core * 0.28;
+            eff_fog *= 1.0 - 0.35 * night_lightning_core;
+        }
+        ALBEDO *= 1.0 - eff_fog;
+        emission = mix(emission, depth_col, eff_fog);
     }
     EMISSION = emission;
 }

@@ -37,6 +37,7 @@ internal sealed class WeatherVisualController
     private bool _wasClearBaseline = true;
     private bool _wasCloudShadowActive;
     private bool _wasAuroraActive;
+    private bool _wasNightCloudActive;
     private bool _hasLastCelestial;
     private CelestialBodyState _lastCelestial;
     private Vector3 _prevCamPos;
@@ -138,6 +139,9 @@ internal sealed class WeatherVisualController
             && (hasTimeOfDay
                 ? (!_hasLastCelestial || _lastCelestial.SolarElevationDeg < AuroraSkyModel.MaxSunElevationDeg)
                 : _baseSunElevationDeg < AuroraSkyModel.MaxSunElevationDeg);
+        bool nightCloudCandidate = hasTimeOfDay
+            ? (!_hasLastCelestial || _lastCelestial.SolarElevationDeg < CloudLightingModel.NightActiveSunThresholdDeg)
+            : _baseSunElevationDeg < CloudLightingModel.NightActiveSunThresholdDeg;
 
         if (!force
             && _hasAppliedOnce
@@ -148,6 +152,7 @@ internal sealed class WeatherVisualController
             && !_wasCloudShadowActive
             && !auroraCandidate
             && !_wasAuroraActive
+            && nightCloudCandidate == _wasNightCloudActive
             && !celestialTickDue
             && !qualityChanged)
         {
@@ -214,6 +219,15 @@ internal sealed class WeatherVisualController
             moonIllum,
             simTimeSec);
         AuroraSkyModel.Current = aurora;
+
+        CloudLightingModel.NightCloudLightingParams nightClouds =
+            CloudLightingModel.EvaluateNightCloudLighting(
+                sunElevationDeg: atmo.SunElevationDegrees,
+                moonDirection: (moonDir.X, moonDir.Y, moonDir.Z),
+                moonIllumination: moonIllum,
+                auroraStrength: AuroraSkyModel.Current.Strength,
+                overcastWeight: atmo.OvercastFactor,
+                lightningFlash: atmo.LightningFlash);
 
         bool atmoNeedsUpdate = force
             || !_hasAppliedOnce
@@ -299,6 +313,9 @@ internal sealed class WeatherVisualController
         SkyAtmosphereApplier.ApplyAuroraParameters(
             _environment.Sky?.SkyMaterial, in aurora, force: force);
         _wasAuroraActive = aurora.Active;
+
+        _clouds?.UpdateNightLighting(in nightClouds, force: force);
+        _wasNightCloudActive = nightClouds.Active;
 
         float cloudBaseM = sample.LowestCloudBaseMslM > 0.0
             ? (float)sample.LowestCloudBaseMslM
