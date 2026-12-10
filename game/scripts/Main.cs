@@ -98,6 +98,12 @@ public partial class Main : Node3D
     private bool _prevKneeboardZoomInKey;
     private bool _prevKneeboardZoomOutKey;
     private int _kneeboardInitialZoom = -1;
+    private readonly SortieDebriefModel _sortieDebriefModel = new();
+    private SortieDebriefPanel? _sortieDebriefPanel;
+    private SortieDebriefDemoMode _demoDebriefMode = SortieDebriefDemoMode.None;
+    private long _debriefPrevWeaponImpactSeq;
+    private int _debriefWeaponHits;
+    private int _debriefInitialStores;
     private Label _crosshair = null!;
     private Label _message = null!;
     private Camera3D _camera = null!;
@@ -1533,6 +1539,11 @@ public partial class Main : Node3D
                 demoG, PilotGVisionModel.MinSafeG, PilotGVisionModel.MaxSafeG);
         }
         _demoStrafeImpactsMode = ReadUserOption("--demo-strafe-impacts");
+        _demoDebriefMode = SortieDebriefModel.ParseDemoMode(ReadUserOption("--demo-debrief"));
+        if (SortieDebriefModel.DemoLocaleOverride(_demoDebriefMode) is { } demoDebriefLocale)
+        {
+            LocalizationService.SetLanguage(demoDebriefLocale);
+        }
         _recordAudioPath = ReadUserOption("--record-audio");
         if (ReadUserOption("--record-audio-seconds") is { } recSecOpt
             && double.TryParse(recSecOpt, System.Globalization.NumberStyles.Float,
@@ -1982,6 +1993,19 @@ public partial class Main : Node3D
             _pilotGVisionOverlay = new PilotGVisionOverlay();
             AddChild(_pilotGVisionOverlay);
             _pilotGVisionOverlay.Build();
+        }
+        if (!ShouldSuppressSortieDebrief())
+        {
+            _sortieDebriefPanel = new SortieDebriefPanel();
+            AddChild(_sortieDebriefPanel);
+            _sortieDebriefPanel.Build(_definition.DisplayName);
+            _sortieDebriefPanel.Closed += OnSortieDebriefClosed;
+            if (_demoDebriefMode != SortieDebriefDemoMode.None)
+            {
+                _sortieDebriefPanel.SetDemoSnapshot(
+                    SortieDebriefModel.CreateDemoSnapshot(_demoDebriefMode));
+                _sortieDebriefPanel.Open();
+            }
         }
         BuildInGameMenu();
         SyncHeadTrackingConfig();
@@ -2876,6 +2900,11 @@ public partial class Main : Node3D
             double normalG = _demoGLoadOverride ?? _sim.Telemetry.LoadFactorG;
             bool inCockpit = _cameraMode == CameraMode.Cockpit && _audioFlybyCamEnu is null;
             _pilotGVisionOverlay.Step(normalG, delta, inCockpit);
+        }
+
+        if (_sortieDebriefPanel is not null && !GetTree().Paused && !_replaying)
+        {
+            UpdateSortieDebrief(delta);
         }
 
         if (_demoStrafeImpactsMode is not null && !ShouldSuppressDemoStrafeImpacts())
@@ -4131,6 +4160,134 @@ public partial class Main : Node3D
         || ReadUserOption("--menu-shot") is not null;
 
     private bool ShouldSuppressDemoStrafeImpacts() => ShouldSuppressPilotGVision();
+
+    private bool ShouldSuppressSortieDebrief() => ShouldSuppressPilotGVision();
+
+    private void UpdateSortieDebrief(double delta)
+    {
+        if (_sim is null)
+        {
+            return;
+        }
+
+        // Drain observational weapon target hits (0 B allocation).
+        long impactTotal = _sim.Weapons.ImpactEventTotal;
+        if (impactTotal < _debriefPrevWeaponImpactSeq)
+        {
+            _debriefPrevWeaponImpactSeq = 0;
+            _debriefWeaponHits = 0;
+        }
+
+        long oldest = impactTotal - _sim.Weapons.ImpactEventCount;
+        if (_debriefPrevWeaponImpactSeq < oldest)
+        {
+            _debriefPrevWeaponImpactSeq = oldest;
+        }
+
+        while (_debriefPrevWeaponImpactSeq < impactTotal)
+        {
+            if (_sim.Weapons.TryGetImpactEvent(_debriefPrevWeaponImpactSeq, out ProjectileImpactEvent ev)
+                && ev.Kind == ProjectileImpactKind.Target)
+            {
+                _debriefWeaponHits++;
+            }
+
+            _debriefPrevWeaponImpactSeq++;
+        }
+
+        int roundsFired = 0;
+        int slotCount = _sim.Weapons.SlotCount;
+        for (int i = 0; i < slotCount; i++)
+        {
+            roundsFired += _sim.Weapons.SlotFiredCount(i);
+        }
+
+        int strikeTargetsDestroyed = 0;
+        for (int i = 0; i < _missionTargets.Count; i++)
+        {
+            if (!_missionTargets[i].Alive)
+            {
+                strikeTargetsDestroyed++;
+            }
+        }
+
+        int ordnanceReleased = System.Math.Max(0, _debriefInitialStores - _sim.Stores.RemainingStores);
+        double vx = _sim.State.VelocityEnu.X;
+        double vy = _sim.State.VelocityEnu.Y;
+        double groundSpeedMs = DeterministicMath.Sqrt(vx * vx + vy * vy);
+        double iasMs = DeterministicMath.Sqrt(
+            System.Math.Max(0.0, 2.0 * _sim.Telemetry.DynamicPressurePa / Isa.SeaLevelDensityKgM3));
+
+        var frame = new SortieFrameInput(
+            DeltaSeconds: delta,
+            GroundSpeedMs: groundSpeedMs,
+            IndicatedAirspeedMs: iasMs,
+            AltitudeMeters: _sim.State.AltitudeMeters,
+            LoadFactorG: _sim.Telemetry.LoadFactorG,
+            VerticalSpeedMs: _sim.State.VelocityEnu.Z,
+            OnGround: _sim.Telemetry.OnGround,
+            AirframeLost: _sim.Destroyed || _sim.Crashed,
+            MissionComplete: _mission?.Complete == true,
+            EnemyFightersDowned: EnemiesDown(),
+            BombersDowned: BombersDown(),
+            StrikeTargetsDestroyed: strikeTargetsDestroyed,
+            RoundsFired: roundsFired,
+            RoundsHit: _debriefWeaponHits,
+            OrdnanceReleased: ordnanceReleased);
+
+        _sortieDebriefModel.Step(in frame);
+
+        if (_sortieDebriefPanel is { IsOpen: true } && _demoDebriefMode == SortieDebriefDemoMode.None)
+        {
+            _sortieDebriefPanel.SyncLiveSnapshot(_sortieDebriefModel.Evaluate());
+        }
+    }
+
+    private void ToggleSortieDebrief()
+    {
+        if (_sortieDebriefPanel is null)
+        {
+            return;
+        }
+
+        if (_sortieDebriefPanel.IsOpen)
+        {
+            _sortieDebriefPanel.Close();
+        }
+        else
+        {
+            OpenSortieDebriefOverlay();
+        }
+    }
+
+    private void OpenSortieDebriefFromMenu()
+    {
+        OpenSortieDebriefOverlay();
+    }
+
+    private void OpenSortieDebriefOverlay()
+    {
+        if (_sortieDebriefPanel is null)
+        {
+            return;
+        }
+
+        if (_demoDebriefMode == SortieDebriefDemoMode.None)
+        {
+            _sortieDebriefPanel.SyncLiveSnapshot(_sortieDebriefModel.Evaluate());
+        }
+
+        Input.MouseMode = Input.MouseModeEnum.Visible;
+        _sortieDebriefPanel.Open();
+    }
+
+    private void OnSortieDebriefClosed()
+    {
+        if (!_inGameMenu.IsOpen && _mapEditor is not { IsEditing: true })
+        {
+            Input.MouseMode = Input.MouseModeEnum.Captured;
+        }
+    }
 
     private bool IsImpactOverWater(Vec3 combatPosition)
     {
@@ -6611,6 +6768,13 @@ public partial class Main : Node3D
         _captionDeltaAccum = 0.0;
         _visualCaptionsPanel?.Reset();
         _pilotGVisionOverlay?.Reset();
+        _sortieDebriefModel.Reset();
+        _debriefPrevWeaponImpactSeq = 0;
+        _debriefWeaponHits = 0;
+        if (_sortieDebriefPanel is not null && _demoDebriefMode == SortieDebriefDemoMode.None)
+        {
+            _sortieDebriefPanel.Close(notify: false);
+        }
         _aircraft?.ResetCombatFx();
         _fleetContrails?.ResetState();
         if (_replaying && _replayData is not null)
@@ -6634,6 +6798,7 @@ public partial class Main : Node3D
                 UpdateRenderOrigin(force: true);
                 _renderOrigin.Epoch = globeFrame.OriginEpoch;
                 BuildStoreHud();
+        _debriefInitialStores = _sim.Stores.RemainingStores;
             }
             _sim.Health = _replayData.InitialHealth;
             _cockpitPanel.Bind(_sim);
@@ -6964,6 +7129,7 @@ public partial class Main : Node3D
         _camTargetOverride = null;
 
         BuildStoreHud();
+        _debriefInitialStores = _sim.Stores.RemainingStores;
 
         _traversalModel.Reset();
         _traversalLastTimestamp = 0;
@@ -9826,6 +9992,7 @@ public partial class Main : Node3D
         ApplyHudAccessibilityStyle();
         SyncHeadTrackingConfig();
         _mapEditor?.ApplyAccessibility();
+        _sortieDebriefPanel?.ApplyAccessibility();
         if (_sim is not null)
         {
             Vector2 viewport = GetViewport().GetVisibleRect().Size;
@@ -9860,7 +10027,8 @@ public partial class Main : Node3D
             BackToMainMenu,
             BackToMainMenu,
             ExitGame,
-            ToggleMapEditorFromMenu);
+            ToggleMapEditorFromMenu,
+            _sortieDebriefPanel is not null ? OpenSortieDebriefFromMenu : null);
         _inGameMenu.Opened += PauseForMenu;
         _inGameMenu.Continued += ResumeFromMenu;
         _inGameMenu.SettingsChanged += OnInGameSettingsChanged;
@@ -9876,6 +10044,10 @@ public partial class Main : Node3D
         if (_kneeboardPanel is not null)
         {
             _kneeboardPanel.Visible = false;
+        }
+        if (_sortieDebriefPanel is { IsOpen: true })
+        {
+            _sortieDebriefPanel.Close(notify: false);
         }
         Input.MouseMode = Input.MouseModeEnum.Visible;
         GetTree().Paused = true;
@@ -10011,14 +10183,37 @@ public partial class Main : Node3D
 
     public override void _UnhandledInput(InputEvent @event)
     {
+        if (@event is InputEventKey debriefKey && debriefKey.Pressed && !debriefKey.Echo
+            && (debriefKey.Keycode == Key.Tab || debriefKey.PhysicalKeycode == Key.Tab)
+            && _sortieDebriefPanel is not null
+            && !_inGameMenu.IsOpen
+            && _mapEditor is not { IsEditing: true })
+        {
+            ToggleSortieDebrief();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
         if (IsMenuOpenEvent(@event))
         {
+            if (_sortieDebriefPanel is { IsOpen: true })
+            {
+                _sortieDebriefPanel.Close();
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+
             if (!_inGameMenu.IsOpen)
             {
                 _inGameMenu.Open();
             }
 
             GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        if (_sortieDebriefPanel is { IsOpen: true })
+        {
             return;
         }
 
