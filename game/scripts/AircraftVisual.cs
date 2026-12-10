@@ -169,6 +169,8 @@ public sealed partial class AircraftVisual : Node3D
     private readonly List<(MeshInstance3D Node, Mesh Exterior, Mesh? Cockpit)> _lancasterCutaways = new();
     private readonly List<Node3D> _halifaxHiddenFittings = new();
     private readonly List<(MeshInstance3D Node, Mesh Exterior, Mesh? Cockpit)> _halifaxCutaways = new();
+    private readonly List<Node3D> _ju52HiddenFittings = new();
+    private readonly List<(MeshInstance3D Node, Mesh Exterior, Mesh? Cockpit)> _ju52Cutaways = new();
     private IHeroCockpit? _heroCockpit;
     private FighterCockpit? _fighterCockpit;
     private bool _heroCockpitTried;
@@ -431,6 +433,7 @@ public sealed partial class AircraftVisual : Node3D
                 || _b24jHiddenFittings.Contains(mesh) || IsB24jCutaway(mesh)
                 || _lancasterHiddenFittings.Contains(mesh) || IsLancasterCutaway(mesh)
                 || _halifaxHiddenFittings.Contains(mesh) || IsHalifaxCutaway(mesh)
+                || _ju52HiddenFittings.Contains(mesh) || IsJu52Cutaway(mesh)
                 || mesh.Name.ToString().StartsWith("PropDisc_", StringComparison.Ordinal))
             {
                 continue;
@@ -801,6 +804,32 @@ public sealed partial class AircraftVisual : Node3D
                 if (_model.FindChild(cutName, true, false) is MeshInstance3D cutMesh && cutMesh.Mesh is Mesh extMesh)
                 {
                     _halifaxCutaways.Add((cutMesh, extMesh, null));
+                }
+            }
+        }
+        if (_aircraftId == "ju52-3m" && _model is not null)
+        {
+            foreach (string fittingName in new[]
+                     {
+                         "ExteriorInteriorRlm02", "ExteriorInteriorRlm66",
+                         "ExteriorPilotJacket", "ExteriorPilotLifeVest", "ExteriorPilotSkin",
+                     })
+            {
+                if (_model.FindChild(fittingName, true, false) is Node3D fitting)
+                {
+                    _ju52HiddenFittings.Add(fitting);
+                }
+            }
+            foreach (string cutName in new[]
+                     {
+                         "ExteriorGlass", "ExteriorOpticalGlass", "ExteriorFrame",
+                         "ExteriorCockpitDark", "ExteriorDark", "ExteriorLeather",
+                         "ExteriorMetalHub", "ExteriorMetalStrut",
+                     })
+            {
+                if (_model.FindChild(cutName, true, false) is MeshInstance3D cutMesh && cutMesh.Mesh is Mesh extMesh)
+                {
+                    _ju52Cutaways.Add((cutMesh, extMesh, null));
                 }
             }
         }
@@ -2124,7 +2153,7 @@ public sealed partial class AircraftVisual : Node3D
                     this, "res://assets/aircraft/spitfire-mk14/model/spitfire-mk14_cockpit.glb");
             }
             else if (_aircraftId is "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9"
-                     or "p51d-25" or "p47d-25" or "typhoon-1b" or "me262-a1a" or "p38j" or "mosquito-fb6" or "bf110-g4" or "ar234-b2" or "a20g" or "ju88-a4" or "b25j" or "b26b" or "he111-h16" or "c47" or "b17g" or "b24j" or "lancaster-b1" or "halifax-b3")
+                     or "p51d-25" or "p47d-25" or "typhoon-1b" or "me262-a1a" or "p38j" or "mosquito-fb6" or "bf110-g4" or "ar234-b2" or "a20g" or "ju88-a4" or "b25j" or "b26b" or "he111-h16" or "c47" or "b17g" or "b24j" or "lancaster-b1" or "halifax-b3" or "ju52-3m")
             {
                 _fighterCockpit = FighterCockpit.Load(this, _aircraftId);
             }
@@ -2209,6 +2238,15 @@ public sealed partial class AircraftVisual : Node3D
                 fitting.Visible = !heroHalifax;
             }
             SetHalifaxCutaways(heroHalifax);
+        }
+        if (_aircraftId == "ju52-3m")
+        {
+            bool heroJu52 = HasActiveHeroCockpit;
+            foreach (Node3D fitting in _ju52HiddenFittings)
+            {
+                fitting.Visible = !heroJu52;
+            }
+            SetJu52Cutaways(heroJu52);
         }
         if (_aircraftId is "p38j" or "mosquito-fb6" or "bf110-g4" or "ar234-b2" or "a20g" or "ju88-a4" or "b25j" or "b26b" or "he111-h16" or "c47")
         {
@@ -2962,6 +3000,86 @@ public sealed partial class AircraftVisual : Node3D
                 }
                 entry = (entry.Node, entry.Exterior, cutaway);
                 _halifaxCutaways[idx] = entry;
+            }
+            entry.Node.Mesh = active ? entry.Cockpit : entry.Exterior;
+        }
+    }
+
+    private bool IsJu52Cutaway(MeshInstance3D mesh)
+    {
+        for (int i = 0; i < _ju52Cutaways.Count; i++)
+        {
+            if (_ju52Cutaways[i].Node == mesh)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>Cockpit-only cutaway for Junkers Ju 52/3m stepped flight-deck exterior glazing,
+    /// framing, and flight-deck placeholder hardware (Blender Y in [1.55, 2.92] / Godot Z in [-2.92, -1.55],
+    /// |X| <= 0.78, Blender Z / Godot Y in [0.54, 1.72], with ExteriorDark capped at Y <= 1.56 so roof aerials
+    /// remain intact). Leaves the nose BMW 132A-3 radial engine &amp; cowling, wing radials, cabin windows,
+    /// cargo/crew doors, dorsal B-Stand MG 15 gunner ring &amp; windscreen, chase/external views, and all other
+    /// aircraft 100% untouched.</summary>
+    private void SetJu52Cutaways(bool active)
+    {
+        for (int idx = 0; idx < _ju52Cutaways.Count; idx++)
+        {
+            var entry = _ju52Cutaways[idx];
+            if (active && entry.Cockpit is null)
+            {
+                string nodeName = entry.Node.Name;
+                Transform3D xform = entry.Node.Transform;
+                Mesh source = entry.Exterior;
+                var cutaway = new ArrayMesh();
+                for (int surface = 0; surface < source.GetSurfaceCount(); surface++)
+                {
+                    var arrays = source.SurfaceGetArrays(surface);
+                    var vertices = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                    var indices = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+                    var retained = new List<int>(indices.Length);
+                    for (int i = 0; i < indices.Length; i += 3)
+                    {
+                        Vector3 a = xform * vertices[indices[i]];
+                        Vector3 b = xform * vertices[indices[i + 1]];
+                        Vector3 c = xform * vertices[indices[i + 2]];
+                        Vector3 mid = (a + b + c) / 3.0f;
+                        bool inDeckBand = mid.Z >= -2.92f && mid.Z <= -1.55f
+                            && Mathf.Abs(mid.X) <= 0.78f
+                            && mid.Y >= 0.54f && mid.Y <= 1.72f;
+                        bool drop = inDeckBand && nodeName switch
+                        {
+                            "ExteriorGlass" => true,
+                            "ExteriorOpticalGlass" => true,
+                            "ExteriorFrame" => true,
+                            "ExteriorCockpitDark" => true,
+                            "ExteriorDark" => mid.Y <= 1.56f,
+                            "ExteriorLeather" => true,
+                            "ExteriorMetalHub" => true,
+                            "ExteriorMetalStrut" => true,
+                            _ => false,
+                        };
+                        if (drop)
+                        {
+                            continue;
+                        }
+                        retained.Add(indices[i]);
+                        retained.Add(indices[i + 1]);
+                        retained.Add(indices[i + 2]);
+                    }
+                    if (retained.Count == 0)
+                    {
+                        continue;
+                    }
+                    arrays[(int)Mesh.ArrayType.Index] = retained.ToArray();
+                    int outSurface = cutaway.GetSurfaceCount();
+                    cutaway.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+                    cutaway.SurfaceSetMaterial(outSurface, source.SurfaceGetMaterial(surface));
+                }
+                entry = (entry.Node, entry.Exterior, cutaway);
+                _ju52Cutaways[idx] = entry;
             }
             entry.Node.Mesh = active ? entry.Cockpit : entry.Exterior;
         }

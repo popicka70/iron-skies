@@ -46,6 +46,7 @@ AIRCRAFT = (
     "b24j",
     "lancaster-b1",
     "halifax-b3",
+    "ju52-3m",
 )
 
 
