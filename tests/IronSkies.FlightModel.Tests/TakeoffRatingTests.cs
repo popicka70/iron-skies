@@ -110,6 +110,7 @@ public sealed class TakeoffRatingTests
         foreach (string key in new[] { "fuelTanks", "fixedPayloadKg", "propwashTailFactor",
             "criticalMach", "machTuckFactor", "buffetStrength", "wingDropStrength",
             "propellerGearRatio", "pFactorStrength", "slipstreamSwirlFactor",
+            "slipstreamTorqueRecovery",
             "engineSideCantDeg", "engineDownThrustDeg", "finOffsetDeg",
             "wingWashInDiffDeg", "fixedAileronTabBias", "fixedRudderTabBias",
             "fixedElevatorTabBias",

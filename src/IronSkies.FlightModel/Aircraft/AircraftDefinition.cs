@@ -102,6 +102,13 @@ public sealed class AircraftDefinition
     public double SlipstreamSwirlFactor { get; init; }
 
     /// <summary>
+    /// Aerodynamic propeller slipstream torque recovery fraction in [0, 0.85] for the
+    /// synthesized single engine (and inherited default for multi-engine installations).
+    /// Default 0.0 keeps legacy 100% raw shaft reaction torque bit-identical.
+    /// </summary>
+    public double SlipstreamTorqueRecovery { get; init; }
+
+    /// <summary>
     /// Engine thrust-line side cant (degrees, positive = thrust canted right +Y). Default 0.0.
     /// </summary>
     public double EngineSideCantDeg { get; init; }
@@ -434,6 +441,7 @@ public sealed class AircraftDefinition
                 PropellerGearRatio = PropellerGearRatio,
                 PFactorStrength = PFactorStrength,
                 SlipstreamSwirlFactor = SlipstreamSwirlFactor,
+                SlipstreamTorqueRecovery = SlipstreamTorqueRecovery,
                 MaxStaticThrustN = MaxStaticThrustN,
                 FuelBurnKgPerSecondAtFullThrottle = FuelBurnKgPerSecondAtFullThrottle,
                 PropellerEfficiency = PropellerEfficiency,
@@ -538,6 +546,13 @@ public sealed class AircraftDefinition
         {
             throw new InvalidOperationException(
                 $"{Id}: pFactorStrength and slipstreamSwirlFactor must be finite and in [0, 5].");
+        }
+
+        if (!double.IsFinite(SlipstreamTorqueRecovery)
+            || SlipstreamTorqueRecovery < 0.0 || SlipstreamTorqueRecovery > 0.85)
+        {
+            throw new InvalidOperationException(
+                $"{Id}: slipstreamTorqueRecovery must be finite and in [0, 0.85].");
         }
 
         if (!IsValidDerivativeBound(ClR, 2.0)
