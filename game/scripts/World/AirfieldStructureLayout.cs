@@ -901,3 +901,361 @@ public static class AirfieldWindsockModel
         return new AirfieldWindsockState(downwindYaw + wander, fill, speed, clampedTurb);
     }
 }
+
+/// <summary>
+/// Categories of historically authentic 1944 WW2 night airfield lighting elements rendered
+/// via batched <c>MultiMeshInstance3D</c> flare/lamp draws (zero per-lamp scene lights).
+/// </summary>
+public enum AirfieldNightLightKind
+{
+    /// <summary>Warm flickering amber-orange gooseneck paraffin flare pot along both runway edges.</summary>
+    RunwayGooseneckFlare = 0,
+
+    /// <summary>Emerald-green approach-threshold flares marking the entry end of the active runway.</summary>
+    ApproachThresholdGreen = 1,
+
+    /// <summary>Ruby-red stop-bar flares marking the far overshoot end of the active runway.</summary>
+    StopBarRed = 2,
+
+    /// <summary>Dim blackout-shielded blue dispersal and perimeter taxiway guide markers.</summary>
+    TaxiDispersalBlue = 3,
+
+    /// <summary>Slow-pulsing ruby-red aviation obstruction beacon on the Watch Office / control roof.</summary>
+    ControlObstructionBeacon = 4,
+
+    /// <summary>Subtle warm blackout-curtained tungsten interior glow at the Watch Office balcony/windows.</summary>
+    ControlWindowGlow = 5,
+
+    /// <summary>Dim downward-shielded warm tungsten lamp illuminating the windsock / readiness hut.</summary>
+    WindsockAccent = 6,
+}
+
+/// <summary>
+/// One deterministically planned 1944 night airfield lighting point in airfield-local coordinates
+/// (<paramref name="EastOffset"/> m across from centerline, <paramref name="Along"/> m from south threshold,
+/// <paramref name="HeightAboveGroundMeters"/> m above local visual ground).
+/// </summary>
+public readonly record struct AirfieldNightLightPlacement(
+    AirfieldNightLightKind Kind,
+    double EastOffset,
+    double Along,
+    double HeightAboveGroundMeters,
+    float SizeMeters,
+    float Intensity,
+    float PhaseSeed,
+    bool HasGroundPot,
+    string Tag);
+
+/// <summary>Per-profile count summary for night airfield flare-path verification and budgets.</summary>
+public readonly record struct AirfieldNightLightSummary(
+    string ProfileId,
+    int TotalLights,
+    int RunwayFlares,
+    int ThresholdGreen,
+    int StopBarRed,
+    int TaxiBlue,
+    int ControlBeacons,
+    int WindowGlows,
+    int WindsockAccents,
+    int GroundPots);
+
+/// <summary>
+/// Per-frame night airfield illumination state computed with zero heap allocations.
+/// </summary>
+public readonly record struct AirfieldNightLightFrame(
+    bool Active,
+    float NightFactor,
+    float TowerWindowEnergy,
+    float HutWindowEnergy,
+    float BalconyLightEnergy);
+
+/// <summary>
+/// Pure engine-free 1944 WW2 night airfield flare-path planner and twilight activation model.
+/// Guarantees exact midday (<c>sunElevationDegrees &gt;= +5°</c>) zero-activation invariance,
+/// smooth C1 twilight ramp down to <c>-5°</c>, runway-edge clearance, and zero per-frame allocations.
+/// </summary>
+public static class AirfieldNightLightingModel
+{
+    /// <summary>Solar elevation (deg) at or above which all airfield night lights remain strictly off.</summary>
+    public const float TwilightStartElevationDeg = 5.0f;
+
+    /// <summary>Solar elevation (deg) at or below which airfield night lights reach full intensity.</summary>
+    public const float FullNightElevationDeg = -5.0f;
+
+    /// <summary>Nominal longitudinal spacing between runway edge gooseneck paraffin flares (m).</summary>
+    public const double RunwayFlareSpacingMeters = 60.0;
+
+    /// <summary>Lateral clearance from the active runway edge to the gooseneck flare line (m).</summary>
+    public const double RunwayEdgeFlareClearanceMeters = 2.8;
+
+    /// <summary>
+    /// Smooth C1 twilight-to-night activation factor in <c>[0, 1]</c>:
+    /// exact <c>0.0</c> for <c>sunElevationDegrees &gt;= +5°</c> (100% midday invariant),
+    /// smooth Hermite ramp across <c>+5° → -5°</c>, exact <c>1.0</c> at and below <c>-5°</c>.
+    /// </summary>
+    public static float ComputeNightFactor(float sunElevationDegrees)
+    {
+        if (!float.IsFinite(sunElevationDegrees) || sunElevationDegrees >= TwilightStartElevationDeg)
+        {
+            return 0.0f;
+        }
+
+        if (sunElevationDegrees <= FullNightElevationDeg)
+        {
+            return 1.0f;
+        }
+
+        float t = (TwilightStartElevationDeg - sunElevationDegrees)
+            / (TwilightStartElevationDeg - FullNightElevationDeg);
+        return t * t * (3.0f - 2.0f * t);
+    }
+
+    /// <summary>
+    /// Evaluates per-frame airfield night lighting energies with zero heap allocations.
+    /// </summary>
+    public static AirfieldNightLightFrame EvaluateFrame(float sunElevationDegrees)
+    {
+        float factor = ComputeNightFactor(sunElevationDegrees);
+        if (factor <= 0.0f)
+        {
+            return new AirfieldNightLightFrame(false, 0.0f, 0.0f, 0.0f, 0.0f);
+        }
+
+        // Restrained, blackout-respecting 1944 Watch Office / caravan interior tungsten glow.
+        return new AirfieldNightLightFrame(
+            Active: true,
+            NightFactor: factor,
+            TowerWindowEnergy: 1.35f * factor,
+            HutWindowEnergy: 0.42f * factor,
+            BalconyLightEnergy: 0.58f * factor);
+    }
+
+    /// <summary>
+    /// Deterministically plans the 1944 gooseneck paraffin flare path, green approach threshold bar,
+    /// red far-end stop bar, dim blue dispersal/taxiway markers, Watch Office / control tower
+    /// red obstruction beacon + blackout-filtered interior window glow, and windsock masthead lamp.
+    /// </summary>
+    public static IReadOnlyList<AirfieldNightLightPlacement> PlanNightLights(
+        AirfieldSurfaceProfile? profile,
+        double runwayLengthMeters = AirfieldStructureLayout.RunwayLengthMeters,
+        double runwayWidthMeters = AirfieldStructureLayout.RunwayHalfWidthMeters * 2.0,
+        string? airfieldId = null)
+    {
+        AirfieldSurfaceProfile activeProfile = profile ?? AirfieldSurfaceProfile.NormandyAlg;
+        double length = Math.Max(400.0, runwayLengthMeters);
+        double halfW = Math.Max(15.0, runwayWidthMeters * 0.5);
+        double flareX = halfW + RunwayEdgeFlareClearanceMeters;
+        string seedId = string.IsNullOrWhiteSpace(airfieldId) ? activeProfile.Id : airfieldId;
+
+        var lights = new List<AirfieldNightLightPlacement>(112);
+
+        void Add(
+            AirfieldNightLightKind kind,
+            double eastOffset,
+            double along,
+            double heightM,
+            float sizeM,
+            float intensity,
+            bool hasPot,
+            string tag)
+        {
+            if (!double.IsFinite(eastOffset) || !double.IsFinite(along) || !double.IsFinite(heightM))
+            {
+                return;
+            }
+
+            float seed = HashUnit(seedId, tag);
+            lights.Add(new AirfieldNightLightPlacement(
+                kind, eastOffset, along, heightM, sizeM, intensity, seed, hasPot, tag));
+        }
+
+        // 1. Gooseneck paraffin flare pots lining both edges of the runway every ~60 m.
+        //    Placed at +-(halfW + 2.8 m) so they stay strictly outside the active deck while
+        //    framing a crisp, unmistakable amber-orange flare corridor on approach and takeoff.
+        int flareIdx = 0;
+        for (double a = 60.0; a <= length - 55.0; a += RunwayFlareSpacingMeters)
+        {
+            flareIdx++;
+            // Slight organic hand-placed stagger (+-0.35 m) like real ground-crew paraffin pots.
+            double jitterW = (HashUnit(seedId, $"fw-{flareIdx}") - 0.5) * 0.65;
+            double jitterE = (HashUnit(seedId, $"fe-{flareIdx}") - 0.5) * 0.65;
+            Add(AirfieldNightLightKind.RunwayGooseneckFlare, -flareX + jitterW, a, 0.34,
+                sizeM: 1.55f, intensity: 1.25f, hasPot: true, tag: $"flare-w-{flareIdx}");
+            Add(AirfieldNightLightKind.RunwayGooseneckFlare, +flareX + jitterE, a, 0.34,
+                sizeM: 1.55f, intensity: 1.25f, hasPot: true, tag: $"flare-e-{flareIdx}");
+        }
+
+        // 2. Green approach-threshold bar at the south entry end (along = -2.0 m)
+        //    and two flanking green lead-in flares at along = -28.0 m.
+        double[] barOffsets = { -flareX, -halfW * 0.72, -halfW * 0.34, +halfW * 0.34, +halfW * 0.72, +flareX };
+        for (int i = 0; i < barOffsets.Length; i++)
+        {
+            Add(AirfieldNightLightKind.ApproachThresholdGreen, barOffsets[i], -2.0, 0.32,
+                sizeM: 1.48f, intensity: 1.30f, hasPot: true, tag: $"thresh-green-{i + 1}");
+        }
+
+        Add(AirfieldNightLightKind.ApproachThresholdGreen, -flareX, -28.0, 0.32,
+            sizeM: 1.42f, intensity: 1.15f, hasPot: true, tag: "thresh-leadin-w");
+        Add(AirfieldNightLightKind.ApproachThresholdGreen, +flareX, -28.0, 0.32,
+            sizeM: 1.42f, intensity: 1.15f, hasPot: true, tag: "thresh-leadin-e");
+
+        // 3. Red stop-bar flares across the far overshoot end (along = length, slightly elevated
+        //    on tripod markers so the crimson stop bar stays visible over runway crown & globe curvature).
+        for (int i = 0; i < barOffsets.Length; i++)
+        {
+            Add(AirfieldNightLightKind.StopBarRed, barOffsets[i], length, 0.72,
+                sizeM: 2.25f, intensity: 1.85f, hasPot: true, tag: $"stopbar-red-{i + 1}");
+        }
+
+        // 4. Dim wartime blue dispersal/taxiway guide markers along West Bay 0, Bay 1 aprons,
+        //    and the west perimeter dispersal track (low-intensity, blackout-respecting).
+        double apronEntryX = -(halfW + 9.0);
+        Add(AirfieldNightLightKind.TaxiDispersalBlue, apronEntryX, 64.0, 0.28, 0.85f, 0.78f, true, "taxi-bay0-s");
+        Add(AirfieldNightLightKind.TaxiDispersalBlue, apronEntryX, 166.0, 0.28, 0.85f, 0.78f, true, "taxi-bay0-n");
+        Add(AirfieldNightLightKind.TaxiDispersalBlue, -53.0, 82.0, 0.28, 0.80f, 0.72f, true, "taxi-bay0-deck-s");
+        Add(AirfieldNightLightKind.TaxiDispersalBlue, -53.0, 148.0, 0.28, 0.80f, 0.72f, true, "taxi-bay0-deck-n");
+
+        Add(AirfieldNightLightKind.TaxiDispersalBlue, apronEntryX, 474.0, 0.28, 0.85f, 0.78f, true, "taxi-bay1-s");
+        Add(AirfieldNightLightKind.TaxiDispersalBlue, apronEntryX, 586.0, 0.28, 0.85f, 0.78f, true, "taxi-bay1-n");
+
+        int trackSeq = 0;
+        double trackEnd = Math.Min(940.0, length - 80.0);
+        for (double a = 210.0; a <= trackEnd; a += 95.0)
+        {
+            if (a > 455.0 && a < 605.0)
+            {
+                continue;
+            }
+
+            trackSeq++;
+            Add(AirfieldNightLightKind.TaxiDispersalBlue, -46.5, a, 0.28, 0.78f, 0.68f, true, $"taxi-track-e-{trackSeq}");
+            Add(AirfieldNightLightKind.TaxiDispersalBlue, -61.5, a, 0.28, 0.78f, 0.68f, true, $"taxi-track-w-{trackSeq}");
+        }
+
+        // 5. Control building (Watch Office 12779 / Control Caravan / Luftwaffe Flugleitung / Forward Ops Hut):
+        //    red aviation roof obstruction beacon + subtle warm interior balcony/window glow.
+        IReadOnlyList<AirfieldPlacement> structures = AirfieldStructureLayout.PlacementsFor(activeProfile);
+        bool controlPlaced = false;
+        bool windsockPlaced = false;
+
+        for (int i = 0; i < structures.Count; i++)
+        {
+            AirfieldPlacement p = structures[i];
+            if (string.Equals(p.ModelId, "raf-watch-office-12779", StringComparison.OrdinalIgnoreCase))
+            {
+                // Roof steel mast tops out at Y = 12.30 m; upper control room glass wrap sits at Y = 7.4..9.4 m.
+                Add(AirfieldNightLightKind.ControlObstructionBeacon, p.EastOffset, p.Along, 12.45,
+                    sizeM: 1.85f, intensity: 1.55f, hasPot: false, tag: "beacon-watch-office");
+                Add(AirfieldNightLightKind.ControlWindowGlow, p.EastOffset - 4.4, p.Along, 8.2,
+                    sizeM: 2.35f, intensity: 0.72f, hasPot: false, tag: "window-watch-office-balcony");
+                controlPlaced = true;
+            }
+            else if (string.Equals(p.ModelId, "raf-control-caravan", StringComparison.OrdinalIgnoreCase))
+            {
+                // Caravan roof mast tops out at Y = 3.85 m; glazed observation bay sits around Y = 2.45 m.
+                Add(AirfieldNightLightKind.ControlObstructionBeacon, p.EastOffset, p.Along, 4.05,
+                    sizeM: 1.65f, intensity: 1.48f, hasPot: false, tag: "beacon-control-caravan");
+                Add(AirfieldNightLightKind.ControlWindowGlow, p.EastOffset - 0.9, p.Along - 0.4, 2.45,
+                    sizeM: 1.65f, intensity: 0.68f, hasPot: false, tag: "window-control-caravan");
+                controlPlaced = true;
+            }
+            else if (string.Equals(p.ModelId, "lw-control-building", StringComparison.OrdinalIgnoreCase))
+            {
+                // Luftwaffe Flugleitung roof mast tops out at Y = 10.50 m; control room glass at Y = 4.4 m.
+                Add(AirfieldNightLightKind.ControlObstructionBeacon, p.EastOffset, p.Along, 10.65,
+                    sizeM: 1.85f, intensity: 1.55f, hasPot: false, tag: "beacon-lw-flugleitung");
+                Add(AirfieldNightLightKind.ControlWindowGlow, p.EastOffset - 4.2, p.Along, 4.6,
+                    sizeM: 2.15f, intensity: 0.70f, hasPot: false, tag: "window-lw-flugleitung");
+                controlPlaced = true;
+            }
+            else if (!controlPlaced && string.Equals(p.Tag, "feld-ops-hut", StringComparison.OrdinalIgnoreCase))
+            {
+                Add(AirfieldNightLightKind.ControlObstructionBeacon, p.EastOffset, p.Along, 4.55,
+                    sizeM: 1.65f, intensity: 1.45f, hasPot: false, tag: "beacon-feld-ops");
+                Add(AirfieldNightLightKind.ControlWindowGlow, p.EastOffset - 2.6, p.Along, 1.55,
+                    sizeM: 1.55f, intensity: 0.62f, hasPot: false, tag: "window-feld-ops");
+                controlPlaced = true;
+            }
+            else if (string.Equals(p.ModelId, "raf-windsock", StringComparison.OrdinalIgnoreCase))
+            {
+                // Dim downward-shielded warm tungsten lamp at the top of the windsock mast (Y = 6.95 m).
+                Add(AirfieldNightLightKind.WindsockAccent, p.EastOffset, p.Along, 6.95,
+                    sizeM: 1.35f, intensity: 0.72f, hasPot: false, tag: "windsock-masthead-lamp");
+                windsockPlaced = true;
+            }
+            else if (string.Equals(p.ModelId, "raf-dispersal-hut", StringComparison.OrdinalIgnoreCase)
+                && p.Along < 200.0)
+            {
+                // Dim shielded doorway lantern beside readiness / dispersal hut.
+                double doorSign = p.EastOffset >= 0.0 ? -1.0 : 1.0;
+                Add(AirfieldNightLightKind.WindsockAccent, p.EastOffset + doorSign * 2.8, p.Along, 2.25,
+                    sizeM: 1.15f, intensity: 0.52f, hasPot: false, tag: $"hut-lantern-{p.Tag}");
+            }
+        }
+
+        if (!controlPlaced)
+        {
+            Add(AirfieldNightLightKind.ControlObstructionBeacon, halfW + 30.0, 86.0, 6.0,
+                sizeM: 1.70f, intensity: 1.45f, hasPot: false, tag: "beacon-fallback");
+        }
+
+        if (!windsockPlaced)
+        {
+            Add(AirfieldNightLightKind.WindsockAccent, halfW + 24.5, 92.0, 6.95,
+                sizeM: 1.35f, intensity: 0.70f, hasPot: false, tag: "windsock-fallback");
+        }
+
+        return lights;
+    }
+
+    /// <summary>Computes category counts for tests and verification.</summary>
+    public static AirfieldNightLightSummary SummarizeNightLights(
+        AirfieldSurfaceProfile? profile,
+        double runwayLengthMeters = AirfieldStructureLayout.RunwayLengthMeters,
+        double runwayWidthMeters = AirfieldStructureLayout.RunwayHalfWidthMeters * 2.0,
+        string? airfieldId = null)
+    {
+        AirfieldSurfaceProfile active = profile ?? AirfieldSurfaceProfile.NormandyAlg;
+        IReadOnlyList<AirfieldNightLightPlacement> planned =
+            PlanNightLights(active, runwayLengthMeters, runwayWidthMeters, airfieldId);
+
+        int flares = 0, green = 0, red = 0, blue = 0, beacons = 0, windows = 0, windsocks = 0, pots = 0;
+        for (int i = 0; i < planned.Count; i++)
+        {
+            AirfieldNightLightPlacement item = planned[i];
+            if (item.HasGroundPot)
+            {
+                pots++;
+            }
+
+            switch (item.Kind)
+            {
+                case AirfieldNightLightKind.RunwayGooseneckFlare: flares++; break;
+                case AirfieldNightLightKind.ApproachThresholdGreen: green++; break;
+                case AirfieldNightLightKind.StopBarRed: red++; break;
+                case AirfieldNightLightKind.TaxiDispersalBlue: blue++; break;
+                case AirfieldNightLightKind.ControlObstructionBeacon: beacons++; break;
+                case AirfieldNightLightKind.ControlWindowGlow: windows++; break;
+                case AirfieldNightLightKind.WindsockAccent: windsocks++; break;
+            }
+        }
+
+        return new AirfieldNightLightSummary(
+            active.Id, planned.Count, flares, green, red, blue, beacons, windows, windsocks, pots);
+    }
+
+    private static float HashUnit(string a, string b)
+    {
+        unchecked
+        {
+            uint h = 2166136261u;
+            for (int i = 0; i < a.Length; i++) h = (h ^ a[i]) * 16777619u;
+            h = (h ^ 0x9E3779B9u) * 16777619u;
+            for (int i = 0; i < b.Length; i++) h = (h ^ b[i]) * 16777619u;
+            h ^= h >> 15;
+            h *= 2246822519u;
+            h ^= h >> 13;
+            return (h & 0xFFFFu) / 65535.0f;
+        }
+    }
+}
