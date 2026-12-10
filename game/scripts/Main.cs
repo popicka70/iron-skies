@@ -9578,6 +9578,7 @@ public partial class Main : Node3D
                 "c47" when heroCockpit => (FighterCockpit.SkytrainEye.Z, FighterCockpit.SkytrainEye.Y),
                 "b17g" when heroCockpit => (FighterCockpit.FortressEye.Z, FighterCockpit.FortressEye.Y),
                 "lancaster-b1" when heroCockpit => (FighterCockpit.LancasterEye.Z, FighterCockpit.LancasterEye.Y),
+                "ju52-3m" when heroCockpit => (FighterCockpit.TanteJuEye.Z, FighterCockpit.TanteJuEye.Y),
                 _ => (heroCockpit ? 0.05f : -0.05f, 0.72f),
             };
             Vector3 eye = aircraft + cockpitBasis.Y * (eyeHeight + (_seatHeight - 0.72f))
@@ -9621,6 +9622,10 @@ public partial class Main : Node3D
             else if (_definition.Id == "halifax-b3" && heroCockpit)
             {
                 eye += cockpitBasis.X * FighterCockpit.HalifaxEye.X;
+            }
+            else if (_definition.Id == "ju52-3m" && heroCockpit)
+            {
+                eye += cockpitBasis.X * FighterCockpit.TanteJuEye.X;
             }
 
             bool cockpitLifeActive = heroCockpit

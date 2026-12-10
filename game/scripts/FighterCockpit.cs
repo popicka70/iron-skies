@@ -9,7 +9,7 @@ namespace IronSkies.Game;
 /// <summary>Render-only telemetry for individual fighter instrument fits.</summary>
 internal sealed class FighterCockpit
 {
-    private enum Fit { Bf109, Fw190, Mustang, Thunderbolt, Typhoon, Me262, Lightning, Mosquito, Bf110, Ar234, Havoc, Ju88, Mitchell, Marauder, He111, Skytrain, Fortress, Liberator, Lancaster, Halifax }
+    private enum Fit { Bf109, Fw190, Mustang, Thunderbolt, Typhoon, Me262, Lightning, Mosquito, Bf110, Ar234, Havoc, Ju88, Mitchell, Marauder, He111, Skytrain, Fortress, Liberator, Lancaster, Halifax, TanteJu }
 
     internal const float Me262EyeAft = 0.56f;
     internal const float Me262EyeHeight = 0.747f;
@@ -27,6 +27,7 @@ internal sealed class FighterCockpit
     internal static readonly Vector3 LiberatorEye = new(-0.410f, 1.080f, -3.400f);
     internal static readonly Vector3 LancasterEye = new(-0.340f, 1.620f, -3.860f);
     internal static readonly Vector3 HalifaxEye = new(-0.300f, 1.120f, -4.300f);
+    internal static readonly Vector3 TanteJuEye = new(-0.310f, 1.290f, -2.160f);
 
     private static readonly double[] SpeedMarks = [100, 150, 200, 300, 400, 500, 600, 700, 750];
     private static readonly float[] SpeedAngles = [-144, -132, -110, -60, -8, 44, 94, 132, 150];
@@ -55,6 +56,16 @@ internal sealed class FighterCockpit
         "NeedleAirspeed", "NeedleAltitude", "NeedleAltitudeThousands", "NeedleClimb", "SlipBall",
         "DirectionCard", "NeedleRpmLeft", "NeedleRpmRight", "NeedleBoostLeft", "NeedleBoostRight",
         "NeedleCoolantLeft", "NeedleCoolantRight", "NeedleOilTempLeft", "NeedleOilTempRight",
+        "NeedlePitchTrim", "NeedleRollTrim", "NeedleYawTrim",
+    ];
+    private static readonly string[] PistonTriMovingNodes =
+    [
+        "NeedleAirspeed", "NeedleAltitude", "NeedleAltitudeThousands", "NeedleClimb", "SlipBall",
+        "DirectionCard",
+        "NeedleRpm1", "NeedleRpm2", "NeedleRpm3",
+        "NeedleBoost1", "NeedleBoost2", "NeedleBoost3",
+        "NeedleCoolant1", "NeedleCoolant2", "NeedleCoolant3",
+        "NeedleOilTemp1", "NeedleOilTemp2", "NeedleOilTemp3",
         "NeedlePitchTrim", "NeedleRollTrim", "NeedleYawTrim",
     ];
     private static readonly string[] PistonQuadMovingNodes =
@@ -151,6 +162,7 @@ internal sealed class FighterCockpit
             "b24j" => (Fit.Liberator, "B-24J Liberator"),
             "lancaster-b1" => (Fit.Lancaster, "Lancaster B.I"),
             "halifax-b3" => (Fit.Halifax, "Halifax B.III"),
+            "ju52-3m" => (Fit.TanteJu, "Ju 52/3m"),
             _ => throw new ArgumentOutOfRangeException(nameof(aircraftId), aircraftId, "No fighter cockpit fit"),
         };
         string path = $"res://assets/aircraft/{aircraftId}/model/{aircraftId}_cockpit.glb";
@@ -170,6 +182,7 @@ internal sealed class FighterCockpit
             Fit.Typhoon => [.. CommonMovingNodes, .. TyphoonMovingNodes],
             Fit.Me262 or Fit.Ar234 => Me262MovingNodes,
             Fit.Lightning or Fit.Mosquito or Fit.Bf110 or Fit.Havoc or Fit.Ju88 or Fit.Mitchell or Fit.Marauder or Fit.He111 or Fit.Skytrain => PistonTwinMovingNodes,
+            Fit.TanteJu => PistonTriMovingNodes,
             Fit.Fortress or Fit.Liberator or Fit.Lancaster or Fit.Halifax => PistonQuadMovingNodes,
             _ => CommonMovingNodes,
         };
@@ -213,7 +226,7 @@ internal sealed class FighterCockpit
             SetPassiveGlazing(rearArmour, passiveGlass, 0.038f, 1);
         }
         SetPassiveGlazing(gauges, passiveGlass, 0.013f, 1);
-        if (fit is Fit.Skytrain or Fit.Fortress or Fit.Liberator or Fit.Lancaster or Fit.Halifax)
+        if (fit is Fit.Skytrain or Fit.Fortress or Fit.Liberator or Fit.Lancaster or Fit.Halifax or Fit.TanteJu)
         {
             // Unarmed transport / heavy bomber without forward pilot guns: keep eye-line reference quad hidden at runtime.
             reflector.Visible = false;
@@ -266,6 +279,7 @@ internal sealed class FighterCockpit
             Fit.Liberator => LiberatorEye + new Vector3(0.0f, -0.14f, -0.28f),
             Fit.Lancaster => LancasterEye + new Vector3(0.0f, -0.14f, -0.28f),
             Fit.Halifax => HalifaxEye + new Vector3(0.0f, -0.14f, -0.28f),
+            Fit.TanteJu => TanteJuEye + new Vector3(0.0f, -0.14f, -0.28f),
             _ => new Vector3(0.0f, 0.58f, -0.16f),
         };
         SpitfireCockpit.CockpitLightingRig lightingRig =
@@ -492,6 +506,17 @@ internal sealed class FighterCockpit
             return;
         }
 
+        if (_fit == Fit.TanteJu)
+        {
+            UpdatePistonEngine(sim, 0, "1");
+            UpdatePistonEngine(sim, 1, "2");
+            UpdatePistonEngine(sim, 2, "3");
+            SetAngle("NeedlePitchTrim", Linear(controls.TrimElevator, -1, 1, -65, 65));
+            SetAngle("NeedleRollTrim", Linear(controls.TrimAileron, -1, 1, -65, 65));
+            SetAngle("NeedleYawTrim", Linear(controls.TrimRudder, -1, 1, -65, 65));
+            return;
+        }
+
         if (_fit is Fit.Fortress or Fit.Liberator or Fit.Lancaster or Fit.Halifax)
         {
             UpdatePistonEngine(sim, 0, "1");
@@ -613,17 +638,18 @@ internal sealed class FighterCockpit
         bool bf110 = _fit == Fit.Bf110;
         bool ju88 = _fit == Fit.Ju88;
         bool he111 = _fit == Fit.He111;
+        bool tanteJu = _fit == Fit.TanteJu;
         double map = sim.EngineManifoldPressureAt(index);
-        SetAngle("NeedleRpm" + side, Linear(sim.EngineRpmAt(index), bf110 || ju88 || he111 ? 500 : 0, rafMerlin ? 4000 : (ju88 || he111 ? 3000 : 3500)));
+        SetAngle("NeedleRpm" + side, Linear(sim.EngineRpmAt(index), bf110 || ju88 || he111 ? 500 : 0, rafMerlin ? 4000 : (ju88 || he111 || tanteJu ? 3000 : 3500)));
         SetAngle("NeedleBoost" + side, _fit switch
         {
             Fit.Mosquito or Fit.Lancaster or Fit.Halifax => Linear((map - 29.92126) * 0.491154, -4, 20),
             Fit.Bf110 => Linear(map * (3386.389 / 98066.5), 0.6, 1.8),
-            Fit.Ju88 or Fit.He111 => Linear(map * (3386.389 / 98066.5), 0.6, 1.6),
+            Fit.Ju88 or Fit.He111 or Fit.TanteJu => Linear(map * (3386.389 / 98066.5), 0.6, 1.6),
             Fit.Havoc or Fit.Mitchell or Fit.Marauder or Fit.Skytrain or Fit.Fortress or Fit.Liberator => Linear(map, 10, 60),
             _ => Linear(map, 10, 80),
         });
-        SetAngle("NeedleCoolant" + side, _fit is Fit.Havoc or Fit.Mitchell or Fit.Marauder or Fit.Skytrain or Fit.Fortress or Fit.Liberator or Fit.Halifax
+        SetAngle("NeedleCoolant" + side, _fit is Fit.Havoc or Fit.Mitchell or Fit.Marauder or Fit.Skytrain or Fit.Fortress or Fit.Liberator or Fit.Halifax or Fit.TanteJu
             ? Linear(sim.EngineCoolantAt(index) * 2.15, 0, 300)
             : Linear(sim.EngineCoolantAt(index), bf110 || ju88 || he111 ? 40 : 0, rafMerlin ? 150 : 140));
         SetAngle("NeedleOilTemp" + side, Linear(sim.EngineOilAt(index), 0, 120));
