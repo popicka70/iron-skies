@@ -3549,39 +3549,53 @@ public partial class Main : Node3D
         bool allBanditsDown = EnemiesDown() == _enemies.Count && _enemies.Count > 0;
         bool allBombersDown = _bombers.Count > 0 && BombersDown() == _bombers.Count;
         bool missionOver = _mission is { Active: false };
+        bool showCrashBanner = _sim.Crashed && !IsAutomatedOrHeadlessRun();
         bool takeoffPrompt = HudMessagePolicy.ShouldShowTakeoffPrompt(
             _hudVisible, _replaying, _sim.Telemetry.OnGround, _tick);
         _message.Visible = HudMessagePolicy.ShouldShowBanner(
-            _hudVisible, _playerDown, allBanditsDown, allBombersDown, missionOver,
+            _hudVisible, _playerDown || showCrashBanner, allBanditsDown, allBombersDown, missionOver,
             _replaying, _sim.Telemetry.OnGround, _tick);
         AccessibilityPalette palette = GameSettings.CurrentPalette;
-        if (_mission is { Failed: true })
+        if (showCrashBanner)
         {
+            _message.Size = new Vector2(560.0f, 84.0f);
+            _message.Position = new Vector2(viewport.X * 0.5f - 280.0f, viewport.Y * 0.34f);
+            _message.Text = FormatCrashBanner(_sim.CrashCause);
+            _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Danger));
+        }
+        else if (_mission is { Failed: true })
+        {
+            _message.Size = new Vector2(420.0f, 44.0f);
             _message.Text = LocalizationService.Tr("hud.banner.mission_failed");
             _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Danger));
         }
         else if (_mission is { Complete: true })
         {
+            _message.Size = new Vector2(420.0f, 44.0f);
             _message.Text = LocalizationService.Tr("hud.banner.mission_complete", _mission.ElapsedText());
             _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Friendly));
         }
-        else if (!_replaying && _sim.Telemetry.OnGround && _tick > 30)
-        {
-            _message.Text = LocalizationService.Tr("hud.banner.takeoff_prompt");
-            _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Caution));
-        }
         else if (_playerDown)
         {
+            _message.Size = new Vector2(420.0f, 44.0f);
             _message.Text = LocalizationService.Tr("hud.banner.shot_down_resetting");
             _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Danger));
         }
+        else if (!_replaying && _sim.Telemetry.OnGround && _tick > 30)
+        {
+            _message.Size = new Vector2(420.0f, 44.0f);
+            _message.Text = LocalizationService.Tr("hud.banner.takeoff_prompt");
+            _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Caution));
+        }
         else if (allBombersDown)
         {
+            _message.Size = new Vector2(420.0f, 44.0f);
             _message.Text = LocalizationService.Tr("hud.banner.bombers_down");
             _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Friendly));
         }
         else if (allBanditsDown)
         {
+            _message.Size = new Vector2(420.0f, 44.0f);
             _message.Text = LocalizationService.Tr("hud.banner.all_bandits_down");
             _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Friendly));
         }
@@ -3598,6 +3612,29 @@ public partial class Main : Node3D
             else
                 CaptureScreenshot(_screenshotPath, quit: !_traversalTest);
         }
+    }
+
+    private bool IsAutomatedOrHeadlessRun() =>
+        DisplayServer.GetName() == "headless"
+        || _takeoffTest || _missionTest || _strikeTest || _formationTest
+        || _gunnerTest || _destructionTest || _damageTest || _warmupTest
+        || _structuresTest || _forestsTest || _traversalTest
+        || _benchmarkMode || _replaying || _perfBox || _mapEditorSmoke
+        || _milanRoute || _globeProfileFrames is not null
+        || HasUserFlag("--trim-test");
+
+    private static string FormatCrashBanner(CrashCause cause)
+    {
+        string title = cause switch
+        {
+            CrashCause.Terrain => "TERRAIN IMPACT",
+            CrashCause.GearCollapse => "GEAR COLLAPSE",
+            CrashCause.Water => "WATER IMPACT",
+            CrashCause.Structure => "STRUCTURE IMPACT",
+            CrashCause.ForestCanopy => "FOREST IMPACT",
+            _ => "AIRCRAFT CRASHED",
+        };
+        return $"{title}\n[R] Restart   [TAB] Debrief";
     }
 
     private static bool HasUserFlag(string name)
@@ -7138,6 +7175,43 @@ public partial class Main : Node3D
         {
             _sim.SetGearAndFlaps(0.0, 0.0);
         }
+
+        double initFlapTarget = scenarioApproach is { } approachFlapInit ? approachFlapInit.Flaps : 0.0;
+        double initGearTarget = scenarioApproach is { } approachGearInit
+            ? approachGearInit.GearDown
+            : airborne ? 0.0 : 1.0;
+        const double initRadiator = 0.5;
+        const double initMixture = 0.85;
+        bool autoTrimEligible = airborne
+            && !_takeoffTest && !_missionTest && !_strikeTest && !_formationTest
+            && !_gunnerTest && !_destructionTest && !_damageTest && !_warmupTest
+            && !_structuresTest && !_forestsTest && !_traversalTest
+            && !_benchmarkMode && !_replaying && !_perfBox && !_mapEditorSmoke
+            && !_milanRoute && _globeProfileFrames is null
+            && _demoControls is null
+            && string.IsNullOrEmpty(_demoAudioSequence)
+            && !HasUserFlag("--trim-test");
+        AirborneTrimResult? autoTrimResult = null;
+        if (autoTrimEligible)
+        {
+            double glideslopeRad = scenarioApproach.HasValue
+                ? SingleMissionScenarioModel.ApproachGlideslopeRad
+                : 0.0;
+            AirborneTrimResult settled = AirborneSpawnTrimmer.SolveAndSettle(
+                _sim,
+                spawnHeading,
+                spawnSpeed,
+                glideslopeRad,
+                initGearTarget,
+                initFlapTarget,
+                initMixture,
+                initRadiator);
+            autoTrimResult = settled;
+            _globeFlight?.ResetPoseFromGrid(_sim.State);
+            _autopilotTrueHeading = _globeFlight?.TrueHeading ?? 0.0;
+            GD.Print(FormattableString.Invariant(
+                $"[auto-trim] thr={settled.Throttle:F3} elevTrim={settled.TrimElevator:F3} ailTrim={settled.TrimAileron:F3} rudTrim={settled.TrimRudder:F3} alpha={settled.AlphaRad / DeterministicMath.DegToRad:F2}deg"));
+        }
         _demoAudioElapsed = 0.0;
         _demoAudioStarted = false;
         _demoAudioShutdownFired = false;
@@ -7260,9 +7334,11 @@ public partial class Main : Node3D
         {
             CreatePerfEscorts();
         }
-        _throttle = scenarioApproach is { } approachControls
-            ? approachControls.Throttle
-            : airborne ? 0.75 : 0.0;
+        _throttle = autoTrimResult is { } autoTrimSolved
+            ? autoTrimSolved.Throttle
+            : scenarioApproach is { } approachControls
+                ? approachControls.Throttle
+                : airborne ? 0.75 : 0.0;
         _traversalModel.Reset();
         _traversalLastTimestamp = 0;
         _traversalWarmupFrames = 0;
@@ -7276,16 +7352,14 @@ public partial class Main : Node3D
         _brake = 0.0;
         _brakeLeft = 0.0;
         _brakeRight = 0.0;
-        _radiator = 0.5;
-        _mixture = 0.85;
+        _radiator = initRadiator;
+        _mixture = initMixture;
         _prevSuperchargerKey = false;
-        _flapTarget = scenarioApproach is { } approachFlap ? approachFlap.Flaps : 0.0;
-        _gearTarget = scenarioApproach is { } approachGear
-            ? approachGear.GearDown
-            : airborne ? 0.0 : 1.0;
-        _trimElevator = 0.0;
-        _trimAileron = 0.0;
-        _trimRudder = 0.0;
+        _flapTarget = initFlapTarget;
+        _gearTarget = initGearTarget;
+        _trimElevator = autoTrimResult?.TrimElevator ?? 0.0;
+        _trimAileron = autoTrimResult?.TrimAileron ?? 0.0;
+        _trimRudder = autoTrimResult?.TrimRudder ?? 0.0;
         _elevator = 0.0;
         _aileron = 0.0;
         _rudder = 0.0;
@@ -7294,7 +7368,10 @@ public partial class Main : Node3D
             Flaps: _flapTarget,
             GearDown: _gearTarget,
             Radiator: _radiator,
-            Mixture: _mixture);
+            Mixture: _mixture,
+            TrimElevator: _trimElevator,
+            TrimAileron: _trimAileron,
+            TrimRudder: _trimRudder);
         _enginePanel.Bind(_definition);
         _enginePanel.SyncFrom(
             _sim, in _lastPlayerControls, GameSettings.HudScale, GetViewport().GetVisibleRect().Size);

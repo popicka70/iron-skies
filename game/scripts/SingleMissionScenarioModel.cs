@@ -80,14 +80,18 @@ public static class SingleMissionScenarioModel
     public const string DefaultKey = "free-flight";
     public const double StandardGravityMs2 = 9.80665;
     public const double SeaLevelAirDensityKgM3 = 1.225;
-    public const double ApproachDistanceMeters = 3000.0;
-    public const double ApproachAltitudeAglMeters = 230.0;
+    public const double ApproachDistanceMeters = 6500.0;
+    public const double ApproachAltitudeAglMeters = 430.0;
     public const double ApproachFlaps = 0.5;
     public const double ApproachGearDown = 1.0;
-    public const double ApproachThrottle = 0.48;
-    public const double ApproachSpeedFactor = 1.30;
-    public const double MinApproachSpeedMs = 48.0;
-    public const double MaxApproachSpeedMs = 72.0;
+    public const double ApproachThrottle = 0.45;
+    public const double ApproachSpeedFactor = 1.35;
+    public const double MinApproachSpeedMs = 50.0;
+    public const double MaxApproachSpeedMs = 76.0;
+
+    /// <summary>Default stabilized final-approach flight-path angle in radians (~ −3.8°).</summary>
+    public static double ApproachGlideslopeRad =>
+        -DeterministicMath.Atan2(ApproachAltitudeAglMeters, ApproachDistanceMeters);
 
     private static readonly ScenarioAlternative[] StandardAirfieldAlternatives =
     {
@@ -141,12 +145,12 @@ public static class SingleMissionScenarioModel
             Id: SingleMissionScenarioId.Approach,
             Key: "approach",
             DisplayName: "Airfield Approach",
-            Summary: "3.0 km final approach at 230 m AGL, gear down, approach flaps, aligned with runway",
+            Summary: "6.5 km final approach at 430 m AGL, gear down, approach flaps, aligned with runway",
             LaunchMission: "",
             AirborneOverride: true,
             ForceOnGround: false,
             AltitudeAglMeters: ApproachAltitudeAglMeters,
-            CruiseSpeedMs: 55.0,
+            CruiseSpeedMs: 58.0,
             UseApproachGeometry: true,
             DefaultBandits: 0,
             DefaultWingmen: 0,
@@ -390,15 +394,97 @@ public static class SingleMissionScenarioModel
     }
 
     /// <summary>
+    /// Computes the minimum approach airspeed (m/s) at which the aircraft's elevator trim
+    /// retains nose-up authority with flaps and gear deployed (no trim saturation).
+    /// Deterministic and zero-allocation.
+    /// </summary>
+    private static double ComputeTrimmableApproachFloorMs(
+        AircraftDefinition definition,
+        double flaps = ApproachFlaps,
+        double gear = ApproachGearDown)
+    {
+        if (!definition.Trim.Elevator
+            || definition.CmElevatorPerRad <= 0.0
+            || definition.TrimElevatorAuthority <= 0.0)
+        {
+            return 0.0;
+        }
+
+        double clampedFlaps = DeterministicMath.Clamp(flaps, 0.0, 1.0);
+        double clampedGear = DeterministicMath.Clamp(gear, 0.0, 1.0);
+        double elevAtTrim = DeterministicMath.Clamp(
+            0.90 * definition.TrimElevatorAuthority + definition.FixedElevatorTabBias,
+            -1.0,
+            1.0);
+
+        double lo = 0.0;
+        double hi = DeterministicMath.Max(0.08, definition.AlphaStallRad * 0.85);
+        double cmLo = AeroModel.PitchMomentCoefficient(
+            definition, lo, elevAtTrim, 0.0, 0.0, 0.0, clampedFlaps, clampedGear);
+        if (!double.IsFinite(cmLo) || cmLo <= 0.0)
+        {
+            return 0.0;
+        }
+
+        double cmHi = AeroModel.PitchMomentCoefficient(
+            definition, hi, elevAtTrim, 0.0, 0.0, 0.0, clampedFlaps, clampedGear);
+        double alphaTrim;
+        if (double.IsFinite(cmHi) && cmHi >= 0.0)
+        {
+            alphaTrim = hi;
+        }
+        else
+        {
+            for (int i = 0; i < 12; i++)
+            {
+                double mid = 0.5 * (lo + hi);
+                double cmMid = AeroModel.PitchMomentCoefficient(
+                    definition, mid, elevAtTrim, 0.0, 0.0, 0.0, clampedFlaps, clampedGear);
+                if (cmMid >= 0.0)
+                {
+                    lo = mid;
+                }
+                else
+                {
+                    hi = mid;
+                }
+            }
+
+            alphaTrim = lo;
+        }
+
+        double clTrim = AeroModel.LiftCoefficient(definition, alphaTrim, elevAtTrim, clampedFlaps);
+        if (!double.IsFinite(clTrim) || clTrim < 0.3)
+        {
+            return 0.0;
+        }
+
+        double massKg = double.IsFinite(definition.MassKg) && definition.MassKg > 100.0
+            ? definition.MassKg
+            : 3400.0;
+        double wingAreaM2 = double.IsFinite(definition.WingAreaM2) && definition.WingAreaM2 > 1.0
+            ? definition.WingAreaM2
+            : 22.5;
+        // Use 430 m AGL density (~1.175 kg/m³) so approach trim stays unsaturated at spawn altitude.
+        const double approachDensityKgM3 = 1.175;
+        double vSq = (2.0 * massKg * StandardGravityMs2)
+            / (approachDensityKgM3 * wingAreaM2 * clTrim);
+        return DeterministicMath.Sqrt(vSq);
+    }
+
+    /// <summary>
     /// Computes the stabilized final-approach spawn airspeed (m/s) for <paramref name="definition"/>:
-    /// <c>1.30 × V_stall(flaps=0.5)</c>, clamped safely to <c>[48, 72] m/s</c>.
+    /// <c>max(1.35 × V_stall(flaps=0.5), V_trim_floor)</c>, clamped safely to <c>[50, 76] m/s</c>.
     /// Deterministic and zero-allocation.
     /// </summary>
     public static double ComputeApproachSpeedMs(AircraftDefinition definition)
     {
         double stallMs = ComputeFlappedStallSpeedMs(definition, ApproachFlaps);
+        double trimFloorMs = ComputeTrimmableApproachFloorMs(
+            definition, ApproachFlaps, ApproachGearDown);
+        double targetMs = DeterministicMath.Max(stallMs * ApproachSpeedFactor, trimFloorMs);
         return DeterministicMath.Clamp(
-            stallMs * ApproachSpeedFactor,
+            targetMs,
             MinApproachSpeedMs,
             MaxApproachSpeedMs);
     }

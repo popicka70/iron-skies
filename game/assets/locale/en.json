@@ -68,7 +68,7 @@
     "single.scenario.takeoff.name": "Take-off",
     "single.scenario.takeoff.summary": "Parked on runway threshold, gear down, clear skies — ready for takeoff roll",
     "single.scenario.approach.name": "Airfield Approach",
-    "single.scenario.approach.summary": "3.0 km final approach at 230 m AGL, gear down, approach flaps, aligned with runway",
+    "single.scenario.approach.summary": "6.5 km final approach at 430 m AGL, gear down, approach flaps, aligned with runway",
     "single.scenario.bomber-intercept.name": "Bomber Intercept",
     "single.scenario.bomber-intercept.summary": "Airborne at 2,200 m AGL — intercept 3 approaching enemy bombers with escort & wingmen",
     "single.scenario.fighter-sweep.name": "Fighter Sweep (2v2)",
