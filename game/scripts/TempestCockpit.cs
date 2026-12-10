@@ -17,18 +17,21 @@ internal sealed class TempestCockpit : IHeroCockpit
     private readonly ShaderMaterial _horizon;
     private readonly Vector3 _slipCenter;
     private readonly SpitfireCockpit.CockpitLightingRig _lightingRig;
+    private readonly SpitfireCockpit.CanopyWeatherRig _weatherRig;
 
     private TempestCockpit(
         Node3D root,
         Dictionary<string, Node3D> moving,
         ShaderMaterial horizon,
-        SpitfireCockpit.CockpitLightingRig lightingRig)
+        SpitfireCockpit.CockpitLightingRig lightingRig,
+        SpitfireCockpit.CanopyWeatherRig weatherRig)
     {
         Root = root;
         _moving = moving;
         _horizon = horizon;
         _slipCenter = moving["SlipBall"].Position;
         _lightingRig = lightingRig;
+        _weatherRig = weatherRig;
     }
 
     public Node3D Root { get; }
@@ -79,12 +82,16 @@ internal sealed class TempestCockpit : IHeroCockpit
         horizonMesh.MaterialOverride = horizon;
         horizonMesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         Shader passiveGlass = GD.Load<Shader>("res://assets/shaders/cockpit_passive_glass.gdshader");
-        FighterCockpit.SetPassiveGlazing(hood, passiveGlass, 0.016f, 0);
-        FighterCockpit.SetPassiveGlazing(armour, passiveGlass, 0.045f, 1);
+        // Exterior-facing canopy panes only (ReflectorPane and GaugeGlazing stay strictly dry).
+        var weatherGlassList = new List<ShaderMaterial>(3)
+        {
+            FighterCockpit.SetPassiveGlazing(hood, passiveGlass, 0.016f, 0),
+            FighterCockpit.SetPassiveGlazing(armour, passiveGlass, 0.045f, 1),
+        };
         SpitfireCockpit.SetGlass(reflector, 0.045f, true, 2, gyroPattern: true);
         if (root.FindChild("QuarterPanes", true, false) is MeshInstance3D quarter)
         {
-            FighterCockpit.SetPassiveGlazing(quarter, passiveGlass, 0.019f, 0);
+            weatherGlassList.Add(FighterCockpit.SetPassiveGlazing(quarter, passiveGlass, 0.019f, 0));
         }
         if (root.FindChild("GaugeGlazing", true, false) is MeshInstance3D gauges)
         {
@@ -98,7 +105,13 @@ internal sealed class TempestCockpit : IHeroCockpit
         root.Name = "CockpitInteriorHero";
         parent.AddChild(root);
         GD.Print("[cockpit] Tempest V 3D panel active");
-        return new TempestCockpit(root, moving, horizon, lightingRig);
+        (float eyeX, float eyeY, float eyeZ) = SpitfireCockpitMotionModel.GetHeroPilotEyeDatum("tempest-v");
+        return new TempestCockpit(
+            root, moving, horizon, lightingRig,
+            new SpitfireCockpit.CanopyWeatherRig(
+                weatherGlassList.ToArray(),
+                new Vector3(eyeX, eyeY, eyeZ),
+                updatePassiveLightColor: true));
     }
 
     public void SyncAtmosphere() =>
@@ -107,6 +120,7 @@ internal sealed class TempestCockpit : IHeroCockpit
     public void UpdateFrom(AircraftSimulator sim, double? trueHeadingDegrees)
     {
         _lightingRig.Update(World.SkyAtmosphereModel.Current.SunElevationDegrees);
+        _weatherRig.Update(sim);
         // Use dynamic pressure rather than true airspeed; no pitot compressibility or instrument error.
         SetAngle("NeedleAirspeed", AirspeedAngle(
             Math.Sqrt(2.0 * sim.Telemetry.DynamicPressurePa / Isa.SeaLevelDensityKgM3) * 2.23693629));

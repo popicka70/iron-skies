@@ -49,6 +49,7 @@ internal sealed class SpitfireCockpit : IHeroCockpit
     private readonly SubViewport? _mirrorViewport;
     private readonly Camera3D? _mirrorCamera;
     private readonly CockpitLightingRig _lightingRig;
+    private readonly CanopyWeatherRig _weatherRig;
     private readonly ShaderMaterial[] _canopyGlassMaterials;
     private int _lastCanopyAtmosphereRevision;
     private int _lastGearLampState = -1;
@@ -79,6 +80,7 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         SubViewport? mirrorViewport,
         Camera3D? mirrorCamera,
         CockpitLightingRig lightingRig,
+        CanopyWeatherRig weatherRig,
         ShaderMaterial[] canopyGlassMaterials)
     {
         Root = root;
@@ -108,6 +110,7 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         _mirrorViewport = mirrorViewport;
         _mirrorCamera = mirrorCamera;
         _lightingRig = lightingRig;
+        _weatherRig = weatherRig;
         _canopyGlassMaterials = canopyGlassMaterials;
         _lastCanopyAtmosphereRevision = World.SkyAtmosphereModel.CurrentRevision;
     }
@@ -160,15 +163,17 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         horizonMesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         Texture2D? localRefl = ResourceLoader.Load<Texture2D>(
             "res://assets/aircraft/spitfire-mk9/model/textures/spitfire_canopy_refl_int.png");
-        var canopyGlassList = new List<ShaderMaterial>(5)
-        {
-            SetSpitfireShowcaseGlass(hood, baseOpacity: 0.010f, fresnelGain: 0.32f, envRefl: 0.48f, roughness: 0.036f, edgeStrength: 0.0f, grimeStrength: 0.014f, reflector: false, priority: 0, localRefl: localRefl, localReflStrength: 0.90f),
-            SetSpitfireShowcaseGlass(armour, baseOpacity: 0.014f, fresnelGain: 0.34f, envRefl: 0.40f, roughness: 0.028f, edgeStrength: 0.32f, grimeStrength: 0.010f, reflector: false, priority: 1, localRefl: localRefl, localReflStrength: 0.55f),
-            SetSpitfireShowcaseGlass(reflector, baseOpacity: 0.004f, fresnelGain: 0.055f, envRefl: 0.14f, roughness: 0.020f, edgeStrength: 0.36f, grimeStrength: 0.0f, reflector: true, priority: 2, localRefl: null, localReflStrength: 0.0f),
-        };
+        ShaderMaterial hoodMat = SetSpitfireShowcaseGlass(hood, baseOpacity: 0.010f, fresnelGain: 0.32f, envRefl: 0.48f, roughness: 0.036f, edgeStrength: 0.0f, grimeStrength: 0.014f, reflector: false, priority: 0, localRefl: localRefl, localReflStrength: 0.90f);
+        ShaderMaterial armourMat = SetSpitfireShowcaseGlass(armour, baseOpacity: 0.014f, fresnelGain: 0.34f, envRefl: 0.40f, roughness: 0.028f, edgeStrength: 0.32f, grimeStrength: 0.010f, reflector: false, priority: 1, localRefl: localRefl, localReflStrength: 0.55f);
+        ShaderMaterial reflectorMat = SetSpitfireShowcaseGlass(reflector, baseOpacity: 0.004f, fresnelGain: 0.055f, envRefl: 0.14f, roughness: 0.020f, edgeStrength: 0.36f, grimeStrength: 0.0f, reflector: true, priority: 2, localRefl: null, localReflStrength: 0.0f);
+        var canopyGlassList = new List<ShaderMaterial>(5) { hoodMat, armourMat, reflectorMat };
+        // Exterior-facing canopy panes only (ReflectorPane and interior GaugeGlazing stay strictly dry).
+        var weatherGlassList = new List<ShaderMaterial>(3) { hoodMat, armourMat };
         if (root.FindChild("QuarterPanes", true, false) is MeshInstance3D quarter)
         {
-            canopyGlassList.Add(SetSpitfireShowcaseGlass(quarter, baseOpacity: 0.012f, fresnelGain: 0.34f, envRefl: 0.52f, roughness: 0.040f, edgeStrength: 0.0f, grimeStrength: 0.018f, reflector: false, priority: 0, localRefl: localRefl, localReflStrength: 0.92f));
+            ShaderMaterial quarterMat = SetSpitfireShowcaseGlass(quarter, baseOpacity: 0.012f, fresnelGain: 0.34f, envRefl: 0.52f, roughness: 0.040f, edgeStrength: 0.0f, grimeStrength: 0.018f, reflector: false, priority: 0, localRefl: localRefl, localReflStrength: 0.92f);
+            canopyGlassList.Add(quarterMat);
+            weatherGlassList.Add(quarterMat);
         }
         if (root.FindChild("GaugeGlazing", true, false) is MeshInstance3D gauges)
         {
@@ -199,6 +204,7 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         root.Name = "CockpitInteriorHero";
         parent.AddChild(root);
         GD.Print("[cockpit] Spitfire LF IX 3D panel active");
+        (float eyeX, float eyeY, float eyeZ) = SpitfireCockpitMotionModel.GetHeroPilotEyeDatum("spitfire-mk9");
         return new SpitfireCockpit(
             root, moving, horizon,
             hood, hoodFrame,
@@ -210,6 +216,10 @@ internal sealed class SpitfireCockpit : IHeroCockpit
             gearUpLampMat, gearDownLampMat,
             mirrorViewport, mirrorCamera,
             lightingRig,
+            new CanopyWeatherRig(
+                weatherGlassList.ToArray(),
+                new Vector3(eyeX, eyeY, eyeZ),
+                updatePassiveLightColor: false),
             canopyGlassList.ToArray());
     }
 
@@ -419,6 +429,122 @@ internal sealed class SpitfireCockpit : IHeroCockpit
             if (_reflectorMesh is not null && _reflectorMesh.Visible)
             {
                 _reflectorMesh.Transparency = state.ReflectorTransparency;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Zero-allocation binder driving canopy raindrop, slipstream streak, and peripheral
+    /// cold-altitude/snowstorm frost uniforms across exterior-facing glazing panes
+    /// (<c>HoodPane</c>, <c>ArmourPane</c>, <c>QuarterPanes</c>). Strictly skips updates
+    /// when dry so clear/midday and Gallery views incur zero shader churn.
+    /// </summary>
+    internal sealed class CanopyWeatherRig
+    {
+        private static readonly StringName ParamWeatherRain = new("weather_rain");
+        private static readonly StringName ParamWeatherStretch = new("weather_stretch");
+        private static readonly StringName ParamWeatherFrost = new("weather_frost");
+        private static readonly StringName ParamWeatherFlash = new("weather_flash");
+        private static readonly StringName ParamWeatherTime = new("weather_time");
+        private static readonly StringName ParamWeatherEyeRef = new("weather_eye_ref");
+        private static readonly StringName ParamWeatherLightColor = new("weather_light_color");
+
+        private readonly ShaderMaterial[] _materials;
+        private readonly bool _updatePassiveLightColor;
+        private bool _wasDry = true;
+        private float _flowPhase;
+        private double _lastPrecipElapsedSec;
+        private bool _hasLastPrecipElapsed;
+        private int _lastAtmoRevision = -1;
+
+        public CanopyWeatherRig(ShaderMaterial[] materials, Vector3 eyeRef, bool updatePassiveLightColor)
+        {
+            _materials = materials;
+            _updatePassiveLightColor = updatePassiveLightColor;
+            for (int i = 0; i < _materials.Length; i++)
+            {
+                _materials[i].SetShaderParameter(ParamWeatherEyeRef, eyeRef);
+            }
+        }
+
+        public void Update(AircraftSimulator sim)
+        {
+            if (_materials.Length == 0)
+            {
+                return;
+            }
+
+            World.PrecipitationController.PrecipitationSnapshot precip = World.PrecipitationController.Current;
+            double iasMs = Math.Sqrt(Math.Max(0.0, 2.0 * sim.Telemetry.DynamicPressurePa / Isa.SeaLevelDensityKgM3));
+            CanopyWeatherFxModel.CanopyWeatherSample sample = CanopyWeatherFxModel.Compute(
+                precip.RainIntensity,
+                precip.SnowIntensity,
+                precip.LightningFlash,
+                iasMs,
+                sim.State.AltitudeMeters,
+                precip.ElapsedTimeSec);
+
+            if (!sample.AnyActive)
+            {
+                _hasLastPrecipElapsed = false;
+                if (_wasDry)
+                {
+                    return;
+                }
+
+                _wasDry = true;
+                ApplyUniforms(0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+                return;
+            }
+
+            double dt = 0.0;
+            if (_hasLastPrecipElapsed && precip.ElapsedTimeSec >= _lastPrecipElapsedSec)
+            {
+                dt = Math.Clamp(precip.ElapsedTimeSec - _lastPrecipElapsedSec, 0.0, 0.1);
+            }
+
+            _lastPrecipElapsedSec = precip.ElapsedTimeSec;
+            _hasLastPrecipElapsed = true;
+            _flowPhase = CanopyWeatherFxModel.AdvanceFlowPhase(_flowPhase, dt, iasMs, sample.RainStrength);
+
+            if (_updatePassiveLightColor)
+            {
+                int rev = World.SkyAtmosphereModel.CurrentRevision;
+                if (_lastAtmoRevision != rev)
+                {
+                    _lastAtmoRevision = rev;
+                    World.SkyAtmosphereState atm = World.SkyAtmosphereModel.Current;
+                    float nightDim = Mathf.Lerp(1.0f, 0.24f, atm.NightFactor);
+                    Color wxLight = new(
+                        Mathf.Clamp((atm.SkyHorizonColor.R * 0.72f + atm.SunDiscColor.R * 0.28f) * nightDim, 0.08f, 1.15f),
+                        Mathf.Clamp((atm.SkyHorizonColor.G * 0.72f + atm.SunDiscColor.G * 0.28f) * nightDim, 0.09f, 1.15f),
+                        Mathf.Clamp((atm.SkyHorizonColor.B * 0.72f + atm.SunDiscColor.B * 0.28f) * nightDim, 0.12f, 1.20f));
+                    for (int i = 0; i < _materials.Length; i++)
+                    {
+                        _materials[i].SetShaderParameter(ParamWeatherLightColor, wxLight);
+                    }
+                }
+            }
+
+            _wasDry = false;
+            ApplyUniforms(
+                sample.RainStrength,
+                sample.SlipstreamStretch,
+                sample.FrostRimeStrength,
+                sample.LightningGlint,
+                _flowPhase);
+        }
+
+        private void ApplyUniforms(float rain, float stretch, float frost, float flash, float time)
+        {
+            for (int i = 0; i < _materials.Length; i++)
+            {
+                ShaderMaterial mat = _materials[i];
+                mat.SetShaderParameter(ParamWeatherRain, rain);
+                mat.SetShaderParameter(ParamWeatherStretch, stretch);
+                mat.SetShaderParameter(ParamWeatherFrost, frost);
+                mat.SetShaderParameter(ParamWeatherFlash, flash);
+                mat.SetShaderParameter(ParamWeatherTime, time);
             }
         }
     }
@@ -890,6 +1016,7 @@ internal sealed class SpitfireCockpit : IHeroCockpit
     public void UpdateFrom(AircraftSimulator sim, double delta, Controls controls, double? trueHeadingDegrees)
     {
         _lightingRig.Update(World.SkyAtmosphereModel.Current.SunElevationDegrees);
+        _weatherRig.Update(sim);
         int atmoRev = World.SkyAtmosphereModel.CurrentRevision;
         if (_lastCanopyAtmosphereRevision != atmoRev)
         {
