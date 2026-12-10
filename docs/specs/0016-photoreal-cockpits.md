@@ -972,3 +972,22 @@ come from the sun, and the dials do not emit light.
   (`−0.054 ms`), well inside `<= +0.15 ms`. Visual proofs saved in
   `docs/media/cockpits/fleet-fx-compare/` (`01-b17g-contrails.jpg`, `02-me262-contrails.jpg`,
   `03-p51d-vortices-fire.jpg`, `04-lancaster-cockpit-life.jpg`).
+- 2026-12-10 — `feature/0016-fleet-cockpit-night-lighting` — rolled out historically authentic
+  **fleet-wide night cockpit illumination** across all 26 hero cockpits and fixed the
+  multi-engine/bomber/jet sky-bounce & flood placement bug (`SpitfireCockpitMotionModel.cs`,
+  `SpitfireCockpit.cs`, `FighterCockpit.cs`, `cockpit_horizon.gdshader`): anchored both
+  `bounce` and `flood` lights to each `Fit`'s actual pilot eye datum (`<= 0.45 m` across all 26
+  types) with widened `2.60–3.20 m` radii on side-by-side multi-engine/bomber flight decks while
+  keeping single-seat fighters at midday (`>= +5°`) 100% invariant; replaced the `0°` step with a
+  C1 monotonic `+5° → −6°` twilight-to-night ramp; added distinct RAF (crimson-red flood + pale
+  green-white radium), USAAF (warm amber-red flood + yellow-green fluorescent), and Luftwaffe
+  (cool UV-violet/slate *Schwarzlicht* flood + pale-green *Leuchtfarbe*) palettes with zero-bloom
+  self-illuminated dial markings, pointers, and horizon-ball markings plus night reflector-sight
+  dimming (0 B steady-state allocations). Verified with 6 new unit tests in
+  `CockpitNightLightingTests.cs` (`1,999/1,999` .NET tests, `633/633` Python tests, `licenses`
+  PASS, `destruction` `DF8418CF94B7A721`, 4 take-off goldens OK, 3 cockpit smoke tests PASS).
+  3-run `--globe-profile` 1280×720 night cockpit median `p50` delta: `spitfire-mk9`
+  `1.327 → 1.358 ms` (`+0.031 ms`), `lancaster-b1` `1.121 → 1.010 ms` (`−0.111 ms`), both
+  within `<= +0.15 ms`. Visual proofs saved in `docs/media/cockpits/night-lighting/`
+  (`01-spitfire-mk9-night.jpg`, `02-bf110-g4-night.jpg`, `03-p51d-25-night.jpg`,
+  `04-lancaster-b1-night.jpg`).

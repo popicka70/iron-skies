@@ -318,55 +318,214 @@ internal sealed class SpitfireCockpit : IHeroCockpit
 
     internal sealed class CockpitLightingRig
     {
+        private static readonly StringName HorizonNightColorParam = new("night_lume_color");
+        private static readonly StringName HorizonNightEnergyParam = new("night_lume_energy");
+
         private readonly OmniLight3D _bounceLight;
         private readonly OmniLight3D _floodLight;
-        private readonly Color _dayBounceColor;
+        private readonly SpitfireCockpitMotionModel.NightRgb _dayBounceColor;
         private readonly float _dayBounceEnergy;
+        private readonly float _floodEnergyScale;
+        private readonly SpitfireCockpitMotionModel.CockpitNightLightingProfile _profile;
+        private readonly StandardMaterial3D[] _dialMaterials;
+        private readonly StandardMaterial3D[] _needleMaterials;
+        private readonly ShaderMaterial? _horizonMaterial;
+        private readonly MeshInstance3D? _reflectorMesh;
         private float _lastSunElevation = float.NaN;
 
         public CockpitLightingRig(
             OmniLight3D bounceLight,
             OmniLight3D floodLight,
             Color dayBounceColor,
-            float dayBounceEnergy)
+            float dayBounceEnergy,
+            SpitfireCockpitMotionModel.CockpitNightLightingProfile profile,
+            float floodEnergyScale,
+            StandardMaterial3D[] dialMaterials,
+            StandardMaterial3D[] needleMaterials,
+            ShaderMaterial? horizonMaterial,
+            MeshInstance3D? reflectorMesh)
         {
             _bounceLight = bounceLight;
             _floodLight = floodLight;
-            _dayBounceColor = dayBounceColor;
+            _dayBounceColor = new SpitfireCockpitMotionModel.NightRgb(dayBounceColor.R, dayBounceColor.G, dayBounceColor.B);
             _dayBounceEnergy = dayBounceEnergy;
+            _floodEnergyScale = floodEnergyScale;
+            _profile = profile;
+            _dialMaterials = dialMaterials;
+            _needleMaterials = needleMaterials;
+            _horizonMaterial = horizonMaterial;
+            _reflectorMesh = reflectorMesh;
             Update(World.SkyAtmosphereModel.Current.SunElevationDegrees);
         }
 
         public void Update(float sunElevationDegrees)
         {
             if (float.IsFinite(_lastSunElevation)
-                && MathF.Abs(sunElevationDegrees - _lastSunElevation) < 0.25f)
+                && MathF.Abs(sunElevationDegrees - _lastSunElevation) < 0.15f)
             {
                 return;
             }
 
             _lastSunElevation = sunElevationDegrees;
-            if (sunElevationDegrees > 0.0f)
+            SpitfireCockpitMotionModel.CockpitNightLightingState state =
+                SpitfireCockpitMotionModel.EvaluateNightLighting(
+                    in _profile,
+                    sunElevationDegrees,
+                    _dayBounceColor,
+                    _dayBounceEnergy,
+                    _floodEnergyScale);
+
+            _bounceLight.LightColor = new Color(state.BounceColor.R, state.BounceColor.G, state.BounceColor.B);
+            _bounceLight.LightEnergy = state.BounceEnergy;
+            _floodLight.Visible = state.FloodVisible;
+            _floodLight.LightColor = new Color(state.FloodColor.R, state.FloodColor.G, state.FloodColor.B);
+            _floodLight.LightEnergy = state.FloodEnergy;
+
+            Color dialColor = new(state.DialLumeColor.R, state.DialLumeColor.G, state.DialLumeColor.B);
+            for (int i = 0; i < _dialMaterials.Length; i++)
             {
-                _bounceLight.LightColor = _dayBounceColor;
-                _bounceLight.LightEnergy = _dayBounceEnergy;
-                _floodLight.Visible = false;
-                _floodLight.LightEnergy = 0.0f;
-                return;
+                StandardMaterial3D mat = _dialMaterials[i];
+                mat.EmissionEnabled = state.LumeEnabled;
+                mat.Emission = dialColor;
+                mat.EmissionEnergyMultiplier = state.DialLumeEnergy;
             }
 
-            float nightDepth = Mathf.Clamp(-sunElevationDegrees / 6.0f, 0.25f, 1.0f);
-            _bounceLight.LightColor = _dayBounceColor.Lerp(new Color(0.28f, 0.38f, 0.58f), nightDepth);
-            _bounceLight.LightEnergy = Mathf.Max(0.05f, _dayBounceEnergy * (1.0f - 0.78f * nightDepth));
-            _floodLight.Visible = true;
-            _floodLight.LightColor = new Color(0.68f, 0.94f, 0.70f);
-            _floodLight.LightEnergy = 0.52f * nightDepth;
+            Color needleColor = new(state.NeedleLumeColor.R, state.NeedleLumeColor.G, state.NeedleLumeColor.B);
+            for (int i = 0; i < _needleMaterials.Length; i++)
+            {
+                StandardMaterial3D mat = _needleMaterials[i];
+                mat.EmissionEnabled = state.LumeEnabled;
+                mat.Emission = needleColor;
+                mat.EmissionEnergyMultiplier = state.NeedleLumeEnergy;
+            }
+
+            if (_horizonMaterial is not null)
+            {
+                _horizonMaterial.SetShaderParameter(
+                    HorizonNightColorParam,
+                    new Color(state.HorizonLumeColor.R, state.HorizonLumeColor.G, state.HorizonLumeColor.B));
+                _horizonMaterial.SetShaderParameter(HorizonNightEnergyParam, state.HorizonLumeEnergy);
+            }
+
+            if (_reflectorMesh is not null && _reflectorMesh.Visible)
+            {
+                _reflectorMesh.Transparency = state.ReflectorTransparency;
+            }
         }
+    }
+
+    private readonly record struct NightLightingTargets(
+        StandardMaterial3D[] DialMaterials,
+        StandardMaterial3D[] NeedleMaterials,
+        ShaderMaterial? HorizonMaterial,
+        MeshInstance3D? ReflectorMesh);
+
+    private static bool IsIndicatorLampNode(string name) =>
+        name is "GearLampUp" or "GearLampDown"
+            or "GearUp" or "GearDownLeft" or "GearDownRight"
+            or "FlapRetracted" or "FlapTakeoff" or "FlapLanding";
+
+    private static NightLightingTargets CollectNightLightingTargets(
+        Node3D root,
+        MeshInstance3D hood,
+        MeshInstance3D armour,
+        MeshInstance3D reflector,
+        MeshInstance3D? mirrorPane)
+    {
+        var dialCopies = new Dictionary<StandardMaterial3D, StandardMaterial3D>();
+        var needleCopies = new Dictionary<StandardMaterial3D, StandardMaterial3D>();
+        ShaderMaterial? horizonMat = null;
+
+        foreach (Node node in root.FindChildren("*", "MeshInstance3D", true, false))
+        {
+            if (node is not MeshInstance3D mesh
+                || mesh == hood
+                || mesh == armour
+                || mesh == reflector
+                || mesh == mirrorPane
+                || mesh.CastShadow == GeometryInstance3D.ShadowCastingSetting.ShadowsOnly)
+            {
+                continue;
+            }
+
+            string nodeName = mesh.Name.ToString();
+            if (nodeName == "HorizonBall")
+            {
+                horizonMat = mesh.MaterialOverride as ShaderMaterial;
+                continue;
+            }
+
+            if (IsIndicatorLampNode(nodeName) || mesh.MaterialOverride is not null || mesh.Mesh is null)
+            {
+                continue;
+            }
+
+            bool isPointerNode = nodeName.StartsWith("Needle", StringComparison.Ordinal)
+                || nodeName == "SlipBall";
+            int surfaceCount = mesh.Mesh.GetSurfaceCount();
+            for (int i = 0; i < surfaceCount; i++)
+            {
+                if (mesh.GetSurfaceOverrideMaterial(i) is not null)
+                {
+                    continue;
+                }
+                if (mesh.Mesh.SurfaceGetMaterial(i) is not StandardMaterial3D sourceMat)
+                {
+                    continue;
+                }
+
+                string matName = sourceMat.ResourceName ?? string.Empty;
+                if (matName.Contains("DialAtlas", StringComparison.OrdinalIgnoreCase)
+                    && sourceMat.AlbedoTexture is not null)
+                {
+                    if (!dialCopies.TryGetValue(sourceMat, out StandardMaterial3D? copy))
+                    {
+                        copy = (StandardMaterial3D)sourceMat.Duplicate();
+                        copy.EmissionTexture = copy.AlbedoTexture;
+                        copy.EmissionOperator = BaseMaterial3D.EmissionOperatorEnum.Multiply;
+                        copy.EmissionEnabled = false;
+                        copy.EmissionEnergyMultiplier = 0.0f;
+                        dialCopies[sourceMat] = copy;
+                    }
+                    mesh.SetSurfaceOverrideMaterial(i, copy);
+                }
+                else if (isPointerNode
+                    || matName.Contains("Needle", StringComparison.OrdinalIgnoreCase)
+                    || matName.Contains("SlipBall", StringComparison.OrdinalIgnoreCase)
+                    || matName.Equals("CockpitBall", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!needleCopies.TryGetValue(sourceMat, out StandardMaterial3D? copy))
+                    {
+                        copy = (StandardMaterial3D)sourceMat.Duplicate();
+                        copy.EmissionEnabled = false;
+                        copy.EmissionEnergyMultiplier = 0.0f;
+                        needleCopies[sourceMat] = copy;
+                    }
+                    mesh.SetSurfaceOverrideMaterial(i, copy);
+                }
+            }
+        }
+
+        var dials = new StandardMaterial3D[dialCopies.Count];
+        int idx = 0;
+        foreach (StandardMaterial3D mat in dialCopies.Values)
+        {
+            dials[idx++] = mat;
+        }
+
+        var needles = new StandardMaterial3D[needleCopies.Count];
+        idx = 0;
+        foreach (StandardMaterial3D mat in needleCopies.Values)
+        {
+            needles[idx++] = mat;
+        }
+
+        return new NightLightingTargets(dials, needles, horizonMat, reflector.Visible ? reflector : null);
     }
 
     /// <summary>Spitfire-only canopy-opening diffuse sky bounce coupled to scene solar
     /// elevation so both midday and dawn read with true interior depth without emissive cheats
-    /// or black crush, plus a soft instrument flood light when sun elevation &lt;= 0 deg.</summary>
+    /// or black crush, plus historically authentic RAF red flood + radium lume from +5 deg down.</summary>
     private static CockpitLightingRig AddSpitfireSkyBounce(
         Node3D root, MeshInstance3D hood, MeshInstance3D armour, MeshInstance3D reflector,
         MeshInstance3D? mirrorPane = null)
@@ -390,40 +549,51 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         Color skyTint = middayTint.Lerp(dawnTint, lowSun);
         float dayEnergy = Mathf.Lerp(0.18f, 0.36f, lowSun);
 
+        (float eyeX, float eyeY, float eyeZ) = SpitfireCockpitMotionModel.GetHeroPilotEyeDatum("spitfire-mk9");
+        SpitfireCockpitMotionModel.CockpitLightPlacement placement =
+            SpitfireCockpitMotionModel.ComputeLightPlacement("spitfire-mk9", eyeX, eyeY, eyeZ);
+        SpitfireCockpitMotionModel.CockpitNightLightingProfile profile =
+            SpitfireCockpitMotionModel.GetNightLightingProfile("spitfire-mk9");
+
         // Positioned at chest/coaming bounce height so indirect daylight reads the vertical
         // instrument panel without blasting the underside of the overhead windscreen frame.
         var bounce = new OmniLight3D
         {
-            Position = new Vector3(0.0f, 0.58f, -0.08f),
+            Position = new Vector3(placement.BounceX, placement.BounceY, placement.BounceZ),
             LightColor = skyTint,
             LightEnergy = dayEnergy,
             LightSpecular = 0.24f,
             LightCullMask = CockpitBounceLayer,
-            OmniRange = 1.60f,
+            OmniRange = placement.BounceRange,
             OmniAttenuation = 1.30f,
         };
         root.AddChild(bounce);
 
         var flood = new OmniLight3D
         {
-            Position = new Vector3(0.0f, 0.58f, -0.18f),
-            LightColor = new Color(0.68f, 0.94f, 0.70f),
+            Position = new Vector3(placement.FloodX, placement.FloodY, placement.FloodZ),
+            LightColor = new Color(profile.FloodColor.R, profile.FloodColor.G, profile.FloodColor.B),
             LightEnergy = 0.0f,
             LightSpecular = 0.14f,
             LightCullMask = CockpitBounceLayer,
-            OmniRange = 1.65f,
-            OmniAttenuation = 1.15f,
+            OmniRange = placement.FloodRange,
+            OmniAttenuation = placement.FloodAttenuation,
             ShadowEnabled = false,
             Visible = false,
         };
         root.AddChild(flood);
 
-        return new CockpitLightingRig(bounce, flood, skyTint, dayEnergy);
+        NightLightingTargets targets = CollectNightLightingTargets(root, hood, armour, reflector, mirrorPane);
+        return new CockpitLightingRig(
+            bounce, flood, skyTint, dayEnergy, profile, placement.FloodEnergyScale,
+            targets.DialMaterials, targets.NeedleMaterials, targets.HorizonMaterial, targets.ReflectorMesh);
     }
 
     internal static CockpitLightingRig AddSkyBounce(
         Node3D root, MeshInstance3D hood, MeshInstance3D armour, MeshInstance3D reflector,
-        Vector3? floodPosition = null)
+        Vector3? floodPosition = null,
+        string? aircraftId = null,
+        Vector3? eyePosition = null)
     {
         foreach (Node node in root.FindChildren("*", "MeshInstance3D", true, false))
         {
@@ -433,36 +603,48 @@ internal sealed class SpitfireCockpit : IHeroCockpit
             }
         }
 
-        // Approximate diffuse daylight entering through the rear of the hood.
-        // Keep the small fill off the airframe and glass, and let the sun cast real shadows.
+        (float defaultEyeX, float defaultEyeY, float defaultEyeZ) =
+            SpitfireCockpitMotionModel.GetHeroPilotEyeDatum(aircraftId);
+        Vector3 eye = eyePosition ?? new Vector3(defaultEyeX, defaultEyeY, defaultEyeZ);
+        SpitfireCockpitMotionModel.CockpitLightPlacement placement =
+            SpitfireCockpitMotionModel.ComputeLightPlacement(aircraftId, eye.X, eye.Y, eye.Z);
+        SpitfireCockpitMotionModel.CockpitNightLightingProfile profile =
+            SpitfireCockpitMotionModel.GetNightLightingProfile(aircraftId);
+
+        // Approximate diffuse daylight entering through the rear of the hood, anchored to the
+        // actual flight-deck eye datum on multi-engine / bomber / jet cabins while staying
+        // invariant on single-seat fighters.
         Color dayColor = new("#dde8fd");
         const float dayEnergy = 0.20f;
         var bounce = new OmniLight3D
         {
-            Position = new Vector3(0, 0.83f, 0.17f),
+            Position = new Vector3(placement.BounceX, placement.BounceY, placement.BounceZ),
             LightColor = dayColor,
             LightEnergy = dayEnergy,
             LightSpecular = 0.0f,
             LightCullMask = CockpitBounceLayer,
-            OmniRange = 1.55f,
+            OmniRange = placement.BounceRange,
         };
         root.AddChild(bounce);
 
         var flood = new OmniLight3D
         {
-            Position = floodPosition ?? new Vector3(0.0f, 0.58f, -0.16f),
-            LightColor = new Color(0.68f, 0.94f, 0.70f),
+            Position = floodPosition ?? new Vector3(placement.FloodX, placement.FloodY, placement.FloodZ),
+            LightColor = new Color(profile.FloodColor.R, profile.FloodColor.G, profile.FloodColor.B),
             LightEnergy = 0.0f,
             LightSpecular = 0.12f,
             LightCullMask = CockpitBounceLayer,
-            OmniRange = 1.65f,
-            OmniAttenuation = 1.15f,
+            OmniRange = placement.FloodRange,
+            OmniAttenuation = placement.FloodAttenuation,
             ShadowEnabled = false,
             Visible = false,
         };
         root.AddChild(flood);
 
-        return new CockpitLightingRig(bounce, flood, dayColor, dayEnergy);
+        NightLightingTargets targets = CollectNightLightingTargets(root, hood, armour, reflector, mirrorPane: null);
+        return new CockpitLightingRig(
+            bounce, flood, dayColor, dayEnergy, profile, placement.FloodEnergyScale,
+            targets.DialMaterials, targets.NeedleMaterials, targets.HorizonMaterial, targets.ReflectorMesh);
     }
 
     /// <summary>Showcase-only optical Perspex &amp; Mk II combiner glass for Spitfire LF Mk IX.
