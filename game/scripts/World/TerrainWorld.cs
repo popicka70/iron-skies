@@ -163,6 +163,24 @@ public sealed partial class TerrainWorld : Node3D
     /// <summary>False when <c>--no-forests</c> asks for the pre-spec-0017 view.</summary>
     public bool EnableForestCanopy { get; set; } = true;
 
+    /// <summary>False when <c>--no-ground-detail</c> asks for the legacy value-noise ground detail.</summary>
+    public bool EnableGroundDetail { get; set; } = true;
+
+    private static readonly string[] GroundDetailSliceNames =
+    [
+        "0_temperate_pasture",
+        "1_arable_furrows",
+        "2_bocage_verge",
+        "3_forest_floor_temperate",
+        "4_alpine_meadow_scree",
+        "5_mediterranean_dry",
+        "6_coastal_dune_marsh",
+        "7_rural_soil_track",
+    ];
+    private static Texture2DArray? _cachedGroundDetailAlbedo;
+    private static Texture2DArray? _cachedGroundDetailNormal;
+    private static bool _groundDetailLoadAttempted;
+
     internal ShaderMaterial? ForestCanopyMaterial =>
         EnableForestCanopy && DisplayServer.GetName() != "headless" ? _material : null;
 
@@ -1878,9 +1896,123 @@ public sealed partial class TerrainWorld : Node3D
         SetBoth("map_rect", rect);
         ApplyRockOriginWrap(rockMaterial);
         ApplyRockTextures(rockMaterial);
+        ApplyGroundDetailOriginWrap(rockMaterial);
+        ApplyGroundDetailOriginWrap(lowlandMaterial);
+        if (EnableGroundDetail)
+        {
+            ApplyGroundDetailTextures(rockMaterial);
+            ApplyGroundDetailTextures(lowlandMaterial);
+        }
         ApplyWaterMask(rockMaterial);
         ApplyWaterMask(lowlandMaterial);
         return (rockMaterial, lowlandMaterial);
+    }
+
+    private static (Texture2DArray? Albedo, Texture2DArray? Normal) GetOrLoadGroundDetailArrays()
+    {
+        if (DisplayServer.GetName() == "headless")
+            return (null, null);
+        if (_groundDetailLoadAttempted)
+            return (_cachedGroundDetailAlbedo, _cachedGroundDetailNormal);
+        _groundDetailLoadAttempted = true;
+
+        var albedoLayers = new Godot.Collections.Array<Image>();
+        var normalLayers = new Godot.Collections.Array<Image>();
+        var ownedImages = new List<Image>(GroundDetailSliceNames.Length * 2);
+        try
+        {
+            foreach (string sliceName in GroundDetailSliceNames)
+            {
+                string albedoPath = $"res://assets/terrain/detail/ground_detail_{sliceName}.png";
+                string normalPath = $"res://assets/terrain/detail/ground_detail_{sliceName}_normal.png";
+                Texture2D? albTex = GD.Load<Texture2D>(albedoPath);
+                Texture2D? nrmTex = GD.Load<Texture2D>(normalPath);
+                if (albTex is null || nrmTex is null)
+                {
+                    GD.PushWarning($"Terrain: ground detail texture missing ({albedoPath} / {normalPath}); falling back to legacy noise.");
+                    return (null, null);
+                }
+
+                Image? albImg = albTex.GetImage();
+                Image? nrmImg = nrmTex.GetImage();
+                if (albImg is null || nrmImg is null)
+                {
+                    GD.PushWarning($"Terrain: failed to read image data for ground detail slice '{sliceName}'.");
+                    return (null, null);
+                }
+                ownedImages.Add(albImg);
+                ownedImages.Add(nrmImg);
+
+                if (albImg.IsCompressed())
+                    albImg.Decompress();
+                if (albImg.GetFormat() != Image.Format.Rgba8)
+                    albImg.Convert(Image.Format.Rgba8);
+                if (!albImg.HasMipmaps())
+                    albImg.GenerateMipmaps();
+
+                if (nrmImg.IsCompressed())
+                    nrmImg.Decompress();
+                if (nrmImg.GetFormat() != Image.Format.Rgba8)
+                    nrmImg.Convert(Image.Format.Rgba8);
+                if (!nrmImg.HasMipmaps())
+                    nrmImg.GenerateMipmaps();
+
+                albedoLayers.Add(albImg);
+                normalLayers.Add(nrmImg);
+            }
+
+            var albedoArr = new Texture2DArray();
+            Error albErr = albedoArr.CreateFromImages(albedoLayers);
+            if (albErr != Error.Ok)
+            {
+                GD.PushWarning($"Terrain: failed to create ground detail albedo Texture2DArray ({albErr}).");
+                albedoArr.Dispose();
+                return (null, null);
+            }
+
+            var normalArr = new Texture2DArray();
+            Error nrmErr = normalArr.CreateFromImages(normalLayers);
+            if (nrmErr != Error.Ok)
+            {
+                GD.PushWarning($"Terrain: failed to create ground detail normal Texture2DArray ({nrmErr}).");
+                albedoArr.Dispose();
+                normalArr.Dispose();
+                return (null, null);
+            }
+
+            _cachedGroundDetailAlbedo = albedoArr;
+            _cachedGroundDetailNormal = normalArr;
+            GD.Print($"Terrain: loaded {GroundDetailSliceNames.Length}-biome ground micro-detail atlas (Texture2DArray)");
+            return (_cachedGroundDetailAlbedo, _cachedGroundDetailNormal);
+        }
+        finally
+        {
+            foreach (Image img in ownedImages)
+                img.Dispose();
+        }
+    }
+
+    private static void ApplyGroundDetailTextures(ShaderMaterial material)
+    {
+        (Texture2DArray? albedoArr, Texture2DArray? normalArr) = GetOrLoadGroundDetailArrays();
+        if (albedoArr is null || normalArr is null)
+            return;
+        material.SetShaderParameter("ground_detail_albedo_arr", albedoArr);
+        material.SetShaderParameter("ground_detail_normal_arr", normalArr);
+        material.SetShaderParameter("ground_detail_enabled", 1.0f);
+    }
+
+    private void ApplyGroundDetailOriginWrap(ShaderMaterial material)
+    {
+        // Exact common period (10,240 m) for both the 32 m near octave (10240/32 = 320)
+        // and the 36.87 deg (3-4-5) rotated 136.533 m mid octave (10240/(10240/75) = 75 -> (60,45) exact integer UV wrap),
+        // keeping float32 ULP < 1 mm across every floating-origin rebase.
+        const double period = 10240.0;
+        double oe = _renderOrigin?.East ?? 0.0;
+        double on = -(_renderOrigin?.North ?? 0.0);
+        double we = oe - Math.Floor(oe / period) * period;
+        double wn = on - Math.Floor(on / period) * period;
+        material.SetShaderParameter("ground_detail_origin_wrap", new Vector2((float)we, (float)wn));
     }
 
     private static void ApplyRockTextures(ShaderMaterial material)
@@ -2371,6 +2503,8 @@ public sealed partial class TerrainWorld : Node3D
 
         SetTerrainParameter("map_rect", MapRect());
         ApplyRockOriginWrap(_material);
+        ApplyGroundDetailOriginWrap(_material);
+        ApplyGroundDetailOriginWrap(_lowlandMaterial);
         ApplyTerrainFocus();
         if (_hasCloudShadowInput && !_cloudShadowsWereInactive)
             ApplyCloudShadows(force: true);
