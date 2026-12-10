@@ -1,6 +1,6 @@
 # ADR-0018: inertial translational integration, graded runway decks and survivable-contact fire
 
-- **Status:** Accepted (worker branch `feature/0027-opus-landing-physics`, pending orchestrator review)
+- **Status:** Accepted
 - **Date:** 2026-12-10
 - **Area:** flight-model, world (airfields), damage
 - **Related:** [ADR-0002](0002-flight-model.md) (deterministic 6-DOF core),
