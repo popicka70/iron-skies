@@ -262,28 +262,31 @@ internal sealed class FighterCockpit
             canopyShadow.CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly;
         }
         structure.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-        Vector3 floodPos = fit switch
+        Vector3 eyePos = fit switch
         {
-            Fit.Me262 => new Vector3(0.0f, Me262EyeHeight - 0.14f, Me262EyeAft - 0.28f),
-            Fit.Lightning => LightningEye + new Vector3(0.0f, -0.14f, -0.28f),
-            Fit.Mosquito => MosquitoEye + new Vector3(0.0f, -0.14f, -0.28f),
-            Fit.Bf110 => Bf110Eye + new Vector3(0.0f, -0.14f, -0.28f),
-            Fit.Ar234 => Ar234Eye + new Vector3(0.0f, -0.14f, -0.28f),
-            Fit.Havoc => HavocEye + new Vector3(0.0f, -0.14f, -0.28f),
-            Fit.Ju88 => Ju88Eye + new Vector3(0.0f, -0.14f, -0.28f),
-            Fit.Mitchell => MitchellEye + new Vector3(0.0f, -0.14f, -0.28f),
-            Fit.Marauder => MarauderEye + new Vector3(0.0f, -0.14f, -0.28f),
-            Fit.He111 => He111Eye + new Vector3(0.0f, -0.14f, -0.28f),
-            Fit.Skytrain => SkytrainEye + new Vector3(0.0f, -0.14f, -0.28f),
-            Fit.Fortress => FortressEye + new Vector3(0.0f, -0.14f, -0.28f),
-            Fit.Liberator => LiberatorEye + new Vector3(0.0f, -0.14f, -0.28f),
-            Fit.Lancaster => LancasterEye + new Vector3(0.0f, -0.14f, -0.28f),
-            Fit.Halifax => HalifaxEye + new Vector3(0.0f, -0.14f, -0.28f),
-            Fit.TanteJu => TanteJuEye + new Vector3(0.0f, -0.14f, -0.28f),
-            _ => new Vector3(0.0f, 0.58f, -0.16f),
+            Fit.Me262 => new Vector3(0.0f, Me262EyeHeight, Me262EyeAft),
+            Fit.Lightning => LightningEye,
+            Fit.Mosquito => MosquitoEye,
+            Fit.Bf110 => Bf110Eye,
+            Fit.Ar234 => Ar234Eye,
+            Fit.Havoc => HavocEye,
+            Fit.Ju88 => Ju88Eye,
+            Fit.Mitchell => MitchellEye,
+            Fit.Marauder => MarauderEye,
+            Fit.He111 => He111Eye,
+            Fit.Skytrain => SkytrainEye,
+            Fit.Fortress => FortressEye,
+            Fit.Liberator => LiberatorEye,
+            Fit.Lancaster => LancasterEye,
+            Fit.Halifax => HalifaxEye,
+            Fit.TanteJu => TanteJuEye,
+            Fit.Mustang => new Vector3(0.0f, 0.748f, 0.10f),
+            Fit.Thunderbolt => new Vector3(0.0f, 0.485f, 0.16f),
+            Fit.Typhoon => new Vector3(0.0f, 0.660f, 0.27f),
+            _ => new Vector3(0.0f, 0.720f, 0.05f),
         };
         SpitfireCockpit.CockpitLightingRig lightingRig =
-            SpitfireCockpit.AddSkyBounce(root, hood, armour, reflector, floodPos);
+            SpitfireCockpit.AddSkyBounce(root, hood, armour, reflector, floodPosition: null, aircraftId: aircraftId, eyePosition: eyePos);
 
         var gearUp = CreateLamp(new Color("#b92b20"));
         var gearDown = CreateLamp(new Color("#3d995c"));

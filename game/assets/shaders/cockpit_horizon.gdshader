@@ -2,6 +2,8 @@ shader_type spatial;
 
 uniform float roll;
 uniform float pitch;
+uniform vec3 night_lume_color : source_color = vec3(0.0);
+uniform float night_lume_energy = 0.0;
 
 void fragment() {
 	vec2 p = vec2(UV.x - 0.5, 0.5 - UV.y) * 2.0;
@@ -19,6 +21,11 @@ void fragment() {
 	float wings = (1.0 - smoothstep(0.024, 0.024 + aa, abs(p.y)))
 		* smoothstep(0.17, 0.21, abs(p.x)) * (1.0 - smoothstep(0.61, 0.67, abs(p.x)));
 	float hub = 1.0 - smoothstep(0.052, 0.064, length(p));
-	ALBEDO = mix(mix(light, dark, smoothstep(-aa, aa, gyro.y)), ink, max(max(horizon, bars), max(wings, hub)));
+	float markings = max(max(horizon, bars), max(wings, hub));
+	float dark_mask = smoothstep(-aa, aa, gyro.y);
+	ALBEDO = mix(mix(light, dark, dark_mask), ink, markings);
+	if (night_lume_energy > 0.0001) {
+		EMISSION = night_lume_color * markings * night_lume_energy;
+	}
 	ROUGHNESS = 0.74;
 }

@@ -348,6 +348,361 @@ public static class SpitfireCockpitMotionModel
             PanelOffsetZ: panelVibZ);
     }
 
+    // -------------------------------------------------------------------------
+    // Fleet-wide historically authentic night cockpit illumination (spec 0016)
+    // -------------------------------------------------------------------------
+
+    // Smooth twilight-to-night ramp: strictly 0.0 at/above +5 deg (100% midday
+    // invariant) and smoothly reaches 1.0 at/below -6 deg (full civil twilight -> night).
+    public const float NightLightingStartElevationDeg = 5.0f;
+    public const float NightLightingFullElevationDeg = -6.0f;
+
+    /// <summary>Canonical list of all 26 flyable hero cockpit aircraft IDs.</summary>
+    public static readonly string[] AllFleetAircraftIds =
+    [
+        // RAF (7)
+        "spitfire-mk9", "spitfire-mk14", "typhoon-1b", "tempest-v",
+        "mosquito-fb6", "lancaster-b1", "halifax-b3",
+        // USAAF (9)
+        "p51d-25", "p47d-25", "p38j", "a20g", "b25j", "b26b", "b17g", "b24j", "c47",
+        // Luftwaffe (10)
+        "bf109-g6", "bf109-k4", "fw190-a8", "fw190-d9", "bf110-g4",
+        "ju88-a4", "he111-h16", "ju52-3m", "me262-a1a", "ar234-b2",
+    ];
+
+    public enum CockpitLightingNation
+    {
+        Raf = 0,
+        UsaAf = 1,
+        Luftwaffe = 2,
+    }
+
+    public readonly record struct NightRgb(float R, float G, float B)
+    {
+        public static NightRgb Lerp(NightRgb a, NightRgb b, float t)
+        {
+            float u = Math.Clamp(t, 0.0f, 1.0f);
+            return new NightRgb(
+                a.R + (b.R - a.R) * u,
+                a.G + (b.G - a.G) * u,
+                a.B + (b.B - a.B) * u);
+        }
+    }
+
+    public readonly record struct CockpitNightLightingProfile(
+        CockpitLightingNation Nation,
+        NightRgb FloodColor,
+        float FloodMaxEnergy,
+        NightRgb DialLumeColor,
+        float DialLumeMaxEnergy,
+        NightRgb NeedleLumeColor,
+        float NeedleLumeMaxEnergy,
+        NightRgb HorizonLumeColor,
+        float HorizonLumeMaxEnergy,
+        NightRgb NightBounceTint,
+        float ReflectorNightDimMax);
+
+    public readonly record struct CockpitLightPlacement(
+        float BounceX,
+        float BounceY,
+        float BounceZ,
+        float BounceRange,
+        float FloodX,
+        float FloodY,
+        float FloodZ,
+        float FloodRange,
+        float FloodAttenuation,
+        float FloodEnergyScale);
+
+    public readonly record struct CockpitNightLightingState(
+        float NightFactor,
+        NightRgb BounceColor,
+        float BounceEnergy,
+        bool FloodVisible,
+        NightRgb FloodColor,
+        float FloodEnergy,
+        bool LumeEnabled,
+        NightRgb DialLumeColor,
+        float DialLumeEnergy,
+        NightRgb NeedleLumeColor,
+        float NeedleLumeEnergy,
+        NightRgb HorizonLumeColor,
+        float HorizonLumeEnergy,
+        float ReflectorTransparency);
+
+    // RAF: dark-adaptation-safe crimson/amber-red instrument flood + pale green-white
+    // radium-luminous dial graduations & pointers (Air Ministry night-ops standard).
+    private static readonly CockpitNightLightingProfile RafNightProfile = new(
+        Nation: CockpitLightingNation.Raf,
+        FloodColor: new NightRgb(0.95f, 0.25f, 0.12f),
+        FloodMaxEnergy: 0.44f,
+        DialLumeColor: new NightRgb(0.76f, 0.96f, 0.78f),
+        DialLumeMaxEnergy: 0.92f,
+        NeedleLumeColor: new NightRgb(0.80f, 0.98f, 0.80f),
+        NeedleLumeMaxEnergy: 0.58f,
+        HorizonLumeColor: new NightRgb(0.76f, 0.95f, 0.76f),
+        HorizonLumeMaxEnergy: 0.72f,
+        NightBounceTint: new NightRgb(0.28f, 0.20f, 0.24f),
+        ReflectorNightDimMax: 0.48f);
+
+    // USAAF: warm amber-red indirect cockpit flood + C-5/C-8 UV-excited yellow-green
+    // fluorescent (AN-L-1) dial markings & pointers.
+    private static readonly CockpitNightLightingProfile UsaAfNightProfile = new(
+        Nation: CockpitLightingNation.UsaAf,
+        FloodColor: new NightRgb(0.96f, 0.36f, 0.14f),
+        FloodMaxEnergy: 0.46f,
+        DialLumeColor: new NightRgb(0.82f, 0.98f, 0.36f),
+        DialLumeMaxEnergy: 0.92f,
+        NeedleLumeColor: new NightRgb(0.86f, 1.00f, 0.42f),
+        NeedleLumeMaxEnergy: 0.58f,
+        HorizonLumeColor: new NightRgb(0.80f, 0.96f, 0.38f),
+        HorizonLumeMaxEnergy: 0.72f,
+        NightBounceTint: new NightRgb(0.30f, 0.22f, 0.22f),
+        ReflectorNightDimMax: 0.48f);
+
+    // Luftwaffe: Fl 32270 UV-A Schwarzlicht cool violet/slate panel flood + crisp
+    // pale-green / amber-green luminescent Leuchtfarbe (Fliegernorm) numerals & pointers.
+    private static readonly CockpitNightLightingProfile LuftwaffeNightProfile = new(
+        Nation: CockpitLightingNation.Luftwaffe,
+        FloodColor: new NightRgb(0.46f, 0.44f, 0.80f),
+        FloodMaxEnergy: 0.46f,
+        DialLumeColor: new NightRgb(0.68f, 0.98f, 0.60f),
+        DialLumeMaxEnergy: 0.96f,
+        NeedleLumeColor: new NightRgb(0.76f, 1.00f, 0.64f),
+        NeedleLumeMaxEnergy: 0.62f,
+        HorizonLumeColor: new NightRgb(0.68f, 0.96f, 0.60f),
+        HorizonLumeMaxEnergy: 0.74f,
+        NightBounceTint: new NightRgb(0.22f, 0.26f, 0.40f),
+        ReflectorNightDimMax: 0.48f);
+
+    /// <summary>Maps any of the 26 fleet aircraft IDs to its historical cockpit lighting nation.</summary>
+    public static CockpitLightingNation GetNightLightingNation(string? aircraftId) =>
+        aircraftId switch
+        {
+            "spitfire-mk9" or "spitfire-mk14" or "typhoon-1b" or "tempest-v"
+                or "mosquito-fb6" or "lancaster-b1" or "halifax-b3"
+                => CockpitLightingNation.Raf,
+            "p51d-25" or "p47d-25" or "p38j" or "a20g" or "b25j" or "b26b"
+                or "b17g" or "b24j" or "c47"
+                => CockpitLightingNation.UsaAf,
+            "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" or "bf110-g4"
+                or "ju88-a4" or "he111-h16" or "ju52-3m" or "me262-a1a" or "ar234-b2"
+                => CockpitLightingNation.Luftwaffe,
+            _ => CockpitLightingNation.Raf,
+        };
+
+    /// <summary>Returns the historically calibrated night cockpit lighting profile for an aircraft.</summary>
+    public static CockpitNightLightingProfile GetNightLightingProfile(string? aircraftId) =>
+        GetNightLightingNation(aircraftId) switch
+        {
+            CockpitLightingNation.UsaAf => UsaAfNightProfile,
+            CockpitLightingNation.Luftwaffe => LuftwaffeNightProfile,
+            _ => RafNightProfile,
+        };
+
+    /// <summary>
+    /// Smooth C1 monotonic twilight-to-night ramp: strictly 0.0 for sun elevation &gt;= +5 deg
+    /// (preserving midday renders bit-for-bit) and 1.0 at/below -6 deg (full night ops).
+    /// </summary>
+    public static float ComputeNightLightingFactor(float sunElevationDegrees)
+    {
+        if (!float.IsFinite(sunElevationDegrees) || sunElevationDegrees >= NightLightingStartElevationDeg)
+        {
+            return 0.0f;
+        }
+        if (sunElevationDegrees <= NightLightingFullElevationDeg)
+        {
+            return 1.0f;
+        }
+        float t = (NightLightingStartElevationDeg - sunElevationDegrees)
+            / (NightLightingStartElevationDeg - NightLightingFullElevationDeg);
+        return t * t * (3.0f - 2.0f * t);
+    }
+
+    /// <summary>
+    /// Returns the hero cockpit pilot-eye datum (Godot local metres: +X starboard, +Y up, -Z forward)
+    /// for every aircraft in the 26-type fleet.
+    /// </summary>
+    public static (float X, float Y, float Z) GetHeroPilotEyeDatum(string? aircraftId) =>
+        aircraftId switch
+        {
+            "p51d-25" => (0.0f, 0.748f, 0.10f),
+            "p47d-25" => (0.0f, 0.485f, 0.16f),
+            "typhoon-1b" => (0.0f, 0.660f, 0.27f),
+            "tempest-v" => (0.0f, 0.737f, 0.18f),
+            "me262-a1a" => (0.0f, 0.747f, 0.56f),
+            "p38j" => (0.0f, 0.740f, -0.27f),
+            "mosquito-fb6" => (-0.238f, 0.850f, -0.905f),
+            "bf110-g4" => (0.0f, 0.905f, -1.040f),
+            "ar234-b2" => (0.0f, 0.160f, -3.250f),
+            "a20g" => (0.0f, 1.120f, -1.520f),
+            "ju88-a4" => (-0.215f, 1.845f, -1.960f),
+            "b25j" => (-0.270f, 1.135f, -2.550f),
+            "b26b" => (-0.270f, 1.198f, -1.750f),
+            "he111-h16" => (-0.320f, 0.440f, -2.150f),
+            "c47" => (-0.340f, 1.220f, -4.480f),
+            "b17g" => (-0.420f, 0.345f, -2.250f),
+            "b24j" => (-0.410f, 1.080f, -3.400f),
+            "lancaster-b1" => (-0.340f, 1.620f, -3.860f),
+            "halifax-b3" => (-0.300f, 1.120f, -4.300f),
+            "ju52-3m" => (-0.310f, 1.290f, -2.160f),
+            _ => (0.0f, 0.720f, 0.05f),
+        };
+
+    /// <summary>
+    /// Computes sky-bounce and night-flood light positions and radii anchored to the actual
+    /// flight deck eye datum. Preserves exact midday bounce coordinates and ranges on
+    /// <c>spitfire-mk9</c> and single-seat fighters while fixing forward-station multi-engine,
+    /// jet, bomber, and transport flight decks with appropriately widened radii (2.4-3.2 m).
+    /// </summary>
+    public static CockpitLightPlacement ComputeLightPlacement(
+        string? aircraftId,
+        float eyeX,
+        float eyeY,
+        float eyeZ)
+    {
+        float ex = float.IsFinite(eyeX) ? eyeX : 0.0f;
+        float ey = float.IsFinite(eyeY) ? eyeY : 0.72f;
+        float ez = float.IsFinite(eyeZ) ? eyeZ : 0.05f;
+
+        switch (aircraftId)
+        {
+            case "spitfire-mk9":
+                return new CockpitLightPlacement(
+                    BounceX: 0.0f, BounceY: 0.58f, BounceZ: -0.08f, BounceRange: 1.60f,
+                    FloodX: 0.0f, FloodY: 0.48f, FloodZ: -0.22f, FloodRange: 1.45f,
+                    FloodAttenuation: 1.35f, FloodEnergyScale: 0.95f);
+
+            case "spitfire-mk14":
+                return new CockpitLightPlacement(
+                    BounceX: 0.0f, BounceY: 0.83f, BounceZ: 0.17f, BounceRange: 1.55f,
+                    FloodX: 0.0f, FloodY: 0.54f, FloodZ: -0.18f, FloodRange: 1.55f,
+                    FloodAttenuation: 1.25f, FloodEnergyScale: 1.00f);
+
+            case "tempest-v":
+                return new CockpitLightPlacement(
+                    BounceX: 0.0f, BounceY: 0.83f, BounceZ: 0.17f, BounceRange: 1.55f,
+                    FloodX: 0.0f, FloodY: 0.56f, FloodZ: -0.08f, FloodRange: 1.55f,
+                    FloodAttenuation: 1.25f, FloodEnergyScale: 1.00f);
+
+            case "bf109-g6":
+            case "bf109-k4":
+            case "fw190-a8":
+            case "fw190-d9":
+            case "p51d-25":
+            case "p47d-25":
+            case "typhoon-1b":
+            case null:
+            case "":
+                return new CockpitLightPlacement(
+                    BounceX: 0.0f, BounceY: 0.83f, BounceZ: 0.17f, BounceRange: 1.55f,
+                    FloodX: 0.0f, FloodY: 0.54f, FloodZ: -0.18f, FloodRange: 1.55f,
+                    FloodAttenuation: 1.25f, FloodEnergyScale: 1.00f);
+
+            // Centerline jets, twins & tandem night-fighters (pilot on x = 0, forward/aft station)
+            case "me262-a1a":
+            case "p38j":
+            case "bf110-g4":
+            case "ar234-b2":
+            case "a20g":
+                return new CockpitLightPlacement(
+                    BounceX: ex, BounceY: ey + 0.11f, BounceZ: ez + 0.12f, BounceRange: 2.00f,
+                    FloodX: ex, FloodY: ey - 0.16f, FloodZ: ez - 0.28f, FloodRange: 2.05f,
+                    FloodAttenuation: 1.12f, FloodEnergyScale: 1.12f);
+
+            // Side-by-side medium twins: shift inboard slightly so panel, pedestal & co-pilot gauges light evenly
+            case "mosquito-fb6":
+            case "ju88-a4":
+            case "he111-h16":
+            case "b25j":
+            case "b26b":
+            {
+                float deckX = ex * 0.35f;
+                return new CockpitLightPlacement(
+                    BounceX: deckX, BounceY: ey + 0.12f, BounceZ: ez + 0.08f, BounceRange: 2.60f,
+                    FloodX: deckX, FloodY: ey - 0.10f, FloodZ: ez - 0.28f, FloodRange: 2.70f,
+                    FloodAttenuation: 0.95f, FloodEnergyScale: 1.38f);
+            }
+
+            // Wide multi-engine heavy bombers & transports: full 3.1-3.2 m radius covering pilot panel,
+            // centre throttle quadrant, quad/tri engine clusters, and starboard co-pilot instruments.
+            case "b17g":
+            case "b24j":
+            case "lancaster-b1":
+            case "halifax-b3":
+            case "c47":
+            case "ju52-3m":
+            {
+                float deckX = ex * 0.35f;
+                return new CockpitLightPlacement(
+                    BounceX: deckX, BounceY: ey + 0.14f, BounceZ: ez + 0.08f, BounceRange: 3.10f,
+                    FloodX: deckX, FloodY: ey - 0.10f, FloodZ: ez - 0.28f, FloodRange: 3.20f,
+                    FloodAttenuation: 0.88f, FloodEnergyScale: 1.65f);
+            }
+
+            default:
+                return new CockpitLightPlacement(
+                    BounceX: ex, BounceY: ey + 0.11f, BounceZ: ez + 0.12f, BounceRange: 1.90f,
+                    FloodX: ex, FloodY: ey - 0.14f, FloodZ: ez - 0.28f, FloodRange: 1.95f,
+                    FloodAttenuation: 1.10f, FloodEnergyScale: 1.00f);
+        }
+    }
+
+    /// <summary>
+    /// Evaluates the instantaneous cockpit bounce, flood, instrument luminescence, horizon-ball
+    /// glow, and reflector-sight dimming state from solar elevation. Allocation-free and strictly
+    /// zero-night-effect for solar elevation &gt;= <see cref="NightLightingStartElevationDeg"/>.
+    /// </summary>
+    public static CockpitNightLightingState EvaluateNightLighting(
+        in CockpitNightLightingProfile profile,
+        float sunElevationDegrees,
+        NightRgb dayBounceColor,
+        float dayBounceEnergy,
+        float floodEnergyScale = 1.0f)
+    {
+        float safeDayEnergy = float.IsFinite(dayBounceEnergy) && dayBounceEnergy >= 0.0f ? dayBounceEnergy : 0.0f;
+        float nightFactor = ComputeNightLightingFactor(sunElevationDegrees);
+        if (nightFactor <= 0.0f)
+        {
+            return new CockpitNightLightingState(
+                NightFactor: 0.0f,
+                BounceColor: dayBounceColor,
+                BounceEnergy: safeDayEnergy,
+                FloodVisible: false,
+                FloodColor: profile.FloodColor,
+                FloodEnergy: 0.0f,
+                LumeEnabled: false,
+                DialLumeColor: profile.DialLumeColor,
+                DialLumeEnergy: 0.0f,
+                NeedleLumeColor: profile.NeedleLumeColor,
+                NeedleLumeEnergy: 0.0f,
+                HorizonLumeColor: profile.HorizonLumeColor,
+                HorizonLumeEnergy: 0.0f,
+                ReflectorTransparency: 0.0f);
+        }
+
+        float scale = float.IsFinite(floodEnergyScale) ? Math.Clamp(floodEnergyScale, 0.25f, 2.0f) : 1.0f;
+        NightRgb bounceColor = NightRgb.Lerp(dayBounceColor, profile.NightBounceTint, nightFactor);
+        float nightBounceFloor = Math.Min(safeDayEnergy, Math.Max(0.045f, safeDayEnergy * 0.24f));
+        float bounceEnergy = safeDayEnergy + (nightBounceFloor - safeDayEnergy) * nightFactor;
+
+        return new CockpitNightLightingState(
+            NightFactor: nightFactor,
+            BounceColor: bounceColor,
+            BounceEnergy: bounceEnergy,
+            FloodVisible: true,
+            FloodColor: profile.FloodColor,
+            FloodEnergy: profile.FloodMaxEnergy * scale * nightFactor,
+            LumeEnabled: true,
+            DialLumeColor: profile.DialLumeColor,
+            DialLumeEnergy: profile.DialLumeMaxEnergy * nightFactor,
+            NeedleLumeColor: profile.NeedleLumeColor,
+            NeedleLumeEnergy: profile.NeedleLumeMaxEnergy * nightFactor,
+            HorizonLumeColor: profile.HorizonLumeColor,
+            HorizonLumeEnergy: profile.HorizonLumeMaxEnergy * nightFactor,
+            ReflectorTransparency: Math.Clamp(profile.ReflectorNightDimMax * nightFactor, 0.0f, 0.75f));
+    }
+
     private static double SanitizeClamp(double value, double min, double max)
     {
         if (!double.IsFinite(value))
