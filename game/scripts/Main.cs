@@ -92,6 +92,12 @@ public partial class Main : Node3D
     private HudEnginePanel _enginePanel = null!;
     private HudTelemetryGraphPanel _telemetryGraphPanel = null!;
     private HudVisualCaptionsPanel _visualCaptionsPanel = null!;
+    private KneeboardMapPanel? _kneeboardPanel;
+    private bool _kneeboardOpen;
+    private bool _prevKneeboardKey;
+    private bool _prevKneeboardZoomInKey;
+    private bool _prevKneeboardZoomOutKey;
+    private int _kneeboardInitialZoom = -1;
     private Label _crosshair = null!;
     private Label _message = null!;
     private Camera3D _camera = null!;
@@ -846,6 +852,15 @@ public partial class Main : Node3D
         _airStart = HasUserFlag("--air-start");
         _telemetryEnabled = HasUserFlag("--telemetry");
         _telemetryGraphsVisible = HasUserFlag("--telemetry-graphs");
+        _kneeboardOpen = HasUserFlag("--kneeboard");
+        if (int.TryParse(
+            ReadUserOption("--kneeboard-zoom"),
+            NumberStyles.Integer,
+            CultureInfo.InvariantCulture,
+            out int kneeboardZoom))
+        {
+            _kneeboardInitialZoom = Math.Clamp(kneeboardZoom, 0, KneeboardMapModel.ZoomScaleCount - 1);
+        }
         _missionTest = HasUserFlag("--mission-test") || HasUserFlag("--hunt-test");
         _strikeShotsDir = ReadUserOption("--strike-shots");
         _strikeSmokeShots = HasUserFlag("--strike-smoke-shots");
@@ -1977,6 +1992,10 @@ public partial class Main : Node3D
             _enginePanel.Visible = false;
             _telemetryGraphPanel.Visible = false;
             _visualCaptionsPanel.Visible = false;
+            if (_kneeboardPanel is not null)
+            {
+                _kneeboardPanel.Visible = false;
+            }
             TerrainLodCapture.Run(
                 this, terrainLodPlan, _terrain, _heightmap, _renderOrigin, _worldRoot, _camera,
                 (east, north) =>
@@ -2765,6 +2784,10 @@ public partial class Main : Node3D
             _enginePanel.Visible = false;
             _telemetryGraphPanel.Visible = false;
             _visualCaptionsPanel.Visible = false;
+            if (_kneeboardPanel is not null)
+            {
+                _kneeboardPanel.Visible = false;
+            }
         }
         _viewRange.Tick(delta);
         if (_renderOrigin.Globe is { } rangeGlobe)
@@ -3717,7 +3740,7 @@ public partial class Main : Node3D
 
             if (_navigationMap is { } map)
             {
-                map.Visible = _hudVisible && _navigationMapOpen;
+                map.Visible = _hudVisible && _navigationMapOpen && !_kneeboardOpen;
                 if (map.Visible)
                 {
                     map.UpdatePlot(heading, home, globeDestLeg);
@@ -4022,6 +4045,256 @@ public partial class Main : Node3D
             GameSettings.HudHighContrast);
         _visualCaptionsPanel.Visible = HudMessagePolicy.ShouldShowVisualCaptions(
             _hudVisible, GameSettings.VisualCaptionsEnabled, paused, _visualCaptionsPanel.ActiveCount);
+        SyncKneeboardPanel(compassHeadingDeg, hudViewport, paused);
+    }
+
+    private bool ShouldSuppressKneeboard() =>
+        DisplayServer.GetName() == "headless"
+        || _takeoffTest || _missionTest || _strikeTest || _formationTest
+        || _gunnerTest || _destructionTest || _damageTest
+        || _warmupTest || _benchmarkMode || _perfBox
+        || _mapEditorSmoke || HasUserFlag("--trim-test")
+        || ReadUserOption("--terrain-lod-capture") is not null;
+
+    private void InitializeKneeboardCatalog(KneeboardMapPanel panel)
+    {
+        TerrainOrigin origin = _heightmap.Meta.Origin;
+        AirfieldCatalog airfieldCatalog = Airfield.LoadCatalog();
+        IReadOnlyList<AirfieldSpec> specs = airfieldCatalog.Specs;
+        var airfields = new KneeboardAirfieldEntry[specs.Count];
+        for (int i = 0; i < specs.Count; i++)
+        {
+            AirfieldSpec spec = specs[i];
+            AirfieldPlacementSpec resolved = AirfieldCatalog.Resolve(spec, origin.Easting, origin.Northing);
+            airfields[i] = new KneeboardAirfieldEntry(
+                KneeboardMapModel.ShortenAirfieldName(spec.Name),
+                resolved.CenterEast,
+                resolved.CenterNorth,
+                resolved.Latitude,
+                resolved.Longitude,
+                resolved.TrueHeadingDeg,
+                resolved.LengthMeters,
+                resolved.IsDefault);
+        }
+
+        IReadOnlyList<StartLocationEntry> starts = TheatreCatalog.StartLocations;
+        int cityCount = 0;
+        for (int i = 0; i < starts.Count; i++)
+        {
+            if (starts[i].Kind == StartLocationKind.City)
+            {
+                cityCount++;
+            }
+        }
+
+        var cities = new KneeboardCityEntry[cityCount];
+        int cIdx = 0;
+        for (int i = 0; i < starts.Count; i++)
+        {
+            StartLocationEntry entry = starts[i];
+            if (entry.Kind != StartLocationKind.City)
+            {
+                continue;
+            }
+
+            var (east, north) = entry.ToLocalMeters(origin.Easting, origin.Northing);
+            bool isCapital = entry.Id.StartsWith("capital-", StringComparison.OrdinalIgnoreCase);
+            cities[cIdx++] = new KneeboardCityEntry(
+                entry.Label,
+                east,
+                north,
+                entry.Latitude,
+                entry.Longitude,
+                isCapital);
+        }
+
+        panel.Configure(_definition.DisplayName, airfields, cities);
+
+        KneeboardZoomScale initialZoom = _kneeboardInitialZoom >= 0
+            ? (KneeboardZoomScale)_kneeboardInitialZoom
+            : (_hasScenarioOverride && _scenario.UseApproachGeometry
+                ? KneeboardZoomScale.Approach
+                : KneeboardZoomScale.Sector);
+        panel.SetZoomScale(initialZoom);
+    }
+
+    private void SyncKneeboardPanel(double headingDeg, Vector2 hudViewport, bool paused)
+    {
+        if (_kneeboardPanel is null)
+        {
+            return;
+        }
+
+        bool show = _hudVisible && _kneeboardOpen && !paused;
+        _kneeboardPanel.Visible = show;
+        if (!show)
+        {
+            return;
+        }
+
+        double eastM = _sim.State.Position.X;
+        double northM = _sim.State.Position.Y;
+        bool useGlobe = _globeFlight is not null;
+        double latDeg = 0.0;
+        double lonDeg = 0.0;
+        if (_globeFlight is { } gf)
+        {
+            latDeg = gf.PositionMsl.Latitude / GlobeGeodesy.Degrees;
+            lonDeg = gf.PositionMsl.Longitude / GlobeGeodesy.Degrees;
+        }
+
+        double agl = _globeFlight?.HeightAboveGround
+            ?? (_sim.State.AltitudeMeters - _ground.HeightAt(eastM, northM));
+
+        double windFromDeg;
+        double windSpeedMs;
+        if (_weatherVisual?.LatestSample is { } wxSample)
+        {
+            windFromDeg = wxSample.WindDirectionDeg;
+            windSpeedMs = wxSample.WindSpeedMs;
+        }
+        else if (!useGlobe)
+        {
+            KneeboardMapModel.ComputeWindFromEnu(
+                _sim.WindVelocityEnu.X,
+                _sim.WindVelocityEnu.Y,
+                out windFromDeg,
+                out windSpeedMs);
+            if (windSpeedMs < 0.05 && _weatherPreset is not null)
+            {
+                windFromDeg = _weatherPreset.SurfaceWindDirectionDeg;
+                windSpeedMs = _weatherPreset.SurfaceWindSpeedMs;
+            }
+        }
+        else
+        {
+            windFromDeg = _weatherPreset?.SurfaceWindDirectionDeg ?? 0.0;
+            windSpeedMs = _weatherPreset?.SurfaceWindSpeedMs ?? 0.0;
+        }
+
+        _kneeboardPanel.BeginEntities();
+
+        for (int i = 0; i < _wingmen.Count; i++)
+        {
+            Wingman w = _wingmen[i];
+            Vec3 wp = w.Sim.State.Position;
+            double wLat = 0.0;
+            double wLon = 0.0;
+            double wHdg;
+            if (w.Globe is { } wg)
+            {
+                wLat = wg.PositionMsl.Latitude / GlobeGeodesy.Degrees;
+                wLon = wg.PositionMsl.Longitude / GlobeGeodesy.Degrees;
+                wHdg = wg.TrueHeading / GlobeGeodesy.Degrees;
+            }
+            else
+            {
+                wHdg = HudCompassModel.HeadingDegreesFromEnuOrientation(w.Sim.State.Orientation);
+            }
+
+            _kneeboardPanel.AddEntity(new KneeboardEntityInput(
+                KneeboardEntityKind.FriendlyWingman,
+                wp.X, wp.Y, wLat, wLon, wHdg, Alive: true));
+        }
+
+        for (int i = 0; i < _enemies.Count; i++)
+        {
+            Enemy e = _enemies[i];
+            if (e.Down)
+            {
+                continue;
+            }
+
+            Vec3 ep = e.Sim.State.Position;
+            double eLat = 0.0;
+            double eLon = 0.0;
+            double eHdg;
+            if (e.Globe is { } eg)
+            {
+                eLat = eg.PositionMsl.Latitude / GlobeGeodesy.Degrees;
+                eLon = eg.PositionMsl.Longitude / GlobeGeodesy.Degrees;
+                eHdg = eg.TrueHeading / GlobeGeodesy.Degrees;
+            }
+            else
+            {
+                eHdg = HudCompassModel.HeadingDegreesFromEnuOrientation(e.Sim.State.Orientation);
+            }
+
+            _kneeboardPanel.AddEntity(new KneeboardEntityInput(
+                KneeboardEntityKind.EnemyFighter,
+                ep.X, ep.Y, eLat, eLon, eHdg, Alive: true));
+        }
+
+        for (int i = 0; i < _bombers.Count; i++)
+        {
+            Bomber b = _bombers[i];
+            if (b.Down)
+            {
+                continue;
+            }
+
+            Vec3 bp = b.Sim.State.Position;
+            double bLat = 0.0;
+            double bLon = 0.0;
+            double bHdg;
+            if (b.Globe is { } bg)
+            {
+                bLat = bg.PositionMsl.Latitude / GlobeGeodesy.Degrees;
+                bLon = bg.PositionMsl.Longitude / GlobeGeodesy.Degrees;
+                bHdg = bg.TrueHeading / GlobeGeodesy.Degrees;
+            }
+            else
+            {
+                bHdg = HudCompassModel.HeadingDegreesFromEnuOrientation(b.Sim.State.Orientation);
+            }
+
+            _kneeboardPanel.AddEntity(new KneeboardEntityInput(
+                KneeboardEntityKind.Bomber,
+                bp.X, bp.Y, bLat, bLon, bHdg, Alive: true));
+        }
+
+        for (int i = 0; i < _missionTargets.Count; i++)
+        {
+            DamageTarget t = _missionTargets[i];
+            if (!t.Alive)
+            {
+                continue;
+            }
+
+            Vec3 tp = CombatGridPosition(t.Position);
+            double tLat = 0.0;
+            double tLon = 0.0;
+            if (useGlobe)
+            {
+                GlobeGeodesy.Geodetic tg = GlobeGeodesy.FromEcef(t.Position);
+                tLat = tg.Latitude / GlobeGeodesy.Degrees;
+                tLon = tg.Longitude / GlobeGeodesy.Degrees;
+            }
+
+            _kneeboardPanel.AddEntity(new KneeboardEntityInput(
+                KneeboardEntityKind.StrikeTarget,
+                tp.X, tp.Y, tLat, tLon, 0.0, Alive: true));
+        }
+
+        float bottomReserve = _enginePanel.Visible
+            ? _enginePanel.Size.Y * Mathf.Clamp(GameSettings.HudScale, 0.8f, 1.6f) + 30.0f
+            : 0.0f;
+
+        var snapshot = new KneeboardPlayerSnapshot(
+            eastM,
+            northM,
+            latDeg,
+            lonDeg,
+            useGlobe,
+            headingDeg,
+            _sim.Telemetry.SpeedMs,
+            _sim.State.AltitudeMeters,
+            agl,
+            windFromDeg,
+            windSpeedMs,
+            _atmosphere.SunElevationDegrees);
+
+        _kneeboardPanel.SyncFrom(in snapshot, GameSettings.HudScale, hudViewport, bottomReserve);
     }
 
     private static void AppendTrimAxis(
@@ -5583,12 +5856,41 @@ public partial class Main : Node3D
         }
 
         _prevDebugHudTextKey = debugHudTextKey;
-        if (_navigationMap is not null)
+        bool mapKey = Input.IsPhysicalKeyPressed(Key.M);
+        if (mapKey && !_prevKneeboardKey)
         {
-            bool mapKey = Input.IsPhysicalKeyPressed(Key.M);
-            if (mapKey && !_prevNavigationMapKey)
+            if (_kneeboardPanel is not null)
+            {
+                _kneeboardOpen = !_kneeboardOpen;
+            }
+            else if (_navigationMap is not null)
+            {
                 _navigationMapOpen = !_navigationMapOpen;
-            _prevNavigationMapKey = mapKey;
+            }
+        }
+        _prevKneeboardKey = mapKey;
+        _prevNavigationMapKey = mapKey;
+
+        if (_kneeboardPanel is not null && _kneeboardOpen && _hudVisible)
+        {
+            bool zoomInKey = Input.IsPhysicalKeyPressed(Key.Equal) || Input.IsPhysicalKeyPressed(Key.KpAdd);
+            if (zoomInKey && !_prevKneeboardZoomInKey)
+            {
+                _kneeboardPanel.ZoomIn();
+            }
+            _prevKneeboardZoomInKey = zoomInKey;
+
+            bool zoomOutKey = Input.IsPhysicalKeyPressed(Key.Minus) || Input.IsPhysicalKeyPressed(Key.KpSubtract);
+            if (zoomOutKey && !_prevKneeboardZoomOutKey)
+            {
+                _kneeboardPanel.ZoomOut();
+            }
+            _prevKneeboardZoomOutKey = zoomOutKey;
+        }
+        else
+        {
+            _prevKneeboardZoomInKey = false;
+            _prevKneeboardZoomOutKey = false;
         }
 
         bool seatUp = Input.IsPhysicalKeyPressed(Key.Pageup);
@@ -9138,6 +9440,18 @@ public partial class Main : Node3D
         _visualCaptionsPanel = new HudVisualCaptionsPanel();
         layer.AddChild(_visualCaptionsPanel);
 
+        if (ShouldSuppressKneeboard())
+        {
+            _kneeboardOpen = false;
+            _kneeboardPanel = null;
+        }
+        else
+        {
+            _kneeboardPanel = new KneeboardMapPanel();
+            layer.AddChild(_kneeboardPanel);
+            InitializeKneeboardCatalog(_kneeboardPanel);
+        }
+
         _message = new Label
         {
             Text = "",
@@ -9257,6 +9571,13 @@ public partial class Main : Node3D
             _visualCaptionsPanel.RefreshPresentation(
                 GameSettings.HudScale, GameSettings.UiTextScale, viewport,
                 GameSettings.ColorVision, GameSettings.HudHighContrast);
+            if (_kneeboardPanel is not null)
+            {
+                float bottomReserve = _enginePanel.Visible
+                    ? _enginePanel.Size.Y * Mathf.Clamp(GameSettings.HudScale, 0.8f, 1.6f) + 30.0f
+                    : 0.0f;
+                _kneeboardPanel.RefreshPlacement(GameSettings.HudScale, viewport, bottomReserve);
+            }
         }
     }
 
@@ -9284,6 +9605,10 @@ public partial class Main : Node3D
         _enginePanel.Visible = false;
         _telemetryGraphPanel.Visible = false;
         _visualCaptionsPanel.Visible = false;
+        if (_kneeboardPanel is not null)
+        {
+            _kneeboardPanel.Visible = false;
+        }
         Input.MouseMode = Input.MouseModeEnum.Visible;
         GetTree().Paused = true;
     }
@@ -9339,6 +9664,10 @@ public partial class Main : Node3D
 
         _visualCaptionsPanel.Visible = HudMessagePolicy.ShouldShowVisualCaptions(
             _hudVisible, GameSettings.VisualCaptionsEnabled, paused, _visualCaptionsPanel.ActiveCount);
+        if (_kneeboardPanel is not null)
+        {
+            _kneeboardPanel.Visible = _hudVisible && _kneeboardOpen && !paused;
+        }
     }
 
     private void RestartMission()
@@ -10070,6 +10399,10 @@ public partial class Main : Node3D
             _enginePanel.Visible = false;
             _telemetryGraphPanel.Visible = false;
             _visualCaptionsPanel.Visible = false;
+            if (_kneeboardPanel is not null)
+            {
+                _kneeboardPanel.Visible = false;
+            }
             _message.Visible = false;
             if (_navigationMap is not null)
             {
