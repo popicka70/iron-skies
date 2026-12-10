@@ -36,13 +36,20 @@ public sealed partial class Launcher : Control
     private OptionButton _singleTimeOption = null!;
     private SpinBox _singleTimeSpin = null!;
     private Label _singleWeatherSummary = null!;
+    private Label _singleScenarioLabel = null!;
+    private OptionButton _singleScenarioOption = null!;
+    private Label _singleAlternativeLabel = null!;
+    private OptionButton _singleAlternativeOption = null!;
+    private Label _singleScenarioSummary = null!;
     private OptionButton _hostWeatherOption = null!;
     private WeatherLoadResult? _weatherLoadResult;
     private string _selectedWeather = "calm";
     private string _selectedHostWeather = "calm";
     private double _selectedTimeOfDayHours = TimeOfDayModel.DefaultUtcHours;
+    private string _selectedScenarioId = SingleMissionScenarioModel.DefaultKey;
     private bool _syncingWeatherPickers;
     private bool _syncingTimePicker;
+    private bool _syncingScenarioPickers;
     private LineEdit _singleSearch = null!;
     private Button _singleSearchClear = null!;
     private Control _singleCountryPane = null!;
@@ -351,6 +358,12 @@ public sealed partial class Launcher : Control
         else if (HasFlag("--open-singleplayer"))
         {
             ShowSinglePlayer();
+            if (ReadOption("--single-scenario") is { } reviewScenario
+                && SingleMissionScenarioModel.TryParse(reviewScenario, out SingleMissionScenarioSpec reviewSpec))
+            {
+                SelectSingleScenario(reviewSpec.Key);
+            }
+
             if (ReadOption("--single-country") is { } reviewCountry)
             {
                 SelectCountryByName(reviewCountry);
@@ -706,7 +719,7 @@ public sealed partial class Launcher : Control
         panel.OffsetTop = -345.0f;
         panel.OffsetBottom = 345.0f;
         var content = (VBoxContainer)panel.GetChild(0);
-        content.AddThemeConstantOverride("separation", 8);
+        content.AddThemeConstantOverride("separation", 6);
 
         _singleTitleLabel = new Label
         {
@@ -877,6 +890,67 @@ public sealed partial class Launcher : Control
         _singleWeatherSummary.AddThemeColorOverride("font_color", new Color(0.75f, 0.84f, 0.76f));
         weatherSummaryBox.AddChild(_singleWeatherSummary);
 
+        // Scenario selector + curated airfield/region preset picker + 1-line summary.
+        var scenarioRow = new HBoxContainer();
+        scenarioRow.AddThemeConstantOverride("separation", 12);
+        content.AddChild(scenarioRow);
+
+        var scenarioBox = new VBoxContainer { CustomMinimumSize = new Vector2(265.0f, 0.0f) };
+        scenarioBox.AddThemeConstantOverride("separation", 2);
+        scenarioRow.AddChild(scenarioBox);
+        _singleScenarioLabel = new Label { Text = LocalizationService.Tr("single.scenario") };
+        _singleScenarioLabel.AddThemeFontSizeOverride("font_size", 12);
+        _singleScenarioLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
+        scenarioBox.AddChild(_singleScenarioLabel);
+        _singleScenarioOption = new OptionButton
+        {
+            CustomMinimumSize = new Vector2(265.0f, 30.0f),
+        };
+        PopulateSingleScenarioOptions();
+        _singleScenarioOption.ItemSelected += index =>
+        {
+            if (_syncingScenarioPickers)
+            {
+                return;
+            }
+
+            SelectSingleScenario(_singleScenarioOption.GetItemMetadata((int)index).AsString());
+        };
+        scenarioBox.AddChild(_singleScenarioOption);
+
+        var alternativeBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        alternativeBox.AddThemeConstantOverride("separation", 2);
+        scenarioRow.AddChild(alternativeBox);
+        _singleAlternativeLabel = new Label { Text = LocalizationService.Tr("single.alternative") };
+        _singleAlternativeLabel.AddThemeFontSizeOverride("font_size", 12);
+        _singleAlternativeLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
+        alternativeBox.AddChild(_singleAlternativeLabel);
+        _singleAlternativeOption = new OptionButton
+        {
+            CustomMinimumSize = new Vector2(0.0f, 30.0f),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        _singleAlternativeOption.ItemSelected += index =>
+        {
+            if (_syncingScenarioPickers)
+            {
+                return;
+            }
+
+            OnSingleAlternativeSelected((int)index);
+        };
+        alternativeBox.AddChild(_singleAlternativeOption);
+
+        _singleScenarioSummary = new Label
+        {
+            Text = SingleMissionScenarioModel.Default.Summary,
+            CustomMinimumSize = new Vector2(0.0f, 18.0f),
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+        };
+        _singleScenarioSummary.AddThemeFontSizeOverride("font_size", 12);
+        _singleScenarioSummary.AddThemeColorOverride("font_color", new Color(0.76f, 0.86f, 0.78f));
+        content.AddChild(_singleScenarioSummary);
+
         // Cross-country search bar.
         var searchRow = new HBoxContainer();
         searchRow.AddThemeConstantOverride("separation", 6);
@@ -907,7 +981,7 @@ public sealed partial class Launcher : Control
         var split = new HBoxContainer
         {
             SizeFlagsVertical = SizeFlags.ExpandFill,
-            CustomMinimumSize = new Vector2(0.0f, 310.0f),
+            CustomMinimumSize = new Vector2(0.0f, 210.0f),
         };
         split.AddThemeConstantOverride("separation", 10);
         content.AddChild(split);
@@ -1045,6 +1119,7 @@ public sealed partial class Launcher : Control
 
         UiAccessibility.WireHorizontalChain(new Control[] { _singleAircraftOption, _singleLoadoutOption });
         UiAccessibility.WireHorizontalChain(new Control[] { _singleWeatherOption, _singleTimeOption, _singleTimeSpin });
+        UiAccessibility.WireHorizontalChain(new Control[] { _singleScenarioOption, _singleAlternativeOption });
         UiAccessibility.WireHorizontalChain(new Control[] { _singleSearch, _singleSearchClear });
         UiAccessibility.WireHorizontalChain(new Control[] { _countryList, _locationList });
         UiAccessibility.WireHorizontalChain(new Control[] { _singleBackButton, _singleSettingsButton, _singleMapEditorButton, _singleFlyButton }, wrap: true);
@@ -1055,15 +1130,20 @@ public sealed partial class Launcher : Control
         _singleLoadoutOption.FocusNeighborTop = _singleFlyButton.GetPath();
 
         _singleWeatherOption.FocusNeighborTop = _singleAircraftOption.GetPath();
-        _singleWeatherOption.FocusNeighborBottom = _singleSearch.GetPath();
+        _singleWeatherOption.FocusNeighborBottom = _singleScenarioOption.GetPath();
         _singleTimeOption.FocusNeighborTop = _singleLoadoutOption.GetPath();
-        _singleTimeOption.FocusNeighborBottom = _singleSearch.GetPath();
+        _singleTimeOption.FocusNeighborBottom = _singleAlternativeOption.GetPath();
         _singleTimeSpin.FocusNeighborTop = _singleLoadoutOption.GetPath();
-        _singleTimeSpin.FocusNeighborBottom = _singleSearch.GetPath();
+        _singleTimeSpin.FocusNeighborBottom = _singleAlternativeOption.GetPath();
 
-        _singleSearch.FocusNeighborTop = _singleWeatherOption.GetPath();
+        _singleScenarioOption.FocusNeighborTop = _singleWeatherOption.GetPath();
+        _singleScenarioOption.FocusNeighborBottom = _singleSearch.GetPath();
+        _singleAlternativeOption.FocusNeighborTop = _singleTimeOption.GetPath();
+        _singleAlternativeOption.FocusNeighborBottom = _singleSearch.GetPath();
+
+        _singleSearch.FocusNeighborTop = _singleScenarioOption.GetPath();
         _singleSearch.FocusNeighborBottom = _countryList.GetPath();
-        _singleSearchClear.FocusNeighborTop = _singleWeatherOption.GetPath();
+        _singleSearchClear.FocusNeighborTop = _singleAlternativeOption.GetPath();
         _singleSearchClear.FocusNeighborBottom = _locationList.GetPath();
 
         _countryList.FocusNeighborTop = _singleSearch.GetPath();
@@ -1331,6 +1411,7 @@ public sealed partial class Launcher : Control
             _selectedStartId = entry.Id;
         }
 
+        SyncSingleAlternativeSelection();
         UpdateLocationDetail(entry);
     }
 
@@ -1376,9 +1457,19 @@ public sealed partial class Launcher : Control
                 ? new Color(0.74f, 0.88f, 0.96f)
                 : new Color(0.74f, 0.85f, 0.76f));
         _singleFlyButton.Disabled = false;
-        _singleFlyButton.Text = entry.GlobeOnly
-            ? $"Fly from {entry.Label} (Globe)"
-            : $"Fly from {entry.Label}";
+        SingleMissionScenarioSpec activeScenario = SingleMissionScenarioModel.Resolve(_selectedScenarioId);
+        if (activeScenario.Id == SingleMissionScenarioId.FreeFlight)
+        {
+            _singleFlyButton.Text = entry.GlobeOnly
+                ? $"Fly from {entry.Label} (Globe)"
+                : $"Fly from {entry.Label}";
+        }
+        else
+        {
+            _singleFlyButton.Text = entry.GlobeOnly
+                ? $"Fly {activeScenario.DisplayName} (Globe)"
+                : $"Fly {activeScenario.DisplayName}";
+        }
     }
 
     private void StartSinglePlayer(string locationId, bool mapEditor = false)
@@ -1403,14 +1494,22 @@ public sealed partial class Launcher : Control
 
         GameSettings.StartLocation = location.Id;
         GameSettings.Save();
+        SingleMissionScenarioSpec scenario = mapEditor
+            ? SingleMissionScenarioModel.Default
+            : SingleMissionScenarioModel.Resolve(_selectedScenarioId);
         LaunchConfig.Reset();
+        LaunchConfig.Scenario = scenario.Key;
+        LaunchConfig.Mission = scenario.LaunchMission;
         LaunchConfig.StartLocation = location.Id;
         LaunchConfig.Weather = _selectedWeather;
         LaunchConfig.TimeOfDayUtcHours = _selectedTimeOfDayHours;
         LaunchConfig.Globe = location.GlobeOnly;
         LaunchConfig.MapEditor = mapEditor;
         HideSinglePlayer();
-        LoadingScreen.Go("res://scenes/Main.tscn", location.Label, SinglePlayerDetail());
+        string loadingTitle = scenario.Id == SingleMissionScenarioId.FreeFlight
+            ? location.Label
+            : $"{scenario.DisplayName} — {location.Label}";
+        LoadingScreen.Go("res://scenes/Main.tscn", loadingTitle, SinglePlayerDetail());
     }
 
     private void RefreshSinglePlayerSummary()
@@ -1481,6 +1580,162 @@ public sealed partial class Launcher : Control
         }
     }
 
+    private void PopulateSingleScenarioOptions()
+    {
+        if (_singleScenarioOption is null)
+        {
+            return;
+        }
+
+        _singleScenarioOption.Clear();
+        for (int i = 0; i < SingleMissionScenarioModel.All.Length; i++)
+        {
+            SingleMissionScenarioSpec spec = SingleMissionScenarioModel.All[i];
+            _singleScenarioOption.AddItem(spec.DisplayName);
+            _singleScenarioOption.SetItemMetadata(i, spec.Key);
+        }
+    }
+
+    private void PopulateSingleAlternativeOptions(SingleMissionScenarioSpec spec)
+    {
+        if (_singleAlternativeOption is null)
+        {
+            return;
+        }
+
+        _singleAlternativeOption.Clear();
+        for (int i = 0; i < spec.Alternatives.Length; i++)
+        {
+            ScenarioAlternative alt = spec.Alternatives[i];
+            _singleAlternativeOption.AddItem(alt.Label);
+            _singleAlternativeOption.SetItemMetadata(i, alt.StartLocationId);
+        }
+
+        int customIdx = _singleAlternativeOption.ItemCount;
+        _singleAlternativeOption.AddItem(LocalizationService.Tr("single.alternative_custom"));
+        _singleAlternativeOption.SetItemMetadata(customIdx, "");
+    }
+
+    private void SyncSingleAlternativeSelection()
+    {
+        if (_singleAlternativeOption is null)
+        {
+            return;
+        }
+
+        SingleMissionScenarioSpec spec = SingleMissionScenarioModel.Resolve(_selectedScenarioId);
+        _syncingScenarioPickers = true;
+        try
+        {
+            int altIdx = SingleMissionScenarioModel.FindAlternativeIndex(spec, _selectedStartId);
+            _singleAlternativeOption.Selected = altIdx >= 0
+                ? altIdx
+                : _singleAlternativeOption.ItemCount - 1;
+        }
+        finally
+        {
+            _syncingScenarioPickers = false;
+        }
+    }
+
+    private void SyncSingleScenarioPickers()
+    {
+        if (_singleScenarioOption is null || _singleAlternativeOption is null)
+        {
+            return;
+        }
+
+        SingleMissionScenarioSpec spec = SingleMissionScenarioModel.Resolve(_selectedScenarioId);
+        _selectedScenarioId = spec.Key;
+        _syncingScenarioPickers = true;
+        try
+        {
+            for (int i = 0; i < _singleScenarioOption.ItemCount; i++)
+            {
+                if (string.Equals(_singleScenarioOption.GetItemMetadata(i).AsString(), spec.Key, StringComparison.OrdinalIgnoreCase))
+                {
+                    _singleScenarioOption.Selected = i;
+                    break;
+                }
+            }
+
+            PopulateSingleAlternativeOptions(spec);
+            int altIdx = SingleMissionScenarioModel.FindAlternativeIndex(spec, _selectedStartId);
+            _singleAlternativeOption.Selected = altIdx >= 0
+                ? altIdx
+                : _singleAlternativeOption.ItemCount - 1;
+        }
+        finally
+        {
+            _syncingScenarioPickers = false;
+        }
+
+        if (_singleScenarioSummary is not null)
+        {
+            _singleScenarioSummary.Text = spec.Summary;
+        }
+    }
+
+    private void SelectSingleScenario(string scenarioKey)
+    {
+        SingleMissionScenarioSpec spec = SingleMissionScenarioModel.Resolve(scenarioKey);
+        _selectedScenarioId = spec.Key;
+        LaunchConfig.Scenario = spec.Key;
+
+        // If switching to an airfield-specific scenario (Take-off or Approach) while a non-airfield
+        // location is selected, jump automatically to the scenario's default airfield preset.
+        if (spec.UseApproachGeometry || spec.ForceOnGround)
+        {
+            StartLocationEntry? current = TheatreCatalog.FindStartLocation(_selectedStartId);
+            if (current is null || current.Kind != StartLocationKind.Airfield)
+            {
+                SelectStartLocationInLists(spec.Alternatives[0].StartLocationId);
+            }
+        }
+
+        SyncSingleScenarioPickers();
+        UpdateLocationDetail(TheatreCatalog.FindStartLocation(_selectedStartId));
+        RefreshSinglePlayerSummary();
+    }
+
+    private void OnSingleAlternativeSelected(int index)
+    {
+        if (_singleAlternativeOption is null || index < 0 || index >= _singleAlternativeOption.ItemCount)
+        {
+            return;
+        }
+
+        string startId = _singleAlternativeOption.GetItemMetadata(index).AsString();
+        if (string.IsNullOrEmpty(startId))
+        {
+            return;
+        }
+
+        SelectStartLocationInLists(startId);
+    }
+
+    private void SelectStartLocationInLists(string startLocationId)
+    {
+        StartLocationEntry? entry = TheatreCatalog.FindStartLocation(startLocationId);
+        if (entry is null)
+        {
+            return;
+        }
+
+        _selectedStartId = entry.Id;
+        _selectedCountry = entry.Country;
+        if (!string.IsNullOrEmpty(_singleSearch.Text))
+        {
+            _singleSearch.Text = "";
+            _singleSearchClear.Visible = false;
+            _singleCountryPane.Visible = true;
+        }
+
+        SelectCountryByName(entry.Country);
+        SyncSingleAlternativeSelection();
+        RefreshSinglePlayerSummary();
+    }
+
     private void ShowSinglePlayer()
     {
         string currentId = LaunchConfig.CurrentStartLocation;
@@ -1488,6 +1743,7 @@ public sealed partial class Launcher : Control
             ?? TheatreCatalog.FindStartLocation("airfield");
         _selectedStartId = current?.Id ?? "airfield";
         _selectedCountry = current?.Country ?? "France";
+        _selectedScenarioId = SingleMissionScenarioModel.Resolve(LaunchConfig.Scenario).Key;
 
         _singleSearch.Text = "";
         _singleSearchClear.Visible = false;
@@ -1497,6 +1753,8 @@ public sealed partial class Launcher : Control
         SyncSingleTimePicker();
         PopulateCountryList();
         PopulateLocationsForCountry(_selectedCountry);
+        SyncSingleScenarioPickers();
+        UpdateLocationDetail(TheatreCatalog.FindStartLocation(_selectedStartId));
         RefreshSinglePlayerSummary();
 
         NavigateTo(LauncherScreen.SinglePlayer);
@@ -1517,7 +1775,7 @@ public sealed partial class Launcher : Control
         panel.OffsetTop = -340.0f;
         panel.OffsetBottom = 340.0f;
         var content = (VBoxContainer)panel.GetChild(0);
-        content.AddThemeConstantOverride("separation", 8);
+        content.AddThemeConstantOverride("separation", 6);
 
         _hotasTitleLabel = new Label
         {
@@ -2147,7 +2405,7 @@ public sealed partial class Launcher : Control
         panel.OffsetTop = -355.0f;
         panel.OffsetBottom = 355.0f;
         var content = (VBoxContainer)panel.GetChild(0);
-        content.AddThemeConstantOverride("separation", 8);
+        content.AddThemeConstantOverride("separation", 6);
 
         var title = new Label
         {
@@ -3749,6 +4007,9 @@ public sealed partial class Launcher : Control
                 SyncSingleTimePicker();
             }
             if (_singleConditionsLabel is not null) _singleConditionsLabel.Text = LocalizationService.Tr("single.conditions");
+            if (_singleScenarioLabel is not null) _singleScenarioLabel.Text = LocalizationService.Tr("single.scenario");
+            if (_singleAlternativeLabel is not null) _singleAlternativeLabel.Text = LocalizationService.Tr("single.alternative");
+            if (_singleAlternativeOption is not null) SyncSingleScenarioPickers();
             if (_singleSearch is not null) _singleSearch.PlaceholderText = LocalizationService.Tr("single.search_placeholder");
             if (_singleSearchClear is not null) _singleSearchClear.Text = LocalizationService.Tr("single.search_clear");
             if (_singleCountryHeader is not null) _singleCountryHeader.Text = LocalizationService.Tr("single.countries");
@@ -3916,7 +4177,10 @@ public sealed partial class Launcher : Control
                 Control spTarget = returning && previous == LauncherScreen.Settings
                     ? _singleSettingsButton
                     : _countryList;
-                spTarget.CallDeferred(Control.MethodName.GrabFocus);
+                if (ReadOption("--launcher-shot") is null)
+                {
+                    spTarget.CallDeferred(Control.MethodName.GrabFocus);
+                }
                 break;
             case LauncherScreen.Missions:
                 _missionsOverlay.Visible = true;
