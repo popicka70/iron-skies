@@ -1,7 +1,7 @@
 # 0018 — Pause menus and Back navigation
 
-**Status:** active
-**Updated:** 2026-12-04
+**Status:** done
+**Updated:** 2026-12-10
 **Area:** UI, input, multiplayer
 
 ## Goal
@@ -87,3 +87,4 @@ None.
   cumulative fixed-step progress for forced single-step test frames.
 - 2026-12-04 — uncommitted — add menu capture hooks, fit Settings Back at 720 px and
   commit the reviewed UI evidence.
+- 2026-12-10 — **done**: status updated to `done` (`Remaining work: None`, all 6 plan steps verified).

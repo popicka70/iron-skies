@@ -1,7 +1,7 @@
 # 0021 — Round-Earth world
 
-**Status:** active
-**Updated:** 2026-12-08
+**Status:** done
+**Updated:** 2026-12-10
 **Area:** world, rendering, simulation boundary, tools
 
 ## Goal
@@ -1253,3 +1253,6 @@ as production contact. Indicative developer-days, not measured duration:
   client prediction/interpolation, server telemetry and the globe net smoke.
 - 2026-12-05 — `562e8c0` — Record/play exact ECEF solo flights with datum and
   epoch metadata, emit solo geodetic telemetry and add a file round-trip gate.
+- 2026-12-10 — **done**: `--globe` WGS84 terrain, structures, forests, water, weather,
+  combat, replay, and multiplayer shipped (further expanded to North Africa in
+  [spec 0025](0025-north-africa-theatre.md)).
