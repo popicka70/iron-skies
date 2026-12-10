@@ -29,6 +29,7 @@ public static class GameSettings
     public static int HeadTrackingUdpPort { get; set; } = OpenTrackUdpReceiver.DefaultPort;
     public static bool HeadTrackingTranslationEnabled { get; set; } = true;
     public static bool HeadTrackingRollEnabled { get; set; } = true;
+    public static bool CockpitCameraShakeEnabled { get; set; }
 
     public static ColorVisionMode ColorVision { get; set; } = ColorVisionMode.Default;
     public static bool HudHighContrast { get; set; }
@@ -80,6 +81,7 @@ public static class GameSettings
             (int)config.GetValue("head_tracking", "udp_port", OpenTrackUdpReceiver.DefaultPort));
         HeadTrackingTranslationEnabled = (bool)config.GetValue("head_tracking", "translation_enabled", true);
         HeadTrackingRollEnabled = (bool)config.GetValue("head_tracking", "roll_enabled", true);
+        CockpitCameraShakeEnabled = (bool)config.GetValue("game", "cockpit_camera_shake", false);
 
         string colorVisionRaw = (string)config.GetValue("accessibility", "color_vision_mode", "default");
         ColorVision = AccessibilityModel.ParseColorVisionMode(colorVisionRaw);
@@ -123,6 +125,7 @@ public static class GameSettings
         config.SetValue("head_tracking", "udp_port", OpenTrackUdpReceiver.ClampPort(HeadTrackingUdpPort));
         config.SetValue("head_tracking", "translation_enabled", HeadTrackingTranslationEnabled);
         config.SetValue("head_tracking", "roll_enabled", HeadTrackingRollEnabled);
+        config.SetValue("game", "cockpit_camera_shake", CockpitCameraShakeEnabled);
 
         config.SetValue("accessibility", "color_vision_mode", AccessibilityModel.ToConfigString(ColorVision));
         config.SetValue("accessibility", "visual_captions_enabled", VisualCaptionsEnabled);
@@ -232,6 +235,14 @@ public static class GameSettings
                      && int.TryParse(args[++i], NumberStyles.Integer, CultureInfo.InvariantCulture, out int otPort))
             {
                 HeadTrackingUdpPort = OpenTrackUdpReceiver.ClampPort(otPort);
+            }
+            else if (arg == "--camera-shake")
+            {
+                CockpitCameraShakeEnabled = true;
+            }
+            else if (arg == "--no-camera-shake")
+            {
+                CockpitCameraShakeEnabled = false;
             }
         }
     }

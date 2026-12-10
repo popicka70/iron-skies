@@ -50,6 +50,7 @@ public sealed partial class InGameMenu : CanvasLayer
     private Label _headTrackingPortLabel = null!;
     private SpinBox _headTrackingPortSpin = null!;
     private CheckBox _headTracking6DofCheck = null!;
+    private CheckBox _cockpitCameraShakeCheck = null!;
     private HSlider _hudScaleSlider = null!;
     private OptionButton _colorVisionOption = null!;
     private CheckButton _highContrastCheck = null!;
@@ -487,6 +488,22 @@ public sealed partial class InGameMenu : CanvasLayer
         body.AddChild(_headTracking6DofCheck);
         _settingsFocusControls.Add(_headTracking6DofCheck);
 
+        _cockpitCameraShakeCheck = new CheckBox
+        {
+            Text = LocalizationService.Tr("settings.cockpit_camera_shake"),
+            ButtonPressed = GameSettings.CockpitCameraShakeEnabled,
+        };
+        RegisterFontScale(_cockpitCameraShakeCheck, 14);
+        _cockpitCameraShakeCheck.Toggled += pressed =>
+        {
+            if (_syncingSettings) return;
+            GameSettings.CockpitCameraShakeEnabled = pressed;
+            GameSettings.Save();
+            SettingsChanged?.Invoke();
+        };
+        body.AddChild(_cockpitCameraShakeCheck);
+        _settingsFocusControls.Add(_cockpitCameraShakeCheck);
+
         // HUD scale
         var hudScaleRow = new HBoxContainer();
         _hudScaleLabel = new Label
@@ -767,6 +784,7 @@ public sealed partial class InGameMenu : CanvasLayer
             _headTrackingEnabledCheck.ButtonPressed = GameSettings.HeadTrackingEnabled;
             _headTrackingPortSpin.Value = GameSettings.HeadTrackingUdpPort;
             _headTracking6DofCheck.ButtonPressed = GameSettings.HeadTrackingTranslationEnabled;
+            _cockpitCameraShakeCheck.ButtonPressed = GameSettings.CockpitCameraShakeEnabled;
             _hudScaleSlider.Value = GameSettings.HudScale;
             _hudScaleValueLabel.Text = $"{Mathf.RoundToInt(GameSettings.HudScale * 100.0f)}%";
             _colorVisionOption.Selected = (int)GameSettings.ColorVision;
@@ -918,6 +936,7 @@ public sealed partial class InGameMenu : CanvasLayer
             _headTrackingEnabledCheck.Text = LocalizationService.Tr("settings.head_tracking_enabled");
             _headTrackingPortLabel.Text = LocalizationService.Tr("settings.head_tracking_port");
             _headTracking6DofCheck.Text = LocalizationService.Tr("settings.head_tracking_6dof");
+            _cockpitCameraShakeCheck.Text = LocalizationService.Tr("settings.cockpit_camera_shake");
             _hudScaleLabel.Text = LocalizationService.Tr("settings.hud_scale");
             _colorVisionLabel.Text = LocalizationService.Tr("settings.color_vision_mode");
             PopulateColorVisionOptions();

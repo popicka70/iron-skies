@@ -10890,7 +10890,8 @@ public partial class Main : Node3D
                 eye += cockpitBasis.X * FighterCockpit.TanteJuEye.X;
             }
 
-            bool cockpitLifeActive = heroCockpit
+            bool cockpitLifeActive = GameSettings.CockpitCameraShakeEnabled
+                && heroCockpit
                 && AircraftVisual.UsesShowcaseCockpitLife(_definition.Id)
                 && !_cockpitLifeOptOut
                 && !_lockCockpitLook
@@ -11056,7 +11057,9 @@ public partial class Main : Node3D
             return CockpitCameraImpulseSample.Zero;
         }
 
-        bool lockedOrSuppressed = _cockpitImpulseSuppressed || _lockCockpitLook;
+        bool shakeAllowed = GameSettings.CockpitCameraShakeEnabled
+            || _demoCockpitImpulseMode != CockpitCameraImpulseDemoMode.None;
+        bool lockedOrSuppressed = _cockpitImpulseSuppressed || _lockCockpitLook || !shakeAllowed;
         if (inCockpit
             && !lockedOrSuppressed
             && _demoCockpitImpulseMode != CockpitCameraImpulseDemoMode.None

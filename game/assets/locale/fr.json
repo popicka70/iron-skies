@@ -228,6 +228,7 @@
     "settings.head_tracking_enabled": "Suivi de tête (OpenTrack UDP)",
     "settings.head_tracking_port": "Port UDP",
     "settings.head_tracking_6dof": "Translation tête 6-DOF",
+    "settings.cockpit_camera_shake": "Tremblement caméra cockpit",
     "settings.head_tracking_roll": "Roulis de la tête",
     "settings.player_aircraft": "Appareil du joueur",
     "settings.loadout": "Armement",
