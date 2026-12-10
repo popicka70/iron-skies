@@ -2055,7 +2055,7 @@ Measured assets (official `tools/blender/landmarks/check_fit.py` output on `game
 | `acropolis-erechtheion` | 23,768 / 16,772 / 5,204 | 2,367,204 | 0 | 0.9196 | (+0.361, −0.112) | −14.0 to +10.40 |
 | `acropolis-propylaia` | 16,860 / 9,744 / 5,388 | 1,601,084 | 0 | 0.8563 | (+0.382, −0.514) | −20.0 to +14.60 |
 | `acropolis-athena-nike` | 8,656 / 5,820 / 2,308 | 859,796 | 0 | 0.9895 | (+0.026, +0.006) | −12.0 to +19.83 |
-| `acropolis-walls` | 1,404 / 1,200 / 300 | 154,384 | 0 | 0.0986\* | (−3.662, −4.058) | −49.14 to −1.32 |
+| `acropolis-walls` | 18,950 / 11,474 / 796 | 1,605,752 | 0 | 0.1000\* | (−4.010, −1.714) | −49.14 to −1.32 |
 | `temple-of-hephaestus` | 26,004 / 4,608 / 3,436 | 1,732,688 | 0 | 0.9974 | (0.000, 0.000) | −6.0 to +11.01 |
 | `panathenaic-stadium` | 18,787 / 4,983 / 1,907 | 1,210,484 | 0 | 0.9801 | (+0.259, +0.333) | −14.0 to +24.35 |
 | `lycabettus-st-george` | 5,603 / 3,993 / 842 | 512,452 | 0 | 0.9626 | (+0.057, +0.047) | −12.0 to +14.13 |
@@ -3871,3 +3871,52 @@ sun in the south-west at Bucharest's longitude (solar noon is ≈10:16 UTC), so 
 SE façade is the shade side and reads dark in the capture; the warm beige-grey
 palette is measured in the 768×480 model render; the in-game SE façade is the
 shade side and the bright attic top is the lighter trim course, not the stone.
+
+## Wave 43Q model-only landmark polish (2026-12-10)
+
+Four authored GLBs rebuilt strictly inside their existing `theatres/*/landmarks.toml`
+frames: the `size_m` extents, `model_heading_deg`, origins, `Grade` markers,
+foundation depths and height envelopes are unchanged, so `precincts.tres`, every
+`landmarks.json`, the start locations and all structure bundles are untouched.
+All four are colour-only PBR (`images=[]`, `textures=[]`), keep
+`meshes/generate_lods=false`, cap every light stone/marble/limestone/plaster tone
+at `<= 0.43` linear RGB, and pass a 0.30 m welded surface/BVH connectivity audit
+with **zero floating parts** and **zero coplanar same-facing pairs (0.03 m)**.
+
+| Landmark | LOD0 / LOD1 / LOD2 tris | GLB bytes | Textures | `plan_iou` | Centroid Δ (m) | Base–apex (m) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `utrecht-dom` | 25,428 / 8,736 / 1,588 | 1,888,084 | 0 | 0.9918 | (−0.001, −0.022) | −3.0 → +112.32 |
+| `rochester-castle` | 25,407 / 11,460 / 1,468 | 2,049,748 | 0 | 0.2528\* | (−0.885, −20.591) | −15.0 → +34.0 |
+| `acropolis-walls` | 18,950 / 11,474 / 796 | 1,605,752 | 0 | 0.1000\*\* | (−4.010, −1.714) | −49.14 → −1.32 |
+| `tunis-zitouna-mosque` | 15,548 / 8,307 / 1,744 | 1,363,796 | 0 | 0.9103 | (+0.647, +0.395) | −7.0 → +44.697 |
+
+\*`rochester-castle` is measured against the whole OSM castle relation ring
+(`relation/3174519`, 162.588 × 127.267 m) while the model is the keep plus the
+surviving curtain; the ring encloses the open bailey, so the solid-plan IoU is
+intentionally low (the same convention as the multi-tower wall ensembles).
+\*\*`acropolis-walls` is a hollow 4–6 m retaining circuit around the
+`relation/4423249` plateau; the interior is deliberately open for the rock and
+the four separately placed temples, so the solid-area IoU is low by design.
+
+Citations and shape/colour basis: Utrecht and Rochester reuse the documented
+[Domtoren](#) and [Rochester](#) references above (Muller's 1906 plan, the
+1925–35 Zadelstraat photograph, the 1930 restoration to 112.32 m; the c.1890–1900
+LOC photochroms, English Heritage's description and the 1127 keep date).
+The Acropolis walls keep the pinned `relation/4423249` ring, the per-vertex
+GLO-90 heights and the open plateau described in the Acropolis rows above.
+Al-Zaytuna is anchored on OSM `relation/1552764` (mosque) and `way/521318798`
+(the 43 m square minaret, OSM `height = 43`); the 732 foundation, 1894
+Almohad-revival minaret and the courtyard/prayer-hall arrangement are taken from
+the Wikipedia article "Zitouna Mosque" (consulted 2026-12-10, not embedded).
+Warm Tunisian limestone, terracotta pantiles, green-glazed ridge/dome tiles,
+marble paving and the bronze jamur are material interpretations, not measured
+1944 swatches.
+
+### Round 43Q reviews
+
+| Landmark | Review |
+| --- | --- |
+| Utrecht Domtoren | [Noon in-game proof](../media/structures/utrecht-dom.jpg) ([model](../media/structures/utrecht-dom-model.jpg)): the free-standing brick tower rises over the Domplein with pale tuff/sandstone quoins and stepped corner buttresses, two tall twin-light louvred belfry bays per face, four clock dials, the open octagonal lantern with eight pointed arches and flying buttresses, crocketed pinnacles and the dark ribbed leaded spirelet to 112.32 m. The 1674 nave-loss state is kept (no nave, no flags). Honest flaws: the belfry louvres read as a fine grille at this range, the clock hands are only a few pixels, and the openwork lantern's inner faces are simpler than the real vaulting. |
+| Rochester Castle | [Noon in-game proof](../media/structures/rochester-castle.jpg) ([model](../media/structures/rochester-castle-model.jpg)): the roofless 1127 keep reads with its three square corner turrets, the taller round SE forebuilding, coursed ragstone with pale Caen quoins, deeply recessed Norman windows, the low blind arcade and the crenellated wall heads over the river curtain; the open forebuilding stair is visible at the SE base. Honest flaws: the ring is large and the keep is a small part of the frame, the curtain courses are subtle at 200+ m, and the continental height/water fallback floods the bailey and the foreground in this worktree (the local `england-southeast-1944` terrain mesh is not installed), while the keep and curtain remain correctly seated on the landmark Grade. |
+| Acropolis Fortification Walls | [Noon in-game proof](../media/structures/acropolis-walls.jpg) ([model](../media/structures/acropolis-walls-model.jpg)): the warm battered limestone circuit frames the plateau with visible ashlar course banding, stepped coping capstones, projecting south/east buttresses and the north-wall marble column-drum spolia band; every GLO-90 cliff vertex and the hollow interior are unchanged, so the four temples remain undisturbed. Honest flaws: at flying range the courses/spouts aggregate into texture, the buttresses read mainly on the south zigzag, and the real cliff faces are smoothed by GLO-90. The local `greece-1944` height/ortho mesh is not installed in this worktree, so the capture shows the correctly seated wall circuit and the four temples over the streamed city/water fallback rather than the rock; the model itself is judged in the LOD0 render and the audit. |
+| Al-Zaytuna Mosque | [Noon in-game proof](../media/structures/tunis-zitouna-mosque.jpg) ([model](../media/structures/tunis-zitouna-mosque-model.jpg)): the 43 m square minaret dominates the Medina with bichrome ablaq corner quoins, recessed sebka panels, a crenellated gallery, a square lantern with dark arched openings, a ribbed green dome and the three-sphere bronze jamur; the marble sahn is framed by three horseshoe-arcade riwaqs under hipped terracotta roofs, and the ribbed green Qubbat al-Bahw and pale mihrab dome rise over the prayer hall. Honest flaws: the sebka diamonds read as a dense vertical band at this range, the outer Medina wall is plain (its crenellation was simplified to keep the audit clean), the sahn paving is a flat marble plane, and the globe terrain is a flat sand plane because the local `tunisia-1944` height/ortho mesh is not installed in this worktree. |
