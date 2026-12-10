@@ -31,12 +31,19 @@ public partial class Main : Node3D
 
     // Scripted strike-test geometry (spec 0011 S5b rework goal 1). The P-47 starts at
     // StrikeStartNorth on the StrikeEast line at StrikeAltitudeAgl, flies level north, and
-    // releases the 2x500lb pair at StrikeReleaseNorth. The 500 lb bomb falls ~617 m forward
-    // from 250 m AGL at 90 m/s (measured with the StoreSystem free-fall model), so the
-    // release point is that far south of the target cluster at north ~7150.
+    // releases the 2x500lb pair when the predicted impact reaches the target cluster at
+    // StrikeTargetNorth. The 500 lb bomb falls ~617 m forward from 250 m AGL at 90 m/s
+    // (measured with the StoreSystem free-fall model) against 642.6 m in vacuum, so the
+    // predictor uses the vacuum fall time and StrikeBombRangeFactor = 0.96. (A fixed release
+    // northing only worked for one exact release speed; ADR-0018 changed the P-47's level-off
+    // transient and the fixed point threw the stick 22 m long.)
     private const double StrikeStartNorth = 6000.0;
-    private const double StrikeReleaseNorth = 6508.0;
-    private const double StrikeEast = 900.0;
+    private const double StrikeTargetNorth = 7150.0;
+    private const double StrikeTargetEast = 906.0;
+    private const double StrikeBombRangeFactor = 0.96;
+    // Run in on the cluster centre (trucks at east ~898/906/914) so the 4 m stick pair
+    // brackets all three inside the 15 m blast radius.
+    private const double StrikeEast = StrikeTargetEast;
     private const double StrikeAltitudeAgl = 250.0;
     private const double StrikeSpeed = 90.0;
     private const int StrikeReportDelayTicks = 2200;
@@ -4822,12 +4829,25 @@ public partial class Main : Node3D
         }
     }
 
+    /// <summary>Predicted forward travel of a bomb released now (vacuum fall time from the
+    /// current height above the target and vertical speed, scaled by the measured drag factor).</summary>
+    private double StrikePredictedBombRange()
+    {
+        double ground = _globe
+            ? _ground.HeightAt(StrikeTargetEast, StrikeTargetNorth)
+            : _heightmap.HeightAt(StrikeTargetEast, StrikeTargetNorth);
+        double agl = DeterministicMath.Max(1.0, _sim.State.Position.Z - ground);
+        double vz = _sim.State.VelocityEnu.Z;
+        double fallSeconds = (vz + DeterministicMath.Sqrt(vz * vz + 2.0 * Isa.Gravity * agl)) / Isa.Gravity;
+        return StrikeBombRangeFactor * _sim.State.VelocityEnu.Y * fallSeconds;
+    }
+
     /// <summary>
     /// Scripted strike-test pass (spec 0011 S5b rework goal 1): the P-47 flies the real
     /// simulator with a level-flight autopilot (scripted controls through the normal
     /// <see cref="AircraftSimulator.Step"/> path, exactly like <c>--takeoff-test</c> — not a
     /// kinematic pose). It holds the release altitude and a north heading, releases the
-    /// 2x500lb pair with <c>Controls.Release</c> at <see cref="StrikeReleaseNorth"/>, and the
+    /// 2x500lb pair with <c>Controls.Release</c> on the predicted impact (<see cref="StrikePredictedBombRange"/>), and the
     /// report logs the stores before/after, each detonation position and the hits. The state
     /// is a pure function of the fixed-step tick, so two runs are identical.
     /// </summary>
@@ -4878,7 +4898,7 @@ public partial class Main : Node3D
         _throttle = 0.70;
 
         double north = _sim.State.Position.Y;
-        if (!_strikeReleased && north >= StrikeReleaseNorth)
+        if (!_strikeReleased && north + StrikePredictedBombRange() >= StrikeTargetNorth)
         {
             // Capture the HUD line before the release step (full loadout) and release the
             // pair through the normal Controls.Release path into _sim.Step.

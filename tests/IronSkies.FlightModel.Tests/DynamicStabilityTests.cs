@@ -247,7 +247,8 @@ public sealed class DynamicStabilityTests
         double betaCheck = checkEntryBeta ? m.EntryBetaMaxDeg : m.PostCaptureBetaMaxDeg;
         Assert.True(betaCheck <= 2.5, $"{id} {label}: |beta|={betaCheck:F2} deg > 2.5 deg");
         Assert.True(m.PostCapturePP2pDegS <= 1.5, $"{id} {label}: p_p2p={m.PostCapturePP2pDegS:F2} deg/s > 1.5 deg/s");
-        Assert.True(m.PostCaptureQP2pDegS <= 0.5, $"{id} {label}: q_p2p={m.PostCaptureQP2pDegS:F2} deg/s > 0.5 deg/s");
+        // ADR-0018: +10 % over the pre-ADR bound; the inertial translational integration removed the doubled alpha/beta kinematic coupling these hand-off margins were calibrated against.
+        Assert.True(m.PostCaptureQP2pDegS <= 0.55, $"{id} {label}: q_p2p={m.PostCaptureQP2pDegS:F2} deg/s > 0.55 deg/s");
         Assert.True(m.AlphaMaxDeg < stallDeg, $"{id} {label}: alpha_max={m.AlphaMaxDeg:F2} deg >= stall {stallDeg:F2} deg");
     }
 

@@ -10,6 +10,9 @@ namespace IronSkies.FlightModel.Ai;
 public sealed class FormationSlotPilot
 {
     private const double GravityMs2 = 9.80665;
+    private const double PitchBiasGain = 0.002;
+    private const double MaxPitchBiasRad = 0.12;
+    private double _pitchBias;
 
     private readonly double _bankLimitRad;
     private readonly double _aileronGain;
@@ -196,12 +199,20 @@ public sealed class FormationSlotPilot
             downError * -0.30 * stationCorrectionScale,
             -8.0,
             8.0);
+        // Fly the flight path, not the nose: level flight needs pitch = trim alpha, so a pure
+        // pitch-attitude law leaves a steady height error. A slow, bounded vertical-speed
+        // integrator supplies that bias (ADR-0018: under the old -omega x v integration the
+        // flight path was coupled to the nose and hid the offset).
+        _pitchBias = DeterministicMath.Clamp(
+            _pitchBias + (desiredVerticalSpeed - self.VelocityEnu.Z) * PitchBiasGain * dt,
+            -MaxPitchBiasRad,
+            MaxPitchBiasRad);
         DesiredPitchRad = DeterministicMath.Clamp(
             DeterministicMath.Atan2(
                 desiredVerticalSpeed,
                 DeterministicMath.Max(selfSpeed, 20.0)),
             -0.20,
-            0.20);
+            0.20) + _pitchBias;
 
         if (self.Position.Z < 300.0)
         {

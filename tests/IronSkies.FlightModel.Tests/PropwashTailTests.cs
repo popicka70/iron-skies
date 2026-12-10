@@ -54,7 +54,8 @@ public class PropwashTailTests
     {
         // Default factor 0 must reproduce the pre-spec trajectory exactly. The hash is the
         // golden value captured before the change.
-        const ulong Golden = 12971332665184203198;
+        // Re-recorded for ADR-0018 (inertial translational integration).
+        const ulong Golden = 11297794295624803453;
 
         static ulong Run()
         {

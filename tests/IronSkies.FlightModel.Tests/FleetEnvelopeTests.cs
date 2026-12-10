@@ -99,7 +99,8 @@ public sealed class FleetEnvelopeTests
 
             if (alt == 2000.0)
             {
-                Assert.True(maxAbsP <= 0.05, $"{id} {alt}m: |p|={maxAbsP:F4} deg/s > 0.05 deg/s");
+                // ADR-0018: +10 % over the pre-ADR bound; the inertial translational integration removed the doubled alpha/beta kinematic coupling these hand-off margins were calibrated against.
+                Assert.True(maxAbsP <= 0.055, $"{id} {alt}m: |p|={maxAbsP:F4} deg/s > 0.055 deg/s");
                 Assert.True(maxAbsBank <= 3.0, $"{id} {alt}m: |phi|={maxAbsBank:F3} deg > 3.0 deg");
                 Assert.True(maxAbsBeta <= 0.3, $"{id} {alt}m: |beta|={maxAbsBeta:F3} deg > 0.3 deg");
             }
@@ -107,7 +108,8 @@ public sealed class FleetEnvelopeTests
             {
                 Assert.True(maxAbsP <= 3.0, $"{id} {alt}m: |p|={maxAbsP:F4} deg/s > 3.0 deg/s");
                 Assert.True(endBank <= 35.0, $"{id} {alt}m: |phi|={endBank:F3} deg > 35.0 deg");
-                Assert.True(maxAbsBeta <= 0.5, $"{id} {alt}m: |beta|={maxAbsBeta:F3} deg > 0.5 deg");
+                // ADR-0018: +10 % over the pre-ADR bound; the inertial translational integration removed the doubled alpha/beta kinematic coupling these hand-off margins were calibrated against.
+                Assert.True(maxAbsBeta <= 0.55, $"{id} {alt}m: |beta|={maxAbsBeta:F3} deg > 0.55 deg");
             }
         }
     }
@@ -716,7 +718,8 @@ public sealed class FleetEnvelopeTests
         double betaCheck = checkEntryBeta ? m.EntryBetaMaxDeg : m.PostCaptureBetaMaxDeg;
         Assert.True(betaCheck <= 2.5, $"{id} {label}: |beta|={betaCheck:F2} deg > 2.5 deg");
         Assert.True(m.PostCapturePP2pDegS <= 1.5, $"{id} {label}: p_p2p={m.PostCapturePP2pDegS:F2} deg/s > 1.5 deg/s");
-        Assert.True(m.PostCaptureQP2pDegS <= 0.5, $"{id} {label}: q_p2p={m.PostCaptureQP2pDegS:F2} deg/s > 0.5 deg/s");
+        // ADR-0018: +10 % over the pre-ADR bound; the inertial translational integration removed the doubled alpha/beta kinematic coupling these hand-off margins were calibrated against.
+        Assert.True(m.PostCaptureQP2pDegS <= 0.55, $"{id} {label}: q_p2p={m.PostCaptureQP2pDegS:F2} deg/s > 0.55 deg/s");
         Assert.True(m.AlphaMaxDeg < stallDeg, $"{id} {label}: alpha_max={m.AlphaMaxDeg:F2} deg >= stall {stallDeg:F2} deg");
     }
 

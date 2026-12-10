@@ -5,10 +5,12 @@ using IronSkies.FlightModel.World;
 namespace IronSkies.Game.World;
 
 /// <summary>
-/// Ground surface wrapper that raises every registered airfield runway by a small
-/// platform height so aircraft roll on the visible strip rather than the raw DEM
-/// underneath it. Outside active airfield strips it delegates to the terrain heightmap.
-/// Zero heap allocations per query so 240 Hz <c>AircraftSimulator.Step</c> stays pure.
+/// Ground surface wrapper that puts every registered airfield runway on a graded deck
+/// (<see cref="RunwayGradeProfile"/>: smooth longitudinal profile, no crossfall, lifted by
+/// <see cref="Airfield.GroundOffset"/>) so aircraft roll on the visible strip rather than on the
+/// whole-metre-quantised DEM underneath it. The shoulders blend linearly back to the terrain;
+/// outside active airfield strips it delegates to the terrain heightmap. Zero heap allocations
+/// per query so 240 Hz <c>AircraftSimulator.Step</c> stays pure.
 /// </summary>
 public sealed class AirfieldSurface : IGroundSurface
 {
@@ -17,23 +19,18 @@ public sealed class AirfieldSurface : IGroundSurface
         AirfieldCatalog.DefaultNormandyPlacement,
     };
 
-    private readonly IGroundSurface _terrain;
-    private readonly AirfieldPlacementSpec[] _airfields;
+    private readonly GradedAirfieldGround _graded;
 
     public AirfieldSurface(IGroundSurface terrain, AirfieldPlacementSpec[]? airfields = null)
     {
-        _terrain = terrain;
-        _airfields = airfields is { Length: > 0 } ? airfields : DefaultOnly;
+        _graded = new GradedAirfieldGround(
+            terrain,
+            airfields is { Length: > 0 } ? airfields : DefaultOnly,
+            Airfield.GroundOffset,
+            AirfieldCatalog.ShoulderMeters);
     }
 
-    public IReadOnlyList<AirfieldPlacementSpec> Airfields => _airfields;
+    public IReadOnlyList<AirfieldPlacementSpec> Airfields => _graded.Airfields;
 
-    public double HeightAt(double eastMeters, double northMeters)
-    {
-        double height = _terrain.HeightAt(eastMeters, northMeters);
-        return height + AirfieldCatalog.SurfaceLiftAt(
-            _airfields, eastMeters, northMeters, Airfield.GroundOffset, ShoulderMeters);
-    }
-
-    private const double ShoulderMeters = AirfieldCatalog.ShoulderMeters;
+    public double HeightAt(double eastMeters, double northMeters) => _graded.HeightAt(eastMeters, northMeters);
 }

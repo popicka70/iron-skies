@@ -1,3 +1,4 @@
+using IronSkies.FlightModel.Control;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
@@ -110,9 +111,15 @@ public class WeaponsTests
     {
         AircraftDefinition d = Load();
         var sim = new AircraftSimulator(d, AircraftState.CreateAirborne(d, 1000.0, 100.0));
+        // Trimmed level flight keeps the guns on the target: the untrimmed alpha = 0 spawn pitches
+        // nose-down and walks the stream below it once the translational dynamics are inertial
+        // (ADR-0018); the spurious -omega x v lift used to hold the flight path up.
+        AirborneTrimResult trim = AirborneSpawnTrimmer.SolveAndSettle(
+            sim, headingRad: 0.0, speedMs: 100.0, flightPathAngleRad: 0.0, gearDown: 0.0, flaps: 0.0);
+        Vec3 muzzleAxis = sim.State.Orientation.Rotate(Vec3.UnitX);
         var target = new DamageTarget
         {
-            Position = new Vec3(0.0, 300.0, 1000.0),
+            Position = sim.State.Position + muzzleAxis * 300.0,
             Radius = 5.0,
             MaxHealth = 100.0,
             Health = 100.0,
@@ -121,7 +128,9 @@ public class WeaponsTests
 
         for (int i = 0; i < 240; i++)
         {
-            sim.Step(new Controls(Fire: i < 180), Dt);
+            sim.Step(new Controls(
+                Fire: i < 180, Throttle: trim.Throttle, TrimElevator: trim.TrimElevator,
+                TrimAileron: trim.TrimAileron, TrimRudder: trim.TrimRudder), Dt);
         }
 
         Assert.True(target.Health < target.MaxHealth);

@@ -332,6 +332,17 @@ public sealed class AircraftSimulator
     /// <summary>Structural health, 0…<see cref="AircraftDefinition.StructuralHealth"/>. The game syncs this from projectile hits.</summary>
     public double Health { get; set; } = 100.0;
 
+    /// <summary>
+    /// Health lost to survivable ground contact (gear overload/collapse, airframe scrape, prop
+    /// strike), capped by the health actually missing. Excluded from the engine/fuel ignition
+    /// blend in <see cref="DamageModel.Update"/>; reset by a fatal crash.
+    /// </summary>
+    public double GroundContactDamage =>
+        DeterministicMath.Clamp(_groundContactDamage, 0.0, DeterministicMath.Max(0.0, Definition.StructuralHealth - Health));
+
+    private double _groundContactDamage;
+    private double _healthAfterLastStep = double.PositiveInfinity;
+
     /// <summary>Battle damage derived from <see cref="Health"/>.</summary>
     public DamageModel Damage { get; } = new();
 
@@ -516,7 +527,13 @@ public sealed class AircraftSimulator
         AircraftDefinition d = Definition;
         FuelMassProperties massProperties = _fuelMassModel?.At(State.FuelKg) ?? default;
         Vec3 center = massProperties.CenterBody;
-        Damage.Update(Health, d.StructuralHealth);
+        if (Health > _healthAfterLastStep)
+        {
+            // External repair/respawn/reconciliation raised the health: retire that much of the
+            // recorded ground-contact loss so later combat damage is not mistaken for it.
+            _groundContactDamage = DeterministicMath.Max(0.0, _groundContactDamage - (Health - _healthAfterLastStep));
+        }
+        Damage.Update(Health, d.StructuralHealth, GroundContactDamage);
         Damage.Tick(dt, c.Extinguish);
         for (int i = 0; i < _engineModels.Length; i++)
         {
@@ -546,6 +563,7 @@ public sealed class AircraftSimulator
             bool crashedOnGround = CrashCause == CrashCause.Terrain || CrashCause == CrashCause.GearCollapse;
             Telemetry = new FlightTelemetry(
                 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, crashedAtm.DensityKgM3, crashedOnGround, 0.0);
+            _healthAfterLastStep = Health;
             return;
         }
 
@@ -997,10 +1015,13 @@ public sealed class AircraftSimulator
         {
             // Integrate the mass centre, but publish the fixed datum pose used by gear,
             // muzzle/station placement, sweeps, rendering and snapshots.
+            // Newton's second law in the inertial (ENU) frame: dv/dt = R(q)·F_body / m.
+            // ADR-0018: the former body-frame form `F/m − ω×v_body` rotated back with the
+            // pre-step q added a spurious −R(q)(ω×v) acceleration (V·q ≈ 3 g at 100 m/s and
+            // 0.3 rad/s), because the frame-rotation term that cancels it lives in q(t+dt).
             if (_fuelMassModel is not null)
                 vBody += Vec3.Cross(omega, center);
-            Vec3 accelBody = forceBody / State.MassKg - Vec3.Cross(omega, vBody);
-            vBody += accelBody * dt;
+            vBody += forceBody * (dt / State.MassKg);
 
             State.VelocityEnu = q.Rotate(vBody);
             State.Position += State.VelocityEnu * dt;
@@ -1073,6 +1094,7 @@ public sealed class AircraftSimulator
         Telemetry = new FlightTelemetry(
             alpha, beta, mach, loadFactor, thrust, qbar, airspeed, atm.DensityKgM3, onGround,
             buffetIntensity);
+        _healthAfterLastStep = Health;
     }
 
     /// <summary>
@@ -1168,7 +1190,7 @@ public sealed class AircraftSimulator
         if (maxPenetration > CanopySkimThresholdMeters)
         {
             MarkCrashed(State.Position, CrashCause.ForestCanopy);
-            Damage.Update(Health, Definition.StructuralHealth);
+            Damage.Update(Health, Definition.StructuralHealth, GroundContactDamage);
             return;
         }
 
@@ -1179,7 +1201,7 @@ public sealed class AircraftSimulator
         double damageAmount = Definition.StructuralHealth
             * CanopySkimHealthFractionPerSecond * frac * speedScale * dt;
         Health = DeterministicMath.Max(0.0, Health - damageAmount);
-        Damage.Update(Health, Definition.StructuralHealth);
+        Damage.Update(Health, Definition.StructuralHealth, GroundContactDamage);
 
         if (Health <= 0.0)
         {
@@ -1224,6 +1246,9 @@ public sealed class AircraftSimulator
         }
         Crashed = true;
         Health = 0.0;
+        // A fatal impact is a genuine crash, not a survivable scrape: all lost health blends
+        // into the engine/fuel damage (fire) as before.
+        _groundContactDamage = 0.0;
         State.Position = position;
         State.VelocityEnu = Vec3.Zero;
         State.AngularVelocityBody = Vec3.Zero;
@@ -1491,7 +1516,7 @@ public sealed class AircraftSimulator
                 {
                     CollapseGearLeg(legIndex);
                     MarkCrashed(State.Position, diveWithGearDown ? CrashCause.Terrain : CrashCause.GearCollapse);
-                    Damage.Update(Health, Definition.StructuralHealth);
+                    Damage.Update(Health, Definition.StructuralHealth, GroundContactDamage);
                     return true;
                 }
 
@@ -1511,7 +1536,8 @@ public sealed class AircraftSimulator
                         CollapseGearLeg(legIndex);
                         double collapseLoss = Definition.StructuralHealth * (leg.Braked ? 0.14 : 0.08);
                         Health = DeterministicMath.Max(0.0, Health - collapseLoss);
-                        Damage.Update(Health, Definition.StructuralHealth);
+                        _groundContactDamage += collapseLoss;
+                        Damage.Update(Health, Definition.StructuralHealth, GroundContactDamage);
                         if (Health <= 0.0)
                         {
                             MarkCrashed(State.Position, CrashCause.GearCollapse);
@@ -1530,8 +1556,9 @@ public sealed class AircraftSimulator
                         double deltaFraction = DeterministicMath.Clamp((newExcess - prevExcess) / span, 0.0, 1.0);
                         double limitLoss = Definition.StructuralHealth * 0.18 * deltaFraction;
                         Health = DeterministicMath.Max(0.0, Health - limitLoss);
+                        _groundContactDamage += limitLoss;
                         _gearLegPeakLoadN[legIndex] = strutLoadN;
-                        Damage.Update(Health, Definition.StructuralHealth);
+                        Damage.Update(Health, Definition.StructuralHealth, GroundContactDamage);
                         if (Health <= 0.0)
                         {
                             MarkCrashed(State.Position, CrashCause.GearCollapse);
@@ -1653,7 +1680,11 @@ public sealed class AircraftSimulator
             bool isWingtip = pt.Kind == AirframeContactKind.WingtipLeft
                 || pt.Kind == AirframeContactKind.WingtipRight;
 
-            if (isMoving)
+            // Blade tips are not airframe structure: a fast blade-tip contact is a prop strike
+            // (handled below), never a fatal impact. Their tip speed includes the pitch rate times
+            // the ~3.5 m arm, so on a collapsed gear the nose-down rotation alone exceeded the
+            // fatal closing speed and turned a survivable collapse into a burning wreck.
+            if (isMoving && pt.Kind != AirframeContactKind.Propeller)
             {
                 bool fatalImpact = closingSpeedNormal >= FatalNormalClosingSpeedMs
                     || (noseDiveSin > FatalNoseDiveSin && speed > FatalNoseDiveMinSpeedMs)
@@ -1663,7 +1694,7 @@ public sealed class AircraftSimulator
                 if (fatalImpact)
                 {
                     MarkCrashed(State.Position, CrashCause.Terrain);
-                    Damage.Update(Health, Definition.StructuralHealth);
+                    Damage.Update(Health, Definition.StructuralHealth, GroundContactDamage);
                     return true;
                 }
             }
@@ -1699,7 +1730,8 @@ public sealed class AircraftSimulator
                     double propDamage = Definition.StructuralHealth
                         * (0.08 / DeterministicMath.Max(1, _engineModels.Length));
                     Health = DeterministicMath.Max(0.0, Health - propDamage);
-                    Damage.Update(Health, Definition.StructuralHealth);
+                    _groundContactDamage += propDamage;
+                    Damage.Update(Health, Definition.StructuralHealth, GroundContactDamage);
                     if (Health <= 0.0)
                     {
                         MarkCrashed(State.Position, CrashCause.Terrain);
@@ -1754,7 +1786,8 @@ public sealed class AircraftSimulator
                 if (healthLoss > 0.0)
                 {
                     Health = DeterministicMath.Max(0.0, Health - healthLoss);
-                    Damage.Update(Health, Definition.StructuralHealth);
+                    _groundContactDamage += healthLoss;
+                    Damage.Update(Health, Definition.StructuralHealth, GroundContactDamage);
                     if (Health <= 0.0)
                     {
                         MarkCrashed(State.Position, CrashCause.Terrain);
@@ -1891,7 +1924,7 @@ public sealed class AircraftSimulator
                 && State.VelocityEnu.LengthSquared > FatalInvertedMinSpeedMs * FatalInvertedMinSpeedMs)
             {
                 MarkCrashed(State.Position + Vec3.UnitZ * bodyDepth, CrashCause.Terrain);
-                Damage.Update(Health, Definition.StructuralHealth);
+                Damage.Update(Health, Definition.StructuralHealth, GroundContactDamage);
                 return;
             }
             correction = DeterministicMath.Max(correction, bodyDepth);
@@ -1956,7 +1989,7 @@ public sealed class AircraftSimulator
                 && State.VelocityEnu.LengthSquared > FatalInvertedMinSpeedMs * FatalInvertedMinSpeedMs)
             {
                 MarkCrashed(State.Position + body.Normal * bodyDepth, CrashCause.Terrain);
-                Damage.Update(Health, Definition.StructuralHealth);
+                Damage.Update(Health, Definition.StructuralHealth, GroundContactDamage);
                 return;
             }
             if (bodyDepth > correction)

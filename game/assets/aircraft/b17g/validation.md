@@ -85,10 +85,22 @@ origin and are unchanged.
 
 ## Gear and stance
 
-Main contacts `[+0.10, ±3.22, 3.75]` m (sim body, z down) and tail
-`[−14.80, 0, 2.05]`; spring 500/150 kN/m, travel 0.55/0.45 m. The 14.90 m
+Main contacts `[+0.55, ±3.22, 3.75]` m (sim body, z down) and tail
+`[−14.80, 0, 2.05]`; spring 500/150 kN/m, travel 0.55/0.45 m. The 15.35 m
 wheelbase has 1.70 m between the uncompressed wheel-bottom heights, i.e. a
-geometric **6.51°** three-point line before spring deflection. Static
+geometric **6.32°** three-point line before spring deflection.
+
+**Nose-over margin (spec 0027 landing physics, 2026-12-10).** The mains were at
+`x = +0.10` m, which left only 0.49 m between the main-wheel vertical and the CoG in
+the three-point attitude: a **8.0°** nose-over angle, a 3.5 % static tail share, and a
+nose-over at **0.14 g** of braking. ADR-0018's inertial translational integration
+exposed it (the old `−ω×v` error unloaded the brakes whenever the nose pitched down):
+`LandingAndGroundTests.FirmTouchdown_3MsSink` nosed over at 0.35 brake. Every other
+taildragger in the fleet has ≥ 14° (Lancaster 14.2°, Halifax 20.7°, Ju 52 22.5°).
+`x = +0.55` m gives **14.7°**, a **6.2 %** static tail share and 0.26 g to nose over,
+in line with the fleet heavies and with typical 5–8 % B-17G tailwheel loading. The
+physics contact now sits 0.45 m ahead of the visual wheel's drawn station (a 1.42 m
+tyre). Verify against the T.O. 01-20EF-1 weight-and-balance data when available. Static
 compression is approximately 0.24 m per main and 0.01 m on the tail, within the
 `GearSupportTests` 75 % limit; full throttle rolls the aircraft in under 10 s.
 The visual mains are under the inboard nacelles and the tailwheel is under the

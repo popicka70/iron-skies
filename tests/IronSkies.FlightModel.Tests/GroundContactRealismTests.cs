@@ -588,7 +588,7 @@ public sealed class GroundContactRealismTests
         Assert.True(flapDragDelta >= 0.095, $"Expected split-flap drag delta >= 0.095, got {flapDragDelta:F4}");
         Assert.InRange(ldRatio, 4.5, 5.8);
 
-        static (double EndSpeedMs, double EnergyDropJPerKg) RunPowerOffApproachCut(AircraftDefinition def, double flaps)
+        static (double EndSpeedMs, double EnergyDropJPerKg, double HeightLossM) RunPowerOffApproachCut(AircraftDefinition def, double flaps)
         {
             var sim = new AircraftSimulator(def, AircraftState.CreateAirborne(def, 500.0, 58.0), FlatGround.Instance);
             AirborneTrimResult trim = AirborneSpawnTrimmer.SolveAndSettle(
@@ -606,17 +606,22 @@ public sealed class GroundContactRealismTests
             }
             double finalSpeed = sim.Telemetry.SpeedMs;
             double finalEnergy = 0.5 * finalSpeed * finalSpeed + Isa.Gravity * sim.State.Position.Z;
-            return (finalSpeed, initialEnergy - finalEnergy);
+            return (finalSpeed, initialEnergy - finalEnergy, 500.0 - sim.State.Position.Z);
         }
 
-        var (vNoFlaps, energyDropNoFlaps) = RunPowerOffApproachCut(d, flaps: 0.0);
-        var (vFullFlaps, energyDropFullFlaps) = RunPowerOffApproachCut(d, flaps: 1.0);
+        var (vNoFlaps, energyDropNoFlaps, heightLossNoFlaps) = RunPowerOffApproachCut(d, flaps: 0.0);
+        var (vFullFlaps, energyDropFullFlaps, heightLossFullFlaps) = RunPowerOffApproachCut(d, flaps: 1.0);
 
         _output.WriteLine(
-            $"Spitfire 10 s power-off approach from 58 m/s: flaps=0% -> v={vNoFlaps:F1} m/s dE={energyDropNoFlaps:F0} J/kg, flaps=100% -> v={vFullFlaps:F1} m/s dE={energyDropFullFlaps:F0} J/kg");
+            $"Spitfire 10 s power-off approach from 58 m/s: flaps=0% -> v={vNoFlaps:F1} m/s dE={energyDropNoFlaps:F0} J/kg dh={heightLossNoFlaps:F1} m, flaps=100% -> v={vFullFlaps:F1} m/s dE={energyDropFullFlaps:F0} J/kg dh={heightLossFullFlaps:F1} m");
         Assert.True(energyDropFullFlaps > energyDropNoFlaps * 1.65,
             $"Expected full split flaps to dissipate >1.65x specific energy of flaps-up (full={energyDropFullFlaps:F0} J/kg, zero={energyDropNoFlaps:F0} J/kg)");
-        Assert.True(vFullFlaps < vNoFlaps - 2.0,
-            $"Expected full split flaps approach speed to bleed >2.0 m/s more than flaps-up (full={vFullFlaps:F1} m/s, zero={vNoFlaps:F1} m/s)");
+        // Trim held hands-off: a speed-stable aircraft returns toward its trim airspeed after the power
+        // cut (ADR-0018 inertial dynamics), so the extra split-flap drag shows up as a steeper glide —
+        // more height lost at a similar speed — not as a lower speed.
+        Assert.True(heightLossFullFlaps > heightLossNoFlaps * 1.5,
+            $"Expected full split flaps to steepen the power-off glide (>1.5x height loss): full={heightLossFullFlaps:F1} m, zero={heightLossNoFlaps:F1} m");
+        Assert.True(vFullFlaps <= vNoFlaps + 1.0,
+            $"Full split flaps must not leave the approach faster than flaps-up (full={vFullFlaps:F1} m/s, zero={vNoFlaps:F1} m/s)");
     }
 }

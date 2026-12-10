@@ -29,10 +29,17 @@ public class WindTurbulenceTests
     [Fact]
     public void Crosswind_DriftsTheGroundTrack()
     {
+        // An aircraft that has been flying in the air mass moves with it: identical airflow to the
+        // calm case, and a ground track displaced downwind by exactly wind x time (2 s x 15 m/s).
+        // (A sudden wind step on an aircraft that was not moving with the air is a pure sideslip
+        // in the air-mass frame: it weathercocks into the relative wind and its ground track barely
+        // moves, which the old -omega x v integration error used to exaggerate into a drift.)
         AircraftDefinition d = AircraftDefinition.TrainingAircraft;
+        var wind = new Vec3(15.0, 0.0, 0.0);
         var calm = new AircraftSimulator(d, AircraftState.CreateAirborne(d, 2000.0, 120.0));
-        var windy = new AircraftSimulator(d, AircraftState.CreateAirborne(d, 2000.0, 120.0));
-        windy.WindVelocityEnu = new Vec3(15.0, 0.0, 0.0);
+        AircraftState windyState = AircraftState.CreateAirborne(d, 2000.0, 120.0);
+        windyState.VelocityEnu += wind;
+        var windy = new AircraftSimulator(d, windyState) { WindVelocityEnu = wind };
 
         for (int i = 0; i < 2 * 240; i++)
         {
@@ -40,10 +47,10 @@ public class WindTurbulenceTests
             windy.Step(Controls.Neutral, Dt);
         }
 
-        double calmDrift = DeterministicMath.Abs(calm.State.Position.X);
-        double windyDrift = DeterministicMath.Abs(windy.State.Position.X);
-        Assert.True(windyDrift > calmDrift + 5.0,
-            $"wind should push the aircraft downwind: calm={calmDrift:F2} windy={windyDrift:F2}");
+        double calmDrift = calm.State.Position.X;
+        double windyDrift = windy.State.Position.X;
+        Assert.Equal(calm.Telemetry.BetaRad, windy.Telemetry.BetaRad, 9);
+        Assert.InRange(windyDrift - calmDrift, 29.9, 30.1);
     }
 
     [Fact]
