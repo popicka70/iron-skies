@@ -1,11 +1,19 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using IronSkies.FlightModel.Control;
 
 namespace IronSkies.FlightModel.Tests;
 
 public sealed class LocalizationModelTests
 {
+    private static readonly string[] BuiltInLocaleCodes = { "en", "cs", "de", "fr", "pl" };
+
+    private static string BuiltInLocaleDir =>
+        Path.Combine(AppContext.BaseDirectory, "locale");
+
     private static string CanonicalEnglishPath =>
-        Path.Combine(AppContext.BaseDirectory, "locale", "en.json");
+        Path.Combine(BuiltInLocaleDir, "en.json");
 
     [Fact]
     public void CanonicalEnglishLocaleFileParsesCleanlyWithAllDomainsCovered()
@@ -288,5 +296,156 @@ public sealed class LocalizationModelTests
         });
 
         Assert.Equal(0L, allocated);
+    }
+
+    [Fact]
+    public void BuiltInEuropeanLocalesParseCleanlyWithoutDuplicateKeysOrEmptyMetadata()
+    {
+        Assert.True(Directory.Exists(BuiltInLocaleDir), $"Missing {BuiltInLocaleDir}");
+
+        foreach (string code in BuiltInLocaleCodes)
+        {
+            string path = Path.Combine(BuiltInLocaleDir, $"{code}.json");
+            Assert.True(File.Exists(path), $"Missing built-in locale file {path}");
+
+            string json = File.ReadAllText(path, Encoding.UTF8);
+            Assert.True(
+                LocalizationCatalog.TryParseLocaleJson(json, path, out LocaleDescriptor? descriptor, out LocalizationDiagnostic? error),
+                $"Locale {code}.json failed to parse: {error?.Message}");
+            Assert.NotNull(descriptor);
+            Assert.Null(error);
+            Assert.Equal(code, descriptor!.Code);
+            Assert.False(string.IsNullOrWhiteSpace(descriptor.NativeName), $"{code}.json has empty native_name");
+            Assert.NotEqual(code, descriptor.NativeName);
+
+            using JsonDocument doc = JsonDocument.Parse(json);
+            JsonElement root = doc.RootElement;
+            Assert.Equal(JsonValueKind.Object, root.ValueKind);
+
+            var rootProps = new HashSet<string>(StringComparer.Ordinal);
+            foreach (JsonProperty prop in root.EnumerateObject())
+            {
+                Assert.True(rootProps.Add(prop.Name), $"Duplicate top-level key '{prop.Name}' in {code}.json");
+            }
+
+            Assert.True(root.TryGetProperty("native_name", out JsonElement nativeNameEl));
+            Assert.False(string.IsNullOrWhiteSpace(nativeNameEl.GetString()), $"{code}.json missing non-empty native_name");
+
+            Assert.True(root.TryGetProperty("strings", out JsonElement stringsEl));
+            Assert.Equal(JsonValueKind.Object, stringsEl.ValueKind);
+
+            var seenKeys = new HashSet<string>(StringComparer.Ordinal);
+            foreach (JsonProperty entry in stringsEl.EnumerateObject())
+            {
+                Assert.True(seenKeys.Add(entry.Name), $"Duplicate string key '{entry.Name}' in {code}.json");
+                Assert.Equal(JsonValueKind.String, entry.Value.ValueKind);
+                Assert.False(
+                    string.IsNullOrWhiteSpace(entry.Value.GetString()),
+                    $"Blank value for key '{entry.Name}' in {code}.json");
+            }
+        }
+    }
+
+    [Fact]
+    public void BuiltInEuropeanLocalesHaveFullKeyAndPlaceholderParityWithEnglish()
+    {
+        LocalizationCatalog catalog = LocalizationCatalog.LoadFromSources(
+            new[] { LocalizationSource.FromDirectory(BuiltInLocaleDir) });
+
+        Assert.False(catalog.HasErrors);
+        Assert.Empty(catalog.Diagnostics);
+
+        Assert.True(catalog.TryGetExactLocale("en", out LocaleDescriptor? english));
+        Assert.NotNull(english);
+
+        var englishKeys = new HashSet<string>(english!.Strings.Keys, StringComparer.Ordinal);
+        Assert.Contains("single.scenario", englishKeys);
+        Assert.Contains("single.alternative", englishKeys);
+        Assert.Contains("single.alternative_custom", englishKeys);
+
+        foreach (string code in BuiltInLocaleCodes)
+        {
+            Assert.True(catalog.TryGetExactLocale(code, out LocaleDescriptor? locale), $"Catalog missing locale '{code}'");
+            Assert.NotNull(locale);
+
+            var localeKeys = new HashSet<string>(locale!.Strings.Keys, StringComparer.Ordinal);
+
+            var missing = englishKeys.Except(localeKeys, StringComparer.Ordinal).OrderBy(k => k, StringComparer.Ordinal).ToList();
+            Assert.True(missing.Count == 0, $"Locale '{code}' is missing keys: {string.Join(", ", missing)}");
+
+            var extra = localeKeys.Except(englishKeys, StringComparer.Ordinal).OrderBy(k => k, StringComparer.Ordinal).ToList();
+            Assert.True(extra.Count == 0, $"Locale '{code}' has stale extra keys: {string.Join(", ", extra)}");
+
+            foreach (KeyValuePair<string, string> kv in english.Strings)
+            {
+                string translated = locale.Strings[kv.Key];
+                Assert.False(string.IsNullOrWhiteSpace(translated), $"Locale '{code}' has blank value for '{kv.Key}'");
+
+                HashSet<int> expectedPlaceholders = ExtractPlaceholderIndices(kv.Value);
+                HashSet<int> actualPlaceholders = ExtractPlaceholderIndices(translated);
+                Assert.True(
+                    expectedPlaceholders.SetEquals(actualPlaceholders),
+                    $"Placeholder mismatch for key '{kv.Key}' in '{code}': expected {{{string.Join(",", expectedPlaceholders.OrderBy(i => i))}}} but got {{{string.Join(",", actualPlaceholders.OrderBy(i => i))}}}");
+            }
+        }
+    }
+
+    [Fact]
+    public void BuiltInLocaleCatalogDiscoversAndSwitchesCleanlyAcrossAllFiveLanguages()
+    {
+        LocalizationCatalog catalog = LocalizationCatalog.LoadFromSources(
+            new[] { LocalizationSource.FromDirectory(BuiltInLocaleDir) });
+
+        Assert.False(catalog.HasErrors);
+        Assert.Empty(catalog.Diagnostics);
+        Assert.Equal(BuiltInLocaleCodes.Length, catalog.Count);
+        Assert.Equal("en", catalog.Locales[0].Code);
+
+        var discoveredCodes = catalog.Locales.Select(l => l.Code).ToHashSet(StringComparer.Ordinal);
+        foreach (string code in BuiltInLocaleCodes)
+        {
+            Assert.Contains(code, discoveredCodes);
+        }
+
+        var expectedNativeNames = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["en"] = "English",
+            ["cs"] = "Čeština",
+            ["de"] = "Deutsch",
+            ["fr"] = "Français",
+            ["pl"] = "Polski",
+        };
+
+        var expectedSingleTitles = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["en"] = "SINGLE PLAYER",
+            ["cs"] = "HRA PRO JEDNOHO HRÁČE",
+            ["de"] = "EINZELSPIELER",
+            ["fr"] = "UN JOUEUR",
+            ["pl"] = "GRA POJEDYNCZA",
+        };
+
+        foreach (string code in new[] { "cs", "de", "fr", "pl", "en" })
+        {
+            Assert.True(catalog.SetLanguage(code), $"Expected language switch to '{code}' to succeed");
+            Assert.Equal(code, catalog.ActiveLanguage);
+            Assert.True(catalog.TryGetExactLocale(code, out LocaleDescriptor? desc));
+            Assert.Equal(expectedNativeNames[code], desc!.NativeName);
+            Assert.Equal(expectedSingleTitles[code], catalog.Translate("single.title"));
+            Assert.Equal("IRON SKIES", catalog.Translate("menu.title"));
+            Assert.False(string.IsNullOrWhiteSpace(catalog.Format("single.locations_country_count", "France", 12)));
+        }
+    }
+
+    private static HashSet<int> ExtractPlaceholderIndices(string template)
+    {
+        var indices = new HashSet<int>();
+        string withoutEscaped = template.Replace("{{", string.Empty).Replace("}}", string.Empty);
+        foreach (Match match in Regex.Matches(withoutEscaped, @"\{(\d+)\}"))
+        {
+            indices.Add(int.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        return indices;
     }
 }
