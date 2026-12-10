@@ -298,6 +298,8 @@ public partial class Main : Node3D
     private bool _prevSuperchargerKey;
     private bool _airStart;
     private MissionKind _missionKind;
+    private SingleMissionScenarioSpec _scenario = SingleMissionScenarioModel.Default;
+    private bool _hasScenarioOverride;
     private bool _strikeStart;
     private bool _huntStart;
     private bool _autoFire;
@@ -1092,6 +1094,26 @@ public partial class Main : Node3D
                 RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
         }
 
+        string? cliScenario = SingleMissionScenarioModel.ParseCliScenario(OS.GetCmdlineUserArgs());
+        string? requestedScenario = cliScenario
+            ?? (string.IsNullOrWhiteSpace(LaunchConfig.Scenario) ? null : LaunchConfig.Scenario);
+        if (requestedScenario is not null)
+        {
+            if (SingleMissionScenarioModel.TryParse(requestedScenario, out SingleMissionScenarioSpec parsedScenario))
+            {
+                _scenario = parsedScenario;
+                _hasScenarioOverride = parsedScenario.Id != SingleMissionScenarioId.FreeFlight;
+                LaunchConfig.Scenario = parsedScenario.Key;
+            }
+            else
+            {
+                GD.PushWarning(
+                    $"[scenario] unknown scenario '{requestedScenario}'; using '{SingleMissionScenarioModel.DefaultKey}'");
+                _scenario = SingleMissionScenarioModel.Default;
+                _hasScenarioOverride = false;
+            }
+        }
+
         if (HasUserFlag("--strike") || LaunchConfig.Mission == "strike")
         {
             _missionKind = MissionKind.Strike;
@@ -1105,6 +1127,16 @@ public partial class Main : Node3D
             || LaunchConfig.Mission == "bombers")
         {
             _missionKind = MissionKind.Bomber;
+        }
+        else if (_hasScenarioOverride && !HasUserFlag("--duel"))
+        {
+            _missionKind = _scenario.LaunchMission switch
+            {
+                "strike" => MissionKind.Strike,
+                "hunt" => MissionKind.Hunt,
+                "bombers" => MissionKind.Bomber,
+                _ => MissionKind.None,
+            };
         }
 
         if (HasUserFlag("--hunt-test"))
@@ -1186,6 +1218,8 @@ public partial class Main : Node3D
 
             _scriptedMission = scriptedEntry.Definition;
             LaunchConfig.MissionId = _scriptedMission.Id;
+            _scenario = SingleMissionScenarioModel.Default;
+            _hasScenarioOverride = false;
             _strikeStart = _scriptedMission.StrikeTargets > 0;
             _bomberStart = _scriptedMission.BomberCount > 0;
             _huntStart = !_strikeStart && !_bomberStart && _scriptedMission.Bandits > 0;
@@ -1212,7 +1246,11 @@ public partial class Main : Node3D
                 ? _formationTypeId
                 : (_scriptedMission is not null && IsAxisAircraft(_scriptedMission.Aircraft)
                     ? "b17g"
-                    : "ju88-a4");
+                    : _hasScenarioOverride
+                        && _scenario.Id == SingleMissionScenarioId.BomberIntercept
+                        && IsAxisAircraft(ReadUserOption("--aircraft") ?? LaunchConfig.CurrentAircraft)
+                        ? "b17g"
+                        : "ju88-a4");
             _bomberDefinition = LoadAircraft(bomberType);
         }
 
@@ -1296,11 +1334,20 @@ public partial class Main : Node3D
             _autopilot = true;
         }
 
+        if (_strikeTest || _gunnerTest || _perfBox || _replaying || _warmupTest
+            || _benchmarkMode || _destructionTest || _takeoffTest || _formationTest
+            || _missionTest || _milanRoute || _damageTest)
+        {
+            _scenario = SingleMissionScenarioModel.Default;
+            _hasScenarioOverride = false;
+        }
+
         _banditCount = _replaying ? 0 : int.TryParse(
             ReadUserOption("--bandits"), out int bandits)
             ? System.Math.Clamp(bandits, 0, 6)
             : _strikeTest || _gunnerTest || _warmupTest || _benchmarkMode || _destructionTest ? 0
             : _scriptedMission is not null ? System.Math.Clamp(_scriptedMission.Bandits, 0, ScriptedMissionCatalog.MaxBandits)
+            : _hasScenarioOverride ? _scenario.DefaultBandits
             : _strikeStart || _huntStart ? 2 : 1;
         if (_huntStart && _scriptedMission is null && _banditCount < 1)
         {
@@ -1308,13 +1355,15 @@ public partial class Main : Node3D
         }
 
         _autoFire = HasUserFlag("--autofire");
-        _duel = HasUserFlag("--duel") || LaunchConfig.Mission == "duel";
+        _duel = HasUserFlag("--duel") || LaunchConfig.Mission == "duel"
+            || (_hasScenarioOverride && _scenario.Id == SingleMissionScenarioId.Duel);
         if (!_replaying)
         {
             _wingmanCount = int.TryParse(ReadUserOption("--wingmen"), out int wingmen)
                 ? System.Math.Clamp(wingmen, 0, 3)
                 : _duel || _strikeTest || _gunnerTest || _warmupTest || _benchmarkMode || _destructionTest ? 0
                 : _scriptedMission is not null ? System.Math.Clamp(_scriptedMission.Escorts, 0, ScriptedMissionCatalog.MaxEscorts)
+                : _hasScenarioOverride ? _scenario.DefaultWingmen
                 : 2;
         }
 
@@ -1545,6 +1594,12 @@ public partial class Main : Node3D
             _wingmanCount = 0;
         }
 
+        if (_structuresTest || _forestsTest || _traversalTest)
+        {
+            _scenario = SingleMissionScenarioModel.Default;
+            _hasScenarioOverride = false;
+        }
+
         if (_scriptedMission is not null && ReadUserOption("--weather") is null)
         {
             LaunchConfig.Weather = _scriptedMission.Weather;
@@ -1586,11 +1641,11 @@ public partial class Main : Node3D
         }
 
         bool startLocationEligible = !_spawnSet && _geodeticSpawn is null
-            && _missionKind == MissionKind.None
+            && (_missionKind == MissionKind.None || _hasScenarioOverride)
             && !_takeoffTest && !_missionTest && !_damageTest
             && !_structuresTest && !_forestsTest && !_traversalTest
             && !_formationTest && !_gunnerTest && !_warmupTest && !_benchmarkMode
-            && !_strikeStart && !_huntStart && !_bomberStart && !_duel
+            && ((!_strikeStart && !_huntStart && !_bomberStart && !_duel) || _hasScenarioOverride)
             && !_milanRoute && !_destructionTest && _replayData is null;
 
         string? requestedTheatre = ReadUserOption("--theatre") ?? _scriptedMission?.Theatre;
@@ -2089,22 +2144,61 @@ public partial class Main : Node3D
             }
             else
             {
+                double autopilotHeading = _hasScenarioOverride ? _resolvedStartHeadingRad : _spawnHeadingRad;
                 ahead = new Vec3(
-                    _sim.State.Position.X + 50_000.0 * System.Math.Sin(_spawnHeadingRad),
-                    _sim.State.Position.Y + 50_000.0 * System.Math.Cos(_spawnHeadingRad),
+                    _sim.State.Position.X + 50_000.0 * System.Math.Sin(autopilotHeading),
+                    _sim.State.Position.Y + 50_000.0 * System.Math.Cos(autopilotHeading),
                     _autopilotAltitude);
             }
             Controls level = _levelPilot.Compute(autopilotState, ahead, PhysicsDt);
-            playerControls = playerControls with
+            bool approachAutopilot = _hasScenarioOverride && _scenario.UseApproachGeometry;
+            if (approachAutopilot)
             {
-                Elevator = level.Elevator,
-                Aileron = level.Aileron,
-                Rudder = level.Rudder,
-                Throttle = System.Math.Max(level.Throttle, 0.8),
-                GearDown = 0.0,
-                Flaps = 0.0,
-                Fire = false,
-            };
+                Vec3 fwd = _sim.State.Orientation.Rotate(Vec3.UnitX);
+                Vec3 right = _sim.State.Orientation.Rotate(Vec3.UnitY);
+                Vec3 omega = _sim.State.AngularVelocityBody;
+                double bank = System.Math.Asin(System.Math.Clamp(-right.Z, -1.0, 1.0));
+                double pitch = System.Math.Asin(System.Math.Clamp(fwd.Z, -1.0, 1.0));
+                double runFwdE = System.Math.Sin(_resolvedStartHeadingRad);
+                double runFwdN = System.Math.Cos(_resolvedStartHeadingRad);
+                double de = _sim.State.Position.X - _resolvedStartEast;
+                double dn = _sim.State.Position.Y - _resolvedStartNorth;
+                double along = de * runFwdE + dn * runFwdN;
+                double crossTrack = de * runFwdN - dn * runFwdE;
+                double desiredHeading = _resolvedStartHeadingRad - System.Math.Clamp(crossTrack * 0.0025, -0.18, 0.18);
+                double hdgErr = desiredHeading - System.Math.Atan2(fwd.X, fwd.Y);
+                while (hdgErr > System.Math.PI) hdgErr -= 2.0 * System.Math.PI;
+                while (hdgErr < -System.Math.PI) hdgErr += 2.0 * System.Math.PI;
+                double glideslopeSlope = SingleMissionScenarioModel.ApproachAltitudeAglMeters
+                    / SingleMissionScenarioModel.ApproachDistanceMeters;
+                double targetAlt = _autopilotAltitude - System.Math.Max(0.0, along) * glideslopeSlope;
+                double altErr = targetAlt - _sim.State.Position.Z;
+                double targetPitchRad = System.Math.Clamp(-0.045 + altErr * 0.0025, -0.12, 0.06);
+                double targetBankRad = System.Math.Clamp(hdgErr * 1.8, -0.18, 0.18);
+                playerControls = playerControls with
+                {
+                    Elevator = System.Math.Clamp((targetPitchRad - pitch) * 3.5 - omega.Y * 0.9, -1.0, 1.0),
+                    Aileron = System.Math.Clamp((targetBankRad - bank) * 5.0 - omega.X * 0.9, -1.0, 1.0),
+                    Rudder = System.Math.Clamp(hdgErr * 3.0 - omega.Z * 0.6, -1.0, 1.0),
+                    Throttle = System.Math.Clamp(_throttle + (50.0 - _sim.Telemetry.SpeedMs) * 0.03, 0.20, 0.75),
+                    GearDown = _gearTarget,
+                    Flaps = _flapTarget,
+                    Fire = false,
+                };
+            }
+            else
+            {
+                playerControls = playerControls with
+                {
+                    Elevator = level.Elevator,
+                    Aileron = level.Aileron,
+                    Rudder = level.Rudder,
+                    Throttle = System.Math.Max(level.Throttle, 0.8),
+                    GearDown = 0.0,
+                    Flaps = 0.0,
+                    Fire = false,
+                };
+            }
         }
 
         if (_demoAudioSequence is { } audioSeq && !_structuresTest)
@@ -6042,11 +6136,11 @@ public partial class Main : Node3D
         StartLocationEntry? startLocation =
             TheatreCatalog.FindStartLocation(_startLocationId);
         bool normalStartEligible = !_spawnSet && _geodeticSpawn is null
-            && _missionKind == MissionKind.None
+            && (_missionKind == MissionKind.None || _hasScenarioOverride)
             && !_takeoffTest && !_missionTest && !_damageTest
             && !_structuresTest && !_forestsTest
             && !_formationTest && !_gunnerTest && !_warmupTest
-            && !_strikeStart && !_huntStart && !_bomberStart && !_duel
+            && ((!_strikeStart && !_huntStart && !_bomberStart && !_duel) || _hasScenarioOverride)
             && !_milanRoute && !_destructionTest;
 
         bool dataStartApplied = false;
@@ -6142,6 +6236,48 @@ public partial class Main : Node3D
         _resolvedStartNorth = north;
         _resolvedStartHeadingRad = _geodeticSpawn is null && !dataStartApplied ? 0.0 : startHeadingRad;
 
+        FinalApproachSpawn? scenarioApproach = null;
+        if (_hasScenarioOverride && _scenario.UseApproachGeometry && !_spawnSet && _geodeticSpawn is null)
+        {
+            SingleMissionScenarioModel.TryResolveApproachAirfield(
+                Airfield.RegisteredAirfields,
+                _startLocationId,
+                east,
+                north,
+                out AirfieldPlacementSpec approachAirfield);
+
+            double halfLen = approachAirfield.LengthMeters * 0.5;
+            double threshE = approachAirfield.CenterEast - halfLen * approachAirfield.FwdE;
+            double threshN = approachAirfield.CenterNorth - halfLen * approachAirfield.FwdN;
+            double prelimE = threshE - SingleMissionScenarioModel.ApproachDistanceMeters * approachAirfield.FwdE;
+            double prelimN = threshN - SingleMissionScenarioModel.ApproachDistanceMeters * approachAirfield.FwdN;
+
+            // Focus terrain at the approach point first so fine tiles/patches load before sampling ground.
+            _terrain.SetFocus(new Vector3((float)prelimE, 0.0f, (float)-prelimN), immediatePatches: true);
+            for (double d = -SingleMissionScenarioModel.ApproachDistanceMeters; d <= approachAirfield.LengthMeters; d += 500.0)
+            {
+                _ = _ground.HeightAt(threshE + approachAirfield.FwdE * d, threshN + approachAirfield.FwdN * d);
+            }
+
+            double thresholdGround = _ground.HeightAt(threshE, threshN);
+            double approachGround = _ground.HeightAt(prelimE, prelimN);
+            double refGround = System.Math.Max(thresholdGround, approachGround);
+
+            FinalApproachSpawn approach = SingleMissionScenarioModel.ComputeFinalApproachSpawn(
+                in approachAirfield,
+                refGround,
+                _definition);
+            scenarioApproach = approach;
+            east = approach.EastMeters;
+            north = approach.NorthMeters;
+            startHeadingRad = approach.HeadingRad;
+            _resolvedStartEast = east;
+            _resolvedStartNorth = north;
+            _resolvedStartHeadingRad = approach.HeadingRad;
+            GD.Print(FormattableString.Invariant(
+                $"[scenario] approach airfield={approachAirfield.Id} dist={approach.DistanceToThresholdMeters:F0}m altMsl={approach.AltitudeMeters:F1}m speed={approach.ApproachSpeedMs:F1}m/s hdg={approach.HeadingRad / GlobeGeodesy.Degrees:F1}° gear={approach.GearDown:F1} flaps={approach.Flaps:F1}"));
+        }
+
         // Load the patch under the spawn before sampling the ground and before
         // Prewarm builds the nearby chunk meshes.
         long setFocusStart = Stopwatch.GetTimestamp();
@@ -6179,30 +6315,42 @@ public partial class Main : Node3D
         }
 
         double ground = _ground.HeightAt(east, north);
-        bool airborne = _airStart || (dataStartApplied && startAirborne) || structuresStart
+        bool scenarioForcesGround = _hasScenarioOverride && _scenario.ForceOnGround && !_airStart;
+        bool airborne = !scenarioForcesGround && (
+            _airStart || scenarioApproach.HasValue
+            || (_hasScenarioOverride && _scenario.AirborneOverride)
+            || (dataStartApplied && startAirborne) || structuresStart
             || _strikeStart || _huntStart || _bomberStart || _duel || _destructionTest
-            || (_scriptedMission is { AltitudeM: > 0.5 });
+            || (_scriptedMission is { AltitudeM: > 0.5 }));
         double structuresHeading = structuresStart
             ? _structuresPaths[0].Sample(0.0).HeadingRad : 0.0;
+        double spawnAltitude = _spawnAltitude > 0.0
+            ? _spawnAltitude
+            : scenarioApproach is { } appAlt ? appAlt.AltitudeMeters
+            : _milanRoute ? GlobeNavigation.Milan.Height - 500
+            : ground + (structuresStart ? _structuresAgl
+                : _scriptedMission is not null ? _scriptedMission.AltitudeM
+                : _hasScenarioOverride && _scenario.AirborneOverride ? _scenario.AltitudeAglMeters
+                : dataStartApplied ? startAltitudeAgl
+                : _strikeStart ? 250.0
+                : _destructionTest ? DestructionTestAgl
+                : _benchmarkMode ? 800.0
+                : _huntStart || _bomberStart || _duel ? 1500.0
+                : 2000.0);
+        double spawnSpeed = structuresStart ? _structuresSpeed
+            : scenarioApproach is { } appSpd ? appSpd.ApproachSpeedMs
+            : _hasScenarioOverride && _scenario.AirborneOverride ? _scenario.CruiseSpeedMs
+            : _strikeStart ? 90.0
+            : _destructionTest ? DestructionTestSpeed : 120.0;
+        double spawnHeading = structuresStart ? structuresHeading
+            : scenarioApproach is { } appHdg ? appHdg.HeadingRad
+            : dataStartApplied ? startHeadingRad : _spawnHeadingRad;
         AircraftState state = airborne
             ? AircraftState.CreateAirborne(
                 _definition,
-                altitudeMeters: _spawnAltitude > 0.0
-                    ? _spawnAltitude
-                    : _milanRoute ? GlobeNavigation.Milan.Height - 500
-                    : ground + (structuresStart ? _structuresAgl
-                        : _scriptedMission is not null ? _scriptedMission.AltitudeM
-                        : dataStartApplied ? startAltitudeAgl
-                        : _strikeStart ? 250.0
-                        : _destructionTest ? DestructionTestAgl
-                        : _benchmarkMode ? 800.0
-                        : _huntStart || _bomberStart || _duel ? 1500.0
-                        : 2000.0),
-                speedMs: structuresStart ? _structuresSpeed
-                    : _strikeStart ? 90.0
-                    : _destructionTest ? DestructionTestSpeed : 120.0,
-                headingRad: structuresStart ? structuresHeading
-                    : dataStartApplied ? startHeadingRad : _spawnHeadingRad,
+                altitudeMeters: spawnAltitude,
+                speedMs: spawnSpeed,
+                headingRad: spawnHeading,
                 eastMeters: east, northMeters: north)
             : AircraftState.CreateOnGround(
                 _definition, ground,
@@ -6238,6 +6386,10 @@ public partial class Main : Node3D
             // Seed mid-retract gear/flaps so the 8.5 s approach recording captures both
             // hydraulic gear transit + staggered downlock clunk-thunk AND pneumatic flap hiss + stop.
             _sim.SetGearAndFlaps(0.55, 0.55);
+        }
+        else if (scenarioApproach is { } approachSetup)
+        {
+            _sim.SetGearAndFlaps(approachSetup.GearDown, approachSetup.Flaps);
         }
         else if (airborne)
         {
@@ -6361,7 +6513,9 @@ public partial class Main : Node3D
         {
             CreatePerfEscorts();
         }
-        _throttle = airborne ? 0.75 : 0.0;
+        _throttle = scenarioApproach is { } approachControls
+            ? approachControls.Throttle
+            : airborne ? 0.75 : 0.0;
         _traversalModel.Reset();
         _traversalLastTimestamp = 0;
         _traversalWarmupFrames = 0;
@@ -6378,8 +6532,10 @@ public partial class Main : Node3D
         _radiator = 0.5;
         _mixture = 0.85;
         _prevSuperchargerKey = false;
-        _flapTarget = 0.0;
-        _gearTarget = airborne ? 0.0 : 1.0;
+        _flapTarget = scenarioApproach is { } approachFlap ? approachFlap.Flaps : 0.0;
+        _gearTarget = scenarioApproach is { } approachGear
+            ? approachGear.GearDown
+            : airborne ? 0.0 : 1.0;
         _trimElevator = 0.0;
         _trimAileron = 0.0;
         _trimRudder = 0.0;
@@ -6388,6 +6544,7 @@ public partial class Main : Node3D
         _rudder = 0.0;
         _lastPlayerControls = new Controls(
             Throttle: _throttle,
+            Flaps: _flapTarget,
             GearDown: _gearTarget,
             Radiator: _radiator,
             Mixture: _mixture);
@@ -6576,18 +6733,23 @@ public partial class Main : Node3D
         int bomberCount = _scriptedMission is { BomberCount: > 0 }
             ? _scriptedMission.BomberCount
             : 3;
-        double fwdE = _scriptedMission is not null ? Math.Sin(_resolvedStartHeadingRad) : 0.0;
-        double fwdN = _scriptedMission is not null ? Math.Cos(_resolvedStartHeadingRad) : 1.0;
+        bool useScenarioHeading = _scriptedMission is not null || _hasScenarioOverride;
+        double fwdE = useScenarioHeading ? Math.Sin(_resolvedStartHeadingRad) : 0.0;
+        double fwdN = useScenarioHeading ? Math.Cos(_resolvedStartHeadingRad) : 1.0;
         double rightE = fwdN;
         double rightN = -fwdE;
-        double bomberHeading = _scriptedMission is not null
+        double bomberHeading = useScenarioHeading
             ? _resolvedStartHeadingRad + System.Math.PI
             : System.Math.PI;
-        double standOff = _scriptedMission is not null ? 3200.0 : 4200.0;
+        bool bomberScenario = _hasScenarioOverride && _scenario.Id == SingleMissionScenarioId.BomberIntercept;
+        double standOff = _scriptedMission is not null ? 3200.0
+            : bomberScenario ? 2200.0
+            : 4200.0;
+        double lateralSpacing = bomberScenario ? 180.0 : 280.0;
 
         for (int i = 0; i < bomberCount; i++)
         {
-            double lateral = (i - (bomberCount - 1) * 0.5) * 280.0;
+            double lateral = (i - (bomberCount - 1) * 0.5) * lateralSpacing;
             double ahead = standOff + (i == 1 ? 220.0 : 0.0);
             double east = playerEast + fwdE * ahead + rightE * lateral;
             double north = playerNorth + fwdN * ahead + rightN * lateral;
@@ -7421,14 +7583,15 @@ public partial class Main : Node3D
         }
 
         bool closeSpawn = _duel || _huntStart;
-        double fwdE = _scriptedMission is not null ? Math.Sin(_resolvedStartHeadingRad) : 0.0;
-        double fwdN = _scriptedMission is not null ? Math.Cos(_resolvedStartHeadingRad) : 1.0;
+        bool useScenarioHeading = _scriptedMission is not null || _hasScenarioOverride;
+        double fwdE = useScenarioHeading ? Math.Sin(_resolvedStartHeadingRad) : 0.0;
+        double fwdN = useScenarioHeading ? Math.Cos(_resolvedStartHeadingRad) : 1.0;
         double rightE = fwdN;
         double rightN = -fwdE;
         double baseAhead = _scriptedMission is not null
             ? (closeSpawn ? 900.0 : 1500.0)
             : (closeSpawn ? 400.0 : 1500.0);
-        double enemyHeading = _scriptedMission is not null
+        double enemyHeading = useScenarioHeading
             ? _resolvedStartHeadingRad + System.Math.PI
             : System.Math.PI;
         for (int i = 0; i < _banditCount; i++)
@@ -7516,14 +7679,19 @@ public partial class Main : Node3D
 
         _strikeTrucks.Clear();
 
-        if (_scriptedMission is { StrikeTargets: > 0 })
+        if (_scriptedMission is { StrikeTargets: > 0 }
+            || (_hasScenarioOverride && _scenario.Id == SingleMissionScenarioId.Strike))
         {
-            int count = _scriptedMission.StrikeTargets;
+            int count = _scriptedMission is { StrikeTargets: > 0 }
+                ? _scriptedMission.StrikeTargets
+                : 3;
             double fwdE = Math.Sin(_resolvedStartHeadingRad);
             double fwdN = Math.Cos(_resolvedStartHeadingRad);
             double rightE = fwdN;
             double rightN = -fwdE;
-            double standOff = _scriptedMission.AltitudeM > 0.5 ? 1400.0 : 4200.0;
+            double standOff = _scriptedMission is not null
+                ? (_scriptedMission.AltitudeM > 0.5 ? 1400.0 : 4200.0)
+                : 1400.0;
             float baseYaw = (float)(-_resolvedStartHeadingRad * 180.0 / Math.PI);
             for (int t = 0; t < count; t++)
             {

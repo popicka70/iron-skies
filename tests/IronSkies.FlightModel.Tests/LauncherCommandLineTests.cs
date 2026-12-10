@@ -25,12 +25,13 @@ public sealed class LauncherCommandLineTests
     [InlineData("--spawn-lat")]
     [InlineData("--spawn-lon")]
     [InlineData("--quit-after")]
+    [InlineData("--scenario")]
     public void HeadlessModesRouteToMainScene(string mode)
     {
         string[] arguments = mode is "--structures-test" or "--record" or "--replay"
             or "--menu-shot" or "--start-location" or "--spawn-east" or "--spawn-north"
             or "--spawn-lat" or "--spawn-lon"
-            or "--quit-after" or "--editor-deltas"
+            or "--quit-after" or "--editor-deltas" or "--scenario"
             ? new[] { mode, "path" }
             : new[] { mode };
 

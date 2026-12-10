@@ -50,6 +50,7 @@ public static class LauncherCommandLine
         "--quit-after",
         "--record",
         "--replay",
+        "--scenario",
         "--screenshot",
         "--spawn-east",
         "--spawn-north",
