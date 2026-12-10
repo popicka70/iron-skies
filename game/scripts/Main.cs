@@ -566,6 +566,7 @@ public partial class Main : Node3D
     private ViewRangeController _viewRange = null!;
     private int _missionTestTick;
     private readonly FixedStepClock _stepClock = new();
+    private PilotGVisionOverlay? _pilotGVisionOverlay;
     private InGameMenu _inGameMenu = null!;
 
     private enum MissionKind
@@ -638,6 +639,7 @@ public partial class Main : Node3D
     private float _canopyOverrideFraction;
     private double _humidityOverride = -1.0;
     private (double StructuralLoss, double Engine, double Fuel, double Fire)? _demoDamage;
+    private double? _demoGLoadOverride;
     private string? _recordAudioPath;
     private double _recordAudioSeconds = 7.0;
     private string? _demoAudioSequence;
@@ -1516,6 +1518,17 @@ public partial class Main : Node3D
                 Fuel: ParseDmg(2, 0.0),
                 Fire: ParseDmg(3, 0.0));
         }
+        if (ReadUserOption("--demo-g-load") is { } demoGOpt
+            && double.TryParse(
+                demoGOpt,
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
+                out double demoG)
+            && double.IsFinite(demoG))
+        {
+            _demoGLoadOverride = System.Math.Clamp(
+                demoG, PilotGVisionModel.MinSafeG, PilotGVisionModel.MaxSafeG);
+        }
         _recordAudioPath = ReadUserOption("--record-audio");
         if (ReadUserOption("--record-audio-seconds") is { } recSecOpt
             && double.TryParse(recSecOpt, System.Globalization.NumberStyles.Float,
@@ -1959,6 +1972,12 @@ public partial class Main : Node3D
         _hud.Scale = new Vector2(GameSettings.HudScale, GameSettings.HudScale);
         _hud.Visible = HudMessagePolicy.ShouldShowLegacyTelemetryText(_hudVisible, _debugHudTextVisible);
         ApplyHudAccessibilityStyle();
+        if (!ShouldSuppressPilotGVision())
+        {
+            _pilotGVisionOverlay = new PilotGVisionOverlay();
+            AddChild(_pilotGVisionOverlay);
+            _pilotGVisionOverlay.Build();
+        }
         BuildInGameMenu();
         SyncHeadTrackingConfig();
         // Pre-build the types this sortie can show (opponents, bomber/formation, perf-box
@@ -2846,6 +2865,13 @@ public partial class Main : Node3D
             _weatherSessionSeed, _tick * PhysicsDt, delta, _camera,
             _cameraMode == CameraMode.Cockpit && _audioFlybyCamEnu is null,
             _aircraft.CanopyOpenFraction);
+
+        if (_pilotGVisionOverlay is not null)
+        {
+            double normalG = _demoGLoadOverride ?? _sim.Telemetry.LoadFactorG;
+            bool inCockpit = _cameraMode == CameraMode.Cockpit && _audioFlybyCamEnu is null;
+            _pilotGVisionOverlay.Step(normalG, delta, inCockpit);
+        }
 
         UpdateAudioFromScene(delta);
         _sessionPersistence?.Tick(delta, (uint)_tick, _tick * PhysicsDt);
@@ -4081,6 +4107,18 @@ public partial class Main : Node3D
         || _warmupTest || _benchmarkMode || _perfBox
         || _mapEditorSmoke || HasUserFlag("--trim-test")
         || ReadUserOption("--terrain-lod-capture") is not null;
+
+    private bool ShouldSuppressPilotGVision() =>
+        DisplayServer.GetName() == "headless"
+        || _takeoffTest || _missionTest || _strikeTest || _formationTest
+        || _gunnerTest || _destructionTest || _damageTest
+        || _structuresTest || _forestsTest || _traversalTest
+        || _warmupTest || _benchmarkMode || _perfBox
+        || _replaying || _mapEditorSmoke
+        || HasUserFlag("--trim-test")
+        || HasUserFlag("--globe-profile")
+        || ReadUserOption("--terrain-lod-capture") is not null
+        || ReadUserOption("--menu-shot") is not null;
 
     private void InitializeKneeboardCatalog(KneeboardMapPanel panel)
     {
@@ -6456,6 +6494,7 @@ public partial class Main : Node3D
         _prevPlayerHealth = double.NaN;
         _captionDeltaAccum = 0.0;
         _visualCaptionsPanel?.Reset();
+        _pilotGVisionOverlay?.Reset();
         _aircraft?.ResetCombatFx();
         _fleetContrails?.ResetState();
         if (_replaying && _replayData is not null)
