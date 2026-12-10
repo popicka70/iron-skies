@@ -86,6 +86,7 @@
     <Compile Include="..\..\game\scripts\SpitfireExteriorMotionModel.cs" Link="SpitfireExteriorMotionModel.cs" />
     <Compile Include="..\..\game\scripts\SpitfireCombatFxModel.cs" Link="SpitfireCombatFxModel.cs" />
     <Compile Include="..\..\game\scripts\FleetCombatFxModel.cs" Link="FleetCombatFxModel.cs" />
+    <Compile Include="..\..\game\scripts\FleetExhaustAndPropModel.cs" Link="FleetExhaustAndPropModel.cs" />
     <Compile Include="..\..\game\scripts\SpitfireAudioMath.cs" Link="SpitfireAudioMath.cs" />
     <Compile Include="..\..\game\scripts\SpitfireSoundscapeSynth.cs" Link="SpitfireSoundscapeSynth.cs" />
   </ItemGroup>

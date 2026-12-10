@@ -32,11 +32,15 @@ public sealed partial class AircraftVisual : Node3D
         "me262-a1a",
     };
 
-    // Per-aircraft opt-in for the layered motion-blur propeller disc shader.
-    // All other aircraft keep the original CylinderMesh + StandardMaterial3D path unchanged.
+    // Fleet-wide layered motion-blur propeller disc shader across all 24 propeller aircraft.
+    // Turbojets (ar234-b2, me262-a1a) keep static axial compressor faces untouched.
     private static readonly HashSet<string> ShowcasePropBlurAircraft = new(StringComparer.Ordinal)
     {
-        "spitfire-mk9",
+        "a20g", "b17g", "b24j", "b25j", "b26b",
+        "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
+        "halifax-b3", "he111-h16", "ju52-3m", "ju88-a4", "lancaster-b1",
+        "mosquito-fb6", "p38j", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk9",
+        "tempest-v", "typhoon-1b",
     };
 
     public static bool UsesShowcasePropBlur(string aircraftId) =>
@@ -52,11 +56,16 @@ public sealed partial class AircraftVisual : Node3D
     public static bool UsesShowcasePilot(string aircraftId) =>
         ShowcasePilotAircraft.Contains(aircraftId);
 
-    // Per-aircraft opt-in for Merlin 66 exhaust heat shimmer, dusk/night blue-violet
-    // flame tongues, and engine-start smoke puff. Leaves all other aircraft unchanged.
+    // Fleet-wide exhaust heat shimmer, dusk/night combustion flame tongues (or axial
+    // turbine glow on jets), and engine-start cough smoke / spool haze across all 26 aircraft.
+    // Preserves spitfire-mk9 Merlin 66 behavior 100% bit-identically.
     private static readonly HashSet<string> ShowcaseExhaustAircraft = new(StringComparer.Ordinal)
     {
-        "spitfire-mk9",
+        "a20g", "ar234-b2", "b17g", "b24j", "b25j", "b26b",
+        "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
+        "halifax-b3", "he111-h16", "ju52-3m", "ju88-a4", "lancaster-b1", "me262-a1a",
+        "mosquito-fb6", "p38j", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk9",
+        "tempest-v", "typhoon-1b",
     };
 
     // Fleet-wide pilot-eye and panel life (engine-RPM vibration calibrated per airframe
@@ -133,27 +142,36 @@ public sealed partial class AircraftVisual : Node3D
     private static readonly StringName ExhaustPowerNorm = "power_norm";
     private static readonly StringName ExhaustDuskFactor = "dusk_factor";
     private static readonly StringName ExhaustTimeParam = "exhaust_time";
+    private static readonly StringName ExhaustFlameCoreColor = "flame_core_color";
+    private static readonly StringName ExhaustFlameTipColor = "flame_tip_color";
+    private static readonly StringName ExhaustFlameIntensity = "flame_intensity";
+    private static readonly StringName ExhaustShimmerIntensity = "shimmer_intensity";
+    private static readonly StringName ExhaustJetMode = "jet_mode";
+    private static readonly StringName ExhaustEnginePowers = "engine_powers";
     private static readonly StringName SmokeAgeParam = "smoke_age";
-
-    // Measured Merlin 66 exhaust bore openings in Godot local coordinates (|X|, Y, Z).
-    private static readonly (float AbsX, float Y, float Z)[] SpitfireExhaustStubs =
-    {
-        (0.390f, 0.362f, -3.242f),
-        (0.401f, 0.362f, -3.064f),
-        (0.408f, 0.362f, -2.886f),
-        (0.412f, 0.362f, -2.708f),
-        (0.415f, 0.362f, -2.530f),
-        (0.418f, 0.362f, -2.352f),
-    };
+    private static readonly StringName SmokeLateralDriftScale = "lateral_drift_scale";
+    private static readonly StringName SmokeTintDark = "smoke_tint_dark";
+    private static readonly StringName SmokeTintLight = "smoke_tint_light";
+    private static readonly StringName SmokeEngineAges = "engine_smoke_ages";
 
     private readonly List<Node3D> _propellers = new();
+    private readonly List<Node3D[]> _propBladeGroups = new();
+    private readonly HashSet<Node3D> _propBladeNodeSet = new();
     private readonly List<MeshInstance3D> _propDiscs = new();
     private static readonly StringName PropBlurRpmNorm = "rpm_norm";
     private static readonly StringName PropBlurSpinPhase = "spin_phase";
     private static readonly StringName PropBlurCockpitView = "cockpit_view";
     private static readonly StringName PropBlurTipVapour = "tip_vapour";
+    private static readonly StringName PropBlurBladeCount = "blade_count";
+    private static readonly StringName PropBlurInnerRadius = "inner_radius";
+    private static readonly StringName PropBlurBladeColor = "blade_color";
+    private static readonly StringName PropBlurTipColor = "tip_color";
+    private static readonly StringName PropBlurTipBandStrength = "tip_band_strength";
     private readonly List<ShaderMaterial> _propBlurMaterials = new();
     private readonly List<float> _propBlurPhases = new();
+    private FleetExhaustAndPropModel.PropBlurProfile _propBlurProfile;
+    private FleetExhaustAndPropModel.ExhaustProfile _exhaustProfile;
+    private FleetExhaustAndPropModel.ExhaustRuntimeState _exhaustState;
     private Node3D? _flapLeft;
     private Node3D? _flapRight;
     private Node3D? _gearMainLeft;
@@ -208,9 +226,6 @@ public sealed partial class AircraftVisual : Node3D
     private ShaderMaterial? _exhaustSmokeMaterial;
     private DirectionalLight3D? _sceneSun;
     private bool _sceneSunLookedUp;
-    private float _exhaustTime;
-    private double _exhaustPrevRpm;
-    private float _startupSmokeAge = 1.0f;
     private readonly List<Node3D> _lods = new();
     private readonly List<LiberatorMechanisms> _liberatorMechanisms = new();
     private readonly List<AftFoldingGear> _aftFoldingGear = new();
@@ -241,6 +256,9 @@ public sealed partial class AircraftVisual : Node3D
         _useShowcaseExhaust = UsesShowcaseExhaust(aircraftId);
         _useShowcaseExterior = UsesShowcaseExterior(aircraftId);
         _useShowcaseCombatFx = UsesShowcaseCombatFx(aircraftId);
+        _propBlurProfile = FleetExhaustAndPropModel.ResolvePropBlurProfile(aircraftId);
+        _exhaustProfile = FleetExhaustAndPropModel.ResolveExhaustProfile(aircraftId);
+        _exhaustState.Reset();
         string path = $"res://assets/aircraft/{aircraftId}/model/{aircraftId}_lod0.glb";
         if (ResourceLoader.Exists(path))
         {
@@ -449,7 +467,8 @@ public sealed partial class AircraftVisual : Node3D
                 continue;
             }
 
-            // Keep the animated contract nodes and the runtime prop discs separate.
+            // Keep the animated contract nodes, tracked prop blades (so cuffs never merge
+            // into visible spinner/hub meshes), and runtime prop discs separate.
             if (ContractNodes.Contains(mesh.Name) || mesh == _twinSkin || _lightningCanopyFittings.Contains(mesh)
                 || _ar234NoseFittings.Contains(mesh) || _he111HiddenFittings.Contains(mesh)
                 || IsHe111Cutaway(mesh) || _c47HiddenFittings.Contains(mesh) || IsC47Cutaway(mesh)
@@ -458,6 +477,7 @@ public sealed partial class AircraftVisual : Node3D
                 || _lancasterHiddenFittings.Contains(mesh) || IsLancasterCutaway(mesh)
                 || _halifaxHiddenFittings.Contains(mesh) || IsHalifaxCutaway(mesh)
                 || _ju52HiddenFittings.Contains(mesh) || IsJu52Cutaway(mesh)
+                || _propBladeNodeSet.Contains(mesh)
                 || mesh.Name.ToString().StartsWith("PropDisc_", StringComparison.Ordinal))
             {
                 continue;
@@ -646,11 +666,26 @@ public sealed partial class AircraftVisual : Node3D
     private void ResolveNodes()
     {
         _propellers.Clear();
+        _propBladeGroups.Clear();
+        _propBladeNodeSet.Clear();
         foreach (string name in new[] { "Propeller", "PropellerL", "PropellerR", "PropellerL1", "PropellerR1", "PropellerL2", "PropellerR2" })
         {
             if (FindChild(name, true, false) is Node3D propeller)
             {
                 _propellers.Add(propeller);
+                var blades = new List<Node3D>();
+                if (!_isJet && _aircraftId != "spitfire-mk9")
+                {
+                    foreach (Node child in propeller.GetChildren())
+                    {
+                        if (child is Node3D child3D && FleetExhaustAndPropModel.IsPropellerBladeNodeName(child3D.Name))
+                        {
+                            blades.Add(child3D);
+                            _propBladeNodeSet.Add(child3D);
+                        }
+                    }
+                }
+                _propBladeGroups.Add(blades.ToArray());
             }
         }
         _flapLeft = FindChild("FlapL", true, false) as Node3D;
@@ -1306,6 +1341,43 @@ public sealed partial class AircraftVisual : Node3D
         return measured;
     }
 
+    private static float MeasurePropellerBladeRadius(Node3D propeller)
+    {
+        float maxR = 0.0f;
+        foreach (Node child in propeller.GetChildren())
+        {
+            if (child is not MeshInstance3D mi || mi.Mesh is not Mesh mesh)
+            {
+                continue;
+            }
+            if (!FleetExhaustAndPropModel.IsPropellerBladeNodeName(mi.Name))
+            {
+                continue;
+            }
+            Transform3D xform = mi.Transform;
+            int surfCount = mesh.GetSurfaceCount();
+            for (int s = 0; s < surfCount; s++)
+            {
+                Godot.Collections.Array arrays = mesh.SurfaceGetArrays(s);
+                if (arrays.Count <= (int)Mesh.ArrayType.Vertex)
+                {
+                    continue;
+                }
+                Vector3[] verts = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                for (int v = 0; v < verts.Length; v++)
+                {
+                    Vector3 p = xform * verts[v];
+                    float r = Mathf.Sqrt(p.X * p.X + p.Y * p.Y);
+                    if (r > maxR)
+                    {
+                        maxR = r;
+                    }
+                }
+            }
+        }
+        return maxR;
+    }
+
     private void BuildPropDisc()
     {
         if (_isJet)
@@ -1314,10 +1386,17 @@ public sealed partial class AircraftVisual : Node3D
         }
         float radius = GetPropellerRadius(_aircraftId);
 
-        if (_useShowcasePropBlur)
+        if (_useShowcasePropBlur && _propBlurProfile.Enabled)
         {
-            BuildShowcasePropDisc(1.642f);
-            return;
+            float measured = _aircraftId == "spitfire-mk9" || _propellers.Count == 0
+                ? 0.0f
+                : MeasurePropellerBladeRadius(_propellers[0]);
+            float discRadius = FleetExhaustAndPropModel.ResolveDiscRadius(_aircraftId, measured);
+            if (discRadius > 0.0f)
+            {
+                BuildShowcasePropDisc(discRadius);
+                return;
+            }
         }
 
         foreach (Node3D propeller in _propellers)
@@ -1360,22 +1439,41 @@ public sealed partial class AircraftVisual : Node3D
         }
 
         ArrayMesh discMesh = BuildShowcasePropBlurMesh(radius);
-        foreach (Node3D propeller in _propellers)
+        bool isSpitfire = _aircraftId == "spitfire-mk9";
+        Vector3 bladeZOffset = new(0.0f, 0.0f, _propBlurProfile.BladeZOffsetM);
+
+        for (int i = 0; i < _propellers.Count; i++)
         {
+            Node3D propeller = _propellers[i];
+            float initialPhase = FleetExhaustAndPropModel.GetInitialPhaseRad(_aircraftId, i);
             var material = new ShaderMaterial
             {
                 Shader = shader,
                 RenderPriority = 2,
             };
             material.SetShaderParameter(PropBlurRpmNorm, 0.0f);
-            material.SetShaderParameter(PropBlurSpinPhase, 0.0f);
+            material.SetShaderParameter(PropBlurSpinPhase, initialPhase);
             material.SetShaderParameter(PropBlurCockpitView, _cockpitView ? 1.0f : 0.0f);
+            if (!isSpitfire)
+            {
+                material.SetShaderParameter(PropBlurBladeCount, (float)_propBlurProfile.BladeCount);
+                material.SetShaderParameter(PropBlurInnerRadius, _propBlurProfile.InnerRadiusFrac);
+                material.SetShaderParameter(PropBlurBladeColor, new Vector3(
+                    _propBlurProfile.BladeColor.R,
+                    _propBlurProfile.BladeColor.G,
+                    _propBlurProfile.BladeColor.B));
+                material.SetShaderParameter(PropBlurTipColor, new Vector3(
+                    _propBlurProfile.TipColor.R,
+                    _propBlurProfile.TipColor.G,
+                    _propBlurProfile.TipColor.B));
+                material.SetShaderParameter(PropBlurTipBandStrength, _propBlurProfile.TipBandStrength);
+            }
 
             var disc = new MeshInstance3D
             {
                 Name = $"PropDisc_{propeller.Name}",
                 Mesh = discMesh,
-                Position = propeller.Position,
+                Position = propeller.Position + bladeZOffset,
                 RotationDegrees = Vector3.Zero,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                 Visible = false,
@@ -1384,7 +1482,7 @@ public sealed partial class AircraftVisual : Node3D
             _model?.AddChild(disc);
             _propDiscs.Add(disc);
             _propBlurMaterials.Add(material);
-            _propBlurPhases.Add(0.0f);
+            _propBlurPhases.Add(initialPhase);
         }
     }
 
@@ -1432,10 +1530,30 @@ public sealed partial class AircraftVisual : Node3D
 
     private void BuildShowcaseExhaust()
     {
-        if (!_useShowcaseExhaust)
+        if (!_useShowcaseExhaust || !_exhaustProfile.Enabled)
         {
             return;
         }
+
+        Span<FleetExhaustAndPropModel.Vec3F> propPositions = stackalloc FleetExhaustAndPropModel.Vec3F[FleetExhaustAndPropModel.MaxEngines];
+        int propCount = Math.Min(_propellers.Count, FleetExhaustAndPropModel.MaxEngines);
+        for (int i = 0; i < propCount; i++)
+        {
+            Vector3 p = GetLocalPositionInVisual(_propellers[i]);
+            propPositions[i] = new FleetExhaustAndPropModel.Vec3F(p.X, p.Y, p.Z);
+        }
+
+        Span<FleetExhaustAndPropModel.ExhaustEmitter> emitters =
+            stackalloc FleetExhaustAndPropModel.ExhaustEmitter[FleetExhaustAndPropModel.MaxEmittersPerAircraft];
+        int emitterCount = FleetExhaustAndPropModel.GenerateExhaustEmitters(
+            _aircraftId, propPositions[..propCount], emitters);
+        if (emitterCount <= 0)
+        {
+            return;
+        }
+
+        bool isSpitfire = _aircraftId == "spitfire-mk9";
+        ReadOnlySpan<FleetExhaustAndPropModel.ExhaustEmitter> activeEmitters = emitters[..emitterCount];
 
         Shader? plumeShader = ResourceLoader.Load<Shader>("res://assets/shaders/spitfire_exhaust.gdshader");
         if (plumeShader is not null)
@@ -1448,11 +1566,26 @@ public sealed partial class AircraftVisual : Node3D
             _exhaustPlumeMaterial.SetShaderParameter(ExhaustPowerNorm, 0.0f);
             _exhaustPlumeMaterial.SetShaderParameter(ExhaustDuskFactor, 0.0f);
             _exhaustPlumeMaterial.SetShaderParameter(ExhaustTimeParam, 0.0f);
+            if (!isSpitfire)
+            {
+                _exhaustPlumeMaterial.SetShaderParameter(ExhaustFlameCoreColor, new Vector3(
+                    _exhaustProfile.FlameCoreColor.R,
+                    _exhaustProfile.FlameCoreColor.G,
+                    _exhaustProfile.FlameCoreColor.B));
+                _exhaustPlumeMaterial.SetShaderParameter(ExhaustFlameTipColor, new Vector3(
+                    _exhaustProfile.FlameTipColor.R,
+                    _exhaustProfile.FlameTipColor.G,
+                    _exhaustProfile.FlameTipColor.B));
+                _exhaustPlumeMaterial.SetShaderParameter(ExhaustFlameIntensity, _exhaustProfile.FlameIntensity);
+                _exhaustPlumeMaterial.SetShaderParameter(ExhaustShimmerIntensity, _exhaustProfile.ShimmerIntensity);
+                _exhaustPlumeMaterial.SetShaderParameter(ExhaustJetMode, _exhaustProfile.IsJet ? 1.0f : 0.0f);
+                _exhaustPlumeMaterial.SetShaderParameter(ExhaustEnginePowers, Vector4.Zero);
+            }
 
             _exhaustPlumes = new MeshInstance3D
             {
-                Name = "SpitfireExhaustPlumes",
-                Mesh = BuildShowcaseExhaustPlumeMesh(),
+                Name = isSpitfire ? "SpitfireExhaustPlumes" : "ShowcaseExhaustPlumes",
+                Mesh = BuildShowcaseExhaustPlumeMesh(activeEmitters, _exhaustProfile.IsJet),
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                 MaterialOverride = _exhaustPlumeMaterial,
                 Visible = false,
@@ -1470,11 +1603,24 @@ public sealed partial class AircraftVisual : Node3D
                 RenderPriority = 0,
             };
             _exhaustSmokeMaterial.SetShaderParameter(SmokeAgeParam, 1.0f);
+            if (!isSpitfire)
+            {
+                _exhaustSmokeMaterial.SetShaderParameter(SmokeLateralDriftScale, _exhaustProfile.SmokeLateralDriftScale);
+                _exhaustSmokeMaterial.SetShaderParameter(SmokeTintDark, new Vector3(
+                    _exhaustProfile.SmokeTintDark.R,
+                    _exhaustProfile.SmokeTintDark.G,
+                    _exhaustProfile.SmokeTintDark.B));
+                _exhaustSmokeMaterial.SetShaderParameter(SmokeTintLight, new Vector3(
+                    _exhaustProfile.SmokeTintLight.R,
+                    _exhaustProfile.SmokeTintLight.G,
+                    _exhaustProfile.SmokeTintLight.B));
+                _exhaustSmokeMaterial.SetShaderParameter(SmokeEngineAges, Vector4.One);
+            }
 
             _exhaustSmoke = new MeshInstance3D
             {
-                Name = "SpitfireStartupSmoke",
-                Mesh = BuildShowcaseStartupSmokeMesh(),
+                Name = isSpitfire ? "SpitfireStartupSmoke" : "ShowcaseStartupSmoke",
+                Mesh = BuildShowcaseStartupSmokeMesh(activeEmitters, isSpitfire),
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                 MaterialOverride = _exhaustSmokeMaterial,
                 Visible = false,
@@ -1484,124 +1630,120 @@ public sealed partial class AircraftVisual : Node3D
         }
     }
 
-    private static ArrayMesh BuildShowcaseExhaustPlumeMesh()
+    private static ArrayMesh BuildShowcaseExhaustPlumeMesh(
+        ReadOnlySpan<FleetExhaustAndPropModel.ExhaustEmitter> emitters,
+        bool isJet)
     {
-        // Two crossed longitudinal quads per stub (12 stubs x 2 quads = 48 tris, 1 draw call).
+        // Two crossed longitudinal quads per piston stub (three at 0/60/120 deg for axial
+        // turbojet nozzles so the cylindrical plume reads smoothly from all angles), 1 draw call.
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
-        const float length = 0.52f;
-        const float startHalfW = 0.030f;
-        const float endHalfW = 0.085f;
-        int stubCounter = 0;
+        int planeCount = isJet ? 3 : 2;
 
-        for (int sideIdx = 0; sideIdx < 2; sideIdx++)
+        for (int i = 0; i < emitters.Length; i++)
         {
-            float side = sideIdx == 0 ? -1.0f : 1.0f;
-            for (int i = 0; i < SpitfireExhaustStubs.Length; i++)
+            FleetExhaustAndPropModel.ExhaustEmitter e = emitters[i];
+            Vector3 origin = new(e.Position.X, e.Position.Y, e.Position.Z);
+            Vector3 dir = new Vector3(e.Direction.X, e.Direction.Y, e.Direction.Z).Normalized();
+            Vector3 tip = origin + dir * e.PlumeLengthM;
+            Vector3 up = new(0.0f, 1.0f, 0.0f);
+            Vector3 right = dir.Cross(up).Normalized();
+            Vector3 orthoUp = right.Cross(dir).Normalized();
+
+            float sideEncoded = e.SideSign < -0.25f ? 0.0f : (e.SideSign > 0.25f ? 1.0f : 0.5f);
+            float engEncoded = e.EngineIndex / 3.0f;
+            Color col = new(e.PhaseSeed, sideEncoded, engEncoded, 1.0f);
+
+            for (int p = 0; p < planeCount; p++)
             {
-                var (absX, y, z) = SpitfireExhaustStubs[i];
-                Vector3 origin = new(side * (absX + 0.015f), y, z + 0.025f);
-                // Exhaust streams aft (+Z) and slightly outward along the cowling slipstream
-                Vector3 dir = new Vector3(side * 0.16f, -0.02f, 1.0f).Normalized();
-                Vector3 tip = origin + dir * length;
-                Vector3 up = new(0.0f, 1.0f, 0.0f);
-                Vector3 right = dir.Cross(up).Normalized();
-                Vector3 orthoUp = right.Cross(dir).Normalized();
+                float ang = isJet
+                    ? p * (Mathf.Pi / 3.0f)
+                    : (p == 0 ? 0.62f : -0.95f);
+                Vector3 wAxis = right * Mathf.Cos(ang) + orthoUp * Mathf.Sin(ang);
+                Vector3 nrm = dir.Cross(wAxis).Normalized();
 
-                float seed = ((stubCounter * 0.37f) % 1.0f);
-                stubCounter++;
-                Color col = new(seed, sideIdx == 0 ? 0.0f : 1.0f, 0.0f, 1.0f);
+                Vector3 v0 = origin - wAxis * e.StartHalfWidthM;
+                Vector3 v1 = origin + wAxis * e.StartHalfWidthM;
+                Vector3 v2 = tip + wAxis * e.EndHalfWidthM;
+                Vector3 v3 = tip - wAxis * e.EndHalfWidthM;
 
-                // Two crossed planes (+45 deg and -45 deg around stream axis) so every view angle reads smoothly
-                for (int p = 0; p < 2; p++)
+                void Emit(Vector3 v, Vector2 uv)
                 {
-                    float ang = p == 0 ? 0.62f : -0.95f;
-                    Vector3 wAxis = right * Mathf.Cos(ang) + orthoUp * Mathf.Sin(ang);
-                    Vector3 nrm = dir.Cross(wAxis).Normalized();
-
-                    Vector3 v0 = origin - wAxis * startHalfW;
-                    Vector3 v1 = origin + wAxis * startHalfW;
-                    Vector3 v2 = tip + wAxis * endHalfW;
-                    Vector3 v3 = tip - wAxis * endHalfW;
-
-                    void Emit(Vector3 v, Vector2 uv)
-                    {
-                        st.SetNormal(nrm);
-                        st.SetColor(col);
-                        st.SetUV(uv);
-                        st.AddVertex(v);
-                    }
-
-                    Emit(v0, new Vector2(0.0f, 0.0f));
-                    Emit(v1, new Vector2(0.0f, 1.0f));
-                    Emit(v2, new Vector2(1.0f, 1.0f));
-                    Emit(v0, new Vector2(0.0f, 0.0f));
-                    Emit(v2, new Vector2(1.0f, 1.0f));
-                    Emit(v3, new Vector2(1.0f, 0.0f));
+                    st.SetNormal(nrm);
+                    st.SetColor(col);
+                    st.SetUV(uv);
+                    st.AddVertex(v);
                 }
+
+                Emit(v0, new Vector2(0.0f, 0.0f));
+                Emit(v1, new Vector2(0.0f, 1.0f));
+                Emit(v2, new Vector2(1.0f, 1.0f));
+                Emit(v0, new Vector2(0.0f, 0.0f));
+                Emit(v2, new Vector2(1.0f, 1.0f));
+                Emit(v3, new Vector2(1.0f, 0.0f));
             }
         }
         return st.Commit();
     }
 
-    private static ArrayMesh BuildShowcaseStartupSmokeMesh()
+    private static ArrayMesh BuildShowcaseStartupSmokeMesh(
+        ReadOnlySpan<FleetExhaustAndPropModel.ExhaustEmitter> emitters,
+        bool isSpitfire)
     {
-        // Two crossed volumetric puff quads per stub (12 stubs x 2 quads = 48 tris, 1 draw call).
-        // Vertex stores stub anchor; Normal stores local unit quad corner offset expanded in vertex().
+        // Two crossed volumetric puff quads per emitter (1 draw call).
+        // Vertex stores anchor; Normal stores local unit quad corner offset expanded in vertex().
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
-        int stubCounter = 0;
 
-        for (int sideIdx = 0; sideIdx < 2; sideIdx++)
+        Vector3 u0 = new(0.0f, 0.0f, 1.0f);
+        Vector3 v0Axis = new(0.0f, 1.0f, 0.0f);
+        Vector3 u1 = new(0.707f, 0.0f, 0.707f);
+        Vector3 v1Axis = new Vector3(-0.35f, 0.90f, 0.26f).Normalized();
+
+        for (int i = 0; i < emitters.Length; i++)
         {
-            float side = sideIdx == 0 ? -1.0f : 1.0f;
-            for (int i = 0; i < SpitfireExhaustStubs.Length; i++)
+            FleetExhaustAndPropModel.ExhaustEmitter e = emitters[i];
+            Vector3 anchor = isSpitfire
+                ? new Vector3(e.Position.X + e.SideSign * 0.015f, e.Position.Y, e.Position.Z + 0.015f)
+                : new Vector3(e.Position.X + e.SideSign * 0.015f, e.Position.Y, e.Position.Z + 0.025f);
+            float seed = (i * 0.618f) % 1.0f;
+            float sideEncoded = e.SideSign < -0.25f ? 0.0f : (e.SideSign > 0.25f ? 1.0f : 0.5f);
+            float engEncoded = e.EngineIndex / 3.0f;
+            Color col = new(seed, sideEncoded, engEncoded, isSpitfire ? 1.0f : e.SmokeScale);
+
+            for (int b = 0; b < 2; b++)
             {
-                var (absX, y, z) = SpitfireExhaustStubs[i];
-                Vector3 anchor = new(side * (absX + 0.03f), y, z + 0.04f);
-                float seed = ((stubCounter * 0.618f) % 1.0f);
-                stubCounter++;
-                Color col = new(seed, sideIdx == 0 ? 0.0f : 1.0f, 0.0f, 1.0f);
+                Vector3 u = b == 0 ? u0 : u1;
+                Vector3 v = b == 0 ? v0Axis : v1Axis;
+                Vector3 o0 = (-u - v).Normalized();
+                Vector3 o1 = (u - v).Normalized();
+                Vector3 o2 = (u + v).Normalized();
+                Vector3 o3 = (-u + v).Normalized();
 
-                // Plane 0: side-facing (YZ), Plane 1: top/front oblique (XY+XZ)
-                Vector3[][] bases =
+                void Emit(Vector3 offset, Vector2 uv)
                 {
-                    new[] { new Vector3(0.0f, 0.0f, 1.0f), new Vector3(0.0f, 1.0f, 0.0f) },
-                    new[] { new Vector3(0.707f, 0.0f, 0.707f), new Vector3(-0.35f, 0.90f, 0.26f).Normalized() },
-                };
-
-                foreach (Vector3[] basis in bases)
-                {
-                    Vector3 u = basis[0];
-                    Vector3 v = basis[1];
-                    Vector3 o0 = (-u - v).Normalized();
-                    Vector3 o1 = (u - v).Normalized();
-                    Vector3 o2 = (u + v).Normalized();
-                    Vector3 o3 = (-u + v).Normalized();
-
-                    void Emit(Vector3 offset, Vector2 uv)
-                    {
-                        st.SetNormal(offset);
-                        st.SetColor(col);
-                        st.SetUV(uv);
-                        st.AddVertex(anchor);
-                    }
-
-                    Emit(o0, new Vector2(0.0f, 0.0f));
-                    Emit(o1, new Vector2(1.0f, 0.0f));
-                    Emit(o2, new Vector2(1.0f, 1.0f));
-                    Emit(o0, new Vector2(0.0f, 0.0f));
-                    Emit(o2, new Vector2(1.0f, 1.0f));
-                    Emit(o3, new Vector2(0.0f, 1.0f));
+                    st.SetNormal(offset);
+                    st.SetColor(col);
+                    st.SetUV(uv);
+                    st.AddVertex(anchor);
                 }
+
+                Emit(o0, new Vector2(0.0f, 0.0f));
+                Emit(o1, new Vector2(1.0f, 0.0f));
+                Emit(o2, new Vector2(1.0f, 1.0f));
+                Emit(o0, new Vector2(0.0f, 0.0f));
+                Emit(o2, new Vector2(1.0f, 1.0f));
+                Emit(o3, new Vector2(0.0f, 1.0f));
             }
         }
         return st.Commit();
     }
 
-    private void UpdateShowcaseExhaust(double rpm, double gearPosition, double delta)
+    private void UpdateShowcaseExhaust(
+        double rpm0, double rpm1, double rpm2, double rpm3,
+        double gearPosition, double delta)
     {
-        if (!_useShowcaseExhaust)
+        if (!_useShowcaseExhaust || !_exhaustProfile.Enabled)
         {
             return;
         }
@@ -1612,9 +1754,10 @@ public sealed partial class AircraftVisual : Node3D
             Node? parent = GetParent();
             if (parent is not null)
             {
-                foreach (Node child in parent.GetChildren())
+                int childCount = parent.GetChildCount();
+                for (int c = 0; c < childCount; c++)
                 {
-                    if (child is DirectionalLight3D light)
+                    if (parent.GetChild(c) is DirectionalLight3D light)
                     {
                         _sceneSun = light;
                         break;
@@ -1623,46 +1766,46 @@ public sealed partial class AircraftVisual : Node3D
             }
         }
 
-        bool running = rpm > 180.0;
+        float sunSin = _sceneSun is not null ? _sceneSun.GlobalTransform.Basis.Z.Y : 0.5f;
+        int engineCount = _propellers.Count > 0 ? _propellers.Count : _exhaustProfile.ExpectedEngineCount;
+        FleetExhaustAndPropModel.ExhaustFrameOutput output = FleetExhaustAndPropModel.StepExhaust(
+            _aircraftId,
+            in _exhaustProfile,
+            ref _exhaustState,
+            rpm0, rpm1, rpm2, rpm3,
+            engineCount,
+            gearPosition,
+            sunSin,
+            delta);
+
+        bool isSpitfire = _aircraftId == "spitfire-mk9";
+
         if (_exhaustPlumes is not null && _exhaustPlumeMaterial is not null)
         {
-            _exhaustPlumes.Visible = running;
-            if (running)
+            _exhaustPlumes.Visible = output.AnyPlumeVisible;
+            if (output.AnyPlumeVisible)
             {
-                _exhaustTime = (_exhaustTime + (float)delta) % 1000.0f;
-                float powerNorm = Mathf.Clamp((float)((rpm - 450.0) / 2550.0), 0.0f, 1.0f);
-                float duskFactor = 0.0f;
-                if (_sceneSun is not null)
+                _exhaustPlumeMaterial.SetShaderParameter(ExhaustPowerNorm, output.PrimaryPowerNorm);
+                _exhaustPlumeMaterial.SetShaderParameter(ExhaustDuskFactor, output.DuskFactor);
+                _exhaustPlumeMaterial.SetShaderParameter(ExhaustTimeParam, output.ExhaustTime);
+                if (!isSpitfire)
                 {
-                    // Basis.Z points toward the sun; Y = sin(sunElevation).
-                    // Ramp faint blue-violet Merlin flames smoothly below ~14 deg sun elevation.
-                    float sunSin = _sceneSun.GlobalTransform.Basis.Z.Y;
-                    duskFactor = Mathf.Clamp((0.25f - sunSin) / 0.20f, 0.0f, 1.0f);
+                    _exhaustPlumeMaterial.SetShaderParameter(ExhaustEnginePowers,
+                        new Vector4(output.Power0, output.Power1, output.Power2, output.Power3));
                 }
-
-                _exhaustPlumeMaterial.SetShaderParameter(ExhaustPowerNorm, powerNorm);
-                _exhaustPlumeMaterial.SetShaderParameter(ExhaustDuskFactor, duskFactor);
-                _exhaustPlumeMaterial.SetShaderParameter(ExhaustTimeParam, _exhaustTime);
             }
         }
 
-        // Trigger a short 3.5 s start-up oil-smoke cough when the Merlin catches on the ground
-        if (_exhaustPrevRpm < 180.0 && rpm >= 180.0 && gearPosition > 0.5)
-        {
-            _startupSmokeAge = 0.0f;
-        }
-        _exhaustPrevRpm = rpm;
-
         if (_exhaustSmoke is not null && _exhaustSmokeMaterial is not null)
         {
-            if (_startupSmokeAge < 1.0f)
+            if (output.AnySmokeVisible)
             {
-                _startupSmokeAge += (float)delta / 3.5f;
-                bool active = _startupSmokeAge < 1.0f;
-                _exhaustSmoke.Visible = active;
-                if (active)
+                _exhaustSmoke.Visible = true;
+                _exhaustSmokeMaterial.SetShaderParameter(SmokeAgeParam, output.PrimarySmokeAge);
+                if (!isSpitfire)
                 {
-                    _exhaustSmokeMaterial.SetShaderParameter(SmokeAgeParam, _startupSmokeAge);
+                    _exhaustSmokeMaterial.SetShaderParameter(SmokeEngineAges,
+                        new Vector4(output.SmokeAge0, output.SmokeAge1, output.SmokeAge2, output.SmokeAge3));
                 }
             }
             else if (_exhaustSmoke.Visible)
@@ -1873,7 +2016,9 @@ public sealed partial class AircraftVisual : Node3D
         }
 
         // Engine order is the aircraft.json engines array; the model contract nodes
-        // are Propeller (single), PropellerL then PropellerR (twins).
+        // are Propeller (single), PropellerL then PropellerR (twins), etc.
+        float tipVapour = _spitfireCombatFx?.LastPropTipVapour ?? 0.0f;
+        float cockpitViewParam = _cockpitView ? 1.0f : 0.0f;
         for (int i = 0; i < _propellers.Count; i++)
         {
             double rpm = i switch
@@ -1883,25 +2028,39 @@ public sealed partial class AircraftVisual : Node3D
                 2 => rpm2,
                 _ => rpm3,
             };
+            float spinSign = (_propBlurProfile.CounterRotatingPortEngine && i == 0) ? -1.0f : 1.0f;
             float rpmFraction = (float)(rpm / 3000.0);
-            _propellers[i].RotateZ(rpmFraction * 90.0f * (float)delta);
+            _propellers[i].RotateZ(spinSign * rpmFraction * 90.0f * (float)delta);
             if (i < _propDiscs.Count)
             {
                 if (_useShowcasePropBlur && i < _propBlurMaterials.Count)
                 {
-                    bool spinning = rpm > 320.0;
-                    _propDiscs[i].Visible = spinning;
-                    _propellers[i].Visible = rpm <= 550.0;
-                    if (spinning)
+                    FleetExhaustAndPropModel.PropBlurUpdate propUpdate = FleetExhaustAndPropModel.StepPropBlur(
+                        _aircraftId, in _propBlurProfile, i, rpm, delta, _propBlurPhases[i]);
+                    _propDiscs[i].Visible = propUpdate.DiscVisible;
+                    if (i < _propBladeGroups.Count && _propBladeGroups[i].Length > 0)
                     {
-                        float rpmNorm = Mathf.Clamp((float)((rpm - 320.0) / 2380.0), 0.0f, 1.0f);
-                        float phase = (_propBlurPhases[i] + (float)(rpm / 60.0) * 0.477f * 0.65f * (float)delta) % Mathf.Tau;
-                        _propBlurPhases[i] = phase;
+                        // Hide only the rotating blade meshes so spinners, hub domes, and cooling fans stay visible.
+                        Node3D[] blades = _propBladeGroups[i];
+                        for (int b = 0; b < blades.Length; b++)
+                        {
+                            blades[b].Visible = propUpdate.BladesVisible;
+                        }
+                        _propellers[i].Visible = true;
+                    }
+                    else
+                    {
+                        _propellers[i].Visible = propUpdate.BladesVisible;
+                    }
+
+                    if (propUpdate.DiscVisible)
+                    {
+                        _propBlurPhases[i] = propUpdate.SpinPhaseRad;
                         ShaderMaterial mat = _propBlurMaterials[i];
-                        mat.SetShaderParameter(PropBlurRpmNorm, rpmNorm);
-                        mat.SetShaderParameter(PropBlurSpinPhase, phase);
-                        mat.SetShaderParameter(PropBlurCockpitView, _cockpitView ? 1.0f : 0.0f);
-                        mat.SetShaderParameter(PropBlurTipVapour, _spitfireCombatFx?.LastPropTipVapour ?? 0.0f);
+                        mat.SetShaderParameter(PropBlurRpmNorm, propUpdate.RpmNorm);
+                        mat.SetShaderParameter(PropBlurSpinPhase, propUpdate.SpinPhaseRad);
+                        mat.SetShaderParameter(PropBlurCockpitView, cockpitViewParam);
+                        mat.SetShaderParameter(PropBlurTipVapour, tipVapour);
                     }
                 }
                 else
@@ -1912,7 +2071,7 @@ public sealed partial class AircraftVisual : Node3D
             }
         }
 
-        UpdateShowcaseExhaust(rpm0, gearPosition, delta);
+        UpdateShowcaseExhaust(rpm0, rpm1, rpm2, rpm3, gearPosition, delta);
 
         if (_useShowcaseExterior)
         {
