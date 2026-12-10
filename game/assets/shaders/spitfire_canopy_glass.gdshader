@@ -456,12 +456,12 @@ void fragment() {
 			}
 
 			if (weather_frost > 0.001) {
-				// Keep a generous forward central sightline cone (-Z) 100% frost-free for aiming
-				// and landing while delicate feathery ice crystals frame only the outer periphery.
+				// Keep a wide forward and side sightline cone (-Z) 100% frost-free for aiming,
+				// landing, and situational awareness while lacy ice crystals kiss only the outer edges.
 				vec3 view_ray = normalize(vertex_local - eye_local);
 				float fwd_align = clamp(-view_ray.z, 0.0, 1.0);
-				float upper_bias = max(view_ray.y - 0.20, 0.0) * 0.28;
-				float central_clear = smoothstep(0.62, 0.86, fwd_align - upper_bias);
+				float upper_bias = max(view_ray.y - 0.24, 0.0) * 0.20;
+				float central_clear = smoothstep(0.56, 0.84, fwd_align - upper_bias);
 				float periphery = 1.0 - central_clear;
 
 				if (periphery > 0.01) {
@@ -472,19 +472,19 @@ void fragment() {
 					float c3 = 1.0 - abs(vnoise(d_ang * 340.0 + vec3(c2 * 1.2)) * 2.0 - 1.0);
 					float crystal = pow(c1, 2.8) * 0.48 + pow(c2, 3.2) * 0.34 + pow(c3, 3.5) * 0.18;
 
-					float edge_falloff = pow(periphery, 1.25);
-					float drive = edge_falloff * weather_frost * 1.25;
-					float rime = smoothstep(0.66 - drive * 0.52, 0.90 - drive * 0.40, f_macro * 0.56 + crystal * 0.64)
-						* smoothstep(0.04, 0.30, periphery)
+					float edge_falloff = pow(periphery, 1.55);
+					float drive = edge_falloff * weather_frost * 0.88;
+					float rime = smoothstep(0.70 - drive * 0.38, 0.94 - drive * 0.26, f_macro * 0.50 + crystal * 0.68)
+						* smoothstep(0.06, 0.34, periphery)
 						* smoothstep(0.0, 0.14, weather_frost);
 					float fern_edge = pow(c2, 4.0) * rime;
 					float sparkle = pow(c3, 5.0) * rime;
 					vec3 frost_col = vec3(0.84, 0.91, 0.98) * (0.45 + 0.55 * clamp(length(wx_sky) * 0.72, 0.18, 1.0))
 						+ wx_flash_col * 0.40;
-					ALBEDO = mix(ALBEDO, frost_col * 0.85, rime * 0.80);
-					ROUGHNESS = mix(ROUGHNESS, 0.56, rime);
-					final_alpha = clamp(final_alpha + rime * (0.28 + 0.20 * crystal + 0.12 * fern_edge), 0.0, 0.54);
-					final_emission = mix(final_emission, frost_col * (0.52 + 0.45 * crystal + 0.55 * sparkle), rime * 0.76);
+					ALBEDO = mix(ALBEDO, frost_col * 0.80, rime * 0.65);
+					ROUGHNESS = mix(ROUGHNESS, 0.48, rime);
+					final_alpha = clamp(final_alpha + rime * (0.16 + 0.12 * crystal + 0.08 * fern_edge), 0.0, 0.34);
+					final_emission = mix(final_emission, frost_col * (0.36 + 0.32 * crystal + 0.42 * sparkle), rime * 0.54);
 				}
 			}
 		}
