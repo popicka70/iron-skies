@@ -91,9 +91,9 @@ def _pear_dome(m, cx, cy, z_drum0, drum_h, drum_r, dome_h, mat_drum, mat_void,
     segs = 24 if lod == 0 else (16 if lod == 1 else 10)
     phase = math.pi / 8.0
     # Octagonal white drum
-    _oct_prism(m, cx, cy, drum_r + 0.30, drum_r + 0.30, z_drum0, z_drum0 + 0.6, mat_trim, 8, phase)
+    _oct_prism(m, cx, cy, drum_r + 0.30, drum_r + 0.30, z_drum0, z_drum0 + 0.6, mat_gold_rib, 8, phase)
     _oct_prism(m, cx, cy, drum_r, drum_r, z_drum0 + 0.6, z_drum0 + drum_h - 0.55, mat_drum, 8, phase)
-    _oct_prism(m, cx, cy, drum_r + 0.42, drum_r + 0.48, z_drum0 + drum_h - 0.55, z_drum0 + drum_h, mat_trim, 8, phase)
+    _oct_prism(m, cx, cy, drum_r + 0.42, drum_r + 0.48, z_drum0 + drum_h - 0.55, z_drum0 + drum_h, mat_gold_rib, 8, phase)
 
     # 8 arched drum windows with colonnettes and frames
     if lod < 2:
@@ -327,16 +327,18 @@ def build(m, lod):
     # Surviving SE chapel in weathered off-white stucco + dark green metal roof + gold dome;
     # Blown-up nave & piers in dark weathered red-brown brick (never pink!), grey torn
     # lime-plaster/mortar rubble, charred dark shadow pockets, and earth footings.
-    white = material("Lavra weathered white stucco", (0.60, 0.58, 0.53), 0.85)
-    trim = material("Lavra Baroque cornice trim", (0.67, 0.65, 0.60), 0.80)
-    plaster_grey = material("Torn interior lime plaster", (0.44, 0.42, 0.38), 0.92)
-    brick = material("Ruined ancient brick", (0.17, 0.068, 0.038), 0.95)
-    brick_dark = material("Blast-charred brick", (0.11, 0.045, 0.028), 0.96)
-    rubble_pale = material("Crushed mortar and brick rubble", (0.35, 0.30, 0.25), 0.96)
-    rubble_earth = material("Ruin ground and footings", (0.25, 0.22, 0.18), 0.97)
-    roof_green = material("Chapel green iron roof", (0.11, 0.24, 0.14), 0.64, 0.18)
-    gold = material("Surviving chapel gilded dome", (0.85, 0.66, 0.20), 0.32, 0.72)
-    gold_rib = material("Chapel gilded trim", (0.75, 0.56, 0.16), 0.38, 0.68)
+    white = material("Lavra weathered white stucco", (0.415, 0.398, 0.356), 0.86)
+    trim = material("Lavra Baroque cornice trim", (0.428, 0.412, 0.372), 0.82)
+    plaster_grey = material("Torn interior lime plaster", (0.352, 0.336, 0.302), 0.92)
+    brick = material("Ruined ancient brick", (0.208, 0.086, 0.048), 0.95)
+    brick_dark = material("Blast-charred brick", (0.112, 0.048, 0.030), 0.96)
+    soot = material("Soot scorch band", (0.062, 0.048, 0.040), 0.97)
+    brick_light = material("Weathered brick face", (0.268, 0.122, 0.070), 0.94)
+    rubble_pale = material("Crushed mortar and brick rubble", (0.322, 0.282, 0.238), 0.96)
+    rubble_earth = material("Ruin ground and footings", (0.236, 0.208, 0.172), 0.97)
+    roof_green = material("Chapel green iron roof", (0.108, 0.212, 0.128), 0.64, 0.18)
+    gold = material("Surviving chapel patinated gilt dome", (0.408, 0.300, 0.104), 0.44, 0.62)
+    gold_rib = material("Chapel dark gilt trim", (0.352, 0.256, 0.090), 0.50, 0.58)
     void = material("Window and vault shadow", (0.045, 0.042, 0.040), 0.96, double_sided=True)
 
     # ------------------------------------------------------------------
@@ -486,6 +488,58 @@ def build(m, lod):
     lo_s = [(13.8, -1.7, 3.6), (22.6, -1.7, 3.6), (22.6, 4.0, 3.6), (13.8, 4.0, 3.6)]
     hi_s = [(14.5, 3.8, 5.4), (22.0, 3.8, 5.4), (22.0, 4.0, 5.4), (14.5, 4.0, 5.4)]
     m.prism(lo_s, hi_s, roof_green)
+
+    # ------------------------------------------------------------------
+    # 3b. TORN BARREL-VAULT FRAGMENT over the eastern bay, soot scorch
+    #     bands and Baroque blind niches on the surviving chapel
+    # ------------------------------------------------------------------
+    if lod < 2:
+        # jagged brick vault shell springing off the shattered eastern pier
+        vault = ((8.9, 17.0), (8.1, 18.8), (6.8, 20.2), (5.2, 20.95),
+                 (4.15, 20.85))
+        for k in range(len(vault) - 1):
+            xa, za = vault[k]
+            xb, zb = vault[k + 1]
+            thick = 0.55 + 0.10 * (k % 2)
+            m.block(0.5 * (xa + xb), 11.2, za - thick, abs(xb - xa) + 0.06,
+                    10.6, thick + 0.05, brick if k % 2 else brick_light)
+            # broken brick core course along the shell edge
+            m.block(0.5 * (xa + xb), 6.4, za - thick - 0.30,
+                    abs(xb - xa) + 0.10, 0.55, 0.34, brick_dark)
+            m.block(0.5 * (xa + xb), 16.0, za - thick - 0.30,
+                    abs(xb - xa) + 0.10, 0.55, 0.34, brick_dark)
+        # ragged broken edge at the free (west) end of the vault stub
+        for t, (px, py, pz, w) in enumerate(((4.3, 7.2, 20.4, 1.0),
+                                             (4.6, 11.2, 20.1, 0.9),
+                                             (4.2, 15.4, 20.5, 1.1))):
+            m.block(px, py, pz - 0.55, w, 1.7, 1.1, brick_dark)
+
+        # soot scorch bands rising above the surviving openings on the chapel
+        for (sx, sy, sz, sw, sl, sh) in (
+                (23.98, 7.0, 6.6, 0.10, 1.5, 2.4),
+                (23.98, 11.2, 9.4, 0.10, 1.4, 2.0),
+                (23.98, 15.4, 6.8, 0.10, 1.3, 2.2),
+                (12.4, 22.72, 6.4, 1.2, 0.10, 1.8),
+                (19.8, 22.82, 6.6, 1.1, 0.10, 1.6)):
+            m.block(sx, sy, sz, sw, sl, sh, soot)
+
+        # Baroque blind niches: recessed dark panels in projecting stone frames
+        for wy in (7.0, 11.2, 15.4):
+            _box(m, 23.96, 24.02, wy - 0.62, wy + 0.62, 2.9, 5.6, void)
+            _arch_frame(m, 24.02, wy, 2.9, 1.24, 2.7, 1.0, 0.0, trim, lod,
+                        off=0.0, t=0.16)
+        for wx, wy in ((19.8, 22.78), (12.4, 22.68)):
+            _box(m, wx - 0.55, wx + 0.55, wy - 0.02, wy + 0.04, 3.0, 5.4, void)
+            _arch_frame(m, wx, wy + 0.04, 3.0, 1.10, 2.4, 0.0, 1.0, trim, lod,
+                        off=0.0, t=0.15)
+
+        # exposed brick core courses on the chapel corners, under the render
+        for (bx, by, bz, bw, bl, bh) in (
+                (24.02, 4.4, 8.6, 0.12, 1.0, 1.2),
+                (24.02, 18.8, 11.2, 0.12, 0.9, 1.0),
+                (9.3, 4.05, 4.2, 1.1, 0.12, 1.4),
+                (15.0, 4.05, 12.1, 0.9, 0.12, 1.0)):
+            m.block(bx, by, bz, bw, bl, bh, brick)
 
     # ------------------------------------------------------------------
     # 4. BLOWN-UP CATHEDRAL PERIMETER STUBS & RUBBLE FIELD
