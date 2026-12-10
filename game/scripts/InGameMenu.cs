@@ -26,6 +26,7 @@ public sealed partial class InGameMenu : CanvasLayer
     private Control _settingsOverlay = null!;
     private PanelContainer _settingsPanel = null!;
     private Button _continueButton = null!;
+    private Button? _sortieDebriefButton;
     private Button? _restartButton;
     private Button? _changeFlightButton;
     private Button? _mapEditorButton;
@@ -88,7 +89,8 @@ public sealed partial class InGameMenu : CanvasLayer
         Action leaveServer,
         Action mainMenu,
         Action exitGame,
-        Action? toggleMapEditor = null)
+        Action? toggleMapEditor = null,
+        Action? openSortieDebrief = null)
     {
         UiInputSanitizer.SanitizeInputMap();
         ProcessMode = ProcessModeEnum.Always;
@@ -112,9 +114,9 @@ public sealed partial class InGameMenu : CanvasLayer
             AnchorRight = 0.5f,
             AnchorBottom = 0.5f,
             OffsetLeft = -240.0f,
-            OffsetTop = -280.0f,
+            OffsetTop = -305.0f,
             OffsetRight = 240.0f,
-            OffsetBottom = 280.0f,
+            OffsetBottom = 305.0f,
         };
         _root.AddChild(_mainPanel);
 
@@ -146,6 +148,16 @@ public sealed partial class InGameMenu : CanvasLayer
 
         column.AddChild(new Control { CustomMinimumSize = new Vector2(0.0f, 4.0f) });
         _continueButton = AddButton(LocalizationService.Tr("pause.continue"), ContinueFlight);
+        if (openSortieDebrief is not null)
+        {
+            _sortieDebriefButton = AddButton(
+                LocalizationService.Tr("pause.sortie_debrief"),
+                () =>
+                {
+                    ContinueFlight();
+                    openSortieDebrief();
+                });
+        }
 
         if (kind == MenuKind.SinglePlayer)
         {
@@ -866,6 +878,10 @@ public sealed partial class InGameMenu : CanvasLayer
                 ? LocalizationService.Tr("pause.subtitle_single")
                 : LocalizationService.Tr("pause.subtitle_multiplayer");
             _continueButton.Text = LocalizationService.Tr("pause.continue");
+            if (_sortieDebriefButton is not null)
+            {
+                _sortieDebriefButton.Text = LocalizationService.Tr("pause.sortie_debrief");
+            }
             if (_restartButton is not null)
             {
                 _restartButton.Text = LocalizationService.Tr("pause.restart_mission");
