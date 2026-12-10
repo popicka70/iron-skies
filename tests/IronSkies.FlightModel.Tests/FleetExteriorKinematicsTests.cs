@@ -1,0 +1,442 @@
+using System;
+using System.Buffers.Binary;
+using System.Collections.Generic;
+using System.IO;
+using System.Text.Json;
+using IronSkies.Game;
+
+namespace IronSkies.FlightModel.Tests;
+
+public class FleetExteriorKinematicsTests
+{
+    private readonly record struct GlbNodeInfo(string Name, bool HasMesh, string[] ChildNames);
+
+    private static Dictionary<string, GlbNodeInfo> ParseGlbNodes(string glbPath)
+    {
+        byte[] bytes = File.ReadAllBytes(glbPath);
+        Assert.True(bytes.Length >= 20, $"GLB too short: {glbPath}");
+        Assert.Equal((byte)'g', bytes[0]);
+        Assert.Equal((byte)'l', bytes[1]);
+        Assert.Equal((byte)'T', bytes[2]);
+        Assert.Equal((byte)'F', bytes[3]);
+
+        uint jsonChunkLength = BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(12, 4));
+        uint jsonChunkType = BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(16, 4));
+        Assert.Equal(0x4E4F534Au, jsonChunkType); // "JSON"
+
+        using JsonDocument doc = JsonDocument.Parse(bytes.AsMemory(20, (int)jsonChunkLength));
+        var namesByIndex = new List<string>();
+        var rawNodes = new List<(string Name, bool HasMesh, int[] Children)>();
+        if (doc.RootElement.TryGetProperty("nodes", out JsonElement nodesEl)
+            && nodesEl.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement node in nodesEl.EnumerateArray())
+            {
+                string name = node.TryGetProperty("name", out JsonElement nameEl)
+                    ? nameEl.GetString() ?? string.Empty
+                    : string.Empty;
+                bool hasMesh = node.TryGetProperty("mesh", out _);
+                int[] children = [];
+                if (node.TryGetProperty("children", out JsonElement chEl)
+                    && chEl.ValueKind == JsonValueKind.Array)
+                {
+                    var list = new List<int>();
+                    foreach (JsonElement c in chEl.EnumerateArray())
+                    {
+                        list.Add(c.GetInt32());
+                    }
+                    children = list.ToArray();
+                }
+
+                namesByIndex.Add(name);
+                rawNodes.Add((name, hasMesh, children));
+            }
+        }
+
+        var map = new Dictionary<string, GlbNodeInfo>(StringComparer.Ordinal);
+        foreach ((string name, bool hasMesh, int[] children) in rawNodes)
+        {
+            if (string.IsNullOrEmpty(name))
+            {
+                continue;
+            }
+
+            string[] childNames = new string[children.Length];
+            for (int i = 0; i < children.Length; i++)
+            {
+                childNames[i] = children[i] >= 0 && children[i] < namesByIndex.Count
+                    ? namesByIndex[children[i]]
+                    : string.Empty;
+            }
+
+            map[name] = new GlbNodeInfo(name, hasMesh, childNames);
+        }
+
+        return map;
+    }
+
+    private static void AssertUnitAxis(FleetExteriorKinematicsModel.Vec3F axis, string label)
+    {
+        Assert.True(float.IsFinite(axis.X) && float.IsFinite(axis.Y) && float.IsFinite(axis.Z), $"{label} non-finite");
+        float len = MathF.Sqrt(axis.X * axis.X + axis.Y * axis.Y + axis.Z * axis.Z);
+        Assert.InRange(len, 0.999f, 1.001f);
+    }
+
+    private static void AssertFiniteVec(FleetExteriorKinematicsModel.Vec3F v, string label)
+    {
+        Assert.True(float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z), $"{label} non-finite");
+    }
+
+    [Fact]
+    public void SpitfireMk9InvarianceAndAll25OtherAircraftOptIn()
+    {
+        string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
+        AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(aircraftRoot);
+        Assert.Equal(26, catalog.Length);
+
+        Assert.False(FleetExteriorKinematicsModel.UsesFleetLivingExterior("spitfire-mk9"));
+        Assert.False(FleetExteriorKinematicsModel.UsesFleetLivingExterior(""));
+        Assert.False(FleetExteriorKinematicsModel.UsesFleetLivingExterior(null));
+        Assert.False(FleetExteriorKinematicsModel.UsesFleetLivingExterior("unknown-type"));
+
+        // Verify AircraftVisual keeps Spitfire Mk IX showcase exterior opt-in strictly separate.
+        string visualPath = Path.GetFullPath(
+            Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "game", "scripts", "AircraftVisual.cs"));
+        Assert.True(File.Exists(visualPath), $"Missing AircraftVisual.cs at {visualPath}");
+        string visualSource = File.ReadAllText(visualPath);
+        Assert.Contains("\"spitfire-mk9\"", visualSource);
+        Assert.Contains("UsesShowcaseExterior(string aircraftId)", visualSource);
+        Assert.Contains("UsesFleetLivingExterior(string aircraftId)", visualSource);
+
+        int fleetCount = 0;
+        foreach (AircraftCatalogEntry entry in catalog)
+        {
+            if (string.Equals(entry.Id, "spitfire-mk9", StringComparison.Ordinal))
+            {
+                Assert.False(FleetExteriorKinematicsModel.UsesFleetLivingExterior(entry.Id));
+            }
+            else
+            {
+                Assert.True(FleetExteriorKinematicsModel.UsesFleetLivingExterior(entry.Id), $"{entry.Id} must opt into fleet living exterior");
+                fleetCount++;
+            }
+        }
+
+        Assert.Equal(25, fleetCount);
+    }
+
+    [Fact]
+    public void All26Lod0GlbsHaveBoundableControlSurfacesAndTwinRudderSafety()
+    {
+        string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
+        AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(aircraftRoot);
+        Assert.Equal(26, catalog.Length);
+
+        var expectedTwinTail = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "b24j", "b25j", "bf110-g4", "halifax-b3", "lancaster-b1", "p38j",
+        };
+
+        foreach (AircraftCatalogEntry entry in catalog)
+        {
+            string id = entry.Id;
+            string glbPath = Path.Combine(aircraftRoot, id, "model", $"{id}_lod0.glb");
+            Assert.True(File.Exists(glbPath), $"Missing LOD0 GLB for {id}: {glbPath}");
+
+            Dictionary<string, GlbNodeInfo> nodes = ParseGlbNodes(glbPath);
+
+            // Every flyable aircraft must have AileronL/R and ElevatorL/R.
+            Assert.True(nodes.ContainsKey("AileronL"), $"{id} missing AileronL");
+            Assert.True(nodes.ContainsKey("AileronR"), $"{id} missing AileronR");
+            Assert.True(nodes.ContainsKey("ElevatorL"), $"{id} missing ElevatorL");
+            Assert.True(nodes.ContainsKey("ElevatorR"), $"{id} missing ElevatorR");
+
+            bool glbHasTwinRudders = nodes.ContainsKey("RudderL") && nodes.ContainsKey("RudderR");
+            if (expectedTwinTail.Contains(id))
+            {
+                Assert.True(glbHasTwinRudders, $"{id} expected twin rudders RudderL/RudderR in GLB");
+                Assert.True(nodes.TryGetValue("Rudder", out GlbNodeInfo parentRudder), $"{id} expected parent Rudder");
+                Assert.False(parentRudder.HasMesh, $"{id} parent Rudder must be mesh-less container above RudderL/RudderR");
+                Assert.Contains("RudderL", parentRudder.ChildNames);
+                Assert.Contains("RudderR", parentRudder.ChildNames);
+            }
+            else
+            {
+                Assert.False(glbHasTwinRudders, $"{id} unexpectedly has twin rudders");
+                Assert.True(nodes.ContainsKey("Rudder"), $"{id} missing single Rudder");
+            }
+
+            if (string.Equals(id, "spitfire-mk9", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            FleetExteriorKinematicsModel.KinematicsProfile profile = FleetExteriorKinematicsModel.ResolveProfile(id);
+            Assert.Equal(expectedTwinTail.Contains(id), profile.HasTwinRudder);
+
+            // Validate bounds and normalized axes.
+            Assert.InRange(profile.AileronUpDeg, 15.0f, 30.0f);
+            Assert.InRange(profile.AileronDownDeg, 12.0f, 26.0f);
+            Assert.InRange(profile.ElevatorUpDeg, 20.0f, 32.0f);
+            Assert.InRange(profile.ElevatorDownDeg, 15.0f, 28.0f);
+            Assert.InRange(profile.RudderMaxDeg, 20.0f, 32.0f);
+
+            AssertUnitAxis(profile.AileronLeft.Axis, $"{id}.AileronLeft.Axis");
+            AssertUnitAxis(profile.AileronRight.Axis, $"{id}.AileronRight.Axis");
+            AssertUnitAxis(profile.ElevatorLeft.Axis, $"{id}.ElevatorLeft.Axis");
+            AssertUnitAxis(profile.ElevatorRight.Axis, $"{id}.ElevatorRight.Axis");
+            AssertUnitAxis(profile.RudderLeftOrSingle.Axis, $"{id}.RudderLeftOrSingle.Axis");
+            AssertUnitAxis(profile.RudderRight.Axis, $"{id}.RudderRight.Axis");
+            Assert.True(profile.AileronLeft.Axis.X > 0.85f, $"{id} AileronLeft axis must point +X");
+            Assert.True(profile.AileronRight.Axis.X > 0.85f, $"{id} AileronRight axis must point +X");
+            Assert.True(profile.ElevatorLeft.Axis.X > 0.85f, $"{id} ElevatorLeft axis must point +X");
+            Assert.True(profile.ElevatorRight.Axis.X > 0.85f, $"{id} ElevatorRight axis must point +X");
+            Assert.True(profile.RudderLeftOrSingle.Axis.Y > 0.90f, $"{id} Rudder axis must point +Y");
+            Assert.True(profile.RudderRight.Axis.Y > 0.90f, $"{id} RudderR axis must point +Y");
+
+            AssertFiniteVec(profile.AileronLeft.Pivot, $"{id}.AileronLeft.Pivot");
+            AssertFiniteVec(profile.ElevatorLeft.Pivot, $"{id}.ElevatorLeft.Pivot");
+            AssertFiniteVec(profile.RudderLeftOrSingle.Pivot, $"{id}.RudderLeftOrSingle.Pivot");
+            AssertFiniteVec(profile.RudderRight.Pivot, $"{id}.RudderRight.Pivot");
+
+            // Radiator flap binding parity against GLB.
+            if (profile.Radiator.HasRadiator)
+            {
+                AssertUnitAxis(profile.Radiator.Hinge.Axis, $"{id}.Radiator.Axis");
+                Assert.InRange(profile.Radiator.MaxDeg, 15.0f, 35.0f);
+                if (profile.Radiator.IsSingleCenter)
+                {
+                    Assert.True(nodes.ContainsKey("RadiatorFlap"), $"{id} missing RadiatorFlap in GLB");
+                }
+                else
+                {
+                    Assert.True(nodes.ContainsKey("RadiatorFlapL"), $"{id} missing RadiatorFlapL in GLB");
+                    Assert.True(nodes.ContainsKey("RadiatorFlapR"), $"{id} missing RadiatorFlapR in GLB");
+                }
+            }
+
+            // Dedicated wheel binding parity against GLB.
+            if (profile.MainWheelLeft.Enabled)
+            {
+                AssertUnitAxis(profile.MainWheelLeft.AxleAxis, $"{id}.MainWheelLeft.AxleAxis");
+                AssertUnitAxis(profile.MainWheelRight.AxleAxis, $"{id}.MainWheelRight.AxleAxis");
+                Assert.InRange(profile.MainWheelLeft.RadiusM, 0.20f, 0.90f);
+                Assert.True(
+                    nodes.ContainsKey("GearWheelL") || nodes.ContainsKey("GearTyreMainL"),
+                    $"{id} enabled MainWheelLeft but GLB has neither GearWheelL nor GearTyreMainL");
+                Assert.True(
+                    nodes.ContainsKey("GearWheelR") || nodes.ContainsKey("GearTyreMainR"),
+                    $"{id} enabled MainWheelRight but GLB has neither GearWheelR nor GearTyreMainR");
+            }
+
+            if (profile.ThirdWheel.Enabled)
+            {
+                AssertUnitAxis(profile.ThirdWheel.AxleAxis, $"{id}.ThirdWheel.AxleAxis");
+                Assert.InRange(profile.ThirdWheel.RadiusM, 0.10f, 0.60f);
+                Assert.True(
+                    nodes.ContainsKey("GearWheelTail") || nodes.ContainsKey("GearTailWheel")
+                    || nodes.ContainsKey("GearNoseWheel") || nodes.ContainsKey("GearTyreTail"),
+                    $"{id} enabled ThirdWheel but GLB has no dedicated third wheel node");
+            }
+
+            // Verified sliding canopy parity against GLB.
+            if (profile.SlidingCanopyTravelM > 0.0f)
+            {
+                Assert.InRange(profile.SlidingCanopyTravelM, 0.35f, 0.65f);
+                Assert.True(nodes.ContainsKey("CanopyHood"), $"{id} sliding canopy enabled without CanopyHood in GLB");
+            }
+        }
+    }
+
+    [Fact]
+    public void SideHingedAndFixedCanopiesNeverSlideWhileVerifiedRearSlidingCanopiesAreBounded()
+    {
+        string[] neverSlide =
+        [
+            "bf109-g6", "bf109-k4", "me262-a1a", "fw190-a8", "fw190-d9", "mosquito-fb6",
+            "b17g", "b24j", "b25j", "b26b", "a20g", "ar234-b2", "bf110-g4",
+            "c47", "halifax-b3", "he111-h16", "ju52-3m", "ju88-a4", "lancaster-b1",
+            "p38j", "p47d-25",
+        ];
+
+        foreach (string id in neverSlide)
+        {
+            var profile = FleetExteriorKinematicsModel.ResolveProfile(id);
+            Assert.Equal(0.0f, profile.SlidingCanopyTravelM);
+
+            var state = default(SpitfireExteriorMotionModel.CanopyState);
+            float offset = FleetExteriorKinematicsModel.StepCanopySlideOffsetM(
+                in profile, ref state, 0.5, onGround: true, speedMs: 0.0, engineRpm: 0.0,
+                SpitfireExteriorMotionModel.CanopyOverrideMode.ForceOpen);
+            Assert.Equal(0.0f, offset);
+            Assert.Equal(0.0f, state.OpenFraction);
+        }
+
+        string[] verifiedSliding = ["p51d-25", "spitfire-mk14", "tempest-v", "typhoon-1b"];
+        foreach (string id in verifiedSliding)
+        {
+            var profile = FleetExteriorKinematicsModel.ResolveProfile(id);
+            Assert.InRange(profile.SlidingCanopyTravelM, 0.45f, 0.60f);
+
+            var state = default(SpitfireExteriorMotionModel.CanopyState);
+            // Parked on ground -> opens to full rail travel.
+            float openOffset = FleetExteriorKinematicsModel.StepCanopySlideOffsetM(
+                in profile, ref state, 0.0, onGround: true, speedMs: 0.0, engineRpm: 0.0);
+            Assert.Equal(profile.SlidingCanopyTravelM, openOffset, precision: 5);
+
+            // Accelerating airborne -> smoothly closes over ~1.25 s.
+            float midOffset = FleetExteriorKinematicsModel.StepCanopySlideOffsetM(
+                in profile, ref state, 0.25, onGround: false, speedMs: 80.0, engineRpm: 2400.0);
+            Assert.True(midOffset > 0.0f && midOffset < openOffset, $"{id} should slide smoothly");
+
+            for (int step = 0; step < 10; step++)
+            {
+                midOffset = FleetExteriorKinematicsModel.StepCanopySlideOffsetM(
+                    in profile, ref state, 0.25, onGround: false, speedMs: 80.0, engineRpm: 2400.0);
+            }
+            Assert.Equal(0.0f, midOffset, precision: 5);
+        }
+    }
+
+    [Fact]
+    public void ControlSurfaceSignConventionsDifferentialAndSanitization()
+    {
+        var p51 = FleetExteriorKinematicsModel.ResolveProfile("p51d-25");
+
+        // Roll right (+1): port aileron TE DOWN (+DownDeg), starboard TE UP (-UpDeg), differential |R| > |L|.
+        var rollRight = FleetExteriorKinematicsModel.ComputeControlSurfacesDeg(in p51, 0.0, +1.0, 0.0);
+        Assert.Equal(+p51.AileronDownDeg, rollRight.AileronLeftDeg, precision: 4);
+        Assert.Equal(-p51.AileronUpDeg, rollRight.AileronRightDeg, precision: 4);
+        Assert.True(MathF.Abs(rollRight.AileronRightDeg) > MathF.Abs(rollRight.AileronLeftDeg));
+
+        // Roll left (-1): port aileron TE UP (-UpDeg), starboard TE DOWN (+DownDeg).
+        var rollLeft = FleetExteriorKinematicsModel.ComputeControlSurfacesDeg(in p51, 0.0, -1.0, 0.0);
+        Assert.Equal(-p51.AileronUpDeg, rollLeft.AileronLeftDeg, precision: 4);
+        Assert.Equal(+p51.AileronDownDeg, rollLeft.AileronRightDeg, precision: 4);
+
+        // Pitch up (+1): both elevators TE UP (-UpDeg).
+        var pitchUp = FleetExteriorKinematicsModel.ComputeControlSurfacesDeg(in p51, +1.0, 0.0, 0.0);
+        Assert.Equal(-p51.ElevatorUpDeg, pitchUp.ElevatorLeftDeg, precision: 4);
+        Assert.Equal(-p51.ElevatorUpDeg, pitchUp.ElevatorRightDeg, precision: 4);
+
+        // Pitch down (-1): both elevators TE DOWN (+DownDeg).
+        var pitchDown = FleetExteriorKinematicsModel.ComputeControlSurfacesDeg(in p51, -1.0, 0.0, 0.0);
+        Assert.Equal(+p51.ElevatorDownDeg, pitchDown.ElevatorLeftDeg, precision: 4);
+        Assert.Equal(+p51.ElevatorDownDeg, pitchDown.ElevatorRightDeg, precision: 4);
+
+        // Yaw right (+1): rudder TE RIGHT (+RudderMaxDeg about +Y).
+        var yawRight = FleetExteriorKinematicsModel.ComputeControlSurfacesDeg(in p51, 0.0, 0.0, +1.0);
+        Assert.Equal(+p51.RudderMaxDeg, yawRight.RudderDeg, precision: 4);
+
+        // NaN / Infinity inputs sanitize cleanly to 0; out-of-range clamps cleanly.
+        var nonFinite = FleetExteriorKinematicsModel.ComputeControlSurfacesDeg(
+            in p51, double.NaN, double.PositiveInfinity, double.NegativeInfinity);
+        Assert.Equal(0.0f, nonFinite.AileronLeftDeg);
+        Assert.Equal(0.0f, nonFinite.AileronRightDeg);
+        Assert.Equal(0.0f, nonFinite.ElevatorLeftDeg);
+        Assert.Equal(0.0f, nonFinite.ElevatorRightDeg);
+        Assert.Equal(0.0f, nonFinite.RudderDeg);
+
+        var clamped = FleetExteriorKinematicsModel.ComputeControlSurfacesDeg(in p51, 5.0, -5.0, 5.0);
+        Assert.Equal(-p51.ElevatorUpDeg, clamped.ElevatorLeftDeg, precision: 4);
+        Assert.Equal(-p51.AileronUpDeg, clamped.AileronLeftDeg, precision: 4);
+        Assert.Equal(+p51.RudderMaxDeg, clamped.RudderDeg, precision: 4);
+    }
+
+    [Fact]
+    public void PivotCompensationKeepsTwinRudderAndHornBalanceHingeLinesFixed()
+    {
+        string[] pivotedTypes = ["lancaster-b1", "b24j", "halifax-b3", "bf110-g4", "p38j"];
+        foreach (string id in pivotedTypes)
+        {
+            var profile = FleetExteriorKinematicsModel.ResolveProfile(id);
+            float rad = 24.0f * (MathF.PI / 180.0f);
+
+            var pL = profile.RudderLeftOrSingle.Pivot;
+            var axL = profile.RudderLeftOrSingle.Axis;
+            var compL = FleetExteriorKinematicsModel.ComputePivotCompensationLocal(pL, axL, rad);
+            var movedL = FleetExteriorKinematicsModel.RotateVector(pL, axL, rad);
+            Assert.Equal(pL.X, movedL.X + compL.X, precision: 4);
+            Assert.Equal(pL.Y, movedL.Y + compL.Y, precision: 4);
+            Assert.Equal(pL.Z, movedL.Z + compL.Z, precision: 4);
+
+            var pR = profile.RudderRight.Pivot;
+            var axR = profile.RudderRight.Axis;
+            var compR = FleetExteriorKinematicsModel.ComputePivotCompensationLocal(pR, axR, rad);
+            var movedR = FleetExteriorKinematicsModel.RotateVector(pR, axR, rad);
+            Assert.Equal(pR.X, movedR.X + compR.X, precision: 4);
+            Assert.Equal(pR.Y, movedR.Y + compR.Y, precision: 4);
+            Assert.Equal(pR.Z, movedR.Z + compR.Z, precision: 4);
+        }
+    }
+
+    [Fact]
+    public void RadiatorFlapsAndRollingWheelsRespondPhysically()
+    {
+        var k4 = FleetExteriorKinematicsModel.ResolveProfile("bf109-k4");
+        var mk14 = FleetExteriorKinematicsModel.ResolveProfile("spitfire-mk14");
+        var typhoon = FleetExteriorKinematicsModel.ResolveProfile("typhoon-1b");
+        var b17 = FleetExteriorKinematicsModel.ResolveProfile("b17g");
+
+        Assert.Equal(0.0f, FleetExteriorKinematicsModel.ComputeRadiatorFlapDeg(in b17, 115.0, true, 0.0, 1.0));
+        Assert.Equal(0.0f, FleetExteriorKinematicsModel.ComputeRadiatorFlapDeg(in k4, 70.0, false, 120.0, 0.5));
+        float k4Hot = FleetExteriorKinematicsModel.ComputeRadiatorFlapDeg(in k4, 115.0, false, 120.0, 0.5);
+        Assert.Equal(k4.Radiator.MaxDeg, k4Hot, precision: 4);
+        float mk14Ground = FleetExteriorKinematicsModel.ComputeRadiatorFlapDeg(in mk14, 70.0, true, 5.0, 0.5);
+        Assert.InRange(mk14Ground, 20.0f, mk14.Radiator.MaxDeg);
+        float tyManual = FleetExteriorKinematicsModel.ComputeRadiatorFlapDeg(in typhoon, 70.0, false, 120.0, 1.0);
+        Assert.Equal(typhoon.Radiator.MaxDeg, tyManual, precision: 4);
+
+        // Rolling wheel spins negative for forward ground speed and spins down airborne.
+        var wheelState = default(SpitfireExteriorMotionModel.WheelSpinState);
+        float angle1 = FleetExteriorKinematicsModel.StepWheelSpinRad(
+            b17.MainWheelLeft, ref wheelState, 0.1, forwardSpeedMs: 30.0,
+            wheelInContact: true, brake: 0.0, gearPosition: 1.0);
+        Assert.True(angle1 < 0.0f && wheelState.AngularVelocityRadPerSec < -40.0f);
+
+        float omegaBeforeAir = MathF.Abs(wheelState.AngularVelocityRadPerSec);
+        _ = FleetExteriorKinematicsModel.StepWheelSpinRad(
+            b17.MainWheelLeft, ref wheelState, 0.25, forwardSpeedMs: 50.0,
+            wheelInContact: false, brake: 0.0, gearPosition: 1.0);
+        Assert.True(MathF.Abs(wheelState.AngularVelocityRadPerSec) < omegaBeforeAir);
+    }
+
+    [Fact]
+    public void SteadyStateEvaluationAllocatesZeroBytes()
+    {
+        string[] ids = FleetExhaustAndPropModel.All26Aircraft;
+        var canopyState = default(SpitfireExteriorMotionModel.CanopyState);
+        var wheelState = default(SpitfireExteriorMotionModel.WheelSpinState);
+        float sink = 0.0f;
+
+        void RunPass()
+        {
+            for (int i = 0; i < ids.Length; i++)
+            {
+                string id = ids[i];
+                if (!FleetExteriorKinematicsModel.UsesFleetLivingExterior(id))
+                {
+                    continue;
+                }
+
+                var profile = FleetExteriorKinematicsModel.ResolveProfile(id);
+                var cs = FleetExteriorKinematicsModel.ComputeControlSurfacesDeg(in profile, 0.45, -0.65, 0.35);
+                float rad = FleetExteriorKinematicsModel.ComputeRadiatorFlapDeg(in profile, 102.0, false, 95.0, 0.5);
+                float can = FleetExteriorKinematicsModel.StepCanopySlideOffsetM(
+                    in profile, ref canopyState, 0.016, onGround: false, speedMs: 95.0, engineRpm: 2400.0);
+                float whl = FleetExteriorKinematicsModel.StepWheelSpinRad(
+                    profile.MainWheelLeft, ref wheelState, 0.016, 25.0, true, 0.0, 1.0);
+                var comp = FleetExteriorKinematicsModel.ComputePivotCompensationLocal(
+                    profile.RudderLeftOrSingle.Pivot, profile.RudderLeftOrSingle.Axis, 0.3f);
+                sink += cs.AileronLeftDeg + cs.AileronRightDeg + cs.ElevatorLeftDeg + cs.RudderDeg
+                    + rad + can + whl + comp.X + comp.Y + comp.Z;
+            }
+        }
+
+        // Warm up JIT.
+        RunPass();
+        long allocated = AllocationProbe.MinAllocatedBytes(RunPass);
+        Assert.Equal(0L, allocated);
+        Assert.True(float.IsFinite(sink));
+    }
+}
