@@ -90,6 +90,7 @@
     <Compile Include="..\..\game\scripts\World\WeatherAudioSynth.cs" Link="WeatherAudioSynth.cs" />
     <Compile Include="..\..\game\scripts\SpitfireCockpitMotionModel.cs" Link="SpitfireCockpitMotionModel.cs" />
     <Compile Include="..\..\game\scripts\FleetCockpitLifeModel.cs" Link="FleetCockpitLifeModel.cs" />
+    <Compile Include="..\..\game\scripts\CockpitCameraImpulseModel.cs" Link="CockpitCameraImpulseModel.cs" />
     <Compile Include="..\..\game\scripts\SpitfireExteriorMotionModel.cs" Link="SpitfireExteriorMotionModel.cs" />
     <Compile Include="..\..\game\scripts\SpitfireCombatFxModel.cs" Link="SpitfireCombatFxModel.cs" />
     <Compile Include="..\..\game\scripts\FleetCombatFxModel.cs" Link="FleetCombatFxModel.cs" />
