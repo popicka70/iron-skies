@@ -86,6 +86,21 @@ public sealed partial class TerrainWorld : Node3D
     private WaterMask? _waterMask;
     private Texture2D? _waterMaskTexture;
     private Texture2D? _orthoTexture;
+    private static readonly StringName ParamMoonDirection = new("moon_direction");
+    private static readonly StringName ParamMoonIllumination = new("moon_illumination");
+    private static readonly StringName ParamMoonColor = new("moon_color");
+    private static readonly StringName ParamMoonGlintGain = new("moon_glint_gain");
+    private static readonly StringName ParamRainDimpleStrength = new("rain_dimple_strength");
+    private static readonly StringName ParamStormDarkening = new("storm_darkening");
+    private static readonly StringName ParamLightningWaterFlash = new("lightning_water_flash");
+    private static readonly StringName ParamRainRippleTime = new("rain_ripple_time");
+    private static readonly Color DefaultMoonWaterColor = new(0.84f, 0.90f, 1.00f);
+
+    private bool _waterWeatherWasInactive = true;
+    private int _lastWaterAtmoRevision = -1;
+    private double _lastWaterWindSpeed = double.NaN;
+    private WaterWeatherAndNightModel.WaterWeatherNightSample _lastWaterSample;
+
     private MeshInstance3D? _seaNode;
     private ShaderMaterial? _seaMaterial;
     private ShaderMaterial? _riverMaterial;
@@ -184,6 +199,7 @@ public sealed partial class TerrainWorld : Node3D
         if (_waterways is not null && _waterwayData is not null)
         {
             _riverMaterial = CreateWaterMaterial();
+            UpdateWaterNightAndWeather(force: true);
             bool useMask = !_legacyFar && DisplayServer.GetName() != "headless";
             if (useMask)
             {
@@ -827,6 +843,7 @@ public sealed partial class TerrainWorld : Node3D
 
         _geodeticImagery?.Update();
         DrainPendingInsets();
+        UpdateWaterNightAndWeather();
         _updateTimer += delta;
         if (_updateTimer >= 0.75)
         {
@@ -2005,6 +2022,7 @@ public sealed partial class TerrainWorld : Node3D
         }
         if (_seaMaterial is not null)
             ApplyWaterEnvironment(_seaMaterial);
+        UpdateWaterNightAndWeather();
     }
 
     /// <summary>Synchronizes live depth-fog uniforms on the curved sea shader with <see cref="ViewRangeController"/>.</summary>
@@ -2066,6 +2084,131 @@ public sealed partial class TerrainWorld : Node3D
             ApplyWaterEnvironment(_riverMaterial);
         if (_seaMaterial is not null)
             ApplyWaterEnvironment(_seaMaterial);
+        UpdateWaterNightAndWeather();
+    }
+
+    private void UpdateWaterNightAndWeather(bool force = false)
+    {
+        if (_seaMaterial is null && _riverMaterial is null)
+        {
+            return;
+        }
+
+        PrecipitationController.PrecipitationSnapshot precip = PrecipitationController.Current;
+        int atmoRev = SkyAtmosphereModel.CurrentRevision;
+        bool precipActive = precip.Active
+            && (precip.RainIntensity > WaterWeatherAndNightModel.RainActiveThreshold
+                || precip.LightningFlash > WaterWeatherAndNightModel.LightningActiveThreshold);
+
+        if (!force
+            && _waterWeatherWasInactive
+            && !precipActive
+            && _lastWaterAtmoRevision == atmoRev
+            && _windSpeedMs < WaterWeatherAndNightModel.StormWindStartMs
+            && _windSpeedMs == _lastWaterWindSpeed)
+        {
+            return;
+        }
+
+        SkyAtmosphereState atmo = SkyAtmosphereModel.Current;
+        float rain = precip.Active ? precip.RainIntensity : 0.0f;
+        float flash = MathF.Max(precip.Active ? precip.LightningFlash : 0.0f, atmo.LightningFlash);
+        double timeSec = precip.Active ? precip.ElapsedTimeSec : 0.0;
+
+        WaterWeatherAndNightModel.WaterWeatherNightSample sample = WaterWeatherAndNightModel.Compute(
+            sunElevationDeg: atmo.SunElevationDegrees,
+            moonElevationDeg: atmo.MoonElevationDegrees,
+            moonIllumination: atmo.MoonIllumination,
+            rainIntensity: rain,
+            lightningFlash: flash,
+            windSpeedMs: (float)_windSpeedMs,
+            overcastFactor: atmo.OvercastFactor,
+            elapsedTimeSec: timeSec);
+
+        bool atmoChanged = _lastWaterAtmoRevision != atmoRev;
+        _lastWaterAtmoRevision = atmoRev;
+        _lastWaterWindSpeed = _windSpeedMs;
+
+        if (!sample.AnyActive)
+        {
+            if (_waterWeatherWasInactive)
+            {
+                return;
+            }
+
+            _waterWeatherWasInactive = true;
+            _lastWaterSample = default;
+            if (_seaMaterial is not null)
+            {
+                ResetWaterNightAndWeather(_seaMaterial);
+            }
+            if (_riverMaterial is not null)
+            {
+                ResetWaterNightAndWeather(_riverMaterial);
+            }
+            return;
+        }
+
+        if (!force && !_waterWeatherWasInactive && !atmoChanged && sample == _lastWaterSample)
+        {
+            return;
+        }
+
+        bool syncMoonDir = force || _waterWeatherWasInactive || atmoChanged;
+        _waterWeatherWasInactive = false;
+        _lastWaterSample = sample;
+
+        Vector3 moonDir = default;
+        float moonIllum = 0.0f;
+        if (syncMoonDir)
+        {
+            (float mx, float my, float mz) = SkyAtmosphereModel.CurrentMoonDirection;
+            moonDir = new Vector3(mx, my, mz);
+            moonDir = moonDir.LengthSquared() > 1e-6f
+                ? moonDir.Normalized()
+                : new Vector3(0.350f, 0.410f, -0.842f);
+            moonIllum = Math.Clamp(atmo.MoonIllumination, 0.0f, 1.0f);
+        }
+
+        if (_seaMaterial is not null)
+        {
+            ApplyWaterNightAndWeather(_seaMaterial, in sample, syncMoonDir, moonDir, moonIllum);
+        }
+        if (_riverMaterial is not null)
+        {
+            ApplyWaterNightAndWeather(_riverMaterial, in sample, syncMoonDir, moonDir, moonIllum);
+        }
+    }
+
+    private static void ApplyWaterNightAndWeather(
+        ShaderMaterial material,
+        in WaterWeatherAndNightModel.WaterWeatherNightSample sample,
+        bool syncMoonDir,
+        Vector3 moonDir,
+        float moonIllum)
+    {
+        if (syncMoonDir)
+        {
+            material.SetShaderParameter(ParamMoonDirection, moonDir);
+            material.SetShaderParameter(ParamMoonIllumination, moonIllum);
+            material.SetShaderParameter(ParamMoonColor, DefaultMoonWaterColor);
+        }
+
+        material.SetShaderParameter(ParamMoonGlintGain, sample.MoonGlintGain);
+        material.SetShaderParameter(ParamRainDimpleStrength, sample.RainDimpleStrength);
+        material.SetShaderParameter(ParamStormDarkening, sample.StormDarkening);
+        material.SetShaderParameter(ParamLightningWaterFlash, sample.LightningFlashGain);
+        material.SetShaderParameter(ParamRainRippleTime, sample.RippleTimeSec);
+    }
+
+    private static void ResetWaterNightAndWeather(ShaderMaterial material)
+    {
+        material.SetShaderParameter(ParamMoonIllumination, 0.0f);
+        material.SetShaderParameter(ParamMoonGlintGain, 0.0f);
+        material.SetShaderParameter(ParamRainDimpleStrength, 0.0f);
+        material.SetShaderParameter(ParamStormDarkening, 0.0f);
+        material.SetShaderParameter(ParamLightningWaterFlash, 0.0f);
+        material.SetShaderParameter(ParamRainRippleTime, 0.0f);
     }
 
     private void ApplyWaterMask(ShaderMaterial material)
@@ -2460,6 +2603,7 @@ public sealed partial class TerrainWorld : Node3D
         ApplyWaterMask(shaderMaterial);
         ApplyWaterEnvironment(shaderMaterial);
         ApplyWaterOrtho(shaderMaterial);
+        UpdateWaterNightAndWeather(force: true);
         // Curvature matches the far terrain in the default mode. The legacy
         // diagnostic keeps the old flat sea so before/after captures differ
         // only by this workstream.

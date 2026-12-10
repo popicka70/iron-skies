@@ -59,6 +59,17 @@ uniform float wave_strength = 0.22;
 uniform float surface_alpha = 0.93;
 uniform float shore_fade_depth = 1.4;
 
+// Night moonlight glitter path & storm rain surface effects (spec 0014).
+// All active gains default to 0.0 so calm clear midday renders stay bit-identical.
+uniform vec3 moon_direction = vec3(0.350, 0.410, -0.842);
+uniform float moon_illumination = 0.0;
+uniform vec3 moon_color : source_color = vec3(0.84, 0.90, 1.00);
+uniform float moon_glint_gain = 0.0;
+uniform float rain_dimple_strength = 0.0;
+uniform float storm_darkening = 0.0;
+uniform float lightning_water_flash = 0.0;
+uniform float rain_ripple_time = 0.0;
+
 varying vec3 world_pos;
 varying vec2 source_pos;
 
@@ -80,6 +91,72 @@ float sea_noise(vec2 p) {
         mix(sea_hash12(i0), sea_hash12(i1), u.x),
         mix(sea_hash12(i2), sea_hash12(i3), u.x),
         u.y);
+}
+
+vec2 sea_hash22(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.xx + p3.yz) * p3.zy);
+}
+
+// Single-scale concentric raindrop splash/impact dimple layer in world XZ.
+// Returns vec3(slope_x, slope_z, crown_sparkle).
+vec3 sea_rain_ring_layer(vec2 pos, float cell_size, float rate, float t, float seed_bias) {
+    vec2 g = pos / cell_size;
+    vec2 base = floor(g - 0.5);
+    vec2 slope_sum = vec2(0.0);
+    float crown_sum = 0.0;
+    for (int dy = 0; dy <= 1; dy++) {
+        for (int dx = 0; dx <= 1; dx++) {
+            vec2 cell = base + vec2(float(dx), float(dy));
+            vec2 wcell = mod(cell, 2048.0);
+            float phase_off = sea_hash12(wcell + vec2(seed_bias, seed_bias * 1.73));
+            float cycle = t * rate + phase_off * 6.0;
+            float drop_id = floor(cycle);
+            float age = fract(cycle);
+            vec2 jitter = sea_hash22(wcell + vec2(mod(drop_id, 512.0) * 1.37 + seed_bias, 7.13));
+            vec2 center = cell + vec2(0.18) + jitter * 0.64;
+            vec2 delta = g - center;
+            float dist = length(delta);
+            float radius = 0.06 + age * 0.54;
+            float band = dist - radius;
+            float env = exp(-band * band * 26.0)
+                * (1.0 - age)
+                * smoothstep(0.0, 0.06, age)
+                * (1.0 - smoothstep(0.42, 0.64, dist));
+            float ripple = sin(band * 22.0) * env;
+            vec2 dir = dist > 1e-4 ? delta / dist : vec2(0.0);
+            slope_sum += dir * ripple;
+            float ring_crest = max(sin(band * 22.0), 0.0) * env * 0.55;
+            float crown = (1.0 - smoothstep(0.015, 0.11, dist))
+                * (1.0 - smoothstep(0.0, 0.14, age))
+                * smoothstep(0.0, 0.025, age);
+            crown_sum += crown + ring_crest;
+        }
+    }
+    return vec3(slope_sum, min(crown_sum, 1.0));
+}
+
+// Multi-scale raindrop dimpling (< 1,600 m full, fading cleanly to 0 at 2,200 m).
+vec3 sea_rain_dimples(vec2 pos, float camera_distance, float t) {
+    float master_fade = 1.0 - smoothstep(1600.0, 2200.0, camera_distance);
+    if (master_fade <= 0.001) {
+        return vec3(0.0);
+    }
+    vec3 acc = vec3(0.0);
+    float w_fine = 1.0 - smoothstep(110.0, 320.0, camera_distance);
+    if (w_fine > 0.001) {
+        acc += sea_rain_ring_layer(pos, 1.8, 1.80, t, 3.1) * (0.58 * w_fine);
+    }
+    float w_med = 1.0 - smoothstep(520.0, 1150.0, camera_distance);
+    if (w_med > 0.001) {
+        acc += sea_rain_ring_layer(pos, 4.6, 1.32, t, 17.7) * (0.54 * w_med);
+    }
+    float w_broad = smoothstep(70.0, 240.0, camera_distance);
+    if (w_broad > 0.001) {
+        acc += sea_rain_ring_layer(pos, 10.5, 0.96, t, 41.3) * (0.40 * w_broad);
+    }
+    return acc * master_fade;
 }
 
 // Exact azimuthal horizon colour + low-sun Mie glow matching sky_atmosphere.gdshader
@@ -115,8 +192,13 @@ vec3 sky_reflection(vec3 reflected) {
     float h = clamp(reflected.y, 0.0, 1.0);
     vec3 hor = azimuthal_horizon(reflected);
     vec3 colour = mix(hor, sky_top, pow(h, 0.45));
-    float sun = max(dot(reflected, normalize(sun_direction)), 0.0);
-    colour += sun_color * (pow(sun, 1400.0) * 26.0 + pow(sun, 36.0) * 0.22);
+    float sun_disc_scale = moon_glint_gain > 0.001
+        ? (1.0 - smoothstep(0.001, 0.30, moon_glint_gain))
+        : 1.0;
+    if (sun_disc_scale > 0.001) {
+        float sun = max(dot(reflected, normalize(sun_direction)), 0.0);
+        colour += sun_color * (pow(sun, 1400.0) * 26.0 + pow(sun, 36.0) * 0.22) * sun_disc_scale;
+    }
     return colour;
 }
 
@@ -184,9 +266,20 @@ void fragment() {
         : (0.75 + 0.35 * sin(world_pos.x * 0.0009 + world_pos.z * 0.0013));
     float strength = wave_strength * swell
         * (0.45 + 0.55 * clamp(wind_speed / 8.0, 0.0, 1.0));
+    if (storm_darkening > 0.001) {
+        strength *= 1.0 + 0.28 * storm_darkening;
+    }
     vec2 slope = (n_a.xy * 1.2 + n_b.xy) * strength;
-    vec3 n = normalize(vec3(across.x * slope.x + flow.x * slope.y, 1.0,
-        across.y * slope.x + flow.y * slope.y));
+    vec2 world_slope = vec2(
+        across.x * slope.x + flow.x * slope.y,
+        across.y * slope.x + flow.y * slope.y);
+    float rain_crown = 0.0;
+    if (rain_dimple_strength > 0.001 && camera_distance < 2200.0) {
+        vec3 dimples = sea_rain_dimples(p_sea, camera_distance, rain_ripple_time);
+        world_slope += dimples.xy * (0.62 * rain_dimple_strength);
+        rain_crown = dimples.z * rain_dimple_strength;
+    }
+    vec3 n = normalize(vec3(world_slope.x, 1.0, world_slope.y));
     NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 
     vec3 view_dir = normalize(CAMERA_POSITION_WORLD - world_pos);
@@ -206,6 +299,12 @@ void fragment() {
     float shallow = 1.0 - smoothstep(0.3, 9.0, water_depth);
     body = mix(body, vec3(0.055, 0.115, 0.105), shallow * 0.75);
     body *= 0.94 + 0.12 * sin(world_pos.x * 0.0007 + world_pos.z * 0.0011);
+    if (storm_darkening > 0.001) {
+        vec3 storm_deep = vec3(0.010, 0.026, 0.035);
+        vec3 storm_shallow = vec3(0.028, 0.050, 0.052);
+        vec3 storm_body = mix(storm_deep, storm_shallow, shallow * 0.65);
+        body = mix(body, storm_body, storm_darkening * 0.80);
+    }
 
     vec3 reflected = reflect(-view_dir, n);
     vec3 reflection = sky_reflection(reflected) * fresnel;
@@ -217,6 +316,49 @@ void fragment() {
     float glint = pow(max(dot(n, half_vector), 0.0), power);
     glint *= (0.3 + 0.7 * fresnel) * (0.35 + 0.65 * clamp(wind_speed / 8.0, 0.0, 1.0));
     vec3 glint_colour = sun_color * glint * sun_energy * 3.6;
+
+    // Night moonlit specular glitter path (GGX facets over rolling sea swells).
+    // Strictly zero when moon_glint_gain <= 0.001 so daytime water stays bit-identical.
+    vec3 moon_glint_colour = vec3(0.0);
+    if (moon_glint_gain > 0.001 && moon_illumination > 0.01) {
+        glint_colour *= 1.0 - smoothstep(0.001, 0.30, moon_glint_gain);
+        vec3 m_dir = normalize(moon_direction);
+        float m_above = smoothstep(-0.01, 0.04, m_dir.y);
+        if (m_above > 0.001) {
+            float facet_near = 1.0 - smoothstep(1400.0, 12000.0, camera_distance);
+            vec2 moon_detail = (n_a.xy * 0.075 + n_b.xy * 0.055) * (0.45 + 0.55 * facet_near);
+            vec2 moon_wslope = world_slope * mix(1.0, 1.30, facet_near)
+                + vec2(across.x * moon_detail.x + flow.x * moon_detail.y,
+                       across.y * moon_detail.x + flow.y * moon_detail.y);
+            vec3 n_moon = normalize(vec3(moon_wslope.x, 1.0, moon_wslope.y));
+            vec3 h_moon = normalize(view_dir + m_dir);
+            float ndh_m = max(dot(n_moon, h_moon), 0.0);
+            float vdh_m = max(dot(view_dir, h_moon), 0.0);
+            float f_moon = 0.02 + 0.98 * pow(1.0 - vdh_m, 5.0);
+
+            float dist_aa = smoothstep(5000.0, 28000.0, camera_distance);
+            float alpha_sharp = mix(mix(0.032, 0.068, wind_norm), 0.088, dist_aa);
+            float a2_sharp = alpha_sharp * alpha_sharp;
+            float d_sharp_den = ndh_m * ndh_m * (a2_sharp - 1.0) + 1.0;
+            float d_sharp = a2_sharp / max(3.14159265 * d_sharp_den * d_sharp_den, 1e-5);
+
+            float alpha_swell = mix(0.088, 0.145, wind_norm);
+            float a2_swell = alpha_swell * alpha_swell;
+            float d_swell_den = ndh_m * ndh_m * (a2_swell - 1.0) + 1.0;
+            float d_swell = a2_swell / max(3.14159265 * d_swell_den * d_swell_den, 1e-5);
+
+            // Narrow corridor gate keeps shadowed ocean outside the glitter path dark.
+            float corridor = smoothstep(mix(0.90, 0.83, wind_norm), 0.985, h_moon.y);
+            float facet_crest = 0.58 + 0.58 * clamp(length(n_a.xy) * 0.95 + length(n_b.xy) * 0.65, 0.0, 1.0);
+            float wave_breakup = (0.36 + 0.84 * clamp(swell_noise, 0.0, 1.0)) * facet_crest;
+            float dist_fade = (1.0 - smoothstep(13000.0, 38000.0, camera_distance))
+                * smoothstep(0.008, 0.045, abs(view_dir.y));
+            float moon_spec = (d_sharp * 0.0058 + d_swell * 0.0036)
+                * mix(0.32, 1.0, f_moon)
+                * corridor * wave_breakup * dist_fade;
+            moon_glint_colour = moon_color * moon_spec * moon_glint_gain * m_above;
+        }
+    }
 
     // Coastal breaking surf (0.04..2.4 m vertical depth, < 5500 m) and wind-driven open-ocean whitecaps.
     float vertical_depth = water_depth * clamp(abs(view_dir.y), 0.16, 1.0);
@@ -283,7 +425,10 @@ void fragment() {
         if (fade > 0.001) {
             vec2 uv = clamp(uv_raw, vec2(0.0), vec2(1.0));
             vec3 photo = texture(ortho_tex, uv).rgb;
-            body = mix(body, photo * vec3(0.82, 0.96, 1.04), fade * 0.72);
+            vec3 photo_tint = storm_darkening > 0.001
+                ? mix(vec3(0.82, 0.96, 1.04), vec3(0.50, 0.60, 0.66), storm_darkening * 0.68)
+                : vec3(0.82, 0.96, 1.04);
+            body = mix(body, photo * photo_tint, fade * 0.72);
             // Preserve grazing Fresnel sky reflection at distance so the far sea never
             // collapses into a dark band before reaching the curved horizon.
             reflection *= 1.0 - fade * 0.55 * (1.0 - fresnel);
@@ -297,12 +442,31 @@ void fragment() {
         body = mix(body, foam_albedo, foam);
         reflection *= 1.0 - foam * 0.88;
         glint_colour *= 1.0 - foam * 0.92;
+        moon_glint_colour *= 1.0 - foam * 0.90;
         vec3 sky_amb = mix(sky_horizon, sky_top, 0.45);
         float sun_scatter = clamp(dot(n, light) * 0.55 + 0.45, 0.0, 1.0);
         foam_scatter = foam_albedo * (
             sun_color * (sun_energy * 0.14 * sun_scatter)
             + sky_amb * (0.10 * clamp(sun_energy, 0.02, 1.2))
         ) * foam;
+        if (lightning_water_flash > 0.001) {
+            foam_scatter += foam_albedo * vec3(0.78, 0.88, 1.00) * (lightning_water_flash * 0.30 * foam);
+        }
+    }
+
+    vec3 storm_fx_emission = vec3(0.0);
+    if (rain_crown > 0.001) {
+        vec3 crown_tint = mix(sky_horizon, vec3(0.84, 0.90, 0.96), 0.42);
+        storm_fx_emission += crown_tint * (rain_crown * (0.28 + 0.42 * lightning_water_flash))
+            * (1.0 - foam * 0.85);
+    }
+    if (lightning_water_flash > 0.001) {
+        vec3 flash_col = vec3(0.76, 0.86, 1.00);
+        vec3 flash_half = normalize(view_dir + vec3(0.0, 0.88, 0.0));
+        float flash_spec = pow(max(dot(n, flash_half), 0.0), 18.0);
+        storm_fx_emission += flash_col * lightning_water_flash
+            * ((0.14 + 0.48 * fresnel) + flash_spec * 0.52)
+            * (1.0 - foam * 0.72);
     }
 
     // Wind chop breaks up the horizon a little; a flat plane at range reads
@@ -311,7 +475,7 @@ void fragment() {
     ROUGHNESS = mix(0.9, 0.98, foam);
     METALLIC = 0.0;
     SPECULAR = 0.0;
-    EMISSION = reflection + glint_colour + foam_scatter;
+    EMISSION = reflection + glint_colour + moon_glint_colour + foam_scatter + storm_fx_emission;
 
     float shore = smoothstep(0.02, shore_fade_depth, water_depth);
     float alpha = clamp(surface_alpha * mix(0.08, 1.0, shore), 0.0, 1.0);
