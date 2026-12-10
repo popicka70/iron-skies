@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://1ys1aq4863nb"
-path="res://.godot/imported/p47d-25_lod0_p47_camo_orm.png-5d1a03bf15f0df0a79b77ba9aa1cf146.ctex"
+uid="uid://b7enrcbb0olws"
+path="res://.godot/imported/p47d-25_lod0_p47_camo_ao-p47_camo_orm.png-90ac055c73428c0515dbfbe58fbde965.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "3ac10d4be86035f5b81c774011f644a1"
+"md5": "ef512b88734992542c5a763e9a097466"
 }
 
 [deps]
 
-source_file="res://assets/aircraft/p47d-25/model/p47d-25_lod0_p47_camo_orm.png"
-dest_files=["res://.godot/imported/p47d-25_lod0_p47_camo_orm.png-5d1a03bf15f0df0a79b77ba9aa1cf146.ctex"]
+source_file="res://assets/aircraft/p47d-25/model/p47d-25_lod0_p47_camo_ao-p47_camo_orm.png"
+dest_files=["res://.godot/imported/p47d-25_lod0_p47_camo_ao-p47_camo_orm.png-90ac055c73428c0515dbfbe58fbde965.ctex"]
 
 [params]
 
