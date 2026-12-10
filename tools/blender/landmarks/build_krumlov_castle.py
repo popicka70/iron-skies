@@ -43,6 +43,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_hluboka_castle import dedupe, offset_ring, simplify, smooth_loop
 from build_pernstejn_castle import ridge_roof
 from czech_masonry import CzechMasonry
+from gothic import face
 from landmark_mesh import export, material
 
 SIZE = ([420.6, 171.0])
@@ -158,46 +159,258 @@ def terrace(m, lod, ring, rock):
     m.add(v, f, rock)
 
 
-def tower(m, a, lod, ring, h, z0=0.0):
-    """The castle tower: polygonal shaft, renaissance loggia, copper dome.
+def round_panel(m, cx, cy, rad, z0, z1, ang, w, h, nx, ny, mat, *, depth=.05):
+    """A flat panel set on a cylindrical drum face (recessed dark opening)."""
+    f = face(cx + rad * nx, cy + rad * ny, 0, nx, ny)
+    m.add([f(-w / 2, z0, depth), f(w / 2, z0, depth),
+           f(w / 2, z0 + h, depth), f(-w / 2, z0 + h, depth)],
+          [(0, 1, 2, 3)], mat)
 
-    z0 seats the tower on the sampled ground of its spur."""
-    sides = (12, 8, 6)[lod]
+
+def framed_recess(m, f, u, z, w, h, trim, void, *, depth=.16, lod=0):
+    """Recessed window with a proud stone surround on a range facade."""
+    m.add([f(u - w / 2, z, .045), f(u + w / 2, z, .045),
+           f(u + w / 2, z + h, .045), f(u - w / 2, z + h, .045)],
+          [(0, 1, 2, 3)], void)
+    if lod >= 2:
+        return
+    jw = .16
+    hw, hh = w / 2, h
+    # flat surround ring (4 quads) proud of the wall
+    outer = [(-hw - jw, -.10), (hw + jw, -.10), (hw + jw, hh + .16),
+             (-hw - jw, hh + .16)]
+    inner = [(-hw, -.02), (hw, -.02), (hw, hh + .02), (-hw, hh + .02)]
+    for k in range(4):
+        j = (k + 1) % 4
+        m.add([f(u + outer[k][0], z + outer[k][1], depth),
+               f(u + outer[j][0], z + outer[j][1], depth),
+               f(u + inner[j][0], z + inner[j][1], depth),
+               f(u + inner[k][0], z + inner[k][1], depth)],
+              [(0, 1, 2, 3)], trim)
+    # reveal returns from the proud ring down to the dark pane
+    for k in range(4):
+        j = (k + 1) % 4
+        m.add([f(u + inner[k][0], z + inner[k][1], depth),
+               f(u + inner[j][0], z + inner[j][1], depth),
+               f(u + inner[j][0], z + inner[j][1], .045),
+               f(u + inner[k][0], z + inner[k][1], .045)],
+              [(0, 1, 2, 3)], trim)
+
+
+def range_facades(m, a, lod, poly, g, eave, cx, cy):
+    """Recessed window bays on the long courtyard/outer faces of one range."""
+    if lod >= 2:
+        return
+    n = len(poly)
+    edges = []
+    for i in range(n):
+        ax, ay = poly[i]
+        bx, by = poly[(i + 1) % n]
+        length = math.hypot(bx - ax, by - ay)
+        if length >= 7.0:
+            edges.append((length, i))
+    edges.sort(reverse=True)
+    keep = {i for _, i in edges[:2]}
+    for i in keep:
+        ax, ay = poly[i]
+        bx, by = poly[(i + 1) % n]
+        dx, dy = bx - ax, by - ay
+        length = math.hypot(dx, dy)
+        nx, ny = dy / length, -dx / length
+        mx, my = (ax + bx) / 2, (ay + by) / 2
+        if (mx - cx) * nx + (my - cy) * ny < 0:
+            nx, ny = -nx, -ny
+        f = face(mx, my, 0, nx, ny)
+        bays = max(1, round(length / (5.5 if lod == 0 else 10.0)))
+        for k in range(bays):
+            u = (length - 1.6) * ((k + .5) / bays - .5)
+            for floor in range(2):
+                zz = g + 3.1 + floor * 4.2
+                if zz + 2.2 > eave - .5:
+                    continue
+                framed_recess(m, f, u, zz, 1.25 if lod == 0 else 1.05, 2.25,
+                              a.trim, a.dark, depth=.16, lod=lod)
+
+
+def oriented_block(m, cx, cy, ux, uy, z0, z1, length, width, mat):
+    nx, ny = -uy, ux
+    pts = [(cx + ux * length * dl + nx * width * dw,
+            cy + uy * length * dl + ny * width * dw, z0)
+           for dl, dw in ((-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5))]
+    m.prism(pts, [(x, y, z1) for x, y, _ in pts], mat)
+
+
+def range_dormers(m, a, lod, poly, g, eave, cx, cy):
+    """Gabled roof dormers seated on the two longest actual roof edges."""
+    if lod >= 2:
+        return
+    xs = [p[0] for p in poly]
+    ys = [p[1] for p in poly]
+    dx, dy = max(xs) - min(xs), max(ys) - min(ys)
+    if max(dx, dy) < 24.0:
+        return
+    edges = []
+    for i in range(len(poly)):
+        ax, ay = poly[i]
+        bx, by = poly[(i + 1) % len(poly)]
+        length = math.hypot(bx - ax, by - ay)
+        if length >= 10.0:
+            edges.append((length, i))
+    edges.sort(reverse=True)
+    for _, i in edges[:2]:
+        ax, ay = poly[i]
+        bx, by = poly[(i + 1) % len(poly)]
+        length = math.hypot(bx - ax, by - ay)
+        nx, ny = (by - ay) / length, -(bx - ax) / length
+        mx, my = (ax + bx) / 2, (ay + by) / 2
+        if (mx - cx) * nx + (my - cy) * ny < 0:
+            nx, ny = -nx, -ny
+        # seat the dormer just inside the eave, on the actual roof edge
+        x = mx - nx * .55
+        y = my - ny * .55
+        z = eave - 1.20
+        # thin blade crossing the wall/roof plane on both sides, so the
+        # dormer is welded even where the edge normal is ambiguous
+        oriented_block(m, x, y, nx, ny, z - 2.0, z + .40, 3.0, .50, a.pastel)
+        m.block(x, y, z, 1.35, 1.35, 1.55, a.pastel)
+        m.block(x, y, z + 1.55, 1.55, 1.55, .45, a.trim)
+        # little pitched cap and a triangular Renaissance dormer gable
+        m.block(x, y, z + 2.0, 1.45, 1.45, .55, a.roof,
+                top=(.45, .45))
+        f = face(x + nx * .68, y + ny * .68, 0, nx, ny)
+        m.add([f(-.40, z + .42, .04), f(.40, z + .42, .04),
+               f(.40, z + 1.30, .04), f(-.40, z + 1.30, .04)],
+              [(0, 1, 2, 3)], a.dark)
+        m.add([f(-.78, z + 1.95, .16), f(.78, z + 1.95, .16),
+               f(0.0, z + 2.62, .16)], [(0, 1, 2)], a.trim)
+
+
+def tower(m, a, lod, ring, h, z0=0.0):
+    """The painted Renaissance Castle Tower (*Zamecka vez*): rusticated base,
+    banded polychrome drum, open arcaded gallery, green copper lantern."""
+    sides = (16, 12, 8)[lod]
     cx = sum(p[0] for p in ring) / len(ring)
     cy = sum(p[1] for p in ring) / len(ring)
     r = max(math.hypot(x - cx, y - cy) for x, y in ring)
     shaft_top = z0 + .40 * h
-    loggia_top = shaft_top + .10 * h
-    dome_top = z0 + .90 * h
-    a.round_stage(cx, cy, [(z0 - 6.0, r * 1.06), (shaft_top, r)], a.pastel, sides)
-    # renaissance loggia: white colonnade band with a balustrade
-    a.round_stage(cx, cy, [(shaft_top, r * 1.12), (shaft_top + .8, r * 1.12)],
+    loggia_top = shaft_top + .105 * h
+    dome_top = z0 + .89 * h
+    # hidden structural core ties the gallery, dome and lantern to the shaft
+    a.round_stage(cx, cy, [(shaft_top - 1.2, r * .82), (dome_top + .4, r * .82)],
+                  a.stone, sides)
+
+    # tiered dark rock spur / bastion plinth under the tower
+    for k, (rad, zt) in enumerate(((r * 1.62, z0 - 2.4),
+                                   (r * 1.40, z0 + .25),
+                                   (r * 1.22, z0 + 1.10))):
+        a.round_stage(cx, cy, [(z0 - 7.0, rad), (zt, rad * .97)],
+                      a.rock_dk if k % 2 == 0 else a.rock, sides)
+        a.round_stage(cx, cy, [(zt, rad * .94), (zt + .22, rad * .99)],
+                      a.rock, sides)
+    # rusticated base drum with three battered stone courses
+    for k in range(3):
+        zz0 = z0 + 1.10 + k * 1.35
+        a.round_stage(cx, cy, [(zz0, r * (1.14 - k * .03)),
+                               (zz0 + 1.35, r * (1.11 - k * .03))],
+                      a.stone if k % 2 else a.trim, sides)
+    # banded polychrome Renaissance drum (painted plaster bands)
+    band_cols = (a.pastel, a.white, a.ochre, a.pastel, a.white, a.stone)
+    n_band = 6
+    for k in range(n_band):
+        zz0 = z0 + 5.15 + (shaft_top - z0 - 5.15) * k / n_band
+        zz1 = z0 + 5.15 + (shaft_top - z0 - 5.15) * (k + 1) / n_band
+        a.round_stage(cx, cy, [(zz0, r), (zz1, r * .995)],
+                      band_cols[k % len(band_cols)], sides)
+        if k < n_band - 1:
+            a.round_stage(cx, cy, [(zz1 - .12, r * 1.02), (zz1 + .08, r * 1.02)],
+                          a.trim, sides)
+    if lod < 2:
+        # painted window panels in two tiers on the drum
+        for tier, zz in enumerate((z0 + 10.5, z0 + 16.0)):
+            for i in range(8):
+                ang = math.pi / 8 + math.tau * i / 8
+                nx, ny = math.cos(ang), math.sin(ang)
+                round_panel(m, cx, cy, r + .015, zz, zz + 2.35, ang,
+                            .92, 2.35, nx, ny, a.dark, depth=.03)
+                for s in (-1, 1):
+                    f = face(cx + (r + .02) * nx, cy + (r + .02) * ny, 0,
+                             nx, ny)
+                    # white painted surround strips
+                    m.add([f(s * .58, zz, .02), f(s * .46, zz, .02),
+                           f(s * .46, zz + 2.35, .02), f(s * .58, zz + 2.35, .02)],
+                          [(0, 1, 2, 3)], a.trim)
+    # ---- open arcaded gallery walkway -------------------------------------
+    a.round_stage(cx, cy, [(shaft_top - .55, r * 1.24), (shaft_top + .10, r * 1.24)],
                   a.trim, sides)
-    a.round_stage(cx, cy, [(shaft_top + .8, r * .92), (loggia_top, r * .92)],
+    a.round_stage(cx, cy, [(shaft_top + .10, r * .98),
+                           (loggia_top - .35, r * .98)], a.dark, sides)
+    if lod < 2:
+        n_col = (16, 10)[lod]
+        for i in range(n_col):
+            ang = math.tau * i / n_col
+            x = cx + r * 1.17 * math.cos(ang)
+            y = cy + r * 1.17 * math.sin(ang)
+            m.block(x, y, shaft_top + .10, .32, .32, .42, a.trim)
+            m.block(x, y, shaft_top + .52, .24, .24, loggia_top - shaft_top - 1.0,
+                    a.trim)
+            m.block(x, y, loggia_top - .48, .36, .36, .18, a.trim)
+    a.round_stage(cx, cy, [(loggia_top - .35, r * 1.20),
+                           (loggia_top + .12, r * 1.20)], a.trim, sides)
+    if lod == 0:
+        # balustrade rail over the gallery parapet
+        a.round_stage(cx, cy, [(loggia_top + .12, r * 1.12),
+                               (loggia_top + .34, r * 1.12)], a.trim, sides)
+        for i in range(12):
+            ang = math.tau * i / 12
+            m.block(cx + r * 1.10 * math.cos(ang), cy + r * 1.10 * math.sin(ang),
+                    loggia_top + .12, .18, .18, .55, a.trim)
+
+    # ---- green copper onion dome, lantern and spire -----------------------
+    zz = loggia_top + .55
+    a.round_stage(cx, cy, [(zz, r * .82), (zz + .05 * h, r * .98)],
+                  a.copper, sides)
+    a.round_stage(cx, cy, [(zz + .05 * h, r * .98),
+                           (zz + .15 * h, r * .64)], a.copper, sides)
+    a.round_stage(cx, cy, [(zz + .15 * h, r * .56), (zz + .18 * h, r * .60)],
                   a.trim, sides)
-    a.round_stage(cx, cy, [(loggia_top, r * 1.08), (loggia_top + .8, r * 1.08)],
+    a.round_stage(cx, cy, [(zz + .18 * h, r * .56), (zz + .26 * h, r * .34)],
+                  a.copper, sides)
+    a.round_stage(cx, cy, [(zz + .26 * h, r * .26), (dome_top, r * .17)],
+                  a.copper, sides)
+    # lantern stage with open arches and the slender spire to the OSM apex
+    a.round_stage(cx, cy, [(dome_top, r * .30), (dome_top + .55, r * .30)],
                   a.trim, sides)
     if lod < 2:
-        for i in range(sides):
-            ang = math.tau * i / sides + math.pi / sides
-            m.block(cx + r * .92 * math.cos(ang), cy + r * .92 * math.sin(ang),
-                    shaft_top + .8, .5, .5, .10 * h - .8, a.trim)
-    # green copper onion dome with lantern (OSM roof:shape=onion)
-    a.round_stage(cx, cy, [(loggia_top + .8, r * .80),
-                           (loggia_top + .8 + .06 * h, r * .95)],
+        for i in range(8):
+            ang = math.tau * i / 8 + math.pi / 8
+            m.block(cx + r * .24 * math.cos(ang), cy + r * .24 * math.sin(ang),
+                    dome_top + .10, .18, .18, .85, a.trim)
+    a.round_stage(cx, cy, [(dome_top + .55, r * .24), (dome_top + 1.6, r * .16)],
                   a.copper, sides)
-    a.round_stage(cx, cy, [(loggia_top + .8 + .06 * h, r * .95),
-                           (loggia_top + .8 + .16 * h, r * .62)],
+    a.round_stage(cx, cy, [(dome_top + 1.6, r * .16), (z0 + h, .05)],
                   a.copper, sides)
-    a.round_stage(cx, cy, [(loggia_top + .8 + .16 * h, r * .55),
-                           (dome_top, r * .30)], a.copper, sides)
     if lod < 2:
-        a.round_stage(cx, cy, [(dome_top, r * .26), (z0 + h, .06)],
-                      a.copper, sides)
+        a.cross(cx, cy, z0 + h - .35, .9)
+
+
+def arch_span(m, x, cy, zspring, half, thick, depth, mat, *, segs=6,
+              normal=1):
+    """A semicircular arch ring spanning north-south at x, extruded in x."""
+    for j in range(segs):
+        a0 = math.pi * j / segs
+        a1 = math.pi * (j + 1) / segs
+
+        def p(rr, aa, nn):
+            return (x + normal * nn, cy + rr * math.cos(aa),
+                    zspring + rr * math.sin(aa))
+        lo = [p(half, a0, 0.0), p(half, a1, 0.0),
+              p(half + thick, a1, 0.0), p(half + thick, a0, 0.0)]
+        hi = [(xx + normal * depth, yy, zz) for xx, yy, zz in lo]
+        m.prism(lo, hi, mat)
 
 
 def cloak_bridge(m, lod, stone, wood, tile):
-    """The Plastovy most: three pier-and-deck tiers under a roofed gallery,
+    """The Plastovy most: three pier-and-arch tiers under a roofed gallery,
     spanning the gorge notch; simplified arched mass (the brief allows it)."""
     cx, cy, ln, wd = BRIDGE
     g = terr(cx, cy)
@@ -210,11 +423,35 @@ def cloak_bridge(m, lod, stone, wood, tile):
         for k in range(n + 1):
             y = cy - ln / 2 + ln * k / n
             m.block(cx, y, g - 6.0, wd * .8, 1.6, (z + h) - (g - 6.0), stone)
+        if lod < 2:
+            # semicircular arched openings between the piers
+            for k in range(n):
+                ya = cy - ln / 2 + ln * k / n
+                yb = cy - ln / 2 + ln * (k + 1) / n
+                half = (yb - ya) * .5 - .30
+                if half <= 0:
+                    continue
+                arch_span(m, cx - wd * .40, (ya + yb) / 2, z + .15, half,
+                          .30, wd * .35, stone, segs=5)
+                arch_span(m, cx + wd * .40, (ya + yb) / 2, z + .15, half,
+                          .30, wd * .35, stone, segs=5)
         # deck slab over the piers
         m.block(cx, cy, z + h, wd, ln, .7, stone)
-    # roofed gallery on top
+    # roofed gallery on top, on an open colonnade
     zg = g + 1.5 + tiers * 4.2 + .7
-    m.block(cx, cy, zg, wd * .9, ln * .96, 3.2, wood)
+    m.block(cx, cy, zg, wd * .55, ln * .90, 3.2, wood)
+    if lod < 2:
+        n_col = (10, 6)[lod]
+        for k in range(n_col + 1):
+            y = cy - ln * .44 + ln * .88 * k / n_col
+            for s in (-1, 1):
+                m.block(cx + s * wd * .36, y, zg, .36, .36, 3.2, wood)
+                m.block(cx + s * wd * .36, y, zg + .10, .42, .42, .22, stone)
+        # gallery rail
+        for s in (-1, 1):
+            m.beam((cx + s * wd * .36, cy - ln * .44, zg + 1.15),
+                   (cx + s * wd * .36, cy + ln * .44, zg + 1.15),
+                   .14, wood, depth=.20)
     m.block(cx, cy, zg + 3.2, wd, ln, .5, wood)
     ridge_roof(m, [(cx - wd / 2, cy - ln / 2), (cx + wd / 2, cy - ln / 2),
                    (cx + wd / 2, cy + ln / 2), (cx - wd / 2, cy + ln / 2)],
@@ -223,24 +460,28 @@ def cloak_bridge(m, lod, stone, wood, tile):
 
 def build(m, lod):
     a = CzechMasonry(m, lod, base=BASE,
-                     stone=(.78, .73, .64), trim=(.86, .83, .76),
-                     roof=(.55, .20, .10))
-    tile = material("Krumlov tile", (.55, .20, .10), .9, double_sided=True)
-    a.copper = material("Krumlov copper", (.33, .58, .48), .7,
+                     stone=(.402, .386, .350), trim=(.430, .414, .392),
+                     roof=(.400, .175, .100))
+    tile = material("Krumlov tile", (.400, .175, .100), .9, double_sided=True)
+    a.copper = material("Krumlov copper", (.195, .365, .305), .7,
                         double_sided=True)
-    a.pastel = material("Krumlov pastel render", (.87, .78, .70), .92,
+    a.pastel = material("Krumlov pastel render", (.425, .392, .352), .92,
                         double_sided=True)
-    rock = material("Krumlov hill rock", (.24, .21, .18), .95,
-                    double_sided=True)
-    grey = material("Krumlov grey facade", (.64, .63, .62), .93,
-                    double_sided=True)
-    ochre = material("Krumlov ochre facade", (.80, .72, .58), .93,
-                     double_sided=True)
-    stone = material("Krumlov stone facade", (.78, .73, .64), .93,
-                     double_sided=True)
-    white = material("Krumlov white facade", (.86, .83, .76), .93,
-                     double_sided=True)
-    wood = material("Krumlov bridge timber", (.30, .22, .14), .9)
+    a.rock = material("Krumlov hill rock", (.195, .176, .150), .95,
+                      double_sided=True)
+    a.rock_dk = material("Krumlov spur rock", (.138, .122, .108), .95,
+                         double_sided=True)
+    a.grey = material("Krumlov grey facade", (.398, .390, .378), .93,
+                      double_sided=True)
+    a.ochre = material("Krumlov ochre facade", (.420, .388, .328), .93,
+                       double_sided=True)
+    a.stone = material("Krumlov stone facade", (.402, .386, .350), .93,
+                       double_sided=True)
+    a.white = material("Krumlov white facade", (.430, .412, .385), .93,
+                       double_sided=True)
+    rock = a.rock
+    grey, ochre, stone, white = a.grey, a.ochre, a.stone, a.white
+    wood = material("Krumlov bridge timber", (.300, .220, .140), .9)
 
     base_ring = dedupe(RING)
     ring = (base_ring, simplify(base_ring, 1.5), simplify(base_ring, 4.0))[lod]
@@ -267,6 +508,9 @@ def build(m, lod):
             m.prism([(x, y, g + eaves - .5) for x, y in offset_ring(poly, .2)],
                     [(x, y, g + eaves + .05) for x, y in offset_ring(poly, .2)],
                     a.trim)
+        # recessed courtyard/outer window bays and roof dormers
+        range_facades(m, a, lod, poly, g, g + eaves, cx, cy)
+        range_dormers(m, a, lod, poly, g, g + eaves, cx, cy)
 
     # ---- the castle tower on its spur above the Vltava --------------------
     tcx = sum(p[0] for p in TOWER_RING) / len(TOWER_RING)

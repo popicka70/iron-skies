@@ -29,6 +29,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from gothic import face
 from landmark_mesh import export, material
 
 SIZE = (82.089, 67.666)
@@ -71,23 +72,88 @@ def _gable_roof(m, x0, x1, y0, y1, z_eave, z_ridge, mat_roof, mat_gable, *, ridg
         m.add_faces(st, [(0, 2, 5, 3), (2, 1, 4, 5)], mat_roof)
 
 
+def _framed_window(m, cx, cy, w, h, z0, axis, sign, trim, void, lod, *,
+                   jw=0.22, depth=0.14, sill=True, hood=False):
+    """Recessed window with proud jambs/sill/hood on an axis-aligned wall."""
+    if axis == "y":
+        facec = cy
+        lo = facec + sign * 0.012
+        hi = facec + sign * 0.055
+        _box(m, cx - w / 2, cx + w / 2, min(lo, hi), max(lo, hi),
+             z0, z0 + h, void)
+    else:
+        facec = cx
+        lo = facec + sign * 0.012
+        hi = facec + sign * 0.055
+        _box(m, min(lo, hi), max(lo, hi), cy - w / 2, cy + w / 2,
+             z0, z0 + h, void)
+    if lod >= 2:
+        return
+    p0 = facec + sign * 0.02
+    p1 = facec + sign * depth
+    dp0, dp1 = min(p0, p1), max(p0, p1)
+    if axis == "y":
+        _box(m, cx - w / 2 - jw, cx - w / 2, dp0, dp1,
+             z0 - .04, z0 + h + .04, trim)
+        _box(m, cx + w / 2, cx + w / 2 + jw, dp0, dp1,
+             z0 - .04, z0 + h + .04, trim)
+    else:
+        _box(m, dp0, dp1, cy - w / 2 - jw, cy - w / 2,
+             z0 - .04, z0 + h + .04, trim)
+        _box(m, dp0, dp1, cy + w / 2, cy + w / 2 + jw,
+             z0 - .04, z0 + h + .04, trim)
+    if axis == "y":
+        if sill:
+            _box(m, cx - w / 2 - jw, cx + w / 2 + jw, min(p0, p1), max(p0, p1),
+                 z0 - .18, z0, trim)
+        _box(m, cx - w / 2 - jw, cx + w / 2 + jw, min(p0, p1), max(p0, p1),
+             z0 + h, z0 + h + .16 + (.10 if hood else 0), trim)
+    else:
+        if sill:
+            _box(m, min(p0, p1), max(p0, p1), cy - w / 2 - jw, cy + w / 2 + jw,
+                 z0 - .18, z0, trim)
+        _box(m, min(p0, p1), max(p0, p1), cy - w / 2 - jw, cy + w / 2 + jw,
+             z0 + h, z0 + h + .16 + (.10 if hood else 0), trim)
+
+
 def _clock_disc(m, cx, cy, cz, nx, ny, r, mat_face, mat_gold):
-    """Circular tower clock face flush on a vertical face with normal (nx, ny)."""
-    tx, ty = -ny, nx
-    segs = 14
-    pts_rim = [(cx + tx * (r + 0.16) * math.cos(math.tau * i / segs) + nx * 0.12,
-                cy + ty * (r + 0.16) * math.cos(math.tau * i / segs) + ny * 0.12,
-                cz + (r + 0.16) * math.sin(math.tau * i / segs)) for i in range(segs)]
-    pts_in = [(cx + tx * r * math.cos(math.tau * i / segs) + nx * 0.18,
-               cy + ty * r * math.cos(math.tau * i / segs) + ny * 0.18,
-               cz + r * math.sin(math.tau * i / segs)) for i in range(segs)]
-    m.add(pts_rim, [tuple(range(segs))], mat_gold)
-    m.add(pts_in, [tuple(range(segs))], mat_face)
-    # Clock hands
-    m.beam((cx + nx * 0.22, cy + ny * 0.22, cz),
-           (cx + nx * 0.22, cy + ny * 0.22, cz + r * 0.72), 0.14, mat_gold, sides=4)
-    m.beam((cx + nx * 0.22, cy + ny * 0.22, cz),
-           (cx + tx * r * 0.55 + nx * 0.22, cy + ty * r * 0.55 + ny * 0.22, cz + r * 0.2), 0.12, mat_gold, sides=4)
+    """Recessed clock dial: a proud gilded annulus over a dark face and hands."""
+    f = face(cx, cy, 0, nx, ny)
+    segs = 16
+    outer = [(r + .16) * math.cos(math.tau * i / segs) for i in range(segs)]
+    outz = [(r + .16) * math.sin(math.tau * i / segs) for i in range(segs)]
+    innr = [r * .82 * math.cos(math.tau * i / segs) for i in range(segs)]
+    innz = [r * .82 * math.sin(math.tau * i / segs) for i in range(segs)]
+    for i in range(segs):
+        j = (i + 1) % segs
+        m.add([f(outer[i], cz + outz[i], .11), f(outer[j], cz + outz[j], .11),
+               f(innr[j], cz + innz[j], .11), f(innr[i], cz + innz[i], .11)],
+              [(0, 1, 2, 3)], mat_gold)
+    m.add([f(innr[i], cz + innz[i], .045) for i in range(segs)],
+          [tuple(range(segs))], mat_face)
+    m.beam(f(0, cz, .13), f(0, cz + r * .62, .13), .13, mat_gold, sides=4)
+    m.beam(f(0, cz, .13), f(r * .50, cz + r * .14, .13), .11, mat_gold, sides=4)
+    m.block(cx + nx * .13, cy + ny * .13, cz - .10, .16, .16, .20, mat_gold)
+
+
+def _dome(m, cx, cy, z0, radius, height, mat, segs=16, rings=5):
+    """Ribbed cupola shell (open bottom) with a ring at each course."""
+    start = len(m.verts)
+    for k in range(rings + 1):
+        phi = (math.pi * .5) * (k / rings)
+        rr = radius * math.cos(phi)
+        z = z0 + height * math.sin(phi)
+        for i in range(segs):
+            a = math.tau * i / segs
+            m.verts.append((cx + rr * math.cos(a), cy + rr * math.sin(a), z))
+    faces = []
+    for k in range(rings):
+        for i in range(segs):
+            j = (i + 1) % segs
+            faces.append((k * segs + i, k * segs + j,
+                          (k + 1) * segs + j, (k + 1) * segs + i))
+    m.add_faces(start, faces, mat, smooth=True)
+    return start
 
 
 def _burgher_house(m, x0, x1, y0, y1, eave_h, roof_h, ridge_x,
@@ -158,12 +224,12 @@ def build(m, lod):
     # muted sage-grey, pale slate-blue, weathered dark stone for the Black House),
     # varied dark tin & weathered terracotta-brown tile roofs, dark red-brick chimneys.
     plinth = material("Lviv stone base", (0.20, 0.19, 0.17), 0.94)
-    th_wall = material("Town Hall Viennese cream stucco", (0.39, 0.35, 0.27), 0.86)
-    th_rustic = material("Town Hall rusticated base", (0.30, 0.27, 0.22), 0.90)
-    th_trim = material("Town Hall pale limestone trim", (0.48, 0.45, 0.39), 0.82)
+    th_wall = material("Town Hall Viennese cream stucco", (0.395, 0.352, 0.268), 0.86)
+    th_rustic = material("Town Hall rusticated base", (0.300, 0.268, 0.214), 0.90)
+    th_trim = material("Town Hall pale limestone trim", (0.428, 0.405, 0.360), 0.82)
     th_roof = material("Town Hall dark slate-zinc roof", (0.10, 0.11, 0.13), 0.72, 0.18)
     brick = material("Galician weathered chimney brick", (0.20, 0.08, 0.045), 0.93)
-    gold = material("Clock dial gilded trim", (0.82, 0.64, 0.20), 0.34, 0.72)
+    gold = material("Clock dial gilded trim", (0.428, 0.330, 0.105), 0.34, 0.72)
     iron = material("Tower gallery ironwork", (0.08, 0.09, 0.10), 0.58, 0.45)
     void = material("Window and clock face void", (0.04, 0.04, 0.044), 0.70, double_sided=True)
     court = material("Town Hall courtyard cobble", (0.22, 0.20, 0.18), 0.95)
@@ -214,6 +280,37 @@ def build(m, lod):
         _box(m, wx0 - 0.4, wx1 + 0.4, wy0 - 0.4, wy1 + 0.4, z_eave - 0.7, z_eave + 0.25, th_trim)
         _gable_roof(m, wx0 - 0.35, wx1 + 0.35, wy0 - 0.35, wy1 + 0.35,
                     z_eave + 0.20, z_ridge, th_roof, th_wall, ridge_along_x=along_x, hip=7.5)
+        if lod < 2:
+            # rusticated ground-floor courses, proud of the plinth
+            n_course = 4 if lod == 0 else 2
+            for k in range(n_course):
+                zz = 0.85 + k * (3.0 / n_course)
+                _box(m, wx0 - 0.10, wx1 + 0.10, wy0 - 0.10, wy1 + 0.10,
+                     zz, zz + 0.16, th_trim)
+        if lod == 0:
+            # dormer vents on the outer roofs
+            if along_x:
+                yc = wy1 if abs(wy1) > abs(wy0) else wy0
+                sgn = 1.0 if yc > 0 else -1.0
+                for t in (-0.26, 0.26):
+                    x = 0.5 * (wx0 + wx1) + t * (wx1 - wx0)
+                    _box(m, x - 0.72, x + 0.72, yc - sgn * 0.80, yc + sgn * 0.55,
+                         z_eave + 0.10, z_eave + 1.55, th_wall)
+                    m.block(x, yc - sgn * 0.125, z_eave + 1.55, 1.84, 1.65,
+                            .40, th_roof, top=(0.30, 0.22))
+                    _box(m, x - 0.36, x + 0.36, yc - sgn * 0.74, yc - sgn * 0.64,
+                         z_eave + 0.45, z_eave + 1.20, void)
+            else:
+                xc = wx1 if abs(wx1) > abs(wx0) else wx0
+                sgn = 1.0 if xc > 0 else -1.0
+                for t in (-0.26, 0.26):
+                    y = 0.5 * (wy0 + wy1) + t * (wy1 - wy0)
+                    _box(m, xc - sgn * 0.80, xc + sgn * 0.55, y - 0.72, y + 0.72,
+                         z_eave + 0.10, z_eave + 1.55, th_wall)
+                    m.block(xc - sgn * 0.125, y, z_eave + 1.55, 1.65, 1.84,
+                            .40, th_roof, top=(0.30, 0.22))
+                    _box(m, xc - sgn * 0.74, xc - sgn * 0.64, y - 0.36, y + 0.36,
+                         z_eave + 0.45, z_eave + 1.20, void)
 
     # Projecting central south main entrance pavilion (matches OSM ring x=-13.3..+13.2, y=-33.8..-28.4)
     _box(m, -13.3, 13.2, -33.8, -28.0, BASE, 4.2, th_rustic)
@@ -240,17 +337,23 @@ def build(m, lod):
                 x += step
             for wx in xs_w:
                 for zw, zh in ((5.4, 2.8), (9.4, 2.2), (12.8, 1.9)):
-                    _box(m, wx - 0.72, wx + 0.72, yf - 0.1, yf + sgn * 0.16, zw, zw + zh, void)
+                    _framed_window(m, wx, yf, 1.44, zh, zw, "y", sgn,
+                                   th_trim, void, lod,
+                                   hood=(lod == 0 and zw < 6.0))
         # Main entrance pavilion facade (-Y = -33.8)
         for wx in (-9.6, -5.8, -2.0, 2.0, 5.8, 9.6):
             for zw, zh in ((5.4, 3.0), (9.6, 2.3), (13.0, 1.9)):
-                _box(m, wx - 0.78, wx + 0.78, -33.95, -33.7, zw, zw + zh, void)
+                _framed_window(m, wx, -33.8, 1.56, zh, zw, "y", -1.0,
+                               th_trim, void, lod,
+                               hood=(lod == 0 and zw < 6.0))
         _box(m, -2.2, 2.2, -33.98, -33.6, 0.2, 4.1, void)
         for sgn, xf in ((1.0, 41.0), (-1.0, -41.0)):
             y = -24.0
             while y <= 29.0:
                 for zw, zh in ((5.4, 2.8), (9.4, 2.2), (12.8, 1.9)):
-                    _box(m, xf - 0.1, xf + sgn * 0.16, y - 0.72, y + 0.72, zw, zw + zh, void)
+                    _framed_window(m, xf, y, 1.44, zh, zw, "x", sgn,
+                                   th_trim, void, lod,
+                                   hood=(lod == 0 and zw < 6.0))
                 y += step
 
     # ------------------------------------------------------------------
@@ -260,24 +363,46 @@ def build(m, lod):
     tx, ty = -17.35, -0.86
     # Lower sturdy square tower shaft rising out of the west/courtyard wing (z = BASE..42.2 m)
     _box(m, tx - 6.1, tx + 6.1, ty - 5.7, ty + 5.7, BASE, 42.2, th_wall)
-    # Horizontal stone cornice belts on shaft
-    _box(m, tx - 6.45, tx + 6.45, ty - 6.05, ty + 6.05, 29.5, 30.3, th_trim)
-    _box(m, tx - 6.45, tx + 6.45, ty - 6.05, ty + 6.05, 37.5, 38.2, th_trim)
-    # Tall shaft windows (LOD0/1)
+    # Horizontal stone cornice belts on shaft (0.28 m overhang, welded)
+    _box(m, tx - 6.38, tx + 6.38, ty - 5.98, ty + 5.98, 29.5, 30.3, th_trim)
+    _box(m, tx - 6.38, tx + 6.38, ty - 5.98, ty + 5.98, 37.5, 38.2, th_trim)
+    # Tall shaft windows in recessed classical surrounds (LOD0/1)
     if lod < 2:
         for zw in (24.5, 32.2):
             for sgn in (-1.0, 1.0):
-                _box(m, tx - 1.1, tx + 1.1, ty + sgn * 5.65, ty + sgn * 5.85, zw, zw + 3.4, void)
-                _box(m, tx + sgn * 6.05, tx + sgn * 6.25, ty - 1.1, ty + 1.1, zw, zw + 3.4, void)
+                _framed_window(m, tx, ty + sgn * 5.7, 2.2, 3.4, zw, "y", sgn,
+                               th_trim, void, lod, hood=(lod == 0))
+                _framed_window(m, tx + sgn * 6.1, ty, 2.2, 3.4, zw, "x", sgn,
+                               th_trim, void, lod, hood=(lod == 0))
 
     # Projecting corbelled observation balcony gallery (z = 42.2..44.4 m; ref_07.jpg!)
     _box(m, tx - 6.8, tx + 6.8, ty - 6.4, ty + 6.4, 41.6, 42.4, th_trim)
     _box(m, tx - 7.3, tx + 7.3, ty - 6.9, ty + 6.9, 42.4, 43.3, th_trim)
-    # Dark iron railing around observation balcony
-    _box(m, tx - 7.25, tx + 7.25, ty - 6.85, ty - 6.55, 43.3, 44.5, iron)
-    _box(m, tx - 7.25, tx + 7.25, ty + 6.55, ty + 6.85, 43.3, 44.5, iron)
-    _box(m, tx - 7.25, tx - 6.95, ty - 6.85, ty + 6.85, 43.3, 44.5, iron)
-    _box(m, tx + 6.95, tx + 7.25, ty - 6.85, ty + 6.85, 43.3, 44.5, iron)
+    # Cantilevered stone balustrade: posts, die piers and a moulded top rail
+    if lod < 2:
+        n_post = 10 if lod == 0 else 6
+        for sgn in (-1.0, 1.0):
+            for k in range(n_post + 1):
+                t = k / n_post
+                x = tx - 6.95 + 13.9 * t
+                _box(m, x - .13, x + .13, ty + sgn * 6.62 - .13,
+                     ty + sgn * 6.62 + .13, 43.3, 44.15, th_trim)
+                y = ty - 6.5 + 13.0 * t
+                _box(m, tx + sgn * 6.72 - .13, tx + sgn * 6.72 + .13,
+                     y - .13, y + .13, 43.3, 44.15, th_trim)
+            _box(m, tx - 7.05, tx + 7.05, ty + sgn * 6.70 - .16,
+                 ty + sgn * 6.70 + .16, 44.15, 44.42, th_trim)
+            _box(m, tx + sgn * 6.80 - .16, tx + sgn * 6.80 + .16,
+                 ty - 6.6, ty + 6.6, 44.15, 44.42, th_trim)
+        # slim inner iron handrail
+        m.beam((tx - 6.7, ty - 6.45, 43.95), (tx + 6.7, ty - 6.45, 43.95),
+               .07, iron)
+        m.beam((tx - 6.7, ty + 6.45, 43.95), (tx + 6.7, ty + 6.45, 43.95),
+               .07, iron)
+        m.beam((tx - 6.7, ty - 6.45, 43.95), (tx - 6.7, ty + 6.45, 43.95),
+               .07, iron)
+        m.beam((tx + 6.7, ty - 6.45, 43.95), (tx + 6.7, ty + 6.45, 43.95),
+               .07, iron)
 
     # Set-back square clock stage (z = 43.3..57.6 m, 9.2 x 9.0 m)
     _box(m, tx - 4.6, tx + 4.6, ty - 4.5, ty + 4.5, 43.3, 57.6, th_wall)
@@ -294,16 +419,73 @@ def build(m, lod):
     _clock_disc(m, tx + 4.6, ty, 52.8,  1.0, 0.0, 1.65, void, gold)
     _clock_disc(m, tx - 4.6, ty, 52.8, -1.0, 0.0, 1.65, void, gold)
 
-    # Bold projecting upper tower cornice + top viewing platform + low pyramidal roof + mast (57.6..65.0 m)
+    # Bold projecting upper tower cornice and top viewing platform
     _box(m, tx - 5.2, tx + 5.2, ty - 5.1, ty + 5.1, 57.3, 58.3, th_trim)
-    _box(m, tx - 5.7, tx + 5.7, ty - 5.6, ty + 5.6, 58.3, 59.1, th_trim)
-    _box(m, tx - 5.5, tx + 5.5, ty - 5.4, ty + 5.4, 59.1, 60.2, iron)
-    m.prism([(tx - 4.6, ty - 4.5, 59.1), (tx + 4.6, ty - 4.5, 59.1),
-             (tx + 4.6, ty + 4.5, 59.1), (tx - 4.6, ty + 4.5, 59.1)],
-            [(tx - 1.1, ty - 1.0, 61.8), (tx + 1.1, ty - 1.0, 61.8),
-             (tx + 1.1, ty + 1.0, 61.8), (tx - 1.1, ty + 1.0, 61.8)], th_roof)
-    # Central spire/flagpole to exact 65.0 m
-    m.beam((tx, ty, 61.6), (tx, ty, 65.0), 0.18, iron, sides=6)
+    _box(m, tx - 5.6, tx + 5.6, ty - 5.5, ty + 5.5, 58.3, 58.9, th_trim)
+    if lod < 2:
+        # open top-platform balustrade
+        for sgn in (-1.0, 1.0):
+            for k in range(9 if lod == 0 else 5):
+                t = k / (8 if lod == 0 else 4)
+                x = tx - 5.1 + 10.2 * t
+                _box(m, x - .13, x + .13, ty + sgn * 5.24 - .13,
+                     ty + sgn * 5.24 + .13, 58.9, 59.75, th_trim)
+                y = ty - 5.0 + 10.0 * t
+                _box(m, tx + sgn * 5.28 - .13, tx + sgn * 5.28 + .13,
+                     y - .13, y + .13, 58.9, 59.75, th_trim)
+            _box(m, tx - 5.25, tx + 5.25, ty + sgn * 5.30 - .15,
+                 ty + sgn * 5.30 + .15, 59.75, 60.0, th_trim)
+            _box(m, tx + sgn * 5.34 - .18, tx + sgn * 5.34 + .18,
+                 ty - 5.05, ty + 5.05, 59.75, 60.0, th_trim)
+    # Octagonal lantern drum (59.1..61.0 m) with arched vent openings
+    def oct_ring(cx, cy, z, r):
+        return [(cx + r * math.cos(math.pi / 8 + math.tau * i / 8),
+                 cy + r * math.sin(math.pi / 8 + math.tau * i / 8), z)
+                for i in range(8)]
+    m.prism(oct_ring(tx, ty, 59.1, 3.35), oct_ring(tx, ty, 61.0, 3.15), th_wall)
+    if lod < 2:
+        for i in range(8):
+            ang = math.pi / 8 + math.tau * i / 8
+            u, v = math.cos(ang), math.sin(ang)
+            f = face(tx + 3.16 * u, ty + 3.16 * v, 0, u, v)
+            m.add([f(-.70, 59.6, .05), f(.70, 59.6, .05),
+                   f(.70, 60.5, .05), f(0.0, 60.85, .05),
+                   f(-.70, 60.5, .05)], [(0, 1, 2, 3, 4)], void)
+            m.beam(f(-.70, 60.5, .10), f(0.0, 60.85, .10), .10, th_trim)
+    _box(m, tx - 3.35, tx + 3.35, ty - 3.35, ty + 3.35, 61.0, 61.28, th_trim)
+    # Ribbed patinated-copper cupola (61.28..63.0 m)
+    cup = material("Tower cupola patinated copper", (0.205, 0.360, 0.300),
+                   0.62, 0.18)
+    _dome(m, tx, ty, 61.28, 3.20, 1.72, cup,
+          segs=(16, 12, 8)[lod], rings=4)
+    if lod < 2:
+        for i in range(8):
+            ang = math.tau * i / 8 + math.pi / 8
+            pts = []
+            for k in range(4):
+                phi = (math.pi * .5) * k / 3
+                rr = 3.20 * math.cos(phi)
+                zz = 61.30 + 1.70 * math.sin(phi)
+                pts.append((tx + rr * math.cos(ang), ty + rr * math.sin(ang),
+                            zz + .04))
+            for a, b in zip(pts, pts[1:]):
+                m.beam(a, b, .09, gold)
+    # Lantern, ribs and the slender spire to the exact 65.0 m apex
+    _box(m, tx - 1.15, tx + 1.15, ty - 1.15, ty + 1.15, 62.98, 63.18, th_trim)
+    if lod < 2:
+        for i in range(8):
+            ang = math.tau * i / 8 + math.pi / 8
+            m.block(tx + .92 * math.cos(ang), ty + .92 * math.sin(ang),
+                    63.18, .18, .18, .76, th_trim)
+    else:
+        # solid lantern shaft so the upper stage stays one welded component
+        _box(m, tx - .78, tx + .78, ty - .78, ty + .78, 63.18, 63.94, th_trim)
+    _box(m, tx - 1.02, tx + 1.02, ty - 1.02, ty + 1.02, 63.94, 64.12, th_trim)
+    m.prism([(tx - .92, ty - .92, 64.10), (tx + .92, ty - .92, 64.10),
+             (tx + .92, ty + .92, 64.10), (tx - .92, ty + .92, 64.10)],
+            [(tx - .05, ty - .05, 65.0), (tx + .05, ty - .05, 65.0),
+             (tx + .05, ty + .05, 65.0), (tx - .05, ty + .05, 65.0)], cup)
+    m.beam((tx, ty, 64.98), (tx, ty, 65.0), .10, gold, sides=6)
 
     # ------------------------------------------------------------------
     # 3. FOUR PERIMETER ROWS OF RYNOK SQUARE BURGHER HOUSES (KAMIENICE)
