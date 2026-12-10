@@ -636,6 +636,18 @@ public partial class Main : Node3D
     // opt-out via --no-cockpit-life, and automatically off in fixed-camera capture/gate runs.
     private bool _cockpitLifeOptOut;
     private SpitfireCockpitMotionModel.PilotLifeState _cockpitLifeState;
+    private readonly CockpitCameraImpulseModel _cockpitImpulseModel = new();
+    private bool _cockpitImpulseSuppressed;
+    private CockpitCameraImpulseDemoMode _demoCockpitImpulseMode = CockpitCameraImpulseDemoMode.None;
+    private double _demoCockpitImpulseElapsed;
+    private bool _demoCockpitImpulseTouchdownFired;
+    private readonly int[] _cockpitImpulseLastSlotFired = new int[16];
+    private bool _cockpitImpulseWeaponInit;
+    private AirfieldProfileLibrary? _impulseAirfieldProfileLibrary;
+    private string? _impulseAirfieldProfileOverride;
+    private string? _impulseAirfieldSurfaceOverride;
+    private int _cachedImpulseAirfieldIndex = int.MinValue;
+    private GroundSurfaceKind _cachedImpulseGroundSurface = GroundSurfaceKind.UnpavedPsp;
     // Optional opt-in demo/capture flags (defaults-off; never affect normal flight or gates).
     private Controls? _demoControls;
     private bool _seedGearFlaps;
@@ -1540,6 +1552,8 @@ public partial class Main : Node3D
         }
         _demoStrafeImpactsMode = ReadUserOption("--demo-strafe-impacts");
         _demoDebriefMode = SortieDebriefModel.ParseDemoMode(ReadUserOption("--demo-debrief"));
+        _demoCockpitImpulseMode = CockpitCameraImpulseModel.ParseDemoMode(
+            ReadUserOption("--demo-cockpit-impulse"));
         if (SortieDebriefModel.DemoLocaleOverride(_demoDebriefMode) is { } demoDebriefLocale)
         {
             LocalizationService.SetLanguage(demoDebriefLocale);
@@ -2009,6 +2023,17 @@ public partial class Main : Node3D
         }
         BuildInGameMenu();
         SyncHeadTrackingConfig();
+        _cockpitImpulseSuppressed = _lockCockpitLook
+            || DisplayServer.GetName() == "headless"
+            || _takeoffTest || _missionTest || _strikeTest || _formationTest
+            || _gunnerTest || _destructionTest || _damageTest
+            || _structuresTest || _forestsTest || _traversalTest
+            || _warmupTest || _benchmarkMode || _perfBox
+            || _mapEditorSmoke
+            || _globeProfileFrames is not null
+            || HasUserFlag("--trim-test")
+            || ReadUserOption("--terrain-lod-capture") is not null
+            || ReadUserOption("--menu-shot") is not null;
         // Pre-build the types this sortie can show (opponents, bomber/formation, perf-box
         // escort) so the first real instance is a cache hit, not a mid-flight hitch. The
         // player's own type is already built by BuildAircraft. --no-warmup skips it.
@@ -2296,6 +2321,13 @@ public partial class Main : Node3D
         if (_demoAudioSequence is { } audioSeq && !_structuresTest)
         {
             playerControls = ApplyDemoAudioSequenceControls(audioSeq, playerControls, delta);
+        }
+
+        if (!_cockpitImpulseSuppressed
+            && _demoCockpitImpulseMode == CockpitCameraImpulseDemoMode.Recoil
+            && _tick >= 120)
+        {
+            playerControls = playerControls with { Fire = true };
         }
 
         if (_obstacles is StructureObstacleField obstacleField)
@@ -3747,6 +3779,13 @@ public partial class Main : Node3D
         }
         else
         {
+            if (_demoCockpitImpulseMode != CockpitCameraImpulseDemoMode.None)
+            {
+                CockpitCameraImpulseSample s = _cockpitImpulseModel.Current;
+                GD.Print(string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"[cockpit-impulse-demo] mode={_demoCockpitImpulseMode} active={s.Active} eye=({s.EyeOffsetRightM * 1000.0f:F2},{s.EyeOffsetUpM * 1000.0f:F2},{s.EyeOffsetFwdM * 1000.0f:F2})mm rot=({s.PitchOffsetDeg:F3},{s.RollOffsetDeg:F3},{s.YawOffsetDeg:F3})deg"));
+            }
             GD.Print($"Screenshot written to {path}");
         }
 
@@ -6768,6 +6807,12 @@ public partial class Main : Node3D
         _captionDeltaAccum = 0.0;
         _visualCaptionsPanel?.Reset();
         _pilotGVisionOverlay?.Reset();
+        _cockpitImpulseModel.Reset();
+        _cockpitImpulseWeaponInit = false;
+        Array.Clear(_cockpitImpulseLastSlotFired);
+        _demoCockpitImpulseElapsed = 0.0;
+        _demoCockpitImpulseTouchdownFired = false;
+        _cachedImpulseAirfieldIndex = int.MinValue;
         _sortieDebriefModel.Reset();
         _debriefPrevWeaponImpactSeq = 0;
         _debriefWeaponHits = 0;
@@ -9042,10 +9087,18 @@ public partial class Main : Node3D
 
         LoadingScreen.Step("Preparing airfields and skies");
         AirfieldProfileLibrary airfieldProfileLibrary = Airfield.LoadProfileLibrary();
+        string? airfieldProfileOpt = ReadUserOption("--airfield-profile");
+        string? airfieldSurfaceOpt = ReadUserOption("--airfield-surface");
         AirfieldSurfaceProfile defaultAirfieldProfile = airfieldProfileLibrary.Resolve(
             theatreId,
-            ReadUserOption("--airfield-profile"),
-            ReadUserOption("--airfield-surface"));
+            airfieldProfileOpt,
+            airfieldSurfaceOpt);
+        _impulseAirfieldProfileLibrary = airfieldProfileLibrary;
+        _impulseAirfieldProfileOverride = airfieldProfileOpt;
+        _impulseAirfieldSurfaceOverride = airfieldSurfaceOpt;
+        _cachedImpulseGroundSurface = WheelGroundFxModel.ClassifySurface(
+            defaultAirfieldProfile.Id, defaultAirfieldProfile.Surface, onAirfield: true);
+        _cachedImpulseAirfieldIndex = int.MinValue;
         GD.Print($"Airfield: {defaultAirfieldProfile.Id} ({defaultAirfieldProfile.Surface}), roster={resolvedAirfields.Length}");
         _airfields = new AirfieldStreamer(
             airfieldTerrain,
@@ -10537,6 +10590,7 @@ public partial class Main : Node3D
 
         if (_cameraMode == CameraMode.Top)
         {
+            StepCockpitCameraImpulse(delta, inCockpit: false);
             Vector3 target = SimBridge.ToGodot(_sim.State.Position, _renderOrigin);
             _camera.GlobalPosition = target + new Vector3(0.0f, 700.0f, 0.0f);
             _camera.LookAt(target, new Vector3(0.0f, 0.0f, -1.0f));
@@ -10545,6 +10599,7 @@ public partial class Main : Node3D
 
         if (_cameraMode == CameraMode.Flyby)
         {
+            StepCockpitCameraImpulse(delta, inCockpit: false);
             _aircraft.SetCockpitPanelOffset(Vector3.Zero);
             Vec3 acPos = _sim.State.Position;
             CinemaAircraftInput acInput = new(
@@ -10575,6 +10630,7 @@ public partial class Main : Node3D
 
         if (_cameraMode == CameraMode.Track)
         {
+            StepCockpitCameraImpulse(delta, inCockpit: false);
             _aircraft.SetCockpitPanelOffset(Vector3.Zero);
             Vec3 acPos = _sim.State.Position;
             CinemaAircraftInput acInput = new(
@@ -10767,10 +10823,31 @@ public partial class Main : Node3D
             {
                 look = look.Rotated(look.Z, totalRollRad);
             }
+
+            CockpitCameraImpulseSample impulse = StepCockpitCameraImpulse(delta, inCockpit: true);
+            if (impulse.Active)
+            {
+                eye += cockpitBasis.X * impulse.EyeOffsetRightM
+                    + cockpitBasis.Y * impulse.EyeOffsetUpM
+                    - cockpitBasis.Z * impulse.EyeOffsetFwdM;
+                if (impulse.YawOffsetDeg != 0.0f)
+                {
+                    look = look.Rotated(look.Y, Mathf.DegToRad(impulse.YawOffsetDeg));
+                }
+                if (impulse.PitchOffsetDeg != 0.0f)
+                {
+                    look = look.Rotated(look.X, Mathf.DegToRad(impulse.PitchOffsetDeg));
+                }
+                if (impulse.RollOffsetDeg != 0.0f)
+                {
+                    look = look.Rotated(look.Z, Mathf.DegToRad(impulse.RollOffsetDeg));
+                }
+            }
             _camera.GlobalTransform = new Transform3D(look, eye);
             return;
         }
 
+        StepCockpitCameraImpulse(delta, inCockpit: false);
         _aircraft.SetCockpitPanelOffset(Vector3.Zero);
 
         Vector3 position = SimBridge.ToGodot(_sim.State.Position, _renderOrigin);
@@ -10823,6 +10900,188 @@ public partial class Main : Node3D
 
         // Aim at the CoG so the aircraft stays centred at every orbit angle.
         _camera.LookAt(position, upHint);
+    }
+
+    private CockpitCameraImpulseSample StepCockpitCameraImpulse(double delta, bool inCockpit)
+    {
+        if (_sim is null)
+        {
+            return CockpitCameraImpulseSample.Zero;
+        }
+
+        bool lockedOrSuppressed = _cockpitImpulseSuppressed || _lockCockpitLook;
+        if (inCockpit
+            && !lockedOrSuppressed
+            && _demoCockpitImpulseMode != CockpitCameraImpulseDemoMode.None
+            && double.IsFinite(delta)
+            && delta > 0.0)
+        {
+            _demoCockpitImpulseElapsed += Math.Min(delta, 0.1);
+        }
+
+        WeaponSystem weapons = _sim.Weapons;
+        int slotCount = Math.Min(weapons.SlotCount, _cockpitImpulseLastSlotFired.Length);
+        int cumulativeRounds = 0;
+        double maxFiredCaliberMm = 0.0;
+        if (!_cockpitImpulseWeaponInit)
+        {
+            for (int s = 0; s < slotCount; s++)
+            {
+                int count = weapons.SlotFiredCount(s);
+                _cockpitImpulseLastSlotFired[s] = count;
+                cumulativeRounds += count;
+            }
+            _cockpitImpulseWeaponInit = true;
+        }
+        else
+        {
+            for (int s = 0; s < slotCount; s++)
+            {
+                int count = weapons.SlotFiredCount(s);
+                cumulativeRounds += count;
+                if (count > _cockpitImpulseLastSlotFired[s])
+                {
+                    WeaponDefinition w = weapons.SlotDefinition(s);
+                    double cal = CockpitCameraImpulseModel.InferCaliberMm(w.ProjectileMassKg, w.Damage);
+                    if (cal > maxFiredCaliberMm)
+                    {
+                        maxFiredCaliberMm = cal;
+                    }
+                }
+                _cockpitImpulseLastSlotFired[s] = count;
+            }
+        }
+
+        bool onGround = _sim.Telemetry.OnGround;
+        double vx = _sim.State.VelocityEnu.X;
+        double vy = _sim.State.VelocityEnu.Y;
+        double groundSpeedMs = DeterministicMath.Sqrt(vx * vx + vy * vy);
+        double verticalSpeedMs = _sim.State.VelocityEnu.Z;
+        double buffetIntensity = _sim.Telemetry.BuffetIntensity;
+        GroundSurfaceKind groundSurface = onGround
+            ? ResolveCockpitImpulseGroundSurface()
+            : _cachedImpulseGroundSurface;
+
+        if (!lockedOrSuppressed && inCockpit)
+        {
+            switch (_demoCockpitImpulseMode)
+            {
+                case CockpitCameraImpulseDemoMode.Cruise:
+                    onGround = false;
+                    buffetIntensity = 0.0;
+                    cumulativeRounds = 0;
+                    verticalSpeedMs = 0.0;
+                    break;
+                case CockpitCameraImpulseDemoMode.Buffet:
+                    onGround = false;
+                    buffetIntensity = Math.Max(buffetIntensity, 0.88);
+                    break;
+                case CockpitCameraImpulseDemoMode.Recoil:
+                    onGround = false;
+                    buffetIntensity = 0.0;
+                    if (maxFiredCaliberMm <= 0.0)
+                    {
+                        maxFiredCaliberMm = CockpitCameraImpulseModel.ReferenceCannonCaliberMm;
+                    }
+                    break;
+                case CockpitCameraImpulseDemoMode.Touchdown:
+                    // Hold an airborne approach state until ~70 ms before screenshot capture
+                    // (peak downward seat-suspension compression), then touch down crisply.
+                    double captureTimeSec = _screenshotTicks > 0 ? _screenshotTicks / 240.0 : 2.5;
+                    double triggerSec = Math.Max(0.4, captureTimeSec - 0.075);
+                    if (!_demoCockpitImpulseTouchdownFired && _demoCockpitImpulseElapsed < triggerSec)
+                    {
+                        onGround = false;
+                        verticalSpeedMs = -3.4;
+                    }
+                    else
+                    {
+                        _demoCockpitImpulseTouchdownFired = true;
+                        onGround = true;
+                        verticalSpeedMs = -3.4;
+                        groundSpeedMs = Math.Max(groundSpeedMs, 34.0);
+                    }
+                    break;
+            }
+        }
+
+        var input = new CockpitCameraImpulseInput(
+            DeltaSeconds: delta,
+            InCockpit: inCockpit,
+            LockedView: lockedOrSuppressed,
+            OnGround: onGround,
+            GroundSpeedMs: groundSpeedMs,
+            VerticalSpeedMs: verticalSpeedMs,
+            BuffetIntensity: buffetIntensity,
+            CumulativeRoundsFired: cumulativeRounds,
+            WeaponCaliberMm: maxFiredCaliberMm > 0.0
+                ? maxFiredCaliberMm
+                : CockpitCameraImpulseModel.ReferenceCannonCaliberMm,
+            GroundSurface: groundSurface);
+
+        return _cockpitImpulseModel.Step(in input);
+    }
+
+    private GroundSurfaceKind ResolveCockpitImpulseGroundSurface()
+    {
+        if (_ground is not AirfieldSurface airfieldSurface)
+        {
+            return _cachedImpulseGroundSurface;
+        }
+
+        IReadOnlyList<AirfieldPlacementSpec> airfields = airfieldSurface.Airfields;
+        double east = _sim.State.Position.X;
+        double north = _sim.State.Position.Y;
+        if (_globeFlight is { } globe)
+        {
+            (east, north) = globe.IntegrationLocalToGrid(east, north);
+        }
+
+        int matched = -1;
+        for (int i = 0; i < airfields.Count; i++)
+        {
+            AirfieldPlacementSpec spec = airfields[i];
+            double de = east - spec.CenterEast;
+            double dn = north - spec.CenterNorth;
+            if (Math.Abs(de) > spec.ClearBoundingHalfEast + 80.0
+                || Math.Abs(dn) > spec.ClearBoundingHalfNorth + 80.0)
+            {
+                continue;
+            }
+
+            double along = de * spec.FwdE + dn * spec.FwdN;
+            double across = de * spec.RightE + dn * spec.RightN;
+            if (Math.Abs(along) <= spec.LengthMeters * 0.5 + 110.0
+                && Math.Abs(across) <= spec.HalfWidthMeters + 140.0)
+            {
+                matched = i;
+                break;
+            }
+        }
+
+        if (matched == _cachedImpulseAirfieldIndex)
+        {
+            return _cachedImpulseGroundSurface;
+        }
+
+        _cachedImpulseAirfieldIndex = matched;
+        AirfieldProfileLibrary lib = _impulseAirfieldProfileLibrary ?? AirfieldProfileLibrary.Fallback;
+        if (matched >= 0)
+        {
+            AirfieldPlacementSpec spec = airfields[matched];
+            AirfieldSurfaceProfile profile = spec.IsDefault
+                ? lib.Resolve(null, _impulseAirfieldProfileOverride, _impulseAirfieldSurfaceOverride)
+                : lib.Resolve(null, profileOverride: spec.ProfileId, surfaceOverride: null);
+            _cachedImpulseGroundSurface = WheelGroundFxModel.ClassifySurface(
+                profile.Id, profile.Surface, onAirfield: true);
+        }
+        else
+        {
+            _cachedImpulseGroundSurface = WheelGroundFxModel.ClassifySurface(
+                _impulseAirfieldProfileOverride, AirfieldSurfaceType.Grass, onAirfield: false);
+        }
+
+        return _cachedImpulseGroundSurface;
     }
 
     private double SampleCinemaGroundHeight(double east, double north)
