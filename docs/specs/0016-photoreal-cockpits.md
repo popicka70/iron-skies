@@ -819,7 +819,7 @@ assembly; no lateral eye offset is justified and the eye remains x=0.
 
 | Type | Nominal eye (m) | Geometry basis |
 | --- | --- | --- |
-| P-51D-25 | −0.10, +0.748 | AN 01-60JE-1 panel/seat arrangement; cushion centre −0.351, K-14A aperture +0.690–0.801; dash and sight moved 0.18 m aft to close the original reach |
+| P-51D-25 | +0.08, +0.748 | AN 01-60JE-1 panel/seat arrangement; pilot station (seat, controls, panel, K-14A) moved 0.18 m forward under the bubble crown on 2026-12-10 (143 mm glass over the eye, was 82 mm); cushion centre −0.171, K-14A aperture +0.690–0.801; panel group 70 mm lower so the glare shield meets the windscreen base |
 | P-47D-25 | −0.16, +0.485 | AN 01-65BC-1A bubble arrangement; cushion centre −0.302, fitted N-9 aperture +0.446–0.533; the bow limits the upper line of sight |
 | Typhoon Mk Ib | −0.27, +0.660 | A.P.1804A seating arrangement with the shipped slider; cushion centre −0.420, RAF Mk II aperture +0.631–0.698; the aim ray clears the underside of the bow |
 | Tempest V | −0.18, +0.737 | A.P.2458C-P.N. fig. 1 and EJ693 cockpit structure; cushion centre −0.331, Mk II aperture +0.683–0.791 |
@@ -847,8 +847,15 @@ come from the sun, and the dials do not emit light.
 2. Bind actual pressure readings when the flight model exposes them.
 3. Continue fleet visual/texture work from the now-zero Spitfire geometry
    baseline; use the JSON centroids and inside-cockpit part crops rather than
-   visual confidence alone for any new cockpit. Bf 109, Fw 190, P-51D, P-47D,
-   Hawker and both Spitfires are closed at zero geometry defects.
+   visual confidence alone for any new cockpit. Bf 109, Fw 190, P-47D,
+   Hawker and both Spitfires are closed at zero geometry defects. The P-51D is
+   not: after the LOD0 rebuild its gate scored 89 on `main` (66 with the hull
+   config corrected on 2026-12-10, 68 after the pilot-station fix).
+4. P-51D-25 exterior/cockpit hood match: trim the exterior `CanopyHoodFrame`
+   skirt (z ≈ sill → 0.47–0.59 m) to a slim lower frame so the exterior bubble
+   matches the cockpit `HoodPane`, which now runs to sill + 34 mm. Then close the
+   remaining P-51D gate defects: the stale floating/skin set from the LOD0 rebuild
+   and the panel-normal measurement (52.9° on `main`).
 
 ## Changelog
 
@@ -991,3 +998,21 @@ come from the sun, and the dials do not emit light.
   within `<= +0.15 ms`. Visual proofs saved in `docs/media/cockpits/night-lighting/`
   (`01-spitfire-mk9-night.jpg`, `02-bf110-g4-night.jpg`, `03-p51d-25-night.jpg`,
   `04-lancaster-b1-night.jpg`).
+- 2026-12-10 — P-51D-25 pilot-review fix (`feature/p51d-cockpit-dash-and-canopy`). (1) Dashboard
+  "way too high": the eye (y −0.10) sat in the tapering rear of the bubble, 82 mm under the
+  glass, with the dash pulled 0.18 m aft to meet it; the coaming (z 0.672) hid the windscreen
+  base (4.4° below the eye) and the nose deck (5.7°). The whole pilot station moves 0.18 m
+  forward (eye y +0.08, Godot aft −0.08 in `Main.cs`, `FighterCockpit.cs`,
+  `SpitfireCockpitMotionModel.cs`) and the panel group 70 mm down. The coaming is now
+  0.602 m, level with the 0.600 m windscreen base (11° below the eye), and the reflector stays on the
+  eye line on a taller pedestal. (2) "Bars" on the lower canopy: `HoodPane` stopped
+  120–160 mm above the sill with the rail and slide track on its edge and open air below. The
+  glass now follows the exterior frame skirt to sill + 34 mm onto one slim lower frame; the
+  mid-glass track is removed. Gate (`cockpit_geometry.toml` hull now includes the rebuilt
+  `CanopyHoodGlass`/`CanopyHoodFrame`, which the stale config omitted; `main` scored 89 with the
+  old config): `main` 66 → 68
+  authored-part defects. Fixed: head clearance (67 mm), eye encroachment, rail depth ×2,
+  headrest. New: `HoodPane` 105 mm below the exterior glass edge (the exterior
+  `CanopyHoodFrame` skirt is still opaque there; trimming it is exterior work) and
+  below-hull viewpoint hits (five parts) of the same class as the stick and pushrods. Proof:
+  `docs/media/cockpits/p51d-25-fix/` (matched before/after, 1280×720).

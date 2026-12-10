@@ -526,7 +526,7 @@ public static class SpitfireCockpitMotionModel
     public static (float X, float Y, float Z) GetHeroPilotEyeDatum(string? aircraftId) =>
         aircraftId switch
         {
-            "p51d-25" => (0.0f, 0.748f, 0.10f),
+            "p51d-25" => (0.0f, 0.748f, -0.08f),
             "p47d-25" => (0.0f, 0.485f, 0.16f),
             "typhoon-1b" => (0.0f, 0.660f, 0.27f),
             "tempest-v" => (0.0f, 0.737f, 0.18f),
