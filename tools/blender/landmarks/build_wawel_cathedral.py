@@ -56,10 +56,10 @@ def make_materials():
         "brick_dark": material("WawelCatBrickDark", (0.17, 0.058, 0.038), 0.93),
         "slate": material("WawelCatSlate", (0.10, 0.115, 0.13), 0.74),
         "shingle": material("WawelCatShingle", (0.135, 0.105, 0.082), 0.86),
-        "copper": material("WawelCatCopper", (0.075, 0.25, 0.185), 0.46, metallic=0.40),
-        "copper_dark": material("WawelCatCopperDark", (0.055, 0.17, 0.13), 0.54, metallic=0.32),
-        # Gleaming gilded gold for the Sigismund Chapel dome
-        "gold": material("SigismundGiltGold", (0.80, 0.58, 0.13), 0.22, metallic=0.90),
+        "copper": material("WawelCatCopper", (0.072, 0.235, 0.175), 0.48, metallic=0.38),
+        "copper_dark": material("WawelCatCopperDark", (0.052, 0.16, 0.122), 0.56, metallic=0.30),
+        # Muted warm gilt (weathered Renaissance leaf over copper), max 0.40 linear
+        "gold": material("SigismundGiltGold", (0.40, 0.285, 0.075), 0.34, metallic=0.78),
         # Dark green patina of the Vasa Chapel dome
         "patina": material("VasaPatinaGreen", (0.075, 0.185, 0.135), 0.50, metallic=0.34),
         "timber": material("WawelCatTimber", (0.105, 0.066, 0.045), 0.93),
@@ -77,6 +77,43 @@ def _quad_prism(m, quad, cx, cy, n0, n1, nx, ny, tx, ty, mat):
 def _face_box(m, cx, cy, u0, u1, z0, z1, nx, ny, tx, ty, mat, *, n0=0.0, n1=0.28):
     _quad_prism(m, [(u0, z0), (u1, z0), (u1, z1), (u0, z1)],
                 cx, cy, n0, n1, nx, ny, tx, ty, mat)
+
+
+def _courses(m, axis, plane, a0, a1, zs, mat, *, thick=0.10, h=0.16):
+    """Proud brick course strips along an axis-aligned wall face."""
+    for z in zs:
+        if axis == "x":
+            m.beam((a0, plane, z), (a1, plane, z), thick, mat, depth=h)
+        else:
+            m.beam((plane, a0, z), (plane, a1, z), thick, mat, depth=h)
+
+
+def _corbelett(m, axis, plane, a0, a1, z, mat, *, step=1.6, size=0.34):
+    """Corbel table of small dressed blocks under an eave."""
+    n = max(2, int(abs(a1 - a0) / step))
+    for i in range(n):
+        t = a0 + (a1 - a0) * (i + 0.5) / n
+        if axis == "x":
+            m.block(t, plane, z, size * 0.8, size, size, mat)
+        else:
+            m.block(plane, t, z, size, size * 0.8, size, mat)
+
+
+def _quoins_face(m, axis, plane, a0, a1, z0, z1, mat, *, step=0.9):
+    """Alternating dressed corner stones down a vertical arris."""
+    z = z0
+    i = 0
+    while z < z1:
+        h = min(step, z1 - z)
+        w = 0.75 if i % 2 == 0 else 0.55
+        if axis == "x":
+            m.block(a0, plane, z, w, w, h, mat)
+            m.block(a1, plane, z, w, w, h, mat)
+        else:
+            m.block(plane, a0, z, w, w, h, mat)
+            m.block(plane, a1, z, w, w, h, mat)
+        z += step
+        i += 1
 
 
 def _arch_opening(m, cx, cy, z0, w, h, nx, ny, mat_void, lod, *, off=0.06):
@@ -292,6 +329,24 @@ def add_chapel_dome(m, cx, cy, z0, size_xy, wall_h, drum_h, dome_h,
                 ppy = py + ty * u
                 section(m, ppx, ppy, [(5.0, 0.40), (5.18, 0.46), (5.55, 0.40)],
                         wall_mat, 8, math.pi / 8)
+    # Limestone balustrade ring on the chapel cornice (Renaissance attic)
+    if lod < 2:
+        hs = size_xy / 2.0 + 0.45
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                for k in range(5):
+                    t = (k + 0.5) / 5
+                    if sx == -1 or sy == -1:
+                        px = cx + sx * hs
+                        py = cy + sy * (size_xy / 2.0) * (2 * t - 1)
+                        m.block(px, py, wall_h - 0.05, 0.22, 0.22, 0.62, wall_mat)
+                    if sy == -1 or sx == -1:
+                        px = cx + sx * (size_xy / 2.0) * (2 * t - 1)
+                        py = cy + sy * hs
+                        m.block(px, py, wall_h - 0.05, 0.22, 0.22, 0.62, wall_mat)
+            m.block(cx + sx * hs, cy, wall_h + 0.57, 0.26, size_xy + 0.9, 0.18, wall_mat)
+            m.block(cx, cy + sx * hs, wall_h + 0.57, size_xy + 0.9, 0.26, 0.18, wall_mat)
+
     # Octagonal sandstone drum with pilasters and oculus windows
     drum_r = size_xy * 0.44
     z_drum = wall_h + 0.2
@@ -341,12 +396,19 @@ def add_chapel_dome(m, cx, cy, z0, size_xy, wall_h, drum_h, dome_h,
                     for dz, rr in prof]
             for p, q in zip(path, path[1:]):
                 m.beam(p, q, 0.13 if lod == 0 else 0.17, lantern_mat, depth=0.12, sides=4)
-    # Lantern & finial cross
-    z_lan = z_dome + dome_h - 0.15
+    # Neck ring seated in the dome cap, lantern stage and finial cross. The
+    # neck starts below the cap top and the finial starts inside the cap, so
+    # the lantern is one welded solid at every LOD.
+    z_cap = z_dome + dome_h
     lan_r = r_base * 0.28
-    lan_h = dome_h * 0.58
-    section(m, cx, cy, [(z_lan, lan_r + 0.10), (z_lan + 0.25, lan_r + 0.16),
-                        (z_lan + lan_h - 0.25, lan_r), (z_lan + lan_h, lan_r + 0.10)],
+    neck = [(z_cap - 0.85, lan_r * 0.92), (z_cap - 0.55, lan_r * 0.86),
+            (z_cap + 0.10, lan_r * 0.80), (z_cap + 0.35, lan_r * 0.80)]
+    section(m, cx, cy, neck, dome_mat if gilded_lantern else wall_mat,
+            8, math.pi / 8)
+    z_lan = z_cap + 0.35
+    lan_h = max(1.2, dome_h * 0.58 - 0.5)
+    section(m, cx, cy, [(z_lan, lan_r + 0.06), (z_lan + 0.25, lan_r + 0.12),
+                        (z_lan + lan_h - 0.25, lan_r), (z_lan + lan_h, lan_r + 0.08)],
             dome_mat if gilded_lantern else wall_mat, 8, math.pi / 8)
     if lod < 2:
         for k in range(8):
@@ -357,9 +419,12 @@ def add_chapel_dome(m, cx, cy, z0, size_xy, wall_h, drum_h, dome_h,
     add_smooth_revolve(m, cx, cy, z_lan + lan_h, [
         (0.0, lan_r * 1.12), (0.6, lan_r * 0.88), (1.3, lan_r * 0.34), (1.8, 0.08),
     ], dome_mat, (14, 10, 6)[lod])
-    z_top = z_lan + lan_h + 1.75
-    m.beam((cx, cy, z_top), (cx, cy, z_top + 2.3), 0.14, lantern_mat, sides=4, end_width=0.06)
-    m.beam((cx - 0.55, cy, z_top + 1.6), (cx + 0.55, cy, z_top + 1.6), 0.12, lantern_mat, sides=4)
+    # Finial starts inside the cap and keeps the previous chapel apex.
+    z_top = z_lan + lan_h + 1.05
+    m.beam((cx, cy, z_top), (cx, cy, z_top + 3.0), 0.14, lantern_mat, sides=4,
+           end_width=0.06)
+    m.beam((cx - 0.55, cy, z_top + 1.95), (cx + 0.55, cy, z_top + 1.95), 0.12,
+           lantern_mat, sides=4)
 
 
 def _nave_buttress(m, bx, by, sy, stone, brick, lod):
@@ -405,6 +470,18 @@ def build(m, lod):
     # roof seams and copper ridge cresting
     _roof_seams(m, -33.3, 22.6, -1.3, 18.3, 28.8, 8.5, copper_dark, lod)
     _ridge_crest(m, -33.3, 22.6, -1.3, 28.8, copper, lod)
+
+    # Proud brick course bands and a limestone corbel table give the long
+    # Gothic walls their coursed, layered read (Wave 43W).
+    if lod == 0:
+        for yface, sgn in ((-9.5, -1), (6.9, 1)):
+            _courses(m, "x", yface + sgn * 0.02, -32.6, 22.0,
+                     (3.6, 7.2, 11.0, 14.6, 17.0), brick_dark,
+                     thick=0.12, h=0.18)
+            _corbelett(m, "x", yface + sgn * 0.08, -32.6, 22.0,
+                       18.05, stone, step=2.2)
+            _courses(m, "x", yface + sgn * 0.02, -32.6, 22.0,
+                     (1.45,), sand, thick=0.16, h=0.28)
 
     # Tall red-brick Gothic West Front Gable (x = -33.6, visible in all views)
     m.block(-33.4, -1.3, 17.5, 1.4, 16.4, 11.8, brick, top=(1.4, 0.8))
@@ -457,7 +534,7 @@ def build(m, lod):
     # --- 3. Lower Ambulatory, Eastern & Side Chapels (exact OSM way/85151350 plan) ---
     # Eastern ambulatory & behind-choir chapels (x=+22..+39.5, y=-17.5..+14.8)
     m.block(28.5, -1.5, BASE, 13.0, 31.5, -BASE + 13.0, stone)
-    m.block(28.5, -1.5, 1.0, 13.2, 31.7, 9.2, brick)
+    m.block(28.5, -1.5, 1.0, 13.2, 31.7, 10.2, brick)
     add_gable_prism(m, 22.0, 34.8, -1.5, 11.2, 31.8, 4.8, slate)
     # East axial chapel projecting to x = +40.4
     m.block(36.8, -1.2, BASE, 7.2, 11.2, -BASE + 10.5, stone)
@@ -484,7 +561,7 @@ def build(m, lod):
 
     # North aisle & chapels (x=-31.5..+21.0, y=+7.0..+18.5)
     m.block(-5.5, 12.8, BASE, 52.5, 11.5, -BASE + 13.0, stone)
-    m.block(-5.5, 12.8, 1.0, 52.7, 11.7, 9.2, brick)
+    m.block(-5.5, 12.8, 1.0, 52.7, 11.7, 9.6, brick)
     add_gable_prism(m, -31.5, 20.8, 12.8, 10.6, 11.6, 3.6, slate)
     if lod < 2:
         for wx in (-15.0, -8.5, -2.0, 4.5, 11.0, 17.5):
@@ -505,11 +582,28 @@ def build(m, lod):
     m.block(-36.2, 7.6, BASE, 8.5, 11.0, -BASE + 10.8, stone)
     m.block(-36.2, 7.6, -2.2, 8.8, 11.3, 0.55, brick)
     add_gable_prism(m, -40.4, -31.8, 7.6, 10.8, 11.2, 3.5, slate)
+    if lod == 0:
+        for wy, z0, h in ((-10.2, 3.4, 4.6), (-5.6, 3.4, 4.6)):
+            _pointed_opening(m, -40.48, wy, z0, 1.5, h, -1, 0, dark, lod, off=0.04)
+            _pointed_frame(m, -40.48, wy, z0, 1.5, h, -1, 0, stone, lod,
+                           off=0.06, t=0.18)
+        _quoins_face(m, "y", -40.42, -14.2, 13.1, 1.0, 10.6, stone)
+        for wz, h in ((5.0, 4.4), (9.0, 2.6)):
+            _pointed_opening(m, -36.2, 13.12, wz, 1.3, h, 0, 1, dark, lod,
+                             off=0.04)
+            _pointed_frame(m, -36.2, 13.12, wz, 1.3, h, 0, 1, stone, lod,
+                           off=0.06, t=0.16)
+
     # West entry porch connecting the two west chapels
     m.block(-34.2, 0.2, BASE, 3.2, 5.2, -BASE + 7.5, stone)
     if lod < 2:
         _pointed_opening(m, -35.85, 0.2, 1.0, 2.4, 5.6, -1, 0, dark, lod, off=0.04)
         _pointed_frame(m, -35.85, 0.2, 1.0, 2.4, 5.6, -1, 0, stone, lod, off=0.06, t=0.24)
+
+    # Flat slate decks at the wall head close the slots where the crossing
+    # chapel/ambulatory roofs meet (they show as black wedges from above).
+    m.block(18.0, -14.2, 10.92, 29.2, 9.9, 0.16, slate)
+    m.block(28.3, -1.5, 11.10, 12.8, 31.4, 0.16, slate)
 
     # --- 4. ICONIC SOUTH ROYAL CHAPELS: VASA + GILDED SIGISMUND CHAPEL ---
     # 4a. Vasa Chapel (Kaplica Wazow, x=-14.4, y=-15.4) — patinated green dome
@@ -534,6 +628,15 @@ def build(m, lod):
             for sy in (-1, 1):
                 m.block(cx + sx * 5.7, cy + sy * 5.2, BASE, 0.85, 0.85,
                         29.0, brick, top=(0.55, 0.55))
+    if lod == 0:
+        for xface, sgn in ((cx - 6.1, -1), (cx + 6.1, 1)):
+            _courses(m, "y", xface, cy - 5.6, cy + 5.6, (17.0, 24.0),
+                     brick_dark, thick=0.12, h=0.16)
+            _corbelett(m, "y", xface + sgn * 0.06, cy - 5.6, cy + 5.6,
+                       30.6, stone, step=1.5, size=0.30)
+        for xface in (cx - 6.1, cx + 6.1):
+            _quoins_face(m, "y", xface, cy - 5.5, cy + 5.5, 15.0, 30.4, stone)
+
     # Upper Baroque clock stage (32.1 .. 41.5 m)
     m.block(cx, cy, 32.1, 10.4, 10.0, 9.4, stone)
     m.block(cx, cy, 41.3, 11.4, 11.0, 1.0, stone)
@@ -544,7 +647,13 @@ def build(m, lod):
             px, py = cx + dx, cy + dy
             tx, ty = -ny, nx
             section(m, px + nx * 0.10, py + ny * 0.10,
-                    [(34.2, 1.55), (34.55, 1.62), (35.9, 1.55)], dark, 12,
+                    [(34.2, 1.55), (34.55, 1.62), (35.9, 1.55)], stone, 12,
+                    math.atan2(ny, nx))
+            section(m, px + nx * 0.14, py + ny * 0.14,
+                    [(34.12, 1.58), (34.20, 1.68), (34.30, 1.58)], dark, 12,
+                    math.atan2(ny, nx))
+            section(m, px + nx * 0.14, py + ny * 0.14,
+                    [(35.80, 1.58), (35.90, 1.68), (35.98, 1.58)], dark, 12,
                     math.atan2(ny, nx))
             section(m, px + nx * 0.16, py + ny * 0.16,
                     [(35.9, 1.72), (36.10, 1.62)], stone, 12,
@@ -570,7 +679,7 @@ def build(m, lod):
                                 (42.3 + dz, rr * 1.05),
                                 (42.3 + dz + 0.10, rr * 0.99)],
                     copper_dark, 16, math.pi / 16)
-    m.beam((cx, cy, 62.5), (cx, cy, 65.5), 0.16, gold, sides=4, end_width=0.05)
+    m.beam((cx, cy, 61.9), (cx, cy, 65.5), 0.16, gold, sides=4, end_width=0.05)
 
     # 5b. Silver Bells' Tower (Wieza Srebrnych Dzwonow, SW corner, x=-23.5, y=-13.5, ~39 m)
     sx, sy = -23.5, -13.5
@@ -650,7 +759,7 @@ def build(m, lod):
     ]
     add_smooth_revolve(m, zx, zy, 31.2, cupola, copper, (18, 12, 8)[lod])
     _helmet_ribs(m, zx, zy, 31.2, cupola, (18, 12, 8)[lod], 8, copper_dark, lod)
-    m.beam((zx, zy, 48.2), (zx, zy, 50.5), 0.15, gold, sides=4, end_width=0.05)
+    m.beam((zx, zy, 47.5), (zx, zy, 50.5), 0.15, gold, sides=4, end_width=0.05)
 
 
 if __name__ == "__main__":
