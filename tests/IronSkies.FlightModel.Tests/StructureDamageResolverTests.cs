@@ -805,7 +805,10 @@ public sealed class StructureDamageResolverTests
             {
                 resolver.CurrentTick = (uint)tick;
                 bool release = tick == 100 || tick == 160 || tick == 220 || tick == 280;
-                bomber.Step(new Controls(Throttle: 0.75, GearDown: 0.0, Release: release), Dt);
+                // After releasing the stick (last bomb at tick 280), hold gentle pitch
+                // so the untrimmed bomber clears FlatGround under realistic terrain crash rules.
+                double postReleaseElevator = tick > 320 ? 0.18 : 0.0;
+                bomber.Step(new Controls(Throttle: 0.75, Elevator: postReleaseElevator, GearDown: 0.0, Release: release), Dt);
                 detonations += bomber.Stores.DetonationCount;
                 state.StepFire((uint)tick);
             }
