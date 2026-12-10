@@ -404,6 +404,21 @@ internal sealed class FighterCockpit
         mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
     }
 
+    public void SyncAtmosphere() =>
+        _lightingRig.Update(World.SkyAtmosphereModel.Current.SunElevationDegrees);
+
+    public void UpdateShowcaseIndicators(double gearPosition, double flapPosition)
+    {
+        _gearUp.EmissionEnabled = gearPosition <= 0.005;
+        _gearDown.EmissionEnabled = gearPosition >= 0.995;
+        if (_fit == Fit.Fw190 && _flapLamps.Length >= 3)
+        {
+            _flapLamps[0].EmissionEnabled = flapPosition <= 0.005;
+            _flapLamps[1].EmissionEnabled = Math.Abs(flapPosition - 0.20) <= 0.02;
+            _flapLamps[2].EmissionEnabled = flapPosition >= 0.995;
+        }
+    }
+
     public void UpdateFrom(AircraftSimulator sim, double delta, Controls controls, double? trueHeadingDegrees)
     {
         // Avoid resending instrument transforms to the renderer on every uncapped frame.
