@@ -147,7 +147,7 @@ def ruined_wall(m, a, b, z_brick, mats, *, lod=0, seed=0, thick=2.0,
             (a[0] + nx * thick * .5, a[1] + ny * thick * .5)]
     plan_prism(m, core, BASE, top, mats["fieldstone"], bottom=False)
     f_out = face(a[0] + nx * thick * .5, a[1] + ny * thick * .5, 0, nx, ny)
-    f_in = face(a[0] - nx * thick * .5, a[1] - ny * thick * .5, 0, -nx, -ny)
+    f_in = face(b[0] - nx * thick * .5, b[1] - ny * thick * .5, 0, -nx, -ny)
     # Proud fieldstone courses on both faces, brick banding above.
     if stones and lod == 0 and length > .8:
         off = .05 * (seed % 3)
