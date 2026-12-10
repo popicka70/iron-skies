@@ -23,6 +23,9 @@ namespace IronSkies.Game;
 ///       --gallery-demo --keep-ui --gallery-shot shot.png
 ///   godot --path game -- --gallery --gallery-aircraft bf110-g4 --gallery-cockpit \
 ///       --gallery-time night --gallery-shot shot.png
+///   godot --path game -- --gallery --gallery-aircraft p51d-25 --gallery-target -4.4,0,0.3 \
+///       --gallery-yaw 200 --gallery-pitch 25 --gallery-distance 4 --gallery-aileron 1 \
+///       --gallery-shot aileron.png   (control-surface close-up, stick full right)
 /// </summary>
 public sealed partial class Gallery : Node3D
 {
@@ -138,6 +141,8 @@ public sealed partial class Gallery : Node3D
     private GalleryTimePreset _timePreset = GalleryTimePreset.Midday;
     private bool _cockpitMode;
     private bool _demoMode;
+    private Vector3 _targetOffset = Vector3.Zero;
+    private double? _forcedAileron;
     private bool _flapsExtended;
     private bool _gearRetracted;
     private double _flapPosition;
@@ -161,6 +166,14 @@ public sealed partial class Gallery : Node3D
         _timePreset = GalleryShowcaseModel.ParseTimePresetOrDefault(ReadOption("--gallery-time"));
         _cockpitMode = HasFlag("--gallery-cockpit");
         _demoMode = HasFlag("--gallery-demo");
+        _targetOffset = ParseVector3Option("--gallery-target") ?? Vector3.Zero;
+        _forcedAileron = double.TryParse(
+            ReadOption("--gallery-aileron"),
+            System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture,
+            out double forcedAileron)
+            ? Math.Clamp(forcedAileron, -1.0, 1.0)
+            : null;
 
         BuildEnvironment();
         BuildGround();
@@ -1530,7 +1543,7 @@ public sealed partial class Gallery : Node3D
 
         float yaw = Mathf.DegToRad(_yawDeg);
         float pitch = Mathf.DegToRad(_pitchDeg);
-        Vector3 target = new(0.0f, _targetHeight, 0.0f);
+        Vector3 target = new(_targetOffset.X, _targetHeight + _targetOffset.Y, _targetOffset.Z);
         Vector3 offset = new(
             Mathf.Sin(yaw) * Mathf.Cos(pitch),
             Mathf.Sin(pitch),
@@ -1661,6 +1674,24 @@ public sealed partial class Gallery : Node3D
                     await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                     await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 }
+                else if (_forcedAileron is double stick && _visual is not null)
+                {
+                    // Control-surface review pose (--gallery-aileron): engine off, only
+                    // the ailerons deflected, so hinge fit can be checked in-engine.
+                    _visual.UpdateShowcaseExternal(
+                        rpm: 0.0,
+                        flapPosition: _flapPosition,
+                        gearPosition: _gearPosition,
+                        elevator: 0.0,
+                        aileron: stick,
+                        rudder: 0.0,
+                        radiator: 0.0,
+                        throttle: 0.0,
+                        delta: 1.0 / 60.0);
+                    UpdateCamera();
+                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                }
                 else if (_cockpitMode && _visual is not null)
                 {
                     _visual.SyncCockpitAtmosphere();
@@ -1727,6 +1758,30 @@ public sealed partial class Gallery : Node3D
         }
 
         return null;
+    }
+
+    /// <summary>Parses an <c>x,y,z</c> option (invariant culture, metres) or returns null.</summary>
+    private static Vector3? ParseVector3Option(string name)
+    {
+        string? raw = ReadOption(name);
+        if (raw is null)
+        {
+            return null;
+        }
+
+        string[] parts = raw.Split(',');
+        if (parts.Length != 3)
+        {
+            return null;
+        }
+
+        var culture = System.Globalization.CultureInfo.InvariantCulture;
+        var style = System.Globalization.NumberStyles.Float;
+        return float.TryParse(parts[0], style, culture, out float x)
+            && float.TryParse(parts[1], style, culture, out float y)
+            && float.TryParse(parts[2], style, culture, out float z)
+                ? new Vector3(x, y, z)
+                : null;
     }
 
     private static bool HasFlag(string name)

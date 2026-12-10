@@ -265,6 +265,10 @@ Frame rules:
   `PropellerL/R`), `AileronL/R`, `FlapL/R`, `ElevatorL/R`, `Rudder`,
   `GearMainL/R`, `GearTail`, `Canopy` (tier A), `CockpitInterior` (tier A),
   `DamageSmokeAnchor`, `FuselageCenter`.
+- Ailerons (and other trailing-edge surfaces cut from a wing): build them with
+  `hinged_surface.rebuild_trailing_surface()` from the uncut wing, put the
+  printed hinge axis into the runtime kinematics, and run
+  `tools/blender/audit_control_surfaces.py` (lesson 72).
 
 **Fast shape loop:** `AIRCRAFT_FAST=1 blender --background --threads 6 --python
 tools/blender/build_<id>.py` skips the atlas and bakes. Score the unbaked GLB,
@@ -1346,6 +1350,34 @@ is **31 MB**.
     erased. A high side IoU (0.936) did not excuse the top; the round-3 fix
     cleaned the authentic PD P-38L GA plan and re-lofted to both views, passing
     at 0.935 top / 0.972 side. Do not shrink the real tailplane to a sketch.
+
+72. **An aileron turns about one straight hinge: build it with
+    `hinged_surface.py`, check it with `audit_control_surfaces.py`.** The pilot
+    report "the ailerons have the wrong shape" (Spitfire, P-38, Mustang) came from
+    four different defects the fleet audit found: (a) `_bisect_split` hinge planes
+    with a mirrored sweep sign (left normal `(-k, 1, 0)` where the trailing edge
+    needs `(+k, 1, 0)`) cut the Tempest, Typhoon and Mosquito ailerons *and* flaps
+    into full-chord wedges running out to a point; (b) the P-38J aileron was a
+    6-point shell laid 4 mm over an uncut wing, so the wing skin poked through at
+    neutral and its trailing edge stayed behind when the aileron moved; (c) source
+    meshes cut at a constant fraction of a curved chord (MH434 Spitfire: leading
+    edge bowed 73 mm over 2.28 m, then collapse-decimated to 14 %, 93 non-manifold
+    edges) or as a plain slab with flat slanted cut faces and subsurf-rounded
+    corners (lp41 P-51D); (d) runtime hinge axes ahead of the leading edge, skewed
+    up to 1.7° or 40–80 mm above the nose on 18 types. Rules: one straight hinge
+    line per surface; the nose is a round arc centred on the axis; the static skins
+    end one gap (8 mm) ahead of the axis and the notch is closed (cove liner, spar,
+    end ribs) so a deflected surface never shows a hollow wing; the node origin
+    lies on the axis and the runtime `H(axis)` is the builder's fitted axis with
+    pivot 0. `rebuild_trailing_surface()` does all of this from the *uncut* wing
+    (plus the old surface) envelope; pass `line_is_axis` when the drawing gives the
+    hinge/gap line, `envelope_min_nz` + `te_fit_degree` when the source has slanted
+    cut faces or rounded corners. Run
+    `blender -b --python tools/blender/audit_control_surfaces.py -- [--aircraft id]`
+    after every wing change: `overlay` must be 0, `hinge_bow_mm` small, the runtime
+    axis 0..r mm behind the leading edge (`axis_le_mm`) with `axis_z_mm` near 0;
+    for a type whose geometry is fine it prints the fitted `suggest_H` to copy into
+    `FleetExteriorKinematicsModel.cs`.
 
 ---
 

@@ -67,6 +67,7 @@ from aircraft_paint import (  # noqa: E402
     bake_atlas_ao,
     textured_objects,
 )
+from hinged_surface import rebuild_trailing_surface, section_leading_edges  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Authoritative dimensions & frame constants
@@ -382,6 +383,50 @@ def slice_fuselage(
     bpy.data.objects.remove(donor, do_unlink=True)
     bpy.data.objects.remove(fuselage_obj, do_unlink=True)
     return front, center, rear
+
+
+def rebuild_mh434_ailerons(
+    wing_obj: bpy.types.Object,
+    wing_isls: list[dict],
+    ail_isls_l: list[dict],
+    ail_isls_r: list[dict],
+    collection: bpy.types.Collection,
+    mat: bpy.types.Material,
+) -> tuple[list[bpy.types.Object], dict]:
+    """Replace MH434's aileron islands with straight-hinged ailerons (Mk IX and Mk XIV).
+
+    MH434 cuts its ailerons at a constant fraction of the elliptical chord, so their
+    leading edge bows 73 mm aft of a straight line over 2.28 m; the islands were also
+    collapse-decimated to 14 % (93 non-manifold edges). A rigid aileron turns about a
+    straight hinge, so the bowed nose dipped into the wing at mid-span and stood out
+    at the ends whenever it deflected. The real Spitfire aileron has a straight hinge
+    line and an elliptical trailing edge, so the new leading edge is the straight line
+    through MH434's root and tip leading edges (the original bows aft of it), and the
+    surface is re-lofted from the undecimated wing + aileron envelope.
+    """
+    env_wing = make_mesh_from_islands("EnvWing", wing_isls, collection, None, split_angle_deg=180.0)
+    coves: list[bpy.types.Object] = []
+    results: dict = {}
+    for suffix, side, isls in (("L", -1.0, ail_isls_l), ("R", 1.0, ail_isls_r)):
+        env_ail = make_mesh_from_islands(f"EnvAileron{suffix}", isls, collection, None, split_angle_deg=180.0)
+        xs_abs = [abs(p.x) for isl in isls for p in isl["coords"]]
+        x_root, x_tip = min(xs_abs), max(xs_abs)
+        # Leading edge at 4 % / 96 % of the span (clear of the rounded end caps), extended.
+        s0 = x_root + 0.04 * (x_tip - x_root)
+        s1 = x_root + 0.96 * (x_tip - x_root)
+        le0, le1 = section_leading_edges([env_ail], [side * s0, side * s1])
+        slope = (le1 - le0) / (s1 - s0)
+        res = rebuild_trailing_surface(
+            f"Aileron{suffix}", side, x_root, x_tip,
+            le0 + slope * (x_root - s0), le0 + slope * (x_tip - s0),
+            [wing_obj], [env_wing, env_ail], collection, mat,
+            cove_name=f"WingCove{suffix}", n_span=14, n_chord=9,
+        )
+        coves.append(res.cove)
+        results[suffix] = res
+        bpy.data.objects.remove(env_ail, do_unlink=True)
+    bpy.data.objects.remove(env_wing, do_unlink=True)
+    return coves, results
 
 
 # ---------------------------------------------------------------------------
@@ -1503,8 +1548,6 @@ def main() -> None:
 
     _, flap_upper_l, flap_bay_l = build_split_flap("L", -1.0, am_grp["flap_l"], 0.14)
     _, flap_upper_r, flap_bay_r = build_split_flap("R", 1.0, am_grp["flap_r"], 0.14)
-    build_hinged_surface("AileronL", am_grp["aileron_l"], 0.14, "wing_le")
-    build_hinged_surface("AileronR", am_grp["aileron_r"], 0.14, "wing_le")
     build_hinged_surface("ElevatorL", am_grp["elevator_l"], 0.14, "tail_le")
     build_hinged_surface("ElevatorR", am_grp["elevator_r"], 0.14, "tail_le")
     build_hinged_surface("Rudder", am_grp["rudder"], 0.20, "rudder")
@@ -1529,8 +1572,12 @@ def main() -> None:
     # --- Static painted airframe (joined into ExteriorStatic, slot 0 = airframe) ---
     wing_obj = make_mesh_from_islands("Wing", am_grp["wings"], exterior, mats["airframe"], decimate_ratio=0.148, split_angle_deg=28.0)
     well_hw_parts = carve_and_build_wheel_wells(wing_obj, mats, exterior)
+    aileron_coves, _ = rebuild_mh434_ailerons(
+        wing_obj, am_grp["wings"], am_grp["aileron_l"], am_grp["aileron_r"], exterior, mats["airframe"]
+    )
     static_painted = [
         wing_obj,
+        *aileron_coves,
         flap_upper_l,
         flap_upper_r,
         make_mesh_from_islands("Tailplane", am_grp["tailplane"], exterior, mats["airframe"], decimate_ratio=0.11, split_angle_deg=28.0),

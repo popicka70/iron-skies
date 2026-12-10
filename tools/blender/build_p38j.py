@@ -66,6 +66,7 @@ from aircraft_common import (  # noqa: E402
     tube_from_points,
     uv_unwrap_all,
 )
+from hinged_surface import rebuild_trailing_surface  # noqa: E402
 from aircraft_paint import (  # noqa: E402
     atlas_unwrap,
     bake_atlas_ao,
@@ -159,8 +160,52 @@ def wing_planform():
         le = sum(v[0] for v in values) / len(values)
         te = sum(v[1] for v in values) / len(values)
         out.append((key, le, te))
+    out = _smooth_outer_panel(out)
     out.append((7.925, y(4.00), y(4.20)))
     return Planform(out, 0.0, SPAN / 2)
+
+
+# Straight-tapered outer panel between the boom fairing and the start of the rounded tip.
+OUTER_PANEL_X = (3.20, 6.85)
+
+
+def _smooth_outer_panel(rows):
+    """Replace the outer panel's binned edges by their least-squares lines.
+
+    The 2 cm bins of the scanned outline carry single-bin spikes of +-15 mm; through
+    the PCHIP planform they showed as a zig-zag leading and trailing edge (and a
+    jagged aileron).  The AN 01-75FF-2 outer panel is straight-tapered, so the
+    panel takes its fitted lines (rms 14 mm to the bins); the tip keeps the
+    drawing's rounding with the spikes filtered by a 5-bin moving average, blended
+    into the lines over 0.2 m.
+    """
+    x0, x1 = OUTER_PANEL_X
+    panel = [r for r in rows if x0 <= r[0] <= x1]
+    n = len(panel)
+    mx = sum(r[0] for r in panel) / n
+
+    def line(idx):
+        my = sum(r[idx] for r in panel) / n
+        b = sum((r[0] - mx) * (r[idx] - my) for r in panel) / sum((r[0] - mx) ** 2 for r in panel)
+        return lambda xx: my + b * (xx - mx)
+
+    le_fit, te_fit = line(1), line(2)
+    tip_idx = [i for i, r in enumerate(rows) if r[0] > x1]
+
+    def avg(i, idx):
+        win = [rows[j][idx] for j in range(max(tip_idx[0], i - 2), min(len(rows), i + 3))]
+        return sum(win) / len(win)
+
+    out = []
+    for i, (xx, le, te) in enumerate(rows):
+        if x0 <= xx <= x1:
+            le, te = le_fit(xx), te_fit(xx)
+        elif xx > x1:
+            w = min(1.0, (xx - x1) / 0.20)
+            le = (1.0 - w) * le_fit(xx) + w * avg(i, 1)
+            te = (1.0 - w) * te_fit(xx) + w * avg(i, 2)
+        out.append((xx, le, te))
+    return out
 
 
 def tail_planform():
@@ -436,10 +481,30 @@ def build_wing(exterior, mats):
                          cap_start=True, cap_end=True, split_angle_deg=42.0)
             set_part_tag(canoe, 1)
 
-    # Ailerons & Fowler Flaps (runtime animated nodes: AileronL/R, FlapL/R)
+    # Ailerons: cut out of the wing loft around a straight hinge on the 70 % chord line
+    # (outer panel |x| 4.62..7.34). They used to be a 6-point shell laid 4 mm over the
+    # uncut wing: the wing skin poked through at neutral and its trailing edge stayed
+    # behind as a duplicate whenever the aileron deflected.
     for sign, side in ((-1, "L"), (1, "R")):
-        for label, xa, xb, fc in (("Aileron", 4.80, 7.20, 0.72),
-                                  ("Flap", 1.20, 4.20, 0.75)):
+        # AN 01-75FF-2 plan: aileron from 182 in to 289 in (|x| 4.62..7.34 m), "hinge
+        # centreline at 70 % C". The nose leads the hinge axis by its radius (~3 % C).
+        xa, xb, fc = 4.62, 7.34, 0.67
+        hinge_y = []
+        for xx in (xa, xb):
+            le, te = WING.edges(sign * xx)
+            hinge_y.append(le - fc * (le - te))
+        res = rebuild_trailing_surface(
+            "Aileron" + side, float(sign), xa, xb, hinge_y[0], hinge_y[1],
+            [wing_obj], [wing_obj], exterior, mats["skin"],
+            cove_name="WingCove" + side, n_span=14, n_chord=10, split_angle_deg=32.0,
+        )
+        set_part_tag(res.obj, 5)
+        set_part_tag(res.cove, 1)
+    set_part_tag(wing_obj, 1)
+
+    # Fowler Flaps (runtime animated nodes: FlapL/R)
+    for sign, side in ((-1, "L"), (1, "R")):
+        for label, xa, xb, fc in (("Flap", 1.20, 4.20, 0.75),):
             x0, x1 = sign * xa, sign * xb
             le0, te0 = WING.edges(x0)
             chord0 = max(le0 - te0, 0.004)

@@ -66,8 +66,8 @@ public static class SpitfireExteriorMotionModel
 
     // Swept + dihedral wing leading-edge hinge axes (oriented generally +X so positive
     // right-hand rotation moves the aft trailing edge DOWN in Godot space).
-    public static readonly Axis3 AileronLeftAxis = new(0.9710f, -0.1025f, 0.2158f);
-    public static readonly Axis3 AileronRightAxis = new(0.9710f, 0.1025f, -0.2158f);
+    public static readonly Axis3 AileronLeftAxis = new(0.9665f, -0.1028f, 0.2352f);
+    public static readonly Axis3 AileronRightAxis = new(0.9665f, 0.1028f, -0.2352f);
     public static readonly Axis3 FlapLeftAxis = new(0.9911f, -0.1141f, 0.0681f);
     public static readonly Axis3 FlapRightAxis = new(0.9911f, 0.1141f, -0.0681f);
     public static readonly Axis3 ElevatorLeftAxis = new(0.9999f, 0.0000f, -0.0131f);

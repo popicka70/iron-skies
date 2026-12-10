@@ -89,6 +89,7 @@ from aircraft_common import (  # noqa: E402
     tube_from_points,
     uv_unwrap_all,
 )
+from hinged_surface import chord_fraction_hinge, rebuild_trailing_surface  # noqa: E402
 from aircraft_paint import (  # noqa: E402
     atlas_unwrap,
     bake_atlas_ao,
@@ -1553,34 +1554,36 @@ def main() -> None:
         exterior, mats["airframe"], subsurf_levels=1, crease_angle_deg=34.0, split_angle_deg=180.0,
     )
 
+    # Outer flap hinge planes: the trailing edge sweeps forward outboard (+0.32 m/m), so
+    # the left hinge normal is (+k, 1, 0) and the right (-k, 1, 0) (was mirrored: wedges).
     flap_out_l = _bisect_split_mesh(
         ow_l,
         Vector((-3.72, -1.10, 0.14)),
-        Vector((-0.315, 1.0, 0.0)).normalized(),
+        Vector((0.315, 1.0, 0.0)).normalized(),
         -4.45, -2.96,
         "FlapOutL", exterior, mats["airframe"],
     )
     flap_out_r = _bisect_split_mesh(
         ow_r,
         Vector((3.72, -1.10, 0.14)),
-        Vector((0.315, 1.0, 0.0)).normalized(),
+        Vector((-0.315, 1.0, 0.0)).normalized(),
         2.96, 4.45,
         "FlapOutR", exterior, mats["airframe"],
     )
-    aileron_l = _bisect_split_mesh(
-        ow_l,
-        Vector((-6.08, -0.35, 0.28)),
-        Vector((-0.315, 1.0, 0.0)).normalized(),
-        -7.72, -4.45,
-        "AileronSurfL", exterior, mats["airframe"],
-    )
-    aileron_r = _bisect_split_mesh(
-        ow_r,
-        Vector((6.08, -0.35, 0.28)),
-        Vector((0.315, 1.0, 0.0)).normalized(),
-        4.45, 7.72,
-        "AileronSurfR", exterior, mats["airframe"],
-    )
+    # Ailerons |x| 4.45..7.72 on a straight hinge, leading edge at 76 % of the local chord
+    # at both ends (the old mid-span hinge point). The old hinge plane had its sweep
+    # mirrored (left (-0.315, 1, 0)): a full-chord wedge at the root running out to a
+    # point at the tip.
+    ail_fit = {}
+    for sfx, wing, side in (("L", ow_l, -1.0), ("R", ow_r, 1.0)):
+        y_root, y_tip = chord_fraction_hinge([wing], side, 4.45, 7.72, 0.76, y_probe=0.20)
+        res = rebuild_trailing_surface(
+            f"AileronSurf{sfx}", side, 4.45, 7.72, y_root, y_tip, [wing], [wing],
+            exterior, mats["airframe"], cove_name=f"WingCove{sfx}", n_span=20, n_chord=10,
+        )
+        join_meshes(wing.name, [wing, res.cove], exterior)
+        ail_fit[sfx] = res
+    aileron_l, aileron_r = ail_fit["L"].obj, ail_fit["R"].obj
 
     for ow in (ow_l, ow_r):
         bpy.ops.object.select_all(action="DESELECT")
@@ -1609,7 +1612,7 @@ def main() -> None:
                for i, h in enumerate(groups["aileron_horns"]) if h["ctr"].x >= 0]
     for sfx, ail, horns in (("L", aileron_l, horns_l), ("R", aileron_r, horns_r)):
         set_part_tag(ail, 2)
-        ail_pivot = fit_leading_edge_pivot(ail)
+        ail_pivot = ail_fit[sfx].pivot.copy()  # on the straight hinge axis (runtime pivot 0)
         ail_empty = empty(f"Aileron{sfx}", ail_pivot, exterior)
         repivot_and_parent(ail, ail_pivot, ail_empty)
         if horns:
