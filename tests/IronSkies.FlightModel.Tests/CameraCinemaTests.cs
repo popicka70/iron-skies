@@ -276,6 +276,99 @@ public class CameraCinemaTests
         Assert.Equal(0L, trackBytes);
     }
 
+    [Fact]
+    public void ApplyFlybyMouseControl_ZeroOffsets_LeavesPoseUnchanged()
+    {
+        FlybyConfig flyCfg = FlybyConfig.Default;
+        var flyState = new FlybyState();
+        CinemaAircraftInput ac = LevelNorthFlight(altitudeM: 1200.0, speedMs: 110.0);
+        CameraCinemaPose basePose = CameraCinemaModel.StepFlyby(
+            ref flyState, in ac, 50.0, 1.0 / 60.0, in flyCfg);
+
+        CameraCinemaPose adjusted = CameraCinemaModel.ApplyFlybyMouseControl(
+            in basePose,
+            yawOffsetRad: 0.0,
+            pitchOffsetRad: 0.0,
+            fovOffsetDeg: 0.0,
+            anchorGroundHeightM: 50.0,
+            minTerrainClearanceM: flyCfg.MinTerrainClearanceM);
+
+        Assert.Equal(basePose, adjusted);
+    }
+
+    [Fact]
+    public void ApplyFlybyMouseControl_OrbitAndZoom_PreservesRadiusClampsFovAndTerrain()
+    {
+        FlybyConfig flyCfg = FlybyConfig.Default;
+        var flyState = new FlybyState();
+        CinemaAircraftInput ac = LevelNorthFlight(altitudeM: 70.0, speedMs: 95.0, groundHeightM: 50.0);
+        CameraCinemaPose basePose = CameraCinemaModel.StepFlyby(
+            ref flyState, in ac, 50.0, 1.0 / 60.0, in flyCfg);
+
+        double baseRadius = (basePose.PositionEnu - basePose.LookTargetEnu).Length;
+        CameraCinemaPose orbited = CameraCinemaModel.ApplyFlybyMouseControl(
+            in basePose,
+            yawOffsetRad: 0.85,
+            pitchOffsetRad: 0.25,
+            fovOffsetDeg: -10.0,
+            anchorGroundHeightM: 50.0,
+            minTerrainClearanceM: flyCfg.MinTerrainClearanceM);
+
+        AssertFinitePose(in orbited);
+        Assert.NotEqual(basePose.PositionEnu, orbited.PositionEnu);
+        double newRadius = (orbited.PositionEnu - orbited.LookTargetEnu).Length;
+        Assert.InRange(newRadius, baseRadius - 0.05, baseRadius + 0.05);
+        Assert.Equal(basePose.FovDegrees - 10.0, orbited.FovDegrees, 6);
+
+        // Extreme downward pitch and wide/narrow FOV clamps remain safe above terrain.
+        CameraCinemaPose clampedDown = CameraCinemaModel.ApplyFlybyMouseControl(
+            in basePose,
+            yawOffsetRad: 0.0,
+            pitchOffsetRad: -2.0,
+            fovOffsetDeg: -100.0,
+            anchorGroundHeightM: 50.0,
+            minTerrainClearanceM: flyCfg.MinTerrainClearanceM);
+
+        Assert.True(clampedDown.PositionEnu.Z >= 50.0 + flyCfg.MinTerrainClearanceM - 1e-6);
+        Assert.Equal(18.0, clampedDown.FovDegrees, 6);
+
+        CameraCinemaPose clampedWide = CameraCinemaModel.ApplyFlybyMouseControl(
+            in basePose,
+            yawOffsetRad: 0.0,
+            pitchOffsetRad: 0.0,
+            fovOffsetDeg: 100.0,
+            anchorGroundHeightM: 50.0,
+            minTerrainClearanceM: flyCfg.MinTerrainClearanceM);
+
+        Assert.Equal(75.0, clampedWide.FovDegrees, 6);
+    }
+
+    [Fact]
+    public void AllocationProbe_ApplyFlybyMouseControlAllocatesZeroBytes()
+    {
+        FlybyConfig flyCfg = FlybyConfig.Default;
+        var flyState = new FlybyState();
+        CinemaAircraftInput ac = LevelNorthFlight(altitudeM: 1200.0, speedMs: 110.0);
+        CameraCinemaPose basePose = CameraCinemaModel.StepFlyby(
+            ref flyState, in ac, 50.0, 1.0 / 60.0, in flyCfg);
+
+        _ = CameraCinemaModel.ApplyFlybyMouseControl(
+            in basePose, 0.35, 0.12, -5.0, 50.0, flyCfg.MinTerrainClearanceM);
+
+        long bytes = AllocationProbe.MinAllocatedBytes(
+            beforeAttempt: () => { },
+            body: () =>
+            {
+                for (int i = 0; i < 600; i++)
+                {
+                    _ = CameraCinemaModel.ApplyFlybyMouseControl(
+                        in basePose, 0.35, 0.12, -5.0, 50.0, flyCfg.MinTerrainClearanceM);
+                }
+            });
+
+        Assert.Equal(0L, bytes);
+    }
+
     private static void AssertFinitePose(in CameraCinemaPose pose)
     {
         Assert.True(double.IsFinite(pose.PositionEnu.X) && double.IsFinite(pose.PositionEnu.Y) && double.IsFinite(pose.PositionEnu.Z));
