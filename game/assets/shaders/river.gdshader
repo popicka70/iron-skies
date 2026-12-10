@@ -38,6 +38,17 @@ instance uniform bool fade_to_bank_mask = false;
 instance uniform bool mapped_surface = false;
 uniform bool lod_debug = false;
 
+// Night moonlight shimmer & storm rain surface effects (spec 0014).
+// All active gains default to 0.0 so calm clear midday renders stay bit-identical.
+uniform vec3 moon_direction = vec3(0.350, 0.410, -0.842);
+uniform float moon_illumination = 0.0;
+uniform vec3 moon_color : source_color = vec3(0.84, 0.90, 1.00);
+uniform float moon_glint_gain = 0.0;
+uniform float rain_dimple_strength = 0.0;
+uniform float storm_darkening = 0.0;
+uniform float lightning_water_flash = 0.0;
+uniform float rain_ripple_time = 0.0;
+
 varying vec3 world_pos;
 varying vec3 world_normal;
 varying vec3 bank_edges;
@@ -58,6 +69,70 @@ float value_noise(vec2 p) {
     float c = hash12(mod(i + vec2(0.0, 1.0), 2048.0));
     float d = hash12(mod(i + vec2(1.0, 1.0), 2048.0));
     return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+vec2 hash22(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.xx + p3.yz) * p3.zy);
+}
+
+vec3 river_rain_ring_layer(vec2 pos, float cell_size, float rate, float t, float seed_bias) {
+    vec2 g = pos / cell_size;
+    vec2 base = floor(g - 0.5);
+    vec2 slope_sum = vec2(0.0);
+    float crown_sum = 0.0;
+    for (int dy = 0; dy <= 1; dy++) {
+        for (int dx = 0; dx <= 1; dx++) {
+            vec2 cell = base + vec2(float(dx), float(dy));
+            vec2 wcell = mod(cell, 2048.0);
+            float phase_off = hash12(wcell + vec2(seed_bias, seed_bias * 1.73));
+            float cycle = t * rate + phase_off * 6.0;
+            float drop_id = floor(cycle);
+            float age = fract(cycle);
+            vec2 jitter = hash22(wcell + vec2(mod(drop_id, 512.0) * 1.37 + seed_bias, 7.13));
+            vec2 center = cell + vec2(0.18) + jitter * 0.64;
+            vec2 delta = g - center;
+            float dist = length(delta);
+            float radius = 0.06 + age * 0.54;
+            float band = dist - radius;
+            float env = exp(-band * band * 26.0)
+                * (1.0 - age)
+                * smoothstep(0.0, 0.06, age)
+                * (1.0 - smoothstep(0.42, 0.64, dist));
+            float ripple = sin(band * 22.0) * env;
+            vec2 dir = dist > 1e-4 ? delta / dist : vec2(0.0);
+            slope_sum += dir * ripple;
+            float ring_crest = max(sin(band * 22.0), 0.0) * env * 0.50;
+            float crown = (1.0 - smoothstep(0.015, 0.11, dist))
+                * (1.0 - smoothstep(0.0, 0.14, age))
+                * smoothstep(0.0, 0.025, age);
+            crown_sum += crown + ring_crest;
+        }
+    }
+    return vec3(slope_sum, min(crown_sum, 1.0));
+}
+
+// Multi-scale concentric raindrop splash dimples (< 1,600 m full, fading to 0 at 2,200 m).
+vec3 river_rain_dimples(vec2 pos, float camera_distance, float t) {
+    float master_fade = 1.0 - smoothstep(1600.0, 2200.0, camera_distance);
+    if (master_fade <= 0.001) {
+        return vec3(0.0);
+    }
+    vec3 acc = vec3(0.0);
+    float w_fine = 1.0 - smoothstep(90.0, 280.0, camera_distance);
+    if (w_fine > 0.001) {
+        acc += river_rain_ring_layer(pos, 1.3, 1.85, t, 5.3) * (0.60 * w_fine);
+    }
+    float w_med = 1.0 - smoothstep(460.0, 1080.0, camera_distance);
+    if (w_med > 0.001) {
+        acc += river_rain_ring_layer(pos, 3.6, 1.35, t, 19.9) * (0.52 * w_med);
+    }
+    float w_broad = smoothstep(60.0, 220.0, camera_distance);
+    if (w_broad > 0.001) {
+        acc += river_rain_ring_layer(pos, 8.5, 0.98, t, 47.1) * (0.36 * w_broad);
+    }
+    return acc * master_fade;
 }
 
 void vertex() {
@@ -106,14 +181,23 @@ void fragment() {
     float strength = ripple_strength * mix(1.35, 0.75, smoothstep(30.0, 220.0, width))
         * (0.65 + 0.35 * clamp(wind_speed / 6.0, 0.0, 1.0))
         * (0.55 + 0.9 * tint);
+    if (storm_darkening > 0.001) {
+        strength *= 1.0 + 0.20 * storm_darkening;
+    }
     vec2 slope = (mix(n_b.xy, n_a.xy, flow_blend) * 1.55 + n_c.xy * 0.85) * strength;
     slope -= flow * dot(slope, flow) * (0.25 * smoothstep(0.1, 0.8, speed));
+    float camera_distance = length(CAMERA_POSITION_WORLD - world_pos);
+    float rain_crown = 0.0;
+    if (rain_dimple_strength > 0.001 && camera_distance < 2200.0) {
+        vec3 dimples = river_rain_dimples(p, camera_distance, rain_ripple_time);
+        slope += dimples.xy * (0.56 * rain_dimple_strength);
+        rain_crown = dimples.z * rain_dimple_strength;
+    }
     vec3 world_normal_mapped = normalize(
         world_normal + vec3(slope.x, 0.0, slope.y));
     NORMAL = normalize((VIEW_MATRIX * vec4(world_normal_mapped, 0.0)).xyz);
 
     vec3 view_dir = normalize(CAMERA_POSITION_WORLD - world_pos);
-    float camera_distance = length(CAMERA_POSITION_WORLD - world_pos);
     float view_dot = clamp(dot(world_normal_mapped, view_dir), 0.0, 1.0);
     float fresnel = river_fresnel(view_dot);
 
@@ -153,6 +237,9 @@ void fragment() {
     body = mix(body, mix(vec3(0.11, 0.12, 0.085), vec3(0.085, 0.12, 0.105), wide),
         shallow * 0.5);
     body = mix(body, vec3(0.065, 0.10, 0.046), 0.22 * natural_shore);
+    if (storm_darkening > 0.001) {
+        body = mix(body, vec3(0.010, 0.022, 0.025), storm_darkening * 0.55);
+    }
 
     // A little wind chop on still water so lakes are not mirror-flat.
     float wind_chop = smoothstep(30.0, 220.0, width) * 0.35;
@@ -175,6 +262,39 @@ void fragment() {
     glint *= river_fresnel(dot(view_dir, half_vector)) * (0.4 + wind_chop);
     vec3 glint_colour = sun_color * glint * sun_energy * 3.2;
 
+    // Subtle night moonlight shimmer across flowing rivers and lakes (dark banks stay shadowed).
+    vec3 moon_glint_colour = vec3(0.0);
+    if (moon_glint_gain > 0.001 && moon_illumination > 0.01) {
+        glint_colour *= 1.0 - smoothstep(0.001, 0.30, moon_glint_gain);
+        vec3 m_dir = normalize(moon_direction);
+        float m_above = smoothstep(-0.01, 0.04, m_dir.y);
+        if (m_above > 0.001) {
+            vec3 h_moon = normalize(view_dir + m_dir);
+            float ndh_m = max(dot(world_normal_mapped, h_moon), 0.0);
+            float f_moon = river_fresnel(dot(view_dir, h_moon));
+            float w_norm = clamp(wind_speed / 14.0, 0.0, 1.0);
+            float dist_aa = smoothstep(2500.0, 14000.0, camera_distance);
+
+            float alpha_sharp = mix(mix(0.032, 0.064, w_norm), 0.085, dist_aa);
+            float a2_sharp = alpha_sharp * alpha_sharp;
+            float d_sharp_den = ndh_m * ndh_m * (a2_sharp - 1.0) + 1.0;
+            float d_sharp = a2_sharp / max(3.14159265 * d_sharp_den * d_sharp_den, 1e-5);
+
+            float alpha_sheen = mix(0.092, 0.150, w_norm);
+            float a2_sheen = alpha_sheen * alpha_sheen;
+            float d_sheen_den = ndh_m * ndh_m * (a2_sheen - 1.0) + 1.0;
+            float d_sheen = a2_sheen / max(3.14159265 * d_sheen_den * d_sheen_den, 1e-5);
+
+            float corridor = smoothstep(0.84, 0.975, h_moon.y);
+            float bank_shadow = 1.0 - 0.58 * natural_shore;
+            float horizon_fade = smoothstep(0.008, 0.045, abs(view_dir.y));
+            float moon_spec = (d_sharp * 0.0044 + d_sheen * 0.0040)
+                * mix(0.32, 1.0, f_moon)
+                * corridor * bank_shadow * horizon_fade * (0.76 + 0.42 * wide);
+            moon_glint_colour = moon_color * moon_spec * moon_glint_gain * m_above;
+        }
+    }
+
     // Fade far water to the orthophoto so it matches the photo imagery.
     float fade = 0.0;
     if (!fade_to_bank_mask && ortho_enabled > 0.5) {
@@ -187,6 +307,7 @@ void fragment() {
             body = mix(body, photo * vec3(0.78, 0.95, 1.04), fade);
             reflection *= 1.0 - fade * 0.85;
             glint_colour *= 1.0 - fade;
+            moon_glint_colour *= 1.0 - fade * 0.85;
         }
     }
 
@@ -240,19 +361,39 @@ void fragment() {
             body = mix(body, river_foam_albedo, river_foam);
             reflection *= 1.0 - river_foam * 0.85;
             glint_colour *= 1.0 - river_foam * 0.90;
+            moon_glint_colour *= 1.0 - river_foam * 0.88;
             vec3 sky_amb = mix(sky_horizon, sky_top, 0.40);
             river_foam_scatter = river_foam_albedo * (
                 sun_color * (sun_energy * 0.10)
                 + sky_amb * (0.08 * clamp(sun_energy, 0.02, 1.2))
             ) * river_foam;
+            if (lightning_water_flash > 0.001) {
+                river_foam_scatter += river_foam_albedo * vec3(0.78, 0.88, 1.00)
+                    * (lightning_water_flash * 0.25 * river_foam);
+            }
         }
+    }
+
+    vec3 storm_fx_emission = vec3(0.0);
+    if (rain_crown > 0.001) {
+        vec3 crown_tint = mix(sky_horizon, vec3(0.84, 0.90, 0.96), 0.35);
+        storm_fx_emission += crown_tint * (rain_crown * (0.20 + 0.36 * lightning_water_flash))
+            * (1.0 - river_foam * 0.85);
+    }
+    if (lightning_water_flash > 0.001) {
+        vec3 flash_col = vec3(0.76, 0.86, 1.00);
+        vec3 flash_half = normalize(view_dir + vec3(0.0, 0.88, 0.0));
+        float flash_spec = pow(max(dot(world_normal_mapped, flash_half), 0.0), 18.0);
+        storm_fx_emission += flash_col * lightning_water_flash
+            * ((0.12 + 0.42 * fresnel) + flash_spec * 0.45)
+            * (1.0 - river_foam * 0.72);
     }
 
     ALBEDO = body;
     ROUGHNESS = mix(0.92, 0.98, river_foam);
     METALLIC = 0.0;
     SPECULAR = 0.0;
-    EMISSION = reflection + glint_colour + river_foam_scatter;
+    EMISSION = reflection + glint_colour + moon_glint_colour + river_foam_scatter + storm_fx_emission;
 
     // Keep narrow centreline rivers legible even when the terrain beneath
     // them is coarser than their width.
