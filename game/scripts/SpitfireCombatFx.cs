@@ -4,6 +4,7 @@ using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
+using IronSkies.Game.World;
 
 namespace IronSkies.Game;
 
@@ -122,12 +123,23 @@ public sealed partial class SpitfireCombatFx : Node3D
     private readonly Vector3[] _chutePositions = new Vector3[MaxMuzzleNodes];
     private readonly bool[] _muzzleIsCannon = new bool[MaxMuzzleNodes];
     private readonly bool[] _muzzleIsHeavyCannon = new bool[MaxMuzzleNodes];
+    private readonly float[] _muzzleCalibreMm = new float[MaxMuzzleNodes];
     private readonly float[] _muzzleTimer = new float[MaxMuzzleNodes];
     private readonly float[] _muzzleDuration = new float[MaxMuzzleNodes];
     private readonly float[] _muzzlePhase = new float[MaxMuzzleNodes];
     private readonly int[] _lastSlotFired = new int[MaxMuzzleNodes];
     private bool _weaponTrackingInit;
     private int _lastHitTotal;
+
+    // Pooled non-shadow-casting dynamic OmniLight3D for muzzle flash & aircraft fire illumination.
+    // Hidden (Visible = false) whenever idle so idle aircraft incur 0 shader light cost.
+    private OmniLight3D? _combatLight;
+    private bool _combatLightVisible;
+    private double _fxTimeSec;
+    private float _lastMuzzleFlashIntensity;
+    private float _lastMuzzlePeakCalibreMm = 7.7f;
+    private Vector3 _lastMuzzleCentroidLocal;
+    private float _lastEngineFireIntensity;
 
     // World-space top-level container (rebased seamlessly on 4 km floating-origin shifts).
     private Node3D _worldRoot = null!;
@@ -217,6 +229,8 @@ public sealed partial class SpitfireCombatFx : Node3D
     public int ActivePlumes { get; private set; }
     public int ActiveRibbonSegments { get; private set; }
     public int ActivePropVapourRings { get; private set; }
+    public bool CombatLightVisible => _combatLightVisible;
+    public float CombatLightEnergy => _combatLightVisible && _combatLight is not null ? _combatLight.LightEnergy : 0.0f;
 
     private static readonly Vector3[] SpitfireMuzzlePositions =
     {
@@ -276,6 +290,7 @@ public sealed partial class SpitfireCombatFx : Node3D
                 _muzzlePositions[i] = SpitfireMuzzlePositions[i];
                 _muzzleIsCannon[i] = i < 2;
                 _muzzleIsHeavyCannon[i] = false;
+                _muzzleCalibreMm[i] = i < 2 ? 20.0f : 12.7f;
             }
             _vortexWidthScale = 1.0f;
             _contrailWidthScale = 1.0f;
@@ -318,6 +333,7 @@ public sealed partial class SpitfireCombatFx : Node3D
         AddChild(_worldRoot);
 
         BuildMuzzleFlashes();
+        BuildCombatLight();
         BuildSpentCases();
         BuildPlumes();
         BuildSparks();
@@ -398,8 +414,19 @@ public sealed partial class SpitfireCombatFx : Node3D
         ActivePlumes = 0;
         ActiveRibbonSegments = 0;
         ActivePropVapourRings = 0;
+        _fxTimeSec = 0.0;
+        _lastMuzzleFlashIntensity = 0.0f;
+        _lastMuzzlePeakCalibreMm = 7.7f;
+        _lastMuzzleCentroidLocal = Vector3.Zero;
+        _lastEngineFireIntensity = 0.0f;
 
         if (_muzzleNode is not null) _muzzleNode.Visible = false;
+        if (_combatLight is not null)
+        {
+            _combatLight.Visible = false;
+            _combatLight.LightEnergy = 0.0f;
+        }
+        _combatLightVisible = false;
         if (_casesNode is not null) _casesNode.Visible = false;
         if (_plumesNode is not null) _plumesNode.Visible = false;
         if (_sparksNode is not null) _sparksNode.Visible = false;
@@ -425,12 +452,14 @@ public sealed partial class SpitfireCombatFx : Node3D
         }
 
         float dt = (float)Math.Min(delta, 0.1);
+        _fxTimeSec += dt;
         double rh = HumidityOverride >= 0.0 ? Math.Clamp(HumidityOverride, 0.0, 1.0) : relativeHumidity;
 
         SyncFloatingOrigin(sim.State.Position, aircraftGlobalTransform.Origin);
         UpdateSunUniforms();
 
         Vector3 aircraftVelWorld = SimBridge.ToGodot(sim.State.VelocityEnu);
+        _lastMuzzleFlashIntensity = 0.0f;
         if (_hasForwardWeapons)
         {
             UpdateWeapons(sim.Weapons, aircraftGlobalTransform, aircraftVelWorld, dt);
@@ -440,6 +469,7 @@ public sealed partial class SpitfireCombatFx : Node3D
             UpdateHitSparks(target, aircraftGlobalTransform, aircraftVelWorld, dt);
         }
         UpdateDamagePlumes(sim, aircraftGlobalTransform, aircraftVelWorld, dt);
+        UpdateCombatLight();
         UpdateCondensation(sim, aircraftGlobalTransform, rh, dt);
         UploadRibbons(aircraftGlobalTransform);
         UploadCases(dt);
@@ -480,6 +510,7 @@ public sealed partial class SpitfireCombatFx : Node3D
                     && w.ProjectileMassKg >= FleetCombatFxModel.CannonProjectileMassThresholdKg;
                 _muzzleIsHeavyCannon[s] = double.IsFinite(w.ProjectileMassKg)
                     && w.ProjectileMassKg >= FleetCombatFxModel.HeavyCannonProjectileMassThresholdKg;
+                _muzzleCalibreMm[s] = CombatLightingModel.InferCalibreMm(w.ProjectileMassKg);
             }
         }
         else
@@ -518,6 +549,21 @@ public sealed partial class SpitfireCombatFx : Node3D
             Visible = false,
         };
         AddChild(_muzzleNode);
+    }
+
+    private void BuildCombatLight()
+    {
+        _combatLight = new OmniLight3D
+        {
+            Name = "AircraftCombatLight",
+            LightColor = new Color(1.0f, 0.58f, 0.16f),
+            LightEnergy = 0.0f,
+            OmniRange = 14.0f,
+            OmniAttenuation = 1.55f,
+            ShadowEnabled = false,
+            Visible = false,
+        };
+        AddChild(_combatLight);
     }
 
     private static ArrayMesh BuildMuzzleFlashUnitMesh()
@@ -1063,6 +1109,10 @@ public sealed partial class SpitfireCombatFx : Node3D
         }
 
         int activeFlashes = 0;
+        float peakFlash = 0.0f;
+        float peakCalibre = 7.7f;
+        float weightSum = 0.0f;
+        Vector3 centroidAccum = Vector3.Zero;
         for (int i = 0; i < _muzzleNodeCount; i++)
         {
             if (_muzzleTimer[i] <= 0.0f) continue;
@@ -1082,6 +1132,28 @@ public sealed partial class SpitfireCombatFx : Node3D
             _muzzleMm.SetInstanceTransform(activeFlashes, new Transform3D(rot * scale, _muzzlePositions[i]));
             _muzzleMm.SetInstanceCustomData(activeFlashes, new Color(intensity, isCannon ? 0.0f : 1.0f, _muzzlePhase[i], 1.0f));
             activeFlashes++;
+
+            float calibreMm = _muzzleCalibreMm[i] > 0.0f
+                ? _muzzleCalibreMm[i]
+                : (isHeavy ? 30.0f : isCannon ? 20.0f : 12.7f);
+            float weight = intensity * (calibreMm * 0.05f);
+            centroidAccum += _muzzlePositions[i] * weight;
+            weightSum += weight;
+            if (intensity > peakFlash) peakFlash = intensity;
+            if (calibreMm > peakCalibre) peakCalibre = calibreMm;
+        }
+
+        if (activeFlashes > 0 && weightSum > 1e-4f)
+        {
+            _lastMuzzleFlashIntensity = MathF.Min(1.0f, peakFlash + 0.08f * (activeFlashes - 1));
+            _lastMuzzlePeakCalibreMm = peakCalibre;
+            Vector3 c = centroidAccum / weightSum;
+            float liftY = MathF.Max(c.Y + 0.55f, 0.52f);
+            _lastMuzzleCentroidLocal = new Vector3(c.X * 0.65f, liftY, c.Z + 0.35f);
+        }
+        else
+        {
+            _lastMuzzleFlashIntensity = 0.0f;
         }
 
         ActiveMuzzleFlashes = activeFlashes;
@@ -1144,6 +1216,7 @@ public sealed partial class SpitfireCombatFx : Node3D
         float dt)
     {
         DamageModel d = sim.Damage;
+        _lastEngineFireIntensity = 0.0f;
         if (_glycolCount == 0 && _oilCount == 0
             && d.EngineDamage <= 0.01 && d.StructuralFraction >= 0.99
             && d.Smoke <= 0.01 && d.Fire <= 0.01 && !d.EngineSeized
@@ -1160,6 +1233,7 @@ public sealed partial class SpitfireCombatFx : Node3D
             d.Fire,
             sim.CoolantC,
             d.EngineSeized);
+        _lastEngineFireIntensity = state.EngineFireIntensity;
 
         Basis airBasis = aircraftXform.Basis;
 
@@ -1257,6 +1331,86 @@ public sealed partial class SpitfireCombatFx : Node3D
                     kind: 3.0f,
                     opacity: 0.78f + 0.22f * state.EngineFireIntensity);
             }
+        }
+    }
+
+    private void UpdateCombatLight()
+    {
+        if (_combatLight is null)
+        {
+            return;
+        }
+
+        bool hasMuzzle = _lastMuzzleFlashIntensity > 0.01f;
+        bool hasFire = _lastEngineFireIntensity > 0.01f;
+        if (!hasMuzzle && !hasFire)
+        {
+            if (_combatLightVisible)
+            {
+                _combatLight.Visible = false;
+                _combatLight.LightEnergy = 0.0f;
+                _combatLightVisible = false;
+            }
+            return;
+        }
+
+        float sunElev = SkyAtmosphereModel.Current.SunElevationDegrees;
+        CombatLightingModel.CombatLightSample muzzleSample = hasMuzzle
+            ? CombatLightingModel.ComputeMuzzleFlashLight(
+                sunElev, _lastMuzzlePeakCalibreMm, _lastMuzzleFlashIntensity, _fxTimeSec)
+            : CombatLightingModel.CombatLightSample.Off;
+        CombatLightingModel.CombatLightSample fireSample = hasFire
+            ? CombatLightingModel.ComputeAircraftFireLight(
+                sunElev, _lastEngineFireIntensity, _fxTimeSec)
+            : CombatLightingModel.CombatLightSample.Off;
+
+        CombatLightingModel.CombatLightSample chosen;
+        Vector3 pos;
+        if (muzzleSample.Active && fireSample.Active)
+        {
+            float sumE = muzzleSample.Energy + fireSample.Energy;
+            float wM = muzzleSample.Energy / MathF.Max(1e-4f, sumE);
+            Vector3 firePos = 0.5f * (_engineFirePortOrigin + _engineFireStbdOrigin);
+            firePos.Y += 0.45f;
+            pos = _lastMuzzleCentroidLocal * wM + firePos * (1.0f - wM);
+            chosen = new CombatLightingModel.CombatLightSample(
+                Energy: MathF.Min(14.0f, sumE),
+                RangeM: MathF.Max(muzzleSample.RangeM, fireSample.RangeM),
+                R: muzzleSample.R * wM + fireSample.R * (1.0f - wM),
+                G: muzzleSample.G * wM + fireSample.G * (1.0f - wM),
+                B: muzzleSample.B * wM + fireSample.B * (1.0f - wM),
+                Active: true);
+        }
+        else if (muzzleSample.Active)
+        {
+            chosen = muzzleSample;
+            pos = _lastMuzzleCentroidLocal;
+        }
+        else if (fireSample.Active)
+        {
+            chosen = fireSample;
+            pos = 0.5f * (_engineFirePortOrigin + _engineFireStbdOrigin);
+            pos.Y += 0.45f;
+        }
+        else
+        {
+            if (_combatLightVisible)
+            {
+                _combatLight.Visible = false;
+                _combatLight.LightEnergy = 0.0f;
+                _combatLightVisible = false;
+            }
+            return;
+        }
+
+        _combatLight.Position = pos;
+        _combatLight.LightColor = new Color(chosen.R, chosen.G, chosen.B);
+        _combatLight.LightEnergy = chosen.Energy;
+        _combatLight.OmniRange = chosen.RangeM;
+        if (!_combatLightVisible)
+        {
+            _combatLight.Visible = true;
+            _combatLightVisible = true;
         }
     }
 

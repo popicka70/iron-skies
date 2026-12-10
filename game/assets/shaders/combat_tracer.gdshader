@@ -10,6 +10,8 @@ render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, shadows_disabl
 //                  g = projectile age (seconds),
 //                  b = opacity multiplier (0..1).
 
+uniform float night_boost = 1.0;
+
 varying vec4 v_custom;
 
 void vertex() {
@@ -42,6 +44,6 @@ void fragment() {
 		discard;
 	}
 	vec3 col = mix(halo_col, core_col, core);
-	ALBEDO = col;
+	ALBEDO = col * night_boost;
 	ALPHA = alpha;
 }
