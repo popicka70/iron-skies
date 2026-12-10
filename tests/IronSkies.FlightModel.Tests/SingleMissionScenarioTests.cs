@@ -139,7 +139,7 @@ public sealed class SingleMissionScenarioTests
                 $"{def.Id}: invalid stall speed {stallMs}");
             Assert.True(double.IsFinite(approachMs),
                 $"{def.Id}: non-finite approach speed");
-            Assert.InRange(approachMs, 45.0, 78.0);
+            Assert.InRange(approachMs, 50.0, 76.0);
             Assert.True(approachMs > stallMs,
                 $"{def.Id}: approach speed {approachMs:F2} must exceed flapped stall speed {stallMs:F2}");
             Assert.True(approachMs >= stallMs * 1.15,
@@ -172,8 +172,8 @@ public sealed class SingleMissionScenarioTests
         double dx = thresholdEast - spawn.EastMeters;
         double dy = thresholdNorth - spawn.NorthMeters;
         double distance = System.Math.Sqrt(dx * dx + dy * dy);
-        Assert.InRange(distance, 2999.9, 3000.1);
-        Assert.Equal(groundMeters + 230.0, spawn.AltitudeMeters, precision: 6);
+        Assert.InRange(distance, 6499.9, 6500.1);
+        Assert.Equal(groundMeters + 430.0, spawn.AltitudeMeters, precision: 6);
         Assert.Equal(1.0, spawn.GearDown, precision: 6);
         Assert.Equal(0.5, spawn.Flaps, precision: 6);
 
@@ -204,8 +204,8 @@ public sealed class SingleMissionScenarioTests
             double dx = spawn.ThresholdEastMeters - spawn.EastMeters;
             double dy = spawn.ThresholdNorthMeters - spawn.NorthMeters;
             double distance = System.Math.Sqrt(dx * dx + dy * dy);
-            Assert.InRange(distance, 2999.9, 3000.1);
-            Assert.Equal(280.0, spawn.AltitudeMeters, precision: 6);
+            Assert.InRange(distance, 6499.9, 6500.1);
+            Assert.Equal(480.0, spawn.AltitudeMeters, precision: 6);
 
             Vec3 fwd = Quat.FromHeading(spawn.HeadingRad).Rotate(Vec3.UnitX);
             double dot = fwd.X * (dx / distance) + fwd.Y * (dy / distance);
