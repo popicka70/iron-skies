@@ -1890,8 +1890,6 @@ def main() -> None:
 
     _, flap_up_l, flap_bay_l = build_split_flap("L", -1.0, shift_islands(am_grp["flap_l"]), 0.14)
     _, flap_up_r, flap_bay_r = build_split_flap("R", 1.0, shift_islands(am_grp["flap_r"]), 0.14)
-    build_hinged("AileronL", shift_islands(am_grp["aileron_l"]), 0.14, 5)
-    build_hinged("AileronR", shift_islands(am_grp["aileron_r"]), 0.14, 5)
 
     # Tailplanes & Elevators (shifted aft by +0.095 Y to mate with enlarged Griffon tail)
     tail_dy = 0.095
@@ -1907,8 +1905,17 @@ def main() -> None:
     # Wing & Wing-Root Fillets
     wing_obj = mh.make_mesh_from_islands("Wing", shift_islands(am_grp["wings"]),
                                          exterior, mats["airframe"], decimate_ratio=0.145, split_angle_deg=28.0)
-    set_part_tag(wing_obj, 1)
     well_hw_parts = carve_and_build_mk14_wheel_wells(wing_obj, mats, exterior)
+    # Straight-hinged ailerons re-lofted from MH434's wing + aileron envelope (shared with Mk IX).
+    aileron_coves, aileron_fit = mh.rebuild_mh434_ailerons(
+        wing_obj, shift_islands(am_grp["wings"]), shift_islands(am_grp["aileron_l"]),
+        shift_islands(am_grp["aileron_r"]), exterior, mats["airframe"],
+    )
+    set_part_tag(wing_obj, 1)
+    for cove in aileron_coves:
+        set_part_tag(cove, 1)
+    for res in aileron_fit.values():
+        set_part_tag(res.obj, 5)
 
     fillets_obj = mh.make_mesh_from_islands("WingFillets", shift_islands(am_grp["fillets"]),
                                             exterior, mats["airframe"], decimate_ratio=0.40, split_angle_deg=45.0)
@@ -1930,7 +1937,7 @@ def main() -> None:
         mk14_hw_parts.append(mh.make_mesh_from_islands("NavRed", shift_islands(nav_red_isl), exterior, mats["port_lens"], split_angle_deg=60.0))
 
     # Consolidate ExteriorStatic & ExteriorHardware
-    join_meshes("ExteriorStatic", [wing_obj, flap_up_l, flap_up_r, tp_obj, fin_obj, fillets_obj, spinner_obj] + rad_af_parts, exterior)
+    join_meshes("ExteriorStatic", [wing_obj, *aileron_coves, flap_up_l, flap_up_r, tp_obj, fin_obj, fillets_obj, spinner_obj] + rad_af_parts, exterior)
     join_meshes("ExteriorHardware", well_hw_parts + flap_bay_l + flap_bay_r + mk14_hw_parts + sp_hw_parts, exterior)
 
     # Clear Armoured Windscreen (`Canopy`), Framed Bubble `CanopyHood`, Exterior Cockpit (`CanopyFrameLegacy`)

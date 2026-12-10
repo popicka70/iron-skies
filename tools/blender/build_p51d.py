@@ -72,6 +72,7 @@ from aircraft_common import (  # noqa: E402
     tube_from_points,
     uv_unwrap_all,
 )
+from hinged_surface import rebuild_trailing_surface, section_leading_edges  # noqa: E402
 from aircraft_paint import (  # noqa: E402
     atlas_unwrap,
     bake_atlas_ao,
@@ -888,8 +889,6 @@ def main() -> None:
 
     build_mesh_obj("FlapL", fl_v, fl_f, exterior, mats["airframe"], pivot=fit_leading_edge_pivot(fl_v), split_angle_deg=30.0)
     build_mesh_obj("FlapR", fr_v, fr_f, exterior, mats["airframe"], pivot=fit_leading_edge_pivot(fr_v), split_angle_deg=30.0)
-    build_mesh_obj("AileronL", al_v, al_f, exterior, mats["airframe"], pivot=fit_leading_edge_pivot(al_v), split_angle_deg=30.0)
-    build_mesh_obj("AileronR", ar_v, ar_f, exterior, mats["airframe"], pivot=fit_leading_edge_pivot(ar_v), split_angle_deg=30.0)
     build_mesh_obj("ElevatorL", el_v, el_f, exterior, mats["airframe"], pivot=fit_leading_edge_pivot(el_v), decimate_ratio=0.65, split_angle_deg=30.0)
     build_mesh_obj("ElevatorR", er_v, er_f, exterior, mats["airframe"], pivot=fit_leading_edge_pivot(er_v), decimate_ratio=0.65, split_angle_deg=30.0)
 
@@ -903,7 +902,31 @@ def main() -> None:
 
     # --- Recessed Main Wheel Wells + ExteriorStatic ---
     well_hw_parts = build_wing_wheel_wells(wing_obj, mats, exterior)
-    join_meshes("ExteriorStatic", [wing_obj, wing_fillets, tailplane_obj, tail_fillets, spinner_obj], exterior)
+
+    # Ailerons: lp41's are plain slabs whose flat, slanted front face mates a flat cut in
+    # the wing, so any deflection opened a V-gap or pushed the slab through the skin, and
+    # its subsurf (level 2) rounds the open slab's trailing-edge corners. Re-loft them from
+    # the wing + old-aileron envelope around a straight hinge on the old upper gap line,
+    # with a round nose turning inside a closed cove and the straight trailing edge fitted
+    # clear of the rounded corners.
+    aileron_coves = []
+    for sfx, side, (av, af) in (("L", -1.0, (al_v, al_f)), ("R", 1.0, (ar_v, ar_f))):
+        old_ail = build_mesh_obj(f"AileronSrc{sfx}", av, af, exterior, mats["airframe"], split_angle_deg=180.0)
+        xs_abs = [abs(v.x) for v in av]
+        x_root, x_tip = min(xs_abs), max(xs_abs)
+        s0, s1 = x_root + 0.04 * (x_tip - x_root), x_root + 0.96 * (x_tip - x_root)
+        gap0, gap1 = section_leading_edges([old_ail], [side * s0, side * s1])
+        slope = (gap1 - gap0) / (s1 - s0)
+        res = rebuild_trailing_surface(
+            f"Aileron{sfx}", side, x_root, x_tip,
+            gap0 + slope * (x_root - s0), gap0 + slope * (x_tip - s0),
+            [wing_obj], [wing_obj, old_ail], exterior, mats["airframe"],
+            cove_name=f"WingCove{sfx}", n_span=16, n_chord=10,
+            line_is_axis=True, envelope_min_nz=0.6, te_fit_degree=1,
+        )
+        aileron_coves.append(res.cove)
+        bpy.data.objects.remove(old_ail, do_unlink=True)
+    join_meshes("ExteriorStatic", [wing_obj, *aileron_coves, wing_fillets, tailplane_obj, tail_fillets, spinner_obj], exterior)
 
     # --- ExteriorHardware (Exhausts, 6x .50 M2s, Scoops, Pitot, Antenna, Nav lights, Wells) ---
     ext_details = build_p51d_exterior_details(fuselage_front, fuselage_rear, wing_obj, mats, exterior)

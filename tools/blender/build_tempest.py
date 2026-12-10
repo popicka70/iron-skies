@@ -95,6 +95,7 @@ from aircraft_common import (  # noqa: E402
     tube_from_points,
     uv_unwrap_all,
 )
+from hinged_surface import chord_fraction_hinge, rebuild_trailing_surface, trim_tab_pose  # noqa: E402
 from aircraft_paint import (  # noqa: E402
     atlas_unwrap,
     bake_atlas_ao,
@@ -1893,22 +1894,30 @@ def main() -> None:
         exterior, mats["airframe"], subsurf_levels=1, crease_angle_deg=34.0, decimate_ratio=0.48, split_angle_deg=180.0,
     )
 
+    # Flap hinge planes: the trailing edge sweeps forward outboard, so the left hinge
+    # normal is (+k, 1, 0) and the right (-k, 1, 0) (the sign was mirrored: wedge flaps).
     flap_l = _bisect_split(
-        wing_l, Vector((-2.10, 0.56, -0.68)), Vector((-0.13, 1.0, 0.0)).normalized(),
+        wing_l, Vector((-2.10, 0.56, -0.68)), Vector((0.13, 1.0, 0.0)).normalized(),
         -3.60, -0.62, "FlapSurfL", exterior, mats["airframe"],
     )
     flap_r = _bisect_split(
-        wing_r, Vector((2.10, 0.56, -0.68)), Vector((0.13, 1.0, 0.0)).normalized(),
+        wing_r, Vector((2.10, 0.56, -0.68)), Vector((-0.13, 1.0, 0.0)).normalized(),
         0.62, 3.60, "FlapSurfR", exterior, mats["airframe"],
     )
-    ail_l = _bisect_split(
-        wing_l, Vector((-4.80, 1.08, -0.52)), Vector((-0.27, 1.0, 0.0)).normalized(),
-        -5.98, -3.64, "AileronSurfL", exterior, mats["airframe"],
-    )
-    ail_r = _bisect_split(
-        wing_r, Vector((4.80, 1.08, -0.52)), Vector((0.27, 1.0, 0.0)).normalized(),
-        3.64, 5.98, "AileronSurfR", exterior, mats["airframe"],
-    )
+    # Ailerons |x| 3.64..5.98 on a straight hinge, leading edge at 72 % of the local chord
+    # at both ends. The old hinge plane had its sweep mirrored (left (-0.27, 1, 0)), so it
+    # ran from near the root leading edge to the tip trailing edge: a 1.18 m-chord wedge
+    # at the root tapering to 6 cm at the tip.
+    ail_fit = {}
+    for sfx, wing, side in (("L", wing_l, -1.0), ("R", wing_r, 1.0)):
+        y_root, y_tip = chord_fraction_hinge([wing], side, 3.64, 5.98, 0.72, y_probe=1.30)
+        res = rebuild_trailing_surface(
+            f"AileronSurf{sfx}", side, 3.64, 5.98, y_root, y_tip, [wing], [wing],
+            exterior, mats["airframe"], cove_name=f"WingCove{sfx}", n_span=18, n_chord=10,
+        )
+        join_meshes(wing.name, [wing, res.cove], exterior)
+        ail_fit[sfx] = res
+    ail_l, ail_r = ail_fit["L"].obj, ail_fit["R"].obj
 
     for w in (wing_l, wing_r):
         bpy.ops.object.select_all(action="DESELECT")
@@ -1931,13 +1940,13 @@ def main() -> None:
     for sfx, ail_obj, side in (("L", ail_l, -1.0), ("R", ail_r, 1.0)):
         set_part_tag(ail_obj, 2)
         # Flush aileron trim tab sampled directly at the trailing edge
-        te_pts = [v.co for v in ail_obj.data.vertices if 3.85 <= abs(v.co.x) <= 4.25]
-        te_y = min((p.y for p in te_pts), default=0.30) + 0.028
-        te_z = sum(p.z for p in te_pts if p.y <= te_y + 0.01) / max(1, sum(1 for p in te_pts if p.y <= te_y + 0.01)) if te_pts else -0.65
-        trim = box(f"AileronTrim_{sfx}", (side * 4.05, te_y, te_z), (0.40, 0.06, 0.007), exterior, mats["airframe"], rotation=(0.0, side * math.radians(-5.2), side * math.radians(-14.0)))
+        # Trim tab laid along the aileron trailing edge (|x| 3.85..4.25); the old fixed
+        # side * -14 deg yaw was mirrored and stood the tab out across the edge.
+        tab_ctr, tab_yaw = trim_tab_pose(ail_obj, side, 3.85, 4.25)
+        trim = box(f"AileronTrim_{sfx}", tuple(tab_ctr), (0.40, 0.06, 0.007), exterior, mats["airframe"], rotation=(0.0, side * math.radians(-5.2), tab_yaw))
         set_part_tag(trim, 2)
         ail_joined = join_meshes(f"AileronMesh_{sfx}", [ail_obj, trim], exterior)
-        piv = fit_leading_edge_pivot(ail_joined)
+        piv = ail_fit[sfx].pivot.copy()  # on the straight hinge axis (runtime pivot 0)
         ail_empty = empty(f"Aileron{sfx}", piv, exterior)
         repivot_and_parent(ail_joined, piv, ail_empty)
 
