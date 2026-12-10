@@ -179,6 +179,7 @@ public sealed partial class MultiplayerMain : Node3D
 
     private CameraMode _cameraMode = CameraMode.Chase;
     private readonly CockpitLookModel _cockpitLook = new();
+    private readonly ArmoredWindscreenView _armoredWindscreenView = new();
     private bool _lockCockpitLook;
     private readonly OpenTrackUdpReceiver _headTrackingReceiver = new();
     private readonly HeadTrackingModel _headTrackingModel = new();
@@ -2598,6 +2599,12 @@ public sealed partial class MultiplayerMain : Node3D
             {
                 look = look.Rotated(look.Z, (float)headPose.RollRad);
             }
+            // Armoured windscreen periscope lift (shared with single player; see ArmoredWindscreenView).
+            Basis toLocal = basis.Transposed();
+            Vector3 glassOffset = _armoredWindscreenView.Evaluate(
+                _playerVisual, _localSim.Definition.Id, toLocal * (eye - position), toLocal * -look.Z);
+            eye += basis * glassOffset;
+            _playerVisual.SetCockpitPanelOffset(glassOffset);
             _camera.GlobalTransform = new Transform3D(look, eye);
             return;
         }

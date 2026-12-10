@@ -1,0 +1,339 @@
+using IronSkies.FlightModel.Control;
+using IronSkies.FlightModel.Math;
+
+namespace IronSkies.FlightModel.Tests;
+
+/// <summary>
+/// Geometric optics of the thick flat armoured windscreen (docs/research/armored-windscreen-refraction.md).
+/// Frame: +X right, +Y up, −Z forward (the Godot aircraft frame the game passes in).
+/// </summary>
+public sealed class ArmoredWindscreenOpticsTests
+{
+    private const double Deg = System.Math.PI / 180.0;
+    private static readonly Vec3 Up = new(0.0, 1.0, 0.0);
+    private static readonly Vec3 Forward = new(0.0, 0.0, -1.0);
+    private static readonly Vec3 Right = new(1.0, 0.0, 0.0);
+
+    /// <summary>Outward normal of a pane leaning <paramref name="rakeDeg"/> aft from vertical (top toward the pilot).</summary>
+    private static Vec3 PaneNormal(double rakeDeg) =>
+        new(0.0, System.Math.Sin(rakeDeg * Deg), -System.Math.Cos(rakeDeg * Deg));
+
+    /// <summary>Independent reference: trace a ray through both faces with the vector form of Snell's law.</summary>
+    private static (Vec3 ExitDirection, double PerpendicularShift, Vec3 ShiftVector) TraceSlab(
+        Vec3 d, Vec3 normal, double t, double n)
+    {
+        // Rear face through the origin, front face at distance t along the normal.
+        Vec3 entry = Vec3.Zero;
+        double cosI = d.Dot(normal);
+        double eta = 1.0 / n;
+        double k = 1.0 - eta * eta * (1.0 - cosI * cosI);
+        Vec3 inside = d * eta + normal * (System.Math.Sqrt(k) - eta * cosI);
+        double s = t / inside.Dot(normal);
+        Vec3 exit = entry + inside * s;
+        // Leaving glass into air: same law with eta = n.
+        double cosI2 = inside.Dot(normal);
+        double k2 = 1.0 - n * n * (1.0 - cosI2 * cosI2);
+        Vec3 outside = inside * n + normal * (System.Math.Sqrt(k2) - n * cosI2);
+        Vec3 delta = exit - entry;
+        Vec3 perpendicular = delta - d * delta.Dot(d);
+        return (outside, perpendicular.Length, perpendicular);
+    }
+
+    [Theory]
+    [InlineData(0.050, 55.5, 1.52)]
+    [InlineData(0.0381, 60.4, 1.52)]
+    [InlineData(0.090, 71.4, 1.52)]
+    [InlineData(0.0635, 30.0, 1.49)]
+    [InlineData(0.020, 5.0, 1.70)]
+    [InlineData(0.050, 85.0, 1.52)]
+    public void LateralShift_MatchesVectorRayTraceAndClosedForm(double t, double incidenceDeg, double n)
+    {
+        double alpha = incidenceDeg * Deg;
+        Vec3 normal = PaneNormal(incidenceDeg);
+        (Vec3 exitDir, double traced, _) = TraceSlab(Forward, normal, t, n);
+
+        double model = ArmoredWindscreenOptics.LateralShift(t, alpha, n);
+        double beta = System.Math.Asin(System.Math.Sin(alpha) / n);
+        double closedForm = t * System.Math.Sin(alpha - beta) / System.Math.Cos(beta);
+
+        Assert.Equal(traced, model, 9);
+        Assert.Equal(closedForm, model, 9);
+        // Plane-parallel slab: the exit ray is parallel to the entering ray (zero angular deviation).
+        Assert.True((exitDir - Forward).Length < 1e-12, $"exit deviates by {(exitDir - Forward).Length}");
+    }
+
+    [Fact]
+    public void LateralShift_LimitsVanishOrSaturateAsPhysicsRequires()
+    {
+        Assert.Equal(0.0, ArmoredWindscreenOptics.LateralShift(0.0, 55.0 * Deg, 1.52));
+        Assert.Equal(0.0, ArmoredWindscreenOptics.LateralShift(0.05, 0.0, 1.52), 15);
+        Assert.Equal(0.0, ArmoredWindscreenOptics.LateralShift(0.05, 55.0 * Deg, 1.0), 12);
+        // Grazing incidence: the shift tends to the full thickness.
+        Assert.InRange(ArmoredWindscreenOptics.LateralShift(0.05, 89.99 * Deg, 1.52), 0.0499, 0.05);
+        // Paraxial: d ≈ t·α·(1 − 1/n).
+        double a = 0.5 * Deg;
+        double paraxial = 0.05 * a * (1.0 - 1.0 / 1.52);
+        Assert.InRange(ArmoredWindscreenOptics.LateralShift(0.05, a, 1.52) / paraxial, 1.0 - 1e-4, 1.0 + 1e-4);
+    }
+
+    [Fact]
+    public void LateralShift_IsMonotonicInIncidenceThicknessAndIndex()
+    {
+        double previous = 0.0;
+        for (int deg = 1; deg < 90; deg++)
+        {
+            double d = ArmoredWindscreenOptics.LateralShift(0.05, deg * Deg, 1.52);
+            Assert.True(d > previous, $"not increasing at {deg}°");
+            Assert.True(d < 0.05);
+            previous = d;
+        }
+
+        Assert.True(ArmoredWindscreenOptics.LateralShift(0.06, 55 * Deg, 1.52)
+            > ArmoredWindscreenOptics.LateralShift(0.05, 55 * Deg, 1.52));
+        Assert.True(ArmoredWindscreenOptics.LateralShift(0.05, 55 * Deg, 1.60)
+            > ArmoredWindscreenOptics.LateralShift(0.05, 55 * Deg, 1.52));
+    }
+
+    [Fact]
+    public void ShiftVector_ForwardRayThroughAftRakedPane_PointsUp_PeriscopeLift()
+    {
+        Assert.True(ArmoredWindscreenOptics.TryGetSpec("fw190-a8", out ArmoredWindscreenSpec spec));
+        Vec3 normal = PaneNormal(spec.ReferenceRakeDeg);
+        Vec3 shift = ArmoredWindscreenOptics.ShiftVector(Forward, normal, spec);
+        (_, double traced, Vec3 tracedVector) = TraceSlab(Forward, normal, spec.GlassThicknessM, spec.GlassIndex);
+
+        Assert.True(shift.Y > 0.0, "a raked-back slab must lift the line of sight");
+        Assert.Equal(0.0, shift.X, 15);
+        Assert.Equal(0.0, shift.Z, 12);
+        Assert.Equal(traced, shift.Length, 9);
+        Assert.True((shift - tracedVector).Length < 1e-9);
+        // 50 mm at 55.5°: ≈ 23 mm of lift — the "periscope" is a couple of centimetres, not more.
+        Assert.InRange(shift.Y, 0.020, 0.026);
+    }
+
+    [Fact]
+    public void ShiftVector_DownwardRay_IsPerpendicularToRayAndLarger()
+    {
+        Assert.True(ArmoredWindscreenOptics.TryGetSpec("fw190-a8", out ArmoredWindscreenSpec spec));
+        Vec3 normal = PaneNormal(spec.ReferenceRakeDeg);
+        Vec3 down = new(0.0, -System.Math.Sin(8.0 * Deg), -System.Math.Cos(8.0 * Deg));
+        Vec3 shiftDown = ArmoredWindscreenOptics.ShiftVector(down, normal, spec);
+        Vec3 shiftLevel = ArmoredWindscreenOptics.ShiftVector(Forward, normal, spec);
+
+        Assert.Equal(0.0, shiftDown.Dot(down), 12);
+        Assert.True(shiftDown.Length > shiftLevel.Length, "steeper incidence over the nose displaces more");
+        // Vertical intercept of the displaced line: d / cos(depression).
+        double lift = ArmoredWindscreenOptics.VerticalLift(shiftDown.Length, -8.0 * Deg);
+        Assert.Equal(shiftDown.Length / System.Math.Cos(8.0 * Deg), lift, 9);
+    }
+
+    [Fact]
+    public void CollimatedGunsight_IsUnaffectedWhileCowlingSinks()
+    {
+        Assert.True(ArmoredWindscreenOptics.TryGetSpec("fw190-a8", out ArmoredWindscreenSpec spec));
+        double d = ArmoredWindscreenOptics.LateralShift(spec, spec.ReferenceRakeDeg * Deg);
+        // Target at 200 m: below 0.15 mrad (≈ 0.008°) — far under one reticle line width.
+        Assert.InRange(ArmoredWindscreenOptics.ApparentAngularShiftRad(d, 200.0), 0.0, 0.15e-3);
+        // Cowling edge ~1 m ahead: the edge drops by more than a degree.
+        Assert.True(ArmoredWindscreenOptics.ApparentAngularShiftRad(d, 1.04) > 1.0 * Deg);
+        Assert.Equal(0.0, ArmoredWindscreenOptics.ApparentAngularShiftRad(d, 0.0));
+    }
+
+    [Fact]
+    public void Transmit_ReportsSnellAnglePathsAndFresnel()
+    {
+        SlabTransmission tr = ArmoredWindscreenOptics.Transmit(0.05, 55.5 * Deg, 1.52);
+        double beta = System.Math.Asin(System.Math.Sin(55.5 * Deg) / 1.52);
+        Assert.Equal(beta, tr.RefractionRad, 9);
+        Assert.Equal(beta, ArmoredWindscreenOptics.RefractionAngle(55.5 * Deg, 1.52), 9);
+        Assert.Equal(0.05 / System.Math.Cos(beta), tr.GeometricPathM, 9);
+        Assert.Equal(1.52 * tr.GeometricPathM, tr.OpticalPathM, 12);
+        Assert.Equal(ArmoredWindscreenOptics.LateralShift(0.05, 55.5 * Deg, 1.52), tr.LateralShiftM, 15);
+
+        double r0 = (0.52 / 2.52) * (0.52 / 2.52);
+        Assert.Equal((1.0 - r0) / (1.0 + r0), ArmoredWindscreenOptics.Transmit(0.05, 0.0, 1.52).FresnelTransmittance, 9);
+        Assert.InRange(tr.FresnelTransmittance, 0.80, 0.92);
+        Assert.True(ArmoredWindscreenOptics.Transmit(0.05, 80 * Deg, 1.52).FresnelTransmittance < tr.FresnelTransmittance);
+    }
+
+    [Fact]
+    public void Database_CoversTheFighterFleetWithPlausibleValues()
+    {
+        Assert.Equal(14, ArmoredWindscreenOptics.AircraftIds.Count);
+        foreach (string id in ArmoredWindscreenOptics.AircraftIds)
+        {
+            Assert.True(ArmoredWindscreenOptics.TryGetSpec(id, out ArmoredWindscreenSpec spec), id);
+            Assert.Equal(id, spec.AircraftId);
+            Assert.InRange(spec.GlassThicknessM, 0.035, 0.095);
+            Assert.InRange(spec.GlassIndex, 1.49, 1.53);
+            Assert.InRange(spec.ReferenceRakeDeg, 30.0, 70.0);
+            double lift = ArmoredWindscreenOptics.LateralShift(spec, spec.ReferenceRakeDeg * Deg);
+            Assert.InRange(lift, 0.008, spec.GlassThicknessM + spec.OuterPlyThicknessM);
+        }
+
+        Assert.False(ArmoredWindscreenOptics.TryGetSpec("b17g", out _));
+        Assert.False(ArmoredWindscreenOptics.TryGetSpec(null, out _));
+        Assert.True(ArmoredWindscreenOptics.TryGetSpec("p51d-25", out ArmoredWindscreenSpec mustang));
+        Assert.Equal(ArmoredGlassSourceConfidence.High, mustang.Confidence);
+        Assert.Equal(0.0381, mustang.GlassThicknessM, 12);
+    }
+
+    [Fact]
+    public void Database_Fw190AndMe262_GiveCentimetreScaleLift()
+    {
+        Assert.True(ArmoredWindscreenOptics.TryGetSpec("fw190-a8", out ArmoredWindscreenSpec fw));
+        Assert.True(ArmoredWindscreenOptics.TryGetSpec("me262-a1a", out ArmoredWindscreenSpec me));
+        Assert.True(ArmoredWindscreenOptics.LateralShift(fw, fw.ReferenceRakeDeg * Deg) >= 0.020);
+        Assert.True(ArmoredWindscreenOptics.LateralShift(me, me.ReferenceRakeDeg * Deg) >= 0.035);
+    }
+
+    [Fact]
+    public void Database_TwoPlyBf109Screen_AddsBothParallelShifts()
+    {
+        Assert.True(ArmoredWindscreenOptics.TryGetSpec("bf109-g6", out ArmoredWindscreenSpec spec));
+        double alpha = 50.0 * Deg;
+        double expected = ArmoredWindscreenOptics.LateralShift(spec.GlassThicknessM, alpha, spec.GlassIndex)
+            + ArmoredWindscreenOptics.LateralShift(spec.OuterPlyThicknessM, alpha, spec.OuterPlyIndex);
+        Assert.Equal(expected, ArmoredWindscreenOptics.LateralShift(spec, alpha), 15);
+        Assert.True(spec.OuterPlyThicknessM > 0.0);
+    }
+
+    private static ArmoredWindscreenPane SyntheticPane(double rakeDeg, out Vec3 centre)
+    {
+        centre = new Vec3(0.0, 0.80, -0.58);
+        Vec3 normal = PaneNormal(rakeDeg);
+        Vec3 axisV = Vec3.Cross(Right, normal);
+        return new ArmoredWindscreenPane(centre, normal, Right, axisV, 0.13, 0.18);
+    }
+
+    [Fact]
+    public void ComputeEyeShift_InsidePaneEqualsShiftVector_OutsideIsNone()
+    {
+        Assert.True(ArmoredWindscreenOptics.TryGetSpec("fw190-a8", out ArmoredWindscreenSpec spec));
+        ArmoredWindscreenPane pane = SyntheticPane(55.5, out Vec3 centre);
+        Vec3 eye = new(0.0, 0.80, 0.05);
+
+        ArmoredWindscreenEyeShift through = ArmoredWindscreenOptics.ComputeEyeShift(pane, spec, eye, Forward * 3.0);
+        Assert.Equal(1.0, through.Weight);
+        Vec3 expected = ArmoredWindscreenOptics.ShiftVector(Forward, pane.OutwardNormal, spec);
+        Assert.True((through.Offset - expected).Length < 1e-15);
+        Assert.Equal(expected.Length, through.LateralShiftM, 15);
+        Assert.Equal(55.5 * Deg, through.IncidenceRad, 9);
+
+        Assert.Equal(0.0, ArmoredWindscreenOptics.ComputeEyeShift(pane, spec, eye, Right).Weight);
+        Assert.Equal(0.0, ArmoredWindscreenOptics.ComputeEyeShift(pane, spec, eye, -Forward).Weight);
+        Assert.Equal(0.0, ArmoredWindscreenOptics.ComputeEyeShift(pane, spec, eye, Vec3.Zero).Weight);
+        Assert.Equal(0.0, ArmoredWindscreenOptics.ComputeEyeShift(pane, spec, centre + Forward, Forward).Weight);
+        Assert.Equal(0.0, ArmoredWindscreenOptics.ComputeEyeShift(default, spec, eye, Forward).Weight);
+        Assert.Equal(0.0, ArmoredWindscreenOptics.ComputeEyeShift(pane, default, eye, Forward).Weight);
+    }
+
+    [Fact]
+    public void ComputeEyeShift_FadesSmoothlyAcrossThePaneBorder()
+    {
+        Assert.True(ArmoredWindscreenOptics.TryGetSpec("fw190-a8", out ArmoredWindscreenSpec spec));
+        ArmoredWindscreenPane pane = SyntheticPane(55.5, out Vec3 centre);
+        Vec3 eye = new(0.0, 0.80, 0.05);
+        double distance = (centre - eye).Dot(pane.OutwardNormal) / Forward.Dot(pane.OutwardNormal);
+
+        double previous = 1.0;
+        for (int i = 0; i <= 60; i++)
+        {
+            double yawTarget = i * 0.005; // lateral offset of the aim point on the pane plane, metres
+            Vec3 aim = eye + Forward * distance + Right * yawTarget;
+            double w = ArmoredWindscreenOptics.ComputeEyeShift(pane, spec, eye, aim - eye).Weight;
+            Assert.True(w <= previous + 1e-12, $"weight rose at {yawTarget} m");
+            Assert.True(previous - w < 0.08, $"weight jumped at {yawTarget} m");
+            previous = w;
+        }
+
+        Vec3 border = eye + Forward * distance + Right * pane.HalfU;
+        Assert.Equal(0.5, ArmoredWindscreenOptics.ComputeEyeShift(pane, spec, eye, border - eye).Weight, 2);
+        Assert.Equal(0.0, previous);
+    }
+
+    private static Vec3[] SlabTriangles(double rakeDeg, double thickness, bool withEdges)
+    {
+        Vec3 n = PaneNormal(rakeDeg);
+        Vec3 v = Vec3.Cross(n, Right);
+        Vec3 c = new(0.0, 0.80, -0.58);
+        Vec3 Corner(double su, double sv, double sn) => c + Right * (0.13 * su) + v * (0.18 * sv) + n * (0.5 * thickness * sn);
+        var tris = new List<Vec3>();
+        void Quad(Vec3 a, Vec3 b, Vec3 cc, Vec3 d)
+        {
+            tris.AddRange([a, b, cc, a, cc, d]);
+        }
+
+        Quad(Corner(-1, -1, 1), Corner(1, -1, 1), Corner(1, 1, 1), Corner(-1, 1, 1));
+        if (thickness > 0.0)
+        {
+            // Back face with opposite winding.
+            Quad(Corner(-1, -1, -1), Corner(-1, 1, -1), Corner(1, 1, -1), Corner(1, -1, -1));
+        }
+
+        if (withEdges)
+        {
+            Quad(Corner(-1, -1, -1), Corner(1, -1, -1), Corner(1, -1, 1), Corner(-1, -1, 1));
+            Quad(Corner(-1, 1, -1), Corner(-1, 1, 1), Corner(1, 1, 1), Corner(1, 1, -1));
+            Quad(Corner(-1, -1, -1), Corner(-1, -1, 1), Corner(-1, 1, 1), Corner(-1, 1, -1));
+            Quad(Corner(1, -1, -1), Corner(1, 1, -1), Corner(1, 1, 1), Corner(1, -1, 1));
+        }
+
+        return tris.ToArray();
+    }
+
+    [Theory]
+    [InlineData(55.5, 0.0, false)]
+    [InlineData(58.8, 0.029, true)]
+    [InlineData(36.0, 0.075, true)]
+    public void FitPane_RecoversPlaneRakeCentreAndExtents(double rakeDeg, double thickness, bool edges)
+    {
+        Vec3[] tris = SlabTriangles(rakeDeg, thickness, edges);
+        ArmoredWindscreenPane pane = ArmoredWindscreenOptics.FitPane(tris, Forward, Right);
+
+        Assert.True(pane.IsValid);
+        Assert.True((pane.OutwardNormal - PaneNormal(rakeDeg)).Length < 1e-9);
+        Assert.Equal(rakeDeg, pane.RakeFromVerticalDeg(Up), 6);
+        Assert.True((pane.Centre - new Vec3(0.0, 0.80, -0.58)).Length < 1e-9);
+        Assert.Equal(0.13, pane.HalfU, 9);
+        Assert.Equal(0.18, pane.HalfV, 9);
+        Assert.Equal(1.0, pane.AxisU.X, 12);
+        Assert.True(pane.AxisV.Y > 0.0, "V axis points up the pane");
+    }
+
+    [Fact]
+    public void FitPane_DegenerateInputIsInvalid()
+    {
+        Assert.False(ArmoredWindscreenOptics.FitPane(ReadOnlySpan<Vec3>.Empty, Forward, Right).IsValid);
+        Vec3[] line = [Vec3.Zero, Up, Up * 2.0];
+        Assert.False(ArmoredWindscreenOptics.FitPane(line, Forward, Right).IsValid);
+    }
+
+    [Fact]
+    public void HotPath_IsDeterministicAndAllocationFree()
+    {
+        Vec3[] tris = SlabTriangles(55.5, 0.05, true);
+        ArmoredWindscreenPane pane = ArmoredWindscreenOptics.FitPane(tris, Forward, Right);
+        Vec3 eye = new(0.0, 0.80, 0.05);
+        Vec3 look = new(0.05, -0.08, -1.0);
+        Assert.True(ArmoredWindscreenOptics.TryGetSpec("fw190-a8", out ArmoredWindscreenSpec spec0));
+        ArmoredWindscreenEyeShift first = ArmoredWindscreenOptics.ComputeEyeShift(pane, spec0, eye, look);
+        ArmoredWindscreenEyeShift second = ArmoredWindscreenOptics.ComputeEyeShift(pane, spec0, eye, look);
+        Assert.Equal(BitConverter.DoubleToInt64Bits(first.Offset.Y), BitConverter.DoubleToInt64Bits(second.Offset.Y));
+        Assert.Equal(BitConverter.DoubleToInt64Bits(first.Offset.Z), BitConverter.DoubleToInt64Bits(second.Offset.Z));
+
+        double sink = 0.0;
+        long allocated = AllocationProbe.MinAllocatedBytes(() =>
+        {
+            for (int i = 0; i < 2000; i++)
+            {
+                ArmoredWindscreenOptics.TryGetSpec("fw190-a8", out ArmoredWindscreenSpec spec);
+                ArmoredWindscreenEyeShift s = ArmoredWindscreenOptics.ComputeEyeShift(pane, spec, eye, look);
+                ArmoredWindscreenPane p = ArmoredWindscreenOptics.FitPane(tris, Forward, Right);
+                sink += s.Offset.Y + p.HalfU + ArmoredWindscreenOptics.Transmit(0.05, 0.9, 1.52).OpticalPathM;
+            }
+        });
+        Assert.Equal(0L, allocated);
+        Assert.True(sink > 0.0);
+    }
+}

@@ -293,6 +293,12 @@ public sealed partial class AircraftVisual : Node3D
 
     public bool HasActiveHeroCockpit => _heroCockpit?.Root.Visible == true || _fighterCockpit?.Root.Visible == true;
 
+    /// <summary>Root of the visible detailed cockpit interior, or null outside the hero cockpit.</summary>
+    public Node3D? ActiveCockpitRoot =>
+        _heroCockpit?.Root.Visible == true ? _heroCockpit.Root
+        : _fighterCockpit?.Root.Visible == true ? _fighterCockpit.Root
+        : null;
+
     /// <summary>True when this visual drives its own showcase vortices/contrails (<see cref="SpitfireCombatFx"/>).</summary>
     public bool HandlesOwnCondensation => _spitfireCombatFx is not null;
 

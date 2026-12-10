@@ -77,6 +77,17 @@ coolant/oil/fire damage plumes. Visual proofs live in
 | Halifax B Mk III | RAF heavy bomber flight deck, quad Hercules engine cluster & greenhouse (`3703ef5c`) | Showcase 3D hero cockpit merged; cockpit smoke & geometry verified |
 | Ju 52/3m | Dual-pilot corrugated transport flight deck & tri-motor BMW 132 cluster (`c32d412b`, **26/26 complete**) | Showcase 3D hero cockpit merged; 26/26 fleet hero cockpits complete |
 
+**Armoured windscreen refraction (2026-12-10).** The thick flat armour panel displaces the
+line of sight without bending it (the "periscope" over the nose). `ArmoredWindscreenView`
+fits each cockpit's `ArmourPane`, computes the exact Snell's-law shift of the view ray with
+`ArmoredWindscreenOptics` (sourced per-aircraft thickness table), moves the camera by it and
+counter-shifts the interior through `SetCockpitPanelOffset`. Instruments and the reticle stay
+fixed; the cowling sinks 0.3–1.5°. It is render-only, has zero extra draw calls, is shared by
+single player and multiplayer, and is controlled by the `Armoured glass refraction` setting
+(default on, `--no-glass-refraction`). Study, measurements and the rejected `SubViewport`
+portal (+1.05 ms GPU) are in
+[`docs/research/armored-windscreen-refraction.md`](../research/armored-windscreen-refraction.md).
+
 ## Requirements and constraints
 
 - Use the nominal Blender eye at `(0, -0.05, +0.72)` m unless the shipped
@@ -991,3 +1002,4 @@ come from the sun, and the dials do not emit light.
   within `<= +0.15 ms`. Visual proofs saved in `docs/media/cockpits/night-lighting/`
   (`01-spitfire-mk9-night.jpg`, `02-bf110-g4-night.jpg`, `03-p51d-25-night.jpg`,
   `04-lancaster-b1-night.jpg`).
+- 2026-12-10 — `feature/armored-windscreen-refraction` — armoured windscreen refraction: optics model, eye-point compensation with interior counter-shift, setting toggle, matched captures in `docs/media/cockpits/windscreen-refraction/`.
