@@ -581,10 +581,22 @@ public partial class Main : Node3D
         Chase,
         Cockpit,
         Top,
+        Flyby,
+        Track,
     }
 
     private CameraMode _cameraMode = CameraMode.Chase;
     private bool _prevCameraKey;
+    private bool _prevCamF1Key;
+    private bool _prevCamF2Key;
+    private bool _prevCamF3Key;
+    private bool _prevCamF4Key;
+    private bool _prevCamF5Key;
+    private FlybyState _flybyState;
+    private TrackState _trackState;
+    private CinemaTargetKind _lastTrackTargetKind;
+    private Label? _cinemaCameraBadge;
+    private string _lastCinemaBadgeText = "";
     private readonly CockpitLookModel _cockpitLook = new();
     private bool _lockCockpitLook;
     private readonly OpenTrackUdpReceiver _headTrackingReceiver = new();
@@ -1418,13 +1430,21 @@ public partial class Main : Node3D
         }
 
         string? cameraOption = ReadUserOption("--camera");
-        if (cameraOption == "cockpit")
+        if (string.Equals(cameraOption, "cockpit", StringComparison.OrdinalIgnoreCase))
         {
             _cameraMode = CameraMode.Cockpit;
         }
-        else if (cameraOption == "top")
+        else if (string.Equals(cameraOption, "top", StringComparison.OrdinalIgnoreCase))
         {
             _cameraMode = CameraMode.Top;
+        }
+        else if (string.Equals(cameraOption, "flyby", StringComparison.OrdinalIgnoreCase))
+        {
+            _cameraMode = CameraMode.Flyby;
+        }
+        else if (string.Equals(cameraOption, "track", StringComparison.OrdinalIgnoreCase))
+        {
+            _cameraMode = CameraMode.Track;
         }
         _forceCockpitOverlay = HasUserFlag("--cockpit-overlay");
         _useHeroCockpit = !HasUserFlag("--legacy-cockpit");
@@ -2788,6 +2808,10 @@ public partial class Main : Node3D
             {
                 _kneeboardPanel.Visible = false;
             }
+            if (_cinemaCameraBadge is not null)
+            {
+                _cinemaCameraBadge.Visible = false;
+            }
         }
         _viewRange.Tick(delta);
         if (_renderOrigin.Globe is { } rangeGlobe)
@@ -3987,9 +4011,11 @@ public partial class Main : Node3D
                 {
                     CameraMode.Chase => "Chase",
                     CameraMode.Cockpit => "Cockpit",
+                    CameraMode.Flyby => "Fly-By",
+                    CameraMode.Track => "Target Track",
                     _ => "Top",
                 })
-                .Append("   C view  RMB look  wheel zoom  Home reset  H HUD  F9 eng  F10 graphs  F11 debug")
+                .Append("   C view  F1-F5 cam  RMB look  wheel zoom  Home reset  H HUD  F9 eng  F10 graphs  F11 debug")
                 .Append("   Stick ").Append(HotasInput.Summary()).Append('\n');
             _hudText.Append("Chunks    ").Append(_terrain.ResidentChunks).Append("   FPS ")
                 .Append(Engine.GetFramesPerSecond()).Append('\n');
@@ -5826,6 +5852,50 @@ public partial class Main : Node3D
 
         _prevCameraKey = cameraKey;
 
+        bool camF1Key = Input.IsPhysicalKeyPressed(Key.F1);
+        if (camF1Key && !_prevCamF1Key)
+        {
+            _cameraMode = CameraMode.Cockpit;
+        }
+        _prevCamF1Key = camF1Key;
+
+        bool camF2Key = Input.IsPhysicalKeyPressed(Key.F2);
+        if (camF2Key && !_prevCamF2Key)
+        {
+            _cameraMode = CameraMode.Chase;
+        }
+        _prevCamF2Key = camF2Key;
+
+        bool camF3Key = Input.IsPhysicalKeyPressed(Key.F3);
+        if (camF3Key && !_prevCamF3Key)
+        {
+            _cameraMode = CameraMode.Flyby;
+            _flybyState.Reset();
+        }
+        _prevCamF3Key = camF3Key;
+
+        bool camF4Key = Input.IsPhysicalKeyPressed(Key.F4);
+        if (camF4Key && !_prevCamF4Key)
+        {
+            if (_cameraMode == CameraMode.Track)
+            {
+                _trackState.SideSign = _trackState.SideSign >= 0.0 ? -1.0 : 1.0;
+            }
+            else
+            {
+                _cameraMode = CameraMode.Track;
+                _trackState.Reset();
+            }
+        }
+        _prevCamF4Key = camF4Key;
+
+        bool camF5Key = Input.IsPhysicalKeyPressed(Key.F5);
+        if (camF5Key && !_prevCamF5Key)
+        {
+            _cameraMode = CameraMode.Top;
+        }
+        _prevCamF5Key = camF5Key;
+
         bool hudKey = Input.IsPhysicalKeyPressed(Key.H);
         if (hudKey && !_prevHudKey)
         {
@@ -6709,6 +6779,9 @@ public partial class Main : Node3D
         _demoAudioHitsTriggered = 0;
         _audioFlybyCamEnu = null;
         _hasPrevListenerPos = false;
+        _flybyState.Reset();
+        _trackState.Reset();
+        _lastTrackTargetKind = CinemaTargetKind.None;
 
         // The strike test holds the release altitude for the whole level pass.
         _strikeHoldAltitude = _strikeTest ? state.Position.Z : 0.0;
@@ -9001,6 +9074,13 @@ public partial class Main : Node3D
             listenerRightEnu = SimBridge.ToSim(_camera.GlobalTransform.Basis.X).NormalizedOrZero();
             _hasPrevListenerPos = false;
         }
+        else if (_cameraMode == CameraMode.Flyby && _flybyState.Anchored)
+        {
+            listenerPosEnu = _flybyState.AnchorEnu;
+            listenerVelEnu = Vec3.Zero;
+            listenerRightEnu = SimBridge.ToSim(_camera.GlobalTransform.Basis.X).NormalizedOrZero();
+            _hasPrevListenerPos = false;
+        }
         else
         {
             listenerPosEnu = SimBridge.ToSim(_camera.GlobalPosition, _renderOrigin);
@@ -9481,6 +9561,38 @@ public partial class Main : Node3D
         _headTrackStatusLabel.AddThemeConstantOverride("shadow_offset_x", 1);
         _headTrackStatusLabel.AddThemeConstantOverride("shadow_offset_y", 1);
         layer.AddChild(_headTrackStatusLabel);
+
+        _cinemaCameraBadge = new Label
+        {
+            Text = "",
+            Position = new Vector2(20.0f, 18.0f),
+            Visible = false,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        _cinemaCameraBadge.AddThemeFontSizeOverride("font_size", 12);
+        _cinemaCameraBadge.AddThemeColorOverride("font_color", new Color(0.98f, 0.92f, 0.72f, 0.96f));
+        _cinemaCameraBadge.AddThemeColorOverride("font_shadow_color", new Color(0.0f, 0.0f, 0.0f, 0.9f));
+        _cinemaCameraBadge.AddThemeConstantOverride("shadow_offset_x", 1);
+        _cinemaCameraBadge.AddThemeConstantOverride("shadow_offset_y", 1);
+        var cinemaBadgeStyle = new StyleBoxFlat
+        {
+            BgColor = new Color(0.05f, 0.08f, 0.07f, 0.72f),
+            BorderColor = new Color(0.76f, 0.68f, 0.44f, 0.65f),
+            BorderWidthLeft = 1,
+            BorderWidthTop = 1,
+            BorderWidthRight = 1,
+            BorderWidthBottom = 1,
+            CornerRadiusTopLeft = 4,
+            CornerRadiusTopRight = 4,
+            CornerRadiusBottomLeft = 4,
+            CornerRadiusBottomRight = 4,
+            ContentMarginLeft = 10.0f,
+            ContentMarginRight = 10.0f,
+            ContentMarginTop = 4.0f,
+            ContentMarginBottom = 4.0f,
+        };
+        _cinemaCameraBadge.AddThemeStyleboxOverride("normal", cinemaBadgeStyle);
+        layer.AddChild(_cinemaCameraBadge);
     }
 
     private void ApplyHudAccessibilityStyle()
@@ -9837,6 +9949,8 @@ public partial class Main : Node3D
         _chasePitch = 15.0f;
         _chaseDistance = 26.0f;
         _seatHeight = 0.72f;
+        _flybyState.Reset();
+        _trackState.Reset();
     }
 
     private bool IsHeadTrackingBypassed() =>
@@ -9943,11 +10057,13 @@ public partial class Main : Node3D
 
         _camera.Near = _cameraMode == CameraMode.Cockpit ? 0.05f : 1.0f;
         bool cockpit = _cameraMode == CameraMode.Cockpit;
+        bool cinemaCamera = _cameraMode is CameraMode.Flyby or CameraMode.Track;
         _aircraft.SetCockpitView(cockpit, _useHeroCockpit);
         bool heroCockpit = _aircraft.HasActiveHeroCockpit;
-        _crosshair.Visible = _hudVisible && !heroCockpit;
+        _crosshair.Visible = _hudVisible && !heroCockpit && !cinemaCamera;
         _cockpitPanel.Visible = _hudVisible && cockpit && (!heroCockpit || _forceCockpitOverlay);
         UpdateEnginePanelVisibility(cockpit && heroCockpit);
+        UpdateCinemaCameraBadge(cinemaCamera);
         if (_cockpitLight is not null)
         {
             bool showFallbackLight = cockpit && !heroCockpit;
@@ -10073,6 +10189,60 @@ public partial class Main : Node3D
             Vector3 target = SimBridge.ToGodot(_sim.State.Position, _renderOrigin);
             _camera.GlobalPosition = target + new Vector3(0.0f, 700.0f, 0.0f);
             _camera.LookAt(target, new Vector3(0.0f, 0.0f, -1.0f));
+            return;
+        }
+
+        if (_cameraMode == CameraMode.Flyby)
+        {
+            _aircraft.SetCockpitPanelOffset(Vector3.Zero);
+            Vec3 acPos = _sim.State.Position;
+            CinemaAircraftInput acInput = new(
+                PositionEnu: acPos,
+                VelocityEnu: _sim.State.VelocityEnu,
+                ForwardEnu: _sim.State.Orientation.Rotate(Vec3.UnitX),
+                RightEnu: _sim.State.Orientation.Rotate(Vec3.UnitY),
+                UpEnu: -_sim.State.Orientation.Rotate(Vec3.UnitZ),
+                GroundHeightM: SampleCinemaGroundHeight(acPos.X, acPos.Y));
+            FlybyConfig flyCfg = FlybyConfig.Default;
+            double anchorGroundH;
+            if (CameraCinemaModel.NeedsFlybyReplant(in _flybyState, in acInput, in flyCfg))
+            {
+                (double predE, double predN) = CameraCinemaModel.PredictFlybyAnchorHorizontal(
+                    in acInput, _flybyState.PassCount, in flyCfg);
+                anchorGroundH = SampleCinemaGroundHeight(predE, predN);
+            }
+            else
+            {
+                anchorGroundH = SampleCinemaGroundHeight(_flybyState.AnchorEnu.X, _flybyState.AnchorEnu.Y);
+            }
+
+            CameraCinemaPose pose = CameraCinemaModel.StepFlyby(
+                ref _flybyState, in acInput, anchorGroundH, delta, in flyCfg);
+            ApplyCinemaCameraPose(in pose);
+            return;
+        }
+
+        if (_cameraMode == CameraMode.Track)
+        {
+            _aircraft.SetCockpitPanelOffset(Vector3.Zero);
+            Vec3 acPos = _sim.State.Position;
+            CinemaAircraftInput acInput = new(
+                PositionEnu: acPos,
+                VelocityEnu: _sim.State.VelocityEnu,
+                ForwardEnu: _sim.State.Orientation.Rotate(Vec3.UnitX),
+                RightEnu: _sim.State.Orientation.Rotate(Vec3.UnitY),
+                UpEnu: -_sim.State.Orientation.Rotate(Vec3.UnitZ),
+                GroundHeightM: SampleCinemaGroundHeight(acPos.X, acPos.Y));
+            TrackConfig trkCfg = TrackConfig.Default;
+            CinemaTargetInput targetInput = ResolveTrackCinemaTarget(acPos);
+            (double camE, double camN) = CameraCinemaModel.PredictTrackCameraHorizontal(
+                in _trackState, in acInput, in targetInput, delta, in trkCfg);
+            double camGroundH = SampleCinemaGroundHeight(camE, camN);
+            CameraCinemaPose pose = CameraCinemaModel.StepTrack(
+                ref _trackState, in acInput, in targetInput, camGroundH, delta, in trkCfg);
+            _lastTrackTargetKind = pose.TargetKind;
+            UpdateCinemaCameraBadge(true);
+            ApplyCinemaCameraPose(in pose);
             return;
         }
 
@@ -10302,6 +10472,199 @@ public partial class Main : Node3D
 
         // Aim at the CoG so the aircraft stays centred at every orbit angle.
         _camera.LookAt(position, upHint);
+    }
+
+    private double SampleCinemaGroundHeight(double east, double north)
+    {
+        if (!double.IsFinite(east) || !double.IsFinite(north))
+        {
+            return 0.0;
+        }
+
+        double groundH = _ground is not null ? _ground.HeightAt(east, north) : 0.0;
+        double mapH = _heightmap is not null ? _heightmap.HeightAt(east, north) : groundH;
+        if (!double.IsFinite(groundH))
+        {
+            groundH = 0.0;
+        }
+
+        if (!double.IsFinite(mapH))
+        {
+            mapH = groundH;
+        }
+
+        return Math.Max(groundH, mapH);
+    }
+
+    private CinemaTargetInput ResolveTrackCinemaTarget(Vec3 playerPos)
+    {
+        // Priority 1: Active bomber formation (formation centroid near the closest alive bomber).
+        double nearestBomberDistSq = double.PositiveInfinity;
+        Vec3 nearestBomberPos = Vec3.Zero;
+        bool hasBomber = false;
+        for (int i = 0; i < _bombers.Count; i++)
+        {
+            Bomber b = _bombers[i];
+            if (b.Down || b.Sim.Destroyed)
+            {
+                continue;
+            }
+
+            Vec3 bp = b.Sim.State.Position;
+            double dSq = (bp - playerPos).LengthSquared;
+            if (dSq < nearestBomberDistSq)
+            {
+                nearestBomberDistSq = dSq;
+                nearestBomberPos = bp;
+                hasBomber = true;
+            }
+        }
+
+        if (hasBomber)
+        {
+            const double clusterRadiusSq = 1500.0 * 1500.0;
+            Vec3 sum = Vec3.Zero;
+            int count = 0;
+            for (int i = 0; i < _bombers.Count; i++)
+            {
+                Bomber b = _bombers[i];
+                if (b.Down || b.Sim.Destroyed)
+                {
+                    continue;
+                }
+
+                Vec3 bp = b.Sim.State.Position;
+                if ((bp - nearestBomberPos).LengthSquared <= clusterRadiusSq)
+                {
+                    sum += bp;
+                    count++;
+                }
+            }
+
+            Vec3 centroid = count > 0 ? sum / count : nearestBomberPos;
+            return new CinemaTargetInput(true, centroid, CinemaTargetKind.BomberFormation);
+        }
+
+        // Priority 2: Nearest active enemy bandit.
+        double nearestEnemyDistSq = double.PositiveInfinity;
+        Vec3 nearestEnemyPos = Vec3.Zero;
+        bool hasEnemy = false;
+        for (int i = 0; i < _enemies.Count; i++)
+        {
+            Enemy e = _enemies[i];
+            if (e.Down || e.Sim.Destroyed)
+            {
+                continue;
+            }
+
+            Vec3 ep = e.Sim.State.Position;
+            double dSq = (ep - playerPos).LengthSquared;
+            if (dSq < nearestEnemyDistSq)
+            {
+                nearestEnemyDistSq = dSq;
+                nearestEnemyPos = ep;
+                hasEnemy = true;
+            }
+        }
+
+        if (hasEnemy)
+        {
+            return new CinemaTargetInput(true, nearestEnemyPos, CinemaTargetKind.EnemyBandit);
+        }
+
+        // Priority 3: Nearest active strike target.
+        double nearestStrikeDistSq = double.PositiveInfinity;
+        Vec3 nearestStrikePos = Vec3.Zero;
+        bool hasStrike = false;
+        for (int i = 0; i < _missionTargets.Count; i++)
+        {
+            DamageTarget t = _missionTargets[i];
+            if (!t.Alive)
+            {
+                continue;
+            }
+
+            Vec3 tp = CombatGridPosition(t.Position);
+            double dSq = (tp - playerPos).LengthSquared;
+            if (dSq < nearestStrikeDistSq)
+            {
+                nearestStrikeDistSq = dSq;
+                nearestStrikePos = tp;
+                hasStrike = true;
+            }
+        }
+
+        if (hasStrike)
+        {
+            return new CinemaTargetInput(true, nearestStrikePos, CinemaTargetKind.StrikeTarget);
+        }
+
+        return CinemaTargetInput.None;
+    }
+
+    private void ApplyCinemaCameraPose(in CameraCinemaPose pose)
+    {
+        Vector3 camPos = SimBridge.ToGodot(pose.PositionEnu, _renderOrigin);
+        Vector3 lookTarget = SimBridge.ToGodot(pose.LookTargetEnu, _renderOrigin);
+
+        Vector3 localUp;
+        Vector3 fallbackFwd;
+        if (_renderOrigin.Globe is { } globe)
+        {
+            Basis tangent = globe.Orientation(pose.PositionEnu, Basis.Identity);
+            localUp = tangent.Y;
+            fallbackFwd = -tangent.Z;
+        }
+        else
+        {
+            localUp = Vector3.Up;
+            fallbackFwd = Vector3.Forward;
+        }
+
+        Vec3 safeUp = CameraCinemaModel.ComputeSafeUpHint(
+            new Vec3(lookTarget.X - camPos.X, lookTarget.Y - camPos.Y, lookTarget.Z - camPos.Z),
+            new Vec3(localUp.X, localUp.Y, localUp.Z),
+            new Vec3(fallbackFwd.X, fallbackFwd.Y, fallbackFwd.Z));
+        Vector3 upHint = new((float)safeUp.X, (float)safeUp.Y, (float)safeUp.Z);
+
+        _camera.Fov = (float)pose.FovDegrees;
+        _camera.GlobalPosition = camPos;
+        if ((lookTarget - camPos).LengthSquared() > 1e-6f)
+        {
+            _camera.LookAt(lookTarget, upHint);
+        }
+    }
+
+    private void UpdateCinemaCameraBadge(bool cinemaCamera)
+    {
+        if (_cinemaCameraBadge is null)
+        {
+            return;
+        }
+
+        bool paused = GetTree().Paused || (_inGameMenu is { IsOpen: true });
+        bool visible = _hudVisible && !paused && cinemaCamera;
+        _cinemaCameraBadge.Visible = visible;
+        if (!visible)
+        {
+            return;
+        }
+
+        string text = CameraCinemaModel.FormatCinemaBadgeText(
+            _cameraMode == CameraMode.Flyby,
+            _lastTrackTargetKind);
+        if (!string.Equals(text, _lastCinemaBadgeText, StringComparison.Ordinal))
+        {
+            _cinemaCameraBadge.Text = text;
+            _lastCinemaBadgeText = text;
+        }
+
+        float scale = Mathf.Clamp(GameSettings.HudScale, 0.8f, 1.3f);
+        _cinemaCameraBadge.Scale = new Vector2(scale, scale);
+        Vector2 vp = GetViewport().GetVisibleRect().Size;
+        _cinemaCameraBadge.Position = _hud.Visible
+            ? new Vector2(18.0f, Mathf.Max(18.0f, vp.Y - 56.0f * scale))
+            : new Vector2(20.0f, 18.0f);
     }
 
     private void InitializeMapEditor()

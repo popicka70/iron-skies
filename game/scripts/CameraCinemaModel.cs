@@ -1,0 +1,710 @@
+using System;
+using IronSkies.FlightModel.Math;
+
+namespace IronSkies.Game;
+
+/// <summary>
+/// Target category framed by the Air-to-Air / Target Track cinema camera.
+/// </summary>
+public enum CinemaTargetKind
+{
+    None = 0,
+    BomberFormation = 1,
+    EnemyBandit = 2,
+    StrikeTarget = 3,
+}
+
+/// <summary>
+/// Pure value-type snapshot of the player aircraft pose in theatre ENU metres
+/// (X = East, Y = North, Z = Up MSL) for cinema camera kinematics.
+/// </summary>
+public readonly record struct CinemaAircraftInput(
+    Vec3 PositionEnu,
+    Vec3 VelocityEnu,
+    Vec3 ForwardEnu,
+    Vec3 RightEnu,
+    Vec3 UpEnu,
+    double GroundHeightM);
+
+/// <summary>
+/// Pure value-type target snapshot in theatre ENU metres for Target Track framing.
+/// </summary>
+public readonly record struct CinemaTargetInput(
+    bool HasTarget,
+    Vec3 PositionEnu,
+    CinemaTargetKind Kind)
+{
+    public static CinemaTargetInput None => default;
+}
+
+/// <summary>
+/// Tunable parameters for the WW2 Fly-By cinema camera.
+/// </summary>
+public readonly record struct FlybyConfig(
+    double LeadTimeSeconds,
+    double LateralOffsetM,
+    double VerticalOffsetM,
+    double MinTerrainClearanceM,
+    double ReplantBehindDistanceM,
+    double MaxAnchorDistanceM,
+    double MinLeadSpeedMs,
+    double MaxLeadDistanceM,
+    double FarFovDegrees,
+    double CloseFovDegrees,
+    double LookSmoothingTauSeconds)
+{
+    public static FlybyConfig Default => new(
+        LeadTimeSeconds: 2.42,
+        LateralOffsetM: 24.5,
+        VerticalOffsetM: 4.0,
+        MinTerrainClearanceM: 12.0,
+        ReplantBehindDistanceM: 160.0,
+        MaxAnchorDistanceM: 1500.0,
+        MinLeadSpeedMs: 45.0,
+        MaxLeadDistanceM: 420.0,
+        FarFovDegrees: 36.5,
+        CloseFovDegrees: 40.5,
+        LookSmoothingTauSeconds: 0.02);
+}
+
+/// <summary>
+/// Mutable zero-allocation state for the Fly-By cinema camera.
+/// Anchor stays world-fixed in ENU (and thus Earth-fixed on the WGS84 globe across origin rebases).
+/// </summary>
+public struct FlybyState
+{
+    public bool Anchored;
+    public Vec3 AnchorEnu;
+    public Vec3 AnchorForwardEnu;
+    public Vec3 SmoothedLookTargetEnu;
+    public bool HasSmoothedLook;
+    public int PassCount;
+    public double CurrentFovDegrees;
+
+    public void Reset()
+    {
+        Anchored = false;
+        AnchorEnu = Vec3.Zero;
+        AnchorForwardEnu = Vec3.UnitY;
+        SmoothedLookTargetEnu = Vec3.Zero;
+        HasSmoothedLook = false;
+        PassCount = 0;
+        CurrentFovDegrees = FlybyConfig.Default.FarFovDegrees;
+    }
+}
+
+/// <summary>
+/// Tunable parameters for the Air-to-Air / Target Track cinema camera.
+/// </summary>
+public readonly record struct TrackConfig(
+    double BackDistanceM,
+    double SideOffsetM,
+    double UpOffsetM,
+    double SoloBackDistanceM,
+    double SoloSideOffsetM,
+    double SoloUpOffsetM,
+    double TargetLookBlend,
+    double SoloLookAheadM,
+    double MinTerrainClearanceM,
+    double TargetFovDegrees,
+    double SoloFovDegrees,
+    double AxisSmoothingTauSeconds,
+    double LookSmoothingTauSeconds)
+{
+    public static TrackConfig Default => new(
+        BackDistanceM: 19.5,
+        SideOffsetM: 7.8,
+        UpOffsetM: 3.6,
+        SoloBackDistanceM: 18.5,
+        SoloSideOffsetM: 8.5,
+        SoloUpOffsetM: 3.8,
+        TargetLookBlend: 0.42,
+        SoloLookAheadM: 8.0,
+        MinTerrainClearanceM: 8.0,
+        TargetFovDegrees: 54.0,
+        SoloFovDegrees: 58.0,
+        AxisSmoothingTauSeconds: 0.18,
+        LookSmoothingTauSeconds: 0.08);
+}
+
+/// <summary>
+/// Mutable zero-allocation state for the Target Track cinema camera.
+/// Smooths camera &amp; look offsets relative to the player aircraft to eliminate airspeed lag
+/// and floating-origin jitter.
+/// </summary>
+public struct TrackState
+{
+    public bool Initialized;
+    public Vec3 SmoothedAxisEnu;
+    public Vec3 SmoothedCamOffsetEnu;
+    public Vec3 SmoothedLookOffsetEnu;
+    public double CurrentFovDegrees;
+    public double SideSign;
+
+    public void Reset()
+    {
+        Initialized = false;
+        SmoothedAxisEnu = Vec3.UnitY;
+        SmoothedCamOffsetEnu = Vec3.Zero;
+        SmoothedLookOffsetEnu = Vec3.Zero;
+        CurrentFovDegrees = TrackConfig.Default.TargetFovDegrees;
+        SideSign = 1.0;
+    }
+}
+
+/// <summary>
+/// Output camera pose in theatre ENU metres plus FOV and status metadata.
+/// </summary>
+public readonly record struct CameraCinemaPose(
+    Vec3 PositionEnu,
+    Vec3 LookTargetEnu,
+    Vec3 UpEnu,
+    double FovDegrees,
+    bool ReplantedThisFrame,
+    bool HasActiveTarget,
+    CinemaTargetKind TargetKind);
+
+/// <summary>
+/// Pure, engine-free, deterministic, zero-allocation kinematics solver for WW2
+/// Fly-By (F3) and Air-to-Air / Target Track (F4) cinema cameras in flat ENU and
+/// round-Earth WGS84 (--globe) tangent frames.
+/// </summary>
+public static class CameraCinemaModel
+{
+    private const double Wgs84OneMinusE2 = 0.9933056200098587; // (b / a)^2
+    private const double MinHorizontalSpeedMs = 5.0;
+    private const double MinTargetDistanceSq = 16.0;
+    private const double VerticalDotGuard = 0.96;
+
+    /// <summary>
+    /// Returns true if the Fly-By camera has no valid anchor, the aircraft has passed
+    /// more than <see cref="FlybyConfig.ReplantBehindDistanceM"/> behind the anchor along
+    /// the original flight track, or the aircraft has strayed beyond
+    /// <see cref="FlybyConfig.MaxAnchorDistanceM"/>.
+    /// </summary>
+    public static bool NeedsFlybyReplant(
+        in FlybyState state,
+        in CinemaAircraftInput aircraft,
+        in FlybyConfig config)
+    {
+        if (!state.Anchored
+            || !IsFiniteVec(state.AnchorEnu)
+            || !IsFiniteVec(state.AnchorForwardEnu))
+        {
+            return true;
+        }
+
+        Vec3 pos = SanitizeVec(aircraft.PositionEnu, Vec3.Zero);
+        Vec3 forward = NormalizeOrFallback(
+            new Vec3(state.AnchorForwardEnu.X, state.AnchorForwardEnu.Y, 0.0),
+            Vec3.UnitY);
+        Vec3 rel = pos - state.AnchorEnu;
+        double alongTrack = rel.X * forward.X + rel.Y * forward.Y;
+        double replantBehind = SanitizePositive(config.ReplantBehindDistanceM, 160.0);
+        if (alongTrack > replantBehind)
+        {
+            return true;
+        }
+
+        double maxDist = SanitizePositive(config.MaxAnchorDistanceM, 1500.0);
+        return rel.LengthSquared > maxDist * maxDist;
+    }
+
+    /// <summary>
+    /// Predicts the horizontal (East, North) coordinates where the next Fly-By camera
+    /// anchor will be planted, allowing the host to sample exact terrain elevation at
+    /// the anchor point with zero allocations before calling <see cref="StepFlyby"/>.
+    /// </summary>
+    public static (double East, double North) PredictFlybyAnchorHorizontal(
+        in CinemaAircraftInput aircraft,
+        int passCount,
+        in FlybyConfig config)
+    {
+        Vec3 pos = SanitizeVec(aircraft.PositionEnu, Vec3.Zero);
+        Vec3 vel = SanitizeVec(aircraft.VelocityEnu, Vec3.Zero);
+        Vec3 fwd = SanitizeVec(aircraft.ForwardEnu, Vec3.UnitY);
+
+        ResolveHorizontalTrack(vel, fwd, out Vec3 horizFwd, out double horizSpeed);
+        Vec3 horizRight = new(horizFwd.Y, -horizFwd.X, 0.0);
+
+        double leadTime = SanitizePositive(config.LeadTimeSeconds, 2.5);
+        double minSpeed = SanitizePositive(config.MinLeadSpeedMs, 45.0);
+        double maxLead = SanitizePositive(config.MaxLeadDistanceM, 420.0);
+        double minLead = minSpeed * leadTime;
+        if (minLead > maxLead)
+        {
+            minLead = maxLead;
+        }
+
+        double leadDist = Clamp(horizSpeed * leadTime, minLead, maxLead);
+        double lateral = SanitizePositive(config.LateralOffsetM, 26.0);
+        double sideSign = (passCount & 1) == 0 ? 1.0 : -1.0;
+
+        double east = pos.X + horizFwd.X * leadDist + horizRight.X * (lateral * sideSign);
+        double north = pos.Y + horizFwd.Y * leadDist + horizRight.Y * (lateral * sideSign);
+        return (east, north);
+    }
+
+    /// <summary>
+    /// Advances the Fly-By cinema camera one frame. Plants a stationary world-anchored ENU
+    /// spectator camera ahead of the flight path, strictly clamps it above terrain by at
+    /// least <see cref="FlybyConfig.MinTerrainClearanceM"/>, smoothly tracks the passing
+    /// aircraft with telephoto FOV, and replants ahead once the aircraft passes behind.
+    /// </summary>
+    public static CameraCinemaPose StepFlyby(
+        ref FlybyState state,
+        in CinemaAircraftInput aircraft,
+        double anchorGroundHeightM,
+        double deltaSeconds,
+        in FlybyConfig config)
+    {
+        Vec3 pos = SanitizeVec(aircraft.PositionEnu, Vec3.Zero);
+        Vec3 vel = SanitizeVec(aircraft.VelocityEnu, Vec3.Zero);
+        Vec3 fwd = SanitizeVec(aircraft.ForwardEnu, Vec3.UnitY);
+        double acGround = SanitizeDouble(aircraft.GroundHeightM, 0.0);
+        double groundH = SanitizeDouble(anchorGroundHeightM, acGround);
+        double clearance = SanitizeNonNegative(config.MinTerrainClearanceM, 12.0);
+        double dt = SanitizeNonNegative(deltaSeconds, 0.0);
+
+        bool replanted = false;
+        if (NeedsFlybyReplant(in state, in aircraft, in config))
+        {
+            ResolveHorizontalTrack(vel, fwd, out Vec3 horizFwd, out double horizSpeed);
+            Vec3 horizRight = new(horizFwd.Y, -horizFwd.X, 0.0);
+
+            double leadTime = SanitizePositive(config.LeadTimeSeconds, 2.5);
+            double minSpeed = SanitizePositive(config.MinLeadSpeedMs, 45.0);
+            double maxLead = SanitizePositive(config.MaxLeadDistanceM, 420.0);
+            double minLead = minSpeed * leadTime;
+            if (minLead > maxLead)
+            {
+                minLead = maxLead;
+            }
+
+            double leadDist = Clamp(horizSpeed * leadTime, minLead, maxLead);
+            double lateral = SanitizePositive(config.LateralOffsetM, 26.0);
+            int passIdx = state.PassCount < 0 ? 0 : state.PassCount;
+            double sideSign = (passIdx & 1) == 0 ? 1.0 : -1.0;
+
+            double east = pos.X + horizFwd.X * leadDist + horizRight.X * (lateral * sideSign);
+            double north = pos.Y + horizFwd.Y * leadDist + horizRight.Y * (lateral * sideSign);
+
+            double vertOffsetBase = SanitizeDouble(config.VerticalOffsetM, 4.5);
+            double vertOffset = (passIdx & 1) == 0 ? vertOffsetBase : -vertOffsetBase * 0.65;
+            double predictedVertDelta = Clamp(vel.Z * leadTime, -60.0, 60.0);
+            double rawZ = pos.Z + predictedVertDelta + vertOffset;
+            double minSafeZ = groundH + clearance;
+            double anchorZ = rawZ > minSafeZ ? rawZ : minSafeZ;
+
+            state.AnchorEnu = new Vec3(east, north, anchorZ);
+            state.AnchorForwardEnu = horizFwd;
+            state.Anchored = true;
+            state.PassCount = passIdx + 1;
+            state.SmoothedLookTargetEnu = pos;
+            state.HasSmoothedLook = true;
+            replanted = true;
+        }
+        else
+        {
+            // Continuously uphold terrain floor clearance in case higher-LOD terrain streams in.
+            double minSafeZ = groundH + clearance;
+            if (state.AnchorEnu.Z < minSafeZ)
+            {
+                state.AnchorEnu = new Vec3(state.AnchorEnu.X, state.AnchorEnu.Y, minSafeZ);
+            }
+        }
+
+        if (!state.HasSmoothedLook || !IsFiniteVec(state.SmoothedLookTargetEnu) || replanted)
+        {
+            state.SmoothedLookTargetEnu = pos;
+            state.HasSmoothedLook = true;
+        }
+        else
+        {
+            double lookAlpha = SmoothAlpha(dt, config.LookSmoothingTauSeconds);
+            state.SmoothedLookTargetEnu = LerpVec(state.SmoothedLookTargetEnu, pos, lookAlpha);
+        }
+
+        double farFov = Clamp(SanitizeDouble(config.FarFovDegrees, 36.5), 20.0, 75.0);
+        double closeFov = Clamp(SanitizeDouble(config.CloseFovDegrees, 41.0), farFov, 75.0);
+        double dist = DeterministicMath.Sqrt((pos - state.AnchorEnu).LengthSquared);
+        double prox = Clamp(1.0 - (dist - 30.0) / 170.0, 0.0, 1.0);
+        double desiredFov = farFov + (closeFov - farFov) * prox;
+        if (!double.IsFinite(state.CurrentFovDegrees) || state.CurrentFovDegrees <= 0.0 || replanted)
+        {
+            state.CurrentFovDegrees = desiredFov;
+        }
+        else
+        {
+            double fovAlpha = SmoothAlpha(dt, 0.14);
+            state.CurrentFovDegrees += (desiredFov - state.CurrentFovDegrees) * fovAlpha;
+        }
+
+        return new CameraCinemaPose(
+            PositionEnu: state.AnchorEnu,
+            LookTargetEnu: state.SmoothedLookTargetEnu,
+            UpEnu: Vec3.UnitZ,
+            FovDegrees: Clamp(state.CurrentFovDegrees, farFov, closeFov),
+            ReplantedThisFrame: replanted,
+            HasActiveTarget: false,
+            TargetKind: CinemaTargetKind.None);
+    }
+
+    /// <summary>
+    /// Predicts the horizontal (East, North) coordinates of the Target Track camera
+    /// before terrain floor clamping so the host can sample exact ground elevation
+    /// at the camera point with zero allocations.
+    /// </summary>
+    public static (double East, double North) PredictTrackCameraHorizontal(
+        in TrackState state,
+        in CinemaAircraftInput aircraft,
+        in CinemaTargetInput target,
+        double deltaSeconds,
+        in TrackConfig config)
+    {
+        TrackState preview = state;
+        CameraCinemaPose pose = StepTrack(
+            ref preview, in aircraft, in target, double.NegativeInfinity, deltaSeconds, in config);
+        return (pose.PositionEnu.X, pose.PositionEnu.Y);
+    }
+
+    /// <summary>
+    /// Advances the Air-to-Air / Target Track cinema camera one frame.
+    /// Frames the player aircraft in a dramatic 3/4 tail-wingman foreground angle looking
+    /// past it toward the active bomber formation, enemy bandit, or strike target — or
+    /// falls back cleanly to a dynamic 3/4 hero chase when solo.
+    /// </summary>
+    public static CameraCinemaPose StepTrack(
+        ref TrackState state,
+        in CinemaAircraftInput aircraft,
+        in CinemaTargetInput target,
+        double cameraGroundHeightM,
+        double deltaSeconds,
+        in TrackConfig config)
+    {
+        Vec3 pos = SanitizeVec(aircraft.PositionEnu, Vec3.Zero);
+        Vec3 vel = SanitizeVec(aircraft.VelocityEnu, Vec3.Zero);
+        Vec3 fwd = NormalizeOrFallback(SanitizeVec(aircraft.ForwardEnu, Vec3.UnitY), Vec3.UnitY);
+        Vec3 rightHint = NormalizeOrFallback(
+            SanitizeVec(aircraft.RightEnu, new Vec3(fwd.Y, -fwd.X, 0.0)),
+            Vec3.UnitX);
+        double acGround = SanitizeDouble(aircraft.GroundHeightM, 0.0);
+        double dt = SanitizeNonNegative(deltaSeconds, 0.0);
+
+        bool hasTarget = target.HasTarget && IsFiniteVec(target.PositionEnu);
+        Vec3 toTargetVec = hasTarget ? target.PositionEnu - pos : Vec3.Zero;
+        if (hasTarget && toTargetVec.LengthSquared < MinTargetDistanceSq)
+        {
+            hasTarget = false;
+        }
+
+        Vec3 desiredAxis;
+        if (hasTarget)
+        {
+            desiredAxis = NormalizeOrFallback(toTargetVec, fwd);
+        }
+        else
+        {
+            // Solo fallback: follow velocity vector when airborne/moving, else aircraft nose.
+            double speedSq = vel.LengthSquared;
+            desiredAxis = speedSq >= 100.0
+                ? NormalizeOrFallback(vel, fwd)
+                : fwd;
+        }
+
+        double sideSign = double.IsFinite(state.SideSign) && DeterministicMath.Abs(state.SideSign) > 0.5
+            ? (state.SideSign > 0.0 ? 1.0 : -1.0)
+            : 1.0;
+        state.SideSign = sideSign;
+
+        bool firstInit = !state.Initialized
+            || !IsFiniteVec(state.SmoothedAxisEnu)
+            || !IsFiniteVec(state.SmoothedCamOffsetEnu)
+            || !IsFiniteVec(state.SmoothedLookOffsetEnu);
+
+        if (firstInit)
+        {
+            state.SmoothedAxisEnu = desiredAxis;
+        }
+        else
+        {
+            double axisAlpha = SmoothAlpha(dt, config.AxisSmoothingTauSeconds);
+            Vec3 blended = LerpVec(state.SmoothedAxisEnu, desiredAxis, axisAlpha);
+            state.SmoothedAxisEnu = NormalizeOrFallback(blended, desiredAxis);
+        }
+
+        Vec3 axis = state.SmoothedAxisEnu;
+
+        // Build a level right vector orthogonal to the framing axis and local UP.
+        Vec3 sideRaw = new(axis.Y, -axis.X, 0.0); // Cross(axis, UnitZ)
+        Vec3 sideDir;
+        if (sideRaw.LengthSquared > 1e-4)
+        {
+            sideDir = NormalizeOrFallback(sideRaw, Vec3.UnitX);
+        }
+        else
+        {
+            // Near-vertical target: project aircraft right orthogonal to axis.
+            Vec3 proj = rightHint - axis * rightHint.Dot(axis);
+            sideDir = NormalizeOrFallback(proj, Vec3.UnitX);
+        }
+
+        double backDist = hasTarget
+            ? SanitizePositive(config.BackDistanceM, 19.5)
+            : SanitizePositive(config.SoloBackDistanceM, 18.5);
+        double sideDist = hasTarget
+            ? SanitizePositive(config.SideOffsetM, 7.8)
+            : SanitizePositive(config.SoloSideOffsetM, 8.5);
+        double upDist = hasTarget
+            ? SanitizeDouble(config.UpOffsetM, 3.6)
+            : SanitizeDouble(config.SoloUpOffsetM, 3.8);
+
+        Vec3 desiredCamOffset = -axis * backDist
+            + sideDir * (sideDist * sideSign)
+            + Vec3.UnitZ * upDist;
+
+        if (firstInit)
+        {
+            state.SmoothedCamOffsetEnu = desiredCamOffset;
+        }
+        else
+        {
+            double camAlpha = SmoothAlpha(dt, config.AxisSmoothingTauSeconds);
+            state.SmoothedCamOffsetEnu = LerpVec(state.SmoothedCamOffsetEnu, desiredCamOffset, camAlpha);
+        }
+
+        Vec3 camPosEnu = pos + state.SmoothedCamOffsetEnu;
+
+        // Enforce strict minimum terrain clearance (>= groundHeight + 8 m) when finite ground provided.
+        double clearance = SanitizeNonNegative(config.MinTerrainClearanceM, 8.0);
+        if (double.IsFinite(cameraGroundHeightM))
+        {
+            double minZ = cameraGroundHeightM + clearance;
+            if (camPosEnu.Z < minZ)
+            {
+                camPosEnu = new Vec3(camPosEnu.X, camPosEnu.Y, minZ);
+            }
+        }
+        else if (!double.IsNegativeInfinity(cameraGroundHeightM))
+        {
+            double minZ = acGround + clearance;
+            if (camPosEnu.Z < minZ)
+            {
+                camPosEnu = new Vec3(camPosEnu.X, camPosEnu.Y, minZ);
+            }
+        }
+
+        Vec3 desiredLookOffset;
+        if (hasTarget)
+        {
+            double blend = Clamp(SanitizeDouble(config.TargetLookBlend, 0.42), 0.0, 0.85);
+            Vec3 toPlayer = NormalizeOrFallback(pos - camPosEnu, axis);
+            Vec3 toTarget = NormalizeOrFallback(target.PositionEnu - camPosEnu, axis);
+            Vec3 lookDir = NormalizeOrFallback(
+                toPlayer * (1.0 - blend) + toTarget * blend,
+                toPlayer);
+            desiredLookOffset = (camPosEnu - pos) + lookDir * 200.0;
+        }
+        else
+        {
+            double lookAhead = Clamp(SanitizeDouble(config.SoloLookAheadM, 8.0), 0.0, 120.0);
+            desiredLookOffset = axis * lookAhead;
+        }
+
+        if (firstInit)
+        {
+            state.SmoothedLookOffsetEnu = desiredLookOffset;
+        }
+        else
+        {
+            double lookAlpha = SmoothAlpha(dt, config.LookSmoothingTauSeconds);
+            state.SmoothedLookOffsetEnu = LerpVec(state.SmoothedLookOffsetEnu, desiredLookOffset, lookAlpha);
+        }
+
+        double targetFov = Clamp(SanitizeDouble(config.TargetFovDegrees, 54.0), 30.0, 85.0);
+        double soloFov = Clamp(SanitizeDouble(config.SoloFovDegrees, 58.0), 30.0, 85.0);
+        double desiredFov = hasTarget ? targetFov : soloFov;
+        if (firstInit || !double.IsFinite(state.CurrentFovDegrees) || state.CurrentFovDegrees <= 0.0)
+        {
+            state.CurrentFovDegrees = desiredFov;
+        }
+        else
+        {
+            double fovAlpha = SmoothAlpha(dt, 0.25);
+            state.CurrentFovDegrees += (desiredFov - state.CurrentFovDegrees) * fovAlpha;
+        }
+
+        state.Initialized = true;
+
+        return new CameraCinemaPose(
+            PositionEnu: camPosEnu,
+            LookTargetEnu: pos + state.SmoothedLookOffsetEnu,
+            UpEnu: Vec3.UnitZ,
+            FovDegrees: Clamp(state.CurrentFovDegrees, 30.0, 85.0),
+            ReplantedThisFrame: false,
+            HasActiveTarget: hasTarget,
+            TargetKind: hasTarget ? target.Kind : CinemaTargetKind.None);
+    }
+
+    /// <summary>
+    /// Computes a safe, non-degenerate unit up-hint vector for LookAt in either flat or
+    /// round-Earth WGS84 (--globe) render frames, preventing horizon flips when an aircraft
+    /// passes near-vertically overhead or underneath the camera.
+    /// </summary>
+    public static Vec3 ComputeSafeUpHint(Vec3 viewDirection, Vec3 localUp, Vec3 fallbackForward)
+    {
+        Vec3 up = NormalizeOrFallback(SanitizeVec(localUp, Vec3.UnitZ), Vec3.UnitZ);
+        Vec3 view = NormalizeOrFallback(SanitizeVec(viewDirection, Vec3.UnitY), Vec3.UnitY);
+
+        double alignment = DeterministicMath.Abs(view.Dot(up));
+        if (alignment <= VerticalDotGuard)
+        {
+            return up;
+        }
+
+        Vec3 fwd = NormalizeOrFallback(SanitizeVec(fallbackForward, Vec3.UnitY), Vec3.UnitY);
+        Vec3 ortho = fwd - view * fwd.Dot(view);
+        if (ortho.LengthSquared > 1e-6)
+        {
+            return NormalizeOrFallback(ortho, up);
+        }
+
+        Vec3 alt = DeterministicMath.Abs(view.X) < 0.9 ? Vec3.UnitX : Vec3.UnitY;
+        Vec3 altOrtho = alt - view * alt.Dot(view);
+        return NormalizeOrFallback(altOrtho, up);
+    }
+
+    /// <summary>
+    /// Computes the unit WGS84 geodetic outward local-UP normal at an ECEF position.
+    /// Deterministic, allocation-free, and guarded against non-finite or zero inputs.
+    /// </summary>
+    public static Vec3 ComputeGlobeLocalUpFromEcef(Vec3 ecefPosition)
+    {
+        if (!IsFiniteVec(ecefPosition) || ecefPosition.LengthSquared < 1.0)
+        {
+            return Vec3.UnitZ;
+        }
+
+        Vec3 normal = new(ecefPosition.X, ecefPosition.Y, ecefPosition.Z / Wgs84OneMinusE2);
+        return NormalizeOrFallback(normal, Vec3.UnitZ);
+    }
+
+    /// <summary>
+    /// Transforms a local ENU vector (X = East, Y = North, Z = Up) into an arbitrary
+    /// orthonormal local tangent frame defined by its East, North, and Up basis vectors
+    /// (e.g. a WGS84 round-Earth tangent frame).
+    /// </summary>
+    public static Vec3 TransformEnuToTangentFrame(
+        Vec3 enuVector,
+        Vec3 tangentEast,
+        Vec3 tangentNorth,
+        Vec3 tangentUp)
+    {
+        Vec3 v = SanitizeVec(enuVector, Vec3.Zero);
+        Vec3 e = NormalizeOrFallback(SanitizeVec(tangentEast, Vec3.UnitX), Vec3.UnitX);
+        Vec3 n = NormalizeOrFallback(SanitizeVec(tangentNorth, Vec3.UnitY), Vec3.UnitY);
+        Vec3 u = NormalizeOrFallback(SanitizeVec(tangentUp, Vec3.UnitZ), Vec3.UnitZ);
+        return e * v.X + n * v.Y + u * v.Z;
+    }
+
+    /// <summary>
+    /// Builds a deterministic HUD cinema badge string documenting active camera mode
+    /// and direct F-key bindings.
+    /// </summary>
+    public static string FormatCinemaBadgeText(bool isFlyby, CinemaTargetKind targetKind)
+    {
+        if (isFlyby)
+        {
+            return "CAM: FLY-BY (F3)\nF1 Cockpit · F2 Chase · F3 Fly-By · F4 Track · F5 Top · C";
+        }
+
+        string targetLabel = targetKind switch
+        {
+            CinemaTargetKind.BomberFormation => "Bomber Formation",
+            CinemaTargetKind.EnemyBandit => "Enemy Bandit",
+            CinemaTargetKind.StrikeTarget => "Strike Target",
+            _ => "Solo Hero",
+        };
+        return $"CAM: TARGET TRACK — {targetLabel} (F4)\nF1 Cockpit · F2 Chase · F3 Fly-By · F4 Track · F5 Top · C";
+    }
+
+    private static void ResolveHorizontalTrack(
+        Vec3 velocityEnu,
+        Vec3 forwardEnu,
+        out Vec3 horizForward,
+        out double horizSpeed)
+    {
+        double vx = velocityEnu.X;
+        double vy = velocityEnu.Y;
+        double speedSq = vx * vx + vy * vy;
+        if (speedSq >= MinHorizontalSpeedMs * MinHorizontalSpeedMs)
+        {
+            horizSpeed = DeterministicMath.Sqrt(speedSq);
+            horizForward = new Vec3(vx / horizSpeed, vy / horizSpeed, 0.0);
+            return;
+        }
+
+        horizSpeed = speedSq > 0.0 ? DeterministicMath.Sqrt(speedSq) : 0.0;
+        Vec3 flatFwd = new(forwardEnu.X, forwardEnu.Y, 0.0);
+        horizForward = NormalizeOrFallback(flatFwd, Vec3.UnitY);
+    }
+
+    private static double SmoothAlpha(double deltaSeconds, double tauSeconds)
+    {
+        if (!double.IsFinite(deltaSeconds) || deltaSeconds <= 0.0)
+        {
+            return 0.0;
+        }
+
+        if (!double.IsFinite(tauSeconds) || tauSeconds <= 1e-6)
+        {
+            return 1.0;
+        }
+
+        double ratio = deltaSeconds / tauSeconds;
+        if (ratio >= 30.0)
+        {
+            return 1.0;
+        }
+
+        return Clamp(1.0 - DeterministicMath.Exp(-ratio), 0.0, 1.0);
+    }
+
+    private static Vec3 LerpVec(Vec3 a, Vec3 b, double t) =>
+        new(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t, a.Z + (b.Z - a.Z) * t);
+
+    private static Vec3 NormalizeOrFallback(Vec3 v, Vec3 fallback)
+    {
+        if (!IsFiniteVec(v))
+        {
+            return fallback;
+        }
+
+        double lenSq = v.LengthSquared;
+        if (!double.IsFinite(lenSq) || lenSq < 1e-12)
+        {
+            return fallback;
+        }
+
+        double invLen = 1.0 / DeterministicMath.Sqrt(lenSq);
+        return new Vec3(v.X * invLen, v.Y * invLen, v.Z * invLen);
+    }
+
+    private static bool IsFiniteVec(Vec3 v) =>
+        double.IsFinite(v.X) && double.IsFinite(v.Y) && double.IsFinite(v.Z);
+
+    private static Vec3 SanitizeVec(Vec3 v, Vec3 fallback) =>
+        IsFiniteVec(v) ? v : fallback;
+
+    private static double SanitizeDouble(double value, double fallback) =>
+        double.IsFinite(value) ? value : fallback;
+
+    private static double SanitizePositive(double value, double fallback) =>
+        double.IsFinite(value) && value > 1e-6 ? value : fallback;
+
+    private static double SanitizeNonNegative(double value, double fallback) =>
+        double.IsFinite(value) && value >= 0.0 ? value : fallback;
+
+    private static double Clamp(double value, double min, double max) =>
+        value < min ? min : value > max ? max : value;
+}
