@@ -105,13 +105,27 @@ public sealed class DamageModel
 
     public bool EngineSeizedFor(int index) => EngineDamageAt(index) >= 0.98;
 
-    public void Update(double health, double maxHealth)
+    /// <summary>
+    /// Re-derives the component damage from the structural health.
+    /// <paramref name="groundContactLoss"/> is the part of the lost health that came from
+    /// survivable ground contact (gear overload or collapse, keel/wingtip scrape, prop strike):
+    /// it still counts toward <see cref="StructuralFraction"/> and smoke, but not toward the
+    /// engine/fuel/control blend, so a hard landing or a gear collapse cannot by itself ignite
+    /// the fuel and burn an otherwise intact airframe (spec 0027 landing physics). Combat hits,
+    /// canopy strikes and fatal crashes are not contact loss and blend as before; the default
+    /// 0 keeps the legacy behaviour bit-identical.
+    /// </summary>
+    public void Update(double health, double maxHealth, double groundContactLoss = 0.0)
     {
         double fraction = maxHealth > 0.0
             ? DeterministicMath.Clamp(health / maxHealth, 0.0, 1.0)
             : 0.0;
         StructuralFraction = fraction;
-        double structural = 1.0 - fraction;
+        double systemsFraction = groundContactLoss > 0.0 && maxHealth > 0.0
+            ? DeterministicMath.Clamp((health + groundContactLoss) / maxHealth, 0.0, 1.0)
+            : fraction;
+        double structural = 1.0 - systemsFraction;
+        double structuralVisual = 1.0 - fraction;
 
         EngineDamage = DeterministicMath.Clamp(
             System.Math.Max(_engine, structural * 0.9), 0.0, 1.0);
@@ -139,7 +153,7 @@ public sealed class DamageModel
         FuelLeakKgPerSecond = DeterministicMath.Clamp(
             FuelDamage * 4.0 + Fire * 3.0, 0.0, 6.0);
         Smoke = DeterministicMath.Clamp(
-            System.Math.Max(System.Math.Max(EngineDamage * 1.1, structural * 0.8), Fire),
+            System.Math.Max(System.Math.Max(EngineDamage * 1.1, structuralVisual * 0.8), Fire),
             0.0, 1.0);
     }
 

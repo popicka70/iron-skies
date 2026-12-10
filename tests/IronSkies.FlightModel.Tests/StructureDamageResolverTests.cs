@@ -1,3 +1,4 @@
+using IronSkies.FlightModel.Control;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
@@ -798,6 +799,10 @@ public sealed class StructureDamageResolverTests
                 AircraftState.CreateAirborne(p47, 220.0, 100.0, 0.0, 0.0, -480.0),
                 FlatGround.Instance, obstacles: index, loadout: stick, storeCatalogue: stores);
             bomber.Stores.StructureImpactHandler = resolver;
+            // Level-trimmed bomb run (ADR-0018: the untrimmed spawn's pitch transient no longer
+            // gets the spurious -omega x v lift, so it would move the stick off the target).
+            AirborneTrimResult trim = AirborneSpawnTrimmer.SolveAndSettle(
+                bomber, headingRad: 0.0, speedMs: 100.0, flightPathAngleRad: 0.0, gearDown: 0.0, flaps: 0.0);
 
             // Drop 4 bombs spaced 0.25 s apart so the stick brackets y = 240..320 m.
             int detonations = 0;
@@ -805,10 +810,9 @@ public sealed class StructureDamageResolverTests
             {
                 resolver.CurrentTick = (uint)tick;
                 bool release = tick == 100 || tick == 160 || tick == 220 || tick == 280;
-                // After releasing the stick (last bomb at tick 280), hold gentle pitch
-                // so the untrimmed bomber clears FlatGround under realistic terrain crash rules.
-                double postReleaseElevator = tick > 320 ? 0.18 : 0.0;
-                bomber.Step(new Controls(Throttle: 0.75, Elevator: postReleaseElevator, GearDown: 0.0, Release: release), Dt);
+                bomber.Step(new Controls(
+                    Throttle: trim.Throttle, TrimElevator: trim.TrimElevator, TrimAileron: trim.TrimAileron,
+                    TrimRudder: trim.TrimRudder, GearDown: 0.0, Release: release), Dt);
                 detonations += bomber.Stores.DetonationCount;
                 state.StepFire((uint)tick);
             }
@@ -835,9 +839,13 @@ public sealed class StructureDamageResolverTests
         var flyThrough = new AircraftSimulator(trainer,
             AircraftState.CreateAirborne(trainer, 30.0, 120.0, 0.0, 0.0, 0.0),
             FlatGround.Instance, obstacles: indexA);
+        AirborneTrimResult level = AirborneSpawnTrimmer.SolveAndSettle(
+            flyThrough, headingRad: 0.0, speedMs: 120.0, flightPathAngleRad: 0.0, gearDown: 0.0, flaps: 0.0);
         for (int i = 0; i < 4 * 240; i++)
         {
-            flyThrough.Step(new Controls(Throttle: 0.8, GearDown: 0.0), Dt);
+            flyThrough.Step(new Controls(
+                Throttle: level.Throttle, TrimElevator: level.TrimElevator, TrimAileron: level.TrimAileron,
+                TrimRudder: level.TrimRudder, GearDown: 0.0), Dt);
         }
 
         Assert.False(flyThrough.Crashed);

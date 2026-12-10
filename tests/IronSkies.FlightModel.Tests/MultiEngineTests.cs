@@ -17,17 +17,18 @@ public sealed class MultiEngineTests
 
     // --- absent engines = today -------------------------------------------------
 
+    // Hashes re-recorded for ADR-0018 (inertial translational integration).
     [Theory]
-    [InlineData("spitfire-mk9", 0x31A0E8A237060B8FUL)]
-    [InlineData("bf109-g6", 0x8E514B2D8E72542DUL)]
-    [InlineData("bf109-k4", 0x0E8D53C5CD87F818UL)]
-    [InlineData("p51d-25", 0x1050C5E6902A3E7EUL)]
-    [InlineData("fw190-a8", 0xE8A67E5351C7A03BUL)]
-    [InlineData("p47d-25", 0xEC342351022D3DDEUL)]
-    [InlineData("typhoon-1b", 0x4498D0A4912BA2E1UL)]
-    [InlineData("tempest-v", 0xA2E539F771628FBEUL)]
-    [InlineData("spitfire-mk14", 0x7AE895AB47D71D46UL)]
-    [InlineData("fw190-d9", 0xDD2F298B85CE77C7UL)]
+    [InlineData("spitfire-mk9", 0x4D021F625C6EFEABUL)]
+    [InlineData("bf109-g6", 0x1308475E8AAC9CBCUL)]
+    [InlineData("bf109-k4", 0x8013A9641A66E9A4UL)]
+    [InlineData("p51d-25", 0x1B525323608A730AUL)]
+    [InlineData("fw190-a8", 0xC5D9F72B2C644509UL)]
+    [InlineData("p47d-25", 0xD1239EBAA7E517D1UL)]
+    [InlineData("typhoon-1b", 0x6AB219BFF0A93CCFUL)]
+    [InlineData("tempest-v", 0x599A7180BDD47776UL)]
+    [InlineData("spitfire-mk14", 0xDE4EEDC5BBAA0176UL)]
+    [InlineData("fw190-d9", 0xCF41CEF663681BE4UL)]
     public void ShippedSingleEngineAircraft_KeepTheRecordedTrajectory(
         string id, ulong expectedHash)
     {
@@ -46,7 +47,7 @@ public sealed class MultiEngineTests
             Path.Combine(AppContext.BaseDirectory, "aircraft-legacy", "ju88-legacy"));
 
         Assert.Empty(legacy.Engines);
-        Assert.Equal(0x38A9410A7954FBB1UL, RunGoldenTrajectory(legacy));
+        Assert.Equal(0x6D54D5917A11679CUL, RunGoldenTrajectory(legacy));
     }
 
     private static ulong RunGoldenTrajectory(AircraftDefinition d)

@@ -14,7 +14,9 @@ public readonly record struct FormationSlot(
 
 /// <summary>
 /// Formation-control parameters for one aircraft type. Types without an authored
-/// profile use 20 degrees, 3.5 aileron gain, 1.0 recovery gain and no extra clearance.
+/// profile use 12 degrees, 3.5 aileron gain, 1.0 recovery gain and no extra clearance.
+/// (ADR-0018: 12 degrees turns a box at ~1.4 deg/s at 85 m/s; the former 20 degrees only gave
+/// that rate because the old integration needed twice the physical lift to turn.)
 /// </summary>
 public readonly record struct FormationTypeProfile(
     double LeaderBankLimitDeg,
@@ -23,7 +25,7 @@ public readonly record struct FormationTypeProfile(
     double RecoveryClearanceMeters)
 {
     /// <summary>Default parameters used when no aircraft-type profile is present.</summary>
-    public static FormationTypeProfile Defaults { get; } = new(20.0, 3.5, 1.0, 0.0);
+    public static FormationTypeProfile Defaults { get; } = new(12.0, 3.5, 1.0, 0.0);
 }
 
 /// <summary>

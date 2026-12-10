@@ -76,7 +76,8 @@ public class FormationGeometryTests
     {
         FormationTypeProfile profile = Load().TypeProfileFor("b26b");
 
-        Assert.Equal(20.0, profile.LeaderBankLimitDeg);
+        // ADR-0018: halved from the bank that only produced a box turn rate under the old integration.
+        Assert.Equal(12.0, profile.LeaderBankLimitDeg);
         Assert.Equal(3.5, profile.SlotAileronGain);
         Assert.Equal(1.0, profile.StationRecoveryGain);
         Assert.Equal(0.0, profile.RecoveryClearanceMeters);
@@ -87,7 +88,7 @@ public class FormationGeometryTests
     {
         FormationTypeProfile profile = Load().TypeProfileFor("C47");
 
-        Assert.Equal(15.0, profile.LeaderBankLimitDeg);
+        Assert.Equal(9.0, profile.LeaderBankLimitDeg);
         Assert.Equal(6.0, profile.SlotAileronGain);
         Assert.Equal(1.5, profile.StationRecoveryGain);
         Assert.Equal(30.0, profile.RecoveryClearanceMeters);

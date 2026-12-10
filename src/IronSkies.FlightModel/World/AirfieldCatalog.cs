@@ -355,17 +355,34 @@ public sealed class AirfieldCatalog
     }
 
     /// <summary>
-    /// Zero-allocation deterministic height lift (0..1 m) for <c>AirfieldSurface.HeightAt</c>.
-    /// Preserves the exact legacy Normandy ALG arithmetic down to the last bit.
+    /// Zero-allocation deterministic height lift (0..1 m) relative to the raw terrain: the strip
+    /// blend (1 on the paved runway, falling to 0 across the shoulders) times the offset.
+    /// Graded surfaces use <see cref="StripBlendAt"/> with a <see cref="RunwayGradeProfile"/>.
     /// </summary>
     public static double SurfaceLiftAt(
         AirfieldPlacementSpec[] airfields,
         double east,
         double north,
         double groundOffset = GroundOffset,
-        double shoulderMeters = ShoulderMeters)
+        double shoulderMeters = ShoulderMeters) =>
+        groundOffset * StripBlendAt(airfields, east, north, shoulderMeters, out _, out _);
+
+    /// <summary>
+    /// Strongest strip blend at a point: 1 on the paved runway, linear to 0 across the shoulders,
+    /// 0 outside every strip. Returns the owning airfield index and the signed along-track
+    /// distance from its centre (+ toward the runway heading). Zero allocations.
+    /// </summary>
+    public static double StripBlendAt(
+        AirfieldPlacementSpec[] airfields,
+        double east,
+        double north,
+        double shoulderMeters,
+        out int airfieldIndex,
+        out double alongCentered)
     {
         double maxBlend = 0.0;
+        airfieldIndex = -1;
+        alongCentered = 0.0;
         for (int i = 0; i < airfields.Length; i++)
         {
             ref readonly AirfieldPlacementSpec a = ref airfields[i];
@@ -381,40 +398,21 @@ public sealed class AirfieldCatalog
                 continue;
             }
 
-            double blend;
-            if (a.IsDefault && a.GridHeadingRad == 0.0)
-            {
-                // Preserve exact legacy arithmetic order so Normandy takeoff hashes remain bit-identical.
-                double halfWidth = a.WidthMeters * 0.5;
-                double south = a.CenterNorth - a.LengthMeters * 0.5;
-                double northLimit = south + a.LengthMeters;
-
-                double lateral = System.Math.Abs(east - a.CenterEast);
-                double longitudinal = north < south
-                    ? south - north
-                    : north > northLimit ? north - northLimit : 0.0;
-                double lateralBlend = 1.0 - System.Math.Clamp(
-                    (lateral - halfWidth) / shoulderMeters, 0.0, 1.0);
-                double longitudinalBlend = 1.0 - System.Math.Clamp(
-                    longitudinal / shoulderMeters, 0.0, 1.0);
-                blend = System.Math.Min(lateralBlend, longitudinalBlend);
-            }
-            else
-            {
-                double lateral = DeterministicMath.Abs(de * a.RightE + dn * a.RightN);
-                double alongCentered = DeterministicMath.Abs(de * a.FwdE + dn * a.FwdN);
-                double halfLength = a.LengthMeters * 0.5;
-                double longitudinal = alongCentered > halfLength ? alongCentered - halfLength : 0.0;
-                double lateralBlend = 1.0 - DeterministicMath.Clamp(
-                    (lateral - a.HalfWidthMeters) / shoulderMeters, 0.0, 1.0);
-                double longitudinalBlend = 1.0 - DeterministicMath.Clamp(
-                    longitudinal / shoulderMeters, 0.0, 1.0);
-                blend = DeterministicMath.Min(lateralBlend, longitudinalBlend);
-            }
-
+            double lateral = DeterministicMath.Abs(de * a.RightE + dn * a.RightN);
+            double along = de * a.FwdE + dn * a.FwdN;
+            double halfLength = a.LengthMeters * 0.5;
+            double absAlong = DeterministicMath.Abs(along);
+            double longitudinal = absAlong > halfLength ? absAlong - halfLength : 0.0;
+            double lateralBlend = 1.0 - DeterministicMath.Clamp(
+                (lateral - a.HalfWidthMeters) / shoulderMeters, 0.0, 1.0);
+            double longitudinalBlend = 1.0 - DeterministicMath.Clamp(
+                longitudinal / shoulderMeters, 0.0, 1.0);
+            double blend = DeterministicMath.Min(lateralBlend, longitudinalBlend);
             if (blend > maxBlend)
             {
                 maxBlend = blend;
+                airfieldIndex = i;
+                alongCentered = along;
                 if (maxBlend >= 1.0)
                 {
                     break;
@@ -422,7 +420,7 @@ public sealed class AirfieldCatalog
             }
         }
 
-        return groundOffset * maxBlend;
+        return maxBlend;
     }
 
     public static double DistanceSquaredFlat(in AirfieldPlacementSpec airfield, double east, double north)

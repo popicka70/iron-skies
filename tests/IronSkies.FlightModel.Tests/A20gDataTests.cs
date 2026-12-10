@@ -106,7 +106,9 @@ public sealed class A20gDataTests
         // One R-2600 at 10.9 t is not enough to hold 1,500 m: the aircraft
         // settles into a shallow descent. The test records the behaviour.
         Assert.InRange(maxAltitudeError, 0.0, 350.0);
-        Assert.InRange(headingDeg, -45.0, 45.0);
+        // Re-recorded for ADR-0018 (inertial translational integration): with rudder trim only and no
+        // heading hold the path turns through the sideslip side force (-62 deg in 20 s).
+        Assert.InRange(headingDeg, -75.0, 75.0);
     }
 
     [Fact]

@@ -4,6 +4,9 @@
 accepted on 2026-12-10; Phases 2–3 core implementation (airframe structure contacts, terrain
 impact crash, belly skid, prop/wingtip strike, high-speed bounce, gear limit-load damage and
 ultimate-load collapse) implemented on `feature/0027-ground-contact-and-crash-realism`.
+Step 10 (landing physics, [ADR-0018](../adr/0018-inertial-translational-integration.md)) on
+`feature/0027-opus-landing-physics`: inertial translational integration, graded runway decks,
+survivable-contact fire decoupling.
 **Updated:** 2026-12-10
 **Area:** flight-model, combat, net, aircraft data
 
@@ -59,6 +62,26 @@ The paths phase 1 touches:
     assertions; upright G5 ground-roll rows kept ±1%), `GroundContactRealismTests` (all-26
     fleet sweep, 58 m/s bounce, 4.5 m/s hard landing, 7.5 m/s collapse, 12 m/s fatal slam,
     wingtip scrape, VLE collapse, severe crab collapse, inverted crash, 0 B `AllocationProbe`).
+- **Landing physics (step 10, ADR-0018):**
+  - `AircraftSimulator.Step` integrates translation inertially (`v_w' = R(q)(v_b + F_b/m·dt)`);
+    the former `−ω×v_b` body-axis term rotated back with the pre-step attitude added `V·|ω|`
+    of spurious acceleration (3 g at 100 m/s, 0.3 rad/s) and catapulted gently landed
+    taildraggers off the runway.
+  - `src/IronSkies.FlightModel/World/RunwayGradeProfile.cs` + `GradedAirfieldGround.cs`: graded,
+    crossfall-free runway deck over the whole-metre DEM; `game/scripts/World/AirfieldSurface.cs`
+    delegates to it and `Airfield.cs` builds the visual strip/apron junction from the same profile.
+    `AirfieldCatalog.StripBlendAt` returns the strip blend, owner and along-track distance.
+  - `AircraftSimulator.GroundContactDamage` + `DamageModel.Update(health, max, groundContactLoss)`:
+    gear overload/collapse, airframe scrape and prop-strike loss no longer feed the engine/fuel
+    fire blend; `MarkCrashed` clears it so genuine crashes still burn.
+  - `ApplyAirframeContacts` no longer applies the fatal-impact rules to propeller blade tips.
+  - `game/assets/aircraft/b17g/aircraft.json`: main contacts `x 0.10 → 0.55 m` (nose-over angle
+    8.0° → 14.7°).
+  - Tests: `LandingScenarioHarness` (flat / production airfield deck over a quantised DEM / the
+    same through `GlobeContactSurface` with per-tick re-anchoring; legacy lifted-DEM surface for
+    A/B) and `LandingPhysicsTests` (64 tests: rate-induced acceleration, gentle three-point
+    landings ×3 surfaces for all 26 types, wheel landings, legacy-vs-graded runway, firm → hard →
+    collapse → crash progression, fire decoupling, grade smoothness/clearance, 0 B `Step`).
 - **Multiplayer health:** `src/IronSkies.FlightModel/Net/ServerHealthLedger.cs` now composes
   attacker damage, cumulative fire burn damage, and per-step health loss
   (`max(0, healthBeforeStep − Sim.Health)`) with 0 B allocation and bit-identical output when
@@ -96,7 +119,8 @@ The paths phase 1 touches:
 - **Engine-free core and determinism** (AGENTS.md, ADR-0002): new logic lives in
   `src/IronSkies.FlightModel`, uses `DeterministicMath`, and allocates nothing in
   `AircraftSimulator.Step`.
-- **Default paths stay bit-identical:** the take-off hash `CA807B7A96EA1777`, every entry in
+- **Default paths stay bit-identical** (phases 1–3; step 10 deliberately re-records every
+  deterministic trajectory under ADR-0018 — see its Consequences): the take-off hash `CA807B7A96EA1777`, every entry in
   `tests/data/takeoff_goldens.json`, `--mission-test` `landed=1`, `--formation-test`
   `pass=True`, `--strike-test` `hits=3/3`, and `--gunner-test` `rounds=6178 hits=97`.
   - The only data change in phase 1 is the Ju 52 gear. The take-off pilot holds the gear
@@ -165,16 +189,32 @@ The paths phase 1 touches:
    - Replaced Phase 1 G1/G2/G3 baseline rows in `GroundContactBaselineTests` with Phase 2/3
      acceptance assertions and added `GroundContactRealismTests` (91 tests, 0 B Step alloc).
 
+9. [x] **Landing feel and flap drag polish** (`c92d80e2`, merged `30c27162`): DEM-step
+   detection/normal clamping in `ApplyGearForces`, prop-strike guard, split-flap drag calibration.
+10. [x] **Landing physics root causes (ADR-0018).** Pilot report on `c6b2ae70`: gentlest touchdown
+    damaged the gear, shook, then burned.
+    - Inertial translational integration (removes the `−R(q)(ω×v)` catapult).
+    - Graded runway deck shared by physics and visuals (removes the quantised-DEM kinks).
+    - Survivable ground-contact loss excluded from the fire blend; blade tips never fatal.
+    - B-17G main-gear station corrected (8° → 14.7° nose-over angle).
+    - Formation AI flies the flight path (`FormationSlotPilot` vertical-speed pitch bias) with a
+      12° default leader bank (C-47 9°), mirrored by the engine-free `FormationGateScenario`;
+      `--strike-test` releases on a predicted ballistic impact on the cluster centre; gunner gate
+      re-pinned to `rounds=9788 hits=17`.
+    - `LandingScenarioHarness` + `LandingPhysicsTests`; every deterministic golden re-recorded with
+      justification (ADR-0018 Consequences).
+
 ## Acceptance and verification
 
 ```bash
+dotnet test --filter "FullyQualifiedName~LandingPhysicsTests"   # step 10: 64/64
 dotnet test                                    # all green, including the new tests
 dotnet test --filter "FullyQualifiedName~GroundContactBaseline|FullyQualifiedName~ServerHealthLedger|FullyQualifiedName~FixedGear|FullyQualifiedName~CrashCause"
 dotnet build game/IronSkies.Game.csproj
 python3 tools/check_licenses.py                # All assets are registered.
-tools/run_gates.sh                             # takeoff CA807B7A96EA1777, takeoff goldens unchanged,
-                                               # mission landed=1, formation pass=True, strike hits=3/3,
-                                               # gunner rounds=6178 hits=97, net smoke test PASS
+tools/run_gates.sh                             # takeoff goldens match (step 10: Spitfire 642 m
+                                               # 158A6D94A28E7DF9), mission landed=1, formation pass=True,
+                                               # strike hits=3/3, gunner rounds=9788 hits=17, net PASS
 ```
 
 Phase 1 is done when:
@@ -196,6 +236,15 @@ Phase 1 is done when:
   untrimmed, hands-off P-47 carrying 4 × 1,000 lb bombs from 220 m dives into `FlatGround`
   before its 14 s loop finishes (previously bounced intact by `PreventTunnel`). Orchestrator
   follow-up: trim/hold altitude on `bomber` or assert `bomber.CrashCause != CrashCause.Structure`.
+- **ADR-0018 re-records every trajectory.** The integration fix is physics, not tuning: all
+  take-off goldens, gunner gate numbers, recorded hashes and the compared ground-contact
+  baseline rows were re-measured. Three marginal hands-off/handling bounds that moved < 6 % were
+  widened by exactly 10 %, and two "records the behaviour" engine-out heading bounds were
+  re-recorded; tests that relied on the error (sudden-crosswind drift, untrimmed weapon/bomb/
+  structure fixtures, split-flap speed bleed) now state the physically correct expectation.
+- **Graded deck vs DEM.** The runway deck may sit up to the clearance shift above the DEM; the
+  visual strip follows it, but aprons and dispersal pads off the strip still follow the
+  terrain-lifted visual deck while physics there is the raw terrain (pre-existing).
 - **Baselines on purpose.** Pinning known-wrong numbers makes every later behaviour change
   visible and deliberate. This is the same pattern as the take-off goldens.
 - **`retractable` per leg, not per aircraft.** This is how JSBSim does it, and it lets the
@@ -218,12 +267,17 @@ Phase 1 is done when:
 5. Phase 7: presentation — break pieces (owner gate per type), debris, HUD/cockpit damage
    report, audio.
 6. Phase 8: fleet data pass and ADR-0017 acceptance targets across all 26 types.
-7. Dedicated follow-up ADR + full-fleet recalibration PR for the `AircraftSimulator.cs`
-   translational velocity integration finding (`dv_body/dt = F/m - omega x v_body`
-   applied before `State.Orientation` integration), enabling accurate nose-down
-   wheel-landing stick pinning and crisp pitching maneuvers without `-omega x v_body`
-   coupling (deferred out of `feature/0027-landing-feel-and-flap-drag` to avoid
-   disturbing legacy trajectory goldens and 26-type stability baselines).
+7. Fleet recalibration after ADR-0018: restore the pre-ADR margins of the three widened
+   hands-off/handling bounds (Bf 109 K-4 cruise `|p|`, Ju 52 off-design `|β|`, Halifax `q_p2p`)
+   with damping-derivative data rather than test bounds, and validate sustained turn rates in
+   the simulator (now meaningful) against published figures.
+8. Phase 3 wheel modes: the 0.6 rad rudder-linked tailwheel steering ground-loops P-51D and
+   Fw 190 at 15 m/s under full rudder (≈ 105°/s kinematic yaw); real tailwheels steer ≈ ±6°
+   and then caster/lock.
+9. Verify the B-17G main-gear station (`x = 0.55 m`, 6.2 % static tail share) against the
+   T.O. 01-20EF-1 weight-and-balance data.
+10. Physics apron/dispersal surfaces: the visual apron deck is lifted but the contact surface
+    there is raw terrain.
 
 ## Changelog
 
@@ -236,3 +290,4 @@ Phase 1 is done when:
 - 2026-12-10 — step 6 closeout: set `ju52-3m` `"cdGear": 0.0` (per `ju52-3m/validation.md`, `cd0 = 0.0416` already includes fixed-gear drag; eliminates double counting when `retractable: false` pins `GearPosition = 1.0`), fixing `CruiseStabilityTests` + `FleetEnvelopeTests.Category1` (`245/245 PASS`), updating only `ju52-3m` in `tests/data/takeoff_goldens.json` (`413 m / 4811 / 2FCACCA6352A530F` → `398 m / 4657 / 33BBC1D70F9E9505`), and closing Phase 1.
 - 2026-12-10 — Phases 2–3 core (`feature/0027-ground-contact-and-crash-realism`): accepted ADR-0017 §1 (Ground Contact); added zero-alloc `AirframeContactModel` (belly keel, aft keel, nose, wingtips, per-piston-engine propeller blade tips, calibrated gear overload/VLE limits), optional `GearLeg` structural limit overrides, fatal `CrashCause.Terrain` / `CrashCause.GearCollapse`, survivable belly skid (`OnGround = true`, `< 450 m` from `45 m/s`), prop strike engine seizure (`PropellerStruck`), wingtip scrape yaw/roll/damage, high-speed flat-touchdown bounce (`> 1.35 × V_stall`), hard-landing damage (`~3.8–5.8 m/s`), and ultimate-load strut collapse (`>= 6.0 m/s`, severe crab, > VLE); updated `GroundContactBaselineTests` and added `GroundContactRealismTests` (91/91 PASS, 0 B Step alloc across flight/rolling/belly/impact). Verified: 27/27 `check_takeoffs.py` bit-identical OK, `run_gates.sh` (`build`, `python` 633 tests, `licenses`, `mission landed=1`, `strike hits=3/3`, `gunner rounds=6055 hits=72 deterministic`, `formation pass=True`) all PASS, 2,464/2,465 `dotnet test` PASS (only unowned `StructureDamageResolverTests` hands-off 14 s dive into `FlatGround` unmasked by G1 fix).
 - 2026-12-10 — Landing feel & flap drag polish (`feature/0027-landing-feel-and-flap-drag`): added `ICurvedGroundSurface` & `IGroundSurface` quantized DEM-step detection/normal clamping, `stepPen` catapult clamp, and gravity-vertical rate separation in `AircraftSimulator.ApplyGearForces`, plus `ICurvedGroundSurface` step guard and `intactGearUpright` prop-strike guard in `ApplyAirframeContacts` (eliminating false gentle-touchdown gear damage, phantom prop strikes, and bounce on sloped or stepped strips); tightened `fastTouchdownBounce` to `> 1.52 × V_stall` / `>= 1.85 m/s` sink / `0.68` rebound + `>= 3.3 m/s` safe-touch damage gate; calibrated `cdFlapsPerUnit` across all 20 `takeoffFlaps == 0` aircraft (Spitfire Mk IX/XIV `0.030 → 0.105`, gear-down 100% flaps `L/D = 5.49:1`); updated 10 recorded single-engine hashes in `MultiEngineTests` and pinned legacy `cdFlapsPerUnit = 0.03` in `TakeoffRatingTests`; added gentle 3-point, sloped/stepped curved-surface, and split-flap energy-dissipation tests in `GroundContactRealismTests` (`2,514/2,514` `dotnet test` PASS).
+- 2026-12-10 — step 10 landing physics (`feature/0027-opus-landing-physics`, ADR-0018): inertial translational integration (removed the `−R(q)(ω×v)` term: 30 m/s² spurious at 100 m/s / 0.3 rad/s; wheel landings at 0.4 m/s sink no longer rebound 3–6 m or burn), graded runway deck (`RunwayGradeProfile`, `GradedAirfieldGround`, `AirfieldSurface`/`Airfield` share it), survivable ground-contact loss excluded from the fire blend, blade tips never fatal, B-17G main gear `x 0.10 → 0.55 m`; `LandingScenarioHarness` + `LandingPhysicsTests` (64/64); all deterministic goldens re-recorded; formation AI (slot-pilot flight-path bias, 12°/9° leader bank) and strike-test ballistic release adapted, gunner gate `rounds=9788 hits=17`.

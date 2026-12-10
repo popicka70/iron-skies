@@ -223,7 +223,8 @@ public class GroundEffectTests
     {
         // Zero strength keeps the corrected ground-contact trajectory followed by a low pass.
         // The airborne-only compatibility goldens are unchanged by the gear revision.
-        const ulong Golden = 2844263367112921135;
+        // Re-recorded for ADR-0018 (inertial translational integration).
+        const ulong Golden = 11368458901723825054;
 
         static ulong Run()
         {

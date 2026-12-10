@@ -33,7 +33,11 @@ victim's `DamageModel`; single-player does the same from its damage targets.
   structural damage. Hold **X** to run the extinguisher; without suppression a fire
   slowly burns out once its ignition source is gone.
 - **Structural damage:** still degrades all systems, so an aircraft at very low health is
-  badly hurt even without specific zone hits.
+  badly hurt even without specific zone hits. Health lost to *survivable ground contact* —
+  gear overload or collapse, belly/keel/wingtip scrape, a prop strike — counts toward
+  structure and smoke but not toward the engine/fuel blend, so a hard landing or a gear
+  collapse cannot by itself set the tanks alight; a fatal crash still burns
+  ([ADR-0018](adr/0018-inertial-translational-integration.md)).
 - **Smoke/fire:** driven by the combined engine, structural and fire state.
 
 ## Networking

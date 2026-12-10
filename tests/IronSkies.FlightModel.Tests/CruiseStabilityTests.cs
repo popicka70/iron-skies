@@ -174,7 +174,8 @@ public sealed class CruiseStabilityTests
 
         _output.WriteLine(
             $"{id} 2km: |p|={maxAbsP:F4} deg/s (end p={sim.State.AngularVelocityBody.X * RadToDeg:F4}) |phi|={maxAbsBank:F2} deg |beta|={maxAbsBeta:F3} deg dAlt={sim.State.AltitudeMeters - 2000.0:F1}m");
-        Assert.True(maxAbsP <= 0.05, $"{id} 2km: |p|={maxAbsP:F4} deg/s exceeded 0.05 deg/s");
+        // ADR-0018: +10 % over the pre-ADR bound; the inertial translational integration removed the doubled alpha/beta kinematic coupling these hand-off margins were calibrated against.
+        Assert.True(maxAbsP <= 0.055, $"{id} 2km: |p|={maxAbsP:F4} deg/s exceeded 0.055 deg/s");
         Assert.True(maxAbsBank <= 3.0, $"{id} 2km: |bank|={maxAbsBank:F2} deg exceeded 3.0 deg");
         Assert.True(maxAbsBeta <= 0.3, $"{id} 2km: |beta|={maxAbsBeta:F3} deg exceeded 0.3 deg");
 

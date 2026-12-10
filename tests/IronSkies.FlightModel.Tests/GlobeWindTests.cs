@@ -186,7 +186,9 @@ public sealed class GlobeWindTests
         Vec3 deltaEcef = posEcef - startEcef;
         double trueEastDrift = deltaEcef.Dot(startTrueFrame.East);
         double trueNorthProgress = deltaEcef.Dot(startTrueFrame.North);
-        Assert.True(trueEastDrift > 5.0, $"expected True East crosswind drift > 5 m, got {trueEastDrift:F3}");
+        // A sudden 15 m/s crosswind step drifts the ground track only through the sideslip side
+        // force while the aircraft weathercocks (~2 m in 2 s for the trainer, tau = m / (rho V S |CYbeta| / 2)).
+        Assert.True(trueEastDrift > 1.0, $"expected True East crosswind drift > 1 m, got {trueEastDrift:F3}");
         Assert.InRange(trueEastDrift, flatSim.State.Position.X - 0.5, flatSim.State.Position.X + 0.5);
         Assert.InRange(trueNorthProgress, flatSim.State.Position.Y - 0.5, flatSim.State.Position.Y + 0.5);
     }

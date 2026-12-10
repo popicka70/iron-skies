@@ -467,7 +467,7 @@ public sealed class JetEngineTests
         // Same geometry as MultiEngineTests.LeftEngineOnly_YawsTheNoseRightByTheExpectedMoment,
         // but with jets: the left engine at full, the right at idle → yaw right.
         AircraftDefinition d = TwinJet();
-        var sim = new AircraftSimulator(d, AircraftState.CreateAirborne(d, 1000.0, 100.0));
+        var sim = new AircraftSimulator(d, AircraftState.CreateAirborne(d, 3000.0, 100.0));
         sim.SetEngineThrottle(1, 0.0); // right engine idle
         // Spool the left engine to full thrust (~15 s idle to max), then read the yaw rate
         // while the fixture is still in free air: an uncontrolled 30 s run ends in a dive

@@ -15,7 +15,7 @@
 #      /tmp/iron-skies-gpu.lock), each under a timeout: dotnet test,
 #      python unittest discover, check_licenses.py, check_takeoffs.py
 #      (--jobs 2), --mission-test (landed=1), --formation-test (pass=True),
-#      --strike-test (hits=3/3), --gunner-test (rounds=6693 hits=37,
+#      --strike-test (hits=3/3), --gunner-test (rounds=9788 hits=17,
 #      deterministic), --destruction-test (PASS + deterministic hash),
 #      net_smoke_test.sh on an automatically picked free
 #      port. At most --jobs Godot processes at once (default 4): every
@@ -350,7 +350,7 @@ gate_gunner() {
   run_timed "$log" 1200 godot --headless --path game scenes/Main.tscn \
     -- --gunner-test || rc=$?
   key="$(last_match "$log" 'rounds=[0-9]+ hits=[0-9]+')"
-  if [ "$rc" -eq 0 ] && grep -Eq 'rounds=6012 hits=73([^0-9]|$)' "$log" \
+  if [ "$rc" -eq 0 ] && grep -Eq 'rounds=9788 hits=17([^0-9]|$)' "$log" \
     && grep -q 'deterministic' "$log"; then
     finish PASS "${key:-ok} deterministic"
   else

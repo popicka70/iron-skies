@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.World;
@@ -112,6 +113,9 @@ public sealed partial class Airfield : Node3D
 
     private AirfieldPlacementSpec _placement = AirfieldCatalog.DefaultNormandyPlacement;
     private ApronBay[] _activeBays = DefaultWestApronBays;
+    // Graded runway deck shared with the physics AirfieldSurface (spec 0027 landing physics).
+    private RunwayGradeProfile? _grade;
+    private IGroundSurface? _gradeTerrain;
     internal AirfieldPlacementSpec Placement => _placement;
     private readonly List<WindsockSwivel> _windsockSwivels = new(2);
     private readonly List<SurfaceMaterialBinding> _surfaceMaterials = new(3);
@@ -268,6 +272,8 @@ public sealed partial class Airfield : Node3D
         AirfieldSurfaceProfile active = profile ?? AirfieldSurfaceProfile.NormandyAlg;
         ApronBay[] bays = ApronBaysFor(active);
         _activeBays = bays;
+        _grade = RunwayGradeProfile.Build(placement, map, GroundOffset, ShoulderMeters);
+        _gradeTerrain = map;
         BuildStrip(map, active, bays, terrainOrtho);
         BuildAprons(map, active, bays, terrainOrtho);
         BuildPerimeterTrack(map, active, bays, terrainOrtho);
@@ -862,6 +868,11 @@ public sealed partial class Airfield : Node3D
         return false;
     }
 
+    /// <summary>
+    /// Height of the drawn runway above the raw terrain at local (x, along): the strip blend
+    /// times the distance from the terrain to the graded deck (<see cref="RunwayGradeProfile"/>
+    /// + <see cref="GroundOffset"/>), matching the physics <c>AirfieldSurface</c> exactly.
+    /// </summary>
     private float RunwayLiftAt(double x, double along)
     {
         double halfWidth = _placement.HalfWidthMeters;
@@ -873,7 +884,7 @@ public sealed partial class Airfield : Node3D
         double lateralBlend = 1.0 - System.Math.Clamp((lateral - halfWidth) / ShoulderMeters, 0.0, 1.0);
         double longitudinalBlend = 1.0 - System.Math.Clamp(longitudinal / ShoulderMeters, 0.0, 1.0);
         double blend = System.Math.Min(lateralBlend, longitudinalBlend);
-        float lift = (float)(GroundOffset * blend);
+        float lift = (float)(blend * DeckAboveTerrain(x, along));
         if (blend < 0.05)
         {
             // Gently tuck the outermost terrain-matched skirt edge below terrain chunks.
@@ -881,6 +892,19 @@ public sealed partial class Airfield : Node3D
         }
 
         return lift;
+    }
+
+    /// <summary>Graded deck (+ offset) minus the raw terrain at local (x, along).</summary>
+    private double DeckAboveTerrain(double x, double along)
+    {
+        if (_grade is null || _gradeTerrain is null)
+        {
+            return GroundOffset;
+        }
+
+        (double east, double north) = LocalToWorld(x, along);
+        double deck = _grade.DeckAt(along - _placement.LengthMeters * 0.5) + GroundOffset;
+        return deck - _gradeTerrain.HeightAt(east, north);
     }
 
     private float ApronLiftAt(ApronBay bay, double x, double along)
@@ -894,7 +918,12 @@ public sealed partial class Airfield : Node3D
         double westBlend = System.Math.Clamp(
             (x - bay.WestOuterEdge) / System.Math.Max(1.0, bay.WestDeckEdge - bay.WestOuterEdge), 0.0, 1.0);
         double apronBlend = System.Math.Min(alongBlend, westBlend);
-        float apronLift = (float)(GroundOffset * apronBlend);
+        // At the runway edge the apron meets the graded deck; across the runway shoulder width it
+        // relaxes to the terrain-following apron deck, so the junction stays seamless.
+        double runwayEdgeBlend = 1.0 - System.Math.Clamp(
+            (System.Math.Abs(x) - _placement.HalfWidthMeters) / ShoulderMeters, 0.0, 1.0);
+        double apronDeck = GroundOffset + runwayEdgeBlend * (DeckAboveTerrain(x, along) - GroundOffset);
+        float apronLift = (float)(apronDeck * apronBlend);
         if (apronBlend < 0.05)
         {
             apronLift -= OuterSkirtSink * (float)(1.0 - apronBlend / 0.05);

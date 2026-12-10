@@ -130,14 +130,14 @@ dotnet build game/IronSkies.Game.csproj
 python3 tools/check_licenses.py
 
 # Gameplay smoke tests (Godot 4.7.2 .NET on PATH)
-godot --headless --path game scenes/Main.tscn -- --takeoff-test   # 612 m, hash CA807B7A96EA1777 (Spitfire)
+godot --headless --path game scenes/Main.tscn -- --takeoff-test   # 642 m, hash 158A6D94A28E7DF9 (Spitfire)
 godot --headless --path game scenes/Main.tscn -- --mission-test   # landed=1
 python3 tools/check_takeoffs.py                                   # all-aircraft take-off goldens (tests/data/takeoff_goldens.json)
 ./tools/net_smoke_test.sh 7801                                    # server + 2 clients
 ```
 
 **`tools/run_gates.sh` runs all of these** in one command, plus `--formation-test`
-(`pass=True`), `--strike-test` (`hits=3/3`) and `--gunner-test` (`rounds=6178 hits=97`,
+(`pass=True`), `--strike-test` (`hits=3/3`) and `--gunner-test` (`rounds=9788 hits=17`,
 deterministic). It refuses to start on a conflicted tree (unmerged paths or conflict
 markers — exit 2), builds and reimports first, runs the checks in parallel under at most
 `--jobs` Godot processes (default 4, never takes the GPU lock), keeps every log under
@@ -241,7 +241,7 @@ launch of the exported Linux build. Windows uses a sidecar `.pck`; keep both fil
   `docs/media/aircraft/snapshots/`. GLB edits require
   `godot --headless --path game --import` before an in-engine check — a plain game run
   uses the cached import.
-- Tests: 716 unit tests, 612 m Spitfire takeoff (hash `CA807B7A96EA1777`; 600 m P-51D), mission lands,
+- Tests: 716 unit tests, 642 m Spitfire takeoff (hash `158A6D94A28E7DF9`; 580 m P-51D; ADR-0018), mission lands,
   multiplayer smoke test, `--precision-test` PASS.
 - World structures (ADR-0011): the Normandy region (`normandy-1944`, ±24 km, 434 cells)
   has 1944-filtered buildings (192k kept of 276k, instanced roof kit, procedural

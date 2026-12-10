@@ -1,3 +1,4 @@
+using IronSkies.FlightModel.Control;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.World;
@@ -1039,13 +1040,16 @@ public class StructureObstacleTests
 
         // Full AircraftSimulator fly-through check: aircraft at 30 m flies cleanly over the rubble
         // where the 50 m spire stood, whereas with null reader it crashes.
+        // Both runs fly trimmed level at 30 m (ADR-0018: the untrimmed spawn climbs over the spire
+        // once the spurious -omega x v downforce is gone).
         AircraftDefinition d = AircraftDefinition.TrainingAircraft;
         var simOverRubble = new AircraftSimulator(d,
             AircraftState.CreateAirborne(d, 30.0, 120.0, 0.0, 0.0, -250.0),
             FlatGround.Instance, obstacles: index);
+        Controls levelOverRubble = LevelTrim(simOverRubble);
         for (int i = 0; i < 4 * 240; i++)
         {
-            simOverRubble.Step(new Controls(Throttle: 0.8, GearDown: 0.0), Dt);
+            simOverRubble.Step(levelOverRubble, Dt);
         }
 
         Assert.False(simOverRubble.Crashed);
@@ -1055,12 +1059,22 @@ public class StructureObstacleTests
         var simIntoIntact = new AircraftSimulator(d,
             AircraftState.CreateAirborne(d, 30.0, 120.0, 0.0, 0.0, -250.0),
             FlatGround.Instance, obstacles: index);
+        Controls levelIntoIntact = LevelTrim(simIntoIntact);
         for (int i = 0; i < 4 * 240 && !simIntoIntact.Crashed; i++)
         {
-            simIntoIntact.Step(new Controls(Throttle: 0.8, GearDown: 0.0), Dt);
+            simIntoIntact.Step(levelIntoIntact, Dt);
         }
 
         Assert.True(simIntoIntact.Crashed);
+    }
+
+    private static Controls LevelTrim(AircraftSimulator sim)
+    {
+        AirborneTrimResult trim = AirborneSpawnTrimmer.SolveAndSettle(
+            sim, headingRad: 0.0, speedMs: 120.0, flightPathAngleRad: 0.0, gearDown: 0.0, flaps: 0.0);
+        return new Controls(
+            Throttle: trim.Throttle, GearDown: 0.0, TrimElevator: trim.TrimElevator,
+            TrimAileron: trim.TrimAileron, TrimRudder: trim.TrimRudder);
     }
 
     [Fact]

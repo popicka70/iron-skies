@@ -40,7 +40,8 @@ public sealed class B17gDataTests
         Assert.Equal(2.38, d.EngineUnits[2].PositionBody.X, 0.01);
         Assert.Equal(3.53, d.EngineUnits[0].PropellerDiameterM, 0.01);
         Assert.Equal(EngineRotation.Clockwise, d.EngineUnits[0].Rotation);
-        Assert.Equal(0.10, d.GearLegs[0].ContactBody.X, 0.01);
+        // Spec 0027 / ADR-0018: 0.55 m gives a 14.7° nose-over angle (was 8°, nosing over at 0.14 g).
+        Assert.Equal(0.55, d.GearLegs[0].ContactBody.X, 0.01);
         Assert.Equal(-14.80, d.GearLegs[2].ContactBody.X, 0.01);
         Assert.Equal(2.05, d.GearLegs[2].ContactBody.Z, 0.01);
     }

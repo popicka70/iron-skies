@@ -40,11 +40,17 @@ This does not make combat frame-aware: weapon tracks, released stores and target
 collisions still assume one persistent Cartesian frame. They cannot be stepped
 in a changing local-level frame until their world-state contract is migrated.
 
-Translation, in the body frame:
+Translation, in the inertial (local ENU) frame — forces are summed in body axes and rotated
+with the step's attitude ([ADR-0018](../adr/0018-inertial-translational-integration.md)):
 
 ```
-m (V̇_b + ω × V_b) = F_aero + F_thrust + F_gravity_b + F_gear
+m V̇_w = R(q) (F_aero + F_thrust + F_gravity_b + F_gear)
 ```
+
+This is the same physics as the body-axis form `m (V̇_b + ω × V_b) = F_b`, but the `ω × V_b`
+term only cancels against the axis rotation `R(q_{t+dt})`. Integrating it in body axes and
+rotating back with the pre-step `q` (the code up to 2026-12-10) left a spurious `−R(q)(ω×V_b)`
+acceleration of `V·|ω|` (3 g at 100 m/s and 0.3 rad/s). Never re-introduce it.
 
 Rotation:
 
@@ -475,6 +481,20 @@ a CoG below the surface beyond its vertical sweep. An externally replaced pose
 has no valid sweep; remove impossible burial before evaluating spring loads on it.
 None of these recoveries scale horizontal or angular velocity. Static geometry
 retains its separate swept collision path.
+
+**Runway surface ([ADR-0018](../adr/0018-inertial-translational-integration.md)).** The
+theatre heightmaps are whole-metre `int16` grids, so a runway that follows the bilinear DEM has
+0 %↔4 % slope kinks every 25 m cell (a ~1.6 m/s wheel impact every 0.6 s at 40 m/s). Airfield
+strips therefore sit on a graded deck: `RunwayGradeProfile` smooths the terrain under the paved
+width (12.5 m stations, ≈ σ 56 m), interpolates C¹, has no crossfall and stays ≥ 0.25 m above the
+DEM; `GradedAirfieldGround` (used by the game's `AirfieldSurface`, and so by the globe contact
+patches too) blends it back to terrain across the 22 m shoulders, and the visual strip uses the
+same profile.
+
+**Survivable contact is not ignition.** Health lost to gear overload/collapse, airframe scrape and
+prop strikes is tracked as `AircraftSimulator.GroundContactDamage` and excluded from the
+engine/fuel blend that drives fire; a fatal crash still burns. Blade-tip contact is a prop strike,
+never a fatal impact.
 
 At 240 Hz, `dt = 4.17 ms`. Linearising upright simultaneous heave, roll and
 pitch at the maximum stop tangent (`9k`) and empty-fuel mass gives a worst
