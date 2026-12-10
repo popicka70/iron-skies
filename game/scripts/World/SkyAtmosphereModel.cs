@@ -55,6 +55,8 @@ public static class SkyAtmosphereModel
 {
     public const float DefaultMiddayElevationDeg = 42.0f;
     public const float LowSunStartElevationDeg = 24.0f;
+    public const float BlackoutStartElevationDeg = 3.0f;
+    public const float BlackoutFullElevationDeg = -5.0f;
     public const double EarthRadiusMeters = 6_371_000.0;
     public const float SeaHazeStartFraction = 0.55f;
     public const float SeaHazeEndFraction = 0.96f;
@@ -203,6 +205,29 @@ public static class SkyAtmosphereModel
         }
 
         float t = Math.Clamp((0.25f - elevationDegrees) / 5.75f, 0.0f, 1.0f);
+        return t * t * (3.0f - 2.0f * t);
+    }
+
+    /// <summary>
+    /// Smooth, monotonic 1944 wartime blackout window-lighting factor in [0, 1]:
+    /// strictly 0.0 for solar elevations &gt;= +3.0 deg (preserving 100% daytime pixel invariance),
+    /// ramping smoothly with C1 smoothstep down to 1.0 at &lt;= -5.0 deg.
+    /// </summary>
+    public static float ComputeBlackoutLightFactor(float sunElevationDegrees)
+    {
+        if (float.IsNaN(sunElevationDegrees) || sunElevationDegrees >= BlackoutStartElevationDeg)
+        {
+            return 0.0f;
+        }
+
+        if (sunElevationDegrees <= BlackoutFullElevationDeg)
+        {
+            return 1.0f;
+        }
+
+        float t = (BlackoutStartElevationDeg - sunElevationDegrees)
+            / (BlackoutStartElevationDeg - BlackoutFullElevationDeg);
+        t = Math.Clamp(t, 0.0f, 1.0f);
         return t * t * (3.0f - 2.0f * t);
     }
 

@@ -20,6 +20,7 @@ uniform vec3 wall_colors[16];
 uniform vec3 roof_colors[16];
 uniform float window_fade_distance = 1600.0;
 uniform bool lod_debug = false;
+uniform float night_blackout = 0.0;
 // Merged L2 block prisms (flat-topped) stand in for a block of real buildings, whose
 // shadowed sides, pitched roofs and gaps read darker than a flat sunlit prism. Shades
 // fitted with `tools/check_lod_continuity.py capture --reference` (band_dE ~2 against
@@ -149,6 +150,7 @@ void fragment() {
 	float roughness = 0.92;
 	float broken_window_spec = 1.0;
 	float win_soot = 0.0;
+	vec3 blackout_emission = vec3(0.0);
 
 	if (merged_block) {
 		// True wall and roof colours of the dominant member building (the builder
@@ -191,6 +193,25 @@ void fragment() {
 			roughness = mix(roughness, 0.97, blk_dmg);
 			broken_window_spec = mix(broken_window_spec, 0.20, blk_dmg);
 		}
+		if (night_blackout > 0.001 && !flat_top && blk_dmg <= 0.25 && scorch <= 0.25
+				&& facade.y > 0.8 && facade.y < body_top - 0.8) {
+			// Far L2 merged blocks: keep roofs dark moonlit silhouettes; ultra-sparse,
+			// faint warm amber curtain-slit pinpricks on intact walls fading smoothly with distance.
+			float blk_dist_fade = 1.0 - smoothstep(6500.0, 14500.0, d);
+			if (blk_dist_fade > 0.001) {
+				vec2 bcell = vec2(facade.x / 6.2, (facade.y - 0.5) / 3.4);
+				vec2 bf = fract(bcell);
+				float b_inside = step(0.32, bf.x) * step(bf.x, 0.68)
+					* step(0.28, bf.y) * step(bf.y, 0.72);
+				float b_hash = hash12(floor(bcell) + vec2(seed * 131.7, seed * 59.3));
+				if (b_inside > 0.5 && b_hash > 0.982) {
+					float var = hash12(floor(bcell) + vec2(seed * 23.1, 17.9));
+					vec3 warm = srgb_to_linear(mix(vec3(1.0, 0.58, 0.20), vec3(1.0, 0.72, 0.34), var));
+					float intact = 1.0 - smoothstep(0.10, 0.25, max(blk_dmg, scorch));
+					blackout_emission = warm * (0.30 + 0.25 * var) * night_blackout * blk_dist_fade * intact;
+				}
+			}
+		}
 	} else if (is_roof) {
 		colour = srgb_to_linear(roof_colors[roof_index]);
 		// Courses of tile/slate and a little per-building weathering.
@@ -218,8 +239,11 @@ void fragment() {
 			float band = step(0.90, fract(facade.x / 8.0));
 			colour = mix(colour, srgb_to_linear(vec3(0.30, 0.20, 0.16)), band * near);
 		}
-		if (style > 0 && style != 5 && style != 7 && near > 0.0 && below_eave && y > 0.7
-				&& interior_char <= 0.1 && !(scorch > 0.65 && body_top < 3.2)) {
+		float night_win_fade = night_blackout > 0.001
+			? (1.0 - smoothstep(2200.0, 5200.0, d)) : 0.0;
+		if (style > 0 && style != 5 && style != 7 && (near > 0.0 || night_win_fade > 0.0)
+				&& below_eave && y > 0.7 && interior_char <= 0.1
+				&& !(scorch > 0.65 && body_top < 3.2)) {
 			float floor_h = style == 2 ? 3.4 : 3.0;
 			float bay = style == 4 ? 4.5 : style == 3 ? 4.0 : 3.1;
 			vec2 cell = vec2(facade.x / bay, (y - 0.5) / floor_h);
@@ -233,26 +257,44 @@ void fragment() {
 			float inside = step(lo.x, f.x) * step(f.x, hi.x)
 				* step(lo.y + 0.08, f.y) * step(f.y, hi.y + 0.08);
 			float h = hash12(floor(cell) + seed * 113.0);
-			vec3 glass = srgb_to_linear(mix(vec3(0.06, 0.07, 0.08), vec3(0.2, 0.22, 0.24), h));
-			if (style == 1 && h > 0.72) {
-				glass = srgb_to_linear(vec3(0.3, 0.38, 0.33));   // closed shutters
+			if (near > 0.0) {
+				vec3 glass = srgb_to_linear(mix(vec3(0.06, 0.07, 0.08), vec3(0.2, 0.22, 0.24), h));
+				if (style == 1 && h > 0.72) {
+					glass = srgb_to_linear(vec3(0.3, 0.38, 0.33));   // closed shutters
+				}
+				float win_roughness = 0.25;
+				if (scorch > 0.001) {
+					float brk = hash12(floor(cell) + seed * 73.1 + 19.3);
+					if (brk < mix(0.25, 0.88, scorch)) {
+						glass = srgb_to_linear(vec3(0.025, 0.024, 0.026));
+						win_roughness = 0.96;
+						broken_window_spec = mix(broken_window_spec, 0.15, inside * near);
+						float plume_x = smoothstep(lo.x - 0.08, lo.x + 0.06, f.x)
+							* (1.0 - smoothstep(hi.x - 0.06, hi.x + 0.08, f.x));
+						float plume_y = step(lo.y + 0.08, f.y)
+							* (1.0 - smoothstep(hi.y + 0.04, 0.98, f.y));
+						win_soot = max(win_soot, plume_x * plume_y * near * scorch);
+					}
+				}
+				colour = mix(colour, glass, inside * near);
+				roughness = mix(roughness, win_roughness, inside * near);
 			}
-			float win_roughness = 0.25;
-			if (scorch > 0.001) {
-				float brk = hash12(floor(cell) + seed * 73.1 + 19.3);
-				if (brk < mix(0.25, 0.88, scorch)) {
-					glass = srgb_to_linear(vec3(0.025, 0.024, 0.026));
-					win_roughness = 0.96;
-					broken_window_spec = mix(broken_window_spec, 0.15, inside * near);
-					float plume_x = smoothstep(lo.x - 0.08, lo.x + 0.06, f.x)
-						* (1.0 - smoothstep(hi.x - 0.06, hi.x + 0.08, f.x));
-					float plume_y = step(lo.y + 0.08, f.y)
-						* (1.0 - smoothstep(hi.y + 0.04, 0.98, f.y));
-					win_soot = max(win_soot, plume_x * plume_y * near * scorch);
+			if (night_blackout > 0.001 && inside > 0.5 && scorch <= 0.25
+					&& !(style == 1 && h > 0.72) && night_win_fade > 0.0) {
+				float lit_h = hash12(floor(cell) + vec2(seed * 97.3, seed * 41.7));
+				float threshold = (style == 3 || style == 6) ? 0.985 : 0.955;
+				if (lit_h > threshold) {
+					vec2 wuv = clamp((f - vec2(lo.x, lo.y + 0.08)) / max(size, vec2(0.05)), vec2(0.0), vec2(1.0));
+					float slit_var = hash12(floor(cell) + vec2(seed * 53.7, 11.3));
+					float seam = exp(-pow((wuv.x - (0.35 + 0.30 * slit_var)) * 3.2, 2.0));
+					float hem = smoothstep(0.65, 0.0, wuv.y);
+					float curtain_mask = clamp(0.35 + 0.45 * max(seam, hem * 0.85), 0.25, 1.0);
+					float intact = 1.0 - smoothstep(0.10, 0.25, scorch);
+					vec3 warm = srgb_to_linear(mix(vec3(1.0, 0.58, 0.20), vec3(1.0, 0.72, 0.36), slit_var));
+					float intensity = (0.65 + 0.55 * slit_var) * curtain_mask * intact;
+					blackout_emission = warm * intensity * night_blackout * night_win_fade;
 				}
 			}
-			colour = mix(colour, glass, inside * near);
-			roughness = mix(roughness, win_roughness, inside * near);
 		}
 		// Ground contact darkening and a soft eave shadow line.
 		colour *= mix(0.72, 1.0, clamp(y / 2.5, 0.0, 1.0));
@@ -292,6 +334,9 @@ void fragment() {
 	SPECULAR = (scorch > 0.001 || interior_char > 0.001)
 		? mix(base_spec * broken_window_spec, 0.03, clamp(max(scorch * 0.75, interior_char), 0.0, 1.0))
 		: base_spec * broken_window_spec;
+	if (night_blackout > 0.001) {
+		EMISSION = blackout_emission;
+	}
 	if (lod_debug) {
 		ALBEDO = vec3(0.0);
 		EMISSION = merged_block ? vec3(0.8, 0.08, 0.58)

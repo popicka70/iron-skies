@@ -679,7 +679,7 @@ public sealed partial class OsmDetail : Node3D
     {
         AlbedoColor = new Color(0.58f, 0.54f, 0.46f),
         Roughness = 0.9f,
-        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+        ShadingMode = BaseMaterial3D.ShadingModeEnum.PerPixel,
         CullMode = BaseMaterial3D.CullModeEnum.Disabled,
     };
 
@@ -898,14 +898,20 @@ public sealed partial class OsmDetail : Node3D
         double sumEast = 0.0;
         double sumNorth = 0.0;
         double maxGround = double.MinValue;
+        double signedArea2 = 0.0;
         for (int i = 0; i < n; i++)
         {
-            sumEast += points[i][0];
-            sumNorth += points[i][1];
-            maxGround = Math.Max(
-                maxGround, _map.HeightAt(points[i][0], points[i][1]));
+            double e0 = points[i][0], n0 = points[i][1];
+            double e1 = points[i + 1][0], n1 = points[i + 1][1];
+            sumEast += e0;
+            sumNorth += n0;
+            signedArea2 += e0 * n1 - e1 * n0;
+            maxGround = Math.Max(maxGround, _map.HeightAt(e0, n0));
         }
 
+        // Normalize polygon winding to clockwise in (east, north) so Godot's
+        // SurfaceTool.GenerateNormals() emits outward wall normals and +Y roof normals.
+        bool flipEdge = signedArea2 > 0.0;
         double centerEast = sumEast / n;
         double centerNorth = sumNorth / n;
         float roof = (float)(maxGround + building.Height);
@@ -913,8 +919,10 @@ public sealed partial class OsmDetail : Node3D
 
         for (int i = 0; i < n; i++)
         {
-            double e0 = points[i][0], n0 = points[i][1];
-            double e1 = points[i + 1][0], n1 = points[i + 1][1];
+            double e0 = flipEdge ? points[i + 1][0] : points[i][0];
+            double n0 = flipEdge ? points[i + 1][1] : points[i][1];
+            double e1 = flipEdge ? points[i][0] : points[i + 1][0];
+            double n1 = flipEdge ? points[i][1] : points[i + 1][1];
             float h0 = (float)_map.HeightAt(e0, n0);
             float h1 = (float)_map.HeightAt(e1, n1);
             var a = new Vector3((float)e0, h0 - 0.1f, (float)-n0);
@@ -1131,55 +1139,13 @@ public sealed partial class OsmDetail : Node3D
         int count = 0;
         foreach (BuildingWay building in buildings)
         {
-            double[][]? points = building.Points;
-            if (points is null || points.Length < 4)
+            if (AddBuilding(tool, building) > 0)
             {
-                continue;
+                count++;
             }
-
-            int n = points.Length - 1;
-            double sumEast = 0.0;
-            double sumNorth = 0.0;
-            double maxGround = double.MinValue;
-            for (int i = 0; i < n; i++)
-            {
-                sumEast += points[i][0];
-                sumNorth += points[i][1];
-                maxGround = Math.Max(
-                    maxGround, _map.HeightAt(points[i][0], points[i][1]));
-            }
-
-            double centerEast = sumEast / n;
-            double centerNorth = sumNorth / n;
-            float roof = (float)(maxGround + building.Height);
-            var center = new Vector3((float)centerEast, roof, (float)-centerNorth);
-
-            for (int i = 0; i < n; i++)
-            {
-                double e0 = points[i][0], n0 = points[i][1];
-                double e1 = points[i + 1][0], n1 = points[i + 1][1];
-                float h0 = (float)_map.HeightAt(e0, n0);
-                float h1 = (float)_map.HeightAt(e1, n1);
-                var a = new Vector3((float)e0, h0 - 0.1f, (float)-n0);
-                var b = new Vector3((float)e1, h1 - 0.1f, (float)-n1);
-                var at = new Vector3((float)e0, roof, (float)-n0);
-                var bt = new Vector3((float)e1, roof, (float)-n1);
-
-                AddTriangle(tool, a, b, bt);
-                AddTriangle(tool, a, bt, at);
-                AddTriangle(tool, center, at, bt);
-            }
-
-            count++;
         }
 
-        AddMesh(parent, tool, new StandardMaterial3D
-        {
-            AlbedoColor = new Color(0.58f, 0.54f, 0.46f),
-            Roughness = 0.9f,
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-        }, "OSM_Buildings");
+        AddMesh(parent, tool, BuildingsMaterial(), "OSM_Buildings");
         return count;
     }
 

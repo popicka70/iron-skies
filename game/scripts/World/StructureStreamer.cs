@@ -550,6 +550,8 @@ public sealed partial class StructureStreamer : Node3D
     private bool _visualProof;
     private static readonly Transform3D ZeroTransform =
         new(new Basis(Vector3.Zero, Vector3.Zero, Vector3.Zero), Vector3.Zero);
+    private static readonly StringName ParamNightBlackout = new("night_blackout");
+    private float _appliedNightBlackout = -1.0f;
     private ShaderMaterial _networkMaterial = null!;
     // Raw surface layout shared by the baked and network meshes: positions and
     // the interleaved colour/UV/UV2 attribute buffer. The renderer allocates the
@@ -1533,6 +1535,7 @@ public sealed partial class StructureStreamer : Node3D
             return;
         }
 
+        UpdateNightBlackout();
         long start = Stopwatch.GetTimestamp();
         TimeSpan pauseAtStart = GC.GetTotalPauseDuration();
         UpdateSilhouettes();
@@ -5195,6 +5198,36 @@ public sealed partial class StructureStreamer : Node3D
         return palette;
     }
 
+    private void UpdateNightBlackout()
+    {
+        float blackout = SkyAtmosphereModel.ComputeBlackoutLightFactor(
+            SkyAtmosphereModel.Current.SunElevationDegrees);
+        if (MathF.Abs(blackout - _appliedNightBlackout) <= 1e-4f)
+        {
+            return;
+        }
+
+        _appliedNightBlackout = blackout;
+        foreach (PaletteSet palette in _palettes.Values)
+        {
+            palette.InstancedMaterial?.SetShaderParameter(ParamNightBlackout, blackout);
+            palette.BakedMaterial?.SetShaderParameter(ParamNightBlackout, blackout);
+        }
+
+        foreach (Resident resident in _resident.Values)
+        {
+            if (resident.BlockBatches is not { } blockBatches)
+            {
+                continue;
+            }
+
+            for (int i = 0; i < blockBatches.Count; i++)
+            {
+                blockBatches[i].DamagedMaterial?.SetShaderParameter(ParamNightBlackout, blackout);
+            }
+        }
+    }
+
     private static ShaderMaterial NewMaterial(Shader shader, PaletteSet palette,
         bool instanced)
     {
@@ -5202,6 +5235,10 @@ public sealed partial class StructureStreamer : Node3D
         material.SetShaderParameter("instanced", instanced);
         material.SetShaderParameter("wall_colors", ColourTable(palette.Data.Walls));
         material.SetShaderParameter("roof_colors", ColourTable(palette.Data.Roofs));
+        material.SetShaderParameter(
+            ParamNightBlackout,
+            SkyAtmosphereModel.ComputeBlackoutLightFactor(
+                SkyAtmosphereModel.Current.SunElevationDegrees));
         return material;
     }
 
