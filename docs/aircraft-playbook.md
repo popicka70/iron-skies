@@ -542,7 +542,8 @@ exterior views by `AircraftVisual`.
 5. Reimport and capture the pilot eye on the ground, in straight and banked
    flight, and with the sun ahead and behind. Include close-ups of the panel
    and both sidewalls at 1280×720. Check that the wing and terrain are not
-   visible through opaque skin where the legacy centre fuselage is hidden.
+   visible through opaque skin where the legacy centre fuselage is hidden,
+   looking aft as well as through the bottom of the windscreen (lesson 73).
    Review images downscaled to ≤1200 px and compare privately with the period
    source. Compare matched `--telemetry` sorties using
    `tools/check_render_perf.py --max-regression-pct 20 --baseline-dir ...`;
@@ -1378,6 +1379,23 @@ is **31 MB**.
     axis 0..r mm behind the leading edge (`axis_le_mm`) with `axis_z_mm` near 0;
     for a type whose geometry is fine it prints the fitted `suggest_H` to copy into
     `FleetExteriorKinematicsModel.cs`.
+73. **Hiding `FuselageCenter` opens both cuts: close them in the hero cockpit.**
+    Cockpit view hides the exterior `FuselageCenter`, and `AircraftVisual` culls
+    back faces on the airframe skin. On a razorback (Spitfire LF IX: crown
+    z ≈ 0.91 m, eye 0.72 m) the eye is inside the turtle-deck section, so looking
+    aft it sees only the inside of the open `FuselageRear` cut: the whole rear
+    fuselage vanished and fin, tailplane and tailwheel floated over the terrain.
+    The windscreen glass also ends 3 cm below the forward deck crown, so its
+    bottom strip looked into the open `FuselageFront` cut. The geometry gate
+    passed both. Rule: for every hidden exterior span, the cockpit builder ray-casts
+    the exterior fuselage sections and builds solid closures: a closed fairing from
+    the windscreen foot into the front cut, an inner decking skin from the hood's
+    rear bow into the rear cut, and a closing bulkhead at the rear cut. Inset
+    3.8 mm, but taper the inset to ≈0.3 mm where the eye grazes the crown; a full
+    inset leaves a slit into the open cut. See "Fuselage closures" in
+    `build_spitfire_cockpit.py`. Verify with an eye render that paints back faces
+    red over a magenta sky, forward and aft, at seat 0.58/0.72/0.86 m and ±12 cm
+    head offsets: any magenta or red where skin should be is a hole.
 
 ---
 
