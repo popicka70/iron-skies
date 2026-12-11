@@ -38,6 +38,7 @@ uniform vec3 weather_sun_dir = vec3(-0.426, 0.669, 0.609);
 uniform vec3 weather_sky_horizon : source_color = vec3(0.68, 0.76, 0.84);
 uniform vec3 weather_sky_top : source_color = vec3(0.15, 0.32, 0.62);
 uniform vec3 weather_sun_color : source_color = vec3(1.0, 1.0, 1.0);
+#include "cloud_shadow_map.gdshaderinc"
 
 varying vec2 metric_uv;
 varying vec2 enu_pos;
@@ -797,6 +798,15 @@ void fragment() {
     } else if (dot(final_slope, final_slope) > 1e-6) {
         vec3 slope_v = (VIEW_MATRIX * vec4(final_slope.x, 0.0, -final_slope.y, 0.0)).xyz;
         NORMAL = normalize(NORMAL + slope_v);
+    }
+
+    if (cloud_shadow_map_enabled > 0.5) {
+        float cs_w = sample_volumetric_cloud_shadow(world_pos);
+        if (cs_w > 0.001) {
+            final_col *= mix(vec3(1.0), vec3(0.44, 0.51, 0.61), cs_w);
+            final_spec *= 1.0 - cs_w * 0.65;
+            wx_emission *= mix(1.0 - cs_w * 0.45, 1.0, weather_night);
+        }
     }
 
     ALBEDO = final_col;

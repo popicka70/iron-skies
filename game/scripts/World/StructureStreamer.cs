@@ -552,6 +552,8 @@ public sealed partial class StructureStreamer : Node3D
         new(new Basis(Vector3.Zero, Vector3.Zero, Vector3.Zero), Vector3.Zero);
     private static readonly StringName ParamNightBlackout = new("night_blackout");
     private float _appliedNightBlackout = -1.0f;
+    private VolumetricCloudShadowBinding _volumetricCloudShadow;
+    private bool _hasAppliedVolumetricCloudShadow;
     private ShaderMaterial _networkMaterial = null!;
     // Raw surface layout shared by the baked and network meshes: positions and
     // the interleaved colour/UV/UV2 attribute buffer. The renderer allocates the
@@ -5224,6 +5226,37 @@ public sealed partial class StructureStreamer : Node3D
             for (int i = 0; i < blockBatches.Count; i++)
             {
                 blockBatches[i].DamagedMaterial?.SetShaderParameter(ParamNightBlackout, blackout);
+            }
+        }
+    }
+
+    public void SetVolumetricCloudShadowMap(in VolumetricCloudShadowBinding binding, bool force = false)
+    {
+        if (!force && _hasAppliedVolumetricCloudShadow && _volumetricCloudShadow.IsEffectivelyEqual(in binding))
+        {
+            return;
+        }
+
+        _volumetricCloudShadow = binding;
+        _hasAppliedVolumetricCloudShadow = true;
+        foreach (PaletteSet palette in _palettes.Values)
+        {
+            binding.ApplyTo(palette.InstancedMaterial);
+            binding.ApplyTo(palette.BakedMaterial);
+        }
+
+        binding.ApplyTo(_networkMaterial);
+
+        foreach (Resident resident in _resident.Values)
+        {
+            if (resident.BlockBatches is not { } blockBatches)
+            {
+                continue;
+            }
+
+            for (int i = 0; i < blockBatches.Count; i++)
+            {
+                binding.ApplyTo(blockBatches[i].DamagedMaterial);
             }
         }
     }

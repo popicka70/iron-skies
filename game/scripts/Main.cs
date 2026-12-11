@@ -2003,7 +2003,9 @@ public partial class Main : Node3D
             longitudeDeg: _ephemerisLongitudeDeg,
             volumetricClouds: _volumetricClouds,
             renderOrigin: _renderOrigin,
-            outerRangeProvider: () => _viewRange?.OuterMeters ?? TerrainWorld.DefaultViewRangeMeters);
+            outerRangeProvider: () => _viewRange?.OuterMeters ?? TerrainWorld.DefaultViewRangeMeters,
+            structures: _structures,
+            airfields: _airfields);
         _viewRange = new ViewRangeController(
             _environment, _camera, _terrain,
             () => _sim is null

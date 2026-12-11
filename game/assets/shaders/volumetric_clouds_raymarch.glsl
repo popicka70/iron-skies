@@ -37,6 +37,7 @@ layout(std140, set = 0, binding = 0) uniform CloudParams {
     vec4 fog_params;
     ivec4 frame_and_quality;
     ivec4 flags_and_bayer;
+    vec4 shadow_params;
 } u;
 
 layout(set = 0, binding = 1) uniform sampler3D tex_base_noise;
@@ -412,7 +413,7 @@ void main() {
             if (density <= 0.002) {
                 if (in_cloud) {
                     empty_steps_in_cloud++;
-                    if (empty_steps_in_cloud >= 3 && !inside_deck) {
+                    if (empty_steps_in_cloud >= 3 && (!inside_deck || t > 260.0)) {
                         in_cloud = false;
                     }
                 }
@@ -469,15 +470,26 @@ void main() {
             // fair & broken stratocumulus bases scatter neutral luminous silver-grey skylight + ground bounce,
             // while true storm cells (storm_loc > 0) drop into dark brooding slate-grey rain bellies.
             float day_lum = clamp(u.sun_dir_and_energy.w / 1.40, 0.06, 1.0);
-            vec3 amb_top = mix(sky_top * 0.96 + vec3(0.20, 0.23, 0.27), az_horizon * 0.88, 0.40);
+            float day_floor = 1.0 - night_w;
+            vec3 amb_top = mix(sky_top * 0.96 + vec3(0.20, 0.23, 0.27) * day_floor, az_horizon * 0.88, 0.40);
             vec3 neutral_sky = mix(az_horizon, vec3(dot(az_horizon, vec3(0.2126, 0.7152, 0.0722))), 0.48);
-            vec3 amb_base_fair = mix(neutral_sky * 0.66 + vec3(0.18, 0.20, 0.23), ground_col * 0.46 + vec3(0.14, 0.15, 0.17), 0.30);
-            vec3 amb_base_storm = mix(vec3(0.072, 0.090, 0.120), vec3(0.28, 0.31, 0.36), snow_bias);
+            vec3 amb_base_fair = mix(
+                neutral_sky * 0.66 + vec3(0.18, 0.20, 0.23) * day_floor,
+                ground_col * 0.46 + vec3(0.14, 0.15, 0.17) * day_floor,
+                0.30);
+            vec3 amb_base_storm = mix(
+                vec3(0.072, 0.090, 0.120) * mix(0.22, 1.0, day_floor),
+                vec3(0.28, 0.31, 0.36) * mix(0.28, 1.0, day_floor),
+                snow_bias);
             vec3 amb_base = mix(amb_base_fair, amb_base_storm, clamp(storm_loc * 0.90, 0.0, 1.0));
             float underside_relief = mix(1.30, 0.60, clamp(density * 0.78, 0.0, 1.0));
             float amb_shadow = mix(mix(0.72, 0.56, storm_loc), 1.08, exp(-tau_sun * 0.34));
+            float amb_gain = mix(
+                0.34 + 0.38 * day_lum,
+                0.10 + 0.18 * clamp(u.moon_dir_and_silver.w, 0.0, 1.0),
+                night_w);
             vec3 ambient = mix(amb_base * underside_relief, amb_top, smoothstep(0.10, 0.82, h_frac))
-                * (0.34 + 0.38 * day_lum)
+                * amb_gain
                 * amb_shadow;
 
             // Night moonlit silver lining + Arctic aurora top glow + storm sheet lightning
@@ -490,7 +502,7 @@ void main() {
                 }
                 float aurora_g = u.aurora_and_lightning.x;
                 if (aurora_g > 0.001) {
-                    night_contrib += vec3(0.08, 0.52, 0.34) * (aurora_g * 0.22 * smoothstep(0.15, 0.90, h_frac));
+                    night_contrib += vec3(0.10, 0.62, 0.40) * (aurora_g * 0.30 * smoothstep(0.08, 0.85, h_frac));
                 }
                 float flash_core = max(lightning_flash, u.aurora_and_lightning.y);
                 if (flash_core > 0.005 && storm_loc > 0.05) {

@@ -134,6 +134,8 @@ public sealed partial class Airfield : Node3D
     private float _lastNightFactor = -1.0f;
     private bool _weatherWasDry = true;
     private int _lastWeatherAtmoRevision = -1;
+    private VolumetricCloudShadowBinding _volumetricCloudShadow;
+    private bool _hasAppliedVolumetricCloudShadow;
 
     // West-side dispersal apron bays (exact multiples of the 10 m runway longitudinal grid
     // so the Runway and Apron meshes share a watertight, zero-overlap seam at x = -22 m).
@@ -301,6 +303,22 @@ public sealed partial class Airfield : Node3D
     internal void SyncWeatherSurfaces()
     {
         UpdateWeatherSurfaces();
+    }
+
+    /// <summary>Applies the synchronized 2D volumetric cloud shadow map to all runway/apron materials.</summary>
+    internal void SetVolumetricCloudShadowMap(in VolumetricCloudShadowBinding binding, bool force = false)
+    {
+        if (!force && _hasAppliedVolumetricCloudShadow && _volumetricCloudShadow.IsEffectivelyEqual(in binding))
+        {
+            return;
+        }
+
+        _volumetricCloudShadow = binding;
+        _hasAppliedVolumetricCloudShadow = true;
+        for (int i = 0; i < _surfaceMaterials.Count; i++)
+        {
+            binding.ApplyTo(_surfaceMaterials[i].Material);
+        }
     }
 
     public override void _Process(double delta)
@@ -778,6 +796,10 @@ public sealed partial class Airfield : Node3D
         }
 
         _surfaceMaterials.Add(new SurfaceMaterialBinding(material, surfaceType));
+        if (_hasAppliedVolumetricCloudShadow && _volumetricCloudShadow.Enabled)
+        {
+            _volumetricCloudShadow.ApplyTo(material);
+        }
         return material;
     }
 

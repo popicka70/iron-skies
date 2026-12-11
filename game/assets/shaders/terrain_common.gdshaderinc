@@ -73,7 +73,9 @@ uniform sampler2D local_tex : source_color, filter_linear_mipmap_anisotropic, re
 uniform vec4 local_rect = vec4(-20000.0, -20000.0, 40000.0, 40000.0);
 uniform float local_enabled = 0.0;
 uniform float water_wave_strength = 0.14;
-// Dynamic sun-projected cumulus cloud shadows (0.0 = strictly off / zero ALU).
+#include "cloud_shadow_map.gdshaderinc"
+// Dynamic sun-projected cumulus cloud shadows (legacy procedural fallback when
+// cloud_shadow_map_enabled < 0.5; 0.0 = strictly off / zero ALU).
 uniform float cloud_shadow_strength = 0.0;
 uniform float cloud_shadow_coverage = 0.0;
 uniform float cloud_shadow_softness = 0.14;
@@ -1240,15 +1242,17 @@ void fragment() {
     }
 
 #endif
-    if (cloud_shadow_strength > 0.001) {
+    float cs_w = 0.0;
+    if (cloud_shadow_map_enabled > 0.5) {
+        cs_w = sample_volumetric_cloud_shadow(world_pos);
+    } else if (cloud_shadow_strength > 0.001) {
         float cs_cam_dist = length(world_pos - CAMERA_POSITION_WORLD);
-        float cs_mask = sample_cloud_shadow(source_pos, cs_cam_dist);
-        float cs_w = cs_mask * cloud_shadow_strength;
-        if (cs_w > 0.001) {
-            // Attenuate sunlit direct illumination with a subtle cool sky-lit shadow tint.
-            albedo *= mix(vec3(1.0), vec3(0.46, 0.53, 0.63), cs_w);
-            EMISSION *= 1.0 - cs_w * 0.55;
-        }
+        cs_w = sample_cloud_shadow(source_pos, cs_cam_dist) * cloud_shadow_strength;
+    }
+    if (cs_w > 0.001) {
+        // Attenuate sunlit direct illumination with a subtle cool sky-lit shadow tint.
+        albedo *= mix(vec3(1.0), vec3(0.42, 0.49, 0.60), cs_w);
+        EMISSION *= 1.0 - cs_w * 0.55;
     }
     ALBEDO = albedo;
     ROUGHNESS = mix(ROUGHNESS, gd_roughness, gd_rough_w);

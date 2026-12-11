@@ -1706,7 +1706,8 @@ public sealed partial class MultiplayerMain : Node3D
             dayOfYear: _monthDay,
             volumetricClouds: _volumetricClouds,
             renderOrigin: _renderOrigin,
-            outerRangeProvider: () => _viewRange?.OuterMeters ?? TerrainWorld.DefaultViewRangeMeters);
+            outerRangeProvider: () => _viewRange?.OuterMeters ?? TerrainWorld.DefaultViewRangeMeters,
+            structures: _structures);
 
         _viewRange = new ViewRangeController(
             _environment, _camera, _terrain,

@@ -120,6 +120,8 @@ public sealed partial class TerrainWorld : Node3D
     private ShaderMaterial? _seaMaterial;
     private Texture2D? _volumetricCloudTex;
     private bool _volumetricCloudActive;
+    private VolumetricCloudShadowBinding _volumetricCloudShadow;
+    private bool _hasAppliedVolumetricCloudShadow;
     private ShaderMaterial? _riverMaterial;
     private CarvedTerrain? _profiledTerrain;
     private WaterwayData? _waterwayData;
@@ -2059,6 +2061,10 @@ public sealed partial class TerrainWorld : Node3D
         ApplyWaterEnvironment(material);
         ApplyWaterOrtho(material);
         ApplyRiverOrigin(material);
+        if (_hasAppliedVolumetricCloudShadow && _volumetricCloudShadow.Enabled)
+        {
+            _volumetricCloudShadow.ApplyTo(material);
+        }
         return material;
     }
 
@@ -2215,6 +2221,25 @@ public sealed partial class TerrainWorld : Node3D
         {
             ApplySeaVolumetricCloudUniforms(_seaMaterial);
         }
+    }
+
+    /// <summary>
+    /// Binds the synchronized 2D GPU cloud shadow map (<c>512×512</c> R8) across terrain
+    /// (rock + lowland), open sea, and river materials with dirty-checking and zero heap allocations.
+    /// </summary>
+    public void SetVolumetricCloudShadowMap(in VolumetricCloudShadowBinding binding, bool force = false)
+    {
+        if (!force && _hasAppliedVolumetricCloudShadow && _volumetricCloudShadow.IsEffectivelyEqual(in binding))
+        {
+            return;
+        }
+
+        _volumetricCloudShadow = binding;
+        _hasAppliedVolumetricCloudShadow = true;
+        binding.ApplyTo(_material);
+        binding.ApplyTo(_lowlandMaterial);
+        binding.ApplyTo(_seaMaterial);
+        binding.ApplyTo(_riverMaterial);
     }
 
     private void ApplySeaVolumetricCloudUniforms(ShaderMaterial material)
@@ -2893,6 +2918,10 @@ public sealed partial class TerrainWorld : Node3D
         ApplyWaterMask(shaderMaterial);
         ApplyWaterEnvironment(shaderMaterial);
         ApplySeaVolumetricCloudUniforms(shaderMaterial);
+        if (_hasAppliedVolumetricCloudShadow && _volumetricCloudShadow.Enabled)
+        {
+            _volumetricCloudShadow.ApplyTo(shaderMaterial);
+        }
         ApplyWaterOrtho(shaderMaterial);
         UpdateWaterNightAndWeather(force: true);
         if (_hasCloudShadowInput && !_cloudShadowsWereInactive)

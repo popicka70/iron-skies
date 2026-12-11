@@ -2,6 +2,7 @@ using System;
 using System.Reflection;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Control;
+using IronSkies.Game;
 using IronSkies.Game.World;
 
 namespace IronSkies.FlightModel.Tests;
@@ -230,10 +231,151 @@ public sealed class VolumetricCloudModelTests
             sink += q.PrimarySteps + q.ResolutionScale;
         });
 
+        long shadowBytes = AllocationProbe.MinAllocatedBytes(() =>
+        {
+            VolumetricCloudShadowParams sp = VolumetricCloudModel.ComputeShadowMapParams(
+                18_742.5, -31_295.25, 16_000.0, -32_000.0, 0.72, 34.0, GraphicsQualityPreset.High, 0.45);
+            VolumetricCloudModel.ComputeSunProjectionShift(
+                1_800.0, 34.0, -0.426, 0.609, out double se, out double sn);
+            double tr = VolumetricCloudModel.EvaluateLocalSunTransmittance(
+                18_742.5, -31_295.25, 450.0, 34.0, -0.426, 0.609,
+                in low, in mid, in high, hasStormCell: true, 12.0, 250.0, 120.0);
+            sink += sp.Strength + se + sn + tr;
+        });
+
         Assert.True(double.IsFinite(sink));
         Assert.Equal(0L, advBytes);
         Assert.Equal(0L, altBytes);
         Assert.Equal(0L, qualBytes);
+        Assert.Equal(0L, shadowBytes);
+    }
+
+    [Fact]
+    public void ComputeShadowMapParams_EnforcesCalmAndTwilightCutoffsAndRebaseInvariance()
+    {
+        Assert.Equal(
+            (double)CloudShadowModel.MinSunElevationDeg,
+            VolumetricCloudModel.ShadowMapMinSunElevationDeg);
+        Assert.Equal(
+            (double)CloudShadowModel.MaxProjectionShiftMeters,
+            VolumetricCloudModel.ShadowMapMaxProjectionShiftMeters);
+
+        // Calm / clear sky and twilight / night strictly inactive (0.00 ms early-out).
+        Assert.False(VolumetricCloudModel.ComputeShadowMapParams(
+            0.0, 0.0, 0.0, 0.0, 0.0, 42.0, GraphicsQualityPreset.High).Active);
+        Assert.False(VolumetricCloudModel.ComputeShadowMapParams(
+            0.0, 0.0, 0.0, 0.0, 0.01, 42.0, GraphicsQualityPreset.High).Active);
+        Assert.False(VolumetricCloudModel.ComputeShadowMapParams(
+            0.0, 0.0, 0.0, 0.0, 0.75, 2.0, GraphicsQualityPreset.High).Active);
+        Assert.False(VolumetricCloudModel.ComputeShadowMapParams(
+            0.0, 0.0, 0.0, 0.0, 0.75, -5.0, GraphicsQualityPreset.High).Active);
+        Assert.False(VolumetricCloudModel.ComputeShadowMapParams(
+            double.NaN, 0.0, 0.0, 0.0, 0.75, 42.0, GraphicsQualityPreset.High).Active);
+
+        // Quality mapping: Low = 256 every 2 frames; Med/High/Ultra = 512 every frame.
+        VolumetricCloudShadowParams lowQ = VolumetricCloudModel.ComputeShadowMapParams(
+            12_345.0, -6_789.0, 12_000.0, -8_000.0, 0.55, 38.0, GraphicsQualityPreset.Low);
+        VolumetricCloudShadowParams highQ = VolumetricCloudModel.ComputeShadowMapParams(
+            12_345.0, -6_789.0, 12_000.0, -8_000.0, 0.55, 38.0, GraphicsQualityPreset.High);
+
+        Assert.True(lowQ.Active);
+        Assert.Equal(256, lowQ.Resolution);
+        Assert.Equal(2, lowQ.UpdateIntervalFrames);
+        Assert.Equal(140_000.0, lowQ.ExtentMeters);
+
+        Assert.True(highQ.Active);
+        Assert.Equal(512, highQ.Resolution);
+        Assert.Equal(1, highQ.UpdateIntervalFrames);
+        Assert.Equal(1.0, highQ.Strength, 6);
+
+        // Snapped absolute center is world-locked and invariant across a 4 km origin rebase.
+        VolumetricCloudShadowParams rebased = VolumetricCloudModel.ComputeShadowMapParams(
+            12_345.0, -6_789.0, 16_000.0, -4_000.0, 0.55, 38.0, GraphicsQualityPreset.High);
+        Assert.Equal(highQ.CenterAbsEastM, rebased.CenterAbsEastM, 9);
+        Assert.Equal(highQ.CenterAbsNorthM, rebased.CenterAbsNorthM, 9);
+        Assert.Equal(highQ.CenterAbsEastM - 16_000.0, rebased.CenterRelEastM, 9);
+        Assert.Equal(highQ.CenterAbsNorthM - (-4_000.0), rebased.CenterRelNorthM, 9);
+
+        // Low golden-hour sun (> 2 deg) stays softly active; twilight fades monotonically.
+        VolumetricCloudShadowParams dawn5 = VolumetricCloudModel.ComputeShadowMapParams(
+            0.0, 0.0, 0.0, 0.0, 0.60, 5.0, GraphicsQualityPreset.High);
+        VolumetricCloudShadowParams dawn9 = VolumetricCloudModel.ComputeShadowMapParams(
+            0.0, 0.0, 0.0, 0.0, 0.60, 9.0, GraphicsQualityPreset.High);
+        Assert.True(dawn5.Active);
+        Assert.True(dawn5.Strength > 0.05 && dawn5.Strength < dawn9.Strength);
+        Assert.True(dawn9.Strength < highQ.Strength);
+    }
+
+    [Fact]
+    public void ComputeSunProjectionShift_AndLocalSunTransmittance_BehavePhysically()
+    {
+        // 45 deg sun from East (+X, 0 Z) with 1,500 m deck delta -> ~1,500 m East shift.
+        VolumetricCloudModel.ComputeSunProjectionShift(
+            1_500.0, 45.0, 0.70710678, 0.0, out double se45, out double sn45);
+        Assert.InRange(se45, 1_495.0, 1_505.0);
+        Assert.InRange(System.Math.Abs(sn45), 0.0, 1e-6);
+
+        // Grazing sun clamps cleanly to MaxProjectionShiftMeters (12,000 m).
+        VolumetricCloudModel.ComputeSunProjectionShift(
+            5_000.0, 3.0, 0.998, 0.0, out double seLow, out double snLow);
+        Assert.InRange(seLow, 11_999.0, 12_000.01);
+        Assert.Equal(0.0, snLow, 9);
+
+        var low = new CloudLayerSpec(900.0, 2_600.0, 0.78, isStormCell: false);
+        var mid = new CloudLayerSpec(3_600.0, 5_000.0, 0.45, isStormCell: false);
+        var high = new CloudLayerSpec(7_800.0, 9_000.0, 0.20, isStormCell: false);
+
+        double aboveAll = VolumetricCloudModel.EvaluateLocalSunTransmittance(
+            1_000.0, 2_000.0, 9_500.0, 40.0, -0.426, 0.609,
+            in low, in mid, in high, hasStormCell: false, 10.0, 250.0, 60.0);
+        double belowDeck = VolumetricCloudModel.EvaluateLocalSunTransmittance(
+            1_000.0, 2_000.0, 300.0, 40.0, -0.426, 0.609,
+            in low, in mid, in high, hasStormCell: true, 10.0, 250.0, 60.0);
+        double atNight = VolumetricCloudModel.EvaluateLocalSunTransmittance(
+            1_000.0, 2_000.0, 300.0, -4.0, -0.426, 0.609,
+            in low, in mid, in high, hasStormCell: true, 10.0, 250.0, 60.0);
+
+        Assert.Equal(1.0, aboveAll, 9);
+        Assert.Equal(1.0, atNight, 9);
+        Assert.InRange(belowDeck, 0.05, 0.92);
+    }
+
+    [Fact]
+    public void CanopyWeatherFx_CloudMistCoupling_IsZeroOutsideCloudAndBoundedInside()
+    {
+        // Calm clear sky / outside cloud -> strictly 0.0 and inactive.
+        CanopyWeatherFxModel.CanopyWeatherSample outside = CanopyWeatherFxModel.Compute(
+            0.0f, 0.0f, 0.0f, 105.0, 1_500.0, 30.0, cloudImmersion: 0.0f);
+        CanopyWeatherFxModel.CanopyWeatherSample subThresh = CanopyWeatherFxModel.Compute(
+            0.0f, 0.0f, 0.0f, 105.0, 1_500.0, 30.0, cloudImmersion: 0.015f);
+        Assert.False(outside.AnyActive);
+        Assert.Equal(0.0f, outside.CloudMistStrength);
+        Assert.False(subThresh.AnyActive);
+        Assert.Equal(0.0f, subThresh.CloudMistStrength);
+
+        // Inside moist cumulus -> subtle bounded peripheral mist, zero rain/frost.
+        CanopyWeatherFxModel.CanopyWeatherSample thin = CanopyWeatherFxModel.Compute(
+            0.0f, 0.0f, 0.0f, 95.0, 1_800.0, 30.0, cloudImmersion: 0.35f);
+        CanopyWeatherFxModel.CanopyWeatherSample dense = CanopyWeatherFxModel.Compute(
+            0.0f, 0.0f, 0.0f, 95.0, 1_800.0, 30.0, cloudImmersion: 0.90f);
+        Assert.True(thin.AnyActive);
+        Assert.True(dense.AnyActive);
+        Assert.Equal(0.0f, dense.RainStrength);
+        Assert.Equal(0.0f, dense.FrostRimeStrength);
+        Assert.True(thin.CloudMistStrength > 0.04f);
+        Assert.True(dense.CloudMistStrength > thin.CloudMistStrength);
+        Assert.InRange(dense.CloudMistStrength, 0.25f, CanopyWeatherFxModel.MaxCloudMistStrength);
+
+        // Zero managed allocations.
+        float mistSink = 0.0f;
+        long mistBytes = AllocationProbe.MinAllocatedBytes(() =>
+        {
+            CanopyWeatherFxModel.CanopyWeatherSample s = CanopyWeatherFxModel.Compute(
+                0.0f, 0.0f, 0.0f, 95.0, 1_800.0, 30.0, cloudImmersion: 0.72f);
+            mistSink += s.CloudMistStrength;
+        });
+        Assert.True(float.IsFinite(mistSink));
+        Assert.Equal(0L, mistBytes);
     }
 
     [Fact]
@@ -245,6 +387,7 @@ public sealed class VolumetricCloudModelTests
             typeof(VolumetricCloudQualityConfig),
             typeof(CloudAdvectionOffsets),
             typeof(CloudDeckAltitudeState),
+            typeof(VolumetricCloudShadowParams),
         };
 
         foreach (Type t in types)

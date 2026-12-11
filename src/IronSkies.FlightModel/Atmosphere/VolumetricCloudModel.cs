@@ -59,8 +59,24 @@ public readonly record struct CloudDeckAltitudeState(
     double EffectiveTopMslM);
 
 /// <summary>
+/// Deterministic sliding 2D cloud shadow map window parameters (Spec 0028 Phase 3).
+/// Snapped in absolute ENU space so shadow texels remain world-locked across camera motion
+/// and 4 km floating-origin rebases.
+/// </summary>
+public readonly record struct VolumetricCloudShadowParams(
+    bool Active,
+    int Resolution,
+    int UpdateIntervalFrames,
+    double CenterAbsEastM,
+    double CenterAbsNorthM,
+    double CenterRelEastM,
+    double CenterRelNorthM,
+    double ExtentMeters,
+    double Strength);
+
+/// <summary>
 /// Engine-free, deterministic, zero-allocation volumetric cloud simulation helpers
-/// (Spec 0028 Phase 1). Uses <see cref="DeterministicMath"/> and <c>double</c>
+/// (Spec 0028 Phases 1 &amp; 3). Uses <see cref="DeterministicMath"/> and <c>double</c>
 /// exclusively (zero <c>float</c>, zero <c>System.Math</c>, zero Godot types).
 /// </summary>
 public static class VolumetricCloudModel
@@ -73,6 +89,36 @@ public static class VolumetricCloudModel
 
     /// <summary>Minimum cloud coverage below which volumetric rendering skips cleanly.</summary>
     public const double MinActiveCoverage = 0.01;
+
+    /// <summary>Sliding 2D GPU cloud shadow map horizontal extent (140 × 140 km).</summary>
+    public const double ShadowMapExtentMeters = 140_000.0;
+
+    /// <summary>Cloud shadow map resolution on Low graphics quality (updated every 2 frames).</summary>
+    public const int ShadowMapLowResolution = 256;
+
+    /// <summary>Cloud shadow map resolution on Medium / High / Ultra quality (~273.4 m/texel).</summary>
+    public const int ShadowMapHighResolution = 512;
+
+    /// <summary>
+    /// World-space snap quantum (<c>140,000 / 256 = 546.875 m</c>, exact multiple of both
+    /// 256² and 512² texel sizes) preventing shadow texel swimming as the camera moves.
+    /// </summary>
+    public const double ShadowMapSnapMeters = ShadowMapExtentMeters / ShadowMapLowResolution;
+
+    /// <summary>Solar elevation (degrees) at or below which cloud shadows are strictly inactive.</summary>
+    public const double ShadowMapMinSunElevationDeg = 2.0;
+
+    /// <summary>Minimum clamped solar elevation (degrees) for sun-angle horizontal shadow shift.</summary>
+    public const double ShadowMapMinProjectionElevationDeg = 8.0;
+
+    /// <summary>Maximum horizontal sun-projection shift (metres), matching CloudShadowModel.</summary>
+    public const double ShadowMapMaxProjectionShiftMeters = 12_000.0;
+
+    /// <summary>Normalized radial distance [0..1] where the shadow map starts fading to clear.</summary>
+    public const double ShadowMapFadeStartFraction = 0.80;
+
+    /// <summary>Normalized radial distance [0..1] where the shadow map reaches clear (1.0).</summary>
+    public const double ShadowMapFadeEndFraction = 0.97;
 
     /// <summary>Ratio of low-deck cloud advection speed to surface wind speed (matches CloudShadowModel).</summary>
     public const double LowDriftSpeedFactor = 1.25;
@@ -388,6 +434,189 @@ public static class VolumetricCloudModel
         midCloud = default;
         highCloud = default;
         return false;
+    }
+
+    /// <summary>
+    /// Computes deterministic sliding 2D cloud shadow map window parameters snapped in
+    /// absolute ENU space so shadow texels stay world-locked across camera motion and 4 km
+    /// floating-origin rebases. Strictly returns inactive (<see cref="VolumetricCloudShadowParams.Active"/> == <c>false</c>)
+    /// when clear (<paramref name="maxCloudCoverage"/> &lt;= <see cref="MinActiveCoverage"/>),
+    /// at twilight/night (<paramref name="sunElevationDeg"/> &lt;= <see cref="ShadowMapMinSunElevationDeg"/>),
+    /// or when any input is non-finite.
+    /// </summary>
+    public static VolumetricCloudShadowParams ComputeShadowMapParams(
+        double camAbsEastM,
+        double camAbsNorthM,
+        double renderOriginEastM,
+        double renderOriginNorthM,
+        double maxCloudCoverage,
+        double sunElevationDeg,
+        GraphicsQualityPreset quality,
+        double overcastFactor = 0.0)
+    {
+        if (!double.IsFinite(camAbsEastM)
+            || !double.IsFinite(camAbsNorthM)
+            || !double.IsFinite(renderOriginEastM)
+            || !double.IsFinite(renderOriginNorthM)
+            || !double.IsFinite(maxCloudCoverage)
+            || !double.IsFinite(sunElevationDeg)
+            || !double.IsFinite(overcastFactor))
+        {
+            return default;
+        }
+
+        if (maxCloudCoverage <= MinActiveCoverage || sunElevationDeg <= ShadowMapMinSunElevationDeg)
+        {
+            return default;
+        }
+
+        double sunFade = WeatherVisualParams.SmoothStep(ShadowMapMinSunElevationDeg, 12.0, sunElevationDeg);
+        double safeOvercast = DeterministicMath.Clamp(overcastFactor, 0.0, 1.0);
+        // Prevent double-darkening when global overcast already dims DirectionalLightEnergy,
+        // while keeping broken cumulus streets and storm-front walls crisp and deep.
+        double overcastBalance = 1.0 - 0.30 * WeatherVisualParams.SmoothStep(0.75, 0.98, safeOvercast);
+        double strength = DeterministicMath.Clamp(sunFade * overcastBalance, 0.0, 1.0);
+        if (strength <= 1e-4)
+        {
+            return default;
+        }
+
+        int resolution = quality == GraphicsQualityPreset.Low
+            ? ShadowMapLowResolution
+            : ShadowMapHighResolution;
+        int updateInterval = quality == GraphicsQualityPreset.Low ? 2 : 1;
+
+        double centerAbsE = DeterministicMath.Floor(camAbsEastM / ShadowMapSnapMeters + 0.5) * ShadowMapSnapMeters;
+        double centerAbsN = DeterministicMath.Floor(camAbsNorthM / ShadowMapSnapMeters + 0.5) * ShadowMapSnapMeters;
+
+        return new VolumetricCloudShadowParams(
+            Active: true,
+            Resolution: resolution,
+            UpdateIntervalFrames: updateInterval,
+            CenterAbsEastM: centerAbsE,
+            CenterAbsNorthM: centerAbsN,
+            CenterRelEastM: centerAbsE - renderOriginEastM,
+            CenterRelNorthM: centerAbsN - renderOriginNorthM,
+            ExtentMeters: ShadowMapExtentMeters,
+            Strength: strength);
+    }
+
+    /// <summary>
+    /// Computes the horizontal ENU offset (+East, +North) from a ground/observer point toward
+    /// the sun up to <paramref name="altitudeDeltaM"/> above the observer, clamped by
+    /// <see cref="ShadowMapMinProjectionElevationDeg"/> and <see cref="ShadowMapMaxProjectionShiftMeters"/>.
+    /// </summary>
+    public static void ComputeSunProjectionShift(
+        double altitudeDeltaM,
+        double sunElevationDeg,
+        double sunDirX,
+        double sunDirZ,
+        out double shiftEastM,
+        out double shiftNorthM)
+    {
+        shiftEastM = 0.0;
+        shiftNorthM = 0.0;
+        if (!double.IsFinite(altitudeDeltaM)
+            || !double.IsFinite(sunElevationDeg)
+            || !double.IsFinite(sunDirX)
+            || !double.IsFinite(sunDirZ)
+            || altitudeDeltaM <= 0.0
+            || sunElevationDeg <= ShadowMapMinSunElevationDeg)
+        {
+            return;
+        }
+
+        double sunEast = sunDirX;
+        double sunNorth = -sunDirZ;
+        double horizLen = DeterministicMath.Sqrt(sunEast * sunEast + sunNorth * sunNorth);
+        if (horizLen <= 1e-6)
+        {
+            return;
+        }
+
+        double clampedElevRad = DeterministicMath.Clamp(
+            sunElevationDeg, ShadowMapMinProjectionElevationDeg, 89.5) * DeterministicMath.DegToRad;
+        double sinE = DeterministicMath.Sin(clampedElevRad);
+        double cosE = DeterministicMath.Cos(clampedElevRad);
+        double tanE = sinE / DeterministicMath.Max(cosE, 1e-6);
+        double dist = tanE > 1e-6
+            ? DeterministicMath.Clamp(altitudeDeltaM / tanE, 0.0, ShadowMapMaxProjectionShiftMeters)
+            : ShadowMapMaxProjectionShiftMeters;
+
+        double invHoriz = 1.0 / horizLen;
+        shiftEastM = sunEast * invHoriz * dist;
+        shiftNorthM = sunNorth * invHoriz * dist;
+    }
+
+    /// <summary>
+    /// Evaluates local sun-projected solar transmittance in <c>[0, 1]</c> at an aircraft's
+    /// 3D world position, smoothly darkening the airframe &amp; cockpit beneath cumulus/storm
+    /// clouds while brightening them inside sunlit blue-sky corridors and above cloud tops.
+    /// </summary>
+    public static double EvaluateLocalSunTransmittance(
+        double obsAbsEastM,
+        double obsAbsNorthM,
+        double obsAltMslM,
+        double sunElevationDeg,
+        double sunDirX,
+        double sunDirZ,
+        in CloudLayerSpec lowCloud,
+        in CloudLayerSpec midCloud,
+        in CloudLayerSpec highCloud,
+        bool hasStormCell,
+        double windSpeedMs,
+        double windDirDeg,
+        double simTimeSec)
+    {
+        if (!double.IsFinite(obsAbsEastM)
+            || !double.IsFinite(obsAbsNorthM)
+            || !double.IsFinite(obsAltMslM)
+            || !double.IsFinite(sunElevationDeg)
+            || sunElevationDeg <= ShadowMapMinSunElevationDeg)
+        {
+            return 1.0;
+        }
+
+        CloudDeckAltitudeState altState = EvaluateAltitudeState(
+            obsAltMslM, in lowCloud, in midCloud, in highCloud, hasStormCell);
+        if (altState.OverheadOpticalDepth <= 1e-6)
+        {
+            return 1.0;
+        }
+
+        double midAltM = 0.5 * (altState.EffectiveBaseMslM + altState.EffectiveTopMslM);
+        double altDelta = DeterministicMath.Max(0.0, midAltM - obsAltMslM);
+        ComputeSunProjectionShift(
+            altDelta, sunElevationDeg, sunDirX, sunDirZ,
+            out double shiftE, out double shiftN);
+
+        CloudAdvectionOffsets adv = ComputeAdvection(
+            windSpeedMs, windDirDeg, simTimeSec, 0.0, 0.0);
+
+        double projE = WrapPeriod(obsAbsEastM + shiftE - adv.LowOffsetEastM, WrapPeriodMeters);
+        double projN = WrapPeriod(obsAbsNorthM + shiftN - adv.LowOffsetNorthM, WrapPeriodMeters);
+
+        // Smooth deterministic multi-scale cumulus corridor modulation matching macro/meso
+        // cloud wavelengths (40.96 km / 16.384 km) so broken clouds produce natural sunlit
+        // corridors and shaded cloud bellies while solid overcast stays uniformly shaded.
+        double twoPi = 2.0 * DeterministicMath.Pi;
+        double e1 = projE * (twoPi / 40_960.0);
+        double n1 = projN * (twoPi / 40_960.0);
+        double e2 = (0.8 * projE - 0.6 * projN) * (twoPi / 16_384.0);
+        double n2 = (0.6 * projE + 0.8 * projN) * (twoPi / 16_384.0);
+        double macro = 0.5 + 0.5 * (DeterministicMath.Sin(e1) * DeterministicMath.Cos(n1));
+        double meso = 0.5 + 0.5 * (DeterministicMath.Cos(e2 + 0.7) * DeterministicMath.Sin(n2 - 0.4));
+        double cellField = 0.55 * macro + 0.45 * meso;
+
+        double maxCov = DeterministicMath.Max(lowCloud.Coverage, midCloud.Coverage);
+        double thresh = 0.72 - 0.58 * DeterministicMath.Clamp(maxCov, 0.0, 1.0);
+        double cellMask = WeatherVisualParams.SmoothStep(thresh - 0.16, thresh + 0.16, cellField);
+        double overcastFill = WeatherVisualParams.SmoothStep(0.72, 0.96, maxCov);
+        double localMod = overcastFill + (1.0 - overcastFill) * (0.18 + 1.15 * cellMask);
+
+        double effTau = altState.OverheadOpticalDepth * localMod;
+        double trans = effTau <= 1e-9 ? 1.0 : DeterministicMath.Exp(-effTau);
+        return DeterministicMath.Clamp(trans, 0.0, 1.0);
     }
 
     private static double LayerFractionAbove(double altitudeMslM, in CloudLayerSpec layer)

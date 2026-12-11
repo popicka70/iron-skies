@@ -444,6 +444,7 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         private static readonly StringName ParamWeatherRain = new("weather_rain");
         private static readonly StringName ParamWeatherStretch = new("weather_stretch");
         private static readonly StringName ParamWeatherFrost = new("weather_frost");
+        private static readonly StringName ParamWeatherCloudMist = new("weather_cloud_mist");
         private static readonly StringName ParamWeatherFlash = new("weather_flash");
         private static readonly StringName ParamWeatherTime = new("weather_time");
         private static readonly StringName ParamWeatherEyeRef = new("weather_eye_ref");
@@ -482,7 +483,8 @@ internal sealed class SpitfireCockpit : IHeroCockpit
                 precip.LightningFlash,
                 iasMs,
                 sim.State.AltitudeMeters,
-                precip.ElapsedTimeSec);
+                precip.ElapsedTimeSec,
+                precip.CloudMistIntensity);
 
             if (!sample.AnyActive)
             {
@@ -493,7 +495,7 @@ internal sealed class SpitfireCockpit : IHeroCockpit
                 }
 
                 _wasDry = true;
-                ApplyUniforms(0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+                ApplyUniforms(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
                 return;
             }
 
@@ -531,11 +533,12 @@ internal sealed class SpitfireCockpit : IHeroCockpit
                 sample.RainStrength,
                 sample.SlipstreamStretch,
                 sample.FrostRimeStrength,
+                sample.CloudMistStrength,
                 sample.LightningGlint,
                 _flowPhase);
         }
 
-        private void ApplyUniforms(float rain, float stretch, float frost, float flash, float time)
+        private void ApplyUniforms(float rain, float stretch, float frost, float cloudMist, float flash, float time)
         {
             for (int i = 0; i < _materials.Length; i++)
             {
@@ -543,6 +546,7 @@ internal sealed class SpitfireCockpit : IHeroCockpit
                 mat.SetShaderParameter(ParamWeatherRain, rain);
                 mat.SetShaderParameter(ParamWeatherStretch, stretch);
                 mat.SetShaderParameter(ParamWeatherFrost, frost);
+                mat.SetShaderParameter(ParamWeatherCloudMist, cloudMist);
                 mat.SetShaderParameter(ParamWeatherFlash, flash);
                 mat.SetShaderParameter(ParamWeatherTime, time);
             }
