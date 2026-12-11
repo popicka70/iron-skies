@@ -13,7 +13,7 @@ Replace the sparse static billboard puffs (`Cloudscape`) and greyed-out sky dome
 ## Current state
 
 - **Approved design:** [`docs/research/volumetric-3d-clouds.md`](../research/volumetric-3d-clouds.md) diagnosed the six root defects in `Cloudscape.cs`, `SkyAtmosphereModel.cs`, `WeatherVisualParams.cs`, `CloudShadowModel.cs`, and `ViewRangeController.cs`, and selected **Option C** (`CompositorEffect` `PreTransparent` compute volumetric renderer + sliding `400×400 km` regional weather texture + synchronized `512×512` 2D cloud shadow map).
-- **Lane 1 (Phases 1 & 2):** Complete on `feature/0028-volumetric-clouds-core` — engine-free `VolumetricCloudModel`, sky/visibility decoupling, Godot 4.7 `CompositorEffect` (`PreTransparent`) compute volumetric clouds (`6` GLSL shaders + shared `volumetric_clouds_density.glslinc`), `6` verified `1280×720` `--globe` visual proofs in `docs/media/weather/volumetric-clouds/`, RX 9060 XT `--globe-profile` benchmarks (`+0.019 ms` `calm` early-out, `+0.105 ms` `gusty`, `+0.338 ms` `06-normandy-overlord-front`), and `2,617` passing unit tests.
+- **Lane 1 (Phases 1 & 2):** Complete on `feature/0028-volumetric-clouds-core` — engine-free `VolumetricCloudModel`, sky/visibility decoupling, Godot 4.7 `CompositorEffect` (`PreTransparent`) compute volumetric clouds (`6` GLSL shaders + shared `volumetric_clouds_density.glslinc` + `water_plane.gdshader` sea-pass cloud compositing via persistent `Texture2Drd`), `6` verified `1280×720` `--globe` visual proofs in `docs/media/weather/volumetric-clouds/`, RX 9060 XT `--globe-profile` benchmarks (`+0.001 ms` `calm` early-out, `-0.025 ms` `gusty`, `+0.375 ms` `06-normandy-overlord-front`), and `2,617` passing unit tests.
 - **Lane 2 (Phase 3):** Synchronized 2D `CloudShadowMap` wired into terrain, water, airfields, structures, and airframes — queued next, reusing `game/assets/shaders/volumetric_clouds_density.glslinc`.
 
 ## Requirements and constraints
@@ -22,7 +22,7 @@ Replace the sparse static billboard puffs (`Cloudscape`) and greyed-out sky dome
 - **Zero-cost clear-sky (`calm`) early-out:** When local sliding weather-field maximum cloud coverage `<= 0.01`, skip volumetric raymarch, reprojection, and composite passes (`<= 0.02 ms` delta on `--globe-profile` calm baseline).
 - **Headless / server safety:** `VolumetricCloudsCompositorEffect` cleanly no-ops when `RenderingServer.GetRenderingDevice() == null`, `--no-clouds` is passed, or `--legacy-clouds` selects legacy `Cloudscape` fallback. Zero impact on headless tests (`--takeoff-test`, `--mission-test`, `--formation-test`, `--strike-test`, `--gunner-test`, dedicated server).
 - **GPU & VRAM budgets (RX 9060 XT, `1600×900` / `1920×1080`):**
-  - Startup procedural GPU noise LUTs: `~8.5 MiB` VRAM, zero committed binary assets on disk (ADR-0015 Protected).
+  - Startup procedural GPU noise LUTs: `~9.1 MiB` VRAM (`128³` base + `64³` detail + `128²` curl + `64²` blue noise), zero committed binary assets on disk (ADR-0015 Protected).
   - Total cloud VRAM (LUTs + weather field + ping-pong history): `<= 24 MiB`.
   - Quality tiers mapped from `GraphicsQualityPreset`:
     - `Low`: `0.25×` res, `2×2` checkerboard, `28` primary / `4` light steps (`~0.45 ms` target)
@@ -42,7 +42,7 @@ Replace the sparse static billboard puffs (`Cloudscape`) and greyed-out sky dome
    - Add `tests/IronSkies.FlightModel.Tests/VolumetricCloudModelTests.cs` (advection wrap, rebase invariance, altitude band, quality presets, `AllocationProbe == 0L`, IL purity).
 2. [x] **Phase 2 — Godot 4.7 `CompositorEffect` (`PreTransparent`) Compute Volumetric Clouds (Lane 1):**
    - Add shared GLSL density helper (`game/assets/shaders/volumetric_clouds_density.glslinc`) cleanly structured for Lane 2's 2D shadow projection.
-   - Add startup GPU compute LUT bakers (`128³` Perlin-Worley + Worley FBM, `32³` Worley detail erosion, `128²` curl warp, `64²` blue noise).
+   - Add startup GPU compute LUT bakers (`128³` Nubis Perlin-Worley + Worley FBM, `64³` multi-octave Worley + wispy Perlin detail erosion, `128²` smooth curl warp, `64²` blue noise).
    - Add `VolumetricCloudWeatherField` (`256×256` RGBA16F × 2 sliding `400×400 km` window sampled from `RegionalWeatherMap`).
    - Add `VolumetricCloudsCompositorEffect` + spherical-shell raymarch (with high cirrus veil, multi-scattering sun march, dual-HG phase, Beer-Powder, dawn/dusk/night/aurora/lightning parity), rebase-safe temporal checkerboard reprojection (`3×3` YCoCg clamp + depth-edge rejection + angular-velocity decay), and MSAA-safe depth-aware bilateral upsample composite.
    - Wire into `Main.cs`, `MultiplayerMain.cs`, `WeatherVisualController.cs`, and `GraphicsQualityApplier.cs`; suppress legacy `Cloudscape` quad puffs when active (preserving `--no-clouds` and `--legacy-clouds`).
@@ -77,10 +77,10 @@ Visual proof suite (`1280×720` q88 JPEGs, `--globe` mode) under `docs/media/wea
 
 | Scenario | Run 1 `p50` | Run 2 `p50` | Run 3 `p50` | **3-Run Median `p50`** | **Delta vs `calm --no-clouds`** | Budget |
 | :--- | ---: | ---: | ---: | ---: | ---: | :--- |
-| `calm --no-clouds` (baseline) | `2.859 ms` | `2.845 ms` | `2.844 ms` | **`2.845 ms`** | `0.000 ms` | — |
-| `calm` (volclouds early-out) | `2.838 ms` | `2.864 ms` | `2.876 ms` | **`2.864 ms`** | **`+0.019 ms`** | `<= 0.02 ms` PASS |
-| `gusty` (`High`, `800×450` `2×2`, 48/6) | `2.953 ms` | `2.949 ms` | `2.950 ms` | **`2.950 ms`** | **`+0.105 ms`** | `<= 2.00 ms` PASS |
-| `06-normandy-overlord-front` (`High` + rain/fog) | `3.138 ms` | `3.183 ms` | `3.188 ms` | **`3.183 ms`** | **`+0.338 ms`** | `<= 2.00 ms` PASS |
+| `calm --no-clouds` (baseline) | `2.780 ms` | `2.782 ms` | `2.762 ms` | **`2.780 ms`** | `0.000 ms` | — |
+| `calm` (volclouds early-out) | `2.785 ms` | `2.781 ms` | `2.744 ms` | **`2.781 ms`** | **`+0.001 ms`** | `<= 0.02 ms` PASS |
+| `gusty` (`High`, `800×450` `2×2`, 48/6) | `2.755 ms` | `2.762 ms` | `2.703 ms` | **`2.755 ms`** | **`-0.025 ms`** | `<= 2.00 ms` PASS |
+| `06-normandy-overlord-front` (`High` + rain/fog) | `3.155 ms` | `3.151 ms` | `3.181 ms` | **`3.155 ms`** | **`+0.375 ms`** | `<= 2.00 ms` PASS |
 
 Notes:
 - In `calm`, the early-out skips GPU LUT initialization and all compute/draw dispatches completely (`[volclouds]` never allocates Vulkan buffers until an active cloud preset is loaded).
@@ -89,7 +89,8 @@ Notes:
 ## Risks and decisions
 
 - **MSAA compositing at `PreTransparent`:** `High` (`Msaa2X`) and `Ultra` (`Msaa4X`) render opaques, sky, and transparents into the MSAA color layer (`GetColorLayer(0, msaa: true)`). Writing volumetric output via a compute `image2D` into the resolved non-MSAA color buffer would be overwritten when Godot resolves MSAA after the transparent pass. Instead, all heavy raymarching and temporal reprojection run in compute shaders on single-sample half-res buffers (reading resolved depth via `AccessResolvedDepth = true`), and the final depth-aware bilateral upsample composites via a 3-vertex fullscreen triangle graphics pass with hardware blend (`ONE`, `SRC_ALPHA`, outputting `vec4(inscatter, transmittance)`) directly onto the active color layer (MSAA when MSAA > 1, single-sample otherwise).
-- **Detail 3D LUT format:** Vulkan storage images (`image3D`) require `RGBA8` (`R8G8B8A8_UNORM`) rather than `RGB8` on RADV/Vulkan drivers; `32×32×32` `RGBA8` costs `128 KiB` (negligible).
+- **Detail 3D LUT format:** Vulkan storage images (`image3D`) require `RGBA8` (`R8G8B8A8_UNORM`) rather than `RGB8` on RADV/Vulkan drivers; `64×64×64` `RGBA8` costs `1.0 MiB` (`~10 m` texels at `VC_DETAIL_FINE_M = 640 m`) with multi-octave Worley billows (RGB) and wispy Perlin turbulence (A).
+- **Sea-plane transparent compositing (`water_plane.gdshader`):** Because `water_plane.gdshader` uses `blend_mix` (Transparent pass) for shallow shoreline fades, it renders after `PreTransparent`. Publishing the reprojected cloud radiance/transmittance into a single persistent `Texture2Drd` (`_publishedCloudTex`, updated via GPU `TextureCopy`) and applying distance depth fog before Beer-Lambert cloud compositing in `water_plane.gdshader` prevents the ocean from overwriting volumetric clouds during in-cloud, storm-front, and above-cloud over-water flight while keeping clouds cleanly behind cockpit glass, gunsight reticle, prop blur, and rain.
 - **Legacy `presets.json` invariance:** Built-in `calm`, `breezy`, `gusty`, and `stormy` in `presets.json` keep their existing JSON untouched so `WeatherVisualParamsTests` and `RegionalWeatherTests` stay invariant; `VolumetricCloudModel` provides deterministic volumetric fallback decks for `breezy`/`gusty`/`stormy` while keeping `calm` strictly `0.0` coverage (`0.00 ms` early-out).
 - **Alternatives rejected:** Upgraded 3D billboard clusters (Option A — excessive fill-rate overdraw, camera-roll quad popping, no true in-cloud optical depth) and full-res transparent spatial quad (Option B — `8–18 ms` cost and fragile cockpit glass sort order). See [`volumetric-3d-clouds.md`](../research/volumetric-3d-clouds.md).
 
@@ -102,3 +103,4 @@ Notes:
 
 - 2026-12-11 — `feature/0028-volumetric-clouds-core` — Created active spec 0028 for Option C volumetric 3D clouds and synchronized ground shadows (Phases 1–4).
 - 2026-12-11 — `feature/0028-volumetric-clouds-core` — Completed Lane 1 (Phases 1 & 2): added engine-free `VolumetricCloudModel` + tests (`AllocationProbe == 0L`, pure `double`/`DeterministicMath`), decoupled sky dome & above-cloud visibility (`WeatherVisualParams`, `SkyAtmosphereModel`, `ViewRangeController`), implemented `VolumetricCloudsCompositorEffect` (`PreTransparent`, startup GPU noise LUT baker, `400×400 km` sliding `VolumetricCloudWeatherField`, adaptive spherical-shell raymarcher + cirrus veil, 4 km rebase-safe temporal checkerboard reprojection, MSAA-safe bilateral composite), wired into `Main`/`MultiplayerMain`/`WeatherVisualController`, verified 6 `1280×720` `--globe` visual proofs and RX 9060 XT benchmarks (`+0.019 ms` calm early-out, `+0.105 ms` gusty, `+0.338 ms` overlord-front).
+- 2026-12-11 — `feature/0028-volumetric-clouds-core` — Visual quality & anti-slice refinement pass: upgraded detail LUT to `64³` RGBA8 (`1.0 MiB`), switched base LUT to Nubis Perlin-Worley and curl LUT to smooth low/mid-frequency potential, added wrap-invariant rotated multi-scale fields with diffeomorphic curl warp, width-coupled cumulus proportions, solid lower bellies with margin-only erosion, seamless storm-tower welding, noise-undulated cloud bases/tops, tighter anti-slice raymarching (`dt_fine` `20..200 m`, `max_iters` `96–156`, jittered step-back and sun-shadow marching, `18–68 km` detail distance fade), and persistent `Texture2Drd` sea-plane compositing in `water_plane.gdshader` eliminating in-cloud sea-horizon seams. Re-verified all 6 visual proofs and RX 9060 XT `--globe-profile` (`+0.001 ms` calm, `-0.025 ms` gusty, `+0.375 ms` overlord-front).

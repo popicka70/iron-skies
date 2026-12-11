@@ -177,8 +177,8 @@ void main() {
             // blend fresh checkerboard samples smoothly, and decay rapidly during snap-rolls.
             float uv_delta = length(prev_uv - uv);
             float blend_new = is_updated
-                ? mix(0.18, 0.62, smoothstep(0.004, 0.07, uv_delta))
-                : mix(0.00, 0.42, smoothstep(0.012, 0.09, uv_delta));
+                ? mix(0.12, 0.58, smoothstep(0.004, 0.07, uv_delta))
+                : mix(0.00, 0.40, smoothstep(0.012, 0.09, uv_delta));
 
             vec4 cur_sample = is_updated ? fresh_val : fallback_val;
             result = mix(clamped_prev, cur_sample, blend_new);

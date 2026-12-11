@@ -94,15 +94,16 @@ void main() {
 
     vec3 uvw = (vec3(gid) + 0.5) / vec3(dim);
 
-    // Full-contrast Perlin-Worley billow base + 3 Worley FBM octaves
+    // Nubis-style Perlin-Worley base + 3 Worley FBM octaves:
+    // Perlin FBM drives irregular non-circular cloud massing while multi-scale Worley
+    // adds bubbly cauliflower lobes without creating uniform circular bread-loaf domes.
     float p_fbm = perlin_fbm_tile(uvw, 4.0);
     float w0 = worley_fbm(uvw, 4.0);
     float w1 = worley_fbm(uvw, 8.0);
     float w2 = worley_fbm(uvw, 16.0);
-    // Stretch blended Perlin-Worley to wide [0, 1] contrast so coverage thresholds
-    // map linearly to real sky fraction and carve bold 3D cauliflower domes.
-    float raw_pw = mix(p_fbm, w0, 0.56);
-    float pw = smoothstep(0.18, 0.82, raw_pw);
+    float billow = w0 * 0.56 + w1 * 0.30 + w2 * 0.14;
+    float pw_nubis = mix(p_fbm, clamp(p_fbm * 0.62 + billow * 0.48 - 0.05, 0.0, 1.0), 0.62);
+    float pw = clamp((pw_nubis - 0.12) / 0.76, 0.0, 1.0);
 
     imageStore(out_base_noise, gid, vec4(pw, w0, w1, w2));
 }

@@ -188,6 +188,13 @@ internal sealed class WeatherVisualController
                     _environment,
                     camera,
                     currentPreset);
+                _terrain.SetVolumetricCloudBuffer(
+                    _volumetricClouds.CloudBufferTexture,
+                    _volumetricClouds.IsRenderingActiveClouds);
+            }
+            else if (_volumetricClouds is not null)
+            {
+                _terrain.SetVolumetricCloudBuffer(null, false);
             }
 
             return;
@@ -367,6 +374,13 @@ internal sealed class WeatherVisualController
                 camera,
                 currentPreset,
                 forceReset: force);
+            _terrain.SetVolumetricCloudBuffer(
+                _volumetricClouds.CloudBufferTexture,
+                _volumetricClouds.IsRenderingActiveClouds);
+        }
+        else
+        {
+            _terrain.SetVolumetricCloudBuffer(null, false);
         }
 
         float cloudBaseM = sample.LowestCloudBaseMslM > 0.0

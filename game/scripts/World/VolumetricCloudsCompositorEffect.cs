@@ -57,7 +57,7 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
 {
     private const int UboSizeBytes = 480;
     private const int BaseNoiseDim = 128;
-    private const int DetailNoiseDim = 32;
+    private const int DetailNoiseDim = 64;
     private const int CurlNoiseDim = 128;
     private const int BlueNoiseDim = 64;
     private const float HighCirrusAltitudeM = 8_400.0f;
@@ -74,6 +74,11 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
     private readonly VolumetricCloudWeatherField _weatherField = new();
     private readonly byte[] _uboBytes = new byte[UboSizeBytes];
     private readonly Dictionary<(long FbFormat, RenderingDevice.TextureSamples Samples), Rid> _compositePipelines = new();
+    private readonly Texture2Drd _cloudBufferTexture = new();
+    private volatile bool _activeCloudsRendered;
+
+    internal Texture2Drd CloudBufferTexture => _cloudBufferTexture;
+    internal bool IsRenderingActiveClouds => Enabled && !_disposed && _activeCloudsRendered;
 
     private VolumetricCloudFrameState _pendingState;
     private bool _hasPendingState;
@@ -119,6 +124,7 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
     private Rid _histMetaA;
     private Rid _histCloudB;
     private Rid _histMetaB;
+    private Rid _publishedCloudTex;
     private int _historyWriteIndex;
     private int _frameIndex;
     private bool _loggedProjectionCheck;
@@ -272,6 +278,8 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
         }
 
         _disposed = true;
+        _activeCloudsRendered = false;
+        _cloudBufferTexture.TextureRdRid = default;
         RenderingDevice? rd = _rd;
         if (rd is null)
         {
@@ -323,6 +331,7 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
             if (!_pendingState.HasActiveClouds)
             {
                 _hasPrevFrame = false;
+                _activeCloudsRendered = false;
                 return;
             }
 
@@ -514,6 +523,23 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
         rd.ComputeListDispatch(computeList, repGroupsX, repGroupsY, 1);
         rd.ComputeListEnd();
 
+        // Copy freshly reprojected cloud history into the stable single-RID texture bound
+        // to Texture2Drd (never mutates TextureRdRid mid-frame after buffer allocation!).
+        if (_publishedCloudTex.IsValid)
+        {
+            rd.TextureCopy(
+                curHistCloud,
+                _publishedCloudTex,
+                Vector3.Zero,
+                Vector3.Zero,
+                new Vector3(lowSize.X, lowSize.Y, 1.0f),
+                0,
+                0,
+                0,
+                0);
+            _activeCloudsRendered = true;
+        }
+
         // Pass 3: Depth-aware bilateral upsample & Beer-Lambert blend directly onto active HDR color layer
         // (supports MSAA Disabled, 2x, 4x, 8x with zero post-transparent MSAA overwrite!)
         Godot.Collections.Array<Rid> fbAttachments = [colorLayer];
@@ -606,7 +632,7 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
         _samplerClampLinear = CreateSampler(rd, RenderingDevice.SamplerFilter.Linear, RenderingDevice.SamplerRepeatMode.ClampToEdge);
         _samplerClampNearest = CreateSampler(rd, RenderingDevice.SamplerFilter.Nearest, RenderingDevice.SamplerRepeatMode.ClampToEdge);
 
-        // Allocate startup procedural 3D/2D noise LUTs (~8.2 MiB total VRAM)
+        // Allocate startup procedural 3D/2D noise LUTs (~9.1 MiB total VRAM)
         _baseNoiseTex = Create3DTexture(rd, BaseNoiseDim, RenderingDevice.DataFormat.R8G8B8A8Unorm);
         _detailNoiseTex = Create3DTexture(rd, DetailNoiseDim, RenderingDevice.DataFormat.R8G8B8A8Unorm);
         _curlNoiseTex = Create2DTexture(rd, CurlNoiseDim, CurlNoiseDim, RenderingDevice.DataFormat.R8G8Unorm,
@@ -696,7 +722,11 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
 
         RenderingDevice.TextureUsageBits rwUsage =
             RenderingDevice.TextureUsageBits.SamplingBit
-            | RenderingDevice.TextureUsageBits.StorageBit;
+            | RenderingDevice.TextureUsageBits.StorageBit
+            | RenderingDevice.TextureUsageBits.CanCopyFromBit;
+        RenderingDevice.TextureUsageBits pubUsage =
+            RenderingDevice.TextureUsageBits.SamplingBit
+            | RenderingDevice.TextureUsageBits.CanCopyToBit;
 
         _rawCloudTex = Create2DTexture(rd, lowSize.X, lowSize.Y, RenderingDevice.DataFormat.R16G16B16A16Sfloat, rwUsage);
         _rawMetaTex = Create2DTexture(rd, lowSize.X, lowSize.Y, RenderingDevice.DataFormat.R32G32Sfloat, rwUsage);
@@ -704,24 +734,30 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
         _histMetaA = Create2DTexture(rd, lowSize.X, lowSize.Y, RenderingDevice.DataFormat.R32G32Sfloat, rwUsage);
         _histCloudB = Create2DTexture(rd, lowSize.X, lowSize.Y, RenderingDevice.DataFormat.R16G16B16A16Sfloat, rwUsage);
         _histMetaB = Create2DTexture(rd, lowSize.X, lowSize.Y, RenderingDevice.DataFormat.R32G32Sfloat, rwUsage);
+        _publishedCloudTex = Create2DTexture(rd, lowSize.X, lowSize.Y, RenderingDevice.DataFormat.R16G16B16A16Sfloat, pubUsage);
+        _cloudBufferTexture.TextureRdRid = _publishedCloudTex;
         _historyWriteIndex = 0;
         return true;
     }
 
     private void FreeResolutionBuffers(RenderingDevice rd)
     {
+        _activeCloudsRendered = false;
+        _cloudBufferTexture.TextureRdRid = default;
         FreeRid(rd, _rawCloudTex);
         FreeRid(rd, _rawMetaTex);
         FreeRid(rd, _histCloudA);
         FreeRid(rd, _histMetaA);
         FreeRid(rd, _histCloudB);
         FreeRid(rd, _histMetaB);
+        FreeRid(rd, _publishedCloudTex);
         _rawCloudTex = default;
         _rawMetaTex = default;
         _histCloudA = default;
         _histMetaA = default;
         _histCloudB = default;
         _histMetaB = default;
+        _publishedCloudTex = default;
     }
 
     private Rid GetOrCreateCompositePipeline(

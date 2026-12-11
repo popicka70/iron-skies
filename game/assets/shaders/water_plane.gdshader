@@ -10,7 +10,7 @@
 // soft shore, and a far fade to the orthophoto.
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_disabled,
-    diffuse_burley, specular_disabled;
+    diffuse_burley, specular_disabled, fog_disabled;
 
 uniform sampler2D mask_tex : filter_nearest_mipmap, repeat_disable;
 uniform vec4 mask_rect = vec4(-100000.0, -600000.0, 1.0, 1.0);
@@ -75,6 +75,12 @@ uniform float cloud_shadow_strength = 0.0;
 uniform float cloud_shadow_coverage = 0.0;
 uniform float cloud_shadow_softness = 0.14;
 uniform vec2 cloud_shadow_offset = vec2(0.0);
+
+// PreTransparent volumetric 3D cloud buffer (RGB = inscattered radiance, A = transmittance).
+// Composited after distance fog so clouds in front of the ocean (in-cloud, storms, and
+// above-cloud flight over water) are never overwritten by the transparent water pass.
+uniform sampler2D cloud_vol_tex : filter_linear, repeat_disable;
+uniform float cloud_vol_enabled = 0.0;
 
 varying vec3 world_pos;
 varying vec2 source_pos;
@@ -541,16 +547,34 @@ void fragment() {
         smoothstep(8000.0, 9500.0, camera_distance));
     alpha = mix(alpha, 1.0, deep_opaque);
 
+    vec3 view_ray_fog = normalize(world_pos - CAMERA_POSITION_WORLD);
+    vec3 sky_h_fog = azimuthal_horizon(view_ray_fog);
+    vec3 horizon_sky = mix(sky_h_fog, fog_light_color, fog_sky_affect);
+
     if (globe_grid.z > 0.5 || curvature > 0.5) {
-        vec3 view_ray = normalize(world_pos - CAMERA_POSITION_WORLD);
-        vec3 sky_h = azimuthal_horizon(view_ray);
-        vec3 horizon_sky = mix(sky_h, fog_light_color, fog_sky_affect);
         float height = max(CAMERA_POSITION_WORLD.y - 0.3, 1.0);
         float tangent = sqrt(height * (2.0 * EARTH_RADIUS + height));
         float haze = smoothstep(0.55 * tangent, 0.96 * tangent, camera_distance);
         ALBEDO *= 1.0 - haze;
         EMISSION = mix(EMISSION, horizon_sky, haze);
         alpha = mix(alpha, 1.0, haze);
+    }
+
+    // Apply matching distance depth fog BEFORE volumetric clouds so thick clouds over the
+    // sea never get re-tinted by distant water fog, eliminating horizon seams in-cloud.
+    if (fog_density > 0.0001 && fog_end > fog_begin + 1.0) {
+        float fog_t = clamp((camera_distance - fog_begin) / max(fog_end - fog_begin, 1.0), 0.0, 1.0);
+        float env_fog = clamp(pow(fog_t, max(fog_curve, 0.01)) * fog_density, 0.0, 1.0);
+        vec3 env_fog_col = mix(fog_light_color, horizon_sky, clamp(fog_aerial_perspective * 0.65, 0.0, 1.0));
+        ALBEDO *= 1.0 - env_fog;
+        EMISSION = mix(EMISSION, env_fog_col, env_fog);
+    }
+
+    if (cloud_vol_enabled > 0.5) {
+        vec4 vc = texture(cloud_vol_tex, SCREEN_UV);
+        float vc_t = clamp(vc.a, 0.0, 1.0);
+        ALBEDO *= vc_t;
+        EMISSION = EMISSION * vc_t + max(vc.rgb, vec3(0.0));
     }
 
     ALPHA = alpha;

@@ -33,10 +33,11 @@ float grad_noise_2d(vec2 uv, float freq) {
 }
 
 float scalar_potential(vec2 uv) {
+    // Smooth low/mid-frequency potential avoids Jacobian fold-over comb streaks
+    // while still breaking horizontal lattice symmetry cleanly.
     float v = 0.0;
-    v += 0.55 * grad_noise_2d(uv, 4.0);
-    v += 0.30 * grad_noise_2d(uv, 8.0);
-    v += 0.15 * grad_noise_2d(uv, 16.0);
+    v += 0.76 * grad_noise_2d(uv, 4.0);
+    v += 0.24 * grad_noise_2d(uv, 8.0);
     return v;
 }
 
