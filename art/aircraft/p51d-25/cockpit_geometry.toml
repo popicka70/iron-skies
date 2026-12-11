@@ -12,7 +12,7 @@ objects = ["HoodPane", "ArmourPane"]
 mount_pairs = [["HoodPane", "ArmourPane"]]
 
 [frames]
-objects = ["Windscreen inner extrusion*", "Canopy rail inner face*", "Flat windscreen channel*"]
+objects = ["Windscreen rear frame*", "Canopy rail inner face*", "Flat windscreen channel*"]
 materials = ["*Frame*"]
 excluded_objects = ["CabinShadow*"]
 
