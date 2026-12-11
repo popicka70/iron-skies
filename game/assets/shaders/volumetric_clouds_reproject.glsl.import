@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://ddifehptp5p84"
+path="res://.godot/imported/volumetric_clouds_reproject.glsl-fc486533547d279cc6814e014e259def.res"
+
+[deps]
+
+source_file="res://assets/shaders/volumetric_clouds_reproject.glsl"
+dest_files=["res://.godot/imported/volumetric_clouds_reproject.glsl-fc486533547d279cc6814e014e259def.res"]
+
+[params]
+

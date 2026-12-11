@@ -68,6 +68,7 @@ public sealed partial class MultiplayerMain : Node3D
     private StructureDamageFx? _structureDamageFx;
     private OsmDetail _osm = null!;
     private Cloudscape? _clouds;
+    private VolumetricCloudsCompositorEffect? _volumetricClouds;
     private PrecipitationController? _precipitation;
     private PrecipitationAudio? _precipAudio;
     private WeatherVisualController? _weatherVisual;
@@ -1512,7 +1513,19 @@ public sealed partial class MultiplayerMain : Node3D
             FogDepthEnd = (float)TerrainWorld.DefaultViewRangeMeters,
         };
         _environment = environment;
-        AddChild(new WorldEnvironment { Environment = environment });
+        var worldEnv = new WorldEnvironment { Environment = environment };
+        if (!HasFlag("--no-clouds") && !HasFlag("--legacy-clouds"))
+        {
+            var volClouds = new VolumetricCloudsCompositorEffect();
+            if (volClouds.PreloadShaders())
+            {
+                var compositor = new Compositor();
+                compositor.CompositorEffects = [volClouds];
+                worldEnv.Compositor = compositor;
+                _volumetricClouds = volClouds;
+            }
+        }
+        AddChild(worldEnv);
 
         var sun = new DirectionalLight3D
         {
@@ -1617,16 +1630,19 @@ public sealed partial class MultiplayerMain : Node3D
         _worldRoot.AddChild(airfield);
         if (_renderOrigin.Globe is { } globe)
             airfield.ProjectRunway(globe);
-        _clouds = new Cloudscape();
-        _clouds.Build(
-            clouds: 180,
-            tint: SkyAtmosphereApplier.ToColor(atmosphere.CloudTint, 0.90f),
-            atmosphere: atmosphere,
-            sunDirection: _sun?.GlobalTransform.Basis.Z.Normalized(),
-            globe: _renderOrigin.Globe,
-            weather: _weatherPreset,
-            origin: _map.Meta.Origin);
-        _worldRoot.AddChild(_clouds);
+        if (!HasFlag("--no-clouds") && _volumetricClouds is null)
+        {
+            _clouds = new Cloudscape();
+            _clouds.Build(
+                clouds: 180,
+                tint: SkyAtmosphereApplier.ToColor(atmosphere.CloudTint, 0.90f),
+                atmosphere: atmosphere,
+                sunDirection: _sun?.GlobalTransform.Basis.Z.Normalized(),
+                globe: _renderOrigin.Globe,
+                weather: _weatherPreset,
+                origin: _map.Meta.Origin);
+            _worldRoot.AddChild(_clouds);
+        }
 
         var rivers = new RiverNetwork { Globe = _renderOrigin.Globe };
         _worldRoot.AddChild(rivers);
@@ -1687,7 +1703,10 @@ public sealed partial class MultiplayerMain : Node3D
             _precipitation, _precipAudio, _globe, _sunElevationDeg,
             moon: _moon,
             timeOfDayUtcHours: _timeOfDayUtcHours,
-            dayOfYear: _monthDay);
+            dayOfYear: _monthDay,
+            volumetricClouds: _volumetricClouds,
+            renderOrigin: _renderOrigin,
+            outerRangeProvider: () => _viewRange?.OuterMeters ?? TerrainWorld.DefaultViewRangeMeters);
 
         _viewRange = new ViewRangeController(
             _environment, _camera, _terrain,
@@ -2902,6 +2921,7 @@ public sealed partial class MultiplayerMain : Node3D
     public override void _ExitTree()
     {
         _headTrackingReceiver.Dispose();
+        _volumetricClouds?.DisposeGpuResources();
         ServerProcessManager.Instance?.Stop();
     }
 

@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://cq3t11c0c02ri"
+path="res://.godot/imported/volumetric_clouds_bake_curl_blue.glsl-e2075c1c200544b106cafd3ef099edaa.res"
+
+[deps]
+
+source_file="res://assets/shaders/volumetric_clouds_bake_curl_blue.glsl"
+dest_files=["res://.godot/imported/volumetric_clouds_bake_curl_blue.glsl-e2075c1c200544b106cafd3ef099edaa.res"]
+
+[params]
+

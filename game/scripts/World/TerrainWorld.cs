@@ -118,6 +118,8 @@ public sealed partial class TerrainWorld : Node3D
 
     private MeshInstance3D? _seaNode;
     private ShaderMaterial? _seaMaterial;
+    private Texture2D? _volumetricCloudTex;
+    private bool _volumetricCloudActive;
     private ShaderMaterial? _riverMaterial;
     private CarvedTerrain? _profiledTerrain;
     private WaterwayData? _waterwayData;
@@ -2193,6 +2195,37 @@ public sealed partial class TerrainWorld : Node3D
         }
     }
 
+    /// <summary>
+    /// Binds the half-res volumetric cloud radiance/transmittance buffer (<c>PreTransparent</c>)
+    /// onto the transparent sea plane (<c>water_plane.gdshader</c>) so clouds in front of the
+    /// ocean (in-cloud, low storm fronts, and above-cloud sea of clouds over water) are never
+    /// overwritten by the transparent water pass.
+    /// </summary>
+    public void SetVolumetricCloudBuffer(Texture2D? cloudTex, bool active)
+    {
+        bool enable = active && cloudTex is not null;
+        if (_volumetricCloudActive == enable && ReferenceEquals(_volumetricCloudTex, cloudTex))
+        {
+            return;
+        }
+
+        _volumetricCloudTex = cloudTex;
+        _volumetricCloudActive = enable;
+        if (_seaMaterial is not null)
+        {
+            ApplySeaVolumetricCloudUniforms(_seaMaterial);
+        }
+    }
+
+    private void ApplySeaVolumetricCloudUniforms(ShaderMaterial material)
+    {
+        material.SetShaderParameter("cloud_vol_enabled", _volumetricCloudActive ? 1.0f : 0.0f);
+        if (_volumetricCloudActive && _volumetricCloudTex is not null)
+        {
+            material.SetShaderParameter("cloud_vol_tex", _volumetricCloudTex);
+        }
+    }
+
     private void ApplySeaFogUniforms(ShaderMaterial material)
     {
         material.SetShaderParameter("fog_begin", _fogBegin);
@@ -2859,6 +2892,7 @@ public sealed partial class TerrainWorld : Node3D
         ApplyWaterNormals(shaderMaterial);
         ApplyWaterMask(shaderMaterial);
         ApplyWaterEnvironment(shaderMaterial);
+        ApplySeaVolumetricCloudUniforms(shaderMaterial);
         ApplyWaterOrtho(shaderMaterial);
         UpdateWaterNightAndWeather(force: true);
         if (_hasCloudShadowInput && !_cloudShadowsWereInactive)

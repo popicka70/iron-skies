@@ -12,6 +12,7 @@ internal sealed class GlobeRender(TerrainOrigin sourceOrigin, bool showHorizon)
     internal static GlobeDatum Datum => EuropeGrid.Value;
 
     internal bool ShowHorizon { get; } = showHorizon;
+    internal Frame CurrentFrame => _frame;
     private readonly record struct Placement(Unit Unit, double East, double North, double Lift,
         bool GridUv, bool AbsoluteVertices, Basis? ModelBasis);
 
