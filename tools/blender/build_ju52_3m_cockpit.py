@@ -75,6 +75,25 @@ if not _GEN_MAPS_MODE:
         unregistered_atlas_objects,
     )
     from build_spitfire_cockpit import bake_contact_ao  # noqa: E402
+    from build_ju88_cockpit import (  # noqa: E402
+        GLAZED_LUFTWAFFE_BEZEL_CODE,
+        build_recessed_bezel,
+        cable_loom,
+        corner_gusset,
+        corrugated_hose,
+        corrugated_sidewall_sheet,
+        fairing_gusset_web,
+        gated_quadrant_deck,
+        hex_bolt,
+        knurled_handwheel,
+        lathe,
+        overhead_latch_assembly,
+        padded_roll,
+        rivet_frame_strip,
+        rounded_strut,
+        sculpted_headrest,
+        sculpted_overhead_console,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -921,6 +940,7 @@ class Ju52ShowcaseCockpit:
             "blue": material("Ju52Blue", (.048, .152, .360), .38, .08),
             "oxygen_blue": material("Ju52OxygenBlue", (.044, .088, .148), .44, .20),
             "leather": leather_mat,
+            "wood_rim": material("Ju52WoodYokeRim", (.24, .115, .048), .34, .03),
             "webbing": material("Ju52HarnessWebbing", (.32, .30, .23), .88, .0, double_sided=True),
             "rubber": rubber_mat,
             "ink": material("Ju52Needle", (.88, .86, .66), .48, .04),
@@ -1230,40 +1250,12 @@ class Ju52ShowcaseCockpit:
         action: str | None = None,
         tile: str | None = None,
         flange_mat: str = "frame",
+        code_mat: str | None = None,
     ):
-        tile_key = tile or name
-        self.box(f"{name} flange", (x, y + .003, z), (r * 2.08, .010, r * 2.08),
-                 flange_mat, min(.006, r * .16))
-        profile = [
-            (1.11, .004), (1.11, -.005), (1.07, -.0095), (1.03, -.013),
-            (0.99, -.014), (.91, -.0095), (.87, -.003),
-        ]
-        n = 28
-        verts = [(x + vx, yy, z + vz) for rr, off in profile for vx, yy, vz in self.circle(rr * r, y + off, n)]
-        obj = self.mesh(
-            f"{name} bezel",
-            verts,
-            [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j)
-             for i in range(len(profile) - 1) for j in range(n)],
-            "black",
-            True,
+        build_recessed_bezel(
+            self, name, x, y, z, r, action=action, tile=tile,
+            flange_mat=flange_mat, code_mat=code_mat, screw_mat="fastener",
         )
-        obj.data.materials.append(self.mat["steel"])
-        for poly in list(obj.data.polygons)[2 * n:3 * n]:
-            poly.material_index = 1
-        self.face(f"{name} dial", (x, y - .004, z), .94 * r, tile_key)
-        self.covers.append(self.face(f"{name} glass", (x, y - .015, z), .89 * r))
-        for dx in (-.79, .79):
-            for dz in (-.78, .78):
-                self.screw((x + dx * r, y - .004, z + dz * r), .0018)
-        if action == "horizon":
-            self.live.append(self.face("HorizonBall", (x, y - .008, z), .79 * r))
-        elif action == "card":
-            self.live.append(self.face("DirectionCard", (x, y - .008, z), .78 * r, "Compass"))
-            self.box("Lubber index", (x, y - .012, z + r * .68), (.0022, .003, .009), "ink", .0004)
-        elif action:
-            self.needle("Needle" + name, (x, y - .010, z), .88 * r)
-            self.disk("Pointer boss", (x, y - .012, z), .0032, .0022, "black", 14)
 
     def _assign_cubic_uvs(self, obj: bpy.types.Object) -> None:
         mesh = obj.data
@@ -1601,6 +1593,27 @@ def build_cabin(c: Ju52ShowcaseCockpit, ext: dict) -> None:
             ox = min(hull_outer_x(yf, 0.637, hull_bvh, skin_bvh), 0.78)
             c.box("Conduit clamp saddle", (side * (ox - 0.037), yf, 0.637), (.022, .016, .066), "steel", .002)
 
+        # ICONIC JUNKERS 3D HORIZONTAL *WELLBLECH* CORRUGATED INTERIOR SIDEWALL PANELING (IL-2 ref ju52-3m/01, 02!)
+        wb_ys = [1.70 + (2.74 - 1.70) * k / 14 for k in range(15)]
+        def _wb_wall_x(yy: float, zz: float) -> float:
+            ox_w = min(hull_outer_x(yy, zz, hull_bvh, skin_bvh), 0.78)
+            return max(0.50, ox_w - 0.044)
+        corrugated_sidewall_sheet(
+            c, f"Sidewall Wellblech sheet {'R' if side > 0 else 'L'}",
+            wb_ys, z_lo=0.66,
+            z_hi_fn=lambda yy: min(_sill_z_at(yy) - 0.048, hull_top_z(side * 0.56, yy, hull_bvh, skin_bvh) - 0.056),
+            side=side, x_wall_fn=_wb_wall_x, mat_key="wellblech", n_z=33, amp=0.0056,
+        )
+
+    # Iconic exposed braided port sidewall cable loom directly beneath the port window sill (IL-2 ref ju52-3m/02!)
+    loom_port_pts = []
+    for yl in (1.76, 1.98, 2.20, 2.42, 2.64):
+        zl = min(_sill_z_at(yl) - 0.058, 1.12)
+        ox_l = min(hull_outer_x(yl, zl, hull_bvh, skin_bvh), 0.76) - 0.052
+        loom_port_pts.append((-ox_l, yl, zl))
+    cable_loom(c, "Port sidewall braided loom", loom_port_pts, strands=4, r=.0028, mat_key="rubber",
+               clip_every=2, clip_mat="steel")
+
     # 7. Stiffened Junkers Flight-Deck Floorboards, Channels & Ribbed Vulcanized Rubber Heel Mats
     floor_rings = []
     n_fy, n_fx = 15, 15
@@ -1634,8 +1647,18 @@ def build_cabin(c: Ju52ShowcaseCockpit, ext: dict) -> None:
     _build_junkers_rudder_pedals(c, COPILOT_X, 2.710, FLOOR_Z, primary=False)
 
     # 10. Dual Junkers Cast Control Columns & Curved Horn Yokes (`Stick` on port + linked Co-Pilot yoke on starboard!)
-    c.rod("Dual control cross-shaft", (PILOT_X, 2.435, FLOOR_Z + 0.048),
-          (COPILOT_X, 2.435, FLOOR_Z + 0.048), .016, "steel", 16)
+    c.tube("Dual control cross-shaft", [
+        (PILOT_X, 2.435, FLOOR_Z + 0.048),
+        (-0.248, 2.435, FLOOR_Z + 0.048),
+        (-0.113, 2.435, FLOOR_Z + 0.048),
+        (0.0, 2.435, FLOOR_Z + 0.048),
+        (0.113, 2.435, FLOOR_Z + 0.048),
+        (0.248, 2.435, FLOOR_Z + 0.048),
+        (COPILOT_X, 2.435, FLOOR_Z + 0.048),
+    ], .016, "steel", 3)
+    for side_cs in (-1, 1):
+        c.disk(f"Dual control shaft bushing {'R' if side_cs > 0 else 'L'}",
+               (side_cs * 0.115, 2.435, FLOOR_Z + 0.048), .024, .014, "brass", 16, (1, 0, 0))
     _build_junkers_control_yoke(c, PILOT_X, 2.435, FLOOR_Z, primary=True)
     _build_junkers_control_yoke(c, COPILOT_X, 2.435, FLOOR_Z, primary=False)
 
@@ -1673,8 +1696,8 @@ def _build_junkers_seat(
           (width, .026, back_height), "paint", .010, (0.10, 0, 0))
     c.box(f"{role} seat back pad", (x, y - 0.110, base_z + 0.128 + back_height * 0.5),
           (width * 0.86, .034, back_height * 0.86), "leather", .014, (0.10, 0, 0), smooth=True)
-    c.box(f"{role} headrest pad", (x, y - 0.134, base_z + 0.146 + back_height),
-          (.168, .040, .092), "leather", .016, smooth=True)
+    sculpted_headrest(c, f"{role} headrest pad", x, y - 0.134, base_z + 0.146 + back_height,
+                      .176, .046, .098, "leather", "fastener")
     for s in (-1, 1):
         c.rod(f"{role} headrest post", (x + s * 0.050, y - 0.144, base_z + 0.100 + back_height),
               (x + s * 0.050, y - 0.140, base_z + 0.150 + back_height), .0072, "steel", 10)
@@ -1755,43 +1778,51 @@ def _build_junkers_control_yoke(c: Ju52ShowcaseCockpit, yx: float, yy: float, fl
         smooth=True,
     )
     top_y = yy - 0.072
-    top_z = floor + 0.420  # Z = 0.990 -> grips sit cleanly below blind-flying panel!
+    top_z = floor + 0.452  # Z = 1.022 -> warm-wood horn tips frame lower panel cleanly like IL-2 ju52-3m/02!
     col_name = "Stick" if primary else "CoPilot Stick"
     c.tube(col_name, [
         (yx, yy, floor + 0.094),
-        (yx, yy - 0.016, floor + 0.200),
-        (yx, yy - 0.044, floor + 0.310),
+        (yx, yy - 0.016, floor + 0.210),
+        (yx, yy - 0.044, floor + 0.330),
         (yx, top_y, top_z),
-    ], .021, "alloy", 3)
-    c.disk(f"{pfx}Junkers yoke hub", (yx, top_y - 0.006, top_z), .040, .072, "frame", 22, (0, 1, 0))
-    c.disk(f"{pfx}Junkers hub cap", (yx, top_y - 0.044, top_z), .025, .009, "brass", 20, (0, 1, 0))
-    c.disk(f"{pfx}Junkers hub emblem", (yx, top_y - 0.048, top_z), .015, .005, "black", 16, (0, 1, 0))
+    ], .022, "paint", 3)
+    # Iconic Junkers domed cast-RLM 02 hub dome + brushed aluminum 3-spoke flange & boss (IL-2 ju52-3m/02, 03!)
+    lathe(c, f"{pfx}Junkers yoke dome", (yx, top_y + 0.008, top_z), (0, 1, 0), [
+        (.018, -.038), (.044, -.032), (.052, -.005), (.048, .028), (.034, .048), (.016, .052),
+    ], "paint", 28, smooth=True)
+    c.disk(f"{pfx}Junkers hub boss", (yx, top_y - 0.038, top_z), .028, .014, "alloy", 24, (0, 1, 0))
+    c.disk(f"{pfx}Junkers hub cap", (yx, top_y - 0.047, top_z), .016, .006, "black", 18, (0, 1, 0))
+    for ang_h in (30, 150, 270):
+        rh = math.radians(ang_h)
+        c.rivet(f"{pfx}Junkers hub rivet", (yx + .022 * math.cos(rh), top_y - .046, top_z + .022 * math.sin(rh)),
+                (0, -1, 0), .0020, "fastener")
 
-    # Iconic Junkers curved open-top horn yoke with stitched leather side grips (clear view of blind-flying panel!)
-    wy = top_y - 0.030
+    # Iconic Sturdy Warm-Wood / Horn-Rimmed Junkers Dual Control Wheel with wide cast-aluminum 3-spoke Y-arms!
+    wy = top_y - 0.034
     horn_pts = []
-    for k in range(25):
-        ang = math.radians(-164.0 + 148.0 * k / 24.0)
-        hx = yx + 0.146 * math.cos(ang)
-        hz = top_z + 0.055 + 0.112 * math.sin(ang)
+    for k in range(31):
+        ang = math.radians(-168.0 + 156.0 * k / 30.0)
+        hx = yx + 0.154 * math.cos(ang)
+        hz = top_z + 0.046 + 0.118 * math.sin(ang)
         horn_pts.append((hx, wy, hz))
-    c.tube(f"{pfx}Junkers yoke rim", horn_pts, .0130, "black", 4)
+    c.tube(f"{pfx}Junkers horn-wood yoke rim", horn_pts, .0160, "wood_rim", 5)
+    # Wide cast-aluminum 3-spoke Y-arms (bottom + left/right upper diagonals, matching IL-2 ju52-3m/02!)
+    rounded_strut(c, f"{pfx}Junkers spoke bottom", (yx, wy + 0.005, top_z - 0.014),
+                  (yx, wy, top_z - 0.072), .018, .011, "alloy", up=(0, -1, 0))
     for side in (-1, 1):
-        c.rod(f"{pfx}Junkers yoke spoke", (yx + side * 0.024, wy + 0.007, top_z - 0.005),
-              (yx + side * 0.100, wy, top_z - 0.038), .0105, "alloy", 14)
-        grip_pts = [
-            (yx + side * 0.138, wy, top_z + 0.004),
-            (yx + side * 0.146, wy, top_z + 0.045),
-            (yx + side * 0.140, wy, top_z + 0.086),
-            (yx + side * 0.128, wy, top_z + 0.108),
-        ]
-        c.tube(f"{pfx}Junkers yoke leather grip {'R' if side > 0 else 'L'}", grip_pts, .0156, "leather", 4)
-        c.disk(f"{pfx}Junkers grip cap {'R' if side > 0 else 'L'}",
-               (yx + side * 0.128, wy, top_z + 0.114), .014, .008, "alloy", 16, (0, 0, 1))
+        rounded_strut(c, f"{pfx}Junkers yoke spoke {'R' if side > 0 else 'L'}",
+                      (yx + side * 0.020, wy + 0.006, top_z + 0.004),
+                      (yx + side * 0.146, wy, top_z + 0.068), .019, .011, "alloy", up=(0, -1, 0))
+        # Brass mounting rivets where aluminum spokes clamp the wood horn rim
+        tip_p = horn_pts[0] if side < 0 else horn_pts[-1]
+        c.rivet(f"{pfx}Junkers spoke rivet {'R' if side > 0 else 'L'}",
+                (yx + side * 0.146, wy - 0.015, top_z + 0.068), (0, -1, 0), .0030, "brass")
+        c.disk(f"{pfx}Junkers horn cap {'R' if side > 0 else 'L'}",
+               (tip_p[0], tip_p[1], tip_p[2] + 0.006), .0150, .009, "brass", 18, (0, 0, 1))
     # Wheel-brake / intercom thumb button on port horn
     if primary:
-        c.disk("Yoke intercom button bezel", (yx - 0.128, wy - 0.005, top_z + 0.118), .008, .006, "brass", 14, (0, 0, 1))
-        c.disk("Yoke intercom button", (yx - 0.128, wy - 0.005, top_z + 0.122), .0055, .006, "red", 14, (0, 0, 1))
+        c.disk("Yoke intercom button bezel", (horn_pts[0][0], wy - 0.005, horn_pts[0][2] + 0.011), .008, .006, "brass", 14, (0, 0, 1))
+        c.disk("Yoke intercom button", (horn_pts[0][0], wy - 0.005, horn_pts[0][2] + 0.015), .0055, .006, "red", 14, (0, 0, 1))
 
 
 # ---------------------------------------------------------------------------
@@ -1936,6 +1967,28 @@ def build_canopy(c: Ju52ShowcaseCockpit, ext: dict) -> None:
                     tz_sc = hull_top_z(p_sc.x, p_sc.y, hull_bvh, skin_bvh)
                     if abs(p_sc.x) < ox_sc - 0.016 and p_sc.z < tz_sc - 0.016:
                         c.screw(tuple(p_sc), .0024, tuple(in_n))
+            if pane["kind"].startswith("front") and len(pts) >= 4:
+                rivet_frame_strip(c, f"Greenhouse rivet {p_idx}_{s_idx}", pts,
+                                  lambda p: (Vector((0.0, 2.40, 1.05)) - p).normalized(),
+                                  step=0.072, offset=0.0155, mat_key="fastener")
+
+    # Riveted triangular corner gussets at upper front windscreen pillar junctions (IL-2 ref ju52-3m/01, 04)
+    for side_g, stag in ((-1, "L"), (1, "R")):
+        p_cor = Vector((side_g * 0.560, 2.585, 1.490))
+        in_g = Vector((-side_g * 0.65, -0.50, -0.57)).normalized()
+        corner_gusset(c, f"Windscreen upper gusset {stag}", p_cor,
+                      (-side_g, 0.0, 0.02), (side_g * 0.04, 0.36, -0.93),
+                      0.068, 0.068, in_g, mat_key="frame", flange_mat="flange",
+                      fastener_mat="fastener", inward_shift=0.014)
+    # Iconic Ju 52/3m overhead curved steel cockpit grab / window-latch bar across front header (IL-2 ju52-3m/01!)
+    grab_pts = [
+        (-0.460, 2.565, 1.486), (-0.340, 2.548, 1.462),
+        (-0.140, 2.542, 1.454), (0.140, 2.542, 1.454),
+        (0.340, 2.548, 1.462), (0.460, 2.565, 1.486),
+    ]
+    c.tube("Overhead windscreen grab bar", grab_pts, .0068, "paint", 3)
+    for gx_b in (-0.340, 0.0, 0.340):
+        c.rod("Overhead grab bracket", (gx_b, 2.544, 1.456), (gx_b, 2.568, 1.498), .0052, "frame", 10)
 
     # Iconic Ju 52/3m Sliding Side Window Horizontal Divider Rails & Latches (flush A-pillar <-> mid-bow!)
     for side, side_tag in ((-1, "L"), (1, "R")):
@@ -1956,12 +2009,11 @@ def build_canopy(c: Ju52ShowcaseCockpit, ext: dict) -> None:
                 lambda p: Vector((-side, 0.0, 0.0)),
                 "frame", split_deg=30.0,
             )
-        # Sliding window latch mounted flush on the horizontal divider rail
+        # Machined sliding window latch assembly mounted flush on the horizontal divider rail
         p_latch = p_fwd.lerp(p_aft, 0.52) + Vector((-side * 0.014, 0.0, 0.0))
-        c.box(f"Side window latch base {side_tag}", tuple(p_latch), (.014, .048, .020), "steel", .002)
-        c.rod(f"Side window latch handle {side_tag}",
-              (p_latch.x - side * 0.005, p_latch.y - 0.010, p_latch.z + 0.003),
-              (p_latch.x - side * 0.022, p_latch.y - 0.048, p_latch.z + 0.018), .0042, "alloy", 10)
+        overhead_latch_assembly(c, f"Side window latch {side_tag}",
+                                p_latch, (-side, 0.0, 0.15), (0.0, -1.0, 0.25),
+                                mat_base="steel", mat_handle="alloy", mat_knob="black")
 
     # 3. Flush Watertight Canopy Sill Fairing Skirts & Rubber Weather Seals (exact SideGlass lower sill!)
     sill_ys = [2.780, 2.660, 2.480, 2.280, 2.120, 1.880, 1.665]
@@ -2072,20 +2124,28 @@ def build_panel(c: Ju52ShowcaseCockpit, ext: dict) -> None:
             (side_k * ox_p0, 0.942), (side_k * 0.48, 0.942),
         ], PANEL_Y + 0.014, .016, "paint", .002)
 
-    # Overhanging RLM 66 matte anti-glare visor hood + rolled leather crash brow
+    # Overhanging RLM 66 matte anti-glare visor hood + plump stitched leather crash brow
     brow_pts = [
         (-ox_p2, 1.184), (-0.390, 1.212), (-0.250, 1.216), (0.0, 1.218),
         (0.250, 1.216), (0.390, 1.212), (ox_p2, 1.184),
     ]
-    c.tube("Glare shield leather brow", [(x, PANEL_Y - .022, z + .004) for x, z in brow_pts], .0095, "leather", 4)
+    padded_roll(c, "Glare shield leather brow",
+                [(x, PANEL_Y - .023, z + .005) for x, z in brow_pts],
+                w=0.0145, h=0.0120, up_fn=lambda _p: (0.0, -0.35, 0.94),
+                mat_key="leather", seam_mat="black", stitch_pitch=0.015, per_seg=5)
     visor_front = [(x, PANEL_Y - .022, z + .002) for x, z in brow_pts]
     visor_back = [(x, PANEL_Y + .020, z + .002) for x, z in brow_pts]
     c.skin("Glare shield visor hood", [visor_front, visor_back], "black", thickness=0.005, smooth=True)
 
-    # Structural panel stanchions anchoring instrument board cleanly to flight-deck floor
-    for sx_s in (-0.500, -0.140, 0.140, 0.500):
-        c.rod("Panel support strut", (sx_s, PANEL_Y + .018, 0.955),
-              (sx_s, PANEL_Y + .018, FLOOR_Z + 0.015), .011, "frame", 12)
+    # Tapered sheet-metal panel stanchion fairings with flanged lightening holes anchoring board to floor
+    for sx_s, stag in ((-0.500, "PortOut"), (-0.140, "PortIn"), (0.140, "StbdIn"), (0.500, "StbdOut")):
+        fairing_gusset_web(
+            c, f"Panel stanchion web {stag}",
+            (sx_s - 0.022, PANEL_Y + .018, 0.955), (sx_s + 0.022, PANEL_Y + .018, 0.955),
+            (sx_s + 0.018, PANEL_Y + .018, FLOOR_Z + 0.015), (sx_s - 0.018, PANEL_Y + .018, FLOOR_Z + 0.015),
+            thickness=0.009, mat_key="paint", flange_mat="frame", fastener_mat="fastener",
+            holes=2, rivets=3, face_hint=(0, -1, 0),
+        )
     c.box("Port lower switch apron", (-0.330, PANEL_Y + .012, 0.916), (.380, .020, .062),
           "subpanel", .004, rotation=(math.radians(-12.0), 0, 0))
     c.box("Starboard lower switch apron", (0.340, PANEL_Y + .012, 0.916), (.380, .020, .062),
@@ -2107,12 +2167,12 @@ def build_panel(c: Ju52ShowcaseCockpit, ext: dict) -> None:
         c.screw((sx, BLIND_Y - .011, sz), .0024)
 
     blind_dials = (
-        ("Airspeed", -0.398, 1.150, 0.033, "needle", "frame"),
-        ("Horizon", -0.310, 1.152, 0.035, "horizon", "frame"),
-        ("Climb", -0.222, 1.150, 0.031, "needle", "frame"),
-        ("Altitude", -0.398, 1.068, 0.033, None, "frame"),
-        ("Direction", -0.310, 1.068, 0.034, "card", "frame"),
-        ("TurnBank", -0.222, 1.068, 0.031, None, "frame"),
+        ("Airspeed", -0.398, 1.150, 0.033, "needle", "black"),
+        ("Horizon", -0.310, 1.152, 0.035, "horizon", "black"),
+        ("Climb", -0.222, 1.150, 0.031, "needle", "black"),
+        ("Altitude", -0.398, 1.068, 0.033, None, "black"),
+        ("Direction", -0.310, 1.068, 0.034, "card", "black"),
+        ("TurnBank", -0.222, 1.068, 0.031, None, "black"),
     )
     for name, ix, iz, ir, action, fmat in blind_dials:
         c.instrument(name, ix, BLIND_Y - .003, iz, ir, action, flange_mat=fmat)
@@ -2154,25 +2214,30 @@ def build_panel(c: Ju52ShowcaseCockpit, ext: dict) -> None:
     # Rows: RPM 0-3000 (1.174), Boost 0.6-1.6 ata (1.116), CHT 0-300 C (1.058), Oil Temp 0-120 C (1.000)
     eng_xs = (-0.025, 0.060, 0.145)
     for idx_e, ex in enumerate(eng_xs, start=1):
-        c.instrument(f"Rpm{idx_e}", ex, PANEL_Y - .002, 1.174, 0.0225, "needle", tile=f"Rpm{idx_e}", flange_mat="frame")
-        c.instrument(f"Boost{idx_e}", ex, PANEL_Y - .002, 1.116, 0.0225, "needle", tile=f"Boost{idx_e}", flange_mat="oxide")
-        c.instrument(f"Coolant{idx_e}", ex, PANEL_Y - .002, 1.058, 0.0220, "needle", tile=f"Coolant{idx_e}", flange_mat="frame")
-        c.instrument(f"OilTemp{idx_e}", ex, PANEL_Y - .002, 1.000, 0.0220, "needle", tile=f"OilTemp{idx_e}", flange_mat="frame")
+        c.instrument(f"Rpm{idx_e}", ex, PANEL_Y - .002, 1.174, 0.0225, "needle", tile=f"Rpm{idx_e}",
+                     flange_mat="black", code_mat="red")
+        c.instrument(f"Boost{idx_e}", ex, PANEL_Y - .002, 1.116, 0.0225, "needle", tile=f"Boost{idx_e}",
+                     flange_mat="black", code_mat="red")
+        c.instrument(f"Coolant{idx_e}", ex, PANEL_Y - .002, 1.058, 0.0220, "needle", tile=f"Coolant{idx_e}",
+                     flange_mat="black", code_mat="green")
+        c.instrument(f"OilTemp{idx_e}", ex, PANEL_Y - .002, 1.000, 0.0220, "needle", tile=f"OilTemp{idx_e}",
+                     flange_mat="black", code_mat="oxide")
     c.box("Engine matrix divider L", (-0.075, PANEL_Y - .004, 1.088), (.007, .008, .236), "alloy", .001)
     c.box("Engine matrix divider R", (0.195, PANEL_Y - .004, 1.088), (.007, .008, .236), "alloy", .001)
 
-    # 4. Starboard Co-Pilot Fuel, Clock, Electrical & Oxygen Panel Bank (X in [+0.22, +0.54])
+    # 4. Starboard Co-Pilot Fuel, Clock, Electrical & Oxygen Panel Bank (color-coded Luftwaffe bezels!)
     stbd_dials = (
-        ("FuelQtyPort", 0.258, 1.164, 0.027, None, "FuelQty", "frame"),
-        ("FuelQtyCenter", 0.342, 1.164, 0.027, None, "FuelQty", "frame"),
-        ("FuelQtyStbd", 0.426, 1.164, 0.027, None, "FuelQty", "frame"),
-        ("StbdClock", 0.258, 1.084, 0.027, None, "Clock", "frame"),
-        ("StbdVoltsAmps", 0.342, 1.084, 0.027, None, "VoltsAmps", "frame"),
-        ("StbdOxygen", 0.426, 1.084, 0.027, None, "Oxygen", "frame"),
-        ("StbdFlapInd", 0.500, 1.124, 0.024, None, "FlapInd", "frame"),
+        ("FuelQtyPort", 0.258, 1.164, 0.027, None, "FuelQty", "black"),
+        ("FuelQtyCenter", 0.342, 1.164, 0.027, None, "FuelQty", "black"),
+        ("FuelQtyStbd", 0.426, 1.164, 0.027, None, "FuelQty", "black"),
+        ("StbdClock", 0.258, 1.084, 0.027, None, "Clock", "black"),
+        ("StbdVoltsAmps", 0.342, 1.084, 0.027, None, "VoltsAmps", "black"),
+        ("StbdOxygen", 0.426, 1.084, 0.027, None, "Oxygen", "black"),
+        ("StbdFlapInd", 0.500, 1.124, 0.024, None, "FlapInd", "black"),
     )
     for name, ix, iz, ir, action, tile_key, fmat in stbd_dials:
-        c.instrument(name, ix, PANEL_Y - .002, iz, ir, action, tile=tile_key, flange_mat=fmat)
+        c.instrument(name, ix, PANEL_Y - .002, iz, ir, action, tile=tile_key,
+                     flange_mat=fmat, code_mat=GLAZED_LUFTWAFFE_BEZEL_CODE.get(name))
 
     # Starboard Co-Pilot Lower Ignition / Starter / Fuel-Booster Toggle Switch Strip
     c.box("CoPilot panel switch plate", (0.370, PANEL_Y - .010, 0.994), (.255, .020, .048), "black", .004)
@@ -2184,25 +2249,41 @@ def build_panel(c: Ju52ShowcaseCockpit, ext: dict) -> None:
         if k < 3:
             c.box("Starter switch guard", (sx, PANEL_Y - .028, 0.998), (.013, .015, .020), "red", .002)
 
-    # 5. Iconic Center *Führerkompass* Magnetic Compass on Anti-Vibration Bracket (X = 0.0, clear of pilot sightline!)
+    # 5. Sculpted Center *Führerkompass* Magnetic Compass on Damped Cast Gimbal Bracket
     comp_x, comp_y, comp_z = 0.0, 2.635, 1.270
-    c.rod("Compass mounting post", (comp_x, comp_y + 0.012, 1.210), (comp_x, comp_y, comp_z - 0.028), .0082, "frame", 14)
-    c.box("Compass anti-vibration tray", (comp_x, comp_y, comp_z - 0.030), (.074, .074, .012), "alloy", .003)
-    c.disk("Fuehrerkompass bowl", (comp_x, comp_y, comp_z), .035, .048, "black", 24, (0, 0, 1))
-    c.disk("Fuehrerkompass ring", (comp_x, comp_y, comp_z + 0.025), .037, .009, "brass", 24, (0, 0, 1))
-    c.face("Fuehrerkompass card", (comp_x, comp_y - 0.034, comp_z), .021, "Compass")
-    c.covers.append(c.face("Fuehrerkompass glass", (comp_x, comp_y - 0.037, comp_z), .020))
+    c.box("Compass base flange", (comp_x, comp_y + 0.008, 1.216), (.078, .064, .012), "frame", .003)
+    for cx_b in (-0.028, 0.028):
+        hex_bolt(c, "Compass base bolt", (comp_x + cx_b, comp_y - 0.012, 1.222), (0, 0, 1), .0028, "fastener")
+    c.tube("Compass damped gimbal yoke", [
+        (comp_x - 0.042, comp_y, comp_z), (comp_x - 0.040, comp_y, comp_z - 0.038),
+        (comp_x + 0.040, comp_y, comp_z - 0.038), (comp_x + 0.042, comp_y, comp_z),
+    ], .0055, "alloy", 3)
+    lathe(c, "Fuehrerkompass bowl", (comp_x, comp_y, comp_z), (0, 0, 1), [
+        (.012, -.028), (.030, -.024), (.037, -.004), (.037, .020), (.031, .026), (.012, .026),
+    ], "black", 28, smooth=True)
+    lathe(c, "Fuehrerkompass ring", (comp_x, comp_y, comp_z + 0.024), (0, 0, 1), [
+        (.026, -.002), (.039, -.002), (.039, .008), (.032, .011), (.026, .008),
+    ], "brass", 28, smooth=True)
+    c.disk("Fuehrerkompass bezel", (comp_x, comp_y - 0.033, comp_z), .024, .008, "steel", 22, (0, 1, 0))
+    c.face("Fuehrerkompass card", (comp_x, comp_y - 0.038, comp_z), .021, "Compass")
+    c.covers.append(c.face("Fuehrerkompass glass", (comp_x, comp_y - 0.041, comp_z), .020))
 
-    # 6. OVERHEAD EYEBROW SWITCH & BMW 132 MAGNETO PANEL (tucked neatly under stepped windscreen header!)
-    # Y = 2.485, Z = 1.466 -> 176 mm above PILOT_EYE (Z = 1.290) and 325 mm forward, strictly inside roof (Z ~ 1.54)!
+    # 6. SCULPTED TAPERED OVERHEAD TRIM / FUEL-COCK & BMW 132 MAGNETO CONSOLE FAIRING
     oh_y = 2.485
     oh_z = 1.462
-    c.box("Overhead eyebrow switch box", (0.0, oh_y, oh_z), (.540, .086, .040), "frame", .006)
-    c.box("Overhead eyebrow faceplate", (0.0, oh_y - .042, oh_z), (.520, .007, .032), "black", .002)
-    for ox_b in (-0.220, -0.075, 0.075, 0.220):
-        tz_b = hull_top_z(ox_b, oh_y, hull_bvh, skin_bvh) - 0.028
-        c.rod("Overhead eyebrow strut", (ox_b, oh_y, oh_z + 0.016), (ox_b, oh_y, tz_b), .0058, "frame", 10)
-    c.placard_front("Overhead", 0.0, oh_y - .047, oh_z + .009, 0.240, 0.013)
+    sculpted_overhead_console(
+        c, "Overhead eyebrow switch box", 0.0, oh_y, oh_z, .544, .092, .044,
+        lambda x_q: hull_top_z(x_q, oh_y, hull_bvh, skin_bvh) - 0.030,
+        mat_body="frame", mat_face="black", fastener_mat="fastener", n_rivets=10,
+    )
+    c.placard_front("Overhead", 0.0, oh_y - .049, oh_z + .009, 0.240, 0.013)
+    # Overhead fuel-cock / trim selector T-handle tucked under starboard side of overhead fairing
+    c.rod("Overhead fuel-cock lever", (0.240, oh_y - .046, oh_z - .022),
+          (0.240, oh_y - .060, oh_z - .046), .0038, "steel", 10)
+    c.knob_sculpted("Overhead fuel-cock knob", 0.240, oh_y - .062, oh_z - .050, .0080, .0080, .0080, "yellow")
+    cable_loom(c, "Overhead trim console loom", [
+        (-0.268, oh_y + .012, oh_z + .015), (-0.380, 2.440, 1.472), (-0.480, 2.380, 1.448),
+    ], strands=3, r=.0024, mat_key="rubber", clip_every=2, clip_mat="steel")
 
     # Port overhead: 6× BMW 132A-3 Dual Magneto Switches (M1/M2 pairs for Engines 1, 2, 3)
     for k in range(6):
@@ -2264,43 +2345,55 @@ def build_consoles(c: Ju52ShowcaseCockpit, ext: dict) -> None:
     for side, side_tag in ((-1, "L"), (1, "R")):
         c.box(f"Pedestal floor flange {side_tag}",
               (side * 0.124, 2.435, FLOOR_Z + 0.024), (.024, .355, .030), "frame", .003)
+        fairing_gusset_web(
+            c, f"Pedestal side cheek web {side_tag}",
+            (side * 0.120, 2.615, 0.935), (side * 0.120, 2.260, 0.935),
+            (side * 0.118, 2.285, FLOOR_Z + 0.036), (side * 0.118, 2.595, FLOOR_Z + 0.036),
+            thickness=0.006, mat_key="paint", flange_mat="frame", fastener_mat="fastener",
+            holes=2, rivets=5, face_hint=(side, 0, 0),
+        )
         for fy in (2.28, 2.435, 2.59):
-            c.disk(f"Pedestal floor bolt {side_tag}",
-                   (side * 0.128, fy, FLOOR_Z + 0.040), .0048, .006, "alloy", 6, (0, 0, 1))
+            hex_bolt(c, f"Pedestal floor bolt {side_tag}",
+                     (side * 0.128, fy, FLOOR_Z + 0.040), (0, 0, 1), .0038, "alloy")
 
-    # Brushed Duralumin Slotted Trimotor Quadrant Gate Plate (Y = 2.40 .. 2.61)
-    c.box("Trimotor quadrant housing", (0.0, 2.505, 0.964), (.222, .208, .034), "frame", .006)
-    c.box("Trimotor quadrant gate plate", (0.0, 2.505, 0.983), (.208, .194, .008), "alloy", .002)
+    # Iconic Junkers Gated Tri-Motor Quadrant with raised arched throttle gate housing & corner hex bolts
+    gated_quadrant_deck(
+        c, "Trimotor quadrant", 0.0, 2.505, 0.964, .226, .210,
+        [
+            ("Throttle 1", -0.082, .154), ("Throttle 2", -0.056, .154), ("Throttle 3", -0.030, .154),
+            ("Mixture pitch 1", 0.002, .138), ("Mixture pitch 2", 0.026, .138), ("Mixture pitch 3", 0.050, .138),
+            ("Fuel cutoff 1", 0.074, .122), ("Fuel cutoff 2", 0.088, .122), ("Fuel cutoff 3", 0.102, .122),
+        ],
+        mat_housing="frame", mat_plate="alloy", fastener_mat="fastener", height=0.036,
+    )
+    # Raised cast-RLM 02 arched gate drum shrouding the 3 BMW 132A-3 throttle tracks (IL-2 ju52-3m/03!)
+    for tx_g in (-0.095, -0.069, -0.043, -0.017):
+        c.disk("Throttle arched gate cheek", (tx_g, 2.505, 0.986), .062, .009, "paint", 22, (1, 0, 0))
 
-    # 1a. 3-Lever BMW 132A-3 Throttle Quadrant (Port side X = -0.082, -0.056, -0.030 — ribbed Luftwaffe barrel knobs!)
+    # 1a. 3-Lever BMW 132A-3 Throttle Quadrant (yellow spherical Luftwaffe knobs like IL-2 ju52-3m/02, 03!)
     for idx_t, tx in enumerate((-0.082, -0.056, -0.030), start=1):
-        c.box(f"Throttle slot {idx_t}", (tx, 2.505, 0.988), (.0065, .154, .006), "black", .0015)
-        c.tube(f"Throttle lever {idx_t}", [
-            (tx, 2.506, 0.986), (tx, 2.522, 1.050), (tx, 2.536, 1.096),
-        ], .0050, "steel", 3)
-        c.disk(f"Throttle collar {idx_t}", (tx, 2.528, 1.068), .0068, .007, "brass", 16, (0, 0, 1))
-        # Ribbed Luftwaffe cylindrical throttle grip (center engine #2 slightly proud for blind touch!)
         dz_c = 0.007 if idx_t == 2 else 0.0
-        c.disk(f"Throttle ribbed knob {idx_t}", (tx, 2.538, 1.104 + dz_c), .0105, .020, "black", 18, (1, 0, 0))
-        c.disk(f"Throttle knob cap {idx_t}", (tx, 2.538, 1.104 + dz_c), .0065, .022,
-               "yellow" if idx_t == 2 else "alloy", 14, (1, 0, 0))
+        c.tube(f"Throttle lever {idx_t}", [
+            (tx, 2.506, 0.986), (tx, 2.522, 1.055), (tx, 2.536, 1.106 + dz_c),
+        ], .0050, "steel", 3)
+        c.disk(f"Throttle collar {idx_t}", (tx, 2.528, 1.072 + dz_c * 0.5), .0068, .007, "brass", 16, (0, 0, 1))
+        c.knob_sculpted(f"Throttle yellow ball {idx_t}", tx, 2.538, 1.112 + dz_c, .0110, .0110, .0115, "yellow")
 
-    # 1b. 3-Lever Mixture / Prop-Pitch Quadrant (Center-Starboard X = +0.002, +0.026, +0.050 — ribbed Luftwaffe knobs!)
+    # 1b. 3-Lever Mixture / Prop-Pitch Quadrant (blue spherical knobs like IL-2 ju52-3m/03!)
     for idx_p, px_l in enumerate((0.002, 0.026, 0.050), start=1):
-        c.box(f"Mixture pitch slot {idx_p}", (px_l, 2.500, 0.988), (.0058, .138, .006), "black", .0015)
-        c.rod(f"Mixture pitch lever {idx_p}", (px_l, 2.492, 0.986), (px_l, 2.504, 1.064), .0040, "alloy", 12)
-        c.knob_sculpted(f"Mixture pitch knob {idx_p}", px_l, 2.506, 1.072, .0085, .0095, .0115, "black")
-        c.disk(f"Mixture pitch ring {idx_p}", (px_l, 2.500, 1.046), .0058, .006, "blue", 14, (0, 0, 1))
+        c.rod(f"Mixture pitch lever {idx_p}", (px_l, 2.492, 0.986), (px_l, 2.504, 1.066), .0040, "alloy", 12)
+        c.knob_sculpted(f"Mixture pitch knob {idx_p}", px_l, 2.506, 1.074, .0095, .0095, .0100, "blue")
+        c.disk(f"Mixture pitch ring {idx_p}", (px_l, 2.500, 1.048), .0058, .006, "steel", 14, (0, 0, 1))
 
     # 1c. 3× Red Emergency Fuel Cut-Off Handles (`Brandhähne 1-3`, Starboard edge X = +0.074, +0.088, +0.102)
     for idx_c, cx_l in enumerate((0.074, 0.088, 0.102), start=1):
-        c.box(f"Fuel cutoff slot {idx_c}", (cx_l, 2.498, 0.988), (.0048, .122, .006), "black", .0015)
-        c.rod(f"Fuel cutoff lever {idx_c}", (cx_l, 2.480, 0.986), (cx_l, 2.488, 1.048), .0034, "steel", 10)
-        c.knob_sculpted(f"Fuel cutoff handle {idx_c}", cx_l, 2.490, 1.055, .0060, .0060, .0085, "red")
+        c.rod(f"Fuel cutoff lever {idx_c}", (cx_l, 2.480, 0.986), (cx_l, 2.488, 1.050), .0034, "steel", 10)
+        c.knob_sculpted(f"Fuel cutoff handle {idx_c}", cx_l, 2.490, 1.057, .0065, .0065, .0085, "red")
 
-    # Quadrant friction lock wheel on port cheek + Pedestal etched placard
-    c.disk("Quadrant friction wheel", (-0.126, 2.505, 0.964), .022, .011, "black", 20, (1, 0, 0))
-    c.disk("Quadrant friction nut", (-0.134, 2.505, 0.964), .0080, .005, "brass", 14, (1, 0, 0))
+    # Knurled quadrant friction lock handwheel on port cheek + Pedestal etched placard
+    knurled_handwheel(c, "Quadrant friction wheel", (-0.128, 2.505, 0.964), (1, 0, 0),
+                      radius=.023, rim_r=.0048, mat_key="black", teeth=24, spokes=4, spoke_mat="brass",
+                      hub_r=.009, hub_len=.008)
     c.placard_console("Pedestal", 0.0, 2.378, 0.952, 0.032, 0.198, side=0)
 
     # 1d. Aft Pedestal Deck: Engine Carb-Heat / Cowl-Flap Levers & Trim Placard (Y = 2.26 .. 2.36)
@@ -2316,33 +2409,25 @@ def build_consoles(c: Ju52ShowcaseCockpit, ext: dict) -> None:
     c.rod("Fire shutoff T-handle", (0.068, 2.286, 1.034), (0.068, 2.334, 1.034), .0078, "red", 16)
     c.placard_console("Trim", 0.0, 2.275, 0.976, 0.022, 0.140, side=0)
 
-    # 1e. Iconic Large Spoked Junkers Tailplane/Elevator Trim Handwheel (Port) & Doppelflügel Flap Wheel (Starboard)!
-    ew_x, ew_y, ew_z = -0.138, 2.355, 0.878
-    c.disk("Tailplane trim hub", (ew_x + 0.013, ew_y, ew_z), .015, .028, "steel", 16, (1, 0, 0))
-    ew_pts = [(ew_x, ew_y + 0.094 * math.cos(math.tau * i / 36),
-               ew_z + 0.094 * math.sin(math.tau * i / 36)) for i in range(37)]
-    c.tube("Junkers tailplane trim handwheel", ew_pts, .0092, "black", 3)
-    for idx in (0, 9, 18, 27):
-        c.rod("Tailplane trim spoke", (ew_x, ew_y, ew_z), ew_pts[idx], .0050, "alloy", 10)
-    c.disk("Tailplane trim crank knob", (ew_x - 0.018, ew_y + 0.072, ew_z + 0.060), .0085, .024, "yellow", 14, (1, 0, 0))
+    # 1e. Iconic Large Knurled Spoked Junkers Tailplane Trim Handwheel (Port), Doppelflügel Flap Wheel (Stbd) & Rudder Trim!
+    knurled_handwheel(c, "Junkers tailplane trim handwheel", (-0.138, 2.355, 0.878), (1, 0, 0),
+                      radius=.094, rim_r=.0092, mat_key="black", teeth=52, spokes=4, spoke_mat="alloy",
+                      hub_r=.015, hub_len=.015)
+    c.disk("Tailplane trim crank knob", (-0.156, 2.427, 0.938), .0085, .024, "yellow", 14, (1, 0, 0))
 
-    fw_x, fw_y, fw_z = 0.138, 2.355, 0.878
-    c.disk("Doppelfluegel flap wheel hub", (fw_x - 0.013, fw_y, fw_z), .015, .028, "steel", 16, (1, 0, 0))
-    fw_pts = [(fw_x, fw_y + 0.088 * math.cos(math.tau * i / 36),
-               fw_z + 0.088 * math.sin(math.tau * i / 36)) for i in range(37)]
-    c.tube("Junkers Doppelfluegel flap wheel", fw_pts, .0088, "black", 3)
-    for idx in (0, 9, 18, 27):
-        c.rod("Doppelfluegel flap spoke", (fw_x, fw_y, fw_z), fw_pts[idx], .0048, "alloy", 10)
-    c.disk("Doppelfluegel flap crank knob", (fw_x + 0.018, fw_y + 0.068, fw_z + 0.056), .0085, .024, "red", 14, (1, 0, 0))
+    knurled_handwheel(c, "Junkers Doppelfluegel flap wheel", (0.138, 2.355, 0.878), (1, 0, 0),
+                      radius=.088, rim_r=.0088, mat_key="black", teeth=48, spokes=4, spoke_mat="alloy",
+                      hub_r=.015, hub_len=.015)
+    c.disk("Doppelfluegel flap crank knob", (0.156, 2.423, 0.934), .0085, .024, "red", 14, (1, 0, 0))
 
-    # Aft pedestal Rudder Trim Wheel (`Seitentrimm`)
-    rw_y, rw_z = 2.238, 0.878
-    c.disk("Rudder trim hub", (0.0, rw_y + 0.013, rw_z), .014, .026, "brass", 16, (0, 1, 0))
-    rw_pts = [(0.052 * math.cos(math.tau * i / 32), rw_y,
-               rw_z + 0.052 * math.sin(math.tau * i / 32)) for i in range(33)]
-    c.tube("Rudder trim wheel", rw_pts, .0072, "black", 3)
-    for idx in (0, 8, 16, 24):
-        c.rod("Rudder trim spoke", (0.0, rw_y, rw_z), rw_pts[idx], .0040, "steel", 10)
+    knurled_handwheel(c, "Rudder trim wheel", (0.0, 2.238, 0.878), (0, 1, 0),
+                      radius=.052, rim_r=.0072, mat_key="black", teeth=32, spokes=4, spoke_mat="brass",
+                      hub_r=.014, hub_len=.014)
+    # 3 red star-shaped Feuerlöschhähne fire-extinguisher handwheels on aft-facing pedestal bulkhead (IL-2 ju52-3m/03)
+    for fx_s, fz_s in ((-0.056, 0.740), (0.056, 0.740), (0.0, 0.676)):
+        knurled_handwheel(c, "Fire extinguisher handwheel", (fx_s, 2.238, fz_s), (0, 1, 0),
+                          radius=.020, rim_r=.0045, mat_key="red", teeth=12, spokes=4, spoke_mat="red",
+                          hub_r=.007, hub_len=.008)
 
     # =========================================================================
     # 2. PORT & STARBOARD SIDEWALL CONSOLE SHELVES (Y = 1.90 .. 2.62, Z_top = 0.880)
@@ -2402,9 +2487,9 @@ def build_consoles(c: Ju52ShowcaseCockpit, ext: dict) -> None:
     c.disk("Pilot oxygen flow valve", (-0.576, 2.040, 0.918), .016, .011, "blue", 18, (1, 0, 0))
     c.disk("Pilot oxygen pressure bezel", (-0.576, 2.080, 0.926), .015, .007, "steel", 18, (1, 0, 0))
     ox_clip = min(hull_outer_x(1.720, 0.912, hull_bvh, skin_bvh), 0.78) - 0.038
-    c.tube("Pilot corrugated oxygen hose", [
+    corrugated_hose(c, "Pilot corrugated oxygen hose", [
         (-0.640, 1.974, 0.912), (-0.672, 1.905, 0.896), (-0.696, 1.815, 0.898), (-ox_clip + 0.016, 1.720, 0.912),
-    ], .0086, "rubber", 4)
+    ], r=.0096, mat_key="rubber", pitch=.009, depth=.18, per_seg=8)
     c.box("Pilot oxygen hose clip", (-ox_clip + 0.008, 1.720, 0.912), (.048, .040, .034), "frame", .003)
 
     # Riveted Duralumin & Leather Pilot Chart Pocket along Port Sidewall (Y = 2.24..2.44)

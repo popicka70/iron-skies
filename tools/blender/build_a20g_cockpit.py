@@ -59,6 +59,23 @@ if not _GEN_MAPS_MODE:
         unregistered_atlas_objects,
     )
     from build_spitfire_cockpit import bake_contact_ao  # noqa: E402
+    from build_ju88_cockpit import (  # noqa: E402
+        build_recessed_bezel,
+        cable_loom,
+        corner_gusset,
+        corrugated_hose,
+        fairing_gusset_web,
+        gated_quadrant_deck,
+        hex_bolt,
+        knurled_handwheel,
+        overhead_latch_assembly,
+        padded_roll,
+        quilted_diamond_panel,
+        rivet_frame_strip,
+        sculpted_headrest,
+        sculpted_reflector_sight,
+        smooth_path,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -763,6 +780,7 @@ class HavocShowcaseCockpit:
             "oxygen_blue": material("A20OxygenBlue", (.048, .095, .148), .44, .18),
             "optic": material("A20BlueOptic", (.048, .096, .155), .16, .24),
             "leather": leather_mat,
+            "quilt": material("A20QuiltPad", (.056, .080, .050), .86, .02),
             "webbing": material("A20Webbing", (.31, .26, .15), .88, .0, double_sided=True),
             "rubber": rubber_mat,
             "ink": material("A20Needle", (.86, .84, .64), .48, .04),
@@ -1076,39 +1094,10 @@ class HavocShowcaseCockpit:
         tile: str | None = None,
         flange_mat: str = "frame",
     ):
-        tile_key = tile or name
-        self.box(f"{name} flange", (x, y + .003, z), (r * 2.08, .010, r * 2.08),
-                 flange_mat, min(.006, r * .16))
-        profile = [
-            (1.11, .004), (1.11, -.005), (1.07, -.0095), (1.03, -.013),
-            (0.99, -.014), (.91, -.0095), (.87, -.003),
-        ]
-        n = 28
-        verts = [(x + vx, yy, z + vz) for rr, off in profile for vx, yy, vz in self.circle(rr * r, y + off, n)]
-        obj = self.mesh(
-            f"{name} bezel",
-            verts,
-            [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j)
-             for i in range(len(profile) - 1) for j in range(n)],
-            "black",
-            True,
+        build_recessed_bezel(
+            self, name, x, y, z, r, action=action, tile=tile,
+            flange_mat=flange_mat, code_mat=None, screw_mat="fastener",
         )
-        obj.data.materials.append(self.mat["alloy"])
-        for poly in list(obj.data.polygons)[2 * n:3 * n]:
-            poly.material_index = 1
-        self.face(f"{name} dial", (x, y - .004, z), .94 * r, tile_key)
-        self.covers.append(self.face(f"{name} glass", (x, y - .015, z), .89 * r))
-        for dx in (-.79, .79):
-            for dz in (-.78, .78):
-                self.screw((x + dx * r, y - .004, z + dz * r), .0019)
-        if action == "horizon":
-            self.live.append(self.face("HorizonBall", (x, y - .008, z), .79 * r))
-        elif action == "card":
-            self.live.append(self.face("DirectionCard", (x, y - .008, z), .78 * r, "Compass"))
-            self.box("Lubber index", (x, y - .012, z + r * .68), (.0022, .003, .009), "ink", .0004)
-        elif action:
-            self.needle("Needle" + name, (x, y - .010, z), .88 * r)
-            self.disk("Pointer boss", (x, y - .012, z), .0034, .0022, "black", 14)
 
     def _assign_cubic_uvs(self, obj: bpy.types.Object) -> None:
         mesh = obj.data
@@ -1292,9 +1281,9 @@ def build_cabin(c: HavocShowcaseCockpit, ext: dict) -> None:
         (-0.22, 0.42), (0.22, 0.42), (0.22, 0.94), (0.16, 1.120), (-0.16, 1.120), (-0.22, 0.94),
     ], y_aft + .028, .016, "frame", .005)
     for bx, bz in ((-0.15, 1.090), (0.15, 1.090), (-0.19, 0.880), (0.19, 0.880)):
-        c.disk("Armour plate bolt", (bx, y_aft + .046, bz), .0060, .006, "alloy", 6, (0, 1, 0))
-    # Contoured dark leather headrest cushion behind pilot head
-    c.box("Pilot leather headrest", (0.0, y_aft + .068, 1.075), (.186, .054, .106), "leather", .022, smooth=True)
+        hex_bolt(c, "Armour plate bolt", (bx, y_aft + .046, bz), (0, 1, 0), .0048, "alloy")
+    # Sculpted stitched dark leather headrest cushion behind pilot head
+    sculpted_headrest(c, "Pilot leather headrest", 0.0, y_aft + .068, 1.075, .196, .058, .114, "leather", "fastener")
     # Tubular USAAF turnover crash pylon arch behind pilot seat (strictly inside aft canopy ring)
     c.tube("Pilot turnover crash arch", [
         (-0.28, y_aft + .022, 0.94), (-0.32, y_aft + .022, 1.03),
@@ -1358,6 +1347,18 @@ def build_cabin(c: HavocShowcaseCockpit, ext: dict) -> None:
         for yf in (1.22, 1.56, 1.90, 2.24):
             ox = fuselage_outer_x(yf, 0.472, air_bvh)
             c.box("Conduit saddle bracket", (side * (ox - 0.032), yf, 0.472), (.020, .016, .072), "alloy", .002)
+
+    # Red USAAF fire extinguisher clamped along starboard aft wall (IL-2 ref a20g/03)
+    ox_fe = fuselage_outer_x(1.30, 0.785, air_bvh) - 0.084
+    c.rod("Starboard fire extinguisher", (ox_fe, 1.18, 0.785), (ox_fe, 1.41, 0.785), .030, "red", 20)
+    c.disk("Fire extinguisher valve", (ox_fe, 1.425, 0.785), .015, .026, "brass", 16, (0, 1, 0))
+    for fy in (1.23, 1.35):
+        ox_w = fuselage_outer_x(fy, 0.785, air_bvh)
+        # Keep slim horizontal standoff below Z=0.798 so it embeds into inner liner while staying >=16 mm inside curved skin!
+        x_out = ox_w - 0.024
+        x_in = ox_fe - 0.018
+        c.box("Fire extinguisher bracket", ((x_in + x_out) * 0.5, fy, 0.785),
+              (x_out - x_in, .016, .024), "steel", .002)
 
     # Stiffened Zinc Chromate Cockpit Floorboard + Ribbed Rubber Floor Mat (dense mesh for 0 mm contact)
     floor_rings = []
@@ -1656,18 +1657,25 @@ def build_canopy(c: HavocShowcaseCockpit, ext: dict) -> None:
         ("Inner AftCanopyBow", rings[6], bow_prof, False),
     ]
     for b_idx, (name, ring_pts, prof, add_seal) in enumerate(bow_specs):
-        bow_pts = _subdivide_poly(ring_pts, step=0.055)
+        # Smooth-resample canopy arch for curved IL-2 framing (keeps endpoints on glass, hugs within <= 5 mm)
+        bow_smooth = [tuple(v) for v in smooth_path(ring_pts, per_seg=3)]
         cy = ring_pts[0][1]
         ctr = Vector((0.0, cy, 0.72))
-        c.swept_section(name, bow_pts, prof, lambda p, cc=ctr: (cc - p).normalized(),
-                        "frame", split_deg=26.0, flange_mat="flange", flange_edges=(4, 5, 6, 7))
-        shadows.append(c.tube(f"Canopy shadow {b_idx}", bow_pts, .0065, "frame", 2))
+        n_bs = len(bow_smooth)
+        i1, i2 = n_bs // 3, (2 * n_bs) // 3
+        for seg_sfx, s_pts in (("R", bow_smooth[:i1 + 1]), ("Crown", bow_smooth[i1:i2 + 1]), ("L", bow_smooth[i2:])):
+            c.swept_section(f"{name}{seg_sfx}", s_pts, prof, lambda p, cc=ctr: (cc - p).normalized(),
+                            "frame", split_deg=26.0, flange_mat="flange", flange_edges=(4, 5, 6, 7))
+        shadows.append(c.tube(f"Canopy shadow {b_idx}", bow_smooth, .0065, "frame", 2))
+        if b_idx in (0, 1, 2):
+            rivet_frame_strip(c, f"Canopy bow rivet {b_idx}", bow_smooth,
+                              lambda p, cc=ctr: (cc - p).normalized(), step=0.068, offset=0.0175, mat_key="fastener")
         if add_seal:
-            seal_pts = [tuple(Vector(p) + (ctr - Vector(p)).normalized() * 0.0012) for p in bow_pts]
+            seal_pts = [tuple(Vector(p) + (ctr - Vector(p)).normalized() * 0.0012) for p in bow_smooth]
             c.swept_section(f"Bow rubber seal {b_idx}", seal_pts, seal_prof,
                             lambda p, cc=ctr: (cc - p).normalized(), "rubber", split_deg=35.0)
-            for k in range(2, len(bow_pts) - 2, max(2, len(bow_pts) // 7)):
-                p = Vector(bow_pts[k])
+            for k in range(3, len(bow_smooth) - 3, max(3, len(bow_smooth) // 7)):
+                p = Vector(bow_smooth[k])
                 in_n = (ctr - p).normalized()
                 c.screw(tuple(p + in_n * 0.019), .0026, tuple(in_n))
 
@@ -1685,19 +1693,46 @@ def build_canopy(c: HavocShowcaseCockpit, ext: dict) -> None:
             c.swept_section(seg_name, path_pts, rail_prof, lambda _p, d=in_dir: d,
                             "frame", split_deg=26.0, flange_mat="flange", flange_edges=(3, 4, 5, 6))
             shadows.append(c.tube(f"Canopy shadow {seg_name}", path_pts, .0065, "frame", 2))
+            if seg_name.startswith(("Inner HoodFwd", "Inner HoodMid")) and j_idx in (3, 7):
+                rivet_frame_strip(c, f"Canopy rail rivet {seg_name}", path_pts,
+                                  lambda _p, d=in_dir: d, step=0.082, offset=0.0155, mat_key="fastener")
 
-    # Hinged A-20G Overhead Canopy Hatch Latches & Red Emergency Jettison Handle (flush on bows, clear of eye)
-    for side in (-1, 1):
-        p_latch = Vector(rings[5][3 if side > 0 else 7]).lerp(Vector(rings[5][4 if side > 0 else 6]), 0.45)
-        c.box("Canopy hatch latch", (p_latch.x - side * .006, p_latch.y + .010, p_latch.z - .010),
-              (.022, .036, .016), "alloy", .002)
-    p_jet = ws_top_ring[7]
+    # Riveted vertical triangular A-pillar corner gussets bolted flush at upper ArmourPane windscreen corners!
+    for g_name, p_cor, p_across, p_down, side_g in (
+        ("Windscreen gusset L", c_tl, c_tr, c_bl, -1),
+        ("Windscreen gusset R", c_tr, c_tl, c_br, 1),
+    ):
+        pc = Vector((side_g * min(abs(p_cor.x), 0.278), p_cor.y, min(p_cor.z, 1.174)))
+        da = (Vector((p_across.x, p_across.y, min(p_across.z, 1.174))) - pc)
+        db = (p_down - pc)
+        in_n = pane_n
+        corner_gusset(c, g_name, pc, da, db, 0.062, 0.068, in_n,
+                      mat_key="frame", flange_mat="flange", fastener_mat="fastener", inward_shift=0.010)
+
+    # Hinged A-20G Overhead Canopy Hatch Latches mounted flush onto upper windscreen header bow (zero floating gap!)
+    for side, p_end, p_other in ((-1, c_tl, c_tr), (1, c_tr, c_tl)):
+        p_latch = p_end.lerp(p_other, 0.16)
+        p_latch = Vector((p_latch.x, p_latch.y - 0.014, min(p_latch.z - 0.012, 1.168)))
+        overhead_latch_assembly(c, f"Canopy hatch latch {'R' if side > 0 else 'L'}",
+                                p_latch, (-side * 0.30, -0.55, -0.78), (side * 0.85, -0.50, 0.0),
+                                mat_base="steel", mat_handle="alloy", mat_knob="black")
+    p_jet = Vector((max(c_tl.x, -0.272), c_tl.y - 0.008, min(c_tl.z - 0.012, 1.166)))
+    c.box("Canopy release bracket", (p_jet.x + .014, p_jet.y - .046, p_jet.z - .010), (.014, .096, .016), "steel", .002)
     c.tube("Canopy emergency release", [
-        (p_jet[0] + .012, p_jet[1] - .004, p_jet[2] - .014),
-        (p_jet[0] + .024, p_jet[1] - .036, p_jet[2] - .022),
-        (p_jet[0] + .024, p_jet[1] - .084, p_jet[2] - .022),
-        (p_jet[0] + .012, p_jet[1] - .096, p_jet[2] - .014),
+        (p_jet.x + .014, p_jet.y - .004, p_jet.z - .010),
+        (p_jet.x + .026, p_jet.y - .034, p_jet.z - .018),
+        (p_jet.x + .026, p_jet.y - .080, p_jet.z - .018),
+        (p_jet.x + .014, p_jet.y - .090, p_jet.z - .010),
     ], .0050, "red", 3)
+
+    # Extruded side-window hinge knuckles along port & starboard sills (IL-2 ref a20g/03)
+    for side, j_sill in ((-1, 10), (1, 0)):
+        for r_h in (2, 4):
+            ph = Vector(rings[r_h][j_sill]) + Vector((-side * 0.018, 0.0, 0.010))
+            c.box(f"Canopy sill hinge {'R' if side > 0 else 'L'}_{r_h}", tuple(ph), (.018, .042, .018), "frame", .003)
+            c.rod(f"Canopy hinge pin {'R' if side > 0 else 'L'}_{r_h}",
+                  (ph.x - side * .006, ph.y - .022, ph.z + .004),
+                  (ph.x - side * .006, ph.y + .022, ph.z + .004), .0036, "steel", 10)
 
     # 4. Sleek Flush Watertight Inner Canopy Sill Gunwale Ledge & Fuselage Shoulder Transition
     # Narrow horizontal shelf strictly inside CanopyGlass (Z_ledge = cz + 0.003) stepping inward only to
@@ -1724,6 +1759,30 @@ def build_canopy(c: HavocShowcaseCockpit, ext: dict) -> None:
             s_drop.append((side * x_drop, sy, z_bot))
         rows = [s_out, s_mid, s_in, s_drop] if side > 0 else [s_drop, s_in, s_mid, s_out]
         c.skin(f"Canopy sill gunwale skirt {'R' if side > 0 else 'L'}", rows, "paint", thickness=0.005, smooth=True)
+
+        # 3D Diamond-Quilted Acoustic Padded Sidewall Panel flush on the inboard gunwale wall (aft of panel Y <= 1.94!)
+        q_ys = [1.36 + 0.58 * i / 16 for i in range(17)]
+        q_rings = []
+        for qy in q_ys:
+            cx_q, cz_q = canopy_sill_at(qy, rings_ext)
+            z_hi_q = min(cz_q - 0.112, 0.862)
+            z_lo_q = 0.715
+            row_q = []
+            for j in range(11):
+                zq = z_lo_q + (z_hi_q - z_lo_q) * j / 10
+                ox_q = fuselage_outer_x(qy, zq, air_bvh)
+                x_wall = max(0.30, min(cx_q - 0.130, ox_q - 0.032))
+                row_q.append(_clamp_inside_skin(side * x_wall, qy, zq, air_bvh, margin=0.030))
+            q_rings.append(row_q)
+        quilted_diamond_panel(
+            c, f"Quilted sidewall pad {'R' if side > 0 else 'L'}", q_rings,
+            mat_key="quilt", fastener_mat="fastener", amp=0.0040, freq_u=6.0, freq_v=2.2,
+            inward_sign=-side,
+        )
+        # Riveted aluminum trim rail capping the quilted sidewall pad cleanly inside skin
+        trim_pts = [(q_rings[i][-1][0] - side * 0.004, q_rings[i][-1][1], q_rings[i][-1][2] - 0.002)
+                    for i in range(0, len(q_rings), 3)]
+        c.tube(f"Sidewall quilt trim rail {'R' if side > 0 else 'L'}", trim_pts, .0036, "frame", 2)
 
         # Padded dark rubber canopy sill coaming rail hugging CanopyGlass sill (<= 4.5 mm clearance)
         pad_pts = []
@@ -1778,11 +1837,23 @@ def build_panel(c: HavocShowcaseCockpit, ext: dict) -> None:
     c.box("Lower angled sub-panel", (0.0, PANEL_Y + .016, 0.608), (.800, .022, .104),
           "frame", .004, rotation=(math.radians(-12.0), 0, 0))
 
-    # Rolled dark leather glare-shield brow hugging upper panel crown (strictly inside fuselage crown)
-    brow_pts = [(-0.180, 0.916), (-0.090, 0.936), (0.0, 0.946), (0.090, 0.936), (0.180, 0.916)]
-    c.tube("Glare shield leather brow", [(x, PANEL_Y - .009, z + .002) for x, z in brow_pts], .0080, "leather", 4)
+    # Plump stitched leather glare-shield crash roll hugging upper panel crown (strictly below fuselage crown!)
+    brow_pts = [(-0.175, PANEL_Y - .011, 0.912), (-0.088, PANEL_Y - .013, 0.930),
+                (0.0, PANEL_Y - .014, 0.938), (0.088, PANEL_Y - .013, 0.930),
+                (0.175, PANEL_Y - .011, 0.912)]
+    padded_roll(c, "Glare shield leather brow", brow_pts, w=0.0100, h=0.0080,
+                up_fn=lambda _p: (0.0, -0.82, 0.57), mat_key="leather", seam_mat="black",
+                stitch_pitch=0.013, per_seg=5)
 
-    # Panel support gussets tying main board solidly to sidewalls
+    # Sculpted tapered sheet-metal panel fairing webs with flanged lightening holes tying board to consoles
+    for side_g, stag in ((-1, "L"), (1, "R")):
+        fairing_gusset_web(
+            c, f"Panel side fairing web {stag}",
+            (side_g * 0.365, PANEL_Y + .004, 0.725), (side_g * 0.318, 2.040, 0.695),
+            (side_g * 0.318, 2.040, 0.560), (side_g * 0.388, PANEL_Y + .012, 0.565),
+            thickness=0.006, mat_key="paint", flange_mat="frame", fastener_mat="fastener",
+            holes=2, rivets=4, face_hint=(-side_g, -0.3, 0),
+        )
     for sx in (-0.388, 0.388):
         c.box("Panel side support gusset", (sx, PANEL_Y + .062, 0.680), (.038, .088, .092), "zinc_chromate", .005)
         for sz in (0.675, 0.725):
@@ -1891,80 +1962,23 @@ def build_panel(c: HavocShowcaseCockpit, ext: dict) -> None:
         if k in (0, 3):
             c.disk("Feather button", (sx, PANEL_Y - .015, 0.594), .0075, .010, "red", 14)
 
-    # 6. Dead-Center N-3B / N-6 USAAF Optical Reflector Gunsight (X=0.0, Y=2.045, Z_center=1.120 -> 0.00 mm offset!)
-    sx = 0.0
-    sy = 2.045
-    sz = PILOT_EYE[2]  # 1.120
-    # Base bracket seated cleanly inside fuselage deck (Z=0.946), with twin pedestal legs rising into
-    # the optical body inside intrusion_box (Z >= 1.022)!
-    c.box("N-3B sight base plate", (sx, 2.115, 0.948), (.092, .100, .016), "frame", .004)
-    for bx in (-0.032, 0.032):
-        for by in (2.080, 2.150):
-            c.disk("Sight base bolt", (bx, by, 0.957), .0038, .005, "alloy", 6, (0, 0, 1))
-    for side in (-1, 1):
-        c.tube("N-3B pedestal bracket", [
-            (side * 0.026, 2.125, 0.950),
-            (side * 0.024, 2.082, 1.024),
-            (side * 0.022, sy, 1.052),
-        ], .0085, "frame", 3)
-
-    # Cylindrical/cast N-3B optical body housing + cooling fins + etched placard + dimmer knob + crash pad
-    c.box("N-3B optical casting", (sx, sy, 1.062), (.076, .086, .054), "black", .009)
-    for rz in (1.050, 1.062, 1.074):
-        c.box("N-3B cooling fin", (sx, sy, rz), (.080, .062, .0034), "frame", .0008)
-    c.placard_front("Sight", sx, sy - 0.045, 1.058, 0.060, 0.020)
-    c.box("N-3B forehead crash pad", (sx, sy - 0.043, 1.083), (.080, .020, .018), "leather", .006, smooth=True)
-    c.disk("N-3B rheostat dimmer", (-0.042, sy, 1.062), .0095, .010, "brass", 16, (1, 0, 0))
-    c.disk("N-3B range dial", (0.042, sy, 1.062), .0095, .010, "alloy", 16, (1, 0, 0))
-    coil_pts = [
-        (0.036 + 0.010 * math.cos(k * math.tau / 12), sy + 0.016 + k * 0.004,
-         1.052 - k * 0.0020 + 0.005 * math.sin(k * math.tau / 12))
-        for k in range(12)
-    ]
-    c.tube("N-3B power cable", coil_pts, .0024, "rubber", 3)
-
-    # Collimator bezel & coated optic lens
-    c.disk("Collimator bezel", (sx, sy, 1.090), .024, .008, "alloy", 26, (0, 0, 1))
-    c.disk("Collimator lens", (sx, sy, 1.095), .019, .004, "optic", 22, (0, 0, 1))
-
-    # Crisp ReflectorPane centered dead-on (0.0, 2.045, 1.115) — 0.00 mm lateral & vertical sightline error!
-    rw = 0.044
-    reflector = [
-        (sx - rw, sy - 0.022, sz - 0.030),
-        (sx + rw, sy - 0.022, sz - 0.030),
-        (sx + rw, sy + 0.022, sz + 0.030),
-        (sx - rw, sy + 0.022, sz + 0.030),
-    ]
-    c.pane("ReflectorPane", reflector)
-    glass_mesh = c.live[-1].data
-    bm = bmesh.new()
-    bm.from_mesh(glass_mesh)
-    bmesh.ops.subdivide_edges(bm, edges=list(bm.edges), cuts=3, use_grid_fill=True)
-    bm.to_mesh(glass_mesh)
-    bm.free()
-
-    rn = (Vector(reflector[1]) - Vector(reflector[0])).cross(Vector(reflector[3]) - Vector(reflector[0])).normalized()
-    if rn.y > 0:
-        rn = -rn
-    refl_back = [tuple(Vector(p) - rn * 0.0036) for p in reflector]
-    c.mesh("Reflector polished edge", [*reflector, *refl_back],
-           [(1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], "refl_edge", smooth=False)
-    for side in (-1, 1):
-        px = sx + side * (rw + 0.0025)
-        c.strip("N-3B glass upright", (px, sy - 0.024, sz - 0.032),
-                (px, sy + 0.024, sz + 0.032), .0065, .009, "frame")
-        c.disk("N-3B clamp thumbscrew", (px + side * 0.005, sy, sz), .0045, .0055, "brass", 12, (1, 0, 0))
-    c.rod("N-3B lower cradle bar", reflector[0], reflector[1], .0036, "alloy", 12)
-
-    # Folded tinted sun filter neatly tucked forward below windscreen arch
-    sf_pts = [
-        (sx - 0.038, sy + 0.023, sz + 0.031), (sx + 0.038, sy + 0.023, sz + 0.031),
-        (sx + 0.038, sy + 0.050, sz + 0.022), (sx - 0.038, sy + 0.050, sz + 0.022),
-    ]
-    c.mesh("N-3B sun filter glass", sf_pts, [(0, 1, 2, 3)], "sun_filter", smooth=False)
-    for a, b in ((sf_pts[0], sf_pts[3]), (sf_pts[1], sf_pts[2]), (sf_pts[2], sf_pts[3])):
-        c.strip("N-3B sun filter frame", a, b, .0034, .0034, "frame")
-    c.rod("N-3B sun filter hinge", reflector[3], reflector[2], .0024, "alloy", 10)
+    # 6. Sculpted Dead-Center N-3B / N-6 USAAF Optical Reflector Gunsight (0.00 mm sightline error preserved!)
+    sculpted_reflector_sight(
+        c, "N-3B", 0.0, 2.045, PILOT_EYE[2], base_y=2.115, base_z=0.948,
+        sight_placard="Sight", fastener_mat="fastener", pad_mat="leather",
+        steel_mat="steel", alloy_mat="alloy", frame_mat="frame",
+    )
+    # Pillar-mounted USAAF Magnetic Compass bolted solidly to starboard Armour rebate windscreen post!
+    cx_m, cy_m, cz_m = 0.155, 2.115, 1.072
+    c.rod("Coaming compass mount strut", (0.272, 2.144, 1.050), (cx_m + .018, cy_m + .006, 1.046), .0068, "frame", 12)
+    c.box("Coaming compass bracket", (cx_m, cy_m + .006, 1.044), (.046, .042, .014), "frame", .003)
+    c.box("Coaming compass housing", (cx_m, cy_m, cz_m), (.056, .054, .056), "black", .009)
+    c.tube("Coaming compass guard arch", [
+        (cx_m - 0.032, cy_m, 1.046), (cx_m - 0.032, cy_m, cz_m + 0.031),
+        (cx_m + 0.032, cy_m, cz_m + 0.031), (cx_m + 0.032, cy_m, 1.046),
+    ], .0040, "frame", 3)
+    c.face("Coaming compass card", (cx_m, cy_m - .029, cz_m), .020, "Compass")
+    c.covers.append(c.face("Coaming compass glass", (cx_m, cy_m - .032, cz_m), .019))
 
 
 # ---------------------------------------------------------------------------
@@ -2011,28 +2025,33 @@ def build_consoles(c: HavocShowcaseCockpit, ext: dict) -> None:
     # Cowl-Flap Levers, Landing Gear & Flap Handles, 3-Axis Trim Wheels,
     # Bomb-Bay Door & Salvo Switch Box
     # =========================================================================
-    # 1. Twin Wright R-2600-23 Power Quadrant (Y = 1.84 .. 2.06, X = -0.325..-0.440)
-    c.box("R-2600 quadrant housing", (-0.376, 1.950, 0.718), (.118, .222, .054), "frame", .008)
-    c.box("R-2600 quadrant gate plate", (-0.376, 1.950, 0.746), (.108, .204, .008), "alloy", .002)
+    # 1. Twin Wright R-2600-23 Power Quadrant with stepped gate cheeks & chamfered slot rails
+    gated_quadrant_deck(
+        c, "R-2600 quadrant", -0.376, 1.950, 0.718, .120, .222,
+        [
+            ("Throttle L", -0.346, .168), ("Throttle R", -0.330, .168),
+            ("Prop pitch L", -0.380, .156), ("Prop pitch R", -0.364, .156),
+            ("Mixture L", -0.414, .140), ("Mixture R", -0.398, .140),
+        ],
+        mat_housing="frame", mat_plate="alloy", fastener_mat="fastener", height=0.054,
+    )
 
     # Paired Throttles (black grips w/ red caps), Prop Pitch (blue knobs), Mixture (red knobs)
     for tx, sfx in ((-0.346, "L"), (-0.330, "R")):
-        c.box(f"Throttle slot {sfx}", (tx, 1.950, 0.751), (.008, .168, .006), "black", .0015)
         c.tube(f"Throttle lever {sfx}", [(tx, 1.956, 0.749), (tx, 1.968, 0.796), (tx, 1.986, 0.828)], .0058, "alloy", 3)
         c.rod(f"Throttle grip {sfx}", (tx - 0.0085, 1.986, 0.828), (tx + 0.0085, 1.986, 0.828), .0115, "black", 20)
         c.disk(f"Throttle end cap {sfx}", (tx + 0.0095, 1.986, 0.828), .0054, .005, "red", 14, (1, 0, 0))
     for px, sfx in ((-0.380, "L"), (-0.364, "R")):
-        c.box(f"Prop pitch slot {sfx}", (px, 1.950, 0.751), (.008, .156, .006), "black", .0015)
         c.tube(f"Prop pitch lever {sfx}", [(px, 1.926, 0.749), (px, 1.934, 0.786), (px, 1.946, 0.812)], .0050, "alloy", 3)
         c.knob_sculpted(f"Prop pitch knob {sfx}", px, 1.946, 0.819, .0090, .0090, .0090, "blue")
     for mx, sfx in ((-0.414, "L"), (-0.398, "R")):
-        c.box(f"Mixture slot {sfx}", (mx, 1.950, 0.751), (.008, .140, .006), "black", .0015)
         c.rod(f"Mixture lever {sfx}", (mx, 1.898, 0.749), (mx, 1.906, 0.790), .0042, "steel", 12)
         c.knob_sculpted(f"Mixture knob {sfx}", mx, 1.908, 0.797, .0082, .0082, .0082, "red")
 
-    # Quadrant friction lock wheel + etched placard
-    c.disk("Quadrant friction wheel", (-0.312, 1.950, 0.718), .022, .012, "black", 22, (1, 0, 0))
-    c.disk("Quadrant friction lock nut", (-0.304, 1.950, 0.718), .0080, .006, "brass", 14, (1, 0, 0))
+    # Knurled quadrant friction lock handwheel + etched placard
+    knurled_handwheel(c, "Quadrant friction wheel", (-0.310, 1.950, 0.718), (1, 0, 0),
+                      radius=.022, rim_r=.0048, mat_key="black", teeth=24, spokes=4, spoke_mat="brass",
+                      hub_r=.009, hub_len=.008)
     c.placard_console("Power", -0.378, 1.820, 0.696, 0.088, 0.026, side=-1)
 
     # 2. Cowl-Flap Levers + Landing Gear (wheel grip) & Wing Flap (airfoil grip) Handles (Y = 1.62 .. 1.79)
@@ -2053,15 +2072,25 @@ def build_consoles(c: HavocShowcaseCockpit, ext: dict) -> None:
     c.rod("Wing flap handle", (-0.348, 1.715, 0.732), (-0.348, 1.682, 0.786), .0048, "alloy", 12)
     c.box("Flap handle airfoil grip", (-0.348, 1.680, 0.792), (.026, .024, .008), "black", .003, (0.25, 0, 0))
 
-    # 3. 3-Axis Trim Controls: Large Spoked Elevator Wheel, Rudder Wheel & Aileron Drum (Y = 1.74, inboard wall!)
-    c.box("Trim wheel gearbox", (-0.356, 1.740, 0.636), (.076, .128, .098), "frame", .006)
+    # 3. Knurled Spoked 3-Axis Trim Controls + Left & Center Console Hoses/Conduits
+    c.box("Trim wheel gearbox", (-0.344, 1.740, 0.642), (.084, .128, .104), "frame", .006)
+    c.rod("Trim wheel axle", (-0.352, 1.740, 0.636), (-0.278, 1.740, 0.636), .0072, "steel", 12)
     for wx, wr, wcol, wname in ((-0.302, 0.068, "black", "Elevator"), (-0.282, 0.046, "red", "Rudder")):
-        c.disk(f"{wname} trim hub", (wx - 0.010, 1.740, 0.636), .011, .022, "alloy", 16, (1, 0, 0))
-        tw_pts = [(wx, 1.740 + wr * math.cos(math.tau * i / 36),
-                   0.636 + wr * math.sin(math.tau * i / 36)) for i in range(37)]
-        c.tube(f"{wname} trim wheel", tw_pts, .0075 if wr > 0.05 else .0058, wcol, 3)
-        for idx in (0, 12, 24):
-            c.rod(f"{wname} trim spoke", (wx, 1.740, 0.636), tw_pts[idx], .0042, "alloy", 10)
+        knurled_handwheel(c, f"{wname} trim wheel", (wx, 1.740, 0.636), (1, 0, 0),
+                          radius=wr, rim_r=.0075 if wr > 0.05 else .0058, mat_key=wcol,
+                          teeth=40 if wr > 0.05 else 28, spokes=4, spoke_mat="alloy",
+                          hub_r=.012, hub_len=.012)
+    # Left & center console corrugated flexible air hose + clipped braided wiring looms (IL-2 ref 02)
+    corrugated_hose(c, "Port console defroster hose", [
+        (-0.304, 2.085, 0.560), (-0.304, 1.920, 0.545),
+        (-0.304, 1.720, 0.535), (-0.304, 1.500, 0.550),
+    ], r=.0135, mat_key="rubber", pitch=.011, depth=.20, per_seg=8)
+    cable_loom(c, "Port console braided loom", [
+        (-0.318, 2.070, 0.675), (-0.318, 1.860, 0.668), (-0.318, 1.620, 0.668), (-0.318, 1.420, 0.672),
+    ], strands=4, r=.0025, mat_key="rubber", clip_every=3, clip_mat="alloy")
+    cable_loom(c, "Center tunnel control loom", [
+        (0.058, 2.090, FLOOR_Z + 0.036), (0.058, 1.860, FLOOR_Z + 0.036), (0.058, 1.560, FLOOR_Z + 0.036),
+    ], strands=4, r=.0028, mat_key="rubber", clip_every=3, clip_mat="steel")
     # Horizontal Aileron Trim Crank Wheel on console deck directly aft of gear/flap box
     c.disk("Aileron trim drum", (-0.362, 1.535, 0.708), .030, .016, "black", 24, (0, 0, 1))
     c.disk("Aileron trim boss", (-0.362, 1.535, 0.718), .010, .010, "alloy", 14, (0, 0, 1))
@@ -2124,14 +2153,17 @@ def build_consoles(c: HavocShowcaseCockpit, ext: dict) -> None:
     c.disk("A-12 auto-mix lever boss", (0.336, 1.572, 0.754), .011, .008, "brass", 18, (1, 0, 0))
     c.disk("A-12 emergency bypass knob", (0.332, 1.572, 0.716), .016, .011, "red", 20, (1, 0, 0))
     # Corrugated black rubber oxygen hose draped cleanly aft to sidewall bulkhead clip
-    c.tube("Corrugated oxygen hose", [
+    corrugated_hose(c, "Corrugated oxygen hose", [
         (0.368, 1.560, 0.706),
         (0.352, 1.505, 0.684),
         (0.342, 1.425, 0.692),
         (0.358, 1.345, 0.722),
         (0.416, 1.275, 0.758),
-    ], .0095, "rubber", 4)
+    ], r=.0105, mat_key="rubber", pitch=.009, depth=.18, per_seg=8)
     c.box("Oxygen hose bulkhead clip", (0.464, 1.275, 0.758), (.112, .024, .026), "frame", .003)
+    cable_loom(c, "Starboard console braided loom", [
+        (0.318, 2.060, 0.672), (0.318, 1.820, 0.668), (0.318, 1.540, 0.670),
+    ], strands=3, r=.0024, mat_key="rubber", clip_every=3, clip_mat="alloy")
 
     # 4. Emergency Hydraulic Hand-Pump (Inboard Starboard Console at Y = 1.46 .. 1.54, prominently visible!)
     c.box("Hydraulic pump manifold", (0.354, 1.470, 0.712), (.074, .096, .048), "frame", .006)

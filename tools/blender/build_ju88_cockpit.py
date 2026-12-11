@@ -58,6 +58,21 @@ if not _GEN_MAPS_MODE:
         unregistered_atlas_objects,
     )
     from build_spitfire_cockpit import bake_contact_ao  # noqa: E402
+    from build_bf109_cockpit import (  # noqa: E402
+        bezel_code_ring,
+        cable_loom,
+        corrugated_hose,
+        domed_rivet_row,
+        hex_bolt,
+        knurled_handwheel,
+        lathe,
+        padded_roll,
+        pull_handle,
+        rounded_strut,
+        smooth_path,
+        superellipse,
+        sweep_closed,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -1050,40 +1065,12 @@ class Ju88ShowcaseCockpit:
         action: str | None = None,
         tile: str | None = None,
         flange_mat: str = "frame",
+        code_mat: str | None = None,
     ):
-        tile_key = tile or name
-        self.box(f"{name} flange", (x, y + .003, z), (r * 2.08, .010, r * 2.08),
-                 flange_mat, min(.006, r * .16))
-        profile = [
-            (1.11, .004), (1.11, -.005), (1.07, -.0095), (1.03, -.013),
-            (0.99, -.014), (.91, -.0095), (.87, -.003),
-        ]
-        n = 28
-        verts = [(x + vx, yy, z + vz) for rr, off in profile for vx, yy, vz in self.circle(rr * r, y + off, n)]
-        obj = self.mesh(
-            f"{name} bezel",
-            verts,
-            [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j)
-             for i in range(len(profile) - 1) for j in range(n)],
-            "black",
-            True,
+        build_recessed_bezel(
+            self, name, x, y, z, r, action=action, tile=tile,
+            flange_mat=flange_mat, code_mat=code_mat, screw_mat="zinc",
         )
-        obj.data.materials.append(self.mat["steel"])
-        for poly in list(obj.data.polygons)[2 * n:3 * n]:
-            poly.material_index = 1
-        self.face(f"{name} dial", (x, y - .004, z), .94 * r, tile_key)
-        self.covers.append(self.face(f"{name} glass", (x, y - .015, z), .89 * r))
-        for dx in (-.79, .79):
-            for dz in (-.78, .78):
-                self.screw((x + dx * r, y - .004, z + dz * r), .0019)
-        if action == "horizon":
-            self.live.append(self.face("HorizonBall", (x, y - .008, z), .79 * r))
-        elif action == "card":
-            self.live.append(self.face("DirectionCard", (x, y - .008, z), .78 * r, "Compass"))
-            self.box("Lubber index", (x, y - .012, z + r * .68), (.0022, .003, .009), "ink", .0004)
-        elif action:
-            self.needle("Needle" + name, (x, y - .010, z), .88 * r)
-            self.disk("Pointer boss", (x, y - .012, z), .0034, .0022, "black", 14)
 
     def _assign_cubic_uvs(self, obj: bpy.types.Object) -> None:
         mesh = obj.data
@@ -1217,6 +1204,572 @@ class Ju88ShowcaseCockpit:
 
 
 # ---------------------------------------------------------------------------
+# Phase 3 Glazed-Cabin Polish Helpers (IL-2 reference study, Wave 3 Lane 3B).
+# Shared by Ju 88 A-4, He 111 H-16, A-20G, C-47A, and Ju 52/3m cockpit
+# builders. Every helper builds closed manifolds cleanly anchored to cabin
+# framing so check_cockpit_geometry.py stays at 0 defects.
+# ---------------------------------------------------------------------------
+
+GLAZED_LUFTWAFFE_BEZEL_CODE: dict[str, str] = {
+    "RpmLeft": "red", "RpmRight": "red", "Rpm1": "red", "Rpm2": "red", "Rpm3": "red",
+    "BoostLeft": "red", "BoostRight": "red", "Boost1": "red", "Boost2": "red", "Boost3": "red",
+    "CoolantLeft": "green", "CoolantRight": "green", "Coolant1": "green", "Coolant2": "green", "Coolant3": "green",
+    "OilTempLeft": "oxide", "OilTempRight": "oxide", "OilTemp1": "oxide", "OilTemp2": "oxide", "OilTemp3": "oxide",
+    "Fuel": "yellow", "FuelQty": "yellow", "FuelQtyPort": "yellow", "FuelQtyCenter": "yellow", "FuelQtyStbd": "yellow",
+    "Oxygen": "blue", "StbdOxygen": "blue",
+}
+
+
+def build_recessed_bezel(
+    c,
+    name: str,
+    x: float,
+    y: float,
+    z: float,
+    r: float,
+    action: str | None = None,
+    tile: str | None = None,
+    flange_mat: str = "frame",
+    code_mat: str | None = None,
+    screw_mat: str = "fastener",
+):
+    """Deep 9-step sculpted bezel (10.5 mm recess), optional colour-code ring & 4 visible corner screws."""
+    tile_key = tile or name
+    c.box(f"{name} flange", (x, y + .0032, z), (r * 2.12, .0085, r * 2.12),
+          flange_mat, min(.005, r * .14))
+    profile = [
+        (1.13, .004), (1.13, -.004), (1.10, -.0095), (1.065, -.0128),
+        (1.00, -.0140), (.965, -.0145), (.925, -.0112), (.905, -.0060), (.89, -.002),
+    ]
+    n = 36
+    verts = [(x + vx, yy, z + vz) for rr, off in profile for vx, yy, vz in c.circle(rr * r, y + off, n)]
+    obj = c.mesh(
+        f"{name} bezel",
+        verts,
+        [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j)
+         for i in range(len(profile) - 1) for j in range(n)],
+        "black",
+        True,
+        split_deg=50.0,
+    )
+    obj.data.materials.append(c.mat["steel"])
+    for poly in list(obj.data.polygons)[5 * n:7 * n]:
+        poly.material_index = 1
+    if code_mat and code_mat in c.mat:
+        bezel_code_ring(c, name, x, y - .0134, z, r, code_mat)
+    c.face(f"{name} dial", (x, y - .004, z), .94 * r, tile_key)
+    c.covers.append(c.face(f"{name} glass", (x, y - .0152, z), .89 * r))
+    s_r = min(.0023, max(.0016, r * .062))
+    for dx in (-.855, .855):
+        for dz in (-.855, .855):
+            c.screw((x + dx * r, y - .0028, z + dz * r), s_r, (0, -1, 0), screw_mat)
+    if action == "horizon":
+        c.live.append(c.face("HorizonBall", (x, y - .008, z), .79 * r))
+    elif action == "card":
+        c.live.append(c.face("DirectionCard", (x, y - .008, z), .78 * r, "Compass"))
+        c.box("Lubber index", (x, y - .012, z + r * .68), (.0022, .003, .009), "ink", .0004)
+    elif action:
+        c.needle("Needle" + name, (x, y - .010, z), .88 * r)
+        c.disk("Pointer boss", (x, y - .012, z), min(.0038, r * .11), .0024, "black", 14)
+
+
+def corner_gusset(
+    c,
+    name: str,
+    corner,
+    dir_a,
+    dir_b,
+    leg_a: float,
+    leg_b: float,
+    inward_n,
+    mat_key: str = "frame",
+    flange_mat: str = "flange",
+    fastener_mat: str = "zinc",
+    thickness: float = 0.0045,
+    inward_shift: float = 0.011,
+    add_hole: bool = True,
+):
+    """Riveted triangular sheet-metal glazing corner gusset with flanged lip & optional lightening hole."""
+    o = Vector(corner) + Vector(inward_n).normalized() * inward_shift
+    da = Vector(dir_a).normalized()
+    db = Vector(dir_b).normalized()
+    n = da.cross(db)
+    if n.length_squared < 1e-8:
+        return None
+    n.normalize()
+    if n.dot(Vector(inward_n)) < 0:
+        n = -n
+    p0 = o
+    p1 = o + da * leg_a
+    p2 = o + db * leg_b
+    # Slightly chamfer the outer corner tips for stamped sheet-metal realism
+    p1a = o + da * (leg_a * 0.92) + db * (leg_b * 0.08)
+    p2a = o + db * (leg_b * 0.92) + da * (leg_a * 0.08)
+    poly = [p0, p1, p1a, p2a, p2]
+    m = len(poly)
+    verts = [tuple(p - n * (thickness * 0.5)) for p in poly] + [tuple(p + n * (thickness * 0.5)) for p in poly]
+    faces = [tuple(range(m - 1, -1, -1)), tuple(m + i for i in range(m))]
+    faces += [(i, (i + 1) % m, m + (i + 1) % m, m + i) for i in range(m)]
+    obj = c.mesh(name, verts, faces, mat_key, smooth=False, split_deg=35.0)
+    # Rolled inner flange bead along the hypotenuse
+    c.rod(f"{name} flange bead", tuple(p1a + n * (thickness * 0.55)),
+          tuple(p2a + n * (thickness * 0.55)), .0024, flange_mat, 8)
+    # Hex bolts / rivets along both legs
+    for frac in (0.28, 0.56, 0.82):
+        for dv, leg in ((da, leg_a), (db, leg_b)):
+            bp = o + dv * (leg * frac) + (db if dv is da else da) * 0.009 + n * (thickness * 0.5)
+            c.rivet(f"{name} rivet", tuple(bp), tuple(n), .0020, fastener_mat)
+    # Swaged flanged lightening-hole boss in the triangular web
+    if add_hole and min(leg_a, leg_b) >= 0.055:
+        hc = o + da * (leg_a * 0.30) + db * (leg_b * 0.30) + n * (thickness * 0.5)
+        hr = min(leg_a, leg_b) * 0.145
+        lathe(c, f"{name} hole flange", hc, n, [
+            (hr * 0.72, -.0005), (hr * 1.18, -.0005), (hr * 1.12, .0022), (hr * 0.72, .0022),
+        ], flange_mat, 20, smooth=False)
+        c.disk(f"{name} hole bore", tuple(hc + n * .0006), hr * 0.70, .0016, "black", 18, tuple(n))
+    return obj
+
+
+def rivet_frame_strip(
+    c,
+    name: str,
+    pts,
+    inward_fn,
+    step: float = 0.068,
+    offset: float = 0.0175,
+    radius: float = 0.0018,
+    mat_key: str = "zinc",
+):
+    """Domed rivet row marching along the inner flange face of a glazing bow or mullion."""
+    vecs = [Vector(p) for p in pts]
+    if len(vecs) < 2:
+        return
+    segs = [(vecs[i + 1] - vecs[i]).length for i in range(len(vecs) - 1)]
+    total = sum(segs)
+    if total < step * 1.4:
+        return
+    count = max(2, int(total / step))
+    margin = min(0.032, total * 0.14)
+    acc = [0.0]
+    for s in segs:
+        acc.append(acc[-1] + s)
+    j = 0
+    for k in range(count):
+        d = margin + (total - 2.0 * margin) * k / max(1, count - 1)
+        while j < len(acc) - 2 and acc[j + 1] < d:
+            j += 1
+        f = (d - acc[j]) / max(segs[j], 1e-9)
+        p = vecs[j].lerp(vecs[j + 1], f)
+        in_n = Vector(inward_fn(p)).normalized()
+        c.rivet(name, tuple(p + in_n * offset), tuple(in_n), radius, mat_key)
+
+
+def fairing_gusset_web(
+    c,
+    name: str,
+    p0,
+    p1,
+    p2,
+    p3,
+    thickness: float = 0.006,
+    mat_key: str = "paint",
+    flange_mat: str = "frame",
+    fastener_mat: str = "zinc",
+    holes: int = 2,
+    rivets: int = 5,
+    face_hint=None,
+):
+    """Tapered structural sheet-metal fairing web with rolled flange, swaged lightening holes & rivets."""
+    vs = [Vector(p) for p in (p0, p1, p2, p3)]
+    n = (vs[1] - vs[0]).cross(vs[3] - vs[0])
+    if n.length_squared < 1e-8:
+        return None
+    n.normalize()
+    if face_hint is not None and n.dot(Vector(face_hint)) < 0:
+        n = -n
+    verts = [tuple(v - n * (thickness * 0.5)) for v in vs] + [tuple(v + n * (thickness * 0.5)) for v in vs]
+    faces = [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+    obj = c.mesh(name, verts, faces, mat_key, smooth=False, split_deg=35.0)
+    # Stiffening flange bead along the two side edges (p0->p3 and p1->p2)
+    c.rod(f"{name} flange L", tuple(vs[0] + n * (thickness * 0.45)),
+          tuple(vs[3] + n * (thickness * 0.45)), .0032, flange_mat, 10)
+    c.rod(f"{name} flange R", tuple(vs[1] + n * (thickness * 0.45)),
+          tuple(vs[2] + n * (thickness * 0.45)), .0032, flange_mat, 10)
+    # Domed rivet rows along top (p0->p1) and outer edge
+    if rivets >= 2:
+        for k in range(rivets):
+            t = 0.12 + 0.76 * k / (rivets - 1)
+            pt = vs[0].lerp(vs[1], t) + n * (thickness * 0.5)
+            c.rivet(f"{name} rivet", tuple(pt), tuple(n), .0020, fastener_mat)
+    # Swaged flanged lightening holes distributed along the centerline
+    mid_top = vs[0].lerp(vs[1], 0.5)
+    mid_bot = vs[3].lerp(vs[2], 0.5)
+    span_v = (mid_bot - mid_top).length
+    span_u = min((vs[1] - vs[0]).length, (vs[2] - vs[3]).length)
+    for h_i in range(holes):
+        tf = (h_i + 1) / (holes + 1)
+        hc = mid_top.lerp(mid_bot, tf) + n * (thickness * 0.5)
+        hr = min(span_u * 0.24, span_v / (holes * 2.8 + 0.6), 0.022)
+        if hr >= 0.007:
+            lathe(c, f"{name} hole ring {h_i}", hc, n, [
+                (hr * 0.74, -.0005), (hr * 1.18, -.0005), (hr * 1.12, .0028), (hr * 0.74, .0028),
+            ], flange_mat, 22, smooth=False)
+            c.disk(f"{name} hole bore {h_i}", tuple(hc + n * .0006), hr * 0.72, .0020, "black", 18, tuple(n))
+    return obj
+
+
+def sculpted_overhead_console(
+    c,
+    name: str,
+    cx: float,
+    cy: float,
+    cz: float,
+    w: float,
+    d: float,
+    h: float,
+    top_z_fn,
+    mat_body: str = "frame",
+    mat_face: str = "black",
+    fastener_mat: str = "zinc",
+    n_rivets: int = 8,
+):
+    """Tapered sheet-metal overhead fairing housing with side gussets, lightening holes & rivets."""
+    # Main beveled faceplate housing
+    c.box(f"{name} housing", (cx, cy, cz), (w, d, h), mat_body, .006)
+    c.box(f"{name} faceplate", (cx, cy - d * 0.5 + .001, cz), (w - .016, .007, h - .008), mat_face, .002)
+    # Upper tapered sheet-metal fairing shroud closing the gap up to the canopy arch
+    tz_l = top_z_fn(cx - w * 0.42)
+    tz_c = top_z_fn(cx)
+    tz_r = top_z_fn(cx + w * 0.42)
+    z_bot_sh = cz + h * 0.42
+    if tz_c > z_bot_sh + 0.014:
+        # Front sloped visor fairing panel (tapers slightly aft & up into the arch)
+        y_f0 = cy - d * 0.46
+        y_f1 = cy - d * 0.22
+        y_b0 = cy + d * 0.46
+        y_b1 = cy + d * 0.24
+        xs_bot = [cx - w * 0.48, cx - w * 0.24, cx, cx + w * 0.24, cx + w * 0.48]
+        xs_top = [cx - w * 0.42, cx - w * 0.21, cx, cx + w * 0.21, cx + w * 0.42]
+        row_fb = [(x, y_f0, z_bot_sh) for x in xs_bot]
+        row_ft = [(x, y_f1, max(z_bot_sh + 0.010, top_z_fn(x))) for x in xs_top]
+        row_bb = [(x, y_b0, z_bot_sh) for x in xs_bot]
+        row_bt = [(x, y_b1, max(z_bot_sh + 0.010, top_z_fn(x))) for x in xs_top]
+        c.skin(f"{name} front fairing", [row_fb, row_ft], mat_body, thickness=0.005, smooth=False)
+        c.skin(f"{name} rear fairing", [row_bt, row_bb], mat_body, thickness=0.005, smooth=False)
+        # Side closing cheek gussets with lightening holes
+        for side, sfx, idx_e in ((-1, "L", 0), (1, "R", -1)):
+            fairing_gusset_web(
+                c, f"{name} side cheek {sfx}",
+                row_ft[idx_e], row_bt[idx_e], row_bb[idx_e], row_fb[idx_e],
+                thickness=0.005, mat_key=mat_body, flange_mat="flange" if "flange" in c.mat else "steel",
+                fastener_mat=fastener_mat, holes=1, rivets=3, face_hint=(side, 0, 0),
+            )
+        # Domed rivets across the front fairing lip
+        for k in range(n_rivets):
+            t = 0.08 + 0.84 * k / max(1, n_rivets - 1)
+            rx = (cx - w * 0.45) * (1.0 - t) + (cx + w * 0.45) * t
+            c.rivet(f"{name} brow rivet", (rx, y_f0 - .002, z_bot_sh + .005), (0, -1, .25), .0019, fastener_mat)
+    # Corner hex bolts on faceplate corners
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            c.screw((cx + sx * (w * 0.48 - .004), cy - d * 0.5 - .002, cz + sz * (h * 0.36)),
+                    .0018, (0, -1, 0), fastener_mat)
+
+
+def overhead_latch_assembly(
+    c,
+    name: str,
+    p,
+    inward_n,
+    along_t,
+    mat_base: str = "steel",
+    mat_handle: str = "alloy",
+    mat_knob: str = "black",
+):
+    """Machined overhead glazing latch plate, pivot boss & curved grip handle."""
+    o = Vector(p)
+    n = Vector(inward_n).normalized()
+    t = Vector(along_t).normalized()
+    t = (t - n * t.dot(n)).normalized()
+    u = n.cross(t).normalized()
+    # Flush mounting plate
+    c.rod(f"{name} base bar", tuple(o - t * .022 + n * .003), tuple(o + t * .022 + n * .003), .0055, mat_base, 10)
+    lathe(c, f"{name} pivot boss", o + n * .004, n, [
+        (.002, 0.0), (.0075, 0.0), (.0065, .011), (.002, .011),
+    ], mat_base, 14, smooth=False)
+    # Ergonomic curved latch lever
+    pts = [
+        tuple(o + n * .012),
+        tuple(o + n * .018 + t * .022 + u * .005),
+        tuple(o + n * .022 + t * .050 + u * .008),
+    ]
+    c.tube(f"{name} lever", pts, .0038, mat_handle, 3)
+    c.knob_sculpted(f"{name} grip knob", pts[-1][0], pts[-1][1], pts[-1][2], .0065, .0065, .0065, mat_knob)
+
+
+def sculpted_reflector_sight(
+    c,
+    prefix: str,
+    sx: float,
+    sy: float,
+    sz: float,
+    base_y: float,
+    base_z: float,
+    sight_placard: str = "Sight",
+    fastener_mat: str = "zinc",
+    pad_mat: str = "leather",
+    steel_mat: str = "steel",
+    alloy_mat: str = "alloy",
+    frame_mat: str = "frame",
+):
+    """Sculpted reflector sight mount with rounded casting, stitched forehead pad & slim folded sun-filter.
+
+    Preserves exact ReflectorPane center (sx, sy, sz) for 0.00 mm sightline error.
+    """
+    body_z = sz - 0.038
+    # Flanged base plate + 4 hex bolts seated solidly on panel crown / coaming
+    c.box(f"{prefix} base plate", (sx, base_y, base_z), (.098, .106, .014), frame_mat, .004)
+    for bx in (-0.036, 0.036):
+        for by in (base_y - 0.038, base_y + 0.038):
+            hex_bolt(c, f"{prefix} base bolt", (sx + bx, by, base_z + 0.007), (0, 0, 1), .0034, alloy_mat)
+    # Smooth tapered swept mounting pedestal (closed manifold connecting base to optical casting)
+    ped_path = smooth_path([
+        (sx, base_y + 0.008, base_z + 0.004),
+        (sx, 0.5 * (base_y + sy), 0.5 * (base_z + body_z - 0.010)),
+        (sx, sy + 0.002, body_z - 0.016),
+    ], per_seg=5)
+    sweep_closed(
+        c, f"{prefix} pedestal", ped_path,
+        lambda _i, s: superellipse(0.034 - 0.010 * s, 0.022 - 0.006 * s, 18, 0.45, -(0.022 - 0.006 * s)),
+        lambda _p: (0.0, 1.0, 0.0), frame_mat, smooth=True,
+    )
+    # Rounded superellipsoid optical casting + machined cooling fins
+    cast_path = [(sx, sy - 0.038 + 0.076 * k / 6, body_z) for k in range(7)]
+    sweep_closed(
+        c, f"{prefix} optical casting", cast_path,
+        lambda _i, s: superellipse(0.036 * (0.94 + 0.06 * math.sin(s * math.pi)),
+                                   0.022 * (0.94 + 0.06 * math.sin(s * math.pi)), 22, 0.42, -0.022),
+        lambda _p: (0.0, 0.0, 1.0), "black", smooth=True,
+    )
+    for rz in (body_z - 0.010, body_z, body_z + 0.010):
+        c.box(f"{prefix} cooling fin", (sx, sy, rz), (.076, .056, .0026), frame_mat, .0006)
+    c.placard_front(sight_placard, sx, sy - 0.041, body_z - 0.003, 0.058, 0.018)
+    # Plump stitched leather forehead crash pad
+    padded_roll(
+        c, f"{prefix} forehead pad",
+        [(sx - 0.038, sy - 0.040, body_z + 0.017), (sx, sy - 0.043, body_z + 0.019),
+         (sx + 0.038, sy - 0.040, body_z + 0.017)],
+        w=0.0105, h=0.0085, up_fn=lambda _p: (0.0, -0.6, 0.8),
+        mat_key=pad_mat, seam_mat="black", stitch_pitch=0.009, per_seg=5,
+    )
+    # Knurled dimmer rheostat (left) & range/dive-angle drum (right)
+    knurled_handwheel(c, f"{prefix} dimmer knob", (sx - 0.040, sy, body_z), (1, 0, 0),
+                      radius=.0085, rim_r=.0024, mat_key="brass", teeth=18, spokes=0, hub_r=.007, hub_len=.005)
+    knurled_handwheel(c, f"{prefix} range drum", (sx + 0.041, sy, body_z), (1, 0, 0),
+                      radius=.0100, rim_r=.0026, mat_key=steel_mat, teeth=22, spokes=0, hub_r=.008, hub_len=.006)
+    # Coiled rubber power lead
+    coil_pts = [
+        (sx + 0.036 + 0.009 * math.cos(k * math.tau / 12), sy + 0.016 + k * 0.005,
+         body_z - 0.008 - k * 0.0022 + 0.005 * math.sin(k * math.tau / 12))
+        for k in range(12)
+    ]
+    c.tube(f"{prefix} power cable", coil_pts, .0022, "rubber", 3)
+    # Collimator bezel & coated optic lens
+    lathe(c, f"{prefix} collimator bezel", (sx, sy, body_z + 0.022), (0, 0, 1), [
+        (.018, 0.0), (.025, 0.0), (.024, .006), (.020, .008), (.018, .005),
+    ], steel_mat, 28, smooth=True)
+    c.disk(f"{prefix} collimator lens", (sx, sy, body_z + 0.027), .019, .0035, "optic", 24, (0, 0, 1))
+
+    # Exact ReflectorPane centered dead-on (sx, sy, sz) — 0.00 mm lateral & vertical error!
+    rw = 0.044
+    reflector = [
+        (sx - rw, sy - 0.022, sz - 0.030),
+        (sx + rw, sy - 0.022, sz - 0.030),
+        (sx + rw, sy + 0.022, sz + 0.030),
+        (sx - rw, sy + 0.022, sz + 0.030),
+    ]
+    c.pane("ReflectorPane", reflector)
+    glass_mesh = c.live[-1].data
+    bm = bmesh.new()
+    bm.from_mesh(glass_mesh)
+    bmesh.ops.subdivide_edges(bm, edges=list(bm.edges), cuts=3, use_grid_fill=True)
+    bm.to_mesh(glass_mesh)
+    bm.free()
+
+    rn = (Vector(reflector[1]) - Vector(reflector[0])).cross(Vector(reflector[3]) - Vector(reflector[0])).normalized()
+    if rn.y > 0:
+        rn = -rn
+    refl_back = [tuple(Vector(p) - rn * 0.0032) for p in reflector]
+    c.mesh("Reflector polished edge", [*reflector, *refl_back],
+           [(1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], "refl_edge", smooth=False)
+    # Slim sculpted side prongs with knurled brass clamping thumbscrews
+    for side in (-1, 1):
+        px = sx + side * (rw + 0.0020)
+        rounded_strut(c, f"{prefix} glass upright", (px, sy - 0.023, sz - 0.031),
+                      (px, sy + 0.023, sz + 0.031), .0048, .0070, frame_mat, up=(side, 0, 0))
+        knurled_handwheel(c, f"{prefix} clamp screw", (px + side * 0.0042, sy, sz), (1, 0, 0),
+                          radius=.0042, rim_r=.0014, mat_key="brass", teeth=14, spokes=0, hub_r=.003, hub_len=.003)
+    c.rod(f"{prefix} lower cradle bar", reflector[0], reflector[1], .0030, steel_mat, 12)
+
+    # Slim folded-back tinted sun filter (~9 deg nearly flat forward, 2.0 mm slim frame + 3-knuckle hinge)
+    sf_pts = [
+        (sx - 0.037, sy + 0.023, sz + 0.031), (sx + 0.037, sy + 0.023, sz + 0.031),
+        (sx + 0.037, sy + 0.056, sz + 0.026), (sx - 0.037, sy + 0.056, sz + 0.026),
+    ]
+    c.mesh(f"{prefix} sun filter glass", sf_pts, [(0, 1, 2, 3)], "sun_filter", smooth=False)
+    for a, b in ((sf_pts[0], sf_pts[3]), (sf_pts[1], sf_pts[2]), (sf_pts[2], sf_pts[3])):
+        c.rod(f"{prefix} sun filter frame", a, b, .0016, frame_mat, 8)
+    c.rod(f"{prefix} sun filter hinge", reflector[3], reflector[2], .0018, steel_mat, 10)
+    for kx in (-0.024, 0.0, 0.024):
+        c.disk(f"{prefix} hinge knuckle", (sx + kx, sy + 0.022, sz + 0.030), .0028, .006, alloy_mat, 10, (1, 0, 0))
+
+
+def sculpted_headrest(
+    c,
+    name: str,
+    cx: float,
+    cy: float,
+    cz: float,
+    w: float,
+    d: float,
+    h: float,
+    mat_key: str = "leather",
+    fastener_mat: str = "zinc",
+):
+    """Plump sculpted stitched leather headrest cushion with piped side welts & steel mounting bracket."""
+    pts = [
+        (cx - w * 0.48, cy - d * 0.08, cz),
+        (cx - w * 0.22, cy + d * 0.04, cz + h * 0.04),
+        (cx + w * 0.22, cy + d * 0.04, cz + h * 0.04),
+        (cx + w * 0.48, cy - d * 0.08, cz),
+    ]
+    padded_roll(
+        c, name, pts, w=h * 0.48, h=d * 0.48,
+        up_fn=lambda _p: (0.0, 1.0, 0.0),
+        mat_key=mat_key, seam_mat="black", stitch_pitch=0.012, per_seg=5,
+    )
+    c.box(f"{name} backing plate", (cx, cy - d * 0.42, cz), (w * 0.78, .010, h * 0.72), "frame", .002)
+    for sx in (-1, 1):
+        hex_bolt(c, f"{name} bolt", (cx + sx * w * 0.30, cy - d * 0.47, cz), (0, -1, 0), .0030, fastener_mat)
+
+
+def gated_quadrant_deck(
+    c,
+    name: str,
+    cx: float,
+    cy: float,
+    cz: float,
+    w: float,
+    length: float,
+    slot_specs,
+    mat_housing: str = "frame",
+    mat_plate: str = "steel",
+    fastener_mat: str = "zinc",
+    height: float = 0.052,
+):
+    """Sculpted multi-engine quadrant housing with raised stepped gate cheeks, recessed slots & corner bolts."""
+    c.box(f"{name} housing", (cx, cy, cz), (w, length, height), mat_housing, .008)
+    z_top = cz + height * 0.5
+    c.box(f"{name} gate plate", (cx, cy, z_top + .003), (w - .012, length - .016, .008), mat_plate, .002)
+    # Raised machined side gate cheeks along port & starboard rims
+    for side in (-1, 1):
+        c.box(f"{name} cheek {'R' if side > 0 else 'L'}",
+              (cx + side * (w * 0.5 - .005), cy, z_top + .008), (.008, length - .012, .014), mat_housing, .002)
+    # Corner hex bolts on gate plate
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            hex_bolt(c, f"{name} gate bolt",
+                     (cx + sx * (w * 0.5 - .014), cy + sy * (length * 0.5 - .014), z_top + .007),
+                     (0, 0, 1), .0024, fastener_mat)
+    # Recessed gated slots with narrow raised chamfered divider rails between tracks
+    for s_name, sx, s_len in slot_specs:
+        c.box(f"{s_name} slot", (sx, cy, z_top + .0085), (.0065, s_len, .005), "black", .001)
+        for sd in (-1, 1):
+            c.box(f"{s_name} gate lip", (sx + sd * .0048, cy, z_top + .0088), (.0022, s_len + .006, .0055),
+                  mat_plate, .0006)
+
+
+def quilted_diamond_panel(
+    c,
+    name: str,
+    rings,
+    mat_key: str = "curtain",
+    fastener_mat: str = "fastener",
+    amp: float = 0.0040,
+    freq_u: float = 6.0,
+    freq_v: float = 4.0,
+    inward_sign: float = 1.0,
+):
+    """3D diamond-quilted acoustic sidewall insulation pad over a parametric surface grid."""
+    n_u = len(rings)
+    n_v = len(rings[0])
+    verts = []
+    for i in range(n_u):
+        u = i / max(1, n_u - 1)
+        for j in range(n_v):
+            v = j / max(1, n_v - 1)
+            p = Vector(rings[i][j])
+            p_u = Vector(rings[min(n_u - 1, i + 1)][j]) - Vector(rings[max(0, i - 1)][j])
+            p_v = Vector(rings[i][min(n_v - 1, j + 1)]) - Vector(rings[i][max(0, j - 1)])
+            nrm = p_u.cross(p_v)
+            if nrm.length_squared > 1e-10:
+                nrm.normalize()
+                if nrm.x * inward_sign < 0:
+                    nrm = -nrm
+            else:
+                nrm = Vector((inward_sign, 0.0, 0.0))
+            # Edge taper so the perimeter lies flat against the wall with zero gap
+            edge = min(1.0, 6.0 * min(u, 1.0 - u, v, 1.0 - v))
+            # Rotated 45-degree diamond quilt cushion wave
+            du = u * freq_u + v * freq_v
+            dv = u * freq_u - v * freq_v
+            pillow = abs(math.sin(math.pi * du) * math.sin(math.pi * dv)) ** 0.72
+            verts.append(tuple(p + nrm * (amp * pillow * edge)))
+    faces = [
+        (i * n_v + j, i * n_v + j + 1, (i + 1) * n_v + j + 1, (i + 1) * n_v + j)
+        for i in range(n_u - 1) for j in range(n_v - 1)
+    ]
+    obj = c.mesh(name, verts, faces, mat_key, smooth=True, split_deg=48.0)
+    mod = obj.modifiers.new("Quilt pad gauge", "SOLIDIFY")
+    mod.thickness, mod.offset = 0.003, -1.0
+    # Perimeter snap-button fasteners along top & bottom edges
+    for i in range(0, n_u, max(1, n_u // 6)):
+        for j in (0, n_v - 1):
+            c.rivet(f"{name} snap", rings[i][j], (inward_sign, 0.0, 0.0), .0024, fastener_mat)
+    return obj
+
+
+def corrugated_sidewall_sheet(
+    c,
+    name: str,
+    ys,
+    z_lo: float,
+    z_hi_fn,
+    side: int,
+    x_wall_fn,
+    mat_key: str = "wellblech",
+    n_z: int = 33,
+    amp: float = 0.0052,
+):
+    """3D horizontal Junkers Wellblech corrugated sidewall panel strictly inset inside the hull."""
+    rings = []
+    for iz in range(n_z):
+        tz = iz / max(1, n_z - 1)
+        # Sinusoidal horizontal corrugations (~16 crests along height)
+        wave = amp * 0.5 * (1.0 - math.cos(iz * math.pi))
+        row = []
+        for y in ys:
+            zh = z_hi_fn(y)
+            z = z_lo + (zh - z_lo) * tz
+            x_base = x_wall_fn(y, z)
+            # Corrugate strictly INWARD toward cockpit centerline (never outward toward exterior skin!)
+            x_corr = x_base - wave
+            row.append((side * x_corr, y, z))
+        rings.append(row if side > 0 else list(reversed(row)))
+    return c.skin(name, rings, mat_key, thickness=0.003, smooth=True)
+
+
+# ---------------------------------------------------------------------------
 # Watertight RLM 66/02 Kanzel Crew Cabin Tub, Bulkheads, Seats, Junkers Yoke & Pedals
 # ---------------------------------------------------------------------------
 
@@ -1288,8 +1841,8 @@ def build_cabin(c: Ju88ShowcaseCockpit, ext: dict) -> None:
         c.rod("Armour bulkhead lower strut", (PILOT_X + sx, arm_y, 1.12),
               (PILOT_X + sx, y_aft + 0.024, 1.08), .012, "frame", 12)
     for bx, bz in ((PILOT_X - 0.11, 1.84), (PILOT_X + 0.11, 1.84), (PILOT_X - 0.13, 1.60), (PILOT_X + 0.13, 1.60)):
-        c.disk("Armour plate bolt", (bx, arm_y + .020, bz), .0060, .006, "alloy", 6, (0, 1, 0))
-    c.box("Pilot leather headrest", (PILOT_X, arm_y + .046, 1.835), (.172, .054, .098), "leather", .020, smooth=True)
+        hex_bolt(c, "Armour plate bolt", (bx, arm_y + .020, bz), (0, 1, 0), .0048, "alloy")
+    sculpted_headrest(c, "Pilot leather headrest", PILOT_X, arm_y + .046, 1.835, .178, .054, .104, "leather", "zinc")
     # Tubular crash turnover arch behind crew seats (strictly inside Kanzel dome at Y = 1.389!)
     arch_ring = next((r for r in glass_rings if abs(r[0][1] - 1.389) < 0.03), glass_rings[-2])
     ctr_arch = Vector((0.0, arch_ring[0][1], 1.38))
@@ -1458,13 +2011,19 @@ def build_cabin(c: Ju88ShowcaseCockpit, ext: dict) -> None:
             (yx + side * 0.092, hub_y - 0.004, hub_z + 0.114),
         ]
         c.tube(f"Junkers yoke horn {'R' if side > 0 else 'L'}", arm_pts, .0125, "frame", 4)
-        # Black ribbed Bakelite grip sleeve on each horn
+        # Black ribbed Bakelite grip sleeve on each horn + molded finger rings
         grip_pts = [
             (yx + side * 0.116, hub_y - 0.008, hub_z + 0.034),
             (yx + side * 0.115, hub_y - 0.008, hub_z + 0.070),
             (yx + side * 0.102, hub_y - 0.006, hub_z + 0.102),
         ]
         c.tube(f"Junkers yoke grip {'R' if side > 0 else 'L'}", grip_pts, .0160, "black", 4)
+        for gz in (0.044, 0.058, 0.072, 0.086):
+            c.disk(f"Junkers yoke grip rib {'R' if side > 0 else 'L'}",
+                   (yx + side * (0.116 - 0.012 * (gz - 0.034) / 0.068), hub_y - 0.007, hub_z + gz),
+                   .0172, .004, "rubber", 16, (0, 0, 1))
+        c.disk(f"Junkers yoke collar {'R' if side > 0 else 'L'}",
+               (yx + side * 0.095, hub_y - 0.005, hub_z + 0.110), .0145, .008, "alloy", 16, (0, 0, 1))
     # Red dive-pullout / bomb release thumb button on right horn top + yellow radio PTT on left horn
     c.disk("Yoke bomb release button", (yx + 0.092, hub_y - 0.004, hub_z + 0.120), .0085, .012, "red", 16, (0, 0, 1))
     c.disk("Yoke intercom button", (yx - 0.092, hub_y - 0.004, hub_z + 0.120), .0080, .010, "yellow", 16, (0, 0, 1))
@@ -1687,6 +2246,9 @@ def build_canopy(c: Ju88ShowcaseCockpit, ext: dict) -> None:
                 p = Vector(bow_pts[k])
                 in_n = (ctr - p).normalized()
                 c.screw(tuple(p + in_n * 0.019), .0026, tuple(in_n))
+        if idx in (2, ws_top_idx, min(ws_top_idx + 3, len(rings) - 2)):
+            rivet_frame_strip(c, f"Kanzel bow rivet {idx}", bow_pts,
+                              lambda p, cc=ctr: (cc - p).normalized(), step=0.075, offset=0.0168, mat_key="zinc")
 
     # Iconic Ju 88 Kanzel Longitudinal Rails:
     # j=0 (SillR), j=3 (UpperCornerR), j=6 (CenterSpine — 220 mm right of port-seated pilot, signature Ju 88!),
@@ -1713,19 +2275,43 @@ def build_canopy(c: Ju88ShowcaseCockpit, ext: dict) -> None:
             c.swept_section(seg_name, path_pts, rail_prof, lambda _p, d=in_dir: d,
                             "frame", split_deg=26.0, flange_mat="flange", flange_edges=(3, 4, 5, 6))
             shadows.append(c.tube(f"Canopy shadow {seg_name}", path_pts, .0065, "frame", 2))
+            if seg_name.startswith(("Inner Windscreen", "Inner HoodFwd")) and j_idx in (3, 6, 9):
+                rivet_frame_strip(c, f"Kanzel rail rivet {seg_name}", path_pts,
+                                  lambda _p, d=in_dir: d, step=0.085, offset=0.0155, mat_key="zinc")
 
-    # Canopy emergency jettison handle (port upper windscreen arch, anchored solidly into Inner WindscreenArch!)
-    p_jet = rings[ws_top_idx][9]
+    # Riveted triangular Kanzel corner gussets with flanged lightening holes at forward frame junctions
+    arch_r = rings[ws_top_idx]
+    arch_ctr = Vector((0.0, arch_r[0][1], 1.35))
+    for g_name, j_c, j_nb, r_nb in (
+        ("Kanzel gusset arch L", 9, 8, ws_top_idx - 1),
+        ("Kanzel gusset arch R", 3, 4, ws_top_idx - 1),
+        ("Kanzel gusset spine L", 6, 7, ws_top_idx - 1),
+        ("Kanzel gusset spine R", 6, 5, ws_top_idx - 1),
+        ("Kanzel gusset arch aft L", 9, 8, ws_top_idx + 1),
+        ("Kanzel gusset arch aft R", 3, 4, ws_top_idx + 1),
+    ):
+        pc = Vector(arch_r[j_c])
+        da = Vector(arch_r[j_nb]) - pc
+        db = Vector(rings[r_nb][j_c]) - pc
+        in_n = (arch_ctr - pc).normalized()
+        corner_gusset(c, g_name, pc, da, db, 0.088, 0.088, in_n,
+                      mat_key="frame", flange_mat="flange", fastener_mat="zinc", inward_shift=0.011)
+
+    # Canopy emergency jettison handle (port upper windscreen arch, anchored via riveted pivot bracket)
+    p_jet = Vector(rings[ws_top_idx][9])
+    c.box("Canopy jettison bracket", (p_jet.x + .009, p_jet.y - .048, p_jet.z - .012), (.014, .106, .016), "steel", .002)
     c.tube("Canopy jettison handle", [
-        (p_jet[0] + .004, p_jet[1] - .002, p_jet[2] - .008),
-        (p_jet[0] + .024, p_jet[1] - .038, p_jet[2] - .022),
-        (p_jet[0] + .024, p_jet[1] - .088, p_jet[2] - .022),
-        (p_jet[0] + .004, p_jet[1] - .096, p_jet[2] - .008),
+        (p_jet.x + .008, p_jet.y - .004, p_jet.z - .010),
+        (p_jet.x + .026, p_jet.y - .038, p_jet.z - .022),
+        (p_jet.x + .026, p_jet.y - .086, p_jet.z - .022),
+        (p_jet.x + .008, p_jet.y - .096, p_jet.z - .010),
     ], .0050, "red", 3)
     for side, j_idx in ((-1, 9), (1, 3)):
-        p_mid = rings[ws_top_idx + 2][j_idx]
-        c.box("Canopy latch catch", (p_mid[0] - side * .014, p_mid[1], p_mid[2] - .014),
-              (.014, .038, .012), "frame", .002)
+        p_mid = Vector(rings[ws_top_idx + 2][j_idx])
+        in_l = Vector((-side * 0.70, 0.0, -0.71)).normalized()
+        overhead_latch_assembly(c, f"Canopy overhead latch {'R' if side > 0 else 'L'}",
+                                p_mid + in_l * 0.012, in_l, (0.0, -1.0, 0.0),
+                                mat_base="steel", mat_handle="alloy", mat_knob="black")
 
     # 4. Sleek Watertight Inner Canopy Sill Coaming Rail (Y = 3.08 back to 1.185)
     # Tucked strictly 20 mm inside Inner SillL/R and 10 mm above z_sill so 04-canopy-sill is 100% flush,
@@ -1796,15 +2382,43 @@ def build_panel(c: Ju88ShowcaseCockpit, ext: dict) -> None:
     # Lower angled instrument apron under pilot panel (Z in [1.325, 1.448], strictly inside ox(2.61, 1.33) ~0.41)
     c.box("Lower angled sub-panel", (-0.065, PANEL_Y + .018, 1.385), (.540, .022, .112),
           "subpanel", .004, rotation=(math.radians(-12.0), 0, 0))
-    # Rolled dark leather glare-shield brow hugging upper crown of main Gerätebrett & engine sub-panel
-    brow_pts = [(-0.432, 1.720), (-0.340, 1.778), (-0.220, 1.782), (-0.080, 1.778),
-                (0.042, 1.766), (0.225, 1.760), (0.276, 1.718)]
-    c.tube("Glare shield leather brow", [(x, PANEL_Y - .009, z + .003) for x, z in brow_pts], .0095, "leather", 4)
+    # Plump stitched leather glare-shield crash roll hugging upper crown of main Gerätebrett & engine sub-panel
+    brow_pts = [(-0.432, PANEL_Y - .012, 1.722), (-0.340, PANEL_Y - .014, 1.780),
+                (-0.220, PANEL_Y - .014, 1.784), (-0.080, PANEL_Y - .014, 1.780),
+                (0.042, PANEL_Y - .012, 1.768), (0.225, PANEL_Y - .010, 1.762),
+                (0.276, PANEL_Y - .009, 1.720)]
+    padded_roll(c, "Glare shield leather brow", brow_pts, w=0.0155, h=0.0130,
+                up_fn=lambda _p: (0.0, -0.35, 0.94), mat_key="leather", seam_mat="black",
+                stitch_pitch=0.015, per_seg=5)
 
-    # Panel support stanchions tying main board solidly down to floor pan (inboard of fuselage taper)
-    c.rod("Panel port support strut", (-0.310, PANEL_Y + .020, 1.445), (-0.350, PANEL_Y + .020, FLOOR_Z + 0.015), .012, "frame", 12)
-    c.rod("Panel center support strut", (0.035, PANEL_Y + .020, 1.445), (0.035, PANEL_Y + .020, FLOOR_Z + 0.015), .012, "frame", 12)
-    c.rod("Panel starboard support strut", (0.220, PANEL_Y + .020, 1.445), (0.220, PANEL_Y + .020, FLOOR_Z + 0.015), .012, "frame", 12)
+    # Sculpted tapered RLM 66 sheet-metal under-panel fairing webs with flanged lightening holes
+    # (replaces the bare vertical poles so the Gerätebrett integrates solidly into the Kanzel structure!)
+    fairing_gusset_web(
+        c, "Panel port stanchion web",
+        (-0.325, PANEL_Y + .018, 1.445), (-0.270, PANEL_Y + .018, 1.445),
+        (-0.305, PANEL_Y + .018, FLOOR_Z + 0.015), (-0.365, PANEL_Y + .018, FLOOR_Z + 0.015),
+        thickness=0.009, mat_key="paint", flange_mat="frame", fastener_mat="zinc",
+        holes=3, rivets=4, face_hint=(0, -1, 0),
+    )
+    fairing_gusset_web(
+        c, "Panel center stanchion web",
+        (0.015, PANEL_Y + .018, 1.445), (0.068, PANEL_Y + .018, 1.445),
+        (0.062, PANEL_Y + .018, FLOOR_Z + 0.015), (0.020, PANEL_Y + .018, FLOOR_Z + 0.015),
+        thickness=0.009, mat_key="paint", flange_mat="frame", fastener_mat="zinc",
+        holes=3, rivets=4, face_hint=(0, -1, 0),
+    )
+    fairing_gusset_web(
+        c, "Panel starboard stanchion web",
+        (0.195, PANEL_Y + .018, 1.445), (0.258, PANEL_Y + .018, 1.445),
+        (0.245, PANEL_Y + .018, FLOOR_Z + 0.015), (0.200, PANEL_Y + .018, FLOOR_Z + 0.015),
+        thickness=0.009, mat_key="paint", flange_mat="frame", fastener_mat="zinc",
+        holes=3, rivets=4, face_hint=(0, -1, 0),
+    )
+    # Clipped multi-strand braided cable looms along port console deck & up behind Gerätebrett
+    cable_loom(c, "Under-panel braided loom", [
+        (-0.220, PANEL_Y + .022, 1.440), (-0.255, 2.530, 1.310),
+        (-0.338, 2.380, 1.265), (-0.348, 2.160, 1.262), (-0.355, 1.920, 1.262),
+    ], strands=4, r=.0026, mat_key="rubber", clip_every=3, clip_mat="steel")
 
     # 2. Shock-Mounted Blind-Flying Sub-Panel (Geräteträger, directly in front of PILOT_X = -0.215)
     blind_outline = [
@@ -1825,12 +2439,12 @@ def build_panel(c: Ju88ShowcaseCockpit, ext: dict) -> None:
     # Top row: Fahrtmesser (-0.320), Wendehorizont (-0.216), Variometer (-0.112)
     # Bottom row: Höhenmesser (-0.320), Führer-Tochterkompaß (-0.216), Wendezeiger (-0.112)
     blind_dials = (
-        ("Airspeed", -0.320, 1.706, 0.038, "needle", "oxide"),
-        ("Horizon", -0.216, 1.708, 0.042, "horizon", "frame"),
-        ("Climb", -0.112, 1.706, 0.036, "needle", "frame"),
-        ("Altitude", -0.320, 1.602, 0.038, None, "oxide"),
-        ("Direction", -0.216, 1.602, 0.040, "card", "frame"),
-        ("TurnSlip", -0.112, 1.602, 0.036, None, "frame"),
+        ("Airspeed", -0.320, 1.706, 0.038, "needle", "black"),
+        ("Horizon", -0.216, 1.708, 0.042, "horizon", "black"),
+        ("Climb", -0.112, 1.706, 0.036, "needle", "black"),
+        ("Altitude", -0.320, 1.602, 0.038, None, "black"),
+        ("Direction", -0.216, 1.602, 0.040, "card", "black"),
+        ("TurnSlip", -0.112, 1.602, 0.036, None, "black"),
     )
     for name, ix, iz, ir, action, fmat in blind_dials:
         c.instrument(name, ix, BLIND_Y - .003, iz, ir, action, flange_mat=fmat)
@@ -1863,7 +2477,8 @@ def build_panel(c: Ju88ShowcaseCockpit, ext: dict) -> None:
         ("Oxygen", 0.234, 1.516, 0.025, None, "Oxygen", "blue"),
     )
     for name, ix, iz, ir, action, tile_key, fmat in engine_dials:
-        c.instrument(name, ix, PANEL_Y + .001, iz, ir, action, tile=tile_key, flange_mat=fmat)
+        c.instrument(name, ix, PANEL_Y + .001, iz, ir, action, tile=tile_key,
+                     flange_mat="black", code_mat=GLAZED_LUFTWAFFE_BEZEL_CODE.get(name))
 
     # 4. Fahrwerk (Undercarriage) Live Indicator Box (Port lower-outboard, X=-0.376, Z=1.488)
     c.box("Fahrwerk indicator box", (-0.376, PANEL_Y - .014, 1.488), (.106, .028, .054), "frame", .004)
@@ -1901,97 +2516,46 @@ def build_panel(c: Ju88ShowcaseCockpit, ext: dict) -> None:
         c.disk("Magneto rotary knob", (mx, PANEL_Y - .032, 1.372), .010, .016, "red", 18)
         c.box("Magneto rotary bar", (mx, PANEL_Y - .041, 1.372), (.022, .008, .006), "black", .0015)
 
-    # 8. Overhead Compass & Warning Strip suspended cleanly under Inner WindscreenArch (Y = 2.444, Z = 1.985)
-    # Iconic Ju 88 overhead instrument bar strictly inside curved Kanzel arch (glass_z >= 2.065 at |x| <= 0.19)!
+    # 8. Sculpted Tapered Overhead BZA / Switch Fairing & Compass Bracket under Inner WindscreenArch
     ws_arch = next((r for r in glass_rings if r[len(r) // 2][2] >= 2.075), glass_rings[5])
     oh_y = ws_arch[6][1]
     oh_z = 1.985
-    c.box("Overhead warning bar", (-0.065, oh_y, oh_z), (.250, .044, .038), "frame", .006)
-    for ox_b, top_z in ((-0.165, 2.056), (0.035, 2.068)):
-        c.rod("Overhead bar bracket", (ox_b, oh_y, oh_z + 0.016), (ox_b, oh_y, top_z), .0065, "frame", 10)
-    c.placard_front("DiveBrake", -0.065, oh_y - .023, oh_z + .001, 0.114, 0.024)
-    # Overhead warning lamps (red dive-pullout, amber fuel, green BZA ready) + overhead compass repeater pod
+    def _ju88_arch_z(x_q: float) -> float:
+        # Interpolate inner arch roof height strictly inside WindscreenArch glazing
+        best_z = 2.064 - 0.14 * (x_q * x_q)
+        return min(2.066, best_z)
+    sculpted_overhead_console(
+        c, "Overhead warning bar", -0.065, oh_y, oh_z, .258, .048, .042,
+        _ju88_arch_z, mat_body="frame", mat_face="black", fastener_mat="zinc", n_rivets=7,
+    )
+    c.placard_front("DiveBrake", -0.065, oh_y - .025, oh_z + .001, 0.114, 0.024)
+    # Hooded overhead warning lamps + overhead compass repeater in sculpted cast cradle
     for lx, lmat in ((-0.165, "red"), (-0.142, "yellow"), (0.018, "green"), (0.040, "red")):
-        c.disk("Overhead lamp bezel", (lx, oh_y - .023, oh_z - .002), .0085, .006, "steel", 16)
-        c.disk("Overhead lamp lens", (lx, oh_y - .026, oh_z - .002), .0060, .005, lmat, 16)
-    c.box("Overhead compass housing", (0.110, oh_y, oh_z - 0.008), (.076, .052, .058), "black", .008)
-    c.rod("Overhead compass bracket", (0.110, oh_y, oh_z + 0.018), (0.110, oh_y, 2.062), .0065, "frame", 10)
+        c.disk("Overhead lamp bezel", (lx, oh_y - .025, oh_z - .002), .0088, .007, "steel", 16)
+        c.disk("Overhead lamp lens", (lx, oh_y - .029, oh_z - .002), .0060, .005, lmat, 16)
+    c.box("Overhead compass housing", (0.110, oh_y, oh_z - 0.008), (.076, .052, .058), "black", .010)
+    # Cast U-yoke cradle anchoring overhead compass cleanly up to WindscreenArch
+    c.tube("Overhead compass U-cradle", [
+        (0.072, oh_y, oh_z - 0.008), (0.072, oh_y, oh_z + 0.028),
+        (0.110, oh_y, _ju88_arch_z(0.110) - 0.004),
+        (0.148, oh_y, oh_z + 0.028), (0.148, oh_y, oh_z - 0.008),
+    ], .0058, "frame", 3)
+    for sx_c in (-1, 1):
+        hex_bolt(c, "Overhead compass pivot", (0.110 + sx_c * 0.040, oh_y, oh_z - 0.008), (sx_c, 0, 0), .0034, "brass")
     c.face("Overhead compass repeater", (0.110, oh_y - .028, oh_z - 0.008), .023, "Compass")
     c.covers.append(c.face("Overhead compass glass", (0.110, oh_y - .031, oh_z - 0.008), .022))
+    # Braided overhead instrument wiring loom running along WindscreenArch from console to port pillar
+    cable_loom(c, "Overhead arch loom", [
+        (-0.185, oh_y + 0.006, oh_z + 0.012), (-0.285, oh_y + 0.004, 2.020),
+        (-0.375, oh_y + 0.002, 1.975), (-0.435, oh_y, 1.880),
+    ], strands=3, r=.0022, mat_key="rubber", clip_every=3, clip_mat="steel")
 
-    # 9. Dead-Center Stuvi 5B / Revi C/12D Dive-Bombing Reflector Sight
-    # Aligned dead-on PILOT_EYE: X = -0.220, Y = 2.525, Z_center = 1.845 -> 0.00 mm lateral & vertical error!
-    sx = PILOT_X
-    sy = 2.525
-    sz = PILOT_EYE[2]  # 1.845
-    c.box("Stuvi 5B base plate", (sx, 2.585, 1.778), (.102, .118, .016), "frame", .004)
-    for bx in (-0.038, 0.038):
-        for by in (2.540, 2.630):
-            c.disk("Stuvi base bolt", (sx + bx, by, 1.787), .0038, .005, "alloy", 6, (0, 0, 1))
-    for side in (-1, 1):
-        c.tube("Stuvi pedestal bracket", [
-            (sx + side * 0.030, 2.600, 1.780),
-            (sx + side * 0.026, 2.562, 1.792),
-            (sx + side * 0.022, sy, 1.802),
-        ], .0085, "frame", 3)
-
-    # Main Stuvi 5B optical casting + cooling fins + placard + knurled dive-angle drum + leather forehead crash pad
-    c.box("Stuvi 5B optical casting", (sx, sy, 1.808), (.076, .086, .044), "black", .008)
-    for rz in (1.798, 1.808, 1.818):
-        c.box("Stuvi 5B cooling fin", (sx, sy, rz), (.080, .064, .0032), "frame", .0008)
-    c.placard_front("Sight", sx, sy - 0.045, 1.804, 0.060, 0.019)
-    c.box("Stuvi forehead crash pad", (sx, sy - 0.043, 1.824), (.080, .020, .015), "leather", .005, smooth=True)
-    c.disk("Stuvi dimmer knob", (sx - 0.042, sy, 1.808), .0095, .010, "brass", 16, (1, 0, 0))
-    c.disk("Stuvi dive angle drum", (sx + 0.042, sy, 1.808), .0105, .012, "steel", 16, (1, 0, 0))
-    coil_pts = [
-        (sx + 0.038 + 0.011 * math.cos(k * math.tau / 12), sy + 0.016 + k * 0.005,
-         1.800 - k * 0.0022 + 0.006 * math.sin(k * math.tau / 12))
-        for k in range(12)
-    ]
-    c.tube("Stuvi power cable", coil_pts, .0024, "rubber", 3)
-
-    # Collimator bezel & coated optic lens
-    c.disk("Collimator bezel", (sx, sy, 1.832), .024, .007, "steel", 26, (0, 0, 1))
-    c.disk("Collimator lens", (sx, sy, 1.836), .019, .004, "optic", 22, (0, 0, 1))
-
-    # Single crisp ReflectorPane centered dead-on (PILOT_X, 2.525, 1.845) — 0.00 mm lateral & vertical error!
-    rw = 0.044
-    reflector = [
-        (sx - rw, sy - 0.022, sz - 0.030),
-        (sx + rw, sy - 0.022, sz - 0.030),
-        (sx + rw, sy + 0.022, sz + 0.030),
-        (sx - rw, sy + 0.022, sz + 0.030),
-    ]
-    c.pane("ReflectorPane", reflector)
-    glass_mesh = c.live[-1].data
-    bm = bmesh.new()
-    bm.from_mesh(glass_mesh)
-    bmesh.ops.subdivide_edges(bm, edges=list(bm.edges), cuts=3, use_grid_fill=True)
-    bm.to_mesh(glass_mesh)
-    bm.free()
-
-    rn = (Vector(reflector[1]) - Vector(reflector[0])).cross(Vector(reflector[3]) - Vector(reflector[0])).normalized()
-    if rn.y > 0:
-        rn = -rn
-    refl_back = [tuple(Vector(p) - rn * 0.0036) for p in reflector]
-    c.mesh("Reflector polished edge", [*reflector, *refl_back],
-           [(1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], "refl_edge", smooth=False)
-    for side in (-1, 1):
-        px = sx + side * (rw + 0.0025)
-        c.strip("Stuvi glass upright", (px, sy - 0.024, sz - 0.032),
-                (px, sy + 0.024, sz + 0.032), .0065, .009, "frame")
-        c.disk("Stuvi clamp thumbscrew", (px + side * 0.005, sy, sz), .0045, .0055, "brass", 12, (1, 0, 0))
-    c.rod("Stuvi lower cradle bar", reflector[0], reflector[1], .0036, "steel", 12)
-
-    # Folded tinted sun filter (Sonnenschutzglas)
-    sf_pts = [
-        (sx - 0.038, sy + 0.023, sz + 0.031), (sx + 0.038, sy + 0.023, sz + 0.031),
-        (sx + 0.038, sy + 0.050, sz + 0.022), (sx - 0.038, sy + 0.050, sz + 0.022),
-    ]
-    c.mesh("Stuvi sun filter glass", sf_pts, [(0, 1, 2, 3)], "sun_filter", smooth=False)
-    for a, b in ((sf_pts[0], sf_pts[3]), (sf_pts[1], sf_pts[2]), (sf_pts[2], sf_pts[3])):
-        c.strip("Stuvi sun filter frame", a, b, .0034, .0034, "frame")
-    c.rod("Stuvi sun filter hinge", reflector[3], reflector[2], .0024, "steel", 10)
+    # 9. Sculpted Stuvi 5B / Revi C/12D Dive-Bombing Reflector Sight (0.00 mm sightline offset preserved!)
+    sculpted_reflector_sight(
+        c, "Stuvi 5B", PILOT_X, 2.525, PILOT_EYE[2], base_y=2.585, base_z=1.778,
+        sight_placard="Sight", fastener_mat="zinc", pad_mat="leather",
+        steel_mat="steel", alloy_mat="alloy", frame_mat="frame",
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -2035,43 +2599,47 @@ def build_consoles(c: Ju88ShowcaseCockpit, ext: dict) -> None:
     # PORT CONSOLE: Twin Jumo 211J Throttle/Prop/Radiator/Dive-Brake Quadrant,
     # Spoked Trim Wheels, Hydraulic Flap/Gear Selector
     # =========================================================================
-    # 1. Twin Jumo 211J Power Quadrant Housing (Y = 2.26 .. 2.52, Z = 1.235 .. 1.375 -> strictly inside ox!)
+    # 1. Twin Jumo 211J Power Quadrant Housing with stepped gate cheeks & chamfered slot rails
     qx = -0.382
-    c.box("Jumo 211J quadrant housing", (qx, 2.385, 1.261), (.106, .250, .052), "frame", .008)
-    c.box("Jumo 211J quadrant gate plate", (qx, 2.385, 1.288), (.096, .232, .008), "steel", .002)
+    gated_quadrant_deck(
+        c, "Jumo 211J quadrant", qx, 2.385, 1.261, .108, .250,
+        [
+            ("Throttle L", -0.352, .182), ("Throttle R", -0.336, .182),
+            ("Prop pitch L", -0.382, .164), ("Prop pitch R", -0.368, .164),
+            ("Radiator L", -0.410, .142), ("Radiator R", -0.398, .142),
+        ],
+        mat_housing="frame", mat_plate="steel", fastener_mat="zinc", height=0.052,
+    )
 
     # Paired Throttles, Prop Pitch, Radiator & Dive-Brake levers (strictly inside ox ~0.42..0.48!)
     for tx, sfx in ((-0.352, "L"), (-0.336, "R")):
-        c.box(f"Throttle slot {sfx}", (tx, 2.385, 1.293), (.008, .182, .006), "black", .0015)
         c.tube(f"Throttle lever {sfx}", [(tx, 2.390, 1.291), (tx, 2.400, 1.335), (tx, 2.418, 1.368)], .0056, "steel", 3)
         c.rod(f"Throttle grip {sfx}", (tx - 0.008, 2.418, 1.368), (tx + 0.008, 2.418, 1.368), .0110, "black", 20)
         c.disk(f"Throttle end cap {sfx}", (tx + 0.009, 2.418, 1.368), .0052, .005, "red", 14, (1, 0, 0))
     for px, sfx in ((-0.382, "L"), (-0.368, "R")):
-        c.box(f"Prop pitch slot {sfx}", (px, 2.385, 1.293), (.008, .164, .006), "black", .0015)
         c.tube(f"Prop pitch lever {sfx}", [(px, 2.360, 1.291), (px, 2.366, 1.329), (px, 2.378, 1.353)], .0048, "alloy", 3)
         c.knob_sculpted(f"Prop pitch knob {sfx}", px, 2.378, 1.359, .0085, .0085, .0085, "yellow")
     for mx, sfx in ((-0.410, "L"), (-0.398, "R")):
-        c.box(f"Radiator slot {sfx}", (mx, 2.385, 1.293), (.008, .142, .006), "black", .0015)
         c.rod(f"Radiator lever {sfx}", (mx, 2.334, 1.291), (mx, 2.340, 1.333), .0038, "steel", 12)
         c.knob_sculpted(f"Radiator knob {sfx}", mx, 2.342, 1.339, .0075, .0075, .0075, "red")
     # Dedicated red Sturzflugbremse (Dive-Brake) pull lever at front inboard corner of quadrant
     c.rod("Dive brake quadrant lever", (-0.334, 2.472, 1.290), (-0.334, 2.490, 1.352), .0045, "red", 12)
     c.knob_sculpted("Dive brake quadrant grip", -0.334, 2.492, 1.359, .0095, .0110, .0095, "red")
 
-    # Friction lock wheel + German power placard
-    c.disk("Quadrant friction wheel", (-0.326, 2.385, 1.261), .020, .012, "black", 22, (1, 0, 0))
-    c.disk("Quadrant friction nut", (-0.319, 2.385, 1.261), .0075, .006, "brass", 14, (1, 0, 0))
+    # Knurled friction lock handwheel + German power placard
+    knurled_handwheel(c, "Quadrant friction wheel", (-0.324, 2.385, 1.261), (1, 0, 0),
+                      radius=.020, rim_r=.0045, mat_key="black", teeth=24, spokes=4, spoke_mat="brass",
+                      hub_r=.008, hub_len=.008)
     c.placard_console("Power", -0.388, 2.235, 1.241, 0.096, 0.026, side=-1)
 
-    # 2. Spoked Luftwaffe Elevator & Rudder Trim Handwheels (prominently visible in 02-port-controls at Y = 2.13)
-    c.box("Trim wheel gearbox", (-0.382, 2.130, 1.202), (.076, .122, .098), "frame", .006)
+    # 2. Knurled Spoked Luftwaffe Elevator & Rudder Trim Handwheels (Y = 2.13)
+    c.box("Trim wheel gearbox", (-0.368, 2.130, 1.202), (.084, .122, .098), "frame", .006)
+    c.rod("Trim wheel axle", (-0.375, 2.130, 1.202), (-0.304, 2.130, 1.202), .0072, "steel", 12)
     for wx, wr, wcol, wname in ((-0.328, 0.068, "black", "Elevator"), (-0.308, 0.046, "red", "Rudder")):
-        c.disk(f"{wname} trim hub", (wx - 0.010, 2.130, 1.202), .011, .022, "steel", 16, (1, 0, 0))
-        tw_pts = [(wx, 2.130 + wr * math.cos(math.tau * i / 36),
-                   1.202 + wr * math.sin(math.tau * i / 36)) for i in range(37)]
-        c.tube(f"{wname} trim wheel", tw_pts, .0078 if wr > 0.05 else .0060, wcol, 3)
-        for idx in (0, 12, 24):
-            c.rod(f"{wname} trim spoke", (wx, 2.130, 1.202), tw_pts[idx], .0044, "steel", 10)
+        knurled_handwheel(c, f"{wname} trim wheel", (wx, 2.130, 1.202), (1, 0, 0),
+                          radius=wr, rim_r=.0075 if wr > 0.05 else .0058, mat_key=wcol,
+                          teeth=40 if wr > 0.05 else 28, spokes=4, spoke_mat="steel",
+                          hub_r=.012, hub_len=.012)
     c.placard_side("Trim", -0.338, 2.130, 1.286, 0.122, 0.026, normal_x=1.0)
 
     # 3. Port Hydraulic Flap & Undercarriage Selector Box (Landeklappen / Fahrwerk, Y = 1.98)
@@ -2169,14 +2737,17 @@ def build_consoles(c: Ju88ShowcaseCockpit, ext: dict) -> None:
     c.disk("Oxygen flow blinker", (0.445, 1.964, 1.245), .012, .008, "brass", 18, (1, 0, 0))
     c.disk("Oxygen shutoff wheel", (0.441, 1.964, 1.207), .016, .011, "blue", 20, (1, 0, 0))
     ox_clip = fuselage_outer_x(1.660, 1.242, air_bvh) - 0.024
-    c.tube("Corrugated oxygen hose", [
+    corrugated_hose(c, "Corrugated oxygen hose", [
         (0.496, 1.980, 1.215),
         (0.496, 1.930, 1.185),
         (0.515, 1.845, 1.190),
         (0.545, 1.755, 1.215),
         (ox_clip - 0.015, 1.660, 1.242),
-    ], .0095, "rubber", 4)
+    ], r=.0105, mat_key="rubber", pitch=.009, depth=.18, per_seg=8)
     c.box("Oxygen hose clip", (0.5 * (0.525 + ox_clip), 1.660, 1.242), (ox_clip - 0.505, .024, .026), "frame", .003)
+    cable_loom(c, "Starboard console loom", [
+        (0.428, 2.520, 1.225), (0.428, 2.340, 1.200), (0.435, 2.120, 1.195), (0.445, 1.920, 1.195),
+    ], strands=3, r=.0024, mat_key="rubber", clip_every=3, clip_mat="steel")
 
 
 # ---------------------------------------------------------------------------
