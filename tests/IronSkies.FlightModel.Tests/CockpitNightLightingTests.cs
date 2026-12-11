@@ -199,15 +199,43 @@ public class CockpitNightLightingTests
             Assert.InRange(placement.FloodRange, 1.40f, 3.30f);
             Assert.InRange(placement.FloodAttenuation, 0.70f, 1.50f);
             Assert.InRange(placement.FloodEnergyScale, 0.90f, 1.75f);
+
+            // Directional panel-hooded SpotLight3D aim & cone invariants:
+            Assert.True(float.IsFinite(placement.FloodTargetX)
+                && float.IsFinite(placement.FloodTargetY)
+                && float.IsFinite(placement.FloodTargetZ),
+                $"{id} flood target is non-finite");
+            float aimDx = placement.FloodTargetX - placement.FloodX;
+            float aimDy = placement.FloodTargetY - placement.FloodY;
+            float aimDz = placement.FloodTargetZ - placement.FloodZ;
+            float aimLen = MathF.Sqrt(aimDx * aimDx + aimDy * aimDy + aimDz * aimDz);
+            Assert.InRange(aimLen, 0.25f, 1.25f);
+            // Aim strictly downward (-Y) and forward (-Z) onto the instrument panel & lower pedestal
+            // so upper windscreen arches and canopy mullions stay naturally dark at night.
+            Assert.True(aimDy < -0.15f, $"{id} flood spot must aim downward onto panel (dy={aimDy:F3})");
+            Assert.True(aimDz < -0.25f, $"{id} flood spot must aim forward onto panel (dz={aimDz:F3})");
+            float pitchDeg = MathF.Atan2(aimDy, -aimDz) * (180.0f / MathF.PI);
+            Assert.InRange(pitchDeg, -52.0f, -24.0f);
+            Assert.InRange(placement.FloodSpotAngleDeg, 54.0f, 64.0f);
+            Assert.InRange(placement.FloodSpotAttenuation, 1.50f, 1.80f);
         }
 
-        // Verify side-by-side multi-engine / bomber flight decks get widened 2.4-3.2 m radii
+        // Verify side-by-side multi-engine / bomber flight decks get widened 2.4-3.2 m radii and wider cones
         foreach (string id in wideMultiEngine)
         {
             (float ex, float ey, float ez) = SpitfireCockpitMotionModel.GetHeroPilotEyeDatum(id);
             var placement = SpitfireCockpitMotionModel.ComputeLightPlacement(id, ex, ey, ez);
             Assert.InRange(placement.BounceRange, 2.40f, 3.20f);
             Assert.InRange(placement.FloodRange, 2.40f, 3.20f);
+            Assert.InRange(placement.FloodSpotAngleDeg, 60.0f, 64.0f);
+        }
+
+        // Verify single-seat fighters keep tighter panel-hooded cones (54-58 deg)
+        foreach (string id in new[] { "spitfire-mk9", "bf109-g6", "p47d-25", "tempest-v", "p51d-25" })
+        {
+            (float ex, float ey, float ez) = SpitfireCockpitMotionModel.GetHeroPilotEyeDatum(id);
+            var placement = SpitfireCockpitMotionModel.ComputeLightPlacement(id, ex, ey, ez);
+            Assert.InRange(placement.FloodSpotAngleDeg, 54.0f, 58.0f);
         }
 
         // Verify Spitfire Mk IX midday bounce placement stays bit-identical
@@ -224,6 +252,20 @@ public class CockpitNightLightingTests
     {
         var profile = SpitfireCockpitMotionModel.GetNightLightingProfile("lancaster-b1");
         var dayBounce = new SpitfireCockpitMotionModel.NightRgb(0.87f, 0.91f, 0.99f);
+
+        foreach (float badVal in new[] { float.NaN, float.PositiveInfinity, float.NegativeInfinity })
+        {
+            var placement = SpitfireCockpitMotionModel.ComputeLightPlacement("c47", badVal, badVal, badVal);
+            Assert.True(float.IsFinite(placement.BounceX) && float.IsFinite(placement.BounceY) && float.IsFinite(placement.BounceZ));
+            Assert.True(float.IsFinite(placement.FloodX) && float.IsFinite(placement.FloodY) && float.IsFinite(placement.FloodZ));
+            Assert.True(float.IsFinite(placement.FloodTargetX) && float.IsFinite(placement.FloodTargetY) && float.IsFinite(placement.FloodTargetZ));
+            Assert.InRange(placement.FloodSpotAngleDeg, 54.0f, 64.0f);
+            Assert.InRange(placement.FloodSpotAttenuation, 1.50f, 1.80f);
+            float aimLen = Distance3D(
+                placement.FloodX, placement.FloodY, placement.FloodZ,
+                placement.FloodTargetX, placement.FloodTargetY, placement.FloodTargetZ);
+            Assert.True(float.IsFinite(aimLen) && aimLen > 0.25f);
+        }
 
         foreach (float badElev in new[] { float.NaN, float.PositiveInfinity, float.NegativeInfinity })
         {
@@ -252,6 +294,7 @@ public class CockpitNightLightingTests
         for (int i = 0; i < 1_000; i++)
         {
             _ = SpitfireCockpitMotionModel.EvaluateNightLighting(in profile, -4.0f, dayBounce, 0.20f, 1.08f);
+            _ = SpitfireCockpitMotionModel.ComputeLightPlacement("bf110-g4", 0.0f, 0.905f, -1.040f);
         }
 
         float sink = 0.0f;
@@ -262,8 +305,12 @@ public class CockpitNightLightingTests
             {
                 float elev = 8.0f - (i % 200) * 0.1f;
                 var s = SpitfireCockpitMotionModel.EvaluateNightLighting(in profile, elev, dayBounce, 0.20f, 1.08f);
+                var p = SpitfireCockpitMotionModel.ComputeLightPlacement(
+                    SpitfireCockpitMotionModel.AllFleetAircraftIds[i % SpitfireCockpitMotionModel.AllFleetAircraftIds.Length],
+                    0.0f, 0.72f, 0.05f);
                 sink += s.NightFactor + s.BounceEnergy + s.FloodEnergy
-                    + s.DialLumeEnergy + s.NeedleLumeEnergy + s.HorizonLumeEnergy + s.ReflectorTransparency;
+                    + s.DialLumeEnergy + s.NeedleLumeEnergy + s.HorizonLumeEnergy + s.ReflectorTransparency
+                    + p.FloodTargetY + p.FloodSpotAngleDeg;
             }
         });
 

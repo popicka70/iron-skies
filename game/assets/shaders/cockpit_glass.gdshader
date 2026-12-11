@@ -1,10 +1,28 @@
 shader_type spatial;
 render_mode cull_disabled, shadows_disabled;
 
-uniform vec3 tint : source_color = vec3(0.62, 0.76, 0.68);
+// Shared optical combiner & cockpit glass shader across the 25 non-Spitfire-IX aircraft.
+// Models physical dielectric Schlick Fresnel sky/horizon reflection, thin chamfered
+// green-cyan optical border edge, and translucent warm-amber tungsten collimated reticle
+// with soft optical bloom halo and ~10% rear-surface glass ghost reflection.
+
+uniform vec3 tint : source_color = vec3(0.020, 0.048, 0.040);
+uniform vec3 edge_tint : source_color = vec3(0.035, 0.135, 0.100);
 uniform float opacity = 0.025;
+uniform float env_refl_strength = 0.15;
 uniform bool reflector = false;
 uniform bool gyro_pattern = false;
+// Optional scene sky/sun/night reflection uniforms (safe midday defaults when unset).
+uniform vec3 env_sky_zenith : source_color = vec3(0.15, 0.32, 0.62);
+uniform vec3 env_sky_horizon : source_color = vec3(0.68, 0.76, 0.84);
+uniform vec3 env_solar_horizon : source_color = vec3(0.68, 0.76, 0.84);
+uniform vec3 env_ground_col : source_color = vec3(0.34, 0.34, 0.33);
+uniform vec3 env_sun_dir = vec3(-0.426, 0.669, 0.609);
+uniform vec3 env_sun_color : source_color = vec3(1.0, 0.94, 0.82);
+uniform float env_low_sun = 0.0;
+uniform float env_night = 0.0;
+uniform vec3 env_moon_dir = vec3(0.350, 0.410, -0.842);
+uniform float env_moon_illum = 0.0;
 
 varying vec3 vertex_local;
 varying vec3 eye_local;
@@ -15,39 +33,129 @@ void vertex() {
 }
 
 void fragment() {
-	float fresnel = pow(1.0 - abs(dot(normalize(NORMAL), VIEW)), 4.0);
-	float edge = reflector ? 1.0 - smoothstep(0.006, 0.048, min(min(UV.x, 1.0 - UV.x), min(UV.y, 1.0 - UV.y))) : 0.0;
-	float dirt = smoothstep(0.80, 1.0,
-		sin(vertex_local.x * 440.0 + vertex_local.y * 209.0) * sin(vertex_local.y * 318.0 + vertex_local.z * 524.0));
+	vec3 n = normalize(NORMAL);
+	vec3 v = normalize(VIEW);
+	// Handle double-sided panes cleanly so reflection vector always points outward.
+	vec3 n_face = dot(n, v) >= 0.0 ? n : -n;
+	float ndv = clamp(dot(n_face, v), 0.0, 1.0);
+
+	// Physical dielectric Schlick Fresnel (crown glass / Perspex IOR ~ 1.50 -> F0 = 0.04).
+	float fresnel = 0.04 + 0.96 * pow(1.0 - ndv, 4.2);
+
+	// Analytic world-space sky/horizon/ground reflection tint.
+	vec3 refl_view = reflect(-v, n_face);
+	vec3 refl_world = normalize((INV_VIEW_MATRIX * vec4(refl_view, 0.0)).xyz);
+	float elev = refl_world.y;
+	vec3 sky_zenith = vec3(0.24, 0.44, 0.78);
+	vec3 sky_horizon = vec3(0.76, 0.83, 0.90);
+	vec3 ground_col = vec3(0.18, 0.21, 0.19);
+	vec3 horiz_glint_col = vec3(0.88, 0.92, 0.98);
+	float sun_glint = 0.0;
+	float moon_glint = 0.0;
+	if (env_low_sun > 0.001 || env_night > 0.001) {
+		float atmo_blend = max(env_low_sun, env_night);
+		vec3 sun_n = normalize(env_sun_dir);
+		vec2 rh = refl_world.xz;
+		vec2 sh = sun_n.xz;
+		float rl = length(rh);
+		float sl = length(sh);
+		float cos_az = (rl > 1e-4 && sl > 1e-4) ? dot(rh / rl, sh / sl) : 0.0;
+		float solar_az = smoothstep(-0.35, 0.90, cos_az);
+		float horizon_gain = mix(1.48, 0.62, env_night);
+		float zenith_gain = mix(1.55, 0.68, env_night);
+		float ground_gain = mix(0.78, 0.50, env_night);
+		float glint_gain = mix(1.65, 0.45, env_night);
+		vec3 warm_horizon = mix(env_sky_horizon, env_solar_horizon, solar_az * 0.85) * horizon_gain;
+		sky_zenith = mix(sky_zenith, env_sky_zenith * zenith_gain, atmo_blend);
+		sky_horizon = mix(sky_horizon, warm_horizon, atmo_blend);
+		ground_col = mix(ground_col, env_ground_col * ground_gain, atmo_blend);
+		horiz_glint_col = mix(horiz_glint_col, env_solar_horizon * glint_gain, atmo_blend);
+		float sdot = max(dot(refl_world, sun_n), 0.0);
+		float day_sun_weight = env_low_sun * (1.0 - env_night);
+		sun_glint = (pow(sdot, 36.0) * 0.55 + pow(sdot, 6.0) * 0.18) * day_sun_weight;
+		if (env_night > 0.001 && env_moon_illum > 0.001) {
+			vec3 moon_n = normalize(env_moon_dir);
+			float mdot = max(dot(refl_world, moon_n), 0.0);
+			moon_glint = (pow(mdot, 64.0) * 0.20 + pow(mdot, 12.0) * 0.03) * env_night * env_moon_illum;
+		}
+	}
+	vec3 env_col = elev >= 0.0
+		? mix(sky_horizon, sky_zenith, pow(clamp(elev, 0.0, 1.0), 0.55))
+		: mix(sky_horizon * 0.72, ground_col, pow(clamp(-elev, 0.0, 1.0), 0.45));
+	float horiz_band = exp(-pow(elev / 0.16, 2.0)) * (0.20 + 0.14 * env_low_sun) * mix(1.0, 0.28, env_night);
+	env_col += horiz_glint_col * horiz_band + env_sun_color * sun_glint + vec3(0.76, 0.84, 0.98) * moon_glint;
+
+	// Thin chamfered green-cyan optical border edge (~1.4% UV border, never a thick grey box).
+	float uv_border = min(min(UV.x, 1.0 - UV.x), min(UV.y, 1.0 - UV.y));
+	float edge = reflector ? (1.0 - smoothstep(0.002, 0.014, uv_border)) * 0.42 : 0.0;
+
 	float mark = 0.0;
 	if (reflector) {
-		// Intersect the view ray with an angular pattern, not a texture on the pane.
-		// This fixes the virtual image along the aircraft axis as the eye moves.
+		// Intersect the view ray with an infinity-collimated angular pattern locked to boresight (-Z).
 		vec3 ray = normalize(vertex_local - eye_local);
 		vec2 angular = ray.xy / max(-ray.z, 0.01);
 		float radius = length(angular);
-		float aa = max(fwidth(radius), 0.0004);
-		float ring = 1.0 - smoothstep(0.0008, 0.0008 + aa, abs(radius - 0.024));
-		float cross = (1.0 - smoothstep(0.0007, 0.0007 + aa, min(abs(angular.x), abs(angular.y))))
-			* (1.0 - smoothstep(0.011, 0.013, radius));
+		float aa = max(fwidth(radius), 0.00042);
+
+		// Secondary rear-surface optical combiner glass ghost reflection (~10% intensity).
+		vec2 ang_g = angular + vec2(0.0015, -0.0013);
+		float r_g = length(ang_g);
+
+		float core = 0.0;
+		float halo = 0.0;
+		float ghost = 0.0;
 		if (gyro_pattern) {
-			// A virtual sight-picture pattern only; it does not calculate lead.
+			// K-14A / Mk IIC virtual gyro-ring diamond pattern + central pip.
 			float sector = PI / 3.0;
 			float theta = atan(angular.y, angular.x);
 			theta = mod(theta + sector * 0.5, sector) - sector * 0.5;
 			vec2 local = radius * vec2(cos(theta), sin(theta)) - vec2(0.030, 0.0);
 			float diamond = abs(abs(local.x) + 1.4 * abs(local.y) - 0.0026);
-			mark = max(1.0 - smoothstep(0.00055, 0.00055 + aa, diamond),
-				1.0 - smoothstep(0.0015, 0.0015 + aa, radius));
+			float pip = 1.0 - smoothstep(0.00145, 0.00145 + aa * 1.15, radius);
+			float ring_diamonds = 1.0 - smoothstep(0.00055, 0.00055 + aa, diamond);
+			core = max(ring_diamonds, pip);
+			halo = exp(-pow(length(local) / 0.0046, 2.0)) * 0.16
+				+ exp(-pow(radius / 0.0038, 2.0)) * 0.18;
+
+			float theta_g = atan(ang_g.y, ang_g.x);
+			theta_g = mod(theta_g + sector * 0.5, sector) - sector * 0.5;
+			vec2 local_g = r_g * vec2(cos(theta_g), sin(theta_g)) - vec2(0.030, 0.0);
+			float diamond_g = abs(abs(local_g.x) + 1.4 * abs(local_g.y) - 0.0026);
+			ghost = max(1.0 - smoothstep(0.00085, 0.00085 + aa * 1.3, diamond_g),
+				1.0 - smoothstep(0.0016, 0.0016 + aa * 1.3, r_g)) * 0.10;
 		} else {
-			mark = max(ring, cross);
+			// Classic reflector sight: sighting ring + clean stadia cross + central pip.
+			float ring = 1.0 - smoothstep(0.00078, 0.00078 + aa, abs(radius - 0.024));
+			float cross = (1.0 - smoothstep(0.00068, 0.00068 + aa, min(abs(angular.x), abs(angular.y))))
+				* (1.0 - smoothstep(0.011, 0.013, radius));
+			float pip = 1.0 - smoothstep(0.0013, 0.0013 + aa * 1.1, radius);
+			core = max(max(ring, cross), pip);
+			halo = exp(-pow((radius - 0.024) / 0.0032, 2.0)) * 0.14
+				+ exp(-pow(radius / 0.0036, 2.0)) * 0.18;
+			ghost = (1.0 - smoothstep(0.0010, 0.0010 + aa * 1.4, abs(r_g - 0.024))) * 0.10;
 		}
-		mark *= 1.0 - edge;
+
+		mark = clamp(core + halo + ghost, 0.0, 1.0);
+		// Clip cleanly inside the chamfered physical combiner glass aperture.
+		mark *= 1.0 - smoothstep(0.0, 0.018, 0.018 - uv_border);
 	}
-	ALBEDO = tint;
-	METALLIC = 0.12;
-	ROUGHNESS = 0.20 + dirt * 0.15;
-	SPECULAR = 0.25;
-	EMISSION = vec3(0.90, 0.37, 0.05) * mark;
-	ALPHA = clamp(opacity + 0.13 * fresnel + 0.013 * dirt + 0.22 * edge + mark, 0.0, 1.0);
+
+	ALBEDO = mix(tint, edge_tint, clamp(edge * 1.5, 0.0, 1.0));
+	METALLIC = 0.0;
+	ROUGHNESS = reflector ? 0.022 : 0.040;
+	SPECULAR = reflector ? 0.55 : 0.90;
+	CLEARCOAT = reflector ? 0.30 : 0.85;
+	CLEARCOAT_ROUGHNESS = 0.028;
+
+	if (reflector) {
+		float dawn_dim = mix(1.0, 0.72, env_low_sun) * mix(1.0, 0.72, env_night);
+		float alpha_comb = 0.005 + 0.060 * fresnel + edge * 0.34;
+		// Translucent warm-amber tungsten optical reflection (never an opaque decal sticker).
+		ALPHA = clamp(max(alpha_comb, mark * 0.72 * dawn_dim), 0.0, 0.88);
+		EMISSION = env_col * (env_refl_strength * fresnel)
+			+ vec3(1.55, 0.50, 0.08) * (mark * dawn_dim);
+	} else {
+		ALPHA = clamp(opacity + 0.24 * fresnel, 0.0, 0.42);
+		EMISSION = env_col * (env_refl_strength * mix(0.65, 1.15, clamp(fresnel * 1.4, 0.0, 1.0)));
+	}
 }

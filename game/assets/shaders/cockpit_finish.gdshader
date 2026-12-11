@@ -1,16 +1,47 @@
 shader_type spatial;
 
+// Shared fleet cockpit finish shader (25 non-Spitfire-IX/P-51D aircraft).
+// Smooth continuous multi-octave vnoise patina, geometry-curvature bevel edge wear
+// weighted by UV2.x contact AO exposure, directional brushed metal grain, woven harness
+// relief, and anti-aliased view-space micro-bump without blocky hash cells.
+
 uniform vec3 paint : source_color;
 uniform vec3 wear : source_color;
 uniform float roughness = 0.6;
 uniform float metalness = 0.0;
 uniform float wrinkle = 0.3;
 uniform bool micro_normal = true;
+uniform float grain_scale = 520.0;
+uniform float wear_amount = 0.32;
+uniform float grime_strength = 0.40;
+uniform float brushed = 0.0;
+uniform float weave = 0.0;
 
 varying vec3 local_pos;
 
-float grain(vec3 p) {
-	return fract(sin(dot(mod(p, 289.0), vec3(127.1, 311.7, 74.7))) * 43758.5453);
+float hash3(vec3 p) {
+	p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+	p += dot(p, p.yxz + 33.33);
+	return fract((p.x + p.y) * p.z);
+}
+
+float vnoise(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float n000 = hash3(i + vec3(0.0, 0.0, 0.0));
+	float n100 = hash3(i + vec3(1.0, 0.0, 0.0));
+	float n010 = hash3(i + vec3(0.0, 1.0, 0.0));
+	float n110 = hash3(i + vec3(1.0, 1.0, 0.0));
+	float n001 = hash3(i + vec3(0.0, 0.0, 1.0));
+	float n101 = hash3(i + vec3(1.0, 0.0, 1.0));
+	float n011 = hash3(i + vec3(0.0, 1.0, 1.0));
+	float n111 = hash3(i + vec3(1.0, 1.0, 1.0));
+	float nx00 = mix(n000, n100, f.x);
+	float nx10 = mix(n010, n110, f.x);
+	float nx01 = mix(n001, n101, f.x);
+	float nx11 = mix(n011, n111, f.x);
+	return mix(mix(nx00, nx10, f.y), mix(nx01, nx11, f.y), f.z);
 }
 
 void vertex() {
@@ -18,23 +49,83 @@ void vertex() {
 }
 
 void fragment() {
-	float grime = 1.0 - smoothstep(0.5, 0.92, UV2.x);
-	AO = UV2.x;
+	float ao = mix(0.34, 1.0, smoothstep(0.22, 0.98, UV2.x));
+	float grime = 1.0 - smoothstep(0.42, 0.90, UV2.x);
+	AO = ao;
+	AO_LIGHT_AFFECT = 0.35;
+
+	// Smooth multi-scale organic patina & oil mottle (reusing 3 continuous octaves for low ALU).
+	float macro = vnoise(local_pos * 18.0);
+	float mid = vnoise(local_pos * 112.0 + vec3(3.1, 1.7, 5.4));
+	float oil_mottle = macro * 0.65 + mid * 0.35;
+	float tonal = (oil_mottle - 0.5) * 0.18;
+
+	// Optional fine directional brushed/machined grain on bare steel, brass & alloy.
+	float brush_g = 0.0;
+	if (brushed > 0.01) {
+		float b1 = vnoise(vec3(local_pos.x * 230.0, local_pos.y * 46.0, local_pos.z * 230.0));
+		brush_g = (b1 - 0.5) * brushed;
+	}
+
+	// Anti-aliased smooth micro-pebble (crinkle enamel, leather, vulcanized rubber).
+	vec3 p = local_pos * grain_scale;
+	float pix = max(length(dFdx(p)), length(dFdy(p)));
+	float cov = 1.0 - smoothstep(0.55, 1.65, pix);
+	float fine = cov > 0.02 ? vnoise(p) : 0.5;
+	float pebble = (fine * 0.65 + mid * 0.35) - 0.5;
+
+	// Optional woven canvas relief (harness webbing).
+	float cloth = 0.0;
+	if (weave > 0.01 && cov > 0.02) {
+		float wx = sin(local_pos.x * 1600.0) * sin(local_pos.y * 1600.0 + local_pos.z * 1600.0);
+		cloth = wx * weave * cov;
+	}
+
+	// Geometry-curvature bevel edge wear weighted by UV2.x contact AO exposure:
+	// convex metal folds, frame edges & rubbed levers catch scuffed bare-aluminum highlights.
+	float exposed = smoothstep(0.80, 0.98, ao);
+	float geom_edge = smoothstep(0.045, 0.24, length(fwidth(NORMAL)));
+	float painted_metal = smoothstep(0.08, 0.18, metalness) * (1.0 - smoothstep(0.42, 0.58, metalness));
+	float scuff_fine = mid * 0.55 + fine * 0.45;
+	float scuff_patch = smoothstep(0.38, 0.76, macro);
+	float edge_thresh = mix(0.75, 0.56, max(brushed * 0.60, geom_edge * (0.65 + 0.35 * painted_metal)));
+	float edge_mask = max(exposed * 0.42, geom_edge * exposed * (0.72 + 0.28 * painted_metal));
+	float edge_rub = clamp(
+		smoothstep(edge_thresh, edge_thresh + 0.16, scuff_fine)
+		* (0.35 + 0.65 * scuff_patch) * edge_mask * wear_amount
+		* (1.0 + 0.55 * geom_edge),
+		0.0, 1.0);
+
+	// Recessed contact grease/grime accumulation in corners & screw pockets.
+	float dirt_mask = clamp(grime * (0.68 + 0.48 * oil_mottle) * grime_strength, 0.0, 0.76);
+	vec3 grease_col = vec3(0.055, 0.050, 0.042);
+
+	vec3 base_col = paint * (1.0 + tonal * 0.70 + brush_g * 0.22 - 0.18 * grime
+		+ (wrinkle * pebble * 0.34 + cloth * 0.16) * cov);
+	base_col = mix(base_col, grease_col, dirt_mask * 0.32);
+	ALBEDO = mix(base_col, wear, edge_rub * 0.72);
+
+	// Material-family roughness separation: matte crinkle/leather/rubber vs satin enamel vs
+	// brushed bare metal & scuffed bevel highlights (~0.28 on painted-metal edges).
+	float sheen_breakup = (macro - 0.5) * 0.14 * painted_metal;
+	float rough_base = roughness
+		+ sheen_breakup
+		+ 0.12 * wrinkle * pebble * cov
+		+ 0.11 * (oil_mottle - 0.5)
+		+ 0.14 * brush_g
+		+ 0.08 * dirt_mask;
+	float wear_rough = metalness >= 0.04 ? 0.28 : max(roughness - 0.14, 0.28);
+	ROUGHNESS = clamp(mix(rough_base, wear_rough, edge_rub * 0.80), 0.18, 0.96);
+
+	// Painted metal & structural frames chip to scuffed bare aluminum (~0.78 metallic);
+	// organic/dielectric surfaces (leather, rubber, webbing, Bakelite) stay non-metallic.
+	float met_base = metalness * (1.0 - dirt_mask * 0.65);
+	float wear_met = metalness >= 0.04 ? max(metalness, 0.78) : metalness;
+	METALLIC = clamp(mix(met_base, wear_met, edge_rub * 0.85), 0.0, 0.90);
+	SPECULAR = mix(0.50, 0.62, max(painted_metal, brushed * 0.5));
+
 	if (micro_normal) {
-		vec3 p = local_pos * 620.0;
-		vec3 cell = floor(p);
-		vec3 f = fract(p);
-		float ridge = min(min(f.x, f.y), f.z);
-		float wrinkles = smoothstep(0.0, 0.21, ridge) * (grain(cell) - 0.35);
-		float patches = sin(local_pos.x * 42.0 + local_pos.z * 57.0)
-			* sin(local_pos.y * 68.0 - local_pos.z * 73.0);
-		float chip = smoothstep(0.976, 1.0, grain(floor(local_pos * 390.0))) * smoothstep(0.2, 0.85, patches);
-		float coverage = 1.0 - smoothstep(0.6, 1.5, max(length(dFdx(p)), length(dFdy(p))));
-		ALBEDO = mix(paint * (0.96 + 0.12 * patches - 0.26 * grime + wrinkle * wrinkles * coverage), wear, chip * coverage);
-		ROUGHNESS = clamp(roughness + 0.12 * wrinkles * coverage - 0.16 * chip * coverage, 0.2, 1.0);
-		METALLIC = mix(metalness, 0.65, chip * coverage);
-		// Derive the normal in view space, so it remains stable across atlas seams.
-		float relief = 0.00023 * wrinkle * wrinkles * coverage;
+		float relief = (0.00018 * wrinkle * pebble + 0.00014 * cloth + 0.00009 * brush_g) * cov;
 		vec3 a = dFdx(VERTEX);
 		vec3 b = dFdy(VERTEX);
 		vec3 n = normalize(NORMAL);
@@ -43,13 +134,5 @@ void fragment() {
 			vec3 gradient = (cross(b, n) * dFdx(relief) + cross(n, a) * dFdy(relief)) / det;
 			NORMAL = normalize(n - gradient);
 		}
-	} else {
-		float mottling = sin(dot(local_pos, vec3(42.0, 61.0, 97.0)));
-		float particle = grain(floor(local_pos * 390.0));
-		float chip = smoothstep(0.986, 1.0, particle) * smoothstep(0.4, 0.9, mottling);
-		ALBEDO = mix(paint * (0.97 + 0.07 * mottling - 0.26 * grime
-			+ wrinkle * (particle - 0.5) * 0.35), wear, chip);
-		ROUGHNESS = roughness + 0.08 * (particle - 0.5);
-		METALLIC = mix(metalness, 0.58, chip);
 	}
 }

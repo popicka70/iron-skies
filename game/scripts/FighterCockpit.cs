@@ -263,7 +263,7 @@ internal sealed class FighterCockpit
         }
         else
         {
-            SpitfireCockpit.SetFinishes(structure, microNormal: false);
+            SpitfireCockpit.SetFinishes(structure, microNormal: true);
         }
         foreach (string name in ShadowNodes)
         {

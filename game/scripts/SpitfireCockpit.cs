@@ -341,7 +341,7 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         private static readonly StringName HorizonNightEnergyParam = new("night_lume_energy");
 
         private readonly OmniLight3D _bounceLight;
-        private readonly OmniLight3D _floodLight;
+        private readonly SpotLight3D _floodLight;
         private readonly SpitfireCockpitMotionModel.NightRgb _dayBounceColor;
         private readonly float _dayBounceEnergy;
         private readonly float _floodEnergyScale;
@@ -350,11 +350,13 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         private readonly StandardMaterial3D[] _needleMaterials;
         private readonly ShaderMaterial? _horizonMaterial;
         private readonly MeshInstance3D? _reflectorMesh;
+        private readonly ShaderMaterial? _reflectorMaterial;
         private float _lastSunElevation = float.NaN;
+        private int _lastReflectorAtmoRevision = -1;
 
         public CockpitLightingRig(
             OmniLight3D bounceLight,
-            OmniLight3D floodLight,
+            SpotLight3D floodLight,
             Color dayBounceColor,
             float dayBounceEnergy,
             SpitfireCockpitMotionModel.CockpitNightLightingProfile profile,
@@ -374,11 +376,22 @@ internal sealed class SpitfireCockpit : IHeroCockpit
             _needleMaterials = needleMaterials;
             _horizonMaterial = horizonMaterial;
             _reflectorMesh = reflectorMesh;
+            _reflectorMaterial = reflectorMesh?.MaterialOverride as ShaderMaterial;
             Update(World.SkyAtmosphereModel.Current.SunElevationDegrees);
         }
 
         public void Update(float sunElevationDegrees)
         {
+            if (_reflectorMaterial is not null)
+            {
+                int atmoRev = World.SkyAtmosphereModel.CurrentRevision;
+                if (_lastReflectorAtmoRevision != atmoRev)
+                {
+                    _lastReflectorAtmoRevision = atmoRev;
+                    World.SkyAtmosphereApplier.ApplyToCanopyMaterial(_reflectorMaterial);
+                }
+            }
+
             if (float.IsFinite(_lastSunElevation)
                 && MathF.Abs(sunElevationDegrees - _lastSunElevation) < 0.15f)
             {
@@ -708,24 +721,45 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         };
         root.AddChild(bounce);
 
-        var flood = new OmniLight3D
-        {
-            Position = new Vector3(placement.FloodX, placement.FloodY, placement.FloodZ),
-            LightColor = new Color(profile.FloodColor.R, profile.FloodColor.G, profile.FloodColor.B),
-            LightEnergy = 0.0f,
-            LightSpecular = 0.14f,
-            LightCullMask = CockpitBounceLayer,
-            OmniRange = placement.FloodRange,
-            OmniAttenuation = placement.FloodAttenuation,
-            ShadowEnabled = false,
-            Visible = false,
-        };
+        SpotLight3D flood = CreateFloodSpotLight(placement, profile, specular: 0.14f);
         root.AddChild(flood);
 
         NightLightingTargets targets = CollectNightLightingTargets(root, hood, armour, reflector, mirrorPane);
         return new CockpitLightingRig(
             bounce, flood, skyTint, dayEnergy, profile, placement.FloodEnergyScale,
             targets.DialMaterials, targets.NeedleMaterials, targets.HorizonMaterial, targets.ReflectorMesh);
+    }
+
+    private static SpotLight3D CreateFloodSpotLight(
+        SpitfireCockpitMotionModel.CockpitLightPlacement placement,
+        SpitfireCockpitMotionModel.CockpitNightLightingProfile profile,
+        float specular,
+        Vector3? positionOverride = null)
+    {
+        Vector3 origin = positionOverride ?? new Vector3(placement.FloodX, placement.FloodY, placement.FloodZ);
+        Vector3 aimDelta = new(
+            placement.FloodTargetX - placement.FloodX,
+            placement.FloodTargetY - placement.FloodY,
+            placement.FloodTargetZ - placement.FloodZ);
+        Vector3 forward = aimDelta.LengthSquared() > 1e-6f
+            ? aimDelta.Normalized()
+            : new Vector3(0.0f, -0.58f, -0.81f).Normalized();
+        // Guard against collinear up-vector when Flood -> Target is nearly vertical.
+        Vector3 up = MathF.Abs(forward.Dot(Vector3.Up)) > 0.98f ? Vector3.Back : Vector3.Up;
+        return new SpotLight3D
+        {
+            Transform = new Transform3D(Basis.LookingAt(forward, up), origin),
+            LightColor = new Color(profile.FloodColor.R, profile.FloodColor.G, profile.FloodColor.B),
+            LightEnergy = 0.0f,
+            LightSpecular = specular,
+            LightCullMask = CockpitBounceLayer,
+            SpotRange = placement.FloodRange,
+            SpotAttenuation = placement.FloodAttenuation,
+            SpotAngle = placement.FloodSpotAngleDeg,
+            SpotAngleAttenuation = placement.FloodSpotAttenuation,
+            ShadowEnabled = false,
+            Visible = false,
+        };
     }
 
     internal static CockpitLightingRig AddSkyBounce(
@@ -766,18 +800,7 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         };
         root.AddChild(bounce);
 
-        var flood = new OmniLight3D
-        {
-            Position = floodPosition ?? new Vector3(placement.FloodX, placement.FloodY, placement.FloodZ),
-            LightColor = new Color(profile.FloodColor.R, profile.FloodColor.G, profile.FloodColor.B),
-            LightEnergy = 0.0f,
-            LightSpecular = 0.12f,
-            LightCullMask = CockpitBounceLayer,
-            OmniRange = placement.FloodRange,
-            OmniAttenuation = placement.FloodAttenuation,
-            ShadowEnabled = false,
-            Visible = false,
-        };
+        SpotLight3D flood = CreateFloodSpotLight(placement, profile, specular: 0.12f, positionOverride: floodPosition);
         root.AddChild(flood);
 
         NightLightingTargets targets = CollectNightLightingTargets(root, hood, armour, reflector, mirrorPane: null);
@@ -837,6 +860,7 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         material.SetShaderParameter("opacity", opacity);
         material.SetShaderParameter("reflector", reflector);
         material.SetShaderParameter("gyro_pattern", gyroPattern);
+        World.SkyAtmosphereApplier.ApplyToCanopyMaterial(material);
         mesh.MaterialOverride = material;
         mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
     }
@@ -895,37 +919,190 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         }
     }
 
+    private readonly record struct FleetFinishPreset(
+        Color Paint,
+        Color Wear,
+        float Roughness,
+        float Metalness,
+        float Wrinkle,
+        float GrainScale,
+        float WearAmount,
+        float GrimeStrength,
+        float Weave,
+        float Brushed);
+
     internal static void SetFinishes(MeshInstance3D structure, bool microNormal = true)
     {
         Shader shader = GD.Load<Shader>("res://assets/shaders/cockpit_finish.gdshader");
         for (int i = 0; i < structure.Mesh.GetSurfaceCount(); i++)
         {
-            var finish = structure.Mesh.SurfaceGetMaterial(i)?.ResourceName.ToString() switch
+            Material? rawMat = structure.Mesh.SurfaceGetMaterial(i);
+            if (rawMat is StandardMaterial3D stdMat
+                && (stdMat.AlbedoTexture is not null
+                    || stdMat.Transparency != BaseMaterial3D.TransparencyEnum.Disabled))
             {
-                "CockpitCrackle" => (new Color("#282a28"), new Color("#85877a"), 0.70f, 0.06f, 0.37f),
-                "CockpitBlind" => (new Color("#1c1e1d"), new Color("#76786c"), 0.72f, 0.04f, 0.41f),
-                "CockpitPaint" => (new Color("#717b52"), new Color("#b4b1a0"), 0.58f, 0.12f, 0.19f),
-                "CockpitFrame" => (new Color("#606949"), new Color("#aba998"), 0.49f, 0.18f, 0.19f),
-                "CockpitRlm66" => (new Color("#545959"), new Color("#a5a496"), 0.57f, 0.12f, 0.20f),
-                "CockpitRlm66Frame" => (new Color("#474d50"), new Color("#939995"), 0.49f, 0.22f, 0.21f),
-                "CockpitBakelite" => (new Color("#332e28"), new Color("#675440"), 0.46f, 0.00f, 0.29f),
-                "CockpitResin" => (new Color("#623924"), new Color("#9c7860"), 0.47f, 0.03f, 0.27f),
-                "CockpitWebbing" => (new Color("#958460"), new Color("#c7b58a"), 0.83f, 0.00f, 0.45f),
-                _ => default,
-            };
-            if (finish.Item3 == 0.0f)
+                // Preserve authored PBR textured surfaces (crinkle/paint/tub/dial maps)
+                // and transparent glazing/edge/fluid surfaces untouched.
+                continue;
+            }
+
+            string matName = rawMat?.ResourceName ?? string.Empty;
+            Color? sourceColor = rawMat is StandardMaterial3D s ? s.AlbedoColor : null;
+            if (!TryResolveFleetFinish(matName, sourceColor, out FleetFinishPreset finish))
             {
                 continue;
             }
+
             var material = new ShaderMaterial { Shader = shader };
-            material.SetShaderParameter("paint", finish.Item1);
-            material.SetShaderParameter("wear", finish.Item2);
-            material.SetShaderParameter("roughness", finish.Item3);
-            material.SetShaderParameter("metalness", finish.Item4);
-            material.SetShaderParameter("wrinkle", finish.Item5);
+            material.SetShaderParameter("paint", finish.Paint);
+            material.SetShaderParameter("wear", finish.Wear);
+            material.SetShaderParameter("roughness", finish.Roughness);
+            material.SetShaderParameter("metalness", finish.Metalness);
+            material.SetShaderParameter("wrinkle", finish.Wrinkle);
             material.SetShaderParameter("micro_normal", microNormal);
+            material.SetShaderParameter("grain_scale", finish.GrainScale);
+            material.SetShaderParameter("wear_amount", finish.WearAmount);
+            material.SetShaderParameter("grime_strength", finish.GrimeStrength);
+            material.SetShaderParameter("weave", finish.Weave);
+            material.SetShaderParameter("brushed", finish.Brushed);
             structure.SetSurfaceOverrideMaterial(i, material);
         }
+    }
+
+    private static bool TryResolveFleetFinish(string matName, Color? sourceColor, out FleetFinishPreset finish)
+    {
+        finish = matName switch
+        {
+            // (paint, wear, roughness, metalness, wrinkle, grainScale, wearAmount, grimeStrength, weave, brushed)
+            "CockpitCrackle" => new(new("#222422"), new("#8c9088"), 0.84f, 0.06f, 0.50f, 660.0f, 0.24f, 0.32f, 0.0f, 0.0f),
+            "CockpitBlind" => new(new("#1a1c1b"), new("#82867e"), 0.86f, 0.05f, 0.52f, 680.0f, 0.22f, 0.28f, 0.0f, 0.0f),
+            "CockpitPaint" => new(new("#6a7352"), new("#b4b8aa"), 0.54f, 0.12f, 0.16f, 420.0f, 0.38f, 0.44f, 0.0f, 0.0f),
+            "CockpitFrame" => new(new("#596246"), new("#bcc0b2"), 0.50f, 0.20f, 0.12f, 440.0f, 0.52f, 0.42f, 0.0f, 0.0f),
+            "CockpitRlm66" => new(new("#4e5354"), new("#a8aca6"), 0.54f, 0.12f, 0.16f, 440.0f, 0.38f, 0.44f, 0.0f, 0.0f),
+            "CockpitRlm66Frame" => new(new("#42484b"), new("#b2b6b0"), 0.50f, 0.22f, 0.12f, 460.0f, 0.54f, 0.44f, 0.0f, 0.0f),
+            "CockpitBakelite" => new(new("#282420"), new("#564a3e"), 0.38f, 0.02f, 0.14f, 520.0f, 0.20f, 0.34f, 0.0f, 0.0f),
+            "CockpitBakeliteBrown" => new(new("#462c1e"), new("#6e503d"), 0.40f, 0.02f, 0.12f, 520.0f, 0.18f, 0.32f, 0.0f, 0.0f),
+            "CockpitResin" => new(new("#5e3622"), new("#926a50"), 0.48f, 0.03f, 0.22f, 400.0f, 0.24f, 0.38f, 0.0f, 0.0f),
+            "CockpitWebbing" => new(new("#94825e"), new("#c4b28a"), 0.86f, 0.00f, 0.22f, 480.0f, 0.10f, 0.32f, 0.65f, 0.0f),
+            "CockpitSteel" => new(new("#6e726d"), new("#bcc0ba"), 0.40f, 0.76f, 0.10f, 460.0f, 0.56f, 0.54f, 0.0f, 0.78f),
+            "CockpitFasteners" => new(new("#7a7e76"), new("#c6cac2"), 0.42f, 0.68f, 0.12f, 480.0f, 0.60f, 0.56f, 0.0f, 0.82f),
+            "CockpitBrass" => new(new("#946b38"), new("#d0a864"), 0.38f, 0.78f, 0.08f, 420.0f, 0.42f, 0.48f, 0.0f, 0.58f),
+            "CockpitCopper" => new(new("#8e4f34"), new("#c88864"), 0.40f, 0.76f, 0.08f, 420.0f, 0.38f, 0.48f, 0.0f, 0.54f),
+            "CockpitAlloy" => new(new("#9ea49e"), new("#cfd4ce"), 0.36f, 0.78f, 0.08f, 440.0f, 0.48f, 0.42f, 0.0f, 0.80f),
+            "CockpitLeather" => new(new("#342419"), new("#5c4635"), 0.82f, 0.00f, 0.40f, 540.0f, 0.24f, 0.38f, 0.0f, 0.0f),
+            "CockpitRubber" => new(new("#242624"), new("#484a45"), 0.86f, 0.00f, 0.36f, 620.0f, 0.16f, 0.50f, 0.0f, 0.0f),
+            "CockpitBrownPrimer" => new(new("#5c3526"), new("#9a705a"), 0.58f, 0.16f, 0.18f, 440.0f, 0.34f, 0.46f, 0.0f, 0.0f),
+            // Calibrated muted wartime painted/anodized control knobs (replacing overly vivid plastic hues)
+            "CockpitRed" => new(new("#82241a"), new("#b46e56"), 0.44f, 0.06f, 0.14f, 480.0f, 0.28f, 0.38f, 0.0f, 0.0f),
+            "CockpitYellow" => new(new("#9c7422"), new("#c8a65a"), 0.48f, 0.05f, 0.14f, 480.0f, 0.26f, 0.38f, 0.0f, 0.0f),
+            "CockpitBlue" => new(new("#2d4d5e"), new("#74909e"), 0.50f, 0.10f, 0.14f, 460.0f, 0.30f, 0.40f, 0.0f, 0.0f),
+            _ => default,
+        };
+        if (finish.Roughness > 0.0f)
+        {
+            return true;
+        }
+
+        if (string.IsNullOrEmpty(matName)
+            || matName.EndsWith("Lamp", StringComparison.Ordinal)
+            || matName.EndsWith("Mirror", StringComparison.Ordinal)
+            || matName.EndsWith("Needle", StringComparison.Ordinal)
+            || matName.EndsWith("SlipBall", StringComparison.Ordinal)
+            || matName.EndsWith("Ball", StringComparison.Ordinal)
+            || matName.EndsWith("Optic", StringComparison.Ordinal)
+            || matName.EndsWith("Glass", StringComparison.Ordinal)
+            || matName.EndsWith("Edge", StringComparison.Ordinal)
+            || matName.EndsWith("Fluid", StringComparison.Ordinal)
+            || matName.EndsWith("Dark", StringComparison.Ordinal)
+            || matName.EndsWith("Green", StringComparison.Ordinal)
+            || matName.EndsWith("MapSheet", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        if (matName.EndsWith("Steel", StringComparison.Ordinal))
+        {
+            finish = new(new("#6e726d"), new("#bcc0ba"), 0.40f, 0.76f, 0.10f, 460.0f, 0.56f, 0.54f, 0.0f, 0.78f);
+            return true;
+        }
+        if (matName.EndsWith("Fasteners", StringComparison.Ordinal))
+        {
+            finish = new(new("#7a7e76"), new("#c6cac2"), 0.42f, 0.68f, 0.12f, 480.0f, 0.60f, 0.56f, 0.0f, 0.82f);
+            return true;
+        }
+        if (matName.EndsWith("Brass", StringComparison.Ordinal))
+        {
+            finish = new(new("#946b38"), new("#d0a864"), 0.38f, 0.78f, 0.08f, 420.0f, 0.42f, 0.48f, 0.0f, 0.58f);
+            return true;
+        }
+        if (matName.EndsWith("Copper", StringComparison.Ordinal))
+        {
+            finish = new(new("#8e4f34"), new("#c88864"), 0.40f, 0.76f, 0.08f, 420.0f, 0.38f, 0.48f, 0.0f, 0.54f);
+            return true;
+        }
+        if (matName.EndsWith("Alloy", StringComparison.Ordinal))
+        {
+            finish = new(new("#9ea49e"), new("#cfd4ce"), 0.36f, 0.78f, 0.08f, 440.0f, 0.48f, 0.42f, 0.0f, 0.80f);
+            return true;
+        }
+        if (matName.EndsWith("Leather", StringComparison.Ordinal))
+        {
+            finish = new(new("#342419"), new("#5c4635"), 0.82f, 0.00f, 0.40f, 540.0f, 0.24f, 0.38f, 0.0f, 0.0f);
+            return true;
+        }
+        if (matName.EndsWith("Rubber", StringComparison.Ordinal))
+        {
+            finish = new(new("#242624"), new("#484a45"), 0.86f, 0.00f, 0.36f, 620.0f, 0.16f, 0.50f, 0.0f, 0.0f);
+            return true;
+        }
+        if (matName.EndsWith("BakeliteBrown", StringComparison.Ordinal))
+        {
+            finish = new(new("#462c1e"), new("#6e503d"), 0.40f, 0.02f, 0.12f, 520.0f, 0.18f, 0.32f, 0.0f, 0.0f);
+            return true;
+        }
+        if (matName.EndsWith("Bakelite", StringComparison.Ordinal))
+        {
+            finish = new(new("#282420"), new("#564a3e"), 0.38f, 0.02f, 0.14f, 520.0f, 0.20f, 0.34f, 0.0f, 0.0f);
+            return true;
+        }
+        if (matName.EndsWith("Webbing", StringComparison.Ordinal))
+        {
+            finish = new(new("#94825e"), new("#c4b28a"), 0.86f, 0.00f, 0.22f, 480.0f, 0.10f, 0.32f, 0.65f, 0.0f);
+            return true;
+        }
+        if (matName.EndsWith("BrownPrimer", StringComparison.Ordinal)
+            || matName.EndsWith("OxidePrimer", StringComparison.Ordinal)
+            || matName.EndsWith("SeatResin", StringComparison.Ordinal))
+        {
+            finish = new(new("#5c3526"), new("#9a705a"), 0.58f, 0.16f, 0.18f, 440.0f, 0.34f, 0.46f, 0.0f, 0.0f);
+            return true;
+        }
+        if (matName.EndsWith("Red", StringComparison.Ordinal))
+        {
+            finish = new(new("#82241a"), new("#b46e56"), 0.44f, 0.06f, 0.14f, 480.0f, 0.28f, 0.38f, 0.0f, 0.0f);
+            return true;
+        }
+        if (matName.EndsWith("Yellow", StringComparison.Ordinal)
+            || matName.EndsWith("Amber", StringComparison.Ordinal))
+        {
+            finish = new(new("#9c7422"), new("#c8a65a"), 0.48f, 0.05f, 0.14f, 480.0f, 0.26f, 0.38f, 0.0f, 0.0f);
+            return true;
+        }
+        if (matName.EndsWith("Blue", StringComparison.Ordinal)
+            || matName.EndsWith("OxygenSlate", StringComparison.Ordinal))
+        {
+            finish = new(new("#2d4d5e"), new("#74909e"), 0.50f, 0.10f, 0.14f, 460.0f, 0.30f, 0.40f, 0.0f, 0.0f);
+            return true;
+        }
+        if ((matName.EndsWith("Flange", StringComparison.Ordinal)
+                || matName.EndsWith("ZincChromate", StringComparison.Ordinal))
+            && sourceColor is Color authored)
+        {
+            finish = new(authored, new("#b4b8b0"), 0.52f, 0.22f, 0.14f, 460.0f, 0.48f, 0.46f, 0.0f, 0.0f);
+            return true;
+        }
+
+        return false;
     }
 
     public void SyncAtmosphere()
