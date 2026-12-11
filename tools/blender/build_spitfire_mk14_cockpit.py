@@ -578,6 +578,9 @@ def generate_surface_maps(tmp_dir: Path) -> dict[str, tuple[str, str, str]]:
 # ---------------------------------------------------------------------------
 
 SILL_Z_BASE = 0.645
+# FuselageCenter cut stations of the exterior (build_spitfire_mk14.py); hidden in cockpit view.
+FUSELAGE_CUT_FRONT_Y = 1.15
+FUSELAGE_CUT_REAR_Y = -0.85
 HOOD_REAR_Y = -0.490
 HOOD_BOW_Y = 0.660
 WS_FOOT_Y = 1.010
@@ -1250,39 +1253,76 @@ def build_tub(c: SpitfireMk14ShowcaseCockpit, ext: dict) -> dict:
         tub_rings.append(port + sb)
     c.skin("Rolled side skin", tub_rings, "paint", thickness=0.004, smooth=True, offset=-1.0)
 
-    # 2. Forward closed nose cowl deck (Y in [+1.005, +1.142]) bridging windscreen foot to FuselageFront
-    fwd_ys = [1.005 + i * (1.142 - 1.005) / 8 for i in range(9)]
+    def cut_inset(y: float, cut_y: float) -> float:
+        """3.8 mm skin inset, tapered to 0.3 mm over the last 0.10 m before a fuselage cut.
+
+        Cockpit view hides FuselageCenter and the exterior skin is back-face culled.
+        The eye grazes both decks, so a full inset at the cut leaves a slit into the
+        open FuselageFront/FuselageRear (aircraft playbook lesson 73).
+        """
+        return max(0.0003, 0.0038 * min(1.0, abs(cut_y - y) / 0.10))
+
+    # 2. Forward closed nose cowl deck (Y in [+1.005, +1.152]) bridging windscreen foot to FuselageFront
+    # (its last ring runs 2 mm into FuselageFront, cut at FUSELAGE_CUT_FRONT_Y).
+    fwd_ys = [1.005 + i * (1.142 - 1.005) / 8 for i in range(9)] + [FUSELAGE_CUT_FRONT_Y + 0.002]
     fwd_rings = []
     for y in fwd_ys:
         top0 = fuselage_top_z(0.0, y, fuse_bvh) or 0.625
+        inset = cut_inset(y, FUSELAGE_CUT_FRONT_Y)
         row = []
         for k in range(13):
             u = -1.0 + 2.0 * k / 12.0
-            sx = max(0.06, fuselage_outer_x(y, 0.56, fuse_bvh) - 0.0038)
+            sx = max(0.06, fuselage_outer_x(y, 0.56, fuse_bvh) - inset)
             x = u * sx
             tz = fuselage_top_z(x, y, fuse_bvh)
-            z = (tz - 0.0038) if tz is not None else (top0 - 0.004 - 0.14 * u * u)
+            z = (tz - inset) if tz is not None else (top0 - 0.004 - 0.14 * u * u)
             z = min(z, SILL_Z_BASE - 0.003)
             row.append((x, y, z))
         fwd_rings.append(row)
     c.skin("Forward cowl fairing deck", fwd_rings, "paint", thickness=0.0035, smooth=True, offset=-1.0)
 
-    # 3. Aft cut-down spine upper turtledeck (Y in [-0.844, -0.486]) bridging hood rear to FuselageRear
-    aft_ys = [-0.844 + i * (-0.486 - (-0.844)) / 10 for i in range(11)]
+    # 3. Aft cut-down spine upper turtledeck (Y in [-0.852, -0.486]) bridging hood rear to FuselageRear
+    # (its first ring runs 2 mm into FuselageRear, cut at FUSELAGE_CUT_REAR_Y). Where the exterior
+    # spine is closed (crown z ~0.655, aft of y ~-0.70) the deck follows it: the sill-height cap
+    # left a 1.1 cm slit under the crown through which the open FuselageRear showed.
+    aft_ys = [FUSELAGE_CUT_REAR_Y - 0.002] + [-0.844 + i * (-0.486 - (-0.844)) / 10 for i in range(11)]
     aft_rings = []
     for y in aft_ys:
         top0 = fuselage_top_z(0.0, y, fuse_bvh) or 0.652
+        closed_spine = top0 > 0.0
+        inset = cut_inset(y, FUSELAGE_CUT_REAR_Y) if closed_spine else 0.0038
         row = []
         for k in range(13):
             u = -1.0 + 2.0 * k / 12.0
-            sx = max(0.06, fuselage_outer_x(y, 0.54, fuse_bvh) - 0.0038)
+            sx = max(0.06, fuselage_outer_x(y, 0.54, fuse_bvh) - inset)
             x = u * sx
             tz = fuselage_top_z(x, y, fuse_bvh)
-            z = (tz - 0.0038) if tz is not None else (top0 - 0.004 - 0.10 * u * u)
-            z = min(z, SILL_Z_BASE - 0.003)
+            z = (tz - inset) if tz is not None else (top0 - 0.004 - 0.10 * u * u)
+            if not closed_spine:
+                z = min(z, SILL_Z_BASE - 0.003)
             row.append((x, y, z))
         aft_rings.append(row)
     c.skin("Aft spine turtledeck", aft_rings, "paint", thickness=0.0035, smooth=True, offset=-1.0)
+
+    # 3b. Closing bulkhead over the whole fuselage section at the FuselageRear cut. From the
+    # lowest seat (eye 0.58 m) the eye is below the spine crown and looks between the aft cockpit
+    # bulkhead (top 0.636 m) and the turtledeck into the open FuselageRear; steep side rays also
+    # pass the aft bulkhead's edge (15 mm inside the skin). The 13-point deck rings sag a few mm
+    # under the steep shoulders, so the plate is sampled densely around the whole section, 0.3 mm
+    # inside the skin. It straddles the cut (y -0.853..-0.843) so no ray passes between its face
+    # and the start of FuselageRear; behind the cut FuselageRear hides it from outside.
+    close_y = FUSELAGE_CUT_REAR_Y + 0.002
+    close_c = Vector((0.0, close_y, 0.25))
+    outline = []
+    for k in range(360):  # 1 deg: the shoulder is tightly curved, coarser chords leave slits
+        d = Vector((math.cos(math.tau * k / 360), 0.0, math.sin(math.tau * k / 360)))
+        hit, normal, _, _ = fuse_bvh.ray_cast(close_c, d, 2.0)
+        if hit is None:
+            raise RuntimeError(f"exterior fuselage open at y={close_y:.3f}, angle {k} deg")
+        n = Vector(normal) if Vector(normal).dot(d) > 0.0 else -Vector(normal)
+        p = hit - n * 0.0003
+        outline.append((p.x, p.z))
+    c.plate("Rear fuselage closing bulkhead", outline, close_y - 0.005, 0.010, "paint", .001)
 
     # 4. Forward footwell bulkhead (Y=+0.670) & aft cockpit closing bulkhead (Y=-0.835)
     fwd_bh = [
