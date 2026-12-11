@@ -560,11 +560,12 @@ class Bf109ShowcaseCockpit:
             "red": material("Bf109Red", (.42, .034, .020), .40, .05),
             "yellow": material("Bf109Yellow", (.72, .42, .028), .44, .02),
             "fuel_fluid": material("Bf109FuelFluid", (.86, .54, .03), .22, .0, alpha=.88, double_sided=True),
-            "fuel_glass": material("Bf109FuelGlass", (.74, .86, .80), .08, .05, alpha=.20, double_sided=True),
+            "fuel_glass": material("Bf109FuelGlass", (.36, .42, .38), .08, .05, alpha=.14, double_sided=True),
             "sun_filter": material("Bf109SunFilterGlass", (.04, .07, .045), .08, .05, alpha=.66, double_sided=True),
             "armour_edge": material("Bf109ArmourEdge", (.08, .28, .19), .12, .0, alpha=.56, double_sided=True),
             "refl_edge": material("Bf109ReflectorEdge", (.11, .34, .24), .10, .0, alpha=.52, double_sided=True),
             "blue": material("Bf109SlateBlue", (.045, .085, .115), .48, .18),
+            "green": material("Bf109CoolantGreen", (.040, .120, .052), .46, .04),
             "leather": material("Bf109Leather", (.042, .030, .022), .72, .0),
             "webbing": material("Bf109Webbing", (.28, .23, .13), .88, .0, double_sided=True),
             "rubber": material("Bf109Rubber", (.018, .020, .019), .84, .0),
@@ -855,11 +856,13 @@ class Bf109ShowcaseCockpit:
         return self.mesh(name, verts, faces, mat_key, smooth=True)
 
     def instrument(self, name: str, x: float, y: float, z: float, r: float, action: str | None = None):
+        # Sculpted bezel: back flange, rounded shoulder, flat painted face band, crest and a
+        # chamfered inner lip stepping 10.5 mm down to the dial (IL-2 study Pillar 2).
         profile = [
-            (1.13, .004), (1.13, -.005), (1.09, -.010), (1.05, -.0135),
-            (1.00, -.0145), (.92, -.010), (.88, -.003),
+            (1.14, .004), (1.14, -.004), (1.11, -.0095), (1.075, -.0128),
+            (1.00, -.0140), (.965, -.0145), (.925, -.0112), (.905, -.0060), (.89, -.002),
         ]
-        n = 32
+        n = 40
         verts = [(x + vx, yy, z + vz) for rr, off in profile for vx, yy, vz in self.circle(rr * r, y + off, n)]
         obj = self.mesh(
             f"{name} bezel",
@@ -868,16 +871,21 @@ class Bf109ShowcaseCockpit:
              for i in range(len(profile) - 1) for j in range(n)],
             "black",
             True,
+            split_deg=50.0,
         )
         obj.data.materials.append(self.mat["steel"])
-        for poly in list(obj.data.polygons)[2 * n:3 * n]:
+        # Worn bright edge on the crest and the chamfered inner lip only.
+        for poly in list(obj.data.polygons)[5 * n:7 * n]:
             poly.material_index = 1
+        code = LUFTWAFFE_BEZEL_CODE.get(name)
+        if code is not None and code in self.mat:
+            bezel_code_ring(self, name, x, y - .0134, z, r, code)
         self.face(f"{name} dial", (x, y - .004, z), .95 * r, name)
         self.covers.append(self.face(f"{name} glass", (x, y - .0155, z), .90 * r))
-        # 4 corner mounting screws
-        for dx in (-.79, .79):
-            for dz in (-.78, .78):
-                self.screw((x + dx * r, y - .004, z + dz * r), .0023)
+        # 4 flush slotted mounting screws in the square flange corners (clear of the bezel)
+        for dx in (-.87, .87):
+            for dz in (-.87, .87):
+                self.screw((x + dx * r, y - .0036, z + dz * r), .0023)
         if action == "horizon":
             self.live.append(self.face("HorizonBall", (x, y - .008, z), .79 * r))
         elif action == "card":
@@ -963,6 +971,304 @@ class Bf109ShowcaseCockpit:
         print(f"Cockpit geometry: {triangles:,} triangles, {surfaces} surfaces before export")
         output.parent.mkdir(parents=True, exist_ok=True)
         export_glb(str(output), list(self.group.objects))
+
+
+# ---------------------------------------------------------------------------
+# Phase 3 polish helpers (IL-2 reference study, Axis Tier 1). Shared by the
+# Bf 109 K-4 and Fw 190 A-8/D-9 builders, which import them from here. Every
+# helper builds a closed manifold so mesh_object()'s normal recalculation is
+# unambiguous, and takes the builder context `c` (mesh(), tube(), rod(), mat).
+# ---------------------------------------------------------------------------
+
+# Luftwaffe instrument colour code painted on the bezel face: yellow Kraftstoff,
+# blue Sauerstoff, red Ladedruck/Drehzahl/Luftschraube, green Kühlstoff, brown
+# Schmierstoff. Blind-flying instruments stay matte black.
+LUFTWAFFE_BEZEL_CODE: dict[str, str] = {
+    "Fuel": "yellow", "FuelPressure": "yellow", "FuelContents": "yellow",
+    "Oxygen": "blue", "OxygenFlow": "blue",
+    "Boost": "red", "Rpm": "red", "PropPitch": "red",
+    "Coolant": "green", "CoolantTemp": "green",
+    "OilTemp": "oxide", "OilPressure": "oxide", "Pressure": "oxide",
+}
+
+
+def _frame(axis) -> tuple[Vector, Vector, Vector]:
+    n = Vector(axis).normalized()
+    ref = Vector((0.0, 0.0, 1.0)) if abs(n.z) < .9 else Vector((1.0, 0.0, 0.0))
+    u = n.cross(ref).normalized()
+    return n, u, n.cross(u).normalized()
+
+
+def lathe(c, name: str, ctr, axis, profile, mat_key: str, n: int = 48, smooth: bool = True):
+    """Revolve a closed (radius, height) polygon about `axis` through `ctr` (closed manifold)."""
+    ax, u, v = _frame(axis)
+    o = Vector(ctr)
+    m = len(profile)
+    verts = [tuple(o + ax * h + r * (math.cos(a) * u + math.sin(a) * v))
+             for a in (math.tau * i / n for i in range(n)) for r, h in profile]
+    faces = [(i * m + j, i * m + (j + 1) % m, ((i + 1) % n) * m + (j + 1) % m, ((i + 1) % n) * m + j)
+             for i in range(n) for j in range(m)]
+    return c.mesh(name, verts, faces, mat_key, smooth=smooth, split_deg=40.0)
+
+
+def bezel_code_ring(c, name: str, x: float, y: float, z: float, r: float, mat_key: str):
+    """Painted colour-code band standing ~1 mm proud of the bezel face band."""
+    prof = [(1.005 * r, 0.0), (1.075 * r, 0.0), (1.075 * r, -.0012), (1.005 * r, -.0012)]
+    return lathe(c, f"{name} colour bezel", (x, y, z), (0, 1, 0), prof, mat_key, 40, smooth=False)
+
+
+def smooth_path(points, per_seg: int = 6) -> list[Vector]:
+    """Uniform Catmull-Rom resample through `points` (end tangents extrapolated)."""
+    p = [Vector(q) for q in points]
+    if len(p) < 3:
+        return [p[0].lerp(p[-1], k / (per_seg * 2)) for k in range(per_seg * 2 + 1)]
+    ext = [p[0] * 2 - p[1], *p, p[-1] * 2 - p[-2]]
+    out = []
+    for i in range(1, len(ext) - 2):
+        p0, p1, p2, p3 = ext[i - 1], ext[i], ext[i + 1], ext[i + 2]
+        for k in range(per_seg):
+            t = k / per_seg
+            t2, t3 = t * t, t * t * t
+            out.append(.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2
+                             + (3 * p1 - p0 - 3 * p2 + p3) * t3))
+    out.append(p[-1])
+    return out
+
+
+def sweep_closed(c, name: str, path, section_fn, up_fn, mat_key: str, smooth: bool = True):
+    """Sweep a per-station closed cross-section along `path`; capped ends (closed manifold).
+
+    section_fn(i, s) -> list of (u, v) offsets, all stations the same length; v follows
+    up_fn(point) projected normal to the path tangent, u = tangent x v.
+    """
+    pts = [Vector(p) for p in path]
+    total = sum((pts[i + 1] - pts[i]).length for i in range(len(pts) - 1)) or 1.0
+    verts: list[tuple] = []
+    prev = None
+    arc = 0.0
+    m = 0
+    for i, p in enumerate(pts):
+        if i:
+            arc += (pts[i] - pts[i - 1]).length
+        t = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+        up = Vector(up_fn(p))
+        vv = up - t * up.dot(t)
+        if vv.length_squared < 1e-10:
+            vv = prev if prev is not None else Vector((0, 0, 1))
+        vv.normalize()
+        if prev is not None and vv.dot(prev) < 0:
+            vv = -vv
+        prev = vv
+        uu = t.cross(vv).normalized()
+        sec = section_fn(i, arc / total)
+        m = len(sec)
+        verts += [tuple(p + uu * su + vv * sv) for su, sv in sec]
+    k = len(pts)
+    faces = [(i * m + j, i * m + (j + 1) % m, (i + 1) * m + (j + 1) % m, (i + 1) * m + j)
+             for i in range(k - 1) for j in range(m)]
+    faces += [tuple(range(m - 1, -1, -1)), tuple((k - 1) * m + j for j in range(m))]
+    return c.mesh(name, verts, faces, mat_key, smooth=smooth, split_deg=50.0)
+
+
+def superellipse(w: float, h: float, n: int = 20, e: float = 0.55, base: float = 0.0):
+    """Closed rounded-rectangle section, half width w / half height h, centred on v=base+h."""
+    out = []
+    for i in range(n):
+        a = math.tau * i / n
+        ca, sa = math.cos(a), math.sin(a)
+        out.append((w * math.copysign(abs(ca) ** e, ca), base + h + h * math.copysign(abs(sa) ** e, sa)))
+    return out
+
+
+def padded_roll(c, name: str, points, w: float, h: float, up_fn, mat_key: str = "leather",
+                seam_mat: str = "black", stitch_pitch: float = .011, per_seg: int = 6,
+                seams: bool = True):
+    """Stitched leather crash pad / coaming roll: soft superellipse section, side welts, stitches."""
+    path = smooth_path(points, per_seg)
+
+    def taper_at(s):  # sewn, tapered closures at both ends
+        return min(1.0, 0.55 + 6.0 * min(s, 1.0 - s))
+
+    obj = sweep_closed(c, name, path, lambda _i, s: superellipse(w * taper_at(s), h * taper_at(s), 22, .48),
+                       up_fn, mat_key)
+    if not seams:
+        return obj
+    # Welted side seams (piping) and a double row of saddle stitches along the crown.
+    total = sum((path[i + 1] - path[i]).length for i in range(len(path) - 1))
+    frames = []
+    prev = None
+    for i, p in enumerate(path):
+        t = (path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]).normalized()
+        up = Vector(up_fn(p))
+        vv = up - t * up.dot(t)
+        vv = vv.normalized() if vv.length_squared > 1e-10 else (prev or Vector((0, 0, 1)))
+        if prev is not None and vv.dot(prev) < 0:
+            vv = -vv
+        prev = vv
+        frames.append((p, t, t.cross(vv).normalized(), vv))
+    arcs = [0.0]
+    for i in range(len(frames) - 1):
+        arcs.append(arcs[-1] + (frames[i + 1][0] - frames[i][0]).length)
+    for su in (-1, 1):
+        welt = []
+        for (p, _, uu, vv), a in zip(frames, arcs):
+            tp = taper_at(a / total)
+            welt.append(tuple(p + uu * su * w * tp * 1.005 + vv * h * tp))
+        c.tube(f"{name} welt", welt[1:-1], .0012, seam_mat, 1)
+    n_st = max(2, int(total / stitch_pitch))
+    seg_len = [(frames[i + 1][0] - frames[i][0]).length for i in range(len(frames) - 1)]
+    acc = [0.0]
+    for s in seg_len:
+        acc.append(acc[-1] + s)
+    j = 0
+    for k in range(2, n_st - 2):
+        d = total * k / n_st
+        while j < len(acc) - 2 and acc[j + 1] < d:
+            j += 1
+        f = (d - acc[j]) / max(seg_len[j], 1e-9)
+        p = frames[j][0].lerp(frames[j + 1][0], f)
+        _, t, uu, vv = frames[j]
+        tp = taper_at(d / total)
+        for su in (-.42, .42):
+            a = p + uu * su * w * tp + vv * h * tp * 1.985
+            c.rod(f"{name} stitch", tuple(a - t * .0028), tuple(a + t * .0028), .00055, seam_mat, 4)
+    return obj
+
+
+def corrugated_hose(c, name: str, points, r: float, mat_key: str = "rubber", pitch: float = .0075,
+                    depth: float = .16, per_seg: int = 10):
+    """Corrugated rubber hose: circular section whose radius ripples with arc length."""
+    path = smooth_path(points, per_seg)
+    total = sum((path[i + 1] - path[i]).length for i in range(len(path) - 1))
+    # Resample so every corrugation gets 4 stations.
+    step = pitch / 4.0
+    dense = [path[0]]
+    acc, j = 0.0, 0
+    seg = [(path[i + 1] - path[i]).length for i in range(len(path) - 1)]
+    d = step
+    while d < total:
+        while j < len(seg) - 1 and acc + seg[j] < d:
+            acc += seg[j]
+            j += 1
+        dense.append(path[j].lerp(path[j + 1], (d - acc) / max(seg[j], 1e-9)))
+        d += step
+    dense.append(path[-1])
+    n = 12
+    def section(i, s):
+        rr = r * (1.0 - depth * .5 + depth * .5 * math.cos(math.tau * (s * total) / pitch))
+        return [(rr * math.cos(math.tau * q / n), rr * math.sin(math.tau * q / n)) for q in range(n)]
+    hose = sweep_closed(c, name, dense, section, lambda _p: (0.0, 0.0, 1.0), mat_key)
+    for end, nxt in ((dense[0], dense[1]), (dense[-1], dense[-2])):
+        ax = (end - nxt).normalized()
+        c.rod(f"{name} clamp", tuple(end - ax * .006), tuple(end + ax * .002), r * 1.18, "steel", 16)
+    return hose
+
+
+def knurled_handwheel(c, name: str, ctr, axis, radius: float, rim_r: float, mat_key: str = "black",
+                      teeth: int = 56, spokes: int = 5, spoke_mat: str = "steel", hub_r: float = .022,
+                      hub_len: float = .014):
+    """Handwheel with a knurled grip rim (teeth on the outer half), pressed spokes and hub."""
+    ax, u, v = _frame(axis)
+    o = Vector(ctr)
+    n_major, n_minor = teeth * 2, 10
+    verts = []
+    for i in range(n_major):
+        a = math.tau * i / n_major
+        radial = math.cos(a) * u + math.sin(a) * v
+        bump = .32 if i % 2 == 0 else 0.0
+        for j in range(n_minor):
+            b = math.tau * j / n_minor
+            outward = max(0.0, math.cos(b))
+            rr = rim_r * (1.0 + bump * outward ** 2)
+            verts.append(tuple(o + radial * (radius + rr * math.cos(b)) + ax * rr * math.sin(b)))
+    faces = [(i * n_minor + j, i * n_minor + (j + 1) % n_minor,
+              ((i + 1) % n_major) * n_minor + (j + 1) % n_minor, ((i + 1) % n_major) * n_minor + j)
+             for i in range(n_major) for j in range(n_minor)]
+    rim = c.mesh(f"{name} knurled rim", verts, faces, mat_key, smooth=True, split_deg=60.0)
+    for k in range(spokes):
+        a = math.tau * (k + .5) / spokes
+        radial = math.cos(a) * u + math.sin(a) * v
+        c.rod(f"{name} spoke", tuple(o + radial * hub_r * .8), tuple(o + radial * (radius - rim_r * .6)),
+              rim_r * .55, spoke_mat, 8)
+    if hub_r > 0:
+        hl = hub_len
+        lathe(c, f"{name} hub", o, ax, [(hub_r * .35, -hl), (hub_r, -hl * .8), (hub_r, hl * .55),
+                                        (hub_r * .7, hl), (hub_r * .35, hl)], spoke_mat, 24)
+    return rim
+
+
+def pull_handle(c, name: str, base, direction, mat_key: str = "red", length: float = .055,
+                grip_w: float = .034, shaft_r: float = .0032):
+    """T-grip emergency/primer pull handle: escutcheon collar, shaft and a rounded T grip."""
+    d = Vector(direction).normalized()
+    b = Vector(base)
+    _, u, _ = _frame(d)
+    lathe(c, f"{name} escutcheon", b, d, [(shaft_r * 1.3, -.002), (shaft_r * 3.2, -.002),
+                                         (shaft_r * 2.6, .003), (shaft_r * 1.3, .004)], "steel", 20)
+    tip = b + d * length
+    c.rod(f"{name} shaft", tuple(b), tuple(tip), shaft_r, "steel", 10)
+    grip = [tip - u * grip_w * .5, tip - u * grip_w * .25 + d * .003, tip + u * grip_w * .25 + d * .003,
+            tip + u * grip_w * .5]
+    return sweep_closed(c, f"{name} grip", smooth_path(grip, 6),
+                        lambda _i, _s: [(.0062 * math.cos(math.tau * q / 12), .0062 * math.sin(math.tau * q / 12))
+                                        for q in range(12)],
+                        lambda _p, dd=d: tuple(dd), mat_key)
+
+
+def cable_loom(c, name: str, points, strands: int = 4, r: float = .0026, mat_key: str = "rubber",
+               clip_every: int = 3, clip_mat: str = "steel", up=(0.0, 0.0, 1.0)):
+    """Bundle of parallel wires along a smooth path, held by P-clips at regular stations."""
+    path = smooth_path(points, 5)
+    frames = []
+    prev = None
+    for i, p in enumerate(path):
+        t = (path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]).normalized()
+        vv = Vector(up) - t * Vector(up).dot(t)
+        vv = vv.normalized() if vv.length_squared > 1e-10 else (prev or Vector((0, 0, 1)))
+        prev = vv
+        frames.append((p, t, t.cross(vv).normalized(), vv))
+    for s in range(strands):
+        a = math.tau * s / strands
+        off = (math.cos(a), math.sin(a))
+        c.tube(f"{name} strand", [tuple(p + uu * off[0] * r * 1.25 + vv * off[1] * r * 1.25)
+                                  for p, _, uu, vv in frames], r, mat_key if s else "black", 2)
+    for p, t, _, _ in frames[2:-2:clip_every * 5]:
+        lathe(c, f"{name} P-clip", p, t, [(r * 2.6, -.0035), (r * 3.4, -.0035), (r * 3.4, .0035),
+                                          (r * 2.6, .0035)], clip_mat, 16, smooth=False)
+
+
+def rounded_strut(c, name: str, a, b, width: float, depth: float, mat_key: str = "frame", up=(0.0, 0.0, 1.0),
+                  rivets: int = 0):
+    """Pressed frame member with a soft rounded-rectangle section (replaces bevelled box strips)."""
+    av, bv = Vector(a), Vector(b)
+    path = [av.lerp(bv, k / 8) for k in range(9)]
+    obj = sweep_closed(c, name, path, lambda _i, _s: superellipse(width * .5, depth * .5, 24, .42, -depth * .5),
+                       lambda _p: up, mat_key)
+    if rivets:
+        t = (bv - av).normalized()
+        nrm = Vector(up) - t * Vector(up).dot(t)
+        nrm.normalize()
+        inset = (bv - av).length * .08
+        domed_rivet_row(c, f"{name} rivet", av + t * inset + nrm * depth * .5, bv - t * inset + nrm * depth * .5,
+                        nrm, rivets, .0019)
+    return obj
+
+
+def domed_rivet_row(c, name: str, a, b, normal, count: int, radius: float = .0021, mat_key: str = "zinc"):
+    """Evenly spaced domed rivets from a to b (inclusive) on a surface with the given normal."""
+    av, bv = Vector(a), Vector(b)
+    for k in range(count):
+        c.rivet(name, tuple(av.lerp(bv, k / max(1, count - 1))), normal, radius, mat_key)
+
+
+def hex_bolt(c, name: str, p, normal, r: float = .0036, mat_key: str = "alloy"):
+    """Hex bolt head with washer and a short chamfered crown."""
+    n = Vector(normal).normalized()
+    base = Vector(p)
+    lathe(c, f"{name} washer", base, n, [(r * .4, 0.0), (r * 1.45, 0.0), (r * 1.45, .0009), (r * .4, .0009)],
+          "steel", 16, smooth=False)
+    lathe(c, name, base + n * .0009, n, [(r * .3, 0.0), (r, 0.0), (r, r * .62), (r * .82, r * .8), (r * .3, r * .8)],
+          mat_key, 6, smooth=False)
 
 
 # ---------------------------------------------------------------------------
@@ -1262,21 +1568,18 @@ def build_canopy(c: Bf109ShowcaseCockpit, ext: dict) -> None:
     for side in (-1, 1):
         ct = c_tr if side > 0 else c_tl
         cb = c_br if side > 0 else c_bl
-        # Corner gusset plate tucked inside armoured windscreen plane (ahead of y=0.330 bow seam)
+        # Triangular corner gusset filling the top/side channel corner on the cabin side of the
+        # armour frame, wholly ahead of the y=0.330 hood seam (the old square plate overhung it).
         down_pane = (cb - ct).normalized()
-        g_base = ct + pane_n * 0.020 + down_pane * 0.024 + Vector((-side * 0.012, 0.0, 0.0))
-        g_pts = [
-            g_base,
-            g_base + down_pane * 0.026,
-            g_base + down_pane * 0.026 + Vector((-side * 0.024, 0.0, 0.0)),
-            g_base + Vector((-side * 0.026, 0.0, 0.0)),
-        ]
-        g_back = [p - pane_n * 0.006 for p in g_pts]
-        c.mesh("Windscreen corner gusset", [*g_pts, *g_back],
-               [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)],
-               "frame", smooth=False)
-        for gp in (g_pts[0], g_pts[2]):
-            c.disk("Gusset hex bolt", gp, .0028, .0035, "alloy", 6, tuple(pane_n))
+        inboard = Vector((-side, 0.0, 0.0))
+        g_base = ct + pane_n * 0.017 + down_pane * 0.026 + inboard * 0.016
+        g_pts = [g_base, g_base + down_pane * 0.040, g_base + inboard * 0.040]
+        g_back = [p - pane_n * 0.005 for p in g_pts]
+        tri_faces = [(0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)]
+        c.mesh("Windscreen corner gusset", [*g_pts, *g_back], tri_faces, "frame", smooth=False)
+        for gp in (g_base + down_pane * .011 + inboard * .011, g_base + down_pane * .026 + inboard * .006,
+                   g_base + down_pane * .006 + inboard * .026):
+            hex_bolt(c, "Gusset hex bolt", tuple(gp), tuple(pane_n), .0026)
 
         # Windscreen defrost hot-air tubes along lower inner side of armoured glass
         c.tube("Windscreen defrost tube", [
@@ -1338,7 +1641,12 @@ def build_canopy(c: Bf109ShowcaseCockpit, ext: dict) -> None:
     c.box("Rear armour centre mount", (0, -.4955, .727), (.222, .018, .018), "frame", .002)
     c.plate("Rear head-plate", [(-.183, .378), (.183, .378), (.163, .645), (-.163, .645)],
             -.52, .028, "frame", .008)
-    c.box("Headrest", (0, -.484, .614), (.148, .049, .072), "leather", .018, smooth=True)
+    c.knob_sculpted("Headrest", 0.0, -.484, .614, .074, .0245, .036, "leather")
+    c.tube("Headrest welt", [(.073 * math.cos(math.tau * k / 48), -.484, .614 + .035 * math.sin(math.tau * k / 48))
+                             for k in range(49)], .0016, "black", 1)
+    for xq in (-.030, .030):
+        c.tube("Headrest stitch", [(xq, -.4660, .590), (xq, -.4610, .603), (xq, -.4598, .614),
+                                   (xq, -.4610, .625), (xq, -.4660, .638)], .0009, "black", 1)
 
     # Starboard canopy hinge bearings + port hinged side latch & red emergency jettison handle
     for y in (-.43, -.17, .095):
@@ -1395,7 +1703,9 @@ def build_panel(c: Bf109ShowcaseCockpit, ext: dict) -> None:
     )
     for i, (name, x, z, radius, action) in enumerate(instruments):
         y = .556 if i < 4 else .583
-        mat_key = "oxide" if name in {"Altitude", "Airspeed", "Boost"} else "frame"
+        # Matte black flanges on the blind-flying group; engine dials carry their colour code
+        # on the bezel face instead (LUFTWAFFE_BEZEL_CODE).
+        mat_key = "black" if i < 4 else "frame"
         c.box("Instrument square flange", (x, y + .003, z), (radius * 2.12, .011, radius * 2.12),
               mat_key, min(.008, radius * .19))
         c.instrument(name, x, y, z, radius, action)
@@ -1444,6 +1754,10 @@ def build_panel(c: Bf109ShowcaseCockpit, ext: dict) -> None:
     c.disk("Magneto rotary knob", (-.196, .536, .189), .016, .022, "red", 24)
     c.box("Ignition grip", (-.196, .522, .189), (.033, .011, .008), "black", .002)
 
+    # Primer pump T-handle (Einspritzpumpe, port) and red fuel shut-off pull (Brandhahn, starboard)
+    pull_handle(c, "Primer pump", (-.262, .5915, .284), (0, -1, 0), "black", length=.026, grip_w=.030)
+    pull_handle(c, "Fuel shut-off pull", (.262, .5915, .300), (0, -1, 0), "red", length=.022, grip_w=.028)
+
     # Lower central switch & circuit-breaker strip + instrument dimmer rheostat
     c.box("Lower switch strip", (.005, .580, .232), (.185, .024, .054), "frame", .004)
     c.box("Lower switch face", (.005, .567, .232), (.172, .006, .042), "black", .002)
@@ -1466,21 +1780,24 @@ def build_panel(c: Bf109ShowcaseCockpit, ext: dict) -> None:
     for bx in (-.014, .082):
         c.disk("Revi base bolt", (bx, .508, .624), .005, .006, "alloy", 6)
     # Articulated offset cast swing arm from starboard bracket to optical body
-    c.tube("Revi offset swing arm", [
+    c.tube("Revi offset swing arm", smooth_path([
         (.064, .538, .628), (.068, .508, .652), (.042, .480, .664), (.012, .458, .664),
-    ], .011, "frame", 4)
-    c.disk("Revi pivot hinge", (.064, .512, .646), .013, .022, "steel", 20, (1, 0, 0))
-    c.disk("Revi clamp thumbwheel", (.078, .512, .646), .011, .008, "black", 16, (1, 0, 0))
+    ], 5), .0072, "frame", 4)
+    c.disk("Revi pivot hinge", (.064, .512, .646), .0095, .020, "steel", 24, (1, 0, 0))
+    knurled_handwheel(c, "Revi clamp thumbwheel", (.077, .512, .646), (1, 0, 0), .0075, .0022, "black",
+                      teeth=18, spokes=0, hub_r=.0065, hub_len=.004)
 
     # Main Revi 16B optical body casting + cooling ribs + rheostat + crash pad
-    c.box("Revi 16 B casting", (0.0, .452, .662), (.078, .098, .074), "black", .012,
-          (math.radians(-18), 0, 0))
+    revi = c.box("Revi 16 B casting", (0.0, .452, .662), (.074, .094, .070), "black", .016,
+                 (math.radians(-18), 0, 0))
+    revi.modifiers["Machined edges"].segments = 4
     for rz in (.644, .656, .668):
         c.box("Revi cooling rib", (0.0, .452, rz), (.082, .072, .004), "frame", .001,
               (math.radians(-18), 0, 0))
     c.placard_front("Sight", 0.0, .401, .651, .054, .022, tilt_deg=-18.0)
-    # Pebbled leather forehead crash pad
-    c.box("Revi crash pad", (0.0, .404, .682), (.086, .022, .026), "leather", .008, smooth=True)
+    # Stitched leather forehead crash pad wrapped over the sight's aft face
+    padded_roll(c, "Revi crash pad", [(-.045, .414, .680), (0.0, .411, .684), (.045, .414, .680)],
+                .013, .0095, lambda _p: (0.0, -1.0, .25), "leather", stitch_pitch=.0085)
     # Port brightness knob & starboard range selector
     c.disk("Revi brightness knob", (-.043, .448, .660), .010, .010, "brass", 16, (1, 0, 0))
     c.disk("Revi range knob", (.043, .448, .660), .010, .010, "steel", 16, (1, 0, 0))
@@ -1513,14 +1830,17 @@ def build_panel(c: Bf109ShowcaseCockpit, ext: dict) -> None:
     # Fold-down dark tinted sun filter (Sonnenschutzglas) folded aft-up strictly inside windscreen glass
     sf_hinge = Vector((0.0, .485, .762))
     sf_pts = [
-        (-.056, .483, .764), (.056, .483, .764),
-        (.056, .440, .788), (-.056, .440, .788),
+        (-.054, .483, .7635), (.054, .483, .7635),
+        (.054, .449, .7690), (-.054, .449, .7690),
     ]
     c.mesh("Revi sun filter glass", sf_pts, [(0, 1, 2, 3)], "sun_filter", smooth=False)
     for a, b in ((sf_pts[0], sf_pts[3]), (sf_pts[1], sf_pts[2]), (sf_pts[2], sf_pts[3])):
-        c.strip("Revi sun filter frame", a, b, .0045, .0045, "frame")
-    c.rod("Revi sun filter hinge", (-.064, sf_hinge.y, sf_hinge.z), (.064, sf_hinge.y, sf_hinge.z),
-          .003, "steel", 10)
+        c.strip("Revi sun filter frame", a, b, .0024, .0024, "frame")
+    c.rod("Revi sun filter hinge", (-.060, sf_hinge.y, sf_hinge.z), (.060, sf_hinge.y, sf_hinge.z),
+          .0019, "steel", 12)
+    for kx in (-.050, 0.0, .050):
+        c.rod("Revi sun filter knuckle", (kx - .006, sf_hinge.y, sf_hinge.z), (kx + .006, sf_hinge.y, sf_hinge.z),
+              .0030, "steel", 12)
 
 
 # ---------------------------------------------------------------------------
@@ -1539,16 +1859,16 @@ def build_sidewalls(c: Bf109ShowcaseCockpit, ext: dict) -> None:
     )):
         wx = -(fuselage_outer_x(y, z, fuse_bvh) - x_off)
         points = [(wx, y + r * math.cos(math.tau * i / 64), z + r * math.sin(math.tau * i / 64)) for i in range(65)]
-        c.tube(f"{label} handwheel rim", points, .0085, "black", 3)
-        c.tube("Handwheel index stripe", [(wx + .0065, a, b) for _, a, b in points[:16]], .0025, stripe_mat, 2)
-        c.rod("Handwheel hub", (wx - .030, y, z), (wx + .016, y, z), .024, "frame", 24)
+        # Knurled grip rim (one tooth every ~5 mm of circumference) on pressed spokes
+        knurled_handwheel(c, f"{label} handwheel", (wx, y, z), (1, 0, 0), r, .0088, "black",
+                          teeth=int(math.tau * r / .0052), spokes=0, hub_r=0.0)
+        c.tube("Handwheel index stripe", [(wx + .0075, a, b) for _, a, b in points[:16]], .0025, stripe_mat, 2)
+        c.rod("Handwheel hub", (wx - .030, y, z), (wx + .016, y, z), .024, "frame", 32)
+        c.disk("Handwheel hub cap", (wx + .017, y, z), .017, .004, "steel", 32, (1, 0, 0))
         for i in range(5):
             a = math.tau * i / 5
             c.strip("Pressed handwheel spoke", (wx, y, z),
                     (wx, y + r * .94 * math.cos(a), z + r * .94 * math.sin(a)), .016, .011, "steel")
-        for i in range(24):
-            a, b, d = points[(i * 64) // 24]
-            c.disk("Grip flute", (a, b, d), .0036, .011, "rubber", 10, (1, 0, 0))
     # Central chain sprocket + dual roller chain runs descending into floor chain guard
     sx_sp = -(fuselage_outer_x(.045, 0.258, fuse_bvh) - 0.064)
     c.disk("Trim chain sprocket", (sx_sp, .045, .258), .028, .012, "steel", 24, (1, 0, 0))
@@ -1562,9 +1882,12 @@ def build_sidewalls(c: Bf109ShowcaseCockpit, ext: dict) -> None:
     c.box("Chain guard box", (sx_sp - .006, .045, .036), (.024, .072, .056), "frame", .004)
 
     # Trim & Flap German stencil plates clearly above handwheels
-    px_tr = -(fuselage_outer_x(.045, .372, fuse_bvh) - .018)
-    c.placard_side("Trim", px_tr, .002, .372, .090, .023, normal_x=1.0)
-    c.placard_side("Flap", px_tr, .100, .372, .090, .023, normal_x=1.0)
+    # Trim sits aft of the hood-latch bracket (which hid it at y=0.002), between the
+    # y=-0.23/-0.07 wall stiffeners and below the z=0.382 longeron.
+    px_tr = -(fuselage_outer_x(-.150, .350, fuse_bvh) - .018)
+    c.placard_side("Trim", px_tr, -.150, .350, .090, .023, normal_x=1.0)
+    px_fl = -(fuselage_outer_x(.045, .372, fuse_bvh) - .018)
+    c.placard_side("Flap", px_fl, .100, .372, .090, .023, normal_x=1.0)
 
     # Port Throttle Quadrant + manual propeller-pitch rocker switch + Radiator lever
     tx_q = -(fuselage_outer_x(.22, .30, fuse_bvh) - .062)
@@ -1593,12 +1916,12 @@ def build_sidewalls(c: Bf109ShowcaseCockpit, ext: dict) -> None:
     c.knob_sculpted("Emergency release knob", ex_w + .038, .172, .210, .012, .012, .012, "red")
     c.placard_side("Emergency", ex_w + .020, .140, .118, .084, .022, normal_x=1.0)
 
-    # Port wiring looms + aft sheet-metal map pocket
-    for i in range(4):
-        c.tube("Port wiring looms", [
-            (-.282, .491, .244 + i * .013), (-.288, .308, .178 + i * .013),
-            (-.295, .030, .140 + i * .013), (-.282, -.43, .154 + i * .013),
-        ], .0040, "black")
+    # Port wiring looms (clipped bundles along the lower sill rib) + aft sheet-metal map pocket
+    for i in range(2):
+        cable_loom(c, "Port wiring loom", [
+            (-.282, .491, .250 + i * .026), (-.288, .308, .184 + i * .026),
+            (-.295, .030, .146 + i * .026), (-.282, -.43, .160 + i * .026),
+        ], strands=4, r=.0026, mat_key="rubber", up=(1.0, 0.0, 0.0))
     mp_x = -(fuselage_outer_x(-.25, .20, fuse_bvh) - .030)
     c.box("Port map case", (mp_x, -.255, .205), (.042, .145, .122), "paint", .006)
     c.box("Port map case rim", (mp_x + .004, -.255, .268), (.046, .148, .010), "frame", .003)
@@ -1640,14 +1963,15 @@ def build_sidewalls(c: Bf109ShowcaseCockpit, ext: dict) -> None:
         (.298, .080, .402), (.298, -.040, .385), (.268, -.245, .282), (.256, -.382, .200),
     ]
     # Inner amber-yellow fuel column (stops just short of forward elbow to show meniscus air pocket!)
-    c.tube("Fuel fluid column", fuel_pts[1:], .0076, "fuel_fluid", 4)
-    c.tube("Fuel air meniscus", fuel_pts[:2], .0074, "glass", 3)
+    fuel_path = smooth_path(fuel_pts, 5)
+    c.tube("Fuel fluid column", fuel_path[5:], .0056, "fuel_fluid", 4)
+    c.tube("Fuel air meniscus", fuel_path[:6], .0054, "glass", 3)
     # Outer transparent glass sight tube
-    c.tube("Fuel sight glass", fuel_pts, .0105, "fuel_glass", 4)
+    c.tube("Fuel sight glass", fuel_path, .0078, "fuel_glass", 4)
     # Machined brass ferrules & wall mounting P-clips
     for p in fuel_pts[1:-1]:
-        c.rod("Fuel line ferrule", (p[0], p[1] - .011, p[2]), (p[0], p[1] + .011, p[2]), .0128, "brass", 16)
-        c.box("Fuel line wall clip", (p[0] + .018, p[1], p[2]), (.036, .016, .016), "frame", .003)
+        c.rod("Fuel line ferrule", (p[0], p[1] - .010, p[2]), (p[0], p[1] + .010, p[2]), .0096, "brass", 20)
+        c.box("Fuel line wall clip", (p[0] + .016, p[1], p[2]), (.030, .012, .012), "frame", .003)
     c.placard_side("FuelLine", bx_w - .036, .265, .362, .122, .024, normal_x=-1.0)
 
     # Starboard Oxygen Regulator (Höhenatemgerät — Dräger/Auer dark RLM 66/slate, gauge, shutoff wheel & hose)
@@ -1665,21 +1989,21 @@ def build_sidewalls(c: Bf109ShowcaseCockpit, ext: dict) -> None:
     c.disk("Oxygen valve handwheel", (ox_w - .035, .018, .155), .017, .010, "blue", 20, (1, 0, 0))
     c.placard_side("OxygenValve", ox_w - .030, -.015, .238, .096, .025, normal_x=-1.0)
     # Corrugated dark rubber oxygen breathing hose
-    c.tube("Oxygen breathing hose", [
+    corrugated_hose(c, "Oxygen breathing hose", [
         (ox_w - .022, .018, .132), (ox_w - .034, -.045, .112),
         (ox_w - .028, -.135, .118), (ox_w - .015, -.240, .158),
-    ], .009, "rubber", 4)
+    ], .0095, "rubber")
     for i in range(3):
         c.tube("Oxygen plumbing", [
             (ox_w - .014, -.015 + i * .014, .148), (ox_w - .002, .04 + i * .018, .115),
             (.225, .12 + i * .018, .085), (.205, .25 + i * .018, .080),
         ], .0045, "blue")
 
-    for i in range(5):
-        c.tube("Starboard cable loom", [
-            (.268, .509, .198 + i * .017), (.276, .350, .162 + i * .011),
-            (.282, .159, .125 + i * .012), (.248, -.42, .092 + i * .014),
-        ], .0042, "rubber")
+    for i in range(2):
+        cable_loom(c, "Starboard cable loom", [
+            (.268, .509, .204 + i * .030), (.276, .350, .166 + i * .022),
+            (.282, .159, .129 + i * .024), (.248, -.42, .096 + i * .028),
+        ], strands=5 - i, r=.0026, mat_key="rubber", up=(-1.0, 0.0, 0.0))
 
     # Floor conduits, conduit saddles, seat rail ribs, aft gussets & cable rollers
     for side in (-1, 1):

@@ -54,6 +54,16 @@ if not _GEN_MAPS_MODE:
         unregistered_atlas_objects,
     )
     from build_spitfire_cockpit import bake_contact_ao  # noqa: E402
+    from build_bf109_cockpit import (  # noqa: E402
+        LUFTWAFFE_BEZEL_CODE,
+        bezel_code_ring,
+        cable_loom,
+        corrugated_hose,
+        knurled_handwheel,
+        padded_roll,
+        pull_handle,
+        rounded_strut,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -670,6 +680,8 @@ class Fw190D9ShowcaseCockpit:
             "refl_edge": material("Fw190D9ReflectorEdge", (.11, .34, .24), .10, .0, alpha=.52, double_sided=True),
             "sun_filter": material("Fw190D9SunFilterGlass", (.04, .07, .045), .08, .05, alpha=.66, double_sided=True),
             "leather": material("Fw190D9Leather", (.042, .030, .022), .72, .0),
+            # Warm tan crash-pad hide; the name avoids the shared "*Leather" finish (dark brown).
+            "tan": material("Fw190D9TanHide", (.205, .108, .046), .64, .0),
             "webbing": material("Fw190D9Webbing", (.28, .23, .13), .88, .0, double_sided=True),
             "rubber": rubber_mat,
             "ink": material("Fw190D9Needle", (.84, .80, .60), .52, .04),
@@ -1030,11 +1042,13 @@ class Fw190D9ShowcaseCockpit:
         return self.mesh(name, verts, faces, mat_key, smooth=True)
 
     def instrument(self, name: str, x: float, y: float, z: float, r: float, action: str | None = None):
+        # Sculpted bezel: back flange, rounded shoulder, painted face band, crest and a
+        # chamfered inner lip stepping 10.5 mm down to the dial (IL-2 study Pillar 2).
         profile = [
-            (1.13, .004), (1.13, -.005), (1.09, -.010), (1.05, -.0135),
-            (1.00, -.0145), (.92, -.010), (.88, -.003),
+            (1.14, .004), (1.14, -.004), (1.11, -.0095), (1.075, -.0128),
+            (1.00, -.0140), (.965, -.0145), (.925, -.0112), (.905, -.0060), (.89, -.002),
         ]
-        n = 32
+        n = 40
         verts = [(x + vx, yy, z + vz) for rr, off in profile for vx, yy, vz in self.circle(rr * r, y + off, n)]
         obj = self.mesh(
             f"{name} bezel",
@@ -1043,15 +1057,21 @@ class Fw190D9ShowcaseCockpit:
              for i in range(len(profile) - 1) for j in range(n)],
             "black",
             True,
+            split_deg=50.0,
         )
         obj.data.materials.append(self.mat["steel"])
-        for poly in list(obj.data.polygons)[2 * n:3 * n]:
+        # Worn bright edge on the crest and the chamfered inner lip only.
+        for poly in list(obj.data.polygons)[5 * n:7 * n]:
             poly.material_index = 1
+        code = LUFTWAFFE_BEZEL_CODE.get(name)
+        if code is not None and code in self.mat:
+            bezel_code_ring(self, name, x, y - .0134, z, r, code)
         self.face(f"{name} dial", (x, y - .004, z), .95 * r, name)
         self.covers.append(self.face(f"{name} glass", (x, y - .0155, z), .90 * r))
-        for dx in (-.79, .79):
-            for dz in (-.78, .78):
-                self.screw((x + dx * r, y - .004, z + dz * r), .0022)
+        # 4 flush slotted mounting screws in the square flange corners (clear of the bezel)
+        for dx in (-.87, .87):
+            for dz in (-.87, .87):
+                self.screw((x + dx * r, y - .0036, z + dz * r), .0022)
         if action == "horizon":
             self.live.append(self.face("HorizonBall", (x, y - .008, z), .77 * r))
         elif action == "card":
@@ -1555,7 +1575,8 @@ def build_canopy(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
     for side in (-1, 1):
         ct = c_tr if side > 0 else c_tl
         shoulder = min(fore_bow, key=lambda p: abs(p[0] - side * 0.140) + abs(p[2] - 0.925))
-        c.strip("Windscreen shoulder", tuple(ct), shoulder, .015, .015, "frame")
+        rounded_strut(c, "Windscreen shoulder", tuple(ct), shoulder, .015, .013, "frame",
+                      up=tuple(pane_n), rivets=4)
         # Twin copper hot-air defrost tubes along inner windscreen edges
         c.tube("Windscreen defrost tube", [
             (side * .118, .520, .694),
@@ -1576,9 +1597,12 @@ def build_canopy(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
     c.plate("Head armour", armour_xz, -.488, .024, "frame", .007)
     c.plate("Armour reinforcing pad", [(-.150, .578), (.150, .578), (.106, .762), (-.106, .762)],
             -.462, .011, "paint", .005)
-    c.box("Leather headrest", (0.0, -.438, .698), (.144, .052, .088), "leather", .022, smooth=True)
-    for xq in (-.040, 0.0, .040):
-        c.rod("Headrest stitch", (xq, -.411, .664), (xq, -.411, .732), .0015, "black", 6)
+    c.knob_sculpted("Leather headrest", 0.0, -.438, .698, .072, .026, .044, "leather")
+    c.tube("Headrest welt", [(.071 * math.cos(math.tau * k / 48), -.438, .698 + .043 * math.sin(math.tau * k / 48))
+                             for k in range(49)], .0017, "black", 1)
+    for xq in (-.036, 0.0, .036):
+        c.tube("Headrest stitch", [(xq, -.4180, .668), (xq, -.4132, .683), (xq, -.4122, .698),
+                                   (xq, -.4132, .713), (xq, -.4180, .728)], .0009, "black", 1)
     for side in (-1, 1):
         c.tube("Armour bracing arm", [
             (side * .165, -.470, .522),
@@ -1614,8 +1638,13 @@ def build_panel(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
         "panel",
         smooth=False,
     )
-    # Rolled leather anti-glare brow rim
-    c.tube("Rolled panel brow", [(x * .985, .438, z) for x, z in BROW_XZ[1:] + BROW_XZ[:1]], .0095, "leather", 4)
+    # Plump stitched tan crash-pad arch along the panel brow (IL-2 study Pillar 1). It passes
+    # inside the Revi casting at the top, stays above the SZKK title plate in the pilot's view
+    # and clear of the Altitude/Rpm bezels on the legs.
+    arch = [(x + math.copysign(.008, x) * min(1.0, (.62 - z) / .2) if z < .62 else x, .447, z - .001)
+            for x, z in BROW_XZ[1:] + BROW_XZ[:1]]
+    padded_roll(c, "Crash pad arch", arch, .017, .012, lambda _p: (0.0, -1.0, 0.0), "tan",
+                seam_mat="black", stitch_pitch=.010, per_seg=8)
     # Glare shield hood bridging upper brow cleanly forward onto cowl deck (tucked strictly inside windscreen!)
     glare_rear = [(x * .98, .451, z + .005) for x, z in BROW_XZ[3:-2]]
     glare_front = [(x * .86, .555, min(z + .006, .694)) for x, z in BROW_XZ[3:-2]]
@@ -1679,7 +1708,7 @@ def build_panel(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
     )
     for i, (name, x, z, r, action) in enumerate(instruments):
         y = .442 if i < 7 else .474
-        mat_key = "oxide" if name in {"Airspeed", "Boost", "Rpm"} else "frame"
+        mat_key = "black" if name in {"Airspeed", "Horizon", "Climb", "Direction", "Altitude"} else "frame"
         c.box("Instrument shock mount", (x, y + .004, z), (r * 2.14, .013, r * 2.14), mat_key, min(.007, r * .18))
         c.instrument(name, x, y, z, r, action)
 
@@ -1702,6 +1731,10 @@ def build_panel(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
     c.disk("Tank selector boss", (.142, .482, .314), .011, .016, "brass", 18)
     c.strip("Tank selector", (.142, .470, .314), (.124, .457, .332), .008, .008, "yellow")
     c.knob_sculpted("Tank selector tip", .122, .455, .334, .0065, .0065, .0065, "yellow")
+
+    # Primer pump T-handle (port) and red fuel shut-off pull (starboard) on the lower panel
+    pull_handle(c, "Primer pump", (-.232, .4815, .300), (0, -1, 0), "black", length=.024, grip_w=.028)
+    pull_handle(c, "Fuel shut-off pull", (.232, .4815, .372), (0, -1, 0), "red", length=.020, grip_w=.026)
 
     # 4. Upper-Left Brow: SZKK 4 Dora Four-Weapon Counter (2x MG 131 + 2x MG 151/20)
     c.box("SZKK display housing", (-.108, .441, .642), (.160, .042, .062), "frame", .005)
@@ -1728,11 +1761,12 @@ def build_panel(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
     c.box("Revi mounting shoe", (0.0, .426, .666), (.090, .092, .020), "frame", .005)
     for bx in (-.035, .035):
         c.disk("Revi base bolt", (bx, .386, .672), .0044, .005, "alloy", 6, (0, 0, 1))
-    c.box("Revi 16 B casting", (0.0, .404, .680), (.074, .088, .054), "black", .010, (math.radians(-10), 0, 0))
+    revi = c.box("Revi 16 B casting", (0.0, .404, .680), (.072, .086, .052), "black", .014,
+                 (math.radians(-10), 0, 0))
+    revi.modifiers["Machined edges"].segments = 4
     for rz in (.666, .676, .686):
         c.box("Revi cooling rib", (0.0, .404, rz), (.078, .064, .0038), "frame", .001, (math.radians(-10), 0, 0))
-    c.placard_front("Sight", 0.0, .357, .672, .048, .018, tilt_deg=-10.0)
-    c.box("Revi crash pad", (0.0, .359, .696), (.080, .019, .021), "leather", .007, smooth=True)
+    c.placard_front("Sight", 0.0, .359, .694, .044, .016, tilt_deg=-10.0)
     c.disk("Revi brightness knob", (-.040, .402, .680), .0092, .010, "brass", 16, (1, 0, 0))
     c.disk("Revi range knob", (.040, .402, .680), .0092, .010, "steel", 16, (1, 0, 0))
     coil_pts = [
@@ -1762,14 +1796,17 @@ def build_panel(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
         c.disk("Revi clamp screw", (px + side * .0042, .398, .726), .0048, .0048, "steel", 12, (1, 0, 0))
 
     # Compact dark-tinted sun filter (Sonnenschutzglas) folded cleanly inside ArmourPane clearance
+    # Sun filter folded back almost flat: a thin sliver above the combiner, not a framed slab
     sf_pts = [
-        (-.050, .418, .755), (.050, .418, .755),
-        (.050, .386, .774), (-.050, .386, .774),
+        (-.048, .418, .7555), (.048, .418, .7555),
+        (.048, .387, .7605), (-.048, .387, .7605),
     ]
     c.mesh("Revi sun filter glass", sf_pts, [(0, 1, 2, 3)], "sun_filter", smooth=False)
     for a, b in ((sf_pts[0], sf_pts[3]), (sf_pts[1], sf_pts[2]), (sf_pts[2], sf_pts[3])):
-        c.strip("Revi sun filter frame", a, b, .0040, .0040, "frame")
-    c.rod("Revi sun filter hinge", (-.058, .420, .754), (.058, .420, .754), .0026, "steel", 10)
+        c.strip("Revi sun filter frame", a, b, .0022, .0022, "frame")
+    c.rod("Revi sun filter hinge", (-.054, .420, .754), (.054, .420, .754), .0017, "steel", 12)
+    for kx in (-.044, 0.0, .044):
+        c.rod("Revi sun filter knuckle", (kx - .006, .420, .754), (kx + .006, .420, .754), .0027, "steel", 12)
 
 
 # ---------------------------------------------------------------------------
@@ -1940,15 +1977,22 @@ def build_consoles(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
         (.268, .430, .344), (.210, .506, .344), (.156, .506, .346),
     ], .0046, "blue", 3)
     # Corrugated black rubber oxygen breathing hose looping neatly inboard/aft
-    c.tube("Oxygen breathing hose", [
+    corrugated_hose(c, "Oxygen breathing hose", [
         (.210, -.232, .430), (.196, -.288, .386), (.206, -.356, .350), (.232, -.424, .352),
-    ], .0092, "rubber", 4)
+    ], .0092, "rubber")
+    # Clipped wiring looms along the inboard faces of both console trunks
+    for side in (-1, 1):
+        cable_loom(c, "Console wiring loom", [
+            (side * .191, .320, .300), (side * .189, .100, .296), (side * .191, -.140, .300),
+            (side * .195, -.360, .312),
+        ], strands=4, r=.0024, mat_key="rubber", up=(side, 0.0, 0.0))
 
     # 5. Starboard Sliding Galland-Hood Canopy Hand-Crank Drive Wheel & Folding Crank (y=-0.332)
     hx, hy, hz = .256, -.332, .460
     c.box("Canopy drive gearbox", (hx, hy, hz - .016), (.070, .070, .026), "frame", .006, rotation=rot_stbd)
     c.placard_console("CanopyCrank", .252, -.290, .436, .082, .022, side=1, slope_deg=slope_deg, along_y=True)
-    c.disk("Sliding hood drive wheel", (hx, hy, hz), .034, .012, "steel", 32, (-.21, 0, .98))
+    knurled_handwheel(c, "Sliding hood drive wheel", (hx, hy, hz), (-.21, 0, .98), .029, .0052, "steel",
+                      teeth=34, spokes=4, spoke_mat="steel", hub_r=.0095, hub_len=.006)
     c.rod("Hood drive crank", (hx, hy, hz), (hx + .020, hy - .020, hz + .018), .0046, "steel", 12)
     c.disk("Hood crank grip", (hx + .020, hy - .020, hz + .026), .0076, .018, "black", 18, (-.21, 0, .98))
 
