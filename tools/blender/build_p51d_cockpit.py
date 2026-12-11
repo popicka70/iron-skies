@@ -106,7 +106,7 @@ P51_STATIC_POINTERS = {
     "FuelPressure": 67.5,
     "Oxygen": 65.0,
     "Suction": -27.0,
-    "Carb": 0.0,
+    "Carb": 28.0,
     "Hydraulic": 45.0,
 }
 
@@ -128,9 +128,38 @@ P51_PLACARDS = {
     "FootRest": ("KEEP FEET ON PEDALS", "NO STEP"),
 }
 
+# Placard plate size in metres (reading length, text height). The atlas draws each
+# placard in a band of exactly this aspect and the geometry maps only that band, so
+# the lettering is never stretched (a square tile on a 5:1 plate squashed the text).
+P51_PLACARD_SIZES = {
+    "Sight": (.064, .018),
+    "Gear": (.076, .022),
+    "Trim": (.106, .034),
+    "Power": (.080, .040),
+    "Electrical": (.074, .068),
+    "Radio": (.072, .062),
+    "Limits": (.062, .018),
+    "Release": (.076, .022),
+    "FuelSelector": (.078, .020),
+    "Flaps": (.084, .026),
+    "OxygenReg": (.092, .074),
+    "Armament": (.088, .016),
+    "Ignition": (.046, .015),
+    "CoolantDoor": (.054, .016),
+    "FootRest": (.080, .026),
+}
+
 P51_SLOTS = {key: i for i, key in enumerate(P51_DIALS)}
 P51_SLOTS.update({key: i for i, key in enumerate(P51_PLACARDS, len(P51_SLOTS))})
 assert len(P51_SLOTS) <= ATLAS_COLS * ATLAS_COLS, f"Atlas overflow: {len(P51_SLOTS)}"
+assert set(P51_PLACARD_SIZES) == set(P51_PLACARDS), "every placard needs a plate size"
+
+
+def placard_band(key: str) -> tuple[float, float]:
+    """Return the (v0, v1) tile band a placard's art occupies (aspect = plate aspect)."""
+    length, height = P51_PLACARD_SIZES[key]
+    half = 0.5 * min(1.0, height / length)
+    return 0.5 - half, 0.5 + half
 
 
 def write_p51d_atlas(output_path: str) -> None:
@@ -278,22 +307,43 @@ def write_p51d_atlas(output_path: str) -> None:
         paste_tile(idx, tile)
 
     # 2. Etched USAAF black-anodized & aluminum data placards
+    # Each placard is drawn in a horizontal band with the aspect of its plate
+    # (P51_PLACARD_SIZES); the geometry samples only that band.
+    def fit_font(text, max_w, max_h):
+        size = max(8, int(max_h))
+        while size > 8:
+            font = ImageFont.load_default(size=size)
+            x0, y0, x1, y1 = font.getbbox(text)
+            if x1 - x0 <= max_w and y1 - y0 <= max_h:
+                return font
+            size -= 1
+        return ImageFont.load_default(size=8)
+
     for name, (top_txt, bot_txt) in P51_PLACARDS.items():
         idx = P51_SLOTS[name]
         tile = Image.new("RGB", (TILE_ART, TILE_ART), (22, 24, 22))
         draw = ImageDraw.Draw(tile)
-        draw.rounded_rectangle((12, 24, TILE_ART - 12, TILE_ART - 24), radius=18,
-                               fill=(28, 30, 28), outline=(188, 186, 166), width=5)
-        draw.rounded_rectangle((24, 36, TILE_ART - 24, TILE_ART - 36), radius=12,
-                               outline=(118, 118, 104), width=2)
-        # Corner rivet heads
-        for rx, ry in ((40, 52), (TILE_ART - 40, 52), (40, TILE_ART - 52), (TILE_ART - 40, TILE_ART - 52)):
-            draw.ellipse((rx - 9, ry - 9, rx + 9, ry + 9), fill=(160, 164, 152), outline=(64, 66, 60), width=2)
-        top_sz = 36 if len(top_txt) > 13 else (42 if len(top_txt) > 9 else 46)
-        bot_sz = 28 if len(bot_txt) > 18 else 32
-        draw_text(draw, (c, 184), top_txt, top_sz, (232, 230, 212))
-        draw.line((56, 256, TILE_ART - 56, 256), fill=(142, 142, 126), width=3)
-        draw_text(draw, (c, 336), bot_txt, bot_sz, (196, 194, 174))
+        v0, v1 = placard_band(name)
+        y_top = (1.0 - v1) * TILE_ART
+        band = (v1 - v0) * TILE_ART
+        y_bot = y_top + band
+        edge = max(3, int(band * 0.035))
+        draw.rounded_rectangle((3, y_top + 2, TILE_ART - 3, y_bot - 2), radius=max(4, int(band * 0.08)),
+                               fill=(28, 30, 28), outline=(188, 186, 166), width=edge)
+        inset = edge + max(3, int(band * 0.04))
+        draw.rounded_rectangle((inset, y_top + inset, TILE_ART - inset, y_bot - inset),
+                               radius=max(3, int(band * 0.05)), outline=(118, 118, 104), width=2)
+        rr = max(3, int(band * 0.045))
+        for rx, ry in ((inset + 2 * rr, y_top + inset + 2 * rr), (TILE_ART - inset - 2 * rr, y_top + inset + 2 * rr),
+                       (inset + 2 * rr, y_bot - inset - 2 * rr), (TILE_ART - inset - 2 * rr, y_bot - inset - 2 * rr)):
+            draw.ellipse((rx - rr, ry - rr, rx + rr, ry + rr), fill=(160, 164, 152), outline=(64, 66, 60), width=1)
+        text_w = TILE_ART - 2 * inset - 8 * rr
+        top_font = fit_font(top_txt, text_w, band * 0.28)
+        bot_font = fit_font(bot_txt, text_w, band * 0.19)
+        draw.text((c, y_top + band * 0.33), top_txt, font=top_font, fill=(232, 230, 212), anchor="mm")
+        draw.line((inset + 6 * rr, y_top + band * 0.55, TILE_ART - inset - 6 * rr, y_top + band * 0.55),
+                  fill=(142, 142, 126), width=max(1, int(band * 0.012)))
+        draw.text((c, y_top + band * 0.74), bot_txt, font=bot_font, fill=(196, 194, 174), anchor="mm")
         paste_tile(idx, tile)
 
     Path(output_path).parent.mkdir(parents=True, exist_ok=True)
@@ -369,7 +419,60 @@ def _bvh_from_objects(objs: list[bpy.types.Object]) -> BVHTree:
     return BVHTree.FromPolygons(verts, tris, all_triangles=True)
 
 
-def load_exterior_bvhs(exterior_path: Path) -> dict[str, BVHTree]:
+WS_ARCH_Z = 0.45  # centre height of the windscreen arch sections
+
+
+def windscreen_rear_edge(obj: bpy.types.Object, step_deg: float = 3.0) -> list[tuple[float, float, float]]:
+    """Sample the exterior windscreen's rear glass edge as a symmetric arch.
+
+    Returns ``(angle_deg, radius, y)`` from the sill up to the crown, where angle and
+    radius are measured in the section plane about (0, y, WS_ARCH_Z) and both sides are
+    folded together. The cockpit's single windscreen rear frame and the quarter-pane
+    rear edges follow this line so they sit right in front of the hood's front bow.
+    """
+    import bmesh as _bmesh
+    bm = _bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.transform(obj.matrix_world)
+    samples = []
+    for edge in bm.edges:
+        if not edge.is_boundary:
+            continue
+        for v in edge.verts:
+            p = v.co
+            # Rear edge only: the flat front panel's outline runs forward from y 1.08.
+            if p.y < 1.078 and p.z > WS_ARCH_Z - 0.01:
+                samples.append((math.degrees(math.atan2(p.z - WS_ARCH_Z, abs(p.x))),
+                                math.hypot(p.x, p.z - WS_ARCH_Z), p.y))
+    bm.free()
+    if len(samples) < 8:
+        raise RuntimeError("Exterior Canopy has no rear boundary edge to fit the windscreen frame to")
+    a_min = min(a for a, _, _ in samples)
+    out = []
+    a = a_min
+    while a < 90.0 + 1e-6:
+        near = [(r, y) for aa, r, y in samples if abs(aa - a) <= step_deg]
+        if near:
+            out.append((a, sum(r for r, _ in near) / len(near), sum(y for _, y in near) / len(near)))
+        a += step_deg
+    if out[-1][0] < 90.0:
+        out.append((90.0, out[-1][1], out[-1][2]))
+    return out
+
+
+def arch_lookup(arch: list[tuple[float, float, float]], angle_deg: float) -> tuple[float, float]:
+    """Interpolate (radius, y) of a half arch at ``angle_deg`` (folded to 0..90)."""
+    a = angle_deg if angle_deg <= 90.0 else 180.0 - angle_deg
+    if a <= arch[0][0]:
+        return arch[0][1], arch[0][2]
+    for (a0, r0, y0), (a1, r1, y1) in zip(arch, arch[1:]):
+        if a <= a1:
+            f = (a - a0) / max(1e-9, a1 - a0)
+            return r0 + (r1 - r0) * f, y0 + (y1 - y0) * f
+    return arch[-1][1], arch[-1][2]
+
+
+def load_exterior_bvhs(exterior_path: Path) -> dict[str, object]:
     """Import exterior LOD0 briefly to extract exact BVHs for canopy & fuselage."""
     reset_scene()
     res = bpy.ops.import_scene.gltf(filepath=str(exterior_path.resolve()))
@@ -380,6 +483,7 @@ def load_exterior_bvhs(exterior_path: Path) -> dict[str, BVHTree]:
         if bpy.data.objects.get(name) is None:
             raise RuntimeError(f"Exterior {exterior_path} missing {name}")
     return {
+        "ws_rear": windscreen_rear_edge(bpy.data.objects["Canopy"]),
         "canopy": _bvh_from_objects([bpy.data.objects["Canopy"]]),
         "hood_glass": _bvh_from_objects([bpy.data.objects["CanopyHoodGlass"]]),
         "hood_frame": _bvh_from_objects([bpy.data.objects["CanopyHoodFrame"]]),
@@ -465,6 +569,51 @@ def wall_x(y: float, z: float, bvh_fc: BVHTree) -> float:
     return min(outer - 0.020, outer - 0.020 - 0.008 * h) if z < sz else sill_x
 
 
+PILOT_EYE = Vector((0.0, 0.08, 0.748))
+
+
+def audit_cards(cards: list[tuple[bpy.types.Object, str]]) -> None:
+    """Fail the build if a dial, placard, needle or card is back-facing, mirrored or not upright.
+
+    "eye" cards must face the pilot eye; atlas-mapped cards must show their art
+    unmirrored (dP/du x dP/dv along the face normal) and upright (dP/dv along world up,
+    or, for horizontal cards, pointing away from the eye).
+    """
+    bpy.context.view_layer.update()
+    problems = []
+    for obj, facing in cards:
+        me, mw = obj.data, obj.matrix_world
+        poly = me.polygons[0]
+        n = (mw.to_3x3() @ poly.normal).normalized()
+        c = mw @ poly.center
+        to_eye = (PILOT_EYE - c).normalized()
+        if facing == "eye" and n.dot(to_eye) <= 0.05:
+            problems.append(f"{obj.name}: faces away from the pilot eye (n.e={n.dot(to_eye):+.2f})")
+        if facing == "up" and n.z <= 0.5:
+            problems.append(f"{obj.name}: does not face up (n.z={n.z:+.2f})")
+        if not me.uv_layers or facing == "any":
+            continue
+        loops = [me.loops[i] for i in poly.loop_indices[:3]]
+        pts = [mw @ me.vertices[lp.vertex_index].co for lp in loops]
+        uvs = [Vector(me.uv_layers[0].data[lp.index].uv) for lp in loops]
+        e1, e2, d1, d2 = pts[1] - pts[0], pts[2] - pts[0], uvs[1] - uvs[0], uvs[2] - uvs[0]
+        det = d1.x * d2.y - d2.x * d1.y
+        if abs(det) < 1e-14:
+            problems.append(f"{obj.name}: degenerate UVs")
+            continue
+        dpdu = (e1 * d2.y - e2 * d1.y) / det
+        dpdv = (e2 * d1.x - e1 * d2.x) / det
+        if dpdu.cross(dpdv).dot(n) <= 0.0:
+            problems.append(f"{obj.name}: art is mirrored")
+        up_ref = Vector((0.0, 0.0, 1.0)) if abs(n.z) < 0.8 else Vector(((c - PILOT_EYE).x, (c - PILOT_EYE).y, 0.0))
+        up_ref -= n * up_ref.dot(n)
+        if up_ref.length > 1e-6 and dpdv.normalized().dot(up_ref.normalized()) < 0.3:
+            problems.append(f"{obj.name}: art is not upright (up.ref={dpdv.normalized().dot(up_ref.normalized()):+.2f})")
+    print(f"P-51D-25 card audit: {len(cards)} cards, {len(problems)} problems")
+    if problems:
+        raise RuntimeError("P-51D cockpit card audit failed:\n  " + "\n  ".join(problems))
+
+
 def build(atlas: str, output: Path, exterior: Path) -> None:
     bvhs = load_exterior_bvhs(exterior)
     bvh_can = bvhs["canopy"]
@@ -508,6 +657,30 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
 
     def mesh(name, verts, faces, mat, smooth=False):
         return mesh_object(name, verts, faces, collection, mat, smooth=smooth)
+
+    cards: list[tuple[bpy.types.Object, str]] = []
+
+    def card(name, verts, faces, mat, uv_fn=None, facing="eye"):
+        """Planar card with the authored winding kept (mesh_object's recalc_face_normals
+        flips lone faces arbitrarily, and with UVs written per loop index that mirrored
+        the dial art). UVs are written per vertex index so they can never be reversed.
+        ``facing`` is audited after the station shift: "eye" = front face toward the pilot."""
+        me = bpy.data.meshes.new(name)
+        me.from_pydata([tuple(v) for v in verts], [], [tuple(f) for f in faces])
+        me.update()
+        obj = bpy.data.objects.new(name, me)
+        collection.objects.link(obj)
+        me.materials.append(mat)
+        if uv_fn is not None:
+            layer = me.uv_layers.new().data
+            for loop in me.loops:
+                layer[loop.index].uv = uv_fn(loop.vertex_index)
+        cards.append((obj, facing))
+        return obj
+
+    def disc_uv(slot, n):
+        """Atlas UV for vertex i of an n-gon authored at angle tau*i/n (u = right, v = up)."""
+        return lambda i: atlas_uv(slot, .5 + .5 * math.cos(math.tau * i / n), .5 + .5 * math.sin(math.tau * i / n))
 
     def smooth_shade(obj):
         for poly in obj.data.polygons:
@@ -569,43 +742,45 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
         return (((slot % ATLAS_COLS) * ATLAS_CELL + 2 + tile * u) / ATLAS_SIZE,
                 1.0 - ((slot // ATLAS_COLS) * ATLAS_CELL + 2 + tile * (1.0 - v)) / ATLAS_SIZE)
 
-    def placard(key, x, y, z, width, height, rot_x=0.0):
-        b = block(key + " plate", (x, y + .003, z), (width + .004, .004, height + .004), steel, .001, (rot_x, 0, 0))
-        hw, hh = width * 0.5, height * 0.5
-        cs, sn = math.cos(rot_x), math.sin(rot_x)
-        pts = [
-            (x - hw, y - hh * sn, z - hh * cs),
-            (x + hw, y - hh * sn, z - hh * cs),
-            (x + hw, y + hh * sn, z + hh * cs),
-            (x - hw, y + hh * sn, z + hh * cs),
-        ]
-        obj = mesh(key, pts, [(0, 1, 2, 3)], dial)
-        uv = obj.data.uv_layers.new().data
-        for i, (u, v) in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
-            uv[i].uv = atlas_uv(P51_SLOTS[key], u, v)
-        return b, obj
+    def placard_label(key, centre, right, up):
+        """Label quad: ``right``/``up`` are unit reading axes; the front face is right x up."""
+        length, height = P51_PLACARD_SIZES[key]
+        c, r_ax, u_ax = Vector(centre), Vector(right) * (length * .5), Vector(up) * (height * .5)
+        pts = [c - r_ax - u_ax, c + r_ax - u_ax, c + r_ax + u_ax, c - r_ax + u_ax]
+        v0, v1 = placard_band(key)
+        corner_uv = ((0, v0), (1, v0), (1, v1), (0, v1))
+        return card(key + " label", pts, [(0, 1, 2, 3)], dial,
+                    lambda i: atlas_uv(P51_SLOTS[key], *corner_uv[i]))
 
-    def placard_side(key, x, y, z, length_y, height_z, normal_x=1.0):
+    def placard(key, x, y, z, rot_x=0.0):
+        """Placard facing aft (-Y). ``rot_x`` tilts it like the panel (Euler X, same as block())."""
+        length, height = P51_PLACARD_SIZES[key]
+        up = Vector((0.0, -math.sin(rot_x), math.cos(rot_x)))
+        normal = Vector((1.0, 0.0, 0.0)).cross(up)
+        b = block(key + " plate", Vector((x, y, z)) - normal * .003, (length + .004, .004, height + .004),
+                  steel, .001, (rot_x, 0, 0))
+        return b, placard_label(key, (x, y, z), (1.0, 0.0, 0.0), up)
+
+    def placard_side(key, x, y, z, normal_x=1.0):
+        """Placard on a fore-aft wall facing +X (normal_x > 0) or -X; reads upright from that side."""
+        length, height = P51_PLACARD_SIZES[key]
         nx = 1.0 if normal_x >= 0 else -1.0
-        block(key + " plate", (x - nx * .0025, y, z), (.004, length_y + .004, height_z + .004), steel, .001)
-        hy, hz = length_y * 0.5, height_z * 0.5
-        if nx > 0:
-            pts = [(x, y + hy, z - hz), (x, y - hy, z - hz), (x, y - hy, z + hz), (x, y + hy, z + hz)]
-        else:
-            pts = [(x, y - hy, z - hz), (x, y + hy, z - hz), (x, y + hy, z + hz), (x, y - hy, z + hz)]
-        obj = mesh(key + " label", pts, [(0, 1, 2, 3)], dial)
-        uv = obj.data.uv_layers.new().data
-        for i, (u, v) in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
-            uv[i].uv = atlas_uv(P51_SLOTS[key], u, v)
+        block(key + " plate", (x - nx * .0025, y, z), (.004, length + .004, height + .004), steel, .001)
+        # Viewed from +X the reader's right is +Y; from -X it is -Y.
+        placard_label(key, (x, y, z), (0.0, nx, 0.0), (0.0, 0.0, 1.0))
 
-    def placard_top(key, x, y, z, width_x, length_y):
-        block(key + " plate", (x, y, z - .002), (width_x + .004, length_y + .004, .003), steel, .001)
-        hx, hy = width_x * 0.5, length_y * 0.5
-        pts = [(x - hx, y - hy, z), (x + hx, y - hy, z), (x + hx, y + hy, z), (x - hx, y + hy, z)]
-        obj = mesh(key + " label", pts, [(0, 1, 2, 3)], dial)
-        uv = obj.data.uv_layers.new().data
-        for i, (u, v) in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
-            uv[i].uv = atlas_uv(P51_SLOTS[key], u, v)
+    def placard_top(key, x, y, z, read_along="x", outboard=0.0):
+        """Placard on a horizontal face. ``read_along="x"``: text runs port->starboard and
+        reads from aft. ``read_along="y"``: text runs along the console and its top points
+        outboard (sign of ``outboard``) so it reads upright from the seat."""
+        length, height = P51_PLACARD_SIZES[key]
+        if read_along == "x":
+            right, up, sx, sy = (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), length, height
+        else:
+            o = 1.0 if outboard >= 0 else -1.0
+            right, up, sx, sy = (0.0, -o, 0.0), (o, 0.0, 0.0), height, length
+        block(key + " plate", (x, y, z - .002), (sx + .004, sy + .004, .003), steel, .001)
+        placard_label(key, (x, y, z), right, up)
 
     def screw(x, y, z, r=.0028, axis=(0, -1, 0)):
         disk("Screw", x, y, z, r, .0024, silver, 10, axis)
@@ -845,9 +1020,20 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
 
     # Ribbed floor, aluminum foot channels & sealed forward/aft bulkheads (zero light leaks!)
     block("Cockpit lower floor", (0.0, 0.15, -0.115), (.640, 1.44, .026), blind, .008)
+    # Close the slot between the floor edge and the sidewall skin: with FuselageCenter
+    # hidden in cockpit view the ground showed through beside the pilot's feet.
+    for s in (-1, 1):
+        g_ys = [-.56 + i * 1.42 / 20 for i in range(21)]
+        g_verts = []
+        for yy in g_ys:
+            g_verts += [(s * .316, yy, -.1025), (s * (wall_x(yy, -.11, bvh_fc) + .003), yy, -.113)]
+        g_faces = [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(len(g_ys) - 1)]
+        card("Floor side gutter", g_verts, g_faces if s > 0 else [f[::-1] for f in g_faces], blind, facing="up")
     # Forward firewall/footwell bulkhead at y = 0.87 and aft seat bulkhead at y = -0.56
-    fwd_bh = [(-.375, -.12), (.375, -.12), (.365, .26), (.340, .38), (.25, .50),
-              (0.0, .57), (-.25, .50), (-.340, .38), (-.365, .26)]
+    # Lower corners fitted to the sidewall skin (the fixed outline stood 8 mm off it).
+    fw_lo, fw_mid = wall_x(.882, -.12, bvh_fc) + .001, wall_x(.882, .26, bvh_fc) + .001
+    fwd_bh = [(-fw_lo, -.12), (fw_lo, -.12), (fw_mid, .26), (.340, .38), (.25, .50),
+              (0.0, .57), (-.25, .50), (-.340, .38), (-fw_mid, .26)]
     plate("Forward firewall bulkhead", fwd_bh, .870, .024, paint)
     aft_bh = [(-.315, -.12), (.315, -.12), (.295, .24), (.250, .38), (.175, .44),
               (0.0, .465), (-.175, .44), (-.250, .38), (-.295, .24)]
@@ -855,6 +1041,9 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
 
     # Center floor keel tunnel & raised corrugated foot channels
     block("Center floor keel beam", (0.0, 0.24, -0.095), (.084, 1.18, .024), rail, .004)
+    # On the keel ahead of the stick: in view from the seat and clear of the rudder
+    # pushrods, which ran across the old trough placards.
+    placard_top("FootRest", 0.0, .600, -.0805)
     for s in (-1, 1):
         # Pressed aluminum rudder foot trough channel
         block("Foot trough channel", (s * .148, .28, -.096), (.172, .94, .016), alloy, .003)
@@ -865,7 +1054,6 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
         for i in range(12):
             yy = -.18 + i * .078
             rivet("Floor channel rivet", (s * .224, yy, -.086), (0, 0, 1), .0028, silver)
-        placard_top("FootRest", s * .148, .06, -.086, .100, .034)
 
         # 6 transverse FS 34151 pressed C-channel sidewall ribs + rivets
         for yy in (-.52, -.28, -.04, .20, .44, .68):
@@ -907,12 +1095,16 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
             smooth_pipe("Sidewall wire loom", wire, .0036, rubber if j != 1 else brass, resolution=2)
         for yy in (-.40, -.05, .32, .64):
             wx = wall_x(yy, .045, bvh_fc)
-            block("Loom clamp saddle", (s * (wx - .024), yy, .045), (.009, .016, .046), steel, .002)
+            # Saddle runs from the wall skin over the loom (it floated 20 mm off the wall).
+            block("Loom clamp saddle", (s * (wx - .0135), yy, .045), (.027, .016, .046), steel, .002)
 
     # -----------------------------------------------------------------------
     # 2. Tear-Drop Bubble Canopy, Armored Windscreen & Framing (BVH-fitted!)
     # -----------------------------------------------------------------------
-    hood_ys = [-0.51 + i / 36.0 * (1.02 + 0.51) for i in range(37)]
+    # The hood glass ends at y 0.953 (sill) .. 0.992 (crown); rings beyond it fell back to
+    # shrunken nearest-point samples and produced a deformed front ring and bow. The
+    # exterior hood frame's front bow (y 0.95-1.04, visible in cockpit view) closes it.
+    hood_ys = [-0.51 + i / 36.0 * (0.95 + 0.51) for i in range(37)]
 
     def extend_ring_to_sill(ring, y):
         """Continue the bubble down the exterior frame skirt's inner face to the sill."""
@@ -971,56 +1163,76 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
                        armour_edge_mat, smooth=False)
     live.append(armour_edge)
 
-    # Curved port/starboard windscreen quarter panes fitted directly onto Canopy BVH
+    # Windscreen rear frame line W: the exterior windscreen's rear glass edge (sill ->
+    # crown -> sill), 3 mm inside the glass. ONE frame follows it, directly in front of
+    # the exterior hood's front bow; the quarter panes end on it. (Before: diagonal
+    # chord "posts" from the armour corners plus a deformed cockpit hood bow formed
+    # three stacked arches.)
+    ws_arch = bvhs["ws_rear"]
+    ws_a_lo = ws_arch[0][0] + 1.0
+
+    def arch_angle(p):
+        return math.degrees(math.atan2(p.z - WS_ARCH_Z, abs(p.x)))
+
+    def ws_frame_point(angle_deg, side, inset=.003):
+        r, y = arch_lookup(ws_arch, angle_deg)
+        a = math.radians(angle_deg)
+        return Vector((side * (r - inset) * math.cos(a), y, WS_ARCH_Z + (r - inset) * math.sin(a)))
+
+    def canopy_point(y, angle_deg, side, inset=.002):
+        """In-plane ray hit on the windscreen at section y (searching upward on a miss)."""
+        origin = Vector((0.0, y, WS_ARCH_Z))
+        for bump in range(0, 21):
+            a = math.radians(angle_deg + bump)
+            d = Vector((side * math.cos(a), 0.0, math.sin(a)))
+            hit, _, _, _ = bvh_can.ray_cast(origin, d, 0.8)
+            if hit is not None:
+                return hit - d * inset
+        return snap_bvh(origin + Vector((side * .3, 0.0, .1)), bvh_can)
+
     quarters = []
     for s in (-1, 1):
-        p_bot_in = c_fr if s > 0 else c_fl
-        p_top_in = c_tr if s > 0 else c_tl
-        # Sample side curves from windscreen inner pillar (p_bot_in -> p_top_in) around to sill edge
-        q_ribs = []
-        n_u, n_v = 16, 12
-        for iu in range(n_u):
-            tu = iu / (n_u - 1)
-            # Spine runs from front bottom (y~1.46) back to rear bow (y~1.055)
-            y_row = p_bot_in.y + (1.055 - p_bot_in.y) * tu
-            p_in = p_bot_in.lerp(p_top_in, tu)
-            # Smooth lower sill curve on Canopy windscreen (eliminates facet zig-zags)
-            tu_s = iu / (n_u - 1)
-            sx_smooth = 0.235 + 0.105 * (tu_s ** 0.75)
-            sz_smooth = 0.495 - 0.082 * math.sin(math.pi * tu_s * 0.72)
-            low_hit = snap_bvh((s * sx_smooth, y_row, sz_smooth), bvh_can)
-            low_hit = Vector((s * sx_smooth, y_row, low_hit.z))
-            row = []
-            for iv in range(n_v):
-                tv = iv / (n_v - 1)
-                if iv == 0:
-                    pt = p_in
-                else:
-                    guess = p_in.lerp(low_hit, tv)
-                    snapped = snap_bvh(guess, bvh_can)
-                    inward = (Vector((0.0, y_row, 0.48)) - snapped)
-                    if inward.length_squared > 1e-8:
-                        inward.normalize()
-                    pt = snapped + inward * 0.0020
-                row.append((pt.x, pt.y, pt.z))
-            q_ribs.append(row)
-        nq = len(q_ribs[0])
-        q_mesh = mesh("Perspex quarter", [p for r in q_ribs for p in r],
-                      [(i * nq + j, i * nq + j + 1, (i + 1) * nq + j + 1, (i + 1) * nq + j)
-                       for i in range(n_u - 1) for j in range(nq - 1)], glass, smooth=True)
-        quarters.append(q_mesh)
+        c_lo = c_fr if s > 0 else c_fl
+        c_hi = c_tr if s > 0 else c_tl
+        a_fl, a_tl = arch_angle(c_lo), arch_angle(c_hi)
 
-        # Swept flat-section windscreen quarter sill frame & rear bow pillar + lower sill fairing
-        sill_edge = [r[-1] for r in q_ribs]
-        bow_edge = q_ribs[-1]
+        def front_y(angle_deg, c_lo=c_lo, c_hi=c_hi, a_fl=a_fl, a_tl=a_tl):
+            """Front edge of the quarter: the windscreen nose (y 1.455), then the armour side edge."""
+            if angle_deg <= a_fl:
+                return 1.455
+            lo, hi = 0.0, 1.0
+            for _ in range(30):
+                mid = 0.5 * (lo + hi)
+                if arch_angle(c_lo.lerp(c_hi, mid)) < angle_deg:
+                    lo = mid
+                else:
+                    hi = mid
+            return c_lo.lerp(c_hi, 0.5 * (lo + hi)).y
+
+        n_cols, n_rows = 14, 12
+        cols = [ws_a_lo + (a_tl - ws_a_lo) * j / (n_cols - 1) for j in range(n_cols)]
+        grid = []
+        for a_j in cols:
+            y_r = arch_lookup(ws_arch, a_j)[1] + .002
+            y_f = max(y_r + .004, front_y(a_j))
+            grid.append([canopy_point(y_r + (y_f - y_r) * k / (n_rows - 1), a_j, s) for k in range(n_rows)])
+        q_faces = [(j * n_rows + k, j * n_rows + k + 1, (j + 1) * n_rows + k + 1, (j + 1) * n_rows + k)
+                   for j in range(n_cols - 1) for k in range(n_rows - 1)]
+        quarters.append(mesh("Perspex quarter", [tuple(p) for col in grid for p in col], q_faces, glass, smooth=True))
+
+        # Lower sill extrusion along the quarter's bottom edge, then a fairing skin down
+        # into the forward cowling shoulder.
+        sill_edge = [tuple(p) for p in grid[0]]
         q_prof = [(-.009, .000), (.009, .000), (.010, .004), (.009, .011),
                   (.006, .013), (-.006, .013), (-.009, .011), (-.010, .004)]
         swept_section("Windscreen sill extrusion", sill_edge, q_prof,
                       lambda _p, sg=s: Vector((-sg * 0.85, -0.1, -0.5)).normalized(), rail, split_deg=28.0)
-        swept_section("Windscreen inner extrusion", bow_edge, q_prof,
-                      lambda _p, sg=s: Vector((-sg * 0.6, -0.6, -0.5)).normalized(), rail, split_deg=28.0)
-        # Fairing skirt connecting windscreen sill cleanly down into forward cowling shoulder
-        cowling_edge = [(p[0] * 1.06, p[1], min(p[2] - .095, .365)) for p in sill_edge]
+        # Fairing foot stays 3 mm inside the fuselage skin (x * 1.06 overhung the
+        # narrowing nose by up to 117 mm once the quarter reached the real sill).
+        cowling_edge = []
+        for p in sill_edge:
+            z_b = min(p[2] - .095, .365)
+            cowling_edge.append((s * (fuselage_outer_x(p[1], z_b, bvh_fc) - .003), p[1], z_b))
         ns_f = len(sill_edge)
         skin_thickness(mesh("Windscreen sill fairing", sill_edge + cowling_edge,
                             [(i, i + 1, ns_f + i + 1, ns_f + i) for i in range(ns_f - 1)]
@@ -1031,6 +1243,25 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
     qp = join_cockpit_meshes("QuarterPanes", quarters, collection)
     qp.data.name = "QuarterPanes"
     live.append(qp)
+
+    # The single windscreen rear frame: sill -> crown -> sill along W. Its front lip
+    # overlaps the quarter and armour glass edges; its aft flange tucks under the
+    # exterior hood bow, so from the seat the bow and this frame read as one member.
+    arch_angles = [ws_a_lo + (90.0 - ws_a_lo) * i / 24 for i in range(25)]
+    arch_angles = arch_angles + [180.0 - a for a in reversed(arch_angles[:-1])]
+    ws_rear = [tuple(ws_frame_point(a if a <= 90.0 else 180.0 - a, 1 if a <= 90.0 else -1)) for a in arch_angles]
+    # (forward, inward depth); swept_section's u axis points aft on this traversal.
+    # The outward lip (depth < 0) exists only at the aft end, inside the hood bow.
+    ws_rear_prof = [(.020, -.002), (.020, .008), (.012, .016), (-.006, .016), (-.016, .010),
+                    (-.040, .006), (-.040, -.012), (-.035, -.012), (-.035, .000), (-.010, .000)]
+    swept_section("Windscreen rear frame", ws_rear, [(-f, d) for f, d in ws_rear_prof],
+                  lambda p: Vector((0.0, p[1], WS_ARCH_Z)) - Vector(p), rail, split_deg=26.0,
+                  flange_mat=flange, flange_edges=(5, 6))
+    for a in arch_angles[2:-2:4]:
+        side = 1 if a <= 90.0 else -1
+        p = ws_frame_point(a if a <= 90.0 else 180.0 - a, side, inset=.003 + .016)
+        in_n = (Vector((0.0, p.y, WS_ARCH_Z)) - p).normalized()
+        rivet("Windscreen frame rivet", tuple(p + Vector((0.0, .004, 0.0))), tuple(in_n), .0022, alloy)
 
     # Flat armored front windscreen frame channels + rubber glazing bead + machined hex bolts
     ws_frame_prof = [
@@ -1057,24 +1288,24 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
             bp = a.lerp(b, frac) + pane_n * 0.022
             disk("Windscreen hex bolt", bp.x, bp.y, bp.z, .0034, .004, alloy, 6, tuple(pane_n))
 
-    # Sliding bubble canopy framing: front bow arch, rear arch, side C-channel rails & rubber seals
+    # Sliding bubble canopy framing: rear bow arch + rubber seal (the front bow is the
+    # exterior hood frame, visible from the seat).
     bow_prof = [
         (-.010, .000), (.010, .000), (.011, .003), (.010, .009),
         (.007, .012), (-.007, .012), (-.010, .009), (-.011, .003),
     ]
-    for sec_idx, sec in ((0, hood_rings[0]), (-1, hood_rings[-1])):
-        sy = sec[len(sec) // 2][1]
-        ctr = Vector((0.0, sy, 0.54))
-        swept_section("Canopy bow arch", sec, bow_prof,
-                      lambda p, c=ctr: (c - Vector(p)).normalized(), rail, split_deg=26.0,
-                      flange_mat=flange, flange_edges=(4, 5, 6))
-        seal_pts = [Vector(p) + (ctr - Vector(p)).normalized() * 0.006 for p in sec]
-        swept_section("Canopy rubber seal", seal_pts, gasket_prof,
-                      lambda p, c=ctr: (c - Vector(p)).normalized(), rubber, split_deg=35.0)
-        for j in range(4, len(sec) - 4, 5):
-            p = Vector(sec[j])
-            in_n = (ctr - p).normalized()
-            rivet("Canopy bow rivet", tuple(p + in_n * 0.0125), tuple(in_n), .0024, alloy)
+    sec = hood_rings[0]
+    ctr = Vector((0.0, sec[len(sec) // 2][1], 0.54))
+    swept_section("Canopy bow arch", sec, bow_prof,
+                  lambda p, c=ctr: (c - Vector(p)).normalized(), rail, split_deg=26.0,
+                  flange_mat=flange, flange_edges=(4, 5, 6))
+    seal_pts = [Vector(p) + (ctr - Vector(p)).normalized() * 0.006 for p in sec]
+    swept_section("Canopy rubber seal", seal_pts, gasket_prof,
+                  lambda p, c=ctr: (c - Vector(p)).normalized(), rubber, split_deg=35.0)
+    for j in range(4, len(sec) - 4, 5):
+        p = Vector(sec[j])
+        in_n = (ctr - p).normalized()
+        rivet("Canopy bow rivet", tuple(p + in_n * 0.0125), tuple(in_n), .0024, alloy)
 
     # Slim lower canopy frame seated on the cockpit sill: the glass runs uninterrupted
     # down to it (the old rail sat on the glass edge 12-16 cm above the sill, with open
@@ -1191,11 +1422,7 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
         slot = P51_SLOTS[tile_name]
         f_verts = [p_pos(x + .95 * r * math.cos(math.tau * i / n), z + .95 * r * math.sin(math.tau * i / n), dy - .0025)
                    for i in range(n)]
-        f_obj = mesh(f"{name} dial", f_verts, [tuple(range(n))], dial)
-        f_uv = f_obj.data.uv_layers.new().data
-        for i in range(n):
-            a = math.tau * i / n
-            f_uv[i].uv = atlas_uv(slot, .5 + .5 * math.cos(a), .5 + .5 * math.sin(a))
+        card(f"{name} dial", f_verts, [tuple(range(n))], dial, disc_uv(slot, n))
 
         # Glass cover
         g_verts = [p_pos(x + .90 * r * math.cos(math.tau * i / n), z + .90 * r * math.sin(math.tau * i / n), dy - .011)
@@ -1210,20 +1437,17 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
         # Live moving elements (pivot centered in local frame so RotationDegrees.Z rotates cleanly!)
         def make_disc_live(node_name, lx, lz, lr, ldy, mat_l, slot_l=None):
             c_pts = [(lr * math.cos(math.tau * i / 36), 0.0, lr * math.sin(math.tau * i / 36)) for i in range(36)]
-            d_obj = mesh(node_name, c_pts, [tuple(range(36))], mat_l)
+            uv_l = disc_uv(slot_l, 36) if slot_l is not None else (
+                lambda i: (.5 + .5 * math.cos(math.tau * i / 36), .5 + .5 * math.sin(math.tau * i / 36)))
+            d_obj = card(node_name, c_pts, [tuple(range(36))], mat_l, uv_l)
             d_obj.location = p_pos(lx, lz, ldy)
             d_obj.rotation_euler = (-TILT_RAD, 0.0, 0.0)
-            d_uv = d_obj.data.uv_layers.new().data
-            for i in range(36):
-                a = math.tau * i / 36
-                u_l, v_l = .5 + .5 * math.cos(a), .5 + .5 * math.sin(a)
-                d_uv[i].uv = atlas_uv(slot_l, u_l, v_l) if slot_l is not None else (u_l, v_l)
             live.append(d_obj)
             return d_obj
 
         def make_needle(node_name, lx, lz, lr, ldy, wide=.0018):
             outline = [(-wide, -.22 * lr), (wide, -.22 * lr), (wide, .54 * lr), (0, .92 * lr), (-wide, .54 * lr)]
-            n_obj = mesh(node_name, [(px, 0.0, pz) for px, pz in outline], [tuple(range(len(outline)))], ink)
+            n_obj = card(node_name, [(px, 0.0, pz) for px, pz in outline], [tuple(range(len(outline)))], ink)
             n_obj.location = p_pos(lx, lz, ldy)
             n_obj.rotation_euler = (-TILT_RAD, 0.0, 0.0)
             live.append(n_obj)
@@ -1255,32 +1479,29 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
         ("Carb", .164, .416, .030, None, 0.0, True),
         ("OilTemp", .270, .362, .042, "needle", 0.0, False),
         ("Oxygen", .262, .276, .026, None, 0.0, True),
-        ("Hydraulic", .052, .190, .027, None, 0.0, True),
+        # Fuel/oil pressure and hydraulic gauges in the free right sub-panel bay. The
+        # pressure faces used to overlap the oil-temperature bezel and the hydraulic
+        # gauge sat inside the centre pedestal housing below the panel.
+        ("FuelPressure", .128, .352, .019, None, 0.0, True),
+        ("OilPressure", .186, .352, .019, None, 0.0, True),
+        ("Hydraulic", .157, .298, .019, None, 0.0, True),
     )
     for name, x, z, r, action, dy, slim in instruments:
         add_instrument(name, x, z, r, action, dy, slim)
 
     # Live CompassCard inside Compass + Thousands inset inside Altimeter + SlipBall inside Turn + Pressures
     cc_verts = [(.032 * math.cos(math.tau * i / 36), 0.0, .032 * math.sin(math.tau * i / 36)) for i in range(36)]
-    cc_obj = mesh("CompassCard", cc_verts, [tuple(range(36))], dial)
+    cc_obj = card("CompassCard", cc_verts, [tuple(range(36))], dial, disc_uv(P51_SLOTS["Compass"], 36))
     cc_obj.location = p_pos(-.212, .592, -.005)
     cc_obj.rotation_euler = (-TILT_RAD, 0.0, 0.0)
-    cc_uv = cc_obj.data.uv_layers.new().data
-    for i in range(36):
-        a = math.tau * i / 36
-        cc_uv[i].uv = atlas_uv(P51_SLOTS["Compass"], .5 + .5 * math.cos(a), .5 + .5 * math.sin(a))
     live.append(cc_obj)
 
     # Altimeter 1000-ft inset + live needle
     alt_in_verts = [p_pos(-.218 + .014 * math.cos(math.tau * i / 24), .348 + .014 * math.sin(math.tau * i / 24), -.019)
                     for i in range(24)]
-    alt_in = mesh("Thousands inset", alt_in_verts, [tuple(range(24))], dial)
-    ai_uv = alt_in.data.uv_layers.new().data
-    for i in range(24):
-        a = math.tau * i / 24
-        ai_uv[i].uv = atlas_uv(P51_SLOTS["AltitudeThousands"], .5 + .5 * math.cos(a), .5 + .5 * math.sin(a))
+    card("Thousands inset", alt_in_verts, [tuple(range(24))], dial, disc_uv(P51_SLOTS["AltitudeThousands"], 24))
     th_out = [(-.0010, -.004), (.0010, -.004), (.0010, .009), (0, .013), (-.0010, .009)]
-    th_obj = mesh("NeedleAltitudeThousands", [(px, 0.0, pz) for px, pz in th_out], [tuple(range(5))], ink)
+    th_obj = card("NeedleAltitudeThousands", [(px, 0.0, pz) for px, pz in th_out], [tuple(range(5))], ink)
     th_obj.location = p_pos(-.218, .348, -.021)
     th_obj.rotation_euler = (-TILT_RAD, 0.0, 0.0)
     live.append(th_obj)
@@ -1289,27 +1510,22 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
     slip = disk("SlipBall", *p_pos(-.098, .336, -.023), .0040, .005, buff, 18, ax_panel)
     live.append(slip)
 
-    # Dual Fuel/Oil Pressure subscales on right engine subpanel
-    for tile_k, px, pz in (("FuelPressure", .234, .326), ("OilPressure", .296, .326)):
-        f_sub = mesh(tile_k + " sub", [p_pos(px + .012 * math.cos(math.tau * i / 24), pz + .012 * math.sin(math.tau * i / 24), -.002)
-                                      for i in range(24)], [tuple(range(24))], dial)
-        f_uv = f_sub.data.uv_layers.new().data
-        for i in range(24):
-            a = math.tau * i / 24
-            f_uv[i].uv = atlas_uv(P51_SLOTS[tile_k], .5 + .5 * math.cos(a), .5 + .5 * math.sin(a))
-
-    # Lower sub-panel switch strip + guarded switches + magneto switch + landing gear lamps
-    sub_xz = [(-.315, .212), (.210, .212), (.232, .258), (-.310, .258)]
+    # Lower sub-panel switch strip + guarded switches + magneto switch + landing gear lamps.
+    # The port half drops to z .194 to carry the ignition/armament placards, which hung
+    # in the air below the old strip; it stays clear of the centre pedestal (|x| < .086).
+    sub_xz = [(-.315, .194), (-.096, .194), (-.090, .212), (.210, .212), (.232, .258), (-.310, .258)]
+    n_sub = len(sub_xz)
     sub_verts = [p_pos(x, z, off) for off in (-.018, .002) for x, z in sub_xz]
     bevel(mesh("Below-panel switch strip", sub_verts,
-               [tuple(range(4)), tuple(range(7, 3, -1))] +
-               [(i, 4 + i, 4 + (i + 1) % 4, (i + 1) % 4) for i in range(4)], blind), .003)
+               [tuple(range(n_sub)), tuple(range(2 * n_sub - 1, n_sub - 1, -1))] +
+               [(i, n_sub + i, n_sub + (i + 1) % n_sub, (i + 1) % n_sub) for i in range(n_sub)], blind), .003)
+    placard("Limits", *p_pos(.165, .235, -.0195), rot_x=-TILT_RAD)
 
     # Magneto rotary selector (far lower left)
     mag_p = p_pos(-.292, .235, -.021)
     disk("Magneto switch body", *mag_p, .016, .010, black, 20, ax_panel)
     block("Magneto switch pointer", p_pos(-.292, .235, -.028), (.007, .007, .024), alloy, .001, (-TILT_RAD, 0, math.radians(-30)))
-    placard("Ignition", *p_pos(-.292, .206, -.020), .046, .015, rot_x=-TILT_RAD)
+    placard("Ignition", *p_pos(-.287, .2035, -.0195), rot_x=-TILT_RAD)
 
     # Armament & engine toggle switches with protective flip guards
     for i in range(7):
@@ -1319,7 +1535,7 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
         rod("Panel switch toggle", p_sw, p_pos(sx, .240, -.035), .0028, red if i in (0, 6) else alloy, 12)
         if i in (0, 1):
             block("Switch guard", p_pos(sx, .240, -.026), (.014, .014, .016), red, .001, (-TILT_RAD, 0, 0))
-    placard("Armament", *p_pos(-.110, .206, -.020), .088, .016, rot_x=-TILT_RAD)
+    placard("Armament", *p_pos(-.168, .2035, -.0195), rot_x=-TILT_RAD)
 
     # Landing Gear Warning Lamp Housing (UP red / DOWN L&R green)
     block("Gear lamp housing", p_pos(-.220, .276, -.022), (.112, .026, .028), black, .004, (-TILT_RAD, 0, 0))
@@ -1337,12 +1553,12 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
     disk("Fuel valve dial", -.040, fv_y - .006, fv_z, .030, .004, black, 28)
     block("Fuel selector handle", (-.040, fv_y - .014, fv_z + .006), (.014, .014, .048), red, .003, (0, math.radians(-35), 0))
     disk("Fuel selector cap", -.040, fv_y - .022, fv_z, .010, .006, steel, 14)
-    placard("FuelSelector", -.040, fv_y - .004, .058, .078, .020)
+    placard("FuelSelector", -.040, .5325, .058)
     # Radiator / Oil Flap switches & Parking Brake T-handle on pedestal
     for sx in (.036, .062):
         disk("Coolant switch nut", sx, fv_y - .002, .135, .006, .005, steel, 12)
         rod("Coolant switch toggle", (sx, fv_y - .004, .135), (sx, fv_y - .018, .142), .0025, alloy, 10)
-    placard("CoolantDoor", .048, fv_y - .004, .105, .054, .016)
+    placard("CoolantDoor", .048, .5325, .105)
     rod("Parking brake shaft", (.048, .542, .055), (.048, .504, .055), .005, steel, 14)
     rod("Parking brake T-handle", (.022, .502, .055), (.074, .502, .055), .007, black, 16)
     panel_group = set(collection.objects) - before_station
@@ -1353,18 +1569,17 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
         tilt_f = math.radians(42.0)
         cf, sf = math.cos(tilt_f), math.sin(tilt_f)
         disk("Wing fuel bezel", fx, fy, fz, .032, .014, black, 28, (0, -cf, sf))
-        f_dial = mesh("Wing fuel dial",
-                      [(fx + .027 * math.cos(math.tau * k / 28),
-                        fy - .008 * cf - .027 * math.sin(math.tau * k / 28) * sf,
-                        fz + .008 * sf + .027 * math.sin(math.tau * k / 28) * cf)
-                       for k in range(28)], [tuple(range(28))], dial)
-        f_uv = f_dial.data.uv_layers.new().data
-        for k in range(28):
-            a = math.tau * k / 28
-            f_uv[k].uv = atlas_uv(P51_SLOTS["Fuel"], .5 + .5 * math.cos(a), .5 + .5 * math.sin(a))
+        # Face in the bezel plane: up = (0, sin, cos) for normal (0, -cos, sin). The old
+        # face used up = (0, -sin, cos), i.e. it was tilted 84 degrees off the bezel and
+        # its needle and looked at the floor.
+        card("Wing fuel dial",
+             [(fx + .027 * math.cos(math.tau * k / 28),
+               fy - .008 * cf + .027 * math.sin(math.tau * k / 28) * sf,
+               fz + .008 * sf + .027 * math.sin(math.tau * k / 28) * cf)
+              for k in range(28)], [tuple(range(28))], dial, disc_uv(P51_SLOTS["Fuel"], 28))
         glazing_objs.append(disk("Fuel glass", fx, fy - .010 * cf, fz + .010 * sf, .026, .002, gauge_glass, 24, (0, -cf, sf)))
         n_out = [(-.0015, -.006), (.0015, -.006), (.0015, .014), (0, .023), (-.0015, .014)]
-        nf = mesh("NeedleFuel" if i == 0 else "NeedleFuelRight",
+        nf = card("NeedleFuel" if i == 0 else "NeedleFuelRight",
                   [(px, 0.0, pz) for px, pz in n_out], [tuple(range(5))], ink)
         nf.location = (fx, fy - .0095 * cf, fz + .0095 * sf)
         nf.rotation_euler = (-tilt_f, 0.0, 0.0)
@@ -1373,13 +1588,9 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
 
     # Fuselage rear tank gauge (port shelf)
     disk("Fuselage fuel bezel", -.250, .140, .112, .028, .014, black, 24)
-    fr_dial = mesh("Fuselage fuel dial",
-                   [(-.250 + .024 * math.cos(math.tau * k / 24), .132, .112 + .024 * math.sin(math.tau * k / 24))
-                    for k in range(24)], [tuple(range(24))], dial)
-    fr_uv = fr_dial.data.uv_layers.new().data
-    for k in range(24):
-        a = math.tau * k / 24
-        fr_uv[k].uv = atlas_uv(P51_SLOTS["FuelRear"], .5 + .5 * math.cos(a), .5 + .5 * math.sin(a))
+    card("Fuselage fuel dial",
+         [(-.250 + .024 * math.cos(math.tau * k / 24), .132, .112 + .024 * math.sin(math.tau * k / 24))
+          for k in range(24)], [tuple(range(24))], dial, disc_uv(P51_SLOTS["FuelRear"], 24))
     glazing_objs.append(disk("Fuselage fuel glass", -.250, .130, .112, .023, .002, gauge_glass, 20))
     block("Fuselage fuel mount", (-.286, .146, .112), (.042, .024, .048), rail, .003)
 
@@ -1387,8 +1598,10 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
     before_flood = set(collection.objects)
     for s in (-1, 1):
         lx = s * .292
-        block("Flood lamp bracket", (lx, .565, .552), (.022, .022, .022), rail, .003)
-        rod("Flood lamp arm", (lx, .562, .552), (lx - s * .020, .520, .562), .0042, steel, 12)
+        # Bracket bolted to the panel face (it hung 55 mm aft of the panel); the arm
+        # reaches back to the hooded lamp.
+        block("Flood lamp bracket", (lx, .6195, .552), (.022, .022, .022), rail, .003)
+        rod("Flood lamp arm", (lx, .612, .552), (lx - s * .020, .524, .562), .0042, steel, 12)
         rod("Flood lamp shade", (lx - s * .020, .520, .534), (lx - s * .020, .520, .592), .013, black, 18)
         # Lamp lens faces forward (+Y) and inward (-s*X) toward instrument faces, shielded from pilot eyes
         rod("Flood lamp lens", (lx - s * .024, .524, .540), (lx - s * .024, .524, .586), .0055, ink, 14)
@@ -1397,63 +1610,59 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
     # -----------------------------------------------------------------------
     # K-14A Gyro Reflector Gunsight (Centered on pilot eye datum X = 0.0)
     # -----------------------------------------------------------------------
+    # The combiner glass (ReflectorPane) is the gameplay datum: its corners are
+    # unchanged. Around it: one cast body on the coaming pedestal, the crash pad on
+    # its rear face, the gyro drum and wingspan knob on the flanks (the drum used
+    # to sit inside the crash pad), and slim frame rails along the combiner edges
+    # (the old 74 mm deep "cheek" slabs read as two black goal posts).
     sx, sy, sz = 0.0, 0.562, 0.684
-    # Cast trunnion mounting yoke & pedestal bolted solidly onto upper panel/glare deck
-    # The pedestal grows down by |PANEL_DZ| so the sight keeps the reflector on the eye
-    # line while still seating on the lowered coaming.
+    refl_lo_y, refl_lo_z, refl_hi_y, refl_hi_z, refl_hw = sy - .026, .698, sy + .034, .798, .056
+    # Cast trunnion pedestal bolted onto the glare deck; it grows down by |PANEL_DZ| so
+    # the body keeps the reflector on the eye line while seated on the lowered coaming.
     block("K-14A base pedestal", (sx, sy + .046, sz - .046 + PANEL_DZ * 0.5), (.112, .084, .040 - PANEL_DZ), black, .006)
     for bx in (-.044, .044):
         disk("K-14A mount bolt", bx, sy + .003, sz - .046, .0055, .006, alloy, 6)
-    # Main optical cast body + offset right-hand gyro motor & range/wingspan drums
-    smooth_block("K-14A cast body", (sx + .008, sy + .008, sz - .016), (.116, .110, .054), black, .009, segments=4)
-    smooth_block("K-14A forehead crash pad", (sx, sy - .052, sz - .014), (.106, .022, .034), pad, .007, segments=4)
-    placard("Sight", sx, sy - .050, sz - .038, .064, .020)
+    smooth_block("K-14A cast body", (sx, sy + .008, sz - .016), (.112, .110, .054), black, .009, segments=4)
+    smooth_block("K-14A forehead crash pad", (sx, sy - .056, sz - .006), (.100, .018, .030), pad, .007, segments=4)
+    placard("Sight", sx, sy - .0485, sz - .032)
 
-    # Right-side gyro drum & wingspan/range knurled twist knob
-    disk("K-14A gyro drum", sx + .046, sy - .048, sz - .016, .022, .024, rail, 28)
+    # Gyro motor drum (starboard flank) with knurled rim, wingspan knob (port flank)
+    drum_x = sx + .056 + .010
+    disk("K-14A gyro drum", drum_x, sy + .004, sz - .016, .024, .020, rail, 28, (1, 0, 0))
     for k in range(18):
         a = k * math.tau / 18
-        rod("K-14A drum knurl", (sx + .046 + .022 * math.cos(a), sy - .059, sz - .016 + .022 * math.sin(a)),
-            (sx + .046 + .022 * math.cos(a), sy - .037, sz - .016 + .022 * math.sin(a)), .0022, black, 6)
-    disk("K-14A selector knob", sx + .072, sy + .008, sz - .016, .014, .016, bakelite_brown, 20, (1, 0, 0))
+        rod("K-14A drum knurl", (drum_x - .009, sy + .004 + .024 * math.cos(a), sz - .016 + .024 * math.sin(a)),
+            (drum_x + .009, sy + .004 + .024 * math.cos(a), sz - .016 + .024 * math.sin(a)), .0018, black, 6)
+    disk("K-14A wingspan knob", sx - .056 - .008, sy + .004, sz - .016, .013, .016, bakelite_brown, 20, (1, 0, 0))
+    smooth_pipe("K-14A power cord", [(drum_x, sy + .026, sz - .024), (drum_x - .004, sy + .044, sz - .040),
+                                     (sx + .057, sy + .060, sz - .062)], .0030, rubber, resolution=2)
 
-    # Projector optical barrel & blue-coated condenser lens
-    disk("K-14A lens barrel", sx, sy + .002, sz + .014, .034, .012, black, 32, (0, 0, 1))
-    disk("K-14A condenser lens", sx, sy + .002, sz + .019, .027, .004, gauge_glass, 32, (0, 0, 1))
+    # Projector barrel and condenser lens on top of the body, under the combiner
+    disk("K-14A lens barrel", sx, sy + .002, sz + .017, .034, .012, black, 32, (0, 0, 1))
+    disk("K-14A condenser lens", sx, sy + .002, sz + .0245, .027, .004, gauge_glass, 32, (0, 0, 1))
 
-    # Coiled cloth-braided sight power cable
-    coil_pts = [
-        (sx + .064 + .018 * math.cos(k * math.tau * 1.4 / 28), sy + .024 + .004 * (k / 28.0), sz - .042 + .016 * math.sin(k * math.tau * 1.4 / 28))
-        for k in range(29)
-    ]
-    smooth_pipe("K-14A power cord", coil_pts, .0030, rubber, resolution=2)
-
-    # Contoured cheek brackets + primary ReflectorPane (centered at X=0, Z=0.748!) + upper hinged sun filter
+    # Combiner: hinge bar on the body top, slim side rails along the glass edges,
+    # top rail with the stowed tinted sun filter.
+    rail_x = refl_hw + .0030
+    rod("K-14A combiner hinge", (-rail_x - .004, refl_lo_y, refl_lo_z - .002),
+        (rail_x + .004, refl_lo_y, refl_lo_z - .002), .0035, steel, 14)
     for side in (-1, 1):
-        cx = side * .060
-        ear = [(cx, sy - .036, sz + .012), (cx, sy + .038, sz + .012), (cx, sy + .044, sz + .064),
-               (cx, sy + .028, sz + .108), (cx, sy + .014, sz + .110), (cx, sy - .022, sz + .056)]
-        hw = .0036
-        ev = [(p[0] - hw, p[1], p[2]) for p in ear] + [(p[0] + hw, p[1], p[2]) for p in ear]
-        ne = len(ear)
-        mesh("K-14A cheek bracket", ev,
-             [tuple(range(ne)), tuple(range(2 * ne - 1, ne - 1, -1))] +
-             [(i, (i + 1) % ne, ne + (i + 1) % ne, ne + i) for i in range(ne)], black)
-        disk("K-14A thumbscrew", cx + side * .005, sy + .004, sz + .050, .0085, .007, steel, 16, (1, 0, 0))
-
-    refl_corners = [(-.056, sy - .026, .698), (.056, sy - .026, .698),
-                    (.056, sy + .034, .798), (-.056, sy + .034, .798)]
-    refl = mesh("ReflectorPane", refl_corners, [(0, 1, 2, 3)], glass)
-    ruv = refl.data.uv_layers.new().data
-    for i, coord in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
-        ruv[i].uv = coord
+        strip("K-14A combiner rail", (side * rail_x, refl_lo_y, refl_lo_z - .002),
+              (side * rail_x, refl_hi_y, refl_hi_z + .002), .005, .007, black)
+        block("K-14A hinge block", (side * rail_x, refl_lo_y, refl_lo_z - .001), (.010, .012, .010), black, .002)
+        disk("K-14A thumbscrew", side * (rail_x + .009), refl_lo_y, refl_lo_z - .002, .006, .006, steel, 16, (1, 0, 0))
+    rod("K-14A sun filter hinge", (-rail_x, refl_hi_y, refl_hi_z + .002), (rail_x, refl_hi_y, refl_hi_z + .002),
+        .0026, steel, 12)
+    refl = card("ReflectorPane",
+                [(-refl_hw, refl_lo_y, refl_lo_z), (refl_hw, refl_lo_y, refl_lo_z),
+                 (refl_hw, refl_hi_y, refl_hi_z), (-refl_hw, refl_hi_y, refl_hi_z)],
+                [(0, 1, 2, 3)], glass, lambda i: ((0, 0), (1, 0), (1, 1), (0, 1))[i])
     live.append(refl)
-
-    # Hinged tinted optical sun-filter plate attached cleanly to top cheek-bracket hinge
-    sun_corners = [(-.054, sy + .024, .792), (.054, sy + .024, .792),
-                   (.054, sy + .046, .806), (-.054, sy + .046, .806)]
-    glazing_objs.append(mesh("K-14A sun filter", sun_corners, [(0, 1, 2, 3)], armour_edge_mat))
-    rod("K-14A sun filter hinge", (-.062, sy + .024, .792), (.062, sy + .024, .792), .0032, steel, 12)
+    sun = card("K-14A sun filter",
+               [(-refl_hw + .002, refl_hi_y + .001, refl_hi_z + .003), (refl_hw - .002, refl_hi_y + .001, refl_hi_z + .003),
+                (refl_hw - .002, refl_hi_y + .011, refl_hi_z + .006), (-refl_hw + .002, refl_hi_y + .011, refl_hi_z + .006)],
+               [(0, 1, 2, 3)], armour_edge_mat, facing="any")
+    glazing_objs.append(sun)
 
     # -----------------------------------------------------------------------
     # 4. Port & Starboard Consoles, Stick, Rudder Pedals & Armored Seat
@@ -1468,7 +1677,7 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
     qy_c, qz_c = .340, .240
     smooth_block("Port throttle quadrant box", (qx_base, qy_c, qz_c), (.108, .256, .128), rail, .010)
     block("Quadrant cheek plate", (qx_base, qy_c, qz_c + .064), (.100, .236, .012), black, .003)
-    placard_top("Power", qx_base, qy_c - .040, qz_c + .073, .088, .054)
+    placard_top("Power", qx_base + .012, qy_c - .088, qz_c + .073)  # inboard of the sidewall rib
 
     # Live ThrottleLever, PropLever, MixtureLever (slotted gates + sculpted grips + friction wheel)
     lever_specs = (
@@ -1502,7 +1711,7 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
     tw = wall_x_at(.09, .22)
     tx_base = -(tw - .064)
     smooth_block("Port trim pedestal", (tx_base, .090, .178), (.124, .260, .112), rail, .010)
-    placard_top("Trim", tx_base, .125, .238, .106, .034)
+    placard_top("Trim", tx_base - .010, .150, .238, read_along="y", outboard=-1.0)
 
     # Vertical scalloped ElevatorTrimWheel
     ew_piv = (tx_base + .066, .110, .180)
@@ -1533,7 +1742,7 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
     gw_p = wall_x_at(.22, .14)
     gx_p = -(gw_p - .052)
     block("Gear quadrant", (gx_p, .235, .136), (.072, .112, .072), rail, .006)
-    placard_side("Gear", gx_p + .038, .235, .150, .076, .022, normal_x=1.0)
+    placard_side("Gear", gx_p + .0385, .235, .150, normal_x=1.0)
     gl_piv = (gx_p + .024, .235, .136)
     gl_parts = [
         rod("Gear selector arm", gl_piv, (gx_p + .056, .265, .182), .0055, steel, 14),
@@ -1544,7 +1753,7 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
 
     fl_piv = (tx_base + .022, -.075, .178)
     block("Flap quadrant gate", (tx_base + .012, -.075, .190), (.036, .106, .054), rail, .004)
-    placard_top("Flaps", tx_base + .012, -.075, .220, .034, .084)
+    placard_top("Flaps", tx_base + .006, -.075, .220, read_along="y", outboard=-1.0)  # clear of the lever
     fl_parts = [
         rod("Flap lever arm", fl_piv, (tx_base + .034, -.060, .254), .0055, steel, 14),
         build_smooth_knob("Flap lever knob", tx_base + .038, -.058, .260, .012, .012, .012, yellow),
@@ -1554,7 +1763,7 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
     # Port Map Case (strictly inside narrow top sidewall width!)
     mpw = wall_x_at(-.32, .27)
     smooth_block("Port map case", (-(mpw - .028), -.32, .195), (.038, .150, .132), pad, .008, rotation=(0, math.radians(10), 0))
-    block("Map case strap", (-(mpw - .048), -.32, .195), (.006, .026, .112), webbing, .001, rotation=(0, math.radians(10), 0))
+    block("Map case strap", (-(mpw - .0485), -.32, .195), (.004, .026, .112), webbing, 0.0, rotation=(0, math.radians(10), 0))
 
     # --- STARBOARD CONSOLE: A-12 Oxygen Regulator, Electrical Switch Box, SCR-522-A, Crank & Release ---
     sw_r = wall_x_at(.32, .22)
@@ -1562,15 +1771,13 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
     # A-12 Oxygen Regulator (forward starboard) with real dial face
     smooth_block("Oxygen regulator body", (rx_s, .355, .212), (.088, .126, .116), rail, .009)
     block("Oxygen regulator face", (rx_s - .044, .355, .212), (.006, .110, .096), blind, .002)
-    placard_top("OxygenReg", rx_s, .355, .273, .074, .092)
+    placard_top("OxygenReg", rx_s + .004, .355, .273, read_along="y", outboard=1.0)
     disk("Oxygen regulator bezel", rx_s - .048, .355, .222, .025, .006, black, 24, (1, 0, 0))
-    oxy_dial = mesh("Oxygen regulator dial",
-                    [(rx_s - .0515, .355 + .021 * math.cos(math.tau * k / 24), .222 + .021 * math.sin(math.tau * k / 24))
-                     for k in range(24)], [tuple(range(24))], dial)
-    oxy_uv = oxy_dial.data.uv_layers.new().data
-    for k in range(24):
-        a = math.tau * k / 24
-        oxy_uv[k].uv = atlas_uv(P51_SLOTS["Oxygen"], .5 + .5 * math.cos(a), .5 + .5 * math.sin(a))
+    # Faces the pilot (-X): seen from the seat "right" is aft (-Y). The old face ran
+    # u forward and faced outboard, so it read mirror-imaged.
+    card("Oxygen regulator dial",
+         [(rx_s - .0525, .355 - .021 * math.cos(math.tau * k / 24), .222 + .021 * math.sin(math.tau * k / 24))
+          for k in range(24)], [tuple(range(24))], dial, disc_uv(P51_SLOTS["Oxygen"], 24))
     disk("Oxygen diluter knob", rx_s - .050, .322, .184, .011, .014, yellow, 18, (1, 0, 0))
     disk("Oxygen emergency knob", rx_s - .050, .388, .184, .011, .014, red, 18, (1, 0, 0))
     # Corrugated breathing hose curving cleanly along starboard console (inside wall!)
@@ -1586,7 +1793,15 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
     ex_s = ew_r - .054
     smooth_block("Electrical switch box", (ex_s, .140, .212), (.092, .240, .106), rail, .009, rotation=(0, math.radians(-18), 0))
     block("Electrical switch faceplate", (ex_s - .016, .110, .261), (.068, .118, .012), blind, .002, rotation=(0, math.radians(-18), 0))
-    placard_top("Electrical", ex_s - .008, .208, .266, .074, .068)
+    # Placard seated on the box's 18-degree inboard-sloped top face.
+    e_beta = math.radians(-18)
+    e_top_n = Vector((math.sin(e_beta), 0.0, math.cos(e_beta)))
+    e_out = Vector((math.cos(e_beta), 0.0, -math.sin(e_beta)))
+    e_c = Vector((ex_s, .208, .212)) + e_top_n * (.053 + .0025)
+    e_len, e_h = P51_PLACARD_SIZES["Electrical"]
+    block("Electrical plate", e_c - e_top_n * .0025, (e_h + .004, e_len + .004, .003), steel, .001,
+          (0, e_beta, 0))
+    placard_label("Electrical", e_c, (0.0, -1.0, 0.0), e_out)
     for col in range(3):
         for row in range(3):
             sx_e = ex_s - .026 + col * .022
@@ -1602,7 +1817,7 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
     rw_r = wall_x_at(-.10, .22)
     rx_rad = rw_r - .050
     smooth_block("SCR-522-A radio box", (rx_rad, -.105, .224), (.088, .148, .102), black, .009)
-    placard_top("Radio", rx_rad, -.072, .277, .072, .062)
+    placard_top("Radio", rx_rad + .008, -.072, .277, read_along="y", outboard=1.0)
     for i in range(4):
         bx_r = rx_rad - .024 + i * .016
         disk("Radio channel button", bx_r, -.136, .279, .0065, .011, steel, 16, (0, 0, 1))
@@ -1610,15 +1825,16 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
 
     # Starboard Canopy Hand Crank & Red Emergency Release
     cw_r = wall_x_at(.04, .35)
-    cx_cr = cw_r - .020
+    cx_cr = cw_r - .013  # boss face on the sidewall (was 9 mm proud of it)
     disk("Canopy crank boss", cx_cr, .040, .350, .022, .022, rail, 24, (1, 0, 0))
     strip("Canopy crank arm", (cx_cr - .014, .040, .350), (cx_cr - .014, -.018, .362), .010, .012, steel)
     rod("Canopy crank handle", (cx_cr - .014, -.018, .362), (cx_cr - .044, -.018, .362), .0085, black, 16)
 
     er_w = wall_x_at(.48, .33)
-    ex_rel = er_w - .024
+    ex_rel = er_w - .014  # bracket bolted to the sidewall (was 12 mm proud of it)
     block("Canopy release bracket", (ex_rel, .480, .334), (.024, .068, .024), rail, .003)
-    placard_side("Release", ex_rel - .014, .480, .302, .076, .022, normal_x=-1.0)
+    # Placard on the sidewall skin between the frame ribs (it floated 35 mm off the wall).
+    placard_side("Release", wall_x_at(.44, .302) - .0045, .440, .302, normal_x=-1.0)
     strip("Emergency canopy release", (ex_rel - .006, .510, .342), (ex_rel - .028, .465, .360), .011, .013, red)
 
     # --- CENTER CONTROL STICK & CAST RUDDER PEDALS ---
@@ -1647,7 +1863,7 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
         ped_parts = [
             rod("Rudder pushrod", (px_p, .260, -.078), (px_p, py_ped + .020, .035), .012, steel, 16),
             smooth_block("Cast rudder pedal", (px_p, py_ped, .062), (.114, .022, .122), alloy, .005),
-            rod("Toe brake cylinder", (px_p, py_ped + .022, .024), (px_p, py_ped + .035, .102), .014, steel, 14),
+            rod("Toe brake cylinder", (px_p, py_ped + .020, .024), (px_p, py_ped + .022, .102), .014, steel, 14),
         ]
         for ri in range(6):
             ped_parts.append(block("Pedal grip ridge", (px_p, py_ped - .013, .016 + ri * .016),
@@ -1704,6 +1920,8 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
         for xx in (-deck_hw + .03, deck_hw - .03):
             screw(xx, yy, deck_z + .008, r=.0028, axis=(0, 0, 1))
 
+    audit_cards(cards)
+
     # -----------------------------------------------------------------------
     # 5. Shadow Proxies (strictly inside FuselageCenter!)
     # -----------------------------------------------------------------------
@@ -1719,9 +1937,15 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
                      [(i * ns + j, i * ns + j + 1, (i + 1) * ns + j + 1, (i + 1) * ns + j)
                       for i in range(len(s_rings) - 1) for j in range(ns - 1)],
                      rail, smooth=False))
-    live.append(plate("CabinShadowPanel", [(-.32, .26), (.32, .26), (.32, .50), (.21, .62), (-.21, .62), (-.32, .50)],
-                      PANEL_Y0 + PILOT_DY + .01, .010, rail, 0))
-    live[-1].location.z += PANEL_DZ
+    # Shadow-only panel proxy: behind the tilted board (it used to be vertical and stood
+    # 15 mm in front of the top instrument row, shading those dials).
+    sp_xz = [(-.32, .26), (.32, .26), (.32, .50), (.21, .62), (-.21, .62), (-.32, .50)]
+    n_sp = len(sp_xz)
+    sp_verts = [(px, py + PILOT_DY, pz + PANEL_DZ) for off in (.028, .038)
+                for px, py, pz in (p_pos(x, z, off) for x, z in sp_xz)]
+    live.append(mesh("CabinShadowPanel", sp_verts,
+                     [tuple(range(n_sp)), tuple(range(2 * n_sp - 1, n_sp - 1, -1))] +
+                     [(i, n_sp + i, n_sp + (i + 1) % n_sp, (i + 1) % n_sp) for i in range(n_sp)], rail))
     live.append(plate("CabinShadowHeadPlate", armour_xz, -.514 + PILOT_DY, .012, rail, 0))
 
     # Join GaugeGlazing

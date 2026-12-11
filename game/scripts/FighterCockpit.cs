@@ -83,6 +83,10 @@ internal sealed class FighterCockpit
 
     private readonly Fit _fit;
     private readonly Dictionary<string, Node3D> _moving;
+    // Rest orientation of dials authored on a tilted panel (P-51D: 8 deg panel, 42 deg
+    // floor fuel gauges). SetAngle spins them about their own face normal instead of
+    // replacing the tilt; nodes with an identity rest basis keep the old code path.
+    private readonly Dictionary<string, Basis> _tiltedRest = new();
     private readonly ShaderMaterial _horizon;
     private readonly Vector3 _slipCenter;
     private readonly StandardMaterial3D _gearUp;
@@ -116,6 +120,13 @@ internal sealed class FighterCockpit
         Root = root;
         _fit = fit;
         _moving = moving;
+        foreach ((string name, Node3D node) in moving)
+        {
+            if (!node.Basis.IsEqualApprox(Basis.Identity))
+            {
+                _tiltedRest[name] = node.Basis;
+            }
+        }
         _horizon = horizon;
         _slipCenter = moving["SlipBall"].Position;
         _gearUp = gearUp;
@@ -684,8 +695,15 @@ internal sealed class FighterCockpit
         SetAngle("NeedleOilTemp" + side, Linear(sim.EngineOilAt(index), 0, 120));
     }
 
-    private void SetAngle(string name, float clockwiseDegrees) =>
+    private void SetAngle(string name, float clockwiseDegrees)
+    {
+        if (_tiltedRest.TryGetValue(name, out Basis rest))
+        {
+            _moving[name].Basis = rest * new Basis(Vector3.Back, Mathf.DegToRad(-clockwiseDegrees));
+            return;
+        }
         _moving[name].RotationDegrees = new Vector3(0, 0, -clockwiseDegrees);
+    }
 
     private static float Linear(double v, double lo, double hi, float start = -135, float end = 135) =>
         Mathf.Lerp(start, end, (float)Math.Clamp((v - lo) / (hi - lo), 0, 1));

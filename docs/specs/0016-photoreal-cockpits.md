@@ -2,7 +2,7 @@
 
 **Status:** active (26/26 fleet hero cockpits + fleet cockpit life & FX complete)
 
-**Updated:** 2026-12-10
+**Updated:** 2026-12-11
 
 **Area:** aircraft art, rendering, tools
 
@@ -56,7 +56,7 @@ coolant/oil/fire damage plumes. Visual proofs live in
 | Bf 109 K-4 | Ring-fitted Erla Haube, K-4 MW 50 panel, centreline Revi 16 B; 120,371 triangles, 43 GLB surfaces, one 2K atlas | Geometry fix: 0 defects; visual proof reviewed |
 | Fw 190 A-8 | Late blown canopy, flat internal armoured windscreen, opaque head armour, centreline Revi 16 B; 80,486 triangles, 38 GLB surfaces, one 2K atlas | Geometry fix: 0 defects; owner-eye and gallery reviewed |
 | Fw 190 D-9 | Late blown canopy, D-9 interior offset, flat internal armoured windscreen, centreline Revi 16 B; 70,766 triangles, 38 GLB surfaces, one 2K atlas | Geometry fix: 0 defects; owner-eye and gallery reviewed |
-| P-51D-25 | Frameless sliding bubble, K-14A; 67,345 triangles, 40 GLB surfaces, one 2K atlas | Geometry fix: 0 defects; owner-eye and gallery reviewed |
+| P-51D-25 | Frameless sliding bubble, K-14A; 76,503 triangles, one 2K atlas; build-time card audit (dials/placards face the eye, unmirrored, upright) | Owner-review polish 2026-12-11: every dial/placard upright, one windscreen rear frame, slim K-14A; gate 68 → 54 |
 | P-47D-25 | Early bubble hood, N-9 fixed reflector; 65,658 triangles, 38 GLB surfaces, one 2K atlas | Geometry fix: 0 defects; owner-eye and gallery reviewed |
 | Typhoon Mk Ib | Late sliding bubble hood, RAF Mk II reflector; 40,971 triangles, 41 GLB surfaces, one 2K atlas | Geometry fix: 0 defects; owner-eye and gallery reviewed |
 | Tempest V | Sliding bubble hood, flat windscreen, Hawker panel and Gyro Gunsight Mk II; 244,726 triangles, 41 GLB surfaces, one 2K atlas | Geometry fix: 0 defects; owner-eye and gallery reviewed |
@@ -861,7 +861,12 @@ come from the sun, and the dials do not emit light.
    visual confidence alone for any new cockpit. Bf 109, Fw 190, P-47D,
    Hawker and both Spitfires are closed at zero geometry defects. The P-51D is
    not: after the LOD0 rebuild its gate scored 89 on `main` (66 with the hull
-   config corrected on 2026-12-10, 68 after the pilot-station fix).
+   config corrected on 2026-12-10, 68 after the pilot-station fix, 54 after the
+   2026-12-11 polish). The 54 are: 50 `skin_penetration` hits seen only from
+   viewpoints that look through the exterior's 3 cm windscreen/hood-bow slit or
+   from below the hull (the hero cockpit is never drawn in exterior views), the
+   `HoodPane` skirt and hood/armour mount gap (item 4), and the pre-existing
+   eye-volume and panel-normal measurements.
 4. P-51D-25 exterior/cockpit hood match: trim the exterior `CanopyHoodFrame`
    skirt (z ≈ sill → 0.47–0.59 m) to a slim lower frame so the exterior bubble
    matches the cockpit `HoodPane`, which now runs to sill + 34 mm. Then close the
@@ -1028,3 +1033,36 @@ come from the sun, and the dials do not emit light.
   below-hull viewpoint hits (five parts) of the same class as the stick and pushrods. Proof:
   `docs/media/cockpits/p51d-25-fix/` (matched before/after, 1280×720).
 - 2026-12-10 — `feature/armored-windscreen-refraction` — armoured windscreen refraction: optics model, eye-point compensation with interior counter-shift, setting toggle, matched captures in `docs/media/cockpits/windscreen-refraction/`.
+- 2026-12-11 — P-51D-25 owner-review polish (`feature/p51d-cockpit-dials-sight-frames`).
+  Owner: "at least one of the instruments has a flipped bitmap; the iron sight and front
+  cabin frames are strange". (1) **Flipped dials:** `mesh_object()` runs
+  `recalc_face_normals`, which flips lone planar faces arbitrarily and reverses their loop
+  order; UVs were then written per loop index, so flipped faces showed their art mirrored
+  (manifold pressure, altimeter, carb air, oxygen) or back-facing. All dial faces, live
+  cards, needles, placards and the reflector are now `card()` meshes (authored winding, UVs
+  per vertex index), and a build-time `audit_cards()` fails the build unless all 56 cards face
+  the pilot eye, read unmirrored and upright. Also fixed: wing fuel faces tilted 84° off their
+  bezels (facing the floor), the oxygen-regulator face mirrored and outward-facing, both side
+  placards facing the wall, panel placards tilted against the panel, every placard squashed
+  (square art on 3–5:1 plates; the atlas now draws each placard at its plate aspect,
+  `P51_PLACARD_SIZES`), fuel/oil-pressure faces overlapping the oil-temperature bezel and the
+  hydraulic gauge buried in the centre pedestal (all three re-laid in the right sub-panel bay),
+  ignition/armament plates hanging under the switch strip, and placards crossed by the rudder
+  pushrods, flap lever and a sidewall rib. `FighterCockpit.SetAngle` replaced each needle's
+  rotation, dropping the 8° panel tilt (and 42° for the floor fuel needles); it now spins tilted
+  nodes about their own face normal (identity-rest nodes keep the old path, so other types are
+  unchanged). (2) **Front frames:** three stacked arches (exterior hood bow, a cockpit hood bow
+  sampled past the end of the hood glass, and diagonal chord "posts") become one windscreen rear
+  frame fitted to the exterior windscreen's rear glass edge, its flange tucked under the exterior
+  bow; the quarter panes end on it; `HoodPane` now stops at the glass (y 0.95). `ArmourPane` corners
+  are unchanged (the refraction model measures them). (3) **K-14A:** the 74 mm "cheek" slabs
+  become slim combiner rails on a hinge bar; the gyro drum (inside the crash pad) and wingspan
+  knob move to the body flanks; `ReflectorPane` corners and the reticle are unchanged. The P-51D
+  has no ring-and-bead; the owner's "iron sight" is the K-14A. (4) Other: floor-side gutters close
+  a slot through which the wing showed beside the footwell; the `CabinShadowPanel` proxy now sits
+  behind the tilted panel (it stood 15 mm in front of the top dials); crank boss, canopy-release
+  bracket, flood-lamp brackets, loom saddles, toe brakes and firewall now meet their structure.
+  Gate: `main` 68 → 54 (`floating_parts` 12 → 0; frames config now names the new rear frame).
+  `check_cockpit_parts.py` OK, cockpit smoke PASS, 2,603 .NET and 633 Python tests, all take-off goldens OK (P-51D 580 m `090E9306F67D6B91`), licences
+  OK. Proof: `docs/media/cockpits/p51d-25-polish/`. Follow-up: 22 other cockpit builders use the same
+  per-loop UV-after-`mesh_object` pattern and may carry mirrored dials.
