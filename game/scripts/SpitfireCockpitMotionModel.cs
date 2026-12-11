@@ -412,7 +412,12 @@ public static class SpitfireCockpitMotionModel
         float FloodZ,
         float FloodRange,
         float FloodAttenuation,
-        float FloodEnergyScale);
+        float FloodEnergyScale,
+        float FloodTargetX,
+        float FloodTargetY,
+        float FloodTargetZ,
+        float FloodSpotAngleDeg,
+        float FloodSpotAttenuation);
 
     public readonly record struct CockpitNightLightingState(
         float NightFactor,
@@ -570,20 +575,26 @@ public static class SpitfireCockpitMotionModel
             case "spitfire-mk9":
                 return new CockpitLightPlacement(
                     BounceX: 0.0f, BounceY: 0.58f, BounceZ: -0.08f, BounceRange: 1.60f,
-                    FloodX: 0.0f, FloodY: 0.48f, FloodZ: -0.22f, FloodRange: 1.45f,
-                    FloodAttenuation: 1.35f, FloodEnergyScale: 0.95f);
+                    FloodX: 0.0f, FloodY: 0.54f, FloodZ: -0.14f, FloodRange: 1.45f,
+                    FloodAttenuation: 1.35f, FloodEnergyScale: 1.05f,
+                    FloodTargetX: 0.0f, FloodTargetY: 0.22f, FloodTargetZ: -0.58f,
+                    FloodSpotAngleDeg: 54.0f, FloodSpotAttenuation: 1.75f);
 
             case "spitfire-mk14":
                 return new CockpitLightPlacement(
                     BounceX: 0.0f, BounceY: 0.83f, BounceZ: 0.17f, BounceRange: 1.55f,
-                    FloodX: 0.0f, FloodY: 0.54f, FloodZ: -0.18f, FloodRange: 1.55f,
-                    FloodAttenuation: 1.25f, FloodEnergyScale: 1.00f);
+                    FloodX: ex, FloodY: ey - 0.17f, FloodZ: ez - 0.18f, FloodRange: 1.55f,
+                    FloodAttenuation: 1.25f, FloodEnergyScale: 1.05f,
+                    FloodTargetX: ex, FloodTargetY: ey - 0.49f, FloodTargetZ: ez - 0.62f,
+                    FloodSpotAngleDeg: 55.0f, FloodSpotAttenuation: 1.72f);
 
             case "tempest-v":
                 return new CockpitLightPlacement(
                     BounceX: 0.0f, BounceY: 0.83f, BounceZ: 0.17f, BounceRange: 1.55f,
-                    FloodX: 0.0f, FloodY: 0.56f, FloodZ: -0.08f, FloodRange: 1.55f,
-                    FloodAttenuation: 1.25f, FloodEnergyScale: 1.00f);
+                    FloodX: ex, FloodY: ey - 0.17f, FloodZ: ez - 0.18f, FloodRange: 1.55f,
+                    FloodAttenuation: 1.25f, FloodEnergyScale: 1.05f,
+                    FloodTargetX: ex, FloodTargetY: ey - 0.49f, FloodTargetZ: ez - 0.62f,
+                    FloodSpotAngleDeg: 55.0f, FloodSpotAttenuation: 1.72f);
 
             case "bf109-g6":
             case "bf109-k4":
@@ -596,8 +607,10 @@ public static class SpitfireCockpitMotionModel
             case "":
                 return new CockpitLightPlacement(
                     BounceX: 0.0f, BounceY: 0.83f, BounceZ: 0.17f, BounceRange: 1.55f,
-                    FloodX: 0.0f, FloodY: 0.54f, FloodZ: -0.18f, FloodRange: 1.55f,
-                    FloodAttenuation: 1.25f, FloodEnergyScale: 1.00f);
+                    FloodX: ex, FloodY: ey - 0.17f, FloodZ: ez - 0.18f, FloodRange: 1.55f,
+                    FloodAttenuation: 1.25f, FloodEnergyScale: 1.05f,
+                    FloodTargetX: ex, FloodTargetY: ey - 0.49f, FloodTargetZ: ez - 0.62f,
+                    FloodSpotAngleDeg: 55.0f, FloodSpotAttenuation: 1.72f);
 
             // Centerline jets, twins & tandem night-fighters (pilot on x = 0, forward/aft station)
             case "me262-a1a":
@@ -607,8 +620,10 @@ public static class SpitfireCockpitMotionModel
             case "a20g":
                 return new CockpitLightPlacement(
                     BounceX: ex, BounceY: ey + 0.11f, BounceZ: ez + 0.12f, BounceRange: 2.00f,
-                    FloodX: ex, FloodY: ey - 0.16f, FloodZ: ez - 0.28f, FloodRange: 2.05f,
-                    FloodAttenuation: 1.12f, FloodEnergyScale: 1.12f);
+                    FloodX: ex, FloodY: ey - 0.16f, FloodZ: ez - 0.20f, FloodRange: 2.05f,
+                    FloodAttenuation: 1.12f, FloodEnergyScale: 1.18f,
+                    FloodTargetX: ex, FloodTargetY: ey - 0.48f, FloodTargetZ: ez - 0.66f,
+                    FloodSpotAngleDeg: 58.0f, FloodSpotAttenuation: 1.65f);
 
             // Side-by-side medium twins: shift inboard slightly so panel, pedestal & co-pilot gauges light evenly
             case "mosquito-fb6":
@@ -620,8 +635,10 @@ public static class SpitfireCockpitMotionModel
                 float deckX = ex * 0.35f;
                 return new CockpitLightPlacement(
                     BounceX: deckX, BounceY: ey + 0.12f, BounceZ: ez + 0.08f, BounceRange: 2.60f,
-                    FloodX: deckX, FloodY: ey - 0.10f, FloodZ: ez - 0.28f, FloodRange: 2.70f,
-                    FloodAttenuation: 0.95f, FloodEnergyScale: 1.38f);
+                    FloodX: deckX, FloodY: ey - 0.12f, FloodZ: ez - 0.16f, FloodRange: 2.70f,
+                    FloodAttenuation: 0.95f, FloodEnergyScale: 1.42f,
+                    FloodTargetX: deckX, FloodTargetY: ey - 0.46f, FloodTargetZ: ez - 0.64f,
+                    FloodSpotAngleDeg: 62.0f, FloodSpotAttenuation: 1.58f);
             }
 
             // Wide multi-engine heavy bombers & transports: full 3.1-3.2 m radius covering pilot panel,
@@ -636,15 +653,19 @@ public static class SpitfireCockpitMotionModel
                 float deckX = ex * 0.35f;
                 return new CockpitLightPlacement(
                     BounceX: deckX, BounceY: ey + 0.14f, BounceZ: ez + 0.08f, BounceRange: 3.10f,
-                    FloodX: deckX, FloodY: ey - 0.10f, FloodZ: ez - 0.28f, FloodRange: 3.20f,
-                    FloodAttenuation: 0.88f, FloodEnergyScale: 1.65f);
+                    FloodX: deckX, FloodY: ey - 0.12f, FloodZ: ez - 0.14f, FloodRange: 3.20f,
+                    FloodAttenuation: 0.88f, FloodEnergyScale: 1.65f,
+                    FloodTargetX: deckX, FloodTargetY: ey - 0.48f, FloodTargetZ: ez - 0.62f,
+                    FloodSpotAngleDeg: 64.0f, FloodSpotAttenuation: 1.55f);
             }
 
             default:
                 return new CockpitLightPlacement(
                     BounceX: ex, BounceY: ey + 0.11f, BounceZ: ez + 0.12f, BounceRange: 1.90f,
-                    FloodX: ex, FloodY: ey - 0.14f, FloodZ: ez - 0.28f, FloodRange: 1.95f,
-                    FloodAttenuation: 1.10f, FloodEnergyScale: 1.00f);
+                    FloodX: ex, FloodY: ey - 0.15f, FloodZ: ez - 0.18f, FloodRange: 1.95f,
+                    FloodAttenuation: 1.10f, FloodEnergyScale: 1.05f,
+                    FloodTargetX: ex, FloodTargetY: ey - 0.47f, FloodTargetZ: ez - 0.64f,
+                    FloodSpotAngleDeg: 56.0f, FloodSpotAttenuation: 1.68f);
         }
     }
 
