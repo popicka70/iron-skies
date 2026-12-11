@@ -319,6 +319,13 @@ public sealed partial class StructureStreamer : Node3D
         public bool Queued;
         public bool Built;
         public bool HasSilhouette;
+        public string? RequestedPath;
+        public LandmarkVisualMode RequestedVisualMode;
+        public PackedScene? LoadedScene;
+        public bool LoadInProgress;
+        public bool LoadReady;
+        public bool TerrainWarmQueued;
+        public bool TerrainWarmed;
         public DamageStage AppliedStage;
         public byte AppliedScorch;
         public byte AppliedBreach;
@@ -349,7 +356,7 @@ public sealed partial class StructureStreamer : Node3D
     }
 
     private readonly record struct Request(Kind Kind, int X, int Y, string Path,
-        PaletteSet? Palette = null);
+        PaletteSet? Palette = null, Landmark? WarmLandmark = null);
 
     private sealed class Decoded
     {
@@ -522,6 +529,13 @@ public sealed partial class StructureStreamer : Node3D
     internal LandmarkPrecincts Precincts { get; } = new();
     private readonly HashSet<ulong> _landmarkKeys = new();
     private readonly Queue<Landmark> _pendingLandmarks = new();
+    private readonly List<Landmark> _loadingLandmarks = new();
+    private readonly List<Landmark> _readyLandmarks = new();
+    private readonly Dictionary<string, bool> _landmarkExistsCache = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _failedModelPaths = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _warnedInvalidPlacementLandmarks = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (ResourceLoader.ThreadLoadStatus Status, PackedScene? Scene)> _pollCache = new(StringComparer.Ordinal);
+    private readonly List<(Landmark Landmark, string Path, LandmarkVisualMode Mode)> _requeueLandmarks = new();
     private readonly Dictionary<long, int> _requested = new();
     private readonly Queue<Job> _jobs = new();
     private readonly BlockingCollection<Request> _requests = new();
@@ -675,7 +689,8 @@ public sealed partial class StructureStreamer : Node3D
     /// <summary>Roads and bridges, vertices/3.</summary>
     public long ResidentTrianglesNetwork { get; private set; }
 
-    public int PendingCount => _requested.Count + _jobs.Count + _pendingLandmarks.Count;
+    public int PendingCount => _requested.Count + _jobs.Count + _pendingLandmarks.Count
+        + _loadingLandmarks.Count + _readyLandmarks.Count;
 
     internal readonly record struct DestructionRenderDiagnostics(
         int ResidentCellsWithOverlays,
@@ -898,7 +913,7 @@ public sealed partial class StructureStreamer : Node3D
         foreach (Region region in regions)
         {
             LoadLandmarks(region.Directory, _landmarkData, _landmarkKeys, Precincts, _landmarks,
-                region.Palette);
+                region.Palette, _landmarkExistsCache);
         }
         if (Precincts.Count > 0)
             GD.Print($"Structures: {Precincts.Count} authored visual precinct(s)");
@@ -1292,6 +1307,9 @@ public sealed partial class StructureStreamer : Node3D
         _dirtyDamageSet.Clear();
         _dirtyBlockQueue.Clear();
         _dirtyBlockSet.Clear();
+        _loadingLandmarks.Clear();
+        _readyLandmarks.Clear();
+        _pendingLandmarks.Clear();
         _requests.CompleteAdding();
         _worker?.Join(500);
     }
@@ -1433,26 +1451,37 @@ public sealed partial class StructureStreamer : Node3D
 
         foreach (Landmark landmark in _landmarks)
         {
-            if (!landmark.Built || DestructionConfig.IsDeferredStructureKind(landmark.Kind))
+            if (DestructionConfig.IsDeferredStructureKind(landmark.Kind))
             {
                 continue;
             }
 
-            BuildingDamageFlags flags = _destructionState.GetLandmarkFlags(landmark.Key);
-            byte scorch = StructureDestructionMapping.QuantizeScorch(
-                StructureDestructionMapping.ScorchFactor(flags));
-            if (flags.Stage == landmark.AppliedStage
-                && scorch == landmark.AppliedScorch
-                && flags.BreachVariant == landmark.AppliedBreach)
+            if (landmark.Built)
             {
-                continue;
-            }
+                BuildingDamageFlags flags = _destructionState.GetLandmarkFlags(landmark.Key);
+                byte scorch = StructureDestructionMapping.QuantizeScorch(
+                    StructureDestructionMapping.ScorchFactor(flags));
+                if (flags.Stage == landmark.AppliedStage
+                    && scorch == landmark.AppliedScorch
+                    && flags.BreachVariant == landmark.AppliedBreach)
+                {
+                    continue;
+                }
 
-            ResetLandmarkVisual(landmark);
-            if (DistanceToFocus(landmark.Centre) <= landmark.BuildRadius && !landmark.Queued)
+                ResetLandmarkVisual(landmark);
+                double distance = DistanceToFocus(landmark.Centre);
+                if (distance <= landmark.BuildRadius + 4000.0)
+                {
+                    QueueOrPrefetchLandmark(landmark, distance);
+                }
+            }
+            else if (landmark.LoadInProgress || landmark.LoadReady)
             {
-                landmark.Queued = true;
-                _pendingLandmarks.Enqueue(landmark);
+                double distance = DistanceToFocus(landmark.Centre);
+                if (distance <= landmark.BuildRadius + 4000.0)
+                {
+                    QueueOrPrefetchLandmark(landmark, distance);
+                }
             }
         }
     }
@@ -1571,23 +1600,67 @@ public sealed partial class StructureStreamer : Node3D
         // filled (the per-subsystem budgets used to sum past 16.7 ms after a spawn).
         double budget = StreamBudget.Clamp(BudgetMilliseconds);
         bool worked = _jobs.Count > 0;
-        // One landmark per frame at most (its near and coarse recipes), logged
-        // like a cell job so a slow landmark cannot hide behind the budget.
-        if (_pendingLandmarks.Count > 0 && Elapsed(start) < budget)
+        PollLoadingLandmarks();
+        // One landmark per frame at most (ready async GLB first, then procedural),
+        // logged like a cell job so a slow landmark cannot hide behind the budget.
+        bool committedLandmark = false;
+        while (_readyLandmarks.Count > 0 && Elapsed(start) < budget)
+        {
+            Landmark landmark = _readyLandmarks[0];
+            _readyLandmarks.RemoveAt(0);
+            PackedScene? scene = landmark.LoadedScene;
+            string? loadedPath = landmark.RequestedPath;
+            landmark.LoadReady = false;
+            landmark.LoadedScene = null;
+            landmark.RequestedPath = null;
+
+            double distance = DistanceToFocus(landmark.Centre);
+            if (landmark.Built || distance > landmark.BuildRadius + 6000.0)
+            {
+                continue;
+            }
+
+            if (TryResolveAuthoredGlbTarget(landmark, out LandmarkVisualMode targetMode, out string? currentPath, out _)
+                && currentPath is not null)
+            {
+                if (string.Equals(loadedPath, currentPath, StringComparison.Ordinal) && scene is not null)
+                {
+                    BuildLandmark(landmark, scene, allowSyncLoad: false);
+                    committedLandmark = true;
+                    worked = true;
+                    break;
+                }
+
+                if (!_failedModelPaths.Contains(currentPath))
+                {
+                    RequestLandmarkGlbAsync(landmark, currentPath, targetMode);
+                    continue;
+                }
+            }
+
+            if (distance <= landmark.BuildRadius && !landmark.Queued)
+            {
+                landmark.Queued = true;
+                _pendingLandmarks.Enqueue(landmark);
+            }
+        }
+
+        while (!committedLandmark && _pendingLandmarks.Count > 0 && Elapsed(start) < budget)
         {
             Landmark landmark = _pendingLandmarks.Peek();
-            if (landmark.Built || DistanceToFocus(landmark.Centre) > landmark.BuildRadius + 2000.0)
+            if (!landmark.Queued || landmark.Built || landmark.LoadInProgress || landmark.LoadReady
+                || DistanceToFocus(landmark.Centre) > landmark.BuildRadius + 2000.0)
             {
                 _pendingLandmarks.Dequeue();
                 landmark.Queued = false;
+                continue;
             }
-            else
-            {
-                _pendingLandmarks.Dequeue();
-                landmark.Queued = false;
-                BuildLandmark(landmark);
-                worked = true;
-            }
+
+            _pendingLandmarks.Dequeue();
+            landmark.Queued = false;
+            BuildLandmark(landmark, preloadedScene: null, allowSyncLoad: false);
+            worked = true;
+            break;
         }
 
         while (_jobs.Count > 0)
@@ -1778,7 +1851,8 @@ public sealed partial class StructureStreamer : Node3D
     /// </summary>
     private static void LoadLandmarks(string directory, LandmarkPrecinctData? precinctData,
         HashSet<ulong> landmarkKeys, LandmarkPrecincts precincts,
-        List<Landmark>? landmarks = null, PaletteSet? palette = null)
+        List<Landmark>? landmarks = null, PaletteSet? palette = null,
+        Dictionary<string, bool>? existsCache = null)
     {
         string path = $"{directory}/landmarks.json";
         if (!FileAccess.FileExists(path))
@@ -1841,7 +1915,7 @@ public sealed partial class StructureStreamer : Node3D
 
             if (entry.Model is { } model && precinctData is not null && ValidModelPlacement(model)
                 && precinctData.Polygons.TryGetValue(model.Id, out Vector2[]? polygon) && polygon is not null
-                && ResourceLoader.Exists($"res://assets/landmarks/{model.Id}.glb", "PackedScene"))
+                && LandmarkResourceExists($"res://assets/landmarks/{model.Id}.glb", existsCache))
             {
                 double angle = (90.0 - model.Heading) * DeterministicMath.DegToRad;
                 double c = DeterministicMath.Cos(angle), s = DeterministicMath.Sin(angle);
@@ -1907,38 +1981,503 @@ public sealed partial class StructureStreamer : Node3D
             return precincts;
 
         var keys = new HashSet<ulong>();
+        var existsCache = new Dictionary<string, bool>(StringComparer.Ordinal);
         List<string> directories = _orderedDirectoriesHandoff
             ?? OrderBundles(DiscoverBundles()).ConvertAll(bundle => bundle.Directory);
         _orderedDirectoriesHandoff = null;
         foreach (string directory in directories)
-            LoadLandmarks(directory, data, keys, precincts);
+            LoadLandmarks(directory, data, keys, precincts, existsCache: existsCache);
         return precincts;
     }
 
     // One-shot: set by Build, consumed by the next LoadObstaclePrecincts (same load).
     private static List<string>? _orderedDirectoriesHandoff;
 
+    private static bool LandmarkResourceExists(string path, Dictionary<string, bool>? cache)
+    {
+        if (cache is not null && cache.TryGetValue(path, out bool exists))
+        {
+            return exists;
+        }
+
+        exists = ResourceLoader.Exists(path, "PackedScene");
+        if (cache is not null)
+        {
+            cache[path] = exists;
+        }
+
+        return exists;
+    }
+
+    private bool LandmarkResourceExists(string path) =>
+        LandmarkResourceExists(path, _landmarkExistsCache);
+
+    private bool TryResolveAuthoredGlbTarget(
+        Landmark landmark,
+        out LandmarkVisualMode visualMode,
+        out string? glbPath,
+        out bool invalidOrMissingModel)
+    {
+        invalidOrMissingModel = false;
+        BuildingDamageFlags dmgFlags = _destructionState is not null
+            && !DestructionConfig.IsDeferredStructureKind(landmark.Kind)
+            ? _destructionState.GetLandmarkFlags(landmark.Key)
+            : BuildingDamageFlags.Intact;
+
+        bool hasRuinGlb = landmark.Model is { } m
+            && LandmarkResourceExists($"res://assets/landmarks/{m.Id}_ruin.glb");
+        visualMode = LandmarkDamageSelector.SelectVisualMode(
+            landmark.Kind, landmark.Model is not null, hasRuinGlb, dmgFlags.Stage);
+
+        if (landmark.Model is not { } model
+            || (visualMode is not (LandmarkVisualMode.AuthoredIntact
+                or LandmarkVisualMode.AuthoredScorched
+                or LandmarkVisualMode.AuthoredRuinGlb)))
+        {
+            glbPath = null;
+            return false;
+        }
+
+        if (!ValidModelPlacement(model))
+        {
+            invalidOrMissingModel = true;
+            glbPath = null;
+            return false;
+        }
+
+        string candidate = visualMode == LandmarkVisualMode.AuthoredRuinGlb
+            ? $"res://assets/landmarks/{model.Id}_ruin.glb"
+            : $"res://assets/landmarks/{model.Id}.glb";
+        if (!LandmarkResourceExists(candidate))
+        {
+            invalidOrMissingModel = true;
+            glbPath = candidate;
+            return false;
+        }
+
+        glbPath = candidate;
+        return true;
+    }
+
+    private void ClearLandmarkAsyncState(Landmark landmark)
+    {
+        if (landmark.LoadInProgress)
+        {
+            _loadingLandmarks.Remove(landmark);
+        }
+
+        if (landmark.LoadReady)
+        {
+            _readyLandmarks.Remove(landmark);
+        }
+
+        landmark.LoadInProgress = false;
+        landmark.LoadReady = false;
+        landmark.LoadedScene = null;
+        landmark.RequestedPath = null;
+    }
+
+    private void QueueOrPrefetchLandmark(Landmark landmark, double distance)
+    {
+        if (landmark.Built)
+        {
+            return;
+        }
+
+        if (TryResolveAuthoredGlbTarget(landmark, out LandmarkVisualMode visualMode, out string? glbPath, out bool invalidOrMissingModel)
+            && glbPath is not null
+            && !_failedModelPaths.Contains(glbPath))
+        {
+            if (landmark.LoadInProgress)
+            {
+                if (string.Equals(landmark.RequestedPath, glbPath, StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                ClearLandmarkAsyncState(landmark);
+            }
+            else if (landmark.LoadReady)
+            {
+                if (string.Equals(landmark.RequestedPath, glbPath, StringComparison.Ordinal)
+                    && landmark.LoadedScene is not null)
+                {
+                    return;
+                }
+
+                ClearLandmarkAsyncState(landmark);
+            }
+
+            landmark.Queued = false;
+            RequestLandmarkGlbAsync(landmark, glbPath, visualMode);
+            return;
+        }
+
+        if (invalidOrMissingModel)
+        {
+            if (glbPath is null)
+            {
+                if (_warnedInvalidPlacementLandmarks.Add(landmark.Id))
+                {
+                    GD.PushWarning($"Structures: landmark {landmark.Id} has invalid model placement; using recipe");
+                }
+            }
+            else if (_failedModelPaths.Add(glbPath))
+            {
+                GD.PushWarning($"Structures: landmark {landmark.Id} model {glbPath} missing or invalid; using recipe");
+            }
+        }
+
+        ClearLandmarkAsyncState(landmark);
+        if (distance <= landmark.BuildRadius && !landmark.Queued)
+        {
+            landmark.Queued = true;
+            _pendingLandmarks.Enqueue(landmark);
+        }
+    }
+
+    private void EnsureLandmarkTerrainWarmup(Landmark landmark)
+    {
+        if (Volatile.Read(ref landmark.TerrainWarmed) || landmark.TerrainWarmQueued)
+        {
+            return;
+        }
+
+        if (_worker is null || !_worker.IsAlive || _requests.IsAddingCompleted)
+        {
+            Volatile.Write(ref landmark.TerrainWarmed, true);
+            return;
+        }
+
+        landmark.TerrainWarmQueued = true;
+        _requests.Add(new Request(Kind.Cell, 0, 0, "", WarmLandmark: landmark));
+    }
+
+    private bool IsLandmarkTerrainReady(Landmark landmark) =>
+        Volatile.Read(ref landmark.TerrainWarmed) || _worker is null || !_worker.IsAlive;
+
+    private void WarmLandmarkTerrain(Landmark landmark)
+    {
+        try
+        {
+            if (landmark.Model is { } model && ValidModelPlacement(model))
+            {
+                _map.HeightAt(
+                    landmark.Centre.X + model.Offset[0],
+                    landmark.Centre.Y + model.Offset[1]);
+            }
+            else
+            {
+                _map.HeightAt(landmark.Centre.X, landmark.Centre.Y);
+            }
+
+            if (landmark.GroundFit == "max_skirt" || landmark.Model is null)
+            {
+                for (int i = 0; i < landmark.Ring.Length; i++)
+                {
+                    Vector2 point = landmark.Ring[i];
+                    _map.HeightAt(landmark.Centre.X + point.X, landmark.Centre.Y + point.Y);
+                }
+            }
+        }
+        finally
+        {
+            Volatile.Write(ref landmark.TerrainWarmed, true);
+        }
+    }
+
+    private void RequestLandmarkGlbAsync(Landmark landmark, string path, LandmarkVisualMode visualMode)
+    {
+        EnsureLandmarkTerrainWarmup(landmark);
+
+        for (int i = 0; i < _readyLandmarks.Count; i++)
+        {
+            Landmark ready = _readyLandmarks[i];
+            if (string.Equals(ready.RequestedPath, path, StringComparison.Ordinal)
+                && ready.LoadedScene is { } alreadyReady)
+            {
+                landmark.RequestedPath = path;
+                landmark.RequestedVisualMode = visualMode;
+                landmark.LoadedScene = alreadyReady;
+                if (IsLandmarkTerrainReady(landmark))
+                {
+                    landmark.LoadReady = true;
+                    _readyLandmarks.Add(landmark);
+                }
+                else
+                {
+                    landmark.LoadInProgress = true;
+                    _loadingLandmarks.Add(landmark);
+                }
+                return;
+            }
+        }
+
+        for (int i = 0; i < _loadingLandmarks.Count; i++)
+        {
+            Landmark loading = _loadingLandmarks[i];
+            if (string.Equals(loading.RequestedPath, path, StringComparison.Ordinal))
+            {
+                landmark.RequestedPath = path;
+                landmark.RequestedVisualMode = visualMode;
+                landmark.LoadedScene = loading.LoadedScene;
+                if (landmark.LoadedScene is not null && IsLandmarkTerrainReady(landmark))
+                {
+                    landmark.LoadReady = true;
+                    _readyLandmarks.Add(landmark);
+                }
+                else
+                {
+                    landmark.LoadInProgress = true;
+                    _loadingLandmarks.Add(landmark);
+                }
+                return;
+            }
+        }
+
+        ResourceLoader.ThreadLoadStatus status = ResourceLoader.LoadThreadedGetStatus(path);
+        if (status == ResourceLoader.ThreadLoadStatus.Loaded)
+        {
+            if (ResourceLoader.LoadThreadedGet(path) is PackedScene scene)
+            {
+                landmark.RequestedPath = path;
+                landmark.RequestedVisualMode = visualMode;
+                landmark.LoadedScene = scene;
+                if (IsLandmarkTerrainReady(landmark))
+                {
+                    landmark.LoadReady = true;
+                    _readyLandmarks.Add(landmark);
+                }
+                else
+                {
+                    landmark.LoadInProgress = true;
+                    _loadingLandmarks.Add(landmark);
+                }
+                return;
+            }
+
+            if (_failedModelPaths.Add(path))
+            {
+                GD.PushWarning($"Structures: landmark {landmark.Id} model {path} loaded null/non-PackedScene; using recipe");
+            }
+
+            if (DistanceToFocus(landmark.Centre) <= landmark.BuildRadius && !landmark.Queued)
+            {
+                landmark.Queued = true;
+                _pendingLandmarks.Enqueue(landmark);
+            }
+
+            return;
+        }
+
+        if (status == ResourceLoader.ThreadLoadStatus.InProgress)
+        {
+            landmark.RequestedPath = path;
+            landmark.RequestedVisualMode = visualMode;
+            landmark.LoadInProgress = true;
+            _loadingLandmarks.Add(landmark);
+            return;
+        }
+
+        Error err = ResourceLoader.LoadThreadedRequest(
+            path, "PackedScene", useSubThreads: false, ResourceLoader.CacheMode.Reuse);
+        if (err == Error.Ok)
+        {
+            landmark.RequestedPath = path;
+            landmark.RequestedVisualMode = visualMode;
+            landmark.LoadInProgress = true;
+            _loadingLandmarks.Add(landmark);
+            return;
+        }
+
+        if (_failedModelPaths.Add(path))
+        {
+            GD.PushWarning($"Structures: landmark {landmark.Id} async load request failed for {path} ({err}); using recipe");
+        }
+
+        if (DistanceToFocus(landmark.Centre) <= landmark.BuildRadius && !landmark.Queued)
+        {
+            landmark.Queued = true;
+            _pendingLandmarks.Enqueue(landmark);
+        }
+    }
+
+    private void PollLoadingLandmarks()
+    {
+        if (_loadingLandmarks.Count == 0)
+        {
+            return;
+        }
+
+        _pollCache.Clear();
+        int write = 0;
+        for (int i = 0; i < _loadingLandmarks.Count; i++)
+        {
+            Landmark landmark = _loadingLandmarks[i];
+            string? path = landmark.RequestedPath;
+            double distance = DistanceToFocus(landmark.Centre);
+            if (landmark.Built || !landmark.LoadInProgress || path is null
+                || distance > landmark.BuildRadius + 6000.0)
+            {
+                landmark.LoadInProgress = false;
+                landmark.LoadedScene = null;
+                landmark.RequestedPath = null;
+                continue;
+            }
+
+            if (!TryResolveAuthoredGlbTarget(landmark, out LandmarkVisualMode targetMode, out string? targetPath, out _)
+                || targetPath is null
+                || _failedModelPaths.Contains(targetPath))
+            {
+                landmark.LoadInProgress = false;
+                landmark.LoadedScene = null;
+                landmark.RequestedPath = null;
+                if (distance <= landmark.BuildRadius && !landmark.Queued)
+                {
+                    landmark.Queued = true;
+                    _pendingLandmarks.Enqueue(landmark);
+                }
+
+                continue;
+            }
+
+            if (!string.Equals(targetPath, path, StringComparison.Ordinal))
+            {
+                landmark.LoadInProgress = false;
+                landmark.LoadedScene = null;
+                landmark.RequestedPath = null;
+                _requeueLandmarks.Add((landmark, targetPath, targetMode));
+                continue;
+            }
+
+            if (landmark.LoadedScene is not null)
+            {
+                if (IsLandmarkTerrainReady(landmark))
+                {
+                    landmark.LoadInProgress = false;
+                    landmark.LoadReady = true;
+                    _readyLandmarks.Add(landmark);
+                }
+                else
+                {
+                    _loadingLandmarks[write++] = landmark;
+                }
+
+                continue;
+            }
+
+            if (!_pollCache.TryGetValue(path, out var polled))
+            {
+                ResourceLoader.ThreadLoadStatus status = ResourceLoader.LoadThreadedGetStatus(path);
+                PackedScene? loaded = null;
+                if (status == ResourceLoader.ThreadLoadStatus.Loaded)
+                {
+                    loaded = ResourceLoader.LoadThreadedGet(path) as PackedScene;
+                }
+
+                polled = (status, loaded);
+                _pollCache[path] = polled;
+            }
+
+            switch (polled.Status)
+            {
+                case ResourceLoader.ThreadLoadStatus.InProgress:
+                    _loadingLandmarks[write++] = landmark;
+                    break;
+
+                case ResourceLoader.ThreadLoadStatus.Loaded when polled.Scene is not null:
+                    landmark.LoadedScene = polled.Scene;
+                    if (IsLandmarkTerrainReady(landmark))
+                    {
+                        landmark.LoadInProgress = false;
+                        landmark.LoadReady = true;
+                        _readyLandmarks.Add(landmark);
+                    }
+                    else
+                    {
+                        _loadingLandmarks[write++] = landmark;
+                    }
+                    break;
+
+                case ResourceLoader.ThreadLoadStatus.Loaded:
+                case ResourceLoader.ThreadLoadStatus.Failed:
+                case ResourceLoader.ThreadLoadStatus.InvalidResource:
+                default:
+                    landmark.LoadInProgress = false;
+                    landmark.RequestedPath = null;
+                    if (_failedModelPaths.Add(path))
+                    {
+                        GD.PushWarning($"Structures: landmark {landmark.Id} model {path} failed async load ({polled.Status}); using recipe");
+                    }
+
+                    if (distance <= landmark.BuildRadius && !landmark.Queued)
+                    {
+                        landmark.Queued = true;
+                        _pendingLandmarks.Enqueue(landmark);
+                    }
+
+                    break;
+            }
+        }
+
+        if (write < _loadingLandmarks.Count)
+        {
+            _loadingLandmarks.RemoveRange(write, _loadingLandmarks.Count - write);
+        }
+
+        _pollCache.Clear();
+
+        if (_requeueLandmarks.Count > 0)
+        {
+            for (int i = 0; i < _requeueLandmarks.Count; i++)
+            {
+                (Landmark landmark, string targetPath, LandmarkVisualMode targetMode) = _requeueLandmarks[i];
+                RequestLandmarkGlbAsync(landmark, targetPath, targetMode);
+            }
+
+            _requeueLandmarks.Clear();
+        }
+    }
+
     /// <summary>
-    /// Queues landmarks within build range (or builds them now for a synchronous
-    /// spawn/snapshot). Authored silhouettes must also load for distant starts.
+    /// Queues or prefetches landmarks within build range (or builds them now for
+    /// a synchronous spawn/snapshot). Authored silhouettes must also load for
+    /// distant starts.
     /// </summary>
     private void RefreshLandmarks(bool immediate)
     {
         foreach (Landmark landmark in _landmarks)
         {
-            if (landmark.Built || DistanceToFocus(landmark.Centre) > landmark.BuildRadius)
+            if (landmark.Built)
             {
                 continue;
             }
 
+            double distance = DistanceToFocus(landmark.Centre);
             if (immediate)
             {
-                BuildLandmark(landmark);
+                if (distance > landmark.BuildRadius)
+                {
+                    continue;
+                }
+
+                PackedScene? preloaded = null;
+                if (landmark.LoadReady && landmark.LoadedScene is not null
+                    && TryResolveAuthoredGlbTarget(landmark, out _, out string? currentPath, out _)
+                    && string.Equals(landmark.RequestedPath, currentPath, StringComparison.Ordinal))
+                {
+                    preloaded = landmark.LoadedScene;
+                }
+
+                ClearLandmarkAsyncState(landmark);
+                landmark.Queued = false;
+                BuildLandmark(landmark, preloaded, allowSyncLoad: true);
+                continue;
             }
-            else if (!landmark.Queued)
+
+            if (distance <= landmark.BuildRadius + 4000.0)
             {
-                landmark.Queued = true;
-                _pendingLandmarks.Enqueue(landmark);
+                QueueOrPrefetchLandmark(landmark, distance);
             }
         }
 
@@ -1947,6 +2486,9 @@ public sealed partial class StructureStreamer : Node3D
 
     private void ResetLandmarkVisual(Landmark landmark)
     {
+        ClearLandmarkAsyncState(landmark);
+        landmark.Queued = false;
+
         if (landmark.HasSilhouette && landmark.Coarse is not null)
         {
             MeshInstance3D coarseRef = landmark.Coarse;
@@ -1975,7 +2517,7 @@ public sealed partial class StructureStreamer : Node3D
         landmark.Built = false;
     }
 
-    private void BuildLandmark(Landmark landmark)
+    private void BuildLandmark(Landmark landmark, PackedScene? preloadedScene = null, bool allowSyncLoad = true)
     {
         if (landmark.Built)
         {
@@ -1993,7 +2535,7 @@ public sealed partial class StructureStreamer : Node3D
         landmark.AppliedBreach = dmgFlags.BreachVariant;
 
         bool hasRuinGlb = landmark.Model is { } m
-            && ResourceLoader.Exists($"res://assets/landmarks/{m.Id}_ruin.glb", "PackedScene");
+            && LandmarkResourceExists($"res://assets/landmarks/{m.Id}_ruin.glb");
         LandmarkVisualMode visualMode = LandmarkDamageSelector.SelectVisualMode(
             landmark.Kind, landmark.Model is not null, hasRuinGlb, dmgFlags.Stage);
 
@@ -2001,7 +2543,7 @@ public sealed partial class StructureStreamer : Node3D
             && (visualMode is LandmarkVisualMode.AuthoredIntact
                 or LandmarkVisualMode.AuthoredScorched
                 or LandmarkVisualMode.AuthoredRuinGlb)
-            && TryBuildLandmarkModel(landmark, model, visualMode, scorchF))
+            && TryBuildLandmarkModel(landmark, model, visualMode, scorchF, preloadedScene, allowSyncLoad))
         {
             return;
         }
@@ -2133,11 +2675,17 @@ public sealed partial class StructureStreamer : Node3D
         Landmark landmark,
         LandmarkModel model,
         LandmarkVisualMode visualMode,
-        float scorchFactor)
+        float scorchFactor,
+        PackedScene? preloadedScene = null,
+        bool allowSyncLoad = true)
     {
         if (!ValidModelPlacement(model))
         {
-            GD.PushWarning($"Structures: landmark {landmark.Id} has invalid model placement; using recipe");
+            if (_warnedInvalidPlacementLandmarks.Add(landmark.Id))
+            {
+                GD.PushWarning($"Structures: landmark {landmark.Id} has invalid model placement; using recipe");
+            }
+
             return false;
         }
 
@@ -2145,8 +2693,24 @@ public sealed partial class StructureStreamer : Node3D
         string path = visualMode == LandmarkVisualMode.AuthoredRuinGlb
             ? $"res://assets/landmarks/{model.Id}_ruin.glb"
             : $"res://assets/landmarks/{model.Id}.glb";
-        var scene = ResourceLoader.Exists(path, "PackedScene")
-            ? ResourceLoader.Load<PackedScene>(path) : null;
+        PackedScene? scene = preloadedScene;
+        if (scene is null)
+        {
+            if (!allowSyncLoad)
+            {
+                if (!LandmarkResourceExists(path) && _failedModelPaths.Add(path))
+                {
+                    GD.PushWarning($"Structures: landmark {landmark.Id} model {path} missing or invalid; using recipe");
+                }
+
+                return false;
+            }
+
+            scene = LandmarkResourceExists(path)
+                ? ResourceLoader.Load<PackedScene>(path)
+                : null;
+        }
+
         Node3D? root = scene?.Instantiate<Node3D>();
         Node3D? grade = root?.GetNodeOrNull<Node3D>("Grade");
         if (root is null
@@ -2156,7 +2720,11 @@ public sealed partial class StructureStreamer : Node3D
             || root.GetNodeOrNull<MeshInstance3D>("LOD2") is not { Mesh: ArrayMesh farMesh } far)
         {
             root?.Free();
-            GD.PushWarning($"Structures: landmark {landmark.Id} model {path} missing or invalid; using recipe");
+            if (_failedModelPaths.Add(path))
+            {
+                GD.PushWarning($"Structures: landmark {landmark.Id} model {path} missing or invalid; using recipe");
+            }
+
             return false;
         }
 
@@ -2670,6 +3238,12 @@ public sealed partial class StructureStreamer : Node3D
         {
             foreach (Request request in _requests.GetConsumingEnumerable())
             {
+                if (request.WarmLandmark is { } warmLandmark)
+                {
+                    WarmLandmarkTerrain(warmLandmark);
+                    continue;
+                }
+
                 _results.Enqueue(Decode(request));
             }
         }
