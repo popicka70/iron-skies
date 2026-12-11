@@ -79,11 +79,19 @@ public sealed class WeatherPreset
         PrecipitationKind? precipitationKind = null,
         double precipitationIntensity = 0.0,
         double thunderstormActivity = 0.0,
-        WeatherRegion[]? regions = null)
+        WeatherRegion[]? regions = null,
+        int? month = null,
+        WeatherPresetScope scope = WeatherPresetScope.Any)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
             throw new ArgumentException("A weather preset needs a name.", nameof(name));
+        }
+
+        if (month is not null && (month.Value < 1 || month.Value > 12))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(month), "Weather preset month must be null or in [1, 12].");
         }
 
         WeatherRegion.ValidateAtmosphericParameters(
@@ -116,6 +124,8 @@ public sealed class WeatherPreset
         VisibilityKm = visibilityKm;
         HazeTopM = hazeTopM;
         Season = string.IsNullOrWhiteSpace(season) ? null : season.Trim();
+        Month = month;
+        Scope = scope;
         SurfaceTemperatureOffsetC = surfaceTemperatureOffsetC;
         FreezingLevelMslM = freezingLevelMslM;
         ExplicitPrecipitationKind = precipitationKind;
@@ -182,6 +192,12 @@ public sealed class WeatherPreset
 
     /// <summary>Optional visual season name (<c>summer</c>/<c>autumn</c>/<c>winter</c>); <see langword="null"/> when absent.</summary>
     public string? Season { get; }
+
+    /// <summary>Optional calendar month (<c>1</c> = January … <c>12</c> = December); <see langword="null"/> when unspecified.</summary>
+    public int? Month { get; }
+
+    /// <summary>Geographic applicability (<see cref="WeatherPresetScope.Local"/>, <see cref="WeatherPresetScope.Continental"/>, or <see cref="WeatherPresetScope.Any"/>).</summary>
+    public WeatherPresetScope Scope { get; }
 
     /// <summary>Baseline surface temperature offset relative to ISA sea level (°C).</summary>
     public double SurfaceTemperatureOffsetC { get; }
@@ -386,6 +402,12 @@ internal sealed class WeatherPresetDto
 
     /// <summary>Optional visual season name; absent → <see langword="null"/>.</summary>
     public string? Season { get; init; }
+
+    /// <summary>Optional calendar month (1..12); absent → <see langword="null"/>.</summary>
+    public int? Month { get; init; }
+
+    /// <summary>Optional geographic scope (<c>"local"</c>, <c>"continental"</c>, or <c>"any"</c>).</summary>
+    public string? Scope { get; init; }
 
     public double? SurfaceTemperatureOffsetC { get; init; }
     public double? FreezingLevelMslM { get; init; }

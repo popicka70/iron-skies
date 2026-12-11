@@ -25,6 +25,12 @@ Iron Skies simulates deterministic, spatially varying European weather across th
 | `autumn-fog-and-squalls` | `autumn` | Dense morning radiation/advection fog banks (`< 3 km` vis, low `fogTopMslM`) in the Channel, Rhine valley, and Po valley alongside brisk North Sea and Atlantic rain squalls. |
 | `north-sea-gale` | `autumn` | Deep North Sea storm depression (`~80 km/h` westerlies, heavy rain, lightning/thunderstorms over the North Sea, UK, and Low Countries) with calm, clear high pressure over the Mediterranean. |
 
+### Monthly Continental European Weather Maps (`game/assets/weather/presets/monthly/*.json`)
+
+Built deterministically by `tools/build_monthly_weather_presets.py` from the committed 5-year Open-Meteo Copernicus ERA5 monthly climatology snapshot (`data/weather/era5_europe_monthly_climatology.json`, 16 European & North African stations, CC BY 4.0): **36 continental presets** (`3` synoptic patterns × `12` months, `12–16` blended regional cells each) tagged with `"scope": "continental"` and `"month": 1..12`.
+
+- **Theatre-aware Launcher filtering:** Selecting the 4,000 × 4,000 km **`europe-1944`** theatre in Single Player or Host Lobby enables the **Month** picker (`All Months` or `January`–`December`), the continental preset list, and the interactive Windy-style **Continental Weather Map** preview (`Radar / Rain`, `Clouds`, `Wind`, `Temp / 0°C` layers with live hover/click `RegionalWeatherMap.SampleAt` inspection). Smaller theatres (`normandy-1944`, `france-northwest-1944`) keep only the simplified uniform presets (`calm`, `breezy`, `gusty`, `stormy`) and hide the monthly picker and continental map.
+
 ---
 
 ## Drop-In Locations (No Rebuild Required)
@@ -34,8 +40,9 @@ At startup (and whenever returning to the Launcher menu), `WeatherPresetDiscover
 1. **Built-in manifest:** `res://assets/weather/presets.json`
 2. **Built-in loose JSONs:** `res://assets/weather/*.json` (sorted lexically)
 3. **Built-in curated directory:** `res://assets/weather/presets/*.json` (sorted lexically)
-4. **Executable sidecar directory:** `<exe_dir>/weather/*.json` (sorted lexically)
-5. **User data directory:** `user://weather/*.json` (sorted lexically)
+4. **Built-in monthly continental directory:** `res://assets/weather/presets/monthly/*.json` (sorted lexically)
+5. **Executable sidecar directory:** `<exe_dir>/weather/*.json` (sorted lexically)
+6. **User data directory:** `user://weather/*.json` (sorted lexically)
    - **Linux:** `~/.local/share/godot/app_userdata/Iron Skies/weather/`
    - **Windows:** `%APPDATA%\Godot\app_userdata\Iron Skies\weather\`
 
@@ -59,6 +66,8 @@ A `.json` file can define either **a single preset** (with `"name"` at the JSON 
 | `displayName` | `string` | `name` | Human-readable label shown in the Launcher dropdown. |
 | `summary` | `string` | `null` | Short description shown in the Launcher tooltip. |
 | `season` | `string` | `null` (`"summer"`) | Optional forest/foliage season: `"summer"`, `"autumn"`, or `"winter"`. Can be overridden on CLI via `--season`. |
+| `month` | `int` | `null` (`1..12`) | Optional calendar month (`1` = January … `12` = December) for monthly filtering on `europe-1944`. |
+| `scope` | `string` | `"local"` (v1) / `"any"` (v2) | Optional theatre scope: `"local"` (uniform small theatres), `"continental"` (`europe-1944` continental map), or `"any"`. |
 | `surfaceWindSpeedMs` | `double` | `0.0` (`>= 0`) | Baseline wind speed at `10 m` AGL (m/s; `1 m/s = 3.6 km/h`). |
 | `surfaceWindDirectionDeg` | `double` | `0.0` | Meteorological **from** direction in degrees clockwise from true north (`0` = from N, `270` = from W). |
 | `shearExponent` | `double` | `0.142857` (`[0, 1]`) | Hellmann boundary-layer wind-shear exponent (`1/7` open terrain default). |
