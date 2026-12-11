@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import argparse
 import math
-import os
 import random
 import subprocess
 import sys
@@ -49,6 +48,15 @@ if not _GEN_MAPS_MODE:
         new_collection,
         reset_scene,
         tube_from_points,
+    )
+    from cockpit_card_audit import (  # noqa: E402
+        CardRegistry,
+        audit_cards,
+        create_card,
+        pilot_eye_blender,
+        placard_uv_corners,
+        set_card_uvs,
+        unregistered_atlas_objects,
     )
     from build_spitfire_cockpit import bake_contact_ao  # noqa: E402
 
@@ -99,6 +107,7 @@ def sill_at(y: float) -> tuple[float, float]:
 ATLAS_SIZE = 2048
 ATLAS_CELL = 340
 ATLAS_COLS = 6
+CARD_AUDIT_ID = "ar234-b2"
 ART_PX = 512
 
 # Exact ClimbMarks & ClimbAngles from FighterCockpit.cs (m/s)
@@ -176,15 +185,15 @@ FL_CODES: dict[str, str] = {
 AR234_PLACARDS: dict[str, tuple[str, str, float, str]] = {
     "Sight": ("REVI 16 B / BZA", "ZIELGERÄT  ·  RF 2 C", 2.8, "dark"),
     "Lotfe": ("LOTFE 7 K", "ZIELSÄULE  ·  ABWURF", 3.2, "dark"),
-    "Power": ("SCHUBHEBEL  JUMO 004 B", "LINKS   /   RECHTS", 3.8, "dark"),
-    "Starter": ("ANLASSER  RIEDEL", "BRANDHAHN  AUF / ZU", 3.6, "yellow"),
-    "Starthilfe": ("STARTHILFE  HWK 500", "ZÜNDEN  ·  NOTABWURF", 3.6, "red"),
-    "Trim": ("TRIMMUNG", "HÖHE  ·  QUER  ·  SEITE", 3.8, "dark"),
-    "Flap": ("LANDEKLAPPEN / BREMSSCHIRM", "EIN  ·  START  ·  LAND", 4.2, "dark"),
-    "Gear": ("FAHRWERK", "EIN   /   AUS", 3.6, "dark"),
-    "Patina": ("PATINA  PDS  3-ACHS", "KURSGESTEUERT  ·  EIN / AUS", 4.2, "dark"),
-    "Radio": ("FuG 16 ZY  /  FuG 25 a", "FERN · NAH · KENNUNG", 4.4, "dark"),
-    "Electrical": ("BORDNETZ — SELBSTSCHALTER", "TRIEBWERK · LOTFE · FUNK · LICHT", 5.6, "dark"),
+    "Power": ("SCHUBHEBEL  JUMO 004 B", "LINKS   /   RECHTS", 4.62, "dark"),
+    "Starter": ("ANLASSER  RIEDEL", "BRANDHAHN  AUF / ZU", 4.31, "yellow"),
+    "Starthilfe": ("STARTHILFE  HWK 500", "ZÜNDEN  ·  NOTABWURF", 4.54, "red"),
+    "Trim": ("TRIMMUNG", "HÖHE  ·  QUER  ·  SEITE", 4.54, "dark"),
+    "Flap": ("LANDEKLAPPEN / BREMSSCHIRM", "EIN  ·  START  ·  LAND", 4.92, "dark"),
+    "Gear": ("FAHRWERK", "EIN   /   AUS", 4.1, "dark"),
+    "Patina": ("PATINA  PDS  3-ACHS", "KURSGESTEUERT  ·  EIN / AUS", 5.29, "dark"),
+    "Radio": ("FuG 16 ZY  /  FuG 25 a", "FERN · NAH · KENNUNG", 5.28, "dark"),
+    "Electrical": ("BORDNETZ — SELBSTSCHALTER", "TRIEBWERK · LOTFE · FUNK · LICHT", 6.54, "dark"),
     "OxygenValve": ("HÖHENATEMGERÄT", "DRUCKKABINE · O2 AUF/ZU", 3.4, "blue"),
     "Warning": ("AR 234 B-2  ·  Vmax 780 km/h", "2× JUMO 004 B  ·  DRUCKKABINE", 4.0, "yellow"),
 }
@@ -195,22 +204,9 @@ assert len(ATLAS_SLOTS) <= ATLAS_COLS * ATLAS_COLS, len(ATLAS_SLOTS)
 
 
 def _load_pil_font(size: int):
-    from PIL import ImageFont
+    from cockpit_card_audit import load_font
 
-    for candidate in (
-        "/usr/share/fonts/liberation-sans-fonts/LiberationSans-Bold.ttf",
-        "/usr/share/fonts/liberation-sans/LiberationSans-Bold.ttf",
-        "/usr/share/fonts/open-sans/OpenSans-Bold.ttf",
-        "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-    ):
-        if os.path.exists(candidate):
-            try:
-                return ImageFont.truetype(candidate, size=size)
-            except OSError:
-                pass
-    return ImageFont.load_default(size=size)
+    return load_font(size)
 
 
 def _draw_radial_bezel_shadow(tile, c: float) -> None:
@@ -373,10 +369,11 @@ def generate_ar234_atlas(path: str) -> None:
         paste_tile(idx, tile)
 
     # Render placards in true aspect ratio for crisp un-squashed German stencils
+    from cockpit_card_audit import WIDE_STRIP_ASPECT, letterbox_square, strip_size, wide_strip
+
     for name, (l1, l2, aspect, style) in AR234_PLACARDS.items():
         slot = ATLAS_SLOTS[name]
-        w_px = 768
-        h_px = max(128, int(round(w_px / aspect)))
+        w_px, h_px = strip_size(aspect)
         bg_map = {
             "dark": (28, 31, 34),
             "red": (122, 28, 22),
@@ -412,7 +409,9 @@ def generate_ar234_atlas(path: str) -> None:
         d.text((w_px * 0.5, h_px * 0.34), l1, font=f1, fill=fg1, anchor="mm")
         d.line((44, h_px * 0.56, w_px - 44, h_px * 0.56), fill=brd, width=2)
         d.text((w_px * 0.5, h_px * 0.76), l2, font=f2, fill=fg2, anchor="mm")
-        paste_tile(slot, strip)
+        if aspect >= WIDE_STRIP_ASPECT:
+            strip = wide_strip(_load_pil_font, (w_px, h_px), l1, l2, strip.getpixel((0, 0)), fg1, brd)
+        paste_tile(slot, letterbox_square(strip, strip.getpixel((0, 0))))
 
     atlas.save(path)
 
@@ -673,6 +672,7 @@ class Ar234ShowcaseCockpit:
         self.live: list[bpy.types.Object] = []
         self.covers: list[bpy.types.Object] = []
         self.atlas_objects: set[bpy.types.Object] = set()
+        self.cards = CardRegistry()
         self.slots = ATLAS_SLOTS
 
         crinkle_alb, crinkle_nrm, crinkle_orm = surface_maps["crinkle"]
@@ -757,6 +757,33 @@ class Ar234ShowcaseCockpit:
 
     def mesh(self, name: str, verts, faces, mat_key: str, smooth: bool = False, split_deg: float = 36.0):
         return mesh_object(name, verts, faces, self.group, self.mat[mat_key], smooth=smooth, split_angle_deg=split_deg)
+
+    def card(self, name: str, verts, faces, mat_key: str, facing: str = "eye", kind: str | None = None):
+        """Planar dial/placard/needle card: authored winding kept, registered for the audit.
+
+        `mesh()` runs recalc_face_normals, which flips lone planar faces arbitrarily and
+        mirrored dial art; see tools/blender/cockpit_card_audit.py.
+        """
+        obj = create_card(self.group, name, verts, faces, self.mat[mat_key])
+        if kind is None:
+            kind = ("needle" if name.startswith("Needle")
+                    else "rotor" if name in {"DirectionCard", "CompassCard"} else "card")
+        self.cards.add(obj, facing, kind)
+        return obj
+
+    def placard_uv_map(self, slot_key: str):
+        """Tile UVs for (BL, BR, TR, TL): placards sample only their aspect-true band."""
+        spec = AR234_PLACARDS.get(slot_key)
+        if spec is None:
+            return ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))
+        return placard_uv_corners(spec[2])
+
+    def audit_cards(self) -> None:
+        """Fail the build on any back-facing, mirrored, upside-down or stretched card."""
+        stray = unregistered_atlas_objects(self.group, self.cards, [self.mat["dial"]])
+        if stray:
+            raise RuntimeError("atlas cards built outside card(): " + ", ".join(o.name for o in stray))
+        audit_cards(self.cards, pilot_eye_blender(CARD_AUDIT_ID), CARD_AUDIT_ID)
 
     @staticmethod
     def bevel(obj, width: float, segments: int = 2):
@@ -887,17 +914,9 @@ class Ar234ShowcaseCockpit:
 
     def badge(self, name: str, corners, key: str | None = None):
         slot_key = key or name
-        obj = self.mesh(name, corners, [(0, 1, 2, 3)], "dial")
-        desired_n = (Vector(corners[1]) - Vector(corners[0])).cross(Vector(corners[3]) - Vector(corners[0]))
-        if obj.data.polygons and obj.data.polygons[0].normal.dot(desired_n) < 0:
-            obj.data.flip_normals()
-        uv_map = ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))
-        uv = obj.data.uv_layers.new().data
-        for poly in obj.data.polygons:
-            for li in poly.loop_indices:
-                vi = obj.data.loops[li].vertex_index
-                u, v = uv_map[vi]
-                uv[li].uv = self.uv(slot_key, u, v)
+        obj = self.card(name, corners, [(0, 1, 2, 3)], "dial")
+        corner_uvs = self.placard_uv_map(slot_key)
+        set_card_uvs(obj, lambda vi: self.uv(slot_key, *corner_uvs[vi]))
         self.atlas_objects.add(obj)
         return obj
 
@@ -933,7 +952,7 @@ class Ar234ShowcaseCockpit:
         return self.badge(key, pts)
 
     def pane(self, name: str, corners):
-        obj = self.mesh(name, corners, [(0, 1, 2, 3)], "glass")
+        obj = self.card(name, corners, [(0, 1, 2, 3)], "glass", facing="any", kind="pane")
         uv = obj.data.uv_layers.new().data
         for i, point in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
             uv[i].uv = point
@@ -942,10 +961,8 @@ class Ar234ShowcaseCockpit:
 
     def face(self, name: str, xyz, r: float, tile: str | None = None):
         verts = self.circle(r)
-        obj = self.mesh(name, verts, [tuple(range(len(verts)))], "dial" if tile else "panel")
+        obj = self.card(name, verts, [tuple(range(len(verts)))], "dial" if tile else "panel")
         obj.location = xyz
-        if obj.data.polygons and obj.data.polygons[0].normal.y > 0:
-            obj.data.flip_normals()
         uv = obj.data.uv_layers.new().data
         for poly in obj.data.polygons:
             for li in poly.loop_indices:
@@ -960,7 +977,7 @@ class Ar234ShowcaseCockpit:
     def needle(self, name: str, xyz, r: float, width: float = .0015):
         outline = [(-width, -.22 * r), (width, -.22 * r), (width, .54 * r),
                    (0, .93 * r), (-width, .54 * r)]
-        obj = self.mesh(name, [(x, 0, z) for x, z in outline], [tuple(range(len(outline)))], "ink")
+        obj = self.card(name, [(x, 0, z) for x, z in outline], [tuple(range(len(outline)))], "ink")
         obj.location = xyz
         self.live.append(obj)
         return obj
@@ -1120,6 +1137,7 @@ class Ar234ShowcaseCockpit:
         print(f"Pilot eye nearest canopy glazing: {dist * 1000.0:.2f} mm")
 
     def export(self, output: Path, ext: dict) -> None:
+        self.audit_cards()
         for obj in self.covers:
             obj.data.materials[0] = self.mat["glass"]
         self.live.append(join_cockpit_meshes("GaugeGlazing", self.covers, self.group))
@@ -1921,27 +1939,19 @@ def build_consoles(c: Ar234ShowcaseCockpit, ext: dict) -> None:
     c.placard_console("OxygenValve", 0.456, 3.160, z_top + 0.074, .122, .034, side=1)
     # Inboard-facing Oxygen pressure gauge & blinker flow indicator (readable from pilot eye!)
     c.disk("Oxygen gauge bezel", (0.386, 3.192, z_top + 0.038), .023, .010, "black", 24, (1, 0, 0))
-    oxy_face = c.mesh("Oxygen regulator dial", [
+    oxy_face = c.card("Oxygen regulator dial", [
         (0.379, 3.212, z_top + 0.018), (0.379, 3.172, z_top + 0.018),
         (0.379, 3.172, z_top + 0.058), (0.379, 3.212, z_top + 0.058),
     ], [(0, 1, 2, 3)], "dial")
-    if oxy_face.data.polygons and oxy_face.data.polygons[0].normal.x > 0:
-        oxy_face.data.flip_normals()
-    oxy_uv = oxy_face.data.uv_layers.new().data
-    for idx_uv, (uu, vv) in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
-        oxy_uv[idx_uv].uv = c.uv("Oxygen", uu, vv)
+    set_card_uvs(oxy_face, lambda vi: c.uv("Oxygen", *((0, 0), (1, 0), (1, 1), (0, 1))[vi]))
     c.atlas_objects.add(oxy_face)
 
     c.disk("Oxygen blinker bezel", (0.386, 3.128, z_top + 0.048), .015, .009, "black", 20, (1, 0, 0))
-    flow_face = c.mesh("Oxygen flow dial", [
+    flow_face = c.card("Oxygen flow dial", [
         (0.380, 3.141, z_top + 0.035), (0.380, 3.115, z_top + 0.035),
         (0.380, 3.115, z_top + 0.061), (0.380, 3.141, z_top + 0.061),
     ], [(0, 1, 2, 3)], "dial")
-    if flow_face.data.polygons and flow_face.data.polygons[0].normal.x > 0:
-        flow_face.data.flip_normals()
-    flow_uv = flow_face.data.uv_layers.new().data
-    for idx_uv, (uu, vv) in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
-        flow_uv[idx_uv].uv = c.uv("OxygenFlow", uu, vv)
+    set_card_uvs(flow_face, lambda vi: c.uv("OxygenFlow", *((0, 0), (1, 0), (1, 1), (0, 1))[vi]))
     c.atlas_objects.add(flow_face)
 
     c.disk("Oxygen shutoff handwheel", (0.382, 3.128, z_top + 0.018), .016, .011, "blue", 20, (1, 0, 0))

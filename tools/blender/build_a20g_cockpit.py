@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import argparse
 import math
-import os
 import random
 import subprocess
 import sys
@@ -50,6 +49,15 @@ if not _GEN_MAPS_MODE:
         reset_scene,
         tube_from_points,
     )
+    from cockpit_card_audit import (  # noqa: E402
+        CardRegistry,
+        audit_cards,
+        create_card,
+        pilot_eye_blender,
+        placard_uv_corners,
+        set_card_uvs,
+        unregistered_atlas_objects,
+    )
     from build_spitfire_cockpit import bake_contact_ao  # noqa: E402
 
 
@@ -74,6 +82,7 @@ FWD_FIREWALL_Y = 2.460
 ATLAS_SIZE = 2048
 ATLAS_CELL = 340
 ATLAS_COLS = 6
+CARD_AUDIT_ID = "a20g"
 ART_PX = 512
 
 # Exact UsClimbMarks & ClimbAngles from FighterCockpit.cs (1000 ft/min)
@@ -175,16 +184,16 @@ USAAF_AN_CODES: dict[str, str] = {
 # Authentic USAAF Douglas A-20G-25 Havoc etched placards: (line1, line2, aspect, style)
 A20_PLACARDS: dict[str, tuple[str, str, float, str]] = {
     "Sight": ("TYPE N-3B / N-6 REFLECTOR", "GUNSIGHT  ·  DIMMER", 3.0, "dark"),
-    "Armament": ("6x .50 CAL GUNS  ·  BOMB BAY", "MASTER · NOSE GUNS · BAY · SALVO", 4.2, "red"),
+    "Armament": ("6x .50 CAL GUNS  ·  BOMB BAY", "MASTER · NOSE GUNS · BAY · SALVO", 4.82, "red"),
     "Power": ("WRIGHT R-2600-23 QUADRANT", "THROTTLE · PROP · MIXTURE", 3.4, "dark"),
     "CowlFlaps": ("COWL FLAPS · GEAR · FLAPS", "OPEN · TRAIL · CLSD  |  UP / DN", 3.6, "dark"),
-    "Trim": ("3-AXIS TRIM CONTROLS", "ELEV · RUDDER · AILERON", 3.4, "dark"),
-    "GearLamps": ("TRICYCLE GEAR", "L  ·  UP  ·  R", 3.2, "dark"),
-    "Radio": ("SCR-274N / SCR-522 VHF", "COMMAND RADIO · A · B · C · D", 3.8, "dark"),
+    "Trim": ("3-AXIS TRIM CONTROLS", "ELEV · RUDDER · AILERON", 4.69, "dark"),
+    "GearLamps": ("TRICYCLE GEAR", "L  ·  UP  ·  R", 4.7, "dark"),
+    "Radio": ("SCR-274N / SCR-522 VHF", "COMMAND RADIO · A · B · C · D", 4.35, "dark"),
     "Electrical": ("ELECTRICAL & CIRCUIT BREAKERS", "BATT · GEN L/R · IGN · PITOT · LTS", 4.0, "dark"),
     "OxygenReg": ("TYPE A-12 DEMAND OXYGEN", "AUTO-MIX · 100% · EMERG", 3.4, "blue"),
     "HydPump": ("HYDRAULIC HAND PUMP", "EMERG GEAR · FLAPS · BOMB BAY", 3.4, "yellow"),
-    "Limits": ("DOUGLAS A-20G-25 HAVOC", "2x R-2600-23 · MAX 405 MPH · 44 IN HG", 4.2, "yellow"),
+    "Limits": ("DOUGLAS A-20G-25 HAVOC", "2x R-2600-23 · MAX 405 MPH · 44 IN HG", 6, "yellow"),
 }
 
 ATLAS_SLOTS: dict[str, int] = {k: i for i, k in enumerate(A20_DIALS)}
@@ -193,22 +202,9 @@ assert len(ATLAS_SLOTS) <= ATLAS_COLS * ATLAS_COLS, len(ATLAS_SLOTS)
 
 
 def _load_pil_font(size: int):
-    from PIL import ImageFont
+    from cockpit_card_audit import load_font
 
-    for candidate in (
-        "/usr/share/fonts/liberation-sans-fonts/LiberationSans-Bold.ttf",
-        "/usr/share/fonts/liberation-sans/LiberationSans-Bold.ttf",
-        "/usr/share/fonts/open-sans/OpenSans-Bold.ttf",
-        "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-    ):
-        if os.path.exists(candidate):
-            try:
-                return ImageFont.truetype(candidate, size=size)
-            except OSError:
-                pass
-    return ImageFont.load_default(size=size)
+    return load_font(size)
 
 
 def _draw_radial_bezel_shadow(tile, c: float) -> None:
@@ -401,10 +397,12 @@ def generate_a20g_atlas(path: str) -> None:
         _draw_radial_bezel_shadow(tile, c)
         paste_tile(idx, tile)
 
+    from cockpit_card_audit import WIDE_STRIP_ASPECT, letterbox_square, strip_size, wide_strip
+
+
     for name, (l1, l2, aspect, style) in A20_PLACARDS.items():
         slot = ATLAS_SLOTS[name]
-        w_px = 768
-        h_px = max(128, int(round(w_px / aspect)))
+        w_px, h_px = strip_size(aspect)
         bg_map = {
             "dark": (24, 26, 24),
             "red": (126, 26, 22),
@@ -440,7 +438,9 @@ def generate_a20g_atlas(path: str) -> None:
         d.text((w_px * 0.5, h_px * 0.34), l1, font=f1, fill=fg1, anchor="mm")
         d.line((44, h_px * 0.56, w_px - 44, h_px * 0.56), fill=brd, width=2)
         d.text((w_px * 0.5, h_px * 0.76), l2, font=f2, fill=fg2, anchor="mm")
-        paste_tile(slot, strip)
+        if aspect >= WIDE_STRIP_ASPECT:
+            strip = wide_strip(_load_pil_font, (w_px, h_px), l1, l2, strip.getpixel((0, 0)), fg1, brd)
+        paste_tile(slot, letterbox_square(strip, strip.getpixel((0, 0))))
 
     atlas.save(path)
 
@@ -719,6 +719,7 @@ class HavocShowcaseCockpit:
         self.live: list[bpy.types.Object] = []
         self.covers: list[bpy.types.Object] = []
         self.atlas_objects: set[bpy.types.Object] = set()
+        self.cards = CardRegistry()
         self.slots = ATLAS_SLOTS
 
         crinkle_alb, crinkle_nrm, crinkle_orm = surface_maps["crinkle"]
@@ -803,6 +804,33 @@ class HavocShowcaseCockpit:
 
     def mesh(self, name: str, verts, faces, mat_key: str, smooth: bool = False, split_deg: float = 36.0):
         return mesh_object(name, verts, faces, self.group, self.mat[mat_key], smooth=smooth, split_angle_deg=split_deg)
+
+    def card(self, name: str, verts, faces, mat_key: str, facing: str = "eye", kind: str | None = None):
+        """Planar dial/placard/needle card: authored winding kept, registered for the audit.
+
+        `mesh()` runs recalc_face_normals, which flips lone planar faces arbitrarily and
+        mirrored dial art; see tools/blender/cockpit_card_audit.py.
+        """
+        obj = create_card(self.group, name, verts, faces, self.mat[mat_key])
+        if kind is None:
+            kind = ("needle" if name.startswith("Needle")
+                    else "rotor" if name in {"DirectionCard", "CompassCard"} else "card")
+        self.cards.add(obj, facing, kind)
+        return obj
+
+    def placard_uv_map(self, slot_key: str):
+        """Tile UVs for (BL, BR, TR, TL): placards sample only their aspect-true band."""
+        spec = A20_PLACARDS.get(slot_key)
+        if spec is None:
+            return ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))
+        return placard_uv_corners(spec[2])
+
+    def audit_cards(self) -> None:
+        """Fail the build on any back-facing, mirrored, upside-down or stretched card."""
+        stray = unregistered_atlas_objects(self.group, self.cards, [self.mat["dial"]])
+        if stray:
+            raise RuntimeError("atlas cards built outside card(): " + ", ".join(o.name for o in stray))
+        audit_cards(self.cards, pilot_eye_blender(CARD_AUDIT_ID), CARD_AUDIT_ID)
 
     @staticmethod
     def bevel(obj, width: float, segments: int = 2):
@@ -949,17 +977,9 @@ class HavocShowcaseCockpit:
 
     def badge(self, name: str, corners, key: str | None = None):
         slot_key = key or name
-        obj = self.mesh(name, corners, [(0, 1, 2, 3)], "dial")
-        desired_n = (Vector(corners[1]) - Vector(corners[0])).cross(Vector(corners[3]) - Vector(corners[0]))
-        if obj.data.polygons and obj.data.polygons[0].normal.dot(desired_n) < 0:
-            obj.data.flip_normals()
-        uv_map = ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))
-        uv = obj.data.uv_layers.new().data
-        for poly in obj.data.polygons:
-            for li in poly.loop_indices:
-                vi = obj.data.loops[li].vertex_index
-                u, v = uv_map[vi]
-                uv[li].uv = self.uv(slot_key, u, v)
+        obj = self.card(name, corners, [(0, 1, 2, 3)], "dial")
+        corner_uvs = self.placard_uv_map(slot_key)
+        set_card_uvs(obj, lambda vi: self.uv(slot_key, *corner_uvs[vi]))
         self.atlas_objects.add(obj)
         return obj
 
@@ -990,12 +1010,15 @@ class HavocShowcaseCockpit:
         hy, hx = len_y * 0.5, depth_x * 0.5
         if side < 0:
             pts = [(x + hx, y - hy, z), (x + hx, y + hy, z), (x - hx, y + hy, z), (x - hx, y - hy, z)]
-        else:
+        elif side > 0:
             pts = [(x - hx, y + hy, z), (x - hx, y - hy, z), (x + hx, y - hy, z), (x + hx, y + hy, z)]
+        else:
+            # side=0: text reads across the aircraft (+X), top forward (+Y)
+            pts = [(x - hx, y - hy, z), (x + hx, y - hy, z), (x + hx, y + hy, z), (x - hx, y + hy, z)]
         return self.badge(key, pts)
 
     def pane(self, name: str, corners):
-        obj = self.mesh(name, corners, [(0, 1, 2, 3)], "glass")
+        obj = self.card(name, corners, [(0, 1, 2, 3)], "glass", facing="any", kind="pane")
         uv = obj.data.uv_layers.new().data
         for i, point in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
             uv[i].uv = point
@@ -1004,10 +1027,8 @@ class HavocShowcaseCockpit:
 
     def face(self, name: str, xyz, r: float, tile: str | None = None):
         verts = self.circle(r)
-        obj = self.mesh(name, verts, [tuple(range(len(verts)))], "dial" if tile else "panel")
+        obj = self.card(name, verts, [tuple(range(len(verts)))], "dial" if tile else "panel")
         obj.location = xyz
-        if obj.data.polygons and obj.data.polygons[0].normal.y > 0:
-            obj.data.flip_normals()
         uv = obj.data.uv_layers.new().data
         for poly in obj.data.polygons:
             for li in poly.loop_indices:
@@ -1022,7 +1043,7 @@ class HavocShowcaseCockpit:
     def needle(self, name: str, xyz, r: float, width: float = .0015):
         outline = [(-width, -.22 * r), (width, -.22 * r), (width, .54 * r),
                    (0, .93 * r), (-width, .54 * r)]
-        obj = self.mesh(name, [(x, 0, z) for x, z in outline], [tuple(range(len(outline)))], "ink")
+        obj = self.card(name, [(x, 0, z) for x, z in outline], [tuple(range(len(outline)))], "ink")
         obj.location = xyz
         self.live.append(obj)
         return obj
@@ -1184,6 +1205,7 @@ class HavocShowcaseCockpit:
         print(f"Pilot eye nearest canopy glazing: {dist * 1000.0:.2f} mm")
 
     def export(self, output: Path, ext: dict) -> None:
+        self.audit_cards()
         for obj in self.covers:
             obj.data.materials[0] = self.mat["glass"]
         self.live.append(join_cockpit_meshes("GaugeGlazing", self.covers, self.group))
@@ -2062,7 +2084,7 @@ def build_consoles(c: HavocShowcaseCockpit, ext: dict) -> None:
     # 1. Guarded Electrical Switch & Circuit Breaker Panel (Forward Starboard Console, Y = 1.88 .. 2.06)
     c.box("Electrical breaker chassis", (0.382, 1.970, 0.718), (.118, .178, .054), "frame", .008)
     c.box("Electrical panel face", (0.382, 1.970, 0.746), (.104, .160, .008), "black", .002)
-    c.placard_console("Electrical", 0.382, 2.044, 0.752, 0.024, 0.092, side=1)
+    c.placard_console("Electrical", 0.382, 2.044, 0.752, 0.024, 0.092, side=0)
     for row_i, rx in enumerate((0.356, 0.404)):
         for col_i in range(5):
             by = 1.902 + col_i * 0.030
@@ -2093,15 +2115,11 @@ def build_consoles(c: HavocShowcaseCockpit, ext: dict) -> None:
     c.box("A-12 oxygen regulator body", (0.394, 1.610, 0.734), (.112, .138, .086), "oxygen_blue", .009)
     c.placard_console("OxygenReg", 0.394, 1.610, 0.778, 0.114, 0.034, side=1)
     c.disk("A-12 gauge bezel", (0.336, 1.628, 0.738), .022, .010, "black", 24, (1, 0, 0))
-    oxy_face = c.mesh("A-12 oxygen dial", [
+    oxy_face = c.card("A-12 oxygen dial", [
         (0.329, 1.647, 0.719), (0.329, 1.609, 0.719),
         (0.329, 1.609, 0.757), (0.329, 1.647, 0.757),
     ], [(0, 1, 2, 3)], "dial")
-    if oxy_face.data.polygons and oxy_face.data.polygons[0].normal.x > 0:
-        oxy_face.data.flip_normals()
-    oxy_uv = oxy_face.data.uv_layers.new().data
-    for idx_uv, (uu, vv) in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
-        oxy_uv[idx_uv].uv = c.uv("OxygenFlow", uu, vv)
+    set_card_uvs(oxy_face, lambda vi: c.uv("OxygenFlow", *((0, 0), (1, 0), (1, 1), (0, 1))[vi]))
     c.atlas_objects.add(oxy_face)
     c.disk("A-12 auto-mix lever boss", (0.336, 1.572, 0.754), .011, .008, "brass", 18, (1, 0, 0))
     c.disk("A-12 emergency bypass knob", (0.332, 1.572, 0.716), .016, .011, "red", 20, (1, 0, 0))

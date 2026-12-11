@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import argparse
 import math
-import os
 import random
 import subprocess
 import sys
@@ -43,6 +42,15 @@ if not _GEN_MAPS_MODE:
         reset_scene,
         tube_from_points,
     )
+    from cockpit_card_audit import (  # noqa: E402
+        CardRegistry,
+        audit_cards,
+        create_card,
+        pilot_eye_blender,
+        placard_uv_corners,
+        set_card_uvs,
+        unregistered_atlas_objects,
+    )
     from build_spitfire_cockpit import bake_contact_ao  # noqa: E402
 
 
@@ -54,6 +62,7 @@ if not _GEN_MAPS_MODE:
 ATLAS_SIZE = 2048
 ATLAS_CELL = 340
 ATLAS_COLS = 6
+CARD_AUDIT_ID = "bf109-g6"
 ART_PX = 512
 
 # (title, unit, marks, angles_cw_from_12, minor_divisions)
@@ -114,24 +123,24 @@ FL_CODES: dict[str, str] = {
 
 # Wide-aspect & rectangular German placards: (line1, line2, aspect_w_over_h, style)
 BF109_PLACARDS: dict[str, tuple[str, str, float, str]] = {
-    "Szkk": ("SZKK 3  —  SCHUSSZÄHLER", "MG 151/20   ·   2× MG 131", 5.5, "dark"),
+    "Szkk": ("SZKK 3  —  SCHUSSZÄHLER", "MG 151/20   ·   2× MG 131", 6.6, "dark"),
     "Gear": ("FAHRWERK", "EIN   /   AUS", 4.0, "dark"),
     "Sight": ("REVI 16 B", "Fl. 52955", 2.4, "dark"),
     "Trim": ("HÖHENFLOSSE", "KOPF  /  SCHWANZ", 3.8, "dark"),
     "Flap": ("LANDEKLAPPEN", "AUF   /   ZU", 3.8, "dark"),
-    "Power": ("GASHEBEL", "LEERLAUF  /  VOLL", 3.5, "dark"),
-    "Radiator": ("KÜHLERKLAPPEN", "AUF   /   ZU", 3.4, "dark"),
-    "Electrical": ("BORDNETZ", "SELBSTSCHALTER", 6.5, "dark"),
-    "Radio": ("FuG 16 ZY", "FERN  /  NAH  /  Y", 5.2, "dark"),
-    "FuelLine": ("KRAFTSTOFF-SCHAUGLAS", "400 LITER  B4", 4.5, "yellow"),
-    "OxygenValve": ("HÖHENATEMGERÄT", "SAUERSTOFF  AUF/ZU", 3.2, "blue"),
-    "Magneto": ("ZÜNDUNG", "0 · M1 · M2 · M1+2", 2.8, "dark"),
+    "Power": ("GASHEBEL", "LEERLAUF  /  VOLL", 4, "dark"),
+    "Radiator": ("KÜHLERKLAPPEN", "AUF   /   ZU", 3.82, "dark"),
+    "Electrical": ("BORDNETZ", "SELBSTSCHALTER", 8.46, "dark"),
+    "Radio": ("FuG 16 ZY", "FERN  /  NAH  /  Y", 6.25, "dark"),
+    "FuelLine": ("KRAFTSTOFF-SCHAUGLAS", "400 LITER  B4", 5.08, "yellow"),
+    "OxygenValve": ("HÖHENATEMGERÄT", "SAUERSTOFF  AUF/ZU", 3.84, "blue"),
+    "Magneto": ("ZÜNDUNG", "0 · M1 · M2 · M1+2", 3.4, "dark"),
     "Cannon": ("2 cm MG 151/20", "SCHUSSBEREIT", 3.0, "dark"),
     "Latch": ("HAUBENVERRIEGELUNG", "ZU  /  NOTABWURF", 4.0, "red"),
-    "Emergency": ("NOTAUSFAHREN", "FAHRWERK / KLAPPEN", 3.4, "red"),
+    "Emergency": ("NOTAUSFAHREN", "FAHRWERK / KLAPPEN", 3.82, "red"),
     "Counter200": ("2 0 0", "MG 151", 1.8, "counter"),
     "Counter300": ("3 0 0", "MG 131", 1.8, "counter"),
-    "Dimmer": ("INSTR.-BEL.", "DUNKEL / HELL", 2.8, "dark"),
+    "Dimmer": ("INSTR.-BEL.", "DUNKEL / HELL", 3.23, "dark"),
 }
 
 ATLAS_SLOTS: dict[str, int] = {k: i for i, k in enumerate(BF109_DIALS)}
@@ -140,19 +149,9 @@ assert len(ATLAS_SLOTS) <= ATLAS_COLS * ATLAS_COLS
 
 
 def _load_pil_font(size: int):
-    from PIL import ImageFont
+    from cockpit_card_audit import load_font
 
-    for candidate in (
-        "/usr/share/fonts/liberation-sans/LiberationSans-Bold.ttf",
-        "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-    ):
-        if os.path.exists(candidate):
-            try:
-                return ImageFont.truetype(candidate, size=size)
-            except OSError:
-                pass
-    return ImageFont.load_default(size=size)
+    return load_font(size)
 
 
 def _draw_radial_bezel_shadow(tile, c: float) -> None:
@@ -307,12 +306,14 @@ def generate_bf109_atlas(path: str) -> None:
         _draw_radial_bezel_shadow(tile, c)
         paste_tile(idx, tile)
 
-    # Render placards in true aspect ratio inside a virtual strip, then stretch to 512x512 cell
-    # so UV-mapping onto a wide placard quad produces crisp 1:1 un-squashed German lettering!
+    # Paint each placard at its plate aspect inside a band of the square cell; badge()
+
+    # samples only that band (placard_uv_corners), so lettering keeps 1:1 texels.
+    from cockpit_card_audit import WIDE_STRIP_ASPECT, fit_font, letterbox_square, strip_size, wide_strip
+
     for name, (l1, l2, aspect, style) in BF109_PLACARDS.items():
         slot = ATLAS_SLOTS[name]
-        w_px = 768
-        h_px = max(128, int(round(w_px / aspect)))
+        w_px, h_px = strip_size(aspect)
         if style == "counter":
             strip = Image.new("RGB", (w_px, h_px), (20, 22, 24))
             d = ImageDraw.Draw(strip)
@@ -340,12 +341,14 @@ def generate_bf109_atlas(path: str) -> None:
             d.rounded_rectangle((8, 8, w_px - 8, h_px - 8), radius=12, outline=brd, width=5)
             for rx, ry in ((24, 24), (w_px - 24, 24), (24, h_px - 24), (w_px - 24, h_px - 24)):
                 d.ellipse((rx - 7, ry - 7, rx + 7, ry + 7), fill=brd, outline=(18, 20, 22), width=2)
-            f1 = _load_pil_font(max(18, int(h_px * 0.31)))
-            f2 = _load_pil_font(max(14, int(h_px * 0.22)))
+            f1 = fit_font(_load_pil_font, d, l1, max(18, int(h_px * 0.31)), w_px - 88)
+            f2 = fit_font(_load_pil_font, d, l2, max(14, int(h_px * 0.22)), w_px - 88)
             d.text((w_px * 0.5, h_px * 0.34), l1, font=f1, fill=fg1, anchor="mm")
             d.line((44, h_px * 0.56, w_px - 44, h_px * 0.56), fill=brd, width=2)
             d.text((w_px * 0.5, h_px * 0.76), l2, font=f2, fill=fg2, anchor="mm")
-        paste_tile(slot, strip)
+        if aspect >= WIDE_STRIP_ASPECT:
+            strip = wide_strip(_load_pil_font, (w_px, h_px), l1, l2, strip.getpixel((0, 0)), fg1, brd)
+        paste_tile(slot, letterbox_square(strip, strip.getpixel((0, 0))))
 
     atlas.save(path)
 
@@ -525,6 +528,7 @@ class Bf109ShowcaseCockpit:
         self.live: list[bpy.types.Object] = []
         self.covers: list[bpy.types.Object] = []
         self.atlas_objects: set[bpy.types.Object] = set()
+        self.cards = CardRegistry()
         self.slots = ATLAS_SLOTS
 
         crinkle_alb, crinkle_nrm, crinkle_orm = surface_maps["crinkle"]
@@ -601,6 +605,33 @@ class Bf109ShowcaseCockpit:
 
     def mesh(self, name: str, verts, faces, mat_key: str, smooth: bool = False, split_deg: float = 36.0):
         return mesh_object(name, verts, faces, self.group, self.mat[mat_key], smooth=smooth, split_angle_deg=split_deg)
+
+    def card(self, name: str, verts, faces, mat_key: str, facing: str = "eye", kind: str | None = None):
+        """Planar dial/placard/needle card: authored winding kept, registered for the audit.
+
+        `mesh()` runs recalc_face_normals, which flips lone planar faces arbitrarily and
+        mirrored dial art; see tools/blender/cockpit_card_audit.py.
+        """
+        obj = create_card(self.group, name, verts, faces, self.mat[mat_key])
+        if kind is None:
+            kind = ("needle" if name.startswith("Needle")
+                    else "rotor" if name in {"DirectionCard", "CompassCard"} else "card")
+        self.cards.add(obj, facing, kind)
+        return obj
+
+    def placard_uv_map(self, slot_key: str):
+        """Tile UVs for (BL, BR, TR, TL): placards sample only their aspect-true band."""
+        spec = BF109_PLACARDS.get(slot_key)
+        if spec is None:
+            return ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))
+        return placard_uv_corners(spec[2])
+
+    def audit_cards(self) -> None:
+        """Fail the build on any back-facing, mirrored, upside-down or stretched card."""
+        stray = unregistered_atlas_objects(self.group, self.cards, [self.mat["dial"]])
+        if stray:
+            raise RuntimeError("atlas cards built outside card(): " + ", ".join(o.name for o in stray))
+        audit_cards(self.cards, pilot_eye_blender(CARD_AUDIT_ID), CARD_AUDIT_ID)
 
     @staticmethod
     def bevel(obj, width: float, segments: int = 2):
@@ -747,10 +778,9 @@ class Bf109ShowcaseCockpit:
 
     def badge(self, name: str, corners, key: str | None = None):
         slot_key = key or name
-        obj = self.mesh(name, corners, [(0, 1, 2, 3)], "dial")
-        uv = obj.data.uv_layers.new().data
-        for i, (u, v) in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
-            uv[i].uv = self.uv(slot_key, u, v)
+        obj = self.card(name, corners, [(0, 1, 2, 3)], "dial")
+        corner_uvs = self.placard_uv_map(slot_key)
+        set_card_uvs(obj, lambda vi: self.uv(slot_key, *corner_uvs[vi]))
         self.atlas_objects.add(obj)
         return obj
 
@@ -772,13 +802,15 @@ class Bf109ShowcaseCockpit:
         self.box(f"{key} plate", (x - nx * .0022, y, z), (.0036, len_y + .004, h_z + .004), "steel", .0008)
         hy, hz = len_y * 0.5, h_z * 0.5
         if nx > 0:
-            pts = [(x, y + hy, z - hz), (x, y - hy, z - hz), (x, y - hy, z + hz), (x, y + hy, z + hz)]
-        else:
+            # Port wall (facing +X): looking port (-X), screen right is forward (+Y)
             pts = [(x, y - hy, z - hz), (x, y + hy, z - hz), (x, y + hy, z + hz), (x, y - hy, z + hz)]
+        else:
+            # Starboard wall (facing -X): looking starboard (+X), screen right is aft (-Y)
+            pts = [(x, y + hy, z - hz), (x, y - hy, z - hz), (x, y - hy, z + hz), (x, y + hy, z + hz)]
         return self.badge(f"{key} label", pts, key=key)
 
     def pane(self, name: str, corners):
-        obj = self.mesh(name, corners, [(0, 1, 2, 3)], "glass")
+        obj = self.card(name, corners, [(0, 1, 2, 3)], "glass", facing="any", kind="pane")
         uv = obj.data.uv_layers.new().data
         for i, point in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
             uv[i].uv = point
@@ -787,7 +819,7 @@ class Bf109ShowcaseCockpit:
 
     def face(self, name: str, xyz, r: float, tile: str | None = None):
         verts = self.circle(r)
-        obj = self.mesh(name, verts, [tuple(range(len(verts)))], "dial" if tile else "panel")
+        obj = self.card(name, verts, [tuple(range(len(verts)))], "dial" if tile else "panel")
         obj.location = xyz
         uv = obj.data.uv_layers.new().data
         for i, (x, _, z) in enumerate(verts):
@@ -800,7 +832,7 @@ class Bf109ShowcaseCockpit:
     def needle(self, name: str, xyz, r: float, width: float = .0018):
         outline = [(-width, -.22 * r), (width, -.22 * r), (width, .54 * r),
                    (0, .93 * r), (-width, .54 * r)]
-        obj = self.mesh(name, [(x, 0, z) for x, z in outline], [tuple(range(len(outline)))], "ink")
+        obj = self.card(name, [(x, 0, z) for x, z in outline], [tuple(range(len(outline)))], "ink")
         obj.location = xyz
         self.live.append(obj)
         return obj
@@ -900,6 +932,7 @@ class Bf109ShowcaseCockpit:
         col_attr.data.foreach_set("color", rgba)
 
     def export(self, output: Path) -> None:
+        self.audit_cards()
         for obj in self.covers:
             obj.data.materials[0] = self.mat["glass"]
         self.live.append(join_cockpit_meshes("GaugeGlazing", self.covers, self.group))
@@ -1621,13 +1654,11 @@ def build_sidewalls(c: Bf109ShowcaseCockpit, ext: dict) -> None:
     ox_w = fuselage_outer_x(-.015, .178, fuse_bvh) - .046
     c.box("Oxygen regulator body", (ox_w, -.015, .178), (.054, .118, .096), "blue", .010)
     c.disk("Oxygen gauge bezel", (ox_w - .030, -.038, .185), .023, .010, "black", 24, (1, 0, 0))
-    oxy_face = c.mesh("Oxygen regulator dial", [
-        (ox_w - .036, -.058, .165), (ox_w - .036, -.018, .165),
-        (ox_w - .036, -.018, .205), (ox_w - .036, -.058, .205),
+    oxy_face = c.card("Oxygen regulator dial", [  # faces -X (pilot); screen right = aft (-Y)
+        (ox_w - .036, -.018, .165), (ox_w - .036, -.058, .165),
+        (ox_w - .036, -.058, .205), (ox_w - .036, -.018, .205),
     ], [(0, 1, 2, 3)], "dial")
-    oxy_uv = oxy_face.data.uv_layers.new().data
-    for idx_uv, (uu, vv) in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
-        oxy_uv[idx_uv].uv = c.uv("Oxygen", uu, vv)
+    set_card_uvs(oxy_face, lambda vi: c.uv("Oxygen", *((0, 0), (1, 0), (1, 1), (0, 1))[vi]))
     c.atlas_objects.add(oxy_face)
     # Oxygen blinker flow indicator window + knurled Bakelite shutoff wheel
     c.disk("Oxygen blinker bezel", (ox_w - .030, .014, .196), .013, .008, "brass", 20, (1, 0, 0))

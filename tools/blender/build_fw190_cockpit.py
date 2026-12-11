@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import argparse
 import math
-import os
 import random
 import subprocess
 import sys
@@ -44,6 +43,15 @@ if not _GEN_MAPS_MODE:
         reset_scene,
         tube_from_points,
     )
+    from cockpit_card_audit import (  # noqa: E402
+        CardRegistry,
+        audit_cards,
+        create_card,
+        pilot_eye_blender,
+        placard_uv_corners,
+        set_card_uvs,
+        unregistered_atlas_objects,
+    )
     from build_spitfire_cockpit import bake_contact_ao  # noqa: E402
 
 
@@ -55,6 +63,7 @@ if not _GEN_MAPS_MODE:
 ATLAS_SIZE = 2048
 ATLAS_CELL = 340
 ATLAS_COLS = 6
+CARD_AUDIT_ID = "fw190-a8"
 ART_PX = 512
 
 # (title, unit, marks, angles_cw_from_12, minor_divisions)
@@ -127,20 +136,20 @@ FL_CODES: dict[str, str] = {
 # Clean German Luftwaffe Fw 190 A-8 placards: (line1, line2, aspect_w_over_h, style)
 FW190_PLACARDS: dict[str, tuple[str, str, float, str]] = {
     "Szkk": ("SZKK 4  —  SCHUSSZÄHLER", "2× MG 131   ·   4× MG 151/20", 6.2, "dark"),
-    "Sight": ("REVI 16 B", "Fl. 52955", 2.5, "dark"),
+    "Sight": ("REVI 16 B", "Fl. 52955", 2.78, "dark"),
     "Power": ("KOMMANDOGERÄT", "AUF  /  ZU  ·  NOTLEISTUNG", 3.4, "dark"),
     "Gear": ("FAHRWERK", "EIN   /   AUS", 3.6, "dark"),
     "Flap": ("LANDEKLAPPEN", "EIN  ·  START  ·  LAND", 3.8, "dark"),
     "Trim": ("HÖHENFLOSSE", "KOPF   /   SCHWANZ", 3.8, "dark"),
     "Electrical": ("BORDNETZ", "SELBSTSCHALTER", 3.6, "dark"),
-    "Radio": ("FuG 16 ZY", "FERN  ·  NAH  ·  Y-PEIL", 3.6, "dark"),
-    "Iff": ("FuG 25a", "KENNUNG  EIN / AUS", 3.4, "dark"),
+    "Radio": ("FuG 16 ZY", "FERN  ·  NAH  ·  Y-PEIL", 4, "dark"),
+    "Iff": ("FuG 25a", "KENNUNG  EIN / AUS", 3.83, "dark"),
     "Tank": ("KRAFTSTOFF", "VORN  /  HINTEN", 2.8, "yellow"),
-    "OxygenValve": ("HÖHENATEMGERÄT", "SAUERSTOFF  AUF / ZU", 3.2, "blue"),
+    "OxygenValve": ("HÖHENATEMGERÄT", "SAUERSTOFF  AUF / ZU", 3.68, "blue"),
     "Magneto": ("ZÜNDUNG", "0 · M1 · M2 · M1+2", 2.8, "dark"),
-    "Switches": ("WAFFEN  /  BELEUCHTUNG", "HAUPTSCH.  ·  DUNKEL / HELL", 4.4, "dark"),
+    "Switches": ("WAFFEN  /  BELEUCHTUNG", "HAUPTSCH.  ·  DUNKEL / HELL", 4.91, "dark"),
     "Latch": ("HAUBEN-NOTABWURF", "ZIEHEN  ·  GEFAHR", 4.2, "red"),
-    "CanopyCrank": ("KABINENHAUBE", "AUF   /   ZU", 3.2, "dark"),
+    "CanopyCrank": ("KABINENHAUBE", "AUF   /   ZU", 3.82, "dark"),
     "Annunciator": ("FAHRWERK  /  KLAPPEN", "EIN  ·  START  ·  AUS", 4.0, "dark"),
     "Counter475": ("4 7 5", "MG 131", 1.4, "counter"),
     "Counter250": ("2 5 0", "MG 151", 1.4, "counter"),
@@ -153,21 +162,9 @@ assert len(ATLAS_SLOTS) <= ATLAS_COLS * ATLAS_COLS, f"Too many atlas slots: {len
 
 
 def _load_pil_font(size: int):
-    from PIL import ImageFont
+    from cockpit_card_audit import load_font
 
-    for candidate in (
-        "/usr/share/fonts/liberation-sans-fonts/LiberationSans-Bold.ttf",
-        "/usr/share/fonts/liberation-sans/LiberationSans-Bold.ttf",
-        "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-    ):
-        if os.path.exists(candidate):
-            try:
-                return ImageFont.truetype(candidate, size=size)
-            except OSError:
-                pass
-    return ImageFont.load_default(size=size)
+    return load_font(size)
 
 
 def _draw_radial_bezel_shadow(tile, c: float) -> None:
@@ -351,10 +348,11 @@ def generate_fw190_atlas(path: str) -> None:
         paste_tile(idx, tile)
 
     # Render placards in true aspect ratio inside a virtual strip so UV mapping is 1:1 un-stretched
+    from cockpit_card_audit import WIDE_STRIP_ASPECT, fit_font, letterbox_square, strip_size, wide_strip
+
     for name, (l1, l2, aspect, style) in FW190_PLACARDS.items():
         slot = ATLAS_SLOTS[name]
-        w_px = 768
-        h_px = max(124, int(round(w_px / aspect)))
+        w_px, h_px = strip_size(aspect)
         if style == "counter":
             strip = Image.new("RGB", (w_px, h_px), (18, 20, 22))
             d = ImageDraw.Draw(strip)
@@ -382,12 +380,14 @@ def generate_fw190_atlas(path: str) -> None:
             d.rounded_rectangle((8, 8, w_px - 8, h_px - 8), radius=12, outline=brd, width=5)
             for rx, ry in ((24, 24), (w_px - 24, 24), (24, h_px - 24), (w_px - 24, h_px - 24)):
                 d.ellipse((rx - 7, ry - 7, rx + 7, ry + 7), fill=brd, outline=(18, 20, 22), width=2)
-            f1 = _load_pil_font(max(20, int(h_px * 0.35)))
-            f2 = _load_pil_font(max(15, int(h_px * 0.23)))
+            f1 = fit_font(_load_pil_font, d, l1, max(20, int(h_px * 0.35)), w_px - 88)
+            f2 = fit_font(_load_pil_font, d, l2, max(15, int(h_px * 0.23)), w_px - 88)
             d.text((w_px * 0.5, h_px * 0.33), l1, font=f1, fill=fg1, anchor="mm")
             d.line((40, h_px * 0.56, w_px - 40, h_px * 0.56), fill=brd, width=3)
             d.text((w_px * 0.5, h_px * 0.77), l2, font=f2, fill=fg2, anchor="mm")
-        paste_tile(slot, strip)
+        if aspect >= WIDE_STRIP_ASPECT:
+            strip = wide_strip(_load_pil_font, (w_px, h_px), l1, l2, strip.getpixel((0, 0)), fg1, brd)
+        paste_tile(slot, letterbox_square(strip, strip.getpixel((0, 0))))
 
     atlas.save(path)
 
@@ -598,6 +598,7 @@ class Fw190ShowcaseCockpit:
         self.live: list[bpy.types.Object] = []
         self.covers: list[bpy.types.Object] = []
         self.atlas_objects: set[bpy.types.Object] = set()
+        self.cards = CardRegistry()
         self.slots = ATLAS_SLOTS
 
         crinkle_alb, crinkle_nrm, crinkle_orm = surface_maps["crinkle"]
@@ -676,6 +677,33 @@ class Fw190ShowcaseCockpit:
 
     def mesh(self, name: str, verts, faces, mat_key: str, smooth: bool = False, split_deg: float = 36.0):
         return mesh_object(name, verts, faces, self.group, self.mat[mat_key], smooth=smooth, split_angle_deg=split_deg)
+
+    def card(self, name: str, verts, faces, mat_key: str, facing: str = "eye", kind: str | None = None):
+        """Planar dial/placard/needle card: authored winding kept, registered for the audit.
+
+        `mesh()` runs recalc_face_normals, which flips lone planar faces arbitrarily and
+        mirrored dial art; see tools/blender/cockpit_card_audit.py.
+        """
+        obj = create_card(self.group, name, verts, faces, self.mat[mat_key])
+        if kind is None:
+            kind = ("needle" if name.startswith("Needle")
+                    else "rotor" if name in {"DirectionCard", "CompassCard"} else "card")
+        self.cards.add(obj, facing, kind)
+        return obj
+
+    def placard_uv_map(self, slot_key: str):
+        """Tile UVs for (BL, BR, TR, TL): placards sample only their aspect-true band."""
+        spec = FW190_PLACARDS.get(slot_key)
+        if spec is None:
+            return ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))
+        return placard_uv_corners(spec[2])
+
+    def audit_cards(self) -> None:
+        """Fail the build on any back-facing, mirrored, upside-down or stretched card."""
+        stray = unregistered_atlas_objects(self.group, self.cards, [self.mat["dial"]])
+        if stray:
+            raise RuntimeError("atlas cards built outside card(): " + ", ".join(o.name for o in stray))
+        audit_cards(self.cards, pilot_eye_blender(CARD_AUDIT_ID), CARD_AUDIT_ID)
 
     @staticmethod
     def bevel(obj, width: float, segments: int = 2):
@@ -822,10 +850,9 @@ class Fw190ShowcaseCockpit:
 
     def badge(self, name: str, corners, key: str | None = None):
         slot_key = key or name
-        obj = self.mesh(name, corners, [(0, 1, 2, 3)], "dial")
-        uv = obj.data.uv_layers.new().data
-        for i, (u, v) in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
-            uv[i].uv = self.uv(slot_key, u, v)
+        obj = self.card(name, corners, [(0, 1, 2, 3)], "dial")
+        corner_uvs = self.placard_uv_map(slot_key)
+        set_card_uvs(obj, lambda vi: self.uv(slot_key, *corner_uvs[vi]))
         self.atlas_objects.add(obj)
         return obj
 
@@ -903,13 +930,15 @@ class Fw190ShowcaseCockpit:
         self.box(f"{key} plate", (x - nx * .0022, y, z), (.0036, len_y + .004, h_z + .004), "steel", .0008)
         hy, hz = len_y * 0.5, h_z * 0.5
         if nx > 0:
-            pts = [(x, y + hy, z - hz), (x, y - hy, z - hz), (x, y - hy, z + hz), (x, y + hy, z + hz)]
-        else:
+            # Port wall (facing +X): looking port (-X), screen right is forward (+Y)
             pts = [(x, y - hy, z - hz), (x, y + hy, z - hz), (x, y + hy, z + hz), (x, y - hy, z + hz)]
+        else:
+            # Starboard wall (facing -X): looking starboard (+X), screen right is aft (-Y)
+            pts = [(x, y + hy, z - hz), (x, y - hy, z - hz), (x, y - hy, z + hz), (x, y + hy, z + hz)]
         return self.badge(f"{key} label", pts, key=key)
 
     def pane(self, name: str, corners):
-        obj = self.mesh(name, corners, [(0, 1, 2, 3)], "glass")
+        obj = self.card(name, corners, [(0, 1, 2, 3)], "glass", facing="any", kind="pane")
         uv = obj.data.uv_layers.new().data
         for i, point in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
             uv[i].uv = point
@@ -918,7 +947,7 @@ class Fw190ShowcaseCockpit:
 
     def face(self, name: str, xyz, r: float, tile: str | None = None):
         verts = self.circle(r)
-        obj = self.mesh(name, verts, [tuple(range(len(verts)))], "dial" if tile else "panel")
+        obj = self.card(name, verts, [tuple(range(len(verts)))], "dial" if tile else "panel")
         obj.location = xyz
         uv = obj.data.uv_layers.new().data
         for i, (x, _, z) in enumerate(verts):
@@ -943,7 +972,7 @@ class Fw190ShowcaseCockpit:
             tuple(c_v + (right * math.cos(math.tau * i / segs) + up * math.sin(math.tau * i / segs)) * r)
             for i in range(segs)
         ]
-        obj = self.mesh(name, verts, [tuple(range(segs))], "dial")
+        obj = self.card(name, verts, [tuple(range(segs))], "dial")
         uv = obj.data.uv_layers.new().data
         for i in range(segs):
             a = math.tau * i / segs
@@ -954,7 +983,7 @@ class Fw190ShowcaseCockpit:
     def needle(self, name: str, xyz, r: float, width: float = .0017):
         outline = [(-width, -.22 * r), (width, -.22 * r), (width, .54 * r),
                    (0, .93 * r), (-width, .54 * r)]
-        obj = self.mesh(name, [(x, 0, z) for x, z in outline], [tuple(range(len(outline)))], "ink")
+        obj = self.card(name, [(x, 0, z) for x, z in outline], [tuple(range(len(outline)))], "ink")
         obj.location = xyz
         self.live.append(obj)
         return obj
@@ -1052,6 +1081,7 @@ class Fw190ShowcaseCockpit:
         col_attr.data.foreach_set("color", rgba)
 
     def export(self, output: Path) -> None:
+        self.audit_cards()
         for obj in self.covers:
             obj.data.materials[0] = self.mat["glass"]
         self.live.append(join_cockpit_meshes("GaugeGlazing", self.covers, self.group))
@@ -1751,7 +1781,7 @@ def build_consoles(c: Fw190ShowcaseCockpit, ext: dict) -> None:
 
     # Flap bank (y=-0.054): 3 push-buttons (EIN / START / LAND)
     c.box("Flap button plate", (-.260, -.054, .426), (.112, .074, .014), "frame", .004, rotation=rot_port)
-    c.placard_console("Flap", -.258, -.034, .434, .096, .024, side=-1, slope_deg=slope_deg, along_y=False)
+    c.placard_console("Flap", -.258, -.034, .434, .096, .024, side=-1, slope_deg=slope_deg, along_y=True)
     for i, mat_key in enumerate(("green", "yellow", "blue")):
         bx = -.288 + i * .030
         bz = .441 - i * .006
@@ -1760,7 +1790,7 @@ def build_consoles(c: Fw190ShowcaseCockpit, ext: dict) -> None:
 
     # Electric Tailplane Trim Pitch Rocker & Position Indicator Scale (y=-0.140)
     c.box("Trim rocker housing", (-.260, -.140, .428), (.112, .076, .018), "frame", .004, rotation=rot_port)
-    c.placard_console("Trim", -.258, -.120, .438, .096, .024, side=-1, slope_deg=slope_deg, along_y=False)
+    c.placard_console("Trim", -.258, -.120, .438, .096, .024, side=-1, slope_deg=slope_deg, along_y=True)
     c.box("Trim pitch rocker", (-.272, -.156, .443), (.028, .024, .014), "black", .003, rotation=(.18, math.radians(slope_deg), 0))
     # White-marked trim position indicator drum beside rocker
     c.box("Trim scale bezel", (-.234, -.156, .434), (.024, .030, .010), "black", .002, rotation=rot_port)
@@ -1768,7 +1798,7 @@ def build_consoles(c: Fw190ShowcaseCockpit, ext: dict) -> None:
 
     # 4. Aft Port FuG 16ZY Radio Switch Box & Red Emergency Canopy Jettison Handle (NOTABWURF)
     c.box("FuG switch enclosure", (-.260, -.252, .434), (.112, .122, .034), "frame", .007, rotation=rot_port)
-    c.placard_console("Radio", -.258, -.218, .452, .096, .024, side=-1, slope_deg=slope_deg, along_y=False)
+    c.placard_console("Radio", -.258, -.218, .452, .096, .024, side=-1, slope_deg=slope_deg, along_y=True)
     for i in range(3):
         kx = -.290 + i * .032
         kz = .458 - i * .0065
@@ -1818,7 +1848,7 @@ def build_consoles(c: Fw190ShowcaseCockpit, ext: dict) -> None:
     # 3. FuG 16ZY / FuG 25a IFF Radio Box on mid-starboard console (y=-0.060)
     c.box("FuG 25a radio enclosure", (.260, -.062, .434), (.114, .118, .036), "frame", .007, rotation=rot_stbd)
     c.box("FuG 25a bezel face", (.256, -.062, .452), (.100, .102, .006), "black", .002, rotation=rot_stbd)
-    c.placard_console("Iff", .258, -.032, .457, .092, .024, side=1, slope_deg=slope_deg, along_y=False)
+    c.placard_console("Iff", .258, -.032, .457, .092, .024, side=1, slope_deg=slope_deg, along_y=True)
     for i in range(3):
         rx = .228 + i * .031
         rz = .455 + i * .0065
@@ -1831,9 +1861,9 @@ def build_consoles(c: Fw190ShowcaseCockpit, ext: dict) -> None:
 
     # 4. Höhenatemgerät Oxygen Regulator + Pressure Gauge + Valve Wheel + Corrugated Hose (y=-0.195)
     c.box("Oxygen regulator body", (.262, -.195, .436), (.106, .108, .042), "blue", .009, rotation=rot_stbd)
-    c.placard_console("OxygenValve", .258, -.162, .459, .092, .025, side=1, slope_deg=slope_deg, along_y=False)
+    c.placard_console("OxygenValve", .258, -.162, .459, .092, .025, side=1, slope_deg=slope_deg, along_y=True)
     oxy_n = Vector((-.21, 0.0, .98)).normalized()
-    oxy_up = Vector((0.0, 1.0, 0.0))
+    oxy_up = Vector((1.0, 0.0, 0.0))  # 12 o'clock outboard, away from the seat
     oxy_ctr = Vector((.240, -.212, .456))
     c.disk("Oxygen gauge bezel", tuple(oxy_ctr), .022, .010, "black", 22, tuple(oxy_n))
     c.face_oriented("Oxygen regulator dial", tuple(oxy_ctr + oxy_n * .0055), .019, oxy_n, oxy_up, "Oxygen")
@@ -1852,7 +1882,7 @@ def build_consoles(c: Fw190ShowcaseCockpit, ext: dict) -> None:
     # 5. Starboard Sliding Canopy Hand-Crank Drive Wheel & Folding Crank (y=-0.312)
     hx, hy, hz = .262, -.310, .456
     c.box("Canopy drive gearbox", (hx, hy, hz - .016), (.072, .072, .028), "frame", .006, rotation=rot_stbd)
-    c.placard_console("CanopyCrank", .258, -.268, .432, .084, .022, side=1, slope_deg=slope_deg, along_y=False)
+    c.placard_console("CanopyCrank", .258, -.268, .432, .084, .022, side=1, slope_deg=slope_deg, along_y=True)
     c.disk("Sliding hood drive wheel", (hx, hy, hz), .036, .012, "steel", 32, (-.21, 0, .98))
     c.rod("Hood drive crank", (hx, hy, hz), (hx + .022, hy - .022, hz + .020), .0048, "steel", 12)
     c.disk("Hood crank grip", (hx + .022, hy - .022, hz + .028), .008, .019, "black", 18, (-.21, 0, .98))

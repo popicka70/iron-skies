@@ -35,7 +35,6 @@ from __future__ import annotations
 
 import argparse
 import math
-import os
 import random
 import subprocess
 import sys
@@ -63,6 +62,15 @@ if not _GEN_MAPS_MODE:
         new_collection,
         reset_scene,
         tube_from_points,
+    )
+    from cockpit_card_audit import (  # noqa: E402
+        CardRegistry,
+        audit_cards,
+        create_card,
+        pilot_eye_blender,
+        placard_uv_corners,
+        set_card_uvs,
+        unregistered_atlas_objects,
     )
     from build_spitfire_cockpit import bake_contact_ao  # noqa: E402
 
@@ -107,6 +115,7 @@ def _y(s: float) -> float:
 ATLAS_SIZE = 2048
 ATLAS_CELL = 340
 ATLAS_COLS = 6
+CARD_AUDIT_ID = "lancaster-b1"
 ART_PX = 512
 
 RAF_SPEED_MARKS = (40, 80, 120, 160, 200, 240, 280, 320, 360, 400, 440, 480)
@@ -208,12 +217,12 @@ RAF_AM_CODES: dict[str, str] = {
 
 # Authentic Avro Lancaster B Mk I (R5868 "S for Sugar", PO-S, 467 Sqn RAAF) etched placards
 LANCASTER_PLACARDS: dict[str, tuple[str, str, float, str]] = {
-    "Limits": ('AVRO LANCASTER B.I · R5868 "PO-S"', "4× ROLLS-ROYCE MERLIN XX · 467 SQN RAAF · VNE 360 MPH", 5.0, "yellow"),
-    "Quadrant": ("AVRO 4-MERLIN CONTROL QUADRANT", "THROTTLES 1-4 · AIRSCREW RPM · FEATHER · GRAVINER FIRE", 3.6, "dark"),
-    "Undercarriage": ("UNDERCARRIAGE & FLAP INDICATOR", "PORT  ·  UP / UNSAFE  ·  STBD", 3.2, "dark"),
+    "Limits": ('AVRO LANCASTER B.I · R5868 "PO-S"', "4× ROLLS-ROYCE MERLIN XX · 467 SQN RAAF · VNE 360 MPH", 8.8, "yellow"),
+    "Quadrant": ("AVRO 4-MERLIN CONTROL QUADRANT", "THROTTLES 1-4 · AIRSCREW RPM · FEATHER · GRAVINER FIRE", 6.56, "dark"),
+    "Undercarriage": ("UNDERCARRIAGE & FLAP INDICATOR", "PORT  ·  UP / UNSAFE  ·  STBD", 4.45, "dark"),
     "Engineer": ("FLIGHT ENGINEER · FUEL & 24V BUS", "TANKS 1-3 PORT/STBD · X-FEED · MASTER COCKS", 3.8, "dark"),
-    "Overhead": ("WING DE-ICER · BOMB DOORS · JETTISON", "MAGNETOS 1-4 · STARTER · BOOSTER · WIPER", 5.0, "red"),
-    "Radio": ("R1155 / T1154 WIRELESS · OXYGEN · BRAKES", "PILOT · F/ENG · NAV · BOMB · W/OP · TURRETS", 3.8, "blue"),
+    "Overhead": ("WING DE-ICER · BOMB DOORS · JETTISON", "MAGNETOS 1-4 · STARTER · BOOSTER · WIPER", 17.81, "red"),
+    "Radio": ("R1155 / T1154 WIRELESS · OXYGEN · BRAKES", "PILOT · F/ENG · NAV · BOMB · W/OP · TURRETS", 3.23, "blue"),
 }
 
 ATLAS_SLOTS: dict[str, int] = {k: i for i, k in enumerate(LANCASTER_DIALS)}
@@ -222,22 +231,9 @@ assert len(ATLAS_SLOTS) <= ATLAS_COLS * ATLAS_COLS, len(ATLAS_SLOTS)
 
 
 def _load_pil_font(size: int):
-    from PIL import ImageFont
+    from cockpit_card_audit import load_font
 
-    for candidate in (
-        "/usr/share/fonts/liberation-sans-fonts/LiberationSans-Bold.ttf",
-        "/usr/share/fonts/liberation-sans/LiberationSans-Bold.ttf",
-        "/usr/share/fonts/open-sans/OpenSans-Bold.ttf",
-        "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-    ):
-        if os.path.exists(candidate):
-            try:
-                return ImageFont.truetype(candidate, size=size)
-            except OSError:
-                pass
-    return ImageFont.load_default(size=size)
+    return load_font(size)
 
 
 def _draw_radial_bezel_shadow(tile, c: float) -> None:
@@ -420,10 +416,12 @@ def generate_lancaster_atlas(path: str) -> None:
         _draw_radial_bezel_shadow(tile, c)
         paste_tile(idx, tile)
 
+    from cockpit_card_audit import WIDE_STRIP_ASPECT, letterbox_square, strip_size, wide_strip
+
+
     for name, (l1, l2, aspect, style) in LANCASTER_PLACARDS.items():
         slot = ATLAS_SLOTS[name]
-        w_px = 768
-        h_px = max(128, int(round(w_px / aspect)))
+        w_px, h_px = strip_size(aspect)
         bg_map = {
             "dark": (22, 24, 24),
             "red": (128, 24, 22),
@@ -459,7 +457,9 @@ def generate_lancaster_atlas(path: str) -> None:
         d.text((w_px * 0.5, h_px * 0.34), l1, font=f1, fill=fg1, anchor="mm")
         d.line((44, h_px * 0.56, w_px - 44, h_px * 0.56), fill=brd, width=2)
         d.text((w_px * 0.5, h_px * 0.76), l2, font=f2, fill=fg2, anchor="mm")
-        paste_tile(slot, strip)
+        if aspect >= WIDE_STRIP_ASPECT:
+            strip = wide_strip(_load_pil_font, (w_px, h_px), l1, l2, strip.getpixel((0, 0)), fg1, brd)
+        paste_tile(slot, letterbox_square(strip, strip.getpixel((0, 0))))
 
     atlas.save(path)
 
@@ -806,6 +806,7 @@ class LancasterShowcaseCockpit:
         self.live: list[bpy.types.Object] = []
         self.covers: list[bpy.types.Object] = []
         self.atlas_objects: set[bpy.types.Object] = set()
+        self.cards = CardRegistry()
         self.slots = ATLAS_SLOTS
 
         crinkle_alb, crinkle_nrm, crinkle_orm = surface_maps["crinkle"]
@@ -893,6 +894,33 @@ class LancasterShowcaseCockpit:
 
     def mesh(self, name: str, verts, faces, mat_key: str, smooth: bool = False, split_deg: float = 36.0):
         return mesh_object(name, verts, faces, self.group, self.mat[mat_key], smooth=smooth, split_angle_deg=split_deg)
+
+    def card(self, name: str, verts, faces, mat_key: str, facing: str = "eye", kind: str | None = None):
+        """Planar dial/placard/needle card: authored winding kept, registered for the audit.
+
+        `mesh()` runs recalc_face_normals, which flips lone planar faces arbitrarily and
+        mirrored dial art; see tools/blender/cockpit_card_audit.py.
+        """
+        obj = create_card(self.group, name, verts, faces, self.mat[mat_key])
+        if kind is None:
+            kind = ("needle" if name.startswith("Needle")
+                    else "rotor" if name in {"DirectionCard", "CompassCard"} else "card")
+        self.cards.add(obj, facing, kind)
+        return obj
+
+    def placard_uv_map(self, slot_key: str):
+        """Tile UVs for (BL, BR, TR, TL): placards sample only their aspect-true band."""
+        spec = LANCASTER_PLACARDS.get(slot_key)
+        if spec is None:
+            return ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))
+        return placard_uv_corners(spec[2])
+
+    def audit_cards(self) -> None:
+        """Fail the build on any back-facing, mirrored, upside-down or stretched card."""
+        stray = unregistered_atlas_objects(self.group, self.cards, [self.mat["dial"]])
+        if stray:
+            raise RuntimeError("atlas cards built outside card(): " + ", ".join(o.name for o in stray))
+        audit_cards(self.cards, pilot_eye_blender(CARD_AUDIT_ID), CARD_AUDIT_ID)
 
     @staticmethod
     def bevel(obj, width: float, segments: int = 2):
@@ -1032,17 +1060,9 @@ class LancasterShowcaseCockpit:
 
     def badge(self, name: str, corners, key: str | None = None):
         slot_key = key or name
-        obj = self.mesh(name, corners, [(0, 1, 2, 3)], "dial")
-        desired_n = (Vector(corners[1]) - Vector(corners[0])).cross(Vector(corners[3]) - Vector(corners[0]))
-        if obj.data.polygons and obj.data.polygons[0].normal.dot(desired_n) < 0:
-            obj.data.flip_normals()
-        uv_map = ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))
-        uv = obj.data.uv_layers.new().data
-        for poly in obj.data.polygons:
-            for li in poly.loop_indices:
-                vi = obj.data.loops[li].vertex_index
-                u, v = uv_map[vi]
-                uv[li].uv = self.uv(slot_key, u, v)
+        obj = self.card(name, corners, [(0, 1, 2, 3)], "dial")
+        corner_uvs = self.placard_uv_map(slot_key)
+        set_card_uvs(obj, lambda vi: self.uv(slot_key, *corner_uvs[vi]))
         self.atlas_objects.add(obj)
         return obj
 
@@ -1071,7 +1091,7 @@ class LancasterShowcaseCockpit:
         return self.badge(key, pts)
 
     def pane(self, name: str, corners):
-        obj = self.mesh(name, corners, [(0, 1, 2, 3)], "glass")
+        obj = self.card(name, corners, [(0, 1, 2, 3)], "glass", facing="any", kind="pane")
         uv = obj.data.uv_layers.new().data
         for i, point in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
             uv[i].uv = point
@@ -1080,10 +1100,8 @@ class LancasterShowcaseCockpit:
 
     def face(self, name: str, xyz, r: float, tile: str | None = None):
         verts = self.circle(r)
-        obj = self.mesh(name, verts, [tuple(range(len(verts)))], "dial" if tile else "subpanel")
+        obj = self.card(name, verts, [tuple(range(len(verts)))], "dial" if tile else "subpanel")
         obj.location = xyz
-        if obj.data.polygons and obj.data.polygons[0].normal.y > 0:
-            obj.data.flip_normals()
         uv = obj.data.uv_layers.new().data
         for poly in obj.data.polygons:
             for li in poly.loop_indices:
@@ -1100,16 +1118,14 @@ class LancasterShowcaseCockpit:
         n = 32
         s = 1.0 if facing_x > 0 else -1.0
         verts = [(0.0, s * r * math.cos(math.tau * i / n), r * math.sin(math.tau * i / n)) for i in range(n)]
-        obj = self.mesh(name, verts, [tuple(range(n))], "dial")
+        obj = self.card(name, verts, [tuple(range(n))], "dial")
         obj.location = xyz
-        if obj.data.polygons and obj.data.polygons[0].normal.x * s < 0:
-            obj.data.flip_normals()
         uv = obj.data.uv_layers.new().data
         for poly in obj.data.polygons:
             for li in poly.loop_indices:
                 vi = obj.data.loops[li].vertex_index
                 _, vy, vz = obj.data.vertices[vi].co
-                u, v = .5 - .5 * s * vy / r, .5 + .5 * vz / r
+                u, v = .5 + .5 * s * vy / r, .5 + .5 * vz / r  # u = screen right seen from -s*X
                 uv[li].uv = self.uv(tile, u, v)
         self.atlas_objects.add(obj)
         return obj
@@ -1117,7 +1133,7 @@ class LancasterShowcaseCockpit:
     def needle(self, name: str, xyz, r: float, width: float = .0014):
         outline = [(-width, -.22 * r), (width, -.22 * r), (width, .54 * r),
                    (0, .93 * r), (-width, .54 * r)]
-        obj = self.mesh(name, [(x, 0, z) for x, z in outline], [tuple(range(len(outline)))], "ink")
+        obj = self.card(name, [(x, 0, z) for x, z in outline], [tuple(range(len(outline)))], "ink")
         obj.location = xyz
         self.live.append(obj)
         return obj
@@ -1280,6 +1296,7 @@ class LancasterShowcaseCockpit:
         print(f"Pilot eye nearest exterior hull: {dist * 1000.0:.2f} mm")
 
     def export(self, output: Path, ext: dict) -> None:
+        self.audit_cards()
         for obj in self.covers:
             obj.data.materials[0] = self.mat["glass"]
         self.live.append(join_cockpit_meshes("GaugeGlazing", self.covers, self.group))
@@ -2336,7 +2353,7 @@ def build_consoles(c: LancasterShowcaseCockpit, ext: dict) -> None:
     # R1155 / T1154 Radio & Intercom Switchbox (Forward Port Console, Y = 4.20 .. 4.40)
     c.box("Radio intercom switchbox", (-0.715, 4.300, 1.136), (.144, .180, .056), "frame", .007)
     c.box("Radio intercom faceplate", (-0.715, 4.300, 1.166), (.130, .164, .008), "black", .002)
-    c.placard_console("Radio", -0.715, 4.170, 1.113, 0.044, 0.142, side=-1)
+    c.placard_console("Radio", -0.715, 4.170, 1.113, 0.044, 0.142, side=0)
     c.disk("Intercom selector dial", (-0.695, 4.325, 1.174), .022, .012, "black", 20, (0, 0, 1))
     c.box("Intercom selector bar", (-0.695, 4.325, 1.182), (.038, .008, .008), "alloy", .0015)
     c.disk("Intercom volume knob", (-0.695, 4.268, 1.174), .015, .012, "black", 18, (0, 0, 1))
@@ -2385,7 +2402,7 @@ def build_consoles(c: LancasterShowcaseCockpit, ext: dict) -> None:
     ox_eng = min(hull_outer_x(3.90, 1.24, hull_bvh, skin_bvh) - 0.056, 0.770)
     c.box("Flight engineer vertical board", (ox_eng, 3.910, 1.242), (.026, .920, .240), "subpanel", .005)
     c.box("Flight engineer board frame", (ox_eng + 0.012, 3.910, 1.242), (.016, .940, .258), "frame", .004)
-    c.placard_console("Engineer", 0.695, 4.355, 1.113, 0.044, 0.156, side=1)
+    c.placard_console("Engineer", 0.695, 4.355, 1.113, 0.044, 0.156, side=0)
 
     # 24V Electrical Ammeter & Voltmeter Dials mounted facing port (-X) on Flight Engineer wall board!
     for dy, tile_k, dname in (

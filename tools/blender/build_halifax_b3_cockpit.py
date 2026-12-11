@@ -36,7 +36,6 @@ from __future__ import annotations
 
 import argparse
 import math
-import os
 import random
 import subprocess
 import sys
@@ -64,6 +63,15 @@ if not _GEN_MAPS_MODE:
         new_collection,
         reset_scene,
         tube_from_points,
+    )
+    from cockpit_card_audit import (  # noqa: E402
+        CardRegistry,
+        audit_cards,
+        create_card,
+        pilot_eye_blender,
+        placard_uv_corners,
+        set_card_uvs,
+        unregistered_atlas_objects,
     )
     from build_spitfire_cockpit import bake_contact_ao  # noqa: E402
 
@@ -110,6 +118,7 @@ def _y(s: float) -> float:
 ATLAS_SIZE = 2048
 ATLAS_CELL = 340
 ATLAS_COLS = 6
+CARD_AUDIT_ID = "halifax-b3"
 ART_PX = 512
 
 RAF_SPEED_MARKS = (40, 80, 120, 160, 200, 240, 280, 320, 360, 400, 440, 480)
@@ -211,12 +220,12 @@ RAF_AM_CODES: dict[str, str] = {
 
 # Authentic Handley Page Halifax B Mk III (LV907, NP-F, No. 158 Sqn RAF Lissett) etched placards
 HALIFAX_PLACARDS: dict[str, tuple[str, str, float, str]] = {
-    "Limits": ('HANDLEY PAGE HALIFAX B.III · LV907 "NP-F"', "4× BRISTOL HERCULES XVI · 158 SQN RAF · VNE 330 MPH", 5.0, "yellow"),
-    "Quadrant": ("HANDLEY PAGE 4-HERCULES QUADRANT", "THROTTLES 1-4 · C.S. PROP RPM · FEATHER · GRAVINER FIRE", 3.6, "dark"),
-    "Undercarriage": ("UNDERCARRIAGE & FLAP INDICATOR", "PORT  ·  UP / UNSAFE  ·  STBD", 3.2, "dark"),
+    "Limits": ('HANDLEY PAGE HALIFAX B.III · LV907 "NP-F"', "4× BRISTOL HERCULES XVI · 158 SQN RAF · VNE 330 MPH", 8.91, "yellow"),
+    "Quadrant": ("HANDLEY PAGE 4-HERCULES QUADRANT", "THROTTLES 1-4 · C.S. PROP RPM · FEATHER · GRAVINER FIRE", 6.69, "dark"),
+    "Undercarriage": ("UNDERCARRIAGE & FLAP INDICATOR", "PORT  ·  UP / UNSAFE  ·  STBD", 4.6, "dark"),
     "Engineer": ("FLIGHT ENGINEER · FUEL & 24V BUS", "WING TANKS 1-6 · X-FEED · MASTER COCKS", 3.8, "dark"),
-    "Overhead": ("DE-ICER · BOMB DOORS · JETTISON", "MAGNETOS 1-4 · STARTER · COOLING GILLS · WIPER", 5.0, "red"),
-    "Radio": ("R1155 / T1154 WIRELESS · OXYGEN · BRAKES", "PILOT · F/ENG · NAV · BOMB · W/OP · TURRETS", 3.8, "blue"),
+    "Overhead": ("DE-ICER · BOMB DOORS · JETTISON", "MAGNETOS 1-4 · STARTER · COOLING GILLS · WIPER", 17.5, "red"),
+    "Radio": ("R1155 / T1154 WIRELESS · OXYGEN · BRAKES", "PILOT · F/ENG · NAV · BOMB · W/OP · TURRETS", 3.25, "blue"),
 }
 
 ATLAS_SLOTS: dict[str, int] = {k: i for i, k in enumerate(HALIFAX_DIALS)}
@@ -225,22 +234,9 @@ assert len(ATLAS_SLOTS) <= ATLAS_COLS * ATLAS_COLS, len(ATLAS_SLOTS)
 
 
 def _load_pil_font(size: int):
-    from PIL import ImageFont
+    from cockpit_card_audit import load_font
 
-    for candidate in (
-        "/usr/share/fonts/liberation-sans-fonts/LiberationSans-Bold.ttf",
-        "/usr/share/fonts/liberation-sans/LiberationSans-Bold.ttf",
-        "/usr/share/fonts/open-sans/OpenSans-Bold.ttf",
-        "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-    ):
-        if os.path.exists(candidate):
-            try:
-                return ImageFont.truetype(candidate, size=size)
-            except OSError:
-                pass
-    return ImageFont.load_default(size=size)
+    return load_font(size)
 
 
 def _draw_radial_bezel_shadow(tile, c: float) -> None:
@@ -423,10 +419,12 @@ def generate_halifax_atlas(path: str) -> None:
         _draw_radial_bezel_shadow(tile, c)
         paste_tile(idx, tile)
 
+    from cockpit_card_audit import WIDE_STRIP_ASPECT, letterbox_square, strip_size, wide_strip
+
+
     for name, (l1, l2, aspect, style) in HALIFAX_PLACARDS.items():
         slot = ATLAS_SLOTS[name]
-        w_px = 768
-        h_px = max(128, int(round(w_px / aspect)))
+        w_px, h_px = strip_size(aspect)
         bg_map = {
             "dark": (22, 24, 24),
             "red": (128, 24, 22),
@@ -462,7 +460,9 @@ def generate_halifax_atlas(path: str) -> None:
         d.text((w_px * 0.5, h_px * 0.34), l1, font=f1, fill=fg1, anchor="mm")
         d.line((44, h_px * 0.56, w_px - 44, h_px * 0.56), fill=brd, width=2)
         d.text((w_px * 0.5, h_px * 0.76), l2, font=f2, fill=fg2, anchor="mm")
-        paste_tile(slot, strip)
+        if aspect >= WIDE_STRIP_ASPECT:
+            strip = wide_strip(_load_pil_font, (w_px, h_px), l1, l2, strip.getpixel((0, 0)), fg1, brd)
+        paste_tile(slot, letterbox_square(strip, strip.getpixel((0, 0))))
 
     atlas.save(path)
 
@@ -885,6 +885,7 @@ class HalifaxShowcaseCockpit:
         self.live: list[bpy.types.Object] = []
         self.covers: list[bpy.types.Object] = []
         self.atlas_objects: set[bpy.types.Object] = set()
+        self.cards = CardRegistry()
         self.slots = ATLAS_SLOTS
 
         crinkle_alb, crinkle_nrm, crinkle_orm = surface_maps["crinkle"]
@@ -972,6 +973,33 @@ class HalifaxShowcaseCockpit:
 
     def mesh(self, name: str, verts, faces, mat_key: str, smooth: bool = False, split_deg: float = 36.0):
         return mesh_object(name, verts, faces, self.group, self.mat[mat_key], smooth=smooth, split_angle_deg=split_deg)
+
+    def card(self, name: str, verts, faces, mat_key: str, facing: str = "eye", kind: str | None = None):
+        """Planar dial/placard/needle card: authored winding kept, registered for the audit.
+
+        `mesh()` runs recalc_face_normals, which flips lone planar faces arbitrarily and
+        mirrored dial art; see tools/blender/cockpit_card_audit.py.
+        """
+        obj = create_card(self.group, name, verts, faces, self.mat[mat_key])
+        if kind is None:
+            kind = ("needle" if name.startswith("Needle")
+                    else "rotor" if name in {"DirectionCard", "CompassCard"} else "card")
+        self.cards.add(obj, facing, kind)
+        return obj
+
+    def placard_uv_map(self, slot_key: str):
+        """Tile UVs for (BL, BR, TR, TL): placards sample only their aspect-true band."""
+        spec = HALIFAX_PLACARDS.get(slot_key)
+        if spec is None:
+            return ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))
+        return placard_uv_corners(spec[2])
+
+    def audit_cards(self) -> None:
+        """Fail the build on any back-facing, mirrored, upside-down or stretched card."""
+        stray = unregistered_atlas_objects(self.group, self.cards, [self.mat["dial"]])
+        if stray:
+            raise RuntimeError("atlas cards built outside card(): " + ", ".join(o.name for o in stray))
+        audit_cards(self.cards, pilot_eye_blender(CARD_AUDIT_ID), CARD_AUDIT_ID)
 
     @staticmethod
     def bevel(obj, width: float, segments: int = 2):
@@ -1111,17 +1139,9 @@ class HalifaxShowcaseCockpit:
 
     def badge(self, name: str, corners, key: str | None = None):
         slot_key = key or name
-        obj = self.mesh(name, corners, [(0, 1, 2, 3)], "dial")
-        desired_n = (Vector(corners[1]) - Vector(corners[0])).cross(Vector(corners[3]) - Vector(corners[0]))
-        if obj.data.polygons and obj.data.polygons[0].normal.dot(desired_n) < 0:
-            obj.data.flip_normals()
-        uv_map = ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))
-        uv = obj.data.uv_layers.new().data
-        for poly in obj.data.polygons:
-            for li in poly.loop_indices:
-                vi = obj.data.loops[li].vertex_index
-                u, v = uv_map[vi]
-                uv[li].uv = self.uv(slot_key, u, v)
+        obj = self.card(name, corners, [(0, 1, 2, 3)], "dial")
+        corner_uvs = self.placard_uv_map(slot_key)
+        set_card_uvs(obj, lambda vi: self.uv(slot_key, *corner_uvs[vi]))
         self.atlas_objects.add(obj)
         return obj
 
@@ -1150,7 +1170,7 @@ class HalifaxShowcaseCockpit:
         return self.badge(key, pts)
 
     def pane(self, name: str, corners):
-        obj = self.mesh(name, corners, [(0, 1, 2, 3)], "glass")
+        obj = self.card(name, corners, [(0, 1, 2, 3)], "glass", facing="any", kind="pane")
         uv = obj.data.uv_layers.new().data
         for i, point in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
             uv[i].uv = point
@@ -1159,10 +1179,8 @@ class HalifaxShowcaseCockpit:
 
     def face(self, name: str, xyz, r: float, tile: str | None = None):
         verts = self.circle(r)
-        obj = self.mesh(name, verts, [tuple(range(len(verts)))], "dial" if tile else "subpanel")
+        obj = self.card(name, verts, [tuple(range(len(verts)))], "dial" if tile else "subpanel")
         obj.location = xyz
-        if obj.data.polygons and obj.data.polygons[0].normal.y > 0:
-            obj.data.flip_normals()
         uv = obj.data.uv_layers.new().data
         for poly in obj.data.polygons:
             for li in poly.loop_indices:
@@ -1179,16 +1197,14 @@ class HalifaxShowcaseCockpit:
         n = 32
         s = 1.0 if facing_x > 0 else -1.0
         verts = [(0.0, s * r * math.cos(math.tau * i / n), r * math.sin(math.tau * i / n)) for i in range(n)]
-        obj = self.mesh(name, verts, [tuple(range(n))], "dial")
+        obj = self.card(name, verts, [tuple(range(n))], "dial")
         obj.location = xyz
-        if obj.data.polygons and obj.data.polygons[0].normal.x * s < 0:
-            obj.data.flip_normals()
         uv = obj.data.uv_layers.new().data
         for poly in obj.data.polygons:
             for li in poly.loop_indices:
                 vi = obj.data.loops[li].vertex_index
                 _, vy, vz = obj.data.vertices[vi].co
-                u, v = .5 - .5 * s * vy / r, .5 + .5 * vz / r
+                u, v = .5 + .5 * s * vy / r, .5 + .5 * vz / r  # u = screen right seen from -s*X
                 uv[li].uv = self.uv(tile, u, v)
         self.atlas_objects.add(obj)
         return obj
@@ -1196,7 +1212,7 @@ class HalifaxShowcaseCockpit:
     def needle(self, name: str, xyz, r: float, width: float = .0014):
         outline = [(-width, -.22 * r), (width, -.22 * r), (width, .54 * r),
                    (0, .93 * r), (-width, .54 * r)]
-        obj = self.mesh(name, [(x, 0, z) for x, z in outline], [tuple(range(len(outline)))], "ink")
+        obj = self.card(name, [(x, 0, z) for x, z in outline], [tuple(range(len(outline)))], "ink")
         obj.location = xyz
         self.live.append(obj)
         return obj
@@ -1359,6 +1375,7 @@ class HalifaxShowcaseCockpit:
         print(f"Pilot eye nearest exterior hull: {dist * 1000.0:.2f} mm")
 
     def export(self, output: Path, ext: dict) -> None:
+        self.audit_cards()
         for obj in self.covers:
             obj.data.materials[0] = self.mat["glass"]
         self.live.append(join_cockpit_meshes("GaugeGlazing", self.covers, self.group))
@@ -2397,7 +2414,7 @@ def build_consoles(c: HalifaxShowcaseCockpit, ext: dict) -> None:
     # =========================================================================
     c.box("Radio intercom switchbox", (-0.655, 4.655, 0.764), (.132, .165, .050), "frame", .006)
     c.box("Radio intercom faceplate", (-0.655, 4.655, 0.791), (.118, .150, .007), "black", .002)
-    c.placard_console("Radio", -0.655, 4.535, 0.742, 0.040, 0.130, side=-1)
+    c.placard_console("Radio", -0.655, 4.535, 0.742, 0.040, 0.130, side=0)
     c.disk("Intercom selector dial", (-0.638, 4.678, 0.798), .020, .011, "black", 20, (0, 0, 1))
     c.box("Intercom selector bar", (-0.638, 4.678, 0.805), (.034, .007, .007), "alloy", .0015)
     c.disk("Intercom volume knob", (-0.638, 4.626, 0.798), .014, .011, "black", 18, (0, 0, 1))
@@ -2445,7 +2462,7 @@ def build_consoles(c: HalifaxShowcaseCockpit, ext: dict) -> None:
     ox_eng = min(hull_outer_x(4.65, 0.94, hull_bvh, skin_bvh) - 0.062, 0.672)
     c.box("Flight engineer vertical board", (ox_eng, 4.310, 0.844), (.022, .690, .188), "subpanel", .005)
     c.box("Flight engineer board frame", (ox_eng + 0.010, 4.310, 0.844), (.014, .706, .204), "frame", .004)
-    c.placard_console("Engineer", 0.640, 4.715, 0.742, 0.040, 0.144, side=1)
+    c.placard_console("Engineer", 0.640, 4.715, 0.742, 0.040, 0.144, side=0)
 
     # 24V Bus Voltmeter/Ammeter & Fuel/Hydraulic Dials mounted facing port (-X) on Flight Engineer wall board
     for dy, tile_k, dname in (

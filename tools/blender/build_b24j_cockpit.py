@@ -38,7 +38,6 @@ from __future__ import annotations
 
 import argparse
 import math
-import os
 import random
 import subprocess
 import sys
@@ -66,6 +65,15 @@ if not _GEN_MAPS_MODE:
         new_collection,
         reset_scene,
         tube_from_points,
+    )
+    from cockpit_card_audit import (  # noqa: E402
+        CardRegistry,
+        audit_cards,
+        create_card,
+        pilot_eye_blender,
+        placard_uv_corners,
+        set_card_uvs,
+        unregistered_atlas_objects,
     )
     from build_spitfire_cockpit import bake_contact_ao  # noqa: E402
 
@@ -96,6 +104,7 @@ FWD_FIREWALL_Y = 4.290
 ATLAS_SIZE = 2048
 ATLAS_CELL = 340
 ATLAS_COLS = 6
+CARD_AUDIT_ID = "b24j"
 ART_PX = 512
 
 US_CLIMB_MARKS = ("6", "4", "2", "1", "0", "1", "2", "4", "6")
@@ -196,12 +205,12 @@ USAAF_AN_CODES: dict[str, str] = {
 
 # Authentic Consolidated B-24J-160-CO (44-40250 "RN-O", 445th BG) etched flight-deck placards
 B24_PLACARDS: dict[str, tuple[str, str, float, str]] = {
-    "Limits": ('CONSOLIDATED B-24J-160-CO · 44-40250 "RN-O"', "4× P&W R-1830-65 · GE B-22 TURBO · VNE 270 MPH", 5.0, "yellow"),
-    "Pedestal": ("CONSOLIDATED 4-ENG CONTROL PEDESTAL", "THROTTLE 1-4 · B-22 TURBO · PROP · MIXTURE", 3.6, "dark"),
-    "GearFlap": ("TRICYCLE HYD GEAR · FOWLER FLAPS · C-1", "FEATHER 1-4 · 3-AXIS TRIM · AUTOPILOT", 3.6, "dark"),
-    "GearLamps": ("TRICYCLE GEAR WARNING", "L  ·  NOSE / UNSAFE  ·  R", 3.2, "dark"),
-    "Overhead": ("MAGNETOS 1-4 · STARTER · BOMB SALVO", "BREAKERS · RADIO · WIPERS · BAIL-OUT BELL", 5.0, "red"),
-    "Interphone": ("INTERPHONE · A-12 OXYGEN · HYD PUMP", "PILOT · CO-PILOT · NAV · BOMB · MARTIN TURRET", 3.8, "blue"),
+    "Limits": ('CONSOLIDATED B-24J-160-CO · 44-40250 "RN-O"', "4× P&W R-1830-65 · GE B-22 TURBO · VNE 270 MPH", 8.46, "yellow"),
+    "Pedestal": ("CONSOLIDATED 4-ENG CONTROL PEDESTAL", "THROTTLE 1-4 · B-22 TURBO · PROP · MIXTURE", 7, "dark"),
+    "GearFlap": ("TRICYCLE HYD GEAR · FOWLER FLAPS · C-1", "FEATHER 1-4 · 3-AXIS TRIM · AUTOPILOT", 9.39, "dark"),
+    "GearLamps": ("TRICYCLE GEAR WARNING", "L  ·  NOSE / UNSAFE  ·  R", 4.45, "dark"),
+    "Overhead": ("MAGNETOS 1-4 · STARTER · BOMB SALVO", "BREAKERS · RADIO · WIPERS · BAIL-OUT BELL", 16.88, "red"),
+    "Interphone": ("INTERPHONE · A-12 OXYGEN · HYD PUMP", "PILOT · CO-PILOT · NAV · BOMB · MARTIN TURRET", 3.36, "blue"),
 }
 
 ATLAS_SLOTS: dict[str, int] = {k: i for i, k in enumerate(B24_DIALS)}
@@ -210,22 +219,9 @@ assert len(ATLAS_SLOTS) <= ATLAS_COLS * ATLAS_COLS, len(ATLAS_SLOTS)
 
 
 def _load_pil_font(size: int):
-    from PIL import ImageFont
+    from cockpit_card_audit import load_font
 
-    for candidate in (
-        "/usr/share/fonts/liberation-sans-fonts/LiberationSans-Bold.ttf",
-        "/usr/share/fonts/liberation-sans/LiberationSans-Bold.ttf",
-        "/usr/share/fonts/open-sans/OpenSans-Bold.ttf",
-        "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-    ):
-        if os.path.exists(candidate):
-            try:
-                return ImageFont.truetype(candidate, size=size)
-            except OSError:
-                pass
-    return ImageFont.load_default(size=size)
+    return load_font(size)
 
 
 def _draw_radial_bezel_shadow(tile, c: float) -> None:
@@ -406,10 +402,12 @@ def generate_b24_atlas(path: str) -> None:
         _draw_radial_bezel_shadow(tile, c)
         paste_tile(idx, tile)
 
+    from cockpit_card_audit import WIDE_STRIP_ASPECT, letterbox_square, strip_size, wide_strip
+
+
     for name, (l1, l2, aspect, style) in B24_PLACARDS.items():
         slot = ATLAS_SLOTS[name]
-        w_px = 768
-        h_px = max(128, int(round(w_px / aspect)))
+        w_px, h_px = strip_size(aspect)
         bg_map = {
             "dark": (24, 26, 24),
             "red": (126, 26, 22),
@@ -445,7 +443,9 @@ def generate_b24_atlas(path: str) -> None:
         d.text((w_px * 0.5, h_px * 0.34), l1, font=f1, fill=fg1, anchor="mm")
         d.line((44, h_px * 0.56, w_px - 44, h_px * 0.56), fill=brd, width=2)
         d.text((w_px * 0.5, h_px * 0.76), l2, font=f2, fill=fg2, anchor="mm")
-        paste_tile(slot, strip)
+        if aspect >= WIDE_STRIP_ASPECT:
+            strip = wide_strip(_load_pil_font, (w_px, h_px), l1, l2, strip.getpixel((0, 0)), fg1, brd)
+        paste_tile(slot, letterbox_square(strip, strip.getpixel((0, 0))))
 
     atlas.save(path)
 
@@ -864,6 +864,7 @@ class LiberatorShowcaseCockpit:
         self.live: list[bpy.types.Object] = []
         self.covers: list[bpy.types.Object] = []
         self.atlas_objects: set[bpy.types.Object] = set()
+        self.cards = CardRegistry()
         self.slots = ATLAS_SLOTS
 
         crinkle_alb, crinkle_nrm, crinkle_orm = surface_maps["crinkle"]
@@ -949,6 +950,33 @@ class LiberatorShowcaseCockpit:
 
     def mesh(self, name: str, verts, faces, mat_key: str, smooth: bool = False, split_deg: float = 36.0):
         return mesh_object(name, verts, faces, self.group, self.mat[mat_key], smooth=smooth, split_angle_deg=split_deg)
+
+    def card(self, name: str, verts, faces, mat_key: str, facing: str = "eye", kind: str | None = None):
+        """Planar dial/placard/needle card: authored winding kept, registered for the audit.
+
+        `mesh()` runs recalc_face_normals, which flips lone planar faces arbitrarily and
+        mirrored dial art; see tools/blender/cockpit_card_audit.py.
+        """
+        obj = create_card(self.group, name, verts, faces, self.mat[mat_key])
+        if kind is None:
+            kind = ("needle" if name.startswith("Needle")
+                    else "rotor" if name in {"DirectionCard", "CompassCard"} else "card")
+        self.cards.add(obj, facing, kind)
+        return obj
+
+    def placard_uv_map(self, slot_key: str):
+        """Tile UVs for (BL, BR, TR, TL): placards sample only their aspect-true band."""
+        spec = B24_PLACARDS.get(slot_key)
+        if spec is None:
+            return ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))
+        return placard_uv_corners(spec[2])
+
+    def audit_cards(self) -> None:
+        """Fail the build on any back-facing, mirrored, upside-down or stretched card."""
+        stray = unregistered_atlas_objects(self.group, self.cards, [self.mat["dial"]])
+        if stray:
+            raise RuntimeError("atlas cards built outside card(): " + ", ".join(o.name for o in stray))
+        audit_cards(self.cards, pilot_eye_blender(CARD_AUDIT_ID), CARD_AUDIT_ID)
 
     @staticmethod
     def bevel(obj, width: float, segments: int = 2):
@@ -1088,17 +1116,9 @@ class LiberatorShowcaseCockpit:
 
     def badge(self, name: str, corners, key: str | None = None):
         slot_key = key or name
-        obj = self.mesh(name, corners, [(0, 1, 2, 3)], "dial")
-        desired_n = (Vector(corners[1]) - Vector(corners[0])).cross(Vector(corners[3]) - Vector(corners[0]))
-        if obj.data.polygons and obj.data.polygons[0].normal.dot(desired_n) < 0:
-            obj.data.flip_normals()
-        uv_map = ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))
-        uv = obj.data.uv_layers.new().data
-        for poly in obj.data.polygons:
-            for li in poly.loop_indices:
-                vi = obj.data.loops[li].vertex_index
-                u, v = uv_map[vi]
-                uv[li].uv = self.uv(slot_key, u, v)
+        obj = self.card(name, corners, [(0, 1, 2, 3)], "dial")
+        corner_uvs = self.placard_uv_map(slot_key)
+        set_card_uvs(obj, lambda vi: self.uv(slot_key, *corner_uvs[vi]))
         self.atlas_objects.add(obj)
         return obj
 
@@ -1127,7 +1147,7 @@ class LiberatorShowcaseCockpit:
         return self.badge(key, pts)
 
     def pane(self, name: str, corners):
-        obj = self.mesh(name, corners, [(0, 1, 2, 3)], "glass")
+        obj = self.card(name, corners, [(0, 1, 2, 3)], "glass", facing="any", kind="pane")
         uv = obj.data.uv_layers.new().data
         for i, point in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
             uv[i].uv = point
@@ -1136,10 +1156,8 @@ class LiberatorShowcaseCockpit:
 
     def face(self, name: str, xyz, r: float, tile: str | None = None):
         verts = self.circle(r)
-        obj = self.mesh(name, verts, [tuple(range(len(verts)))], "dial" if tile else "subpanel")
+        obj = self.card(name, verts, [tuple(range(len(verts)))], "dial" if tile else "subpanel")
         obj.location = xyz
-        if obj.data.polygons and obj.data.polygons[0].normal.y > 0:
-            obj.data.flip_normals()
         uv = obj.data.uv_layers.new().data
         for poly in obj.data.polygons:
             for li in poly.loop_indices:
@@ -1154,7 +1172,7 @@ class LiberatorShowcaseCockpit:
     def needle(self, name: str, xyz, r: float, width: float = .0014):
         outline = [(-width, -.22 * r), (width, -.22 * r), (width, .54 * r),
                    (0, .93 * r), (-width, .54 * r)]
-        obj = self.mesh(name, [(x, 0, z) for x, z in outline], [tuple(range(len(outline)))], "ink")
+        obj = self.card(name, [(x, 0, z) for x, z in outline], [tuple(range(len(outline)))], "ink")
         obj.location = xyz
         self.live.append(obj)
         return obj
@@ -1316,6 +1334,7 @@ class LiberatorShowcaseCockpit:
         print(f"Pilot eye nearest exterior hull: {dist * 1000.0:.2f} mm")
 
     def export(self, output: Path, ext: dict) -> None:
+        self.audit_cards()
         for obj in self.covers:
             obj.data.materials[0] = self.mat["glass"]
         self.live.append(join_cockpit_meshes("GaugeGlazing", self.covers, self.group))
@@ -2326,7 +2345,7 @@ def build_consoles(c: LiberatorShowcaseCockpit, ext: dict) -> None:
     # Interphone Jack Box (Forward Port Console, Y = 3.80 .. 3.98)
     c.box("Interphone jack box", (-0.840, 3.890, 0.686), (.154, .170, .058), "frame", .008)
     c.box("Interphone faceplate", (-0.840, 3.890, 0.716), (.140, .154, .008), "black", .002)
-    c.placard_console("Interphone", -0.840, 3.765, 0.663, 0.044, 0.148, side=-1)
+    c.placard_console("Interphone", -0.840, 3.765, 0.663, 0.044, 0.148, side=0)
     c.disk("Interphone selector dial", (-0.822, 3.912, 0.724), .022, .012, "black", 20, (0, 0, 1))
     c.box("Interphone selector pointer", (-0.822, 3.912, 0.732), (.038, .008, .008), "alloy", .0015)
     c.disk("Interphone volume knob", (-0.822, 3.856, 0.724), .015, .012, "black", 18, (0, 0, 1))

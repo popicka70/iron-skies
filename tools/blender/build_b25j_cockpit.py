@@ -24,7 +24,6 @@ from __future__ import annotations
 
 import argparse
 import math
-import os
 import random
 import subprocess
 import sys
@@ -53,6 +52,15 @@ if not _GEN_MAPS_MODE:
         reset_scene,
         tube_from_points,
     )
+    from cockpit_card_audit import (  # noqa: E402
+        CardRegistry,
+        audit_cards,
+        create_card,
+        pilot_eye_blender,
+        placard_uv_corners,
+        set_card_uvs,
+        unregistered_atlas_objects,
+    )
     from build_spitfire_cockpit import bake_contact_ao  # noqa: E402
 
 
@@ -80,6 +88,7 @@ FWD_FIREWALL_Y = 3.495
 ATLAS_SIZE = 2048
 ATLAS_CELL = 340
 ATLAS_COLS = 6
+CARD_AUDIT_ID = "b25j"
 ART_PX = 512
 
 # Exact UsClimbMarks & ClimbAngles from FighterCockpit.cs (1000 ft/min)
@@ -184,15 +193,15 @@ USAAF_AN_CODES: dict[str, str] = {
 # Authentic North American B-25J Mitchell flight-deck etched placards: (line1, line2, aspect, style)
 B25_PLACARDS: dict[str, tuple[str, str, float, str]] = {
     "Sight": ("TYPE N-6 / MK VIII SIGHT", "5x .50 CAL NOSE & PACKAGE", 3.2, "dark"),
-    "Limits": ("NORTH AMERICAN B-25J MITCHELL", "2x R-2600-29 · VNE 340 MPH · 44.3 IN HG", 4.6, "yellow"),
-    "Pedestal": ("ENGINE CONTROL PEDESTAL", "THROTTLE · PROP · MIXTURE · CARB AIR", 3.6, "dark"),
-    "Trim": ("3-AXIS TRIM CONTROLS", "ELEVATOR · RUDDER · AILERON", 3.4, "dark"),
-    "GearFlap": ("LANDING GEAR · WING FLAPS", "UP / DN · 1000 PSI HYD · COWL FLAPS", 3.6, "dark"),
-    "GearLamps": ("TRICYCLE GEAR", "L  ·  UP  ·  R", 3.2, "dark"),
-    "FuelHyd": ("FUEL CROSS-FEED & HYD", "MAIN · AUX · X-FEED · EMERG PUMP", 3.6, "red"),
-    "Radio": ("SCR-522 VHF / BC-348-Q HF", "A · B · C · D · INTERPHONE", 3.8, "dark"),
-    "Overhead": ("IGNITION · STARTER · BREAKERS", "MAG L/R · PRIMER · MESH · BATT · GEN", 4.8, "dark"),
-    "Oxygen": ("TYPE A-12 DEMAND OXYGEN", "AUTO-MIX · 100% · EMERG", 3.4, "blue"),
+    "Limits": ("NORTH AMERICAN B-25J MITCHELL", "2x R-2600-29 · VNE 340 MPH · 44.3 IN HG", 7.31, "yellow"),
+    "Pedestal": ("ENGINE CONTROL PEDESTAL", "THROTTLE · PROP · MIXTURE · CARB AIR", 4.11, "dark"),
+    "Trim": ("3-AXIS TRIM CONTROLS", "ELEVATOR · RUDDER · AILERON", 4.67, "dark"),
+    "GearFlap": ("LANDING GEAR · WING FLAPS", "UP / DN · 1000 PSI HYD · COWL FLAPS", 5.62, "dark"),
+    "GearLamps": ("TRICYCLE GEAR", "L  ·  UP  ·  R", 4.27, "dark"),
+    "FuelHyd": ("FUEL CROSS-FEED & HYD", "MAIN · AUX · X-FEED · EMERG PUMP", 3.14, "red"),
+    "Radio": ("SCR-522 VHF / BC-348-Q HF", "A · B · C · D · INTERPHONE", 4.88, "dark"),
+    "Overhead": ("IGNITION · STARTER · BREAKERS", "MAG L/R · PRIMER · MESH · BATT · GEN", 9.17, "dark"),
+    "Oxygen": ("TYPE A-12 DEMAND OXYGEN", "AUTO-MIX · 100% · EMERG", 3.06, "blue"),
 }
 
 ATLAS_SLOTS: dict[str, int] = {k: i for i, k in enumerate(B25_DIALS)}
@@ -201,22 +210,9 @@ assert len(ATLAS_SLOTS) <= ATLAS_COLS * ATLAS_COLS, len(ATLAS_SLOTS)
 
 
 def _load_pil_font(size: int):
-    from PIL import ImageFont
+    from cockpit_card_audit import load_font
 
-    for candidate in (
-        "/usr/share/fonts/liberation-sans-fonts/LiberationSans-Bold.ttf",
-        "/usr/share/fonts/liberation-sans/LiberationSans-Bold.ttf",
-        "/usr/share/fonts/open-sans/OpenSans-Bold.ttf",
-        "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-    ):
-        if os.path.exists(candidate):
-            try:
-                return ImageFont.truetype(candidate, size=size)
-            except OSError:
-                pass
-    return ImageFont.load_default(size=size)
+    return load_font(size)
 
 
 def _draw_radial_bezel_shadow(tile, c: float) -> None:
@@ -412,10 +408,12 @@ def generate_b25j_atlas(path: str) -> None:
         _draw_radial_bezel_shadow(tile, c)
         paste_tile(idx, tile)
 
+    from cockpit_card_audit import WIDE_STRIP_ASPECT, letterbox_square, strip_size, wide_strip
+
+
     for name, (l1, l2, aspect, style) in B25_PLACARDS.items():
         slot = ATLAS_SLOTS[name]
-        w_px = 768
-        h_px = max(128, int(round(w_px / aspect)))
+        w_px, h_px = strip_size(aspect)
         bg_map = {
             "dark": (24, 26, 24),
             "red": (126, 26, 22),
@@ -451,7 +449,9 @@ def generate_b25j_atlas(path: str) -> None:
         d.text((w_px * 0.5, h_px * 0.34), l1, font=f1, fill=fg1, anchor="mm")
         d.line((44, h_px * 0.56, w_px - 44, h_px * 0.56), fill=brd, width=2)
         d.text((w_px * 0.5, h_px * 0.76), l2, font=f2, fill=fg2, anchor="mm")
-        paste_tile(slot, strip)
+        if aspect >= WIDE_STRIP_ASPECT:
+            strip = wide_strip(_load_pil_font, (w_px, h_px), l1, l2, strip.getpixel((0, 0)), fg1, brd)
+        paste_tile(slot, letterbox_square(strip, strip.getpixel((0, 0))))
 
     atlas.save(path)
 
@@ -746,6 +746,7 @@ class MitchellShowcaseCockpit:
         self.live: list[bpy.types.Object] = []
         self.covers: list[bpy.types.Object] = []
         self.atlas_objects: set[bpy.types.Object] = set()
+        self.cards = CardRegistry()
         self.slots = ATLAS_SLOTS
 
         crinkle_alb, crinkle_nrm, crinkle_orm = surface_maps["crinkle"]
@@ -833,6 +834,33 @@ class MitchellShowcaseCockpit:
 
     def mesh(self, name: str, verts, faces, mat_key: str, smooth: bool = False, split_deg: float = 36.0):
         return mesh_object(name, verts, faces, self.group, self.mat[mat_key], smooth=smooth, split_angle_deg=split_deg)
+
+    def card(self, name: str, verts, faces, mat_key: str, facing: str = "eye", kind: str | None = None):
+        """Planar dial/placard/needle card: authored winding kept, registered for the audit.
+
+        `mesh()` runs recalc_face_normals, which flips lone planar faces arbitrarily and
+        mirrored dial art; see tools/blender/cockpit_card_audit.py.
+        """
+        obj = create_card(self.group, name, verts, faces, self.mat[mat_key])
+        if kind is None:
+            kind = ("needle" if name.startswith("Needle")
+                    else "rotor" if name in {"DirectionCard", "CompassCard"} else "card")
+        self.cards.add(obj, facing, kind)
+        return obj
+
+    def placard_uv_map(self, slot_key: str):
+        """Tile UVs for (BL, BR, TR, TL): placards sample only their aspect-true band."""
+        spec = B25_PLACARDS.get(slot_key)
+        if spec is None:
+            return ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))
+        return placard_uv_corners(spec[2])
+
+    def audit_cards(self) -> None:
+        """Fail the build on any back-facing, mirrored, upside-down or stretched card."""
+        stray = unregistered_atlas_objects(self.group, self.cards, [self.mat["dial"]])
+        if stray:
+            raise RuntimeError("atlas cards built outside card(): " + ", ".join(o.name for o in stray))
+        audit_cards(self.cards, pilot_eye_blender(CARD_AUDIT_ID), CARD_AUDIT_ID)
 
     @staticmethod
     def bevel(obj, width: float, segments: int = 2):
@@ -979,17 +1007,9 @@ class MitchellShowcaseCockpit:
 
     def badge(self, name: str, corners, key: str | None = None):
         slot_key = key or name
-        obj = self.mesh(name, corners, [(0, 1, 2, 3)], "dial")
-        desired_n = (Vector(corners[1]) - Vector(corners[0])).cross(Vector(corners[3]) - Vector(corners[0]))
-        if obj.data.polygons and obj.data.polygons[0].normal.dot(desired_n) < 0:
-            obj.data.flip_normals()
-        uv_map = ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))
-        uv = obj.data.uv_layers.new().data
-        for poly in obj.data.polygons:
-            for li in poly.loop_indices:
-                vi = obj.data.loops[li].vertex_index
-                u, v = uv_map[vi]
-                uv[li].uv = self.uv(slot_key, u, v)
+        obj = self.card(name, corners, [(0, 1, 2, 3)], "dial")
+        corner_uvs = self.placard_uv_map(slot_key)
+        set_card_uvs(obj, lambda vi: self.uv(slot_key, *corner_uvs[vi]))
         self.atlas_objects.add(obj)
         return obj
 
@@ -1028,7 +1048,7 @@ class MitchellShowcaseCockpit:
         return self.badge(key, pts)
 
     def pane(self, name: str, corners):
-        obj = self.mesh(name, corners, [(0, 1, 2, 3)], "glass")
+        obj = self.card(name, corners, [(0, 1, 2, 3)], "glass", facing="any", kind="pane")
         uv = obj.data.uv_layers.new().data
         for i, point in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
             uv[i].uv = point
@@ -1037,10 +1057,8 @@ class MitchellShowcaseCockpit:
 
     def face(self, name: str, xyz, r: float, tile: str | None = None):
         verts = self.circle(r)
-        obj = self.mesh(name, verts, [tuple(range(len(verts)))], "dial" if tile else "subpanel")
+        obj = self.card(name, verts, [tuple(range(len(verts)))], "dial" if tile else "subpanel")
         obj.location = xyz
-        if obj.data.polygons and obj.data.polygons[0].normal.y > 0:
-            obj.data.flip_normals()
         uv = obj.data.uv_layers.new().data
         for poly in obj.data.polygons:
             for li in poly.loop_indices:
@@ -1055,7 +1073,7 @@ class MitchellShowcaseCockpit:
     def needle(self, name: str, xyz, r: float, width: float = .0015):
         outline = [(-width, -.22 * r), (width, -.22 * r), (width, .54 * r),
                    (0, .93 * r), (-width, .54 * r)]
-        obj = self.mesh(name, [(x, 0, z) for x, z in outline], [tuple(range(len(outline)))], "ink")
+        obj = self.card(name, [(x, 0, z) for x, z in outline], [tuple(range(len(outline)))], "ink")
         obj.location = xyz
         self.live.append(obj)
         return obj
@@ -1217,6 +1235,7 @@ class MitchellShowcaseCockpit:
         print(f"Pilot eye nearest exterior hull: {dist * 1000.0:.2f} mm")
 
     def export(self, output: Path, ext: dict) -> None:
+        self.audit_cards()
         for obj in self.covers:
             obj.data.materials[0] = self.mat["glass"]
         self.live.append(join_cockpit_meshes("GaugeGlazing", self.covers, self.group))
@@ -2183,7 +2202,7 @@ def build_consoles(c: MitchellShowcaseCockpit, ext: dict) -> None:
     # =========================================================================
     # Fuel Cross-Feed & Hydraulic Selector Valve Manifold (Y = 2.84 .. 3.08)
     c.box("Fuel and hyd valve manifold", (-0.595, 2.960, 0.696), (.152, .220, .054), "frame", .008)
-    c.placard_console("FuelHyd", -0.595, 2.825, 0.673, 0.044, 0.138, side=-1)
+    c.placard_console("FuelHyd", -0.595, 2.825, 0.673, 0.044, 0.138, side=0)
     # Three color-coded USAAF fuel/hydraulic rotary selector valves (Main L, Cross-Feed, Main R)
     for vy, vcol, vname in (
         (3.025, "red", "Fuel selector L"),
@@ -2228,7 +2247,7 @@ def build_consoles(c: MitchellShowcaseCockpit, ext: dict) -> None:
     # Guarded Electrical Circuit-Breaker Panel (Forward Starboard Console, Y = 2.86 .. 3.08)
     c.box("Electrical breaker chassis", (0.595, 2.970, 0.696), (.148, .206, .054), "frame", .008)
     c.box("Electrical breaker Bakelite", (0.595, 2.970, 0.725), (.134, .188, .008), "black", .002)
-    c.placard_console("Overhead", 0.595, 3.068, 0.731, 0.026, 0.120, side=1)
+    c.placard_console("Overhead", 0.595, 3.068, 0.731, 0.0131, 0.120, side=0)  # same strip aspect: shares the overhead slot
     for row_i, rx in enumerate((0.556, 0.602, 0.644)):
         for col_i in range(5):
             by = 2.890 + col_i * 0.036
@@ -2250,9 +2269,7 @@ def build_consoles(c: MitchellShowcaseCockpit, ext: dict) -> None:
     n_rad = 28
     verts_rad = [(0.521, 2.748 - r_rad * math.cos(math.tau * k / n_rad),
                   0.730 + r_rad * math.sin(math.tau * k / n_rad)) for k in range(n_rad)]
-    rad_obj = c.mesh("BC-348-Q tuning dial", verts_rad, [tuple(range(n_rad))], "dial")
-    if rad_obj.data.polygons and rad_obj.data.polygons[0].normal.x > 0:
-        rad_obj.data.flip_normals()
+    rad_obj = c.card("BC-348-Q tuning dial", verts_rad, [tuple(range(n_rad))], "dial")
     uv_rad = rad_obj.data.uv_layers.new().data
     for poly in rad_obj.data.polygons:
         for li in poly.loop_indices:
