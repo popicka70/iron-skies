@@ -1395,7 +1395,15 @@ is **31 MB**.
     inset leaves a slit into the open cut. See "Fuselage closures" in
     `build_spitfire_cockpit.py`. Verify with an eye render that paints back faces
     red over a magenta sky, forward and aft, at seat 0.58/0.72/0.86 m and ±12 cm
-    head offsets: any magenta or red where skin should be is a hole.
+    head offsets: any magenta or red where skin should be is a hole. On a type
+    whose cockpit materials are double-sided (F XIVe), paint only *exterior* back
+    faces red, or cockpit back faces drown the signal. The XIVe added two more
+    traps. First, the lowest seat puts the eye below a cut-down spine crown: it
+    then sees under the deck past any bulkhead that stops short of the deck or
+    the skin, so close the whole section at the cut. Second, 13 deck points or
+    5° polar samples leave chords that sag several millimetres under a tight
+    shoulder: sample the closing plate at 1°, and let it straddle the cut.
+    See `build_spitfire_mk14_cockpit.py` §3b.
 
 ---
 

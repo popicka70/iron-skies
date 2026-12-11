@@ -632,9 +632,50 @@ head offset, or looking forward, sideways and aft. Geometry gate: 0
 authored-part defects, and every check, frame member and clearance value is
 identical to the unmodified cockpit. Matched in-game before/after captures are
 in [`spitfire-ix-closure/`](../media/cockpits/spitfire-ix-closure/). Playbook
-lesson 73. Follow-up (not changed here): the F Mk XIVe aft turtledeck leaves a
-thin band under the tailplane root through which the open `FuselageRear` cut
-shows (about 0.03 % of the aft view).
+lesson 73.
+
+### Spitfire F Mk XIVe spine closure — 2026-12-11
+
+The XIVe has the same see-through, in a smaller form. Its cockpit
+(`build_spitfire_mk14_cockpit.py`) already replaces the hidden `FuselageCenter`
+(y −0.85…+1.15 m) with a tub, a forward cowl deck and an aft spine turtledeck.
+Three gaps remained:
+
+- **Turtledeck cap:** the turtledeck was capped at sill height (z 0.642 m),
+  1.1 cm below the cut-down spine crown (0.655 m). From the default eye a band
+  under the tailplane root showed the open `FuselageRear`.
+- **Lowest seat (eye 0.58 m):** the eye is below the crown and looked between
+  the aft cockpit bulkhead (top 0.636 m) and the deck into the rear cut. The
+  same happened past the bulkhead's sides, which sit 15 mm inside the skin.
+- **Deck ends:** both decks stopped short of their cuts (8 mm at the front,
+  6 mm at the rear) at a 3.8 mm inset.
+
+Fix:
+
+- Where the exterior spine is closed (aft of y −0.70) the turtledeck follows
+  it without the cap. The open hood-well rings are unchanged.
+- Both decks gain a ring 2 mm past their cut, and their inset tapers 3.8 →
+  0.3 mm over the last 0.10 m.
+- A **rear fuselage closing bulkhead** covers the whole section at the cut,
+  0.3 mm inside the skin and straddling it (y −0.853…−0.843). It is sampled at
+  1°: at 5° its chords sagged under the tight shoulders and left slits.
+
+The cost is +4,476 triangles (81,894 → 86,370) and +404 KiB, with 0 new
+surfaces or draws.
+
+The unmodified builder reproduces the shipped GLB geometry (9,410
+`CockpitStructure` vertices, none moved by more than 0.01 mm). The exterior-only
+back-face render covers seat 0.58, 0.72 and 0.86 m, ±12 cm head offset, and
+looking aft, aft-quarter and forward: 36 views in all. Exterior see-through falls
+from **28,841 px to 0**.
+
+Geometry gate: identical before and after. The 11 defects are pre-existing on
+`main` and none is in a changed part: `HoodPane` 1,157 mm off the exterior
+canopy, the eye outside the hood volume, and 9 skin-penetration hits on hood
+shoes, sill longeron, column boot and windscreen sill fairing. They appeared
+after the 2026-12-04 zero-defect round, when the XIVe exterior was rebuilt,
+and are left for a separate fit pass (item 3). In-game before/after captures
+are in [`spitfire-ix-closure/`](../media/cockpits/spitfire-ix-closure/).
 
 ## Acceptance and verification
 
@@ -895,7 +936,11 @@ come from the sun, and the dials do not emit light.
 3. Continue fleet visual/texture work from the now-zero Spitfire geometry
    baseline; use the JSON centroids and inside-cockpit part crops rather than
    visual confidence alone for any new cockpit. Bf 109, Fw 190, P-47D,
-   Hawker and both Spitfires are closed at zero geometry defects. The P-51D is
+   Hawker and the LF IX are closed at zero geometry defects. The F XIVe was
+   closed on 2026-12-04, but since its exterior rebuild its gate reports 11
+   defects on `main` (`HoodPane` 1,157 mm off the exterior canopy, the eye
+   outside the hood volume, 9 skin penetrations). Re-check its cockpit fit
+   against the rebuilt exterior and hood node. The P-51D is
    not: after the LOD0 rebuild its gate scored 89 on `main` (66 with the hull
    config corrected on 2026-12-10, 68 after the pilot-station fix, 54 after the
    2026-12-11 polish). The 54 are: 50 `skin_penetration` hits seen only from
@@ -1108,3 +1153,8 @@ come from the sun, and the dials do not emit light.
   rear decking skin, frames and stringer, and a closing bulkhead. +7,260 triangles and 0 new draws;
   the geometry gate is identical to the unmodified cockpit (0 defects). Playbook lesson 73. Proof:
   `docs/media/cockpits/spitfire-ix-closure/`.
+- 2026-12-11 — `feature/0016-spitfire-xiv-spine-closure` — F Mk XIVe: the aft turtledeck follows the
+  closed spine crown (the sill-height cap left a 1.1 cm slit). Both decks run 2 mm past their cuts with
+  the inset tapered to 0.3 mm. A full-section rear fuselage closing bulkhead, sampled at 1°, closes the
+  low-seat and side views into the open `FuselageRear`. Exterior see-through over 36 eye/seat/look views:
+  28,841 → 0 px. The geometry gate is unchanged (11 pre-existing defects on `main`, none in changed parts).

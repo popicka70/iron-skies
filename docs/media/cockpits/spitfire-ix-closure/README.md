@@ -1,4 +1,4 @@
-# Spitfire LF Mk IX fuselage closures
+# Spitfire fuselage closures (LF Mk IX, F Mk XIVe)
 
 Sheets are 1200 px wide. Each pairs a BEFORE and an AFTER capture, both
 1280×720 air-start cockpit views (`--camera cockpit --lock-cockpit-look`)
@@ -23,3 +23,18 @@ fuselage closures — 2026-12-11".
   fills it. Wing, roundel, sill and hood glazing are unchanged.
 
 These images prove the closures; they are not a texture or paint pass.
+
+## Spitfire F Mk XIVe (`feature/0016-spitfire-xiv-spine-closure`)
+
+Same air-start and look angles. The `--seat-height 0.58` shots use the lowest
+seat, and BEFORE is the XIVe cockpit GLB on `main` at `159a0582`.
+
+- **Tail-root zoom (aft starboard, default seat):** BEFORE, a dark slit with
+  sky flecks runs under the spine crest at the tail root. That is the open
+  `FuselageRear` seen past the turtledeck, which was capped 1.1 cm below the
+  crown. AFTER, the deck meets the exterior spine with no gap.
+- **Low-seat zoom (aft starboard, seat 0.58 m):** BEFORE, sky shows under the
+  deck behind the headrest. AFTER, the rear fuselage closing bulkhead fills it.
+- **Full aft, low-seat and forward sheets:** these are otherwise unchanged; the
+  defects are a few pixels at 1280×720 and show only in the zooms. Forward is a
+  control.
