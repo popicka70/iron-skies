@@ -19,6 +19,7 @@ public static class WeatherPresetDiscovery
     public const string BuiltInManifestResPath = "res://assets/weather/presets.json";
     public const string BuiltInRootResDir = "res://assets/weather";
     public const string BuiltInPresetsResDir = "res://assets/weather/presets";
+    public const string BuiltInMonthlyPresetsResDir = "res://assets/weather/presets/monthly";
     public const string UserWeatherResDir = "user://weather";
 
     public static WeatherLoadResult Load(
@@ -36,6 +37,7 @@ public static class WeatherPresetDiscovery
 
         AppendResourceDirectoryJsonFiles(sources, BuiltInRootResDir, excludeFileName: "presets.json");
         AppendResourceDirectoryJsonFiles(sources, BuiltInPresetsResDir, excludeFileName: null);
+        AppendResourceDirectoryJsonFiles(sources, BuiltInMonthlyPresetsResDir, excludeFileName: null);
 
         string? exeWeatherDir = ResolveExecutableWeatherDirectory(executableDirOverride);
         string? userWeatherDir = ResolveUserWeatherDirectory(userWeatherDirOverride);

@@ -20,6 +20,7 @@ public static class GameSettings
     public static string PlayerLoadout { get; set; } = "";
     public static string Theatre { get; set; } = "normandy-1944";
     public static string StartLocation { get; set; } = "airfield";
+    public static int WeatherMonth { get; set; } = WeatherPresetHelper.DefaultContinentalMonth;
     public static float HudScale { get; set; } = 1.0f;
     public static bool InvertPitch { get; set; }
     public static float HotasDeadzone { get; set; } = 0.08f;
@@ -60,6 +61,8 @@ public static class GameSettings
         PlayerLoadout = (string)config.GetValue("game", "loadout", "");
         string savedTheatre = (string)config.GetValue("game", "theatre", "");
         StartLocation = (string)config.GetValue("game", "start_location", "airfield");
+        WeatherMonth = WeatherPresetHelper.ClampMonthSetting(
+            (int)config.GetValue("game", "weather_month", WeatherPresetHelper.DefaultContinentalMonth));
         Theatre = string.IsNullOrEmpty(savedTheatre)
             ? (TheatreCatalog.IsInstalled(TheatreCatalog.EuropeId)
                 ? TheatreCatalog.EuropeId
@@ -118,6 +121,7 @@ public static class GameSettings
         config.SetValue("game", "loadout", PlayerLoadout);
         config.SetValue("game", "theatre", Theatre);
         config.SetValue("game", "start_location", StartLocation);
+        config.SetValue("game", "weather_month", WeatherPresetHelper.ClampMonthSetting(WeatherMonth));
         config.SetValue("game", "hud_scale", HudScale);
         config.SetValue("game", "invert_pitch", InvertPitch);
         config.SetValue("game", "hotas_deadzone", HotasDeadzone);
@@ -255,6 +259,15 @@ public static class GameSettings
             else if (arg == "--no-glass-refraction")
             {
                 ArmoredGlassRefractionEnabled = false;
+            }
+            else if (arg == "--launcher-theatre" && i + 1 < args.Length)
+            {
+                Theatre = args[++i].Trim();
+            }
+            else if (arg == "--weather-month" && i + 1 < args.Length
+                     && int.TryParse(args[++i], NumberStyles.Integer, CultureInfo.InvariantCulture, out int wm))
+            {
+                WeatherMonth = WeatherPresetHelper.ClampMonthSetting(wm);
             }
         }
     }

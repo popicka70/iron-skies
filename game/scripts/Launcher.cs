@@ -10,6 +10,7 @@ using IronSkies.FlightModel.Control;
 using IronSkies.FlightModel.Mission;
 using IronSkies.FlightModel.Net;
 using IronSkies.Game.Net;
+using IronSkies.Game.UI;
 using IronSkies.Game.World;
 
 namespace IronSkies.Game;
@@ -29,22 +30,37 @@ public sealed partial class Launcher : Control
     private Control _settingsOverlay = null!;
     private Control _missionsOverlay = null!;
     private Control _singleOverlay = null!;
+    private PanelContainer _singlePanel = null!;
     private Label _singleStatus = null!;
     private OptionButton _singleAircraftOption = null!;
     private OptionButton _singleLoadoutOption = null!;
+    private Label _singleTheatreLabel = null!;
+    private OptionButton _singleTheatreOption = null!;
+    private Control _singleMonthBox = null!;
+    private Label _singleMonthLabel = null!;
+    private OptionButton _singleMonthOption = null!;
     private OptionButton _singleWeatherOption = null!;
     private OptionButton _singleTimeOption = null!;
     private SpinBox _singleTimeSpin = null!;
     private Label _singleWeatherSummary = null!;
+    private Control _singleWeatherMapPane = null!;
+    private Label _singleWeatherMapHeader = null!;
+    private WeatherMapPreview _singleWeatherMapPreview = null!;
     private Label _singleScenarioLabel = null!;
     private OptionButton _singleScenarioOption = null!;
     private Label _singleAlternativeLabel = null!;
     private OptionButton _singleAlternativeOption = null!;
     private Label _singleScenarioSummary = null!;
+    private OptionButton _hostMonthOption = null!;
     private OptionButton _hostWeatherOption = null!;
+    private Button _hostWeatherMapButton = null!;
+    private PanelContainer _hostWeatherMapPanel = null!;
+    private Label _hostWeatherMapHeader = null!;
+    private WeatherMapPreview _hostWeatherMapPreview = null!;
     private WeatherLoadResult? _weatherLoadResult;
     private string _selectedWeather = "calm";
     private string _selectedHostWeather = "calm";
+    private int _selectedWeatherMonth = WeatherPresetHelper.DefaultContinentalMonth;
     private double _selectedTimeOfDayHours = TimeOfDayModel.DefaultUtcHours;
     private string _selectedScenarioId = SingleMissionScenarioModel.DefaultKey;
     private bool _syncingWeatherPickers;
@@ -322,6 +338,7 @@ public sealed partial class Launcher : Control
             return;
         }
 
+        _selectedWeatherMonth = WeatherPresetHelper.ClampMonthSetting(GameSettings.WeatherMonth);
         string initialWeather = ReadOption("--weather") ?? LaunchConfig.Weather;
         if (!string.IsNullOrWhiteSpace(initialWeather))
         {
@@ -386,6 +403,8 @@ public sealed partial class Launcher : Control
                 _singleSearch.Text = reviewSearch;
                 OnSingleSearchChanged(reviewSearch);
             }
+
+            ApplyWeatherMapCliReviewOptions();
         }
 
         // --loading-shot <png>: capture the loading screen as a region load shows it (review).
@@ -537,6 +556,22 @@ public sealed partial class Launcher : Control
         _mainHostWeatherLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
         hostWeatherRow.AddChild(_mainHostWeatherLabel);
 
+        _hostMonthOption = new OptionButton
+        {
+            CustomMinimumSize = new Vector2(108.0f, 28.0f),
+        };
+        RegisterFontScale(_hostMonthOption, 13);
+        _hostMonthOption.ItemSelected += index =>
+        {
+            if (_syncingWeatherPickers)
+            {
+                return;
+            }
+
+            SelectWeatherMonth(_hostMonthOption.GetItemMetadata((int)index).AsInt32());
+        };
+        hostWeatherRow.AddChild(_hostMonthOption);
+
         _hostWeatherOption = new OptionButton
         {
             CustomMinimumSize = new Vector2(0.0f, 28.0f),
@@ -552,8 +587,29 @@ public sealed partial class Launcher : Control
 
             _selectedHostWeather = _hostWeatherOption.GetItemMetadata((int)index).AsString();
             UpdateWeatherOptionTooltip(_hostWeatherOption, _selectedHostWeather);
+            RefreshHostWeatherMapPreview();
         };
         hostWeatherRow.AddChild(_hostWeatherOption);
+
+        _hostWeatherMapButton = new Button
+        {
+            Text = LocalizationService.Tr("weather.map.toggle_button"),
+            ToggleMode = true,
+            CustomMinimumSize = new Vector2(62.0f, 28.0f),
+        };
+        RegisterFontScale(_hostWeatherMapButton, 13);
+        _hostWeatherMapButton.Toggled += pressed =>
+        {
+            if (_hostWeatherMapPanel is not null)
+            {
+                _hostWeatherMapPanel.Visible = pressed && WeatherPresetHelper.IsContinentalTheatre(GameSettings.Theatre);
+                if (_hostWeatherMapPanel.Visible)
+                {
+                    RefreshHostWeatherMapPreview();
+                }
+            }
+        };
+        hostWeatherRow.AddChild(_hostWeatherMapButton);
 
         _mainLanLabel = new Label
         {
@@ -712,6 +768,7 @@ public sealed partial class Launcher : Control
         _port.FocusNeighborTop = _mainScanButton.GetPath();
         _port.FocusNeighborBottom = _password.GetPath();
 
+        BuildHostWeatherMapPanel();
         BuildSettingsOverlay();
         BuildMissionsOverlay();
         BuildSinglePlayerOverlay();
@@ -722,16 +779,54 @@ public sealed partial class Launcher : Control
         ApplyAccessibilityTheme();
     }
 
+    private void BuildHostWeatherMapPanel()
+    {
+        _hostWeatherMapPanel = new PanelContainer
+        {
+            AnchorLeft = 1.0f,
+            AnchorRight = 1.0f,
+            AnchorTop = 0.5f,
+            AnchorBottom = 0.5f,
+            OffsetLeft = -428.0f,
+            OffsetRight = -16.0f,
+            OffsetTop = -205.0f,
+            OffsetBottom = 205.0f,
+            Visible = false,
+        };
+        _overlayPanels.Add(_hostWeatherMapPanel);
+        AddChild(_hostWeatherMapPanel);
+
+        var vbox = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        vbox.AddThemeConstantOverride("separation", 4);
+        _hostWeatherMapPanel.AddChild(vbox);
+
+        _hostWeatherMapHeader = new Label
+        {
+            Text = LocalizationService.Tr("weather.map.host_header"),
+            HorizontalAlignment = HorizontalAlignment.Center,
+        };
+        _hostWeatherMapHeader.AddThemeFontSizeOverride("font_size", 12);
+        _hostWeatherMapHeader.AddThemeColorOverride("font_color", new Color(0.68f, 0.84f, 0.90f));
+        vbox.AddChild(_hostWeatherMapHeader);
+
+        _hostWeatherMapPreview = new WeatherMapPreview
+        {
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+        };
+        vbox.AddChild(_hostWeatherMapPreview);
+    }
+
     private void BuildSinglePlayerOverlay()
     {
         _singleOverlay = BuildOverlay();
-        var panel = (PanelContainer)_singleOverlay.GetChild(1);
-        panel.OffsetLeft = -470.0f;
-        panel.OffsetRight = 470.0f;
-        panel.OffsetTop = -345.0f;
-        panel.OffsetBottom = 345.0f;
-        var content = (VBoxContainer)panel.GetChild(0);
-        content.AddThemeConstantOverride("separation", 6);
+        _singlePanel = (PanelContainer)_singleOverlay.GetChild(1);
+        _singlePanel.OffsetLeft = -470.0f;
+        _singlePanel.OffsetRight = 470.0f;
+        _singlePanel.OffsetTop = -345.0f;
+        _singlePanel.OffsetBottom = 345.0f;
+        var content = (VBoxContainer)_singlePanel.GetChild(0);
+        content.AddThemeConstantOverride("separation", 5);
 
         _singleTitleLabel = new Label
         {
@@ -796,12 +891,59 @@ public sealed partial class Launcher : Control
         };
         loadoutBox.AddChild(_singleLoadoutOption);
 
-        // Weather preset + Time-of-Day picker + human-readable condition summary.
+        var theatreBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        theatreBox.AddThemeConstantOverride("separation", 2);
+        aircraftRow.AddChild(theatreBox);
+        _singleTheatreLabel = new Label { Text = LocalizationService.Tr("settings.theatre") };
+        _singleTheatreLabel.AddThemeFontSizeOverride("font_size", 12);
+        _singleTheatreLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
+        theatreBox.AddChild(_singleTheatreLabel);
+        _singleTheatreOption = new OptionButton
+        {
+            CustomMinimumSize = new Vector2(0.0f, 30.0f),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        PopulateTheatreOptionControl(_singleTheatreOption);
+        _singleTheatreOption.ItemSelected += index =>
+        {
+            if (_syncingSettings)
+            {
+                return;
+            }
+
+            SelectTheatre(_singleTheatreOption.GetItemMetadata((int)index).AsString());
+        };
+        theatreBox.AddChild(_singleTheatreOption);
+
+        // Month (Europe only) + Weather preset + Time-of-Day picker + condition summary.
         var weatherRow = new HBoxContainer();
-        weatherRow.AddThemeConstantOverride("separation", 12);
+        weatherRow.AddThemeConstantOverride("separation", 10);
         content.AddChild(weatherRow);
 
-        var weatherBox = new VBoxContainer { CustomMinimumSize = new Vector2(205.0f, 0.0f) };
+        var monthBox = new VBoxContainer { CustomMinimumSize = new Vector2(132.0f, 0.0f) };
+        monthBox.AddThemeConstantOverride("separation", 2);
+        weatherRow.AddChild(monthBox);
+        _singleMonthBox = monthBox;
+        _singleMonthLabel = new Label { Text = LocalizationService.Tr("single.weather_month") };
+        _singleMonthLabel.AddThemeFontSizeOverride("font_size", 12);
+        _singleMonthLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
+        monthBox.AddChild(_singleMonthLabel);
+        _singleMonthOption = new OptionButton
+        {
+            CustomMinimumSize = new Vector2(132.0f, 30.0f),
+        };
+        _singleMonthOption.ItemSelected += index =>
+        {
+            if (_syncingWeatherPickers)
+            {
+                return;
+            }
+
+            SelectWeatherMonth(_singleMonthOption.GetItemMetadata((int)index).AsInt32());
+        };
+        monthBox.AddChild(_singleMonthOption);
+
+        var weatherBox = new VBoxContainer { CustomMinimumSize = new Vector2(248.0f, 0.0f) };
         weatherBox.AddThemeConstantOverride("separation", 2);
         weatherRow.AddChild(weatherBox);
         _singleWeatherLabel = new Label { Text = LocalizationService.Tr("single.weather") };
@@ -810,7 +952,7 @@ public sealed partial class Launcher : Control
         weatherBox.AddChild(_singleWeatherLabel);
         _singleWeatherOption = new OptionButton
         {
-            CustomMinimumSize = new Vector2(205.0f, 30.0f),
+            CustomMinimumSize = new Vector2(248.0f, 30.0f),
         };
         _singleWeatherOption.ItemSelected += index =>
         {
@@ -902,10 +1044,27 @@ public sealed partial class Launcher : Control
         _singleWeatherSummary.AddThemeColorOverride("font_color", new Color(0.75f, 0.84f, 0.76f));
         weatherSummaryBox.AddChild(_singleWeatherSummary);
 
+        // Main body split: left = Scenario + Locations, right = Continental Weather Map (europe-1944 only).
+        var bodySplit = new HBoxContainer
+        {
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+        };
+        bodySplit.AddThemeConstantOverride("separation", 12);
+        content.AddChild(bodySplit);
+
+        var leftColumn = new VBoxContainer
+        {
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+        };
+        leftColumn.AddThemeConstantOverride("separation", 5);
+        bodySplit.AddChild(leftColumn);
+
         // Scenario selector + curated airfield/region preset picker + 1-line summary.
         var scenarioRow = new HBoxContainer();
         scenarioRow.AddThemeConstantOverride("separation", 12);
-        content.AddChild(scenarioRow);
+        leftColumn.AddChild(scenarioRow);
 
         var scenarioBox = new VBoxContainer { CustomMinimumSize = new Vector2(265.0f, 0.0f) };
         scenarioBox.AddThemeConstantOverride("separation", 2);
@@ -961,12 +1120,12 @@ public sealed partial class Launcher : Control
         };
         _singleScenarioSummary.AddThemeFontSizeOverride("font_size", 12);
         _singleScenarioSummary.AddThemeColorOverride("font_color", new Color(0.76f, 0.86f, 0.78f));
-        content.AddChild(_singleScenarioSummary);
+        leftColumn.AddChild(_singleScenarioSummary);
 
         // Cross-country search bar.
         var searchRow = new HBoxContainer();
         searchRow.AddThemeConstantOverride("separation", 6);
-        content.AddChild(searchRow);
+        leftColumn.AddChild(searchRow);
         _singleSearch = new LineEdit
         {
             PlaceholderText = LocalizationService.Tr("single.search_placeholder"),
@@ -996,11 +1155,11 @@ public sealed partial class Launcher : Control
             CustomMinimumSize = new Vector2(0.0f, 210.0f),
         };
         split.AddThemeConstantOverride("separation", 10);
-        content.AddChild(split);
+        leftColumn.AddChild(split);
 
         var countryPane = new VBoxContainer
         {
-            CustomMinimumSize = new Vector2(235.0f, 0.0f),
+            CustomMinimumSize = new Vector2(190.0f, 0.0f),
             SizeFlagsVertical = SizeFlags.ExpandFill,
         };
         countryPane.AddThemeConstantOverride("separation", 4);
@@ -1065,7 +1224,34 @@ public sealed partial class Launcher : Control
         };
         _locationDetail.AddThemeFontSizeOverride("font_size", 12);
         _locationDetail.AddThemeColorOverride("font_color", new Color(0.75f, 0.84f, 0.76f));
-        content.AddChild(_locationDetail);
+        leftColumn.AddChild(_locationDetail);
+
+        // Right column: Windy-style interactive continental weather map (europe-1944 only).
+        var weatherMapPane = new VBoxContainer
+        {
+            CustomMinimumSize = new Vector2(490.0f, 0.0f),
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+            Visible = false,
+        };
+        weatherMapPane.AddThemeConstantOverride("separation", 4);
+        bodySplit.AddChild(weatherMapPane);
+        _singleWeatherMapPane = weatherMapPane;
+
+        _singleWeatherMapHeader = new Label
+        {
+            Text = LocalizationService.Tr("weather.map.header"),
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        _singleWeatherMapHeader.AddThemeFontSizeOverride("font_size", 12);
+        _singleWeatherMapHeader.AddThemeColorOverride("font_color", new Color(0.66f, 0.84f, 0.90f));
+        weatherMapPane.AddChild(_singleWeatherMapHeader);
+
+        _singleWeatherMapPreview = new WeatherMapPreview
+        {
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+        };
+        weatherMapPane.AddChild(_singleWeatherMapPreview);
 
         _singleStatus = new Label
         {
@@ -1130,8 +1316,8 @@ public sealed partial class Launcher : Control
         _singleFlyButton.Pressed += () => StartSinglePlayer(_selectedStartId);
         actions.AddChild(_singleFlyButton);
 
-        UiAccessibility.WireHorizontalChain(new Control[] { _singleAircraftOption, _singleLoadoutOption });
-        UiAccessibility.WireHorizontalChain(new Control[] { _singleWeatherOption, _singleTimeOption, _singleTimeSpin });
+        UiAccessibility.WireHorizontalChain(new Control[] { _singleAircraftOption, _singleLoadoutOption, _singleTheatreOption });
+        UiAccessibility.WireHorizontalChain(new Control[] { _singleMonthOption, _singleWeatherOption, _singleTimeOption, _singleTimeSpin });
         UiAccessibility.WireHorizontalChain(new Control[] { _singleScenarioOption, _singleAlternativeOption });
         UiAccessibility.WireHorizontalChain(new Control[] { _singleSearch, _singleSearchClear });
         UiAccessibility.WireHorizontalChain(new Control[] { _countryList, _locationList });
@@ -1475,6 +1661,7 @@ public sealed partial class Launcher : Control
         _locationDetail.Text =
             $"{entry.Label} · {entry.Country} · {Math.Abs(entry.Latitude):F2}°{latDir}, " +
             $"{Math.Abs(entry.Longitude):F2}°{lonDir} · {altText} · {modeText}";
+        _singleWeatherMapPreview?.SetSpawnLocation(entry.Latitude, entry.Longitude, entry.Label);
         _locationDetail.AddThemeColorOverride(
             "font_color",
             entry.GlobeOnly
@@ -1770,6 +1957,16 @@ public sealed partial class Launcher : Control
         _singleSearch.Text = "";
         _singleSearchClear.Visible = false;
         _singleCountryPane.Visible = true;
+
+        _syncingSettings = true;
+        try
+        {
+            PopulateTheatreOptions();
+        }
+        finally
+        {
+            _syncingSettings = false;
+        }
 
         RefreshWeatherPresets();
         SyncSingleTimePicker();
@@ -3602,10 +3799,7 @@ public sealed partial class Launcher : Control
         _theatreOption.ItemSelected += index =>
         {
             if (_syncingSettings) return;
-            GameSettings.Theatre =
-                _theatreOption.GetItemMetadata((int)index).AsString();
-            GameSettings.Save();
-            RefreshTheatreStatus();
+            SelectTheatre(_theatreOption.GetItemMetadata((int)index).AsString());
         };
         content.AddChild(_theatreOption);
 
@@ -4023,30 +4217,70 @@ public sealed partial class Launcher : Control
 
     private void PopulateTheatreOptions()
     {
-        if (_theatreOption is null)
+        PopulateTheatreOptionControl(_theatreOption);
+        PopulateTheatreOptionControl(_singleTheatreOption);
+    }
+
+    private static void PopulateTheatreOptionControl(OptionButton? option)
+    {
+        if (option is null)
         {
             return;
         }
 
-        _theatreOption.Clear();
+        option.Clear();
         int selectedTheatre = 0;
         for (int i = 0; i < TheatreCatalog.All.Length; i++)
         {
             TheatreCatalog.Entry entry = TheatreCatalog.All[i];
             bool installed = TheatreCatalog.IsInstalled(entry.Id);
             string displayName = LocalizedTheatreName(entry.Id);
-            _theatreOption.AddItem(
+            option.AddItem(
                 installed
                     ? displayName
                     : LocalizationService.Tr("settings.theatre_not_installed", displayName));
-            _theatreOption.SetItemMetadata(i, entry.Id);
+            option.SetItemMetadata(i, entry.Id);
             if (entry.Id == GameSettings.Theatre)
             {
                 selectedTheatre = i;
             }
         }
 
-        _theatreOption.Selected = selectedTheatre;
+        option.Selected = selectedTheatre;
+    }
+
+    private void SelectTheatre(string theatreId)
+    {
+        if (string.IsNullOrWhiteSpace(theatreId))
+        {
+            return;
+        }
+
+        GameSettings.Theatre = theatreId;
+        GameSettings.Save();
+        _syncingSettings = true;
+        try
+        {
+            PopulateTheatreOptions();
+        }
+        finally
+        {
+            _syncingSettings = false;
+        }
+
+        RefreshTheatreStatus();
+        RefreshWeatherPresets();
+        UpdateLocationDetail(TheatreCatalog.FindStartLocation(_selectedStartId));
+        RefreshSinglePlayerSummary();
+    }
+
+    private void SelectWeatherMonth(int month)
+    {
+        _selectedWeatherMonth = WeatherPresetHelper.ClampMonthSetting(month);
+        GameSettings.WeatherMonth = _selectedWeatherMonth;
+        GameSettings.Save();
+        RefreshWeatherPresets();
+        RefreshSinglePlayerSummary();
     }
 
     private void PopulateColorVisionOptions()
@@ -4138,7 +4372,14 @@ public sealed partial class Launcher : Control
             if (_singleTitleLabel is not null) _singleTitleLabel.Text = LocalizationService.Tr("single.title");
             if (_singleAircraftLabel is not null) _singleAircraftLabel.Text = LocalizationService.Tr("single.aircraft");
             if (_singleLoadoutLabel is not null) _singleLoadoutLabel.Text = LocalizationService.Tr("single.loadout");
+            if (_singleTheatreLabel is not null) _singleTheatreLabel.Text = LocalizationService.Tr("settings.theatre");
+            if (_singleMonthLabel is not null) _singleMonthLabel.Text = LocalizationService.Tr("single.weather_month");
             if (_singleWeatherLabel is not null) _singleWeatherLabel.Text = LocalizationService.Tr("single.weather");
+            if (_singleWeatherMapHeader is not null) _singleWeatherMapHeader.Text = LocalizationService.Tr("weather.map.header");
+            if (_hostWeatherMapHeader is not null) _hostWeatherMapHeader.Text = LocalizationService.Tr("weather.map.host_header");
+            if (_hostWeatherMapButton is not null) _hostWeatherMapButton.Text = LocalizationService.Tr("weather.map.toggle_button");
+            _singleWeatherMapPreview?.ApplyLocalizedTexts();
+            _hostWeatherMapPreview?.ApplyLocalizedTexts();
             if (_singleTimeLabel is not null) _singleTimeLabel.Text = LocalizationService.Tr("single.time_of_day");
             if (_singleTimeOption is not null)
             {
@@ -4354,7 +4595,7 @@ public sealed partial class Launcher : Control
         switch (_navigation.Current)
         {
             case LauncherScreen.MainMenu:
-                RefreshWeatherPresets();
+                        RefreshWeatherPresets();
                 Control mainTarget = previous switch
                 {
                     LauncherScreen.SinglePlayer => _mainSingleButton,
@@ -4365,7 +4606,7 @@ public sealed partial class Launcher : Control
                 mainTarget.CallDeferred(Control.MethodName.GrabFocus);
                 break;
             case LauncherScreen.SinglePlayer:
-                RefreshWeatherPresets();
+                        RefreshWeatherPresets();
                 RefreshSinglePlayerSummary();
                 _singleOverlay.Visible = true;
                 Control spTarget = returning && previous == LauncherScreen.Settings
@@ -4935,34 +5176,126 @@ public sealed partial class Launcher : Control
     {
         _weatherLoadResult = WeatherPresetDiscovery.Load();
         WeatherLibrary library = _weatherLoadResult.Library;
+        string activeTheatre = GameSettings.Theatre;
+        bool isContinental = WeatherPresetHelper.IsContinentalTheatre(activeTheatre);
+        int? activeMonth = isContinental && _selectedWeatherMonth >= 1 && _selectedWeatherMonth <= 12
+            ? _selectedWeatherMonth
+            : null;
 
-        if (!library.TryResolve(_selectedWeather, out _))
-        {
-            _selectedWeather = library.Default.Name;
-        }
+        WeatherPreset[] visiblePresets = WeatherPresetHelper.FilterForTheatre(
+            library.Presets,
+            activeTheatre,
+            activeMonth);
 
-        if (!library.TryResolve(_selectedHostWeather, out _))
-        {
-            _selectedHostWeather = library.Default.Name;
-        }
+        WeatherPreset resolvedSingle = WeatherPresetHelper.ResolveValidForTheatre(
+            library.Presets,
+            activeTheatre,
+            activeMonth,
+            _selectedWeather);
+        _selectedWeather = resolvedSingle.Name;
+        LaunchConfig.Weather = _selectedWeather;
+
+        WeatherPreset resolvedHost = WeatherPresetHelper.ResolveValidForTheatre(
+            library.Presets,
+            activeTheatre,
+            activeMonth,
+            _selectedHostWeather);
+        _selectedHostWeather = resolvedHost.Name;
 
         _syncingWeatherPickers = true;
         try
         {
-            PopulateWeatherOption(_singleWeatherOption, _weatherLoadResult, _selectedWeather);
-            PopulateWeatherOption(_hostWeatherOption, _weatherLoadResult, _selectedHostWeather);
+            PopulateMonthOption(_singleMonthOption, _selectedWeatherMonth);
+            PopulateMonthOption(_hostMonthOption, _selectedWeatherMonth);
+            PopulateWeatherOption(_singleWeatherOption, visiblePresets, _weatherLoadResult, _selectedWeather);
+            PopulateWeatherOption(_hostWeatherOption, visiblePresets, _weatherLoadResult, _selectedHostWeather);
         }
         finally
         {
             _syncingWeatherPickers = false;
         }
 
+        UpdateContinentalWeatherModeUi(isContinental);
         RefreshSingleWeatherSummary();
         UpdateWeatherOptionTooltip(_hostWeatherOption, _selectedHostWeather);
+        RefreshHostWeatherMapPreview();
+    }
+
+    private void UpdateContinentalWeatherModeUi(bool isContinental)
+    {
+        if (_singleMonthBox is not null)
+        {
+            _singleMonthBox.Visible = isContinental;
+        }
+
+        if (_singleWeatherMapPane is not null)
+        {
+            _singleWeatherMapPane.Visible = isContinental;
+        }
+
+        if (_singlePanel is not null)
+        {
+            float halfW = isContinental ? 610.0f : 470.0f;
+            _singlePanel.OffsetLeft = -halfW;
+            _singlePanel.OffsetRight = halfW;
+        }
+
+        if (_hostMonthOption is not null)
+        {
+            _hostMonthOption.Visible = isContinental;
+        }
+
+        if (_hostWeatherMapButton is not null)
+        {
+            _hostWeatherMapButton.Visible = isContinental;
+            if (!isContinental)
+            {
+                _hostWeatherMapButton.SetPressedNoSignal(false);
+            }
+        }
+
+        if (_hostWeatherMapPanel is not null && !isContinental)
+        {
+            _hostWeatherMapPanel.Visible = false;
+        }
+    }
+
+    private static void PopulateMonthOption(OptionButton? option, int selectedMonth)
+    {
+        if (option is null)
+        {
+            return;
+        }
+
+        option.Clear();
+        int selectedIndex = 0;
+        for (int m = 0; m <= 12; m++)
+        {
+            string label = LocalizedMonthName(m);
+            option.AddItem(label);
+            option.SetItemMetadata(m, m);
+            if (m == selectedMonth)
+            {
+                selectedIndex = m;
+            }
+        }
+
+        option.Selected = selectedIndex;
+    }
+
+    private static string LocalizedMonthName(int month)
+    {
+        string key = month is >= 1 and <= 12
+            ? $"weather.month.{month:D2}"
+            : "weather.month.all";
+        return LocalizationService.Catalog.ContainsKey(key)
+            ? LocalizationService.Tr(key)
+            : WeatherPresetHelper.MonthEnglishName(month);
     }
 
     private static void PopulateWeatherOption(
         OptionButton? option,
+        IReadOnlyList<WeatherPreset> presets,
         WeatherLoadResult loadResult,
         string selectedName)
     {
@@ -4972,7 +5305,6 @@ public sealed partial class Launcher : Control
         }
 
         option.Clear();
-        IReadOnlyList<WeatherPreset> presets = loadResult.Library.Presets;
         int selectedIndex = 0;
         for (int i = 0; i < presets.Count; i++)
         {
@@ -5007,6 +5339,63 @@ public sealed partial class Launcher : Control
 
         _singleWeatherSummary.Text = FormatLocalizedWeatherSummary(preset);
         UpdateWeatherOptionTooltip(_singleWeatherOption, preset.Name);
+        if (_singleWeatherMapPreview is not null && WeatherPresetHelper.IsContinentalTheatre(GameSettings.Theatre))
+        {
+            _singleWeatherMapPreview.SetPreset(preset);
+        }
+    }
+
+    private void RefreshHostWeatherMapPreview()
+    {
+        if (_hostWeatherMapPreview is null || _weatherLoadResult is null)
+        {
+            return;
+        }
+
+        if (!WeatherPresetHelper.IsContinentalTheatre(GameSettings.Theatre))
+        {
+            return;
+        }
+
+        if (!_weatherLoadResult.Library.TryResolve(_selectedHostWeather, out WeatherPreset preset))
+        {
+            preset = _weatherLoadResult.Library.Default;
+        }
+
+        _hostWeatherMapPreview.SetPreset(preset);
+    }
+
+    private void ApplyWeatherMapCliReviewOptions()
+    {
+        if (_singleWeatherMapPreview is null)
+        {
+            return;
+        }
+
+        string? layerArg = ReadOption("--weather-layer");
+        if (!string.IsNullOrWhiteSpace(layerArg))
+        {
+            WeatherMapLayer layer = layerArg.Trim().ToLowerInvariant() switch
+            {
+                "clouds" or "cloud" => WeatherMapLayer.Clouds,
+                "wind" => WeatherMapLayer.Wind,
+                "temp" or "temperature" => WeatherMapLayer.Temperature,
+                _ => WeatherMapLayer.Radar,
+            };
+            _singleWeatherMapPreview.SetLayer(layer);
+        }
+
+        string? hoverArg = ReadOption("--weather-hover");
+        if (!string.IsNullOrWhiteSpace(hoverArg))
+        {
+            string[] parts = hoverArg.Split(',');
+            if (parts.Length == 2
+                && double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out double lat)
+                && double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double lon))
+            {
+                _singleWeatherMapPreview.SetPinnedProbe(lat, lon);
+            }
+        }
     }
 
     private void UpdateWeatherOptionTooltip(OptionButton? option, string presetName)

@@ -15,6 +15,167 @@ namespace IronSkies.Game.World;
 /// </summary>
 public static class WeatherPresetHelper
 {
+    public const string EuropeTheatreId = "europe-1944";
+    public const int DefaultContinentalMonth = 6; // June (1944)
+
+    public static bool IsContinentalTheatre(string? theatreId) =>
+        string.Equals(theatreId?.Trim(), EuropeTheatreId, StringComparison.OrdinalIgnoreCase);
+
+    public static bool IsContinentalPreset(WeatherPreset preset)
+    {
+        ArgumentNullException.ThrowIfNull(preset);
+        return preset.Scope == WeatherPresetScope.Continental
+            || (preset.Scope == WeatherPresetScope.Any && preset.HasRegions);
+    }
+
+    public static bool IsLocalPreset(WeatherPreset preset)
+    {
+        ArgumentNullException.ThrowIfNull(preset);
+        return preset.Scope == WeatherPresetScope.Local
+            || (preset.Scope == WeatherPresetScope.Any && !preset.HasRegions);
+    }
+
+    /// <summary>
+    /// Filters discovered weather presets for the selected theatre and optional month
+    /// (<see langword="null"/> or <c>0</c> = All Months, <c>1..12</c> = Jan..Dec).
+    /// On <c>europe-1944</c>, exposes continental synoptic weather maps (filtered by month when set).
+    /// On smaller local theatres (<c>normandy-1944</c>, <c>france-northwest-1944</c>), exposes
+    /// only uniform/local presets so the UI stays simple and uncluttered.
+    /// </summary>
+    public static WeatherPreset[] FilterForTheatre(
+        IReadOnlyList<WeatherPreset> presets,
+        string? theatreId,
+        int? month = null)
+    {
+        ArgumentNullException.ThrowIfNull(presets);
+        if (presets.Count == 0)
+        {
+            return Array.Empty<WeatherPreset>();
+        }
+
+        if (!IsContinentalTheatre(theatreId))
+        {
+            var local = new List<WeatherPreset>(presets.Count);
+            for (int i = 0; i < presets.Count; i++)
+            {
+                if (IsLocalPreset(presets[i]))
+                {
+                    local.Add(presets[i]);
+                }
+            }
+
+            if (local.Count == 0)
+            {
+                local.Add(presets[0]);
+            }
+
+            return local.ToArray();
+        }
+
+        int? normalizedMonth = month is int m && m >= 1 && m <= 12 ? m : null;
+        var continental = new List<WeatherPreset>(presets.Count);
+        for (int i = 0; i < presets.Count; i++)
+        {
+            WeatherPreset p = presets[i];
+            if (!IsContinentalPreset(p))
+            {
+                continue;
+            }
+
+            if (normalizedMonth is int targetMonth)
+            {
+                if (p.Month == targetMonth)
+                {
+                    continental.Add(p);
+                }
+            }
+            else
+            {
+                continental.Add(p);
+            }
+        }
+
+        if (continental.Count == 0 && normalizedMonth is not null)
+        {
+            // Fallback to all continental presets if a specific month has none loaded.
+            for (int i = 0; i < presets.Count; i++)
+            {
+                if (IsContinentalPreset(presets[i]))
+                {
+                    continental.Add(presets[i]);
+                }
+            }
+        }
+
+        if (continental.Count == 0)
+        {
+            continental.Add(presets[0]);
+        }
+
+        continental.Sort(static (a, b) =>
+        {
+            int ma = a.Month ?? 99;
+            int mb = b.Month ?? 99;
+            int cmp = ma.CompareTo(mb);
+            return cmp != 0 ? cmp : StringComparer.Ordinal.Compare(a.Name, b.Name);
+        });
+
+        return continental.ToArray();
+    }
+
+    public static WeatherPreset ResolveValidForTheatre(
+        IReadOnlyList<WeatherPreset> presets,
+        string? theatreId,
+        int? month,
+        string? preferredPresetName)
+    {
+        WeatherPreset[] filtered = FilterForTheatre(presets, theatreId, month);
+        if (!string.IsNullOrWhiteSpace(preferredPresetName))
+        {
+            for (int i = 0; i < filtered.Length; i++)
+            {
+                if (string.Equals(filtered[i].Name, preferredPresetName, StringComparison.Ordinal))
+                {
+                    return filtered[i];
+                }
+            }
+        }
+
+        if (!IsContinentalTheatre(theatreId))
+        {
+            for (int i = 0; i < filtered.Length; i++)
+            {
+                if (string.Equals(filtered[i].Name, "calm", StringComparison.Ordinal))
+                {
+                    return filtered[i];
+                }
+            }
+        }
+
+        return filtered[0];
+    }
+
+    public static int ClampMonthSetting(int month) =>
+        month >= 0 && month <= 12 ? month : DefaultContinentalMonth;
+
+    public static string MonthEnglishName(int month) => month switch
+    {
+        0 => "All Months",
+        1 => "January",
+        2 => "February",
+        3 => "March",
+        4 => "April",
+        5 => "May",
+        6 => "June",
+        7 => "July",
+        8 => "August",
+        9 => "September",
+        10 => "October",
+        11 => "November",
+        12 => "December",
+        _ => "All Months",
+    };
+
     public static string FormatSummary(WeatherPreset preset)
     {
         ArgumentNullException.ThrowIfNull(preset);
@@ -200,7 +361,9 @@ public static class WeatherPresetHelper
             preset.ExplicitPrecipitationKind,
             preset.PrecipitationIntensity,
             preset.ThunderstormActivity,
-            regions);
+            regions,
+            preset.Month,
+            preset.Scope);
     }
 
     public static void AppendExternalDirectories(

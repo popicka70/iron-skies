@@ -345,6 +345,7 @@ public static class WeatherPresetLoader
                 return false;
             }
 
+            int? documentVersion = null;
             if (TryGetPropertyIgnoreCase(root, "version", out JsonElement versionElem))
             {
                 if (versionElem.ValueKind != JsonValueKind.Number
@@ -358,6 +359,8 @@ public static class WeatherPresetLoader
                         $"Unsupported weather schema version (expected {MinSupportedVersion}..{MaxSupportedVersion})."));
                     return false;
                 }
+
+                documentVersion = version;
             }
 
             bool hasPresetsProperty = TryGetPropertyIgnoreCase(root, "presets", out JsonElement presetsElem);
@@ -409,7 +412,7 @@ public static class WeatherPresetLoader
                         continue;
                     }
 
-                    if (!TryBuildPreset(dto, sourceName, $"preset #{i}", out WeatherPreset? preset, diagnostics))
+                    if (!TryBuildPreset(dto, documentVersion, sourceName, $"preset #{i}", out WeatherPreset? preset, diagnostics))
                     {
                         continue;
                     }
@@ -447,7 +450,7 @@ public static class WeatherPresetLoader
                 }
 
                 if (presetDto is null
-                    || !TryBuildPreset(presetDto, sourceName, "root preset", out WeatherPreset? single, diagnostics))
+                    || !TryBuildPreset(presetDto, documentVersion, sourceName, "root preset", out WeatherPreset? single, diagnostics))
                 {
                     return false;
                 }
@@ -532,6 +535,7 @@ public static class WeatherPresetLoader
 
     private static bool TryBuildPreset(
         WeatherPresetDto dto,
+        int? documentVersion,
         string sourceName,
         string contextLabel,
         out WeatherPreset? preset,
@@ -564,6 +568,22 @@ public static class WeatherPresetLoader
         double thunderstorm = dto.ThunderstormActivity ?? 0.0;
 
         if (!TryParsePrecipitationKind(dto.PrecipitationKind, sourceName, label, out PrecipitationKind? precipKind, diagnostics))
+        {
+            return false;
+        }
+
+        if (dto.Month is int monthVal && (monthVal < 1 || monthVal > 12))
+        {
+            diagnostics.Add(new WeatherLoadDiagnostic(
+                WeatherDiagnosticSeverity.Error,
+                sourceName,
+                $"{label}: invalid month {monthVal} (expected 1..12)."));
+            return false;
+        }
+
+        bool isV1Uniform = (dto.Version ?? documentVersion) == 1
+            && (dto.Regions is null || dto.Regions.Length == 0);
+        if (!TryParseScope(dto.Scope, isV1Uniform, sourceName, label, out WeatherPresetScope scope, diagnostics))
         {
             return false;
         }
@@ -649,7 +669,9 @@ public static class WeatherPresetLoader
                 precipKind,
                 precipIntensity,
                 thunderstorm,
-                regions);
+                regions,
+                dto.Month,
+                scope);
             return true;
         }
         catch (ArgumentException ex)
@@ -901,6 +923,47 @@ public static class WeatherPresetLoader
             sourceName,
             $"{ownerLabel}: invalid precipitationKind '{raw}' (expected 'none', 'rain', 'snow', or 'auto')."));
         kind = null;
+        return false;
+    }
+
+    private static bool TryParseScope(
+        string? raw,
+        bool defaultToLocal,
+        string sourceName,
+        string ownerLabel,
+        out WeatherPresetScope scope,
+        IList<WeatherLoadDiagnostic> diagnostics)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            scope = defaultToLocal ? WeatherPresetScope.Local : WeatherPresetScope.Any;
+            return true;
+        }
+
+        string normalized = raw.Trim();
+        if (string.Equals(normalized, "any", StringComparison.OrdinalIgnoreCase))
+        {
+            scope = WeatherPresetScope.Any;
+            return true;
+        }
+
+        if (string.Equals(normalized, "local", StringComparison.OrdinalIgnoreCase))
+        {
+            scope = WeatherPresetScope.Local;
+            return true;
+        }
+
+        if (string.Equals(normalized, "continental", StringComparison.OrdinalIgnoreCase))
+        {
+            scope = WeatherPresetScope.Continental;
+            return true;
+        }
+
+        diagnostics.Add(new WeatherLoadDiagnostic(
+            WeatherDiagnosticSeverity.Error,
+            sourceName,
+            $"{ownerLabel}: invalid scope '{raw}' (expected 'local', 'continental', or 'any')."));
+        scope = WeatherPresetScope.Any;
         return false;
     }
 

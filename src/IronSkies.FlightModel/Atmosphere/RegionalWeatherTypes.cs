@@ -11,6 +11,18 @@ public enum PrecipitationKind
 }
 
 /// <summary>
+/// Geographic applicability of a weather preset. Small local theatres (Normandy, NW France)
+/// display <see cref="Local"/> uniform presets; the 4,000 km <c>europe-1944</c> theatre
+/// exposes <see cref="Continental"/> multi-region synoptic weather maps.
+/// </summary>
+public enum WeatherPresetScope
+{
+    Any = 0,
+    Local = 1,
+    Continental = 2,
+}
+
+/// <summary>
 /// One cloud deck specification in MSL metres. Value type so spatial sampling
 /// stays allocation-free.
 /// </summary>
