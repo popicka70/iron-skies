@@ -555,6 +555,15 @@ public sealed partial class StructureStreamer : Node3D
     private VolumetricCloudShadowBinding _volumetricCloudShadow;
     private bool _hasAppliedVolumetricCloudShadow;
     private ShaderMaterial _networkMaterial = null!;
+    private static readonly StringName ParamScorchFactor = new("scorch_factor");
+    private const string LandmarkPackedSingleName = "LandmarkPackedSingle";
+    private const string LandmarkPackedDoubleName = "LandmarkPackedDouble";
+    private static ShaderMaterial? s_landmarkPackedSingle;
+    private static ShaderMaterial? s_landmarkPackedDouble;
+    private static ShaderMaterial? s_landmarkPackedFarSingle;
+    private static ShaderMaterial? s_landmarkPackedFarDouble;
+    private MeshInstance3D? _landmarkPrewarmMesh;
+    private int _landmarkPrewarmFramesLeft;
     // Raw surface layout shared by the baked and network meshes: positions and
     // the interleaved colour/UV/UV2 attribute buffer. The renderer allocates the
     // surface once; slices then patch regions in place (spec 0009 headroom).
@@ -1275,8 +1284,24 @@ public sealed partial class StructureStreamer : Node3D
         }
     }
 
+    public override void _Ready()
+    {
+        if (!_enabled)
+        {
+            return;
+        }
+
+        EnsureLandmarkPackedMaterials();
+        SpawnLandmarkPipelinePrewarm();
+    }
+
     public override void _ExitTree()
     {
+        if (_landmarkPrewarmMesh is not null && IsInstanceValid(_landmarkPrewarmMesh))
+        {
+            _landmarkPrewarmMesh.QueueFree();
+            _landmarkPrewarmMesh = null;
+        }
         if (_destructionState is not null)
         {
             _destructionState.CellUpdated -= OnDestructionCellUpdated;
@@ -1535,6 +1560,12 @@ public sealed partial class StructureStreamer : Node3D
         if (!_enabled)
         {
             return;
+        }
+
+        if (_landmarkPrewarmMesh is not null && --_landmarkPrewarmFramesLeft <= 0)
+        {
+            _landmarkPrewarmMesh.QueueFree();
+            _landmarkPrewarmMesh = null;
         }
 
         UpdateNightBlackout();
@@ -2204,7 +2235,9 @@ public sealed partial class StructureStreamer : Node3D
         ConfigureModelLod(mid, midBegin, LandmarkNearFadeEnd);
         ConfigureModelLod(far, LandmarkNearFadeEnd, LandmarkFarFadeEnd);
         far.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-        ApplyFarContrastMaterials(far, farMesh);
+        ApplyLandmarkMaterials(near, nearMesh, farContrast: false);
+        ApplyLandmarkMaterials(mid, midMesh, farContrast: false);
+        ApplyLandmarkMaterials(far, farMesh, farContrast: true);
         if (visualMode == LandmarkVisualMode.AuthoredScorched && scorchFactor > 0.001f)
         {
             ApplyModelScorchMaterials(near, nearMesh, scorchFactor);
@@ -2395,30 +2428,138 @@ public sealed partial class StructureStreamer : Node3D
         instance.VisibilityRangeEndMargin = 50;
     }
 
-    private static void ApplyFarContrastMaterials(MeshInstance3D far, ArrayMesh farMesh)
+    private static void EnsureLandmarkPackedMaterials()
     {
-        for (int i = 0; i < farMesh.GetSurfaceCount(); i++)
+        if (s_landmarkPackedSingle is not null)
         {
-            if (farMesh.SurfaceGetMaterial(i) is not StandardMaterial3D source)
-                continue;
+            return;
+        }
 
-            var adjusted = (StandardMaterial3D)source.Duplicate();
-            adjusted.DiffuseMode = BaseMaterial3D.DiffuseModeEnum.LambertWrap;
-            adjusted.Roughness = MathF.Max(source.Roughness, 0.90f);
-            Color linear = source.AlbedoColor.SrgbToLinear();
-            (float r, float g, float b) = LandmarkSilhouette.ComputeFarContrastLinear(
-                linear.R, linear.G, linear.B);
-            adjusted.AlbedoColor = new Color(r, g, b, linear.A).LinearToSrgb();
-            far.SetSurfaceOverrideMaterial(i, adjusted);
+        s_landmarkPackedSingle = new ShaderMaterial
+        {
+            Shader = GD.Load<Shader>("res://assets/shaders/landmark_packed.gdshader"),
+        };
+        s_landmarkPackedDouble = new ShaderMaterial
+        {
+            Shader = GD.Load<Shader>("res://assets/shaders/landmark_packed_double.gdshader"),
+        };
+        s_landmarkPackedFarSingle = new ShaderMaterial
+        {
+            Shader = GD.Load<Shader>("res://assets/shaders/landmark_packed_far.gdshader"),
+        };
+        s_landmarkPackedFarDouble = new ShaderMaterial
+        {
+            Shader = GD.Load<Shader>("res://assets/shaders/landmark_packed_far_double.gdshader"),
+        };
+    }
+
+    private static ShaderMaterial? ResolvePackedLandmarkMaterial(string? resourceName, bool farContrast) =>
+        resourceName switch
+        {
+            LandmarkPackedSingleName => farContrast ? s_landmarkPackedFarSingle : s_landmarkPackedSingle,
+            LandmarkPackedDoubleName => farContrast ? s_landmarkPackedFarDouble : s_landmarkPackedDouble,
+            _ => null,
+        };
+
+    private void SpawnLandmarkPipelinePrewarm()
+    {
+        if (_landmarkPrewarmMesh is not null)
+        {
+            return;
+        }
+
+        var mesh = new ArrayMesh();
+        var verts = new[]
+        {
+            new Vector3(0.0f, 0.0f, 0.0f),
+            new Vector3(0.01f, 0.0f, 0.0f),
+            new Vector3(0.0f, 0.01f, 0.0f),
+        };
+        var norms = new[] { Vector3.Up, Vector3.Up, Vector3.Up };
+        var cols = new[] { Colors.White, Colors.White, Colors.White };
+        var uvs = new[]
+        {
+            new Vector2(0.9f, 0.0f),
+            new Vector2(0.9f, 0.0f),
+            new Vector2(0.9f, 0.0f),
+        };
+        var indices = new[] { 0, 1, 2 };
+
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = verts;
+        arrays[(int)Mesh.ArrayType.Normal] = norms;
+        arrays[(int)Mesh.ArrayType.Color] = cols;
+        arrays[(int)Mesh.ArrayType.TexUV] = uvs;
+        arrays[(int)Mesh.ArrayType.Index] = indices;
+
+        ShaderMaterial[] mats =
+        {
+            s_landmarkPackedSingle!,
+            s_landmarkPackedDouble!,
+            s_landmarkPackedFarSingle!,
+            s_landmarkPackedFarDouble!,
+        };
+        for (int i = 0; i < mats.Length; i++)
+        {
+            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+            mesh.SurfaceSetMaterial(i, mats[i]);
+        }
+
+        _landmarkPrewarmMesh = new MeshInstance3D
+        {
+            Name = "LandmarkPipelinePrewarm",
+            Mesh = mesh,
+            Position = new Vector3(0.0f, -5000.0f, 0.0f),
+            ExtraCullMargin = 1_000_000.0f,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
+        };
+        AddChild(_landmarkPrewarmMesh);
+        _landmarkPrewarmFramesLeft = 2;
+    }
+
+    private static void ApplyLandmarkMaterials(MeshInstance3D instance, ArrayMesh mesh, bool farContrast)
+    {
+        EnsureLandmarkPackedMaterials();
+        for (int i = 0; i < mesh.GetSurfaceCount(); i++)
+        {
+            Material? surfaceMat = mesh.SurfaceGetMaterial(i);
+            if (ResolvePackedLandmarkMaterial(surfaceMat?.ResourceName, farContrast) is { } packed)
+            {
+                instance.SetSurfaceOverrideMaterial(i, packed);
+                continue;
+            }
+
+            if (farContrast && surfaceMat is StandardMaterial3D source)
+            {
+                var adjusted = (StandardMaterial3D)source.Duplicate();
+                adjusted.DiffuseMode = BaseMaterial3D.DiffuseModeEnum.LambertWrap;
+                adjusted.Roughness = MathF.Max(source.Roughness, 0.90f);
+                Color linear = source.AlbedoColor.SrgbToLinear();
+                (float r, float g, float b) = LandmarkSilhouette.ComputeFarContrastLinear(
+                    linear.R, linear.G, linear.B);
+                adjusted.AlbedoColor = new Color(r, g, b, linear.A).LinearToSrgb();
+                instance.SetSurfaceOverrideMaterial(i, adjusted);
+            }
         }
     }
 
     private static void ApplyModelScorchMaterials(MeshInstance3D instance, ArrayMesh mesh, float scorch)
     {
         float s = Math.Clamp(scorch, 0.0f, 1.0f);
+        bool hasPackedSurface = false;
         for (int i = 0; i < mesh.GetSurfaceCount(); i++)
         {
-            Material? baseMat = instance.GetSurfaceOverrideMaterial(i) ?? mesh.SurfaceGetMaterial(i);
+            Material? surfaceMat = mesh.SurfaceGetMaterial(i);
+            if (surfaceMat is not null
+                && (surfaceMat.ResourceName == LandmarkPackedSingleName
+                    || surfaceMat.ResourceName == LandmarkPackedDoubleName))
+            {
+                hasPackedSurface = true;
+                continue;
+            }
+
+            Material? baseMat = instance.GetSurfaceOverrideMaterial(i) ?? surfaceMat;
             if (baseMat is not StandardMaterial3D source)
             {
                 continue;
@@ -2432,6 +2573,11 @@ public sealed partial class StructureStreamer : Node3D
             scorched.Roughness = MathF.Max(source.Roughness, 0.95f);
             scorched.MetallicSpecular = MathF.Min(source.MetallicSpecular, 0.05f);
             instance.SetSurfaceOverrideMaterial(i, scorched);
+        }
+
+        if (hasPackedSurface)
+        {
+            instance.SetInstanceShaderParameter(ParamScorchFactor, s);
         }
     }
 
