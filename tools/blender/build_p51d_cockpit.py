@@ -1292,8 +1292,12 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
         skin_thickness(mesh("Canopy lower frame skirt", skirt_top + skirt_bot,
                             sk_faces if s > 0 else [f[::-1] for f in sk_faces], rail, True), .004)
         lip_pts = [(p[0] - s * .006, p[1], p[2] + .008) for p in rail_pts]
-        swept_section("Canopy rail inner face", lip_pts, bow_prof,
-                      lambda _p, sg=s: Vector((-sg * 0.85, 0.0, -0.5)).normalized(), rail, split_deg=28.0)
+        # Swept in three overlapping lengths: since the exterior hood skirt became glass
+        # the rail sits on the glazing and is gated as a frame member, and one 1.46 m
+        # curved sweep measured 40.6 mm "deep" from its own curvature (22 x 12 mm profile).
+        for i0, i1 in ((0, 13), (12, 25), (24, len(lip_pts))):
+            swept_section("Canopy rail inner face", lip_pts[i0:i1], bow_prof,
+                          lambda _p, sg=s: Vector((-sg * 0.85, 0.0, -0.5)).normalized(), rail, split_deg=28.0)
 
     # Overhead streamlined Rear-View Mirror mounted directly onto top windscreen bow arch
     mir_y, mir_z = 1.062, 0.798

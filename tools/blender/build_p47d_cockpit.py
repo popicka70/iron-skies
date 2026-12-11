@@ -1815,6 +1815,15 @@ def build_canopy(c: P47ShowcaseCockpit, ext: dict) -> None:
             p = Vector(bow[idx])
             in_n = (ctr - p).normalized()
             c.screw(tuple(p + in_n * .0185), .0026, tuple(in_n))
+        # Stamped bow: domed rivets on the channel's inner face between the slotted screws
+        # (IL-2 reference: riveted bows with flange lips, not bare extrusions).
+        depth = max(v for _, v in prof)
+        for idx in range(2, len(bow) - 2, 2):
+            if any(abs(idx - si) <= 1 for si in screw_indices):
+                continue
+            p = Vector(bow[idx])
+            in_n = (ctr - p).normalized()
+            c.rivet("Canopy bow rivet", tuple(p + in_n * (depth - .0002)), tuple(in_n), .0019, "frame")
 
     c.live.append(join_meshes("CabinShadowCanopy", shadows, c.group))
 

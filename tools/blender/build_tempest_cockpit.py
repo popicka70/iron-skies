@@ -1769,6 +1769,15 @@ def build_canopy(c: TempestShowcaseCockpit, ext: dict) -> list[tuple[float, floa
             p = Vector(bow[idx])
             in_n = (ctr - p).normalized()
             c.screw(tuple(p + in_n * .020), .0028, tuple(in_n))
+        # Stamped bow: domed rivets on the channel's inner face between the slotted screws
+        # (IL-2 reference: riveted bows with flange lips, not bare extrusions).
+        depth = max(v for _, v in prof)
+        for idx in range(2, len(bow) - 2, 2):
+            if any(abs(idx - si) <= 1 for si in screw_indices):
+                continue
+            p = Vector(bow[idx])
+            in_n = (ctr - p).normalized()
+            c.rivet("Canopy bow rivet", tuple(p + in_n * (depth - .0002)), tuple(in_n), .0019, "frame")
 
     sill_prof = [
         (-0.0090, 0.000), (0.000, 0.000), (0.0090, 0.000),
