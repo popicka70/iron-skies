@@ -600,6 +600,42 @@ Takeoff is byte-identical: IX **612 m**, tick **5136**, hash
 **CA807B7A96EA1777 → CA807B7A96EA1777**; XIVe **626 m**, tick **5113**,
 hash **F11290E35B735CA0 → F11290E35B735CA0**.
 
+### Spitfire LF Mk IX fuselage closures — 2026-12-11
+
+Owner report: from the LF IX seat the terrain showed through the fuselage.
+Looking aft (yaw 145°), the whole rear fuselage was missing and the fin,
+tailplane and tailwheel floated over the ground. Through the bottom of the
+windscreen, beside the reflector sight, there were two terrain slits. Cause:
+cockpit view hides the exterior `FuselageCenter` (y −0.80…+0.90 m) and the
+airframe skin is back-face culled. The razorback crown (z 0.91 m) is above the
+0.72 m eye, so aft the eye looked into the open `FuselageRear` cut. The
+windscreen glass ends 3 cm below the forward deck crown (0.71 m), so its bottom
+strip looked into the open `FuselageFront` cut. The hero cockpit stopped at
+the aft seat bulkhead (sill height). The exterior's aft quarter glazing sits
+3 mm outside solid skin, so the decking behind the hood is metal.
+
+`build_spitfire_cockpit.py` now ray-casts the exterior fuselage sections and
+adds, in existing materials joined into `CockpitStructure`:
+
+- a closed **windscreen deck fairing**, y 0.742→0.902;
+- the **rear decking skin**, y −0.262→−0.805, down to the sill, and
+  lower behind the seat bulkhead;
+- two decking frames, a crown stringer, and a **closing bulkhead**
+  at the `FuselageRear` cut.
+
+The fairing inset tapers 3.8 → 0.3 mm toward the cut, because the eye grazes
+that crown. The cost is +7,260 triangles (172,118 → 179,378) and +315 KiB, with
+0 new surfaces or draws. The unmodified builder reproduced the shipped GLB
+byte for byte, so every other part is unchanged. A back-face diagnostic (back
+faces red, sky magenta) shows no hole at seat 0.58, 0.72 or 0.86 m, at ±12 cm
+head offset, or looking forward, sideways and aft. Geometry gate: 0
+authored-part defects, and every check, frame member and clearance value is
+identical to the unmodified cockpit. Matched in-game before/after captures are
+in [`spitfire-ix-closure/`](../media/cockpits/spitfire-ix-closure/). Playbook
+lesson 73. Follow-up (not changed here): the F Mk XIVe aft turtledeck leaves a
+thin band under the tailplane root through which the open `FuselageRear` cut
+shows (about 0.03 % of the aft view).
+
 ## Acceptance and verification
 
 - At 1280×720, capture ground, straight flight, banked flight, sun ahead and
@@ -1066,3 +1102,9 @@ come from the sun, and the dials do not emit light.
   `check_cockpit_parts.py` OK, cockpit smoke PASS, 2,603 .NET and 633 Python tests, all take-off goldens OK (P-51D 580 m `090E9306F67D6B91`), licences
   OK. Proof: `docs/media/cockpits/p51d-25-polish/`. Follow-up: 22 other cockpit builders use the same
   per-loop UV-after-`mesh_object` pattern and may carry mirrored dials.
+- 2026-12-11 — `feature/0016-spitfire-ix-fuselage-closure` — LF Mk IX owner report: terrain showed
+  through the fuselage looking aft and at the windscreen base. The hero cockpit now closes the open
+  `FuselageFront`/`FuselageRear` cuts left by the hidden `FuselageCenter`: a windscreen deck fairing,
+  rear decking skin, frames and stringer, and a closing bulkhead. +7,260 triangles and 0 new draws;
+  the geometry gate is identical to the unmodified cockpit (0 defects). Playbook lesson 73. Proof:
+  `docs/media/cockpits/spitfire-ix-closure/`.

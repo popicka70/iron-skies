@@ -26,28 +26,33 @@ from aircraft_common import (
 from spitfire_dial_atlas import CELL, COLS, SIZE, SLOTS
 
 
-def load_exterior_canopy_bvh(exterior_path: Path) -> BVHTree:
-    """Import exterior LOD0 briefly to extract the exact Canopy surface BVH."""
-    reset_scene()
-    result = bpy.ops.import_scene.gltf(filepath=str(exterior_path.resolve()))
-    if "FINISHED" not in result:
-        raise RuntimeError(f"Could not import exterior {exterior_path}: {result}")
-    canopy_objs = [
-        obj for obj in (bpy.data.objects.get("Canopy"), bpy.data.objects.get("CanopyHoodGlass"))
-        if obj is not None and obj.type == "MESH"
-    ]
-    if not canopy_objs:
-        raise RuntimeError(f"Exterior {exterior_path} missing Canopy mesh")
+def _exterior_bvh(names: tuple[str, ...], exterior_path: Path) -> BVHTree:
+    """World-space BVH of the named meshes of the currently imported exterior."""
+    objs = [obj for obj in (bpy.data.objects.get(name) for name in names)
+            if obj is not None and obj.type == "MESH"]
+    if not objs:
+        raise RuntimeError(f"Exterior {exterior_path} missing all of {names}")
     verts: list[Vector] = []
     tris: list[tuple[int, int, int]] = []
     offset = 0
-    for obj in canopy_objs:
+    for obj in objs:
         mesh = obj.data
         mesh.calc_loop_triangles()
         verts.extend(obj.matrix_world @ v.co for v in mesh.vertices)
         tris.extend((t.vertices[0] + offset, t.vertices[1] + offset, t.vertices[2] + offset) for t in mesh.loop_triangles)
         offset += len(mesh.vertices)
     return BVHTree.FromPolygons(verts, tris, all_triangles=True)
+
+
+def load_exterior_bvhs(exterior_path: Path) -> tuple[BVHTree, BVHTree]:
+    """Import exterior LOD0 briefly; return the Canopy and the fuselage-skin BVHs."""
+    reset_scene()
+    result = bpy.ops.import_scene.gltf(filepath=str(exterior_path.resolve()))
+    if "FINISHED" not in result:
+        raise RuntimeError(f"Could not import exterior {exterior_path}: {result}")
+    canopy = _exterior_bvh(("Canopy", "CanopyHoodGlass"), exterior_path)
+    fuselage = _exterior_bvh(("FuselageFront", "FuselageCenter", "FuselageRear"), exterior_path)
+    return canopy, fuselage
 
 
 def snap_to_bvh(point, bvh: BVHTree) -> Vector:
@@ -133,7 +138,7 @@ def bake_contact_ao(obj, occluder_bvh=None):
 
 
 def build(atlas: str, output: Path, exterior: Path):
-    canopy_bvh = load_exterior_canopy_bvh(exterior)
+    canopy_bvh, fuselage_bvh = load_exterior_bvhs(exterior)
 
     reset_scene()
     collection = new_collection("HeroCockpit")
@@ -831,6 +836,103 @@ def build(atlas: str, output: Path, exterior: Path):
         placard_floor("FootRest", s * .173, .315, -.066, .090, .034)
     block("Rudder crossbar mount", (0, .580, -.074), (.160, .048, .092), rail, .005)
     rod("Rudder pedal crossbar", (-.254, .580, -.034), (.254, .580, -.034), .018, steel, 28)
+
+    # -----------------------------------------------------------------------
+    # Fuselage closures that replace the hidden exterior FuselageCenter decks.
+    # AircraftVisual hides FuselageCenter in cockpit view and the exterior
+    # airframe skin is back-face culled. The razorback crown (z ~0.91) is above
+    # the pilot eye, so without these the eye looks into the open FuselageRear
+    # cut (the whole rear fuselage vanishes when looking aft) and, through the
+    # bottom of the windscreen, into the open FuselageFront cut. Sections are
+    # ray-cast on the exterior skin and inset so nothing pokes through it. The
+    # decking is solid metal, as on the aircraft: the exterior aft quarter
+    # glazing is an overlay on solid skin, not an opening.
+    # -----------------------------------------------------------------------
+    deck_inset = .0038
+
+    def deck_ring(y, z_low, centre_z, inset=deck_inset, sample_y=None, half_count=16):
+        """Starboard sill -> crown -> port sill section, `inset` inside the skin at y."""
+        sy = y if sample_y is None else sample_y
+        origin = Vector((0.0, sy, centre_z))
+
+        def cast(theta):
+            d = Vector((math.cos(theta), 0.0, math.sin(theta)))
+            hit, normal, _, _ = fuselage_bvh.ray_cast(origin, d, 1.5)
+            if hit is None:
+                raise RuntimeError(f"exterior fuselage open at y={sy:.3f}, theta={math.degrees(theta):.1f}")
+            n = Vector(normal)
+            if n.dot(d) < 0.0:
+                n.negate()
+            p = hit - n * inset
+            return Vector((max(0.0, p.x), y, p.z))
+
+        lo, hi = math.radians(-80.0), math.radians(88.0)
+        for _ in range(36):
+            mid = .5 * (lo + hi)
+            if cast(mid).z > z_low:
+                hi = mid
+            else:
+                lo = mid
+        half = [cast(hi + (math.pi / 2 - hi) * i / half_count) for i in range(half_count + 1)]
+        half[-1].x = 0.0
+        return [tuple(p) for p in half] + [(-p.x, y, p.z) for p in reversed(half[:-1])]
+
+    def section_loft(name, rings, mat, closed):
+        n, m = len(rings[0]), len(rings)
+        span = n if closed else n - 1
+        faces = [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j)
+                 for i in range(m - 1) for j in range(span)]
+        if closed:
+            faces += [tuple(range(n)), tuple(range(m * n - 1, (m - 1) * n - 1, -1))]
+        return mesh(name, [p for ring in rings for p in ring], faces, mat, smooth=True)
+
+    # Forward: closed fairing from the windscreen foot (exterior deck opens at
+    # y ~0.73) into FuselageFront (cut at y = 0.90). Its aft face is what the
+    # bottom few centimetres of the windscreen look onto, as on the real foot.
+    # The eye sits only ~1 cm above this crown, so the inset tapers to 0.3 mm
+    # at the cut: a full inset leaves a grazing slit into the open FuselageFront.
+    fwd_ys = [.742 + (.902 - .742) * i / 8 for i in range(9)]
+    section_loft("Windscreen deck fairing",
+                 [deck_ring(y, .470, .550, inset=max(.0003, deck_inset * min(1.0, (.902 - y) / .100)))
+                  for y in fwd_ys], rail, closed=True)
+
+    # Aft: turtle-deck inner skin from the hood's rear bow (exterior deck starts
+    # at y ~-0.267) into FuselageRear (cut at y = -0.80). Behind the seat
+    # bulkhead no sidewall covers below the sill, so the skin drops lower there.
+    def deck_z_low(y):
+        t = max(0.0, min(1.0, (-.665 - y) / .035))
+        return .470 + (.330 - .470) * t
+
+    aft_ys = [-.262 + (-.805 + .262) * i / 22 for i in range(23)]
+    aft_rings = [deck_ring(y, deck_z_low(y), .600, sample_y=min(y, -.270)) for y in aft_ys]
+    skin_thickness(section_loft("Rear decking skin", aft_rings, paint, closed=False), .0035)
+    deck_centre = .600
+    decking_frame_prof = [(-.009, 0.0), (.009, 0.0), (.009, .003), (.0025, .003),
+                          (.0025, .016), (-.0025, .016), (-.0025, .003), (-.009, .003)]
+    for fy in (-.420, -.610):
+        pts = deck_ring(fy, deck_z_low(fy), deck_centre, inset=.0058)
+        swept_section("Decking frame", pts, decking_frame_prof,
+                      lambda p, fy=fy: Vector((0.0, fy, deck_centre)) - Vector(p), rail, split_deg=30.0)
+        for k in range(2, len(pts) - 2, 4):
+            p = Vector(pts[k])
+            n_in = (Vector((0.0, fy, deck_centre)) - p).normalized()
+            for side in (-1, 1):
+                rivet("Frame flange rivet", tuple(p + n_in * .0031 + Vector((0.0, side * .0062, 0.0))),
+                      tuple(n_in), .0022, silver if k % 8 == 2 else paint)
+    swept_section("Decking crown stringer",
+                  [(0.0, ring[len(ring) // 2][1], ring[len(ring) // 2][2] - .0020) for ring in aft_rings],
+                  [(-.006, 0.0), (.006, 0.0), (.006, .010), (-.006, .010)],
+                  lambda _p: Vector((0.0, 0.0, -1.0)), rail, split_deg=30.0)
+    # Closing bulkhead at the FuselageRear cut: no head position sees past it.
+    close_ring = deck_ring(-.800, .330, deck_centre, inset=.0050)
+    plate("Decking closing bulkhead", [(x, z) for x, _, z in close_ring], -.800, .012, paint)
+    stiff_hit, _, _, _ = fuselage_bvh.ray_cast(Vector((0.0, -.800, .640)), Vector((1.0, 0.0, 0.0)), 1.0)
+    stiff_x = (stiff_hit.x if stiff_hit is not None else .26) - .018
+    strip("Bulkhead stiffener", ((-stiff_x, -.784, .640), (stiff_x, -.784, .640)), .008, .022, rail)
+    for k in range(1, len(close_ring) - 1, 3):
+        x, _, z = close_ring[k]
+        radial = Vector((x, 0.0, z - deck_centre)).normalized()
+        rivet("Bulkhead rivet", (x - radial.x * .012, -.788, z - radial.z * .012), (0, 1, 0), .0024, silver)
 
     # -----------------------------------------------------------------------
     # Port throttle/propeller quadrant, deeply scalloped Bakelite trim wheels,
