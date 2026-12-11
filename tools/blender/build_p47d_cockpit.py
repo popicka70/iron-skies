@@ -1341,16 +1341,17 @@ class P47ShowcaseCockpit:
 # Panel & Armour Outlines (Fitted cleanly inside P-47D-25 Canopy & Fuselage BVHs)
 # ---------------------------------------------------------------------------
 
-# Main instrument panel at y = +0.528 (strictly inside canopy at y=0.528: x=0.352@z=0.06, 0.310@z=0.30, 0.255@z=0.39)
+# Main instrument panel at y = +0.528, lowered cleanly to z = [-0.174, +0.242] matching real P-47D
+# coaming/nose line (145 mm nose cowling visible over brow) while clearing rudder pedals (z <= -0.195).
 PANEL_Y = 0.528
-PANEL_TILT_SLOPE = 0.14  # Tilt ~8 deg forward at top so front face normal (0, -1, +0.14) aims straight at eye (0, -0.16, 0.485)!
-PANEL_Z_REF = 0.220
+PANEL_TILT_SLOPE = 0.20  # Tilt ~11 deg forward at top so front face normal (0, -1, +0.20) aims toward eye (0, -0.06, 0.400)!
+PANEL_Z_REF = 0.035
 
 PANEL_XZ = [
-    (-.332, -.045), (.332, -.045), (.340, .062), (.336, .185),
-    (.314, .286), (.262, .358), (.180, .398), (.088, .416),
-    (-.088, .416), (-.180, .398), (-.262, .358), (-.314, .286),
-    (-.336, .185), (-.340, .062),
+    (-.306, -.174), (.306, -.174), (.328, -.065), (.336, .042),
+    (.314, .136), (.262, .200), (.178, .232), (.088, .242),
+    (-.088, .242), (-.178, .232), (-.262, .200), (-.314, .136),
+    (-.336, .042), (-.328, -.065),
 ]
 
 # Aft sloping pilot armour plate behind seat (y = -0.545, leaning slightly back at top)
@@ -1464,8 +1465,8 @@ def build_tub_and_cabin(c: P47ShowcaseCockpit, ext: dict) -> None:
         sx, sz, tz = canopy_sill_and_top(cy, sill_table)
         w_out = min(sx - 0.006, 0.352)
         t_f = (cy - 0.545) / (0.878 - 0.545)
-        # Crown slopes smoothly from panel brow (0.418 at y=0.545) to windscreen foot (0.145 at y=0.878)
-        center_z = 0.418 * (1.0 - t_f) + 0.145 * t_f
+        # Crown slopes smoothly from panel brow (0.244 at y=0.545) to windscreen foot (0.145 at y=0.878)
+        center_z = 0.244 * (1.0 - t_f) + 0.145 * t_f
         row = []
         for k in range(21):
             u = -1.0 + 2.0 * k / 20.0
@@ -1484,12 +1485,11 @@ def build_tub_and_cabin(c: P47ShowcaseCockpit, ext: dict) -> None:
     # Forward side cheek gussets closing the gap between main panel (y = +0.528) and inner liner!
     for side in (-1, 1):
         cheek_verts = []
-        cheek_zs = [-0.045, 0.040, 0.140, 0.240, 0.320]
+        cheek_zs = [-0.174, -0.095, -0.015, 0.070, 0.155]
         for z_c in cheek_zs:
             cy = panel_y_at(z_c)
-            can_x = canopy_outer_x(cy, z_c, can_bvh)
-            wx = min(can_x - 0.012, 0.345) if can_x is not None else tub_wall_x(cy, z_c, inset=0.025)
-            px = min(wx - 0.015, 0.285 if z_c < 0.28 else 0.230)
+            wx = tub_wall_x(cy, z_c, inset=0.024) + 0.002
+            px = min(wx - 0.030, 0.275 if z_c < 0.09 else 0.220)
             cheek_verts.append((side * px, cy + 0.010, z_c))
             cheek_verts.append((side * wx, cy + 0.010, z_c))
         cheek_faces = [
@@ -1580,9 +1580,9 @@ def build_tub_and_cabin(c: P47ShowcaseCockpit, ext: dict) -> None:
             yb = -.545 + (z_b - 0.15) * (-0.09) + .022
             c.disk("Armour hex bolt", (side * .190, yb, z_b), .0055, .005, "zinc", 6)
 
-    # Contoured dark leather pilot headrest pad on upper armour plate (y = -0.525, z = +0.475)
-    c.box("Headrest backing plate", (0.0, -.552, .472), (.182, .012, .112), "ddg", .003, (.09, 0, 0))
-    c.box("Leather headrest", (0.0, -.518, .472), (.172, .064, .102), "leather", .024, (.09, 0, 0), smooth=True)
+    # Contoured dark leather pilot headrest pad on upper armour plate (y = -0.522, z = +0.405, aligned to eye z=+0.400)
+    c.box("Headrest backing plate", (0.0, -.546, .405), (.182, .012, .112), "ddg", .003, (.09, 0, 0))
+    c.box("Leather headrest", (0.0, -.512, .405), (.172, .064, .102), "leather", .024, (.09, 0, 0), smooth=True)
 
     # Seat vertical adjustment tracks, Zinc Chromate/Interior Green stamped bucket pan & olive canvas cushions
     for side in (-1, 1):
@@ -1877,133 +1877,133 @@ def build_panel_and_sight(c: P47ShowcaseCockpit) -> None:
 
     # 2. Stepped Shock-Mounted Central USAAF Flight Instrument Sub-Panel (on 4 rubber Lord mounts)
     blind_xz = [
-        (-.192, .168), (.192, .168), (.192, .354), (.166, .372),
-        (-.166, .372), (-.192, .354),
+        (-.180, .016), (.180, .016), (.180, .184), (.154, .198),
+        (-.154, .198), (-.180, .184),
     ]
     c.plate("Shock-mounted flight panel backing", blind_xz, PANEL_Y - .015, .016, "antiglare", .004,
             tilt_slope=PANEL_TILT_SLOPE, z_ref=PANEL_Z_REF)
     blind_face_verts = [(x, panel_y_at(z) - .0165, z) for x, z in blind_xz]
     c.flat_mesh("Shock-mounted flight instrument panel", blind_face_verts, [tuple(range(len(blind_xz)))], "blind")
-    for x, z in ((-.178, .182), (.178, .182), (.172, .350), (-.172, .350)):
+    for x, z in ((-.166, .028), (.166, .028), (.158, .182), (-.158, .182)):
         ym = panel_y_at(z) - .018
-        c.disk("Lord resilient mount washer", (x, ym, z), .0080, .007, "rubber", 16)
-        c.screw((x, ym - .005, z), .0034)
+        c.disk("Lord resilient mount washer", (x, ym, z), .0075, .007, "rubber", 16)
+        c.screw((x, ym - .005, z), .0032)
 
     # 3. Full USAAF Republic P-47D-25 / R-2800-59 Instrument Suite (ALL Fit.Thunderbolt live nodes!)
-    # Every gauge carefully spaced with >= 6 mm clear gap between outer bezels and strictly inside canopy!
+    # Every gauge carefully spaced with >= 8 mm clear gap between outer bezels and strictly inside canopy!
     gauges = (
         # Shock-mounted central flight group (y = panel_y_at(z) - 0.018)
-        ("Airspeed", -.144, .312, .039, "needle", "black", True),
-        ("Direction", -.048, .318, .039, "card", "black", True),
-        ("Horizon", .048, .318, .041, "horizon", "black", True),
-        ("Climb", .144, .312, .038, "needle", "black", True),
-        ("Altitude", -.144, .216, .039, "needle", "black", True),
-        ("Turn", -.048, .216, .037, "needle", "black", True),
-        ("Compass", .048, .216, .037, "compass", "black", True),
-        ("Load", .144, .216, .037, "needle", "black", True),
+        ("Airspeed", -.135, .148, .035, "needle", "black", True),
+        ("Direction", -.045, .152, .036, "card", "black", True),
+        ("Horizon", .045, .152, .036, "horizon", "black", True),
+        ("Climb", .135, .148, .034, "needle", "black", True),
+        ("Altitude", -.135, .058, .035, "needle", "black", True),
+        ("Turn", -.045, .058, .034, "needle", "black", True),
+        ("Compass", .045, .058, .034, "compass", "black", True),
+        ("Load", .135, .058, .034, "needle", "black", True),
         # Port utility group (on main carrier)
-        ("Clock", -.240, .294, .028, None, "black", False),
-        ("Suction", -.252, .212, .027, None, "bakelite_brown", False),
-        ("Amps", -.254, .134, .026, None, "bakelite_brown", False),
+        ("Clock", -.224, .112, .024, None, "black", False),
+        ("Suction", -.228, .042, .024, None, "bakelite_brown", False),
+        ("Amps", -.228, -.028, .023, None, "bakelite_brown", False),
         # Starboard R-2800-59 powerplant group (on main carrier)
-        ("Rpm", .240, .292, .036, "needle", "black", False),
-        ("Boost", .246, .206, .036, "needle", "black", False),
-        ("Turbo", .246, .120, .033, None, "black", False),
+        ("Rpm", .222, .116, .030, "needle", "black", False),
+        ("Boost", .226, .040, .030, "needle", "black", False),
+        ("Turbo", .226, -.036, .028, None, "black", False),
         # Lower engine & systems row (on main carrier)
-        ("OilTemp", -.156, .122, .032, "needle", "bakelite_brown", False),
-        ("HeadTemp", -.078, .122, .032, None, "bakelite_brown", False),
-        ("Fuel", .000, .122, .032, "needle", "bakelite_brown", False),
-        ("OilPress", .078, .122, .032, None, "bakelite_brown", False),
-        ("Hydraulic", .156, .122, .032, None, "bakelite_brown", False),
+        ("OilTemp", -.144, -.028, .027, "needle", "bakelite_brown", False),
+        ("HeadTemp", -.072, -.028, .027, None, "bakelite_brown", False),
+        ("Fuel", .000, -.028, .027, "needle", "bakelite_brown", False),
+        ("OilPress", .072, -.028, .027, None, "bakelite_brown", False),
+        ("Hydraulic", .144, -.028, .027, None, "bakelite_brown", False),
         # Lower-starboard auxiliary row
-        ("FuelPress", .102, .042, .025, None, "bakelite_brown", False),
-        ("Carb", .168, .042, .025, None, "black", False),
-        ("WaterInj", .234, .042, .025, None, "black", False),
+        ("FuelPress", .096, -.112, .022, None, "bakelite_brown", False),
+        ("Carb", .158, -.112, .022, None, "black", False),
+        ("WaterInj", .220, -.112, .022, None, "black", False),
     )
     for name, x, z, r, action, bmat, on_blind in gauges:
         y = panel_y_at(z) - (.019 if on_blind else .003)
         c.instrument(name, x, y, z, r, action, bezel_mat=bmat)
 
     # Altimeter 1000-ft inset dial & live NeedleAltitudeThousands
-    alt_y = panel_y_at(.216) - .019
-    c.face("Altimeter thousands inset", (-.144, alt_y - .009, .199), .0125, "AltitudeThousands")
-    c.needle("NeedleAltitudeThousands", (-.144, alt_y - .0125, .199), .0125, .00085)
+    alt_y = panel_y_at(.058) - .019
+    c.face("Altimeter thousands inset", (-.135, alt_y - .009, .043), .0112, "AltitudeThousands")
+    c.needle("NeedleAltitudeThousands", (-.135, alt_y - .0125, .043), .0112, .00080)
 
     # Live SlipBall seated inside Turn & Bank curved inclinometer raceway
-    turn_y = panel_y_at(.216) - .019
-    c.live.append(c.disk("SlipBall", (-.048, turn_y - .011, .201), .0040, .005, "ink", 18))
+    turn_y = panel_y_at(.058) - .019
+    c.live.append(c.disk("SlipBall", (-.045, turn_y - .011, .044), .0036, .005, "ink", 18))
 
-    # 4. Landing Gear Indicator Lamp Box (port upper brow — live GearDownLeft / GearUp / GearDownRight)
-    gy = panel_y_at(.378) - .008
-    c.box("Gear indicator housing", (-.205, gy, .378), (.098, .026, .042), "ddg", .004)
-    c.box("Gear indicator bezel", (-.205, gy - .013, .382), (.088, .006, .022), "black", .002)
+    # 4. Landing Gear Indicator Lamp Box (port upper brow — cleanly below brow tube & clear of gauges!)
+    gy = panel_y_at(.172) - .008
+    c.box("Gear indicator housing", (-.218, gy, .172), (.078, .024, .032), "ddg", .004)
+    c.box("Gear indicator bezel", (-.218, gy - .012, .176), (.070, .006, .017), "black", .002)
     for x, name, mat_k in (
-        (-.233, "GearDownLeft", "green"),
-        (-.205, "GearUp", "red"),
-        (-.177, "GearDownRight", "green"),
+        (-.240, "GearDownLeft", "green"),
+        (-.218, "GearUp", "red"),
+        (-.196, "GearDownRight", "green"),
     ):
-        c.live.append(c.disk(name, (x, gy - .016, .382), .0058, .006, mat_k, 18))
-        c.disk("Gear lamp rim", (x, gy - .013, .382), .0082, .004, "steel", 18)
-    c.placard_front("Gear", -.205, gy - .015, .365, .088, .019)
+        c.live.append(c.disk(name, (x, gy - .015, .176), .0048, .006, mat_k, 18))
+        c.disk("Gear lamp rim", (x, gy - .012, .176), .0068, .004, "steel", 18)
+    c.placard_front("Gear", -.218, gy - .014, .162, .070, .015)
 
-    # 5. P-47D-25-RE / R-2800-59 Data & Vne Limits Plate (upper starboard panel, cleanly below brow!)
-    ly = panel_y_at(.358) - .007
-    c.box("Limits plate carrier", (.192, ly, .358), (.106, .014, .032), "ddg", .003)
-    c.placard_front("Limits", .192, ly - .009, .358, .098, .024)
+    # 5. P-47D-25-RE / R-2800-59 Data & Vne Limits Plate (upper starboard panel, completely below brow!)
+    ly = panel_y_at(.170) - .007
+    c.box("Limits plate carrier", (.218, ly, .170), (.082, .014, .024), "ddg", .003)
+    c.placard_front("Limits", .218, ly - .009, .170, .076, .019)
 
-    # 6. Lower-Port 8x.50 Cal Armament & Dive-Recovery Flap Sub-Panel (x = -0.228, z = +0.036)
-    ay = panel_y_at(.036) - .008
-    c.box("Armament switch box", (-.228, ay, .036), (.112, .028, .076), "ddg", .005)
-    c.placard_front("Armament", -.228, ay - .016, .058, .098, .026)
-    for i, sx in enumerate((-.262, -.228, -.194)):
-        c.disk("Armament switch bezel", (sx, ay - .015, .022), .0068, .005, "steel", 14)
-        c.rod("Armament switch toggle", (sx, ay - .017, .022), (sx, ay - .030, .028), .0028,
+    # 6. Lower-Port 8x.50 Cal Armament & Dive-Recovery Flap Sub-Panel (x = -0.205, z = -0.106)
+    ay = panel_y_at(-.106) - .008
+    c.box("Armament switch box", (-.205, ay, -.106), (.098, .026, .066), "ddg", .005)
+    c.placard_front("Armament", -.205, ay - .015, -.087, .088, .023)
+    for i, sx in enumerate((-.236, -.205, -.174)):
+        c.disk("Armament switch bezel", (sx, ay - .014, -.118), .0062, .005, "steel", 14)
+        c.rod("Armament switch toggle", (sx, ay - .016, -.118), (sx, ay - .028, -.112), .0026,
               "red" if i == 0 else "alloy", 10)
     # U-shaped guard over master gun switch
     c.tube("Armament switch guard", [
-        (-.270, ay - .014, .013), (-.270, ay - .029, .013), (-.254, ay - .029, .013), (-.254, ay - .014, .013),
-    ], .0016, "steel", 2)
+        (-.243, ay - .013, -.126), (-.243, ay - .027, -.126), (-.229, ay - .027, -.126), (-.229, ay - .013, -.126),
+    ], .0015, "steel", 2)
 
-    # 7. Bendix-Scintilla Rotary Magneto Ignition Switch (lower left-center, x = -0.106, z = +0.036)
-    iy = panel_y_at(.036) - .008
-    c.box("Ignition switch housing", (-.106, iy, .036), (.092, .024, .072), "antiglare", .005)
-    c.placard_front("Ignition", -.106, iy - .014, .057, .082, .024)
-    c.disk("Magneto switch collar", (-.118, iy - .014, .022), .015, .012, "steel", 18)
-    c.box("Magneto rotary key", (-.118, iy - .019, .022), (.007, .014, .026), "black", .002, (0, .42, 0))
-    c.disk("Starter toggle nut", (-.078, iy - .014, .022), .0065, .005, "brass", 14)
-    c.rod("Starter toggle arm", (-.078, iy - .016, .022), (-.078, iy - .029, .026), .0028, "steel", 10)
+    # 7. Bendix-Scintilla Rotary Magneto Ignition Switch (lower left-center, x = -0.098, z = -0.106)
+    iy = panel_y_at(-.106) - .008
+    c.box("Ignition switch housing", (-.098, iy, -.106), (.084, .024, .064), "antiglare", .005)
+    c.placard_front("Ignition", -.098, iy - .014, -.088, .076, .021)
+    c.disk("Magneto switch collar", (-.110, iy - .014, -.118), .013, .012, "steel", 18)
+    c.box("Magneto rotary key", (-.110, iy - .019, -.118), (.0065, .013, .023), "black", .002, (0, .42, 0))
+    c.disk("Starter toggle nut", (-.074, iy - .014, -.118), .0060, .005, "brass", 14)
+    c.rod("Starter toggle arm", (-.074, iy - .016, -.118), (-.074, iy - .028, -.114), .0026, "steel", 10)
 
-    # 8. Fuel Tank Selector Pedestal Box (lower dead-center, x = 0.0, z = +0.022)
-    fy = panel_y_at(.022) - .010
-    c.box("Fuel selector pedestal", (0.0, fy, .022), (.106, .042, .092), "ddg", .006)
-    c.placard_front("FuelSelector", 0.0, fy - .023, .050, .094, .027)
-    c.disk("Fuel selector dial boss", (0.0, fy - .024, .010), .020, .016, "black", 22)
-    c.strip("Fuel selector pointer", (-.024, fy - .034, .004), (.024, fy - .034, .016), .009, .008, "red")
+    # 8. Fuel Tank Selector Pedestal Box (lower dead-center, x = 0.0, z = -0.114)
+    fy = panel_y_at(-.114) - .010
+    c.box("Fuel selector pedestal", (0.0, fy, -.114), (.094, .040, .078), "ddg", .006)
+    c.placard_front("FuelSelector", 0.0, fy - .022, -.090, .084, .024)
+    c.disk("Fuel selector dial boss", (0.0, fy - .023, -.124), .018, .015, "black", 22)
+    c.strip("Fuel selector pointer", (-.022, fy - .032, -.129), (.022, fy - .032, -.119), .008, .008, "red")
 
-    # 9. Single Crisp Mk 8 / K-14 Reflector Gunsight (strictly centered on eye X=0.000, Z=0.482!)
-    # Pedestal bolted cleanly onto the glare-shield coaming (y = +0.555, z = +0.416)
-    c.box("Gunsight mounting base", (0.0, .562, .414), (.098, .088, .022), "ddg", .005)
+    # 9. Single Crisp Mk 8 / K-14 Reflector Gunsight (strictly centered on eye X=0.000, Z=0.400!)
+    # Pedestal bolted cleanly onto the lowered glare-shield coaming (y = +0.578, z = +0.232)
+    c.box("Gunsight mounting base", (0.0, .578, .232), (.098, .088, .022), "ddg", .005)
     for bx in (-.036, .036):
-        c.disk("Gunsight base bolt", (bx, .534, .423), .0042, .0045, "alloy", 6, (0, 0, 1))
-    c.rod("Gunsight mount strut", (0.0, .585, .404), (0.0, .505, .426), .012, "steel", 16)
-    c.disk("Mk 8 reflector body", (0.0, .502, .432), .038, .062, "black", 32, (0, 0, 1))
-    c.disk("K-14 range knurl ring", (0.0, .502, .448), .040, .011, "steel", 28, (0, 0, 1))
-    c.disk("Gunsight collimator rim", (0.0, .502, .462), .030, .007, "brass", 28, (0, 0, 1))
-    c.disk("Gunsight projection lens", (0.0, .502, .465), .025, .004, "blue", 28, (0, 0, 1))
-    c.disk("Gunsight dimmer rheostat", (-.040, .502, .432), .0095, .012, "brass", 16, (1, 0, 0))
-    c.disk("Gunsight spare lamp cap", (.040, .502, .432), .0085, .010, "steel", 14, (1, 0, 0))
-    c.placard_front("Sight", 0.0, .461, .430, .066, .022)
-    c.box("Gunsight forehead crash pad", (0.0, .460, .450), (.078, .016, .017), "leather", .006, smooth=True)
+        c.disk("Gunsight base bolt", (bx, .550, .241), .0042, .0045, "alloy", 6, (0, 0, 1))
+    c.rod("Gunsight mount strut", (0.0, .585, .232), (0.0, .505, .332), .012, "steel", 16)
+    c.disk("Mk 8 reflector body", (0.0, .502, .348), .038, .062, "black", 32, (0, 0, 1))
+    c.disk("K-14 range knurl ring", (0.0, .502, .364), .040, .011, "steel", 28, (0, 0, 1))
+    c.disk("Gunsight collimator rim", (0.0, .502, .378), .030, .007, "brass", 28, (0, 0, 1))
+    c.disk("Gunsight projection lens", (0.0, .502, .381), .025, .004, "blue", 28, (0, 0, 1))
+    c.disk("Gunsight dimmer rheostat", (-.040, .502, .348), .0095, .012, "brass", 16, (1, 0, 0))
+    c.disk("Gunsight spare lamp cap", (.040, .502, .348), .0085, .010, "steel", 14, (1, 0, 0))
+    c.placard_front("Sight", 0.0, .461, .346, .066, .022)
+    c.box("Gunsight forehead crash pad", (0.0, .460, .366), (.078, .016, .017), "leather", .006, smooth=True)
     c.tube("Gunsight power cable", [
-        (.036, .504, .426), (.052, .522, .418), (.054, .555, .410),
+        (.036, .504, .342), (.052, .530, .300), (.054, .565, .236),
     ], .0032, "rubber", 2)
 
-    # Single crisp ReflectorPane centered at (0.000, +0.486, +0.482):
-    # -> 0.0 mm lateral error, 3.0 mm vertical error from eye (0.0, -0.16, 0.485),
-    # -> 95+ mm behind windscreen bow (y=0.60) and 55+ mm below canopy crown!
+    # Single crisp ReflectorPane centered at (0.000, +0.486, +0.400):
+    # -> 0.0 mm lateral error, 0.0 mm vertical error from eye (0.0, -0.06, 0.400),
+    # -> ~100 mm below windscreen bow (z=0.530) opening clear forward visibility over nose cowl!
     refl_pane = [
-        (-.058, .470, .452), (.058, .470, .452),
-        (.058, .502, .512), (-.058, .502, .512),
+        (-.058, .470, .370), (.058, .470, .370),
+        (.058, .502, .430), (-.058, .502, .430),
     ]
     c.pane("ReflectorPane", refl_pane)
     rn = (Vector(refl_pane[1]) - Vector(refl_pane[0])).cross(Vector(refl_pane[3]) - Vector(refl_pane[0])).normalized()
@@ -2014,9 +2014,9 @@ def build_panel_and_sight(c: P47ShowcaseCockpit) -> None:
            [(1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], "refl_edge", smooth=False)
     for side in (-1, 1):
         px = side * .060
-        c.strip("Gunsight reflector post", (px, .469, .448), (px, .504, .514), .0068, .0085, "ddg")
-        c.rod("Gunsight post foot", (px, .470, .450), (side * .034, .498, .440), .0048, "steel", 10)
-        c.disk("Gunsight glass clamp", (px + side * .0042, .486, .482), .0042, .0042, "steel", 12, (1, 0, 0))
+        c.strip("Gunsight reflector post", (px, .469, .364), (px, .504, .432), .0068, .0085, "ddg")
+        c.rod("Gunsight post foot", (px, .470, .366), (side * .034, .498, .356), .0048, "steel", 10)
+        c.disk("Gunsight glass clamp", (px + side * .0042, .486, .400), .0042, .0042, "steel", 12, (1, 0, 0))
 
 
 # ---------------------------------------------------------------------------
@@ -2101,9 +2101,9 @@ def build_consoles(c: P47ShowcaseCockpit, ext: dict) -> None:
     # 4. Aft Port Trim Pedestal (Vertical Elevator Trim Wheel + Rudder & Aileron Fluted Trim Knobs)
     tx, ty, tz = -.294, -.125, .006
     c.box("Trim pedestal housing", (tx, ty, tz), (.106, .248, .034), "antiglare", .006)
-    c.placard_console("Trim", tx + .004, ty + .095, tz + .020, .094, .026, side=-1, slope_deg=0.0, along_y=False)
+    c.placard_console("Trim", tx + .035, ty + .011, tz + .020, .088, .0255, side=-1, slope_deg=0.0, along_y=True)
     # Rudder & Aileron fluted rotary trim knobs on top deck
-    for kx, ky, kr in ((-.294, -.072, .028), (-.294, -.156, .028)):
+    for kx, ky, kr in ((-.306, -.072, .027), (-.306, -.156, .027)):
         c.disk("Trim rotary wheel", (kx, ky, tz + .024), kr, .016, "black", 28, (0, 0, 1))
         c.disk("Trim center cap", (kx, ky, tz + .033), .009, .004, "alloy", 14, (0, 0, 1))
         for k in range(10):

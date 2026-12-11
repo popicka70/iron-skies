@@ -299,7 +299,7 @@ internal sealed class FighterCockpit
             Fit.Halifax => HalifaxEye,
             Fit.TanteJu => TanteJuEye,
             Fit.Mustang => new Vector3(0.0f, 0.748f, -0.08f),
-            Fit.Thunderbolt => new Vector3(0.0f, 0.485f, 0.16f),
+            Fit.Thunderbolt => new Vector3(0.0f, 0.400f, 0.06f),
             Fit.Typhoon => new Vector3(0.0f, 0.660f, 0.27f),
             _ => new Vector3(0.0f, 0.720f, 0.05f),
         };

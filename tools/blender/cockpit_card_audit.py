@@ -38,7 +38,7 @@ except ImportError:  # pragma: no cover - painter mode
 # SpitfireCockpitMotionModel.GetHeroPilotEyeDatum. Blender space is (x, -z, y).
 PILOT_EYE_GODOT = {
     "p51d-25": (0.0, 0.748, -0.08),
-    "p47d-25": (0.0, 0.485, 0.16),
+    "p47d-25": (0.0, 0.400, 0.06),
     "typhoon-1b": (0.0, 0.660, 0.27),
     "tempest-v": (0.0, 0.737, 0.18),
     "me262-a1a": (0.0, 0.747, 0.56),
