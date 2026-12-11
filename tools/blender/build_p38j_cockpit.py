@@ -1320,13 +1320,36 @@ def build_canopy(c: LightningShowcaseCockpit) -> None:
 
     shadows = []
 
+    def dense_bow(row_idx: int, count: int = 61) -> list[tuple[float, float, float]]:
+        """The canopy section at rings[row_idx], resampled densely on the analytic loft.
+
+        The 21-point glazing ring linearly subdivided gave the bows flat facets and a
+        visible kink at the crown. The exterior loft is the same superellipse, so the
+        dense ring keeps the glazing's 4 mm inset (chord sag between the 21 exterior
+        points is ~1 mm, inside the inset).
+        """
+        station = stations[row_idx]
+        top = drawing_z(_interp(CANOPY_TOP_S, station))
+        yy = station_y(station)
+        base = max(FUSELAGE_TOP(yy), top - 0.62)
+        ring = canopy_ring(yy, _interp(CANOPY_WIDTH, station), top, base, count=count, exponent=2.5)
+        ctr_in = Vector((0.0, yy, base + 0.02))
+        out = []
+        for p in ring:
+            v = Vector(p)
+            rad = v - ctr_in
+            if rad.length > 0.02:
+                v = ctr_in + rad * ((rad.length - 0.0040) / rad.length)
+            out.append(tuple(v))
+        return out
+
     # Main windscreen arch bow (rings[7]), aft hinged hood bow (rings[17]), rear fairing bow (rings[21])
     for name, row_idx, prof in (
         ("Inner Screen bow", 7, bow_prof),
         ("Inner Rear hood hinge bow", 17, bow_prof),
         ("Inner Rear fairing bow", 21, light_prof),
     ):
-        pts = _subdiv(rings[row_idx], step=0.028)
+        pts = dense_bow(row_idx)
         cy = pts[0][1]
         ctr = Vector((0.0, cy, pts[0][2] - 0.08))
         c.swept_section(name, pts, prof, lambda p, cc=ctr: (cc - p).normalized(), "frame", split_deg=26.0)
@@ -1335,10 +1358,18 @@ def build_canopy(c: LightningShowcaseCockpit) -> None:
             seal_pts = [tuple(Vector(p) + (ctr - Vector(p)).normalized() * 0.005) for p in pts]
             c.swept_section(f"{name} seal", seal_pts, seal_prof,
                             lambda p, cc=ctr: (cc - p).normalized(), "rubber", split_deg=35.0)
-            for idx in range(3, len(pts) - 3, 6):
+            for idx in range(5, len(pts) - 5, 9):
                 p = Vector(pts[idx])
                 in_n = (ctr - p).normalized()
                 c.screw(tuple(p + in_n * 0.020), .0024, tuple(in_n))
+            # Lockheed stamped bow: a row of domed rivets on the channel's inner face, between
+            # the slotted screws (IL-2 P-38J reference: riveted, bevelled bows, not bare rails).
+            for idx in range(2, len(pts) - 2, 3):
+                if (idx - 5) % 9 in (0, 1, 8):
+                    continue
+                p = Vector(pts[idx])
+                in_n = (ctr - p).normalized()
+                c.rivet("Screw head bow rivet", tuple(p + in_n * 0.0213), tuple(in_n), .0021, "frame")
 
     # Longitudinal window sill rails (j=0, 20) & hinged overhead hood crown rails (j=5, 15)
     for j, rname in (
@@ -1378,9 +1409,10 @@ def build_canopy(c: LightningShowcaseCockpit) -> None:
         x, yy, zz = rings[17][k]
         c.rod("Aft hood hinge", (x - .014, yy + .004, zz - .018), (x + .014, yy + .004, zz - .018), .0065, "steel", 16)
     # Forward-right overhead red canopy release handle tucked snug under windscreen bow
-    c.tube("Canopy overhead latch handle", [
-        (0.085, 0.502, 0.846), (0.085, 0.496, 0.832), (0.135, 0.496, 0.832), (0.135, 0.502, 0.844),
-    ], .0038, "red", 3)
+    for s in (1, -1):  # paired release latches, one each side of the crown (IL-2 P-38J reference)
+        c.tube("Canopy overhead latch handle", [
+            (s * 0.085, 0.502, 0.846), (s * 0.085, 0.496, 0.832), (s * 0.135, 0.496, 0.832), (s * 0.135, 0.502, 0.844),
+        ], .0038, "red", 3)
 
     c.live.append(join_cockpit_meshes("CabinShadowCanopy", shadows, c.group))
 
@@ -1659,7 +1691,12 @@ def build_cabin(c: LightningShowcaseCockpit) -> None:
     c.box("Control column floor gimbal", (0.0, 0.515, FLOOR_Z + 0.045), (.132, .136, .084), "frame", .010)
     c.disk("Control boot clamp ring", (0.0, 0.515, FLOOR_Z + 0.090), .054, .014, "alloy", 24, (0, 0, 1))
     # Machined clamp lug bridging column outer wall cleanly into underside of yoke boss
-    c.box("Control column clamp lug", (0.0, 0.424, 0.343), (.038, .020, .024), "steel", 0.0)
+    # The wheel sat 62-68 deg below the sightline (y 0.428, z 0.27-0.44: in the pilot's lap,
+    # invisible from the seat). Raised 70 mm and moved 40 mm forward it frames the lower
+    # panel as in the period photos and the IL-2 P-38J reference; the boss stays 47 mm
+    # clear of the lower switch-box toggles.
+    YOKE_DY, YOKE_DZ = 0.040, 0.070
+    c.box("Control column clamp lug", (0.0, 0.424 + YOKE_DY, 0.343 + YOKE_DZ), (.038, .020, .024), "steel", 0.0)
     n_rad, n_rings = 24, 15
     boot_rings = []
     for i in range(n_rings):
@@ -1676,51 +1713,56 @@ def build_cabin(c: LightningShowcaseCockpit) -> None:
     c.tube("Lightning control column", [
         (0.0, 0.515, FLOOR_Z + 0.068),
         (0.0, 0.508, 0.055),
-        (0.0, 0.478, 0.225),
-        (0.0, 0.440, 0.378),
+        (0.0, 0.494, 0.245),
+        (0.0, 0.440 + YOKE_DY, 0.378 + YOKE_DZ),
     ], .022, "steel", 3)
 
     # Central machined yoke boss housing + Dive Recovery Flap switch & yellow placard
-    c.box("Lightning control wheel boss", (0.0, 0.432, 0.382), (.132, .062, .078), "black", .016, smooth=True)
-    c.box("Control wheel faceplate", (0.0, 0.398, 0.382), (.114, .010, .060), "panel", .003)
-    c.placard_front("Dive", 0.0, 0.391, 0.395, 0.078, 0.022)
-    c.disk("Dive recovery flap bezel", (-0.044, 0.391, 0.366), .009, .006, "alloy", 18)
-    c.rod("Dive recovery flap toggle", (-0.044, 0.388, 0.366), (-0.044, 0.372, 0.372), .0034, "yellow", 12)
-    c.disk("Wheel boss cap bolt", (0.044, 0.391, 0.366), .008, .006, "steel", 16)
+    by, bz = 0.432 + YOKE_DY, 0.382 + YOKE_DZ
+    c.box("Lightning control wheel boss", (0.0, by, bz), (.132, .062, .078), "black", .016, smooth=True)
+    c.box("Control wheel faceplate", (0.0, by - .034, bz), (.114, .010, .060), "panel", .003)
+    c.placard_front("Dive", 0.0, by - .041, bz + .013, 0.078, 0.022)
+    c.disk("Dive recovery flap bezel", (-0.044, by - .041, bz - .016), .009, .006, "alloy", 18)
+    c.rod("Dive recovery flap toggle", (-0.044, by - .044, bz - .016), (-0.044, by - .060, bz - .010), .0034, "yellow", 12)
+    c.disk("Wheel boss cap bolt", (0.044, by - .041, bz - .016), .008, .006, "steel", 16)
 
     # Iconic smooth 36-segment P-38 Open-Top Half-Wheel Yoke Rim + Ribbed Rubber Grips + Firing Triggers
-    y_wheel = 0.428
+    y_wheel = 0.428 + YOKE_DY
+    dz = YOKE_DZ
     # Open horseshoe arc from -18 deg to +198 deg downward (open top so flight gauges are 100% readable!)
     rim_pts = []
     n_arc = 36
     for i in range(n_arc + 1):
         ang = math.radians(-16.0 - 148.0 * i / n_arc)  # +X horn -> bottom -> -X horn
         rx = 0.168 * math.cos(ang)
-        rz = 0.385 + 0.118 * math.sin(ang)
+        rz = 0.385 + dz + 0.118 * math.sin(ang)
         rim_pts.append((rx, y_wheel, rz))
     # Extend straight-up contoured handgrip horns at both tips
-    horn_r = [(0.162, y_wheel, 0.436), (0.166, y_wheel, 0.400)]
-    horn_l = [(-0.166, y_wheel, 0.400), (-0.162, y_wheel, 0.436)]
+    horn_r = [(0.162, y_wheel, 0.436 + dz), (0.166, y_wheel, 0.400 + dz)]
+    horn_l = [(-0.166, y_wheel, 0.400 + dz), (-0.162, y_wheel, 0.436 + dz)]
     full_rim = horn_r + rim_pts + horn_l
     c.tube("Open control wheel rim", full_rim, .0145, "black", 4)
 
     # Cast gunmetal yoke spokes connecting central boss to both horn shoulders
     for s in (-1, 1):
         c.tube("Control wheel cast spoke", [
-            (s * 0.056, y_wheel, 0.382),
-            (s * 0.112, y_wheel, 0.378),
-            (s * 0.162, y_wheel, 0.374),
+            (s * 0.056, y_wheel, 0.382 + dz),
+            (s * 0.112, y_wheel, 0.378 + dz),
+            (s * 0.162, y_wheel, 0.374 + dz),
         ], .0120, "steel", 3)
-        # Contoured ribbed rubber handgrip sleeve on each horn
-        c.rod("Wheel rubber handgrip", (s * 0.164, y_wheel, 0.352), (s * 0.162, y_wheel, 0.434), .0175, "rubber", 20)
-        c.disk("Wheel horn top cap", (s * 0.162, y_wheel, 0.438), .016, .008, "alloy", 18, (0, 0, 1))
+        # Contoured ribbed rubber handgrip sleeve on each horn, with moulded finger ribs
+        c.rod("Wheel rubber handgrip", (s * 0.164, y_wheel, 0.352 + dz), (s * 0.162, y_wheel, 0.434 + dz), .0175, "rubber", 20)
+        for k in range(5):
+            gz = 0.364 + dz + k * 0.015
+            c.disk("Wheel grip finger rib", (s * 0.1635, y_wheel, gz), .0192, .0042, "rubber", 20, (0, 0, 1))
+        c.disk("Wheel horn top cap", (s * 0.162, y_wheel, 0.438 + dz), .016, .008, "alloy", 18, (0, 0, 1))
         # Red gun/cannon trigger button on starboard horn, bomb/drop-tank button on port horn
-        c.disk("Yoke trigger bezel", (s * 0.162, y_wheel - .014, 0.422), .0095, .008, "brass", 16)
-        c.disk("Yoke firing button", (s * 0.162, y_wheel - .020, 0.422), .0065, .008, "red" if s > 0 else "yellow", 16)
+        c.disk("Yoke trigger bezel", (s * 0.162, y_wheel - .014, 0.422 + dz), .0095, .008, "brass", 16)
+        c.disk("Yoke firing button", (s * 0.162, y_wheel - .020, 0.422 + dz), .0065, .008, "red" if s > 0 else "yellow", 16)
 
     # Coiled trigger wire running down column
     c.tube("Yoke gunfire cable", [
-        (0.020, 0.448, 0.355), (0.026, 0.484, 0.215), (0.024, 0.514, 0.055), (0.016, 0.520, FLOOR_Z + 0.125),
+        (0.020, 0.448 + YOKE_DY, 0.355 + dz), (0.026, 0.490, 0.230), (0.024, 0.514, 0.055), (0.016, 0.520, FLOOR_Z + 0.125),
     ], .0036, "rubber", 3)
 
 

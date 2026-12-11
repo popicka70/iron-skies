@@ -35,6 +35,11 @@ Fast geometry-only test (skips 4K texture bakes):
     AIRCRAFT_FAST=1 flock /tmp/iron-skies-blender.lock blender --background --threads 6 \\
         --python tools/blender/build_p51d.py
 
+Re-export the saved source scene with the hood skirt trim (keeps the shipped 4K
+atlas UVs and textures; the lp41 atlas unwrap is not run-to-run reproducible):
+    flock /tmp/iron-skies-blender.lock blender --background --threads 6 \\
+        --python tools/blender/build_p51d.py -- --trim-hood-skirt-from-blend
+
 Outputs:
     game/assets/aircraft/p51d-25/model/p51d-25_lod0.glb
     art/aircraft/p51d-25/p51d-25.blend
@@ -99,6 +104,19 @@ SHIFT_Z = -0.100
 # Fuselage cutaway slice planes (Blender Y) enclosing p51d-25_cockpit.glb [-0.911, +1.425].
 FUSELAGE_CUT_FRONT_Y = 1.460
 FUSELAGE_CUT_REAR_Y = -0.960
+
+# Sliding-hood lower frame (spec 0016 remaining work item 4). The lp41
+# `cockpit.Frame` carries a deep opaque skirt from the sill up to the bubble's
+# lower glass edge (z ~ 0.47-0.63 m, 13-15 cm tall). The real hood is glazed down
+# to a slim lower frame, and the hero cockpit's `HoodPane` already runs to the sill
+# + HOOD_FRAME_SILL_RISE. Every frame face between that height and the glass edge,
+# along the glazed span, moves into `CanopyHoodGlass`; the front bow, the rear
+# fairing tip and the slim lower frame stay opaque. Keep these in step with
+# `build_p51d_cockpit.py` (`HOOD_SILL_RISE`, `sill_z_curve`).
+HOOD_FRAME_SILL_RISE = 0.034
+HOOD_SKIRT_Y_RANGE = (-0.56, 0.92)   # glazed span: aft of the front bow, ahead of the tail tip
+HOOD_SKIRT_GLASS_LIP = 0.020         # frame lip overlapping the glass edge goes with the skirt
+HOOD_SKIRT_MIN_ABS_X = 0.08          # side faces only
 
 # Static oleo squat (m) so both main tyres (Y≈+1.64, Z_min≈-1.838) and
 # tailwheel (Y≈-3.11, Z_min≈-0.965) sit flush on the runway under aircraft.json
@@ -291,6 +309,88 @@ def build_mesh_obj(
         bpy.ops.object.modifier_apply(modifier=es.name)
 
     return obj
+
+
+def hood_sill_z(y: float) -> float:
+    """Cockpit sill height along Y (same curve as build_p51d_cockpit.sill_z_curve)."""
+    t = max(0.0, min(1.0, (y + 0.65) / 1.60))
+    return 0.495 - 0.163 * (t ** 0.85)
+
+
+def trim_hood_frame_skirt(frame: bpy.types.Object, glass: bpy.types.Object) -> int:
+    """Move the deep lp41 hood skirt from `CanopyHoodFrame` into `CanopyHoodGlass`.
+
+    The frame is bisected along sill + HOOD_FRAME_SILL_RISE (piecewise planes) so the
+    slim lower frame keeps a clean top edge. Faces above that cut and below the local
+    glass edge (+ lip) move to the glass object with its glass material; the hood
+    glass is itself an ~11 mm solid shell, so the 15 mm skirt shell stays consistent.
+    Idempotent: a trimmed frame has no faces left in that band. Returns faces moved.
+    """
+    y0, y1 = HOOD_SKIRT_Y_RANGE
+    to_world = frame.matrix_world.copy()
+    glass_inv = glass.matrix_world.inverted()
+    glass_pts = [glass.matrix_world @ v.co for v in glass.data.vertices]
+
+    def glass_bottom(y: float, side: float) -> float | None:
+        zs = [p.z for p in glass_pts if abs(p.y - y) < 0.04 and p.x * side > 0.05]
+        return min(zs) if zs else None
+
+    bm = bmesh.new()
+    bm.from_mesh(frame.data)
+    bm.transform(to_world)
+    ys = [y0 + (y1 - y0) * i / 8 for i in range(9)]
+    for a, b in zip(ys, ys[1:]):
+        za, zb = hood_sill_z(a) + HOOD_FRAME_SILL_RISE, hood_sill_z(b) + HOOD_FRAME_SILL_RISE
+        normal = Vector((0.0, -(zb - za), b - a)).normalized()
+        # Cut only the side faces in this slab, so the bows and the tail tip keep their topology.
+        slab = [f for f in bm.faces
+                if any(a - 0.02 <= v.co.y <= b + 0.02 and abs(v.co.x) >= HOOD_SKIRT_MIN_ABS_X for v in f.verts)]
+        if not slab:
+            continue
+        geom = list({e for f in slab for e in f.edges}) + list({v for f in slab for v in f.verts}) + slab
+        bmesh.ops.bisect_plane(bm, geom=geom, plane_co=Vector((0.0, a, za)), plane_no=normal, dist=1e-5)
+    skirt = []
+    for face in bm.faces:
+        c = face.calc_center_median()
+        if not (y0 <= c.y <= y1) or abs(c.x) < HOOD_SKIRT_MIN_ABS_X:
+            continue
+        zg = glass_bottom(c.y, 1.0 if c.x > 0 else -1.0)
+        if zg is not None and hood_sill_z(c.y) + HOOD_FRAME_SILL_RISE + 1e-4 < c.z < zg + HOOD_SKIRT_GLASS_LIP:
+            skirt.append(face)
+    if not skirt:
+        bm.free()
+        return 0
+
+    # Skirt faces -> glass mesh (glass-local space, glass material slot 0).
+    skirt_set = set(skirt)
+    bm.faces.index_update()
+    keep_idx = {f.index for f in skirt}
+    moved = bm.copy()  # same element order as bm
+    moved.faces.index_update()
+    bmesh.ops.delete(moved, geom=[f for f in moved.faces if f.index not in keep_idx], context="FACES")
+    bmesh.ops.delete(moved, geom=[v for v in moved.verts if not v.link_faces], context="VERTS")
+    for f in moved.faces:
+        f.material_index = 0
+        f.smooth = True
+    moved.transform(glass_inv)
+    tmp = bpy.data.meshes.new("CanopyHoodSkirtGlass")
+    moved.to_mesh(tmp)
+    moved.free()
+    gbm = bmesh.new()
+    gbm.from_mesh(glass.data)
+    gbm.from_mesh(tmp)
+    gbm.to_mesh(glass.data)
+    gbm.free()
+    bpy.data.meshes.remove(tmp)
+
+    bmesh.ops.delete(bm, geom=list(skirt_set), context="FACES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    bm.transform(to_world.inverted())
+    bm.to_mesh(frame.data)
+    bm.free()
+    frame.data.update()
+    glass.data.update()
+    return len(skirt)
 
 
 def split_LR_faces(
@@ -1163,6 +1263,11 @@ def main() -> None:
             img.reload()
             img.pack()
 
+    # Slim the sliding hood's lower frame after the atlas unwrap/bake (the moved faces
+    # take the glass material; the remaining frame keeps its atlas UVs).
+    moved = trim_hood_frame_skirt(hood_frame, hood_glass)
+    print(f"CanopyHoodFrame skirt trim: {moved} faces moved to CanopyHoodGlass")
+
     # 5. Scene metadata, save .blend, and export LOD0 GLB.
     scene = bpy.context.scene
     scene["aircraft_id"] = ID
@@ -1336,5 +1441,31 @@ def bake_geometry_buffers(objects: list[bpy.types.Object], out_dir: str, size: i
     scene.render.engine = prev_engine
 
 
+def trim_hood_skirt_from_blend() -> None:
+    """Apply `trim_hood_frame_skirt` to the saved source scene and re-export LOD0.
+
+    The saved `art/aircraft/p51d-25/p51d-25.blend` is written in the same run as the
+    shipped LOD0 (a plain re-export is byte-identical), so this keeps the shipped
+    atlas UVs and 4K textures. `tools/blender/build_lods.py --aircraft p51d-25`
+    then rebuilds LOD1/LOD2 from the same scene.
+    """
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    blend_path = os.path.join(root, "art", "aircraft", ID, f"{ID}.blend")
+    glb_path = os.path.join(root, "game", "assets", "aircraft", ID, "model", f"{ID}_lod0.glb")
+    bpy.ops.wm.open_mainfile(filepath=blend_path)
+    moved = trim_hood_frame_skirt(bpy.data.objects["CanopyHoodFrame"], bpy.data.objects["CanopyHoodGlass"])
+    print(f"CanopyHoodFrame skirt trim: {moved} faces moved to CanopyHoodGlass")
+    bpy.context.preferences.filepaths.save_version = 0
+    bpy.ops.wm.save_as_mainfile(filepath=blend_path)
+    objects = (collection_objects(bpy.data.collections["EXTERIOR"])
+               + collection_objects(bpy.data.collections["COCKPIT"]))
+    export_glb(glb_path, objects)
+    print(f"Wrote {glb_path}")
+    print(f"Wrote {blend_path}")
+
+
 if __name__ == "__main__":
-    main()
+    if "--trim-hood-skirt-from-blend" in sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else False:
+        trim_hood_skirt_from_blend()
+    else:
+        main()

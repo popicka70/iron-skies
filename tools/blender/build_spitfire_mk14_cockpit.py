@@ -47,6 +47,17 @@ if not _GEN_MAPS_MODE:
         tube_from_points,
     )
     from build_spitfire_cockpit import bake_contact_ao  # noqa: E402
+    from cockpit_card_audit import (  # noqa: E402
+        CardRegistry,
+        audit_cards,
+        create_card,
+        pilot_eye_blender,
+        placard_uv_corners,
+        set_card_uvs,
+        unregistered_atlas_objects,
+    )
+
+CARD_AUDIT_ID = "spitfire-mk14"
 
 
 # ---------------------------------------------------------------------------
@@ -182,27 +193,29 @@ STATIC_POINTERS: dict[str, float] = {
     "Oxygen": 52.0,
 }
 
-# Clean Air Ministry / Supermarine Mk XIVe placards: (line1, line2, aspect_w_over_h, style)
+# Clean Air Ministry / Supermarine Mk XIVe placards: (line1, line2, aspect_w_over_h, style).
+# The aspect is the plate's measured width / height; cockpit_card_audit fails the build
+# when the painted band and the plate differ by more than 10 %.
 SPIT14_PLACARDS: dict[str, tuple[str, str, float, str]] = {
-    "ChassisIndicator": ("UNDERCARRIAGE", "UP   ·   DOWN", 0.68, "chassis"),
-    "Sight": ("GYRO GUNSIGHT MK IIE", "SPAN  ·  RANGE  ·  DIMMER", 3.0, "dark"),
-    "Flaps": ("FLAPS", "UP   /   DOWN", 2.8, "dark"),
-    "Ignition": ("IGNITION", "MAG 1   ·   MAG 2", 2.8, "dark"),
-    "FuelLamp": ("FUEL PRESSURE", "WARNING", 3.0, "red"),
-    "Cooling": ("RADIATOR / S-CHARGER", "AUTO  ·  TEST", 2.8, "dark"),
-    "Starting": ("STARTER    ·    BOOSTER COIL", "PUSH TO START", 4.6, "dark"),
-    "Limits": ("SPITFIRE F Mk XIVe", "GRIFFON 65 · +25 LB MAX", 3.8, "dark"),
-    "FuelCock": ("MAIN FUEL", "ON   ·   OFF", 0.65, "yellow_vert"),
-    "Power": ("THROTTLE  /  PROP PITCH", "OPEN · MAX RPM · CUT", 3.4, "dark"),
-    "Trim": ("ELEVATOR TRIM", "NOSE DOWN  ·  NOSE UP", 3.4, "dark"),
-    "RudderTrim": ("RUDDER BIAS", "PORT   ·   STBD", 3.0, "dark"),
-    "Radio": ("T.R. 1143  V.H.F.", "A   B   C   D   OFF", 3.2, "dark"),
-    "Crowbar": ("EMERGENCY CROWBAR", "RELEASE RETAINING CLIP", 3.8, "red"),
-    "GearGate": ("UNDERCARRIAGE", "UP  ·  NEUT  ·  DOWN", 3.4, "dark"),
-    "OxygenBox": ("OXYGEN ECONOMISER", "HIGH ALTITUDE SUPPLY", 3.0, "blue"),
-    "Electrical": ("FUSES & SWITCHES", "NAV · PITOT · IFF · INST", 3.4, "dark"),
-    "Jettison": ("HOOD JETTISON", "PULL RED BALL", 3.4, "red"),
-    "FootRest": ("SUPERMARINE", "HEEL BOARD", 2.8, "dark"),
+    "ChassisIndicator": ("UNDERCARRIAGE", "UP   ·   DOWN", .042 / .062, "chassis"),
+    "Sight": ("GYRO GUNSIGHT MK IIE", "SPAN  ·  RANGE  ·  DIMMER", .092 / .026, "dark"),
+    "Flaps": ("FLAPS", "UP   /   DOWN", .054 / .018, "dark"),
+    "Ignition": ("IGNITION", "MAG 1   ·   MAG 2", .046 / .016, "dark"),
+    "FuelLamp": ("FUEL PRESSURE", "WARNING", .052 / .017, "red"),
+    "Cooling": ("RADIATOR / S-CHARGER", "AUTO  ·  TEST", .054 / .018, "dark"),
+    "Starting": ("STARTER    ·    BOOSTER COIL", "PUSH TO START", .104 / .018, "dark"),
+    "Limits": ("SPITFIRE F Mk XIVe", "GRIFFON 65 · +25 LB MAX", .068 / .019, "dark"),
+    "FuelCock": ("MAIN FUEL", "ON   ·   OFF", .028 / .054, "yellow_vert"),
+    "Power": ("THROTTLE  /  PROP PITCH", "OPEN · MAX RPM · CUT", .112 / .028, "dark"),
+    "Trim": ("ELEVATOR TRIM", "NOSE DOWN  ·  NOSE UP", .102 / .026, "dark"),
+    "RudderTrim": ("RUDDER BIAS", "PORT   ·   STBD", .084 / .024, "dark"),
+    "Radio": ("T.R. 1143  V.H.F.", "A   B   C   D   OFF", .100 / .024, "dark"),
+    "Crowbar": ("EMERGENCY CROWBAR", "RELEASE RETAINING CLIP", .112 / .024, "red"),
+    "GearGate": ("UNDERCARRIAGE", "UP  ·  NEUT  ·  DOWN", .104 / .024, "dark"),
+    "OxygenBox": ("OXYGEN ECONOMISER", "HIGH ALTITUDE SUPPLY", .098 / .024, "blue"),
+    "Electrical": ("FUSES & SWITCHES", "NAV · PITOT · IFF · INST", .128 / .024, "dark"),
+    "Jettison": ("HOOD JETTISON", "PULL RED BALL", .092 / .024, "red"),
+    "FootRest": ("SUPERMARINE", "HEEL BOARD", .088 / .032, "dark"),
 }
 
 ATLAS_SLOTS: dict[str, int] = {k: i for i, k in enumerate(SPIT14_DIALS)}
@@ -380,40 +393,51 @@ def generate_spitfire_mk14_atlas(path: str) -> None:
                 return f
         return _load_pil_font(14)
 
+    from cockpit_card_audit import letterbox_square, strip_size
+
     for key, (l1, l2, aspect, style) in SPIT14_PLACARDS.items():
         slot = ATLAS_SLOTS[key]
+        # Every plate is painted at its true aspect and letterboxed into the square cell;
+        # badge() samples only that band (placard_uv_corners), so texels stay 1:1.
+        w_px, h_px = strip_size(aspect)
         if style == "chassis":
-            # Iconic vertical RAF Spitfire undercarriage UP (red) / DOWN (green) / CHASSIS box
-            tile = Image.new("RGB", (ART_PX, ART_PX), (18, 20, 18))
-            d = ImageDraw.Draw(tile)
-            d.rounded_rectangle((16, 16, 496, 496), radius=18, outline=(128, 126, 112), width=6)
-            # Red UP window
-            d.rounded_rectangle((66, 54, 446, 198), radius=12, fill=(138, 26, 20), outline=(202, 188, 154), width=5)
-            d.text((256, 126), "UP", font=fonts[46], fill=(246, 224, 206), anchor="mm")
-            # Center divider + CHASSIS stencil
-            d.line((42, 232, 470, 232), fill=(116, 114, 100), width=4)
-            d.text((256, 256), "UNDERCARRIAGE", font=fonts[28], fill=(220, 214, 184), anchor="mm")
-            d.line((42, 280, 470, 280), fill=(116, 114, 100), width=4)
-            # Green DOWN window
-            d.rounded_rectangle((66, 304, 446, 448), radius=12, fill=(28, 128, 56), outline=(202, 188, 154), width=5)
-            d.text((256, 376), "DOWN", font=fonts[46], fill=(228, 248, 226), anchor="mm")
-            paste_tile(slot, tile)
+            # Iconic vertical RAF Spitfire undercarriage UP (red) / DOWN (green) indicator box
+            bg = (18, 20, 18)
+            strip = Image.new("RGB", (w_px, h_px), bg)
+            d = ImageDraw.Draw(strip)
+            sx, sy = w_px / 512.0, h_px / 512.0
+            fs = lambda px: _load_pil_font(max(10, int(px * min(sx, sy * .72))))
+            d.rounded_rectangle((16 * sx, 16 * sy, 496 * sx, 496 * sy), radius=int(18 * sx), outline=(128, 126, 112), width=6)
+            d.rounded_rectangle((60 * sx, 54 * sy, 452 * sx, 198 * sy), radius=int(12 * sx), fill=(138, 26, 20),
+                                outline=(202, 188, 154), width=5)
+            d.text((256 * sx, 126 * sy), "UP", font=fs(64), fill=(246, 224, 206), anchor="mm")
+            d.line((42 * sx, 232 * sy, 470 * sx, 232 * sy), fill=(116, 114, 100), width=4)
+            d.text((256 * sx, 256 * sy), "CHASSIS", font=_fit_font("CHASSIS", int(30 * sy), int(400 * sx)),
+                   fill=(220, 214, 184), anchor="mm")
+            d.line((42 * sx, 280 * sy, 470 * sx, 280 * sy), fill=(116, 114, 100), width=4)
+            d.rounded_rectangle((60 * sx, 304 * sy, 452 * sx, 448 * sy), radius=int(12 * sx), fill=(28, 128, 56),
+                                outline=(202, 188, 154), width=5)
+            d.text((256 * sx, 376 * sy), "DOWN", font=_fit_font("DOWN", int(56 * sy), int(360 * sx)),
+                   fill=(228, 248, 226), anchor="mm")
+            paste_tile(slot, letterbox_square(strip, bg))
             continue
 
         if style == "yellow_vert":
-            tile = Image.new("RGB", (ART_PX, ART_PX), (188, 146, 36))
-            d = ImageDraw.Draw(tile)
-            d.rounded_rectangle((18, 18, 494, 494), radius=18, outline=(28, 24, 16), width=8)
-            d.text((256, 118), "ON", font=fonts[46], fill=(20, 18, 14), anchor="mm")
-            d.line((48, 200, 464, 200), fill=(28, 24, 16), width=5)
-            d.text((256, 256), "MAIN FUEL", font=fonts[36], fill=(20, 18, 14), anchor="mm")
-            d.line((48, 312, 464, 312), fill=(28, 24, 16), width=5)
-            d.text((256, 396), "OFF", font=fonts[46], fill=(20, 18, 14), anchor="mm")
-            paste_tile(slot, tile)
+            bg = (188, 146, 36)
+            strip = Image.new("RGB", (w_px, h_px), bg)
+            d = ImageDraw.Draw(strip)
+            sx, sy = w_px / 512.0, h_px / 512.0
+            ink_y = (28, 24, 16)
+            d.rounded_rectangle((18 * sx, 18 * sy, 494 * sx, 494 * sy), radius=int(18 * sx), outline=ink_y, width=8)
+            d.text((256 * sx, 118 * sy), "ON", font=_fit_font("ON", int(64 * sy), int(400 * sx)), fill=(20, 18, 14), anchor="mm")
+            d.line((48 * sx, 200 * sy, 464 * sx, 200 * sy), fill=ink_y, width=5)
+            d.text((256 * sx, 238 * sy), "MAIN", font=_fit_font("MAIN", int(44 * sy), int(420 * sx)), fill=(20, 18, 14), anchor="mm")
+            d.text((256 * sx, 280 * sy), "FUEL", font=_fit_font("FUEL", int(44 * sy), int(420 * sx)), fill=(20, 18, 14), anchor="mm")
+            d.line((48 * sx, 318 * sy, 464 * sx, 318 * sy), fill=ink_y, width=5)
+            d.text((256 * sx, 396 * sy), "OFF", font=_fit_font("OFF", int(64 * sy), int(400 * sx)), fill=(20, 18, 14), anchor="mm")
+            paste_tile(slot, letterbox_square(strip, bg))
             continue
 
-        w_px = 768
-        h_px = max(148, min(740, int(round(w_px / aspect))))
         if style == "red":
             bg, brd, fg1, fg2 = (146, 26, 20), (228, 198, 156), (248, 242, 222), (242, 212, 174)
         elif style == "blue":
@@ -432,10 +456,7 @@ def generate_spitfire_mk14_atlas(path: str) -> None:
         d.text((w_px * 0.5, h_px * 0.33), l1, font=f1, fill=fg1, anchor="mm")
         d.line((36, h_px * 0.56, w_px - 36, h_px * 0.56), fill=brd, width=3)
         d.text((w_px * 0.5, h_px * 0.77), l2, font=f2, fill=fg2, anchor="mm")
-
-        square = Image.new("RGB", (w_px, w_px), bg)
-        square.paste(strip, (0, (w_px - h_px) // 2))
-        paste_tile(slot, square)
+        paste_tile(slot, letterbox_square(strip, bg))
 
     atlas.save(path)
 
@@ -757,6 +778,7 @@ class SpitfireMk14ShowcaseCockpit:
         self.live: list[bpy.types.Object] = []
         self.covers: list[bpy.types.Object] = []
         self.slots = ATLAS_SLOTS
+        self.cards = CardRegistry()
 
         gg_a, gg_n, gg_o = surface_maps["grey_green"]
         fr_a, fr_n, fr_o = surface_maps["frame_green"]
@@ -842,6 +864,26 @@ class SpitfireMk14ShowcaseCockpit:
 
     def mesh(self, name: str, verts, faces, mat_key: str, smooth: bool = False, split_deg: float = 36.0):
         return mesh_object(name, verts, faces, self.group, self.mat[mat_key], smooth=smooth, split_angle_deg=split_deg)
+
+    def card(self, name: str, verts, faces, mat_key: str, facing: str = "eye", kind: str | None = None):
+        """Planar dial/placard/needle card: authored winding kept, registered for the audit.
+
+        `mesh()` runs recalc_face_normals, which flips lone planar faces arbitrarily and
+        mirrors dial art; see tools/blender/cockpit_card_audit.py.
+        """
+        obj = create_card(self.group, name, verts, faces, self.mat[mat_key])
+        if kind is None:
+            kind = ("needle" if name.startswith("Needle")
+                    else "rotor" if name in {"DirectionCard", "CompassCard"} else "card")
+        self.cards.add(obj, facing, kind)
+        return obj
+
+    def audit_cards(self) -> None:
+        """Fail the build on any back-facing, mirrored, upside-down or stretched card."""
+        stray = unregistered_atlas_objects(self.group, self.cards, [self.mat["dial"]])
+        if stray:
+            raise RuntimeError("atlas cards built outside card(): " + ", ".join(o.name for o in stray))
+        audit_cards(self.cards, pilot_eye_blender(CARD_AUDIT_ID), CARD_AUDIT_ID)
 
     @staticmethod
     def bevel(obj, width: float, segments: int = 2):
@@ -986,31 +1028,19 @@ class SpitfireMk14ShowcaseCockpit:
             1.0 - ((i // ATLAS_COLS) * ATLAS_CELL + 2 + (ATLAS_CELL - 4) * (1.0 - v)) / ATLAS_SIZE,
         )
 
-    def badge(self, name: str, corners, key: str | None = None, full_tile: bool = False):
+    def badge(self, name: str, corners, key: str | None = None):
+        """Placard card on corners (BL, BR, TR, TL); samples only the plate's aspect-true band."""
         slot_key = key or name
-        obj = self.mesh(name, corners, [(0, 1, 2, 3)], "dial")
-        uv = obj.data.uv_layers.new().data
-        if (not full_tile) and slot_key in SPIT14_PLACARDS and SPIT14_PLACARDS[slot_key][3] not in {"chassis", "yellow_vert"}:
-            aspect = SPIT14_PLACARDS[slot_key][2]
-            h_px = max(148, min(740, int(round(768 / aspect))))
-            h_frac = h_px / 768.0
-            v_lo = 0.5 - 0.5 * h_frac
-            v_hi = 0.5 + 0.5 * h_frac
-        else:
-            v_lo, v_hi = 0.0, 1.0
-        corner_uvs = ((0.0, v_lo), (1.0, v_lo), (1.0, v_hi), (0.0, v_hi))
-        for poly in obj.data.polygons:
-            for li in poly.loop_indices:
-                vi = obj.data.loops[li].vertex_index
-                u, v = corner_uvs[vi]
-                uv[li].uv = self.uv(slot_key, u, v)
+        obj = self.card(name, corners, [(0, 1, 2, 3)], "dial")
+        corner_uvs = placard_uv_corners(SPIT14_PLACARDS[slot_key][2])
+        set_card_uvs(obj, lambda vi: self.uv(slot_key, *corner_uvs[vi]))
         return obj
 
-    def placard_front(self, key: str, x: float, y: float, z: float, w: float, h: float, full_tile: bool = False):
+    def placard_front(self, key: str, x: float, y: float, z: float, w: float, h: float):
         self.box(f"{key} plate", (x, y + .0025, z), (w + .004, .0036, h + .004), "steel", .0008)
         hw, hh = w * 0.5, h * 0.5
         pts = [(x - hw, y, z - hh), (x + hw, y, z - hh), (x + hw, y, z + hh), (x - hw, y, z + hh)]
-        return self.badge(f"{key} label", pts, key=key, full_tile=full_tile)
+        return self.badge(f"{key} label", pts, key=key)
 
     def placard_side(self, key: str, x: float, y: float, z: float, len_y: float, h_z: float, normal_x: float = 1.0):
         """Non-mirrored riveted Air Ministry placard on port (+X) or starboard (-X) sidewall."""
@@ -1032,24 +1062,23 @@ class SpitfireMk14ShowcaseCockpit:
         return self.badge(f"{key} label", pts, key=key)
 
     def pane(self, name: str, corners):
-        obj = self.mesh(name, corners, [(0, 1, 2, 3)], "glass")
-        uv = obj.data.uv_layers.new().data
-        for i, coord in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
-            uv[i].uv = coord
+        obj = self.card(name, corners, [(0, 1, 2, 3)], "glass", facing="any", kind="pane")
+        corner_uvs = ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))
+        set_card_uvs(obj, lambda vi: corner_uvs[vi])
         self.live.append(obj)
         return obj
 
     def face(self, name: str, xyz, r: float, tile: str | None = None):
         verts = self.circle(r)
-        obj = self.mesh(name, verts, [tuple(range(len(verts)))], "dial" if tile else "panel")
+        obj = self.card(name, verts, [tuple(range(len(verts)))], "dial" if tile else "panel")
         obj.location = xyz
-        uv = obj.data.uv_layers.new().data
-        for poly in obj.data.polygons:
-            for li in poly.loop_indices:
-                vi = obj.data.loops[li].vertex_index
-                x, _, z = verts[vi]
-                u, v = .5 + .5 * x / r, .5 + .5 * z / r
-                uv[li].uv = self.uv(tile, u, v) if tile else (u, v)
+
+        def face_uv(vi):
+            x, _, z = verts[vi]
+            u, v = .5 + .5 * x / r, .5 + .5 * z / r
+            return self.uv(tile, u, v) if tile else (u, v)
+
+        set_card_uvs(obj, face_uv)
         return obj
 
     def face_side(self, name: str, xyz, r: float, tile: str, normal_x: float = -1.0):
@@ -1057,25 +1086,22 @@ class SpitfireMk14ShowcaseCockpit:
         nx = 1.0 if normal_x >= 0 else -1.0
         cx, cy, cz = xyz
         segs = 28
-        # Facing -X: right is +Y, up is +Z; Facing +X: right is -Y, up is +Z
-        ry = -nx
+        # Port wall (normal +X): the pilot looks toward -X, screen-right is +Y.
+        # Starboard wall (normal -X): screen-right is -Y. Winding (right, up) gives the normal.
+        ry = nx
         verts = [
             (cx, cy + ry * r * math.cos(math.tau * i / segs), cz + r * math.sin(math.tau * i / segs))
             for i in range(segs)
         ]
-        obj = self.mesh(name, verts, [tuple(range(segs))], "dial")
-        uv = obj.data.uv_layers.new().data
-        for poly in obj.data.polygons:
-            for li in poly.loop_indices:
-                vi = obj.data.loops[li].vertex_index
-                a = math.tau * vi / segs
-                uv[li].uv = self.uv(tile, .5 + .5 * math.cos(a), .5 + .5 * math.sin(a))
+        obj = self.card(name, verts, [tuple(range(segs))], "dial")
+        set_card_uvs(obj, lambda vi: self.uv(tile, .5 + .5 * math.cos(math.tau * vi / segs),
+                                             .5 + .5 * math.sin(math.tau * vi / segs)))
         return obj
 
     def needle(self, name: str, xyz, r: float, width: float = .0019):
         outline = [(-width, -.21 * r), (width, -.21 * r), (width, .54 * r),
                    (0, .90 * r), (-width, .54 * r)]
-        obj = self.mesh(name, [(x, 0, z) for x, z in outline], [tuple(range(len(outline)))], "ink")
+        obj = self.card(name, [(x, 0, z) for x, z in outline], [tuple(range(len(outline)))], "ink")
         obj.location = xyz
         self.live.append(obj)
         return obj
@@ -1165,6 +1191,7 @@ class SpitfireMk14ShowcaseCockpit:
         col_attr.data.foreach_set("color", rgba)
 
     def export(self, output: Path) -> None:
+        self.audit_cards()
         for obj in self.covers:
             obj.data.materials[0] = self.mat["glass"]
         self.live.append(join_cockpit_meshes("GaugeGlazing", self.covers, self.group))
@@ -1909,7 +1936,7 @@ def build_panel_and_sight(c: SpitfireMk14ShowcaseCockpit, ext: dict, hull: dict)
     # 4. Port & Starboard Sub-Panel Controls, Undercarriage Box, Flaps, Magnetos, Floodlights
     # Vertical RAF Undercarriage Indicator Box (port sub-panel) + 6-lobed dimmer knob
     c.box("Undercarriage indicator housing", (-.264, .572, .352), (.048, .022, .070), "black", .0025)
-    c.placard_front("ChassisIndicator", -.264, .559, .352, .042, .062, full_tile=True)
+    c.placard_front("ChassisIndicator", -.264, .559, .352, .042, .062)
     c.box("Undercarriage shutter bar", (-.264, .556, .352), (.042, .005, .005), "steel", .001)
     c.disk("Undercarriage dimmer", (-.264, .568, .396), .011, .012, "black", 14)
 
@@ -1976,7 +2003,7 @@ def build_panel_and_sight(c: SpitfireMk14ShowcaseCockpit, ext: dict, hull: dict)
         c.rivet("Lower arch rivet", (rx * 1.12, .576, rz + .008), (0, -1, 0), .0026, "silver")
 
     c.box("Fuel cock plate", (.106, .568, .134), (.034, .014, .062), "alloy", .002)
-    c.placard_front("FuelCock", .106, .559, .134, .028, .054, full_tile=True)
+    c.placard_front("FuelCock", .106, .559, .134, .028, .054)
     c.rod("Fuel cock lever", (.106, .560, .128), (.106, .538, .148), .004, "steel", 12)
     c.knob_sculpted("Fuel cock knob", .106, .534, .151, .008, .008, .008, "seat")
 
