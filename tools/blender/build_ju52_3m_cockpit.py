@@ -37,7 +37,6 @@ from __future__ import annotations
 
 import argparse
 import math
-import os
 import random
 import subprocess
 import sys
@@ -65,6 +64,15 @@ if not _GEN_MAPS_MODE:
         new_collection,
         reset_scene,
         tube_from_points,
+    )
+    from cockpit_card_audit import (  # noqa: E402
+        CardRegistry,
+        audit_cards,
+        create_card,
+        pilot_eye_blender,
+        placard_uv_corners,
+        set_card_uvs,
+        unregistered_atlas_objects,
     )
     from build_spitfire_cockpit import bake_contact_ao  # noqa: E402
 
@@ -115,6 +123,7 @@ def _y(s: float) -> float:
 ATLAS_SIZE = 2048
 ATLAS_CELL = 340
 ATLAS_COLS = 6
+CARD_AUDIT_ID = "ju52-3m"
 ART_PX = 512
 
 GER_SPEED_MARKS = (100, 150, 200, 300, 400, 500, 600, 700, 750)
@@ -212,14 +221,14 @@ FL_CODES: dict[str, str] = {
 
 # Authentic Junkers Ju 52/3m g4e/g7e (G6+HU, 10./TG 4, W.Nr. 5074) German stencils (zero swastikas!)
 JU52_PLACARDS: dict[str, tuple[str, str, float, str]] = {
-    "Limits": ('JUNKERS Ju 52/3m g7e · G6+HU · W.Nr. 5074', "3× BMW 132A-3 · 10./TG 4 · VMAX 285 km/h · VNE 300 km/h", 5.0, "yellow"),
-    "Pedestal": ("3× BMW 132A-3 LEISTUNGSHEBEL", "GAS 1-3 · GEMISCH / VERSTELLPROP · BRANDHÄHNE", 3.6, "dark"),
-    "GearFlap": ("FAHRWERK & DOPPELFLÜGEL", "FEST · RADBREMSE · KLAPPEN 0-40°", 3.2, "dark"),
+    "Limits": ('JUNKERS Ju 52/3m g7e · G6+HU · W.Nr. 5074', "3× BMW 132A-3 · 10./TG 4 · VMAX 285 km/h · VNE 300 km/h", 9.76, "yellow"),
+    "Pedestal": ("3× BMW 132A-3 LEISTUNGSHEBEL", "GAS 1-3 · GEMISCH / VERSTELLPROP · BRANDHÄHNE", 6.19, "dark"),
+    "GearFlap": ("FAHRWERK & DOPPELFLÜGEL", "FEST · RADBREMSE · KLAPPEN 0-40°", 4.33, "dark"),
     "FuelBus": ("BORDNETZ & KRAFTSTOFFHÄHNE", "FLÜGEL L / MITTE / R · UMPUMPEN · 24V", 3.8, "dark"),
-    "Overhead": ("ZÜNDUNG 1-3 · ANLASSER · SCHEIBENWISCHER", "M1 · M2 · M1+2 · PITOT · BORDLICHT", 5.0, "red"),
-    "Radio": ("FuG 10 / PeilG V · EIGENVERSTÄNDIGUNG", "LANGWELLE · KURZWELLE · BORDTELEFON", 3.8, "dark"),
+    "Overhead": ("ZÜNDUNG 1-3 · ANLASSER · SCHEIBENWISCHER", "M1 · M2 · M1+2 · PITOT · BORDLICHT", 18.46, "red"),
+    "Radio": ("FuG 10 / PeilG V · EIGENVERSTÄNDIGUNG", "LANGWELLE · KURZWELLE · BORDTELEFON", 3.32, "dark"),
     "Oxygen": ("HÖHENATEMGERÄT · SAUERSTOFF", "AUF / ZU · PRÜFKNOPF · 150 kg/cm²", 3.4, "blue"),
-    "Trim": ("HÖHENFLOSSE & LANDEKLAPPEN", "KOPFLASTIG · SCHWANZLASTIG · DOPPELFLÜGEL", 3.8, "dark"),
+    "Trim": ("HÖHENFLOSSE & LANDEKLAPPEN", "KOPFLASTIG · SCHWANZLASTIG · DOPPELFLÜGEL", 6.37, "dark"),
 }
 
 ATLAS_SLOTS: dict[str, int] = {k: i for i, k in enumerate(JU52_DIALS)}
@@ -228,22 +237,9 @@ assert len(ATLAS_SLOTS) <= ATLAS_COLS * ATLAS_COLS, len(ATLAS_SLOTS)
 
 
 def _load_pil_font(size: int):
-    from PIL import ImageFont
+    from cockpit_card_audit import load_font
 
-    for candidate in (
-        "/usr/share/fonts/liberation-sans-fonts/LiberationSans-Bold.ttf",
-        "/usr/share/fonts/liberation-sans/LiberationSans-Bold.ttf",
-        "/usr/share/fonts/open-sans/OpenSans-Bold.ttf",
-        "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-    ):
-        if os.path.exists(candidate):
-            try:
-                return ImageFont.truetype(candidate, size=size)
-            except OSError:
-                pass
-    return ImageFont.load_default(size=size)
+    return load_font(size)
 
 
 def _draw_radial_bezel_shadow(tile, c: float) -> None:
@@ -433,10 +429,12 @@ def generate_ju52_atlas(path: str) -> None:
         _draw_radial_bezel_shadow(tile, c)
         paste_tile(idx, tile)
 
+    from cockpit_card_audit import WIDE_STRIP_ASPECT, letterbox_square, strip_size, wide_strip
+
+
     for name, (l1, l2, aspect, style) in JU52_PLACARDS.items():
         slot = ATLAS_SLOTS[name]
-        w_px = 768
-        h_px = max(128, int(round(w_px / aspect)))
+        w_px, h_px = strip_size(aspect)
         bg_map = {
             "dark": (22, 24, 26),
             "red": (132, 26, 22),
@@ -472,7 +470,9 @@ def generate_ju52_atlas(path: str) -> None:
         d.text((w_px * 0.5, h_px * 0.34), l1, font=f1, fill=fg1, anchor="mm")
         d.line((44, h_px * 0.56, w_px - 44, h_px * 0.56), fill=brd, width=2)
         d.text((w_px * 0.5, h_px * 0.76), l2, font=f2, fill=fg2, anchor="mm")
-        paste_tile(slot, strip)
+        if aspect >= WIDE_STRIP_ASPECT:
+            strip = wide_strip(_load_pil_font, (w_px, h_px), l1, l2, strip.getpixel((0, 0)), fg1, brd)
+        paste_tile(slot, letterbox_square(strip, strip.getpixel((0, 0))))
 
     atlas.save(path)
 
@@ -875,6 +875,7 @@ class Ju52ShowcaseCockpit:
         self.live: list[bpy.types.Object] = []
         self.covers: list[bpy.types.Object] = []
         self.atlas_objects: set[bpy.types.Object] = set()
+        self.cards = CardRegistry()
         self.slots = ATLAS_SLOTS
 
         crinkle_alb, crinkle_nrm, crinkle_orm = surface_maps["crinkle"]
@@ -959,6 +960,33 @@ class Ju52ShowcaseCockpit:
 
     def mesh(self, name: str, verts, faces, mat_key: str, smooth: bool = False, split_deg: float = 36.0):
         return mesh_object(name, verts, faces, self.group, self.mat[mat_key], smooth=smooth, split_angle_deg=split_deg)
+
+    def card(self, name: str, verts, faces, mat_key: str, facing: str = "eye", kind: str | None = None):
+        """Planar dial/placard/needle card: authored winding kept, registered for the audit.
+
+        `mesh()` runs recalc_face_normals, which flips lone planar faces arbitrarily and
+        mirrored dial art; see tools/blender/cockpit_card_audit.py.
+        """
+        obj = create_card(self.group, name, verts, faces, self.mat[mat_key])
+        if kind is None:
+            kind = ("needle" if name.startswith("Needle")
+                    else "rotor" if name in {"DirectionCard", "CompassCard"} else "card")
+        self.cards.add(obj, facing, kind)
+        return obj
+
+    def placard_uv_map(self, slot_key: str):
+        """Tile UVs for (BL, BR, TR, TL): placards sample only their aspect-true band."""
+        spec = JU52_PLACARDS.get(slot_key)
+        if spec is None:
+            return ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))
+        return placard_uv_corners(spec[2])
+
+    def audit_cards(self) -> None:
+        """Fail the build on any back-facing, mirrored, upside-down or stretched card."""
+        stray = unregistered_atlas_objects(self.group, self.cards, [self.mat["dial"]])
+        if stray:
+            raise RuntimeError("atlas cards built outside card(): " + ", ".join(o.name for o in stray))
+        audit_cards(self.cards, pilot_eye_blender(CARD_AUDIT_ID), CARD_AUDIT_ID)
 
     @staticmethod
     def bevel(obj, width: float, segments: int = 2):
@@ -1098,17 +1126,9 @@ class Ju52ShowcaseCockpit:
 
     def badge(self, name: str, corners, key: str | None = None):
         slot_key = key or name
-        obj = self.mesh(name, corners, [(0, 1, 2, 3)], "dial")
-        desired_n = (Vector(corners[1]) - Vector(corners[0])).cross(Vector(corners[3]) - Vector(corners[0]))
-        if obj.data.polygons and obj.data.polygons[0].normal.dot(desired_n) < 0:
-            obj.data.flip_normals()
-        uv_map = ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))
-        uv = obj.data.uv_layers.new().data
-        for poly in obj.data.polygons:
-            for li in poly.loop_indices:
-                vi = obj.data.loops[li].vertex_index
-                u, v = uv_map[vi]
-                uv[li].uv = self.uv(slot_key, u, v)
+        obj = self.card(name, corners, [(0, 1, 2, 3)], "dial")
+        corner_uvs = self.placard_uv_map(slot_key)
+        set_card_uvs(obj, lambda vi: self.uv(slot_key, *corner_uvs[vi]))
         self.atlas_objects.add(obj)
         return obj
 
@@ -1137,7 +1157,7 @@ class Ju52ShowcaseCockpit:
         return self.badge(key, pts)
 
     def pane(self, name: str, corners):
-        obj = self.mesh(name, corners, [(0, 1, 2, 3)], "glass")
+        obj = self.card(name, corners, [(0, 1, 2, 3)], "glass", facing="any", kind="pane")
         uv = obj.data.uv_layers.new().data
         for i, point in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
             uv[i].uv = point
@@ -1146,10 +1166,8 @@ class Ju52ShowcaseCockpit:
 
     def face(self, name: str, xyz, r: float, tile: str | None = None):
         verts = self.circle(r)
-        obj = self.mesh(name, verts, [tuple(range(len(verts)))], "dial" if tile else "subpanel")
+        obj = self.card(name, verts, [tuple(range(len(verts)))], "dial" if tile else "subpanel")
         obj.location = xyz
-        if obj.data.polygons and obj.data.polygons[0].normal.y > 0:
-            obj.data.flip_normals()
         uv = obj.data.uv_layers.new().data
         for poly in obj.data.polygons:
             for li in poly.loop_indices:
@@ -1165,16 +1183,14 @@ class Ju52ShowcaseCockpit:
         n = 32
         s = 1.0 if facing_x > 0 else -1.0
         verts = [(0.0, s * r * math.cos(math.tau * i / n), r * math.sin(math.tau * i / n)) for i in range(n)]
-        obj = self.mesh(name, verts, [tuple(range(n))], "dial")
+        obj = self.card(name, verts, [tuple(range(n))], "dial")
         obj.location = xyz
-        if obj.data.polygons and obj.data.polygons[0].normal.x * s < 0:
-            obj.data.flip_normals()
         uv = obj.data.uv_layers.new().data
         for poly in obj.data.polygons:
             for li in poly.loop_indices:
                 vi = obj.data.loops[li].vertex_index
                 _, vy, vz = obj.data.vertices[vi].co
-                u, v = .5 - .5 * s * vy / r, .5 + .5 * vz / r
+                u, v = .5 + .5 * s * vy / r, .5 + .5 * vz / r  # u = screen right seen from -s*X
                 uv[li].uv = self.uv(tile, u, v)
         self.atlas_objects.add(obj)
         return obj
@@ -1182,7 +1198,7 @@ class Ju52ShowcaseCockpit:
     def needle(self, name: str, xyz, r: float, width: float = .0014):
         outline = [(-width, -.22 * r), (width, -.22 * r), (width, .54 * r),
                    (0, .93 * r), (-width, .54 * r)]
-        obj = self.mesh(name, [(x, 0, z) for x, z in outline], [tuple(range(len(outline)))], "ink")
+        obj = self.card(name, [(x, 0, z) for x, z in outline], [tuple(range(len(outline)))], "ink")
         obj.location = xyz
         self.live.append(obj)
         return obj
@@ -1345,6 +1361,7 @@ class Ju52ShowcaseCockpit:
         print(f"Pilot eye nearest exterior hull: {dist * 1000.0:.2f} mm")
 
     def export(self, output: Path, ext: dict) -> None:
+        self.audit_cards()
         for obj in self.covers:
             obj.data.materials[0] = self.mat["glass"]
         self.live.append(join_cockpit_meshes("GaugeGlazing", self.covers, self.group))
@@ -2363,7 +2380,7 @@ def build_consoles(c: Ju52ShowcaseCockpit, ext: dict) -> None:
     # =========================================================================
     c.box("FuG10 radio intercom box", (-0.630, 2.500, 0.908), (.130, .165, .048), "frame", .006)
     c.box("FuG10 radio faceplate", (-0.630, 2.500, 0.934), (.116, .150, .007), "black", .002)
-    c.placard_console("Radio", -0.630, 2.382, 0.888, 0.038, 0.126, side=-1)
+    c.placard_console("Radio", -0.630, 2.382, 0.888, 0.038, 0.126, side=0)
     c.disk("FuG10 selector dial", (-0.614, 2.524, 0.941), .019, .011, "black", 20, (0, 0, 1))
     c.box("FuG10 selector pointer", (-0.614, 2.524, 0.948), (.032, .007, .007), "alloy", .0015)
     c.disk("FuG10 tuning knob", (-0.614, 2.472, 0.941), .014, .011, "black", 18, (0, 0, 1))
@@ -2381,7 +2398,7 @@ def build_consoles(c: Ju52ShowcaseCockpit, ext: dict) -> None:
 
     # Luftwaffe Höhenatemgerät Oxygen Regulator & Corrugated Rubber Hose (Y = 1.94 .. 2.14)
     c.box("Pilot oxygen regulator", (-0.640, 2.040, 0.918), (.120, .134, .070), "oxygen_blue", .007)
-    c.placard_console("Oxygen", -0.630, 2.155, 0.888, 0.036, 0.120, side=-1)
+    c.placard_console("Oxygen", -0.630, 2.170, 0.888, 0.120, 0.036, side=-1)  # clear of the regulator box (y <= 2.107)
     c.disk("Pilot oxygen flow valve", (-0.576, 2.040, 0.918), .016, .011, "blue", 18, (1, 0, 0))
     c.disk("Pilot oxygen pressure bezel", (-0.576, 2.080, 0.926), .015, .007, "steel", 18, (1, 0, 0))
     ox_clip = min(hull_outer_x(1.720, 0.912, hull_bvh, skin_bvh), 0.78) - 0.038
@@ -2402,7 +2419,7 @@ def build_consoles(c: Ju52ShowcaseCockpit, ext: dict) -> None:
     ox_stbd = min(hull_outer_x(2.48, 1.04, hull_bvh, skin_bvh) - 0.056, 0.595)
     c.box("CoPilot electrical fuel board", (ox_stbd, 2.210, 0.962), (.020, .540, .148), "subpanel", .005)
     c.box("CoPilot board frame", (ox_stbd + 0.009, 2.210, 0.962), (.012, .554, .162), "frame", .004)
-    c.placard_console("FuelBus", 0.625, 2.555, 0.888, 0.038, 0.132, side=1)
+    c.placard_console("FuelBus", 0.625, 2.555, 0.888, 0.038, 0.132, side=0)
 
     # 24V Bus Voltmeter & Fuel Totaliser Dials mounted facing port (-X) on Starboard Wall Board
     for dy, tile_k, dname in (

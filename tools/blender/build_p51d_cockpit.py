@@ -380,6 +380,7 @@ from aircraft_common import (  # noqa: E402
     tube_from_points,
 )
 from build_spitfire_cockpit import bake_contact_ao  # noqa: E402
+from cockpit_card_audit import audit_cards as audit_card_list  # noqa: E402
 
 
 # Pilot station fit (2026-12-10 pilot review). The bubble's inner crown peaks at
@@ -573,45 +574,16 @@ PILOT_EYE = Vector((0.0, 0.08, 0.748))
 
 
 def audit_cards(cards: list[tuple[bpy.types.Object, str]]) -> None:
-    """Fail the build if a dial, placard, needle or card is back-facing, mirrored or not upright.
+    """Fail the build if a dial, placard, needle or card is back-facing, mirrored, not
+    upright or stretched (shared fleet audit, tools/blender/cockpit_card_audit.py).
 
     "eye" cards must face the pilot eye; atlas-mapped cards must show their art
-    unmirrored (dP/du x dP/dv along the face normal) and upright (dP/dv along world up,
-    or, for horizontal cards, pointing away from the eye).
+    unmirrored (dP/du x dP/dv along the face normal), upright (dP/dv along world up,
+    or, for horizontal cards, pointing away from the eye) and at 1:1 texels.
     """
-    bpy.context.view_layer.update()
-    problems = []
-    for obj, facing in cards:
-        me, mw = obj.data, obj.matrix_world
-        poly = me.polygons[0]
-        n = (mw.to_3x3() @ poly.normal).normalized()
-        c = mw @ poly.center
-        to_eye = (PILOT_EYE - c).normalized()
-        if facing == "eye" and n.dot(to_eye) <= 0.05:
-            problems.append(f"{obj.name}: faces away from the pilot eye (n.e={n.dot(to_eye):+.2f})")
-        if facing == "up" and n.z <= 0.5:
-            problems.append(f"{obj.name}: does not face up (n.z={n.z:+.2f})")
-        if not me.uv_layers or facing == "any":
-            continue
-        loops = [me.loops[i] for i in poly.loop_indices[:3]]
-        pts = [mw @ me.vertices[lp.vertex_index].co for lp in loops]
-        uvs = [Vector(me.uv_layers[0].data[lp.index].uv) for lp in loops]
-        e1, e2, d1, d2 = pts[1] - pts[0], pts[2] - pts[0], uvs[1] - uvs[0], uvs[2] - uvs[0]
-        det = d1.x * d2.y - d2.x * d1.y
-        if abs(det) < 1e-14:
-            problems.append(f"{obj.name}: degenerate UVs")
-            continue
-        dpdu = (e1 * d2.y - e2 * d1.y) / det
-        dpdv = (e2 * d1.x - e1 * d2.x) / det
-        if dpdu.cross(dpdv).dot(n) <= 0.0:
-            problems.append(f"{obj.name}: art is mirrored")
-        up_ref = Vector((0.0, 0.0, 1.0)) if abs(n.z) < 0.8 else Vector(((c - PILOT_EYE).x, (c - PILOT_EYE).y, 0.0))
-        up_ref -= n * up_ref.dot(n)
-        if up_ref.length > 1e-6 and dpdv.normalized().dot(up_ref.normalized()) < 0.3:
-            problems.append(f"{obj.name}: art is not upright (up.ref={dpdv.normalized().dot(up_ref.normalized()):+.2f})")
-    print(f"P-51D-25 card audit: {len(cards)} cards, {len(problems)} problems")
-    if problems:
-        raise RuntimeError("P-51D cockpit card audit failed:\n  " + "\n  ".join(problems))
+    audit_card_list(
+        [(obj, facing, "needle" if obj.name.startswith("Needle") else "card") for obj, facing in cards],
+        PILOT_EYE, "p51d-25")
 
 
 def build(atlas: str, output: Path, exterior: Path) -> None:

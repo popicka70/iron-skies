@@ -29,7 +29,6 @@ from __future__ import annotations
 
 import argparse
 import math
-import os
 import random
 import subprocess
 import sys
@@ -58,6 +57,15 @@ if not _GEN_MAPS_MODE:
         reset_scene,
         tube_from_points,
     )
+    from cockpit_card_audit import (  # noqa: E402
+        CardRegistry,
+        audit_cards,
+        create_card,
+        pilot_eye_blender,
+        placard_uv_corners,
+        set_card_uvs,
+        unregistered_atlas_objects,
+    )
     from build_spitfire_cockpit import bake_contact_ao  # noqa: E402
 
 
@@ -85,6 +93,7 @@ FWD_FIREWALL_Y = 5.505
 ATLAS_SIZE = 2048
 ATLAS_CELL = 340
 ATLAS_COLS = 6
+CARD_AUDIT_ID = "c47"
 ART_PX = 512
 
 # Exact UsClimbMarks & ClimbAngles from FighterCockpit.cs (1000 ft/min)
@@ -192,15 +201,15 @@ USAAF_AN_CODES: dict[str, str] = {
 
 # Authentic Douglas C-47A-15-DK Skytrain ("THAT'S ALL, BROTHER" 42-92847 3X-W) etched placards
 C47_PLACARDS: dict[str, tuple[str, str, float, str]] = {
-    "Limits": ("DOUGLAS C-47A-15-DK · 42-92847", "2× R-1830-92 · VNE 255 MPH · 44 IN HG", 4.6, "yellow"),
-    "Pedestal": ("DOUGLAS ENGINE PEDESTAL", "THROTTLE · PROP FEATHER · MIXTURE · CARB", 3.6, "dark"),
-    "Trim": ("3-AXIS TRIM CONTROLS", "ELEVATOR · AILERON · RUDDER", 3.4, "dark"),
-    "GearFlap": ("HYDRAULIC GEAR · WING FLAPS", "UP / NEUT / DN · 800 PSI HYD · COWL", 3.6, "dark"),
-    "GearLamps": ("MAIN GEAR WARNING", "L  ·  UNSAFE  ·  R", 3.2, "dark"),
-    "JumpSignal": ("PARATROOP JUMP SIGNAL", "RED STANDBY · AMBER HOOK UP · GREEN GO", 3.8, "red"),
-    "Overhead": ("EYEBROW IGNITION · DE-ICE · LIGHTS", "MAG L/R · START · BOOST · PITOT · NAV", 4.8, "dark"),
-    "FuelHyd": ("PORT HYDRAULIC & FUEL", "HAND PUMP · EMERG BRAKE · FUEL SEL", 3.6, "red"),
-    "Radio": ("SCR-522 VHF  /  BC-348-N HF", "A · B · C · D · COMMAND · INTERPHONE", 3.8, "dark"),
+    "Limits": ("DOUGLAS C-47A-15-DK · 42-92847", "2× R-1830-92 · VNE 255 MPH · 44 IN HG", 7.69, "yellow"),
+    "Pedestal": ("DOUGLAS ENGINE PEDESTAL", "THROTTLE · PROP FEATHER · MIXTURE · CARB", 4.67, "dark"),
+    "Trim": ("3-AXIS TRIM CONTROLS", "ELEVATOR · AILERON · RUDDER", 4.92, "dark"),
+    "GearFlap": ("HYDRAULIC GEAR · WING FLAPS", "UP / NEUT / DN · 800 PSI HYD · COWL", 6.31, "dark"),
+    "GearLamps": ("MAIN GEAR WARNING", "L  ·  UNSAFE  ·  R", 4.27, "dark"),
+    "JumpSignal": ("PARATROOP JUMP SIGNAL", "RED STANDBY · AMBER HOOK UP · GREEN GO", 7.33, "red"),
+    "Overhead": ("EYEBROW IGNITION · DE-ICE · LIGHTS", "MAG L/R · START · BOOST · PITOT · NAV", 13.44, "dark"),
+    "FuelHyd": ("PORT HYDRAULIC & FUEL", "HAND PUMP · EMERG BRAKE · FUEL SEL", 3, "red"),
+    "Radio": ("SCR-522 VHF  /  BC-348-N HF", "A · B · C · D · COMMAND · INTERPHONE", 4.42, "dark"),
 }
 
 ATLAS_SLOTS: dict[str, int] = {k: i for i, k in enumerate(C47_DIALS)}
@@ -209,22 +218,9 @@ assert len(ATLAS_SLOTS) <= ATLAS_COLS * ATLAS_COLS, len(ATLAS_SLOTS)
 
 
 def _load_pil_font(size: int):
-    from PIL import ImageFont
+    from cockpit_card_audit import load_font
 
-    for candidate in (
-        "/usr/share/fonts/liberation-sans-fonts/LiberationSans-Bold.ttf",
-        "/usr/share/fonts/liberation-sans/LiberationSans-Bold.ttf",
-        "/usr/share/fonts/open-sans/OpenSans-Bold.ttf",
-        "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-    ):
-        if os.path.exists(candidate):
-            try:
-                return ImageFont.truetype(candidate, size=size)
-            except OSError:
-                pass
-    return ImageFont.load_default(size=size)
+    return load_font(size)
 
 
 def _draw_radial_bezel_shadow(tile, c: float) -> None:
@@ -438,10 +434,12 @@ def generate_c47_atlas(path: str) -> None:
         _draw_radial_bezel_shadow(tile, c)
         paste_tile(idx, tile)
 
+    from cockpit_card_audit import WIDE_STRIP_ASPECT, letterbox_square, strip_size, wide_strip
+
+
     for name, (l1, l2, aspect, style) in C47_PLACARDS.items():
         slot = ATLAS_SLOTS[name]
-        w_px = 768
-        h_px = max(128, int(round(w_px / aspect)))
+        w_px, h_px = strip_size(aspect)
         bg_map = {
             "dark": (24, 26, 24),
             "red": (126, 26, 22),
@@ -477,7 +475,9 @@ def generate_c47_atlas(path: str) -> None:
         d.text((w_px * 0.5, h_px * 0.34), l1, font=f1, fill=fg1, anchor="mm")
         d.line((44, h_px * 0.56, w_px - 44, h_px * 0.56), fill=brd, width=2)
         d.text((w_px * 0.5, h_px * 0.76), l2, font=f2, fill=fg2, anchor="mm")
-        paste_tile(slot, strip)
+        if aspect >= WIDE_STRIP_ASPECT:
+            strip = wide_strip(_load_pil_font, (w_px, h_px), l1, l2, strip.getpixel((0, 0)), fg1, brd)
+        paste_tile(slot, letterbox_square(strip, strip.getpixel((0, 0))))
 
     atlas.save(path)
 
@@ -785,6 +785,7 @@ class SkytrainShowcaseCockpit:
         self.live: list[bpy.types.Object] = []
         self.covers: list[bpy.types.Object] = []
         self.atlas_objects: set[bpy.types.Object] = set()
+        self.cards = CardRegistry()
         self.slots = ATLAS_SLOTS
 
         crinkle_alb, crinkle_nrm, crinkle_orm = surface_maps["crinkle"]
@@ -871,6 +872,33 @@ class SkytrainShowcaseCockpit:
 
     def mesh(self, name: str, verts, faces, mat_key: str, smooth: bool = False, split_deg: float = 36.0):
         return mesh_object(name, verts, faces, self.group, self.mat[mat_key], smooth=smooth, split_angle_deg=split_deg)
+
+    def card(self, name: str, verts, faces, mat_key: str, facing: str = "eye", kind: str | None = None):
+        """Planar dial/placard/needle card: authored winding kept, registered for the audit.
+
+        `mesh()` runs recalc_face_normals, which flips lone planar faces arbitrarily and
+        mirrored dial art; see tools/blender/cockpit_card_audit.py.
+        """
+        obj = create_card(self.group, name, verts, faces, self.mat[mat_key])
+        if kind is None:
+            kind = ("needle" if name.startswith("Needle")
+                    else "rotor" if name in {"DirectionCard", "CompassCard"} else "card")
+        self.cards.add(obj, facing, kind)
+        return obj
+
+    def placard_uv_map(self, slot_key: str):
+        """Tile UVs for (BL, BR, TR, TL): placards sample only their aspect-true band."""
+        spec = C47_PLACARDS.get(slot_key)
+        if spec is None:
+            return ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))
+        return placard_uv_corners(spec[2])
+
+    def audit_cards(self) -> None:
+        """Fail the build on any back-facing, mirrored, upside-down or stretched card."""
+        stray = unregistered_atlas_objects(self.group, self.cards, [self.mat["dial"]])
+        if stray:
+            raise RuntimeError("atlas cards built outside card(): " + ", ".join(o.name for o in stray))
+        audit_cards(self.cards, pilot_eye_blender(CARD_AUDIT_ID), CARD_AUDIT_ID)
 
     @staticmethod
     def bevel(obj, width: float, segments: int = 2):
@@ -1017,17 +1045,9 @@ class SkytrainShowcaseCockpit:
 
     def badge(self, name: str, corners, key: str | None = None):
         slot_key = key or name
-        obj = self.mesh(name, corners, [(0, 1, 2, 3)], "dial")
-        desired_n = (Vector(corners[1]) - Vector(corners[0])).cross(Vector(corners[3]) - Vector(corners[0]))
-        if obj.data.polygons and obj.data.polygons[0].normal.dot(desired_n) < 0:
-            obj.data.flip_normals()
-        uv_map = ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))
-        uv = obj.data.uv_layers.new().data
-        for poly in obj.data.polygons:
-            for li in poly.loop_indices:
-                vi = obj.data.loops[li].vertex_index
-                u, v = uv_map[vi]
-                uv[li].uv = self.uv(slot_key, u, v)
+        obj = self.card(name, corners, [(0, 1, 2, 3)], "dial")
+        corner_uvs = self.placard_uv_map(slot_key)
+        set_card_uvs(obj, lambda vi: self.uv(slot_key, *corner_uvs[vi]))
         self.atlas_objects.add(obj)
         return obj
 
@@ -1065,7 +1085,7 @@ class SkytrainShowcaseCockpit:
         return self.badge(key, pts)
 
     def pane(self, name: str, corners):
-        obj = self.mesh(name, corners, [(0, 1, 2, 3)], "glass")
+        obj = self.card(name, corners, [(0, 1, 2, 3)], "glass", facing="any", kind="pane")
         uv = obj.data.uv_layers.new().data
         for i, point in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
             uv[i].uv = point
@@ -1074,10 +1094,8 @@ class SkytrainShowcaseCockpit:
 
     def face(self, name: str, xyz, r: float, tile: str | None = None):
         verts = self.circle(r)
-        obj = self.mesh(name, verts, [tuple(range(len(verts)))], "dial" if tile else "subpanel")
+        obj = self.card(name, verts, [tuple(range(len(verts)))], "dial" if tile else "subpanel")
         obj.location = xyz
-        if obj.data.polygons and obj.data.polygons[0].normal.y > 0:
-            obj.data.flip_normals()
         uv = obj.data.uv_layers.new().data
         for poly in obj.data.polygons:
             for li in poly.loop_indices:
@@ -1092,7 +1110,7 @@ class SkytrainShowcaseCockpit:
     def needle(self, name: str, xyz, r: float, width: float = .0015):
         outline = [(-width, -.22 * r), (width, -.22 * r), (width, .54 * r),
                    (0, .93 * r), (-width, .54 * r)]
-        obj = self.mesh(name, [(x, 0, z) for x, z in outline], [tuple(range(len(outline)))], "ink")
+        obj = self.card(name, [(x, 0, z) for x, z in outline], [tuple(range(len(outline)))], "ink")
         obj.location = xyz
         self.live.append(obj)
         return obj
@@ -1255,6 +1273,7 @@ class SkytrainShowcaseCockpit:
         print(f"Pilot eye nearest exterior hull: {dist * 1000.0:.2f} mm")
 
     def export(self, output: Path, ext: dict) -> None:
+        self.audit_cards()
         for obj in self.covers:
             obj.data.materials[0] = self.mat["glass"]
         self.live.append(join_cockpit_meshes("GaugeGlazing", self.covers, self.group))
@@ -2271,7 +2290,7 @@ def build_consoles(c: SkytrainShowcaseCockpit, ext: dict) -> None:
     # =========================================================================
     # Fuel Selector Valve Manifold (Forward Port Console, Y = 4.86 .. 5.06)
     c.box("Fuel selector manifold", (-0.648, 4.960, 0.774), (.138, .196, .052), "frame", .008)
-    c.placard_console("FuelHyd", -0.648, 4.835, 0.753, 0.044, 0.132, side=-1)
+    c.placard_console("FuelHyd", -0.648, 4.835, 0.753, 0.044, 0.132, side=0)
     for vy, vcol, vname in (
         (5.015, "red", "Fuel selector L"),
         (4.960, "yellow", "Fuel cross-feed valve"),
@@ -2349,9 +2368,7 @@ def build_consoles(c: SkytrainShowcaseCockpit, ext: dict) -> None:
     n_rad = 28
     verts_rad = [(0.581, 4.612 - r_rad * math.cos(math.tau * k / n_rad),
                   0.810 + r_rad * math.sin(math.tau * k / n_rad)) for k in range(n_rad)]
-    rad_obj = c.mesh("BC-348 tuning dial", verts_rad, [tuple(range(n_rad))], "dial")
-    if rad_obj.data.polygons and rad_obj.data.polygons[0].normal.x > 0:
-        rad_obj.data.flip_normals()
+    rad_obj = c.card("BC-348 tuning dial", verts_rad, [tuple(range(n_rad))], "dial")
     uv_rad = rad_obj.data.uv_layers.new().data
     for poly in rad_obj.data.polygons:
         for li in poly.loop_indices:

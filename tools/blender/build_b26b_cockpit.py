@@ -26,7 +26,6 @@ from __future__ import annotations
 
 import argparse
 import math
-import os
 import random
 import subprocess
 import sys
@@ -54,6 +53,15 @@ if not _GEN_MAPS_MODE:
         new_collection,
         reset_scene,
         tube_from_points,
+    )
+    from cockpit_card_audit import (  # noqa: E402
+        CardRegistry,
+        audit_cards,
+        create_card,
+        pilot_eye_blender,
+        placard_uv_corners,
+        set_card_uvs,
+        unregistered_atlas_objects,
     )
     from build_spitfire_cockpit import bake_contact_ao  # noqa: E402
 
@@ -91,6 +99,7 @@ def _panel_y_at(z: float, base_y: float = PANEL_Y) -> float:
 ATLAS_SIZE = 2048
 ATLAS_CELL = 340
 ATLAS_COLS = 6
+CARD_AUDIT_ID = "b26b"
 ART_PX = 512
 
 # Exact UsClimbMarks & ClimbAngles from FighterCockpit.cs (1000 ft/min)
@@ -195,15 +204,15 @@ USAAF_AN_CODES: dict[str, str] = {
 # Authentic Martin B-26B Marauder etched placards: (line1, line2, aspect, style)
 B26_PLACARDS: dict[str, tuple[str, str, float, str]] = {
     "Sight": ("TYPE N-3B / N-6 REFLECTOR", "4x .50 CAL M2 PACKAGE GUNS", 3.2, "dark"),
-    "Limits": ("MARTIN B-26B MARAUDER · PN-O", "2x R-2800-43 · VNE 350 MPH · 44 IN HG", 4.6, "yellow"),
-    "Pedestal": ("R-2800-43 ENGINE PEDESTAL", "THROTTLE · PROP · MIX · SUPERCHARGER", 3.6, "dark"),
-    "Trim": ("3-AXIS TRIM CONTROLS", "ELEVATOR · RUDDER · AILERON", 3.4, "dark"),
-    "GearFlap": ("TRICYCLE GEAR · WING FLAPS", "UP / DN · 1000 PSI HYD · COWL FLAPS", 3.6, "dark"),
-    "GearLamps": ("TRICYCLE GEAR", "L  ·  UP  ·  R", 3.2, "dark"),
+    "Limits": ("MARTIN B-26B MARAUDER · PN-O", "2x R-2800-43 · VNE 350 MPH · 44 IN HG", 7.31, "yellow"),
+    "Pedestal": ("R-2800-43 ENGINE PEDESTAL", "THROTTLE · PROP · MIX · SUPERCHARGER", 4.63, "dark"),
+    "Trim": ("3-AXIS TRIM CONTROLS", "ELEVATOR · RUDDER · AILERON", 4.67, "dark"),
+    "GearFlap": ("TRICYCLE GEAR · WING FLAPS", "UP / DN · 1000 PSI HYD · COWL FLAPS", 6.08, "dark"),
+    "GearLamps": ("TRICYCLE GEAR", "L  ·  UP  ·  R", 4.27, "dark"),
     "FuelHyd": ("FUEL CROSS-FEED & HYD", "MAIN · AUX · X-FEED · EMERG PUMP", 3.6, "red"),
-    "Radio": ("SCR-522 VHF / BC-348 HF", "A · B · C · D · INTERPHONE", 3.8, "dark"),
-    "Overhead": ("MAGNETO · STARTER · BREAKERS", "R-2800 L/R · PRIMER · MESH · BATT · GEN", 4.8, "dark"),
-    "Oxygen": ("TYPE A-12 DEMAND OXYGEN", "AUTO-MIX · 100% · EMERG", 3.4, "blue"),
+    "Radio": ("SCR-522 VHF / BC-348 HF", "A · B · C · D · INTERPHONE", 4.6, "dark"),
+    "Overhead": ("MAGNETO · STARTER · BREAKERS", "R-2800 L/R · PRIMER · MESH · BATT · GEN", 11.67, "dark"),
+    "Oxygen": ("TYPE A-12 DEMAND OXYGEN", "AUTO-MIX · 100% · EMERG", 2.72, "blue"),
 }
 
 ATLAS_SLOTS: dict[str, int] = {k: i for i, k in enumerate(B26_DIALS)}
@@ -212,22 +221,9 @@ assert len(ATLAS_SLOTS) <= ATLAS_COLS * ATLAS_COLS, len(ATLAS_SLOTS)
 
 
 def _load_pil_font(size: int):
-    from PIL import ImageFont
+    from cockpit_card_audit import load_font
 
-    for candidate in (
-        "/usr/share/fonts/liberation-sans-fonts/LiberationSans-Bold.ttf",
-        "/usr/share/fonts/liberation-sans/LiberationSans-Bold.ttf",
-        "/usr/share/fonts/open-sans/OpenSans-Bold.ttf",
-        "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-    ):
-        if os.path.exists(candidate):
-            try:
-                return ImageFont.truetype(candidate, size=size)
-            except OSError:
-                pass
-    return ImageFont.load_default(size=size)
+    return load_font(size)
 
 
 def _draw_radial_bezel_shadow(tile, c: float) -> None:
@@ -423,10 +419,12 @@ def generate_b26b_atlas(path: str) -> None:
         _draw_radial_bezel_shadow(tile, c)
         paste_tile(idx, tile)
 
+    from cockpit_card_audit import WIDE_STRIP_ASPECT, letterbox_square, strip_size, wide_strip
+
+
     for name, (l1, l2, aspect, style) in B26_PLACARDS.items():
         slot = ATLAS_SLOTS[name]
-        w_px = 768
-        h_px = max(128, int(round(w_px / aspect)))
+        w_px, h_px = strip_size(aspect)
         bg_map = {
             "dark": (24, 26, 24),
             "red": (126, 26, 22),
@@ -462,7 +460,9 @@ def generate_b26b_atlas(path: str) -> None:
         d.text((w_px * 0.5, h_px * 0.34), l1, font=f1, fill=fg1, anchor="mm")
         d.line((44, h_px * 0.56, w_px - 44, h_px * 0.56), fill=brd, width=2)
         d.text((w_px * 0.5, h_px * 0.76), l2, font=f2, fill=fg2, anchor="mm")
-        paste_tile(slot, strip)
+        if aspect >= WIDE_STRIP_ASPECT:
+            strip = wide_strip(_load_pil_font, (w_px, h_px), l1, l2, strip.getpixel((0, 0)), fg1, brd)
+        paste_tile(slot, letterbox_square(strip, strip.getpixel((0, 0))))
 
     atlas.save(path)
 
@@ -801,6 +801,7 @@ class MarauderShowcaseCockpit:
         self.live: list[bpy.types.Object] = []
         self.covers: list[bpy.types.Object] = []
         self.atlas_objects: set[bpy.types.Object] = set()
+        self.cards = CardRegistry()
         self.slots = ATLAS_SLOTS
 
         crinkle_alb, crinkle_nrm, crinkle_orm = surface_maps["crinkle"]
@@ -888,6 +889,33 @@ class MarauderShowcaseCockpit:
 
     def mesh(self, name: str, verts, faces, mat_key: str, smooth: bool = False, split_deg: float = 36.0):
         return mesh_object(name, verts, faces, self.group, self.mat[mat_key], smooth=smooth, split_angle_deg=split_deg)
+
+    def card(self, name: str, verts, faces, mat_key: str, facing: str = "eye", kind: str | None = None):
+        """Planar dial/placard/needle card: authored winding kept, registered for the audit.
+
+        `mesh()` runs recalc_face_normals, which flips lone planar faces arbitrarily and
+        mirrored dial art; see tools/blender/cockpit_card_audit.py.
+        """
+        obj = create_card(self.group, name, verts, faces, self.mat[mat_key])
+        if kind is None:
+            kind = ("needle" if name.startswith("Needle")
+                    else "rotor" if name in {"DirectionCard", "CompassCard"} else "card")
+        self.cards.add(obj, facing, kind)
+        return obj
+
+    def placard_uv_map(self, slot_key: str):
+        """Tile UVs for (BL, BR, TR, TL): placards sample only their aspect-true band."""
+        spec = B26_PLACARDS.get(slot_key)
+        if spec is None:
+            return ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))
+        return placard_uv_corners(spec[2])
+
+    def audit_cards(self) -> None:
+        """Fail the build on any back-facing, mirrored, upside-down or stretched card."""
+        stray = unregistered_atlas_objects(self.group, self.cards, [self.mat["dial"]])
+        if stray:
+            raise RuntimeError("atlas cards built outside card(): " + ", ".join(o.name for o in stray))
+        audit_cards(self.cards, pilot_eye_blender(CARD_AUDIT_ID), CARD_AUDIT_ID)
 
     @staticmethod
     def bevel(obj, width: float, segments: int = 2):
@@ -1056,17 +1084,9 @@ class MarauderShowcaseCockpit:
 
     def badge(self, name: str, corners, key: str | None = None):
         slot_key = key or name
-        obj = self.mesh(name, corners, [(0, 1, 2, 3)], "dial")
-        desired_n = (Vector(corners[1]) - Vector(corners[0])).cross(Vector(corners[3]) - Vector(corners[0]))
-        if obj.data.polygons and obj.data.polygons[0].normal.dot(desired_n) < 0:
-            obj.data.flip_normals()
-        uv_map = ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))
-        uv = obj.data.uv_layers.new().data
-        for poly in obj.data.polygons:
-            for li in poly.loop_indices:
-                vi = obj.data.loops[li].vertex_index
-                u, v = uv_map[vi]
-                uv[li].uv = self.uv(slot_key, u, v)
+        obj = self.card(name, corners, [(0, 1, 2, 3)], "dial")
+        corner_uvs = self.placard_uv_map(slot_key)
+        set_card_uvs(obj, lambda vi: self.uv(slot_key, *corner_uvs[vi]))
         self.atlas_objects.add(obj)
         return obj
 
@@ -1106,7 +1126,7 @@ class MarauderShowcaseCockpit:
         return self.badge(key, pts)
 
     def pane(self, name: str, corners):
-        obj = self.mesh(name, corners, [(0, 1, 2, 3)], "glass")
+        obj = self.card(name, corners, [(0, 1, 2, 3)], "glass", facing="any", kind="pane")
         uv = obj.data.uv_layers.new().data
         for i, point in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
             uv[i].uv = point
@@ -1115,12 +1135,10 @@ class MarauderShowcaseCockpit:
 
     def face(self, name: str, xyz, r: float, tile: str | None = None, tilt_deg: float = 0.0):
         verts = self.circle(r)
-        obj = self.mesh(name, verts, [tuple(range(len(verts)))], "dial" if tile else "subpanel")
+        obj = self.card(name, verts, [tuple(range(len(verts)))], "dial" if tile else "subpanel")
         obj.location = xyz
         if tilt_deg != 0.0:
             obj.rotation_euler = (-math.radians(tilt_deg), 0.0, 0.0)
-        if obj.data.polygons and obj.data.polygons[0].normal.y > 0:
-            obj.data.flip_normals()
         uv = obj.data.uv_layers.new().data
         for poly in obj.data.polygons:
             for li in poly.loop_indices:
@@ -1139,7 +1157,7 @@ class MarauderShowcaseCockpit:
         # Therefore gauges with live needles sit flush against a vertical-plane offset or inside the bezel recess!
         outline = [(-width, -.22 * r), (width, -.22 * r), (width, .54 * r),
                    (0, .93 * r), (-width, .54 * r)]
-        obj = self.mesh(name, [(x, 0, z) for x, z in outline], [tuple(range(len(outline)))], "ink")
+        obj = self.card(name, [(x, 0, z) for x, z in outline], [tuple(range(len(outline)))], "ink")
         obj.location = xyz
         self.live.append(obj)
         return obj
@@ -1310,6 +1328,7 @@ class MarauderShowcaseCockpit:
         print(f"Pilot eye nearest exterior hull: {dist * 1000.0:.2f} mm")
 
     def export(self, output: Path, ext: dict) -> None:
+        self.audit_cards()
         for obj in self.covers:
             obj.data.materials[0] = self.mat["glass"]
         self.live.append(join_cockpit_meshes("GaugeGlazing", self.covers, self.group))
@@ -2281,7 +2300,9 @@ def build_consoles(c: MarauderShowcaseCockpit, ext: dict) -> None:
 
     # Landing Gear Lever (rubber tyre wheel knob), Wing Flap Lever (yellow airfoil knob) & Twin Cowl-Flap Levers
     c.box("Gear and flap gate", (0.0, 1.820, 0.747), (.166, .106, .022), "frame", .004)
-    c.placard_console("GearFlap", 0.0, 1.760, 0.741, 0.024, 0.146, side=0)
+    gear_flap = c.placard_console("GearFlap", 0.0, 1.760, 0.741, 0.024, 0.146, side=0)
+    # Shared centre pedestal level with the eye: read from aft by both pilots (top = forward).
+    c.cards.set_up_ref(gear_flap, (0.0, 1.0, 0.0))
     c.rod("Landing gear lever", (-0.052, 1.825, 0.755), (-0.052, 1.855, 0.830), .0050, "steel", 12)
     c.disk("Landing gear wheel knob", (-0.052, 1.857, 0.834), .0155, .011, "rubber", 22, (1, 0, 0))
     c.disk("Landing gear wheel hub", (-0.052, 1.857, 0.834), .0070, .013, "alloy", 16, (1, 0, 0))
@@ -2339,7 +2360,7 @@ def build_consoles(c: MarauderShowcaseCockpit, ext: dict) -> None:
     #    - Type A-12 Demand Oxygen Regulator + Corrugated Hose
     # =========================================================================
     c.box("Fuel and hyd valve manifold", (-0.640, 2.085, 0.710), (.180, .210, .054), "frame", .008)
-    c.placard_console("FuelHyd", -0.640, 1.958, 0.688, 0.042, 0.155, side=-1)
+    c.placard_console("FuelHyd", -0.640, 1.958, 0.688, 0.042, 0.155, side=0)
     for vy, vcol, vname in (
         (2.148, "red", "Fuel selector L"),
         (2.085, "yellow", "Fuel cross-feed valve"),
@@ -2382,7 +2403,7 @@ def build_consoles(c: MarauderShowcaseCockpit, ext: dict) -> None:
     # =========================================================================
     c.box("Electrical breaker chassis", (0.640, 2.095, 0.710), (.172, .198, .054), "frame", .008)
     c.box("Electrical breaker Bakelite", (0.640, 2.095, 0.739), (.154, .180, .008), "black", .002)
-    c.placard_console("Overhead", 0.640, 2.190, 0.745, 0.026, 0.132, side=1)
+    c.placard_console("Overhead", 0.640, 2.190, 0.745, 0.0113, 0.132, side=0)  # same strip aspect: shares the overhead slot
     for row_i, rx in enumerate((0.592, 0.642, 0.692)):
         for col_i in range(5):
             by = 2.018 + col_i * 0.035
@@ -2403,9 +2424,7 @@ def build_consoles(c: MarauderShowcaseCockpit, ext: dict) -> None:
     n_rad = 28
     verts_rad = [(0.563, 1.896 - r_rad * math.cos(math.tau * k / n_rad),
                   0.744 + r_rad * math.sin(math.tau * k / n_rad)) for k in range(n_rad)]
-    rad_obj = c.mesh("BC-348 tuning dial", verts_rad, [tuple(range(n_rad))], "dial")
-    if rad_obj.data.polygons and rad_obj.data.polygons[0].normal.x > 0:
-        rad_obj.data.flip_normals()
+    rad_obj = c.card("BC-348 tuning dial", verts_rad, [tuple(range(n_rad))], "dial")
     uv_rad = rad_obj.data.uv_layers.new().data
     for poly in rad_obj.data.polygons:
         for li in poly.loop_indices:

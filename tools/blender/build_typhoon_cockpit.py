@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import argparse
 import math
-import os
 import random
 import subprocess
 import sys
@@ -49,6 +48,15 @@ if not _GEN_MAPS_MODE:
         reset_scene,
         tube_from_points,
     )
+    from cockpit_card_audit import (  # noqa: E402
+        CardRegistry,
+        audit_cards,
+        create_card,
+        pilot_eye_blender,
+        placard_uv_corners,
+        set_card_uvs,
+        unregistered_atlas_objects,
+    )
     from build_spitfire_cockpit import bake_contact_ao  # noqa: E402
 
 
@@ -60,6 +68,7 @@ if not _GEN_MAPS_MODE:
 ATLAS_SIZE = 2048
 ATLAS_CELL = 340
 ATLAS_COLS = 6
+CARD_AUDIT_ID = "typhoon-1b"
 ART_PX = 512
 
 # (title, unit, marks, angles_cw_from_12, minor_divisions)
@@ -197,7 +206,7 @@ TYPHOON_PLACARDS: dict[str, tuple[str, str, float, str]] = {
     "Tank": ("FUEL COCKS", "MAIN  ·  NOSE  ·  DROP", 3.2, "yellow"),
     "Jettison": ("HOOD JETTISON", "PULL  RED  HANDLE", 3.8, "red"),
     "Limits": ("TYPHOON Mk Ib  MN526", "SABRE IIA · MAX 525 MPH", 4.2, "dark"),
-    "Ignition": ("MAGNETOS", "1   ·   2   ·   STARTER", 3.2, "dark"),
+    "Ignition": ("MAGNETOS", "1   ·   2   ·   STARTER", 3.64, "dark"),
     "HoodLatch": ("SLIDING HOOD", "OPEN   ·   LOCKED", 3.2, "dark"),
 }
 
@@ -207,21 +216,9 @@ assert len(ATLAS_SLOTS) <= ATLAS_COLS * ATLAS_COLS, f"Atlas overflow: {len(ATLAS
 
 
 def _load_pil_font(size: int):
-    from PIL import ImageFont
+    from cockpit_card_audit import load_font
 
-    for candidate in (
-        "/usr/share/fonts/liberation-sans-fonts/LiberationSans-Bold.ttf",
-        "/usr/share/fonts/liberation-sans/LiberationSans-Bold.ttf",
-        "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-    ):
-        if os.path.exists(candidate):
-            try:
-                return ImageFont.truetype(candidate, size=size)
-            except OSError:
-                pass
-    return ImageFont.load_default(size=size)
+    return load_font(size)
 
 
 def _draw_radial_bezel_shadow(tile, c: float) -> None:
@@ -388,10 +385,11 @@ def generate_typhoon_atlas(path: str) -> None:
         paste_tile(idx, tile)
 
     # Render British Air Ministry placards in true aspect ratio so UV mapping is 1:1 un-stretched
+    from cockpit_card_audit import WIDE_STRIP_ASPECT, fit_font, letterbox_square, strip_size, wide_strip
+
     for name, (l1, l2, aspect, style) in TYPHOON_PLACARDS.items():
         slot = ATLAS_SLOTS[name]
-        w_px = 768
-        h_px = max(124, int(round(w_px / aspect)))
+        w_px, h_px = strip_size(aspect)
         bg_map = {
             "dark": (26, 28, 26),
             "red": (122, 26, 20),
@@ -425,7 +423,9 @@ def generate_typhoon_atlas(path: str) -> None:
         d.text((w_px * 0.5, h_px * 0.32), l1, font=f1, fill=fg1, anchor="mm")
         d.line((34, h_px * 0.55, w_px - 34, h_px * 0.55), fill=brd, width=3)
         d.text((w_px * 0.5, h_px * 0.77), l2, font=f2, fill=fg2, anchor="mm")
-        paste_tile(slot, strip)
+        if aspect >= WIDE_STRIP_ASPECT:
+            strip = wide_strip(_load_pil_font, (w_px, h_px), l1, l2, strip.getpixel((0, 0)), fg1, brd)
+        paste_tile(slot, letterbox_square(strip, strip.getpixel((0, 0))))
 
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     atlas.save(path)
@@ -676,6 +676,7 @@ class TyphoonShowcaseCockpit:
         self.live: list[bpy.types.Object] = []
         self.covers: list[bpy.types.Object] = []
         self.atlas_objects: set[bpy.types.Object] = set()
+        self.cards = CardRegistry()
         self.slots = ATLAS_SLOTS
 
         crinkle_alb, crinkle_nrm, crinkle_orm = surface_maps["crinkle"]
@@ -772,6 +773,33 @@ class TyphoonShowcaseCockpit:
 
     def mesh(self, name: str, verts, faces, mat_key: str, smooth: bool = False, split_deg: float = 36.0):
         return mesh_object(name, verts, faces, self.group, self.mat[mat_key], smooth=smooth, split_angle_deg=split_deg)
+
+    def card(self, name: str, verts, faces, mat_key: str, facing: str = "eye", kind: str | None = None):
+        """Planar dial/placard/needle card: authored winding kept, registered for the audit.
+
+        `mesh()` runs recalc_face_normals, which flips lone planar faces arbitrarily and
+        mirrored dial art; see tools/blender/cockpit_card_audit.py.
+        """
+        obj = create_card(self.group, name, verts, faces, self.mat[mat_key])
+        if kind is None:
+            kind = ("needle" if name.startswith("Needle")
+                    else "rotor" if name in {"DirectionCard", "CompassCard"} else "card")
+        self.cards.add(obj, facing, kind)
+        return obj
+
+    def placard_uv_map(self, slot_key: str):
+        """Tile UVs for (BL, BR, TR, TL): placards sample only their aspect-true band."""
+        spec = TYPHOON_PLACARDS.get(slot_key)
+        if spec is None:
+            return ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))
+        return placard_uv_corners(spec[2])
+
+    def audit_cards(self) -> None:
+        """Fail the build on any back-facing, mirrored, upside-down or stretched card."""
+        stray = unregistered_atlas_objects(self.group, self.cards, [self.mat["dial"]])
+        if stray:
+            raise RuntimeError("atlas cards built outside card(): " + ", ".join(o.name for o in stray))
+        audit_cards(self.cards, pilot_eye_blender(CARD_AUDIT_ID), CARD_AUDIT_ID)
 
     @staticmethod
     def bevel(obj, width: float, segments: int = 2):
@@ -928,12 +956,9 @@ class TyphoonShowcaseCockpit:
 
     def badge(self, name: str, corners, key: str | None = None):
         slot_key = key or name
-        obj = self.flat_mesh(name, corners, [(0, 1, 2, 3)], "dial")
-        uv = obj.data.uv_layers.new(name="UVMap").data
-        corner_uvs = ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))
-        for loop in obj.data.loops:
-            u, v = corner_uvs[loop.vertex_index]
-            uv[loop.index].uv = self.uv(slot_key, u, v)
+        obj = self.card(name, corners, [(0, 1, 2, 3)], "dial")
+        corner_uvs = self.placard_uv_map(slot_key)
+        set_card_uvs(obj, lambda vi: self.uv(slot_key, *corner_uvs[vi]))
         self.atlas_objects.add(obj)
         return obj
 
@@ -1002,7 +1027,7 @@ class TyphoonShowcaseCockpit:
         return self.badge(f"{key} label", pts, key=key)
 
     def pane(self, name: str, corners):
-        obj = self.flat_mesh(name, corners, [(0, 1, 2, 3)], "glass")
+        obj = self.card(name, corners, [(0, 1, 2, 3)], "glass", facing="any", kind="pane")
         uv = obj.data.uv_layers.new(name="UVMap").data
         corner_uvs = ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))
         for loop in obj.data.loops:
@@ -1013,7 +1038,7 @@ class TyphoonShowcaseCockpit:
     def face(self, name: str, xyz, r: float, tile: str | None = None):
         verts = self.circle(r)
         # Circle goes CCW in (X, Z): normal is (+X) x (+Z) = -Y (faces pilot!)
-        obj = self.flat_mesh(name, verts, [tuple(range(len(verts)))], "dial" if tile else "panel")
+        obj = self.card(name, verts, [tuple(range(len(verts)))], "dial" if tile else "panel")
         obj.location = xyz
         uv = obj.data.uv_layers.new(name="UVMap").data
         for loop in obj.data.loops:
@@ -1037,7 +1062,7 @@ class TyphoonShowcaseCockpit:
             tuple(c_v + (right * math.cos(math.tau * i / segs) + up * math.sin(math.tau * i / segs)) * r)
             for i in range(segs)
         ]
-        obj = self.flat_mesh(name, verts, [tuple(range(segs))], "dial")
+        obj = self.card(name, verts, [tuple(range(segs))], "dial")
         uv = obj.data.uv_layers.new(name="UVMap").data
         for loop in obj.data.loops:
             a = math.tau * loop.vertex_index / segs
@@ -1048,7 +1073,7 @@ class TyphoonShowcaseCockpit:
     def needle(self, name: str, xyz, r: float, width: float = .0016):
         outline = [(-width, -.22 * r), (width, -.22 * r), (width, .54 * r),
                    (0, .93 * r), (-width, .54 * r)]
-        obj = self.mesh(name, [(x, 0, z) for x, z in outline], [tuple(range(len(outline)))], "ink")
+        obj = self.card(name, [(x, 0, z) for x, z in outline], [tuple(range(len(outline)))], "ink")
         obj.location = xyz
         self.live.append(obj)
         return obj
@@ -1146,6 +1171,7 @@ class TyphoonShowcaseCockpit:
         col_attr.data.foreach_set("color", rgba)
 
     def export(self, output: Path) -> None:
+        self.audit_cards()
         for obj in self.covers:
             obj.data.materials[0] = self.mat["glass"]
         self.live.append(join_cockpit_meshes("GaugeGlazing", self.covers, self.group))

@@ -24,6 +24,7 @@ from aircraft_common import (
     material, mesh_object, new_collection, reset_scene, tube_from_points,
 )
 from spitfire_dial_atlas import CELL, COLS, SIZE, SLOTS
+from cockpit_card_audit import audit_cards, pilot_eye_blender
 
 
 def _exterior_bvh(names: tuple[str, ...], exterior_path: Path) -> BVHTree:
@@ -1584,6 +1585,17 @@ def build(atlas: str, output: Path, exterior: Path):
                             [(i, i + 1, len(base) + i + 1, len(base) + i)
                              for i in range(len(base) - 1)], rail, True), .004)
     animated_specs.append(("CockpitHoodFrame", hood_frame_parts, (0.0, 0.0, 0.0), None))
+    # Read-only card audit (cockpit_card_audit): every atlas card and needle must face the
+    # pilot eye and read upright and unmirrored at 1:1 texels. It inspects, never edits.
+    # Report-only until the Mk IX placards are repainted at plate aspect in
+    # spitfire_dial_atlas.py (square tiles today) and the swapped placard_side winding is
+    # fixed; findings: docs/media/cockpits/fleet-card-audit/AUDIT.md.
+    audit_cards(
+        [(obj, "eye", "needle" if obj.name.startswith("Needle") else "card")
+         for obj in collection.objects
+         if obj.type == "MESH" and (dial in list(obj.data.materials)
+                                    or (ink in list(obj.data.materials) and len(obj.data.polygons) == 1))],
+        pilot_eye_blender("spitfire-mk9"), "spitfire-mk9", fail=False)
     live.append(join_cockpit_meshes("QuarterPanes", quarters, collection))
     live.append(join_cockpit_meshes("GaugeGlazing", glazing, collection))
 
