@@ -42,10 +42,11 @@ public static class TerrainLodMath
 
     /// <summary>
     /// Ring morph finishes at this multiple of the ring's step (Chebyshev distance from focus).
-    /// Strictly inside the outer boundary (72 - 2 = 70 steps) so every outer edge is guaranteed
-    /// to sit at <c>morph == 1.0</c>, matching the next coarser ring with zero cracks or pops.
+    /// Strictly inside the outer boundary (72 - 7 = 65 steps) so every outer edge is guaranteed
+    /// to sit at <c>morph == 1.0</c>, matching the next coarser ring with zero cracks or pops
+    /// even with <c>4 * step</c> snap offsets and rebuild latency (<c>±3 * step</c>).
     /// </summary>
-    public const double RingMorphEndSteps = 68.0;
+    public const double RingMorphEndSteps = 65.0;
 
     /// <summary>
     /// Minimum Chebyshev grid steps from a ring's snapped centre at which parent coarse samples
@@ -120,13 +121,13 @@ public static class TerrainLodMath
     }
 
     /// <summary>
-    /// Snaps a focus coordinate to an integer multiple of <c>2 * stepMeters</c>, so the
-    /// ring's outer edges (<c>center ± 48 * step</c>) always lie on exact grid lines of the
-    /// parent ring (<c>2 * step</c>).
+    /// Snaps a focus coordinate to an integer multiple of <c>4 * stepMeters</c>, so the
+    /// ring's outer edges (<c>center ± 72 * step</c>) always lie on exact grid lines of the
+    /// parent ring (<c>2 * step</c>) while halving rebuild cadence.
     /// </summary>
     public static double SnapCenter(double focusCoord, double stepMeters)
     {
-        double snap = 2.0 * stepMeters;
+        double snap = 4.0 * stepMeters;
         return System.Math.Round(focusCoord / snap) * snap;
     }
 
