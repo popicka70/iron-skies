@@ -467,7 +467,8 @@ public sealed class NorthAfricaTheatreTests
                 string glbPath = Path.Combine(repoRoot, "game", "assets", "landmarks", $"{slug}.glb");
                 Assert.True(File.Exists(glbPath), $"Missing authored GLB {glbPath}");
                 long bytes = new FileInfo(glbPath).Length;
-                Assert.InRange(bytes, 1024L, 2_500_000L);
+                // Spec 0029 bakes per-vertex COLOR_0 (u16x4) + TEXCOORD_0 (u16x2) for <=2-material packing.
+                Assert.InRange(bytes, 1024L, 4_000_000L);
 
                 string importPath = glbPath + ".import";
                 Assert.True(File.Exists(importPath), $"Missing Godot .import file {importPath}");
