@@ -1,6 +1,6 @@
 # 0029 — Rendering Frame Pacing, Async Landmarks & Material Consolidation
 
-**Status:** active
+**Status:** done
 **Updated:** 2026-12-11
 **Area:** rendering, streaming, world, tools
 
@@ -12,12 +12,21 @@ Eliminate low-altitude frame-time hitches over dense landmark cities (such as Pr
 
 ## Current state
 
-Measured live Vulkan baseline (`1600×900`, `High`, VSync off, P-47D-25, `500 m` MSL, 25 s runs with `--globe-profile --globe-profile-stages --perf-trace --telemetry`):
+All 4 steps complete and merged to `main` (`1e7b1d4c`):
 
-- **Prague Forward (`0°`):** `frame p50/p95/p99 = 4.07 / 5.80 / 6.88 ms`, `render-gpu p50/p95/max = 3.91 / 4.92 / 7.59 ms`, `draws = 1,083–1,599`, `prims = 3.1–4.7M`, `structures max = 24.81 ms` (`kokorin-castle.glb` synchronous load), `far` rebuild frame stalls `19.8–36.7 ms` (`main = 0.1–0.9 ms`), GC `0–4.6 ms` (`0` Gen 2).
-- **Prague Sideways (`90°`, `--lock-cockpit-look`):** `frame p50/p95/p99 = 3.67 / 4.83 / 5.90 ms`, `render-gpu p50/p95/max = 3.55 / 4.47 / 6.70 ms`, `render-cpu max = 1.51 ms` (`454.9 ms` cold first-look hitch in uncached run), `draws = 1,084–1,320`, `structures max = 22.06 ms`, `far` rebuild frame stalls `18.5–35.1 ms`.
-- **Paris Sideways (`90°`, `--lock-cockpit-look`):** `frame p50/p95/p99 = 6.34 / 8.23 / 9.52 ms`, `render-gpu p50/p95/max = 6.09 / 6.95 / 14.16 ms`, `draws = 1,128–1,207`, `prims = 8.0–9.0M`, `structures max = 2.47 ms`, `far` rebuild frame stalls `17.0–36.2 ms`.
-- **Landmark `.glb` audit:** All `297` authored landmarks under `game/assets/landmarks/*.glb` are untextured (`with_imgs=0`, `with_alpha=0`, `with_emissive=0`, `with_uv=0`, `with_vcolor=0`), totaling `7,712` materials (average `26.0` per landmark). `prague-castle.glb` alone contains `109` materials (`41` LOD0 + `37` LOD1 + `31` LOD2) across `41` draw calls/pass on LOD0.
+- **Landmark GLB consolidation:** `297` authored `.glb` files consolidated from `7,712 → 451` materials (`prague-castle.glb`: `109 → 2`), encoding `COLOR_0` as normalized u16 `VEC4` and `TEXCOORD_0` as normalized u16 `VEC2`. Total landmark package size changed from `645.32 MiB → 928.27 MiB` (`cairo-citadel.glb` `3.4 MiB`, `NorthAfricaTheatreTests.cs` cap updated `2.5 MB → 4.0 MB`). Prague Castle in-game screenshot comparison before vs after shows `0.0493/255` full-frame mean diff and `0.2905/255` castle-crop mean diff (`p95 = 1.0`, `p99 = 3.0`).
+- **Live Vulkan Before vs After (`1600×900`, `High`, VSync off, P-47D-25, `500 m` MSL, `--globe-profile --globe-profile-stages --perf-trace --telemetry`, 25 s runs):**
+
+| Scenario | Metric | Before (`3743d0bf`) | After (`1e7b1d4c`) |
+| --- | --- | --- | --- |
+| Prague Forward (`0°`) | `frame` p50/p95/p99 | `4.07 / 5.80 / 6.88 ms` | `3.18 / 4.58 / 6.48 ms` |
+| Prague Forward (`0°`) | `far max` / `structures max` | `19.8–36.7 ms` / `24.81 ms` | `1.73 ms` / `2.43 ms` |
+| Prague Forward (`0°`) | Telemetry `drawCalls` | `1,083–1,599` | `837–860` |
+| Prague Sideways (`90°`, warm) | `frame` p50/p95/p99 | `3.67 / 4.83 / 5.90 ms` | `3.93 / 4.94 / 5.89 ms` |
+| Prague Sideways (`90°`, warm) | `far max` / `structures max` | `18.5–35.1 ms` / `22.06 ms` | `2.61 ms` / `2.38 ms` |
+| Prague Sideways (`90°`, cold cache) | `render-cpu` p50/p95/p99 | `454.9 ms` cold first-look hitch | `0.73 / 0.86 / 0.98 ms` |
+| Paris Sideways (`90°`) | `frame` p50/p95/p99 | `6.34 / 8.23 / 9.52 ms` | `7.00 / 8.20 / 9.81 ms` |
+| Paris Sideways (`90°`) | `far max` / `structures max` | `17.0–36.2 ms` / `2.47 ms` | `2.53 ms` / `2.28 ms` |
 
 ## Requirements and constraints
 
@@ -32,17 +41,17 @@ Measured live Vulkan baseline (`1600×900`, `High`, VSync off, P-47D-25, `500 m`
 
 ## Plan
 
-1. [x] **Step 0 — Baseline & spec:** Capture pre-change Prague Castle screenshot (`build/perf_0029/prague_castle_before.png`) and open spec `0029`.
-2. [ ] **Step 1 — `FarTerrainLod` frame pacing (`feature/0029-far-terrain-pacing`):**
+1. [x] **Step 0 — Baseline & spec:** Capture pre-change Prague Castle screenshot and open spec `0029`.
+2. [x] **Step 1 — `FarTerrainLod` frame pacing (`feature/0029-far-terrain-pacing`, `8b2bb7a8`):**
    - Increase `TerrainLodMath.SnapCenter` stride to `4 * step` (`1,600 m` on Ring 0) and adjust `RingMorphEndSteps` (`68.0 -> 65.0`) so parent alignment and watertight morph bounds hold with wider snap offsets.
-   - Move `ArrayMesh` surface upload off the worker thread, split monolithic land/sea `ArrayMesh` into per-ring meshes rebuilt/committed independently (`<= 1` ring upload per frame with persistent/dynamic GPU buffer updates), and pool worker scratch arrays (`ArrayPool<T>.Shared`).
-3. [ ] **Step 2 — Async landmark `.glb` loading (`feature/0029-async-landmarks`):**
-   - Cache `ResourceLoader.Exists` results and replace synchronous `ResourceLoader.Load<PackedScene>` in `StructureStreamer.TryBuildLandmarkModel` with non-blocking `ResourceLoader.LoadThreadedRequest` prefetch (`BuildRadius + 4 km`), cheap per-frame polling, and `<= 1` landmark commit per frame inside `StreamBudget`.
-4. [ ] **Step 3 — Landmark GLB material consolidation & shader prewarm (`feature/0029-landmark-material-pack`):**
-   - Add `tools/optimize_landmark_glbs.py` (with `--check`) to bake opaque untextured PBR `(r, g, b, 1.0)` into `COLOR_0` and `(roughness, metallic)` into `TEXCOORD_0`, merging all primitives per LOD into `<= 2` surfaces (`LandmarkPackedSingle`, `LandmarkPackedDouble`) across all `297` `.glb` files and reimporting (`godot --headless --path game --import`).
-   - Add `game/assets/shaders/landmark_packed.gdshader` + 4 globally shared `ShaderMaterial`s in `StructureStreamer.cs` (Near/Mid vs Far Contrast × Single vs Double cull), `scorch_factor` instance uniform, startup pipeline prewarm, and before/after Prague Castle visual parity inspection.
-5. [ ] **Step 4 — Integration, full release gates, and before/after Vulkan benchmark:**
-   - Merge all lanes via `--no-ff`, run `optimize_landmark_glbs.py --check`, `godot --headless --path game --import`, `tools/run_gates.sh --jobs 2`, `--globe --globe-terrain-check`, and re-run live Prague/Paris Vulkan profiles.
+   - Move `ArrayMesh` surface upload off the worker thread, split monolithic land/sea `ArrayMesh` into per-ring meshes rebuilt/committed independently (`<= 1` ring upload per frame), and pool worker scratch arrays (`ArrayPool<T>.Shared`).
+3. [x] **Step 2 — Async landmark `.glb` loading (`feature/0029-async-landmarks`, `21460e2f`):**
+   - Cache `ResourceLoader.Exists` results, replace synchronous `ResourceLoader.Load<PackedScene>` in `StructureStreamer.TryBuildLandmarkModel` with non-blocking `ResourceLoader.LoadThreadedRequest` prefetch (`BuildRadius + 4 km`), offload `WarmLandmarkTerrain` height sampling to the `structures-io` worker thread, poll per frame, and commit `<= 1` landmark per frame inside `StreamBudget`.
+4. [x] **Step 3 — Landmark GLB material consolidation & shader prewarm (`feature/0029-landmark-material-pack`, `397400f5`, `5a2b1875`):**
+   - Add `tools/optimize_landmark_glbs.py` (with `--check` and `--verify-against-git`) to bake opaque untextured PBR `(r, g, b, 1.0)` into `COLOR_0` (`VEC4` normalized u16) and `(roughness, metallic)` into `TEXCOORD_0` (`VEC2` normalized u16), merging all primitives per LOD into `<= 2` surfaces (`LandmarkPackedSingle`, `LandmarkPackedDouble`) across all `297` `.glb` files and reimporting (`godot --headless --path game --import`).
+   - Add `game/assets/shaders/landmark_packed_common.gdshaderinc` + 4 cull/diffuse variant shaders + 4 globally shared `ShaderMaterial`s in `StructureStreamer.cs`, `scorch_factor` instance uniform, `LandmarkPipelinePrewarm` startup prewarm, and before/after Prague Castle visual parity verification.
+5. [x] **Step 4 — Integration, full release gates, and before/after Vulkan benchmark (`1e7b1d4c`):**
+   - Merged all lanes via `--no-ff`, passed `optimize_landmark_glbs.py --check`, `godot --headless --path game --import`, `tools/run_gates.sh --jobs 2` (`11/11` checks PASS, `2,621/2,621` unit tests, `633` python tests), `--globe --globe-terrain-check` (`50184/50184`, `n=194/194`), and verified live Prague/Paris Vulkan profiles.
 
 ## Acceptance and verification
 
@@ -64,8 +73,9 @@ godot --headless --path game scenes/Main.tscn -- --globe --globe-terrain-check
 
 ## Remaining work
 
-- Complete Steps 1–4 and record measured before/after metrics before closing spec `0029`.
+- None; spec complete and all release gates verified on `main`.
 
 ## Changelog
 
-- 2026-12-11 — `feature/0029-spec` — Opened spec `0029` with live Prague/Paris Vulkan baseline metrics and three-lane plan.
+- 2026-12-11 — `feature/0029-spec` (`0016e19b`) — Opened spec `0029` with live Prague/Paris Vulkan baseline metrics and three-lane plan.
+- 2026-12-11 — `feature/0029-far-terrain-pacing` (`8b2bb7a8`), `feature/0029-async-landmarks` (`21460e2f`), `feature/0029-landmark-material-pack` (`397400f5`, `5a2b1875`), merged (`1e7b1d4c`) — Implemented per-ring `FarTerrainLod` pacing, async `.glb` landmark streaming & worker terrain warmup, and normalized u16 landmark GLB material packing (`7,712 -> 451` materials, `645.32 -> 928.27 MiB`) with prewarmed shared `ShaderMaterial`s; passed `11/11` release gates and `--globe-terrain-check`.
