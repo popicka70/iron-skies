@@ -128,7 +128,7 @@ float march_sun_optical_depth(
                 u.adv_high_and_wf_center.zw, u.shell_bounds.z);
             float h_unused;
             float storm_unused;
-            float sun_detail = (i == 0) ? 0.65 : ((i == 1) ? 0.25 : 0.0);
+            float sun_detail = (i == 0) ? 0.78 : ((i == 1) ? 0.48 : ((i == 2) ? 0.22 : 0.0));
             float d = vc_sample_cloud_density(
                 pos_en, alt, wf,
                 u.adv_low_mid.xy, u.adv_low_mid.zw,
@@ -360,7 +360,7 @@ void main() {
         // 2-stage adaptive anti-slice stepping: distance-proportional coarse traversal through
         // empty air (never skips nearby puffs!), blue-noise-jittered fractional step-back +
         // tight fine integration inside clouds!
-        float init_coarse = clamp(125.0 + t_start * 0.026, 48.0, 150.0);
+        float init_coarse = clamp(65.0 + t_start * 0.024, 34.0, 145.0);
         float t = t_start + jitter * (inside_deck ? 14.0 : init_coarse);
         bool in_cloud = inside_deck;
         int empty_steps_in_cloud = 0;
@@ -371,12 +371,12 @@ void main() {
                 break;
             }
 
-            float dt_fine = clamp(20.0 + t * 0.0042, 20.0, 200.0);
+            float dt_fine = clamp(18.0 + t * 0.0040, 18.0, 200.0);
             if (inside_deck) {
                 // Fine 10..48 m stepping immediately ahead of the cockpit for textured billowing vapor
                 dt_fine = mix(clamp(10.0 + t * 0.024, 10.0, 48.0), dt_fine, smoothstep(180.0, 950.0, t));
             }
-            float dt_coarse = clamp(125.0 + t * 0.026, dt_fine * 1.6, 900.0);
+            float dt_coarse = clamp(90.0 + t * 0.025, dt_fine * 1.6, 860.0);
             float dt = in_cloud ? dt_fine : dt_coarse;
 
             vec3 p = ro + rd * t;
@@ -397,8 +397,9 @@ void main() {
                 continue;
             }
 
-            // Distance-faded 64^3 detail prevents aliasing & stair-stepping on distant clouds
-            float detail_w = in_cloud ? (1.0 - smoothstep(18000.0, 68000.0, t)) : 0.0;
+            // Keep medium cauliflower (dn_med) sculpted out to ~95 km while attenuating ultra-fine
+            // dn_fine beyond 28 km in density.glslinc so distant storm towers stay razor-sculpted.
+            float detail_w = in_cloud ? (1.0 - smoothstep(28000.0, 95000.0, t) * 0.75) : 0.0;
             float h_frac;
             float storm_loc;
             float density = vc_sample_cloud_density(
@@ -420,11 +421,11 @@ void main() {
             }
 
             // Transition from coarse empty-air step into cloud: blue-noise jittered step-back
-            // eliminates quantized horizontal shell rings on steep storm walls!
+            // eliminates quantized horizontal shell rings on steep storm walls & overhead bases!
             if (!in_cloud) {
                 in_cloud = true;
                 empty_steps_in_cloud = 0;
-                t = max(t_start, t - dt_coarse * (0.65 + 0.30 * jitter));
+                t = max(t_start, t - dt_coarse * (0.82 + 0.16 * jitter));
                 continue;
             }
 
@@ -435,8 +436,8 @@ void main() {
             float near_ramp = smoothstep(2.0, 35.0, t);
             // Gentler extinction in thin outer fringes -> delicate semi-transparent wispy veils
             // while keeping dense cumulus cores & storm walls crisp and opaque.
-            float wispy_density = density * (0.42 + 0.58 * smoothstep(0.0, 0.30, density));
-            float sigma_t = wispy_density * 0.027 * near_ramp;
+            float wispy_density = density * (0.42 + 0.58 * smoothstep(0.0, 0.28, density));
+            float sigma_t = wispy_density * mix(0.028, 0.038, storm_loc) * near_ramp;
             float step_tau = sigma_t * step_dist;
             if (step_tau <= 1e-5) {
                 t += dt;
@@ -448,32 +449,36 @@ void main() {
             float tau_sun = march_sun_optical_depth(
                 p, sun_dir, earth_center, shell_min_m, shell_max_m, light_steps, sun_jitter);
 
-            // 3-octave Wrenninge/Oz multiple scattering calibrated for ACES HDR without sunlit highlight blowout
-            float ms0 = exp(-tau_sun * 1.15) * (0.38 + 0.62 * phase0);
-            float ms1 = exp(-tau_sun * 0.38) * (0.56 + 0.44 * phase1) * 0.40;
-            float ms2 = exp(-tau_sun * 0.16) * (0.70 + 0.30 * phase2) * 0.18;
+            // 3-octave Wrenninge/Oz multiple scattering calibrated for crisp 3D cauliflower relief
+            float ms0 = exp(-tau_sun * 1.32) * (0.34 + 0.66 * phase0);
+            float ms1 = exp(-tau_sun * 0.42) * (0.54 + 0.46 * phase1) * 0.38;
+            float ms2 = exp(-tau_sun * 0.17) * (0.70 + 0.30 * phase2) * 0.16;
             float multi_scatter = ms0 + ms1 + ms2;
 
             // Beer-Powder term carves crisp cumulus billow creases & sunlit silver rims
-            float powder = 1.0 - 0.78 * exp(-2.6 * max(tau_sun, density * 0.78));
-            float powder_mix = mix(0.76 + 0.30 * powder, 0.48 + 0.76 * powder, smoothstep(-0.25, 0.85, cos_theta));
+            float powder = 1.0 - 0.82 * exp(-2.8 * max(tau_sun, density * 0.82));
+            float powder_mix = mix(0.72 + 0.36 * powder, 0.44 + 0.82 * powder, smoothstep(-0.25, 0.85, cos_theta));
 
-            // Sculpted top brilliance vs dark heavy storm undersides (prevents flat white clipping!)
-            float top_exposure = mix(0.42, 1.02, smoothstep(0.08, 0.86, h_frac));
-            float storm_absorb = mix(1.0, 0.44, storm_loc * (1.0 - smoothstep(0.42, 0.88, h_frac)) * (1.0 - 0.55 * snow_bias));
-            vec3 direct_sun = sun_col * (u.sun_dir_and_energy.w * 0.68 * day_sun_vis
+            // Sculpted top brilliance vs natural silver-grey fair bases & brooding dark storm undersides
+            float top_exposure = mix(mix(0.46, 0.32, storm_loc), 1.12, smoothstep(0.10, 0.82, h_frac));
+            float storm_absorb = mix(1.0, 0.34, storm_loc * (1.0 - smoothstep(0.38, 0.82, h_frac)) * (1.0 - 0.55 * snow_bias));
+            vec3 direct_sun = sun_col * (u.sun_dir_and_energy.w * 0.74 * day_sun_vis
                 * multi_scatter * powder_mix * top_exposure * storm_absorb);
 
-            // Vertical ambient gradient (powered by UN-DIMMED solar elevation luminance)
+            // Vertical ambient gradient (powered by UN-DIMMED solar elevation luminance):
+            // fair & broken stratocumulus bases scatter neutral luminous silver-grey skylight + ground bounce,
+            // while true storm cells (storm_loc > 0) drop into dark brooding slate-grey rain bellies.
             float day_lum = clamp(u.sun_dir_and_energy.w / 1.40, 0.06, 1.0);
-            vec3 amb_top = mix(sky_top * 0.95 + vec3(0.18, 0.21, 0.25), az_horizon * 0.88, 0.42);
-            vec3 amb_base_fair = mix(sky_top * 0.44 + vec3(0.09, 0.11, 0.14), ground_col * 0.40, 0.35);
-            vec3 amb_base_storm = mix(vec3(0.080, 0.100, 0.135), vec3(0.30, 0.33, 0.38), snow_bias);
-            vec3 amb_base = mix(amb_base_fair, amb_base_storm, clamp(storm_loc * 0.85 + max(wf.low_cov - 0.78, 0.0) * 0.80, 0.0, 1.0));
-            float underside_relief = mix(1.26, 0.66, clamp(density * 0.72, 0.0, 1.0));
-            vec3 ambient = mix(amb_base * underside_relief, amb_top, smoothstep(0.08, 0.82, h_frac))
-                * (0.32 + 0.36 * day_lum)
-                * mix(0.66, 1.06, exp(-tau_sun * 0.32));
+            vec3 amb_top = mix(sky_top * 0.96 + vec3(0.20, 0.23, 0.27), az_horizon * 0.88, 0.40);
+            vec3 neutral_sky = mix(az_horizon, vec3(dot(az_horizon, vec3(0.2126, 0.7152, 0.0722))), 0.48);
+            vec3 amb_base_fair = mix(neutral_sky * 0.66 + vec3(0.18, 0.20, 0.23), ground_col * 0.46 + vec3(0.14, 0.15, 0.17), 0.30);
+            vec3 amb_base_storm = mix(vec3(0.072, 0.090, 0.120), vec3(0.28, 0.31, 0.36), snow_bias);
+            vec3 amb_base = mix(amb_base_fair, amb_base_storm, clamp(storm_loc * 0.90, 0.0, 1.0));
+            float underside_relief = mix(1.30, 0.60, clamp(density * 0.78, 0.0, 1.0));
+            float amb_shadow = mix(mix(0.72, 0.56, storm_loc), 1.08, exp(-tau_sun * 0.34));
+            vec3 ambient = mix(amb_base * underside_relief, amb_top, smoothstep(0.10, 0.82, h_frac))
+                * (0.34 + 0.38 * day_lum)
+                * amb_shadow;
 
             // Night moonlit silver lining + Arctic aurora top glow + storm sheet lightning
             vec3 night_contrib = vec3(0.0);

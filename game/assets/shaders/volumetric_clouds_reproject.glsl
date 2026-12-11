@@ -83,14 +83,8 @@ void main() {
     vec4 fresh_val = texelFetch(tex_raw_cloud, active_px, 0);
     vec2 fresh_meta = texelFetch(tex_raw_meta, active_px, 0).rg;
 
-    // On history reset (first frame / camera cut / preset change), fill immediately from active sub-pixel
-    if (reset_history) {
-        imageStore(out_history, px, fresh_val);
-        imageStore(out_meta, px, vec4(fresh_meta.x, cur_scene_depth, 0.0, 0.0));
-        return;
-    }
-
-    // Build 3x3 neighborhood YCoCg + transmittance AABB from freshly updated checkerboard samples
+    // Build 3x3 neighborhood YCoCg + transmittance AABB and continuous per-pixel distance-weighted
+    // spatial average (Gaussian relative to exact px, avoiding 2x2 block quantization artifacts!).
     vec3 ycc_min = vec3(1e9);
     vec3 ycc_max = vec3(-1e9);
     float t_min = 1.0;
@@ -121,13 +115,29 @@ void main() {
                 ycc_max = max(ycc_max, nycc);
                 t_min = min(t_min, nv.a);
                 t_max = max(t_max, nv.a);
-                float w = ((dx == 0 && dy == 0) ? 2.0 : 1.0) * depth_w;
+                vec2 dp = vec2(np - px);
+                float dist_w = exp(-dot(dp, dp) * 0.32);
+                float w = dist_w * depth_w;
                 spatial_avg += nv * w;
                 spatial_w += w;
             }
         }
     }
     vec4 fallback_val = spatial_w > 1e-4 ? (spatial_avg / spatial_w) : fresh_val;
+
+    // Subtle spatial neighbor stabilization for thin semi-transparent fringes & overhead undersides
+    // (low alpha) eliminates per-ray jitter stipple even on frame 1-2 while keeping opaque crowns crisp.
+    float cloud_alpha = 1.0 - fallback_val.a;
+    float low_alpha = smoothstep(0.74, 0.10, cloud_alpha) * smoothstep(0.008, 0.06, cloud_alpha);
+
+    // On history reset (first frame / camera cut / preset change), fill smoothly with continuous
+    // distance-weighted neighborhood interpolation (zero 2x2 blockiness).
+    if (reset_history) {
+        vec4 init_val = mix(fresh_val, fallback_val, mix(0.35, 0.80, low_alpha));
+        imageStore(out_history, px, vec4(max(init_val.rgb, vec3(0.0)), clamp(init_val.a, 0.0, 1.0)));
+        imageStore(out_meta, px, vec4(fresh_meta.x, cur_scene_depth, 0.0, 0.0));
+        return;
+    }
 
     // Reproject 3D cloud position into previous frame using rebase-safe prev_vp_in_cur_space
     vec4 view_far = u.inv_proj * vec4(uv * 2.0 - 1.0, 0.0, 1.0);
@@ -180,8 +190,11 @@ void main() {
                 ? mix(0.12, 0.58, smoothstep(0.004, 0.07, uv_delta))
                 : mix(0.00, 0.40, smoothstep(0.012, 0.09, uv_delta));
 
-            vec4 cur_sample = is_updated ? fresh_val : fallback_val;
+            vec4 cur_sample = is_updated
+                ? mix(fresh_val, fallback_val, low_alpha * 0.26)
+                : fallback_val;
             result = mix(clamped_prev, cur_sample, blend_new);
+            result = mix(result, fallback_val, low_alpha * 0.07);
             out_dist = mix(prev_meta.x, fresh_meta.x, blend_new);
         }
     }
