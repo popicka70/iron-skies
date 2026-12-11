@@ -98,9 +98,16 @@ public sealed class TerrainLodMathTests
                     Assert.True(r.MinEast > parent.MinEast && r.MaxEast < parent.MaxEast);
                     Assert.True(r.MinNorth > parent.MinNorth && r.MaxNorth < parent.MaxNorth);
 
-                    // Even with maximum snap + move offset (±2 * step), every outer perimeter point
+                    // Center snaps to 4 * step cadence (within ±2 * step of focus).
+                    double snap = 4.0 * r.StepMeters;
+                    Assert.Equal(0.0, System.Math.Abs(r.CenterEast % snap), 6);
+                    Assert.Equal(0.0, System.Math.Abs(r.CenterNorth % snap), 6);
+                    Assert.True(System.Math.Abs(r.CenterEast - fe) <= 2.0 * r.StepMeters + 1e-6);
+                    Assert.True(System.Math.Abs(r.CenterNorth - fn) <= 2.0 * r.StepMeters + 1e-6);
+
+                    // Even with maximum snap + move offset (±3 * step), every outer perimeter point
                     // must have morph == 1.0 and every inner perimeter point must have morph == 0.0.
-                    double maxOffset = 2.0 * r.StepMeters;
+                    double maxOffset = 3.0 * r.StepMeters;
                     double outerMinDist = (TerrainLodMath.ClipmapHalfCells * r.StepMeters) - maxOffset;
                     double outerMorph = TerrainLodMath.EvaluateMorph(outerMinDist, 0.0, -r.MorphStartMeters, r.MorphEndMeters);
                     Assert.Equal(1.0, outerMorph, 9);
@@ -205,6 +212,35 @@ public sealed class TerrainLodMathTests
                 double minFarInner = TerrainLodMath.FarInnerCutoutMeters - TerrainLodMath.NearSnapMeters * 0.5;
                 Assert.True(end < minFarInner,
                     $"LOD 3 morph end {end} must finish before Far Ring 0 min inner edge {minFarInner}");
+            }
+        }
+    }
+
+    [Fact]
+    public void SnapCenter_UsesFourStepCadenceAndPreservesParentAlignment()
+    {
+        double step = TerrainLodMath.FarBaseStepMeters;
+        double stride = 4.0 * step; // 1,600 m on Ring 0
+        Assert.Equal(0.0, TerrainLodMath.SnapCenter(799.0, step));
+        Assert.Equal(0.0, TerrainLodMath.SnapCenter(-799.0, step));
+        Assert.Equal(stride, TerrainLodMath.SnapCenter(801.0, step));
+        Assert.Equal(-stride, TerrainLodMath.SnapCenter(-801.0, step));
+
+        // Moving 1,500 m across the snap origin stays on a single snap center;
+        // outer edges stay exact multiples of parent step (2 * step) for every ring.
+        var ringsA = TerrainLodMath.BuildClipmapRings(-700.0, 500.0, 150_000.0);
+        var ringsB = TerrainLodMath.BuildClipmapRings(700.0, -500.0, 150_000.0);
+        for (int k = 0; k < ringsA.Length; k++)
+        {
+            Assert.Equal(ringsA[k].CenterEast, ringsB[k].CenterEast);
+            Assert.Equal(ringsA[k].CenterNorth, ringsB[k].CenterNorth);
+            if (k < ringsA.Length - 1)
+            {
+                double parentStep = ringsA[k + 1].StepMeters;
+                Assert.Equal(0.0, System.Math.Abs(ringsA[k].MinEast % parentStep), 6);
+                Assert.Equal(0.0, System.Math.Abs(ringsA[k].MaxEast % parentStep), 6);
+                Assert.Equal(0.0, System.Math.Abs(ringsA[k].MinNorth % parentStep), 6);
+                Assert.Equal(0.0, System.Math.Abs(ringsA[k].MaxNorth % parentStep), 6);
             }
         }
     }

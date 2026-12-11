@@ -23,9 +23,12 @@ namespace IronSkies.Game.World;
 /// geomorph deltas in <c>CUSTOM0</c>/<c>CUSTOM1</c> so every ring boundary morphs smoothly
 /// (<c>m = 0 → 1</c>) with zero T-junctions and zero pops in both flat and <c>--globe</c> modes.
 ///
-/// Heights are sampled incrementally on the main thread with a per-ring world-grid sample
-/// cache (~95 % reuse on steady-flight shifts); mesh assembly and globe projection run on
-/// one background thread. Still renders in a single draw call.
+/// Each clipmap ring owns its own land <see cref="MeshInstance3D"/> and optional globe sea
+/// <see cref="MeshInstance3D"/>, tracked by an independent signature so outer rings are not
+/// rebuilt or re-uploaded when only inner rings shift. Heights are sampled incrementally with
+/// a per-ring world-grid sample cache; mesh assembly and globe projection run on one background
+/// thread producing raw CPU arrays (never calling <c>RenderingServer</c>/<c>ArrayMesh</c> APIs
+/// from the worker thread), and the main thread commits at most one ring upload per frame.
 /// </summary>
 public sealed partial class FarTerrainLod : Node3D
 {
@@ -36,6 +39,7 @@ public sealed partial class FarTerrainLod : Node3D
     public const double MaxOuterRadiusMeters = 200_000.0;
     internal const double HorizonProbeRadiusMeters = 380_000.0;
 
+    private const int MaxRings = 6;
     private const double InnerSkirtMeters = 40.0;
     private const double RangeThresholdMeters = 1_000.0;
 
@@ -43,9 +47,33 @@ public sealed partial class FarTerrainLod : Node3D
         ((ulong)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift) |
         ((ulong)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom1Shift));
 
+    private static readonly Vector3 LodTintColor = new(0.35f, 0.1f, 0.8f);
+
+    private readonly record struct RingSignature(
+        int Index,
+        double StepMeters,
+        double CenterEast,
+        double CenterNorth,
+        double InnerMinEast,
+        double InnerMaxEast,
+        double InnerMinNorth,
+        double InnerMaxNorth,
+        bool HasInnerRect,
+        bool HasParent,
+        long Generation,
+        bool IsGlobe)
+    {
+        public static RingSignature From(
+            TerrainLodMath.ClipmapRing r, bool hasParent, long generation, bool isGlobe) =>
+            new(r.Index, r.StepMeters, r.CenterEast, r.CenterNorth,
+                r.InnerMinEast, r.InnerMaxEast, r.InnerMinNorth, r.InnerMaxNorth,
+                r.HasInnerRect, hasParent, generation, isGlobe);
+    }
+
     private sealed class RingSampleData
     {
         public required TerrainLodMath.ClipmapRing Ring { get; init; }
+        public required RingSignature Signature { get; init; }
         public required bool[] QuadEmit { get; init; }
         public required bool[] VertActive { get; init; }
         public required float[] Heights { get; init; }
@@ -75,48 +103,94 @@ public sealed partial class FarTerrainLod : Node3D
         public required double East { get; init; }
         public required double North { get; init; }
         public required double Outer { get; init; }
+        public required int RingCount { get; init; }
         public required long Generation { get; init; }
-        public required RingSampleData[] Rings { get; init; }
+        public required RingSampleData?[] Rings { get; init; }
         public double SampleMilliseconds { get; set; }
     }
 
-    private readonly record struct JobRequest(double East, double North, double Outer, long Generation);
+    private readonly record struct JobRequest(
+        double East,
+        double North,
+        double Outer,
+        long Generation,
+        RingSignature?[] KnownSignatures);
 
     private sealed class BuiltRingLayout
     {
         public required TerrainLodMath.ClipmapRing Ring { get; init; }
         public required int[] VertexIndexMap { get; init; } // Side*Side -> mesh vertex index or -1
         public required bool[] QuadEmit { get; init; }
+        public required double AnchorEast { get; init; }
+        public required double AnchorNorth { get; init; }
+
+        public void ReturnPooled()
+        {
+            ArrayPool<int>.Shared.Return(VertexIndexMap);
+            ArrayPool<bool>.Shared.Return(QuadEmit);
+        }
+    }
+
+    private sealed class LandBufferSet
+    {
+        public required int VertexCount { get; init; }
+        public required int IndexCount { get; init; }
+        public required Vector3[] Vertices { get; init; }
+        public required Vector3[] Normals { get; init; }
+        public required float[] Custom0 { get; init; }
+        public required float[] Custom1 { get; init; }
+        public required int[] Indices { get; init; }
+        public required Vector2[]? GridUv { get; init; }
+        public required Vector2[]? GeographicUv { get; init; }
+    }
+
+    private sealed class RingBuildResult
+    {
+        public required int RingIndex { get; init; }
+        public required RingSignature Signature { get; init; }
+        public required LandBufferSet Land { get; init; }
+        public Vector3[]? SeaVertices { get; init; }
+        public Vector2[]? SeaUv { get; init; }
+        public int[]? SeaIndices { get; init; }
+        public required int GlobeBytes { get; init; }
+        public required int Vertices { get; init; }
+        public required int NonSkirtVertices { get; init; }
+        public required int Triangles { get; init; }
+        public required BuiltRingLayout Layout { get; init; }
+        public required bool HasRockPotential { get; init; }
+        public required double AnchorEast { get; init; }
+        public required double AnchorNorth { get; init; }
     }
 
     private sealed class Result
     {
-        public required ArrayMesh Mesh { get; init; }
-        public ArrayMesh? Sea { get; init; }
-        public int GlobeBytes { get; init; }
+        public required RingBuildResult?[] Rings { get; init; }
+        public required int RingCount { get; init; }
         public required double East { get; init; }
         public required double North { get; init; }
         public required double Outer { get; init; }
-        public required int Vertices { get; init; }
-        public required int NonSkirtVertices { get; init; }
-        public required int Triangles { get; init; }
         public required long Generation { get; init; }
         public required double SampleMilliseconds { get; init; }
         public required double BuildMilliseconds { get; init; }
-        public required BuiltRingLayout[] Layouts { get; init; }
-        public required bool HasRockPotential { get; init; }
     }
 
-    private sealed record GlobeProjection(
-        GlobeGeodesy.Frame[] Land, ArrayMesh Sea, Vector2[] LandUv, Vector2[]? GeographicUv,
-        int Bytes, double Milliseconds, double SeaSubmitMilliseconds) : IDisposable
+    private sealed class BuildScratch
     {
-        public void Dispose() => ArrayPool<GlobeGeodesy.Frame>.Shared.Return(Land);
+        public readonly List<(int A, int B)> SkirtEdges = new(256);
+        public readonly Dictionary<int, int> SkirtSourceToIndex = new(256);
+        public readonly List<int> SkirtSourceList = new(256);
+        public readonly List<double> SeaInnerEast = new(1024);
+        public readonly List<double> SeaInnerNorth = new(1024);
+        public readonly List<(int A, int B, int C, int D)> SeaInnerQuads = new(1024);
+        public readonly List<int> SeaIndices = new(8192);
     }
 
     private readonly BlockingCollection<JobRequest> _work = new();
     private readonly ConcurrentQueue<Result> _results = new();
-    private readonly RingCache?[] _ringCaches = new RingCache?[6];
+    private readonly RingCache?[] _ringCaches = new RingCache?[MaxRings];
+    private readonly ConcurrentBag<LandBufferSet>[] _landBufferPools = new ConcurrentBag<LandBufferSet>[MaxRings];
+    private readonly BuildScratch _workerScratch = new();
+    private readonly BuildScratch _prewarmScratch = new();
     private readonly object _cacheGate = new();
     private long _cacheGeneration;
     private long _workerCacheGeneration;
@@ -130,9 +204,21 @@ public sealed partial class FarTerrainLod : Node3D
     internal Func<double, double, int, double>? GeographicHeightByRing { get; init; }
     internal MeshInstance3D? GlobeSea { get; set; }
 
-    private MeshInstance3D _node = null!;
+    private readonly MeshInstance3D?[] _ringNodes = new MeshInstance3D?[MaxRings];
+    private readonly ArrayMesh?[] _ringMeshes = new ArrayMesh?[MaxRings];
+    private readonly MeshInstance3D?[] _seaRingNodes = new MeshInstance3D?[MaxRings];
+    private readonly ArrayMesh?[] _seaRingMeshes = new ArrayMesh?[MaxRings];
+    private readonly RingSignature?[] _builtSignatures = new RingSignature?[MaxRings];
+    private readonly BuiltRingLayout?[] _builtLayouts = new BuiltRingLayout?[MaxRings];
+    private readonly int[] _ringVertices = new int[MaxRings];
+    private readonly int[] _ringNonSkirtVertices = new int[MaxRings];
+    private readonly int[] _ringTriangles = new int[MaxRings];
+    private readonly int[] _ringGlobeBytes = new int[MaxRings];
+    private readonly RingBuildResult?[] _pendingRingResults = new RingBuildResult?[MaxRings];
+
     private ShaderMaterial _rockMaterial = null!;
     private ShaderMaterial _lowlandMaterial = null!;
+    private bool _lodTintEnabled;
     private Thread? _worker;
     private volatile bool _stopping;
 
@@ -142,16 +228,16 @@ public sealed partial class FarTerrainLod : Node3D
     private double _outer = 40_000.0;
     private double _builtEast;
     private double _builtNorth;
-    private double _builtSnapEast = double.NaN;
-    private double _builtSnapNorth = double.NaN;
-    private double _builtNearEast = double.NaN;
-    private double _builtNearNorth = double.NaN;
     private double _builtOuter = double.NaN;
-    private BuiltRingLayout[]? _builtLayouts;
-    private int _builtNonSkirtVertices;
+    private long _builtGeneration = -1;
+    private int _builtRingCount;
     private bool _hasMesh;
     private volatile bool _workerBusy;
     private bool _ready;
+
+    // Pending job metadata used for [far] logging once the last pending ring of a batch commits.
+    private Result? _pendingJobMeta;
+    private bool _pendingJobRebuiltAny;
 
     private int _vertexCount;
     private int _triangleCount;
@@ -159,6 +245,12 @@ public sealed partial class FarTerrainLod : Node3D
     private int _rebuildCount;
     private double _lastSampleMilliseconds;
     private double _lastBuildMilliseconds;
+
+    public FarTerrainLod()
+    {
+        for (int k = 0; k < MaxRings; k++)
+            _landBufferPools[k] = new ConcurrentBag<LandBufferSet>();
+    }
 
     public static double ClampOuter(double meters) => Math.Clamp(
         meters, MinOuterRadiusMeters, MaxOuterRadiusMeters);
@@ -178,17 +270,8 @@ public sealed partial class FarTerrainLod : Node3D
         _mapHalfExtent = mapHalfExtent;
         _heightAt = meshHeightAt;
 
-        _node = new MeshInstance3D
-        {
-            Name = "FarTerrain",
-            MaterialOverride = _rockMaterial,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            ExtraCullMargin = 2_048.0f,
-        };
-        if (Globe is null)
-            _node.SetInstanceShaderParameter("curvature", 1.0f);
-        _node.SetInstanceShaderParameter("near_cutout", 0.0f);
-        AddChild(_node);
+        // Pre-create ring 0 node so initial scene tree is ready.
+        EnsureRingNode(0);
 
         _worker = new Thread(WorkerLoop)
         {
@@ -197,6 +280,49 @@ public sealed partial class FarTerrainLod : Node3D
         };
         _worker.Start();
         _ready = true;
+    }
+
+    private MeshInstance3D EnsureRingNode(int k)
+    {
+        if (_ringNodes[k] is { } existing)
+            return existing;
+
+        var node = new MeshInstance3D
+        {
+            Name = k == 0 ? "FarTerrain" : $"FarTerrainRing{k}",
+            MaterialOverride = _rockMaterial,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            ExtraCullMargin = 2_048.0f,
+            Visible = false,
+        };
+        if (Globe is null)
+            node.SetInstanceShaderParameter("curvature", 1.0f);
+        node.SetInstanceShaderParameter("near_cutout", 0.0f);
+        if (_lodTintEnabled)
+            node.SetInstanceShaderParameter("lod_tint", LodTintColor);
+        AddChild(node);
+        _ringNodes[k] = node;
+        return node;
+    }
+
+    private MeshInstance3D? EnsureSeaRingNode(int k)
+    {
+        if (GlobeSea is null)
+            return null;
+        if (_seaRingNodes[k] is { } existing)
+            return existing;
+
+        var seaNode = new MeshInstance3D
+        {
+            Name = $"GlobeSeaRing{k}",
+            MaterialOverride = GlobeSea.MaterialOverride,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            ExtraCullMargin = 2_048.0f,
+            Visible = false,
+        };
+        GlobeSea.AddChild(seaNode);
+        _seaRingNodes[k] = seaNode;
+        return seaNode;
     }
 
     public override void _ExitTree()
@@ -211,10 +337,24 @@ public sealed partial class FarTerrainLod : Node3D
     public double LastSampleMilliseconds => _lastSampleMilliseconds;
     public double LastBuildMilliseconds => _lastBuildMilliseconds;
 
-    internal void SetLodTint() =>
-        _node?.SetInstanceShaderParameter("lod_tint", new Vector3(0.35f, 0.1f, 0.8f));
+    internal void SetLodTint()
+    {
+        _lodTintEnabled = true;
+        for (int k = 0; k < MaxRings; k++)
+            _ringNodes[k]?.SetInstanceShaderParameter("lod_tint", LodTintColor);
+    }
 
-    public bool IsPending => _workerBusy || !_results.IsEmpty;
+    public bool IsPending => _workerBusy || !_results.IsEmpty || HasPendingRingCommits();
+
+    private bool HasPendingRingCommits()
+    {
+        for (int k = 0; k < MaxRings; k++)
+        {
+            if (_pendingRingResults[k] is not null)
+                return true;
+        }
+        return false;
+    }
 
     public double ResidentMegabytes =>
         (_vertexCount * (sizeof(float) * 14) + _triangleCount * 3 * sizeof(int) + _globeBytes)
@@ -243,19 +383,20 @@ public sealed partial class FarTerrainLod : Node3D
         if (!_ready)
             return;
 
-        DrainResults();
+        DrainResults(commitAll: true);
         _focusEast = eastMeters;
         _focusNorth = northMeters;
         _outer = ClampOuter(outerMeters, Globe);
 
         long prewarmStart = Stopwatch.GetTimestamp();
         long gen = Interlocked.Read(ref _cacheGeneration);
-        Job job = CreateJob(_focusEast, _focusNorth, _outer, gen);
+        RingSignature?[] known = SnapshotBuiltSignatures();
+        Job job = CreateJob(_focusEast, _focusNorth, _outer, gen, known);
         lock (_cacheGate)
         {
             if (_workerCacheGeneration != gen)
             {
-                Array.Clear(_ringCaches, 0, _ringCaches.Length);
+                ClearRingCaches();
                 _workerCacheGeneration = gen;
             }
 
@@ -264,11 +405,11 @@ public sealed partial class FarTerrainLod : Node3D
 
         _lastSampleMilliseconds = ElapsedMilliseconds(prewarmStart);
         job.SampleMilliseconds = _lastSampleMilliseconds;
-        Result result = BuildMesh(job);
-        Apply(result);
+        Result result = BuildCpuResult(job, _prewarmScratch);
+        ApplyResultImmediate(result);
         double totalMs = ElapsedMilliseconds(prewarmStart);
-        GD.Print($"[far] prewarm {result.Vertices} vertices, "
-                 + $"{result.Triangles} triangles, {job.Rings.Length} rings, "
+        GD.Print($"[far] prewarm {_vertexCount} vertices, "
+                 + $"{_triangleCount} triangles, {job.RingCount} rings, "
                  + $"outer {result.Outer / 1000.0:0} km, "
                  + $"sample {result.SampleMilliseconds:0.0} ms, "
                  + $"mesh {result.BuildMilliseconds:0.0} ms, "
@@ -280,32 +421,72 @@ public sealed partial class FarTerrainLod : Node3D
         if (!_ready)
             return;
 
-        DrainResults();
+        DrainResults(commitAll: false);
 
-        if (!_workerBusy)
+        if (!_workerBusy && !HasPendingRingCommits())
             MaybeStart();
+    }
+
+    private RingSignature?[] SnapshotBuiltSignatures()
+    {
+        var copy = new RingSignature?[MaxRings];
+        for (int k = 0; k < MaxRings; k++)
+            copy[k] = _builtSignatures[k];
+        return copy;
     }
 
     private void MaybeStart()
     {
-        double snapE = TerrainLodMath.SnapCenter(_focusEast, TerrainLodMath.FarBaseStepMeters);
-        double snapN = TerrainLodMath.SnapCenter(_focusNorth, TerrainLodMath.FarBaseStepMeters);
-        double nearE = TerrainLodMath.SnapNearCenter(_focusEast);
-        double nearN = TerrainLodMath.SnapNearCenter(_focusNorth);
-        bool moved = !_hasMesh
-            || snapE != _builtSnapEast || snapN != _builtSnapNorth
-            || nearE != _builtNearEast || nearN != _builtNearNorth;
-        bool rangeChanged = double.IsNaN(_builtOuter)
-            || Math.Abs(_outer - _builtOuter) > RangeThresholdMeters;
-        if (!moved && !rangeChanged)
-            return;
-
-        long gen = Interlocked.Read(ref _cacheGeneration);
         double outer = ClampOuter(_outer, Globe);
+        int targetRingCount = TerrainLodMath.RingCountForOuter(outer);
+        long gen = Interlocked.Read(ref _cacheGeneration);
+
+        bool needsRebuild = !_hasMesh
+            || targetRingCount != _builtRingCount
+            || gen != _builtGeneration;
+
+        if (!needsRebuild)
+        {
+            // Check Ring 0 inner cutout (near snap) and every ring's own snap center.
+            double nearE = TerrainLodMath.SnapNearCenter(_focusEast);
+            double nearN = TerrainLodMath.SnapNearCenter(_focusNorth);
+            if (_builtSignatures[0] is not { } sig0
+                || Math.Abs((sig0.InnerMinEast + sig0.InnerMaxEast) * 0.5 - nearE) > 1e-3
+                || Math.Abs((sig0.InnerMinNorth + sig0.InnerMaxNorth) * 0.5 - nearN) > 1e-3)
+            {
+                needsRebuild = true;
+            }
+            else
+            {
+                for (int k = 0; k < targetRingCount; k++)
+                {
+                    double step = TerrainLodMath.FarBaseStepMeters * (1 << k);
+                    double ce = TerrainLodMath.SnapCenter(_focusEast, step);
+                    double cn = TerrainLodMath.SnapCenter(_focusNorth, step);
+                    if (_builtSignatures[k] is not { } sigK || sigK.CenterEast != ce || sigK.CenterNorth != cn)
+                    {
+                        needsRebuild = true;
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (!needsRebuild)
+        {
+            if (double.IsNaN(_builtOuter) || Math.Abs(outer - _builtOuter) > RangeThresholdMeters)
+            {
+                _builtOuter = outer;
+                if (GlobeSea?.MaterialOverride is ShaderMaterial seaMaterial)
+                    seaMaterial.SetShaderParameter("globe_outer_m", (float)outer);
+            }
+            return;
+        }
+
         _workerBusy = true;
         try
         {
-            _work.Add(new JobRequest(_focusEast, _focusNorth, outer, gen));
+            _work.Add(new JobRequest(_focusEast, _focusNorth, outer, gen, SnapshotBuiltSignatures()));
         }
         catch (InvalidOperationException)
         {
@@ -315,33 +496,52 @@ public sealed partial class FarTerrainLod : Node3D
 
     private void SampleJobRings(Job job)
     {
-        for (int r = job.Rings.Length - 1; r >= 0; r--)
+        for (int r = job.RingCount - 1; r >= 0; r--)
         {
-            int side = job.Rings[r].Ring.VerticesPerSide;
+            RingSampleData? ringData = job.Rings[r];
+            if (ringData is null)
+                continue;
+
+            int side = ringData.Ring.VerticesPerSide;
             Func<double, double, double> ringSampler = GetRingHeightSampler(r);
-            Func<double, double, double>? parentSampler = r < job.Rings.Length - 1
+            Func<double, double, double>? parentSampler = r < job.RingCount - 1
                 ? GetRingHeightSampler(r + 1)
                 : null;
-            RingSampleData? outerData = r < job.Rings.Length - 1 ? job.Rings[r + 1] : null;
+            RingSampleData? outerData = r < job.RingCount - 1 ? job.Rings[r + 1] : null;
+            RingCache? outerCache = (r < job.RingCount - 1 && outerData is null && r + 1 < _ringCaches.Length)
+                ? _ringCaches[r + 1]
+                : null;
             int ringIdx = r;
             Parallel.For(0, side, row =>
-                SampleRow(job, ringIdx, row, ringSampler, parentSampler, outerData));
-            StoreRingCache(r, job.Rings[r]);
+                SampleRow(job, ringIdx, row, ringSampler, parentSampler, outerData, outerCache));
+            StoreRingCache(r, ringData);
         }
     }
 
-    private static Job CreateJob(double east, double north, double outer, long generation)
+    private Job CreateJob(
+        double east, double north, double outer, long generation, RingSignature?[] knownSignatures)
     {
-        var ringSpecs = TerrainLodMath.BuildClipmapRings(east, north, outer);
-        var rings = new RingSampleData[ringSpecs.Length];
+        TerrainLodMath.ClipmapRing[] ringSpecs = TerrainLodMath.BuildClipmapRings(east, north, outer);
+        int ringCount = ringSpecs.Length;
+        var rings = new RingSampleData?[ringCount];
+        bool isGlobe = Globe is not null;
 
-        for (int k = 0; k < ringSpecs.Length; k++)
+        for (int k = 0; k < ringCount; k++)
         {
-            var r = ringSpecs[k];
+            TerrainLodMath.ClipmapRing r = ringSpecs[k];
+            bool hasParent = k < ringCount - 1;
+            RingSignature sig = RingSignature.From(r, hasParent, generation, isGlobe);
+            if (k < knownSignatures.Length && knownSignatures[k] is { } known && known == sig)
+                continue;
+
             int cells = r.CellsPerSide;
             int side = r.VerticesPerSide;
-            var quadEmit = new bool[cells * cells];
-            var vertActive = new bool[side * side];
+            int quadLen = cells * cells;
+            int vertLen = side * side;
+            bool[] quadEmit = ArrayPool<bool>.Shared.Rent(quadLen);
+            bool[] vertActive = ArrayPool<bool>.Shared.Rent(vertLen);
+            Array.Clear(quadEmit, 0, quadLen);
+            Array.Clear(vertActive, 0, vertLen);
             int emitted = 0;
 
             for (int j = 0; j < cells; j++)
@@ -374,21 +574,25 @@ public sealed partial class FarTerrainLod : Node3D
             }
 
             int activeCount = 0;
-            for (int v = 0; v < vertActive.Length; v++)
+            for (int v = 0; v < vertLen; v++)
             {
                 if (vertActive[v]) activeCount++;
             }
 
+            bool[] parentValid = ArrayPool<bool>.Shared.Rent(vertLen);
+            Array.Clear(parentValid, 0, vertLen);
+
             rings[k] = new RingSampleData
             {
                 Ring = r,
+                Signature = sig,
                 QuadEmit = quadEmit,
                 VertActive = vertActive,
-                Heights = new float[side * side],
-                Normals = new Vector3[side * side],
-                ParentValid = new bool[side * side],
-                ParentHeights = new float[side * side],
-                ParentNormals = new Vector3[side * side],
+                Heights = ArrayPool<float>.Shared.Rent(vertLen),
+                Normals = ArrayPool<Vector3>.Shared.Rent(vertLen),
+                ParentValid = parentValid,
+                ParentHeights = ArrayPool<float>.Shared.Rent(vertLen),
+                ParentNormals = ArrayPool<Vector3>.Shared.Rent(vertLen),
                 ActiveVertexCount = activeCount,
                 EmittedQuadCount = emitted,
             };
@@ -399,6 +603,7 @@ public sealed partial class FarTerrainLod : Node3D
             East = east,
             North = north,
             Outer = outer,
+            RingCount = ringCount,
             Generation = generation,
             Rings = rings,
         };
@@ -410,12 +615,13 @@ public sealed partial class FarTerrainLod : Node3D
         int j,
         Func<double, double, double>? ringSampler = null,
         Func<double, double, double>? parentSampler = null,
-        RingSampleData? outerData = null)
+        RingSampleData? outerData = null,
+        RingCache? outerCache = null)
     {
-        RingSampleData data = job.Rings[ringIndex];
+        RingSampleData data = job.Rings[ringIndex]!;
         TerrainLodMath.ClipmapRing ring = data.Ring;
         int side = ring.VerticesPerSide;
-        bool hasParent = ringIndex < job.Rings.Length - 1;
+        bool hasParent = ringIndex < job.RingCount - 1;
         RingCache? cache = ringIndex < _ringCaches.Length ? _ringCaches[ringIndex] : null;
         int half = TerrainLodMath.ClipmapHalfCells;
         int dyFromCenter = Math.Abs(j - half);
@@ -431,13 +637,24 @@ public sealed partial class FarTerrainLod : Node3D
         long outerOj = -1;
         int outerSide = 0;
         long outerMinGridX = 0;
-        if (outerData is not null && (j & 1) == 0 && (gy & 1) == 0)
+        if ((j & 1) == 0 && (gy & 1) == 0)
         {
-            outerSide = outerData.Ring.VerticesPerSide;
-            outerMinGridX = outerData.Ring.MinGridX;
-            long oj = (gy >> 1) - outerData.Ring.MinGridY;
-            if (oj >= 0 && oj < outerSide)
-                outerOj = oj;
+            if (outerData is not null)
+            {
+                outerSide = outerData.Ring.VerticesPerSide;
+                outerMinGridX = outerData.Ring.MinGridX;
+                long oj = (gy >> 1) - outerData.Ring.MinGridY;
+                if (oj >= 0 && oj < outerSide)
+                    outerOj = oj;
+            }
+            else if (outerCache is not null)
+            {
+                outerSide = outerCache.Side;
+                outerMinGridX = outerCache.MinGridX;
+                long oj = (gy >> 1) - outerCache.MinGridY;
+                if (oj >= 0 && oj < outerSide)
+                    outerOj = oj;
+            }
         }
 
         for (int i = 0; i < side; i++)
@@ -488,16 +705,23 @@ public sealed partial class FarTerrainLod : Node3D
                         data.ParentNormals[idx] = cache.ParentNormals[cacheIdx];
                         data.ParentValid[idx] = true;
                     }
-                    else if (outerOj >= 0 && outerData is not null)
+                    else if (outerOj >= 0)
                     {
                         long oi = (gx >> 1) - outerMinGridX;
                         if (oi >= 0 && oi < outerSide)
                         {
                             int oIdx = (int)(outerOj * outerSide + oi);
-                            if (outerData.VertActive[oIdx])
+                            if (outerData is not null && outerData.VertActive[oIdx])
                             {
                                 data.ParentHeights[idx] = outerData.Heights[oIdx];
                                 data.ParentNormals[idx] = outerData.Normals[oIdx];
+                                data.ParentValid[idx] = true;
+                                continue;
+                            }
+                            if (outerCache is not null && outerCache.Valid[oIdx])
+                            {
+                                data.ParentHeights[idx] = outerCache.Heights[oIdx];
+                                data.ParentNormals[idx] = outerCache.Normals[oIdx];
                                 data.ParentValid[idx] = true;
                                 continue;
                             }
@@ -538,6 +762,10 @@ public sealed partial class FarTerrainLod : Node3D
     {
         if (ringIndex >= _ringCaches.Length)
             return;
+
+        if (_ringCaches[ringIndex] is { } oldCache)
+            ReturnCacheArrays(oldCache);
+
         _ringCaches[ringIndex] = new RingCache
         {
             MinGridX = data.Ring.MinGridX,
@@ -552,16 +780,106 @@ public sealed partial class FarTerrainLod : Node3D
         };
     }
 
-    private void DrainResults()
+    private void ClearRingCaches()
     {
-        if (_results.IsEmpty)
+        for (int i = 0; i < _ringCaches.Length; i++)
+        {
+            if (_ringCaches[i] is { } oldCache)
+            {
+                ReturnCacheArrays(oldCache);
+                _ringCaches[i] = null;
+            }
+        }
+    }
+
+    private static void ReturnCacheArrays(RingCache cache)
+    {
+        if (cache.Heights.Length > 0) ArrayPool<float>.Shared.Return(cache.Heights);
+        if (cache.Normals.Length > 0) ArrayPool<Vector3>.Shared.Return(cache.Normals);
+        if (cache.Valid.Length > 0) ArrayPool<bool>.Shared.Return(cache.Valid);
+        if (cache.ParentHeights.Length > 0) ArrayPool<float>.Shared.Return(cache.ParentHeights);
+        if (cache.ParentNormals.Length > 0) ArrayPool<Vector3>.Shared.Return(cache.ParentNormals);
+        if (cache.ParentValid.Length > 0) ArrayPool<bool>.Shared.Return(cache.ParentValid);
+    }
+
+    private void DrainResults(bool commitAll)
+    {
+        bool hasQueue = !_results.IsEmpty;
+        bool hasPending = HasPendingRingCommits();
+        if (!hasQueue && !hasPending)
             return;
 
         long start = Stopwatch.GetTimestamp();
+        long activeGen = Interlocked.Read(ref _cacheGeneration);
+
         while (_results.TryDequeue(out Result? result))
         {
             _workerBusy = false;
-            Apply(result);
+            if (result.Generation != activeGen)
+            {
+                DiscardResult(result);
+                continue;
+            }
+
+            bool anyBuilt = false;
+            for (int k = 0; k < result.Rings.Length; k++)
+            {
+                if (result.Rings[k] is { } ringRes)
+                {
+                    if (_pendingRingResults[k] is { } oldPending)
+                        RecycleRingBuildResult(oldPending);
+                    _pendingRingResults[k] = ringRes;
+                    anyBuilt = true;
+                }
+            }
+
+            // Hide rings beyond the new ringCount immediately if shrinking.
+            HideUnusedRings(result.RingCount);
+
+            _pendingJobMeta = result;
+            _pendingJobRebuiltAny = anyBuilt;
+        }
+
+        // Drop any pending commits invalidated before they landed.
+        for (int k = 0; k < MaxRings; k++)
+        {
+            if (_pendingRingResults[k] is { } pending && pending.Signature.Generation != activeGen)
+            {
+                RecycleRingBuildResult(pending);
+                _pendingRingResults[k] = null;
+            }
+        }
+
+        if (commitAll)
+        {
+            for (int k = 0; k < MaxRings; k++)
+            {
+                if (_pendingRingResults[k] is { } ringRes)
+                {
+                    _pendingRingResults[k] = null;
+                    CommitRing(ringRes);
+                }
+            }
+        }
+        else
+        {
+            // Commit at most 1 ring upload per frame (inner-most first).
+            for (int k = 0; k < MaxRings; k++)
+            {
+                if (_pendingRingResults[k] is { } ringRes)
+                {
+                    _pendingRingResults[k] = null;
+                    CommitRing(ringRes);
+                    break;
+                }
+            }
+        }
+
+        if (!HasPendingRingCommits() && _pendingJobMeta is { } meta)
+        {
+            FinalizeBatchMetadata(meta, _pendingJobRebuiltAny);
+            _pendingJobMeta = null;
+            _pendingJobRebuiltAny = false;
         }
 
         double elapsed = ElapsedMilliseconds(start);
@@ -569,89 +887,254 @@ public sealed partial class FarTerrainLod : Node3D
         PerfTrace.AddFar(elapsed);
     }
 
-    private void Apply(Result result)
+    private void ApplyResultImmediate(Result result)
     {
-        _node.Mesh = result.Mesh;
-        _node.MaterialOverride = result.HasRockPotential ? _rockMaterial : _lowlandMaterial;
-        if (result.HasRockPotential)
-            _node.SetInstanceShaderParameter("rock_chunk_enable", 1.0f);
-        Globe?.Place(_node, result.East, result.North, gridUv: true, exactMesh: true);
-        if (GlobeSea is not null)
+        HideUnusedRings(result.RingCount);
+        bool anyBuilt = false;
+        for (int k = 0; k < result.Rings.Length; k++)
         {
-            GlobeSea.Mesh = result.Sea;
-            Globe?.Place(GlobeSea, result.East, result.North, gridUv: true, exactMesh: true);
-            if (GlobeSea.MaterialOverride is ShaderMaterial seaMaterial)
-                seaMaterial.SetShaderParameter("globe_outer_m", (float)result.Outer);
+            if (result.Rings[k] is { } ringRes)
+            {
+                CommitRing(ringRes);
+                anyBuilt = true;
+            }
+        }
+        FinalizeBatchMetadata(result, anyBuilt);
+    }
+
+    private void HideUnusedRings(int activeRingCount)
+    {
+        for (int k = activeRingCount; k < MaxRings; k++)
+        {
+            if (_pendingRingResults[k] is { } pending)
+            {
+                RecycleRingBuildResult(pending);
+                _pendingRingResults[k] = null;
+            }
+            if (_ringNodes[k] is { } node)
+                node.Visible = false;
+            if (_seaRingNodes[k] is { } seaNode)
+                seaNode.Visible = false;
+            _builtSignatures[k] = null;
+            if (_builtLayouts[k] is { } oldLayout)
+            {
+                oldLayout.ReturnPooled();
+                _builtLayouts[k] = null;
+            }
+            _ringVertices[k] = 0;
+            _ringNonSkirtVertices[k] = 0;
+            _ringTriangles[k] = 0;
+            _ringGlobeBytes[k] = 0;
+        }
+        _builtRingCount = activeRingCount;
+        RecomputeResidentTotals();
+    }
+
+    private void CommitRing(RingBuildResult ringRes)
+    {
+        int k = ringRes.RingIndex;
+        long commitStart = Stopwatch.GetTimestamp();
+
+        MeshInstance3D node = EnsureRingNode(k);
+        ArrayMesh mesh = _ringMeshes[k] ??= new ArrayMesh();
+        mesh.ClearSurfaces();
+
+        using (var arrays = new Godot.Collections.Array())
+        {
+            arrays.Resize((int)Mesh.ArrayType.Max);
+            arrays[(int)Mesh.ArrayType.Vertex] = ringRes.Land.Vertices;
+            arrays[(int)Mesh.ArrayType.Normal] = ringRes.Land.Normals;
+            arrays[(int)Mesh.ArrayType.Custom0] = ringRes.Land.Custom0;
+            arrays[(int)Mesh.ArrayType.Custom1] = ringRes.Land.Custom1;
+            arrays[(int)Mesh.ArrayType.Index] = ringRes.Land.Indices;
+            if (ringRes.Land.GridUv is not null)
+                arrays[(int)Mesh.ArrayType.TexUV] = ringRes.Land.GridUv;
+            if (ringRes.Land.GeographicUv is not null)
+                arrays[(int)Mesh.ArrayType.TexUV2] = ringRes.Land.GeographicUv;
+
+            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, flags: MorphVertexFormat);
         }
 
+        if (node.Mesh != mesh)
+            node.Mesh = mesh;
+        node.MaterialOverride = ringRes.HasRockPotential ? _rockMaterial : _lowlandMaterial;
+        node.SetInstanceShaderParameter("rock_chunk_enable", ringRes.HasRockPotential ? 1.0f : 0.0f);
+        node.Visible = true;
+        Globe?.Place(node, ringRes.AnchorEast, ringRes.AnchorNorth, gridUv: true, exactMesh: true);
+
+        double landUploadMs = ElapsedMilliseconds(commitStart);
+        long seaStart = Stopwatch.GetTimestamp();
+
+        if (Globe is not null && GlobeSea is not null)
+        {
+            if (ringRes.SeaIndices is { Length: > 0 } seaIndices
+                && ringRes.SeaVertices is { } seaVertices
+                && ringRes.SeaUv is { } seaUv)
+            {
+                MeshInstance3D seaNode = EnsureSeaRingNode(k)!;
+                ArrayMesh seaMesh = _seaRingMeshes[k] ??= new ArrayMesh();
+                seaMesh.ClearSurfaces();
+                using (var seaArrays = new Godot.Collections.Array())
+                {
+                    seaArrays.Resize((int)Mesh.ArrayType.Max);
+                    seaArrays[(int)Mesh.ArrayType.Vertex] = seaVertices;
+                    seaArrays[(int)Mesh.ArrayType.TexUV] = seaUv;
+                    seaArrays[(int)Mesh.ArrayType.Index] = seaIndices;
+                    seaMesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, seaArrays);
+                }
+
+                if (seaNode.Mesh != seaMesh)
+                    seaNode.Mesh = seaMesh;
+                seaNode.MaterialOverride = GlobeSea.MaterialOverride;
+                seaNode.Visible = true;
+                Globe.Place(seaNode, ringRes.AnchorEast, ringRes.AnchorNorth, gridUv: true, exactMesh: true);
+            }
+            else if (_seaRingNodes[k] is { } existingSea)
+            {
+                existingSea.Visible = false;
+                existingSea.Mesh = null;
+            }
+        }
+
+        double seaUploadMs = ElapsedMilliseconds(seaStart);
+        if (PerfTrace.GlobeStages)
+            GD.Print(FormattableString.Invariant(
+                $"[globe-stages] far ring={k} land_upload={landUploadMs:F3} sea_upload={seaUploadMs:F3} ms verts={ringRes.Vertices}"));
+
+        if (_builtLayouts[k] is { } oldLayout)
+            oldLayout.ReturnPooled();
+        _builtLayouts[k] = ringRes.Layout;
+        _builtSignatures[k] = ringRes.Signature;
+        _ringVertices[k] = ringRes.Vertices;
+        _ringNonSkirtVertices[k] = ringRes.NonSkirtVertices;
+        _ringTriangles[k] = ringRes.Triangles;
+        _ringGlobeBytes[k] = ringRes.GlobeBytes;
+
+        // Return exact-sized land CPU arrays back to the ring's buffer pool.
+        _landBufferPools[k].Add(ringRes.Land);
+
+        RecomputeResidentTotals();
+    }
+
+    private void FinalizeBatchMetadata(Result result, bool anyRebuilt)
+    {
         _builtEast = result.East;
         _builtNorth = result.North;
-        _builtSnapEast = TerrainLodMath.SnapCenter(result.East, TerrainLodMath.FarBaseStepMeters);
-        _builtSnapNorth = TerrainLodMath.SnapCenter(result.North, TerrainLodMath.FarBaseStepMeters);
-        _builtNearEast = TerrainLodMath.SnapNearCenter(result.East);
-        _builtNearNorth = TerrainLodMath.SnapNearCenter(result.North);
+        _builtRingCount = result.RingCount;
+        _builtGeneration = result.Generation;
         if (result.Generation == Interlocked.Read(ref _cacheGeneration))
+        {
             _builtOuter = result.Outer;
-        _builtLayouts = result.Layouts;
-        _builtNonSkirtVertices = result.NonSkirtVertices;
+            if (GlobeSea?.MaterialOverride is ShaderMaterial seaMaterial)
+                seaMaterial.SetShaderParameter("globe_outer_m", (float)result.Outer);
+        }
         _hasMesh = true;
-        _vertexCount = result.Vertices;
-        _triangleCount = result.Triangles;
-        _globeBytes = result.GlobeBytes;
         _lastSampleMilliseconds = result.SampleMilliseconds;
         _lastBuildMilliseconds = result.BuildMilliseconds;
-        _rebuildCount++;
-        if (_rebuildCount <= 2 || _rebuildCount % 10 == 0)
+        RecomputeResidentTotals();
+
+        if (anyRebuilt)
         {
-            GD.Print($"[far] {result.Vertices} vertices, {result.Triangles} triangles, "
-                     + $"outer {result.Outer / 1000.0:0} km, "
-                     + $"sample {result.SampleMilliseconds:0.0} ms, "
-                     + $"mesh {result.BuildMilliseconds:0.0} ms, "
-                     + $"{ResidentMegabytes:0.00} MB, rebuild {_rebuildCount}");
+            _rebuildCount++;
+            if (_rebuildCount <= 2 || _rebuildCount % 10 == 0)
+            {
+                GD.Print($"[far] {_vertexCount} vertices, {_triangleCount} triangles, "
+                         + $"outer {result.Outer / 1000.0:0} km, "
+                         + $"sample {result.SampleMilliseconds:0.0} ms, "
+                         + $"mesh {result.BuildMilliseconds:0.0} ms, "
+                         + $"{ResidentMegabytes:0.00} MB, rebuild {_rebuildCount}");
+            }
         }
+    }
+
+    private void RecomputeResidentTotals()
+    {
+        int verts = 0, tris = 0, bytes = 0;
+        for (int k = 0; k < _builtRingCount; k++)
+        {
+            verts += _ringVertices[k];
+            tris += _ringTriangles[k];
+            bytes += _ringGlobeBytes[k];
+        }
+        _vertexCount = verts;
+        _triangleCount = tris;
+        _globeBytes = bytes;
+    }
+
+    private void DiscardResult(Result result)
+    {
+        for (int k = 0; k < result.Rings.Length; k++)
+        {
+            if (result.Rings[k] is { } ringRes)
+                RecycleRingBuildResult(ringRes);
+        }
+    }
+
+    private void RecycleRingBuildResult(RingBuildResult ringRes)
+    {
+        ringRes.Layout.ReturnPooled();
+        _landBufferPools[ringRes.RingIndex].Add(ringRes.Land);
     }
 
     internal bool ReportGlobeOverlap(Func<double, double, float?> nearHeight)
     {
-        if (Globe is null || _node.Mesh is not ArrayMesh mesh || GlobeSea?.Mesh is not ArrayMesh sea)
+        if (Globe is null || _builtRingCount <= 0 || GlobeSea is null)
             throw new InvalidOperationException("Globe overlap requires prewarmed land and sea meshes.");
 
-        using var landArrays = mesh.SurfaceGetArrays(0);
-        using var seaArrays = sea.SurfaceGetArrays(0);
-        var grid = landArrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
-        var land = landArrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
-        var seaGrid = seaArrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
-        int nonSkirt = _builtNonSkirtVertices;
-        int ringOffset = seaGrid.Length - nonSkirt;
-        int matched = 0;
-        for (int i = 0; i < nonSkirt; i++)
-            if (grid[i] == seaGrid[ringOffset + i])
-                matched++;
-
-        double max = 0, sum = 0, highest = double.NegativeInfinity;
-        int count = 0, expected = 0;
         double nearMinE = TerrainLodMath.SnapNearCenter(_builtEast) - TerrainLodMath.NearHalfMeters + 50.0;
         double nearMaxE = TerrainLodMath.SnapNearCenter(_builtEast) + TerrainLodMath.NearHalfMeters - 50.0;
         double nearMinN = TerrainLodMath.SnapNearCenter(_builtNorth) - TerrainLodMath.NearHalfMeters + 50.0;
         double nearMaxN = TerrainLodMath.SnapNearCenter(_builtNorth) + TerrainLodMath.NearHalfMeters - 50.0;
-        for (int i = 0; i < nonSkirt; i += 4)
+
+        int matched = 0;
+        int totalSeaSamples = 0;
+        double max = 0, sum = 0, highest = double.NegativeInfinity;
+        int count = 0, expected = 0;
+
+        for (int k = 0; k < _builtRingCount; k++)
         {
-            double ve = _builtEast + grid[i].X;
-            double vn = _builtNorth - grid[i].Y;
-            if (ve < nearMinE || ve > nearMaxE || vn < nearMinN || vn > nearMaxN)
-                continue;
-            expected++;
-            if (nearHeight(ve, vn) is not float y)
-                continue;
-            float separation = (_node.GlobalTransform * land[i]).Y - y;
-            max = Math.Max(max, Math.Abs(separation));
-            sum += Math.Abs(separation);
-            highest = Math.Max(highest, separation);
-            count++;
+            if (_ringNodes[k]?.Mesh is not ArrayMesh mesh || _builtLayouts[k] is not { } layout)
+                throw new InvalidOperationException($"Globe overlap requires prewarmed land mesh for ring {k}.");
+
+            using var landArrays = mesh.SurfaceGetArrays(0);
+            var grid = landArrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
+            var land = landArrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+            int nonSkirt = _ringNonSkirtVertices[k];
+
+            if (_seaRingNodes[k]?.Mesh is ArrayMesh sea)
+            {
+                using var seaArrays = sea.SurfaceGetArrays(0);
+                var seaGrid = seaArrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
+                int ringOffset = seaGrid.Length - nonSkirt;
+                totalSeaSamples += nonSkirt;
+                for (int i = 0; i < nonSkirt; i++)
+                {
+                    if (grid[i] == seaGrid[ringOffset + i])
+                        matched++;
+                }
+            }
+
+            Transform3D ringTransform = _ringNodes[k]!.GlobalTransform;
+            for (int i = 0; i < nonSkirt; i += 4)
+            {
+                double ve = layout.AnchorEast + grid[i].X;
+                double vn = layout.AnchorNorth - grid[i].Y;
+                if (ve < nearMinE || ve > nearMaxE || vn < nearMinN || vn > nearMaxN)
+                    continue;
+                expected++;
+                if (nearHeight(ve, vn) is not float y)
+                    continue;
+                float separation = (ringTransform * land[i]).Y - y;
+                max = Math.Max(max, Math.Abs(separation));
+                sum += Math.Abs(separation);
+                highest = Math.Max(highest, separation);
+                count++;
+            }
         }
+
         GD.Print(FormattableString.Invariant(
-            $"[globe-terrain-check] far land/sea shared grid samples={matched}/{nonSkirt}; near/far overlap absolute max/mean={max * 1000:F3}/{sum / Math.Max(1, count) * 1000:F3}mm maxSigned={highest * 1000:F3}mm (n={count}/{expected})"));
-        return matched == nonSkirt && count == expected && count > 0;
+            $"[globe-terrain-check] far land/sea shared grid samples={matched}/{totalSeaSamples}; near/far overlap absolute max/mean={max * 1000:F3}/{sum / Math.Max(1, count) * 1000:F3}mm maxSigned={highest * 1000:F3}mm (n={count}/{expected})"));
+        return matched == totalSeaSamples && count == expected && count > 0;
     }
 
     private void WorkerLoop()
@@ -674,13 +1157,14 @@ public sealed partial class FarTerrainLod : Node3D
 
             try
             {
-                Job job = CreateJob(request.East, request.North, request.Outer, request.Generation);
+                Job job = CreateJob(
+                    request.East, request.North, request.Outer, request.Generation, request.KnownSignatures);
                 long sampleStart = Stopwatch.GetTimestamp();
                 lock (_cacheGate)
                 {
                     if (_workerCacheGeneration != request.Generation)
                     {
-                        Array.Clear(_ringCaches, 0, _ringCaches.Length);
+                        ClearRingCaches();
                         _workerCacheGeneration = request.Generation;
                     }
 
@@ -688,7 +1172,7 @@ public sealed partial class FarTerrainLod : Node3D
                 }
 
                 job.SampleMilliseconds = ElapsedMilliseconds(sampleStart);
-                _results.Enqueue(BuildMesh(job));
+                _results.Enqueue(BuildCpuResult(job, _workerScratch));
             }
             catch (Exception error)
             {
@@ -698,85 +1182,154 @@ public sealed partial class FarTerrainLod : Node3D
         }
     }
 
-    private Result BuildMesh(Job job)
+    private Result BuildCpuResult(Job job, BuildScratch scratch)
     {
         long start = Stopwatch.GetTimestamp();
-        int ringCount = job.Rings.Length;
+        int ringCount = job.RingCount;
+        var ringResults = new RingBuildResult?[ringCount];
+        double totalGeoMs = 0.0;
+        double totalProjMs = 0.0;
+        int rebuiltCount = 0;
 
-        // First count non-skirt vertices and build per-ring index maps.
+        for (int k = 0; k < ringCount; k++)
+        {
+            if (job.Rings[k] is not { } data)
+                continue;
+
+            ringResults[k] = BuildRingCpu(
+                job, k, data, scratch, out double geoMs, out double projMs);
+            totalGeoMs += geoMs;
+            totalProjMs += projMs;
+            rebuiltCount++;
+        }
+
+        double buildMs = ElapsedMilliseconds(start);
+        if (PerfTrace.GlobeStages && rebuiltCount > 0)
+            GD.Print(FormattableString.Invariant(
+                $"[globe-stages] far worker rings={rebuiltCount}/{ringCount} geometry={totalGeoMs:F3} projection={totalProjMs:F3} total={buildMs:F3} ms"));
+
+        return new Result
+        {
+            Rings = ringResults,
+            RingCount = ringCount,
+            East = job.East,
+            North = job.North,
+            Outer = job.Outer,
+            Generation = job.Generation,
+            SampleMilliseconds = job.SampleMilliseconds,
+            BuildMilliseconds = buildMs,
+        };
+    }
+
+    private LandBufferSet RentLandBuffers(
+        int ringIndex, int vertexCount, int indexCount, bool needGridUv, bool needGeoUv)
+    {
+        while (_landBufferPools[ringIndex].TryTake(out LandBufferSet? buf))
+        {
+            if (buf.VertexCount == vertexCount
+                && buf.IndexCount == indexCount
+                && (buf.GridUv is not null) == needGridUv
+                && (buf.GeographicUv is not null) == needGeoUv)
+            {
+                return buf;
+            }
+        }
+
+        return new LandBufferSet
+        {
+            VertexCount = vertexCount,
+            IndexCount = indexCount,
+            Vertices = new Vector3[vertexCount],
+            Normals = new Vector3[vertexCount],
+            Custom0 = new float[vertexCount * 4],
+            Custom1 = new float[vertexCount * 4],
+            Indices = new int[indexCount],
+            GridUv = needGridUv ? new Vector2[vertexCount] : null,
+            GeographicUv = needGeoUv ? new Vector2[vertexCount] : null,
+        };
+    }
+
+    private RingBuildResult BuildRingCpu(
+        Job job,
+        int ringIndex,
+        RingSampleData data,
+        BuildScratch scratch,
+        out double geometryMs,
+        out double projectionMs)
+    {
+        long ringStart = Stopwatch.GetTimestamp();
+        TerrainLodMath.ClipmapRing ring = data.Ring;
+        int cells = ring.CellsPerSide;
+        int side = ring.VerticesPerSide;
+        int gridLen = side * side;
+        bool ringHasParent = ringIndex < job.RingCount - 1;
+
+        int[] map = ArrayPool<int>.Shared.Rent(gridLen);
+        Array.Fill(map, -1, 0, gridLen);
+
         int nonSkirtCount = 0;
-        int totalQuads = 0;
-        var layouts = new BuiltRingLayout[ringCount];
-        for (int k = 0; k < ringCount; k++)
+        for (int v = 0; v < gridLen; v++)
         {
-            RingSampleData data = job.Rings[k];
-            int side = data.Ring.VerticesPerSide;
-            var map = new int[side * side];
-            Array.Fill(map, -1);
-            for (int v = 0; v < data.VertActive.Length; v++)
-            {
-                if (data.VertActive[v])
-                    map[v] = nonSkirtCount++;
-            }
-            totalQuads += data.EmittedQuadCount;
-            layouts[k] = new BuiltRingLayout
-            {
-                Ring = data.Ring,
-                VertexIndexMap = map,
-                QuadEmit = data.QuadEmit,
-            };
+            if (data.VertActive[v])
+                map[v] = nonSkirtCount++;
         }
 
-        // Collect inner cutout boundary edges of Ring 0 for the downward skirt.
-        var skirtEdges = CollectRing0InnerBoundaryEdges(job.Rings[0], layouts[0].VertexIndexMap);
-        var skirtSourceToIndex = new Dictionary<int, int>();
-        var skirtSourceList = new List<int>();
-        foreach ((int a, int b) in skirtEdges)
+        scratch.SkirtEdges.Clear();
+        scratch.SkirtSourceToIndex.Clear();
+        scratch.SkirtSourceList.Clear();
+
+        if (ringIndex == 0)
         {
-            if (!skirtSourceToIndex.ContainsKey(a))
+            CollectRing0InnerBoundaryEdges(data, map, scratch.SkirtEdges);
+            foreach ((int a, int b) in scratch.SkirtEdges)
             {
-                skirtSourceToIndex[a] = nonSkirtCount + skirtSourceList.Count;
-                skirtSourceList.Add(a);
-            }
-            if (!skirtSourceToIndex.ContainsKey(b))
-            {
-                skirtSourceToIndex[b] = nonSkirtCount + skirtSourceList.Count;
-                skirtSourceList.Add(b);
+                if (!scratch.SkirtSourceToIndex.ContainsKey(a))
+                {
+                    scratch.SkirtSourceToIndex[a] = nonSkirtCount + scratch.SkirtSourceList.Count;
+                    scratch.SkirtSourceList.Add(a);
+                }
+                if (!scratch.SkirtSourceToIndex.ContainsKey(b))
+                {
+                    scratch.SkirtSourceToIndex[b] = nonSkirtCount + scratch.SkirtSourceList.Count;
+                    scratch.SkirtSourceList.Add(b);
+                }
             }
         }
 
-        int vertexCount = nonSkirtCount + skirtSourceList.Count;
-        int indexCount = (totalQuads + skirtEdges.Count) * 6;
-        var vertices = new Vector3[vertexCount];
-        var normals = new Vector3[vertexCount];
-        var custom0 = new float[vertexCount * 4]; // (dPos.xyz, -morphStart)
-        var custom1 = new float[vertexCount * 4]; // (dNrm.xyz, morphEnd)
-        var indices = new int[indexCount];
+        int vertexCount = nonSkirtCount + scratch.SkirtSourceList.Count;
+        int indexCount = (data.EmittedQuadCount + scratch.SkirtEdges.Count) * 6;
+        bool isGlobe = Globe is not null;
+        bool wantGeoUv = isGlobe && GeographicHeightByRing is not null;
 
-        // Track absolute world (east, north) for each non-skirt vertex (needed for globe projection).
-        var vertEast = new double[nonSkirtCount];
-        var vertNorth = new double[nonSkirtCount];
-        var fineHeights = new float[nonSkirtCount];
-        var coarseHeights = new float[nonSkirtCount];
-        var coarseNormals = new Vector3[nonSkirtCount];
-        var hasMorph = new bool[nonSkirtCount];
-        var morphStarts = new float[nonSkirtCount];
-        var morphEnds = new float[nonSkirtCount];
+        LandBufferSet landBuf = RentLandBuffers(ringIndex, vertexCount, indexCount, isGlobe, wantGeoUv);
+        Vector3[] vertices = landBuf.Vertices;
+        Vector3[] normals = landBuf.Normals;
+        float[] custom0 = landBuf.Custom0;
+        float[] custom1 = landBuf.Custom1;
+        int[] indices = landBuf.Indices;
+        Vector2[]? gridUv = landBuf.GridUv;
+        Vector2[]? geographicUv = landBuf.GeographicUv;
 
-        int half = TerrainLodMath.ClipmapHalfCells;
-        int idxCursor = 0;
-        bool hasRockPotential = false;
+        double[] vertEast = ArrayPool<double>.Shared.Rent(nonSkirtCount);
+        double[] vertNorth = ArrayPool<double>.Shared.Rent(nonSkirtCount);
+        float[] fineHeights = ArrayPool<float>.Shared.Rent(nonSkirtCount);
+        float[] coarseHeights = ArrayPool<float>.Shared.Rent(nonSkirtCount);
+        Vector3[] coarseNormals = ArrayPool<Vector3>.Shared.Rent(nonSkirtCount);
+        bool[] hasMorph = ArrayPool<bool>.Shared.Rent(nonSkirtCount);
+        float[] morphStarts = ArrayPool<float>.Shared.Rent(nonSkirtCount);
+        float[] morphEnds = ArrayPool<float>.Shared.Rent(nonSkirtCount);
 
-        for (int k = 0; k < ringCount; k++)
+        GlobeGeodesy.Frame[]? landFrames = null;
+        Vector3[]? projectedCoarsePos = null;
+        Vector3[]? projectedCoarseNrm = null;
+        int[]? seaInnerMap = null;
+
+        try
         {
-            RingSampleData data = job.Rings[k];
-            TerrainLodMath.ClipmapRing ring = data.Ring;
-            int side = ring.VerticesPerSide;
-            int cells = ring.CellsPerSide;
-            int[] map = layouts[k].VertexIndexMap;
-            bool ringHasParent = k < ringCount - 1;
+            int half = TerrainLodMath.ClipmapHalfCells;
             float mStart = (float)ring.MorphStartMeters;
             float mEnd = (float)ring.MorphEndMeters;
+            bool hasRockPotential = false;
 
             for (int j = 0; j < side; j++)
             {
@@ -799,7 +1352,8 @@ public sealed partial class FarTerrainLod : Node3D
                     float ch = fh;
                     Vector3 cn = fn;
 
-                    bool inMorphZone = ringHasParent && Math.Max(Math.Abs(i - half), Math.Abs(j - half)) >= TerrainLodMath.ParentSampleMinSteps;
+                    bool inMorphZone = ringHasParent
+                        && Math.Max(Math.Abs(i - half), Math.Abs(j - half)) >= TerrainLodMath.ParentSampleMinSteps;
                     if (inMorphZone)
                     {
                         InterpolateParent(data, i, j, side, out float ph, out Vector3 pn);
@@ -830,6 +1384,7 @@ public sealed partial class FarTerrainLod : Node3D
                 }
             }
 
+            int idxCursor = 0;
             for (int j = 0; j < cells; j++)
             {
                 for (int i = 0; i < cells; i++)
@@ -850,95 +1405,252 @@ public sealed partial class FarTerrainLod : Node3D
                     indices[idxCursor++] = d;
                 }
             }
-        }
 
-        // Populate Ring 0 inner downward skirt vertices and quads.
-        for (int s = 0; s < skirtSourceList.Count; s++)
-        {
-            int src = skirtSourceList[s];
-            int dst = nonSkirtCount + s;
-            Vector3 v = vertices[src];
-            vertices[dst] = new Vector3(v.X, v.Y - (float)InnerSkirtMeters, v.Z);
-            normals[dst] = normals[src];
-            // Skirt is at r ~ 7.2 km (inside Ring 0 morphStart = 12 km), so morph = 0.
-        }
-
-        foreach ((int a, int b) in skirtEdges)
-        {
-            int sa = skirtSourceToIndex[a];
-            int sb = skirtSourceToIndex[b];
-            indices[idxCursor++] = a;
-            indices[idxCursor++] = b;
-            indices[idxCursor++] = sa;
-            indices[idxCursor++] = b;
-            indices[idxCursor++] = sb;
-            indices[idxCursor++] = sa;
-        }
-
-        double geometryMs = ElapsedMilliseconds(start);
-        double projectionMs = 0, seaSubmitMs = 0, globeGeometryMs = 0;
-        var arrays = new Godot.Collections.Array();
-        arrays.Resize((int)Mesh.ArrayType.Max);
-        ArrayMesh? sea = null;
-        int globeBytes = 0;
-
-        if (Globe is { } globe)
-        {
-            using GlobeProjection projection = ProjectGlobeSurfaces(
-                globe, job, layouts, vertEast, vertNorth, fineHeights, coarseHeights, nonSkirtCount);
-            projectionMs = projection.Milliseconds;
-            seaSubmitMs = projection.SeaSubmitMilliseconds;
-            var gridUv = new Vector2[vertexCount];
-            var geographicUv = projection.GeographicUv is not null ? new Vector2[vertexCount] : null;
-            long globeStart = Stopwatch.GetTimestamp();
-            ProjectGlobeLand(
-                projection, job, layouts,
-                vertices, normals, custom0, custom1,
-                fineHeights, coarseHeights, coarseNormals,
-                hasMorph, morphStarts, morphEnds,
-                skirtSourceList, nonSkirtCount,
-                gridUv, geographicUv);
-            globeGeometryMs = ElapsedMilliseconds(globeStart);
-            sea = projection.Sea;
-            arrays[(int)Mesh.ArrayType.TexUV] = gridUv;
-            globeBytes = projection.Bytes + gridUv.Length * 2 * sizeof(float);
-            if (geographicUv is not null)
+            // Populate Ring 0 inner downward skirt vertices and quads.
+            for (int s = 0; s < scratch.SkirtSourceList.Count; s++)
             {
-                arrays[(int)Mesh.ArrayType.TexUV2] = geographicUv;
-                globeBytes += geographicUv.Length * 2 * sizeof(float);
+                int src = scratch.SkirtSourceList[s];
+                int dst = nonSkirtCount + s;
+                Vector3 v = vertices[src];
+                vertices[dst] = new Vector3(v.X, v.Y - (float)InnerSkirtMeters, v.Z);
+                normals[dst] = normals[src];
+                int dst4 = dst * 4;
+                custom0[dst4] = 0.0f;
+                custom0[dst4 + 1] = 0.0f;
+                custom0[dst4 + 2] = 0.0f;
+                custom0[dst4 + 3] = 0.0f;
+                custom1[dst4] = 0.0f;
+                custom1[dst4 + 1] = 0.0f;
+                custom1[dst4 + 2] = 0.0f;
+                custom1[dst4 + 3] = 0.0f;
             }
+
+            foreach ((int a, int b) in scratch.SkirtEdges)
+            {
+                int sa = scratch.SkirtSourceToIndex[a];
+                int sb = scratch.SkirtSourceToIndex[b];
+                indices[idxCursor++] = a;
+                indices[idxCursor++] = b;
+                indices[idxCursor++] = sa;
+                indices[idxCursor++] = b;
+                indices[idxCursor++] = sb;
+                indices[idxCursor++] = sa;
+            }
+
+            double baseGeoMs = ElapsedMilliseconds(ringStart);
+            projectionMs = 0.0;
+            double globeGeoMs = 0.0;
+            int globeBytes = 0;
+            double anchorEast = ring.CenterEast;
+            double anchorNorth = ring.CenterNorth;
+            Vector3[]? seaVertices = null;
+            Vector2[]? seaUv = null;
+            int[]? seaIndices = null;
+
+            if (Globe is { } globe)
+            {
+                long projStart = Stopwatch.GetTimestamp();
+                GlobeGeodesy.Frame frame = globe.UnitAt(anchorEast, anchorNorth).Basis;
+
+                landFrames = ArrayPool<GlobeGeodesy.Frame>.Shared.Rent(nonSkirtCount);
+                projectedCoarsePos = ArrayPool<Vector3>.Shared.Rent(nonSkirtCount);
+                projectedCoarseNrm = ArrayPool<Vector3>.Shared.Rent(nonSkirtCount);
+
+                Parallel.For(0, nonSkirtCount, idx =>
+                {
+                    double e = vertEast[idx], n = vertNorth[idx];
+                    Vector2 lonLat = default;
+                    GlobeGeodesy.Frame surface = geographicUv is null
+                        ? globe.SurfaceAt(e, n)
+                        : globe.SurfaceAt(e, n, out lonLat);
+                    Vec3 origin = frame.ToLocal(surface.Origin);
+                    Vec3 up = frame.ToLocalVector(surface.Up);
+                    gridUv![idx] = new Vector2((float)(e - anchorEast), (float)(anchorNorth - n));
+                    landFrames[idx] = new GlobeGeodesy.Frame(
+                        origin, frame.ToLocalVector(surface.East), frame.ToLocalVector(surface.North), up);
+                    if (geographicUv is not null)
+                        geographicUv[idx] = lonLat;
+                });
+
+                // Build sea triangle indices for this ring (plus Ring 0's inner sea fill).
+                const float inlandSeaCullMeters = 25.0f;
+                scratch.SeaInnerEast.Clear();
+                scratch.SeaInnerNorth.Clear();
+                scratch.SeaInnerQuads.Clear();
+                scratch.SeaIndices.Clear();
+
+                int seaInnerCount = 0;
+                if (ringIndex == 0)
+                {
+                    seaInnerMap = ArrayPool<int>.Shared.Rent(gridLen);
+                    Array.Fill(seaInnerMap, -1, 0, gridLen);
+
+                    void EnsureSeaInnerVertex(int gIdx, int ci, int cj)
+                    {
+                        if (map[gIdx] >= 0 || seaInnerMap[gIdx] >= 0)
+                            return;
+                        seaInnerMap[gIdx] = scratch.SeaInnerEast.Count;
+                        scratch.SeaInnerEast.Add(ring.MinEast + ci * ring.StepMeters);
+                        scratch.SeaInnerNorth.Add(ring.MinNorth + cj * ring.StepMeters);
+                    }
+
+                    for (int j = 0; j < cells; j++)
+                    {
+                        for (int i = 0; i < cells; i++)
+                        {
+                            if (data.QuadEmit[j * cells + i])
+                                continue;
+                            int c00 = j * side + i;
+                            int c10 = c00 + 1;
+                            int c01 = c00 + side;
+                            int c11 = c01 + 1;
+                            EnsureSeaInnerVertex(c00, i, j);
+                            EnsureSeaInnerVertex(c10, i + 1, j);
+                            EnsureSeaInnerVertex(c01, i, j + 1);
+                            EnsureSeaInnerVertex(c11, i + 1, j + 1);
+                            scratch.SeaInnerQuads.Add((c00, c10, c01, c11));
+                        }
+                    }
+
+                    seaInnerCount = scratch.SeaInnerEast.Count;
+                    int ResolveSeaInner(int gIdx) =>
+                        map[gIdx] >= 0 ? seaInnerCount + map[gIdx] : seaInnerMap[gIdx];
+
+                    foreach ((int c00, int c10, int c01, int c11) in scratch.SeaInnerQuads)
+                    {
+                        int a = ResolveSeaInner(c00);
+                        int b = ResolveSeaInner(c10);
+                        int c = ResolveSeaInner(c01);
+                        int d = ResolveSeaInner(c11);
+                        scratch.SeaIndices.Add(a);
+                        scratch.SeaIndices.Add(c);
+                        scratch.SeaIndices.Add(b);
+                        scratch.SeaIndices.Add(b);
+                        scratch.SeaIndices.Add(c);
+                        scratch.SeaIndices.Add(d);
+                    }
+                }
+
+                bool AboveSea(int landIdx) =>
+                    fineHeights[landIdx] > inlandSeaCullMeters && coarseHeights[landIdx] > inlandSeaCullMeters;
+
+                for (int j = 0; j < cells; j++)
+                {
+                    for (int i = 0; i < cells; i++)
+                    {
+                        if (!data.QuadEmit[j * cells + i])
+                            continue;
+                        int ma = map[j * side + i];
+                        int mb = map[j * side + i + 1];
+                        int mc = map[(j + 1) * side + i];
+                        int md = map[(j + 1) * side + i + 1];
+                        if (AboveSea(ma) && AboveSea(mb) && AboveSea(mc) && AboveSea(md))
+                            continue;
+                        int a = seaInnerCount + ma;
+                        int b = seaInnerCount + mb;
+                        int c = seaInnerCount + mc;
+                        int d = seaInnerCount + md;
+                        scratch.SeaIndices.Add(a);
+                        scratch.SeaIndices.Add(c);
+                        scratch.SeaIndices.Add(b);
+                        scratch.SeaIndices.Add(b);
+                        scratch.SeaIndices.Add(c);
+                        scratch.SeaIndices.Add(d);
+                    }
+                }
+
+                if (scratch.SeaIndices.Count > 0)
+                {
+                    int totalSeaVerts = seaInnerCount + nonSkirtCount;
+                    seaVertices = new Vector3[totalSeaVerts];
+                    seaUv = new Vector2[totalSeaVerts];
+                    seaIndices = scratch.SeaIndices.ToArray();
+
+                    if (seaInnerCount > 0)
+                    {
+                        Parallel.For(0, seaInnerCount, idx =>
+                        {
+                            double e = scratch.SeaInnerEast[idx], n = scratch.SeaInnerNorth[idx];
+                            GlobeGeodesy.Frame surface = globe.SurfaceAt(e, n);
+                            Vec3 origin = frame.ToLocal(surface.Origin);
+                            Vec3 up = frame.ToLocalVector(surface.Up);
+                            seaVertices[idx] = SimBridge.ToGodot(origin + up * 0.3);
+                            seaUv[idx] = new Vector2((float)(e - anchorEast), (float)(anchorNorth - n));
+                        });
+                    }
+
+                    Parallel.For(0, nonSkirtCount, idx =>
+                    {
+                        ref readonly GlobeGeodesy.Frame surface = ref landFrames[idx];
+                        seaVertices[seaInnerCount + idx] = SimBridge.ToGodot(surface.Origin + surface.Up * 0.3);
+                        seaUv[seaInnerCount + idx] = gridUv![idx];
+                    });
+
+                    globeBytes += seaVertices.Length * 5 * sizeof(float) + seaIndices.Length * sizeof(int);
+                }
+
+                projectionMs = ElapsedMilliseconds(projStart);
+
+                long globeStart = Stopwatch.GetTimestamp();
+                ProjectGlobeRingLand(
+                    landFrames, projectedCoarsePos, projectedCoarseNrm,
+                    data, map, ringHasParent,
+                    vertices, normals, custom0, custom1,
+                    fineHeights, coarseHeights, coarseNormals,
+                    hasMorph, morphStarts, morphEnds,
+                    scratch.SkirtSourceList, nonSkirtCount,
+                    gridUv!, geographicUv);
+                globeGeoMs = ElapsedMilliseconds(globeStart);
+
+                globeBytes += gridUv!.Length * 2 * sizeof(float);
+                if (geographicUv is not null)
+                    globeBytes += geographicUv.Length * 2 * sizeof(float);
+            }
+
+            geometryMs = baseGeoMs + globeGeoMs;
+
+            var layout = new BuiltRingLayout
+            {
+                Ring = ring,
+                VertexIndexMap = map,
+                QuadEmit = data.QuadEmit,
+                AnchorEast = anchorEast,
+                AnchorNorth = anchorNorth,
+            };
+
+            return new RingBuildResult
+            {
+                RingIndex = ringIndex,
+                Signature = data.Signature,
+                Land = landBuf,
+                SeaVertices = seaVertices,
+                SeaUv = seaUv,
+                SeaIndices = seaIndices,
+                GlobeBytes = globeBytes,
+                Vertices = vertexCount,
+                NonSkirtVertices = nonSkirtCount,
+                Triangles = indexCount / 3,
+                Layout = layout,
+                HasRockPotential = hasRockPotential,
+                AnchorEast = anchorEast,
+                AnchorNorth = anchorNorth,
+            };
         }
-
-        arrays[(int)Mesh.ArrayType.Vertex] = vertices;
-        arrays[(int)Mesh.ArrayType.Normal] = normals;
-        arrays[(int)Mesh.ArrayType.Custom0] = custom0;
-        arrays[(int)Mesh.ArrayType.Custom1] = custom1;
-        arrays[(int)Mesh.ArrayType.Index] = indices;
-
-        var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, flags: MorphVertexFormat);
-        double buildMs = ElapsedMilliseconds(start);
-        if (PerfTrace.GlobeStages)
-            GD.Print(FormattableString.Invariant(
-                $"[globe-stages] far geometry={geometryMs + globeGeometryMs:F3} projection={projectionMs:F3} land submit={buildMs - geometryMs - globeGeometryMs - projectionMs:F3} sea submit={seaSubmitMs:F3} ms"));
-
-        return new Result
+        finally
         {
-            Mesh = mesh,
-            Sea = sea,
-            GlobeBytes = globeBytes,
-            East = job.East,
-            North = job.North,
-            Outer = job.Outer,
-            Vertices = vertexCount,
-            NonSkirtVertices = nonSkirtCount,
-            Triangles = indexCount / 3,
-            Generation = job.Generation,
-            SampleMilliseconds = job.SampleMilliseconds,
-            BuildMilliseconds = buildMs,
-            Layouts = layouts,
-            HasRockPotential = hasRockPotential,
-        };
+            ArrayPool<double>.Shared.Return(vertEast);
+            ArrayPool<double>.Shared.Return(vertNorth);
+            ArrayPool<float>.Shared.Return(fineHeights);
+            ArrayPool<float>.Shared.Return(coarseHeights);
+            ArrayPool<Vector3>.Shared.Return(coarseNormals);
+            ArrayPool<bool>.Shared.Return(hasMorph);
+            ArrayPool<float>.Shared.Return(morphStarts);
+            ArrayPool<float>.Shared.Return(morphEnds);
+            if (landFrames is not null) ArrayPool<GlobeGeodesy.Frame>.Shared.Return(landFrames);
+            if (projectedCoarsePos is not null) ArrayPool<Vector3>.Shared.Return(projectedCoarsePos);
+            if (projectedCoarseNrm is not null) ArrayPool<Vector3>.Shared.Return(projectedCoarseNrm);
+            if (seaInnerMap is not null) ArrayPool<int>.Shared.Return(seaInnerMap);
+        }
     }
 
     private static void InterpolateParent(
@@ -979,9 +1691,9 @@ public sealed partial class FarTerrainLod : Node3D
         normal = (data.ParentNormals[b] + data.ParentNormals[c]).Normalized();
     }
 
-    private static List<(int A, int B)> CollectRing0InnerBoundaryEdges(RingSampleData ring0, int[] map)
+    private static void CollectRing0InnerBoundaryEdges(
+        RingSampleData ring0, int[] map, List<(int A, int B)> edges)
     {
-        var edges = new List<(int, int)>(128);
         int cells = ring0.Ring.CellsPerSide;
         int side = ring0.Ring.VerticesPerSide;
         bool[] emit = ring0.QuadEmit;
@@ -1008,203 +1720,39 @@ public sealed partial class FarTerrainLod : Node3D
                     edges.Add((b, d));
             }
         }
-
-        return edges;
-    }
-
-    private GlobeProjection ProjectGlobeSurfaces(
-        GlobeRender globe, Job job, BuiltRingLayout[] layouts,
-        double[] vertEast, double[] vertNorth,
-        float[] fineHeights, float[] coarseHeights, int nonSkirtCount)
-    {
-        long start = Stopwatch.GetTimestamp();
-        var frame = globe.UnitAt(job.East, job.North).Basis;
-        bool wantGeoUv = GeographicHeightByRing is not null;
-
-        // Build inner sea fill for the skipped circular cutout of Ring 0 so sea has no hole.
-        RingSampleData ring0 = job.Rings[0];
-        int cells0 = ring0.Ring.CellsPerSide;
-        int side0 = ring0.Ring.VerticesPerSide;
-        int[] map0 = layouts[0].VertexIndexMap;
-        var seaInnerMap = new int[side0 * side0];
-        Array.Fill(seaInnerMap, -1);
-        var seaInnerEast = new List<double>(1024);
-        var seaInnerNorth = new List<double>(1024);
-        var seaInnerQuads = new List<(int A, int B, int C, int D)>(1024);
-
-        for (int j = 0; j < cells0; j++)
-        {
-            for (int i = 0; i < cells0; i++)
-            {
-                if (ring0.QuadEmit[j * cells0 + i])
-                    continue;
-                int c00 = j * side0 + i;
-                int c10 = c00 + 1;
-                int c01 = c00 + side0;
-                int c11 = c01 + 1;
-                EnsureSeaInnerVertex(c00, i, j);
-                EnsureSeaInnerVertex(c10, i + 1, j);
-                EnsureSeaInnerVertex(c01, i, j + 1);
-                EnsureSeaInnerVertex(c11, i + 1, j + 1);
-                seaInnerQuads.Add((c00, c10, c01, c11));
-            }
-        }
-
-        void EnsureSeaInnerVertex(int gIdx, int i, int j)
-        {
-            if (map0[gIdx] >= 0 || seaInnerMap[gIdx] >= 0)
-                return;
-            seaInnerMap[gIdx] = seaInnerEast.Count;
-            seaInnerEast.Add(ring0.Ring.MinEast + i * ring0.Ring.StepMeters);
-            seaInnerNorth.Add(ring0.Ring.MinNorth + j * ring0.Ring.StepMeters);
-        }
-
-        int seaInnerCount = seaInnerEast.Count;
-        int totalSeaVerts = seaInnerCount + nonSkirtCount;
-        var seaVerts = new Vector3[totalSeaVerts];
-        var seaUv = new Vector2[totalSeaVerts];
-        var landUv = new Vector2[nonSkirtCount];
-        var geographic = wantGeoUv ? new Vector2[nonSkirtCount] : null;
-        var land = ArrayPool<GlobeGeodesy.Frame>.Shared.Rent(nonSkirtCount);
-        bool complete = false;
-
-        try
-        {
-            // Project inner sea fill vertices (indices 0 .. seaInnerCount - 1).
-            Parallel.For(0, seaInnerCount, idx =>
-            {
-                double e = seaInnerEast[idx], n = seaInnerNorth[idx];
-                var surface = globe.SurfaceAt(e, n);
-                var origin = frame.ToLocal(surface.Origin);
-                var up = frame.ToLocalVector(surface.Up);
-                seaVerts[idx] = SimBridge.ToGodot(origin + up * 0.3);
-                seaUv[idx] = new Vector2((float)(e - job.East), (float)(job.North - n));
-            });
-
-            // Project all non-skirt land vertices (sea indices seaInnerCount + i match land i).
-            Parallel.For(0, nonSkirtCount, idx =>
-            {
-                double e = vertEast[idx], n = vertNorth[idx];
-                Vector2 lonLat = default;
-                var surface = geographic is null
-                    ? globe.SurfaceAt(e, n)
-                    : globe.SurfaceAt(e, n, out lonLat);
-                var origin = frame.ToLocal(surface.Origin);
-                var up = frame.ToLocalVector(surface.Up);
-                var uv = new Vector2((float)(e - job.East), (float)(job.North - n));
-                seaVerts[seaInnerCount + idx] = SimBridge.ToGodot(origin + up * 0.3);
-                seaUv[seaInnerCount + idx] = uv;
-                landUv[idx] = uv;
-                land[idx] = new GlobeGeodesy.Frame(
-                    origin, frame.ToLocalVector(surface.East), frame.ToLocalVector(surface.North), up);
-                if (geographic is not null)
-                    geographic[idx] = lonLat;
-            });
-
-            // Build sea triangle indices: inner cutout quads + ring quads near or below sea level.
-            // Inland mountain quads (> 25 m on all four corners) are completely occluded beneath FarTerrain.
-            const float inlandSeaCullMeters = 25.0f;
-            int seaQuadTotal = seaInnerQuads.Count;
-            var seaIndices = new List<int>((seaQuadTotal + nonSkirtCount) * 6);
-
-            int ResolveSeaInner(int gIdx) =>
-                map0[gIdx] >= 0 ? seaInnerCount + map0[gIdx] : seaInnerMap[gIdx];
-
-            foreach ((int c00, int c10, int c01, int c11) in seaInnerQuads)
-            {
-                int a = ResolveSeaInner(c00);
-                int b = ResolveSeaInner(c10);
-                int c = ResolveSeaInner(c01);
-                int d = ResolveSeaInner(c11);
-                seaIndices.Add(a);
-                seaIndices.Add(c);
-                seaIndices.Add(b);
-                seaIndices.Add(b);
-                seaIndices.Add(c);
-                seaIndices.Add(d);
-            }
-
-            bool AboveSea(int landIdx) =>
-                fineHeights[landIdx] > inlandSeaCullMeters && coarseHeights[landIdx] > inlandSeaCullMeters;
-
-            for (int k = 0; k < job.Rings.Length; k++)
-            {
-                RingSampleData data = job.Rings[k];
-                int cells = data.Ring.CellsPerSide;
-                int side = data.Ring.VerticesPerSide;
-                int[] map = layouts[k].VertexIndexMap;
-                for (int j = 0; j < cells; j++)
-                {
-                    for (int i = 0; i < cells; i++)
-                    {
-                        if (!data.QuadEmit[j * cells + i])
-                            continue;
-                        int ma = map[j * side + i];
-                        int mb = map[j * side + i + 1];
-                        int mc = map[(j + 1) * side + i];
-                        int md = map[(j + 1) * side + i + 1];
-                        if (AboveSea(ma) && AboveSea(mb) && AboveSea(mc) && AboveSea(md))
-                            continue;
-                        int a = seaInnerCount + ma;
-                        int b = seaInnerCount + mb;
-                        int c = seaInnerCount + mc;
-                        int d = seaInnerCount + md;
-                        seaIndices.Add(a);
-                        seaIndices.Add(c);
-                        seaIndices.Add(b);
-                        seaIndices.Add(b);
-                        seaIndices.Add(c);
-                        seaIndices.Add(d);
-                    }
-                }
-            }
-
-            int[] seaIndexArray = seaIndices.ToArray();
-            double projectionMs = ElapsedMilliseconds(start);
-            long submitStart = Stopwatch.GetTimestamp();
-            using var arrays = new Godot.Collections.Array();
-            arrays.Resize((int)Mesh.ArrayType.Max);
-            arrays[(int)Mesh.ArrayType.Vertex] = seaVerts;
-            arrays[(int)Mesh.ArrayType.TexUV] = seaUv;
-            arrays[(int)Mesh.ArrayType.Index] = seaIndexArray;
-            var mesh = new ArrayMesh();
-            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-            int bytes = seaVerts.Length * 5 * sizeof(float) + seaIndexArray.Length * sizeof(int);
-            var projection = new GlobeProjection(
-                land, mesh, landUv, geographic, bytes, projectionMs, ElapsedMilliseconds(submitStart));
-            complete = true;
-            return projection;
-        }
-        finally
-        {
-            if (!complete)
-                ArrayPool<GlobeGeodesy.Frame>.Shared.Return(land);
-        }
     }
 
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    private static void ProjectGlobeLand(
-        GlobeProjection projection, Job job, BuiltRingLayout[] layouts,
-        Vector3[] land, Vector3[] normals, float[] custom0, float[] custom1,
-        float[] fineHeights, float[] coarseHeights, Vector3[] coarseNormals,
-        bool[] hasMorph, float[] morphStarts, float[] morphEnds,
-        List<int> skirtSourceList, int nonSkirtCount,
-        Vector2[] landUv, Vector2[]? geographicUv)
+    private static void ProjectGlobeRingLand(
+        GlobeGeodesy.Frame[] landFrames,
+        Vector3[] projectedCoarsePos,
+        Vector3[] projectedCoarseNrm,
+        RingSampleData data,
+        int[] map,
+        bool ringHasParent,
+        Vector3[] land,
+        Vector3[] normals,
+        float[] custom0,
+        float[] custom1,
+        float[] fineHeights,
+        float[] coarseHeights,
+        Vector3[] coarseNormals,
+        bool[] hasMorph,
+        float[] morphStarts,
+        float[] morphEnds,
+        List<int> skirtSourceList,
+        int nonSkirtCount,
+        Vector2[] gridUv,
+        Vector2[]? geographicUv)
     {
         // First project every non-skirt vertex's fine position and fine normal, plus even-even coarse position/normal.
-        var projectedCoarsePos = new Vector3[nonSkirtCount];
-        var projectedCoarseNrm = new Vector3[nonSkirtCount];
-
         Parallel.For(0, nonSkirtCount, i =>
         {
-            ref readonly var surface = ref projection.Land[i];
+            ref readonly GlobeGeodesy.Frame surface = ref landFrames[i];
             land[i] = SimBridge.ToGodot(surface.Origin + surface.Up * fineHeights[i]);
             Vector3 fn = normals[i];
             normals[i] = SimBridge.ToGodot(
                 surface.East * fn.X + surface.North * -fn.Z + surface.Up * fn.Y).Normalized();
-            landUv[i] = projection.LandUv[i];
-            if (geographicUv is not null && projection.GeographicUv is not null)
-                geographicUv[i] = projection.GeographicUv[i];
 
             if (hasMorph[i])
             {
@@ -1217,11 +1765,9 @@ public sealed partial class FarTerrainLod : Node3D
 
         // For odd vertices in each ring's morph zone, compute exact parent-chord projected position/normal
         // so Ring k's morphed edge sits identically on Ring k+1's ellipsoid triangle (0.000 mm curvature sagitta).
-        for (int k = 0; k < job.Rings.Length - 1; k++)
+        if (ringHasParent)
         {
-            RingSampleData data = job.Rings[k];
             int side = data.Ring.VerticesPerSide;
-            int[] map = layouts[k].VertexIndexMap;
             Parallel.For(0, side, j =>
             {
                 for (int i = 0; i < side; i++)
@@ -1281,10 +1827,10 @@ public sealed partial class FarTerrainLod : Node3D
         {
             int src = skirtSourceList[s];
             int dst = nonSkirtCount + s;
-            ref readonly var surface = ref projection.Land[src];
+            ref readonly GlobeGeodesy.Frame surface = ref landFrames[src];
             land[dst] = SimBridge.ToGodot(surface.Origin + surface.Up * (fineHeights[src] - InnerSkirtMeters));
             normals[dst] = normals[src];
-            landUv[dst] = landUv[src];
+            gridUv[dst] = gridUv[src];
             if (geographicUv is not null)
                 geographicUv[dst] = geographicUv[src];
         }
@@ -1305,12 +1851,14 @@ public sealed partial class FarTerrainLod : Node3D
         height = 0.0;
         normal = Vector3.Up;
         ringLabel = "far";
-        if (_node?.Mesh is not ArrayMesh mesh || _builtLayouts is not { Length: > 0 } layouts)
+        if (_builtRingCount <= 0)
             return false;
 
-        for (int k = 0; k < layouts.Length; k++)
+        for (int k = 0; k < _builtRingCount; k++)
         {
-            BuiltRingLayout layout = layouts[k];
+            if (_builtLayouts[k] is not { } layout || _ringNodes[k]?.Mesh is not ArrayMesh mesh)
+                continue;
+
             TerrainLodMath.ClipmapRing ring = layout.Ring;
             if (east < ring.MinEast || east > ring.MaxEast || north < ring.MinNorth || north > ring.MaxNorth)
                 continue;
@@ -1336,8 +1884,8 @@ public sealed partial class FarTerrainLod : Node3D
 
             Vector3 MorphedPos(int idx)
             {
-                double ve = uvs is not null ? _builtEast + uvs[idx].X : vertices[idx].X;
-                double vn = uvs is not null ? _builtNorth - uvs[idx].Y : -vertices[idx].Z;
+                double ve = uvs is not null ? layout.AnchorEast + uvs[idx].X : vertices[idx].X;
+                double vn = uvs is not null ? layout.AnchorNorth - uvs[idx].Y : -vertices[idx].Z;
                 int o = idx * 4;
                 float m = (float)TerrainLodMath.EvaluateMorph(ve - focusEast, vn - focusNorth, c0[o + 3], c1[o + 3]);
                 return vertices[idx] + new Vector3(c0[o], c0[o + 1], c0[o + 2]) * m;
@@ -1345,8 +1893,8 @@ public sealed partial class FarTerrainLod : Node3D
 
             Vector3 MorphedNrm(int idx)
             {
-                double ve = uvs is not null ? _builtEast + uvs[idx].X : vertices[idx].X;
-                double vn = uvs is not null ? _builtNorth - uvs[idx].Y : -vertices[idx].Z;
+                double ve = uvs is not null ? layout.AnchorEast + uvs[idx].X : vertices[idx].X;
+                double vn = uvs is not null ? layout.AnchorNorth - uvs[idx].Y : -vertices[idx].Z;
                 int o = idx * 4;
                 float m = (float)TerrainLodMath.EvaluateMorph(ve - focusEast, vn - focusNorth, c0[o + 3], c1[o + 3]);
                 return (normals[idx] + new Vector3(c1[o], c1[o + 1], c1[o + 2]) * m).Normalized();
@@ -1370,22 +1918,22 @@ public sealed partial class FarTerrainLod : Node3D
             }
 
             ringLabel = $"far_r{k}_{(int)ring.StepMeters}m";
-            return ExtractSample(east, north, v, n, out height, out normal);
+            return ExtractSample(layout, east, north, v, n, out height, out normal);
         }
 
         return false;
     }
 
     private bool ExtractSample(
-        double east, double north, Vector3 v, Vector3 n, out double height, out Vector3 normal)
+        BuiltRingLayout layout, double east, double north, Vector3 v, Vector3 n, out double height, out Vector3 normal)
     {
         if (Globe is { } globe)
         {
-            var anchor = globe.UnitAt(_builtEast, _builtNorth).Basis;
-            var surface = globe.SurfaceAt(east, north);
-            var ecefPos = anchor.Origin + anchor.ToEcefVector(SimBridge.ToSim(v));
+            GlobeGeodesy.Frame anchor = globe.UnitAt(layout.AnchorEast, layout.AnchorNorth).Basis;
+            GlobeGeodesy.Frame surface = globe.SurfaceAt(east, north);
+            Vec3 ecefPos = anchor.Origin + anchor.ToEcefVector(SimBridge.ToSim(v));
             height = (ecefPos - surface.Origin).Dot(surface.Up);
-            var ecefN = anchor.ToEcefVector(SimBridge.ToSim(n));
+            Vec3 ecefN = anchor.ToEcefVector(SimBridge.ToSim(n));
             normal = new Vector3(
                 (float)ecefN.Dot(surface.East),
                 (float)ecefN.Dot(surface.Up),
@@ -1412,6 +1960,29 @@ public sealed partial class FarTerrainLod : Node3D
         {
         }
 
+        _worker?.Join(2000);
         _work.Dispose();
+
+        lock (_cacheGate)
+        {
+            ClearRingCaches();
+        }
+
+        while (_results.TryDequeue(out Result? r))
+            DiscardResult(r);
+
+        for (int k = 0; k < MaxRings; k++)
+        {
+            if (_pendingRingResults[k] is { } pending)
+            {
+                RecycleRingBuildResult(pending);
+                _pendingRingResults[k] = null;
+            }
+            if (_builtLayouts[k] is { } layout)
+            {
+                layout.ReturnPooled();
+                _builtLayouts[k] = null;
+            }
+        }
     }
 }
