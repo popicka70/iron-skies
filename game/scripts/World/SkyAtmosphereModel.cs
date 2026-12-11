@@ -437,14 +437,22 @@ public static class SkyAtmosphereModel
             Scale(new Rgb(0.63f, 0.68f, 0.74f), dayLum),
             baseState.FogLightColor,
             0.35f);
-        float fogTintMix = MathF.Max(overcast * 0.85f, fogBank * 0.82f);
-        Rgb fogTarget = Rgb.Lerp(mistColor, targetFog, overcast);
-        Rgb horTarget = Rgb.Lerp(mistColor, targetHorizon, overcast);
 
-        Rgb skyTop = Rgb.Lerp(baseState.SkyTopColor, targetTop, overcast * 0.92f);
-        Rgb skyHorizon = Rgb.Lerp(baseState.SkyHorizonColor, horTarget, fogTintMix);
-        Rgb solarHor = Rgb.Lerp(baseState.SkySolarHorizonColor, horTarget, fogTintMix);
-        Rgb antiSolarHor = Rgb.Lerp(baseState.SkyAntiSolarHorizonColor, horTarget, fogTintMix);
+        // Spec 0028: Decouple the upper Rayleigh blue sky dome from OvercastFactor so true
+        // 3D volumetric clouds render in front of a physical blue sky vault — gaps between
+        // broken clouds always show blue sky, and climbing above cloud tops reveals an
+        // unobstructed deep-blue dome. Only genuine dense snow whiteout or surface fog banks
+        // subtly veil the upper sky, while the low horizon matches sub-cloud fog cleanly.
+        float topTintMix = MathF.Max(whiteout * 0.45f, fogBank * 0.18f);
+        float horTintMix = MathF.Max(overcast * 0.22f, MathF.Max(fogBank * 0.82f, whiteout * 0.85f));
+        float fogTintMix = MathF.Max(overcast * 0.38f, MathF.Max(fogBank * 0.82f, whiteout * 0.86f));
+        Rgb fogTarget = Rgb.Lerp(mistColor, targetFog, overcast);
+        Rgb horTarget = Rgb.Lerp(mistColor, targetHorizon, MathF.Max(overcast * 0.72f, whiteout));
+
+        Rgb skyTop = Rgb.Lerp(baseState.SkyTopColor, targetTop, topTintMix);
+        Rgb skyHorizon = Rgb.Lerp(baseState.SkyHorizonColor, horTarget, horTintMix);
+        Rgb solarHor = Rgb.Lerp(baseState.SkySolarHorizonColor, horTarget, horTintMix);
+        Rgb antiSolarHor = Rgb.Lerp(baseState.SkyAntiSolarHorizonColor, horTarget, horTintMix);
         Rgb groundHor = Rgb.Lerp(baseState.GroundHorizonColor, targetGroundHor, fogTintMix);
         Rgb fogColor = Rgb.Lerp(baseState.FogLightColor, fogTarget, fogTintMix);
         Rgb cloudTint = Rgb.Lerp(baseState.CloudTint, targetCloud, overcast * 0.88f);

@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://bk5j01p4pkieq"
+path="res://.godot/imported/volumetric_clouds_raymarch.glsl-f4ae255a587350a0ee34651b6542bc0e.res"
+
+[deps]
+
+source_file="res://assets/shaders/volumetric_clouds_raymarch.glsl"
+dest_files=["res://.godot/imported/volumetric_clouds_raymarch.glsl-f4ae255a587350a0ee34651b6542bc0e.res"]
+
+[params]
+

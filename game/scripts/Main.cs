@@ -83,6 +83,7 @@ public partial class Main : Node3D
     private bool _searchlightsFlag;
     private AirfieldStreamer _airfields = null!;
     private Cloudscape? _clouds;
+    private VolumetricCloudsCompositorEffect? _volumetricClouds;
     private PrecipitationController? _precipitation;
     private PrecipitationAudio? _precipAudio;
     private WeatherVisualController? _weatherVisual;
@@ -1999,7 +2000,10 @@ public partial class Main : Node3D
             timeOfDayUtcHours: _timeOfDayUtcHours,
             dayOfYear: _monthDay,
             latitudeDeg: _ephemerisLatitudeDeg,
-            longitudeDeg: _ephemerisLongitudeDeg);
+            longitudeDeg: _ephemerisLongitudeDeg,
+            volumetricClouds: _volumetricClouds,
+            renderOrigin: _renderOrigin,
+            outerRangeProvider: () => _viewRange?.OuterMeters ?? TerrainWorld.DefaultViewRangeMeters);
         _viewRange = new ViewRangeController(
             _environment, _camera, _terrain,
             () => _sim is null
@@ -6639,6 +6643,7 @@ public partial class Main : Node3D
     public override void _ExitTree()
     {
         _headTrackingReceiver.Dispose();
+        _volumetricClouds?.DisposeGpuResources();
         if (!_mapEditorShowcase)
         {
             _mapEditor?.FlushOnExit();
@@ -8943,7 +8948,19 @@ public partial class Main : Node3D
         }
 
         _environment = environment;
-        AddChild(new WorldEnvironment { Environment = environment });
+        var worldEnv = new WorldEnvironment { Environment = environment };
+        if (!HasUserFlag("--no-clouds") && !HasUserFlag("--legacy-clouds"))
+        {
+            var volClouds = new VolumetricCloudsCompositorEffect();
+            if (volClouds.PreloadShaders())
+            {
+                var compositor = new Compositor();
+                compositor.CompositorEffects = [volClouds];
+                worldEnv.Compositor = compositor;
+                _volumetricClouds = volClouds;
+            }
+        }
+        AddChild(worldEnv);
 
         var sun = new DirectionalLight3D
         {
@@ -9222,7 +9239,7 @@ public partial class Main : Node3D
             _renderOrigin.Globe,
             enableProps: !HasUserFlag("--no-airfield-props"));
         _worldRoot.AddChild(_airfields);
-        if (!HasUserFlag("--no-clouds"))
+        if (!HasUserFlag("--no-clouds") && _volumetricClouds is null)
         {
             DirectionalLight3D? cloudLight = _atmosphere.SunElevationDegrees < 0.0f && _moon is { Visible: true }
                 ? _moon

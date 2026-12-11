@@ -1,0 +1,236 @@
+// Shared volumetric cloud density, shaping, and regional weather-field helper
+// for Iron Skies (Spec 0028). Structured for reuse by both the 3D raymarch pass
+// (Lane 1) and the synchronized 2D CloudShadowMap compute pass (Lane 2).
+// Protected project-original shader (ADR-0015).
+
+#ifndef VOLUMETRIC_CLOUDS_DENSITY_GLSLINC
+#define VOLUMETRIC_CLOUDS_DENSITY_GLSLINC
+
+const float VC_EARTH_RADIUS_M = 6371000.0;
+// Exact integer divisors of VolumetricCloudModel.WrapPeriodMeters (819,200 m):
+// 819200 / 40960 = 20, / 32768 = 25, / 20480 = 40, / 16384 = 50, / 10240 = 80,
+// / 8192 = 100, / 5120 = 160, / 2560 = 320, / 1280 = 640, / 1024 = 800.
+const float VC_MACRO_TILE_M = 40960.0;
+const float VC_CURL_TILE_M = 20480.0;
+const float VC_CELL2D_TILE_M = 10240.0;
+const float VC_CELL2D_SMALL_M = 5120.0;
+const float VC_BASE_TILE_M = 8192.0;
+const float VC_MID_TILE_M = 32768.0;
+const float VC_DETAIL_MED_M = 2560.0;
+const float VC_DETAIL_FINE_M = 1024.0;
+const float VC_CIRRUS_TILE_M = 40960.0;
+
+struct CloudWeatherSample {
+    float low_cov;
+    float low_base_m;
+    float low_top_m;
+    float storm_weight;
+    float mid_cov;
+    float mid_base_m;
+    float mid_top_m;
+    float high_cov;
+};
+
+float vc_remap(float v, float lo0, float hi0, float lo1, float hi1) {
+    float denom = max(hi0 - lo0, 1e-5);
+    return lo1 + ((v - lo0) / denom) * (hi1 - lo1);
+}
+
+float vc_remap_clamped(float v, float lo0, float hi0, float lo1, float hi1) {
+    return clamp(vc_remap(v, lo0, hi0, lo1, hi1), min(lo1, hi1), max(lo1, hi1));
+}
+
+// Samples the 400x400 km sliding Regional Weather Field textures centered at
+// wf_center_en_m (horizontal East/North offset of weather-field center
+// relative to the current floating-origin anchor).
+CloudWeatherSample vc_sample_weather_field(
+    sampler2D wf_tex0,
+    sampler2D wf_tex1,
+    vec2 pos_en_m,
+    vec2 wf_center_en_m,
+    float wf_extent_m)
+{
+    vec2 wf_uv = (pos_en_m - wf_center_en_m) / max(wf_extent_m, 1.0) + 0.5;
+    wf_uv = clamp(wf_uv, vec2(0.002), vec2(0.998));
+    vec4 t0 = textureLod(wf_tex0, wf_uv, 0.0);
+    vec4 t1 = textureLod(wf_tex1, wf_uv, 0.0);
+
+    CloudWeatherSample s;
+    s.low_cov = clamp(t0.r, 0.0, 1.0);
+    s.low_base_m = t0.g;
+    s.low_top_m = t0.b;
+    s.storm_weight = clamp(t0.a, 0.0, 1.0);
+    s.mid_cov = clamp(t1.r, 0.0, 1.0);
+    s.mid_base_m = t1.g;
+    s.mid_top_m = t1.b;
+    s.high_cov = clamp(t1.a, 0.0, 1.0);
+    return s;
+}
+
+// Evaluates combined low-deck (cumulus / stratocumulus / cumulonimbus) and
+// mid-deck (altocumulus / altostratus / anvil towers) volumetric cloud density.
+// pos_en_m is render-space (p.x, -p.z) in metres (+East, +North).
+// low_adv_en_m and mid_adv_en_m are C# origin-relative wrapped advection offsets
+// so 4 km floating-origin rebases are mathematically invariant.
+float vc_sample_cloud_density(
+    vec2 pos_en_m,
+    float alt_msl_m,
+    CloudWeatherSample wf,
+    vec2 low_adv_en_m,
+    vec2 mid_adv_en_m,
+    float time_sec,
+    bool high_detail,
+    sampler3D base_noise_tex,
+    sampler3D detail_noise_tex,
+    sampler2D curl_tex,
+    out float out_height_frac,
+    out float out_storm_local)
+{
+    float total_density = 0.0;
+    out_height_frac = 0.5;
+    out_storm_local = wf.storm_weight;
+
+    // 1. Primary low cloud deck (cumulus / stratocumulus / storm bases)
+    if (wf.low_cov > 0.01 && wf.low_top_m > wf.low_base_m + 50.0
+        && alt_msl_m >= wf.low_base_m - 20.0 && alt_msl_m <= wf.low_top_m + 20.0)
+    {
+        float thickness = max(wf.low_top_m - wf.low_base_m, 300.0);
+        float h = clamp((alt_msl_m - wf.low_base_m) / thickness, 0.0, 1.0);
+        // Flat condensation bottom (LCL)
+        float bottom_grad = smoothstep(0.0, 0.12, h);
+
+        if (bottom_grad > 0.001) {
+            vec2 adv_en = pos_en_m + low_adv_en_m;
+            vec2 curl_macro = textureLod(curl_tex, adv_en / VC_CURL_TILE_M, 0.0).rg * 2.0 - 1.0;
+            // Organic height-varying shear + curl warp breaks vertical extrusion symmetry!
+            vec2 shear_en = adv_en + vec2(h * 340.0, h * 170.0) + curl_macro * (h * 680.0);
+
+            // Multi-scale 2D horizontal placement + 40 km mesoscale cloud streets
+            float cell_big = textureLod(base_noise_tex, vec3(adv_en / VC_CELL2D_TILE_M, 0.19), 0.0).r;
+            float cell_med = textureLod(base_noise_tex, vec3(adv_en / VC_CELL2D_SMALL_M, 0.47), 0.0).r;
+            float macro_2d = textureLod(base_noise_tex, vec3(adv_en / VC_MACRO_TILE_M, 0.63), 0.0).r;
+
+            float cell_mix = clamp(cell_big * 0.68 + cell_med * 0.32, 0.0, 1.0);
+            float street_w = 0.28 * (0.25 + 0.75 * (4.0 * wf.low_cov * (1.0 - wf.low_cov)));
+            float field_2d = clamp(cell_mix + (macro_2d - 0.50) * street_w * 2.0, 0.0, 1.0);
+
+            float cov_thresh = mix(0.74, 0.14, pow(wf.low_cov, 0.88));
+            float cloud_mask = vc_remap_clamped(field_2d, cov_thresh, min(cov_thresh + 0.36, 0.98), 0.0, 1.0);
+
+            if (cloud_mask > 0.002) {
+                // Varied convective turret heights with sloped cumulus crowns (no vertical barrels!)
+                float max_local_h = mix(0.36, 1.0, clamp(cloud_mask * 1.12 + wf.storm_weight * 0.30, 0.0, 1.0));
+                float top_grad = 1.0 - smoothstep(max_local_h * 0.48, max_local_h, h);
+                // Natural pyramidal / dome taper with height prevents vertical cylindrical sides
+                float dome_taper = mix(0.36, 0.14, wf.storm_weight) * smoothstep(0.18, 0.92, h);
+                float anvil_boost = wf.storm_weight * smoothstep(0.65, 0.94, h) * 0.16;
+                float height_env = bottom_grad * top_grad;
+
+                if (height_env > 0.001) {
+                    vec3 base_uvw = vec3(
+                        shear_en / VC_BASE_TILE_M,
+                        alt_msl_m / 3600.0
+                    );
+                    vec4 bn = textureLod(base_noise_tex, base_uvw, 0.0);
+                    float worley_fbm = bn.g * 0.625 + bn.b * 0.250 + bn.a * 0.125;
+
+                    float billow_3d = mix(bn.r, worley_fbm, 0.55);
+                    float core = clamp(cloud_mask + anvil_boost - dome_taper, 0.0, 1.0);
+                    float carve = (1.0 - billow_3d) * mix(0.56, 0.36, wf.storm_weight) * (1.0 - 0.38 * core);
+                    float d = vc_remap_clamped(core * height_env, carve, 0.82, 0.0, 1.0);
+
+                    if (high_detail && d > 0.002) {
+                        float boil = time_sec * 0.003;
+                        // Two crisp detail octaves: medium cauliflower lobes + fine wispy edge curls!
+                        vec3 d_uvw_med = vec3(
+                            shear_en / VC_DETAIL_MED_M + curl_macro * (0.22 * (1.0 - 0.4 * h)),
+                            (alt_msl_m / VC_DETAIL_MED_M) - boil
+                        );
+                        vec3 dn_med = textureLod(detail_noise_tex, d_uvw_med, 0.0).rgb;
+                        float med_fbm = dn_med.r * 0.625 + dn_med.g * 0.250 + dn_med.b * 0.125;
+
+                        vec3 d_uvw_fine = vec3(
+                            shear_en / VC_DETAIL_FINE_M - curl_macro * 0.18,
+                            (alt_msl_m / VC_DETAIL_FINE_M) - boil * 1.6
+                        );
+                        vec3 dn_fine = textureLod(detail_noise_tex, d_uvw_fine, 0.0).rgb;
+                        float fine_fbm = dn_fine.r * 0.625 + dn_fine.g * 0.250 + dn_fine.b * 0.125;
+
+                        float combined_detail = mix(med_fbm, fine_fbm, 0.42);
+                        // Wispy ragged margins near base, crisp bumpy cauliflower lobes on sides & crowns
+                        float detail_mod = mix(combined_detail, 1.0 - combined_detail, smoothstep(0.05, 0.38, h));
+                        float erode = mix(0.54, 0.36, wf.storm_weight) * (1.0 - 0.42 * d);
+                        d = vc_remap_clamped(d, detail_mod * erode, 1.0, 0.0, 1.0);
+                    }
+
+                    float base_undul = mix(0.74 + 0.48 * worley_fbm, 1.0, smoothstep(0.0, 0.35, h));
+                    float density_scale = mix(0.95, 1.50, smoothstep(0.0, 0.40, h))
+                        * base_undul
+                        * mix(1.0, 1.55, wf.storm_weight);
+                    float low_d = d * density_scale;
+                    if (low_d > total_density) {
+                        total_density = low_d;
+                        out_height_frac = clamp(h / max(max_local_h, 0.25), 0.0, 1.0);
+                    }
+                }
+            }
+        }
+    }
+
+    // 2. Mid cloud deck (altocumulus / altostratus / broad cumulonimbus storm massifs)
+    if (wf.mid_cov > 0.01 && wf.mid_top_m > wf.mid_base_m + 80.0
+        && alt_msl_m >= wf.mid_base_m - 20.0 && alt_msl_m <= wf.mid_top_m + 20.0)
+    {
+        float thickness = max(wf.mid_top_m - wf.mid_base_m, 350.0);
+        float h = clamp((alt_msl_m - wf.mid_base_m) / thickness, 0.0, 1.0);
+        float bottom_g = smoothstep(0.0, 0.14, h);
+        float top_g = 1.0 - smoothstep(0.58, 1.0, h);
+        float height_grad = bottom_g * top_g;
+
+        if (height_grad > 0.001) {
+            vec2 adv_en = pos_en_m + mid_adv_en_m;
+            vec2 curl_mid = textureLod(curl_tex, adv_en / VC_CURL_TILE_M, 0.0).rg * 2.0 - 1.0;
+            // Broad horizontal scale + strong 3D altitude drift prevents narrow vertical cylinders
+            // even on 7 km tall cumulonimbus storm massifs!
+            vec2 warped_en = adv_en + vec2(h * 1400.0, h * 700.0) + curl_mid * (1600.0 * h);
+
+            float macro_m = textureLod(base_noise_tex, vec3(warped_en / VC_MACRO_TILE_M, 0.43 + h * 0.28), 0.0).r;
+            vec4 bn3d = textureLod(base_noise_tex, vec3(warped_en / VC_MID_TILE_M, alt_msl_m / 6400.0), 0.0);
+            float worley_3d = bn3d.g * 0.625 + bn3d.b * 0.250 + bn3d.a * 0.125;
+
+            // True 3D massif envelope: broad base, tapered convective mid-body, spreading anvil crown!
+            float field_3d = mix(bn3d.r, macro_m, 0.45);
+            float anvil_flare = wf.storm_weight * smoothstep(0.55, 0.88, h) * 0.22;
+            float mid_taper = smoothstep(0.15, 0.65, h) * (1.0 - smoothstep(0.65, 0.90, h)) * 0.18;
+            float eff_cov = clamp(wf.mid_cov + anvil_flare - mid_taper, 0.0, 1.0);
+
+            float thresh = mix(0.76, 0.18, pow(eff_cov, 0.86));
+            float mask_m = vc_remap_clamped(field_3d, thresh, min(thresh + 0.36, 0.98), 0.0, 1.0);
+
+            if (mask_m > 0.002) {
+                float carve = (1.0 - worley_3d) * 0.46 * (1.0 - 0.42 * mask_m);
+                float d = vc_remap_clamped(mask_m * height_grad, carve, 0.84, 0.0, 1.0);
+
+                if (high_detail && d > 0.002) {
+                    vec3 dn = textureLod(detail_noise_tex, vec3(warped_en / VC_DETAIL_MED_M, alt_msl_m / VC_DETAIL_MED_M), 0.0).rgb;
+                    float detail_fbm = dn.r * 0.625 + dn.g * 0.250 + dn.b * 0.125;
+                    float d_mod = mix(detail_fbm, 1.0 - detail_fbm, smoothstep(0.10, 0.45, h));
+                    d = vc_remap_clamped(d, d_mod * 0.42 * (1.0 - 0.40 * d), 1.0, 0.0, 1.0);
+                }
+
+                float mid_d = d * mix(0.68, 1.25, wf.storm_weight);
+                if (mid_d > total_density) {
+                    total_density = mid_d;
+                    out_height_frac = h;
+                    out_storm_local = wf.storm_weight * 0.82;
+                } else {
+                    total_density += mid_d * 0.45;
+                }
+            }
+        }
+    }
+
+    return total_density;
+}
+
+#endif

@@ -69,7 +69,7 @@ public readonly record struct WeatherVisualParams(
             if (sample.HighestCloudTopMslM > 0.0 && sample.AltitudeMslM > sample.HighestCloudTopMslM)
             {
                 double aboveM = sample.AltitudeMslM - sample.HighestCloudTopMslM;
-                double underDeck = 1.0 - 0.72 * SmoothStep(150.0, 1_100.0, aboveM);
+                double underDeck = 1.0 - SmoothStep(50.0, 650.0, aboveM);
                 overcast *= underDeck;
             }
         }
@@ -84,13 +84,21 @@ public readonly record struct WeatherVisualParams(
         if (hasExplicitVis && effVisKm < 8.5)
         {
             double fogHoriz = 1.0 - SmoothStep(1.2, 8.5, effVisKm);
-            if (sample.FogTopMslM is double fogTopMsl)
+            double? effectiveFogTopMsl = sample.FogTopMslM;
+            if (effectiveFogTopMsl is null && sample.HighestCloudTopMslM > 0.0)
+            {
+                effectiveFogTopMsl = sample.LowCloud.TopMslM > 0.0
+                    ? sample.LowCloud.TopMslM
+                    : sample.HighestCloudTopMslM;
+            }
+
+            if (effectiveFogTopMsl is double fogTopMsl)
             {
                 double aboveFogM = sample.AltitudeMslM - fogTopMsl;
                 double vert = aboveFogM <= 0.0
                     ? 1.0
                     : 1.0 - SmoothStep(0.0, 500.0, aboveFogM);
-                fogHoriz *= 0.25 + 0.75 * vert;
+                fogHoriz *= vert;
             }
 
             lowFogBank = DeterministicMath.Clamp(fogHoriz, 0.0, 1.0);

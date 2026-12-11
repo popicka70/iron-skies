@@ -22,6 +22,9 @@ internal sealed class WeatherVisualController
     private readonly TerrainWorld _terrain;
     private readonly ForestStreamer? _forests;
     private readonly Cloudscape? _clouds;
+    private readonly VolumetricCloudsCompositorEffect? _volumetricClouds;
+    private readonly RenderOrigin? _renderOrigin;
+    private readonly Func<double>? _outerRangeProvider;
     private readonly PrecipitationController? _precipitation;
     private readonly PrecipitationAudio? _precipAudio;
     private readonly bool _globe;
@@ -64,7 +67,10 @@ internal sealed class WeatherVisualController
         double? timeOfDayUtcHours = null,
         int dayOfYear = CelestialEphemeris.DefaultSolsticeDayOfYear,
         double latitudeDeg = CelestialEphemeris.DefaultNormandyLatitudeDeg,
-        double longitudeDeg = CelestialEphemeris.DefaultNormandyLongitudeDeg)
+        double longitudeDeg = CelestialEphemeris.DefaultNormandyLongitudeDeg,
+        VolumetricCloudsCompositorEffect? volumetricClouds = null,
+        RenderOrigin? renderOrigin = null,
+        Func<double>? outerRangeProvider = null)
     {
         _environment = environment;
         _sun = sun;
@@ -72,6 +78,9 @@ internal sealed class WeatherVisualController
         _terrain = terrain;
         _forests = forests;
         _clouds = clouds;
+        _volumetricClouds = volumetricClouds;
+        _renderOrigin = renderOrigin;
+        _outerRangeProvider = outerRangeProvider;
         _precipitation = precipitation;
         _precipAudio = precipAudio;
         _globe = globe;
@@ -88,6 +97,7 @@ internal sealed class WeatherVisualController
     public void ResetCameraVelocity()
     {
         _hasPrevCamPos = false;
+        _volumetricClouds?.RequestHistoryReset();
     }
 
     public void SetCelestialTime(double? timeOfDayUtcHours, int dayOfYear)
@@ -156,6 +166,30 @@ internal sealed class WeatherVisualController
             && !celestialTickDue
             && !qualityChanged)
         {
+            // Keep volumetric clouds live on uniform legacy presets (breezy/gusty/stormy)
+            // while keeping calm strictly zero-overhead once initialized.
+            if (_volumetricClouds is { Enabled: true }
+                && _renderOrigin is not null
+                && VolumetricCloudModel.TryGetFallbackUniformClouds(preset.Name, out _, out _, out _))
+            {
+                (float sx, float sy, float sz) = SkyAtmosphereModel.CurrentSunDirection;
+                SkyAtmosphereState curAtmo = SkyAtmosphereModel.Current;
+                CloudLightingModel.NightCloudLightingParams curNight = default;
+                _volumetricClouds.UpdateFrameState(
+                    preset,
+                    origin,
+                    _renderOrigin,
+                    in sample,
+                    in curAtmo,
+                    in curNight,
+                    new Vector3(sx, sy, sz),
+                    simTimeSec,
+                    _outerRangeProvider?.Invoke() ?? TerrainWorld.DefaultViewRangeMeters,
+                    _environment,
+                    camera,
+                    currentPreset);
+            }
+
             return;
         }
 
@@ -316,6 +350,24 @@ internal sealed class WeatherVisualController
 
         _clouds?.UpdateNightLighting(in nightClouds, force: force);
         _wasNightCloudActive = nightClouds.Active;
+
+        if (_volumetricClouds is { Enabled: true } && _renderOrigin is not null)
+        {
+            _volumetricClouds.UpdateFrameState(
+                preset,
+                origin,
+                _renderOrigin,
+                in sample,
+                in atmo,
+                in nightClouds,
+                sunDir,
+                simTimeSec,
+                _outerRangeProvider?.Invoke() ?? TerrainWorld.DefaultViewRangeMeters,
+                _environment,
+                camera,
+                currentPreset,
+                forceReset: force);
+        }
 
         float cloudBaseM = sample.LowestCloudBaseMslM > 0.0
             ? (float)sample.LowestCloudBaseMslM

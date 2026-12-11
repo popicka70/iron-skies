@@ -158,12 +158,36 @@ public sealed class ViewRangeController
             ? sVis
             : preset?.VisibilityKm;
         double? hazeTopAglM = null;
+        double aboveCloudClearBlend = 0.0;
         if (sample is { } s)
         {
-            if (s.FogTopMslM is double fogTopMsl)
+            double groundM = s.AltitudeMslM - s.AltitudeAglM;
+            double? capMsl = s.FogTopMslM;
+            if (capMsl is null && s.HighestCloudTopMslM > 0.0)
             {
-                double groundM = s.AltitudeMslM - s.AltitudeAglM;
-                hazeTopAglM = Math.Max(0.0, fogTopMsl - groundM);
+                capMsl = s.LowCloud.TopMslM > 0.0
+                    ? s.LowCloud.TopMslM
+                    : s.HighestCloudTopMslM;
+            }
+
+            if (capMsl is double effectiveCapMsl)
+            {
+                hazeTopAglM = Math.Max(0.0, effectiveCapMsl - groundM);
+            }
+
+            // Spec 0028: When climbing above the sub-cloud deck, restore clear free-air
+            // visibility around the horizon (150-200 km) while the 3D cloud tops themselves
+            // naturally obscure or break views of the ground below.
+            if (s.HighestCloudTopMslM > 0.0)
+            {
+                double deckCapMsl = s.LowCloud.TopMslM > 0.0
+                    ? s.LowCloud.TopMslM
+                    : s.HighestCloudTopMslM;
+                if (s.AltitudeMslM > deckCapMsl)
+                {
+                    aboveCloudClearBlend = WeatherVisualParams.SmoothStep(
+                        50.0, 750.0, s.AltitudeMslM - deckCapMsl);
+                }
             }
         }
         else
@@ -177,6 +201,13 @@ public sealed class ViewRangeController
         if (visibilityKm is double visKm)
         {
             sigma = WeatherVisibility.ExtinctionAtAgl(visKm, hazeTopAglM, agl);
+            if (aboveCloudClearBlend > 1e-6)
+            {
+                double freeAirSigma = WeatherVisibility.ExtinctionPerMeter(150.0);
+                double targetSigma = DeterministicMath.Min(sigma, freeAirSigma);
+                sigma = DeterministicMath.Lerp(sigma, targetSigma, aboveCloudClearBlend);
+            }
+
             effectiveVisibilityKm =
                 WeatherVisibility.KoschmiederConstant / sigma / 1000.0;
             double clearRange = ClearViewRangeForAltitude(agl);
