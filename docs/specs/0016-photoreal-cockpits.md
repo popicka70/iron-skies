@@ -1,6 +1,6 @@
 # 0016 — Photorealistic cockpits
 
-**Status:** active (26/26 fleet hero cockpits + fleet cockpit life & FX complete)
+**Status:** active (26/26 fleet hero cockpits + fleet cockpit life & FX + Waves 1–3 IL-2 realism polish complete; `26/26` card audit 0 problems)
 
 **Updated:** 2026-12-11
 
@@ -948,11 +948,15 @@ come from the sun, and the dials do not emit light.
    from below the hull (the hero cockpit is never drawn in exterior views), the
    `HoodPane` skirt and hood/armour mount gap (item 4), and the pre-existing
    eye-volume and panel-normal measurements.
-4. P-51D-25 exterior/cockpit hood match: trim the exterior `CanopyHoodFrame`
-   skirt (z ≈ sill → 0.47–0.59 m) to a slim lower frame so the exterior bubble
-   matches the cockpit `HoodPane`, which now runs to sill + 34 mm. Then close the
-   remaining P-51D gate defects: the stale floating/skin set from the LOD0 rebuild
-   and the panel-normal measurement (52.9° on `main`).
+4. P-51D-25 exterior/cockpit hood match: exterior `CanopyHoodFrame` skirt trim
+   shipped in `3a425f4d` (`build_p51d.py --trim-hood-skirt-from-blend`, LOD0/1/2 rebuilt;
+   `HoodPane` max gap `104.9 → 27.8 mm`, p95 `72.8 → 4.0 mm`). Close the remaining P-51D
+   gate defects (stale floating/skin set from the LOD0 rebuild and panel-normal measurement).
+5. `me262-a1a` (235) and `mosquito-fb6` (353) `check_cockpit_geometry.py` counts stem
+   from pre-existing narrow `cockpit_geometry.toml` boxes (own builder skin checks report
+   0 penetrations); tighten/re-measure boxes later without relaxing real skin checks.
+6. Phase 3 Tier 3 heavy/medium bomber geometry polish (`b17g`, `b24j`, `b25j`, `b26b`,
+   `lancaster-b1`, `halifax-b3`) remains open after the fleet-wide shader and card-audit upgrades.
 
 ## Changelog
 
@@ -1158,3 +1162,6 @@ come from the sun, and the dials do not emit light.
   the inset tapered to 0.3 mm. A full-section rear fuselage closing bulkhead, sampled at 1°, closes the
   low-seat and side views into the open `FuselageRear`. Exterior see-through over 36 eye/seat/look views:
   28,841 → 0 px. The geometry gate is unchanged (11 pre-existing defects on `main`, none in changed parts).
+- 2026-12-11 — Wave 1 (`1d0d1e1e`, `e7e5ac32`) — Shared IL-2 realism pass: `cockpit_horizon.gdshader` darkened to deep matte-black Sperry/Fl 22415 look with bezel vignette & glass glint, `cockpit_glass.gdshader` slimmed to 1.4% combiner bezel + warm-amber reticle + Fresnel sky reflections, `cockpit_finish.gdshader` switched to UV2 curvature edge wear, and `SpitfireCockpit` / `FighterCockpit` gained tighter hooded night spotlights (`docs/media/cockpits/il2-shader-pass/`). Shared `tools/blender/cockpit_card_audit.py` migrated 23 standalone builders plus `p51d-25` and `spitfire-mk9` (`AUDIT.md`), fixing mirrored/back-facing dials and squashed placards (`docs/media/cockpits/fleet-card-audit/`).
+- 2026-12-11 — Wave 2 (`0b7b144e`, `15d8d5ed`) — Tier 1 Fighter IL-2 polish: `bf109-g6`, `bf109-k4`, `fw190-a8`, `fw190-d9` gained 9-step recessed bezels with corner screws and Luftwaffe colour bands, slim Revi sun filter, stitched tan leather arch (`fw190`), bolted windscreen gussets (`bf109`), and hoses/looms (`docs/media/cockpits/il2-polish-axis-t1/`); `p38j`, `p47d-25`, `tempest-v`, `typhoon-1b`, `spitfire-mk14` gained riveted smooth bows, raised P-38J yoke, `65/65` card audit pass on `spitfire-mk14`, and trimmed `p51d-25` exterior `CanopyHoodFrame` skirt (`docs/media/cockpits/il2-polish-allied-t1/`).
+- 2026-12-11 — Wave 3 (`3bfce61a`, `d96e8473`) — Tier 2 Twins/Jets/Glazed Cabins + `26/26` card-audit closure: `me262-a1a`, `ar234-b2`, `mosquito-fb6`, `bf110-g4` gained recessed color-coded bezels, Ar 234 RF 2C periscope & mushroom grips, Mosquito birch ribs/Type P.8 compass, `bf110-g4` skin-fitted tub (`0` defects), and `spitfire-mk9` placard audit (`21 -> 0` findings, completing `26/26` fleet pass; `docs/media/cockpits/il2-polish-jets-twins/`); `ju88-a4`, `he111-h16`, `a20g`, `c47`, `ju52-3m` gained riveted glazing arches with gussets/latches, tapered fairings, stitched leather rolls, quilted sidewalls/corrugated ducts/Wellblech siding, and `0` geometry/card defects (`docs/media/cockpits/il2-polish-glazed-cabins/`).

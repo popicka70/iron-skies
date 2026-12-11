@@ -1,6 +1,6 @@
 # IL-2 Sturmovik: Great Battles Cockpit Reference Study
 
-**Status:** Complete (20/20 overlapping flyable types audited; 70 visually verified reference screenshots stored locally; 6 non-IL-2 bombers documented with open-licence alternatives)
+**Status:** Complete (20/20 overlapping flyable types audited; 70 visually verified reference screenshots stored locally; 6 non-IL-2 bombers documented; Waves 1–3 campaign Phases 1–2 and Phase 3 Tiers 1–2 shipped, `26/26` card audit 0 problems)
 
 **Date:** 2026-12-11
 
@@ -141,14 +141,14 @@ Direct side-by-side inspection of Iron Skies' 26 hero cockpit captures (`docs/me
 
 Ranked by **visual impact per engineering hour** across the 26-aircraft fleet (preserving zero frame-time regression and 100% deterministic gates):
 
-### Phase 1 — Automated Fleet-Wide Card, Winding & Placard-Aspect Audit (Highest ROI / Correctness)
+### Phase 1 — Automated Fleet-Wide Card, Winding & Placard-Aspect Audit — DONE (`e7e5ac32`, `15d8d5ed`, `3bfce61a`, `d96e8473`)
 
-1. **Extract `card()` and `audit_cards()` from `tools/blender/build_p51d_cockpit.py` into `tools/blender/fighter_cockpit_geometry.py`** (shared module) so every builder constructs dial faces, needles, placards, and reflectors with explicit front-facing vertex winding instead of `mesh_object()` + `recalc_face_normals`.
+1. **Shared `tools/blender/cockpit_card_audit.py` + `audit_cards()` (done in `e7e5ac32`, completed fleet-wide through `3bfce61a`/`d96e8473`):** every builder constructs dial faces, needles, placards, and reflectors with explicit front-facing vertex winding; **all 26/26 cockpits pass `audit_cards` at 0 problems** (`docs/media/cockpits/fleet-card-audit/AUDIT.md`, `il2-polish-allied-t1/`, `il2-polish-jets-twins/`, `il2-polish-glazed-cabins/`).
 2. **Audit and fix all remaining 25 `build_*_cockpit.py` builders** (prioritizing the 22 `fighter_dial_atlas.py` builders flagged in spec 0016's P-51D follow-up: `bf109`, `bf109_k4`, `fw190`, `fw190d9`, `p47d`, `typhoon`, `me262`, `p38j`, `mosquito_fb6`, `bf110`, `ar234`, `a20g`, `ju88`, `b25j`, `b26b`, `he111`, `c47`, `b17g`, `b24j`, `lancaster_b1`, `halifax_b3`, `ju52_3m`, plus `spitfire_mk14` and `tempest`). Every build must fail unless 100% of dial/placard cards face the pilot eye, read upright, and are unmirrored.
 3. **Generalize `P51_PLACARD_SIZES` in `tools/blender/fighter_dial_atlas.py`** so every rectangular placard across the fleet renders at its actual plate aspect ratio (3:1–5:1), eliminating all stretched/blurry stencils in one shared generator pass.
 4. **Verify `FighterCockpit.SetAngle` tilted-needle rotation** works uniformly across every non-vertical instrument panel and sub-panel.
 
-### Phase 2 — Shared Shader, Horizon, Combiner & Night-Lighting Pass (Fleet-Wide Visual Uplift, 0 Extra Draw Calls)
+### Phase 2 — Shared Shader, Horizon, Combiner & Night-Lighting Pass — DONE (`1d0d1e1e`, `docs/media/cockpits/il2-shader-pass/`)
 
 1. **Fix `game/assets/shaders/cockpit_horizon.gdshader`:** Darken the lower hemisphere albedo (`vec3 light` from `(0.205, 0.192, 0.150)` down to `~(0.048, 0.046, 0.042)` linear), add a subtle radial bezel-shadow vignette (`smoothstep(0.72, 1.0, length(p))`), and add faint diagonal glass specular glint so all 26 artificial horizons match IL-2's deep matte-black Sperry/Fl 22415 look in both day and night.
 2. **Upgrade shared `game/assets/shaders/cockpit_glass.gdshader` to match `spitfire_canopy_glass.gdshader`:**
@@ -165,12 +165,12 @@ Ranked by **visual impact per engineering hour** across the 26-aircraft fleet (p
 
 Working in descending flight-hours priority, compare each aircraft side-by-side against `reference-photos/il2-bos-cockpits/<id>/`:
 
-1. **Tier 1 Top-Flown Fighters (`p51d-25`, `bf109-g6`, `bf109-k4`, `fw190-a8`, `fw190-d9`, `p47d-25`, `tempest-v`, `p38j`, `spitfire-mk14`, `typhoon-1b`):**
+1. **Tier 1 Top-Flown Fighters — DONE (`0b7b144e` Axis, `15d8d5ed` Allied; `docs/media/cockpits/il2-polish-axis-t1/`, `il2-polish-allied-t1/`):**
    - Increase canopy-arch sweep subdivisions (from 8–10 facets to 24–32 smooth segments) and add recessed flange lip + hex bolts/rivets (`p47d-25`, `p38j`, `bf109-g6/k4`, `fw190-a8/d9`).
    - Recess instrument faces `6–10 mm` behind beveled 3D bezels with 4 corner screws and a subtle curved cover-glass quad (`spitfire-mk9/01`, `typhoon-1b/02`, `me262-a1a/02` bar).
    - Slim the Revi 16 B sun-filter hinge & fold/tint it realistically (`bf109-g6/k4`, `fw190-a8/d9`, `me262-a1a`), sculpt thicker stitched leather crash pads (`fw190-a8/d9`, `tempest-v`, `typhoon-1b`), and add high-visibility peripheral clutter (corrugated oxygen hoses, braided looms, knurled trim/canopy handwheels, rudder heel-plate wear).
    - Finish the remaining P-51D exterior `CanopyHoodFrame` skirt trim tracked in spec 0016 item 4.
-2. **Tier 2 Jets, Twins & Glazed Cabins (`me262-a1a`, `ar234-b2`, `mosquito-fb6`, `bf110-g4`, `ju88-a4`, `he111-h16`, `a20g`, `c47`, `ju52-3m`):**
+2. **Tier 2 Jets, Twins & Glazed Cabins — DONE (`3bfce61a` Jets/Twins, `d96e8473` Glazed Cabins; `docs/media/cockpits/il2-polish-jets-twins/`, `il2-polish-glazed-cabins/`):**
    - Smooth polygonal greenhouse arches and add corner gussets/rivets (`ar234-b2`, `bf110-g4`, `ju88-a4`, `he111-h16`, `a20g`, `c47`).
    - Integrate floating bomber/jet instrument boards into sculpted side fairings, add color-coded Luftwaffe dial bezels (`me262-a1a`, `ar234-b2`, `ju88-a4`, `he111-h16`, `ju52-3m`), and add quilted sidewall padding / corrugated ducts on `c47` and `a20g`.
 3. **Tier 3 Non-IL-2 Heavy/Medium Bombers (`b17g`, `b24j`, `b25j`, `b26b`, `lancaster-b1`, `halifax-b3`):**
