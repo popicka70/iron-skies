@@ -10,6 +10,8 @@ import argparse
 import math
 import random
 
+from cockpit_card_audit import letterbox_square, strip_size
+
 # Labels clockwise from the start mark. Angles are measured clockwise from 12.
 # Keep the live deflections in SpitfireCockpit.cs calibrated to these marks.
 DIALS = {
@@ -96,9 +98,46 @@ PLACARDS = {
 SLOTS.update({key: i for i, key in enumerate(PLACARDS, len(SLOTS))})
 assert len(SLOTS) <= COLS * COLS, f"Atlas overflow: {len(SLOTS)} > {COLS * COLS}"
 
+# Measured plate aspect (width / height in metres) of every placard the cockpit builder
+# mounts. Each is painted at this aspect, centred in its square tile (`letterbox_square`),
+# and the builder samples only that band (`placard_band`), so the lettering keeps 1:1
+# texels; cockpit_card_audit fails the build if a plate drifts more than 10 % from it.
+# "Gear" and "Trim" have no plate in the cockpit and stay square.
+PLACARD_ASPECTS = {
+    "Ignition": 42 / 15, "Flaps": 54 / 17, "FuelLamp": 48 / 16, "Cooling": 46 / 36,
+    "Starting": 96 / 14, "Sight": 62 / 22, "ThrottleStencil": 90 / 25, "PropPitch": 90 / 23,
+    "ElevTrim": 94 / 26, "RudderTrim": 78 / 24, "GearGate": 84 / 24, "OxygenValve": 82 / 32,
+    "RadioTR": 92 / 26, "Jettison": 84 / 24, "FuelCock": 24 / 54, "FootRest": 90 / 34,
+}
+# Rectangular instrument faces: the edgewise oil-pressure strip (21 x 51 mm) and the
+# undercarriage indicator (40 x 62 mm).
+FACE_ASPECTS = {"OilPressure": 21 / 51, "ChassisIndicator": 40 / 62}
+# Undercarriage indicator lamp windows as (u0, u1, v0, v1) fractions of the indicator face;
+# the builder places the live lamp quads at the same fractions of the 40 x 62 mm face.
+CHASSIS_LAMP_WINDOWS = {
+    "GearLampUp": (78 / 512, 434 / 512, 1 - 186 / 512, 1 - 60 / 512),
+    "GearLampDown": (78 / 512, 434 / 512, 1 - 402 / 512, 1 - 276 / 512),
+}
+STRIP_LONG_PX = 1024  # painted long side; the tile is downsampled to CELL like the dials
+
 
 def title(draw, point, text, size, color):
     draw.text(point, str(text), font=ImageFont.load_default(size=size), fill=color, anchor="mm")
+
+
+def _fit(draw, text, size, max_w, min_size=10):
+    """Pillow default font at the largest size from ``size`` down whose ``text`` fits ``max_w``."""
+    size = int(size)
+    while size > min_size:
+        font = ImageFont.load_default(size=size)
+        if draw.textlength(str(text), font=font) <= max_w:
+            return font
+        size -= 2
+    return ImageFont.load_default(size=min_size)
+
+
+def fitted(draw, point, text, size, max_w, color):
+    draw.text(point, str(text), font=_fit(draw, text, size, max_w), fill=color, anchor="mm")
 
 
 def _pil_arc_bounds(c, r):
@@ -134,50 +173,75 @@ def _draw_radial_shadow(tile, c):
             )
 
 
+def _face_canvas(name, background):
+    """Aspect-true canvas for a rectangular face; X(), Y() map the 512 px design grid onto it."""
+    w, h = strip_size(FACE_ASPECTS[name], STRIP_LONG_PX)
+    tile = Image.new("RGB", (w, h), background)
+    return tile, ImageDraw.Draw(tile), (lambda x: x * w / ART), (lambda y: y * h / ART), w, h
+
+
 def _draw_oil_pressure_strip(image, slot):
-    """Iconic AP 1565J #20 vertical edgewise Oil Pressure strip gauge (OIL PSI 0-120)."""
-    tile = Image.new("RGB", (ART, ART), (28, 30, 28))
-    draw = ImageDraw.Draw(tile)
+    """Iconic AP 1565J #20 vertical edgewise Oil Pressure strip gauge (OIL PSI 0-120).
+
+    Painted at the 21 x 51 mm face aspect: the 512 px design grid keeps its layout
+    fractions, while lettering is set at true proportions and fitted to the width.
+    """
+    tile, draw, X, Y, w, h = _face_canvas("OilPressure", (28, 30, 28))
+    k = h / ART  # pixel scale for strokes and type
     # Recessed yellow-cream backlit scale strip in the centre (authentic Smiths edgewise gauge)
-    draw.rounded_rectangle((36, 22, 476, 490), radius=16, fill=(38, 40, 36), outline=(140, 144, 134), width=6)
-    draw.rounded_rectangle((84, 86, 428, 420), radius=10, fill=(214, 206, 150), outline=(64, 62, 50), width=5)
+    draw.rounded_rectangle((X(36), Y(22), X(476), Y(490)), radius=int(16 * k), fill=(38, 40, 36),
+                           outline=(140, 144, 134), width=int(6 * k))
+    draw.rounded_rectangle((X(84), Y(86), X(428), Y(420)), radius=int(10 * k), fill=(214, 206, 150),
+                           outline=(64, 62, 50), width=int(5 * k))
     # Scale ticks 0 .. 120 PSI (bottom to top)
     for idx, val in enumerate((0, 20, 40, 60, 80, 100, 120)):
-        yy = 398 - idx * 48
-        draw.line((110, yy, 212, yy), fill=(26, 26, 22), width=6)
-        title(draw, (316, yy), str(val), 38, (26, 26, 22))
+        yy = Y(398 - idx * 48)
+        draw.line((X(110), yy, X(212), yy), fill=(26, 26, 22), width=int(6 * k))
+        fitted(draw, (X(316), yy), str(val), 38 * k, X(196), (26, 26, 22))
         if idx < 6:
-            draw.line((136, yy - 24, 198, yy - 24), fill=(72, 70, 56), width=3)
+            draw.line((X(136), yy - 24 * k, X(198), yy - 24 * k), fill=(72, 70, 56), width=int(3 * k))
     # Red low-pressure zone (0-40 PSI) along left rail
-    draw.rectangle((92, 302, 114, 412), fill=(184, 46, 36))
+    draw.rectangle((X(92), Y(302), X(114), Y(412)), fill=(184, 46, 36))
     # Horizontal pointer bar resting at ~75 PSI (operational cruise oil pressure)
-    py = 398 - int(75 / 120 * 288)
-    draw.polygon([(92, py - 10), (220, py), (92, py + 10)], fill=(20, 22, 20))
-    title(draw, (256, 54), "OIL", 40, (232, 228, 200))
-    title(draw, (256, 456), "P.S.I.", 38, (232, 228, 200))
-    paste(image, slot, tile)
+    py = Y(398 - int(75 / 120 * 288))
+    draw.polygon([(X(92), py - 10 * k), (X(220), py), (X(92), py + 10 * k)], fill=(20, 22, 20))
+    fitted(draw, (w / 2, Y(54)), "OIL", 40 * k, X(400), (232, 228, 200))
+    fitted(draw, (w / 2, Y(456)), "P.S.I.", 38 * k, X(400), (232, 228, 200))
+    paste(image, slot, letterbox_square(tile, (28, 30, 28)))
 
 
 def _draw_chassis_indicator(image, slot):
-    """Iconic AP 1565J #2 vertical black Undercarriage Indicator (UP red / DOWN green / CHASSIS)."""
-    tile = Image.new("RGB", (ART, ART), (30, 32, 30))
-    draw = ImageDraw.Draw(tile)
+    """Iconic AP 1565J #2 vertical black Undercarriage Indicator (UP red / DOWN green / CHASSIS).
+
+    Painted at the 40 x 62 mm face aspect. The UP/DOWN windows sit at the
+    `CHASSIS_LAMP_WINDOWS` fractions, where the builder mounts the live lamp quads.
+    """
+    tile, draw, X, Y, w, h = _face_canvas("ChassisIndicator", (30, 32, 30))
+    k = h / ART
     # Outer housing bevel frame
-    draw.rounded_rectangle((18, 18, 494, 494), radius=18, fill=(32, 34, 32), outline=(108, 112, 104), width=5)
-    # Upper recessed window: RED "UP"
-    draw.rounded_rectangle((62, 46, 450, 200), radius=12, fill=(58, 22, 20), outline=(92, 94, 88), width=5)
-    draw.rounded_rectangle((78, 60, 434, 186), radius=8, fill=(84, 26, 22), outline=(42, 16, 14), width=3)
-    title(draw, (256, 123), "UP", 78, (230, 92, 76))
+    draw.rounded_rectangle((X(18), Y(18), X(494), Y(494)), radius=int(18 * k), fill=(32, 34, 32),
+                           outline=(108, 112, 104), width=int(5 * k))
+    windows = {}
+    for lamp, (u0, u1, v0, v1) in CHASSIS_LAMP_WINDOWS.items():
+        windows[lamp] = (u0 * w, (1 - v1) * h, u1 * w, (1 - v0) * h)  # inner window, pixels
+    for lamp, frame_rgb, glass_rgb, edge_rgb, text, ink, size in (
+        ("GearLampUp", (58, 22, 20), (84, 26, 22), (42, 16, 14), "UP", (230, 92, 76), 78),
+        ("GearLampDown", (22, 62, 30), (30, 88, 40), (14, 38, 20), "DOWN", (118, 232, 128), 68),
+    ):
+        x0, y0, x1, y1 = windows[lamp]
+        pad = 14 * k
+        draw.rounded_rectangle((x0 - X(16), y0 - pad, x1 + X(16), y1 + pad), radius=int(12 * k),
+                               fill=frame_rgb, outline=(92, 94, 88), width=int(5 * k))
+        draw.rounded_rectangle((x0, y0, x1, y1), radius=int(8 * k), fill=glass_rgb, outline=edge_rgb,
+                               width=int(3 * k))
+        fitted(draw, ((x0 + x1) / 2, (y0 + y1) / 2), text, size * k, (x1 - x0) * .86, ink)
     # Middle mechanical shutter divider bar
-    draw.rectangle((48, 214, 464, 248), fill=(68, 72, 66), outline=(24, 26, 24), width=3)
-    draw.ellipse((238, 218, 274, 244), fill=(132, 136, 128), outline=(36, 38, 34), width=2)
-    # Lower recessed window: GREEN "DOWN"
-    draw.rounded_rectangle((62, 262, 450, 416), radius=12, fill=(22, 62, 30), outline=(92, 94, 88), width=5)
-    draw.rounded_rectangle((78, 276, 434, 402), radius=8, fill=(30, 88, 40), outline=(14, 38, 20), width=3)
-    title(draw, (256, 339), "DOWN", 68, (118, 232, 128))
+    draw.rectangle((X(48), Y(214), X(464), Y(248)), fill=(68, 72, 66), outline=(24, 26, 24), width=int(3 * k))
+    draw.ellipse((w / 2 - 18 * k, Y(218), w / 2 + 18 * k, Y(244)), fill=(132, 136, 128),
+                 outline=(36, 38, 34), width=int(2 * k))
     # Bottom etched stencil: CHASSIS
-    title(draw, (256, 456), "CHASSIS", 42, (224, 220, 196))
-    paste(image, slot, tile)
+    fitted(draw, (w / 2, Y(456)), "CHASSIS", 42 * k, X(420), (224, 220, 196))
+    paste(image, slot, letterbox_square(tile, (30, 32, 30)))
 
 
 def _draw_elev_trim_gauge(image, slot):
@@ -325,44 +389,76 @@ def paste(image, slot, tile):
 
 
 def placard(image, slot, key, lines):
+    """Air Ministry plate painted at its measured aspect (`PLACARD_ASPECTS`), letterboxed.
+
+    Landscape plates carry the two legend lines either side of a rule; the one portrait
+    plate (main fuel cock, 24 x 54 mm) stacks the words. Lettering is fitted to the plate
+    width so no plate is squashed or stretched on the panel.
+    """
     rng = random.Random(slot * 31 + 7)
-    # Brushed pale aluminium plate for the Supercharger switch sub-panel (AP 1565J #13/#15 & FOF photo)
+    aspect = PLACARD_ASPECTS.get(key, 1.0)
+    w, h = strip_size(aspect, STRIP_LONG_PX)
+    short = min(w, h)
+    # Brushed pale aluminium plate for the Supercharger switch sub-panel (AP 1565J #13/#15 & FOF photo);
+    # every other plate is brushed charcoal-black anodised / etched Air Ministry stock.
     is_alloy = (key == "Cooling")
-    if is_alloy:
-        tile = Image.new("RGB", (ART, ART), (176, 180, 172))
-        px = tile.load()
-        for y in range(ART):
-            streak = rng.randint(-6, 6)
-            for x in range(ART):
+    base = (176, 180, 172) if is_alloy else (32, 31, 28)
+    tile = Image.new("RGB", (w, h), base)
+    px = tile.load()
+    for y in range(h):
+        streak = rng.randint(-6, 6) if is_alloy else rng.randint(-2, 3)
+        for x in range(w):
+            if is_alloy:
                 n = rng.randint(-2, 2) + streak
                 px[x, y] = (max(120, min(220, 176 + n)), max(122, min(222, 180 + n)), max(116, min(216, 172 + n)))
-        draw = ImageDraw.Draw(tile)
-        draw.rounded_rectangle((14, 24, 498, 488), radius=20, width=6, outline=(72, 76, 70))
-        for rx, ry in ((42, 54), (470, 54), (42, 458), (470, 458)):
-            draw.ellipse((rx - 10, ry - 10, rx + 10, ry + 10), fill=(124, 128, 120), outline=(44, 46, 42), width=2)
-        title(draw, (256, 162), lines[0], 42, (24, 26, 24))
-        draw.line((74, 256, 438, 256), fill=(64, 66, 62), width=4)
-        title(draw, (256, 348), lines[1], 36, (34, 36, 34))
-        paste(image, slot, tile)
-        return
-
-    # Brushed charcoal-black anodised / etched brass Air Ministry data plate
-    tile = Image.new("RGB", (ART, ART), (32, 31, 28))
-    px = tile.load()
-    for y in range(ART):
-        streak = rng.randint(-2, 3)
-        for x in range(ART):
-            n = rng.randint(-1, 1) + streak
-            px[x, y] = (max(18, 32 + n), max(18, 31 + n), max(16, 28 + n))
+            else:
+                n = rng.randint(-1, 1) + streak
+                px[x, y] = (max(18, 32 + n), max(18, 31 + n), max(16, 28 + n))
     draw = ImageDraw.Draw(tile)
-    draw.rounded_rectangle((18, 32, 494, 480), radius=24, width=6, outline=(148, 140, 114))
-    draw.rounded_rectangle((30, 44, 482, 468), radius=18, width=2, outline=(92, 88, 72))
-    for rx, ry in ((46, 62), (466, 62), (46, 450), (466, 450)):
-        draw.ellipse((rx - 10, ry - 10, rx + 10, ry + 10), fill=(134, 130, 118), outline=(48, 46, 40), width=2)
-    title(draw, (256, 172), lines[0], 30 if len(lines[0]) > 20 else 44, (232, 226, 198))
-    draw.line((74, 256, 438, 256), fill=(104, 100, 84), width=3)
-    title(draw, (256, 342), lines[1], 32 if len(lines[1]) > 20 else 37, (204, 196, 168))
-    paste(image, slot, tile)
+    margin = .045 * short
+    rivet_r = .045 * short
+    border = (72, 76, 70) if is_alloy else (148, 140, 114)
+    draw.rounded_rectangle((margin, margin, w - margin, h - margin), radius=int(.09 * short),
+                           width=max(3, int(.026 * short)), outline=border)
+    if not is_alloy:
+        inner = margin + .03 * short
+        draw.rounded_rectangle((inner, inner, w - inner, h - inner), radius=int(.065 * short),
+                               width=max(2, int(.008 * short)), outline=(92, 88, 72))
+    ro = margin + 2.1 * rivet_r
+    for rx, ry in ((ro, ro), (w - ro, ro), (ro, h - ro), (w - ro, h - ro)):
+        draw.ellipse((rx - rivet_r, ry - rivet_r, rx + rivet_r, ry + rivet_r),
+                     fill=(124, 128, 120) if is_alloy else (134, 130, 118),
+                     outline=(44, 46, 42) if is_alloy else (48, 46, 40), width=max(1, int(.008 * short)))
+    ink1 = (24, 26, 24) if is_alloy else (232, 226, 198)
+    ink2 = (34, 36, 34) if is_alloy else (204, 196, 168)
+    rule = (64, 66, 62) if is_alloy else (104, 100, 84)
+    if aspect >= 1.0:
+        text_w = w - 2 * (ro + 1.6 * rivet_r)
+        captions = [t for t in lines[0].split("   ") if t.strip()]
+        if len(captions) > 1:
+            # Separate captions over side-by-side controls (booster coil / starter buttons).
+            col_w = text_w / len(captions)
+            for i, caption in enumerate(captions):
+                fitted(draw, (w / 2 - text_w / 2 + (i + .5) * col_w, .33 * h), caption.strip(), .30 * h,
+                       col_w * .92, ink1)
+        else:
+            fitted(draw, (w / 2, .33 * h), lines[0], .27 * h, text_w, ink1)
+        draw.line((ro + rivet_r, .52 * h, w - ro - rivet_r, .52 * h), fill=rule, width=max(2, int(.012 * h)))
+        fitted(draw, (w / 2, .71 * h), lines[1], .22 * h, text_w, ink2)
+    else:
+        words = lines[0].split()
+        marks = [t.strip() for t in lines[1].split("/") if t.strip()]
+        text_w = w - 2 * (margin + .05 * w)
+        top, bottom = ro + 1.6 * rivet_r, h - ro - 1.6 * rivet_r
+        rows = len(words) + len(marks) + 1
+        step = (bottom - top) / rows
+        for i, word in enumerate(words):
+            fitted(draw, (w / 2, top + (i + .5) * step), word, .62 * step, text_w, ink1)
+        rule_y = top + (len(words) + .5) * step
+        draw.line((margin + .1 * w, rule_y, w - margin - .1 * w, rule_y), fill=rule, width=max(2, int(.012 * w)))
+        for i, mark in enumerate(marks):
+            fitted(draw, (w / 2, top + (len(words) + 1 + i + .5) * step), mark, .66 * step, text_w, ink2)
+    paste(image, slot, letterbox_square(tile, base))
 
 
 if __name__ == "__main__":

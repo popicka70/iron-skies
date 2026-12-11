@@ -53,6 +53,17 @@ if not _GEN_MAPS_MODE:
         unregistered_atlas_objects,
     )
     from build_spitfire_cockpit import bake_contact_ao  # noqa: E402
+    from build_bf109_cockpit import (  # noqa: E402
+        corrugated_hose,
+        padded_roll,
+    )
+    from build_me262_cockpit import (  # noqa: E402
+        TIER2_BEZEL_CODE,
+        hinged_sun_filter,
+        node_gusset,
+        rivet_polyline,
+        tier2_instrument,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -1053,39 +1064,8 @@ class Bf110ShowcaseCockpit:
         tile: str | None = None,
         flange_mat: str = "frame",
     ):
-        tile_key = tile or name
-        self.box(f"{name} flange", (x, y + .003, z), (r * 2.08, .010, r * 2.08),
-                 flange_mat, min(.006, r * .16))
-        profile = [
-            (1.11, .004), (1.11, -.005), (1.07, -.0095), (1.03, -.013),
-            (0.99, -.014), (.91, -.0095), (.87, -.003),
-        ]
-        n = 28
-        verts = [(x + vx, yy, z + vz) for rr, off in profile for vx, yy, vz in self.circle(rr * r, y + off, n)]
-        obj = self.mesh(
-            f"{name} bezel",
-            verts,
-            [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j)
-             for i in range(len(profile) - 1) for j in range(n)],
-            "black",
-            True,
-        )
-        obj.data.materials.append(self.mat["steel"])
-        for poly in list(obj.data.polygons)[2 * n:3 * n]:
-            poly.material_index = 1
-        self.face(f"{name} dial", (x, y - .004, z), .94 * r, tile_key)
-        self.covers.append(self.face(f"{name} glass", (x, y - .015, z), .89 * r))
-        for dx in (-.79, .79):
-            for dz in (-.78, .78):
-                self.screw((x + dx * r, y - .004, z + dz * r), .0019)
-        if action == "horizon":
-            self.live.append(self.face("HorizonBall", (x, y - .008, z), .79 * r))
-        elif action == "card":
-            self.live.append(self.face("DirectionCard", (x, y - .008, z), .78 * r, "Compass"))
-            self.box("Lubber index", (x, y - .012, z + r * .68), (.0022, .003, .009), "ink", .0004)
-        elif action:
-            self.needle("Needle" + name, (x, y - .010, z), .88 * r)
-            self.disk("Pointer boss", (x, y - .012, z), .0034, .0022, "black", 14)
+        tier2_instrument(self, name, x, y, z, r, action, tile, flange_mat, .94,
+                         TIER2_BEZEL_CODE.get(name), flange_frac=2.08, screw_r=.0020)
 
     def _assign_cubic_uvs(self, obj: bpy.types.Object) -> None:
         mesh = obj.data
@@ -1236,7 +1216,10 @@ def build_cabin(c: Bf110ShowcaseCockpit, ext: dict) -> None:
         inset = 0.018
         pts = [(0.0, y, FLOOR_Z - 0.04)]
         for z in z_levels:
-            ox = fuselage_outer_x(y, z, air_bvh)
+            # The 2026-12-10 exterior has a sill ledge: the skin half-width drops by >20 mm
+            # within a few mm of z below the canopy rail. Sample a +-15 mm window and keep
+            # the narrowest so the 6 mm solidified shell never crosses the ledge.
+            ox = min(fuselage_outer_x(y, z + dz, air_bvh) for dz in (-0.015, -0.0075, 0.0, 0.0075))
             x_lim = min(ox - inset, sx - 0.014 if z >= z_top - 0.02 else ox - inset)
             pts.append(_clamp_inside_skin(max(0.14, x_lim), y, z, air_bvh, margin=inset))
         return pts
@@ -1570,6 +1553,32 @@ def build_canopy(c: Bf110ShowcaseCockpit, ext: dict) -> None:
     ]
     seal_prof = [(-0.0022, 0.000), (0.0022, 0.000), (0.0022, 0.0036), (-0.0022, 0.0036)]
 
+    def _rounded_bends(pts, frac=0.32, seg=6, step=0.045):
+        """Flat-pane hoop with pressed, rounded bends: each interior corner becomes a quadratic
+        Bezier fillet (inside the polygon, so inside the glazing); straights are subdivided."""
+        vecs = [Vector(p) for p in pts]
+        corners = [vecs[0]]
+        for i in range(1, len(vecs) - 1):
+            a, v, b = vecs[i - 1], vecs[i], vecs[i + 1]
+            p1, p2 = v + (a - v) * frac, v + (b - v) * frac
+            corners.append((p1, v, p2))
+        corners.append(vecs[-1])
+        out = [vecs[0]]
+        prev = vecs[0]
+        for item in corners[1:]:
+            start = item[0] if isinstance(item, tuple) else item
+            n = max(1, math.ceil((start - prev).length / step))
+            out.extend(prev.lerp(start, k / n) for k in range(1, n + 1))
+            if isinstance(item, tuple):
+                p1, v, p2 = item
+                for k in range(1, seg + 1):
+                    t = k / seg
+                    out.append(p1 * (1 - t) ** 2 + v * 2 * t * (1 - t) + p2 * t * t)
+                prev = p2
+            else:
+                prev = item
+        return [tuple(q) for q in out]
+
     def _subdivide_poly(pts, step=0.06):
         out = []
         vecs = [Vector(p) for p in pts]
@@ -1592,11 +1601,21 @@ def build_canopy(c: Bf110ShowcaseCockpit, ext: dict) -> None:
         ("Inner AftPartitionBow", len(rings) - 1, bow_prof),
     ]
     for name, idx, prof in bow_specs:
-        bow_pts = _subdivide_poly(rings[idx], step=0.055)
+        # IL-2 Pillar 1: rounded pressed bends (~50 stations) instead of 10 sharp chord kinks.
+        bow_pts = _rounded_bends(rings[idx])
         cy = rings[idx][0][1]
         ctr = Vector((0.0, cy, 0.56))
         c.swept_section(name, bow_pts, prof, lambda p, cc=ctr: (cc - p).normalized(),
                         "frame", split_deg=26.0, flange_mat="flange", flange_edges=(4, 5, 6, 7))
+        depth = .0195 if prof is bow_prof else .0195 * .82
+        rivet_polyline(c, f"Greenhouse {name[6:]} rivet", bow_pts, lambda p, cc=ctr: (cc - p).normalized(), depth, every=3,
+                       radius=.0016, skip_ends=2)
+        if 0 < idx < len(rings) - 1:  # not on the foot or the aft partition bow (hull seams)
+            for j_node in (3, 7):
+                gp = Vector(rings[idx][j_node])
+                gn = (ctr - gp).normalized()
+                along = Vector(rings[idx][j_node + 1]) - Vector(rings[idx][j_node - 1])
+                node_gusset(c, f"Greenhouse {name[6:]} node gusset", gp + gn * (depth + .0004), gn, along, .030)
         shadows.append(c.tube(f"Canopy shadow {idx}", bow_pts, .0065, "frame", 2))
         if idx in (ws_top_idx, min(ws_top_idx + 2, len(rings) - 2), min(ws_top_idx + 5, len(rings) - 2)):
             seal_pts = [tuple(Vector(p) + (ctr - Vector(p)).normalized() * 0.005) for p in bow_pts]
@@ -1622,6 +1641,10 @@ def build_canopy(c: Bf110ShowcaseCockpit, ext: dict) -> None:
             path_pts = _subdivide_poly([ring[j_idx] for ring in seg_rings], step=0.07)
             c.swept_section(seg_name, path_pts, rail_prof, lambda _p, d=in_dir: d,
                             "frame", split_deg=26.0, flange_mat="flange", flange_edges=(3, 4, 5, 6))
+            if j_idx in (3, 7):  # roof corners; the sill rails sit on the sill fairing skirt
+                rivet_polyline(c, f"Greenhouse {seg_name[6:]} rivet",
+                               _subdivide_poly([ring[j_idx] for ring in seg_rings], step=0.035),
+                               lambda _p, d=in_dir: d, .017, every=2, radius=.0015, skip_ends=1)
             shadows.append(c.tube(f"Canopy shadow {seg_name}", path_pts, .0065, "frame", 2))
 
     # Sleek hinged Bf 110 canopy locking latches tucked snug along roof corner rails (clear of sightline)
@@ -1705,7 +1728,8 @@ def build_panel(c: Bf110ShowcaseCockpit, ext: dict) -> None:
           "panel", .004, rotation=(math.radians(-14.0), 0, 0))
     # Rolled dark leather glare-shield brow hugging upper crown (strictly inside canopy glass above z=0.79)
     brow_pts = [(-0.172, 0.794), (-0.095, 0.800), (0.0, 0.804), (0.095, 0.800), (0.172, 0.794)]
-    c.tube("Glare shield leather brow", [(x, PANEL_Y - .009, z + .004) for x, z in brow_pts], .0095, "leather", 4)
+    padded_roll(c, "Glare shield leather brow", [(x, PANEL_Y - .009, z - .004) for x, z in brow_pts],
+                .0100, .0080, lambda p: (0.0, -.35, 1.0))
 
     # Panel support gussets tying main board solidly to sidewalls (cleanly behind panel face)
     for sx in (-0.308, 0.308):
@@ -1728,10 +1752,10 @@ def build_panel(c: Bf110ShowcaseCockpit, ext: dict) -> None:
     # Top row: Fahrtmesser (-0.170), Wendehorizont (-0.088), Variometer (-0.006)
     # Bottom row: Höhenmesser (-0.170), Führer-Tochterkompaß (-0.088), Wendezeiger (-0.006)
     blind_dials = (
-        ("Airspeed", -0.170, 0.722, 0.034, "needle", "oxide"),
+        ("Airspeed", -0.170, 0.722, 0.034, "needle", "black"),
         ("Horizon", -0.088, 0.724, 0.038, "horizon", "frame"),
         ("Climb", -0.006, 0.722, 0.032, "needle", "frame"),
-        ("Altitude", -0.170, 0.624, 0.034, None, "oxide"),
+        ("Altitude", -0.170, 0.624, 0.034, None, "black"),
         ("Direction", -0.088, 0.624, 0.036, "card", "frame"),
         ("TurnSlip", -0.006, 0.624, 0.032, None, "frame"),
     )
@@ -1754,8 +1778,8 @@ def build_panel(c: Bf110ShowcaseCockpit, ext: dict) -> None:
     engine_dials = (
         ("RpmLeft", 0.084, 0.736, 0.031, "needle", "RpmLeft", "frame"),
         ("RpmRight", 0.156, 0.736, 0.031, "needle", "RpmRight", "frame"),
-        ("BoostLeft", 0.084, 0.664, 0.031, "needle", "BoostLeft", "oxide"),
-        ("BoostRight", 0.156, 0.664, 0.031, "needle", "BoostRight", "oxide"),
+        ("BoostLeft", 0.084, 0.664, 0.031, "needle", "BoostLeft", "black"),
+        ("BoostRight", 0.156, 0.664, 0.031, "needle", "BoostRight", "black"),
         ("CoolantLeft", 0.084, 0.592, 0.028, "needle", "CoolantLeft", "frame"),
         ("CoolantRight", 0.156, 0.592, 0.028, "needle", "CoolantRight", "frame"),
         ("OilTempLeft", 0.084, 0.524, 0.026, "needle", "OilTempLeft", "frame"),
@@ -1839,7 +1863,9 @@ def build_panel(c: Bf110ShowcaseCockpit, ext: dict) -> None:
     for rz in (0.836, 0.848, 0.860):
         c.box("Revi 16B cooling fin", (sx, sy, rz), (.078, .062, .0034), "frame", .0008)
     c.placard_front("Sight", sx, sy - 0.044, 0.844, 0.058, 0.020)
-    c.box("Revi forehead crash pad", (sx, sy - 0.042, 0.869), (.078, .020, .018), "leather", .006, smooth=True)
+    padded_roll(c, "Revi forehead crash pad", [(sx - .038, sy - .042, 0.861), (sx, sy - .044, 0.861),
+                                               (sx + .038, sy - .042, 0.861)],
+                .0090, .0085, lambda p: (0.0, -.25, 1.0), stitch_pitch=.009, per_seg=8)
     c.disk("Revi dimmer knob", (-0.041, sy, 0.848), .0095, .010, "brass", 16, (1, 0, 0))
     c.disk("Revi range drum", (0.041, sy, 0.848), .0095, .010, "steel", 16, (1, 0, 0))
     coil_pts = [
@@ -1887,10 +1913,8 @@ def build_panel(c: Bf110ShowcaseCockpit, ext: dict) -> None:
         (sx - 0.038, sy + 0.023, sz + 0.031), (sx + 0.038, sy + 0.023, sz + 0.031),
         (sx + 0.038, sy + 0.050, sz + 0.022), (sx - 0.038, sy + 0.050, sz + 0.022),
     ]
-    c.mesh("Revi sun filter glass", sf_pts, [(0, 1, 2, 3)], "sun_filter", smooth=False)
-    for a, b in ((sf_pts[0], sf_pts[3]), (sf_pts[1], sf_pts[2]), (sf_pts[2], sf_pts[3])):
-        c.strip("Revi sun filter frame", a, b, .0034, .0034, "frame")
-    c.rod("Revi sun filter hinge", reflector[3], reflector[2], .0024, "steel", 10)
+    fold = Vector(sf_pts[3]) - Vector(sf_pts[0])
+    hinged_sun_filter(c, "Revi sun filter", sf_pts[0], sf_pts[1], fold, fold.length)
 
 
 # ---------------------------------------------------------------------------
@@ -2042,13 +2066,13 @@ def build_consoles(c: Bf110ShowcaseCockpit, ext: dict) -> None:
     c.atlas_objects.add(oxy_face)
     c.disk("Oxygen flow blinker", (0.292, 1.078, 0.490), .012, .008, "brass", 18, (1, 0, 0))
     c.disk("Oxygen shutoff wheel", (0.288, 1.078, 0.452), .016, .011, "blue", 20, (1, 0, 0))
-    c.tube("Corrugated oxygen hose", [
+    corrugated_hose(c, "Corrugated oxygen hose", [
         (0.312, 1.066, 0.426),
         (0.292, 1.015, 0.410),
         (0.280, 0.935, 0.422),
         (0.288, 0.855, 0.458),
         (0.342, 0.780, 0.502),
-    ], .0095, "rubber", 4)
+    ], .0095)
     c.box("Oxygen hose clip", (0.380, 0.780, 0.502), (.076, .022, .024), "frame", .003)
 
 

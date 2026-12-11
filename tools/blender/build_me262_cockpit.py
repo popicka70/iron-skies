@@ -54,6 +54,160 @@ if not _GEN_MAPS_MODE:
         unregistered_atlas_objects,
     )
     from build_spitfire_cockpit import bake_contact_ao  # noqa: E402
+    from build_bf109_cockpit import (  # noqa: E402
+        _frame,
+        bezel_code_ring,
+        cable_loom,
+        corrugated_hose,
+        lathe,
+        padded_roll,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Phase 3 Tier 2 polish helpers (IL-2 reference study; Me 262, Ar 234, Mosquito,
+# Bf 110). The other three Tier 2 builders import them from here. They build on
+# the Axis Tier 1 helpers in build_bf109_cockpit.py and take the builder context
+# `c` (mesh(), box(), face(), screw(), rivet(), needle(), mat, covers, live).
+# ---------------------------------------------------------------------------
+
+# Luftwaffe instrument colour code on the bezel face: yellow Kraftstoff, brown
+# Schmierstoff, red engine/thrust (Drehzahl, Abgastemperatur, Schubdüse, Ladedruck),
+# blue Sauerstoff, green Kühlstoff. Blind-flying instruments stay matte black.
+TIER2_BEZEL_CODE: dict[str, str] = {
+    "RpmLeft": "red", "RpmRight": "red", "Rpm": "red", "RpmL": "red", "RpmR": "red",
+    "GasTempLeft": "red", "GasTempRight": "red", "NozzlePos": "red",
+    "Boost": "red", "BoostL": "red", "BoostR": "red", "BoostLeft": "red", "BoostRight": "red",
+    "FuelPressure": "yellow", "FuelPressureL": "yellow", "FuelPressureR": "yellow",
+    "FuelFront": "yellow", "FuelRear": "yellow", "Fuel": "yellow", "FuelContents": "yellow",
+    "FuelLeft": "yellow", "FuelRight": "yellow",
+    "OilPressure": "oxide", "OilTemp": "oxide", "OilTempL": "oxide", "OilTempR": "oxide",
+    "OilPressureL": "oxide", "OilPressureR": "oxide", "OilTempLeft": "oxide", "OilTempRight": "oxide",
+    "OilPressureLeft": "oxide", "OilPressureRight": "oxide", "FuelPressureLeft": "yellow", "FuelPressureRight": "yellow",
+    "Coolant": "green", "CoolantL": "green", "CoolantR": "green",
+    "CoolantLeft": "green", "CoolantRight": "green",
+    "Oxygen": "blue", "OxygenFlow": "blue",
+}
+
+# Recessed 9-step lathe bezel (back flange, rounded shoulder, flat face band, crest,
+# chamfered inner lip): the dial sits 10.5 mm behind the crest (IL-2 study Pillar 2).
+RECESSED_BEZEL = [
+    (1.14, .004), (1.14, -.004), (1.11, -.0095), (1.075, -.0128),
+    (1.00, -.0140), (.965, -.0145), (.925, -.0112), (.905, -.0060), (.89, -.002),
+]
+
+
+def tier2_instrument(c, name: str, x: float, y: float, z: float, r: float, action: str | None,
+                     tile: str | None, flange_mat: str, dial_frac: float, code: str | None = None,
+                     flange_frac: float = 2.08, screw_r: float = .0021):
+    """Panel instrument with a recessed lathe bezel, colour band and visible corner screws.
+
+    Dial, cover glass, needle and live-node positions are the builders' originals, so the
+    `FighterCockpit` bindings and the needle spin axes are unchanged.
+    """
+    tile_key = tile or name
+    c.box(f"{name} flange", (x, y + .003, z), (r * flange_frac, .010, r * flange_frac),
+          flange_mat, min(.006, r * .16))
+    n = 48
+    prof = RECESSED_BEZEL
+    verts = [(x + vx, yy, z + vz) for rr, off in prof for vx, yy, vz in c.circle(rr * r, y + off, n)]
+    obj = c.mesh(
+        f"{name} bezel", verts,
+        [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j)
+         for i in range(len(prof) - 1) for j in range(n)],
+        "black", True, split_deg=50.0,
+    )
+    obj.data.materials.append(c.mat["steel"])
+    # Worn bright edge on the crest and the chamfered inner lip only.
+    for poly in list(obj.data.polygons)[5 * n:7 * n]:
+        poly.material_index = 1
+    if code is not None and code in c.mat:
+        bezel_code_ring(c, name, x, y - .0134, z, r, code)
+    c.face(f"{name} dial", (x, y - .004, z), dial_frac * r, tile_key)
+    c.covers.append(c.face(f"{name} glass", (x, y - .0155, z), (dial_frac - .05) * r))
+    # 4 slotted mounting screws in the square flange corners, clear of the bezel.
+    k = .87 if flange_frac >= 2.0 else .84
+    for dx in (-k, k):
+        for dz in (-k, k):
+            c.screw((x + dx * r, y - .0036, z + dz * r), screw_r)
+    if action == "horizon":
+        c.live.append(c.face("HorizonBall", (x, y - .008, z), .79 * r))
+    elif action == "card":
+        c.live.append(c.face("DirectionCard", (x, y - .008, z), .78 * r, "Compass"))
+        c.box("Lubber index", (x, y - .012, z + r * .68), (.0022, .003, .009), "ink", .0004)
+    elif action:
+        c.needle("Needle" + name, (x, y - .010, z), .88 * r)
+        c.disk("Pointer boss", (x, y - .012, z), .0036, .0022, "black", 14)
+
+
+def dome_rivet(c, name: str, p, normal, radius: float = .0019, mat_key: str = "zinc"):
+    """Domed rivet head (same 3-ring dome as the builders' rivet(); works on every Tier 2 class)."""
+    axis = Vector(normal).normalized()
+    u = axis.cross(Vector((0, 1, 0)) if abs(axis.y) < .9 else Vector((1, 0, 0))).normalized()
+    v = axis.cross(u)
+    rings = [(1.0, 0.0), (.78, .35), (.32, .52)]
+    n = 8
+    verts = [Vector(p) + radius * (h * axis + rr * (math.cos(a) * u + math.sin(a) * v))
+             for rr, h in rings for a in (math.tau * i / n for i in range(n))]
+    faces = [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j)
+             for i in range(len(rings) - 1) for j in range(n)] + [tuple((len(rings) - 1) * n + i for i in range(n))]
+    return c.mesh(name, verts, faces, mat_key, smooth=True)
+
+
+def rivet_polyline(c, name: str, pts, normal_fn, lift: float, every: int = 2, radius: float = .0019,
+                   mat_key: str = "zinc", skip_ends: int = 1):
+    """Domed rivets along a frame's inner face: every `every`-th point, lifted along normal_fn(p)."""
+    pts = [Vector(q) for q in pts]
+    for i in range(skip_ends, len(pts) - skip_ends, every):
+        nrm = Vector(normal_fn(pts[i])).normalized()
+        dome_rivet(c, name, tuple(pts[i] + nrm * lift), tuple(nrm), radius, mat_key)
+
+
+def node_gusset(c, name: str, p, normal, along, size: float = .030, thick: float = .0016,
+                mat_key: str = "frame", rivet_mat: str = "zinc"):
+    """Rounded-square corner gusset (doubler) where a bow meets a rail, with 4 domed rivets."""
+    nrm = Vector(normal).normalized()
+    t = Vector(along) - nrm * Vector(along).dot(nrm)
+    t = t.normalized() if t.length_squared > 1e-10 else _frame(nrm)[1]
+    b = nrm.cross(t).normalized()
+    o = Vector(p)
+    m = 24
+    outline = []
+    for i in range(m):
+        a = math.tau * (i + .5) / m
+        ca, sa = math.cos(a), math.sin(a)
+        outline.append((size * .5 * math.copysign(abs(ca) ** .45, ca), size * .5 * math.copysign(abs(sa) ** .45, sa)))
+    verts = [tuple(o + t * u + b * v + nrm * h) for h in (0.0, thick) for u, v in outline]
+    faces = [tuple(range(m - 1, -1, -1)), tuple(range(m, 2 * m))]
+    faces += [(i, (i + 1) % m, m + (i + 1) % m, m + i) for i in range(m)]
+    c.mesh(name, verts, faces, mat_key, smooth=False)
+    for su in (-.30, .30):
+        for sv in (-.30, .30):
+            dome_rivet(c, f"{name} rivet", tuple(o + t * su * size + b * sv * size + nrm * thick), tuple(nrm),
+                       .0017, rivet_mat)
+
+
+def hinged_sun_filter(c, name: str, hinge_a, hinge_b, fold_dir, depth: float, frame_mat: str = "frame",
+                      glass_mat: str = "sun_filter"):
+    """Revi sun filter folded almost flat: thin tinted glass, ~2.3 mm frame, 3-knuckle hinge."""
+    a, b = Vector(hinge_a), Vector(hinge_b)
+    d = Vector(fold_dir).normalized() * depth
+    pts = [a, b, b + d, a + d]
+    c.mesh(f"{name} glass", [tuple(q) for q in pts], [(0, 1, 2, 3)], glass_mat, smooth=False)
+    for p0, p1 in ((pts[1], pts[2]), (pts[2], pts[3]), (pts[3], pts[0])):
+        c.strip(f"{name} frame", tuple(p0), tuple(p1), .0023, .0023, frame_mat)
+    span = b - a
+    for k in (.08, .5, .92):
+        mid = a + span * k
+        c.rod(f"{name} hinge knuckle", tuple(mid - span.normalized() * .006), tuple(mid + span.normalized() * .006),
+              .0018, "steel", 10)
+
+
+def yellow_mushroom_knob(c, name: str, top, axis, r: float = .016, mat_key: str = "yellow"):
+    """Ar 234 / Me 262 throttle grip: wide domed mushroom cap on a short neck (lathe, closed)."""
+    prof = [(r * .30, -r * 1.25), (r * .42, -r * 1.25), (r * .46, -r * .72), (r * .98, -r * .58),
+            (r, -r * .36), (r * .90, -r * .08), (r * .62, r * .10), (r * .30, r * .16)]
+    return lathe(c, name, top, axis, prof, mat_key, 28)
 
 
 # ---------------------------------------------------------------------------
@@ -937,39 +1091,8 @@ class Me262ShowcaseCockpit:
 
     def instrument(self, name: str, x: float, y: float, z: float, r: float, action: str | None = None,
                    tile: str | None = None, flange_mat: str = "frame"):
-        tile_key = tile or name
-        self.box(f"{name} flange", (x, y + .003, z), (r * 2.10, .010, r * 2.10),
-                 flange_mat, min(.007, r * .18))
-        profile = [
-            (1.12, .004), (1.12, -.005), (1.08, -.010), (1.04, -.013),
-            (1.00, -.014), (.92, -.0095), (.88, -.003),
-        ]
-        n = 30
-        verts = [(x + vx, yy, z + vz) for rr, off in profile for vx, yy, vz in self.circle(rr * r, y + off, n)]
-        obj = self.mesh(
-            f"{name} bezel",
-            verts,
-            [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j)
-             for i in range(len(profile) - 1) for j in range(n)],
-            "black",
-            True,
-        )
-        obj.data.materials.append(self.mat["steel"])
-        for poly in list(obj.data.polygons)[2 * n:3 * n]:
-            poly.material_index = 1
-        self.face(f"{name} dial", (x, y - .004, z), .95 * r, tile_key)
-        self.covers.append(self.face(f"{name} glass", (x, y - .015, z), .90 * r))
-        for dx in (-.79, .79):
-            for dz in (-.78, .78):
-                self.screw((x + dx * r, y - .004, z + dz * r), .0021)
-        if action == "horizon":
-            self.live.append(self.face("HorizonBall", (x, y - .008, z), .79 * r))
-        elif action == "card":
-            self.live.append(self.face("DirectionCard", (x, y - .008, z), .78 * r, "Compass"))
-            self.box("Lubber index", (x, y - .012, z + r * .68), (.0022, .003, .009), "ink", .0004)
-        elif action:
-            self.needle("Needle" + name, (x, y - .010, z), .88 * r)
-            self.disk("Pointer boss", (x, y - .012, z), .0036, .0022, "black", 14)
+        tier2_instrument(self, name, x, y, z, r, action, tile, flange_mat, .95,
+                         TIER2_BEZEL_CODE.get(name), flange_frac=2.10)
 
     def _assign_cubic_uvs(self, obj: bpy.types.Object) -> None:
         mesh = obj.data
@@ -1444,6 +1567,8 @@ def build_canopy(c: Me262ShowcaseCockpit, ext: dict) -> None:
                         post_pts, post_prof,
                         lambda _p, d=post_in: d, "frame", split_deg=24.0,
                         flange_mat="flange", flange_edges=(3, 4, 5, 6))
+        rivet_polyline(c, "Windscreen post rivet", post_pts, lambda _p, d=post_in: d, .019, every=1,
+                       radius=.0016, skip_ends=1)
 
         # Copper windscreen defrost hot-air tubes along inner windscreen base
         c.tube("Windscreen defrost tube", [
@@ -1484,6 +1609,10 @@ def build_canopy(c: Me262ShowcaseCockpit, ext: dict) -> None:
             p = Vector(bow[idx])
             in_n = (ctr - p).normalized()
             c.screw(tuple(p + in_n * .021), .0028, tuple(in_n))
+        # Domed rivet rows along the inner flange between the screws (IL-2 riveted bows).
+        lift = .0225 if prof is bow_prof else .0225 * .78
+        rivet_polyline(c, f"{name} rivet", bow, lambda p, cc=ctr: (cc - p).normalized(), lift, every=3,
+                       radius=.0017, skip_ends=3)
 
     # Swept canopy sill rails (Inner SillL / Inner SillR) with smooth analytic curve
     # so the extrusion stays razor-straight along both cockpit and aft teardrop canopy.
@@ -1562,7 +1691,9 @@ def build_panel(c: Me262ShowcaseCockpit, ext: dict) -> None:
 
     # Rolled leather/rubber glare brow along top of panel + anti-glare coaming lip
     brow = panel_outline[3:10]
-    c.tube("Rolled coaming brow", [(x * .985, panel_y - .010, z + .004) for x, z in brow], .010, "leather", 4)
+    # Stitched, welted leather coaming roll (IL-2 Pillar 1) instead of a plain 10 mm tube.
+    padded_roll(c, "Rolled coaming brow", [(x * .985, panel_y - .010, z - .004) for x, z in brow],
+                .0105, .0085, lambda p: (0.0, -.35, 1.0))
     # Recessed panel attachment angles & bolts
     for sx in (-.325, .325):
         for sz in (.210, .355):
@@ -1582,10 +1713,10 @@ def build_panel(c: Me262ShowcaseCockpit, ext: dict) -> None:
 
     # Left / Center Flight Instruments (on Blind-Flying sub-panel)
     flight_instruments = (
-        ("Airspeed", -.212, .498, .038, "needle", "oxide"),
+        ("Airspeed", -.212, .498, .038, "needle", "black"),
         ("Horizon", -.112, .500, .044, "horizon", "frame"),
         ("Climb", -.012, .496, .036, "needle", "frame"),
-        ("Altitude", -.212, .402, .038, None, "oxide"),
+        ("Altitude", -.212, .402, .038, None, "black"),
         ("Direction", -.112, .402, .040, "card", "frame"),
         ("Homing", -.012, .402, .032, None, "frame"),
     )
@@ -1603,8 +1734,8 @@ def build_panel(c: Me262ShowcaseCockpit, ext: dict) -> None:
 
     # Starboard Twin Jumo 004B Engine & Fuel Instrument Bank (on main panel)
     engine_instruments = (
-        ("RpmLeft", .112, .506, .038, "needle", "RpmLeft", "oxide"),
-        ("RpmRight", .212, .506, .038, "needle", "RpmRight", "oxide"),
+        ("RpmLeft", .112, .506, .038, "needle", "RpmLeft", "black"),
+        ("RpmRight", .212, .506, .038, "needle", "RpmRight", "black"),
         ("GasTempLeft", .112, .418, .032, "needle", "GasTempLeft", "frame"),
         ("GasTempRight", .212, .418, .032, "needle", "GasTempRight", "frame"),
         ("FuelPressureL", .112, .340, .026, None, "FuelPressure", "frame"),
@@ -1688,7 +1819,8 @@ def build_panel(c: Me262ShowcaseCockpit, ext: dict) -> None:
     # Clear vertical separation between forehead crash pad (z=0.696) and REVI 16 B placard (z=0.664)
     # Note: housing rotated -12 deg about X tilts rear face top toward +Y, matching tilt_deg=+12.0 on placard_front.
     c.placard_front("Sight", 0.0, -.167, .664, .062, .024, tilt_deg=12.0)
-    c.box("Revi forehead crash pad", (0.0, -.156, .696), (.082, .020, .020), "leather", .007, smooth=True)
+    padded_roll(c, "Revi forehead crash pad", [(-.041, -.156, .687), (0.0, -.158, .687), (.041, -.156, .687)],
+                .0095, .0090, lambda p: (0.0, -.25, 1.0), stitch_pitch=.009, per_seg=8)
     c.disk("Revi brightness rheostat", (-.042, -.115, .668), .0095, .010, "brass", 16, (1, 0, 0))
     c.disk("Revi range drum", (.042, -.115, .668), .0095, .010, "steel", 16, (1, 0, 0))
     coil_pts = [
@@ -1719,14 +1851,8 @@ def build_panel(c: Me262ShowcaseCockpit, ext: dict) -> None:
         c.disk("Revi clamp thumbscrew", (px + side * .005, -.122, .746), .0050, .006, "steel", 12, (1, 0, 0))
 
     # Compact hinged dark tinted sun filter folded cleanly forward-flat below windscreen bow
-    sf_pts = [
-        (-.044, -.099, .778), (.044, -.099, .778),
-        (.044, -.074, .768), (-.044, -.074, .768),
-    ]
-    c.mesh("Revi sun filter glass", sf_pts, [(0, 1, 2, 3)], "sun_filter", smooth=False)
-    for a, b in ((sf_pts[0], sf_pts[3]), (sf_pts[1], sf_pts[2]), (sf_pts[2], sf_pts[3])):
-        c.strip("Revi sun filter frame", a, b, .0038, .0038, "frame")
-    c.rod("Revi sun filter hinge", (-.052, -.100, .778), (.052, -.100, .778), .0026, "steel", 10)
+    # Slim (2.3 mm) frame and a 3-knuckle hinge: the filter reads as a sliver, not a slab.
+    hinged_sun_filter(c, "Revi sun filter", (-.044, -.099, .778), (.044, -.099, .778), (0.0, .025, -.010), .0269)
 
 
 # ---------------------------------------------------------------------------
@@ -1898,14 +2024,13 @@ def build_consoles(c: Me262ShowcaseCockpit, ext: dict) -> None:
         (.312, -.555, .310), (.295, -.585, .282), (.292, -.640, .248),
         (.295, -.710, .258), (.285, -.765, .305),
     ]
-    c.tube("Oxygen corrugated breathing hose", hose_pts, .0105, "rubber", 4)
-    for k in range(14):
-        t = k / 13.0
-        seg = min(len(hose_pts) - 2, int(t * (len(hose_pts) - 1)))
-        lt = t * (len(hose_pts) - 1) - seg
-        p0, p1 = Vector(hose_pts[seg]), Vector(hose_pts[seg + 1])
-        pm = p0.lerp(p1, lt)
-        c.disk("Oxygen hose corrugation", tuple(pm), .0122, .0045, "rubber", 14, tuple(p1 - p0))
+    corrugated_hose(c, "Oxygen corrugated breathing hose", hose_pts, .0105)
+
+    # Clipped multi-strand looms along the inboard console faces (IL-2 Pillar 4).
+    for side in (-1, 1):
+        cable_loom(c, f"{'Port' if side < 0 else 'Starboard'} console loom",
+                   [(side * .2585, -.70, .168), (side * .2585, -.45, .172), (side * .2585, -.20, .170),
+                    (side * .2585, -.04, .166)], strands=4, r=.0021)
 
     # 4. FuG 16ZY Radio Tuning Head (y = -0.63 .. -0.75)
     c.box("FuG 16ZY radio chassis", (.340, -.685, .298), (.118, .128, .038), "black", .008)

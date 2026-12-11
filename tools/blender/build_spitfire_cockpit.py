@@ -23,8 +23,9 @@ from aircraft_common import (
     box, cylinder, cylinder_between, export_glb, image_material, join_cockpit_meshes,
     material, mesh_object, new_collection, reset_scene, tube_from_points,
 )
-from spitfire_dial_atlas import CELL, COLS, SIZE, SLOTS
-from cockpit_card_audit import audit_cards, pilot_eye_blender
+from spitfire_dial_atlas import (CELL, CHASSIS_LAMP_WINDOWS, COLS, FACE_ASPECTS, PLACARD_ASPECTS, SIZE,
+                                 SLOTS)
+from cockpit_card_audit import audit_cards, create_card, pilot_eye_blender, placard_band
 
 
 def _exterior_bvh(names: tuple[str, ...], exterior_path: Path) -> BVHTree:
@@ -299,6 +300,17 @@ def build(atlas: str, output: Path, exterior: Path):
         return (((slot % COLS) * CELL + 2 + tile * u) / SIZE,
                 1 - ((slot // COLS) * CELL + 2 + tile * (1 - v)) / SIZE)
 
+    def band_uv(key, u, v):
+        """Atlas UV of plate fraction (u, v) inside the aspect-true band painted for `key`."""
+        aspect = PLACARD_ASPECTS.get(key) or FACE_ASPECTS.get(key) or 1.0
+        u0, v0, u1, v1 = placard_band(aspect)
+        return atlas_uv(SLOTS[key], u0 + (u1 - u0) * u, v0 + (v1 - v0) * v)
+
+    def atlas_card(name, key, pts, corner_uvs=((0, 0), (1, 0), (1, 1), (0, 1))):
+        """Planar atlas quad with its authored winding kept (cockpit_card_audit.create_card)."""
+        return create_card(collection, name, pts, [(0, 1, 2, 3)], dial,
+                           lambda vi: band_uv(key, *corner_uvs[vi]))
+
     def rim(name, x, y, z, r, bezel_mat=None, slim=False):
         """Machined/moulded instrument bezel with outer mounting collar, bevelled barrel,
         and inner recess (zero floating dials). Small 2.25-in wartime engine gauges
@@ -339,11 +351,8 @@ def build(atlas: str, output: Path, exterior: Path):
 
     def placard(key, x, y, z, width, height):
         block(key + " plate", (x, y + .003, z), (width + .005, .004, height + .004), steel, .001)
-        obj = mesh(key, [(x - width / 2, y, z - height / 2), (x + width / 2, y, z - height / 2),
-                         (x + width / 2, y, z + height / 2), (x - width / 2, y, z + height / 2)], [(0, 1, 2, 3)], dial)
-        uv = obj.data.uv_layers.new().data
-        for i, (u, v) in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
-            uv[i].uv = atlas_uv(SLOTS[key], u, v)
+        atlas_card(key, key, [(x - width / 2, y, z - height / 2), (x + width / 2, y, z - height / 2),
+                              (x + width / 2, y, z + height / 2), (x - width / 2, y, z + height / 2)])
 
     def placard_side(key, x, y, z, length_y, height_z, normal_x=1.0):
         """Air Ministry riveted stencil plate mounted flush on a port (+X) or starboard (-X) console."""
@@ -351,25 +360,19 @@ def build(atlas: str, output: Path, exterior: Path):
         block(key + " plate", (x - nx * .0025, y, z), (.004, length_y + .004, height_z + .004), steel, .001)
         hy, hz = length_y * 0.5, height_z * 0.5
         if nx > 0:
-            # Port wall facing +X (pilot looks left: +Y is left, -Y is right)
-            pts = [(x, y + hy, z - hz), (x, y - hy, z - hz), (x, y - hy, z + hz), (x, y + hy, z + hz)]
-        else:
-            # Starboard wall facing -X (pilot looks right: -Y is left, +Y is right)
+            # Port wall facing +X (pilot looks left: aft -Y is screen-left, forward +Y screen-right)
             pts = [(x, y - hy, z - hz), (x, y + hy, z - hz), (x, y + hy, z + hz), (x, y - hy, z + hz)]
-        obj = mesh(key + " label", pts, [(0, 1, 2, 3)], dial)
-        uv = obj.data.uv_layers.new().data
-        for i, (u, v) in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
-            uv[i].uv = atlas_uv(SLOTS[key], u, v)
+        else:
+            # Starboard wall facing -X (pilot looks right: forward +Y is screen-left, aft -Y screen-right)
+            pts = [(x, y + hy, z - hz), (x, y - hy, z - hz), (x, y - hy, z + hz), (x, y + hy, z + hz)]
+        atlas_card(key + " label", key, pts)
 
     def placard_floor(key, x, y, z, width_x, length_y):
         """Air Ministry stencil plate mounted flush on footboard facing upward (+Z)."""
         block(key + " plate", (x, y, z - .002), (width_x + .004, length_y + .004, .003), steel, .001)
         hx, hy = width_x * 0.5, length_y * 0.5
         pts = [(x - hx, y - hy, z), (x + hx, y - hy, z), (x + hx, y + hy, z), (x - hx, y + hy, z)]
-        obj = mesh(key + " label", pts, [(0, 1, 2, 3)], dial)
-        uv = obj.data.uv_layers.new().data
-        for i, (u, v) in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
-            uv[i].uv = atlas_uv(SLOTS[key], u, v)
+        atlas_card(key + " label", key, pts)
 
     def needle(name, x, y, z, r, wide=.002):
         outline = [(-wide, -.21 * r), (wide, -.21 * r), (wide, .54 * r), (0, .90 * r), (-wide, .54 * r)]
@@ -591,39 +594,30 @@ def build(atlas: str, output: Path, exterior: Path):
                 live.append(ball)
 
     # Helper to mount a crisp textured face quad onto a rectangular instrument housing
-    def rect_face(name, x, y, z, width, height, slot):
+    def rect_face(name, x, y, z, width, height, key):
         hw, hh = width * 0.5, height * 0.5
-        obj = mesh(name, [(x - hw, y, z - hh), (x + hw, y, z - hh),
-                          (x + hw, y, z + hh), (x - hw, y, z + hh)], [(0, 1, 2, 3)], dial)
-        uv = obj.data.uv_layers.new().data
-        for i, (u, v) in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
-            uv[i].uv = atlas_uv(slot, u, v)
-        return obj
+        return atlas_card(name, key, [(x - hw, y, z - hh), (x + hw, y, z - hh),
+                                      (x + hw, y, z + hh), (x - hw, y, z + hh)])
 
     # AP 1565J #20: Iconic vertical edgewise Oil Pressure strip gauge right next to six-pack
     block("Oil pressure strip housing", (.214, .576, .322), (.027, .016, .060), alloy, .002)
     block("Oil pressure strip frame", (.214, .572, .322), (.023, .010, .054), black, .0015)
-    rect_face("Oil pressure strip face", .214, .566, .322, .021, .051, SLOTS["OilPressure"])
+    rect_face("Oil pressure strip face", .214, .566, .322, .021, .051, "OilPressure")
     glazing.append(mesh("Gauge cover", [(.204, .564, .297), (.224, .564, .297),
                                         (.224, .564, .347), (.204, .564, .347)], [(0, 1, 2, 3)], gauge_glass))
 
     # AP 1565J #2: Iconic vertical Undercarriage Indicator box (UP red / DOWN green / CHASSIS)
     block("Undercarriage indicator housing", (-.268, .574, .342), (.046, .020, .068), black, .0025)
-    rect_face("Undercarriage indicator face", -.268, .563, .342, .040, .062, SLOTS["ChassisIndicator"])
+    rect_face("Undercarriage indicator face", -.268, .563, .342, .040, .062, "ChassisIndicator")
     # Separate live illuminated UP (red) and DOWN (green) semi-transparent windows per AP 1565J §14(a)
-    for lamp_name, u0, u1, v0, v1 in (
-        ("GearLampUp", 78 / 512, 434 / 512, 1 - 186 / 512, 1 - 60 / 512),
-        ("GearLampDown", 78 / 512, 434 / 512, 1 - 402 / 512, 1 - 276 / 512),
-    ):
+    for lamp_name, (u0, u1, v0, v1) in CHASSIS_LAMP_WINDOWS.items():
         x0 = -.268 + (u0 - 0.5) * .040
         x1 = -.268 + (u1 - 0.5) * .040
         z0 = .342 + (v0 - 0.5) * .062
         z1 = .342 + (v1 - 0.5) * .062
-        lamp_obj = mesh(lamp_name, [(x0, .5618, z0), (x1, .5618, z0),
-                                    (x1, .5618, z1), (x0, .5618, z1)], [(0, 1, 2, 3)], dial)
-        lamp_uv = lamp_obj.data.uv_layers.new().data
-        for i, (uu, vv) in enumerate(((u0, v0), (u1, v0), (u1, v1), (u0, v1))):
-            lamp_uv[i].uv = atlas_uv(SLOTS["ChassisIndicator"], uu, vv)
+        lamp_obj = atlas_card(lamp_name, "ChassisIndicator", [(x0, .5618, z0), (x1, .5618, z0),
+                                                              (x1, .5618, z1), (x0, .5618, z1)],
+                              ((u0, v0), (u1, v0), (u1, v1), (u0, v1)))
         live.append(lamp_obj)
     # Raised sliding night-shutter bar across middle + 6-lobed dimmer/shutter knob above
     block("Undercarriage shutter bar", (-.268, .560, .344), (.040, .005, .006), steel, .001)
@@ -1585,17 +1579,16 @@ def build(atlas: str, output: Path, exterior: Path):
                             [(i, i + 1, len(base) + i + 1, len(base) + i)
                              for i in range(len(base) - 1)], rail, True), .004)
     animated_specs.append(("CockpitHoodFrame", hood_frame_parts, (0.0, 0.0, 0.0), None))
-    # Read-only card audit (cockpit_card_audit): every atlas card and needle must face the
-    # pilot eye and read upright and unmirrored at 1:1 texels. It inspects, never edits.
-    # Report-only until the Mk IX placards are repainted at plate aspect in
-    # spitfire_dial_atlas.py (square tiles today) and the swapped placard_side winding is
-    # fixed; findings: docs/media/cockpits/fleet-card-audit/AUDIT.md.
+    # Card audit (cockpit_card_audit): every atlas card and needle must face the pilot eye
+    # and read upright and unmirrored at 1:1 texels; the build fails otherwise. Placards and
+    # rectangular faces are painted at plate aspect in spitfire_dial_atlas.py and built with
+    # create_card() (authored winding); it inspects, never edits.
     audit_cards(
         [(obj, "eye", "needle" if obj.name.startswith("Needle") else "card")
          for obj in collection.objects
          if obj.type == "MESH" and (dial in list(obj.data.materials)
                                     or (ink in list(obj.data.materials) and len(obj.data.polygons) == 1))],
-        pilot_eye_blender("spitfire-mk9"), "spitfire-mk9", fail=False)
+        pilot_eye_blender("spitfire-mk9"), "spitfire-mk9", fail=True)
     live.append(join_cockpit_meshes("QuarterPanes", quarters, collection))
     live.append(join_cockpit_meshes("GaugeGlazing", glazing, collection))
 

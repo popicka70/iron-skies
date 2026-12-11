@@ -59,6 +59,16 @@ if not _GEN_MAPS_MODE:
         unregistered_atlas_objects,
     )
     from build_spitfire_cockpit import bake_contact_ao  # noqa: E402
+    from build_bf109_cockpit import (  # noqa: E402
+        lathe,
+    )
+    from build_me262_cockpit import (  # noqa: E402
+        TIER2_BEZEL_CODE,
+        node_gusset,
+        rivet_polyline,
+        tier2_instrument,
+        yellow_mushroom_knob,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -1010,39 +1020,8 @@ class Ar234ShowcaseCockpit:
         tile: str | None = None,
         flange_mat: str = "frame",
     ):
-        tile_key = tile or name
-        self.box(f"{name} flange", (x, y + .003, z), (r * 2.06, .010, r * 2.06),
-                 flange_mat, min(.006, r * .16))
-        profile = [
-            (1.11, .004), (1.11, -.005), (1.07, -.0095), (1.03, -.013),
-            (0.99, -.014), (.91, -.0095), (.87, -.003),
-        ]
-        n = 28
-        verts = [(x + vx, yy, z + vz) for rr, off in profile for vx, yy, vz in self.circle(rr * r, y + off, n)]
-        obj = self.mesh(
-            f"{name} bezel",
-            verts,
-            [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j)
-             for i in range(len(profile) - 1) for j in range(n)],
-            "black",
-            True,
-        )
-        obj.data.materials.append(self.mat["steel"])
-        for poly in list(obj.data.polygons)[2 * n:3 * n]:
-            poly.material_index = 1
-        self.face(f"{name} dial", (x, y - .004, z), .94 * r, tile_key)
-        self.covers.append(self.face(f"{name} glass", (x, y - .015, z), .89 * r))
-        for dx in (-.79, .79):
-            for dz in (-.78, .78):
-                self.screw((x + dx * r, y - .004, z + dz * r), .0019)
-        if action == "horizon":
-            self.live.append(self.face("HorizonBall", (x, y - .008, z), .79 * r))
-        elif action == "card":
-            self.live.append(self.face("DirectionCard", (x, y - .008, z), .78 * r, "Compass"))
-            self.box("Lubber index", (x, y - .012, z + r * .68), (.0022, .003, .009), "ink", .0004)
-        elif action:
-            self.needle("Needle" + name, (x, y - .010, z), .88 * r)
-            self.disk("Pointer boss", (x, y - .012, z), .0034, .0022, "black", 14)
+        tier2_instrument(self, name, x, y, z, r, action, tile, flange_mat, .94,
+                         TIER2_BEZEL_CODE.get(name), flange_frac=2.06, screw_r=.0020)
 
     def _assign_cubic_uvs(self, obj: bpy.types.Object) -> None:
         mesh = obj.data
@@ -1243,6 +1222,19 @@ def build_cabin(c: Ar234ShowcaseCockpit, ext: dict) -> None:
                 ox = skin_outer_x(ry, z, skin_bvh) - 0.034
                 r_pts.append((side * ox, ry, z))
             c.tube("Sidewall structural frame rib", r_pts, .009, "rlm02", 2)
+
+    # Riveted longitudinal sidewall stringers tying the frame ribs (IL-2 ar234-b2 sidewalls).
+    for frac in (.30, .62):
+        for side in (-1, 1):
+            s_pts = []
+            for k in range(25):
+                sy = 2.92 + (4.12 - 2.92) * k / 24.0
+                sz, _ = sill_at(sy)
+                z = FLOOR_Z + 0.020 + (sz - 0.024 - (FLOOR_Z + 0.020)) * frac
+                s_pts.append((side * (skin_outer_x(sy, z, skin_bvh) - 0.031), sy, z))
+            c.tube("Sidewall riveted stringer", s_pts, .0055, "rlm02", 2)
+            rivet_polyline(c, "Sidewall stringer rivet", s_pts, lambda _p, sd=side: (-sd, 0.0, 0.0), .0050,
+                           every=2, radius=.0016, skip_ends=1)
 
     # Ribbed dark vulcanized rubber pilot heel mat on floor (Y = 3.28 .. 4.18)
     c.box("Rubber pilot heel mat", (0.0, 3.74, FLOOR_Z + 0.026), (.40, .86, .010), "rubber", .002)
@@ -1518,6 +1510,15 @@ def build_canopy(c: Ar234ShowcaseCockpit, ext: dict) -> None:
                 "frame", split_deg=26.0, flange_mat="flange", flange_edges=(4, 5, 6),
             )
         shadows.append(c.tube(f"CanopyShadow {btag}", ring_pts, .006, "frame", 2))
+        # Domed rivets along the bow's inner flange, and node gussets where the rails cross.
+        depth = .0170 if prof is bow_prof else .0140
+        rivet_polyline(c, f"Greenhouse {btag} rivet", ring_pts, lambda p, cc=ctr: (cc - p).normalized(), depth,
+                       every=2, radius=.0016, skip_ends=1)
+        for ri in (idx_mid_r, idx_top_r, idx_top_l, idx_mid_l):
+            gp = Vector(ring_pts[ri])
+            gn = (ctr - gp).normalized()
+            along = Vector(ring_pts[ri + 1]) - Vector(ring_pts[ri - 1])
+            node_gusset(c, f"Greenhouse {btag} node gusset", gp + gn * (depth + .0004), gn, along, .028)
         for si in screw_idxs:
             p = Vector(ring_pts[si])
             in_n = (ctr - p).normalized()
@@ -1545,6 +1546,9 @@ def build_canopy(c: Ar234ShowcaseCockpit, ext: dict) -> None:
                 "frame", split_deg=26.0, flange_mat="flange", flange_edges=(3, 4, 5),
             )
         shadows.append(c.tube(f"CanopyShadow {rtag}", rpts, .0055, "frame", 2))
+        rdepth = .0175 if prof is sill_prof else .0140
+        rivet_polyline(c, f"Greenhouse {rtag} rivet", rpts, _rail_inward, rdepth, every=2, radius=.0015,
+                       skip_ends=1)
 
     # Overhead canopy hatch locking handle & starboard grab bar (mounted cleanly to Inner MainBow/UpperRail)
     p_lock = Vector(rings[8][idx_top_l])
@@ -1565,11 +1569,22 @@ def build_canopy(c: Ar234ShowcaseCockpit, ext: dict) -> None:
         for by in (3.700, 3.980):
             c.screw((bx, by, peri_z_top - 0.009), .0028, (0, 0, -1))
     # Horizontal periscope optical tube & cast angled rearview mirror prism box
-    c.box("RF 2C periscope prism housing", (0.0, 3.860, peri_z_top - 0.032), (.082, .165, .054), "black", .008)
+    c.box("RF 2C periscope prism housing", (0.0, 3.860, peri_z_top - 0.032), (.082, .165, .054), "black", .016,
+          smooth=True)
     c.rod("RF 2C vertical turret tube", (0.0, 3.940, peri_z_top - 0.030), (0.0, 3.940, peri_z_top + 0.008), .028, "frame", 20)
     c.rod("RF 2C optical barrel", (0.0, 3.790, peri_z_top - 0.038), (0.0, 3.680, peri_z_top - 0.056), .020, "steel", 20)
-    c.disk("RF 2C eyepiece rubber cup", (0.0, 3.672, peri_z_top - 0.058), .023, .018, "rubber", 20, (0, 1, 0.16))
-    c.disk("RF 2C eyepiece optic", (0.0, 3.666, peri_z_top - 0.059), .015, .005, "optic", 18, (0, 1, 0.16))
+    # Sculpted eyepiece: knurled focus ring on the barrel, steel bezel and a flared rubber eyecup.
+    eye_ax = Vector((0.0, -1.0, -0.16)).normalized()
+    eye_o = Vector((0.0, 3.690, peri_z_top - 0.053))
+    knurl = [(.0215 + (.0016 if j % 2 else 0.0), -.014 + .028 * j / 13) for j in range(14)]
+    lathe(c, "RF 2C knurled focus ring", eye_o + eye_ax * .010, eye_ax,
+          [(.0185, -.014)] + knurl + [(.0185, .014)], "steel", 36, smooth=False)
+    lathe(c, "RF 2C eyepiece bezel", eye_o + eye_ax * .028, eye_ax,
+          [(.0150, -.004), (.0225, -.004), (.0240, .002), (.0205, .006), (.0150, .006)], "steel", 32)
+    lathe(c, "RF 2C eyepiece rubber cup", eye_o + eye_ax * .034, eye_ax,
+          [(.0160, .000), (.0230, .000), (.0262, .010), (.0300, .019), (.0282, .023), (.0236, .016),
+           (.0170, .006)], "rubber", 32)
+    c.disk("RF 2C eyepiece optic", tuple(eye_o + eye_ax * .036), .0150, .004, "optic", 24, tuple(-eye_ax))
     for side in (-1, 1):
         c.disk("RF 2C azimuth clamp knob", (side * 0.048, 3.840, peri_z_top - 0.032), .010, .010, "brass", 16, (1, 0, 0))
 
@@ -1650,10 +1665,10 @@ def build_panel(c: Ar234ShowcaseCockpit, ext: dict) -> None:
     # Port / Centre Blind-Flying Six-Pack (Airspeed 0..900 km/h, Horizon + SlipBall, Climb m/s,
     # Altitude 100 m / km, Führer-Tochterkompaß, Machmeter)
     flight_instruments = (
-        ("Airspeed", -0.208, 0.006, 0.036, "needle", "oxide"),
+        ("Airspeed", -0.208, 0.006, 0.036, "needle", "black"),
         ("Horizon", -0.112, 0.008, 0.042, "horizon", "frame"),
         ("Climb", -0.014, 0.006, 0.035, "needle", "frame"),
-        ("Altitude", -0.208, -0.082, 0.036, None, "oxide"),
+        ("Altitude", -0.208, -0.082, 0.036, None, "black"),
         ("Direction", -0.112, -0.082, 0.038, "card", "frame"),
         ("Mach", -0.014, -0.082, 0.033, None, "frame"),
     )
@@ -1671,8 +1686,8 @@ def build_panel(c: Ar234ShowcaseCockpit, ext: dict) -> None:
 
     # Starboard Twin Jumo 004B Engine & Fuel Instrument Bank (on main panel)
     engine_instruments = (
-        ("RpmLeft", 0.098, 0.014, 0.036, "needle", "RpmLeft", "oxide"),
-        ("RpmRight", 0.194, 0.014, 0.036, "needle", "RpmRight", "oxide"),
+        ("RpmLeft", 0.098, 0.014, 0.036, "needle", "RpmLeft", "black"),
+        ("RpmRight", 0.194, 0.014, 0.036, "needle", "RpmRight", "black"),
         ("GasTempLeft", 0.098, -0.068, 0.031, "needle", "GasTempLeft", "frame"),
         ("GasTempRight", 0.194, -0.068, 0.031, "needle", "GasTempRight", "frame"),
         ("FuelFront", 0.098, -0.144, 0.028, "needle", "FuelFront", "frame"),
@@ -1828,9 +1843,12 @@ def build_consoles(c: Ar234ShowcaseCockpit, ext: dict) -> None:
             (tx, 3.822, z_top + 0.105),
             (tx, 3.845, z_top + 0.138),
         ], .0078, "steel", 3)
-        c.rod(f"Jumo thrust grip {sfx}", (tx - 0.020, 3.845, z_top + 0.138),
-              (tx + 0.020, 3.845, z_top + 0.138), .0140, "black", 24)
-        c.disk(f"Thrust grip red cap {sfx}", (tx + 0.022, 3.845, z_top + 0.138), .0070, .006, "red", 16, (1, 0, 0))
+        # Yellow mushroom-cap thrust grips on a steel collar (IL-2 ar234-b2 port console).
+        arm_dir = Vector((0.0, 0.023, 0.033)).normalized()
+        arm_top = Vector((tx, 3.845, z_top + 0.138))
+        lathe(c, f"Jumo thrust lever collar {sfx}", arm_top - arm_dir * .010, arm_dir,
+              [(.0050, -.006), (.0098, -.004), (.0098, .006), (.0060, .009)], "steel", 20)
+        yellow_mushroom_knob(c, f"Jumo thrust grip {sfx}", arm_top + arm_dir * .021, arm_dir, .0175)
     c.disk("Throttle friction wheel", (-0.362, 3.815, z_top + 0.028), .022, .012, "black", 22, (1, 0, 0))
     c.disk("Throttle friction nut", (-0.354, 3.815, z_top + 0.028), .008, .006, "brass", 14, (1, 0, 0))
     c.placard_console("Power", -0.372, 3.815, z_top + 0.062, .120, .026, side=-1)

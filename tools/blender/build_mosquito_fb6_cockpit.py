@@ -53,6 +53,16 @@ if not _GEN_MAPS_MODE:
         unregistered_atlas_objects,
     )
     from build_spitfire_cockpit import bake_contact_ao  # noqa: E402
+    from build_bf109_cockpit import (  # noqa: E402
+        lathe,
+        padded_roll,
+        smooth_path,
+        superellipse,
+        sweep_closed,
+    )
+    from build_me262_cockpit import (  # noqa: E402
+        tier2_instrument,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -1057,39 +1067,8 @@ class MosquitoShowcaseCockpit:
         tile: str | None = None,
         flange_mat: str = "frame",
     ):
-        tile_key = tile or name
-        self.box(f"{name} flange", (x, y + .003, z), (r * 2.08, .010, r * 2.08),
-                 flange_mat, min(.006, r * .16))
-        profile = [
-            (1.11, .004), (1.11, -.005), (1.07, -.0095), (1.03, -.013),
-            (0.99, -.014), (.91, -.0095), (.87, -.003),
-        ]
-        n = 28
-        verts = [(x + vx, yy, z + vz) for rr, off in profile for vx, yy, vz in self.circle(rr * r, y + off, n)]
-        obj = self.mesh(
-            f"{name} bezel",
-            verts,
-            [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j)
-             for i in range(len(profile) - 1) for j in range(n)],
-            "black",
-            True,
-        )
-        obj.data.materials.append(self.mat["steel"])
-        for poly in list(obj.data.polygons)[2 * n:3 * n]:
-            poly.material_index = 1
-        self.face(f"{name} dial", (x, y - .004, z), .94 * r, tile_key)
-        self.covers.append(self.face(f"{name} glass", (x, y - .015, z), .89 * r))
-        for dx in (-.79, .79):
-            for dz in (-.78, .78):
-                self.screw((x + dx * r, y - .004, z + dz * r), .0020)
-        if action == "horizon":
-            self.live.append(self.face("HorizonBall", (x, y - .008, z), .79 * r))
-        elif action == "card":
-            self.live.append(self.face("DirectionCard", (x, y - .008, z), .78 * r, "Compass"))
-            self.box("Lubber index", (x, y - .012, z + r * .68), (.0022, .003, .009), "ink", .0004)
-        elif action:
-            self.needle("Needle" + name, (x, y - .010, z), .88 * r)
-            self.disk("Pointer boss", (x, y - .012, z), .0036, .0022, "black", 14)
+        tier2_instrument(self, name, x, y, z, r, action, tile, flange_mat, .94,
+                         None, flange_frac=2.08, screw_r=.0020)
 
     def _assign_cubic_uvs(self, obj: bpy.types.Object) -> None:
         mesh = obj.data
@@ -1343,7 +1322,22 @@ def build_cabin(c: MosquitoShowcaseCockpit, ext: dict) -> None:
             for z in (FLOOR_Z + 0.03, -0.06, 0.12, 0.26, z_hi):
                 ox = fuselage_outer_x(yf, z, skin_bvh)
                 rib_pts.append(_clamp_inside_skin(side * max(0.24, ox - 0.026), yf, z, skin_bvh, margin=0.024))
-            c.tube("Laminated birch cabin rib", rib_pts, .0090, "plywood", 3)
+            # Laminated rectangular rib section (soft corners), not a round tube (IL-2 mosquito-fb6 frames).
+            rib_path = [Vector(_clamp_inside_skin(q.x, q.y, q.z, skin_bvh, margin=0.024))
+                        for q in smooth_path(rib_pts, 5)]
+            rib_obj = sweep_closed(c, "Laminated birch cabin rib", rib_path,
+                                   lambda _i, _s: superellipse(.0110, .0080, 20, .45, -.0080),
+                                   lambda _p, sd=side: (-sd, 0.0, 0.0), "plywood")
+            # The section's corners can reach past the skin where the hull pinches in at the lip.
+            for v in rib_obj.data.vertices:
+                cx_, cy_, cz_ = _clamp_inside_skin(v.co.x, v.co.y, v.co.z, skin_bvh, margin=0.003)
+                v.co.x = cx_
+            # Wooden corner fillet where the rib foot meets the floorboard.
+            fx, _, fz = rib_pts[0]
+            sweep_closed(c, "Rib foot plywood fillet",
+                         [Vector((fx, yf - .022, fz - .024)), Vector((fx, yf + .022, fz - .024))],
+                         lambda _i, _s, sd=side: [(0.0, 0.0), (sd * -.034, 0.0), (0.0, .046)],
+                         lambda _p: (0.0, 0.0, 1.0), "plywood", smooth=False)
             for px, _, pz in rib_pts[1::2]:
                 c.rivet("Rib brass woodscrew", (px - side * .008, yf, pz), (-side, 0, .20), .0024, "brass")
 
@@ -1776,7 +1770,8 @@ def build_panel(c: MosquitoShowcaseCockpit, ext: dict) -> None:
     # Rolled stitched leather anti-glare brow along upper instrument panel lip
     brow_pts = [(-0.448, 0.640), (-0.376, 0.726), (-0.262, 0.776), (0.0, 0.782),
                 (0.262, 0.776), (0.376, 0.726), (0.448, 0.640)]
-    c.tube("Padded coaming brow", [(x, PANEL_Y - .010, z + .004) for x, z in brow_pts], .011, "leather", 4)
+    padded_roll(c, "Padded coaming brow", [(x, PANEL_Y - .010, z - .005) for x, z in brow_pts],
+                .0115, .0090, lambda p: (0.0, -.35, 1.0))
 
     # Panel support gussets & mounting screws
     for sx in (-0.455, 0.455):
@@ -2013,21 +2008,45 @@ def build_stations(c: MosquitoShowcaseCockpit, ext: dict) -> None:
             (-0.376, z_bot), (-ox_b, z_bot), (-ox_t, z_top), (-0.376, z_top),
         ], cy, .009, "frame", .0015)
 
+    # Type P.8 compass hung under the pilot's side of the panel (IL-2 mosquito-fb6 forward view):
+    # black bowl, knurled grid ring with lubber mark, parallel grid wires and a glass dome.
+    cx, cy, cz = PILOT_X - .085, PANEL_Y - .072, 0.318
+    c.box("P.8 compass hanger bracket", (cx, cy + .036, 0.372), (.060, .010, .050), "frame", .004)
+    for bx in (-.022, .022):
+        c.rod("P.8 compass hanger strut", (cx + bx, cy + .030, 0.385), (cx + bx, cy + .010, cz + .020), .0040,
+              "frame", 10)
+    lathe(c, "P.8 compass bowl", (cx, cy, cz), (0, 0, 1),
+          [(.002, -.030), (.026, -.030), (.040, -.022), (.046, -.006), (.046, .012), (.002, .012)], "black", 40)
+    knurl = [(.0490 + (.0018 if j % 2 == 0 else 0.0), .012 + .010 * j / 15) for j in range(16)]
+    lathe(c, "P.8 compass knurled grid ring", (cx, cy, cz), (0, 0, 1),
+          [(.0400, .012)] + [(r, z) for r, z in knurl] + [(.0400, .022)], "steel", 72, smooth=False)
+    c.covers.append(c.mesh("P.8 compass dome glass", [(cx + .039 * math.cos(math.tau * i / 32), cy + .039 * math.sin(math.tau * i / 32),
+                                       cz + .022 + .010 * k) for k in (0,) for i in range(32)],
+           [tuple(range(32))], "glass", smooth=False))
+    for gx in (-.010, .010):
+        c.rod("P.8 compass grid wire", (cx + gx, cy - .036, cz + .019), (cx + gx, cy + .036, cz + .019), .0007,
+              "red" if gx < 0 else "ink", 6)
+    c.box("P.8 compass lubber mark", (cx, cy - .0505, cz + .017), (.004, .004, .008), "ink", .0005)
+
     # 1. Front-Facing Elevator Pitch Trim Indicator Pod (at forward port console knee, Y=1.43, facing -Y!)
     c.box("Elevator trim indicator pod", (-0.436, 1.435, 0.415), (.082, .042, .068), "frame", .005)
     c.instrument("PitchTrim", -0.436, 1.412, 0.418, 0.025, "needle", flange_mat="frame")
 
     # 2. Full Twin-Merlin 25 Throttle, Propeller Pitch & Mixture Quadrant (Y = 1.08 .. 1.36)
     # Kept strictly inside |x| <= 0.496 so zero wall/wing-spar contact occurs!
-    c.box("Merlin 25 quadrant housing", (-0.436, 1.215, 0.402), (.118, .265, .052), "frame", .008)
+    c.box("Merlin 25 quadrant housing", (-0.436, 1.215, 0.402), (.118, .265, .052), "frame", .016, smooth=True)
     c.box("Merlin quadrant top plate", (-0.436, 1.215, 0.429), (.110, .248, .008), "steel", .002)
 
     # Paired Throttles (inboard pair, X = -0.412 & -0.392), Prop Pitch (mid pair, -0.448 & -0.430), Mixture (outboard, -0.482 & -0.466)
     for tx, sfx in ((-0.412, "P"), (-0.392, "S")):
         c.box(f"Throttle gate {sfx}", (tx, 1.215, 0.435), (.010, .185, .006), "black", .0015)
         c.tube(f"Throttle arm {sfx}", [(tx, 1.220, 0.432), (tx, 1.230, 0.478), (tx, 1.252, 0.512)], .0060, "steel", 3)
-        c.rod(f"Throttle grip {sfx}", (tx - 0.010, 1.252, 0.512), (tx + 0.010, 1.252, 0.512), .0120, "black", 20)
-        c.disk(f"Throttle grip cap {sfx}", (tx + 0.011, 1.252, 0.512), .0058, .005, "red", 14, (1, 0, 0))
+        # Moulded bakelite throttle grip: a waisted lathe body on a steel ferrule.
+        lathe(c, f"Throttle grip {sfx}", (tx - .0135, 1.252, 0.512), (1, 0, 0),
+              [(.0040, .000), (.0098, .002), (.0118, .007), (.0090, .013), (.0102, .020), (.0120, .025),
+               (.0085, .0285), (.0030, .0290)], "black", 24)
+        c.rod(f"Throttle grip ferrule {sfx}", (tx - .0155, 1.252, 0.512), (tx - .0125, 1.252, 0.512), .0070,
+              "steel", 16)
     for px, sfx in ((-0.448, "P"), (-0.430, "S")):
         c.box(f"Prop pitch gate {sfx}", (px, 1.215, 0.435), (.009, .175, .006), "black", .0015)
         c.tube(f"Prop pitch arm {sfx}", [(px, 1.185, 0.432), (px, 1.191, 0.472), (px, 1.202, 0.498)], .0052, "alloy", 3)
