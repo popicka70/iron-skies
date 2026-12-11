@@ -2,9 +2,9 @@
 """Consolidate opaque untextured materials in authored landmark GLBs (Spec 0029 Step 3).
 
 For every ``game/assets/landmarks/*.glb``, packs per-primitive PBR parameters into
-vertex attributes so each LOD mesh has at most two surfaces/materials:
-  - ``COLOR_0``    (VEC4, FLOAT): linear ``(r, g, b, 1.0)`` from ``baseColorFactor``
-  - ``TEXCOORD_0`` (VEC2, FLOAT): ``(roughnessFactor, metallicFactor)``
+compact vertex attributes so each LOD mesh has at most two surfaces/materials:
+  - ``COLOR_0``    (VEC4, UNSIGNED_SHORT normalized): linear ``(r, g, b, 1.0)``
+  - ``TEXCOORD_0`` (VEC2, UNSIGNED_SHORT normalized): ``(roughnessFactor, metallicFactor)``
   - Materials: ``LandmarkPackedSingle`` (``doubleSided: false``) and
                ``LandmarkPackedDouble`` (``doubleSided: true``)
 
@@ -196,6 +196,12 @@ def is_already_packed_material(mat: dict[str, Any]) -> bool:
     return mat.get("name") in (PACKED_SINGLE_NAME, PACKED_DOUBLE_NAME)
 
 
+def encode_u16_norm(val: float) -> int:
+    if not math.isfinite(val):
+        raise ValueError(f"Non-finite material factor {val!r}")
+    return max(0, min(65535, round(val * 65535.0)))
+
+
 def extract_material_params(mat: dict[str, Any]) -> tuple[bool, tuple[float, float, float], float, float]:
     double_sided = bool(mat.get("doubleSided", False))
     pbr = mat.get("pbrMetallicRoughness", {})
@@ -333,8 +339,20 @@ def optimize_gltf(gltf: dict[str, Any], bin_data: bytes) -> tuple[dict[str, Any]
                         raise ValueError("Non-finite NORMAL vertex")
                     norm_buf += struct.pack("<3f", nx, ny, nz)
 
-                col_buf += struct.pack("<4f", r, g, b, 1.0) * vcount
-                uv_buf += struct.pack("<2f", rough, metal) * vcount
+                col_bytes = struct.pack(
+                    "<4H",
+                    encode_u16_norm(r),
+                    encode_u16_norm(g),
+                    encode_u16_norm(b),
+                    65535,
+                )
+                uv_bytes = struct.pack(
+                    "<2H",
+                    encode_u16_norm(rough),
+                    encode_u16_norm(metal),
+                )
+                col_buf += col_bytes * vcount
+                uv_buf += uv_bytes * vcount
 
                 for idx in prim_indices:
                     if idx < 0 or idx >= vcount:
@@ -383,7 +401,8 @@ def optimize_gltf(gltf: dict[str, Any], bin_data: bytes) -> tuple[dict[str, Any]
             new_accs.append(
                 {
                     "bufferView": col_bv,
-                    "componentType": FLOAT,
+                    "componentType": UNSIGNED_SHORT,
+                    "normalized": True,
                     "count": vert_offset,
                     "type": "VEC4",
                 }
@@ -392,7 +411,8 @@ def optimize_gltf(gltf: dict[str, Any], bin_data: bytes) -> tuple[dict[str, Any]
             new_accs.append(
                 {
                     "bufferView": uv_bv,
-                    "componentType": FLOAT,
+                    "componentType": UNSIGNED_SHORT,
+                    "normalized": True,
                     "count": vert_offset,
                     "type": "VEC2",
                 }
@@ -520,9 +540,9 @@ def compute_mesh_stats(
     return stats
 
 
-def read_git_head_glb(rel_path: str) -> bytes:
+def read_git_head_glb(rel_path: str, git_ref: str = "HEAD") -> bytes:
     proc = subprocess.run(
-        ["git", "show", f"HEAD:{rel_path}"],
+        ["git", "show", f"{git_ref}:{rel_path}"],
         cwd=ROOT,
         capture_output=True,
         check=True,
@@ -540,7 +560,7 @@ def read_git_head_glb(rel_path: str) -> bytes:
     return raw
 
 
-def check_glb(path: Path, verify_git: bool) -> list[str]:
+def check_glb(path: Path, verify_git: bool, git_ref: str = "HEAD") -> list[str]:
     errors: list[str] = []
     raw = path.read_bytes()
     try:
@@ -598,9 +618,19 @@ def check_glb(path: Path, verify_git: bool) -> list[str]:
             uv_acc = gltf["accessors"][attrs["TEXCOORD_0"]]
             idx_acc = gltf["accessors"][prim["indices"]]
 
-            if col_acc["type"] != "VEC4" or col_acc["componentType"] != FLOAT or col_acc["count"] != vcount:
+            if (
+                col_acc["type"] != "VEC4"
+                or col_acc["componentType"] != UNSIGNED_SHORT
+                or col_acc.get("normalized") is not True
+                or col_acc["count"] != vcount
+            ):
                 errors.append(f"{path.name}: mesh[{mi}].prim[{pi}] invalid COLOR_0 accessor")
-            if uv_acc["type"] != "VEC2" or uv_acc["componentType"] != FLOAT or uv_acc["count"] != vcount:
+            if (
+                uv_acc["type"] != "VEC2"
+                or uv_acc["componentType"] != UNSIGNED_SHORT
+                or uv_acc.get("normalized") is not True
+                or uv_acc["count"] != vcount
+            ):
                 errors.append(f"{path.name}: mesh[{mi}].prim[{pi}] invalid TEXCOORD_0 accessor")
 
             expected_idx_type = UNSIGNED_SHORT if vcount <= 65535 else UNSIGNED_INT
@@ -644,12 +674,12 @@ def check_glb(path: Path, verify_git: bool) -> list[str]:
                     errors.append(f"{path.name}: mesh[{mi}].prim[{pi}] non-finite NORMAL")
                     break
             for r, g, b, a in colors:
-                if not (math.isfinite(r) and math.isfinite(g) and math.isfinite(b) and math.isfinite(a)):
-                    errors.append(f"{path.name}: mesh[{mi}].prim[{pi}] non-finite COLOR_0")
+                if not (0 <= r <= 65535 and 0 <= g <= 65535 and 0 <= b <= 65535 and 0 <= a <= 65535):
+                    errors.append(f"{path.name}: mesh[{mi}].prim[{pi}] out-of-range COLOR_0")
                     break
             for u, v in uvs:
-                if not (math.isfinite(u) and math.isfinite(v)):
-                    errors.append(f"{path.name}: mesh[{mi}].prim[{pi}] non-finite TEXCOORD_0")
+                if not (0 <= u <= 65535 and 0 <= v <= 65535):
+                    errors.append(f"{path.name}: mesh[{mi}].prim[{pi}] out-of-range TEXCOORD_0")
                     break
             if any(idx < 0 or idx >= vcount for idx in indices):
                 errors.append(f"{path.name}: mesh[{mi}].prim[{pi}] index out of range")
@@ -657,7 +687,7 @@ def check_glb(path: Path, verify_git: bool) -> list[str]:
     if verify_git and not errors:
         rel_path = path.relative_to(ROOT).as_posix()
         try:
-            orig_raw = read_git_head_glb(rel_path)
+            orig_raw = read_git_head_glb(rel_path, git_ref)
             orig_gltf, orig_bin = parse_glb(orig_raw)
         except Exception as exc:
             errors.append(f"{path.name}: failed reading git HEAD GLB: {exc}")
@@ -692,6 +722,11 @@ def main() -> int:
         action="store_true",
         help="Verify triangle counts, AABBs, nodes, and scenes against HEAD",
     )
+    parser.add_argument(
+        "--git-ref",
+        default="HEAD",
+        help="Git ref to compare against when --verify-against-git is set (default HEAD)",
+    )
     args = parser.parse_args()
 
     glb_paths = sorted(LANDMARKS_DIR.glob("*.glb"))
@@ -708,7 +743,7 @@ def main() -> int:
             raw = path.read_bytes()
             gltf, _ = parse_glb(raw)
             total_mats += len(gltf.get("materials", []))
-            all_errors.extend(check_glb(path, verify_git=args.verify_against_git))
+            all_errors.extend(check_glb(path, verify_git=args.verify_against_git, git_ref=args.git_ref))
         if all_errors:
             for err in all_errors[:50]:
                 print(f"ERROR: {err}", file=sys.stderr)
