@@ -22,7 +22,8 @@ public sealed partial class PrecipitationController : Node3D
         float SnowIntensity,
         float LightningFlash,
         double ElapsedTimeSec,
-        bool Active);
+        bool Active,
+        float CloudMistIntensity = 0.0f);
 
     public static PrecipitationSnapshot Current { get; private set; }
 
@@ -115,7 +116,8 @@ public sealed partial class PrecipitationController : Node3D
         Vector3 cameraWorldPos,
         Vector3 cameraVelocityWorld,
         double delta,
-        bool cockpitView)
+        bool cockpitView,
+        float cloudImmersion = 0.0f)
     {
         if (!_built || _material is null)
         {
@@ -123,13 +125,33 @@ public sealed partial class PrecipitationController : Node3D
             return;
         }
 
+        float safeCloudMist = float.IsFinite(cloudImmersion)
+            ? Math.Clamp(cloudImmersion, 0.0f, 1.0f)
+            : 0.0f;
+
         if (visual.PrecipitationIntensity <= 0.001)
         {
             if (Visible)
             {
                 Visible = false;
             }
-            Current = default;
+
+            if (safeCloudMist > CanopyWeatherFxModel.CloudMistActiveThreshold)
+            {
+                _elapsedTime += Math.Clamp(delta, 0.0, 0.1);
+                Current = new PrecipitationSnapshot(
+                    RainIntensity: 0.0f,
+                    SnowIntensity: 0.0f,
+                    LightningFlash: (float)Math.Clamp(visual.LightningFlash, 0.0, 1.0),
+                    ElapsedTimeSec: _elapsedTime,
+                    Active: true,
+                    CloudMistIntensity: safeCloudMist);
+            }
+            else
+            {
+                Current = default;
+            }
+
             return;
         }
 
@@ -183,7 +205,8 @@ public sealed partial class PrecipitationController : Node3D
             SnowIntensity: (float)Math.Clamp(visual.SnowIntensity, 0.0, 1.0),
             LightningFlash: (float)Math.Clamp(visual.LightningFlash, 0.0, 1.0),
             ElapsedTimeSec: _elapsedTime,
-            Active: true);
+            Active: true,
+            CloudMistIntensity: safeCloudMist);
     }
 
     private static float WrapMod(float value, float period)

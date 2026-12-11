@@ -43,6 +43,12 @@ public static class CanopyWeatherFxModel
     /// <summary>Upper bound for wrapping continuous shader flow phase (seconds-equivalent).</summary>
     public const float FlowPhasePeriod = 4_096.0f;
 
+    /// <summary>In-cloud immersion threshold below which canopy cloud mist stays strictly 0.0.</summary>
+    public const float CloudMistActiveThreshold = 0.02f;
+
+    /// <summary>Upper ceiling for peripheral in-cloud canopy condensation mist (keeps reflector sight crystal clear).</summary>
+    public const float MaxCloudMistStrength = 0.55f;
+
     /// <summary>
     /// Evaluated per-frame cockpit canopy weather state. Value type with zero allocations.
     /// </summary>
@@ -52,11 +58,13 @@ public static class CanopyWeatherFxModel
         float FrostRimeStrength,
         float LightningGlint,
         float FlowTime,
-        bool AnyActive);
+        bool AnyActive,
+        float CloudMistStrength = 0.0f);
 
     /// <summary>
     /// Computes cockpit glazing weather parameters from active precipitation, lightning,
-    /// indicated airspeed, altitude MSL, and elapsed time.
+    /// indicated airspeed, altitude MSL, elapsed time, and optional volumetric in-cloud
+    /// optical immersion factor (<c>[0, 1]</c>).
     /// Strictly returns all zeros (<c>AnyActive == false</c>) in calm/clear conditions below
     /// <see cref="HighAltitudeFrostStartMeters"/> so clear/midday and Gallery views stay
     /// bit-for-bit untouched.
@@ -67,7 +75,8 @@ public static class CanopyWeatherFxModel
         float lightningFlash,
         double indicatedAirspeedMs,
         double altitudeMeters,
-        double elapsedTimeSec)
+        double elapsedTimeSec,
+        float cloudImmersion = 0.0f)
     {
         float safeRain = float.IsFinite(rainIntensity)
             ? Math.Clamp(rainIntensity, 0.0f, 1.0f)
@@ -87,10 +96,14 @@ public static class CanopyWeatherFxModel
         double safeTime = double.IsFinite(elapsedTimeSec)
             ? Math.Max(0.0, elapsedTimeSec)
             : 0.0;
+        float safeCloud = float.IsFinite(cloudImmersion)
+            ? Math.Clamp(cloudImmersion, 0.0f, 1.0f)
+            : 0.0f;
 
         if (safeRain <= PrecipitationActiveThreshold
             && safeSnow <= PrecipitationActiveThreshold
-            && safeAlt < HighAltitudeFrostStartMeters)
+            && safeAlt < HighAltitudeFrostStartMeters
+            && safeCloud <= CloudMistActiveThreshold)
         {
             return default;
         }
@@ -111,14 +124,25 @@ public static class CanopyWeatherFxModel
         float combinedFrost = MathF.Max(snowFrost, altFrost) + 0.12f * MathF.Min(snowFrost, altFrost);
         float frostStrength = Math.Clamp(combinedFrost, 0.0f, MaxFrostRimeStrength);
 
+        float slipstreamStretch = ComputeSlipstreamStretch(safeIas);
+
+        float cloudMistStrength = safeCloud > CloudMistActiveThreshold
+            ? Math.Clamp(
+                SmoothStep(CloudMistActiveThreshold, 0.85f, safeCloud)
+                * MaxCloudMistStrength
+                * (1.0f - 0.18f * slipstreamStretch),
+                0.0f,
+                MaxCloudMistStrength)
+            : 0.0f;
+
         bool anyActive = rainStrength > PrecipitationActiveThreshold
-            || frostStrength > PrecipitationActiveThreshold;
+            || frostStrength > PrecipitationActiveThreshold
+            || cloudMistStrength > PrecipitationActiveThreshold;
         if (!anyActive)
         {
             return default;
         }
 
-        float slipstreamStretch = ComputeSlipstreamStretch(safeIas);
         float lightningGlint = safeFlash;
         float flowTime = rainStrength > PrecipitationActiveThreshold
             ? WrapFlowPhase(safeTime * ComputeFlowRate(slipstreamStretch))
@@ -130,7 +154,8 @@ public static class CanopyWeatherFxModel
             FrostRimeStrength: frostStrength,
             LightningGlint: lightningGlint,
             FlowTime: flowTime,
-            AnyActive: true);
+            AnyActive: true,
+            CloudMistStrength: cloudMistStrength);
     }
 
     /// <summary>

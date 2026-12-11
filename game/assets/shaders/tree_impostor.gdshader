@@ -24,8 +24,10 @@ uniform vec3 foliage_tint = vec3(1.0, 1.0, 1.0);
 uniform float night_gain = 1.0;
 uniform bool lod_debug = false;
 uniform vec3 lod_debug_color = vec3(1.0, 0.0, 0.85);
+#include "cloud_shadow_map.gdshaderinc"
 
 varying vec3 crown_normal_ws;
+varying vec3 v_world_pos;
 varying float cam_dist;
 varying float v_phase;
 varying float v_is_deciduous;
@@ -95,6 +97,7 @@ void vertex() {
         VERTEX.z += cross_sway * wind_strength * h2 * 1.1;
     }
     vec3 world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+    v_world_pos = world_pos;
     cam_dist = length(world_pos - CAMERA_POSITION_WORLD);
     if ((fade_in_end > fade_in_start && cam_dist < fade_in_start - 35.0)
         || (fade_out_end > fade_out_start && cam_dist > fade_out_end + 35.0)) {
@@ -131,6 +134,12 @@ void fragment() {
     if (foliage_desaturate > 0.001 || night_gain < 0.999) {
         float lum = dot(col, vec3(0.24, 0.66, 0.10));
         col = mix(col, vec3(lum), foliage_desaturate) * foliage_tint * night_gain;
+    }
+    if (cloud_shadow_map_enabled > 0.5) {
+        float cs_w = sample_volumetric_cloud_shadow(v_world_pos);
+        if (cs_w > 0.001) {
+            col *= mix(vec3(1.0), vec3(0.45, 0.52, 0.62), cs_w);
+        }
     }
     ALBEDO = lod_debug ? lod_debug_color : col;
     ROUGHNESS = 0.90;

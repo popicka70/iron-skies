@@ -35,7 +35,12 @@ internal sealed class VolumetricCloudWeatherField
     private double _centerEastM;
     private double _centerNorthM;
     private bool _hasSampled;
+    private bool _isUniform;
     private bool _dirty;
+    private CloudLayerSpec _uniformLow;
+    private CloudLayerSpec _uniformMid;
+    private CloudLayerSpec _uniformHigh;
+    private double _uniformStormWeight;
 
     public double CenterEastM => _centerEastM;
     public double CenterNorthM => _centerNorthM;
@@ -49,6 +54,87 @@ internal sealed class VolumetricCloudWeatherField
     public byte[] Tex1Bytes => _tex1Bytes;
 
     public void ClearDirty() => _dirty = false;
+
+    /// <summary>
+    /// Zero-allocation CPU query of the cached regional/uniform weather field at absolute ENU
+    /// metres <paramref name="absEastM"/>, <paramref name="absNorthM"/> (matching the GPU
+    /// <c>tex_weather0</c> / <c>tex_weather1</c> textures). Used by
+    /// <see cref="WeatherVisualController"/> to evaluate sun-projected overhead cloud optical
+    /// depth at the aircraft position without GPU readback stalls.
+    /// </summary>
+    public bool SampleAt(
+        double absEastM,
+        double absNorthM,
+        out CloudLayerSpec lowCloud,
+        out CloudLayerSpec midCloud,
+        out CloudLayerSpec highCloud,
+        out double stormWeight)
+    {
+        if (!_hasSampled || !HasActiveClouds)
+        {
+            lowCloud = default;
+            midCloud = default;
+            highCloud = default;
+            stormWeight = 0.0;
+            return false;
+        }
+
+        if (_isUniform)
+        {
+            lowCloud = _uniformLow;
+            midCloud = _uniformMid;
+            highCloud = _uniformHigh;
+            stormWeight = _uniformStormWeight;
+            return true;
+        }
+
+        double u = ((absEastM - _centerEastM) / FieldExtentMeters + 0.5) * (CoarseGridSize - 1);
+        double v = ((absNorthM - _centerNorthM) / FieldExtentMeters + 0.5) * (CoarseGridSize - 1);
+        double cu = DeterministicMath.Clamp(u, 0.0, CoarseGridSize - 1.0);
+        double cv = DeterministicMath.Clamp(v, 0.0, CoarseGridSize - 1.0);
+
+        int x0 = Math.Clamp((int)cu, 0, CoarseGridSize - 1);
+        int y0 = Math.Clamp((int)cv, 0, CoarseGridSize - 1);
+        int x1 = Math.Min(x0 + 1, CoarseGridSize - 1);
+        int y1 = Math.Min(y0 + 1, CoarseGridSize - 1);
+        float tx = (float)(cu - x0);
+        float ty = (float)(cv - y0);
+
+        int i00 = (y0 * CoarseGridSize + x0) * 4;
+        int i10 = (y0 * CoarseGridSize + x1) * 4;
+        int i01 = (y1 * CoarseGridSize + x0) * 4;
+        int i11 = (y1 * CoarseGridSize + x1) * 4;
+
+        float lowCov = Bilerp(_coarse0, i00, i10, i01, i11, 0, tx, ty);
+        float lowBase = Bilerp(_coarse0, i00, i10, i01, i11, 1, tx, ty);
+        float lowTop = Bilerp(_coarse0, i00, i10, i01, i11, 2, tx, ty);
+        float stormW = Bilerp(_coarse0, i00, i10, i01, i11, 3, tx, ty);
+
+        float midCov = Bilerp(_coarse1, i00, i10, i01, i11, 0, tx, ty);
+        float midBase = Bilerp(_coarse1, i00, i10, i01, i11, 1, tx, ty);
+        float midTop = Bilerp(_coarse1, i00, i10, i01, i11, 2, tx, ty);
+        float highCov = Bilerp(_coarse1, i00, i10, i01, i11, 3, tx, ty);
+
+        bool isStorm = stormW >= 0.45f;
+        lowCloud = lowCov > VolumetricCloudModel.MinActiveCoverage
+            ? new CloudLayerSpec(lowBase, Math.Max(lowBase + 100.0, lowTop), lowCov, isStorm)
+            : default;
+        midCloud = midCov > VolumetricCloudModel.MinActiveCoverage
+            ? new CloudLayerSpec(midBase, Math.Max(midBase + 100.0, midTop), midCov, isStorm)
+            : default;
+        highCloud = highCov > VolumetricCloudModel.MinActiveCoverage
+            ? new CloudLayerSpec(7_800.0, 9_200.0, highCov, isStormCell: false)
+            : default;
+        stormWeight = Math.Clamp(stormW, 0.0f, 1.0f);
+        return true;
+    }
+
+    private static float Bilerp(float[] buf, int i00, int i10, int i01, int i11, int c, float tx, float ty)
+    {
+        float a = buf[i00 + c] + (buf[i10 + c] - buf[i00 + c]) * tx;
+        float b = buf[i01 + c] + (buf[i11 + c] - buf[i01 + c]) * tx;
+        return a + (b - a) * ty;
+    }
 
     /// <summary>
     /// Ensures the sliding weather field covers the current camera position and active
@@ -114,6 +200,11 @@ internal sealed class VolumetricCloudWeatherField
     {
         Array.Clear(_tex0Half);
         Array.Clear(_tex1Half);
+        _isUniform = true;
+        _uniformLow = default;
+        _uniformMid = default;
+        _uniformHigh = default;
+        _uniformStormWeight = 0.0;
         MaxCoverage = 0.0f;
         GlobalMinBaseMslM = 1_000.0f;
         GlobalMaxTopMslM = 3_000.0f;
@@ -123,6 +214,7 @@ internal sealed class VolumetricCloudWeatherField
 
     private void FillUniform(WeatherPreset preset)
     {
+        _isUniform = true;
         WeatherSample sample = preset.SampleAt(49.27, -0.36, 1_500.0, 0.0, 0.0);
         CloudLayerSpec low = sample.LowCloud;
         CloudLayerSpec mid = sample.MidCloud;
@@ -150,6 +242,11 @@ internal sealed class VolumetricCloudWeatherField
         float midBase = mid.Coverage > 0.01 ? (float)mid.BaseMslM : 0.0f;
         float midTop = mid.Coverage > 0.01 ? (float)mid.TopMslM : 0.0f;
         float highCov = (float)high.Coverage;
+
+        _uniformLow = low;
+        _uniformMid = mid;
+        _uniformHigh = high;
+        _uniformStormWeight = stormW;
 
         MaxCoverage = MathF.Max(lowCov, MathF.Max(midCov, highCov));
         ComputeBounds(lowCov, lowBase, lowTop, midCov, midBase, midTop, out float minB, out float maxT);
@@ -184,6 +281,7 @@ internal sealed class VolumetricCloudWeatherField
 
     private void FillRegional(WeatherPreset preset, TerrainOrigin origin)
     {
+        _isUniform = false;
         float maxCov = 0.0f;
         float minBase = float.PositiveInfinity;
         float maxTop = 0.0f;

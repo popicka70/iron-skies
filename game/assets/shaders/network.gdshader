@@ -9,6 +9,7 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
 uniform float detail_distance = 450.0;
 instance uniform vec4 fade = vec4(-2.0, -1.0, 1.0e9, 2.0e9);
+#include "cloud_shadow_map.gdshaderinc"
 
 varying vec3 world_pos;
 
@@ -76,8 +77,16 @@ void fragment() {
 		roughness = 0.7;
 	}
 
+	float cs_w = 0.0;
+	if (cloud_shadow_map_enabled > 0.5) {
+		cs_w = sample_volumetric_cloud_shadow(world_pos);
+		if (cs_w > 0.001) {
+			colour *= mix(vec3(1.0), vec3(0.44, 0.51, 0.61), cs_w);
+		}
+	}
+
 	ALBEDO = colour;
 	ROUGHNESS = roughness;
 	METALLIC = metallic;
-	SPECULAR = 0.2;
+	SPECULAR = 0.2 * (1.0 - cs_w * 0.65);
 }

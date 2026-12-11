@@ -29,6 +29,8 @@ public sealed partial class AirfieldStreamer : Node3D
     private readonly GlobeRender? _globe;
     private readonly bool _enableProps;
     private Func<WeatherPreset?>? _weatherProvider;
+    private VolumetricCloudShadowBinding _volumetricCloudShadow;
+    private bool _hasAppliedVolumetricCloudShadow;
 
     internal AirfieldStreamer(
         ITerrainSource terrain,
@@ -99,6 +101,22 @@ public sealed partial class AirfieldStreamer : Node3D
         }
     }
 
+    /// <summary>Binds the synchronized 2D GPU cloud shadow map onto all active and newly streamed airfields.</summary>
+    public void SetVolumetricCloudShadowMap(in VolumetricCloudShadowBinding binding, bool force = false)
+    {
+        if (!force && _hasAppliedVolumetricCloudShadow && _volumetricCloudShadow.IsEffectivelyEqual(in binding))
+        {
+            return;
+        }
+
+        _volumetricCloudShadow = binding;
+        _hasAppliedVolumetricCloudShadow = true;
+        foreach (Airfield airfield in _active.Values)
+        {
+            airfield.SetVolumetricCloudShadowMap(in binding, force: force);
+        }
+    }
+
     public void SetFocus(double focusEast, double focusNorth, bool immediate = false)
     {
         if (_globe is not null)
@@ -150,6 +168,11 @@ public sealed partial class AirfieldStreamer : Node3D
             else
             {
                 airfield.SyncWeatherSurfaces();
+            }
+
+            if (_hasAppliedVolumetricCloudShadow && _volumetricCloudShadow.Enabled)
+            {
+                airfield.SetVolumetricCloudShadowMap(in _volumetricCloudShadow, force: true);
             }
 
             _active[idx] = airfield;

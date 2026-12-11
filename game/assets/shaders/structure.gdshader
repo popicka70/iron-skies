@@ -42,6 +42,7 @@ instance uniform vec4 fade = vec4(-2.0, -1.0, 1.0e9, 2.0e9);
 instance uniform bool merged_block = false;
 uniform bool has_damage_mask = false;
 uniform sampler2D block_damage_mask : filter_linear, repeat_disable;
+#include "cloud_shadow_map.gdshaderinc"
 
 varying vec2 facade;          // metres along the wall, metres above base
 varying flat float body_top;  // eave height above base, metres
@@ -328,12 +329,21 @@ void fragment() {
 		roughness = mix(roughness, 0.97, clamp(max(scorch * 0.85, interior_char), 0.0, 1.0));
 	}
 
+	float cs_w = 0.0;
+	if (cloud_shadow_map_enabled > 0.5) {
+		cs_w = sample_volumetric_cloud_shadow(world_pos);
+		if (cs_w > 0.001) {
+			colour *= mix(vec3(1.0), vec3(0.44, 0.51, 0.61), cs_w);
+		}
+	}
+
 	ALBEDO = colour;
 	ROUGHNESS = roughness;
 	float base_spec = is_roof ? 0.18 : 0.12;
-	SPECULAR = (scorch > 0.001 || interior_char > 0.001)
+	float spec_out = (scorch > 0.001 || interior_char > 0.001)
 		? mix(base_spec * broken_window_spec, 0.03, clamp(max(scorch * 0.75, interior_char), 0.0, 1.0))
 		: base_spec * broken_window_spec;
+	SPECULAR = spec_out * (1.0 - cs_w * 0.65);
 	if (night_blackout > 0.001) {
 		EMISSION = blackout_emission;
 	}

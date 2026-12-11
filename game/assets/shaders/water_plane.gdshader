@@ -70,7 +70,9 @@ uniform float storm_darkening = 0.0;
 uniform float lightning_water_flash = 0.0;
 uniform float rain_ripple_time = 0.0;
 
-// Dynamic sun-projected cumulus cloud shadows (0.0 = strictly off / zero ALU).
+#include "cloud_shadow_map.gdshaderinc"
+// Dynamic sun-projected cumulus cloud shadows (legacy fallback when
+// cloud_shadow_map_enabled < 0.5; 0.0 = strictly off / zero ALU).
 uniform float cloud_shadow_strength = 0.0;
 uniform float cloud_shadow_coverage = 0.0;
 uniform float cloud_shadow_softness = 0.14;
@@ -517,16 +519,18 @@ void fragment() {
             * (1.0 - foam * 0.72);
     }
 
-    if (cloud_shadow_strength > 0.001) {
-        float cs_mask = sample_cloud_shadow(source_pos, camera_distance);
-        float cs_w = cs_mask * cloud_shadow_strength;
-        if (cs_w > 0.001) {
-            body *= mix(vec3(1.0), vec3(0.48, 0.56, 0.67), cs_w);
-            float refl_shadow = cs_w * (1.0 - fresnel * 0.55);
-            reflection *= mix(vec3(1.0), vec3(0.76, 0.81, 0.87), refl_shadow);
-            glint_colour *= 1.0 - cs_w * 0.85;
-            foam_scatter *= 1.0 - cs_w * 0.50;
-        }
+    float cs_w = 0.0;
+    if (cloud_shadow_map_enabled > 0.5) {
+        cs_w = sample_volumetric_cloud_shadow(world_pos);
+    } else if (cloud_shadow_strength > 0.001) {
+        cs_w = sample_cloud_shadow(source_pos, camera_distance) * cloud_shadow_strength;
+    }
+    if (cs_w > 0.001) {
+        body *= mix(vec3(1.0), vec3(0.44, 0.52, 0.64), cs_w);
+        float refl_shadow = cs_w * (1.0 - fresnel * 0.55);
+        reflection *= mix(vec3(1.0), vec3(0.72, 0.78, 0.85), refl_shadow);
+        glint_colour *= 1.0 - cs_w * 0.88;
+        foam_scatter *= 1.0 - cs_w * 0.52;
     }
 
     // Wind chop breaks up the horizon a little; a flat plane at range reads

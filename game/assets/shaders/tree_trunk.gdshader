@@ -18,9 +18,11 @@ uniform float night_gain = 1.0;
 uniform float shadow_fade_start = 380.0;
 uniform float shadow_fade_end = 480.0;
 uniform bool lod_debug = false;
+#include "cloud_shadow_map.gdshaderinc"
 
 varying float cam_dist;
 varying float v_is_deciduous;
+varying vec3 v_world_pos;
 
 float bayer4(vec2 p) {
     ivec2 c = ivec2(mod(floor(p), 4.0));
@@ -43,6 +45,7 @@ void vertex() {
     if (origin_dist > cull_dist + 12.0) {
         VERTEX = vec3(0.0);
         cam_dist = cull_dist + 100.0;
+        v_world_pos = origin_ws;
     } else {
         float phase = INSTANCE_CUSTOM.x * 6.2831853;
         float height = clamp(VERTEX.y / 18.0, 0.0, 1.6);
@@ -70,6 +73,7 @@ void vertex() {
             VERTEX.z += cross_sway * wind_strength * h2 * 1.3;
         }
         vec3 world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+        v_world_pos = world_pos;
         cam_dist = length(world_pos - main_cam_pos);
         if (cam_dist > cull_dist) {
             VERTEX = vec3(0.0);
@@ -95,6 +99,12 @@ void fragment() {
     if (foliage_desaturate > 0.001 || night_gain < 0.999) {
         float lum = dot(col, vec3(0.24, 0.66, 0.10));
         col = mix(col, vec3(lum), foliage_desaturate) * foliage_tint * night_gain;
+    }
+    if (cloud_shadow_map_enabled > 0.5) {
+        float cs_w = sample_volumetric_cloud_shadow(v_world_pos);
+        if (cs_w > 0.001) {
+            col *= mix(vec3(1.0), vec3(0.45, 0.52, 0.62), cs_w);
+        }
     }
     ALBEDO = lod_debug ? vec3(0.0, 0.92, 1.0) : col;
     ROUGHNESS = 0.96;

@@ -23,6 +23,7 @@ uniform float ortho_fade_start = 4500.0;
 uniform float ortho_fade_end = 22000.0;
 
 #include "river_light.gdshaderinc"
+#include "cloud_shadow_map.gdshaderinc"
 
 uniform vec2 wind_dir = vec2(-0.707, 0.707);
 uniform float wind_speed = 2.5;
@@ -387,6 +388,17 @@ void fragment() {
         storm_fx_emission += flash_col * lightning_water_flash
             * ((0.12 + 0.42 * fresnel) + flash_spec * 0.45)
             * (1.0 - river_foam * 0.72);
+    }
+
+    if (cloud_shadow_map_enabled > 0.5) {
+        float cs_w = sample_volumetric_cloud_shadow(world_pos);
+        if (cs_w > 0.001) {
+            body *= mix(vec3(1.0), vec3(0.44, 0.52, 0.64), cs_w);
+            float refl_shadow = cs_w * (1.0 - fresnel * 0.55);
+            reflection *= mix(vec3(1.0), vec3(0.74, 0.80, 0.86), refl_shadow);
+            glint_colour *= 1.0 - cs_w * 0.88;
+            river_foam_scatter *= 1.0 - cs_w * 0.52;
+        }
     }
 
     ALBEDO = body;

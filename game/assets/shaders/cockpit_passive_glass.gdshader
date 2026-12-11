@@ -9,6 +9,7 @@ uniform float opacity = 0.018;
 uniform float weather_rain = 0.0;
 uniform float weather_stretch = 0.0;
 uniform float weather_frost = 0.0;
+uniform float weather_cloud_mist = 0.0;
 uniform float weather_flash = 0.0;
 uniform float weather_time = 0.0;
 uniform vec3 weather_eye_ref = vec3(0.0, 0.72, 0.05);
@@ -249,7 +250,7 @@ void fragment() {
 	vec3 col = tint;
 	float alpha = opacity + 0.09 * fresnel * fresnel;
 
-	if (weather_rain > 0.001 || weather_frost > 0.001) {
+	if (weather_rain > 0.001 || weather_frost > 0.001 || weather_cloud_mist > 0.001) {
 		vec3 wx_flash_col = vec3(0.86, 0.93, 1.00) * weather_flash;
 
 		if (weather_rain > 0.001) {
@@ -302,6 +303,24 @@ void fragment() {
 				float frost_alpha = rime * (0.16 + 0.14 * crystal + 0.08 * fern_edge);
 				col = mix(col, frost_col, clamp(rime * 0.80, 0.0, 0.84));
 				alpha = clamp(alpha + frost_alpha, 0.0, 0.30);
+			}
+		}
+
+		if (weather_cloud_mist > 0.001) {
+			vec3 m_ray = normalize(vertex_local - eye_local);
+			float m_fwd = clamp(-m_ray.z, 0.0, 1.0);
+			float m_up = max(m_ray.y - 0.22, 0.0) * 0.18;
+			float m_clear = smoothstep(0.62, 0.88, m_fwd - m_up);
+			float m_periph = 1.0 - m_clear;
+			if (m_periph > 0.01) {
+				vec3 m_ang = normalize(vertex_local - weather_eye_ref);
+				float w1 = wx_vnoise(m_ang * 10.0 + vec3(0.0, 0.0, weather_time * 0.06));
+				float w2 = wx_vnoise(m_ang * 26.0 - vec3(w1 * 1.4));
+				float wisp = smoothstep(0.28, 0.86, w1 * 0.58 + w2 * 0.42);
+				float mist = pow(m_periph, 1.45) * weather_cloud_mist * (0.45 + 0.55 * wisp);
+				vec3 mist_col = vec3(0.78, 0.84, 0.90) * (0.42 + 0.48 * clamp(length(weather_light_color) * 0.72, 0.18, 1.0));
+				col = mix(col, mist_col, clamp(mist * 0.65, 0.0, 0.55));
+				alpha = clamp(alpha + mist * 0.14, 0.0, 0.22);
 			}
 		}
 	}

@@ -36,6 +36,7 @@ uniform float env_moon_illum = 0.0;
 uniform float weather_rain = 0.0;
 uniform float weather_stretch = 0.0;
 uniform float weather_frost = 0.0;
+uniform float weather_cloud_mist = 0.0;
 uniform float weather_flash = 0.0;
 uniform float weather_time = 0.0;
 uniform vec3 weather_eye_ref = vec3(0.0, 0.72, 0.05);
@@ -428,7 +429,7 @@ void fragment() {
 		float refl_gain = env_refl_strength * mix(0.65, 1.15, clamp(fresnel * 1.4 + local_hit * 0.45, 0.0, 1.0));
 		vec3 final_emission = env_col * refl_gain;
 
-		if (!exterior_mode && (weather_rain > 0.001 || weather_frost > 0.001)) {
+		if (!exterior_mode && (weather_rain > 0.001 || weather_frost > 0.001 || weather_cloud_mist > 0.001)) {
 			// Scene-coupled optical illumination for water glints and frost crystals
 			float night_dim = mix(1.0, 0.24, env_night);
 			vec3 wx_sky = mix(sky_horizon, env_sky_horizon * 1.15, 0.45) * night_dim;
@@ -485,6 +486,29 @@ void fragment() {
 					ROUGHNESS = mix(ROUGHNESS, 0.48, rime);
 					final_alpha = clamp(final_alpha + rime * (0.16 + 0.12 * crystal + 0.08 * fern_edge), 0.0, 0.34);
 					final_emission = mix(final_emission, frost_col * (0.36 + 0.32 * crystal + 0.42 * sparkle), rime * 0.54);
+				}
+			}
+
+			if (weather_cloud_mist > 0.001) {
+				// Subtle peripheral condensation wisps when flying through moist dense cumulus:
+				// strictly outside a wide forward sightline cone so the K-14 / Revi / Mk II*
+				// reflector reticle stays 100% clear with zero bloom or obstruction.
+				vec3 m_ray = normalize(vertex_local - eye_local);
+				float m_fwd = clamp(-m_ray.z, 0.0, 1.0);
+				float m_up = max(m_ray.y - 0.22, 0.0) * 0.18;
+				float m_clear = smoothstep(0.62, 0.88, m_fwd - m_up);
+				float m_periph = 1.0 - m_clear;
+				if (m_periph > 0.01) {
+					vec3 m_ang = normalize(vertex_local - weather_eye_ref);
+					float w1 = vnoise(m_ang * 10.0 + vec3(0.0, 0.0, weather_time * 0.06));
+					float w2 = vnoise(m_ang * 26.0 - vec3(w1 * 1.4));
+					float wisp = smoothstep(0.28, 0.86, w1 * 0.58 + w2 * 0.42);
+					float mist = pow(m_periph, 1.45) * weather_cloud_mist * (0.45 + 0.55 * wisp);
+					vec3 mist_col = mix(vec3(0.76, 0.82, 0.88), wx_sky, 0.45) * 0.62;
+					ALBEDO = mix(ALBEDO, mist_col, clamp(mist * 0.55, 0.0, 0.45));
+					ROUGHNESS = mix(ROUGHNESS, 0.36, clamp(mist * 0.70, 0.0, 0.60));
+					final_alpha = clamp(final_alpha + mist * 0.16, 0.0, 0.28);
+					final_emission = mix(final_emission, mist_col * 0.28, clamp(mist * 0.40, 0.0, 0.35));
 				}
 			}
 		}
