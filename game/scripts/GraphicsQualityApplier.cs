@@ -14,6 +14,36 @@ namespace IronSkies.Game;
 /// </summary>
 internal static class GraphicsQualityApplier
 {
+    internal const long UhdHighPixelThreshold = 4_500_000;
+
+    internal static bool IsUhdHighViewport(GraphicsQualityPreset preset, Viewport? viewport)
+    {
+        if (preset != GraphicsQualityPreset.High || DisplayServer.GetName() == "headless")
+        {
+            return false;
+        }
+
+        long pixels = 0;
+        if (viewport is not null)
+        {
+            Vector2 size = viewport.GetVisibleRect().Size;
+            long vpPixels = (long)Math.Round(size.X) * (long)Math.Round(size.Y);
+            if (vpPixels > pixels)
+            {
+                pixels = vpPixels;
+            }
+        }
+
+        Vector2I winSize = DisplayServer.WindowGetSize();
+        long winPixels = (long)winSize.X * (long)winSize.Y;
+        if (winPixels > pixels)
+        {
+            pixels = winPixels;
+        }
+
+        return pixels >= UhdHighPixelThreshold;
+    }
+
     public static GraphicsQualityProfile Apply(
         Godot.Environment? environment,
         Viewport? viewport,
@@ -28,15 +58,16 @@ internal static class GraphicsQualityApplier
         StructureStreamer? structures = null)
     {
         GraphicsQualityProfile profile = GraphicsQualityModel.ProfileFor(preset);
+        bool uhdHigh = IsUhdHighViewport(profile.Preset, viewport);
 
         if (environment is not null)
         {
-            ApplyEnvironment(environment, in profile, applyVolumetricAndSdfgi, volumetric);
+            ApplyEnvironment(environment, in profile, applyVolumetricAndSdfgi, volumetric, uhdHigh);
         }
 
         if (viewport is not null)
         {
-            ApplyViewport(viewport, in profile);
+            ApplyViewport(viewport, in profile, uhdHigh);
         }
 
         if (sun is not null)
@@ -51,7 +82,7 @@ internal static class GraphicsQualityApplier
 
         if (DisplayServer.GetName() != "headless")
         {
-            ApplyRenderingServerQuality(in profile);
+            ApplyRenderingServerQuality(in profile, uhdHigh);
         }
 
         forests?.SetQualityDetailScale(
@@ -122,7 +153,8 @@ internal static class GraphicsQualityApplier
         Godot.Environment environment,
         in GraphicsQualityProfile profile,
         bool applyVolumetricAndSdfgi,
-        VolumetricAtmosphereState? volumetric)
+        VolumetricAtmosphereState? volumetric,
+        bool uhdHigh)
     {
         // Post-processing only: never modify BackgroundMode, Sky, AmbientLight*, or depth Fog*.
         environment.TonemapMode = MapTonemap(profile.Tonemap);
@@ -137,7 +169,7 @@ internal static class GraphicsQualityApplier
         environment.GlowHdrThreshold = (float)profile.GlowHdrThreshold;
         environment.GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Softlight;
 
-        environment.SsaoEnabled = profile.SsaoEnabled;
+        environment.SsaoEnabled = profile.SsaoEnabled && !uhdHigh;
         environment.SsaoIntensity = (float)profile.SsaoIntensity;
         environment.SsaoRadius = (float)profile.SsaoRadius;
 
@@ -163,12 +195,20 @@ internal static class GraphicsQualityApplier
         }
     }
 
-    private static void ApplyViewport(Viewport viewport, in GraphicsQualityProfile profile)
+    private static void ApplyViewport(Viewport viewport, in GraphicsQualityProfile profile, bool uhdHigh)
     {
-        viewport.Msaa3D = MapMsaa(profile.MsaaSamples);
-        viewport.ScreenSpaceAA = profile.FxaaEnabled
-            ? Viewport.ScreenSpaceAAEnum.Fxaa
-            : Viewport.ScreenSpaceAAEnum.Disabled;
+        if (uhdHigh)
+        {
+            viewport.Msaa3D = Viewport.Msaa.Disabled;
+            viewport.ScreenSpaceAA = Viewport.ScreenSpaceAAEnum.Fxaa;
+        }
+        else
+        {
+            viewport.Msaa3D = MapMsaa(profile.MsaaSamples);
+            viewport.ScreenSpaceAA = profile.FxaaEnabled
+                ? Viewport.ScreenSpaceAAEnum.Fxaa
+                : Viewport.ScreenSpaceAAEnum.Disabled;
+        }
         viewport.MeshLodThreshold =
             (float)GraphicsQualityModel.ComputeMeshLodThreshold(profile.TerrainLodScale);
     }
@@ -186,13 +226,15 @@ internal static class GraphicsQualityApplier
         }
     }
 
-    private static void ApplyRenderingServerQuality(in GraphicsQualityProfile profile)
+    private static void ApplyRenderingServerQuality(in GraphicsQualityProfile profile, bool uhdHigh)
     {
         RenderingServer.DirectionalShadowAtlasSetSize(
             profile.DirectionalShadowResolution,
             is16Bits: true);
         RenderingServer.DirectionalSoftShadowFilterSetQuality(
-            MapShadowFilterQuality(profile.DirectionalShadowFilterQuality));
+            uhdHigh
+                ? RenderingServer.ShadowQuality.SoftMedium
+                : MapShadowFilterQuality(profile.DirectionalShadowFilterQuality));
         RenderingServer.EnvironmentSetSsaoQuality(
             MapSsaoQuality(profile.SsaoQuality),
             halfSize: profile.Preset < GraphicsQualityPreset.Ultra,

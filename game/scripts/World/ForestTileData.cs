@@ -234,7 +234,7 @@ public static class ForestTileCodec
         try
         {
             using var gzip = new GZipStream(gzipInput, CompressionMode.Decompress, leaveOpen: true);
-            long estimatedLong = Math.Max(65536L, compressedBytes * 6L);
+            long estimatedLong = Math.Max(65536L, compressedBytes * 3L);
             int initialCapacity = (int)Math.Min(estimatedLong, 16 * 1024 * 1024);
             decompressed = DecodePool.Rent(initialCapacity);
             int totalRead = 0;

@@ -289,6 +289,8 @@ public partial class Main : Node3D
     private bool _diagShadowMedium;
     private GCLatencyMode? _savedGcLatencyMode;
     private bool _gcLatencySet;
+    private bool _lastUhdHighActive;
+    private bool _viewportSizeHooked;
     private double _benchmarkSeconds = 4.0;
     private double _benchmarkWarmupSeconds = 1.5;
     private double _benchmarkWarmupElapsed;
@@ -1878,6 +1880,13 @@ public partial class Main : Node3D
                 _weatherPreset.SurfaceWindSpeedMs, _weatherPreset.SurfaceWindDirectionDeg);
         }
         ApplyGraphicsQuality();
+        if (GetViewport() is { } mainViewport && !_viewportSizeHooked)
+        {
+            _lastUhdHighActive = GraphicsQualityApplier.IsUhdHighViewport(
+                GameSettings.GraphicsQuality, mainViewport);
+            mainViewport.SizeChanged += OnViewportSizeChanged;
+            _viewportSizeHooked = true;
+        }
         if (_replayData?.Globe is { } recordedFrame && recordedFrame.TerrainIdentity != _replayTerrainIdentity)
         {
             GD.PushError("The installed terrain catalogs do not match this globe replay.");
@@ -6675,6 +6684,11 @@ public partial class Main : Node3D
 
     public override void _ExitTree()
     {
+        if (_viewportSizeHooked && GetViewport() is { } mainViewport)
+        {
+            mainViewport.SizeChanged -= OnViewportSizeChanged;
+            _viewportSizeHooked = false;
+        }
         if (_gcLatencySet && _savedGcLatencyMode is { } prevGc)
         {
             GCSettings.LatencyMode = prevGc;
@@ -9089,7 +9103,20 @@ public partial class Main : Node3D
 
         GraphicsQualityApplier.Apply(
             _environment, GetViewport(), _sun, GameSettings.GraphicsQuality, moon: _moon);
+        _lastUhdHighActive = GraphicsQualityApplier.IsUhdHighViewport(
+            GameSettings.GraphicsQuality, GetViewport());
         ApplyDiagnosticQualityOverrides();
+    }
+
+    private void OnViewportSizeChanged()
+    {
+        bool uhdHigh = GraphicsQualityApplier.IsUhdHighViewport(
+            GameSettings.GraphicsQuality, GetViewport());
+        if (uhdHigh != _lastUhdHighActive)
+        {
+            _lastUhdHighActive = uhdHigh;
+            ApplyGraphicsQuality();
+        }
     }
 
     private void ApplyDiagnosticQualityOverrides()
@@ -9151,6 +9178,8 @@ public partial class Main : Node3D
             moon: _moon,
             volumetric: vol,
             structures: _structures);
+        _lastUhdHighActive = GraphicsQualityApplier.IsUhdHighViewport(
+            GameSettings.GraphicsQuality, GetViewport());
         ApplyDiagnosticQualityOverrides();
     }
 
