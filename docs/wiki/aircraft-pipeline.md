@@ -1,0 +1,46 @@
+---
+updated: 2026-12-12
+covers:
+  - "art/aircraft/**"
+  - "tools/blueprint_score.py"
+  - "tools/capture_aircraft_snapshots.sh"
+  - "tools/blender/build_*aircraft*.py"
+  - "game/scripts/AircraftVisual.cs"
+  - "docs/aircraft-playbook.md"
+related_adrs:
+  - "0009"
+  - "0010"
+  - "0012"
+  - "0015"
+related_specs:
+  - "0006"
+  - "0011"
+---
+
+# Aircraft Geometry, Paint & Review Pipeline
+
+Compact L2 guide for aircraft lofting, paint schemes, LODs, and gallery snapshot verification. **Read [`docs/aircraft-playbook.md`](../aircraft-playbook.md) for the full recipe.**
+
+## Non-Negotiable Invariants
+
+- **Data-driven lofts & paint (ADR-0010):** Aircraft primary shapes loft from PD/CC0 3-view drawings (`art/aircraft/<id>/blueprint.json` -> `profiles.json`), gated by `tools/blueprint_score.py` (side/top IoU `>= 0.93`). Markings, camo, and squadron codes live in data (`scheme.json`), never hardcoded silhouettes.
+- **Mandatory reimport before visual claims (ADR-0009):** After any GLB rebuild, run `XDG_DATA_HOME=build/gates/xdg godot --headless --path game --import` before capturing Gallery screenshots (`./tools/capture_aircraft_snapshots.sh`).
+- **ADR-0015 asset boundary:** All project-original models, textures, sounds, and single-asset builder scripts (`tools/blender/**/build_*.py`) are all-rights-reserved (`LICENSE-ASSETS.md`). Never label new art CC BY, never feed share-alike/NC/ND assets, and never commit `reference-photos/`.
+
+## Owner Feedback & Lessons Learned
+
+- **Discard cartoonish source silhouettes:** Owner rejected old exaggerated/bubble-canopy `tempest-v` imagery in favor of verified 3-view blueprints and accurate 3D geometry.
+- **Control-surface & spinner proportionality:** Verify ailerons, canopies, gear doors, and spinners against 3D views (Gallery multi-angle captures) — several early fighters (`spitfire`, `p38j`, `p51d`) needed re-measured aileron chords and canopy rails.
+- **Mask flood-fill traps (`docs/agent-orchestration.md`):** Always inspect regenerated masks-on-source overlays, not just final IoU numbers; blueprint dimension lines touching outlines can leak into masks and fool naive IoU checks.
+
+## Key Entry Points
+
+- Full L3 playbook: [`docs/aircraft-playbook.md`](../aircraft-playbook.md)
+- Blueprint scorer & snapshots: `tools/blueprint_score.py`, `tools/capture_aircraft_snapshots.sh`
+- Asset metadata & licences: [`docs/assets-and-licensing.md`](../assets-and-licensing.md), `tools/check_licenses.py`
+
+## Verification
+
+- `python3 tools/blueprint_score.py <aircraft_id>` (`IoU >= 0.93`)
+- `godot --headless --path game --import && ./tools/capture_aircraft_snapshots.sh`
+- `python3 tools/check_licenses.py` and `./tools/run_gates.sh --quick`.

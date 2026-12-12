@@ -1,0 +1,55 @@
+---
+updated: 2026-12-12
+covers:
+  - "src/IronSkies.FlightModel/Dynamics/**"
+  - "src/IronSkies.FlightModel/Aero/**"
+  - "src/IronSkies.FlightModel/Propulsion/**"
+  - "src/IronSkies.FlightModel/Control/AutoTrim*"
+  - "src/IronSkies.FlightModel/World/GradedAirfieldGround.cs"
+  - "src/IronSkies.FlightModel/World/RunwayGradeProfile.cs"
+  - "game/assets/aircraft/*/aircraft.json"
+  - "game/assets/aircraft/*/aero.csv"
+related_adrs:
+  - "0002"
+  - "0007"
+  - "0012"
+  - "0017"
+  - "0018"
+related_specs:
+  - "0012"
+  - "0019"
+  - "0023"
+  - "0027"
+---
+
+# Flight & Landing Physics
+
+Deterministic 6-DOF flight model invariants, stability/trim tuning, and ADR-0018 ground-contact physics.
+
+## Non-Negotiable Invariants
+
+- **Engine-free & deterministic core:** `src/IronSkies.FlightModel` never references Godot. Inside `AircraftSimulator.Step`, **zero allocations**, fixed `1/240 s` timestep, **no `float`**, **no `System.Math` transcendentals** (`Sin/Cos/Atan2/Exp/Log/Pow` must go through `DeterministicMath`), no FMA, and deterministic iteration order.
+- **No weakening goldens:** Physics or aero edits must preserve or deliberately re-verify all 27 takeoff goldens (`tests/data/takeoff_goldens.json`), `--mission-test`, `--formation-test`, `--strike-test`, `--gunner-test`, and `FleetEnvelopeTests`.
+- **Inertial translational integration (ADR-0018):** Integrate velocity in the inertial world frame rather than pre-step body `-omega x v` projection, eliminating upward catapult spikes during hard turns and gear springback.
+
+## Owner Feedback & Lessons Learned
+
+- **Hands-off cruise stability & asymmetric rigging (spec 0023):** Aircraft were historically trimmed/rigged so cruising flight does not rapidly bank opposite prop torque; hard turns must stay damped (`CmAlphaDot`, `Clp`/`Cnr`, high-speed control stiffening) without violent wobbling.
+- **Airborne spawns start trimmed (`auto-trim`):** Never drop the pilot mid-air or on approach untrimmed where immediate torque roll prevents recovery. Approach scenarios start high/far enough (`SingleMissionScenarioModel`) to take control cleanly.
+- **No inconsequential ground bouncing (ADR-0017 / ADR-0018):**
+  - Every touchdown has physical consequences: normal landings compress oleo gear (`ReboundDampingMultiplier`), fast touches bounce, hard sinks or gear-up belly impacts score structural/prop/gear damage, and fatal impacts crash/burn — gentle touchdowns must **not** falsely destroy gear or ignite the aircraft.
+  - Graded C¹ level-crossways runway decks (`RunwayGradeProfile` + `GradedAirfieldGround`) prevent quantized 25 m `int16` DEM steps from shaking gear during rollouts.
+  - Propeller blade tips (`AirframeContactKind.Propeller`) score prop strikes instead of fatal terrain explosions.
+- **Pending spec 0027 work:** Phases 2–8 of ADR-0017 (component battle damage, structural limits, wheel caster/lock modes) remain queued behind §2 ADR sign-off.
+
+## Key Entry Points
+
+- Simulation step: `src/IronSkies.FlightModel/Dynamics/AircraftSimulator.cs`
+- Aerodynamics & cruise stability: `src/IronSkies.FlightModel/Aero/AeroModel.cs`
+- Graded runway surface & landing tests: `RunwayGradeProfile.cs`, `tests/IronSkies.FlightModel.Tests/LandingPhysicsTests.cs`
+
+## Verification
+
+- `dotnet test` (all flight, envelope, landing, and 0-byte `Step` allocation tests)
+- `python3 tools/check_takeoffs.py` and full `./tools/run_gates.sh --jobs 2`
+- Spec 0012 / 0023 data changes always re-verify `--strike-test` (`hits=3/3`) and `--gunner-test`, not just takeoffs.

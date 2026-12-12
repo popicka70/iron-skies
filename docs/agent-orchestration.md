@@ -249,8 +249,11 @@ find them with `pgrep -fa "opencode run|copilot -p|^agy "` and re-attach a waite
 
 A brief is the worker's whole context. Sections, in order:
 
-1. **Where you are**: branch, worktree, read-only symlinks, what to read first (AGENTS.md,
-   playbook, spec row, worked examples with `git log` commands).
+1. **Where you are**: branch, worktree, read-only symlinks, what to read first (`AGENTS.md`,
+   playbook, spec row, worked examples with `git log` commands), and the matching L2 wiki
+   pages returned by `python3 tools/wiki_for_paths.py <files...>` (always include
+   `docs/wiki/owner-preferences.md` plus the relevant subsystem page(s) so owner feedback
+   and pitfalls are embedded directly into the brief).
 2. **Review gates the orchestrator will check** — stated as checks the worker can run itself.
 3. **Specifics**: the type/region/feature, published data to cite, sources and licences.
 4. **Do not modify**: files owned by other running lanes.
@@ -305,10 +308,14 @@ The orchestrator never merges on the report alone. Per branch:
 4. **Read the diff** of shared code for correctness: determinism, allocations, defaults-off,
    physical plausibility, security (no secrets, safe extraction), absent key = unchanged output.
 5. **Verdict**:
-   - **accept** → tick the spec row, changelog line, merge `--no-ff`, push, **then in the main checkout `dotnet build game` and
+   - **accept** → tick the spec row, changelog line, apply any **Wiki delta** (update the matching
+     `docs/wiki/*.md` page(s) in place if owner feedback or a new lesson/pitfall emerged, or confirm
+     none needed), merge `--no-ff`, push, **then in the main checkout `dotnet build game` and
      `godot --headless --import`** (headless runs and the owner's local game use the compiled assembly in `game/.godot/mono` — on
      2026-12-04 it went stale for a day of merges and `--aircraft ar234-b2` silently fell back to another type), watch CI
      (`gh run list --commit <sha>` → `gh run watch <id> --exit-status`), clean the worktree;
+     note `tools/run_gates.sh` also runs `tools/check_docs.py --warn-only` (`docs` check) to surface
+     dead links, orphan specs/ADRs/wiki pages, or wiki line-cap warnings;
    - **fix** small defects directly (orchestrator commit with numbers in the body);
    - **rework** with a rework brief (same worker, or escalate per Routing);
    - **drop** if unusable — tell the owner first.

@@ -1,0 +1,28 @@
+# Architecture Decision Records (ADRs)
+
+Irreversible technical, architectural, and licensing decisions for Iron Skies.
+Every ADR documents context, considered alternatives, and consequences.
+When documents disagree, **ADR > SPEC > Wiki L2 > active spec > older plan**.
+
+## Index
+
+| ADR | Status | Date | Summary |
+| --- | --- | --- | --- |
+| [0001 — Engine and language](0001-engine-and-language.md) | Accepted | 2026-11-23 | Godot 4.7 engine with C# gameplay/world scripts and an engine-free flight model core. |
+| [0002 — Flight model](0002-flight-model.md) | Accepted | 2026-11-23 | Custom deterministic 6-DOF simulation in C# with no physics engine coupling. |
+| [0003 — Maps and persistence](0003-maps-and-persistence.md) | Accepted | 2026-11-23 | Data-driven theatres, SQLite mission/world persistence, and content-addressed storage. |
+| [0004 — Networking](0004-networking.md) | Accepted | 2026-11-23 | Authoritative ENet dedicated server with client prediction and snapshot interpolation. |
+| [0005 — Licensing and costs](0005-licensing-and-costs.md) | Accepted | 2026-11-23 | MIT code, open/free geodata only, zero mandatory runtime fees. |
+| [0006 — Floating origin](0006-floating-origin.md) | Accepted | 2026-11-23 | Double-precision simulation with camera-relative floating-origin render rebasing (`RenderOrigin`). |
+| [0007 — C# runtime](0007-csharp-runtime.md) | Accepted | 2026-11-23 | Strict zero-allocation step loop, fixed timestep, and bit-exact cross-platform math (`DeterministicMath`). |
+| [0008 — Ortho imagery source](0008-ortho-imagery-source.md) | Accepted | 2026-11-27 | Copernicus/ESA Sentinel-2 quarterly cloudless mosaic (`S2MSI_L3__MCQ`) for streamed 120 m / 30 m ortho tiles. |
+| [0009 — Aircraft visual review loop](0009-aircraft-visual-review-loop.md) | Accepted | 2026-11-28 | Acceptance by reimported in-game Aircraft Gallery snapshots against historical reference photos. |
+| [0010 — Blueprint-driven aircraft](0010-blueprint-driven-aircraft.md) | Accepted | 2026-11-28 | Parametric lofting from public-domain 3-view blueprints gated by side/top IoU >= 0.93 and data-authored paint. |
+| [0011 — World structures](0011-world-structures.md) | Accepted | 2026-11-28 | 1940s-filtered OSM buildings, instanced roof/facade kits, roads/rail/bridges streamed in 2 km cells and 8 km L2 blocks. |
+| [0012 — Multi-engine propulsion](0012-multi-engine-propulsion.md) | Accepted | 2026-12-01 | Data-driven per-engine array layout supporting twin-, tri-, and four-engine aircraft, feathering, and failures. |
+| [0013 — Content distribution](0013-content-distribution.md) | Accepted | 2026-12-01 | Generated terrain/structure/forest bundles distributed out-of-git as versioned GitHub Release `.tar.xz` packs. |
+| [0014 — Round-Earth world](0014-round-earth-world.md) | Accepted (experimental `--globe`) | 2026-12-05 | WGS84 geodetic world, ECEF physics/combat frame (`GlobeFlight`), and geodetic terrain/imagery streaming. |
+| [0015 — Open code, protected assets](0015-open-code-protected-assets.md) | Accepted | 2026-12-06 | MIT for code; all rights reserved (`LICENSE-ASSETS.md`) for project-original art and single-asset builder scripts. |
+| [0016 — Destructible buildings sync](0016-destructible-buildings-sync.md) | Accepted | 2026-12-07 | Cell-versioned sparse destruction ledger with interest-paced server-to-client sync. |
+| [0017 — Airframe damage and ground contact](0017-airframe-damage-and-ground-contact.md) | Accepted (§1 Ground Contact; §2 Proposed) | 2026-12-09 | Simulation-owned component damage, structural failure, oleo law, surface materials, and realistic wheel/airframe ground contacts. |
+| [0018 — Inertial translational integration](0018-inertial-translational-integration.md) | Accepted | 2026-12-10 | Inertial-frame translational velocity integration, graded C¹ runway decks, and survivable ground-contact vs fire separation. |

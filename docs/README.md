@@ -1,43 +1,43 @@
 # Iron Skies documentation map
 
-Start with [`../AGENTS.md`](../AGENTS.md) for the agent workflow, then read in this
-order. If a document is not listed here, check the nearest index before treating it as
-current.
+Documentation is organized into four layers (`L0 -> L3`) by abstraction depth and reading frequency. Start with [`../AGENTS.md`](../AGENTS.md), then use the indexes below.
 
-## Goal and current work
+## Knowledge layers
+
+| Layer | Entry | Role |
+| --- | --- | --- |
+| **L0 — Constitution** | [`../AGENTS.md`](../AGENTS.md) | Always read first: universal rules, git/test workflow, determinism, licensing, feedback triage (`<= 180` lines). |
+| **L1 — Wiki Index** | [`wiki/INDEX.md`](wiki/INDEX.md) | Table of contents for all curated L2 wiki pages plus `python3 tools/wiki_for_paths.py` usage (`<= 120` lines). |
+| **L2 — Curated Wiki** | [`wiki/owner-preferences.md`](wiki/owner-preferences.md), [`wiki/pitfalls-and-gotchas.md`](wiki/pitfalls-and-gotchas.md), [`wiki/INDEX.md`](wiki/INDEX.md) | Living, compact subsystem pages (`<= 250` lines each) holding distilled invariants, owner feedback, and verification commands. |
+| **L3 — Deep Records** | [`SPEC.md`](SPEC.md), [`adr/README.md`](adr/README.md), [`specs/README.md`](specs/README.md) | Product spec, numbered ADRs (`0001–0018`), execution specs (`0001–0033+`), playbooks, architecture, and research reports. |
+
+## Core strategy & active work
 
 | Document | Role |
 | --- | --- |
 | [`SPEC.md`](SPEC.md) | Product goal, scope, technology decisions, 1.0 acceptance. |
-| [`specs/README.md`](specs/README.md) | Living-spec convention, template and index. |
-| [`specs/0001-continental-terrain.md`](specs/0001-continental-terrain.md) | **Done:** full continental height/imagery, floating origin, streamed OSM, packaging, telemetry. |
-| [`specs/0002-aircraft-art-pass.md`](specs/0002-aircraft-art-pass.md) | **Completed art workstream:** silhouettes, PBR detail, cockpits, damage, LODs, fleet expansion. |
-| [`specs/0003-hero-aircraft-pass.md`](specs/0003-hero-aircraft-pass.md) | **Done:** per-aircraft hero geometry/detail pass against reference photos. |
-| [`specs/0004-aircraft-gallery.md`](specs/0004-aircraft-gallery.md) | **Done:** in-game aircraft gallery, orbit/zoom, preset views, batch snapshots, chase-camera fixes. |
-| [`specs/0005-aircraft-visual-differences.md`](specs/0005-aircraft-visual-differences.md) | **Active:** evidence-based aircraft difference list and the ordered next geometry pass. |
-| [`specs/0009-world-structures-normandy.md`](specs/0009-world-structures-normandy.md) | **Active:** world structures (settlements, bridges, landmarks, LOD), Normandy slice. |
-| [`specs/0010-europe-structures.md`](specs/0010-europe-structures.md) | **Proposed:** structures for the whole theatre — region rollout table and pipeline sub-tasks. |
-| [`structures-playbook.md`](structures-playbook.md) | **How-to for structures work:** invariants, recipes, era/palette guides, debugging, lessons. Follow it instead of inventing approaches. |
-| [`aircraft-playbook.md`](aircraft-playbook.md) | **How-to for a new aircraft:** drawing/licence decision table, blueprint loft, paint/codes review, LODs/damage, FDM validation, integration checklist, lessons. |
-| [`agent-orchestration.md`](agent-orchestration.md) | **How parallel work is run:** orchestrator and worker roles, model tiers (local, cloud flash, Copilot, arbiter), routing, lanes, launch commands, briefs, evaluation and escalation. |
-| [`ROADMAP.md`](ROADMAP.md) | Milestone backlog (M0–M5). Use for “what comes later.” |
+| [`adr/README.md`](adr/README.md) | Full index of Architecture Decision Records (`0001–0018`). |
+| [`specs/README.md`](specs/README.md) | Spec convention, template, and complete index of specs (`0001–0033`). |
+| [`ROADMAP.md`](ROADMAP.md) | Milestone backlog (`M0–M5`) for future work. |
+| [`agent-orchestration.md`](agent-orchestration.md) | Parallel orchestration, model routing, briefs, evaluation, and wiki injection. |
+| [`aircraft-playbook.md`](aircraft-playbook.md) | L3 recipe book for aircraft lofting, paint, LODs, FDM, and cockpits. |
+| [`structures-playbook.md`](structures-playbook.md) | L3 recipe book for structures builds, palettes, era filters, and landmarks. |
 
-## How the system works
+## How the system works (`architecture/`)
 
 | Document | Role |
 | --- | --- |
 | [`architecture/overview.md`](architecture/overview.md) | High-level runtime and data flow. |
 | [`architecture/terrain-and-maps.md`](architecture/terrain-and-maps.md) | Height layers, ortho insets, streaming, map generation. |
-| [`architecture/ortho-sources.md`](architecture/ortho-sources.md) | Ortho source measurements, batch runner and continental coverage plan. |
-| [`architecture/flight-model.md`](architecture/flight-model.md) | 6-DOF model, determinism, validation. |
-| [`architecture/structures.md`](architecture/structures.md) | Settlements, infrastructure, landmarks: era filter, archetypes, LOD bands (ADR-0011). Recipes: `structures-playbook.md`. |
-| [`architecture/rendering.md`](architecture/rendering.md) | Rendering, LOD, lighting, post, in-engine visual review. |
+| [`architecture/ortho-sources.md`](architecture/ortho-sources.md) | Ortho source measurements, batch runner, continental coverage plan. |
+| [`architecture/flight-model.md`](architecture/flight-model.md) | 6-DOF flight dynamics, determinism, validation. |
+| [`architecture/structures.md`](architecture/structures.md) | Settlements, infrastructure, landmarks: era filter, archetypes, LOD bands (ADR-0011). |
+| [`architecture/rendering.md`](architecture/rendering.md) | Rendering, LOD, lighting, post-processing, in-engine visual review. |
 | [`architecture/networking.md`](architecture/networking.md) | Authoritative server, prediction, snapshots. |
 | [`architecture/combat.md`](architecture/combat.md) | Weapons, damage, hit zones. |
-| [`audio/engine-sound.md`](audio/engine-sound.md) | Propulsion acoustics, player synthesis, waveform comparisons and listening guide. |
-| [`adr/`](adr/) | Irreversible decisions with alternatives and consequences; see [`adr/0009-aircraft-visual-review-loop.md`](adr/0009-aircraft-visual-review-loop.md) for the art review loop. |
+| [`audio/engine-sound.md`](audio/engine-sound.md) | Propulsion acoustics, synthesis, waveform comparisons. |
 
-## Operating and contributing
+## Operating, content & assets
 
 | Document | Role |
 | --- | --- |
@@ -51,27 +51,26 @@ current.
 | [`damage.md`](damage.md) | Damage model details. |
 | [`ui.md`](ui.md) | Screen graph and Back/Escape navigation targets. |
 | [`assets-and-licensing.md`](assets-and-licensing.md) | Asset/data licences and attribution. |
-| [`art/aircraft-references.md`](art/aircraft-references.md) | Aircraft reference provenance and the in-engine snapshot review. |
+| [`art/aircraft-references.md`](art/aircraft-references.md) | Aircraft reference provenance and in-engine snapshot review. |
+| [`research/README.md`](research/README.md) | Index of deep research studies (photoreal cockpits, stability, optics, clouds, destruction, head tracking). |
 
-## Agent skills (repeatable workflows)
+## Repeatable agent skills
 
 | Skill | Role |
 | --- | --- |
-| `.opencode/skills/aircraft-visual-review/SKILL.md` | Capture and compare snapshots against the reference photos; severity rubric and evidence rules. |
-| `.opencode/skills/structures-region/SKILL.md` | Build, extend or debug world structures for a region (spec 0010) by the playbook. |
-| `.opencode/skills/aircraft-geometry-pass/SKILL.md` | Edit the Blender builders, validate/bake/LOD, reimport and verify a fix from spec 0005. |
+| [`../.opencode/skills/aircraft-visual-review/SKILL.md`](../.opencode/skills/aircraft-visual-review/SKILL.md) | Capture and compare gallery snapshots against reference photos. |
+| [`../.opencode/skills/structures-region/SKILL.md`](../.opencode/skills/structures-region/SKILL.md) | Build, extend, or debug world structures for a region by the playbook. |
+| [`../.opencode/skills/aircraft-geometry-pass/SKILL.md`](../.opencode/skills/aircraft-geometry-pass/SKILL.md) | Edit Blender builders, validate/bake/LOD, reimport, and verify fixes. |
 
-## Archives and implementation logs
+## Archives and historical logs
 
-These are kept for detail and history. Their headers point at the current spec; do not
-treat them as the active plan.
+Kept for reference; their headers point to the superseding spec.
 
 | Document | Status |
 | --- | --- |
 | [`plan-europe-heightmap.md`](plan-europe-heightmap.md) | Height/imagery build log; superseded by spec 0001. |
-| [`plan-europe-mountains.md`](plan-europe-mountains.md) | Completed range catalog; see spec 0001 for current terrain work. |
+| [`plan-europe-mountains.md`](plan-europe-mountains.md) | Completed range catalog; see spec 0001. |
 | [`plan-mountains-rivers.md`](plan-mountains-rivers.md) | Early research; superseded. |
-| [`plan-aircraft-art-pass.md`](plan-aircraft-art-pass.md) | Aircraft art implementation log; spec 0002 is closed. |
+| [`plan-aircraft-art-pass.md`](plan-aircraft-art-pass.md) | Aircraft art log; spec 0002 is done. |
 | [`retro/m0.md`](retro/m0.md) | M0 retrospective and delivered slice. |
-
-Screenshots and previews live in [`media/`](media/).
+| [`media/`](media/) | Screenshots, visual A/B comparisons, and gallery snapshots. |

@@ -48,7 +48,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$ROOT" || exit 2
 
-ALL_CHECKS=(build unittest python licenses takeoffs mission formation strike gunner destruction net)
+ALL_CHECKS=(build unittest python licenses docs takeoffs mission formation strike gunner destruction net)
 QUICK_CHECKS=(build unittest python takeoffs)
 JOBS=4
 ONLY=""
@@ -298,6 +298,19 @@ gate_licenses() {
   fi
 }
 
+gate_docs() {
+  local log="$1" rc=0 key
+  run_timed "$log" 120 python3 tools/check_docs.py --warn-only || rc=$?
+  key="$(grep -v '^[[:space:]]*$' "$log" 2>/dev/null | tail -1)"
+  if [ "$rc" -ne 0 ]; then
+    finish FAIL "exit=$rc ${key:-}"
+  elif echo "$key" | grep -q '^DOCS WARN:'; then
+    finish WARN "$key"
+  else
+    finish PASS "${key:-DOCS OK}"
+  fi
+}
+
 gate_takeoffs() {  # all-aircraft take-off goldens (isolated user data)
   local log="$1" rc=0 key
   run_timed "$log" 5400 python3 tools/check_takeoffs.py --jobs 2 || rc=$?
@@ -435,7 +448,7 @@ for name in "${SELECTED[@]}"; do
   fi
   IFS=$'\t' read -r _n result key secs <<<"$line"
   printf '%-10s %-6s %-44s %8s\n' "$name" "$result" "$key" "$secs"
-  [ "$result" = PASS ] || fails=$((fails + 1))
+  [ "$result" = PASS ] || [ "$result" = WARN ] || fails=$((fails + 1))
 done
 
 echo

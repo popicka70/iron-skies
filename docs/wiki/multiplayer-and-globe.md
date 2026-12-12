@@ -1,0 +1,47 @@
+---
+updated: 2026-12-12
+covers:
+  - "game/scripts/MultiplayerMain.cs"
+  - "game/scripts/World/Globe*.cs"
+  - "game/scripts/SimBridge.cs"
+  - "src/IronSkies.FlightModel/Net/**"
+  - "src/IronSkies.FlightModel/World/**"
+related_adrs:
+  - "0004"
+  - "0006"
+  - "0014"
+  - "0016"
+related_specs:
+  - "0018"
+  - "0021"
+  - "0022"
+  - "0024"
+  - "0025"
+---
+
+# Multiplayer & Round-Earth (`--globe`) Boundary
+
+Rules for authoritative client/server simulation, WGS84 ECEF tangent transforms, and SP/MP feature parity.
+
+## Non-Negotiable Invariants
+
+- **Authoritative server simulation:** Headless Linux server owns truth for aircraft health, destruction ledger (`DestructionNetProtocol`), weather preset (`TypeWeather`), and weapon hits. Clients predict locally and never silently diverge in damage or weather rules.
+- **WGS84 `--globe` coordinate separation:** `GlobeFlight` owns ECEF state while publishing mirrored theatre-local grid ENU into `state.Position`. Whenever querying theatre-local heightmaps, structures, forests, or obstacles from `GlobeFlight` integration-local space, convert explicitly via `GlobeFlight.IntegrationLocalToGrid` / `SimBridge.ObstaclesFor` / `SimBridge.ForestCanopyFor`.
+- **Match `globe.Orientation` between aircraft and cockpit camera:** Both `Main.cs` and `MultiplayerMain.cs` must apply `_renderOrigin.Globe?.Orientation(...)` to cockpit `cockpitBasis` (matching `_aircraft.GlobalTransform`), avoiding horizon tilt drift far from the projection origin.
+- **Share pure policies between SP and MP:** Keep camera/HUD/eye-datum/weather logic in pure shared classes (`SpitfireCockpitMotionModel`, `HudMessagePolicy`, `ArmoredWindscreenView`, `CockpitViewStabilizer`) instead of duplicating diverge-prone logic in `MultiplayerMain.cs`.
+
+## Owner Feedback & Lessons Learned
+
+- **MP feature parity (`C`, `F1/F2/F5`, HUD, crosshair, OpenTrack):** Owner expects identical cockpit ergonomics, eye datums, crosshair rules (`ShouldShowFallbackCrosshair`), settings menus, and OpenTrack support in multiplayer as in single-player.
+- **North Africa & Europe `--globe` expansion (spec 0025):** `--globe` automatically activates for North Africa starts and long continental flights (`europe-1944`), using geodetic terrain/imagery tiles and WGS84 surface curvature (`--globe-terrain-check` verifies placement).
+
+## Key Entry Points
+
+- Network protocol & destruction sync: `src/IronSkies.FlightModel/Net/NetProtocol.cs`, `DestructionNetProtocol.cs`
+- Geodesy & globe frame: `game/scripts/World/GlobeFlight.cs`, `GlobeGeodesy.cs`, `game/scripts/SimBridge.cs`
+- Multiplayer host/client: `game/scripts/MultiplayerMain.cs`, `tools/net_smoke_test.sh`
+
+## Verification
+
+- `./tools/net_smoke_test.sh <port>` (or `./tools/run_gates.sh --jobs 2`)
+- `godot --headless --path game scenes/Main.tscn -- --globe --globe-terrain-check` and `--precision-test`

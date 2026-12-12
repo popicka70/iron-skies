@@ -1,0 +1,52 @@
+---
+updated: 2026-12-12
+covers:
+  - "*"
+related_adrs:
+  - "0009"
+  - "0015"
+  - "0017"
+  - "0018"
+related_specs:
+  - "0016"
+  - "0024"
+  - "0026"
+  - "0028"
+---
+
+# Owner Preferences & Product Taste
+
+Standing owner decisions collected from direct feedback. Update or replace bullets in place whenever guidance changes — never append a chronological log.
+
+## Non-Negotiable Invariants
+
+- **Clean UI / HUD minimalism:** When the HUD is enabled (`H`), do **not** show legacy top-left debug text by default (keep debug text on `F11`); always include the top compass strip. Never show the yellow `+` crosshair in outside views (`Chase`, `Fly-By`, `Track`, `Top`) or inside hero 3D cockpits that have their own gunsight.
+- **Historical authenticity over cartoons:** Drop exaggerated/cartoonish artwork (e.g., old inflated Tempest canopy renders) and ground aircraft/cockpit geometry, markings, and landmarks (e.g., true stepped/smooth pyramids in Egypt, Prague Castle, Slovakian landmarks) in real historical proportions and reference photos.
+- **Armoured windscreen periscope matters:** Thick angled fighter windscreen armour refracts the outside view upward by a few centimetres; never dismiss this effect — gunsights (`Revi 16 B`, `EZ 42`, `K-14A`) sit behind that sloped glass and depend on the eye-point + periscopic lift to see over the engine cowling.
+- **Protect user configuration & open-code / protected-assets boundary:** Never mutate `~/.local/share/godot/app_userdata/Iron Skies/settings.cfg`, never commit `reference-photos/`, and never label new original art CC BY (ADR-0015).
+
+## Owner Feedback & Lessons Learned
+
+- **Model routing by strength (explicit owner preference):**
+  - Use **Claude** for 3D cockpit geometry, spatial alignment (`cockpits`, `gunsights`, `refraction`), complex landmarks (e.g. Slovakian landmarks), and high-reasoning physics audits (landing physics / ADR-0018).
+  - Use capable agents over small local models when visual quality matters; only inspect downscaled screenshots (`<= 1200 px`).
+- **Camera defaults & controls feel:**
+  - `C` cycles `Cockpit <-> Chase` only (`Top` stays on `F5`).
+  - **Fly-By (`F3`)** must behave as a true fly-by pass when automatic and stay cleanly where placed when positioned with the mouse — never drift overhead or snap away.
+  - **Cockpit camera shake** defaults to **OFF** and must visibly stabilize the pilot's view against airframe vibration, recoil, and turbulence micro-tremors while still tracking intentional flight maneuvers.
+  - **Cockpit head movement** supports ±145° horizontal neck rotation, HAT/key panning, and filtered 6-DOF OpenTrack UDP without injecting artificial in-game head wobble on top.
+  - **Cockpit FOV** defaults to 3 hotkey presets (`[` / `\` / `]`) with optional joystick-axis mode in settings.
+- **Flight & landing believability:**
+  - Aircraft start cleanly trimmed for the active regime (cruise or landing approach) instead of rolling hard into torque immediately at spawn.
+  - No inconsequential ground bouncing: realistic touchdown energy absorption, prop strike vs gear overload vs fatal crash consequences, while remaining flyable/landable by human players.
+- **Weather & clouds:** Continental `europe-1944` uses rich, drop-in JSON weather maps inspired by Windy (radar/clouds/rain/winds/thunderstorms) with 36 monthly ERA5 presets; clouds are 3D translucent moving layers with bases/tops that cast synchronized ground shadows and allow clear horizontal views above tops.
+
+## Key Entry Points
+
+- Global rules & gates: [`AGENTS.md`](../../AGENTS.md)
+- Orchestration routing & worker pool: [`docs/agent-orchestration.md`](../agent-orchestration.md)
+- Game settings persistence: `game/scripts/GameSettings.cs`
+
+## Verification
+
+- Confirm any user-facing UI/HUD, camera, or visual change respects defaults in `GameSettings.cs` and is verified with an isolated `XDG_DATA_HOME` capture rather than assumptions.
