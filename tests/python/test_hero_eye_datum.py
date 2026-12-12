@@ -43,8 +43,10 @@ class HeroEyeDatumTest(unittest.TestCase):
         return self.rows.get(aircraft, self.default)
 
     def test_parser_reads_the_whole_table(self) -> None:
-        self.assertGreaterEqual(len(self.rows), 20)
+        self.assertGreaterEqual(len(self.rows), 22)
         self.assertEqual(self.default, (0.0, 0.72, 0.05))
+        self.assertEqual(self.rows["fw190-a8"], (0.0, 0.762, 0.05))
+        self.assertEqual(self.rows["fw190-d9"], (0.0, 0.78, 0.05))
 
     def test_windscreen_measurement_uses_the_runtime_eye(self) -> None:
         for aircraft, eye in measure_windscreen_geometry.EYES.items():

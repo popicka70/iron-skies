@@ -535,6 +535,11 @@ public static class SpitfireCockpitMotionModel
     public static (float X, float Y, float Z) GetHeroPilotEyeDatum(string? aircraftId) =>
         aircraftId switch
         {
+            // Fw 190: the eye sits just above the cowling crown (A-8 y 0.758 m, D-9 y 0.778 m), so
+            // the bare crown grazes the level boreline and the 50 mm armoured glass drops it
+            // 1.1-1.3 deg below the Revi 16 B / EZ 42 reticle (docs/research/armored-windscreen-refraction.md §3).
+            "fw190-a8" => (0.0f, 0.762f, 0.05f),
+            "fw190-d9" => (0.0f, 0.780f, 0.05f),
             "p51d-25" => (0.0f, 0.748f, -0.08f),
             "p47d-25" => (0.0f, 0.400f, 0.06f),
             "typhoon-1b" => (0.0f, 0.660f, 0.27f),

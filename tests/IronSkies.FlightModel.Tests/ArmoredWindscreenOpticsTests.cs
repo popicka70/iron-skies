@@ -1,5 +1,6 @@
 using IronSkies.FlightModel.Control;
 using IronSkies.FlightModel.Math;
+using IronSkies.Game;
 
 namespace IronSkies.FlightModel.Tests;
 
@@ -306,6 +307,94 @@ public sealed class ArmoredWindscreenOpticsTests
         Vec3 nearBottom = centre - pane.AxisV * (pane.HalfV - 0.005);
         Assert.Equal(1.0, Weight(nearBottom));
         Assert.True(ArmoredWindscreenOptics.ComputeEyeShift(pane, spec, eye, nearBottom - eye).Weight < 0.7);
+    }
+
+    /// <summary>
+    /// The Fw 190 ArmourPane exactly as authored (tools/blender/build_fw190_cockpit.py and
+    /// build_fw190d9_cockpit.py), converted from Blender (x, y forward, z up) to the Godot
+    /// aircraft frame (x, z, -y), and fitted like ArmoredWindscreenView does.
+    /// </summary>
+    private static ArmoredWindscreenPane Fw190Pane(string id)
+    {
+        (Vec3 bl, Vec3 br, Vec3 tr, Vec3 tl) = id switch
+        {
+            "fw190-a8" => (new Vec3(-0.130, 0.692, -0.728), new Vec3(0.130, 0.692, -0.728),
+                new Vec3(0.112, 0.900, -0.425), new Vec3(-0.112, 0.900, -0.425)),
+            "fw190-d9" => (new Vec3(-0.124, 0.696, -0.545), new Vec3(0.124, 0.696, -0.545),
+                new Vec3(0.104, 0.896, -0.225), new Vec3(-0.104, 0.896, -0.225)),
+            _ => throw new ArgumentOutOfRangeException(nameof(id), id, "not an Fw 190"),
+        };
+        Vec3[] tris = [bl, br, tr, bl, tr, tl];
+        return ArmoredWindscreenOptics.FitPane(tris, Forward, Right);
+    }
+
+    private static Vec3 Aim(double elevationDeg) =>
+        new(0.0, System.Math.Sin(elevationDeg * Deg), -System.Math.Cos(elevationDeg * Deg));
+
+    private static Vec3 HeroEye(string id)
+    {
+        (float x, float y, float z) = SpitfireCockpitMotionModel.GetHeroPilotEyeDatum(id);
+        return new Vec3(x, y, z);
+    }
+
+    [Theory]
+    [InlineData("fw190-a8")]
+    [InlineData("fw190-d9")]
+    public void Fw190HeroEye_LevelAndNoseDownBorelineKeepFullWeight(string id)
+    {
+        Assert.True(ArmoredWindscreenOptics.TryGetSpec(id, out ArmoredWindscreenSpec spec));
+        ArmoredWindscreenPane pane = Fw190Pane(id);
+        Assert.InRange(pane.RakeFromVerticalDeg(Up) - spec.ReferenceRakeDeg, -0.1, 0.1);
+        Vec3 eye = HeroEye(id);
+        foreach (double elevation in new[] { 0.0, -2.0 })
+        {
+            // Both bands: the boreline passes at least 5 cm inside the glass.
+            Assert.Equal(1.0, ArmoredWindscreenOptics.ComputeEyeShift(pane, spec, eye, Aim(elevation)).Weight);
+            Assert.Equal(1.0, ArmoredWindscreenOptics.ComputeEyeShift(
+                pane, spec, eye, Aim(elevation),
+                ArmoredWindscreenOptics.DefaultEdgeBlendM, ArmoredWindscreenOptics.FrameEdgeBlendOutsetM).Weight);
+        }
+
+        // Regression: the generic 0.720 m datum the Fw 190 used to fall through to aimed -2 deg
+        // within 7 mm of the pane's bottom edge and lost about half the periscope lift.
+        Assert.True(ArmoredWindscreenOptics.ComputeEyeShift(pane, spec, new Vec3(0.0, 0.720, 0.05), Aim(-2.0)).Weight < 0.7);
+    }
+
+    [Theory]
+    [InlineData("fw190-a8")]
+    [InlineData("fw190-d9")]
+    public void Fw190HeroEye_CowlCrownGrazesTheBorelineBareAndSinksBelowTheReticleThroughTheGlass(string id)
+    {
+        // Centreline cowling crown of the shipped exterior (FuselageFront, |x| < 6 cm) as (z, y)
+        // in the Godot aircraft frame, measured with tools/measure_windscreen_geometry.py.
+        (double Z, double Y)[] crown = id == "fw190-a8"
+            ? [(-0.990, 0.7548), (-1.180, 0.7575), (-1.394, 0.7577), (-1.479, 0.7536), (-1.655, 0.7449)]
+            : [(-0.960, 0.7775), (-1.174, 0.7777), (-1.259, 0.7736), (-1.439, 0.7626), (-1.620, 0.7430)];
+        Assert.True(ArmoredWindscreenOptics.TryGetSpec(id, out ArmoredWindscreenSpec spec));
+        ArmoredWindscreenPane pane = Fw190Pane(id);
+        Vec3 eye = HeroEye(id);
+        ArmoredWindscreenEyeShift level = ArmoredWindscreenOptics.ComputeEyeShift(
+            pane, spec, eye, Aim(0.0),
+            ArmoredWindscreenOptics.DefaultEdgeBlendM, ArmoredWindscreenOptics.FrameEdgeBlendOutsetM);
+        Assert.Equal(1.0, level.Weight);
+        Assert.InRange(level.LateralShiftM, 0.022, 0.026);
+
+        double Highest(Vec3 from)
+        {
+            double best = double.NegativeInfinity;
+            foreach ((double z, double y) in crown)
+            {
+                best = System.Math.Max(best, System.Math.Atan2(y - from.Y, from.Z - z) / Deg);
+            }
+
+            return best;
+        }
+
+        double bare = Highest(eye);
+        double throughGlass = Highest(eye + level.Offset);
+        Assert.InRange(bare, -0.3, 0.3); // grazes the boreline with --no-glass-refraction
+        Assert.True(throughGlass <= -1.0, $"{id}: cowl crown {throughGlass:F2} deg, must sit >= 1 deg under the reticle");
+        Assert.True(bare - throughGlass >= 0.9, $"{id}: periscope gain {bare - throughGlass:F2} deg");
     }
 
     private static Vec3[] SlabTriangles(double rakeDeg, double thickness, bool withEdges)
