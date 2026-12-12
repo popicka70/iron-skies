@@ -252,6 +252,62 @@ public sealed class ArmoredWindscreenOpticsTests
         Assert.Equal(0.0, previous);
     }
 
+    [Fact]
+    public void ComputeEyeShift_ZeroOutsetIsBitIdenticalToTheDefaultBand()
+    {
+        Assert.True(ArmoredWindscreenOptics.TryGetSpec("fw190-a8", out ArmoredWindscreenSpec spec));
+        ArmoredWindscreenPane pane = SyntheticPane(55.5, out Vec3 centre);
+        Vec3 eye = new(0.0, 0.80, 0.05);
+        double distance = (centre - eye).Dot(pane.OutwardNormal) / Forward.Dot(pane.OutwardNormal);
+        for (int i = 0; i <= 50; i++)
+        {
+            Vec3 look = eye + Forward * distance + Right * (i * 0.005) + Up * (-i * 0.003) - eye;
+            ArmoredWindscreenEyeShift a = ArmoredWindscreenOptics.ComputeEyeShift(pane, spec, eye, look);
+            ArmoredWindscreenEyeShift b = ArmoredWindscreenOptics.ComputeEyeShift(
+                pane, spec, eye, look, ArmoredWindscreenOptics.DefaultEdgeBlendM, 0.0);
+            Assert.Equal(BitConverter.DoubleToInt64Bits(a.Weight), BitConverter.DoubleToInt64Bits(b.Weight));
+            Assert.Equal(BitConverter.DoubleToInt64Bits(a.Offset.Y), BitConverter.DoubleToInt64Bits(b.Offset.Y));
+        }
+    }
+
+    [Fact]
+    public void ComputeEyeShift_FrameOutsetKeepsFullWeightEverywhereOnTheGlass()
+    {
+        Assert.True(ArmoredWindscreenOptics.TryGetSpec("fw190-a8", out ArmoredWindscreenSpec spec));
+        ArmoredWindscreenPane pane = SyntheticPane(55.5, out Vec3 centre);
+        Vec3 eye = new(0.0, 0.80, 0.05);
+        double distance = (centre - eye).Dot(pane.OutwardNormal) / Forward.Dot(pane.OutwardNormal);
+        const double Band = ArmoredWindscreenOptics.DefaultEdgeBlendM;
+        const double Outset = ArmoredWindscreenOptics.FrameEdgeBlendOutsetM;
+        double Weight(Vec3 target) =>
+            ArmoredWindscreenOptics.ComputeEyeShift(pane, spec, eye, target - eye, Band, Outset).Weight;
+
+        double previous = 1.0;
+        for (int i = 0; i <= 80; i++)
+        {
+            double offset = i * 0.004; // lateral offset of the aim point on the pane plane, metres
+            double w = Weight(eye + Forward * distance + Right * offset);
+            if (offset <= pane.HalfU)
+            {
+                Assert.Equal(1.0, w); // every ray through the glass gets the full shift
+            }
+
+            Assert.True(w <= previous + 1e-12, $"weight rose at {offset} m");
+            Assert.True(previous - w < 0.08, $"weight jumped at {offset} m");
+            previous = w;
+        }
+
+        // The fade is centred FrameEdgeBlendOutsetM beyond the border and ends half a band later.
+        Assert.Equal(0.5, Weight(eye + Forward * distance + Right * (pane.HalfU + Outset)), 2);
+        Assert.Equal(0.0, Weight(eye + Forward * distance + Right * (pane.HalfU + Outset + 0.5 * Band)));
+
+        // A level aim 5 mm above the bottom edge: the centred default band attenuated it, the
+        // runtime outset keeps the full periscope lift.
+        Vec3 nearBottom = centre - pane.AxisV * (pane.HalfV - 0.005);
+        Assert.Equal(1.0, Weight(nearBottom));
+        Assert.True(ArmoredWindscreenOptics.ComputeEyeShift(pane, spec, eye, nearBottom - eye).Weight < 0.7);
+    }
+
     private static Vec3[] SlabTriangles(double rakeDeg, double thickness, bool withEdges)
     {
         Vec3 n = PaneNormal(rakeDeg);

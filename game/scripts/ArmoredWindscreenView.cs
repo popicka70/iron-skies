@@ -74,7 +74,9 @@ internal sealed class ArmoredWindscreenView
         LastShift = ArmoredWindscreenOptics.ComputeEyeShift(
             _pane, _spec,
             new Vec3(eyeLocal.X, eyeLocal.Y, eyeLocal.Z),
-            new Vec3(lookLocal.X, lookLocal.Y, lookLocal.Z));
+            new Vec3(lookLocal.X, lookLocal.Y, lookLocal.Z),
+            ArmoredWindscreenOptics.DefaultEdgeBlendM,
+            ArmoredWindscreenOptics.FrameEdgeBlendOutsetM);
         Vec3 o = LastShift.Offset;
         return new Vector3((float)o.X, (float)o.Y, (float)o.Z);
     }
@@ -115,14 +117,27 @@ internal sealed class ArmoredWindscreenView
 
         double rake = pane.RakeFromVerticalDeg(new Vec3(0.0, 1.0, 0.0));
         double levelShift = ArmoredWindscreenOptics.LateralShift(spec, rake * DeterministicMath.DegToRad);
+        // Gunsight boreline from the hero eye: level and a slight nose-down aim must both pass
+        // through the glass with the full shift (weight 1).
+        (float eyeX, float eyeY, float eyeZ) = SpitfireCockpitMotionModel.GetHeroPilotEyeDatum(spec.AircraftId);
+        var heroEye = new Vec3(eyeX, eyeY, eyeZ);
+        double levelWeight = BorelineWeight(pane, spec, heroEye, 0.0);
+        double noseDownWeight = BorelineWeight(pane, spec, heroEye, -2.0);
         GD.Print(string.Format(
             CultureInfo.InvariantCulture,
-            "[cockpit] armoured windscreen {0}: rake {1:F1} deg (ref {2:F1}), glass {3:F1} mm n={4:F2}{5}, level-sight shift {6:F1} mm",
+            "[cockpit] armoured windscreen {0}: rake {1:F1} deg (ref {2:F1}), glass {3:F1} mm n={4:F2}{5}, level-sight shift {6:F1} mm, boreline weight 0 deg {7:F3} / -2 deg {8:F3}",
             spec.AircraftId, rake, spec.ReferenceRakeDeg, spec.GlassThicknessM * 1000.0, spec.GlassIndex,
             spec.OuterPlyThicknessM > 0.0
                 ? string.Format(CultureInfo.InvariantCulture, " + {0:F1} mm n={1:F2}", spec.OuterPlyThicknessM * 1000.0, spec.OuterPlyIndex)
                 : string.Empty,
-            levelShift * 1000.0));
+            levelShift * 1000.0, levelWeight, noseDownWeight));
+        if (levelWeight < 1.0 || noseDownWeight < 1.0)
+        {
+            GD.PushWarning(string.Format(
+                CultureInfo.InvariantCulture,
+                "[cockpit] {0}: the gunsight boreline leaves the ArmourPane (weight {1:F3} level, {2:F3} at -2 deg); check the eye datum.",
+                spec.AircraftId, levelWeight, noseDownWeight));
+        }
         if (System.Math.Abs(rake - spec.ReferenceRakeDeg) > 3.0)
         {
             GD.PushWarning(string.Format(
@@ -132,5 +147,15 @@ internal sealed class ArmoredWindscreenView
         }
 
         return pane;
+    }
+
+    /// <summary>Runtime eye-shift weight of a centreline gunsight aim at <paramref name="elevationDeg"/>.</summary>
+    private static double BorelineWeight(
+        in ArmoredWindscreenPane pane, in ArmoredWindscreenSpec spec, Vec3 eye, double elevationDeg)
+    {
+        double a = elevationDeg * DeterministicMath.DegToRad;
+        return ArmoredWindscreenOptics.ComputeEyeShift(
+            pane, spec, eye, new Vec3(0.0, DeterministicMath.Sin(a), -DeterministicMath.Cos(a)),
+            ArmoredWindscreenOptics.DefaultEdgeBlendM, ArmoredWindscreenOptics.FrameEdgeBlendOutsetM).Weight;
     }
 }
