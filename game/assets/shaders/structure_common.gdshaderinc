@@ -32,13 +32,25 @@ varying vec2 facade;          // metres along the wall, metres above base
 varying flat float body_top;  // eave height above base, metres
 varying flat vec4 palette;
 varying vec3 world_pos;
+#ifndef STRUCTURE_MERGED_BLOCK_INTACT
 varying flat float scorch;
 varying float interior_char;
 varying vec2 block_mask_uv;
+#endif
 
-vec3 srgb_to_linear(vec3 c) {
-	return pow(max(c, vec3(0.0)), vec3(2.2));
-}
+// Pre-linearized sRGB colour constants (pow(c, 2.2)) to avoid runtime pow() ALU.
+const vec3 RUBBLE_COL_LIN = vec3(0.0056363, 0.0047628, 0.0040775);
+const vec3 BLACKOUT_WARM_LO_LIN = vec3(1.0000000, 0.3016766, 0.0289912);
+const vec3 BLACKOUT_WARM_HI_LIN = vec3(1.0000000, 0.4854355, 0.0931652);
+const vec3 COLOMBAGE_BEAM_LIN = vec3(0.0432977, 0.0202762, 0.0094232);
+const vec3 PILASTER_BAND_LIN = vec3(0.0707403, 0.0289912, 0.0177445);
+const vec3 GLASS_DARK_LIN = vec3(0.0020508, 0.0028788, 0.0038619);
+const vec3 GLASS_LIGHT_LIN = vec3(0.0289912, 0.0357544, 0.0432977);
+const vec3 SHUTTER_LIN = vec3(0.0707403, 0.1189937, 0.0872430);
+const vec3 BROKEN_GLASS_LIN = vec3(0.0002989, 0.0002732, 0.0003258);
+const vec3 FACADE_WARM_HI_LIN = vec3(1.0000000, 0.4854355, 0.1056490);
+const vec3 CHAR_COL_LIN = vec3(0.0012553, 0.0010366, 0.0009357);
+const vec3 ASH_COL_LIN = vec3(0.0006666, 0.0005505, 0.0004797);
 
 float hash12(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -46,6 +58,7 @@ float hash12(vec2 p) {
 	return fract((p3.x + p3.y) * p3.z);
 }
 
+#ifndef STRUCTURE_MERGED_BLOCK_INTACT
 float value_noise(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
@@ -56,9 +69,14 @@ float value_noise(vec2 p) {
 	float d = hash12(i + vec2(1.0, 1.0));
 	return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
+#endif
 
 void vertex() {
 	palette = COLOR;
+#ifdef STRUCTURE_MERGED_BLOCK_INTACT
+	facade = UV;
+	body_top = UV2.x;
+#else
 	if (instanced) {
 		float size_x = length(MODEL_MATRIX[0].xyz);
 		float size_y = length(MODEL_MATRIX[1].xyz);
@@ -99,6 +117,7 @@ void vertex() {
 			block_mask_uv = vec2(0.0);
 		}
 	}
+#endif
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
@@ -129,16 +148,64 @@ void fragment() {
 
 	int wall_index = clamp(int(palette.r * 15.0 + 0.5), 0, 15);
 	int roof_index = clamp(int(palette.g * 15.0 + 0.5), 0, 15);
-	int style = int(palette.b * 15.0 + 0.5);
 	float seed = palette.a;
+#ifndef STRUCTURE_MERGED_BLOCK_INTACT
+	int style = int(palette.b * 15.0 + 0.5);
+	float broken_window_spec = 1.0;
+	float win_soot = 0.0;
+#endif
 	// Roof = above the wall top and not vertical (gable ends stay wall).
 	bool is_roof = facade.y > body_top - 0.05 && n_world.y > 0.05;
 	vec3 colour;
 	float roughness = 0.92;
-	float broken_window_spec = 1.0;
-	float win_soot = 0.0;
 	vec3 blackout_emission = vec3(0.0);
 
+#ifdef STRUCTURE_MERGED_BLOCK_INTACT
+	bool flat_top = n_world.y > 0.7;
+	vec3 roof_lin = roof_colors[roof_index];
+	vec3 wall_lin = wall_colors[wall_index];
+	if (flat_top) {
+		float view_up = clamp(to_cam.y / max(d, 1.0), 0.0, 1.0);
+		float wall_peek = merged_roof_wall_mix * (1.0 - view_up * 0.5);
+		colour = mix(roof_lin * merged_roof_shade,
+			wall_lin * merged_wall_shade, wall_peek);
+		vec3 to_cam_xz = vec3(to_cam.x, 0.0, to_cam.z);
+		float horiz = length(to_cam_xz);
+		if (merged_roof_view_tilt > 0.0 && horiz > 1.0) {
+			float tilt = merged_roof_view_tilt * (1.0 - view_up);
+			vec3 tilted = normalize(n_world + (to_cam_xz / horiz) * tilt);
+			NORMAL = normalize((VIEW_MATRIX * vec4(tilted, 0.0)).xyz);
+		}
+	} else {
+		colour = mix(wall_lin * merged_wall_shade,
+			roof_lin * merged_roof_shade,
+			merged_wall_roof_mix);
+	}
+	colour *= 0.94 + 0.12 * seed;
+	roughness = flat_top ? 0.88 : 0.92;
+	if (merged_normal_up > 0.0) {
+		vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+		NORMAL = normalize(mix(NORMAL, up, merged_normal_up));
+	}
+	if (night_blackout > 0.001 && !flat_top
+			&& facade.y > 0.8 && facade.y < body_top - 0.8) {
+		// Far L2 merged blocks: keep roofs dark moonlit silhouettes; ultra-sparse,
+		// faint warm amber curtain-slit pinpricks on intact walls fading smoothly with distance.
+		float blk_dist_fade = 1.0 - smoothstep(6500.0, 14500.0, d);
+		if (blk_dist_fade > 0.001) {
+			vec2 bcell = vec2(facade.x / 6.2, (facade.y - 0.5) / 3.4);
+			vec2 bf = fract(bcell);
+			float b_inside = step(0.32, bf.x) * step(bf.x, 0.68)
+				* step(0.28, bf.y) * step(bf.y, 0.72);
+			float b_hash = hash12(floor(bcell) + vec2(seed * 131.7, seed * 59.3));
+			if (b_inside > 0.5 && b_hash > 0.982) {
+				float var = hash12(floor(bcell) + vec2(seed * 23.1, 17.9));
+				vec3 warm = mix(BLACKOUT_WARM_LO_LIN, BLACKOUT_WARM_HI_LIN, var);
+				blackout_emission = warm * (0.30 + 0.25 * var) * night_blackout * blk_dist_fade;
+			}
+		}
+	}
+#else
 	if (merged_block) {
 		// True wall and roof colours of the dominant member building (the builder
 		// stores its archetype/variant), shaded like the instanced buildings they replace.
@@ -175,7 +242,7 @@ void fragment() {
 			float mottle = value_noise(rubble_uv) * 0.65 + value_noise(rubble_uv * 2.7 + 7.1) * 0.35;
 			float luma = dot(colour, vec3(0.299, 0.587, 0.114));
 			colour = mix(colour, vec3(luma * 0.65), smoothstep(0.05, 0.55, blk_dmg) * 0.72);
-			vec3 rubble_col = srgb_to_linear(vec3(0.095, 0.088, 0.082)) * (0.65 + 0.65 * mottle);
+			vec3 rubble_col = RUBBLE_COL_LIN * (0.65 + 0.65 * mottle);
 			colour = mix(colour, rubble_col, smoothstep(0.08, 0.92, blk_dmg) * 0.88);
 			roughness = mix(roughness, 0.97, blk_dmg);
 			broken_window_spec = mix(broken_window_spec, 0.20, blk_dmg);
@@ -193,7 +260,7 @@ void fragment() {
 				float b_hash = hash12(floor(bcell) + vec2(seed * 131.7, seed * 59.3));
 				if (b_inside > 0.5 && b_hash > 0.982) {
 					float var = hash12(floor(bcell) + vec2(seed * 23.1, 17.9));
-					vec3 warm = srgb_to_linear(mix(vec3(1.0, 0.58, 0.20), vec3(1.0, 0.72, 0.34), var));
+					vec3 warm = mix(BLACKOUT_WARM_LO_LIN, BLACKOUT_WARM_HI_LIN, var);
 					float intact = 1.0 - smoothstep(0.10, 0.25, max(blk_dmg, scorch));
 					blackout_emission = warm * (0.30 + 0.25 * var) * night_blackout * blk_dist_fade * intact;
 				}
@@ -218,13 +285,13 @@ void fragment() {
 			float stud = step(0.82, fract(facade.x / 0.75));
 			float rail = step(0.9, fract((y - 0.4) / 2.8));
 			float beam = max(stud, rail);
-			colour = mix(colour, srgb_to_linear(vec3(0.24, 0.17, 0.12)), beam * near);
+			colour = mix(colour, COLOMBAGE_BEAM_LIN, beam * near);
 		}
 		if (style == 7 && near > 0.0 && below_eave) {
 			// Industrial pilaster rhythm on long works walls: a darker 0.8 m band
 			// every 8 m, encoded in the facade UV instead of extra geometry.
 			float band = step(0.90, fract(facade.x / 8.0));
-			colour = mix(colour, srgb_to_linear(vec3(0.30, 0.20, 0.16)), band * near);
+			colour = mix(colour, PILASTER_BAND_LIN, band * near);
 		}
 		float night_win_fade = night_blackout > 0.001
 			? (1.0 - smoothstep(2200.0, 5200.0, d)) : 0.0;
@@ -245,15 +312,15 @@ void fragment() {
 				* step(lo.y + 0.08, f.y) * step(f.y, hi.y + 0.08);
 			float h = hash12(floor(cell) + seed * 113.0);
 			if (near > 0.0) {
-				vec3 glass = srgb_to_linear(mix(vec3(0.06, 0.07, 0.08), vec3(0.2, 0.22, 0.24), h));
+				vec3 glass = mix(GLASS_DARK_LIN, GLASS_LIGHT_LIN, h);
 				if (style == 1 && h > 0.72) {
-					glass = srgb_to_linear(vec3(0.3, 0.38, 0.33));   // closed shutters
+					glass = SHUTTER_LIN;   // closed shutters
 				}
 				float win_roughness = 0.25;
 				if (scorch > 0.001) {
 					float brk = hash12(floor(cell) + seed * 73.1 + 19.3);
 					if (brk < mix(0.25, 0.88, scorch)) {
-						glass = srgb_to_linear(vec3(0.025, 0.024, 0.026));
+						glass = BROKEN_GLASS_LIN;
 						win_roughness = 0.96;
 						broken_window_spec = mix(broken_window_spec, 0.15, inside * near);
 						float plume_x = smoothstep(lo.x - 0.08, lo.x + 0.06, f.x)
@@ -277,7 +344,7 @@ void fragment() {
 					float hem = smoothstep(0.65, 0.0, wuv.y);
 					float curtain_mask = clamp(0.35 + 0.45 * max(seam, hem * 0.85), 0.25, 1.0);
 					float intact = 1.0 - smoothstep(0.10, 0.25, scorch);
-					vec3 warm = srgb_to_linear(mix(vec3(1.0, 0.58, 0.20), vec3(1.0, 0.72, 0.36), slit_var));
+					vec3 warm = mix(BLACKOUT_WARM_LO_LIN, FACADE_WARM_HI_LIN, slit_var);
 					float intensity = (0.65 + 0.55 * slit_var) * curtain_mask * intact;
 					blackout_emission = warm * intensity * night_blackout * night_win_fade;
 				}
@@ -306,14 +373,14 @@ void fragment() {
 			scorch * (0.42 + 0.48 * mottle + 0.36 * eave_char + 0.25 * base_char + roof_char)
 			+ win_soot * 0.60,
 			0.0, 0.94);
-		vec3 char_col = srgb_to_linear(vec3(0.048, 0.044, 0.042));
-		colour = mix(colour, char_col, soot);
+		colour = mix(colour, CHAR_COL_LIN, soot);
 		if (interior_char > 0.001) {
-			vec3 ash_col = srgb_to_linear(vec3(0.036, 0.033, 0.031)) * (0.75 + 0.50 * mottle);
+			vec3 ash_col = ASH_COL_LIN * (0.75 + 0.50 * mottle);
 			colour = mix(colour, ash_col, clamp(interior_char, 0.0, 1.0));
 		}
 		roughness = mix(roughness, 0.97, clamp(max(scorch * 0.85, interior_char), 0.0, 1.0));
 	}
+#endif
 
 	float cs_w = 0.0;
 	if (cloud_shadow_map_enabled > 0.5) {
@@ -326,16 +393,24 @@ void fragment() {
 	ALBEDO = colour;
 	ROUGHNESS = roughness;
 	float base_spec = is_roof ? 0.18 : 0.12;
+#ifdef STRUCTURE_MERGED_BLOCK_INTACT
+	float spec_out = base_spec;
+#else
 	float spec_out = (scorch > 0.001 || interior_char > 0.001)
 		? mix(base_spec * broken_window_spec, 0.03, clamp(max(scorch * 0.75, interior_char), 0.0, 1.0))
 		: base_spec * broken_window_spec;
+#endif
 	SPECULAR = spec_out * (1.0 - cs_w * 0.65);
 	if (night_blackout > 0.001) {
 		EMISSION = blackout_emission;
 	}
 	if (lod_debug) {
 		ALBEDO = vec3(0.0);
+#ifdef STRUCTURE_MERGED_BLOCK_INTACT
+		EMISSION = vec3(0.8, 0.08, 0.58);
+#else
 		EMISSION = merged_block ? vec3(0.8, 0.08, 0.58)
 			: (fade.x > 0.0 ? vec3(0.5, 0.22, 0.03) : vec3(0.05, 0.66, 0.8));
+#endif
 	}
 }

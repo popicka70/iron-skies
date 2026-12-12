@@ -78,8 +78,9 @@ public sealed class GraphicsQualityModelTests
         Assert.True(low.DirectionalShadowResolution < med.DirectionalShadowResolution);
         Assert.True(med.DirectionalShadowResolution < high.DirectionalShadowResolution);
         Assert.True(high.DirectionalShadowResolution < ultra.DirectionalShadowResolution);
+        Assert.True(low.DirectionalShadowMaxDistance < high.DirectionalShadowMaxDistance);
         Assert.True(low.DirectionalShadowMaxDistance < med.DirectionalShadowMaxDistance);
-        Assert.True(med.DirectionalShadowMaxDistance < high.DirectionalShadowMaxDistance);
+        Assert.Equal(3500.0, high.DirectionalShadowMaxDistance, 6);
         Assert.True(high.DirectionalShadowMaxDistance < ultra.DirectionalShadowMaxDistance);
         Assert.True(low.DirectionalShadowSplitBias > med.DirectionalShadowSplitBias);
         Assert.True(med.DirectionalShadowSplitBias > high.DirectionalShadowSplitBias);

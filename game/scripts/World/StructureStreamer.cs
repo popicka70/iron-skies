@@ -117,6 +117,7 @@ public sealed partial class StructureStreamer : Node3D
         None,
         Instanced,
         Baked,
+        Block,
         NetworkRoad,
         NetworkBridge,
     }
@@ -260,6 +261,7 @@ public sealed partial class StructureStreamer : Node3D
             palette.DamagedInstancedMaterial?.SetShaderParameter("lod_debug", enabled);
             palette.BakedMaterial?.SetShaderParameter("lod_debug", enabled);
             palette.BakedMaterialOpaque?.SetShaderParameter("lod_debug", enabled);
+            palette.BlockMaterialOpaque?.SetShaderParameter("lod_debug", enabled);
             palette.BakedDoubleSidedMaterial?.SetShaderParameter("lod_debug", enabled);
         }
     }
@@ -276,6 +278,7 @@ public sealed partial class StructureStreamer : Node3D
         public ShaderMaterial DamagedInstancedMaterial { get; set; } = null!;
         public ShaderMaterial BakedMaterial { get; set; } = null!;
         public ShaderMaterial BakedMaterialOpaque { get; set; } = null!;
+        public ShaderMaterial BlockMaterialOpaque { get; set; } = null!;
         public ShaderMaterial BakedDoubleSidedMaterial { get; set; } = null!;
     }
 
@@ -713,6 +716,9 @@ public sealed partial class StructureStreamer : Node3D
     private byte[]? _blockMaskScratch;
     private CellBuildingDamageSample[]? _blockSampleScratch;
     private readonly List<ResidentBlockBuildingDamage> _residentBlockDamageScratch = new();
+    private readonly List<(double Distance, Request Request, long Key)> _wantedScratch = new();
+    private readonly List<long> _dropScratch = new();
+    private readonly List<long> _staleRequestsScratch = new();
     private bool _visualProof;
     private static readonly Transform3D ZeroTransform =
         new(new Basis(Vector3.Zero, Vector3.Zero, Vector3.Zero), Vector3.Zero);
@@ -1003,6 +1009,7 @@ public sealed partial class StructureStreamer : Node3D
         var shader = GD.Load<Shader>("res://assets/shaders/structure.gdshader");
         var instancedShader = GD.Load<Shader>("res://assets/shaders/structure_cull_back.gdshader");
         var cullBackOpaqueShader = GD.Load<Shader>("res://assets/shaders/structure_cull_back_opaque.gdshader");
+        var blockOpaqueShader = GD.Load<Shader>("res://assets/shaders/structure_block_opaque.gdshader");
         _structureOpaqueShader = GD.Load<Shader>("res://assets/shaders/structure_opaque.gdshader");
         bool lodDebug = Array.IndexOf(OS.GetCmdlineUserArgs(), "--lod-debug-structures") >= 0;
         _networkMaterial = new ShaderMaterial
@@ -1036,6 +1043,7 @@ public sealed partial class StructureStreamer : Node3D
                 palette.DamagedInstancedMaterial = NewMaterial(shader, palette, instanced: true);
                 palette.BakedMaterial = NewMaterial(instancedShader, palette, instanced: false);
                 palette.BakedMaterialOpaque = NewMaterial(cullBackOpaqueShader, palette, instanced: false);
+                palette.BlockMaterialOpaque = NewMaterial(blockOpaqueShader, palette, instanced: false);
                 palette.BakedDoubleSidedMaterial = NewMaterial(shader, palette, instanced: false);
                 if (lodDebug)
                 {
@@ -1044,6 +1052,7 @@ public sealed partial class StructureStreamer : Node3D
                     palette.DamagedInstancedMaterial.SetShaderParameter("lod_debug", true);
                     palette.BakedMaterial.SetShaderParameter("lod_debug", true);
                     palette.BakedMaterialOpaque.SetShaderParameter("lod_debug", true);
+                    palette.BlockMaterialOpaque.SetShaderParameter("lod_debug", true);
                     palette.BakedDoubleSidedMaterial.SetShaderParameter("lod_debug", true);
                 }
                 _palettes.Add(paletteName, palette);
@@ -1785,11 +1794,11 @@ public sealed partial class StructureStreamer : Node3D
         }
 
         UnloadOutside();
-        var wanted = new List<(double Distance, Request Request, long Key)>();
-        Collect(Kind.Cell, _cellCatalog, _cellSize, EffectiveCellLoadRadius, wanted);
-        Collect(Kind.Block, _blockCatalog, _blockSize, EffectiveBlockLoadRadius, wanted);
-        wanted.Sort((a, b) => a.Distance.CompareTo(b.Distance));
-        foreach ((_, Request request, long key) in wanted)
+        _wantedScratch.Clear();
+        Collect(Kind.Cell, _cellCatalog, _cellSize, EffectiveCellLoadRadius, _wantedScratch);
+        Collect(Kind.Block, _blockCatalog, _blockSize, EffectiveBlockLoadRadius, _wantedScratch);
+        _wantedScratch.Sort((a, b) => a.Distance.CompareTo(b.Distance));
+        foreach ((_, Request request, long key) in _wantedScratch)
         {
             if (immediate)
             {
@@ -2056,7 +2065,7 @@ public sealed partial class StructureStreamer : Node3D
 
     private void UnloadOutside()
     {
-        var drop = new List<long>();
+        _dropScratch.Clear();
         foreach ((long key, Resident resident) in _resident)
         {
             double radius = resident.Kind == Kind.Cell ? EffectiveCellLoadRadius : EffectiveBlockLoadRadius;
@@ -2065,11 +2074,11 @@ public sealed partial class StructureStreamer : Node3D
             if (RectDistance(x, y, size) > radius + UnloadHysteresis
                 && !JobPending(key))
             {
-                drop.Add(key);
+                _dropScratch.Add(key);
             }
         }
 
-        foreach (long key in drop)
+        foreach (long key in _dropScratch)
         {
             Resident resident = _resident[key];
             resident.TrackedGeometries.Clear();
@@ -2137,7 +2146,7 @@ public sealed partial class StructureStreamer : Node3D
         }
 
         // Pending work for cells that left the ring is discarded when it surfaces.
-        var staleRequests = new List<long>();
+        _staleRequestsScratch.Clear();
         foreach ((long key, _) in _requested)
         {
             (int x, int y) = Unkey(key);
@@ -2145,11 +2154,11 @@ public sealed partial class StructureStreamer : Node3D
             double radius = isCell ? EffectiveCellLoadRadius : EffectiveBlockLoadRadius;
             if (RectDistance(x, y, isCell ? _cellSize : _blockSize) > radius + UnloadHysteresis)
             {
-                staleRequests.Add(key);
+                _staleRequestsScratch.Add(key);
             }
         }
 
-        foreach (long key in staleRequests)
+        foreach (long key in _staleRequestsScratch)
         {
             _requested.Remove(key);
         }
@@ -3364,6 +3373,7 @@ public sealed partial class StructureStreamer : Node3D
         {
             prewarmMats.Add(_defaultPalette.BakedMaterial);
             prewarmMats.Add(_defaultPalette.BakedMaterialOpaque);
+            prewarmMats.Add(_defaultPalette.BlockMaterialOpaque);
             prewarmMats.Add(_defaultPalette.BakedDoubleSidedMaterial);
             if (_structureOpaqueShader is not null)
             {
@@ -4738,7 +4748,7 @@ public sealed partial class StructureStreamer : Node3D
                         $"Blocks_Q{q}", palette.BakedMaterial, fade, false,
                         quadRangeBegin, quadRangeEnd, false, VisibilityGroup.BlockBuilding,
                         networkAnchor, centreEast, centreNorth, maxSide, halfDiag,
-                        quadCenterEast, quadCenterNorth, halfDiag, palette, OpaqueMaterialKind.Baked);
+                        quadCenterEast, quadCenterNorth, halfDiag, palette, OpaqueMaterialKind.Block);
                 }
             }
 
@@ -6807,6 +6817,7 @@ public sealed partial class StructureStreamer : Node3D
             palette.DamagedInstancedMaterial?.SetShaderParameter(ParamNightBlackout, blackout);
             palette.BakedMaterial?.SetShaderParameter(ParamNightBlackout, blackout);
             palette.BakedMaterialOpaque?.SetShaderParameter(ParamNightBlackout, blackout);
+            palette.BlockMaterialOpaque?.SetShaderParameter(ParamNightBlackout, blackout);
             palette.BakedDoubleSidedMaterial?.SetShaderParameter(ParamNightBlackout, blackout);
         }
 
@@ -6840,6 +6851,7 @@ public sealed partial class StructureStreamer : Node3D
             binding.ApplyTo(palette.DamagedInstancedMaterial);
             binding.ApplyTo(palette.BakedMaterial);
             binding.ApplyTo(palette.BakedMaterialOpaque);
+            binding.ApplyTo(palette.BlockMaterialOpaque);
             binding.ApplyTo(palette.BakedDoubleSidedMaterial);
         }
 
@@ -7054,7 +7066,7 @@ public sealed partial class StructureStreamer : Node3D
             }
 
             if (resident is { Kind: Kind.Block, BlockBatches: { } blockBatches }
-                && tg.OpaqueKind == OpaqueMaterialKind.Baked
+                && (tg.OpaqueKind == OpaqueMaterialKind.Baked || tg.OpaqueKind == OpaqueMaterialKind.Block)
                 && IsBlockInstanceMaskApplied(blockBatches, tg.Instance))
             {
                 tg.OpaqueKind = OpaqueMaterialKind.None;
@@ -7168,6 +7180,7 @@ public sealed partial class StructureStreamer : Node3D
     {
         OpaqueMaterialKind.Instanced => opaque ? palette?.InstancedMaterialOpaque : palette?.InstancedMaterial,
         OpaqueMaterialKind.Baked => opaque ? palette?.BakedMaterialOpaque : palette?.BakedMaterial,
+        OpaqueMaterialKind.Block => opaque ? palette?.BlockMaterialOpaque : palette?.BakedMaterial,
         OpaqueMaterialKind.NetworkRoad => opaque ? _networkRoadOpaqueMaterial : _networkRoadMaterial,
         OpaqueMaterialKind.NetworkBridge => opaque ? _networkBridgeOpaqueMaterial : _networkMaterial,
         _ => null,
