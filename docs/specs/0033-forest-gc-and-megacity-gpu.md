@@ -10,25 +10,25 @@
 
 Eliminate the `~61 MB` `ForestStreamer` decode/canopy allocation burst responsible for `18.3–26.8 ms` Gen 1 GC pauses during 60 s London traversal, and cut Forward+ fragment/shadow GPU cost over dense megacities (`High`, `1600×900`) below Spec `0032`'s `5.22–5.68 ms` baseline without any visual regression or loss of determinism.
 
-## Current state (Verified on `feature/0033-forest-gc-and-gpu`)
+## Current state (Verified on merged `main` @ `a2a74466`)
 
-Both optimization passes are complete and verified (`2,632/2,632` unit tests, `IronSkies.Game` build clean, `check_licenses.py` PASS, `--destruction-test` `hash=8B347858E8E216FF`, `--precision-test` `0.1007 mm`, `--forests-test` `0` hitches, and visual parity verified between `/tmp/london_before_0033.png` and `/tmp/london_after_laneA.png`):
+All passes and release gates are complete and verified (`11/11` `run_gates.sh --jobs 2`, `2,632/2,632` C# unit tests, `643` Python tests including `test_gunsight_geometry.py`, `IronSkies.Game` build `0` warnings/errors, `check_licenses.py` PASS, `--destruction-test` `hash=8B347858E8E216FF`, `--precision-test` `0.1007 mm`, `--globe --globe-terrain-check` `0` unmatched water, `--forests-test` `0` hitches, and London `High` visual parity verified between `/tmp/london_before_0033.png` and `/tmp/london_after_0033.png`):
 
-- **Live Vulkan London Before (Spec `0032` `2b0474b0`) vs After (`feature/0033-forest-gc-and-gpu`) (`capital-london`, `p47d-25`, `500 m` MSL, `High`, `1600×900`, VSync off):**
+- **Live Vulkan London Before (Spec `0032` `2b0474b0`) vs After (`main` `a2a74466`) (`capital-london`, `p47d-25`, `500 m` MSL, `High`, `1600×900`, VSync off via `--globe-profile --globe-profile-stages`):**
 
-| Scenario | Metric | Before (`2b0474b0`) | After (`0033`) |
+| Scenario | Metric | Before (`2b0474b0`) | After (merged `0033`) |
 | --- | --- | --- | --- |
-| **25 s Chase Forward (`0°`)** | `render-gpu` p50/p95/p99/max | `5.684 / 5.851 / 5.874 / 5.898 ms` | **`3.502 / 4.921 / 5.077 / 7.197 ms`** (`-38.4%` p50) |
-| **25 s Chase Forward (`0°`)** | `frame` p50/p95/p99 (`samples`) | `~6.0 ms` (`4,135`) | **`3.638 / 5.998 / 12.253 ms`** (`5,959`) |
-| **25 s Chase Forward (`0°`)** | `gcMax` (`gc0/gc1/gc2`) / stalls | `13.7 ms` (`3/1/0`) / `0` | **`13.30 ms` (`3/2/0`) / `0`** (`steady alloc 0.27–0.30 MB/s`) |
-| **25 s Chase Forward (`0°`)** | `--benchmark` (`22 s` + `2 s` warmup) | — | **`p50 3.56 / p95 3.92 / p99 4.14 / max 8.25 ms` (`280.6 FPS`, `4,096` frames)** |
-| **25 s Chase Sideways (`90°`)** | `render-gpu` p50/p95/p99/max | `5.223 / 5.852 / 5.876 / 5.915 ms` | **`3.044 / 3.661 / 4.674 / 6.848 ms`** (`-41.7%` p50) |
-| **25 s Chase Sideways (`90°`)** | `frame` p50/p95/p99 (`samples`) | `5.255 / 6.336 / 6.458 ms` (`4,586`) | **`3.310 / 4.681 / 6.633 ms`** (`7,002`) |
-| **25 s Chase Sideways (`90°`)** | `draws` / `gcMax` / stalls | `824–1,142` / — / `0` | **`625–1,091` / `13.80 ms` (`3/2/0`) / `0`** |
-| **25 s Cockpit Sideways (`90°`)** | `render-gpu` p50/p95/p99/max | — | **`1.250 / 1.375 / 1.439 / 1.798 ms`** (`13,534` frames) |
-| **25 s Cockpit Sideways (`90°`)** | `frame` p50/p95/p99 / `draws` | — | **`1.455 / 3.501 / 4.642 ms`** / `167–600` |
-| **60 s Cockpit Sideways (`90°`)** | `render-gpu` p50/p95/p99/max | — | **`1.128 / 1.284 / 1.339 / 1.809 ms`** (`38,983` frames) |
-| **60 s Cockpit Sideways (`90°`)** | Forest `~61 MB` burst / stalls | `~61 MB` burst (`2` Gen1 `20.36/26.82 ms`) / `0` | **`0` forest bursts** (`t=40s` `9.0 MB`; `0` stalls) |
+| **25 s Chase Forward (`0°`)** | `render-gpu` p50/p95/p99/max | `5.684 / 5.851 / 5.874 / 5.898 ms` | **`3.517 / 3.618 / 3.921 / 4.856 ms`** (`-38.1%` p50) |
+| **25 s Chase Forward (`0°`)** | `frame` p50/p95/p99 (`samples`) | `~6.0 ms` (`4,135`) | **`3.611 / 4.092 / 4.644 ms`** (`6,607`) |
+| **25 s Chase Forward (`0°`)** | `draws` / `gc` / `worstGc` / stalls | `729–903` / `3/1/0` (`13.7 ms`) / `0` | **`615–714` / `3/2/0` (`5.80 ms`) / `0`** (`hitches=0`) |
+| **25 s Chase Forward (`0°`)** | Lane A `--benchmark` (`22 s` + `2 s` warmup) | — | **`p50 3.56 / p95 3.92 / p99 4.14 / max 8.25 ms` (`280.6 FPS`, `4,096` frames)** |
+| **25 s Chase Sideways (`90°`)** | Lane A `render-gpu` p50/p95/p99/max | — | **`3.044 / 3.661 / 4.674 / 6.848 ms`** (`625–1,091` draws, `0` stalls) |
+| **25 s Cockpit Sideways (`90°`)** | `render-gpu` p50/p95/p99/max | `5.223 / 5.852 / 5.876 / 5.915 ms` | **`5.054 / 5.699 / 5.725 / 5.764 ms`** (`4,707` frames vs `4,586`) |
+| **25 s Cockpit Sideways (`90°`)** | `frame` p50/p95/p99 / `draws` | `5.255 / 6.336 / 6.458 ms` / `824–1,142` | **`5.100 / 6.176 / 6.308 ms`** / **`801–1,070`** |
+| **25 s Cockpit Sideways (`90°`)** | `gc` / `worstGc` / `structures max` / stalls | — | **`3/2/0` / `5.60 ms` / `2.887 ms` / `0`** (`hitches=0`) |
+| **60 s Cockpit Sideways (`90°`)** | `render-gpu` p50/p95/p99/max | — | **`5.679 / 6.021 / 6.077 / 6.381 ms`** (`10,575` frames) |
+| **60 s Cockpit Sideways (`90°`)** | `frame` p50/p95/p99 / `draws` | — | **`5.672 / 6.483 / 6.592 ms`** / **`801–1,115`** |
+| **60 s Cockpit Sideways (`90°`)** | Forest `~61 MB` burst / `hitches` / stalls | `~61 MB` burst (`2` Gen1 `20.36/26.82 ms`) | **`0` forest bursts** (`peak 29.9 MB/s`; `0` hitches / `0` stalls; `forest max 2.084 ms`) |
 
 ## Requirements and constraints
 
