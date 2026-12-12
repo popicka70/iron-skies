@@ -49,6 +49,10 @@ public sealed partial class FarTerrainLod : Node3D
         ((ulong)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom1Shift));
 
     private static readonly Vector3 LodTintColor = new(0.35f, 0.1f, 0.8f);
+    private static readonly ParallelOptions BackgroundParallelOptions = new()
+    {
+        MaxDegreeOfParallelism = Math.Max(1, System.Environment.ProcessorCount / 2),
+    };
 
     private readonly record struct RingSignature(
         int Index,
@@ -526,7 +530,7 @@ public sealed partial class FarTerrainLod : Node3D
                 ? _ringCaches[r + 1]
                 : null;
             int ringIdx = r;
-            Parallel.For(0, side, row =>
+            Parallel.For(0, side, BackgroundParallelOptions, row =>
                 SampleRow(job, ringIdx, row, ringSampler, parentSampler, outerData, outerCache));
             StoreRingCache(r, ringData);
         }
@@ -1564,7 +1568,7 @@ public sealed partial class FarTerrainLod : Node3D
                 projectedCoarsePos = ArrayPool<Vector3>.Shared.Rent(nonSkirtCount);
                 projectedCoarseNrm = ArrayPool<Vector3>.Shared.Rent(nonSkirtCount);
 
-                Parallel.For(0, nonSkirtCount, idx =>
+                Parallel.For(0, nonSkirtCount, BackgroundParallelOptions, idx =>
                 {
                     double e = vertEast[idx], n = vertNorth[idx];
                     Vector2 lonLat = default;
@@ -1676,7 +1680,7 @@ public sealed partial class FarTerrainLod : Node3D
 
                     if (seaInnerCount > 0)
                     {
-                        Parallel.For(0, seaInnerCount, idx =>
+                        Parallel.For(0, seaInnerCount, BackgroundParallelOptions, idx =>
                         {
                             double e = scratch.SeaInnerEast[idx], n = scratch.SeaInnerNorth[idx];
                             GlobeGeodesy.Frame surface = globe.SurfaceAt(e, n);
@@ -1687,7 +1691,7 @@ public sealed partial class FarTerrainLod : Node3D
                         });
                     }
 
-                    Parallel.For(0, nonSkirtCount, idx =>
+                    Parallel.For(0, nonSkirtCount, BackgroundParallelOptions, idx =>
                     {
                         ref readonly GlobeGeodesy.Frame surface = ref landFrames[idx];
                         seaVertices[seaInnerCount + idx] = SimBridge.ToGodot(surface.Origin + surface.Up * 0.3);
@@ -1854,7 +1858,7 @@ public sealed partial class FarTerrainLod : Node3D
         Vector2[]? geographicUv)
     {
         // First project every non-skirt vertex's fine position and fine normal, plus even-even coarse position/normal.
-        Parallel.For(0, nonSkirtCount, i =>
+        Parallel.For(0, nonSkirtCount, BackgroundParallelOptions, i =>
         {
             ref readonly GlobeGeodesy.Frame surface = ref landFrames[i];
             land[i] = SimBridge.ToGodot(surface.Origin + surface.Up * fineHeights[i]);
@@ -1876,7 +1880,7 @@ public sealed partial class FarTerrainLod : Node3D
         if (ringHasParent)
         {
             int side = data.Ring.VerticesPerSide;
-            Parallel.For(0, side, j =>
+            Parallel.For(0, side, BackgroundParallelOptions, j =>
             {
                 for (int i = 0; i < side; i++)
                 {

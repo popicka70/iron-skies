@@ -68,9 +68,26 @@ public sealed partial class TerrainWorld : Node3D
     private readonly BlockingCollection<ChunkJob> _chunkWork = new();
     private readonly ConcurrentQueue<BuiltChunkResult> _chunkResults = new();
     private readonly HashSet<Vector2I> _inFlightChunks = new();
+    private readonly ConcurrentBag<ChunkBufferSet>[] _chunkBufferPools = CreateChunkBufferPools();
+    private readonly ChunkBuildScratch _workerScratch = new();
+    private readonly CancellationTokenSource _insetPrefetchStop = new();
+    [ThreadStatic] private static ChunkBuildScratch? t_threadScratch;
     private Thread? _chunkWorker;
     private volatile bool _chunkStopping;
     private long _chunkGeneration;
+
+    private const int ChunkPoolLods = 4;
+    private const int MaxPooledChunkBuffersPerLod = 32;
+
+    private static ConcurrentBag<ChunkBufferSet>[] CreateChunkBufferPools()
+    {
+        var pools = new ConcurrentBag<ChunkBufferSet>[ChunkPoolLods];
+        for (int i = 0; i < pools.Length; i++)
+            pools[i] = new ConcurrentBag<ChunkBufferSet>();
+        return pools;
+    }
+
+    private static ChunkBuildScratch GetThreadScratch() => t_threadScratch ??= new ChunkBuildScratch();
 
     private ITerrainSource _map = null!;
     private ShaderMaterial _material = null!;
@@ -313,11 +330,16 @@ public sealed partial class TerrainWorld : Node3D
 
     public override void _ExitTree()
     {
+        _insetPrefetchStop.Cancel();
         _chunkStopping = true;
         _chunkWork.CompleteAdding();
         _chunkWorker?.Join();
         _chunkWorker = null;
         _chunkWork.Dispose();
+        while (_chunkResults.TryDequeue(out BuiltChunkResult? leftover))
+            ReturnChunkBuffers(leftover.Data);
+        for (int i = 0; i < _chunkBufferPools.Length; i++)
+            _chunkBufferPools[i].Clear();
         _pendingRemovals.Clear();
         _pendingRemovalsSet.Clear();
         while (_chunkNodePool.Count > 0)
@@ -348,10 +370,11 @@ public sealed partial class TerrainWorld : Node3D
         public required long Generation { get; init; }
     }
 
-    private sealed class BuiltChunkData
+    private sealed class ChunkBufferSet
     {
-        public required Vector2I Key { get; init; }
-        public required int Lod { get; init; }
+        public int PoolLod { get; init; } = -1;
+        public required int VertexCount { get; init; }
+        public required int IndexCount { get; init; }
         public required Vector3[] Vertices { get; init; }
         public required Vector3[] Normals { get; init; }
         public required int[] Indices { get; init; }
@@ -359,8 +382,83 @@ public sealed partial class TerrainWorld : Node3D
         public float[]? Custom1 { get; init; }
         public Vector2[]? Uv { get; init; }
         public Vector2[]? GeographicUv { get; init; }
+    }
+
+    private sealed class ChunkBuildScratch
+    {
+        public readonly List<Vector3> Vertices = new(2048);
+        public readonly List<Vector3> Normals = new(2048);
+        public readonly List<float> Custom0 = new(8192);
+        public readonly List<float> Custom1 = new(8192);
+        public readonly List<Vector2> Uv = new(2048);
+        public readonly List<Vector2> GeographicUv = new(2048);
+        public readonly List<int> Indices = new(12288);
+        public (double Height, double Raw, bool Valid)[] GlobeSamples = Array.Empty<(double, double, bool)>();
+        public (double Height, double Raw)[] FlatSamples = Array.Empty<(double, double)>();
+        public double[] ParentHeights = Array.Empty<double>();
+        public Vector3[] ParentNormals = Array.Empty<Vector3>();
+        public Vector3[] ParentGlobePositions = Array.Empty<Vector3>();
+        public Vector3[] ParentGlobeNormals = Array.Empty<Vector3>();
+    }
+
+    private sealed class BuiltChunkData
+    {
+        public required Vector2I Key { get; init; }
+        public required int Lod { get; init; }
+        public required ChunkBufferSet Buffers { get; init; }
+        public Vector3[] Vertices => Buffers.Vertices;
+        public Vector3[] Normals => Buffers.Normals;
+        public int[] Indices => Buffers.Indices;
+        public float[]? Custom0 => Buffers.Custom0;
+        public float[]? Custom1 => Buffers.Custom1;
+        public Vector2[]? Uv => Buffers.Uv;
+        public Vector2[]? GeographicUv => Buffers.GeographicUv;
         public required bool IsMorph { get; init; }
         public required bool HasRockPotential { get; init; }
+    }
+
+    private ChunkBufferSet RentChunkBuffers(
+        int lod, bool poolable, int vertexCount, int indexCount, bool needMorph, bool needUv, bool needGeoUv)
+    {
+        if (poolable && (uint)lod < ChunkPoolLods)
+        {
+            ConcurrentBag<ChunkBufferSet> pool = _chunkBufferPools[lod];
+            while (pool.TryTake(out ChunkBufferSet? buf))
+            {
+                if (buf.VertexCount == vertexCount
+                    && buf.IndexCount == indexCount
+                    && (buf.Custom0 is not null) == needMorph
+                    && (buf.Uv is not null) == needUv
+                    && (buf.GeographicUv is not null) == needGeoUv)
+                {
+                    return buf;
+                }
+            }
+        }
+
+        return new ChunkBufferSet
+        {
+            PoolLod = poolable && (uint)lod < ChunkPoolLods ? lod : -1,
+            VertexCount = vertexCount,
+            IndexCount = indexCount,
+            Vertices = new Vector3[vertexCount],
+            Normals = new Vector3[vertexCount],
+            Indices = new int[indexCount],
+            Custom0 = needMorph ? new float[vertexCount * 4] : null,
+            Custom1 = needMorph ? new float[vertexCount * 4] : null,
+            Uv = needUv ? new Vector2[vertexCount] : null,
+            GeographicUv = needGeoUv ? new Vector2[vertexCount] : null,
+        };
+    }
+
+    private void ReturnChunkBuffers(BuiltChunkData data)
+    {
+        ChunkBufferSet buf = data.Buffers;
+        int lod = buf.PoolLod;
+        if ((uint)lod < ChunkPoolLods && _chunkBufferPools[lod].Count < MaxPooledChunkBuffersPerLod)
+        {
+            _chunkBufferPools[lod].Add(buf);
+        }
     }
 
     /// <summary>Builds every chunk around a position immediately (used at spawn).</summary>
@@ -382,8 +480,9 @@ public sealed partial class TerrainWorld : Node3D
         _nextPendingChunk = 0;
         Interlocked.Increment(ref _chunkGeneration);
         _inFlightChunks.Clear();
-        while (_chunkResults.TryDequeue(out _))
+        while (_chunkResults.TryDequeue(out BuiltChunkResult? stale))
         {
+            ReturnChunkBuffers(stale.Data);
         }
         ComputeDesired();
         QueueOutOfRangeChunks();
@@ -620,6 +719,11 @@ public sealed partial class TerrainWorld : Node3D
         _focus = focus;
         ApplyTerrainFocus();
         _geodeticImagery?.SetFocus(focus.X, -focus.Z, immediatePatches);
+        if (!immediatePatches)
+        {
+            GeographicTerrain?.QueueInset30Prefetch(focus.X, -focus.Z, _insetPrefetchStop.Token);
+            GeographicCollision?.QueueInset30Prefetch(focus.X, -focus.Z, _insetPrefetchStop.Token);
+        }
         _waterways?.SetFocus(focus.X, -focus.Z);
         _farWater?.SetFocus(focus.X, -focus.Z, _outerViewMeters);
 
@@ -1004,6 +1108,7 @@ public sealed partial class TerrainWorld : Node3D
         int applied = 0;
         while (applied < BuildsPerUpdate && _chunkResults.TryDequeue(out BuiltChunkResult? result))
         {
+            bool appliedThis = false;
             if (result.Generation == currentGen)
             {
                 _inFlightChunks.Remove(result.Data.Key);
@@ -1014,7 +1119,13 @@ public sealed partial class TerrainWorld : Node3D
                 {
                     ApplyChunkData(result.Data);
                     applied++;
+                    appliedThis = true;
                 }
+            }
+
+            if (!appliedThis)
+            {
+                ReturnChunkBuffers(result.Data);
             }
 
             if (ElapsedMilliseconds(buildStart) >= budget || StreamBudget.RemainingMilliseconds < 0.5)
@@ -1056,7 +1167,7 @@ public sealed partial class TerrainWorld : Node3D
                 double east = -_mapHalfMeters + job.Key.X * ChunkSizeMeters;
                 double north = -_mapHalfMeters + job.Key.Y * ChunkSizeMeters;
                 BuiltChunkData data = BuildChunkData(
-                    job.Key, job.Lod, east, north, ChunkSizeMeters, 25 << job.Lod);
+                    job.Key, job.Lod, east, north, ChunkSizeMeters, 25 << job.Lod, _workerScratch);
                 _chunkResults.Enqueue(new BuiltChunkResult { Data = data, Generation = job.Generation });
             }
             catch (Exception error)
@@ -1095,6 +1206,7 @@ public sealed partial class TerrainWorld : Node3D
         double north = -_mapHalfMeters + key.Y * ChunkSizeMeters;
         ArrayMesh mesh = CreateChunkMesh(data);
         bool hasRockPotential = data.HasRockPotential;
+        ReturnChunkBuffers(data);
 
         ShaderMaterial chunkMaterial = hasRockPotential ? _material : _lowlandMaterial;
         GeometryInstance3D.ShadowCastingSetting castShadow = (hasRockPotential && lod <= 1)
@@ -1308,6 +1420,7 @@ public sealed partial class TerrainWorld : Node3D
 
     private ParentLevelGrid BuildParentLevelGrid(
         double originEast, double originNorth, int sizeMeters, int parentStep,
+        ChunkBuildScratch scratch,
         GlobeRender? globe = null, GlobeGeodesy.Frame anchor = default, double liftMeters = 0.0)
     {
         double minE = Math.Floor(originEast / parentStep) * parentStep;
@@ -1316,10 +1429,24 @@ public sealed partial class TerrainWorld : Node3D
         double maxN = Math.Ceiling((originNorth + sizeMeters) / parentStep) * parentStep;
         int cols = Math.Max(2, (int)Math.Round((maxE - minE) / parentStep) + 1);
         int rows = Math.Max(2, (int)Math.Round((maxN - minN) / parentStep) + 1);
-        var heights = new double[cols * rows];
-        var normals = new Vector3[cols * rows];
-        Vector3[]? gPos = globe is not null ? new Vector3[cols * rows] : null;
-        Vector3[]? gNrm = globe is not null ? new Vector3[cols * rows] : null;
+        int count = cols * rows;
+        if (scratch.ParentHeights.Length < count)
+            scratch.ParentHeights = new double[count];
+        if (scratch.ParentNormals.Length < count)
+            scratch.ParentNormals = new Vector3[count];
+        double[] heights = scratch.ParentHeights;
+        Vector3[] normals = scratch.ParentNormals;
+        Vector3[]? gPos = null;
+        Vector3[]? gNrm = null;
+        if (globe is not null)
+        {
+            if (scratch.ParentGlobePositions.Length < count)
+                scratch.ParentGlobePositions = new Vector3[count];
+            if (scratch.ParentGlobeNormals.Length < count)
+                scratch.ParentGlobeNormals = new Vector3[count];
+            gPos = scratch.ParentGlobePositions;
+            gNrm = scratch.ParentGlobeNormals;
+        }
 
         for (int j = 0; j < rows; j++)
         {
@@ -1347,19 +1474,25 @@ public sealed partial class TerrainWorld : Node3D
     private const float RockChunkMaxFlatNormalY = 0.955f; // ~17.2 deg slope threshold
 
     private BuiltChunkData BuildChunkData(
-        Vector2I key, int lod, double originEast, double originNorth, int sizeMeters, int stepMeters)
+        Vector2I key, int lod, double originEast, double originNorth, int sizeMeters, int stepMeters,
+        ChunkBuildScratch? scratch = null)
     {
+        scratch ??= GetThreadScratch();
         if (Globe is { } globe)
-            return BuildGlobeGridData(globe, key, lod, originEast, originNorth, sizeMeters, stepMeters);
+            return BuildGlobeGridData(globe, key, lod, originEast, originNorth, sizeMeters, stepMeters, scratch);
 
         int quads = sizeMeters / stepMeters;
         int side = quads + 1;
         int vertexCount = side * side;
-        var vertices = new Vector3[vertexCount];
-        var normals = new Vector3[vertexCount];
-        var indices = new int[quads * quads * 6];
+        int indexCount = quads * quads * 6;
         bool isNearChunk = sizeMeters == ChunkSizeMeters && stepMeters <= 200;
         bool hasRockPotential = !isNearChunk;
+        ChunkBufferSet buffers = RentChunkBuffers(
+            lod, sizeMeters == ChunkSizeMeters, vertexCount, indexCount,
+            needMorph: isNearChunk, needUv: false, needGeoUv: false);
+        Vector3[] vertices = buffers.Vertices;
+        Vector3[] normals = buffers.Normals;
+        int[] indices = buffers.Indices;
 
         if (!isNearChunk)
         {
@@ -1385,19 +1518,25 @@ public sealed partial class TerrainWorld : Node3D
             }
         }
 
-        float[]? custom0 = isNearChunk ? new float[vertexCount * 4] : null;
-        float[]? custom1 = isNearChunk ? new float[vertexCount * 4] : null;
+        float[]? custom0 = buffers.Custom0;
+        float[]? custom1 = buffers.Custom1;
         if (isNearChunk)
         {
             (double mStart, double mEnd) = TerrainLodMath.NearMorphBand(lod);
-            ParentLevelGrid parent = BuildParentLevelGrid(originEast, originNorth, sizeMeters, stepMeters * 2);
+            ParentLevelGrid parent = BuildParentLevelGrid(
+                originEast, originNorth, sizeMeters, stepMeters * 2, scratch);
 
             // When normalStep == stepMeters (LOD 0: 25 m, LOD 1: 50 m), adjacent finite-difference
             // samples coincide with neighbouring grid vertices; pre-sampling once cuts queries 5x.
             int pSide = side + 2;
-            (double Height, double Raw)[]? flatSamples = stepMeters <= 50
-                ? new (double, double)[pSide * pSide]
-                : null;
+            (double Height, double Raw)[]? flatSamples = null;
+            if (stepMeters <= 50)
+            {
+                int needed = pSide * pSide;
+                if (scratch.FlatSamples.Length < needed)
+                    scratch.FlatSamples = new (double, double)[needed];
+                flatSamples = scratch.FlatSamples;
+            }
             if (flatSamples is not null)
             {
                 for (int jj = -1; jj <= side; jj++)
@@ -1486,11 +1625,7 @@ public sealed partial class TerrainWorld : Node3D
         {
             Key = key,
             Lod = lod,
-            Vertices = vertices,
-            Normals = normals,
-            Indices = indices,
-            Custom0 = custom0,
-            Custom1 = custom1,
+            Buffers = buffers,
             IsMorph = isNearChunk,
             HasRockPotential = hasRockPotential,
         };
@@ -1532,7 +1667,9 @@ public sealed partial class TerrainWorld : Node3D
         int lod = stepMeters <= 25 ? 0 : stepMeters <= 50 ? 1 : stepMeters <= 100 ? 2 : 3;
         BuiltChunkData data = BuildChunkData(Vector2I.Zero, lod, originEast, originNorth, sizeMeters, stepMeters);
         hasRockPotential = data.HasRockPotential;
-        return CreateChunkMesh(data);
+        ArrayMesh mesh = CreateChunkMesh(data);
+        ReturnChunkBuffers(data);
+        return mesh;
     }
 
     private const int GlobeEdgeStep = 25;
@@ -1546,36 +1683,54 @@ public sealed partial class TerrainWorld : Node3D
         int lod = step <= 25 ? 0 : step <= 50 ? 1 : step <= 100 ? 2 : 3;
         BuiltChunkData data = BuildGlobeGridData(globe, Vector2I.Zero, lod, east, north, size, step);
         hasRockPotential = data.HasRockPotential;
-        return CreateChunkMesh(data);
+        ArrayMesh mesh = CreateChunkMesh(data);
+        ReturnChunkBuffers(data);
+        return mesh;
     }
 
     private BuiltChunkData BuildGlobeGridData(
-        GlobeRender globe, Vector2I key, int lod, double east, double north, int size, int step)
+        GlobeRender globe, Vector2I key, int lod, double east, double north, int size, int step,
+        ChunkBuildScratch? scratch = null)
     {
+        scratch ??= GetThreadScratch();
         int quads = size / step, side = quads + 1;
         double half = size / 2.0;
         bool chunkRockPotential = size != ChunkSizeMeters;
         var anchor = globe.UnitAt(east + half, north + half).Basis;
-        var vertices = new List<Vector3>(side * side + 4 * size / GlobeEdgeStep);
-        var normals = new List<Vector3>(vertices.Capacity);
-        var custom0 = new List<float>(vertices.Capacity * 4);
-        var custom1 = new List<float>(vertices.Capacity * 4);
-        var uv = new List<Vector2>(vertices.Capacity);
-        var geographicUv = GeographicTerrain is null ? null : new List<Vector2>(vertices.Capacity);
-        var indices = new List<int>(quads * quads * 6);
+        List<Vector3> vertices = scratch.Vertices;
+        List<Vector3> normals = scratch.Normals;
+        List<float> custom0 = scratch.Custom0;
+        List<float> custom1 = scratch.Custom1;
+        List<Vector2> uv = scratch.Uv;
+        List<Vector2>? geographicUv = GeographicTerrain is null ? null : scratch.GeographicUv;
+        List<int> indices = scratch.Indices;
+        vertices.Clear();
+        normals.Clear();
+        custom0.Clear();
+        custom1.Clear();
+        uv.Clear();
+        geographicUv?.Clear();
+        indices.Clear();
 
         (double mStart, double mEnd) = TerrainLodMath.NearMorphBand(lod);
         // Keep ChunkLiftMeters (+0.35 m) on all near LODs so LOD 3 at m = 1 sits cleanly
         // +0.35 m above Far Ring 0 across the 8.4..10.0 km overlap (zero z-fighting).
         ParentLevelGrid parent = BuildParentLevelGrid(
-            east, north, size, step * 2, globe, anchor, liftMeters: ChunkLiftMeters);
+            east, north, size, step * 2, scratch, globe, anchor, liftMeters: ChunkLiftMeters);
 
         // The centre and the four normal probes reuse the padded regular lattice.
         // Mixed-LOD edge/fan samples keep their own coordinates and shoulder mode.
         int sampleSide = side + 2;
-        var samples = size == ChunkSizeMeters
-            ? new (double Height, double Raw, bool Valid)[sampleSide * sampleSide]
-            : null;
+        (double Height, double Raw, bool Valid)[]? samples = null;
+        if (size == ChunkSizeMeters)
+        {
+            int needed = sampleSide * sampleSide;
+            if (scratch.GlobeSamples.Length < needed)
+                scratch.GlobeSamples = new (double, double, bool)[needed];
+            else
+                Array.Clear(scratch.GlobeSamples, 0, needed);
+            samples = scratch.GlobeSamples;
+        }
 
         double Sample(int x, int z, int sampleStep, out double raw)
         {
@@ -1694,17 +1849,24 @@ public sealed partial class TerrainWorld : Node3D
             Edge(centre, b, a, e + step, n, -1, 0, z == 0);
         }
 
+        bool wantGeoUv = geographicUv is not null;
+        ChunkBufferSet buffers = RentChunkBuffers(
+            lod, size == ChunkSizeMeters, vertices.Count, indices.Count,
+            needMorph: true, needUv: true, needGeoUv: wantGeoUv);
+        vertices.CopyTo(buffers.Vertices, 0);
+        normals.CopyTo(buffers.Normals, 0);
+        indices.CopyTo(buffers.Indices, 0);
+        custom0.CopyTo(buffers.Custom0!, 0);
+        custom1.CopyTo(buffers.Custom1!, 0);
+        uv.CopyTo(buffers.Uv!, 0);
+        if (wantGeoUv)
+            geographicUv!.CopyTo(buffers.GeographicUv!, 0);
+
         return new BuiltChunkData
         {
             Key = key,
             Lod = lod,
-            Vertices = vertices.ToArray(),
-            Normals = normals.ToArray(),
-            Indices = indices.ToArray(),
-            Custom0 = custom0.ToArray(),
-            Custom1 = custom1.ToArray(),
-            Uv = uv.ToArray(),
-            GeographicUv = geographicUv?.ToArray(),
+            Buffers = buffers,
             IsMorph = true,
             HasRockPotential = chunkRockPotential,
         };

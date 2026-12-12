@@ -1281,4 +1281,105 @@ public class StructureObstacleTests
             }
         }
     }
+
+    [Fact]
+    public void StructureObstacleField_QueuePrewarmAndDrain_MatchesSynchronousPrewarmAndDisposesCleanly()
+    {
+        string tempRoot = Path.Combine(
+            Path.GetTempPath(), $"iron-skies-prewarm-{Guid.NewGuid():N}");
+        string bundleDir = Path.Combine(tempRoot, "test-region", "structures");
+        Directory.CreateDirectory(bundleDir);
+        try
+        {
+            string fixtureBin = Path.Combine(
+                AppContext.BaseDirectory, "structures", "obstacle-fixture.bin");
+            File.Copy(fixtureBin, Path.Combine(bundleDir, "c_0_0.bin"));
+            File.Copy(fixtureBin, Path.Combine(bundleDir, "c_1_0.bin"));
+            File.Copy(fixtureBin, Path.Combine(bundleDir, "c_2_0.bin"));
+
+            File.WriteAllText(Path.Combine(bundleDir, "manifest.json"), """
+                {
+                  "version": 2,
+                  "cellSizeMeters": 2000.0,
+                  "registry": ["test-region"],
+                  "cells": [
+                    { "x": 0, "y": 0, "file": "c_0_0.bin" },
+                    { "x": 1, "y": 0, "file": "c_1_0.bin" },
+                    { "x": 2, "y": 0, "file": "c_2_0.bin" }
+                  ]
+                }
+                """);
+
+            using StructureObstacleField syncField = StructureObstacleField.Discover(
+                tempRoot, FlatGround.Instance)!;
+            using StructureObstacleField asyncField = StructureObstacleField.Discover(
+                tempRoot, FlatGround.Instance)!;
+            Assert.NotNull(syncField);
+            Assert.NotNull(asyncField);
+
+            syncField.Prewarm(1000.0, 200.0, 3500.0);
+            Assert.Equal(3, syncField.LoadedCells);
+
+            // Empty DrainPrewarmed allocates 0 B before any worker is started.
+            asyncField.DrainPrewarmed();
+            long emptyDrainAlloc = AllocationProbe.MinAllocatedBytes(() =>
+            {
+                for (int i = 0; i < 100; i++)
+                {
+                    asyncField.DrainPrewarmed();
+                }
+            });
+            Assert.Equal(0L, emptyDrainAlloc);
+
+            // Queue multiple times before draining to ensure no duplicate loads/evictions.
+            asyncField.QueuePrewarm(1000.0, 200.0, 3500.0);
+            asyncField.QueuePrewarm(1000.0, 200.0, 3500.0);
+
+            var deadline = DateTime.UtcNow.AddSeconds(5);
+            while (asyncField.LoadedCells < 3 && DateTime.UtcNow < deadline)
+            {
+                asyncField.DrainPrewarmed();
+                Thread.Sleep(5);
+            }
+
+            Assert.Equal(3, asyncField.LoadedCells);
+
+            // Repeated QueuePrewarm + DrainPrewarmed keeps LoadedCells exact.
+            asyncField.QueuePrewarm(1000.0, 200.0, 3500.0);
+            asyncField.DrainPrewarmed();
+            Assert.Equal(3, asyncField.LoadedCells);
+
+            // Bit-identical query parity between sync and async prewarm.
+            var from = new Vec3(80.0, 200.0, 10.0);
+            var to = new Vec3(120.0, 200.0, 10.0);
+            Assert.Equal(syncField.SegmentHits(from, to, out double tSync),
+                asyncField.SegmentHits(from, to, out double tAsync));
+            Assert.Equal(BitConverter.DoubleToInt64Bits(tSync), BitConverter.DoubleToInt64Bits(tAsync));
+
+            Assert.Equal(syncField.Intersects(new Vec3(2100.0, 200.0, 10.0)),
+                asyncField.Intersects(new Vec3(2100.0, 200.0, 10.0)));
+            Assert.Equal(syncField.Intersects(new Vec3(4100.0, 200.0, 10.0)),
+                asyncField.Intersects(new Vec3(4100.0, 200.0, 10.0)));
+
+            var syncHits = new ObstacleRadiusHit[16];
+            var asyncHits = new ObstacleRadiusHit[16];
+            int syncCount = syncField.QueryRadius(new Vec3(100.0, 200.0, 0.0), 500.0, syncHits);
+            int asyncCount = asyncField.QueryRadius(new Vec3(100.0, 200.0, 0.0), 500.0, asyncHits);
+            Assert.Equal(syncCount, asyncCount);
+            Assert.True(asyncCount > 0);
+            Assert.Equal(syncHits[0].Box.BuildingId, asyncHits[0].Box.BuildingId);
+
+            // Clean Dispose + idempotent post-dispose QueuePrewarm.
+            asyncField.Dispose();
+            asyncField.QueuePrewarm(1000.0, 200.0, 3500.0);
+            asyncField.Dispose();
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot))
+            {
+                Directory.Delete(tempRoot, recursive: true);
+            }
+        }
+    }
 }
