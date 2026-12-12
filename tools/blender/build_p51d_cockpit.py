@@ -26,8 +26,8 @@ from pathlib import Path
 # ---------------------------------------------------------------------------
 
 ATLAS_SIZE = 2048
-ATLAS_CELL = 340
-ATLAS_COLS = 6
+ATLAS_CELL = 292
+ATLAS_COLS = 7
 TILE_ART = 512
 
 P51_DIALS = {
@@ -111,7 +111,7 @@ P51_STATIC_POINTERS = {
 }
 
 P51_PLACARDS = {
-    "Sight": ("K-14A GYRO SIGHT", "RANGE  /  WINGSPAN"),
+    "Sight": ("FIXED · FIXED & GYRO · GYRO", "DIM     ·     BRIGHT"),
     "Gear": ("LANDING GEAR", "UP  -  NEUTRAL  -  DOWN"),
     "Trim": ("TRIM TABS", "RUDDER  /  ELEV  /  AIL"),
     "Power": ("ENGINE CONTROLS", "THROTTLE  /  RPM  /  MIX"),
@@ -151,6 +151,7 @@ P51_PLACARD_SIZES = {
 
 P51_SLOTS = {key: i for i, key in enumerate(P51_DIALS)}
 P51_SLOTS.update({key: i for i, key in enumerate(P51_PLACARDS, len(P51_SLOTS))})
+P51_SLOTS["K14Arc"] = len(P51_SLOTS)
 assert len(P51_SLOTS) <= ATLAS_COLS * ATLAS_COLS, f"Atlas overflow: {len(P51_SLOTS)}"
 assert set(P51_PLACARD_SIZES) == set(P51_PLACARDS), "every placard needs a plate size"
 
@@ -346,13 +347,39 @@ def write_p51d_atlas(output_path: str) -> None:
         draw.text((c, y_top + band * 0.74), bot_txt, font=bot_font, fill=(196, 194, 174), anchor="mm")
         paste_tile(idx, tile)
 
+    # K-14A semi-circular wingspan/range scale arc (120..30)
+    arc_tile = Image.new("RGB", (TILE_ART, TILE_ART), (22, 24, 24))
+    ad = ImageDraw.Draw(arc_tile)
+    ad.ellipse((14, 14, TILE_ART - 14, TILE_ART - 14), fill=(26, 28, 28), outline=(72, 76, 74), width=3)
+    ad.arc((38, 38, TILE_ART - 38, TILE_ART - 38), 198, 342, fill=(226, 224, 210), width=4)
+    for val, ang in ((120, -68), (100, -48), (80, -28), (70, -14), (60, 0), (50, 16), (40, 34), (30, 56)):
+        a = math.radians(ang)
+        p0 = (c + 218 * math.sin(a), c - 218 * math.cos(a))
+        p1 = (c + 194 * math.sin(a), c - 194 * math.cos(a))
+        ad.line((p0, p1), fill=(236, 234, 218), width=5)
+        ad.text((c + 166 * math.sin(a), c - 166 * math.cos(a)), str(val), font=fonts[22], fill=(236, 234, 218), anchor="mm")
+    for sub in range(-68, 57, 4):
+        a = math.radians(sub)
+        ad.line(((c + 216 * math.sin(a), c - 216 * math.cos(a)),
+                 (c + 204 * math.sin(a), c - 204 * math.cos(a))), fill=(164, 166, 156), width=2)
+    paste_tile(P51_SLOTS["K14Arc"], arc_tile)
+
     Path(output_path).parent.mkdir(parents=True, exist_ok=True)
     atlas.save(output_path)
+
+
+def pad_stencil_path(atlas_path: str | Path) -> Path:
+    """K-14A "NO HAND HOLD" decal written next to the dial atlas by --make-atlas."""
+    return Path(atlas_path).with_name("p51d_k14_pad_stencil.png")
 
 
 if "--make-atlas" in sys.argv:
     idx = sys.argv.index("--make-atlas")
     write_p51d_atlas(sys.argv[idx + 1])
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from cockpit_card_audit import load_font
+    from gunsight_geometry import paint_no_hand_hold
+    paint_no_hand_hold(load_font).save(pad_stencil_path(sys.argv[idx + 1]))
     sys.exit(0)
 
 
@@ -370,6 +397,7 @@ from aircraft_common import (  # noqa: E402
     box,
     cylinder,
     cylinder_between,
+    decal_material,
     export_glb,
     image_material,
     join_cockpit_meshes,
@@ -381,6 +409,8 @@ from aircraft_common import (  # noqa: E402
 )
 from build_spitfire_cockpit import bake_contact_ao  # noqa: E402
 from cockpit_card_audit import audit_cards as audit_card_list  # noqa: E402
+from cockpit_card_audit import placard_uv_corners  # noqa: E402
+from gunsight_geometry import PAD_STENCIL_ASPECT, DCushion, corner_ear  # noqa: E402
 
 
 # Pilot station fit (2026-12-10 pilot review). The bubble's inner crown peaks at
@@ -623,6 +653,8 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
     gauge_glass = material("CockpitGaugeGlass", (.60, .70, .69), .21, alpha=.065, double_sided=True)
     armour_edge_mat = material("CockpitArmourEdge", (.085, .28, .19), .14, alpha=.56, double_sided=True)
     dial = image_material("CockpitDialAtlas", atlas, roughness=.68)
+    # K-14A crash-pad "NO HAND HOLD" stencil decal (the leather finish shows between the letters)
+    pad_stencil = decal_material("CockpitPadStencil", str(pad_stencil_path(atlas)), roughness=.60)
 
     live: list[bpy.types.Object] = []
     animated_specs: list[tuple[str, list[bpy.types.Object], tuple[float, float, float], str | None]] = []
@@ -1299,12 +1331,12 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
             swept_section("Canopy rail inner face", lip_pts[i0:i1], bow_prof,
                           lambda _p, sg=s: Vector((-sg * 0.85, 0.0, -0.5)).normalized(), rail, split_deg=28.0)
 
-    # Overhead streamlined Rear-View Mirror mounted directly onto top windscreen bow arch
-    mir_y, mir_z = 1.062, 0.798
-    block("Mirror mounting stem", (0.0, mir_y + .012, mir_z + .018), (.014, .020, .016), rail, .002, (math.radians(-18), 0, 0))
-    smooth_block("Mirror housing", (0.0, mir_y, mir_z), (.088, .028, .024), rail, .008, segments=4, rotation=(math.radians(-8), 0, 0))
-    block("Mirror bezel", (0.0, mir_y - .013, mir_z), (.080, .004, .019), black, .001, (math.radians(-8), 0, 0))
-    block("Mirror silvered face", (0.0, mir_y - .015, mir_z), (.074, .002, .015), mirror_mat, .0005, (math.radians(-8), 0, 0))
+    # Overhead streamlined Rear-View Mirror tucked cleanly against top windscreen bow arch
+    mir_y, mir_z = 1.066, 0.814
+    block("Mirror mounting stem", (0.0, mir_y + .012, mir_z + .015), (.014, .020, .016), rail, .002, (math.radians(-18), 0, 0))
+    smooth_block("Mirror housing", (0.0, mir_y, mir_z), (.088, .028, .022), rail, .008, segments=4, rotation=(math.radians(-8), 0, 0))
+    block("Mirror bezel", (0.0, mir_y - .013, mir_z), (.080, .004, .017), black, .001, (math.radians(-8), 0, 0))
+    block("Mirror silvered face", (0.0, mir_y - .015, mir_z), (.074, .002, .013), mirror_mat, .0005, (math.radians(-8), 0, 0))
 
     # -----------------------------------------------------------------------
     # 3. Slanted Matte-Black Crinkle Instrument Panel, Sub-Panels & K-14A Sight
@@ -1586,59 +1618,100 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
     # -----------------------------------------------------------------------
     # K-14A Gyro Reflector Gunsight (Centered on pilot eye datum X = 0.0)
     # -----------------------------------------------------------------------
-    # The combiner glass (ReflectorPane) is the gameplay datum: its corners are
-    # unchanged. Around it: one cast body on the coaming pedestal, the crash pad on
-    # its rear face, the gyro drum and wingspan knob on the flanks (the drum used
-    # to sit inside the crash pad), and slim frame rails along the combiner edges
-    # (the old 74 mm deep "cheek" slabs read as two black goal posts).
+    # Compact, historically proportioned K-14A seated cleanly on the glare visor so
+    # ReflectorPane sits in the lower-mid flat windscreen with generous open sky above
+    # it and ZERO overlap against the upper windscreen bow or rear-view mirror.
     sx, sy, sz = 0.0, 0.562, 0.684
-    refl_lo_y, refl_lo_z, refl_hi_y, refl_hi_z, refl_hw = sy - .026, .698, sy + .034, .798, .056
-    # Cast trunnion pedestal bolted onto the glare deck; it grows down by |PANEL_DZ| so
-    # the body keeps the reflector on the eye line while seated on the lowered coaming.
-    block("K-14A base pedestal", (sx, sy + .046, sz - .046 + PANEL_DZ * 0.5), (.112, .084, .040 - PANEL_DZ), black, .006)
-    for bx in (-.044, .044):
-        disk("K-14A mount bolt", bx, sy + .003, sz - .046, .0055, .006, alloy, 6)
-    smooth_block("K-14A cast body", (sx, sy + .008, sz - .016), (.112, .110, .054), black, .009, segments=4)
-    smooth_block("K-14A forehead crash pad", (sx, sy - .056, sz - .006), (.100, .018, .030), pad, .007, segments=4)
-    placard("Sight", sx, sy - .0485, sz - .032)
+    refl_lo_y, refl_lo_z, refl_hi_y, refl_hi_z, refl_hw = sy - .022, .706, sy + .026, .766, .044
+    # Stepped cast mounting cradle bolted onto glare visor (at z = 0.600 after PANEL_DZ = -0.070)
+    block("K-14A base pedestal", (sx, sy + .034, .608), (.108, .084, .024), black, .005)
+    for bx in (-.040, .040):
+        disk("K-14A mount bolt", bx, sy + .004, .621, .0045, .005, alloy, 6)
+    block("K-14A cradle saddle", (sx, sy + .016, .636), (.096, .072, .036), black, .005)
+    for side in (-1, 1):
+        strip("K-14A cradle cheek", (side * .044, sy + .022, .620), (side * .046, sy + .004, .664), .016, .022, black)
+
+    # Rear switch box (FIXED / FIXED & GYRO / GYRO, DIM / BRIGHT), hung just under the gyro
+    # body so both placard lines read below its bevelled front edge (z 0.645)
+    block("K-14A switch box", (sx, sy - .014, .636), (.084, .040, .030), black, .004)
+    placard("Sight", sx, sy - .036, .636)
+    disk("K-14A mode collar", sx, sy - .036, .620, .007, .005, steel, 14)
+    block("K-14A mode pointer", (sx, sy - .040, .620), (.005, .008, .015), black, .001, (0, .35, 0))
+
+    # Sculpted matte-black K-14A gyro body + rounded NO HAND HOLD crash pad + scale arc
+    smooth_block("K-14A cast body", (sx, sy + .004, .668), (.094, .094, .046), black, .010, segments=4)
+    # Sculpted leather forehead crash pad bonded to the body face: flat base, arched brow,
+    # rolled edges and a convex face carrying a bold NO / HAND HOLD stencil decal 0.7 mm
+    # proud. The brow (z 0.704) stays under the eye-to-combiner-foot sightline and the
+    # base (z 0.660) clears the Sight placard (z 0.627..0.645) below.
+    pad_cushion = DCushion(sx, sy - .0425, .660, .683, .704, .047, .015, .003, .0045, corner_radius=.007)
+    plate("K-14A crash pad mount", pad_cushion.outline(48, inflate=.0015), sy - .0425, .003, black, .0008)
+    pad_verts, pad_faces = pad_cushion.mesh(nx=40, nz=20)
+    pad_obj = mesh("K-14A forehead crash pad", pad_verts, pad_faces, pad, smooth=True)
+    pad_obj.modifiers["EdgeSplit"].split_angle = math.radians(60.0)  # keep the edge roll smooth
+    lab_verts, lab_faces, lab_uvs = pad_cushion.label(.056, .028, .680)
+    (pu0, pv0), _, (pu1, pv1), _ = placard_uv_corners(PAD_STENCIL_ASPECT)
+    card("K14Pad label", lab_verts, lab_faces, pad_stencil,
+         lambda i: (pu0 + (pu1 - pu0) * lab_uvs[i][0], pv0 + (pv1 - pv0) * lab_uvs[i][1]))
+
+    # Semi-circular wingspan/range scale arc (120..30) rising behind the crash pad brow
+    arc_r = .048
+    arc_y, arc_zc = sy - .036, .6765
+    arc_angs = [math.radians(18 + (162 - 18) * i / 16) for i in range(17)]
+    arc_pts = [(sx + arc_r * math.cos(a), arc_y, arc_zc + arc_r * math.sin(a)) for a in arc_angs]
+    arc_back = [(x, arc_y + .007, z) for x, _, z in arc_pts]
+    n_arc = len(arc_pts)
+    mesh("K-14A scale housing", [*arc_pts, *arc_back],
+         [tuple(range(n_arc - 1, -1, -1)), tuple(n_arc + i for i in range(n_arc))] +
+         [(i, (i + 1) % n_arc, n_arc + (i + 1) % n_arc, n_arc + i) for i in range(n_arc)],
+         black, smooth=False)
+    card("K14Arc label", [(x, arc_y - .0008, z) for x, _, z in arc_pts], [tuple(range(n_arc))], dial,
+         lambda vi: atlas_uv(P51_SLOTS["K14Arc"], .5 + .5 * math.cos(arc_angs[vi]), .5 + .5 * math.sin(arc_angs[vi])))
 
     # Gyro motor drum (starboard flank) with knurled rim, wingspan knob (port flank)
-    drum_x = sx + .056 + .010
-    disk("K-14A gyro drum", drum_x, sy + .004, sz - .016, .024, .020, rail, 28, (1, 0, 0))
-    for k in range(18):
-        a = k * math.tau / 18
-        rod("K-14A drum knurl", (drum_x - .009, sy + .004 + .024 * math.cos(a), sz - .016 + .024 * math.sin(a)),
-            (drum_x + .009, sy + .004 + .024 * math.cos(a), sz - .016 + .024 * math.sin(a)), .0018, black, 6)
-    disk("K-14A wingspan knob", sx - .056 - .008, sy + .004, sz - .016, .013, .016, bakelite_brown, 20, (1, 0, 0))
-    smooth_pipe("K-14A power cord", [(drum_x, sy + .026, sz - .024), (drum_x - .004, sy + .044, sz - .040),
-                                     (sx + .057, sy + .060, sz - .062)], .0030, rubber, resolution=2)
+    drum_x = sx + .053
+    disk("K-14A gyro drum", drum_x, sy + .004, .668, .021, .018, rail, 28, (1, 0, 0))
+    for k in range(16):
+        a = k * math.tau / 16
+        rod("K-14A drum knurl", (drum_x - .008, sy + .004 + .021 * math.cos(a), .668 + .021 * math.sin(a)),
+            (drum_x + .008, sy + .004 + .021 * math.cos(a), .668 + .021 * math.sin(a)), .0016, black, 6)
+    disk("K-14A wingspan knob", sx - .053, sy + .004, .668, .012, .014, bakelite_brown, 20, (1, 0, 0))
+    smooth_pipe("K-14A power cord", [(drum_x, sy + .022, .654), (drum_x - .004, sy + .038, .630),
+                                     (sx + .052, sy + .050, .602)], .0028, rubber, resolution=2)
 
     # Projector barrel and condenser lens on top of the body, under the combiner
-    disk("K-14A lens barrel", sx, sy + .002, sz + .017, .034, .012, black, 32, (0, 0, 1))
-    disk("K-14A condenser lens", sx, sy + .002, sz + .0245, .027, .004, gauge_glass, 32, (0, 0, 1))
+    disk("K-14A lens barrel", sx, sy + .002, .692, .030, .010, black, 32, (0, 0, 1))
+    disk("K-14A condenser lens", sx, sy + .002, .698, .024, .004, gauge_glass, 32, (0, 0, 1))
 
-    # Combiner: hinge bar on the body top, slim side rails along the glass edges,
-    # top rail with the stowed tinted sun filter.
-    rail_x = refl_hw + .0030
-    rod("K-14A combiner hinge", (-rail_x - .004, refl_lo_y, refl_lo_z - .002),
-        (rail_x + .004, refl_lo_y, refl_lo_z - .002), .0035, steel, 14)
+    # Combiner glass held only by two short chamfered ears over its lower corners (upper
+    # ~72 % of each edge bare glass), each on a cast cheek outboard of the lens barrel.
+    refl_bl, refl_br, refl_tl = (-refl_hw, refl_lo_y, refl_lo_z), (refl_hw, refl_lo_y, refl_lo_z), (-refl_hw, refl_hi_y, refl_hi_z)
     for side in (-1, 1):
-        strip("K-14A combiner rail", (side * rail_x, refl_lo_y, refl_lo_z - .002),
-              (side * rail_x, refl_hi_y, refl_hi_z + .002), .005, .007, black)
-        block("K-14A hinge block", (side * rail_x, refl_lo_y, refl_lo_z - .001), (.010, .012, .010), black, .002)
-        disk("K-14A thumbscrew", side * (rail_x + .009), refl_lo_y, refl_lo_z - .002, .006, .006, steel, 16, (1, 0, 0))
-    rod("K-14A sun filter hinge", (-rail_x, refl_hi_y, refl_hi_z + .002), (rail_x, refl_hi_y, refl_hi_z + .002),
-        .0026, steel, 12)
+        ear_v, ear_f = corner_ear(refl_bl, refl_br, refl_tl, side, .0034, overlap=.0035, outboard=.0055,
+                                  top_in=.016, top_out=.021, below=.004, front=.0026, back=.0026)
+        bevel(mesh("K-14A glass ear", ear_v, ear_f, black), .0009, segments=2)
+        foot = [ear_v[k] for k in (0, 1, 4, 5)]
+        cheek_x0, cheek_x1 = .036, max(abs(p[0]) for p in ear_v) + .001
+        cheek_y0, cheek_y1 = min(p[1] for p in foot) - .001, sy + .008
+        cheek_z0, cheek_z1 = .689, max(p[2] for p in foot) + .001
+        block("K-14A glass cheek", (sx + side * (cheek_x0 + cheek_x1) * .5, (cheek_y0 + cheek_y1) * .5, (cheek_z0 + cheek_z1) * .5),
+              (cheek_x1 - cheek_x0, cheek_y1 - cheek_y0, cheek_z1 - cheek_z0), black, .0025)
+        out_c = [sum(ear_v[k][i] for k in (4, 5, 6, 7)) / 4 for i in range(3)]
+        disk("K-14A ear screw", out_c[0] + side * .001, out_c[1], out_c[2], .0021, .002, steel, 10, (1, 0, 0))
     refl = card("ReflectorPane",
                 [(-refl_hw, refl_lo_y, refl_lo_z), (refl_hw, refl_lo_y, refl_lo_z),
                  (refl_hw, refl_hi_y, refl_hi_z), (-refl_hw, refl_hi_y, refl_hi_z)],
-                [(0, 1, 2, 3)], glass, lambda i: ((0, 0), (1, 0), (1, 1), (0, 1))[i])
+                [(0, 1, 2, 3)], glass, lambda i: ((0, 0), (1, 0), (1, 1), (0, 1))[i], facing="any")
     live.append(refl)
-    sun = card("K-14A sun filter",
-               [(-refl_hw + .002, refl_hi_y + .001, refl_hi_z + .003), (refl_hw - .002, refl_hi_y + .001, refl_hi_z + .003),
-                (refl_hw - .002, refl_hi_y + .011, refl_hi_z + .006), (-refl_hw + .002, refl_hi_y + .011, refl_hi_z + .006)],
-               [(0, 1, 2, 3)], armour_edge_mat, facing="any")
-    glazing_objs.append(sun)
+    rn_p = (Vector((refl_hw, refl_lo_y, refl_lo_z)) - Vector((-refl_hw, refl_lo_y, refl_lo_z))).cross(
+        Vector((-refl_hw, refl_hi_y, refl_hi_z)) - Vector((-refl_hw, refl_lo_y, refl_lo_z))).normalized()
+    if rn_p.y > 0:
+        rn_p = -rn_p
+    refl_corners = [(-refl_hw, refl_lo_y, refl_lo_z), (refl_hw, refl_lo_y, refl_lo_z),
+                    (refl_hw, refl_hi_y, refl_hi_z), (-refl_hw, refl_hi_y, refl_hi_z)]
+    refl_back = [tuple(Vector(p) - rn_p * 0.0034) for p in refl_corners]
+    mesh("Reflector glass edge", [*refl_corners, *refl_back],
+         [(1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], armour_edge_mat, smooth=False)
 
     # -----------------------------------------------------------------------
     # 4. Port & Starboard Consoles, Stick, Rudder Pedals & Armored Seat

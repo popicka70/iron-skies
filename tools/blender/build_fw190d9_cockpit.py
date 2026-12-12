@@ -54,6 +54,7 @@ if not _GEN_MAPS_MODE:
         unregistered_atlas_objects,
     )
     from build_spitfire_cockpit import bake_contact_ao  # noqa: E402
+    from gunsight_geometry import corner_ear  # noqa: E402
     from build_bf109_cockpit import (  # noqa: E402
         LUFTWAFFE_BEZEL_CODE,
         bezel_code_ring,
@@ -158,7 +159,7 @@ FL_CODES: dict[str, str] = {
 # Clean German Luftwaffe Fw 190 D-9 (Jumo 213A) placards: (line1, line2, aspect_w_over_h, style)
 DORA_PLACARDS: dict[str, tuple[str, str, float, str]] = {
     "Szkk": ("SZKK 4  —  SCHUSSZÄHLER", "2× MG 131   ·   2× MG 151/20", 6, "dark"),
-    "Sight": ("REVI 16 B", "Fl. 52955", 2.67, "dark"),
+    "Sight": ("EZ 42 SPAN TABLE", "GERMAN / ALLIED", 1.50, "ez42_table"),
     "Power": ("KOMMANDOGERÄT", "JUMO 213A  ·  NOTLEISTUNG", 3.4, "dark"),
     "Gear": ("FAHRWERK", "EIN   /   AUS", 3.75, "dark"),
     "Flap": ("LANDEKLAPPEN", "EIN  ·  START  ·  LAND", 3.83, "dark"),
@@ -369,7 +370,32 @@ def generate_dora_atlas(path: str) -> None:
     for name, (l1, l2, aspect, style) in DORA_PLACARDS.items():
         slot = ATLAS_SLOTS[name]
         w_px, h_px = strip_size(aspect)
-        if style == "counter":
+        if style == "ez42_table":
+            bg = (22, 24, 24)
+            strip = Image.new("RGB", (w_px, h_px), bg)
+            d = ImageDraw.Draw(strip)
+            d.rounded_rectangle((8, 8, w_px - 8, h_px - 8), radius=10, fill=(28, 30, 30), outline=(170, 168, 152), width=4)
+            rows = (
+                ("Russ. Jäg.", "10,0", "Moskito", "16,5"),
+                ("Spitfire", "11,2", "Beaufighter", "17,7"),
+                ("Mustang", "11,3", "Halifax", "30,0"),
+                ("Hurricane", "12,2", "Lancaster", "30,0"),
+                ("Thunderbolt", "13,4", "Boeing", "31,6"),
+                ("Lightning", "14,8", "Liberator", "33,5"),
+            )
+            f_tbl = _load_pil_font(max(14, int(h_px * 0.078)))
+            mid_x = w_px * 0.50
+            d.line((mid_x, 14, mid_x, h_px - 14), fill=(150, 148, 134), width=3)
+            for r_i, (n_l, v_l, n_r, v_r) in enumerate(rows):
+                ry = 22 + (h_px - 44) * (r_i + 0.5) / len(rows)
+                if r_i > 0:
+                    y_div = 22 + (h_px - 44) * r_i / len(rows)
+                    d.line((14, y_div, w_px - 14, y_div), fill=(86, 88, 84), width=2)
+                d.text((20, ry), n_l, font=f_tbl, fill=(238, 236, 222), anchor="lm")
+                d.text((mid_x - 10, ry), v_l, font=f_tbl, fill=(238, 236, 222), anchor="rm")
+                d.text((mid_x + 10, ry), n_r, font=f_tbl, fill=(238, 236, 222), anchor="lm")
+                d.text((w_px - 20, ry), v_r, font=f_tbl, fill=(238, 236, 222), anchor="rm")
+        elif style == "counter":
             bg = (18, 20, 22)
             strip = Image.new("RGB", (w_px, h_px), bg)
             d = ImageDraw.Draw(strip)
@@ -678,7 +704,7 @@ class Fw190D9ShowcaseCockpit:
             "blue": material("Fw190D9SlateBlue", (.045, .092, .128), .46, .18),
             "armour_edge": material("Fw190D9ArmourEdge", (.08, .28, .19), .12, .0, alpha=.56, double_sided=True),
             "refl_edge": material("Fw190D9ReflectorEdge", (.11, .34, .24), .10, .0, alpha=.52, double_sided=True),
-            "sun_filter": material("Fw190D9SunFilterGlass", (.04, .07, .045), .08, .05, alpha=.66, double_sided=True),
+            "sun_filter": material("Fw190D9SunFilterGlass", (.08, .34, .12), .08, .05, alpha=.34, double_sided=True),
             "leather": material("Fw190D9Leather", (.042, .030, .022), .72, .0),
             # Warm tan crash-pad hide; the name avoids the shared "*Leather" finish (dark brown).
             "tan": material("Fw190D9TanHide", (.205, .108, .046), .64, .0),
@@ -1622,7 +1648,7 @@ def build_canopy(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
 
 BROW_XZ = [
     (-.288, .404), (.288, .404), (.264, .576), (.190, .672),
-    (.102, .688), (-.102, .688), (-.190, .672), (-.264, .576),
+    (.102, .688), (.046, .666), (-.046, .666), (-.102, .688), (-.190, .672), (-.264, .576),
 ]
 
 
@@ -1757,31 +1783,36 @@ def build_panel(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
     c.box("AFN-2 housing", (.130, .439, .638), (.066, .042, .062), "frame", .006)
     c.instrument("Homing", .130, .420, .638, .025, None)
 
-    # 6. Central Revi 16B Reflector Gunsight (single crisp ReflectorPane cleanly inside ArmourPane!)
-    c.box("Revi mounting shoe", (0.0, .426, .666), (.090, .092, .020), "frame", .005)
-    for bx in (-.035, .035):
-        c.disk("Revi base bolt", (bx, .386, .672), .0044, .005, "alloy", 6, (0, 0, 1))
-    revi = c.box("Revi 16 B casting", (0.0, .404, .680), (.072, .086, .052), "black", .014,
-                 (math.radians(-10), 0, 0))
-    revi.modifiers["Machined edges"].segments = 4
-    for rz in (.666, .676, .686):
-        c.box("Revi cooling rib", (0.0, .404, rz), (.078, .064, .0038), "frame", .001, (math.radians(-10), 0, 0))
-    c.placard_front("Sight", 0.0, .359, .694, .044, .016, tilt_deg=-10.0)
-    c.disk("Revi brightness knob", (-.040, .402, .680), .0092, .010, "brass", 16, (1, 0, 0))
-    c.disk("Revi range knob", (.040, .402, .680), .0092, .010, "steel", 16, (1, 0, 0))
+    # 6. Central EZ 42 Gyro Gunsight (100% unobstructed sightline to eye z=0.720 + wingspan table pad!)
+    c.box("EZ 42 mounting shoe", (0.0, .424, .646), (.086, .088, .016), "frame", .004)
+    for bx in (-.034, .034):
+        c.disk("EZ 42 base bolt", (bx, .386, .652), .0042, .005, "alloy", 6, (0, 0, 1))
+    c.disk("EZ 42 gyro drum", (0.0, .404, .660), .031, .022, "black", 28, (0, 0, 1))
+    c.disk("EZ 42 range ring", (0.0, .404, .664), .034, .008, "frame", 28, (0, 0, 1))
+    ez = c.box("EZ 42 casting", (0.0, .404, .678), (.092, .082, .028), "frame", .008,
+               (math.radians(-10), 0, 0))
+    ez.modifiers["Machined edges"].segments = 4
+
+    # Signature EZ 42 angled leather crash pad with crisp German/Allied wingspan table
+    c.box("EZ 42 leather crash pad", (0.0, .354, .666), (.088, .022, .048), "leather", .008,
+          (math.radians(-12), 0, 0), smooth=True)
+    c.placard_front("Sight", 0.0, .3415, .666, .066, .044, tilt_deg=-12.0)
+
+    c.disk("EZ 42 brightness knob", (-.048, .402, .676), .0088, .010, "brass", 16, (1, 0, 0))
+    c.disk("EZ 42 range knob", (.048, .402, .676), .0088, .010, "steel", 16, (1, 0, 0))
     coil_pts = [
-        (.040 + .011 * math.cos(k * math.tau / 12), .418 + k * .0024, .674 - k * .0024 + .007 * math.sin(k * math.tau / 12))
+        (.044 + .010 * math.cos(k * math.tau / 12), .418 + k * .0024, .666 - k * .0020 + .006 * math.sin(k * math.tau / 12))
         for k in range(14)
     ]
-    c.tube("Revi power coil", coil_pts, .0024, "rubber", 2)
+    c.tube("EZ 42 power coil", coil_pts, .0024, "rubber", 2)
 
-    c.disk("Collimator rim", (0.0, .404, .703), .027, .010, "steel", 28, (0, 0, 1))
-    c.disk("Collimator lens", (0.0, .404, .708), .021, .005, "blue", 28, (0, 0, 1))
+    c.disk("Collimator rim", (0.0, .402, .690), .026, .007, "black", 28, (0, 0, 1))
+    c.disk("Collimator lens", (0.0, .402, .694), .021, .004, "blue", 28, (0, 0, 1))
 
-    # Single crisp ReflectorPane centered at (0.0, 0.398, 0.726) -> 0 mm lateral, 6 mm vertical from eye z=0.72!
+    # Single crisp ReflectorPane centered at (0.0, 0.397, 0.729) -> 0 mm lateral, 9 mm vertical from eye z=0.72!
     reflector = [
-        (-.058, .376, .698), (.058, .376, .698),
-        (.058, .420, .754), (-.058, .420, .754),
+        (-.056, .374, .696), (.056, .374, .696),
+        (.056, .420, .762), (-.056, .420, .762),
     ]
     c.pane("ReflectorPane", reflector)
     rn = (Vector(reflector[1]) - Vector(reflector[0])).cross(Vector(reflector[3]) - Vector(reflector[0])).normalized()
@@ -1790,23 +1821,30 @@ def build_panel(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
     refl_back = [tuple(Vector(p) - rn * 0.004) for p in reflector]
     c.mesh("Reflector glass edge", [*reflector, *refl_back],
            [(1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], "refl_edge", smooth=False)
+    # Two short chamfered ears grip only the lower glass corners (upper ~74 % of each edge
+    # bare glass), each on a low seat bridging onto the casting top: no upright posts.
     for side in (-1, 1):
-        px = side * .060
-        c.strip("Revi glass clamp", (px, .374, .695), (px, .422, .756), .0072, .0095, "frame")
-        c.disk("Revi clamp screw", (px + side * .0042, .398, .726), .0048, .0048, "steel", 12, (1, 0, 0))
+        ear_v, ear_f = corner_ear(reflector[0], reflector[1], reflector[3], side, .004,
+                                  overlap=.0035, outboard=.0055, top_in=.015, top_out=.021,
+                                  below=.004, front=.0026, back=.0026)
+        c.bevel(c.mesh("EZ 42 glass ear", ear_v, ear_f, "black"), .0009)
+        foot = [ear_v[k] for k in (0, 1, 4, 5)]
+        seat_x1 = max(abs(p[0]) for p in ear_v) + .001
+        seat_y0 = min(p[1] for p in foot) - .001
+        seat_z1 = max(p[2] for p in foot) + .001
+        c.box("EZ 42 glass seat", (side * (.040 + seat_x1) * .5, (seat_y0 + .392) * .5, (.690 + seat_z1) * .5),
+              (seat_x1 - .040, .392 - seat_y0, seat_z1 - .690), "black", .002)
+        out_c = [sum(ear_v[k][i] for k in (4, 5, 6, 7)) / 4 for i in range(3)]
+        c.disk("EZ 42 clamp screw", (out_c[0] + side * .001, out_c[1], out_c[2]), .0021, .002, "steel", 10, (1, 0, 0))
 
-    # Compact dark-tinted sun filter (Sonnenschutzglas) folded cleanly inside ArmourPane clearance
-    # Sun filter folded back almost flat: a thin sliver above the combiner, not a framed slab
+    # Slim green-tinted sun filter folded flat forward ahead of collimator (0 obstruction on aiming glass!)
     sf_pts = [
-        (-.048, .418, .7555), (.048, .418, .7555),
-        (.048, .387, .7605), (-.048, .387, .7605),
+        (-.042, .414, .694), (.042, .414, .694),
+        (.042, .446, .693), (-.042, .446, .693),
     ]
-    c.mesh("Revi sun filter glass", sf_pts, [(0, 1, 2, 3)], "sun_filter", smooth=False)
-    for a, b in ((sf_pts[0], sf_pts[3]), (sf_pts[1], sf_pts[2]), (sf_pts[2], sf_pts[3])):
-        c.strip("Revi sun filter frame", a, b, .0022, .0022, "frame")
-    c.rod("Revi sun filter hinge", (-.054, .420, .754), (.054, .420, .754), .0017, "steel", 12)
-    for kx in (-.044, 0.0, .044):
-        c.rod("Revi sun filter knuckle", (kx - .006, .420, .754), (kx + .006, .420, .754), .0027, "steel", 12)
+    c.mesh("EZ 42 sun filter glass", sf_pts, [(0, 1, 2, 3)], "sun_filter", smooth=False)
+    c.rod("EZ 42 sun filter side arm", (.042, .408, .693), (.042, .446, .693), .0016, "frame", 10)
+    c.rod("EZ 42 sun filter hinge", (.032, .408, .693), (.046, .408, .693), .0022, "steel", 10)
 
 
 # ---------------------------------------------------------------------------

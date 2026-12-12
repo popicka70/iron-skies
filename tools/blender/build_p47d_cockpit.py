@@ -41,6 +41,7 @@ if not _GEN_MAPS_MODE:
         box,
         cylinder,
         cylinder_between,
+        decal_material,
         export_glb,
         image_material,
         join_cockpit_meshes,
@@ -61,6 +62,7 @@ if not _GEN_MAPS_MODE:
         unregistered_atlas_objects,
     )
     from build_spitfire_cockpit import bake_contact_ao  # noqa: E402
+    from gunsight_geometry import PAD_STENCIL_ASPECT, DCushion, corner_ear  # noqa: E402
 
 
 # ---------------------------------------------------------------------------
@@ -69,8 +71,8 @@ if not _GEN_MAPS_MODE:
 # ---------------------------------------------------------------------------
 
 ATLAS_SIZE = 2048
-ATLAS_CELL = 340
-ATLAS_COLS = 6
+ATLAS_CELL = 292
+ATLAS_COLS = 7
 CARD_AUDIT_ID = "p47d-25"
 ART_PX = 512
 
@@ -258,7 +260,7 @@ P47_STATIC_POINTERS: dict[str, float] = {
 
 # Crisp USAAF etched data & control placards: (line1, line2, aspect_w_over_h, style)
 P47_PLACARDS: dict[str, tuple[str, str, float, str]] = {
-    "Sight": ("MK 8 / K-14 GUNSIGHT", "DIMMER   ·   RANGE", 3.0, "dark"),
+    "K14Switch": ("FIXED · FIXED & GYRO · GYRO", "DIM     ·     BRIGHT", 3.4, "dark"),
     "Gear": ("LANDING GEAR", "DN   ·   UP   ·   DN", 4.4, "dark"),
     "Power": ("THROTTLE · TURBO · PROP · MIX", "INTERLOCK   ·   FRICTION", 3.6, "dark"),
     "Trim": ("TRIM TABS", "ELEV  ·  RUDDER  ·  AIL", 3.4, "dark"),
@@ -274,6 +276,7 @@ P47_PLACARDS: dict[str, tuple[str, str, float, str]] = {
 
 ATLAS_SLOTS: dict[str, int] = {k: i for i, k in enumerate(P47_DIALS)}
 ATLAS_SLOTS.update({k: i for i, k in enumerate(P47_PLACARDS, len(ATLAS_SLOTS))})
+ATLAS_SLOTS["K14Arc"] = len(ATLAS_SLOTS)
 assert len(ATLAS_SLOTS) <= ATLAS_COLS * ATLAS_COLS, f"Atlas overflow: {len(ATLAS_SLOTS)}"
 
 
@@ -489,6 +492,21 @@ def generate_p47d_atlas(path: str) -> None:
         if aspect >= WIDE_STRIP_ASPECT:
             strip = wide_strip(_load_pil_font, (w_px, h_px), l1, l2, strip.getpixel((0, 0)), fg1, brd)
         paste_tile(slot, letterbox_square(strip, strip.getpixel((0, 0))))
+
+    # K-14A Semi-Circular Wingspan / Range Scale Arc (120..30 white-on-black)
+    arc_tile = Image.new("RGB", (ART_PX, ART_PX), (22, 24, 24))
+    ad = ImageDraw.Draw(arc_tile)
+    ad.ellipse((14, 14, ART_PX - 14, ART_PX - 14), fill=(26, 28, 28), outline=(72, 76, 74), width=3)
+    ad.arc((38, 38, ART_PX - 38, ART_PX - 38), 198, 342, fill=(226, 224, 210), width=4)
+    span_marks = ((120, -68), (100, -48), (80, -28), (70, -14), (60, 0), (50, 16), (40, 34), (30, 56))
+    for val, ang in span_marks:
+        p0 = dial_pt(ang, 218)
+        p1 = dial_pt(ang, 194)
+        ad.line((p0, p1), fill=(236, 234, 218), width=5)
+        ad.text(dial_pt(ang, 166), str(val), font=_load_pil_font(22), fill=(236, 234, 218), anchor="mm")
+    for sub in range(-68, 57, 4):
+        ad.line((dial_pt(sub, 216), dial_pt(sub, 204)), fill=(164, 166, 156), width=2)
+    paste_tile(ATLAS_SLOTS["K14Arc"], arc_tile)
 
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     atlas.save(path)
@@ -767,8 +785,12 @@ def fuselage_top_z(x: float, y: float, fuse_bvh: BVHTree) -> float | None:
 # ---------------------------------------------------------------------------
 
 
+# Materials whose UVs are authored per card (atlas art, stencil decal): never re-projected.
+UV_AUTHORED_MATERIALS = {"P47DialAtlas", "P47PadStencil"}
+
+
 class P47ShowcaseCockpit:
-    def __init__(self, atlas_path: str, surface_maps: dict[str, tuple[str, str, str]]):
+    def __init__(self, atlas_path: str, surface_maps: dict[str, tuple[str, str, str]], stencil_path: str):
         reset_scene()
         self.group = new_collection("HeroCockpit")
         self.live: list[bpy.types.Object] = []
@@ -848,9 +870,11 @@ class P47ShowcaseCockpit:
             "ink": material("P47Needle", (.86, .86, .66), .50, .04),
             "glass": material("CockpitGlass", (.55, .72, .67), .17, alpha=.10, double_sided=True),
             "dial": image_material("P47DialAtlas", atlas_path, roughness=.66, metallic=.04),
+            # K-14A crash-pad "NO HAND HOLD" stencil decal (leather shows between the letters)
+            "stencil": decal_material("P47PadStencil", stencil_path, roughness=.62),
         }
         for key, mat in self.mat.items():
-            if key in {"glass", "armour_edge", "refl_edge", "dial"}:
+            if key in {"glass", "armour_edge", "refl_edge", "dial", "stencil"}:
                 continue
             self._wire_vertex_ao(mat)
 
@@ -1265,10 +1289,10 @@ class P47ShowcaseCockpit:
         mesh = obj.data
         uv_layer = mesh.uv_layers.active or mesh.uv_layers.new(name="UVMap")
         uv_data = uv_layer.data
-        dial_idx = next((i for i, m in enumerate(mesh.materials) if m and m.name == "P47DialAtlas"), -1)
+        authored = {i for i, m in enumerate(mesh.materials) if m and m.name in UV_AUTHORED_MATERIALS}
         mw = obj.matrix_world
         for poly in mesh.polygons:
-            if poly.material_index == dial_idx:
+            if poly.material_index in authored:
                 continue
             n = poly.normal
             ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
@@ -1281,19 +1305,19 @@ class P47ShowcaseCockpit:
                 else:
                     uv_data[li].uv = (v.x, v.z)
 
-    def _bake_vertex_ao(self, obj: bpy.types.Object, atlas_mat_name: str = "P47DialAtlas") -> None:
+    def _bake_vertex_ao(self, obj: bpy.types.Object) -> None:
         data = obj.data
         uv2 = data.uv_layers.get("ContactAO")
         if uv2 is None:
             return
-        dial_idx = next((i for i, m in enumerate(data.materials) if m and m.name == atlas_mat_name), -1)
+        authored = {i for i, m in enumerate(data.materials) if m and m.name in UV_AUTHORED_MATERIALS}
         col_attr = data.color_attributes.get("Color")
         if col_attr is None:
             col_attr = data.color_attributes.new(name="Color", type="BYTE_COLOR", domain="CORNER")
         uv2_data = uv2.data
         rgba = [1.0] * (len(data.loops) * 4)
         for poly in data.polygons:
-            is_dial = poly.material_index == dial_idx
+            is_dial = poly.material_index in authored
             for li in poly.loop_indices:
                 ao = 1.0 if is_dial else max(0.46, min(1.0, uv2_data[li].uv[0] * 1.06))
                 base = li * 4
@@ -1632,19 +1656,42 @@ def build_tub_and_cabin(c: P47ShowcaseCockpit, ext: dict) -> None:
     c.tube("Republic control column", [
         (0.0, .095, -.280), (0.0, .102, -.155), (-.004, .084, -.025), (-.005, .072, .080),
     ], .0165, "ddg", 4)
-    # Cast ribbed black Bakelite Republic control grip + trigger guard + red bomb pickle button + gun trigger
-    c.box("Republic stick hand grip", (-.005, .068, .114), (.038, .046, .098), "black", .015, (.18, 0, 0), smooth=True)
-    for k in range(5):
-        c.disk("Grip finger rib", (-.005, .066 + k * .002, .082 + k * .014), .022, .0045, "rubber", 16, (0, .18, 1))
-    c.box("Stick head cap", (-.005, .076, .160), (.046, .048, .024), "ddg", .008, (.18, 0, 0))
+    # Sculpted curved matte-black Bakelite Republic control grip + trigger guard + red bomb pickle + gun trigger
+    grip_rings = []
+    grip_profile = [
+        (-.005, .072, .052, .016, .017),
+        (-.005, .070, .072, .017, .021),
+        (-.005, .066, .096, .016, .023),
+        (-.005, .064, .120, .017, .024),
+        (-.005, .068, .142, .018, .025),
+        (-.005, .074, .160, .021, .026),
+        (-.005, .077, .172, .019, .023),
+    ]
+    n_grip = 20
+    for gx, gy, gz, rx_g, ry_g in grip_profile:
+        grip_rings.append([
+            (gx + rx_g * math.cos(math.tau * j / n_grip),
+             gy + ry_g * math.sin(math.tau * j / n_grip),
+             gz)
+            for j in range(n_grip)
+        ])
+    g_verts = [p for ring in grip_rings for p in ring]
+    g_faces = [
+        (i * n_grip + j, i * n_grip + (j + 1) % n_grip,
+         (i + 1) * n_grip + (j + 1) % n_grip, (i + 1) * n_grip + j)
+        for i in range(len(grip_rings) - 1) for j in range(n_grip)
+    ] + [tuple(range(n_grip - 1, -1, -1)), tuple((len(grip_rings) - 1) * n_grip + j for j in range(n_grip))]
+    c.mesh("Republic stick hand grip", g_verts, g_faces, "black", smooth=True)
+    for k in range(4):
+        c.disk("Grip finger swell", (-.005, .067 + k * .002, .086 + k * .014), .019, .0042, "black", 16, (0, .18, 1))
     # Red bomb/rocket pickle button on top-left of grip head
-    c.disk("Bomb pickle collar", (-.015, .068, .172), .0085, .005, "steel", 14, (0, -.25, 1))
-    c.disk("Bomb pickle button", (-.015, .066, .176), .0062, .006, "red", 14, (0, -.25, 1))
+    c.disk("Bomb pickle collar", (-.014, .070, .173), .0080, .0045, "steel", 14, (0, -.22, 1))
+    c.disk("Bomb pickle button", (-.014, .068, .176), .0058, .0055, "red", 14, (0, -.22, 1))
     # Cast steel front firing trigger + pivoted safety guard
-    c.strip("Stick firing trigger", (-.005, .084, .138), (-.005, .104, .106), .010, .008, "steel")
+    c.strip("Stick firing trigger", (-.005, .074, .142), (-.005, .103, .108), .0095, .0075, "steel")
     c.tube("Trigger guard bow", [
-        (-.005, .090, .150), (-.005, .116, .140), (-.005, .114, .098), (-.005, .088, .090),
-    ], .0038, "steel", 3)
+        (-.005, .078, .152), (-.005, .114, .142), (-.005, .112, .100), (-.005, .076, .092),
+    ], .0035, "steel", 3)
 
     # -----------------------------------------------------------------------
     # Curved Republic Rudder Pedals with Cast Ribbed Treads & Toe Brake Cylinders
@@ -1858,6 +1905,20 @@ def build_canopy(c: P47ShowcaseCockpit, ext: dict) -> None:
         for p in pts[4:-4:7]:
             c.screw((p[0] - side * 0.012, p[1], p[2] + 0.002), .0026, (-side, 0, 1))
 
+    # Red emergency canopy jettison release lever on upper-right windscreen arch (`fore_bow[11..13]`)
+    _, sz_fb, _ = canopy_sill_and_top(bow_y, sill_table)
+    ctr_fb = Vector((0.0, bow_y, sz_fb))
+    p_rel = Vector(fore_bow[11])
+    in_rel = (ctr_fb - p_rel).normalized()
+    rel_base = p_rel + in_rel * .022 - Vector((0.0, .006, 0.0))
+    p_rel2 = Vector(fore_bow[12])
+    in_rel2 = (ctr_fb - p_rel2).normalized()
+    rel_tip = p_rel2 + in_rel2 * .030 - Vector((0.0, .012, 0.0))
+    c.box("Canopy jettison bracket", tuple(rel_base), (.018, .022, .018), "frame", .002)
+    c.strip("Canopy jettison lever", tuple(rel_base), tuple(rel_tip), .011, .014, "red")
+    c.knob_sculpted("Canopy jettison knob", rel_tip.x, rel_tip.y, rel_tip.z, .009, .009, .014, "red")
+    c.disk("Canopy jettison pivot", tuple(rel_base + in_rel * .009), .0045, .004, "alloy", 10, tuple(in_rel))
+
 
 # ---------------------------------------------------------------------------
 # Stepped USAAF Republic P-47D-25 Instrument Panel & Mk 8 / K-14 Reflector Sight
@@ -1980,30 +2041,74 @@ def build_panel_and_sight(c: P47ShowcaseCockpit) -> None:
     c.disk("Fuel selector dial boss", (0.0, fy - .023, -.124), .018, .015, "black", 22)
     c.strip("Fuel selector pointer", (-.022, fy - .032, -.129), (.022, fy - .032, -.119), .008, .008, "red")
 
-    # 9. Single Crisp Mk 8 / K-14 Reflector Gunsight (strictly centered on eye X=0.000, Z=0.400!)
-    # Pedestal bolted cleanly onto the lowered glare-shield coaming (y = +0.578, z = +0.232)
-    c.box("Gunsight mounting base", (0.0, .578, .232), (.098, .088, .022), "ddg", .005)
-    for bx in (-.036, .036):
-        c.disk("Gunsight base bolt", (bx, .550, .241), .0042, .0045, "alloy", 6, (0, 0, 1))
-    c.rod("Gunsight mount strut", (0.0, .585, .232), (0.0, .505, .332), .012, "steel", 16)
-    c.disk("Mk 8 reflector body", (0.0, .502, .348), .038, .062, "black", 32, (0, 0, 1))
-    c.disk("K-14 range knurl ring", (0.0, .502, .364), .040, .011, "steel", 28, (0, 0, 1))
-    c.disk("Gunsight collimator rim", (0.0, .502, .378), .030, .007, "brass", 28, (0, 0, 1))
-    c.disk("Gunsight projection lens", (0.0, .502, .381), .025, .004, "blue", 28, (0, 0, 1))
-    c.disk("Gunsight dimmer rheostat", (-.040, .502, .348), .0095, .012, "brass", 16, (1, 0, 0))
-    c.disk("Gunsight spare lamp cap", (.040, .502, .348), .0085, .010, "steel", 14, (1, 0, 0))
-    c.placard_front("Sight", 0.0, .461, .346, .066, .022)
-    c.box("Gunsight forehead crash pad", (0.0, .460, .366), (.078, .016, .017), "leather", .006, smooth=True)
-    c.tube("Gunsight power cable", [
-        (.036, .504, .342), (.052, .530, .300), (.054, .565, .236),
-    ], .0032, "rubber", 2)
+    # 9. Historically Faithful K-14A Gyro Gunsight (centered strictly on eye X=0.000, Z=0.400!)
+    # Stepped cast center mounting plinth & forked cradle bolted solidly onto the panel brow / coaming
+    c.box("K-14A mounting plinth", (0.0, .560, .246), (.112, .092, .026), "ddg", .005)
+    for bx in (-.042, .042):
+        c.disk("K-14A plinth bolt", (bx, .534, .260), .0040, .005, "alloy", 6, (0, 0, 1))
+    c.box("K-14A cradle saddle", (0.0, .536, .276), (.098, .076, .038), "black", .006)
+    for side in (-1, 1):
+        c.strip("K-14A cradle arm", (side * .044, .542, .262), (side * .048, .504, .312), .016, .024, "black")
 
-    # Single crisp ReflectorPane centered at (0.000, +0.486, +0.400):
-    # -> 0.0 mm lateral error, 0.0 mm vertical error from eye (0.0, -0.06, 0.400),
-    # -> ~100 mm below windscreen bow (z=0.530) opening clear forward visibility over nose cowl!
+    # Rear selector switch box (FIXED / FIXED & GYRO / GYRO, DIM / BRIGHT)
+    c.box("K-14A switch box", (0.0, .506, .286), (.086, .044, .032), "black", .004)
+    c.placard_front("K14Switch", 0.0, .4825, .286, .068, .020)
+    c.disk("K-14A mode collar", (0.0, .481, .270), .008, .006, "steel", 16)
+    c.box("K-14A mode pointer", (0.0, .476, .270), (.005, .009, .016), "black", .001, (0, .35, 0))
+
+    # Compact dark matte-black K-14A gyro body seated cleanly on the forked cradle
+    c.box("K-14A gyro body", (0.0, .504, .322), (.094, .096, .048), "black", .010, smooth=True)
+    # Starboard knurled wingspan/range drum & port adjustment knob
+    c.disk("K-14A range drum", (.054, .504, .322), .022, .018, "black", 28, (1, 0, 0))
+    for k in range(16):
+        a = k * math.tau / 16
+        c.rod("K-14A drum knurl",
+              (.046, .504 + .022 * math.cos(a), .322 + .022 * math.sin(a)),
+              (.062, .504 + .022 * math.cos(a), .322 + .022 * math.sin(a)), .0016, "steel", 6)
+    c.disk("K-14A span knob", (-.053, .504, .322), .012, .014, "black", 18, (1, 0, 0))
+    c.disk("K-14A collimator rim", (0.0, .500, .348), .030, .009, "black", 28, (0, 0, 1))
+    c.disk("K-14A projection lens", (0.0, .500, .353), .024, .004, "blue", 28, (0, 0, 1))
+
+    # Sculpted dark-leather forehead crash pad bonded to the body face: flat base, arched
+    # brow, rolled edges and a convex face whose bold NO / HAND HOLD stencil card follows
+    # the camber 0.7 mm proud (no clipping, no z-fight). The brow (z 0.354) stays 18 mm
+    # under the eye-to-combiner-foot sightline and clear of the K14Switch placard below.
+    pad = DCushion(0.0, .4555, .306, .330, .354, .048, .016, .003, .006, corner_radius=.008)
+    c.plate("K-14A crash pad mount", pad.outline(48, inflate=.0015), .4555, .003, "black", .0008)
+    pad_verts, pad_faces = pad.mesh(nx=40, nz=20)
+    c.mesh("K-14A forehead crash pad", pad_verts, pad_faces, "leather", smooth=True, split_deg=60.0)
+    lab_verts, lab_faces, lab_uvs = pad.label(.060, .030, .327)
+    (pu0, pv0), _, (pu1, pv1), _ = placard_uv_corners(PAD_STENCIL_ASPECT)
+    pad_label = c.card("K14Pad label", lab_verts, lab_faces, "stencil")
+    set_card_uvs(pad_label, lambda vi: (pu0 + (pu1 - pu0) * lab_uvs[vi][0], pv0 + (pv1 - pv0) * lab_uvs[vi][1]))
+
+    # Semi-circular white-on-black wingspan/range scale arc (120..30) rising behind crash pad
+    arc_r = .044
+    arc_y, arc_zc = .460, .334
+    arc_angs = [math.radians(18 + (162 - 18) * i / 16) for i in range(17)]
+    arc_pts = [(arc_r * math.cos(a), arc_y, arc_zc + arc_r * math.sin(a)) for a in arc_angs]
+    arc_back = [(x, arc_y + .007, z) for x, _, z in arc_pts]
+    n_arc = len(arc_pts)
+    c.mesh("K-14A scale housing", [*arc_pts, *arc_back],
+           [tuple(range(n_arc - 1, -1, -1)), tuple(n_arc + i for i in range(n_arc))] +
+           [(i, (i + 1) % n_arc, n_arc + (i + 1) % n_arc, n_arc + i) for i in range(n_arc)],
+           "black", smooth=False)
+    arc_card = c.card("K14Arc label", [(x, arc_y - .0008, z) for x, _, z in arc_pts],
+                      [tuple(range(n_arc))], "dial")
+    set_card_uvs(arc_card, lambda vi: c.uv("K14Arc", .5 + .5 * math.cos(arc_angs[vi]),
+                                           .5 + .5 * math.sin(arc_angs[vi])))
+    c.atlas_objects.add(arc_card)
+
+    # Power cable routed cleanly along starboard cradle into coaming deck
+    c.tube("K-14A power cable", [
+        (.046, .512, .306), (.050, .528, .276), (.048, .550, .248), (.046, .568, .238),
+    ], .0030, "rubber", 2)
+
+    # Single crisp ReflectorPane centered at (0.000, +0.486, +0.400); only two short
+    # chamfered ears grip its lower corners, so the upper ~72 % of each edge is bare glass.
     refl_pane = [
-        (-.058, .470, .370), (.058, .470, .370),
-        (.058, .502, .430), (-.058, .502, .430),
+        (-.054, .470, .370), (.054, .470, .370),
+        (.054, .502, .430), (-.054, .502, .430),
     ]
     c.pane("ReflectorPane", refl_pane)
     rn = (Vector(refl_pane[1]) - Vector(refl_pane[0])).cross(Vector(refl_pane[3]) - Vector(refl_pane[0])).normalized()
@@ -2013,10 +2118,21 @@ def build_panel_and_sight(c: P47ShowcaseCockpit) -> None:
     c.mesh("Reflector glass edge", [*refl_pane, *refl_back],
            [(1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], "refl_edge", smooth=False)
     for side in (-1, 1):
-        px = side * .060
-        c.strip("Gunsight reflector post", (px, .469, .364), (px, .504, .432), .0068, .0085, "ddg")
-        c.rod("Gunsight post foot", (px, .470, .366), (side * .034, .498, .356), .0048, "steel", 10)
-        c.disk("Gunsight glass clamp", (px + side * .0042, .486, .400), .0042, .0042, "steel", 12, (1, 0, 0))
+        ear_v, ear_f = corner_ear(refl_pane[0], refl_pane[1], refl_pane[3], side, .0036,
+                                  overlap=.0035, outboard=.0055, top_in=.015, top_out=.020,
+                                  below=.004, front=.0026, back=.0026)
+        c.bevel(c.mesh("K-14A glass ear", ear_v, ear_f, "black"), .0009)
+        # Cast head cheek under each ear, outboard of the collimator rim (r 0.030), carrying
+        # the glass foot down onto the gyro body top (z 0.346)
+        foot = [ear_v[k] for k in (0, 1, 4, 5)]
+        cheek_x0, cheek_x1 = .040, max(abs(p[0]) for p in ear_v) + .001
+        cheek_y0, cheek_y1 = min(p[1] for p in foot) - .001, .505
+        cheek_z1 = max(p[2] for p in foot) + .001
+        c.box("K-14A glass cheek", (side * (cheek_x0 + cheek_x1) * .5, (cheek_y0 + cheek_y1) * .5,
+                                    (.344 + cheek_z1) * .5),
+              (cheek_x1 - cheek_x0, cheek_y1 - cheek_y0, cheek_z1 - .344), "black", .0025)
+        out_c = [sum(ear_v[k][i] for k in (4, 5, 6, 7)) / 4 for i in range(3)]
+        c.disk("K-14A ear screw", (out_c[0] + side * .001, out_c[1], out_c[2]), .0021, .002, "steel", 10, (1, 0, 0))
 
 
 # ---------------------------------------------------------------------------
@@ -2273,7 +2389,7 @@ def build_all(output: Path, exterior: Path, atlas_override: str | None = None) -
             for key in ("crinkle", "ddg", "intgreen", "floor", "canvas", "rubber")
         }
 
-        c = P47ShowcaseCockpit(atlas_path, surface_maps)
+        c = P47ShowcaseCockpit(atlas_path, surface_maps, str(tmp_dir / "k14_pad_stencil.png"))
         build_tub_and_cabin(c, ext)
         build_canopy(c, ext)
         build_panel_and_sight(c)
@@ -2290,6 +2406,8 @@ if __name__ == "__main__":
         gargs = p.parse_args()
         generate_p47d_atlas(gargs.atlas_out)
         generate_surface_maps(gargs.gen_maps_dir)
+        from gunsight_geometry import paint_no_hand_hold
+        paint_no_hand_hold(_load_pil_font).save(gargs.gen_maps_dir / "k14_pad_stencil.png")
         raise SystemExit(0)
 
     parser = argparse.ArgumentParser(description=__doc__)
