@@ -6997,6 +6997,7 @@ public partial class Main : Node3D
                 _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
             _combat.Globe = _renderOrigin.Globe;
             _combat.Bind(_sim);
+            CompactHeapForFlight();
             GD.Print($"[replay] {_replayData.AircraftId}, " +
                      $"{_replayData.Frames.Length} frames");
             return;
@@ -7546,12 +7547,28 @@ public partial class Main : Node3D
         }
         double handoffMs = (Stopwatch.GetTimestamp() - handoffStart) * 1000.0 / Stopwatch.Frequency;
         GD.Print($"[spawn] handoff={handoffMs:0.0} ms (terrainFocus={setFocusMs:0.0} ms terrainPrewarm={terrainPrewarmMs:0.0} ms streamers={streamersMs:0.0} ms)");
+        CompactHeapForFlight();
+    }
+
+    private void CompactHeapForFlight()
+    {
+        // Compact startup allocations across terrain, forests, structures, obstacles,
+        // and airfields after all spawn streamers finish, then switch GC into low-latency mode.
+        if (_gcLatencySet && _savedGcLatencyMode is { } restoreMode)
+        {
+            GCSettings.LatencyMode = restoreMode;
+        }
+
+        GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
+        GC.WaitForPendingFinalizers();
         if (!_gcLatencySet)
         {
             _savedGcLatencyMode = GCSettings.LatencyMode;
-            GCSettings.LatencyMode = GCLatencyMode.SustainedLowLatency;
             _gcLatencySet = true;
         }
+
+        GCSettings.LatencyMode = GCLatencyMode.SustainedLowLatency;
+        ResetTelemetryCounters();
     }
 
     private void PrewarmObstaclesAtSpawn()

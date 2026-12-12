@@ -880,12 +880,6 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
                 StepRoadside(long.MaxValue);
             }
         }
-
-        // Move the one-time Gen2 collection caused by the decoded tiles, canopy
-        // image and first MultiMesh uploads into the loading screen instead of
-        // the first seconds of flight (the telemetry GC budget is runtime only).
-        GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
-        GC.WaitForPendingFinalizers();
     }
 
     public void SetFocus(double east, double north, double altitude)
