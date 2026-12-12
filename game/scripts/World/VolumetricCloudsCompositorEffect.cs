@@ -144,6 +144,11 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
     private double _publishedShadowCenterAbsNorthM;
     private float _publishedShadowExtentM = (float)VolumetricCloudModel.ShadowMapExtentMeters;
     private float _publishedShadowMaxCoverage;
+    private double _lastShadowSimTimeSec = double.NaN;
+    private double _lastShadowCenterE;
+    private double _lastShadowCenterN;
+    private Vector3 _lastShadowSunDir;
+    private float _lastShadowMaxCov;
 
     internal Texture2Drd CloudBufferTexture => _cloudBufferTexture;
     internal Texture2Drd PublishedShadowTex => _shadowMapTexture;
@@ -702,7 +707,13 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
             runShadowPass = shadowResized
                 || resetHistory
                 || !_shadowMapActive
-                || (_frameIndex % shadowParams.UpdateIntervalFrames) == 0;
+                || uploadWeather
+                || double.IsNaN(_lastShadowSimTimeSec)
+                || Math.Abs(shadowParams.CenterAbsEastM - _lastShadowCenterE) > 1.0
+                || Math.Abs(shadowParams.CenterAbsNorthM - _lastShadowCenterN) > 1.0
+                || (state.SunDirection - _lastShadowSunDir).LengthSquared() > 1e-5f
+                || Math.Abs(state.MaxCloudCoverage - _lastShadowMaxCov) > 0.01f
+                || Math.Abs(state.SimTimeSec - _lastShadowSimTimeSec) >= 0.12;
         }
         else
         {
@@ -771,6 +782,12 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
                 _publishedShadowMaxCoverage = state.MaxCloudCoverage;
                 _shadowMapActive = true;
             }
+
+            _lastShadowSimTimeSec = state.SimTimeSec;
+            _lastShadowCenterE = shadowParams.CenterAbsEastM;
+            _lastShadowCenterN = shadowParams.CenterAbsNorthM;
+            _lastShadowSunDir = state.SunDirection;
+            _lastShadowMaxCov = state.MaxCloudCoverage;
         }
 
         rd.ComputeListEnd();

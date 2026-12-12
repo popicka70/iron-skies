@@ -153,7 +153,9 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
     private readonly BlockingCollection<WorkItem> _work = new();
     private readonly ConcurrentQueue<HeightResult> _heightResults = new();
     private readonly ConcurrentQueue<OrthoResult> _orthoResults = new();
+    private readonly ConcurrentBag<short[]> _samplePool = new();
     private readonly ReaderWriterLockSlim _fullLock = new();
+    private const int MaxPooledSampleArrays = 6;
     private readonly Thread? _worker;
     private volatile bool _stopping;
 
@@ -315,15 +317,18 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
         double t = Math.Clamp(distance / feather, 0, 1);
         if (t <= 0)
             return default;
-        Tile? tile;
+        bool found = false;
+        double sampledHeight = 0.0;
         _fullLock.EnterReadLock();
         try
         {
-            if (_tiles.TryGetValue(key, out tile))
+            if (_tiles.TryGetValue(key, out Tile? tile))
             {
                 long now = Volatile.Read(ref _clock);
                 if (now - tile.LastUsed > 256)
                     tile.LastUsed = Interlocked.Increment(ref _clock);
+                sampledHeight = SampleTile(tile, x, y, east, north);
+                found = true;
             }
         }
         finally
@@ -331,25 +336,31 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
             _fullLock.ExitReadLock();
         }
 
-        if (tile is null)
+        if (!found)
         {
             short[] samples = ReadTileSamples(entry);
             _fullLock.EnterWriteLock();
             try
             {
-                if (!_tiles.TryGetValue(key, out tile))
+                if (!_tiles.TryGetValue(key, out Tile? tile))
                 {
                     tile = new Tile { Samples = samples, Entry = entry, LastUsed = Interlocked.Increment(ref _clock) };
                     _tiles.Add(key, tile);
                     EvictFull();
                 }
+                else
+                {
+                    ReturnSamples(samples);
+                }
+
+                sampledHeight = SampleTile(tile, x, y, east, north);
             }
             finally
             {
                 _fullLock.ExitWriteLock();
             }
         }
-        return (SampleTile(tile, x, y, east, north), t * t * (3 - 2 * t));
+        return (sampledHeight, t * t * (3 - 2 * t));
     }
 
     internal bool HasUncachedGlobeInsetTiles(double east, double north, double radiusMeters, int maxTiles)
@@ -532,18 +543,21 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
         int tileY = TileIndexNorth(northMeters);
         double weight;
         int key = Key(tileX, tileY);
-        Tile? tile;
+        bool sampled = false;
+        double tileHeight = 0.0;
         if (_full)
         {
             weight = 1.0;
             _fullLock.EnterReadLock();
             try
             {
-                if (_tiles.TryGetValue(key, out tile))
+                if (_tiles.TryGetValue(key, out Tile? tile))
                 {
                     long now = Volatile.Read(ref _clock);
                     if (now - tile.LastUsed > 256)
                         tile.LastUsed = Interlocked.Increment(ref _clock);
+                    tileHeight = SampleTile(tile, tileX, tileY, eastMeters, northMeters);
+                    sampled = true;
                 }
             }
             finally
@@ -551,12 +565,12 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
                 _fullLock.ExitReadLock();
             }
 
-            if (tile is null)
+            if (!sampled)
             {
                 _fullLock.EnterWriteLock();
                 try
                 {
-                    if (!_tiles.TryGetValue(key, out tile))
+                    if (!_tiles.TryGetValue(key, out Tile? tile))
                     {
                         if (!_catalogByKey.TryGetValue(key, out HeightTileEntry? entry))
                         {
@@ -573,6 +587,7 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
                     }
 
                     tile.LastUsed = Interlocked.Increment(ref _clock);
+                    tileHeight = SampleTile(tile, tileX, tileY, eastMeters, northMeters);
                 }
                 finally
                 {
@@ -591,10 +606,12 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
                 }
 
                 weight = RingWeight(eastMeters, northMeters);
-                if (weight <= 0.0 || !_tiles.TryGetValue(key, out tile))
+                if (weight <= 0.0 || !_tiles.TryGetValue(key, out Tile? tile))
                 {
                     return _base.HeightAt(eastMeters, northMeters);
                 }
+
+                tileHeight = SampleTile(tile, tileX, tileY, eastMeters, northMeters);
             }
             finally
             {
@@ -602,7 +619,6 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
             }
         }
 
-        double tileHeight = SampleTile(tile, tileX, tileY, eastMeters, northMeters);
         if (weight >= 1.0)
         {
             return tileHeight;
@@ -1343,7 +1359,10 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
                 return;
             }
 
-            _tiles.Remove(victim);
+            if (_tiles.Remove(victim, out Tile? evicted))
+            {
+                ReturnSamples(evicted.Samples);
+            }
         }
     }
 
@@ -1401,6 +1420,7 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
                     {
                         _changes.Add(new DetailTileChange(
                             tile.Entry.X, tile.Entry.Y, false));
+                        ReturnSamples(tile.Samples);
                     }
                 }
             }
@@ -1447,41 +1467,107 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
         }
     }
 
+    private short[] RentSamples(int sampleCount)
+    {
+        while (_samplePool.TryTake(out short[]? pooled))
+        {
+            if (pooled.Length == sampleCount)
+            {
+                return pooled;
+            }
+        }
+
+        return GC.AllocateUninitializedArray<short>(sampleCount);
+    }
+
+    private void ReturnSamples(short[] samples)
+    {
+        if (samples.Length > 0 && _samplePool.Count < MaxPooledSampleArrays)
+        {
+            _samplePool.Add(samples);
+        }
+    }
+
     private short[] ReadTileSamples(HeightTileEntry entry)
     {
         string path = $"{_directory}/{entry.File}";
-        byte[] bytes = ReadFileBytes(path);
         int sampleCount = _catalog.TileSize * _catalog.TileSize;
         int expected = sampleCount * sizeof(short);
-        var samples = GC.AllocateUninitializedArray<short>(sampleCount);
-        if (entry.Compressed)
+        short[] samples = RentSamples(sampleCount);
+        try
         {
-            using var input = new MemoryStream(bytes, writable: false);
-            using var zlib = new ZLibStream(input, CompressionMode.Decompress);
-            zlib.ReadExactly(MemoryMarshal.AsBytes(samples.AsSpan()));
-            if (zlib.ReadByte() != -1)
+            string global = ProjectSettings.GlobalizePath(path);
+            bool useLooseFile = !string.IsNullOrEmpty(global)
+                && !global.StartsWith("res://", StringComparison.Ordinal)
+                && File.Exists(global);
+
+            if (entry.Compressed)
             {
-                throw new InvalidOperationException($"oversized compressed tile {entry.File}");
+                if (useLooseFile)
+                {
+                    using var fs = new FileStream(
+                        global,
+                        FileMode.Open,
+                        System.IO.FileAccess.Read,
+                        FileShare.Read,
+                        bufferSize: 16384);
+                    using var zlib = new ZLibStream(fs, CompressionMode.Decompress);
+                    zlib.ReadExactly(MemoryMarshal.AsBytes(samples.AsSpan()));
+                    if (zlib.ReadByte() != -1)
+                    {
+                        throw new InvalidOperationException($"oversized compressed tile {entry.File}");
+                    }
+
+                    return samples;
+                }
+
+                byte[] compressedBytes = FileAccess.GetFileAsBytes(path);
+                using var input = new MemoryStream(compressedBytes, writable: false);
+                using var memZlib = new ZLibStream(input, CompressionMode.Decompress);
+                memZlib.ReadExactly(MemoryMarshal.AsBytes(samples.AsSpan()));
+                if (memZlib.ReadByte() != -1)
+                {
+                    throw new InvalidOperationException($"oversized compressed tile {entry.File}");
+                }
+
+                return samples;
             }
 
+            if (useLooseFile)
+            {
+                using var fs = new FileStream(
+                    global,
+                    FileMode.Open,
+                    System.IO.FileAccess.Read,
+                    FileShare.Read,
+                    bufferSize: 16384);
+                if (fs.Length != expected)
+                {
+                    throw new InvalidOperationException(
+                        $"got {fs.Length} bytes, expected {expected}");
+                }
+
+                fs.ReadExactly(MemoryMarshal.AsBytes(samples.AsSpan()));
+                return samples;
+            }
+
+            byte[] bytes = FileAccess.GetFileAsBytes(path);
+            if (bytes.Length != expected)
+            {
+                throw new InvalidOperationException(
+                    $"got {bytes.Length} bytes, expected {expected}");
+            }
+
+            Buffer.BlockCopy(bytes, 0, samples, 0, bytes.Length);
             return samples;
         }
-
-        if (bytes.Length != expected)
+        catch
         {
-            throw new InvalidOperationException(
-                $"got {bytes.Length} bytes, expected {expected}");
+            ReturnSamples(samples);
+            throw;
         }
-
-        Buffer.BlockCopy(bytes, 0, samples, 0, bytes.Length);
-        return samples;
     }
 
-    /// <summary>
-    /// Reads a bundle file without touching the resource loader on the main thread.
-    /// Editor/loose files go through System.IO; packed res:// data falls back to
-    /// Godot's thread-safe FileAccess.
-    /// </summary>
     private static byte[] ReadFileBytes(string path)
     {
         string global = ProjectSettings.GlobalizePath(path);
@@ -1600,5 +1686,6 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
 
         _work.Dispose();
         _fullLock.Dispose();
+        _samplePool.Clear();
     }
 }

@@ -118,7 +118,33 @@ public sealed partial class TerrainWorld : Node3D
     private static readonly StringName ParamCloudShadowCoverage = new("cloud_shadow_coverage");
     private static readonly StringName ParamCloudShadowSoftness = new("cloud_shadow_softness");
     private static readonly StringName ParamCloudShadowOffset = new("cloud_shadow_offset");
+    private static readonly StringName ParamSunDirection = new("sun_direction");
+    private static readonly StringName ParamSunColor = new("sun_color");
+    private static readonly StringName ParamSunEnergy = new("sun_energy");
+    private static readonly StringName ParamSkyTop = new("sky_top");
+    private static readonly StringName ParamSkyHorizon = new("sky_horizon");
+    private static readonly StringName ParamSkySolarHorizon = new("sky_solar_horizon");
+    private static readonly StringName ParamSkyAntiSolarHorizon = new("sky_antisolar_horizon");
+    private static readonly StringName ParamFogLightColor = new("fog_light_color");
+    private static readonly StringName ParamLowSunWeight = new("low_sun_weight");
+    private static readonly StringName ParamOvercastWeight = new("overcast_weight");
+    private static readonly StringName ParamGlobeOuterM = new("globe_outer_m");
+    private static readonly StringName ParamFogBegin = new("fog_begin");
+    private static readonly StringName ParamFogEnd = new("fog_end");
+    private static readonly StringName ParamFogCurve = new("fog_curve");
+    private static readonly StringName ParamFogDensity = new("fog_density");
+    private static readonly StringName ParamFogSkyAffect = new("fog_sky_affect");
+    private static readonly StringName ParamFogAerialPerspective = new("fog_aerial_perspective");
+    private static readonly StringName ParamCloudVolEnabled = new("cloud_vol_enabled");
+    private static readonly StringName ParamCloudVolTex = new("cloud_vol_tex");
+    private static readonly StringName ParamLodDebug = new("lod_debug");
+    private static readonly StringName ParamWindDir = new("wind_dir");
+    private static readonly StringName ParamWindSpeed = new("wind_speed");
+    private static readonly StringName ParamTerrainFocus = new("terrain_focus");
+    private static readonly StringName ParamRiverRenderOrigin = new("river_render_origin");
     private static readonly Color DefaultMoonWaterColor = new(0.84f, 0.90f, 1.00f);
+
+    private bool _hasAppliedSkyAndSun;
 
     private bool _waterWeatherWasInactive = true;
     private int _lastWaterAtmoRevision = -1;
@@ -189,6 +215,9 @@ public sealed partial class TerrainWorld : Node3D
 
     /// <summary>False when <c>--no-ground-detail</c> asks for the legacy value-noise ground detail.</summary>
     public bool EnableGroundDetail { get; set; } = true;
+
+    /// <summary>False when <c>--no-rock-shader</c> uses the lowland shader on all terrain chunks and rings.</summary>
+    public bool EnableRockShader { get; set; } = true;
 
     private static readonly string[] GroundDetailSliceNames =
     [
@@ -1311,7 +1340,7 @@ public sealed partial class TerrainWorld : Node3D
             return;
         float fx = (float)(_focus.X - (_renderOrigin?.East ?? 0.0));
         float fz = (float)(_focus.Z + (_renderOrigin?.North ?? 0.0));
-        SetTerrainParameter("terrain_focus", new Vector2(fx, fz));
+        SetTerrainParameter(ParamTerrainFocus, new Vector2(fx, fz));
     }
 
     private double SampleNearLevel(double east, double north, int stepMeters, out Vector3 normalGodot)
@@ -2034,7 +2063,9 @@ public sealed partial class TerrainWorld : Node3D
 
     private (ShaderMaterial Rock, ShaderMaterial Lowland) CreateMaterials(ITerrainSource map, string directory)
     {
-        var rockShader = GD.Load<Shader>("res://assets/shaders/terrain.gdshader");
+        var rockShader = GD.Load<Shader>(EnableRockShader
+            ? "res://assets/shaders/terrain.gdshader"
+            : "res://assets/shaders/terrain_lowland.gdshader");
         var lowlandShader = GD.Load<Shader>("res://assets/shaders/terrain_lowland.gdshader");
         var rockMaterial = new ShaderMaterial { Shader = rockShader };
         var lowlandMaterial = new ShaderMaterial { Shader = lowlandShader };
@@ -2278,13 +2309,13 @@ public sealed partial class TerrainWorld : Node3D
 
     private void ApplyWaterEnvironment(ShaderMaterial material)
     {
-        material.SetShaderParameter("lod_debug", _lodDebug == 1);
+        material.SetShaderParameter(ParamLodDebug, _lodDebug == 1);
         ApplyWaterLighting(material);
         double rad = _windFromDegrees * Math.PI / 180.0;
         // Meteorological "from" direction -> world XZ direction the air moves to.
-        material.SetShaderParameter("wind_dir", new Vector2(
+        material.SetShaderParameter(ParamWindDir, new Vector2(
             (float)-Math.Sin(rad), (float)Math.Cos(rad)));
-        material.SetShaderParameter("wind_speed", (float)_windSpeedMs);
+        material.SetShaderParameter(ParamWindSpeed, (float)_windSpeedMs);
     }
 
     private void ApplyWaterOrtho(ShaderMaterial material)
@@ -2343,7 +2374,7 @@ public sealed partial class TerrainWorld : Node3D
 
     private void ApplyRiverOrigin(ShaderMaterial material)
     {
-        material.SetShaderParameter("river_render_origin", new Vector2(
+        material.SetShaderParameter(ParamRiverRenderOrigin, new Vector2(
             (float)(_renderOrigin?.East ?? 0), (float)-(_renderOrigin?.North ?? 0)));
     }
 
@@ -2358,17 +2389,40 @@ public sealed partial class TerrainWorld : Node3D
         Color? fogLightColor = null, float lowSunWeight = 0.0f, float fogSkyAffect = 0.30f,
         float overcastWeight = 0.0f)
     {
-        _sunDirection = sunDirection.Normalized();
+        Vector3 nextDir = sunDirection.Normalized();
+        Color nextSolarHorizon = skySolarHorizon ?? skyHorizon;
+        Color nextAntiSolarHorizon = skyAntiSolarHorizon ?? skyHorizon;
+        Color nextFogLightColor = fogLightColor ?? skyHorizon;
+        float nextFogSkyAffect = Globe?.ShowHorizon == true ? 0.0f : fogSkyAffect;
+
+        if (_hasAppliedSkyAndSun
+            && (_sunDirection - nextDir).LengthSquared() < 1e-7f
+            && ColorApproxEqual(_sunColour, sunColour)
+            && MathF.Abs(_sunEnergy - sunEnergy) < 1e-4f
+            && ColorApproxEqual(_skyTop, skyTop)
+            && ColorApproxEqual(_skyHorizon, skyHorizon)
+            && ColorApproxEqual(_skySolarHorizon, nextSolarHorizon)
+            && ColorApproxEqual(_skyAntiSolarHorizon, nextAntiSolarHorizon)
+            && ColorApproxEqual(_fogLightColor, nextFogLightColor)
+            && MathF.Abs(_lowSunWeight - lowSunWeight) < 1e-4f
+            && MathF.Abs(_fogSkyAffect - nextFogSkyAffect) < 1e-4f
+            && MathF.Abs(_overcastWeight - overcastWeight) < 1e-4f)
+        {
+            return;
+        }
+
+        _hasAppliedSkyAndSun = true;
+        _sunDirection = nextDir;
         _sunColour = sunColour;
         _sunEnergy = sunEnergy;
         _skyTop = skyTop;
         _skyHorizon = skyHorizon;
-        _skySolarHorizon = skySolarHorizon ?? skyHorizon;
-        _skyAntiSolarHorizon = skyAntiSolarHorizon ?? skyHorizon;
-        _fogLightColor = fogLightColor ?? skyHorizon;
+        _skySolarHorizon = nextSolarHorizon;
+        _skyAntiSolarHorizon = nextAntiSolarHorizon;
+        _fogLightColor = nextFogLightColor;
         _lowSunWeight = lowSunWeight;
         _overcastWeight = overcastWeight;
-        _fogSkyAffect = Globe?.ShowHorizon == true ? 0.0f : fogSkyAffect;
+        _fogSkyAffect = nextFogSkyAffect;
         if (_riverMaterial is not null)
             ApplyWaterEnvironment(_riverMaterial);
         if (_farWater is not null)
@@ -2380,6 +2434,12 @@ public sealed partial class TerrainWorld : Node3D
             ApplyWaterEnvironment(_seaMaterial);
         UpdateWaterNightAndWeather();
     }
+
+    private static bool ColorApproxEqual(Color a, Color b) =>
+        MathF.Abs(a.R - b.R) < 1e-4f
+        && MathF.Abs(a.G - b.G) < 1e-4f
+        && MathF.Abs(a.B - b.B) < 1e-4f
+        && MathF.Abs(a.A - b.A) < 1e-4f;
 
     /// <summary>Synchronizes live depth-fog uniforms on the curved sea shader with <see cref="ViewRangeController"/>.</summary>
     public void SetSeaFogParameters(
@@ -2445,38 +2505,38 @@ public sealed partial class TerrainWorld : Node3D
 
     private void ApplySeaVolumetricCloudUniforms(ShaderMaterial material)
     {
-        material.SetShaderParameter("cloud_vol_enabled", _volumetricCloudActive ? 1.0f : 0.0f);
+        material.SetShaderParameter(ParamCloudVolEnabled, _volumetricCloudActive ? 1.0f : 0.0f);
         if (_volumetricCloudActive && _volumetricCloudTex is not null)
         {
-            material.SetShaderParameter("cloud_vol_tex", _volumetricCloudTex);
+            material.SetShaderParameter(ParamCloudVolTex, _volumetricCloudTex);
         }
     }
 
     private void ApplySeaFogUniforms(ShaderMaterial material)
     {
-        material.SetShaderParameter("fog_begin", _fogBegin);
-        material.SetShaderParameter("fog_end", _fogEnd);
-        material.SetShaderParameter("fog_curve", _fogCurve);
-        material.SetShaderParameter("fog_density", _fogDensity);
-        material.SetShaderParameter("fog_sky_affect", _fogSkyAffect);
-        material.SetShaderParameter("fog_aerial_perspective", _fogAerialPerspective);
+        material.SetShaderParameter(ParamFogBegin, _fogBegin);
+        material.SetShaderParameter(ParamFogEnd, _fogEnd);
+        material.SetShaderParameter(ParamFogCurve, _fogCurve);
+        material.SetShaderParameter(ParamFogDensity, _fogDensity);
+        material.SetShaderParameter(ParamFogSkyAffect, _fogSkyAffect);
+        material.SetShaderParameter(ParamFogAerialPerspective, _fogAerialPerspective);
     }
 
     private void ApplyWaterLighting(ShaderMaterial material)
     {
-        material.SetShaderParameter("sun_direction", _sunDirection);
-        material.SetShaderParameter("sun_color", _sunColour);
-        material.SetShaderParameter("sun_energy", _sunEnergy);
-        material.SetShaderParameter("sky_top", _skyTop);
-        material.SetShaderParameter("sky_horizon", _skyHorizon);
+        material.SetShaderParameter(ParamSunDirection, _sunDirection);
+        material.SetShaderParameter(ParamSunColor, _sunColour);
+        material.SetShaderParameter(ParamSunEnergy, _sunEnergy);
+        material.SetShaderParameter(ParamSkyTop, _skyTop);
+        material.SetShaderParameter(ParamSkyHorizon, _skyHorizon);
         if (material == _seaMaterial)
         {
-            material.SetShaderParameter("sky_solar_horizon", _skySolarHorizon);
-            material.SetShaderParameter("sky_antisolar_horizon", _skyAntiSolarHorizon);
-            material.SetShaderParameter("fog_light_color", _fogLightColor);
-            material.SetShaderParameter("low_sun_weight", _lowSunWeight);
-            material.SetShaderParameter("overcast_weight", _overcastWeight);
-            material.SetShaderParameter("globe_outer_m", (float)_outerViewMeters);
+            material.SetShaderParameter(ParamSkySolarHorizon, _skySolarHorizon);
+            material.SetShaderParameter(ParamSkyAntiSolarHorizon, _skyAntiSolarHorizon);
+            material.SetShaderParameter(ParamFogLightColor, _fogLightColor);
+            material.SetShaderParameter(ParamLowSunWeight, _lowSunWeight);
+            material.SetShaderParameter(ParamOvercastWeight, _overcastWeight);
+            material.SetShaderParameter(ParamGlobeOuterM, (float)_outerViewMeters);
             ApplySeaFogUniforms(material);
         }
     }
