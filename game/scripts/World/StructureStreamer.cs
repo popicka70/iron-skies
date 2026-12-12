@@ -60,7 +60,7 @@ public sealed partial class StructureStreamer : Node3D
     public static bool LodReference { get; set; }
     private const double BlockLoadRadius = 22500.0;
     private const double UnloadHysteresis = 1500.0;
-    private const double ShadowRadius = 1700.0;
+    private const double ShadowRadius = 1000.0;
     private const double LandmarkBuildRadius = 12000.0;
     private const double LandmarkShadowRadius = 3000.0;
     private const float LandmarkNearFadeStart = 2500.0f;
@@ -78,12 +78,13 @@ public sealed partial class StructureStreamer : Node3D
     private const int MaxVerticesPerUpload = 9_600;   // multiple of 6 (whole quads)
     // One mesh instance (and surface) per cell and category; only a category
     // larger than this is split, so the instance count stays far below the old
-    // one-per-upload-chunk scheme (spec 0009, geometry-instance headroom). The
-    // cap bounds the zero-filled surface one frame hands to MeshAddSurface:
-    // 65,535 vertices cost 1.8-2.3 ms in one step (AABB scan plus copy), 48,000
-    // 0.8-0.9 ms for the copy with the scan in its own step, while the extra
-    // surfaces keep structGeoms under 650.
-    private const int MaxVerticesPerSurface = 48_000;   // multiple of 6 (whole quads)
+    // one-per-upload-chunk scheme (spec 0009, geometry-instance headroom). Spec 0031
+    // doubles the surface cap from 48,000 to 96,000 to halve multi-surface draw splits
+    // in dense cities while keeping MaxVerticesPerUpload at 9,600 for smooth uploads.
+    private const int MaxVerticesPerSurface = 96_000;   // multiple of 6 (whole quads)
+    private const int SmallScratchPoolThreshold = 65_536;
+    private const int MaxPooledScratchLists = 16;
+    private const int MaxPooledNetMeshes = 16;
     // Reused encode/zero-fill buffers. The surface and region API takes byte[]
     // and copies it synchronously, so the arrays can be recycled instead of
     // allocating 0.5-1.5 MB of large-object-heap garbage per commit (the main
@@ -111,7 +112,57 @@ public sealed partial class StructureStreamer : Node3D
         BlockNetwork,
     }
 
-    private readonly record struct TrackedGeometry(GeometryInstance3D Instance, VisibilityGroup Group);
+    private readonly record struct TrackedGeometry(
+        GeometryInstance3D Instance,
+        VisibilityGroup Group,
+        float RangeSizeMeters,
+        float BeginHalfDiagMeters);
+
+    private sealed class BoundedPool<T> where T : class
+    {
+        private readonly ConcurrentBag<T> _bag = new();
+        private int _count;
+        private readonly int _maxCount;
+
+        public BoundedPool(int maxCount) => _maxCount = maxCount;
+
+        public bool TryRent(out T? item)
+        {
+            if (_bag.TryTake(out item))
+            {
+                Interlocked.Decrement(ref _count);
+                return true;
+            }
+
+            item = null;
+            return false;
+        }
+
+        public void Return(T item)
+        {
+            if (Volatile.Read(ref _count) >= _maxCount)
+            {
+                return;
+            }
+
+            if (Interlocked.Increment(ref _count) <= _maxCount)
+            {
+                _bag.Add(item);
+            }
+            else
+            {
+                Interlocked.Decrement(ref _count);
+            }
+        }
+
+        public void Clear()
+        {
+            while (_bag.TryTake(out _))
+            {
+                Interlocked.Decrement(ref _count);
+            }
+        }
+    }
 
     private sealed class Manifest
     {
@@ -448,6 +499,7 @@ public sealed partial class StructureStreamer : Node3D
         public DamageOverlayLayer?[]? InitialOverlayLayers;
         public List<BlockTowerRef>? BlockTowers;
         public List<MeshInstance3D>? BlockMeshInstances;
+        public List<NetMesh>? QuadrantMeshes;
         public Vector4 CommitFade;
         public float CommitRangeEnd;
         public readonly List<TrackedGeometry> TrackedGeometries = new();
@@ -521,9 +573,9 @@ public sealed partial class StructureStreamer : Node3D
         public required int[] RoofCounts { get; init; }
         public required ResidentRecordRef[] RawRecords { get; init; }
         public required MeshInstance3D[] ExtrudedInstances { get; init; }
-        public required List<Vector2>? ExtrudedUv { get; init; }
-        public required List<Vector2>? ExtrudedUv2 { get; init; }
-        public required List<Color>? ExtrudedColors { get; init; }
+        public required List<Vector2>? ExtrudedUv { get; set; }
+        public required List<Vector2>? ExtrudedUv2 { get; set; }
+        public required List<Color>? ExtrudedColors { get; set; }
         public required ResidentExtrudedSlice[] ExtrudedSlices { get; init; }
         public StructureCellDamageIndex? DamageIndex;
         public readonly DamageOverlayLayer?[] Overlays = new DamageOverlayLayer?[4];
@@ -570,6 +622,18 @@ public sealed partial class StructureStreamer : Node3D
     private readonly Queue<Job> _jobs = new();
     private readonly BlockingCollection<Request> _requests = new();
     private readonly ConcurrentQueue<Decoded> _results = new();
+    private readonly BoundedPool<List<Vector3>> _smallVec3Pool = new(MaxPooledScratchLists);
+    private readonly BoundedPool<List<Vector3>> _largeVec3Pool = new(MaxPooledScratchLists);
+    private readonly BoundedPool<List<Vector2>> _smallVec2Pool = new(MaxPooledScratchLists);
+    private readonly BoundedPool<List<Vector2>> _largeVec2Pool = new(MaxPooledScratchLists);
+    private readonly BoundedPool<List<Color>> _smallColorPool = new(MaxPooledScratchLists);
+    private readonly BoundedPool<List<Color>> _largeColorPool = new(MaxPooledScratchLists);
+    private readonly BoundedPool<NetMesh> _smallNetMeshPool = new(MaxPooledNetMeshes);
+    private readonly BoundedPool<NetMesh> _largeNetMeshPool = new(MaxPooledNetMeshes);
+    private static readonly List<Vector3> EmptyVec3 = new(0);
+    private static readonly List<Vector2> EmptyVec2 = new(0);
+    private static readonly List<Color> EmptyColor = new(0);
+    private static readonly NetMesh EmptyNetMesh = new(0);
     private readonly Dictionary<string, PaletteSet> _palettes = new(StringComparer.Ordinal);
     private Thread? _worker;
     private ITerrainSource _map = null!;
@@ -1374,6 +1438,22 @@ public sealed partial class StructureStreamer : Node3D
         _pendingLandmarks.Clear();
         _requests.CompleteAdding();
         _worker?.Join(500);
+        while (_results.TryDequeue(out Decoded? pendingDecoded))
+        {
+            ReturnDecodedBuffers(pendingDecoded);
+        }
+        while (_jobs.Count > 0)
+        {
+            ReturnJobBuffers(_jobs.Dequeue(), retainExtrudedAttrs: false);
+        }
+        _smallVec3Pool.Clear();
+        _largeVec3Pool.Clear();
+        _smallVec2Pool.Clear();
+        _largeVec2Pool.Clear();
+        _smallColorPool.Clear();
+        _largeColorPool.Clear();
+        _smallNetMeshPool.Clear();
+        _largeNetMeshPool.Clear();
     }
 
     /// <summary>
@@ -1639,6 +1719,10 @@ public sealed partial class StructureStreamer : Node3D
                     {
                     }
                 }
+                else
+                {
+                    ReturnDecodedBuffers(decoded);
+                }
 
                 continue;
             }
@@ -1694,6 +1778,7 @@ public sealed partial class StructureStreamer : Node3D
             long key = Key(decoded.Request.Kind, decoded.Request.X, decoded.Request.Y);
             if (!_requested.TryGetValue(key, out int pending))
             {
+                ReturnDecodedBuffers(decoded);
                 continue;   // unloaded or superseded while decoding
             }
 
@@ -1710,6 +1795,10 @@ public sealed partial class StructureStreamer : Node3D
             if (job is not null)
             {
                 _jobs.Enqueue(job);
+            }
+            else
+            {
+                ReturnDecodedBuffers(decoded);
             }
         }
 
@@ -1901,8 +1990,30 @@ public sealed partial class StructureStreamer : Node3D
         {
             Resident resident = _resident[key];
             resident.TrackedGeometries.Clear();
-            resident.Batches?.Clear();
-            resident.Batches = null;
+            if (resident.Batches is not null)
+            {
+                for (int i = 0; i < resident.Batches.Count; i++)
+                {
+                    CellGeometryBatch batch = resident.Batches[i];
+                    if (batch.ExtrudedUv is not null)
+                    {
+                        ReturnVec2(batch.ExtrudedUv);
+                        batch.ExtrudedUv = null;
+                    }
+                    if (batch.ExtrudedUv2 is not null)
+                    {
+                        ReturnVec2(batch.ExtrudedUv2);
+                        batch.ExtrudedUv2 = null;
+                    }
+                    if (batch.ExtrudedColors is not null)
+                    {
+                        ReturnColor(batch.ExtrudedColors);
+                        batch.ExtrudedColors = null;
+                    }
+                }
+                resident.Batches.Clear();
+                resident.Batches = null;
+            }
             if (resident.BlockBatches is not null)
             {
                 foreach (BlockGeometryBatch bb in resident.BlockBatches)
@@ -2887,6 +2998,9 @@ public sealed partial class StructureStreamer : Node3D
         Transform3D modelFrame = root.Transform;
 
         const float midBegin = 1000.0f;
+        near.GIMode = GeometryInstance3D.GIModeEnum.Disabled;
+        mid.GIMode = GeometryInstance3D.GIModeEnum.Disabled;
+        far.GIMode = GeometryInstance3D.GIModeEnum.Disabled;
         ConfigureModelLod(near, 0, midBegin);
         ConfigureModelLod(mid, midBegin, LandmarkNearFadeEnd);
         ConfigureModelLod(far, LandmarkNearFadeEnd, LandmarkFarFadeEnd);
@@ -3041,6 +3155,7 @@ public sealed partial class StructureStreamer : Node3D
                 CullMode = BaseMaterial3D.CullModeEnum.Disabled,
             },
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            GIMode = GeometryInstance3D.GIModeEnum.Disabled,
             VisibilityRangeEnd = LandmarkFarRange,
             VisibilityRangeEndMargin = 200.0f,
         };
@@ -3169,6 +3284,7 @@ public sealed partial class StructureStreamer : Node3D
             Position = new Vector3(0.0f, -5000.0f, 0.0f),
             ExtraCullMargin = 1_000_000.0f,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
+            GIMode = GeometryInstance3D.GIModeEnum.Disabled,
         };
         AddChild(_landmarkPrewarmMesh);
         _landmarkPrewarmFramesLeft = 2;
@@ -3303,6 +3419,7 @@ public sealed partial class StructureStreamer : Node3D
             CastShadow = shadows
                 ? GeometryInstance3D.ShadowCastingSetting.On
                 : GeometryInstance3D.ShadowCastingSetting.Off,
+            GIMode = GeometryInstance3D.GIModeEnum.Disabled,
             VisibilityRangeBegin = rangeBegin,
             VisibilityRangeEnd = rangeEnd,
             VisibilityRangeEndMargin = 200.0f,
@@ -3490,6 +3607,12 @@ public sealed partial class StructureStreamer : Node3D
     private Decoded Decode(Request request)
     {
         long started = MeasureCells ? Stopwatch.GetTimestamp() : 0;
+        List<Vector3>? vertices = null;
+        List<Vector2>? uv = null;
+        List<Vector2>? uv2 = null;
+        List<Color>? colors = null;
+        NetMesh? roads = null;
+        NetMesh? bridges = null;
         try
         {
             StructureCell.Data data = StructureCell.Decode(ReadFileBytes(request.Path));
@@ -3541,6 +3664,12 @@ public sealed partial class StructureStreamer : Node3D
             RoadsideExclusionIndex? roadsideCell = request.Kind == Kind.Cell
                 ? RoadsideAvenuePlanner.BuildCellExclusion(request.X, request.Y, _cellSize, data)
                 : null;
+            vertices = RentVec3(baked);
+            uv = RentVec2(baked);
+            uv2 = RentVec2(baked);
+            colors = RentColor(baked);
+            roads = RentNetMesh(roadVerts);
+            bridges = RentNetMesh(bridgeVerts);
             return new Decoded
             {
                 Request = request,
@@ -3548,12 +3677,12 @@ public sealed partial class StructureStreamer : Node3D
                 RoofStart = start,
                 RoofCount = count,
                 Buffers = buffers,
-                Vertices = new List<Vector3>(baked),
-                Uv = new List<Vector2>(baked),
-                Uv2 = new List<Vector2>(baked),
-                Colors = new List<Color>(baked),
-                Roads = new NetMesh(roadVerts),
-                Bridges = new NetMesh(bridgeVerts),
+                Vertices = vertices,
+                Uv = uv,
+                Uv2 = uv2,
+                Colors = colors,
+                Roads = roads,
+                Bridges = bridges,
                 RoadsideBlock = roadsideBlock,
                 RoadsideCell = roadsideCell,
                 Polish = polish,
@@ -3562,6 +3691,12 @@ public sealed partial class StructureStreamer : Node3D
         }
         catch (Exception error)
         {
+            if (vertices is not null) ReturnVec3(vertices);
+            if (uv is not null) ReturnVec2(uv);
+            if (uv2 is not null) ReturnVec2(uv2);
+            if (colors is not null) ReturnColor(colors);
+            if (roads is not null) ReturnNetMesh(roads);
+            if (bridges is not null) ReturnNetMesh(bridges);
             return new Decoded { Request = request, Error = error.Message };
         }
     }
@@ -3708,7 +3843,7 @@ public sealed partial class StructureStreamer : Node3D
                 : null,
             InitialOverlayLayers = initHasDamage ? new DamageOverlayLayer?[4] : null,
             BlockTowers = trackBlock ? new List<BlockTowerRef>() : null,
-            BlockMeshInstances = trackBlock ? new List<MeshInstance3D>(2) : null,
+            BlockMeshInstances = trackBlock ? new List<MeshInstance3D>(4) : null,
         };
     }
 
@@ -4211,7 +4346,7 @@ public sealed partial class StructureStreamer : Node3D
             block ? EffectiveFarFadeEnd : EffectiveNearFadeEnd, size, agl);
         float networkRangeEnd = StructureStreamingMath.ComputeVisibilityRangeEnd(
             block ? EffectiveFarFadeEnd : EffectiveNetworkNearFadeEnd, size, agl);
-        float blockRangeBegin = block ? Math.Max(EffectiveNearFadeStart - size * 0.75f, 0.0f) : 0.0f;
+        float roofBeginHalfDiag = block ? size * 0.75f : 0.0f;
         VisibilityGroup buildingGroup = block ? VisibilityGroup.BlockBuilding : VisibilityGroup.CellBuilding;
         VisibilityGroup networkGroup = block ? VisibilityGroup.BlockNetwork : VisibilityGroup.CellNetwork;
         job.CommitFade = fade;
@@ -4243,12 +4378,13 @@ public sealed partial class StructureStreamer : Node3D
                     Multimesh = multiMesh,
                     MaterialOverride = palette.InstancedMaterial,
                     CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                    GIMode = GeometryInstance3D.GIModeEnum.Disabled,
                     VisibilityRangeEnd = rangeEnd,
                     VisibilityRangeEndMargin = 200.0f,
                 };
                 instance.SetInstanceShaderParameter("fade", fade);
                 node.AddChild(instance);
-                job.TrackedGeometries.Add(new TrackedGeometry(instance, buildingGroup));
+                job.TrackedGeometries.Add(new TrackedGeometry(instance, buildingGroup, size, roofBeginHalfDiag));
                 if (job.RoofInstances is not null)
                 {
                     job.RoofInstances[r] = instance;
@@ -4275,7 +4411,7 @@ public sealed partial class StructureStreamer : Node3D
                 {
                     int cap = NextOverlayCapacity(items.Count);
                     var layer = CreateOverlayLayer(node, kind, cap, palette, fade, rangeEnd, shadows: false);
-                    job.TrackedGeometries.Add(new TrackedGeometry(layer.Instance, VisibilityGroup.CellBuilding));
+                    job.TrackedGeometries.Add(new TrackedGeometry(layer.Instance, VisibilityGroup.CellBuilding, size, 0.0f));
                     layer.Count = items.Count;
                     for (int i = 0; i < items.Count; i++)
                     {
@@ -4294,17 +4430,168 @@ public sealed partial class StructureStreamer : Node3D
             }
         }
 
-        QueueMeshUploads(job, job.Vertices, job.Uv, job.Uv2, job.Colors,
-            block ? "Blocks" : "Extruded", palette.BakedMaterial, fade, false,
-            blockRangeBegin, rangeEnd, false, buildingGroup,
-            block ? Globe?.UnitAt(centreEast, centreNorth) : null, centreEast, centreNorth);
-        var networkAnchor = Globe?.UnitAt(centreEast, centreNorth);
-        QueueMeshUploads(job, job.Roads.Vertices, job.Roads.Uv, job.Roads.Uv2, job.Roads.Colors,
-            "Network", _networkMaterial, networkFade, false, 0.0f, networkRangeEnd, true, networkGroup,
-            networkAnchor, centreEast, centreNorth);
+        GlobeGeodesy.Unit? networkAnchor = Globe?.UnitAt(centreEast, centreNorth);
+        if (block)
+        {
+            job.QuadrantMeshes ??= new List<NetMesh>(8);
+
+            if (job.Vertices.Count >= 3)
+            {
+                var blockQuads = new NetMesh?[4];
+                var blockMaxSide = new float[4];
+                var blockHalfDiag = new float[4];
+                PartitionQuadrants(job.Vertices, job.Uv, job.Uv2, job.Colors,
+                    blockQuads, blockMaxSide, blockHalfDiag);
+                ReturnJobBakedBuffers(job);
+                for (int q = 0; q < 4; q++)
+                {
+                    if (blockQuads[q] is not { } qMesh)
+                    {
+                        continue;
+                    }
+
+                    job.QuadrantMeshes.Add(qMesh);
+                    float quadRangeBegin = Math.Max(EffectiveNearFadeStart - blockHalfDiag[q], 0.0f);
+                    float quadRangeEnd = StructureStreamingMath.ComputeVisibilityRangeEnd(
+                        EffectiveFarFadeEnd, blockMaxSide[q], agl);
+                    QueueMeshUploads(job, qMesh.Vertices, qMesh.Uv, qMesh.Uv2, qMesh.Colors,
+                        $"Blocks_Q{q}", palette.BakedMaterial, fade, false,
+                        quadRangeBegin, quadRangeEnd, false, VisibilityGroup.BlockBuilding,
+                        networkAnchor, centreEast, centreNorth, blockMaxSide[q], blockHalfDiag[q]);
+                }
+            }
+
+            if (job.Roads.Count >= 3)
+            {
+                var roadQuads = new NetMesh?[4];
+                var roadMaxSide = new float[4];
+                var roadHalfDiag = new float[4];
+                PartitionQuadrants(job.Roads.Vertices, job.Roads.Uv, job.Roads.Uv2, job.Roads.Colors,
+                    roadQuads, roadMaxSide, roadHalfDiag);
+                ReturnNetMesh(job.Roads);
+                job.Roads = EmptyNetMesh;
+                for (int q = 0; q < 4; q++)
+                {
+                    if (roadQuads[q] is not { } qMesh)
+                    {
+                        continue;
+                    }
+
+                    job.QuadrantMeshes.Add(qMesh);
+                    float quadRangeEnd = StructureStreamingMath.ComputeVisibilityRangeEnd(
+                        EffectiveFarFadeEnd, roadMaxSide[q], agl);
+                    QueueMeshUploads(job, qMesh.Vertices, qMesh.Uv, qMesh.Uv2, qMesh.Colors,
+                        $"Network_Q{q}", _networkMaterial, networkFade, false,
+                        0.0f, quadRangeEnd, true, VisibilityGroup.BlockNetwork,
+                        networkAnchor, centreEast, centreNorth, roadMaxSide[q], 0.0f);
+                }
+            }
+        }
+        else
+        {
+            QueueMeshUploads(job, job.Vertices, job.Uv, job.Uv2, job.Colors,
+                "Extruded", palette.BakedMaterial, fade, false,
+                0.0f, rangeEnd, false, buildingGroup,
+                null, centreEast, centreNorth, size, 0.0f);
+            QueueMeshUploads(job, job.Roads.Vertices, job.Roads.Uv, job.Roads.Uv2, job.Roads.Colors,
+                "Network", _networkMaterial, networkFade, false, 0.0f, networkRangeEnd, true, networkGroup,
+                networkAnchor, centreEast, centreNorth, size, 0.0f);
+        }
+
         QueueMeshUploads(job, job.Bridges.Vertices, job.Bridges.Uv, job.Bridges.Uv2,
             job.Bridges.Colors, "Bridges", _networkMaterial, networkFade, true, 0.0f, networkRangeEnd,
-            true, networkGroup, networkAnchor, centreEast, centreNorth);
+            true, networkGroup, networkAnchor, centreEast, centreNorth, size, 0.0f);
+    }
+
+    private void PartitionQuadrants(
+        List<Vector3> srcVerts,
+        List<Vector2> srcUv,
+        List<Vector2> srcUv2,
+        List<Color> srcColors,
+        NetMesh?[] outMeshes,
+        float[] outMaxSide,
+        float[] outHalfDiag)
+    {
+        int count = srcVerts.Count;
+        if (count < 3)
+        {
+            return;
+        }
+
+        ReadOnlySpan<Vector3> vSpan = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(srcVerts);
+        ReadOnlySpan<Vector2> uvSpan = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(srcUv);
+        ReadOnlySpan<Vector2> uv2Span = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(srcUv2);
+        ReadOnlySpan<Color> cSpan = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(srcColors);
+
+        Span<int> qCounts = stackalloc int[4];
+        for (int i = 0; i + 2 < count; i += 3)
+        {
+            float cx = (vSpan[i].X + vSpan[i + 1].X + vSpan[i + 2].X) * (1.0f / 3.0f);
+            float cz = (vSpan[i].Z + vSpan[i + 1].Z + vSpan[i + 2].Z) * (1.0f / 3.0f);
+            qCounts[(cx >= 0.0f ? 1 : 0) | (cz >= 0.0f ? 2 : 0)] += 3;
+        }
+
+        Span<float> minX = stackalloc float[4];
+        Span<float> maxX = stackalloc float[4];
+        Span<float> minZ = stackalloc float[4];
+        Span<float> maxZ = stackalloc float[4];
+        for (int q = 0; q < 4; q++)
+        {
+            if (qCounts[q] > 0)
+            {
+                outMeshes[q] = RentNetMesh(qCounts[q]);
+                minX[q] = float.MaxValue;
+                maxX[q] = float.MinValue;
+                minZ[q] = float.MaxValue;
+                maxZ[q] = float.MinValue;
+            }
+        }
+
+        for (int i = 0; i + 2 < count; i += 3)
+        {
+            Vector3 v0 = vSpan[i];
+            Vector3 v1 = vSpan[i + 1];
+            Vector3 v2 = vSpan[i + 2];
+            float cx = (v0.X + v1.X + v2.X) * (1.0f / 3.0f);
+            float cz = (v0.Z + v1.Z + v2.Z) * (1.0f / 3.0f);
+            int q = (cx >= 0.0f ? 1 : 0) | (cz >= 0.0f ? 2 : 0);
+            NetMesh dst = outMeshes[q]!;
+
+            dst.Vertices.Add(v0);
+            dst.Vertices.Add(v1);
+            dst.Vertices.Add(v2);
+            dst.Uv.Add(uvSpan[i]);
+            dst.Uv.Add(uvSpan[i + 1]);
+            dst.Uv.Add(uvSpan[i + 2]);
+            dst.Uv2.Add(uv2Span[i]);
+            dst.Uv2.Add(uv2Span[i + 1]);
+            dst.Uv2.Add(uv2Span[i + 2]);
+            dst.Colors.Add(cSpan[i]);
+            dst.Colors.Add(cSpan[i + 1]);
+            dst.Colors.Add(cSpan[i + 2]);
+
+            float triMinX = MathF.Min(v0.X, MathF.Min(v1.X, v2.X));
+            float triMaxX = MathF.Max(v0.X, MathF.Max(v1.X, v2.X));
+            float triMinZ = MathF.Min(v0.Z, MathF.Min(v1.Z, v2.Z));
+            float triMaxZ = MathF.Max(v0.Z, MathF.Max(v1.Z, v2.Z));
+            if (triMinX < minX[q]) minX[q] = triMinX;
+            if (triMaxX > maxX[q]) maxX[q] = triMaxX;
+            if (triMinZ < minZ[q]) minZ[q] = triMinZ;
+            if (triMaxZ > maxZ[q]) maxZ[q] = triMaxZ;
+        }
+
+        for (int q = 0; q < 4; q++)
+        {
+            if (outMeshes[q] is null)
+            {
+                continue;
+            }
+
+            float spanX = MathF.Max(0.0f, maxX[q] - minX[q]);
+            float spanZ = MathF.Max(0.0f, maxZ[q] - minZ[q]);
+            outMaxSide[q] = MathF.Max(spanX, spanZ);
+            outHalfDiag[q] = 0.5f * MathF.Sqrt(spanX * spanX + spanZ * spanZ);
+        }
     }
 
     /// <summary>
@@ -4319,7 +4606,7 @@ public sealed partial class StructureStreamer : Node3D
     private void QueueMeshUploads(Job job, List<Vector3> vertices, List<Vector2> uv,
         List<Vector2> uv2, List<Color> colors, string name, Material material, Vector4 fade,
         bool shadows, float rangeBegin, float rangeEnd, bool network, VisibilityGroup visibilityGroup,
-        GlobeGeodesy.Unit? anchor, double east, double north)
+        GlobeGeodesy.Unit? anchor, double east, double north, float rangeSizeMeters, float beginHalfDiagMeters)
     {
         int surfaceIndex = 0;
         for (int surfaceStart = 0; surfaceStart < vertices.Count;
@@ -4392,6 +4679,7 @@ public sealed partial class StructureStreamer : Node3D
                     CastShadow = shadows
                         ? GeometryInstance3D.ShadowCastingSetting.On
                         : GeometryInstance3D.ShadowCastingSetting.Off,
+                    GIMode = GeometryInstance3D.GIModeEnum.Disabled,
                     VisibilityRangeBegin = rangeBegin,
                     VisibilityRangeEnd = rangeEnd,
                     VisibilityRangeEndMargin = 200.0f,
@@ -4405,7 +4693,8 @@ public sealed partial class StructureStreamer : Node3D
                 }
                 if (!network && job.Decoded.Request.Kind == Kind.Cell && job.ExtrudedInstances is not null)
                     job.ExtrudedInstances.Add(instance);
-                job.TrackedGeometries.Add(new TrackedGeometry(instance, visibilityGroup));
+                job.TrackedGeometries.Add(new TrackedGeometry(
+                    instance, visibilityGroup, rangeSizeMeters, beginHalfDiagMeters));
                 job.Node!.AddChild(instance);
             });
 
@@ -4736,6 +5025,205 @@ public sealed partial class StructureStreamer : Node3D
             {
                 EnqueueDirtyBlock(request.X, request.Y, job.Key);
             }
+        }
+
+        bool retainExtrudedAttrs = !block && job.RawRecords is not null && job.ExtrudedSlices is { Count: > 0 };
+        ReturnJobBuffers(job, retainExtrudedAttrs);
+    }
+
+    private List<Vector3> RentVec3(int capacity)
+    {
+        if (capacity <= 0)
+        {
+            return new List<Vector3>(0);
+        }
+
+        BoundedPool<List<Vector3>> pool = capacity <= SmallScratchPoolThreshold ? _smallVec3Pool : _largeVec3Pool;
+        if (pool.TryRent(out List<Vector3>? list) && list is not null)
+        {
+            if (list.Capacity < capacity)
+            {
+                list.Capacity = capacity;
+            }
+            return list;
+        }
+
+        return new List<Vector3>(capacity);
+    }
+
+    private void ReturnVec3(List<Vector3> list)
+    {
+        if (ReferenceEquals(list, EmptyVec3))
+        {
+            return;
+        }
+
+        int cap = list.Capacity;
+        list.Clear();
+        if (cap == 0)
+        {
+            return;
+        }
+
+        (cap <= SmallScratchPoolThreshold ? _smallVec3Pool : _largeVec3Pool).Return(list);
+    }
+
+    private List<Vector2> RentVec2(int capacity)
+    {
+        if (capacity <= 0)
+        {
+            return new List<Vector2>(0);
+        }
+
+        BoundedPool<List<Vector2>> pool = capacity <= SmallScratchPoolThreshold ? _smallVec2Pool : _largeVec2Pool;
+        if (pool.TryRent(out List<Vector2>? list) && list is not null)
+        {
+            if (list.Capacity < capacity)
+            {
+                list.Capacity = capacity;
+            }
+            return list;
+        }
+
+        return new List<Vector2>(capacity);
+    }
+
+    private void ReturnVec2(List<Vector2> list)
+    {
+        if (ReferenceEquals(list, EmptyVec2))
+        {
+            return;
+        }
+
+        int cap = list.Capacity;
+        list.Clear();
+        if (cap == 0)
+        {
+            return;
+        }
+
+        (cap <= SmallScratchPoolThreshold ? _smallVec2Pool : _largeVec2Pool).Return(list);
+    }
+
+    private List<Color> RentColor(int capacity)
+    {
+        if (capacity <= 0)
+        {
+            return new List<Color>(0);
+        }
+
+        BoundedPool<List<Color>> pool = capacity <= SmallScratchPoolThreshold ? _smallColorPool : _largeColorPool;
+        if (pool.TryRent(out List<Color>? list) && list is not null)
+        {
+            if (list.Capacity < capacity)
+            {
+                list.Capacity = capacity;
+            }
+            return list;
+        }
+
+        return new List<Color>(capacity);
+    }
+
+    private void ReturnColor(List<Color> list)
+    {
+        if (ReferenceEquals(list, EmptyColor))
+        {
+            return;
+        }
+
+        int cap = list.Capacity;
+        list.Clear();
+        if (cap == 0)
+        {
+            return;
+        }
+
+        (cap <= SmallScratchPoolThreshold ? _smallColorPool : _largeColorPool).Return(list);
+    }
+
+    private NetMesh RentNetMesh(int capacity)
+    {
+        if (capacity <= 0)
+        {
+            return new NetMesh(0);
+        }
+
+        BoundedPool<NetMesh> pool = capacity <= SmallScratchPoolThreshold ? _smallNetMeshPool : _largeNetMeshPool;
+        if (pool.TryRent(out NetMesh? mesh) && mesh is not null)
+        {
+            mesh.EnsureCapacity(capacity);
+            return mesh;
+        }
+
+        return new NetMesh(capacity);
+    }
+
+    private void ReturnNetMesh(NetMesh mesh)
+    {
+        if (ReferenceEquals(mesh, EmptyNetMesh))
+        {
+            return;
+        }
+
+        int cap = mesh.Vertices.Capacity;
+        mesh.Clear();
+        if (cap == 0)
+        {
+            return;
+        }
+
+        (cap <= SmallScratchPoolThreshold ? _smallNetMeshPool : _largeNetMeshPool).Return(mesh);
+    }
+
+    private void ReturnDecodedBuffers(Decoded decoded)
+    {
+        ReturnVec3(decoded.Vertices);
+        ReturnVec2(decoded.Uv);
+        ReturnVec2(decoded.Uv2);
+        ReturnColor(decoded.Colors);
+        ReturnNetMesh(decoded.Roads);
+        ReturnNetMesh(decoded.Bridges);
+    }
+
+    private void ReturnJobBakedBuffers(Job job)
+    {
+        ReturnVec3(job.Vertices);
+        ReturnVec2(job.Uv);
+        ReturnVec2(job.Uv2);
+        ReturnColor(job.Colors);
+        job.Vertices = EmptyVec3;
+        job.Uv = EmptyVec2;
+        job.Uv2 = EmptyVec2;
+        job.Colors = EmptyColor;
+    }
+
+    private void ReturnJobBuffers(Job job, bool retainExtrudedAttrs)
+    {
+        ReturnVec3(job.Vertices);
+        job.Vertices = EmptyVec3;
+        if (!retainExtrudedAttrs)
+        {
+            ReturnVec2(job.Uv);
+            ReturnVec2(job.Uv2);
+            ReturnColor(job.Colors);
+        }
+        job.Uv = EmptyVec2;
+        job.Uv2 = EmptyVec2;
+        job.Colors = EmptyColor;
+
+        ReturnNetMesh(job.Roads);
+        job.Roads = EmptyNetMesh;
+        ReturnNetMesh(job.Bridges);
+        job.Bridges = EmptyNetMesh;
+
+        if (job.QuadrantMeshes is { } quads)
+        {
+            for (int i = 0; i < quads.Count; i++)
+            {
+                ReturnNetMesh(quads[i]);
+            }
+            quads.Clear();
         }
     }
 
@@ -5606,7 +6094,8 @@ public sealed partial class StructureStreamer : Node3D
             batch.RangeEnd = cellRangeEnd;
             layer = CreateOverlayLayer(
                 resident.Node, kind, initialCap, batch.Palette, cellFade, cellRangeEnd, resident.Shadows);
-            resident.TrackedGeometries.Add(new TrackedGeometry(layer.Instance, VisibilityGroup.CellBuilding));
+            resident.TrackedGeometries.Add(new TrackedGeometry(
+                layer.Instance, VisibilityGroup.CellBuilding, (float)_cellSize, 0.0f));
             batch.Overlays[(int)kind] = layer;
             resident.GeometryInstances++;
             ResidentGeometryInstances++;
@@ -5722,6 +6211,7 @@ public sealed partial class StructureStreamer : Node3D
             CastShadow = shadows
                 ? GeometryInstance3D.ShadowCastingSetting.On
                 : GeometryInstance3D.ShadowCastingSetting.Off,
+            GIMode = GeometryInstance3D.GIModeEnum.Disabled,
             VisibilityRangeEnd = rangeEnd,
             VisibilityRangeEndMargin = 200.0f,
         };
@@ -6208,13 +6698,19 @@ public sealed partial class StructureStreamer : Node3D
         Vector4 cellNetworkFade = CurrentNetworkFade(block: false);
         Vector4 blockBuildingFade = CurrentBuildingFade(block: true);
         Vector4 blockNetworkFade = CurrentNetworkFade(block: true);
-        float blockRangeBegin = Math.Max(EffectiveNearFadeStart - blockSize * 0.75f, 0.0f);
 
         foreach (Resident resident in _resident.Values)
         {
             ApplyVisibilityToGeometries(
                 resident.TrackedGeometries,
                 updateFadeAndBegin,
+                _currentAgl,
+                EffectiveNearFadeStart,
+                EffectiveNearFadeEnd,
+                EffectiveNetworkNearFadeEnd,
+                EffectiveFarFadeEnd,
+                cellSize,
+                blockSize,
                 cellBuildingEnd,
                 cellNetworkEnd,
                 blockBuildingEnd,
@@ -6222,8 +6718,7 @@ public sealed partial class StructureStreamer : Node3D
                 cellBuildingFade,
                 cellNetworkFade,
                 blockBuildingFade,
-                blockNetworkFade,
-                blockRangeBegin);
+                blockNetworkFade);
 
             if (resident.Batches is { } batches)
             {
@@ -6246,6 +6741,13 @@ public sealed partial class StructureStreamer : Node3D
         ApplyVisibilityToGeometries(
             geometries,
             updateFadeAndBegin,
+            _currentAgl,
+            EffectiveNearFadeStart,
+            EffectiveNearFadeEnd,
+            EffectiveNetworkNearFadeEnd,
+            EffectiveFarFadeEnd,
+            cellSize,
+            blockSize,
             StructureStreamingMath.ComputeVisibilityRangeEnd(EffectiveNearFadeEnd, cellSize, _currentAgl),
             StructureStreamingMath.ComputeVisibilityRangeEnd(EffectiveNetworkNearFadeEnd, cellSize, _currentAgl),
             StructureStreamingMath.ComputeVisibilityRangeEnd(EffectiveFarFadeEnd, blockSize, _currentAgl),
@@ -6253,13 +6755,19 @@ public sealed partial class StructureStreamer : Node3D
             CurrentBuildingFade(block: false),
             CurrentNetworkFade(block: false),
             CurrentBuildingFade(block: true),
-            CurrentNetworkFade(block: true),
-            Math.Max(EffectiveNearFadeStart - blockSize * 0.75f, 0.0f));
+            CurrentNetworkFade(block: true));
     }
 
     private static void ApplyVisibilityToGeometries(
         List<TrackedGeometry> geometries,
         bool updateFadeAndBegin,
+        float agl,
+        float nearFadeStart,
+        float nearFadeEnd,
+        float networkNearFadeEnd,
+        float farFadeEnd,
+        float cellSize,
+        float blockSize,
         float cellBuildingEnd,
         float cellNetworkEnd,
         float blockBuildingEnd,
@@ -6267,8 +6775,7 @@ public sealed partial class StructureStreamer : Node3D
         Vector4 cellBuildingFade,
         Vector4 cellNetworkFade,
         Vector4 blockBuildingFade,
-        Vector4 blockNetworkFade,
-        float blockRangeBegin)
+        Vector4 blockNetworkFade)
     {
         for (int i = 0; i < geometries.Count; i++)
         {
@@ -6281,29 +6788,37 @@ public sealed partial class StructureStreamer : Node3D
             switch (tg.Group)
             {
                 case VisibilityGroup.CellBuilding:
-                    tg.Instance.VisibilityRangeEnd = cellBuildingEnd;
+                    tg.Instance.VisibilityRangeEnd = tg.RangeSizeMeters == cellSize
+                        ? cellBuildingEnd
+                        : StructureStreamingMath.ComputeVisibilityRangeEnd(nearFadeEnd, tg.RangeSizeMeters, agl);
                     if (updateFadeAndBegin)
                     {
                         tg.Instance.SetInstanceShaderParameter("fade", cellBuildingFade);
                     }
                     break;
                 case VisibilityGroup.CellNetwork:
-                    tg.Instance.VisibilityRangeEnd = cellNetworkEnd;
+                    tg.Instance.VisibilityRangeEnd = tg.RangeSizeMeters == cellSize
+                        ? cellNetworkEnd
+                        : StructureStreamingMath.ComputeVisibilityRangeEnd(networkNearFadeEnd, tg.RangeSizeMeters, agl);
                     if (updateFadeAndBegin)
                     {
                         tg.Instance.SetInstanceShaderParameter("fade", cellNetworkFade);
                     }
                     break;
                 case VisibilityGroup.BlockBuilding:
-                    tg.Instance.VisibilityRangeEnd = blockBuildingEnd;
+                    tg.Instance.VisibilityRangeEnd = tg.RangeSizeMeters == blockSize
+                        ? blockBuildingEnd
+                        : StructureStreamingMath.ComputeVisibilityRangeEnd(farFadeEnd, tg.RangeSizeMeters, agl);
                     if (updateFadeAndBegin)
                     {
-                        tg.Instance.VisibilityRangeBegin = blockRangeBegin;
+                        tg.Instance.VisibilityRangeBegin = Math.Max(nearFadeStart - tg.BeginHalfDiagMeters, 0.0f);
                         tg.Instance.SetInstanceShaderParameter("fade", blockBuildingFade);
                     }
                     break;
                 case VisibilityGroup.BlockNetwork:
-                    tg.Instance.VisibilityRangeEnd = blockNetworkEnd;
+                    tg.Instance.VisibilityRangeEnd = tg.RangeSizeMeters == blockSize
+                        ? blockNetworkEnd
+                        : StructureStreamingMath.ComputeVisibilityRangeEnd(farFadeEnd, tg.RangeSizeMeters, agl);
                     if (updateFadeAndBegin)
                     {
                         tg.Instance.SetInstanceShaderParameter("fade", blockNetworkFade);
