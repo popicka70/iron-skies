@@ -35,6 +35,7 @@ public sealed class GraphicsQualityModelTests
         Assert.InRange(p1.TerrainLodScale, GraphicsQualityModel.MinDetailScale, GraphicsQualityModel.MaxDetailScale);
         Assert.InRange(p1.VegetationDetailScale, GraphicsQualityModel.MinDetailScale, GraphicsQualityModel.MaxDetailScale);
         Assert.InRange(p1.CloudDetailScale, GraphicsQualityModel.MinDetailScale, GraphicsQualityModel.MaxDetailScale);
+        Assert.InRange(p1.StructureDetailScale, GraphicsQualityModel.MinDetailScale, GraphicsQualityModel.MaxDetailScale);
     }
 
     [Fact]
@@ -94,6 +95,10 @@ public sealed class GraphicsQualityModelTests
         Assert.True(low.CloudDetailScale < med.CloudDetailScale);
         Assert.True(med.CloudDetailScale < high.CloudDetailScale);
         Assert.True(high.CloudDetailScale < ultra.CloudDetailScale);
+        Assert.Equal(0.55, low.StructureDetailScale, 12);
+        Assert.Equal(0.75, med.StructureDetailScale, 12);
+        Assert.Equal(1.00, high.StructureDetailScale, 12);
+        Assert.Equal(1.00, ultra.StructureDetailScale, 12);
 
         // Anti-aliasing progression: Off -> FXAA -> MSAA 2x -> MSAA 4x.
         Assert.Equal(GraphicsAntiAliasingMode.Off, low.AntiAliasing);

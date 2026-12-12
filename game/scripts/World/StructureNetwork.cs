@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Godot;
 using IronSkies.FlightModel.World;
+using Sample = IronSkies.FlightModel.World.DrapedSample;
 
 namespace IronSkies.Game.World;
 
@@ -141,14 +142,6 @@ public static class StructureNetwork
             new((float)(east - CentreEast), (float)y, (float)-(north - CentreNorth));
     }
 
-    private struct Sample
-    {
-        public double East;
-        public double North;
-        public double Along;
-        public double Y;
-    }
-
     public static Color KindColour(StructureCell.LineKind kind) => kind switch
     {
         StructureCell.LineKind.Primary => new Color(0.33f, 0.32f, 0.30f, Road),
@@ -176,7 +169,7 @@ public static class StructureNetwork
 
     /// <summary>Adds one network line; returns the number of height samples taken.</summary>
     public static int AddLine(NetMesh roads, NetMesh bridges, StructureCell.Line line,
-        in Frame frame, ITerrainSource map)
+        in Frame frame, ITerrainSource map, bool isBlock = false)
     {
         if (line.Points.Length < 4)
         {
@@ -194,11 +187,16 @@ public static class StructureNetwork
         for (int i = 0; i < samples.Count; i++)
         {
             Sample s = samples[i];
-            s.Y = map.HeightAt(s.East, s.North) + lift;
-            samples[i] = s;
+            samples[i] = s with { Y = map.HeightAt(s.East, s.North) + lift };
         }
 
-        AddStrip(roads, samples, frame, line.Width * 0.5, KindColour(line.Kind));
+        List<Sample> simplified = StructureStreamingMath.SimplifyDrapedSamples(
+            samples,
+            isBlock ? StructureStreamingMath.BlockRoadMaxSpanMeters : StructureStreamingMath.CellRoadMaxSpanMeters,
+            StructureStreamingMath.RoadMaxHorizErrorMeters,
+            isBlock ? StructureStreamingMath.BlockRoadMaxVertErrorMeters : StructureStreamingMath.CellRoadMaxVertErrorMeters);
+
+        AddStrip(roads, simplified, frame, line.Width * 0.5, KindColour(line.Kind));
         return samples.Count;
     }
 
@@ -497,12 +495,11 @@ public static class StructureNetwork
             for (int k = samples.Count == 0 ? 0 : 1; k <= steps; k++)
             {
                 double t = (double)k / steps;
-                samples.Add(new Sample
-                {
-                    East = e0 + (e1 - e0) * t,
-                    North = n0 + (n1 - n0) * t,
-                    Along = along + length * t,
-                });
+                samples.Add(new Sample(
+                    e0 + (e1 - e0) * t,
+                    n0 + (n1 - n0) * t,
+                    along + length * t,
+                    0.0));
             }
 
             along += length;
@@ -594,8 +591,7 @@ public static class StructureNetwork
             double t = sample.Along / length;
             // If the coarse terrain pokes through the deck, hump it (a humpback
             // arch reads naturally) instead of lifting the abutments.
-            sample.Y = startY + (endY - startY) * t + raise * Math.Sin(Math.PI * t);
-            s[i] = sample;
+            s[i] = sample with { Y = startY + (endY - startY) * t + raise * Math.Sin(Math.PI * t) };
         }
 
         StructureCell.Bridge type = line.Bridge;
@@ -615,8 +611,7 @@ public static class StructureNetwork
         for (int i = 0; i < walkway.Count; i++)
         {
             Sample w = walkway[i];
-            w.Y -= 0.02;
-            walkway[i] = w;
+            walkway[i] = w with { Y = w.Y - 0.02 };
         }
 
         AddStrip(mesh, walkway, frame, half, masonry ? MasonryColour : PierColour);
@@ -683,13 +678,11 @@ public static class StructureNetwork
             {
                 double span = Math.Max(s[i + 1].Along - s[i].Along, 1e-6);
                 double t = Math.Clamp((along - s[i].Along) / span, 0.0, 1.0);
-                return new Sample
-                {
-                    East = s[i].East + (s[i + 1].East - s[i].East) * t,
-                    North = s[i].North + (s[i + 1].North - s[i].North) * t,
-                    Along = along,
-                    Y = s[i].Y + (s[i + 1].Y - s[i].Y) * t,
-                };
+                return new Sample(
+                    s[i].East + (s[i + 1].East - s[i].East) * t,
+                    s[i].North + (s[i + 1].North - s[i].North) * t,
+                    along,
+                    s[i].Y + (s[i + 1].Y - s[i].Y) * t);
             }
         }
 

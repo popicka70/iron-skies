@@ -24,7 +24,8 @@ internal static class GraphicsQualityApplier
         bool applyShadowDistance = true,
         bool applyVolumetricAndSdfgi = true,
         DirectionalLight3D? moon = null,
-        VolumetricAtmosphereState? volumetric = null)
+        VolumetricAtmosphereState? volumetric = null,
+        StructureStreamer? structures = null)
     {
         GraphicsQualityProfile profile = GraphicsQualityModel.ProfileFor(preset);
 
@@ -57,6 +58,9 @@ internal static class GraphicsQualityApplier
             profile.VegetationDetailScale,
             allowShadows: profile.Preset >= GraphicsQualityPreset.High);
         clouds?.SetQualityDetailScale(profile.CloudDetailScale);
+        structures?.SetQualityDetailScale(
+            profile.StructureDetailScale,
+            allowShadows: profile.Preset >= GraphicsQualityPreset.Medium);
 
         return profile;
     }
