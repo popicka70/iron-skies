@@ -44,6 +44,7 @@ run() {
   local log="$1" bandits="$2" wingmen="$3"
   timeout 120 "${runner[@]}" godot --path game scenes/Main.tscn -- \
     --air-start --bandits "$bandits" --wingmen "$wingmen" --telemetry \
+    --lock-cockpit-look \
     --screenshot /tmp/iron-skies-perf.png --screenshot-delay 10 \
     >"$log" 2>&1
 }

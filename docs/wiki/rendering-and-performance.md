@@ -36,7 +36,7 @@ Streaming, GPU Early-Z, shader material consolidation, and GC-elimination rules 
 ## Owner Feedback & Lessons Learned
 
 - **London/Prague sideways-look stutter diagnosis (specs 0029–0033):** Flying low over Prague/London looking 90° sideways initially produced severe periodic frame stalls and >14 ms GPU times caused by synchronous GLB landmark instantiation, main-thread `StructureObstacleField` prewarm at 2 km cells, LOH `61 MB` `ForestStreamer` gzip/raster allocations, un-culled building draw counts, and `High` SDFGI / oversize 5 km shadow cascades.
-- **Sideways-look benchmark discipline:** Always benchmark London on `High` (`1600x900`) in BOTH Chase Forward AND **Cockpit Sideways `90°`** (`--look-yaw -90` degrees, NOT radians!) over 25–60 s runs, measuring `render-gpu p50`, `frame p99`, draw calls, stalls, and GC pauses.
+- **Sideways-look benchmark discipline:** Always benchmark London and high-relief theatres on `High` (`1600x900` and `3840x2160`) in BOTH Chase Forward AND **Cockpit Sideways `90°` looking at the landscape** (`--look-yaw -1.5708 --look-pitch -0.18` radians, NOT degrees and never angled up at empty sky!) over 15–60 s runs, measuring `render-gpu p50`, `frame p99`, draw calls, stalls, and GC pauses. `--benchmark` automatically locks camera look against live HOTAS/OpenTrack/mouse input; capture and inspect a verification screenshot whenever setting up new benchmark routes to confirm landscape framing.
 - **CPU-side constant pre-linearization:** Pre-linearizing structure palette/material colours on CPU eliminated repeated pow/sRGB work inside hot fragment shaders (`structure_common.gdshaderinc`).
 
 ## Key Entry Points

@@ -342,7 +342,8 @@ public static class HotasInput
                 for (int i = 0; i < _padCount; i++)
                 {
                     int device = _padIndices[i];
-                    if (!IsDpadButtonBound(device, dpadButton)
+                    if (Input.IsJoyKnown(device)
+                        && !IsDpadButtonBound(device, dpadButton)
                         && Input.IsJoyButtonPressed(device, dpadButton))
                     {
                         pressed = true;
