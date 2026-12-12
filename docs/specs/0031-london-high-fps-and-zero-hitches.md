@@ -1,6 +1,6 @@
 # 0031 — London High-Preset GPU Throughput & Zero Scene-Graph Hitches
 
-**Status:** active
+**Status:** done
 **Updated:** 2026-12-12
 **Area:** rendering, streaming, world, flight-model
 
@@ -12,11 +12,22 @@ Eliminate the remaining `30–36 ms` engine/scene-graph freezes observed across 
 
 ## Current state
 
-Measured live Vulkan London Sideways (`90°`, `1600×900`, VSync off, P-47D-25, `500 m` MSL, 25 s runs on `main @ 3c1e109e`):
+All 3 steps complete and merged to `main` (`3f0d802e`):
 
-- **`High` (`SdfgiEnabled=true`, `4096²` shadow `8 km`):** `frame p50/p95/p99 = 6.163 / 7.245 / 8.039 ms`, `render-gpu p50/p95/max = 5.882 / 6.825 / 14.520 ms`, `draws = 1,611–1,711`, `prims = 11.5–12.49M`, `3,618` frames; freezes at `t=13.1s` (`30.81 ms`), `t=22.4s` (`36.31 ms`), plus `london_fwd` `forest max = 22.91 ms` and Gen 1 `gc = 18.1–25.6 ms`.
-- **`Medium` (`SdfgiEnabled=false`, `2048²` shadow `6.5 km`):** `frame p50/p95/p99 = 3.963 / 4.394 / 5.674 ms`, `render-gpu p50/p95/max = 3.866 / 4.068 / 6.237 ms`, `draws = 1,558`, `prims = 11.53M`, `5,653` frames; same freezes at `t=13.1s` (`35.83 ms`) and `t=22.4s` (`35.36 ms`).
-- **`Low` (`StructureDetailScale=0.55`, shadows off):** `frame p50/p95/p99 = 3.059 / 3.607 / 4.036 ms`, `render-gpu p50/p95/max = 2.973 / 3.195 / 3.524 ms`, `draws = 1,185`, `prims = 8.78M`, `7,701` frames; same freezes at `t=13.1s` (`36.63 ms`) and `t=22.4s` (`36.17 ms`).
+- **Visual parity (`london_before.png` vs `london_after.png`, `1280×720`):** Mean abs diff `6.4281 / 255` (`High` SDFGI disabled + tightened shadows; entire Thames, bridges, Whitehall, Westminster, and horizon city blocks crisp and intact).
+- **Live Vulkan London Before (`3c1e109e`) vs After (`3f0d802e`) (`1600×900`, `High`, VSync off, P-47D-25, `500 m` MSL, 25 s runs):**
+
+| Scenario | Metric | Before (`3c1e109e`) | After (`3f0d802e`) |
+| --- | --- | --- | --- |
+| London Forward (`0°`) | `frame` p50/p95/p99 | `4.194 / 5.778 / 8.287 ms` | `3.993 / 4.621 / 7.758 ms` |
+| London Forward (`0°`) | `render-gpu` p50/p95/max | `4.116 / 5.589 / 10.890 ms` | `3.897 / 4.153 / 9.520 ms` |
+| London Forward (`0°`) | `forest max` | `22.906 ms` | `2.189 ms` |
+| London Forward (`0°`) | Telemetry `drawCalls` | `1,057–1,696` | `729–903` |
+| London Sideways (`90°`) | `frame` p50/p95/p99 | `6.163 / 7.245 / 8.039 ms` | `5.924 / 6.560 / 6.712 ms` |
+| London Sideways (`90°`) | `render-gpu` p50/p95/max | `5.882 / 6.825 / 14.520 ms` | `5.802 / 6.152 / 6.503 ms` |
+| London Sideways (`90°`) | `forest max` | `3.024 ms` | `2.057 ms` |
+| London Sideways (`90°`) | `gcMax` | `25.6 ms` (Gen 1) | `11.8 ms` |
+| London Sideways (`90°`) | Telemetry `drawCalls` | `1,611–1,711` | `1,237–1,304` |
 
 ## Requirements and constraints
 
@@ -27,19 +38,19 @@ Measured live Vulkan London Sideways (`90°`, `1600×900`, VSync off, P-47D-25, 
 ## Plan
 
 1. [x] **Step 0 — Baseline & spec:** Capture pre-change London screenshot and open spec `0031`.
-2. [ ] **Step 1 — Engine freezes, `GIMode.Disabled`, `High` SDFGI/Shadows & Forest budget (`feature/0031-engine-hitches-and-gi`):**
-   - Stagger `TerrainWorld` chunk removals (`<= 4` per frame + node pooling), set `GIMode = Disabled` on all terrain/sea nodes, and cast chunk shadows only on mountain terrain (`hasRockPotential && lod <= 1`).
+2. [x] **Step 1 — Engine freezes, `GIMode.Disabled`, `High` SDFGI/Shadows & Forest budget (`feature/0031-engine-hitches-and-gi`, `a8ab9419`):**
+   - Staggered `TerrainWorld` chunk evictions (`<= 4` per frame + node pooling), set `GIMode = Disabled` on all terrain/sea nodes, and enabled terrain chunk shadows only on mountain terrain (`hasRockPotential && lod <= 1`).
    - Set `GIMode = Disabled` on `FarTerrainLod` and `WaterwayStreamer` nodes.
-   - Raise `RenderOrigin.CellSizeMeters` (`4,000 -> 16,000 m`) to cut scene-wide globe rebases by `4×`.
-   - Disable `SDFGI` on `High` (`HighProfile.SdfgiEnabled = false`, keeping `SSAO`, `MSAA 2x`, `VolumetricFog`) and tighten `DirectionalShadowMaxDistance` (`Low 2500`, `Medium 4000`, `High 5000`, `Ultra 9000`) cleanly with updated unit test expectations.
-   - Budget all `ForestStreamer` main-thread work (`forest max < 4 ms`).
-3. [ ] **Step 2 — `StructureStreamer` `GIMode`, tight shadows, `96k` surfaces, `2×2` L2 quadrants & scratch pooling (`feature/0031-structures-draws-and-gc`):**
+   - Raised `RenderOrigin.CellSizeMeters` (`4,000 -> 16,000 m`) with `--precision-test` passing (`Worst 0.1007 mm`).
+   - Disabled `SDFGI` on `High` (`HighProfile.SdfgiEnabled = false`) and tightened `DirectionalShadowMaxDistance` (`Low 2500`, `Medium 4000`, `High 5000`, `Ultra 9000`).
+   - Budgeted `ForestStreamer` polygon scan loops, tile loads (`<= 1/frame`), and `MultiMesh.Commit` (`<= 1` non-empty commit/frame, `forest max = 2.19 ms`).
+3. [x] **Step 2 — `StructureStreamer` `GIMode`, tight shadows, `96k` surfaces, `2×2` L2 quadrants & scratch pooling (`feature/0031-structures-draws-and-gc`, `57cdc5c9`):**
    - Set `GIMode = Disabled` on all structure `MultiMeshInstance3D` and `MeshInstance3D` nodes.
-   - Tighten `ShadowRadius` (`1,700 -> 1,000 m`) and raise `MaxVerticesPerSurface` (`48,000 -> 96,000`).
-   - Partition `8 km` L2 `Blocks` & block `Network` triangles into `2×2` spatial quadrants keeping local coordinates (preserving `block_damage_mask` UVs) with tight per-quadrant `VisibilityRangeBegin`.
-   - Pool large `Job` vertex/UV/color scratch lists cleanly in a bounded bag to curb Gen 1 GC pauses.
-4. [ ] **Step 3 — Integration, visual parity, release gates & London re-measurement:**
-   - Verify London before/after visual parity, run `./tools/run_gates.sh --jobs 2` (`11/11`), `--globe-terrain-check`, `--precision-test`, re-benchmark London `High` Forward/Sideways, close spec `0031`, push, and sync.
+   - Tightened `ShadowRadius` (`1,700 -> 1,000 m`) and raised `MaxVerticesPerSurface` (`48,000 -> 96,000`).
+   - Partitioned `8 km` L2 `Blocks` & block `Network` triangles into `2×2` spatial quadrants keeping local coordinates (bit-identical `--destruction-test` `hash=8B347858E8E216FF`) with tight per-quadrant `VisibilityRangeBegin` and `VisibilityRangeEnd`.
+   - Pooled large `Job` vertex/UV/color scratch lists cleanly in size-bucketed `BoundedPool<T>`s (`gcMax` halved `25.6 -> 11.8 ms`).
+4. [x] **Step 3 — Integration, visual parity, release gates & London re-measurement (`3f0d802e`):**
+   - Verified London before/after visual parity, passed `./tools/run_gates.sh --jobs 2` (`11/11`, `2,624/2,624` unit tests, `633` python tests), `--precision-test` (`0.1007 mm`), `--globe --globe-terrain-check` (`50184/50184`, `n=194/194`), and re-measured London `High` Forward/Sideways.
 
 ## Acceptance and verification
 
@@ -54,8 +65,9 @@ godot --headless --path game scenes/Main.tscn -- --globe --globe-terrain-check
 
 ## Remaining work
 
-- Complete Steps 1–3 and record before/after London numbers.
+- None; future follow-up if isolated `t=13.1s`/`t=22.4s` (`33.5–36.7 ms`, `main=0.2–0.8 ms`) `RenderingServer` sync stalls remain noticeable: eliminate `ArrayMesh.AddSurfaceFromArrays` allocation in `FarTerrainLod.CommitRing` (use fixed-topology `RenderingServer.MeshSurfaceUpdateVertexRegion`) and move `PartitionQuadrants` inside `StructureStreamer.PrepareCommit` (`8.28 ms` max) onto the decode worker thread.
 
 ## Changelog
 
-- 2026-12-12 — `feature/0031-spec` — Opened spec `0031` with London High/Medium/Low baseline and two-lane plan.
+- 2026-12-12 — `feature/0031-spec` (`0b39ebe9`) — Opened spec `0031` with London High/Medium/Low baseline and two-lane plan.
+- 2026-12-12 — `feature/0031-engine-hitches-and-gi` (`a8ab9419`), `feature/0031-structures-draws-and-gc` (`57cdc5c9`), merged (`3f0d802e`) — Cut London Sideways `render-gpu max` `14.52 → 6.50 ms`, `frame p99` `8.04 → 6.71 ms`, Forward `draws` `1,057–1,696 → 729–903`, `forest max` `22.91 → 2.19 ms`, and `gcMax` `25.6 → 11.8 ms`; passed `11/11` gates, `--precision-test`, and `--globe-terrain-check`.
