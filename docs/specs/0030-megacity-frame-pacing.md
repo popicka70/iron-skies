@@ -1,6 +1,6 @@
 # 0030 — Megacity Frame Pacing (London Visibility, Culling, Roads & Double-Buffered Terrain/Water)
 
-**Status:** active
+**Status:** done
 **Updated:** 2026-12-12
 **Area:** rendering, streaming, world, flight-model
 
@@ -12,10 +12,22 @@ Eliminate remaining GPU load spikes, discarded-triangle overdraw, and synchronou
 
 ## Current state
 
-Measured live Vulkan London baseline (`1600×900`, `High`, VSync off, P-47D-25, `500 m` MSL, 25 s runs with `--globe-profile --globe-profile-stages --perf-trace --telemetry`):
+All 3 steps complete and merged to `main` (`05efb458`):
 
-- **London Forward (`0°`):** `frame p50/p95/p99 = 4.742 / 6.816 / 10.090 ms`, `render-gpu p50/p95/max = 4.615 / 6.395 / 11.707 ms`, `water max = 5.557 ms`, `draws = 1,112–1,836`, `prims = 8.96–14.05M`.
-- **London Sideways (`90°`, `--lock-cockpit-look`):** `frame p50/p95/p99 = 6.929 / 8.144 / 9.261 ms`, `render-gpu p50/p95/max = 6.749 / 7.819 / 15.581 ms`, `water max = 5.223 ms`, `draws = 1,739–1,846`, `prims = 12.8–14.03M`, `structMb = 967.6 MB` across `52` near cells + `39` blocks (`3.77M` instanced + `3.79M` baked + `4.09M` road/railway/bridge tris), plus one `34.33 ms` frame stall at `t=13.1s` coinciding with `FarTerrainLod` `ring=0` surface clear/replace (`far=1.73 ms`, `gcPause=6.6 ms`, `main=0.18 ms`).
+- **London visual parity:** Central London screenshot before vs after shows `0.0615 / 255` mean abs pixel diff (`pct_gt_20 = 0.041%`), zero missing roofs/walls, and intact horizon L2 blocks.
+- **Live Vulkan Before vs After (`1600×900`, `High`, VSync off, P-47D-25, `500 m` MSL, 25 s runs with `--globe-profile --globe-profile-stages --perf-trace --telemetry`):**
+
+| Scenario | Metric | Before (`c67a1b4d`) | After (`05efb458`) |
+| --- | --- | --- | --- |
+| London Forward (`0°`) | `frame` p50/p95/p99 | `4.742 / 6.816 / 10.090 ms` | `4.194 / 5.778 / 8.287 ms` |
+| London Forward (`0°`) | `render-gpu` p50/p95/max | `4.615 / 6.395 / 11.707 ms` | `4.116 / 5.589 / 10.890 ms` |
+| London Forward (`0°`) | `water max` | `5.557 ms` | `0.000 ms` |
+| London Forward (`0°`) | `commit` (cell jobs) | `83.24 / 121.67 / 154.06 ms` | `35.45 / 68.80 / 115.67 ms` |
+| London Sideways (`90°`) | `frame` p50/p95/p99 | `6.929 / 8.144 / 9.261 ms` | `6.163 / 7.245 / 8.039 ms` |
+| London Sideways (`90°`) | `render-gpu` p50/p95/max | `6.749 / 7.819 / 15.581 ms` | `5.882 / 6.825 / 14.520 ms` |
+| London Sideways (`90°`) | `water max` | `5.223 ms` | `0.000 ms` |
+| London Sideways (`90°`) | `structMb` / `structTrisNetwork` | `967.6 MB` / `4.09M` | `848.9 MB` / `3.26M` |
+| London Sideways (`90°`) | `draws` / `prims` | `1,739–1,846` / `12.8–14.03M` | `1,611–1,711` / `11.5–12.49M` |
 
 ## Requirements and constraints
 
@@ -26,17 +38,17 @@ Measured live Vulkan London baseline (`1600×900`, `High`, VSync off, P-47D-25, 
 
 ## Plan
 
-1. [x] **Step 0 — Baseline & spec:** Capture pre-change central London screenshot (`build/perf_0030/london_before.png`) and open spec `0030`.
-2. [ ] **Step 1 — Double-buffered `FarTerrainLod` & budgeted `WaterwayStreamer` (`feature/0030-far-water-pacing`):**
+1. [x] **Step 0 — Baseline & spec:** Capture pre-change central London screenshot and open spec `0030`.
+2. [x] **Step 1 — Double-buffered `FarTerrainLod` & budgeted `WaterwayStreamer` (`feature/0030-far-water-pacing`, `413b732a`):**
    - Ping-pong per-ring `ArrayMesh` pairs in `FarTerrainLod` with 4-frame deferred `ClearSurfaces()` on replaced meshes so active GPU buffers are never cleared in flight.
    - Gate `WaterwayStreamer` tile commits under `StreamBudget` and split river mesh creation from quay child mesh creation across frames.
-3. [ ] **Step 2 — Structure visibility tightening, `cull_back` intact buildings, adaptive roads & quality scaling (`feature/0030-structures-culling-roads`):**
-   - Replace hardcoded `+4,500 m` visibility buffer in `StructureStreamer.cs` with altitude-aware `ComputeVisibilityRangeEnd(...)`, separate minor-road `NetworkNearFadeEnd` cutoff, and AGL-triggered refresh.
+3. [x] **Step 2 — Structure visibility tightening, `cull_back` intact buildings, adaptive roads & quality scaling (`feature/0030-structures-culling-roads`, `a5742844`):**
+   - Replace hardcoded `+4,500 m` visibility buffer in `StructureStreamer.cs` with altitude-aware `StructureStreamingMath.ComputeVisibilityRangeEnd(...)`, separate minor-road `NetworkNearFadeEnd` cutoff, and AGL-triggered refresh.
    - Extract `structure_common.gdshaderinc`, add `structure_cull_back.gdshader` (`render_mode cull_back`), canonicalize outward winding in `StructureKit.BuildAll()`, and keep `structure.gdshader` (`cull_disabled`) for open damaged overlays and baked polygons.
    - Add slope/chord-error adaptive simplification (`SimplifyDrapedSamples`) to flat straight road/railway runs in `StructureNetwork.cs`.
    - Add `StructureDetailScale` to `GraphicsQualityModel.cs` (`Low: 0.55`, `Medium: 0.75`, `High: 1.00`, `Ultra: 1.00`) wired through `GraphicsQualityApplier.cs` and `StructureStreamer.cs`.
-4. [ ] **Step 3 — Integration, full gates, visual check & London re-benchmark:**
-   - Verify London before/after visual parity, run `./tools/run_gates.sh --jobs 2` (`11/11`) and `--globe --globe-terrain-check`, re-benchmark live Vulkan London forward/sideways, close spec `0030`, push `main`, and sync.
+4. [x] **Step 3 — Integration, full gates, visual check & London re-benchmark (`05efb458`):**
+   - Verified London before/after visual parity (`0.0615/255` mean diff), passed `./tools/run_gates.sh --jobs 2` (`11/11`, `2,624/2,624` unit tests, `633` python tests) and `--globe --globe-terrain-check` (`50184/50184`, `n=194/194`), and re-benchmarked live Vulkan London forward/sideways.
 
 ## Acceptance and verification
 
@@ -56,8 +68,9 @@ godot --headless --path game scenes/Main.tscn -- --globe --globe-terrain-check
 
 ## Remaining work
 
-- Complete Steps 1–3 and record measured before/after London numbers.
+- None; future micro-optimization candidate if still wanted: switch `FarTerrainLod` Ring 0 from `AddSurfaceFromArrays` to fixed-topology `MeshSurfaceUpdateVertexRegion` to remove the single remaining `t=13.1s` `30.8 ms` surface swap, and budget `ForestStreamer` `t=3.4s` (`22.9 ms`) tile upload.
 
 ## Changelog
 
-- 2026-12-12 — `feature/0030-spec` — Opened spec `0030` with measured live Vulkan London baseline and two-lane plan.
+- 2026-12-12 — `feature/0030-spec` (`6a2750b2`) — Opened spec `0030` with measured live Vulkan London baseline and two-lane plan.
+- 2026-12-12 — `feature/0030-far-water-pacing` (`413b732a`), `feature/0030-structures-culling-roads` (`a5742844`), merged (`05efb458`) — Tightened visibility ranges, enabled `cull_back` on intact closed kit buildings, simplified flat road runs, double-buffered `FarTerrainLod` ring meshes, budgeted `WaterwayStreamer`, and added `StructureDetailScale`; passed `11/11` gates and `--globe-terrain-check`.
