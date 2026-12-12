@@ -132,6 +132,12 @@ public static class VolumetricCloudModel
     /// <summary>Vertical transition margin (metres) for smooth in-cloud entry/exit blending.</summary>
     public const double EdgeTransitionMeters = 120.0;
 
+    /// <summary>Deterministic longest-edge caps for internal volumetric cloud raymarch targets.</summary>
+    public const int MaxLowResExtentLow = 640;
+    public const int MaxLowResExtentMedium = 800;
+    public const int MaxLowResExtentHigh = 960;
+    public const int MaxLowResExtentUltra = 1920;
+
     private static readonly VolumetricCloudQualityConfig LowQuality = new(
         Preset: GraphicsQualityPreset.Low,
         ResolutionScale: 0.25,
@@ -172,6 +178,45 @@ public static class VolumetricCloudModel
         GraphicsQualityPreset.Ultra => UltraQuality,
         _ => HighQuality,
     };
+
+    /// <summary>
+    /// Computes the even-dimensioned internal raymarch resolution from the full viewport size,
+    /// applying the preset scale and longest-edge cap so 4K viewports stay bounded.
+    /// </summary>
+    public static (int Width, int Height) ComputeLowResolution(
+        int fullWidth,
+        int fullHeight,
+        GraphicsQualityPreset preset)
+    {
+        if (fullWidth <= 0 || fullHeight <= 0)
+        {
+            return (16, 16);
+        }
+
+        VolumetricCloudQualityConfig cfg = QualityFor(preset);
+        double scaledW = fullWidth * cfg.ResolutionScale;
+        double scaledH = fullHeight * cfg.ResolutionScale;
+        int maxExtent = preset switch
+        {
+            GraphicsQualityPreset.Low => MaxLowResExtentLow,
+            GraphicsQualityPreset.Medium => MaxLowResExtentMedium,
+            GraphicsQualityPreset.High => MaxLowResExtentHigh,
+            GraphicsQualityPreset.Ultra => MaxLowResExtentUltra,
+            _ => MaxLowResExtentHigh,
+        };
+
+        double longest = scaledW > scaledH ? scaledW : scaledH;
+        if (longest > maxExtent)
+        {
+            double shrink = maxExtent / longest;
+            scaledW *= shrink;
+            scaledH *= shrink;
+        }
+
+        int width = (int)DeterministicMath.Floor(scaledW * 0.5 + 0.5) * 2;
+        int height = (int)DeterministicMath.Floor(scaledH * 0.5 + 0.5) * 2;
+        return (width < 16 ? 16 : width, height < 16 ? 16 : height);
+    }
 
     /// <summary>
     /// Computes double-precision wrapped horizontal wind advection offsets per cloud deck
