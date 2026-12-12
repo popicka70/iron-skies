@@ -179,7 +179,7 @@ internal static class GraphicsQualityApplier
         bool applyShadowDistance)
     {
         sun.ShadowBias = (float)profile.DirectionalShadowSplitBias;
-        sun.DirectionalShadowBlendSplits = profile.Preset >= GraphicsQualityPreset.High;
+        sun.DirectionalShadowBlendSplits = profile.Preset >= GraphicsQualityPreset.Ultra;
         if (applyShadowDistance)
         {
             sun.DirectionalShadowMaxDistance = (float)profile.DirectionalShadowMaxDistance;

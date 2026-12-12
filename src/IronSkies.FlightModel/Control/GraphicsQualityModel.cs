@@ -199,7 +199,7 @@ public static class GraphicsQualityModel
         DirectionalShadowResolution: 4096,
         DirectionalShadowFilterQuality: 3,
         DirectionalShadowSplitBias: 0.018,
-        DirectionalShadowMaxDistance: 5000.0,
+        DirectionalShadowMaxDistance: 3500.0,
         AntiAliasing: GraphicsAntiAliasingMode.Msaa2x,
         MsaaSamples: 2,
         FxaaEnabled: false,

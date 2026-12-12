@@ -298,21 +298,20 @@ public static class ForestSwampRules
     }
 
     /// <summary>
-    /// Parses an optional trailing <c>SWP1</c> block starting at <paramref name="offset"/>
-    /// in an uncompressed <c>ISF1</c> forest tile buffer. Returns false (absent = off)
-    /// when no valid <c>SWP1</c> block is present.
+    /// Zero-copy <c>ReadOnlySpan&lt;byte&gt;</c> decoder for an optional trailing <c>SWP1</c>
+    /// block starting at <paramref name="offset"/> in an uncompressed <c>ISF1</c> forest
+    /// tile buffer. Returns slices into <paramref name="data"/> without allocating.
     /// </summary>
     public static bool TryReadSwampExtension(
         ReadOnlySpan<byte> data,
         int offset,
-        int polygonCount,
         int expectedCellBytes,
-        out bool[] polygonIsSwamp,
-        out byte[] swampCells)
+        out ReadOnlySpan<byte> polygonFlagsBitset,
+        out ReadOnlySpan<byte> swampCells)
     {
-        polygonIsSwamp = Array.Empty<bool>();
-        swampCells = Array.Empty<byte>();
-        if (offset + 4 > data.Length
+        polygonFlagsBitset = ReadOnlySpan<byte>.Empty;
+        swampCells = ReadOnlySpan<byte>.Empty;
+        if (offset < 0 || offset + 4 > data.Length
             || data[offset] != (byte)'S'
             || data[offset + 1] != (byte)'W'
             || data[offset + 2] != (byte)'P'
@@ -334,16 +333,7 @@ public static class ForestSwampRules
             return false;
         }
 
-        var flags = new bool[Math.Max(0, polygonCount)];
-        for (int i = 0; i < flags.Length; i++)
-        {
-            int byteIndex = i >> 3;
-            if (byteIndex < polyFlagsLen)
-            {
-                flags[i] = (data[offset + byteIndex] & (1 << (7 - (i & 7)))) != 0;
-            }
-        }
-
+        ReadOnlySpan<byte> flagsSlice = data.Slice(offset, polyFlagsLen);
         offset += polyFlagsLen;
         int cellLen = System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(data.Slice(offset, 4));
         offset += 4;
@@ -352,10 +342,56 @@ public static class ForestSwampRules
             return false;
         }
 
-        var cells = new byte[cellLen];
-        data.Slice(offset, cellLen).CopyTo(cells);
+        polygonFlagsBitset = flagsSlice;
+        swampCells = data.Slice(offset, cellLen);
+        return true;
+    }
+
+    public static bool IsPolygonSwamp(ReadOnlySpan<byte> polygonFlagsBitset, int polygonIndex)
+    {
+        if (polygonIndex < 0)
+        {
+            return false;
+        }
+
+        int byteIndex = polygonIndex >> 3;
+        return byteIndex < polygonFlagsBitset.Length
+            && (polygonFlagsBitset[byteIndex] & (1 << (7 - (polygonIndex & 7)))) != 0;
+    }
+
+    /// <summary>
+    /// Parses an optional trailing <c>SWP1</c> block starting at <paramref name="offset"/>
+    /// in an uncompressed <c>ISF1</c> forest tile buffer. Returns false (absent = off)
+    /// when no valid <c>SWP1</c> block is present.
+    /// </summary>
+    public static bool TryReadSwampExtension(
+        ReadOnlySpan<byte> data,
+        int offset,
+        int polygonCount,
+        int expectedCellBytes,
+        out bool[] polygonIsSwamp,
+        out byte[] swampCells)
+    {
+        if (!TryReadSwampExtension(
+                data,
+                offset,
+                expectedCellBytes,
+                out ReadOnlySpan<byte> flagsBitset,
+                out ReadOnlySpan<byte> cellsSpan))
+        {
+            polygonIsSwamp = Array.Empty<bool>();
+            swampCells = Array.Empty<byte>();
+            return false;
+        }
+
+        var flags = new bool[Math.Max(0, polygonCount)];
+        for (int i = 0; i < flags.Length; i++)
+        {
+            flags[i] = IsPolygonSwamp(flagsBitset, i);
+        }
+
         polygonIsSwamp = flags;
-        swampCells = cells;
+        swampCells = cellsSpan.ToArray();
         return true;
     }
 }

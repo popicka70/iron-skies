@@ -1,3 +1,8 @@
+using System;
+using System.Buffers.Binary;
+using System.IO;
+using System.IO.Compression;
+using System.Numerics;
 using IronSkies.Game.World;
 using Xunit;
 
@@ -324,5 +329,205 @@ public sealed class ForestCanopyTests
         double nearAt2Km = ForestNearThinning.StemsPerSquareKm(1900.0);
         double midAt2Km = (1_000_000.0 / (16.0 * 16.0)) * (ForestMidThinning.KeepBuckets(1900.0, 400.0) / 8.0);
         Assert.InRange(nearAt2Km / midAt2Km, 0.96, 1.04);
+    }
+
+    [Fact]
+    public void SwampExtensionZeroCopySpanMatchesLegacyOutput()
+    {
+        using var ms = new MemoryStream();
+        ms.Write(new byte[] { 0x12, 0x34 });
+        int extOffset = (int)ms.Length;
+        ms.Write("SWP1"u8);
+        ms.Write(BitConverter.GetBytes(2));
+        ms.Write(new byte[] { 0b1010_0000, 0b0100_0000 }); // 10 polygons: 0, 2, 9 are swamp
+        ms.Write(BitConverter.GetBytes(3));
+        ms.Write(new byte[] { 0x81, 0x20, 0x04 });
+        byte[] buf = ms.ToArray();
+
+        Assert.True(ForestSwampRules.TryReadSwampExtension(
+            buf, extOffset, polygonCount: 10, expectedCellBytes: 3,
+            out bool[] legacyFlags, out byte[] legacyCells));
+        Assert.True(ForestSwampRules.TryReadSwampExtension(
+            buf.AsSpan(), extOffset, expectedCellBytes: 3,
+            out ReadOnlySpan<byte> bitset, out ReadOnlySpan<byte> cellsSpan));
+
+        Assert.Equal(legacyCells, cellsSpan.ToArray());
+        for (int i = 0; i < legacyFlags.Length; i++)
+        {
+            Assert.Equal(legacyFlags[i], ForestSwampRules.IsPolygonSwamp(bitset, i));
+        }
+
+        Assert.False(ForestSwampRules.TryReadSwampExtension(
+            buf.AsSpan(), offset: 0, expectedCellBytes: 3,
+            out _, out _));
+    }
+
+    [Fact]
+    public void FlatForestTileDecodeAndCanopyRasterizationAreDeterministic()
+    {
+        byte[] compressed = BuildSyntheticIsf1Tile(includeSwamp: true);
+        ForestTile? tileA = ForestTileCodec.DecodeFromCompressedBytes(12, -4, compressed);
+        Assert.NotNull(tileA);
+        Assert.Equal(12, tileA!.X);
+        Assert.Equal(-4, tileA.Y);
+        Assert.Equal(2, tileA.Polygons.Length);
+        Assert.Equal(4, tileA.RingStarts.Length); // 2 rings (outer+hole) + 1 ring + sentinel
+
+        // Polygon 0: upland broadleaf [100, 0, 0, 0, 0, 0] with outer square [160..480] and hole [240..320].
+        ForestPolygon upland = tileA.Polygons[0];
+        Assert.False(upland.IsSwamp);
+        Assert.Equal(0, upland.Leaf);
+        Assert.Equal(100, upland.WeightAt(0));
+        Assert.Equal(0, upland.WeightAt(2));
+        Assert.Equal(160f, upland.MinX);
+        Assert.Equal(480f, upland.MaxX);
+        Assert.True(ForestTileCodec.PointInPolygon(tileA, in upland, 200.0, 200.0));
+        Assert.False(ForestTileCodec.PointInPolygon(tileA, in upland, 280.0, 280.0)); // inside hole
+        Assert.Equal(0, ForestTileCodec.PickSpecies(in upland, 42u));
+
+        // Polygon 1: swamp conifer [0, 0, 80, 20, 0, 0] overlapping upland in [320..640].
+        ForestPolygon swamp = tileA.Polygons[1];
+        Assert.True(swamp.IsSwamp);
+        Assert.Equal(1, swamp.Leaf);
+        Assert.Equal(80, swamp.WeightAt(2));
+        Assert.Equal(20, swamp.WeightAt(3));
+        Assert.True(tileA.IsSwampCell(0));
+        Assert.False(tileA.IsSwampCell(1));
+
+        // File decode matches memory decode bit-identically.
+        string tempPath = Path.Combine(Path.GetTempPath(), $"forest_test_{Guid.NewGuid():N}.bin.gz");
+        try
+        {
+            File.WriteAllBytes(tempPath, compressed);
+            ForestTile? fromFile = ForestTileCodec.DecodeFromFile(12, -4, tempPath);
+            Assert.NotNull(fromFile);
+            Assert.Equal(tileA.Bytes, fromFile!.Bytes);
+            Assert.Equal(tileA.Polygons.Length, fromFile.Polygons.Length);
+            Assert.Equal(tileA.Points, fromFile.Points);
+            Assert.Equal(tileA.RingStarts, fromFile.RingStarts);
+            Assert.Equal(tileA.UplandCanopyHeights, fromFile.UplandCanopyHeights);
+            Assert.Equal(tileA.SwampCanopyHeights, fromFile.SwampCanopyHeights);
+
+            byte[] freshOut = ForestTileCodec.RasterizeCanopy(tileA);
+            byte[] fileOut = ForestTileCodec.RasterizeCanopy(fromFile);
+            Assert.Equal(freshOut, fileOut);
+
+            // Verify upland precedence (weight 2 => R=255) over swamp (weight 1 => R=128),
+            // and hole exclusion (R=0) at texel (17, 17) -> [272..288].
+            int uplandPx = (12 * ForestTile.CanopyPixels + 12) * 2; // (192..208, 192..208) inside upland only
+            int holePx = (17 * ForestTile.CanopyPixels + 17) * 2;   // (272..288, 272..288) inside hole
+            int swampPx = (35 * ForestTile.CanopyPixels + 35) * 2;  // (560..576, 560..576) inside swamp only
+            Assert.Equal(255, freshOut[uplandPx]);
+            Assert.Equal(0, freshOut[uplandPx + 1]); // 100% broadleaf -> 0 conifer ratio
+            Assert.Equal(0, freshOut[holePx]);
+            Assert.Equal(128, freshOut[swampPx]);
+            Assert.Equal(127, freshOut[swampPx + 1]); // weight=1 -> (254*1 + 4)/8? sample=255 => 254*1=254 => (254+4)/8=32? Wait: 4 subsamples * 254 * 1 / 8 = 127!
+        }
+        finally
+        {
+            if (File.Exists(tempPath))
+            {
+                File.Delete(tempPath);
+            }
+        }
+    }
+
+    [Fact]
+    public void ForestCanopyScratchReuseProducesBitIdenticalOutputAndReleasesCleanly()
+    {
+        byte[] tileACompressed = BuildSyntheticIsf1Tile(includeSwamp: true);
+        byte[] tileBCompressed = BuildSyntheticIsf1Tile(includeSwamp: false);
+        ForestTile tileA = ForestTileCodec.DecodeFromCompressedBytes(1, 2, tileACompressed)!;
+        ForestTile tileB = ForestTileCodec.DecodeFromCompressedBytes(3, 4, tileBCompressed)!;
+
+        byte[] expectedA = ForestTileCodec.RasterizeCanopy(tileA).ToArray();
+        byte[] expectedB = ForestTileCodec.RasterizeCanopy(tileB).ToArray();
+
+        var pooled = new ForestCanopyScratch();
+        byte[] firstA = ForestTileCodec.RasterizeCanopy(tileA, pooled);
+        Assert.Equal(expectedA, firstA);
+
+        byte[] secondB = ForestTileCodec.RasterizeCanopy(tileB, pooled);
+        Assert.Equal(expectedB, secondB);
+
+        // Re-rasterizing tileA with the exact same pooled scratch must be bit-identical
+        // with zero stale pixels or crossings from tileB.
+        byte[] thirdA = ForestTileCodec.RasterizeCanopy(tileA, pooled);
+        Assert.Equal(expectedA, thirdA);
+
+        pooled.Release();
+        Assert.Null(pooled.Samples);
+        Assert.Null(pooled.Weights);
+        Assert.Null(pooled.Crossings);
+        Assert.Null(pooled.Output);
+    }
+
+    private static byte[] BuildSyntheticIsf1Tile(bool includeSwamp)
+    {
+        using var raw = new MemoryStream();
+        using var bw = new BinaryWriter(raw);
+        bw.Write("ISF1"u8);
+        bw.Write(includeSwamp ? 2 : 1);
+
+        // Polygon 0: upland broadleaf with outer square [160,160..480,480] and hole [240,240..320,320].
+        bw.Write(1001u);
+        bw.Write((byte)0); // broadleaf
+        bw.Write(new byte[] { 100, 0, 0, 0, 0, 0 });
+        bw.Write((ushort)2); // 2 rings
+        bw.Write((byte)0); // outer
+        bw.Write((ushort)4);
+        WriteRect(bw, 160, 160, 480, 480);
+        bw.Write((byte)1); // hole
+        bw.Write((ushort)4);
+        WriteRect(bw, 240, 240, 320, 320);
+
+        if (includeSwamp)
+        {
+            // Polygon 1: swamp conifer [320,320..640,640]
+            bw.Write(1002u);
+            bw.Write((byte)1); // conifer
+            bw.Write(new byte[] { 0, 0, 80, 20, 0, 0 });
+            bw.Write((ushort)1);
+            bw.Write((byte)0);
+            bw.Write((ushort)4);
+            WriteRect(bw, 320, 320, 640, 640);
+        }
+
+        // MaskWidth, MaskHeight, Coverage, LeafCells (16x16 minimal grid -> 32 bytes coverage, 64 bytes leaf)
+        bw.Write(16);
+        bw.Write(16);
+        bw.Write(32);
+        bw.Write(new byte[32]);
+        bw.Write(64);
+        bw.Write(new byte[64]);
+
+        if (includeSwamp)
+        {
+            bw.Write("SWP1"u8);
+            bw.Write(1);
+            bw.Write((byte)0b0100_0000); // polygon 1 is swamp
+            bw.Write(32);
+            var swampCells = new byte[32];
+            swampCells[0] = 0b1000_0000;
+            bw.Write(swampCells);
+        }
+
+        bw.Flush();
+        using var gzOut = new MemoryStream();
+        using (var gzip = new GZipStream(gzOut, CompressionLevel.Fastest, leaveOpen: true))
+        {
+            byte[] payload = raw.ToArray();
+            gzip.Write(payload, 0, payload.Length);
+        }
+
+        return gzOut.ToArray();
+    }
+
+    private static void WriteRect(BinaryWriter bw, short x0, short y0, short x1, short y1)
+    {
+        bw.Write(x0); bw.Write(y0);
+        bw.Write(x1); bw.Write(y0);
+        bw.Write(x1); bw.Write(y1);
+        bw.Write(x0); bw.Write(y1);
     }
 }
