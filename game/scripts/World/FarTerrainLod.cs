@@ -40,6 +40,7 @@ public sealed partial class FarTerrainLod : Node3D
     internal const double HorizonProbeRadiusMeters = 380_000.0;
 
     private const int MaxRings = 6;
+    private const int DeferredClearFrames = 4;
     private const double InnerSkirtMeters = 40.0;
     private const double RangeThresholdMeters = 1_000.0;
 
@@ -204,10 +205,19 @@ public sealed partial class FarTerrainLod : Node3D
     internal Func<double, double, int, double>? GeographicHeightByRing { get; init; }
     internal MeshInstance3D? GlobeSea { get; set; }
 
+    private struct DeferredMeshClear
+    {
+        public ArrayMesh Mesh;
+        public int FramesRemaining;
+    }
+
     private readonly MeshInstance3D?[] _ringNodes = new MeshInstance3D?[MaxRings];
-    private readonly ArrayMesh?[] _ringMeshes = new ArrayMesh?[MaxRings];
+    private readonly ArrayMesh?[,] _ringMeshes = new ArrayMesh?[MaxRings, 2];
+    private readonly int[] _ringFrontSlot = new int[MaxRings];
     private readonly MeshInstance3D?[] _seaRingNodes = new MeshInstance3D?[MaxRings];
-    private readonly ArrayMesh?[] _seaRingMeshes = new ArrayMesh?[MaxRings];
+    private readonly ArrayMesh?[,] _seaRingMeshes = new ArrayMesh?[MaxRings, 2];
+    private readonly int[] _seaFrontSlot = new int[MaxRings];
+    private readonly List<DeferredMeshClear> _deferredMeshClears = new();
     private readonly RingSignature?[] _builtSignatures = new RingSignature?[MaxRings];
     private readonly BuiltRingLayout?[] _builtLayouts = new BuiltRingLayout?[MaxRings];
     private readonly int[] _ringVertices = new int[MaxRings];
@@ -420,6 +430,8 @@ public sealed partial class FarTerrainLod : Node3D
     {
         if (!_ready)
             return;
+
+        ProcessDeferredMeshClears();
 
         DrainResults(commitAll: false);
 
@@ -852,12 +864,13 @@ public sealed partial class FarTerrainLod : Node3D
 
         if (commitAll)
         {
+            FlushDeferredMeshClears();
             for (int k = 0; k < MaxRings; k++)
             {
                 if (_pendingRingResults[k] is { } ringRes)
                 {
                     _pendingRingResults[k] = null;
-                    CommitRing(ringRes);
+                    CommitRing(ringRes, deferClear: false);
                 }
             }
         }
@@ -869,7 +882,7 @@ public sealed partial class FarTerrainLod : Node3D
                 if (_pendingRingResults[k] is { } ringRes)
                 {
                     _pendingRingResults[k] = null;
-                    CommitRing(ringRes);
+                    CommitRing(ringRes, deferClear: true);
                     break;
                 }
             }
@@ -889,13 +902,14 @@ public sealed partial class FarTerrainLod : Node3D
 
     private void ApplyResultImmediate(Result result)
     {
+        FlushDeferredMeshClears();
         HideUnusedRings(result.RingCount);
         bool anyBuilt = false;
         for (int k = 0; k < result.Rings.Length; k++)
         {
             if (result.Rings[k] is { } ringRes)
             {
-                CommitRing(ringRes);
+                CommitRing(ringRes, deferClear: false);
                 anyBuilt = true;
             }
         }
@@ -930,14 +944,89 @@ public sealed partial class FarTerrainLod : Node3D
         RecomputeResidentTotals();
     }
 
-    private void CommitRing(RingBuildResult ringRes)
+    private void ProcessDeferredMeshClears()
+    {
+        for (int i = _deferredMeshClears.Count - 1; i >= 0; i--)
+        {
+            DeferredMeshClear entry = _deferredMeshClears[i];
+            entry.FramesRemaining--;
+            if (entry.FramesRemaining <= 0)
+            {
+                if (entry.Mesh.GetSurfaceCount() > 0)
+                    entry.Mesh.ClearSurfaces();
+                _deferredMeshClears.RemoveAt(i);
+            }
+            else
+            {
+                _deferredMeshClears[i] = entry;
+            }
+        }
+    }
+
+    private void ScheduleOrClearMesh(ArrayMesh mesh, bool deferClear)
+    {
+        if (mesh.GetSurfaceCount() == 0)
+            return;
+
+        if (!deferClear)
+        {
+            mesh.ClearSurfaces();
+            return;
+        }
+
+        for (int i = 0; i < _deferredMeshClears.Count; i++)
+        {
+            if (ReferenceEquals(_deferredMeshClears[i].Mesh, mesh))
+            {
+                _deferredMeshClears[i] = new DeferredMeshClear
+                {
+                    Mesh = mesh,
+                    FramesRemaining = DeferredClearFrames,
+                };
+                return;
+            }
+        }
+
+        _deferredMeshClears.Add(new DeferredMeshClear
+        {
+            Mesh = mesh,
+            FramesRemaining = DeferredClearFrames,
+        });
+    }
+
+    private void RemoveDeferredClear(ArrayMesh mesh)
+    {
+        for (int i = _deferredMeshClears.Count - 1; i >= 0; i--)
+        {
+            if (ReferenceEquals(_deferredMeshClears[i].Mesh, mesh))
+                _deferredMeshClears.RemoveAt(i);
+        }
+    }
+
+    private void FlushDeferredMeshClears()
+    {
+        for (int i = 0; i < _deferredMeshClears.Count; i++)
+        {
+            ArrayMesh mesh = _deferredMeshClears[i].Mesh;
+            if (mesh.GetSurfaceCount() > 0)
+                mesh.ClearSurfaces();
+        }
+        _deferredMeshClears.Clear();
+    }
+
+    private void CommitRing(RingBuildResult ringRes, bool deferClear)
     {
         int k = ringRes.RingIndex;
         long commitStart = Stopwatch.GetTimestamp();
 
         MeshInstance3D node = EnsureRingNode(k);
-        ArrayMesh mesh = _ringMeshes[k] ??= new ArrayMesh();
-        mesh.ClearSurfaces();
+        int prevFrontSlot = _ringFrontSlot[k];
+        ArrayMesh? prevFrontMesh = _ringMeshes[k, prevFrontSlot];
+        int backSlot = 1 - prevFrontSlot;
+        ArrayMesh mesh = _ringMeshes[k, backSlot] ??= new ArrayMesh();
+        RemoveDeferredClear(mesh);
+        if (mesh.GetSurfaceCount() > 0)
+            mesh.ClearSurfaces();
 
         using (var arrays = new Godot.Collections.Array())
         {
@@ -957,6 +1046,9 @@ public sealed partial class FarTerrainLod : Node3D
 
         if (node.Mesh != mesh)
             node.Mesh = mesh;
+        _ringFrontSlot[k] = backSlot;
+        if (prevFrontMesh is not null && !ReferenceEquals(prevFrontMesh, mesh) && prevFrontMesh.GetSurfaceCount() > 0)
+            ScheduleOrClearMesh(prevFrontMesh, deferClear);
         node.MaterialOverride = ringRes.HasRockPotential ? _rockMaterial : _lowlandMaterial;
         node.SetInstanceShaderParameter("rock_chunk_enable", ringRes.HasRockPotential ? 1.0f : 0.0f);
         node.Visible = true;
@@ -967,13 +1059,18 @@ public sealed partial class FarTerrainLod : Node3D
 
         if (Globe is not null && GlobeSea is not null)
         {
+            int prevSeaSlot = _seaFrontSlot[k];
+            ArrayMesh? prevSeaMesh = _seaRingMeshes[k, prevSeaSlot];
             if (ringRes.SeaIndices is { Length: > 0 } seaIndices
                 && ringRes.SeaVertices is { } seaVertices
                 && ringRes.SeaUv is { } seaUv)
             {
                 MeshInstance3D seaNode = EnsureSeaRingNode(k)!;
-                ArrayMesh seaMesh = _seaRingMeshes[k] ??= new ArrayMesh();
-                seaMesh.ClearSurfaces();
+                int backSeaSlot = 1 - prevSeaSlot;
+                ArrayMesh seaMesh = _seaRingMeshes[k, backSeaSlot] ??= new ArrayMesh();
+                RemoveDeferredClear(seaMesh);
+                if (seaMesh.GetSurfaceCount() > 0)
+                    seaMesh.ClearSurfaces();
                 using (var seaArrays = new Godot.Collections.Array())
                 {
                     seaArrays.Resize((int)Mesh.ArrayType.Max);
@@ -985,6 +1082,9 @@ public sealed partial class FarTerrainLod : Node3D
 
                 if (seaNode.Mesh != seaMesh)
                     seaNode.Mesh = seaMesh;
+                _seaFrontSlot[k] = backSeaSlot;
+                if (prevSeaMesh is not null && !ReferenceEquals(prevSeaMesh, seaMesh) && prevSeaMesh.GetSurfaceCount() > 0)
+                    ScheduleOrClearMesh(prevSeaMesh, deferClear);
                 seaNode.MaterialOverride = GlobeSea.MaterialOverride;
                 seaNode.Visible = true;
                 Globe.Place(seaNode, ringRes.AnchorEast, ringRes.AnchorNorth, gridUv: true, exactMesh: true);
@@ -993,6 +1093,9 @@ public sealed partial class FarTerrainLod : Node3D
             {
                 existingSea.Visible = false;
                 existingSea.Mesh = null;
+                _seaFrontSlot[k] = 1 - prevSeaSlot;
+                if (prevSeaMesh is not null && prevSeaMesh.GetSurfaceCount() > 0)
+                    ScheduleOrClearMesh(prevSeaMesh, deferClear);
             }
         }
 
@@ -1093,7 +1196,8 @@ public sealed partial class FarTerrainLod : Node3D
 
         for (int k = 0; k < _builtRingCount; k++)
         {
-            if (_ringNodes[k]?.Mesh is not ArrayMesh mesh || _builtLayouts[k] is not { } layout)
+            ArrayMesh? mesh = _ringMeshes[k, _ringFrontSlot[k]];
+            if (mesh is null || mesh.GetSurfaceCount() == 0 || _ringNodes[k] is null || _builtLayouts[k] is not { } layout)
                 throw new InvalidOperationException($"Globe overlap requires prewarmed land mesh for ring {k}.");
 
             using var landArrays = mesh.SurfaceGetArrays(0);
@@ -1101,7 +1205,9 @@ public sealed partial class FarTerrainLod : Node3D
             var land = landArrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
             int nonSkirt = _ringNonSkirtVertices[k];
 
-            if (_seaRingNodes[k]?.Mesh is ArrayMesh sea)
+            if (_seaRingNodes[k]?.Visible == true
+                && _seaRingMeshes[k, _seaFrontSlot[k]] is { } sea
+                && sea.GetSurfaceCount() > 0)
             {
                 using var seaArrays = sea.SurfaceGetArrays(0);
                 var seaGrid = seaArrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
@@ -1856,7 +1962,9 @@ public sealed partial class FarTerrainLod : Node3D
 
         for (int k = 0; k < _builtRingCount; k++)
         {
-            if (_builtLayouts[k] is not { } layout || _ringNodes[k]?.Mesh is not ArrayMesh mesh)
+            if (_builtLayouts[k] is not { } layout
+                || _ringMeshes[k, _ringFrontSlot[k]] is not { } mesh
+                || mesh.GetSurfaceCount() == 0)
                 continue;
 
             TerrainLodMath.ClipmapRing ring = layout.Ring;
@@ -1970,6 +2078,8 @@ public sealed partial class FarTerrainLod : Node3D
 
         while (_results.TryDequeue(out Result? r))
             DiscardResult(r);
+
+        FlushDeferredMeshClears();
 
         for (int k = 0; k < MaxRings; k++)
         {
