@@ -358,7 +358,7 @@ public sealed partial class TerrainWorld : Node3D
         if (GeographicCollision is { } collision)
             GD.Print($"[geodetic] collision: {collision.Residency}");
         _geodeticImagery?.Dispose();
-        _patchManager?.Detail?.Dispose();
+        _patchManager?.Dispose();
         _patchManager = null;
     }
 
@@ -1001,6 +1001,10 @@ public sealed partial class TerrainWorld : Node3D
         }
 
         _geodeticImagery?.Update();
+        if (_patchManager is not null && _patchManager.CollectCompleted())
+        {
+            OnTerrainSetChanged();
+        }
         DrainPendingInsets();
         UpdateWaterNightAndWeather();
         _updateTimer += delta;
@@ -1209,7 +1213,7 @@ public sealed partial class TerrainWorld : Node3D
         ReturnChunkBuffers(data);
 
         ShaderMaterial chunkMaterial = hasRockPotential ? _material : _lowlandMaterial;
-        GeometryInstance3D.ShadowCastingSetting castShadow = (hasRockPotential && lod <= 1)
+        GeometryInstance3D.ShadowCastingSetting castShadow = (hasRockPotential && lod == 0)
             ? GeometryInstance3D.ShadowCastingSetting.On
             : GeometryInstance3D.ShadowCastingSetting.Off;
         if (_chunks.TryGetValue(key, out Chunk? chunk))
