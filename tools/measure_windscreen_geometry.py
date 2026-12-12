@@ -71,16 +71,16 @@ EYES: dict[str, tuple[float, float, float]] = {
     "fw190-d9": (0.0, 0.780, 0.05),
     "bf109-g6": (0.0, 0.720, 0.05),
     "bf109-k4": (0.0, 0.720, 0.05),
-    "spitfire-mk9": (0.0, 0.720, 0.05),
-    "spitfire-mk14": (0.0, 0.720, 0.05),
+    "spitfire-mk9": (0.0, 0.731, 0.05),
+    "spitfire-mk14": (0.0, 0.755, 0.05),
     "p51d-25": (0.0, 0.748, -0.08),
     "p47d-25": (0.0, 0.400, 0.06),
     "typhoon-1b": (0.0, 0.660, 0.27),
     "tempest-v": (0.0, 0.737, 0.18),
-    "me262-a1a": (0.0, 0.747, 0.56),
+    "me262-a1a": (0.0, 0.720, 0.56),
     "p38j": (0.0, 0.740, -0.27),
     "bf110-g4": (0.0, 0.905, -1.040),
-    "mosquito-fb6": (-0.238, 0.850, -0.905),
+    "mosquito-fb6": (-0.210, 0.850, -0.905),
 }
 
 # Mirror of ArmoredWindscreenOptics.TryGetSpec: (glass m, glass n, outer ply m, outer ply n).

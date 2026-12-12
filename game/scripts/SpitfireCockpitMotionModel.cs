@@ -540,13 +540,20 @@ public static class SpitfireCockpitMotionModel
             // 1.1-1.3 deg below the Revi 16 B / EZ 42 reticle (docs/research/armored-windscreen-refraction.md §3).
             "fw190-a8" => (0.0f, 0.762f, 0.05f),
             "fw190-d9" => (0.0f, 0.780f, 0.05f),
+            // Spitfire IX: on the reflector centre (was 0.720), so the reticle ring clears the
+            // windscreen deck fairing; Spitfire XIV: raised 35 mm so the boreline and a -2 deg aim
+            // pass through the armour glass instead of its bottom frame.
+            "spitfire-mk9" => (0.0f, 0.731f, 0.05f),
+            "spitfire-mk14" => (0.0f, 0.755f, 0.05f),
             "p51d-25" => (0.0f, 0.748f, -0.08f),
             "p47d-25" => (0.0f, 0.400f, 0.06f),
             "typhoon-1b" => (0.0f, 0.660f, 0.27f),
             "tempest-v" => (0.0f, 0.737f, 0.18f),
-            "me262-a1a" => (0.0f, 0.747f, 0.56f),
+            // Me 262: 27 mm under the armour-glass top frame bar the boreline used to sit on.
+            "me262-a1a" => (0.0f, 0.720f, 0.56f),
             "p38j" => (0.0f, 0.740f, -0.27f),
-            "mosquito-fb6" => (-0.238f, 0.850f, -0.905f),
+            // Mosquito: leaning 28 mm inboard of the seat onto the Mk II sight, clear of the port mullion.
+            "mosquito-fb6" => (-0.210f, 0.850f, -0.905f),
             "bf110-g4" => (0.0f, 0.905f, -1.040f),
             "ar234-b2" => (0.0f, 0.160f, -3.250f),
             "a20g" => (0.0f, 1.120f, -1.520f),

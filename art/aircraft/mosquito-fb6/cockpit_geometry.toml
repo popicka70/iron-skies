@@ -22,7 +22,7 @@ intrusion_box = { min_m = [-0.38, 0.59, 0.698], max_m = [0.38, 1.67, 0.94] }
 penetration_exceptions = { "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part." }
 
 [pilot]
-eye_m = [-0.238, 0.905, 0.850]
+eye_m = [-0.210, 0.905, 0.850]
 windscreen_bow_z_m = 0.975
 reflector_objects = ["ReflectorPane"]
 frame_materials = ["*GreenFrame*"]
