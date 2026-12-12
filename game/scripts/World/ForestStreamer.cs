@@ -1259,12 +1259,12 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
 
     private void StartLoads()
     {
-        if (_loadingTasks.Count >= 2 || _loadQueue.Count == 0 || StreamBudget.RemainingMilliseconds < 0.3)
+        if (_loadingTasks.Count >= 1 || _loadQueue.Count == 0 || StreamBudget.RemainingMilliseconds < 0.3)
         {
             return;
         }
 
-        while (_loadingTasks.Count < 2 && _loadQueue.Count > 0)
+        while (_loadingTasks.Count < 1 && _loadQueue.Count > 0)
         {
             int key = _loadQueue.Dequeue();
             _queued.Remove(key);
@@ -1574,6 +1574,13 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
             double tileNorth = tile.Y * (double)TileMeters;
             double focusLocalE = job.East - tileEast;
             double focusLocalN = job.North - tileNorth;
+            if (focusLocalE + job.NearRadius < 0.0 || focusLocalE - job.NearRadius > TileMeters
+                || focusLocalN + job.NearRadius < 0.0 || focusLocalN - job.NearRadius > TileMeters)
+            {
+                continue;
+            }
+
+            ForestTileCodec.EnsureEdgeIndices(tile);
 
             for (int pIdx = 0; pIdx < tile.Polygons.Length; pIdx++)
             {

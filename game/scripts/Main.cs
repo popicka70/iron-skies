@@ -283,6 +283,12 @@ public partial class Main : Node3D
     private double _quitAfterSeconds;
     private double _quitAfterElapsed;
     private bool _benchmarkMode;
+    private bool _diagNoSsao;
+    private bool _diagNoVolFog;
+    private bool _diagNoMsaa;
+    private bool _diagShadowMedium;
+    private GCLatencyMode? _savedGcLatencyMode;
+    private bool _gcLatencySet;
     private double _benchmarkSeconds = 4.0;
     private double _benchmarkWarmupSeconds = 1.5;
     private double _benchmarkWarmupElapsed;
@@ -2011,7 +2017,10 @@ public partial class Main : Node3D
             renderOrigin: _renderOrigin,
             outerRangeProvider: () => _viewRange?.OuterMeters ?? TerrainWorld.DefaultViewRangeMeters,
             structures: _structures,
-            airfields: _airfields);
+            airfields: _airfields)
+        {
+            ForceDisableVolumetricFog = _diagNoVolFog,
+        };
         _viewRange = new ViewRangeController(
             _environment, _camera, _terrain,
             () => _sim is null
@@ -6666,6 +6675,11 @@ public partial class Main : Node3D
 
     public override void _ExitTree()
     {
+        if (_gcLatencySet && _savedGcLatencyMode is { } prevGc)
+        {
+            GCSettings.LatencyMode = prevGc;
+            _gcLatencySet = false;
+        }
         (_obstacles as IDisposable)?.Dispose();
         _headTrackingReceiver.Dispose();
         _volumetricClouds?.DisposeGpuResources();
@@ -7518,6 +7532,12 @@ public partial class Main : Node3D
         }
         double handoffMs = (Stopwatch.GetTimestamp() - handoffStart) * 1000.0 / Stopwatch.Frequency;
         GD.Print($"[spawn] handoff={handoffMs:0.0} ms (terrainFocus={setFocusMs:0.0} ms terrainPrewarm={terrainPrewarmMs:0.0} ms streamers={streamersMs:0.0} ms)");
+        if (!_gcLatencySet)
+        {
+            _savedGcLatencyMode = GCSettings.LatencyMode;
+            GCSettings.LatencyMode = GCLatencyMode.SustainedLowLatency;
+            _gcLatencySet = true;
+        }
     }
 
     private void PrewarmObstaclesAtSpawn()
@@ -9062,8 +9082,40 @@ public partial class Main : Node3D
             useExactSunDirection: useExactCelestial,
             useExactMoonDirection: useExactCelestial);
 
+        _diagNoSsao = HasUserFlag("--no-ssao");
+        _diagNoVolFog = HasUserFlag("--no-volfog");
+        _diagNoMsaa = HasUserFlag("--no-msaa");
+        _diagShadowMedium = HasUserFlag("--shadow-medium");
+
         GraphicsQualityApplier.Apply(
             _environment, GetViewport(), _sun, GameSettings.GraphicsQuality, moon: _moon);
+        ApplyDiagnosticQualityOverrides();
+    }
+
+    private void ApplyDiagnosticQualityOverrides()
+    {
+        if (_diagNoSsao && _environment is not null)
+        {
+            _environment.SsaoEnabled = false;
+        }
+
+        if (_diagNoVolFog && _environment is not null)
+        {
+            _environment.VolumetricFogEnabled = false;
+        }
+
+        if (_diagNoMsaa && GetViewport() is { } vp)
+        {
+            vp.Msaa3D = Viewport.Msaa.Disabled;
+            vp.ScreenSpaceAA = Viewport.ScreenSpaceAAEnum.Fxaa;
+        }
+
+        if (_diagShadowMedium && DisplayServer.GetName() != "headless")
+        {
+            RenderingServer.DirectionalShadowAtlasSetSize(2048, is16Bits: true);
+            RenderingServer.DirectionalSoftShadowFilterSetQuality(
+                RenderingServer.ShadowQuality.SoftMedium);
+        }
     }
 
     private void ApplyGraphicsQuality()
@@ -9085,7 +9137,7 @@ public partial class Main : Node3D
                 hazeTopM,
                 visual.OvercastFactor,
                 visual.PrecipitationIntensity,
-                profile.VolumetricFogEnabled,
+                profile.VolumetricFogEnabled && !_diagNoVolFog,
                 profile.SdfgiEnabled);
         }
 
@@ -9099,6 +9151,7 @@ public partial class Main : Node3D
             moon: _moon,
             volumetric: vol,
             structures: _structures);
+        ApplyDiagnosticQualityOverrides();
     }
 
     private void BuildTerrain()
@@ -9168,6 +9221,7 @@ public partial class Main : Node3D
             EnableForestCanopy = !HasUserFlag("--no-forests")
                 && !HasUserFlag("--no-canopy"),
             EnableGroundDetail = !HasUserFlag("--no-ground-detail"),
+            EnableRockShader = !HasUserFlag("--no-rock-shader"),
         };
         LoadingScreen.Step("Building the landscape");
         _terrain.Build(

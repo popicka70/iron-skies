@@ -582,6 +582,9 @@ public sealed class ForestCanopyTests
         ForestTile? tile = ForestTileCodec.DecodeFromCompressedBytes(90, 13, gzOut.ToArray());
         Assert.NotNull(tile);
         Assert.Single(tile!.Polygons);
+        // Lazy construction: decode leaves EdgeIndices empty until near-tree placement requests it.
+        Assert.Empty(tile.EdgeIndices);
+        ForestTileCodec.EnsureEdgeIndices(tile);
         ref readonly ForestPolygon poly = ref tile.Polygons[0];
         Assert.True(poly.EdgeIndexOneBased > 0);
         Assert.Single(tile.EdgeIndices);

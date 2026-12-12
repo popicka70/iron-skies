@@ -216,6 +216,9 @@ public sealed partial class TerrainWorld : Node3D
     /// <summary>False when <c>--no-ground-detail</c> asks for the legacy value-noise ground detail.</summary>
     public bool EnableGroundDetail { get; set; } = true;
 
+    /// <summary>False when <c>--no-rock-shader</c> uses the lowland shader on all terrain chunks and rings.</summary>
+    public bool EnableRockShader { get; set; } = true;
+
     private static readonly string[] GroundDetailSliceNames =
     [
         "0_temperate_pasture",
@@ -2060,7 +2063,9 @@ public sealed partial class TerrainWorld : Node3D
 
     private (ShaderMaterial Rock, ShaderMaterial Lowland) CreateMaterials(ITerrainSource map, string directory)
     {
-        var rockShader = GD.Load<Shader>("res://assets/shaders/terrain.gdshader");
+        var rockShader = GD.Load<Shader>(EnableRockShader
+            ? "res://assets/shaders/terrain.gdshader"
+            : "res://assets/shaders/terrain_lowland.gdshader");
         var lowlandShader = GD.Load<Shader>("res://assets/shaders/terrain_lowland.gdshader");
         var rockMaterial = new ShaderMaterial { Shader = rockShader };
         var lowlandMaterial = new ShaderMaterial { Shader = lowlandShader };

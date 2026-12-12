@@ -11,12 +11,12 @@ namespace IronSkies.Game.World;
 
 public readonly struct PolygonEdge
 {
-    public readonly float Xi;
-    public readonly float Yi;
-    public readonly float Xj;
-    public readonly float Yj;
+    public readonly short Xi;
+    public readonly short Yi;
+    public readonly short Xj;
+    public readonly short Yj;
 
-    public PolygonEdge(float xi, float yi, float xj, float yj)
+    public PolygonEdge(short xi, short yi, short xj, short yj)
     {
         Xi = xi;
         Yi = yi;
@@ -108,6 +108,8 @@ public sealed class ForestTile
     public int[] RingStarts = Array.Empty<int>();
     public Vector2[] Points = Array.Empty<Vector2>();
     public PolygonEdgeIndex[] EdgeIndices = Array.Empty<PolygonEdgeIndex>();
+    internal volatile bool EdgeIndicesBuilt;
+    internal readonly object EdgeIndexLock = new();
     public int MaskWidth;
     public int MaskHeight;
     public byte[] Coverage = Array.Empty<byte>();
@@ -432,7 +434,8 @@ public static class ForestTileCodec
             tile.SwampCells = swampCellsSpan.ToArray();
         }
 
-        BuildPolygonEdgeIndices(tile);
+        // Edge indices are built lazily in EnsureEdgeIndices(tile) only if near-tree placement
+        // ever reaches this 16 km tile, saving ~5-15 MB/tile for outer canopy-only tiles.
 
         // Aggregate area-weighted per-leaf species weights across upland polygons
         // so mid-tier billboards match the region's exact species distribution.
@@ -466,6 +469,25 @@ public static class ForestTileCodec
         }
 
         return tile;
+    }
+
+    public static void EnsureEdgeIndices(ForestTile tile)
+    {
+        if (tile.EdgeIndicesBuilt)
+        {
+            return;
+        }
+
+        lock (tile.EdgeIndexLock)
+        {
+            if (tile.EdgeIndicesBuilt)
+            {
+                return;
+            }
+
+            BuildPolygonEdgeIndices(tile);
+            tile.EdgeIndicesBuilt = true;
+        }
     }
 
     private static void BuildPolygonEdgeIndices(ForestTile tile)
@@ -562,7 +584,11 @@ public static class ForestTileCodec
                     double yMax = yi > yj ? yi : yj;
                     int firstBand = Math.Clamp((int)Math.Floor((yMin - originY) * invBandHeight), 0, bandCount - 1);
                     int lastBand = Math.Clamp((int)Math.Floor((yMax - originY) * invBandHeight), 0, bandCount - 1);
-                    var edge = new PolygonEdge(xi, yi, xj, yj);
+                    var edge = new PolygonEdge(
+                        (short)Math.Clamp(MathF.Round(xi), short.MinValue, short.MaxValue),
+                        (short)Math.Clamp(MathF.Round(yi), short.MinValue, short.MaxValue),
+                        (short)Math.Clamp(MathF.Round(xj), short.MinValue, short.MaxValue),
+                        (short)Math.Clamp(MathF.Round(yj), short.MinValue, short.MaxValue));
                     for (int b = firstBand; b <= lastBand; b++)
                     {
                         edges[cursors[b]++] = edge;

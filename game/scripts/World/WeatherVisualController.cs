@@ -106,6 +106,7 @@ internal sealed class WeatherVisualController
         _longitudeDeg = longitudeDeg;
     }
 
+    public bool ForceDisableVolumetricFog { get; set; }
     public WeatherSample? LatestSample => _latestSample;
     public WeatherVisualParams LatestVisual => _latestVisual;
 
@@ -373,7 +374,7 @@ internal sealed class WeatherVisualController
                 hazeTopM,
                 atmo.OvercastFactor,
                 visual.PrecipitationIntensity,
-                qualityProfile.VolumetricFogEnabled,
+                qualityProfile.VolumetricFogEnabled && !ForceDisableVolumetricFog,
                 qualityProfile.SdfgiEnabled);
             if (force || !_hasLastAppliedVol || _lastVolQuality != currentPreset || _lastAppliedVol != vol)
             {
