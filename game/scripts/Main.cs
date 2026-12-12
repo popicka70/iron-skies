@@ -9041,7 +9041,8 @@ public partial class Main : Node3D
             _forests,
             _clouds,
             moon: _moon,
-            volumetric: vol);
+            volumetric: vol,
+            structures: _structures);
     }
 
     private void BuildTerrain()

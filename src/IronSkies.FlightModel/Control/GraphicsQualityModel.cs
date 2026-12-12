@@ -74,7 +74,8 @@ public readonly record struct GraphicsQualityProfile(
     int SdfgiCascades = 4,
     double SdfgiMinCellSize = 2.5,
     double SdfgiBounceFeedback = 0.0,
-    double SdfgiEnergy = 0.0);
+    double SdfgiEnergy = 0.0,
+    double StructureDetailScale = 1.0);
 
 /// <summary>
 /// Deterministic frame-time statistics collected across a fixed benchmark window.
@@ -140,7 +141,8 @@ public static class GraphicsQualityModel
         SdfgiCascades: 4,
         SdfgiMinCellSize: 2.5,
         SdfgiBounceFeedback: 0.0,
-        SdfgiEnergy: 0.0);
+        SdfgiEnergy: 0.0,
+        StructureDetailScale: 0.55);
 
     private static readonly GraphicsQualityProfile MediumProfile = new(
         Preset: GraphicsQualityPreset.Medium,
@@ -175,7 +177,8 @@ public static class GraphicsQualityModel
         SdfgiCascades: 4,
         SdfgiMinCellSize: 2.5,
         SdfgiBounceFeedback: 0.0,
-        SdfgiEnergy: 0.0);
+        SdfgiEnergy: 0.0,
+        StructureDetailScale: 0.75);
 
     private static readonly GraphicsQualityProfile HighProfile = new(
         Preset: GraphicsQualityPreset.High,
@@ -210,7 +213,8 @@ public static class GraphicsQualityModel
         SdfgiCascades: 4,
         SdfgiMinCellSize: 2.5,
         SdfgiBounceFeedback: 0.40,
-        SdfgiEnergy: 0.82);
+        SdfgiEnergy: 0.82,
+        StructureDetailScale: 1.00);
 
     private static readonly GraphicsQualityProfile UltraProfile = new(
         Preset: GraphicsQualityPreset.Ultra,
@@ -245,7 +249,8 @@ public static class GraphicsQualityModel
         SdfgiCascades: 6,
         SdfgiMinCellSize: 2.0,
         SdfgiBounceFeedback: 0.48,
-        SdfgiEnergy: 0.90);
+        SdfgiEnergy: 0.90,
+        StructureDetailScale: 1.00);
 
     public static GraphicsQualityProfile ProfileFor(GraphicsQualityPreset preset) => preset switch
     {

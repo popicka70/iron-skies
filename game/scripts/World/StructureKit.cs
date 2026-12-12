@@ -12,8 +12,9 @@ namespace IronSkies.Game.World;
 /// <c>structure.gdshader</c> lifts them to <c>1 + rise·roofHeight/eave</c> and pulls
 /// them <c>inset</c> half-widths toward the centre along x, so pitch and hips stay
 /// correct for any footprint aspect ratio without per-building geometry.
-/// Winding is irrelevant: the material renders both sides and orients the flat
-/// normal toward the camera.
+/// Intact closed unit meshes canonicalize clockwise front-face winding for
+/// <c>structure_cull_back.gdshader</c> (<c>cull_back</c>); damaged open-shell meshes
+/// stay on <c>structure.gdshader</c> (<c>cull_disabled</c>).
 /// </summary>
 public static class StructureKit
 {
@@ -78,9 +79,16 @@ public static class StructureKit
 
     private sealed class Builder
     {
+        private static readonly Vector3 DefaultInterior = new(0.0f, 0.45f, 0.0f);
+        private readonly bool _canonicalizeCwOutward;
         private readonly List<Vector3> _vertices = new();
         private readonly List<Vector3> _normals = new();
         private readonly List<Vector2> _uv2 = new();
+
+        public Builder(bool canonicalizeCwOutward = false)
+        {
+            _canonicalizeCwOutward = canonicalizeCwOutward;
+        }
 
         public void Walls()
         {
@@ -93,15 +101,28 @@ public static class StructureKit
             }
         }
 
-        public void Quad(V a, V b, V c, V d)
+        public void Quad(V a, V b, V c, V d, Vector3? interior = null)
         {
-            Triangle(a, b, c);
-            Triangle(a, c, d);
+            Triangle(a, b, c, interior);
+            Triangle(a, c, d, interior);
         }
 
-        public void Triangle(V a, V b, V c)
+        public void Triangle(V a, V b, V c, Vector3? interior = null)
         {
             Vector3 normal = (b.Preview - a.Preview).Cross(c.Preview - a.Preview);
+            if (_canonicalizeCwOutward)
+            {
+                Vector3 refPoint = interior ?? DefaultInterior;
+                Vector3 triCenter = (a.Preview + b.Preview + c.Preview) * (1.0f / 3.0f);
+                // Godot 4 cull_back keeps clockwise front faces, whose (b - a) x (c - a)
+                // points inward (away from outward vector triCenter - refPoint).
+                if (normal.Dot(triCenter - refPoint) > 0.0f)
+                {
+                    (b, c) = (c, b);
+                    normal = -normal;
+                }
+            }
+
             normal = normal.LengthSquared() > 1e-12f ? normal.Normalized() : Vector3.Up;
             Emit(a, normal);
             Emit(b, normal);
@@ -145,7 +166,7 @@ public static class StructureKit
 
     public static ArrayMesh Build(StructureCell.Roof roof)
     {
-        var b = new Builder();
+        var b = new Builder(canonicalizeCwOutward: true);
         b.Walls();
         V a = new(-0.5f, -0.5f), bb = new(0.5f, -0.5f), c = new(0.5f, 0.5f), d = new(-0.5f, 0.5f);
         switch (roof)
@@ -214,10 +235,11 @@ public static class StructureKit
                     V s0 = new(x0, -0.5f), s1 = new(x0, 0.5f);
                     V e0 = new(x1, -0.5f), e1 = new(x1, 0.5f);
                     V t0 = V.Roof(x1, -0.5f, 1.0f), t1 = V.Roof(x1, 0.5f, 1.0f);
-                    b.Quad(s0, t0, t1, s1);
-                    b.Quad(e0, e1, t1, t0);
-                    b.Triangle(s0, e0, t0);
-                    b.Triangle(s1, e1, t1);
+                    Vector3 toothInterior = new(x0 + (x1 - x0) * 0.65f, 1.08f, 0.0f);
+                    b.Quad(s0, t0, t1, s1, toothInterior);
+                    b.Quad(e0, e1, t1, t0, toothInterior);
+                    b.Triangle(s0, e0, t0, toothInterior);
+                    b.Triangle(s1, e1, t1, toothInterior);
                 }
 
                 break;

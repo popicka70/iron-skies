@@ -34,6 +34,22 @@ public sealed partial class StructureStreamer : Node3D
     private const float NetworkNearFadeEnd = 5500.0f;
     private const float NetworkFarFadeStart = 19000.0f;
     private static double CellLoadRadius => LodReference ? 10700.0 : 6200.0;
+    private const float AglRefreshThresholdMeters = 250.0f;
+
+    private float EffectiveStructureScale =>
+        LodReference || _qualityDetailScale >= 0.999
+            ? 1.0f
+            : (float)Math.Clamp(_qualityDetailScale, 0.25, 1.0);
+
+    private float EffectiveNearFadeStart => LodReference ? NearFadeStart : NearFadeStart * EffectiveStructureScale;
+    private float EffectiveNearFadeEnd => LodReference ? NearFadeEnd : NearFadeEnd * EffectiveStructureScale;
+    private float EffectiveFarFadeStart => FarFadeStart * EffectiveStructureScale;
+    private float EffectiveFarFadeEnd => FarFadeEnd * EffectiveStructureScale;
+    private float EffectiveNetworkNearFadeStart => NetworkNearFadeStart * EffectiveStructureScale;
+    private float EffectiveNetworkNearFadeEnd => NetworkNearFadeEnd * EffectiveStructureScale;
+    private float EffectiveNetworkFarFadeStart => NetworkFarFadeStart * EffectiveStructureScale;
+    private double EffectiveCellLoadRadius => LodReference ? CellLoadRadius : CellLoadRadius * EffectiveStructureScale;
+    private double EffectiveBlockLoadRadius => BlockLoadRadius * EffectiveStructureScale;
 
     /// <summary>
     /// Review only (--lod-reference): instanced buildings out to ~10 km, so the 4-9.5 km
@@ -87,6 +103,16 @@ public sealed partial class StructureStreamer : Node3D
         Block,
     }
 
+    private enum VisibilityGroup : byte
+    {
+        CellBuilding,
+        CellNetwork,
+        BlockBuilding,
+        BlockNetwork,
+    }
+
+    private readonly record struct TrackedGeometry(GeometryInstance3D Instance, VisibilityGroup Group);
+
     private sealed class Manifest
     {
         public int Version { get; set; }
@@ -138,6 +164,7 @@ public sealed partial class StructureStreamer : Node3D
         foreach (PaletteSet palette in _palettes.Values)
         {
             palette.InstancedMaterial?.SetShaderParameter("lod_debug", enabled);
+            palette.DamagedInstancedMaterial?.SetShaderParameter("lod_debug", enabled);
             palette.BakedMaterial?.SetShaderParameter("lod_debug", enabled);
         }
     }
@@ -150,6 +177,7 @@ public sealed partial class StructureStreamer : Node3D
         public int[][] RoofIndex { get; set; } = Array.Empty<int[]>();
         public int[] Style { get; set; } = Array.Empty<int>();
         public ShaderMaterial InstancedMaterial { get; set; } = null!;
+        public ShaderMaterial DamagedInstancedMaterial { get; set; } = null!;
         public ShaderMaterial BakedMaterial { get; set; } = null!;
     }
 
@@ -422,6 +450,7 @@ public sealed partial class StructureStreamer : Node3D
         public List<MeshInstance3D>? BlockMeshInstances;
         public Vector4 CommitFade;
         public float CommitRangeEnd;
+        public readonly List<TrackedGeometry> TrackedGeometries = new();
     }
 
     private sealed class Resident
@@ -438,6 +467,7 @@ public sealed partial class StructureStreamer : Node3D
         public bool Shadows;
         public List<CellGeometryBatch>? Batches;
         public List<BlockGeometryBatch>? BlockBatches;
+        public readonly List<TrackedGeometry> TrackedGeometries = new();
     }
 
     private sealed class BlockTowerRef
@@ -484,8 +514,8 @@ public sealed partial class StructureStreamer : Node3D
         public required int CellX { get; init; }
         public required int CellY { get; init; }
         public required PaletteSet Palette { get; init; }
-        public required Vector4 Fade { get; init; }
-        public required float RangeEnd { get; init; }
+        public required Vector4 Fade { get; set; }
+        public required float RangeEnd { get; set; }
         public required MultiMeshInstance3D?[] RoofInstances { get; init; }
         public required float[][] RoofBuffers { get; init; }
         public required int[] RoofCounts { get; init; }
@@ -593,6 +623,10 @@ public sealed partial class StructureStreamer : Node3D
     private double _workMilliseconds;
     private long _landmarkBytes;
     private bool _enabled;
+    private double _qualityDetailScale = 1.0;
+    private bool _qualityAllowShadows = true;
+    private float _currentAgl = 500.0f;
+    private bool _hasCameraAgl;
 
     public bool IsEnabled => _enabled;
     internal int RoadsideRevision { get; private set; }
@@ -841,6 +875,7 @@ public sealed partial class StructureStreamer : Node3D
         }
 
         var shader = GD.Load<Shader>("res://assets/shaders/structure.gdshader");
+        var instancedShader = GD.Load<Shader>("res://assets/shaders/structure_cull_back.gdshader");
         bool lodDebug = Array.IndexOf(OS.GetCmdlineUserArgs(), "--lod-debug-structures") >= 0;
         _networkMaterial = new ShaderMaterial
         {
@@ -856,11 +891,13 @@ public sealed partial class StructureStreamer : Node3D
             if (!_palettes.TryGetValue(paletteName, out PaletteSet? palette))
             {
                 palette = LoadPaletteSet(paletteName);
-                palette.InstancedMaterial = NewMaterial(shader, palette, instanced: true);
+                palette.InstancedMaterial = NewMaterial(instancedShader, palette, instanced: true);
+                palette.DamagedInstancedMaterial = NewMaterial(shader, palette, instanced: true);
                 palette.BakedMaterial = NewMaterial(shader, palette, instanced: false);
                 if (lodDebug)
                 {
                     palette.InstancedMaterial.SetShaderParameter("lod_debug", true);
+                    palette.DamagedInstancedMaterial.SetShaderParameter("lod_debug", true);
                     palette.BakedMaterial.SetShaderParameter("lod_debug", true);
                 }
                 _palettes.Add(paletteName, palette);
@@ -1527,6 +1564,33 @@ public sealed partial class StructureStreamer : Node3D
         }
     }
 
+    public void SetQualityDetailScale(double detailScale, bool allowShadows)
+    {
+        double clamped = Math.Clamp(detailScale, 0.25, 2.0);
+        bool scaleChanged = Math.Abs(clamped - _qualityDetailScale) > 1e-3;
+        bool shadowsChanged = allowShadows != _qualityAllowShadows;
+        _qualityDetailScale = clamped;
+        _qualityAllowShadows = allowShadows;
+        if (!_enabled || (!scaleChanged && !shadowsChanged))
+        {
+            return;
+        }
+
+        if (shadowsChanged)
+        {
+            UpdateShadows();
+        }
+
+        if (scaleChanged)
+        {
+            RefreshVisibilityRanges(updateFadeAndBegin: true);
+            if (!double.IsNaN(_focusEast) && !double.IsNaN(_focusNorth))
+            {
+                ApplyFocus(_focusEast, _focusNorth, immediate: false);
+            }
+        }
+    }
+
     /// <summary>
     /// Updates the resident set around an absolute east/north position. With
     /// <paramref name="immediate"/> everything in range is loaded and finished
@@ -1545,12 +1609,23 @@ public sealed partial class StructureStreamer : Node3D
             return;
         }
 
+        ApplyFocus(east, north, immediate);
+    }
+
+    private void ApplyFocus(double east, double north, bool immediate)
+    {
         _focusEast = east;
         _focusNorth = north;
+        if (TryGetCameraAgl(out float agl) && float.IsFinite(agl))
+        {
+            _currentAgl = agl;
+            _hasCameraAgl = true;
+        }
+
         UnloadOutside();
         var wanted = new List<(double Distance, Request Request, long Key)>();
-        Collect(Kind.Cell, _cellCatalog, _cellSize, CellLoadRadius, wanted);
-        Collect(Kind.Block, _blockCatalog, _blockSize, BlockLoadRadius, wanted);
+        Collect(Kind.Cell, _cellCatalog, _cellSize, EffectiveCellLoadRadius, wanted);
+        Collect(Kind.Block, _blockCatalog, _blockSize, EffectiveBlockLoadRadius, wanted);
         wanted.Sort((a, b) => a.Distance.CompareTo(b.Distance));
         foreach ((_, Request request, long key) in wanted)
         {
@@ -1598,6 +1673,18 @@ public sealed partial class StructureStreamer : Node3D
         }
 
         UpdateNightBlackout();
+        if (TryGetCameraAgl(out float agl)
+            && float.IsFinite(agl)
+            && (!_hasCameraAgl || MathF.Abs(agl - _currentAgl) > AglRefreshThresholdMeters))
+        {
+            bool changed = MathF.Abs(agl - _currentAgl) > 1.0f;
+            _currentAgl = agl;
+            _hasCameraAgl = true;
+            if (changed)
+            {
+                RefreshVisibilityRanges(updateFadeAndBegin: false);
+            }
+        }
         long start = Stopwatch.GetTimestamp();
         TimeSpan pauseAtStart = GC.GetTotalPauseDuration();
         UpdateSilhouettes();
@@ -1800,7 +1887,7 @@ public sealed partial class StructureStreamer : Node3D
         var drop = new List<long>();
         foreach ((long key, Resident resident) in _resident)
         {
-            double radius = resident.Kind == Kind.Cell ? CellLoadRadius : BlockLoadRadius;
+            double radius = resident.Kind == Kind.Cell ? EffectiveCellLoadRadius : EffectiveBlockLoadRadius;
             double size = resident.Kind == Kind.Cell ? _cellSize : _blockSize;
             (int x, int y) = Unkey(key);
             if (RectDistance(x, y, size) > radius + UnloadHysteresis
@@ -1813,6 +1900,7 @@ public sealed partial class StructureStreamer : Node3D
         foreach (long key in drop)
         {
             Resident resident = _resident[key];
+            resident.TrackedGeometries.Clear();
             resident.Batches?.Clear();
             resident.Batches = null;
             if (resident.BlockBatches is not null)
@@ -1860,7 +1948,7 @@ public sealed partial class StructureStreamer : Node3D
         {
             (int x, int y) = Unkey(key);
             bool isCell = (key & 1) == 0;
-            double radius = isCell ? CellLoadRadius : BlockLoadRadius;
+            double radius = isCell ? EffectiveCellLoadRadius : EffectiveBlockLoadRadius;
             if (RectDistance(x, y, isCell ? _cellSize : _blockSize) > radius + UnloadHysteresis)
             {
                 staleRequests.Add(key);
@@ -3350,7 +3438,7 @@ public sealed partial class StructureStreamer : Node3D
 
             (int x, int y) = ((int)Math.Floor(resident.Centre.X / _cellSize),
                 (int)Math.Floor(resident.Centre.Y / _cellSize));
-            bool shadows = RectDistance(x, y, _cellSize) <= ShadowRadius;
+            bool shadows = _qualityAllowShadows && RectDistance(x, y, _cellSize) <= ShadowRadius;
             if (shadows == resident.Shadows)
             {
                 continue;
@@ -3681,7 +3769,8 @@ public sealed partial class StructureStreamer : Node3D
             StructureCell.Line line = data.Lines[job.LineIndex];
             if (!LineInClearZone(line, originEast, originNorth))
             {
-                StructureNetwork.AddLine(job.Roads, job.Bridges, line, frame, _map);
+                StructureNetwork.AddLine(
+                    job.Roads, job.Bridges, line, frame, _map, isBlock: request.Kind == Kind.Block);
             }
 
             job.LineIndex++;
@@ -4112,18 +4201,19 @@ public sealed partial class StructureStreamer : Node3D
 
         job.Node = node;
         job.CommitSteps = new List<Action>();
-        Vector4 fade = block
-            ? new Vector4(NearFadeStart, NearFadeEnd, FarFadeStart, FarFadeEnd)
-            : new Vector4(-2.0f, -1.0f, NearFadeStart, NearFadeEnd);
+        Vector4 fade = CurrentBuildingFade(block);
         // Roads and railways stay visible from 0 m: minor roads (cells) to the L1
         // band, major roads and railways (blocks) to the far band.
-        Vector4 networkFade = block
-            ? new Vector4(-2.0f, -1.0f, NetworkFarFadeStart, FarFadeEnd)
-            : new Vector4(-2.0f, -1.0f, NetworkNearFadeStart, NetworkNearFadeEnd);
+        Vector4 networkFade = CurrentNetworkFade(block);
         float size = (float)(block ? _blockSize : _cellSize);
-        // Extra 3D headroom so high-altitude flight (vertical distance compressed in the
-        // shader) never hits Godot's 3D visibility_range_end before the shader fade finishes.
-        float rangeEnd = (block ? FarFadeEnd : NearFadeEnd) + size * 0.75f + 4500.0f;
+        float agl = TryGetCameraAgl(out float camAgl) && float.IsFinite(camAgl) ? camAgl : _currentAgl;
+        float rangeEnd = StructureStreamingMath.ComputeVisibilityRangeEnd(
+            block ? EffectiveFarFadeEnd : EffectiveNearFadeEnd, size, agl);
+        float networkRangeEnd = StructureStreamingMath.ComputeVisibilityRangeEnd(
+            block ? EffectiveFarFadeEnd : EffectiveNetworkNearFadeEnd, size, agl);
+        float blockRangeBegin = block ? Math.Max(EffectiveNearFadeStart - size * 0.75f, 0.0f) : 0.0f;
+        VisibilityGroup buildingGroup = block ? VisibilityGroup.BlockBuilding : VisibilityGroup.CellBuilding;
+        VisibilityGroup networkGroup = block ? VisibilityGroup.BlockNetwork : VisibilityGroup.CellNetwork;
         job.CommitFade = fade;
         job.CommitRangeEnd = rangeEnd;
 
@@ -4158,6 +4248,7 @@ public sealed partial class StructureStreamer : Node3D
                 };
                 instance.SetInstanceShaderParameter("fade", fade);
                 node.AddChild(instance);
+                job.TrackedGeometries.Add(new TrackedGeometry(instance, buildingGroup));
                 if (job.RoofInstances is not null)
                 {
                     job.RoofInstances[r] = instance;
@@ -4184,6 +4275,7 @@ public sealed partial class StructureStreamer : Node3D
                 {
                     int cap = NextOverlayCapacity(items.Count);
                     var layer = CreateOverlayLayer(node, kind, cap, palette, fade, rangeEnd, shadows: false);
+                    job.TrackedGeometries.Add(new TrackedGeometry(layer.Instance, VisibilityGroup.CellBuilding));
                     layer.Count = items.Count;
                     for (int i = 0; i < items.Count; i++)
                     {
@@ -4204,15 +4296,15 @@ public sealed partial class StructureStreamer : Node3D
 
         QueueMeshUploads(job, job.Vertices, job.Uv, job.Uv2, job.Colors,
             block ? "Blocks" : "Extruded", palette.BakedMaterial, fade, false,
-            block ? Math.Max(NearFadeStart - size * 0.75f, 0.0f) : 0.0f, rangeEnd, false,
+            blockRangeBegin, rangeEnd, false, buildingGroup,
             block ? Globe?.UnitAt(centreEast, centreNorth) : null, centreEast, centreNorth);
         var networkAnchor = Globe?.UnitAt(centreEast, centreNorth);
         QueueMeshUploads(job, job.Roads.Vertices, job.Roads.Uv, job.Roads.Uv2, job.Roads.Colors,
-            "Network", _networkMaterial, networkFade, false, 0.0f, rangeEnd, true,
+            "Network", _networkMaterial, networkFade, false, 0.0f, networkRangeEnd, true, networkGroup,
             networkAnchor, centreEast, centreNorth);
         QueueMeshUploads(job, job.Bridges.Vertices, job.Bridges.Uv, job.Bridges.Uv2,
-            job.Bridges.Colors, "Bridges", _networkMaterial, networkFade, true, 0.0f, rangeEnd,
-            true, networkAnchor, centreEast, centreNorth);
+            job.Bridges.Colors, "Bridges", _networkMaterial, networkFade, true, 0.0f, networkRangeEnd,
+            true, networkGroup, networkAnchor, centreEast, centreNorth);
     }
 
     /// <summary>
@@ -4226,7 +4318,7 @@ public sealed partial class StructureStreamer : Node3D
     /// </summary>
     private void QueueMeshUploads(Job job, List<Vector3> vertices, List<Vector2> uv,
         List<Vector2> uv2, List<Color> colors, string name, Material material, Vector4 fade,
-        bool shadows, float rangeBegin, float rangeEnd, bool network,
+        bool shadows, float rangeBegin, float rangeEnd, bool network, VisibilityGroup visibilityGroup,
         GlobeGeodesy.Unit? anchor, double east, double north)
     {
         int surfaceIndex = 0;
@@ -4313,6 +4405,7 @@ public sealed partial class StructureStreamer : Node3D
                 }
                 if (!network && job.Decoded.Request.Kind == Kind.Cell && job.ExtrudedInstances is not null)
                     job.ExtrudedInstances.Add(instance);
+                job.TrackedGeometries.Add(new TrackedGeometry(instance, visibilityGroup));
                 job.Node!.AddChild(instance);
             });
 
@@ -4500,6 +4593,12 @@ public sealed partial class StructureStreamer : Node3D
         resident.TrianglesBaked += job.TrianglesBaked;
         resident.TrianglesNetwork += job.TrianglesNetwork;
         resident.Bytes += job.Bytes;
+        if (job.TrackedGeometries.Count > 0)
+        {
+            ApplyVisibilityToGeometries(job.TrackedGeometries, updateFadeAndBegin: true);
+            resident.TrackedGeometries.AddRange(job.TrackedGeometries);
+            job.TrackedGeometries.Clear();
+        }
         ResidentInstances += job.Instances;
         ResidentGeometryInstances += job.GeometryInstances;
         ResidentTrianglesInstanced += job.TrianglesInstanced;
@@ -5500,8 +5599,14 @@ public sealed partial class StructureStreamer : Node3D
         if (layer is null)
         {
             const int initialCap = 16;
+            Vector4 cellFade = CurrentBuildingFade(block: false);
+            float cellRangeEnd = StructureStreamingMath.ComputeVisibilityRangeEnd(
+                EffectiveNearFadeEnd, (float)_cellSize, _currentAgl);
+            batch.Fade = cellFade;
+            batch.RangeEnd = cellRangeEnd;
             layer = CreateOverlayLayer(
-                resident.Node, kind, initialCap, batch.Palette, batch.Fade, batch.RangeEnd, resident.Shadows);
+                resident.Node, kind, initialCap, batch.Palette, cellFade, cellRangeEnd, resident.Shadows);
+            resident.TrackedGeometries.Add(new TrackedGeometry(layer.Instance, VisibilityGroup.CellBuilding));
             batch.Overlays[(int)kind] = layer;
             resident.GeometryInstances++;
             ResidentGeometryInstances++;
@@ -5613,7 +5718,7 @@ public sealed partial class StructureStreamer : Node3D
         {
             Name = $"DamageOverlay_{kind}",
             Multimesh = mm,
-            MaterialOverride = palette.InstancedMaterial,
+            MaterialOverride = palette.DamagedInstancedMaterial,
             CastShadow = shadows
                 ? GeometryInstance3D.ShadowCastingSetting.On
                 : GeometryInstance3D.ShadowCastingSetting.Off,
@@ -5933,6 +6038,7 @@ public sealed partial class StructureStreamer : Node3D
         foreach (PaletteSet palette in _palettes.Values)
         {
             palette.InstancedMaterial?.SetShaderParameter(ParamNightBlackout, blackout);
+            palette.DamagedInstancedMaterial?.SetShaderParameter(ParamNightBlackout, blackout);
             palette.BakedMaterial?.SetShaderParameter(ParamNightBlackout, blackout);
         }
 
@@ -5962,6 +6068,7 @@ public sealed partial class StructureStreamer : Node3D
         foreach (PaletteSet palette in _palettes.Values)
         {
             binding.ApplyTo(palette.InstancedMaterial);
+            binding.ApplyTo(palette.DamagedInstancedMaterial);
             binding.ApplyTo(palette.BakedMaterial);
         }
 
@@ -6060,6 +6167,151 @@ public sealed partial class StructureStreamer : Node3D
     }
 
     // ------------------------------------------------------------------ helpers
+
+    private Vector4 CurrentBuildingFade(bool block) => block
+        ? new Vector4(EffectiveNearFadeStart, EffectiveNearFadeEnd, EffectiveFarFadeStart, EffectiveFarFadeEnd)
+        : new Vector4(-2.0f, -1.0f, EffectiveNearFadeStart, EffectiveNearFadeEnd);
+
+    private Vector4 CurrentNetworkFade(bool block) => block
+        ? new Vector4(-2.0f, -1.0f, EffectiveNetworkFarFadeStart, EffectiveFarFadeEnd)
+        : new Vector4(-2.0f, -1.0f, EffectiveNetworkNearFadeStart, EffectiveNetworkNearFadeEnd);
+
+    private bool TryGetCameraAgl(out float agl)
+    {
+        if (!IsInsideTree() || GetViewport()?.GetCamera3D() is not { } camera || _map is null)
+        {
+            agl = 0.0f;
+            return false;
+        }
+
+        if (Globe is { } globe)
+        {
+            Vec3 grid = globe.GridPosition(camera.GlobalPosition);
+            agl = MathF.Max(0.0f, (float)(grid.Z - _map.HeightAt(grid.X, grid.Y)));
+            return true;
+        }
+
+        Vector3 local = ToLocal(camera.GlobalPosition);
+        agl = MathF.Max(0.0f, local.Y - (float)_map.HeightAt(local.X, -local.Z));
+        return true;
+    }
+
+    private void RefreshVisibilityRanges(bool updateFadeAndBegin)
+    {
+        float cellSize = (float)_cellSize;
+        float blockSize = (float)_blockSize;
+        float cellBuildingEnd = StructureStreamingMath.ComputeVisibilityRangeEnd(EffectiveNearFadeEnd, cellSize, _currentAgl);
+        float cellNetworkEnd = StructureStreamingMath.ComputeVisibilityRangeEnd(EffectiveNetworkNearFadeEnd, cellSize, _currentAgl);
+        float blockBuildingEnd = StructureStreamingMath.ComputeVisibilityRangeEnd(EffectiveFarFadeEnd, blockSize, _currentAgl);
+        float blockNetworkEnd = StructureStreamingMath.ComputeVisibilityRangeEnd(EffectiveFarFadeEnd, blockSize, _currentAgl);
+        Vector4 cellBuildingFade = CurrentBuildingFade(block: false);
+        Vector4 cellNetworkFade = CurrentNetworkFade(block: false);
+        Vector4 blockBuildingFade = CurrentBuildingFade(block: true);
+        Vector4 blockNetworkFade = CurrentNetworkFade(block: true);
+        float blockRangeBegin = Math.Max(EffectiveNearFadeStart - blockSize * 0.75f, 0.0f);
+
+        foreach (Resident resident in _resident.Values)
+        {
+            ApplyVisibilityToGeometries(
+                resident.TrackedGeometries,
+                updateFadeAndBegin,
+                cellBuildingEnd,
+                cellNetworkEnd,
+                blockBuildingEnd,
+                blockNetworkEnd,
+                cellBuildingFade,
+                cellNetworkFade,
+                blockBuildingFade,
+                blockNetworkFade,
+                blockRangeBegin);
+
+            if (resident.Batches is { } batches)
+            {
+                for (int i = 0; i < batches.Count; i++)
+                {
+                    batches[i].RangeEnd = cellBuildingEnd;
+                    if (updateFadeAndBegin)
+                    {
+                        batches[i].Fade = cellBuildingFade;
+                    }
+                }
+            }
+        }
+    }
+
+    private void ApplyVisibilityToGeometries(List<TrackedGeometry> geometries, bool updateFadeAndBegin)
+    {
+        float cellSize = (float)_cellSize;
+        float blockSize = (float)_blockSize;
+        ApplyVisibilityToGeometries(
+            geometries,
+            updateFadeAndBegin,
+            StructureStreamingMath.ComputeVisibilityRangeEnd(EffectiveNearFadeEnd, cellSize, _currentAgl),
+            StructureStreamingMath.ComputeVisibilityRangeEnd(EffectiveNetworkNearFadeEnd, cellSize, _currentAgl),
+            StructureStreamingMath.ComputeVisibilityRangeEnd(EffectiveFarFadeEnd, blockSize, _currentAgl),
+            StructureStreamingMath.ComputeVisibilityRangeEnd(EffectiveFarFadeEnd, blockSize, _currentAgl),
+            CurrentBuildingFade(block: false),
+            CurrentNetworkFade(block: false),
+            CurrentBuildingFade(block: true),
+            CurrentNetworkFade(block: true),
+            Math.Max(EffectiveNearFadeStart - blockSize * 0.75f, 0.0f));
+    }
+
+    private static void ApplyVisibilityToGeometries(
+        List<TrackedGeometry> geometries,
+        bool updateFadeAndBegin,
+        float cellBuildingEnd,
+        float cellNetworkEnd,
+        float blockBuildingEnd,
+        float blockNetworkEnd,
+        Vector4 cellBuildingFade,
+        Vector4 cellNetworkFade,
+        Vector4 blockBuildingFade,
+        Vector4 blockNetworkFade,
+        float blockRangeBegin)
+    {
+        for (int i = 0; i < geometries.Count; i++)
+        {
+            TrackedGeometry tg = geometries[i];
+            if (!GodotObject.IsInstanceValid(tg.Instance))
+            {
+                continue;
+            }
+
+            switch (tg.Group)
+            {
+                case VisibilityGroup.CellBuilding:
+                    tg.Instance.VisibilityRangeEnd = cellBuildingEnd;
+                    if (updateFadeAndBegin)
+                    {
+                        tg.Instance.SetInstanceShaderParameter("fade", cellBuildingFade);
+                    }
+                    break;
+                case VisibilityGroup.CellNetwork:
+                    tg.Instance.VisibilityRangeEnd = cellNetworkEnd;
+                    if (updateFadeAndBegin)
+                    {
+                        tg.Instance.SetInstanceShaderParameter("fade", cellNetworkFade);
+                    }
+                    break;
+                case VisibilityGroup.BlockBuilding:
+                    tg.Instance.VisibilityRangeEnd = blockBuildingEnd;
+                    if (updateFadeAndBegin)
+                    {
+                        tg.Instance.VisibilityRangeBegin = blockRangeBegin;
+                        tg.Instance.SetInstanceShaderParameter("fade", blockBuildingFade);
+                    }
+                    break;
+                case VisibilityGroup.BlockNetwork:
+                    tg.Instance.VisibilityRangeEnd = blockNetworkEnd;
+                    if (updateFadeAndBegin)
+                    {
+                        tg.Instance.SetInstanceShaderParameter("fade", blockNetworkFade);
+                    }
+                    break;
+            }
+        }
+    }
 
     private double RectDistance(int x, int y, double size)
     {

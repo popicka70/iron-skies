@@ -1890,7 +1890,8 @@ public sealed partial class MultiplayerMain : Node3D
             _sun,
             GameSettings.GraphicsQuality,
             clouds: _clouds,
-            moon: _moon);
+            moon: _moon,
+            structures: _structures);
     }
 
     private void OnInGameSettingsChanged()
