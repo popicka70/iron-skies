@@ -4,6 +4,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Text.Json;
 using System.Threading;
+using System.Threading.Tasks;
 using Godot;
 using static IronSkies.Game.World.GlobeGeodesy;
 using FileAccess = Godot.FileAccess;
@@ -138,6 +139,10 @@ internal sealed class GeodeticTerrain : ITerrainSource
     private readonly Bounds _extent;
     internal string Directory { get; }
     private readonly TiledDetailTerrain? _inset30;
+    private readonly bool _authoritative;
+    private double _lastInsetPrefetchEast = double.NaN;
+    private double _lastInsetPrefetchNorth = double.NaN;
+    private int _insetPrefetchBusy;
 
     internal GeodeticTerrain(TerrainMeta meta, Catalog catalog, Heightmap normandy, bool authoritative)
     {
@@ -146,6 +151,7 @@ internal sealed class GeodeticTerrain : ITerrainSource
         Meta = meta;
         _extent = catalog.Extent;
         _normandy = normandy;
+        _authoritative = authoritative;
         Directory = catalog.Directory;
         _fine = new(Directory, authoritative ? 4 : 32);
         _mid = new(Directory, 64);
@@ -225,5 +231,57 @@ internal sealed class GeodeticTerrain : ITerrainSource
                     Level(density).Get(key, density);
             }
         }
+
+        if (_inset30 is not null && !stop.IsCancellationRequested
+            && TryProject(Geodetic.FromDegrees(center.South + 0.5, center.West + 0.5), out Utm centerUtm))
+        {
+            _inset30.PrefetchGlobeInset(
+                centerUtm.East - Meta.Origin.Easting,
+                centerUtm.North - Meta.Origin.Northing,
+                12_000.0,
+                _authoritative ? 4 : 6,
+                stop);
+        }
+    }
+
+    internal void QueueInset30Prefetch(double east, double north, CancellationToken stop)
+    {
+        if (_inset30 is null || stop.IsCancellationRequested)
+            return;
+
+        double dx = east - _lastInsetPrefetchEast;
+        double dy = north - _lastInsetPrefetchNorth;
+        if (double.IsFinite(_lastInsetPrefetchEast) && dx * dx + dy * dy < 500.0 * 500.0)
+            return;
+
+        if (Volatile.Read(ref _insetPrefetchBusy) != 0)
+            return;
+
+        _lastInsetPrefetchEast = east;
+        _lastInsetPrefetchNorth = north;
+
+        int maxTiles = _authoritative ? 4 : 6;
+        if (!_inset30.HasUncachedGlobeInsetTiles(east, north, 12_000.0, maxTiles))
+            return;
+
+        if (Interlocked.CompareExchange(ref _insetPrefetchBusy, 1, 0) != 0)
+            return;
+
+        TiledDetailTerrain inset = _inset30;
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                inset.PrefetchGlobeInset(east, north, 12_000.0, maxTiles, stop);
+            }
+            catch (Exception error)
+            {
+                GD.PushWarning($"[geodetic] 30m inset prefetch failed: {error.Message}");
+            }
+            finally
+            {
+                Volatile.Write(ref _insetPrefetchBusy, 0);
+            }
+        });
     }
 }

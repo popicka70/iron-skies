@@ -352,6 +352,175 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
         return (SampleTile(tile, x, y, east, north), t * t * (3 - 2 * t));
     }
 
+    internal bool HasUncachedGlobeInsetTiles(double east, double north, double radiusMeters, int maxTiles)
+    {
+        if (!_full || _stopping || maxTiles <= 0 || _fullCapacity <= 0)
+            return false;
+
+        var candidates = GetGlobeInsetCandidates(east, north, radiusMeters, maxTiles);
+        if (candidates.Count == 0)
+            return false;
+
+        _fullLock.EnterReadLock();
+        try
+        {
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                int key = candidates[i].Key;
+                if (!_tiles.ContainsKey(key) && !_failed.Contains(key))
+                    return true;
+            }
+            return false;
+        }
+        finally
+        {
+            _fullLock.ExitReadLock();
+        }
+    }
+
+    internal void PrefetchGlobeInset(
+        double east, double north, double radiusMeters, int maxTiles, CancellationToken stop)
+    {
+        if (!_full || _stopping || stop.IsCancellationRequested || maxTiles <= 0 || _fullCapacity <= 0)
+            return;
+
+        var candidates = GetGlobeInsetCandidates(east, north, radiusMeters, maxTiles);
+        if (candidates.Count == 0)
+            return;
+
+        var toLoad = new List<(int Key, HeightTileEntry Entry)>(candidates.Count);
+        _fullLock.EnterReadLock();
+        try
+        {
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                (int key, HeightTileEntry entry, _) = candidates[i];
+                if (_tiles.TryGetValue(key, out Tile? existing))
+                {
+                    existing.LastUsed = Interlocked.Increment(ref _clock);
+                }
+                else if (!_failed.Contains(key))
+                {
+                    toLoad.Add((key, entry));
+                }
+            }
+        }
+        finally
+        {
+            _fullLock.ExitReadLock();
+        }
+
+        for (int i = 0; i < toLoad.Count; i++)
+        {
+            if (_stopping || stop.IsCancellationRequested)
+                return;
+
+            (int key, HeightTileEntry entry) = toLoad[i];
+            short[] samples;
+            try
+            {
+                samples = ReadTileSamples(entry);
+            }
+            catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException)
+            {
+                _fullLock.EnterWriteLock();
+                try
+                {
+                    _failed.Add(key);
+                }
+                finally
+                {
+                    _fullLock.ExitWriteLock();
+                }
+                continue;
+            }
+
+            if (_stopping || stop.IsCancellationRequested)
+                return;
+
+            _fullLock.EnterWriteLock();
+            try
+            {
+                if (!_tiles.ContainsKey(key))
+                {
+                    _tiles.Add(key, new Tile
+                    {
+                        Samples = samples,
+                        Entry = entry,
+                        LastUsed = Interlocked.Increment(ref _clock),
+                    });
+                    EvictFull();
+                }
+            }
+            finally
+            {
+                _fullLock.ExitWriteLock();
+            }
+        }
+    }
+
+    private List<(int Key, HeightTileEntry Entry, double DistSq)> GetGlobeInsetCandidates(
+        double east, double north, double radiusMeters, int maxTiles)
+    {
+        var result = new List<(int Key, HeightTileEntry Entry, double DistSq)>(9);
+        if (!double.IsFinite(east) || !double.IsFinite(north)
+            || !double.IsFinite(radiusMeters) || radiusMeters < 0.0
+            || Math.Abs(east) >= _catalog.HalfExtent + radiusMeters
+            || Math.Abs(north) >= _catalog.HalfExtent + radiusMeters)
+        {
+            return result;
+        }
+
+        int cap = Math.Min(maxTiles, _fullCapacity);
+        if (cap <= 0)
+            return result;
+
+        int minX = TileIndexEast(east - radiusMeters);
+        int maxX = TileIndexEast(east + radiusMeters);
+        int minY = TileIndexNorth(north + radiusMeters);
+        int maxY = TileIndexNorth(north - radiusMeters);
+        double maxDistSq = radiusMeters * radiusMeters;
+
+        for (int ty = minY; ty <= maxY; ty++)
+        {
+            double tileNorth = _catalog.HalfExtent - ty * _strideMeters;
+            double tileSouth = tileNorth - _strideMeters;
+            double dy = north < tileSouth ? tileSouth - north
+                : north > tileNorth ? north - tileNorth
+                : 0.0;
+
+            for (int tx = minX; tx <= maxX; tx++)
+            {
+                int key = Key(tx, ty);
+                if (!_catalogByKey.TryGetValue(key, out HeightTileEntry? entry))
+                    continue;
+
+                double tileWest = -_catalog.HalfExtent + tx * _strideMeters;
+                double tileEast = tileWest + _strideMeters;
+                double dx = east < tileWest ? tileWest - east
+                    : east > tileEast ? east - tileEast
+                    : 0.0;
+                double distSq = dx * dx + dy * dy;
+                if (distSq <= maxDistSq)
+                    result.Add((key, entry, distSq));
+            }
+        }
+
+        if (result.Count > 1)
+        {
+            result.Sort(static (a, b) =>
+            {
+                int cmp = a.DistSq.CompareTo(b.DistSq);
+                return cmp != 0 ? cmp : a.Key.CompareTo(b.Key);
+            });
+        }
+
+        if (result.Count > cap)
+            result.RemoveRange(cap, result.Count - cap);
+
+        return result;
+    }
+
     public double HeightAt(double eastMeters, double northMeters)
     {
         if (HasFinerBaseCover(eastMeters, northMeters))

@@ -2349,17 +2349,25 @@ public partial class Main : Node3D
 
         if (_obstacles is StructureObstacleField obstacleField)
         {
+            obstacleField.DrainPrewarmed();
             if (_globeFlight is { } globeFlight
                 && globeFlight.TryIntegrationLocalToObstacleSpace(
                     Vec3.Zero, out Vec3 obsPos, out double scale))
             {
-                obstacleField.Prewarm(obsPos.X, obsPos.Y,
-                    scale > 1.0 ? 1000.0 * scale : 1000.0);
+                double radius = scale > 1.0 ? Math.Min(3000.0 * scale, 5000.0) : 3000.0;
+                obstacleField.QueuePrewarm(obsPos.X, obsPos.Y, radius);
             }
             else
             {
-                obstacleField.Prewarm(_sim.State.Position.X, _sim.State.Position.Y, 1000.0);
+                obstacleField.QueuePrewarm(_sim.State.Position.X, _sim.State.Position.Y, 3000.0);
             }
+        }
+        else if (_obstacles is FrameProjectedObstacleField projectedField)
+        {
+            projectedField.DrainPrewarmed();
+            projectedField.QueuePrewarm(
+                _globeFlight is not null ? Vec3.Zero : _sim.State.Position,
+                3000.0);
         }
 
         // The takeoff golden is a fixed input trace, not a frame-time test.
@@ -6644,6 +6652,7 @@ public partial class Main : Node3D
 
     public override void _ExitTree()
     {
+        (_obstacles as IDisposable)?.Dispose();
         _headTrackingReceiver.Dispose();
         _volumetricClouds?.DisposeGpuResources();
         if (!_mapEditorShowcase)
@@ -6940,6 +6949,7 @@ public partial class Main : Node3D
                 _sim.State.Position.Z);
             _structures.SetFocus(
                 _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
+            PrewarmObstaclesAtSpawn();
             _airfields.SetFocus(
                 _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
             _combat.Globe = _renderOrigin.Globe;
@@ -7447,6 +7457,7 @@ public partial class Main : Node3D
             _sim.State.Position.Z);
         _structures.SetFocus(
             _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
+        PrewarmObstaclesAtSpawn();
         _structureDamageFx?.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
         _airfields.SetFocus(
             _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
@@ -7486,6 +7497,30 @@ public partial class Main : Node3D
         }
         double handoffMs = (Stopwatch.GetTimestamp() - handoffStart) * 1000.0 / Stopwatch.Frequency;
         GD.Print($"[spawn] handoff={handoffMs:0.0} ms (terrainFocus={setFocusMs:0.0} ms terrainPrewarm={terrainPrewarmMs:0.0} ms streamers={streamersMs:0.0} ms)");
+    }
+
+    private void PrewarmObstaclesAtSpawn()
+    {
+        if (_obstacles is StructureObstacleField obstacleField)
+        {
+            if (_globeFlight is { } globeFlight
+                && globeFlight.TryIntegrationLocalToObstacleSpace(
+                    Vec3.Zero, out Vec3 obsPos, out double scale))
+            {
+                double radius = scale > 1.0 ? Math.Min(2000.0 * scale, 5000.0) : 2000.0;
+                obstacleField.Prewarm(obsPos.X, obsPos.Y, radius);
+            }
+            else
+            {
+                obstacleField.Prewarm(_sim.State.Position.X, _sim.State.Position.Y, 2000.0);
+            }
+        }
+        else if (_obstacles is FrameProjectedObstacleField projectedField)
+        {
+            projectedField.Prewarm(
+                _globeFlight is not null ? Vec3.Zero : _sim.State.Position,
+                2000.0);
+        }
     }
 
     /// <summary>Counts every renderable surface in an aircraft visual subtree (perf-box debug).</summary>

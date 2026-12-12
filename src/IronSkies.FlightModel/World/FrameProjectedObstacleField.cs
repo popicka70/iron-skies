@@ -52,6 +52,39 @@ public sealed class FrameProjectedObstacleField : IProjectedObstacleField
         field.Prewarm(obstaclePoint.X, obstaclePoint.Y, scaledRadius);
     }
 
+    /// <summary>
+    /// Enqueues background prewarm of structure cells around <paramref name="callerPoint"/>
+    /// in the caller's frame when the underlying field is a <see cref="StructureObstacleField"/>.
+    /// </summary>
+    public void QueuePrewarm(Vec3 callerPoint, double radiusMeters)
+    {
+        if (!double.IsFinite(radiusMeters) || radiusMeters < 0.0
+            || _inner is not StructureObstacleField field
+            || !_mapper.TryToObstacleSpace(callerPoint, out Vec3 obstaclePoint, out double scale)
+            || !double.IsFinite(scale)
+            || !(scale > 0.0))
+        {
+            return;
+        }
+
+        double scaledRadius = scale > 1.0
+            ? System.Math.Min(radiusMeters * scale, System.Math.Max(5000.0, radiusMeters))
+            : radiusMeters;
+        field.QueuePrewarm(obstaclePoint.X, obstaclePoint.Y, scaledRadius);
+    }
+
+    /// <summary>
+    /// Adopts any completed background-prewarmed cells into the underlying
+    /// <see cref="StructureObstacleField"/> LRU.
+    /// </summary>
+    public void DrainPrewarmed()
+    {
+        if (_inner is StructureObstacleField field)
+        {
+            field.DrainPrewarmed();
+        }
+    }
+
     public bool Intersects(Vec3 point)
     {
         if (!_mapper.TryToObstacleSpace(point, out Vec3 obstaclePoint, out _))

@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Math;
 
@@ -16,15 +18,21 @@ namespace IronSkies.FlightModel.World;
 /// claims a cell owns it. Cells are decoded lazily around query points into a small
 /// LRU; landmark hulls are loaded once per region.
 /// </summary>
-public sealed class StructureObstacleField : IScaledDestructibleObstacleField
+public sealed class StructureObstacleField : IScaledDestructibleObstacleField, IDisposable
 {
     public const int DefaultMaxCells = 48;
+    private const int MaxQueuedPrewarmCells = 128;
 
     private readonly Dictionary<long, List<CellEntry>> _catalog;
     private readonly Dictionary<string, Region> _regions;
     private readonly Dictionary<long, ObstacleIndex> _loaded = new();
     private readonly LinkedList<long> _lru = new();
     private readonly Dictionary<long, LinkedListNode<long>> _lruNodes = new();
+    private readonly HashSet<long> _queuedOrInFlight = new();
+    private readonly ConcurrentQueue<(long Key, ObstacleIndex? Index)> _completedPrewarm = new();
+    private BlockingCollection<long>? _prewarmQueue;
+    private Thread? _prewarmWorker;
+    private volatile bool _disposed;
     private readonly IGroundSurface _ground;
     private readonly Func<double, double, bool>? _excluded;
     private readonly IStructureBuildingFilter? _buildingFilter;
@@ -423,6 +431,12 @@ public sealed class StructureObstacleField : IScaledDestructibleObstacleField
     /// <summary>Loads the cells within <paramref name="radius"/> metres so the tick does no I/O.</summary>
     public void Prewarm(double east, double north, double radius)
     {
+        if (!double.IsFinite(east) || !double.IsFinite(north)
+            || !double.IsFinite(radius) || radius < 0.0)
+        {
+            return;
+        }
+
         int minX = CellX(east - radius), maxX = CellX(east + radius);
         int minY = CellY(north - radius), maxY = CellY(north + radius);
         for (int y = minY; y <= maxY; y++)
@@ -436,6 +450,116 @@ public sealed class StructureObstacleField : IScaledDestructibleObstacleField
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Enqueues uncached catalog cells within <paramref name="radius"/> metres for
+    /// background decode on a single worker thread so the simulation tick never stalls
+    /// on cell I/O. Call <see cref="DrainPrewarmed"/> on the simulation thread to adopt
+    /// finished cells into the LRU.
+    /// </summary>
+    public void QueuePrewarm(double east, double north, double radius)
+    {
+        if (_disposed || !double.IsFinite(east) || !double.IsFinite(north)
+            || !double.IsFinite(radius) || radius < 0.0)
+        {
+            return;
+        }
+
+        DrainPrewarmed();
+        EnsurePrewarmWorker();
+        BlockingCollection<long>? queue = _prewarmQueue;
+        if (queue is null)
+        {
+            return;
+        }
+
+        int minX = CellX(east - radius), maxX = CellX(east + radius);
+        int minY = CellY(north - radius), maxY = CellY(north + radius);
+        for (int y = minY; y <= maxY; y++)
+        {
+            for (int x = minX; x <= maxX; x++)
+            {
+                long key = Key(x, y);
+                if (!_catalog.ContainsKey(key))
+                {
+                    continue;
+                }
+
+                if (_loaded.ContainsKey(key))
+                {
+                    TouchLru(key);
+                    continue;
+                }
+
+                if (!_queuedOrInFlight.Add(key))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    if (!queue.TryAdd(key))
+                    {
+                        _queuedOrInFlight.Remove(key);
+                    }
+                }
+                catch (Exception error) when (error is InvalidOperationException or ObjectDisposedException)
+                {
+                    _queuedOrInFlight.Remove(key);
+                    return;
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Adopts completed background-prewarmed cells into the main-thread LRU in O(1)
+    /// per cell. Safe to call every physics tick (zero allocations when empty).
+    /// </summary>
+    public void DrainPrewarmed()
+    {
+        if (_completedPrewarm.IsEmpty)
+        {
+            return;
+        }
+
+        while (_completedPrewarm.TryDequeue(out (long Key, ObstacleIndex? Index) item))
+        {
+            _queuedOrInFlight.Remove(item.Key);
+            if (item.Index is not null && !_loaded.ContainsKey(item.Key))
+            {
+                Remember(item.Key, item.Index);
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        BlockingCollection<long>? queue = _prewarmQueue;
+        Thread? worker = _prewarmWorker;
+        _prewarmQueue = null;
+        _prewarmWorker = null;
+
+        if (queue is not null)
+        {
+            try
+            {
+                queue.CompleteAdding();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        }
+
+        worker?.Join(TimeSpan.FromSeconds(2));
+        queue?.Dispose();
     }
 
     public bool Intersects(Vec3 point)
@@ -604,17 +728,25 @@ public sealed class StructureObstacleField : IScaledDestructibleObstacleField
 
     private ObstacleIndex Cell(long key)
     {
+        DrainPrewarmed();
         if (_loaded.TryGetValue(key, out ObstacleIndex? index))
         {
-            if (_lruNodes.TryGetValue(key, out LinkedListNode<long>? node))
-            {
-                _lru.Remove(node);
-                _lru.AddLast(node);
-            }
-
+            TouchLru(key);
             return index;
         }
 
+        if (!_catalog.ContainsKey(key))
+        {
+            return ObstacleIndex.Empty;
+        }
+
+        ObstacleIndex built = BuildCell(key);
+        Remember(key, built);
+        return built;
+    }
+
+    private ObstacleIndex BuildCell(long key)
+    {
         if (!_catalog.TryGetValue(key, out List<CellEntry>? entries))
         {
             return ObstacleIndex.Empty;
@@ -642,9 +774,61 @@ public sealed class StructureObstacleField : IScaledDestructibleObstacleField
                 _ground, _excluded, _buildingFilter));
         }
 
-        var built = new ObstacleIndex(boxes.ToArray(), 32.0, cellX, cellY, originEast, originNorth, CellSize);
-        Remember(key, built);
-        return built;
+        return new ObstacleIndex(boxes.ToArray(), 32.0, cellX, cellY, originEast, originNorth, CellSize);
+    }
+
+    private void EnsurePrewarmWorker()
+    {
+        if (_prewarmQueue is not null || _disposed)
+        {
+            return;
+        }
+
+        var queue = new BlockingCollection<long>(MaxQueuedPrewarmCells);
+        var worker = new Thread(() => PrewarmWorkerLoop(queue))
+        {
+            IsBackground = true,
+            Name = "ObstaclePrewarm",
+        };
+        _prewarmQueue = queue;
+        _prewarmWorker = worker;
+        worker.Start();
+    }
+
+    private void PrewarmWorkerLoop(BlockingCollection<long> queue)
+    {
+        try
+        {
+            foreach (long key in queue.GetConsumingEnumerable())
+            {
+                if (_disposed)
+                {
+                    break;
+                }
+
+                try
+                {
+                    ObstacleIndex built = BuildCell(key);
+                    _completedPrewarm.Enqueue((key, built));
+                }
+                catch
+                {
+                    _completedPrewarm.Enqueue((key, null));
+                }
+            }
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    }
+
+    private void TouchLru(long key)
+    {
+        if (_lruNodes.TryGetValue(key, out LinkedListNode<long>? node))
+        {
+            _lru.Remove(node);
+            _lru.AddLast(node);
+        }
     }
 
     private void Remember(long key, ObstacleIndex index)
