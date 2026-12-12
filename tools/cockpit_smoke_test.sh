@@ -67,6 +67,7 @@ case "$aircraft" in
   spitfire-mk9) hero="Spitfire LF IX" ;;
   bf109-g6) hero="Bf 109 G-6" ;;
   fw190-a8) hero="Fw 190 A-8" ;;
+  fw190-d9) hero="Fw 190 D-9" ;;
   p51d-25) hero="P-51D-25" ;;
   p47d-25) hero="P-47D-25" ;;
   typhoon-1b) hero="Typhoon Mk Ib" ;;

@@ -37,13 +37,17 @@ except ImportError:  # pragma: no cover - painter mode
 # Godot-space hero pilot eye datum (x, y up, z aft), copied from
 # SpitfireCockpitMotionModel.GetHeroPilotEyeDatum. Blender space is (x, -z, y).
 PILOT_EYE_GODOT = {
+    "fw190-a8": (0.0, 0.762, 0.05),
+    "fw190-d9": (0.0, 0.780, 0.05),
+    "spitfire-mk9": (0.0, 0.731, 0.05),
+    "spitfire-mk14": (0.0, 0.755, 0.05),
     "p51d-25": (0.0, 0.748, -0.08),
     "p47d-25": (0.0, 0.400, 0.06),
     "typhoon-1b": (0.0, 0.660, 0.27),
     "tempest-v": (0.0, 0.737, 0.18),
-    "me262-a1a": (0.0, 0.747, 0.56),
+    "me262-a1a": (0.0, 0.720, 0.56),
     "p38j": (0.0, 0.740, -0.27),
-    "mosquito-fb6": (-0.238, 0.850, -0.905),
+    "mosquito-fb6": (-0.210, 0.850, -0.905),
     "bf110-g4": (0.0, 0.905, -1.040),
     "ar234-b2": (0.0, 0.160, -3.250),
     "a20g": (0.0, 1.120, -1.520),
@@ -58,7 +62,7 @@ PILOT_EYE_GODOT = {
     "halifax-b3": (-0.300, 1.120, -4.300),
     "ju52-3m": (-0.310, 1.290, -2.160),
 }
-DEFAULT_EYE_GODOT = (0.0, 0.720, 0.05)  # spitfire-mk9, bf109-g6/k4, fw190-a8/d9
+DEFAULT_EYE_GODOT = (0.0, 0.720, 0.05)  # bf109-g6/k4
 
 EYE_DOT_MIN = 0.05        # n . to_eye must exceed this for facing="eye"
 UP_DOT_MIN = 0.5          # n.z must exceed this for facing="up"

@@ -162,6 +162,14 @@ public static class ArmoredWindscreenOptics
     public const double AcrylicIndex = 1.49;
     /// <summary>Default soft edge for <see cref="ComputeEyeShift"/>, metres in the pane plane.</summary>
     public const double DefaultEdgeBlendM = 0.10;
+    /// <summary>
+    /// Runtime outset of the soft edge (<see cref="ComputeEyeShift"/>'s <c>edgeBlendOutsetM</c>):
+    /// half the band width moves the whole fade outside the glass, over the rebate frame, coaming
+    /// or thin side glazing. Every view-centre ray that passes through the armour glass then gets
+    /// the full Snell's-law shift, including a level or slightly nose-down aim just above the
+    /// pane's bottom edge.
+    /// </summary>
+    public const double FrameEdgeBlendOutsetM = 0.5 * DefaultEdgeBlendM;
 
     private const double Inch = 0.0254;
 
@@ -287,15 +295,18 @@ public static class ArmoredWindscreenOptics
     /// <summary>
     /// Equivalent eye displacement for the view-centre ray: the world seen through the slab is the world
     /// seen from <c>eye + Offset</c>. The weight fades from 1 to 0 across a soft band of
-    /// <paramref name="edgeBlendM"/> centred on the pane border, so looking away from the windscreen
-    /// smoothly returns to the bare eye. All vectors share one aircraft frame.
+    /// <paramref name="edgeBlendM"/> centred on the pane border moved outward by
+    /// <paramref name="edgeBlendOutsetM"/> (0: centred on the border; <see cref="FrameEdgeBlendOutsetM"/>:
+    /// entirely outside the glass), so looking away from the windscreen smoothly returns to the bare
+    /// eye. All vectors share one aircraft frame.
     /// </summary>
     public static ArmoredWindscreenEyeShift ComputeEyeShift(
         in ArmoredWindscreenPane pane,
         in ArmoredWindscreenSpec spec,
         Vec3 eye,
         Vec3 lookDirection,
-        double edgeBlendM = DefaultEdgeBlendM)
+        double edgeBlendM = DefaultEdgeBlendM,
+        double edgeBlendOutsetM = 0.0)
     {
         if (!pane.IsValid || spec.GlassThicknessM <= 0.0)
         {
@@ -328,9 +339,10 @@ public static class ArmoredWindscreenOptics
         double outsideV = DeterministicMath.Max(qv, 0.0);
         double signedDistance = DeterministicMath.Sqrt(outsideU * outsideU + outsideV * outsideV)
             + DeterministicMath.Min(DeterministicMath.Max(qu, qv), 0.0);
+        double band = signedDistance - edgeBlendOutsetM;
         double weight = edgeBlendM > 0.0
-            ? 1.0 - SmoothStep(-0.5 * edgeBlendM, 0.5 * edgeBlendM, signedDistance)
-            : signedDistance <= 0.0 ? 1.0 : 0.0;
+            ? 1.0 - SmoothStep(-0.5 * edgeBlendM, 0.5 * edgeBlendM, band)
+            : band <= 0.0 ? 1.0 : 0.0;
         if (weight <= 0.0)
         {
             return ArmoredWindscreenEyeShift.None;

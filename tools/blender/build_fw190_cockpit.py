@@ -1525,17 +1525,21 @@ def build_canopy(c: Fw190ShowcaseCockpit, ext: dict) -> None:
         c.disk("Grab handle flange", (hx, .448, .882), .009, .005, "frame", 12, (0, 1, 0))
 
     # Heavy Fw 190 A-8 Sloped Head Armour (Kopfpanzer) integrated with rear sliding hood bracing
-    armour_xz = [(-.215, .445), (.215, .445), (.182, .685), (.124, .774), (-.124, .774), (-.182, .685)]
+    armour_top = .774
+    armour_xz = [(-.215, .445), (.215, .445), (.182, .685), (.124, armour_top), (-.124, armour_top), (-.182, .685)]
     c.plate("Head armour", armour_xz, -.458, .024, "frame", .007)
-    c.plate("Armour reinforcing pad", [(-.152, .565), (.152, .565), (.108, .752), (-.108, .752)],
+    # The headrest follows the pilot's head (32 mm below the eye line) but its top stays 12 mm
+    # under the armour plate's top edge; the reinforcing pad always backs the whole cushion.
+    hr_z = min(pilot_eye_blender(CARD_AUDIT_ID).z - .032, armour_top - .044 - .012)
+    c.plate("Armour reinforcing pad", [(-.152, .565), (.152, .565), (.108, hr_z + .048), (-.108, hr_z + .048)],
             -.432, .011, "paint", .005)
-    c.knob_sculpted("Leather headrest", 0.0, -.408, .688, .073, .026, .044, "leather")
-    c.tube("Headrest welt", [(.072 * math.cos(math.tau * k / 48), -.408, .688 + .043 * math.sin(math.tau * k / 48))
+    c.knob_sculpted("Leather headrest", 0.0, -.408, hr_z, .073, .026, .044, "leather")
+    c.tube("Headrest welt", [(.072 * math.cos(math.tau * k / 48), -.408, hr_z + .043 * math.sin(math.tau * k / 48))
                              for k in range(49)], .0017, "black", 1)
     # Quilted stitching seams following the cushion crown
     for xq in (-.036, 0.0, .036):
-        c.tube("Headrest stitch", [(xq, -.3880, .658), (xq, -.3832, .673), (xq, -.3822, .688),
-                                   (xq, -.3832, .703), (xq, -.3880, .718)], .0009, "black", 1)
+        c.tube("Headrest stitch", [(xq, -.3880, hr_z - .030), (xq, -.3832, hr_z - .015), (xq, -.3822, hr_z),
+                                   (xq, -.3832, hr_z + .015), (xq, -.3880, hr_z + .030)], .0009, "black", 1)
     for side in (-1, 1):
         # Iconic twin tubular bracing arms carrying head armour directly into rear deck & rear hood frame
         c.tube("Armour bracing arm", [
@@ -1689,34 +1693,51 @@ def build_panel(c: Fw190ShowcaseCockpit, ext: dict) -> None:
     c.box("AFN-2 housing", (.132, .532, .642), (.068, .044, .064), "frame", .006)
     c.instrument("Homing", .132, .512, .642, .026, None)
 
-    # 6. Central Revi 16B Reflector Gunsight (100% unobstructed sightline to eye z=0.720!)
+    # 6. Central Revi 16 B reflector gunsight. The mounting shoe stays bolted into the panel-top
+    # notch; a pressed cradle carries the sight head so the ReflectorPane centre sits exactly on
+    # the hero eye line (SpitfireCockpitMotionModel.GetHeroPilotEyeDatum via pilot_eye_blender).
+    # The head geometry below is authored for a reflector centre at z 0.731 and lifted as a unit.
+    eye_z = pilot_eye_blender(CARD_AUDIT_ID).z
+    lift = eye_z - .731
+    tilt = math.radians(-10)
     c.box("Revi mounting shoe", (0.0, .518, .646), (.084, .092, .016), "frame", .004)
     for bx in (-.034, .034):
         c.disk("Revi base bolt", (bx, .478, .652), .0042, .005, "alloy", 6, (0, 0, 1))
-    revi = c.box("Revi 16 B casting", (0.0, .498, .666), (.068, .084, .044), "black", .012,
-                 (math.radians(-10), 0, 0))
+    # Cradle: from inside the shoe up into the casting underside (highest at its rear edge,
+    # y .470), so the casting sits on it with no gap and its top stays hidden in the casting.
+    cradle_top = .666 + lift + (.470 - .498) * math.sin(tilt) - .022 * math.cos(tilt) + .004
+    c.box("Revi mounting cradle", (0.0, .498, (.650 + cradle_top) * .5), (.060, .056, cradle_top - .650),
+          "frame", .004)
+    for side in (-1, 1):
+        c.box("Revi cradle gusset", (side * .031, .498, (.654 + cradle_top) * .5 - .004),
+              (.004, .044, cradle_top - .662), "frame", .0012)
+        c.disk("Revi cradle rivet", (side * .0335, .486, .662), .0022, .002, "alloy", 8, (1, 0, 0))
+        c.disk("Revi cradle rivet", (side * .0335, .510, .662), .0022, .002, "alloy", 8, (1, 0, 0))
+    revi = c.box("Revi 16 B casting", (0.0, .498, .666 + lift), (.068, .084, .044), "black", .012,
+                 (tilt, 0, 0))
     revi.modifiers["Machined edges"].segments = 4
     for rz in (.656, .664, .672):
-        c.box("Revi cooling rib", (0.0, .498, rz), (.074, .064, .0036), "frame", .001, (math.radians(-10), 0, 0))
-    c.box("Revi forehead pad", (0.0, .453, .672), (.062, .014, .026), "leather", .006,
-          (math.radians(-10), 0, 0), smooth=True)
+        c.box("Revi cooling rib", (0.0, .498, rz + lift), (.074, .064, .0036), "frame", .001, (tilt, 0, 0))
+    c.box("Revi forehead pad", (0.0, .453, .672 + lift), (.062, .014, .026), "leather", .006,
+          (tilt, 0, 0), smooth=True)
     # Brightness & range adjustment knobs + braided power cable
-    c.disk("Revi brightness knob", (-.038, .496, .666), .0090, .010, "brass", 16, (1, 0, 0))
-    c.disk("Revi range knob", (.038, .496, .666), .0090, .010, "steel", 16, (1, 0, 0))
+    c.disk("Revi brightness knob", (-.038, .496, .666 + lift), .0090, .010, "brass", 16, (1, 0, 0))
+    c.disk("Revi range knob", (.038, .496, .666 + lift), .0090, .010, "steel", 16, (1, 0, 0))
     coil_pts = [
-        (.038 + .010 * math.cos(k * math.tau / 12), .512 + k * .0025, .662 - k * .0020 + .006 * math.sin(k * math.tau / 12))
+        (.038 + .010 * math.cos(k * math.tau / 12), .512 + k * .0025,
+         .662 + lift - k * .0020 + .006 * math.sin(k * math.tau / 12))
         for k in range(14)
     ]
     c.tube("Revi power coil", coil_pts, .0024, "rubber", 2)
 
-    # Collimator rim + coated blue optic lens (sits cleanly at z <= 0.694, well below 0.703 reticle bottom!)
-    c.disk("Collimator rim", (0.0, .498, .688), .026, .008, "steel", 28, (0, 0, 1))
-    c.disk("Collimator lens", (0.0, .498, .692), .021, .004, "blue", 28, (0, 0, 1))
+    # Collimator rim + coated blue optic lens (top 39 mm under the eye line, ~4 deg below the reticle)
+    c.disk("Collimator rim", (0.0, .498, .688 + lift), .026, .008, "steel", 28, (0, 0, 1))
+    c.disk("Collimator lens", (0.0, .498, .692 + lift), .021, .004, "blue", 28, (0, 0, 1))
 
-    # Single crisp ReflectorPane centred at (0.0, 0.498, 0.731) -> 0 mm lateral, 11 mm vertical from eye z=0.72!
+    # Single crisp ReflectorPane centred on the eye line: 0 mm lateral, 0 mm vertical.
     reflector = [
-        (-.058, .472, .698), (.058, .472, .698),
-        (.058, .524, .764), (-.058, .524, .764),
+        (-.058, .472, .698 + lift), (.058, .472, .698 + lift),
+        (.058, .524, .764 + lift), (-.058, .524, .764 + lift),
     ]
     c.pane("ReflectorPane", reflector)
     rn = (Vector(reflector[1]) - Vector(reflector[0])).cross(Vector(reflector[3]) - Vector(reflector[0])).normalized()
@@ -1727,6 +1748,7 @@ def build_panel(c: Fw190ShowcaseCockpit, ext: dict) -> None:
            [(1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], "refl_edge", smooth=False)
     # Two short chamfered ears grip only the lower glass corners (upper ~74 % of each edge
     # bare glass), each on a low seat bridging onto the casting top: no upright posts.
+    casting_top = .686 + lift
     for side in (-1, 1):
         ear_v, ear_f = corner_ear(reflector[0], reflector[1], reflector[3], side, .004,
                                   overlap=.0035, outboard=.0055, top_in=.016, top_out=.022,
@@ -1736,19 +1758,19 @@ def build_panel(c: Fw190ShowcaseCockpit, ext: dict) -> None:
         seat_x1 = max(abs(p[0]) for p in ear_v) + .001
         seat_y0 = min(p[1] for p in foot) - .001
         seat_z1 = max(p[2] for p in foot) + .001
-        c.box("Revi glass seat", (side * (.030 + seat_x1) * .5, (seat_y0 + .490) * .5, (.686 + seat_z1) * .5),
-              (seat_x1 - .030, .490 - seat_y0, seat_z1 - .686), "black", .002)
+        c.box("Revi glass seat", (side * (.030 + seat_x1) * .5, (seat_y0 + .490) * .5, (casting_top + seat_z1) * .5),
+              (seat_x1 - .030, .490 - seat_y0, seat_z1 - casting_top), "black", .002)
         out_c = [sum(ear_v[k][i] for k in (4, 5, 6, 7)) / 4 for i in range(3)]
         c.disk("Revi clamp screw", (out_c[0] + side * .001, out_c[1], out_c[2]), .0021, .002, "steel", 10, (1, 0, 0))
 
     # Slim green-tinted sun filter folded flat forward ahead of collimator (0 obstruction on aiming glass!)
     sf_pts = [
-        (-.044, .512, .693), (.044, .512, .693),
-        (.044, .544, .692), (-.044, .544, .692),
+        (-.044, .512, .693 + lift), (.044, .512, .693 + lift),
+        (.044, .544, .692 + lift), (-.044, .544, .692 + lift),
     ]
     c.mesh("Revi sun filter glass", sf_pts, [(0, 1, 2, 3)], "sun_filter", smooth=False)
-    c.rod("Revi sun filter side arm", (.044, .506, .692), (.044, .544, .692), .0016, "frame", 10)
-    c.rod("Revi sun filter hinge", (.034, .506, .692), (.048, .506, .692), .0022, "steel", 10)
+    c.rod("Revi sun filter side arm", (.044, .506, .692 + lift), (.044, .544, .692 + lift), .0016, "frame", 10)
+    c.rod("Revi sun filter hinge", (.034, .506, .692 + lift), (.048, .506, .692 + lift), .0022, "steel", 10)
 
 
 # ---------------------------------------------------------------------------

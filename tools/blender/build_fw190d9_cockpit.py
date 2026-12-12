@@ -1619,16 +1619,20 @@ def build_canopy(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
         c.disk("Grab handle flange", (hx, .248, .880), .0085, .005, "frame", 12, (0, 1, 0))
 
     # Heavy Fw 190 D-9 Sloped Head Armour (Kopfpanzer) integrated with blown Galland hood bracing
-    armour_xz = [(-.212, .460), (.212, .460), (.180, .695), (.122, .784), (-.122, .784), (-.180, .695)]
+    armour_top = .784
+    armour_xz = [(-.212, .460), (.212, .460), (.180, .695), (.122, armour_top), (-.122, armour_top), (-.180, .695)]
     c.plate("Head armour", armour_xz, -.488, .024, "frame", .007)
-    c.plate("Armour reinforcing pad", [(-.150, .578), (.150, .578), (.106, .762), (-.106, .762)],
+    # The headrest follows the pilot's head (32 mm below the eye line) but its top stays 12 mm
+    # under the armour plate's top edge; the reinforcing pad always backs the whole cushion.
+    hr_z = min(pilot_eye_blender(CARD_AUDIT_ID).z - .032, armour_top - .044 - .012)
+    c.plate("Armour reinforcing pad", [(-.150, .578), (.150, .578), (.106, hr_z + .048), (-.106, hr_z + .048)],
             -.462, .011, "paint", .005)
-    c.knob_sculpted("Leather headrest", 0.0, -.438, .698, .072, .026, .044, "leather")
-    c.tube("Headrest welt", [(.071 * math.cos(math.tau * k / 48), -.438, .698 + .043 * math.sin(math.tau * k / 48))
+    c.knob_sculpted("Leather headrest", 0.0, -.438, hr_z, .072, .026, .044, "leather")
+    c.tube("Headrest welt", [(.071 * math.cos(math.tau * k / 48), -.438, hr_z + .043 * math.sin(math.tau * k / 48))
                              for k in range(49)], .0017, "black", 1)
     for xq in (-.036, 0.0, .036):
-        c.tube("Headrest stitch", [(xq, -.4180, .668), (xq, -.4132, .683), (xq, -.4122, .698),
-                                   (xq, -.4132, .713), (xq, -.4180, .728)], .0009, "black", 1)
+        c.tube("Headrest stitch", [(xq, -.4180, hr_z - .030), (xq, -.4132, hr_z - .015), (xq, -.4122, hr_z),
+                                   (xq, -.4132, hr_z + .015), (xq, -.4180, hr_z + .030)], .0009, "black", 1)
     for side in (-1, 1):
         c.tube("Armour bracing arm", [
             (side * .165, -.470, .522),
@@ -1783,36 +1787,50 @@ def build_panel(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
     c.box("AFN-2 housing", (.130, .439, .638), (.066, .042, .062), "frame", .006)
     c.instrument("Homing", .130, .420, .638, .025, None)
 
-    # 6. Central EZ 42 Gyro Gunsight (100% unobstructed sightline to eye z=0.720 + wingspan table pad!)
+    # 6. Central EZ 42 gyro gunsight with its wingspan-table crash pad. The mounting shoe stays
+    # bolted into the panel-top notch; the tall gyro housing carries the sight head so the
+    # ReflectorPane centre sits exactly on the hero eye line (SpitfireCockpitMotionModel.
+    # GetHeroPilotEyeDatum via pilot_eye_blender). The head geometry below is authored for a
+    # reflector centre at z 0.729 and lifted as a unit.
+    eye_z = pilot_eye_blender(CARD_AUDIT_ID).z
+    lift = eye_z - .729
     c.box("EZ 42 mounting shoe", (0.0, .424, .646), (.086, .088, .016), "frame", .004)
     for bx in (-.034, .034):
         c.disk("EZ 42 base bolt", (bx, .386, .652), .0042, .005, "alloy", 6, (0, 0, 1))
-    c.disk("EZ 42 gyro drum", (0.0, .404, .660), .031, .022, "black", 28, (0, 0, 1))
-    c.disk("EZ 42 range ring", (0.0, .404, .664), .034, .008, "frame", 28, (0, 0, 1))
-    ez = c.box("EZ 42 casting", (0.0, .404, .678), (.092, .082, .028), "frame", .008,
+    # Gyro housing: from inside the shoe up into the gyro drum, the lower body of the EZ 42.
+    housing_top = .649 + lift + .004
+    c.box("EZ 42 gyro housing", (0.0, .404, (.650 + housing_top) * .5), (.072, .070, housing_top - .650),
+          "frame", .006)
+    for sx in (-.026, .026):
+        for sz in (.664, housing_top - .012):
+            c.screw((sx, .3685, sz), .0028)
+    c.disk("EZ 42 gyro drum", (0.0, .404, .660 + lift), .031, .022, "black", 28, (0, 0, 1))
+    c.disk("EZ 42 range ring", (0.0, .404, .664 + lift), .034, .008, "frame", 28, (0, 0, 1))
+    ez = c.box("EZ 42 casting", (0.0, .404, .678 + lift), (.092, .082, .028), "frame", .008,
                (math.radians(-10), 0, 0))
     ez.modifiers["Machined edges"].segments = 4
 
     # Signature EZ 42 angled leather crash pad with crisp German/Allied wingspan table
-    c.box("EZ 42 leather crash pad", (0.0, .354, .666), (.088, .022, .048), "leather", .008,
+    c.box("EZ 42 leather crash pad", (0.0, .354, .666 + lift), (.088, .022, .048), "leather", .008,
           (math.radians(-12), 0, 0), smooth=True)
-    c.placard_front("Sight", 0.0, .3415, .666, .066, .044, tilt_deg=-12.0)
+    c.placard_front("Sight", 0.0, .3415, .666 + lift, .066, .044, tilt_deg=-12.0)
 
-    c.disk("EZ 42 brightness knob", (-.048, .402, .676), .0088, .010, "brass", 16, (1, 0, 0))
-    c.disk("EZ 42 range knob", (.048, .402, .676), .0088, .010, "steel", 16, (1, 0, 0))
+    c.disk("EZ 42 brightness knob", (-.048, .402, .676 + lift), .0088, .010, "brass", 16, (1, 0, 0))
+    c.disk("EZ 42 range knob", (.048, .402, .676 + lift), .0088, .010, "steel", 16, (1, 0, 0))
     coil_pts = [
-        (.044 + .010 * math.cos(k * math.tau / 12), .418 + k * .0024, .666 - k * .0020 + .006 * math.sin(k * math.tau / 12))
+        (.044 + .010 * math.cos(k * math.tau / 12), .418 + k * .0024,
+         .666 + lift - k * .0020 + .006 * math.sin(k * math.tau / 12))
         for k in range(14)
     ]
     c.tube("EZ 42 power coil", coil_pts, .0024, "rubber", 2)
 
-    c.disk("Collimator rim", (0.0, .402, .690), .026, .007, "black", 28, (0, 0, 1))
-    c.disk("Collimator lens", (0.0, .402, .694), .021, .004, "blue", 28, (0, 0, 1))
+    c.disk("Collimator rim", (0.0, .402, .690 + lift), .026, .007, "black", 28, (0, 0, 1))
+    c.disk("Collimator lens", (0.0, .402, .694 + lift), .021, .004, "blue", 28, (0, 0, 1))
 
-    # Single crisp ReflectorPane centered at (0.0, 0.397, 0.729) -> 0 mm lateral, 9 mm vertical from eye z=0.72!
+    # Single crisp ReflectorPane centred on the eye line: 0 mm lateral, 0 mm vertical.
     reflector = [
-        (-.056, .374, .696), (.056, .374, .696),
-        (.056, .420, .762), (-.056, .420, .762),
+        (-.056, .374, .696 + lift), (.056, .374, .696 + lift),
+        (.056, .420, .762 + lift), (-.056, .420, .762 + lift),
     ]
     c.pane("ReflectorPane", reflector)
     rn = (Vector(reflector[1]) - Vector(reflector[0])).cross(Vector(reflector[3]) - Vector(reflector[0])).normalized()
@@ -1823,6 +1841,7 @@ def build_panel(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
            [(1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], "refl_edge", smooth=False)
     # Two short chamfered ears grip only the lower glass corners (upper ~74 % of each edge
     # bare glass), each on a low seat bridging onto the casting top: no upright posts.
+    casting_top = .690 + lift
     for side in (-1, 1):
         ear_v, ear_f = corner_ear(reflector[0], reflector[1], reflector[3], side, .004,
                                   overlap=.0035, outboard=.0055, top_in=.015, top_out=.021,
@@ -1832,19 +1851,19 @@ def build_panel(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
         seat_x1 = max(abs(p[0]) for p in ear_v) + .001
         seat_y0 = min(p[1] for p in foot) - .001
         seat_z1 = max(p[2] for p in foot) + .001
-        c.box("EZ 42 glass seat", (side * (.040 + seat_x1) * .5, (seat_y0 + .392) * .5, (.690 + seat_z1) * .5),
-              (seat_x1 - .040, .392 - seat_y0, seat_z1 - .690), "black", .002)
+        c.box("EZ 42 glass seat", (side * (.040 + seat_x1) * .5, (seat_y0 + .392) * .5, (casting_top + seat_z1) * .5),
+              (seat_x1 - .040, .392 - seat_y0, seat_z1 - casting_top), "black", .002)
         out_c = [sum(ear_v[k][i] for k in (4, 5, 6, 7)) / 4 for i in range(3)]
         c.disk("EZ 42 clamp screw", (out_c[0] + side * .001, out_c[1], out_c[2]), .0021, .002, "steel", 10, (1, 0, 0))
 
     # Slim green-tinted sun filter folded flat forward ahead of collimator (0 obstruction on aiming glass!)
     sf_pts = [
-        (-.042, .414, .694), (.042, .414, .694),
-        (.042, .446, .693), (-.042, .446, .693),
+        (-.042, .414, .694 + lift), (.042, .414, .694 + lift),
+        (.042, .446, .693 + lift), (-.042, .446, .693 + lift),
     ]
     c.mesh("EZ 42 sun filter glass", sf_pts, [(0, 1, 2, 3)], "sun_filter", smooth=False)
-    c.rod("EZ 42 sun filter side arm", (.042, .408, .693), (.042, .446, .693), .0016, "frame", 10)
-    c.rod("EZ 42 sun filter hinge", (.032, .408, .693), (.046, .408, .693), .0022, "steel", 10)
+    c.rod("EZ 42 sun filter side arm", (.042, .408, .693 + lift), (.042, .446, .693 + lift), .0016, "frame", 10)
+    c.rod("EZ 42 sun filter hinge", (.032, .408, .693 + lift), (.046, .408, .693 + lift), .0022, "steel", 10)
 
 
 # ---------------------------------------------------------------------------

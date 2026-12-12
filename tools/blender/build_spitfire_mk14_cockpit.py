@@ -2048,39 +2048,47 @@ def build_panel_and_sight(c: SpitfireMk14ShowcaseCockpit, ext: dict, hull: dict)
     c.box("Deviation card face", (-.126, .564, .154), (.042, .003, .026), "webbing", .0008)
 
     # 6. Compact Historically Grounded G.G.S. Mk IID Gyro Gunsight
-    # Centered at X=0.000, ReflectorPane vertical center Z=0.720 (exact pilot eye line!),
-    # compact cylindrical body + knurled brass/black range & span rings + slim side glass clips.
+    # Centered at X=0.000 on the hero eye line (SpitfireCockpitMotionModel.GetHeroPilotEyeDatum
+    # via pilot_eye_blender): the sight head is authored for z 0.720 and lifted as a unit onto a
+    # riser on the mounting yoke. Compact cylindrical body + knurled brass/black range & span
+    # rings + slim side glass clips.
+    eye_z = pilot_eye_blender(CARD_AUDIT_ID).z
+    lift = eye_z - .720
     c.box("Sight deck", (0.0, .592, .644), (.154, .092, .018), "frame", .004)
     c.box("G.G.S. mounting yoke", (0.0, .534, .634), (.088, .078, .026), "black", .005)
     for sx in (-.036, .036):
         c.disk("Sight yoke hex bolt", (sx, .494, .634), .0052, .006, "alloy", 6)
+    # Riser pedestal: from inside the yoke up into the lower housing.
+    riser_top = .634 + lift + .004
+    c.box("G.G.S. riser pedestal", (0.0, .515, (.640 + riser_top) * .5), (.056, .040, riser_top - .640),
+          "black", .004)
 
     # Cylindrical matte-black G.G.S. Mk IID body + knurled brass/black range & span rings
-    c.disk("G.G.S. lower housing", (0.0, .502, .646), .036, .024, "black", 32, (0, 0, 1))
-    c.disk("G.G.S. span ring", (0.0, .502, .661), .040, .009, "black", 32, (0, 0, 1))
-    c.disk("G.G.S. range ring", (0.0, .502, .670), .041, .009, "brass", 32, (0, 0, 1))
+    c.disk("G.G.S. lower housing", (0.0, .502, .646 + lift), .036, .024, "black", 32, (0, 0, 1))
+    c.disk("G.G.S. span ring", (0.0, .502, .661 + lift), .040, .009, "black", 32, (0, 0, 1))
+    c.disk("G.G.S. range ring", (0.0, .502, .670 + lift), .041, .009, "brass", 32, (0, 0, 1))
     for k in range(20):
         a = k * math.tau / 20
         c.rod("G.G.S. ring knurl",
-              (.0405 * math.cos(a), .502 + .0405 * math.sin(a), .657),
-              (.0405 * math.cos(a), .502 + .0405 * math.sin(a), .674), .0014, "black", 6)
-    c.disk("G.G.S. upper drum", (0.0, .500, .680), .035, .014, "black", 32, (0, 0, 1))
-    c.disk("G.G.S. collimator rim", (0.0, .498, .689), .028, .008, "steel", 28, (0, 0, 1))
-    c.disk("G.G.S. collimator lens", (0.0, .498, .693), .022, .004, "glass", 24, (0, 0, 1))
-    c.disk("G.G.S. dimmer knob", (.040, .502, .650), .009, .010, "brass", 14, (1, 0, 0))
+              (.0405 * math.cos(a), .502 + .0405 * math.sin(a), .657 + lift),
+              (.0405 * math.cos(a), .502 + .0405 * math.sin(a), .674 + lift), .0014, "black", 6)
+    c.disk("G.G.S. upper drum", (0.0, .500, .680 + lift), .035, .014, "black", 32, (0, 0, 1))
+    c.disk("G.G.S. collimator rim", (0.0, .498, .689 + lift), .028, .008, "steel", 28, (0, 0, 1))
+    c.disk("G.G.S. collimator lens", (0.0, .498, .693 + lift), .022, .004, "glass", 24, (0, 0, 1))
+    c.disk("G.G.S. dimmer knob", (.040, .502, .650 + lift), .009, .010, "brass", 14, (1, 0, 0))
     c.tube("Sight power lead", [
-        (.036, .512, .646), (.056, .544, .644), (.068, .576, .644),
+        (.036, .512, .646 + lift), (.050, .530, .646 + .5 * lift), (.060, .552, .646), (.068, .576, .644),
     ], .0030, "rubber", 2)
 
     # Tall G.G.S. Mk IID combiner glass: flared sides (98 -> 104 mm) under a gently arched,
     # radiused crown, leaning 33.7 deg forward like the old pane. Its vertex mean (the gate's
-    # reticle-glass centre) sits exactly on the eye line z = 0.720, x = 0; the bottom edge
-    # stands 5 mm proud of the drum and collimator so the glass never cuts the sight head.
+    # reticle-glass centre) sits exactly on the eye line, x = 0; the bottom edge stands 5 mm
+    # proud of the drum and collimator so the glass never cuts the sight head.
     lean_s, lean_c = .5547, .8321  # sin/cos of the forward lean (dy/dz = 0.667)
     outline = arched_combiner(.049, .052, .086, .012)
     mean_s = sum(sv for _, sv in outline) / len(outline)
-    z0 = .720 - mean_s * lean_c
-    y0 = .486 + (z0 - .720) * (lean_s / lean_c)
+    z0 = eye_z - mean_s * lean_c
+    y0 = .486 + (z0 - eye_z) * (lean_s / lean_c)
 
     def on_glass(u: float, sv: float, w: float = 0.0):
         return (u, y0 + sv * lean_s - w * lean_c, z0 + sv * lean_c + w * lean_s)
@@ -2107,7 +2115,7 @@ def build_panel_and_sight(c: SpitfireMk14ShowcaseCockpit, ext: dict, hull: dict)
         # under the cockpit sky-bounce light on these pilot-facing faces)
         c.bevel(c.mesh("G.G.S. glass prong", prong_v, prong_f, "enamel"), .0008)
         foot = [sum(prong_v[k][i] for k in (0, 1, 4, 5)) / 4 for i in range(3)]
-        c.strip("G.G.S. prong arm", (foot[0], foot[1] + .001, foot[2] + .001), (s * .036, .4835, .668),
+        c.strip("G.G.S. prong arm", (foot[0], foot[1] + .001, foot[2] + .001), (s * .036, .4835, .668 + lift),
                 .005, .006, "enamel")
         out_c = [sum(prong_v[k][i] for k in (4, 5, 6, 7)) / 4 for i in range(3)]
         c.disk("G.G.S. clamp screw", (out_c[0] + s * .001, out_c[1], out_c[2]), .0022, .002, "steel", 10, (1, 0, 0))

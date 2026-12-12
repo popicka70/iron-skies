@@ -11,24 +11,6 @@ internal sealed class FighterCockpit
 {
     private enum Fit { Bf109, Fw190, Mustang, Thunderbolt, Typhoon, Me262, Lightning, Mosquito, Bf110, Ar234, Havoc, Ju88, Mitchell, Marauder, He111, Skytrain, Fortress, Liberator, Lancaster, Halifax, TanteJu }
 
-    internal const float Me262EyeAft = 0.56f;
-    internal const float Me262EyeHeight = 0.747f;
-    internal static readonly Vector3 LightningEye = new(0, 0.74f, -0.27f);
-    internal static readonly Vector3 MosquitoEye = new(-0.238f, 0.85f, -0.905f);
-    internal static readonly Vector3 Bf110Eye = new(0.0f, 0.905f, -1.040f);
-    internal static readonly Vector3 Ar234Eye = new(0.0f, 0.160f, -3.250f);
-    internal static readonly Vector3 HavocEye = new(0.0f, 1.120f, -1.520f);
-    internal static readonly Vector3 Ju88Eye = new(-0.215f, 1.845f, -1.960f);
-    internal static readonly Vector3 MitchellEye = new(-0.270f, 1.135f, -2.550f);
-    internal static readonly Vector3 MarauderEye = new(-0.270f, 1.198f, -1.750f);
-    internal static readonly Vector3 He111Eye = new(-0.320f, 0.440f, -2.150f);
-    internal static readonly Vector3 SkytrainEye = new(-0.340f, 1.220f, -4.480f);
-    internal static readonly Vector3 FortressEye = new(-0.420f, 0.345f, -2.250f);
-    internal static readonly Vector3 LiberatorEye = new(-0.410f, 1.080f, -3.400f);
-    internal static readonly Vector3 LancasterEye = new(-0.340f, 1.620f, -3.860f);
-    internal static readonly Vector3 HalifaxEye = new(-0.300f, 1.120f, -4.300f);
-    internal static readonly Vector3 TanteJuEye = new(-0.310f, 1.290f, -2.160f);
-
     private static readonly double[] SpeedMarks = [100, 150, 200, 300, 400, 500, 600, 700, 750];
     private static readonly float[] SpeedAngles = [-144, -132, -110, -60, -8, 44, 94, 132, 150];
     private static readonly double[] ClimbMarks = [-30, -20, -10, -5, 0, 5, 10, 20, 30];
@@ -280,29 +262,8 @@ internal sealed class FighterCockpit
             canopyShadow.CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly;
         }
         structure.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-        Vector3 eyePos = fit switch
-        {
-            Fit.Me262 => new Vector3(0.0f, Me262EyeHeight, Me262EyeAft),
-            Fit.Lightning => LightningEye,
-            Fit.Mosquito => MosquitoEye,
-            Fit.Bf110 => Bf110Eye,
-            Fit.Ar234 => Ar234Eye,
-            Fit.Havoc => HavocEye,
-            Fit.Ju88 => Ju88Eye,
-            Fit.Mitchell => MitchellEye,
-            Fit.Marauder => MarauderEye,
-            Fit.He111 => He111Eye,
-            Fit.Skytrain => SkytrainEye,
-            Fit.Fortress => FortressEye,
-            Fit.Liberator => LiberatorEye,
-            Fit.Lancaster => LancasterEye,
-            Fit.Halifax => HalifaxEye,
-            Fit.TanteJu => TanteJuEye,
-            Fit.Mustang => new Vector3(0.0f, 0.748f, -0.08f),
-            Fit.Thunderbolt => new Vector3(0.0f, 0.400f, 0.06f),
-            Fit.Typhoon => new Vector3(0.0f, 0.660f, 0.27f),
-            _ => new Vector3(0.0f, 0.720f, 0.05f),
-        };
+        (float eyeX, float eyeY, float eyeZ) = SpitfireCockpitMotionModel.GetHeroPilotEyeDatum(aircraftId);
+        Vector3 eyePos = new(eyeX, eyeY, eyeZ);
         SpitfireCockpit.CockpitLightingRig lightingRig =
             SpitfireCockpit.AddSkyBounce(root, hood, armour, reflector, floodPosition: null, aircraftId: aircraftId, eyePosition: eyePos);
 

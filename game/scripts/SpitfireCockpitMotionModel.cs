@@ -526,18 +526,34 @@ public static class SpitfireCockpitMotionModel
 
     /// <summary>
     /// Returns the hero cockpit pilot-eye datum (Godot local metres: +X starboard, +Y up, -Z forward)
-    /// for every aircraft in the 26-type fleet.
+    /// for every aircraft in the 26-type fleet. This is the only eye table: the single-player and
+    /// multiplayer cockpit cameras (<see cref="GetPilotEyeDatum"/>), <c>FighterCockpit</c>, the
+    /// Spitfire/Tempest rigs and the gallery all read it. Python mirrors
+    /// (<c>tools/measure_windscreen_geometry.py</c>, <c>tools/blender/cockpit_card_audit.py</c>,
+    /// <c>art/aircraft/*/cockpit_geometry.toml</c>) are pinned by <c>tests/python/test_hero_eye_datum.py</c>.
     /// </summary>
     public static (float X, float Y, float Z) GetHeroPilotEyeDatum(string? aircraftId) =>
         aircraftId switch
         {
+            // Fw 190: the eye sits just above the cowling crown (A-8 y 0.758 m, D-9 y 0.778 m), so
+            // the bare crown grazes the level boreline and the 50 mm armoured glass drops it
+            // 1.1-1.3 deg below the Revi 16 B / EZ 42 reticle (docs/research/armored-windscreen-refraction.md §3).
+            "fw190-a8" => (0.0f, 0.762f, 0.05f),
+            "fw190-d9" => (0.0f, 0.780f, 0.05f),
+            // Spitfire IX: on the reflector centre (was 0.720), so the reticle ring clears the
+            // windscreen deck fairing; Spitfire XIV: raised 35 mm so the boreline and a -2 deg aim
+            // pass through the armour glass instead of its bottom frame.
+            "spitfire-mk9" => (0.0f, 0.731f, 0.05f),
+            "spitfire-mk14" => (0.0f, 0.755f, 0.05f),
             "p51d-25" => (0.0f, 0.748f, -0.08f),
             "p47d-25" => (0.0f, 0.400f, 0.06f),
             "typhoon-1b" => (0.0f, 0.660f, 0.27f),
             "tempest-v" => (0.0f, 0.737f, 0.18f),
-            "me262-a1a" => (0.0f, 0.747f, 0.56f),
+            // Me 262: 27 mm under the armour-glass top frame bar the boreline used to sit on.
+            "me262-a1a" => (0.0f, 0.720f, 0.56f),
             "p38j" => (0.0f, 0.740f, -0.27f),
-            "mosquito-fb6" => (-0.238f, 0.850f, -0.905f),
+            // Mosquito: leaning 28 mm inboard of the seat onto the Mk II sight, clear of the port mullion.
+            "mosquito-fb6" => (-0.210f, 0.850f, -0.905f),
             "bf110-g4" => (0.0f, 0.905f, -1.040f),
             "ar234-b2" => (0.0f, 0.160f, -3.250f),
             "a20g" => (0.0f, 1.120f, -1.520f),
@@ -552,6 +568,31 @@ public static class SpitfireCockpitMotionModel
             "halifax-b3" => (-0.300f, 1.120f, -4.300f),
             "ju52-3m" => (-0.310f, 1.290f, -2.160f),
             _ => (0.0f, 0.720f, 0.05f),
+        };
+
+    /// <summary>
+    /// Cockpit camera eye datum (same frame as <see cref="GetHeroPilotEyeDatum"/>): the hero datum
+    /// when the detailed cockpit is shown, otherwise the legacy fallback eye (<c>--legacy-cockpit</c>,
+    /// headless runs, a cockpit GLB that failed to load, Tier B types without an interior). Shared
+    /// by <c>Main.UpdateCamera</c> and <c>MultiplayerMain</c> so single player and multiplayer
+    /// cannot drift apart.
+    /// </summary>
+    public static (float X, float Y, float Z) GetPilotEyeDatum(string? aircraftId, bool heroCockpit) =>
+        heroCockpit ? GetHeroPilotEyeDatum(aircraftId) : aircraftId switch
+        {
+            // Tier B has no interior. Place the fallback eye just ahead of the opaque glazing.
+            "b24j" => (0.0f, 1.39f, -4.35f),
+            "halifax-b3" => (0.0f, 1.37f, -5.14f),
+            "mosquito-fb6" => (-0.24f, 0.87f, -1.17f),
+            // Ar 234 B-2: the glazed nose cockpit sits ~3.55 m ahead of the CoG.
+            "ar234-b2" => (0.0f, 0.55f, -3.55f),
+            // Me 262 A-1a fallback tub sits under the low canopy ~0.55 m aft of the CoG. The canopy
+            // top there is +0.845 m and the sill +0.62 m, so the eye sits +0.76 m (0.09 m under
+            // the glass, above the panel top +0.655 m).
+            "me262-a1a" => (0.0f, 0.76f, 0.55f),
+            // Retain the original P-38 eye for fallback and A/B runs.
+            "p38j" => (0.0f, 0.70f, -0.25f),
+            _ => (0.0f, 0.72f, -0.05f),
         };
 
     /// <summary>

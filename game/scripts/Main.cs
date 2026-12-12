@@ -10862,90 +10862,14 @@ public partial class Main : Node3D
             var cockpitBasis = SimBridge.ToGodot(_sim.State.Orientation);
             Vector3 aircraft = SimBridge.ToGodot(
                 _sim.State.Position, _renderOrigin);
-            // Hero eye datums follow the authored seats and reflector apertures.
-            (float aft, float eyeHeight) = _definition.Id switch
-            {
-                // Tier B has no interior. Place the fallback eye just ahead of the opaque glazing.
-                "b24j" when heroCockpit => (FighterCockpit.LiberatorEye.Z, FighterCockpit.LiberatorEye.Y),
-                "b24j" => (-4.35f, 1.39f),
-                "halifax-b3" when heroCockpit => (FighterCockpit.HalifaxEye.Z, FighterCockpit.HalifaxEye.Y),
-                "halifax-b3" => (-5.14f, 1.37f),
-                "mosquito-fb6" when heroCockpit => (FighterCockpit.MosquitoEye.Z, FighterCockpit.MosquitoEye.Y),
-                "mosquito-fb6" => (-1.17f, 0.87f),
-                // Ar 234 B-2: the glazed nose cockpit sits ~3.55 m ahead of the CoG.
-                "ar234-b2" when heroCockpit => (FighterCockpit.Ar234Eye.Z, FighterCockpit.Ar234Eye.Y),
-                "ar234-b2" => (-3.55f, 0.55f),
-                "me262-a1a" when heroCockpit => (FighterCockpit.Me262EyeAft, FighterCockpit.Me262EyeHeight),
-                // Me 262 A-1a fallback eye for --legacy-cockpit: the fallback
-                // tub sits under the low canopy ~0.55 m aft of the CoG. The canopy
-                // top there is z +0.845 m and the sill +0.62 m, so the eye sits
-                // +0.76 m (0.09 m under the glass, above the panel top +0.655 m).
-                "me262-a1a" => (0.55f, 0.76f),
-                "p38j" when heroCockpit => (FighterCockpit.LightningEye.Z, FighterCockpit.LightningEye.Y),
-                // Retain the original eye for fallback and A/B runs.
-                "p38j" => (-0.25f, 0.70f),
-                "p51d-25" when heroCockpit => (-0.08f, 0.748f),
-                "p47d-25" when heroCockpit => (0.06f, 0.400f),
-                "typhoon-1b" when heroCockpit => (0.27f, 0.660f),
-                "tempest-v" when heroCockpit => (0.18f, 0.737f),
-                "bf110-g4" when heroCockpit => (FighterCockpit.Bf110Eye.Z, FighterCockpit.Bf110Eye.Y),
-                "a20g" when heroCockpit => (FighterCockpit.HavocEye.Z, FighterCockpit.HavocEye.Y),
-                "ju88-a4" when heroCockpit => (FighterCockpit.Ju88Eye.Z, FighterCockpit.Ju88Eye.Y),
-                "b25j" when heroCockpit => (FighterCockpit.MitchellEye.Z, FighterCockpit.MitchellEye.Y),
-                "b26b" when heroCockpit => (FighterCockpit.MarauderEye.Z, FighterCockpit.MarauderEye.Y),
-                "he111-h16" when heroCockpit => (FighterCockpit.He111Eye.Z, FighterCockpit.He111Eye.Y),
-                "c47" when heroCockpit => (FighterCockpit.SkytrainEye.Z, FighterCockpit.SkytrainEye.Y),
-                "b17g" when heroCockpit => (FighterCockpit.FortressEye.Z, FighterCockpit.FortressEye.Y),
-                "lancaster-b1" when heroCockpit => (FighterCockpit.LancasterEye.Z, FighterCockpit.LancasterEye.Y),
-                "ju52-3m" when heroCockpit => (FighterCockpit.TanteJuEye.Z, FighterCockpit.TanteJuEye.Y),
-                _ => (heroCockpit ? 0.05f : -0.05f, 0.72f),
-            };
+            // Hero eye datums follow the authored seats and reflector apertures; one table
+            // (SpitfireCockpitMotionModel.GetPilotEyeDatum) serves single player, multiplayer
+            // and the cockpit rigs.
+            (float eyeX, float eyeHeight, float aft) =
+                SpitfireCockpitMotionModel.GetPilotEyeDatum(_definition.Id, heroCockpit);
             Vector3 eye = aircraft + cockpitBasis.Y * (eyeHeight + (_seatHeight - 0.72f))
                 + cockpitBasis.Z * aft;
-            if (_definition.Id == "mosquito-fb6")
-            {
-                eye += cockpitBasis.X * (heroCockpit ? FighterCockpit.MosquitoEye.X : -0.24f);
-            }
-            else if (_definition.Id == "ju88-a4" && heroCockpit)
-            {
-                eye += cockpitBasis.X * FighterCockpit.Ju88Eye.X;
-            }
-            else if (_definition.Id == "b25j" && heroCockpit)
-            {
-                eye += cockpitBasis.X * FighterCockpit.MitchellEye.X;
-            }
-            else if (_definition.Id == "b26b" && heroCockpit)
-            {
-                eye += cockpitBasis.X * FighterCockpit.MarauderEye.X;
-            }
-            else if (_definition.Id == "he111-h16" && heroCockpit)
-            {
-                eye += cockpitBasis.X * FighterCockpit.He111Eye.X;
-            }
-            else if (_definition.Id == "c47" && heroCockpit)
-            {
-                eye += cockpitBasis.X * FighterCockpit.SkytrainEye.X;
-            }
-            else if (_definition.Id == "b17g" && heroCockpit)
-            {
-                eye += cockpitBasis.X * FighterCockpit.FortressEye.X;
-            }
-            else if (_definition.Id == "b24j" && heroCockpit)
-            {
-                eye += cockpitBasis.X * FighterCockpit.LiberatorEye.X;
-            }
-            else if (_definition.Id == "lancaster-b1" && heroCockpit)
-            {
-                eye += cockpitBasis.X * FighterCockpit.LancasterEye.X;
-            }
-            else if (_definition.Id == "halifax-b3" && heroCockpit)
-            {
-                eye += cockpitBasis.X * FighterCockpit.HalifaxEye.X;
-            }
-            else if (_definition.Id == "ju52-3m" && heroCockpit)
-            {
-                eye += cockpitBasis.X * FighterCockpit.TanteJuEye.X;
-            }
+            eye += cockpitBasis.X * eyeX;
 
             bool cockpitLifeActive = GameSettings.CockpitCameraShakeEnabled
                 && heroCockpit

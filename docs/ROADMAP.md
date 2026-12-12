@@ -218,24 +218,28 @@ continuous streaming.
 - [x] **Photorealistic exterior aircraft — redo types with reference models in repo** (owner, 2026-12-06; owner go-ahead 2026-12-08 for types with open-licensed models in `art/reference-models/`): all 7 aircraft with verified CC0/CC BY 3D base models in `art/reference-models/` are rebuilt end-to-end (`spitfire-mk9` (`mgg8` CC0), `fw190-a8` (`mgg8` CC0), `me262-a1a` (`mgg8` CC0), `p51d-25` (`lp41` CC BY 3.0), `bf109-g6` (`GRIP420` CC BY 4.0), `mosquito-fb6` (`jpo1703` CC BY 4.0), and `tempest-v` (`manilov.ap` CC BY 4.0)), matching the showcase pipeline (`build_*.py`, split control surfaces/gear/canopy, 4K PBR skins, gallery snapshots, `check_licenses.py`, `validate_aircraft.py`). Full 26-type source register: [`docs/research/aircraft-photoreal/README.md`](research/aircraft-photoreal/README.md).
 - [x] **HUD cleanup & graphical compass** (owner, 2026-12-08): top-left legacy telemetry label `_hud` hidden by default via `HudMessagePolicy.ShouldShowLegacyTelemetryText` (debug toggle on `F11` / `--debug-hud-text`), and zero-allocation top-center `HudCompassPanel` / `HudCompassModel` (`5°`/`10°` ticks, cardinals/`30°` labels, `000°`..`359°` readout, home bearing bug) wired for flat and `--globe` true headings in SP/MP (`docs/media/ui/hud-compass.jpg`).
 - [x] **Cockpit FOV zoom control** (owner, 2026-12-08): `CockpitFovModel` (`Wide 88°`, `Normal 72°`, `Zoom 42°`) with critically-damped smoothing in cockpit camera mode only; default `[` / `\` / `]` rebindable `FlightAction` presets or `HotasAxis.CockpitFov` selectable in Settings (`Launcher.cs` + `InGameMenu.cs`, `GameSettings.CockpitFovControlMode`; `docs/media/ui/cockpit-fov-zoom.jpg`).
-- [ ] **Armoured windscreen refraction — second pass (periscopic over-nose lift):**
-      current `ArmoredWindscreenView` + `ArmoredWindscreenOptics`
-      ([`docs/research/armored-windscreen-refraction.md`](research/armored-windscreen-refraction.md))
-      shifts both eye and cockpit interior rigidly by `d = t·sin(α−β)/cos β` (~11.6 mm on
-      P-47D at 41.9°, ~21.7–23.0 mm on Fw 190 A-8 at 55.5°), yielding only ~4–6 px shift of
-      the engine cowling — visually imperceptible when toggling
-      `settings.armored_glass_refraction` on vs off. **Goal:** provide a clear, unmistakable
-      multi-centimetre periscopic upward lift of the exterior forward view *only* through the
-      thick sloped armoured windscreen (`ArmourPane`) so the pilot's forward sightline clears
-      the engine cowling (most critical on Fw 190, P-47, P-51, Spitfire). **Candidate
-      approaches to evaluate:** (1) true regional optical refraction / periscope scoped strictly
-      to `ArmourPane` (clipped secondary pass / stencil / screen-space displacement so only the
-      exterior seen through the sloped glass shifts upward relative to frame and glare shield);
-      (2) practical fallback if true regional optical refraction proves infeasible or too
-      expensive in Forward+ MSAA: subtly lower the exterior engine cowling geometry in
-      first-person cockpit view only (leaving chase, exterior, and sim geometry untouched);
-      (3) keep the `settings.armored_glass_refraction` UI toggle for A/B validation during
-      development, then lock always-on once proven.
+- [x] **Armoured windscreen refraction — second pass (periscopic over-nose lift)** (2026-12-12,
+      [research §3.1](research/armored-windscreen-refraction.md)): the "imperceptible" shift
+      came from the eye datum, not the optics. The Fw 190 A-8/D-9 used a generic eye 38 / 58 mm
+      under the cowl crown, so the crown stayed above the reticle even through the glass.
+      - **Now:** with hero eyes (0.762 / 0.780 m) and `ReflectorPane`s centred on them, the Fw
+        190 A-8/D-9 show operational periscopic clearance over the cowling:
+        - Refraction off (`--no-glass-refraction`): the crown grazes the '+' (−0.17° / −0.11°).
+        - Refraction on (default): the ~23–25 mm lift drops it 1.09° / 1.26° under the '+',
+          a ~25 px shift at 30° zoom (`docs/media/cockpits/windscreen-refraction/fw190-*-zoom-ab.jpg`).
+      - The runtime fade band now lies outside the glass, so every level or −2° aim through the
+        armour gets the full shift.
+      - `measure_windscreen_geometry.py --check` holds all 14 fighters to nose ≤ −1° through the
+        glass, weight 1 and a clear crosshair. The Me 262, Spitfire IX/XIV and Mosquito eyes
+        were fixed in the same pass.
+      - The `settings.armored_glass_refraction` toggle stays (default on) for A/B review.
+- [ ] *(optional, research)* **Per-pane periscope portal:** exact regional refraction through
+      `ArmourPane` only, reproducing the image step at the frame bar that eye-point compensation
+      omits. Measured cost: a windscreen-cropped `SubViewport` portal adds **+1.05 ms GPU**
+      (+1.70 ms full-frame) on the RX 9060 XT. It also needs linear-tonemap HDR, matched
+      TAA/FXAA history, its own render layer and its own fog/shadow state
+      ([research §4.2](research/armored-windscreen-refraction.md)). Only worth doing if GPU
+      headroom becomes free. A first-person-only cowling hack is no longer needed.
 - [x] **OpenTrack 6-DOF head tracking ([spec 0026](specs/0026-opentrack-head-tracking.md))** (2026-12-09): clean-room OpenTrack UDP (`127.0.0.1:4242`, 48-byte `double[6]`) receiver for webcam NeuralNet / IR clip / SmoothTrack / TrackIR via OpenTrack, per-aircraft `CockpitHeadBox` canopy clamping, zero-alloc engine-free `HeadTrackingModel`, Settings UI & `F8` pause toggle / `Kp5` recenter across SP and MP cockpits.
 - [x] **Single-mission Time of Day / night flight** (owner, 2026-12-08): `TimeOfDayModel` presets (`Midday 12:00` default, `Dawn 05:30`, `Morning 09:00`, `Dusk 19:30`, `Night 23:30`) + hour spinner in `Launcher.cs` Single Player dialog wired to `LaunchConfig.TimeOfDayUtcHours` / `--time-of-day`, plus cockpit night instrument flood lighting when solar elevation ≤ 0° (`docs/media/ui/single-mission-time-of-day.jpg`, `docs/media/ui/night-cockpit.jpg`).
 - [x] **North Africa map expansion ([spec 0025](specs/0025-north-africa-theatre.md))** (owner, 2026-12-08): expanded continental `--globe` map coverage across the Mediterranean into North Africa (`25°–37.5° N`, `10° W–35° E`) — `22` historical city starts, `8` 1941–44 desert/coastal airfields (`desert-alg`), `desert-clear` & `khamsin-dust` weather presets, `26°–32° N` geodetic DEM/Sentinel-2 tiles, `4` Africa OSM structure bundles (`tunisia-1944`, `libya-1944`, `egypt-delta-1944`, `algeria-morocco-1944`, `133,634` cells), `6` authored colour-only PBR landmarks (`giza-great-pyramid`, `cairo-citadel`, `alexandria-qaitbay-citadel`, `tripoli-red-castle`, `tunis-zitouna-mosque`, `algiers-casbah-citadel`), and Phase 3c `water-north-africa-1944` (`10,363` OSM water tiles, 1944 dam/canal filters, depression-aware `-43.88 m` Lake Qarun, `0` seams >1 m); optional Atlas `50 m` patches and forests remain future polish.

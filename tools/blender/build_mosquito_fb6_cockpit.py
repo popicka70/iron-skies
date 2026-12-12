@@ -78,7 +78,11 @@ def _y(s: float) -> float:
 
 
 PILOT_X = -0.238
-PILOT_EYE = (-0.238, 0.905, 0.850)
+# The pilot leans 28 mm inboard of the seat centre onto the Mk II sight: the straight-ahead
+# gunsight boreline then clears the port windscreen mullion (inner edge x -0.237 at eye height)
+# by 27 mm instead of running along it. Mirrors SpitfireCockpitMotionModel.GetHeroPilotEyeDatum.
+SIGHT_X = PILOT_X + 0.028
+PILOT_EYE = (SIGHT_X, 0.905, 0.850)
 NAV_X = 0.258
 FLOOR_Z = -0.264
 PANEL_Y = 1.495
@@ -1574,14 +1578,14 @@ def build_canopy(c: MosquitoShowcaseCockpit, ext: dict) -> None:
             bp = a.lerp(b, t) + pane_n * 0.0135
             c.disk("Armour rebate bolt", bp, .0028, .0036, "alloy", 6, tuple(pane_n))
 
-    # Copper windscreen anti-ice / glycol spray tubes along inner windscreen edges
+    # Copper windscreen anti-ice / glycol spray tubes riding on the side rebate channels, on the
+    # frame rather than the glass: the pilot's gunsight boreline (x = SIGHT_X) passes ~52 mm
+    # inside the port edge of the flat armour pane.
     for side in (-1, 1):
-        c.tube("Windscreen glycol defrost tube", [
-            (side * 0.215, 1.98, 0.620),
-            (side * 0.230, 1.78, 0.750),
-            (side * 0.245, 1.56, 0.895),
-        ], .0046, "copper", 3)
-        c.disk("Defrost spray nozzle", (side * 0.230, 1.78, 0.750), .0070, .006, "brass", 12, (0, 1, 1))
+        bottom, top = (inner_ws[1], inner_ws[2]) if side > 0 else (inner_ws[0], inner_ws[3])
+        on_rebate = [bottom.lerp(top, t) + pane_n * (0.0135 + 0.0046) for t in (.16, .50, .86)]
+        c.tube("Windscreen glycol defrost tube", [tuple(p) for p in on_rebate], .0046, "copper", 3)
+        c.disk("Defrost spray nozzle", tuple(on_rebate[1]), .0070, .006, "brass", 12, (0, 1, 1))
 
     # 2. Hood, Side-Quarter, Smooth Blown Observation Blisters & Rear Glazing (`HoodPane`)
     glazing_parts = []
@@ -1900,8 +1904,8 @@ def build_panel(c: MosquitoShowcaseCockpit, ext: dict) -> None:
         c.rod(f"{hname} lever", (hx, PANEL_Y - .068, 0.435), (hx, PANEL_Y - .120, hz_end), .0048, "steel", 12)
         c.knob_sculpted(f"{hname} grip", hx, PANEL_Y - .126, hz_end, .011, .011, .011, hcol)
 
-    # 6. RAF Mk II Reflector Gunsight — Centered dead-on PILOT_X = -0.238, Z = 0.850 (0.00 mm sightline offset!)
-    sx = PILOT_X
+    # 6. RAF Mk II Reflector Gunsight — centred dead-on the pilot eye (SIGHT_X, Z = 0.850): 0.00 mm offset
+    sx = SIGHT_X
     sy = 1.505
     sz = 0.850
     # Bolted coaming base plate & twin-arm cast mounting bracket
@@ -1934,7 +1938,7 @@ def build_panel(c: MosquitoShowcaseCockpit, ext: dict) -> None:
     c.disk("Collimator bezel", (sx, sy, 0.831), .025, .009, "steel", 26, (0, 0, 1))
     c.disk("Collimator lens", (sx, sy, 0.836), .020, .004, "blue", 22, (0, 0, 1))
 
-    # Single crisp ReflectorPane centered at (-0.238, 1.505, 0.850) — 0.00 mm lateral & vertical error!
+    # Single crisp ReflectorPane centred at (SIGHT_X, 1.505, 0.850) — 0.00 mm lateral & vertical error!
     # Tilted 45 deg so bottom is at (sy-0.025, sz-0.036) and top is at (sy+0.025, sz+0.036)
     rw = 0.038
     reflector = [

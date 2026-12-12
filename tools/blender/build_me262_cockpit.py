@@ -1796,9 +1796,12 @@ def build_panel(c: Me262ShowcaseCockpit, ext: dict) -> None:
               .0022, "alloy", 10)
     c.disk("Panel dimmer rheostat", (.264, panel_y - .024, .198), .010, .010, "black", 16)
 
-    # Centered Revi 16B Reflector Gunsight on Sculpted Coaming Pedestal
-    # Eye is (0.0, -0.560, 0.747). ReflectorPane centered at (0.0, -0.122, 0.747) -> 0.00 mm sightline error,
-    # tucked cleanly 32+ mm inside the armoured windscreen / canopy envelope with zero glass collision!
+    # Centered Revi 16B Reflector Gunsight on Sculpted Coaming Pedestal. The base plate stays on
+    # the coaming deck; the sight head is authored for a reflector centre at z 0.747 and moved
+    # as a unit so the ReflectorPane centre sits exactly on the hero eye line
+    # (SpitfireCockpitMotionModel.GetHeroPilotEyeDatum via pilot_eye_blender), tucked cleanly
+    # inside the armoured windscreen / canopy envelope with zero glass collision.
+    dz = pilot_eye_blender(CARD_AUDIT_ID).z - .747
     c.box("Revi coaming base plate", (0.0, .045, .592), (.105, .135, .016), "frame", .004)
     for bx in (-.040, .040):
         for by in (-.008, .095):
@@ -1806,37 +1809,39 @@ def build_panel(c: Me262ShowcaseCockpit, ext: dict) -> None:
     # Swept twin-arm cast mounting pedestal from coaming deck back to Revi optical body
     for side in (-1, 1):
         c.tube("Revi pedestal arm", [
-            (side * .030, .055, .598), (side * .028, -.020, .616), (side * .024, -.105, .640),
+            (side * .030, .055, .598), (side * .028, -.020, .616 + .5 * dz), (side * .024, -.105, .640 + dz),
         ], .0095, "frame", 3)
-    c.box("Revi pivot cradle", (0.0, -.112, .636), (.072, .056, .018), "frame", .004)
+    c.box("Revi pivot cradle", (0.0, -.112, .636 + dz), (.072, .056, .018), "frame", .004)
 
     # Main Revi 16B Optical Body + cooling fins + placard + leather crash pad + knobs + coiled cable
-    c.box("Revi 16 B optical housing", (0.0, -.115, .668), (.076, .092, .064), "black", .010,
+    c.box("Revi 16 B optical housing", (0.0, -.115, .668 + dz), (.076, .092, .064), "black", .010,
           (math.radians(-12), 0, 0))
     for rz in (.652, .664, .676):
-        c.box("Revi cooling rib", (0.0, -.115, rz), (.080, .068, .0038), "frame", .001,
+        c.box("Revi cooling rib", (0.0, -.115, rz + dz), (.080, .068, .0038), "frame", .001,
               (math.radians(-12), 0, 0))
     # Clear vertical separation between forehead crash pad (z=0.696) and REVI 16 B placard (z=0.664)
     # Note: housing rotated -12 deg about X tilts rear face top toward +Y, matching tilt_deg=+12.0 on placard_front.
-    c.placard_front("Sight", 0.0, -.167, .664, .062, .024, tilt_deg=12.0)
-    padded_roll(c, "Revi forehead crash pad", [(-.041, -.156, .687), (0.0, -.158, .687), (.041, -.156, .687)],
+    c.placard_front("Sight", 0.0, -.167, .664 + dz, .062, .024, tilt_deg=12.0)
+    padded_roll(c, "Revi forehead crash pad",
+                [(-.041, -.156, .687 + dz), (0.0, -.158, .687 + dz), (.041, -.156, .687 + dz)],
                 .0095, .0090, lambda p: (0.0, -.25, 1.0), stitch_pitch=.009, per_seg=8)
-    c.disk("Revi brightness rheostat", (-.042, -.115, .668), .0095, .010, "brass", 16, (1, 0, 0))
-    c.disk("Revi range drum", (.042, -.115, .668), .0095, .010, "steel", 16, (1, 0, 0))
+    c.disk("Revi brightness rheostat", (-.042, -.115, .668 + dz), .0095, .010, "brass", 16, (1, 0, 0))
+    c.disk("Revi range drum", (.042, -.115, .668 + dz), .0095, .010, "steel", 16, (1, 0, 0))
     coil_pts = [
-        (.038 + .014 * math.cos(k * math.tau / 14), -.085 + k * .007, .648 - k * .003 + .008 * math.sin(k * math.tau / 14))
+        (.038 + .014 * math.cos(k * math.tau / 14), -.085 + k * .007,
+         .648 + dz * (1.0 - k / 15) - k * .003 + .008 * math.sin(k * math.tau / 14))
         for k in range(16)
     ]
     c.tube("Revi braided power cable", coil_pts, .0026, "rubber", 3)
 
     # Collimator bezel & coated optic lens
-    c.disk("Collimator ferrule", (0.0, -.115, .701), .028, .010, "steel", 28, (0, 0, 1))
-    c.disk("Collimator lens", (0.0, -.115, .707), .023, .005, "blue", 24, (0, 0, 1))
+    c.disk("Collimator ferrule", (0.0, -.115, .701 + dz), .028, .010, "steel", 28, (0, 0, 1))
+    c.disk("Collimator lens", (0.0, -.115, .707 + dz), .023, .005, "blue", 24, (0, 0, 1))
 
-    # Single crisp ReflectorPane centered at (0.0, -0.122, 0.747)
+    # Single crisp ReflectorPane centred on the eye line: 0 mm lateral, 0 mm vertical.
     reflector = [
-        (-.052, -.144, .716), (.052, -.144, .716),
-        (.052, -.100, .778), (-.052, -.100, .778),
+        (-.052, -.144, .716 + dz), (.052, -.144, .716 + dz),
+        (.052, -.100, .778 + dz), (-.052, -.100, .778 + dz),
     ]
     c.pane("ReflectorPane", reflector)
     rn = (Vector(reflector[1]) - Vector(reflector[0])).cross(Vector(reflector[3]) - Vector(reflector[0])).normalized()
@@ -1847,12 +1852,13 @@ def build_panel(c: Me262ShowcaseCockpit, ext: dict) -> None:
            [(1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], "refl_edge", smooth=False)
     for side in (-1, 1):
         px = side * .054
-        c.strip("Revi reflector upright", (px, -.146, .712), (px, -.098, .780), .0075, .010, "frame")
-        c.disk("Revi clamp thumbscrew", (px + side * .005, -.122, .746), .0050, .006, "steel", 12, (1, 0, 0))
+        c.strip("Revi reflector upright", (px, -.146, .712 + dz), (px, -.098, .780 + dz), .0075, .010, "frame")
+        c.disk("Revi clamp thumbscrew", (px + side * .005, -.122, .746 + dz), .0050, .006, "steel", 12, (1, 0, 0))
 
     # Compact hinged dark tinted sun filter folded cleanly forward-flat below windscreen bow
     # Slim (2.3 mm) frame and a 3-knuckle hinge: the filter reads as a sliver, not a slab.
-    hinged_sun_filter(c, "Revi sun filter", (-.044, -.099, .778), (.044, -.099, .778), (0.0, .025, -.010), .0269)
+    hinged_sun_filter(c, "Revi sun filter", (-.044, -.099, .778 + dz), (.044, -.099, .778 + dz),
+                      (0.0, .025, -.010), .0269)
 
 
 # ---------------------------------------------------------------------------

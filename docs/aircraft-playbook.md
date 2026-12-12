@@ -428,7 +428,8 @@ sim.x = blender.y,  sim.y = blender.x,  sim.z = -blender.z
 Gear contacts are `[x forward, y right, z down]`; the visual wheels must sit on
 them. Keep the model origin at the CoG for new airframes and derive the engine
 arms, contacts and other body-frame positions there. For Tier A with column 7
-deferred, set the fallback eye separately in `Main.cs` (Me 262 and Mosquito).
+deferred, set the fallback eye separately in
+`SpitfireCockpitMotionModel.GetPilotEyeDatum` (Me 262 and Mosquito).
 Some older Tier A models use the fixed eye as their visual datum (the P-47's eye
 is ~2 m aft of the CoG); document and test any such frame-specific compromise.
 Check the ground angle and takeoff trace, not just the silhouette.
@@ -617,7 +618,8 @@ surface:
 | --- | --- |
 | `game/scripts/Gallery.cs` | `AircraftInfo` list |
 | `game/scripts/Launcher.cs` | `OptionButton` item + `SetItemMetadata` + `AircraftIndex` |
-| `game/scripts/Main.cs` | Check `EnemyAircraftFor` (Allied types default to Bf 109 G-6); set any fallback eye or tint override |
+| `game/scripts/Main.cs` | Check `EnemyAircraftFor` (Allied types default to Bf 109 G-6); set any tint override |
+| `game/scripts/SpitfireCockpitMotionModel.cs` | The only pilot-eye table. Add the hero eye to `GetHeroPilotEyeDatum` and any legacy eye to `GetPilotEyeDatum`; `Main`, `MultiplayerMain` and `FighterCockpit` read it. Mirror the hero eye in `cockpit_card_audit.py`, `measure_windscreen_geometry.py` (armoured-windscreen fighters) and `cockpit_geometry.toml` `eye_m`; `tests/python/test_hero_eye_datum.py` fails on drift. Centre the `ReflectorPane` on the eye and run `measure_windscreen_geometry.py --check` |
 | `game/scripts/AircraftVisual.cs` | impostor length, prop-disc radius |
 | `game/scripts/DamageDecals.cs` | damage anchors |
 | `tools/blender/build_lods.py` | `AIRCRAFT` tuple |
@@ -1237,8 +1239,8 @@ is **31 MB**.
     a spinner, but the translucent propeller disc must not be built: add the id to
     the `JetAircraft` set in `AircraftVisual.cs` (`BuildPropDisc` returns early).
     A tier-B model's origin is the CoG, so the shared `(0, -0.05, +0.72)` cockpit
-    eye lands metres aft of a nose cockpit; add a per-id `(aft, eyeHeight)` entry
-    in `Main.cs` (the Ar 234 B-2 is `(-3.55, 0.55)`) and build a simple dark tub
+    eye lands metres aft of a nose cockpit; add a per-id fallback eye to
+    `SpitfireCockpitMotionModel.GetPilotEyeDatum` (the Ar 234 B-2 is `(0, 0.55, -3.55)`) and build a simple dark tub
     (floor, walls, bulkhead, panel, seat) under a `CockpitInterior` empty so the
     glazed-nose view is not a see-through void. The first jet (Ar 234 B-2,
     W2-13) also added the per-engine S3 data parameters
