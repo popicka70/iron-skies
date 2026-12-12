@@ -9,6 +9,49 @@ using IronSkies.FlightModel.World;
 
 namespace IronSkies.Game.World;
 
+public readonly struct PolygonEdge
+{
+    public readonly float Xi;
+    public readonly float Yi;
+    public readonly float Xj;
+    public readonly float Yj;
+
+    public PolygonEdge(float xi, float yi, float xj, float yj)
+    {
+        Xi = xi;
+        Yi = yi;
+        Xj = xj;
+        Yj = yj;
+    }
+}
+
+public sealed class PolygonEdgeIndex
+{
+    public const float BandHeightMeters = 64.0f;
+    public const int MinPolygonVerticesForIndex = 128;
+    public const int MaxBands = 512;
+
+    public readonly float OriginY;
+    public readonly double InvBandHeight;
+    public readonly int BandCount;
+    public readonly int[] BandStarts;
+    public readonly PolygonEdge[] Edges;
+
+    public PolygonEdgeIndex(
+        float originY,
+        double invBandHeight,
+        int bandCount,
+        int[] bandStarts,
+        PolygonEdge[] edges)
+    {
+        OriginY = originY;
+        InvBandHeight = invBandHeight;
+        BandCount = bandCount;
+        BandStarts = bandStarts;
+        Edges = edges;
+    }
+}
+
 /// <summary>
 /// Compact value representation of one wood/swamp polygon inside a <see cref="ForestTile"/>.
 /// Contiguous ring offsets and vertices live on the parent <see cref="ForestTile"/> to
@@ -22,6 +65,7 @@ public struct ForestPolygon
     public float MaxY;
     public int RingStart;
     public int RingCount;
+    public int EdgeIndexOneBased;
     public ulong WeightsPacked;
     public byte Leaf;
     public bool IsSwamp;
@@ -63,6 +107,7 @@ public sealed class ForestTile
     public ForestPolygon[] Polygons = Array.Empty<ForestPolygon>();
     public int[] RingStarts = Array.Empty<int>();
     public Vector2[] Points = Array.Empty<Vector2>();
+    public PolygonEdgeIndex[] EdgeIndices = Array.Empty<PolygonEdgeIndex>();
     public int MaskWidth;
     public int MaskHeight;
     public byte[] Coverage = Array.Empty<byte>();
@@ -142,6 +187,9 @@ public sealed class ForestCanopyScratch
 /// </summary>
 public static class ForestTileCodec
 {
+    private static readonly ArrayPool<byte> DecodePool =
+        ArrayPool<byte>.Create(maxArrayLength: 16 * 1024 * 1024, maxArraysPerBucket: 4);
+
     public static ForestTile? DecodeFromFile(int tileX, int tileY, string filePath)
     {
         try
@@ -186,15 +234,15 @@ public static class ForestTileCodec
             using var gzip = new GZipStream(gzipInput, CompressionMode.Decompress, leaveOpen: true);
             long estimatedLong = Math.Max(65536L, compressedBytes * 6L);
             int initialCapacity = (int)Math.Min(estimatedLong, 16 * 1024 * 1024);
-            decompressed = ArrayPool<byte>.Shared.Rent(initialCapacity);
+            decompressed = DecodePool.Rent(initialCapacity);
             int totalRead = 0;
             while (true)
             {
                 if (totalRead == decompressed.Length)
                 {
-                    byte[] next = ArrayPool<byte>.Shared.Rent(decompressed.Length * 2);
+                    byte[] next = DecodePool.Rent(decompressed.Length * 2);
                     Buffer.BlockCopy(decompressed, 0, next, 0, totalRead);
-                    ArrayPool<byte>.Shared.Return(decompressed);
+                    DecodePool.Return(decompressed);
                     decompressed = next;
                 }
 
@@ -217,7 +265,7 @@ public static class ForestTileCodec
         {
             if (decompressed is not null)
             {
-                ArrayPool<byte>.Shared.Return(decompressed);
+                DecodePool.Return(decompressed);
             }
         }
     }
@@ -384,6 +432,8 @@ public static class ForestTileCodec
             tile.SwampCells = swampCellsSpan.ToArray();
         }
 
+        BuildPolygonEdgeIndices(tile);
+
         // Aggregate area-weighted per-leaf species weights across upland polygons
         // so mid-tier billboards match the region's exact species distribution.
         for (int i = 0; i < polygons.Length; i++)
@@ -418,7 +468,156 @@ public static class ForestTileCodec
         return tile;
     }
 
+    private static void BuildPolygonEdgeIndices(ForestTile tile)
+    {
+        ForestPolygon[] polygons = tile.Polygons;
+        int[] ringStarts = tile.RingStarts;
+        Vector2[] points = tile.Points;
+        List<PolygonEdgeIndex>? indices = null;
+        Span<int> countsBuf = stackalloc int[PolygonEdgeIndex.MaxBands];
+        Span<int> cursorsBuf = stackalloc int[PolygonEdgeIndex.MaxBands];
+
+        for (int p = 0; p < polygons.Length; p++)
+        {
+            ref ForestPolygon poly = ref polygons[p];
+            int polyStartPt = ringStarts[poly.RingStart];
+            int polyEndPt = ringStarts[poly.RingStart + poly.RingCount];
+            int vertexCount = polyEndPt - polyStartPt;
+            if (vertexCount < PolygonEdgeIndex.MinPolygonVerticesForIndex)
+            {
+                continue;
+            }
+
+            float originY = poly.MinY;
+            float spanY = Math.Max(1.0f, poly.MaxY - originY);
+            int bandCount = Math.Clamp(
+                (int)MathF.Ceiling(spanY / PolygonEdgeIndex.BandHeightMeters),
+                1,
+                PolygonEdgeIndex.MaxBands);
+            double bandHeight = Math.Max(
+                PolygonEdgeIndex.BandHeightMeters,
+                (spanY + 1e-3) / PolygonEdgeIndex.MaxBands);
+            double invBandHeight = 1.0 / bandHeight;
+            bandCount = Math.Clamp(
+                (int)Math.Floor(spanY * invBandHeight) + 1,
+                1,
+                PolygonEdgeIndex.MaxBands);
+
+            Span<int> counts = countsBuf.Slice(0, bandCount);
+            counts.Clear();
+
+            int totalEntries = 0;
+            int ringEnd = poly.RingStart + poly.RingCount;
+            for (int r = poly.RingStart; r < ringEnd; r++)
+            {
+                int start = ringStarts[r];
+                int end = ringStarts[r + 1];
+                for (int i = start, j = end - 1; i < end; j = i++)
+                {
+                    float yi = points[i].Y;
+                    float yj = points[j].Y;
+                    if (yi == yj)
+                    {
+                        continue;
+                    }
+
+                    double yMin = yi < yj ? yi : yj;
+                    double yMax = yi > yj ? yi : yj;
+                    int firstBand = Math.Clamp((int)Math.Floor((yMin - originY) * invBandHeight), 0, bandCount - 1);
+                    int lastBand = Math.Clamp((int)Math.Floor((yMax - originY) * invBandHeight), 0, bandCount - 1);
+                    for (int b = firstBand; b <= lastBand; b++)
+                    {
+                        counts[b]++;
+                        totalEntries++;
+                    }
+                }
+            }
+
+            var bandStarts = new int[bandCount + 1];
+            Span<int> cursors = cursorsBuf.Slice(0, bandCount);
+            int running = 0;
+            for (int b = 0; b < bandCount; b++)
+            {
+                bandStarts[b] = running;
+                cursors[b] = running;
+                running += counts[b];
+            }
+            bandStarts[bandCount] = running;
+
+            var edges = totalEntries == 0 ? Array.Empty<PolygonEdge>() : new PolygonEdge[totalEntries];
+            for (int r = poly.RingStart; r < ringEnd; r++)
+            {
+                int start = ringStarts[r];
+                int end = ringStarts[r + 1];
+                for (int i = start, j = end - 1; i < end; j = i++)
+                {
+                    float xi = points[i].X, yi = points[i].Y;
+                    float xj = points[j].X, yj = points[j].Y;
+                    if (yi == yj)
+                    {
+                        continue;
+                    }
+
+                    double yMin = yi < yj ? yi : yj;
+                    double yMax = yi > yj ? yi : yj;
+                    int firstBand = Math.Clamp((int)Math.Floor((yMin - originY) * invBandHeight), 0, bandCount - 1);
+                    int lastBand = Math.Clamp((int)Math.Floor((yMax - originY) * invBandHeight), 0, bandCount - 1);
+                    var edge = new PolygonEdge(xi, yi, xj, yj);
+                    for (int b = firstBand; b <= lastBand; b++)
+                    {
+                        edges[cursors[b]++] = edge;
+                    }
+                }
+            }
+
+            indices ??= new List<PolygonEdgeIndex>();
+            indices.Add(new PolygonEdgeIndex(originY, invBandHeight, bandCount, bandStarts, edges));
+            poly.EdgeIndexOneBased = indices.Count;
+        }
+
+        if (indices is not null)
+        {
+            tile.EdgeIndices = indices.ToArray();
+        }
+    }
+
     public static bool PointInPolygon(ForestTile tile, in ForestPolygon polygon, double x, double y)
+    {
+        if (x < polygon.MinX || x > polygon.MaxX || y < polygon.MinY || y > polygon.MaxY)
+        {
+            return false;
+        }
+
+        if (polygon.EdgeIndexOneBased > 0)
+        {
+            PolygonEdgeIndex idx = tile.EdgeIndices[polygon.EdgeIndexOneBased - 1];
+            int band = (int)Math.Floor((y - idx.OriginY) * idx.InvBandHeight);
+            if ((uint)band >= (uint)idx.BandCount)
+            {
+                return false;
+            }
+
+            bool idxInside = false;
+            int start = idx.BandStarts[band];
+            int end = idx.BandStarts[band + 1];
+            PolygonEdge[] edges = idx.Edges;
+            for (int e = start; e < end; e++)
+            {
+                ref readonly PolygonEdge edge = ref edges[e];
+                if ((edge.Yi > y) != (edge.Yj > y)
+                    && x < (edge.Xj - edge.Xi) * (y - edge.Yi) / (edge.Yj - edge.Yi) + edge.Xi)
+                {
+                    idxInside = !idxInside;
+                }
+            }
+
+            return idxInside;
+        }
+
+        return PointInPolygonBruteForce(tile, in polygon, x, y);
+    }
+
+    public static bool PointInPolygonBruteForce(ForestTile tile, in ForestPolygon polygon, double x, double y)
     {
         bool inside = false;
         int ringStart = polygon.RingStart;

@@ -523,6 +523,95 @@ public sealed class ForestCanopyTests
         return gzOut.ToArray();
     }
 
+    [Fact]
+    public void PolygonEdgeIndex_MatchesBruteForcePointInPolygonAcrossConcaveMultiRingPolygon()
+    {
+        using var raw = new MemoryStream();
+        using var bw = new BinaryWriter(raw, System.Text.Encoding.UTF8, leaveOpen: true);
+        bw.Write("ISF1"u8);
+        bw.Write(1); // 1 polygon
+        bw.Write(42);
+        bw.Write((byte)2);
+        bw.Write(new byte[] { 50, 50, 0, 0, 0, 0 });
+        bw.Write((ushort)2); // outer concave ring + inner hole ring
+
+        // Outer scalloped polygon with 400 vertices (well above MinPolygonVerticesForIndex = 128)
+        const int outerVerts = 400;
+        bw.Write((byte)0);
+        bw.Write((ushort)outerVerts);
+        for (int i = 0; i < outerVerts; i++)
+        {
+            double angle = 2.0 * System.Math.PI * i / outerVerts;
+            double r = 3000.0 + 1100.0 * System.Math.Sin(7.0 * angle) + 350.0 * System.Math.Cos(19.0 * angle);
+            short x = (short)System.Math.Round(6000.0 + r * System.Math.Cos(angle));
+            short y = (short)System.Math.Round(7000.0 + r * System.Math.Sin(angle));
+            bw.Write(x);
+            bw.Write(y);
+        }
+
+        // Inner concave hole with 180 vertices
+        const int holeVerts = 180;
+        bw.Write((byte)1);
+        bw.Write((ushort)holeVerts);
+        for (int i = 0; i < holeVerts; i++)
+        {
+            double angle = 2.0 * System.Math.PI * i / holeVerts;
+            double r = 900.0 + 280.0 * System.Math.Cos(5.0 * angle);
+            short x = (short)System.Math.Round(6000.0 + r * System.Math.Cos(angle));
+            short y = (short)System.Math.Round(7000.0 + r * System.Math.Sin(angle));
+            bw.Write(x);
+            bw.Write(y);
+        }
+
+        // MaskWidth, MaskHeight, Coverage, LeafCells (16x16 minimal)
+        bw.Write(16);
+        bw.Write(16);
+        bw.Write(32);
+        bw.Write(new byte[32]);
+        bw.Write(64);
+        bw.Write(new byte[64]);
+        bw.Flush();
+
+        using var gzOut = new MemoryStream();
+        using (var gzip = new GZipStream(gzOut, CompressionLevel.Fastest, leaveOpen: true))
+        {
+            byte[] payload = raw.ToArray();
+            gzip.Write(payload, 0, payload.Length);
+        }
+
+        ForestTile? tile = ForestTileCodec.DecodeFromCompressedBytes(90, 13, gzOut.ToArray());
+        Assert.NotNull(tile);
+        Assert.Single(tile!.Polygons);
+        ref readonly ForestPolygon poly = ref tile.Polygons[0];
+        Assert.True(poly.EdgeIndexOneBased > 0);
+        Assert.Single(tile.EdgeIndices);
+
+        // Verify 5,000 pseudo-random points + explicit band/vertex boundaries + outside AABB
+        var rng = new Random(194408);
+        int insideCount = 0;
+        for (int s = 0; s < 5000; s++)
+        {
+            double x = 1000.0 + rng.NextDouble() * 10000.0;
+            double y = 2000.0 + rng.NextDouble() * 10000.0;
+            bool expected = ForestTileCodec.PointInPolygonBruteForce(tile, in poly, x, y);
+            bool actual = ForestTileCodec.PointInPolygon(tile, in poly, x, y);
+            Assert.Equal(expected, actual);
+            if (actual)
+            {
+                insideCount++;
+            }
+        }
+
+        Assert.InRange(insideCount, 500, 4000);
+        // Center is inside the hole -> false
+        Assert.False(ForestTileCodec.PointInPolygon(tile, in poly, 6000.0, 7000.0));
+        // Ring midpoint -> true
+        Assert.True(ForestTileCodec.PointInPolygon(tile, in poly, 8000.0, 7000.0));
+        // Outside AABB -> false
+        Assert.False(ForestTileCodec.PointInPolygon(tile, in poly, poly.MinX - 1.0, 7000.0));
+        Assert.False(ForestTileCodec.PointInPolygon(tile, in poly, 6000.0, poly.MaxY + 1.0));
+    }
+
     private static void WriteRect(BinaryWriter bw, short x0, short y0, short x1, short y1)
     {
         bw.Write(x0); bw.Write(y0);

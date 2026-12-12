@@ -200,6 +200,16 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
     private Rid _histMetaB;
     private Rid _publishedCloudTex;
     private Rid _publishedShadowTex;
+    private Rid _cachedDepthLayer;
+    private Rid _cachedRaySet;
+    private Rid _cachedReprojSetA;
+    private Rid _cachedReprojSetB;
+    private Rid _cachedCompSetA;
+    private Rid _cachedCompSetB;
+    private Rid _cachedShadowSet;
+    private Rid _cachedColorLayer;
+    private Rid _cachedFramebuffer;
+    private Rid _cachedCompositePipeline;
     private int _historyWriteIndex;
     private int _frameIndex;
     private bool _loggedProjectionCheck;
@@ -446,6 +456,7 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
         FreeResolutionBuffers(rd);
         FreeRid(rd, _publishedShadowTex);
         _publishedShadowTex = default;
+        _cachedShadowSet = default;
         _cachedShadowDim = 0;
         foreach (Rid pipe in _compositePipelines.Values)
         {
@@ -549,9 +560,9 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
         }
 
         VolumetricCloudQualityConfig qualityCfg = VolumetricCloudModel.QualityFor(state.Quality);
-        Vector2I lowSize = new(
-            Math.Max(16, (int)Math.Round(fullSize.X * qualityCfg.ResolutionScale)),
-            Math.Max(16, (int)Math.Round(fullSize.Y * qualityCfg.ResolutionScale)));
+        (int lowW, int lowH) = VolumetricCloudModel.ComputeLowResolution(
+            fullSize.X, fullSize.Y, state.Quality);
+        Vector2I lowSize = new(lowW, lowH);
 
         bool resized = EnsureResolutionBuffers(rd, fullSize, lowSize);
         bool resetHistory = resized || state.ForceHistoryReset || !_hasPrevFrame;
@@ -568,6 +579,16 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
         if (!colorLayer.IsValid || !resolvedDepthLayer.IsValid)
         {
             return;
+        }
+
+        if (resized || resolvedDepthLayer != _cachedDepthLayer)
+        {
+            _cachedDepthLayer = resolvedDepthLayer;
+            _cachedRaySet = default;
+            _cachedReprojSetA = default;
+            _cachedReprojSetB = default;
+            _cachedCompSetA = default;
+            _cachedCompSetB = default;
         }
 
         Transform3D camTransform = sceneData.GetCamTransform();
@@ -650,20 +671,24 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
         Rid curHistMeta = _historyWriteIndex == 0 ? _histMetaA : _histMetaB;
 
         // Pass 1: Spherical-shell volumetric raymarch (1/4 checkerboard on Low/Med/High, full half-res on Ultra)
-        Godot.Collections.Array<RDUniform> rayUniforms =
-        [
-            MakeUniform(RenderingDevice.UniformType.UniformBuffer, 0, _uboRid),
-            MakeSamplerTextureUniform(1, _samplerRepeatLinear, _baseNoiseTex),
-            MakeSamplerTextureUniform(2, _samplerRepeatLinear, _detailNoiseTex),
-            MakeSamplerTextureUniform(3, _samplerRepeatLinear, _curlNoiseTex),
-            MakeSamplerTextureUniform(4, _samplerRepeatLinear, _blueNoiseTex),
-            MakeSamplerTextureUniform(5, _samplerClampLinear, _weatherTex0),
-            MakeSamplerTextureUniform(6, _samplerClampLinear, _weatherTex1),
-            MakeSamplerTextureUniform(7, _samplerClampNearest, resolvedDepthLayer),
-            MakeUniform(RenderingDevice.UniformType.Image, 8, _rawCloudTex),
-            MakeUniform(RenderingDevice.UniformType.Image, 9, _rawMetaTex),
-        ];
-        Rid raySet = UniformSetCacheRD.GetCache(_raymarchShader, 0, rayUniforms);
+        if (!_cachedRaySet.IsValid || !rd.UniformSetIsValid(_cachedRaySet))
+        {
+            Godot.Collections.Array<RDUniform> rayUniforms =
+            [
+                MakeUniform(RenderingDevice.UniformType.UniformBuffer, 0, _uboRid),
+                MakeSamplerTextureUniform(1, _samplerRepeatLinear, _baseNoiseTex),
+                MakeSamplerTextureUniform(2, _samplerRepeatLinear, _detailNoiseTex),
+                MakeSamplerTextureUniform(3, _samplerRepeatLinear, _curlNoiseTex),
+                MakeSamplerTextureUniform(4, _samplerRepeatLinear, _blueNoiseTex),
+                MakeSamplerTextureUniform(5, _samplerClampLinear, _weatherTex0),
+                MakeSamplerTextureUniform(6, _samplerClampLinear, _weatherTex1),
+                MakeSamplerTextureUniform(7, _samplerClampNearest, resolvedDepthLayer),
+                MakeUniform(RenderingDevice.UniformType.Image, 8, _rawCloudTex),
+                MakeUniform(RenderingDevice.UniformType.Image, 9, _rawMetaTex),
+            ];
+            _cachedRaySet = UniformSetCacheRD.GetCache(_raymarchShader, 0, rayUniforms);
+        }
+        Rid raySet = _cachedRaySet;
 
         int dispatchW = cbSize > 1 ? (lowSize.X + cbSize - 1) / cbSize : lowSize.X;
         int dispatchH = cbSize > 1 ? (lowSize.Y + cbSize - 1) / cbSize : lowSize.Y;
@@ -692,18 +717,23 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
         rd.ComputeListAddBarrier(computeList);
 
         // Pass 2: Temporal checkerboard reprojection + 3x3 YCoCg variance clamp
-        Godot.Collections.Array<RDUniform> reprojUniforms =
-        [
-            MakeUniform(RenderingDevice.UniformType.UniformBuffer, 0, _uboRid),
-            MakeSamplerTextureUniform(1, _samplerClampNearest, _rawCloudTex),
-            MakeSamplerTextureUniform(2, _samplerClampNearest, _rawMetaTex),
-            MakeSamplerTextureUniform(3, _samplerClampLinear, prevHistCloud),
-            MakeSamplerTextureUniform(4, _samplerClampLinear, prevHistMeta),
-            MakeSamplerTextureUniform(5, _samplerClampNearest, resolvedDepthLayer),
-            MakeUniform(RenderingDevice.UniformType.Image, 6, curHistCloud),
-            MakeUniform(RenderingDevice.UniformType.Image, 7, curHistMeta),
-        ];
-        Rid reprojSet = UniformSetCacheRD.GetCache(_reprojectShader, 0, reprojUniforms);
+        ref Rid cachedReprojSet = ref (_historyWriteIndex == 0 ? ref _cachedReprojSetA : ref _cachedReprojSetB);
+        if (!cachedReprojSet.IsValid || !rd.UniformSetIsValid(cachedReprojSet))
+        {
+            Godot.Collections.Array<RDUniform> reprojUniforms =
+            [
+                MakeUniform(RenderingDevice.UniformType.UniformBuffer, 0, _uboRid),
+                MakeSamplerTextureUniform(1, _samplerClampNearest, _rawCloudTex),
+                MakeSamplerTextureUniform(2, _samplerClampNearest, _rawMetaTex),
+                MakeSamplerTextureUniform(3, _samplerClampLinear, prevHistCloud),
+                MakeSamplerTextureUniform(4, _samplerClampLinear, prevHistMeta),
+                MakeSamplerTextureUniform(5, _samplerClampNearest, resolvedDepthLayer),
+                MakeUniform(RenderingDevice.UniformType.Image, 6, curHistCloud),
+                MakeUniform(RenderingDevice.UniformType.Image, 7, curHistMeta),
+            ];
+            cachedReprojSet = UniformSetCacheRD.GetCache(_reprojectShader, 0, reprojUniforms);
+        }
+        Rid reprojSet = cachedReprojSet;
 
         uint repGroupsX = (uint)((lowSize.X + 7) / 8);
         uint repGroupsY = (uint)((lowSize.Y + 7) / 8);
@@ -714,20 +744,23 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
         // Pass 2b: Synchronized 2D GPU CloudShadowMap (512x512 R8 on Med/High/Ultra, 256x256 every 2 frames on Low)
         if (runShadowPass && _publishedShadowTex.IsValid)
         {
-            Godot.Collections.Array<RDUniform> shadowUniforms =
-            [
-                MakeUniform(RenderingDevice.UniformType.UniformBuffer, 0, _uboRid),
-                MakeSamplerTextureUniform(1, _samplerRepeatLinear, _baseNoiseTex),
-                MakeSamplerTextureUniform(2, _samplerRepeatLinear, _detailNoiseTex),
-                MakeSamplerTextureUniform(3, _samplerRepeatLinear, _curlNoiseTex),
-                MakeSamplerTextureUniform(4, _samplerClampLinear, _weatherTex0),
-                MakeSamplerTextureUniform(5, _samplerClampLinear, _weatherTex1),
-                MakeUniform(RenderingDevice.UniformType.Image, 6, _publishedShadowTex),
-            ];
-            Rid shadowSet = UniformSetCacheRD.GetCache(_shadowShader, 0, shadowUniforms);
+            if (!_cachedShadowSet.IsValid || !rd.UniformSetIsValid(_cachedShadowSet))
+            {
+                Godot.Collections.Array<RDUniform> shadowUniforms =
+                [
+                    MakeUniform(RenderingDevice.UniformType.UniformBuffer, 0, _uboRid),
+                    MakeSamplerTextureUniform(1, _samplerRepeatLinear, _baseNoiseTex),
+                    MakeSamplerTextureUniform(2, _samplerRepeatLinear, _detailNoiseTex),
+                    MakeSamplerTextureUniform(3, _samplerRepeatLinear, _curlNoiseTex),
+                    MakeSamplerTextureUniform(4, _samplerClampLinear, _weatherTex0),
+                    MakeSamplerTextureUniform(5, _samplerClampLinear, _weatherTex1),
+                    MakeUniform(RenderingDevice.UniformType.Image, 6, _publishedShadowTex),
+                ];
+                _cachedShadowSet = UniformSetCacheRD.GetCache(_shadowShader, 0, shadowUniforms);
+            }
             uint shadowGroups = (uint)((shadowParams.Resolution + 7) / 8);
             rd.ComputeListBindComputePipeline(computeList, _shadowPipeline);
-            rd.ComputeListBindUniformSet(computeList, shadowSet, 0);
+            rd.ComputeListBindUniformSet(computeList, _cachedShadowSet, 0);
             rd.ComputeListDispatch(computeList, shadowGroups, shadowGroups, 1);
 
             lock (_stateLock)
@@ -761,20 +794,36 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
 
         // Pass 3: Depth-aware bilateral upsample & Beer-Lambert blend directly onto active HDR color layer
         // (supports MSAA Disabled, 2x, 4x, 8x with zero post-transparent MSAA overwrite!)
-        Godot.Collections.Array<Rid> fbAttachments = [colorLayer];
-        var pass = new RDFramebufferPass
+        if (colorLayer != _cachedColorLayer
+            || !_cachedFramebuffer.IsValid
+            || !rd.FramebufferIsValid(_cachedFramebuffer)
+            || !_cachedCompositePipeline.IsValid)
         {
-            ColorAttachments = [0],
-            DepthAttachment = (int)RDFramebufferPass.AttachmentUnused,
-        };
-        Godot.Collections.Array<RDFramebufferPass> fbPasses = [pass];
-        Rid framebuffer = FramebufferCacheRD.GetCacheMultipass(fbAttachments, fbPasses, 1);
-        if (framebuffer.IsValid)
+            _cachedColorLayer = colorLayer;
+            Godot.Collections.Array<Rid> fbAttachments = [colorLayer];
+            var pass = new RDFramebufferPass
+            {
+                ColorAttachments = [0],
+                DepthAttachment = (int)RDFramebufferPass.AttachmentUnused,
+            };
+            Godot.Collections.Array<RDFramebufferPass> fbPasses = [pass];
+            _cachedFramebuffer = FramebufferCacheRD.GetCacheMultipass(fbAttachments, fbPasses, 1);
+            if (_cachedFramebuffer.IsValid)
+            {
+                long fbFormat = rd.FramebufferGetFormat(_cachedFramebuffer);
+                RenderingDevice.TextureSamples samples = rd.TextureGetFormat(colorLayer).Samples;
+                _cachedCompositePipeline = GetOrCreateCompositePipeline(rd, fbFormat, samples);
+            }
+            else
+            {
+                _cachedCompositePipeline = default;
+            }
+        }
+
+        if (_cachedFramebuffer.IsValid && _cachedCompositePipeline.IsValid)
         {
-            long fbFormat = rd.FramebufferGetFormat(framebuffer);
-            RenderingDevice.TextureSamples samples = rd.TextureGetFormat(colorLayer).Samples;
-            Rid compositePipeline = GetOrCreateCompositePipeline(rd, fbFormat, samples);
-            if (compositePipeline.IsValid)
+            ref Rid cachedCompSet = ref (_historyWriteIndex == 0 ? ref _cachedCompSetA : ref _cachedCompSetB);
+            if (!cachedCompSet.IsValid || !rd.UniformSetIsValid(cachedCompSet))
             {
                 Godot.Collections.Array<RDUniform> compUniforms =
                 [
@@ -783,14 +832,14 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
                     MakeSamplerTextureUniform(2, _samplerClampNearest, curHistMeta),
                     MakeSamplerTextureUniform(3, _samplerClampNearest, resolvedDepthLayer),
                 ];
-                Rid compSet = UniformSetCacheRD.GetCache(_compositeShader, 0, compUniforms);
-
-                long drawList = rd.DrawListBegin(framebuffer, RenderingDevice.DrawFlags.DefaultAll);
-                rd.DrawListBindRenderPipeline(drawList, compositePipeline);
-                rd.DrawListBindUniformSet(drawList, compSet, 0);
-                rd.DrawListDraw(drawList, useIndices: false, instances: 1, proceduralVertexCount: 3);
-                rd.DrawListEnd();
+                cachedCompSet = UniformSetCacheRD.GetCache(_compositeShader, 0, compUniforms);
             }
+
+            long drawList = rd.DrawListBegin(_cachedFramebuffer, RenderingDevice.DrawFlags.DefaultAll);
+            rd.DrawListBindRenderPipeline(drawList, _cachedCompositePipeline);
+            rd.DrawListBindUniformSet(drawList, cachedCompSet, 0);
+            rd.DrawListDraw(drawList, useIndices: false, instances: 1, proceduralVertexCount: 3);
+            rd.DrawListEnd();
         }
 
         // Advance temporal history state
@@ -996,6 +1045,15 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
     {
         _activeCloudsRendered = false;
         _cloudBufferTexture.TextureRdRid = default;
+        _cachedDepthLayer = default;
+        _cachedRaySet = default;
+        _cachedReprojSetA = default;
+        _cachedReprojSetB = default;
+        _cachedCompSetA = default;
+        _cachedCompSetB = default;
+        _cachedColorLayer = default;
+        _cachedFramebuffer = default;
+        _cachedCompositePipeline = default;
         FreeRid(rd, _rawCloudTex);
         FreeRid(rd, _rawMetaTex);
         FreeRid(rd, _histCloudA);

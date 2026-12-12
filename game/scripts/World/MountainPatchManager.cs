@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Godot;
 
 namespace IronSkies.Game.World;
@@ -63,6 +64,8 @@ public sealed class MountainPatchManager : ITerrainSource
     private readonly MountainPatch[] _catalog;
     private readonly Dictionary<string, MountainPatch> _byId = new();
     private readonly Dictionary<string, LoadedPatch> _loaded = new();
+    private readonly Dictionary<string, Task<Heightmap?>> _loading = new();
+    private readonly List<string> _completedLoadIds = new();
     private readonly HashSet<string> _failed = new();
     private readonly List<Candidate> _newCandidates = new();
     private readonly HashSet<string> _desiredIds = new();
@@ -191,6 +194,7 @@ public sealed class MountainPatchManager : ITerrainSource
         _desiredIds.Clear();
         _unloadIds.Clear();
         _newCandidates.Clear();
+        CollectCompletedInternal();
 
         bool detailChanged = _detail is not null
             && _detail.SetFocus(eastMeters, northMeters, immediate);
@@ -260,18 +264,38 @@ public sealed class MountainPatchManager : ITerrainSource
         }
 
         // Load missing patches, nearest first. Normal updates load at most one per call
-        // so a single frame never pays for several 123 MB reads.
+        // asynchronously so a single frame never blocks on a 123 MB heightmap read.
         int capacity = MaxResidentPatches - _desiredIds.Count;
         int loads = 0;
         foreach (Candidate candidate in _newCandidates)
         {
-            if (loads >= capacity || (!immediate && loads >= 1))
+            if (loads >= capacity)
             {
                 break;
             }
 
-            Load(candidate.Patch);
-            loads++;
+            if (immediate)
+            {
+                if (_loading.Remove(candidate.Patch.Id, out Task<Heightmap?>? inFlight))
+                {
+                    CommitTaskResult(candidate.Patch, inFlight);
+                }
+                else
+                {
+                    Load(candidate.Patch);
+                }
+
+                loads++;
+                continue;
+            }
+
+            if (_loading.ContainsKey(candidate.Patch.Id) || _loading.Count >= 1)
+            {
+                break;
+            }
+
+            StartAsyncLoad(candidate.Patch);
+            break;
         }
 
         if (_changes.Count > 0)
@@ -282,28 +306,141 @@ public sealed class MountainPatchManager : ITerrainSource
         return _changes.Count > 0 || detailChanged;
     }
 
-    private void Load(MountainPatch patch)
+    /// <summary>
+    /// Commits any completed background mountain patch loads and returns true if the
+    /// active patch set changed. Call from the main thread each frame.
+    /// </summary>
+    public bool CollectCompleted()
+    {
+        if (_loading.Count == 0)
+        {
+            return false;
+        }
+
+        _changes.Clear();
+        bool changed = CollectCompletedInternal();
+        if (_changes.Count > 0)
+        {
+            RebuildLayers();
+        }
+
+        return changed;
+    }
+
+    public void Dispose()
+    {
+        foreach (Task<Heightmap?> task in _loading.Values)
+        {
+            try
+            {
+                task.GetAwaiter().GetResult();
+            }
+            catch
+            {
+            }
+        }
+
+        _loading.Clear();
+        _detail?.Dispose();
+    }
+
+    private bool CollectCompletedInternal()
+    {
+        if (_loading.Count == 0)
+        {
+            return false;
+        }
+
+        _completedLoadIds.Clear();
+        foreach ((string id, Task<Heightmap?> task) in _loading)
+        {
+            if (task.IsCompleted)
+            {
+                _completedLoadIds.Add(id);
+            }
+        }
+
+        if (_completedLoadIds.Count == 0)
+        {
+            return false;
+        }
+
+        foreach (string id in _completedLoadIds)
+        {
+            Task<Heightmap?> task = _loading[id];
+            _loading.Remove(id);
+            if (_byId.TryGetValue(id, out MountainPatch? patch))
+            {
+                CommitTaskResult(patch, task);
+            }
+        }
+
+        return _changes.Count > 0;
+    }
+
+    private void StartAsyncLoad(MountainPatch patch)
+    {
+        _loading[patch.Id] = Task.Run(() =>
+        {
+            try
+            {
+                return (Heightmap?)Heightmap.Load(patch.Directory);
+            }
+            catch (Exception error)
+            {
+                GD.PushError($"Could not load terrain patch {patch.Id}: {error.Message}");
+                return null;
+            }
+        });
+    }
+
+    private void CommitTaskResult(MountainPatch patch, Task<Heightmap?> task)
     {
         try
         {
-            Heightmap map = Heightmap.Load(patch.Directory);
-            _loaded[patch.Id] = new LoadedPatch
+            Heightmap? map = task.GetAwaiter().GetResult();
+            if (map is null)
             {
-                Map = map,
-                Layer = new TerrainLayer(map, patch.OffsetEast, patch.OffsetNorth),
-                LastUsed = _clock,
-            };
-            _changes.Add(new PatchChange(patch, true));
-            GD.Print($"Terrain patch loaded: {patch.Id} "
-                     + $"({patch.HeightmapMegabytes:0.0} MB), resident "
-                     + $"{_loaded.Count}/{MaxResidentPatches}, "
-                     + $"{ResidentHeightmapMegabytes:0.0} MB heightmaps");
+                _failed.Add(patch.Id);
+                return;
+            }
+
+            CommitLoaded(patch, map);
         }
         catch (Exception error)
         {
             _failed.Add(patch.Id);
             GD.PushError($"Could not load terrain patch {patch.Id}: {error.Message}");
         }
+    }
+
+    private void Load(MountainPatch patch)
+    {
+        try
+        {
+            Heightmap map = Heightmap.Load(patch.Directory);
+            CommitLoaded(patch, map);
+        }
+        catch (Exception error)
+        {
+            _failed.Add(patch.Id);
+            GD.PushError($"Could not load terrain patch {patch.Id}: {error.Message}");
+        }
+    }
+
+    private void CommitLoaded(MountainPatch patch, Heightmap map)
+    {
+        _loaded[patch.Id] = new LoadedPatch
+        {
+            Map = map,
+            Layer = new TerrainLayer(map, patch.OffsetEast, patch.OffsetNorth),
+            LastUsed = _clock,
+        };
+        _changes.Add(new PatchChange(patch, true));
+        GD.Print($"Terrain patch loaded: {patch.Id} "
+                 + $"({patch.HeightmapMegabytes:0.0} MB), resident "
+                 + $"{_loaded.Count}/{MaxResidentPatches}, "
+                 + $"{ResidentHeightmapMegabytes:0.0} MB heightmaps");
     }
 
     private void Unload(MountainPatch patch)

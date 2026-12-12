@@ -379,6 +379,40 @@ public sealed class VolumetricCloudModelTests
     }
 
     [Fact]
+    public void ComputeLowResolution_CapsHighResViewportsAndPreservesEvenDimensions()
+    {
+        // 1600x900 High stays 800x450; 1920x1080 High stays 960x540; 4K High caps to 960x540.
+        Assert.Equal((800, 450), VolumetricCloudModel.ComputeLowResolution(1600, 900, GraphicsQualityPreset.High));
+        Assert.Equal((960, 540), VolumetricCloudModel.ComputeLowResolution(1920, 1080, GraphicsQualityPreset.High));
+        Assert.Equal((960, 540), VolumetricCloudModel.ComputeLowResolution(3608, 2030, GraphicsQualityPreset.High));
+        Assert.Equal((960, 540), VolumetricCloudModel.ComputeLowResolution(3840, 2160, GraphicsQualityPreset.High));
+
+        // Ultra allows up to 1920x1080; Low/Medium cap lower.
+        Assert.Equal((1920, 1080), VolumetricCloudModel.ComputeLowResolution(3840, 2160, GraphicsQualityPreset.Ultra));
+        Assert.Equal((640, 360), VolumetricCloudModel.ComputeLowResolution(3840, 2160, GraphicsQualityPreset.Low));
+        Assert.Equal((800, 450), VolumetricCloudModel.ComputeLowResolution(3840, 2160, GraphicsQualityPreset.Medium));
+
+        // Always even >= 16 and zero allocations.
+        foreach (GraphicsQualityPreset preset in Enum.GetValues<GraphicsQualityPreset>())
+        {
+            (int w, int h) = VolumetricCloudModel.ComputeLowResolution(2560, 1440, preset);
+            Assert.True(w >= 16 && (w & 1) == 0);
+            Assert.True(h >= 16 && (h & 1) == 0);
+        }
+
+        Assert.Equal((16, 16), VolumetricCloudModel.ComputeLowResolution(0, -100, GraphicsQualityPreset.High));
+
+        int widthSink = 0;
+        long bytes = AllocationProbe.MinAllocatedBytes(() =>
+        {
+            (int w, int h) = VolumetricCloudModel.ComputeLowResolution(3608, 2030, GraphicsQualityPreset.High);
+            widthSink += w + h;
+        });
+        Assert.True(widthSink > 0);
+        Assert.Equal(0L, bytes);
+    }
+
+    [Fact]
     public void VolumetricCloudModel_HasPureDoubleAndDeterministicMathSignatures()
     {
         Type[] types =

@@ -26,6 +26,7 @@ Hard-won debugging lessons so agents never repeat the same mistakes. Delete a bu
 
 ## Owner Feedback & Lessons Learned
 
+- **`ArrayPool<byte>.Shared` 1 MiB cap trap (`ForestTileData.cs`):** .NET `ArrayPool<byte>.Shared` refuses to pool arrays `> 1 MiB` (`1,048,576` bytes), so gzip decompression buffers for 2–12 MiB forest tiles silently fell straight onto the LOH on every tile crossing. Use a dedicated `ArrayPool<byte>.Create(16 * 1024 * 1024, 4)` (`DecodePool`) for multi-MB tile decoders.
 - **`--look-yaw` / `--look-pitch` units & HOTAS D-pad trap (`Main.cs`, `HotasInput.cs`):** Both `--look-yaw` and `--look-pitch` take **radians** (`-1.5708` for 90° right, `-0.18` for ~10° down toward the landscape), NOT degrees — passing `-90` for yaw wraps wildly. Unrecognized HOTAS/flight sticks (e.g. VKB Fat Mamba) often hold latched switches on raw button indices `11`–`14` (`JoyButton.DpadUp/Left`), so `HotasInput.Poll` must gate the unbound D-pad HAT fallback with `Input.IsJoyKnown(device)` and automated test/benchmark modes lock camera look against live peripherals.
 - **`--forests-test` hangs without quit limit:** Always pass `--quit-after` or a bounded route script when invoking `--forests-test`; bare `--forests-test` stays running indefinitely.
 - **`Trim*` vs `Look*` key collision (`FlightInput.cs`):** Users frequently bind Numpad `Kp2/4/6/8` to elevator/aileron trim, which collides with default `LookDown/Left/Right/Up`. Keep camera look checks guarded with `!FlightInput.ConflictsWithFlightAction(...)` so trimming never pitches external cameras straight up.
