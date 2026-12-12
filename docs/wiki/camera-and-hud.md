@@ -1,0 +1,51 @@
+---
+updated: 2026-12-12
+covers:
+  - "game/scripts/CameraCinemaModel.cs"
+  - "game/scripts/HudMessagePolicy.cs"
+  - "game/scripts/FlightInput.cs"
+  - "game/scripts/CockpitCameraImpulseModel.cs"
+  - "game/scripts/FleetCockpitLifeModel.cs"
+  - "game/scripts/Input/OpenTrackUdpReceiver.cs"
+  - "src/IronSkies.FlightModel/Control/CockpitLookModel.cs"
+  - "src/IronSkies.FlightModel/Control/CockpitViewStabilizer.cs"
+  - "src/IronSkies.FlightModel/Control/HeadTrackingModel.cs"
+related_adrs:
+  - "0001"
+  - "0006"
+  - "0007"
+related_specs:
+  - "0007"
+  - "0018"
+  - "0026"
+---
+
+# Camera, Head Tracking & HUD Policy
+
+Contracts for external cameras (`Chase`, `Fly-By`, `Target Track`, `Top`), cockpit view stabilization, OpenTrack 6-DOF UDP, and minimal HUD visibility.
+
+## Non-Negotiable Invariants
+
+- **Camera hotkeys & cycling:** `C` toggles strictly `Cockpit <-> Chase`; direct keys are `F1` Cockpit, `F2` Chase, `F3` Fly-By, `F4` Track (SP), `F5` Top.
+- **Fallback crosshair rule:** `HudMessagePolicy.ShouldShowFallbackCrosshair(hudVisible, inCockpit, hasHeroCockpit)` shows the centre yellow `+` label **only** in fallback/legacy cockpit view without a hero 3D gunsight — never in `Chase`, `Fly-By`, `Track`, `Top`, or hero cockpits.
+- **Zero-allocation view math:** `CameraCinemaModel`, `CockpitViewStabilizer`, `CockpitCameraImpulseModel`, and `HeadTrackingModel` run every frame with strictly zero heap allocations.
+- **Cockpit camera shake default OFF:** When `GameSettings.CockpitCameraShakeEnabled == false`, `FleetCockpitLifeModel.StepPilotLife` returns `Zero`, `CockpitCameraImpulseModel.Step` returns `Zero`, **and** `CockpitViewStabilizer` damps high-frequency airframe turbulence/buffet/runway tremors (`MaxLagAngleRad = 2.5°`).
+
+## Owner Feedback & Lessons Learned
+
+- **Fly-By (`F3`) mouse placement bug (fixed 2026-12-12):** Adding `_flybyYawRad` / `_flybyPitchDeg` on top of the rapidly shrinking `AnchorEnu - LookTargetEnu` caused the camera to spin, snap overhead, and replant away. Auto `StepFlyby` now runs cleanly ahead-and-aside (`predictedVertDelta` clamped `±20 m`), and first RMB/HAT movement transitions seamlessly into `ComputeFlybyPositionedPose` which locks user azimuth/elevation/distance until `F3` or `Home` resets to the next pass.
+- **`Trim*` vs `Look*` key collision (`Kp2/4/6/8`):** Numpad trim bindings collided with `FlightAction.LookUp/Down/Left/Right`, pitching Chase/Fly-By straight up (`+75°/+85°`) whenever trimming nose-up. Guard look inputs with `!FlightInput.ConflictsWithFlightAction(...)`.
+- **Cockpit shake still visible with toggle OFF (fixed 2026-12-12):** Zeroing `StepPilotLife` and `CockpitCameraImpulseModel` alone still left the camera rigidly coupled 1:1 to `_sim.State.Orientation` during Dryden gusts, stall buffet, and runway roll. `CockpitViewStabilizer` removes those high-frequency tremors when shake is disabled while leaving raw attitude untouched when shake is enabled.
+- **Cockpit head movement & OpenTrack:** Supports ±145° neck yaw (`CockpitLookModel`), HAT/key pan, and 48-byte IEEE-754 little-endian OpenTrack UDP (`127.0.0.1:4242`, already filtered by OpenTrack — never inject artificial in-game head shake when shake toggle is off).
+- **Minimal HUD:** When HUD is visible (`H`), keep top compass visible and top-left debug text off by default (`F11` toggles telemetry text).
+
+## Key Entry Points
+
+- `game/scripts/Main.cs` (`UpdateCamera`, `_UnhandledInput`, `ReadControls`) & `game/scripts/MultiplayerMain.cs`
+- `game/scripts/CameraCinemaModel.cs`, `game/scripts/HudMessagePolicy.cs`, `game/scripts/FlightInput.cs`
+- `src/IronSkies.FlightModel/Control/CockpitViewStabilizer.cs`, `src/IronSkies.FlightModel/Control/HeadTrackingModel.cs`
+
+## Verification
+
+- `dotnet test --filter "FullyQualifiedName~CameraCinemaTests|FullyQualifiedName~HudMessagePolicyTests|FullyQualifiedName~CockpitViewStabilizerTests|FullyQualifiedName~HeadTrackingTests"`
+- Headless/GPU visual spot-check in `Chase` confirming no centre yellow `+` over the airframe.
