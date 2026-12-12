@@ -32,6 +32,42 @@ public sealed class NetMesh
 
     public int Count => Vertices.Count;
 
+    public void Clear()
+    {
+        Vertices.Clear();
+        Uv.Clear();
+        Uv2.Clear();
+        Colors.Clear();
+    }
+
+    public void EnsureCapacity(int capacity)
+    {
+        if (capacity <= 0)
+        {
+            return;
+        }
+
+        if (Vertices.Capacity < capacity)
+        {
+            Vertices.Capacity = capacity;
+        }
+
+        if (Uv.Capacity < capacity)
+        {
+            Uv.Capacity = capacity;
+        }
+
+        if (Uv2.Capacity < capacity)
+        {
+            Uv2.Capacity = capacity;
+        }
+
+        if (Colors.Capacity < capacity)
+        {
+            Colors.Capacity = capacity;
+        }
+    }
+
     public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d,
         Vector2 ua, Vector2 ub, Vector2 uc, Vector2 ud, Color colour, float halfWidth = 0.0f)
     {
