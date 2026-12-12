@@ -1,11 +1,14 @@
 # Armoured windscreen refraction ("periscope effect")
 
-**Status:** complete — implemented on `feature/armored-windscreen-refraction` (2026-12-10)
+**Status:** complete — implemented on `feature/armored-windscreen-refraction` (2026-12-10);
+gunsight boreline audit and eye-datum fixes on `feature/0016-fw190-sightline-and-refraction`
+(2026-12-12, §3.1)
 **Owner area:** rendering, cockpit optics · spec [0016](../specs/0016-photoreal-cockpits.md)
 **Code:** `src/IronSkies.FlightModel/Control/ArmoredWindscreenOptics.cs`,
 `game/scripts/ArmoredWindscreenView.cs`, tests in
 `tests/IronSkies.FlightModel.Tests/ArmoredWindscreenOpticsTests.cs`
-**Tools:** `tools/measure_windscreen_geometry.py`, `tools/capture_windscreen_refraction.sh`
+**Tools:** `tools/measure_windscreen_geometry.py` (`--check`), `tools/capture_windscreen_refraction.sh`,
+`tools/capture_gunsight_views.sh`
 
 ## Answer first
 
@@ -31,6 +34,10 @@ centimetres, not more:
   pixel-identical while the cowling, terrain and targets are seen through the "periscope".
   The cost is a few hundred floating-point operations on the CPU and zero draw calls
   (measured Δ GPU 0.000 ± 0.005 ms, §6). A settings toggle is on by default.
+- **Gunsight boreline (2026-12-12, §3.1):** all 14 fighters keep the level reticle clear.
+  - The Fw 190 A-8/D-9 cowling crown grazes the boreline bare and sits 1.09° / 1.26° under
+    it through the glass. It was +0.74° / +2.28° above the '+' before the eye-datum fix.
+  - Every view-centre aim through the armour, level or 2° nose-down, gets the full shift.
 
 ## 1. Physics
 
@@ -182,45 +189,151 @@ recorded per row. Upgrading a value is a one-line change.
 ## 3. Our geometry: measured over-the-nose gain
 
 `python3 tools/measure_windscreen_geometry.py` reads each shipped cockpit GLB's `ArmourPane`
-(fitted exactly like the runtime `FitPane`) and exterior LOD0. It reports:
+(fitted exactly like the runtime `FitPane`) and exterior LOD0. Every angle is measured from
+the hero pilot eye datum (`SpitfireCockpitMotionModel.GetHeroPilotEyeDatum`, the one table
+the game uses). The tool reports:
 
 - the pane's lean from vertical;
 - the shift for a level look;
-- the highest exterior occluder ahead of the eye on the centreline (positive = above the
-  horizon);
+- the highest exterior occluder ahead of the eye on the centreline. Positive means above the
+  level 0° gunsight boreline, i.e. the reticle centre;
 - the shift along that over-nose ray, and the angle gained by the periscope.
 
-| Type | Glass | Rake | Level `d` | Pane dist. | Over-nose (bare) | Edge dist. | Shift there | Over-nose (through glass) | **Gain** |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| fw190-a8 | 50.0 mm | 55.5° | 23.0 mm | 0.63 m | +1.91° | 1.04 m | 21.7 mm | +0.74° | **1.18°** |
-| fw190-d9 | 50.0 | 58.0 | 24.6 | 0.44 | +3.82 | 0.82 | 22.1 | +2.28 | **1.54** |
-| bf109-g6 | 63.5+6.4 | 50.7 | 27.8 | 0.54 | −4.00 | 1.37 | 31.2 | −5.30 | **1.30** |
-| bf109-k4 | 63.5+6.4 | 36.0 | 17.3 | 0.59 | −4.57 | 1.54 | 20.2 | −5.31 | 0.74 |
-| spitfire-mk9 | 38.1 | 60.3 | 19.9 | 0.51 | −0.41 | 1.25 | 20.2 | −1.34 | 0.92 |
-| spitfire-mk14 | 38.1 | 56.8 | 18.1 | 0.89 | −2.73 | 3.01 | 19.5 | −3.11 | 0.37 |
-| p51d-25 | 38.1 | 60.4 | 20.0 | 1.37 | −5.06 | 2.88 | 22.8 | −5.52 | 0.45 |
-| p47d-25 | 38.1 | 41.9 | 11.6 | 0.90 | −7.77 | 2.80 | 14.7 | −8.07 | 0.30 |
-| typhoon-1b | 38.1 | 52.1 | 15.9 | 0.68 | −2.05 | 0.96 | 16.8 | −3.06 | 1.01 |
-| tempest-v | 44.4 | 52.0 | 18.4 | 0.82 | −2.78 | 1.07 | 20.0 | −3.64 | 0.86 |
-| me262-a1a | 90.0 | 64.9 | 53.2 | 0.74 | −6.48 | 2.35 | 62.4 | −7.85 | **1.38** |
-| p38j | 38.1 | 62.8 | 21.3 | 0.50 | −9.51 | 2.20 | 27.0 | −10.21 | 0.70 |
-| bf110-g4 | 50.0 | 56.9 | 23.8 | 0.87 | −7.94 | 2.02 | 29.5 | −8.78 | 0.84 |
-| mosquito-fb6 | 38.1 | 57.3 | 18.4 | 0.89 | −13.51 | 1.30 | 26.1 | −14.61 | 1.09 |
+Measured 2026-12-12, after the eye-datum fixes in §3.1:
+
+| Type | Eye y | Glass | Rake | Level `d` | Pane dist. | Over-nose (bare) | Edge dist. | Shift there | Over-nose (through glass) | **Gain** |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| fw190-a8 | **0.762 m** | 50.0 mm | 55.5° | 23.0 mm | 0.63 m | −0.17° | 1.44 m | 23.1 mm | **−1.09°** | 0.92° |
+| fw190-d9 | **0.780** | 50.0 | 58.0 | 24.6 | 0.44 | −0.11 | 1.22 | 24.7 | **−1.26** | 1.15 |
+| bf109-g6 | 0.720 | 63.5+6.4 | 50.7 | 27.8 | 0.54 | −4.00 | 1.37 | 31.2 | −5.30 | **1.30** |
+| bf109-k4 | 0.720 | 63.5+6.4 | 36.0 | 17.3 | 0.59 | −4.57 | 1.54 | 20.2 | −5.31 | 0.74 |
+| spitfire-mk9 | **0.731** | 38.1 | 60.3 | 19.9 | 0.51 | −0.92 | 1.25 | 20.4 | −1.85 | 0.93 |
+| spitfire-mk14 | **0.755** | 38.1 | 56.8 | 18.1 | 0.89 | −3.39 | 3.30 | 19.9 | −3.74 | 0.35 |
+| p51d-25 | 0.748 | 38.1 | 60.4 | 20.0 | 1.19 | −5.40 | 2.70 | 23.0 | −5.89 | 0.49 |
+| p47d-25 | 0.400 | 38.1 | 41.9 | 11.6 | 0.79 | −6.26 | 2.69 | 14.1 | −6.56 | 0.30 |
+| typhoon-1b | 0.660 | 38.1 | 52.1 | 15.9 | 0.68 | −2.05 | 0.96 | 16.8 | −3.06 | 1.01 |
+| tempest-v | 0.737 | 44.4 | 52.0 | 18.4 | 0.82 | −2.78 | 1.07 | 20.0 | −3.64 | 0.86 |
+| me262-a1a | **0.720** | 90.0 | 64.9 | 53.2 | 0.73 | −5.82 | 2.35 | 61.4 | −7.30 | **1.48** |
+| p38j | 0.740 | 38.1 | 62.3 | 21.1 | 0.50 | −9.51 | 2.20 | 26.7 | −10.20 | 0.69 |
+| bf110-g4 | 0.905 | 50.0 | 56.9 | 23.8 | 0.87 | −7.94 | 2.02 | 29.5 | −8.78 | 0.84 |
+| mosquito-fb6 | 0.850 | 38.1 | 57.3 | 18.4 | 0.88 | −13.16 | 1.51 | 25.9 | −14.14 | 0.98 |
+
+Bold eye heights changed on 2026-12-12 (§3.1). The Mosquito eye also moved 28 mm inboard
+(x −0.238 → −0.210 m).
 
 Readings:
 
-- **Fw 190 is the case the owner described.** With the default fighter eye datum (0.720 m),
-  the Fw 190's cowling top 1 m ahead (y 0.755 m) sits **above the bare eye's horizon**. The
-  periscope pulls it from +1.9° to +0.7°, about a 60% reduction of the blocked band above
-  the horizon. The D-9's longer nose behaves the same.
+- **Fw 190 is the case the owner described, and it is fixed.** Both Fw 190s used to fall
+  through to the generic fighter eye (y 0.720 m). The cowling crown is y 0.758 m (A-8) and
+  0.778 m (D-9), so it stood +1.91° / +3.82° above the boreline bare and still +0.74° /
+  +2.28° above it through the glass. The '+' was aimed into solid cowling. The hero eyes now
+  sit just above the crown. Bare (`--no-glass-refraction`), the crown grazes the boreline
+  (−0.17° / −0.11°). Through the 50 mm glass it drops 1.09° / 1.26° under the reticle centre.
+- **Why the A-8 gain fell from 1.18° to 0.92°.** The crown is flat from 1.15 m to 1.55 m
+  ahead (y 0.7575–0.7577 m). Seen from eye height, the binding point is now the **far** end of
+  that flat run (1.44 m), and the periscope lowers far points less (`d/L`). The D-9's shorter
+  flat crown binds at 1.22 m.
 - **Proportions.** The gain is largest where the glass is thick (Bf 109 G, Me 262) or the
   cowling is close (Fw 190, Typhoon). It is smallest where the pane is near-vertical (P-47D
   at 41°) or the nose is far away (P-51D, Spitfire XIV).
-- **Caveat.** These angles consider the **exterior** hull only. In some cockpits the interior
-  coaming or the sight's base is the binding occluder for part of the field. The periscope
-  cannot help there: those parts are inside the glass, and the game keeps them exactly where
-  they were. The Fw 190 captures show both: the MG 131 bulges sink below the coaming, while
-  the coaming itself stays put.
+- **Caveat.** These angles consider the **exterior** hull only. Interior parts (coaming, sight
+  body, frames) are inside the glass and do not move with the periscope. §3.1 measures them
+  separately.
+
+### 3.1 Gunsight boreline audit (2026-12-12)
+
+The owner's Fw 190 D-9 screenshot showed the reticle '+' aimed into the cowling crown, so
+the whole 14-fighter set was audited along the **level gunsight boreline**: the aircraft
+−Z axis from the hero eye, where the collimated reticle is drawn (`cockpit_glass.gdshader`).
+`measure_windscreen_geometry.py --check` now also reports:
+
+- **roof** headroom straight up;
+- the `ReflectorPane` centroid relative to the eye, and whether the boreline hits the glass;
+- the nearest **opaque interior** part on the centreline below and above the boreline,
+  inside the windscreen. This is a ray cast against the gate copy, so it names the part;
+- the runtime `ComputeEyeShift` **weight** for a level aim and a −2° nose-down aim, and how
+  far inside the pane border each ray passes.
+
+It fails a fighter when any of these holds:
+
+- the nose through the glass is less than 1° under the boreline;
+- either weight is below 1;
+- the boreline misses the reflector;
+- an opaque part sits on the crosshair (±0.75°).
+
+Parts inside the reticle ring only (1.375° classic, 1.72° K-14 gyro) are printed as
+warnings.
+
+**Findings at the shipped state (before this pass):**
+
+| Type | Problem | Cause |
+|---|---|---|
+| fw190-a8 / d9 | '+' on the cowling: crown +1.91° / +3.82° bare, +0.74° / +2.28° through glass; −2° aim weight 0.52 / 0.60 | Generic 0.720 m eye, 38 / 58 mm under the crown; the boreline passed 45–50 mm above the pane's bottom edge, inside the 10 cm border band |
+| me262-a1a | '+' drawn on the armour-glass **top frame bar** (`Armour rebate`, 0.0°); level weight 0.71 | Eye 0.747 m level with the pane's top edge (0.753 m) |
+| spitfire-mk14 | Bottom armour frame 0.2° under the '+'; −2° aim **misses the pane** by 52 mm (weight 0) | Eye 0.720 m only 10 mm above the pane's bottom edge (0.710 m) |
+| mosquito-fb6 | '+' on the glycol defrost tube and port windscreen mullion (0.0°); weights 0.83 | Eye x −0.238 m sat on the mullion's inner edge (−0.237 m); the tube ran up the glass |
+| spitfire-mk9 | Ring bottom on the windscreen deck fairing (−1.05°); −2° aim weight 0.58 | Eye 11 mm below its own reflector centre |
+| typhoon-1b / tempest-v | −2° aim weight 0.93 / 0.89 | Boreline 30–34 mm inside the pane border |
+
+**Fixes:**
+
+- **Fw 190 A-8 / D-9:** hero eyes (0, 0.762, 0.05) / (0, 0.780, 0.05).
+  - The Revi 16 B and EZ 42 heads are lifted so the `ReflectorPane` centre is computed from
+    the eye datum (0.0 mm offset).
+  - The Revi rides on a pressed cradle with gussets. The EZ 42 gets a tall gyro housing on
+    the original shoe, carrying the wingspan-table crash pad.
+  - The headrests follow the head, staying 12 mm under the armour plate.
+- **Me 262:** eye y 0.747 → 0.720, Revi head lowered with it. The top frame is now +2.2°
+  above the boreline. Headroom 95 → 122 mm. Gate: 3 pre-existing failures fixed (two Revi
+  parts through the skin, eye encroachment).
+- **Spitfire XIV:** eye y 0.720 → 0.755, G.G.S. Mk IID head on a riser. The bottom frame is
+  now −2.1° and the −2° aim passes 15 mm inside the glass.
+- **Mosquito:** eye and Mk II sight 28 mm inboard (x −0.210, the pilot leaning onto the
+  sight). The defrost tubes now ride on the side rebate channels. The boreline is 52 mm
+  inside the pane edge.
+- **Spitfire IX:** eye y 0.720 → 0.731, onto its existing reflector centre. The deck fairing
+  drops to −1.8°. No GLB change.
+- **Soft border band:** `ArmoredWindscreenView` now passes `FrameEdgeBlendOutsetM` (§4.4,
+  step 3). The fade lies wholly outside the glass, so every view-centre ray through the
+  armour gets the full shift. The default `ComputeEyeShift` band is unchanged.
+
+**Result:** `--check` passes for all 14 fighters.
+
+- Nose through the glass ≤ −1.09° everywhere.
+- Weight **1.000** at 0° and −2° everywhere.
+- Every reticle on its reflector glass.
+- No opaque part on any crosshair.
+
+The runtime log confirms it per cockpit, for example: `[cockpit] armoured windscreen
+fw190-d9: rake 58.0 deg …, level-sight shift 24.6 mm, boreline weight 0 deg 1.000 / -2 deg
+1.000`. A weight below 1 now raises a warning.
+
+**Remaining ring notes (cosmetic, the crosshair is clear):**
+
+- P-51D: a top-frame hex bolt sits at +1.15°, inside the K-14 diamond ring (1.72°). No
+  P-51D eye height clears both that bolt and the K-14A scale housing (−2.15°) at once.
+- Tempest V and Mosquito: the sight's own projector/collimator lens shows at −1.45° /
+  −1.15°.
+- Fw 190 A-8 / D-9: through the glass, the far crown (−1.09° / −1.26°) is tangent to the
+  bottom of the 1.375° ring. A ring fully clear of the crown would need the A-8 eye above
+  0.769 m, past its 0.762 m upper bound. It would push the D-9 panel past the 25° geometry
+  gate (24.8° at 0.780 m).
+- A-8 headroom straight up is 213.5 mm. Its flat hood slopes down aft of the eye, so 220 mm
+  and a crown ≥ 1° under the reticle are mutually exclusive at z 0.05 m. The gate's head
+  clearance (nearest canopy or frame) is 350 mm.
+
+**Proof (D-9, the owner's case):** `fw190-d9-zoom-ab.jpg` in
+[`docs/media/cockpits/windscreen-refraction/`](../media/cockpits/windscreen-refraction/)
+(30° zoom, look −0.02 rad).
+
+- Refraction off (top): the green crown passes just under the '+' centre and cuts through the
+  lower ring.
+- Refraction on (bottom): the crown and the coastline drop about 25 px. The '+' sits on open
+  sky above the horizon, with the crown tangent to the bottom of the ring.
+
+`fw190-a8-zoom-ab.jpg` shows the same for the A-8 (grey crown). Forward, look-down and sight
+detail views are in [`docs/media/cockpits/gunsight-geometry-pass/`](../media/cockpits/gunsight-geometry-pass/)
+(`tools/capture_gunsight_views.sh`).
 
 ## 4. Rendering options in Godot 4.7 Forward+
 
@@ -291,8 +404,12 @@ Per frame, in the cockpit camera code (`Main.UpdateCamera` and `MultiplayerMain`
    rebuilt.
 3. `ComputeEyeShift` intersects the **view-centre ray** with the pane rectangle and computes
    the exact Snell's-law shift vector `d·ê` for that ray. It weights the result with a smooth
-   10 cm band centred on the pane border, so looking left, right or up through thin glazing
-   returns smoothly to the bare eye.
+   10 cm band. The runtime moves that band wholly outside the glass, over the rebate frame,
+   coaming or side glazing (`FrameEdgeBlendOutsetM`, 2026-12-12). Every view-centre ray
+   through the armour gets the full shift, including a level or −2° aim just above the pane's
+   bottom edge. Looking left, right or up through thin glazing still returns smoothly to the
+   bare eye. Called without the outset, `ComputeEyeShift` keeps the original band centred on
+   the border, bit for bit.
 4. The camera moves by `d·ê` and the cockpit root moves by the same vector, using the existing
    `SetCockpitPanelOffset` path that the cockpit-life vibration already uses.
 
@@ -320,22 +437,34 @@ replays are untouched: this is a render-only camera offset. Multiplayer uses the
 
 ## 5. Verification
 
-- **Unit tests:** `ArmoredWindscreenOpticsTests`, 22 cases.
+- **Unit tests:** `ArmoredWindscreenOpticsTests`, 28 cases.
   - Closed form against an independent vector Snell trace, with zero angular deviation.
   - Limits `t→0`, `α→0`, `n→1`, grazing and paraxial; monotonicity.
   - Upward periscope sign, and perpendicularity for depressed rays.
   - Collimation bound and Fresnel values.
   - Database coverage, Fw 190 ≥ 20 mm and Me 262 ≥ 35 mm lift, two-ply additivity.
   - Pane fit on single-sheet and two-face slabs; border fade continuity.
+  - 2026-12-12 additions:
+    - Zero outset is bit-identical to the default band.
+    - With `FrameEdgeBlendOutsetM`, the weight is exactly 1 everywhere on the glass.
+    - Fw 190 A-8/D-9 hero eyes keep weight 1 at 0° and −2°. The old 0.720 m datum is the
+      regression case.
+    - The measured cowl crown grazes the boreline bare and sits ≥ 1° under the reticle
+      through the glass.
+- **Boreline audit:** `python3 tools/measure_windscreen_geometry.py --check` (§3.1) and the
+  per-cockpit `[cockpit] armoured windscreen … boreline weight` log line.
   - Bit-identical repeat and **0 B** allocated over 2,000 iterations.
 - **Matched captures:** `tools/capture_windscreen_refraction.sh` →
   [`docs/media/cockpits/windscreen-refraction/`](../media/cockpits/windscreen-refraction/).
   Each pair is identical (same spawn, delay, locked look) apart from `--no-glass-refraction`.
   `*-ab.jpg` stacks the pane region before (top) and after (bottom).
-  - **Fw 190 A-8, 30° zoom:** cowling bulges and prop arc sink 25 px ≈ 1.04° (cross-correlated
-    per column); the horizon band opens over the nose; reticle and Revi unchanged.
-  - **Me 262:** largest shift (53 mm level).
-  - **Spitfire IX, P-51D:** smaller but visible nose drop.
+  - **Fw 190 A-8 / D-9, 30° zoom (recaptured 2026-12-12 at the new eyes):** the crown sinks
+    about 25 px (≈ 1°) from cutting through the ring to tangent with its bottom. The '+' moves
+    from the cowling onto open sky; the reticle and the sight are unchanged.
+  - **Me 262:** largest shift (53 mm level). Recaptured 2026-12-12: the '+' is now below the
+    armour-glass top frame bar instead of on it.
+  - **Spitfire IX, XIV, Mosquito, P-51D:** smaller but visible nose drop. The IX, XIV and
+    Mosquito were recaptured 2026-12-12 with their new eyes.
 - **Frame time:** see §6.
 
 ## 6. Frame-time measurement
@@ -370,7 +499,9 @@ baseline.
 ## 7. Reproduce
 
 ```bash
-python3 tools/measure_windscreen_geometry.py            # §3 table
+python3 tools/measure_windscreen_geometry.py --check    # §3 table + §3.1 boreline audit
+python3 tools/measure_windscreen_geometry.py --eye fw190-a8=0,0.762,0.05 fw190-a8   # try an eye
 dotnet test --filter FullyQualifiedName~ArmoredWindscreen
 XDG_DATA_HOME=/tmp/is-windscreen-xdg ./tools/capture_windscreen_refraction.sh [aircraft ...]
+XDG_DATA_HOME=/tmp/is-windscreen-xdg ./tools/capture_gunsight_views.sh aircraft [aircraft ...]
 ```

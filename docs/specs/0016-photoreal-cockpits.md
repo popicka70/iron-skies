@@ -88,6 +88,20 @@ single player and multiplayer, and is controlled by the `Armoured glass refracti
 portal (+1.05 ms GPU) are in
 [`docs/research/armored-windscreen-refraction.md`](../research/armored-windscreen-refraction.md).
 
+**Gunsight boreline (2026-12-12).** One eye table serves every cockpit consumer:
+`SpitfireCockpitMotionModel.GetHeroPilotEyeDatum`, plus `GetPilotEyeDatum` for the legacy
+fallback. `Main`, `MultiplayerMain` and `FighterCockpit` no longer carry their own copies,
+so single player and multiplayer agree. The Python mirrors (`measure_windscreen_geometry.py`,
+`cockpit_card_audit.py`, `cockpit_geometry.toml`) are pinned by
+`tests/python/test_hero_eye_datum.py`.
+
+`python3 tools/measure_windscreen_geometry.py --check` audits the level reticle boreline of
+all 14 armoured-windscreen fighters: exterior nose bare and through the glass, interior
+occluders by part name, reflector alignment, headroom and the runtime eye-shift weight at 0°
+and −2°. All 14 pass. The Fw 190 A-8/D-9 cowling crown now grazes the boreline bare and sits
+1.09° / 1.26° under the '+' with refraction on, which is the operational periscopic clearance
+the armoured glass gives. Details and proof are in research §3.1.
+
 ## Requirements and constraints
 
 - Use the nominal Blender eye at `(0, -0.05, +0.72)` m unless the shipped
@@ -957,11 +971,23 @@ come from the sun, and the dials do not emit light.
    shipped in `3a425f4d` (`build_p51d.py --trim-hood-skirt-from-blend`, LOD0/1/2 rebuilt;
    `HoodPane` max gap `104.9 → 27.8 mm`, p95 `72.8 → 4.0 mm`). Close the remaining P-51D
    gate defects (stale floating/skin set from the LOD0 rebuild and panel-normal measurement).
-5. `me262-a1a` (235) and `mosquito-fb6` (353) `check_cockpit_geometry.py` counts stem
+5. `me262-a1a` (233) and `mosquito-fb6` (353) `check_cockpit_geometry.py` counts stem
    from pre-existing narrow `cockpit_geometry.toml` boxes (own builder skin checks report
    0 penetrations); tighten/re-measure boxes later without relaxing real skin checks.
 6. Phase 3 Tier 3 heavy/medium bomber geometry polish (`b17g`, `b24j`, `b25j`, `b26b`,
    `lancaster-b1`, `halifax-b3`) remains open after the fleet-wide shader and card-audit upgrades.
+7. Gunsight boreline follow-ups (research §3.1). The crosshair is clear on all 14 fighters;
+   these are ring-only or margin notes:
+   - P-51D: a windscreen top-frame hex bolt sits at +1.15°, inside the K-14 diamond ring.
+     Moving the bolts off the centreline would fix it; no eye height clears both the bolt and
+     the K-14A scale housing.
+   - Fw 190 A-8/D-9: the far crown is tangent to the bottom of the reticle ring through the
+     glass.
+   - Fw 190 A-8: headroom straight up is 213.5 mm. Its hood slopes down aft, so 220 mm and a
+     ≥ 1° crown clearance cannot both hold at z 0.05 m.
+   - Fw 190 D-9: the panel-facing angle is 24.8° against the 25° gate. Tilt the upper panel
+     back a few degrees before any further eye raise.
+   - Consider adding `measure_windscreen_geometry.py --check` to `tools/run_gates.sh`.
 
 ## Changelog
 
@@ -1182,3 +1208,41 @@ come from the sun, and the dials do not emit light.
   - `spitfire-mk14`: the G.G.S. Mk IID glass is now a tall, flared (98 → 104 mm), crowned combiner (`arched_combiner`, vertex mean on the eye line: 0.0 / 0.0 mm). It is held by slim matte crinkle-black prongs over the lower third of each edge, on bent arms into the range ring. The sill coaming is now a slab from the tub wall top (inside the intrusion box) to just under the fuselage cockpit-opening lip (≤ 4 mm from the skin); before, it stopped ~9 mm short under the hood glass. The side skin's closed-deck/belly band sits 1.0 mm inside the skin with a 3.5 mm gauge (inner face 4.5 mm, was 7.8 mm). Gate 14 → 11 (= `main`): `skin_penetration` 12 → 9, the 3 new hits are gone and nothing new appeared. A full-vertex run of the same skin rule: coaming 264 → 0 failing vertices, side skin 904 → 280 (the remainder is the pre-existing keel row, Remaining work item 3).
   - `fw190-a8`, `fw190-d9`: the Revi 16 B / EZ 42 upright glass posts are replaced by the same low corner ears on seats over the casting (gates unchanged: 18 / 11 pre-existing).
   - New shared code: `tools/blender/gunsight_geometry.py` (pure Python) + `tests/python/test_gunsight_geometry.py` (10 tests), `aircraft_common.decal_material()`. Card audits 74 / 57 / 64 / 60 / 63 with 0 problems; `cockpit_smoke_test.sh` PASS ×5. Proof: `docs/media/cockpits/gunsight-geometry-pass/` (`*-forward-after`, `*-lookdown-after`, new `*-sight-detail`).
+- 2026-12-12 — `feature/0016-fw190-sightline-and-refraction` — Gunsight boreline and refraction fix.
+  The owner's D-9 screenshot showed the reticle '+' aimed into the cowling crown.
+  - **Cause:** both Fw 190s fell through to the generic 0.720 m eye, 38 / 58 mm under the
+    cowl crown. Seen from there the crown stood +0.74° / +2.28° above the '+' even through
+    the 50 mm glass, and a −2° aim fell inside the pane-border fade (weight 0.52 / 0.60).
+  - **Fw 190 fix:**
+    - Hero eyes are (0, 0.762, 0.05) and (0, 0.780, 0.05). Bare, the crown is at
+      −0.17° / −0.11°; through the glass it is at −1.09° / −1.26°.
+    - The Revi 16 B head rides on a pressed cradle and the EZ 42 head on a tall gyro housing.
+      The `ReflectorPane` centre is derived from the eye: 0.0 mm offset, down from 11 / 9 mm.
+    - The headrests follow the head under the armour plate.
+    - Gates show 18 / 11 pre-existing failures with 0 new; card audits 60 / 63 with
+      0 problems.
+  - **Shared eye table:** `Main`, `MultiplayerMain` and `FighterCockpit` now read
+    `GetHeroPilotEyeDatum` / `GetPilotEyeDatum`. The 17 per-aircraft `FighterCockpit` eye
+    constants are removed. MP had used 0.72 m for every hero cockpit except three, and a
+    0.66 m legacy fallback.
+  - **Drift fixes found by the new test:** the P-38J gate config had its eye 0.54 m aft of the
+    runtime eye. The windscreen measurement had a stale P-51D z.
+  - **Fleet audit (`measure_windscreen_geometry.py --check`)** found and fixed three more
+    obstructed boreline cases:
+    - Me 262: the '+' sat on the armour top frame. Eye 0.747 → 0.720 and Revi lowered;
+      gate 235 → 233 defects (3 pre-existing failures gone, 0 new).
+    - Spitfire XIV: the bottom frame was 0.2° under the '+' and a −2° aim left the pane. Eye
+      0.720 → 0.755 and the Mk IID head on a riser; card audit 64 / 0, gate 11 / 0 new.
+    - Mosquito: the '+' sat on the port mullion and defrost tube. Eye and Mk II sight moved
+      28 mm inboard and the tubes moved onto the rebate; card audit 77 / 0, gate 353 / 0 new.
+    - Spitfire IX (free fix): eye moved onto its reflector, 0.720 → 0.731, which clears the
+      ring off the deck fairing; still 0 defects.
+  - **Optics:** `ArmoredWindscreenOptics.FrameEdgeBlendOutsetM` moves the runtime fade band
+    outside the glass. The default band is bit-identical. `ArmoredWindscreenView` logs and
+    warns on the boreline weight.
+  - **Verification:**
+    - Tests: 28 optics cases (+6) and `test_hero_eye_datum.py`.
+    - `dotnet test` 2,638 / 2,638; Python 647 OK; `check_licenses.py` OK.
+    - Captures: `docs/media/cockpits/windscreen-refraction/` (A/B for fw190-a8, fw190-d9,
+      me262-a1a, spitfire-mk9, spitfire-mk14, mosquito-fb6) and
+      `docs/media/cockpits/gunsight-geometry-pass/` (`tools/capture_gunsight_views.sh`).
