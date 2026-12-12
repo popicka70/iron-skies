@@ -9,7 +9,7 @@ namespace IronSkies.Game.World;
 internal sealed partial class WaterwayStreamer : Node3D
 {
     internal GlobeRender? Globe { get; init; }
-    internal bool IsPending => _read is not null || _build is not null;
+    internal bool IsPending => _read is not null || _build is not null || _pendingQuay is not null;
     private int _radius;
     private bool _fadeToMask;
     private const int BankBin = 128;
@@ -31,6 +31,10 @@ internal sealed partial class WaterwayStreamer : Node3D
     // startup stall). Only the cheap ArrayMesh/node creation stays on the main thread.
     private Task<TileMesh>? _build;
     private Vector2I _building;
+    private PendingQuay? _pendingQuay;
+    private int _deferredFrames;
+
+    private readonly record struct PendingQuay(Vector2I Key, MeshInstance3D Parent, QuayMesh Quay);
 
     /// <summary>The computed render arrays for one water tile (main-thread-independent).</summary>
     private sealed class TileMesh
@@ -74,6 +78,8 @@ internal sealed partial class WaterwayStreamer : Node3D
             _meshes[key].QueueFree();
             _meshes.Remove(key);
         }
+        if (_pendingQuay is { } pending && !InRange(pending.Key))
+            _pendingQuay = null;
         SetProcess(true);
     }
 
@@ -106,6 +112,32 @@ internal sealed partial class WaterwayStreamer : Node3D
 
     public override void _Process(double delta)
     {
+        if (_pendingQuay is { } pendingQuay)
+        {
+            if (!InRange(pendingQuay.Key) || !GodotObject.IsInstanceValid(pendingQuay.Parent) || !_meshes.ContainsKey(pendingQuay.Key))
+            {
+                _pendingQuay = null;
+                _deferredFrames = 0;
+            }
+            else if (StreamBudget.RemainingMilliseconds <= 0.25 && _deferredFrames < 2)
+            {
+                _deferredFrames++;
+                return;
+            }
+            else
+            {
+                _deferredFrames = 0;
+                _pendingQuay = null;
+                long quayStart = System.Diagnostics.Stopwatch.GetTimestamp();
+                CreateQuayChild(pendingQuay.Parent, pendingQuay.Quay);
+                double quayMs = (System.Diagnostics.Stopwatch.GetTimestamp() - quayStart)
+                    * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                StreamBudget.Consume(quayMs);
+                PerfTrace.AddWater(quayMs);
+                return;
+            }
+        }
+
         // Stream-stall: apply a finished worker build (cheap ArrayMesh/node creation
         // only; the 20-72 ms shading-array computation already ran off-thread).
         if (_build is not null)
@@ -113,11 +145,22 @@ internal sealed partial class WaterwayStreamer : Node3D
             if (!_build.IsCompleted)
                 return;
 
+            if (StreamBudget.RemainingMilliseconds <= 0.25 && _deferredFrames < 2)
+            {
+                _deferredFrames++;
+                return;
+            }
+            _deferredFrames = 0;
+
             long createStart = System.Diagnostics.Stopwatch.GetTimestamp();
             TileMesh mesh = _build.GetAwaiter().GetResult();
             _build = null;
-            if (InRange(_building))
-                CreateNode(_building, mesh);
+            if (InRange(_building) && !_meshes.ContainsKey(_building))
+            {
+                MeshInstance3D node = CreateWaterNode(_building, mesh);
+                if (mesh.Quays is { Vertices.Length: > 0 } quay)
+                    _pendingQuay = new PendingQuay(_building, node, quay);
+            }
             double createMs = (System.Diagnostics.Stopwatch.GetTimestamp() - createStart)
                 * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
             StreamBudget.Consume(createMs);
@@ -159,7 +202,8 @@ internal sealed partial class WaterwayStreamer : Node3D
             _read = Task.Run(() => data.Get(key));
             return;
         }
-        SetProcess(false);
+        if (!IsPending)
+            SetProcess(false);
     }
 
     /// <summary>
@@ -411,6 +455,13 @@ internal sealed partial class WaterwayStreamer : Node3D
     /// </summary>
     private void CreateNode(Vector2I key, TileMesh data)
     {
+        MeshInstance3D node = CreateWaterNode(key, data);
+        if (data.Quays is { Vertices.Length: > 0 } quay)
+            CreateQuayChild(node, quay);
+    }
+
+    private MeshInstance3D CreateWaterNode(Vector2I key, TileMesh data)
+    {
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = data.Vertices;
@@ -440,34 +491,36 @@ internal sealed partial class WaterwayStreamer : Node3D
         node.SetInstanceShaderParameter("mapped_surface", true);
         if (_fadeToMask)
             node.SetInstanceShaderParameter("fade_to_bank_mask", true);
-        if (data.Quays is { Vertices.Length: > 0 } quay)
-        {
-            _quayMaterial ??= new StandardMaterial3D
-            {
-                VertexColorUseAsAlbedo = true,
-                VertexColorIsSrgb = true,
-                CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-                Roughness = 0.89f,
-            };
-            var wallArrays = new Godot.Collections.Array();
-            wallArrays.Resize((int)Mesh.ArrayType.Max);
-            wallArrays[(int)Mesh.ArrayType.Vertex] = quay.Vertices;
-            wallArrays[(int)Mesh.ArrayType.Normal] = quay.Normals;
-            wallArrays[(int)Mesh.ArrayType.Color] = quay.Colours;
-            var walls = new ArrayMesh();
-            walls.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, wallArrays);
-            node.AddChild(new MeshInstance3D
-            {
-                Name = "QuayWalls",
-                Mesh = walls,
-                MaterialOverride = _quayMaterial,
-                VisibilityRangeEnd = 9000.0f,
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            });
-        }
         AddChild(node);
         Globe?.Place(node, key.X * WaterwayData.TileSize, key.Y * WaterwayData.TileSize, exactMesh: true);
         _meshes.Add(key, node);
+        return node;
+    }
+
+    private void CreateQuayChild(MeshInstance3D parent, QuayMesh quay)
+    {
+        _quayMaterial ??= new StandardMaterial3D
+        {
+            VertexColorUseAsAlbedo = true,
+            VertexColorIsSrgb = true,
+            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+            Roughness = 0.89f,
+        };
+        var wallArrays = new Godot.Collections.Array();
+        wallArrays.Resize((int)Mesh.ArrayType.Max);
+        wallArrays[(int)Mesh.ArrayType.Vertex] = quay.Vertices;
+        wallArrays[(int)Mesh.ArrayType.Normal] = quay.Normals;
+        wallArrays[(int)Mesh.ArrayType.Color] = quay.Colours;
+        var walls = new ArrayMesh();
+        walls.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, wallArrays);
+        parent.AddChild(new MeshInstance3D
+        {
+            Name = "QuayWalls",
+            Mesh = walls,
+            MaterialOverride = _quayMaterial,
+            VisibilityRangeEnd = 9000.0f,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        });
     }
 
     private static void FillHeightGaps(float[] height, bool[] filled)
