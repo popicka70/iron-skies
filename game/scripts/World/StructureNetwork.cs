@@ -99,6 +99,78 @@ public sealed class NetMesh
         Add(c, uc, colour, halfWidth);
     }
 
+    /// <summary>
+    /// Emits a quad canonicalized to Godot 4 clockwise front-face winding with respect to
+    /// <paramref name="outwardNormal"/> so <c>cull_back</c> never hides visible faces.
+    /// </summary>
+    public void QuadCw(Vector3 a, Vector3 b, Vector3 c, Vector3 d,
+        Vector2 ua, Vector2 ub, Vector2 uc, Vector2 ud,
+        Vector3 outwardNormal, Color colour, float halfWidth = 0.0f)
+    {
+        TriangleCw(a, b, c, ua, ub, uc, outwardNormal, colour, halfWidth);
+        TriangleCw(a, c, d, ua, uc, ud, outwardNormal, colour, halfWidth);
+    }
+
+    /// <summary>
+    /// Emits a double-sided quad (front and back) for thin planar details rendered under <c>cull_back</c>.
+    /// </summary>
+    public void QuadDoubleSided(Vector3 a, Vector3 b, Vector3 c, Vector3 d,
+        Vector2 ua, Vector2 ub, Vector2 uc, Vector2 ud, Color colour, float halfWidth = 0.0f)
+    {
+        Quad(a, b, c, d, ua, ub, uc, ud, colour, halfWidth);
+        Quad(a, d, c, b, ua, ud, uc, ub, colour, halfWidth);
+    }
+
+    /// <summary>
+    /// Emits a vertex-colour gradient quad canonicalized to Godot 4 clockwise front-face winding.
+    /// </summary>
+    public void QuadGradientCw(Vector3 a, Vector3 b, Vector3 c, Vector3 d,
+        Vector2 ua, Vector2 ub, Vector2 uc, Vector2 ud,
+        Vector3 outwardNormal, Color ca, Color cb, Color cc, Color cd, float halfWidth = 0.0f)
+    {
+        TriangleGradientCw(a, b, c, ua, ub, uc, outwardNormal, ca, cb, cc, halfWidth);
+        TriangleGradientCw(a, c, d, ua, uc, ud, outwardNormal, ca, cc, cd, halfWidth);
+    }
+
+    /// <summary>
+    /// Emits a triangle canonicalized to Godot 4 clockwise front-face winding with respect to
+    /// <paramref name="outwardNormal"/>.
+    /// </summary>
+    public void TriangleCw(Vector3 a, Vector3 b, Vector3 c,
+        Vector2 ua, Vector2 ub, Vector2 uc,
+        Vector3 outwardNormal, Color colour, float halfWidth = 0.0f)
+    {
+        if (StructureStreamingMath.ShouldFlipToCw(
+                a.X, a.Y, a.Z, b.X, b.Y, b.Z, c.X, c.Y, c.Z,
+                outwardNormal.X, outwardNormal.Y, outwardNormal.Z))
+        {
+            (b, c) = (c, b);
+            (ub, uc) = (uc, ub);
+        }
+
+        Add(a, ua, colour, halfWidth);
+        Add(b, ub, colour, halfWidth);
+        Add(c, uc, colour, halfWidth);
+    }
+
+    private void TriangleGradientCw(Vector3 a, Vector3 b, Vector3 c,
+        Vector2 ua, Vector2 ub, Vector2 uc,
+        Vector3 outwardNormal, Color ca, Color cb, Color cc, float halfWidth = 0.0f)
+    {
+        if (StructureStreamingMath.ShouldFlipToCw(
+                a.X, a.Y, a.Z, b.X, b.Y, b.Z, c.X, c.Y, c.Z,
+                outwardNormal.X, outwardNormal.Y, outwardNormal.Z))
+        {
+            (b, c) = (c, b);
+            (ub, uc) = (uc, ub);
+            (cb, cc) = (cc, cb);
+        }
+
+        Add(a, ua, ca, halfWidth);
+        Add(b, ub, cb, halfWidth);
+        Add(c, uc, cc, halfWidth);
+    }
+
     private void Add(Vector3 position, Vector2 uv, Color colour, float halfWidth)
     {
         Vertices.Add(position);
@@ -156,8 +228,21 @@ public static class StructureNetwork
     private static readonly Color BallastToeColour = new(0.25f, 0.26f, 0.20f, Plain);
 
     internal const int JunctionCapVertices = 24;
-    internal const int LevelCrossingVertices = 114;
+    internal const int LevelCrossingVertices = 186;
     internal const int EmbankmentVerticesPerSegment = 12;
+
+    [ThreadStatic]
+    private static List<Sample>? t_densifySamples;
+    [ThreadStatic]
+    private static List<Sample>? t_simplifiedSamples;
+    [ThreadStatic]
+    private static Vector3[]? t_stripLeft;
+    [ThreadStatic]
+    private static Vector3[]? t_stripRight;
+    [ThreadStatic]
+    private static double[]? t_bridgeGround;
+    [ThreadStatic]
+    private static List<Sample>? t_bridgeWalkway;
 
     public readonly struct Frame
     {
@@ -226,8 +311,10 @@ public static class StructureNetwork
             samples[i] = s with { Y = map.HeightAt(s.East, s.North) + lift };
         }
 
-        List<Sample> simplified = StructureStreamingMath.SimplifyDrapedSamples(
+        List<Sample> simplified = t_simplifiedSamples ??= new List<Sample>(256);
+        StructureStreamingMath.SimplifyDrapedSamples(
             samples,
+            simplified,
             isBlock ? StructureStreamingMath.BlockRoadMaxSpanMeters : StructureStreamingMath.CellRoadMaxSpanMeters,
             StructureStreamingMath.RoadMaxHorizErrorMeters,
             isBlock ? StructureStreamingMath.BlockRoadMaxVertErrorMeters : StructureStreamingMath.CellRoadMaxVertErrorMeters);
@@ -278,7 +365,7 @@ public static class StructureNetwork
 
             Vector2 uvPrev = new(rf * 0.68f, (k - 1) * rf * 0.8f);
             Vector2 uvNext = new(rf * 0.68f, k * rf * 0.8f);
-            roads.Triangle(center, prev, next, centerUv, uvPrev, uvNext, colour, rf);
+            roads.TriangleCw(center, next, prev, centerUv, uvNext, uvPrev, Vector3.Up, colour, rf);
             prev = next;
         }
     }
@@ -311,10 +398,10 @@ public static class StructureNetwork
         Vector3 c3 = frame.Local(c3e, c3n, g3 + lc.DeckLift);
 
         // Timber crossing deck.
-        roads.Quad(c0, c1, c2, c3,
+        roads.QuadCw(c0, c1, c2, c3,
             new Vector2(0f, 0f), new Vector2((float)(2.0 * sr), 0f),
             new Vector2((float)(2.0 * sr), (float)(2.0 * st)), new Vector2(0f, (float)(2.0 * st)),
-            CrossingDeckColour);
+            Vector3.Up, CrossingDeckColour);
 
         // Side skirts on the two edges parallel to the road facing along the railway.
         double skirtDrop = lc.DeckLift - lc.RailLift + 0.18;
@@ -322,8 +409,13 @@ public static class StructureNetwork
         Vector3 b1 = c1 - new Vector3(0f, (float)skirtDrop, 0f);
         Vector3 b2 = c2 - new Vector3(0f, (float)skirtDrop, 0f);
         Vector3 b3 = c3 - new Vector3(0f, (float)skirtDrop, 0f);
-        roads.Quad(c0, b0, b1, c1, Vector2.Zero, Vector2.Zero, Vector2.Zero, Vector2.Zero, CrossingDeckColour);
-        roads.Quad(c3, c2, b2, b3, Vector2.Zero, Vector2.Zero, Vector2.Zero, Vector2.Zero, CrossingDeckColour);
+        Vector3 centerLocal = frame.Local(ce, cn, (g0 + g1 + g2 + g3) * 0.25 + lc.DeckLift);
+        Vector3 skirt0Out = new((c0.X + c1.X) * 0.5f - centerLocal.X, 0.0f, (c0.Z + c1.Z) * 0.5f - centerLocal.Z);
+        Vector3 skirt1Out = new((c3.X + c2.X) * 0.5f - centerLocal.X, 0.0f, (c3.Z + c2.Z) * 0.5f - centerLocal.Z);
+        roads.QuadCw(c0, b0, b1, c1, Vector2.Zero, Vector2.Zero, Vector2.Zero, Vector2.Zero,
+            skirt0Out, CrossingDeckColour);
+        roads.QuadCw(c3, c2, b2, b3, Vector2.Zero, Vector2.Zero, Vector2.Zero, Vector2.Zero,
+            skirt1Out, CrossingDeckColour);
 
         // Approach ramps blending from deck height down to the road surface.
         double ramp = lc.RampLength;
@@ -337,8 +429,10 @@ public static class StructureNetwork
         Vector3 r1 = frame.Local(p1e, p1n, map.HeightAt(p1e, p1n) + lc.RoadLift);
         Vector3 r2 = frame.Local(p2e, p2n, map.HeightAt(p2e, p2n) + lc.RoadLift);
 
-        roads.Quad(r0, c0, c3, r3, Vector2.Zero, Vector2.Zero, Vector2.Zero, Vector2.Zero, CrossingRampColour);
-        roads.Quad(c1, r1, r2, c2, Vector2.Zero, Vector2.Zero, Vector2.Zero, Vector2.Zero, CrossingRampColour);
+        roads.QuadCw(r0, c0, c3, r3, Vector2.Zero, Vector2.Zero, Vector2.Zero, Vector2.Zero,
+            Vector3.Up, CrossingRampColour);
+        roads.QuadCw(c1, r1, r2, c2, Vector2.Zero, Vector2.Zero, Vector2.Zero, Vector2.Zero,
+            Vector3.Up, CrossingRampColour);
 
         // Two steel rail strips flush above the timber crossing deck.
         // Interpolate height from the deck corners g0..g3 so terrain curvature
@@ -367,7 +461,8 @@ public static class StructureNetwork
             Vector3 ra1 = frame.Local(ax - nRailE * railHalfStrip, an - nRailN * railHalfStrip, ya);
             Vector3 rb1 = frame.Local(bx - nRailE * railHalfStrip, bn - nRailN * railHalfStrip, yb);
             Vector3 rb0 = frame.Local(bx + nRailE * railHalfStrip, bn + nRailN * railHalfStrip, yb);
-            roads.Quad(ra0, ra1, rb1, rb0, Vector2.Zero, Vector2.Zero, Vector2.Zero, Vector2.Zero, railStripColour);
+            roads.QuadCw(ra0, ra1, rb1, rb0, Vector2.Zero, Vector2.Zero, Vector2.Zero, Vector2.Zero,
+                Vector3.Up, railStripColour);
         }
 
         // Two roadside St Andrew's cross + barrier posts facing oncoming road traffic.
@@ -383,20 +478,20 @@ public static class StructureNetwork
         double acrossE = -faceDirN, acrossN = faceDirE;
         const double postHalf = 0.08;
 
-        // Crossed vertical post planes (12 vertices).
+        // Crossed vertical post planes (24 vertices, double-sided for cull_back).
         Vector3 pA0 = frame.Local(postE - acrossE * postHalf, postN - acrossN * postHalf, ground - 0.3);
         Vector3 pA1 = frame.Local(postE + acrossE * postHalf, postN + acrossN * postHalf, ground - 0.3);
         Vector3 pA2 = frame.Local(postE + acrossE * postHalf, postN + acrossN * postHalf, ground + 2.75);
         Vector3 pA3 = frame.Local(postE - acrossE * postHalf, postN - acrossN * postHalf, ground + 2.75);
-        roads.Quad(pA0, pA1, pA2, pA3, Vector2.Zero, Vector2.Zero, Vector2.Zero, Vector2.Zero, CrossingPostColour);
+        roads.QuadDoubleSided(pA0, pA1, pA2, pA3, Vector2.Zero, Vector2.Zero, Vector2.Zero, Vector2.Zero, CrossingPostColour);
 
         Vector3 pB0 = frame.Local(postE - faceDirE * postHalf, postN - faceDirN * postHalf, ground - 0.3);
         Vector3 pB1 = frame.Local(postE + faceDirE * postHalf, postN + faceDirN * postHalf, ground - 0.3);
         Vector3 pB2 = frame.Local(postE + faceDirE * postHalf, postN + faceDirN * postHalf, ground + 2.75);
         Vector3 pB3 = frame.Local(postE - faceDirE * postHalf, postN - faceDirN * postHalf, ground + 2.75);
-        roads.Quad(pB0, pB1, pB2, pB3, Vector2.Zero, Vector2.Zero, Vector2.Zero, Vector2.Zero, CrossingPostColour);
+        roads.QuadDoubleSided(pB0, pB1, pB2, pB3, Vector2.Zero, Vector2.Zero, Vector2.Zero, Vector2.Zero, CrossingPostColour);
 
-        // St Andrew's Cross (X) facing oncoming traffic (12 vertices).
+        // St Andrew's Cross (X) facing oncoming traffic (24 vertices, double-sided).
         double cx = postE - faceDirE * 0.10;
         double cz = postN - faceDirN * 0.10;
         double cy = ground + 2.20;
@@ -415,10 +510,10 @@ public static class StructureNetwork
             Vector3 q1 = frame.Local(cx + ux * arm - px * bladeHalf, cz + uz * arm - pz * bladeHalf, cy + uy * arm - py * bladeHalf);
             Vector3 q2 = frame.Local(cx + ux * arm + px * bladeHalf, cz + uz * arm + pz * bladeHalf, cy + uy * arm + py * bladeHalf);
             Vector3 q3 = frame.Local(cx - ux * arm + px * bladeHalf, cz - uz * arm + pz * bladeHalf, cy - uy * arm + py * bladeHalf);
-            roads.Quad(q0, q1, q2, q3, Vector2.Zero, Vector2.Zero, Vector2.Zero, Vector2.Zero, CrossingCrossColour);
+            roads.QuadDoubleSided(q0, q1, q2, q3, Vector2.Zero, Vector2.Zero, Vector2.Zero, Vector2.Zero, CrossingCrossColour);
         }
 
-        // Raised red/white barrier arm angled toward the road shoulder (12 vertices).
+        // Raised red/white barrier arm angled toward the road shoulder (24 vertices, double-sided).
         double armBaseY = ground + 1.05;
         double hx = inwardE * 0.55;
         double hz = inwardN * 0.55;
@@ -429,9 +524,9 @@ public static class StructureNetwork
         Vector3 bMid = frame.Local(postE + hx * 0.9, postN + hz * 0.9, armBaseY + hy * 0.9);
         Vector3 bTip = frame.Local(postE + hx * 1.8, postN + hz * 1.8, armBaseY + hy * 1.8);
         Vector3 upOff = new(0f, (float)armThick, 0f);
-        roads.Quad(bStart - upOff, bMid - upOff, bMid + upOff, bStart + upOff,
+        roads.QuadDoubleSided(bStart - upOff, bMid - upOff, bMid + upOff, bStart + upOff,
             Vector2.Zero, Vector2.Zero, Vector2.Zero, Vector2.Zero, CrossingRedColour);
-        roads.Quad(bMid - upOff, bTip - upOff, bTip + upOff, bMid + upOff,
+        roads.QuadDoubleSided(bMid - upOff, bTip - upOff, bTip + upOff, bMid + upOff,
             Vector2.Zero, Vector2.Zero, Vector2.Zero, Vector2.Zero, CrossingCrossColour);
     }
 
@@ -487,16 +582,20 @@ public static class StructureNetwork
 
             if (i > 0)
             {
-                roads.QuadGradient(
+                Vector3 outL = new((float)n.NormalEast, 0.5f, (float)-n.NormalNorth);
+                Vector3 outR = new((float)-n.NormalEast, 0.5f, (float)n.NormalNorth);
+                roads.QuadGradientCw(
                     prevTopL, prevFootL, footL, topL,
                     new Vector2(0f, prevAlong), new Vector2(1f, prevAlong),
                     new Vector2(1f, along), new Vector2(0f, along),
+                    outL,
                     BallastTopColour, BallastToeColour, BallastToeColour, BallastTopColour);
 
-                roads.QuadGradient(
+                roads.QuadGradientCw(
                     prevTopR, topR, footR, prevFootR,
                     new Vector2(0f, prevAlong), new Vector2(0f, along),
                     new Vector2(1f, along), new Vector2(1f, prevAlong),
+                    outR,
                     BallastTopColour, BallastTopColour, BallastToeColour, BallastToeColour);
             }
 
@@ -512,7 +611,8 @@ public static class StructureNetwork
 
     private static List<Sample> Densify(StructureCell.Line line, in Frame frame, double step)
     {
-        var samples = new List<Sample>();
+        List<Sample> samples = t_densifySamples ??= new List<Sample>(256);
+        samples.Clear();
         int count = line.Points.Length / 2;
         double along = 0.0;
         for (int i = 0; i < count - 1; i++)
@@ -553,8 +653,15 @@ public static class StructureNetwork
             return;
         }
 
-        var left = new Vector3[s.Count];
-        var right = new Vector3[s.Count];
+        Vector3[] left = t_stripLeft ??= new Vector3[Math.Max(s.Count, 128)];
+        Vector3[] right = t_stripRight ??= new Vector3[Math.Max(s.Count, 128)];
+        if (left.Length < s.Count)
+        {
+            int cap = Math.Max(s.Count, left.Length * 2);
+            left = t_stripLeft = new Vector3[cap];
+            right = t_stripRight = new Vector3[cap];
+        }
+
         for (int i = 0; i < s.Count; i++)
         {
             (double nx, double ny) = Normal(s, i);
@@ -566,9 +673,9 @@ public static class StructureNetwork
         for (int i = 0; i < s.Count - 1; i++)
         {
             float a0 = (float)s[i].Along, a1 = (float)s[i + 1].Along;
-            mesh.Quad(left[i], right[i], right[i + 1], left[i + 1],
-                new Vector2(-h, a0), new Vector2(h, a0), new Vector2(h, a1), new Vector2(-h, a1),
-                colour, h);
+            mesh.QuadCw(left[i], left[i + 1], right[i + 1], right[i],
+                new Vector2(-h, a0), new Vector2(-h, a1), new Vector2(h, a1), new Vector2(h, a0),
+                Vector3.Up, colour, h);
         }
     }
 
@@ -612,7 +719,11 @@ public static class StructureNetwork
         double lift = Lift(line.Kind);
         double startY = map.HeightAt(s[0].East, s[0].North) + lift;
         double endY = map.HeightAt(s[^1].East, s[^1].North) + lift;
-        var ground = new double[s.Count];
+        double[] ground = t_bridgeGround ??= new double[Math.Max(s.Count, 128)];
+        if (ground.Length < s.Count)
+        {
+            ground = t_bridgeGround = new double[Math.Max(s.Count, ground.Length * 2)];
+        }
         double raise = 0.0;
         for (int i = 0; i < s.Count; i++)
         {
@@ -643,11 +754,16 @@ public static class StructureNetwork
 
         // Deck top (carried surface), deck sides and underside, parapets.
         AddStrip(mesh, s, frame, line.Width * 0.5, KindColour(line.Kind));
-        var walkway = new List<Sample>(s);
-        for (int i = 0; i < walkway.Count; i++)
+        List<Sample> walkway = t_bridgeWalkway ??= new List<Sample>(s.Count);
+        walkway.Clear();
+        if (walkway.Capacity < s.Count)
         {
-            Sample w = walkway[i];
-            walkway[i] = w with { Y = w.Y - 0.02 };
+            walkway.Capacity = s.Count;
+        }
+        for (int i = 0; i < s.Count; i++)
+        {
+            Sample w = s[i];
+            walkway.Add(w with { Y = w.Y - 0.02 });
         }
 
         AddStrip(mesh, walkway, frame, half, masonry ? MasonryColour : PierColour);

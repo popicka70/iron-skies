@@ -1,6 +1,5 @@
 uniform bool instanced = true;
-// Palette colours are sRGB; converted to linear explicitly (the source_color hint is
-// not applied to uniform arrays).
+// Palette colours are pre-linearized on CPU in StructureStreamer.ColourTable.
 uniform vec3 wall_colors[16];
 uniform vec3 roof_colors[16];
 uniform float window_fade_distance = 1600.0;
@@ -106,6 +105,7 @@ void vertex() {
 void fragment() {
 	vec3 to_cam = CAMERA_POSITION_WORLD - world_pos;
 	float d = length(to_cam);
+#ifndef STRUCTURE_NO_DITHER
 	// Compress vertical distance in the LOD fade so altitude does not pull the 4-6 km
 	// handover ring directly underneath the aircraft, while very high flight still
 	// transitions smoothly to L2.
@@ -118,6 +118,7 @@ void fragment() {
 	if (dither < 1.0 - fade_in || dither >= fade_out) {
 		discard;
 	}
+#endif
 
 	vec3 n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 	if (dot(n, VERTEX) > 0.0) {
@@ -142,8 +143,8 @@ void fragment() {
 		// True wall and roof colours of the dominant member building (the builder
 		// stores its archetype/variant), shaded like the instanced buildings they replace.
 		bool flat_top = n_world.y > 0.7;
-		vec3 roof_lin = srgb_to_linear(roof_colors[roof_index]);
-		vec3 wall_lin = srgb_to_linear(wall_colors[wall_index]);
+		vec3 roof_lin = roof_colors[roof_index];
+		vec3 wall_lin = wall_colors[wall_index];
 		float blk_dmg = has_damage_mask ? texture(block_damage_mask, block_mask_uv).r : 0.0;
 		if (flat_top) {
 			float view_up = clamp(to_cam.y / max(d, 1.0), 0.0, 1.0);
@@ -199,14 +200,14 @@ void fragment() {
 			}
 		}
 	} else if (is_roof) {
-		colour = srgb_to_linear(roof_colors[roof_index]);
+		colour = roof_colors[roof_index];
 		// Courses of tile/slate and a little per-building weathering.
 		float course = step(0.55, fract(facade.y * 2.6));
 		colour *= 0.92 + 0.08 * course;
 		colour *= 0.9 + 0.2 * seed;
 		roughness = 0.88;
 	} else {
-		colour = srgb_to_linear(wall_colors[wall_index]);
+		colour = wall_colors[wall_index];
 		colour *= 0.94 + 0.12 * seed;
 		float near = 1.0 - smoothstep(window_fade_distance * 0.55, window_fade_distance, d);
 		float y = facade.y;
