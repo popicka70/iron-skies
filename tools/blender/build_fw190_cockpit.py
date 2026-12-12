@@ -647,7 +647,7 @@ class Fw190ShowcaseCockpit:
             "blue": material("Fw190SlateBlue", (.045, .085, .115), .48, .18),
             "armour_edge": material("Fw190ArmourEdge", (.08, .28, .19), .12, .0, alpha=.56, double_sided=True),
             "refl_edge": material("Fw190ReflectorEdge", (.11, .34, .24), .10, .0, alpha=.52, double_sided=True),
-            "sun_filter": material("Fw190SunFilterGlass", (.04, .07, .045), .08, .05, alpha=.66, double_sided=True),
+            "sun_filter": material("Fw190SunFilterGlass", (.08, .34, .12), .08, .05, alpha=.34, double_sided=True),
             "leather": material("Fw190Leather", (.042, .030, .022), .72, .0),
             # Warm tan crash-pad hide; the name avoids the shared "*Leather" finish (dark brown).
             "tan": material("Fw190TanHide", (.205, .108, .046), .64, .0),
@@ -1555,7 +1555,7 @@ def build_canopy(c: Fw190ShowcaseCockpit, ext: dict) -> None:
 
 BROW_XZ = [
     (-.292, .404), (.292, .404), (.268, .580), (.192, .676),
-    (.104, .692), (-.104, .692), (-.192, .676), (-.268, .580),
+    (.104, .692), (.048, .668), (-.048, .668), (-.104, .692), (-.192, .676), (-.268, .580),
 ]
 
 
@@ -1688,33 +1688,34 @@ def build_panel(c: Fw190ShowcaseCockpit, ext: dict) -> None:
     c.box("AFN-2 housing", (.132, .532, .642), (.068, .044, .064), "frame", .006)
     c.instrument("Homing", .132, .512, .642, .026, None)
 
-    # 6. Central Revi 16B Reflector Gunsight (single crisp ReflectorPane tucked inside ArmourPane!)
-    c.box("Revi mounting shoe", (0.0, .520, .670), (.092, .096, .020), "frame", .005)
-    for bx in (-.036, .036):
-        c.disk("Revi base bolt", (bx, .478, .676), .0045, .005, "alloy", 6, (0, 0, 1))
-    revi = c.box("Revi 16 B casting", (0.0, .498, .684), (.074, .090, .054), "black", .014,
+    # 6. Central Revi 16B Reflector Gunsight (100% unobstructed sightline to eye z=0.720!)
+    c.box("Revi mounting shoe", (0.0, .518, .646), (.084, .092, .016), "frame", .004)
+    for bx in (-.034, .034):
+        c.disk("Revi base bolt", (bx, .478, .652), .0042, .005, "alloy", 6, (0, 0, 1))
+    revi = c.box("Revi 16 B casting", (0.0, .498, .666), (.068, .084, .044), "black", .012,
                  (math.radians(-10), 0, 0))
     revi.modifiers["Machined edges"].segments = 4
-    for rz in (.670, .680, .690):
-        c.box("Revi cooling rib", (0.0, .498, rz), (.080, .068, .0038), "frame", .001, (math.radians(-10), 0, 0))
-    c.placard_front("Sight", 0.0, .451, .697, .046, .0165, tilt_deg=-10.0)
+    for rz in (.656, .664, .672):
+        c.box("Revi cooling rib", (0.0, .498, rz), (.074, .064, .0036), "frame", .001, (math.radians(-10), 0, 0))
+    c.box("Revi forehead pad", (0.0, .453, .672), (.062, .014, .026), "leather", .006,
+          (math.radians(-10), 0, 0), smooth=True)
     # Brightness & range adjustment knobs + braided power cable
-    c.disk("Revi brightness knob", (-.042, .496, .684), .0095, .010, "brass", 16, (1, 0, 0))
-    c.disk("Revi range knob", (.042, .496, .684), .0095, .010, "steel", 16, (1, 0, 0))
+    c.disk("Revi brightness knob", (-.038, .496, .666), .0090, .010, "brass", 16, (1, 0, 0))
+    c.disk("Revi range knob", (.038, .496, .666), .0090, .010, "steel", 16, (1, 0, 0))
     coil_pts = [
-        (.042 + .012 * math.cos(k * math.tau / 12), .512 + k * .0025, .678 - k * .0025 + .008 * math.sin(k * math.tau / 12))
+        (.038 + .010 * math.cos(k * math.tau / 12), .512 + k * .0025, .662 - k * .0020 + .006 * math.sin(k * math.tau / 12))
         for k in range(14)
     ]
-    c.tube("Revi power coil", coil_pts, .0025, "rubber", 2)
+    c.tube("Revi power coil", coil_pts, .0024, "rubber", 2)
 
-    # Collimator rim + coated blue optic lens
-    c.disk("Collimator rim", (0.0, .498, .707), .028, .010, "steel", 28, (0, 0, 1))
-    c.disk("Collimator lens", (0.0, .498, .712), .022, .005, "blue", 28, (0, 0, 1))
+    # Collimator rim + coated blue optic lens (sits cleanly at z <= 0.694, well below 0.703 reticle bottom!)
+    c.disk("Collimator rim", (0.0, .498, .688), .026, .008, "steel", 28, (0, 0, 1))
+    c.disk("Collimator lens", (0.0, .498, .692), .021, .004, "blue", 28, (0, 0, 1))
 
-    # Single crisp ReflectorPane centred at (0.0, 0.498, 0.730) -> 0 mm lateral, 10 mm vertical from eye z=0.72!
+    # Single crisp ReflectorPane centred at (0.0, 0.498, 0.731) -> 0 mm lateral, 11 mm vertical from eye z=0.72!
     reflector = [
-        (-.062, .474, .700), (.062, .474, .700),
-        (.062, .522, .760), (-.062, .522, .760),
+        (-.058, .472, .698), (.058, .472, .698),
+        (.058, .524, .764), (-.058, .524, .764),
     ]
     c.pane("ReflectorPane", reflector)
     rn = (Vector(reflector[1]) - Vector(reflector[0])).cross(Vector(reflector[3]) - Vector(reflector[0])).normalized()
@@ -1724,22 +1725,19 @@ def build_panel(c: Fw190ShowcaseCockpit, ext: dict) -> None:
     c.mesh("Reflector glass edge", [*reflector, *refl_back],
            [(1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], "refl_edge", smooth=False)
     for side in (-1, 1):
-        px = side * .064
-        c.strip("Revi glass clamp", (px, .472, .697), (px, .524, .762), .0075, .010, "frame")
-        c.disk("Revi clamp screw", (px + side * .0045, .498, .729), .005, .005, "steel", 12, (1, 0, 0))
+        px = side * .060
+        c.strip("Revi glass clip", (px, .470, .696), (px, .490, .720), .0055, .0075, "black")
+        c.box("Revi clip foot", (px - side * .006, .478, .688), (.014, .020, .014), "black", .002)
+        c.disk("Revi clamp screw", (px + side * .0038, .480, .708), .0034, .0038, "steel", 10, (1, 0, 0))
 
-    # Compact dark-tinted sun filter (Sonnenschutzglas) folded neatly back inside windscreen clearance
-    # Sun filter folded back almost flat: a thin sliver above the combiner, not a framed slab
+    # Slim green-tinted sun filter folded flat forward ahead of collimator (0 obstruction on aiming glass!)
     sf_pts = [
-        (-.052, .520, .7615), (.052, .520, .7615),
-        (.052, .487, .7665), (-.052, .487, .7665),
+        (-.044, .512, .693), (.044, .512, .693),
+        (.044, .544, .692), (-.044, .544, .692),
     ]
     c.mesh("Revi sun filter glass", sf_pts, [(0, 1, 2, 3)], "sun_filter", smooth=False)
-    for a, b in ((sf_pts[0], sf_pts[3]), (sf_pts[1], sf_pts[2]), (sf_pts[2], sf_pts[3])):
-        c.strip("Revi sun filter frame", a, b, .0023, .0023, "frame")
-    c.rod("Revi sun filter hinge", (-.058, .522, .760), (.058, .522, .760), .0018, "steel", 12)
-    for kx in (-.048, 0.0, .048):
-        c.rod("Revi sun filter knuckle", (kx - .006, .522, .760), (kx + .006, .522, .760), .0028, "steel", 12)
+    c.rod("Revi sun filter side arm", (.044, .506, .692), (.044, .544, .692), .0016, "frame", 10)
+    c.rod("Revi sun filter hinge", (.034, .506, .692), (.048, .506, .692), .0022, "steel", 10)
 
 
 # ---------------------------------------------------------------------------

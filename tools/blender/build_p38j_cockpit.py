@@ -1231,11 +1231,34 @@ class LightningShowcaseCockpit:
 def build_canopy(c: LightningShowcaseCockpit) -> None:
     stations = [2.45 + (4.80 - 2.45) * i / 22.0 for i in range(23)]
     rings_ext = []
-    for station in stations:
+    for i_st, station in enumerate(stations):
         top = drawing_z(_interp(CANOPY_TOP_S, station))
         yy = station_y(station)
         base = max(FUSELAGE_TOP(yy), top - 0.62)
-        rings_ext.append(canopy_ring(yy, _interp(CANOPY_WIDTH, station), top, base, count=21, exponent=2.5))
+        width = _interp(CANOPY_WIDTH, station)
+        if i_st <= 7:
+            # Angle windscreen mullions smoothly out toward the coaming shoulders so they run
+            # cleanly down beside the panel instead of pinching into an inverted V at center.
+            if i_st >= 2:
+                t_ws = (i_st - 2) / 5.0
+                theta_m = math.radians(24.0 + 42.0 * (t_ws ** 1.15))
+            else:
+                theta_m = math.radians(63.0 - 39.0 * (i_st / 2.0))
+            ring_pts = []
+            for j in range(21):
+                if j <= 7:
+                    th = theta_m * (j / 7.0)
+                elif j <= 13:
+                    th = theta_m + (math.pi - 2.0 * theta_m) * ((j - 7) / 6.0)
+                else:
+                    th = (math.pi - theta_m) + theta_m * ((j - 13) / 7.0)
+                ca, sa = math.cos(th), math.sin(th)
+                x_v = math.copysign(abs(ca) ** (2.0 / 2.5), ca) * width
+                z_v = base + (abs(sa) ** (2.0 / 2.5)) * (top - base)
+                ring_pts.append((x_v, yy, z_v))
+            rings_ext.append(ring_pts)
+        else:
+            rings_ext.append(canopy_ring(yy, width, top, base, count=21, exponent=2.5))
 
     # Radially inset interior canopy glazing by 4.0 mm so every vertex is strictly inside Canopy
     # while remaining well within the 10 mm glazing_fit gate and 0.0 mm mount_gap between panes!
@@ -1938,77 +1961,76 @@ def build_panel(c: LightningShowcaseCockpit) -> None:
         c.rod("Instrument lamp shade", (lx - s * .018, PANEL_Y - .044, 0.588),
               (lx - s * .018, PANEL_Y - .044, 0.632), .011, "black", 16)
 
-    # 5. Lockheed N-3B / L-3 Reflector Gunsight — Centered dead-on X = 0.0, Z = 0.740 (0.00 mm sightline offset!)
-    sx, sy, sz = 0.0, 0.652, 0.740
-    # Bolted coaming base plate & twin-arm cast mounting yoke
-    c.box("N-3B sight base plate", (sx, 0.688, 0.664), (.092, .104, .014), "frame", .004)
-    for bx in (-0.036, 0.036):
-        for by in (0.648, 0.728):
-            c.disk("Sight base bolt", (bx, by, 0.673), .0036, .005, "alloy", 6, (0, 0, 1))
+    # 5. Lockheed N-3B Reflector Gunsight on Horizontal Windscreen Cross-Bar
+    # Cross-bar spans between the port and starboard windscreen mullions at y=0.712, z=0.696
+    bar_y, bar_z = 0.712, 0.696
+    c.rod("N-3B windscreen crossbar", (-0.254, bar_y, bar_z), (0.254, bar_y, bar_z), .010, "frame", 18)
     for side in (-1, 1):
-        c.tube("N-3B sight pedestal arm", [
-            (side * 0.028, 0.702, 0.668),
-            (side * 0.024, 0.672, 0.678),
-            (side * 0.022, sy, 0.686),
-        ], .0078, "frame", 3)
+        c.disk("N-3B crossbar flange", (side * 0.244, bar_y, bar_z), .014, .012, "frame", 16, (1, 0, 0))
 
-    # Main finned optical body, forehead crash pad, N-3B placard, rheostat dimmer drum & power cable
-    c.box("N-3B optical body", (sx, sy, 0.696), (.072, .078, .046), "black", .008)
-    for rz in (0.686, 0.696, 0.706):
-        c.box("N-3B cooling fin", (sx, sy, rz), (.076, .056, .0030), "frame", .0008)
-    c.placard_front("Sight", sx, sy - 0.041, 0.692, 0.060, 0.019)
-    c.box("N-3B forehead crash pad", (sx, sy - 0.038, 0.715), (.076, .018, .016), "leather", .006, smooth=True)
-    c.disk("N-3B dimmer rheostat", (sx + 0.040, sy, 0.696), .0095, .010, "brass", 16, (1, 0, 0))
-    c.disk("N-3B spare lamp cap", (sx - 0.040, sy, 0.696), .0090, .010, "steel", 16, (1, 0, 0))
-    coil_pts = [
-        (0.036 + 0.010 * math.cos(k * math.tau / 10), sy + 0.016 + k * 0.005,
-         0.688 - k * 0.002 + 0.005 * math.sin(k * math.tau / 10))
-        for k in range(11)
-    ]
-    c.tube("N-3B power cord", coil_pts, .0022, "rubber", 3)
+    # Compact clamp saddle gripping crossbar + cylindrical matte-black N-3B optical body
+    sx, sy, sz = 0.0, 0.668, 0.740
+    c.box("N-3B crossbar clamp", (sx, bar_y - 0.012, bar_z), (.052, .048, .030), "black", .005)
+    c.disk("N-3B cylindrical body", (sx, sy + 0.004, 0.698), .030, .048, "black", 32, (0, 0, 1))
+    c.disk("N-3B knurl collar", (sx, sy + 0.004, 0.716), .032, .008, "frame", 28, (0, 0, 1))
+    c.disk("N-3B dimmer rheostat", (sx + 0.034, sy + 0.004, 0.698), .0085, .009, "brass", 16, (1, 0, 0))
+    c.tube("N-3B power cord", [
+        (0.024, bar_y - 0.006, bar_z - 0.004),
+        (0.080, bar_y - 0.004, bar_z - 0.006),
+        (0.160, bar_y - 0.002, bar_z - 0.006),
+        (0.242, bar_y, bar_z),
+    ], .0024, "rubber", 2)
 
     # Collimator bezel & blue-coated condenser optic lens
-    c.disk("Collimator bezel", (sx, sy, 0.721), .024, .009, "steel", 24, (0, 0, 1))
-    c.disk("Collimator lens", (sx, sy, 0.726), .019, .004, "optic", 20, (0, 0, 1))
+    c.disk("Collimator bezel", (sx, sy + 0.004, 0.723), .025, .007, "steel", 28, (0, 0, 1))
+    c.disk("Collimator lens", (sx, sy + 0.004, 0.726), .020, .004, "optic", 24, (0, 0, 1))
 
-    # Single crisp ReflectorPane centered dead-on (0.0, 0.652, 0.740) — strictly clear of windscreen glass!
-    rw = 0.038
-    reflector = [
-        (sx - rw, sy - 0.024, sz - 0.034),
-        (sx + rw, sy - 0.024, sz - 0.034),
-        (sx + rw, sy + 0.024, sz + 0.034),
-        (sx - rw, sy + 0.024, sz + 0.034),
-    ]
-    c.pane("ReflectorPane", reflector)
-    glass_mesh = c.live[-1].data
+    # Frameless curved-top ReflectorPane centered dead-on (0.0, 0.668, 0.740)
+    rw = 0.037
+    z_bot, z_arc, z_peak = 0.715, 0.744, 0.766
+    tilt = 0.625  # dy/dz for ~32 deg aft tilt
+    arc_n = 12
+    refl_perim = [(sx - rw, sy + (z_bot - sz) * tilt, z_bot), (sx + rw, sy + (z_bot - sz) * tilt, z_bot)]
+    for k in range(arc_n + 1):
+        ang = math.pi * k / arc_n
+        px = sx + rw * math.cos(ang)
+        pz = z_arc + (z_peak - z_arc) * math.sin(ang)
+        refl_perim.append((px, sy + (pz - sz) * tilt, pz))
+    # Shift Z so vertex centroid sits at exact sz = 0.740 (0.00 mm sightline offset)
+    mean_z = sum(p[2] for p in refl_perim) / len(refl_perim)
+    dz_corr = sz - mean_z
+    refl_perim = [(p[0], p[1] + dz_corr * tilt, p[2] + dz_corr) for p in refl_perim]
+
+    refl_obj = c.card("ReflectorPane", refl_perim, [tuple(range(len(refl_perim)))], "glass", facing="any", kind="pane")
+    set_card_uvs(refl_obj, lambda vi: (
+        0.5 + (refl_perim[vi][0] - sx) / (2.0 * rw),
+        (refl_perim[vi][2] - (z_bot + dz_corr)) / (z_peak - z_bot),
+    ))
+    c.live.append(refl_obj)
+    glass_mesh = refl_obj.data
     bm = bmesh.new()
     bm.from_mesh(glass_mesh)
-    bmesh.ops.subdivide_edges(bm, edges=list(bm.edges), cuts=3, use_grid_fill=True)
+    bmesh.ops.poke(bm, faces=list(bm.faces))
+    bmesh.ops.subdivide_edges(bm, edges=list(bm.edges), cuts=2, use_grid_fill=True)
     bm.to_mesh(glass_mesh)
     bm.free()
 
-    rn = (Vector(reflector[1]) - Vector(reflector[0])).cross(Vector(reflector[3]) - Vector(reflector[0])).normalized()
-    if rn.y > 0:
-        rn = -rn
-    refl_back = [tuple(Vector(p) - rn * 0.0034) for p in reflector]
-    c.mesh("Reflector polished edge", [*reflector, *refl_back],
-           [(1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], "refl_edge", smooth=False)
+    rn = Vector((0.0, -1.0, tilt)).normalized()
+    refl_back = [tuple(Vector(p) - rn * 0.0032) for p in refl_perim]
+    n_p = len(refl_perim)
+    c.mesh("Reflector polished edge", [*refl_perim, *refl_back],
+           [(i, (i + 1) % n_p, n_p + (i + 1) % n_p, n_p + i) for i in range(n_p)],
+           "refl_edge", smooth=False)
+    c.rod("N-3B lower cradle bar", refl_perim[0], refl_perim[1], .0032, "black", 10)
     for side in (-1, 1):
-        px = sx + side * (rw + 0.0024)
-        c.strip("N-3B reflector upright", (px, sy - 0.026, sz - 0.036),
-                (px, sy + 0.026, sz + 0.036), .0062, .0085, "frame")
-        c.disk("N-3B clamp thumbscrew", (px + side * 0.005, sy, sz), .0044, .0055, "brass", 12, (1, 0, 0))
-    c.rod("N-3B lower cradle bar", reflector[0], reflector[1], .0038, "steel", 12)
-
-    # Compact folded tinted sun filter tucked forward clear of windscreen glazing
-    sf_pts = [
-        (sx - 0.034, sy + 0.024, sz + 0.034), (sx + 0.034, sy + 0.024, sz + 0.034),
-        (sx + 0.034, sy + 0.048, sz + 0.024), (sx - 0.034, sy + 0.048, sz + 0.024),
-    ]
-    c.mesh("N-3B sun filter glass", sf_pts, [(0, 1, 2, 3)], "sun_filter", smooth=False)
-    for a, b in ((sf_pts[0], sf_pts[3]), (sf_pts[1], sf_pts[2]), (sf_pts[2], sf_pts[3])):
-        c.strip("N-3B sun filter frame", a, b, .0032, .0032, "frame")
-    c.rod("N-3B sun filter hinge", reflector[3], reflector[2], .0024, "steel", 10)
+        px = sx + side * (rw + 0.0012)
+        z0_c = z_bot + dz_corr - 0.002
+        z1_c = z0_c + 0.022
+        c.strip("N-3B glass clip", (px, sy + (z0_c - sz) * tilt, z0_c),
+                (px, sy + (z1_c - sz) * tilt, z1_c), .0056, .0074, "black")
+        c.box("N-3B clip foot", (px - side * 0.006, sy + 0.002, z0_c - 0.006), (.014, .022, .014), "black", .002)
+        c.disk("N-3B clamp thumbscrew", (px + side * 0.0035, sy + (z0_c + 0.011 - sz) * tilt, z0_c + 0.011),
+               .0032, .0035, "brass", 10, (1, 0, 0))
 
 
 # ---------------------------------------------------------------------------

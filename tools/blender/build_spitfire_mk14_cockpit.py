@@ -485,17 +485,17 @@ def generate_surface_maps(tmp_dir: Path) -> dict[str, tuple[str, str, str]]:
         rgb = np.stack([(nx * inv * 0.5 + 0.5), (ny * inv * 0.5 + 0.5), (nz * inv * 0.5 + 0.5)], axis=-1)
         return np.clip(rgb * 255.0, 0, 255).astype(np.uint8)
 
-    # 1. RAF Interior Grey-Green (BS 381C 283) sprayed aluminum skin / longerons
-    gg_h = 0.24 * _tile_noise(128) + 0.46 * _tile_noise(36) + 0.30 * _tile_noise(12)
+    # 1. RAF Interior Grey-Green (BS 381C 283) matte painted aluminum skin / longerons
+    gg_h = 0.42 * _tile_noise(112) + 0.36 * _tile_noise(48) + 0.22 * _tile_noise(20)
     gg_alb = np.zeros((n, n, 3), dtype=np.uint8)
-    gg_alb[..., 0] = np.clip(112 + gg_h * 24, 80, 146)
-    gg_alb[..., 1] = np.clip(126 + gg_h * 24, 92, 160)
-    gg_alb[..., 2] = np.clip(98 + gg_h * 22, 68, 128)
-    gg_nrm = _height_to_normal(gg_h, 1.35)
+    gg_alb[..., 0] = np.clip(86 + gg_h * 14, 64, 112)
+    gg_alb[..., 1] = np.clip(102 + gg_h * 15, 76, 128)
+    gg_alb[..., 2] = np.clip(74 + gg_h * 12, 54, 98)
+    gg_nrm = _height_to_normal(gg_h, 1.45)
     gg_orm = np.zeros((n, n, 3), dtype=np.uint8)
     gg_orm[..., 0] = 255
-    gg_orm[..., 1] = np.clip(148 + gg_h * 26, 112, 194)
-    gg_orm[..., 2] = 34
+    gg_orm[..., 1] = np.clip(198 + gg_h * 18, 174, 224)
+    gg_orm[..., 2] = 6
 
     # 2. RAF Grey-Green Satin Structural Frame / Canopy Extrusions
     fr_h = 0.22 * _tile_noise(96) + 0.42 * _tile_noise(28) + 0.22 * _tile_noise(10)
@@ -1253,32 +1253,39 @@ def build_tub(c: SpitfireMk14ShowcaseCockpit, ext: dict) -> dict:
     ys_tub = [-0.844 + i * (1.142 - (-0.844)) / 48 for i in range(49)]
     tub_rings = []
     for y in ys_tub:
-        zs = [-0.145, -0.095, 0.00, 0.12, 0.24, 0.36, 0.48, 0.565, 0.618, SILL_Z_BASE]
+        zs = [-0.145, -0.095, 0.00, 0.12, 0.24, 0.36, 0.48, 0.565, 0.622]
         sb = [(0.0, y, -0.155)]
         for z in zs:
             ox = fuselage_outer_x(y, max(-0.20, min(0.640, z)), fuse_bvh)
-            if y < -0.71 or y > 0.79 or z < 0.025:
+            if y < -0.71 or (y > 0.79 and z < 0.56) or z < 0.025:
                 # Forward/aft closed decks & lower belly hug 3.8 mm inside exterior skin (<=5 mm limit, 0 pokes)
                 wx = max(0.06, ox - 0.0038)
             else:
                 wx = max(0.06, min(0.355, ox - 0.014))
-            if z >= 0.600:
-                if HOOD_REAR_Y <= y <= WS_FOOT_Y:
-                    sx = sill_x(y)
-                    # Smoothly flare from interior bay up to canopy sill rail
-                    t_s = max(0.0, min(1.0, (z - 0.580) / (SILL_Z_BASE - 0.580)))
-                    wx = wx * (1.0 - t_s) + sx * t_s if z < SILL_Z_BASE - 0.002 else sx
-                else:
-                    top_c = fuselage_top_z(0.0, y, fuse_bvh)
-                    z_eff = min(z, (top_c - 0.004) if top_c is not None else 0.610)
-                    ox_e = fuselage_outer_x(y, max(-0.20, min(0.640, z_eff)), fuse_bvh)
-                    wx = max(0.06, ox_e - 0.0038)
-                    sb.append((wx, y, z_eff))
-                    continue
+            if z >= 0.560 and not (HOOD_REAR_Y <= y <= HOOD_BOW_Y):
+                top_c = fuselage_top_z(0.0, y, fuse_bvh)
+                z_eff = min(z, (top_c - 0.006) if top_c is not None else 0.610)
+                ox_e = fuselage_outer_x(y, max(-0.20, min(0.640, z_eff)), fuse_bvh)
+                wx = max(0.06, min(0.355, ox_e - 0.008))
+                sb.append((wx, y, z_eff))
+                continue
             sb.append((wx, y, z))
         port = [(-x, yy, z) for x, yy, z in reversed(sb[1:])]
         tub_rings.append(port + sb)
-    c.skin("Rolled side skin", tub_rings, "paint", thickness=0.004, smooth=True, offset=-1.0)
+    c.skin("Rolled side skin", tub_rings, "paint", thickness=0.004, smooth=False, offset=-1.0)
+
+    # Solid Interior Green sill coaming capping sidewall cleanly out to the canopy slide track
+    # (prevents any sky-reflecting slope or open-sidewall illusion below the sill rails)
+    coam_ys = [HOOD_REAR_Y + i * (HOOD_BOW_Y - HOOD_REAR_Y) / 24 for i in range(25)]
+    for s in (-1, 1):
+        coam_in, coam_out = [], []
+        for cy in coam_ys:
+            wx_top = wall_x(cy, 0.622, inset=0.014) - 0.004
+            sx = min(sill_x(cy) - 0.003, fuselage_outer_x(cy, SILL_Z_BASE - 0.006, fuse_bvh) - 0.008)
+            coam_in.append((s * wx_top, cy, 0.618))
+            coam_out.append((s * sx, cy, SILL_Z_BASE - 0.002))
+        c.skin("Cockpit sill coaming", [coam_in, coam_out] if s > 0 else [coam_out, coam_in],
+               "frame", thickness=0.003, smooth=False, offset=1.0)
 
     def cut_inset(y: float, cut_y: float) -> float:
         """3.8 mm skin inset, tapered to 0.3 mm over the last 0.10 m before a fuselage cut.
@@ -2020,51 +2027,51 @@ def build_panel_and_sight(c: SpitfireMk14ShowcaseCockpit, ext: dict, hull: dict)
     c.box("Deviation card frame", (-.126, .569, .154), (.052, .008, .036), "brass", .002)
     c.box("Deviation card face", (-.126, .564, .154), (.042, .003, .026), "webbing", .0008)
 
-    # 6. Dead-Center Mk II / Mk IIE Gyro Reflector Gunsight
+    # 6. Compact Historically Grounded G.G.S. Mk IID Gyro Gunsight
     # Centered at X=0.000, ReflectorPane vertical center Z=0.720 (exact pilot eye line!),
-    # cleanly inside windscreen glazing with ZERO obstructing horizontal sun-shade bar!
-    c.box("Sight deck", (0.0, .592, .646), (.176, .096, .020), "frame", .004)
-    c.box("Sight mounting yoke", (0.0, .540, .636), (.114, .084, .032), "black", .005)
-    for sx in (-.046, .046):
-        c.disk("Sight yoke hex bolt", (sx, .496, .636), .0072, .008, "alloy", 6)
+    # compact cylindrical body + knurled brass/black range & span rings + slim side glass clips.
+    c.box("Sight deck", (0.0, .592, .644), (.154, .092, .018), "frame", .004)
+    c.box("G.G.S. mounting yoke", (0.0, .534, .634), (.088, .078, .026), "black", .005)
+    for sx in (-.036, .036):
+        c.disk("Sight yoke hex bolt", (sx, .494, .634), .0052, .006, "alloy", 6)
 
-    # Compact contoured Gyro Gunsight Mk IIE body + upright readable placard + forehead crash pad
-    c.box("Gyro sight body", (0.0, .512, .654), (.126, .112, .056), "enamel", .010, smooth=True)
-    c.box("Sight forehead crash pad", (0.0, .450, .668), (.118, .020, .024), "leather", .006, smooth=True)
-    c.placard_front("Sight", 0.0, .453, .638, .092, .026)
-
-    # Knurled wingspan/range twist drum on starboard flank + projector barrel & condenser lens
-    c.disk("Gyro range drum", (.068, .512, .652), .024, .022, "black", 24, (1, 0, 0))
-    c.disk("Gyro range rim", (.078, .512, .652), .020, .006, "alloy", 20, (1, 0, 0))
-    c.disk("Gyro projector barrel", (0.0, .498, .684), .029, .016, "black", 28, (0, 0, 1))
-    c.disk("Gyro projector lens", (0.0, .498, .692), .023, .004, "glass", 24, (0, 0, 1))
-    # Coiled power lead & dimmer rheostat tucked cleanly on glare deck beside sight
-    c.box("Sight dimmer box", (.084, .588, .658), (.032, .036, .022), "black", .004)
-    c.disk("Sight dimmer knob", (.084, .568, .660), .0095, .010, "brass", 14)
+    # Cylindrical matte-black G.G.S. Mk IID body + knurled brass/black range & span rings
+    c.disk("G.G.S. lower housing", (0.0, .502, .646), .036, .024, "black", 32, (0, 0, 1))
+    c.disk("G.G.S. span ring", (0.0, .502, .661), .040, .009, "black", 32, (0, 0, 1))
+    c.disk("G.G.S. range ring", (0.0, .502, .670), .041, .009, "brass", 32, (0, 0, 1))
+    for k in range(20):
+        a = k * math.tau / 20
+        c.rod("G.G.S. ring knurl",
+              (.0405 * math.cos(a), .502 + .0405 * math.sin(a), .657),
+              (.0405 * math.cos(a), .502 + .0405 * math.sin(a), .674), .0014, "black", 6)
+    c.disk("G.G.S. upper drum", (0.0, .500, .680), .035, .014, "black", 32, (0, 0, 1))
+    c.disk("G.G.S. collimator rim", (0.0, .498, .689), .028, .008, "steel", 28, (0, 0, 1))
+    c.disk("G.G.S. collimator lens", (0.0, .498, .693), .022, .004, "glass", 24, (0, 0, 1))
+    c.disk("G.G.S. dimmer knob", (.040, .502, .650), .009, .010, "brass", 14, (1, 0, 0))
     c.tube("Sight power lead", [
-        (.058, .534, .646), (.078, .556, .648), (.084, .572, .652),
-    ], .0032, "brass", 2)
+        (.036, .512, .646), (.056, .544, .644), (.068, .576, .644),
+    ], .0030, "rubber", 2)
 
-    # Twin slim sculpted cheek-posts cradling single crisp collimated ReflectorPane
+    # Single crisp collimated ReflectorPane held ONLY by short slim dark lower side glass clips
     # ReflectorPane center = (0.0, 0.486, 0.720) -> 0.00 mm lateral & 0.00 mm vertical error!
     refl_corners = [
-        (-.056, .458, .680), (.056, .458, .680),
-        (.056, .514, .760), (-.056, .514, .760),
+        (-.052, .462, .684), (.052, .462, .684),
+        (.052, .510, .756), (-.052, .510, .756),
     ]
     c.pane("ReflectorPane", refl_corners)
     rn = (Vector(refl_corners[1]) - Vector(refl_corners[0])).cross(
         Vector(refl_corners[3]) - Vector(refl_corners[0])).normalized()
     if rn.y > 0:
         rn = -rn
-    refl_back = [tuple(Vector(p) - rn * 0.0045) for p in refl_corners]
+    refl_back = [tuple(Vector(p) - rn * 0.0040) for p in refl_corners]
     c.mesh("Reflector glass edge", [*refl_corners, *refl_back],
            [(1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], "refl_edge", smooth=False)
 
     for s in (-1, 1):
-        xx = s * .058
-        c.rod("Gyro reflector post", (xx, .458, .664), (xx, .514, .762), .0045, "steel", 12)
-        c.box("Gyro reflector foot", (xx, .462, .670), (.012, .026, .016), "black", .002)
-        c.disk("Gyro clamp thumbscrew", (xx + s * .006, .476, .700), .0075, .006, "alloy", 14, (1, 0, 0))
+        xx = s * .054
+        c.strip("G.G.S. glass clip", (xx, .461, .682), (xx, .480, .710), .0052, .0072, "black")
+        c.box("G.G.S. clip foot", (xx - s * .006, .468, .676), (.014, .020, .014), "black", .002)
+        c.disk("G.G.S. clamp screw", (xx + s * .0035, .470, .696), .0032, .0035, "steel", 10, (1, 0, 0))
 
 
 # ---------------------------------------------------------------------------
