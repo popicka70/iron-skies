@@ -369,6 +369,68 @@ public class CameraCinemaTests
         Assert.Equal(0L, bytes);
     }
 
+    [Fact]
+    public void FlybyPositionedPose_HoldsExactUserOffsetWithoutDriftingOverheadOrReplanting()
+    {
+        FlybyConfig cfg = FlybyConfig.Default;
+        double yawRad = 0.65;
+        double pitchRad = 12.0 * DeterministicMath.DegToRad;
+        double distanceM = 34.0;
+        double fovDeg = 42.0;
+
+        for (int step = 0; step < 300; step++)
+        {
+            CinemaAircraftInput ac = LevelNorthFlight(
+                east: step * 0.4,
+                north: step * 2.1,
+                altitudeM: 1200.0 + step * 0.1,
+                speedMs: 126.0,
+                groundHeightM: 80.0);
+
+            (double predE, double predN) = CameraCinemaModel.PredictFlybyPositionedHorizontal(
+                in ac, yawRad, pitchRad, distanceM);
+            CameraCinemaPose pose = CameraCinemaModel.ComputeFlybyPositionedPose(
+                in ac, yawRad, pitchRad, distanceM, fovDeg,
+                camGroundHeightM: 80.0,
+                minTerrainClearanceM: cfg.MinTerrainClearanceM);
+
+            AssertFinitePose(in pose);
+            Assert.False(pose.ReplantedThisFrame);
+            Assert.Equal(predE, pose.PositionEnu.X, precision: 6);
+            Assert.Equal(predN, pose.PositionEnu.Y, precision: 6);
+
+            Vec3 rel = pose.PositionEnu - ac.PositionEnu;
+            Assert.InRange(rel.Length, distanceM - 1e-4, distanceM + 1e-4);
+            double horiz = System.Math.Sqrt(rel.X * rel.X + rel.Y * rel.Y);
+            double actualYaw = System.Math.Atan2(rel.Y, rel.X);
+            double actualPitch = System.Math.Atan2(rel.Z, horiz);
+            Assert.InRange(actualYaw, yawRad - 1e-5, yawRad + 1e-5);
+            Assert.InRange(actualPitch, pitchRad - 1e-5, pitchRad + 1e-5);
+            Assert.Equal(fovDeg, pose.FovDegrees, 6);
+        }
+    }
+
+    [Fact]
+    public void AllocationProbe_FlybyPositionedPoseAllocatesZeroBytes()
+    {
+        CinemaAircraftInput ac = LevelNorthFlight(altitudeM: 1200.0, speedMs: 115.0);
+        _ = CameraCinemaModel.PredictFlybyPositionedHorizontal(in ac, 0.4, 0.15, 32.0);
+        _ = CameraCinemaModel.ComputeFlybyPositionedPose(in ac, 0.4, 0.15, 32.0, 40.5, 50.0, 12.0);
+
+        long bytes = AllocationProbe.MinAllocatedBytes(
+            beforeAttempt: () => { },
+            body: () =>
+            {
+                for (int i = 0; i < 600; i++)
+                {
+                    _ = CameraCinemaModel.PredictFlybyPositionedHorizontal(in ac, 0.4, 0.15, 32.0);
+                    _ = CameraCinemaModel.ComputeFlybyPositionedPose(in ac, 0.4, 0.15, 32.0, 40.5, 50.0, 12.0);
+                }
+            });
+
+        Assert.Equal(0L, bytes);
+    }
+
     private static void AssertFinitePose(in CameraCinemaPose pose)
     {
         Assert.True(double.IsFinite(pose.PositionEnu.X) && double.IsFinite(pose.PositionEnu.Y) && double.IsFinite(pose.PositionEnu.Z));

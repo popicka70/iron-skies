@@ -61,4 +61,10 @@ public static class HudMessagePolicy
         bool hudVisible,
         bool paused) =>
         hudVisible && !paused;
+
+    public static bool ShouldShowFallbackCrosshair(
+        bool hudVisible,
+        bool inCockpit,
+        bool hasHeroCockpit) =>
+        hudVisible && inCockpit && !hasHeroCockpit;
 }

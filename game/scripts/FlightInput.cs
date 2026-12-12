@@ -160,6 +160,40 @@ public static class FlightInput
         return null;
     }
 
+    public static bool IsLookAction(FlightAction action) =>
+        action is FlightAction.LookLeft
+            or FlightAction.LookRight
+            or FlightAction.LookUp
+            or FlightAction.LookDown
+            or FlightAction.LookCenter;
+
+    public static bool ConflictsWithFlightAction(FlightAction lookAction)
+    {
+        if (!IsLookAction(lookAction))
+        {
+            return false;
+        }
+
+        Key key = Get(lookAction);
+        if (key == Key.None)
+        {
+            return false;
+        }
+
+        FlightModifiers modifiers = GetModifiers(lookAction);
+        foreach ((FlightAction other, Key bound) in Keys)
+        {
+            if (!IsLookAction(other)
+                && bound == key
+                && GetModifiers(other) == modifiers)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public static void ResetDefaults()
     {
         Keys.Clear();
@@ -179,8 +213,13 @@ public static class FlightInput
         ResetDefaults();
         foreach (FlightAction action in Defaults.Keys)
         {
-            int code = (int)config.GetValue(
-                "keys", action.ToString(), (int)Defaults[action]);
+            string keyName = action.ToString();
+            if (!config.HasSectionKey("keys", keyName))
+            {
+                continue;
+            }
+
+            int code = (int)config.GetValue("keys", keyName, (int)Defaults[action]);
             if (Enum.IsDefined(typeof(Key), (long)code))
             {
                 Keys[action] = (Key)code;
@@ -189,6 +228,17 @@ public static class FlightInput
                 const int knownModifiers = (int)(FlightModifiers.Shift
                     | FlightModifiers.Ctrl | FlightModifiers.Alt | FlightModifiers.Meta);
                 Modifiers[action] = (FlightModifiers)(modifierCode & knownModifiers);
+            }
+        }
+
+        // Prevent uncustomized Look* defaults from firing alongside customized flight bindings (e.g. Kp2/4/6/8 trim).
+        foreach (FlightAction action in Defaults.Keys)
+        {
+            if (IsLookAction(action)
+                && !config.HasSectionKey("keys", action.ToString())
+                && ConflictsWithFlightAction(action))
+            {
+                Keys[action] = Key.None;
             }
         }
     }

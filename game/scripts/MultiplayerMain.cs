@@ -170,6 +170,9 @@ public sealed partial class MultiplayerMain : Node3D
     private bool _prevFlap;
     private bool _prevGear;
     private bool _prevCamera;
+    private bool _prevCamF1Key;
+    private bool _prevCamF2Key;
+    private bool _prevCamF5Key;
 
     private enum CameraMode
     {
@@ -179,6 +182,8 @@ public sealed partial class MultiplayerMain : Node3D
     }
 
     private CameraMode _cameraMode = CameraMode.Chase;
+    private CameraMode _lastCameraMode = CameraMode.Chase;
+    private readonly CockpitViewStabilizer _cockpitViewStabilizer = new();
     private readonly CockpitLookModel _cockpitLook = new();
     private readonly ArmoredWindscreenView _armoredWindscreenView = new();
     private bool _lockCockpitLook;
@@ -1904,6 +1909,10 @@ public sealed partial class MultiplayerMain : Node3D
         ApplyGraphicsQuality();
         ApplyHudAccessibilityStyle();
         SyncHeadTrackingConfig();
+        if (!GameSettings.CockpitCameraShakeEnabled)
+        {
+            _cockpitViewStabilizer.Reset();
+        }
         if (_localSim is not null)
         {
             Vector2 viewport = GetViewport().GetVisibleRect().Size;
@@ -2161,14 +2170,35 @@ public sealed partial class MultiplayerMain : Node3D
             _cameraMode = _cameraMode switch
             {
                 CameraMode.Chase => CameraMode.Cockpit,
-                CameraMode.Cockpit => CameraMode.Top,
                 _ => CameraMode.Chase,
             };
         }
 
         _prevCamera = cameraKey;
 
-        if (FlightInput.Pressed(FlightAction.LookCenter)
+        bool camF1Key = Input.IsPhysicalKeyPressed(Key.F1);
+        if (camF1Key && !_prevCamF1Key)
+        {
+            _cameraMode = CameraMode.Cockpit;
+        }
+        _prevCamF1Key = camF1Key;
+
+        bool camF2Key = Input.IsPhysicalKeyPressed(Key.F2);
+        if (camF2Key && !_prevCamF2Key)
+        {
+            _cameraMode = CameraMode.Chase;
+        }
+        _prevCamF2Key = camF2Key;
+
+        bool camF5Key = Input.IsPhysicalKeyPressed(Key.F5);
+        if (camF5Key && !_prevCamF5Key)
+        {
+            _cameraMode = CameraMode.Top;
+        }
+        _prevCamF5Key = camF5Key;
+
+        if ((!FlightInput.ConflictsWithFlightAction(FlightAction.LookCenter)
+                && FlightInput.Pressed(FlightAction.LookCenter))
             || Input.IsPhysicalKeyPressed(Key.Home)
             || HotasInput.JustPressed(HotasButton.CameraCenter))
         {
@@ -2224,14 +2254,18 @@ public sealed partial class MultiplayerMain : Node3D
             ? HotasInput.GetAxis(HotasAxis.CameraYaw) : 0.0;
         double cameraPitch = HotasInput.IsAxisAvailable(HotasAxis.CameraPitch)
             ? HotasInput.GetAxis(HotasAxis.CameraPitch) : 0.0;
+        bool allowKeyLookLeft = !FlightInput.ConflictsWithFlightAction(FlightAction.LookLeft);
+        bool allowKeyLookRight = !FlightInput.ConflictsWithFlightAction(FlightAction.LookRight);
+        bool allowKeyLookUp = !FlightInput.ConflictsWithFlightAction(FlightAction.LookUp);
+        bool allowKeyLookDown = !FlightInput.ConflictsWithFlightAction(FlightAction.LookDown);
         cameraYaw += (HotasInput.Pressed(HotasButton.CameraLeft) ? 1.0 : 0.0)
             - (HotasInput.Pressed(HotasButton.CameraRight) ? 1.0 : 0.0)
-            + (FlightInput.Pressed(FlightAction.LookLeft) ? 1.0 : 0.0)
-            - (FlightInput.Pressed(FlightAction.LookRight) ? 1.0 : 0.0);
+            + (allowKeyLookLeft && FlightInput.Pressed(FlightAction.LookLeft) ? 1.0 : 0.0)
+            - (allowKeyLookRight && FlightInput.Pressed(FlightAction.LookRight) ? 1.0 : 0.0);
         cameraPitch += (HotasInput.Pressed(HotasButton.CameraUp) ? 1.0 : 0.0)
             - (HotasInput.Pressed(HotasButton.CameraDown) ? 1.0 : 0.0)
-            + (FlightInput.Pressed(FlightAction.LookUp) ? 1.0 : 0.0)
-            - (FlightInput.Pressed(FlightAction.LookDown) ? 1.0 : 0.0);
+            + (allowKeyLookUp && FlightInput.Pressed(FlightAction.LookUp) ? 1.0 : 0.0)
+            - (allowKeyLookDown && FlightInput.Pressed(FlightAction.LookDown) ? 1.0 : 0.0);
         ApplyCameraLook(cameraYaw, cameraPitch);
 
         return new Controls(
@@ -2497,10 +2531,15 @@ public sealed partial class MultiplayerMain : Node3D
             _keyLegend.Visible = _hudVisible;
         }
         _camera.Near = _cameraMode == CameraMode.Cockpit ? 0.05f : 1.0f;
+        if (_cameraMode != _lastCameraMode)
+        {
+            _cockpitViewStabilizer.Reset();
+            _lastCameraMode = _cameraMode;
+        }
         bool cockpit = _cameraMode == CameraMode.Cockpit;
         _playerVisual.SetCockpitView(cockpit);
         bool heroCockpit = _playerVisual.HasActiveHeroCockpit;
-        _crosshair.Visible = _hudVisible && !heroCockpit;
+        _crosshair.Visible = HudMessagePolicy.ShouldShowFallbackCrosshair(_hudVisible, cockpit, heroCockpit);
         if (_compassPanel is not null)
         {
             _compassPanel.Visible = _hasWelcome
@@ -2567,6 +2606,10 @@ public sealed partial class MultiplayerMain : Node3D
         Vector3 position = SimBridge.ToGodot(
             _localSim.State.Position, _renderOrigin);
         var basis = SimBridge.ToGodot(_localSim.State.Orientation);
+        if (_renderOrigin.Globe is { } mpGlobe)
+        {
+            basis = mpGlobe.Orientation(_localSim.State.Position, basis);
+        }
         Vector3 forward = -basis.Z;
         Vector3 up = basis.Y;
 
@@ -2612,9 +2655,25 @@ public sealed partial class MultiplayerMain : Node3D
                     + basis.Z * (float)headPose.OffsetZM;
             }
 
+            bool stabilizeView = !GameSettings.CockpitCameraShakeEnabled
+                && !_lockCockpitLook
+                && !_serverMode
+                && !_headlessClient
+                && _netTestRemaining <= 0.0
+                && !_globeNetTest
+                && !_destructionNetTest
+                && DisplayServer.GetName() != "headless";
+            Quat viewOrientation = _cockpitViewStabilizer.Step(
+                _localSim.State.Orientation, delta, stabilizeView);
+            Basis viewBasis = stabilizeView ? SimBridge.ToGodot(viewOrientation) : basis;
+            if (stabilizeView && _renderOrigin.Globe is { } viewGlobe)
+            {
+                viewBasis = viewGlobe.Orientation(_localSim.State.Position, viewBasis);
+            }
+
             float cockpitYawRad = headPose.IsActive ? (float)headPose.YawRad : (float)_cockpitLook.YawRadians;
             float cockpitPitchRad = headPose.IsActive ? (float)headPose.PitchRad : (float)_cockpitLook.PitchRadians;
-            Basis look = basis.Rotated(basis.Y, cockpitYawRad);
+            Basis look = viewBasis.Rotated(viewBasis.Y, cockpitYawRad);
             look = look.Rotated(look.X, cockpitPitchRad);
             if (headPose.IsActive && headPose.RollRad != 0.0)
             {
