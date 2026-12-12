@@ -661,8 +661,9 @@ public sealed partial class StructureStreamer : Node3D
         PropertyNameCaseInsensitive = true,
     };
 
-    private readonly Dictionary<long, List<Entry>> _cellCatalog = new();
-    private readonly Dictionary<long, List<Entry>> _blockCatalog = new();
+    private CompactStructureCatalog _cellCatalog = CompactStructureCatalog.Empty;
+    private CompactStructureCatalog _blockCatalog = CompactStructureCatalog.Empty;
+    private Region[] _regions = Array.Empty<Region>();
     private readonly Dictionary<long, Node3D> _buildNodes = new();
     private readonly Dictionary<long, Resident> _resident = new();
     private readonly Dictionary<long, List<RoadsideBlockData>> _roadsideBlocks = new();
@@ -1068,46 +1069,40 @@ public sealed partial class StructureStreamer : Node3D
         }
 
         _defaultPalette = regions[0].Palette;
+        _regions = regions.ToArray();
 
-        // Merge catalogs by key. Ownership is per object since spec 0010 P7
-        // follow-up, so two regions may list the same cell/block key with
-        // disjoint contents: keep every entry and load them all.
-        var cellEntries = new List<KeyValuePair<long, Entry>>();
-        var blockEntries = new List<KeyValuePair<long, Entry>>();
-        foreach (Region region in regions)
+        // Merge catalogs by key into reference-free flat arrays so ~1.17M cell/block entries
+        // add zero GC reference graph pressure while preserving per-key region order (spec 0010 P7).
+        var cellBuilder = new CompactStructureCatalog.Builder(isBlock: false);
+        var blockBuilder = new CompactStructureCatalog.Builder(isBlock: true);
+        for (int regionIndex = 0; regionIndex < _regions.Length; regionIndex++)
         {
+            Region region = _regions[regionIndex];
             foreach (Entry entry in region.Manifest.Cells)
             {
-                entry.Region = region;
-                cellEntries.Add(new KeyValuePair<long, Entry>(
-                    Key(Kind.Cell, entry.X, entry.Y), entry));
+                cellBuilder.Add(Key(Kind.Cell, entry.X, entry.Y), entry.X, entry.Y, (ushort)regionIndex, entry.File);
                 region.Cells++;
                 HasNetwork |= entry.Lines > 0;
             }
 
             foreach (Entry entry in region.Manifest.Blocks)
             {
-                entry.Region = region;
-                blockEntries.Add(new KeyValuePair<long, Entry>(
-                    Key(Kind.Block, entry.X, entry.Y), entry));
+                blockBuilder.Add(Key(Kind.Block, entry.X, entry.Y), entry.X, entry.Y, (ushort)regionIndex, entry.File);
                 region.Blocks++;
                 HasNetwork |= entry.Lines > 0;
             }
+
+            // Release the parsed manifest cell/block lists and File strings right after packing.
+            region.Manifest.Cells.Clear();
+            region.Manifest.Cells.TrimExcess();
+            region.Manifest.Blocks.Clear();
+            region.Manifest.Blocks.TrimExcess();
         }
 
-        foreach (KeyValuePair<long, List<Entry>> pair
-                 in StructureBundleCatalog.Group(cellEntries))
-        {
-            _cellCatalog.Add(pair.Key, pair.Value);
-            WarnConflictingSharedKey(pair.Value, "cell");
-        }
-
-        foreach (KeyValuePair<long, List<Entry>> pair
-                 in StructureBundleCatalog.Group(blockEntries))
-        {
-            _blockCatalog.Add(pair.Key, pair.Value);
-            WarnConflictingSharedKey(pair.Value, "block");
-        }
+        _cellCatalog = cellBuilder.Build();
+        _blockCatalog = blockBuilder.Build();
+        _cellCatalog.ForEachSharedKey((_, entries) => WarnConflictingSharedKey(_regions, entries, "cell"));
+        _blockCatalog.ForEachSharedKey((_, entries) => WarnConflictingSharedKey(_regions, entries, "block"));
 
         LoadingScreen.Step("Placing towns and structures: landmarks");
         _landmarkData = LandmarkPrecinctData.Load();
@@ -1175,14 +1170,14 @@ public sealed partial class StructureStreamer : Node3D
                 .Append(region.Blocks).Append(" blocks)");
         }
 
-        summary.Append("; ").Append(_cellCatalog.Count).Append(" cells @ ")
+        summary.Append("; ").Append(_cellCatalog.KeyCount).Append(" cells @ ")
             .Append(_cellSize.ToString("0")).Append(" m, ")
-            .Append(_blockCatalog.Count).Append(" blocks @ ")
+            .Append(_blockCatalog.KeyCount).Append(" blocks @ ")
             .Append(_blockSize.ToString("0")).Append(" m; palettes ")
             .Append(string.Join(", ", _palettes.Keys));
         GD.Print(summary.ToString());
-        GD.Print($"Structures: {StructureBundleCatalog.SharedKeys(_cellCatalog)} "
-                 + $"cell(s) and {StructureBundleCatalog.SharedKeys(_blockCatalog)} "
+        GD.Print($"Structures: {_cellCatalog.SharedKeyCount} "
+                 + $"cell(s) and {_blockCatalog.SharedKeyCount} "
                  + "block(s) shared by several regions");
         return true;
     }
@@ -1325,9 +1320,12 @@ public sealed partial class StructureStreamer : Node3D
         return ordered;
     }
 
-    private static void WarnConflictingSharedKey(List<Entry> entries, string kind)
+    private static void WarnConflictingSharedKey(
+        Region[] regions,
+        ReadOnlySpan<CompactStructureCatalog.EntryRef> entries,
+        string kind)
     {
-        if (entries.Count < 2)
+        if (entries.Length < 2)
         {
             return;
         }
@@ -1335,13 +1333,15 @@ public sealed partial class StructureStreamer : Node3D
         // Shared keys are expected and legal between extract-outline regions.
         // A bounds-owned region sharing a key means two whole-cell writers may
         // disagree, which is the one case worth a warning (spec 0010 P7).
-        foreach (Entry entry in entries)
+        for (int i = 0; i < entries.Length; i++)
         {
-            if (entry.Region.Manifest.Ownership != "extracts")
+            ref readonly CompactStructureCatalog.EntryRef entry = ref entries[i];
+            Region region = regions[entry.RegionIndex];
+            if (region.Manifest.Ownership != "extracts")
             {
-                GD.PushWarning($"Structures: region {entry.Region.Id} uses bounds "
+                GD.PushWarning($"Structures: region {region.Id} uses bounds "
                                + $"ownership but shares {kind} ({entry.X}, {entry.Y}) "
-                               + $"with {entries.Count - 1} other bundle(s); contents "
+                               + $"with {entries.Length - 1} other bundle(s); contents "
                                + "may overlap");
                 return;
             }
@@ -2014,9 +2014,10 @@ public sealed partial class StructureStreamer : Node3D
 
     // ------------------------------------------------------------------ loading
 
-    private void Collect(Kind kind, Dictionary<long, List<Entry>> catalog, double size,
+    private void Collect(Kind kind, CompactStructureCatalog catalog, double size,
         double radius, List<(double, Request, long)> wanted)
     {
+        bool isBlock = kind == Kind.Block;
         int x0 = (int)Math.Floor((_focusEast - radius) / size);
         int x1 = (int)Math.Floor((_focusEast + radius) / size);
         int y0 = (int)Math.Floor((_focusNorth - radius) / size);
@@ -2026,7 +2027,7 @@ public sealed partial class StructureStreamer : Node3D
             for (int x = x0; x <= x1; x++)
             {
                 long key = Key(kind, x, y);
-                if (!catalog.TryGetValue(key, out List<Entry>? entries)
+                if (!catalog.TryGetEntries(key, out ReadOnlySpan<CompactStructureCatalog.EntryRef> entries)
                     || _resident.ContainsKey(key) || _requested.ContainsKey(key)
                     || JobPending(key))
                 {
@@ -2041,10 +2042,13 @@ public sealed partial class StructureStreamer : Node3D
 
                 // A border cell has one entry per owning region; load them all
                 // (each with its own palette). Interior cells still cost one.
-                foreach (Entry entry in entries)
+                for (int i = 0; i < entries.Length; i++)
                 {
+                    ref readonly CompactStructureCatalog.EntryRef entry = ref entries[i];
+                    Region region = _regions[entry.RegionIndex];
+                    string relPath = catalog.ResolveRelativePath(in entry, isBlock);
                     wanted.Add((distance, new Request(kind, x, y,
-                        $"{entry.Region.Directory}/{entry.File}", entry.Region.Palette), key));
+                        $"{region.Directory}/{relPath}", region.Palette), key));
                 }
             }
         }

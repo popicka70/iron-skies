@@ -137,6 +137,9 @@ float march_sun_optical_depth(
                 tex_base_noise, tex_detail_noise, tex_curl_noise,
                 h_unused, storm_unused);
             tau += d * step_len;
+            if (tau > 220.0) {
+                break;
+            }
         }
         dist += step_len;
         step_len *= 1.92;
@@ -368,7 +371,7 @@ void main() {
         int max_iters = clamp(primary_steps * 2 + 44, 96, 156);
 
         for (int i = 0; i < 156; i++) {
-            if (i >= max_iters || t >= t_stop || transmittance < 0.015) {
+            if (i >= max_iters || t >= t_stop || transmittance < 0.025) {
                 break;
             }
 

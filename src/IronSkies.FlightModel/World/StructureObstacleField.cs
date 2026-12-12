@@ -23,7 +23,8 @@ public sealed class StructureObstacleField : IScaledDestructibleObstacleField, I
     public const int DefaultMaxCells = 48;
     private const int MaxQueuedPrewarmCells = 128;
 
-    private readonly Dictionary<long, List<CellEntry>> _catalog;
+    private readonly CompactStructureCatalog _catalog;
+    private readonly string[] _regionDirectories;
     private readonly Dictionary<string, Region> _regions;
     private readonly Dictionary<long, ObstacleIndex> _loaded = new();
     private readonly LinkedList<long> _lru = new();
@@ -49,8 +50,6 @@ public sealed class StructureObstacleField : IScaledDestructibleObstacleField, I
         public required string Directory { get; init; }
         public required Manifest Manifest { get; init; }
     }
-
-    private readonly record struct CellEntry(int X, int Y, string File);
 
     private sealed class Manifest
     {
@@ -215,7 +214,7 @@ public sealed class StructureObstacleField : IScaledDestructibleObstacleField, I
     }
 
     private StructureObstacleField(Dictionary<string, Region> regions, List<string> order,
-        Dictionary<long, List<CellEntry>> catalog, IGroundSurface ground,
+        string[] regionDirectories, CompactStructureCatalog catalog, IGroundSurface ground,
         Func<double, double, bool>? excluded, IStructureBuildingFilter? buildingFilter,
         IBuildingDamageReader? damageReader, int maxLoadedCells)
     {
@@ -226,6 +225,7 @@ public sealed class StructureObstacleField : IScaledDestructibleObstacleField, I
 
         _regions = regions;
         _regionOrder = order;
+        _regionDirectories = regionDirectories;
         _catalog = catalog;
         _ground = ground;
         _excluded = excluded;
@@ -271,7 +271,7 @@ public sealed class StructureObstacleField : IScaledDestructibleObstacleField, I
 
     public IReadOnlyList<string> Regions => _regionOrder;
 
-    public int CatalogCells => _catalog.Count;
+    public int CatalogCells => _catalog.KeyCount;
 
     public int LoadedCells => _loaded.Count;
 
@@ -404,27 +404,33 @@ public sealed class StructureObstacleField : IScaledDestructibleObstacleField, I
 
         // Ownership is per object since spec 0010 P7 follow-up: two regions may
         // list the same cell key with disjoint contents, so keep every file.
-        var entries = new List<KeyValuePair<long, CellEntry>>();
-        foreach (Region region in ordered)
+        var catalogBuilder = new CompactStructureCatalog.Builder(isBlock: false);
+        var regionDirectories = new string[ordered.Count];
+        var order = new List<string>(ordered.Count);
+        for (int regionIdx = 0; regionIdx < ordered.Count; regionIdx++)
         {
+            Region region = ordered[regionIdx];
+            regionDirectories[regionIdx] = region.Directory;
+            order.Add(region.Id);
             foreach (ManifestCell cell in region.Manifest.Cells)
             {
-                entries.Add(new KeyValuePair<long, CellEntry>(
+                catalogBuilder.Add(
                     Key(cell.X, cell.Y),
-                    new CellEntry(cell.X, cell.Y,
-                        Path.Combine(region.Directory, cell.File))));
+                    cell.X,
+                    cell.Y,
+                    (ushort)regionIdx,
+                    cell.File);
             }
+
+            // Free the parsed manifest cell/string heap objects immediately now that the
+            // catalog is packed into reference-free flat arrays.
+            region.Manifest.Cells.Clear();
+            region.Manifest.Cells.TrimExcess();
         }
 
-        Dictionary<long, List<CellEntry>> catalog = StructureBundleCatalog.Group(entries);
+        CompactStructureCatalog catalog = catalogBuilder.Build();
 
-        var order = new List<string>(ordered.Count);
-        foreach (Region region in ordered)
-        {
-            order.Add(region.Id);
-        }
-
-        return new StructureObstacleField(byId, order, catalog, ground, excluded, buildingFilter,
+        return new StructureObstacleField(byId, order, regionDirectories, catalog, ground, excluded, buildingFilter,
             damageReader, maxLoadedCells);
     }
 
@@ -747,7 +753,7 @@ public sealed class StructureObstacleField : IScaledDestructibleObstacleField, I
 
     private ObstacleIndex BuildCell(long key)
     {
-        if (!_catalog.TryGetValue(key, out List<CellEntry>? entries))
+        if (!_catalog.TryGetEntries(key, out ReadOnlySpan<CompactStructureCatalog.EntryRef> entries))
         {
             return ObstacleIndex.Empty;
         }
@@ -757,12 +763,16 @@ public sealed class StructureObstacleField : IScaledDestructibleObstacleField, I
         double originEast = cellX * CellSize;
         double originNorth = cellY * CellSize;
         var boxes = new List<ObstacleBox>();
-        foreach (CellEntry entry in entries)
+        for (int i = 0; i < entries.Length; i++)
         {
+            ref readonly CompactStructureCatalog.EntryRef entry = ref entries[i];
+            string filePath = Path.Combine(
+                _regionDirectories[entry.RegionIndex],
+                _catalog.ResolveRelativePath(in entry, isBlock: false));
             StructureCell.Data data;
             try
             {
-                data = StructureCell.Decode(File.ReadAllBytes(entry.File));
+                data = StructureCell.Decode(File.ReadAllBytes(filePath));
             }
             catch (Exception error) when (error is IOException or InvalidDataException
                 or UnauthorizedAccessException)

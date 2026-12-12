@@ -149,7 +149,27 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
         public void WriteBulk(int buffer, List<Instance> list)
         {
             int count = Math.Min(list.Count, Capacity);
-            if (count > 0)
+            if (count > 0 && count <= 512)
+            {
+                MultiMesh mm = Buffers[buffer];
+                if (_useCustomData)
+                {
+                    for (int i = 0; i < count; i++)
+                    {
+                        Instance inst = list[i];
+                        mm.SetInstanceTransform(i, inst.Transform);
+                        mm.SetInstanceCustomData(i, inst.Custom);
+                    }
+                }
+                else
+                {
+                    for (int i = 0; i < count; i++)
+                    {
+                        mm.SetInstanceTransform(i, list[i].Transform);
+                    }
+                }
+            }
+            else if (count > 0)
             {
                 float[] buf = _sharedBuffer;
                 if (_useCustomData)
@@ -1717,6 +1737,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
     private void StepNearUpload(NearJob job, long start)
     {
         int totalLayers = SpeciesCount * 2 + (_shadowBroadleaf is not null ? 2 : 0);
+        int bulkUploads = 0;
         while (job.UploadLayer < totalLayers)
         {
             ForestLayer layer;
@@ -1743,7 +1764,14 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
             BeginUpload(layer, buffer, job.East, job.North);
             layer.WriteBulk(buffer, list);
             job.UploadLayer++;
-            if (list.Count > 0 && Exceeded(start))
+            if (list.Count > 512)
+            {
+                bulkUploads++;
+            }
+
+            if (start != long.MaxValue
+                && job.UploadLayer < totalLayers
+                && (bulkUploads >= 1 || (list.Count > 0 && Exceeded(start))))
             {
                 return;
             }
@@ -1898,6 +1926,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
 
     private void StepMidUpload(MidJob job, long start)
     {
+        int bulkUploads = 0;
         while (job.UploadLayer < SpeciesCount)
         {
             ForestLayer layer = _midLayers[job.UploadLayer];
@@ -1906,7 +1935,14 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
             BeginUpload(layer, buffer, job.East, job.North);
             layer.WriteBulk(buffer, list);
             job.UploadLayer++;
-            if (list.Count > 0 && Exceeded(start))
+            if (list.Count > 512)
+            {
+                bulkUploads++;
+            }
+
+            if (start != long.MaxValue
+                && job.UploadLayer < SpeciesCount
+                && (bulkUploads >= 1 || (list.Count > 0 && Exceeded(start))))
             {
                 return;
             }

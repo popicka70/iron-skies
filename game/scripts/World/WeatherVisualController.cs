@@ -56,6 +56,13 @@ internal sealed class WeatherVisualController
     private float _lastCloudFogDensity = float.NaN;
     private float _smoothedLocalSunTrans = 1.0f;
     private float _lastAppliedSunModEnergy = float.NaN;
+    private double _lastAtmoUpdateSimTimeSec = double.NaN;
+    private float _lastAppliedLightning;
+    private bool _hasLastAppliedVol;
+    private VolumetricAtmosphereState _lastAppliedVol;
+    private GraphicsQualityPreset _lastVolQuality;
+    private float _lastEnvAmbientSky = float.NaN;
+    private Color _lastEnvFogColor;
 
     public WeatherVisualController(
         Godot.Environment environment,
@@ -113,6 +120,8 @@ internal sealed class WeatherVisualController
         _timeOfDayUtcHours = timeOfDayUtcHours;
         _dayOfYear = dayOfYear;
         _lastCelestialSimTime = double.NaN;
+        _lastAtmoUpdateSimTimeSec = double.NaN;
+        _hasLastAppliedVol = false;
         _hasLastCelestial = false;
         _hasAppliedOnce = false;
     }
@@ -302,15 +311,21 @@ internal sealed class WeatherVisualController
                 overcastWeight: atmo.OvercastFactor,
                 lightningFlash: atmo.LightningFlash);
 
+        bool lightningActive = atmo.LightningFlash > 0.001f || _lastAppliedLightning > 0.001f;
+        bool spatialTickDue = double.IsNaN(_lastAtmoUpdateSimTimeSec)
+            || Math.Abs(simTimeSec - _lastAtmoUpdateSimTimeSec) >= 0.20;
         bool atmoNeedsUpdate = force
             || !_hasAppliedOnce
-            || !visual.IsClearCalmBaseline
-            || !_wasClearBaseline
+            || (visual.IsClearCalmBaseline != _wasClearBaseline)
             || celestialTickDue
-            || qualityChanged;
+            || qualityChanged
+            || lightningActive
+            || (!visual.IsClearCalmBaseline && spatialTickDue);
 
         if (atmoNeedsUpdate)
         {
+            _lastAtmoUpdateSimTimeSec = simTimeSec;
+            _lastAppliedLightning = atmo.LightningFlash;
             _lastQualityPreset = currentPreset;
             SkyAtmosphereApplier.PublishCurrent(
                 atmo, sunDir, moonDir, moonIllum, (float)simTimeSec);
@@ -325,8 +340,22 @@ internal sealed class WeatherVisualController
                 }
             }
 
-            _environment.AmbientLightSkyContribution = atmo.AmbientSkyContribution;
-            _environment.FogLightColor = SkyAtmosphereApplier.ToColor(atmo.FogLightColor);
+            if (float.IsNaN(_lastEnvAmbientSky)
+                || MathF.Abs(atmo.AmbientSkyContribution - _lastEnvAmbientSky) > 1e-4f)
+            {
+                _lastEnvAmbientSky = atmo.AmbientSkyContribution;
+                _environment.AmbientLightSkyContribution = atmo.AmbientSkyContribution;
+            }
+
+            Color nextFogCol = SkyAtmosphereApplier.ToColor(atmo.FogLightColor);
+            if (!_hasLastAppliedVol
+                || MathF.Abs(nextFogCol.R - _lastEnvFogColor.R) > 1e-4f
+                || MathF.Abs(nextFogCol.G - _lastEnvFogColor.G) > 1e-4f
+                || MathF.Abs(nextFogCol.B - _lastEnvFogColor.B) > 1e-4f)
+            {
+                _lastEnvFogColor = nextFogCol;
+                _environment.FogLightColor = nextFogCol;
+            }
 
             SkyAtmosphereApplier.ApplyCelestialLights(
                 _sun, _moon, atmo, sunDir, moonDir,
@@ -346,8 +375,14 @@ internal sealed class WeatherVisualController
                 visual.PrecipitationIntensity,
                 qualityProfile.VolumetricFogEnabled,
                 qualityProfile.SdfgiEnabled);
-            GraphicsQualityApplier.ApplyVolumetricAndSdfgi(
-                _environment, in qualityProfile, in vol);
+            if (force || !_hasLastAppliedVol || _lastVolQuality != currentPreset || _lastAppliedVol != vol)
+            {
+                _hasLastAppliedVol = true;
+                _lastVolQuality = currentPreset;
+                _lastAppliedVol = vol;
+                GraphicsQualityApplier.ApplyVolumetricAndSdfgi(
+                    _environment, in qualityProfile, in vol);
+            }
 
             Vector3 activeLightDir = atmo.SunElevationDegrees < 0.0f && _moon is { Visible: true }
                 ? _moon.GlobalTransform.Basis.Z.Normalized()

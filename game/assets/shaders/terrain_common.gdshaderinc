@@ -293,24 +293,28 @@ vec4 sample_canopy_grad(vec2 pos, vec2 dpx, vec2 dpy) {
 // normal is rotated back to world XZ via transpose(ROT_MID).
 void sample_ground_detail_slice(
     int slice, vec2 uv_n, vec2 dx_n, vec2 dy_n, vec2 uv_m, vec2 dx_m, vec2 dy_m,
-    float near_w, float mid_w, out vec4 det_out, out vec2 pert_xz_out
+    float near_w, float mid_w, bool sample_normals, out vec4 det_out, out vec2 pert_xz_out
 ) {
     float layer = float(slice);
     vec4 det_m = vec4(0.5, 0.5, 0.5, 0.86);
     vec2 pert_m = vec2(0.0);
     if (mid_w > 0.01) {
         det_m = textureGrad(ground_detail_albedo_arr, vec3(uv_m, layer), dx_m, dy_m);
-        vec2 tm = textureGrad(ground_detail_normal_arr, vec3(uv_m, layer), dx_m, dy_m).rg * 2.0 - 1.0;
-        pert_m = vec2(0.8 * tm.x + 0.6 * tm.y, -0.6 * tm.x + 0.8 * tm.y);
+        if (sample_normals) {
+            vec2 tm = textureGrad(ground_detail_normal_arr, vec3(uv_m, layer), dx_m, dy_m).rg * 2.0 - 1.0;
+            pert_m = vec2(0.8 * tm.x + 0.6 * tm.y, -0.6 * tm.x + 0.8 * tm.y);
+        }
     }
     if (near_w > 0.01) {
         vec4 det_n = textureGrad(ground_detail_albedo_arr, vec3(uv_n, layer), dx_n, dy_n);
-        vec2 tn = textureGrad(ground_detail_normal_arr, vec3(uv_n, layer), dx_n, dy_n).rg * 2.0 - 1.0;
+        vec2 tn = sample_normals
+            ? (textureGrad(ground_detail_normal_arr, vec3(uv_n, layer), dx_n, dy_n).rg * 2.0 - 1.0)
+            : vec2(0.0);
         if (mid_w > 0.01) {
             vec3 rgb_c = vec3(0.5) + (det_m.rgb - vec3(0.5)) * 0.62 + (det_n.rgb - vec3(0.5)) * 0.78;
             float r_c = mix(det_m.a, det_n.a, 0.55);
             det_out = mix(det_m, vec4(rgb_c, r_c), near_w);
-            pert_xz_out = mix(pert_m, pert_m * 0.55 + tn * 0.85, near_w);
+            pert_xz_out = sample_normals ? mix(pert_m, pert_m * 0.55 + tn * 0.85, near_w) : vec2(0.0);
         } else {
             det_out = det_n;
             pert_xz_out = tn;
@@ -323,14 +327,14 @@ void sample_ground_detail_slice(
 
 #ifdef TERRAIN_ROCK_SURFACE
 // Combined world-space triplanar detail + Whiteout normal perturbation per scale
-// (shares axis UV/gradient registers and skips negligible axes < 0.02).
+// (shares axis UV/gradient registers and skips negligible axes < 0.08).
 void sample_triplanar_rock(
     sampler2D det_tex, sampler2D nrm_tex, vec3 pos, vec3 dpx, vec3 dpy, vec3 w,
     vec3 n_base, float scale, out vec4 det_out, out vec3 pert_out
 ) {
     det_out = vec4(0.0);
     pert_out = vec3(0.0);
-    if (w.x > 0.02) {
+    if (w.x > 0.08) {
         vec2 uvx = pos.zy * scale;
         vec2 dux = dpx.zy * scale;
         vec2 dvx = dpy.zy * scale;
@@ -338,7 +342,7 @@ void sample_triplanar_rock(
         vec2 t = textureGrad(nrm_tex, uvx, dux, dvx).rg * 2.0 - 1.0;
         pert_out += vec3(0.0, t.y, t.x * (n_base.x >= 0.0 ? 1.0 : -1.0)) * w.x;
     }
-    if (w.y > 0.02) {
+    if (w.y > 0.08) {
         vec2 uvy = pos.xz * scale;
         vec2 duy = dpx.xz * scale;
         vec2 dvy = dpy.xz * scale;
@@ -346,7 +350,7 @@ void sample_triplanar_rock(
         vec2 t = textureGrad(nrm_tex, uvy, duy, dvy).rg * 2.0 - 1.0;
         pert_out += vec3(t.x, 0.0, t.y) * w.y;
     }
-    if (w.z > 0.02) {
+    if (w.z > 0.08) {
         vec2 uvz = pos.xy * scale;
         vec2 duz = dpx.xy * scale;
         vec2 dvz = dpy.xy * scale;
@@ -360,15 +364,15 @@ vec3 sample_triplanar_normal_pert(
     sampler2D tex, vec3 pos, vec3 dpx, vec3 dpy, vec3 w, vec3 n_base, float scale
 ) {
     vec3 pert = vec3(0.0);
-    if (w.x > 0.02) {
+    if (w.x > 0.08) {
         vec2 t = textureGrad(tex, pos.zy * scale, dpx.zy * scale, dpy.zy * scale).rg * 2.0 - 1.0;
         pert += vec3(0.0, t.y, t.x * (n_base.x >= 0.0 ? 1.0 : -1.0)) * w.x;
     }
-    if (w.y > 0.02) {
+    if (w.y > 0.08) {
         vec2 t = textureGrad(tex, pos.xz * scale, dpx.xz * scale, dpy.xz * scale).rg * 2.0 - 1.0;
         pert += vec3(t.x, 0.0, t.y) * w.y;
     }
-    if (w.z > 0.02) {
+    if (w.z > 0.08) {
         vec2 t = textureGrad(tex, pos.xy * scale, dpx.xy * scale, dpy.xy * scale).rg * 2.0 - 1.0;
         pert += vec3(t.x * (n_base.z >= 0.0 ? 1.0 : -1.0), t.y, 0.0) * w.z;
     }
@@ -724,13 +728,13 @@ void fragment() {
     // European summer biome micro-detail atlas (Approach A):
     // Two world-locked octaves (32 m near + 136.5 m mid rotated 36.87 deg) routed across
     // 8 seamless photographic biome swatches using existing inputs. Strictly zero texture
-    // taps beyond 3.5 km, on open water (> 0.95), or inside fully resolved forest crowns.
+    // taps beyond 2.8 km, on open water (> 0.95), under thick canopy (> 0.90), or inside resolved crowns.
     float gd_roughness = 0.90;
     float gd_rough_w = 0.0;
-    if (ground_detail_enabled > 0.5 && crown_grain < 0.99 && water < 0.95) {
+    if (ground_detail_enabled > 0.5 && crown_grain < 0.99 && water < 0.95 && canopy_edge <= 0.90) {
         vec3 gd_to_cam = world_pos - CAMERA_POSITION_WORLD;
         float gd_cam_dist2 = dot(gd_to_cam, gd_to_cam);
-        if (gd_cam_dist2 < 12250000.0) {
+        if (gd_cam_dist2 < 7840000.0) {
             float gd_cam_dist = sqrt(gd_cam_dist2);
             // Use the minor axis footprint since filter_linear_mipmap_anisotropic resolves
             // detail cleanly across grazing angles without premature mid-ground fadeout.
@@ -738,7 +742,7 @@ void fragment() {
             float near_w = (1.0 - smoothstep(0.18, 3.6, gd_fp2))
                 * (1.0 - smoothstep(650.0, 1650.0, gd_cam_dist));
             float mid_w = (1.0 - smoothstep(6.0, 64.0, gd_fp2))
-                * (1.0 - smoothstep(2100.0, 3500.0, gd_cam_dist));
+                * (1.0 - smoothstep(1600.0, 2800.0, gd_cam_dist));
             float oct_fade = max(near_w, mid_w);
             if (oct_fade > 0.005) {
                 vec3 gd_nw = normalize(world_normal);
@@ -824,17 +828,17 @@ void fragment() {
                 vec2 dx_m = (GD_ROT_MID * dx) * GD_S_MID;
                 vec2 dy_m = (GD_ROT_MID * dy) * GD_S_MID;
 
+                bool gd_normals = gd_cam_dist < 1800.0;
                 vec4 det_val;
                 vec2 pert_xz;
                 sample_ground_detail_slice(idx0, uv_n, dx_n, dy_n, uv_m, dx_m, dy_m,
-                    near_w, mid_w, det_val, pert_xz);
-                if (blend1 > 0.005) {
+                    near_w, mid_w, gd_normals, det_val, pert_xz);
+                if (blend1 > 0.08 && gd_cam_dist < 1800.0) {
                     vec4 det_b;
                     vec2 pert_b;
                     sample_ground_detail_slice(idx1, uv_n, dx_n, dy_n, uv_m, dx_m, dy_m,
-                        near_w, mid_w, det_b, pert_b);
+                        near_w, mid_w, false, det_b, pert_b);
                     det_val = mix(det_val, det_b, blend1);
-                    pert_xz = mix(pert_xz, pert_b, blend1);
                 }
 
                 // Attenuate cleanly on snowfields, winter snow cover, water edges, night,
@@ -965,8 +969,9 @@ void fragment() {
         vec3 rock_pos = vec3(rock_xz.x, elev_m, rock_xz.y);
         vec3 rpx = dFdx(rock_pos);
         vec3 rpy = dFdy(rock_pos);
-        // Fast scalar early-out for gentle lowlands (< 12.8 deg slope and < 1,200 m MSL) or water.
-        if (water < 0.5 && (slope_cos < 0.975 || elev_m > 1200.0)) {
+        // Fast scalar early-out for gentle lowlands (< 12.8 deg slope and < 1,200 m MSL),
+        // dense forested non-cliff slopes, or water.
+        if (water < 0.5 && !(canopy_edge > 0.96 && slope_cos > 0.75) && (slope_cos < 0.975 || elev_m > 1200.0)) {
             float sin_slope = sqrt(max(0.0, 1.0 - slope_cos * slope_cos));
             float cam_dist = length(world_pos - CAMERA_POSITION_WORLD);
 
@@ -1072,6 +1077,8 @@ void fragment() {
                 float near_fade = (1.0 - smoothstep(2.0, 13.0, rock_fp))
                     * (1.0 - smoothstep(5000.0, 13000.0, cam_dist));
                 vec3 tri_w = pow(max(abs(n_w) - 0.18, vec3(0.0)), vec3(4.0));
+                tri_w /= max(tri_w.x + tri_w.y + tri_w.z, 0.0001);
+                tri_w *= step(vec3(0.08), tri_w);
                 tri_w /= max(tri_w.x + tri_w.y + tri_w.z, 0.0001);
 
                 // Dipping, folded geological strata (tilted ~15 deg + 130 m tectonic fold so beds

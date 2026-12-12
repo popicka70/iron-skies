@@ -60,6 +60,20 @@ public static class SkyAtmosphereApplier
     private static float _lastAuroraMoonGlare = float.NaN;
     private static float _lastAuroraTime = float.NaN;
 
+    // Dirty-checked sky material cache so steady daytime frames never trigger a Sky cubemap re-bake.
+    private static ProceduralSkyMaterial? _lastProceduralSky;
+    private static Color _lastProcTop;
+    private static Color _lastProcHorizon;
+    private static Color _lastProcGroundBottom;
+
+    private static ShaderMaterial? _lastSkyMaterial;
+    private static SkyAtmosphereState _lastSkyState;
+    private static bool _lastSkyGlobe;
+    private static Vector3 _lastSunDir;
+    private static Vector3 _lastMoonDir;
+    private static float _lastMoonIllum = float.NaN;
+    private static float _lastSkyTimeSec = float.NaN;
+
     public static Color ToColor(Rgb c, float a = 1.0f) => new(c.R, c.G, c.B, a);
 
     public static bool UsesProceduralMiddaySky(SkyAtmosphereState state) =>
@@ -111,14 +125,33 @@ public static class SkyAtmosphereApplier
             {
                 Color skyTop = ToColor(state.SkyTopColor);
                 Color skyHorizon = ToColor(state.SkyHorizonColor);
-                proc.SkyTopColor = skyTop;
-                proc.SkyHorizonColor = skyHorizon;
-                proc.GroundBottomColor = globe ? skyHorizon : ToColor(state.GroundBottomColor);
-                proc.GroundHorizonColor = skyHorizon;
+                Color groundBottom = globe ? skyHorizon : ToColor(state.GroundBottomColor);
+                if (!ReferenceEquals(_lastProceduralSky, proc)
+                    || !RgbApprox(_lastProcTop, skyTop)
+                    || !RgbApprox(_lastProcHorizon, skyHorizon)
+                    || !RgbApprox(_lastProcGroundBottom, groundBottom))
+                {
+                    proc.SkyTopColor = skyTop;
+                    proc.SkyHorizonColor = skyHorizon;
+                    proc.GroundBottomColor = groundBottom;
+                    proc.GroundHorizonColor = skyHorizon;
+                    _lastProceduralSky = proc;
+                    _lastProcTop = skyTop;
+                    _lastProcHorizon = skyHorizon;
+                    _lastProcGroundBottom = groundBottom;
+                }
                 return proc;
             }
 
-            return CreateSkyMaterial(state, globe);
+            Material created = CreateSkyMaterial(state, globe);
+            if (created is ProceduralSkyMaterial createdProc)
+            {
+                _lastProceduralSky = createdProc;
+                _lastProcTop = createdProc.SkyTopColor;
+                _lastProcHorizon = createdProc.SkyHorizonColor;
+                _lastProcGroundBottom = createdProc.GroundBottomColor;
+            }
+            return created;
         }
 
         if (existing is ShaderMaterial shaderMat)
@@ -130,45 +163,109 @@ public static class SkyAtmosphereApplier
         return CreateSkyMaterial(state, globe);
     }
 
+    private static bool RgbApprox(Rgb a, Rgb b) =>
+        System.Math.Abs(a.R - b.R) < 1e-4f
+        && System.Math.Abs(a.G - b.G) < 1e-4f
+        && System.Math.Abs(a.B - b.B) < 1e-4f;
+
+    private static bool RgbApprox(Color a, Color b) =>
+        System.Math.Abs(a.R - b.R) < 1e-4f
+        && System.Math.Abs(a.G - b.G) < 1e-4f
+        && System.Math.Abs(a.B - b.B) < 1e-4f;
+
     private static void ApplyShaderParameters(
         ShaderMaterial mat,
         SkyAtmosphereState state,
         bool globe)
     {
-        Color skyTop = ToColor(state.SkyTopColor);
-        Color skyHorizon = ToColor(state.SkyHorizonColor);
-        Color groundBottom = globe ? skyHorizon : ToColor(state.GroundBottomColor);
-        // Match the sky horizon colour at EYEDIR.y = 0 in both flat and globe modes so the
-        // curved-Earth horizon dip (-0.3..-3 deg) never exposes a grey ground-hemisphere skirt
-        // or darkens FogAerialPerspective along grazing sea rays.
-        Color groundHorizon = skyHorizon;
-
-        mat.SetShaderParameter(ParamSkyTopColor, skyTop);
-        mat.SetShaderParameter(ParamSkyHorizonColor, skyHorizon);
-        mat.SetShaderParameter(ParamSkySolarHorizonColor, ToColor(state.SkySolarHorizonColor));
-        mat.SetShaderParameter(ParamSkyAntiSolarHorizonColor, ToColor(state.SkyAntiSolarHorizonColor));
-        mat.SetShaderParameter(ParamSkyCurve, 0.15f);
-        mat.SetShaderParameter(ParamGroundBottomColor, groundBottom);
-        mat.SetShaderParameter(ParamGroundHorizonColor, groundHorizon);
-        mat.SetShaderParameter(ParamGroundCurve, 0.02f);
-        mat.SetShaderParameter(ParamSunDiscColor, ToColor(state.SunDiscColor));
-        mat.SetShaderParameter(ParamSunAngleMax, Mathf.DegToRad(30.0f));
-        mat.SetShaderParameter(ParamSunCurve, 0.12f);
-        mat.SetShaderParameter(ParamLowSunWeight, state.LowSunFactor);
-        mat.SetShaderParameter(ParamNightWeight, state.NightFactor);
-        mat.SetShaderParameter(ParamOvercastWeight, state.OvercastFactor);
-        mat.SetShaderParameter(ParamLightningFlash, state.LightningFlash);
-
+        bool fullInit = !ReferenceEquals(_lastSkyMaterial, mat) || _lastSkyGlobe != globe;
         (float sx, float sy, float sz) = SkyAtmosphereModel.CurrentSunDirection;
         (float mx, float my, float mz) = SkyAtmosphereModel.CurrentMoonDirection;
-        mat.SetShaderParameter(ParamSunDir, new Vector3(sx, sy, sz));
-        mat.SetShaderParameter(ParamMoonDir, new Vector3(mx, my, mz));
-        mat.SetShaderParameter(ParamMoonAngularRadius, 0.011f);
-        mat.SetShaderParameter(ParamMoonIllumination, SkyAtmosphereModel.CurrentMoonIllumination);
-        mat.SetShaderParameter(ParamMoonDiscColor, DefaultMoonDiscColor);
-        mat.SetShaderParameter(ParamTimeSec, SkyAtmosphereModel.CurrentSimTimeSec);
+        Vector3 sunDir = new(sx, sy, sz);
+        Vector3 moonDir = new(mx, my, mz);
+        float moonIllum = SkyAtmosphereModel.CurrentMoonIllumination;
         AuroraSkyModel.AuroraSkyParams aurora = AuroraSkyModel.Current;
-        ApplyAuroraParameters(mat, in aurora, force: !ReferenceEquals(_lastAuroraMaterial, mat));
+
+        if (fullInit)
+        {
+            mat.SetShaderParameter(ParamSkyCurve, 0.15f);
+            mat.SetShaderParameter(ParamGroundCurve, 0.02f);
+            mat.SetShaderParameter(ParamSunAngleMax, Mathf.DegToRad(30.0f));
+            mat.SetShaderParameter(ParamSunCurve, 0.12f);
+            mat.SetShaderParameter(ParamMoonAngularRadius, 0.011f);
+            mat.SetShaderParameter(ParamMoonDiscColor, DefaultMoonDiscColor);
+        }
+
+        if (fullInit || !RgbApprox(_lastSkyState.SkyTopColor, state.SkyTopColor))
+            mat.SetShaderParameter(ParamSkyTopColor, ToColor(state.SkyTopColor));
+
+        if (fullInit || !RgbApprox(_lastSkyState.SkyHorizonColor, state.SkyHorizonColor))
+        {
+            Color skyHorizon = ToColor(state.SkyHorizonColor);
+            mat.SetShaderParameter(ParamSkyHorizonColor, skyHorizon);
+            mat.SetShaderParameter(ParamGroundHorizonColor, skyHorizon);
+            if (globe)
+                mat.SetShaderParameter(ParamGroundBottomColor, skyHorizon);
+        }
+
+        if (fullInit || !RgbApprox(_lastSkyState.SkySolarHorizonColor, state.SkySolarHorizonColor))
+            mat.SetShaderParameter(ParamSkySolarHorizonColor, ToColor(state.SkySolarHorizonColor));
+
+        if (fullInit || !RgbApprox(_lastSkyState.SkyAntiSolarHorizonColor, state.SkyAntiSolarHorizonColor))
+            mat.SetShaderParameter(ParamSkyAntiSolarHorizonColor, ToColor(state.SkyAntiSolarHorizonColor));
+
+        if (!globe && (fullInit || !RgbApprox(_lastSkyState.GroundBottomColor, state.GroundBottomColor)))
+            mat.SetShaderParameter(ParamGroundBottomColor, ToColor(state.GroundBottomColor));
+
+        if (fullInit || !RgbApprox(_lastSkyState.SunDiscColor, state.SunDiscColor))
+            mat.SetShaderParameter(ParamSunDiscColor, ToColor(state.SunDiscColor));
+
+        if (fullInit || System.Math.Abs(_lastSkyState.LowSunFactor - state.LowSunFactor) > 1e-4f)
+            mat.SetShaderParameter(ParamLowSunWeight, state.LowSunFactor);
+
+        if (fullInit || System.Math.Abs(_lastSkyState.NightFactor - state.NightFactor) > 1e-4f)
+            mat.SetShaderParameter(ParamNightWeight, state.NightFactor);
+
+        if (fullInit || System.Math.Abs(_lastSkyState.OvercastFactor - state.OvercastFactor) > 1e-4f)
+            mat.SetShaderParameter(ParamOvercastWeight, state.OvercastFactor);
+
+        if (fullInit || System.Math.Abs(_lastSkyState.LightningFlash - state.LightningFlash) > 1e-4f)
+            mat.SetShaderParameter(ParamLightningFlash, state.LightningFlash);
+
+        if (fullInit || (_lastSunDir - sunDir).LengthSquared() > 1e-7f)
+            mat.SetShaderParameter(ParamSunDir, sunDir);
+
+        if (fullInit || (_lastMoonDir - moonDir).LengthSquared() > 1e-7f)
+            mat.SetShaderParameter(ParamMoonDir, moonDir);
+
+        if (fullInit || System.Math.Abs(_lastMoonIllum - moonIllum) > 1e-4f)
+            mat.SetShaderParameter(ParamMoonIllumination, moonIllum);
+
+        // Star twinkle is the only consumer of time_sec in sky_atmosphere.gdshader; during
+        // daytime, skipping ParamTimeSec prevents per-frame Forward+ sky cubemap re-bakes.
+        if (state.NightFactor > 0.005f || aurora.Active)
+        {
+            float simTime = SkyAtmosphereModel.CurrentSimTimeSec;
+            if (fullInit || float.IsNaN(_lastSkyTimeSec) || System.Math.Abs(simTime - _lastSkyTimeSec) >= 0.05f)
+            {
+                mat.SetShaderParameter(ParamTimeSec, simTime);
+                _lastSkyTimeSec = simTime;
+            }
+        }
+        else if (fullInit)
+        {
+            mat.SetShaderParameter(ParamTimeSec, 0.0f);
+            _lastSkyTimeSec = 0.0f;
+        }
+
+        ApplyAuroraParameters(mat, in aurora, force: fullInit || !ReferenceEquals(_lastAuroraMaterial, mat));
+
+        _lastSkyMaterial = mat;
+        _lastSkyState = state;
+        _lastSkyGlobe = globe;
+        _lastSunDir = sunDir;
+        _lastMoonDir = moonDir;
+        _lastMoonIllum = moonIllum;
     }
 
     /// <summary>
@@ -276,6 +373,10 @@ public static class SkyAtmosphereApplier
         _lastAuroraOval = float.NaN;
         _lastAuroraMoonGlare = float.NaN;
         _lastAuroraTime = float.NaN;
+        _lastProceduralSky = null;
+        _lastSkyMaterial = null;
+        _lastMoonIllum = float.NaN;
+        _lastSkyTimeSec = float.NaN;
     }
 
     /// <summary>
