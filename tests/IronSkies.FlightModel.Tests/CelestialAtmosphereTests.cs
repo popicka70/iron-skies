@@ -176,7 +176,7 @@ public sealed class CelestialAtmosphereTests
         Assert.False(med.SdfgiEnabled);
 
         Assert.True(high.VolumetricFogEnabled);
-        Assert.True(high.SdfgiEnabled);
+        Assert.False(high.SdfgiEnabled);
         Assert.True(ultra.VolumetricFogEnabled);
         Assert.True(ultra.SdfgiEnabled);
         Assert.True(ultra.SdfgiCascades >= high.SdfgiCascades);

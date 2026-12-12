@@ -8,14 +8,14 @@ namespace IronSkies.Game.World;
 /// The floating-origin anchor for render-space coordinates (ADR-0006).
 ///
 /// The simulation stays in absolute double ENU metres. The renderer only ever sees
-/// <c>absolute - origin</c>, snapped to a 4 km cell, so float32 coordinates stay
-/// within a couple of kilometres of zero across the 4,000 km theatre. Static world
-/// nodes live under one shifted parent; dynamic visuals subtract the origin each
+/// <c>absolute - origin</c>, snapped to a 16 km cell, so float32 coordinates stay
+/// within 8 km of zero (sub-millimetre precision) across the 4,000 km theatre. Static
+/// world nodes live under one shifted parent; dynamic visuals subtract the origin each
 /// frame. The origin is a pure data object: changing it never rebuilds geometry.
 /// </summary>
 public sealed class RenderOrigin
 {
-    public const double CellSizeMeters = 4000.0;
+    public const double CellSizeMeters = 16000.0;
     public const double PrecisionBudgetMeters = 0.01;
 
     /// <summary>Origin cell in absolute ENU metres (east, north).</summary>
@@ -25,7 +25,7 @@ public sealed class RenderOrigin
     internal long Epoch { get; set; }
 
     /// <summary>
-    /// Snaps the origin to the 4 km cell containing the given absolute position.
+    /// Snaps the origin to the 16 km cell containing the given absolute position.
     /// Returns true when the cell changed (the caller must rebase static nodes and
     /// refresh the terrain shader rects).
     /// </summary>
