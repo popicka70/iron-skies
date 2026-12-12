@@ -47,6 +47,7 @@ if not _GEN_MAPS_MODE:
         tube_from_points,
     )
     from build_spitfire_cockpit import bake_contact_ao  # noqa: E402
+    from gunsight_geometry import arched_combiner, corner_ear  # noqa: E402
     from cockpit_card_audit import (  # noqa: E402
         CardRegistry,
         audit_cards,
@@ -1258,8 +1259,9 @@ def build_tub(c: SpitfireMk14ShowcaseCockpit, ext: dict) -> dict:
         for z in zs:
             ox = fuselage_outer_x(y, max(-0.20, min(0.640, z)), fuse_bvh)
             if y < -0.71 or (y > 0.79 and z < 0.56) or z < 0.025:
-                # Forward/aft closed decks & lower belly hug 3.8 mm inside exterior skin (<=5 mm limit, 0 pokes)
-                wx = max(0.06, ox - 0.0038)
+                # Forward/aft closed decks & lower belly hug the exterior skin: 1.0 mm inset
+                # + 3.5 mm inward skin gauge keeps the inner face 4.5 mm in (<= 5 mm limit)
+                wx = max(0.06, ox - 0.0010)
             else:
                 wx = max(0.06, min(0.355, ox - 0.014))
             if z >= 0.560 and not (HOOD_REAR_Y <= y <= HOOD_BOW_Y):
@@ -1272,20 +1274,38 @@ def build_tub(c: SpitfireMk14ShowcaseCockpit, ext: dict) -> dict:
             sb.append((wx, y, z))
         port = [(-x, yy, z) for x, yy, z in reversed(sb[1:])]
         tub_rings.append(port + sb)
-    c.skin("Rolled side skin", tub_rings, "paint", thickness=0.004, smooth=False, offset=-1.0)
+    c.skin("Rolled side skin", tub_rings, "paint", thickness=0.0035, smooth=False, offset=-1.0)
 
-    # Solid Interior Green sill coaming capping sidewall cleanly out to the canopy slide track
-    # (prevents any sky-reflecting slope or open-sidewall illusion below the sill rails)
+    def lip_under(side: int, y: float) -> tuple[float, float]:
+        """Seat for the coaming's outer edge just under the fuselage cockpit-opening lip.
+
+        Scans outboard from the intrusion box edge (|x| 0.356) for the first exterior skin
+        surface at sill height and returns (|x|, z) 1.5 mm outboard of the lip edge and
+        2.2 mm under it, so the edge seals against the skin (<= 5 mm skin gate).
+        """
+        for k in range(100):
+            x = 0.356 + 0.001 * k
+            hit, _, _, _ = fuse_bvh.ray_cast(Vector((side * (x + 0.0015), y, 1.4)), Vector((0.0, 0.0, -1.0)), 1.6)
+            if hit is not None and abs(hit.z - SILL_Z_BASE) <= 0.02:
+                return x + 0.0015, hit.z - 0.0022
+        return fuselage_outer_x(y, SILL_Z_BASE - 0.004, fuse_bvh) - 0.002, SILL_Z_BASE - 0.004
+
+    # Solid Interior Green sill coaming slab capping the sidewall from the tub wall top
+    # (inside the cockpit volume) out to the fuselage cockpit-opening lip, so the gap between
+    # tub and skin is sealed against the skin itself (no open-sidewall illusion below the
+    # sill rails, no edge stopping short under the sliding hood glass).
     coam_ys = [HOOD_REAR_Y + i * (HOOD_BOW_Y - HOOD_REAR_Y) / 24 for i in range(25)]
     for s in (-1, 1):
-        coam_in, coam_out = [], []
+        verts = []
         for cy in coam_ys:
-            wx_top = wall_x(cy, 0.622, inset=0.014) - 0.004
-            sx = min(sill_x(cy) - 0.003, fuselage_outer_x(cy, SILL_Z_BASE - 0.006, fuse_bvh) - 0.008)
-            coam_in.append((s * wx_top, cy, 0.618))
-            coam_out.append((s * sx, cy, SILL_Z_BASE - 0.002))
-        c.skin("Cockpit sill coaming", [coam_in, coam_out] if s > 0 else [coam_out, coam_in],
-               "frame", thickness=0.003, smooth=False, offset=1.0)
+            wx_in = min(0.3545, wall_x(cy, 0.622, inset=0.014) + 0.0005)
+            lx, lz = lip_under(s, cy)
+            verts += [(s * wx_in, cy, 0.623), (s * lx, cy, lz), (s * lx, cy, lz - 0.0016), (s * wx_in, cy, 0.618)]
+        n_st = len(coam_ys)
+        faces = [(4 * i + k, 4 * (i + 1) + k, 4 * (i + 1) + (k + 1) % 4, 4 * i + (k + 1) % 4)
+                 for i in range(n_st - 1) for k in range(4)]
+        faces += [(0, 1, 2, 3), tuple(4 * (n_st - 1) + k for k in (3, 2, 1, 0))]
+        c.mesh("Cockpit sill coaming", verts, faces, "frame", smooth=False)
 
     def cut_inset(y: float, cut_y: float) -> float:
         """3.8 mm skin inset, tapered to 0.3 mm over the last 0.10 m before a fuselage cut.
@@ -2052,26 +2072,45 @@ def build_panel_and_sight(c: SpitfireMk14ShowcaseCockpit, ext: dict, hull: dict)
         (.036, .512, .646), (.056, .544, .644), (.068, .576, .644),
     ], .0030, "rubber", 2)
 
-    # Single crisp collimated ReflectorPane held ONLY by short slim dark lower side glass clips
-    # ReflectorPane center = (0.0, 0.486, 0.720) -> 0.00 mm lateral & 0.00 mm vertical error!
-    refl_corners = [
-        (-.052, .462, .684), (.052, .462, .684),
-        (.052, .510, .756), (-.052, .510, .756),
-    ]
-    c.pane("ReflectorPane", refl_corners)
-    rn = (Vector(refl_corners[1]) - Vector(refl_corners[0])).cross(
-        Vector(refl_corners[3]) - Vector(refl_corners[0])).normalized()
-    if rn.y > 0:
-        rn = -rn
-    refl_back = [tuple(Vector(p) - rn * 0.0040) for p in refl_corners]
-    c.mesh("Reflector glass edge", [*refl_corners, *refl_back],
-           [(1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], "refl_edge", smooth=False)
+    # Tall G.G.S. Mk IID combiner glass: flared sides (98 -> 104 mm) under a gently arched,
+    # radiused crown, leaning 33.7 deg forward like the old pane. Its vertex mean (the gate's
+    # reticle-glass centre) sits exactly on the eye line z = 0.720, x = 0; the bottom edge
+    # stands 5 mm proud of the drum and collimator so the glass never cuts the sight head.
+    lean_s, lean_c = .5547, .8321  # sin/cos of the forward lean (dy/dz = 0.667)
+    outline = arched_combiner(.049, .052, .086, .012)
+    mean_s = sum(sv for _, sv in outline) / len(outline)
+    z0 = .720 - mean_s * lean_c
+    y0 = .486 + (z0 - .720) * (lean_s / lean_c)
 
+    def on_glass(u: float, sv: float, w: float = 0.0):
+        return (u, y0 + sv * lean_s - w * lean_c, z0 + sv * lean_c + w * lean_s)
+
+    refl_pts = [on_glass(u, sv) for u, sv in outline]
+    s_lo, s_hi = min(sv for _, sv in outline), max(sv for _, sv in outline)
+    refl = c.card("ReflectorPane", refl_pts, [tuple(range(len(refl_pts)))], "glass", facing="any", kind="pane")
+    set_card_uvs(refl, lambda vi: ((outline[vi][0] + .052) / .104, (outline[vi][1] - s_lo) / (s_hi - s_lo)))
+    c.live.append(refl)
+    # Bevelled 4 mm glass edge round the sides and crown (the foot is hidden in the head)
+    rim = list(range(len(outline) // 2 - 1, len(outline))) + [0]  # bottom-right corner .. bottom-left
+    edge_v = [on_glass(*outline[i]) for i in rim] + [on_glass(*outline[i], w=-.0040) for i in rim]
+    n_rim = len(rim)
+    c.mesh("Reflector glass edge", edge_v,
+           [(k, k + 1, n_rim + k + 1, n_rim + k) for k in range(n_rim - 1)], "refl_edge", smooth=False)
+
+    # Slim dark side prongs gripping only the lower third of each glass edge, each on a
+    # bent arm back into the knurled range ring
+    g_bl, g_br, g_tl = on_glass(-.049, 0.0), on_glass(.049, 0.0), on_glass(-.049, .086)
     for s in (-1, 1):
-        xx = s * .054
-        c.strip("G.G.S. glass clip", (xx, .461, .682), (xx, .480, .710), .0052, .0072, "black")
-        c.box("G.G.S. clip foot", (xx - s * .006, .468, .676), (.014, .020, .014), "black", .002)
-        c.disk("G.G.S. clamp screw", (xx + s * .0035, .470, .696), .0032, .0035, "steel", 10, (1, 0, 0))
+        prong_v, prong_f = corner_ear(g_bl, g_br, g_tl, s, .0040, overlap=.0025, outboard=.0045,
+                                      top_in=.029, top_out=.033, below=.010, front=.0020, back=.0020)
+        # matte crinkle-black enamel like the sight casting (glossy bakelite flared white
+        # under the cockpit sky-bounce light on these pilot-facing faces)
+        c.bevel(c.mesh("G.G.S. glass prong", prong_v, prong_f, "enamel"), .0008)
+        foot = [sum(prong_v[k][i] for k in (0, 1, 4, 5)) / 4 for i in range(3)]
+        c.strip("G.G.S. prong arm", (foot[0], foot[1] + .001, foot[2] + .001), (s * .036, .4835, .668),
+                .005, .006, "enamel")
+        out_c = [sum(prong_v[k][i] for k in (4, 5, 6, 7)) / 4 for i in range(3)]
+        c.disk("G.G.S. clamp screw", (out_c[0] + s * .001, out_c[1], out_c[2]), .0022, .002, "steel", 10, (1, 0, 0))
 
 
 # ---------------------------------------------------------------------------

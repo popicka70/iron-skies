@@ -2,7 +2,7 @@
 
 **Status:** active (26/26 fleet hero cockpits + fleet cockpit life & FX + Waves 1–3 IL-2 realism polish complete; `26/26` card audit 0 problems)
 
-**Updated:** 2026-12-11
+**Updated:** 2026-12-12
 
 **Area:** aircraft art, rendering, tools
 
@@ -940,7 +940,12 @@ come from the sun, and the dials do not emit light.
    closed on 2026-12-04, but since its exterior rebuild its gate reports 11
    defects on `main` (`HoodPane` 1,157 mm off the exterior canopy, the eye
    outside the hood volume, 9 skin penetrations). Re-check its cockpit fit
-   against the rebuilt exterior and hood node. The P-51D is
+   against the rebuilt exterior and hood node: its `cockpit_geometry.toml` still omits
+   `CanopyHoodGlass` from `canopy_objects`/`hull_objects` (the P-51D's stale config had the
+   same gap until 2026-12-10), so parts under the sliding hood (hood runner shoes, upper sill
+   longeron, the sill coaming faces) are scored as if open to the sky; and a full-vertex run of
+   the skin rule finds the side skin's forward keel row ~430 mm off the hull (the gate samples
+   only 6 vertices per part and never lands on it). The P-51D is
    not: after the LOD0 rebuild its gate scored 89 on `main` (66 with the hull
    config corrected on 2026-12-10, 68 after the pilot-station fix, 54 after the
    2026-12-11 polish). The 54 are: 50 `skin_penetration` hits seen only from
@@ -1172,3 +1177,8 @@ come from the sun, and the dials do not emit light.
   - `p38j`: replaced floating green box/goalposts/museum placard with horizontal windscreen crossbar carrying compact cylindrical N-3B reflector and frameless curved-top glass on short side clips; corrected windscreen side mullions to meet coaming shoulders cleanly (`0` defects, `74/74` card audit).
   - `spitfire-mk14`: replaced pale blotchy flared sidewall illusion with vertical matte BS 381C 283 Grey-Green inner skin + sill coaming and swapped goalpost/`MK IIE` placard for cylindrical G.G.S. Mk IID with range/span rings and slim lower clips (`64/64` card audit, `floating_parts=0`, `frames_hug_glass=0`, `symmetry=0`, `14` total vs `11` baseline).
   - `fw190-a8` & `fw190-d9`: dipped coaming center/sight mount and raised `ReflectorPane` into pilot sightline (`100%` unobstructed orange reticle), removed top horizontal bar, folded slim green sun filter clear of aiming, and upgraded `fw190-d9` to EZ 42 gyro sight with angled crash pad & crisp German/Allied wingspan table (`60/60` and `63/63` card audit, `0` new geometry defects). All 6 preserve pilot eye datums (`ArmoredWindscreenView` rake within `0.5°` of reference) and pass `./tools/cockpit_smoke_test.sh`. Proof: `docs/media/cockpits/gunsight-geometry-pass/`.
+- 2026-12-12 — `feature/0016-cockpit-gunsight-geometry-pass` (refinement round) — Gunsight detail and Spitfire sill fit:
+  - `p47d-25`, `p51d-25` K-14A: the boxy crash pad, whose `NO HAND HOLD` card sat inside its own front face, is now a sculpted leather cushion (`gunsight_geometry.DCushion`: flat base, superelliptic brow, quarter-round edge roll, 3 mm convex camber). It carries a bold off-white stencil decal (`*PadStencil`, glTF `BLEND`) that follows the camber 0.7 mm proud, so the leather shows between the letters. The straight side posts are now two short chamfered corner ears (`corner_ear`) covering the lower 28 % of each glass edge, on cast cheeks seated on the gyro body. The scale arc is enlarged (r 44/48 mm) so it reads above the brow. P-51D switch box lowered 10 mm so both `Sight` placard lines clear the body's bevelled edge. The P-51D `ReflectorPane` stays at centre z 0.736 (12 mm under the eye, gate limit 25 mm): centring it on 0.748 would push the glass top behind the windscreen header and lose the open sky above it.
+  - `spitfire-mk14`: the G.G.S. Mk IID glass is now a tall, flared (98 → 104 mm), crowned combiner (`arched_combiner`, vertex mean on the eye line: 0.0 / 0.0 mm). It is held by slim matte crinkle-black prongs over the lower third of each edge, on bent arms into the range ring. The sill coaming is now a slab from the tub wall top (inside the intrusion box) to just under the fuselage cockpit-opening lip (≤ 4 mm from the skin); before, it stopped ~9 mm short under the hood glass. The side skin's closed-deck/belly band sits 1.0 mm inside the skin with a 3.5 mm gauge (inner face 4.5 mm, was 7.8 mm). Gate 14 → 11 (= `main`): `skin_penetration` 12 → 9, the 3 new hits are gone and nothing new appeared. A full-vertex run of the same skin rule: coaming 264 → 0 failing vertices, side skin 904 → 280 (the remainder is the pre-existing keel row, Remaining work item 3).
+  - `fw190-a8`, `fw190-d9`: the Revi 16 B / EZ 42 upright glass posts are replaced by the same low corner ears on seats over the casting (gates unchanged: 18 / 11 pre-existing).
+  - New shared code: `tools/blender/gunsight_geometry.py` (pure Python) + `tests/python/test_gunsight_geometry.py` (10 tests), `aircraft_common.decal_material()`. Card audits 74 / 57 / 64 / 60 / 63 with 0 problems; `cockpit_smoke_test.sh` PASS ×5. Proof: `docs/media/cockpits/gunsight-geometry-pass/` (`*-forward-after`, `*-lookdown-after`, new `*-sight-detail`).

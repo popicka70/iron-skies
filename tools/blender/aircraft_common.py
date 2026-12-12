@@ -152,6 +152,21 @@ def image_material(
     return mat
 
 
+def decal_material(name: str, rgba_path: str, roughness: float = 0.6) -> bpy.types.Material:
+    """Alpha-blended painted decal (stencil lettering): the image alpha drives coverage,
+    so the surface underneath shows between the letters (glTF alphaMode BLEND)."""
+    mat = image_material(name, rgba_path, roughness=roughness, metallic=0.0)
+    mat.use_backface_culling = True
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    albedo = next(node for node in nodes if node.type == "TEX_IMAGE")
+    links.new(albedo.outputs["Alpha"], nodes.get("Principled BSDF").inputs["Alpha"])
+    if hasattr(mat, "blend_method"):
+        mat.blend_method = "BLEND"
+    if hasattr(mat, "surface_render_method"):
+        mat.surface_render_method = "BLENDED"
+    return mat
+
+
 # ---------------------------------------------------------------------------
 # Mesh construction
 # ---------------------------------------------------------------------------

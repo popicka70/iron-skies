@@ -151,7 +151,6 @@ P51_PLACARD_SIZES = {
 
 P51_SLOTS = {key: i for i, key in enumerate(P51_DIALS)}
 P51_SLOTS.update({key: i for i, key in enumerate(P51_PLACARDS, len(P51_SLOTS))})
-P51_SLOTS["K14Pad"] = len(P51_SLOTS)
 P51_SLOTS["K14Arc"] = len(P51_SLOTS)
 assert len(P51_SLOTS) <= ATLAS_COLS * ATLAS_COLS, f"Atlas overflow: {len(P51_SLOTS)}"
 assert set(P51_PLACARD_SIZES) == set(P51_PLACARDS), "every placard needs a plate size"
@@ -159,8 +158,6 @@ assert set(P51_PLACARD_SIZES) == set(P51_PLACARDS), "every placard needs a plate
 
 def placard_band(key: str) -> tuple[float, float]:
     """Return the (v0, v1) tile band a placard's art occupies (aspect = plate aspect)."""
-    if key == "K14Pad":
-        return 0.25, 0.75
     length, height = P51_PLACARD_SIZES[key]
     half = 0.5 * min(1.0, height / length)
     return 0.5 - half, 0.5 + half
@@ -350,13 +347,6 @@ def write_p51d_atlas(output_path: str) -> None:
         draw.text((c, y_top + band * 0.74), bot_txt, font=bot_font, fill=(196, 194, 174), anchor="mm")
         paste_tile(idx, tile)
 
-    # K-14A "NO HAND HOLD" crash-pad stencil (aspect 2:1)
-    pad_tile = Image.new("RGB", (TILE_ART, TILE_ART), (50, 40, 32))
-    pdraw = ImageDraw.Draw(pad_tile)
-    pdraw.text((c, TILE_ART * 0.41), "NO", font=fonts[36], fill=(226, 224, 210), anchor="mm")
-    pdraw.text((c, TILE_ART * 0.59), "HAND HOLD", font=fonts[36], fill=(226, 224, 210), anchor="mm")
-    paste_tile(P51_SLOTS["K14Pad"], pad_tile)
-
     # K-14A semi-circular wingspan/range scale arc (120..30)
     arc_tile = Image.new("RGB", (TILE_ART, TILE_ART), (22, 24, 24))
     ad = ImageDraw.Draw(arc_tile)
@@ -378,9 +368,18 @@ def write_p51d_atlas(output_path: str) -> None:
     atlas.save(output_path)
 
 
+def pad_stencil_path(atlas_path: str | Path) -> Path:
+    """K-14A "NO HAND HOLD" decal written next to the dial atlas by --make-atlas."""
+    return Path(atlas_path).with_name("p51d_k14_pad_stencil.png")
+
+
 if "--make-atlas" in sys.argv:
     idx = sys.argv.index("--make-atlas")
     write_p51d_atlas(sys.argv[idx + 1])
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from cockpit_card_audit import load_font
+    from gunsight_geometry import paint_no_hand_hold
+    paint_no_hand_hold(load_font).save(pad_stencil_path(sys.argv[idx + 1]))
     sys.exit(0)
 
 
@@ -398,6 +397,7 @@ from aircraft_common import (  # noqa: E402
     box,
     cylinder,
     cylinder_between,
+    decal_material,
     export_glb,
     image_material,
     join_cockpit_meshes,
@@ -409,6 +409,8 @@ from aircraft_common import (  # noqa: E402
 )
 from build_spitfire_cockpit import bake_contact_ao  # noqa: E402
 from cockpit_card_audit import audit_cards as audit_card_list  # noqa: E402
+from cockpit_card_audit import placard_uv_corners  # noqa: E402
+from gunsight_geometry import PAD_STENCIL_ASPECT, DCushion, corner_ear  # noqa: E402
 
 
 # Pilot station fit (2026-12-10 pilot review). The bubble's inner crown peaks at
@@ -651,6 +653,8 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
     gauge_glass = material("CockpitGaugeGlass", (.60, .70, .69), .21, alpha=.065, double_sided=True)
     armour_edge_mat = material("CockpitArmourEdge", (.085, .28, .19), .14, alpha=.56, double_sided=True)
     dial = image_material("CockpitDialAtlas", atlas, roughness=.68)
+    # K-14A crash-pad "NO HAND HOLD" stencil decal (the leather finish shows between the letters)
+    pad_stencil = decal_material("CockpitPadStencil", str(pad_stencil_path(atlas)), roughness=.60)
 
     live: list[bpy.types.Object] = []
     animated_specs: list[tuple[str, list[bpy.types.Object], tuple[float, float, float], str | None]] = []
@@ -1627,27 +1631,32 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
     for side in (-1, 1):
         strip("K-14A cradle cheek", (side * .044, sy + .022, .620), (side * .046, sy + .004, .664), .016, .022, black)
 
-    # Rear switch box (FIXED / FIXED & GYRO / GYRO, DIM / BRIGHT)
-    block("K-14A switch box", (sx, sy - .014, .646), (.084, .040, .030), black, .004)
-    placard("Sight", sx, sy - .036, .646)
-    disk("K-14A mode collar", sx, sy - .036, .630, .007, .005, steel, 14)
-    block("K-14A mode pointer", (sx, sy - .040, .630), (.005, .008, .015), black, .001, (0, .35, 0))
+    # Rear switch box (FIXED / FIXED & GYRO / GYRO, DIM / BRIGHT), hung just under the gyro
+    # body so both placard lines read below its bevelled front edge (z 0.645)
+    block("K-14A switch box", (sx, sy - .014, .636), (.084, .040, .030), black, .004)
+    placard("Sight", sx, sy - .036, .636)
+    disk("K-14A mode collar", sx, sy - .036, .620, .007, .005, steel, 14)
+    block("K-14A mode pointer", (sx, sy - .040, .620), (.005, .008, .015), black, .001, (0, .35, 0))
 
     # Sculpted matte-black K-14A gyro body + rounded NO HAND HOLD crash pad + scale arc
     smooth_block("K-14A cast body", (sx, sy + .004, .668), (.094, .094, .046), black, .010, segments=4)
-    smooth_block("K-14A forehead crash pad", (sx, sy - .052, .678), (.082, .020, .034), pad, .008, segments=4)
-    pad_hw, pad_hh = .029, .0145
-    pad_pts = [
-        (sx - pad_hw, sy - .0625, .678 - pad_hh), (sx + pad_hw, sy - .0625, .678 - pad_hh),
-        (sx + pad_hw, sy - .0605, .678 + pad_hh), (sx - pad_hw, sy - .0605, .678 + pad_hh),
-    ]
-    v0_p, v1_p = placard_band("K14Pad")
-    pad_uvs = ((0, v0_p), (1, v0_p), (1, v1_p), (0, v1_p))
-    card("K14Pad label", pad_pts, [(0, 1, 2, 3)], dial, lambda i: atlas_uv(P51_SLOTS["K14Pad"], *pad_uvs[i]))
+    # Sculpted leather forehead crash pad bonded to the body face: flat base, arched brow,
+    # rolled edges and a convex face carrying a bold NO / HAND HOLD stencil decal 0.7 mm
+    # proud. The brow (z 0.704) stays under the eye-to-combiner-foot sightline and the
+    # base (z 0.660) clears the Sight placard (z 0.627..0.645) below.
+    pad_cushion = DCushion(sx, sy - .0425, .660, .683, .704, .047, .015, .003, .0045, corner_radius=.007)
+    plate("K-14A crash pad mount", pad_cushion.outline(48, inflate=.0015), sy - .0425, .003, black, .0008)
+    pad_verts, pad_faces = pad_cushion.mesh(nx=40, nz=20)
+    pad_obj = mesh("K-14A forehead crash pad", pad_verts, pad_faces, pad, smooth=True)
+    pad_obj.modifiers["EdgeSplit"].split_angle = math.radians(60.0)  # keep the edge roll smooth
+    lab_verts, lab_faces, lab_uvs = pad_cushion.label(.056, .028, .680)
+    (pu0, pv0), _, (pu1, pv1), _ = placard_uv_corners(PAD_STENCIL_ASPECT)
+    card("K14Pad label", lab_verts, lab_faces, pad_stencil,
+         lambda i: (pu0 + (pu1 - pu0) * lab_uvs[i][0], pv0 + (pv1 - pv0) * lab_uvs[i][1]))
 
-    # Semi-circular wingspan/range scale arc (120..30) rising cleanly behind crash pad
-    arc_r = .040
-    arc_y, arc_zc = sy - .036, .668
+    # Semi-circular wingspan/range scale arc (120..30) rising behind the crash pad brow
+    arc_r = .048
+    arc_y, arc_zc = sy - .036, .6765
     arc_angs = [math.radians(18 + (162 - 18) * i / 16) for i in range(17)]
     arc_pts = [(sx + arc_r * math.cos(a), arc_y, arc_zc + arc_r * math.sin(a)) for a in arc_angs]
     arc_back = [(x, arc_y + .007, z) for x, _, z in arc_pts]
@@ -1674,13 +1683,21 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
     disk("K-14A lens barrel", sx, sy + .002, .692, .030, .010, black, 32, (0, 0, 1))
     disk("K-14A condenser lens", sx, sy + .002, .698, .024, .004, gauge_glass, 32, (0, 0, 1))
 
-    # Combiner glass held ONLY by slim understated angled lower corner clips (zero tall goalposts or top bar!)
+    # Combiner glass held only by two short chamfered ears over its lower corners (upper
+    # ~72 % of each edge bare glass), each on a cast cheek outboard of the lens barrel.
+    refl_bl, refl_br, refl_tl = (-refl_hw, refl_lo_y, refl_lo_z), (refl_hw, refl_lo_y, refl_lo_z), (-refl_hw, refl_hi_y, refl_hi_z)
     for side in (-1, 1):
-        cx_clip = side * (refl_hw + .0022)
-        strip("K-14A corner clip", (cx_clip, refl_lo_y - .001, refl_lo_z - .003),
-              (cx_clip, refl_lo_y + .015, refl_lo_z + .018), .0052, .0072, black)
-        block("K-14A clip foot", (cx_clip - side * .005, refl_lo_y + .006, refl_lo_z - .011), (.014, .020, .014), black, .002)
-        disk("K-14A clip screw", cx_clip + side * .0035, refl_lo_y + .007, refl_lo_z + .007, .0032, .0035, steel, 10, (1, 0, 0))
+        ear_v, ear_f = corner_ear(refl_bl, refl_br, refl_tl, side, .0034, overlap=.0035, outboard=.0055,
+                                  top_in=.016, top_out=.021, below=.004, front=.0026, back=.0026)
+        bevel(mesh("K-14A glass ear", ear_v, ear_f, black), .0009, segments=2)
+        foot = [ear_v[k] for k in (0, 1, 4, 5)]
+        cheek_x0, cheek_x1 = .036, max(abs(p[0]) for p in ear_v) + .001
+        cheek_y0, cheek_y1 = min(p[1] for p in foot) - .001, sy + .008
+        cheek_z0, cheek_z1 = .689, max(p[2] for p in foot) + .001
+        block("K-14A glass cheek", (sx + side * (cheek_x0 + cheek_x1) * .5, (cheek_y0 + cheek_y1) * .5, (cheek_z0 + cheek_z1) * .5),
+              (cheek_x1 - cheek_x0, cheek_y1 - cheek_y0, cheek_z1 - cheek_z0), black, .0025)
+        out_c = [sum(ear_v[k][i] for k in (4, 5, 6, 7)) / 4 for i in range(3)]
+        disk("K-14A ear screw", out_c[0] + side * .001, out_c[1], out_c[2], .0021, .002, steel, 10, (1, 0, 0))
     refl = card("ReflectorPane",
                 [(-refl_hw, refl_lo_y, refl_lo_z), (refl_hw, refl_lo_y, refl_lo_z),
                  (refl_hw, refl_hi_y, refl_hi_z), (-refl_hw, refl_hi_y, refl_hi_z)],

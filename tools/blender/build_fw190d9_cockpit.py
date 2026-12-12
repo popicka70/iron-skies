@@ -54,6 +54,7 @@ if not _GEN_MAPS_MODE:
         unregistered_atlas_objects,
     )
     from build_spitfire_cockpit import bake_contact_ao  # noqa: E402
+    from gunsight_geometry import corner_ear  # noqa: E402
     from build_bf109_cockpit import (  # noqa: E402
         LUFTWAFFE_BEZEL_CODE,
         bezel_code_ring,
@@ -1820,11 +1821,21 @@ def build_panel(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
     refl_back = [tuple(Vector(p) - rn * 0.004) for p in reflector]
     c.mesh("Reflector glass edge", [*reflector, *refl_back],
            [(1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], "refl_edge", smooth=False)
+    # Two short chamfered ears grip only the lower glass corners (upper ~74 % of each edge
+    # bare glass), each on a low seat bridging onto the casting top: no upright posts.
     for side in (-1, 1):
-        px = side * .058
-        c.strip("EZ 42 glass clip", (px, .372, .694), (px, .392, .718), .0054, .0074, "black")
-        c.box("EZ 42 clip foot", (px - side * .006, .380, .686), (.014, .020, .014), "black", .002)
-        c.disk("EZ 42 clamp screw", (px + side * .0036, .382, .706), .0032, .0036, "steel", 10, (1, 0, 0))
+        ear_v, ear_f = corner_ear(reflector[0], reflector[1], reflector[3], side, .004,
+                                  overlap=.0035, outboard=.0055, top_in=.015, top_out=.021,
+                                  below=.004, front=.0026, back=.0026)
+        c.bevel(c.mesh("EZ 42 glass ear", ear_v, ear_f, "black"), .0009)
+        foot = [ear_v[k] for k in (0, 1, 4, 5)]
+        seat_x1 = max(abs(p[0]) for p in ear_v) + .001
+        seat_y0 = min(p[1] for p in foot) - .001
+        seat_z1 = max(p[2] for p in foot) + .001
+        c.box("EZ 42 glass seat", (side * (.040 + seat_x1) * .5, (seat_y0 + .392) * .5, (.690 + seat_z1) * .5),
+              (seat_x1 - .040, .392 - seat_y0, seat_z1 - .690), "black", .002)
+        out_c = [sum(ear_v[k][i] for k in (4, 5, 6, 7)) / 4 for i in range(3)]
+        c.disk("EZ 42 clamp screw", (out_c[0] + side * .001, out_c[1], out_c[2]), .0021, .002, "steel", 10, (1, 0, 0))
 
     # Slim green-tinted sun filter folded flat forward ahead of collimator (0 obstruction on aiming glass!)
     sf_pts = [
