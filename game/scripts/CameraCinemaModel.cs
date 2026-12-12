@@ -291,7 +291,7 @@ public static class CameraCinemaModel
 
             double vertOffsetBase = SanitizeDouble(config.VerticalOffsetM, 4.5);
             double vertOffset = (passIdx & 1) == 0 ? vertOffsetBase : -vertOffsetBase * 0.65;
-            double predictedVertDelta = Clamp(vel.Z * leadTime, -60.0, 60.0);
+            double predictedVertDelta = Clamp(vel.Z * leadTime, -20.0, 20.0);
             double rawZ = pos.Z + predictedVertDelta + vertOffset;
             double minSafeZ = groundH + clearance;
             double anchorZ = rawZ > minSafeZ ? rawZ : minSafeZ;
@@ -611,6 +611,79 @@ public static class CameraCinemaModel
     }
 
     /// <summary>
+    /// Predicts the horizontal (East, North) position of a user-positioned Fly-By camera
+    /// around the aircraft so terrain height can be sampled ahead of <see cref="ComputeFlybyPositionedPose"/>.
+    /// </summary>
+    public static (double East, double North) PredictFlybyPositionedHorizontal(
+        in CinemaAircraftInput aircraft,
+        double yawRad,
+        double pitchRad,
+        double distanceM)
+    {
+        Vec3 pos = SanitizeVec(aircraft.PositionEnu, Vec3.Zero);
+        ComputePositionedOffsetEnu(yawRad, pitchRad, distanceM, out double dx, out double dy, out _);
+        return (pos.X + dx, pos.Y + dy);
+    }
+
+    /// <summary>
+    /// Evaluates a persistent user-positioned Fly-By camera at fixed spherical offsets
+    /// (<paramref name="yawRad"/> azimuth in ENU, <paramref name="pitchRad"/> elevation clamped
+    /// to [-35 deg, +75 deg], and <paramref name="distanceM"/> clamped to [10 m, 180 m]) around the
+    /// aircraft so mouse placement holds steady instead of drifting or replanting overhead.
+    /// </summary>
+    public static CameraCinemaPose ComputeFlybyPositionedPose(
+        in CinemaAircraftInput aircraft,
+        double yawRad,
+        double pitchRad,
+        double distanceM,
+        double fovDegrees,
+        double camGroundHeightM,
+        double minTerrainClearanceM)
+    {
+        Vec3 pos = SanitizeVec(aircraft.PositionEnu, Vec3.Zero);
+        ComputePositionedOffsetEnu(yawRad, pitchRad, distanceM, out double dx, out double dy, out double dz);
+        Vec3 camPos = new(pos.X + dx, pos.Y + dy, pos.Z + dz);
+
+        double acGround = SanitizeDouble(aircraft.GroundHeightM, 0.0);
+        double groundH = SanitizeDouble(camGroundHeightM, acGround);
+        double clearance = SanitizeNonNegative(minTerrainClearanceM, 12.0);
+        double floorZ = groundH + clearance;
+        if (camPos.Z < floorZ)
+        {
+            camPos = new Vec3(camPos.X, camPos.Y, floorZ);
+        }
+
+        double fov = Clamp(SanitizeDouble(fovDegrees, FlybyConfig.Default.CloseFovDegrees), 18.0, 75.0);
+        return new CameraCinemaPose(
+            PositionEnu: camPos,
+            LookTargetEnu: pos,
+            UpEnu: Vec3.UnitZ,
+            FovDegrees: fov,
+            ReplantedThisFrame: false,
+            HasActiveTarget: false,
+            TargetKind: CinemaTargetKind.None);
+    }
+
+    private static void ComputePositionedOffsetEnu(
+        double yawRad,
+        double pitchRad,
+        double distanceM,
+        out double dx,
+        out double dy,
+        out double dz)
+    {
+        double yaw = SanitizeDouble(yawRad, 0.0);
+        double minPitchRad = -35.0 * DeterministicMath.DegToRad;
+        double maxPitchRad = 75.0 * DeterministicMath.DegToRad;
+        double elev = Clamp(SanitizeDouble(pitchRad, 0.0), minPitchRad, maxPitchRad);
+        double dist = Clamp(SanitizePositive(distanceM, 28.0), 10.0, 180.0);
+        double cosElev = DeterministicMath.Cos(elev);
+        dx = dist * cosElev * DeterministicMath.Cos(yaw);
+        dy = dist * cosElev * DeterministicMath.Sin(yaw);
+        dz = dist * DeterministicMath.Sin(elev);
+    }
+
+    /// <summary>
     /// Computes a safe, non-degenerate unit up-hint vector for LookAt in either flat or
     /// round-Earth WGS84 (--globe) render frames, preventing horizon flips when an aircraft
     /// passes near-vertically overhead or underneath the camera.
@@ -675,11 +748,20 @@ public static class CameraCinemaModel
     /// Builds a deterministic HUD cinema badge string documenting active camera mode
     /// and direct F-key bindings.
     /// </summary>
-    public static string FormatCinemaBadgeText(bool isFlyby, CinemaTargetKind targetKind)
+    public static string FormatCinemaBadgeText(bool isFlyby, CinemaTargetKind targetKind) =>
+        FormatCinemaBadgeText(isFlyby, targetKind, manualPositioned: false);
+
+    /// <summary>
+    /// Builds a deterministic HUD cinema badge string documenting active camera mode,
+    /// interactive Fly-By positioning state, and direct F-key bindings.
+    /// </summary>
+    public static string FormatCinemaBadgeText(bool isFlyby, CinemaTargetKind targetKind, bool manualPositioned)
     {
         if (isFlyby)
         {
-            return "CAM: FLY-BY (F3) · RMB orbit · Wheel zoom\nF1 Cockpit · F2 Chase · F3 Fly-By · F4 Track · F5 Top · C";
+            return manualPositioned
+                ? "CAM: FLY-BY (HOLD) · RMB position · Wheel dist · F3/Home next pass\nF1 Cockpit · F2 Chase · F3 Fly-By · F4 Track · F5 Top · C"
+                : "CAM: FLY-BY (F3) · RMB position · Wheel zoom\nF1 Cockpit · F2 Chase · F3 Fly-By · F4 Track · F5 Top · C";
         }
 
         string targetLabel = targetKind switch

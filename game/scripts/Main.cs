@@ -601,6 +601,8 @@ public partial class Main : Node3D
     }
 
     private CameraMode _cameraMode = CameraMode.Chase;
+    private CameraMode _lastCameraMode = CameraMode.Chase;
+    private readonly CockpitViewStabilizer _cockpitViewStabilizer = new();
     private bool _prevCameraKey;
     private bool _prevCamF1Key;
     private bool _prevCamF2Key;
@@ -610,6 +612,8 @@ public partial class Main : Node3D
     private FlybyState _flybyState;
     private TrackState _trackState;
     private CinemaTargetKind _lastTrackTargetKind;
+    private CameraCinemaPose _lastFlybyPose;
+    private bool _hasLastFlybyPose;
     private Label? _cinemaCameraBadge;
     private string _lastCinemaBadgeText = "";
     private readonly CockpitLookModel _cockpitLook = new();
@@ -627,8 +631,10 @@ public partial class Main : Node3D
     private float _chaseYaw;
     private float _chasePitch = 15.0f;
     private float _chaseDistance = 26.0f;
+    private bool _flybyManualPositioned;
     private float _flybyYawRad;
     private float _flybyPitchDeg;
+    private float _flybyDistance = 28.0f;
     private float _flybyFovOffsetDeg;
     private bool _prevHudKey;
     private bool _hudVisible = true;
@@ -6218,7 +6224,8 @@ public partial class Main : Node3D
     private void ReadControls()
     {
         if (FlightInput.Pressed(FlightAction.Reset)
-            || FlightInput.Pressed(FlightAction.LookCenter)
+            || (!FlightInput.ConflictsWithFlightAction(FlightAction.LookCenter)
+                && FlightInput.Pressed(FlightAction.LookCenter))
             || Input.IsPhysicalKeyPressed(Key.Home)
             || HotasInput.JustPressed(HotasButton.CameraCenter))
         {
@@ -6300,8 +6307,11 @@ public partial class Main : Node3D
         {
             _cameraMode = CameraMode.Flyby;
             _flybyState.Reset();
+            _hasLastFlybyPose = false;
+            _flybyManualPositioned = false;
             _flybyYawRad = 0.0f;
             _flybyPitchDeg = 0.0f;
+            _flybyDistance = 28.0f;
             _flybyFovOffsetDeg = 0.0f;
         }
         _prevCamF3Key = camF3Key;
@@ -6412,14 +6422,18 @@ public partial class Main : Node3D
             ? HotasInput.GetAxis(HotasAxis.CameraYaw) : 0.0;
         double cameraPitch = HotasInput.IsAxisAvailable(HotasAxis.CameraPitch)
             ? HotasInput.GetAxis(HotasAxis.CameraPitch) : 0.0;
+        bool allowKeyLookLeft = !FlightInput.ConflictsWithFlightAction(FlightAction.LookLeft);
+        bool allowKeyLookRight = !FlightInput.ConflictsWithFlightAction(FlightAction.LookRight);
+        bool allowKeyLookUp = !FlightInput.ConflictsWithFlightAction(FlightAction.LookUp);
+        bool allowKeyLookDown = !FlightInput.ConflictsWithFlightAction(FlightAction.LookDown);
         cameraYaw += (HotasInput.Pressed(HotasButton.CameraLeft) ? 1.0 : 0.0)
             - (HotasInput.Pressed(HotasButton.CameraRight) ? 1.0 : 0.0)
-            + (FlightInput.Pressed(FlightAction.LookLeft) ? 1.0 : 0.0)
-            - (FlightInput.Pressed(FlightAction.LookRight) ? 1.0 : 0.0);
+            + (allowKeyLookLeft && FlightInput.Pressed(FlightAction.LookLeft) ? 1.0 : 0.0)
+            - (allowKeyLookRight && FlightInput.Pressed(FlightAction.LookRight) ? 1.0 : 0.0);
         cameraPitch += (HotasInput.Pressed(HotasButton.CameraUp) ? 1.0 : 0.0)
             - (HotasInput.Pressed(HotasButton.CameraDown) ? 1.0 : 0.0)
-            + (FlightInput.Pressed(FlightAction.LookUp) ? 1.0 : 0.0)
-            - (FlightInput.Pressed(FlightAction.LookDown) ? 1.0 : 0.0);
+            + (allowKeyLookUp && FlightInput.Pressed(FlightAction.LookUp) ? 1.0 : 0.0)
+            - (allowKeyLookDown && FlightInput.Pressed(FlightAction.LookDown) ? 1.0 : 0.0);
         ApplyCameraLook(cameraYaw, cameraPitch);
         double throttleDelta = (FlightInput.Pressed(FlightAction.ThrottleUp) ? 1.0 : 0.0)
             - (FlightInput.Pressed(FlightAction.ThrottleDown) ? 1.0 : 0.0)
@@ -6892,6 +6906,7 @@ public partial class Main : Node3D
         _visualCaptionsPanel?.Reset();
         _pilotGVisionOverlay?.Reset();
         _cockpitImpulseModel.Reset();
+        _cockpitViewStabilizer.Reset();
         _cockpitImpulseWeaponInit = false;
         Array.Clear(_cockpitImpulseLastSlotFired);
         _demoCockpitImpulseElapsed = 0.0;
@@ -7267,6 +7282,12 @@ public partial class Main : Node3D
         _audioFlybyCamEnu = null;
         _hasPrevListenerPos = false;
         _flybyState.Reset();
+        _hasLastFlybyPose = false;
+        _flybyManualPositioned = false;
+        _flybyYawRad = 0.0f;
+        _flybyPitchDeg = 0.0f;
+        _flybyDistance = 28.0f;
+        _flybyFovOffsetDeg = 0.0f;
         _trackState.Reset();
         _lastTrackTargetKind = CinemaTargetKind.None;
 
@@ -10208,6 +10229,12 @@ public partial class Main : Node3D
         ApplyGraphicsQuality();
         ApplyHudAccessibilityStyle();
         SyncHeadTrackingConfig();
+        if (!GameSettings.CockpitCameraShakeEnabled)
+        {
+            _cockpitLifeState.Reset();
+            _cockpitImpulseModel.Reset();
+            _cockpitViewStabilizer.Reset();
+        }
         _mapEditor?.ApplyAccessibility();
         _sortieDebriefPanel?.ApplyAccessibility();
         if (_sim is not null)
@@ -10461,7 +10488,14 @@ public partial class Main : Node3D
             {
                 if (_cameraMode == CameraMode.Flyby)
                 {
-                    _flybyFovOffsetDeg = Mathf.Clamp(_flybyFovOffsetDeg - 3.0f, -24.0f, 36.0f);
+                    if (_flybyManualPositioned)
+                    {
+                        _flybyDistance = Mathf.Clamp(_flybyDistance - 3.0f, 10.0f, 180.0f);
+                    }
+                    else
+                    {
+                        _flybyFovOffsetDeg = Mathf.Clamp(_flybyFovOffsetDeg - 3.0f, -24.0f, 36.0f);
+                    }
                 }
                 else
                 {
@@ -10474,7 +10508,14 @@ public partial class Main : Node3D
             {
                 if (_cameraMode == CameraMode.Flyby)
                 {
-                    _flybyFovOffsetDeg = Mathf.Clamp(_flybyFovOffsetDeg + 3.0f, -24.0f, 36.0f);
+                    if (_flybyManualPositioned)
+                    {
+                        _flybyDistance = Mathf.Clamp(_flybyDistance + 3.0f, 10.0f, 180.0f);
+                    }
+                    else
+                    {
+                        _flybyFovOffsetDeg = Mathf.Clamp(_flybyFovOffsetDeg + 3.0f, -24.0f, 36.0f);
+                    }
                 }
                 else
                 {
@@ -10506,6 +10547,7 @@ public partial class Main : Node3D
             }
             else if (_cameraMode == CameraMode.Flyby)
             {
+                EnsureFlybyManualPositioned();
                 _flybyYawRad = Mathf.Wrap(
                     _flybyYawRad - motion.Relative.X * 0.004f, -Mathf.Pi, Mathf.Pi);
                 _flybyPitchDeg = Mathf.Clamp(
@@ -10513,6 +10555,32 @@ public partial class Main : Node3D
             }
 
             GetViewport().SetInputAsHandled();
+        }
+    }
+
+    private void EnsureFlybyManualPositioned()
+    {
+        if (_flybyManualPositioned)
+        {
+            return;
+        }
+
+        _flybyManualPositioned = true;
+        if (_hasLastFlybyPose)
+        {
+            Vec3 rel = _lastFlybyPose.PositionEnu - _lastFlybyPose.LookTargetEnu;
+            double horiz = System.Math.Sqrt(rel.X * rel.X + rel.Y * rel.Y);
+            _flybyYawRad = horiz > 1e-6 ? MathF.Atan2((float)rel.Y, (float)rel.X) : 0.0f;
+            _flybyPitchDeg = Mathf.Clamp(
+                Mathf.RadToDeg(MathF.Atan2((float)rel.Z, MathF.Max((float)horiz, 1e-3f))),
+                -35.0f, 75.0f);
+            _flybyDistance = Mathf.Clamp((float)rel.Length, 10.0f, 180.0f);
+        }
+        else
+        {
+            _flybyYawRad = 0.0f;
+            _flybyPitchDeg = 8.0f;
+            _flybyDistance = 28.0f;
         }
     }
 
@@ -10541,8 +10609,11 @@ public partial class Main : Node3D
         _chaseDistance = 26.0f;
         _seatHeight = 0.72f;
         _flybyState.Reset();
+        _hasLastFlybyPose = false;
+        _flybyManualPositioned = false;
         _flybyYawRad = 0.0f;
         _flybyPitchDeg = 0.0f;
+        _flybyDistance = 28.0f;
         _flybyFovOffsetDeg = 0.0f;
         _trackState.Reset();
     }
@@ -10602,10 +10673,14 @@ public partial class Main : Node3D
         }
         else if (_cameraMode == CameraMode.Flyby)
         {
-            _flybyYawRad = Mathf.Wrap(
-                _flybyYawRad + (float)(yaw * 1.5 * PhysicsDt), -Mathf.Pi, Mathf.Pi);
-            _flybyPitchDeg = Mathf.Clamp(
-                _flybyPitchDeg + (float)(pitch * 40.0 * PhysicsDt), -35.0f, 75.0f);
+            if (System.Math.Abs(yaw) > 1e-6 || System.Math.Abs(pitch) > 1e-6)
+            {
+                EnsureFlybyManualPositioned();
+                _flybyYawRad = Mathf.Wrap(
+                    _flybyYawRad + (float)(yaw * 1.5 * PhysicsDt), -Mathf.Pi, Mathf.Pi);
+                _flybyPitchDeg = Mathf.Clamp(
+                    _flybyPitchDeg + (float)(pitch * 40.0 * PhysicsDt), -35.0f, 75.0f);
+            }
         }
     }
 
@@ -10657,11 +10732,16 @@ public partial class Main : Node3D
         }
 
         _camera.Near = _cameraMode == CameraMode.Cockpit ? 0.05f : 1.0f;
+        if (_cameraMode != _lastCameraMode)
+        {
+            _cockpitViewStabilizer.Reset();
+            _lastCameraMode = _cameraMode;
+        }
         bool cockpit = _cameraMode == CameraMode.Cockpit;
         bool cinemaCamera = _cameraMode is CameraMode.Flyby or CameraMode.Track;
         _aircraft.SetCockpitView(cockpit, _useHeroCockpit);
         bool heroCockpit = _aircraft.HasActiveHeroCockpit;
-        _crosshair.Visible = _hudVisible && !heroCockpit && !cinemaCamera;
+        _crosshair.Visible = HudMessagePolicy.ShouldShowFallbackCrosshair(_hudVisible, cockpit, heroCockpit);
         _cockpitPanel.Visible = _hudVisible && cockpit && (!heroCockpit || _forceCockpitOverlay);
         UpdateEnginePanelVisibility(cockpit && heroCockpit);
         UpdateCinemaCameraBadge(cinemaCamera);
@@ -10807,27 +10887,47 @@ public partial class Main : Node3D
                 UpEnu: -_sim.State.Orientation.Rotate(Vec3.UnitZ),
                 GroundHeightM: SampleCinemaGroundHeight(acPos.X, acPos.Y));
             FlybyConfig flyCfg = FlybyConfig.Default;
-            double anchorGroundH;
-            if (CameraCinemaModel.NeedsFlybyReplant(in _flybyState, in acInput, in flyCfg))
+            CameraCinemaPose pose;
+            if (_flybyManualPositioned)
             {
-                (double predE, double predN) = CameraCinemaModel.PredictFlybyAnchorHorizontal(
-                    in acInput, _flybyState.PassCount, in flyCfg);
-                anchorGroundH = SampleCinemaGroundHeight(predE, predN);
+                double flybyPitchRad = Mathf.DegToRad(_flybyPitchDeg);
+                (double camE, double camN) = CameraCinemaModel.PredictFlybyPositionedHorizontal(
+                    in acInput, _flybyYawRad, flybyPitchRad, _flybyDistance);
+                double camGroundH = SampleCinemaGroundHeight(camE, camN);
+                pose = CameraCinemaModel.ComputeFlybyPositionedPose(
+                    in acInput,
+                    _flybyYawRad,
+                    flybyPitchRad,
+                    _flybyDistance,
+                    flyCfg.CloseFovDegrees + _flybyFovOffsetDeg,
+                    camGroundH,
+                    flyCfg.MinTerrainClearanceM);
             }
             else
             {
-                anchorGroundH = SampleCinemaGroundHeight(_flybyState.AnchorEnu.X, _flybyState.AnchorEnu.Y);
+                double anchorGroundH;
+                if (CameraCinemaModel.NeedsFlybyReplant(in _flybyState, in acInput, in flyCfg))
+                {
+                    (double predE, double predN) = CameraCinemaModel.PredictFlybyAnchorHorizontal(
+                        in acInput, _flybyState.PassCount, in flyCfg);
+                    anchorGroundH = SampleCinemaGroundHeight(predE, predN);
+                }
+                else
+                {
+                    anchorGroundH = SampleCinemaGroundHeight(_flybyState.AnchorEnu.X, _flybyState.AnchorEnu.Y);
+                }
+
+                pose = CameraCinemaModel.StepFlyby(
+                    ref _flybyState, in acInput, anchorGroundH, delta, in flyCfg);
+                if (_flybyFovOffsetDeg != 0.0f)
+                {
+                    double fov = System.Math.Clamp(pose.FovDegrees + _flybyFovOffsetDeg, 18.0, 75.0);
+                    pose = pose with { FovDegrees = fov };
+                }
             }
 
-            CameraCinemaPose pose = CameraCinemaModel.StepFlyby(
-                ref _flybyState, in acInput, anchorGroundH, delta, in flyCfg);
-            pose = CameraCinemaModel.ApplyFlybyMouseControl(
-                in pose,
-                _flybyYawRad,
-                Mathf.DegToRad(_flybyPitchDeg),
-                _flybyFovOffsetDeg,
-                anchorGroundH,
-                flyCfg.MinTerrainClearanceM);
+            _lastFlybyPose = pose;
+            _hasLastFlybyPose = true;
             ApplyCinemaCameraPose(in pose);
             return;
         }
@@ -10860,6 +10960,10 @@ public partial class Main : Node3D
         if (_cameraMode == CameraMode.Cockpit)
         {
             var cockpitBasis = SimBridge.ToGodot(_sim.State.Orientation);
+            if (_renderOrigin.Globe is { } cockpitGlobe)
+            {
+                cockpitBasis = cockpitGlobe.Orientation(_sim.State.Position, cockpitBasis);
+            }
             Vector3 aircraft = SimBridge.ToGodot(
                 _sim.State.Position, _renderOrigin);
             // Hero eye datums follow the authored seats and reflector apertures; one table
@@ -10939,9 +11043,23 @@ public partial class Main : Node3D
                     + cockpitBasis.Z * (float)headPose.OffsetZM;
             }
 
+            bool stabilizeView = !GameSettings.CockpitCameraShakeEnabled
+                && !_lockCockpitLook
+                && !_takeoffTest && !_missionTest && !_strikeTest && !_gunnerTest
+                && !_formationTest && !_structuresTest && !_perfBox
+                && !_destructionTest && !_damageTest
+                && DisplayServer.GetName() != "headless";
+            Quat viewOrientation = _cockpitViewStabilizer.Step(
+                _sim.State.Orientation, delta, stabilizeView);
+            Basis viewBasis = stabilizeView ? SimBridge.ToGodot(viewOrientation) : cockpitBasis;
+            if (stabilizeView && _renderOrigin.Globe is { } viewGlobe)
+            {
+                viewBasis = viewGlobe.Orientation(_sim.State.Position, viewBasis);
+            }
+
             float cockpitYawRad = headPose.IsActive ? (float)headPose.YawRad : (float)_cockpitLook.YawRadians;
             float cockpitPitchRad = headPose.IsActive ? (float)headPose.PitchRad : (float)_cockpitLook.PitchRadians;
-            Basis look = cockpitBasis.Rotated(cockpitBasis.Y, cockpitYawRad);
+            Basis look = viewBasis.Rotated(viewBasis.Y, cockpitYawRad);
             look = look.Rotated(look.X, cockpitPitchRad + life.EyePitchRad);
             float totalRollRad = (cockpitLifeActive ? life.EyeRollRad : 0.0f)
                 + (headPose.IsActive ? (float)headPose.RollRad : 0.0f);
@@ -11398,7 +11516,8 @@ public partial class Main : Node3D
 
         string text = CameraCinemaModel.FormatCinemaBadgeText(
             _cameraMode == CameraMode.Flyby,
-            _lastTrackTargetKind);
+            _lastTrackTargetKind,
+            _flybyManualPositioned);
         if (!string.Equals(text, _lastCinemaBadgeText, StringComparison.Ordinal))
         {
             _cinemaCameraBadge.Text = text;

@@ -106,4 +106,26 @@ public sealed class HudMessagePolicyTests
         Assert.False(HudMessagePolicy.ShouldShowVisualCaptions(
             hudVisible: true, visualCaptionsEnabled: true, paused: false, activeCaptionCount: 0));
     }
+
+    [Fact]
+    public void FallbackCrosshairHiddenInOutsideViewsAndHeroCockpits()
+    {
+        // Only shown in fallback/legacy cockpit view when HUD is enabled.
+        Assert.True(HudMessagePolicy.ShouldShowFallbackCrosshair(
+            hudVisible: true, inCockpit: true, hasHeroCockpit: false));
+
+        // Never shown in outside views (Chase / Flyby / Track / Top), even with HUD on.
+        Assert.False(HudMessagePolicy.ShouldShowFallbackCrosshair(
+            hudVisible: true, inCockpit: false, hasHeroCockpit: false));
+        Assert.False(HudMessagePolicy.ShouldShowFallbackCrosshair(
+            hudVisible: true, inCockpit: false, hasHeroCockpit: true));
+        Assert.False(HudMessagePolicy.ShouldShowFallbackCrosshair(
+            hudVisible: false, inCockpit: false, hasHeroCockpit: false));
+
+        // Hidden when 3D hero cockpit provides its own reflector gunsight or HUD is off.
+        Assert.False(HudMessagePolicy.ShouldShowFallbackCrosshair(
+            hudVisible: true, inCockpit: true, hasHeroCockpit: true));
+        Assert.False(HudMessagePolicy.ShouldShowFallbackCrosshair(
+            hudVisible: false, inCockpit: true, hasHeroCockpit: false));
+    }
 }
