@@ -10531,12 +10531,14 @@ public partial class Main : Node3D
         if (@event is InputEventMouseMotion motion
             && Input.IsMouseButtonPressed(MouseButton.Right))
         {
+            if (IsAutomatedCameraLocked())
+            {
+                return;
+            }
+
             if (_cameraMode == CameraMode.Cockpit)
             {
-                if (!_lockCockpitLook)
-                {
-                    _cockpitLook.ApplyMouseDelta(motion.Relative.X, motion.Relative.Y);
-                }
+                _cockpitLook.ApplyMouseDelta(motion.Relative.X, motion.Relative.Y);
             }
             else if (_cameraMode == CameraMode.Chase)
             {
@@ -10597,7 +10599,7 @@ public partial class Main : Node3D
             }
         }
 
-        if (!_lockCockpitLook || _cameraMode != CameraMode.Cockpit)
+        if (!IsAutomatedCameraLocked() || _cameraMode != CameraMode.Cockpit)
         {
             _cockpitLook.Reset(
                 _cameraMode == CameraMode.Cockpit
@@ -10618,19 +10620,23 @@ public partial class Main : Node3D
         _trackState.Reset();
     }
 
-    private bool IsHeadTrackingBypassed() =>
+    private bool IsAutomatedCameraLocked() =>
         _lockCockpitLook
+        || _benchmarkMode
+        || _warmupTest
+        || _perfBox
+        || _traversalTest
+        || _structuresTest
+        || _forestsTest
         || _takeoffTest
         || _missionTest
         || _strikeTest
         || _gunnerTest
         || _formationTest
-        || _structuresTest
-        || _perfBox
-        || _forestsTest
         || _destructionTest
-        || _traversalTest
         || _damageTest;
+
+    private bool IsHeadTrackingBypassed() => IsAutomatedCameraLocked();
 
     private void SyncHeadTrackingConfig()
     {
@@ -10656,7 +10662,7 @@ public partial class Main : Node3D
 
     private void ApplyCameraLook(double yaw, double pitch)
     {
-        if (_lockCockpitLook || _screenshotPath is not null)
+        if (IsAutomatedCameraLocked() || _screenshotPath is not null)
         {
             return;
         }
@@ -10979,10 +10985,7 @@ public partial class Main : Node3D
                 && heroCockpit
                 && AircraftVisual.UsesShowcaseCockpitLife(_definition.Id)
                 && !_cockpitLifeOptOut
-                && !_lockCockpitLook
-                && !_takeoffTest && !_missionTest && !_strikeTest && !_gunnerTest
-                && !_formationTest && !_structuresTest && !_perfBox
-                && !_destructionTest && !_damageTest
+                && !IsAutomatedCameraLocked()
                 && DisplayServer.GetName() != "headless";
             int totalEngines = Math.Max(1, _sim.EngineCount);
             int runningEngines = 0;
@@ -11044,10 +11047,7 @@ public partial class Main : Node3D
             }
 
             bool stabilizeView = !GameSettings.CockpitCameraShakeEnabled
-                && !_lockCockpitLook
-                && !_takeoffTest && !_missionTest && !_strikeTest && !_gunnerTest
-                && !_formationTest && !_structuresTest && !_perfBox
-                && !_destructionTest && !_damageTest
+                && !IsAutomatedCameraLocked()
                 && DisplayServer.GetName() != "headless";
             Quat viewOrientation = _cockpitViewStabilizer.Step(
                 _sim.State.Orientation, delta, stabilizeView);
