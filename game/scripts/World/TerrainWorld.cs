@@ -38,6 +38,7 @@ public sealed partial class TerrainWorld : Node3D
     private const float ChunkLiftMeters = 0.35f;
     public const double DefaultViewRangeMeters = 100_000.0;
     private const int BuildsPerUpdate = 8;
+    private const int MaxChunkEvictionsPerFrame = 4;
     private const int MaxInFlightChunks = 6;
     private const double ChunkApplyBudgetMilliseconds = 2.5;
     private const double HitchThresholdSeconds = 0.05;
@@ -58,7 +59,9 @@ public sealed partial class TerrainWorld : Node3D
     private readonly Dictionary<Vector2I, Chunk> _chunks = new();
     private readonly Dictionary<Vector2I, int> _desired = new(512);
     private readonly List<Vector2I> _pendingChunks = new(512);
-    private readonly List<Vector2I> _removals = new(64);
+    private readonly Queue<Vector2I> _pendingRemovals = new(64);
+    private readonly HashSet<Vector2I> _pendingRemovalsSet = new();
+    private readonly Stack<MeshInstance3D> _chunkNodePool = new(64);
     private readonly List<Inset> _insets = new();
     private readonly Dictionary<string, Inset> _insetCache = new();
     private readonly Dictionary<string, (TerrainLayer Layer, Task<Image?> Task)> _pendingInsets = new();
@@ -264,6 +267,7 @@ public sealed partial class TerrainWorld : Node3D
                 Mesh = BuildGridMesh(
                     -_mapHalfMeters, -_mapHalfMeters, _mapSizeMeters, _baseStepMeters),
                 MaterialOverride = _material,
+                GIMode = GeometryInstance3D.GIModeEnum.Disabled,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                 // Diagnostic legacy mode: the coarse far-field mesh is kept safely
                 // below the fine chunks, as it was before spec 0015.
@@ -314,6 +318,17 @@ public sealed partial class TerrainWorld : Node3D
         _chunkWorker?.Join();
         _chunkWorker = null;
         _chunkWork.Dispose();
+        _pendingRemovals.Clear();
+        _pendingRemovalsSet.Clear();
+        while (_chunkNodePool.Count > 0)
+        {
+            MeshInstance3D pooled = _chunkNodePool.Pop();
+            if (GodotObject.IsInstanceValid(pooled))
+            {
+                pooled.GetParent()?.RemoveChild(pooled);
+                pooled.QueueFree();
+            }
+        }
         _farTerrain?.Shutdown();
         _farTerrain = null;
         if (GeographicTerrain is { } geographic)
@@ -371,6 +386,8 @@ public sealed partial class TerrainWorld : Node3D
         {
         }
         ComputeDesired();
+        QueueOutOfRangeChunks();
+        EvictPendingChunks(int.MaxValue);
 
         var toBuild = new List<(Vector2I Key, int Lod)>(_desired.Count);
         foreach ((Vector2I key, int lod) in _desired)
@@ -437,6 +454,7 @@ public sealed partial class TerrainWorld : Node3D
 
         SetFocus(focus, immediatePatches: true);
         RefreshChunks();
+        EvictPendingChunks(int.MaxValue);
         while (_nextPendingChunk < _pendingChunks.Count)
         {
             Vector2I key = _pendingChunks[_nextPendingChunk++];
@@ -894,24 +912,7 @@ public sealed partial class TerrainWorld : Node3D
     private void RefreshChunks()
     {
         ComputeDesired();
-
-        // Drop chunks that are out of range.
-        _removals.Clear();
-        foreach (Vector2I key in _chunks.Keys)
-        {
-            if (!_desired.ContainsKey(key))
-            {
-                _removals.Add(key);
-            }
-        }
-
-        foreach (Vector2I key in _removals)
-        {
-            Chunk chunk = _chunks[key];
-            RemoveChild(chunk.Node);
-            chunk.Node.QueueFree();
-            _chunks.Remove(key);
-        }
+        QueueOutOfRangeChunks();
 
         _pendingChunks.Clear();
         _nextPendingChunk = 0;
@@ -926,8 +927,43 @@ public sealed partial class TerrainWorld : Node3D
         _pendingChunks.Sort(ComparePendingChunks);
     }
 
+    private void QueueOutOfRangeChunks()
+    {
+        foreach (Vector2I key in _chunks.Keys)
+        {
+            if (!_desired.ContainsKey(key) && _pendingRemovalsSet.Add(key))
+            {
+                _pendingRemovals.Enqueue(key);
+            }
+        }
+    }
+
+    private void EvictPendingChunks(int maxCount)
+    {
+        int evicted = 0;
+        while (evicted < maxCount && _pendingRemovals.Count > 0)
+        {
+            Vector2I key = _pendingRemovals.Dequeue();
+            _pendingRemovalsSet.Remove(key);
+            if (_desired.ContainsKey(key))
+            {
+                continue;
+            }
+
+            if (_chunks.TryGetValue(key, out Chunk? chunk))
+            {
+                chunk.Node.Visible = false;
+                chunk.Node.Mesh = null;
+                _chunkNodePool.Push(chunk.Node);
+                _chunks.Remove(key);
+                evicted++;
+            }
+        }
+    }
+
     private void UpdateChunks()
     {
+        EvictPendingChunks(MaxChunkEvictionsPerFrame);
         long currentGen = Interlocked.Read(ref _chunkGeneration);
         while (_inFlightChunks.Count < MaxInFlightChunks && _nextPendingChunk < _pendingChunks.Count)
         {
@@ -1061,35 +1097,34 @@ public sealed partial class TerrainWorld : Node3D
         bool hasRockPotential = data.HasRockPotential;
 
         ShaderMaterial chunkMaterial = hasRockPotential ? _material : _lowlandMaterial;
+        GeometryInstance3D.ShadowCastingSetting castShadow = (hasRockPotential && lod <= 1)
+            ? GeometryInstance3D.ShadowCastingSetting.On
+            : GeometryInstance3D.ShadowCastingSetting.Off;
         if (_chunks.TryGetValue(key, out Chunk? chunk))
         {
             chunk.Node.Mesh = mesh;
             chunk.Lod = lod;
             chunk.Node.MaterialOverride = chunkMaterial;
-            if (hasRockPotential)
-                chunk.Node.SetInstanceShaderParameter("rock_chunk_enable", 1.0f);
+            chunk.Node.GIMode = GeometryInstance3D.GIModeEnum.Disabled;
+            chunk.Node.SetInstanceShaderParameter("rock_chunk_enable", hasRockPotential ? 1.0f : 0.0f);
             if (_lodDebug == 1)
                 SetChunkLodTint(chunk.Node, lod);
-            chunk.Node.CastShadow = lod <= 1
-                ? GeometryInstance3D.ShadowCastingSetting.On
-                : GeometryInstance3D.ShadowCastingSetting.Off;
+            chunk.Node.CastShadow = castShadow;
             return;
         }
 
-        var node = new MeshInstance3D
-        {
-            Name = $"Chunk_{key.X}_{key.Y}",
-            Mesh = mesh,
-            MaterialOverride = chunkMaterial,
-            Layers = 1u | TerrainDecalLayer,
-            CastShadow = lod <= 1
-                ? GeometryInstance3D.ShadowCastingSetting.On
-                : GeometryInstance3D.ShadowCastingSetting.Off,
-            Position = new Vector3(0.0f, ChunkLiftMeters, 0.0f),
-        };
-        if (hasRockPotential)
-            node.SetInstanceShaderParameter("rock_chunk_enable", 1.0f);
-        AddChild(node);
+        MeshInstance3D node = _chunkNodePool.Count > 0 ? _chunkNodePool.Pop() : new MeshInstance3D();
+        node.Name = $"Chunk_{key.X}_{key.Y}";
+        node.Mesh = mesh;
+        node.MaterialOverride = chunkMaterial;
+        node.Layers = 1u | TerrainDecalLayer;
+        node.GIMode = GeometryInstance3D.GIModeEnum.Disabled;
+        node.CastShadow = castShadow;
+        node.Position = new Vector3(0.0f, ChunkLiftMeters, 0.0f);
+        node.Visible = true;
+        node.SetInstanceShaderParameter("rock_chunk_enable", hasRockPotential ? 1.0f : 0.0f);
+        if (node.GetParent() is null)
+            AddChild(node);
         Globe?.Place(node, east + ChunkSizeMeters / 2.0, north + ChunkSizeMeters / 2.0,
             gridUv: true, exactMesh: true);
         if (_lodDebug == 1)
@@ -2940,6 +2975,7 @@ public sealed partial class TerrainWorld : Node3D
             Mesh = Globe is null ? BuildSeaMesh() : null,
             MaterialOverride = shaderMaterial,
             Position = new Vector3(0.0f, 0.3f, 0.0f),
+            GIMode = GeometryInstance3D.GIModeEnum.Disabled,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         };
         AddChild(_seaNode);

@@ -486,6 +486,7 @@ internal sealed partial class WaterwayStreamer : Node3D
             Mesh = mesh,
             Position = new Vector3(key.X * WaterwayData.TileSize, 0, -key.Y * WaterwayData.TileSize),
             MaterialOverride = _material,
+            GIMode = GeometryInstance3D.GIModeEnum.Disabled,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         };
         node.SetInstanceShaderParameter("mapped_surface", true);
@@ -519,6 +520,7 @@ internal sealed partial class WaterwayStreamer : Node3D
             Mesh = walls,
             MaterialOverride = _quayMaterial,
             VisibilityRangeEnd = 9000.0f,
+            GIMode = GeometryInstance3D.GIModeEnum.Disabled,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         });
     }

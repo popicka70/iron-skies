@@ -301,6 +301,7 @@ public sealed partial class FarTerrainLod : Node3D
         {
             Name = k == 0 ? "FarTerrain" : $"FarTerrainRing{k}",
             MaterialOverride = _rockMaterial,
+            GIMode = GeometryInstance3D.GIModeEnum.Disabled,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             ExtraCullMargin = 2_048.0f,
             Visible = false,
@@ -326,6 +327,7 @@ public sealed partial class FarTerrainLod : Node3D
         {
             Name = $"GlobeSeaRing{k}",
             MaterialOverride = GlobeSea.MaterialOverride,
+            GIMode = GeometryInstance3D.GIModeEnum.Disabled,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             ExtraCullMargin = 2_048.0f,
             Visible = false,

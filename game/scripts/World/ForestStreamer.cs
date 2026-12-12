@@ -888,6 +888,11 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
             _roadsideDirty = true;
         }
 
+        if (_frameBudgetMs < 0.25)
+        {
+            return;
+        }
+
         if (_loadQueue.Count == 0 && _loadingTasks.Count == 0
             && _nearJob is null && _midJob is null)
         {
@@ -991,12 +996,16 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
             }
         }
 
-        var keep = new HashSet<int>(_required);
+        _keepSet.Clear();
+        foreach (int key in _required)
+        {
+            _keepSet.Add(key);
+        }
         if (_nearJob is not null)
         {
             foreach (int key in _nearJob.TileKeys)
             {
-                keep.Add(key);
+                _keepSet.Add(key);
             }
         }
 
@@ -1004,29 +1013,29 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
         {
             foreach (int key in _midJob.TileKeys)
             {
-                keep.Add(key);
+                _keepSet.Add(key);
             }
         }
 
-        var stale = new List<int>();
+        _staleList.Clear();
         lock (_tiles)
         {
             foreach (int key in _tiles.Keys)
             {
-                if (!keep.Contains(key))
+                if (!_keepSet.Contains(key))
                 {
-                    stale.Add(key);
+                    _staleList.Add(key);
                 }
             }
 
-            foreach (int key in stale)
+            foreach (int key in _staleList)
             {
                 _tiles.Remove(key);
             }
         }
         UpdateCanopyWindow();
 
-        if (stale.Count > 0)
+        if (_staleList.Count > 0)
         {
             RecomputeResidentMegabytes();
         }
@@ -1241,6 +1250,11 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
 
     private void StartLoads()
     {
+        if (_loadingTasks.Count >= 2 || _loadQueue.Count == 0 || StreamBudget.RemainingMilliseconds < 0.3)
+        {
+            return;
+        }
+
         while (_loadingTasks.Count < 2 && _loadQueue.Count > 0)
         {
             int key = _loadQueue.Dequeue();
@@ -1275,6 +1289,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
 
             ForestTileEntry localEntry = entry;
             _loadingTasks[key] = Task.Run(() => DecodeTile(localEntry, bytes));
+            break;
         }
     }
 
@@ -1463,6 +1478,10 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
                 job.TilePlaced = 0;
                 job.GridReady = false;
                 job.CurrentTileKey = int.MinValue;
+                if ((++budgetCounter & 31) == 0 && Exceeded(start))
+                {
+                    return;
+                }
                 continue;
             }
 
@@ -1474,6 +1493,10 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
                 job.TilePlaced = 0;
                 job.GridReady = false;
                 job.CurrentTileKey = int.MinValue;
+                if ((++budgetCounter & 31) == 0 && Exceeded(start))
+                {
+                    return;
+                }
                 continue;
             }
 
@@ -1491,6 +1514,10 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
                 if (minE > maxE || minN > maxN)
                 {
                     job.PolygonIndex++;
+                    if ((++budgetCounter & 31) == 0 && Exceeded(start))
+                    {
+                        return;
+                    }
                     continue;
                 }
 
@@ -1734,16 +1761,21 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
             {
                 layer.Set(buffer, job.UploadIndex, list[job.UploadIndex]);
                 job.UploadIndex++;
-                if ((job.UploadIndex & 63) == 0 && Exceeded(start))
+                if ((job.UploadIndex & 31) == 0 && Exceeded(start))
                 {
                     return;
                 }
             }
 
+            if (list.Count > 0 && Exceeded(start))
+            {
+                return;
+            }
+
             layer.Commit(buffer, list.Count);
             job.UploadLayer++;
             job.UploadIndex = 0;
-            if (Exceeded(start))
+            if (list.Count > 0 || Exceeded(start))
             {
                 return;
             }
@@ -1751,7 +1783,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
 
         NearInstances = SumNearInstances();
         _nearJob = null;
-        if (_midDirty)
+        if (_midDirty && !Exceeded(start))
         {
             StartMidJob();
         }
@@ -1827,7 +1859,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
             int cell = cy * tile.MaskWidth + cx;
             if (!tile.Covered(cell))
             {
-                if ((++budgetCounter & 127) == 0 && Exceeded(start))
+                if ((++budgetCounter & 63) == 0 && Exceeded(start))
                 {
                     return;
                 }
@@ -1845,7 +1877,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
                 || Airfield.IsInClearZone(east, north)
                 || _precincts?.Contains(east, north) == true)
             {
-                if ((++budgetCounter & 127) == 0 && Exceeded(start))
+                if ((++budgetCounter & 63) == 0 && Exceeded(start))
                 {
                     return;
                 }
@@ -1858,7 +1890,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
             // to near density at 2 km (37.5 % <= 2.7 km, 25 % 2.7-3.8 km, 12.5 % > 3.8 km).
             if (ForestMidThinning.ShouldSkip(tile.X, tile.Y, cx, cy, distance, _agl))
             {
-                if ((++budgetCounter & 127) == 0 && Exceeded(start))
+                if ((++budgetCounter & 63) == 0 && Exceeded(start))
                 {
                     return;
                 }
@@ -1871,7 +1903,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
                 && ForestSwampRules.ShouldSkipForSwampDensity(
                     Hash(tile.X, tile.Y, cell, 0, 0, ForestSwampRules.DensitySalt)))
             {
-                if ((++budgetCounter & 127) == 0 && Exceeded(start))
+                if ((++budgetCounter & 63) == 0 && Exceeded(start))
                 {
                     return;
                 }
@@ -1886,7 +1918,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
             List<Instance> list = job.Lists[species];
             if (list.Count >= _midLayers[species].Capacity)
             {
-                if ((++budgetCounter & 127) == 0 && Exceeded(start))
+                if ((++budgetCounter & 63) == 0 && Exceeded(start))
                 {
                     return;
                 }
@@ -1926,7 +1958,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
                 return;
             }
 
-            if ((++budgetCounter & 31) == 0 && Exceeded(start))
+            if ((++budgetCounter & 15) == 0 && Exceeded(start))
             {
                 return;
             }
@@ -1949,16 +1981,21 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
             {
                 layer.Set(buffer, job.UploadIndex, list[job.UploadIndex]);
                 job.UploadIndex++;
-                if ((job.UploadIndex & 63) == 0 && Exceeded(start))
+                if ((job.UploadIndex & 31) == 0 && Exceeded(start))
                 {
                     return;
                 }
             }
 
+            if (list.Count > 0 && Exceeded(start))
+            {
+                return;
+            }
+
             layer.Commit(buffer, list.Count);
             job.UploadLayer++;
             job.UploadIndex = 0;
-            if (Exceeded(start))
+            if (list.Count > 0 || Exceeded(start))
             {
                 return;
             }
@@ -2126,7 +2163,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
                     }
                 }
 
-                if ((++budgetCounter & 31) == 0 && Exceeded(start))
+                if ((++budgetCounter & 15) == 0 && Exceeded(start))
                 {
                     return;
                 }
@@ -2170,16 +2207,21 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
             {
                 layer.Set(buffer, job.UploadIndex, list[job.UploadIndex]);
                 job.UploadIndex++;
-                if ((job.UploadIndex & 63) == 0 && Exceeded(start))
+                if ((job.UploadIndex & 31) == 0 && Exceeded(start))
                 {
                     return;
                 }
             }
 
+            if (list.Count > 0 && Exceeded(start))
+            {
+                return;
+            }
+
             layer.Commit(buffer, list.Count);
             job.UploadLayer++;
             job.UploadIndex = 0;
-            if (Exceeded(start))
+            if (list.Count > 0 || Exceeded(start))
             {
                 return;
             }
@@ -2551,5 +2593,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
     }
 
     private readonly HashSet<int> _requiredSet = new();
+    private readonly HashSet<int> _keepSet = new();
+    private readonly List<int> _staleList = new();
     private readonly List<int> _completed = new();
 }
