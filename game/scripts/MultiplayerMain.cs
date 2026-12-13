@@ -340,7 +340,7 @@ public sealed partial class MultiplayerMain : Node3D
             ? GlobeNetworkGround.Create(pages, collisionRivers!, _waterMask).Surface
             : new AirfieldSurface(CarvedTerrain.GroundSurface(_map, _waterMask));
         LoadingScreen.Step("Indexing towns and structures");
-        _obstacles = StructureObstacleBootstrap.Build(_map, !HasFlag("--no-structures"));
+        _obstacles = StructureObstacleBootstrap.Build(_map, !HasFlag("--no-structures"), terrainSource: _map);
         _structureObstacles = _obstacles as StructureObstacleField;
         bool extendedRoster = _globe || _destructionNetTest;
         _definitions = extendedRoster

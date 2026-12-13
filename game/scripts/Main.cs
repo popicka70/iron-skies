@@ -575,6 +575,7 @@ public partial class Main : Node3D
     private double _destructionTestHoldAltitude;
     private double _destructionTestTrackIntegral;
     private double _destructionTestAileronTrim;
+    private bool _headlessFastForward;
     private ulong _destructionEmptyHash;
     private MapEditorController? _mapEditor;
     private bool _mapEditorMode;
@@ -2160,6 +2161,17 @@ public partial class Main : Node3D
             || HasUserFlag("--trim-test")
             || ReadUserOption("--terrain-lod-capture") is not null
             || ReadUserOption("--menu-shot") is not null;
+        _headlessFastForward = DisplayServer.GetName() == "headless"
+            && !HasUserFlag("--telemetry")
+            && !HasUserFlag("--no-fast-forward")
+            && (_takeoffTest || _formationTest
+                || (_strikeTest && _strikeShotsDir is null)
+                || (_gunnerTest && _gunnerShotsDir is null)
+                || _missionTest || _destructionTest);
+        if (_headlessFastForward)
+        {
+            Engine.MaxFps = 0;
+        }
         // Pre-build the types this sortie can show (opponents, bomber/formation, perf-box
         // escort) so the first real instance is a cache hit, not a mid-flight hitch. The
         // player's own type is already built by BuildAircraft. --no-warmup skips it.
@@ -2276,6 +2288,27 @@ public partial class Main : Node3D
     }
 
     public override void _PhysicsProcess(double delta)
+    {
+        if (_quitAfterInit)
+        {
+            return;
+        }
+
+        if (_headlessFastForward)
+        {
+            int burst = _destructionTest ? (_destructionTestDetonated ? 1 : 32) : 64;
+            for (int i = 0; i < burst && !_quitAfterInit; i++)
+            {
+                StepPhysicsTick(PhysicsDt, updateVisuals: i == burst - 1);
+            }
+
+            return;
+        }
+
+        StepPhysicsTick(delta, updateVisuals: true);
+    }
+
+    private void StepPhysicsTick(double delta, bool updateVisuals)
     {
         if (_quitAfterInit)
         {
@@ -2483,7 +2516,7 @@ public partial class Main : Node3D
         // Godot normally calls _PhysicsProcess once per fixed tick, but feeding the
         // variable callback delta through an accumulator also permits stale controls
         // when it catches up more than one step. Keep the test at exactly one step.
-        bool forceSingleStep = _takeoffTest || _strikeTest || _gunnerTest || _destructionTest;
+        bool forceSingleStep = _headlessFastForward || _takeoffTest || _strikeTest || _gunnerTest || _destructionTest;
         _stepClock.BeginFrame(delta, PhysicsDt, forceSingleStep);
         int steps = 0;
 
@@ -2898,128 +2931,153 @@ public partial class Main : Node3D
         }
 
         long poseStart = PerfTrace.GlobeStages ? Stopwatch.GetTimestamp() : 0;
-        UpdateRenderOrigin();
-        Transform3D playerXform = SimBridge.ToGodot(
-            _sim.State.Orientation, _sim.State.Position, _renderOrigin);
-        _aircraft.GlobalTransform = playerXform;
-        if (PerfTrace.GlobeStages)
-            PerfTrace.AddPose(Stopwatch.GetElapsedTime(poseStart).TotalMilliseconds);
+        if (updateVisuals || _globe)
+        {
+            UpdateRenderOrigin();
+        }
         _lastPlayerControls = playerControls;
-        double relHumidity;
-        double? ambientTempK = null;
-        double tempOffsetC = _weatherPreset?.SurfaceTemperatureOffsetC ?? 0.0;
-        if (_weatherPreset is not null && _weatherPreset.HasRegions)
+
+        if (updateVisuals)
         {
-            WeatherSample wxSample = WeatherPresetDiscovery.SampleAtObserver(
-                _weatherPreset, _sim, _ground, _heightmap.Meta.Origin, _tick * PhysicsDt, _globeFlight);
-            relHumidity = _humidityOverride >= 0.0
-                ? _humidityOverride
-                : FleetContrailModel.EstimateHumidity(in wxSample, _weatherPreset.Name);
-            ambientTempK = wxSample.TemperatureK;
+            Transform3D playerXform = SimBridge.ToGodot(
+                _sim.State.Orientation, _sim.State.Position, _renderOrigin);
+            _aircraft.GlobalTransform = playerXform;
+            if (PerfTrace.GlobeStages)
+                PerfTrace.AddPose(Stopwatch.GetElapsedTime(poseStart).TotalMilliseconds);
+            double relHumidity;
+            double? ambientTempK = null;
+            double tempOffsetC = _weatherPreset?.SurfaceTemperatureOffsetC ?? 0.0;
+            if (_weatherPreset is not null && _weatherPreset.HasRegions)
+            {
+                WeatherSample wxSample = WeatherPresetDiscovery.SampleAtObserver(
+                    _weatherPreset, _sim, _ground, _heightmap.Meta.Origin, _tick * PhysicsDt, _globeFlight);
+                relHumidity = _humidityOverride >= 0.0
+                    ? _humidityOverride
+                    : FleetContrailModel.EstimateHumidity(in wxSample, _weatherPreset.Name);
+                ambientTempK = wxSample.TemperatureK;
+            }
+            else
+            {
+                relHumidity = _humidityOverride >= 0.0
+                    ? _humidityOverride
+                    : FleetContrailModel.EstimateHumidity(_weatherPreset);
+            }
+            _fleetContrails?.BeginFrame(
+                delta, _renderOrigin, relHumidity, ambientTempK, tempOffsetC, _sun);
+            _aircraft.UpdateFrom(_sim, delta, playerControls,
+                _globeFlight is { } navigationFlight ? navigationFlight.TrueHeading / GlobeGeodesy.Degrees : null,
+                _playerTarget,
+                relHumidity);
+            _fleetContrails?.UpdateAircraft(_sim, _aircraft, _renderOrigin, playerXform);
+            _aircraft.UpdateGroundContact(_ground, _renderOrigin, _sim.State.Position, _sim.GearPosition);
+            UpdateStrikeTrucks();
+            _storeVisual.Update(
+                _sim, _aircraft.GlobalTransform, _renderOrigin, delta,
+                _storeHud.StationRemaining);
+            if (AircraftVisual.UsesShowcaseCombatFx(_definition.Id))
+            {
+                _playerSmoke.Update(0.0, 0.0);
+            }
+            else
+            {
+                _playerSmoke.Update(_sim.Damage.Smoke, _sim.Damage.Fire);
+            }
+            foreach (Enemy enemy in _enemies)
+            {
+                if (AircraftVisual.UsesShowcaseCombatFx(enemy.Sim.Definition.Id))
+                {
+                    enemy.Smoke.Update(0.0, 0.0);
+                }
+                else
+                {
+                    enemy.Smoke.Update(enemy.Sim.Damage.Smoke, enemy.Sim.Damage.Fire);
+                }
+                Transform3D enemyXform = SimBridge.ToGodot(
+                    enemy.Sim.State.Orientation, enemy.Sim.State.Position,
+                    _renderOrigin);
+                enemy.Visual.GlobalTransform = enemyXform;
+                enemy.Visual.UpdateFrom(enemy.Sim, delta, damageTarget: enemy.Target, relativeHumidity: relHumidity);
+                _fleetContrails?.UpdateAircraft(enemy.Sim, enemy.Visual, _renderOrigin, enemyXform);
+                enemy.Visual.Visible = !enemy.Sim.Destroyed
+                    || enemy.Sim.State.Position.Z > _heightmap.HeightAt(
+                        enemy.Sim.State.Position.X, enemy.Sim.State.Position.Y) + 2.0;
+                enemy.Visual.UpdateGroundContact(
+                    _ground, _renderOrigin, enemy.Sim.State.Position, enemy.Sim.GearPosition);
+                if (enemy.Sim.Destroyed)
+                {
+                    enemy.Down = true;
+                }
+            }
+
+            foreach (Bomber bomber in _bombers)
+            {
+                if (AircraftVisual.UsesShowcaseCombatFx(bomber.Sim.Definition.Id))
+                {
+                    bomber.Smoke.Update(0.0, 0.0);
+                }
+                else
+                {
+                    bomber.Smoke.Update(bomber.Sim.Damage.Smoke, bomber.Sim.Damage.Fire);
+                }
+                Transform3D bomberXform = SimBridge.ToGodot(
+                    bomber.Sim.State.Orientation, bomber.Sim.State.Position,
+                    _renderOrigin);
+                bomber.Visual.GlobalTransform = bomberXform;
+                bomber.Visual.UpdateFrom(bomber.Sim, delta, damageTarget: bomber.Target, relativeHumidity: relHumidity);
+                _fleetContrails?.UpdateAircraft(bomber.Sim, bomber.Visual, _renderOrigin, bomberXform);
+                bomber.Visual.Visible = !bomber.Sim.Destroyed
+                    || bomber.Sim.State.Position.Z > _heightmap.HeightAt(
+                        bomber.Sim.State.Position.X, bomber.Sim.State.Position.Y) + 2.0;
+                bomber.Visual.UpdateGroundContact(
+                    _ground, _renderOrigin, bomber.Sim.State.Position, bomber.Sim.GearPosition);
+                if (bomber.Sim.Destroyed)
+                {
+                    bomber.Down = true;
+                }
+            }
+
+            foreach (Wingman wingman in _wingmen)
+            {
+                if (AircraftVisual.UsesShowcaseCombatFx(wingman.Sim.Definition.Id))
+                {
+                    wingman.Smoke.Update(0.0, 0.0);
+                }
+                else
+                {
+                    wingman.Smoke.Update(wingman.Sim.Damage.Smoke, wingman.Sim.Damage.Fire);
+                }
+                Transform3D wingmanXform = SimBridge.ToGodot(
+                    wingman.Sim.State.Orientation, wingman.Sim.State.Position,
+                    _renderOrigin);
+                wingman.Visual.GlobalTransform = wingmanXform;
+                wingman.Visual.UpdateFrom(wingman.Sim, delta, relativeHumidity: relHumidity);
+                _fleetContrails?.UpdateAircraft(wingman.Sim, wingman.Visual, _renderOrigin, wingmanXform);
+                wingman.Visual.Visible = !wingman.Sim.Destroyed
+                    || wingman.Sim.State.Position.Z > _heightmap.HeightAt(
+                        wingman.Sim.State.Position.X, wingman.Sim.State.Position.Y) + 2.0;
+                wingman.Visual.UpdateGroundContact(
+                    _ground, _renderOrigin, wingman.Sim.State.Position, wingman.Sim.GearPosition);
+            }
+            _fleetContrails?.EndFrame();
         }
         else
         {
-            relHumidity = _humidityOverride >= 0.0
-                ? _humidityOverride
-                : FleetContrailModel.EstimateHumidity(_weatherPreset);
-        }
-        _fleetContrails?.BeginFrame(
-            delta, _renderOrigin, relHumidity, ambientTempK, tempOffsetC, _sun);
-        _aircraft.UpdateFrom(_sim, delta, playerControls,
-            _globeFlight is { } navigationFlight ? navigationFlight.TrueHeading / GlobeGeodesy.Degrees : null,
-            _playerTarget,
-            relHumidity);
-        _fleetContrails?.UpdateAircraft(_sim, _aircraft, _renderOrigin, playerXform);
-        _aircraft.UpdateGroundContact(_ground, _renderOrigin, _sim.State.Position, _sim.GearPosition);
-        UpdateStrikeTrucks();
-        _storeVisual.Update(
-            _sim, _aircraft.GlobalTransform, _renderOrigin, delta,
-            _storeHud.StationRemaining);
-        if (AircraftVisual.UsesShowcaseCombatFx(_definition.Id))
-        {
-            _playerSmoke.Update(0.0, 0.0);
-        }
-        else
-        {
-            _playerSmoke.Update(_sim.Damage.Smoke, _sim.Damage.Fire);
-        }
-        foreach (Enemy enemy in _enemies)
-        {
-            if (AircraftVisual.UsesShowcaseCombatFx(enemy.Sim.Definition.Id))
+            foreach (Enemy enemy in _enemies)
             {
-                enemy.Smoke.Update(0.0, 0.0);
+                if (enemy.Sim.Destroyed)
+                {
+                    enemy.Down = true;
+                }
             }
-            else
-            {
-                enemy.Smoke.Update(enemy.Sim.Damage.Smoke, enemy.Sim.Damage.Fire);
-            }
-            Transform3D enemyXform = SimBridge.ToGodot(
-                enemy.Sim.State.Orientation, enemy.Sim.State.Position,
-                _renderOrigin);
-            enemy.Visual.GlobalTransform = enemyXform;
-            enemy.Visual.UpdateFrom(enemy.Sim, delta, damageTarget: enemy.Target, relativeHumidity: relHumidity);
-            _fleetContrails?.UpdateAircraft(enemy.Sim, enemy.Visual, _renderOrigin, enemyXform);
-            enemy.Visual.Visible = !enemy.Sim.Destroyed
-                || enemy.Sim.State.Position.Z > _heightmap.HeightAt(
-                    enemy.Sim.State.Position.X, enemy.Sim.State.Position.Y) + 2.0;
-            enemy.Visual.UpdateGroundContact(
-                _ground, _renderOrigin, enemy.Sim.State.Position, enemy.Sim.GearPosition);
-            if (enemy.Sim.Destroyed)
-            {
-                enemy.Down = true;
-            }
-        }
 
-        foreach (Bomber bomber in _bombers)
-        {
-            if (AircraftVisual.UsesShowcaseCombatFx(bomber.Sim.Definition.Id))
+            foreach (Bomber bomber in _bombers)
             {
-                bomber.Smoke.Update(0.0, 0.0);
-            }
-            else
-            {
-                bomber.Smoke.Update(bomber.Sim.Damage.Smoke, bomber.Sim.Damage.Fire);
-            }
-            Transform3D bomberXform = SimBridge.ToGodot(
-                bomber.Sim.State.Orientation, bomber.Sim.State.Position,
-                _renderOrigin);
-            bomber.Visual.GlobalTransform = bomberXform;
-            bomber.Visual.UpdateFrom(bomber.Sim, delta, damageTarget: bomber.Target, relativeHumidity: relHumidity);
-            _fleetContrails?.UpdateAircraft(bomber.Sim, bomber.Visual, _renderOrigin, bomberXform);
-            bomber.Visual.Visible = !bomber.Sim.Destroyed
-                || bomber.Sim.State.Position.Z > _heightmap.HeightAt(
-                    bomber.Sim.State.Position.X, bomber.Sim.State.Position.Y) + 2.0;
-            bomber.Visual.UpdateGroundContact(
-                _ground, _renderOrigin, bomber.Sim.State.Position, bomber.Sim.GearPosition);
-            if (bomber.Sim.Destroyed)
-            {
-                bomber.Down = true;
+                if (bomber.Sim.Destroyed)
+                {
+                    bomber.Down = true;
+                }
             }
         }
-
-        foreach (Wingman wingman in _wingmen)
-        {
-            if (AircraftVisual.UsesShowcaseCombatFx(wingman.Sim.Definition.Id))
-            {
-                wingman.Smoke.Update(0.0, 0.0);
-            }
-            else
-            {
-                wingman.Smoke.Update(wingman.Sim.Damage.Smoke, wingman.Sim.Damage.Fire);
-            }
-            Transform3D wingmanXform = SimBridge.ToGodot(
-                wingman.Sim.State.Orientation, wingman.Sim.State.Position,
-                _renderOrigin);
-            wingman.Visual.GlobalTransform = wingmanXform;
-            wingman.Visual.UpdateFrom(wingman.Sim, delta, relativeHumidity: relHumidity);
-            _fleetContrails?.UpdateAircraft(wingman.Sim, wingman.Visual, _renderOrigin, wingmanXform);
-            wingman.Visual.Visible = !wingman.Sim.Destroyed
-                || wingman.Sim.State.Position.Z > _heightmap.HeightAt(
-                    wingman.Sim.State.Position.X, wingman.Sim.State.Position.Y) + 2.0;
-            wingman.Visual.UpdateGroundContact(
-                _ground, _renderOrigin, wingman.Sim.State.Position, wingman.Sim.GearPosition);
-        }
-        _fleetContrails?.EndFrame();
         if (_sim.Crashed && !_structureCrashLogged)
         {
             _structureCrashLogged = true;
@@ -3032,76 +3090,79 @@ public partial class Main : Node3D
                      + $"speed={_sim.Telemetry.SpeedMs:F1}");
         }
 
-        _hud.Visible = HudMessagePolicy.ShouldShowLegacyTelemetryText(_hudVisible, _debugHudTextVisible);
-        _keyLegend.Visible = _hudVisible;
-        if (!_hudVisible)
+        if (updateVisuals)
         {
-            _message.Visible = false;
-            _compassPanel.Visible = false;
-            _enginePanel.Visible = false;
-            _telemetryGraphPanel.Visible = false;
-            _visualCaptionsPanel.Visible = false;
-            if (_kneeboardPanel is not null)
+            _hud.Visible = HudMessagePolicy.ShouldShowLegacyTelemetryText(_hudVisible, _debugHudTextVisible);
+            _keyLegend.Visible = _hudVisible;
+            if (!_hudVisible)
             {
-                _kneeboardPanel.Visible = false;
+                _message.Visible = false;
+                _compassPanel.Visible = false;
+                _enginePanel.Visible = false;
+                _telemetryGraphPanel.Visible = false;
+                _visualCaptionsPanel.Visible = false;
+                if (_kneeboardPanel is not null)
+                {
+                    _kneeboardPanel.Visible = false;
+                }
+                if (_cinemaCameraBadge is not null)
+                {
+                    _cinemaCameraBadge.Visible = false;
+                }
             }
-            if (_cinemaCameraBadge is not null)
+            _viewRange.Tick(delta);
+            if (_renderOrigin.Globe is { } rangeGlobe)
             {
-                _cinemaCameraBadge.Visible = false;
+                _clouds?.SetOuterRange(
+                    rangeGlobe, _renderOrigin.East, _renderOrigin.North, _viewRange.OuterMeters);
             }
+
+            _terrain.SetFocus(SimBridge.ToGodot(_sim.State.Position));
+            long osmStart = Stopwatch.GetTimestamp();
+            _osm.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
+            _forests.SetFocus(_sim.State.Position.X, _sim.State.Position.Y,
+                _sim.State.Position.Z);
+            _structures.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
+            _structureDamageFx?.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
+            _airfields.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
+            UpdateFlakAndSearchlightFx(delta);
+            double osmMilliseconds =
+                (Stopwatch.GetTimestamp() - osmStart) * 1000.0 / Stopwatch.Frequency;
+            if (osmMilliseconds > 16.0)
+            {
+                GD.Print($"[stream] OSM focus update {osmMilliseconds:0.0} ms");
+            }
+
+            poseStart = PerfTrace.GlobeStages ? Stopwatch.GetTimestamp() : 0;
+            UpdateCamera(delta);
+            if (PerfTrace.GlobeStages)
+                PerfTrace.AddPose(Stopwatch.GetElapsedTime(poseStart).TotalMilliseconds);
+
+            _weatherVisual?.Update(
+                _weatherPreset, _sim, _ground, _heightmap.Meta.Origin, _globeFlight,
+                _weatherSessionSeed, _tick * PhysicsDt, delta, _camera,
+                _cameraMode == CameraMode.Cockpit && _audioFlybyCamEnu is null,
+                _aircraft.CanopyOpenFraction);
+
+            if (_pilotGVisionOverlay is not null)
+            {
+                double normalG = _demoGLoadOverride ?? _sim.Telemetry.LoadFactorG;
+                bool inCockpit = _cameraMode == CameraMode.Cockpit && _audioFlybyCamEnu is null;
+                _pilotGVisionOverlay.Step(normalG, delta, inCockpit);
+            }
+
+            if (_sortieDebriefPanel is not null && !GetTree().Paused && !_replaying)
+            {
+                UpdateSortieDebrief(delta);
+            }
+
+            if (_demoStrafeImpactsMode is not null && !ShouldSuppressDemoStrafeImpacts())
+            {
+                UpdateDemoStrafeImpacts();
+            }
+
+            UpdateAudioFromScene(delta);
         }
-        _viewRange.Tick(delta);
-        if (_renderOrigin.Globe is { } rangeGlobe)
-        {
-            _clouds?.SetOuterRange(
-                rangeGlobe, _renderOrigin.East, _renderOrigin.North, _viewRange.OuterMeters);
-        }
-
-        _terrain.SetFocus(SimBridge.ToGodot(_sim.State.Position));
-        long osmStart = Stopwatch.GetTimestamp();
-        _osm.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
-        _forests.SetFocus(_sim.State.Position.X, _sim.State.Position.Y,
-            _sim.State.Position.Z);
-        _structures.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
-        _structureDamageFx?.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
-        _airfields.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
-        UpdateFlakAndSearchlightFx(delta);
-        double osmMilliseconds =
-            (Stopwatch.GetTimestamp() - osmStart) * 1000.0 / Stopwatch.Frequency;
-        if (osmMilliseconds > 16.0)
-        {
-            GD.Print($"[stream] OSM focus update {osmMilliseconds:0.0} ms");
-        }
-
-        poseStart = PerfTrace.GlobeStages ? Stopwatch.GetTimestamp() : 0;
-        UpdateCamera(delta);
-        if (PerfTrace.GlobeStages)
-            PerfTrace.AddPose(Stopwatch.GetElapsedTime(poseStart).TotalMilliseconds);
-
-        _weatherVisual?.Update(
-            _weatherPreset, _sim, _ground, _heightmap.Meta.Origin, _globeFlight,
-            _weatherSessionSeed, _tick * PhysicsDt, delta, _camera,
-            _cameraMode == CameraMode.Cockpit && _audioFlybyCamEnu is null,
-            _aircraft.CanopyOpenFraction);
-
-        if (_pilotGVisionOverlay is not null)
-        {
-            double normalG = _demoGLoadOverride ?? _sim.Telemetry.LoadFactorG;
-            bool inCockpit = _cameraMode == CameraMode.Cockpit && _audioFlybyCamEnu is null;
-            _pilotGVisionOverlay.Step(normalG, delta, inCockpit);
-        }
-
-        if (_sortieDebriefPanel is not null && !GetTree().Paused && !_replaying)
-        {
-            UpdateSortieDebrief(delta);
-        }
-
-        if (_demoStrafeImpactsMode is not null && !ShouldSuppressDemoStrafeImpacts())
-        {
-            UpdateDemoStrafeImpacts();
-        }
-
-        UpdateAudioFromScene(delta);
         _sessionPersistence?.Tick(delta, (uint)_tick, _tick * PhysicsDt);
 
         if (_audio.RecordingCompleted)
@@ -3141,17 +3202,20 @@ public partial class Main : Node3D
                 if (_globeFlight is { } flight)
                     GD.Print(FormattableString.Invariant(
                         $"[globe-takeoff] runway={GlobePhase2.NormandyRunway} datum={GlobeDatum.PayloadHash} distance={flight.GroundTrackMetres:F3}m tick={_tick} hash={flight.StateHash(_sim.State):X16} reanchors={flight.Reanchors} maxRoundTrip={flight.MaxRebaseError * 1000:F6}mm"));
+                _quitAfterInit = true;
                 GetTree().Quit();
             }
             else if (_sim.Crashed)
             {
                 GD.Print($"[takeoff] fail: crashed ({AircraftSimulator.CrashCauseLabel(_sim.CrashCause)}) at {seconds}s");
+                _quitAfterInit = true;
                 GetTree().Quit();
             }
             else if (_sim.Telemetry.OnGround
                 && _sim.State.Position.Y > Airfield.SouthThreshold + Airfield.LengthMeters + 150.0)
             {
                 GD.Print("[takeoff] fail: overran the runway");
+                _quitAfterInit = true;
                 GetTree().Quit();
             }
             else if (seconds > 45)
@@ -3159,6 +3223,7 @@ public partial class Main : Node3D
                 GD.Print($"[takeoff] fail: still on the ground after 45 s; "
                     + $"max-bank={_takeoffPilot!.MaximumBankRad / DeterministicMath.DegToRad:F2} deg "
                     + $"max-heading-error={_takeoffPilot.MaximumHeadingErrorRad / DeterministicMath.DegToRad:F2} deg");
+                _quitAfterInit = true;
                 GetTree().Quit();
             }
         }
@@ -4975,6 +5040,7 @@ public partial class Main : Node3D
                      $"landed={_mission?.Objectives[1].Progress} " +
                      $"bombers={_bombers.Count} " +
                      $"elapsed={_mission?.ElapsedText()}");
+            _quitAfterInit = true;
             GetTree().Quit(_globe && _mission?.Complete != true ? 1 : 0);
         }
     }
@@ -5104,6 +5170,7 @@ public partial class Main : Node3D
             }
 
             GD.Print(text.ToString());
+            _quitAfterInit = true;
             GetTree().Quit(_globe && (hits != _missionTargets.Count || _strikeDetonations.Count != 2) ? 1 : 0);
         }
     }
@@ -5191,6 +5258,7 @@ public partial class Main : Node3D
         bool Fail(string msg)
         {
             GD.PushError($"[destruction-test] FAIL: {msg}");
+            _quitAfterInit = true;
             GetTree().Quit(1);
             return false;
         }
@@ -5489,6 +5557,7 @@ public partial class Main : Node3D
         field.DamageReader = _sessionDestructionState;
         GD.Print(FormattableString.Invariant(
             $"[destruction-test] PASS cell=({detCellX},{detCellY}) rev={cellRev} tracked={tracked} light={lightCount} gutted={guttedCount} rubble={rubbleCount} fires={fireCount} overlays={renderDiag.OverlayInstanceCount} blocksWithMask={renderDiag.ResidentBlocksWithMask} fxEmitters={_structureDamageFx?.ActiveEmitterCount ?? 0} flyHighCrashed={flyHigh.Crashed} flyLowCrashed={flyLow.Crashed} hash={liveStateHash:X16} cellHash={liveCellHash:X16}"));
+        _quitAfterInit = true;
         GetTree().Quit(0);
     }
 
@@ -5768,6 +5837,7 @@ public partial class Main : Node3D
         sb.Append($"\n[gunner-test] rounds={totalRounds} hits={_gunnerTotalHits} "
             + $"playerHealth={health:F1} deterministic");
         GD.Print(sb.ToString());
+        _quitAfterInit = true;
         GetTree().Quit(_globe && _gunnerTotalHits == 0 ? 1 : 0);
     }
 
@@ -5798,6 +5868,7 @@ public partial class Main : Node3D
             && separationError <= 2.0;
         GD.Print(FormattableString.Invariant(
             $"[gunner-globe-gate] tick={_tick} rounds={rounds}/{expectedRounds} roundDelta={roundDelta} hits={_gunnerTotalHits}/{expectedHits} separationError={separationError:F3}m {(pass ? "PASS" : "FAIL")}"));
+        _quitAfterInit = true;
         GetTree().Quit(pass ? 0 : 1);
     }
 
@@ -6191,7 +6262,7 @@ public partial class Main : Node3D
     /// </summary>
     private void WarmAircraftVisuals()
     {
-        if (_noWarmup)
+        if (_noWarmup || (_headlessFastForward && !_warmupTest))
         {
             return;
         }
@@ -8429,6 +8500,7 @@ public partial class Main : Node3D
             + $"minAgl={_formationMinimumAgl:F1}m "
             + $"maxAlpha={_formationMaximumAlphaDeg:F2}deg "
             + $"pass={pass}");
+        _quitAfterInit = true;
         GetTree().Quit(pass ? 0 : 1);
     }
 
@@ -9435,7 +9507,7 @@ public partial class Main : Node3D
             _structures.Build(_heightmap);
         }
 
-        _obstacles = StructureObstacleBootstrap.Build(_heightmap, structuresEnabled);
+        _obstacles = StructureObstacleBootstrap.Build(_heightmap, structuresEnabled, _structures, _heightmap);
 
         _worldRoot.AddChild(_structures);
         _structureDamageFx = new StructureDamageFx
