@@ -263,6 +263,7 @@ public sealed partial class MultiplayerMain : Node3D
         _destructionNetBomb = HasFlag("--destruction-net-bomb");
         _scriptedNetInput = _globeNetTest || _destructionNetTest || HasFlag("--net-test-controls");
         _telemetry = _globe && HasFlag("--telemetry");
+        ConfigureRenderPose();
         string serverName = ReadOption("--name") ?? "Iron Skies Server";
         if (string.IsNullOrWhiteSpace(serverName))
         {
@@ -633,6 +634,7 @@ public sealed partial class MultiplayerMain : Node3D
         _accumulator += delta;
         int steps = 0;
         double targetEvalNow = _remoteTargets.Count > 0 ? Time.GetTicksMsec() / 1000.0 : 0.0;
+        BeginRenderPoseTick();
         while (_accumulator >= PhysicsDt && steps < 8)
         {
             foreach ((byte id, DamageTarget target) in _remoteTargets)
@@ -657,7 +659,7 @@ public sealed partial class MultiplayerMain : Node3D
         TickClientDestruction(delta);
 
         UpdateRenderOrigin();
-        _playerVisual.GlobalTransform = LocalTransform();
+        _playerVisual.GlobalTransform = EndRenderPoseTick();
         double relHumidity = FleetContrailModel.EstimateHumidity(_weatherPreset);
         _playerVisual.UpdateFrom(_localSim, delta, controls, relativeHumidity: relHumidity);
         _playerVisual.UpdateGroundContact(_ground, _renderOrigin, _localSim.State.Position, _localSim.GearPosition);
@@ -1434,7 +1436,7 @@ public sealed partial class MultiplayerMain : Node3D
 
     private void UpdateRemotes(double delta)
     {
-        double now = Time.GetTicksMsec() / 1000.0;
+        double now = RemotePoseClockSeconds();
 
         foreach (RemotePlayer remote in _remotes.Values)
         {
@@ -2665,11 +2667,11 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         Vector3 position = SimBridge.ToGodot(
-            _localSim.State.Position, _renderOrigin);
-        var basis = SimBridge.ToGodot(_localSim.State.Orientation);
+            _viewPosition, _renderOrigin);
+        var basis = SimBridge.ToGodot(_viewOrientation);
         if (_renderOrigin.Globe is { } mpGlobe)
         {
-            basis = mpGlobe.Orientation(_localSim.State.Position, basis);
+            basis = mpGlobe.Orientation(_viewPosition, basis);
         }
         Vector3 forward = -basis.Z;
         Vector3 up = basis.Y;
@@ -2712,11 +2714,11 @@ public sealed partial class MultiplayerMain : Node3D
             const bool stabilizeView = false;
             _cockpitViewStabilizer.Reset();
             Quat viewOrientation = _cockpitViewStabilizer.Step(
-                _localSim.State.Orientation, delta, stabilizeView);
+                _viewOrientation, delta, stabilizeView);
             Basis viewBasis = basis;
             if (stabilizeView && _renderOrigin.Globe is { } viewGlobe)
             {
-                viewBasis = viewGlobe.Orientation(_localSim.State.Position, viewBasis);
+                viewBasis = viewGlobe.Orientation(_viewPosition, viewBasis);
             }
 
             float cockpitYawRad = headPose.IsActive ? (float)headPose.YawRad : (float)_cockpitLook.YawRadians;

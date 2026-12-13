@@ -58,6 +58,7 @@ public partial class Main : Node3D
         public GlobeFlight? Globe { get; init; }
         public PursuitPilot Pilot { get; init; } = new();
         public bool Down;
+        public RenderPoseTrack Pose;
     }
 
     private AircraftSimulator _sim = null!;
@@ -147,6 +148,7 @@ public partial class Main : Node3D
         public GunnerSystem? Gunner;
         public Vec3 Waypoint;
         public bool Down;
+        public RenderPoseTrack Pose;
     }
 
     private sealed class Wingman
@@ -157,6 +159,7 @@ public partial class Main : Node3D
         public GlobeFlight? Globe { get; init; }
         public PursuitPilot Pilot { get; } = new();
         public int Side;
+        public RenderPoseTrack Pose;
     }
 
     private sealed class CountingObstacleField : IObstacleField
@@ -1227,6 +1230,7 @@ public partial class Main : Node3D
         // Spec 0038: --pacing-trace <csv> records one row per presented frame after a warm-up
         // from the spawn hand-off, writes the CSV and a [pacing] summary, then quits.
         _pacing = PacingTrace.FromCommandLine(this, ReadUserOption, FillPacingSample, OnPacingTraceFinished);
+        ConfigureRenderPose();
 
         string? cliScenario = SingleMissionScenarioModel.ParseCliScenario(OS.GetCmdlineUserArgs());
         string? requestedScenario = cliScenario
@@ -2592,6 +2596,7 @@ public partial class Main : Node3D
             _perfBoxSimStart = Stopwatch.GetTimestamp();
         }
 
+        BeginRenderPoseTick();
         while (steps < 8 && _stepClock.TryTakeStep(PhysicsDt))
         {
             if (_sessionDestructionState is not null)
@@ -2982,8 +2987,9 @@ public partial class Main : Node3D
 
         if (updateVisuals)
         {
+            EndRenderPoseTick();
             Transform3D playerXform = SimBridge.ToGodot(
-                _sim.State.Orientation, _sim.State.Position, _renderOrigin);
+                _viewOrientation, _viewPosition, _renderOrigin);
             _aircraft.GlobalTransform = playerXform;
             if (PerfTrace.GlobeStages)
                 PerfTrace.AddPose(Stopwatch.GetElapsedTime(poseStart).TotalMilliseconds);
@@ -3035,9 +3041,7 @@ public partial class Main : Node3D
                 {
                     enemy.Smoke.Update(enemy.Sim.Damage.Smoke, enemy.Sim.Damage.Fire);
                 }
-                Transform3D enemyXform = SimBridge.ToGodot(
-                    enemy.Sim.State.Orientation, enemy.Sim.State.Position,
-                    _renderOrigin);
+                Transform3D enemyXform = AiRenderTransform(enemy.Sim, ref enemy.Pose);
                 enemy.Visual.GlobalTransform = enemyXform;
                 enemy.Visual.UpdateFrom(enemy.Sim, delta, damageTarget: enemy.Target, relativeHumidity: relHumidity);
                 _fleetContrails?.UpdateAircraft(enemy.Sim, enemy.Visual, _renderOrigin, enemyXform);
@@ -3062,9 +3066,7 @@ public partial class Main : Node3D
                 {
                     bomber.Smoke.Update(bomber.Sim.Damage.Smoke, bomber.Sim.Damage.Fire);
                 }
-                Transform3D bomberXform = SimBridge.ToGodot(
-                    bomber.Sim.State.Orientation, bomber.Sim.State.Position,
-                    _renderOrigin);
+                Transform3D bomberXform = AiRenderTransform(bomber.Sim, ref bomber.Pose);
                 bomber.Visual.GlobalTransform = bomberXform;
                 bomber.Visual.UpdateFrom(bomber.Sim, delta, damageTarget: bomber.Target, relativeHumidity: relHumidity);
                 _fleetContrails?.UpdateAircraft(bomber.Sim, bomber.Visual, _renderOrigin, bomberXform);
@@ -3089,9 +3091,7 @@ public partial class Main : Node3D
                 {
                     wingman.Smoke.Update(wingman.Sim.Damage.Smoke, wingman.Sim.Damage.Fire);
                 }
-                Transform3D wingmanXform = SimBridge.ToGodot(
-                    wingman.Sim.State.Orientation, wingman.Sim.State.Position,
-                    _renderOrigin);
+                Transform3D wingmanXform = AiRenderTransform(wingman.Sim, ref wingman.Pose);
                 wingman.Visual.GlobalTransform = wingmanXform;
                 wingman.Visual.UpdateFrom(wingman.Sim, delta, relativeHumidity: relHumidity);
                 _fleetContrails?.UpdateAircraft(wingman.Sim, wingman.Visual, _renderOrigin, wingmanXform);
@@ -3493,6 +3493,8 @@ public partial class Main : Node3D
         {
             return;
         }
+
+        RenderPoseWithoutTick();
 
         // --quit-after <s>: wall-clock quit so a headless probe of a normal sortie
         // ends cleanly (the test flags quit on their own verdict). Default off.
@@ -11378,11 +11380,11 @@ public partial class Main : Node3D
             _aircraft.SetCockpitPanelOffset(Vector3.Zero);
             if (!_camFixedAnchorInitialized)
             {
-                Vec3 acPos = _sim.State.Position;
+                Vec3 acPos = _viewPosition;
                 Vec3 upDir = _globe
                     ? CameraCinemaModel.ComputeGlobeLocalUpFromEcef(acPos)
                     : Vec3.UnitZ;
-                Vec3 rawFwd = _sim.State.Orientation.Rotate(Vec3.UnitX);
+                Vec3 rawFwd = _viewOrientation.Rotate(Vec3.UnitX);
                 Vec3 horizFwd = (rawFwd - upDir * rawFwd.Dot(upDir)).NormalizedOrZero();
                 if (horizFwd.LengthSquared < 1e-6)
                 {
@@ -11407,7 +11409,7 @@ public partial class Main : Node3D
                 _camFixedAnchorInitialized = true;
             }
 
-            Vec3 desiredLook = _sim.State.Position;
+            Vec3 desiredLook = _viewPosition;
             if (_camFixedTrackBombs)
             {
                 if (_camFixedImpactCount > 0)
@@ -11494,7 +11496,7 @@ public partial class Main : Node3D
         if (_cameraMode == CameraMode.Top)
         {
             StepCockpitCameraImpulse(delta, inCockpit: false);
-            Vector3 target = SimBridge.ToGodot(_sim.State.Position, _renderOrigin);
+            Vector3 target = SimBridge.ToGodot(_viewPosition, _renderOrigin);
             _camera.GlobalPosition = target + new Vector3(0.0f, 700.0f, 0.0f);
             _camera.LookAt(target, new Vector3(0.0f, 0.0f, -1.0f));
             return;
@@ -11504,13 +11506,13 @@ public partial class Main : Node3D
         {
             StepCockpitCameraImpulse(delta, inCockpit: false);
             _aircraft.SetCockpitPanelOffset(Vector3.Zero);
-            Vec3 acPos = _sim.State.Position;
+            Vec3 acPos = _viewPosition;
             CinemaAircraftInput acInput = new(
                 PositionEnu: acPos,
-                VelocityEnu: _sim.State.VelocityEnu,
-                ForwardEnu: _sim.State.Orientation.Rotate(Vec3.UnitX),
-                RightEnu: _sim.State.Orientation.Rotate(Vec3.UnitY),
-                UpEnu: -_sim.State.Orientation.Rotate(Vec3.UnitZ),
+                VelocityEnu: _viewVelocity,
+                ForwardEnu: _viewOrientation.Rotate(Vec3.UnitX),
+                RightEnu: _viewOrientation.Rotate(Vec3.UnitY),
+                UpEnu: -_viewOrientation.Rotate(Vec3.UnitZ),
                 GroundHeightM: SampleCinemaGroundHeight(acPos.X, acPos.Y));
             FlybyConfig flyCfg = FlybyConfig.Default;
             CameraCinemaPose pose;
@@ -11562,13 +11564,13 @@ public partial class Main : Node3D
         {
             StepCockpitCameraImpulse(delta, inCockpit: false);
             _aircraft.SetCockpitPanelOffset(Vector3.Zero);
-            Vec3 acPos = _sim.State.Position;
+            Vec3 acPos = _viewPosition;
             CinemaAircraftInput acInput = new(
                 PositionEnu: acPos,
-                VelocityEnu: _sim.State.VelocityEnu,
-                ForwardEnu: _sim.State.Orientation.Rotate(Vec3.UnitX),
-                RightEnu: _sim.State.Orientation.Rotate(Vec3.UnitY),
-                UpEnu: -_sim.State.Orientation.Rotate(Vec3.UnitZ),
+                VelocityEnu: _viewVelocity,
+                ForwardEnu: _viewOrientation.Rotate(Vec3.UnitX),
+                RightEnu: _viewOrientation.Rotate(Vec3.UnitY),
+                UpEnu: -_viewOrientation.Rotate(Vec3.UnitZ),
                 GroundHeightM: SampleCinemaGroundHeight(acPos.X, acPos.Y));
             TrackConfig trkCfg = TrackConfig.Default;
             CinemaTargetInput targetInput = ResolveTrackCinemaTarget(acPos);
@@ -11585,13 +11587,13 @@ public partial class Main : Node3D
 
         if (_cameraMode == CameraMode.Cockpit)
         {
-            var cockpitBasis = SimBridge.ToGodot(_sim.State.Orientation);
+            var cockpitBasis = SimBridge.ToGodot(_viewOrientation);
             if (_renderOrigin.Globe is { } cockpitGlobe)
             {
-                cockpitBasis = cockpitGlobe.Orientation(_sim.State.Position, cockpitBasis);
+                cockpitBasis = cockpitGlobe.Orientation(_viewPosition, cockpitBasis);
             }
             Vector3 aircraft = SimBridge.ToGodot(
-                _sim.State.Position, _renderOrigin);
+                _viewPosition, _renderOrigin);
             // Hero eye datums follow the authored seats and reflector apertures; one table
             // (SpitfireCockpitMotionModel.GetPilotEyeDatum) serves single player, multiplayer
             // and the cockpit rigs.
@@ -11671,11 +11673,11 @@ public partial class Main : Node3D
             const bool stabilizeView = false;
             _cockpitViewStabilizer.Reset();
             Quat viewOrientation = _cockpitViewStabilizer.Step(
-                _sim.State.Orientation, delta, stabilizeView);
+                _viewOrientation, delta, stabilizeView);
             Basis viewBasis = cockpitBasis;
             if (stabilizeView && _renderOrigin.Globe is { } viewGlobe)
             {
-                viewBasis = viewGlobe.Orientation(_sim.State.Position, viewBasis);
+                viewBasis = viewGlobe.Orientation(_viewPosition, viewBasis);
             }
 
             float cockpitYawRad = headPose.IsActive ? (float)headPose.YawRad : (float)_cockpitLook.YawRadians;
@@ -11723,10 +11725,10 @@ public partial class Main : Node3D
         StepCockpitCameraImpulse(delta, inCockpit: false);
         _aircraft.SetCockpitPanelOffset(Vector3.Zero);
 
-        Vector3 position = SimBridge.ToGodot(_sim.State.Position, _renderOrigin);
-        var basis = SimBridge.ToGodot(_sim.State.Orientation);
+        Vector3 position = SimBridge.ToGodot(_viewPosition, _renderOrigin);
+        var basis = SimBridge.ToGodot(_viewOrientation);
         if (_renderOrigin.Globe is { } globe)
-            basis = globe.Orientation(_sim.State.Position, basis);
+            basis = globe.Orientation(_viewPosition, basis);
         Vector3 up = basis.Y;
 
         float effectiveChaseYaw = _chaseYaw;
@@ -11734,7 +11736,7 @@ public partial class Main : Node3D
         if (_chaseSwayEnabled || _chaseOrbitRateDegPerSec != 0.0f)
         {
             CameraCinemaModel.EvaluateChaseSway(
-                _tick * PhysicsDt,
+                _tick * PhysicsDt + _viewTimeOffset,
                 _chaseYaw,
                 _chasePitch,
                 _chaseSwayEnabled ? _chaseSwayYawAmpDeg : 0.0,
@@ -12013,7 +12015,7 @@ public partial class Main : Node3D
                 continue;
             }
 
-            Vec3 bp = b.Sim.State.Position;
+            Vec3 bp = RenderTimePosition(b.Sim);
             double dSq = (bp - playerPos).LengthSquared;
             if (dSq < nearestBomberDistSq)
             {
@@ -12036,7 +12038,7 @@ public partial class Main : Node3D
                     continue;
                 }
 
-                Vec3 bp = b.Sim.State.Position;
+                Vec3 bp = RenderTimePosition(b.Sim);
                 if ((bp - nearestBomberPos).LengthSquared <= clusterRadiusSq)
                 {
                     sum += bp;
@@ -12060,7 +12062,7 @@ public partial class Main : Node3D
                 continue;
             }
 
-            Vec3 ep = e.Sim.State.Position;
+            Vec3 ep = RenderTimePosition(e.Sim);
             double dSq = (ep - playerPos).LengthSquared;
             if (dSq < nearestEnemyDistSq)
             {
