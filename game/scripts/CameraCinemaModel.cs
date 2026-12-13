@@ -153,6 +153,21 @@ public struct TrackState
 }
 
 /// <summary>
+/// Mutable zero-allocation state for a fixed world-position spectator vantage camera.
+/// </summary>
+public struct FixedVantageState
+{
+    public bool Initialized;
+    public Vec3 SmoothedLookTargetEnu;
+
+    public void Reset()
+    {
+        Initialized = false;
+        SmoothedLookTargetEnu = Vec3.Zero;
+    }
+}
+
+/// <summary>
 /// Output camera pose in theatre ENU metres plus FOV and status metadata.
 /// </summary>
 public readonly record struct CameraCinemaPose(
@@ -772,6 +787,75 @@ public static class CameraCinemaModel
             _ => "Solo Hero",
         };
         return $"CAM: TARGET TRACK — {targetLabel} (F4)\nF1 Cockpit · F2 Chase · F3 Fly-By · F4 Track · F5 Top · C";
+    }
+
+    /// <summary>
+    /// Evaluates smooth sinusoidal chase-camera sway and optional steady orbit drift
+    /// around the aircraft for promotional cinema captures. Deterministic and zero-allocation.
+    /// </summary>
+    public static void EvaluateChaseSway(
+        double elapsedSeconds,
+        double baseYawRad,
+        double basePitchDeg,
+        double yawAmpDeg,
+        double pitchAmpDeg,
+        double periodSeconds,
+        double orbitRateDegPerSec,
+        out double yawRad,
+        out double pitchDeg)
+    {
+        double t = double.IsFinite(elapsedSeconds) && elapsedSeconds > 0.0 ? elapsedSeconds : 0.0;
+        double bYaw = SanitizeDouble(baseYawRad, 0.0);
+        double bPitch = SanitizeDouble(basePitchDeg, 15.0);
+        double yAmp = SanitizeDouble(yawAmpDeg, 0.0);
+        double pAmp = SanitizeDouble(pitchAmpDeg, 0.0);
+        double period = SanitizeDouble(periodSeconds, 0.0);
+        double orbitRate = SanitizeDouble(orbitRateDegPerSec, 0.0);
+
+        double phase = period > 1e-3 ? (DeterministicMath.TwoPi * t / period) : 0.0;
+        double yawOffsetDeg = yAmp * DeterministicMath.Sin(phase) + orbitRate * t;
+        double pitchOffsetDeg = pAmp * DeterministicMath.Sin(phase * 0.7 + 0.6);
+
+        yawRad = bYaw + yawOffsetDeg * DeterministicMath.DegToRad;
+        pitchDeg = Clamp(bPitch + pitchOffsetDeg, -12.0, 85.0);
+    }
+
+    /// <summary>
+    /// Steps a stationary world-anchored spectator vantage camera whose look target
+    /// smoothly tracks a moving subject (aircraft, falling bombs, or impact zone).
+    /// Deterministic and zero-allocation.
+    /// </summary>
+    public static CameraCinemaPose StepFixedVantageCamera(
+        ref FixedVantageState state,
+        Vec3 anchorPosEnu,
+        Vec3 desiredLookTargetEnu,
+        double fovDegrees,
+        double deltaSeconds,
+        double lookSmoothingTauSeconds)
+    {
+        Vec3 anchor = SanitizeVec(anchorPosEnu, Vec3.Zero);
+        Vec3 desiredLook = SanitizeVec(desiredLookTargetEnu, anchor + Vec3.UnitY);
+        double dt = SanitizeNonNegative(deltaSeconds, 0.0);
+
+        if (!state.Initialized || !IsFiniteVec(state.SmoothedLookTargetEnu))
+        {
+            state.SmoothedLookTargetEnu = desiredLook;
+            state.Initialized = true;
+        }
+        else
+        {
+            double alpha = SmoothAlpha(dt, lookSmoothingTauSeconds);
+            state.SmoothedLookTargetEnu = LerpVec(state.SmoothedLookTargetEnu, desiredLook, alpha);
+        }
+
+        return new CameraCinemaPose(
+            PositionEnu: anchor,
+            LookTargetEnu: state.SmoothedLookTargetEnu,
+            UpEnu: Vec3.UnitZ,
+            FovDegrees: Clamp(SanitizeDouble(fovDegrees, 44.0), 18.0, 80.0),
+            ReplantedThisFrame: false,
+            HasActiveTarget: true,
+            TargetKind: CinemaTargetKind.None);
     }
 
     private static void ResolveHorizontalTrack(

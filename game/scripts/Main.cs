@@ -639,6 +639,19 @@ public partial class Main : Node3D
     private float _chaseYaw;
     private float _chasePitch = 15.0f;
     private float _chaseDistance = 26.0f;
+    private bool _chaseSwayEnabled;
+    private float _chaseSwayYawAmpDeg;
+    private float _chaseSwayPitchAmpDeg;
+    private float _chaseSwayPeriodSec = 12.0f;
+    private float _chaseOrbitRateDegPerSec;
+    private (double RightM, double FwdM, double UpOffsetM, float FovDeg)? _camFixedOffset;
+    private bool _camFixedTrackBombs;
+    private bool _camFixedAnchorInitialized;
+    private Vec3 _camFixedAnchorPos;
+    private FixedVantageState _camFixedState;
+    private Vec3 _camFixedImpactSum;
+    private int _camFixedImpactCount;
+    private int[] _scriptedReleaseTicks = Array.Empty<int>();
     private bool _flybyManualPositioned;
     private float _flybyYawRad;
     private float _flybyPitchDeg;
@@ -1644,6 +1657,78 @@ public partial class Main : Node3D
         if (float.TryParse(ReadUserOption("--chase-distance"), out float chaseDistance))
         {
             _chaseDistance = Mathf.Clamp(chaseDistance, 8.0f, 2_000.0f);
+        }
+
+        if (ReadUserOption("--chase-sway") is { } chaseSwayOpt)
+        {
+            string[] parts = chaseSwayOpt.Split(',');
+            if (parts.Length >= 3
+                && float.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out float yawAmp)
+                && float.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out float pitchAmp)
+                && float.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out float period)
+                && float.IsFinite(yawAmp) && float.IsFinite(pitchAmp) && float.IsFinite(period)
+                && period > 0.1f)
+            {
+                _chaseSwayEnabled = true;
+                _chaseSwayYawAmpDeg = yawAmp;
+                _chaseSwayPitchAmpDeg = pitchAmp;
+                _chaseSwayPeriodSec = period;
+            }
+            else
+            {
+                GD.PushError("--chase-sway requires yawAmpDeg,pitchAmpDeg,periodSec (periodSec > 0.1).");
+            }
+        }
+
+        if (float.TryParse(ReadUserOption("--chase-orbit-rate"), NumberStyles.Float, CultureInfo.InvariantCulture, out float chaseOrbitRate)
+            && float.IsFinite(chaseOrbitRate))
+        {
+            _chaseOrbitRateDegPerSec = chaseOrbitRate;
+        }
+
+        if (ReadUserOption("--cam-fixed-offset") is { } camFixedOpt)
+        {
+            string[] parts = camFixedOpt.Split(',');
+            if (parts.Length >= 3
+                && double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out double rightM)
+                && double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double fwdM)
+                && double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out double upM)
+                && double.IsFinite(rightM) && double.IsFinite(fwdM) && double.IsFinite(upM))
+            {
+                float fovDeg = 44.0f;
+                if (parts.Length >= 4
+                    && float.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out float parsedFov)
+                    && float.IsFinite(parsedFov))
+                {
+                    fovDeg = Mathf.Clamp(parsedFov, 18.0f, 80.0f);
+                }
+                _camFixedOffset = (rightM, fwdM, upM, fovDeg);
+            }
+            else
+            {
+                GD.PushError("--cam-fixed-offset requires rightM,fwdM,upFromAircraftM[,fovDeg].");
+            }
+        }
+
+        if (string.Equals(ReadUserOption("--cam-fixed-target"), "bombs", StringComparison.OrdinalIgnoreCase))
+        {
+            _camFixedTrackBombs = true;
+        }
+
+        if (ReadUserOption("--release-at") is { } releaseAtOpt)
+        {
+            string[] parts = releaseAtOpt.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var ticks = new List<int>(parts.Length);
+            foreach (string part in parts)
+            {
+                if (double.TryParse(part, NumberStyles.Float, CultureInfo.InvariantCulture, out double sec)
+                    && double.IsFinite(sec) && sec >= 0.0)
+                {
+                    ticks.Add((int)System.Math.Round(sec * 240.0));
+                }
+            }
+            ticks.Sort();
+            _scriptedReleaseTicks = ticks.ToArray();
         }
 
         if (int.TryParse(ReadUserOption("--screenshot-delay"), out int delaySeconds))
@@ -2671,6 +2756,21 @@ public partial class Main : Node3D
                 _playerTarget.FuelDamage);
             _sim.Damage.SetEngineComponents(_playerTarget.EngineDamageByEngine);
             _takeoffObstacles?.Reset();
+            if (_scriptedReleaseTicks.Length > 0)
+            {
+                bool triggerRelease = false;
+                for (int r = 0; r < _scriptedReleaseTicks.Length; r++)
+                {
+                    int releaseTick = _scriptedReleaseTicks[r];
+                    if (_tick >= releaseTick && _tick < releaseTick + 2)
+                    {
+                        triggerRelease = true;
+                        break;
+                    }
+                }
+                _release = triggerRelease;
+                playerControls = playerControls with { Release = triggerRelease };
+            }
             // Store HUD remaining: apply the release/jettison edges once per press so the
             // per-kind counts stay in step with the StoreSystem (which edge-triggers too).
             // This runs here (not in ReadControls) so a scripted release (strike test) and a
@@ -2737,6 +2837,14 @@ public partial class Main : Node3D
             }
             if (_globe)
                 _storeVisual.CaptureGlobeDetonations(_sim, _renderOrigin);
+            if (_camFixedTrackBombs && _sim.Stores.DetonationCount > 0)
+            {
+                for (int i = 0; i < _sim.Stores.DetonationCount; i++)
+                {
+                    _camFixedImpactSum += _sim.Stores.DetonationAt(i).Position;
+                    _camFixedImpactCount++;
+                }
+            }
             if (_destructionTest && _sim.Stores.DetonationCount > 0)
             {
                 for (int i = 0; i < _sim.Stores.DetonationCount; i++)
@@ -7289,6 +7397,13 @@ public partial class Main : Node3D
             double glideslopeRad = scenarioApproach.HasValue
                 ? SingleMissionScenarioModel.ApproachGlideslopeRad
                 : 0.0;
+            Vec3 savedGlobeGridPos = _sim.State.Position;
+            if (_globeFlight is not null)
+            {
+                // GlobeFlight.ContactAt expects local integration-frame offsets; keep Z = MSL
+                // so ISA density matches spawn altitude while horizontal offset stays at origin.
+                _sim.State.Position = new Vec3(0.0, 0.0, savedGlobeGridPos.Z);
+            }
             AirborneTrimResult settled = AirborneSpawnTrimmer.SolveAndSettle(
                 _sim,
                 spawnHeading,
@@ -7298,6 +7413,10 @@ public partial class Main : Node3D
                 initFlapTarget,
                 initMixture,
                 initRadiator);
+            if (_globeFlight is not null)
+            {
+                _sim.State.Position = savedGlobeGridPos;
+            }
             autoTrimResult = settled;
             _globeFlight?.ResetPoseFromGrid(_sim.State);
             _autopilotTrueHeading = _globeFlight?.TrueHeading ?? 0.0;
@@ -7318,6 +7437,10 @@ public partial class Main : Node3D
         _flybyDistance = 28.0f;
         _flybyFovOffsetDeg = 0.0f;
         _trackState.Reset();
+        _camFixedAnchorInitialized = false;
+        _camFixedState.Reset();
+        _camFixedImpactSum = Vec3.Zero;
+        _camFixedImpactCount = 0;
         _levelPilot.Reset();
         _autopilotAltitude = 0.0;
         _lastTrackTargetKind = CinemaTargetKind.None;
@@ -10736,7 +10859,10 @@ public partial class Main : Node3D
         || _gunnerTest
         || _formationTest
         || _destructionTest
-        || _damageTest;
+        || _damageTest
+        || _camFixedOffset.HasValue
+        || _chaseSwayEnabled
+        || _chaseOrbitRateDegPerSec != 0.0f;
 
     private bool IsHeadTrackingBypassed() => IsAutomatedCameraLocked();
 
@@ -10919,6 +11045,74 @@ public partial class Main : Node3D
             _camera.Fov = _camFovOverride ?? 72.0f;
             _camera.GlobalPosition = _camPosOverride.Value;
             _camera.LookAt(_camTargetOverride.Value, Vector3.Up);
+            return;
+        }
+        if (_camFixedOffset is { } fx)
+        {
+            StepCockpitCameraImpulse(delta, inCockpit: false);
+            _aircraft.SetCockpitView(false, _useHeroCockpit);
+            _aircraft.SetCockpitPanelOffset(Vector3.Zero);
+            if (!_camFixedAnchorInitialized)
+            {
+                Vec3 acPos = _sim.State.Position;
+                Vec3 upDir = _globe
+                    ? CameraCinemaModel.ComputeGlobeLocalUpFromEcef(acPos)
+                    : Vec3.UnitZ;
+                Vec3 rawFwd = _sim.State.Orientation.Rotate(Vec3.UnitX);
+                Vec3 horizFwd = (rawFwd - upDir * rawFwd.Dot(upDir)).NormalizedOrZero();
+                if (horizFwd.LengthSquared < 1e-6)
+                {
+                    horizFwd = Vec3.UnitY;
+                }
+                Vec3 horizRight = Vec3.Cross(horizFwd, upDir).NormalizedOrZero();
+                if (horizRight.LengthSquared < 1e-6)
+                {
+                    horizRight = Vec3.UnitX;
+                }
+
+                Vec3 anchor = acPos
+                    + horizRight * fx.RightM
+                    + horizFwd * fx.FwdM
+                    + upDir * fx.UpOffsetM;
+                if (!_globe)
+                {
+                    double g = SampleCinemaGroundHeight(anchor.X, anchor.Y);
+                    anchor = new Vec3(anchor.X, anchor.Y, System.Math.Max(anchor.Z, g + 12.0));
+                }
+                _camFixedAnchorPos = anchor;
+                _camFixedAnchorInitialized = true;
+            }
+
+            Vec3 desiredLook = _sim.State.Position;
+            if (_camFixedTrackBombs)
+            {
+                if (_camFixedImpactCount > 0)
+                {
+                    Vec3 anchorUp = _globe
+                        ? CameraCinemaModel.ComputeGlobeLocalUpFromEcef(_camFixedAnchorPos)
+                        : Vec3.UnitZ;
+                    desiredLook = _camFixedImpactSum * (1.0 / _camFixedImpactCount) + anchorUp * 18.0;
+                }
+                else if (_sim.Stores.FallingCount > 0)
+                {
+                    Vec3 bombSum = Vec3.Zero;
+                    int bombCount = _sim.Stores.FallingCount;
+                    for (int i = 0; i < bombCount; i++)
+                    {
+                        bombSum += _sim.Stores.FallingPositionAt(i);
+                    }
+                    desiredLook = bombSum * (1.0 / bombCount);
+                }
+            }
+
+            CameraCinemaPose fixedPose = CameraCinemaModel.StepFixedVantageCamera(
+                ref _camFixedState,
+                _camFixedAnchorPos,
+                desiredLook,
+                fx.FovDeg,
+                delta,
+                _camFixedTrackBombs ? 0.28 : 0.10);
+            ApplyCinemaCameraPose(in fixedPose);
             return;
         }
 
@@ -11210,7 +11404,25 @@ public partial class Main : Node3D
             basis = globe.Orientation(_sim.State.Position, basis);
         Vector3 up = basis.Y;
 
-        float pitchRad = Mathf.DegToRad(_chasePitch);
+        float effectiveChaseYaw = _chaseYaw;
+        float effectiveChasePitch = _chasePitch;
+        if (_chaseSwayEnabled || _chaseOrbitRateDegPerSec != 0.0f)
+        {
+            CameraCinemaModel.EvaluateChaseSway(
+                _tick * PhysicsDt,
+                _chaseYaw,
+                _chasePitch,
+                _chaseSwayEnabled ? _chaseSwayYawAmpDeg : 0.0,
+                _chaseSwayEnabled ? _chaseSwayPitchAmpDeg : 0.0,
+                _chaseSwayPeriodSec,
+                _chaseOrbitRateDegPerSec,
+                out double swayYaw,
+                out double swayPitch);
+            effectiveChaseYaw = (float)swayYaw;
+            effectiveChasePitch = (float)swayPitch;
+        }
+
+        float pitchRad = Mathf.DegToRad(effectiveChasePitch);
         // World-horizontal back direction, rotated by the chase yaw. Building the
         // offset from a horizontal axis plus a vertical component keeps the distance
         // from the aircraft exactly _chaseDistance. The camera is placed rigidly on
@@ -11222,7 +11434,7 @@ public partial class Main : Node3D
             flatBack = Vector3.Back;
         }
 
-        flatBack = flatBack.Normalized().Rotated(Vector3.Up, _chaseYaw);
+        flatBack = flatBack.Normalized().Rotated(Vector3.Up, effectiveChaseYaw);
         Vector3 desired = position
             + flatBack * (_chaseDistance * Mathf.Cos(pitchRad))
             + Vector3.Up * (_chaseDistance * Mathf.Sin(pitchRad));
