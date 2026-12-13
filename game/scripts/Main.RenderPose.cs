@@ -70,8 +70,16 @@ public partial class Main
             Engine.PhysicsJitterFix = jitterFix;
         }
 
+        // Diagnostic: Godot's frame-delta smoothing (VSync only) can lock onto the mean frame
+        // interval when frames are not refresh multiples; --frame-delta-smoothing on|off A/Bs it.
+        string? smoothing = ReadUserOption("--frame-delta-smoothing");
+        if (smoothing is "on" or "off")
+        {
+            OS.DeltaSmoothing = smoothing == "on";
+        }
+
         GD.Print(System.FormattableString.Invariant(
-            $"[pose] mode={RenderPoseModel.ToConfigString(_poseMode)} physics_jitter_fix={Engine.PhysicsJitterFix:0.###}"));
+            $"[pose] mode={RenderPoseModel.ToConfigString(_poseMode)} physics_jitter_fix={Engine.PhysicsJitterFix:0.###} delta_smoothing={OS.DeltaSmoothing}"));
     }
 
     /// <summary>Before the physics callback's tick: record the previous-tick states.</summary>
