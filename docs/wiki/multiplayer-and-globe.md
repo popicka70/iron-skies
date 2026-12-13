@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-12
+updated: 2026-12-13
 covers:
   - "game/scripts/MultiplayerMain.cs"
   - "game/scripts/World/Globe*.cs"
@@ -11,12 +11,14 @@ related_adrs:
   - "0006"
   - "0014"
   - "0016"
+  - "0020"
 related_specs:
   - "0018"
   - "0021"
   - "0022"
   - "0024"
   - "0025"
+  - "0034"
 ---
 
 # Multiplayer & Round-Earth (`--globe`) Boundary
@@ -34,6 +36,7 @@ Rules for authoritative client/server simulation, WGS84 ECEF tangent transforms,
 
 - **MP feature parity (`C`, `F1/F2/F5`, HUD, crosshair, OpenTrack):** Owner expects identical cockpit ergonomics, eye datums, crosshair rules (`ShouldShowFallbackCrosshair`), settings menus, and OpenTrack support in multiplayer as in single-player.
 - **North Africa & Europe `--globe` expansion (spec 0025):** `--globe` automatically activates for North Africa starts and long continental flights (`europe-1944`), using geodetic terrain/imagery tiles and WGS84 surface curvature (`--globe-terrain-check` verifies placement).
+- **Authoritative 32-part airframe damage (`TypeAirframeDamage = 29`, `ADR-0020`):** Event-driven 42-byte reliable wire frames replicate `AirframeDamageState` masks, 4-bit part integrities, pilot state, and fluid leaks whenever `Revision` changes. Remote MP clients set `AllowIrreversibleStructuralFailure = false` and sync `Part_*`/`Stub_*` + pooled debris from server frames.
 
 ## Key Entry Points
 

@@ -60,6 +60,8 @@ public sealed class StoreSystem
     private readonly DetonationEvent[] _events = new DetonationEvent[MaxEvents];
     private readonly List<DamageTarget> _targets = new();
     private readonly ReleaseMode _mode;
+    private readonly double _podMassKg;
+    private readonly double _podDragAreaM2;
     private int _eventCount;
     private bool _lastRelease;
     private bool _lastJettison;
@@ -118,7 +120,7 @@ public sealed class StoreSystem
                 }
             }
 
-            return mass;
+            return mass + _podMassKg;
         }
     }
 
@@ -142,7 +144,7 @@ public sealed class StoreSystem
                 }
             }
 
-            return area;
+            return area + _podDragAreaM2;
         }
     }
 
@@ -228,7 +230,18 @@ public sealed class StoreSystem
             _pool[i] = new FallingStore();
         }
 
-        if (loadout is null || catalogue is null)
+        if (loadout is null)
+        {
+            return;
+        }
+
+        for (int w = 0; w < loadout.WeaponAdditions.Length; w++)
+        {
+            _podMassKg += loadout.WeaponAdditions[w].PodMassKg;
+            _podDragAreaM2 += loadout.WeaponAdditions[w].PodDragAreaM2;
+        }
+
+        if (catalogue is null)
         {
             return;
         }

@@ -19,11 +19,15 @@ public sealed class WeaponSystem
     /// <summary>Capacity of the fixed-size observational impact ring buffer.</summary>
     public const int MaxImpactEvents = 256;
 
+    private const int InitialProjectilePoolCapacity = 1024;
+
     private sealed class Slot
     {
         public required WeaponDefinition Definition { get; init; }
         public required double CaliberMm { get; init; }
         public required bool Explosive { get; init; }
+        public required Vec3 AimDirectionBody { get; init; }
+        public BeltDefinition? Belt { get; init; }
         public int Ammo;
         public double Cooldown;
         public int FiredCount;
@@ -31,6 +35,7 @@ public sealed class WeaponSystem
 
     private readonly List<Slot> _slots = new();
     private readonly List<Projectile> _projectiles = new();
+    private readonly Stack<Projectile> _projectilePool = new(InitialProjectilePoolCapacity);
     private readonly List<DamageTarget> _targets = new();
     private readonly ProjectileImpactEvent[] _impacts = new ProjectileImpactEvent[MaxImpactEvents];
     private readonly ulong _initialSeed;
@@ -46,23 +51,75 @@ public sealed class WeaponSystem
     /// </summary>
     public RecoilImpulse Recoil => _recoil;
 
-    public WeaponSystem(AircraftDefinition definition, ulong randomSeed)
+    public WeaponSystem(
+        AircraftDefinition definition,
+        ulong randomSeed,
+        AmmunitionCatalogue? ammoCatalogue = null,
+        double convergenceOverrideM = 0.0,
+        WeaponDefinition[]? extraWeapons = null)
     {
         _initialSeed = randomSeed;
+        for (int i = 0; i < InitialProjectilePoolCapacity; i++)
+        {
+            _projectilePool.Push(new Projectile());
+        }
+
+        double defaultConvergence = convergenceOverrideM > 0.0
+            ? convergenceOverrideM
+            : definition.ConvergenceDistanceM;
+
         foreach (WeaponDefinition weapon in definition.Weapons)
         {
-            weapon.Validate(definition.Id, _slots.Count);
-            double caliberMm = InferCaliberMm(weapon);
-            _slots.Add(new Slot
+            AddSlot(definition.Id, weapon, ammoCatalogue, defaultConvergence);
+        }
+
+        if (extraWeapons is { Length: > 0 })
+        {
+            foreach (WeaponDefinition weapon in extraWeapons)
             {
-                Definition = weapon,
-                CaliberMm = caliberMm,
-                Explosive = caliberMm >= 20.0,
-                Ammo = weapon.Ammo,
-            });
+                AddSlot(definition.Id, weapon, ammoCatalogue, defaultConvergence);
+            }
         }
 
         _random = new DeterministicRandom(randomSeed);
+    }
+
+    private void AddSlot(
+        string aircraftId,
+        WeaponDefinition weapon,
+        AmmunitionCatalogue? ammoCatalogue,
+        double defaultConvergenceM)
+    {
+        weapon.Validate(aircraftId, _slots.Count);
+        double caliberMm = InferCaliberMm(weapon);
+        BeltDefinition? belt = null;
+        if (ammoCatalogue is not null && !string.IsNullOrWhiteSpace(weapon.BeltId))
+        {
+            ammoCatalogue.TryGetBelt(weapon.BeltId, out belt);
+        }
+
+        double convM = weapon.ConvergenceDistanceM > 0.0 ? weapon.ConvergenceDistanceM : defaultConvergenceM;
+        Vec3 aimBody = Vec3.UnitX;
+        if (convM > 1.0)
+        {
+            double tFlight = convM / DeterministicMath.Max(weapon.MuzzleVelocityMs, 50.0);
+            double dropZ = 0.5 * Isa.Gravity * tFlight * tFlight;
+            double aimY = DeterministicMath.Abs(weapon.MuzzleOffsetBody.Y) > 0.45
+                ? -weapon.MuzzleOffsetBody.Y
+                : 0.0;
+            // Body +Z is down; aiming slightly up (-Z) compensates ballistic drop at convergence.
+            aimBody = new Vec3(convM, aimY, -dropZ).NormalizedOrZero();
+        }
+
+        _slots.Add(new Slot
+        {
+            Definition = weapon,
+            CaliberMm = caliberMm,
+            Explosive = caliberMm >= 20.0,
+            AimDirectionBody = aimBody,
+            Belt = belt,
+            Ammo = weapon.Ammo,
+        });
     }
 
     public IReadOnlyList<Projectile> Projectiles => _projectiles;
@@ -118,6 +175,10 @@ public sealed class WeaponSystem
     /// </summary>
     public void Reset()
     {
+        for (int i = 0; i < _projectiles.Count; i++)
+        {
+            _projectilePool.Push(_projectiles[i]);
+        }
         _projectiles.Clear();
         _recoil = default;
         _impactCount = 0;
@@ -183,14 +244,24 @@ public sealed class WeaponSystem
 
     public void Step(
         bool fire, Quat orientation, Vec3 position, Vec3 velocity,
-        IGroundSurface ground, double dt, ICombatFrame? frame = null)
+        IGroundSurface ground, double dt, ICombatFrame? frame = null) =>
+        Step(fire, orientation, position, velocity, ground, dt, frame, Vec3.Zero, WeaponFireMask.All);
+
+    public void Step(
+        bool fire, Quat orientation, Vec3 position, Vec3 velocity,
+        IGroundSurface ground, double dt, ICombatFrame? frame,
+        Vec3 windVelocityEnu, WeaponFireMask fireMask = WeaponFireMask.All)
     {
         _recoil = default;
+        Vec3 windWorld = frame?.ToWorldVector(windVelocityEnu) ?? windVelocityEnu;
         for (int s = 0; s < _slots.Count; s++)
         {
             Slot slot = _slots[s];
             slot.Cooldown -= dt;
-            if (!fire || slot.Ammo <= 0 || slot.Cooldown > 0.0)
+            WeaponFireMask slotBit = slot.Definition.Group == WeaponGroup.Secondary
+                ? WeaponFireMask.Secondary
+                : WeaponFireMask.Primary;
+            if (!fire || (fireMask & slotBit) == 0 || slot.Ammo <= 0 || slot.Cooldown > 0.0)
             {
                 continue;
             }
@@ -206,16 +277,46 @@ public sealed class WeaponSystem
             projectile.Age += dt;
             if (projectile.Age > ProjectileLifetimeSeconds)
             {
-                _projectiles.RemoveAt(i);
+                RetireProjectile(i, projectile);
+                continue;
+            }
+
+            if (projectile.SelfDestructSeconds > 0.0 && projectile.Age >= projectile.SelfDestructSeconds)
+            {
+                RecordImpact(
+                    projectile.Position,
+                    projectile.Velocity,
+                    projectile.SlotIndex,
+                    ProjectileImpactKind.Airburst);
+                RetireProjectile(i, projectile);
                 continue;
             }
 
             Vec3 previous = projectile.Position;
-            projectile.Velocity = frame is null ? new Vec3(
-                projectile.Velocity.X,
-                projectile.Velocity.Y,
-                projectile.Velocity.Z - Isa.Gravity * dt)
-                : projectile.Velocity + frame.Acceleration(previous, projectile.Velocity, out _) * dt;
+            double altM;
+            Vec3 baseAccel;
+            if (frame is null)
+            {
+                altM = previous.Z;
+                baseAccel = new Vec3(0.0, 0.0, -Isa.Gravity);
+            }
+            else
+            {
+                baseAccel = frame.Acceleration(previous, projectile.Velocity, out altM);
+            }
+
+            if (projectile.DragFactorM2PerKg > 0.0)
+            {
+                Vec3 vRel = projectile.Velocity - windWorld;
+                double speedRel = vRel.Length;
+                if (speedRel > 0.1)
+                {
+                    double rho = Isa.Sample(altM).DensityKgM3;
+                    baseAccel -= vRel * (0.5 * rho * projectile.DragFactorM2PerKg * speedRel);
+                }
+            }
+
+            projectile.Velocity += baseAccel * dt;
             projectile.Position += projectile.Velocity * dt;
 
             if (frame is null)
@@ -225,14 +326,14 @@ public sealed class WeaponSystem
                 {
                     Vec3 surfacePos = InterpolateGroundImpact(previous, projectile.Position, groundZ);
                     RecordImpact(surfacePos, projectile.Velocity, projectile.SlotIndex, ProjectileImpactKind.Ground);
-                    _projectiles.RemoveAt(i);
+                    RetireProjectile(i, projectile);
                     continue;
                 }
             }
             else if (frame.TryGroundContact(projectile.Position, out Vec3 contact))
             {
                 RecordImpact(contact, projectile.Velocity, projectile.SlotIndex, ProjectileImpactKind.Ground);
-                _projectiles.RemoveAt(i);
+                RetireProjectile(i, projectile);
                 continue;
             }
 
@@ -242,6 +343,35 @@ public sealed class WeaponSystem
                 if (!target.Alive)
                 {
                     continue;
+                }
+
+                if (target.AirframeDamage is { } airframe && target.HitboxLayout is { } layout)
+                {
+                    double broadRadius = layout.BoundingRadiusM;
+                    double broadDist = DistanceSquaredToSegment(
+                        previous, projectile.Position, target.Position, out _);
+                    if (broadDist > broadRadius * broadRadius)
+                    {
+                        continue;
+                    }
+
+                    if (!BallisticHitResolver.ResolveProjectileHit(
+                        previous, projectile.Position, projectile,
+                        target.Position, target.Orientation, layout, airframe,
+                        ref _random, out Vec3 impactWorld))
+                    {
+                        continue;
+                    }
+
+                    Vec3 localHit = target.Orientation.InverseRotate(impactWorld - target.Position);
+                    target.RecordHitPointBody(localHit);
+                    target.Health = airframe.IsDestroyed
+                        ? 0.0
+                        : target.MaxHealth * airframe.DerivedHealthFraction();
+                    SyncTargetAggregatesFromAirframe(target, airframe);
+                    RecordImpact(impactWorld, projectile.Velocity, projectile.SlotIndex, ProjectileImpactKind.Target);
+                    hit = true;
+                    break;
                 }
 
                 double radius = target.Radius;
@@ -266,9 +396,15 @@ public sealed class WeaponSystem
 
             if (hit)
             {
-                _projectiles.RemoveAt(i);
+                RetireProjectile(i, projectile);
             }
         }
+    }
+
+    private void RetireProjectile(int index, Projectile projectile)
+    {
+        _projectiles.RemoveAt(index);
+        _projectilePool.Push(projectile);
     }
 
     private void Spawn(int slotIndex, Slot slot, Quat orientation, Vec3 position, Vec3 velocity, ICombatFrame? frame)
@@ -277,22 +413,63 @@ public sealed class WeaponSystem
         int roundIndex = slot.FiredCount++;
         Vec3 muzzle = position + orientation.Rotate(weapon.MuzzleOffsetBody);
         double spread = weapon.DispersionRad;
+        Vec3 aim = slot.AimDirectionBody;
         Vec3 direction = new Vec3(
-            1.0,
-            (_random.NextDouble() - 0.5) * spread,
-            (_random.NextDouble() - 0.5) * spread);
+            aim.X,
+            aim.Y + (_random.NextDouble() - 0.5) * spread,
+            aim.Z + (_random.NextDouble() - 0.5) * spread);
         Vec3 bodyDirection = direction.NormalizedOrZero();
         Vec3 worldDirection = orientation.Rotate(bodyDirection);
 
         Vec3 launchVelocity = velocity + worldDirection * weapon.MuzzleVelocityMs;
-        _projectiles.Add(new Projectile
+
+        AmmunitionDefinition? round = slot.Belt is { Rounds.Length: > 0 } belt
+            ? belt.Rounds[roundIndex % belt.Rounds.Length]
+            : null;
+
+        Projectile proj = _projectilePool.Count > 0 ? _projectilePool.Pop() : new Projectile();
+        proj.Position = frame?.ToWorldPoint(muzzle) ?? muzzle;
+        proj.Velocity = frame?.ToWorldVector(launchVelocity) ?? launchVelocity;
+        proj.Age = 0.0;
+        proj.SlotIndex = slotIndex;
+        proj.RoundIndex = roundIndex;
+        proj.Alive = true;
+        proj.MuzzleSpeedMs = weapon.MuzzleVelocityMs;
+
+        if (round is not null)
         {
-            Position = frame?.ToWorldPoint(muzzle) ?? muzzle,
-            Velocity = frame?.ToWorldVector(launchVelocity) ?? launchVelocity,
-            Damage = weapon.Damage,
-            SlotIndex = slotIndex,
-            RoundIndex = roundIndex,
-        });
+            proj.Damage = weapon.Damage * round.DamageScale;
+            proj.DragFactorM2PerKg = weapon.DragFactorM2PerKg > 0.0
+                ? weapon.DragFactorM2PerKg
+                : round.DragFactorM2PerKg;
+            proj.CaliberMm = round.CaliberMm;
+            proj.Kind = round.Kind;
+            proj.PenetrationMmRha = round.PenetrationMmRha;
+            proj.ExplosiveMassKg = round.ExplosiveMassKg;
+            proj.BlastRadiusM = round.BlastRadiusM;
+            proj.Incendiary = round.Incendiary;
+            proj.TracerColor = round.TracerColor;
+            proj.TracerIgnitionDelaySeconds = round.TracerIgnitionDelaySeconds;
+            proj.TracerBurnSeconds = round.TracerBurnSeconds;
+            proj.SelfDestructSeconds = round.SelfDestructSeconds;
+        }
+        else
+        {
+            proj.Damage = weapon.Damage;
+            proj.DragFactorM2PerKg = weapon.DragFactorM2PerKg;
+            proj.CaliberMm = slot.CaliberMm;
+            proj.Kind = slot.Explosive ? AmmunitionKind.HighExplosive : AmmunitionKind.Ball;
+            proj.PenetrationMmRha = slot.CaliberMm >= 20.0 ? 15.0 : (slot.CaliberMm >= 12.7 ? 18.0 : 8.0);
+            proj.ExplosiveMassKg = slot.Explosive ? (slot.CaliberMm >= 30.0 ? 0.075 : 0.012) : 0.0;
+            proj.BlastRadiusM = slot.Explosive ? (slot.CaliberMm >= 30.0 ? 2.2 : 1.0) : 0.0;
+            proj.Incendiary = slot.Explosive;
+            proj.TracerColor = TracerColorKind.None;
+            proj.TracerIgnitionDelaySeconds = 0.0;
+            proj.TracerBurnSeconds = 0.0;
+            proj.SelfDestructSeconds = 0.0;
+        }
+
+        _projectiles.Add(proj);
 
         // Recoil: the airframe feels the opposite momentum, applied at the muzzle offset
         // (so an off-centre gun also yaws/rolls the aircraft). Body frame, N·s. The
@@ -336,6 +513,43 @@ public sealed class WeaponSystem
         double t = (-bb - DeterministicMath.Sqrt(discriminant)) / (2.0 * aa);
         t = DeterministicMath.Clamp(t, 0.0, 1.0);
         return a + d * t;
+    }
+
+    private static void SyncTargetAggregatesFromAirframe(
+        DamageTarget target, AirframeDamageState airframe)
+    {
+        double maxEng = 0.0;
+        for (int e = 0; e < airframe.EngineCount; e++)
+        {
+            double dmg = DeterministicMath.Clamp(
+                DeterministicMath.Max(
+                    1.0 - airframe.GetIntegrity((AirframePartId)((int)AirframePartId.Engine0 + e)),
+                    DeterministicMath.Max(1.0 - airframe.EngineCoolantLevel(e), 1.0 - airframe.EngineOilLevel(e)) * 0.65),
+                0.0, 1.0);
+            if (e < target.EngineDamageByEngine.Length)
+            {
+                target.EngineDamageByEngine[e] = dmg;
+            }
+            if (dmg > maxEng)
+            {
+                maxEng = dmg;
+            }
+        }
+        target.EngineDamage = maxEng;
+
+        double ctrl = 0.0;
+        ctrl = DeterministicMath.Max(ctrl, 1.0 - airframe.GetIntegrity(AirframePartId.AileronL));
+        ctrl = DeterministicMath.Max(ctrl, 1.0 - airframe.GetIntegrity(AirframePartId.AileronR));
+        ctrl = DeterministicMath.Max(ctrl, 1.0 - airframe.GetIntegrity(AirframePartId.ElevatorL));
+        ctrl = DeterministicMath.Max(ctrl, 1.0 - airframe.GetIntegrity(AirframePartId.ElevatorR));
+        ctrl = DeterministicMath.Max(ctrl, 1.0 - airframe.GetIntegrity(AirframePartId.Rudder));
+        target.ControlDamage = DeterministicMath.Clamp(ctrl, 0.0, 1.0);
+
+        target.FuelDamage = DeterministicMath.Clamp(
+            DeterministicMath.Max(
+                1.0 - airframe.GetIntegrity(AirframePartId.FuelTankMain),
+                airframe.MaxFireIntensity()),
+            0.0, 1.0);
     }
 
     internal static void ApplyZoneDamage(
@@ -507,6 +721,7 @@ public enum ProjectileImpactKind : byte
 {
     Ground = 0,
     Target = 1,
+    Airburst = 2,
 }
 
 /// <summary>

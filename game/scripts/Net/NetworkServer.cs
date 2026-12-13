@@ -69,6 +69,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         public bool CrashLogged;
         public double PrevHealth;
         public byte PrevFire;
+        public ushort LastBroadcastDamageRev;
         public int PrevFallingCount;
         public bool PendingPriorityEvent;
 
@@ -811,6 +812,18 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             _multiplayer.SendBytes(timePacket, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
         }
 
+        // Send active 32-part structural damage states to the newly joined peer (ADR-0020).
+        foreach (ServerPlayer existing in _players.Values)
+        {
+            if (existing.Sim.AirframeDamage.Revision != 0)
+            {
+                var frame = NetProtocol.NetAirframeDamage.PopulateFrom(
+                    existing.Id, existing.Sim.AirframeDamage);
+                byte[] pkt = NetProtocol.EncodeAirframeDamage(frame);
+                _multiplayer.SendBytes(pkt, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
+            }
+        }
+
         if (_persistence is not null)
         {
             ulong sortieId = _nextSortieId++;
@@ -1107,8 +1120,11 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
                 }
             }
 
-            victim.Sim.Damage.SetComponents(engine, control, fuel);
-            victim.Sim.Damage.SetEngineComponents(engineByEngine);
+            if (victim.Sim.AirframeDamage.IsIntact)
+            {
+                victim.Sim.Damage.SetComponents(engine, control, fuel);
+                victim.Sim.Damage.SetEngineComponents(engineByEngine);
+            }
         }
 
         if (_structureObstacles is { } obstacleField)
@@ -1224,11 +1240,16 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
                 }
             }
 
-            victim.Sim.Health = victim.HealthLedger.ComposeHealth(
+            double ledgerHealth = victim.HealthLedger.ComposeHealth(
                 victim.Definition.StructuralHealth,
                 damage,
                 victim.Sim.Damage.StructuralBurnPerSecond,
                 dt);
+            victim.Sim.Health = !victim.Sim.AirframeDamage.IsIntact
+                ? System.Math.Min(
+                    ledgerHealth,
+                    victim.Sim.AirframeDamage.DerivedHealthFraction() * victim.Definition.StructuralHealth)
+                : ledgerHealth;
 
             byte fireByte = (byte)System.Math.Round(
                 System.Math.Clamp(victim.Sim.Damage.Fire, 0.0, 1.0) * 255.0);
@@ -1334,6 +1355,8 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             MaxHealth = victim.Definition.StructuralHealth,
             Health = victim.Definition.StructuralHealth,
             Static = false,
+            AirframeDamage = victim.Sim.AirframeDamage,
+            HitboxLayout = victim.Sim.HitboxLayout,
         };
         if (victim.Definition.EngineCount > 1)
         {
@@ -1667,7 +1690,21 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
 
         for (int i = 0; i < count; i++)
         {
-            _broadcastPlayers[i].PendingPriorityEvent = false;
+            ServerPlayer src = _broadcastPlayers[i];
+            if (src.Sim.AirframeDamage.Revision != src.LastBroadcastDamageRev)
+            {
+                src.LastBroadcastDamageRev = src.Sim.AirframeDamage.Revision;
+                var frame = NetProtocol.NetAirframeDamage.PopulateFrom(
+                    src.Id, src.Sim.AirframeDamage);
+                byte[] pkt = NetProtocol.EncodeAirframeDamage(frame);
+                for (int r = 0; r < count; r++)
+                {
+                    _multiplayer.SendBytes(
+                        pkt, (int)_broadcastPeerIds[r], MultiplayerPeer.TransferModeEnum.Reliable, 0);
+                    _bytesThisSecond += pkt.Length;
+                }
+            }
+            src.PendingPriorityEvent = false;
         }
     }
 }

@@ -36,6 +36,9 @@ public sealed partial class NetworkClient : Node
     /// <summary>Server authoritative celestial time-of-day and day-of-year (type 28).</summary>
     public event Action<NetProtocol.NetSessionTime>? SessionTimeReceived;
 
+    /// <summary>Server authoritative 32-part structural damage & systems delta (type 29, ADR-0020).</summary>
+    public event Action<NetProtocol.NetAirframeDamage>? AirframeDamageReceived;
+
     public bool Connected { get; private set; }
     public bool Failed { get; private set; }
     public bool Joined { get; private set; }
@@ -264,6 +267,11 @@ public sealed partial class NetworkClient : Node
             case NetProtocol.TypeSessionTime when NetProtocol.TryDecodeSessionTime(
                 packet, out NetProtocol.NetSessionTime sessionTime):
                 SessionTimeReceived?.Invoke(sessionTime);
+                break;
+
+            case NetProtocol.TypeAirframeDamage when NetProtocol.TryDecodeAirframeDamage(
+                packet, out NetProtocol.NetAirframeDamage airframeDamage):
+                AirframeDamageReceived?.Invoke(airframeDamage);
                 break;
 
             case NetProtocol.TypeGunnerFire when NetProtocol.TryDecodeGunnerFire(

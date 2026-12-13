@@ -142,8 +142,13 @@ public sealed partial class StoreVisual : Node3D
 
     private static bool IsAxis(string id) =>
         id.StartsWith("bf109", StringComparison.Ordinal)
+        || id.StartsWith("bf110", StringComparison.Ordinal)
         || id.StartsWith("fw190", StringComparison.Ordinal)
-        || id.StartsWith("ju88", StringComparison.Ordinal);
+        || id.StartsWith("me262", StringComparison.Ordinal)
+        || id.StartsWith("ar234", StringComparison.Ordinal)
+        || id.StartsWith("ju88", StringComparison.Ordinal)
+        || id.StartsWith("he111", StringComparison.Ordinal)
+        || id.StartsWith("ju52", StringComparison.Ordinal);
 
     // --- attached stores ------------------------------------------------------
 

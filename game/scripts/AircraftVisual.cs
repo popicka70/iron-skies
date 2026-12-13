@@ -4,6 +4,7 @@ using System.Diagnostics;
 using Godot;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Combat;
+using IronSkies.FlightModel.Math;
 using IronSkies.Game.World;
 
 namespace IronSkies.Game;
@@ -219,6 +220,13 @@ public sealed partial class AircraftVisual : Node3D
     private bool _heroCockpitTried;
     private readonly Dictionary<string, Node3D> _needles = new();
     private DamageDecals? _damageDecals;
+    private readonly AirframeDebrisModel _debrisModel = new();
+    private MultiMesh? _debrisMultiMesh;
+    private MultiMeshInstance3D? _debrisNode;
+    private readonly Node3D?[] _partNodes = new Node3D?[AirframePartHierarchy.PartCount];
+    private readonly Node3D?[] _stubNodes = new Node3D?[AirframePartHierarchy.PartCount];
+    private bool _partNodesCached;
+    private uint _syncedDetachedMask;
     private Node3D? _pilotLod0;
     private Node3D? _pilotLod1;
     private bool _useShowcaseExhaust;
@@ -2492,6 +2500,15 @@ public sealed partial class AircraftVisual : Node3D
         {
             _wheelGroundFx.UpdateFrom(sim, GlobalTransform, delta, controls.Throttle);
         }
+        if (!sim.AirframeDamage.IsIntact || _syncedDetachedMask != 0u || _debrisModel.ActiveCount > 0)
+        {
+            SyncAirframeDamage(
+                sim.AirframeDamage,
+                sim.State.Position,
+                sim.State.Orientation,
+                sim.State.VelocityEnu,
+                delta);
+        }
         UpdateEngines(rpm0, rpm1, rpm2, rpm3, sim.FlapPosition, sim.GearPosition, delta);
         if (_useShowcaseExterior)
         {
@@ -2591,6 +2608,123 @@ public sealed partial class AircraftVisual : Node3D
         float fraction = (float)Math.Clamp((value - min) / (max - min), 0.0, 1.0);
         needle.Rotation = new Vector3(
             0.0f, 0.0f, Mathf.DegToRad(startDegrees + fraction * sweepDegrees));
+    }
+
+    public void UpdateRemoteAirframeDamage(
+        AirframeDamageState? damage,
+        Vec3 positionEnu,
+        Quat orientation,
+        Vec3 velocityEnu,
+        double delta)
+    {
+        if (damage is not null && (!damage.IsIntact || _syncedDetachedMask != 0u || _debrisModel.ActiveCount > 0))
+        {
+            SyncAirframeDamage(damage, positionEnu, orientation, velocityEnu, delta);
+        }
+    }
+
+    private void SyncAirframeDamage(
+        AirframeDamageState damage,
+        Vec3 positionEnu,
+        Quat orientation,
+        Vec3 velocityEnu,
+        double delta)
+    {
+        if (!_partNodesCached)
+        {
+            _partNodesCached = true;
+            for (int i = 0; i < AirframePartHierarchy.PartCount; i++)
+            {
+                string partName = ((AirframePartId)i).ToString();
+                _partNodes[i] = FindChild($"Part_{partName}", true, false) as Node3D;
+                _stubNodes[i] = FindChild($"Stub_{partName}", true, false) as Node3D;
+            }
+        }
+
+        uint newMask = damage.DetachedMask;
+        if (newMask != _syncedDetachedMask)
+        {
+            for (int i = 0; i < AirframePartHierarchy.PartCount; i++)
+            {
+                bool detached = (newMask & (1u << i)) != 0u;
+                if (_partNodes[i] is { } pn)
+                {
+                    pn.Visible = !detached;
+                }
+                if (_stubNodes[i] is { } sn)
+                {
+                    sn.Visible = detached;
+                }
+            }
+
+            _debrisModel.SpawnForDetachedMask(
+                _syncedDetachedMask,
+                newMask,
+                positionEnu,
+                orientation,
+                velocityEnu);
+            _syncedDetachedMask = newMask;
+        }
+
+        _debrisModel.Step(delta);
+        if (_debrisModel.ActiveCount <= 0)
+        {
+            if (_debrisNode is not null && _debrisNode.Visible)
+            {
+                _debrisMultiMesh!.VisibleInstanceCount = 0;
+                _debrisNode.Visible = false;
+            }
+            return;
+        }
+
+        if (_debrisMultiMesh is null)
+        {
+            _debrisMultiMesh = new MultiMesh
+            {
+                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+                InstanceCount = AirframeDebrisModel.MaxPieces,
+                VisibleInstanceCount = 0,
+                Mesh = new BoxMesh { Size = Vector3.One },
+            };
+            _debrisNode = new MultiMeshInstance3D
+            {
+                Name = "AirframeDebrisPool",
+                TopLevel = true,
+                Multimesh = _debrisMultiMesh,
+                MaterialOverride = _airframeMaterial ?? new StandardMaterial3D
+                {
+                    AlbedoColor = new Color(0.28f, 0.30f, 0.27f),
+                    Roughness = 0.65f,
+                    Metallic = 0.25f,
+                },
+            };
+            AddChild(_debrisNode);
+        }
+
+        Transform3D parentXform = GlobalTransform;
+        Vec3 simPos = positionEnu;
+        int vis = 0;
+        ReadOnlySpan<AirframeDebrisModel.Piece> pieces = _debrisModel.Pieces;
+        for (int i = 0; i < pieces.Length; i++)
+        {
+            ref readonly AirframeDebrisModel.Piece piece = ref pieces[i];
+            if (!piece.Active)
+            {
+                continue;
+            }
+
+            Vec3 relEnu = piece.Position - simPos;
+            Vector3 relGodot = new((float)relEnu.X, (float)relEnu.Z, -(float)relEnu.Y);
+            Basis rot = SimBridge.ToGodot(piece.Orientation);
+            Vector3 scale = new(
+                (float)piece.HalfExtents.Y * 2.0f,
+                (float)piece.HalfExtents.Z * 2.0f,
+                (float)piece.HalfExtents.X * 2.0f);
+            _debrisMultiMesh.SetInstanceTransform(vis++, new Transform3D(rot.Scaled(scale), parentXform.Origin + relGodot));
+        }
+
+        _debrisMultiMesh.VisibleInstanceCount = vis;
+        _debrisNode!.Visible = vis > 0;
     }
 
     public void UpdateExternal(double rpm, double flapPosition, double gearPosition, double delta)
