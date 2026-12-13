@@ -42,7 +42,9 @@ public struct PacingWorldSample
 /// seconds (default 8) after the spawn hand-off and lasts <c>--pacing-seconds</c> (default
 /// 25); then the CSV and a one-line <c>[pacing] {json}</c> summary are written, an optional
 /// downscaled screenshot is saved, and the host quits. <c>--pacing-vsync off|on|adaptive|mailbox</c>
-/// (default off) and <c>--pacing-max-fps</c> (default 0) set the presentation for the run.
+/// (default off) and <c>--pacing-max-fps</c> (default 0) set the presentation for the run;
+/// <c>--pacing-cap &lt;setting&gt;</c> resolves a frame-rate-limit setting against the display refresh and
+/// <c>--pacing-window-mode windowed|fullscreen|exclusive</c> switches the window mode (spec 0038, L4).
 /// </summary>
 public sealed class PacingTrace
 {
@@ -155,6 +157,44 @@ public sealed class PacingTrace
                 out int maxFps) && maxFps >= 0)
         {
             Engine.MaxFps = maxFps;
+        }
+
+        // Spec 0038 (L4): --pacing-cap <off|refresh|half_refresh|third_refresh|60|90|120> resolves the
+        // setting against the display refresh like the Frame-rate limit option (--pacing-max-fps wins).
+        string? capOption = readOption("--pacing-cap");
+        if (capOption is not null && DisplayServer.GetName() != "headless")
+        {
+            FrameRateCapSetting cap = DisplayPacingModel.ParseFrameRateCap(capOption);
+            if (!string.Equals(DisplayPacingModel.ToConfigString(cap), capOption.Trim(),
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                GD.PushError($"--pacing-cap must be off|refresh|half_refresh|third_refresh|60|90|120, got '{capOption}'; using off");
+            }
+            else if (readOption("--pacing-max-fps") is null)
+            {
+                Engine.MaxFps = DisplayPacingModel.ResolveCapFps(cap, DisplayPacingApplier.CurrentRefreshRateHz());
+            }
+        }
+
+        // --pacing-window-mode windowed|fullscreen|exclusive: borderless / exclusive fullscreen runs.
+        string? windowMode = readOption("--pacing-window-mode");
+        if (windowMode is not null && DisplayServer.GetName() != "headless")
+        {
+            switch (windowMode.ToLowerInvariant())
+            {
+                case "windowed":
+                    DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
+                    break;
+                case "fullscreen":
+                    DisplayServer.WindowSetMode(DisplayServer.WindowMode.Fullscreen);
+                    break;
+                case "exclusive":
+                    DisplayServer.WindowSetMode(DisplayServer.WindowMode.ExclusiveFullscreen);
+                    break;
+                default:
+                    GD.PushError($"--pacing-window-mode must be windowed|fullscreen|exclusive, got '{windowMode}'");
+                    break;
+            }
         }
 
         string fullPath = Path.GetFullPath(csvPath);
@@ -362,6 +402,7 @@ public sealed class PacingTrace
         bool headless = DisplayServer.GetName() == "headless";
         json.WriteString("vsync", headless ? "headless" : DisplayServer.WindowGetVsyncMode().ToString());
         json.WriteNumber("max_fps", Engine.MaxFps);
+        json.WriteString("window_mode", headless ? "headless" : DisplayServer.WindowGetMode().ToString());
         json.WriteNumber("refresh_hz", headless ? -1.0 : Math.Round(DisplayServer.ScreenGetRefreshRate(), 3));
         json.WriteString("size", FormattableString.Invariant($"{size.X}x{size.Y}"));
         json.WriteString("render_size", _renderSize);
