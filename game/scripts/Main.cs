@@ -4705,7 +4705,8 @@ public partial class Main : Node3D
         for (int i = 0; i < specs.Length; i++)
         {
             AirfieldPlacementSpec resolved = specs[i];
-            string displayName = airfieldCatalog.FindById(resolved.Id)?.Name ?? resolved.Id;
+            AirfieldSpec? afSpec = airfieldCatalog.FindById(resolved.Id);
+            string displayName = afSpec?.Name ?? resolved.Id;
             airfields[i] = new KneeboardAirfieldEntry(
                 KneeboardMapModel.ShortenAirfieldName(displayName),
                 resolved.CenterEast,
@@ -4714,7 +4715,8 @@ public partial class Main : Node3D
                 resolved.Longitude,
                 resolved.TrueHeadingDeg,
                 resolved.LengthMeters,
-                resolved.IsDefault);
+                resolved.IsDefault,
+                afSpec?.Tier ?? 1);
         }
 
         IReadOnlyList<StartLocationEntry> starts = TheatreCatalog.StartLocations;

@@ -53,9 +53,13 @@ public sealed class NorthAfricaTheatreTests
 
     private static StartLocationEntry[] LoadMainStarts()
     {
-        string json = File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "starts", "start_locations.json"));
-        return StartLocationCatalog.ParseFile(json);
+        string baseDir = AppContext.BaseDirectory;
+        AirfieldCatalog afCatalog = AirfieldCatalog.Load(
+            File.ReadAllText(Path.Combine(baseDir, "airfields", "airfields.json")));
+        string json = File.ReadAllText(Path.Combine(baseDir, "starts", "start_locations.json"));
+        return StartLocationCatalog.Merge(
+            StartLocationCatalog.FromAirfieldCatalog(afCatalog),
+            StartLocationCatalog.ParseFile(json));
     }
 
     private static WeatherLoadResult LoadShippedWeather() =>
@@ -229,7 +233,9 @@ public sealed class NorthAfricaTheatreTests
     {
         StartLocationEntry[] all = LoadMainStarts();
         StartLocationEntry[] southern = all
-            .Where(e => e.Country is "Morocco" or "Egypt" && e.Latitude < 32.0)
+            .Where(e => e.Country is "Morocco" or "Egypt"
+                && e.Latitude < 32.0
+                && (e.Kind != StartLocationKind.Airfield || e.Id.StartsWith("airfield-", StringComparison.Ordinal)))
             .OrderBy(e => e.Id, StringComparer.Ordinal)
             .ToArray();
 
@@ -294,7 +300,9 @@ public sealed class NorthAfricaTheatreTests
             $"Expected geodetic bounds covering [-14, 26, 42, 64], got [{string.Join(", ", bounds)}].");
 
         StartLocationEntry[] southern = LoadMainStarts()
-            .Where(e => e.Country is "Morocco" or "Egypt" && e.Latitude < 32.0)
+            .Where(e => e.Country is "Morocco" or "Egypt"
+                && e.Latitude < 32.0
+                && (e.Kind != StartLocationKind.Airfield || e.Id.StartsWith("airfield-", StringComparison.Ordinal)))
             .ToArray();
 
         string detailDir = Path.Combine(repoRoot, "game", "assets", "terrain", "europe-geodetic-detail-1944", "rgb3600");

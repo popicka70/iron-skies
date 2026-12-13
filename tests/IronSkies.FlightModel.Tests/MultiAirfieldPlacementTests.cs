@@ -14,8 +14,10 @@ public sealed class MultiAirfieldPlacementTests
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "airfields", "airfields.json"));
 
     private static StartLocationEntry[] LoadStartLocations() =>
-        StartLocationCatalog.ParseFile(
-            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "starts", "start_locations.json")));
+        StartLocationCatalog.Merge(
+            StartLocationCatalog.FromAirfieldCatalog(AirfieldCatalog.Load(LoadAirfieldsJson())),
+            StartLocationCatalog.ParseFile(
+                File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "starts", "start_locations.json"))));
 
     private static double LegacyNormandyLift(double east, double north)
     {
@@ -173,18 +175,12 @@ public sealed class MultiAirfieldPlacementTests
         AirfieldPlacementSpec[] resolved = catalog.ResolveAll();
         StartLocationEntry[] starts = LoadStartLocations();
 
-        var resolvedById = resolved.ToDictionary(a => a.Id, StringComparer.OrdinalIgnoreCase);
-        int matchedAirfields = 0;
-        foreach (StartLocationEntry entry in starts)
+        var startsById = starts.ToDictionary(s => s.Id, StringComparer.OrdinalIgnoreCase);
+        foreach (AirfieldPlacementSpec airfield in resolved)
         {
-            if (entry.Kind != StartLocationKind.Airfield)
-            {
-                continue;
-            }
-
-            matchedAirfields++;
-            Assert.True(resolvedById.TryGetValue(entry.Id, out AirfieldPlacementSpec airfield),
-                $"Start location '{entry.Id}' missing from airfields.json.");
+            Assert.True(startsById.TryGetValue(airfield.Id, out StartLocationEntry? entry),
+                $"Airfield '{airfield.Id}' missing from StartLocationCatalog.FromAirfieldCatalog.");
+            Assert.Equal(StartLocationKind.Airfield, entry!.Kind);
             Assert.False(entry.Airborne);
             Assert.Equal(0.0, entry.AltitudeMeters);
             Assert.Equal(airfield.TrueHeadingDeg, entry.HeadingDegrees, 3);
@@ -201,8 +197,6 @@ public sealed class MultiAirfieldPlacementTests
             Assert.Equal(AirfieldCatalog.GroundOffset, liftAtSpawn, 6);
             Assert.True(AirfieldCatalog.IsInAnyClearZone(resolved, startEast, startNorth));
         }
-
-        Assert.True(matchedAirfields >= 27);
     }
 
     [Fact]

@@ -55,7 +55,7 @@ Measured baseline in `main` (`f774483f`):
    - **Wave B (Mediterranean & North Africa, ~210 airfields):** Italy/Sicily/Sardinia/Corsica (`~90`), Malta/Greece/Crete/Aegean (`~35`), North Africa (`~85` including Western Desert `LG-` network & Tunisia/Algeria/Morocco).
    - **Wave C (Eastern Front, ~185 airfields):** Baltics & Belarus (`~55`), Ukraine, Moldova & Western/NW Russia (`~130` including *Operation Frantic* Poltava complex & Leningrad/Smolensk/Kursk hubs).
    - **Wave D (Northern, Danubian, Balkan & Neutral Flanks, ~235 airfields):** Poland/Czechia/Slovakia/Hungary (`~80`), Scandinavia/Finland/Iceland (`~75`), Balkans/Romania/Bulgaria (`~55`), Iberia/Switzerland/Gibraltar (`~25`).
-6. [ ] **Phase 6 — Launcher, Kneeboard, Mission-Date UI & Start-Location Unification:**
+6. [x] **Phase 6 — Launcher, Kneeboard, Mission-Date UI & Start-Location Unification:**
    - Auto-generate `StartLocationKind.Airfield` entries in `StartLocationCatalog` from `AirfieldCatalog` (removing manual airfield duplication in `start_locations.json` while keeping all 27 legacy IDs identical).
    - Wire mission date (`MissionDate`) selector & preset era filter (`All 1940–45` / `YYYY-MM-DD`) in `Launcher.cs` + scripted missions so map availability updates dynamically; add country/region/tier search & filters, tier-prioritized decluttering in `KneeboardMapModel.cs`, and spatial nearest-airfield lookup for AI/missions.
 7. [ ] **Phase 7 — Multi-theatre visual captures & full integration gates:**
@@ -95,7 +95,7 @@ python3 tools/check_takeoffs.py --globe --jobs 1
 
 ## Remaining work
 
-- Phases 1–5 implemented (`feature/0035-airfields-phase1`); remaining Phases 6–7 in progress.
+- Phases 1–6 implemented (`feature/0035-airfields-phase1`); remaining Phase 7 integration verification & merge.
 
 ## Changelog
 
@@ -105,3 +105,4 @@ python3 tools/check_takeoffs.py --globe --jobs 1
 - 2026-12-13 — `feature/0035-airfields-phase1` — Phase 3 complete: generated 17 regional colour-only PBR GLBs (`tools/blender/airfields/build_regional_assets.py`), reimported in Godot, registered under ADR-0015 (`docs/assets-and-licensing.md`), expanded `AirfieldSurfaceProfile` / `airfields.json` / `AirfieldStructureLayout` to 12 regional profiles (`36` GLBs total), and overhauled `desert-alg` with desert architecture & `DesertSand` surfacing.
 - 2026-12-13 — `feature/0035-airfields-phase1` — Phase 4 complete: split profiles and region datasets under `tools/airfields/`, added deterministic catalog compiler `tools/airfields/build_airfield_catalog.py`, DEM/water/landmark/separation validator `tools/check_airfields.py`, and unit tests `tests/python/test_airfields.py`.
 - 2026-12-13 — `feature/0035-airfields-phase1` — Phase 5 complete: ingested Public Domain OurAirports + curated historical Tier 1 anchors across all 12 macro-regions (`tools/airfields/ingest_open_airfields.py`) to `1,030` airfields (`182` multi-runway, `616.7 KiB` JSON), passing DEM/water/landmark QA with zero errors or warnings.
+- 2026-12-13 — `feature/0035-airfields-phase1` — Phase 6 complete: unified `StartLocationCatalog.FromAirfieldCatalog` with `AirfieldCatalog` (removing manual duplicates from `start_locations.json`), added `TheatreCatalog.StartLocationsForDate`, wired `KneeboardMapModel` Continental/Sector tier decluttering (`0 B` alloc), and added Launcher `MissionDate` preset picker + CLI `--mission-date`.

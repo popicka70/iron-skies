@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using IronSkies.FlightModel.World;
 using IronSkies.Game;
 using IronSkies.Game.World;
 
@@ -37,10 +38,12 @@ public sealed class StartLocationCatalogTests
     private static StartLocationEntry[] LoadMergedCatalog()
     {
         string baseDir = AppContext.BaseDirectory;
+        string airfieldsJson = File.ReadAllText(Path.Combine(baseDir, "airfields", "airfields.json"));
         string mainJson = File.ReadAllText(Path.Combine(baseDir, "starts", "start_locations.json"));
         string landmarksJson = File.ReadAllText(
             Path.Combine(baseDir, "starts", "start_locations_landmarks.json"));
         return StartLocationCatalog.Merge(
+            StartLocationCatalog.FromAirfieldCatalog(AirfieldCatalog.Load(airfieldsJson)),
             StartLocationCatalog.ParseFile(mainJson),
             StartLocationCatalog.ParseFile(landmarksJson));
     }
@@ -66,7 +69,7 @@ public sealed class StartLocationCatalogTests
     public void AllIdsAreUniqueAndCoordinatesLieInsideEurope()
     {
         StartLocationEntry[] all = LoadMergedCatalog();
-        Assert.True(all.Length >= 400, $"Expected 400+ start locations, got {all.Length}.");
+        Assert.True(all.Length >= 1300, $"Expected 1300+ start locations, got {all.Length}.");
 
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (StartLocationEntry entry in all)
@@ -74,8 +77,8 @@ public sealed class StartLocationCatalogTests
             Assert.True(seen.Add(entry.Id), $"Duplicate start location id '{entry.Id}'.");
             Assert.False(string.IsNullOrWhiteSpace(entry.Label));
             Assert.False(string.IsNullOrWhiteSpace(entry.Country));
-            Assert.InRange(entry.Latitude, 25.0, 71.0);
-            Assert.InRange(entry.Longitude, -25.0, 42.0);
+            Assert.InRange(entry.Latitude, 25.0, 72.0);
+            Assert.InRange(entry.Longitude, -50.0, 50.0);
             Assert.InRange(entry.AltitudeMeters, 0.0, 6000.0);
             Assert.InRange(entry.HeadingDegrees, 0.0, 360.0);
         }
@@ -131,9 +134,17 @@ public sealed class StartLocationCatalogTests
             if (entry.GlobeOnly)
             {
                 globeCount++;
-                // Globe-only entries sit inside the Europe + North Africa geodetic extent (south >= 26 N).
-                Assert.InRange(entry.Longitude, -14.0, 42.0);
-                Assert.InRange(entry.Latitude, 26.0, 64.0);
+                if (entry.Kind == StartLocationKind.Airfield)
+                {
+                    Assert.InRange(entry.Longitude, -50.0, 50.0);
+                    Assert.InRange(entry.Latitude, 25.0, 72.0);
+                }
+                else
+                {
+                    // Non-airfield globe-only entries sit inside the core Europe + North Africa geodetic extent.
+                    Assert.InRange(entry.Longitude, -14.0, 42.0);
+                    Assert.InRange(entry.Latitude, 26.0, 64.0);
+                }
             }
             else
             {
@@ -254,5 +265,30 @@ public sealed class StartLocationCatalogTests
         Assert.True(spitIdx >= 0);
         Assert.Equal("spitfire-mk9", entries[spitIdx].Id);
         Assert.Equal(spitIdx, AircraftCatalog.IndexOf(entries, "nonexistent-aircraft"));
+    }
+
+    [Fact]
+    public void FromAirfieldCatalog_FiltersByMissionDateAndPreservesLegacyIds()
+    {
+        string baseDir = AppContext.BaseDirectory;
+        AirfieldCatalog catalog = AirfieldCatalog.Load(
+            File.ReadAllText(Path.Combine(baseDir, "airfields", "airfields.json")));
+
+        StartLocationEntry[] allAirfields = StartLocationCatalog.FromAirfieldCatalog(catalog);
+        Assert.True(allAirfields.Length >= 950);
+        Assert.NotNull(StartLocationCatalog.FindById(allAirfields, "airfield"));
+        Assert.NotNull(StartLocationCatalog.FindById(allAirfields, "alg-b3-sainte-croix"));
+        Assert.NotNull(StartLocationCatalog.FindById(allAirfields, "raf-coningsby"));
+
+        StartLocationEntry[] oct1942 = StartLocationCatalog.FromAirfieldCatalog(
+            catalog, new MissionDate(1942, 10, 23));
+        Assert.Null(StartLocationCatalog.FindById(oct1942, "alg-b3-sainte-croix"));
+        Assert.Null(StartLocationCatalog.FindById(oct1942, "alg-a1-saint-pierre-du-mont"));
+        Assert.NotNull(StartLocationCatalog.FindById(oct1942, "airfield-el-alamein-lg104"));
+
+        StartLocationEntry[] jun1944 = StartLocationCatalog.FromAirfieldCatalog(
+            catalog, new MissionDate(1944, 6, 20));
+        Assert.NotNull(StartLocationCatalog.FindById(jun1944, "alg-b3-sainte-croix"));
+        Assert.NotNull(StartLocationCatalog.FindById(jun1944, "alg-a1-saint-pierre-du-mont"));
     }
 }

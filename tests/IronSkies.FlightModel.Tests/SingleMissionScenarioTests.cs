@@ -91,7 +91,9 @@ public sealed class SingleMissionScenarioTests
         Assert.True(File.Exists(StartLocationsJsonPath), $"Missing {StartLocationsJsonPath}");
 
         AirfieldCatalog airfieldCatalog = AirfieldCatalog.Load(File.ReadAllText(AirfieldsJsonPath));
-        StartLocationEntry[] startEntries = StartLocationCatalog.ParseFile(File.ReadAllText(StartLocationsJsonPath));
+        StartLocationEntry[] startEntries = StartLocationCatalog.Merge(
+            StartLocationCatalog.FromAirfieldCatalog(airfieldCatalog),
+            StartLocationCatalog.ParseFile(File.ReadAllText(StartLocationsJsonPath)));
         AirfieldPlacementSpec[] resolvedAirfields = airfieldCatalog.ResolveAll();
 
         Assert.True(airfieldCatalog.Specs.Count >= 950);
