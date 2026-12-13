@@ -73,6 +73,7 @@ public sealed class PacingTrace
     private Phase _phase = Phase.WaitingHandoff;
     private bool _truncated;
     private string _renderSize = "unknown";
+    private double _windowStartUnixMs;
     private long _handoffTs;
     private long _windowStartTs;
     private long _lastEndTs;
@@ -261,6 +262,9 @@ public sealed class PacingTrace
         {
             _phase = Phase.Recording;
             _windowStartTs = now;
+            // Wall clock of t_ms = 0, so the report can test whether spikes lock to the system
+            // clock's seconds (a periodic source outside this process).
+            _windowStartUnixMs = (DateTime.UtcNow - DateTime.UnixEpoch).TotalMilliseconds;
         }
 
         _prevTick = _sample.Tick;
@@ -363,6 +367,7 @@ public sealed class PacingTrace
         json.WriteString("render_size", _renderSize);
         json.WriteString("quality", GraphicsQualityModel.ToConfigString(GameSettings.GraphicsQuality));
         json.WriteNumber("physics_hz", Engine.PhysicsTicksPerSecond);
+        json.WriteNumber("window_start_unix_ms", Math.Round(_windowStartUnixMs, 3));
         json.WriteNumber("warmup_s", _warmupSeconds);
         json.WriteNumber("window_s", _windowSeconds);
         json.WriteString("adapter", RenderingServer.GetVideoAdapterName());
