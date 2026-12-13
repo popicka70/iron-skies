@@ -1549,6 +1549,7 @@ public partial class Main : Node3D
         _useHeroCockpit = !HasUserFlag("--legacy-cockpit");
         _lockCockpitLook = HasUserFlag("--lock-cockpit-look");
         _cockpitLifeOptOut = HasUserFlag("--no-cockpit-life");
+        SpitfireCockpit.MirrorDisabledForDiagnostics = HasUserFlag("--no-cockpit-mirror");
         _wingmenTrail = HasUserFlag("--wingmen-trail");
         _seedGearFlaps = HasUserFlag("--seed-gear-flaps");
         _flakFlag = HasUserFlag("--flak");

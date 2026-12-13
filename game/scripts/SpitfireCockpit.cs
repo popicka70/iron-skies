@@ -54,6 +54,9 @@ internal sealed class SpitfireCockpit : IHeroCockpit
     private int _lastCanopyAtmosphereRevision;
     private int _lastGearLampState = -1;
     private bool _cockpitActive = true;
+    /// <summary>Diagnostic (<c>--no-cockpit-mirror</c>, spec 0038): never render the rear-view mirror.</summary>
+    internal static bool MirrorDisabledForDiagnostics { get; set; }
+
     private bool _mirrorForceImmediate = true;
     private double _mirrorAccumulatorSec;
 
@@ -1117,7 +1120,8 @@ internal sealed class SpitfireCockpit : IHeroCockpit
                 World.SkyAtmosphereApplier.ApplyToCanopyMaterial(_canopyGlassMaterials[i]);
             }
         }
-        if (_mirrorViewport is not null && _mirrorCamera is not null && _cockpitActive && Root.Visible)
+        if (_mirrorViewport is not null && _mirrorCamera is not null && _cockpitActive && Root.Visible
+            && !MirrorDisabledForDiagnostics)
         {
             _mirrorCamera.GlobalTransform = Root.GlobalTransform * MirrorCameraLocalTransform;
             _mirrorViewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
@@ -1335,7 +1339,7 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         }
 
         // Live aft-facing rear-view mirror (15 Hz while active in cockpit view, off outside).
-        if (_mirrorViewport is not null && _mirrorCamera is not null)
+        if (_mirrorViewport is not null && _mirrorCamera is not null && !MirrorDisabledForDiagnostics)
         {
             if (SpitfireCockpitMotionModel.ShouldUpdateMirror(
                 ref _mirrorAccumulatorSec, delta,
