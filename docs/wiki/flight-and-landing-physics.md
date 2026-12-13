@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-12
+updated: 2026-12-13
 covers:
   - "src/IronSkies.FlightModel/Dynamics/**"
   - "src/IronSkies.FlightModel/Aero/**"
@@ -9,17 +9,23 @@ covers:
   - "src/IronSkies.FlightModel/World/RunwayGradeProfile.cs"
   - "game/assets/aircraft/*/aircraft.json"
   - "game/assets/aircraft/*/aero.csv"
+  - "game/assets/aircraft/*/loadouts.json"
+  - "game/assets/stores/stores.json"
 related_adrs:
   - "0002"
   - "0007"
   - "0012"
   - "0017"
   - "0018"
+  - "0019"
+  - "0020"
+  - "0021"
 related_specs:
   - "0012"
   - "0019"
   - "0023"
   - "0027"
+  - "0034"
 ---
 
 # Flight & Landing Physics
@@ -40,7 +46,7 @@ Deterministic 6-DOF flight model invariants, stability/trim tuning, and ADR-0018
   - Every touchdown has physical consequences: normal landings compress oleo gear (`ReboundDampingMultiplier`), fast touches bounce, hard sinks or gear-up belly impacts score structural/prop/gear damage, and fatal impacts crash/burn — gentle touchdowns must **not** falsely destroy gear or ignite the aircraft.
   - Graded C¹ level-crossways runway decks (`RunwayGradeProfile` + `GradedAirfieldGround`) prevent quantized 25 m `int16` DEM steps from shaking gear during rollouts.
   - Propeller blade tips (`AirframeContactKind.Propeller`) score prop strikes instead of fatal terrain explosions.
-- **Pending spec 0027 work:** Phases 2–8 of ADR-0017 (component battle damage, structural limits, wheel caster/lock modes) remain queued behind §2 ADR sign-off.
+- **Pending spec 0027 / 0034 work:** Battle damage & in-flight structural failure (`ADR-0017` §2, `ADR-0019`–`0021`, `Spec 0034` Phases 1–6: gun drag/belts, 32-part `damage.json`, 3-stage `V_ne` flutter & over-G wing/tail separation, tracers) remain queued behind ADR sign-off. Phase 0 shipped 24 stores in `stores.json` and `loadouts.json` across 25/26 aircraft (`c47` stays unarmed).
 
 ## Key Entry Points
 
