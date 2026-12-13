@@ -109,6 +109,29 @@ public sealed class AircraftSimulator
     private double _alphaDotFiltered;
     private bool _hasPrevAlpha;
 
+    private double _appliedDetachedMassKg;
+    private double _overGAccumSeconds;
+    private readonly AirframeMassProperties _airframeMassProperties;
+
+    /// <summary>Multi-part OBB layout for terminal ballistics (ADR-0020).</summary>
+    public AirframeHitboxLayout HitboxLayout { get; }
+
+    /// <summary>Authoritative 32-part structural damage state (ADR-0020).</summary>
+    public AirframeDamageState AirframeDamage { get; }
+
+    /// <summary>
+    /// True on single-player and authoritative server so overspeed/over-G can snap parts;
+    /// false on remote multiplayer clients which apply irreversible detachments from server frames.
+    /// </summary>
+    /// <summary>
+    /// Enables V_NE/M_crit_limit/V_FE/V_LE/over-G structural limits and high-speed aeroelastic
+    /// effects. Defaults true for all SP/MP simulation; synthetic wind-tunnel tests probing
+    /// above structural limits set this false.
+    /// </summary>
+    public bool StructuralEnvelopeEnabled { get; set; } = true;
+
+    public bool AllowIrreversibleStructuralFailure { get; set; } = true;
+
     public AircraftDefinition Definition { get; }
     public AircraftState State { get; }
     public FlightTelemetry Telemetry { get; private set; }
@@ -478,6 +501,9 @@ public sealed class AircraftSimulator
 
         _weapons = new WeaponSystem(definition, randomSeed, ammoCatalogue, 0.0, extraWeapons);
         _stores = new StoreSystem(loadout, storeCatalogue);
+        HitboxLayout = AirframeHitboxLayout.FromDefinition(definition);
+        AirframeDamage = new AirframeDamageState(_engineModels.Length);
+        _airframeMassProperties = new AirframeMassProperties(definition, HitboxLayout);
         _fuelMassModel = definition.FuelTanks is null ? null : new FuelMassModel(definition);
         _lastGearCompressionM = new double[definition.GearLegs.Length];
         _lastGearNormalLoadN = new double[definition.GearLegs.Length];
@@ -536,7 +562,45 @@ public sealed class AircraftSimulator
         }
 
         AircraftDefinition d = Definition;
+        if (!AirframeDamage.IsIntact)
+        {
+            if (AirframeDamage.IsPilotKilled)
+            {
+                c = c with { Elevator = 0.0, Aileron = 0.0, Rudder = 0.0 };
+            }
+
+            AirframeDamage.TickSystems(dt, c.Extinguish);
+            double leakKgS = AirframeDamage.TotalFuelLeakKgPerSecond();
+            if (leakKgS > 0.0 && State.FuelKg > 0.0)
+            {
+                double leaked = DeterministicMath.Min(State.FuelKg, leakKgS * dt);
+                State.FuelKg -= leaked;
+                State.MassKg = DeterministicMath.Max(1.0, State.MassKg - leaked);
+            }
+
+            _airframeMassProperties.SyncMask(AirframeDamage.DetachedMask);
+            if (_airframeMassProperties.DetachedMassKg != _appliedDetachedMassKg)
+            {
+                double baseTotalMass = State.MassKg + _appliedDetachedMassKg;
+                double delta = _airframeMassProperties.DetachedMassKg - _appliedDetachedMassKg;
+                State.MassKg = DeterministicMath.Max(d.EmptyMassKg * 0.30, State.MassKg - delta);
+                _appliedDetachedMassKg = _airframeMassProperties.DetachedMassKg;
+            }
+        }
+
         FuelMassProperties massProperties = _fuelMassModel?.At(State.FuelKg) ?? default;
+        bool hasDetachedMass = _airframeMassProperties.DetachedMassKg > 0.0;
+        if (hasDetachedMass)
+        {
+            FuelMassProperties baseProps = _fuelMassModel is not null
+                ? massProperties
+                : new FuelMassProperties(
+                    Vec3.Zero,
+                    new InertiaTensor(new Vec3(d.IxxKgM2, d.IyyKgM2, d.IzzKgM2), Vec3.Zero));
+            massProperties = _airframeMassProperties.Combine(
+                State.MassKg + _appliedDetachedMassKg, baseProps, out _);
+        }
+        bool useCustomInertia = _fuelMassModel is not null || hasDetachedMass;
         Vec3 center = massProperties.CenterBody;
         if (Health > _healthAfterLastStep)
         {
@@ -544,12 +608,38 @@ public sealed class AircraftSimulator
             // recorded ground-contact loss so later combat damage is not mistaken for it.
             _groundContactDamage = DeterministicMath.Max(0.0, _groundContactDamage - (Health - _healthAfterLastStep));
         }
-        Damage.Update(Health, d.StructuralHealth, GroundContactDamage);
-        Damage.Tick(dt, c.Extinguish);
+
+        if (!AirframeDamage.IsIntact)
+        {
+            AirframeDamage.ProjectToLegacy(Damage);
+            double derivedHealth = AirframeDamage.DerivedHealthFraction() * d.StructuralHealth;
+            if (derivedHealth < Health)
+            {
+                Health = derivedHealth;
+            }
+            if (AirframeDamage.IsDestroyed && !Crashed)
+            {
+                MarkCrashed(State.Position, CrashCause.Structure);
+            }
+        }
+        else
+        {
+            Damage.Update(Health, d.StructuralHealth, GroundContactDamage);
+            Damage.Tick(dt, c.Extinguish);
+        }
+
         for (int i = 0; i < _engineModels.Length; i++)
         {
-            _engineModels[i].PowerScale = Damage.EnginePowerScaleFor(i);
-            _engineModels[i].Seized = _engineFailed[i] || Damage.EngineSeizedFor(i);
+            bool partDetached = !AirframeDamage.IsIntact
+                && AirframeDamage.IsDetached((AirframePartId)((int)AirframePartId.Engine0 + i));
+            double engIntegrity = !AirframeDamage.IsIntact ? AirframeDamage.EngineIntegrityAt(i) : 1.0;
+            _engineModels[i].PowerScale = DeterministicMath.Min(Damage.EnginePowerScaleFor(i), engIntegrity);
+            _engineModels[i].Seized = _engineFailed[i] || Damage.EngineSeizedFor(i) || partDetached;
+            if (!AirframeDamage.IsIntact)
+            {
+                _engineModels[i].CoolantLevel = AirframeDamage.EngineCoolantAt(i);
+                _engineModels[i].OilLevel = AirframeDamage.EngineOilAt(i);
+            }
         }
 
         if (Crashed)
@@ -694,6 +784,40 @@ public sealed class AircraftSimulator
         double elevator = DeterministicMath.Clamp(elevatorRaw, -1.0, 1.0);
         double aileron = DeterministicMath.Clamp(aileronRaw, -1.0, 1.0);
         double rudder = DeterministicMath.Clamp(rudderRaw, -1.0, 1.0);
+        double effectiveFlapPos = _flapPosition;
+        if (!AirframeDamage.IsIntact)
+        {
+            double tailAuthority = 0.5 * (
+                AirframeDamage.SurfaceEffectiveness(AirframePartId.TailplaneL)
+                + AirframeDamage.SurfaceEffectiveness(AirframePartId.TailplaneR));
+            double elevAuthority = 0.5 * (
+                AirframeDamage.SurfaceEffectiveness(AirframePartId.ElevatorL)
+                + AirframeDamage.SurfaceEffectiveness(AirframePartId.ElevatorR));
+            double ailAuthority = 0.5 * (
+                AirframeDamage.SurfaceEffectiveness(AirframePartId.AileronL)
+                + AirframeDamage.SurfaceEffectiveness(AirframePartId.AileronR));
+            double rudAuthority = AirframeDamage.SurfaceEffectiveness(AirframePartId.Rudder)
+                * AirframeDamage.SurfaceEffectiveness(AirframePartId.Fin);
+            elevator *= elevAuthority * tailAuthority;
+            aileron *= ailAuthority;
+            rudder *= rudAuthority;
+            effectiveFlapPos *= 0.5 * (
+                AirframeDamage.SurfaceEffectiveness(AirframePartId.FlapL)
+                + AirframeDamage.SurfaceEffectiveness(AirframePartId.FlapR));
+        }
+
+        // High-speed compressibility / aeroelastic aileron reversal roll-off above 1.05 V_NE (ADR-0020).
+        if (StructuralEnvelopeEnabled && d.VneIasMs > 0.0 && qbar > 0.0)
+        {
+            double easCheckMs = DeterministicMath.Sqrt(2.0 * qbar / Isa.SeaLevelDensityKgM3);
+            double vneFrac = easCheckMs / d.VneIasMs;
+            if (vneFrac > 1.05)
+            {
+                double rev = DeterministicMath.Clamp(1.0 - (vneFrac - 1.05) * 6.0, -0.35, 1.0);
+                aileron *= rev;
+            }
+        }
+
         LastElevatorDeflection = elevator;
         LastAileronDeflection = aileron;
         LastRudderDeflection = rudder;
@@ -729,15 +853,33 @@ public sealed class AircraftSimulator
             heightOverSpan = wingHeight / d.WingSpanM;
         }
 
-        double cl = AeroModel.LiftCoefficient(d, alpha, elevatorAero, _flapPosition, heightOverSpan, mach);
+        double cl = AeroModel.LiftCoefficient(d, alpha, elevatorAero, effectiveFlapPos, heightOverSpan, mach);
         double cd = AeroModel.DragCoefficient(
-            d, alpha, elevatorAero, _flapPosition, _gearPosition, c.Radiator, heightOverSpan, mach);
+            d, alpha, elevatorAero, effectiveFlapPos, _gearPosition, c.Radiator, heightOverSpan, mach);
         double cy = d.CyRudderPerRad == 0.0 && d.CyR == 0.0 && d.CyP == 0.0
             ? AeroModel.SideCoefficient(d, beta)
             : AeroModel.SideCoefficient(d, beta, rudder, rhat, phat);
         if (d.FinOffsetDeg != 0.0)
         {
             cy -= d.CyBetaPerRad * (d.FinOffsetDeg * DeterministicMath.DegToRad);
+        }
+
+        double leftWingLift = 1.0;
+        double rightWingLift = 1.0;
+        double tailPitchScale = 1.0;
+        double finYawScale = 1.0;
+        if (!AirframeDamage.IsIntact)
+        {
+            leftWingLift = WingPanelLiftFactor(AirframePartId.WingInnerL, AirframePartId.WingOuterL);
+            rightWingLift = WingPanelLiftFactor(AirframePartId.WingInnerR, AirframePartId.WingOuterR);
+            double wingLiftScale = 0.5 * (leftWingLift + rightWingLift);
+            cl *= wingLiftScale;
+            cd += AirframeDamage.ParasiteDragIncrement();
+            double tailL = AirframeDamage.SurfaceEffectiveness(AirframePartId.TailplaneL);
+            double tailR = AirframeDamage.SurfaceEffectiveness(AirframePartId.TailplaneR);
+            tailPitchScale = 0.15 + 0.85 * 0.5 * (tailL + tailR);
+            finYawScale = 0.15 + 0.85 * AirframeDamage.SurfaceEffectiveness(AirframePartId.Fin);
+            cy *= finYawScale;
         }
 
         double lift = qbarWing * d.WingAreaM2 * cl;
@@ -898,7 +1040,7 @@ public sealed class AircraftSimulator
         double cm = d.CmAlphaDot == 0.0 && d.CmFlapsPerUnit == 0.0 && d.CmGear == 0.0
             ? AeroModel.PitchMomentCoefficient(d, alpha, elevatorAero, qhat, mach)
             : AeroModel.PitchMomentCoefficient(
-                d, alpha, elevatorAero, qhat, mach, alphaDotHat, _flapPosition, _gearPosition);
+                d, alpha, elevatorAero, qhat, mach, alphaDotHat, effectiveFlapPos, _gearPosition);
         double rollCoef = d.ClBetaPerRad * beta + d.ClAileronPerRad * aileronRollAero
             + d.ClRudderPerRad * rudder + d.ClP * phat;
         double clR = d.ClR + d.ClRPerCl * cl;
@@ -912,8 +1054,8 @@ public sealed class AircraftSimulator
                 * (d.WingWashInDiffDeg * DeterministicMath.DegToRad);
         }
 
-        double yawCoef = d.CnBetaPerRad * beta + d.CnRudderPerRad * rudder
-            + d.CnAileronPerRad * aileron + d.CnR * rhat;
+        double yawCoef = d.CnBetaPerRad * beta * finYawScale + d.CnRudderPerRad * rudder
+            + d.CnAileronPerRad * aileron + d.CnR * rhat * finYawScale;
         double cnP = d.CnP + d.CnPPerCl * cl;
         if (cnP != 0.0)
         {
@@ -925,7 +1067,21 @@ public sealed class AircraftSimulator
         }
         if (d.FinOffsetDeg != 0.0)
         {
-            yawCoef += d.CnBetaPerRad * (d.FinOffsetDeg * DeterministicMath.DegToRad);
+            yawCoef += d.CnBetaPerRad * finYawScale * (d.FinOffsetDeg * DeterministicMath.DegToRad);
+        }
+
+        if (!AirframeDamage.IsIntact)
+        {
+            // Tailplane damage removes longitudinal static stability / pitch damping.
+            cm *= tailPitchScale;
+            // Flap asymmetry (one flap torn/jammed) rolls toward the un-flapped wing.
+            double flapEffL = AirframeDamage.SurfaceEffectiveness(AirframePartId.FlapL);
+            double flapEffR = AirframeDamage.SurfaceEffectiveness(AirframePartId.FlapR);
+            rollCoef += (flapEffL - flapEffR) * _flapPosition * 0.025;
+            // Fuselage/wing-root fuel fire smoke & minor structural shudder.
+            double wingAsym = leftWingLift - rightWingLift;
+            rollCoef += wingAsym * (0.28 * DeterministicMath.Max(0.25, DeterministicMath.Abs(cl)));
+            yawCoef += (rightWingLift - leftWingLift) * 0.045;
         }
 
         // Pre-stall / post-stall buffet and smooth wing drop (spec 0012 step 6 goal 3 /
@@ -956,6 +1112,15 @@ public sealed class AircraftSimulator
         {
             double dropFactor = AeroModel.WingDropFactor(d, beta);
             rollCoef -= d.WingDropStrength * stallBlend * dropFactor;
+        }
+
+        double easMs = qbar > 0.0 ? DeterministicMath.Sqrt(2.0 * qbar / Isa.SeaLevelDensityKgM3) : 0.0;
+        double flutterIntensity = StructuralEnvelopeEnabled
+            ? EvaluateHighSpeedFlutter(d, easMs, mach, ref cm, ref rollCoef)
+            : 0.0;
+        if (flutterIntensity > buffetIntensity)
+        {
+            buffetIntensity = flutterIntensity;
         }
 
         // Pitch and yaw moments. The propwash increment (if any) adds dynamic pressure to
@@ -1038,13 +1203,13 @@ public sealed class AircraftSimulator
             State.Position += State.VelocityEnu * dt;
 
             // I·ω̇ = M − ω × (I·ω + L_prop).
-            Vec3 angularMomentum = _fuelMassModel is null
+            Vec3 angularMomentum = !useCustomInertia
                 ? new Vec3(d.IxxKgM2 * omega.X, d.IyyKgM2 * omega.Y, d.IzzKgM2 * omega.Z)
                 : massProperties.Inertia.Multiply(omega);
             angularMomentum += propAngularMomentum;
             Vec3 gyroscopic = Vec3.Cross(omega, angularMomentum);
             LastGyroRollMoment = -gyroscopic.X;
-            omega += _fuelMassModel is null
+            omega += !useCustomInertia
                 ? new Vec3(
                     (momentBody.X - gyroscopic.X) / d.IxxKgM2 * dt,
                     (momentBody.Y - gyroscopic.Y) / d.IyyKgM2 * dt,
@@ -1056,6 +1221,11 @@ public sealed class AircraftSimulator
             {
                 State.Position += q.Rotate(center) - State.Orientation.Rotate(center);
                 State.VelocityEnu -= State.Orientation.Rotate(Vec3.Cross(omega, center));
+            }
+            double stepLoadG = State.MassKg > 0.0 ? lift / (State.MassKg * gravityMagnitude) : 0.0;
+            if (StructuralEnvelopeEnabled)
+            {
+                StepStructuralLimits(d, dt, onGround, easMs, airspeed, mach, stepLoadG);
             }
             CheckObstacles(previousPosition, q, State.Orientation);
             CheckForestCanopy(onGround, dt);
@@ -1082,7 +1252,7 @@ public sealed class AircraftSimulator
         RecoilImpulse recoil = _weapons.Recoil;
         if (!Crashed && (recoil.LinearBody.LengthSquared > 0.0 || recoil.AngularBody.LengthSquared > 0.0))
         {
-            if (_fuelMassModel is null)
+            if (!useCustomInertia)
             {
                 State.VelocityEnu += q.Rotate(recoil.LinearBody) / State.MassKg;
                 State.AngularVelocityBody += new Vec3(
@@ -1092,7 +1262,16 @@ public sealed class AircraftSimulator
             }
             else
             {
-                massProperties = _fuelMassModel.At(State.FuelKg);
+                massProperties = _fuelMassModel is not null
+                    ? _fuelMassModel.At(State.FuelKg)
+                    : new FuelMassProperties(
+                        Vec3.Zero,
+                        new InertiaTensor(new Vec3(d.IxxKgM2, d.IyyKgM2, d.IzzKgM2), Vec3.Zero));
+                if (hasDetachedMass)
+                {
+                    massProperties = _airframeMassProperties.Combine(
+                        State.MassKg + _appliedDetachedMassKg, massProperties, out _);
+                }
                 center = massProperties.CenterBody;
                 Vec3 deltaOmega = massProperties.Inertia.Solve(
                     recoil.AngularBody - Vec3.Cross(center, recoil.LinearBody));
@@ -1850,6 +2029,177 @@ public sealed class AircraftSimulator
         _prevAlphaRad = 0.0;
         _alphaDotFiltered = 0.0;
         _hasPrevAlpha = false;
+    }
+
+    private double WingPanelLiftFactor(AirframePartId inner, AirframePartId outer)
+    {
+        if (AirframeDamage.IsDetached(inner))
+        {
+            return 0.0;
+        }
+        return 0.60 * AirframeDamage.SurfaceEffectiveness(inner)
+            + 0.40 * AirframeDamage.SurfaceEffectiveness(outer);
+    }
+
+    private double EvaluateHighSpeedFlutter(
+        AircraftDefinition d, double easMs, double mach, ref double cm, ref double rollCoef)
+    {
+        if (d.VneIasMs <= 0.0)
+        {
+            return 0.0;
+        }
+
+        double vneRatio = easMs / d.VneIasMs;
+        double machRatio = d.CriticalMachLimit > 0.0 ? mach / d.CriticalMachLimit : 0.0;
+        double stress = DeterministicMath.Max(vneRatio, machRatio);
+        if (stress <= 1.00)
+        {
+            return 0.0;
+        }
+
+        double excess = DeterministicMath.Clamp(stress - 1.00, 0.0, 0.35);
+        double intensity = DeterministicMath.Clamp(excess * 3.5, 0.05, 0.85);
+        double t = _simTime;
+        double oscPitch = 0.65 * DeterministicMath.Sin(t * 53.0)
+            + 0.35 * DeterministicMath.Sin(t * 89.0 + 0.9);
+        double oscRoll = 0.65 * DeterministicMath.Sin(t * 67.0 + 1.7)
+            + 0.35 * DeterministicMath.Sin(t * 101.0 + 2.3);
+        cm += intensity * 0.14 * oscPitch;
+        rollCoef += intensity * 0.09 * oscRoll;
+        if (machRatio > 1.00)
+        {
+            // Severe compressibility Mach tuck nose-down beyond critical Mach limit.
+            cm -= DeterministicMath.Clamp((machRatio - 1.00) * 0.45, 0.0, 0.15);
+        }
+        return intensity;
+    }
+
+    private void StepStructuralLimits(
+        AircraftDefinition d,
+        double dt,
+        bool onGround,
+        double easMs,
+        double airspeed,
+        double mach,
+        double loadG)
+    {
+        if (Crashed || airspeed < 20.0)
+        {
+            return;
+        }
+
+        // V_FE: Flap overspeed jams / tears extended flaps.
+        if (AllowIrreversibleStructuralFailure && d.VfeFlapsMs > 0.0 && _flapPosition > 0.15)
+        {
+            double vfeRatio = easMs / d.VfeFlapsMs;
+            if (vfeRatio > 1.12)
+            {
+                double rate = 0.65 * (vfeRatio - 1.10) * dt;
+                AirframeDamage.DamagePart(AirframePartId.FlapL, rate * 1.05);
+                AirframeDamage.DamagePart(AirframePartId.FlapR, rate);
+            }
+        }
+
+        // V_LE: Gear overspeed in flight tears/collapses extended landing gear.
+        if (AllowIrreversibleStructuralFailure && d.VleGearMs > 0.0
+            && _hasRetractableGear && _gearPosition > 0.25 && !onGround)
+        {
+            double vleRatio = easMs / d.VleGearMs;
+            if (vleRatio > 1.18)
+            {
+                double rate = 0.60 * (vleRatio - 1.15) * dt;
+                AirframeDamage.DamagePart(AirframePartId.GearMainL, rate * 1.05);
+                AirframeDamage.DamagePart(AirframePartId.GearMainR, rate);
+                AirframeDamage.DamagePart(AirframePartId.GearTailOrNose, rate * 0.85);
+                if (AirframeDamage.IsDetached(AirframePartId.GearMainL)
+                    || AirframeDamage.IsDetached(AirframePartId.GearMainR))
+                {
+                    for (int i = 0; i < _gearLegCollapsed.Length; i++)
+                    {
+                        if (!_gearLegCollapsed[i])
+                        {
+                            CollapseGearLeg(i);
+                        }
+                    }
+                }
+            }
+        }
+
+        // V_NE / M_crit_limit: 3-stage overspeed flutter fatigue -> control tear -> wing/tail failure.
+        if (d.VneIasMs > 0.0)
+        {
+            double vneRatio = easMs / d.VneIasMs;
+            double machRatio = d.CriticalMachLimit > 0.0 ? mach / d.CriticalMachLimit : 0.0;
+            double stress = DeterministicMath.Max(vneRatio, machRatio);
+            if (stress > 1.00)
+            {
+                AirframeDamage.SetOverstress(stress - 1.00);
+                AirframeDamage.AddFlutterFatigue((stress - 1.00) * dt * 0.45);
+            }
+            else
+            {
+                AirframeDamage.SetOverstress(0.0);
+                AirframeDamage.DecayFlutterFatigue(dt * 0.25);
+            }
+
+            if (AllowIrreversibleStructuralFailure && !onGround)
+            {
+                if (stress > 1.08)
+                {
+                    double wear = 0.35 * (stress - 1.06) * dt;
+                    AirframeDamage.DamagePart(AirframePartId.AileronL, wear * 1.05);
+                    AirframeDamage.DamagePart(AirframePartId.AileronR, wear);
+                    AirframeDamage.DamagePart(AirframePartId.ElevatorL, wear * 0.80);
+                    AirframeDamage.DamagePart(AirframePartId.ElevatorR, wear * 0.80);
+                }
+
+                if (stress > 1.18 || AirframeDamage.FlutterFatigue >= 1.0)
+                {
+                    if (!AirframeDamage.IsDetached(AirframePartId.WingOuterL))
+                    {
+                        AirframeDamage.DetachPart(AirframePartId.WingOuterL);
+                    }
+                    else if (stress > 1.28)
+                    {
+                        AirframeDamage.DetachPart(AirframePartId.TailplaneL);
+                    }
+                }
+            }
+        }
+
+        // Over-G structural overload, weakened linearly by inner-wing spar damage.
+        if (!onGround && d.LimitLoadPositiveG > 0.0 && airspeed > 35.0)
+        {
+            double sparL = AirframeDamage.GetIntegrity(AirframePartId.WingInnerL);
+            double sparR = AirframeDamage.GetIntegrity(AirframePartId.WingInnerR);
+            double minSpar = DeterministicMath.Min(sparL, sparR);
+            double sparScale = 0.45 + 1.05 * minSpar;
+            double ultPos = d.LimitLoadPositiveG * sparScale;
+            double ultNeg = d.LimitLoadNegativeG < 0.0
+                ? d.LimitLoadNegativeG * sparScale
+                : -100.0;
+
+            bool overG = loadG > ultPos || loadG < ultNeg;
+            if (overG)
+            {
+                _overGAccumSeconds += dt;
+                bool immediateSnap = loadG > ultPos * 1.25 || loadG < ultNeg * 1.25;
+                if (AllowIrreversibleStructuralFailure && (_overGAccumSeconds >= 0.10 || immediateSnap))
+                {
+                    bool snapLeft = sparL <= sparR;
+                    bool innerSnap = minSpar < 0.75 || loadG > ultPos * 1.18 || loadG < ultNeg * 1.18;
+                    AirframePartId failPart = innerSnap
+                        ? (snapLeft ? AirframePartId.WingInnerL : AirframePartId.WingInnerR)
+                        : (snapLeft ? AirframePartId.WingOuterL : AirframePartId.WingOuterR);
+                    AirframeDamage.DetachPart(failPart);
+                    _overGAccumSeconds = 0.0;
+                }
+            }
+            else
+            {
+                _overGAccumSeconds = DeterministicMath.Max(0.0, _overGAccumSeconds - dt * 2.0);
+            }
+        }
     }
 
     private static bool SlipstreamReachesTail(EngineDefinition engine) =>

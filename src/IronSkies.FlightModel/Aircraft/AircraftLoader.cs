@@ -181,6 +181,12 @@ public static class AircraftLoader
             WaveDragFactor = dto.WaveDragFactor ?? 20.0,
             CriticalMach = dto.CriticalMach,
             MachTuckFactor = dto.MachTuckFactor,
+            VneIasMs = dto.VneIasMs,
+            CriticalMachLimit = dto.CriticalMachLimit,
+            LimitLoadPositiveG = dto.LimitLoadPositiveG,
+            LimitLoadNegativeG = dto.LimitLoadNegativeG,
+            VfeFlapsMs = dto.VfeFlapsMs,
+            VleGearMs = dto.VleGearMs,
             BuffetStrength = dto.BuffetStrength,
             BuffetOnsetMarginDeg = dto.BuffetOnsetMarginDeg,
             WingDropStrength = dto.WingDropStrength,
@@ -581,6 +587,12 @@ internal sealed class AircraftDto
     public double? WaveDragFactor { get; init; }
     public double CriticalMach { get; init; }
     public double MachTuckFactor { get; init; }
+    public double VneIasMs { get; init; }
+    public double CriticalMachLimit { get; init; }
+    public double LimitLoadPositiveG { get; init; }
+    public double LimitLoadNegativeG { get; init; }
+    public double VfeFlapsMs { get; init; }
+    public double VleGearMs { get; init; }
     public double BuffetStrength { get; init; }
     public double BuffetOnsetMarginDeg { get; init; }
     public double WingDropStrength { get; init; }

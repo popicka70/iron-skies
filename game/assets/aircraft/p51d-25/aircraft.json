@@ -379,5 +379,11 @@
   "stallElevatorWashout": 0.3,
   "cnAlphaSpin": 0.28,
   "cmFlapsPerUnit": -0.0657,
-  "cmGear": -0.0165
+  "cmGear": -0.0165,
+  "vneIasMs": 225.0,
+  "criticalMachLimit": 0.8,
+  "limitLoadPositiveG": 7.3,
+  "limitLoadNegativeG": -3.5,
+  "vfeFlapsMs": 73.6,
+  "vleGearMs": 76.4
 }

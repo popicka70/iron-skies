@@ -49,7 +49,9 @@ public sealed class AirframeDamageState
     public ushort Revision => _revision;
 
     /// <summary>Fast-path guard so intact aircraft stay bit-identical to pre-0020 flight.</summary>
-    public bool IsIntact => _revision == 0 && _flutterFatigue == 0.0;
+    public bool IsIntact => _revision == 0 && _flutterFatigue == 0.0 && _overstressFraction == 0.0;
+
+    public bool IsPilotKilled => _pilot == PilotCondition.Killed;
 
     public bool IsDestroyed =>
         _pilot == PilotCondition.Killed ||
@@ -106,6 +108,49 @@ public sealed class AirframeDamageState
 
     public double EngineOilLevel(int index) =>
         (uint)index < MaxEngines ? _engineOil[index] : 1.0;
+
+    public double EngineCoolantAt(int index) => EngineCoolantLevel(index);
+    public double EngineOilAt(int index) => EngineOilLevel(index);
+
+    public double EngineIntegrityAt(int index) =>
+        (uint)index < _engineCount ? _integrity[(int)AirframePartId.Engine0 + index] : 1.0;
+
+    public double SurfaceEffectiveness(AirframePartId part)
+    {
+        if (IsDetached(part) || IsFreeFloating(part))
+        {
+            return 0.0;
+        }
+        return IsJammed(part)
+            ? 0.25 * _integrity[(int)part]
+            : _integrity[(int)part];
+    }
+
+    public double ParasiteDragIncrement()
+    {
+        double cd = 0.0;
+        for (int i = 0; i < AirframePartHierarchy.PartCount; i++)
+        {
+            var id = (AirframePartId)i;
+            bool structuralPanel = id is AirframePartId.WingInnerL or AirframePartId.WingInnerR
+                or AirframePartId.WingOuterL or AirframePartId.WingOuterR
+                or AirframePartId.TailplaneL or AirframePartId.TailplaneR
+                or AirframePartId.Fin or AirframePartId.FuselageRear;
+            if (!structuralPanel)
+            {
+                continue;
+            }
+            if (IsDetached(id))
+            {
+                cd += 0.014;
+            }
+            else if (_integrity[i] < 0.999)
+            {
+                cd += 0.008 * (1.0 - _integrity[i]);
+            }
+        }
+        return DeterministicMath.Clamp(cd, 0.0, 0.12);
+    }
 
     public double ZoneFire(int zone) =>
         (uint)zone < MaxFuelZones ? _zoneFire[zone] : 0.0;
@@ -220,6 +265,11 @@ public sealed class AirframeDamageState
         _freeMask |= bit;
         _jammedMask &= ~bit;
         _revision++;
+    }
+
+    public void SetOverstress(double fraction)
+    {
+        _overstressFraction = DeterministicMath.Clamp(fraction, 0.0, 1.0);
     }
 
     public void AddOverstress(double delta)
