@@ -102,6 +102,10 @@ public sealed class AirfieldWeatherSurfaceTests
             AirfieldSurfaceType.Tarmac,
             AirfieldSurfaceType.Grass,
             AirfieldSurfaceType.SommerfeldTrack,
+            AirfieldSurfaceType.DesertSand,
+            AirfieldSurfaceType.CrushedLimestone,
+            AirfieldSurfaceType.CompactedEarth,
+            AirfieldSurfaceType.WinterSnow,
         };
 
         foreach (AirfieldSurfaceType surface in surfaces)
@@ -181,9 +185,9 @@ public sealed class AirfieldWeatherSurfaceTests
         for (int i = 0; i < 256; i++)
         {
             var s = AirfieldWeatherSurfaceModel.Compute(
-                0.78f, 0.15f, 0.25f, (AirfieldSurfaceType)(i & 3), 24.0f, i * 0.016);
+                0.78f, 0.15f, 0.25f, (AirfieldSurfaceType)(i & 7), 24.0f, i * 0.016);
             var dry = AirfieldWeatherSurfaceModel.Compute(
-                0.0f, 0.0f, 0.0f, (AirfieldSurfaceType)(i & 3), 42.0f, i * 0.016);
+                0.0f, 0.0f, 0.0f, (AirfieldSurfaceType)(i & 7), 42.0f, i * 0.016);
             sink += s.Wetness + s.PuddleFill + s.RippleStrength + s.SnowCover + dry.Wetness;
         }
 
@@ -191,12 +195,27 @@ public sealed class AirfieldWeatherSurfaceTests
         for (int i = 0; i < 10_000; i++)
         {
             var s = AirfieldWeatherSurfaceModel.Compute(
-                0.85f, 0.15f, 0.30f, (AirfieldSurfaceType)(i & 3), 14.0f, i * 0.016);
+                0.85f, 0.15f, 0.30f, (AirfieldSurfaceType)(i & 7), 14.0f, i * 0.016);
             sink += s.Wetness + s.PuddleFill + s.RippleStrength + s.SnowCover + s.FlowTimeSec;
         }
         long after = GC.GetAllocatedBytesForCurrentThread();
 
         Assert.Equal(0L, after - before);
         Assert.True(float.IsFinite(sink));
+    }
+
+    [Fact]
+    public void ExtendedSurfaces_DesertDrainsFastAndWinterSnowRetainsCover()
+    {
+        var tarmacRain = AirfieldWeatherSurfaceModel.Compute(0.85f, 0.0f, 0.0f, AirfieldSurfaceType.Tarmac, 18.0f, 10.0);
+        var desertRain = AirfieldWeatherSurfaceModel.Compute(0.85f, 0.0f, 0.0f, AirfieldSurfaceType.DesertSand, 18.0f, 10.0);
+        var limeRain = AirfieldWeatherSurfaceModel.Compute(0.85f, 0.0f, 0.0f, AirfieldSurfaceType.CrushedLimestone, 18.0f, 10.0);
+        var earthRain = AirfieldWeatherSurfaceModel.Compute(0.85f, 0.0f, 0.0f, AirfieldSurfaceType.CompactedEarth, 18.0f, 10.0);
+        var winterSnow = AirfieldWeatherSurfaceModel.Compute(0.0f, 0.60f, 0.0f, AirfieldSurfaceType.WinterSnow, 18.0f, 10.0);
+
+        Assert.True(desertRain.PuddleFill < tarmacRain.PuddleFill * 0.35f);
+        Assert.True(limeRain.PuddleFill < tarmacRain.PuddleFill);
+        Assert.True(earthRain.PuddleFill > desertRain.PuddleFill);
+        Assert.InRange(winterSnow.SnowCover, 0.60f, 1.0f);
     }
 }

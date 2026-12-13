@@ -1,6 +1,6 @@
 # 0035 — Historical WW2 Military Airfields (1940–1945) Across the Continental Map
 
-**Status:** proposed  
+**Status:** in-progress  
 **Updated:** 2026-12-13  
 **Area:** world, terrain, rendering, art, tools, ui, docs
 
@@ -37,12 +37,12 @@ Measured baseline in `main` (`f774483f`):
 ## Plan
 
 0. [x] **Phase 0 — Web research & Spec 0035:** Complete pan-map 1940–1945 research dossier ([`docs/research/ww2-airfields-1940-1945/`](../research/ww2-airfields-1940-1945/README.md)) and author this specification.
-1. [ ] **Phase 1 — Engine scaling, Airfield Schema v2 & Mission-Date Availability ([ADR-0022](../adr/0022-continental-multi-runway-airfields.md)):**
+1. [x] **Phase 1 — Engine scaling, Airfield Schema v2 & Mission-Date Availability ([ADR-0022](../adr/0022-continental-multi-runway-airfields.md)):**
    - Extend `AirfieldSpec` in `AirfieldCatalog.cs` with optional `runways[]` (`1–3` strips), `tier` (`1|2|3`), `region`, `activeFrom`/`activeTo` (`YYYY-MM-DD`, 1940–1945), `periods[]` (`{ from, to, operator, profile?, role? }`), `operators[]`, and `clusterId`, keeping v1 single-runway JSON and `airfield` (Normandy Carpiquet) 100% backward-compatible.
    - Add zero-allocation `AirfieldAvailability.IsActiveOn` and session-level `AirfieldCatalog.FilterForDate(MissionDate?)` (`null` / sandbox enables all 1940–1945 fields; dated missions filter active rendered strips, graded physics decks, `IsInAnyClearZone` OSM suppression, Kneeboard markers, and spawns) with authoritative multiplayer `MissionDate` sync (`LaunchConfig` / server session header).
    - Replace `O(N)` loops in `AirfieldCatalog` and `AirfieldPlacementSelector` with a deterministic CSR spatial bucket index (`0.5°` / `32 km` cells), and switch `GradedAirfieldGround` to lazy on-demand `RunwayGradeProfile` caching (pre-allocated slot table, `0 B` per `HeightAt`).
    - Add `AirfieldCatalogScaleTests` benchmarking `2,000` synthetic multi-runway airfields (`< 5 ms` init, `0 B` allocations in `HeightAt`/`StripBlendAt`/`IsInAnyClearZone`/`FilterForDate`).
-2. [ ] **Phase 2 — Multi-runway geometry, intersection grading & shader surfaces:**
+2. [x] **Phase 2 — Multi-runway geometry, intersection grading & shader surfaces:**
    - Support 2- and 3-runway intersecting layouts (Class A triangles, cross runways, parallel/auxiliary grass *Rollfeld*) in `Airfield.cs` and `GradedAirfieldGround.cs` with continuous intersection elevations and updated `AirfieldStructureLayout.PlanProps` multi-runway obstacle clearance.
    - Extend `airfield.gdshader` and `AirfieldSurfaceType` (`AirfieldSurfaceProfile.cs`) with `DesertSand (4)`, `CrushedLimestone (5)`, `CompactedEarth (6)`, and `WinterSnow (7)` using zero extra texture samplers and full cloud-shadow/weather/wetness integration.
 3. [ ] **Phase 3 — Regional architectural profiles & ADR-0015 GLB kits:**
@@ -95,9 +95,10 @@ python3 tools/check_takeoffs.py --globe --jobs 1
 
 ## Remaining work
 
-- Owner decisions resolved in [ADR-0022](../adr/0022-continental-multi-runway-airfields.md); ready to begin **Phase 1** on a new implementation branch (`feature/0035-airfields-phase1`).
+- Phases 1 & 2 implemented (`feature/0035-airfields-phase1`); remaining Phases 3–7 in progress.
 
 ## Changelog
 
 - 2026-12-13 — `feature/0035-ww2-airfields-research` — Phase 0 complete: completed pan-map 1940–1945 research dossier under `docs/research/ww2-airfields-1940-1945/` and authored Spec 0035 (`proposed`).
 - 2026-12-13 — `feature/0035-adr-0022-airfield-decisions` — Recorded owner decisions (all 1940–1945 airfields with mission-date timespan filtering, all 3 tiers, neutral nations + post-war urbanized sites) and accepted [ADR-0022](../adr/0022-continental-multi-runway-airfields.md).
+- 2026-12-13 — `feature/0035-airfields-phase1` — Phase 1 & Phase 2 complete: implemented v2 multi-runway schema, `MissionDate` availability & MP sync, CSR spatial index, lazy `RunwayGradeProfile` caching, secondary-strip visual/grading tie-ins, secondary-strip structure/prop clearance, `GIMode.Disabled` across airfield nodes, and procedural shader surface types `4..7` (`DesertSand`, `CrushedLimestone`, `CompactedEarth`, `WinterSnow`).

@@ -269,6 +269,14 @@ public sealed class WheelGroundFxTests
             WheelGroundFxModel.ClassifySurface("luftwaffe-feldflugplatz", AirfieldSurfaceType.Grass, true));
         Assert.Equal(GroundSurfaceKind.DesertSand,
             WheelGroundFxModel.ClassifySurface("desert-alg", AirfieldSurfaceType.SommerfeldTrack, true));
+        Assert.Equal(GroundSurfaceKind.DesertSand,
+            WheelGroundFxModel.ClassifySurface("custom", AirfieldSurfaceType.DesertSand, true));
+        Assert.Equal(GroundSurfaceKind.UnpavedPsp,
+            WheelGroundFxModel.ClassifySurface("regia-aeronautica-med", AirfieldSurfaceType.CrushedLimestone, true));
+        Assert.Equal(GroundSurfaceKind.UnpavedGrass,
+            WheelGroundFxModel.ClassifySurface("vvs-forward-steppe", AirfieldSurfaceType.CompactedEarth, true));
+        Assert.Equal(GroundSurfaceKind.UnpavedGrass,
+            WheelGroundFxModel.ClassifySurface("winter-snow-strip", AirfieldSurfaceType.WinterSnow, true));
         Assert.Equal(GroundSurfaceKind.UnpavedGrass,
             WheelGroundFxModel.ClassifySurface(null, AirfieldSurfaceType.Concrete, onAirfield: false));
 

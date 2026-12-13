@@ -55,6 +55,16 @@ public sealed class AirfieldSurfaceProfileTests
     [InlineData("sommerfeld", AirfieldSurfaceType.SommerfeldTrack)]
     [InlineData("psp", AirfieldSurfaceType.SommerfeldTrack)]
     [InlineData("SMT", AirfieldSurfaceType.SommerfeldTrack)]
+    [InlineData("desert-sand", AirfieldSurfaceType.DesertSand)]
+    [InlineData("sand", AirfieldSurfaceType.DesertSand)]
+    [InlineData("crushed-limestone", AirfieldSurfaceType.CrushedLimestone)]
+    [InlineData("limestone", AirfieldSurfaceType.CrushedLimestone)]
+    [InlineData("compacted-earth", AirfieldSurfaceType.CompactedEarth)]
+    [InlineData("earth", AirfieldSurfaceType.CompactedEarth)]
+    [InlineData("dirt", AirfieldSurfaceType.CompactedEarth)]
+    [InlineData("winter-snow", AirfieldSurfaceType.WinterSnow)]
+    [InlineData("snow", AirfieldSurfaceType.WinterSnow)]
+    [InlineData("ice", AirfieldSurfaceType.WinterSnow)]
     public void SurfaceAliasesParseCleanly(string input, AirfieldSurfaceType expected)
     {
         Assert.True(AirfieldSurfaceProfile.TryParseSurface(input, out AirfieldSurfaceType parsed));

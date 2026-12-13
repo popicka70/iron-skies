@@ -117,6 +117,7 @@ public sealed partial class Airfield : Node3D
     private ApronBay[] _activeBays = DefaultWestApronBays;
     // Graded runway deck shared with the physics AirfieldSurface (spec 0027 landing physics).
     private RunwayGradeProfile? _grade;
+    private RunwayGradeProfile?[]? _secondaryGrades;
     private IGroundSurface? _gradeTerrain;
     internal AirfieldPlacementSpec Placement => _placement;
     private readonly List<WindsockSwivel> _windsockSwivels = new(2);
@@ -176,7 +177,7 @@ public sealed partial class Airfield : Node3D
             WestDeckEdge: -102.0, WestOuterEdge: -118.0),
     };
 
-    private static readonly string[] DrapedMeshNames = { "Runway", "Apron", "PerimeterTrack" };
+    private static readonly string[] DrapedMeshNames = { "Runway", "Runway_1", "Runway_2", "Apron", "PerimeterTrack" };
 
     /// <summary>Registers the active resolved airfield roster used by <see cref="IsInClearZone"/>.</summary>
     public static void RegisterCatalog(AirfieldPlacementSpec[] airfields, AirfieldCatalog? catalog = null)
@@ -284,7 +285,9 @@ public sealed partial class Airfield : Node3D
         _activeBays = bays;
         _grade = RunwayGradeProfile.Build(placement, map, GroundOffset, ShoulderMeters);
         _gradeTerrain = map;
+        BuildSecondaryGrades(placement, map);
         BuildStrip(map, active, bays, terrainOrtho);
+        BuildSecondaryStrips(map, active, terrainOrtho);
         BuildAprons(map, active, bays, terrainOrtho);
         BuildPerimeterTrack(map, active, bays, terrainOrtho);
         BuildStructures(map, active, bays);
@@ -636,7 +639,74 @@ public sealed partial class Airfield : Node3D
         }
 
         AddMesh(tool, "Runway", CreateSurfaceMaterial(
-            profile.Surface, profile.PaintedCentreline, profile.ThresholdMarkers, terrainOrtho));
+            profile.Surface, profile.PaintedCentreline, profile.ThresholdMarkers,
+            _placement.LengthMeters, _placement.HalfWidthMeters, terrainOrtho));
+    }
+
+    private void BuildSecondaryGrades(AirfieldPlacementSpec placement, IGroundSurface map)
+    {
+        AirfieldRunwayPlacement[]? sec = placement.SecondaryRunways;
+        if (sec is null || sec.Length == 0 || _grade is null)
+        {
+            _secondaryGrades = null;
+            return;
+        }
+
+        AirfieldRunwayPlacement primary = placement.PrimaryRunway;
+        _secondaryGrades = new RunwayGradeProfile?[sec.Length];
+        for (int i = 0; i < sec.Length; i++)
+        {
+            _secondaryGrades[i] = RunwayGradeProfile.BuildWithIntersectionTieIn(
+                in sec[i], in primary, _grade, map, GroundOffset, ShoulderMeters);
+        }
+    }
+
+    private void BuildSecondaryStrips(
+        ITerrainSource map,
+        AirfieldSurfaceProfile profile,
+        (Texture2D? Texture, Vector4 Rect)? terrainOrtho)
+    {
+        AirfieldRunwayPlacement[]? secondary = _placement.SecondaryRunways;
+        if (secondary is null || secondary.Length == 0)
+        {
+            return;
+        }
+
+        int count = System.Math.Min(secondary.Length, 2);
+        for (int r = 0; r < count; r++)
+        {
+            ref readonly AirfieldRunwayPlacement sec = ref secondary[r];
+            RunwayGradeProfile? secGrade = _secondaryGrades is not null && r < _secondaryGrades.Length
+                ? _secondaryGrades[r]
+                : null;
+            double halfW = sec.HalfWidthMeters;
+            double length = sec.LengthMeters;
+            double[] crossStations = BuildRunwayCrossStations(halfW);
+            double[] alongStations = BuildRunwayAlongStations(length);
+            float crossingBias = 0.004f * (r + 1);
+
+            var tool = new SurfaceTool();
+            tool.Begin(Mesh.PrimitiveType.Triangles);
+
+            for (int i = 0; i < alongStations.Length - 1; i++)
+            {
+                double a0 = alongStations[i];
+                double a1 = alongStations[i + 1];
+                for (int j = 0; j < crossStations.Length - 1; j++)
+                {
+                    double x0 = crossStations[j];
+                    double x1 = crossStations[j + 1];
+                    AddSecondaryRunwayQuad(tool, map, in sec, secGrade, x0, x1, a0, a1, crossingBias);
+                }
+            }
+
+            AirfieldSurfaceType secSurface = AirfieldSurfaceProfile.TryParseSurface(sec.SurfaceOverride, out AirfieldSurfaceType parsed)
+                ? parsed
+                : profile.Surface;
+            AddMesh(tool, $"Runway_{r + 1}", CreateSurfaceMaterial(
+                secSurface, profile.PaintedCentreline, profile.ThresholdMarkers,
+                length, halfW, terrainOrtho));
+        }
     }
 
     private void BuildAprons(
@@ -668,7 +738,8 @@ public sealed partial class Airfield : Node3D
         }
 
         AddMesh(tool, "Apron", CreateSurfaceMaterial(
-            profile.ApronSurface, paintedCentreline: false, thresholdMarkers: false, terrainOrtho));
+            profile.ApronSurface, paintedCentreline: false, thresholdMarkers: false,
+            _placement.LengthMeters, _placement.HalfWidthMeters, terrainOrtho));
     }
 
     /// <summary>
@@ -700,7 +771,8 @@ public sealed partial class Airfield : Node3D
         AddPerimeterSegment(tool, map, bay1End + 4.0, trackEnd, -54.0, peakDeck, peakShoulder);
 
         AddMesh(tool, "PerimeterTrack", CreateSurfaceMaterial(
-            profile.ApronSurface, paintedCentreline: false, thresholdMarkers: false, terrainOrtho));
+            profile.ApronSurface, paintedCentreline: false, thresholdMarkers: false,
+            _placement.LengthMeters, _placement.HalfWidthMeters, terrainOrtho));
     }
 
     private void AddPerimeterSegment(
@@ -781,6 +853,8 @@ public sealed partial class Airfield : Node3D
         AirfieldSurfaceType surfaceType,
         bool paintedCentreline,
         bool thresholdMarkers,
+        double runwayLengthMeters,
+        double runwayHalfWidthMeters,
         (Texture2D? Texture, Vector4 Rect)? terrainOrtho)
     {
         var material = new ShaderMaterial
@@ -788,8 +862,8 @@ public sealed partial class Airfield : Node3D
             Shader = GD.Load<Shader>("res://assets/shaders/airfield.gdshader"),
         };
         material.SetShaderParameter("surface_type", (int)surfaceType);
-        material.SetShaderParameter("runway_length", (float)_placement.LengthMeters);
-        material.SetShaderParameter("runway_half_width", (float)_placement.HalfWidthMeters);
+        material.SetShaderParameter("runway_length", (float)runwayLengthMeters);
+        material.SetShaderParameter("runway_half_width", (float)runwayHalfWidthMeters);
         material.SetShaderParameter("painted_centreline", paintedCentreline);
         material.SetShaderParameter("threshold_markers", thresholdMarkers);
         if (terrainOrtho is { Texture: { } tex, Rect: var rect })
@@ -811,12 +885,19 @@ public sealed partial class Airfield : Node3D
         return material;
     }
 
-    private static double[] BuildRunwayCrossStations(double halfW) => new[]
-    {
-        -halfW - 22.0, -halfW - 14.0, -halfW - 6.0, -halfW - 1.0, -halfW,
-        -14.0, -7.0, 0.0, 7.0, 14.0,
-        halfW, halfW + 1.0, halfW + 6.0, halfW + 14.0, halfW + 22.0,
-    };
+    private static double[] BuildRunwayCrossStations(double halfW) => halfW > 15.0
+        ? new[]
+        {
+            -halfW - 22.0, -halfW - 14.0, -halfW - 6.0, -halfW - 1.0, -halfW,
+            -14.0, -7.0, 0.0, 7.0, 14.0,
+            halfW, halfW + 1.0, halfW + 6.0, halfW + 14.0, halfW + 22.0,
+        }
+        : new[]
+        {
+            -halfW - 22.0, -halfW - 14.0, -halfW - 6.0, -halfW - 1.0, -halfW,
+            -halfW * 0.64, -halfW * 0.32, 0.0, halfW * 0.32, halfW * 0.64,
+            halfW, halfW + 1.0, halfW + 6.0, halfW + 14.0, halfW + 22.0,
+        };
 
     private static double[] BuildRunwayAlongStations(double lengthMeters)
     {
@@ -970,6 +1051,35 @@ public sealed partial class Airfield : Node3D
         (double x, double along) = WorldToLocal(east, north);
         double lift = System.Math.Max(0.0, RunwayLiftAt(x, along));
 
+        AirfieldRunwayPlacement[]? secondary = _placement.SecondaryRunways;
+        if (secondary is not null)
+        {
+            for (int i = 0; i < secondary.Length; i++)
+            {
+                ref readonly AirfieldRunwayPlacement sec = ref secondary[i];
+                double dE = east - sec.CenterEast;
+                double dN = north - sec.CenterNorth;
+                double sx = dE * sec.RightE + dN * sec.RightN;
+                double sAlong = dE * sec.FwdE + dN * sec.FwdN + sec.LengthMeters * 0.5;
+                if (System.Math.Abs(sx) > sec.HalfWidthMeters + ShoulderMeters
+                    || sAlong < -ShoulderMeters
+                    || sAlong > sec.LengthMeters + ShoulderMeters)
+                {
+                    continue;
+                }
+
+                RunwayGradeProfile? secGrade = _secondaryGrades is not null && i < _secondaryGrades.Length
+                    ? _secondaryGrades[i]
+                    : null;
+                double secLift = System.Math.Max(0.0, SecondaryRunwayLiftAt(
+                    in sec, secGrade, sx, sAlong, east, north, map));
+                if (secLift > lift)
+                {
+                    lift = secLift;
+                }
+            }
+        }
+
         foreach (ApronBay bay in bays)
         {
             if (along >= bay.AlongStart && along <= bay.AlongEnd
@@ -984,6 +1094,79 @@ public sealed partial class Airfield : Node3D
         }
 
         return map.HeightAt(east, north) + System.Math.Max(lift, TerrainVisualChunkLift);
+    }
+
+    private float SecondaryRunwayLiftAt(
+        in AirfieldRunwayPlacement sec,
+        RunwayGradeProfile? secGrade,
+        double x,
+        double along,
+        double east,
+        double north,
+        ITerrainSource map)
+    {
+        double halfWidth = sec.HalfWidthMeters;
+        double length = sec.LengthMeters;
+        double lateral = System.Math.Abs(x);
+        double longitudinal = along < 0.0
+            ? -along
+            : along > length ? along - length : 0.0;
+        double lateralBlend = 1.0 - System.Math.Clamp((lateral - halfWidth) / ShoulderMeters, 0.0, 1.0);
+        double longitudinalBlend = 1.0 - System.Math.Clamp(longitudinal / ShoulderMeters, 0.0, 1.0);
+        double blend = System.Math.Min(lateralBlend, longitudinalBlend);
+        double deckAbove = secGrade is not null
+            ? (secGrade.DeckAt(along - length * 0.5) + GroundOffset) - map.HeightAt(east, north)
+            : GroundOffset;
+        float lift = (float)(blend * deckAbove);
+        if (blend < 0.05)
+        {
+            lift -= OuterSkirtSink * (float)(1.0 - blend / 0.05);
+        }
+
+        return lift;
+    }
+
+    private void AddSecondaryRunwayQuad(
+        SurfaceTool tool,
+        ITerrainSource map,
+        in AirfieldRunwayPlacement sec,
+        RunwayGradeProfile? secGrade,
+        double x0,
+        double x1,
+        double a0,
+        double a1,
+        float crossingBias)
+    {
+        AddSecondarySurfaceVertex(tool, map, in sec, secGrade, x0, a0, crossingBias);
+        AddSecondarySurfaceVertex(tool, map, in sec, secGrade, x0, a1, crossingBias);
+        AddSecondarySurfaceVertex(tool, map, in sec, secGrade, x1, a1, crossingBias);
+
+        AddSecondarySurfaceVertex(tool, map, in sec, secGrade, x0, a0, crossingBias);
+        AddSecondarySurfaceVertex(tool, map, in sec, secGrade, x1, a1, crossingBias);
+        AddSecondarySurfaceVertex(tool, map, in sec, secGrade, x1, a0, crossingBias);
+    }
+
+    private void AddSecondarySurfaceVertex(
+        SurfaceTool tool,
+        ITerrainSource map,
+        in AirfieldRunwayPlacement sec,
+        RunwayGradeProfile? secGrade,
+        double x,
+        double along,
+        float crossingBias)
+    {
+        double fwd = along - sec.LengthMeters * 0.5;
+        double east = sec.CenterEast + x * sec.RightE + fwd * sec.FwdE;
+        double north = sec.CenterNorth + x * sec.RightN + fwd * sec.FwdN;
+        float lift = SecondaryRunwayLiftAt(in sec, secGrade, x, along, east, north, map) + crossingBias;
+        Color flags = RunwayFlagsForDimensions(x, along, sec.HalfWidthMeters, sec.LengthMeters);
+        tool.SetColor(flags);
+        tool.SetUV(new Vector2((float)x, (float)along));
+        tool.SetUV2(new Vector2((float)east, (float)-north));
+        tool.AddVertex(new Vector3(
+            (float)(east - _placement.CenterEast),
+            (float)map.HeightAt(east, north) + lift,
+            (float)-(north - _placement.CenterNorth)));
     }
 
     private void AddRunwayQuad(
@@ -1011,11 +1194,12 @@ public sealed partial class Airfield : Node3D
         AddSurfaceVertex(tool, map, x1, a0, ApronLiftAt(bay, x1, a0), ApronFlags(bay, x1, a0));
     }
 
-    private Color RunwayFlags(double x, double along)
+    private Color RunwayFlags(double x, double along) =>
+        RunwayFlagsForDimensions(x, along, _placement.HalfWidthMeters, _placement.LengthMeters);
+
+    private static Color RunwayFlagsForDimensions(double x, double along, double halfW, double length)
     {
         double absX = System.Math.Abs(x);
-        double halfW = _placement.HalfWidthMeters;
-        double length = _placement.LengthMeters;
         double latDeck = 1.0 - System.Math.Clamp((absX - (halfW - 1.5)) / 5.5, 0.0, 1.0);
         double endDist = along < 0.0 ? -along : along > length ? along - length : 0.0;
         double lonDeck = 1.0 - System.Math.Clamp((endDist + 1.0) / 7.0, 0.0, 1.0);
@@ -1083,6 +1267,12 @@ public sealed partial class Airfield : Node3D
                 continue;
             }
 
+            if (!AirfieldStructureLayout.IsClearOfSecondaryRunways(
+                in _placement, p.EastOffset, p.Along, spec.HalfWidthMeters, spec.HalfLengthMeters, p.YawDeg))
+            {
+                continue;
+            }
+
             (double east, double north) = LocalToWorld(p.EastOffset, p.Along);
             double worldYawDeg = p.YawDeg - headingDeg;
             AirfieldSeatingResult seat = AirfieldStructureLayout.ComputeSeating(
@@ -1136,6 +1326,7 @@ public sealed partial class Airfield : Node3D
                     Mesh = mesh,
                     Transform = items[0].Transform,
                     CastShadow = shadowMode,
+                    GIMode = GeometryInstance3D.GIModeEnum.Disabled,
                     VisibilityRangeEnd = spec.VisibilityRangeEndMeters,
                 });
             }
@@ -1157,6 +1348,7 @@ public sealed partial class Airfield : Node3D
                     Name = $"AirfieldBatch_{modelId}",
                     Multimesh = multi,
                     CastShadow = shadowMode,
+                    GIMode = GeometryInstance3D.GIModeEnum.Disabled,
                     VisibilityRangeEnd = spec.VisibilityRangeEndMeters,
                 });
             }
@@ -1170,7 +1362,7 @@ public sealed partial class Airfield : Node3D
     private void BuildProceduralProps(ITerrainSource map, AirfieldSurfaceProfile profile, ApronBay[] bays)
     {
         IReadOnlyList<AirfieldPropPlacement> planned = AirfieldStructureLayout.PlanProps(
-            profile, _placement.LengthMeters, _placement.WidthMeters, _placement.Id);
+            profile, _placement.LengthMeters, _placement.WidthMeters, _placement.Id, _placement);
         if (planned.Count == 0)
         {
             return;
@@ -1236,6 +1428,7 @@ public sealed partial class Airfield : Node3D
                 CastShadow = spec.CastShadows
                     ? GeometryInstance3D.ShadowCastingSetting.On
                     : GeometryInstance3D.ShadowCastingSetting.Off,
+                GIMode = GeometryInstance3D.GIModeEnum.Disabled,
                 VisibilityRangeEnd = spec.VisibilityRangeEndMeters,
                 VisibilityRangeEndMargin = spec.VisibilityRangeEndMarginMeters,
                 VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Self,
@@ -1363,6 +1556,7 @@ public sealed partial class Airfield : Node3D
             Multimesh = flareMulti,
             MaterialOverride = _nightFlareMaterial,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            GIMode = GeometryInstance3D.GIModeEnum.Disabled,
             VisibilityRangeEnd = 9000.0f,
             VisibilityRangeEndMargin = 400.0f,
             VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Self,
@@ -1390,6 +1584,7 @@ public sealed partial class Airfield : Node3D
                 Multimesh = potMulti,
                 MaterialOverride = AirfieldPropMeshes.SharedMaterial,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                GIMode = GeometryInstance3D.GIModeEnum.Disabled,
                 VisibilityRangeEnd = 900.0f,
                 VisibilityRangeEndMargin = 80.0f,
                 VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Self,
@@ -2157,6 +2352,7 @@ public sealed partial class Airfield : Node3D
             Mesh = _windsockConeMesh,
             MaterialOverride = _windsockMaterial,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
+            GIMode = GeometryInstance3D.GIModeEnum.Disabled,
             VisibilityRangeEnd = visibilityRangeEnd,
         });
         AddChild(pivot);
@@ -2294,6 +2490,7 @@ public sealed partial class Airfield : Node3D
             Mesh = mesh,
             MaterialOverride = material,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            GIMode = GeometryInstance3D.GIModeEnum.Disabled,
         });
     }
 }

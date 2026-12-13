@@ -352,4 +352,47 @@ public sealed class AirfieldStructureLayoutTests
             Assert.InRange(seat.NormalY, 0.98, 1.0);
         }
     }
+
+    [Fact]
+    public void SecondaryRunwayClearance_ExcludesCrossingStripEncroachmentFromProps()
+    {
+        var spec = new AirfieldSpec(
+            Id: "test-tri",
+            Name: "Test Triangular",
+            Country: "GB",
+            ProfileId: "raf-bomber-class-a",
+            Latitude: 52.8,
+            Longitude: 0.4,
+            HeadingDeg: 0.0,
+            LengthMeters: 1600.0,
+            WidthMeters: 45.0,
+            Runways: new[]
+            {
+                new AirfieldRunwaySpec("rwy-00", 52.8, 0.4, 0.0, 1600.0, 45.0),
+                new AirfieldRunwaySpec("rwy-06", 52.8, 0.4, 60.0, 1200.0, 45.0),
+            });
+        AirfieldPlacementSpec placement = AirfieldCatalog.Resolve(spec);
+
+        // Along x = +80, along = 800 + 80 / tan(60 deg) = 846.19 lies directly on secondary strip centreline -> blocked.
+        Assert.False(AirfieldStructureLayout.IsClearOfSecondaryRunways(
+            in placement, localX: 80.0, localAlong: 846.19, halfWidthX: 2.0, halfLengthY: 2.0, yawDeg: 0.0));
+        // Far away in southeast clear quadrant -> clear.
+        Assert.True(AirfieldStructureLayout.IsClearOfSecondaryRunways(
+            in placement, localX: 120.0, localAlong: 200.0, halfWidthX: 2.0, halfLengthY: 2.0, yawDeg: 0.0));
+
+        IReadOnlyList<AirfieldPropPlacement> planned = AirfieldStructureLayout.PlanProps(
+            AirfieldSurfaceProfile.RafBomberClassA,
+            placement.LengthMeters,
+            placement.WidthMeters,
+            placement.Id,
+            placement);
+        foreach (AirfieldPropPlacement prop in planned)
+        {
+            AirfieldPropSpec pSpec = AirfieldStructureLayout.PropCatalog[prop.Kind];
+            Assert.True(
+                AirfieldStructureLayout.IsClearOfSecondaryRunways(
+                    in placement, prop.EastOffset, prop.Along, pSpec.HalfWidthMeters, pSpec.HalfLengthMeters, prop.YawDeg),
+                $"Prop {prop.Tag} encroaches secondary runway.");
+        }
+    }
 }

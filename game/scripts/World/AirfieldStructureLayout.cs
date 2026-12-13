@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using IronSkies.FlightModel.World;
 
 namespace IronSkies.Game.World;
 
@@ -577,11 +578,68 @@ public static class AirfieldStructureLayout
     /// hangar apron towbar/chock/crate clusters across any airfield profile and strip dimension.
     /// Guarantees zero runway/taxiway/apron encroachment and zero AABB overlaps with existing GLB structures.
     /// </summary>
+    /// <summary>
+    /// Returns true if an object at primary-strip-local coordinates (<paramref name="localX"/> across,
+    /// <paramref name="localAlong"/> from south threshold) with local half-extents and yaw does not
+    /// encroach on any secondary runway strip plus <see cref="MinRunwayEdgeClearanceMeters"/>.
+    /// </summary>
+    public static bool IsClearOfSecondaryRunways(
+        in AirfieldPlacementSpec placement,
+        double localX,
+        double localAlong,
+        double halfWidthX,
+        double halfLengthY,
+        double yawDeg)
+    {
+        AirfieldRunwayPlacement[]? secondary = placement.SecondaryRunways;
+        if (secondary is null || secondary.Length == 0)
+        {
+            return true;
+        }
+
+        double fwd = localAlong - placement.LengthMeters * 0.5;
+        double east = placement.CenterEast + localX * placement.RightE + fwd * placement.FwdE;
+        double north = placement.CenterNorth + localX * placement.RightN + fwd * placement.FwdN;
+
+        double rad = yawDeg * (Math.PI / 180.0);
+        double c = Math.Cos(rad);
+        double s = Math.Sin(rad);
+        double uxE = c * placement.RightE + s * placement.FwdE;
+        double uxN = c * placement.RightN + s * placement.FwdN;
+        double uyE = -s * placement.RightE + c * placement.FwdE;
+        double uyN = -s * placement.RightN + c * placement.FwdN;
+
+        for (int i = 0; i < secondary.Length; i++)
+        {
+            ref readonly AirfieldRunwayPlacement sec = ref secondary[i];
+            double dE = east - sec.CenterEast;
+            double dN = north - sec.CenterNorth;
+            double secAcross = dE * sec.RightE + dN * sec.RightN;
+            double secFwd = dE * sec.FwdE + dN * sec.FwdN;
+
+            double objHalfAcross = Math.Abs(uxE * sec.RightE + uxN * sec.RightN) * halfWidthX
+                + Math.Abs(uyE * sec.RightE + uyN * sec.RightN) * halfLengthY;
+            double objHalfFwd = Math.Abs(uxE * sec.FwdE + uxN * sec.FwdN) * halfWidthX
+                + Math.Abs(uyE * sec.FwdE + uyN * sec.FwdN) * halfLengthY;
+
+            double limitAcross = sec.HalfWidthMeters + MinRunwayEdgeClearanceMeters + objHalfAcross;
+            double limitFwd = sec.LengthMeters * 0.5 + MinRunwayEdgeClearanceMeters + objHalfFwd;
+
+            if (Math.Abs(secAcross) < limitAcross && Math.Abs(secFwd) < limitFwd)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     public static IReadOnlyList<AirfieldPropPlacement> PlanProps(
         AirfieldSurfaceProfile profile,
         double runwayLengthMeters = RunwayLengthMeters,
         double runwayWidthMeters = RunwayHalfWidthMeters * 2.0,
-        string? airfieldId = null)
+        string? airfieldId = null,
+        AirfieldPlacementSpec? placement = null)
     {
         AirfieldSurfaceProfile activeProfile = profile ?? AirfieldSurfaceProfile.NormandyAlg;
         double length = Math.Max(400.0, runwayLengthMeters);
@@ -638,6 +696,12 @@ public static class AirfieldStructureLayout
             }
 
             if (Math.Abs(eastOffset) + he > maxLateralClear)
+            {
+                return false;
+            }
+
+            if (placement is { SecondaryRunways.Length: > 0 } pSpec
+                && !IsClearOfSecondaryRunways(in pSpec, eastOffset, along, spec.HalfWidthMeters, spec.HalfLengthMeters, yawDeg))
             {
                 return false;
             }
