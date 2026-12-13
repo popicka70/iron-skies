@@ -40,6 +40,7 @@ Standing owner decisions collected from direct feedback. Update or replace bulle
   - Aircraft start cleanly trimmed for the active regime (cruise or landing approach) instead of rolling hard into torque immediately at spawn.
   - No inconsequential ground bouncing: realistic touchdown energy absorption, prop strike vs gear overload vs fatal crash consequences, while remaining flyable/landable by human players.
 - **Weather & clouds:** Continental `europe-1944` uses rich, drop-in JSON weather maps inspired by Windy (radar/clouds/rain/winds/thunderstorms) with 36 monthly ERA5 presets; clouds are 3D translucent moving layers with bases/tops that cast synchronized ground shadows and allow clear horizontal views above tops.
+- **Promotional videos & cockpit gate:** Only the **Spitfire LF Mk IX (`spitfire-mk9`)** hero 3D cockpit is approved for promotional videos — never showcase other aircraft cockpits in YouTube promos. Promotional shorts should vary aircraft, altitudes, constant-position vs swaying/orbiting cameras, weather, time of day, and building destruction by bombing.
 - **Performance benchmarks match real flight:** Performance tests and benchmarks must keep the camera aimed at the landscape (never drifting upward into the sky) and stay completely isolated from live HOTAS switches, OpenTrack UDP, and mouse input.
 
 ## Key Entry Points

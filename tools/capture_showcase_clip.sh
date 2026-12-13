@@ -67,6 +67,14 @@ paris-b17g            B-17G Flying Fortress past the Eiffel Tower, Les Invalides
 spitfire-cockpit-alps Spitfire LF Mk IX 3D hero cockpit over snow-capped Alpine peaks
 bf110-night-caen      Bf 110 G-4 UV Schwarzlicht night cockpit over 1944 blackout Caen
 giza-he111            He 111 H-16 in round-Earth --globe mode over Giza Pyramids & Nile
+promo-paris-p38j            P-38J Lightning low-level swaying chase past Eiffel Tower & Les Invalides (golden hour)
+promo-prague-me262          Me 262 A-1a Schwalbe fixed-vantage flypast over Prague Castle & Charles Bridge (morning mist)
+promo-rome-p51d             P-51D-25 Mustang swaying orbit over Rome (Colosseum, Vittoriano & Vatican, sunset)
+promo-alps-spitfire-cockpit Spitfire LF Mk IX hero 3D cockpit high-altitude over Alpine peaks & summer clouds
+promo-tatras-fw190d         Fw 190 D-9 medium-altitude swaying chase over High Tatras in volumetric thunderstorms
+promo-malta-mosquito        Mosquito FB Mk VI low-level fixed-vantage pass over Valletta Bastions & Fort St Elmo
+promo-giza-b17g             B-17G Flying Fortress swaying orbit in --globe mode over Giza Pyramids & Sphinx (dusk)
+promo-caen-lancaster-bombing Lancaster B.I fixed-vantage bombing run destroying 1944 Caen buildings (channel front)
 custom                Use only user flags passed after '--'
 EOF
 }
@@ -90,6 +98,30 @@ preset_args_for() {
       ;;
     giza-he111)
       echo "--theatre europe-1944 --globe --aircraft he111-h16 --weather desert-clear --bandits 0 --wingmen 0 --spawn-lat 29.954 --spawn-lon 31.116 --altitude 410 --heading 42 --sun-elevation 13.5 --camera chase --chase-yaw -22 --chase-pitch 13 --chase-distance 17.0"
+      ;;
+    promo-paris-p38j)
+      echo "--theatre europe-1944 --aircraft p38j --weather clear-summer --bandits 0 --wingmen 0 --spawn-east 195700 --spawn-north -30350 --altitude 380 --heading 82 --sun-elevation 13 --camera chase --chase-yaw -36 --chase-pitch 12 --chase-distance 15.0 --chase-sway 14,3.5,14 --chase-orbit-rate 4.5"
+      ;;
+    promo-prague-me262)
+      echo "--theatre europe-1944 --aircraft me262-a1a --weather 09-indian-summer-morning-mist --bandits 0 --wingmen 0 --spawn-east 1048850 --spawn-north 239780 --altitude 340 --heading 78 --sun-elevation 19 --camera chase --cam-fixed-offset 110,950,-65,34 --cam-fixed-target aircraft"
+      ;;
+    promo-rome-p51d)
+      echo "--theatre europe-1944 --aircraft p51d-25 --weather 08-mediterranean-meltemi-high --bandits 0 --wingmen 0 --spawn-east 1096150 --spawn-north -700220 --altitude 420 --heading 286 --sun-elevation 16 --camera chase --chase-yaw 26 --chase-pitch 18 --chase-distance 13.0 --chase-sway 16,4.0,12 --chase-orbit-rate -3.0"
+      ;;
+    promo-alps-spitfire-cockpit)
+      echo "--theatre europe-1944 --aircraft spitfire-mk9 --weather 03-continental-spring-high --bandits 0 --wingmen 0 --spawn-east 785000 --spawn-north -214000 --altitude 3350 --heading 60 --sun-elevation 26 --camera cockpit --look-yaw 0.06 --look-pitch -0.10 --cockpit-fov 68"
+      ;;
+    promo-tatras-fw190d)
+      echo "--theatre europe-1944 --aircraft fw190-d9 --weather 08-rhine-elba-thunderstorms --bandits 0 --wingmen 0 --spawn-lat 49.155 --spawn-lon 20.055 --altitude 2850 --heading 65 --sun-elevation 10 --camera chase --chase-yaw -115 --chase-pitch 10 --chase-distance 12.5 --chase-sway 18,4.5,14 --chase-orbit-rate 6.5"
+      ;;
+    promo-malta-mosquito)
+      echo "--theatre europe-1944 --aircraft mosquito-fb6 --weather 04-azores-ridge-fair --bandits 0 --wingmen 0 --spawn-east 1395850 --spawn-north -1338350 --altitude 190 --heading 42 --sun-elevation 42 --camera chase --cam-fixed-offset 95,880,-55,34 --cam-fixed-target aircraft"
+      ;;
+    promo-giza-b17g)
+      echo "--theatre europe-1944 --globe --aircraft b17g --weather desert-clear --bandits 0 --wingmen 0 --spawn-lat 29.954 --spawn-lon 31.116 --altitude 380 --heading 42 --sun-elevation 11 --camera chase --chase-yaw -28 --chase-pitch 14 --chase-distance 26.0 --chase-sway 12,3.5,16 --chase-orbit-rate -4.0"
+      ;;
+    promo-caen-lancaster-bombing)
+      echo "--theatre europe-1944 --aircraft lancaster-b1 --loadout cookie+12x500lb --weather breezy --bandits 0 --wingmen 0 --spawn-east 385 --spawn-north -4900 --altitude 260 --heading 0 --sun-elevation 24 --camera chase --cam-fixed-offset 125,640,-85,38 --cam-fixed-target bombs --release-at 1.8,2.3,2.8,3.3"
       ;;
     custom)
       echo ""
@@ -186,7 +218,7 @@ GODOT_CMD=(
   --quit-after "$FRAMES"
   scenes/Main.tscn
   --
-  --no-fullscreen --air-start --autopilot --no-hud
+  --no-fullscreen --air-start --autopilot --no-hud --lock-cockpit-look
 )
 if [ "${#PRESET_ARGS[@]}" -gt 0 ]; then
   GODOT_CMD+=("${PRESET_ARGS[@]}")

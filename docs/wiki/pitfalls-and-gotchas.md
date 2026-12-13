@@ -38,6 +38,7 @@ Hard-won debugging lessons so agents never repeat the same mistakes. Delete a bu
 - **Conflict guard before builds/gates:** Running `dotnet build` or Godot on an unresolved conflict leaves the previous `IronSkies.Game.dll` on disk and silently tests stale code. Always check `git diff --diff-filter=U` (automated in `tools/run_gates.sh`).
 - **Scripted `--autopilot` uses `SteadyCruiseAutopilot` (`Main.cs`, `SteadyCruiseAutopilot.cs`):** Never route low-altitude showcase/capture `--autopilot` through AI `BomberPilot`, which enforces a hardcoded `< 300 m` `0.3 rad` pull-up and full-authority stick gains; `SteadyCruiseAutopilot` preserves the auto-trimmed cruise throttle and slew-rate-limits stick/rudder at `0.30 / s`.
 - **Missing local build in main checkout after merge:** `game/IronSkies.Game.csproj` and `game/.godot/imported/` must be rebuilt + reimported in `/home/pavel/GitHub/iron-skies` after merging branches to `main`, or the owner launches stale binaries when testing locally.
+- **`--globe` auto-trim UTM30 easting overflow (`Main.cs`):** `GlobeFlight.ContactAt(point)` expects local offsets from `_integrationFrame.Origin`, whereas `_sim.State.Position` holds UTM30 grid coordinates before `ResetPoseFromGrid`. Calling `AirborneSpawnTrimmer.SolveAndSettle` directly with far eastern/southern UTM30 coords (e.g. Giza) throws `ArgumentOutOfRangeException: Outside supported extended zone-30 grid`; zero horizontal `(X, Y)` to `(0, 0, Z)` across `SolveAndSettle` and restore before `ResetPoseFromGrid`.
 
 ## Key Entry Points
 

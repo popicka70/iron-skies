@@ -38,6 +38,7 @@ Contracts for external cameras (`Chase`, `Fly-By`, `Target Track`, `Top`), cockp
 - **Cockpit shake still visible with toggle OFF (fixed 2026-12-12):** Zeroing `StepPilotLife` and `CockpitCameraImpulseModel` alone still left the camera rigidly coupled 1:1 to `_sim.State.Orientation` during Dryden gusts, stall buffet, and runway roll. `CockpitViewStabilizer` removes those high-frequency tremors when shake is disabled while leaving raw attitude untouched when shake is enabled.
 - **Cockpit head movement & OpenTrack:** Supports ±145° neck yaw (`CockpitLookModel`), HAT/key pan, and 48-byte IEEE-754 little-endian OpenTrack UDP (`127.0.0.1:4242`, already filtered by OpenTrack — never inject artificial in-game head shake when shake toggle is off).
 - **Minimal HUD:** When HUD is visible (`H`), keep top compass visible and top-left debug text off by default (`F11` toggles telemetry text).
+- **Promotional cinema camera flags (`CameraCinemaModel.cs`, `Main.cs`):** Opt-in `--chase-sway <yawAmpDeg,pitchAmpDeg,periodSec>` and `--chase-orbit-rate <degPerSec>` drive deterministic sinusoidal/orbiting chase shots via `EvaluateChaseSway`, while `--cam-fixed-offset <rightM,fwdM,upFromAircraftM[,fovDeg]>` + `--cam-fixed-target <aircraft|bombs>` + `--release-at <sec1[,sec2,...]>` anchor a stationary spectator camera (`StepFixedVantageCamera`) that pans smoothly from aircraft to falling bombs and impact smoke/rubble. All three lock peripheral look overrides in `IsAutomatedCameraLocked()`.
 
 ## Key Entry Points
 
