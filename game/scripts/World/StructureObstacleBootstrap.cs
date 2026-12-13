@@ -13,7 +13,11 @@ public static class StructureObstacleBootstrap
 {
     private const double AirfieldMargin = 25.0;
 
-    public static IObstacleField Build(IGroundSurface terrain, bool enabled)
+    public static IObstacleField Build(
+        IGroundSurface terrain,
+        bool enabled,
+        StructureStreamer? preloaded = null,
+        ITerrainSource? terrainSource = null)
     {
         if (!enabled)
         {
@@ -21,11 +25,40 @@ public static class StructureObstacleBootstrap
             return NoObstacles.Instance;
         }
 
+        if (preloaded is { IsEnabled: true })
+        {
+            LandmarkPrecincts preloadedPrecincts = preloaded.Precincts;
+            StructureObstacleField? preloadedField = preloaded.TryCreateObstacleField(
+                terrain,
+                (east, north) => Airfield.IsInClearZone(east, north, AirfieldMargin),
+                preloadedPrecincts.Count == 0 ? null : preloadedPrecincts);
+            if (preloadedField is not null)
+            {
+                GD.Print(preloadedField.Describe());
+                if (preloadedPrecincts.Count > 0)
+                {
+                    GD.Print($"Obstacles: {preloadedPrecincts.Count} authored precinct(s)");
+                }
+                return preloadedField;
+            }
+        }
+
+        StructureWorldBounds? bounds = terrainSource is { HalfExtent: < 1_000_000.0 } map
+            ? new StructureWorldBounds(
+                map.Meta.Origin.Easting - map.HalfExtent - 48_000.0,
+                map.Meta.Origin.Northing - map.HalfExtent - 48_000.0,
+                map.Meta.Origin.Easting + map.HalfExtent + 48_000.0,
+                map.Meta.Origin.Northing + map.HalfExtent + 48_000.0)
+            : null;
+
         string root = ProjectSettings.GlobalizePath("res://assets/terrain");
-        LandmarkPrecincts precincts = StructureStreamer.LoadObstaclePrecincts();
+        LandmarkPrecincts precincts = StructureStreamer.LoadObstaclePrecincts(bounds);
         StructureObstacleField? field = StructureObstacleField.Discover(
             root, terrain, (east, north) => Airfield.IsInClearZone(east, north, AirfieldMargin),
-            precincts.Count == 0 ? null : precincts);
+            precincts.Count == 0 ? null : precincts,
+            damageReader: null,
+            maxLoadedCells: StructureObstacleField.DefaultMaxCells,
+            bounds: bounds);
         if (field is null)
         {
             GD.Print("Obstacles: no structure bundle installed");

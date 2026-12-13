@@ -16,6 +16,8 @@ Run from the repository root: python3 tools/check_licenses.py
 
 from __future__ import annotations
 
+import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -31,23 +33,84 @@ ASSET_EXTENSIONS = {
     ".ttf", ".otf",
 }
 
+DIR_LICENCE_NAMES = ("LICENSE", ".LICENSE", "LICENSE-DATA.txt")
 
-def is_registered(path: Path, register_text: str) -> bool:
+
+def _iter_git_files(root: Path, subdirs: tuple[str, ...]) -> list[Path] | None:
+    """Return tracked and non-git-ignored files under ``subdirs`` via ``git ls-files``.
+
+    Returns ``None`` when ``root`` is not a git checkout (e.g. temp dirs in unit
+    tests or release tarballs), allowing callers to fall back to ``os.walk``.
+    """
+    if not (root / ".git").exists():
+        return None
+    try:
+        out = subprocess.check_output(
+            [
+                "git", "-C", str(root), "ls-files", "-z",
+                "--cached", "--others", "--exclude-standard", "--", *subdirs,
+            ],
+            stderr=subprocess.DEVNULL,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    files: list[Path] = []
+    for raw in out.split(b"\x00"):
+        if not raw:
+            continue
+        path = root / raw.decode("utf-8", errors="surrogateescape")
+        if path.is_file():
+            files.append(path)
+    return files
+
+
+def _dir_has_licence(directory: Path, cache: dict[Path, bool], assets_root: Path) -> bool:
+    cur = directory
+    chain: list[Path] = []
+    while cur >= assets_root:
+        cached = cache.get(cur)
+        if cached is not None:
+            for item in chain:
+                cache[item] = cached
+            return cached
+        chain.append(cur)
+        if any((cur / name).exists() for name in DIR_LICENCE_NAMES):
+            for item in chain:
+                cache[item] = True
+            return True
+        if cur == assets_root:
+            break
+        cur = cur.parent
+    for item in chain:
+        cache[item] = False
+    return False
+
+
+def is_registered(
+    path: Path,
+    register_text: str,
+    root: Path = ROOT,
+    assets_root: Path = ASSETS,
+    dir_cache: dict[Path, bool] | None = None,
+) -> bool:
     if path.with_name(path.name + ".LICENSE").exists():
         return True
     if path.with_name(path.name + ".license").exists():
         return True
 
-    directory = path.parent
-    while directory >= ASSETS:
-        if ((directory / "LICENSE").exists() or (directory / ".LICENSE").exists()
-                or (directory / "LICENSE-DATA.txt").exists()):
+    if dir_cache is not None:
+        if _dir_has_licence(path.parent, dir_cache, assets_root):
             return True
-        if directory == ASSETS:
-            break
-        directory = directory.parent
+    else:
+        directory = path.parent
+        while directory >= assets_root:
+            if any((directory / name).exists() for name in DIR_LICENCE_NAMES):
+                return True
+            if directory == assets_root:
+                break
+            directory = directory.parent
 
-    rel = path.relative_to(ROOT).as_posix()
+    rel = path.relative_to(root).as_posix()
     return rel in register_text
 
 
@@ -70,18 +133,32 @@ def declares_plain_cc_by(text: str) -> bool:
 def own_licence_violations(root: Path = ROOT) -> list[str]:
     """Licence files of project-original assets that still declare plain CC BY 4.0."""
     bad = []
-    for base in OWN_LICENCE_ROOTS:
-        top = root / base
-        if not top.exists():
+    git_files = _iter_git_files(root, OWN_LICENCE_ROOTS)
+    if git_files is not None:
+        candidates = sorted(p for p in git_files if p.name in LICENCE_NAMES)
+    else:
+        candidates = []
+        for base in OWN_LICENCE_ROOTS:
+            top = root / base
+            if not top.exists():
+                continue
+            for dirpath, dirnames, filenames in os.walk(top):
+                dirnames.sort()
+                d = Path(dirpath)
+                rel_dir = d.relative_to(root).as_posix()
+                if any(rel_dir == t or rel_dir.startswith(t + "/") for t in THIRD_PARTY_ROOTS):
+                    dirnames.clear()
+                    continue
+                for fname in sorted(filenames):
+                    if fname in LICENCE_NAMES:
+                        candidates.append(d / fname)
+
+    for path in candidates:
+        rel = path.relative_to(root).as_posix()
+        if any(rel.startswith(t + "/") for t in THIRD_PARTY_ROOTS):
             continue
-        for path in sorted(top.rglob("*")):
-            if not path.is_file() or path.name not in LICENCE_NAMES:
-                continue
-            rel = path.relative_to(root).as_posix()
-            if any(rel.startswith(t + "/") for t in THIRD_PARTY_ROOTS):
-                continue
-            if declares_plain_cc_by(path.read_text(encoding="utf-8", errors="replace")):
-                bad.append(rel)
+        if declares_plain_cc_by(path.read_text(encoding="utf-8", errors="replace")):
+            bad.append(rel)
     return bad
 
 
@@ -92,13 +169,29 @@ def main() -> int:
 
     register_text = REGISTER.read_text(encoding="utf-8") if REGISTER.exists() else ""
     unregistered = []
+    dir_cache: dict[Path, bool] = {}
 
-    for path in sorted(ASSETS.rglob("*")):
-        if not path.is_file():
-            continue
-        if path.suffix.lower() not in ASSET_EXTENSIONS:
-            continue
-        if not is_registered(path, register_text):
+    asset_files = _iter_git_files(ROOT, ("game/assets",))
+    if asset_files is not None:
+        candidates = sorted(
+            p for p in asset_files if p.suffix.lower() in ASSET_EXTENSIONS
+        )
+    else:
+        candidates = []
+        for dirpath, dirnames, filenames in os.walk(ASSETS):
+            dirnames.sort()
+            d = Path(dirpath)
+            if _dir_has_licence(d, dir_cache, ASSETS):
+                # Ancestor directory carries a covering licence; skip subtree.
+                dirnames.clear()
+                continue
+            for fname in sorted(filenames):
+                p = d / fname
+                if p.suffix.lower() in ASSET_EXTENSIONS:
+                    candidates.append(p)
+
+    for path in candidates:
+        if not is_registered(path, register_text, dir_cache=dir_cache):
             unregistered.append(path.relative_to(ROOT).as_posix())
 
     failed = False

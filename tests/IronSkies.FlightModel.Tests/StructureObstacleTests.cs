@@ -1382,4 +1382,87 @@ public class StructureObstacleTests
             }
         }
     }
+
+    [Fact]
+    public void TryReadManifestBounds_AndBoundedDiscover_SkipsDisjointRegionsAndKeepsUnbounded()
+    {
+        string tempRoot = Path.Combine(
+            Path.GetTempPath(), $"iron-skies-bounds-{Guid.NewGuid():N}");
+        string nearDir = Path.Combine(tempRoot, "near-region", "structures");
+        string farDir = Path.Combine(tempRoot, "far-region", "structures");
+        string unboundedDir = Path.Combine(tempRoot, "unbounded-region", "structures");
+        Directory.CreateDirectory(nearDir);
+        Directory.CreateDirectory(farDir);
+        Directory.CreateDirectory(unboundedDir);
+        try
+        {
+            string fixtureBin = Path.Combine(
+                AppContext.BaseDirectory, "structures", "obstacle-fixture.bin");
+            foreach (string dir in new[] { nearDir, farDir, unboundedDir })
+            {
+                File.Copy(fixtureBin, Path.Combine(dir, "c_0_0.bin"));
+            }
+
+            string nearManifest = Path.Combine(nearDir, "manifest.json");
+            File.WriteAllText(nearManifest, """
+                {
+                  "version": 2,
+                  "origin": { "easting": 691506.0, "northing": 5455242.0 },
+                  "cellSizeMeters": 2000.0,
+                  "boundsMeters": [-24000.0, -24000.0, 24000.0, 24000.0],
+                  "registry": ["near-region"],
+                  "cells": [{ "x": 0, "y": 0, "file": "c_0_0.bin" }]
+                }
+                """);
+
+            string farManifest = Path.Combine(farDir, "manifest.json");
+            File.WriteAllText(farManifest, """
+                {
+                  "version": 2,
+                  "origin": { "easting": 691506.0, "northing": 5455242.0 },
+                  "cellSizeMeters": 2000.0,
+                  "boundsMeters": [500000.0, 500000.0, 700000.0, 700000.0],
+                  "registry": ["far-region"],
+                  "cells": [{ "x": 250, "y": 250, "file": "c_0_0.bin" }]
+                }
+                """);
+
+            string unboundedManifest = Path.Combine(unboundedDir, "manifest.json");
+            File.WriteAllText(unboundedManifest, """
+                {
+                  "version": 2,
+                  "cellSizeMeters": 2000.0,
+                  "registry": ["unbounded-region"],
+                  "cells": [{ "x": 1, "y": 0, "file": "c_0_0.bin" }]
+                }
+                """);
+
+            Assert.True(StructureObstacleField.TryReadManifestBounds(nearManifest, out StructureWorldBounds nearBounds));
+            Assert.Equal(691506.0 - 24000.0, nearBounds.MinEast);
+            Assert.Equal(5455242.0 + 24000.0, nearBounds.MaxNorth);
+
+            Assert.False(StructureObstacleField.TryReadManifestBounds(unboundedManifest, out _));
+
+            var queryBounds = new StructureWorldBounds(
+                691506.0 - 40000.0,
+                5455242.0 - 40000.0,
+                691506.0 + 40000.0,
+                5455242.0 + 40000.0);
+
+            using StructureObstacleField bounded = StructureObstacleField.Discover(
+                tempRoot, FlatGround.Instance, excluded: null, buildingFilter: null,
+                damageReader: null, maxLoadedCells: 48, bounds: queryBounds)!;
+            Assert.NotNull(bounded);
+            Assert.Contains("near-region", bounded.Regions);
+            Assert.Contains("unbounded-region", bounded.Regions);
+            Assert.DoesNotContain("far-region", bounded.Regions);
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot))
+            {
+                Directory.Delete(tempRoot, recursive: true);
+            }
+        }
+    }
 }

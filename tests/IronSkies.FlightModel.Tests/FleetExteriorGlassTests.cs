@@ -30,6 +30,22 @@ public class FleetExteriorGlassTests
         "   ",
     ];
 
+    private static string RepoRoot()
+    {
+        string? dir = AppContext.BaseDirectory;
+        while (dir is not null)
+        {
+            if (Directory.Exists(Path.Combine(dir, "game", "assets", "aircraft")))
+            {
+                return dir;
+            }
+
+            dir = Directory.GetParent(dir)?.FullName;
+        }
+
+        throw new InvalidOperationException("Could not locate repository root from test directory.");
+    }
+
     private static List<(string Name, string AlphaMode)> ParseGlbMaterials(string glbPath)
     {
         byte[] bytes = File.ReadAllBytes(glbPath);
@@ -97,7 +113,7 @@ public class FleetExteriorGlassTests
                 Assert.Equal(0.0f, p.LocalReflectionStrength);
             }
 
-            string glbPath = Path.Combine(aircraftRoot, id, "model", $"{id}_lod0.glb");
+            string glbPath = Path.Combine(RepoRoot(), "game", "assets", "aircraft", id, "model", $"{id}_lod0.glb");
             Assert.True(File.Exists(glbPath), $"Missing LOD0 GLB for {id}: {glbPath}");
 
             List<(string Name, string AlphaMode)> materials = ParseGlbMaterials(glbPath);

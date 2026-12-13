@@ -19,7 +19,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="../../game/assets/aircraft/**/*"
+    <Content Include="../../game/assets/aircraft/**/*.json"
+             Link="aircraft/%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../game/assets/aircraft/**/*.csv"
              Link="aircraft/%(RecursiveDir)%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../game/assets/weather/**/*"

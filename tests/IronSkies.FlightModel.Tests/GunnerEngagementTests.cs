@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using System.Text;
+using System.Threading.Tasks;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Combat;
@@ -66,9 +68,16 @@ public sealed class GunnerEngagementTests
         public double GlobalMinDist = double.MaxValue;
     }
 
-    private static GunMountDefinition[] B17Mounts() =>
-        GunnerLoader.LoadFromDirectory(
-            Path.Combine(AppContext.BaseDirectory, "aircraft", "b17g"));
+    private static readonly Lazy<GunMountDefinition[]> CachedB17Mounts = new(() =>
+        GunnerLoader.LoadFromDirectory(Path.Combine(AppContext.BaseDirectory, "aircraft", "b17g")));
+
+    private static readonly ConcurrentDictionary<(GunnerSkill Skill, bool SixOclockHigh, ulong Seed), Engagement> CachedEngagements = new();
+
+    private static GunMountDefinition[] B17Mounts() => CachedB17Mounts.Value;
+
+    private static Engagement RunCached(GunnerSkill skill, bool sixOclockHigh, ulong seed = 0x5EED1234UL) =>
+        CachedEngagements.GetOrAdd((skill, sixOclockHigh, seed),
+            static key => Run(key.Skill, key.SixOclockHigh, seed: key.Seed));
 
     private static DamageTarget Fighter(Vec3 position, Vec3 velocity) => new()
     {
@@ -359,7 +368,7 @@ public sealed class GunnerEngagementTests
     [Fact]
     public void B17_Engagement_6OclockHigh_ReportsPerMountNumbers()
     {
-        Engagement e = Run(GunnerSkill.Average, sixOclockHigh: true);
+        Engagement e = RunCached(GunnerSkill.Average, sixOclockHigh: true);
         Console.WriteLine(Table(e, "B-17G vs 6 o'clock high (Average)"));
         AssertEngagement(e);
     }
@@ -367,7 +376,7 @@ public sealed class GunnerEngagementTests
     [Fact]
     public void B17_Engagement_12OclockLevel_ReportsPerMountNumbers()
     {
-        Engagement e = Run(GunnerSkill.Average, sixOclockHigh: false);
+        Engagement e = RunCached(GunnerSkill.Average, sixOclockHigh: false);
         Console.WriteLine(Table(e, "B-17G vs 12 o'clock level (Average)"));
         AssertEngagement(e);
     }
@@ -403,7 +412,7 @@ public sealed class GunnerEngagementTests
     {
         // The tail is the one mount that can reach a 6-o'clock-high fighter; it must fire in
         // the closest 1,000 m (round-1 fired 0 there because the tail elevation was too low).
-        Engagement e = Run(GunnerSkill.Average, sixOclockHigh: true);
+        Engagement e = RunCached(GunnerSkill.Average, sixOclockHigh: true);
         int tail = -1;
         for (int i = 0; i < e.Mounts.Length; i++)
         {
@@ -428,9 +437,9 @@ public sealed class GunnerEngagementTests
         // The per-1,000 hit rate is a statistical quantity (the per-burst lead bias makes
         // a single 60 s run vary by a factor of a few), so each skill is the mean of
         // three seeds (the printed table is the first seed).
-        Engagement novice = Run(GunnerSkill.Novice, sixOclockHigh: false);
-        Engagement average = Run(GunnerSkill.Average, sixOclockHigh: false);
-        Engagement veteran = Run(GunnerSkill.Veteran, sixOclockHigh: false);
+        Engagement novice = RunCached(GunnerSkill.Novice, sixOclockHigh: false);
+        Engagement average = RunCached(GunnerSkill.Average, sixOclockHigh: false);
+        Engagement veteran = RunCached(GunnerSkill.Veteran, sixOclockHigh: false);
         Console.WriteLine(Table(novice, "Novice"));
         Console.WriteLine(Table(average, "Average"));
         Console.WriteLine(Table(veteran, "Veteran"));
@@ -467,10 +476,16 @@ public sealed class GunnerEngagementTests
 
     private static double MeanPer1000(GunnerSkill skill, bool sixOclockHigh)
     {
+        var rates = new double[5];
+        Parallel.For(0, 5, s =>
+        {
+            rates[s] = Per1000(RunCached(skill, sixOclockHigh, seed: 0x5EED1234UL + (ulong)s * 7919UL));
+        });
+
         double sum = 0.0;
         for (int s = 0; s < 5; s++)
         {
-            double r = Per1000(Run(skill, sixOclockHigh, seed: 0x5EED1234UL + (ulong)s * 7919UL));
+            double r = rates[s];
             Console.WriteLine($"  seed{s} skill={skill} high={sixOclockHigh} per1000={r:F1}");
             sum += r;
         }

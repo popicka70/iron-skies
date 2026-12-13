@@ -9,6 +9,7 @@ using System.Text.Json.Serialization;
 using System.Threading;
 using Godot;
 using FileAccess = Godot.FileAccess;
+using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.Net;
 using IronSkies.FlightModel.World;
@@ -217,6 +218,9 @@ public sealed partial class StructureStreamer : Node3D
         public List<string> Registry { get; set; } = new();
         /// <summary>"bounds" (absent in older manifests) or "extracts".</summary>
         public string Ownership { get; set; } = "bounds";
+        public string? Era { get; set; }
+        public int Year { get; set; }
+        public StructureObstacleField.ManifestSources? Sources { get; set; }
         public List<Entry> Cells { get; set; } = new();
         public List<Entry> Blocks { get; set; } = new();
     }
@@ -665,6 +669,8 @@ public sealed partial class StructureStreamer : Node3D
 
     private CompactStructureCatalog _cellCatalog = CompactStructureCatalog.Empty;
     private CompactStructureCatalog _blockCatalog = CompactStructureCatalog.Empty;
+    private CompactStructureCatalog? _obstacleCellCatalog;
+    private List<StructureObstacleField.PreloadedRegion>? _preloadedObstacleRegions;
     private Region[] _regions = Array.Empty<Region>();
     private readonly Dictionary<long, Node3D> _buildNodes = new();
     private readonly Dictionary<long, Resident> _resident = new();
@@ -985,7 +991,14 @@ public sealed partial class StructureStreamer : Node3D
     {
         _map = map;
         _waterways = (map as CarvedTerrain)?.Waterways;
-        List<Bundle> bundles = OrderBundles(DiscoverBundles());
+        StructureWorldBounds? bounds = map.HalfExtent < 1_000_000.0
+            ? new StructureWorldBounds(
+                map.Meta.Origin.Easting - map.HalfExtent - 48_000.0,
+                map.Meta.Origin.Northing - map.HalfExtent - 48_000.0,
+                map.Meta.Origin.Easting + map.HalfExtent + 48_000.0,
+                map.Meta.Origin.Northing + map.HalfExtent + 48_000.0)
+            : null;
+        List<Bundle> bundles = OrderBundles(DiscoverBundles(bounds));
         // Hand the ordered directories to the obstacle bootstrap that runs next, so it does
         // not parse every region manifest a second time (~0.1-0.5 s per region).
         _orderedDirectoriesHandoff = bundles.ConvertAll(bundle => bundle.Directory);
@@ -1079,12 +1092,30 @@ public sealed partial class StructureStreamer : Node3D
         // add zero GC reference graph pressure while preserving per-key region order (spec 0010 P7).
         var cellBuilder = new CompactStructureCatalog.Builder(isBlock: false);
         var blockBuilder = new CompactStructureCatalog.Builder(isBlock: true);
+        var obstacleCellBuilder = new CompactStructureCatalog.Builder(isBlock: false);
+        var preloadedObstacleRegions = new List<StructureObstacleField.PreloadedRegion>(_regions.Length);
         for (int regionIndex = 0; regionIndex < _regions.Length; regionIndex++)
         {
             Region region = _regions[regionIndex];
+            preloadedObstacleRegions.Add(new StructureObstacleField.PreloadedRegion
+            {
+                Id = region.Id,
+                Directory = ProjectSettings.GlobalizePath(region.Directory),
+                CellSizeMeters = region.Manifest.CellSizeMeters,
+                Registry = region.Manifest.Registry,
+                Era = region.Manifest.Era,
+                Year = region.Manifest.Year,
+                Sources = region.Manifest.Sources,
+            });
             foreach (Entry entry in region.Manifest.Cells)
             {
                 cellBuilder.Add(Key(Kind.Cell, entry.X, entry.Y), entry.X, entry.Y, (ushort)regionIndex, entry.File);
+                obstacleCellBuilder.Add(
+                    StructureObstacleField.MakeKey(entry.X, entry.Y),
+                    entry.X,
+                    entry.Y,
+                    (ushort)regionIndex,
+                    entry.File);
                 region.Cells++;
                 HasNetwork |= entry.Lines > 0;
             }
@@ -1105,6 +1136,8 @@ public sealed partial class StructureStreamer : Node3D
 
         _cellCatalog = cellBuilder.Build();
         _blockCatalog = blockBuilder.Build();
+        _obstacleCellCatalog = obstacleCellBuilder.Build();
+        _preloadedObstacleRegions = preloadedObstacleRegions;
         _cellCatalog.ForEachSharedKey((_, entries) => WarnConflictingSharedKey(_regions, entries, "cell"));
         _blockCatalog.ForEachSharedKey((_, entries) => WarnConflictingSharedKey(_regions, entries, "block"));
 
@@ -1186,7 +1219,27 @@ public sealed partial class StructureStreamer : Node3D
         return true;
     }
 
-    private static List<Bundle> DiscoverBundles()
+    internal StructureObstacleField? TryCreateObstacleField(
+        IGroundSurface ground,
+        Func<double, double, bool>? excluded,
+        IStructureBuildingFilter? buildingFilter = null,
+        IBuildingDamageReader? damageReader = null,
+        int maxLoadedCells = StructureObstacleField.DefaultMaxCells)
+    {
+        if (!_enabled || _obstacleCellCatalog is null || _preloadedObstacleRegions is null)
+        {
+            return null;
+        }
+
+        CompactStructureCatalog catalog = _obstacleCellCatalog;
+        List<StructureObstacleField.PreloadedRegion> regions = _preloadedObstacleRegions;
+        _obstacleCellCatalog = null;
+        _preloadedObstacleRegions = null;
+        return StructureObstacleField.FromPreloaded(
+            regions, catalog, ground, excluded, buildingFilter, damageReader, maxLoadedCells);
+    }
+
+    private static List<Bundle> DiscoverBundles(StructureWorldBounds? bounds = null)
     {
         var bundles = new List<Bundle>();
         string[] directories;
@@ -1200,6 +1253,10 @@ public sealed partial class StructureStreamer : Node3D
             return bundles;
         }
 
+        Array.Sort(directories, StringComparer.Ordinal);
+        var osCandidates = new List<(string Id, string Directory, string ManifestPath, string GlobalPath)>();
+        var godotCandidates = new List<(string Id, string Directory, string ManifestPath)>();
+
         foreach (string id in directories)
         {
             string directory = $"res://assets/terrain/{id}/structures";
@@ -1209,6 +1266,87 @@ public sealed partial class StructureStreamer : Node3D
                 continue;
             }
 
+            string globalPath = ProjectSettings.GlobalizePath(manifestPath);
+            if (File.Exists(globalPath))
+            {
+                if (bounds.HasValue
+                    && StructureObstacleField.TryReadManifestBounds(globalPath, out StructureWorldBounds regionBounds)
+                    && !bounds.Value.Intersects(regionBounds))
+                {
+                    continue;
+                }
+
+                osCandidates.Add((id, directory, manifestPath, globalPath));
+            }
+            else
+            {
+                if (bounds.HasValue)
+                {
+                    using FileAccess? fa = FileAccess.Open(manifestPath, FileAccess.ModeFlags.Read);
+                    if (fa is not null)
+                    {
+                        byte[] prefix = fa.GetBuffer(16 * 1024);
+                        if (StructureObstacleField.TryReadManifestBounds(prefix, out StructureWorldBounds regionBounds)
+                            && !bounds.Value.Intersects(regionBounds))
+                        {
+                            continue;
+                        }
+                    }
+                }
+
+                godotCandidates.Add((id, directory, manifestPath));
+            }
+        }
+
+        if (osCandidates.Count > 0)
+        {
+            var parsed = new Bundle?[osCandidates.Count];
+            var errors = new string?[osCandidates.Count];
+            System.Threading.Tasks.Parallel.For(0, osCandidates.Count, i =>
+            {
+                (string id, string directory, string manifestPath, string globalPath) = osCandidates[i];
+                Manifest? manifest;
+                try
+                {
+                    manifest = JsonSerializer.Deserialize<Manifest>(
+                        File.ReadAllText(globalPath), Options);
+                }
+                catch (JsonException error)
+                {
+                    errors[i] = $"Structures manifest unreadable: {manifestPath}: {error.Message}";
+                    return;
+                }
+                catch (IOException error)
+                {
+                    errors[i] = $"Structures manifest unreadable: {manifestPath}: {error.Message}";
+                    return;
+                }
+
+                if (manifest is null || manifest.Version != StructureCell.FormatVersion
+                    || manifest.CellSizeMeters <= 0.0)
+                {
+                    errors[i] = $"Structures manifest invalid or wrong version: {manifestPath}";
+                    return;
+                }
+
+                parsed[i] = new Bundle(id, directory, manifest);
+            });
+
+            for (int i = 0; i < parsed.Length; i++)
+            {
+                if (errors[i] is { } err)
+                {
+                    GD.PushError(err);
+                }
+                else if (parsed[i] is { } bundle)
+                {
+                    bundles.Add(bundle);
+                }
+            }
+        }
+
+        foreach ((string id, string directory, string manifestPath) in godotCandidates)
+        {
             LoadingScreen.Step($"Placing towns and structures: {id}");
             Manifest? manifest;
             try
@@ -2303,7 +2441,7 @@ public sealed partial class StructureStreamer : Node3D
             GD.Print($"Structures: {file.Landmarks.Count} landmark(s) from {directory}");
     }
 
-    internal static LandmarkPrecincts LoadObstaclePrecincts()
+    internal static LandmarkPrecincts LoadObstaclePrecincts(StructureWorldBounds? bounds = null)
     {
         var precincts = new LandmarkPrecincts();
         LandmarkPrecinctData? data = LandmarkPrecinctData.Load();
@@ -2313,7 +2451,7 @@ public sealed partial class StructureStreamer : Node3D
         var keys = new HashSet<ulong>();
         var existsCache = new Dictionary<string, bool>(StringComparer.Ordinal);
         List<string> directories = _orderedDirectoriesHandoff
-            ?? OrderBundles(DiscoverBundles()).ConvertAll(bundle => bundle.Directory);
+            ?? OrderBundles(DiscoverBundles(bounds)).ConvertAll(bundle => bundle.Directory);
         _orderedDirectoriesHandoff = null;
         foreach (string directory in directories)
             LoadLandmarks(directory, data, keys, precincts, existsCache: existsCache);

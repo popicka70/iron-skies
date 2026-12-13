@@ -200,6 +200,10 @@ SERVER_EXCLUDE = ",".join((
     "assets/terrain/water-*/water/*.quays",
     "assets/terrain/*/ortho.jpg*",
     "assets/terrain/*/landcover.png*",
+    "assets/aircraft/*/model/*",
+    "assets/landmarks/*",
+    "assets/airfields/models/*",
+    "assets/audio/*",
 ))
 
 

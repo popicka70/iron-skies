@@ -51,8 +51,9 @@ class ServerRegistryTests(unittest.TestCase):
         if data is not None:
             req_headers.setdefault("Content-Type", "application/json")
         req = urllib.request.Request(url, data=data, headers=req_headers, method=method)
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         try:
-            with urllib.request.urlopen(req, timeout=5) as resp:
+            with opener.open(req, timeout=5) as resp:
                 return resp.status, json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as err:
             try:

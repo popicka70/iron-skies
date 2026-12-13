@@ -5,10 +5,28 @@ using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
+using System.Threading.Tasks;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Math;
 
 namespace IronSkies.FlightModel.World;
+
+/// <summary>
+/// Axis-aligned world bounds in absolute theatre coordinates (EPSG:32630 metres)
+/// used to skip out-of-range structure region manifests before parsing cell catalogs.
+/// </summary>
+public readonly record struct StructureWorldBounds(
+    double MinEast,
+    double MinNorth,
+    double MaxEast,
+    double MaxNorth)
+{
+    public bool Intersects(StructureWorldBounds other) =>
+        MaxEast >= other.MinEast
+        && MinEast <= other.MaxEast
+        && MaxNorth >= other.MinNorth
+        && MinNorth <= other.MaxNorth;
+}
 
 /// <summary>
 /// Engine-free obstacle field over the installed world-structure bundles
@@ -22,6 +40,10 @@ public sealed class StructureObstacleField : IScaledDestructibleObstacleField, I
 {
     public const int DefaultMaxCells = 48;
     private const int MaxQueuedPrewarmCells = 128;
+    private static readonly JsonSerializerOptions ManifestJsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true,
+    };
 
     private readonly CompactStructureCatalog _catalog;
     private readonly string[] _regionDirectories;
@@ -75,7 +97,7 @@ public sealed class StructureObstacleField : IScaledDestructibleObstacleField, I
         public List<ManifestCell> Cells { get; set; } = new();
     }
 
-    private sealed class ManifestSources
+    public sealed class ManifestSources
     {
         [JsonPropertyName("osm")]
         public List<ManifestOsmSource>? Osm { get; set; }
@@ -84,7 +106,7 @@ public sealed class StructureObstacleField : IScaledDestructibleObstacleField, I
         public ManifestGhslSource? Ghsl { get; set; }
     }
 
-    private sealed class ManifestOsmSource
+    public sealed class ManifestOsmSource
     {
         [JsonPropertyName("region")]
         public string? Region { get; set; }
@@ -93,7 +115,7 @@ public sealed class StructureObstacleField : IScaledDestructibleObstacleField, I
         public string? Sha256 { get; set; }
     }
 
-    private sealed class ManifestGhslSource
+    public sealed class ManifestGhslSource
     {
         [JsonPropertyName("product")]
         public string? Product { get; set; }
@@ -103,6 +125,17 @@ public sealed class StructureObstacleField : IScaledDestructibleObstacleField, I
 
         [JsonPropertyName("sha256")]
         public Dictionary<string, string>? Sha256 { get; set; }
+    }
+
+    public sealed class PreloadedRegion
+    {
+        public required string Id { get; init; }
+        public required string Directory { get; init; }
+        public required double CellSizeMeters { get; init; }
+        public required List<string> Registry { get; init; }
+        public string? Era { get; init; }
+        public int Year { get; init; }
+        public ManifestSources? Sources { get; init; }
     }
 
     private sealed class ManifestCell
@@ -313,6 +346,208 @@ public sealed class StructureObstacleField : IScaledDestructibleObstacleField, I
         TrimLru();
     }
 
+    public static long MakeKey(int x, int y) => Key(x, y);
+
+    /// <summary>
+    /// Reads the <c>origin</c> and <c>boundsMeters</c> header fields from the leading
+    /// prefix of a <c>manifest.json</c> file without parsing its <c>cells</c>/<c>blocks</c> arrays.
+    /// Returns <c>false</c> when either field is absent so callers treat the bundle as unbounded.
+    /// </summary>
+    public static bool TryReadManifestBounds(string manifestPath, out StructureWorldBounds bounds)
+    {
+        bounds = default;
+        try
+        {
+            using FileStream stream = File.OpenRead(manifestPath);
+            byte[] buffer = new byte[16 * 1024];
+            int total = 0;
+            while (total < buffer.Length)
+            {
+                int n = stream.Read(buffer, total, buffer.Length - total);
+                if (n <= 0)
+                {
+                    break;
+                }
+
+                total += n;
+            }
+
+            return TryReadManifestBounds(buffer.AsSpan(0, total), out bounds);
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Parses <c>origin</c> and <c>boundsMeters</c> from a UTF-8 prefix of <c>manifest.json</c>.
+    /// </summary>
+    public static bool TryReadManifestBounds(ReadOnlySpan<byte> utf8Prefix, out StructureWorldBounds bounds)
+    {
+        bounds = default;
+        if (utf8Prefix.IsEmpty)
+        {
+            return false;
+        }
+
+        try
+        {
+            bool hasOrigin = false;
+            bool hasBounds = false;
+            double originE = 0.0;
+            double originN = 0.0;
+            double minE = 0.0;
+            double minN = 0.0;
+            double maxE = 0.0;
+            double maxN = 0.0;
+            Span<double> vals = stackalloc double[4];
+
+            var reader = new Utf8JsonReader(utf8Prefix);
+            while (reader.Read())
+            {
+                if (reader.CurrentDepth == 1 && reader.TokenType == JsonTokenType.PropertyName)
+                {
+                    if (reader.ValueTextEquals("origin"))
+                    {
+                        if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
+                        {
+                            return false;
+                        }
+
+                        bool hasE = false;
+                        bool hasN = false;
+                        while (reader.Read() && reader.TokenType != JsonTokenType.EndObject)
+                        {
+                            if (reader.TokenType == JsonTokenType.PropertyName)
+                            {
+                                if (reader.ValueTextEquals("easting") && reader.Read() && reader.TryGetDouble(out originE))
+                                {
+                                    hasE = double.IsFinite(originE);
+                                }
+                                else if (reader.ValueTextEquals("northing") && reader.Read() && reader.TryGetDouble(out originN))
+                                {
+                                    hasN = double.IsFinite(originN);
+                                }
+                                else
+                                {
+                                    reader.Skip();
+                                }
+                            }
+                        }
+
+                        hasOrigin = hasE && hasN;
+                    }
+                    else if (reader.ValueTextEquals("boundsMeters"))
+                    {
+                        if (!reader.Read() || reader.TokenType != JsonTokenType.StartArray)
+                        {
+                            return false;
+                        }
+
+                        int idx = 0;
+                        while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+                        {
+                            if (idx < 4 && reader.TryGetDouble(out double v) && double.IsFinite(v))
+                            {
+                                vals[idx++] = v;
+                            }
+                            else if (reader.TokenType is JsonTokenType.StartObject or JsonTokenType.StartArray)
+                            {
+                                reader.Skip();
+                            }
+                        }
+
+                        if (idx == 4)
+                        {
+                            minE = vals[0];
+                            minN = vals[1];
+                            maxE = vals[2];
+                            maxN = vals[3];
+                            hasBounds = true;
+                        }
+                    }
+                    else if (reader.ValueTextEquals("cells") || reader.ValueTextEquals("blocks"))
+                    {
+                        break;
+                    }
+                    else
+                    {
+                        reader.Skip();
+                    }
+                }
+
+                if (hasOrigin && hasBounds)
+                {
+                    bounds = new StructureWorldBounds(
+                        originE + minE,
+                        originN + minN,
+                        originE + maxE,
+                        originN + maxN);
+                    return true;
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Constructs an obstacle field from already-parsed region metadata and a pre-built
+    /// <see cref="CompactStructureCatalog"/> (avoiding a duplicate JSON pass over all manifests).
+    /// </summary>
+    public static StructureObstacleField? FromPreloaded(
+        IReadOnlyList<PreloadedRegion> orderedRegions,
+        CompactStructureCatalog catalog,
+        IGroundSurface ground,
+        Func<double, double, bool>? excluded = null,
+        IStructureBuildingFilter? buildingFilter = null,
+        IBuildingDamageReader? damageReader = null,
+        int maxLoadedCells = DefaultMaxCells)
+    {
+        if (orderedRegions.Count == 0)
+        {
+            return null;
+        }
+
+        var regions = new Dictionary<string, Region>(orderedRegions.Count, StringComparer.Ordinal);
+        var order = new List<string>(orderedRegions.Count);
+        var regionDirectories = new string[orderedRegions.Count];
+        for (int i = 0; i < orderedRegions.Count; i++)
+        {
+            PreloadedRegion src = orderedRegions[i];
+            var region = new Region
+            {
+                Id = src.Id,
+                Directory = src.Directory,
+                Manifest = new Manifest
+                {
+                    Version = StructureCell.FormatVersion,
+                    CellSizeMeters = src.CellSizeMeters,
+                    Registry = src.Registry,
+                    Era = src.Era,
+                    Year = src.Year,
+                    Sources = src.Sources,
+                },
+            };
+            regions[src.Id] = region;
+            order.Add(src.Id);
+            regionDirectories[i] = src.Directory;
+        }
+
+        return new StructureObstacleField(
+            regions, order, regionDirectories, catalog, ground, excluded, buildingFilter,
+            damageReader, maxLoadedCells);
+    }
+
     /// <summary>
     /// Discovers the structure bundles under <paramref name="terrainRoot"/> (the
     /// directory holding one folder per theatre). Returns null when none is
@@ -320,22 +555,26 @@ public sealed class StructureObstacleField : IScaledDestructibleObstacleField, I
     /// </summary>
     public static StructureObstacleField? Discover(string terrainRoot, IGroundSurface ground,
         Func<double, double, bool>? excluded = null) =>
-        Discover(terrainRoot, ground, excluded, null, null, DefaultMaxCells);
+        Discover(terrainRoot, ground, excluded, null, null, DefaultMaxCells, null);
 
     public static StructureObstacleField? Discover(string terrainRoot, IGroundSurface ground,
         Func<double, double, bool>? excluded, IStructureBuildingFilter? buildingFilter) =>
-        Discover(terrainRoot, ground, excluded, buildingFilter, null, DefaultMaxCells);
+        Discover(terrainRoot, ground, excluded, buildingFilter, null, DefaultMaxCells, null);
 
     public static StructureObstacleField? Discover(string terrainRoot, IGroundSurface ground,
         Func<double, double, bool>? excluded, IStructureBuildingFilter? buildingFilter,
-        IBuildingDamageReader? damageReader, int maxLoadedCells = DefaultMaxCells)
+        IBuildingDamageReader? damageReader, int maxLoadedCells = DefaultMaxCells) =>
+        Discover(terrainRoot, ground, excluded, buildingFilter, damageReader, maxLoadedCells, null);
+
+    public static StructureObstacleField? Discover(string terrainRoot, IGroundSurface ground,
+        Func<double, double, bool>? excluded, IStructureBuildingFilter? buildingFilter,
+        IBuildingDamageReader? damageReader, int maxLoadedCells, StructureWorldBounds? bounds)
     {
         if (!Directory.Exists(terrainRoot))
         {
             return null;
         }
 
-        var discovered = new List<Region>();
         string[] directories;
         try
         {
@@ -351,7 +590,7 @@ public sealed class StructureObstacleField : IScaledDestructibleObstacleField, I
         }
 
         Array.Sort(directories, StringComparer.Ordinal);
-        var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+        var candidates = new List<(string Id, string BundleDir, string ManifestPath)>();
         foreach (string directory in directories)
         {
             string bundle = Path.Combine(directory, "structures");
@@ -361,33 +600,59 @@ public sealed class StructureObstacleField : IScaledDestructibleObstacleField, I
                 continue;
             }
 
+            if (bounds.HasValue && TryReadManifestBounds(manifestPath, out StructureWorldBounds regionBounds)
+                && !bounds.Value.Intersects(regionBounds))
+            {
+                continue;
+            }
+
+            candidates.Add((Path.GetFileName(directory), bundle, manifestPath));
+        }
+
+        if (candidates.Count == 0)
+        {
+            return null;
+        }
+
+        var parsed = new Region?[candidates.Count];
+        Parallel.For(0, candidates.Count, i =>
+        {
+            (string id, string bundle, string manifestPath) = candidates[i];
             Manifest? manifest;
             try
             {
                 manifest = JsonSerializer.Deserialize<Manifest>(
-                    File.ReadAllText(manifestPath), options);
+                    File.ReadAllText(manifestPath), ManifestJsonOptions);
             }
             catch (JsonException)
             {
-                continue;
+                return;
             }
             catch (IOException)
             {
-                continue;
+                return;
             }
             catch (UnauthorizedAccessException)
             {
-                continue;
+                return;
             }
 
             if (manifest is null || manifest.Version != StructureCell.FormatVersion
                 || manifest.CellSizeMeters <= 0.0)
             {
-                continue;
+                return;
             }
 
-            string id = Path.GetFileName(directory);
-            discovered.Add(new Region { Id = id, Directory = bundle, Manifest = manifest });
+            parsed[i] = new Region { Id = id, Directory = bundle, Manifest = manifest };
+        });
+
+        var discovered = new List<Region>(candidates.Count);
+        for (int i = 0; i < parsed.Length; i++)
+        {
+            if (parsed[i] is { } region)
+            {
+                discovered.Add(region);
+            }
         }
 
         if (discovered.Count == 0)

@@ -288,18 +288,20 @@ The orchestrator never merges on the report alone. Per branch:
 
    The whole gate set is one command: **`tools/run_gates.sh`**. It automates item 1's conflict
    guard (refuses to start — exit 2 — on unmerged paths or `^<<<<<<< `/`^>>>>>>> ` markers in
-   tracked text files), then `dotnet build` + `godot --headless --import` (+ restoring the
-   terrain `.import` files), then the checks above in parallel — `dotnet test`, the python
-   tests, `check_licenses.py`, `check_takeoffs.py`, `--mission-test`/`--formation-test`/
-   `--strike-test`/`--gunner-test`, `net_smoke_test.sh` on an auto-picked free port — each
-   under a `timeout`, at most `--jobs` Godot processes at once (default 4), never taking
+   tracked text files), then `dotnet build` (fail-fast: aborts before running tests if build fails)
+   + `godot --headless --import` when imported assets changed (restoring `game/assets/terrain` and
+   `game/default_bus_layout.tres`), then the checks above in parallel — `dotnet test -c Release`,
+   parallel python tests (`tools/run_python_tests.py`), `check_licenses.py`, `check_takeoffs.py`,
+   `--mission-test`/`--formation-test`/`--strike-test`/`--gunner-test`/`--destruction-test`,
+   `net_smoke_test.sh` on an auto-picked free port — each under a `timeout`, using an atomic
+   `flock`-guarded Godot-process semaphore (default `min(nproc/2, 6)`), never taking
    `/tmp/iron-skies-gpu.lock`. Every log lands under `build/gates/<timestamp>/` and a summary
    table (check, result, key number, seconds) ends the run; exit is non-zero on any failure.
-   Options: `--quick` (build + dotnet test + python tests + takeoffs), `--only`/`--skip
-   <names>`, `--jobs N`. All Godot invocations use an isolated user-data dir
-   (`XDG_DATA_HOME=build/gates/xdg`), so the goldens never depend on — and never touch —
-   the evaluator's `settings.cfg` (the `default` take-off row resolves with no saved
-   settings: built-in spitfire-mk9 + theatre resolution).
+   Options: `--changed [base-ref]` (path-scoped tier selection), `--quick` (`build,unittest,python,licenses,docs`),
+   `--only`/`--skip <names>`, `--jobs N`, `--force-import`, `--print-plan`. All Godot invocations
+   use an isolated absolute user-data dir (`XDG_DATA_HOME=$ROOT/build/gates/xdg`), so the goldens
+   never depend on — and never touch — the evaluator's `settings.cfg` (the `default` take-off row
+   resolves with no saved settings: built-in spitfire-mk9 + theatre resolution).
 3. **Look** at the evidence: masks-on-source and overlays **regenerated from the branch's final
    blueprint on every review round, not only the first** (a dimension or extension line touching
    the outline seals a region into the mask — the B-17G dorsal-fillet wedge and squared fin cap, the

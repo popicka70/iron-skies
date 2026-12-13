@@ -164,7 +164,7 @@ for id in ${LOCAL_REGIONS[@]+"${LOCAL_REGIONS[@]}"}; do
     echo "region $id: structures/ already a local copy — kept"
   else
     [ -L "$dst" ] && rm "$dst"
-    cp -a "$src" "$dst"
+    cp -a --reflink=auto "$src" "$dst"
     echo "region $id: structures/ replaced by a local copy"
   fi
 done
@@ -173,7 +173,7 @@ done
 if [ -d "$WT/game/.godot" ]; then
   echo ".godot: already present — kept"
 elif [ -d "$MAIN/game/.godot" ]; then
-  cp -a "$MAIN/game/.godot" "$WT/game/"
+  cp -a --reflink=auto "$MAIN/game/.godot" "$WT/game/"
   echo ".godot: copied from the main checkout"
 else
   echo "warning: no game/.godot in $MAIN — run 'godot --headless --path game --import' in the worktree" >&2
