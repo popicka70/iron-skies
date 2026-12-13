@@ -23,8 +23,9 @@ Godot 4.7 Vulkan Forward+ with:
 - volumetric fog volumes + height fog,
 - physically based sky shader with sun/moon and atmospheric scattering,
 - shadow cascades + contact shadows for cockpit detail,
-- Anti-aliasing: MSAA 2× on `High` (FXAA above `4.5M` px), MSAA 4× on `Ultra`. TAA and
-  FSR 2.2 are not enabled: spec 0037 measured Godot TAA as too blurry and FSR2 as
+- Anti-aliasing: MSAA 4× on `High` (FXAA above `4.5M` px) and `Ultra`; the user's
+  Anti-aliasing setting can override the preset. TAA and FSR 2.2 are offered only as
+  experimental choices: spec 0037 measured Godot TAA as too blurry and FSR2 as
   breaking on render-origin rebases.
 - Camera depth range: 0.05 m near in the cockpit, 1.0 m externally. The far plane
   follows the altitude-dependent view range (spec 0015): at least 120 km and

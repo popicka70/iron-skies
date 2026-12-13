@@ -179,18 +179,22 @@ internal static class GraphicsQualityApplier
 
     private static void ApplyViewport(Viewport viewport, in GraphicsQualityProfile profile, bool uhdHigh)
     {
-        if (uhdHigh)
+        // The user's anti-aliasing setting (spec 0037); Auto keeps the preset and the 4K High
+        // budget rule. TAA and FSR2 state is always written so switching back clears it.
+        ResolvedAntiAliasing aa = GraphicsQualityModel.ResolveAntiAliasing(
+            in profile, GameSettings.AntiAliasing, uhdHigh);
+        viewport.Msaa3D = MapMsaa(aa.MsaaSamples);
+        viewport.ScreenSpaceAA = aa.ScreenSpace switch
         {
-            viewport.Msaa3D = Viewport.Msaa.Disabled;
-            viewport.ScreenSpaceAA = Viewport.ScreenSpaceAAEnum.Fxaa;
-        }
-        else
-        {
-            viewport.Msaa3D = MapMsaa(profile.MsaaSamples);
-            viewport.ScreenSpaceAA = profile.FxaaEnabled
-                ? Viewport.ScreenSpaceAAEnum.Fxaa
-                : Viewport.ScreenSpaceAAEnum.Disabled;
-        }
+            GraphicsScreenSpaceAa.Fxaa => Viewport.ScreenSpaceAAEnum.Fxaa,
+            GraphicsScreenSpaceAa.Smaa => Viewport.ScreenSpaceAAEnum.Smaa,
+            _ => Viewport.ScreenSpaceAAEnum.Disabled,
+        };
+        viewport.UseTaa = aa.Taa;
+        viewport.Scaling3DMode = aa.Fsr2
+            ? Viewport.Scaling3DModeEnum.Fsr2
+            : Viewport.Scaling3DModeEnum.Bilinear;
+        viewport.Scaling3DScale = 1.0f;
         viewport.MeshLodThreshold =
             (float)GraphicsQualityModel.ComputeMeshLodThreshold(profile.TerrainLodScale);
     }

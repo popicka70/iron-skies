@@ -41,6 +41,7 @@ done
 
 variant_flags() {
   case "$1" in
+    preset) echo "" ;;                   # no override: the preset and the user's AA setting
     none) echo "--aa-mode none" ;;
     fxaa) echo "--aa-mode fxaa" ;;
     smaa) echo "--aa-mode smaa" ;;

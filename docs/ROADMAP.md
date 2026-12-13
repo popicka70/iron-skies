@@ -258,4 +258,5 @@ mission without reading documentation; 64-player official server stable for a we
 
 VR (OpenXR), macOS, additional theatres (Kuban, Channel, Mediterranean), 8v8 ranked,
 dynamic campaign, mod SDK and workshop, replay cinema, Vulkan renderer extensions for
-higher fidelity.
+higher fidelity, FSR 2 as a non-experimental anti-aliasing choice (fix its history loss on
+render-origin rebases first; spec 0037).

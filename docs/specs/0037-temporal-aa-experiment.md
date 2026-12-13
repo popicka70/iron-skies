@@ -1,6 +1,6 @@
 # 0037 — Temporal anti-aliasing experiment
 
-**Status:** active (measurement done; adoption decision open)
+**Status:** done
 **Updated:** 2026-12-13
 **Area:** rendering, tools
 
@@ -8,11 +8,13 @@
 
 ## Goal
 
-Decide with measurements whether a temporal technique (Godot TAA or FSR 2.2) should replace the `High` preset's MSAA 2× (and FXAA at 4K). The architecture document has planned "TAA and FSR 2.2" since M0, but the shipped presets never enabled either.
+Decide with measurements whether a temporal technique (Godot TAA or FSR 2.2) should replace the `High` preset's MSAA 2× (and FXAA at 4K), then ship the owner's choice. The architecture document has planned "TAA and FSR 2.2" since M0, but the shipped presets never enabled either.
 
 ## Current state
 
-`High` uses MSAA 2× below `4.5M` px and FXAA without SSAO above it (`GraphicsQualityApplier.ApplyViewport`). No code path sets `UseTaa` or `Scaling3DMode` on the main viewport.
+Before this spec `High` used MSAA 2× below `4.5M` px and FXAA without SSAO above it, and no code path set `UseTaa` or `Scaling3DMode` on the main viewport.
+
+**Shipped (owner decision 2026-12-13):** `High` now defaults to MSAA 4× below `4.5M` px (4K `High` stays on FXAA), and a persisted **Anti-aliasing** setting (`settings.cfg` `graphics/anti_aliasing`) in the launcher and in-game settings offers `Automatic`, `Off`, `FXAA`, `SMAA`, `MSAA 2×`, `MSAA 4×`, `TAA (experimental)` and `FSR 2 (experimental)`. `Automatic` follows the preset; any explicit choice applies at every resolution (`GraphicsQualityModel.ResolveAntiAliasing`).
 
 ## Method
 
@@ -33,8 +35,8 @@ Decide with measurements whether a temporal technique (Godot TAA or FSR 2.2) sho
 | none | `3.74 / 4.45 / 4.69` | `4.58 / 4.80 / 4.83` | `23.32 / 6.68 / 1.61` | `25.52 / 3.98 / 1.59` |
 | FXAA | `3.80 / 4.51 / 4.67` | `4.61 / 4.83 / 4.88` | `26.34 / 5.03 / 0.91` | `28.23 / 3.09 / 0.95` |
 | SMAA | `3.87 / 4.60 / 4.82` | `4.70 / 4.92 / 4.94` | `25.07 / 5.68 / 1.19` | `27.14 / 3.42 / 1.19` |
-| **MSAA 2× (current)** | `4.30 / 5.05 / 5.42` | `5.03 / 5.28 / 5.30` | `25.26 / 5.72 / 1.44` | `28.29 / 3.26 / 1.37` |
-| MSAA 4× | `4.92 / 5.75 / 6.17` | `5.70 / 5.97 / 6.01` | `26.53 / 4.90 / 1.31` | `30.05 / 2.67 / 1.24` |
+| MSAA 2× (former `High` default) | `4.30 / 5.05 / 5.42` | `5.03 / 5.28 / 5.30` | `25.26 / 5.72 / 1.44` | `28.29 / 3.26 / 1.37` |
+| **MSAA 4× (`High` default now)** | `4.92 / 5.75 / 6.17` | `5.70 / 5.97 / 6.01` | `26.53 / 4.90 / 1.31` | `30.05 / 2.67 / 1.24` |
 | TAA | `4.28 / 5.43 / 6.95` | `5.01 / 5.73 / 6.98` | `26.26 / 5.10 / 0.45` | `29.80 / 2.64 / 0.63` |
 | **FSR2 native (1.0)** | `4.35 / 5.69 / 7.37` | `5.14 / 5.90 / 7.34` | `27.97 / 4.87 / 0.94` | `30.58 / 3.01 / 1.15` |
 | FSR2 0.77 | `3.89 / 4.99 / 6.75` | `4.69 / 5.40 / 6.53` | `27.39 / 5.14 / 0.80` | `30.02 / 3.05 / 1.00` |
@@ -44,7 +46,7 @@ Decide with measurements whether a temporal technique (Godot TAA or FSR 2.2) sho
 
 | Variant | Chase GPU p50 / p99 / max ms | Cockpit GPU p50 / p99 / max ms | Chase PSNR / shimmer / sharp | Cockpit PSNR / shimmer / sharp |
 | --- | --- | --- | --- | --- |
-| **FXAA (current)** | `6.06 / 6.63 / 6.87` | `6.33 / 6.62 / 6.70` | `29.08 / 3.52 / 0.94` | `31.01 / 2.22 / 0.98` |
+| **FXAA (4K `High` default)** | `6.06 / 6.63 / 6.87` | `6.33 / 6.62 / 6.70` | `29.08 / 3.52 / 0.94` | `31.01 / 2.22 / 0.98` |
 | FXAA + SSAO | `7.79 / 8.56 / 8.74` | `8.30 / 8.64 / 8.74` | — | — |
 | SMAA | `6.60 / 7.18 / 7.37` | `6.78 / 7.09 / 7.15` | `28.11 / 3.79 / 1.13` | `30.02 / 2.36 / 1.16` |
 | MSAA 2× | `7.57 / 8.30 / 9.32` | `7.71 / 8.04 / 8.13` | `27.98 / 3.72 / 1.35` | `30.87 / 2.22 / 1.33` |
@@ -66,8 +68,9 @@ Decide with measurements whether a temporal technique (Godot TAA or FSR 2.2) sho
 
 1. [x] Diagnostic `--aa-mode`/`--frame-dump` flags, runner and metrics script.
 2. [x] Performance and quality matrix at 1600×900 and 3608×2030; origin-rebase test.
-3. [ ] Owner decision: keep MSAA 2×, raise `High` to MSAA 4× below the UHD threshold, or adopt FSR2 native there.
-4. [ ] If FSR2 is chosen: fix the rebase history break first, then repeat the matrix on forests, volumetric clouds and tracers.
+3. [x] Owner decision (2026-12-13): `High` defaults to MSAA 4× below the UHD threshold.
+4. [x] Anti-aliasing setting in the launcher and in-game settings (five locales), with TAA and FSR2 offered as experimental.
+5. [x] Verified: the default `High` frame is bit-identical to `--aa-mode msaa4` (`MAE 0.000`), `2,735` unit tests, full gate.
 
 ## Acceptance and verification
 
@@ -82,14 +85,15 @@ tools/aa_experiment.sh dump <dir> --scene london-rebase --warmup 30 --frames 240
 
 - **Scope of the evidence:** one megacity scene in clear weather on one AMD GPU. Alpha-tested forests, volumetric clouds, tracers and propeller discs — where temporal techniques differ most — are not measured.
 - **The metrics are proxies.** They rank variants consistently with the crops, but the final call needs an eye check in motion (`--aa-mode fsr2`).
-- **No preset changed.** All flags are diagnostics; default rendering is bit-identical to `main`.
+- **MSAA 4× costs `+0.62–0.67 ms` GPU on `High`.** Cockpit Sideways at 1600×900 then has frame p50/p99 `5.81 / 6.40 ms`, at the edge of a 160 Hz (`6.25 ms`) VSync budget on the RX 9060 XT; frame pacing on high-refresh displays is handled in spec 0038.
+- **TAA and FSR2 ship as experimental choices** with their measured defects (blur; history loss on origin rebases); they are never selected by `Automatic`.
+- **`--aa-mode` remains a diagnostic** layered on top of the setting for experiments (`ssaa`, `--aa-scale`).
 
 ## Remaining work
 
-- Owner decision (plan step 3).
-- Root-cause the FSR2 rebase break (likely previous-frame transforms or origin-dependent shader uniforms across `Main.UpdateRenderOrigin`).
-- Repeat on a Carpathian forest route with thunderstorm clouds and on a true 3840×2160 fullscreen surface.
+- None in this spec. Deferred to [`../ROADMAP.md`](../ROADMAP.md) (Post-1.0 candidates): root-cause the FSR2 rebase history break (likely previous-frame transforms or origin-dependent shader uniforms across `Main.UpdateRenderOrigin`) and repeat the matrix on forests, volumetric clouds and a true 3840×2160 fullscreen surface before FSR2 loses its experimental label.
 
 ## Changelog
 
 - 2026-12-13 — `feature/0037-temporal-aa` — Added AA diagnostics, runner and metrics; measured 1600×900 and 3608×2030 matrices and the origin-rebase behaviour.
+- 2026-12-13 — `feature/0037-temporal-aa` — `High` defaults to MSAA 4×; persisted Anti-aliasing setting in launcher and in-game settings (en/cs/de/fr/pl).
