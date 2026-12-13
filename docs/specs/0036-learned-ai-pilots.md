@@ -41,9 +41,10 @@ layer or radio chatter (optional, Phase 6).
     field of view shrink with the same curves; no G-LOC for either (matches the player).
   - Cost: ≈ 0.25 µs per AI aircraft per 240 Hz tick (1v1 env 1.81 → 2.34 µs/tick), zero
     allocation; 64 AI ≈ 0.4 % of one core.
-- **No over-G structural failure yet:** the benchmark's scripted stick inputs reach
-  **−4 to +13 G** on fighters with no damage or reset. Spec 0034 Phase 4 (ADR-0020) adds it.
-  An RL policy trained before that will learn to pull impossible G — see Risks.
+- **Over-G failure (spec 0034, merged 2026-12-13):** wings snap at ultimate load
+  = 1.5 × `limitLoadPositiveG` (Spitfire IX 8 G → 12 G; less with a combat-damaged spar).
+  Between limit and ultimate load there is no structural cost: the benchmark Spitfire holds
+  11.8 G intact. A human blacks out there; a policy without `PilotPerception` would not care.
 - **Step throughput (step 1, `tools/sim_bench`, 2026-12-13, Ryzen 7 5800X3D 8C/16T,
   .NET 10.0.15, flat earth, null environment, no guns, 240 Hz, median of 3 runs;
   other sessions were active so treat as ±30 %):**
@@ -60,6 +61,8 @@ layer or radio chatter (optional, Phase 6).
   inference, the C#↔Python bridge and the learner; budget ~10–50 k decisions/s end to end,
   i.e. 10⁸ decisions in roughly 1–3 h, 10⁹ in about 1 day on this machine.
   Re-measure when guns/projectiles (spec 0034) and `--globe` environments are in the loop.
+  After merging spec 0034 a run under heavy load (load average 20) gave 1.25–1.5 µs/step;
+  re-measure on a quiet machine before sizing step 3.
 
 ## Requirements and constraints
 
@@ -130,9 +133,9 @@ layer or radio chatter (optional, Phase 6).
 
 ## Risks and decisions
 
-- **Reward hacking / physics exploits** — RL finds every flight-model gap (e.g. the
-  missing over-G failure above). Gate Phase 4 training on spec 0034 Phase 4 or a temporary
-  explicit G-limit penalty in the reward; log exploits as flight-model bugs.
+- **Reward hacking / physics exploits** — RL finds every flight-model gap, e.g. the free
+  band between limit and ultimate load. Train with `PilotPerception` on (blackout blinds the
+  policy) and a reward penalty above limit load; log exploits as flight-model bugs.
 - **Flight-model churn** — every aero/damage change can invalidate policies. Keep a
   retrain + evaluation pipeline, version weights against an aircraft-data hash.
 - **Network determinism** — sampling with `DeterministicRandom` on the server only;
