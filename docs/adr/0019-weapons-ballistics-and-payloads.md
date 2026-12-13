@@ -1,6 +1,6 @@
 # ADR-0019: weapons ballistics, ammunition belts and payload presets
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-13
 - **Area:** combat, flight-model, aircraft data, net
 - **Related:** [ADR-0002](0002-flight-model.md) (deterministic core),

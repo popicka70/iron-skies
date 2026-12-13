@@ -164,6 +164,40 @@ public sealed class AircraftDefinition
     public double CriticalMach { get; init; }
 
     /// <summary>
+    /// Structural never-exceed equivalent/indicated airspeed (V_NE / V_D, m/s IAS), 0 (default) = off.
+    /// Above V_NE flutter onset, trim tuck/aileron reversal, and eventual structural failure apply
+    /// (ADR-0020).
+    /// </summary>
+    public double VneIasMs { get; init; }
+
+    /// <summary>
+    /// Critical Mach structural limit M_crit_limit above which severe compressibility flutter and
+    /// tail/wing structural overload apply, 0 (default) = off (ADR-0020).
+    /// </summary>
+    public double CriticalMachLimit { get; init; }
+
+    /// <summary>
+    /// Positive limit load factor (g), 0 (default) = off (ADR-0020). Ultimate failure occurs around 1.5x,
+    /// reduced linearly by spar damage.
+    /// </summary>
+    public double LimitLoadPositiveG { get; init; }
+
+    /// <summary>
+    /// Negative limit load factor (g, <= 0), 0 (default) = off (ADR-0020).
+    /// </summary>
+    public double LimitLoadNegativeG { get; init; }
+
+    /// <summary>
+    /// Maximum flap extended speed (V_FE, m/s IAS), 0 (default) = off (ADR-0020).
+    /// </summary>
+    public double VfeFlapsMs { get; init; }
+
+    /// <summary>
+    /// Maximum landing gear extended speed (V_LE, m/s IAS), 0 (default) = off (ADR-0020).
+    /// </summary>
+    public double VleGearMs { get; init; }
+
+    /// <summary>
     /// Mach-tuck factor: the nose-down <c>C_m</c> slope above <see cref="CriticalMach"/>
     /// (<c>ΔC_m = −MachTuckFactor · (M − M_cr)</c>). 0 (default) = no tuck; only used when
     /// <see cref="CriticalMach"/> &gt; 0.
@@ -361,6 +395,9 @@ public sealed class AircraftDefinition
 
     // Gun installations. Empty means unarmed.
     public WeaponDefinition[] Weapons { get; init; } = Array.Empty<WeaponDefinition>();
+
+    /// <summary>Optional default wing-gun harmonization distance (m); 0 = parallel bore-sight (legacy).</summary>
+    public double ConvergenceDistanceM { get; init; }
 
     // Landing gear (taildragger by default). Override per aircraft.
     public GearLeg[] GearLegs { get; init; } = DefaultGear();
@@ -635,6 +672,17 @@ public sealed class AircraftDefinition
         {
             throw new InvalidOperationException(
                 $"{Id}: cnAlphaSpin must be finite and in [-2, 2].");
+        }
+
+        if (!double.IsFinite(VneIasMs) || VneIasMs < 0.0 || VneIasMs > 600.0
+            || !double.IsFinite(VfeFlapsMs) || VfeFlapsMs < 0.0 || VfeFlapsMs > 600.0
+            || !double.IsFinite(VleGearMs) || VleGearMs < 0.0 || VleGearMs > 600.0
+            || !double.IsFinite(CriticalMachLimit) || CriticalMachLimit < 0.0 || CriticalMachLimit > 2.0
+            || !double.IsFinite(LimitLoadPositiveG) || LimitLoadPositiveG < 0.0 || LimitLoadPositiveG > 20.0
+            || !double.IsFinite(LimitLoadNegativeG) || LimitLoadNegativeG < -15.0 || LimitLoadNegativeG > 0.0)
+        {
+            throw new InvalidOperationException(
+                $"{Id}: structural envelope limits (VneIasMs/VfeFlapsMs/VleGearMs/CriticalMachLimit/LimitLoadPositiveG/LimitLoadNegativeG) out of range.");
         }
 
         for (int i = 0; i < Weapons.Length; i++)

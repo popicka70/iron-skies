@@ -1,6 +1,6 @@
 # ADR-0020: in-flight structural failure, partial disintegration and detailed damage model
 
-- **Status:** Proposed (extends [ADR-0017 §2 Battle Damage](0017-airframe-damage-and-ground-contact.md))
+- **Status:** Accepted (extends [ADR-0017 §2 Battle Damage](0017-airframe-damage-and-ground-contact.md))
 - **Date:** 2026-12-13
 - **Area:** flight-model, combat, net, aircraft data, art
 - **Related:** [ADR-0002](0002-flight-model.md), [ADR-0004](0004-networking.md),

@@ -1,0 +1,341 @@
+using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Atmosphere;
+using IronSkies.FlightModel.Combat;
+using IronSkies.FlightModel.Math;
+
+namespace IronSkies.FlightModel.Tests;
+
+public sealed class BallisticsAndBeltsTests
+{
+    private const double Dt = 1.0 / 240.0;
+
+    private static AmmunitionCatalogue LoadCatalogue() =>
+        AmmunitionLoader.LoadFromDirectory(Path.Combine(AppContext.BaseDirectory, "weapons"));
+
+    [Fact]
+    public void AmmunitionCatalogue_LoadsAllCartridgesAndBelts()
+    {
+        AmmunitionCatalogue catalogue = LoadCatalogue();
+        Assert.Equal(22, catalogue.AmmunitionCount);
+        Assert.Equal(9, catalogue.BeltCount);
+
+        Assert.True(catalogue.TryGetBelt("raf-hispano-1944", out BeltDefinition hispano));
+        Assert.Equal(4, hispano.Rounds.Length);
+        Assert.Equal(TracerColorKind.YellowWhite, hispano.Rounds[3].TracerColor);
+
+        Assert.True(catalogue.TryGetBelt("lw-mg151-mgeschoss", out BeltDefinition mg151));
+        Assert.Equal(AmmunitionKind.Minengeschoss, mg151.Rounds[0].Kind);
+        Assert.True(mg151.Rounds[2].SelfDestructSeconds > 2.0);
+
+        Assert.True(catalogue.TryGetBelt("lw-mg151-night-glimmspur", out BeltDefinition glimm));
+        Assert.Equal(TracerColorKind.DimGlimmspur, glimm.Rounds[2].TracerColor);
+    }
+
+    [Fact]
+    public void LegacyWeaponDefinition_WithoutBeltOrDrag_IsBitIdentical()
+    {
+        AircraftDefinition def = AircraftLoader.LoadFromDirectory(
+            Path.Combine(AppContext.BaseDirectory, "aircraft", "spitfire-mk9"));
+        var simA = new AircraftSimulator(def, AircraftState.CreateAirborne(def, 2000.0, 120.0));
+        var simB = new AircraftSimulator(
+            def,
+            AircraftState.CreateAirborne(def, 2000.0, 120.0),
+            ammoCatalogue: LoadCatalogue());
+
+        for (int i = 0; i < 240; i++)
+        {
+            var controls = new Controls(Fire: i < 60, Throttle: 0.85, GearDown: 0.0);
+            simA.Step(controls, Dt);
+            simB.Step(controls, Dt);
+        }
+
+        Assert.Equal(simA.State.StateHash(), simB.State.StateHash());
+        Assert.Equal(simA.Weapons.Projectiles.Count, simB.Weapons.Projectiles.Count);
+        for (int i = 0; i < simA.Weapons.Projectiles.Count; i++)
+        {
+            Assert.Equal(simA.Weapons.Projectiles[i].Position, simB.Weapons.Projectiles[i].Position);
+            Assert.Equal(simA.Weapons.Projectiles[i].Velocity, simB.Weapons.Projectiles[i].Velocity);
+        }
+    }
+
+    [Theory]
+    [InlineData("50-m2-ball", 885.0, 620.0, 720.0, 450.0, 560.0)]
+    [InlineData("20mm-hispano-hei", 860.0, 540.0, 660.0, 360.0, 480.0)]
+    [InlineData("20mm-mg151-minengeschoss", 785.0, 410.0, 520.0, 230.0, 340.0)]
+    [InlineData("30mm-mk108-minengeschoss", 525.0, 310.0, 395.0, 200.0, 285.0)]
+    public void QuadraticDrag_MatchesHistoricalDownrangeVelocityBand(
+        string ammoId, double muzzleMs, double min500Yd, double max500Yd, double min1000Yd, double max1000Yd)
+    {
+        AmmunitionCatalogue catalogue = LoadCatalogue();
+        Assert.True(catalogue.TryGetAmmunition(ammoId, out AmmunitionDefinition ammo));
+
+        var def = new AircraftDefinition
+        {
+            Id = "test-ballistics",
+            DisplayName = "Test",
+            Weapons = new[]
+            {
+                new WeaponDefinition
+                {
+                    Name = ammoId,
+                    MuzzleVelocityMs = muzzleMs,
+                    RoundsPerMinute = 600.0,
+                    Ammo = 10,
+                    Damage = 10.0,
+                    DispersionRad = 0.0,
+                    DragFactorM2PerKg = ammo.DragFactorM2PerKg,
+                    MuzzleOffsetBody = Vec3.Zero,
+                },
+            },
+        };
+
+        var ws = new WeaponSystem(def, 1234UL, catalogue);
+        ws.Step(true, Quat.Identity, new Vec3(0.0, 0.0, 100.0), Vec3.Zero, FlatGround.Instance, Dt);
+        Assert.Single(ws.Projectiles);
+
+        double v500 = 0.0;
+        double v1000 = 0.0;
+        for (int i = 0; i < 720; i++)
+        {
+            ws.Step(false, Quat.Identity, new Vec3(0.0, 0.0, 100.0), Vec3.Zero, FlatGround.Instance, Dt);
+            if (ws.Projectiles.Count == 0)
+            {
+                break;
+            }
+            Projectile p = ws.Projectiles[0];
+            if (v500 == 0.0 && p.Position.X >= 457.2)
+            {
+                v500 = p.Velocity.Length;
+            }
+            if (v1000 == 0.0 && p.Position.X >= 914.4)
+            {
+                v1000 = p.Velocity.Length;
+                break;
+            }
+        }
+
+        Assert.InRange(v500, min500Yd, max500Yd);
+        Assert.InRange(v1000, min1000Yd, max1000Yd);
+    }
+
+    [Fact]
+    public void Convergence_ClustersWideWingGunsAtHarmonizedRange()
+    {
+        var def = new AircraftDefinition
+        {
+            Id = "conv-test",
+            DisplayName = "Conv Test",
+            ConvergenceDistanceM = 275.0,
+            Weapons = new[]
+            {
+                new WeaponDefinition
+                {
+                    Name = "Left Outer",
+                    MuzzleVelocityMs = 880.0,
+                    RoundsPerMinute = 600.0,
+                    Ammo = 10,
+                    DispersionRad = 0.0,
+                    MuzzleOffsetBody = new Vec3(1.0, -3.8, 0.0),
+                },
+                new WeaponDefinition
+                {
+                    Name = "Right Outer",
+                    MuzzleVelocityMs = 880.0,
+                    RoundsPerMinute = 600.0,
+                    Ammo = 10,
+                    DispersionRad = 0.0,
+                    MuzzleOffsetBody = new Vec3(1.0, 3.8, 0.0),
+                },
+            },
+        };
+
+        var ws = new WeaponSystem(def, 1UL);
+        Quat headingNorth = Quat.FromHeading(0.0);
+        ws.Step(true, headingNorth, new Vec3(0.0, 0.0, 1000.0), Vec3.Zero, FlatGround.Instance, Dt);
+        Assert.Equal(2, ws.Projectiles.Count);
+
+        while (ws.Projectiles[0].Position.Y < 275.0)
+        {
+            ws.Step(false, headingNorth, new Vec3(0.0, 0.0, 1000.0), Vec3.Zero, FlatGround.Instance, Dt);
+        }
+
+        double lateralSpread = System.Math.Abs(ws.Projectiles[0].Position.X - ws.Projectiles[1].Position.X);
+        Assert.True(lateralSpread < 0.25, $"Expected wing guns to converge at 275 m, spread={lateralSpread:F3} m");
+        Assert.InRange(ws.Projectiles[0].Position.Z, 999.85, 1000.15);
+    }
+
+    [Fact]
+    public void ZerlegerBelt_EmitsAirburstImpactAtSelfDestructTime()
+    {
+        AmmunitionCatalogue catalogue = LoadCatalogue();
+        var def = new AircraftDefinition
+        {
+            Id = "zerleger-test",
+            DisplayName = "Zerleger Test",
+            Weapons = new[]
+            {
+                new WeaponDefinition
+                {
+                    Name = "MG 151/20",
+                    MuzzleVelocityMs = 785.0,
+                    RoundsPerMinute = 700.0,
+                    Ammo = 10,
+                    Damage = 10.0,
+                    DispersionRad = 0.0,
+                    BeltId = "lw-mg151-mgeschoss",
+                    MuzzleOffsetBody = new Vec3(1.0, 0.0, 0.0),
+                },
+            },
+        };
+
+        var ws = new WeaponSystem(def, 1UL, catalogue);
+        // Fire 4 rounds (index 2 in belt is 20mm-mg151-heit-sd with selfDestructS = 2.60)
+        for (int i = 0; i < 70; i++)
+        {
+            ws.Step(true, Quat.Identity, new Vec3(0.0, 0.0, 4000.0), Vec3.Zero, FlatGround.Instance, Dt);
+        }
+
+        bool sawAirburst = false;
+        for (int i = 0; i < 720; i++)
+        {
+            ws.Step(false, Quat.Identity, new Vec3(0.0, 0.0, 4000.0), Vec3.Zero, FlatGround.Instance, Dt);
+            for (int e = 0; e < ws.ImpactEventCount; e++)
+            {
+                if (ws.ImpactEventAt(e).Kind == ProjectileImpactKind.Airburst)
+                {
+                    sawAirburst = true;
+                    break;
+                }
+            }
+            if (sawAirburst)
+            {
+                break;
+            }
+        }
+
+        Assert.True(sawAirburst, "20mm-mg151-heit-sd should trigger ProjectileImpactKind.Airburst on self-destruct");
+    }
+
+    [Fact]
+    public void WeaponFireMask_SeparatesPrimaryAndSecondaryGuns()
+    {
+        var def = new AircraftDefinition
+        {
+            Id = "group-test",
+            DisplayName = "Group Test",
+            Weapons = new[]
+            {
+                new WeaponDefinition { Name = "MG", Ammo = 100, Group = WeaponGroup.Primary },
+                new WeaponDefinition { Name = "Cannon", Ammo = 50, Group = WeaponGroup.Secondary },
+            },
+        };
+        var ws = new WeaponSystem(def, 1UL);
+
+        ws.Step(true, Quat.Identity, new Vec3(0, 0, 1000), Vec3.Zero, FlatGround.Instance, Dt,
+            null, Vec3.Zero, WeaponFireMask.Primary);
+        Assert.Equal(99, ws.SlotAmmo(0));
+        Assert.Equal(50, ws.SlotAmmo(1));
+
+        ws.Step(true, Quat.Identity, new Vec3(0, 0, 1000), Vec3.Zero, FlatGround.Instance, Dt,
+            null, Vec3.Zero, WeaponFireMask.Secondary);
+        Assert.Equal(99, ws.SlotAmmo(0));
+        Assert.Equal(49, ws.SlotAmmo(1));
+    }
+
+    [Fact]
+    public void LoadoutWeaponAdditions_AddsPodMassDragAndGunSlots()
+    {
+        const string json = """
+        {
+          "loadouts": [
+            {
+              "name": "r6-pods",
+              "releaseMode": "single",
+              "source": "Bf 109 G-6/R6 twin MG 151/20 gondola kit",
+              "stations": [],
+              "weaponAdditions": [
+                {
+                  "podMassKg": 107.5,
+                  "podDragAreaM2": 0.045,
+                  "weapon": {
+                    "name": "MG 151/20 Pod L",
+                    "muzzleVelocity": 790,
+                    "rpm": 700,
+                    "ammo": 135,
+                    "damage": 10,
+                    "dispersion": 0.006,
+                    "projectileMassKg": 0.092,
+                    "muzzle": [0.5, -1.8, 0.35],
+                    "beltId": "lw-mg151-mgeschoss",
+                    "group": "secondary"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+        """;
+
+        LoadoutDefinition[] parsed = LoadoutLoader.Parse(json);
+        LoadoutDefinition r6 = Assert.Single(parsed);
+        Assert.Single(r6.WeaponAdditions);
+
+        AircraftDefinition bf109 = AircraftLoader.LoadFromDirectory(
+            Path.Combine(AppContext.BaseDirectory, "aircraft", "bf109-g6"));
+        var sim = new AircraftSimulator(
+            bf109,
+            AircraftState.CreateAirborne(bf109, 2000.0, 130.0),
+            loadout: r6,
+            ammoCatalogue: LoadCatalogue());
+
+        Assert.Equal(bf109.Weapons.Length + 1, sim.Weapons.SlotCount);
+        Assert.Equal(107.5, sim.Stores.AttachedMassKg, 1e-6);
+        Assert.Equal(0.045, sim.Stores.AttachedDragArea, 1e-6);
+    }
+
+    [Fact]
+    public void WeaponSystemStep_WithBeltsAndDrag_AllocatesZeroBytes()
+    {
+        AmmunitionCatalogue catalogue = LoadCatalogue();
+        var def = new AircraftDefinition
+        {
+            Id = "alloc-combat",
+            DisplayName = "Alloc Combat",
+            ConvergenceDistanceM = 275.0,
+            Weapons = new[]
+            {
+                new WeaponDefinition
+                {
+                    Name = "Hispano",
+                    MuzzleVelocityMs = 860.0,
+                    RoundsPerMinute = 600.0,
+                    Ammo = 50000,
+                    Damage = 10.0,
+                    DispersionRad = 0.0025,
+                    BeltId = "raf-hispano-1944",
+                    MuzzleOffsetBody = new Vec3(1.4, -2.2, -0.05),
+                },
+            },
+        };
+
+        var ws = new WeaponSystem(def, 42UL, catalogue);
+        for (int i = 0; i < 600; i++)
+        {
+            ws.Step(true, Quat.Identity, new Vec3(0, 0, 2000), new Vec3(120, 0, 0), FlatGround.Instance, Dt,
+                null, new Vec3(5, -3, 0), WeaponFireMask.All);
+        }
+
+        long allocated = AllocationProbe.MinAllocatedBytes(
+            beforeAttempt: () => ws.Reset(),
+            body: () =>
+            {
+                for (int i = 0; i < 1200; i++)
+                {
+                    ws.Step(true, Quat.Identity, new Vec3(0, 0, 2000), new Vec3(120, 0, 0), FlatGround.Instance, Dt,
+                        null, new Vec3(5, -3, 0), WeaponFireMask.All);
+                }
+            });
+
+        Assert.Equal(0L, allocated);
+    }
+}

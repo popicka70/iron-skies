@@ -40,6 +40,12 @@ public interface IEngineModel
     /// <summary>Battle-damage power multiplier supplied by the aircraft, 0.2…1.</summary>
     double PowerScale { get; set; }
 
+    /// <summary>Remaining coolant fraction (0…1); 1 = intact.</summary>
+    double CoolantLevel { get; set; }
+
+    /// <summary>Remaining lubricating oil fraction (0…1); 1 = intact.</summary>
+    double OilLevel { get; set; }
+
     /// <summary>Set by the simulator from damage/feathering; a self-seized jet also reads true.</summary>
     bool Seized { get; set; }
 

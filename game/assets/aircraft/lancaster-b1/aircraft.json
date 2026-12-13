@@ -449,5 +449,11 @@
   "cnAlphaSpin": 0.16,
   "propwashTailFactor": 0.2,
   "cmFlapsPerUnit": -0.0464,
-  "cmGear": -0.0195
+  "cmGear": -0.0195,
+  "vneIasMs": 133.3,
+  "criticalMachLimit": 0.68,
+  "limitLoadPositiveG": 3.0,
+  "limitLoadNegativeG": -1.0,
+  "vfeFlapsMs": 62.5,
+  "vleGearMs": 70.8
 }

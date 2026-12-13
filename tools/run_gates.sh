@@ -581,7 +581,7 @@ gate_gunner() {
   run_timed "$log" 1200 godot --headless --path game scenes/Main.tscn \
     -- --gunner-test || rc=$?
   key="$(last_match "$log" 'rounds=[0-9]+ hits=[0-9]+')"
-  if [ "$rc" -eq 0 ] && grep -Eq 'rounds=9788 hits=17([^0-9]|$)' "$log" \
+  if [ "$rc" -eq 0 ] && grep -Eq 'rounds=6828 hits=21([^0-9]|$)' "$log" \
     && grep -q 'deterministic' "$log"; then
     finish PASS "${key:-ok} deterministic"
   else

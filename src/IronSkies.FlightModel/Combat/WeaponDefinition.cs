@@ -35,6 +35,18 @@ public sealed class WeaponDefinition
     /// <summary>Muzzle position in body coordinates (origin at the CoG).</summary>
     public Vec3 MuzzleOffsetBody { get; init; } = new Vec3(1.4, 2.0, -0.05);
 
+    /// <summary>Optional ammunition belt id in <c>ammunition.json</c> (ADR-0019).</summary>
+    public string? BeltId { get; init; }
+
+    /// <summary>Calibrated quadratic aerodynamic drag factor <c>Cd * A / m</c> (m²/kg); 0 = vacuum legacy path.</summary>
+    public double DragFactorM2PerKg { get; init; }
+
+    /// <summary>Optional per-gun convergence range (m); 0 = inherit aircraft convergence or parallel bore-sight.</summary>
+    public double ConvergenceDistanceM { get; init; }
+
+    /// <summary>Primary or secondary trigger group (ADR-0019).</summary>
+    public WeaponGroup Group { get; init; } = WeaponGroup.Primary;
+
     public void Validate(string aircraftId, int index)
     {
         if (Ammo < 0 || RoundsPerMinute <= 0.0 || MuzzleVelocityMs <= 0.0 || Damage < 0.0)
@@ -53,6 +65,18 @@ public sealed class WeaponDefinition
             throw new InvalidOperationException(
                 $"{aircraftId}: weapon {index} recoilGasFactor must be 1.0…2.0.");
         }
+
+        if (!double.IsFinite(DragFactorM2PerKg) || DragFactorM2PerKg < 0.0)
+        {
+            throw new InvalidOperationException(
+                $"{aircraftId}: weapon {index} dragFactorM2PerKg must be >= 0.");
+        }
+
+        if (!double.IsFinite(ConvergenceDistanceM) || ConvergenceDistanceM < 0.0)
+        {
+            throw new InvalidOperationException(
+                $"{aircraftId}: weapon {index} convergenceDistanceM must be >= 0.");
+        }
     }
 }
 
@@ -66,6 +90,18 @@ public sealed class Projectile
     public int SlotIndex;
     public int RoundIndex;
     public bool Alive = true;
+    public double DragFactorM2PerKg;
+    public double MuzzleSpeedMs;
+    public double CaliberMm;
+    public AmmunitionKind Kind;
+    public double PenetrationMmRha;
+    public double ExplosiveMassKg;
+    public double BlastRadiusM;
+    public bool Incendiary;
+    public TracerColorKind TracerColor;
+    public double TracerIgnitionDelaySeconds;
+    public double TracerBurnSeconds;
+    public double SelfDestructSeconds;
 }
 
 /// <summary>Static or moving damageable object; the M0 shooting range uses stationary targets.</summary>
@@ -83,6 +119,14 @@ public sealed class DamageTarget
 
     /// <summary>Victim body orientation, used to classify hit zones.</summary>
     public Quat Orientation = Quat.Identity;
+
+    /// <summary>
+    /// Optional 32-part component damage state &amp; hitbox layout (ADR-0017 §2, ADR-0020).
+    /// When both are non-null, <see cref="WeaponSystem"/> resolves hits via
+    /// <see cref="BallisticHitResolver"/> instead of the legacy spherical hit zones.
+    /// </summary>
+    public AirframeDamageState? AirframeDamage { get; set; }
+    public AirframeHitboxLayout? HitboxLayout { get; set; }
 
     public double Radius = 4.0;
     public double MaxHealth = 100.0;
@@ -149,6 +193,7 @@ public sealed class DamageTarget
         {
             EngineDamageByEngine[i] = 0.0;
         }
+        AirframeDamage?.Reset();
     }
 
     /// <summary>Static props are drawn by CombatVisual. Aircraft use their own visual.</summary>
