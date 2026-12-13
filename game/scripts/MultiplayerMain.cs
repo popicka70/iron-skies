@@ -546,8 +546,10 @@ public sealed partial class MultiplayerMain : Node3D
             return;
         }
 
-        Vector3 head = SimBridge.ToGodot(fire.MuzzlePosition);
-        Vector3 tail = SimBridge.ToGodot(fire.MuzzlePosition - fire.Direction * 25.0);
+        Vector3 head = _renderOrigin.Globe?.EcefPosition(fire.MuzzlePosition)
+            ?? SimBridge.ToGodot(fire.MuzzlePosition, _renderOrigin);
+        Vector3 tail = _renderOrigin.Globe?.EcefPosition(fire.MuzzlePosition - fire.Direction * 25.0)
+            ?? SimBridge.ToGodot(fire.MuzzlePosition - fire.Direction * 25.0, _renderOrigin);
         _combat.SpawnGunnerTracer(head, tail);
     }
 
@@ -1739,14 +1741,11 @@ public sealed partial class MultiplayerMain : Node3D
         AddChild(_audio);
         _audio.Build(HasFlag("--profile-engine-audio"));
 
-        _combat = new CombatVisual { Globe = _renderOrigin.Globe };
+        _combat = new CombatVisual { Globe = _renderOrigin.Globe, RenderOrigin = _renderOrigin };
         _combat.Build();
         _worldRoot.AddChild(_combat);
-        if (_globe)
-        {
-            _combat.TopLevel = true;
-            _combat.GlobalTransform = Transform3D.Identity;
-        }
+        _combat.TopLevel = true;
+        _combat.GlobalTransform = Transform3D.Identity;
 
         _camera = new Camera3D
         {
@@ -3031,6 +3030,8 @@ public sealed partial class MultiplayerMain : Node3D
     public override void _ExitTree()
     {
         _headTrackingReceiver.Dispose();
+        _terrain?.SetVolumetricCloudBuffer(null, false);
+        _terrain?.SetVolumetricCloudShadowMap(default, force: true);
         _volumetricClouds?.DisposeGpuResources();
         ServerProcessManager.Instance?.Stop();
     }

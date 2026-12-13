@@ -136,8 +136,17 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
     private readonly VolumetricCloudWeatherField _weatherField = new();
     private readonly byte[] _uboBytes = new byte[UboSizeBytes];
     private readonly Dictionary<(long FbFormat, RenderingDevice.TextureSamples Samples), Rid> _compositePipelines = new();
-    private readonly Texture2Drd _cloudBufferTexture = new();
-    private readonly Texture2Drd _shadowMapTexture = new();
+    private const int RetiredTextureGraceFrames = 6;
+    private readonly List<(Rid Rid, int RetireFrame)> _retiredTextures = new();
+    private Texture2Drd? _cloudBufferTexture;
+    private Texture2Drd? _shadowMapTexture;
+    private int _appliedCloudBufferGen;
+    private int _appliedShadowGen;
+    private Rid _publishedCloudRidForMain;
+    private int _publishedCloudGen;
+    private Rid _publishedShadowRidForMain;
+    private int _publishedShadowGen;
+    private Rid _lastPublishedCloudRidOnRender;
     private volatile bool _activeCloudsRendered;
     private volatile bool _shadowMapActive;
     private double _publishedShadowCenterAbsEastM;
@@ -150,10 +159,47 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
     private Vector3 _lastShadowSunDir;
     private float _lastShadowMaxCov;
 
-    internal Texture2Drd CloudBufferTexture => _cloudBufferTexture;
-    internal Texture2Drd PublishedShadowTex => _shadowMapTexture;
-    internal bool IsRenderingActiveClouds => Enabled && !_disposed && _activeCloudsRendered;
+    internal Texture2Drd? CloudBufferTexture => _cloudBufferTexture;
+    internal Texture2Drd? PublishedShadowTex => _shadowMapTexture;
+    internal bool IsRenderingActiveClouds =>
+        Enabled && !_disposed && _activeCloudsRendered && _cloudBufferTexture is { TextureRdRid.IsValid: true };
     internal bool ShadowMapActive => Enabled && !_disposed && _shadowMapActive;
+
+    /// <summary>
+    /// Synchronizes any newly published cloud or shadow RIDs from the render thread onto fresh
+    /// main-thread <see cref="Texture2Drd"/> instances so shaders rebind Set 3 cleanly without
+    /// ever freeing an RID that a live material descriptor still references.
+    /// </summary>
+    internal void SyncPublishedTexturesOnMainThread()
+    {
+        int cloudGen;
+        Rid cloudRid;
+        int shadowGen;
+        Rid shadowRid;
+        lock (_stateLock)
+        {
+            cloudGen = _publishedCloudGen;
+            cloudRid = _publishedCloudRidForMain;
+            shadowGen = _publishedShadowGen;
+            shadowRid = _publishedShadowRidForMain;
+        }
+
+        if (cloudGen != _appliedCloudBufferGen)
+        {
+            _appliedCloudBufferGen = cloudGen;
+            _cloudBufferTexture = cloudRid.IsValid
+                ? new Texture2Drd { TextureRdRid = cloudRid }
+                : null;
+        }
+
+        if (shadowGen != _appliedShadowGen)
+        {
+            _appliedShadowGen = shadowGen;
+            _shadowMapTexture = shadowRid.IsValid
+                ? new Texture2Drd { TextureRdRid = shadowRid }
+                : null;
+        }
+    }
 
     private VolumetricCloudFrameState _pendingState;
     private bool _hasPendingState;
@@ -389,7 +435,7 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
             sunElevationDeg,
             GraphicsQualityPreset.High,
             overcastFactor);
-        if (!p.Active)
+        if (!p.Active || _shadowMapTexture is not { TextureRdRid.IsValid: true })
         {
             return default;
         }
@@ -450,17 +496,33 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
         _disposed = true;
         _activeCloudsRendered = false;
         _shadowMapActive = false;
-        _cloudBufferTexture.TextureRdRid = default;
-        _shadowMapTexture.TextureRdRid = default;
+        if (_cloudBufferTexture is not null)
+        {
+            _cloudBufferTexture.TextureRdRid = default;
+            _cloudBufferTexture = null;
+        }
+        if (_shadowMapTexture is not null)
+        {
+            _shadowMapTexture.TextureRdRid = default;
+            _shadowMapTexture = null;
+        }
+        lock (_stateLock)
+        {
+            _publishedCloudRidForMain = default;
+            _publishedCloudGen++;
+            _publishedShadowRidForMain = default;
+            _publishedShadowGen++;
+        }
         RenderingDevice? rd = _rd;
         if (rd is null)
         {
             return;
         }
 
-        FreeResolutionBuffers(rd);
+        FreeResolutionBuffers(rd, deferPublished: false);
         FreeRid(rd, _publishedShadowTex);
         _publishedShadowTex = default;
+        DrainRetiredTextures(rd, forceAll: true);
         _cachedShadowSet = default;
         _cachedShadowDim = 0;
         foreach (Rid pipe in _compositePipelines.Values)
@@ -545,6 +607,8 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
         {
             return;
         }
+
+        DrainRetiredTextures(rd, forceAll: false);
 
         if (uploadWeather)
         {
@@ -792,8 +856,9 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
 
         rd.ComputeListEnd();
 
-        // Copy freshly reprojected cloud history into the stable single-RID texture bound
-        // to Texture2Drd (never mutates TextureRdRid mid-frame after buffer allocation!).
+        // Copy freshly reprojected cloud history into the stable single-RID texture;
+        // the main thread publishes a fresh Texture2Drd wrapper next frame while the
+        // previous RID stays alive through its deferred retirement grace period.
         if (_publishedCloudTex.IsValid)
         {
             rd.TextureCopy(
@@ -806,6 +871,15 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
                 0,
                 0,
                 0);
+            if (_publishedCloudTex != _lastPublishedCloudRidOnRender)
+            {
+                _lastPublishedCloudRidOnRender = _publishedCloudTex;
+                lock (_stateLock)
+                {
+                    _publishedCloudRidForMain = _publishedCloudTex;
+                    _publishedCloudGen++;
+                }
+            }
             _activeCloudsRendered = true;
         }
 
@@ -1006,8 +1080,10 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
         }
 
         _shadowMapActive = false;
-        _shadowMapTexture.TextureRdRid = default;
-        FreeRid(rd, _publishedShadowTex);
+        if (_publishedShadowTex.IsValid)
+        {
+            _retiredTextures.Add((_publishedShadowTex, _frameIndex + RetiredTextureGraceFrames));
+        }
         _publishedShadowTex = default;
         _cachedShadowDim = dim;
 
@@ -1023,7 +1099,11 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
         Array.Fill(clearBytes, (byte)255);
         rd.TextureUpdate(_publishedShadowTex, 0, clearBytes);
 
-        _shadowMapTexture.TextureRdRid = _publishedShadowTex;
+        lock (_stateLock)
+        {
+            _publishedShadowRidForMain = _publishedShadowTex;
+            _publishedShadowGen++;
+        }
         return true;
     }
 
@@ -1034,7 +1114,7 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
             return false;
         }
 
-        FreeResolutionBuffers(rd);
+        FreeResolutionBuffers(rd, deferPublished: true);
         _cachedFullSize = fullSize;
         _cachedLowSize = lowSize;
 
@@ -1053,15 +1133,13 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
         _histCloudB = Create2DTexture(rd, lowSize.X, lowSize.Y, RenderingDevice.DataFormat.R16G16B16A16Sfloat, rwUsage);
         _histMetaB = Create2DTexture(rd, lowSize.X, lowSize.Y, RenderingDevice.DataFormat.R32G32Sfloat, rwUsage);
         _publishedCloudTex = Create2DTexture(rd, lowSize.X, lowSize.Y, RenderingDevice.DataFormat.R16G16B16A16Sfloat, pubUsage);
-        _cloudBufferTexture.TextureRdRid = _publishedCloudTex;
         _historyWriteIndex = 0;
         return true;
     }
 
-    private void FreeResolutionBuffers(RenderingDevice rd)
+    private void FreeResolutionBuffers(RenderingDevice rd, bool deferPublished)
     {
         _activeCloudsRendered = false;
-        _cloudBufferTexture.TextureRdRid = default;
         _cachedDepthLayer = default;
         _cachedRaySet = default;
         _cachedReprojSetA = default;
@@ -1077,7 +1155,14 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
         FreeRid(rd, _histMetaA);
         FreeRid(rd, _histCloudB);
         FreeRid(rd, _histMetaB);
-        FreeRid(rd, _publishedCloudTex);
+        if (deferPublished && _publishedCloudTex.IsValid)
+        {
+            _retiredTextures.Add((_publishedCloudTex, _frameIndex + RetiredTextureGraceFrames));
+        }
+        else
+        {
+            FreeRid(rd, _publishedCloudTex);
+        }
         _rawCloudTex = default;
         _rawMetaTex = default;
         _histCloudA = default;
@@ -1085,6 +1170,20 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
         _histCloudB = default;
         _histMetaB = default;
         _publishedCloudTex = default;
+        _lastPublishedCloudRidOnRender = default;
+    }
+
+    private void DrainRetiredTextures(RenderingDevice rd, bool forceAll)
+    {
+        for (int i = _retiredTextures.Count - 1; i >= 0; i--)
+        {
+            (Rid rid, int retireFrame) = _retiredTextures[i];
+            if (forceAll || _frameIndex >= retireFrame)
+            {
+                FreeRid(rd, rid);
+                _retiredTextures.RemoveAt(i);
+            }
+        }
     }
 
     private Rid GetOrCreateCompositePipeline(

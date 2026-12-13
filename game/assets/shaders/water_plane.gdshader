@@ -577,8 +577,12 @@ void fragment() {
     if (cloud_vol_enabled > 0.5) {
         vec4 vc = texture(cloud_vol_tex, SCREEN_UV);
         float vc_t = clamp(vc.a, 0.0, 1.0);
-        ALBEDO *= vc_t;
-        EMISSION = EMISSION * vc_t + max(vc.rgb, vec3(0.0));
+        // Physical Beer-Lambert guard against Godot's fallback white texture (1,1,1,1):
+        // full sky transmittance (>= 0.9995) cannot simultaneously carry RGB sum > 2.5.
+        if (!(vc_t >= 0.9995 && (vc.r + vc.g + vc.b) > 2.5)) {
+            ALBEDO *= vc_t;
+            EMISSION = EMISSION * vc_t + max(vc.rgb, vec3(0.0));
+        }
     }
 
     ALPHA = alpha;

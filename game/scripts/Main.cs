@@ -2088,7 +2088,7 @@ public partial class Main : Node3D
         string enemyAircraft = EnemyAircraftFor(playerAircraft);
         _aiDefinition = LoadAircraft(enemyAircraft);
         BuildAircraft();
-        _combat = new CombatVisual();
+        _combat = new CombatVisual { RenderOrigin = _renderOrigin };
         _combat.Build();
         _combat.SetSurfaceQueries(IsImpactOverWater, ImpactGroundHeightAt);
         _worldRoot.AddChild(_combat);
@@ -6881,6 +6881,8 @@ public partial class Main : Node3D
         }
         (_obstacles as IDisposable)?.Dispose();
         _headTrackingReceiver.Dispose();
+        _terrain?.SetVolumetricCloudBuffer(null, false);
+        _terrain?.SetVolumetricCloudShadowMap(default, force: true);
         _volumetricClouds?.DisposeGpuResources();
         if (!_mapEditorShowcase)
         {
@@ -7181,6 +7183,7 @@ public partial class Main : Node3D
             _airfields.SetFocus(
                 _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
             _combat.Globe = _renderOrigin.Globe;
+            _combat.RenderOrigin = _renderOrigin;
             _combat.Bind(_sim);
             CompactHeapForFlight();
             GD.Print($"[replay] {_replayData.AircraftId}, " +
@@ -7735,6 +7738,7 @@ public partial class Main : Node3D
         }
 
         _combat.Globe = _renderOrigin.Globe;
+        _combat.RenderOrigin = _renderOrigin;
         _combat.Bind(_sim, fighters);
         BindGunners();
         if (_gunnerTest)

@@ -286,8 +286,16 @@ public static class GameSettings
             return;
         }
 
-        DisplayServer.WindowSetMode(Fullscreen
-            ? DisplayServer.WindowMode.Fullscreen
-            : DisplayServer.WindowMode.Windowed);
+        if (Fullscreen)
+        {
+            DisplayServer.WindowSetMode(DisplayServer.WindowMode.Fullscreen);
+            return;
+        }
+
+        DisplayServer.WindowMode current = DisplayServer.WindowGetMode();
+        if (current is DisplayServer.WindowMode.Fullscreen or DisplayServer.WindowMode.ExclusiveFullscreen)
+        {
+            DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
+        }
     }
 }

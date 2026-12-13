@@ -17,6 +17,8 @@ namespace IronSkies.Game;
 public sealed partial class CombatVisual : Node3D
 {
     internal GlobeRender? Globe { get; set; }
+    internal RenderOrigin? RenderOrigin { get; set; }
+    private long _lastOriginEpoch = -1;
     private NetGlobeEntity[] _netEntities = [];
     private double _netAge;
     private MultiMesh? _netStores;
@@ -30,7 +32,27 @@ public sealed partial class CombatVisual : Node3D
     }
 
     private Vector3 CombatPosition(Vec3 position) =>
-        Globe?.EcefPosition(position) ?? SimBridge.ToGodot(position);
+        Globe?.EcefPosition(position)
+        ?? (RenderOrigin is not null
+            ? SimBridge.ToGodot(position, RenderOrigin)
+            : SimBridge.ToGodot(position));
+
+    private void EnsureRenderSpaceTransform()
+    {
+        if (Globe is not null || RenderOrigin is not null)
+        {
+            TopLevel = true;
+            if (IsInsideTree())
+            {
+                GlobalTransform = Transform3D.Identity;
+            }
+        }
+    }
+
+    public override void _Ready()
+    {
+        EnsureRenderSpaceTransform();
+    }
 
     private sealed class TargetVisual
     {
@@ -385,6 +407,7 @@ public sealed partial class CombatVisual : Node3D
         }
 
         BuildImpactVisuals();
+        EnsureRenderSpaceTransform();
     }
 
     private void BuildImpactVisuals()
@@ -449,11 +472,8 @@ public sealed partial class CombatVisual : Node3D
 
     public void Bind(AircraftSimulator sim, AircraftSimulator[]? others = null)
     {
-        if (Globe is not null)
-        {
-            TopLevel = true;
-            GlobalTransform = Transform3D.Identity;
-        }
+        EnsureRenderSpaceTransform();
+        _lastOriginEpoch = RenderOrigin?.Epoch ?? -1;
         _sims.Clear();
         _sims.Add(sim);
         if (others is not null)
@@ -662,7 +682,7 @@ public sealed partial class CombatVisual : Node3D
 
                     if (_tracerSmoke is not null && sample.SmokeOpacity > 0.04f && projectile.Age > 0.035)
                     {
-                        Vector3 smokeTail = CombatPosition(projectile.Position - projectile.Velocity * System.Math.Min(projectile.Age, 0.085));
+                        Vector3 smokeTail = CombatPosition(projectile.Position - projectile.Velocity * System.Math.Min(projectile.Age, 0.18));
                         AddTracerSmoke(
                             dirNorm,
                             smokeTail,
@@ -688,7 +708,7 @@ public sealed partial class CombatVisual : Node3D
 
                     Vector3 head = CombatPosition(projectile.Position);
                     // Never extend a brand-new tracer streak backward behind the gun muzzle.
-                    double tailSec = System.Math.Min(projectile.Age, style.TailSeconds);
+                    double tailSec = System.Math.Min(projectile.Age, style.TailSeconds * 1.45);
                     if (tailSec < 0.002)
                     {
                         continue;
@@ -721,13 +741,13 @@ public sealed partial class CombatVisual : Node3D
                         ref spitfireCount);
                     if (_tracerSmoke is not null && projectile.Age > 0.035 && projectile.Age < 2.2)
                     {
-                        Vector3 smokeTail = CombatPosition(projectile.Position - projectile.Velocity * System.Math.Min(projectile.Age, 0.085));
+                        Vector3 smokeTail = CombatPosition(projectile.Position - projectile.Velocity * System.Math.Min(projectile.Age, 0.18));
                         AddTracerSmoke(
                             tail,
                             smokeTail,
                             visThickness * 1.9f,
                             (projectile.RoundIndex * 0.53f) % 1.0f,
-                            0.30f,
+                            0.36f,
                             ref smokeCount);
                     }
                     continue;
@@ -1482,10 +1502,13 @@ public sealed partial class CombatVisual : Node3D
 
     private void UpdateTargets()
     {
+        bool refreshOrigin = RenderOrigin is not null && RenderOrigin.Epoch != _lastOriginEpoch;
         foreach (TargetVisual visual in _targets)
         {
-            if (Globe is not null)
-                visual.Node.Position = Globe.EcefPosition(visual.Target.Position);
+            if (Globe is not null || refreshOrigin)
+            {
+                visual.Node.Position = CombatPosition(visual.Target.Position);
+            }
             double fraction = visual.Target.MaxHealth > 0.0
                 ? visual.Target.Health / visual.Target.MaxHealth
                 : 0.0;
@@ -1502,6 +1525,10 @@ public sealed partial class CombatVisual : Node3D
                     (float)(0.18 + 0.25 * fraction),
                     (float)(0.10 + 0.08 * fraction));
             }
+        }
+        if (refreshOrigin && RenderOrigin is not null)
+        {
+            _lastOriginEpoch = RenderOrigin.Epoch;
         }
     }
 }
