@@ -160,6 +160,11 @@ public static class SpitfireCockpitMotionModel
     // disabled outside cockpit view for 0 ms overhead).
     public const double MirrorUpdateIntervalSec = 1.0 / 15.0;
 
+    // Spec 0038: the mirror is re-rendered only while its glass can be on screen. Its bounding
+    // sphere counts as visible up to this angle outside the view frustum, so a head turn that
+    // overshoots the pose used for the test still never shows a stale image.
+    public const double MirrorFrustumMarginDeg = 5.0;
+
     // Pilot-eye life (engine-RPM vibration & G-induced head offset):
     // Strictly zero vibration at engine off (<= 50 RPM) and strictly zero G-offset at 1.0 G.
     public const double EngineOffRpmThreshold = 50.0;
@@ -243,6 +248,39 @@ public static class SpitfireCockpitMotionModel
             return true;
         }
         return false;
+    }
+
+    /// <summary>
+    /// Conservative visibility test of a sphere against a symmetric perspective view frustum
+    /// (spec 0038 rear-view mirror skip). The centre is in camera space (the camera looks down
+    /// -Z); <paramref name="tanHalfWidth"/> and <paramref name="tanHalfHeight"/> are the
+    /// tangents of the horizontal and vertical half field of view (1 / P[0][0] and 1 / P[1][1]
+    /// of the projection), each widened by <paramref name="marginRad"/>. Only the four side
+    /// planes are tested, so a sphere around the eye or straddling the near plane is visible.
+    /// Any non-finite input returns true (render rather than risk a stale image).
+    /// </summary>
+    public static bool IsSphereInPerspectiveView(
+        double centreX, double centreY, double centreZ, double radius,
+        double tanHalfWidth, double tanHalfHeight, double marginRad)
+    {
+        if (!double.IsFinite(centreX) || !double.IsFinite(centreY) || !double.IsFinite(centreZ)
+            || !double.IsFinite(radius) || !double.IsFinite(tanHalfWidth) || !double.IsFinite(tanHalfHeight)
+            || !double.IsFinite(marginRad) || tanHalfWidth <= 0.0 || tanHalfHeight <= 0.0)
+        {
+            return true;
+        }
+
+        const double MaxHalfAngle = Math.PI * 0.5 - 1e-3;
+        double r = Math.Max(0.0, radius);
+        double halfW = Math.Min(Math.Atan(tanHalfWidth) + Math.Max(0.0, marginRad), MaxHalfAngle);
+        double halfH = Math.Min(Math.Atan(tanHalfHeight) + Math.Max(0.0, marginRad), MaxHalfAngle);
+        double sinW = Math.Sin(halfW), cosW = Math.Cos(halfW);
+        double sinH = Math.Sin(halfH), cosH = Math.Cos(halfH);
+        // Signed distance outside each side plane: unit normal (+-cos, sin) in the x-z or y-z plane.
+        return centreX * cosW + centreZ * sinW <= r
+            && -centreX * cosW + centreZ * sinW <= r
+            && centreY * cosH + centreZ * sinH <= r
+            && -centreY * cosH + centreZ * sinH <= r;
     }
 
     /// <summary>

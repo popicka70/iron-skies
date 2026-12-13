@@ -59,6 +59,9 @@ internal sealed class SpitfireCockpit : IHeroCockpit
 
     private bool _mirrorForceImmediate = true;
     private double _mirrorAccumulatorSec;
+    // Bounding sphere of the mirror glass in Root space (spec 0038 off-screen skip).
+    private Vector3 _mirrorGlassCentre;
+    private float _mirrorGlassRadius;
 
     private SpitfireCockpit(
         Node3D root,
@@ -208,7 +211,7 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         parent.AddChild(root);
         GD.Print("[cockpit] Spitfire LF IX 3D panel active");
         (float eyeX, float eyeY, float eyeZ) = SpitfireCockpitMotionModel.GetHeroPilotEyeDatum("spitfire-mk9");
-        return new SpitfireCockpit(
+        var cockpit = new SpitfireCockpit(
             root, moving, horizon,
             hood, hoodFrame,
             controlColumn, spadeGrip,
@@ -224,6 +227,33 @@ internal sealed class SpitfireCockpit : IHeroCockpit
                 new Vector3(eyeX, eyeY, eyeZ),
                 updatePassiveLightColor: false),
             canopyGlassList.ToArray());
+        if (mirrorPane is not null && mirrorViewport is not null)
+        {
+            (cockpit._mirrorGlassCentre, cockpit._mirrorGlassRadius) = MirrorGlassBounds(root, mirrorPane);
+            root.AddChild(CockpitMirrorDriver.Create(cockpit));
+        }
+        return cockpit;
+    }
+
+    /// <summary>Bounding sphere of the mirror glass mesh in <paramref name="root"/> space.</summary>
+    private static (Vector3 Centre, float Radius) MirrorGlassBounds(Node3D root, MeshInstance3D pane)
+    {
+        Transform3D paneToRoot = Transform3D.Identity;
+        for (Node? node = pane; node is not null && node != root; node = node.GetParent())
+        {
+            if (node is Node3D node3D)
+            {
+                paneToRoot = node3D.Transform * paneToRoot;
+            }
+        }
+        Aabb box = pane.GetAabb();
+        Vector3 centre = paneToRoot * box.GetCenter();
+        float radius = 0.0f;
+        for (int i = 0; i < 8; i++)
+        {
+            radius = Mathf.Max(radius, (paneToRoot * box.GetEndpoint(i)).DistanceTo(centre));
+        }
+        return (centre, radius);
     }
 
     private static (SubViewport? Viewport, Camera3D? Camera, MeshInstance3D? Pane) BindRearViewMirror(Node3D root)
@@ -1339,20 +1369,53 @@ internal sealed class SpitfireCockpit : IHeroCockpit
                 SpitfireCockpitMotionModel.ComputeFlapLeverDeg(sim.FlapPosition), 0.0f, 0.0f);
         }
 
-        // Live aft-facing rear-view mirror (15 Hz while active in cockpit view, off outside).
-        if (_mirrorViewport is not null && _mirrorCamera is not null && !MirrorDisabledForDiagnostics)
+        // The live rear-view mirror is scheduled by CockpitMirrorDriver.StepMirror at the end of
+        // the idle pass, once the camera pose for this frame is final.
+    }
+
+    /// <summary>
+    /// Live aft-facing rear-view mirror: re-rendered at 15 Hz while the cockpit is active and
+    /// the mirror glass can be on screen, never while it is off screen (spec 0038: a hidden
+    /// mirror cost a 15 Hz frame spike looking sideways), and on the first frame it comes back
+    /// into view so it never shows a stale image. Called by <see cref="CockpitMirrorDriver"/>.
+    /// </summary>
+    internal void StepMirror(double delta)
+    {
+        if (_mirrorViewport is null || _mirrorCamera is null || MirrorDisabledForDiagnostics)
         {
-            if (SpitfireCockpitMotionModel.ShouldUpdateMirror(
-                ref _mirrorAccumulatorSec, delta,
-                SpitfireCockpitMotionModel.MirrorUpdateIntervalSec,
-                _cockpitActive && Root.Visible,
-                ref _mirrorForceImmediate))
-            {
-                _mirrorCamera.GlobalTransform = Root.GlobalTransform * MirrorCameraLocalTransform;
-                _mirrorViewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
-                World.PacingTrace.CountSubViewportRender();
-            }
+            return;
         }
+
+        bool visible = _cockpitActive && Root.Visible && Root.IsVisibleInTree() && IsMirrorGlassInView();
+        if (!visible)
+        {
+            _mirrorForceImmediate = true;
+        }
+        if (SpitfireCockpitMotionModel.ShouldUpdateMirror(
+            ref _mirrorAccumulatorSec, delta,
+            SpitfireCockpitMotionModel.MirrorUpdateIntervalSec,
+            visible,
+            ref _mirrorForceImmediate))
+        {
+            _mirrorCamera.GlobalTransform = Root.GlobalTransform * MirrorCameraLocalTransform;
+            _mirrorViewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
+            World.PacingTrace.CountSubViewportRender();
+        }
+    }
+
+    private bool IsMirrorGlassInView()
+    {
+        if (Root.GetViewport()?.GetCamera3D() is not Camera3D camera || _mirrorGlassRadius <= 0.0f)
+        {
+            return true;
+        }
+
+        Vector3 centre = camera.GlobalTransform.AffineInverse() * (Root.GlobalTransform * _mirrorGlassCentre);
+        Projection projection = camera.GetCameraProjection();
+        return SpitfireCockpitMotionModel.IsSphereInPerspectiveView(
+            centre.X, centre.Y, centre.Z, _mirrorGlassRadius,
+            1.0 / projection.X.X, 1.0 / projection.Y.Y,
+            SpitfireCockpitMotionModel.MirrorFrustumMarginDeg * Math.PI / 180.0);
     }
 
     private void SetAngle(string name, float clockwiseDegrees) =>

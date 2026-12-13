@@ -249,6 +249,61 @@ public class SpitfireCockpitMotionTests
     }
 
     [Fact]
+    public void MirrorFrustum_VisibleAheadHiddenLookingSidewaysOrAft()
+    {
+        // 75 deg vertical FOV on a 16:9 view: tan(37.5 deg) = 0.767, horizontal 0.767 * 1.78.
+        const double tanV = 0.7673;
+        const double tanH = tanV * 3608.0 / 2030.0;
+        double margin = SpitfireCockpitMotionModel.MirrorFrustumMarginDeg * System.Math.PI / 180.0;
+        const double r = 0.12;
+
+        // Mirror 0.6 m ahead and 0.25 m up of the eye, camera looking forward: visible.
+        Assert.True(SpitfireCockpitMotionModel.IsSphereInPerspectiveView(0.0, 0.25, -0.6, r, tanH, tanV, margin));
+        // Head turned 90 deg right: the mirror is at the camera's left (-X), level with the eye.
+        Assert.False(SpitfireCockpitMotionModel.IsSphereInPerspectiveView(-0.6, 0.25, 0.0, r, tanH, tanV, margin));
+        // Head turned 90 deg left.
+        Assert.False(SpitfireCockpitMotionModel.IsSphereInPerspectiveView(0.6, 0.25, 0.0, r, tanH, tanV, margin));
+        // Looking aft over the shoulder: behind the camera.
+        Assert.False(SpitfireCockpitMotionModel.IsSphereInPerspectiveView(0.0, 0.25, 0.6, r, tanH, tanV, margin));
+        // Looking steeply down at the floor: the mirror is above the top edge.
+        Assert.False(SpitfireCockpitMotionModel.IsSphereInPerspectiveView(0.0, 0.65, 0.05, r, tanH, tanV, margin));
+    }
+
+    [Fact]
+    public void MirrorFrustum_SphereJustOutsideTheEdgeCountsAsVisibleWithinTheMargin()
+    {
+        const double tan45 = 1.0;
+        const double depth = 1.0;
+        double margin = 5.0 * System.Math.PI / 180.0;
+        // Centre 3 deg outside the right edge (48 deg off axis), point-sized: inside the 5 deg margin.
+        double x3 = depth * System.Math.Tan(48.0 * System.Math.PI / 180.0);
+        Assert.True(SpitfireCockpitMotionModel.IsSphereInPerspectiveView(x3, 0.0, -depth, 0.0, tan45, tan45, margin));
+        // 8 deg outside: hidden without a radius, visible once the sphere reaches back inside.
+        double x8 = depth * System.Math.Tan(53.0 * System.Math.PI / 180.0);
+        Assert.False(SpitfireCockpitMotionModel.IsSphereInPerspectiveView(x8, 0.0, -depth, 0.0, tan45, tan45, margin));
+        Assert.True(SpitfireCockpitMotionModel.IsSphereInPerspectiveView(x8, 0.0, -depth, 0.2, tan45, tan45, margin));
+        // A sphere around the eye is always visible; invalid input fails visible.
+        Assert.True(SpitfireCockpitMotionModel.IsSphereInPerspectiveView(0.0, 0.0, 0.05, 0.1, tan45, tan45, 0.0));
+        Assert.True(SpitfireCockpitMotionModel.IsSphereInPerspectiveView(double.NaN, 0.0, 1.0, 0.1, tan45, tan45, margin));
+        Assert.True(SpitfireCockpitMotionModel.IsSphereInPerspectiveView(0.0, 0.0, 1.0, 0.1, double.PositiveInfinity, tan45, margin));
+    }
+
+    [Fact]
+    public void MirrorScheduler_RefreshesOnTheFrameTheMirrorReturnsIntoView()
+    {
+        // StepMirror re-arms the immediate refresh whenever the mirror is hidden, so the first
+        // visible frame after a head turn renders at once instead of waiting for the 15 Hz slot.
+        double acc = 0.0;
+        bool force = true;
+        double interval = SpitfireCockpitMotionModel.MirrorUpdateIntervalSec;
+        Assert.True(SpitfireCockpitMotionModel.ShouldUpdateMirror(ref acc, 0.01, interval, true, ref force));
+        Assert.False(SpitfireCockpitMotionModel.ShouldUpdateMirror(ref acc, 0.01, interval, true, ref force));
+        force = true; // hidden for a frame
+        Assert.False(SpitfireCockpitMotionModel.ShouldUpdateMirror(ref acc, 0.01, interval, false, ref force));
+        Assert.True(SpitfireCockpitMotionModel.ShouldUpdateMirror(ref acc, 0.01, interval, true, ref force));
+    }
+
+    [Fact]
     public void PilotLife_ZeroWhenDisabledOrEngineOffAt1G()
     {
         var state = default(SpitfireCockpitMotionModel.PilotLifeState);
