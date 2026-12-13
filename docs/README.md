@@ -52,6 +52,7 @@ Documentation is organized into four layers (`L0 -> L3`) by abstraction depth an
 | [`ui.md`](ui.md) | Screen graph and Back/Escape navigation targets. |
 | [`assets-and-licensing.md`](assets-and-licensing.md) | Asset/data licences and attribution. |
 | [`art/aircraft-references.md`](art/aircraft-references.md) | Aircraft reference provenance and in-engine snapshot review. |
+| [`media/youtube/CHANNEL-KIT.md`](media/youtube/CHANNEL-KIT.md) | YouTube channel branding kit, copy, playlists, 4K capture & OAuth2 upload workflow. |
 | [`research/README.md`](research/README.md) | Index of deep research studies (photoreal cockpits, stability, optics, clouds, destruction, head tracking). |
 
 ## Repeatable agent skills
