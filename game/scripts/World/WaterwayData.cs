@@ -91,6 +91,31 @@ internal sealed class WaterwayData
                 }
             }
         }
+
+        internal bool ContainsPoint(double east, double north)
+        {
+            if (east < 0.0 || east >= TileSize || north < 0.0 || north >= TileSize)
+                return false;
+            List<int>? list = _bins[Bin(north) * BinsPerSide + Bin(east)];
+            if (list is null)
+                return false;
+            foreach (int i in list)
+            {
+                Vector3 a = Vertices[Indices[i]], b = Vertices[Indices[i + 1]],
+                    c = Vertices[Indices[i + 2]];
+                double dx = east - a.X, dn = north + a.Z;
+                double bx = b.X - a.X, bn = a.Z - b.Z;
+                double cx = c.X - a.X, cn = a.Z - c.Z;
+                double determinant = bx * cn - bn * cx;
+                if (determinant <= 0)
+                    continue;
+                double u = (dx * cn - dn * cx) / determinant;
+                double v = (bx * dn - bn * dx) / determinant;
+                if (u >= 0 && v >= 0 && u + v <= 1)
+                    return true;
+            }
+            return false;
+        }
     }
 
     private readonly Dictionary<Vector2I, string> _paths = new();
@@ -256,6 +281,15 @@ internal sealed class WaterwayData
 
     internal double SurfaceAt(double east, double north) =>
         SurfaceAt(east, north, 0, out _);
+
+    internal bool IsWater(double east, double north)
+    {
+        if (Airfield.IsInClearZone(east, north, 40))
+            return false;
+        Vector2I key = Key(east, north);
+        double x = east - key.X * (double)TileSize, y = north - key.Y * (double)TileSize;
+        return Get(key)?.ContainsPoint(x, y) ?? false;
+    }
 
     internal double SurfaceAt(double east, double north, double shoulder, out double distance)
     {

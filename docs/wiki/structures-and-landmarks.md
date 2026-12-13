@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-12
+updated: 2026-12-13
 covers:
   - "tools/mapgen/**"
   - "theatres/**"
@@ -35,6 +35,7 @@ Compact L2 operational guide for continental OSM structures (`0009`/`0010`) and 
 - **Regional authenticity & polish:** Owner explicitly prioritizes iconic European/North African landmarks matching real architecture (e.g., Prague Castle, Slovakian landmarks, Egyptian pyramids rendered as stepped/true pyramids rather than generic box buildings).
 - **Use capable spatial models for flagship landmarks:** Assign flagship landmark geometry/proportion passes to Claude or `grog3d` multi-angle evaluation when available; verify every landmark visually against cropped reference images before merging.
 - **Destruction parity (spec 0022):** Buildings stream cleanly in 2 km cells / 8 km L2 blocks with CW `cull_back` winding and integrate with `StructureObstacleField` and `DestructionNetProtocol`.
+- **No riverborne OSM buildings (`StructureStreamer.cs`, `WaterwayData.cs`, `era/england.toml`):** `StructureStreamer.Decode()` skips generic instanced/baked buildings whose centre lies inside an installed `WaterwayData` (`WS01`) polygon (`WaterwayData.Tile.ContainsPoint`), while `england.toml` adds pre-`[keep]` `[drop]` tags for ships/houseboats/floating piers (`building=ship|houseboat|bridge`, `man_made=pier`, `floating=yes`), keeping authored landmarks and bridge decks intact.
 
 ## Key Entry Points
 
