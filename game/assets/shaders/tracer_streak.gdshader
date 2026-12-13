@@ -9,32 +9,39 @@ uniform float night_boost = 1.0;
 
 varying vec4 v_color;
 varying vec4 v_custom;
+varying float v_foreshorten;
 
 void vertex() {
 	v_color = COLOR;
 	v_custom = INSTANCE_CUSTOM;
 	vec4 mv_pos = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	float dist = max(1.0, -mv_pos.z);
-	// True view-space perpendicular ribbon floor (~2.5+ px at 200-1000 m in daylight).
-	float px_expand = clamp(dist * 0.0030, 0.0, 0.48);
+	// Screen-space minimum width + end-on axial capsule floor for cockpit daylight visibility.
+	float px_expand = clamp(dist * 0.0038, 0.04, 1.15);
 	vec3 seg_dir = normalize(mat3(MODELVIEW_MATRIX) * vec3(0.0, 0.0, 1.0));
 	vec3 view_dir = normalize(-mv_pos.xyz);
-	vec3 side = cross(seg_dir, view_dir);
-	float side_len = length(side);
-	vec3 expand_dir = side_len > 1e-4 ? (side / side_len) : vec3(1.0, 0.0, 0.0);
-	mv_pos.xyz += expand_dir * ((UV.y - 0.5) * 2.0 * px_expand);
+	vec3 seg_screen = seg_dir - view_dir * dot(seg_dir, view_dir);
+	float foreshorten = length(seg_screen);
+	v_foreshorten = foreshorten;
+	vec3 along_dir = foreshorten > 1e-4 ? (seg_screen / foreshorten) : vec3(0.0, 1.0, 0.0);
+	vec3 right_dir = normalize(cross(along_dir, view_dir));
+	float axial_pad = px_expand * mix(2.10, 0.35, smoothstep(0.0, 0.35, foreshorten));
+	mv_pos.xyz += along_dir * ((UV.x - 0.5) * 2.0 * axial_pad);
+	mv_pos.xyz += right_dir * ((UV.y - 0.5) * 2.0 * px_expand);
 	VERTEX = mv_pos.xyz;
 }
 
 void fragment() {
 	float along = UV.x;
 	float across = abs(UV.y - 0.5) * 2.0;
+	float end_on = 1.0 - smoothstep(0.0, 0.25, v_foreshorten);
 
 	float half_w = mix(1.0, 0.28, along);
 	float radial = smoothstep(half_w, 0.0, across);
 	float core = smoothstep(half_w * 0.48, 0.0, across) * smoothstep(0.82, 0.0, along);
 
-	float tail_fade = smoothstep(1.0, 0.02, along) * smoothstep(0.0, 0.015, along);
+	float tail_fade = smoothstep(1.0, mix(0.02, 0.12, end_on), along)
+		* smoothstep(0.0, mix(0.015, 0.12, end_on), along);
 	float spark = 0.90 + 0.10 * sin(along * 24.0 + v_custom.b * 6.2831853 + v_custom.g * 70.0);
 
 	float alpha = clamp(pow(radial, 0.72) * tail_fade * spark * v_color.a, 0.0, 0.98);

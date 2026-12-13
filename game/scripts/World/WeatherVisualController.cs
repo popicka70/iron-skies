@@ -206,6 +206,7 @@ internal sealed class WeatherVisualController
                     _environment,
                     camera,
                     currentPreset);
+                _volumetricClouds.SyncPublishedTexturesOnMainThread();
                 _terrain.SetVolumetricCloudBuffer(
                     _volumetricClouds.CloudBufferTexture,
                     _volumetricClouds.IsRenderingActiveClouds);
@@ -444,6 +445,7 @@ internal sealed class WeatherVisualController
                 camera,
                 currentPreset,
                 forceReset: force);
+            _volumetricClouds.SyncPublishedTexturesOnMainThread();
             _terrain.SetVolumetricCloudBuffer(
                 _volumetricClouds.CloudBufferTexture,
                 _volumetricClouds.IsRenderingActiveClouds);
