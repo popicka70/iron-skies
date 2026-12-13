@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-12
+updated: 2026-12-13
 covers:
   - "game/assets/shaders/**"
   - "game/scripts/World/Structure*.cs"
@@ -20,6 +20,7 @@ related_specs:
   - "0031"
   - "0032"
   - "0033"
+  - "0037"
 ---
 
 # Rendering, Frame Pacing & London High Budgets
@@ -40,6 +41,7 @@ Streaming, GPU Early-Z, shader material consolidation, and GC-elimination rules 
 - **London/Prague sideways-look stutter diagnosis (specs 0029–0033):** Flying low over Prague/London looking 90° sideways initially produced severe periodic frame stalls and >14 ms GPU times caused by synchronous GLB landmark instantiation, main-thread `StructureObstacleField` prewarm at 2 km cells, LOH `61 MB` `ForestStreamer` gzip/raster allocations, un-culled building draw counts, and `High` SDFGI / oversize 5 km shadow cascades.
 - **Carpathians 4K landscape stutter fixes:** Heavily forested Carpathian tiles contain single polygons with up to 60.5k vertices, and 4K storm flights hit volumetric cloud scaling + per-frame `RDUniform`/`RDFramebufferPass` GC pressure plus 122 MB synchronous mountain patch reads, ~8–10M Gen2 structure-catalog heap objects (`28–38 ms` Gen1 pauses), daytime sky cubemap re-bakes, and `4.01 ms` 4K SSAO+MSAA 2× overhead. Fixed across Rounds 1–3 via lazy `short` `PolygonEdgeIndex`, background `ForestStreamer` Near/Mid workers + paced `MultiMesh.Buffer` uploads + `DecodePool` + reused canopy `Image`, `CompactStructureCatalog`, `TiledDetailTerrain` sample pooling + zero-copy stream reads, weather/sky dirty-checking, cloud composite clear discard + shadow dispatch throttle, ground-detail/rock shader pruning, post-spawn `Main.CompactHeapForFlight()` + `SustainedLowLatency`, and 4K UHD `High` resolution-aware FXAA/SSAO/`SoftMedium` (`carpathians-west` 30 s 4K `High` sideways `08-rhine-elba-thunderstorms`: `12.19 ms / 82.0 fps` -> **`6.29 ms / 159.0 fps`**, `p50=6.30 ms`, `p99=7.13 ms`, `max_ms=11.61 ms`, **`0` GCs / `0.00 ms` GC pause**).
 - **Sideways-look benchmark discipline:** Always benchmark London and high-relief theatres on `High` (`1600x900` and `3840x2160`) in BOTH Chase Forward AND **Cockpit Sideways `90°` looking at the landscape** (`--look-yaw -1.5708 --look-pitch -0.18` radians, NOT degrees and never angled up at empty sky!) over 15–60 s runs, measuring `render-gpu p50`, `frame p99`, draw calls, stalls, and GC pauses. `--benchmark` automatically locks camera look against live HOTAS/OpenTrack/mouse input; capture and inspect a verification screenshot whenever setting up new benchmark routes to confirm landscape framing.
+- **Temporal AA is not a free upgrade (spec 0037):** Godot TAA halves image detail in motion (`sharp 0.45–0.63` vs supersampled reference) and FSR2 native, while the best image at `1600×900` for MSAA 2× cost, loses its history for `~100 ms` on every 16 km `RenderOrigin` rebase and costs `+45 %` GPU at 4K. Compare AA techniques only with `tools/aa_experiment.sh` (fixed-timestep `--frame-dump`, identical camera paths, A/A noise `0.000`) scored by `tools/aa_experiment_metrics.py`, never by eye on separate real-time runs.
 - **CPU-side constant pre-linearization:** Pre-linearizing structure palette/material colours on CPU eliminated repeated pow/sRGB work inside hot fragment shaders (`structure_common.gdshaderinc`).
 
 ## Key Entry Points
