@@ -501,6 +501,8 @@ public sealed partial class StructureStreamer : Node3D
         public List<Color> Colors { get; init; } = new();
         public NetMesh Roads { get; init; } = new();
         public NetMesh Bridges { get; init; } = new();
+        public bool[]? RecordInWater { get; init; }
+        public bool[]? MeshInWater { get; init; }
         public RoadsideBlockData? RoadsideBlock { get; init; }
         public RoadsideExclusionIndex? RoadsideCell { get; init; }
         public NetworkPolishPlan? Polish { get; init; }
@@ -699,6 +701,7 @@ public sealed partial class StructureStreamer : Node3D
     private readonly Dictionary<string, PaletteSet> _palettes = new(StringComparer.Ordinal);
     private Thread? _worker;
     private ITerrainSource _map = null!;
+    private WaterwayData? _waterways;
     private double _cellSize;
     private double _blockSize;
     private ArrayMesh[] _kit = Array.Empty<ArrayMesh>();
@@ -981,6 +984,7 @@ public sealed partial class StructureStreamer : Node3D
     public bool Build(ITerrainSource map)
     {
         _map = map;
+        _waterways = (map as CarvedTerrain)?.Waterways;
         List<Bundle> bundles = OrderBundles(DiscoverBundles());
         // Hand the ordered directories to the obstacle bootstrap that runs next, so it does
         // not parse every region manifest a second time (~0.1-0.5 s per region).
@@ -3817,9 +3821,68 @@ public sealed partial class StructureStreamer : Node3D
             }
 
             double size = request.Kind == Kind.Cell ? _cellSize : _blockSize;
+            double originEast = request.X * size;
+            double originNorth = request.Y * size;
+            bool[]? recordInWater = null;
+            bool[]? meshInWater = null;
+            if (_waterways is { } waterways)
+            {
+                Vector2I tileKey = WaterwayData.Key(originEast, originNorth);
+                WaterwayData.Tile? waterTile = waterways.Get(tileKey);
+                double tileOriginE = tileKey.X * (double)WaterwayData.TileSize;
+                double tileOriginN = tileKey.Y * (double)WaterwayData.TileSize;
+
+                bool PointInWater(double worldE, double worldN)
+                {
+                    if (Airfield.IsInClearZone(worldE, worldN, 40.0))
+                    {
+                        return false;
+                    }
+                    double lx = worldE - tileOriginE;
+                    double ly = worldN - tileOriginN;
+                    if (lx >= 0.0 && lx < WaterwayData.TileSize
+                        && ly >= 0.0 && ly < WaterwayData.TileSize)
+                    {
+                        return waterTile is not null && waterTile.ContainsPoint(lx, ly);
+                    }
+                    return waterways.IsWater(worldE, worldN);
+                }
+
+                for (int i = 0; i < data.Records.Length; i++)
+                {
+                    ref readonly StructureCell.Record rec = ref data.Records[i];
+                    if (PointInWater(originEast + rec.East, originNorth + rec.North))
+                    {
+                        recordInWater ??= new bool[data.Records.Length];
+                        recordInWater[i] = true;
+                    }
+                }
+
+                for (int i = 0; i < data.Meshes.Length; i++)
+                {
+                    StructureCell.Mesh mesh = data.Meshes[i];
+                    int points = mesh.Points.Length / 2;
+                    int outer = mesh.RingSizes.Length > 0 ? Math.Min(mesh.RingSizes[0], points) : points;
+                    if (outer >= 3)
+                    {
+                        double sumE = 0.0, sumN = 0.0;
+                        for (int p = 0; p < outer; p++)
+                        {
+                            sumE += mesh.Points[p * 2];
+                            sumN += mesh.Points[p * 2 + 1];
+                        }
+                        if (PointInWater(originEast + sumE / outer, originNorth + sumN / outer))
+                        {
+                            meshInWater ??= new bool[data.Meshes.Length];
+                            meshInWater[i] = true;
+                        }
+                    }
+                }
+            }
+
             var polish = new NetworkPolishPlan();
             t_polishWorkspace ??= new NetworkPolishWorkspace();
-            NetworkPolishPlanner.Plan(data, request.X * size, request.Y * size, polish, t_polishWorkspace);
+            NetworkPolishPlanner.Plan(data, originEast, originNorth, polish, t_polishWorkspace);
             (int roadVerts, int bridgeVerts) = NetworkCapacity(data, polish);
             RoadsideBlockData? roadsideBlock = request.Kind == Kind.Block
                 ? RoadsideAvenuePlanner.PlanBlock(
@@ -3844,6 +3907,8 @@ public sealed partial class StructureStreamer : Node3D
                 Colors = colors,
                 Roads = roads,
                 Bridges = bridges,
+                RecordInWater = recordInWater,
+                MeshInWater = meshInWater,
                 RoadsideBlock = roadsideBlock,
                 RoadsideCell = roadsideCell,
                 Polish = polish,
@@ -4037,8 +4102,9 @@ public sealed partial class StructureStreamer : Node3D
 
         while (job.RecordIndex < data.Records.Length)
         {
+            bool inWater = job.Decoded.RecordInWater is { } rw && rw[job.RecordIndex];
             AddInstance(job, data.Records[job.RecordIndex], originEast, originNorth,
-                centreEast, centreNorth);
+                centreEast, centreNorth, inWater);
             job.RecordIndex++;
             // Check after every 8 records: a single record is cheap, but a cold
             // first batch must not overrun the budget by a 32-record chunk.
@@ -4050,8 +4116,9 @@ public sealed partial class StructureStreamer : Node3D
 
         while (job.MeshIndex < data.Meshes.Length)
         {
+            bool meshInWater = job.Decoded.MeshInWater is { } mw && mw[job.MeshIndex];
             AddBakedMesh(job, data.Meshes[job.MeshIndex], request.Kind, originEast,
-                originNorth, centreEast, centreNorth);
+                originNorth, centreEast, centreNorth, meshInWater);
             job.MeshIndex++;
             if (Elapsed(start) >= budgetMilliseconds)
             {
@@ -4216,7 +4283,7 @@ public sealed partial class StructureStreamer : Node3D
     }
 
     private void AddInstance(Job job, StructureCell.Record record, double originEast,
-        double originNorth, double centreEast, double centreNorth)
+        double originNorth, double centreEast, double centreNorth, bool inWater = false)
     {
         int roof = (int)record.Roof;
         int slot = job.Filled[roof];
@@ -4234,7 +4301,7 @@ public sealed partial class StructureStreamer : Node3D
                 ? ResidentRecordRef.FlagChurchTower
                 : (byte)0;
             bool skipped = Airfield.IsInClearZone(east, north, AirfieldMargin)
-                || Precincts.Contains(east, north);
+                || Precincts.Contains(east, north) || inWater;
             if (skipped)
             {
                 recFlags |= ResidentRecordRef.FlagSkipped;
@@ -4249,7 +4316,8 @@ public sealed partial class StructureStreamer : Node3D
                 return;
             }
         }
-        else if (Airfield.IsInClearZone(east, north, AirfieldMargin) || Precincts.Contains(east, north))
+        else if (Airfield.IsInClearZone(east, north, AirfieldMargin)
+            || Precincts.Contains(east, north) || inWater)
         {
             // Zero-scale instance: keeps buffer layout simple, draws nothing.
             Array.Clear(buffer, slot * FloatsPerInstance, FloatsPerInstance);
@@ -4341,8 +4409,12 @@ public sealed partial class StructureStreamer : Node3D
     }
 
     private void AddBakedMesh(Job job, StructureCell.Mesh mesh, Kind kind, double originEast,
-        double originNorth, double centreEast, double centreNorth)
+        double originNorth, double centreEast, double centreNorth, bool inWater = false)
     {
+        if (inWater)
+        {
+            return;
+        }
         int points = mesh.Points.Length / 2;
         if (points < 3 || mesh.Triangles.Length < 3)
         {

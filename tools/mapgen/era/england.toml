@@ -25,6 +25,12 @@ max_start_date = 1944        # start_date / building:start_date ≤ this year
 
 [drop]
 min_start_date = 1945        # start_date > 1944 → dropped
+# Drop waterborne vessels and floating river piers mapped as OSM buildings
+# (e.g. HMS Belfast, Thames houseboats, modern floating pier pontoons).
+building = ["ship", "boat", "houseboat", "floating_home", "pontoon", "bridge"]
+historic = ["ship", "boat", "wreck"]
+man_made = ["ship", "pier"]
+floating = true
 # Building types that are modern when larger than area_m2.
 large_modern = [
   { building = "retail", area_m2 = 400 },

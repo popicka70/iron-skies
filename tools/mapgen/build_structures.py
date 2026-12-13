@@ -1074,6 +1074,11 @@ def tag_drop_reason(fp: Footprint, era: dict) -> str | None:
     civ_drop = drop.get("historic_civilization")
     if civ_drop and tags.get("historic:civilization") in civ_drop:
         return f"drop_civ:{tags['historic:civilization']}"
+    man_made_drop = drop.get("man_made")
+    if man_made_drop and tags.get("man_made") in man_made_drop:
+        return f"drop_man_made:{tags['man_made']}"
+    if drop.get("floating") and tags.get("floating") == "yes":
+        return "drop_floating"
     return None
 
 
