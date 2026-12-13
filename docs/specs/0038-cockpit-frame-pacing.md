@@ -106,11 +106,11 @@ Sub-tasks are lanes. Each lane works in its own worktree branched from `feature/
 | --- | --- | --- | --- | --- |
 | **P0** `0038-p0-harness` | Pacing harness: per-frame trace (`--pacing-trace`), `tools/pacing_bench.sh` scenario matrix, `tools/pacing_report.py` metrics incl. motion-judder and spike periodicity; VSync-on runs; synthetic OpenTrack feed; baseline table | Opus | — | [x] |
 | **L1** `0038-l1-interpolation` | Render-pose interpolation between physics ticks (SP and MP local aircraft, camera, cockpit) | Opus | P0 | [ ] |
-| **L2** `0038-l2-cockpit-spikes` | Identify and remove the periodic Spitfire-cockpit spikes (mirror + the unidentified `~3.3 ms`), check the other hero cockpits | Opus | P0 | [ ] |
+| **L2** `0038-l2-cockpit-spikes` | Remove the 15 Hz rear-view-mirror spike (no re-render while off screen, cheap pass when visible), move `SpitfireSoundscapeSynth` off the frame, check the other hero cockpits | Opus | P0 | [ ] |
 | **L3** `0038-l3-gpu-budget` | Attribute `Ultra`/`High` GPU cost at 4K per feature; propose and implement a 4K rule for `Ultra` and storm-weather savings with measured image impact | Sonnet | P0 | [ ] |
-| **L4** `0038-l4-pacing-settings` | VSync mode and frame-rate cap settings (launcher + in-game, five locales), sensible default for high-refresh displays | Sonnet | P0 | [ ] |
+| **L4** `0038-l4-pacing-settings` | VSync mode and frame-rate cap settings (launcher + in-game, five locales); measure caps at refresh divisors and fullscreen/VRR; recommended default for high-refresh displays | Sonnet | P0 | [ ] |
 | **L5** `0038-l5-render-thread` | A/B Godot's separate rendering thread; adopt only if clean | Sonnet | P0 | [ ] |
-| **L6** `0038-l6-gc` | Per-frame allocation audit in the cockpit path, Gen0 budget A/B | Sonnet | P0 | [ ] |
+| **L6** `0038-l6-gc` | Allocation audit over cities (`2.28 MB/s` over London), Gen0 budget A/B, the `55–60 ms` OSM focus stall | Sonnet | P0 | [ ] |
 | **L7** `0038-l7-head-tracking` | Measure view judder with a synthetic 30/60/120 Hz OpenTrack feed; fix filtering if it shows | Sonnet | P0 | [ ] |
 | **INT** | Orchestrator: merge lanes, re-run the full matrix, full gate, report | Fable | all | [ ] |
 
@@ -120,9 +120,9 @@ Step 0 (done): first-pass baseline, `--no-cockpit-mirror` diagnostic, this spec.
 
 Measured with `tools/pacing_bench.sh` on the merged integration branch, owner's configuration:
 
-- **Spikes:** frame p95 − p50 ≤ `1.0 ms` with VSync off in every scenario (today `3.3–5.7 ms`).
-- **Motion:** RMS difference between sim time advanced and real frame interval ≤ `0.3 ms` (today up to one `4.17 ms` tick).
-- **Budget:** each scenario either holds a stable frame interval with VSync on (≥ `99 %` of frames within ±1 refresh of the median) or the report names the setting that restores it.
+- **Spikes:** with VSync off, frame p95 − p50 in the Spitfire cockpit within `0.15 ms` of the mirror-less control (`--no-cockpit-mirror`, `1.05–1.2 ms`) in every scenario, and no periodic spike train (today `2.8–4.4 ms` at 15.0 Hz). *Amended after P0:* the original `≤ 1.0 ms` is below what any view reaches on this machine (P-47 and chase `1.0–1.1 ms`: tick-count variation, streaming, GC and a 1 Hz frame from outside the game).
+- **Motion:** judder RMS (`shown_ms` − `frame_ms`) ≤ `0.3 ms` (today `1.3–3.0 ms`).
+- **Budget:** *amended after P0* — VSync on is only a rate cap in the owner's windowed session, so the CPU-side "±1 refresh" share cannot fail. Criterion: in the modelled on-screen cadence each scenario shows ≥ `95 %` of frames for the same number of refreshes, or the report names the setting that restores it (cap at a refresh divisor, fullscreen with variable refresh, or a lower preset).
 - `tools/run_gates.sh` full gate green; takeoff goldens and replay hashes unchanged.
 
 ## Risks and decisions
@@ -134,11 +134,12 @@ Measured with `tools/pacing_bench.sh` on the merged integration branch, owner's 
 
 ## Remaining work
 
-1. Review P0 and merge it into `feature/0038-frame-pacing`. Decide whether the "Budget" acceptance number should use the modelled on-screen cadence instead of CPU-side intervals (see VSync on).
-2. Launch L1–L4, then L5–L7 as lanes finish; review each (re-measure, read diff, gates).
+1. L1–L4 running (wave 1); then L5–L7 as lanes finish; review each (re-measure, read diff, gates).
+2. Owner check, cannot be measured from the game: whether the monitor switches to variable refresh in fullscreen (`Vrr: Automatic` applies to fullscreen windows only; the owner plays windowed), and whether closing the desktop system monitor removes the 1 Hz `+4 ms` frame.
 3. INT: merged matrix, full gate, results table here, wiki delta in `rendering-and-performance.md`.
 
 ## Changelog
 
 - 2026-12-13 — `feature/0038-frame-pacing` — Spec opened with the owner-configuration baseline and the `--no-cockpit-mirror` diagnostic.
 - 2026-12-13 — `feature/0038-frame-pacing` — P0: `--pacing-trace`, `tools/pacing_bench.sh`, `tools/pacing_report.py`, `tools/opentrack_feed.py`; full baseline matrix and H2 bisect replace the first-pass table (Sofia had crashed at spawn; the unexplained `~3.3 ms` did not reproduce).
+- 2026-12-13 — `feature/0038-frame-pacing` — P0 reviewed by the orchestrator (three scenarios re-measured); acceptance amended: spike criterion relative to the mirror-less control, budget criterion on the modelled on-screen cadence.
