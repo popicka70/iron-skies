@@ -48,8 +48,8 @@ public sealed class MultiAirfieldPlacementTests
         AirfieldCatalog catalog = AirfieldCatalog.Load(json);
         AirfieldPlacementSpec[] resolved = catalog.ResolveAll();
 
-        Assert.Equal(27, catalog.Specs.Count);
-        Assert.Equal(27, resolved.Length);
+        Assert.True(catalog.Specs.Count >= 950, $"Expected >= 950 airfields, got {catalog.Specs.Count}");
+        Assert.Equal(catalog.Specs.Count, resolved.Length);
 
         var profileCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var profileIds = profiles.Profiles.Select(p => p.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -57,31 +57,35 @@ public sealed class MultiAirfieldPlacementTests
         foreach (AirfieldSpec spec in catalog.Specs)
         {
             Assert.Contains(spec.ProfileId, profileIds);
-            Assert.InRange(spec.Latitude, 25.0, 56.0);
-            Assert.InRange(spec.Longitude, -10.0, 35.0);
+            Assert.InRange(spec.Latitude, 25.0, 72.0);
+            Assert.InRange(spec.Longitude, -50.0, 50.0);
             Assert.InRange(spec.HeadingDeg, 0.0, 359.999);
-            Assert.InRange(spec.LengthMeters, 1200.0, 2500.0);
-            Assert.InRange(spec.WidthMeters, 40.0, 60.0);
+            Assert.InRange(spec.LengthMeters, 600.0, 3200.0);
+            Assert.InRange(spec.WidthMeters, 20.0, 120.0);
             Assert.False(string.IsNullOrWhiteSpace(spec.Source));
             profileCounts[spec.ProfileId] = profileCounts.GetValueOrDefault(spec.ProfileId) + 1;
         }
 
-        Assert.Equal(5, profileCounts.Count);
+        Assert.Equal(12, profileCounts.Count);
         Assert.True(profileCounts["normandy-alg"] >= 4);
         Assert.True(profileCounts["raf-bomber-class-a"] >= 4);
         Assert.True(profileCounts["luftwaffe-fliegerhorst"] >= 4);
         Assert.True(profileCounts["luftwaffe-feldflugplatz"] >= 4);
         Assert.True(profileCounts["desert-alg"] >= 5);
 
-        // Ensure no two airfields overlap or crowd each other (< 10 km separation).
+        // Ensure no two airfields overlap or crowd each other (< 2.5 km general, < 1.5 km within cluster).
         for (int i = 0; i < resolved.Length; i++)
         {
+            string? clI = catalog.Specs[i].ClusterId;
             for (int j = i + 1; j < resolved.Length; j++)
             {
+                bool sameCluster = !string.IsNullOrEmpty(clI)
+                    && string.Equals(clI, catalog.Specs[j].ClusterId, StringComparison.OrdinalIgnoreCase);
+                double minSepM = sameCluster ? 1_500.0 : 2_500.0;
                 double distSq = AirfieldCatalog.DistanceSquaredFlat(
                     in resolved[i], resolved[j].CenterEast, resolved[j].CenterNorth);
-                Assert.True(distSq >= 10_000.0 * 10_000.0,
-                    $"Airfields '{resolved[i].Id}' and '{resolved[j].Id}' are closer than 10 km ({System.Math.Sqrt(distSq):F0} m).");
+                Assert.True(distSq >= minSepM * minSepM,
+                    $"Airfields '{resolved[i].Id}' and '{resolved[j].Id}' are closer than {minSepM:F0} m ({System.Math.Sqrt(distSq):F0} m).");
             }
         }
     }
@@ -169,11 +173,18 @@ public sealed class MultiAirfieldPlacementTests
         AirfieldPlacementSpec[] resolved = catalog.ResolveAll();
         StartLocationEntry[] starts = LoadStartLocations();
 
-        foreach (AirfieldPlacementSpec airfield in resolved)
+        var resolvedById = resolved.ToDictionary(a => a.Id, StringComparer.OrdinalIgnoreCase);
+        int matchedAirfields = 0;
+        foreach (StartLocationEntry entry in starts)
         {
-            StartLocationEntry? entry = StartLocationCatalog.FindById(starts, airfield.Id);
-            Assert.NotNull(entry);
-            Assert.Equal(StartLocationKind.Airfield, entry!.Kind);
+            if (entry.Kind != StartLocationKind.Airfield)
+            {
+                continue;
+            }
+
+            matchedAirfields++;
+            Assert.True(resolvedById.TryGetValue(entry.Id, out AirfieldPlacementSpec airfield),
+                $"Start location '{entry.Id}' missing from airfields.json.");
             Assert.False(entry.Airborne);
             Assert.Equal(0.0, entry.AltitudeMeters);
             Assert.Equal(airfield.TrueHeadingDeg, entry.HeadingDegrees, 3);
@@ -190,6 +201,8 @@ public sealed class MultiAirfieldPlacementTests
             Assert.Equal(AirfieldCatalog.GroundOffset, liftAtSpawn, 6);
             Assert.True(AirfieldCatalog.IsInAnyClearZone(resolved, startEast, startNorth));
         }
+
+        Assert.True(matchedAirfields >= 27);
     }
 
     [Fact]

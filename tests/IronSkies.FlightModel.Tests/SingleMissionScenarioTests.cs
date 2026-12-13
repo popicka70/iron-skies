@@ -94,7 +94,7 @@ public sealed class SingleMissionScenarioTests
         StartLocationEntry[] startEntries = StartLocationCatalog.ParseFile(File.ReadAllText(StartLocationsJsonPath));
         AirfieldPlacementSpec[] resolvedAirfields = airfieldCatalog.ResolveAll();
 
-        Assert.Equal(27, airfieldCatalog.Specs.Count);
+        Assert.True(airfieldCatalog.Specs.Count >= 950);
 
         foreach (SingleMissionScenarioSpec scenario in SingleMissionScenarioModel.All)
         {

@@ -1,0 +1,2712 @@
+{
+  "region": "ukraine-russia",
+  "airfields": [
+    {
+      "id": "gorelovo",
+      "name": "Leningrad–Gorelovo",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 59.7683,
+      "lon": 30.0631,
+      "headingDeg": 100.0,
+      "lengthMeters": 1400.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "ukraine-russia",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "kyiv-zhuliany",
+      "name": "Kyiv–Zhuliany",
+      "country": "Ukraine",
+      "profile": "vvs-permanent",
+      "lat": 50.4017,
+      "lon": 30.4517,
+      "headingDeg": 79.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "ukraine-russia",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "md-balti-city-airport",
+      "name": "Bălţi City Airport",
+      "country": "Moldova",
+      "profile": "vvs-forward-steppe",
+      "lat": 47.774399,
+      "lon": 27.9575,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (MD-0001)"
+    },
+    {
+      "id": "md-balti-leadoveni-international-airport",
+      "name": "Bălți-Leadoveni International Airport",
+      "country": "Moldova",
+      "profile": "vvs-permanent",
+      "lat": 47.837666,
+      "lon": 27.781108,
+      "headingDeg": 153.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 43.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (LUBL)"
+    },
+    {
+      "id": "md-ceadir-lunga-airfield",
+      "name": "Ceadîr-Lunga Airfield",
+      "country": "Moldova",
+      "profile": "vvs-forward-steppe",
+      "lat": 46.034994,
+      "lon": 28.851844,
+      "headingDeg": 0.0,
+      "lengthMeters": 1950.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (MD-0009)"
+    },
+    {
+      "id": "md-marculesti-air-base",
+      "name": "Mărculești Air Base",
+      "country": "Moldova",
+      "profile": "vvs-permanent",
+      "lat": 47.862701,
+      "lon": 28.212799,
+      "headingDeg": 71.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 39.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (LUBM)"
+    },
+    {
+      "id": "md-tiraspol-airfield",
+      "name": "Tiraspol Airfield",
+      "country": "Moldova",
+      "profile": "vvs-permanent",
+      "lat": 46.868099,
+      "lon": 29.590599,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 44.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (LUTR)"
+    },
+    {
+      "id": "poltava",
+      "name": "Poltava (Operation Frantic)",
+      "country": "Ukraine",
+      "profile": "vvs-permanent",
+      "lat": 49.6269,
+      "lon": 34.4869,
+      "headingDeg": 130.0,
+      "lengthMeters": 1800.0,
+      "widthMeters": 48.0,
+      "tier": 1,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe",
+        "USAAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "ru-afrikanda-air-base",
+      "name": "Afrikanda Air Base",
+      "country": "Russia",
+      "profile": "winter-snow-strip",
+      "lat": 67.456703,
+      "lon": 32.786701,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS"
+      ],
+      "source": "OurAirports PD (RU-0002)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "ru-akhtubinsk-air-base",
+      "name": "Akhtubinsk Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 48.3085,
+      "lon": 46.2365,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-0380)",
+      "geodeticDetail": false,
+      "runways": [
+        {
+          "id": "ru-akhtubinsk-air-base-rwy1",
+          "lat": 48.3085,
+          "lon": 46.2365,
+          "headingDeg": 0.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 52.0
+        },
+        {
+          "id": "ru-akhtubinsk-air-base-rwy2",
+          "lat": 48.3085,
+          "lon": 46.2365,
+          "headingDeg": 0.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 50.0
+        }
+      ]
+    },
+    {
+      "id": "ru-alakurtti-naval-air-base",
+      "name": "Alakurtti Naval Air Base",
+      "country": "Russia",
+      "profile": "winter-snow-strip",
+      "lat": 66.973335,
+      "lon": 30.344999,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 42.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS"
+      ],
+      "source": "OurAirports PD (RU-0059)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "ru-ashuluk-airfield",
+      "name": "Ashuluk Airfield",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 47.42257,
+      "lon": 47.92717,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 40.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-0101)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "ru-bagay-baranovka-air-base",
+      "name": "Bagay-Baranovka Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 52.139652,
+      "lon": 46.969387,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 40.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-3709)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "ru-balashov-air-base",
+      "name": "Balashov Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 51.531687,
+      "lon": 43.301718,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 48.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-0010)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "ru-belaya-kalitva-airfield",
+      "name": "Belaya Kalitva Airfield",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 48.217001,
+      "lon": 40.82,
+      "headingDeg": 0.0,
+      "lengthMeters": 1350.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-0312)"
+    },
+    {
+      "id": "ru-belgorod-international-airport",
+      "name": "Belgorod International Airport",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 50.643799,
+      "lon": 36.590099,
+      "headingDeg": 117.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 42.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UUOB)"
+    },
+    {
+      "id": "ru-bolshoye-gryzlovo-airfield",
+      "name": "Bolshoye Gryzlovo Airfield",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 54.785,
+      "lon": 37.645,
+      "headingDeg": 10.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 40.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-0218)"
+    },
+    {
+      "id": "ru-buturlinovka-air-base",
+      "name": "Buturlinovka Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 50.79221,
+      "lon": 40.606155,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 40.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-0018)"
+    },
+    {
+      "id": "ru-cheboksary-airport",
+      "name": "Cheboksary Airport",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 56.090302,
+      "lon": 47.347301,
+      "headingDeg": 71.8,
+      "lengthMeters": 2000.0,
+      "widthMeters": 49.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UWKS)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "ru-chernyakhovsk-naval-air-base",
+      "name": "Chernyakhovsk Naval Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 54.601676,
+      "lon": 21.782375,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-0060)"
+    },
+    {
+      "id": "ru-chkalovskiy-air-base",
+      "name": "Chkalovskiy Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 55.8783,
+      "lon": 38.061699,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UUMU)",
+      "runways": [
+        {
+          "id": "ru-chkalovskiy-air-base-rwy1",
+          "lat": 55.8783,
+          "lon": 38.061699,
+          "headingDeg": 0.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 52.0
+        },
+        {
+          "id": "ru-chkalovskiy-air-base-rwy2",
+          "lat": 55.8783,
+          "lon": 38.061699,
+          "headingDeg": 0.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 52.0
+        }
+      ]
+    },
+    {
+      "id": "ru-dyagilevo-air-base",
+      "name": "Dyagilevo Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 54.642284,
+      "lon": 39.569047,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-10059)"
+    },
+    {
+      "id": "ru-elista-airport",
+      "name": "Elista Airport",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 46.373901,
+      "lon": 44.330898,
+      "headingDeg": 98.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (URWI)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "ru-engels-air-base",
+      "name": "Engels Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 51.480499,
+      "lon": 46.215,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-8602)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "ru-fedotovo-naval-air-base",
+      "name": "Fedotovo Naval Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 59.190372,
+      "lon": 39.123459,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-10056)"
+    },
+    {
+      "id": "ru-grabtsevo-airport",
+      "name": "Grabtsevo Airport",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 54.549999,
+      "lon": 36.366669,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 40.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UUBC)"
+    },
+    {
+      "id": "ru-gromovo-air-base",
+      "name": "Gromovo Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 60.713299,
+      "lon": 30.1117,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-2249)"
+    },
+    {
+      "id": "ru-ivanovo-north-air-base",
+      "name": "Ivanovo North Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 57.0583,
+      "lon": 40.981701,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 40.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-5672)"
+    },
+    {
+      "id": "ru-kalevala-airfield",
+      "name": "Kalevala Airfield",
+      "country": "Russia",
+      "profile": "winter-snow-strip",
+      "lat": 65.209999,
+      "lon": 31.135,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS"
+      ],
+      "source": "OurAirports PD (ULPK)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "ru-kaliningrad-chkalovsk-naval-air-base",
+      "name": "Kaliningrad Chkalovsk Naval Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 54.766556,
+      "lon": 20.396819,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-0028)"
+    },
+    {
+      "id": "ru-kapustin-yar-airfield",
+      "name": "Kapustin Yar Airfield",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 48.667,
+      "lon": 45.732,
+      "headingDeg": 0.0,
+      "lengthMeters": 1200.0,
+      "widthMeters": 48.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-0304)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "ru-khankala-air-base",
+      "name": "Khankala Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 43.2981,
+      "lon": 45.7841,
+      "headingDeg": 87.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (XRMU)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "ru-khanskaya-air-base",
+      "name": "Khanskaya Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 44.67956,
+      "lon": 40.036059,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 48.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-10062)"
+    },
+    {
+      "id": "ru-khotilovo-air-base",
+      "name": "Khotilovo Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 57.654999,
+      "lon": 34.099998,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-0015)"
+    },
+    {
+      "id": "ru-khrabrovo-airport",
+      "name": "Khrabrovo Airport",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 54.89161,
+      "lon": 20.598559,
+      "headingDeg": 66.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UMKK)"
+    },
+    {
+      "id": "ru-kilpyavr-air-base",
+      "name": "Kilpyavr Air Base",
+      "country": "Russia",
+      "profile": "winter-snow-strip",
+      "lat": 69.09521,
+      "lon": 32.401473,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 42.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS"
+      ],
+      "source": "OurAirports PD (RU-5276)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "ru-kimry-airfield",
+      "name": "Kimry Airfield",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 56.798302,
+      "lon": 37.330002,
+      "headingDeg": 0.0,
+      "lengthMeters": 1400.0,
+      "widthMeters": 42.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UUEI)"
+    },
+    {
+      "id": "ru-klokovo-air-base",
+      "name": "Klokovo Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 54.239,
+      "lon": 37.6,
+      "headingDeg": 0.0,
+      "lengthMeters": 1800.0,
+      "widthMeters": 35.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-10050)"
+    },
+    {
+      "id": "ru-kostomuksha-airfield",
+      "name": "Kostomuksha Airfield",
+      "country": "Russia",
+      "profile": "winter-snow-strip",
+      "lat": 64.617996,
+      "lon": 30.687,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS"
+      ],
+      "source": "OurAirports PD (RU-0189)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "ru-kotelnikovo-air-base",
+      "name": "Kotelnikovo Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 47.635,
+      "lon": 43.095,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 40.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-0307)",
+      "geodeticDetail": false,
+      "runways": [
+        {
+          "id": "ru-kotelnikovo-air-base-rwy1",
+          "lat": 47.635,
+          "lon": 43.095,
+          "headingDeg": 0.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 40.0
+        },
+        {
+          "id": "ru-kotelnikovo-air-base-rwy2",
+          "lat": 47.635,
+          "lon": 43.095,
+          "headingDeg": 0.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 40.0
+        }
+      ]
+    },
+    {
+      "id": "ru-krechevitsy-air-base",
+      "name": "Krechevitsy Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 58.625,
+      "lon": 31.385,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 40.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-9345)"
+    },
+    {
+      "id": "ru-krymsk-air-base",
+      "name": "Krymsk Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 44.962905,
+      "lon": 37.999071,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-0089)"
+    },
+    {
+      "id": "ru-lebyazhye-air-base",
+      "name": "Lebyazhye Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 50.201698,
+      "lon": 45.208302,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (XRWL)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "ru-letneozerskiy-air-base",
+      "name": "Letneozerskiy Air Base",
+      "country": "Russia",
+      "profile": "winter-snow-strip",
+      "lat": 63.389999,
+      "lon": 40.3983,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS"
+      ],
+      "source": "OurAirports PD (RU-3693)"
+    },
+    {
+      "id": "ru-levashovo-air-base",
+      "name": "Levashovo Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 60.0867,
+      "lon": 30.1933,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 50.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-0001)"
+    },
+    {
+      "id": "ru-lipetsk-air-base",
+      "name": "Lipetsk Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 52.634998,
+      "lon": 39.445,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-0016)"
+    },
+    {
+      "id": "ru-lyambir-air-base",
+      "name": "Lyambir Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 54.285,
+      "lon": 45.168301,
+      "headingDeg": 46.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 50.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-6558)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "ru-lyuban-chudovo-airfield",
+      "name": "Lyuban Chudovo Airfield",
+      "country": "Russia",
+      "profile": "vvs-forward-steppe",
+      "lat": 59.2383,
+      "lon": 31.27,
+      "headingDeg": 0.0,
+      "lengthMeters": 1100.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-4948)"
+    },
+    {
+      "id": "ru-marinovka-air-base",
+      "name": "Marinovka Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 48.637,
+      "lon": 43.789,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 44.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-0298)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "ru-maykop-airport",
+      "name": "Maykop Airport",
+      "country": "Russia",
+      "profile": "vvs-forward-steppe",
+      "lat": 44.649374,
+      "lon": 40.096908,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-9993)"
+    },
+    {
+      "id": "ru-mezen-airfield",
+      "name": "Mezen Airfield",
+      "country": "Russia",
+      "profile": "winter-snow-strip",
+      "lat": 65.878334,
+      "lon": 44.215,
+      "headingDeg": 0.0,
+      "lengthMeters": 1450.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS"
+      ],
+      "source": "OurAirports PD (RU-10051)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "ru-michurinsk-air-base",
+      "name": "Michurinsk Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 52.917455,
+      "lon": 40.365826,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 40.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-6687)"
+    },
+    {
+      "id": "ru-migalovo-air-base",
+      "name": "Migalovo Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 56.824699,
+      "lon": 35.757702,
+      "headingDeg": 74.6,
+      "lengthMeters": 2000.0,
+      "widthMeters": 49.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UUEM)"
+    },
+    {
+      "id": "ru-millerovo-air-base",
+      "name": "Millerovo Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 48.955177,
+      "lon": 40.296356,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 48.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-0282)"
+    },
+    {
+      "id": "ru-millerovo-airport",
+      "name": "Millerovo Airport",
+      "country": "Russia",
+      "profile": "vvs-forward-steppe",
+      "lat": 48.937,
+      "lon": 40.417,
+      "headingDeg": 0.0,
+      "lengthMeters": 1100.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-0283)"
+    },
+    {
+      "id": "ru-mius-airport",
+      "name": "Mius Airport",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 54.958332,
+      "lon": 43.311668,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-0043)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "ru-monchegorsk-air-base",
+      "name": "Monchegorsk Air Base",
+      "country": "Russia",
+      "profile": "winter-snow-strip",
+      "lat": 67.986702,
+      "lon": 33.018299,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 40.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS"
+      ],
+      "source": "OurAirports PD (RU-1110)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "ru-morozovsk-air-base",
+      "name": "Morozovsk Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 48.313,
+      "lon": 41.791,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 40.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-10078)"
+    },
+    {
+      "id": "ru-novinki-airfield",
+      "name": "Novinki Airfield",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 54.978557,
+      "lon": 37.657439,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-0365)"
+    },
+    {
+      "id": "ru-nudol-airfield",
+      "name": "Nudol Airfield",
+      "country": "Russia",
+      "profile": "vvs-forward-steppe",
+      "lat": 56.0964,
+      "lon": 36.55477,
+      "headingDeg": 125.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-10179)"
+    },
+    {
+      "id": "ru-olenya-air-base",
+      "name": "Olenya Air Base",
+      "country": "Russia",
+      "profile": "winter-snow-strip",
+      "lat": 68.151802,
+      "lon": 33.463902,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS"
+      ],
+      "source": "OurAirports PD (RU-4464)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "ru-oreshkovo-airfield",
+      "name": "Oreshkovo Airfield",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 54.467731,
+      "lon": 36.073685,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 50.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-3686)"
+    },
+    {
+      "id": "ru-peski-airfield",
+      "name": "Peski Airfield",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 61.831944,
+      "lon": 34.295555,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (ULPP)"
+    },
+    {
+      "id": "ru-pestovo-airfield",
+      "name": "Pestovo Airfield",
+      "country": "Russia",
+      "profile": "vvs-forward-steppe",
+      "lat": 58.608002,
+      "lon": 35.779999,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (ULNP)"
+    },
+    {
+      "id": "ru-plestsy-air-base",
+      "name": "Plestsy Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 62.71947,
+      "lon": 40.498156,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 50.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-0033)"
+    },
+    {
+      "id": "ru-polessk-ex-labiau-eichwalde-zd6s",
+      "name": "Polessk (ex. Labiau Eichwalde) (ZD6S)",
+      "country": "Russia",
+      "profile": "vvs-forward-steppe",
+      "lat": 54.83745,
+      "lon": 21.11748,
+      "headingDeg": 89.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 50.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-10109)"
+    },
+    {
+      "id": "ru-pribylovo-naval-air-base",
+      "name": "Pribylovo Naval Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 60.458332,
+      "lon": 28.746668,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 50.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-0065)"
+    },
+    {
+      "id": "ru-princess-olga-pskov-international-airport",
+      "name": "Princess Olga Pskov International Airport",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 57.781316,
+      "lon": 28.39384,
+      "headingDeg": 18.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 44.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (ULOO)"
+    },
+    {
+      "id": "ru-privolzhskiy-air-base",
+      "name": "Privolzhskiy Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 46.395726,
+      "lon": 47.887688,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 40.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-0303)",
+      "geodeticDetail": false,
+      "runways": [
+        {
+          "id": "ru-privolzhskiy-air-base-rwy1",
+          "lat": 46.395726,
+          "lon": 47.887688,
+          "headingDeg": 0.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 40.0
+        },
+        {
+          "id": "ru-privolzhskiy-air-base-rwy2",
+          "lat": 46.395726,
+          "lon": 47.887688,
+          "headingDeg": 0.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 52.0
+        }
+      ]
+    },
+    {
+      "id": "ru-rostov-on-don-airport",
+      "name": "Rostov-on-Don Airport",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 47.258203,
+      "lon": 39.8181,
+      "headingDeg": 45.7,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-9991)"
+    },
+    {
+      "id": "ru-rostov-on-don-central-air-base",
+      "name": "Rostov-on-Don Central Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 47.277386,
+      "lon": 39.635556,
+      "headingDeg": 60.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 44.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-0372)"
+    },
+    {
+      "id": "ru-rtishchevo-air-base",
+      "name": "Rtishchevo Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 52.297317,
+      "lon": 43.7241,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 40.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-10047)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "ru-rzhev-air-base",
+      "name": "Rzhev Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 56.259998,
+      "lon": 34.408298,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 50.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-9937)"
+    },
+    {
+      "id": "ru-sasovo-airfield",
+      "name": "Sasovo Airfield",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 54.356106,
+      "lon": 41.983345,
+      "headingDeg": 0.0,
+      "lengthMeters": 1500.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-0093)"
+    },
+    {
+      "id": "ru-savasleyka-air-base",
+      "name": "Savasleyka Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 55.439692,
+      "lon": 42.308988,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 48.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-6878)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "ru-savvatiya-air-base",
+      "name": "Savvatiya Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 60.994999,
+      "lon": 46.869999,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 48.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (ULKS)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "ru-segezha-airfield",
+      "name": "Segezha Airfield",
+      "country": "Russia",
+      "profile": "winter-snow-strip",
+      "lat": 63.758999,
+      "lon": 34.283001,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 50.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS"
+      ],
+      "source": "OurAirports PD (ULPS)"
+    },
+    {
+      "id": "ru-seltsy-airfield",
+      "name": "Seltsy Airfield",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 54.9237,
+      "lon": 39.6392,
+      "headingDeg": 0.0,
+      "lengthMeters": 1250.0,
+      "widthMeters": 35.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-0368)"
+    },
+    {
+      "id": "ru-semyazino-airport",
+      "name": "Semyazino Airport",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 56.127423,
+      "lon": 40.315202,
+      "headingDeg": 0.0,
+      "lengthMeters": 1900.0,
+      "widthMeters": 38.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-10048)"
+    },
+    {
+      "id": "ru-seredka-airfield",
+      "name": "Seredka Airfield",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 58.142135,
+      "lon": 28.203349,
+      "headingDeg": 20.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-0447)",
+      "runways": [
+        {
+          "id": "ru-seredka-airfield-rwy1",
+          "lat": 58.142135,
+          "lon": 28.203349,
+          "headingDeg": 20.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "ru-seredka-airfield-rwy2",
+          "lat": 58.142135,
+          "lon": 28.203349,
+          "headingDeg": 20.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "ru-severomorsk-1-naval-air-base",
+      "name": "Severomorsk-1 Naval Air Base",
+      "country": "Russia",
+      "profile": "winter-snow-strip",
+      "lat": 69.03167,
+      "lon": 33.418331,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS"
+      ],
+      "source": "OurAirports PD (RU-10057)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "ru-severomorsk-3-naval-air-base",
+      "name": "Severomorsk-3 Naval Air Base",
+      "country": "Russia",
+      "profile": "winter-snow-strip",
+      "lat": 68.866669,
+      "lon": 33.716667,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS"
+      ],
+      "source": "OurAirports PD (RU-10058)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "ru-shaykovka-air-base",
+      "name": "Shaykovka Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 54.2267,
+      "lon": 34.3717,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-9942)"
+    },
+    {
+      "id": "ru-smolensk-north-airport",
+      "name": "Smolensk North Airport",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 54.824,
+      "lon": 32.025,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-10076)"
+    },
+    {
+      "id": "ru-soltsy-2-air-base",
+      "name": "Soltsy-2 Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 58.139545,
+      "lon": 30.33042,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-10049)"
+    },
+    {
+      "id": "ru-staraya-russa-air-base",
+      "name": "Staraya Russa Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 57.961399,
+      "lon": 31.384399,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 40.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-10055)"
+    },
+    {
+      "id": "ru-stary-oskol-airfield",
+      "name": "Stary Oskol Airfield",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 51.329216,
+      "lon": 37.768848,
+      "headingDeg": 0.0,
+      "lengthMeters": 1800.0,
+      "widthMeters": 40.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-10052)"
+    },
+    {
+      "id": "ru-stupino-air-base",
+      "name": "Stupino Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 54.889408,
+      "lon": 38.147036,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 40.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UUMI)"
+    },
+    {
+      "id": "ru-taganrog-tsentralny-air-base",
+      "name": "Taganrog Tsentralny Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 47.24645,
+      "lon": 38.8403,
+      "headingDeg": 55.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 44.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-0211)"
+    },
+    {
+      "id": "ru-tambov-air-base",
+      "name": "Tambov Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 52.700626,
+      "lon": 41.374168,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 48.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-4339)"
+    },
+    {
+      "id": "ru-tetrino-airfield",
+      "name": "Tetrino Airfield",
+      "country": "Russia",
+      "profile": "winter-snow-strip",
+      "lat": 66.058767,
+      "lon": 38.282633,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS"
+      ],
+      "source": "OurAirports PD (RU-0206)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "ru-tikhoretsk-air-base",
+      "name": "Tikhoretsk Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 45.879002,
+      "lon": 40.105,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 48.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-0164)"
+    },
+    {
+      "id": "ru-torbeyevo-airfield",
+      "name": "Torbeyevo Airfield",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 55.06583,
+      "lon": 37.88167,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 35.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-10118)"
+    },
+    {
+      "id": "ru-umbozero-air-base",
+      "name": "Umbozero Air Base",
+      "country": "Russia",
+      "profile": "winter-snow-strip",
+      "lat": 67.513427,
+      "lon": 34.30687,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS"
+      ],
+      "source": "OurAirports PD (RU-3288)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "ru-vatulino-airfield",
+      "name": "Vatulino Airfield",
+      "country": "Russia",
+      "profile": "vvs-forward-steppe",
+      "lat": 55.661964,
+      "lon": 36.139039,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-0231)"
+    },
+    {
+      "id": "ru-velsk-airfield",
+      "name": "Velsk Airfield",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 61.039843,
+      "lon": 42.10333,
+      "headingDeg": 0.0,
+      "lengthMeters": 1650.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-10063)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "ru-veshenskaya-airfield",
+      "name": "Veshenskaya Airfield",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 49.656823,
+      "lon": 41.700713,
+      "headingDeg": 0.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 35.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-10060)"
+    },
+    {
+      "id": "ru-voronezh-baltimore-air-base",
+      "name": "Voronezh Baltimore Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 51.62,
+      "lon": 39.14,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-8363)"
+    },
+    {
+      "id": "ru-vyazma-air-base",
+      "name": "Vyazma Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 55.148322,
+      "lon": 34.382915,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-0257)"
+    },
+    {
+      "id": "ru-vytegra-airfield",
+      "name": "Vytegra Airfield",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 61.032427,
+      "lon": 36.434976,
+      "headingDeg": 0.0,
+      "lengthMeters": 1350.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-10064)"
+    },
+    {
+      "id": "ru-yermolino-air-base",
+      "name": "Yermolino Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 55.228627,
+      "lon": 36.608609,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-10053)"
+    },
+    {
+      "id": "ru-yeysk-airport",
+      "name": "Yeysk Airport",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 46.68,
+      "lon": 38.21,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-10077)"
+    },
+    {
+      "id": "ru-yuryevskoye-airfield",
+      "name": "Yuryevskoye Airfield",
+      "country": "Russia",
+      "profile": "vvs-forward-steppe",
+      "lat": 56.779999,
+      "lon": 36.285,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-0184)"
+    },
+    {
+      "id": "ru-zernograd-air-base",
+      "name": "Zernograd Air Base",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 46.835,
+      "lon": 40.38,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 40.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (RU-0313)"
+    },
+    {
+      "id": "ru-zmeyevo-airfield",
+      "name": "Zmeyevo Airfield",
+      "country": "Russia",
+      "profile": "vvs-forward-steppe",
+      "lat": 56.914691,
+      "lon": 35.935672,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UUBN)"
+    },
+    {
+      "id": "seshcha",
+      "name": "Seshcha Airbase",
+      "country": "Russia",
+      "profile": "vvs-permanent",
+      "lat": 53.715,
+      "lon": 33.3389,
+      "headingDeg": 128.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-06-22",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "sevastopol-belbek",
+      "name": "Sevastopol–Belbek",
+      "country": "Ukraine",
+      "profile": "vvs-permanent",
+      "lat": 44.6919,
+      "lon": 33.5744,
+      "headingDeg": 65.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "shatalovo",
+      "name": "Shatalovo",
+      "country": "Russia",
+      "profile": "vvs-forward-steppe",
+      "lat": 54.34,
+      "lon": 32.4733,
+      "headingDeg": 145.0,
+      "lengthMeters": 1400.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-06-22",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "ua-berdyansk-airport",
+      "name": "Berdyansk Airport",
+      "country": "Ukraine",
+      "profile": "vvs-permanent",
+      "lat": 46.814999,
+      "lon": 36.758099,
+      "headingDeg": 95.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 48.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UKDB)"
+    },
+    {
+      "id": "ua-bila-tserkva-air-base",
+      "name": "Bila Tserkva Air Base",
+      "country": "Ukraine",
+      "profile": "vvs-permanent",
+      "lat": 49.795228,
+      "lon": 30.024435,
+      "headingDeg": 189.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UA-0025)"
+    },
+    {
+      "id": "ua-blagoyevo-air-base",
+      "name": "Blagoyevo Air Base",
+      "country": "Ukraine",
+      "profile": "vvs-permanent",
+      "lat": 46.895,
+      "lon": 30.700001,
+      "headingDeg": 12.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 50.0,
+      "tier": 2,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UA-0026)"
+    },
+    {
+      "id": "ua-bliznyuki-air-base",
+      "name": "Bliznyuki Air Base",
+      "country": "Ukraine",
+      "profile": "vvs-permanent",
+      "lat": 48.876999,
+      "lon": 36.549999,
+      "headingDeg": 90.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 40.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UA-0027)"
+    },
+    {
+      "id": "ua-cherkasy-international-airport",
+      "name": "Cherkasy International Airport",
+      "country": "Ukraine",
+      "profile": "vvs-permanent",
+      "lat": 49.4156,
+      "lon": 31.9953,
+      "headingDeg": 149.6,
+      "lengthMeters": 2000.0,
+      "widthMeters": 42.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UKKE)"
+    },
+    {
+      "id": "ua-chernivtsi-international-airport",
+      "name": "Chernivtsi International Airport",
+      "country": "Ukraine",
+      "profile": "vvs-permanent",
+      "lat": 48.2593,
+      "lon": 25.980801,
+      "headingDeg": 152.9,
+      "lengthMeters": 2000.0,
+      "widthMeters": 42.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UKLN)"
+    },
+    {
+      "id": "ua-chuhuiv-air-base",
+      "name": "Chuhuiv Air Base",
+      "country": "Ukraine",
+      "profile": "vvs-permanent",
+      "lat": 49.8382,
+      "lon": 36.641201,
+      "headingDeg": 173.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 47.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UK59)"
+    },
+    {
+      "id": "ua-dnipro-international-airport",
+      "name": "Dnipro International Airport",
+      "country": "Ukraine",
+      "profile": "vvs-permanent",
+      "lat": 48.357201,
+      "lon": 35.100601,
+      "headingDeg": 90.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 44.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UKDD)"
+    },
+    {
+      "id": "ua-hostomel-airport",
+      "name": "Hostomel Airport",
+      "country": "Ukraine",
+      "profile": "vvs-permanent",
+      "lat": 50.6035,
+      "lon": 30.1919,
+      "headingDeg": 154.5,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UKKM)"
+    },
+    {
+      "id": "ua-ivano-frankivsk-international-airport",
+      "name": "Ivano-Frankivsk International Airport",
+      "country": "Ukraine",
+      "profile": "vvs-permanent",
+      "lat": 48.884201,
+      "lon": 24.6861,
+      "headingDeg": 104.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 44.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UKLI)"
+    },
+    {
+      "id": "ua-jagellon-airfield",
+      "name": "Jagellon Airfield",
+      "country": "Ukraine",
+      "profile": "vvs-permanent",
+      "lat": 49.7379,
+      "lon": 23.6689,
+      "headingDeg": 138.8,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UK61)"
+    },
+    {
+      "id": "ua-kharkiv-international-airport",
+      "name": "Kharkiv International Airport",
+      "country": "Ukraine",
+      "profile": "vvs-permanent",
+      "lat": 49.926943,
+      "lon": 36.290814,
+      "headingDeg": 90.4,
+      "lengthMeters": 2000.0,
+      "widthMeters": 50.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UKHH)"
+    },
+    {
+      "id": "ua-khmelnytskyi-airport",
+      "name": "Khmelnytskyi Airport",
+      "country": "Ukraine",
+      "profile": "vvs-permanent",
+      "lat": 49.359699,
+      "lon": 26.933399,
+      "headingDeg": 166.1,
+      "lengthMeters": 2000.0,
+      "widthMeters": 43.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UKLH)"
+    },
+    {
+      "id": "ua-kryvyi-rih-international-airport",
+      "name": "Kryvyi Rih International Airport",
+      "country": "Ukraine",
+      "profile": "vvs-permanent",
+      "lat": 48.043301,
+      "lon": 33.209999,
+      "headingDeg": 186.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 42.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UKDR)"
+    },
+    {
+      "id": "ua-kulbakyne-air-base",
+      "name": "Kulbakyne Air Base",
+      "country": "Ukraine",
+      "profile": "vvs-permanent",
+      "lat": 46.936433,
+      "lon": 32.098618,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UKOR)"
+    },
+    {
+      "id": "ua-mariupol-international-airport",
+      "name": "Mariupol International Airport",
+      "country": "Ukraine",
+      "profile": "vvs-permanent",
+      "lat": 47.076099,
+      "lon": 37.4496,
+      "headingDeg": 21.1,
+      "lengthMeters": 2000.0,
+      "widthMeters": 50.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UKCM)"
+    },
+    {
+      "id": "ua-mykolaiv-international-airport-closed",
+      "name": "Mykolaiv International Airport [CLOSED]",
+      "country": "Ukraine",
+      "profile": "vvs-permanent",
+      "lat": 47.057899,
+      "lon": 31.9198,
+      "headingDeg": 50.9,
+      "lengthMeters": 2000.0,
+      "widthMeters": 44.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UKON)"
+    },
+    {
+      "id": "ua-okhtyrka-air-base",
+      "name": "Okhtyrka Air Base",
+      "country": "Ukraine",
+      "profile": "vvs-permanent",
+      "lat": 50.306,
+      "lon": 35.02,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 40.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UA-3730)"
+    },
+    {
+      "id": "ua-rivne-international-airport",
+      "name": "Rivne International Airport",
+      "country": "Ukraine",
+      "profile": "vvs-permanent",
+      "lat": 50.607101,
+      "lon": 26.1416,
+      "headingDeg": 56.1,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UKLR)"
+    },
+    {
+      "id": "ua-uzhhorod-international-airport",
+      "name": "Uzhhorod International Airport",
+      "country": "Ukraine",
+      "profile": "vvs-permanent",
+      "lat": 48.6343,
+      "lon": 22.263399,
+      "headingDeg": 103.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 40.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UKLU)"
+    },
+    {
+      "id": "ua-voroniv-airfield",
+      "name": "Voroniv Airfield",
+      "country": "Ukraine",
+      "profile": "vvs-forward-steppe",
+      "lat": 50.695956,
+      "lon": 26.699958,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 40.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UKGW)"
+    },
+    {
+      "id": "ua-zaporizhzhia-international-airport",
+      "name": "Zaporizhzhia International Airport",
+      "country": "Ukraine",
+      "profile": "vvs-permanent",
+      "lat": 47.866962,
+      "lon": 35.314723,
+      "headingDeg": 23.2,
+      "lengthMeters": 2000.0,
+      "widthMeters": 42.0,
+      "tier": 3,
+      "region": "ukraine-russia",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UKDE)"
+    }
+  ]
+}

@@ -2,6 +2,26 @@
   "region": "france-benelux",
   "airfields": [
     {
+      "id": "abbeville-drucat",
+      "name": "Abbeville-Drucat (Fliegerhorst)",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 50.141667,
+      "lon": 1.845278,
+      "headingDeg": 20.0,
+      "lengthMeters": 1400.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "france-benelux",
+      "activeFrom": "1940-05-22",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "French AIP / Wikidata: Abbeville-Drucat 50°08'30\"N 001°50'43\"E, RWY 02/20"
+    },
+    {
       "id": "airfield",
       "name": "Normandy — Carpiquet Airfield (ALG)",
       "country": "France",
@@ -19,25 +39,11 @@
       "region": "france-benelux",
       "activeFrom": "1940-01-01",
       "activeTo": "1945-12-31",
-      "operators": ["RAF", "RCAF"],
+      "operators": [
+        "RAF",
+        "RCAF"
+      ],
       "source": "Legacy Iron Skies Normandy ALG reference strip (UTM 30N local 700, 5900)"
-    },
-    {
-      "id": "alg-b3-sainte-croix",
-      "name": "ALG B.3 Sainte-Croix-sur-Mer",
-      "country": "France",
-      "profile": "normandy-alg",
-      "lat": 49.318889,
-      "lon": -0.518333,
-      "headingDeg": 118.0,
-      "lengthMeters": 1200.0,
-      "widthMeters": 44.0,
-      "tier": 1,
-      "region": "france-benelux",
-      "activeFrom": "1944-06-10",
-      "activeTo": "1944-09-05",
-      "operators": ["RAF", "RCAF"],
-      "source": "Wikidata / Historic Normandy 2TAF ALG B.3 (49°19'08\"N 000°31'06\"W, SMT)"
     },
     {
       "id": "alg-a1-saint-pierre-du-mont",
@@ -53,7 +59,9 @@
       "region": "france-benelux",
       "activeFrom": "1944-06-08",
       "activeTo": "1944-09-05",
-      "operators": ["USAAF"],
+      "operators": [
+        "USAAF"
+      ],
       "source": "USAAF IX Engineer Command ALG A-1 (49°23'28\"N 000°56'50\"W, RWY 10/28)"
     },
     {
@@ -70,42 +78,270 @@
       "region": "france-benelux",
       "activeFrom": "1944-06-15",
       "activeTo": "1944-09-15",
-      "operators": ["USAAF"],
+      "operators": [
+        "USAAF"
+      ],
       "source": "USAAF IX Engineer Command ALG A-8 (49°23'41\"N 001°24'28\"W, RWY 07/25)"
     },
     {
-      "id": "caen-carpiquet",
-      "name": "Caen-Carpiquet (Fliegerhorst)",
+      "id": "alg-b3-sainte-croix",
+      "name": "ALG B.3 Sainte-Croix-sur-Mer",
       "country": "France",
-      "profile": "luftwaffe-fliegerhorst",
-      "lat": 49.173333,
-      "lon": -0.45,
-      "headingDeg": 130.0,
-      "lengthMeters": 1400.0,
+      "profile": "normandy-alg",
+      "lat": 49.318889,
+      "lon": -0.518333,
+      "headingDeg": 118.0,
+      "lengthMeters": 1200.0,
       "widthMeters": 44.0,
       "tier": 1,
       "region": "france-benelux",
-      "activeFrom": "1940-06-20",
-      "activeTo": "1945-05-08",
-      "operators": ["Luftwaffe", "RAF", "RCAF"],
-      "source": "French AIP LFRK / Wikidata: Caen-Carpiquet (49°10'24\"N 000°27'00\"W, RWY 13/31)"
+      "activeFrom": "1944-06-10",
+      "activeTo": "1944-09-05",
+      "operators": [
+        "RAF",
+        "RCAF"
+      ],
+      "source": "Wikidata / Historic Normandy 2TAF ALG B.3 (49°19'08\"N 000°31'06\"W, SMT)"
     },
     {
-      "id": "abbeville-drucat",
-      "name": "Abbeville-Drucat (Fliegerhorst)",
-      "country": "France",
+      "id": "be-beauvechain-air-base",
+      "name": "Beauvechain Air Base",
+      "country": "Belgium",
       "profile": "luftwaffe-fliegerhorst",
-      "lat": 50.141667,
-      "lon": 1.845278,
-      "headingDeg": 20.0,
-      "lengthMeters": 1400.0,
-      "widthMeters": 44.0,
-      "tier": 1,
+      "lat": 50.758598,
+      "lon": 4.76833,
+      "headingDeg": 39.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
       "region": "france-benelux",
-      "activeFrom": "1940-05-22",
+      "activeFrom": "1940-06-01",
       "activeTo": "1945-05-08",
-      "operators": ["Luftwaffe", "RAF"],
-      "source": "French AIP / Wikidata: Abbeville-Drucat 50°08'30\"N 001°50'43\"E, RWY 02/20"
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (EBBE)",
+      "runways": [
+        {
+          "id": "be-beauvechain-air-base-rwy1",
+          "lat": 50.758598,
+          "lon": 4.76833,
+          "headingDeg": 39.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 45.0
+        },
+        {
+          "id": "be-beauvechain-air-base-rwy2",
+          "lat": 50.758598,
+          "lon": 4.76833,
+          "headingDeg": 39.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "be-cerfontaine-airfield",
+      "name": "Cerfontaine Airfield",
+      "country": "Belgium",
+      "profile": "normandy-alg",
+      "lat": 50.152802,
+      "lon": 4.38722,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (EBCF)"
+    },
+    {
+      "id": "be-genk-zwartberg-airfield",
+      "name": "Genk Zwartberg Airfield",
+      "country": "Belgium",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 51.0154,
+      "lon": 5.52647,
+      "headingDeg": 34.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (EBZW)"
+    },
+    {
+      "id": "be-goetsenhoven-airfield",
+      "name": "Goetsenhoven Airfield",
+      "country": "Belgium",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 50.7817,
+      "lon": 4.95778,
+      "headingDeg": 60.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (EBTN)"
+    },
+    {
+      "id": "be-kleine-brogel-air-base",
+      "name": "Kleine Brogel Air Base",
+      "country": "Belgium",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 51.168301,
+      "lon": 5.47,
+      "headingDeg": 50.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (EBBL)",
+      "runways": [
+        {
+          "id": "be-kleine-brogel-air-base-rwy1",
+          "lat": 51.168301,
+          "lon": 5.47,
+          "headingDeg": 50.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 45.0
+        },
+        {
+          "id": "be-kleine-brogel-air-base-rwy2",
+          "lat": 51.168301,
+          "lon": 5.47,
+          "headingDeg": 50.1,
+          "lengthMeters": 2000.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "be-koksijde-air-base",
+      "name": "Koksijde Air Base",
+      "country": "Belgium",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 51.090302,
+      "lon": 2.65278,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (EBFN)",
+      "runways": [
+        {
+          "id": "be-koksijde-air-base-rwy1",
+          "lat": 51.090302,
+          "lon": 2.65278,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "be-koksijde-air-base-rwy2",
+          "lat": 51.090302,
+          "lon": 2.65278,
+          "headingDeg": 108.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 50.0
+        }
+      ]
+    },
+    {
+      "id": "be-namur-suarlee-airfield",
+      "name": "Namur-Suarlée Airfield",
+      "country": "Belgium",
+      "profile": "normandy-alg",
+      "lat": 50.489705,
+      "lon": 4.769697,
+      "headingDeg": 64.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (EBNM)",
+      "runways": [
+        {
+          "id": "be-namur-suarlee-airfield-rwy1",
+          "lat": 50.489705,
+          "lon": 4.769697,
+          "headingDeg": 64.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "be-namur-suarlee-airfield-rwy2",
+          "lat": 50.489705,
+          "lon": 4.769697,
+          "headingDeg": 64.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 50.0
+        },
+        {
+          "id": "be-namur-suarlee-airfield-rwy3",
+          "lat": 50.489705,
+          "lon": 4.769697,
+          "headingDeg": 64.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "be-saint-hubert-airfield",
+      "name": "Saint Hubert Airfield",
+      "country": "Belgium",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 50.0359,
+      "lon": 5.40425,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "Allied"
+      ],
+      "source": "OurAirports PD (EBSH)"
     },
     {
       "id": "beaumont-le-roger",
@@ -121,7 +357,10 @@
       "region": "france-benelux",
       "activeFrom": "1940-06-15",
       "activeTo": "1945-05-08",
-      "operators": ["Luftwaffe", "USAAF"],
+      "operators": [
+        "Luftwaffe",
+        "USAAF"
+      ],
       "source": "Wikidata / Anciens Aérodromes: Beaumont-le-Roger (49°05'40\"N 000°47'20\"E)"
     },
     {
@@ -138,8 +377,3386 @@
       "region": "france-benelux",
       "activeFrom": "1940-07-01",
       "activeTo": "1945-05-08",
-      "operators": ["Luftwaffe", "RAF"],
-      "source": "Belgian AIP EBBR/EBMB: 50°54'21\"N 004°28'46\"E, wartime RWY 07/25"
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "Belgian AIP EBBR/EBMB: 50°54'21\"N 004°28'46\"E, wartime RWY 07/25",
+      "runways": [
+        {
+          "id": "brussels-melsbroek-rwy1",
+          "lat": 50.90575,
+          "lon": 4.4795,
+          "headingDeg": 70.0,
+          "lengthMeters": 1600.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "brussels-melsbroek-rwy2",
+          "lat": 50.9082,
+          "lon": 4.4762,
+          "headingDeg": 15.0,
+          "lengthMeters": 1450.0,
+          "widthMeters": 44.0
+        }
+      ]
+    },
+    {
+      "id": "caen-carpiquet",
+      "name": "Caen-Carpiquet (Fliegerhorst)",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 49.173333,
+      "lon": -0.45,
+      "headingDeg": 130.0,
+      "lengthMeters": 1400.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-20",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF",
+        "RCAF"
+      ],
+      "source": "French AIP LFRK / Wikidata: Caen-Carpiquet (49°10'24\"N 000°27'00\"W, RWY 13/31)"
+    },
+    {
+      "id": "chievres",
+      "name": "Chièvres (ALG A-84)",
+      "country": "Belgium",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 50.5758,
+      "lon": 3.8311,
+      "headingDeg": 80.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "france-benelux",
+      "activeFrom": "1940-07-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "USAAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "eindhoven-welschap",
+      "name": "Eindhoven–Welschap (ALG B-78)",
+      "country": "Netherlands",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 51.45,
+      "lon": 5.3744,
+      "headingDeg": 34.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "evreux-fauville",
+      "name": "Évreux-Fauville (ALG B-28)",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 49.0286,
+      "lon": 1.2197,
+      "headingDeg": 36.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-20",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF",
+        "USAAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry",
+      "runways": [
+        {
+          "id": "evreux-fauville-rwy1",
+          "lat": 49.0286,
+          "lon": 1.2197,
+          "headingDeg": 36.0,
+          "lengthMeters": 1600.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "evreux-fauville-rwy2",
+          "lat": 49.0294,
+          "lon": 1.221,
+          "headingDeg": 104.0,
+          "lengthMeters": 1400.0,
+          "widthMeters": 44.0
+        }
+      ]
+    },
+    {
+      "id": "florennes",
+      "name": "Florennes (ALG A-78)",
+      "country": "Belgium",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 50.2433,
+      "lon": 4.6458,
+      "headingDeg": 79.0,
+      "lengthMeters": 1650.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "france-benelux",
+      "activeFrom": "1942-05-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "USAAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "fr-amberieu-air-base-ba-278",
+      "name": "Ambérieu Air Base (BA 278)",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 45.987301,
+      "lon": 5.32844,
+      "headingDeg": 7.4,
+      "lengthMeters": 2000.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFXA)",
+      "runways": [
+        {
+          "id": "fr-amberieu-air-base-ba-278-rwy1",
+          "lat": 45.987301,
+          "lon": 5.32844,
+          "headingDeg": 7.4,
+          "lengthMeters": 2000.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "fr-amberieu-air-base-ba-278-rwy2",
+          "lat": 45.987301,
+          "lon": 5.32844,
+          "headingDeg": 15.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 52.0
+        }
+      ]
+    },
+    {
+      "id": "fr-amboise-dierre-airfield",
+      "name": "Amboise Dierre Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 47.339771,
+      "lon": 0.945861,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFEF)"
+    },
+    {
+      "id": "fr-amiens-glisy-airfield",
+      "name": "Amiens Glisy Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 49.873004,
+      "lon": 2.387074,
+      "headingDeg": 116.0,
+      "lengthMeters": 1300.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFAY)",
+      "runways": [
+        {
+          "id": "fr-amiens-glisy-airfield-rwy1",
+          "lat": 49.873004,
+          "lon": 2.387074,
+          "headingDeg": 116.0,
+          "lengthMeters": 1300.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "fr-amiens-glisy-airfield-rwy2",
+          "lat": 49.873004,
+          "lon": 2.387074,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 52.0
+        }
+      ]
+    },
+    {
+      "id": "fr-annemasse-airfield",
+      "name": "Annemasse Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 46.192001,
+      "lon": 6.26839,
+      "headingDeg": 117.0,
+      "lengthMeters": 1300.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFLI)"
+    },
+    {
+      "id": "fr-apt-st-christol-air-base",
+      "name": "Apt St Christol Air Base",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 44.058234,
+      "lon": 5.494654,
+      "headingDeg": 0.0,
+      "lengthMeters": 1700.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (FR-1260)"
+    },
+    {
+      "id": "fr-arbois-airfield",
+      "name": "Arbois Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 46.919998,
+      "lon": 5.76,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (FR-1245)"
+    },
+    {
+      "id": "fr-argenton-sur-creuse-airfield",
+      "name": "Argenton-sur-Creuse Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 46.59626,
+      "lon": 1.601572,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFEG)"
+    },
+    {
+      "id": "fr-aspres-sur-buech-airfield",
+      "name": "Aspres-sur-Buëch Airfield",
+      "country": "France",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 44.517458,
+      "lon": 5.735743,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "Allied"
+      ],
+      "source": "OurAirports PD (LFNJ)"
+    },
+    {
+      "id": "fr-auch-gers-airfield",
+      "name": "Auch Gers Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 43.683606,
+      "lon": 0.599747,
+      "headingDeg": 184.0,
+      "lengthMeters": 1900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFDH)",
+      "runways": [
+        {
+          "id": "fr-auch-gers-airfield-rwy1",
+          "lat": 43.683606,
+          "lon": 0.599747,
+          "headingDeg": 184.0,
+          "lengthMeters": 1900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "fr-auch-gers-airfield-rwy2",
+          "lat": 43.683606,
+          "lon": 0.599747,
+          "headingDeg": 4.0,
+          "lengthMeters": 1900.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "fr-avignon-pujaut-airfield",
+      "name": "Avignon-Pujaut Airfield",
+      "country": "France",
+      "profile": "normandy-alg",
+      "lat": 43.996899,
+      "lon": 4.75556,
+      "headingDeg": 0.0,
+      "lengthMeters": 1150.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFNT)"
+    },
+    {
+      "id": "fr-avord-ba-702-air-base",
+      "name": "Avord (BA 702) Air Base",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 47.053299,
+      "lon": 2.6325,
+      "headingDeg": 60.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFOA)"
+    },
+    {
+      "id": "fr-bailleau-armenonville-airfield",
+      "name": "Bailleau Armenonville Airfield",
+      "country": "France",
+      "profile": "normandy-alg",
+      "lat": 48.5158,
+      "lon": 1.64,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFFL)"
+    },
+    {
+      "id": "fr-beaune-challanges-airfield",
+      "name": "Beaune-Challanges Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 47.006643,
+      "lon": 4.894132,
+      "headingDeg": 25.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFGF)"
+    },
+    {
+      "id": "fr-belfort-chaux-airfield",
+      "name": "Belfort Chaux Airfield",
+      "country": "France",
+      "profile": "normandy-alg",
+      "lat": 47.700732,
+      "lon": 6.831265,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFGG)",
+      "runways": [
+        {
+          "id": "fr-belfort-chaux-airfield-rwy1",
+          "lat": 47.700732,
+          "lon": 6.831265,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "fr-belfort-chaux-airfield-rwy2",
+          "lat": 47.700732,
+          "lon": 6.831265,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 52.0
+        },
+        {
+          "id": "fr-belfort-chaux-airfield-rwy3",
+          "lat": 47.700732,
+          "lon": 6.831265,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 50.0
+        }
+      ]
+    },
+    {
+      "id": "fr-belfort-fontaine-airfield",
+      "name": "Belfort-Fontaine Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 47.655602,
+      "lon": 7.01083,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (FR-1269)"
+    },
+    {
+      "id": "fr-berre-la-fare-airfield",
+      "name": "Berre-la-Fare Airfield",
+      "country": "France",
+      "profile": "normandy-alg",
+      "lat": 43.536659,
+      "lon": 5.177444,
+      "headingDeg": 84.0,
+      "lengthMeters": 1100.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFNR)"
+    },
+    {
+      "id": "fr-biscarrosse-parentis-airfield",
+      "name": "Biscarrosse Parentis Airfield",
+      "country": "France",
+      "profile": "normandy-alg",
+      "lat": 44.36756,
+      "lon": -1.133903,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFBS)",
+      "runways": [
+        {
+          "id": "fr-biscarrosse-parentis-airfield-rwy1",
+          "lat": 44.36756,
+          "lon": -1.133903,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "fr-biscarrosse-parentis-airfield-rwy2",
+          "lat": 44.36756,
+          "lon": -1.133903,
+          "headingDeg": 0.0,
+          "lengthMeters": 1300.0,
+          "widthMeters": 52.0
+        },
+        {
+          "id": "fr-biscarrosse-parentis-airfield-rwy3",
+          "lat": 44.36756,
+          "lon": -1.133903,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 52.0
+        }
+      ]
+    },
+    {
+      "id": "fr-blois-le-breuil-airfield",
+      "name": "Blois Le Breuil Airfield",
+      "country": "France",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 47.678502,
+      "lon": 1.20884,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "Allied"
+      ],
+      "source": "OurAirports PD (LFOQ)",
+      "runways": [
+        {
+          "id": "fr-blois-le-breuil-airfield-rwy1",
+          "lat": 47.678502,
+          "lon": 1.20884,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 52.0
+        },
+        {
+          "id": "fr-blois-le-breuil-airfield-rwy2",
+          "lat": 47.678502,
+          "lon": 1.20884,
+          "headingDeg": 122.0,
+          "lengthMeters": 1250.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "fr-blois-le-breuil-airfield-rwy3",
+          "lat": 47.678502,
+          "lon": 1.20884,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 52.0
+        }
+      ]
+    },
+    {
+      "id": "fr-bourg-ceyzeriat-airfield",
+      "name": "Bourg-Ceyzériat Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 46.200901,
+      "lon": 5.29203,
+      "headingDeg": 180.0,
+      "lengthMeters": 1150.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFHS)"
+    },
+    {
+      "id": "fr-bournizeaux-airfield",
+      "name": "Bournizeaux Airfield",
+      "country": "France",
+      "profile": "normandy-alg",
+      "lat": 46.88053,
+      "lon": -0.28448,
+      "headingDeg": 83.0,
+      "lengthMeters": 1100.0,
+      "widthMeters": 50.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (FR-0158)"
+    },
+    {
+      "id": "fr-bretigny-sur-orge-air-base",
+      "name": "Brétigny-sur-Orge Air Base",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 48.5961,
+      "lon": 2.33222,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (FR-1252)"
+    },
+    {
+      "id": "fr-brienne-le-chateau-airfield",
+      "name": "Brienne-le-Château Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 48.430396,
+      "lon": 4.472487,
+      "headingDeg": 99.0,
+      "lengthMeters": 1300.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFFN)"
+    },
+    {
+      "id": "fr-buno-bonnevaux-airfield",
+      "name": "Buno-Bonnevaux Airfield",
+      "country": "France",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 48.350074,
+      "lon": 2.424431,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "Allied"
+      ],
+      "source": "OurAirports PD (LFFB)"
+    },
+    {
+      "id": "fr-cambrai-epinoy-ba-103-air-base",
+      "name": "Cambrai-Épinoy (BA 103) Air Base",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 50.221802,
+      "lon": 3.15424,
+      "headingDeg": 94.2,
+      "lengthMeters": 2000.0,
+      "widthMeters": 50.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (FR-1238)"
+    },
+    {
+      "id": "fr-cazaux-ba-120-air-base",
+      "name": "Cazaux (BA 120) Air Base",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 44.533298,
+      "lon": -1.125,
+      "headingDeg": 57.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFBC)"
+    },
+    {
+      "id": "fr-chalon-champforgeuil-airfield",
+      "name": "Chalon Champforgeuil Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 46.825813,
+      "lon": 4.817646,
+      "headingDeg": 171.0,
+      "lengthMeters": 1450.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFLH)"
+    },
+    {
+      "id": "fr-chambery-challes-les-eaux-airfield",
+      "name": "Chambéry Challes-les-Eaux Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 45.5611,
+      "lon": 5.97576,
+      "headingDeg": 142.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFLE)"
+    },
+    {
+      "id": "fr-chambley-airfield",
+      "name": "Chambley airfield",
+      "country": "France",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 49.025501,
+      "lon": 5.87607,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "Allied"
+      ],
+      "source": "OurAirports PD (LFJY)",
+      "runways": [
+        {
+          "id": "fr-chambley-airfield-rwy1",
+          "lat": 49.025501,
+          "lon": 5.87607,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 52.0
+        },
+        {
+          "id": "fr-chambley-airfield-rwy2",
+          "lat": 49.025501,
+          "lon": 5.87607,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "fr-chambley-airfield-rwy3",
+          "lat": 49.025501,
+          "lon": 5.87607,
+          "headingDeg": 50.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 45.0
+        }
+      ]
+    },
+    {
+      "id": "fr-champ-de-courses-airfield",
+      "name": "Champ de Courses Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 48.2239,
+      "lon": 5.93528,
+      "headingDeg": 0.0,
+      "lengthMeters": 1200.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (FR-1255)"
+    },
+    {
+      "id": "fr-charleville-mezieres-ardennes-etienne-rich",
+      "name": "Charleville-Mézières Ardennes-Etienne Riché Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 49.783901,
+      "lon": 4.64708,
+      "headingDeg": 112.1,
+      "lengthMeters": 1500.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFQV)"
+    },
+    {
+      "id": "fr-chartres-metropole-airfield",
+      "name": "Chartres-Métropole Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 48.457502,
+      "lon": 1.519843,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFOR)"
+    },
+    {
+      "id": "fr-chateaudun-airfield",
+      "name": "Châteaudun Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 48.057907,
+      "lon": 1.379309,
+      "headingDeg": 98.5,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFOC)"
+    },
+    {
+      "id": "fr-chelles-le-pin-airfield",
+      "name": "Chelles-le-Pin Airfield",
+      "country": "France",
+      "profile": "normandy-alg",
+      "lat": 48.896568,
+      "lon": 2.606206,
+      "headingDeg": 37.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 50.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFPH)"
+    },
+    {
+      "id": "fr-cholet-le-pontreau-airfield",
+      "name": "Cholet Le Pontreau airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 47.0821,
+      "lon": -0.877064,
+      "headingDeg": 25.0,
+      "lengthMeters": 1400.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFOU)"
+    },
+    {
+      "id": "fr-cognac-chateaubernard-ba-709-air-base",
+      "name": "Cognac-Châteaubernard (BA 709) Air Base",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 45.658298,
+      "lon": -0.3175,
+      "headingDeg": 50.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFBG)",
+      "runways": [
+        {
+          "id": "fr-cognac-chateaubernard-ba-709-air-base-rwy1",
+          "lat": 45.658298,
+          "lon": -0.3175,
+          "headingDeg": 50.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 45.0
+        },
+        {
+          "id": "fr-cognac-chateaubernard-ba-709-air-base-rwy2",
+          "lat": 45.658298,
+          "lon": -0.3175,
+          "headingDeg": 84.0,
+          "lengthMeters": 1800.0,
+          "widthMeters": 52.0
+        }
+      ]
+    },
+    {
+      "id": "fr-colmar-meyenheim-air-base",
+      "name": "Colmar-Meyenheim Air Base",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 47.922001,
+      "lon": 7.39967,
+      "headingDeg": 14.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (FR-1239)"
+    },
+    {
+      "id": "fr-coulommiers-voisins-aerodrome",
+      "name": "Coulommiers-Voisins Aerodrome",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 48.839602,
+      "lon": 3.008653,
+      "headingDeg": 91.0,
+      "lengthMeters": 1400.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFPK)",
+      "runways": [
+        {
+          "id": "fr-coulommiers-voisins-aerodrome-rwy1",
+          "lat": 48.839602,
+          "lon": 3.008653,
+          "headingDeg": 91.0,
+          "lengthMeters": 1400.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "fr-coulommiers-voisins-aerodrome-rwy2",
+          "lat": 48.839602,
+          "lon": 3.008653,
+          "headingDeg": 0.0,
+          "lengthMeters": 1600.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "fr-coulommiers-voisins-aerodrome-rwy3",
+          "lat": 48.839602,
+          "lon": 3.008653,
+          "headingDeg": 91.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 50.0
+        }
+      ]
+    },
+    {
+      "id": "fr-creil-air-base",
+      "name": "Creil Air Base",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 49.253502,
+      "lon": 2.51914,
+      "headingDeg": 65.1,
+      "lengthMeters": 2000.0,
+      "widthMeters": 50.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFPC)"
+    },
+    {
+      "id": "fr-damblain-air-base",
+      "name": "Damblain Air Base",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 48.0863,
+      "lon": 5.66406,
+      "headingDeg": 68.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (FR-1242)"
+    },
+    {
+      "id": "fr-dijon-darois-airfield",
+      "name": "Dijon Darois Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 47.385278,
+      "lon": 4.946944,
+      "headingDeg": 17.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFGI)"
+    },
+    {
+      "id": "fr-edgar-soumille-airfield",
+      "name": "Edgar Soumille Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 44.027689,
+      "lon": 5.084255,
+      "headingDeg": 132.0,
+      "lengthMeters": 1200.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFNH)"
+    },
+    {
+      "id": "fr-etampes-mondesir-airfield",
+      "name": "Étampes-Mondésir Airfield",
+      "country": "France",
+      "profile": "normandy-alg",
+      "lat": 48.381901,
+      "lon": 2.07528,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFOX)"
+    },
+    {
+      "id": "fr-fayence-tourrettes-airfield",
+      "name": "Fayence-Tourrettes Airfield",
+      "country": "France",
+      "profile": "normandy-alg",
+      "lat": 43.609576,
+      "lon": 6.697369,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFMF)"
+    },
+    {
+      "id": "fr-fontenay-le-comte-airfield",
+      "name": "Fontenay Le Comte Airfield",
+      "country": "France",
+      "profile": "normandy-alg",
+      "lat": 46.441399,
+      "lon": -0.792778,
+      "headingDeg": 0.0,
+      "lengthMeters": 950.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFFK)"
+    },
+    {
+      "id": "fr-gap-tallard-airfield",
+      "name": "Gap-Tallard Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 44.455002,
+      "lon": 6.03778,
+      "headingDeg": 26.0,
+      "lengthMeters": 950.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFNA)"
+    },
+    {
+      "id": "fr-gray-saint-adrien-airfield",
+      "name": "Gray Saint-Adrien Airfield",
+      "country": "France",
+      "profile": "normandy-alg",
+      "lat": 47.431659,
+      "lon": 5.61775,
+      "headingDeg": 75.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFEV)"
+    },
+    {
+      "id": "fr-grenoble-le-versoud-airfield",
+      "name": "Grenoble Le Versoud Airfield",
+      "country": "France",
+      "profile": "normandy-alg",
+      "lat": 45.218047,
+      "lon": 5.848317,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFLG)"
+    },
+    {
+      "id": "fr-havre-saint-romain-de-colbosc-airfield",
+      "name": "Havre-Saint-Romain-de-Colbosc Airfield",
+      "country": "France",
+      "profile": "normandy-alg",
+      "lat": 49.544676,
+      "lon": 0.360403,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFOY)"
+    },
+    {
+      "id": "fr-issoire-le-broc-airfield",
+      "name": "Issoire-Le Broc Airfield",
+      "country": "France",
+      "profile": "normandy-alg",
+      "lat": 45.514999,
+      "lon": 3.2675,
+      "headingDeg": 176.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFHA)"
+    },
+    {
+      "id": "fr-issoudun-le-fay-airfield",
+      "name": "Issoudun Le Fay Airfield",
+      "country": "France",
+      "profile": "normandy-alg",
+      "lat": 46.887981,
+      "lon": 2.039903,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFEK)"
+    },
+    {
+      "id": "fr-istres-le-tube-air-base",
+      "name": "Istres-Le Tubé Air Base",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 43.522701,
+      "lon": 4.92384,
+      "headingDeg": 153.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFMI)"
+    },
+    {
+      "id": "fr-joigny-airfield",
+      "name": "Joigny Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 47.994462,
+      "lon": 3.392715,
+      "headingDeg": 79.0,
+      "lengthMeters": 1050.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFGK)"
+    },
+    {
+      "id": "fr-landivisiau-air-base",
+      "name": "Landivisiau Air Base",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 48.5303,
+      "lon": -4.15164,
+      "headingDeg": 73.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFRJ)"
+    },
+    {
+      "id": "fr-lanveoc-poulmic-air-base",
+      "name": "Lanvéoc-Poulmic Air Base",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 48.2817,
+      "lon": -4.44502,
+      "headingDeg": 51.0,
+      "lengthMeters": 1100.0,
+      "widthMeters": 40.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFRL)",
+      "runways": [
+        {
+          "id": "fr-lanveoc-poulmic-air-base-rwy1",
+          "lat": 48.2817,
+          "lon": -4.44502,
+          "headingDeg": 51.0,
+          "lengthMeters": 1100.0,
+          "widthMeters": 40.0
+        },
+        {
+          "id": "fr-lanveoc-poulmic-air-base-rwy2",
+          "lat": 48.2817,
+          "lon": -4.44502,
+          "headingDeg": 128.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 52.0
+        }
+      ]
+    },
+    {
+      "id": "fr-laon-chambry-airfield",
+      "name": "Laon-Chambry Airfield",
+      "country": "France",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 49.595798,
+      "lon": 3.63167,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "Allied"
+      ],
+      "source": "OurAirports PD (LFAF)"
+    },
+    {
+      "id": "fr-le-blanc-airfield",
+      "name": "Le Blanc Airfield",
+      "country": "France",
+      "profile": "normandy-alg",
+      "lat": 46.6208,
+      "lon": 1.0875,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFEL)"
+    },
+    {
+      "id": "fr-le-luc-le-cannet-airfield",
+      "name": "Le Luc-Le Cannet Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 43.384701,
+      "lon": 6.38714,
+      "headingDeg": 88.4,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFMC)",
+      "runways": [
+        {
+          "id": "fr-le-luc-le-cannet-airfield-rwy1",
+          "lat": 43.384701,
+          "lon": 6.38714,
+          "headingDeg": 88.4,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "fr-le-luc-le-cannet-airfield-rwy2",
+          "lat": 43.384701,
+          "lon": 6.38714,
+          "headingDeg": 130.2,
+          "lengthMeters": 1400.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "fr-le-puy-loudes-airfield",
+      "name": "Le Puy-Loudes Airfield",
+      "country": "France",
+      "profile": "normandy-alg",
+      "lat": 45.0807,
+      "lon": 3.76289,
+      "headingDeg": 151.0,
+      "lengthMeters": 1400.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFHP)"
+    },
+    {
+      "id": "fr-les-mureaux-airfield",
+      "name": "Les Mureaux Airfield",
+      "country": "France",
+      "profile": "normandy-alg",
+      "lat": 48.998299,
+      "lon": 1.94278,
+      "headingDeg": 0.0,
+      "lengthMeters": 1950.0,
+      "widthMeters": 50.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFXU)",
+      "runways": [
+        {
+          "id": "fr-les-mureaux-airfield-rwy1",
+          "lat": 48.998299,
+          "lon": 1.94278,
+          "headingDeg": 0.0,
+          "lengthMeters": 1950.0,
+          "widthMeters": 50.0
+        },
+        {
+          "id": "fr-les-mureaux-airfield-rwy2",
+          "lat": 48.998299,
+          "lon": 1.94278,
+          "headingDeg": 0.0,
+          "lengthMeters": 1950.0,
+          "widthMeters": 50.0
+        },
+        {
+          "id": "fr-les-mureaux-airfield-rwy3",
+          "lat": 48.998299,
+          "lon": 1.94278,
+          "headingDeg": 0.0,
+          "lengthMeters": 1950.0,
+          "widthMeters": 50.0
+        }
+      ]
+    },
+    {
+      "id": "fr-les-sables-d-olonne-talmont-airport",
+      "name": "Les Sables-d'Olonne Talmont Airport",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 46.476898,
+      "lon": -1.72278,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFOO)"
+    },
+    {
+      "id": "fr-lezignan-corbieres-airfield",
+      "name": "Lézignan-Corbières Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 43.1758,
+      "lon": 2.73417,
+      "headingDeg": 78.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFMZ)"
+    },
+    {
+      "id": "fr-libourne-artigues-de-lussac-airfield",
+      "name": "Libourne-Artigues-de-Lussac Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 44.98347,
+      "lon": -0.138359,
+      "headingDeg": 35.0,
+      "lengthMeters": 1100.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFDI)"
+    },
+    {
+      "id": "fr-lieutenant-etienne-mantoux-air-base",
+      "name": "Lieutenant Étienne Mantoux Air Base",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 49.226898,
+      "lon": 5.67222,
+      "headingDeg": 14.0,
+      "lengthMeters": 1700.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFQE)"
+    },
+    {
+      "id": "fr-lucon-chasnais-aerodrome",
+      "name": "Luçon - Chasnais Aerodrome",
+      "country": "France",
+      "profile": "normandy-alg",
+      "lat": 46.461913,
+      "lon": -1.241447,
+      "headingDeg": 79.4,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (FR-0320)"
+    },
+    {
+      "id": "fr-lurcy-levis-airfield",
+      "name": "Lurcy-Lévis Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 46.712283,
+      "lon": 2.944768,
+      "headingDeg": 57.0,
+      "lengthMeters": 1500.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFJU)"
+    },
+    {
+      "id": "fr-luxeuil-saint-sauveur-ba-116-air-base",
+      "name": "Luxeuil-Saint-Sauveur (BA 116) Air Base",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 47.787747,
+      "lon": 6.353419,
+      "headingDeg": 38.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 36.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFSX)",
+      "runways": [
+        {
+          "id": "fr-luxeuil-saint-sauveur-ba-116-air-base-rwy1",
+          "lat": 47.787747,
+          "lon": 6.353419,
+          "headingDeg": 38.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 36.0
+        },
+        {
+          "id": "fr-luxeuil-saint-sauveur-ba-116-air-base-rwy2",
+          "lat": 47.787747,
+          "lon": 6.353419,
+          "headingDeg": 113.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 45.0
+        }
+      ]
+    },
+    {
+      "id": "fr-macon-charnay-airfield",
+      "name": "Mâcon-Charnay Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 46.295131,
+      "lon": 4.795977,
+      "headingDeg": 174.0,
+      "lengthMeters": 1250.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFLM)"
+    },
+    {
+      "id": "fr-marcq-en-baroeul-airfield",
+      "name": "Marcq-en-Baroeul Airfield",
+      "country": "France",
+      "profile": "normandy-alg",
+      "lat": 50.687199,
+      "lon": 3.07556,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFQO)",
+      "runways": [
+        {
+          "id": "fr-marcq-en-baroeul-airfield-rwy1",
+          "lat": 50.687199,
+          "lon": 3.07556,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 52.0
+        },
+        {
+          "id": "fr-marcq-en-baroeul-airfield-rwy2",
+          "lat": 50.687199,
+          "lon": 3.07556,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 50.0
+        },
+        {
+          "id": "fr-marcq-en-baroeul-airfield-rwy3",
+          "lat": 50.687199,
+          "lon": 3.07556,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 52.0
+        }
+      ]
+    },
+    {
+      "id": "fr-meaux-esbly-airfield",
+      "name": "Meaux-Esbly Airfield",
+      "country": "France",
+      "profile": "normandy-alg",
+      "lat": 48.927462,
+      "lon": 2.833457,
+      "headingDeg": 0.0,
+      "lengthMeters": 1150.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFPE)",
+      "runways": [
+        {
+          "id": "fr-meaux-esbly-airfield-rwy1",
+          "lat": 48.927462,
+          "lon": 2.833457,
+          "headingDeg": 0.0,
+          "lengthMeters": 1150.0,
+          "widthMeters": 52.0
+        },
+        {
+          "id": "fr-meaux-esbly-airfield-rwy2",
+          "lat": 48.927462,
+          "lon": 2.833457,
+          "headingDeg": 0.0,
+          "lengthMeters": 1100.0,
+          "widthMeters": 52.0
+        },
+        {
+          "id": "fr-meaux-esbly-airfield-rwy3",
+          "lat": 48.927462,
+          "lon": 2.833457,
+          "headingDeg": 0.0,
+          "lengthMeters": 1000.0,
+          "widthMeters": 52.0
+        }
+      ]
+    },
+    {
+      "id": "fr-melun-villaroche-airfield",
+      "name": "Melun-Villaroche Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 48.604698,
+      "lon": 2.67112,
+      "headingDeg": 13.0,
+      "lengthMeters": 1300.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFPM)",
+      "runways": [
+        {
+          "id": "fr-melun-villaroche-airfield-rwy1",
+          "lat": 48.604698,
+          "lon": 2.67112,
+          "headingDeg": 13.0,
+          "lengthMeters": 1300.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "fr-melun-villaroche-airfield-rwy2",
+          "lat": 48.604698,
+          "lon": 2.67112,
+          "headingDeg": 103.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 45.0
+        }
+      ]
+    },
+    {
+      "id": "fr-mende-brenoux-airfield",
+      "name": "Mende-Brenoux Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 44.502102,
+      "lon": 3.53282,
+      "headingDeg": 125.0,
+      "lengthMeters": 1300.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFNB)"
+    },
+    {
+      "id": "fr-metz-frescaty-ba-128-air-base",
+      "name": "Metz-Frescaty (BA 128) Air Base",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 49.073415,
+      "lon": 6.132946,
+      "headingDeg": 9.8,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (FR-1240)"
+    },
+    {
+      "id": "fr-mont-dauphin-saint-crepin-airfield",
+      "name": "Mont-Dauphin Saint-Crépin Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 44.701698,
+      "lon": 6.60028,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFNC)"
+    },
+    {
+      "id": "fr-mont-de-marsan-ba-118-air-base",
+      "name": "Mont-de-Marsan (BA 118) Air Base",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 43.911701,
+      "lon": -0.5075,
+      "headingDeg": 87.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFBM)"
+    },
+    {
+      "id": "fr-montargis-vimory-airfield",
+      "name": "Montargis Vimory Airfield",
+      "country": "France",
+      "profile": "normandy-alg",
+      "lat": 47.960602,
+      "lon": 2.68583,
+      "headingDeg": 0.0,
+      "lengthMeters": 1200.0,
+      "widthMeters": 50.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFEM)"
+    },
+    {
+      "id": "fr-montbeliard-courcelles-airfield",
+      "name": "Montbéliard-Courcelles Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 47.487,
+      "lon": 6.79054,
+      "headingDeg": 79.4,
+      "lengthMeters": 1700.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFSM)"
+    },
+    {
+      "id": "fr-moulins-avermes-airfield",
+      "name": "Moulins Avermes Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 46.592637,
+      "lon": 3.318354,
+      "headingDeg": 0.0,
+      "lengthMeters": 1050.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (FR-1184)"
+    },
+    {
+      "id": "fr-moulins-montbeugny-airfield",
+      "name": "Moulins-Montbeugny Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 46.534599,
+      "lon": 3.42372,
+      "headingDeg": 83.2,
+      "lengthMeters": 1300.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFHY)"
+    },
+    {
+      "id": "fr-mulhouse-habsheim-airfield",
+      "name": "Mulhouse-Habsheim Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 47.741299,
+      "lon": 7.43221,
+      "headingDeg": 21.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFGB)"
+    },
+    {
+      "id": "fr-nancy-azelot-airfield",
+      "name": "Nancy Azelot Airfield",
+      "country": "France",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 48.59347,
+      "lon": 6.241035,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "Allied"
+      ],
+      "source": "OurAirports PD (LFEX)"
+    },
+    {
+      "id": "fr-nancy-malzeville-airfield",
+      "name": "Nancy-Malzéville Airfield",
+      "country": "France",
+      "profile": "normandy-alg",
+      "lat": 48.7244,
+      "lon": 6.20778,
+      "headingDeg": 0.0,
+      "lengthMeters": 950.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFEZ)",
+      "runways": [
+        {
+          "id": "fr-nancy-malzeville-airfield-rwy1",
+          "lat": 48.7244,
+          "lon": 6.20778,
+          "headingDeg": 0.0,
+          "lengthMeters": 950.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "fr-nancy-malzeville-airfield-rwy2",
+          "lat": 48.7244,
+          "lon": 6.20778,
+          "headingDeg": 0.0,
+          "lengthMeters": 950.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "fr-nancy-malzeville-airfield-rwy3",
+          "lat": 48.7244,
+          "lon": 6.20778,
+          "headingDeg": 0.0,
+          "lengthMeters": 1000.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "fr-nancy-ochey-ba-133-air-base",
+      "name": "Nancy-Ochey (BA 133) Air Base",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 48.583099,
+      "lon": 5.955,
+      "headingDeg": 19.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFSO)"
+    },
+    {
+      "id": "fr-nangis-les-loges-aerodrome",
+      "name": "Nangis-Les Loges Aerodrome",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 48.596199,
+      "lon": 3.00679,
+      "headingDeg": 53.0,
+      "lengthMeters": 950.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFAI)"
+    },
+    {
+      "id": "fr-nimes-courbessac-airfield",
+      "name": "Nîmes Courbessac Airfield",
+      "country": "France",
+      "profile": "normandy-alg",
+      "lat": 43.853901,
+      "lon": 4.41361,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFME)"
+    },
+    {
+      "id": "fr-nogaro-airfield",
+      "name": "Nogaro Airfield",
+      "country": "France",
+      "profile": "normandy-alg",
+      "lat": 43.769699,
+      "lon": -0.032778,
+      "headingDeg": 0.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFCN)"
+    },
+    {
+      "id": "fr-oloron-herrere-airfield",
+      "name": "Oloron Herrere Airfield",
+      "country": "France",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 43.163503,
+      "lon": -0.561494,
+      "headingDeg": 0.0,
+      "lengthMeters": 1100.0,
+      "widthMeters": 50.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "Allied"
+      ],
+      "source": "OurAirports PD (LFCO)"
+    },
+    {
+      "id": "fr-orange-caritat-ba-115-air-base",
+      "name": "Orange-Caritat (BA 115) Air Base",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 44.140499,
+      "lon": 4.86672,
+      "headingDeg": 144.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFMO)"
+    },
+    {
+      "id": "fr-orbigny-les-pallis-airfield",
+      "name": "Orbigny Les Pallis Airfield",
+      "country": "France",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 47.221389,
+      "lon": 1.285556,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "Allied"
+      ],
+      "source": "OurAirports PD (FR-0586)"
+    },
+    {
+      "id": "fr-orleans-bricy-ba-123-air-base",
+      "name": "Orléans-Bricy (BA 123) Air Base",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 47.987801,
+      "lon": 1.76056,
+      "headingDeg": 69.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFOJ)"
+    },
+    {
+      "id": "fr-oyonnax-arbent-airfield",
+      "name": "Oyonnax-Arbent Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 46.278424,
+      "lon": 5.666342,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (FR-1249)"
+    },
+    {
+      "id": "fr-peronne-saint-quentin-airfield",
+      "name": "Péronne Saint-Quentin Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 49.868871,
+      "lon": 3.029566,
+      "headingDeg": 91.0,
+      "lengthMeters": 1350.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFAG)"
+    },
+    {
+      "id": "fr-perpignan-rivesaltes-llabanere-airport",
+      "name": "Perpignan-Rivesaltes (Llabanère) Airport",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 42.740398,
+      "lon": 2.87067,
+      "headingDeg": 128.0,
+      "lengthMeters": 1100.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFMP)",
+      "runways": [
+        {
+          "id": "fr-perpignan-rivesaltes-llabanere-airport-rwy1",
+          "lat": 42.740398,
+          "lon": 2.87067,
+          "headingDeg": 128.0,
+          "lengthMeters": 1100.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "fr-perpignan-rivesaltes-llabanere-airport-rwy2",
+          "lat": 42.740398,
+          "lon": 2.87067,
+          "headingDeg": 148.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 45.0
+        }
+      ]
+    },
+    {
+      "id": "fr-persan-beaumont-airfield",
+      "name": "Persan-Beaumont Airfield",
+      "country": "France",
+      "profile": "normandy-alg",
+      "lat": 49.165798,
+      "lon": 2.31306,
+      "headingDeg": 53.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFPA)",
+      "runways": [
+        {
+          "id": "fr-persan-beaumont-airfield-rwy1",
+          "lat": 49.165798,
+          "lon": 2.31306,
+          "headingDeg": 53.0,
+          "lengthMeters": 1000.0,
+          "widthMeters": 52.0
+        },
+        {
+          "id": "fr-persan-beaumont-airfield-rwy2",
+          "lat": 49.165798,
+          "lon": 2.31306,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "fr-persan-beaumont-airfield-rwy3",
+          "lat": 49.165798,
+          "lon": 2.31306,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "fr-phalsbourg-bourscheid-air-base",
+      "name": "Phalsbourg-Bourscheid Air Base",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 48.766203,
+      "lon": 7.200551,
+      "headingDeg": 57.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFQP)"
+    },
+    {
+      "id": "fr-pont-saint-esprit-airfield",
+      "name": "Pont-Saint-Esprit Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 44.269402,
+      "lon": 4.65333,
+      "headingDeg": 0.0,
+      "lengthMeters": 950.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (FR-1250)"
+    },
+    {
+      "id": "fr-pont-saint-vincent-airfield",
+      "name": "Pont-Saint-Vincent Airfield",
+      "country": "France",
+      "profile": "normandy-alg",
+      "lat": 48.600127,
+      "lon": 6.056514,
+      "headingDeg": 0.0,
+      "lengthMeters": 1200.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFSV)",
+      "runways": [
+        {
+          "id": "fr-pont-saint-vincent-airfield-rwy1",
+          "lat": 48.600127,
+          "lon": 6.056514,
+          "headingDeg": 0.0,
+          "lengthMeters": 1200.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "fr-pont-saint-vincent-airfield-rwy2",
+          "lat": 48.600127,
+          "lon": 6.056514,
+          "headingDeg": 0.0,
+          "lengthMeters": 1150.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "fr-pont-saint-vincent-airfield-rwy3",
+          "lat": 48.600127,
+          "lon": 6.056514,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 52.0
+        }
+      ]
+    },
+    {
+      "id": "fr-pont-sur-yonne-airfield",
+      "name": "Pont-sur-Yonne Airfield",
+      "country": "France",
+      "profile": "normandy-alg",
+      "lat": 48.291587,
+      "lon": 3.245745,
+      "headingDeg": 0.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFGO)"
+    },
+    {
+      "id": "fr-pontoise-cormeilles-aerodrome",
+      "name": "Pontoise-Cormeilles Aerodrome",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 49.096064,
+      "lon": 2.035543,
+      "headingDeg": 45.0,
+      "lengthMeters": 1700.0,
+      "widthMeters": 47.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFPT)",
+      "runways": [
+        {
+          "id": "fr-pontoise-cormeilles-aerodrome-rwy1",
+          "lat": 49.096064,
+          "lon": 2.035543,
+          "headingDeg": 45.0,
+          "lengthMeters": 1700.0,
+          "widthMeters": 47.0
+        },
+        {
+          "id": "fr-pontoise-cormeilles-aerodrome-rwy2",
+          "lat": 49.096064,
+          "lon": 2.035543,
+          "headingDeg": 118.0,
+          "lengthMeters": 1550.0,
+          "widthMeters": 45.0
+        }
+      ]
+    },
+    {
+      "id": "fr-reims-champagne-ba-112-air-base",
+      "name": "Reims-Champagne (BA 112) Air Base",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 49.310001,
+      "lon": 4.05,
+      "headingDeg": 67.5,
+      "lengthMeters": 2000.0,
+      "widthMeters": 48.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (FR-1241)"
+    },
+    {
+      "id": "fr-romilly-sur-seine-airfield",
+      "name": "Romilly Sur Seine Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 48.500599,
+      "lon": 3.76333,
+      "headingDeg": 0.0,
+      "lengthMeters": 1250.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (FR-1253)",
+      "runways": [
+        {
+          "id": "fr-romilly-sur-seine-airfield-rwy1",
+          "lat": 48.500599,
+          "lon": 3.76333,
+          "headingDeg": 0.0,
+          "lengthMeters": 1250.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "fr-romilly-sur-seine-airfield-rwy2",
+          "lat": 48.500599,
+          "lon": 3.76333,
+          "headingDeg": 0.0,
+          "lengthMeters": 1000.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "fr-saint-dizier-robinson-air-base",
+      "name": "Saint-Dizier – Robinson Air Base",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 48.636002,
+      "lon": 4.89942,
+      "headingDeg": 113.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFSI)"
+    },
+    {
+      "id": "fr-saint-florentin-cheu-airfield",
+      "name": "Saint-Florentin - Chéu Airfield",
+      "country": "France",
+      "profile": "normandy-alg",
+      "lat": 47.98019,
+      "lon": 3.775583,
+      "headingDeg": 0.0,
+      "lengthMeters": 1100.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFGP)",
+      "runways": [
+        {
+          "id": "fr-saint-florentin-cheu-airfield-rwy1",
+          "lat": 47.98019,
+          "lon": 3.775583,
+          "headingDeg": 0.0,
+          "lengthMeters": 1100.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "fr-saint-florentin-cheu-airfield-rwy2",
+          "lat": 47.98019,
+          "lon": 3.775583,
+          "headingDeg": 0.0,
+          "lengthMeters": 1100.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "fr-saint-florentin-cheu-airfield-rwy3",
+          "lat": 47.98019,
+          "lon": 3.775583,
+          "headingDeg": 0.0,
+          "lengthMeters": 1050.0,
+          "widthMeters": 52.0
+        }
+      ]
+    },
+    {
+      "id": "fr-saint-rambert-d-albon-airfield",
+      "name": "Saint-Rambert-d'Albon Airfield",
+      "country": "France",
+      "profile": "normandy-alg",
+      "lat": 45.251531,
+      "lon": 4.826403,
+      "headingDeg": 7.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFLR)"
+    },
+    {
+      "id": "fr-saintes-thenac-airfield",
+      "name": "Saintes Thénac Airfield",
+      "country": "France",
+      "profile": "normandy-alg",
+      "lat": 45.7019,
+      "lon": -0.636111,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFXB)",
+      "runways": [
+        {
+          "id": "fr-saintes-thenac-airfield-rwy1",
+          "lat": 45.7019,
+          "lon": -0.636111,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "fr-saintes-thenac-airfield-rwy2",
+          "lat": 45.7019,
+          "lon": -0.636111,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "fr-saintes-thenac-airfield-rwy3",
+          "lat": 45.7019,
+          "lon": -0.636111,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "fr-salon-de-provence-ba-701-air-base",
+      "name": "Salon-de-Provence (BA 701) Air Base",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 43.6064,
+      "lon": 5.10925,
+      "headingDeg": 91.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 42.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFMY)",
+      "runways": [
+        {
+          "id": "fr-salon-de-provence-ba-701-air-base-rwy1",
+          "lat": 43.6064,
+          "lon": 5.10925,
+          "headingDeg": 91.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 42.0
+        },
+        {
+          "id": "fr-salon-de-provence-ba-701-air-base-rwy2",
+          "lat": 43.6064,
+          "lon": 5.10925,
+          "headingDeg": 160.1,
+          "lengthMeters": 2000.0,
+          "widthMeters": 45.0
+        },
+        {
+          "id": "fr-salon-de-provence-ba-701-air-base-rwy3",
+          "lat": 43.6064,
+          "lon": 5.10925,
+          "headingDeg": 160.0,
+          "lengthMeters": 950.0,
+          "widthMeters": 52.0
+        }
+      ]
+    },
+    {
+      "id": "fr-sarrebourg-buhl-airfield",
+      "name": "Sarrebourg Buhl Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 48.716875,
+      "lon": 7.074316,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFGT)"
+    },
+    {
+      "id": "fr-sarreguemines-neunkirch-airfield",
+      "name": "Sarreguemines Neunkirch Airfield",
+      "country": "France",
+      "profile": "normandy-alg",
+      "lat": 49.128101,
+      "lon": 7.10833,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFGU)"
+    },
+    {
+      "id": "fr-semur-en-auxois-airfield",
+      "name": "Semur-en-Auxois Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 47.480998,
+      "lon": 4.342976,
+      "headingDeg": 42.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFGQ)"
+    },
+    {
+      "id": "fr-sezanne-saint-remy-airfield",
+      "name": "Sézanne-Saint-Remy Airfield",
+      "country": "France",
+      "profile": "normandy-alg",
+      "lat": 48.70957,
+      "lon": 3.763304,
+      "headingDeg": 57.0,
+      "lengthMeters": 950.0,
+      "widthMeters": 50.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFFZ)"
+    },
+    {
+      "id": "fr-strasbourg-neuhof-airfield",
+      "name": "Strasbourg Neuhof Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 48.553263,
+      "lon": 7.776604,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFGC)"
+    },
+    {
+      "id": "fr-til-chatel-airfield",
+      "name": "Til Châtel Airfield",
+      "country": "France",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 47.546293,
+      "lon": 5.210438,
+      "headingDeg": 13.0,
+      "lengthMeters": 1050.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "Allied"
+      ],
+      "source": "OurAirports PD (LFET)"
+    },
+    {
+      "id": "fr-toulouse-francazal-ba-101-air-base",
+      "name": "Toulouse-Francazal (BA 101) Air Base",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 43.545601,
+      "lon": 1.3675,
+      "headingDeg": 115.0,
+      "lengthMeters": 1800.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFBF)"
+    },
+    {
+      "id": "fr-ussel-thalamy-airfield",
+      "name": "Ussel-Thalamy Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 45.535738,
+      "lon": 2.424474,
+      "headingDeg": 100.0,
+      "lengthMeters": 1350.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFCU)"
+    },
+    {
+      "id": "fr-valence-chabeuil-airport",
+      "name": "Valence-Chabeuil Airport",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 44.9216,
+      "lon": 4.9699,
+      "headingDeg": 7.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFLU)",
+      "runways": [
+        {
+          "id": "fr-valence-chabeuil-airport-rwy1",
+          "lat": 44.9216,
+          "lon": 4.9699,
+          "headingDeg": 7.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 45.0
+        },
+        {
+          "id": "fr-valence-chabeuil-airport-rwy2",
+          "lat": 44.9216,
+          "lon": 4.9699,
+          "headingDeg": 8.0,
+          "lengthMeters": 1200.0,
+          "widthMeters": 50.0
+        }
+      ]
+    },
+    {
+      "id": "fr-valenciennes-denain-airfield",
+      "name": "Valenciennes-Denain Airfield",
+      "country": "France",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 50.327823,
+      "lon": 3.461061,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 50.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "Allied"
+      ],
+      "source": "OurAirports PD (LFAV)",
+      "runways": [
+        {
+          "id": "fr-valenciennes-denain-airfield-rwy1",
+          "lat": 50.327823,
+          "lon": 3.461061,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 50.0
+        },
+        {
+          "id": "fr-valenciennes-denain-airfield-rwy2",
+          "lat": 50.327823,
+          "lon": 3.461061,
+          "headingDeg": 110.0,
+          "lengthMeters": 1700.0,
+          "widthMeters": 45.0
+        },
+        {
+          "id": "fr-valenciennes-denain-airfield-rwy3",
+          "lat": 50.327823,
+          "lon": 3.461061,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 50.0
+        }
+      ]
+    },
+    {
+      "id": "fr-velizy-villacoublay-air-base",
+      "name": "Vélizy-Villacoublay Air Base",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 48.774406,
+      "lon": 2.203102,
+      "headingDeg": 88.0,
+      "lengthMeters": 1800.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFPV)"
+    },
+    {
+      "id": "fr-verdun-le-rozelier-airfield",
+      "name": "Verdun-Le Rozelier Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 49.122398,
+      "lon": 5.46905,
+      "headingDeg": 99.9,
+      "lengthMeters": 1100.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFGW)"
+    },
+    {
+      "id": "fr-vesoul-frotey-airfield",
+      "name": "Vesoul-Frotey Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 47.638588,
+      "lon": 6.204443,
+      "headingDeg": 82.0,
+      "lengthMeters": 1400.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFQW)"
+    },
+    {
+      "id": "fr-villefranche-tarare-airfield",
+      "name": "Villefranche-Tarare Airfield",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 45.918314,
+      "lon": 4.635184,
+      "headingDeg": 181.0,
+      "lengthMeters": 1050.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFHV)"
+    },
+    {
+      "id": "fr-vinon-airfield",
+      "name": "Vinon Airfield",
+      "country": "France",
+      "profile": "normandy-alg",
+      "lat": 43.737801,
+      "lon": 5.78417,
+      "headingDeg": 0.0,
+      "lengthMeters": 1250.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (LFNF)"
+    },
+    {
+      "id": "gilze-rijen",
+      "name": "Gilze-Rijen Air Base",
+      "country": "Netherlands",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 51.5672,
+      "lon": 4.9317,
+      "headingDeg": 102.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry",
+      "runways": [
+        {
+          "id": "gilze-rijen-rwy1",
+          "lat": 51.5672,
+          "lon": 4.9317,
+          "headingDeg": 102.0,
+          "lengthMeters": 1600.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "gilze-rijen-rwy2",
+          "lat": 51.568,
+          "lon": 4.933,
+          "headingDeg": 17.0,
+          "lengthMeters": 1300.0,
+          "widthMeters": 44.0
+        }
+      ]
+    },
+    {
+      "id": "leeuwarden",
+      "name": "Leeuwarden Air Base",
+      "country": "Netherlands",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 53.2286,
+      "lon": 5.7606,
+      "headingDeg": 52.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry",
+      "runways": [
+        {
+          "id": "leeuwarden-rwy1",
+          "lat": 53.2286,
+          "lon": 5.7606,
+          "headingDeg": 52.0,
+          "lengthMeters": 1600.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "leeuwarden-rwy2",
+          "lat": 53.2292,
+          "lon": 5.7592,
+          "headingDeg": 89.0,
+          "lengthMeters": 1300.0,
+          "widthMeters": 44.0
+        }
+      ]
+    },
+    {
+      "id": "lille-marcq",
+      "name": "Lille–Vendeville (ALG B-57)",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 50.5619,
+      "lon": 3.0894,
+      "headingDeg": 80.0,
+      "lengthMeters": 1500.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "nl-de-kooy-airfield-den-helder-naval-air-stat",
+      "name": "De Kooy Airfield / Den Helder Naval Air Station",
+      "country": "Netherlands",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 52.923401,
+      "lon": 4.78062,
+      "headingDeg": 30.0,
+      "lengthMeters": 1250.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (EHKD)"
+    },
+    {
+      "id": "nl-deelen-air-base",
+      "name": "Deelen Air Base",
+      "country": "Netherlands",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 52.0606,
+      "lon": 5.87306,
+      "headingDeg": 18.0,
+      "lengthMeters": 1050.0,
+      "widthMeters": 50.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (EHDL)"
+    },
+    {
+      "id": "nl-valkenburg-naval-air-base",
+      "name": "Valkenburg Naval Air Base",
+      "country": "Netherlands",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 52.1661,
+      "lon": 4.41794,
+      "headingDeg": 52.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (NL-0145)",
+      "runways": [
+        {
+          "id": "nl-valkenburg-naval-air-base-rwy1",
+          "lat": 52.1661,
+          "lon": 4.41794,
+          "headingDeg": 52.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 45.0
+        },
+        {
+          "id": "nl-valkenburg-naval-air-base-rwy2",
+          "lat": 52.1661,
+          "lon": 4.41794,
+          "headingDeg": 163.0,
+          "lengthMeters": 1500.0,
+          "widthMeters": 45.0
+        }
+      ]
+    },
+    {
+      "id": "nl-woensdrecht-air-base",
+      "name": "Woensdrecht Air Base",
+      "country": "Netherlands",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 51.4491,
+      "lon": 4.34203,
+      "headingDeg": 67.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "france-benelux",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD (EHWO)",
+      "runways": [
+        {
+          "id": "nl-woensdrecht-air-base-rwy1",
+          "lat": 51.4491,
+          "lon": 4.34203,
+          "headingDeg": 67.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 45.0
+        },
+        {
+          "id": "nl-woensdrecht-air-base-rwy2",
+          "lat": 51.4491,
+          "lon": 4.34203,
+          "headingDeg": 69.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "saint-omer-longuenesse",
+      "name": "Saint-Omer–Longuenesse",
+      "country": "France",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 50.7275,
+      "lon": 2.2325,
+      "headingDeg": 92.0,
+      "lengthMeters": 1300.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "france-benelux",
+      "activeFrom": "1940-05-25",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
     },
     {
       "id": "venlo-herongen",
@@ -155,8 +3772,31 @@
       "region": "france-benelux",
       "activeFrom": "1941-03-01",
       "activeTo": "1945-05-08",
-      "operators": ["Luftwaffe", "USAAF"],
+      "operators": [
+        "Luftwaffe",
+        "USAAF"
+      ],
       "source": "OurAirports / Wikidata: Fliegerhorst Venlo / ALG Y-55 (51°22'07\"N 006°12'44\"E, RWY 12/30)"
+    },
+    {
+      "id": "volkel",
+      "name": "Volkel (ALG B-80)",
+      "country": "Netherlands",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 51.6572,
+      "lon": 5.6908,
+      "headingDeg": 60.0,
+      "lengthMeters": 1500.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "france-benelux",
+      "activeFrom": "1940-08-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
     }
   ]
 }

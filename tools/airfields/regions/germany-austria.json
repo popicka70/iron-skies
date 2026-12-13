@@ -2,72 +2,195 @@
   "region": "germany-austria",
   "airfields": [
     {
-      "id": "munich-riem",
-      "name": "Munich-Riem (Fliegerhorst)",
-      "country": "Germany",
-      "profile": "luftwaffe-fliegerhorst",
-      "lat": 48.137778,
-      "lon": 11.690278,
-      "headingDeg": 70.0,
-      "lengthMeters": 1600.0,
-      "widthMeters": 46.0,
-      "tier": 1,
+      "id": "at-brumowski-air-base",
+      "name": "Brumowski  Air Base",
+      "country": "Austria",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 48.320278,
+      "lon": 16.113333,
+      "headingDeg": 50.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
       "region": "germany-austria",
       "activeFrom": "1940-01-01",
       "activeTo": "1945-05-08",
-      "operators": ["Luftwaffe", "USAAF"],
-      "source": "Wikidata / OurAirports: Flughafen München-Riem (48°08'16\"N 011°41'25\"E, RWY 07/25)"
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (LOXT)",
+      "runways": [
+        {
+          "id": "at-brumowski-air-base-rwy1",
+          "lat": 48.320278,
+          "lon": 16.113333,
+          "headingDeg": 50.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "at-brumowski-air-base-rwy2",
+          "lat": 48.320278,
+          "lon": 16.113333,
+          "headingDeg": 84.0,
+          "lengthMeters": 1400.0,
+          "widthMeters": 45.0
+        },
+        {
+          "id": "at-brumowski-air-base-rwy3",
+          "lat": 48.320278,
+          "lon": 16.113333,
+          "headingDeg": 84.0,
+          "lengthMeters": 950.0,
+          "widthMeters": 32.0
+        }
+      ]
     },
     {
-      "id": "vienna-aspern",
-      "name": "Vienna-Aspern (Fliegerhorst)",
+      "id": "at-dobersberg-airfield",
+      "name": "Dobersberg Airfield",
       "country": "Austria",
       "profile": "luftwaffe-fliegerhorst",
-      "lat": 48.224722,
-      "lon": 16.508333,
-      "headingDeg": 130.0,
-      "lengthMeters": 1200.0,
-      "widthMeters": 44.0,
-      "tier": 1,
+      "lat": 48.922222,
+      "lon": 15.296944,
+      "headingDeg": 115.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
       "region": "germany-austria",
       "activeFrom": "1940-01-01",
       "activeTo": "1945-05-08",
-      "operators": ["Luftwaffe", "VVS"],
-      "source": "Wikidata / OSM: Flugplatz Aspern (48°13'29\"N 016°30'30\"E, RWY 13/31)"
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (LOAB)"
     },
     {
-      "id": "rechlin-larz",
-      "name": "Rechlin-Lärz (Erprobungsstelle)",
-      "country": "Germany",
-      "profile": "luftwaffe-fliegerhorst",
-      "lat": 53.306389,
-      "lon": 12.753056,
-      "headingDeg": 80.0,
-      "lengthMeters": 1500.0,
-      "widthMeters": 44.0,
-      "tier": 1,
+      "id": "at-hinterstoisser-air-base",
+      "name": "Hinterstoisser Air Base",
+      "country": "Austria",
+      "profile": "alpine-valley-base",
+      "lat": 47.202801,
+      "lon": 14.7442,
+      "headingDeg": 81.0,
+      "lengthMeters": 1400.0,
+      "widthMeters": 40.0,
+      "tier": 2,
       "region": "germany-austria",
       "activeFrom": "1940-01-01",
       "activeTo": "1945-05-08",
-      "operators": ["Luftwaffe", "VVS"],
-      "source": "Wikidata / OurAirports: Rechlin-Lärz (53°18'23\"N 012°45'11\"E, RWY 08/26)"
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (LOXZ)",
+      "runways": [
+        {
+          "id": "at-hinterstoisser-air-base-rwy1",
+          "lat": 47.202801,
+          "lon": 14.7442,
+          "headingDeg": 81.0,
+          "lengthMeters": 1400.0,
+          "widthMeters": 40.0
+        },
+        {
+          "id": "at-hinterstoisser-air-base-rwy2",
+          "lat": 47.202801,
+          "lon": 14.7442,
+          "headingDeg": 81.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 52.0
+        }
+      ]
     },
     {
-      "id": "hildesheim",
-      "name": "Hildesheim (Feldflugplatz)",
-      "country": "Germany",
+      "id": "at-voslau-kottingbrunn-airfield",
+      "name": "Vöslau-Kottingbrunn Airfield",
+      "country": "Austria",
       "profile": "luftwaffe-feldflugplatz",
-      "lat": 52.18,
-      "lon": 9.945556,
-      "headingDeg": 70.0,
-      "lengthMeters": 1200.0,
-      "widthMeters": 44.0,
-      "tier": 1,
+      "lat": 47.964444,
+      "lon": 16.259444,
+      "headingDeg": 83.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
       "region": "germany-austria",
       "activeFrom": "1940-01-01",
       "activeTo": "1945-05-08",
-      "operators": ["Luftwaffe", "USAAF"],
-      "source": "OurAirports / Wikidata: Flugplatz Hildesheim / ALG R-16 (52°10'48\"N 009°56'44\"E, RWY 07/25)"
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (LOAV)",
+      "runways": [
+        {
+          "id": "at-voslau-kottingbrunn-airfield-rwy1",
+          "lat": 47.964444,
+          "lon": 16.259444,
+          "headingDeg": 83.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "at-voslau-kottingbrunn-airfield-rwy2",
+          "lat": 47.964444,
+          "lon": 16.259444,
+          "headingDeg": 130.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "at-voslau-kottingbrunn-airfield-rwy3",
+          "lat": 47.964444,
+          "lon": 16.259444,
+          "headingDeg": 130.0,
+          "lengthMeters": 950.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "at-wels-airfield",
+      "name": "Wels Airfield",
+      "country": "Austria",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 48.182513,
+      "lon": 14.039283,
+      "headingDeg": 84.0,
+      "lengthMeters": 950.0,
+      "widthMeters": 50.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (LOLW)",
+      "runways": [
+        {
+          "id": "at-wels-airfield-rwy1",
+          "lat": 48.182513,
+          "lon": 14.039283,
+          "headingDeg": 84.0,
+          "lengthMeters": 950.0,
+          "widthMeters": 50.0
+        },
+        {
+          "id": "at-wels-airfield-rwy2",
+          "lat": 48.182513,
+          "lon": 14.039283,
+          "headingDeg": 84.0,
+          "lengthMeters": 1400.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "at-wels-airfield-rwy3",
+          "lat": 48.182513,
+          "lon": 14.039283,
+          "headingDeg": 84.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 45.0
+        }
+      ]
     },
     {
       "id": "bad-aibling",
@@ -83,8 +206,2362 @@
       "region": "germany-austria",
       "activeFrom": "1940-01-01",
       "activeTo": "1945-05-08",
-      "operators": ["Luftwaffe", "USAAF"],
+      "operators": [
+        "Luftwaffe",
+        "USAAF"
+      ],
       "source": "Wikidata / OSM: Fliegerhorst Bad Aibling (47°52'46\"N 011°58'00\"E, grass field)"
+    },
+    {
+      "id": "berlin-gatow",
+      "name": "Berlin-Gatow (Fliegerhorst)",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 52.4744,
+      "lon": 13.1381,
+      "headingDeg": 82.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS",
+        "RAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "berlin-tempelhof",
+      "name": "Berlin-Tempelhof",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 52.4736,
+      "lon": 13.4017,
+      "headingDeg": 90.0,
+      "lengthMeters": 1800.0,
+      "widthMeters": 50.0,
+      "tier": 1,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS",
+        "USAAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "cologne-butzweilerhof",
+      "name": "Cologne-Butzweilerhof",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 50.985,
+      "lon": 6.8986,
+      "headingDeg": 55.0,
+      "lengthMeters": 1400.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "USAAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "de-aalen-heidenheim-elchingen-airfield",
+      "name": "Aalen Heidenheim Elchingen Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 48.777779,
+      "lon": 10.264722,
+      "headingDeg": 89.0,
+      "lengthMeters": 950.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDPA)"
+    },
+    {
+      "id": "de-anklam-otto-lilienthal-airfield",
+      "name": "Anklam Otto Lilienthal Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 53.832801,
+      "lon": 13.668607,
+      "headingDeg": 96.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDCA)"
+    },
+    {
+      "id": "de-antersberg-airfield",
+      "name": "Antersberg Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 47.9629,
+      "lon": 11.9955,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (DE-0062)"
+    },
+    {
+      "id": "de-august-euler-airfield",
+      "name": "August Euler Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 49.853757,
+      "lon": 8.586243,
+      "headingDeg": 0.0,
+      "lengthMeters": 1100.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (DE-0003)"
+    },
+    {
+      "id": "de-bamberg-breitenau-airfield",
+      "name": "Bamberg-Breitenau Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 49.920403,
+      "lon": 10.914233,
+      "headingDeg": 32.0,
+      "lengthMeters": 1100.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDQA)",
+      "runways": [
+        {
+          "id": "de-bamberg-breitenau-airfield-rwy1",
+          "lat": 49.920403,
+          "lon": 10.914233,
+          "headingDeg": 32.0,
+          "lengthMeters": 1100.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "de-bamberg-breitenau-airfield-rwy2",
+          "lat": 49.920403,
+          "lon": 10.914233,
+          "headingDeg": 36.0,
+          "lengthMeters": 1150.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "de-bautzen-airfield",
+      "name": "Bautzen Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 51.193611,
+      "lon": 14.519722,
+      "headingDeg": 69.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 50.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDAB)",
+      "runways": [
+        {
+          "id": "de-bautzen-airfield-rwy1",
+          "lat": 51.193611,
+          "lon": 14.519722,
+          "headingDeg": 69.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 50.0
+        },
+        {
+          "id": "de-bautzen-airfield-rwy2",
+          "lat": 51.193611,
+          "lon": 14.519722,
+          "headingDeg": 69.0,
+          "lengthMeters": 1000.0,
+          "widthMeters": 40.0
+        }
+      ]
+    },
+    {
+      "id": "de-bensheimer-stadtwiesen-airfield",
+      "name": "Bensheimer Stadtwiesen Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 49.6926,
+      "lon": 8.5819,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (DE-0137)"
+    },
+    {
+      "id": "de-berliner-heide-airfield",
+      "name": "Berliner Heide Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 52.6697,
+      "lon": 10.3705,
+      "headingDeg": 30.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (DE-0111)"
+    },
+    {
+      "id": "de-berneck-airfield",
+      "name": "Berneck Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 48.5737,
+      "lon": 9.7291,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (DE-0282)"
+    },
+    {
+      "id": "de-blexen-airfield",
+      "name": "Blexen Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 53.5383,
+      "lon": 8.5388,
+      "headingDeg": 90.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 40.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (DE-0113)"
+    },
+    {
+      "id": "de-bohlen-airfield",
+      "name": "Böhlen Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 51.21389,
+      "lon": 12.363611,
+      "headingDeg": 0.0,
+      "lengthMeters": 950.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDOE)"
+    },
+    {
+      "id": "de-bohlenbergerfeld-airfield",
+      "name": "Bohlenbergerfeld Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 53.418,
+      "lon": 7.9039,
+      "headingDeg": 50.0,
+      "lengthMeters": 950.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (DE-0121)"
+    },
+    {
+      "id": "de-bremgarten-airfield",
+      "name": "Bremgarten Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 47.903186,
+      "lon": 7.617416,
+      "headingDeg": 53.0,
+      "lengthMeters": 1650.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDTG)"
+    },
+    {
+      "id": "de-bronkow-airfield",
+      "name": "Bronkow Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 51.672075,
+      "lon": 13.960104,
+      "headingDeg": 73.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 40.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDBQ)"
+    },
+    {
+      "id": "de-buchel-air-base",
+      "name": "Büchel Air Base",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 50.173801,
+      "lon": 7.06333,
+      "headingDeg": 29.3,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (ETSB)"
+    },
+    {
+      "id": "de-buckeburg-air-base",
+      "name": "Bückeburg Air Base",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 52.2785,
+      "lon": 9.08217,
+      "headingDeg": 77.6,
+      "lengthMeters": 1850.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (ETHB)"
+    },
+    {
+      "id": "de-celle-army-airfield",
+      "name": "Celle Army Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 52.591202,
+      "lon": 10.0221,
+      "headingDeg": 81.0,
+      "lengthMeters": 1850.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (ETHC)"
+    },
+    {
+      "id": "de-cottbus-neuhausen-airfield",
+      "name": "Cottbus-Neuhausen Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 51.684723,
+      "lon": 14.423056,
+      "headingDeg": 106.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDAP)"
+    },
+    {
+      "id": "de-deckenpfronn-egelsee-airfield",
+      "name": "Deckenpfronn-Egelsee Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 48.6385,
+      "lon": 8.8175,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (DE-0298)"
+    },
+    {
+      "id": "de-dessau-airfield",
+      "name": "Dessau Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 51.8318,
+      "lon": 12.184011,
+      "headingDeg": 87.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDAD)"
+    },
+    {
+      "id": "de-diepholz-air-base",
+      "name": "Diepholz Air Base",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 52.585556,
+      "lon": 8.342222,
+      "headingDeg": 85.0,
+      "lengthMeters": 1300.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (ETND)"
+    },
+    {
+      "id": "de-donaueschingen-villingen-airfield",
+      "name": "Donaueschingen-Villingen Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 47.973331,
+      "lon": 8.522222,
+      "headingDeg": 178.0,
+      "lengthMeters": 1300.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDTD)"
+    },
+    {
+      "id": "de-eisenhuttenstadt-airfield",
+      "name": "Eisenhüttenstadt Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 52.197199,
+      "lon": 14.585696,
+      "headingDeg": 110.0,
+      "lengthMeters": 1150.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDAE)"
+    },
+    {
+      "id": "de-emmel-airfield-dedelow-airport",
+      "name": "Emmel Airfield Dedelow Airport",
+      "country": "Germany",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 53.356388,
+      "lon": 13.783611,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (DE-0888)"
+    },
+    {
+      "id": "de-emmerich-airfield",
+      "name": "Emmerich Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 51.8221,
+      "lon": 6.2745,
+      "headingDeg": 128.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (DE-0179)"
+    },
+    {
+      "id": "de-erding-air-base",
+      "name": "Erding Air Base",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 48.3223,
+      "lon": 11.9487,
+      "headingDeg": 79.0,
+      "lengthMeters": 1200.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (DE-0884)"
+    },
+    {
+      "id": "de-eschborn-air-base",
+      "name": "Eschborn Air Base",
+      "country": "Germany",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 50.135764,
+      "lon": 8.549981,
+      "headingDeg": 117.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 36.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (DE-0481)"
+    },
+    {
+      "id": "de-eschenlohe-airfield",
+      "name": "Eschenlohe Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 47.6235,
+      "lon": 11.18388,
+      "headingDeg": 168.3,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (DE-0076)"
+    },
+    {
+      "id": "de-esslingen-jagerhaus-airfield",
+      "name": "Esslingen-Jägerhaus Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 48.762222,
+      "lon": 9.333889,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 51.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (DE-0279)"
+    },
+    {
+      "id": "de-eutingen-airfield",
+      "name": "Eutingen Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 48.485439,
+      "lon": 8.778033,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (DE-0202)"
+    },
+    {
+      "id": "de-faberg-air-base",
+      "name": "Faßberg Air Base",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 52.919399,
+      "lon": 10.185827,
+      "headingDeg": 91.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (ETHS)",
+      "runways": [
+        {
+          "id": "de-faberg-air-base-rwy1",
+          "lat": 52.919399,
+          "lon": 10.185827,
+          "headingDeg": 91.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "de-faberg-air-base-rwy2",
+          "lat": 52.919399,
+          "lon": 10.185827,
+          "headingDeg": 88.3,
+          "lengthMeters": 1000.0,
+          "widthMeters": 50.0
+        }
+      ]
+    },
+    {
+      "id": "de-finsterwalde-schacksdorf-airfield",
+      "name": "Finsterwalde-Schacksdorf Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 51.60743,
+      "lon": 13.737702,
+      "headingDeg": 89.0,
+      "lengthMeters": 1200.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDUS)",
+      "runways": [
+        {
+          "id": "de-finsterwalde-schacksdorf-airfield-rwy1",
+          "lat": 51.60743,
+          "lon": 13.737702,
+          "headingDeg": 89.0,
+          "lengthMeters": 1200.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "de-finsterwalde-schacksdorf-airfield-rwy2",
+          "lat": 51.60743,
+          "lon": 13.737702,
+          "headingDeg": 89.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 40.0
+        }
+      ]
+    },
+    {
+      "id": "de-fritzlar-army-airfield",
+      "name": "Fritzlar Army Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 51.1146,
+      "lon": 9.286,
+      "headingDeg": 119.0,
+      "lengthMeters": 1050.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (ETHF)"
+    },
+    {
+      "id": "de-furstenfeldbruck-air-base",
+      "name": "Fürstenfeldbruck Air Base",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 48.205555,
+      "lon": 11.266944,
+      "headingDeg": 93.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 46.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (DE-0885)"
+    },
+    {
+      "id": "de-geilenkirchen-air-base",
+      "name": "Geilenkirchen Air Base",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 50.9608,
+      "lon": 6.04242,
+      "headingDeg": 91.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (ETNG)"
+    },
+    {
+      "id": "de-gera-leumnitz-airfield",
+      "name": "Gera-Leumnitz Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 50.881668,
+      "lon": 12.135833,
+      "headingDeg": 59.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDAJ)"
+    },
+    {
+      "id": "de-groenhain-airfield",
+      "name": "Großenhain Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 51.308056,
+      "lon": 13.555556,
+      "headingDeg": 111.0,
+      "lengthMeters": 1400.0,
+      "widthMeters": 48.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDAK)"
+    },
+    {
+      "id": "de-groruckerswalde-airfield",
+      "name": "Großrückerswalde Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 50.644169,
+      "lon": 13.126389,
+      "headingDeg": 107.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 40.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDAG)"
+    },
+    {
+      "id": "de-gutersloh-air-base",
+      "name": "Gütersloh Air Base",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 51.922104,
+      "lon": 8.308732,
+      "headingDeg": 91.2,
+      "lengthMeters": 2000.0,
+      "widthMeters": 46.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (DE-0886)"
+    },
+    {
+      "id": "de-hahnweide-airfield",
+      "name": "Hahnweide Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 48.631841,
+      "lon": 9.429201,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDST)"
+    },
+    {
+      "id": "de-halle-oppin-airfield",
+      "name": "Halle-Oppin Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 51.552223,
+      "lon": 12.053889,
+      "headingDeg": 109.0,
+      "lengthMeters": 1100.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDAQ)"
+    },
+    {
+      "id": "de-hohenfels-army-airfield",
+      "name": "Hohenfels Army Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 49.216541,
+      "lon": 11.836064,
+      "headingDeg": 90.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (ETIH)"
+    },
+    {
+      "id": "de-hohn-air-base",
+      "name": "Hohn Air Base",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 54.312199,
+      "lon": 9.53817,
+      "headingDeg": 79.4,
+      "lengthMeters": 2000.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (ETNH)"
+    },
+    {
+      "id": "de-holzdorf-air-base",
+      "name": "Holzdorf Air Base",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 51.767799,
+      "lon": 13.1677,
+      "headingDeg": 93.3,
+      "lengthMeters": 2000.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (ETSH)"
+    },
+    {
+      "id": "de-hoya-airfield",
+      "name": "Hoya Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 52.8119,
+      "lon": 9.1638,
+      "headingDeg": 119.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (DE-0106)"
+    },
+    {
+      "id": "de-itzehoe-hungriger-wolf-airfield",
+      "name": "Itzehoe Hungriger Wolf Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 53.992009,
+      "lon": 9.576409,
+      "headingDeg": 0.0,
+      "lengthMeters": 1050.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDHF)"
+    },
+    {
+      "id": "de-jena-schongleina-airfield",
+      "name": "Jena-Schöngleina Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 50.915345,
+      "lon": 11.714201,
+      "headingDeg": 18.0,
+      "lengthMeters": 1150.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDBJ)"
+    },
+    {
+      "id": "de-jever-air-base",
+      "name": "Jever Air Base",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 53.533501,
+      "lon": 7.88867,
+      "headingDeg": 101.6,
+      "lengthMeters": 2000.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (DE-0882)"
+    },
+    {
+      "id": "de-kamenz-airfield",
+      "name": "Kamenz Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 51.296944,
+      "lon": 14.1275,
+      "headingDeg": 34.0,
+      "lengthMeters": 1100.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDCM)"
+    },
+    {
+      "id": "de-kassel-waldau-airfield",
+      "name": "Kassel-Waldau Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 51.280833,
+      "lon": 9.505278,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (DE-0520)"
+    },
+    {
+      "id": "de-kempten-durach-airfield",
+      "name": "Kempten-Durach Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 47.691944,
+      "lon": 10.338056,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDMK)"
+    },
+    {
+      "id": "de-klippeneck-airfield",
+      "name": "Klippeneck Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 48.1075,
+      "lon": 8.762778,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (DE-0238)",
+      "runways": [
+        {
+          "id": "de-klippeneck-airfield-rwy1",
+          "lat": 48.1075,
+          "lon": 8.762778,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 52.0
+        },
+        {
+          "id": "de-klippeneck-airfield-rwy2",
+          "lat": 48.1075,
+          "lon": 8.762778,
+          "headingDeg": 0.0,
+          "lengthMeters": 1250.0,
+          "widthMeters": 46.0
+        }
+      ]
+    },
+    {
+      "id": "de-kyritz-airfield",
+      "name": "Kyritz Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 52.918888,
+      "lon": 12.425278,
+      "headingDeg": 138.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDBK)"
+    },
+    {
+      "id": "de-landsberg-am-lech-air-base",
+      "name": "Landsberg am Lech Air Base",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 48.070599,
+      "lon": 10.906,
+      "headingDeg": 72.2,
+      "lengthMeters": 2000.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (DE-0883)"
+    },
+    {
+      "id": "de-landshut-airfield",
+      "name": "Landshut Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 48.512019,
+      "lon": 12.034865,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDML)"
+    },
+    {
+      "id": "de-laupheim-air-base",
+      "name": "Laupheim Air Base",
+      "country": "Germany",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 48.220299,
+      "lon": 9.91002,
+      "headingDeg": 34.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 50.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (ETHL)",
+      "runways": [
+        {
+          "id": "de-laupheim-air-base-rwy1",
+          "lat": 48.220299,
+          "lon": 9.91002,
+          "headingDeg": 34.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 50.0
+        },
+        {
+          "id": "de-laupheim-air-base-rwy2",
+          "lat": 48.220299,
+          "lon": 9.91002,
+          "headingDeg": 93.0,
+          "lengthMeters": 1650.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "de-leibertingen-airfield",
+      "name": "Leibertingen Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 48.0445,
+      "lon": 9.0314,
+      "headingDeg": 0.0,
+      "lengthMeters": 950.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (DE-0313)"
+    },
+    {
+      "id": "de-ludwigshafen-airfield",
+      "name": "Ludwigshafen Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 49.4131,
+      "lon": 8.3518,
+      "headingDeg": 0.0,
+      "lengthMeters": 950.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (DE-0215)"
+    },
+    {
+      "id": "de-magdeburg-city-airfield",
+      "name": "Magdeburg City Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 52.073612,
+      "lon": 11.626389,
+      "headingDeg": 86.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDBM)"
+    },
+    {
+      "id": "de-mainz-finthen-airfield",
+      "name": "Mainz-Finthen Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 49.967499,
+      "lon": 8.147222,
+      "headingDeg": 74.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDFZ)",
+      "runways": [
+        {
+          "id": "de-mainz-finthen-airfield-rwy1",
+          "lat": 49.967499,
+          "lon": 8.147222,
+          "headingDeg": 74.0,
+          "lengthMeters": 1000.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "de-mainz-finthen-airfield-rwy2",
+          "lat": 49.967499,
+          "lon": 8.147222,
+          "headingDeg": 77.0,
+          "lengthMeters": 1000.0,
+          "widthMeters": 52.0
+        }
+      ]
+    },
+    {
+      "id": "de-mendig-airfield",
+      "name": "Mendig Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 50.366001,
+      "lon": 7.31533,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (ETHM)"
+    },
+    {
+      "id": "de-mengen-hohentengen-airfield",
+      "name": "Mengen-Hohentengen Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 48.05389,
+      "lon": 9.372778,
+      "headingDeg": 79.0,
+      "lengthMeters": 1550.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDTM)",
+      "runways": [
+        {
+          "id": "de-mengen-hohentengen-airfield-rwy1",
+          "lat": 48.05389,
+          "lon": 9.372778,
+          "headingDeg": 79.0,
+          "lengthMeters": 1550.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "de-mengen-hohentengen-airfield-rwy2",
+          "lat": 48.05389,
+          "lon": 9.372778,
+          "headingDeg": 79.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "de-merseburg-airfield",
+      "name": "Merseburg Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 51.362564,
+      "lon": 11.94113,
+      "headingDeg": 77.0,
+      "lengthMeters": 1150.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDAM)"
+    },
+    {
+      "id": "de-mullheim-airfield",
+      "name": "Müllheim Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 47.824316,
+      "lon": 7.639475,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (DE-0295)"
+    },
+    {
+      "id": "de-musbach-airfield",
+      "name": "Musbach Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 48.5027,
+      "lon": 8.4786,
+      "headingDeg": 0.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (DE-0322)",
+      "runways": [
+        {
+          "id": "de-musbach-airfield-rwy1",
+          "lat": 48.5027,
+          "lon": 8.4786,
+          "headingDeg": 0.0,
+          "lengthMeters": 1000.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "de-musbach-airfield-rwy2",
+          "lat": 48.5027,
+          "lon": 8.4786,
+          "headingDeg": 0.0,
+          "lengthMeters": 1000.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "de-neustadt-glewe-airfield",
+      "name": "Neustadt-Glewe Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 53.362444,
+      "lon": 11.613764,
+      "headingDeg": 85.0,
+      "lengthMeters": 1200.0,
+      "widthMeters": 40.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDAN)"
+    },
+    {
+      "id": "de-niederstetten-army-air-base",
+      "name": "Niederstetten Army Air Base",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 49.39162,
+      "lon": 9.956747,
+      "headingDeg": 75.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (ETHN)"
+    },
+    {
+      "id": "de-nordhausen-airfield",
+      "name": "Nordhausen Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 51.493475,
+      "lon": 10.837562,
+      "headingDeg": 99.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDAO)"
+    },
+    {
+      "id": "de-norvenich-air-base",
+      "name": "Nörvenich Air Base",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 50.8312,
+      "lon": 6.65817,
+      "headingDeg": 67.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (ETNN)"
+    },
+    {
+      "id": "de-oehna-airfield",
+      "name": "Oehna Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 51.899734,
+      "lon": 13.052809,
+      "headingDeg": 79.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDBO)"
+    },
+    {
+      "id": "de-oerlinghausen-airfield",
+      "name": "Oerlinghausen Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 51.93222,
+      "lon": 8.661667,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDLO)"
+    },
+    {
+      "id": "de-ohlstadt-airfield",
+      "name": "Ohlstadt Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 47.65869,
+      "lon": 11.23507,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (DE-0075)"
+    },
+    {
+      "id": "de-pattonville-airfield",
+      "name": "Pattonville Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 48.864166,
+      "lon": 9.224722,
+      "headingDeg": 102.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDTQ)"
+    },
+    {
+      "id": "de-peine-glindbruchkippe-airfield",
+      "name": "Peine-Glindbruchkippe Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 52.3238,
+      "lon": 10.1815,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (DE-0125)"
+    },
+    {
+      "id": "de-pirna-pratzschwitz-airfield",
+      "name": "Pirna-Pratzschwitz Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 50.979603,
+      "lon": 13.908445,
+      "headingDeg": 113.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 40.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDAR)"
+    },
+    {
+      "id": "de-purkshof-airfield",
+      "name": "Purkshof Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 54.161667,
+      "lon": 12.248611,
+      "headingDeg": 0.0,
+      "lengthMeters": 1100.0,
+      "widthMeters": 40.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDCX)"
+    },
+    {
+      "id": "de-ramstein-air-base",
+      "name": "Ramstein Air Base",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 49.436901,
+      "lon": 7.60028,
+      "headingDeg": 82.8,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (ETAR)",
+      "runways": [
+        {
+          "id": "de-ramstein-air-base-rwy1",
+          "lat": 49.436901,
+          "lon": 7.60028,
+          "headingDeg": 82.8,
+          "lengthMeters": 2000.0,
+          "widthMeters": 45.0
+        },
+        {
+          "id": "de-ramstein-air-base-rwy2",
+          "lat": 49.436901,
+          "lon": 7.60028,
+          "headingDeg": 87.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 45.0
+        }
+      ]
+    },
+    {
+      "id": "de-rendsburg-schachtholm-airfield",
+      "name": "Rendsburg-Schachtholm Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 54.220001,
+      "lon": 9.599444,
+      "headingDeg": 35.0,
+      "lengthMeters": 950.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDXR)"
+    },
+    {
+      "id": "de-reute-bad-waldsee-airfield",
+      "name": "Reute/Bad Waldsee Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 47.915,
+      "lon": 9.710278,
+      "headingDeg": 144.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (DE-0224)"
+    },
+    {
+      "id": "de-riedlingen-airfield",
+      "name": "Riedlingen Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 48.144444,
+      "lon": 9.466666,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (DE-0293)"
+    },
+    {
+      "id": "de-riesa-canitz-airfield",
+      "name": "Riesa-Canitz Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 51.3024,
+      "lon": 13.228,
+      "headingDeg": 0.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (DE-0230)"
+    },
+    {
+      "id": "de-roitzschjora-airfield",
+      "name": "Roitzschjora Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 51.577778,
+      "lon": 12.494444,
+      "headingDeg": 93.0,
+      "lengthMeters": 1200.0,
+      "widthMeters": 40.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDAW)"
+    },
+    {
+      "id": "de-rothenburg-gorlitz-airfield",
+      "name": "Rothenburg/Görlitz Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 51.363335,
+      "lon": 14.95,
+      "headingDeg": 173.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDBR)",
+      "runways": [
+        {
+          "id": "de-rothenburg-gorlitz-airfield-rwy1",
+          "lat": 51.363335,
+          "lon": 14.95,
+          "headingDeg": 173.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "de-rothenburg-gorlitz-airfield-rwy2",
+          "lat": 51.363335,
+          "lon": 14.95,
+          "headingDeg": 173.0,
+          "lengthMeters": 1200.0,
+          "widthMeters": 40.0
+        }
+      ]
+    },
+    {
+      "id": "de-schleswig-air-base",
+      "name": "Schleswig Air Base",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 54.459301,
+      "lon": 9.51633,
+      "headingDeg": 47.7,
+      "lengthMeters": 2000.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (ETNS)",
+      "runways": [
+        {
+          "id": "de-schleswig-air-base-rwy1",
+          "lat": 54.459301,
+          "lon": 9.51633,
+          "headingDeg": 47.7,
+          "lengthMeters": 2000.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "de-schleswig-air-base-rwy2",
+          "lat": 54.459301,
+          "lon": 9.51633,
+          "headingDeg": 74.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 45.0
+        }
+      ]
+    },
+    {
+      "id": "de-schmoldow-airfield",
+      "name": "Schmoldow Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 53.972761,
+      "lon": 13.343377,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDBY)"
+    },
+    {
+      "id": "de-schonhagen-airfield",
+      "name": "Schönhagen Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 52.204631,
+      "lon": 13.159526,
+      "headingDeg": 75.0,
+      "lengthMeters": 1500.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDAZ)",
+      "runways": [
+        {
+          "id": "de-schonhagen-airfield-rwy1",
+          "lat": 52.204631,
+          "lon": 13.159526,
+          "headingDeg": 75.0,
+          "lengthMeters": 1500.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "de-schonhagen-airfield-rwy2",
+          "lat": 52.204631,
+          "lon": 13.159526,
+          "headingDeg": 121.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "de-schonhagen-airfield-rwy3",
+          "lat": 52.204631,
+          "lon": 13.159526,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 40.0
+        }
+      ]
+    },
+    {
+      "id": "de-schwarzheide-schipkau-airfield",
+      "name": "Schwarzheide/Schipkau Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 51.491929,
+      "lon": 13.879366,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDBZ)"
+    },
+    {
+      "id": "de-spangdahlem-air-base",
+      "name": "Spangdahlem Air Base",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 49.976507,
+      "lon": 6.698413,
+      "headingDeg": 44.7,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (ETAD)"
+    },
+    {
+      "id": "de-speyer-airfield",
+      "name": "Speyer Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 49.304722,
+      "lon": 8.451389,
+      "headingDeg": 165.0,
+      "lengthMeters": 1700.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDRY)"
+    },
+    {
+      "id": "de-stapelburg-airfield",
+      "name": "Stapelburg Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 51.914044,
+      "lon": 10.68326,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (DE-0190)"
+    },
+    {
+      "id": "de-stendal-borstel-airfield",
+      "name": "Stendal-Borstel Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 52.628887,
+      "lon": 11.818611,
+      "headingDeg": 83.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDOV)"
+    },
+    {
+      "id": "de-strausberg-airfield",
+      "name": "Strausberg Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 52.580555,
+      "lon": 13.916667,
+      "headingDeg": 45.0,
+      "lengthMeters": 1200.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDAY)"
+    },
+    {
+      "id": "de-templin-gro-dolln-airfield",
+      "name": "Templin/Groß Dölln Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 53.028258,
+      "lon": 13.54022,
+      "headingDeg": 90.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (DE-0879)"
+    },
+    {
+      "id": "de-ubersberg-airfield",
+      "name": "Übersberg Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 48.4584,
+      "lon": 9.2977,
+      "headingDeg": 0.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (DE-0247)"
+    },
+    {
+      "id": "de-warngau-airfield",
+      "name": "Warngau Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 47.82399,
+      "lon": 11.70398,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (DE-0005)"
+    },
+    {
+      "id": "de-wiesbaden-army-airfield",
+      "name": "Wiesbaden Army Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 50.049801,
+      "lon": 8.3254,
+      "headingDeg": 73.3,
+      "lengthMeters": 2000.0,
+      "widthMeters": 37.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (ETOU)"
+    },
+    {
+      "id": "de-wittmundhafen-air-base",
+      "name": "Wittmundhafen Air Base",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 53.547798,
+      "lon": 7.66733,
+      "headingDeg": 78.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (ETNT)"
+    },
+    {
+      "id": "de-worms-airfield",
+      "name": "Worms Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 49.606945,
+      "lon": 8.368333,
+      "headingDeg": 61.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EDFV)"
+    },
+    {
+      "id": "de-wunstorf-air-base",
+      "name": "Wunstorf Air Base",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 52.457298,
+      "lon": 9.42717,
+      "headingDeg": 26.0,
+      "lengthMeters": 1700.0,
+      "widthMeters": 48.0,
+      "tier": 2,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (ETNW)",
+      "runways": [
+        {
+          "id": "de-wunstorf-air-base-rwy1",
+          "lat": 52.457298,
+          "lon": 9.42717,
+          "headingDeg": 26.0,
+          "lengthMeters": 1700.0,
+          "widthMeters": 48.0
+        },
+        {
+          "id": "de-wunstorf-air-base-rwy2",
+          "lat": 52.457298,
+          "lon": 9.42717,
+          "headingDeg": 81.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 45.0
+        },
+        {
+          "id": "de-wunstorf-air-base-rwy3",
+          "lat": 52.457298,
+          "lon": 9.42717,
+          "headingDeg": 81.4,
+          "lengthMeters": 1100.0,
+          "widthMeters": 40.0
+        }
+      ]
+    },
+    {
+      "id": "hildesheim",
+      "name": "Hildesheim (Feldflugplatz)",
+      "country": "Germany",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 52.18,
+      "lon": 9.945556,
+      "headingDeg": 70.0,
+      "lengthMeters": 1200.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "USAAF"
+      ],
+      "source": "OurAirports / Wikidata: Flugplatz Hildesheim / ALG R-16 (52°10'48\"N 009°56'44\"E, RWY 07/25)"
+    },
+    {
+      "id": "lechfeld",
+      "name": "Lechfeld (Me 262 / ALG R-71)",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 48.1861,
+      "lon": 10.8617,
+      "headingDeg": 30.0,
+      "lengthMeters": 1950.0,
+      "widthMeters": 50.0,
+      "tier": 1,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "USAAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "munich-riem",
+      "name": "Munich-Riem (Fliegerhorst)",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 48.137778,
+      "lon": 11.690278,
+      "headingDeg": 70.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "USAAF"
+      ],
+      "source": "Wikidata / OurAirports: Flughafen München-Riem (48°08'16\"N 011°41'25\"E, RWY 07/25)"
+    },
+    {
+      "id": "neuburg",
+      "name": "Neuburg an der Donau (ALG R-60)",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 48.7117,
+      "lon": 11.2117,
+      "headingDeg": 94.0,
+      "lengthMeters": 1800.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "USAAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "peenemunde",
+      "name": "Peenemünde Airfield",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 54.1583,
+      "lon": 13.7744,
+      "headingDeg": 133.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "rechlin-larz",
+      "name": "Rechlin-Lärz (Erprobungsstelle)",
+      "country": "Germany",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 53.306389,
+      "lon": 12.753056,
+      "headingDeg": 80.0,
+      "lengthMeters": 1500.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "Wikidata / OurAirports: Rechlin-Lärz (53°18'23\"N 012°45'11\"E, RWY 08/26)"
+    },
+    {
+      "id": "vienna-aspern",
+      "name": "Vienna-Aspern (Fliegerhorst)",
+      "country": "Austria",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 48.224722,
+      "lon": 16.508333,
+      "headingDeg": 130.0,
+      "lengthMeters": 1200.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "germany-austria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "Wikidata / OSM: Flugplatz Aspern (48°13'29\"N 016°30'30\"E, RWY 13/31)"
     }
   ]
 }

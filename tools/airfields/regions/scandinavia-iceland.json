@@ -1,0 +1,1905 @@
+{
+  "region": "scandinavia-iceland",
+  "airfields": [
+    {
+      "id": "banak-lakselv",
+      "name": "Banak (Lakselv)",
+      "country": "Norway",
+      "profile": "nordic-forest-strip",
+      "lat": 70.0667,
+      "lon": 24.9739,
+      "headingDeg": 167.0,
+      "lengthMeters": 1500.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-09-01",
+      "activeTo": "1944-11-01",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry",
+      "geodeticDetail": false
+    },
+    {
+      "id": "bardufoss",
+      "name": "Bardufoss (Arctic Fliegerhorst)",
+      "country": "Norway",
+      "profile": "nordic-forest-strip",
+      "lat": 69.0561,
+      "lon": 18.5403,
+      "headingDeg": 103.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry",
+      "geodeticDetail": false
+    },
+    {
+      "id": "dk-herning-airfield",
+      "name": "Herning Airfield",
+      "country": "Denmark",
+      "profile": "nordic-forest-strip",
+      "lat": 56.1847,
+      "lon": 9.04445,
+      "headingDeg": 0.0,
+      "lengthMeters": 1200.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EKHG)",
+      "runways": [
+        {
+          "id": "dk-herning-airfield-rwy1",
+          "lat": 56.1847,
+          "lon": 9.04445,
+          "headingDeg": 0.0,
+          "lengthMeters": 1200.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "dk-herning-airfield-rwy2",
+          "lat": 56.1847,
+          "lon": 9.04445,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "dk-herning-airfield-rwy3",
+          "lat": 56.1847,
+          "lon": 9.04445,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "dk-kolding-vamdrup-airfield",
+      "name": "Kolding Vamdrup Airfield",
+      "country": "Denmark",
+      "profile": "nordic-forest-strip",
+      "lat": 55.436298,
+      "lon": 9.33092,
+      "headingDeg": 18.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EKVD)",
+      "runways": [
+        {
+          "id": "dk-kolding-vamdrup-airfield-rwy1",
+          "lat": 55.436298,
+          "lon": 9.33092,
+          "headingDeg": 18.0,
+          "lengthMeters": 1000.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "dk-kolding-vamdrup-airfield-rwy2",
+          "lat": 55.436298,
+          "lon": 9.33092,
+          "headingDeg": 77.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "dk-rolfsted-airfield",
+      "name": "Rolfsted Airfield",
+      "country": "Denmark",
+      "profile": "nordic-forest-strip",
+      "lat": 55.325083,
+      "lon": 10.581682,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (DK-0025)"
+    },
+    {
+      "id": "dk-skrydstrup-air-base",
+      "name": "Skrydstrup Air Base",
+      "country": "Denmark",
+      "profile": "nordic-forest-strip",
+      "lat": 55.221048,
+      "lon": 9.26702,
+      "headingDeg": 105.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 46.0,
+      "tier": 2,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EKSP)",
+      "runways": [
+        {
+          "id": "dk-skrydstrup-air-base-rwy1",
+          "lat": 55.221048,
+          "lon": 9.26702,
+          "headingDeg": 105.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "dk-skrydstrup-air-base-rwy2",
+          "lat": 55.221048,
+          "lon": 9.26702,
+          "headingDeg": 105.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "dk-vesthimmerland-airfield",
+      "name": "Vesthimmerland Airfield",
+      "country": "Denmark",
+      "profile": "nordic-forest-strip",
+      "lat": 56.846613,
+      "lon": 9.460602,
+      "headingDeg": 107.1,
+      "lengthMeters": 1200.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EKVH)",
+      "runways": [
+        {
+          "id": "dk-vesthimmerland-airfield-rwy1",
+          "lat": 56.846613,
+          "lon": 9.460602,
+          "headingDeg": 107.1,
+          "lengthMeters": 1200.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "dk-vesthimmerland-airfield-rwy2",
+          "lat": 56.846613,
+          "lon": 9.460602,
+          "headingDeg": 174.5,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "fi-aavahelukka-airfield",
+      "name": "Aavahelukka Airfield",
+      "country": "Finland",
+      "profile": "winter-snow-strip",
+      "lat": 67.6036,
+      "lon": 23.971701,
+      "headingDeg": 138.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Ilmavoimat"
+      ],
+      "source": "OurAirports PD (EFAA)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "fi-ahmosuo-airfield",
+      "name": "Ahmosuo Airfield",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 64.895302,
+      "lon": 25.752199,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EFAH)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "fi-alavus-airfield",
+      "name": "Alavus Airfield",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 62.554699,
+      "lon": 23.573299,
+      "headingDeg": 79.8,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EFAL)"
+    },
+    {
+      "id": "fi-eura-airfield",
+      "name": "Eura Airfield",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 61.1161,
+      "lon": 22.201401,
+      "headingDeg": 116.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EFEU)"
+    },
+    {
+      "id": "fi-forssa-airfield",
+      "name": "Forssa Airfield",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 60.803683,
+      "lon": 23.650802,
+      "headingDeg": 42.8,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EFFO)"
+    },
+    {
+      "id": "fi-genbole-airfield-ul",
+      "name": "Genböle Airfield UL",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 60.086899,
+      "lon": 22.5219,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EFGE)"
+    },
+    {
+      "id": "fi-haapavesi-airfield",
+      "name": "Haapavesi Airfield",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 64.113098,
+      "lon": 25.5042,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EFHP)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "fi-hameenkyro-airfield",
+      "name": "Hämeenkyrö Airfield",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 61.689701,
+      "lon": 23.0737,
+      "headingDeg": 74.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EFHM)"
+    },
+    {
+      "id": "fi-hanko-airfield",
+      "name": "Hanko Airfield",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 59.848152,
+      "lon": 23.08507,
+      "headingDeg": 33.8,
+      "lengthMeters": 1600.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EFHN)"
+    },
+    {
+      "id": "fi-helsinki-east-redstone-aerodrome",
+      "name": "Helsinki East-Redstone Aerodrome",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 60.479167,
+      "lon": 26.593889,
+      "headingDeg": 0.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EFPR)"
+    },
+    {
+      "id": "fi-hyvinkaa-airfield",
+      "name": "Hyvinkää Airfield",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 60.6544,
+      "lon": 24.8811,
+      "headingDeg": 47.0,
+      "lengthMeters": 1250.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EFHV)",
+      "runways": [
+        {
+          "id": "fi-hyvinkaa-airfield-rwy1",
+          "lat": 60.6544,
+          "lon": 24.8811,
+          "headingDeg": 47.0,
+          "lengthMeters": 1250.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "fi-hyvinkaa-airfield-rwy2",
+          "lat": 60.6544,
+          "lon": 24.8811,
+          "headingDeg": 127.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "fi-ii-airfield",
+      "name": "Ii Airfield",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 65.301144,
+      "lon": 25.416226,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EFML)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "fi-iisalmi-airfield",
+      "name": "Iisalmi Airfield",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 63.631901,
+      "lon": 27.1222,
+      "headingDeg": 179.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EFII)"
+    },
+    {
+      "id": "fi-kalajoki-airfield",
+      "name": "Kalajoki Airfield",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 64.2286,
+      "lon": 23.826401,
+      "headingDeg": 57.0,
+      "lengthMeters": 1200.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EFKO)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "fi-kannus-airfield",
+      "name": "Kannus Airfield",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 63.920601,
+      "lon": 24.0867,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EFKN)"
+    },
+    {
+      "id": "fi-karsamaki-airfield",
+      "name": "Kärsämäki Airfield",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 63.989201,
+      "lon": 25.743601,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EFKR)"
+    },
+    {
+      "id": "fi-kauhajoki-airfield",
+      "name": "Kauhajoki Airfield",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 62.463212,
+      "lon": 22.390817,
+      "headingDeg": 70.0,
+      "lengthMeters": 1150.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EFKJ)"
+    },
+    {
+      "id": "fi-kauhava-airfield",
+      "name": "Kauhava Airfield",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 63.127102,
+      "lon": 23.051399,
+      "headingDeg": 177.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EFKA)"
+    },
+    {
+      "id": "fi-kemijarvi-airfield",
+      "name": "Kemijärvi Airfield",
+      "country": "Finland",
+      "profile": "winter-snow-strip",
+      "lat": 66.712898,
+      "lon": 27.156799,
+      "headingDeg": 175.0,
+      "lengthMeters": 1400.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Ilmavoimat"
+      ],
+      "source": "OurAirports PD (EFKM)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "fi-kiikala-airfield",
+      "name": "Kiikala Airfield",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 60.462502,
+      "lon": 23.6525,
+      "headingDeg": 104.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EFIK)",
+      "runways": [
+        {
+          "id": "fi-kiikala-airfield-rwy1",
+          "lat": 60.462502,
+          "lon": 23.6525,
+          "headingDeg": 104.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "fi-kiikala-airfield-rwy2",
+          "lat": 60.462502,
+          "lon": 23.6525,
+          "headingDeg": 182.0,
+          "lengthMeters": 950.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "fi-kivijarvi-airfield",
+      "name": "Kivijärvi Airfield",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 63.125301,
+      "lon": 25.124201,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EFKV)"
+    },
+    {
+      "id": "fi-kuhmo-airfield",
+      "name": "Kuhmo Airfield",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 64.112503,
+      "lon": 29.438601,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EFKH)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "fi-kumlinge-airfield",
+      "name": "Kumlinge Airfield",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 60.246899,
+      "lon": 20.804701,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EFKG)"
+    },
+    {
+      "id": "fi-kymi-airfield",
+      "name": "Kymi Airfield",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 60.5714,
+      "lon": 26.896099,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EFKY)"
+    },
+    {
+      "id": "fi-lahti-vesivehmaa-airfield",
+      "name": "Lahti Vesivehmaa Airfield",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 61.144199,
+      "lon": 25.693501,
+      "headingDeg": 68.0,
+      "lengthMeters": 1200.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EFLA)",
+      "runways": [
+        {
+          "id": "fi-lahti-vesivehmaa-airfield-rwy1",
+          "lat": 61.144199,
+          "lon": 25.693501,
+          "headingDeg": 68.0,
+          "lengthMeters": 1200.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "fi-lahti-vesivehmaa-airfield-rwy2",
+          "lat": 61.144199,
+          "lon": 25.693501,
+          "headingDeg": 185.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "fi-lieksa-nurmes-airfield",
+      "name": "Lieksa Nurmes Airfield",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 63.511902,
+      "lon": 29.6292,
+      "headingDeg": 119.0,
+      "lengthMeters": 950.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EFLN)"
+    },
+    {
+      "id": "fi-menkijarvi-airfield",
+      "name": "Menkijärvi Airfield",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 62.946701,
+      "lon": 23.5189,
+      "headingDeg": 46.0,
+      "lengthMeters": 1200.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EFME)"
+    },
+    {
+      "id": "fi-nummela-airfield",
+      "name": "Nummela Airfield",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 60.3339,
+      "lon": 24.2964,
+      "headingDeg": 39.0,
+      "lengthMeters": 1200.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EFNU)",
+      "runways": [
+        {
+          "id": "fi-nummela-airfield-rwy1",
+          "lat": 60.3339,
+          "lon": 24.2964,
+          "headingDeg": 39.0,
+          "lengthMeters": 1200.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "fi-nummela-airfield-rwy2",
+          "lat": 60.3339,
+          "lon": 24.2964,
+          "headingDeg": 96.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "fi-oripaa-airfield",
+      "name": "Oripää Airfield",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 60.8764,
+      "lon": 22.744699,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EFOP)",
+      "runways": [
+        {
+          "id": "fi-oripaa-airfield-rwy1",
+          "lat": 60.8764,
+          "lon": 22.744699,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "fi-oripaa-airfield-rwy2",
+          "lat": 60.8764,
+          "lon": 22.744699,
+          "headingDeg": 0.0,
+          "lengthMeters": 950.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "fi-pieksamaki-airfield",
+      "name": "Pieksämäki Airfield",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 62.264702,
+      "lon": 27.0028,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EFPK)"
+    },
+    {
+      "id": "fi-piikajarvi-airfield",
+      "name": "Piikajarvi Airfield",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 61.245602,
+      "lon": 22.193399,
+      "headingDeg": 126.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EFPI)",
+      "runways": [
+        {
+          "id": "fi-piikajarvi-airfield-rwy1",
+          "lat": 61.245602,
+          "lon": 22.193399,
+          "headingDeg": 126.0,
+          "lengthMeters": 1000.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "fi-piikajarvi-airfield-rwy2",
+          "lat": 61.245602,
+          "lon": 22.193399,
+          "headingDeg": 172.0,
+          "lengthMeters": 1150.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "fi-pokka-airfield",
+      "name": "Pokka Airfield",
+      "country": "Finland",
+      "profile": "winter-snow-strip",
+      "lat": 68.150223,
+      "lon": 25.829372,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Ilmavoimat"
+      ],
+      "source": "OurAirports PD (EFPA)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "fi-pudasjarvi-airfield",
+      "name": "Pudasjärvi Airfield",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 65.402199,
+      "lon": 26.946899,
+      "headingDeg": 92.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EFPU)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "fi-pyhasalmi-airfield",
+      "name": "Pyhäsalmi Airfield",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 63.731899,
+      "lon": 25.9263,
+      "headingDeg": 155.6,
+      "lengthMeters": 1000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EFPY)"
+    },
+    {
+      "id": "fi-raahe-pattijoki-airfield",
+      "name": "Raahe Pattijoki Airfield",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 64.688103,
+      "lon": 24.695801,
+      "headingDeg": 107.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EFRH)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "fi-rantasalmi-airfield",
+      "name": "Rantasalmi Airfield",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 62.065498,
+      "lon": 28.356501,
+      "headingDeg": 190.0,
+      "lengthMeters": 950.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EFRN)"
+    },
+    {
+      "id": "fi-ranua-airfield",
+      "name": "Ranua Airfield",
+      "country": "Finland",
+      "profile": "winter-snow-strip",
+      "lat": 65.973099,
+      "lon": 26.365299,
+      "headingDeg": 0.0,
+      "lengthMeters": 1200.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Ilmavoimat"
+      ],
+      "source": "OurAirports PD (EFRU)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "fi-rautavaara-airfield",
+      "name": "Rautavaara Airfield",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 63.424198,
+      "lon": 28.124201,
+      "headingDeg": 185.5,
+      "lengthMeters": 1250.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EFRA)"
+    },
+    {
+      "id": "fi-rayskala-airfield",
+      "name": "Räyskälä Airfield",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 60.744701,
+      "lon": 24.1078,
+      "headingDeg": 82.7,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EFRY)",
+      "runways": [
+        {
+          "id": "fi-rayskala-airfield-rwy1",
+          "lat": 60.744701,
+          "lon": 24.1078,
+          "headingDeg": 82.7,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "fi-rayskala-airfield-rwy2",
+          "lat": 60.744701,
+          "lon": 24.1078,
+          "headingDeg": 82.0,
+          "lengthMeters": 1000.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "fi-rayskala-airfield-rwy3",
+          "lat": 60.744701,
+          "lon": 24.1078,
+          "headingDeg": 129.0,
+          "lengthMeters": 1250.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "fi-selanpaa-airfield",
+      "name": "Selanpaa Airfield",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 61.062401,
+      "lon": 26.798901,
+      "headingDeg": 42.6,
+      "lengthMeters": 1100.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EFSE)",
+      "runways": [
+        {
+          "id": "fi-selanpaa-airfield-rwy1",
+          "lat": 61.062401,
+          "lon": 26.798901,
+          "headingDeg": 42.6,
+          "lengthMeters": 1100.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "fi-selanpaa-airfield-rwy2",
+          "lat": 61.062401,
+          "lon": 26.798901,
+          "headingDeg": 133.0,
+          "lengthMeters": 1000.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "fi-teisko-airfield",
+      "name": "Teisko Airfield",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 61.7733,
+      "lon": 24.027,
+      "headingDeg": 50.0,
+      "lengthMeters": 1200.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (FI-0019)"
+    },
+    {
+      "id": "fi-ylivieska-airfield",
+      "name": "Ylivieska Airfield",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 64.054722,
+      "lon": 24.725278,
+      "headingDeg": 155.1,
+      "lengthMeters": 1500.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EFYL)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "gardermoen",
+      "name": "Oslo–Gardermoen",
+      "country": "Norway",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 60.1939,
+      "lon": 11.1006,
+      "headingDeg": 13.0,
+      "lengthMeters": 1900.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-07-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "helsinki-malmi",
+      "name": "Helsinki–Malmi",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 60.2539,
+      "lon": 25.0442,
+      "headingDeg": 176.0,
+      "lengthMeters": 1400.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Ilmavoimat"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry",
+      "runways": [
+        {
+          "id": "helsinki-malmi-rwy1",
+          "lat": 60.2539,
+          "lon": 25.0442,
+          "headingDeg": 176.0,
+          "lengthMeters": 1400.0,
+          "widthMeters": 44.0
+        },
+        {
+          "id": "helsinki-malmi-rwy2",
+          "lat": 60.2546,
+          "lon": 25.045,
+          "headingDeg": 90.0,
+          "lengthMeters": 1200.0,
+          "widthMeters": 42.0
+        }
+      ]
+    },
+    {
+      "id": "iceland-keflavik",
+      "name": "Keflavík (Meeks Field)",
+      "country": "Iceland",
+      "profile": "raf-bomber-class-a",
+      "lat": 63.985,
+      "lon": -22.6056,
+      "headingDeg": 108.0,
+      "lengthMeters": 1980.0,
+      "widthMeters": 48.0,
+      "tier": 1,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1942-07-01",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "USAAF",
+        "RAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry",
+      "geodeticDetail": false,
+      "runways": [
+        {
+          "id": "iceland-keflavik-rwy1",
+          "lat": 63.985,
+          "lon": -22.6056,
+          "headingDeg": 108.0,
+          "lengthMeters": 1980.0,
+          "widthMeters": 48.0
+        },
+        {
+          "id": "iceland-keflavik-rwy2",
+          "lat": 63.9862,
+          "lon": -22.6038,
+          "headingDeg": 18.0,
+          "lengthMeters": 1800.0,
+          "widthMeters": 46.0
+        }
+      ]
+    },
+    {
+      "id": "iceland-reykjavik",
+      "name": "RAF Reykjavík",
+      "country": "Iceland",
+      "profile": "raf-fighter-sector",
+      "lat": 64.13,
+      "lon": -21.9406,
+      "headingDeg": 134.0,
+      "lengthMeters": 1500.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-05-10",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry",
+      "geodeticDetail": false,
+      "runways": [
+        {
+          "id": "iceland-reykjavik-rwy1",
+          "lat": 64.13,
+          "lon": -21.9406,
+          "headingDeg": 134.0,
+          "lengthMeters": 1500.0,
+          "widthMeters": 44.0
+        },
+        {
+          "id": "iceland-reykjavik-rwy2",
+          "lat": 64.131,
+          "lon": -21.9395,
+          "headingDeg": 18.0,
+          "lengthMeters": 1300.0,
+          "widthMeters": 44.0
+        }
+      ]
+    },
+    {
+      "id": "immola",
+      "name": "Immola Airfield",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 61.2497,
+      "lon": 28.9036,
+      "headingDeg": 40.0,
+      "lengthMeters": 1200.0,
+      "widthMeters": 42.0,
+      "tier": 1,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1944-09-19",
+      "operators": [
+        "Ilmavoimat",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "karup-grove",
+      "name": "Karup (Einsatzhafen Grove)",
+      "country": "Denmark",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 56.2794,
+      "lon": 9.1203,
+      "headingDeg": 91.0,
+      "lengthMeters": 1900.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-07-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry",
+      "runways": [
+        {
+          "id": "karup-grove-rwy1",
+          "lat": 56.2794,
+          "lon": 9.1203,
+          "headingDeg": 91.0,
+          "lengthMeters": 1900.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "karup-grove-rwy2",
+          "lat": 56.2804,
+          "lon": 9.1218,
+          "headingDeg": 32.0,
+          "lengthMeters": 1500.0,
+          "widthMeters": 44.0
+        }
+      ]
+    },
+    {
+      "id": "rovaniemi",
+      "name": "Rovaniemi Airfield",
+      "country": "Finland",
+      "profile": "winter-snow-strip",
+      "lat": 66.5617,
+      "lon": 25.8308,
+      "headingDeg": 29.0,
+      "lengthMeters": 1400.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Ilmavoimat",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry",
+      "geodeticDetail": false
+    },
+    {
+      "id": "se-arna-air-base",
+      "name": "Ärna Air Base",
+      "country": "Sweden",
+      "profile": "nordic-forest-strip",
+      "lat": 59.897301,
+      "lon": 17.5886,
+      "headingDeg": 33.2,
+      "lengthMeters": 1900.0,
+      "widthMeters": 40.0,
+      "tier": 2,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Flygvapnet"
+      ],
+      "source": "OurAirports PD (ESCM)",
+      "runways": [
+        {
+          "id": "se-arna-air-base-rwy1",
+          "lat": 59.897301,
+          "lon": 17.5886,
+          "headingDeg": 33.2,
+          "lengthMeters": 1900.0,
+          "widthMeters": 40.0
+        },
+        {
+          "id": "se-arna-air-base-rwy2",
+          "lat": 59.897301,
+          "lon": 17.5886,
+          "headingDeg": 75.0,
+          "lengthMeters": 1950.0,
+          "widthMeters": 40.0
+        }
+      ]
+    },
+    {
+      "id": "se-boras-airfield",
+      "name": "Borås Airfield",
+      "country": "Sweden",
+      "profile": "nordic-forest-strip",
+      "lat": 57.695935,
+      "lon": 12.845002,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Flygvapnet"
+      ],
+      "source": "OurAirports PD (ESGE)"
+    },
+    {
+      "id": "se-bunge-airfield",
+      "name": "Bunge Airfield",
+      "country": "Sweden",
+      "profile": "nordic-forest-strip",
+      "lat": 57.850466,
+      "lon": 19.034224,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Flygvapnet"
+      ],
+      "source": "OurAirports PD (ESVB)"
+    },
+    {
+      "id": "se-eslov-airfield",
+      "name": "Eslöv Airfield",
+      "country": "Sweden",
+      "profile": "nordic-forest-strip",
+      "lat": 55.848923,
+      "lon": 13.329935,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Flygvapnet"
+      ],
+      "source": "OurAirports PD (ESME)"
+    },
+    {
+      "id": "se-kalixfors-airfield",
+      "name": "Kalixfors Airfield",
+      "country": "Sweden",
+      "profile": "winter-snow-strip",
+      "lat": 67.764801,
+      "lon": 20.2572,
+      "headingDeg": 54.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 40.0,
+      "tier": 2,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (ESUK)",
+      "geodeticDetail": false,
+      "runways": [
+        {
+          "id": "se-kalixfors-airfield-rwy1",
+          "lat": 67.764801,
+          "lon": 20.2572,
+          "headingDeg": 54.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 40.0
+        },
+        {
+          "id": "se-kalixfors-airfield-rwy2",
+          "lat": 67.764801,
+          "lon": 20.2572,
+          "headingDeg": 107.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 40.0
+        },
+        {
+          "id": "se-kalixfors-airfield-rwy3",
+          "lat": 67.764801,
+          "lon": 20.2572,
+          "headingDeg": 171.0,
+          "lengthMeters": 1200.0,
+          "widthMeters": 40.0
+        }
+      ]
+    },
+    {
+      "id": "se-landskrona-enoch-thulins-airfield",
+      "name": "Landskrona Enoch Thulins Airfield",
+      "country": "Sweden",
+      "profile": "nordic-forest-strip",
+      "lat": 55.946124,
+      "lon": 12.870001,
+      "headingDeg": 118.0,
+      "lengthMeters": 1050.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Flygvapnet"
+      ],
+      "source": "OurAirports PD (ESML)"
+    },
+    {
+      "id": "se-ljungbyhed-airfield",
+      "name": "Ljungbyhed Airfield",
+      "country": "Sweden",
+      "profile": "nordic-forest-strip",
+      "lat": 56.082802,
+      "lon": 13.2125,
+      "headingDeg": 113.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 40.0,
+      "tier": 2,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Flygvapnet"
+      ],
+      "source": "OurAirports PD (ESTL)",
+      "runways": [
+        {
+          "id": "se-ljungbyhed-airfield-rwy1",
+          "lat": 56.082802,
+          "lon": 13.2125,
+          "headingDeg": 113.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 40.0
+        },
+        {
+          "id": "se-ljungbyhed-airfield-rwy2",
+          "lat": 56.082802,
+          "lon": 13.2125,
+          "headingDeg": 113.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 40.0
+        },
+        {
+          "id": "se-ljungbyhed-airfield-rwy3",
+          "lat": 56.082802,
+          "lon": 13.2125,
+          "headingDeg": 113.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "se-malmen-air-base",
+      "name": "Malmen Air Base",
+      "country": "Sweden",
+      "profile": "nordic-forest-strip",
+      "lat": 58.397666,
+      "lon": 15.522422,
+      "headingDeg": 18.3,
+      "lengthMeters": 2000.0,
+      "widthMeters": 35.0,
+      "tier": 2,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Flygvapnet"
+      ],
+      "source": "OurAirports PD (ESCF)",
+      "runways": [
+        {
+          "id": "se-malmen-air-base-rwy1",
+          "lat": 58.397666,
+          "lon": 15.522422,
+          "headingDeg": 18.3,
+          "lengthMeters": 2000.0,
+          "widthMeters": 35.0
+        },
+        {
+          "id": "se-malmen-air-base-rwy2",
+          "lat": 58.397666,
+          "lon": 15.522422,
+          "headingDeg": 83.2,
+          "lengthMeters": 1850.0,
+          "widthMeters": 37.0
+        }
+      ]
+    },
+    {
+      "id": "se-optand-airfield",
+      "name": "Optand Airfield",
+      "country": "Sweden",
+      "profile": "nordic-forest-strip",
+      "lat": 63.128601,
+      "lon": 14.8028,
+      "headingDeg": 143.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 40.0,
+      "tier": 2,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Flygvapnet"
+      ],
+      "source": "OurAirports PD (ESNM)",
+      "runways": [
+        {
+          "id": "se-optand-airfield-rwy1",
+          "lat": 63.128601,
+          "lon": 14.8028,
+          "headingDeg": 143.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 40.0
+        },
+        {
+          "id": "se-optand-airfield-rwy2",
+          "lat": 63.128601,
+          "lon": 14.8028,
+          "headingDeg": 180.0,
+          "lengthMeters": 1000.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "se-optand-airfield-rwy3",
+          "lat": 63.128601,
+          "lon": 14.8028,
+          "headingDeg": 176.4,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "se-orsa-airfield",
+      "name": "Orsa Airfield",
+      "country": "Sweden",
+      "profile": "nordic-forest-strip",
+      "lat": 61.189999,
+      "lon": 14.7126,
+      "headingDeg": 27.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Flygvapnet"
+      ],
+      "source": "OurAirports PD (ESNR)"
+    },
+    {
+      "id": "se-rada-air-base",
+      "name": "Råda Air Base",
+      "country": "Sweden",
+      "profile": "nordic-forest-strip",
+      "lat": 58.4981,
+      "lon": 13.0532,
+      "headingDeg": 184.6,
+      "lengthMeters": 2000.0,
+      "widthMeters": 34.0,
+      "tier": 2,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Flygvapnet"
+      ],
+      "source": "OurAirports PD (ESFR)"
+    },
+    {
+      "id": "se-satenas-air-base",
+      "name": "Såtenäs Air Base",
+      "country": "Sweden",
+      "profile": "nordic-forest-strip",
+      "lat": 58.426399,
+      "lon": 12.7144,
+      "headingDeg": 5.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 40.0,
+      "tier": 2,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Flygvapnet"
+      ],
+      "source": "OurAirports PD (ESIB)",
+      "runways": [
+        {
+          "id": "se-satenas-air-base-rwy1",
+          "lat": 58.426399,
+          "lon": 12.7144,
+          "headingDeg": 5.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 40.0
+        },
+        {
+          "id": "se-satenas-air-base-rwy2",
+          "lat": 58.426399,
+          "lon": 12.7144,
+          "headingDeg": 112.0,
+          "lengthMeters": 1950.0,
+          "widthMeters": 40.0
+        }
+      ]
+    },
+    {
+      "id": "se-ska-edeby-airfield",
+      "name": "Skå-Edeby Airfield",
+      "country": "Sweden",
+      "profile": "nordic-forest-strip",
+      "lat": 59.3451,
+      "lon": 17.740499,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 40.0,
+      "tier": 3,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Flygvapnet"
+      ],
+      "source": "OurAirports PD (ESSE)"
+    },
+    {
+      "id": "se-tierp-airfield",
+      "name": "Tierp Airfield",
+      "country": "Sweden",
+      "profile": "nordic-forest-strip",
+      "lat": 60.350351,
+      "lon": 17.418652,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 35.0,
+      "tier": 3,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Flygvapnet"
+      ],
+      "source": "OurAirports PD (ESKT)"
+    },
+    {
+      "id": "se-vangso-airfield",
+      "name": "Vängsö Airfield",
+      "country": "Sweden",
+      "profile": "nordic-forest-strip",
+      "lat": 59.101101,
+      "lon": 17.2111,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Flygvapnet"
+      ],
+      "source": "OurAirports PD (ESSZ)"
+    },
+    {
+      "id": "se-visingso-airfield",
+      "name": "Visingsö Airfield",
+      "country": "Sweden",
+      "profile": "nordic-forest-strip",
+      "lat": 58.0984,
+      "lon": 14.4026,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Flygvapnet"
+      ],
+      "source": "OurAirports PD (ESSI)"
+    },
+    {
+      "id": "stavanger-sola",
+      "name": "Stavanger–Sola (Fliegerhorst)",
+      "country": "Norway",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 58.8767,
+      "lon": 5.6378,
+      "headingDeg": 178.0,
+      "lengthMeters": 1800.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-04-09",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry",
+      "runways": [
+        {
+          "id": "stavanger-sola-rwy1",
+          "lat": 58.8767,
+          "lon": 5.6378,
+          "headingDeg": 178.0,
+          "lengthMeters": 1800.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "stavanger-sola-rwy2",
+          "lat": 58.8778,
+          "lon": 5.6355,
+          "headingDeg": 108.0,
+          "lengthMeters": 1450.0,
+          "widthMeters": 44.0
+        }
+      ]
+    },
+    {
+      "id": "stockholm-barkarby",
+      "name": "Stockholm–Barkarby (F 8)",
+      "country": "Sweden",
+      "profile": "nordic-forest-strip",
+      "lat": 59.4158,
+      "lon": 17.8892,
+      "headingDeg": 65.0,
+      "lengthMeters": 1400.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Flygvapnet"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "utti",
+      "name": "Utti Airbase",
+      "country": "Finland",
+      "profile": "nordic-forest-strip",
+      "lat": 60.8964,
+      "lon": 26.9381,
+      "headingDeg": 67.0,
+      "lengthMeters": 1400.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "scandinavia-iceland",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Ilmavoimat"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    }
+  ]
+}

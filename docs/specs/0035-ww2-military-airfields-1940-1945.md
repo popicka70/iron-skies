@@ -50,7 +50,7 @@ Measured baseline in `main` (`f774483f`):
    - Author 17 colour-only PBR GLBs via `tools/blender/airfields/build_regional_assets.py` (UK E-pens/Bellman/pillbox, LW *Splitterbox*/barrack, VVS *kaponir*/*zemlyanka*/hangar/tower, Italian Nervi hangar/*palazzina*/stone pen, Desert sandbag pen/tent/watchhouse, Nordic timber tower/camo shelter), register all in `docs/assets-and-licensing.md`, reimport, and visually inspect.
 4. [x] **Phase 4 — Open-data ingestion & automated QA validator:**
    - Build `tools/airfields/build_airfield_catalog.py` (deterministic catalog builder from CC0/PD/ODbL/OGL/CC BY sources) and `tools/check_airfields.py` (validating bounds, DEM longitudinal slope `<= 4.0%`, lateral relief, `WS01` waterway/coastline clearance, minimum separation / cluster rules, and landmark precinct non-overlap) plus `tests/python/test_airfields.py`.
-5. [ ] **Phase 5 — Continental 1940–1945 Rollout (4 Regional Waves, ~1,030 airfields):**
+5. [x] **Phase 5 — Continental 1940–1945 Rollout (4 Regional Waves, ~1,030 airfields):**
    - **Wave A (Western & Central Core, ~400 airfields):** UK & Ireland (`~135`), France & Low Countries (`~150`), Germany & Austria (`~115`).
    - **Wave B (Mediterranean & North Africa, ~210 airfields):** Italy/Sicily/Sardinia/Corsica (`~90`), Malta/Greece/Crete/Aegean (`~35`), North Africa (`~85` including Western Desert `LG-` network & Tunisia/Algeria/Morocco).
    - **Wave C (Eastern Front, ~185 airfields):** Baltics & Belarus (`~55`), Ukraine, Moldova & Western/NW Russia (`~130` including *Operation Frantic* Poltava complex & Leningrad/Smolensk/Kursk hubs).
@@ -95,7 +95,7 @@ python3 tools/check_takeoffs.py --globe --jobs 1
 
 ## Remaining work
 
-- Phases 1–4 implemented (`feature/0035-airfields-phase1`); remaining Phases 5–7 ready for planning.
+- Phases 1–5 implemented (`feature/0035-airfields-phase1`); remaining Phases 6–7 in progress.
 
 ## Changelog
 
@@ -104,3 +104,4 @@ python3 tools/check_takeoffs.py --globe --jobs 1
 - 2026-12-13 — `feature/0035-airfields-phase1` — Phase 1 & Phase 2 complete: implemented v2 multi-runway schema, `MissionDate` availability & MP sync, CSR spatial index, lazy `RunwayGradeProfile` caching, secondary-strip visual/grading tie-ins, secondary-strip structure/prop clearance, `GIMode.Disabled` across airfield nodes, and procedural shader surface types `4..7` (`DesertSand`, `CrushedLimestone`, `CompactedEarth`, `WinterSnow`).
 - 2026-12-13 — `feature/0035-airfields-phase1` — Phase 3 complete: generated 17 regional colour-only PBR GLBs (`tools/blender/airfields/build_regional_assets.py`), reimported in Godot, registered under ADR-0015 (`docs/assets-and-licensing.md`), expanded `AirfieldSurfaceProfile` / `airfields.json` / `AirfieldStructureLayout` to 12 regional profiles (`36` GLBs total), and overhauled `desert-alg` with desert architecture & `DesertSand` surfacing.
 - 2026-12-13 — `feature/0035-airfields-phase1` — Phase 4 complete: split profiles and region datasets under `tools/airfields/`, added deterministic catalog compiler `tools/airfields/build_airfield_catalog.py`, DEM/water/landmark/separation validator `tools/check_airfields.py`, and unit tests `tests/python/test_airfields.py`.
+- 2026-12-13 — `feature/0035-airfields-phase1` — Phase 5 complete: ingested Public Domain OurAirports + curated historical Tier 1 anchors across all 12 macro-regions (`tools/airfields/ingest_open_airfields.py`) to `1,030` airfields (`182` multi-runway, `616.7 KiB` JSON), passing DEM/water/landmark QA with zero errors or warnings.

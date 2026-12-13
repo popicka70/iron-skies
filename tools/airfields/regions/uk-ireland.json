@@ -2,6 +2,3124 @@
   "region": "uk-ireland",
   "airfields": [
     {
+      "id": "gb-aberdeen-international-airport",
+      "name": "Aberdeen International Airport",
+      "country": "United Kingdom",
+      "profile": "raf-bomber-class-a",
+      "lat": 57.2019,
+      "lon": -2.19778,
+      "headingDeg": 46.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 46.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGPD)"
+    },
+    {
+      "id": "gb-aberporth-airport",
+      "name": "Aberporth Airport",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 52.115299,
+      "lon": -4.55694,
+      "headingDeg": 72.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGFA)"
+    },
+    {
+      "id": "gb-andrewsfield-aerodrome",
+      "name": "Andrewsfield Aerodrome",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 51.895,
+      "lon": 0.449167,
+      "headingDeg": 87.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGSL)"
+    },
+    {
+      "id": "gb-ashcroft-airfield",
+      "name": "Ashcroft Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 53.16451,
+      "lon": -2.572222,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (GB-0064)"
+    },
+    {
+      "id": "gb-aylesbury-thame-airfield",
+      "name": "Aylesbury/Thame Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 51.775799,
+      "lon": -0.940278,
+      "headingDeg": 0.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (GB-1241)"
+    },
+    {
+      "id": "gb-bagby-thirsk-airfield",
+      "name": "Bagby Thirsk Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 54.211226,
+      "lon": -1.292417,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGNG)"
+    },
+    {
+      "id": "gb-bedford-aerodrome",
+      "name": "Bedford Aerodrome",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 52.23071,
+      "lon": -0.463825,
+      "headingDeg": 82.0,
+      "lengthMeters": 1100.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGBF)"
+    },
+    {
+      "id": "gb-beverley-linley-hill-airfield",
+      "name": "Beverley/Linley Hill Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 53.898384,
+      "lon": -0.36139,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGNY)"
+    },
+    {
+      "id": "gb-bodmin-airfield",
+      "name": "Bodmin Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 50.499699,
+      "lon": -4.66583,
+      "headingDeg": 132.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGLA)"
+    },
+    {
+      "id": "gb-bourn-airfield",
+      "name": "Bourn Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 52.216451,
+      "lon": -0.040103,
+      "headingDeg": 63.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (GB-1240)",
+      "runways": [
+        {
+          "id": "gb-bourn-airfield-rwy1",
+          "lat": 52.216451,
+          "lon": -0.040103,
+          "headingDeg": 63.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "gb-bourn-airfield-rwy2",
+          "lat": 52.216451,
+          "lon": -0.040103,
+          "headingDeg": 184.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "gb-brimpton-airfield",
+      "name": "Brimpton Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 51.383456,
+      "lon": -1.172096,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGLP)"
+    },
+    {
+      "id": "gb-bruntingthorpe-aerodrome",
+      "name": "Bruntingthorpe Aerodrome",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 52.492972,
+      "lon": -1.12509,
+      "headingDeg": 58.4,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EG74)"
+    },
+    {
+      "id": "gb-canterbury-airfield",
+      "name": "Canterbury Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 51.291875,
+      "lon": 0.999584,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (GB-0067)"
+    },
+    {
+      "id": "gb-chalgrove-airfield",
+      "name": "Chalgrove Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 51.676102,
+      "lon": -1.08083,
+      "headingDeg": 59.0,
+      "lengthMeters": 1300.0,
+      "widthMeters": 46.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGLJ)",
+      "runways": [
+        {
+          "id": "gb-chalgrove-airfield-rwy1",
+          "lat": 51.676102,
+          "lon": -1.08083,
+          "headingDeg": 59.0,
+          "lengthMeters": 1300.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "gb-chalgrove-airfield-rwy2",
+          "lat": 51.676102,
+          "lon": -1.08083,
+          "headingDeg": 123.9,
+          "lengthMeters": 1800.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "gb-chalgrove-airfield-rwy3",
+          "lat": 51.676102,
+          "lon": -1.08083,
+          "headingDeg": 178.0,
+          "lengthMeters": 1250.0,
+          "widthMeters": 46.0
+        }
+      ]
+    },
+    {
+      "id": "gb-coal-aston-airfield",
+      "name": "Coal Aston Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 53.304809,
+      "lon": -1.42886,
+      "headingDeg": 110.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGCA)"
+    },
+    {
+      "id": "gb-compton-abbas-aerodrome",
+      "name": "Compton Abbas Aerodrome",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 50.967201,
+      "lon": -2.15361,
+      "headingDeg": 79.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGHA)"
+    },
+    {
+      "id": "gb-denham-aerodrome",
+      "name": "Denham Aerodrome",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 51.588299,
+      "lon": -0.513056,
+      "headingDeg": 59.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGLD)"
+    },
+    {
+      "id": "gb-derby-airfield",
+      "name": "Derby Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 52.859699,
+      "lon": -1.6175,
+      "headingDeg": 176.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGBD)"
+    },
+    {
+      "id": "gb-dishforth-airfield",
+      "name": "Dishforth Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 54.140517,
+      "lon": -1.419468,
+      "headingDeg": 92.0,
+      "lengthMeters": 1350.0,
+      "widthMeters": 46.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (GB-1223)",
+      "runways": [
+        {
+          "id": "gb-dishforth-airfield-rwy1",
+          "lat": 54.140517,
+          "lon": -1.419468,
+          "headingDeg": 92.0,
+          "lengthMeters": 1350.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "gb-dishforth-airfield-rwy2",
+          "lat": 54.140517,
+          "lon": -1.419468,
+          "headingDeg": 151.0,
+          "lengthMeters": 1850.0,
+          "widthMeters": 46.0
+        }
+      ]
+    },
+    {
+      "id": "gb-dunkeswell-airfield",
+      "name": "Dunkeswell Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 50.860956,
+      "lon": -3.233929,
+      "headingDeg": 44.0,
+      "lengthMeters": 950.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGTU)",
+      "runways": [
+        {
+          "id": "gb-dunkeswell-airfield-rwy1",
+          "lat": 50.860956,
+          "lon": -3.233929,
+          "headingDeg": 44.0,
+          "lengthMeters": 950.0,
+          "widthMeters": 45.0
+        },
+        {
+          "id": "gb-dunkeswell-airfield-rwy2",
+          "lat": 50.860956,
+          "lon": -3.233929,
+          "headingDeg": 82.8,
+          "lengthMeters": 900.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "gb-dunkeswell-airfield-rwy3",
+          "lat": 50.860956,
+          "lon": -3.233929,
+          "headingDeg": 170.0,
+          "lengthMeters": 950.0,
+          "widthMeters": 46.0
+        }
+      ]
+    },
+    {
+      "id": "gb-eaglescott-airfield",
+      "name": "Eaglescott Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 50.928651,
+      "lon": -3.988446,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGHU)"
+    },
+    {
+      "id": "gb-earls-colne-airfield",
+      "name": "Earls Colne Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 51.914398,
+      "lon": 0.6825,
+      "headingDeg": 61.0,
+      "lengthMeters": 950.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGSR)"
+    },
+    {
+      "id": "gb-east-kirkby-airfield",
+      "name": "East Kirkby Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 53.13758,
+      "lon": 0.002098,
+      "headingDeg": 20.0,
+      "lengthMeters": 1850.0,
+      "widthMeters": 46.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (GB-0182)",
+      "runways": [
+        {
+          "id": "gb-east-kirkby-airfield-rwy1",
+          "lat": 53.13758,
+          "lon": 0.002098,
+          "headingDeg": 20.0,
+          "lengthMeters": 1850.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "gb-east-kirkby-airfield-rwy2",
+          "lat": 53.13758,
+          "lon": 0.002098,
+          "headingDeg": 60.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "gb-east-kirkby-airfield-rwy3",
+          "lat": 53.13758,
+          "lon": 0.002098,
+          "headingDeg": 80.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "gb-enstone-aerodrome",
+      "name": "Enstone Aerodrome",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 51.928167,
+      "lon": -1.4285,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 40.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (GB-0007)"
+    },
+    {
+      "id": "gb-eshott-airfield",
+      "name": "Eshott Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 55.280484,
+      "lon": -1.714897,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (GB-0038)",
+      "runways": [
+        {
+          "id": "gb-eshott-airfield-rwy1",
+          "lat": 55.280484,
+          "lon": -1.714897,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "gb-eshott-airfield-rwy2",
+          "lat": 55.280484,
+          "lon": -1.714897,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "gb-eshott-airfield-rwy3",
+          "lat": 55.280484,
+          "lon": -1.714897,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "gb-fadmoor-airfield",
+      "name": "Fadmoor Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 54.308098,
+      "lon": -0.974114,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (GB-1282)"
+    },
+    {
+      "id": "gb-farway-common-airfield",
+      "name": "Farway Common Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 50.735827,
+      "lon": -3.179173,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (GB-0063)"
+    },
+    {
+      "id": "gb-fenland-airfield",
+      "name": "Fenland Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 52.739201,
+      "lon": -0.029722,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGCL)"
+    },
+    {
+      "id": "gb-finmere-aerodrome",
+      "name": "Finmere Aerodrome",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 51.985282,
+      "lon": -1.056383,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (GB-0077)"
+    },
+    {
+      "id": "gb-fowlmere-airfield",
+      "name": "Fowlmere Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 52.077499,
+      "lon": 0.061667,
+      "headingDeg": 65.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGMA)"
+    },
+    {
+      "id": "gb-full-sutton-airfield",
+      "name": "Full Sutton Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 53.980598,
+      "lon": -0.864722,
+      "headingDeg": 35.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGNU)"
+    },
+    {
+      "id": "gb-goodwood-aerodrome",
+      "name": "Goodwood Aerodrome",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 50.859832,
+      "lon": -0.760073,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGHR)",
+      "runways": [
+        {
+          "id": "gb-goodwood-aerodrome-rwy1",
+          "lat": 50.859832,
+          "lon": -0.760073,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "gb-goodwood-aerodrome-rwy2",
+          "lat": 50.859832,
+          "lon": -0.760073,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "gb-goodwood-aerodrome-rwy3",
+          "lat": 50.859832,
+          "lon": -0.760073,
+          "headingDeg": 0.0,
+          "lengthMeters": 1250.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "gb-headcorn-aerodrome",
+      "name": "Headcorn Aerodrome",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 51.156898,
+      "lon": 0.641667,
+      "headingDeg": 107.0,
+      "lengthMeters": 1250.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGKH)"
+    },
+    {
+      "id": "gb-henstridge-airfield",
+      "name": "Henstridge Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 50.985001,
+      "lon": -2.35722,
+      "headingDeg": 62.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGHS)"
+    },
+    {
+      "id": "gb-hucknall-airfield",
+      "name": "Hucknall Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 53.0144,
+      "lon": -1.21833,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (GB-1247)",
+      "runways": [
+        {
+          "id": "gb-hucknall-airfield-rwy1",
+          "lat": 53.0144,
+          "lon": -1.21833,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "gb-hucknall-airfield-rwy2",
+          "lat": 53.0144,
+          "lon": -1.21833,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "gb-kittyhawk-aerodrome",
+      "name": "Kittyhawk Aerodrome",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 50.8693,
+      "lon": 0.1166,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (GB-0815)"
+    },
+    {
+      "id": "gb-langar-airfield",
+      "name": "Langar Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 52.89593,
+      "lon": -0.90101,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (GB-0030)"
+    },
+    {
+      "id": "gb-lasham-airfield",
+      "name": "Lasham Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-bomber-class-a",
+      "lat": 51.18744,
+      "lon": -1.031663,
+      "headingDeg": 86.0,
+      "lengthMeters": 1800.0,
+      "widthMeters": 40.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGHL)"
+    },
+    {
+      "id": "gb-ledbury-airfield",
+      "name": "Ledbury Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 52.0019,
+      "lon": -2.47416,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EG34)"
+    },
+    {
+      "id": "gb-leuchars-station-airfield",
+      "name": "Leuchars Station Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-bomber-class-a",
+      "lat": 56.37398,
+      "lon": -2.868862,
+      "headingDeg": 37.0,
+      "lengthMeters": 1450.0,
+      "widthMeters": 46.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGQL)",
+      "runways": [
+        {
+          "id": "gb-leuchars-station-airfield-rwy1",
+          "lat": 56.37398,
+          "lon": -2.868862,
+          "headingDeg": 37.0,
+          "lengthMeters": 1450.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "gb-leuchars-station-airfield-rwy2",
+          "lat": 56.37398,
+          "lon": -2.868862,
+          "headingDeg": 82.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 46.0
+        }
+      ]
+    },
+    {
+      "id": "gb-little-gransden-airfield",
+      "name": "Little Gransden Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 52.165977,
+      "lon": -0.149222,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGMJ)"
+    },
+    {
+      "id": "gb-llanbedr-airfield",
+      "name": "Llanbedr Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 52.811699,
+      "lon": -4.12358,
+      "headingDeg": 47.0,
+      "lengthMeters": 1300.0,
+      "widthMeters": 46.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGFD)",
+      "runways": [
+        {
+          "id": "gb-llanbedr-airfield-rwy1",
+          "lat": 52.811699,
+          "lon": -4.12358,
+          "headingDeg": 47.0,
+          "lengthMeters": 1300.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "gb-llanbedr-airfield-rwy2",
+          "lat": 52.811699,
+          "lon": -4.12358,
+          "headingDeg": 150.1,
+          "lengthMeters": 1300.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "gb-llanbedr-airfield-rwy3",
+          "lat": 52.811699,
+          "lon": -4.12358,
+          "headingDeg": 169.7,
+          "lengthMeters": 2000.0,
+          "widthMeters": 46.0
+        }
+      ]
+    },
+    {
+      "id": "gb-long-marston-airfield",
+      "name": "Long Marston Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 52.140301,
+      "lon": -1.75361,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (GB-1229)"
+    },
+    {
+      "id": "gb-manchester-barton-aerodrome",
+      "name": "Manchester Barton Aerodrome",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 53.471699,
+      "lon": -2.38972,
+      "headingDeg": 83.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGCB)"
+    },
+    {
+      "id": "gb-maypole-airfield",
+      "name": "Maypole Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 51.337508,
+      "lon": 1.155292,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (GB-1232)"
+    },
+    {
+      "id": "gb-middle-wallop-airfield",
+      "name": "Middle Wallop Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 51.143876,
+      "lon": -1.568935,
+      "headingDeg": 0.0,
+      "lengthMeters": 1100.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGVP)"
+    },
+    {
+      "id": "gb-netheravon-airfield",
+      "name": "Netheravon Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 51.2472,
+      "lon": -1.75425,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGDN)"
+    },
+    {
+      "id": "gb-netherthorpe-airfield",
+      "name": "Netherthorpe Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 53.317182,
+      "lon": -1.195573,
+      "headingDeg": 56.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 36.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGNF)"
+    },
+    {
+      "id": "gb-newhall-mains-airfield",
+      "name": "Newhall Mains Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 57.661186,
+      "lon": -4.192057,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (GB-0887)"
+    },
+    {
+      "id": "gb-north-weald-airfield",
+      "name": "North Weald Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 51.721699,
+      "lon": 0.154167,
+      "headingDeg": 18.0,
+      "lengthMeters": 1950.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGSX)"
+    },
+    {
+      "id": "gb-oaksey-park-airfield",
+      "name": "Oaksey Park Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 51.632198,
+      "lon": -2.01472,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGTW)"
+    },
+    {
+      "id": "gb-old-sarum-airfield",
+      "name": "Old Sarum Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 51.0989,
+      "lon": -1.78417,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 50.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGLS)"
+    },
+    {
+      "id": "gb-panshanger-aerodrome",
+      "name": "Panshanger Aerodrome",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 51.802502,
+      "lon": -0.158056,
+      "headingDeg": 113.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (GB-1234)"
+    },
+    {
+      "id": "gb-perranporth-airfield",
+      "name": "Perranporth Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 50.330617,
+      "lon": -5.179317,
+      "headingDeg": 6.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGTP)",
+      "runways": [
+        {
+          "id": "gb-perranporth-airfield-rwy1",
+          "lat": 50.330617,
+          "lon": -5.179317,
+          "headingDeg": 6.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "gb-perranporth-airfield-rwy2",
+          "lat": 50.330617,
+          "lon": -5.179317,
+          "headingDeg": 44.0,
+          "lengthMeters": 950.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "gb-perranporth-airfield-rwy3",
+          "lat": 50.330617,
+          "lon": -5.179317,
+          "headingDeg": 87.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "gb-peterborough-sibson-airfield",
+      "name": "Peterborough/Sibson Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 52.5571,
+      "lon": -0.386982,
+      "headingDeg": 64.0,
+      "lengthMeters": 950.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGSP)"
+    },
+    {
+      "id": "gb-popham-airfield",
+      "name": "Popham Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 51.194688,
+      "lon": -1.233071,
+      "headingDeg": 30.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGHP)"
+    },
+    {
+      "id": "gb-predannack-airfield",
+      "name": "Predannack Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 50.001202,
+      "lon": -5.23083,
+      "headingDeg": 3.5,
+      "lengthMeters": 1400.0,
+      "widthMeters": 46.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGDO)",
+      "runways": [
+        {
+          "id": "gb-predannack-airfield-rwy1",
+          "lat": 50.001202,
+          "lon": -5.23083,
+          "headingDeg": 3.5,
+          "lengthMeters": 1400.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "gb-predannack-airfield-rwy2",
+          "lat": 50.001202,
+          "lon": -5.23083,
+          "headingDeg": 39.0,
+          "lengthMeters": 1800.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "gb-predannack-airfield-rwy3",
+          "lat": 50.001202,
+          "lon": -5.23083,
+          "headingDeg": 93.5,
+          "lengthMeters": 1300.0,
+          "widthMeters": 46.0
+        }
+      ]
+    },
+    {
+      "id": "gb-raf-abingdon",
+      "name": "RAF Abingdon",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 51.690614,
+      "lon": -1.316568,
+      "headingDeg": 0.0,
+      "lengthMeters": 1050.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGUD)"
+    },
+    {
+      "id": "gb-raf-ballykelly",
+      "name": "RAF Ballykelly",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 55.060299,
+      "lon": -7.02028,
+      "headingDeg": 80.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (GB-1237)"
+    },
+    {
+      "id": "gb-raf-barkston-heath",
+      "name": "RAF Barkston Heath",
+      "country": "United Kingdom",
+      "profile": "raf-bomber-class-a",
+      "lat": 52.960616,
+      "lon": -0.559428,
+      "headingDeg": 58.0,
+      "lengthMeters": 1750.0,
+      "widthMeters": 46.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGYE)",
+      "runways": [
+        {
+          "id": "gb-raf-barkston-heath-rwy1",
+          "lat": 52.960616,
+          "lon": -0.559428,
+          "headingDeg": 58.0,
+          "lengthMeters": 1750.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "gb-raf-barkston-heath-rwy2",
+          "lat": 52.960616,
+          "lon": -0.559428,
+          "headingDeg": 103.0,
+          "lengthMeters": 1300.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "gb-raf-barkston-heath-rwy3",
+          "lat": 52.960616,
+          "lon": -0.559428,
+          "headingDeg": 178.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "gb-raf-benson",
+      "name": "RAF Benson",
+      "country": "United Kingdom",
+      "profile": "raf-bomber-class-a",
+      "lat": 51.614366,
+      "lon": -1.095991,
+      "headingDeg": 8.0,
+      "lengthMeters": 1800.0,
+      "widthMeters": 46.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGUB)",
+      "runways": [
+        {
+          "id": "gb-raf-benson-rwy1",
+          "lat": 51.614366,
+          "lon": -1.095991,
+          "headingDeg": 8.0,
+          "lengthMeters": 1800.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "gb-raf-benson-rwy2",
+          "lat": 51.614366,
+          "lon": -1.095991,
+          "headingDeg": 56.0,
+          "lengthMeters": 1450.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "gb-raf-brize-norton",
+      "name": "RAF Brize Norton",
+      "country": "United Kingdom",
+      "profile": "raf-bomber-class-a",
+      "lat": 51.75,
+      "lon": -1.58362,
+      "headingDeg": 74.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGVN)"
+    },
+    {
+      "id": "gb-raf-colerne",
+      "name": "RAF Colerne",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 51.441283,
+      "lon": -2.283402,
+      "headingDeg": 5.0,
+      "lengthMeters": 1100.0,
+      "widthMeters": 46.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (GB-1221)",
+      "runways": [
+        {
+          "id": "gb-raf-colerne-rwy1",
+          "lat": 51.441283,
+          "lon": -2.283402,
+          "headingDeg": 5.0,
+          "lengthMeters": 1100.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "gb-raf-colerne-rwy2",
+          "lat": 51.441283,
+          "lon": -2.283402,
+          "headingDeg": 64.9,
+          "lengthMeters": 1650.0,
+          "widthMeters": 46.0
+        }
+      ]
+    },
+    {
+      "id": "gb-raf-coltishall",
+      "name": "RAF Coltishall",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 52.7547,
+      "lon": 1.35722,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (GB-1244)"
+    },
+    {
+      "id": "gb-raf-cosford",
+      "name": "RAF Cosford",
+      "country": "United Kingdom",
+      "profile": "raf-bomber-class-a",
+      "lat": 52.640524,
+      "lon": -2.305326,
+      "headingDeg": 58.0,
+      "lengthMeters": 1200.0,
+      "widthMeters": 46.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGWC)"
+    },
+    {
+      "id": "gb-raf-cottesmore",
+      "name": "RAF Cottesmore",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 52.731772,
+      "lon": -0.654545,
+      "headingDeg": 41.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (GB-1224)"
+    },
+    {
+      "id": "gb-raf-cranwell",
+      "name": "RAF Cranwell",
+      "country": "United Kingdom",
+      "profile": "raf-bomber-class-a",
+      "lat": 53.027308,
+      "lon": -0.493104,
+      "headingDeg": 8.0,
+      "lengthMeters": 1450.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGYD)",
+      "runways": [
+        {
+          "id": "gb-raf-cranwell-rwy1",
+          "lat": 53.027308,
+          "lon": -0.493104,
+          "headingDeg": 8.0,
+          "lengthMeters": 1450.0,
+          "widthMeters": 45.0
+        },
+        {
+          "id": "gb-raf-cranwell-rwy2",
+          "lat": 53.027308,
+          "lon": -0.493104,
+          "headingDeg": 30.0,
+          "lengthMeters": 1100.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "gb-raf-cranwell-rwy3",
+          "lat": 53.027308,
+          "lon": -0.493104,
+          "headingDeg": 64.0,
+          "lengthMeters": 1200.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "gb-raf-fairford",
+      "name": "RAF Fairford",
+      "country": "United Kingdom",
+      "profile": "raf-bomber-class-a",
+      "lat": 51.683568,
+      "lon": -1.789172,
+      "headingDeg": 88.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGVA)"
+    },
+    {
+      "id": "gb-raf-halton",
+      "name": "RAF Halton",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 51.790699,
+      "lon": -0.737972,
+      "headingDeg": 21.0,
+      "lengthMeters": 950.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGWN)"
+    },
+    {
+      "id": "gb-raf-henlow",
+      "name": "RAF Henlow",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 52.0182,
+      "lon": -0.30385,
+      "headingDeg": 0.0,
+      "lengthMeters": 950.0,
+      "widthMeters": 46.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGWE)",
+      "runways": [
+        {
+          "id": "gb-raf-henlow-rwy1",
+          "lat": 52.0182,
+          "lon": -0.30385,
+          "headingDeg": 0.0,
+          "lengthMeters": 950.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "gb-raf-henlow-rwy2",
+          "lat": 52.0182,
+          "lon": -0.30385,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "gb-raf-henlow-rwy3",
+          "lat": 52.0182,
+          "lon": -0.30385,
+          "headingDeg": 0.0,
+          "lengthMeters": 950.0,
+          "widthMeters": 46.0
+        }
+      ]
+    },
+    {
+      "id": "gb-raf-honington",
+      "name": "RAF Honington",
+      "country": "United Kingdom",
+      "profile": "raf-bomber-class-a",
+      "lat": 52.342602,
+      "lon": 0.772939,
+      "headingDeg": 81.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGXH)"
+    },
+    {
+      "id": "gb-raf-kinloss",
+      "name": "RAF Kinloss",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 57.649399,
+      "lon": -3.56064,
+      "headingDeg": 71.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 46.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (GB-1218)"
+    },
+    {
+      "id": "gb-raf-leeming",
+      "name": "RAF Leeming",
+      "country": "United Kingdom",
+      "profile": "raf-bomber-class-a",
+      "lat": 54.297191,
+      "lon": -1.538944,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGXE)",
+      "runways": [
+        {
+          "id": "gb-raf-leeming-rwy1",
+          "lat": 54.297191,
+          "lon": -1.538944,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "gb-raf-leeming-rwy2",
+          "lat": 54.297191,
+          "lon": -1.538944,
+          "headingDeg": 156.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 46.0
+        }
+      ]
+    },
+    {
+      "id": "gb-raf-linton-on-ouse",
+      "name": "RAF Linton-on-Ouse",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 54.047749,
+      "lon": -1.256819,
+      "headingDeg": 32.0,
+      "lengthMeters": 1850.0,
+      "widthMeters": 46.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (GB-1226)",
+      "runways": [
+        {
+          "id": "gb-raf-linton-on-ouse-rwy1",
+          "lat": 54.047749,
+          "lon": -1.256819,
+          "headingDeg": 32.0,
+          "lengthMeters": 1850.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "gb-raf-linton-on-ouse-rwy2",
+          "lat": 54.047749,
+          "lon": -1.256819,
+          "headingDeg": 96.0,
+          "lengthMeters": 1350.0,
+          "widthMeters": 46.0
+        }
+      ]
+    },
+    {
+      "id": "gb-raf-lossiemouth",
+      "name": "RAF Lossiemouth",
+      "country": "United Kingdom",
+      "profile": "raf-bomber-class-a",
+      "lat": 57.7052,
+      "lon": -3.33917,
+      "headingDeg": 43.7,
+      "lengthMeters": 2000.0,
+      "widthMeters": 46.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGQS)",
+      "runways": [
+        {
+          "id": "gb-raf-lossiemouth-rwy1",
+          "lat": 57.7052,
+          "lon": -3.33917,
+          "headingDeg": 43.7,
+          "lengthMeters": 2000.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "gb-raf-lossiemouth-rwy2",
+          "lat": 57.7052,
+          "lon": -3.33917,
+          "headingDeg": 96.5,
+          "lengthMeters": 1850.0,
+          "widthMeters": 46.0
+        }
+      ]
+    },
+    {
+      "id": "gb-raf-lyneham",
+      "name": "RAF Lyneham",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 51.507485,
+      "lon": -1.991511,
+      "headingDeg": 60.2,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (GB-1213)",
+      "runways": [
+        {
+          "id": "gb-raf-lyneham-rwy1",
+          "lat": 51.507485,
+          "lon": -1.991511,
+          "headingDeg": 60.2,
+          "lengthMeters": 2000.0,
+          "widthMeters": 45.0
+        },
+        {
+          "id": "gb-raf-lyneham-rwy2",
+          "lat": 51.507485,
+          "lon": -1.991511,
+          "headingDeg": 174.9,
+          "lengthMeters": 1850.0,
+          "widthMeters": 45.0
+        }
+      ]
+    },
+    {
+      "id": "gb-raf-marham",
+      "name": "RAF Marham",
+      "country": "United Kingdom",
+      "profile": "raf-bomber-class-a",
+      "lat": 52.648395,
+      "lon": 0.550692,
+      "headingDeg": 9.0,
+      "lengthMeters": 1850.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGYM)",
+      "runways": [
+        {
+          "id": "gb-raf-marham-rwy1",
+          "lat": 52.648395,
+          "lon": 0.550692,
+          "headingDeg": 9.0,
+          "lengthMeters": 1850.0,
+          "widthMeters": 45.0
+        },
+        {
+          "id": "gb-raf-marham-rwy2",
+          "lat": 52.648395,
+          "lon": 0.550692,
+          "headingDeg": 55.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 45.0
+        }
+      ]
+    },
+    {
+      "id": "gb-raf-mona",
+      "name": "RAF Mona",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 53.258598,
+      "lon": -4.37355,
+      "headingDeg": 37.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 46.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGOQ)"
+    },
+    {
+      "id": "gb-raf-odiham",
+      "name": "RAF Odiham",
+      "country": "United Kingdom",
+      "profile": "raf-bomber-class-a",
+      "lat": 51.2341,
+      "lon": -0.942825,
+      "headingDeg": 93.0,
+      "lengthMeters": 1850.0,
+      "widthMeters": 43.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGVO)"
+    },
+    {
+      "id": "gb-raf-sculthorpe",
+      "name": "RAF Sculthorpe",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 52.846699,
+      "lon": 0.766389,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (GB-1249)",
+      "runways": [
+        {
+          "id": "gb-raf-sculthorpe-rwy1",
+          "lat": 52.846699,
+          "lon": 0.766389,
+          "headingDeg": 0.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "gb-raf-sculthorpe-rwy2",
+          "lat": 52.846699,
+          "lon": 0.766389,
+          "headingDeg": 0.0,
+          "lengthMeters": 1850.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "gb-raf-sculthorpe-rwy3",
+          "lat": 52.846699,
+          "lon": 0.766389,
+          "headingDeg": 0.0,
+          "lengthMeters": 1850.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "gb-raf-shawbury",
+      "name": "RAF Shawbury",
+      "country": "United Kingdom",
+      "profile": "raf-bomber-class-a",
+      "lat": 52.798199,
+      "lon": -2.66804,
+      "headingDeg": 45.0,
+      "lengthMeters": 1400.0,
+      "widthMeters": 46.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGOS)",
+      "runways": [
+        {
+          "id": "gb-raf-shawbury-rwy1",
+          "lat": 52.798199,
+          "lon": -2.66804,
+          "headingDeg": 45.0,
+          "lengthMeters": 1400.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "gb-raf-shawbury-rwy2",
+          "lat": 52.798199,
+          "lon": -2.66804,
+          "headingDeg": 180.0,
+          "lengthMeters": 1850.0,
+          "widthMeters": 46.0
+        }
+      ]
+    },
+    {
+      "id": "gb-raf-syerston",
+      "name": "RAF Syerston",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 53.0228,
+      "lon": -0.911111,
+      "headingDeg": 63.0,
+      "lengthMeters": 1800.0,
+      "widthMeters": 46.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGXY)",
+      "runways": [
+        {
+          "id": "gb-raf-syerston-rwy1",
+          "lat": 53.0228,
+          "lon": -0.911111,
+          "headingDeg": 63.0,
+          "lengthMeters": 1800.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "gb-raf-syerston-rwy2",
+          "lat": 53.0228,
+          "lon": -0.911111,
+          "headingDeg": 120.0,
+          "lengthMeters": 1300.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "gb-raf-syerston-rwy3",
+          "lat": 53.0228,
+          "lon": -0.911111,
+          "headingDeg": 151.0,
+          "lengthMeters": 1350.0,
+          "widthMeters": 46.0
+        }
+      ]
+    },
+    {
+      "id": "gb-raf-topcliffe",
+      "name": "RAF Topcliffe",
+      "country": "United Kingdom",
+      "profile": "raf-bomber-class-a",
+      "lat": 54.204116,
+      "lon": -1.380265,
+      "headingDeg": 22.0,
+      "lengthMeters": 1800.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGXZ)",
+      "runways": [
+        {
+          "id": "gb-raf-topcliffe-rwy1",
+          "lat": 54.204116,
+          "lon": -1.380265,
+          "headingDeg": 22.0,
+          "lengthMeters": 1800.0,
+          "widthMeters": 45.0
+        },
+        {
+          "id": "gb-raf-topcliffe-rwy2",
+          "lat": 54.204116,
+          "lon": -1.380265,
+          "headingDeg": 126.0,
+          "lengthMeters": 1250.0,
+          "widthMeters": 45.0
+        }
+      ]
+    },
+    {
+      "id": "gb-raf-waddington",
+      "name": "RAF Waddington",
+      "country": "United Kingdom",
+      "profile": "raf-bomber-class-a",
+      "lat": 53.166199,
+      "lon": -0.523811,
+      "headingDeg": 22.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGXW)"
+    },
+    {
+      "id": "gb-raf-westcott",
+      "name": "RAF Westcott",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 51.846781,
+      "lon": -0.970745,
+      "headingDeg": 0.0,
+      "lengthMeters": 1550.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (GB-1095)",
+      "runways": [
+        {
+          "id": "gb-raf-westcott-rwy1",
+          "lat": 51.846781,
+          "lon": -0.970745,
+          "headingDeg": 0.0,
+          "lengthMeters": 1550.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "gb-raf-westcott-rwy2",
+          "lat": 51.846781,
+          "lon": -0.970745,
+          "headingDeg": 0.0,
+          "lengthMeters": 1300.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "gb-raf-westcott-rwy3",
+          "lat": 51.846781,
+          "lon": -0.970745,
+          "headingDeg": 0.0,
+          "lengthMeters": 1300.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "gb-raf-wittering",
+      "name": "RAF Wittering",
+      "country": "United Kingdom",
+      "profile": "raf-bomber-class-a",
+      "lat": 52.612598,
+      "lon": -0.476453,
+      "headingDeg": 74.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGXT)"
+    },
+    {
+      "id": "gb-raf-woodvale",
+      "name": "RAF Woodvale",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 53.5816,
+      "lon": -3.05552,
+      "headingDeg": 33.0,
+      "lengthMeters": 1650.0,
+      "widthMeters": 46.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGOW)",
+      "runways": [
+        {
+          "id": "gb-raf-woodvale-rwy1",
+          "lat": 53.5816,
+          "lon": -3.05552,
+          "headingDeg": 33.0,
+          "lengthMeters": 1650.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "gb-raf-woodvale-rwy2",
+          "lat": 53.5816,
+          "lon": -3.05552,
+          "headingDeg": 83.0,
+          "lengthMeters": 1050.0,
+          "widthMeters": 45.0
+        },
+        {
+          "id": "gb-raf-woodvale-rwy3",
+          "lat": 53.5816,
+          "lon": -3.05552,
+          "headingDeg": 162.0,
+          "lengthMeters": 1000.0,
+          "widthMeters": 45.0
+        }
+      ]
+    },
+    {
+      "id": "gb-raf-wyton",
+      "name": "RAF Wyton",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 52.357117,
+      "lon": -0.107787,
+      "headingDeg": 83.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (GB-1222)",
+      "runways": [
+        {
+          "id": "gb-raf-wyton-rwy1",
+          "lat": 52.357117,
+          "lon": -0.107787,
+          "headingDeg": 83.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 52.0
+        },
+        {
+          "id": "gb-raf-wyton-rwy2",
+          "lat": 52.357117,
+          "lon": -0.107787,
+          "headingDeg": 83.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "gb-raf-wyton-rwy3",
+          "lat": 52.357117,
+          "lon": -0.107787,
+          "headingDeg": 151.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "gb-redhill-aerodrome",
+      "name": "Redhill Aerodrome",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 51.2136,
+      "lon": -0.138611,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGKR)",
+      "runways": [
+        {
+          "id": "gb-redhill-aerodrome-rwy1",
+          "lat": 51.2136,
+          "lon": -0.138611,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "gb-redhill-aerodrome-rwy2",
+          "lat": 51.2136,
+          "lon": -0.138611,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "gb-redhill-aerodrome-rwy3",
+          "lat": 51.2136,
+          "lon": -0.138611,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "gb-redlands-airfield",
+      "name": "Redlands Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 51.560833,
+      "lon": -1.704444,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (GB-0084)"
+    },
+    {
+      "id": "gb-rnas-fearn-air-base",
+      "name": "RNAS Fearn Air Base",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 57.757594,
+      "lon": -3.948184,
+      "headingDeg": 102.1,
+      "lengthMeters": 1100.0,
+      "widthMeters": 46.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (GB-1227)"
+    },
+    {
+      "id": "gb-rougham-airfield",
+      "name": "Rougham Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 52.246459,
+      "lon": 0.769472,
+      "headingDeg": 0.0,
+      "lengthMeters": 1150.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (GB-0146)",
+      "runways": [
+        {
+          "id": "gb-rougham-airfield-rwy1",
+          "lat": 52.246459,
+          "lon": 0.769472,
+          "headingDeg": 0.0,
+          "lengthMeters": 1150.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "gb-rougham-airfield-rwy2",
+          "lat": 52.246459,
+          "lon": 0.769472,
+          "headingDeg": 0.0,
+          "lengthMeters": 1750.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "gb-rougham-airfield-rwy3",
+          "lat": 52.246459,
+          "lon": 0.769472,
+          "headingDeg": 86.0,
+          "lengthMeters": 1000.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "gb-rufforth-west-airfield",
+      "name": "Rufforth West Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 53.947146,
+      "lon": -1.18721,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 48.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (GB-1209)"
+    },
+    {
+      "id": "gb-sandtoft-airfield",
+      "name": "Sandtoft Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 53.559358,
+      "lon": -0.859043,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGCF)"
+    },
+    {
+      "id": "gb-sherburn-in-elmet-airfield",
+      "name": "Sherburn-in-Elmet Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 53.788458,
+      "lon": -1.216877,
+      "headingDeg": 1.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGCJ)",
+      "runways": [
+        {
+          "id": "gb-sherburn-in-elmet-airfield-rwy1",
+          "lat": 53.788458,
+          "lon": -1.216877,
+          "headingDeg": 1.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "gb-sherburn-in-elmet-airfield-rwy2",
+          "lat": 53.788458,
+          "lon": -1.216877,
+          "headingDeg": 61.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "gb-sherburn-in-elmet-airfield-rwy3",
+          "lat": 53.788458,
+          "lon": -1.216877,
+          "headingDeg": 106.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "gb-shobdon-airfield",
+      "name": "Shobdon Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 52.241699,
+      "lon": -2.88111,
+      "headingDeg": 86.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGBS)"
+    },
+    {
+      "id": "gb-skegness-ingoldmells-aerodrome",
+      "name": "Skegness (Ingoldmells) Aerodrome",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 53.1716,
+      "lon": 0.329375,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGNI)"
+    },
+    {
+      "id": "gb-sleap-airfield",
+      "name": "Sleap Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 52.834809,
+      "lon": -2.770312,
+      "headingDeg": 48.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 46.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGCV)"
+    },
+    {
+      "id": "gb-stapleford-aerodrome",
+      "name": "Stapleford Aerodrome",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 51.6525,
+      "lon": 0.155833,
+      "headingDeg": 37.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 46.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGSG)",
+      "runways": [
+        {
+          "id": "gb-stapleford-aerodrome-rwy1",
+          "lat": 51.6525,
+          "lon": 0.155833,
+          "headingDeg": 37.0,
+          "lengthMeters": 1000.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "gb-stapleford-aerodrome-rwy2",
+          "lat": 51.6525,
+          "lon": 0.155833,
+          "headingDeg": 37.0,
+          "lengthMeters": 1050.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "gb-stapleford-aerodrome-rwy3",
+          "lat": 51.6525,
+          "lon": 0.155833,
+          "headingDeg": 100.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 46.0
+        }
+      ]
+    },
+    {
+      "id": "gb-stow-maries-great-war-aerodrome",
+      "name": "Stow Maries Great War Aerodrome",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 51.66948,
+      "lon": 0.632684,
+      "headingDeg": 20.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (GB-0562)"
+    },
+    {
+      "id": "gb-strubby-airfield",
+      "name": "Strubby Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 53.310956,
+      "lon": 0.173017,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGCG)"
+    },
+    {
+      "id": "gb-sturgate-airfield",
+      "name": "Sturgate Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 53.381242,
+      "lon": -0.6848,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGCS)"
+    },
+    {
+      "id": "gb-sywell-aerodrome",
+      "name": "Sywell Aerodrome",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 52.305302,
+      "lon": -0.793056,
+      "headingDeg": 26.0,
+      "lengthMeters": 1250.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGBK)",
+      "runways": [
+        {
+          "id": "gb-sywell-aerodrome-rwy1",
+          "lat": 52.305302,
+          "lon": -0.793056,
+          "headingDeg": 26.0,
+          "lengthMeters": 1250.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "gb-sywell-aerodrome-rwy2",
+          "lat": 52.305302,
+          "lon": -0.793056,
+          "headingDeg": 26.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "gb-sywell-aerodrome-rwy3",
+          "lat": 52.305302,
+          "lon": -0.793056,
+          "headingDeg": 54.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "gb-tatenhill-airfield",
+      "name": "Tatenhill Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 52.81431,
+      "lon": -1.767942,
+      "headingDeg": 76.0,
+      "lengthMeters": 1200.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGBM)"
+    },
+    {
+      "id": "gb-tern-hill-airfield",
+      "name": "Tern Hill Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 52.872775,
+      "lon": -2.532692,
+      "headingDeg": 43.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 46.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGOE)",
+      "runways": [
+        {
+          "id": "gb-tern-hill-airfield-rwy1",
+          "lat": 52.872775,
+          "lon": -2.532692,
+          "headingDeg": 43.0,
+          "lengthMeters": 1000.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "gb-tern-hill-airfield-rwy2",
+          "lat": 52.872775,
+          "lon": -2.532692,
+          "headingDeg": 99.0,
+          "lengthMeters": 950.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "gb-tern-hill-airfield-rwy3",
+          "lat": 52.872775,
+          "lon": -2.532692,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "gb-thruxton-aerodrome",
+      "name": "Thruxton Aerodrome",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 51.210602,
+      "lon": -1.6,
+      "headingDeg": 0.0,
+      "lengthMeters": 950.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGHO)"
+    },
+    {
+      "id": "gb-thurrock-airfield",
+      "name": "Thurrock Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 51.537505,
+      "lon": 0.367634,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGMT)"
+    },
+    {
+      "id": "gb-tibenham-airfield",
+      "name": "Tibenham Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 52.455906,
+      "lon": 1.156054,
+      "headingDeg": 0.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 46.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (GB-0420)",
+      "runways": [
+        {
+          "id": "gb-tibenham-airfield-rwy1",
+          "lat": 52.455906,
+          "lon": 1.156054,
+          "headingDeg": 0.0,
+          "lengthMeters": 1600.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "gb-tibenham-airfield-rwy2",
+          "lat": 52.455906,
+          "lon": 1.156054,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "gb-tibenham-airfield-rwy3",
+          "lat": 52.455906,
+          "lon": 1.156054,
+          "headingDeg": 0.0,
+          "lengthMeters": 1250.0,
+          "widthMeters": 46.0
+        }
+      ]
+    },
+    {
+      "id": "gb-turweston-aerodrome",
+      "name": "Turweston Aerodrome",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 52.040798,
+      "lon": -1.09556,
+      "headingDeg": 87.0,
+      "lengthMeters": 1250.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGBT)"
+    },
+    {
+      "id": "gb-warton-aerodrome",
+      "name": "Warton Aerodrome",
+      "country": "United Kingdom",
+      "profile": "raf-bomber-class-a",
+      "lat": 53.745098,
+      "lon": -2.88306,
+      "headingDeg": 71.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 46.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGNO)",
+      "runways": [
+        {
+          "id": "gb-warton-aerodrome-rwy1",
+          "lat": 53.745098,
+          "lon": -2.88306,
+          "headingDeg": 71.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "gb-warton-aerodrome-rwy2",
+          "lat": 53.745098,
+          "lon": -2.88306,
+          "headingDeg": 133.0,
+          "lengthMeters": 1300.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "gb-wattisham-airfield",
+      "name": "Wattisham Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-bomber-class-a",
+      "lat": 52.127451,
+      "lon": 0.956189,
+      "headingDeg": 48.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 46.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGUW)"
+    },
+    {
+      "id": "gb-wellesbourne-mountford-airfield",
+      "name": "Wellesbourne Mountford Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 52.189353,
+      "lon": -1.614089,
+      "headingDeg": 46.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGBW)"
+    },
+    {
+      "id": "gb-white-waltham-airfield",
+      "name": "White Waltham Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 51.500801,
+      "lon": -0.774444,
+      "headingDeg": 0.0,
+      "lengthMeters": 1050.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGLM)",
+      "runways": [
+        {
+          "id": "gb-white-waltham-airfield-rwy1",
+          "lat": 51.500801,
+          "lon": -0.774444,
+          "headingDeg": 0.0,
+          "lengthMeters": 1050.0,
+          "widthMeters": 45.0
+        },
+        {
+          "id": "gb-white-waltham-airfield-rwy2",
+          "lat": 51.500801,
+          "lon": -0.774444,
+          "headingDeg": 0.0,
+          "lengthMeters": 1100.0,
+          "widthMeters": 45.0
+        },
+        {
+          "id": "gb-white-waltham-airfield-rwy3",
+          "lat": 51.500801,
+          "lon": -0.774444,
+          "headingDeg": 65.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "gb-wombleton-airfield",
+      "name": "Wombleton Airfield",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 54.231147,
+      "lon": -0.974655,
+      "headingDeg": 0.0,
+      "lengthMeters": 1150.0,
+      "widthMeters": 46.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (GB-0179)"
+    },
+    {
+      "id": "gb-yeovil-westland-aerodrome",
+      "name": "Yeovil/Westland Aerodrome",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 50.939999,
+      "lon": -2.65861,
+      "headingDeg": 94.0,
+      "lengthMeters": 1200.0,
+      "widthMeters": 37.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (EGHG)"
+    },
+    {
+      "id": "iac-baldonnel",
+      "name": "Casement Aerodrome (Baldonnel)",
+      "country": "Ireland",
+      "profile": "raf-fighter-sector",
+      "lat": 53.3017,
+      "lon": -6.4511,
+      "headingDeg": 106.0,
+      "lengthMeters": 1300.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "uk-ireland",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Irish Air Corps"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "ie-kildare-aerodrome",
+      "name": "Kildare Aerodrome",
+      "country": "Ireland",
+      "profile": "raf-fighter-sector",
+      "lat": 53.063599,
+      "lon": -6.85528,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Irish Air Corps"
+      ],
+      "source": "OurAirports PD (EIKH)"
+    },
+    {
+      "id": "ie-trevet-airfield",
+      "name": "Trevet Airfield",
+      "country": "Ireland",
+      "profile": "raf-fighter-sector",
+      "lat": 53.543611,
+      "lon": -6.531944,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "uk-ireland",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Irish Air Corps"
+      ],
+      "source": "OurAirports PD (IE-0084)"
+    },
+    {
       "id": "raf-biggin-hill",
       "name": "RAF Biggin Hill",
       "country": "United Kingdom",
@@ -15,8 +3133,48 @@
       "region": "uk-ireland",
       "activeFrom": "1940-01-01",
       "activeTo": "1945-05-08",
-      "operators": ["RAF"],
-      "source": "UK AIP EGKB / Historic England: 51°19'51\"N 000°01'57\"E, RWY 03/21 (025°T)"
+      "operators": [
+        "RAF"
+      ],
+      "source": "UK AIP EGKB / Historic England: 51°19'51\"N 000°01'57\"E, RWY 03/21 (025°T)",
+      "runways": [
+        {
+          "id": "raf-biggin-hill-rwy1",
+          "lat": 51.330833,
+          "lon": 0.0325,
+          "headingDeg": 25.0,
+          "lengthMeters": 1400.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "raf-biggin-hill-rwy2",
+          "lat": 51.3315,
+          "lon": 0.0312,
+          "headingDeg": 112.0,
+          "lengthMeters": 1150.0,
+          "widthMeters": 44.0,
+          "surfaceOverride": "tarmac"
+        }
+      ]
+    },
+    {
+      "id": "raf-carnaby",
+      "name": "RAF Carnaby (FIDO)",
+      "country": "United Kingdom",
+      "profile": "raf-bomber-class-a",
+      "lat": 54.0608,
+      "lon": -0.2617,
+      "headingDeg": 88.0,
+      "lengthMeters": 2740.0,
+      "widthMeters": 96.0,
+      "tier": 1,
+      "region": "uk-ireland",
+      "activeFrom": "1944-03-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
     },
     {
       "id": "raf-coningsby",
@@ -32,8 +3190,93 @@
       "region": "uk-ireland",
       "activeFrom": "1940-11-01",
       "activeTo": "1945-05-08",
-      "operators": ["RAF"],
-      "source": "UK AIP EGXC / Historic England: 53°05'35\"N 000°09'58\"W, RWY 07/25 (072°)"
+      "operators": [
+        "RAF"
+      ],
+      "source": "UK AIP EGXC / Historic England: 53°05'35\"N 000°09'58\"W, RWY 07/25 (072°)",
+      "runways": [
+        {
+          "id": "raf-coningsby-rwy1",
+          "lat": 53.093056,
+          "lon": -0.166111,
+          "headingDeg": 72.0,
+          "lengthMeters": 1600.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "raf-coningsby-rwy2",
+          "lat": 53.0939,
+          "lon": -0.1682,
+          "headingDeg": 12.0,
+          "lengthMeters": 1280.0,
+          "widthMeters": 45.0
+        },
+        {
+          "id": "raf-coningsby-rwy3",
+          "lat": 53.0914,
+          "lon": -0.1638,
+          "headingDeg": 132.0,
+          "lengthMeters": 1280.0,
+          "widthMeters": 45.0
+        }
+      ]
+    },
+    {
+      "id": "raf-croydon",
+      "name": "RAF Croydon",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 51.3564,
+      "lon": -0.1172,
+      "headingDeg": 118.0,
+      "lengthMeters": 1200.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "uk-ireland",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "raf-debden",
+      "name": "RAF Debden",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 51.9917,
+      "lon": 0.2706,
+      "headingDeg": 52.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "uk-ireland",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF",
+        "USAAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry",
+      "runways": [
+        {
+          "id": "raf-debden-rwy1",
+          "lat": 51.9917,
+          "lon": 0.2706,
+          "headingDeg": 52.0,
+          "lengthMeters": 1600.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "raf-debden-rwy2",
+          "lat": 51.9922,
+          "lon": 0.269,
+          "headingDeg": 112.0,
+          "lengthMeters": 1200.0,
+          "widthMeters": 44.0
+        }
+      ]
     },
     {
       "id": "raf-duxford",
@@ -49,8 +3292,142 @@
       "region": "uk-ireland",
       "activeFrom": "1940-01-01",
       "activeTo": "1945-05-08",
-      "operators": ["RAF", "USAAF"],
-      "source": "UK AIP EGSU / Historic England: 52°05'27\"N 000°07'55\"E, RWY 06/24 (059°T)"
+      "operators": [
+        "RAF",
+        "USAAF"
+      ],
+      "source": "UK AIP EGSU / Historic England: 52°05'27\"N 000°07'55\"E, RWY 06/24 (059°T)",
+      "runways": [
+        {
+          "id": "raf-duxford-rwy1",
+          "lat": 52.090833,
+          "lon": 0.131944,
+          "headingDeg": 59.0,
+          "lengthMeters": 1400.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "raf-duxford-rwy2",
+          "lat": 52.0916,
+          "lon": 0.1301,
+          "headingDeg": 359.0,
+          "lengthMeters": 1150.0,
+          "widthMeters": 42.0,
+          "surfaceOverride": "grass"
+        }
+      ]
+    },
+    {
+      "id": "raf-hendon",
+      "name": "RAF Hendon",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 51.5964,
+      "lon": -0.2436,
+      "headingDeg": 36.0,
+      "lengthMeters": 1200.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "uk-ireland",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "raf-hornchurch",
+      "name": "RAF Hornchurch",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 51.5386,
+      "lon": 0.2047,
+      "headingDeg": 45.0,
+      "lengthMeters": 1250.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "uk-ireland",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "raf-kenley",
+      "name": "RAF Kenley",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 51.3036,
+      "lon": -0.095,
+      "headingDeg": 26.0,
+      "lengthMeters": 1150.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "uk-ireland",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry",
+      "runways": [
+        {
+          "id": "raf-kenley-rwy1",
+          "lat": 51.3036,
+          "lon": -0.095,
+          "headingDeg": 26.0,
+          "lengthMeters": 1150.0,
+          "widthMeters": 44.0
+        },
+        {
+          "id": "raf-kenley-rwy2",
+          "lat": 51.3042,
+          "lon": -0.0942,
+          "headingDeg": 116.0,
+          "lengthMeters": 1020.0,
+          "widthMeters": 42.0
+        }
+      ]
+    },
+    {
+      "id": "raf-lakenheath",
+      "name": "RAF Lakenheath",
+      "country": "United Kingdom",
+      "profile": "raf-bomber-class-a",
+      "lat": 52.4094,
+      "lon": 0.5611,
+      "headingDeg": 59.0,
+      "lengthMeters": 1830.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "uk-ireland",
+      "activeFrom": "1941-04-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry",
+      "runways": [
+        {
+          "id": "raf-lakenheath-rwy1",
+          "lat": 52.4094,
+          "lon": 0.5611,
+          "headingDeg": 59.0,
+          "lengthMeters": 1830.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "raf-lakenheath-rwy2",
+          "lat": 52.4102,
+          "lon": 0.56,
+          "headingDeg": 119.0,
+          "lengthMeters": 1280.0,
+          "widthMeters": 45.0
+        }
+      ]
     },
     {
       "id": "raf-manston",
@@ -66,8 +3443,130 @@
       "region": "uk-ireland",
       "activeFrom": "1940-01-01",
       "activeTo": "1945-05-08",
-      "operators": ["RAF"],
+      "operators": [
+        "RAF"
+      ],
       "source": "UK AIP EGMH / Historic England: 51°20'32\"N 001°20'46\"E, RWY 10/28 (101°T)"
+    },
+    {
+      "id": "raf-mildenhall",
+      "name": "RAF Mildenhall",
+      "country": "United Kingdom",
+      "profile": "raf-bomber-class-a",
+      "lat": 52.365,
+      "lon": 0.4808,
+      "headingDeg": 107.0,
+      "lengthMeters": 1830.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "uk-ireland",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry",
+      "runways": [
+        {
+          "id": "raf-mildenhall-rwy1",
+          "lat": 52.365,
+          "lon": 0.4808,
+          "headingDeg": 107.0,
+          "lengthMeters": 1830.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "raf-mildenhall-rwy2",
+          "lat": 52.3642,
+          "lon": 0.4818,
+          "headingDeg": 47.0,
+          "lengthMeters": 1280.0,
+          "widthMeters": 45.0
+        }
+      ]
+    },
+    {
+      "id": "raf-northolt",
+      "name": "RAF Northolt",
+      "country": "United Kingdom",
+      "profile": "raf-fighter-sector",
+      "lat": 51.5531,
+      "lon": -0.4183,
+      "headingDeg": 74.0,
+      "lengthMeters": 1650.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "uk-ireland",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF",
+        "PAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry",
+      "runways": [
+        {
+          "id": "raf-northolt-rwy1",
+          "lat": 51.5531,
+          "lon": -0.4183,
+          "headingDeg": 74.0,
+          "lengthMeters": 1650.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "raf-northolt-rwy2",
+          "lat": 51.554,
+          "lon": -0.417,
+          "headingDeg": 120.0,
+          "lengthMeters": 1250.0,
+          "widthMeters": 44.0
+        }
+      ]
+    },
+    {
+      "id": "raf-scampton",
+      "name": "RAF Scampton",
+      "country": "United Kingdom",
+      "profile": "raf-bomber-class-a",
+      "lat": 53.3078,
+      "lon": -0.5508,
+      "headingDeg": 46.0,
+      "lengthMeters": 1830.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "uk-ireland",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry",
+      "runways": [
+        {
+          "id": "raf-scampton-rwy1",
+          "lat": 53.3078,
+          "lon": -0.5508,
+          "headingDeg": 46.0,
+          "lengthMeters": 1830.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "raf-scampton-rwy2",
+          "lat": 53.3084,
+          "lon": -0.549,
+          "headingDeg": 106.0,
+          "lengthMeters": 1280.0,
+          "widthMeters": 45.0
+        },
+        {
+          "id": "raf-scampton-rwy3",
+          "lat": 53.3064,
+          "lon": -0.5522,
+          "headingDeg": 166.0,
+          "lengthMeters": 1280.0,
+          "widthMeters": 45.0
+        }
+      ]
     },
     {
       "id": "raf-tangmere",
@@ -83,8 +3582,85 @@
       "region": "uk-ireland",
       "activeFrom": "1940-01-01",
       "activeTo": "1945-05-08",
-      "operators": ["RAF"],
-      "source": "Wikidata / Historic England: RAF Tangmere (50°50'45\"N 000°42'23\"W, RWY 07/25)"
+      "operators": [
+        "RAF"
+      ],
+      "source": "Wikidata / Historic England: RAF Tangmere (50°50'45\"N 000°42'23\"W, RWY 07/25)",
+      "runways": [
+        {
+          "id": "raf-tangmere-rwy1",
+          "lat": 50.845833,
+          "lon": -0.706389,
+          "headingDeg": 70.0,
+          "lengthMeters": 1200.0,
+          "widthMeters": 44.0
+        },
+        {
+          "id": "raf-tangmere-rwy2",
+          "lat": 50.8468,
+          "lon": -0.7049,
+          "headingDeg": 150.0,
+          "lengthMeters": 1150.0,
+          "widthMeters": 42.0,
+          "surfaceOverride": "grass"
+        }
+      ]
+    },
+    {
+      "id": "raf-woodbridge",
+      "name": "RAF Woodbridge (FIDO)",
+      "country": "United Kingdom",
+      "profile": "raf-bomber-class-a",
+      "lat": 52.0878,
+      "lon": 1.4008,
+      "headingDeg": 90.0,
+      "lengthMeters": 2740.0,
+      "widthMeters": 96.0,
+      "tier": 1,
+      "region": "uk-ireland",
+      "activeFrom": "1943-09-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "usaaf-bassingbourn",
+      "name": "RAF Bassingbourn (USAAF Sta. 121)",
+      "country": "United Kingdom",
+      "profile": "raf-bomber-class-a",
+      "lat": 52.0967,
+      "lon": -0.0531,
+      "headingDeg": 70.0,
+      "lengthMeters": 1830.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "uk-ireland",
+      "activeFrom": "1942-10-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "USAAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry",
+      "runways": [
+        {
+          "id": "usaaf-bassingbourn-rwy1",
+          "lat": 52.0967,
+          "lon": -0.0531,
+          "headingDeg": 70.0,
+          "lengthMeters": 1830.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "usaaf-bassingbourn-rwy2",
+          "lat": 52.0975,
+          "lon": -0.052,
+          "headingDeg": 130.0,
+          "lengthMeters": 1280.0,
+          "widthMeters": 45.0
+        }
+      ]
     }
   ]
 }
