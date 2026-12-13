@@ -117,6 +117,7 @@
     <Compile Include="..\..\game\scripts\PilotGVisionModel.cs" Link="PilotGVisionModel.cs" />
     <Compile Include="..\..\game\scripts\BallisticImpactFxModel.cs" Link="BallisticImpactFxModel.cs" />
     <Compile Include="..\..\game\scripts\SortieDebriefModel.cs" Link="SortieDebriefModel.cs" />
+    <Compile Include="..\..\game\scripts\World\PacingTraceModel.cs" Link="PacingTraceModel.cs" />
   </ItemGroup>
 
   <ItemGroup>

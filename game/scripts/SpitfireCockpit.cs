@@ -1125,6 +1125,7 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         {
             _mirrorCamera.GlobalTransform = Root.GlobalTransform * MirrorCameraLocalTransform;
             _mirrorViewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
+            World.PacingTrace.CountSubViewportRender();
         }
     }
 
@@ -1349,6 +1350,7 @@ internal sealed class SpitfireCockpit : IHeroCockpit
             {
                 _mirrorCamera.GlobalTransform = Root.GlobalTransform * MirrorCameraLocalTransform;
                 _mirrorViewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
+                World.PacingTrace.CountSubViewportRender();
             }
         }
     }

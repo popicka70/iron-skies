@@ -563,6 +563,8 @@ public partial class Main : Node3D
     private bool _navigationMapOpen, _prevNavigationMapKey;
     private List<double>? _globeProfileFrames;
     private long _globeProfileTimestamp;
+    // Spec 0038 diagnostic: per-frame pacing trace (--pacing-trace); null when off.
+    private PacingTrace? _pacing;
     private Godot.Environment _environment = null!;
     private DirectionalLight3D? _sun;
     private DirectionalLight3D? _moon;
@@ -1222,6 +1224,9 @@ public partial class Main : Node3D
             if (PerfTrace.GlobeStages)
                 RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
         }
+        // Spec 0038: --pacing-trace <csv> records one row per presented frame after a warm-up
+        // from the spawn hand-off, writes the CSV and a [pacing] summary, then quits.
+        _pacing = PacingTrace.FromCommandLine(this, ReadUserOption, FillPacingSample, OnPacingTraceFinished);
 
         string? cliScenario = SingleMissionScenarioModel.ParseCliScenario(OS.GetCmdlineUserArgs());
         string? requestedScenario = cliScenario
@@ -4192,6 +4197,40 @@ public partial class Main : Node3D
             double At(double p) => samples[(int)Math.Ceiling(p * samples.Count) - 1];
             return FormattableString.Invariant($"{At(0.50):F3}/{At(0.95):F3}/{At(0.99):F3}ms");
         }
+    }
+
+    /// <summary>
+    /// Spec 0038 pacing trace: the drawn player-aircraft and camera poses (absolute, so render
+    /// origin rebases cancel), the view direction relative to the airframe, head-tracking
+    /// packets and streaming queue depths. Called once per frame at the end of the idle pass.
+    /// </summary>
+    private void FillPacingSample(ref PacingWorldSample sample)
+    {
+        Transform3D aircraft = _aircraft.GlobalTransform;
+        Transform3D camera = _camera.GlobalTransform;
+        sample.Tick = _tick;
+        sample.AircraftAbs = SimBridge.ToSim(aircraft.Origin, _renderOrigin);
+        sample.CameraAbs = SimBridge.ToSim(camera.Origin, _renderOrigin);
+        sample.Velocity = _sim.State.VelocityEnu;
+        Vector3 look = aircraft.Basis.Orthonormalized().Transposed() * -camera.Basis.Z;
+        sample.ViewYawDeg = Mathf.RadToDeg(Math.Atan2(-look.X, -look.Z));
+        sample.ViewPitchDeg = Mathf.RadToDeg(Math.Asin(Math.Clamp(look.Y, -1.0f, 1.0f)));
+        sample.HtPacketsTotal = _headTrackingReceiver.PacketsReceived;
+        sample.HtAgeMs = _headTrackingReceiver.TryCopyLatestSample(out HeadTrackingRawSample head)
+            ? (OpenTrackUdpReceiver.GetTimestampSeconds() - head.TimestampSeconds) * 1000.0
+            : -1.0;
+        sample.PendChunks = _terrain.PendingChunkCount;
+        sample.PendStruct = _structures.PendingCount;
+        sample.PendForest = _forests.PendingCount;
+        sample.PendWater = _terrain.PendingWaterCount;
+        sample.OriginEpoch = _renderOrigin.Epoch;
+    }
+
+    private void OnPacingTraceFinished()
+    {
+        PrintGlobeProfile();
+        _quitAfterInit = true;
+        GetTree().Quit();
     }
 
     private void UpdateHud()
@@ -7837,6 +7876,7 @@ public partial class Main : Node3D
         }
         double handoffMs = (Stopwatch.GetTimestamp() - handoffStart) * 1000.0 / Stopwatch.Frequency;
         GD.Print($"[spawn] handoff={handoffMs:0.0} ms (terrainFocus={setFocusMs:0.0} ms terrainPrewarm={terrainPrewarmMs:0.0} ms streamers={streamersMs:0.0} ms)");
+        _pacing?.MarkHandoff();
         CompactHeapForFlight();
     }
 
