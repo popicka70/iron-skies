@@ -1,42 +1,39 @@
 #!/usr/bin/env bash
 # run_gates.sh — the whole merge gate in one command.
 #
-# Runs the sequence the orchestrator runs by hand for every merge
+# Runs the verification gate for merges and releases
 # (docs/agent-orchestration.md §Evaluation):
 #
 #   1. refuses to start on a conflicted tree — unmerged paths
 #      (git diff --diff-filter=U) or conflict markers (^<<<<<<< |^>>>>>>> )
-#      in tracked text files; prints the files and exits 2. (Twice the gates
-#      ran on a conflicted tree and tested a stale binary.)
-#   2. dotnet build game/IronSkies.Game.csproj (fail fast), then
-#      godot --headless --path game --import, then restores the terrain
-#      .import files the import touches (git checkout -- game/assets/terrain).
-#   3. in parallel where safe (all headless; never takes
-#      /tmp/iron-skies-gpu.lock), each under a timeout: dotnet test,
-#      python unittest discover, check_licenses.py, check_takeoffs.py
-#      (--jobs 2), --mission-test (landed=1), --formation-test (pass=True),
-#      --strike-test (hits=3/3), --gunner-test (rounds=9788 hits=17,
-#      deterministic), --destruction-test (PASS + deterministic hash),
-#      net_smoke_test.sh on an automatically picked free
-#      port. At most --jobs Godot processes at once (default 4): every
-#      Godot-heavy check acquires slots from a semaphore (takeoffs=2,
-#      net=3, the single-run tests=1).
+#      in tracked text files; prints the files and exits 2.
+#   2. build first (fail fast — aborts before launching tests if build fails):
+#      dotnet build game/IronSkies.Game.csproj, plus
+#      godot --headless --path game --import when imported assets changed (or
+#      --force-import / missing cache), restoring game/assets/terrain and
+#      game/default_bus_layout.tres afterwards.
+#   3. remaining checks in parallel under an atomic flock-guarded Godot-process
+#      semaphore (never takes /tmp/iron-skies-gpu.lock), longest checks first:
+#      takeoffs, net, formation, gunner, unittest (Release), python (parallel),
+#      mission, strike, destruction, licenses, docs.
 #   4. prints a summary table (check, result, key number, seconds) and exits
-#      non-zero if anything failed. Every check's full log is kept under
-#      build/gates/<timestamp>/.
+#      non-zero if anything failed. Logs stay under build/gates/<timestamp>/.
 #
-# All Godot invocations run with an isolated user-data dir
-# (XDG_DATA_HOME=build/gates/xdg), so results never depend on — and never
+# All Godot invocations run with an isolated absolute user-data dir
+# (XDG_DATA_HOME=$ROOT/build/gates/xdg), so results never depend on — and never
 # touch — the developer's settings.cfg.
 #
 # Usage:
-#   tools/run_gates.sh                  # the full gate
-#   tools/run_gates.sh --quick          # build + dotnet test + python tests + takeoffs
+#   tools/run_gates.sh                      # the full 12-check gate
+#   tools/run_gates.sh --changed [base-ref] # path-scoped checks vs base-ref (default origin/main or main)
+#   tools/run_gates.sh --quick              # build + unittest + python + licenses + docs
 #   tools/run_gates.sh --only mission,net
 #   tools/run_gates.sh --skip takeoffs,net
-#   tools/run_gates.sh --jobs 6         # at most 6 concurrent Godot processes
+#   tools/run_gates.sh --jobs 6             # at most 6 concurrent Godot processes
+#   tools/run_gates.sh --force-import       # always run godot --import in build
+#   tools/run_gates.sh --print-plan         # print selected checks and exit 0
 #
-# Checks: build unittest python licenses takeoffs mission formation strike
+# Checks: build unittest python licenses docs takeoffs mission formation strike
 # gunner destruction net. `--only` runs exactly the named checks (no implicit build — the
 # Godot checks use the compiled assembly in game/.godot/mono, so rebuild or
 # include `build` after code changes). `--skip` removes checks from whatever
@@ -49,14 +46,29 @@ ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$ROOT" || exit 2
 
 ALL_CHECKS=(build unittest python licenses docs takeoffs mission formation strike gunner destruction net)
-QUICK_CHECKS=(build unittest python takeoffs)
-JOBS=4
+QUICK_CHECKS=(build unittest python licenses docs)
+PRIORITY_ORDER=(takeoffs net formation gunner unittest python mission strike destruction licenses docs)
+
+_nproc="$(nproc 2>/dev/null || echo 8)"
+_half=$(( _nproc / 2 ))
+if [ "$_half" -lt 4 ]; then
+  JOBS=4
+elif [ "$_half" -gt 6 ]; then
+  JOBS=6
+else
+  JOBS="$_half"
+fi
+
 ONLY=""
 SKIP=""
 QUICK=0
+CHANGED=0
+CHANGED_BASE=""
+FORCE_IMPORT=0
+PRINT_PLAN=0
 
 usage() {
-  sed -n '2,43p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,47p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 in_list() {  # <csv> <name> -> 0 when <name> is one of the comma-separated items
@@ -74,6 +86,17 @@ while [ $# -gt 0 ]; do
     --skip)   SKIP="${2:-}"; shift 2 ;;
     --only)   ONLY="${2:-}"; shift 2 ;;
     --quick)  QUICK=1; shift ;;
+    --changed)
+      CHANGED=1
+      if [ $# -ge 2 ] && [ -n "${2:-}" ] && [[ "${2}" != -* ]]; then
+        CHANGED_BASE="$2"
+        shift 2
+      else
+        shift
+      fi
+      ;;
+    --force-import) FORCE_IMPORT=1; shift ;;
+    --print-plan)   PRINT_PLAN=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "run_gates.sh: unknown option '$1'" >&2; usage >&2; exit 2 ;;
   esac
@@ -83,8 +106,12 @@ case "$JOBS" in
   ''|*[!0-9]*) echo "run_gates.sh: --jobs needs a positive integer" >&2; exit 2 ;;
 esac
 [ "$JOBS" -ge 1 ] || { echo "run_gates.sh: --jobs needs a positive integer" >&2; exit 2; }
-if [ -n "$ONLY" ] && [ "$QUICK" -eq 1 ]; then
-  echo "run_gates.sh: --quick and --only are mutually exclusive" >&2
+mode_count=0
+[ -n "$ONLY" ] && mode_count=$((mode_count + 1))
+[ "$QUICK" -eq 1 ] && mode_count=$((mode_count + 1))
+[ "$CHANGED" -eq 1 ] && mode_count=$((mode_count + 1))
+if [ "$mode_count" -gt 1 ]; then
+  echo "run_gates.sh: --quick, --only, and --changed are mutually exclusive" >&2
   exit 2
 fi
 for name in ${ONLY//,/ }; do
@@ -123,16 +150,161 @@ if [ -n "$markers" ]; then
 fi
 
 # ---------------------------------------------------------------------------
+# Changed-path collection & tier classification (--changed, --import check)
+# ---------------------------------------------------------------------------
+resolve_base_ref() {
+  if [ -n "$CHANGED_BASE" ]; then
+    git rev-parse --verify --quiet "$CHANGED_BASE" >/dev/null 2>&1 || {
+      echo "run_gates.sh: unknown base ref '$CHANGED_BASE'" >&2
+      exit 2
+    }
+    echo "$CHANGED_BASE"
+    return
+  fi
+  if git rev-parse --verify --quiet origin/main >/dev/null 2>&1; then
+    echo "origin/main"
+  elif git rev-parse --verify --quiet main >/dev/null 2>&1; then
+    echo "main"
+  else
+    echo "HEAD"
+  fi
+}
+
+collect_changed_files() {  # [base-ref] -> newline-separated unique repo-relative paths
+  local base="$1"
+  {
+    if [ -n "$base" ] && git rev-parse --verify --quiet "$base" >/dev/null 2>&1; then
+      git diff --name-only "$base...HEAD" 2>/dev/null || true
+    fi
+    git diff --name-only 2>/dev/null || true
+    git diff --name-only --cached 2>/dev/null || true
+    git ls-files --others --exclude-standard 2>/dev/null || true
+  } | awk 'NF && !seen[$0]++'
+}
+
+classify_changed_checks() {  # reads newline-separated paths on stdin; prints check names
+  local paths=() line
+  while IFS= read -r line; do
+    [ -n "$line" ] && paths+=("$line")
+  done
+
+  if [ "${#paths[@]}" -eq 0 ]; then
+    echo "docs"
+    return
+  fi
+
+  local need_full=0 need_game=0 need_python=0 need_licenses=0
+  local p
+  for p in "${paths[@]}"; do
+    case "$p" in
+      src/IronSkies.FlightModel/*|\
+      game/assets/aircraft/*/aircraft.json|\
+      game/assets/aircraft/*/aero.csv|\
+      game/assets/aircraft/*/loadouts.json|\
+      game/assets/aircraft/*/gunners.json|\
+      game/assets/stores/*|\
+      game/assets/ai/*|\
+      game/assets/structures/destruction.json|\
+      game/scripts/Main.cs|\
+      game/scripts/Multiplayer*|\
+      game/scripts/World/*Obstacle*|\
+      game/scripts/World/*Destruction*|\
+      game/scripts/World/StructureStreamer.cs|\
+      game/project.godot|\
+      IronSkies.sln|\
+      *.csproj|\
+      */IronSkies.*.csproj|\
+      tools/run_gates.sh|\
+      tools/check_takeoffs.py|\
+      tools/net_smoke_test.sh)
+        need_full=1
+        ;;
+      game/*|art/*|tests/IronSkies.FlightModel.Tests/*)
+        need_game=1
+        ;;
+      tools/*|tests/python/*|theatres/*)
+        need_python=1
+        ;;
+      LICENSE*|docs/assets-and-licensing.md)
+        need_licenses=1
+        ;;
+    esac
+  done
+
+  if [ "$need_full" -eq 1 ]; then
+    echo "${ALL_CHECKS[*]}"
+    return
+  fi
+
+  local wanted=()
+  if [ "$need_game" -eq 1 ]; then
+    wanted+=(build unittest)
+    [ "$need_python" -eq 1 ] && wanted+=(python)
+    wanted+=(licenses docs)
+  elif [ "$need_python" -eq 1 ]; then
+    wanted+=(python licenses docs)
+  else
+    [ "$need_licenses" -eq 1 ] && wanted+=(licenses)
+    wanted+=(docs)
+  fi
+
+  local out=() c
+  for c in "${ALL_CHECKS[@]}"; do
+    if in_list "$(IFS=,; echo "${wanted[*]}")" "$c"; then
+      out+=("$c")
+    fi
+  done
+  echo "${out[*]}"
+}
+
+needs_godot_import() {
+  [ "$FORCE_IMPORT" -eq 1 ] && return 0
+  [ ! -d "$ROOT/game/.godot/imported" ] && return 0
+
+  local base=""
+  if [ "$CHANGED" -eq 1 ]; then
+    base="$(resolve_base_ref)"
+  else
+    local cur_branch
+    cur_branch="$(git branch --show-current 2>/dev/null || true)"
+    if [ -n "$cur_branch" ] && [ "$cur_branch" != "main" ]; then
+      base="$(resolve_base_ref)"
+    elif git rev-parse --verify --quiet HEAD~1 >/dev/null 2>&1; then
+      base="HEAD~1"
+    fi
+  fi
+
+  local p
+  while IFS= read -r p; do
+    [ -n "$p" ] || continue
+    case "$p" in
+      game/project.godot|\
+      *.glb|*.gltf|*.png|*.jpg|*.jpeg|*.webp|*.svg|*.ico|\
+      *.tscn|*.tres|*.gdshader|*.gdshaderinc|*.glsl|*.import|*.wav|*.ogg)
+        return 0
+        ;;
+    esac
+  done < <(collect_changed_files "$base")
+  return 1
+}
+
+# ---------------------------------------------------------------------------
 # Selection
 # ---------------------------------------------------------------------------
 SELECTED=()
+CHANGED_FILES_LIST=""
 if [ -n "$ONLY" ]; then
   IFS=',' read -ra _wanted <<<"$ONLY"
 elif [ "$QUICK" -eq 1 ]; then
   _wanted=("${QUICK_CHECKS[@]}")
+elif [ "$CHANGED" -eq 1 ]; then
+  RESOLVED_BASE="$(resolve_base_ref)"
+  CHANGED_FILES_LIST="$(collect_changed_files "$RESOLVED_BASE")"
+  read -ra _wanted <<<"$(printf '%s\n' "$CHANGED_FILES_LIST" | classify_changed_checks)"
 else
   _wanted=("${ALL_CHECKS[@]}")
 fi
+
 for name in "${_wanted[@]}"; do
   [ -n "$name" ] || continue
   in_list "$SKIP" "$name" && continue
@@ -143,12 +315,30 @@ if [ "${#SELECTED[@]}" -eq 0 ]; then
   exit 2
 fi
 
+TAKEOFFS_JOBS=$(( JOBS > 6 ? 6 : JOBS ))
+
+if [ "$PRINT_PLAN" -eq 1 ]; then
+  echo "checks: ${SELECTED[*]}"
+  echo "jobs: $JOBS"
+  echo "takeoffs_jobs: $TAKEOFFS_JOBS"
+  if [ "$CHANGED" -eq 1 ]; then
+    echo "base: $RESOLVED_BASE"
+    if [ -n "$CHANGED_FILES_LIST" ]; then
+      echo "changed:"
+      printf '%s\n' "$CHANGED_FILES_LIST" | sed 's/^/  /'
+    else
+      echo "changed: (none)"
+    fi
+  fi
+  exit 0
+fi
+
 TS="$(date +%Y%m%d-%H%M%S)"
 LOGDIR="$ROOT/build/gates/$TS"
 mkdir -p "$LOGDIR" "$ROOT/build/gates/xdg"
 # Isolated Godot user data for every invocation below (check_takeoffs.py and
 # net_smoke_test.sh inherit it): settings.cfg, logs and caches stay under
-# build/gates/xdg and the developer's ~/.local/share is never read or written.
+# $ROOT/build/gates/xdg (absolute path per XDG spec) and ~/.local/share is untouched.
 export XDG_DATA_HOME="$ROOT/build/gates/xdg"
 SUMMARY="$LOGDIR/summary.tsv"
 : > "$SUMMARY"
@@ -163,27 +353,50 @@ echo "  user-data: $XDG_DATA_HOME (isolated)"
 echo
 
 # ---------------------------------------------------------------------------
-# Godot-process semaphore (FIFO token bucket on fd 9)
+# Atomic Godot-process semaphore (flock-guarded slot counter)
 # ---------------------------------------------------------------------------
+SEM_AVAIL="$LOGDIR/.sem.avail"
+SEM_LOCK="$LOGDIR/.sem.lock"
+
 sem_init() {  # <tokens>
-  local n="$1" fifo="$LOGDIR/.sem.fifo" i
-  rm -f "$fifo"
-  mkfifo "$fifo"
-  exec 9<>"$fifo"
-  rm -f "$fifo"  # keep the fd open, unlink the name
-  for ((i = 0; i < n; i++)); do printf 'x\n' >&9; done
+  printf '%s\n' "$1" > "$SEM_AVAIL"
+  : > "$SEM_LOCK"
 }
+
 sem_acquire() {  # <slots>
-  local n="$1" i
-  for ((i = 0; i < n; i++)); do read -u9 -r _; done
+  local need="$1"
+  [ "$need" -le 0 ] && return 0
+  while :; do
+    if (
+      flock -x 9
+      local avail
+      read -r avail < "$SEM_AVAIL"
+      if [ "${avail:-0}" -ge "$need" ]; then
+        printf '%s\n' $(( avail - need )) > "$SEM_AVAIL"
+        exit 0
+      fi
+      exit 1
+    ) 9>"$SEM_LOCK"; then
+      return 0
+    fi
+    sleep 0.1
+  done
 }
+
 sem_release() {  # <slots>
-  local n="$1" i
-  for ((i = 0; i < n; i++)); do printf 'x\n' >&9; done
+  local n="$1"
+  [ "$n" -le 0 ] && return 0
+  (
+    flock -x 9
+    local avail
+    read -r avail < "$SEM_AVAIL"
+    printf '%s\n' $(( ${avail:-0} + n )) > "$SEM_AVAIL"
+  ) 9>"$SEM_LOCK"
 }
+
 slots_for() {  # <check> -> Godot processes the check runs at once
   case "$1" in
-    takeoffs) echo 2 ;;  # check_takeoffs.py --jobs 2
+    takeoffs) echo "$TAKEOFFS_JOBS" ;;
     net) echo 3 ;;       # server + 2 clients
     mission|formation|strike|gunner|destruction) echo 1 ;;
     *) echo 0 ;;
@@ -243,31 +456,36 @@ run_check() {  # <name> — one check: slots, timeout (inside gate_*), log, reco
 # The checks (each writes its full log to build/gates/<ts>/<name>.log)
 # ---------------------------------------------------------------------------
 gate_build() {
-  local log="$1" rc=0 key
+  local log="$1" rc=0 key import_note="import skipped (no asset changes)"
   echo "== dotnet build game/IronSkies.Game.csproj ==" >>"$log"
   run_timed "$log" 900 dotnet build game/IronSkies.Game.csproj --nologo || rc=$?
   if [ "$rc" -ne 0 ]; then
     finish FAIL "dotnet build exit=$rc"
     return
   fi
-  echo "== godot --headless --path game --import ==" >>"$log"
-  rc=0
-  run_timed "$log" 900 godot --headless --path game --import || rc=$?
-  # The import rewrites terrain .import files; restore them so the tree stays clean.
-  if ! git checkout -- game/assets/terrain 2>>"$log"; then
-    echo "warning: 'git checkout -- game/assets/terrain' failed" >>"$log"
-  fi
-  if [ "$rc" -ne 0 ]; then
-    finish FAIL "godot import exit=$rc"
-    return
+  if needs_godot_import; then
+    echo "== godot --headless --path game --import ==" >>"$log"
+    rc=0
+    run_timed "$log" 900 godot --headless --path game --import || rc=$?
+    # The import rewrites terrain .import files and default_bus_layout.tres; restore them.
+    if ! git checkout -- game/assets/terrain game/default_bus_layout.tres 2>>"$log"; then
+      echo "warning: 'git checkout -- game/assets/terrain game/default_bus_layout.tres' failed" >>"$log"
+    fi
+    if [ "$rc" -ne 0 ]; then
+      finish FAIL "godot import exit=$rc"
+      return
+    fi
+    import_note="built+imported"
+  else
+    echo "== godot --import skipped (no asset changes) ==" >>"$log"
   fi
   key="$(last_match "$log" 'Build succeeded\.')"
-  finish PASS "${key:-built+imported}"
+  finish PASS "${key:-$import_note}"
 }
 
-gate_unittest() {  # dotnet test (C# unit tests)
+gate_unittest() {  # dotnet test (C# unit tests, Release)
   local log="$1" rc=0 key
-  run_timed "$log" 1200 dotnet test --nologo || rc=$?
+  run_timed "$log" 1200 dotnet test tests/IronSkies.FlightModel.Tests -c Release --nologo || rc=$?
   key="$(last_match "$log" 'Failed: +[0-9]+, Passed: +[0-9]+')"
   if [ "$rc" -eq 0 ]; then
     finish PASS "${key:-passed}"
@@ -276,9 +494,9 @@ gate_unittest() {  # dotnet test (C# unit tests)
   fi
 }
 
-gate_python() {  # python3 -m unittest discover -s tests/python
+gate_python() {  # parallel python unit tests
   local log="$1" rc=0 key
-  run_timed "$log" 600 python3 -m unittest discover -s tests/python || rc=$?
+  run_timed "$log" 600 python3 tools/run_python_tests.py || rc=$?
   key="$(last_match "$log" 'Ran [0-9]+ tests')"
   if [ "$rc" -eq 0 ]; then
     finish PASS "${key:-ok}"
@@ -313,7 +531,7 @@ gate_docs() {
 
 gate_takeoffs() {  # all-aircraft take-off goldens (isolated user data)
   local log="$1" rc=0 key
-  run_timed "$log" 5400 python3 tools/check_takeoffs.py --jobs 2 || rc=$?
+  run_timed "$log" 5400 python3 tools/check_takeoffs.py --jobs "$TAKEOFFS_JOBS" || rc=$?
   key="$(grep -v '^[[:space:]]*$' "$log" 2>/dev/null | tail -1)"
   if [ "$rc" -eq 0 ]; then
     finish PASS "${key:-ok}"
@@ -399,8 +617,38 @@ gate_net() {  # dedicated server + 2 clients on an automatically picked free por
 }
 
 # ---------------------------------------------------------------------------
+# Summary helper
+# ---------------------------------------------------------------------------
+print_summary_and_exit() {
+  rm -f "$SEM_AVAIL" "$SEM_LOCK"
+  echo
+  printf '%-10s %-6s %-44s %8s\n' CHECK RESULT "KEY NUMBER" SECONDS
+  printf '%s\n' "--------------------------------------------------------------------------------"
+  local fails=0 name line _n result key secs
+  for name in "${SELECTED[@]}"; do
+    line="$(grep -m1 "^$name	" "$SUMMARY" 2>/dev/null || true)"
+    if [ -z "$line" ]; then
+      printf '%-10s %-6s %-44s %8s\n' "$name" SKIPPED "-" "-"
+      fails=$((fails + 1))
+      continue
+    fi
+    IFS=$'\t' read -r _n result key secs <<<"$line"
+    printf '%-10s %-6s %-44s %8s\n' "$name" "$result" "$key" "$secs"
+    [ "$result" = PASS ] || [ "$result" = WARN ] || fails=$((fails + 1))
+  done
+
+  echo
+  if [ "$fails" -eq 0 ]; then
+    echo "GATE PASSED — ${#SELECTED[@]} check(s), logs: $LOGDIR"
+    exit 0
+  fi
+  echo "GATE FAILED — $fails of ${#SELECTED[@]} check(s) failed, logs: $LOGDIR"
+  exit 1
+}
+
+# ---------------------------------------------------------------------------
 # Run: build first (fail fast, everything else needs the fresh binary and
-# import), then the remaining checks in parallel under the Godot semaphore.
+# import), then the remaining checks in parallel (longest checks first).
 # ---------------------------------------------------------------------------
 CHILD_PIDS=()
 on_interrupt() {
@@ -408,21 +656,29 @@ on_interrupt() {
   if [ "${#CHILD_PIDS[@]}" -gt 0 ]; then
     kill "${CHILD_PIDS[@]}" 2>/dev/null
   fi
+  rm -f "$SEM_AVAIL" "$SEM_LOCK"
   exit 130
 }
 trap on_interrupt INT TERM
 
 sem_init "$JOBS"  # open the Godot-process semaphore before any check runs
 
-rest=()
 if in_list "$(IFS=,; echo "${SELECTED[*]}")" build; then
   run_check build
-  for name in "${SELECTED[@]}"; do
-    [ "$name" = build ] || rest+=("$name")
-  done
-else
-  rest=("${SELECTED[@]}")
+  if [ "$RESULT" != PASS ]; then
+    echo
+    echo "run_gates.sh: build failed — aborting remaining checks so stale binaries are not tested." >&2
+    print_summary_and_exit
+  fi
 fi
+
+rest=()
+for name in "${PRIORITY_ORDER[@]}"; do
+  [ "$name" = build ] && continue
+  if in_list "$(IFS=,; echo "${SELECTED[*]}")" "$name"; then
+    rest+=("$name")
+  fi
+done
 
 for name in "${rest[@]}"; do
   ( run_check "$name" ) &
@@ -432,29 +688,4 @@ if [ "${#CHILD_PIDS[@]}" -gt 0 ]; then
   wait
 fi
 
-# ---------------------------------------------------------------------------
-# Summary
-# ---------------------------------------------------------------------------
-echo
-printf '%-10s %-6s %-44s %8s\n' CHECK RESULT "KEY NUMBER" SECONDS
-printf '%s\n' "--------------------------------------------------------------------------------"
-fails=0
-for name in "${SELECTED[@]}"; do
-  line="$(grep -m1 "^$name	" "$SUMMARY" 2>/dev/null)"
-  if [ -z "$line" ]; then
-    printf '%-10s %-6s %-44s %8s\n' "$name" MISSING "-" "-"
-    fails=$((fails + 1))
-    continue
-  fi
-  IFS=$'\t' read -r _n result key secs <<<"$line"
-  printf '%-10s %-6s %-44s %8s\n' "$name" "$result" "$key" "$secs"
-  [ "$result" = PASS ] || [ "$result" = WARN ] || fails=$((fails + 1))
-done
-
-echo
-if [ "$fails" -eq 0 ]; then
-  echo "GATE PASSED — ${#SELECTED[@]} check(s), logs: $LOGDIR"
-  exit 0
-fi
-echo "GATE FAILED — $fails of ${#SELECTED[@]} check(s) failed, logs: $LOGDIR"
-exit 1
+print_summary_and_exit

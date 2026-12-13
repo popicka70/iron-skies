@@ -1,0 +1,140 @@
+"""Unit tests for tools/run_gates.sh planning/classification and tools/run_python_tests.py."""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+RUN_GATES = ROOT / "tools" / "run_gates.sh"
+RUN_PYTHON_TESTS = ROOT / "tools" / "run_python_tests.py"
+
+
+def _classify(paths: list[str]) -> list[str]:
+    """Run classify_changed_checks from tools/run_gates.sh on synthetic paths."""
+    script = (
+        f'source <(sed -n "/^ALL_CHECKS=/,/^needs_godot_import()/p" "{RUN_GATES}" | sed "/^needs_godot_import()/d")\n'
+        'in_list() { local IFS=","; local item; for item in $1; do [ "$item" = "$2" ] && return 0; done; return 1; }\n'
+        "classify_changed_checks\n"
+    )
+    proc = subprocess.run(
+        ["bash", "-c", script],
+        input="\n".join(paths) + ("\n" if paths else ""),
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+    return proc.stdout.strip().split()
+
+
+class RunGatesTests(unittest.TestCase):
+    def test_print_plan_quick_and_skip(self) -> None:
+        proc = subprocess.run(
+            ["bash", str(RUN_GATES), "--quick", "--skip", "docs", "--print-plan"],
+            cwd=str(ROOT),
+            text=True,
+            capture_output=True,
+            check=True,
+        )
+        self.assertIn("checks: build unittest python licenses\n", proc.stdout)
+
+    def test_mutually_exclusive_flags_exit_2(self) -> None:
+        proc = subprocess.run(
+            ["bash", str(RUN_GATES), "--quick", "--changed", "--print-plan"],
+            cwd=str(ROOT),
+            text=True,
+            capture_output=True,
+        )
+        self.assertEqual(proc.returncode, 2)
+
+    def test_classify_docs_only(self) -> None:
+        self.assertEqual(_classify([]), ["docs"])
+        self.assertEqual(_classify(["README.md", "docs/wiki/INDEX.md"]), ["docs"])
+        self.assertEqual(
+            _classify(["docs/assets-and-licensing.md"]),
+            ["licenses", "docs"],
+        )
+
+    def test_classify_python_tools_only(self) -> None:
+        self.assertEqual(
+            _classify(["tools/mapgen/era/france.toml", "tests/python/test_landmarks.py"]),
+            ["python", "licenses", "docs"],
+        )
+
+    def test_classify_game_non_fm(self) -> None:
+        self.assertEqual(
+            _classify(["game/scripts/CameraCinemaModel.cs", "game/assets/shaders/sky.gdshader"]),
+            ["build", "unittest", "licenses", "docs"],
+        )
+        self.assertEqual(
+            _classify(["game/scripts/CameraCinemaModel.cs", "tools/capture_showcase_clip.sh"]),
+            ["build", "unittest", "python", "licenses", "docs"],
+        )
+
+    def test_classify_full_gate_triggers(self) -> None:
+        full = [
+            "build", "unittest", "python", "licenses", "docs",
+            "takeoffs", "mission", "formation", "strike", "gunner", "destruction", "net",
+        ]
+        for trigger in (
+            "src/IronSkies.FlightModel/AircraftSimulator.cs",
+            "game/assets/aircraft/spitfire-mk9/aircraft.json",
+            "game/assets/aircraft/spitfire-mk9/aero.csv",
+            "game/scripts/Main.cs",
+            "game/scripts/MultiplayerMain.cs",
+            "game/scripts/World/StructureStreamer.cs",
+            "game/project.godot",
+            "tools/run_gates.sh",
+        ):
+            with self.subTest(trigger=trigger):
+                self.assertEqual(_classify([trigger]), full)
+
+
+class RunPythonTestsRunnerTests(unittest.TestCase):
+    def test_parallel_and_serial_runner_on_temp_suite(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            (tdir / "test_alpha.py").write_text(
+                "import unittest\n"
+                "class A(unittest.TestCase):\n"
+                "    def test_ok(self): self.assertEqual(1 + 1, 2)\n",
+                encoding="utf-8",
+            )
+            (tdir / "test_beta.py").write_text(
+                "import unittest\n"
+                "class B(unittest.TestCase):\n"
+                "    def test_ok_1(self): self.assertTrue(True)\n"
+                "    def test_ok_2(self): self.assertEqual('a', 'a')\n",
+                encoding="utf-8",
+            )
+            for flag in ("--serial", "--jobs=2"):
+                proc = subprocess.run(
+                    [sys.executable, str(RUN_PYTHON_TESTS), "--dir", str(tdir), flag],
+                    text=True,
+                    capture_output=True,
+                    check=True,
+                )
+                self.assertIn("Ran 3 tests in ", proc.stdout)
+                self.assertIn("OK", proc.stdout)
+
+            (tdir / "test_fail.py").write_text(
+                "import unittest\n"
+                "class F(unittest.TestCase):\n"
+                "    def test_bad(self): self.assertEqual(1, 2)\n",
+                encoding="utf-8",
+            )
+            proc_fail = subprocess.run(
+                [sys.executable, str(RUN_PYTHON_TESTS), "--dir", str(tdir), "--jobs=2"],
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(proc_fail.returncode, 1)
+            self.assertIn("Ran 4 tests in ", proc_fail.stdout)
+            self.assertIn("FAILED (failures=1)", proc_fail.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()
