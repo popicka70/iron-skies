@@ -21,6 +21,15 @@
         { "store": "sc-500", "count": 1, "position": [0.3, -2.5, 1.00], "internal": false },
         { "store": "sc-500", "count": 1, "position": [0.3, 2.5, 1.00], "internal": false }
       ]
+    },
+    {
+      "name": "2xsc1000",
+      "releaseMode": "pairs",
+      "source": "Ju 88 A-4 heavy external dive/glide-bomber fit: two SC 1000 (1,000 kg) 'Hermann' bombs on the inner underwing ETC racks (rated 1,000 kg per station). Ju 88 A-4 Handbuch; both stations external. Body-frame estimates.",
+      "stations": [
+        { "store": "sc-1000", "count": 1, "position": [0.3, -2.5, 1.10], "internal": false },
+        { "store": "sc-1000", "count": 1, "position": [0.3, 2.5, 1.10], "internal": false }
+      ]
     }
   ]
 }

@@ -1,0 +1,40 @@
+{
+  "loadouts": [
+    {
+      "name": "1x300l-tank",
+      "releaseMode": "single",
+      "source": "Bf 109 G-6 standard range-extension fit (Rüstsatz R3): one 300 L drop tank on the centreline ETC 500/IXb rack. Bf 109 G Bedienungsvorschrift; body-frame estimate.",
+      "stations": [
+        { "store": "tank-300l-lw", "count": 1, "position": [0.15, 0.0, 0.95], "internal": false }
+      ]
+    },
+    {
+      "name": "1xsc250",
+      "releaseMode": "single",
+      "source": "Bf 109 G-6 Jabo fit (Rüstsatz R1): one SC 250 (250 kg) bomb on the centreline ETC 500/IXb rack. Bf 109 G Bedienungsvorschrift; body-frame estimate.",
+      "stations": [
+        { "store": "sc-250", "count": 1, "position": [0.15, 0.0, 0.95], "internal": false }
+      ]
+    },
+    {
+      "name": "4xsc50",
+      "releaseMode": "salvo",
+      "source": "Bf 109 G-6 Jabo fragmentation fit: four SC 50 (50 kg) bombs on an ER 4 centreline adapter beneath ETC 500/IXb. Body-frame estimates.",
+      "stations": [
+        { "store": "sc-50", "count": 1, "position": [0.30, -0.22, 0.95], "internal": false },
+        { "store": "sc-50", "count": 1, "position": [0.30, 0.22, 0.95], "internal": false },
+        { "store": "sc-50", "count": 1, "position": [-0.30, -0.22, 0.95], "internal": false },
+        { "store": "sc-50", "count": 1, "position": [-0.30, 0.22, 0.95], "internal": false }
+      ]
+    },
+    {
+      "name": "2xwgr21",
+      "releaseMode": "pairs",
+      "source": "Bf 109 G-6/R2 (BR 21) anti-bomber fit: two 21 cm WGr 21 mortar-rockets in underwing tubes (y = +/-2.15 m, outboard of main gear). Luftwaffe 1943-44 Reichsverteidigung fit; body-frame estimates.",
+      "stations": [
+        { "store": "wgr-21", "count": 1, "position": [0.20, -2.15, 0.78], "internal": false },
+        { "store": "wgr-21", "count": 1, "position": [0.20, 2.15, 0.78], "internal": false }
+      ]
+    }
+  ]
+}

@@ -26,8 +26,10 @@ public sealed class StoreLoaderTests
             "an-m64-500", "an-m65-1000",
             "uk-mc-500", "uk-mc-1000", "uk-hc-4000",
             "sc-50", "sc-250", "sc-500",
-            "rp3-60", "hvar-5in",
+            "rp3-60", "hvar-5in", "wgr-21",
+            "an-m57-250", "an-m66-2000", "uk-mc-250", "sc-1000",
             "tank-75us", "tank-108us", "tank-150us", "tank-45imp", "tank-90imp",
+            "tank-300l-lw", "tank-30imp-slipper", "tank-90imp-slipper",
         };
         foreach (string id in required)
         {
@@ -50,7 +52,12 @@ public sealed class StoreLoaderTests
     public void Bombs_AreBombsWithExplosiveAndRadius()
     {
         StoreDefinition[] stores = Load();
-        foreach (string id in new[] { "an-m64-500", "an-m65-1000", "uk-mc-500", "uk-mc-1000", "uk-hc-4000", "sc-50", "sc-250", "sc-500" })
+        foreach (string id in new[]
+        {
+            "an-m57-250", "an-m64-500", "an-m65-1000", "an-m66-2000",
+            "uk-mc-250", "uk-mc-500", "uk-mc-1000", "uk-hc-4000",
+            "sc-50", "sc-250", "sc-500", "sc-1000",
+        })
         {
             StoreDefinition s = Get(stores, id);
             Assert.Equal(StoreKind.Bomb, s.Kind);
@@ -64,7 +71,7 @@ public sealed class StoreLoaderTests
     public void Rockets_HaveAMotorAndNoFuelCapacity()
     {
         StoreDefinition[] stores = Load();
-        foreach (string id in new[] { "rp3-60", "hvar-5in" })
+        foreach (string id in new[] { "rp3-60", "hvar-5in", "r4m-orkan", "wgr-21" })
         {
             StoreDefinition s = Get(stores, id);
             Assert.Equal(StoreKind.Rocket, s.Kind);
@@ -80,7 +87,11 @@ public sealed class StoreLoaderTests
     public void DropTanks_HaveFuelCapacityAndNoExplosive()
     {
         StoreDefinition[] stores = Load();
-        foreach (string id in new[] { "tank-75us", "tank-108us", "tank-150us", "tank-45imp", "tank-90imp" })
+        foreach (string id in new[]
+        {
+            "tank-75us", "tank-108us", "tank-150us", "tank-45imp", "tank-90imp",
+            "tank-300l-lw", "tank-30imp-slipper", "tank-90imp-slipper",
+        })
         {
             StoreDefinition s = Get(stores, id);
             Assert.Equal(StoreKind.DropTank, s.Kind);

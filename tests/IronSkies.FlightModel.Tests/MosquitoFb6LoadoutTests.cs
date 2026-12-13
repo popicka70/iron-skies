@@ -14,12 +14,16 @@ public sealed class MosquitoFb6LoadoutTests
         Assert.Equal(4, guns.Count(gun => gun.Ammo == 150 && gun.MuzzleOffsetBody.Z > 0));
         Assert.Equal(4, guns.Count(gun => gun.Ammo == 750 && gun.MuzzleOffsetBody.Z < 0));
 
-        var loadout = Assert.Single(LoadoutLoader.LoadFromDirectory(directory));
+        var loadouts = LoadoutLoader.LoadFromDirectory(directory);
         var stores = StoreLoader.LoadFromDirectory(Path.Combine(AppContext.BaseDirectory, "stores"));
+        var loadout = Assert.Single(loadouts, l => l.Name == "4x500lb-bay-and-wings");
         Assert.Equal(ReleaseMode.Pairs, loadout.ReleaseMode);
         Assert.Equal(2, loadout.Stations.Where(station => station.Internal).Sum(station => station.Count));
         Assert.Equal(2, loadout.Stations.Where(station => !station.Internal).Sum(station => station.Count));
         Assert.All(loadout.Stations, station =>
             Assert.Contains(stores, store => store.Id == station.StoreId && store.Id == "uk-mc-500"));
+
+        Assert.Contains(loadouts, l => l.Name == "8xRP3");
+        Assert.Contains(loadouts, l => l.Name == "2x500lb-bay+2x45gal");
     }
 }

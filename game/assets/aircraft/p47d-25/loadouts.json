@@ -26,6 +26,24 @@
         { "store": "hvar-5in", "count": 1, "position": [0.3, 3.6, 0.85], "internal": false },
         { "store": "hvar-5in", "count": 1, "position": [0.3, 4.2, 0.85], "internal": false }
       ]
+    },
+    {
+      "name": "2x1000lb+1x500lb",
+      "releaseMode": "pairs",
+      "source": "P-47D-25 maximum fighter-bomber ordnance load (2,500 lb): two 1,000 lb AN-M65 GP bombs on the wing pylons plus one 500 lb AN-M64 GP bomb on the centreline shackle. T.O. 01-65BC-1; body-frame estimates.",
+      "stations": [
+        { "store": "an-m65-1000", "count": 1, "position": [0.4, -2.0, 1.20], "internal": false },
+        { "store": "an-m65-1000", "count": 1, "position": [0.4, 2.0, 1.20], "internal": false },
+        { "store": "an-m64-500", "count": 1, "position": [0.2, 0.0, 1.35], "internal": false }
+      ]
+    },
+    {
+      "name": "1x108gal",
+      "releaseMode": "single",
+      "source": "P-47D-25 high-altitude escort fit: one 108 US gal (409 L) drop tank on the centreline belly shackle. T.O. 01-65BC-1; body-frame estimate.",
+      "stations": [
+        { "store": "tank-108us", "count": 1, "position": [0.2, 0.0, 1.35], "internal": false }
+      ]
     }
   ]
 }

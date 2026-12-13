@@ -1,0 +1,37 @@
+{
+  "loadouts": [
+    {
+      "name": "8xsc250",
+      "releaseMode": "salvo",
+      "source": "He 111 H-16 standard internal bomb load: eight SC 250 (250 kg) bombs in the vertical ESAC fuselage cassettes (2,000 kg total). He 111 H Flughandbuch; all stations internal (no drag while carried). Body-frame estimates.",
+      "stations": [
+        { "store": "sc-250", "count": 1, "position": [1.35, -0.50, 1.25], "internal": true },
+        { "store": "sc-250", "count": 1, "position": [0.45, -0.50, 1.25], "internal": true },
+        { "store": "sc-250", "count": 1, "position": [-0.45, -0.50, 1.25], "internal": true },
+        { "store": "sc-250", "count": 1, "position": [-1.35, -0.50, 1.25], "internal": true },
+        { "store": "sc-250", "count": 1, "position": [1.35, 0.50, 1.25], "internal": true },
+        { "store": "sc-250", "count": 1, "position": [0.45, 0.50, 1.25], "internal": true },
+        { "store": "sc-250", "count": 1, "position": [-0.45, 0.50, 1.25], "internal": true },
+        { "store": "sc-250", "count": 1, "position": [-1.35, 0.50, 1.25], "internal": true }
+      ]
+    },
+    {
+      "name": "2xsc1000",
+      "releaseMode": "pairs",
+      "source": "He 111 H-16 heavy external fit: two SC 1000 (1,000 kg) 'Hermann' bombs on ventral ETC 2000 fuselage racks (2,000 kg total). He 111 H Flughandbuch; external stations carry drag. Body-frame estimates.",
+      "stations": [
+        { "store": "sc-1000", "count": 1, "position": [0.20, -0.55, 1.45], "internal": false },
+        { "store": "sc-1000", "count": 1, "position": [0.20, 0.55, 1.45], "internal": false }
+      ]
+    },
+    {
+      "name": "1xsc1000+1xsc500",
+      "releaseMode": "single",
+      "source": "He 111 H-16 asymmetric heavy external fit: one SC 1000 and one SC 500 on the ventral ETC 2000 racks (1,500 kg total). He 111 H Flughandbuch; external stations. Body-frame estimates.",
+      "stations": [
+        { "store": "sc-1000", "count": 1, "position": [0.20, -0.45, 1.45], "internal": false },
+        { "store": "sc-500", "count": 1, "position": [0.20, 0.45, 1.45], "internal": false }
+      ]
+    }
+  ]
+}

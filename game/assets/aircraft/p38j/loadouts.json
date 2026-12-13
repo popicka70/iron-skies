@@ -17,6 +17,32 @@
         { "store": "tank-150us", "count": 1, "position": [0.55, -3.15, 1.00], "internal": false },
         { "store": "tank-150us", "count": 1, "position": [0.55, 3.15, 1.00], "internal": false }
       ]
+    },
+    {
+      "name": "2x500lb",
+      "releaseMode": "pairs",
+      "source": "P-38J fighter-bomber standard strike fit: two 500 lb AN-M64 GP bombs on the inner underwing shackles. T.O. 01-75FF-1; body-frame estimates.",
+      "stations": [
+        { "store": "an-m64-500", "count": 1, "position": [0.55, -3.15, 1.00], "internal": false },
+        { "store": "an-m64-500", "count": 1, "position": [0.55, 3.15, 1.00], "internal": false }
+      ]
+    },
+    {
+      "name": "10xHVAR",
+      "releaseMode": "pairs",
+      "source": "P-38J/L late-war ground-attack rocket fit: ten 5 in HVAR rockets on outer underwing zero-length/tree launchers, five per outer wing (y = +/-3.4..5.4 m). Body-frame estimates.",
+      "stations": [
+        { "store": "hvar-5in", "count": 1, "position": [0.45, -3.40, 0.85], "internal": false },
+        { "store": "hvar-5in", "count": 1, "position": [0.45, -3.90, 0.85], "internal": false },
+        { "store": "hvar-5in", "count": 1, "position": [0.45, -4.40, 0.85], "internal": false },
+        { "store": "hvar-5in", "count": 1, "position": [0.45, -4.90, 0.85], "internal": false },
+        { "store": "hvar-5in", "count": 1, "position": [0.45, -5.40, 0.85], "internal": false },
+        { "store": "hvar-5in", "count": 1, "position": [0.45, 3.40, 0.85], "internal": false },
+        { "store": "hvar-5in", "count": 1, "position": [0.45, 3.90, 0.85], "internal": false },
+        { "store": "hvar-5in", "count": 1, "position": [0.45, 4.40, 0.85], "internal": false },
+        { "store": "hvar-5in", "count": 1, "position": [0.45, 4.90, 0.85], "internal": false },
+        { "store": "hvar-5in", "count": 1, "position": [0.45, 5.40, 0.85], "internal": false }
+      ]
     }
   ]
 }

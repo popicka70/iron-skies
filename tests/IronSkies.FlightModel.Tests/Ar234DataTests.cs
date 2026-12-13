@@ -145,12 +145,13 @@ public sealed class Ar234DataTests
         LoadoutDefinition[] loadouts = LoadoutLoader.LoadFromDirectory(
             Path.Combine(AppContext.BaseDirectory, "aircraft", "ar234-b2"));
 
-        Assert.Equal(2, loadouts.Length);
+        Assert.True(loadouts.Length >= 3);
         LoadoutDefinition three = Assert.Single(loadouts, l => l.Name == "3xsc500");
         Assert.Equal(3, three.Stations.Length);
         Assert.All(three.Stations, station => Assert.Equal("sc-500", station.StoreId));
         Assert.All(three.Stations, station => Assert.False(station.Internal));
         Assert.Equal(2, loadouts.Single(l => l.Name == "2xsc500").Stations.Length);
+        Assert.Single(loadouts.Single(l => l.Name == "1xsc1000").Stations);
 
         // The chosen B-2 (W.Nr. 140312, KG 76) had no rear MG 151/20 and no fixed guns.
         Assert.Empty(Load().Weapons);
